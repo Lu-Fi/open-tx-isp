@@ -54,6 +54,7 @@
 #include "tx_isp_t32_dpc.h"
 #include "tx_isp_t32_gib.h"
 #include "tx_isp_t32_rdns.h"
+#include "tx_isp_t32_decmp.h"
 #include "tx_isp_t32_rdnstab.h"
 #include "tx_isp_t32_aeinit.h"
 #include "tx_isp_t32_aemath.h"
@@ -835,10 +836,10 @@ void t32_pf_start(void)
  * contexts (openimp #534): tisp_bin_data_parse puts the new bin's sections into tparamsP, then the blocks'
  * dn_params_refresh run in the vendor order.  Here each block's new section is a private copy, handed to
  * the ported tisp_<blk>_dn_params_refresh as tparamsP + the vendor offset (the T33 pattern), the old copy
- * freed; the block keeps its own gain.  Wired in this order: dpc, gib, dmsc, ysp, mdns, ydns, sdns, cdns, rdns.
- * Defog: tisp_defog_dn_params_refresh in tx_isp_t32_defogd.c (#854).
- * The other blocks of the vendor list (top, ae, awb, lsc, tmo, gamma, ccm, clm, bcsh, lce,
- * decmp, csccr) keep the parameters of the stream-on bin (counted in t32_pf_stats.dn_missing).
+ * freed; the block keeps its own gain.  Wired in this order: dpc, gib, dmsc, gamma, ysp, mdns, ydns, sdns,
+ * cdns, rdns.  Defog: tisp_defog_dn_params_refresh in tx_isp_t32_defogd.c (#854).
+ * decmp follows rdns in the YUV stage (#970).  The other blocks of the vendor list (top, ae, awb, lsc, tmo, ccm,
+ * clm, bcsh, lce, csccr) keep the parameters of the stream-on bin (counted in t32_pf_stats.dn_missing).
  */
 static u8 *pf_dn_sec(const u8 *bin, u32 bytes, unsigned int idx, u32 need)
 {
@@ -860,7 +861,7 @@ static u8 *pf_dn_sec(const u8 *bin, u32 bytes, unsigned int idx, u32 need)
 		done++;								\
 	} while (0)
 
-int t32_pf_dn_refresh(const u8 *bin, u32 bytes, u32 mode)
+int t32_pf_dn_refresh(const u8 *bin, u32 bytes, u32 mode, enum t32_pf_dn_stage stage)
 {
 	int done = 0, n;
 	u8 *os;
@@ -870,6 +871,10 @@ int t32_pf_dn_refresh(const u8 *bin, u32 bytes, u32 mode)
 		mutex_unlock(&pf_lock);
 		return 0;
 	}
+	if (stage == T32_PF_DN_RGB)
+		goto rgb;
+	if (stage == T32_PF_DN_YUV)
+		goto yuv;
 	/* tisp_dpc_dn_params_refresh(ch, mode): wide 0 with this front end (t32_dpc_init) */
 	PF_DN(T32_PP_DPC, T32_SEC_DPC, T32_DPC_SEC_BYTES,
 	      (os = pf.dpc.sec, pf_flush(t32_dpc_dn_params_refresh(&pf.dpc, 0, ns - 0x59c0, 0, mode, pf_w)), os));
@@ -881,8 +886,45 @@ int t32_pf_dn_refresh(const u8 *bin, u32 bytes, u32 mode)
 		pf_flush(n);
 		done++;
 	}
+	goto out;
+rgb:
 	PF_DN(T32_PP_DMSC, T32_SEC_DMSC, T32_DMSC_SEC_BYTES,
 	      (os = pf.dmsc.sec, pf_flush(t32_dmsc_dn_params_refresh(&pf.dmsc, ns - 27612, pf_w)), os));
+	/*
+	 * tisp_gamma_dn_params_refresh (vendor 0x470f4): section 13 at tuning base + 0x81a8, interp_by_ev at the
+	 * kept exposure, curve, strength transform, LUT request.  The vendor's payload pointer is the parse
+	 * table's, which tisp_bin_data_parse rewrote: here the new bin's payload replaces the private copy.
+	 */
+	if (pf.gamma) {
+		u32 glen, goff = t32_iq_section(bin, bytes, T32_SEC_GAMMA, &glen);
+
+		if (goff && T32_IQ_SEC_OK(glen, T32_GAMMA_SEC_BYTES)) {
+			const u8 *g13 = bin + goff;
+			u32 need = t32_front_le32(g13) < T32_GAMMA_MULTI_ID ? T32_GAMMA_CURVE_BYTES :
+				   T32_GAMMA_REC_BYTES * g13[0x5a];
+			u8 *gs = NULL, *gp = NULL;
+
+			if (need && bytes - goff - glen >= need) {
+				gs = kmemdup(g13, T32_GAMMA_SEC_BYTES, GFP_KERNEL);
+				gp = kmemdup(g13 + glen, need, GFP_KERNEL);
+			}
+			if (gs && gp) {
+				kfree(pf.gamma->sec);
+				kfree(pf.gamma->pl);
+				pf.gamma->sec = gs;
+				pf.gamma->pl = gp;
+				pf.gamma->plbytes = need;
+				t32_gamma_dn_params_refresh(pf.gamma, 0, gs - 0x81a8, NULL);
+				pf_flush(t32_gamma_frame_done(pf.gamma, pf_w));	/* interrupt 46's LUT write */
+				done++;
+			} else {
+				kfree(gs);
+				kfree(gp);
+			}
+		}
+	}
+	goto out;
+yuv:
 	if (pf.have[T32_PP_YSP] && pf.ysp_dn)
 		PF_DN(T32_PP_YSP, T32_SEC_YSP, T32_YSP_SEC_BYTES,
 		      (os = pf.ysp.sec, pf_flush(t32_ysp_dn_params_refresh(&pf.ysp, 0, ns - 0xd630, pf.ysp_dn, pf_w)), os));
@@ -895,6 +937,20 @@ int t32_pf_dn_refresh(const u8 *bin, u32 bytes, u32 mode)
 	      (os = pf.sdns.sec, pf_flush(t32_sdns_dn_params_refresh(&pf.sdns, 0, ns - 0xe588, pf_w)), os));
 	PF_DN(T32_PP_CDNS, T32_SEC_CDNS, T32_CDNS_SEC_BYTES,
 	      (os = pf.cdns.sec, pf_flush(t32_cdns_dn_params_refresh(&pf.cdns, 0, ns - 0xcfa0, pf_w)), os));
+	/* tisp_defog_dn_params_refresh(ch, mode) on the new section (tx_isp_t32_defogd.c, #854) */
+	done += t32_defog_dn_refresh(bin, bytes, mode);
+	/*
+	 * tisp_lce_dn_params_refresh (vendor 0x694b0): state word 0 = tuning base + 0x8494 (the section
+	 * tisp_bin_data_parse rewrote in place: here the new section over the stream's copy), mode byte
+	 * +0x22830 = 3, tisp_lce_par_to_used, tisp_lce_curve_init_default (curves, control registers).
+	 */
+	if (pf.have[T32_PP_LCE] && pf.lce_st && pf.lce_sec &&
+	    (os = pf_dn_sec(bin, bytes, T32_SEC_LCE, T32_LCE_SEC_BYTES))) {
+		memcpy(pf.lce_sec, os, T32_LCE_SEC_BYTES);
+		kfree(os);
+		if (!t32_blk_lce_dn_refresh(pf.lce_st, pf.lce_sec))
+			done++;
+	}
 	if (pf.have[T32_PP_RDNS] && (os = pf_dn_sec(bin, bytes, T32_SEC_RDNS, T32_RDNS_SEC_BYTES))) {
 		if (t32_rdns_rows_ok(os)) {
 			u8 *ns = os;
@@ -905,10 +961,27 @@ int t32_pf_dn_refresh(const u8 *bin, u32 bytes, u32 mode)
 		}
 		kfree(os);
 	}
-	/* tisp_defog_dn_params_refresh(ch, mode) on the new section (tx_isp_t32_defogd.c, #854) */
-	done += t32_defog_dn_refresh(bin, bytes, mode);
+	/*
+	 * tisp_decmp_dn_params_refresh (vendor 0xaf9e0, openimp #970): decmp_info[0] word 0 = tuning base + 0xf00c
+	 * (section 26, 100 bytes; file offset 61604 - 0x98 = 0xf00c in gc4653-PRJ007), then tisp_decmp_ref_reg_cfg:
+	 * 23 writes from 0x27010.  No context and no gate: the vendor lib_tisp_init (tisp_decmp_init, 0xaf8d0) only
+	 * allocates it, so the first DECMP write of a channel is this refresh (or tisp_decmp_wake_up, aov / restart).
+	 */
+	{
+		u32 dlen, doff = t32_iq_section(bin, bytes, T32_SEC_DECMP, &dlen);
+
+		if (doff && dlen >= T32_DECMP_BYTES) {
+			u32 dp[T32_DECMP_BYTES / 4];
+			struct t32_decmp_ctx dc = { .param = dp, .rsvd = (u32)-1 };
+
+			memcpy(dp, bin + doff, sizeof(dp));
+			pf_flush(t32_decmp_ref_reg_cfg(&dc, pf_w));
+			done++;
+		}
+	}
 	t32_pf_stats.dn_runs++;
-	t32_pf_stats.dn_blocks = done;
+out:
+	t32_pf_stats.dn_blocks = (stage == T32_PF_DN_FRONT ? 0 : t32_pf_stats.dn_blocks) + done;
 	mutex_unlock(&pf_lock);
 	return done;
 }
