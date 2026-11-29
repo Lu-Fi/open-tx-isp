@@ -604,7 +604,7 @@ struct t20_fsm_matrix_yuv {
 	uint16_t hue;		/* 0xa0: hue angle, 0xb4 = neutral */
 	uint8_t strength[3];		/* 0xa2: 0x80 = neutral */
 	uint8_t pad_a5[3];
-	uint8_t field_a8;
+	uint8_t fr_output_mode;		/* 0xa8: fr_output_mode API selector */
 	uint8_t pad_a9;
 	int16_t transform_aa[12];	/* 0xaa */
 	uint8_t ds1_output_mode;	/* 0xc2: DS1 matrix/out mode */
@@ -629,7 +629,7 @@ struct __attribute__((packed, aligned(2))) t20_matrix_yuv_regs {
 	uint8_t field_a5;
 	uint8_t field_a6;
 	uint8_t field_a7;
-	uint8_t mode_a8;
+	uint8_t fr_output_mode;		/* 0xa8 */
 	uint8_t pad_a9;
 	union {
 		uint16_t coef_aa[12];

@@ -7710,7 +7710,7 @@ int32_t sharpening_strength(void *ctx, int32_t value, char direction, int32_t *r
 int32_t fr_output_mode(void *ctx, int32_t value, char direction, int32_t *result)
 {
     struct t20_isp_ctx *isp = ctx;
-    uint8_t *mode = &isp->matrix_yuv.field_a8;
+    uint8_t *mode = &isp->matrix_yuv.fr_output_mode;
     uint32_t dir = (uint32_t)(uint8_t)direction;
 
     *result = 0;
@@ -12018,239 +12018,14 @@ uint32_t compute_transfrom_matrix(void *matrix_base, void *dst_matrix, char mode
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000243f8 origin=model_output original=matrix_yuv_recompute */
-#if 0 /* Superseded below by the typed T20 OEM/T30 reconstruction. */
-int32_t matrix_yuv_recompute(void *arg1)
-{
-	int16_t *buf;
-	int16_t *dst;
-	int16_t *src;
-	int16_t *p;
-	int16_t *lut;
-	int32_t *i;
-	int32_t j;
-	int32_t k;
-	int32_t v;
-	int32_t val;
-	int32_t clamped;
-	uint32_t idx;
-	int32_t hue;
-	int32_t sat;
-	int32_t hue_sign;
-	int32_t sat_sign;
-	int32_t hue_idx;
-	int32_t sat_idx;
-	int32_t hue_val;
-	int32_t sat_val;
-	int32_t r;
-	int32_t g;
-	int32_t *b;
-	int32_t sum;
-	int32_t out;
-	int32_t mode;
-	int32_t offset;
-	int32_t *base;
-	int32_t step;
-	int32_t limit;
-	int32_t count;
-	int32_t total;
-	int32_t result;
-	int32_t temp;
-	int32_t sign;
-	int32_t magnitude;
-	int32_t numerator;
-	int32_t denominator;
-	int32_t quotient;
-	int32_t remainder;
-	int32_t shift;
-	int32_t mask;
-	int32_t value;
-	int32_t index;
-	int32_t *row;
-	int32_t col;
-	int32_t element;
-	int32_t matrix_val;
-	int32_t transform_val;
-	int32_t composite_val;
-	int32_t direct_val;
-	int32_t complement_val;
-	int32_t clamped_val;
-	int32_t final_val;
-	int32_t hue_sat_val;
-	int32_t brightness_val;
-	int32_t contrast_val;
-	int32_t saturation_val;
-	int32_t hue_adjust_val;
-	int32_t gamma_val;
-	int32_t white_balance_val;
-	int32_t color_matrix_val;
-	int32_t yuv_matrix_val;
-	int32_t rgb_matrix_val;
-	int32_t csc_val;
-	int32_t dsc_val;
-	int32_t asc_val;
-	int32_t lsc_val;
-	int32_t hsc_val;
-	int32_t vsc_val;
-	int32_t psc_val;
-	int32_t qsc_val;
-	int32_t rsc_val;
-	int32_t ssc_val;
-	int32_t tsc_val;
-	int32_t usc_val;
-	int32_t vsc2_val;
-	int32_t wsc_val;
-	int32_t xsc_val;
-	int32_t ysc_val;
-	int32_t zsc_val;
-	int32_t asc2_val;
-	int32_t bsc_val;
-	int32_t csc2_val;
-	int32_t dsc2_val;
-	int32_t esc_val;
-	int32_t fsc_val;
-	int32_t gsc_val;
-	int32_t hsc2_val;
-	int32_t isc_val;
-	int32_t jsc_val;
-	int32_t ksc_val;
-	int32_t lsc2_val;
-	int32_t msc_val;
-	int32_t nsc_val;
-	int32_t osc_val;
-	int32_t psc2_val;
-	int32_t qsc2_val;
-	int32_t rsc2_val;
-	int32_t ssc2_val;
-	int32_t tsc2_val;
-	int32_t usc2_val;
-	int32_t vsc3_val;
-	int32_t wsc2_val;
-	int32_t xsc2_val;
-	int32_t ysc2_val;
-	int32_t zsc2_val;
-
-	buf = (int16_t *)((char *)arg1 + 0x10);
-	dst = (int16_t *)((char *)arg1 + 0x70);
-	src = (uintptr_t)memcpy(buf, (void *)((char *)&v_filter + 0x4f0), 0x18);
-
-	for (i = 0; (uintptr_t)i != 0x18; i += 2) {
-		((void **)(uintptr_t)dst)[(uintptr_t)i / 2] = src[(uintptr_t)i / 2];
-	}
-
-	hue = (int32_t)((uint32_t)(*(int16_t *)((char *)arg1 + 0xf6) - 0x4f) & 0xffff);
-
-	if ((uint32_t)hue < 5) {
-		switch (hue) {
-		case 0:
-			for (j = 0; j != 3; j++) {
-				for (k = 0; k != 3; k++) {
-					if (j != k)
-						((void **)(uintptr_t)dst)[j * 3 + k] = 0;
-					else
-						((void **)(uintptr_t)dst)[j * 3 + k] = 0x100;
-				}
-			}
-			*(int16_t *)((char *)arg1 + 0x82) = 0;
-			break;
-		case 1:
-			for (j = 0; j != 0x12; j += 6) {
-				for (k = 0; k != 6; k += 2) {
-					((void **)(uintptr_t)dst)[j + k / 2] = *(int16_t *)((char *)arg1 + 0x88 + k);
-				}
-			}
-			*(int16_t *)((char *)arg1 + 0x82) = 0;
-			break;
-		case 2:
-			for (j = 0; j != 3; j++) {
-				for (k = 0; k != 3; k++) {
-					if (j != k)
-						((void **)(uintptr_t)dst)[j * 3 + k] = 0;
-					else
-						((void **)(uintptr_t)dst)[j * 3 + k] = 0xff00;
-				}
-			}
-			*(int16_t *)((char *)arg1 + 0x82) = 0x3ff;
-			*(int16_t *)((char *)arg1 + 0x84) = 0x3ff;
-			*(int16_t *)((char *)arg1 + 0x86) = 0x3ff;
-			break;
-		case 3:
-			memcpy((char *)arg1 + 0x70, "\x75\x00\x15\x00\x05\x00\x20\x00\x70\x00\x05\x00\x20\x00\x20\x00\x05\x00\xd3\x00\x00\x00\x00\x00", 0x18);
-			break;
-		case 4:
-			for (j = 0; j != 3; j++) {
-				for (k = 0; k != 3; k++) {
-					if (j != k)
-						((void **)(uintptr_t)dst)[j * 3 + k] = 0;
-					else
-						((void **)(uintptr_t)dst)[j * 3 + k] = 0x100;
-				}
-			}
-			*(int16_t *)((char *)arg1 + 0x82) = 0;
-			break;
-		}
-	}
-
-	v = *(uint8_t *)((char *)arg1 + 0xa4);
-	if (v < 0) {
-		numerator = v * 0x3ff - 0x1ff80;
-		denominator = 0x7f;
-	} else {
-		numerator = v * 0xfffffc01 + 0x1fb81;
-		denominator = 0xffffff81;
-	}
-
-	quotient = numerator / denominator;
-
-	for (i = 0; (uintptr_t)i != 0x18; i += 2) {
-		*(int16_t *)((char *)arg1 + 0x40 + (uintptr_t)i) = 0;
-	}
-
-	*(int16_t *)((char *)arg1 + 0x52) = (int16_t)quotient;
-	*(int16_t *)((char *)arg1 + 0x54) = (int16_t)quotient;
-	*(int16_t *)((char *)arg1 + 0x56) = (int16_t)quotient;
-
-	*(int16_t *)((char *)arg1 + 0x40) = 0x100;
-	*(int16_t *)((char *)arg1 + 0x48) = 0x100;
-	*(int16_t *)((char *)arg1 + 0x50) = 0x100;
-
-	hue = *(uint8_t *)((char *)arg1 + 0xa3);
-	*(int16_t *)((char *)arg1 + 0x28) = (int16_t)(hue << 1);
-	*(int16_t *)((char *)arg1 + 0x30) = (int16_t)(hue << 1);
-	*(int16_t *)((char *)arg1 + 0x38) = (int16_t)(hue << 1);
-
-	sat = (int16_t)((0x80 - hue) << 2);
-	*(int16_t *)((char *)arg1 + 0x3a) = sat;
-	*(int16_t *)((char *)arg1 + 0x3c) = sat;
-	*(int16_t *)((char *)arg1 + 0x3e) = sat;
-
-	for (i = 0; (uintptr_t)i != 0x18; i += 2) {
-		*(int16_t *)((char *)arg1 + 0x28 + (uintptr_t)i) = 0;
-	}
-
-	*(int16_t *)((char *)arg1 + 0x28) = (int16_t)(hue << 1);
-	*(int16_t *)((char *)arg1 + 0x30) = (int16_t)(hue << 1);
-	*(int16_t *)((char *)arg1 + 0x38) = (int16_t)(hue << 1);
-
-	src = (uintptr_t)memcpy(buf, (void *)((char *)&v_filter + 0x508), 0x18);
-	dst = (int16_t *)((char *)arg1 + 0x10);
-
-	for (i = 0; (uintptr_t)i != 0x18; i += 2) {
-		v = (int32_t)(int16_t)src[(uintptr_t)i / 2] * ((*(uint8_t *)((char *)arg1 + 0xa2) - 0x80) << 1);
-		((void **)(uintptr_t)dst)[(uintptr_t)i / 2] = (int16_t)(v >> 8);
-	}
-
-	*(int16_t *)((char *)arg1 + 0x10) += 0x100;
-	*(int16_t *)((char *)arg1 + 0x18) += 0x100;
-	*(int16_t *)((char *)arg1 + 0x20) += 0x100;
-
-	matrix_compute_hue_saturation(*(uint16_t *)((char *)arg1 + 0xa0), (int16_t *)((char *)arg1 + 0x58));
-
-	return compute_transfrom_matrix(arg1, (void *)((char *)arg1 + 0xaa), *(uint8_t *)((char *)arg1 + 0xa8));
-}
-#endif
-
-/* COLOR_MODE API values handled by matrix_yuv_recompute. */
+/* COLOR_MODE API values handled by matrix_yuv_recompute and the five case
+ * indices used by the switch below (selector - T20_YUV_COLOR_MODE_FIRST). */
 enum t20_yuv_color_mode {
+	T20_YUV_COLOR_IDENTITY = 0,
+	T20_YUV_COLOR_MONOCHROME,
+	T20_YUV_COLOR_INVERTED,
+	T20_YUV_COLOR_FIXED,
+	T20_YUV_COLOR_IDENTITY_ALT,
 	T20_YUV_COLOR_MODE_FIRST = 0x4f,
 	T20_YUV_COLOR_MODE_LAST = 0x53,
 };
@@ -12265,8 +12040,168 @@ enum t20_yuv_coeff {
 	T20_YUV_OFFSET_COUNT = 3,
 	T20_YUV_MATRIX_ENTRIES = T20_YUV_MATRIX_ROWS * T20_YUV_MATRIX_COLS +
 				 T20_YUV_OFFSET_COUNT,
+	T20_YUV_MATRIX_BYTES = 0x18,	/* 12 int16_t entries */
+	T20_MATRIX_YUV_MODE_OFFSET = 0x4f0,
 	T20_MATRIX_YUV_SATURATION_OFFSET = 0x508,
 };
+
+#if 0 /* Superseded below by the typed T20 OEM/T30 reconstruction. */
+/*
+ * Reference copy of the model output.  The byte offsets are expressed through
+ * struct t20_fsm_matrix_yuv; the ((void **)dst)[i] stores are intentionally
+ * kept as 32-bit stores because that is how this body was emitted, even
+ * though the matrix entries they address are int16_t.
+ */
+int32_t matrix_yuv_recompute(void *arg1)
+{
+	struct t20_fsm_matrix_yuv *matrix = arg1;
+	int16_t *buf;
+	int16_t *dst;
+	int16_t *src;
+	int32_t *i;
+	int32_t j;
+	int32_t k;
+	int32_t v;
+	int32_t hue;
+	int32_t sat;
+	int32_t numerator;
+	int32_t denominator;
+	int32_t quotient;
+
+	buf = matrix->saturation_matrix;
+	dst = matrix->mode_matrix;
+	src = memcpy(buf, v_filter + T20_MATRIX_YUV_MODE_OFFSET,
+		     T20_YUV_MATRIX_BYTES);
+
+	for (i = 0; (uintptr_t)i != T20_YUV_MATRIX_BYTES; i += 2) {
+		/* 32-bit store per source halfword, as emitted originally. */
+		((void **)(uintptr_t)dst)[(uintptr_t)i / 2] =
+			src[(uintptr_t)i / 2];
+	}
+
+	hue = (int32_t)((uint32_t)(matrix->color_mode -
+				   T20_YUV_COLOR_MODE_FIRST) & 0xffff);
+
+	if ((uint32_t)hue < 5) {
+		switch (hue) {
+		case T20_YUV_COLOR_IDENTITY:
+			for (j = 0; j != T20_YUV_MATRIX_ROWS; j++) {
+				for (k = 0; k != T20_YUV_MATRIX_COLS; k++) {
+					if (j != k)
+						((void **)(uintptr_t)dst)[j * T20_YUV_MATRIX_COLS + k] = 0;
+					else
+						((void **)(uintptr_t)dst)[j * T20_YUV_MATRIX_COLS + k] = T20_YUV_UNITY;
+				}
+			}
+			matrix->mode_matrix[9] = 0;
+			break;
+		case T20_YUV_COLOR_MONOCHROME:
+			/* The emitted body walks the pointer view with a 6-slot row
+			 * stride; keep that layout exactly. */
+			for (j = 0; j != 0x12; j += 6) {
+				for (k = 0; k != 6; k += 2) {
+					((void **)(uintptr_t)dst)[j + k / 2] =
+						matrix->mono_coef[k / 2];
+				}
+			}
+			matrix->mode_matrix[9] = 0;
+			break;
+		case T20_YUV_COLOR_INVERTED:
+			for (j = 0; j != T20_YUV_MATRIX_ROWS; j++) {
+				for (k = 0; k != T20_YUV_MATRIX_COLS; k++) {
+					if (j != k)
+						((void **)(uintptr_t)dst)[j * T20_YUV_MATRIX_COLS + k] = 0;
+					else
+						((void **)(uintptr_t)dst)[j * T20_YUV_MATRIX_COLS + k] = 0xff00;
+				}
+			}
+			matrix->mode_matrix[9] = T20_YUV_MAX;
+			matrix->mode_matrix[10] = T20_YUV_MAX;
+			matrix->mode_matrix[11] = T20_YUV_MAX;
+			break;
+		case T20_YUV_COLOR_FIXED:
+			memcpy(matrix->mode_matrix,
+			       "\x75\x00\x15\x00\x05\x00\x20\x00\x70\x00\x05\x00"
+			       "\x20\x00\x20\x00\x05\x00\xd3\x00\x00\x00\x00\x00",
+			       T20_YUV_MATRIX_BYTES);
+			break;
+		case T20_YUV_COLOR_IDENTITY_ALT:
+			for (j = 0; j != T20_YUV_MATRIX_ROWS; j++) {
+				for (k = 0; k != T20_YUV_MATRIX_COLS; k++) {
+					if (j != k)
+						((void **)(uintptr_t)dst)[j * T20_YUV_MATRIX_COLS + k] = 0;
+					else
+						((void **)(uintptr_t)dst)[j * T20_YUV_MATRIX_COLS + k] = T20_YUV_UNITY;
+				}
+			}
+			matrix->mode_matrix[9] = 0;
+			break;
+		}
+	}
+
+	v = matrix->strength[2];
+	if (v < 0) {
+		numerator = v * T20_YUV_MAX - 0x1ff80;
+		denominator = 0x7f;
+	} else {
+		numerator = v * 0xfffffc01 + 0x1fb81;
+		denominator = 0xffffff81;
+	}
+
+	quotient = numerator / denominator;
+
+	for (i = 0; (uintptr_t)i != T20_YUV_MATRIX_BYTES; i += 2) {
+		matrix->brightness_matrix[(uintptr_t)i / 2] = 0;
+	}
+
+	matrix->brightness_matrix[9] = (int16_t)quotient;
+	matrix->brightness_matrix[10] = (int16_t)quotient;
+	matrix->brightness_matrix[11] = (int16_t)quotient;
+
+	matrix->brightness_matrix[0] = T20_YUV_UNITY;
+	matrix->brightness_matrix[4] = T20_YUV_UNITY;
+	matrix->brightness_matrix[8] = T20_YUV_UNITY;
+
+	hue = matrix->strength[1];
+	matrix->contrast_matrix[0] = (int16_t)(hue << 1);
+	matrix->contrast_matrix[4] = (int16_t)(hue << 1);
+	matrix->contrast_matrix[8] = (int16_t)(hue << 1);
+
+	sat = (int16_t)((T20_YUV_NEUTRAL - hue) << 2);
+	matrix->contrast_matrix[9] = sat;
+	matrix->contrast_matrix[10] = sat;
+	matrix->contrast_matrix[11] = sat;
+
+	for (i = 0; (uintptr_t)i != T20_YUV_MATRIX_BYTES; i += 2) {
+		matrix->contrast_matrix[(uintptr_t)i / 2] = 0;
+	}
+
+	matrix->contrast_matrix[0] = (int16_t)(hue << 1);
+	matrix->contrast_matrix[4] = (int16_t)(hue << 1);
+	matrix->contrast_matrix[8] = (int16_t)(hue << 1);
+
+	src = memcpy(buf, v_filter + T20_MATRIX_YUV_SATURATION_OFFSET,
+		     T20_YUV_MATRIX_BYTES);
+	dst = matrix->saturation_matrix;
+
+	for (i = 0; (uintptr_t)i != T20_YUV_MATRIX_BYTES; i += 2) {
+		v = (int32_t)(int16_t)src[(uintptr_t)i / 2] *
+		    ((matrix->strength[0] - T20_YUV_NEUTRAL) << 1);
+		/* 32-bit store per source halfword, as emitted originally. */
+		((void **)(uintptr_t)dst)[(uintptr_t)i / 2] =
+			(int16_t)(v >> 8);
+	}
+
+	matrix->saturation_matrix[0] += T20_YUV_UNITY;
+	matrix->saturation_matrix[4] += T20_YUV_UNITY;
+	matrix->saturation_matrix[8] += T20_YUV_UNITY;
+
+	matrix_compute_hue_saturation(matrix->hue, matrix->hue_matrix);
+
+	return compute_transfrom_matrix(arg1, matrix->transform_aa,
+					matrix->fr_output_mode);
+}
+#endif
 
 int32_t matrix_yuv_recompute(void *fsm)
 {
@@ -12299,12 +12234,12 @@ int32_t matrix_yuv_recompute(void *fsm)
 	if (selector >= T20_YUV_COLOR_MODE_FIRST &&
 	    selector <= T20_YUV_COLOR_MODE_LAST) {
 		switch (selector - T20_YUV_COLOR_MODE_FIRST) {
-		case 0:
-		case 4:
+		case T20_YUV_COLOR_IDENTITY:
+		case T20_YUV_COLOR_IDENTITY_ALT:
 			memcpy(mode_matrix, t20_matrix_yuv_src,
 			       sizeof(t20_matrix_yuv_src));
 			break;
-		case 1:
+		case T20_YUV_COLOR_MONOCHROME:
 			for (row = 0; row < T20_YUV_MATRIX_ROWS; row++)
 				memcpy(mode_matrix + row * T20_YUV_MATRIX_COLS,
 				       matrix->mono_coef,
@@ -12313,7 +12248,7 @@ int32_t matrix_yuv_recompute(void *fsm)
 			       T20_YUV_MATRIX_COLS, 0,
 			       T20_YUV_OFFSET_COUNT * sizeof(int16_t));
 			break;
-		case 2:
+		case T20_YUV_COLOR_INVERTED:
 			memset(mode_matrix, 0, sizeof(t20_matrix_yuv_src));
 			mode_matrix[0] = -T20_YUV_UNITY;
 			mode_matrix[4] = -T20_YUV_UNITY;
@@ -12322,7 +12257,7 @@ int32_t matrix_yuv_recompute(void *fsm)
 			mode_matrix[10] = T20_YUV_MAX;
 			mode_matrix[11] = T20_YUV_MAX;
 			break;
-		case 3:
+		case T20_YUV_COLOR_FIXED:
 			memcpy(mode_matrix, mode3_matrix,
 			       sizeof(mode3_matrix));
 			break;
@@ -12366,7 +12301,7 @@ int32_t matrix_yuv_recompute(void *fsm)
 
 	matrix_compute_hue_saturation(matrix->hue, matrix->hue_matrix);
 	compute_transfrom_matrix(base, matrix->transform_aa,
-				 matrix->field_a8);
+				 matrix->fr_output_mode);
 	compute_transfrom_matrix(base, matrix->transform_c4,
 				 matrix->ds1_output_mode);
 	return compute_transfrom_matrix(base, matrix->transform_de,
@@ -12433,7 +12368,7 @@ int32_t matrix_yuv_coefft_write_to_hardware(void *matrix_yuv)
     r = APICAL_READ_32(0x570);
     APICAL_WRITE_32(0x570, r | 1);
 
-    mode = p->mode_a8;
+    mode = p->fr_output_mode;
     if (mode == 2) {
         r = APICAL_READ_32(0x570);
         APICAL_WRITE_32(0x570, r | 2);
@@ -15263,7 +15198,7 @@ T20_NO_STORE_MERGE int32_t matrix_yuv_fsm_clear(void *fsm_ptr)
 	fsm->strength[1] = 0x80;
 	fsm->strength[2] = 0x80;
 	fsm->hue = 0;
-	fsm->field_a8 = 4;
+	fsm->fr_output_mode = 4;
 	fsm->ds1_output_mode = 4;
 	fsm->ds2_output_mode = 4;
 	return 4;
