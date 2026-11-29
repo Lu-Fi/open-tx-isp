@@ -6,7 +6,7 @@
 #include "include/tx_isp.h"
 #include "include/tx_isp_csi.h"
 #include "include/tx_isp_device.h"
-
+#include "tx_isp_t31_regs.h"
 #include <linux/kthread.h>
 #include <linux/delay.h>
 #include <linux/fs.h>
@@ -793,9 +793,9 @@ int csi_core_ops_init(struct tx_isp_subdev *sd, int enable)
 
     if (enable == 0) {
         isp_printf(0, "csi is close!\n");
-        writel(readl(csi_regs + 0x08) & 0xfffffffe, csi_regs + 0x08);
-        writel(readl(csi_regs + 0x0c) & 0xfffffffe, csi_regs + 0x0c);
-        writel(readl(csi_regs + 0x10) & 0xfffffffe, csi_regs + 0x10);
+        writel(readl(csi_regs + CSI_REG_008) & 0xfffffffe, csi_regs + CSI_REG_008);
+        writel(readl(csi_regs + CSI_REG_00C) & 0xfffffffe, csi_regs + CSI_REG_00C);
+        writel(readl(csi_regs + CSI_REG_010) & 0xfffffffe, csi_regs + CSI_REG_010);
         csi_raw_state_set(csi_dev, 2);
         return 0;
     }
@@ -831,13 +831,13 @@ int csi_core_ops_init(struct tx_isp_subdev *sd, int enable)
         else
             lane_mask = 0x3f;
 
-        writel((csi_dev->lanes - 1) & 0x3, csi_regs + 0x04);
-        writel(readl(csi_regs + 0x08) & 0xfffffffe, csi_regs + 0x08);
-        writel(0, csi_regs + 0x0c);
+        writel((csi_dev->lanes - 1) & 0x3, csi_regs + CSI_REG_004);
+        writel(readl(csi_regs + CSI_REG_008) & 0xfffffffe, csi_regs + CSI_REG_008);
+        writel(0, csi_regs + CSI_REG_00C);
         private_msleep(1);
-        writel(readl(csi_regs + 0x10) & 0xfffffffe, csi_regs + 0x10);
+        writel(readl(csi_regs + CSI_REG_010) & 0xfffffffe, csi_regs + CSI_REG_010);
         private_msleep(1);
-        writel(interface_type, csi_regs + 0x0c);
+        writel(interface_type, csi_regs + CSI_REG_00C);
         private_msleep(1);
 
         /* Mainline has no vendor PHY pre-seed, so program an explicit rate
@@ -849,11 +849,11 @@ int csi_core_ops_init(struct tx_isp_subdev *sd, int enable)
          * (lane-0 start-of-transmission sync error) on SC301IoT. */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
         rate_sel = csi_calc_rate_sel(sensor_attr);
-        rate_reg = (readl(isp_csi_regs + 0x160) & 0xfffffff0) |
+        rate_reg = (readl(isp_csi_regs + ISPCSI_REG_160) & 0xfffffff0) |
                    (rate_sel & 0xf);
-        writel(rate_reg, isp_csi_regs + 0x160);
-        writel(rate_reg, isp_csi_regs + 0x1e0);
-        writel(rate_reg, isp_csi_regs + 0x260);
+        writel(rate_reg, isp_csi_regs + ISPCSI_REG_160);
+        writel(rate_reg, isp_csi_regs + ISPCSI_REG_1E0);
+        writel(rate_reg, isp_csi_regs + ISPCSI_REG_260);
 #else
         if (!sensor_attr->mipi.settle_time_apative_en)
             rate_sel = csi_calc_rate_sel(sensor_attr);
@@ -861,47 +861,47 @@ int csi_core_ops_init(struct tx_isp_subdev *sd, int enable)
             rate_sel = -1;
 
         if (rate_sel >= 0) {
-            rate_reg = (readl(isp_csi_regs + 0x160) & 0xfffffff0) |
+            rate_reg = (readl(isp_csi_regs + ISPCSI_REG_160) & 0xfffffff0) |
                        (rate_sel & 0xf);
-            writel(rate_reg, isp_csi_regs + 0x160);
-            writel(rate_reg, isp_csi_regs + 0x1e0);
-            writel(rate_reg, isp_csi_regs + 0x260);
+            writel(rate_reg, isp_csi_regs + ISPCSI_REG_160);
+            writel(rate_reg, isp_csi_regs + ISPCSI_REG_1E0);
+            writel(rate_reg, isp_csi_regs + ISPCSI_REG_260);
         }
 #endif
 
         /* OEM writes 0x7d and lane mask to wrapper regs, always 0x3f */
-        writel(0x7d, isp_csi_regs + 0x00);
-        writel(0x3f, isp_csi_regs + 0x128);
+        writel(0x7d, isp_csi_regs + ISPCSI_REG_000);
+        writel(0x3f, isp_csi_regs + ISPCSI_REG_128);
         /* Mainline must release the complete DesignWare host/PHY reset set.
          * Preserve the recovered OEM sequence on vendor kernels, where the
          * boot chain owns PHY_SHUTDOWNZ/DPHY_RSTZ and the ISP driver releases
          * CSI2_RESETN only. The 4.4 vendor blob confirms this: it computes
          * rate_sel unconditionally then writes only 0x10, never 0x08. */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0) && !defined(TX_ISP_VENDOR_TREE)
-        writel(1, csi_regs + 0x08);
-        writel(1, csi_regs + 0x0c);
-        writel(1, csi_regs + 0x10);
+        writel(1, csi_regs + CSI_REG_008);
+        writel(1, csi_regs + CSI_REG_00C);
+        writel(1, csi_regs + CSI_REG_010);
         wmb();
         if (!csi_wait_w01_phase(250))
             pr_warn("csi_core_ops_init: CSI PHY did not reach a stable phase (0x14=0x%08x)\n",
-                    readl(csi_regs + 0x14));
+                    readl(csi_regs + CSI_REG_014));
 #else
-        writel(1, csi_regs + 0x10);
+        writel(1, csi_regs + CSI_REG_010);
 #endif
 
         private_msleep(10);
         pr_info("csi_core_ops_init: MIPI init programmed lanes=%u rate_sel=%d (adaptive=%d) basic[0x00]=0x%08x basic[0x04]=0x%08x basic[0x0c]=0x%08x basic[0x10]=0x%08x basic[0x128]=0x%08x lanec[0x200]=0x%08x lanec[0x204]=0x%08x lanec[0x210]=0x%08x lanec[0x230]=0x%08x lanec[0x250]=0x%08x lanec[0x254]=0x%08x lanec[0x2f4]=0x%08x slot13c[0x00]=0x%08x slot13c[0x0c]=0x%08x w01[0x14]=0x%08x w01[0x40]=0x%08x slot13c[0x128]=0x%08x\n",
                 csi_dev->lanes, rate_sel, sensor_attr->mipi.settle_time_apative_en,
-                readl(csi_regs + 0x00), readl(csi_regs + 0x04), readl(csi_regs + 0x0c),
-                readl(csi_regs + 0x10), readl(csi_regs + 0x128),
-                readl(csi_regs + 0x200), readl(csi_regs + 0x204), readl(csi_regs + 0x210),
-                readl(csi_regs + 0x230), readl(csi_regs + 0x250), readl(csi_regs + 0x254),
-                readl(csi_regs + 0x2f4),
-                isp_csi_regs ? readl(isp_csi_regs + 0x00) : 0,
-                isp_csi_regs ? readl(isp_csi_regs + 0x0c) : 0,
+                readl(csi_regs + CSI_REG_000), readl(csi_regs + CSI_REG_004), readl(csi_regs + CSI_REG_00C),
+                readl(csi_regs + CSI_REG_010), readl(csi_regs + CSI_REG_128),
+                readl(csi_regs + CSI_REG_200), readl(csi_regs + CSI_REG_204), readl(csi_regs + CSI_REG_210),
+                readl(csi_regs + CSI_REG_230), readl(csi_regs + CSI_REG_250), readl(csi_regs + CSI_REG_254),
+                readl(csi_regs + CSI_REG_2F4),
+                isp_csi_regs ? readl(isp_csi_regs + ISPCSI_REG_000) : 0,
+                isp_csi_regs ? readl(isp_csi_regs + ISPCSI_REG_00C) : 0,
                 vic_read32(0x14),
                 vic_read32(0x40),
-                isp_csi_regs ? readl(isp_csi_regs + 0x128) : 0);
+                isp_csi_regs ? readl(isp_csi_regs + ISPCSI_REG_128) : 0);
         v0_17 = 3;
     } else if (interface_type != 2) {
         isp_printf(1, "%s[%d] VIC failed to config DVP mode!(10bits-sensor)\n",
@@ -913,11 +913,11 @@ int csi_core_ops_init(struct tx_isp_subdev *sd, int enable)
             return -ENODEV;
         }
 
-        writel(0, csi_regs + 0x0c);
-        writel(1, csi_regs + 0x0c);
-        writel(0x7d, isp_csi_regs + 0x00);
-        writel(0x3e, isp_csi_regs + 0x80);
-        writel(1, isp_csi_regs + 0x2cc);
+        writel(0, csi_regs + CSI_REG_00C);
+        writel(1, csi_regs + CSI_REG_00C);
+        writel(0x7d, isp_csi_regs + ISPCSI_REG_000);
+        writel(0x3e, isp_csi_regs + ISPCSI_REG_080);
+        writel(1, isp_csi_regs + ISPCSI_REG_2CC);
         v0_17 = 3;
     }
 

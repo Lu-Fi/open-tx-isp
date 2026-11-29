@@ -1722,7 +1722,7 @@ int tx_isp_vic_start(struct tx_isp_vic_device *vic_dev)
         u32 reg_1a4;
 
         if (sensor_attr->mipi.mode == SENSOR_MIPI_SONY_MODE) {
-            writel(0x20000, vic_regs + 0x10);
+            writel(0x20000, vic_regs + VIC_REG_010);
             reg_1a4 = 0x100010;
             pr_info("sensor type is SONY_MIPI!\n");
         } else {
@@ -1782,10 +1782,10 @@ int tx_isp_vic_start(struct tx_isp_vic_device *vic_dev)
         /* OEM BN writes 0x1a4 before the remaining MIPI sizing/control
          * registers in the stream-on path.
          */
-        writel(reg_1a4, vic_regs + 0x1a4);
-        writel(((bits_per_pixel * image_twidth) + 0x1f) >> 5, vic_regs + 0x100);
+        writel(reg_1a4, vic_regs + VIC_REG_1A4);
+        writel(((bits_per_pixel * image_twidth) + 0x1f) >> 5, vic_regs + VIC_REG_100);
         writel(2, vic_regs + 0xc);
-		writel(sensor_csi_fmt, vic_regs + 0x14);
+		writel(sensor_csi_fmt, vic_regs + VIC_REG_014);
         writel((actual_width << 16) | actual_height, vic_regs + 0x4);
         reg_10c = (mipi_sc->hcrop_diff_en << 25) |
                   (mipi_vcomp_en << 24) |
@@ -1798,11 +1798,11 @@ int tx_isp_vic_start(struct tx_isp_vic_device *vic_dev)
                   (mipi_sc->sensor_frame_mode << 4) |
                   (mipi_sc->sensor_fid_mode << 2) |
                   mipi_sc->sensor_mode;
-        writel(reg_10c, vic_regs + 0x10c);
-        writel((image_twidth << 16) | mipi_sc->mipi_crop_start0x, vic_regs + 0x110);
-        writel(mipi_sc->mipi_crop_start1x, vic_regs + 0x114);
-        writel(mipi_sc->mipi_crop_start2x, vic_regs + 0x118);
-        writel(mipi_sc->mipi_crop_start3x, vic_regs + 0x11c);
+        writel(reg_10c, vic_regs + VIC_REG_10C);
+        writel((image_twidth << 16) | mipi_sc->mipi_crop_start0x, vic_regs + VIC_REG_110);
+        writel(mipi_sc->mipi_crop_start1x, vic_regs + VIC_REG_114);
+        writel(mipi_sc->mipi_crop_start2x, vic_regs + VIC_REG_118);
+        writel(mipi_sc->mipi_crop_start3x, vic_regs + VIC_REG_11C);
 
         switch (mipi_sc->sensor_frame_mode) {
         case TX_SENSOR_WDR_2_FRAME_MODE:
@@ -1817,15 +1817,15 @@ int tx_isp_vic_start(struct tx_isp_vic_device *vic_dev)
             break;
         }
 
-        writel(frame_mode_reg, vic_regs + 0x1ac);
-        writel(frame_mode_reg, vic_regs + 0x1a8);
-        writel(0x10, vic_regs + 0x1b0);
+        writel(frame_mode_reg, vic_regs + VIC_REG_1AC);
+        writel(frame_mode_reg, vic_regs + VIC_REG_1A8);
+        writel(0x10, vic_regs + VIC_REG_1B0);
 
         /* OEM BN: tight 2 -> 4 -> 1a0 write stream, no extra calls before arm */
         writel(2, vic_regs + 0x0);
         writel(4, vic_regs + 0x0);
         unlock_1a0 = (mipi_sc->sensor_frame_mode << 4) | mipi_sc->sensor_mode;
-        writel(unlock_1a0, vic_regs + 0x1a0);
+        writel(unlock_1a0, vic_regs + VIC_REG_1A0);
 
         if (vic_wait_reg0_zero_timeout(vic_dev, vic_regs, 100,
                                        "tx_isp_vic_start") < 0) {
@@ -1835,8 +1835,8 @@ int tx_isp_vic_start(struct tx_isp_vic_device *vic_dev)
             return -ETIMEDOUT;
         }
 
-        writel((mipi_sc->mipi_crop_start1y << 16) | mipi_sc->mipi_crop_start0y, vic_regs + 0x104);
-        writel((mipi_sc->mipi_crop_start3y << 16) | mipi_sc->mipi_crop_start2y, vic_regs + 0x108);
+        writel((mipi_sc->mipi_crop_start1y << 16) | mipi_sc->mipi_crop_start0y, vic_regs + VIC_REG_104);
+        writel((mipi_sc->mipi_crop_start3y << 16) | mipi_sc->mipi_crop_start2y, vic_regs + VIC_REG_108);
         /* OEM BN EXACT: VIC RUN issued immediately in tx_isp_vic_start.
          * MDMA enable (reg 0x300/0x308) is a SEPARATE step done later by
          * ispvic_frame_channel_s_stream.  VIC RUN starts the input engine
@@ -1846,9 +1846,9 @@ int tx_isp_vic_start(struct tx_isp_vic_device *vic_dev)
         wmb();
         pr_info("tx_isp_vic_start: MIPI config done, VIC RUN issued (reg 0x0 = 1)\n");
         pr_info("VIC REGS: 0x4=0x%x 0x14=0x%x 0x100=0x%x 0x10c=0x%x 0x110=0x%x 0x1a4=0x%x\n",
-                readl(vic_regs + 0x4), readl(vic_regs + 0x14),
-                readl(vic_regs + 0x100), readl(vic_regs + 0x10c),
-                readl(vic_regs + 0x110), readl(vic_regs + 0x1a4));
+                readl(vic_regs + 0x4), readl(vic_regs + VIC_REG_014),
+                readl(vic_regs + VIC_REG_100), readl(vic_regs + VIC_REG_10C),
+                readl(vic_regs + VIC_REG_110), readl(vic_regs + VIC_REG_1A4));
 
     } else if (interface_type == TX_SENSOR_DATA_INTERFACE_DVP) {
         /* DVP - OEM Binary Ninja 00010804-00010b44 */
@@ -1969,13 +1969,13 @@ dvp_apply:
 
         /* Blanking configuration */
         if (dvp->blanking.vblanking)
-            writel(dvp->blanking.vblanking, vic_regs + 0x3c);
+            writel(dvp->blanking.vblanking, vic_regs + VIC_REG_03C);
 
         /* Line width with hblanking */
-        writel(((u32)dvp->blanking.hblanking << 16) + actual_width, vic_regs + 0x18);
+        writel(((u32)dvp->blanking.hblanking << 16) + actual_width, vic_regs + VIC_REG_018);
 
         /* VIC input format: dvp_hcomp_en in bit 31, format bits in lower bits */
-        writel((dvp->dvp_hcomp_en << 31) | vic_input_fmt, vic_regs + 0x10);
+        writel((dvp->dvp_hcomp_en << 31) | vic_input_fmt, vic_regs + VIC_REG_010);
 
         /* Geometry register */
         writel((actual_width << 16) | actual_height, vic_regs + 0x4);
@@ -2001,10 +2001,10 @@ dvp_apply:
         writel(1, vic_regs + 0x0);
 
         /* Frame mode registers (DVP uses 0x4210, not MIPI's 0x4440) */
-        writel(0x100010, vic_regs + 0x1a4);
-        writel(0x4210, vic_regs + 0x1ac);
-        writel(0x10, vic_regs + 0x1b0);
-        writel(0, vic_regs + 0x1b4);
+        writel(0x100010, vic_regs + VIC_REG_1A4);
+        writel(0x4210, vic_regs + VIC_REG_1AC);
+        writel(0x10, vic_regs + VIC_REG_1B0);
+        writel(0, vic_regs + VIC_REG_1B4);
         wmb();
 
         pr_info("tx_isp_vic_start: DVP config done, mbus=0x%x gpio=%d mode=%d fmt=0x%x\n",
@@ -2029,16 +2029,16 @@ dvp_apply:
             return -1;
         }
 
-        writel(bt601_config, vic_regs + 0x10);
-        writel((actual_width << 1) | 0x100000, vic_regs + 0x18);
-        writel(0x30, vic_regs + 0x3c);
-        writel(0x1b8, vic_regs + 0x1c);
-        writel(0x1402d0, vic_regs + 0x30);
-        writel(0x50014, vic_regs + 0x34);
-        writel(0x2d00014, vic_regs + 0x38);
-        writel(0, vic_regs + 0x1a0);
-        writel(0x100010, vic_regs + 0x1a4);
-        writel(0x4440, vic_regs + 0x1ac);
+        writel(bt601_config, vic_regs + VIC_REG_010);
+        writel((actual_width << 1) | 0x100000, vic_regs + VIC_REG_018);
+        writel(0x30, vic_regs + VIC_REG_03C);
+        writel(0x1b8, vic_regs + VIC_REG_01C);
+        writel(0x1402d0, vic_regs + VIC_REG_030);
+        writel(0x50014, vic_regs + VIC_REG_034);
+        writel(0x2d00014, vic_regs + VIC_REG_038);
+        writel(0, vic_regs + VIC_REG_1A0);
+        writel(0x100010, vic_regs + VIC_REG_1A4);
+        writel(0x4440, vic_regs + VIC_REG_1AC);
         writel((actual_width << 16) | actual_height, vic_regs + 0x4);
 
         /* OEM BN: VIC RUN issued immediately */
@@ -2051,13 +2051,13 @@ dvp_apply:
         pr_info("BT656 interface configuration\n");
 
         writel(0, vic_regs + 0xc);
-        writel(0x800c0000, vic_regs + 0x10);
+        writel(0x800c0000, vic_regs + VIC_REG_010);
         writel((actual_width << 16) | actual_height, vic_regs + 0x4);
-        writel(actual_width << 1, vic_regs + 0x18);
-        writel(0x100010, vic_regs + 0x1a4);
-        writel(0x4440, vic_regs + 0x1ac);
-        writel(0x200, vic_regs + 0x1d0);
-        writel(0x200, vic_regs + 0x1d4);
+        writel(actual_width << 1, vic_regs + VIC_REG_018);
+        writel(0x100010, vic_regs + VIC_REG_1A4);
+        writel(0x4440, vic_regs + VIC_REG_1AC);
+        writel(0x200, vic_regs + VIC_REG_1D0);
+        writel(0x200, vic_regs + VIC_REG_1D4);
 
         /* OEM BN: VIC RUN issued immediately */
         writel(1, vic_regs + 0x0);
@@ -2069,11 +2069,11 @@ dvp_apply:
         pr_info("BT1120 interface configuration\n");
 
         writel(4, vic_regs + 0xc);
-        writel(0x800c0000, vic_regs + 0x10);
+        writel(0x800c0000, vic_regs + VIC_REG_010);
         writel((actual_width << 16) | actual_height, vic_regs + 0x4);
-        writel(actual_width << 1, vic_regs + 0x18);
-        writel(0x100010, vic_regs + 0x1a4);
-        writel(0x4440, vic_regs + 0x1ac);
+        writel(actual_width << 1, vic_regs + VIC_REG_018);
+        writel(0x100010, vic_regs + VIC_REG_1A4);
+        writel(0x4440, vic_regs + VIC_REG_1AC);
 
         /* OEM BN: VIC RUN issued immediately */
         writel(1, vic_regs + 0x0);

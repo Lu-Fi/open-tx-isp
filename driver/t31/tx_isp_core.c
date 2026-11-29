@@ -35,7 +35,7 @@
 #include "../include/tx_isp/tx_isp_guard.h"
 #include <linux/platform_device.h>
 #include <linux/device.h>
-
+#include "tx_isp_t31_regs.h"
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
 #ifdef TX_ISP_VENDOR_TREE
 /* Vendor 5.15 exposes the T31 CGU through clkdev, not a DT provider; the
@@ -1583,10 +1583,10 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
      * frame-done may be signalled through a shared interrupt line without
      * a dedicated status bit in the ISP core status register.
      */
-    interrupt_status = readl(isp_regs + 0xb4);
+    interrupt_status = readl(isp_regs + ISP_REG_0B4);
     tx_ls_isr(&interrupt_status, 1);
     if (interrupt_status) {
-        writel(interrupt_status, isp_regs + 0xb8);
+        writel(interrupt_status, isp_regs + ISP_REG_0B8);
         wmb();
         isp_core_irq_seq++;
     }
@@ -1601,7 +1601,7 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
      * instead; the read had no user and is gone (one MMIO read per IRQ). */
     if ((interrupt_status & 0x3f8) != 0) {
         /* Binary Ninja: Error interrupt processing */
-        u32 error_reg_84c = readl(vic_regs + 0x84c);
+        u32 error_reg_84c = readl(vic_regs + VIC_REG_84C);
         pr_err_ratelimited("ispcore: irq-status 0x%08x, err 0x%x,0x%x, 084c=0x%x\n",
                 interrupt_status, (interrupt_status & 0x3f8) >> 3,
                 interrupt_status & 0x7, error_reg_84c);
@@ -1759,13 +1759,13 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
 
         /* CH0 drain */
         drain_count = 0;
-        fifo_stat_ch0 = readl(isp_regs + 0x997c);
+        fifo_stat_ch0 = readl(isp_regs + ISP_REG_997C);
         while (drain_count < 8 && (fifo_stat_ch0 & 1) == 0) {
             evt[0] = 0; evt[1] = 0; evt[3] = 0;
-            evt[2] = readl(isp_regs + 0x9974); /* pop FIFO = Y addr */
+            evt[2] = readl(isp_regs + ISP_REG_9974); /* pop FIFO = Y addr */
             frame_chan_event(&frame_channels[0], TX_ISP_FRAME_EVENT_BUFFER_DONE, evt);
             drain_count++;
-            fifo_stat_ch0 = readl(isp_regs + 0x997c);
+            fifo_stat_ch0 = readl(isp_regs + ISP_REG_997C);
         }
 
         if (drain_count > 0 && isp_dev)
@@ -1774,18 +1774,18 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
 
         /* CH1 drain */
         drain_count = 0;
-        while (drain_count < 8 && (readl(isp_regs + 0x9a7c) & 1) == 0) {
+        while (drain_count < 8 && (readl(isp_regs + ISP_REG_9A7C) & 1) == 0) {
             evt[0] = 0; evt[1] = 0; evt[3] = 0;
-            evt[2] = readl(isp_regs + 0x9a74);
+            evt[2] = readl(isp_regs + ISP_REG_9A74);
             frame_chan_event(&frame_channels[1], TX_ISP_FRAME_EVENT_BUFFER_DONE, evt);
             drain_count++;
         }
         drained_total += drain_count;
         /* CH2 drain */
         drain_count = 0;
-        while (drain_count < 8 && (readl(isp_regs + 0x9b7c) & 1) == 0) {
+        while (drain_count < 8 && (readl(isp_regs + ISP_REG_9B7C) & 1) == 0) {
             evt[0] = 0; evt[1] = 0; evt[3] = 0;
-            evt[2] = readl(isp_regs + 0x9b74);
+            evt[2] = readl(isp_regs + ISP_REG_9B74);
             frame_chan_event(&frame_channels[2], TX_ISP_FRAME_EVENT_BUFFER_DONE, evt);
             drain_count++;
         }
@@ -1800,27 +1800,27 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
         static unsigned int isr_log_counter;
         isr_log_counter++;
         if (isr_log_counter <= 5 || (isr_log_counter % 60) == 0) {
-            u32 fifo_diag = readl(isp_regs + 0x997c);
+            u32 fifo_diag = readl(isp_regs + ISP_REG_997C);
             pr_debug("ISP ISR[%u]: int=0x%x fifo_ch0=0x%x fc=%u bypass=%d\n",
                     isr_log_counter, interrupt_status, fifo_diag,
                     isp_dev ? isp_dev->frame_count : 0,
                     isp_dev ? isp_dev->bypass_enabled : -1);
             pr_debug("MSCA diag: 0x9804=0x%x 0x9818=0x%x 0x9900=0x%x 0x9904=0x%x\n",
-                    readl(isp_regs + 0x9804), readl(isp_regs + 0x9818),
-                    readl(isp_regs + 0x9900), readl(isp_regs + 0x9904));
+                    readl(isp_regs + ISP_REG_9804), readl(isp_regs + ISP_REG_9818),
+                    readl(isp_regs + ISP_REG_9900), readl(isp_regs + ISP_REG_9904));
             /* NOTE: Do NOT read 0x9974 here — it's the FIFO POP register,
              * reading it consumes entries! */
             pr_debug("MSCA diag: 0x996c=0x%x 0x997c=0x%x 0x9984=0x%x 0x9968=0x%x\n",
-                    readl(isp_regs + 0x996c),
-                    readl(isp_regs + 0x997c), readl(isp_regs + 0x9984),
-                    readl(isp_regs + 0x9968));
+                    readl(isp_regs + ISP_REG_996C),
+                    readl(isp_regs + ISP_REG_997C), readl(isp_regs + ISP_REG_9984),
+                    readl(isp_regs + ISP_REG_9968));
             /* ISP pipeline state: 0xc=bypass 0x20/0x24/0x28=processing state */
             pr_debug("ISP ctrl: 0x10=0x%x 0xc=0x%x 0x800=0x%x 0x804=0x%x\n",
-                    readl(isp_regs + 0x10), readl(isp_regs + 0xc),
-                    readl(isp_regs + 0x800), readl(isp_regs + 0x804));
+                    readl(isp_regs + ISP_REG_010), readl(isp_regs + 0xc),
+                    readl(isp_regs + ISP_REG_800), readl(isp_regs + ISP_REG_804));
             pr_debug("ISP pipe: 0x20=0x%x 0x24=0x%x 0x28=0x%x 0xb0=0x%x\n",
-                    readl(isp_regs + 0x20), readl(isp_regs + 0x24),
-                    readl(isp_regs + 0x28), readl(isp_regs + 0xb0));
+                    readl(isp_regs + ISP_REG_020), readl(isp_regs + ISP_REG_024),
+                    readl(isp_regs + ISP_REG_028), readl(isp_regs + ISP_REG_0B0));
         }
     }
 #endif

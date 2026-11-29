@@ -24,7 +24,7 @@
 #include <linux/dma-mapping.h>
 #include <linux/poll.h>
 #include <linux/slab.h>
-
+#include "tx_isp_t31_regs.h"
 #include <linux/ktime.h>
 #include <linux/version.h>
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
@@ -3671,13 +3671,13 @@ static irqreturn_t isp_vic_interrupt_service_routine(int irq, void *dev_id)
 
     /* Binary Ninja: int32_t $v1_7 = not.d(*($v0_4 + 0x1e8)) & *($v0_4 + 0x1e0) */
     /* Binary Ninja: int32_t $v1_10 = not.d(*($v0_4 + 0x1ec)) & *($v0_4 + 0x1e4) */
-    v1_7 = (~readl(vic_regs + 0x1e8)) & readl(vic_regs + 0x1e0);
-    v1_10 = (~readl(vic_regs + 0x1ec)) & readl(vic_regs + 0x1e4);
+    v1_7 = (~readl(vic_regs + VIC_REG_1E8)) & readl(vic_regs + VIC_REG_1E0);
+    v1_10 = (~readl(vic_regs + VIC_REG_1EC)) & readl(vic_regs + VIC_REG_1E4);
 
     /* Binary Ninja: *($v0_4 + 0x1f0) = $v1_7 */
-    writel(v1_7, vic_regs + 0x1f0);
+    writel(v1_7, vic_regs + VIC_REG_1F0);
     /* Binary Ninja: *(*(arg1 + 0xb8) + 0x1f4) = $v1_10 */
-    writel(v1_10, vic_regs + 0x1f4);
+    writel(v1_10, vic_regs + VIC_REG_1F4);
     wmb();
 
     /* OEM HLIL: if (zx.d(vic_start_ok) != 0) */
@@ -3723,7 +3723,7 @@ static irqreturn_t isp_vic_interrupt_service_routine(int irq, void *dev_id)
 
         /* Binary Ninja: Error handling for horizontal errors */
         if ((v1_7 & 0x400) != 0) {
-            u32 reg_3a8 = readl(vic_regs + 0x3a8);
+            u32 reg_3a8 = readl(vic_regs + VIC_REG_3A8);
             vic_irq_err("Err [VIC_INT] : hor err ch0 !!!!! 0x3a8 = 0x%08x\n", reg_3a8);
         }
 
@@ -3852,11 +3852,11 @@ static irqreturn_t isp_vic_interrupt_service_routine(int irq, void *dev_id)
                                    addr_ctl);
 
             /* Binary Ninja: Final recovery steps */
-            reg_val = readl(vic_regs + 0x104);
-            writel(reg_val, vic_regs + 0x104);  /* Self-write like Binary Ninja */
+            reg_val = readl(vic_regs + VIC_REG_104);
+            writel(reg_val, vic_regs + VIC_REG_104);  /* Self-write like Binary Ninja */
 
-            reg_val = readl(vic_regs + 0x108);
-            writel(reg_val, vic_regs + 0x108);  /* Self-write like Binary Ninja */
+            reg_val = readl(vic_regs + VIC_REG_108);
+            writel(reg_val, vic_regs + VIC_REG_108);  /* Self-write like Binary Ninja */
 
             /* Binary Ninja: **($s0 + 0xb8) = 1 */
             writel(1, vic_regs + 0x0);
