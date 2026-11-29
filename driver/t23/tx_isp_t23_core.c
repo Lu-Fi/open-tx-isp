@@ -9104,9 +9104,9 @@ static int32_t apical_isp_ae_g_roi_isra_80(uintptr_t arg1) __asm__("apical_isp_a
 #endif
 static int32_t apical_isp_ae_g_roi_isra_80(uintptr_t arg1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *arg1) __asm__("apical_isp_ae_zone_g_ctrl.isra.87");
+static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *user_arg) __asm__("apical_isp_ae_zone_g_ctrl.isra.87");
 #endif
-static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *arg1);
+static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *user_arg);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 static int32_t apical_isp_af_zone_g_ctrl_isra_88(uintptr_t a0) __asm__("apical_isp_af_zone_g_ctrl.isra.88");
 #endif
@@ -9168,7 +9168,7 @@ static int32_t private_log2_int_to_fixed(uint32_t arg1);
 static int32_t private_log2_fixed_to_fixed(uint32_t a0);
 static int32_t private_leading_one_position_64(uint32_t arg1, uint32_t arg2);
 static int32_t private_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, char arg3, char arg4);
-static int32_t private_log2_fixed_to_fixed_64(uint32_t arg1, uint32_t arg2, int32_t arg3, char arg4);
+static int32_t private_log2_fixed_to_fixed_64(uint32_t value_lo, uint32_t value_hi, int32_t input_precision, char output_precision);
 static int private_platform_driver_register(struct platform_driver *drv);
 static void private_platform_driver_unregister(struct platform_driver *drv);
 static void private_platform_set_drvdata(struct platform_device *pdev, void *data);
@@ -9254,7 +9254,7 @@ static int32_t find_new_buffer(uintptr_t a0, uint32_t a1, uint32_t a2);
 static void* isp_mem_init(void);
 static int32_t isp_malloc_buffer(int32_t arg1);
 static int32_t isp_free_buffer(int32_t arg1);
-static int32_t sub_ae30(int32_t a2, int32_t a3);
+static int32_t sub_ae30(int32_t unused0, int32_t unused1);
 static int32_t sub_ae40(void);
 static int32_t sub_ae48(void);
 static int32_t sub_ae50(void);
@@ -9284,7 +9284,7 @@ static int32_t sub_af18(void);
 static int32_t sub_af20(void);
 static int32_t sub_af28(void);
 static int32_t sub_af34(void);
-static int32_t * sub_af3c(int32_t *arg1);
+static int32_t *sub_af3c(int32_t *out_word);
 static int32_t sub_af80(void);
 static int sub_af88(void);
 static int sub_af90(void);
@@ -9337,7 +9337,7 @@ static int sub_b100(void);
 static int32_t sub_b108(void);
 static int32_t sub_b114(void);
 static int32_t sub_b11c(void);
-static int32_t sub_b124(int32_t arg_8, int32_t arg_c);
+static int32_t sub_b124(int32_t unused0, int32_t unused1);
 static int sub_b134(void);
 static int32_t sub_b13c(void);
 static int32_t sub_b144(void);
@@ -20007,7 +20007,7 @@ static int32_t sub_130e0(void);
 static int32_t sub_130e8(void);
 static int32_t sub_130f0(void);
 static int32_t sub_130fc(void);
-static int32_t* sub_13104(int32_t* arg1);
+static int32_t *sub_13104(int32_t *out_word);
 static int sub_13148(void);
 static int sub_13150(void);
 static int sub_13158(void);
@@ -20186,7 +20186,7 @@ static int32_t tisp_awb_set_frz(uint32_t a0, uint32_t a1);
 static int32_t tisp_awb_get_frz(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_wb_mode(uint32_t a0, uint32_t a1, uint32_t a2);
 static uint32_t tisp_awb_get_ct(uint32_t a0, uintptr_t a1);
-static int64_t tisp_awb_set_ct(uint32_t a0, uintptr_t a1);
+static int64_t tisp_awb_set_ct(uint32_t unused0, uintptr_t in_ct);
 static int tisp_api_awb_zone_weight_set(const void *src);
 static int32_t tisp_api_awb_zone_weight_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
 int32_t tiziano_s_awb_start(int32_t arg1, int32_t arg2, int32_t arg3);
@@ -20268,7 +20268,9 @@ int32_t tiziano_bcsh_dn_params_refresh(void);
 int32_t tiziano_bcsh_init(void);
 static int32_t tisp_bcsh_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 static int32_t tisp_bcsh_param_array_set(uint32_t a0, uint32_t a1);
-static int tisp_bcsh_set_mjpeg_contrast(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
+static int tisp_bcsh_set_mjpeg_contrast(uint32_t unused_pipe, uint32_t mode,
+                                        uint32_t y_range_low,
+                                        uint32_t y_range_high);
 int32_t tisp_bcsh_contrast(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_saturation(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_brightness(uint32_t a0, uint32_t a1);
@@ -20361,7 +20363,7 @@ int32_t defog_3x3_5x5_params_init(uint32_t a0, uint32_t a1);
 int32_t tiziano_defog_init(uint32_t a0, uint32_t a1, uint32_t a2);
 int tisp_defog_param_array_get(int param_id, void *out_buf, int *size_buf);
 int32_t tisp_defog_param_array_set(int32_t arg1, int32_t arg2);
-static int32_t defog_itp(int32_t arg1, int32_t arg2, int32_t arg3);
+static int32_t defog_itp(int32_t strength, int32_t max_val, int32_t param);
 uint8_t tisp_g_defog_str_internal(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_defog_str_internal(uint32_t a0, uintptr_t a1);
 /* MIPS O32 word view of the SDK tisp_round_int64(s64, s32) ABI. */
@@ -20549,7 +20551,7 @@ static int32_t tiziano_af_dump(void);
 int32_t system_reg_write_af(int32_t arg1, int32_t arg2, int32_t arg3);
 void tiziano_af_set_hardware_param(void);
 static int32_t tiziano_af_init(uint32_t a0, uint32_t a1);
-static int tisp_af_get_metric(uint32_t *v);
+static int tisp_af_get_metric(uint32_t *out_metric);
 static int32_t tisp_af_get_attr(uint32_t a0, uintptr_t a1);
 static int32_t tisp_af_set_attr_refresh(void);
 static int32_t tisp_af_set_attr(uint32_t a0, uint32_t a1);
@@ -20606,8 +20608,8 @@ int32_t tisp_s_mdns_ratio(uint32_t a0);
 int32_t tiziano_mdns_params_refresh(void);
 void tiziano_mdns_dn_params_refresh(void);
 int32_t tiziano_mdns_init(uint32_t arg1, uint32_t arg2);
-int32_t tisp_api_mdns_y_filter_get(int32_t arg1, uint32_t *arg2);
-int32_t tisp_api_mdns_y_filter_set(int32_t arg1, const uint32_t *arg2);
+int32_t tisp_api_mdns_y_filter_get(int32_t unused_pipe, uint32_t *enabled_out);
+int32_t tisp_api_mdns_y_filter_set(int32_t unused_pipe, const uint32_t *enabled_in);
 static int32_t tisp_api_mdns_share_mem(uintptr_t a0);
 static int32_t tisp_api_mdns_share_mem_en(uint32_t a0);
 static int32_t tisp_ipc_frame_done_interrupt_static(void);
@@ -20682,7 +20684,7 @@ static int32_t tisp_s_2dns_ratio(int32_t arg1, uint32_t arg2);
 static int32_t tisp_s_ae_attr(int32_t arg1, int32_t arg2, int32_t arg3);
 static int32_t tisp_g_ae_attr(int32_t arg1, int32_t *arg2);
 static int32_t tisp_g_ae_min(uint32_t a0, uintptr_t a1);
-static int32_t tisp_s_ae_min(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5);
+static int32_t tisp_s_ae_min(int32_t channel, int32_t min_it, int32_t min_again, int32_t reserved, int32_t unused_abi_arg);
 static int32_t tisp_g_ae_zone(uint32_t a0, uint32_t a1);
 static int32_t tisp_g_af_zone(void);
 static int32_t tisp_g_af_metric(uint32_t a0, uintptr_t a1);
@@ -20753,7 +20755,7 @@ int32_t tisp_s_draw_block_attr(uint32_t a0, uintptr_t a1);
 static int32_t tisp_msca_state(void);
 static int32_t tisp_g_draw_block_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_msca_Shd_ctrl(char arg1);
-static int32_t tisp_s_hldc_attr(int32_t arg1, int16_t *arg2);
+static int32_t tisp_s_hldc_attr(int32_t channel, int16_t *attr);
 static int32_t tisp_g_hldc_attr(int32_t a0, int32_t a1);
 int32_t ispcore_sensor_ops_release_all_sensor(void *arg1);
 int32_t ispcore_sensor_ops_ioctl(void *arg1);
@@ -32161,14 +32163,19 @@ cleanup:
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008270 origin=model_output original=apical_isp_ae_zone_g_ctrl.isra.87 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *arg1) __asm__("apical_isp_ae_zone_g_ctrl.isra.87");
+static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *user_arg) __asm__("apical_isp_ae_zone_g_ctrl.isra.87");
 #endif
-static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *arg1)
+/*
+ * Get the 15x15 AE0 zone statistics (225 32-bit luma values, 900 bytes) and
+ * copy them to the user buffer whose address is stored in *user_arg.
+ */
+static int32_t apical_isp_ae_zone_g_ctrl_isra_87(int32_t *user_arg)
 {
-	int32_t var_390;
+	uint32_t zone_luma[225];
+	uintptr_t user_dst = (uintptr_t)*user_arg;
 
-	tisp_g_ae_zone(0, &var_390);
-	private_copy_to_user((void __user *)(uintptr_t)*arg1, &var_390, 0x384);
+	tisp_g_ae_zone(0, (uint32_t)(uintptr_t)zone_luma);
+	private_copy_to_user((void __user *)user_dst, zone_luma, sizeof(zone_luma));
 	return 0;
 }
 
@@ -34946,12 +34953,19 @@ static int32_t private_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, char a
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a384 origin=model_output original=private_log2_fixed_to_fixed_64 */
-static int32_t private_log2_fixed_to_fixed_64(uint32_t arg1, uint32_t arg2, int32_t arg3, char arg4)
+/*
+ * Fixed-point log2 of the 64-bit value `value_hi:value_lo`, returned in
+ * Q(output_precision).  `input_precision` re-bases the result by shifting
+ * it left `output_precision` bits: log2(value) - input_precision.
+ * Mirrors tx_isp_log2_fixed_u64().
+ */
+static int32_t private_log2_fixed_to_fixed_64(uint32_t value_lo, uint32_t value_hi,
+					      int32_t input_precision, char output_precision)
 {
-	uint32_t precision = (uint8_t)arg4;
+	uint32_t out_bits = (uint8_t)output_precision;
 
-	return private_log2_int_to_fixed_64(arg1, arg2, arg4, 0) -
-	       (arg3 << (precision & 0x1f));
+	return private_log2_int_to_fixed_64(value_lo, value_hi, output_precision, 0) -
+	       (input_precision << (out_bits & 0x1f));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a93c origin=fragment_seed original=private_copy_to_user */
@@ -35322,10 +35336,14 @@ static int32_t isp_free_buffer(int32_t arg1) {
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ae30 origin=model_output original=sub_ae30 */
-static int32_t sub_ae30(int32_t a2, int32_t a3)
+/*
+ * Vendor stub at 0xae30: 8-byte `move v0,zero; jr ra` body, so both
+ * arguments are ignored and the result is always zero.  The decompiler's
+ * dead stores of the two argument registers into its own stack frame do
+ * not exist in the vendor instruction stream.
+ */
+static int32_t sub_ae30(int32_t unused0, int32_t unused1)
 {
-    *(int32_t *)((char *)&a2 - 8) = a2;
-    *(int32_t *)((char *)&a2 - 12) = a3;
     return 0;
 }
 
@@ -35639,12 +35657,15 @@ static int32_t sub_af34(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000af3c origin=model_output original=sub_af3c */
-static int32_t *sub_af3c(int32_t *arg1)
+/*
+ * Clear the 32-bit word pointed to by `out_word` and return the pointer.
+ * Same lift artifact as sub_13104: zero is materialised through a stack
+ * temporary and then stored as an int32_t.
+ */
+static int32_t *sub_af3c(int32_t *out_word)
 {
-	int32_t *var_10;
-	memset(&var_10, 0, 4);
-	*arg1 = var_10;
-	return arg1;
+    *out_word = 0;
+    return out_word;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000af80 origin=fragment_seed original=sub_af80 */
@@ -36215,11 +36236,9 @@ static int32_t sub_b11c(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000b124 origin=model_output original=sub_b124 */
-static int32_t sub_b124(int32_t arg_8, int32_t arg_c) {
-    int32_t *a2 = arg_8;
-    int32_t *a3 = arg_c;
-    (void)a2;
-    (void)a3;
+/* Vendor stub: both register arguments are ignored, the result is always 0. */
+static int32_t sub_b124(int32_t unused0, int32_t unused1)
+{
     return 0;
 }
 
@@ -43094,11 +43113,15 @@ static int32_t sub_130fc(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013104 origin=model_output original=sub_13104 */
-static int32_t* sub_13104(int32_t* arg1) {
-    int32_t *var_10;
-    memset(&var_10, 0, 4);
-    *arg1 = var_10;
-    return arg1;
+/*
+ * Clear the 32-bit word pointed to by `out_word` and return the pointer.
+ * The lift materialised the zero through a stack temporary and assigned a
+ * pointer to an int32_t; the effect is a plain zero-word store.
+ */
+static int32_t *sub_13104(int32_t *out_word)
+{
+    *out_word = 0;
+    return out_word;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013148 origin=model_output original=sub_13148 */
@@ -43713,12 +43736,12 @@ static int32_t fix_point_div(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013aa8 origin=model_output original=fix_point_mult3_32 */
-static int32_t fix_point_mult3_32(int32_t arg1, int32_t arg2, int32_t arg3) {
-    int32_t ret = fix_point_mult2_32(arg1, arg2, arg3);
-    int32_t t2 = arg3;
-    int32_t *a2 = t2;
-    int32_t *a1 = ret;
-    return fix_point_mult2_32(a1, a2, arg3);
+/* Two Q-format multiplies; the second one keeps the lifted operand order. */
+static int32_t fix_point_mult3_32(int32_t precision, int32_t factor1, int32_t factor2)
+{
+    int32_t product = fix_point_mult2_32(precision, factor1, factor2);
+
+    return fix_point_mult2_32(product, factor2, factor2);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013b6c origin=model_output original=fix_point_intp */
@@ -55210,12 +55233,16 @@ static uint32_t tisp_awb_get_ct(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002076c origin=fragment_seed original=tisp_awb_set_ct */
-static int64_t tisp_awb_set_ct(uint32_t a0, uintptr_t a1)
+/*
+ * Set the manual AWB colour temperature from the caller's 32-bit word.
+ * `unused0` is the context word the stock SetAWBCt handler ignores.
+ * The lift's return value (a byte offset into the B-plane statistics
+ * buffer) is kept verbatim; the only caller is unemitted and discards it.
+ */
+static int64_t tisp_awb_set_ct(uint32_t unused0, uintptr_t in_ct)
 {
-    uint32_t v1;
-    v1 = *(uint32_t *)(uintptr_t)a1;
-    *(uint32_t *)((char *)((char *)&awb_ct_manual)) = v1;
-    return ((char *)&awb_array_b + 0x148);
+    awb_ct_manual = *(const uint32_t *)in_ct;
+    return (int64_t)(uintptr_t)&awb_array_b[0x148];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002077c origin=model_output original=tisp_api_awb_zone_weight_set */
@@ -61127,12 +61154,14 @@ static int32_t tisp_bcsh_param_array_set(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027b84 origin=fragment_seed original=tisp_bcsh_set_mjpeg_contrast */
-static int tisp_bcsh_set_mjpeg_contrast(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+static int tisp_bcsh_set_mjpeg_contrast(uint32_t unused_pipe, uint32_t mode,
+                                        uint32_t y_range_low,
+                                        uint32_t y_range_high)
 {
-    (void)a0;
-    s_bcsh_mjpeg_mode = (uint8_t)a1;
-    s_bcsh_mjpeg_y_range_low = (uint8_t)a2;
-    s_bcsh_mjpeg_y_range_high = (uint8_t)a3;
+    (void)unused_pipe;
+    s_bcsh_mjpeg_mode = (uint8_t)mode;
+    s_bcsh_mjpeg_y_range_low = (uint8_t)y_range_low;
+    s_bcsh_mjpeg_y_range_high = (uint8_t)y_range_high;
     return regtrace_t23_source_bcsh_runtime ? tiziano_bcsh_update() : 0;
 }
 
@@ -69593,12 +69622,17 @@ int32_t tisp_defog_param_array_set(int32_t arg1, int32_t arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003ab74 origin=model_output original=defog_itp */
-static int32_t defog_itp(int32_t arg1, int32_t arg2, int32_t arg3)
+/*
+ * Defog strength interpolation (vendor defog_itp @0x3ab74): below 128
+ * blend `param` with 100; at/above 128 blend `param` towards `max_val`
+ * scaled by 100/255.  `strength` is the 8-bit defog strength.
+ */
+static int32_t defog_itp(int32_t strength, int32_t max_val, int32_t param)
 {
-    if (arg1 < 0x80)
-        return (arg1 * arg3 + (0x80 - arg1) * 100) >> 7;
-    return ((0x180 - arg1) * arg3 +
-            (arg2 * 100 / 0xff) * (arg1 - 0x80)) >> 8;
+    if (strength < 0x80)
+        return (strength * param + (0x80 - strength) * 100) >> 7;
+    return ((0x180 - strength) * param +
+            (max_val * 100 / 0xff) * (strength - 0x80)) >> 8;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003abd0 origin=fragment_seed original=tisp_g_defog_str_internal */
@@ -85787,13 +85821,23 @@ static int32_t tiziano_af_init(uint32_t a0, uint32_t a1)
     return 0;
 }
 
+/*
+ * OEM GetAFMetrices scratch view: the whole-driver lift keeps the accumulated
+ * focus value fv[2] in the shared 900-byte AF/AWB statistics buffer.
+ * af_attr[17] is the stock AF attribute's shift (fractional-bit count).
+ */
+struct af_metric_scratch {
+	uint8_t reserved[0x84];
+	uint32_t fv2;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004db90 origin=fragment_seed original=tisp_af_get_metric */
-static int tisp_af_get_metric(uint32_t *v)
+static int tisp_af_get_metric(uint32_t *out_metric)
 {
-	uint8_t v1 = af_attr[0x11d - 0x10c];	/* OEM af_attr + 17 */
-	uint32_t v0 = *(uint32_t *)((char *)((char *)&rgbg_wght + 0x84));
-	v0 = v0 >> (v1 & 0x1f);
-	*v = v0;
+	const struct af_metric_scratch *scratch = (const struct af_metric_scratch *)rgbg_wght;
+	uint8_t shift = af_attr[17];
+
+	*out_metric = scratch->fv2 >> (shift & 0x1f);
 	return 0;
 }
 
@@ -94969,22 +95013,22 @@ int32_t tiziano_mdns_init(uint32_t arg1, uint32_t arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064a10 origin=fragment_seed original=tisp_api_mdns_y_filter_get */
-int32_t tisp_api_mdns_y_filter_get(int32_t arg1, uint32_t *arg2)
+int32_t tisp_api_mdns_y_filter_get(int32_t unused_pipe, uint32_t *enabled_out)
 {
-    (void)arg1;
-    if (!arg2)
+    (void)unused_pipe;
+    if (!enabled_out)
         return -EINVAL;
-    memcpy(arg2, &mdns_y_filter_en_array, sizeof(*arg2));
+    memcpy(enabled_out, &mdns_y_filter_en_array, sizeof(*enabled_out));
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064a2c origin=model_output original=tisp_api_mdns_y_filter_set */
-int32_t tisp_api_mdns_y_filter_set(int32_t arg1, const uint32_t *arg2)
+int32_t tisp_api_mdns_y_filter_set(int32_t unused_pipe, const uint32_t *enabled_in)
 {
-    (void)arg1;
-    if (!arg2)
+    (void)unused_pipe;
+    if (!enabled_in)
         return -EINVAL;
-    memcpy(&mdns_y_filter_en_array, arg2, sizeof(*arg2));
+    memcpy(&mdns_y_filter_en_array, enabled_in, sizeof(*enabled_in));
     return 0;
 }
 
@@ -97276,12 +97320,20 @@ static int32_t tisp_g_ae_min(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066aac origin=model_output original=tisp_s_ae_min */
-static int32_t tisp_s_ae_min(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5)
+/*
+ * AE minimum-limit setter: forwards the channel, the minimum integration time
+ * and the minimum analog gain to tisp_ae_s_min().  `reserved` is forwarded
+ * unchanged but ignored there; the fifth ABI argument is never set up by the
+ * only caller.  tisp_ae_s_min() returns a 0..3 mask of applied limits, and
+ * the vendor wrapper folds every non-negative value to 0 (asr 31).
+ */
+static int32_t tisp_s_ae_min(int32_t channel, int32_t min_it, int32_t min_again,
+			     int32_t reserved, int32_t unused_abi_arg)
 {
-	(void)arg5; /* arg5 is stored on stack but never used in the call */
-	int32_t ret = tisp_ae_s_min(arg1, arg2, arg3, arg4);
-	/* arithmetic right shift by 31: sign-extend the high bit */
-	return ret >> 31;
+	(void)unused_abi_arg; /* not passed by the caller's 4-argument call */
+	int32_t applied = tisp_ae_s_min(channel, min_it, min_again, reserved);
+	/* arithmetic right shift by 31: map the non-negative mask to 0 */
+	return applied >> 31;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066ae4 origin=fragment_seed original=tisp_g_ae_zone */
@@ -99267,12 +99319,17 @@ int32_t tisp_msca_Shd_ctrl(char arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068094 origin=model_output original=tisp_s_hldc_attr */
-static int32_t tisp_s_hldc_attr(int32_t arg1, int16_t *arg2)
+/*
+ * Apply a 10-byte HLDC attribute and log it.  The attribute is five 16-bit
+ * words: word 0 packs strength (low byte) and reserved (high byte), words 1..4
+ * are width, height, center_x and center_y (same layout as hldc_attr_para).
+ * `channel` is ignored by tisp_hldc_set_attr().
+ */
+static int32_t tisp_s_hldc_attr(int32_t channel, int16_t *attr)
 {
 	printk(fmt, "tisp_s_hldc_attr", 0xa41,
-		(int16_t)arg2[0], (int16_t)arg2[1], (int16_t)arg2[2],
-		(int16_t)arg2[3], (int16_t)arg2[4]);
-	return tisp_hldc_set_attr(arg1, arg2);
+		attr[0], attr[1], attr[2], attr[3], attr[4]);
+	return tisp_hldc_set_attr(channel, attr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068114 origin=fragment_seed original=tisp_g_hldc_attr */
