@@ -283,20 +283,54 @@ static uint32_t t23_aelift_alloc(unsigned int attr_off, uint32_t value,
 	return ret;
 }
 
-/* stock sensor_alloc_* write the sensor code into the struct at a1 */
-static uint32_t t23_aelift_alloc_again(uint32_t v, uint32_t p, uint32_t a2, uint32_t a3)
+/*
+ * Stock sensor_alloc_analog_gain(): call the sensor attribute's alloc_again
+ * hook (+0xc4) with LOG2_GAIN_SHIFT and store its 16-bit register code
+ * through the caller's output pointer.  The callback ABI's last two words
+ * are unused here.
+ */
+static uint32_t t23_aelift_alloc_again(uint32_t gain, uint16_t *sensor_code,
+				       uint32_t unused1, uint32_t unused2)
 {
-	return t23_aelift_alloc(0xc4, v, 16, (uint16_t *)(uintptr_t)p);
+	return t23_aelift_alloc(0xc4, gain, 16, sensor_code);
 }
 
-static uint32_t t23_aelift_alloc_dgain(uint32_t v, uint32_t p, uint32_t a2, uint32_t a3)
+/*
+ * The sensor-context words the stock sensor_alloc_* helpers fill in: the
+ * sensor register codes for digital gain (+2) and integration time (+0x10).
+ * Only the alloc_dgain/alloc_it callbacks ever touch this object.
+ */
+struct t23_aelift_sensor_ctx {
+	uint16_t unknown0;          /* +0x00 */
+	uint16_t dgain;             /* +0x02 */
+	uint8_t reserved[0x0c];     /* +0x04 */
+	uint16_t integration_time;  /* +0x10 */
+};
+
+/*
+ * Stock sensor_alloc_digital_gain(): call the sensor attribute's alloc_dgain
+ * hook (+0xcc) with LOG2_GAIN_SHIFT and store its 16-bit register code in
+ * the dgain word of the sensor context.  The callback ABI's last two words
+ * are unused here.
+ */
+static uint32_t t23_aelift_alloc_dgain(uint32_t gain,
+				       struct t23_aelift_sensor_ctx *ctx,
+				       uint32_t unused1, uint32_t unused2)
 {
-	return t23_aelift_alloc(0xcc, v, 16, (uint16_t *)(uintptr_t)(p + 2));
+	return t23_aelift_alloc(0xcc, gain, 16, &ctx->dgain);
 }
 
-static uint32_t t23_aelift_alloc_it(uint32_t v, uint32_t p, uint32_t a2, uint32_t a3)
+/*
+ * Stock sensor_alloc_integration_time(): call the sensor attribute's
+ * alloc_it hook (+0xd4) with shift 0 and store its 16-bit register code in
+ * the integration-time word of the sensor context.  t23_aelift_alloc()'s
+ * missing-hook fallback returns the requested value unchanged.
+ */
+static uint32_t t23_aelift_alloc_it(uint32_t int_time,
+				    struct t23_aelift_sensor_ctx *ctx,
+				    uint32_t unused1, uint32_t unused2)
 {
-	return t23_aelift_alloc(0xd4, v, 0, (uint16_t *)(uintptr_t)(p + 16));
+	return t23_aelift_alloc(0xd4, int_time, 0, &ctx->integration_time);
 }
 
 static uint32_t t23_aelift_set_it(uint32_t v, uint32_t a1, uint32_t a2, uint32_t a3)
@@ -319,7 +353,13 @@ static uint32_t t23_aelift_set_again(uint32_t v, uint32_t a1, uint32_t a2, uint3
 	return 0;
 }
 
-static uint32_t t23_aelift_nop(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+/*
+ * Placeholder installed for every sensor-attribute hook the OEM sensor driver
+ * leaves unimplemented (the 0x5c..0xb0 slots).  The callback ABI differs per
+ * slot, so all arguments are ignored; report success.
+ */
+static uint32_t t23_aelift_nop(uint32_t unused0, uint32_t unused1,
+			       uint32_t unused2, uint32_t unused3)
 {
 	return 0;
 }
@@ -1131,7 +1171,13 @@ static noinline __used uint32_t t23_aelift_emu_g_ev_attr(uint32_t a0, uint32_t a
 	return t23_aelift_g_ev_attr((uint32_t *)(uintptr_t)a1);
 }
 
-static noinline __used uint32_t t23_aelift_emu_dn(uint32_t a0)
+/*
+ * The OEM tiziano_ae_dn_params_refresh() takes no arguments, but the
+ * emulator sets a0 (1 for its night scene); thread that register value
+ * through so the lifted body sees the same input as the stock call.
+ */
+static noinline __used uint32_t t23_aelift_emu_dn(uint32_t arg)
 {
-	return (uint32_t)T23_AELIFT_CALL(LA_tiziano_ae_dn_params_refresh, a0, 0, 0, 0);
+	return (uint32_t)T23_AELIFT_CALL(LA_tiziano_ae_dn_params_refresh,
+					 arg, 0, 0, 0);
 }

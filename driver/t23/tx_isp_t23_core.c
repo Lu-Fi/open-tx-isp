@@ -20611,7 +20611,7 @@ static int32_t tisp_api_mdns_share_mem(uintptr_t a0);
 static int32_t tisp_api_mdns_share_mem_en(uint32_t a0);
 static int32_t tisp_ipc_frame_done_interrupt_static(void);
 static int32_t tisp_top_init(int32_t arg1);
-static int32_t lib_tisp_debug_info(int32_t arg1);
+static int32_t lib_tisp_debug_info(struct seq_file *m);
 static int32_t tisp_enable_tuning(void);
 static void tisp_disable_tuning(void);
 static uint32_t tisp_get_tuning(void);
@@ -20627,7 +20627,7 @@ static int32_t tisp_flip_enable(void);
 uint32_t tisp_set_fps(uint32_t a0, uint32_t a1);
 static int32_t tisp_set_brightness(int32_t arg1, uint8_t arg2);
 static int32_t tisp_set_ae_comp(uint32_t a0, uint32_t a1);
-static char tisp_get_ae_comp(int32_t arg1, char *arg2);
+static char tisp_get_ae_comp(int32_t unused0, char *comp_out);
 static int32_t tisp_get_ae_luma(uint32_t a0, uintptr_t a1);
 int32_t tisp_set_sharpness(uint32_t a0, uint32_t a1);
 int32_t tisp_set_saturation(int32_t arg1, uint8_t arg2);
@@ -20637,7 +20637,7 @@ static uint32_t tisp_get_brightness(void);
 static uint32_t tisp_get_sharpness(void);
 static uint32_t tisp_get_saturation(void);
 static uint32_t tisp_get_contrast(void);
-uint8_t tisp_get_bcsh_hue(int32_t arg1, uint8_t *arg2);
+uint8_t tisp_get_bcsh_hue(int32_t unused0, uint8_t *hue_out);
 int32_t tisp_top_sel(void);
 static int32_t tisp_top_read(void);
 int32_t tisp_g_ncuinfo(uint32_t a0);
@@ -20665,7 +20665,7 @@ int32_t tisp_s_awb_cluster(int32_t arg1,
                            uint32_t arg5, uint32_t arg6, uint32_t arg7,
                            uint32_t arg8, uint32_t arg9, uint32_t arg10,
                            uint32_t arg11);
-static int32_t tisp_g_awb_cluster(uint32_t a0, uintptr_t a1);
+static int32_t tisp_g_awb_cluster(uint32_t unused0, uintptr_t cluster_out);
 static int32_t tisp_s_awb_ct_trend(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6, int32_t arg7);
 static int32_t tisp_g_awb_ct_trend(uint32_t a0, uintptr_t a1);
 int tisp_g_ccm_attr(uint32_t a0, void *a1);
@@ -20712,7 +20712,7 @@ static int32_t tisp_g_mscaler_mask_attr(void);
 static int tisp_s_mscaler_hvflip_mask(void);
 static int32_t tisp_s_ev_start(int32_t arg1, uint32_t arg2);
 static int32_t tisp_s_awb_start(int32_t arg1, int32_t arg2, int32_t arg3);
-static int32_t tisp_g_awb_start(int arg1, int32_t * arg2);
+static int32_t tisp_g_awb_start(int unused0, int32_t *mf_gains);
 static int32_t tisp_s_awb_algo(uint32_t a0, uint32_t a1);
 static int32_t isp_tlib_api_s_awb_zone_weight(uint32_t a0, uint32_t a1);
 static int32_t isp_tlib_api_g_awb_zone_weight(uint32_t a0, uint32_t a1);
@@ -20722,10 +20722,10 @@ static int32_t tisp_g_ae_it_max(uint32_t a0, uintptr_t a1);
 static int tisp_s_adr_enable(int arg1, int arg2);
 static int tisp_s_defog_enable(int arg1, int arg2);
 static int32_t tisp_set_ae_freeze(uint32_t a0, uint32_t a1);
-static int32_t tisp_get_antiflicker_step(int32_t arg1, int32_t arg2, uint32_t *arg3);
+static int32_t tisp_get_antiflicker_step(int32_t unused0, void *lut_out, uint32_t *count_out);
 static int32_t tisp_set_ae_attr(int32_t arg1, int32_t *arg2);
-static int32_t tisp_get_ae_attr(int32_t arg1, int32_t arg2);
-static int32_t tisp_get_ae_state(int32_t arg1, char *arg2);
+static int32_t tisp_get_ae_attr(int32_t unused0, uintptr_t ctrls_out);
+static int32_t tisp_get_ae_state(int32_t unused0, char *state_out);
 static int32_t tisp_get_blc_attr(void);
 static int32_t tisp_set_defog_strength(uint32_t a0, uintptr_t a1);
 static int32_t tisp_get_defog_strength(uint32_t a0, uintptr_t a1);
@@ -20740,7 +20740,8 @@ int64_t tisp_set_frame_drop(uint32_t arg1, uint32_t arg2, unsigned long arg3);
 static int32_t tisp_get_frame_drop(int32_t arg1, int32_t arg2, int32_t *arg3);
 static int32_t tisp_s_rgb_coefft(int32_t arg1, int16_t *arg2);
 static int tisp_g_rgb_coefft(int32_t *out);
-int32_t tisp_lsc_hvflip(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
+int32_t tisp_lsc_hvflip(uint32_t unused, uint32_t width, uint32_t height,
+                        uint32_t flip, uint32_t mirror);
 int32_t tisp_s_mscaler_mask_block_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_mscaler_mask_block_attr(uint32_t a0, uintptr_t a1);
 static int32_t tisp_s_osd_attr(int32_t arg1, uint8_t *arg2);
@@ -95117,9 +95118,9 @@ static int32_t tisp_top_init(int32_t arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064b70 origin=model_output original=lib_tisp_debug_info */
-static int32_t lib_tisp_debug_info(int32_t arg1) {
-    private_seq_printf(arg1, "****************** LIB ISP INFO **********************\n", 0);
-    return private_seq_printf(arg1, "isp version  : %s \n", "isp_20250722a");
+static int32_t lib_tisp_debug_info(struct seq_file *m) {
+    private_seq_printf(m, "****************** LIB ISP INFO **********************\n", 0);
+    return private_seq_printf(m, "isp version  : %s \n", "isp_20250722a");
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064bd0 origin=model_output original=tisp_enable_tuning */
@@ -96196,9 +96197,15 @@ static int32_t tisp_set_ae_comp(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065790 origin=model_output original=tisp_get_ae_comp */
-static char tisp_get_ae_comp(int32_t arg1, char *arg2)
+/*
+ * GetAeComp trampoline.  `unused0` is the context word the stock handler
+ * ignores; `comp_out`, when non-NULL, receives the current AE compensation
+ * byte (low byte of regtrace_t23_source_ae_compensation).  The byte is also
+ * returned.
+ */
+static char tisp_get_ae_comp(int32_t unused0, char *comp_out)
 {
-	return tisp_ae_g_comp(arg1, arg2);
+	return tisp_ae_g_comp(unused0, comp_out);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657a0 origin=fragment_seed original=tisp_get_ae_luma */
@@ -96272,9 +96279,14 @@ static uint32_t tisp_get_contrast(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065830 origin=model_output original=tisp_get_bcsh_hue */
-uint8_t tisp_get_bcsh_hue(int32_t arg1, uint8_t *arg2)
+/*
+ * GetBcshHue trampoline.  `unused0` is the context word the stock handler
+ * ignores; when `hue_out` is a valid pointer it receives the current BCSH
+ * hue byte (bcsh_hue_user), which is also returned.
+ */
+uint8_t tisp_get_bcsh_hue(int32_t unused0, uint8_t *hue_out)
 {
-	return tisp_bcsh_g_hue(arg1, arg2);
+	return tisp_bcsh_g_hue(unused0, hue_out);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065840 origin=model_output original=tisp_top_sel */
@@ -96901,9 +96913,14 @@ tisp_s_awb_cluster(int32_t arg1,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066534 origin=fragment_seed original=tisp_g_awb_cluster */
-static int32_t tisp_g_awb_cluster(uint32_t a0, uintptr_t a1)
+/*
+ * GetAwbClust trampoline.  `unused0` is the context word the stock handler
+ * ignores; `cluster_out` receives the 40-byte IMPISPAWBCluster result
+ * (10 uint32_t words in user order, converted by t23x_awb_cluster_get).
+ */
+static int32_t tisp_g_awb_cluster(uint32_t unused0, uintptr_t cluster_out)
 {
-    return tisp_awb_get_cluster_awb_params(a0, a1);
+    return tisp_awb_get_cluster_awb_params(unused0, cluster_out);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006655c origin=model_output original=tisp_s_awb_ct_trend */
@@ -97779,9 +97796,14 @@ static int32_t tisp_s_awb_start(int32_t arg1, int32_t arg2, int32_t arg3)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006705c origin=model_output original=tisp_g_awb_start */
+/*
+ * GetAwbStart trampoline.  `unused0` is the context word the stock handler
+ * ignores; `mf_gains` receives the current manual-frame RG/BG gain pair
+ * (two int32_t words, 8 bytes, the p[2]/p[3] words of _awb_mf_para).
+ */
 __attribute__((used))
-static int32_t tisp_g_awb_start(int32_t arg1, int32_t *arg2) {
-	return tiziano_g_awb_start(arg1, arg2);
+static int32_t tisp_g_awb_start(int32_t unused0, int32_t *mf_gains) {
+	return tiziano_g_awb_start(unused0, mf_gains);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006706c origin=fragment_seed original=tisp_s_awb_algo */
@@ -98179,9 +98201,15 @@ tisp_set_ae_freeze0xe0:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000674dc origin=model_output original=tisp_get_antiflicker_step */
-static int32_t tisp_get_antiflicker_step(int32_t arg1, int32_t arg2, uint32_t *arg3)
+/*
+ * GetAntiflickerStep trampoline.  `unused0` is the context word the stock
+ * handler ignores; `lut_out` receives the 480-byte deflicker LUT and
+ * `count_out` the active node count (_nodes_num).  Returns -1 while no
+ * deflicker table is loaded (_deflicker_para != 1), else 0.
+ */
+static int32_t tisp_get_antiflicker_step(int32_t unused0, void *lut_out, uint32_t *count_out)
 {
-    return tisp_ae_get_antiflicker_step(arg1, arg2, arg3);
+    return tisp_ae_get_antiflicker_step(unused0, lut_out, count_out);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000674ec origin=model_output original=tisp_set_ae_attr */
@@ -98192,15 +98220,26 @@ static int32_t tisp_set_ae_attr(int32_t arg1, int32_t *arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067540 origin=model_output original=tisp_get_ae_attr */
-static int32_t tisp_get_ae_attr(int32_t arg1, int32_t arg2)
+/*
+ * GetAeAttr trampoline.  `unused0` is the context word the stock handler
+ * ignores; `ctrls_out` receives a copy of tisp_ae_ctrls (44 uint32_t words,
+ * 176 bytes; layout in tx_isp_t23_tuning_ext.h).
+ */
+static int32_t tisp_get_ae_attr(int32_t unused0, uintptr_t ctrls_out)
 {
-	return tisp_ae_manual_get(arg1, arg2);
+	return tisp_ae_manual_get(unused0, ctrls_out);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067550 origin=model_output original=tisp_get_ae_state */
-static int32_t tisp_get_ae_state(int32_t arg1, char *arg2)
+/*
+ * GetAeState trampoline.  `unused0` is the context word the stock handler
+ * ignores; `state_out` receives the 12-byte IMPISPAEState: stable byte at
+ * offset 0 (word 1 of _ae_stat != 0), target at 4 (word 0), ae_mean at 8
+ * (word 2).  See t23x_ae_state_pack().
+ */
+static int32_t tisp_get_ae_state(int32_t unused0, char *state_out)
 {
-    return tisp_ae_state_get(arg1, arg2);
+    return tisp_ae_state_get(unused0, state_out);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067560 origin=fragment_seed original=tisp_get_blc_attr */
@@ -98429,9 +98468,16 @@ static int tisp_g_rgb_coefft(int32_t *out)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000677cc origin=fragment_seed original=tisp_lsc_hvflip */
-int32_t tisp_lsc_hvflip(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
+/*
+ * LSC mesh orientation trampoline.  `unused` is the context word the stock
+ * handler ignores; `width`/`height` are the sensor dimensions and `flip`
+ * (bit 1, vertical) / `mirror` (bit 0, horizontal) are 0/1 flags.  The
+ * callee rejects zero dimensions or flags above 1.
+ */
+int32_t tisp_lsc_hvflip(uint32_t unused, uint32_t width, uint32_t height,
+                        uint32_t flip, uint32_t mirror)
 {
-    return tisp_lsc_mirror_flip(a0, a1, a2, a3, arg4);
+    return tisp_lsc_mirror_flip(unused, width, height, flip, mirror);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000677dc origin=fragment_seed original=tisp_s_mscaler_mask_block_attr */
