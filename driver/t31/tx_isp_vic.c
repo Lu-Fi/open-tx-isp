@@ -5,7 +5,7 @@
 #include <linux/interrupt.h>
 #include <linux/ratelimit.h>
 #include <linux/version.h>
-
+#include "tx_isp_t31_regs.h"
 #include <linux/i2c.h>
 #include <linux/clk.h>
 #include <linux/vmalloc.h>
@@ -895,24 +895,24 @@ int vic_mdma_irq_function(struct tx_isp_vic_device *vic_dev, int channel)
 			u32 next_addr;
 
 			if (vic_base) {
-				next_addr = readl(vic_base + ((cur_idx + 0xc6) << 2)) + frame_size;
+				next_addr = readl(vic_base + VIC_MDMA_BANK_REG(cur_idx)) + frame_size;
 				vic_mdma_ch0_set_buff_index = next_idx;
-				writel(next_addr, vic_base + ((next_idx + 0xc6) << 2));
+				writel(next_addr, vic_base + VIC_MDMA_BANK_REG(next_idx));
 			}
 			vic_mdma_ch0_sub_get_num--;
 
 			/* OEM: when sub_get_num wraps to 7 (underflow), disable MDMA sub-get */
 			if (vic_mdma_ch0_sub_get_num == 7 && vic_base)
-				writel(readl(vic_base + 0x300) & 0xfff0ffff, vic_base + 0x300);
+				writel(readl(vic_base + VIC_DMA_CONTROL) & VIC_DMA_CTRL_SUBGET_CLR, vic_base + VIC_DMA_CONTROL);
 		} else if (channel == 1 && vic_mdma_ch1_sub_get_num > 0) {
 			u32 cur_idx = vic_mdma_ch1_set_buff_index;
 			u32 next_idx = (cur_idx + 1) % 5;
 			u32 next_addr;
 
 			if (vic_base) {
-				next_addr = readl(vic_base + ((cur_idx + 0xc6) << 2)) + frame_size;
+				next_addr = readl(vic_base + VIC_MDMA_BANK_REG(cur_idx)) + frame_size;
 				vic_mdma_ch1_set_buff_index = next_idx;
-				writel(next_addr, vic_base + ((next_idx + 0xc6) << 2));
+				writel(next_addr, vic_base + VIC_MDMA_BANK_REG(next_idx));
 			}
 			vic_mdma_ch1_sub_get_num--;
 		}
@@ -927,7 +927,7 @@ int vic_mdma_irq_function(struct tx_isp_vic_device *vic_dev, int channel)
 			goto out;
 
 		{
-			u32 current_dma_addr = vic_base ? readl(vic_base + 0x380) : 0;
+			u32 current_dma_addr = vic_base ? readl(vic_base + VIC_DMA_CUR_ADDR) : 0;
 			struct vic_buffer_entry *done_buf;
 			u32 deliver_addr = 0;
 			int i;
@@ -993,7 +993,7 @@ int vic_mdma_irq_function(struct tx_isp_vic_device *vic_dev, int channel)
 					       __func__);
 					if (vic_base)
 						pr_err("VIC_ADDR_DMA_CONTROL : 0x%x\n",
-						       readl(vic_base + 0x300));
+						       readl(vic_base + VIC_DMA_CONTROL));
 				}
 			}
 
@@ -1015,7 +1015,7 @@ refill:
 
 				if (vic_base)
 					writel(f_buf->buffer_addr,
-					       vic_base + ((f_buf->buffer_index + 0xc6) << 2));
+					       vic_base + VIC_MDMA_BANK_REG(f_buf->buffer_index));
 
 				list_add_tail(&f_buf->list, &vic_dev->done_head);
 				vic_dev->active_buffer_count++;
