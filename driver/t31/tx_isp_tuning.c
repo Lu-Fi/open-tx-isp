@@ -5607,12 +5607,12 @@ static uint32_t tisp_ae_effective_max_it(void)
 static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
                      uint32_t *exp_out, uint32_t *ag_out, uint32_t *dg_out)
 {
-    uint32_t s0 = _AePointPos.data[0];  /* OEM: *arg14 = precision */
-    uint32_t qm = s0 & 31;
+    uint32_t ae_prec = _AePointPos.data[0];  /* OEM: *arg14 = precision */
+    uint32_t qm = ae_prec & 31;
 
-    uint32_t s5 = _ae_stat.data[0];     /* target from tisp_ae_target */
+    uint32_t ae_target = _ae_stat.data[0];     /* target from tisp_ae_target */
     uint32_t v0_34 = _ae_stat.data[1];  /* convergence mode flag */
-    uint32_t var_c8 = _ae_stat.data[3]; /* scene mode */
+    uint32_t scene_mode = _ae_stat.data[3]; /* scene mode */
     uint32_t v0_38 = _ae_stat.data[4];  /* convergence counter */
 
     /* Continue from the requested tuple.  _ae_result is the delayed applied
@@ -5622,9 +5622,9 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     uint32_t cur_ag = ae0_req_ag;
     uint32_t cur_dg = ae0_req_dg;
 
-    uint32_t var_dc;
+    uint32_t ev_step0;
     uint32_t v0_15;
-    uint32_t var_e0;
+    uint32_t ev_step1;
     uint32_t v0_16;
     uint32_t a3_3;
     uint32_t v0_17;
@@ -5640,22 +5640,22 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     uint32_t v0_19;
     uint32_t v0_9;
     uint32_t v0_21;
-    uint32_t s2;
+    uint32_t fifo_depth;
     uint32_t v0_23;
     uint32_t v0_40;
-    uint32_t var_c4; /* output IT (mutable) */
+    uint32_t out_it; /* output IT (mutable) */
     uint32_t v0_41;
-    uint32_t var_d4; /* output AG (mutable) */
+    uint32_t out_ag; /* output AG (mutable) */
     uint32_t v0_42;
-    uint32_t var_d0; /* output DG (mutable) */
+    uint32_t out_dg; /* output DG (mutable) */
     uint32_t v0_43;
-    uint32_t var_b8; /* base EV in Q-format */
+    uint32_t ev_q; /* base EV in Q-format */
     uint32_t s6_2; /* historical measured-luma average (from FIFO) */
     uint32_t s2_2; /* new computed EV → written to _ae_ev */
     uint32_t var_cc_2; /* convergence in progress flag */
     uint32_t var_c0_1;
     uint32_t v0_68; /* ratio = target_luma / smoothed FIFO luma */
-    uint32_t v0_69; /* new_ev = var_b8 * ratio */
+    uint32_t v0_69; /* new_ev = ev_q * ratio */
     uint32_t local_ev[10];
     uint32_t local_at[10];
     const uint32_t *active_ev;
@@ -5673,8 +5673,8 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     }
 
     /* OEM arg11: EV interpolation parameters */
-    var_dc = ae_ev_step.data[0];
-    var_e0 = ae_ev_step.data[1];
+    ev_step0 = ae_ev_step.data[0];
+    ev_step1 = ae_ev_step.data[1];
     a3_3 = ae_ev_step.data[2];
     a3_4 = ae_ev_step.data[3];
     v0_1 = ae_ev_step.data[4];
@@ -5686,14 +5686,14 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     v0_9 = ae_stable_tol.data[3];
 
     /* OEM arg1: state from _exp_parameter */
-    s2 = _exp_parameter.data[2];  /* FIFO depth control */
+    fifo_depth = _exp_parameter.data[2];  /* FIFO depth control */
     v0_40 = _exp_parameter.data[7]; /* step param A */
     v0_41 = _exp_parameter.data[8]; /* step param B */
     v0_42 = _exp_parameter.data[0]; /* initial ref value */
     v0_43 = _exp_parameter.data[1]; /* conv threshold */
 
     if (ae_fifo_depth_override != 0)
-        s2 = ae_fifo_depth_override;
+        fifo_depth = ae_fifo_depth_override;
 
     /* OEM arg10: anti-flicker exposure-distribution mode.  The stock
      * SC2336 blob supplies [1, 0, 20], selecting the generated exposure-node
@@ -5718,18 +5718,18 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
 
     /* Local copies of the EV and auto-target lists (may be scaled). */
 
-    /* cur_* is the applied tuple used to form var_b8.  The OEM arg28/29/31
+    /* cur_* is the applied tuple used to form ev_q.  The OEM arg28/29/31
      * pointers are different: they point at the configured minimum IT/AG/DG
      * values in the IspAeExp pointer table.  Phase H redistributes every new
     * EV from that minimum tuple. */
     if (cur_ag == 0) cur_ag = data_c46a0 ? data_c46a0 : 0x400;
     if (cur_dg == 0) cur_dg = data_c46ac ? data_c46ac : 0x400;
-    var_c4 = data_c4714 ? data_c4714 : 1;
-    var_d4 = data_c470c ? data_c470c : (1u << qm);
-    var_d0 = 1u << qm;
+    out_it = data_c4714 ? data_c4714 : 1;
+    out_ag = data_c470c ? data_c470c : (1u << qm);
+    out_dg = 1u << qm;
 
-    /* ---- Compute base EV (OEM: var_b8) ---- */
-    var_b8 = fix_point_mult3_32(s0, cur_ag, cur_dg, cur_it << (qm));
+    /* ---- Compute base EV (OEM: ev_q) ---- */
+    ev_q = fix_point_mult3_32(ae_prec, cur_ag, cur_dg, cur_it << (qm));
 
     /* ---- Phase A: Copy EV/auto-target tables and optionally scale them ---- */
     {
@@ -5765,14 +5765,14 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
             hist_centroid = 255;
 
         /* Stock scale factor: (256 - histogram_centroid / 2) / 256. */
-        scale = fix_point_div_32(s0,
+        scale = fix_point_div_32(ae_prec,
                 (256 - (hist_centroid >> 1)) << qm,
                 256 << qm);
 
         for (i = 0; i < 10; i++) {
-            local_ev[i] = fix_point_mult2_32(s0,
+            local_ev[i] = fix_point_mult2_32(ae_prec,
                     local_ev[i] << qm, scale) >> qm;
-            local_at[i] = fix_point_mult2_32(s0,
+            local_at[i] = fix_point_mult2_32(ae_prec,
                     local_at[i] << qm, scale) >> qm;
         }
 
@@ -5870,7 +5870,7 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
             s6_2 = fifo_target;
         } else {
             /* Compute partial weighted mean of FIFO entries */
-            uint32_t depth = s2;
+            uint32_t depth = fifo_depth;
             uint32_t offset, sum_w = 0, sum_wv = 0;
 
             if (depth == 0) depth = 1;
@@ -5893,29 +5893,29 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     /* ---- Phase D: Handle ae_ev_init + call tisp_ae_target ---- */
     if (IspAeFlag == 1) {
         if (ae_ev_init_en == 1) {
-            var_b8 = ae_ev_init_strict << qm;
+            ev_q = ae_ev_init_strict << qm;
             data_a0dfc = 0;
             ae_ev_init_en = 0;
         }
-        s5 = tisp_ae_target_ex(var_b8, active_ev, active_at, s0);
+        ae_target = tisp_ae_target_ex(ev_q, active_ev, active_at, ae_prec);
     }
 
     /* Compute ratio = target_luma / smoothed measured-luma FIFO value */
     {
         uint32_t s2_1 = s6_2 << qm;
         if (s2_1 == 0) s2_1 = 1;
-        v0_68 = fix_point_div_32(s0, s5 << qm, s2_1);
+        v0_68 = fix_point_div_32(ae_prec, ae_target << qm, s2_1);
         {
             static int ratio_diag;
             if (ratio_diag < 5) {
                 pr_info("AE_RATIO[%d]: s0=%u qm=%u s5=%u s5q=0x%x s6_2=%u s2_1=0x%x v0_68=0x%x\n",
-                    ratio_diag, s0, qm, s5, s5 << qm, s6_2, s2_1, v0_68);
+                    ratio_diag, ae_prec, qm, ae_target, ae_target << qm, s6_2, s2_1, v0_68);
                 ratio_diag++;
             }
         }
     }
-    /* Compute new_ev = var_b8 * ratio */
-    v0_69 = fix_point_mult2_32(s0, var_b8, v0_68);
+    /* Compute new_ev = ev_q * ratio */
+    v0_69 = fix_point_mult2_32(ae_prec, ev_q, v0_68);
 
     /* ---- Phase E: Convergence bounds check ---- */
     var_cc_2 = 0;
@@ -5924,11 +5924,11 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     if (v0_34 == 1) {
         /* Vendor 0x506a4..0x506e0 (tx-isp-t31.ko H20221206a): stable and
          * the ratio inside the stable_tol band -> hold: _ae_ev = current
-         * EV, stable stays 1, target s5 kept (branch to 0x50c10).  Only a
+         * EV, stable stays 1, target ae_target kept (branch to 0x50c10).  Only a
          * ratio outside the band clears the flag and re-checks the margins
          * (openimp #553: ours always fell through and kept re-aiming). */
         if (v0_68 < v0_6 && v0_7 < v0_68) {
-            s2_2 = var_b8;
+            s2_2 = ev_q;
             _ae_stat.data[2] = fifo_target;
             var_cc_2 = 1;
             goto phase_g;
@@ -5937,33 +5937,33 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
         goto phase_e_check_margins;
     } else if (v0_34 == 0) {
 phase_e_check_margins:
-        if (s6_2 < s5 - v0_8) {
+        if (s6_2 < ae_target - v0_8) {
             var_cc_2 = 0;
             goto phase_f_target;
         }
-        if (s5 + v0_9 < s6_2) {
+        if (ae_target + v0_9 < s6_2) {
             var_cc_2 = 0;
             goto phase_f_target;
         }
         /* Within deadband — set stable */
         _ae_stat.data[1] = 1;
         _ae_stat.data[2] = fifo_target;
-        _ae_stat.data[0] = s5;
+        _ae_stat.data[0] = ae_target;
 
         if (data_a0df4 == 1) {
             /* OEM: goto phase_f_target to recompute s2_2 */
             var_cc_2 = 1;
             goto phase_f_target;
         } else {
-            s2_2 = var_b8;
+            s2_2 = ev_q;
             var_cc_2 = 1;
-            s5 = 0;  /* OEM: $s5 = 0 in stable path */
+            ae_target = 0;  /* OEM: $ae_target = 0 in stable path */
         }
     } else {
         /* v0_34 > 1 or undefined */
         s2_2 = 0;
         var_cc_2 = v0_34;
-        s5 = 0;
+        ae_target = 0;
     }
 
     goto phase_g;
@@ -5971,22 +5971,22 @@ phase_e_check_margins:
 phase_f_target:
     /* ---- Phase F: Compute new target and EV interpolation ---- */
     data_a0df4 = 0;
-    s5 = tisp_ae_target_ex(v0_69, active_ev, active_at, s0);
-    _ae_stat.data[0] = s5;
+    ae_target = tisp_ae_target_ex(v0_69, active_ev, active_at, ae_prec);
+    _ae_stat.data[0] = ae_target;
 
     {
         uint32_t diff;
         uint32_t s2_1;
         uint32_t v0_75;
         uint32_t one_q;
-        if (s6_2 >= s5)
-            diff = s6_2 - s5;
+        if (s6_2 >= ae_target)
+            diff = s6_2 - ae_target;
         else
-            diff = s5 - s6_2;
+            diff = ae_target - s6_2;
 
         /* OEM: v0_75 = fix_div(diff << q, s6_2 << q) */
         s2_1 = s6_2 << qm;
-        v0_75 = fix_point_div_32(s0, diff << qm, s2_1 ? s2_1 : 1);
+        v0_75 = fix_point_div_32(ae_prec, diff << qm, s2_1 ? s2_1 : 1);
         one_q = 1u << qm;
 
         /* OEM tisp_ae_tune (0x507b4) adjusts the stack-local interpolation
@@ -6007,38 +6007,38 @@ phase_f_target:
                 uint32_t s3_tune = 0x80u << qm;
 
                 /* OEM: arg6 = one_q (unity in Q-format) */
-                if (one_q < tune_a + var_dc)
-                    tune_a = one_q - var_dc;
-                if (one_q < tune_b + var_e0)
-                    tune_b = one_q - var_e0;
+                if (one_q < tune_a + ev_step0)
+                    tune_a = one_q - ev_step0;
+                if (one_q < tune_b + ev_step1)
+                    tune_b = one_q - ev_step1;
 
                 if (s3_tune == 0) s3_tune = 1;
-                var_dc = var_dc + fix_point_div_32(s0,
-                        fix_point_mult3_32(s0, s7_tune, tune_a, tune_a),
+                ev_step0 = ev_step0 + fix_point_div_32(ae_prec,
+                        fix_point_mult3_32(ae_prec, s7_tune, tune_a, tune_a),
                         s3_tune);
-                var_e0 = var_e0 + fix_point_div_32(s0,
-                        fix_point_mult3_32(s0, s7_tune, tune_b, tune_b),
+                ev_step1 = ev_step1 + fix_point_div_32(ae_prec,
+                        fix_point_mult3_32(ae_prec, s7_tune, tune_b, tune_b),
                         s3_tune);
             }
         }
 
         /* OEM EXACT: keep the interpolated ratio in Q(q*2) until the
-         * 64-bit hi/lo clamp and the final var_b8 scaling are complete. */
+         * 64-bit hi/lo clamp and the final ev_q scaling are complete. */
         {
             uint64_t base_q2 = (uint64_t)one_q << qm;
             uint64_t interp_q2;
 
-            if (s6_2 >= s5) {
+            if (s6_2 >= ae_target) {
                 /* Over-exposed: decrease EV. */
                 if ((uint32_t)(-(int32_t)v0_1) >= (uint32_t)(-(int32_t)v0_75)) {
                     /* Linear response when v0_75 >= v0_1. */
                     interp_q2 = base_q2 - fix_point_mult2_64_native(qm * 2,
-                            (uint64_t)var_dc << qm,
+                            (uint64_t)ev_step0 << qm,
                             (uint64_t)v0_75 << qm);
                 } else {
                     /* Quadratic response uses div64(interp, (1.0 - v0_75)). */
                     uint64_t interp = fix_point_mult3_64_native(qm * 2,
-                            (uint64_t)var_dc << qm,
+                            (uint64_t)ev_step0 << qm,
                             (uint64_t)v0_75 << qm,
                             (uint64_t)v0_75 << qm);
                     uint64_t denom = (uint64_t)(one_q - v0_75) << qm;
@@ -6050,12 +6050,12 @@ phase_f_target:
                 /* Under-exposed: increase EV. */
                 if (a3_4 >= v0_75) {
                     interp_q2 = base_q2 + fix_point_mult3_64_native(qm * 2,
-                            (uint64_t)var_e0 << qm,
+                            (uint64_t)ev_step1 << qm,
                             (uint64_t)v0_75 << qm,
                             (uint64_t)v0_75 << qm);
                 } else {
                     interp_q2 = base_q2 + fix_point_mult2_64_native(qm * 2,
-                            (uint64_t)var_e0 << qm,
+                            (uint64_t)ev_step1 << qm,
                             (uint64_t)v0_75 << qm);
                 }
             }
@@ -6064,11 +6064,11 @@ phase_f_target:
              * a clamp (see tx_isp_t31_ae_step.h). */
             interp_q2 = t31_ae_min_step_q2(interp_q2, base_q2,
                                            (uint64_t)a3_3 << qm);
-            /* OEM EXACT: scale the clamped ratio by var_b8, shift back to Qq,
+            /* OEM EXACT: scale the clamped ratio by ev_q, shift back to Qq,
              * then keep at least unity if the 64-bit result fits in 32 bits. */
             {
                 uint64_t scaled = fix_point_mult2_64_native(qm * 2,
-                        (uint64_t)var_b8 << qm, interp_q2);
+                        (uint64_t)ev_q << qm, interp_q2);
                 scaled >>= qm;
 
                 if ((scaled >> 32) != 0) {
@@ -6089,7 +6089,7 @@ phase_f_target:
         /* isp_ae_log >= 2: one trace line every isp_ae_log frames */
         if (isp_ae_log >= 2 && (ae_dbg_cnt++ % isp_ae_log) == 0) {
             printk(KERN_INFO "AE_TRACE[%d]: wmean=%u s5=%u s6=%u var_b8=0x%x s2_2=0x%x v0_68=0x%x v0_34=%u var_cc=%u dc=0x%x e0=0x%x a33=0x%x a34=0x%x v01=0x%x q=%u it=%u ag=0x%x dg=0x%x\n",
-                ae_trace, wmean, s5, s6_2, var_b8, s2_2, v0_68, v0_34, var_cc_2, var_dc, var_e0, a3_3, a3_4, v0_1, qm, cur_it, cur_ag, cur_dg);
+                ae_trace, wmean, ae_target, s6_2, ev_q, s2_2, v0_68, v0_34, var_cc_2, ev_step0, ev_step1, a3_3, a3_4, v0_1, qm, cur_it, cur_ag, cur_dg);
             ae_trace++;
         }
     }
@@ -6099,7 +6099,7 @@ phase_g:
     _ae_ev = s2_2;
 
     /* ---- Phase H: Gain distribution (OEM EXACT from 0x50b4c) ---- */
-    if (var_b8 != s2_2 || data_a0df8 != 0 || data_a0dfc == 0) {
+    if (ev_q != s2_2 || data_a0df8 != 0 || data_a0dfc == 0) {
         uint32_t gain_mode = data_c46d0;
         uint32_t one_q = 1u << qm;
 
@@ -6108,9 +6108,9 @@ phase_g:
 
         if (gain_mode != 0 && gain_mode != 1) {
             /* OEM: unknown mode → zero all (NOT restore current) */
-            var_d0 = 0;
-            var_d4 = 0;
-            var_c4 = 0;
+            out_dg = 0;
+            out_ag = 0;
+            out_it = 0;
             goto phase_h_scene_detect;
         }
 
@@ -6120,21 +6120,21 @@ phase_g:
             uint32_t s4_q;
 
             /* OEM: clamp ref_it to max, update shared state */
-            if (var_c4 < ref_it) {
+            if (out_it < ref_it) {
                 uint32_t clamped = (ref_it < v0_19) ? ref_it : v0_19;
-                var_c4 = clamped;
+                out_it = clamped;
             }
-            data_c46a8 = var_c4;  /* OEM: writeback */
+            data_c46a8 = out_it;  /* OEM: writeback */
 
-            s4_q = var_c4 << qm;
+            s4_q = out_it << qm;
             s4_2_flag = 0;  /* assume converged */
 
-            if (fix_point_mult3_32(s0, s4_q, var_d4, var_d0) >= s2_2) {
-                if (s2_2 < var_b8) {
-                    uint32_t ad = fix_point_mult2_32(s0, var_d4, var_d0);
+            if (fix_point_mult3_32(ae_prec, s4_q, out_ag, out_dg) >= s2_2) {
+                if (s2_2 < ev_q) {
+                    uint32_t ad = fix_point_mult2_32(ae_prec, out_ag, out_dg);
                     if (ad > 0) {
-                        var_c4 = (fix_point_div_32(s0, s2_2, ad)) >> qm;
-                        if (var_c4 == 0) var_c4 = 1;
+                        out_it = (fix_point_div_32(ae_prec, s2_2, ad)) >> qm;
+                        if (out_it == 0) out_it = 1;
                     }
                 }
                 goto phase_h_converged;
@@ -6142,32 +6142,32 @@ phase_g:
 
             /* OEM: compute needed ratio, check if AG*DG can reach */
             {
-                uint32_t v0_175 = fix_point_div_32(s0, s2_2, s4_q ? s4_q : 1);
+                uint32_t v0_175 = fix_point_div_32(ae_prec, s2_2, s4_q ? s4_q : 1);
 
-                if (fix_point_mult2_32(s0, v0_21, var_d0) >= v0_175) {
+                if (fix_point_mult2_32(ae_prec, v0_21, out_dg) >= v0_175) {
                     /* AG alone can reach → compute exact AG */
-                    var_d4 = fix_point_div_32(s0, s2_2,
-                            fix_point_mult2_32(s0, s4_q ? s4_q : 1, var_d0));
+                    out_ag = fix_point_div_32(ae_prec, s2_2,
+                            fix_point_mult2_32(ae_prec, s4_q ? s4_q : 1, out_dg));
                     goto phase_h_scene_detect;
                 }
 
                 /* AG maxed, compute DG remainder */
                 {
-                    uint32_t v0_181 = fix_point_div_32(s0, s2_2,
-                            fix_point_mult2_32(s0, s4_q ? s4_q : 1, v0_21));
-                    var_d0 = (v0_181 < v0_23) ? v0_181 : v0_23;
+                    uint32_t v0_181 = fix_point_div_32(ae_prec, s2_2,
+                            fix_point_mult2_32(ae_prec, s4_q ? s4_q : 1, v0_21));
+                    out_dg = (v0_181 < v0_23) ? v0_181 : v0_23;
                 }
 
                 if (var_cc_2 == 0) {
                     /* Not converged: flag in-progress, set AG to max */
                     s4_2_flag = 1;
-                    var_d4 = v0_21;
+                    out_ag = v0_21;
                     goto phase_h_scene_detect;
                 }
 
                 /* Converged path */
-                _ae_stat.data[3] = var_c8;
-                var_d4 = v0_21;
+                _ae_stat.data[3] = scene_mode;
+                out_ag = v0_21;
                 var_c0_1 = v0_38 + ((v0_38 < 0xff) ? 1 : 0);
                 goto phase_h_output;
             }
@@ -6175,17 +6175,17 @@ phase_g:
 
         /* Mode 0: OEM EXACT gain distribution (0x50bf8) */
         {
-            uint32_t v0_116 = fix_point_mult2_32(s0, var_d4, var_d0);
-            uint32_t v0_118 = var_c4 << qm;
+            uint32_t v0_116 = fix_point_mult2_32(ae_prec, out_ag, out_dg);
+            uint32_t v0_118 = out_it << qm;
             uint32_t v0_121;  /* needed IT*AG*DG / (AG*DG) = needed IT ratio */
             uint32_t s2_3;    /* IT in Q-format */
-            uint32_t fp_4;    /* AG ratio */
+            uint32_t ag_ratio;    /* AG ratio */
             uint32_t s7_1;    /* DG ratio */
             uint32_t v0_126;  /* reference EV ratio */
 
             s4_2_flag = 0;
 
-            if (fix_point_mult2_32(s0, v0_118, v0_116) >= s2_2) {
+            if (fix_point_mult2_32(ae_prec, v0_118, v0_116) >= s2_2) {
                 /* OEM mode-0 Phase H exits directly to the converged path
                  * here; it does not apply an extra local IT-reduction step. */
                 goto phase_h_converged;
@@ -6193,11 +6193,11 @@ phase_g:
 
             /* Compute needed IT ratio and max ratios */
             if (v0_116 == 0) v0_116 = 1;
-            v0_121 = fix_point_div_32(s0, s2_2, v0_116);
+            v0_121 = fix_point_div_32(ae_prec, s2_2, v0_116);
             s2_3 = v0_19 << qm;
-            fp_4 = fix_point_div_32(s0, v0_21, var_d4 ? var_d4 : 1);
-            s7_1 = fix_point_div_32(s0, v0_23, var_d0 ? var_d0 : 1);
-            v0_126 = fix_point_div_32(s0, v0_42 << qm, v0_116 ? v0_116 : 1);
+            ag_ratio = fix_point_div_32(ae_prec, v0_21, out_ag ? out_ag : 1);
+            s7_1 = fix_point_div_32(ae_prec, v0_23, out_dg ? out_dg : 1);
+            v0_126 = fix_point_div_32(ae_prec, v0_42 << qm, v0_116 ? v0_116 : 1);
 
             /* OEM anti-flicker path (0x50ca8..0x50f58).  arg9 is the
              * generated exposure-node LUT and arg16 is its last valid index;
@@ -6208,7 +6208,7 @@ phase_g:
 
                 if (v0_15 != 1) {
                     s2_3 = 0;
-                    fp_4 = 0;
+                    ag_ratio = 0;
                     s7_1 = 0;
                     s4_2_flag = 0;
                     goto phase_h_mode0_apply;
@@ -6223,7 +6223,7 @@ phase_g:
                     /* Walk back from the last valid mains-cycle node until
                      * it is reachable from the current integration time. */
                     while (idx > 0) {
-                        uint32_t entry_q = fix_point_div_32(s0,
+                        uint32_t entry_q = fix_point_div_32(ae_prec,
                                 _deflick_lut.data[idx] << qm,
                                 v0_118 ? v0_118 : 1);
 
@@ -6245,49 +6245,49 @@ phase_g:
                     if (found_q < s2_3)
                         s2_3 = found_q;
 
-                    ag_needed = fix_point_div_32(s0, v0_121,
+                    ag_needed = fix_point_div_32(ae_prec, v0_121,
                                                  s2_3 ? s2_3 : 1);
-                    if (fp_4 >= ag_needed) {
+                    if (ag_ratio >= ag_needed) {
                         s7_1 = one_q;
-                        fp_4 = ag_needed;
+                        ag_ratio = ag_needed;
                         s4_2_flag = 0;
                     } else {
-                        uint32_t dg_needed = fix_point_div_32(s0,
-                                ag_needed, fp_4 ? fp_4 : 1);
+                        uint32_t dg_needed = fix_point_div_32(ae_prec,
+                                ag_needed, ag_ratio ? ag_ratio : 1);
                         if (dg_needed < s7_1)
                             s7_1 = dg_needed;
                         s4_2_flag = 1;
                     }
                 } else if (v0_16 == 0) {
                     s2_3 = (v0_121 >> qm) << qm;
-                    fp_4 = fix_point_div_32(s0, v0_121,
+                    ag_ratio = fix_point_div_32(ae_prec, v0_121,
                                             s2_3 ? s2_3 : 1);
                     s7_1 = v0_15 << qm;
                     s4_2_flag = 0;
                 } else if (v0_16 != v0_15) {
-                    uint32_t target_q = s5 << qm;
-                    uint32_t scaled_node = fix_point_mult2_32(s0,
+                    uint32_t target_q = ae_target << qm;
+                    uint32_t scaled_node = fix_point_mult2_32(ae_prec,
                             first_node_q,
-                            fix_point_div_32(s0, v0_17 << qm,
+                            fix_point_div_32(ae_prec, v0_17 << qm,
                                              target_q ? target_q : 1));
 
                     scaled_node = (scaled_node >> qm) << qm;
                     if (scaled_node >= first_node_q)
                         scaled_node = first_node_q;
                     s2_3 = scaled_node;
-                    fp_4 = v0_15 << qm;
+                    ag_ratio = v0_15 << qm;
                     if (v0_121 < scaled_node) {
                         s7_1 = one_q;
                     } else {
                         s2_3 = (v0_121 >> qm) << qm;
-                        fp_4 = fix_point_div_32(s0, v0_121,
+                        ag_ratio = fix_point_div_32(ae_prec, v0_121,
                                                 s2_3 ? s2_3 : 1);
                         s7_1 = one_q;
                     }
                     s4_2_flag = 0;
                 } else {
-                    fp_4 = v0_16 << qm;
-                    s7_1 = fp_4;
+                    ag_ratio = v0_16 << qm;
+                    s7_1 = ag_ratio;
                     s2_3 = first_node_q;
                     s4_2_flag = 0;
                 }
@@ -6299,17 +6299,17 @@ phase_g:
             if (s2_3 < v0_121) {
                 /* Max IT not enough: need AG/DG too */
                 /* OEM: check if IT * max_AG_ratio >= needed */
-                if (fix_point_mult2_32(s0, s2_3, fp_4) >= v0_121) {
+                if (fix_point_mult2_32(ae_prec, s2_3, ag_ratio) >= v0_121) {
                     /* IT + partial AG is enough */
                     s7_1 = one_q;  /* no DG change */
-                    fp_4 = fix_point_div_32(s0, v0_121, s2_3 ? s2_3 : 1);
+                    ag_ratio = fix_point_div_32(ae_prec, v0_121, s2_3 ? s2_3 : 1);
                     s4_2_flag = 0;
                 } else {
                     /* Need all three: check IT * AG * DG */
-                    if (fix_point_mult3_32(s0, s2_3, fp_4, s7_1) >= v0_121) {
+                    if (fix_point_mult3_32(ae_prec, s2_3, ag_ratio, s7_1) >= v0_121) {
                         /* Partial DG needed */
-                        s7_1 = fix_point_div_32(s0, v0_121,
-                                fix_point_mult2_32(s0, s2_3, fp_4));
+                        s7_1 = fix_point_div_32(ae_prec, v0_121,
+                                fix_point_mult2_32(ae_prec, s2_3, ag_ratio));
                         s4_2_flag = 0;
                     } else {
                         /* All maxed out — still adjusting */
@@ -6319,23 +6319,23 @@ phase_g:
             } else if (v0_126 < v0_121) {
                 /* Between reference and max IT: use IT only */
                 s2_3 = (v0_121 >> qm) << qm;  /* round down to integer IT */
-                fp_4 = fix_point_div_32(s0, v0_121, s2_3 ? s2_3 : 1);
+                ag_ratio = fix_point_div_32(ae_prec, v0_121, s2_3 ? s2_3 : 1);
                 s7_1 = one_q;
                 s4_2_flag = 0;
             } else {
                 /* Below reference: IT alone with unity gains */
                 s2_3 = (v0_121 >> qm) << qm;
-                fp_4 = one_q;
+                ag_ratio = one_q;
                 s7_1 = one_q;
                 s4_2_flag = 0;
             }
 
         phase_h_mode0_apply:
             /* OEM EXACT: multiplicative assignment */
-            var_c4 = s2_3 >> qm;
-            if (var_c4 == 0) var_c4 = 1;
-            var_d4 = fix_point_mult2_32(s0, fp_4, var_d4);
-            var_d0 = fix_point_mult2_32(s0, s7_1, var_d0);
+            out_it = s2_3 >> qm;
+            if (out_it == 0) out_it = 1;
+            out_ag = fix_point_mult2_32(ae_prec, ag_ratio, out_ag);
+            out_dg = fix_point_mult2_32(ae_prec, s7_1, out_dg);
 
             if (var_cc_2 == 0 && v0_34 != 1)
                 goto phase_h_scene_detect;
@@ -6343,56 +6343,56 @@ phase_g:
 
     phase_h_converged:
         /* OEM: converged or already at target */
-        _ae_stat.data[3] = var_c8;
+        _ae_stat.data[3] = scene_mode;
         var_c0_1 = (s4_2_flag == 0) ? 0 :
                    (v0_38 + ((v0_38 < 0xff) ? 1 : 0));
         goto phase_h_output;
 
     phase_h_scene_detect:
         /* OEM Phase I: Scene mode detection (OEM EXACT logic from 0x510a8).
-         * Uses histogram partial sums to determine scene mode (var_c8).
+         * Uses histogram partial sums to determine scene mode (scene_mode).
          * v0_2..v0_5 = ae_scene_mode_th thresholds.
          * ae_hist_dark_sum/ae_hist_bright_sum = histogram partial sums.
          * ae_scene_wmean/ae_scene_total = brightness measures. */
         {
-            uint32_t arg33 = ae_scene_wmean;
-            uint32_t arg34 = ae_scene_total;
+            uint32_t scene_wmean = ae_scene_wmean;
+            uint32_t scene_total = ae_scene_total;
 
-            if (s6_2 >= s5) {
+            if (s6_2 >= ae_target) {
                 /* Overexposed path */
                 if (ae_hist_bright_sum >= ae_hist_dark_sum) {
                     /* Bright dominates — no scene change */
                 } else {
-                    uint32_t s2_q = arg33 << qm;
-                    uint32_t s1_q = arg34 << qm;
+                    uint32_t s2_q = scene_wmean << qm;
+                    uint32_t s1_q = scene_total << qm;
 
-                    if (fix_point_mult2_32(s0, s1_q, v0_5) >= s2_q)
-                        var_c8 = 2;
-                    else if (fix_point_mult2_32(s0, s2_q, v0_3) < s1_q)
-                        var_c8 = 0;
+                    if (fix_point_mult2_32(ae_prec, s1_q, v0_5) >= s2_q)
+                        scene_mode = 2;
+                    else if (fix_point_mult2_32(ae_prec, s2_q, v0_3) < s1_q)
+                        scene_mode = 0;
                     else
-                        var_c8 = 1;
+                        scene_mode = 1;
                 }
             } else {
                 /* Underexposed path */
                 if (ae_hist_dark_sum >= ae_hist_bright_sum) {
                     /* Dark dominates — no scene change */
                 } else {
-                    uint32_t s2_q = arg33 << qm;
-                    uint32_t s1_q = arg34 << qm;
-                    uint32_t v0_189 = (fix_point_mult2_32(s0, s1_q, v0_4) < s2_q) ? 1 : 0;
+                    uint32_t s2_q = scene_wmean << qm;
+                    uint32_t s1_q = scene_total << qm;
+                    uint32_t v0_189 = (fix_point_mult2_32(ae_prec, s1_q, v0_4) < s2_q) ? 1 : 0;
 
                     if (v0_189 != 0)
-                        var_c8 = 2;
+                        scene_mode = 2;
 
-                    if (v0_189 == 0 || arg33 < 0x29)
-                        var_c8 = (fix_point_mult2_32(s0, s2_q, v0_2) < s1_q &&
-                                  arg34 >= 0x29) ? 1 : 0;
+                    if (v0_189 == 0 || scene_wmean < 0x29)
+                        scene_mode = (fix_point_mult2_32(ae_prec, s2_q, v0_2) < s1_q &&
+                                  scene_total >= 0x29) ? 1 : 0;
                 }
             }
         }
 
-        _ae_stat.data[3] = var_c8;
+        _ae_stat.data[3] = scene_mode;
         var_c0_1 = (s4_2_flag == 0) ? 0 :
                    (v0_38 + ((v0_38 < 0xff) ? 1 : 0));
         goto phase_h_output;
@@ -6400,13 +6400,13 @@ phase_g:
     phase_h_output:
         ;  /* fall through to output */
     } else {
-        /* var_b8 == s2_2 and no change flags — OEM: restore initial gains */
-        var_d0 = cur_dg;
-        var_d4 = cur_ag;
-        var_c4 = cur_it;
+        /* ev_q == s2_2 and no change flags — OEM: restore initial gains */
+        out_dg = cur_dg;
+        out_ag = cur_ag;
+        out_it = cur_it;
 
         /* OEM: check convergence counter */
-        _ae_stat.data[3] = var_c8;
+        _ae_stat.data[3] = scene_mode;
         var_c0_1 = 0;
     }
 
@@ -6423,14 +6423,14 @@ phase_g:
     /* AE gain is a multiplicative tuple.  Zero AG/DG collapses the pipeline
      * to black, so keep unity as the minimum even if an upstream mode/path
      * transiently produced 0. */
-    if (var_d4 == 0)
-        var_d4 = 1u << qm;
-    if (var_d0 == 0)
-        var_d0 = 1u << qm;
+    if (out_ag == 0)
+        out_ag = 1u << qm;
+    if (out_dg == 0)
+        out_dg = 1u << qm;
 
-    *exp_out = var_c4;
-    *ag_out = var_d4;
-    *dg_out = var_d0;
+    *exp_out = out_it;
+    *ag_out = out_ag;
+    *dg_out = out_dg;
 
     return (_ae_stat.data[1] != 0) ? 1 : 0;
 }
