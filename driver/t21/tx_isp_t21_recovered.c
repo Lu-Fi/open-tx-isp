@@ -5437,8 +5437,8 @@ int32_t tisp_gib_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
 int32_t tisp_gib_param_array_set(int32_t param_id);
 int32_t tiziano_lsc_lut_parameter(void);
 int32_t jz_isp_lsc_ct(void);
-int32_t tisp_lsc_ct_update(uint32_t a0, uint32_t a1);
-int32_t tisp_lsc_gain_update(uint32_t a0, uint32_t a1);
+int32_t tisp_lsc_ct_update(uint32_t ct_value, uint32_t reserved);
+int32_t tisp_lsc_gain_update(uint32_t gain, uint32_t force);
 int32_t tiziano_lsc_params_refresh(void);
 int32_t tiziano_lsc_dn_params_refresh(void);
 int32_t tiziano_lsc_init(void);
@@ -5656,7 +5656,7 @@ int32_t tisp_mirror_enable(int32_t arg1);
 int32_t tisp_flip_enable(int32_t arg1);
 int32_t tisp_set_fps(int32_t fps);
 int32_t tisp_set_brightness(char arg1);
-uint8_t tisp_g_ae_luma(uint8_t *arg1);
+uint8_t tisp_g_ae_luma(uint8_t *luma_out);
 int32_t tisp_set_sharpness(uint32_t a0);
 int32_t tisp_set_saturation(uint32_t arg);
 int32_t tisp_set_contrast(uint32_t arg);
@@ -5681,7 +5681,7 @@ int32_t tisp_g_af_weight(uint32_t a0);
 int32_t tisp_g_ev_attr(uintptr_t a0);
 static int t21_g_expr(void __user *dst);
 static void t21_ae_it_limits(u32 *min_it, u32 *max_it);
-int32_t tisp_g_wb_attr(void *a0);
+int32_t tisp_g_wb_attr(struct t21_wb_internal_view *wb_attr);
 int32_t tisp_s_wb_attr(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
 int32_t tisp_g_ae_hist(uint32_t a0);
 int32_t tisp_s_ae_hist(void);
@@ -16117,7 +16117,7 @@ int32_t tisp_param_operate_process(void *payload, int payload_len)
 		}
 
 		if (msg_id == 5) {
-			tisp_g_wb_attr((uint32_t *)wb_buf);
+			tisp_g_wb_attr((struct t21_wb_internal_view *)wb_buf);
 			memcpy((char *)reply + 0x18, wb_buf, 0x1c);
 			netlink_send_msg(reply, 0x34);
 			return 0;
@@ -17334,9 +17334,14 @@ int32_t JZ_Isp_Awb(void)
 	return ret;
 }
 
-int32_t tisp_awb_ev_update(uint32_t a0)
+/*
+ * OEM tisp_awb_ev_update: publish the AWB EV word that JZ_Isp_Awb uses for its
+ * day/night hysteresis (the only effect is the store into awb_ev).
+ */
+int32_t tisp_awb_ev_update(uint32_t ev)
 {
-	return (int32_t)LIFT_CALL(L_tisp_awb_ev_update, a0, 0, 0, 0);
+	awb_ev = ev;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010ad8 origin=fragment_seed original=tiziano_awb_params_refresh */
@@ -22550,15 +22555,15 @@ int32_t jz_isp_lsc_ct(void)
 	return (int32_t)LIFT_CALL(L_jz_isp_lsc_ct, 0, 0, 0, 0);
 }
 
-int32_t tisp_lsc_ct_update(uint32_t a0, uint32_t a1)
+int32_t tisp_lsc_ct_update(uint32_t ct_value, uint32_t reserved)
 {
-	return (int32_t)LIFT_CALL(L_tisp_lsc_ct_update, a0, a1, 0, 0);
+	return (int32_t)LIFT_CALL(L_tisp_lsc_ct_update, ct_value, reserved, 0, 0);
 }
 
 
-int32_t tisp_lsc_gain_update(uint32_t a0, uint32_t a1)
+int32_t tisp_lsc_gain_update(uint32_t gain, uint32_t force)
 {
-	return (int32_t)LIFT_CALL(L_tisp_lsc_gain_update, a0, a1, 0, 0);
+	return (int32_t)LIFT_CALL(L_tisp_lsc_gain_update, gain, force, 0, 0);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000018644 origin=fragment_seed original=tiziano_lsc_params_refresh */
@@ -23958,9 +23963,14 @@ int32_t jz_isp_ccm(void)
 }
 
 
-int32_t tisp_ccm_ev_update(uint32_t a0)
+/*
+ * OEM tisp_ccm_ev_update entry point.  The body lives in the lifted unit
+ * (L_tisp_ccm_ev_update in tx_isp_t21_adr_oem.inc) and is too large for GCC
+ * to inline here, so the OEM call shape is kept as this dispatch thunk.
+ */
+int32_t tisp_ccm_ev_update(uint32_t ev)
 {
-	return (int32_t)LIFT_CALL(L_tisp_ccm_ev_update, a0, 0, 0, 0);
+	return (int32_t)LIFT_CALL(L_tisp_ccm_ev_update, ev, 0, 0, 0);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001af1c origin=fragment_seed original=tiziano_ccm_params_refresh */
@@ -28129,6 +28139,12 @@ int32_t tisp_mdns_refresh(uint32_t arg1)
 	return 0;
 }
 
+/*
+ * Keep the __LINE__ values baked into the mdns error messages at their OEM
+ * numbers (the de-lifts above added lines to this file); this also restores
+ * OEM line numbering for the rest of the file.
+ */
+#line 28132
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021ac4 origin=model_output original=tisp_mdns_param_array_get */
 int32_t tisp_mdns_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
 {
@@ -29743,10 +29759,17 @@ int32_t tisp_clm_param_array_set(int32_t param_id, int32_t param)
 }
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000025360 origin=model_output original=tisp_defog_ev_update */
-int32_t tisp_defog_ev_update(uint32_t arg1, uint32_t arg2)
+/*
+ * OEM tisp_defog_ev_update: latch a 64-bit EV sample (IT x gain, Q10,
+ * passed as low/high word) into the 32-bit defog EV word.  The word keeps
+ * the top 22 bits of the low word and the low 10 bits of the high word;
+ * tiziano_defog_process consumes it once tisp_defog_ev_changed is set.
+ */
+int32_t tisp_defog_ev_update(uint32_t ev, uint32_t ev_high)
 {
-	return (int32_t)LIFT_CALL(L_tisp_defog_ev_update, arg1, arg2, 0, 0);
+	tisp_defog_ev_changed = 1;
+	tisp_defog_ev_now = (ev_high << 22) | (ev >> 10);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000025388 origin=model_output original=tiziano_defog_get_data */
@@ -30434,10 +30457,17 @@ int32_t tisp_defog_param_array_set(int32_t param_id, int32_t src)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000027590 origin=model_output original=tisp_adr_ev_update */
-int32_t tisp_adr_ev_update(uint32_t arg1, uint32_t arg2)
+/*
+ * OEM tisp_adr_ev_update: latch a 64-bit EV sample (IT x gain, Q10, passed as
+ * low/high word) into the 32-bit ADR EV word.  The word keeps the top 22 bits
+ * of the low word and the low 10 bits of the high word; tiziano_adr_algorithm
+ * consumes it once tisp_adr_ev_changed is set.
+ */
+int32_t tisp_adr_ev_update(uint32_t ev, uint32_t ev_high)
 {
-	return (int32_t)LIFT_CALL(L_tisp_adr_ev_update, arg1, arg2, 0, 0);
+	tisp_adr_ev_changed = 1;
+	tisp_adr_ev_now = (ev_high << 22) | (ev >> 10);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000275b8 origin=fragment_seed original=tiziano_adr_get_data */
@@ -31498,10 +31528,17 @@ int32_t ae_interrupt_hist(void)
 	return 2;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002c34c origin=model_output original=tisp_ae_g_min */
-int32_t tisp_ae_g_min(uint32_t *arg1)
+/*
+ * OEM tisp_ae_g_min: report the AE lower bounds.  Both limits are plain
+ * 4-byte OEM objects: min integration time (min_it) and minimum analog gain
+ * (min_ag), in that order.  The OEM keeps this call out of line (its
+ * tisp_g_ae_min passes a two-word stack block), so pin the call shape.
+ */
+noinline int32_t tisp_ae_g_min(uint32_t *out)
 {
-	return LIFT_CALL(L_tisp_ae_g_min, (uint32_t)(uintptr_t)arg1, 0, 0, 0);
+	out[0] = *(const uint32_t *)min_it;
+	out[1] = *(const uint32_t *)min_ag;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002cf90 origin=model_output original=tiziano_deflicker_expt */
@@ -32607,10 +32644,13 @@ int32_t tisp_flip_enable(int32_t arg1)
 	return system_reg_write(0x2318, a1);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000302e0 origin=model_output original=tisp_g_ae_luma */
-uint8_t tisp_g_ae_luma(uint8_t *arg1)
+/*
+ * OEM tisp_g_ae_luma: API getter for the AE luma.  It returns the value and
+ * also stores it through luma_out (see tisp_ae_get_luma).
+ */
+uint8_t tisp_g_ae_luma(uint8_t *luma_out)
 {
-	return tisp_ae_get_luma(arg1);
+	return tisp_ae_get_luma(luma_out);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000302f0 origin=fragment_seed original=tisp_set_sharpness */
@@ -33037,10 +33077,14 @@ static int t21_g_expr(void __user *dst)
 	return private_copy_to_user(dst, &expr, sizeof(expr)) ? -EFAULT : 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003111c origin=fragment_seed original=tisp_g_wb_attr */
-int32_t tisp_g_wb_attr(void *a0)
+/*
+ * OEM tisp_g_wb_attr: copy the complete internal WB record (mode, manual and
+ * measured gains) into the caller's seven-word buffer.  It is the getter half
+ * of tisp_s_wb_attr() and stays a tail call into tisp_g_wb_mode().
+ */
+int32_t tisp_g_wb_attr(struct t21_wb_internal_view *wb_attr)
 {
-	return tisp_g_wb_mode(a0);
+	return tisp_g_wb_mode(wb_attr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000031144 origin=model_output original=tisp_s_wb_attr */
