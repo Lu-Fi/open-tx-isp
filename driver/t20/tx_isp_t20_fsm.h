@@ -258,8 +258,8 @@ struct t20_fsm_ae {
 struct t20_fsm_awb {
 	struct t20_fsm_hdr hdr;
 	uint32_t word_0c;
-	uint16_t field_10;
-	uint8_t field_12;
+	uint16_t zone_count;		/* 0x10: AWB statistics zones */
+	uint8_t auto_mode;		/* 0x12: 1 = AWB auto, 0 = manual/preset */
 	uint8_t pad_13[5];
 	union {
 		uint16_t field_18;
@@ -294,20 +294,20 @@ struct t20_fsm_awb {
 		uint32_t field_778;
 		int32_t color_temp;	/* 0x778: colour temperature, K */
 	};
-	uint8_t field_77c;		/* last reported light source */
+	uint8_t reported_light_source;	/* 0x77c: last light source reported */
 	uint8_t light_source_cand;	/* 0x77d: candidate light source */
-	uint8_t field_77e;		/* hold counter */
+	uint8_t light_source_hold_counter;	/* 0x77e: candidate hold counter */
 	uint8_t pad_77f;
 	int32_t api_mode;		/* 0x780: last AWB_MODE API value */
-	uint32_t field_784;
+	uint32_t inv_cct_first;		/* 0x784: 1e6 / first CCT point */
 	uint32_t color_temp_kelvin;	/* 0x788: current range temperature, K */
-	uint16_t field_78c;
-	uint16_t field_78e;
+	uint16_t inv_rg_first;		/* 0x78c: 0xffff / first RG point */
+	uint16_t inv_bg_first;		/* 0x78e: 0xffff / first BG point */
 	uint16_t rg_pos_inv;		/* 0x790: 0xffff / RG position */
 	uint16_t bg_pos_inv;		/* 0x792: 0xffff / BG position */
 	uint32_t roi;			/* 0x794: AWB ROI, 4 x u8 */
-	uint32_t field_798;
-	uint32_t field_79c;
+	uint32_t light_source_hold_frames;	/* 0x798: frames before a source switch */
+	uint32_t ccm_transition_steps;	/* 0x79c: colour-matrix blend length */
 };
 
 struct t20_fsm_color_matrix {
@@ -459,7 +459,7 @@ struct t20_fsm_flash {
 	struct t20_fsm_hdr hdr;
 	uint8_t pad_0c[4];
 	uint8_t state;			/* 0x10: 0x59 on, 0x5a sequence */
-	uint8_t field_11;		/* sequence step */
+	uint8_t sequence_step;		/* 0x11: flash sequence step */
 	uint8_t pad_12[2];
 	int32_t ref_val;		/* 0x14 */
 	int32_t last_val;		/* 0x18 */
@@ -825,15 +825,15 @@ T20_CTX_AT(awb.field_18, 0x760);
 T20_CTX_AT(awb.light_source, 0x764);
 T20_CTX_AT(awb.field_40, 0x788);
 T20_CTX_AT(awb.light_source_cand, 0xec5);
-T20_CTX_AT(awb.field_798, 0xee0);
+T20_CTX_AT(awb.light_source_hold_frames, 0xee0);
 T20_CTX_AT(dis, 0x152c);
 T20_CTX_AT(sensor.field_da, 0xe6);
 T20_CTX_AT(sensor.field_f1, 0xfd);
 T20_CTX_AT(cmos.manual_gain, 0x110);
-T20_CTX_AT(awb.field_12, 0x75a);
+T20_CTX_AT(awb.auto_mode, 0x75a);
 T20_CTX_AT(awb.static_gain, 0xeb8);
 T20_CTX_AT(awb.api_mode, 0xec8);
-T20_CTX_AT(awb.field_784, 0xecc);
+T20_CTX_AT(awb.inv_cct_first, 0xecc);
 T20_CTX_AT(color_matrix.saturation, 0xefa);
 T20_CTX_AT(color_matrix.out_matrix, 0xf0e);
 T20_CTX_AT(color_matrix.cm_blend, 0xf92);
