@@ -6868,7 +6868,7 @@ int32_t sensor_fsm_clear(struct t20_fsm_sensor *fsm);
 uint32_t sensor_fsm_switch_state(int32_t *fsm, int32_t new_state);
 uint32_t sensor_fsm_process_state(int32_t *fsm);
 int32_t sensor_fsm_process_event(int32_t *fsm, int32_t event);
-void* cmos_fsm_clear(struct t20_fsm_cmos *fsm);
+void* cmos_fsm_clear(uintptr_t a0);
 int32_t cmos_request_interrupt(int32_t *fsm, int32_t mask);
 int cmos_fsm_switch_state(int32_t *arg1, int32_t arg2);
 int32_t cmos_fsm_process_state(int32_t *arg1);
@@ -6880,8 +6880,8 @@ int32_t defect_pixel_fsm_process_event(int32_t *arg1, int32_t arg2);
 int32_t AE_fsm_clear(void *arg1);
 int32_t AE_request_interrupt(int32_t *fsm, int32_t mask);
 int32_t AE_fsm_switch_state(int32_t *arg1, int32_t arg2);
-int32_t AE_fsm_process_state(int32_t *fsm);
-int32_t AE_fsm_process_event(int32_t *fsm_ptr, int32_t event);
+int32_t AE_fsm_process_state(int32_t *arg1);
+int32_t AE_fsm_process_event(int32_t *arg1, int32_t arg2);
 int32_t AWB_fsm_clear(uintptr_t a0);
 int32_t AWB_request_interrupt(int32_t *fsm, int32_t mask);
 int32_t AWB_fsm_switch_state(int32_t *arg1, int32_t arg2);
@@ -39399,32 +39399,28 @@ int32_t sensor_fsm_process_event(int32_t *fsm, int32_t event)
  * argument, so the result depended on stale a1/a2 and the AE exposure limit came out far too
  * high; rewritten from the register-level fragments.)
  */
-T20_NO_STORE_MERGE void* cmos_fsm_clear(struct t20_fsm_cmos *fsm)
+void* cmos_fsm_clear(uintptr_t a0)
 {
-	uintptr_t isp_dgain_limit;
+	uint8_t *c = (uint8_t *)a0;
+	int32_t v;
 
-	/* OEM 0x26e1c: reset the manual/exposure state to auto. */
-	fsm->field_14 = 1;		/* manual gain value (Q8) */
-	fsm->field_18 = 0x100;		/* Q8 unity */
-	fsm->exposure_log2 = 0x20000;	/* Q16: exposure 2.0 */
-	fsm->partition_mode = 0x29;	/* gain first when splitting a target */
-	fsm->history_index = (uint32_t)-1;	/* empty exposure ring */
-	fsm->antiflicker_freq = 50 << 8;	/* 50 Hz, Q8 */
-	fsm->ratio_request = 0x40;	/* Q6 unity */
-	fsm->exposure_ratio = 0x40;	/* Q6 unity */
-	fsm->manual_gain = 0;		/* auto gain */
-	fsm->integration_time = 0;
-	fsm->field_1c6 = 0;
-	fsm->integration_time_long = 0;
-	fsm->isp_dgain_log2 = 0;
-	fsm->target_gain_log2 = 0;
-
-	/* ISP digital-gain hardware limit: Q16 log2 of 4095 plus 4.0
-	 * (0x40000), i.e. the AE exposure limit. */
-	isp_dgain_limit = (uintptr_t)log2_fixed_to_fixed(4095, 12, 16) + 0x40000;
-	fsm->isp_dgain_hw_max_log2 = isp_dgain_limit;
-
-	return (void *)isp_dgain_limit;
+	*(uint32_t *)(c + 20) = 1;
+	*(uint32_t *)(c + 24) = 256;
+	*(uint32_t *)(c + 28) = 0x20000;
+	*(uint32_t *)(c + 72) = 41;
+	*(int32_t *)(c + 420) = -1;
+	*(uint16_t *)(c + 436) = 12800;
+	*(uint32_t *)(c + 444) = 64;
+	*(uint16_t *)(c + 458) = 64;
+	c[16] = 0;
+	*(uint16_t *)(c + 452) = 0;
+	*(uint16_t *)(c + 454) = 0;
+	*(uint16_t *)(c + 456) = 0;
+	*(uint32_t *)(c + 468) = 0;
+	*(uint32_t *)(c + 472) = 0;
+	v = log2_fixed_to_fixed(4095, 12, 16) + 0x40000;
+	*(int32_t *)(c + 484) = v;
+	return (void *)(uintptr_t)v;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e188 origin=model_output original=cmos_request_interrupt */
@@ -39729,49 +39725,47 @@ int32_t AE_fsm_switch_state(int32_t *arg1, int32_t arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e910 origin=model_output original=AE_fsm_process_state */
-int32_t AE_fsm_process_state(int32_t *fsm)
+int32_t AE_fsm_process_state(int32_t *arg1)
 {
-    int32_t state = t20_hdr(fsm)->state;
-    int32_t (*switch_fn)(int32_t *, int32_t) = AE_fsm_switch_state;
+	int32_t state = arg1[1];
 
-    while (1) {
-        if (state == 4)
-            state = 5;
-        else if (state == 5)
-            state = 2;
-        else {
-            if (state != 0)
-                return 5;
-            state = 1;
-        }
-        switch_fn(fsm, state);
-    }
+	while (1) {
+		if (state == 4)
+			state = 5;
+		else if (state == 5)
+			state = 2;
+		else if (state != 0)
+			return 5;
+		else
+			state = 1;
+
+		AE_fsm_switch_state(arg1, state);
+	}
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e98c origin=model_output original=AE_fsm_process_event */
-int32_t AE_fsm_process_event(int32_t *fsm_ptr, int32_t event)
+int32_t AE_fsm_process_event(int32_t *arg1, int32_t arg2)
 {
-	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
-	int32_t new_state;
+	int32_t val;
 
-	if (event == 0xf) {
-		if (fsm->state != 2)
+	if (arg2 == 15) {
+		if (arg1[1] != 2)
 			return 0;
-		new_state = 1;
-	} else if (event == 0x10) {
-		if (fsm->state != 1)
+		val = 1;
+	} else if (arg2 == 16) {
+		if (arg1[1] != 1)
 			return 0;
-		new_state = 2;
+		val = 2;
 	} else {
-		if (event != 1)
+		if (arg2 != 1)
 			return 0;
-		if (fsm->state != 2)
+		if (arg1[1] != 2)
 			return 0;
-		new_state = 4;
+		val = 4;
 	}
 
-	AE_fsm_switch_state(fsm_ptr, new_state);
-	AE_fsm_process_state(fsm_ptr);
+	AE_fsm_switch_state(arg1, val);
+	AE_fsm_process_state(arg1);
 	return 1;
 }
 
