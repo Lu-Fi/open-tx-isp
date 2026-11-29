@@ -161,4 +161,27 @@
 #define DEFOG_PARA_AIR_T_LO_OFF 0x18
 #define DEFOG_PARA_AIR_T_HI_OFF 0x1c
 
+#define ISP_CH_BANK(ch) (((ch) + 0x99) << 8)	/* per-channel scaler register bank */
+#define ISP_CH_CROP_POS 0x28
+#define ISP_CH_CROP_SIZE 0x2c
+#define ISP_CH_STRIDE0 0x80
+#define ISP_CH_STRIDE1 0x98
+
+#define VIC_REG_304 0x304
+#define VIC_REG_310 0x310
+#define VIC_REG_314 0x314
+#define VIC_REG_7800 0x7800
+#define VIC_REG_7804 0x7804
+#define VIC_REG_7810 0x7810
+#define VIC_REG_7814 0x7814
+#define VIC_REG_7820 0x7820
+#define VIC_REG_7824 0x7824
+#define VIC_REG_7828 0x7828
+#define VIC_BASE_PRI_REG_7800 0x7800
+#define VIC_BASE_PRI_REG_7804 0x7804
+#define VIC_BASE_PRI_REG_7814 0x7814
+#define VIC_BASE_PRI_REG_7820 0x7820
+#define VIC_BASE_PRI_REG_7824 0x7824
+#define VIC_BASE_PRI_REG_7828 0x7828
+
 #endif

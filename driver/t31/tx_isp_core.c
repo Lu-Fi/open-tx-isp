@@ -1140,7 +1140,7 @@ int ispcore_video_s_stream(struct tx_isp_subdev *sd, int enable)
     struct tx_isp_dev *isp_dev;
     struct frame_channel_device *frame_chan;
     int result = 0;
-    int var_28 = 0;
+    int irq_flags = 0;
     int vic_state;
     int channel_count;
     int ch;
@@ -1167,8 +1167,8 @@ int ispcore_video_s_stream(struct tx_isp_subdev *sd, int enable)
         return -EINVAL;
     }
 
-    /* Binary Ninja: __private_spin_lock_irqsave($s0 + 0xdc, &var_28) */
-    __private_spin_lock_irqsave(&isp_dev->lock, &var_28);
+    /* Binary Ninja: __private_spin_lock_irqsave($s0 + 0xdc, &irq_flags) */
+    __private_spin_lock_irqsave(&isp_dev->lock, &irq_flags);
 
     /* Binary Ninja: if (*($s0 + 0xe8) s< 3)
      * $s0 = isp_dev (core subdev private data). Offset 0xe8 is isp_dev->state,
@@ -1181,14 +1181,14 @@ int ispcore_video_s_stream(struct tx_isp_subdev *sd, int enable)
         pr_err("*** ISP STATE ERROR: Current ISP state=%d, need >=3 for streaming ***\n", vic_state);
         /* Binary Ninja: isp_printf(2, "Err [VIC_INT] : mipi ch2 hcomp err !!!\n", "ispcore_video_s_stream") */
         isp_printf(2, "Err [VIC_INT] : mipi ch2 hcomp err !!!\n", "ispcore_video_s_stream");
-        /* Binary Ninja: private_spin_unlock_irqrestore($s0 + 0xdc, var_28) */
-        spin_unlock_irqrestore(&isp_dev->lock, var_28);  /* CRITICAL FIX: Use isp_dev->lock, not vic_dev->lock */
+        /* Binary Ninja: private_spin_unlock_irqrestore($s0 + 0xdc, irq_flags) */
+        spin_unlock_irqrestore(&isp_dev->lock, irq_flags);  /* CRITICAL FIX: Use isp_dev->lock, not vic_dev->lock */
         /* Binary Ninja: return 0xffffffff */
         return -1;
     }
 
-    /* Binary Ninja: private_spin_unlock_irqrestore($s0 + 0xdc, var_28) */
-    spin_unlock_irqrestore(&isp_dev->lock, var_28);  /* CRITICAL FIX: Use isp_dev->lock, not vic_dev->lock */
+    /* Binary Ninja: private_spin_unlock_irqrestore($s0 + 0xdc, irq_flags) */
+    spin_unlock_irqrestore(&isp_dev->lock, irq_flags);  /* CRITICAL FIX: Use isp_dev->lock, not vic_dev->lock */
 
     /* Binary Ninja: Reset frame counters */
     /* *($s0 + 0x164) = 0 */
@@ -3354,73 +3354,51 @@ MODULE_PARM_DESC(fcrop_upscale_pct, "front crop: allowed MSCA upscale in percent
 
 int tisp_s_fcrop_control(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5);
 
+/* First eight words of the channel attribute (IMPISPChnAttr as tisp_channel_attr_set gets it); words 8..12 are the front crop (ds0_attr). */
+struct t31_chan_attr_words {
+	int32_t scaler_en, out_w, out_h;
+	int32_t crop_en, crop_x, crop_y, crop_w, crop_h;
+};
+
 int tisp_channel_attr_set(uint32_t channel_id, void* attr)
 {
-    int32_t* arg2 = (int32_t*)attr;
+    struct t31_chan_attr_words *a = attr;
     extern uint8_t tispinfo[];
     extern uint32_t data_b2f34;  /* Frame height */
     extern uint32_t data_b2e04, data_b2e08, data_b2e0c, data_b2e10, data_b2e14;
     extern uint32_t data_b2de8, data_b2dec, data_b2db4, data_b2db8;
     extern uint32_t data_b2d80, data_b2d84;
 
-    int32_t tispinfo_1;
-    int32_t var_34;
-    int32_t tispinfo_2;
-    int32_t tispinfo_4;
-    int32_t s1_2;
-    int32_t var_38;
-    int32_t s2;
-    int32_t s7_1;
-    int32_t var_3c;
-    int32_t a1_2;
-    int32_t var_40;
-    int32_t var_44;
-    int32_t var_48;
-    int32_t var_4c;
-    int32_t var_50;
-    int32_t var_54;
-    int32_t var_58;
-    int32_t var_5c;
-    int32_t var_60;
-    int32_t var_64;
-    int32_t var_68;
-    memcpy(&tispinfo_1, tispinfo, sizeof(tispinfo_1)); /* OEM: read *(int32_t*)tispinfo = ISP width */
-    var_34 = arg2[2];
-    var_38 = arg2[1];
-    var_3c = *arg2;
-    var_40 = arg2[7];
-    var_44 = arg2[6];
-    var_48 = arg2[5];
-    var_4c = arg2[4];
-    var_50 = arg2[3];
-    var_54 = arg2[0xc];
-    var_58 = arg2[0xb];
-    var_5c = arg2[0xa];
-    var_60 = arg2[9];
-    var_64 = arg2[8];
-    var_68 = data_b2f34;
+    int32_t isp_w;
+    int32_t win_w;
+    int32_t out_w_hw;
+    int32_t ch_reg;
+    int32_t win_h;
+    int32_t out_h_hw;
+    int32_t win_xy;
+    memcpy(&isp_w, tispinfo, sizeof(isp_w)); /* OEM: read *(int32_t*)tispinfo = ISP width */
 
     pr_info("T31 ATTR_SET entry: ch=%u isp=%dx%d fcrop=%u/%ux%u+%u+%u attr=%d/%dx%d crop=%d/%dx%d+%d+%d\n",
-            channel_id, tispinfo_1, data_b2f34,
+            channel_id, isp_w, data_b2f34,
             tisp_channel_attr_word(ds0_attr, 8),
             tisp_channel_attr_word(ds0_attr, 11),
             tisp_channel_attr_word(ds0_attr, 12),
             tisp_channel_attr_word(ds0_attr, 9),
             tisp_channel_attr_word(ds0_attr, 10),
-            arg2[0], arg2[1], arg2[2], arg2[3],
-            arg2[6], arg2[7], arg2[4], arg2[5]);
+            a->scaler_en, a->out_w, a->out_h, a->crop_en,
+            a->crop_w, a->crop_h, a->crop_x, a->crop_y);
 
     /* Store channel attributes in global arrays */
     if (channel_id == 0) {
-        memcpy(ds0_attr, arg2, 0x34);
+        memcpy(ds0_attr, a, 0x34);
     } else if (channel_id == 1) {
-        memcpy(ds1_attr, arg2, 0x34);
+        memcpy(ds1_attr, a, 0x34);
     } else if (channel_id == 2) {
-        memcpy(ds2_attr, arg2, 0x34);
+        memcpy(ds2_attr, a, 0x34);
     }
 
-    tispinfo_2 = tispinfo_1;
-    s2 = data_b2f34;
+    win_w = isp_w;
+    win_h = data_b2f34;
 
     if (channel_id == 0 && t31_fcrop.en &&
         tisp_channel_attr_word(ds0_attr, 8) == 0) {
@@ -3437,35 +3415,35 @@ int tisp_channel_attr_set(uint32_t channel_id, void* attr)
     if (tisp_channel_attr_word(ds0_attr, 8) == 0) {
         tisp_channel_attr_word_set(ds0_attr, 9, 0);
         tisp_channel_attr_word_set(ds0_attr, 10, 0);
-        tisp_channel_attr_word_set(ds0_attr, 11, tispinfo_2);
-        tisp_channel_attr_word_set(ds0_attr, 12, s2);
-        a1_2 = 0;
+        tisp_channel_attr_word_set(ds0_attr, 11, win_w);
+        tisp_channel_attr_word_set(ds0_attr, 12, win_h);
+        win_xy = 0;
     } else {
 #ifdef TX_ISP_VENDOR_TREE
         /* Vendor 5.15 tree (themactep): the bounds come from the exported
          * data_b2e* words, which that tree's callers keep. */
-        int32_t tispinfo_3 = data_b2e10;
-        int32_t v1_1 = data_b2e08;
-        int32_t a0_1 = data_b2e14;
-        int32_t a1_1 = data_b2e0c;
+        int32_t fc_w = data_b2e10;
+        int32_t fc_left = data_b2e08;
+        int32_t fc_h = data_b2e14;
+        int32_t fc_top = data_b2e0c;
 #else
-        int32_t tispinfo_3 = tisp_channel_attr_word(ds0_attr, 11);
-        int32_t v1_1 = tisp_channel_attr_word(ds0_attr, 9);
-        int32_t a0_1 = tisp_channel_attr_word(ds0_attr, 12);
-        int32_t a1_1 = tisp_channel_attr_word(ds0_attr, 10);
+        int32_t fc_w = tisp_channel_attr_word(ds0_attr, 11);
+        int32_t fc_left = tisp_channel_attr_word(ds0_attr, 9);
+        int32_t fc_h = tisp_channel_attr_word(ds0_attr, 12);
+        int32_t fc_top = tisp_channel_attr_word(ds0_attr, 10);
 #endif
 
-        if ((uint32_t)tispinfo_2 < (uint32_t)(tispinfo_3 + v1_1) ||
-            (uint32_t)s2 < (uint32_t)(a0_1 + a1_1)) {
+        if ((uint32_t)win_w < (uint32_t)(fc_w + fc_left) ||
+            (uint32_t)win_h < (uint32_t)(fc_h + fc_top)) {
             isp_printf(2, "sensor type is BT656!\n", "tisp_channel_attr_set");
             return 0xffffffff;
         }
 
-        tispinfo_2 = tispinfo_3;
-        s2 = a0_1;
-        a1_2 = (v1_1 << 0x10) | a1_1;
+        win_w = fc_w;
+        win_h = fc_h;
+        win_xy = (fc_left << 0x10) | fc_top;
 
-        /* Front crop active.  With a scaler (*arg2 != 0) an output larger
+        /* Front crop active.  With a scaler (a->scaler_en != 0) an output larger
          * than the window would need upscaling, which stalls the MSCA (see
          * tisp_fcrop_fits_channels).  Without a scaler the output is the
          * window at 1:1 and upscaling is not the issue; what does not fit
@@ -3473,30 +3451,30 @@ int tisp_channel_attr_set(uint32_t channel_id, void* attr)
          * frame.  An ISP front crop is dropped so the stream still starts;
          * a frame-source crop the caller asked for in this very attribute
          * is refused.  Beyond stock. */
-        if (t31_fcrop_format_misfit(*arg2, tispinfo_2, s2, tispinfo_1,
-                                    data_b2f34, arg2[1], arg2[2],
+        if (t31_fcrop_format_misfit(a->scaler_en, win_w, win_h, isp_w,
+                                    data_b2f34, a->out_w, a->out_h,
                                     fcrop_upscale_pct)) {
             bool isp_crop = t31_fcrop.en &&
-                (uint32_t)tispinfo_2 == t31_fcrop.width &&
-                (uint32_t)s2 == t31_fcrop.height;
+                (uint32_t)win_w == t31_fcrop.width &&
+                (uint32_t)win_h == t31_fcrop.height;
 
-            if (!isp_crop && *arg2 != 0) {
+            if (!isp_crop && a->scaler_en != 0) {
                 pr_warn("T31: ch%u output %dx%d refused: larger than the frame crop window %dx%d (beyond the 2.0x the MSCA can enlarge)\n",
-                        channel_id, arg2[1], arg2[2], tispinfo_2, s2);
+                        channel_id, a->out_w, a->out_h, win_w, win_h);
                 return -EINVAL;
             }
             if (isp_crop) {
                 pr_warn("T31: ch%u output %dx%d does not fit the front crop %ux%u: front crop dropped (beyond the 2.0x the MSCA can enlarge)\n",
-                        channel_id, *arg2 ? arg2[1] : tispinfo_1,
-                        *arg2 ? arg2[2] : (int32_t)data_b2f34,
+                        channel_id, a->scaler_en ? a->out_w : isp_w,
+                        a->scaler_en ? a->out_h : (int32_t)data_b2f34,
                         t31_fcrop.width, t31_fcrop.height);
                 t31_fcrop.en = 0;
                 /* full window for the channels already running */
-                tisp_s_fcrop_control(1, 0, 0, tispinfo_1, data_b2f34);
+                tisp_s_fcrop_control(1, 0, 0, isp_w, data_b2f34);
                 tisp_channel_attr_word_set(ds0_attr, 8, 0);
-                tispinfo_2 = tispinfo_1;
-                s2 = data_b2f34;
-                a1_2 = 0;
+                win_w = isp_w;
+                win_h = data_b2f34;
+                win_xy = 0;
             }
         }
     }
@@ -3510,73 +3488,73 @@ int tisp_channel_attr_set(uint32_t channel_id, void* attr)
     data_b2e14 = tisp_channel_attr_word(ds0_attr, 12);
 #endif
 
-    system_reg_write(0x9860, a1_2);
-    system_reg_write(0x9864, (tispinfo_2 << 0x10) | s2);
+    system_reg_write(0x9860, win_xy);
+    system_reg_write(0x9864, (win_w << 0x10) | win_h);
 
 
-    if (*arg2 == 0) {
-        arg2[1] = tispinfo_2;
-        arg2[2] = s2;
-        s7_1 = s2;
-        tispinfo_4 = tispinfo_2;
+    if (a->scaler_en == 0) {
+        a->out_w = win_w;
+        a->out_h = win_h;
+        out_h_hw = win_h;
+        out_w_hw = win_w;
     } else {
-        tispinfo_4 = arg2[1];
-        s7_1 = arg2[2];
+        out_w_hw = a->out_w;
+        out_h_hw = a->out_h;
     }
 
-    if (!tispinfo_4 || !s7_1)
+    if (!out_w_hw || !out_h_hw)
         return -EINVAL;
 
     if (channel_id == 0) {
-        data_b2de8 = tispinfo_4;
-        data_b2dec = s7_1;
+        data_b2de8 = out_w_hw;
+        data_b2dec = out_h_hw;
     } else if (channel_id == 1) {
-        data_b2db4 = tispinfo_4;
-        data_b2db8 = s7_1;
+        data_b2db4 = out_w_hw;
+        data_b2db8 = out_h_hw;
     } else if (channel_id == 2) {
-        data_b2d80 = tispinfo_4;
-        data_b2d84 = s7_1;
+        data_b2d80 = out_w_hw;
+        data_b2d84 = out_h_hw;
     }
 
-    s1_2 = ((channel_id + 0x99) << 8);
-    system_reg_write(s1_2, (tispinfo_4 << 0x10) | s7_1);
-    system_reg_write(s1_2 + 4, (((tispinfo_2 << 9) / (uint32_t)tispinfo_4) << 0x10) |
-                               (uint16_t)(((s2 << 9) / (uint32_t)s7_1)));
+    ch_reg = ISP_CH_BANK(channel_id);
+    system_reg_write(ch_reg, (out_w_hw << 0x10) | out_h_hw);
+    system_reg_write(ch_reg + 4, (((win_w << 9) / (uint32_t)out_w_hw) << 0x10) |
+                               (uint16_t)(((win_h << 9) / (uint32_t)out_h_hw)));
 
-    if (arg2[3] == 0) {
-        arg2[4] = 0;
-        arg2[5] = 0;
-        arg2[6] = tispinfo_4;
-        arg2[7] = s7_1;
+    if (a->crop_en == 0) {
+        a->crop_x = 0;
+        a->crop_y = 0;
+        a->crop_w = out_w_hw;
+        a->crop_h = out_h_hw;
     } else {
-        int32_t tispinfo_6 = arg2[6];
-        int32_t a1_9 = arg2[4];
-        int32_t v0_20 = arg2[7];
-        int32_t a2_1 = arg2[5];
+        int32_t crop_w_hw = a->crop_w;
+        int32_t crop_x_hw = a->crop_x;
+        int32_t crop_h_hw = a->crop_h;
+        int32_t crop_y_hw = a->crop_y;
 
-        if ((uint32_t)tispinfo_4 < (uint32_t)(tispinfo_6 + a1_9) ||
-            (uint32_t)s7_1 < (uint32_t)(v0_20 + a2_1)) {
+        if ((uint32_t)out_w_hw < (uint32_t)(crop_w_hw + crop_x_hw) ||
+            (uint32_t)out_h_hw < (uint32_t)(crop_h_hw + crop_y_hw)) {
             isp_printf(2, "sensor type is BT601!\n", "tisp_channel_attr_set");
             return 0xffffffff;
         }
 
-        tispinfo_4 = tispinfo_6;
-        s7_1 = v0_20;
+        out_w_hw = crop_w_hw;
+        out_h_hw = crop_h_hw;
     }
 
-    system_reg_write(s1_2 + 0x2c, (tispinfo_4 << 0x10) | s7_1);
-    system_reg_write(s1_2 + 0x28, (arg2[4] << 0x10) | arg2[5]);
-    system_reg_write(s1_2 + 0x80, tispinfo_4);
-    system_reg_write(s1_2 + 0x98, tispinfo_4);
+    system_reg_write(ch_reg + ISP_CH_CROP_SIZE, (out_w_hw << 0x10) | out_h_hw);
+    system_reg_write(ch_reg + ISP_CH_CROP_POS, (a->crop_x << 0x10) | a->crop_y);
+    system_reg_write(ch_reg + ISP_CH_STRIDE0, out_w_hw);
+    system_reg_write(ch_reg + ISP_CH_STRIDE1, out_w_hw);
 
     pr_info("T31 ATTR_SET exit: ch=%u src=0x%08x out=0x%08x step=0x%08x crop=0x%08x/0x%08x stride=0x%08x/0x%08x\n",
             channel_id,
-            system_reg_read(0x9864), system_reg_read(s1_2),
-            system_reg_read(s1_2 + 4),
-            system_reg_read(s1_2 + 0x28),
-            system_reg_read(s1_2 + 0x2c),
-            system_reg_read(s1_2 + 0x80),
-            system_reg_read(s1_2 + 0x98));
+            system_reg_read(0x9864), system_reg_read(ch_reg),
+            system_reg_read(ch_reg + 4),
+            system_reg_read(ch_reg + ISP_CH_CROP_POS),
+            system_reg_read(ch_reg + ISP_CH_CROP_SIZE),
+            system_reg_read(ch_reg + ISP_CH_STRIDE0),
+            system_reg_read(ch_reg + ISP_CH_STRIDE1));
 
     return 0;
 }
@@ -4076,33 +4054,33 @@ EXPORT_SYMBOL(ispcore_link_setup);
  * @arg3: Event data pointer
  * @return: 0 on success, negative error code on failure
  */
-static int ispcore_pad_event_handle(int32_t* arg1, int32_t arg2, void* arg3)
+static int ispcore_pad_event_handle(int32_t* pad_ctx, int32_t ev_id, void* ev_data)
 {
-    struct tx_isp_channel_config *dispatch = (struct tx_isp_channel_config *)arg1;
+    struct tx_isp_channel_config *dispatch = (struct tx_isp_channel_config *)pad_ctx;
     int32_t result = 0;
     struct tx_isp_dev *isp_dev = tx_isp_get_device();
 
     /* Add MCP logging for method entry */
-    ISP_DEBUG("ispcore_pad_event_handle: entry with arg2=0x%x", arg2);
+    ISP_DEBUG("ispcore_pad_event_handle: entry with ev_id=0x%x", ev_id);
 
-    if (dispatch && dispatch->enabled != 0 && ((uint32_t)(arg2 - TX_ISP_FRAME_EVENT_GET_FORMAT) < 7)) {
-        switch (arg2) {
+    if (dispatch && dispatch->enabled != 0 && ((uint32_t)(ev_id - TX_ISP_FRAME_EVENT_GET_FORMAT) < 7)) {
+        switch (ev_id) {
         case TX_ISP_FRAME_EVENT_GET_FORMAT: {
             /* Get format */
             result = 0;
 
-            ISP_DEBUG("ispcore_pad_event_handle: case 0x3000001 (get format), ch=%u arg3=%p",
-                     dispatch->channel_id, arg3);
+            ISP_DEBUG("ispcore_pad_event_handle: case 0x3000001 (get format), ch=%u ev_data=%p",
+                     dispatch->channel_id, ev_data);
 
-            if (!arg3 || !ispcore_valid_channel_id(dispatch->channel_id))
+            if (!ev_data || !ispcore_valid_channel_id(dispatch->channel_id))
                 break;
 
-            ispcore_get_channel_format(dispatch->channel_id, arg3);
+            ispcore_get_channel_format(dispatch->channel_id, ev_data);
             return 0;
         }
 
         case TX_ISP_FRAME_EVENT_SET_FORMAT: {
-            struct frame_image_format *format = arg3;
+            struct frame_image_format *format = ev_data;
             struct isp_channel *channel = dispatch->event_priv;
             u32 attr_words[0x34 / sizeof(u32)];
             u32 sensor_width;
@@ -4235,7 +4213,7 @@ static int ispcore_pad_event_handle(int32_t* arg1, int32_t arg2, void* arg3)
                 }
                 return 0;
             }
-            return ispcore_frame_channel_streamoff(arg1);
+            return ispcore_frame_channel_streamoff(pad_ctx);
         }
 
         case TX_ISP_FRAME_EVENT_QUEUE_BUFFER: {
@@ -4262,9 +4240,9 @@ static int ispcore_pad_event_handle(int32_t* arg1, int32_t arg2, void* arg3)
             ch_id = dispatch->channel_id;
             qbuf_ch = (struct isp_channel *)dispatch->event_priv;
 
-            if (!arg3 || !qbuf_ch) {
+            if (!ev_data || !qbuf_ch) {
                 isp_printf(2, "error: %s,%d, buf = %p, chan = %p\n",
-                           "ispcore_frame_channel_qbuf", __LINE__, arg3, qbuf_ch);
+                           "ispcore_frame_channel_qbuf", __LINE__, ev_data, qbuf_ch);
                 break;
             }
 
@@ -4281,8 +4259,8 @@ static int ispcore_pad_event_handle(int32_t* arg1, int32_t arg2, void* arg3)
                 }
             }
 
-            /* OEM: Y addr from *(arg3 + 8), UV = Y + aligned_h * width */
-            y_addr = *((uint32_t*)arg3 + 2);    /* *(arg3 + 0x08) = Y phys */
+            /* OEM: Y addr from *(ev_data + 8), UV = Y + aligned_h * width */
+            y_addr = *((uint32_t*)ev_data + 2);    /* *(ev_data + 0x08) = Y phys */
             aligned_h = (ch_h + 0xf) & ~0xf;
             uv_addr = y_addr + ch_w * aligned_h;
 
@@ -4338,7 +4316,7 @@ static int ispcore_pad_event_handle(int32_t* arg1, int32_t arg2, void* arg3)
         }
 
         default:
-            ISP_ERROR("ispcore_pad_event_handle: unknown event code 0x%x", arg2);
+            ISP_ERROR("ispcore_pad_event_handle: unknown event code 0x%x", ev_id);
             result = -EINVAL;
             break;
         }

@@ -1342,7 +1342,7 @@ int vic_snapraw(struct tx_isp_subdev *sd, unsigned int savenum)
     dma_addr_t dma_addr;
     unsigned long timeout;
     int i, ret = 0;
-    struct file *fp;
+    struct file *dump_file;
     char filename[64];
     loff_t pos = 0;
     mm_segment_t old_fs;
@@ -1368,7 +1368,7 @@ int vic_snapraw(struct tx_isp_subdev *sd, unsigned int savenum)
     width = isp_dev->sensor_width;
     height = isp_dev->sensor_height;
     if (isp_dev && isp_dev->vic_dev && isp_dev->vic_dev->vic_regs) {
-        u32 dims = readl(isp_dev->vic_dev->vic_regs + 0x304); /* [31:16]=width, [15:0]=height */
+        u32 dims = readl(isp_dev->vic_dev->vic_regs + VIC_REG_304); /* [31:16]=width, [15:0]=height */
         u32 w_hw = (dims >> 16) & 0xFFFF;
         u32 h_hw = dims & 0xFFFF;
         dims_reg = dims; w_hw_snap = w_hw; h_hw_snap = h_hw;
@@ -1396,13 +1396,13 @@ int vic_snapraw(struct tx_isp_subdev *sd, unsigned int savenum)
         u32 wire_bpl = (width * wire_bits + 7) >> 3;
         u32 stride_tmp = (wire_bpl + 15) & ~15;
         if (isp_dev && isp_dev->vic_dev && isp_dev->vic_dev->vic_regs) {
-            u32 s0 = readl(isp_dev->vic_dev->vic_regs + 0x310);
-            u32 s1 = readl(isp_dev->vic_dev->vic_regs + 0x314);
-            stride_reg = s0 ? s0 : s1;
-            if (s0 >= wire_bpl && s0 <= 0x20000)
-                stride_tmp = s0;
-            else if (s1 >= wire_bpl && s1 <= 0x20000)
-                stride_tmp = s1;
+            u32 stride_a = readl(isp_dev->vic_dev->vic_regs + VIC_REG_310);
+            u32 stride_b = readl(isp_dev->vic_dev->vic_regs + VIC_REG_314);
+            stride_reg = stride_a ? stride_a : stride_b;
+            if (stride_a >= wire_bpl && stride_a <= 0x20000)
+                stride_tmp = stride_a;
+            else if (stride_b >= wire_bpl && stride_b <= 0x20000)
+                stride_tmp = stride_b;
         }
         stride_used = stride_tmp;
         frame_size = stride_tmp * height;
@@ -1430,36 +1430,36 @@ int vic_snapraw(struct tx_isp_subdev *sd, unsigned int savenum)
     pr_info("*** VIC: Using DMA buffer at virt=%p, phys=0x%08x (FIXED: no more rmem usage) ***\n", capture_buf, (uint32_t)dma_addr);
 
     // Read original register values
-    vic_ctrl = readl(vic_base + 0x7810);
-    vic_status = readl(vic_base + 0x7814);
-    vic_intr = readl(vic_base + 0x7804);
-    vic_addr = readl(vic_base + 0x7820);
+    vic_ctrl = readl(vic_base + VIC_REG_7810);
+    vic_status = readl(vic_base + VIC_REG_7814);
+    vic_intr = readl(vic_base + VIC_REG_7804);
+    vic_addr = readl(vic_base + VIC_REG_7820);
 
     // Configure snapshot: clear status and enable snapshot interrupt; leave control unchanged
-    writel(0, vic_base + 0x7814);
-    writel(vic_intr | 1, vic_base + 0x7804);
+    writel(0, vic_base + VIC_REG_7814);
+    writel(vic_intr | 1, vic_base + VIC_REG_7804);
 
     // Setup DMA
-    writel(dma_addr, vic_base + 0x7820);  // DMA target address
+    writel(dma_addr, vic_base + VIC_REG_7820);  // DMA target address
     /* Program stride/height for capture DMA using the sensor-derived stride. */
-    writel(stride_used, vic_base + 0x7824);  // Stride (bytes per line)
-    writel(height,     vic_base + 0x7828);  // Number of lines
+    writel(stride_used, vic_base + VIC_REG_7824);  // Stride (bytes per line)
+    writel(height,     vic_base + VIC_REG_7828);  // Number of lines
     pr_info("vic_snapraw: programmed stride=%u height=%u\n", stride_used, height);
 
     // Start capture
-    writel(1, vic_base + 0x7800);  // Start DMA
+    writel(1, vic_base + VIC_REG_7800);  // Start DMA
 
     // Wait for completion with timeout
     timeout = jiffies + msecs_to_jiffies(600); // 600ms timeout
     while (time_before(jiffies, timeout)) {
-        if (!(readl(vic_base + 0x7800) & 1)) {
+        if (!(readl(vic_base + VIC_REG_7800) & 1)) {
             // DMA complete
             break;
         }
         usleep_range(1000, 2000);
     }
 
-    if (readl(vic_base + 0x7800) & 1) {
+    if (readl(vic_base + VIC_REG_7800) & 1) {
         pr_err("VIC capture timeout!\n");
         ret = -ETIMEDOUT;
         goto cleanup;
@@ -1484,13 +1484,13 @@ int vic_snapraw(struct tx_isp_subdev *sd, unsigned int savenum)
 
     for (i = 0; i < savenum; i++) {
         snprintf(filename, sizeof(filename), "/tmp/vic_frame_%d.raw", i);
-        fp = filp_open(filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (IS_ERR(fp)) {
+        dump_file = filp_open(filename, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (IS_ERR(dump_file)) {
             pr_err("Failed to open file %s\n", filename);
             continue;
         }
 
-        ret = vfs_write(fp, capture_buf + (i * frame_size), frame_size, &pos);
+        ret = vfs_write(dump_file, capture_buf + (i * frame_size), frame_size, &pos);
         if (ret != frame_size) {
             pr_err("Failed to write frame %d\n", i);
     /* Now append a one-line summary (after sampling so stats are valid) */
@@ -1514,15 +1514,15 @@ int vic_snapraw(struct tx_isp_subdev *sd, unsigned int savenum)
         if (vic_base_pri) {
             unsigned long tmo;
             /* Re-program snapshot on primary bank with same addr/stride/height */
-            writel(0,                vic_base_pri + 0x7814);
-            writel(1,                vic_base_pri + 0x7804);
-            writel(dma_addr,         vic_base_pri + 0x7820);
-            writel(stride_used,      vic_base_pri + 0x7824);
-            writel(height,           vic_base_pri + 0x7828);
-            writel(1,                vic_base_pri + 0x7800);
+            writel(0,                vic_base_pri + VIC_BASE_PRI_REG_7814);
+            writel(1,                vic_base_pri + VIC_BASE_PRI_REG_7804);
+            writel(dma_addr,         vic_base_pri + VIC_BASE_PRI_REG_7820);
+            writel(stride_used,      vic_base_pri + VIC_BASE_PRI_REG_7824);
+            writel(height,           vic_base_pri + VIC_BASE_PRI_REG_7828);
+            writel(1,                vic_base_pri + VIC_BASE_PRI_REG_7800);
             tmo = jiffies + msecs_to_jiffies(600);
             while (time_before(jiffies, tmo)) {
-                if (!(readl(vic_base_pri + 0x7800) & 1)) break;
+                if (!(readl(vic_base_pri + VIC_BASE_PRI_REG_7800) & 1)) break;
                 usleep_range(1000, 2000);
             }
             /* Re-sample */
@@ -1547,7 +1547,7 @@ int vic_snapraw(struct tx_isp_subdev *sd, unsigned int savenum)
     }
 
         }
-        filp_close(fp, NULL);
+        filp_close(dump_file, NULL);
         pos = 0;
 
         /* Also save first frame to /tmp/snap0.raw for web preview compatibility */
@@ -1564,9 +1564,9 @@ int vic_snapraw(struct tx_isp_subdev *sd, unsigned int savenum)
     set_fs(old_fs);
 
     // Restore registers
-    writel(vic_ctrl, vic_base + 0x7810);
-    writel(vic_status, vic_base + 0x7814);
-    writel(vic_intr, vic_base + 0x7804);
+    writel(vic_ctrl, vic_base + VIC_REG_7810);
+    writel(vic_status, vic_base + VIC_REG_7814);
+    writel(vic_intr, vic_base + VIC_REG_7804);
 
 cleanup:
     // Free buffer if using DMA allocation (not rmem)
@@ -2678,17 +2678,17 @@ ssize_t isp_vic_cmd_set(struct file *file, const char __user *buf,
 
 			for (i = 0; i < (int)savenum; i++) {
 				const char *ext = is_nv12 ? "nv12" : "raw";
-				struct file *fp;
+				struct file *dump_file;
 				loff_t fpos = 0;
 
 				snprintf(filename, sizeof(filename),
 					 "/tmp/snap%d.%s", i, ext);
-				fp = filp_open(filename, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-				if (!IS_ERR(fp)) {
-					vfs_write(fp,
+				dump_file = filp_open(filename, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+				if (!IS_ERR(dump_file)) {
+					vfs_write(dump_file,
 						  (char *)vic_dev->capture_buf_virt + offset,
 						  frame_size, &fpos);
-					filp_close(fp, NULL);
+					filp_close(dump_file, NULL);
 					pr_info("snapraw: saved %s (%u bytes)\n",
 						filename, frame_size);
 				}
@@ -2758,17 +2758,17 @@ ssize_t isp_vic_cmd_set(struct file *file, const char __user *buf,
 
 		if (y_phys && y_phys < 0x20000000) {
 			mm_segment_t old_fs;
-			struct file *fp;
+			struct file *dump_file;
 			loff_t fpos = 0;
 			void *virt = (void *)(unsigned long)(y_phys | 0x80000000);
 
 			old_fs = get_fs();
 			set_fs(KERNEL_DS);
 
-			fp = filp_open("/tmp/snap0.raw", O_WRONLY | O_CREAT | O_TRUNC, 0666);
-			if (!IS_ERR(fp)) {
-				vfs_write(fp, (char *)virt, frame_size, &fpos);
-				filp_close(fp, NULL);
+			dump_file = filp_open("/tmp/snap0.raw", O_WRONLY | O_CREAT | O_TRUNC, 0666);
+			if (!IS_ERR(dump_file)) {
+				vfs_write(dump_file, (char *)virt, frame_size, &fpos);
+				filp_close(dump_file, NULL);
 				pr_info("saveraw: saved /tmp/snap0.raw (%u bytes)\n", frame_size);
 			} else {
 				pr_err("saveraw: failed to open /tmp/snap0.raw\n");

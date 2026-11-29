@@ -1275,7 +1275,7 @@ static void tiziano_bcsh_Tccm_RGBYUV(int32_t out[9], const int32_t *M, const int
 {
     int32_t M_sm[18], CCM_sm[18], Minv_sm[18];
     int32_t T1[9], T2[9], T2_sm[18];
-    int32_t s1, s2, sgn;
+    int32_t cos_mix, sin_mix, sgn;
     int i, row;
     uint8_t hue = 0x3c;
 
@@ -1378,7 +1378,7 @@ static void tiziano_bcsh_Tccm_RGBYUV(int32_t out[9], const int32_t *M, const int
             oem_fixmul(T2_sm[(base + 2) * 2 + 1], Minv_sm[8 * 2 + 1], 16);
     }
 
-    /* Compute hue rotation parameters (s1=cos, s2=sin, sgn=direction) */
+    /* Compute hue rotation parameters (cos_mix=cos, sin_mix=sin, sgn=direction) */
     hue = bcsh_hue_scaled;
 
     {
@@ -1391,19 +1391,19 @@ static void tiziano_bcsh_Tccm_RGBYUV(int32_t out[9], const int32_t *M, const int
         const int32_t Q_val = 0x78;
 
         if (hue == P) {
-            s1 = A; s2 = Z; sgn = 1;
+            cos_mix = A; sin_mix = Z; sgn = 1;
         } else if (hue < P) {
             int32_t dx = P - (int32_t)hue;
             int32_t span = P;
-            s1 = CosValue + (int32_t)div64_s64((int64_t)(A - CosValue) * dx, span);
-            s2 = SinValue + (int32_t)div64_s64((int64_t)(Z - SinValue) * dx, span);
+            cos_mix = CosValue + (int32_t)div64_s64((int64_t)(A - CosValue) * dx, span);
+            sin_mix = SinValue + (int32_t)div64_s64((int64_t)(Z - SinValue) * dx, span);
             sgn = -1;
         } else {
             int32_t dx = (int32_t)hue - P;
             int32_t span = Q_val - P;
             if (span <= 0) span = 1;
-            s1 = A + (int32_t)div64_s64((int64_t)(CosValue - A) * dx, span);
-            s2 = Z + (int32_t)div64_s64((int64_t)(SinValue - Z) * dx, span);
+            cos_mix = A + (int32_t)div64_s64((int64_t)(CosValue - A) * dx, span);
+            sin_mix = Z + (int32_t)div64_s64((int64_t)(SinValue - Z) * dx, span);
             sgn = 1;
         }
     }
@@ -1429,14 +1429,14 @@ static void tiziano_bcsh_Tccm_RGBYUV(int32_t out[9], const int32_t *M, const int
             out[i] = T2_sm[i * 2] * T2_sm[i * 2 + 1];
         } else if (i < 6) {
             out[i] =
-                T2_sm[i * 2] * oem_fixmul(s1, T2_sm[i * 2 + 1], 16) +
+                T2_sm[i * 2] * oem_fixmul(cos_mix, T2_sm[i * 2 + 1], 16) +
                 sgn * T2_sm[(i + 3) * 2] *
-                oem_fixmul(s2, T2_sm[(i + 3) * 2 + 1], 16);
+                oem_fixmul(sin_mix, T2_sm[(i + 3) * 2 + 1], 16);
         } else {
             out[i] =
-                T2_sm[i * 2] * oem_fixmul(s1, T2_sm[i * 2 + 1], 16) +
+                T2_sm[i * 2] * oem_fixmul(cos_mix, T2_sm[i * 2 + 1], 16) +
                 (-sgn) * T2_sm[(i - 3) * 2] *
-                oem_fixmul(s2, T2_sm[(i - 3) * 2 + 1], 16);
+                oem_fixmul(sin_mix, T2_sm[(i - 3) * 2 + 1], 16);
         }
     }
 
@@ -8530,7 +8530,7 @@ static int apical_isp_core_ops_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
 {
     /* EXACT Binary Ninja reference implementation - handle critical control commands */
     int ret = 0;
-    uint32_t var_98 = 0;
+    uint32_t val = 0;
     struct isp_tuning_data *tuning;
 
     if (!dev || !ctrl) {
@@ -8547,9 +8547,9 @@ static int apical_isp_core_ops_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
     /* Handle the most common control commands based on Binary Ninja reference */
     if (tisp_g_ctrl_route(ctrl->cmd)) {
         switch(ctrl->cmd) {
-            case 0x8000023:  // AE Compensation - Binary Ninja: tisp_get_ae_comp(&var_98)
-                tisp_get_ae_comp(&var_98);
-                ctrl->value = var_98 & 0xff;  // Binary Ninja: zx.d(var_98.b)
+            case 0x8000023:  // AE Compensation - Binary Ninja: tisp_get_ae_comp(&val)
+                tisp_get_ae_comp(&val);
+                ctrl->value = val & 0xff;  // Binary Ninja: zx.d(val.b)
             break;
             case 0x8000024:  // AE ROI
                 ret = apical_isp_ae_g_roi(dev, ctrl);
@@ -8599,18 +8599,18 @@ static int apical_isp_core_ops_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             }
 
             case 0x8000039:  // Defog Strength - Binary Ninja: tisp_get_defog_strength
-                tisp_get_defog_strength(&var_98);
-                ctrl->value = var_98 & 0xff;
+                tisp_get_defog_strength(&val);
+                ctrl->value = val & 0xff;
                 break;
 
             case 0x8000062:  // DPC Strength - Binary Ninja: tisp_g_dpc_strength
-                tisp_g_dpc_strength(&var_98);
-                ctrl->value = var_98;
+                tisp_g_dpc_strength(&val);
+                ctrl->value = val;
                 break;
 
             case 0x80000a2:  // DRC Strength
-                tisp_g_drc_strength(&var_98);
-                ctrl->value = var_98;
+                tisp_g_drc_strength(&val);
+                ctrl->value = val;
                 break;
 
             case 0x8000085:  // Temper Strength
@@ -8659,9 +8659,9 @@ static int apical_isp_core_ops_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             }
 
             case 0x8000101: {  // BCSH Hue
-                ret = tisp_get_bcsh_hue(&var_98);
+                ret = tisp_get_bcsh_hue(&val);
                 if (!ret)
-                    ctrl->value = var_98 & 0xff;
+                    ctrl->value = val & 0xff;
                 break;
             }
             case 0x80000e0: { // GET FPS
@@ -12047,28 +12047,28 @@ static void tiziano_defog_params_refresh(void)
 
     /* defog_trsy0_list: 9 uint32s — OEM ROM: {80,80,90,90,90,80,80,80,80} */
     {
-        static const uint32_t t0[9] = { 0x50,0x50,0x5A,0x5A,0x5A,0x50,0x50,0x50,0x50 };
-        for (i = 0; i < 9; i++) le32_put(defog_trsy0_list, i, t0[i]);
+        static const uint32_t trsy0_tab[9] = { 0x50,0x50,0x5A,0x5A,0x5A,0x50,0x50,0x50,0x50 };
+        for (i = 0; i < 9; i++) le32_put(defog_trsy0_list, i, trsy0_tab[i]);
     }
     /* defog_trsy1_list: {70,78,77,76,75,74,73,72,70} */
     {
-        static const uint32_t t1[9] = { 0x46,0x4E,0x4D,0x4C,0x4B,0x4A,0x49,0x48,0x46 };
-        for (i = 0; i < 9; i++) le32_put(defog_trsy1_list, i, t1[i]);
+        static const uint32_t trsy1_tab[9] = { 0x46,0x4E,0x4D,0x4C,0x4B,0x4A,0x49,0x48,0x46 };
+        for (i = 0; i < 9; i++) le32_put(defog_trsy1_list, i, trsy1_tab[i]);
     }
     /* defog_trsy2_list: {70,73,71,79,70,68,67,66,66} */
     {
-        static const uint32_t t2[9] = { 0x46,0x49,0x47,0x4F,0x46,0x44,0x43,0x42,0x42 };
-        for (i = 0; i < 9; i++) le32_put(defog_trsy2_list, i, t2[i]);
+        static const uint32_t trsy2_tab[9] = { 0x46,0x49,0x47,0x4F,0x46,0x44,0x43,0x42,0x42 };
+        for (i = 0; i < 9; i++) le32_put(defog_trsy2_list, i, trsy2_tab[i]);
     }
     /* defog_trsy3_list: {65,63,62,61,60,59,58,57,57} */
     {
-        static const uint32_t t3[9] = { 0x41,0x3F,0x3E,0x3D,0x3C,0x3B,0x3A,0x39,0x39 };
-        for (i = 0; i < 9; i++) le32_put(defog_trsy3_list, i, t3[i]);
+        static const uint32_t trsy3_tab[9] = { 0x41,0x3F,0x3E,0x3D,0x3C,0x3B,0x3A,0x39,0x39 };
+        for (i = 0; i < 9; i++) le32_put(defog_trsy3_list, i, trsy3_tab[i]);
     }
     /* defog_trsy4_list: {76,76,75,74,73,72,71,70,69} */
     {
-        static const uint32_t t4[9] = { 0x4C,0x4C,0x4B,0x4A,0x49,0x48,0x47,0x46,0x45 };
-        for (i = 0; i < 9; i++) le32_put(defog_trsy4_list, i, t4[i]);
+        static const uint32_t trsy4_tab[9] = { 0x4C,0x4C,0x4B,0x4A,0x49,0x48,0x47,0x46,0x45 };
+        for (i = 0; i < 9; i++) le32_put(defog_trsy4_list, i, trsy4_tab[i]);
     }
 
     /* defog_t_par_list1: 11 uint32s (0x2c bytes) — OEM ROM at 0x958e8 */
@@ -28596,7 +28596,7 @@ static int defog_3x3_5x5_params_init(uint32_t width, uint32_t height)
 		int a1_3 = (int)(rows * 5 - 1) - r * 2;
 		int s7_1 = a1_3 * a1_3;
 		int v1_14 = a1_3 - ((int)rows << 1);
-		int fp_1 = v1_14 * v1_14;
+		int sq = v1_14 * v1_14;
 		int v1_15 = v1_14 - ((int)rows << 1);
 		int t4_1 = v1_15 * v1_15;
 
@@ -28623,13 +28623,13 @@ static int defog_3x3_5x5_params_init(uint32_t width, uint32_t height)
 				    (((uint32_t)(s7_1 + v1_19) + 0x20) >> 6) < limit)
 					raw20[idx] = 0x3f - k;
 				if (raw12[idx] == 0 &&
-				    (((uint32_t)(t0_4 + fp_1) + 0x20) >> 6) < limit)
+				    (((uint32_t)(t0_4 + sq) + 0x20) >> 6) < limit)
 					raw12[idx] = 0x3f - k;
 				if (raw11[idx] == 0 &&
-				    (((uint32_t)(t1_1 + fp_1) + 0x20) >> 6) < limit)
+				    (((uint32_t)(t1_1 + sq) + 0x20) >> 6) < limit)
 					raw11[idx] = 0x3f - k;
 				if (raw10[idx] == 0 &&
-				    (((uint32_t)(v1_19 + fp_1) + 0x20) >> 6) < limit)
+				    (((uint32_t)(v1_19 + sq) + 0x20) >> 6) < limit)
 					raw10[idx] = 0x3f - k;
 				if (raw02[idx] == 0 &&
 				    (((uint32_t)(t0_4 + t4_1) + 0x20) >> 6) < limit)
@@ -29728,9 +29728,9 @@ extern int netlink_send_msg(const void *data, size_t len);
  * Dispatches to the appropriate param_array_get/set handler by param_id range. */
 static void tisp_param_operate_process_locked(const void *data, size_t len)
 {
-    int *arg1 = (int *)data;
-    int msg_type = arg1[0];
-    int param_id = arg1[1];
+    int *req = (int *)data;
+    int msg_type = req[0];
+    int param_id = req[1];
     int *opmsg_p = (int *)tisp_opmsg;
     int reply_len;
 
@@ -29788,15 +29788,15 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
             pr_err("%s,%d: unsupport msg arraty id\n", __func__, __LINE__);
             return;
         }
-        handler(param_id, &opmsg_p[5], &arg1[2]);
+        handler(param_id, &opmsg_p[5], &req[2]);
 
         /* Copy header + reply back to opmsg for netlink response */
-        opmsg_p[0] = arg1[0];
-        opmsg_p[1] = arg1[1];
-        opmsg_p[2] = arg1[2];
-        opmsg_p[3] = arg1[3];
-        opmsg_p[4] = arg1[4];
-        reply_len = arg1[2] + 0x18;
+        opmsg_p[0] = req[0];
+        opmsg_p[1] = req[1];
+        opmsg_p[2] = req[2];
+        opmsg_p[3] = req[3];
+        opmsg_p[4] = req[4];
+        reply_len = req[2] + 0x18;
 
     } else if (msg_type == 1) {
         /* SET: dispatch by param_id range to param_array_set */
@@ -29849,7 +29849,7 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
             pr_err("%s,%d: unsupport msg arraty id\n", __func__, __LINE__);
             return;
         }
-        handler(param_id, &arg1[5], &arg1[2]);
+        handler(param_id, &req[5], &req[2]);
 
         reply_len = 0x18;
         opmsg_p = (int *)tisp_opmsg;
@@ -29858,30 +29858,30 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
         /* SET_PAR_CFG: dispatch by param_id to set_par_cfg handlers */
         opmsg_p[0] = msg_type;
         opmsg_p[1] = param_id;
-        opmsg_p[2] = arg1[2];
-        opmsg_p[3] = arg1[3];
-        opmsg_p[4] = arg1[4];
+        opmsg_p[2] = req[2];
+        opmsg_p[3] = req[3];
+        opmsg_p[4] = req[4];
         opmsg_p[5] = 0;
 
         pr_info("tisp_param_operate_process: set_par_cfg type=%d\n", param_id);
 
         switch (param_id) {
-        case 1:  tisp_blc_set_par_cfg(&arg1[3]); break;
-        case 2:  tisp_lsc_set_par_cfg(arg1[2], &arg1[3]); break;
-        case 3:  tisp_wdr_set_par_cfg(&arg1[3]); break;
-        case 4:  tisp_dpc_set_par_cfg(&arg1[3]); break;
-        case 5:  tisp_gib_set_par_cfg(&arg1[3]); break;
-        case 6:  tisp_rdns_set_par_cfg(&arg1[3]); break;
-        case 7:  tisp_adr_set_par_cfg(&arg1[3]); break;
-        case 8:  tisp_dmsc_set_par_cfg(&arg1[3]); break;
-        case 9:  tisp_ccm_set_par_cfg(&arg1[3]); break;
-        case 0xa: tisp_gamma_set_par_cfg(&arg1[3]); break;
-        case 0xb: tisp_defog_set_par_cfg(&arg1[3]); break;
-        case 0xc: tisp_mdns_set_par_cfg(&arg1[3]); break;
-        case 0xd: tisp_ydns_set_par_cfg(&arg1[3]); break;
-        case 0xe: tisp_bcsh_set_par_cfg(&arg1[3]); break;
-        case 0xf: tisp_clm_set_par_cfg(&arg1[3]); break;
-        case 0x10: tisp_ysp_set_par_cfg(&arg1[3]); break;
+        case 1:  tisp_blc_set_par_cfg(&req[3]); break;
+        case 2:  tisp_lsc_set_par_cfg(req[2], &req[3]); break;
+        case 3:  tisp_wdr_set_par_cfg(&req[3]); break;
+        case 4:  tisp_dpc_set_par_cfg(&req[3]); break;
+        case 5:  tisp_gib_set_par_cfg(&req[3]); break;
+        case 6:  tisp_rdns_set_par_cfg(&req[3]); break;
+        case 7:  tisp_adr_set_par_cfg(&req[3]); break;
+        case 8:  tisp_dmsc_set_par_cfg(&req[3]); break;
+        case 9:  tisp_ccm_set_par_cfg(&req[3]); break;
+        case 0xa: tisp_gamma_set_par_cfg(&req[3]); break;
+        case 0xb: tisp_defog_set_par_cfg(&req[3]); break;
+        case 0xc: tisp_mdns_set_par_cfg(&req[3]); break;
+        case 0xd: tisp_ydns_set_par_cfg(&req[3]); break;
+        case 0xe: tisp_bcsh_set_par_cfg(&req[3]); break;
+        case 0xf: tisp_clm_set_par_cfg(&req[3]); break;
+        case 0x10: tisp_ysp_set_par_cfg(&req[3]); break;
         default:
             pr_err("%s,%d: unsupport set_par_cfg type %d\n", __func__, __LINE__, param_id);
             return;
@@ -29892,27 +29892,27 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
         /* GET_PAR_CFG */
         opmsg_p[0] = msg_type;
         opmsg_p[1] = param_id;
-        opmsg_p[2] = arg1[2];
-        opmsg_p[3] = arg1[3];
-        opmsg_p[4] = arg1[4];
+        opmsg_p[2] = req[2];
+        opmsg_p[3] = req[3];
+        opmsg_p[4] = req[4];
         opmsg_p[5] = 0;
 
         switch (param_id) {
-        case 1:  tisp_blc_get_par_cfg(&opmsg_p[5], &arg1[2]); break;
-        case 8:  tisp_dmsc_get_par_cfg(&opmsg_p[5], &arg1[2]); break;
-        case 0xc: tisp_mdns_get_par_cfg(&opmsg_p[5], &arg1[2]); break;
+        case 1:  tisp_blc_get_par_cfg(&opmsg_p[5], &req[2]); break;
+        case 8:  tisp_dmsc_get_par_cfg(&opmsg_p[5], &req[2]); break;
+        case 0xc: tisp_mdns_get_par_cfg(&opmsg_p[5], &req[2]); break;
         default:
             pr_err("%s,%d: unsupport get_par_cfg type %d\n", __func__, __LINE__, param_id);
             return;
         }
-        reply_len = arg1[2] + 0x18;
+        reply_len = req[2] + 0x18;
 
     } else {
         pr_err("%s,%d: unsupport msg type\n", __func__, __LINE__);
         return;
     }
 
-    /* arg1[2] is caller-controlled when a handler rejects the id. */
+    /* req[2] is caller-controlled when a handler rejects the id. */
     if (reply_len < 0 || reply_len > TISP_OPMSG_SIZE)
         return;
 
