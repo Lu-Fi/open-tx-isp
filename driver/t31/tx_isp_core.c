@@ -2431,6 +2431,27 @@ static int tx_isp_vic_device_deinit(struct tx_isp_dev *isp)
     return 0;
 }
 
+/* BEGIN ispcore_slake_subdev (host equivalence test extracts this block) */
+/* Run one subdev's slake_module.  Returns 0 when it is absent, succeeded or answered -0x203 (not
+ * applicable), -1 after a hard error. */
+static int ispcore_slake_subdev(struct tx_isp_subdev *sd, const char *label)
+{
+	int ret;
+
+	if (!(sd && sd->ops && sd->ops->internal && sd->ops->internal->slake_module))
+		return 0;
+	pr_info("*** ispcore_slake_module: Calling slake_module for %s subdev ***\n", label);
+	ret = sd->ops->internal->slake_module(sd);
+	if (ret == 0) {
+		pr_info("ispcore_slake_module: %s slake success", label);
+	} else if (ret != -0x203) {
+		isp_printf(2, (unsigned char *)"error handler!!!\n", sd->module.name);
+		return -1;
+	}
+	return 0;
+}
+/* END ispcore_slake_subdev */
+
 /**
  * ispcore_slake_module - CRITICAL: ISP Core Module Slaking/Initialization
  * This is the EXACT implementation from Binary Ninja decompilation
@@ -2525,79 +2546,15 @@ int ispcore_slake_module(struct tx_isp_dev *isp_dev)
             fs_sd = tx_isp_get_fs_subdev(isp_dev);
             sensor_sd = tx_isp_get_sensor_subdev(isp_dev);
 
-            /* Process CSI first */
-            if (csi_sd && csi_sd->ops && csi_sd->ops->internal && csi_sd->ops->internal->slake_module) {
-                int ret;
-                pr_info("*** ispcore_slake_module: Calling slake_module for CSI subdev ***\n");
-                ret = csi_sd->ops->internal->slake_module(csi_sd);
-                if (ret == 0) {
-                    pr_info("ispcore_slake_module: CSI slake success");
-                } else if (ret != -0x203) {
-                    isp_printf(2, (unsigned char*)"error handler!!!\n", csi_sd->module.name);
-                    goto slake_error;
-                }
-            }
+            /* Slake CSI, VIC, FS, Core (it must NOT have slake_module itself: recursion) and Sensor in that
+             * order; the first hard failure skips the rest.  The clocks are switched off in any case. */
+            if (ispcore_slake_subdev(csi_sd, "CSI") || ispcore_slake_subdev(vic_sd, "VIC") ||
+                ispcore_slake_subdev(fs_sd, "FS") || ispcore_slake_subdev(core_sd, "Core") ||
+                ispcore_slake_subdev(sensor_sd, "Sensor"))
+                pr_err("*** ispcore_slake_module: Subdev slake operation failed ***\n");
+            else
+                pr_info("*** ispcore_slake_module: All subdev slake operations completed using helper functions ***\n");
 
-            /* Process VIC second */
-            if (vic_sd && vic_sd->ops && vic_sd->ops->internal && vic_sd->ops->internal->slake_module) {
-                int ret;
-                pr_info("*** ispcore_slake_module: Calling slake_module for VIC subdev ***\n");
-                ret = vic_sd->ops->internal->slake_module(vic_sd);
-                if (ret == 0) {
-                    pr_info("ispcore_slake_module: VIC slake success");
-                } else if (ret != -0x203) {
-                    isp_printf(2, (unsigned char*)"error handler!!!\n", vic_sd->module.name);
-                    goto slake_error;
-                }
-            }
-
-            /* Process FS third */
-            if (fs_sd && fs_sd->ops && fs_sd->ops->internal && fs_sd->ops->internal->slake_module) {
-                int ret;
-                pr_info("*** ispcore_slake_module: Calling slake_module for FS subdev ***\n");
-                ret = fs_sd->ops->internal->slake_module(fs_sd);
-                if (ret == 0) {
-                    pr_info("ispcore_slake_module: FS slake success");
-                } else if (ret != -0x203) {
-                    isp_printf(2, (unsigned char*)"error handler!!!\n", fs_sd->module.name);
-                    goto slake_error;
-                }
-            }
-
-            /* Process Core fourth (Note: Core should NOT have slake_module to avoid recursion) */
-            if (core_sd && core_sd->ops && core_sd->ops->internal && core_sd->ops->internal->slake_module) {
-                int ret;
-                pr_info("*** ispcore_slake_module: Calling slake_module for Core subdev ***\n");
-                ret = core_sd->ops->internal->slake_module(core_sd);
-                if (ret == 0) {
-                    pr_info("ispcore_slake_module: Core slake success");
-                } else if (ret != -0x203) {
-                    isp_printf(2, (unsigned char*)"error handler!!!\n", core_sd->module.name);
-                    goto slake_error;
-                }
-            }
-
-            /* Process Sensor last */
-            if (sensor_sd && sensor_sd->ops && sensor_sd->ops->internal && sensor_sd->ops->internal->slake_module) {
-                int ret;
-                pr_info("*** ispcore_slake_module: Calling slake_module for Sensor subdev ***\n");
-                ret = sensor_sd->ops->internal->slake_module(sensor_sd);
-                if (ret == 0) {
-                    pr_info("ispcore_slake_module: Sensor slake success");
-                } else if (ret != -0x203) {
-                    isp_printf(2, (unsigned char*)"error handler!!!\n", sensor_sd->module.name);
-                    goto slake_error;
-                }
-            }
-
-            pr_info("*** ispcore_slake_module: All subdev slake operations completed using helper functions ***\n");
-            goto clock_management;
-
-slake_error:
-            pr_err("*** ispcore_slake_module: Subdev slake operation failed ***\n");
-            /* Continue to clock management even on error */
-
-clock_management:
 
             /* Binary Ninja: Clock management loop */
             /* int32_t $s2_2 = $s0_3 - 1; while (true) */
