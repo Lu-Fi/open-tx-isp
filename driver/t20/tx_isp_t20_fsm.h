@@ -127,7 +127,7 @@ struct t20_fsm_sensor {
 	struct t20_sensor_control ctrl;	/* 0x28 (context 0x34) */
 	uint8_t field_d0;
 	uint8_t pad_d1[3];
-	int32_t field_d4;
+	int32_t calibrate_countdown;	/* 0xd4: settle frames before leaving calibrate */
 	uint8_t field_d8;
 	uint8_t pad_d9;
 	uint16_t field_da;		/* awb_normalise: 0x1000 - value */
@@ -135,9 +135,9 @@ struct t20_fsm_sensor {
 	uint8_t calibrate_count_de;
 	uint8_t pad_df;
 	uint32_t field_e0;
-	uint8_t field_e4;
+	uint8_t sensor_mode;		/* 0xe4: sensor set_mode selector */
 	uint8_t pad_e5;
-	uint16_t field_e6;
+	uint16_t output_height;		/* 0xe6: 720 or 1080 lines */
 	int32_t black_again_reg;	/* 0xe8: analog gain register value */
 	int32_t black_again_log2;	/* 0xec: analog gain, log2 Q4 */
 	uint8_t field_f0;
@@ -180,7 +180,7 @@ struct t20_fsm_cmos {
 	struct t20_fsm_hdr hdr;
 	uint32_t word_0c;
 	union {
-		uint8_t field_10;
+		uint8_t manual_gain;	/* 0x10: 1 = manual gain active (field_14) */
 		uint8_t ratio_mode;	/* 0x10: 1 = fixed ratio, 0 = antiflicker allowed */
 	};
 	uint8_t pad_11[3];
@@ -323,8 +323,8 @@ struct t20_fsm_color_matrix {
 	uint16_t out_matrix[9];		/* 0x26 */
 	int16_t active_matrix[9];	/* 0x38: CCM in use */
 	int16_t sat_matrix[9];		/* 0x4a: saturation matrix */
-	uint8_t field_5c;
-	uint8_t field_5d;
+	uint8_t applied_light_source;	/* 0x5c: light source currently applied by AWB */
+	uint8_t previous_light_source;	/* 0x5d: light source before the last switch */
 	union {
 		uint8_t field_5e;
 		uint8_t ccm_to;		/* 0x5e: transition target, see color_matrix_source */
@@ -351,7 +351,7 @@ struct t20_fsm_color_matrix {
 	};
 	uint8_t field_ac;
 	uint8_t cm_stage;		/* 0xad */
-	uint8_t field_ae;		/* manual matrix enable */
+	uint8_t manual_matrix_enabled;	/* 0xae: use manual_matrix[] instead of out_matrix[] */
 	uint8_t pad_af;
 	uint16_t manual_matrix[9];	/* 0xb0 */
 	uint8_t pad_c2[2];
@@ -411,11 +411,11 @@ struct t20_fsm_iridix {
 		uint32_t irq_mask;	/* 0x0c: interrupts requested at init */
 	};
 	union {
-		uint16_t field_10;
+		uint16_t strength_q8;
 		uint8_t strength_target;	/* 0x10: initial Iridix strength */
 	};
 	uint8_t pad_12[2];
-	uint32_t field_14;
+	uint32_t strength_acc;		/* 0x14: running Q8 strength sum */
 	union {
 		uint32_t field_18;
 		int32_t api_mode;	/* 0x18: last IRIDIX API value */
@@ -427,19 +427,19 @@ struct t20_fsm_sharpening {
 	uint8_t pad_0c[16];
 	uint8_t field_1c;
 	uint8_t pad_1d[3];
-	uint16_t field_20;
-	uint8_t field_22;
+	uint16_t strength_scale;	/* 0x20: Q7 strength multiplier, 0x80 = unity */
+	uint8_t strength;		/* 0x22: sharpening_strength API value 0..255 */
 	uint8_t pad_23[41];
 	uint8_t mode;		/* 0x4c: 0x2d = initialised, 0x2e = histogram update */
 	uint8_t field_4d;
 	uint8_t field_4e;
 	uint8_t pad_4f;
-	uint16_t field_50;
-	uint16_t field_52;
-	uint16_t field_54;
-	uint16_t field_56;
-	uint32_t field_58;
-	uint32_t field_5c;
+	uint16_t hist_thresh1;		/* 0x50: histogram threshold, used with hist_width */
+	uint16_t hist_thresh2;		/* 0x52: histogram threshold, used with hist_height */
+	uint16_t hist_thresh3;		/* 0x54: histogram threshold, used with hist_width */
+	uint16_t hist_thresh4;		/* 0x56: histogram threshold, used with hist_height */
+	uint32_t hist_width;		/* 0x58: width divisor for the percent thresholds */
+	uint32_t hist_height;		/* 0x5c: height divisor for the percent thresholds */
 	uint8_t field_60;
 	uint8_t pad_61;
 	uint16_t offset;	/* 0x62: signed curve offset */
@@ -472,16 +472,16 @@ struct t20_fsm_general {
 	uint16_t field_10;
 	uint16_t scene_mode;		/* 0x12 */
 	uint8_t pad_14[4];
-	uint32_t field_18;		/* register API address */
-	uint16_t field_1c;		/* register API access size, bits */
-	uint16_t field_1e;		/* register API bus id */
+	uint32_t register_address;	/* 0x18: register API address */
+	uint16_t register_size;		/* 0x1c: register API access size, bits */
+	uint16_t register_source;	/* 0x1e: register API bus source id */
 	uint16_t field_20;
 	uint16_t field_22;
 	struct t20_sbus sbus;		/* 0x24: bus id 0x5d */
 	uint8_t wdr_mode;		/* 0x3c (context 0x1524) */
-	uint8_t field_3d;
+	uint8_t antifog_preset;		/* 0x3d: last antifog preset (context 0x1525) */
 	uint8_t antifog_on;		/* 0x3e (context 0x1526) */
-	uint8_t field_3f;
+	uint8_t wdr_mode_request;	/* 0x3f: pending WDR mode (context 0x1527) */
 	uint8_t field_40;
 	uint8_t field_41;
 };
@@ -489,10 +489,10 @@ struct t20_fsm_general {
 struct t20_fsm_dis {
 	struct t20_fsm_hdr hdr;
 	uint32_t word_0c;
-	uint32_t field_10;
-	uint32_t field_14;
-	uint32_t field_18;
-	uint32_t field_1c;
+	uint32_t filter_addr;		/* 0x10: DIS filter context address */
+	uint32_t grid_rows;		/* 0x14: MVE zone rows (0x908[12:8]) */
+	uint32_t grid_cols;		/* 0x18: MVE zone cols (0x908[4:0]) */
+	uint32_t ds1_wbase_curr;	/* 0x1c: DS1 DMA writer current base (0xc28) */
 	uint32_t busy;			/* 0x20: stats update in progress */
 	uint32_t busy_count;		/* 0x24: interrupts seen while busy */
 	uint32_t block_capacity;	/* 0x28: motion block slots (256) */
@@ -501,17 +501,17 @@ struct t20_fsm_dis {
 	uint32_t out_y;			/* 0x1830 */
 	uint32_t out_w;			/* 0x1834 */
 	uint32_t out_h;			/* 0x1838 */
-	uint32_t field_183c;		/* copy of field_1c */
-	uint32_t field_1840;
-	uint32_t field_1844;
+	uint32_t ds1_wbase_curr_copy;	/* 0x183c: copy of ds1_wbase_curr */
+	uint32_t enabled;		/* 0x1840: DIS update enabled (1 = active) */
+	uint32_t reset_pending;		/* 0x1844: reset the filter while disabled */
 	/* sizeof is 0x1848: the slot of T20_CTX_FSM(t20_fsm_dis) */
 };
 
 /* Default settings block filled by dis_get_default_settings. */
 struct t20_dis_settings {
 	int32_t enable;		/* 0x00 */
-	int32_t word_04;
-	int32_t word_08;
+	int32_t grid_cols;		/* 0x04: MVE zone columns */
+	int32_t grid_rows;		/* 0x08: MVE zone rows */
 	int32_t word_0c;
 	int32_t word_10;
 	int32_t word_14;
@@ -522,7 +522,7 @@ struct t20_dis_settings {
 /* DIS context opened by dis_open (dis_global_static). */
 struct t20_dis_ctx {
 	uint32_t word_00;
-	struct t20_dis_settings settings;	/* 0x04: word_04 cols, word_08 rows */
+	struct t20_dis_settings settings;	/* 0x04: MVE grid cols/rows */
 	int32_t (*method)(void *ctx, void *blocks, int32_t cols,
 			  int32_t rows, int32_t *gmv);	/* 0x24 */
 };
@@ -601,7 +601,7 @@ struct t20_fsm_matrix_yuv {
 			int16_t mono_coef[12];		/* 0x88 */
 		};
 	};
-	uint16_t field_a0;
+	uint16_t hue;		/* 0xa0: hue angle, 0xb4 = neutral */
 	uint8_t strength[3];		/* 0xa2: 0x80 = neutral */
 	uint8_t pad_a5[3];
 	uint8_t field_a8;
@@ -624,7 +624,7 @@ struct __attribute__((packed, aligned(2))) t20_matrix_yuv_regs {
 	uint16_t coef_58[12];
 	uint8_t pad_70[0x18];
 	uint16_t coef_88[12];
-	uint16_t field_a0;
+	uint16_t hue;		/* 0xa0: hue angle, 0xb4 = neutral */
 	uint8_t strength[3];		/* 0xa2 */
 	uint8_t field_a5;
 	uint8_t field_a6;
@@ -656,7 +656,7 @@ struct __attribute__((packed, aligned(2))) t20_matrix_yuv_regs {
 			int16_t off_de[3];	/* 0xf0 */
 		};
 	};
-	uint16_t field_f6;
+	uint16_t color_mode;		/* 0xf6: COLOR_MODE API value */
 };
 
 struct t20_fsm_defect_pixel {
@@ -815,10 +815,10 @@ T20_CTX_AT(crop, 0x14a0);
 T20_CTX_AT(general, 0x14e8);
 T20_CTX_AT(general.wdr_mode, 0x1524);
 T20_CTX_AT(general.scene_mode, 0x14fa);
-T20_CTX_AT(color_matrix.field_5c, 0xf44);
-T20_CTX_AT(color_matrix.field_ae, 0xf96);
+T20_CTX_AT(color_matrix.applied_light_source, 0xf44);
+T20_CTX_AT(color_matrix.manual_matrix_enabled, 0xf96);
 T20_CTX_AT(color_matrix.manual_matrix, 0xf98);
-T20_CTX_AT(sharpening.field_20, 0x1034);
+T20_CTX_AT(sharpening.strength_scale, 0x1034);
 T20_CTX_AT(sensor.ctrl.param.total.height, 0x50);
 T20_CTX_AT(cmos.isp_dgain_log2, 0x2d4);
 T20_CTX_AT(awb.field_18, 0x760);
@@ -829,7 +829,7 @@ T20_CTX_AT(awb.field_798, 0xee0);
 T20_CTX_AT(dis, 0x152c);
 T20_CTX_AT(sensor.field_da, 0xe6);
 T20_CTX_AT(sensor.field_f1, 0xfd);
-T20_CTX_AT(cmos.field_10, 0x110);
+T20_CTX_AT(cmos.manual_gain, 0x110);
 T20_CTX_AT(awb.field_12, 0x75a);
 T20_CTX_AT(awb.static_gain, 0xeb8);
 T20_CTX_AT(awb.api_mode, 0xec8);
@@ -851,10 +851,10 @@ T20_CTX_AT(sensor.ctrl.disable_isp, 0xd4);
 T20_CTX_AT(sensor.ctrl.param.integration_time_long_max, 0x74);
 T20_CTX_AT(ae.integrator_a, 0x328);
 T20_CTX_AT(general.irq_mask, 0x14f4);
-T20_CTX_AT(general.field_18, 0x1500);
-T20_CTX_AT(general.field_1c, 0x1504);
+T20_CTX_AT(general.register_address, 0x1500);
+T20_CTX_AT(general.register_size, 0x1504);
 T20_CTX_AT(general.sbus, 0x150c);
-T20_CTX_AT(general.field_3f, 0x1527);
+T20_CTX_AT(general.wdr_mode_request, 0x1527);
 T20_CTX_AT(matrix_yuv.color_mode, 0x2e6a);
 _Static_assert(sizeof(struct t20_isp_ctx) == 0x2fb8, "t20_isp_ctx size");
 
