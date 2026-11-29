@@ -6106,7 +6106,7 @@ int32_t wdr_mode(void *ctx, int32_t value, char direction, int32_t *result)
         if (!mgr)
             return 5;
         mgr->general.wdr_mode_request = value == 15;
-        c->general.field_40 = 0;
+        c->general.exposure_guard_ready = 0;
         return 0;
     }
     if (dir != 1) {
@@ -11523,6 +11523,15 @@ int32_t apical_switch_wdr_mode(uint32_t wdr_mode)
 	return shading_mesh_load(mode);
 }
 
+/* WDR mode values shared by general_set_wdr_mode, apical_switch_wdr_mode
+ * and the sinter calibration tables. */
+enum t20_wdr_mode {
+	T20_WDR_MODE_LINEAR = 0,
+	T20_WDR_MODE_FS_HDR = 1,
+	T20_WDR_MODE_NATIVE = 2,
+	T20_WDR_MODE_FS_LIN = 3,
+};
+
 /* Sinter-strength calibration table selected for each WDR mode
  * (apical_calibrations_id.h: _CALIBRATION_SINTER_STRENGTH_*). */
 enum t20_sinter_strength_cal {
@@ -11543,8 +11552,9 @@ enum t20_sinter_strength_cal {
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023794 origin=model_output original=general_set_wdr_mode */
 int32_t general_set_wdr_mode(int32_t *fsm)
 {
-	struct t20_isp_ctx *base = *(struct t20_isp_ctx **)fsm;
-	uint8_t mode = ((struct t20_fsm_general *)fsm)->wdr_mode;
+	struct t20_fsm_general *general = (struct t20_fsm_general *)fsm;
+	struct t20_isp_ctx *base = general->hdr.isp;
+	uint8_t mode = general->wdr_mode;
 	int32_t first_entry;
 	int32_t last_entry;
 	uint32_t rows;
@@ -11556,7 +11566,7 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 	apical_switch_wdr_mode(mode);
 	printk(KERN_INFO "T20FW general_wdr switch done\n");
 
-	if (mode == 1) {
+	if (mode == T20_WDR_MODE_FS_HDR) {
 		stab.global_max_integration_time = *(uint16_t *)t20_member_ptr(base, sensor.ctrl.param.integration_time_max);
 		first_entry = _GET_MOD_ENTRY16_PTR(T20_CAL_SINTER_STRENGTH_FS_HDR);
 		strength = T20_MOD_ENTRY_Y_LO(first_entry, 0);
@@ -11567,8 +11577,8 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 		stab.global_maximum_sinter_strength = strength;
 		load_isp_sequence(0);
 		printk(KERN_INFO "T20FW general_wdr sequence 0 done\n");
-		isp = (struct t20_isp_ctx *)(uintptr_t)*fsm;
-	} else if (mode == 0) {
+		isp = general->hdr.isp;
+	} else if (mode == T20_WDR_MODE_LINEAR) {
 		stab.global_max_integration_time = *(uint16_t *)t20_member_ptr(base, sensor.ctrl.param.integration_time_limit);
 		first_entry = _GET_MOD_ENTRY16_PTR(T20_CAL_SINTER_STRENGTH_LINEAR);
 		strength = T20_MOD_ENTRY_Y_LO(first_entry, 0);
@@ -11579,8 +11589,8 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 		stab.global_maximum_sinter_strength = strength;
 		load_isp_sequence(1);
 		printk(KERN_INFO "T20FW general_wdr sequence 1 done\n");
-		isp = (struct t20_isp_ctx *)(uintptr_t)*fsm;
-	} else if (mode == 2) {
+		isp = general->hdr.isp;
+	} else if (mode == T20_WDR_MODE_NATIVE) {
 		stab.global_max_integration_time = *(uint16_t *)t20_member_ptr(base, sensor.ctrl.param.integration_time_max);
 		rows = _GET_ROWS(T20_CAL_SINTER_STRENGTH_NATIVE);
 		first_entry = _GET_MOD_ENTRY16_PTR(T20_CAL_SINTER_STRENGTH_NATIVE);
@@ -11589,9 +11599,9 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 		last_entry = _GET_MOD_ENTRY16_PTR(T20_CAL_SINTER_STRENGTH_NATIVE);
 		strength = T20_MOD_ENTRY_Y_LO(last_entry, rows - 1);
 		stab.global_maximum_sinter_strength = strength;
-		isp = (struct t20_isp_ctx *)(uintptr_t)*fsm;
-	} else if (mode != 3) {
-		isp = (struct t20_isp_ctx *)(uintptr_t)*fsm;
+		isp = general->hdr.isp;
+	} else if (mode != T20_WDR_MODE_FS_LIN) {
+		isp = general->hdr.isp;
 	} else {
 		first_entry = _GET_MOD_ENTRY16_PTR(T20_CAL_SINTER_STRENGTH_FS_LIN);
 		strength = T20_MOD_ENTRY_Y_LO(first_entry, 0);
@@ -11600,14 +11610,14 @@ int32_t general_set_wdr_mode(int32_t *fsm)
 		rows = _GET_ROWS(T20_CAL_SINTER_STRENGTH_FS_LIN);
 		strength = T20_MOD_ENTRY_Y_LO(last_entry, rows - 1);
 		stab.global_maximum_sinter_strength = strength;
-		isp = (struct t20_isp_ctx *)(uintptr_t)*fsm;
+		isp = general->hdr.isp;
 	}
 
 	printk(KERN_INFO "T20FW general_wdr iridix begin\n");
 	iridix_initialize((int32_t *)t20_member_ptr(isp, iridix));
 	printk(KERN_INFO "T20FW general_wdr iridix done sharpening begin\n");
 	return sharpening_initialize(t20_member_ptr(
-		(struct t20_isp_ctx *)(uintptr_t)*(int32_t *)fsm, sharpening));
+		(struct t20_isp_ctx *)general->hdr.isp, sharpening));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000239a8 origin=model_output original=general_initialize */
@@ -11627,13 +11637,26 @@ int32_t general_initialize(int32_t *fsm)
 	return general_request_interrupt(fsm, (int32_t)general->irq_mask);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000023a20 origin=model_output original=general_frame_start */
 /*
- * Frame-start exposure guard: count the pixels in the darkest and the
- * brightest histogram bins.  Depending on the WDR mode, if the fraction
- * of near-black/near-white pixels stays on the same side of 6.5% for 21
- * consecutive frames, the exposure is nudged by one fixed step.
+ * Frame-start exposure guard thresholds.  The AE histogram has 256 bins;
+ * the guard sums the ten brightest bins (246..255) plus either the 50
+ * darkest WDR bins or the 10 darkest linear bins.  If that fraction
+ * stays above/below 6.5% of all pixels for 21 consecutive frames, the
+ * exposure is nudged by one fixed step.
  */
+enum t20_frame_start_guard {
+	T20_HIST_BINS = 256,
+	T20_HIST_BRIGHT_FIRST = T20_HIST_BINS - 10,
+	T20_HIST_BRIGHT_COUNT = 10,
+	T20_HIST_DARK_WDR_COUNT = 50,
+	T20_HIST_DARK_LINEAR_COUNT = 10,
+	T20_EXTREME_PERMILLE = 65,	/* 6.5% of all pixels */
+	T20_PERMILLE_SCALE = 1000,
+	T20_EXTREME_STREAK_LIMIT = 21,
+	T20_EXPOSURE_NUDGE_STEP = 226863,
+};
+
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000023a20 origin=model_output original=general_frame_start */
 uint32_t general_frame_start(uint32_t *fsm)
 {
 	struct t20_fsm_general *general = (struct t20_fsm_general *)fsm;
@@ -11644,18 +11667,18 @@ uint32_t general_frame_start(uint32_t *fsm)
 	uint32_t i;
 	uint8_t streak;
 
-	if (general->field_40 == 0)
+	if (general->exposure_guard_ready == 0)
 		return 0;
 
 	isp = general->hdr.isp;
 
 	/* Brightest bins: hist[246..255]. */
-	for (i = 0; i < 10; i++)
-		pixel_sum += isp->ae.hist[246 + i];
+	for (i = 0; i < T20_HIST_BRIGHT_COUNT; i++)
+		pixel_sum += isp->ae.hist[T20_HIST_BRIGHT_FIRST + i];
 
 	if (general->wdr_mode != 0) {
 		uint32_t *dark_bins = isp->ae.hist;
-		uint32_t *dark_end = dark_bins + 50;
+		uint32_t *dark_end = dark_bins + T20_HIST_DARK_WDR_COUNT;
 
 		/* WDR: widest dark range, hist[0..49]. */
 		do {
@@ -11666,42 +11689,42 @@ uint32_t general_frame_start(uint32_t *fsm)
 		if (!total_pixels)
 			BUG();
 
-		extreme_permille = (pixel_sum * 1000) / total_pixels;
-		if (extreme_permille >= 65) {
-			general->field_41 = 0;
+		extreme_permille = (pixel_sum * T20_PERMILLE_SCALE) / total_pixels;
+		if (extreme_permille >= T20_EXTREME_PERMILLE) {
+			general->extreme_streak = 0;
 			return 0;
 		}
 
-		streak = ++general->field_41;
-		if (streak < 21)
+		streak = ++general->extreme_streak;
+		if (streak < T20_EXTREME_STREAK_LIMIT)
 			return 1;
 
-		general->field_41 = 0;
+		general->extreme_streak = 0;
 		isp->general.wdr_mode_request = 0;
-		return adjust_exposure(isp->fw, -226863);
+		return adjust_exposure(isp->fw, -T20_EXPOSURE_NUDGE_STEP);
 	}
 
 	/* Linear mode: narrow dark range, hist[0..9]. */
-	for (i = 0; i < 10; i++)
+	for (i = 0; i < T20_HIST_DARK_LINEAR_COUNT; i++)
 		pixel_sum += isp->ae.hist[i];
 
 	total_pixels = isp->ae.hist_total;
 	if (!total_pixels)
 		BUG();
 
-	extreme_permille = (pixel_sum * 1000) / total_pixels;
-	if (extreme_permille < 65) {
-		general->field_41 = 0;
+	extreme_permille = (pixel_sum * T20_PERMILLE_SCALE) / total_pixels;
+	if (extreme_permille < T20_EXTREME_PERMILLE) {
+		general->extreme_streak = 0;
 		return 1;
 	}
 
-	streak = ++general->field_41;
-	if (streak < 21)
+	streak = ++general->extreme_streak;
+	if (streak < T20_EXTREME_STREAK_LIMIT)
 		return 1;
 
-	general->field_41 = 0;
+	general->extreme_streak = 0;
 	isp->general.wdr_mode_request = 0;
-	return adjust_exposure(isp->fw, 226863);
+	return adjust_exposure(isp->fw, T20_EXPOSURE_NUDGE_STEP);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023b4c origin=model_output original=general_frame_end */
@@ -11723,7 +11746,7 @@ uint32_t general_frame_end(uint32_t *fsm)
 	isp->sensor.ctrl.param.sensor_ctx.wdr_mode = general->wdr_mode_request;
 	general_set_wdr_mode((int32_t *)fsm);
 	result = color_matrix_change_CCMs((uintptr_t)&isp->color_matrix);
-	general->field_41 = 0;
+	general->extreme_streak = 0;
 	return result;
 }
 
@@ -11811,12 +11834,36 @@ static const uint16_t t20_matrix_yuv_src[12] = {
 	0, 0, 0,
 };
 
+/*
+ * The hue/saturation matrix uses a 91-entry Q15 sine LUT (0..90 degrees)
+ * and 9 rows of three Q15 coefficients, both embedded in v_filter.  The
+ * 16-bit hue is folded into that quarter table with an int8_t truncation;
+ * 76 is the int8 bias for 180 degrees (180 - 256).
+ */
+enum t20_hue_matrix {
+	T20_HUE_ORIGIN = 0xb4,			/* 180 degrees */
+	T20_HUE_WRAP_MASK = 0xffff,		/* keep the folded angle in 16 bits */
+	T20_HUE_LUT_SIZE = 0x5b,		/* 91 entries, 0..90 degrees */
+	T20_HUE_MAX_INDEX = 0x5a,		/* 90 degrees / last LUT index */
+	T20_HUE_SECOND_START = T20_HUE_ORIGIN + T20_HUE_LUT_SIZE, /* 271 */
+	T20_HUE_INDEX_BIAS = 76,		/* 180 - 256, for int8 folding */
+	T20_HUE_MATRIX_ROWS = 3,
+	T20_HUE_MATRIX_COLS = 3,
+	T20_HUE_MATRIX_ENTRIES = T20_HUE_MATRIX_ROWS * T20_HUE_MATRIX_COLS,
+	T20_HUE_COEFF_COUNT = T20_HUE_MATRIX_ENTRIES * T20_HUE_MATRIX_COLS,
+	T20_HUE_Q15_SHIFT = 15,
+	T20_HUE_CENTER_SHIFT = 1,
+	T20_HUE_OUTPUT_SHIFT = 5,
+	T20_MATRIX_SIN_LUT_OFFSET = 0x400,
+	T20_MATRIX_HUE_COEFF_OFFSET = 0x4b8,
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023e80 origin=model_output original=matrix_compute_hue_saturation */
 int16_t *matrix_compute_hue_saturation(int32_t angle, int16_t *out)
 {
-	int16_t sin_lut[91];
-	int16_t coefficients[27];
-	uint32_t hue = ((uint32_t)angle - 0xb4) & 0xffff;
+	int16_t sin_lut[T20_HUE_LUT_SIZE];
+	int16_t coefficients[T20_HUE_COEFF_COUNT];
+	uint32_t hue = ((uint32_t)angle - T20_HUE_ORIGIN) & T20_HUE_WRAP_MASK;
 	int32_t idx1, idx2;
 	int32_t sign1, sign2;
 	int32_t coeff1, coeff2;
@@ -11824,23 +11871,23 @@ int16_t *matrix_compute_hue_saturation(int32_t angle, int16_t *out)
 
 	/* T20 OEM .rodata +0x24b0/+0x2568/+0x25a0.  The same
 	 * byte-indexed implementation is used by the working T30/T21 path. */
-	memcpy(sin_lut, (void *)((char *)&v_filter + 0x400), sizeof(sin_lut));
-	memcpy(coefficients, (void *)((char *)&v_filter + 0x4b8),
+	memcpy(sin_lut, v_filter + T20_MATRIX_SIN_LUT_OFFSET, sizeof(sin_lut));
+	memcpy(coefficients, v_filter + T20_MATRIX_HUE_COEFF_OFFSET,
 	       sizeof(coefficients));
 	memcpy(out, t20_matrix_yuv_src, sizeof(t20_matrix_yuv_src));
 
-	if (hue < 0x5b) {
+	if (hue < T20_HUE_LUT_SIZE) {
 		idx1 = (int8_t)hue;
 		sign1 = 1;
-	} else if ((uint32_t)angle - 0x10f < 0x5a) {
-		idx1 = (int8_t)(-76 - hue);
+	} else if ((uint32_t)angle - T20_HUE_SECOND_START < T20_HUE_MAX_INDEX) {
+		idx1 = (int8_t)(-T20_HUE_INDEX_BIAS - hue);
 		sign1 = -1;
-	} else if ((uint32_t)angle - 0x5a >= 0x5a) {
-		if ((uint32_t)angle >= 0x5a) {
+	} else if ((uint32_t)angle - T20_HUE_MAX_INDEX >= T20_HUE_MAX_INDEX) {
+		if ((uint32_t)angle >= T20_HUE_MAX_INDEX) {
 			idx1 = 0;
 			sign1 = 0;
 		} else {
-			idx1 = (int8_t)(hue - 76);
+			idx1 = (int8_t)(hue - T20_HUE_INDEX_BIAS);
 			sign1 = -1;
 		}
 	} else {
@@ -11848,39 +11895,42 @@ int16_t *matrix_compute_hue_saturation(int32_t angle, int16_t *out)
 		sign1 = 1;
 	}
 
-	if (hue < 0x5b) {
-		idx2 = (int8_t)(0x5a - hue);
+	if (hue < T20_HUE_LUT_SIZE) {
+		idx2 = (int8_t)(T20_HUE_MAX_INDEX - hue);
 		sign2 = 1;
-	} else if ((uint32_t)angle - 0x10f < 0x5a) {
-		idx2 = (int8_t)(hue - 0x5a);
+	} else if ((uint32_t)angle - T20_HUE_SECOND_START < T20_HUE_MAX_INDEX) {
+		idx2 = (int8_t)(hue - T20_HUE_MAX_INDEX);
 		sign2 = 1;
-	} else if ((uint32_t)angle >= 0x5a) {
-		if ((uint32_t)angle - 0x5a >= 0x5a) {
+	} else if ((uint32_t)angle >= T20_HUE_MAX_INDEX) {
+		if ((uint32_t)angle - T20_HUE_MAX_INDEX >= T20_HUE_MAX_INDEX) {
 			idx2 = 0;
 			sign2 = 0;
 		} else {
-			idx2 = (int8_t)(hue + 0x5a);
+			idx2 = (int8_t)(hue + T20_HUE_MAX_INDEX);
 			sign2 = -1;
 		}
 	} else {
-		idx2 = (int8_t)(-90 - hue);
+		idx2 = (int8_t)(-T20_HUE_MAX_INDEX - hue);
 		sign2 = -1;
 	}
 
-	idx1 = clamp(idx1, 0, 90);
-	idx2 = clamp(idx2, 0, 90);
+	idx1 = clamp(idx1, 0, T20_HUE_MAX_INDEX);
+	idx2 = clamp(idx2, 0, T20_HUE_MAX_INDEX);
 	coeff1 = (int16_t)((uint16_t)sin_lut[idx1] * sign1);
 	coeff2 = (int16_t)((uint16_t)sin_lut[idx2] * sign2);
 
-	for (i = 0; i < 9; i++) {
-		int32_t value = (int32_t)coefficients[i * 3] >> 1;
+	for (i = 0; i < T20_HUE_MATRIX_ENTRIES; i++) {
+		int32_t value = (int32_t)coefficients[i * T20_HUE_MATRIX_COLS] >>
+				T20_HUE_CENTER_SHIFT;
 
-		value += ((int32_t)coefficients[i * 3 + 1] * coeff1) >> 15;
-		value += ((int32_t)coefficients[i * 3 + 2] * coeff2) >> 15;
-		out[i] = (int16_t)value >> 5;
+		value += ((int32_t)coefficients[i * T20_HUE_MATRIX_COLS + 1] *
+			  coeff1) >> T20_HUE_Q15_SHIFT;
+		value += ((int32_t)coefficients[i * T20_HUE_MATRIX_COLS + 2] *
+			  coeff2) >> T20_HUE_Q15_SHIFT;
+		out[i] = (int16_t)value >> T20_HUE_OUTPUT_SHIFT;
 	}
 
-	return out + 9;
+	return out + T20_HUE_MATRIX_ENTRIES;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024080 origin=model_output original=update_composite_matrix */
@@ -12199,6 +12249,25 @@ int32_t matrix_yuv_recompute(void *arg1)
 }
 #endif
 
+/* COLOR_MODE API values handled by matrix_yuv_recompute. */
+enum t20_yuv_color_mode {
+	T20_YUV_COLOR_MODE_FIRST = 0x4f,
+	T20_YUV_COLOR_MODE_LAST = 0x53,
+};
+
+/* Q8 matrix coefficients and the embedded saturation seed table. */
+enum t20_yuv_coeff {
+	T20_YUV_UNITY = 0x100,
+	T20_YUV_MAX = 0x3ff,
+	T20_YUV_NEUTRAL = 0x80,
+	T20_YUV_MATRIX_ROWS = 3,
+	T20_YUV_MATRIX_COLS = 3,
+	T20_YUV_OFFSET_COUNT = 3,
+	T20_YUV_MATRIX_ENTRIES = T20_YUV_MATRIX_ROWS * T20_YUV_MATRIX_COLS +
+				 T20_YUV_OFFSET_COUNT,
+	T20_MATRIX_YUV_SATURATION_OFFSET = 0x508,
+};
+
 int32_t matrix_yuv_recompute(void *fsm)
 {
 	static const int16_t mode3_matrix[12] = {
@@ -12207,43 +12276,51 @@ int32_t matrix_yuv_recompute(void *fsm)
 		0x20, 0x20, 0x05,
 		0xd3, 0, 0,
 	};
+	struct t20_fsm_matrix_yuv *matrix = fsm;
 	uint8_t *base = fsm;
-	int16_t *mode_matrix = (int16_t *)(base + 0x70);
-	int16_t *brightness_matrix = (int16_t *)(base + 0x40);
-	int16_t *contrast_matrix = (int16_t *)(base + 0x28);
-	int16_t *saturation_matrix = (int16_t *)(base + 0x10);
-	const int16_t *saturation_src = (const int16_t *)(v_filter + 0x508);
-	uint16_t selector = *(uint16_t *)(base + 0xf6);
-	uint8_t brightness = base[0xa4];
-	uint8_t contrast = base[0xa3];	/* contrast_strength() writes ctx+0x2e17 = base+0xa3 */
-	uint8_t saturation = base[0xa2];	/* saturation_strength() writes ctx+0x2e16 = base+0xa2 */
+	int16_t *mode_matrix = matrix->mode_matrix;
+	int16_t *brightness_matrix = matrix->brightness_matrix;
+	int16_t *contrast_matrix = matrix->contrast_matrix;
+	int16_t *saturation_matrix =
+		(int16_t *)(base + offsetof(struct t20_fsm_matrix_yuv,
+					    saturation_matrix));
+	const int16_t *saturation_src =
+		(const int16_t *)(v_filter + T20_MATRIX_YUV_SATURATION_OFFSET);
+	uint16_t selector = matrix->color_mode;
+	uint8_t brightness = matrix->strength[2];
+	uint8_t contrast = matrix->strength[1];
+	uint8_t saturation = matrix->strength[0];
 	int32_t brightness_offset;
 	int32_t saturation_scale;
 	unsigned int row, i;
 
 	memcpy(mode_matrix, t20_matrix_yuv_src,
 	       sizeof(t20_matrix_yuv_src));
-	if (selector >= 0x4f && selector <= 0x53) {
-		switch (selector - 0x4f) {
+	if (selector >= T20_YUV_COLOR_MODE_FIRST &&
+	    selector <= T20_YUV_COLOR_MODE_LAST) {
+		switch (selector - T20_YUV_COLOR_MODE_FIRST) {
 		case 0:
 		case 4:
 			memcpy(mode_matrix, t20_matrix_yuv_src,
 			       sizeof(t20_matrix_yuv_src));
 			break;
 		case 1:
-			for (row = 0; row < 3; row++)
-				memcpy(mode_matrix + row * 3, base + 0x88,
-				       3 * sizeof(int16_t));
-			memset(mode_matrix + 9, 0, 3 * sizeof(int16_t));
+			for (row = 0; row < T20_YUV_MATRIX_ROWS; row++)
+				memcpy(mode_matrix + row * T20_YUV_MATRIX_COLS,
+				       matrix->mono_coef,
+				       T20_YUV_MATRIX_COLS * sizeof(int16_t));
+			memset(mode_matrix + T20_YUV_MATRIX_ROWS *
+			       T20_YUV_MATRIX_COLS, 0,
+			       T20_YUV_OFFSET_COUNT * sizeof(int16_t));
 			break;
 		case 2:
 			memset(mode_matrix, 0, sizeof(t20_matrix_yuv_src));
-			mode_matrix[0] = -0x100;
-			mode_matrix[4] = -0x100;
-			mode_matrix[8] = -0x100;
-			mode_matrix[9] = 0x3ff;
-			mode_matrix[10] = 0x3ff;
-			mode_matrix[11] = 0x3ff;
+			mode_matrix[0] = -T20_YUV_UNITY;
+			mode_matrix[4] = -T20_YUV_UNITY;
+			mode_matrix[8] = -T20_YUV_UNITY;
+			mode_matrix[9] = T20_YUV_MAX;
+			mode_matrix[10] = T20_YUV_MAX;
+			mode_matrix[11] = T20_YUV_MAX;
 			break;
 		case 3:
 			memcpy(mode_matrix, mode3_matrix,
@@ -12254,15 +12331,19 @@ int32_t matrix_yuv_recompute(void *fsm)
 
 	if ((int8_t)brightness < 0)
 		brightness_offset =
-			((int32_t)brightness * 0x3ff - 0x1ff80) / 0x7f;
+			((int32_t)brightness * T20_YUV_MAX -
+			 T20_YUV_MAX * T20_YUV_NEUTRAL) /
+			(T20_YUV_NEUTRAL - 1);
 	else
 		brightness_offset =
-			((int32_t)brightness * -0x3ff + 0x1fb81) / -0x7f;
+			((int32_t)brightness * -T20_YUV_MAX +
+			 T20_YUV_MAX * (T20_YUV_NEUTRAL - 1)) /
+			-(T20_YUV_NEUTRAL - 1);
 
 	memset(brightness_matrix, 0, sizeof(t20_matrix_yuv_src));
-	brightness_matrix[0] = 0x100;
-	brightness_matrix[4] = 0x100;
-	brightness_matrix[8] = 0x100;
+	brightness_matrix[0] = T20_YUV_UNITY;
+	brightness_matrix[4] = T20_YUV_UNITY;
+	brightness_matrix[8] = T20_YUV_UNITY;
 	brightness_matrix[9] = (int16_t)brightness_offset;
 	brightness_matrix[10] = (int16_t)brightness_offset;
 	brightness_matrix[11] = (int16_t)brightness_offset;
@@ -12271,23 +12352,25 @@ int32_t matrix_yuv_recompute(void *fsm)
 	contrast_matrix[0] = (uint16_t)contrast << 1;
 	contrast_matrix[4] = (uint16_t)contrast << 1;
 	contrast_matrix[8] = (uint16_t)contrast << 1;
-	contrast_matrix[9] = ((int32_t)0x80 - contrast) << 2;
-	contrast_matrix[10] = ((int32_t)0x80 - contrast) << 2;
-	contrast_matrix[11] = ((int32_t)0x80 - contrast) << 2;
+	contrast_matrix[9] = ((int32_t)T20_YUV_NEUTRAL - contrast) << 2;
+	contrast_matrix[10] = ((int32_t)T20_YUV_NEUTRAL - contrast) << 2;
+	contrast_matrix[11] = ((int32_t)T20_YUV_NEUTRAL - contrast) << 2;
 
-	saturation_scale = ((int32_t)saturation - 0x80) << 1;
-	for (i = 0; i < 12; i++)
+	saturation_scale = ((int32_t)saturation - T20_YUV_NEUTRAL) << 1;
+	for (i = 0; i < T20_YUV_MATRIX_ENTRIES; i++)
 		saturation_matrix[i] =
 			((int32_t)saturation_src[i] * saturation_scale) >> 8;
-	saturation_matrix[0] += 0x100;
-	saturation_matrix[4] += 0x100;
-	saturation_matrix[8] += 0x100;
+	saturation_matrix[0] += T20_YUV_UNITY;
+	saturation_matrix[4] += T20_YUV_UNITY;
+	saturation_matrix[8] += T20_YUV_UNITY;
 
-	matrix_compute_hue_saturation(*(uint16_t *)(base + 0xa0),
-				      (int16_t *)(base + 0x58));
-	compute_transfrom_matrix(base, base + 0xaa, base[0xa8]);
-	compute_transfrom_matrix(base, base + 0xc4, base[0xc2]);
-	return compute_transfrom_matrix(base, base + 0xde, base[0xdc]);
+	matrix_compute_hue_saturation(matrix->hue, matrix->hue_matrix);
+	compute_transfrom_matrix(base, matrix->transform_aa,
+				 matrix->field_a8);
+	compute_transfrom_matrix(base, matrix->transform_c4,
+				 matrix->ds1_output_mode);
+	return compute_transfrom_matrix(base, matrix->transform_de,
+					matrix->ds2_output_mode);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024828 origin=model_output original=matrix_yuv_coefft_write_to_hardware */
@@ -13419,25 +13502,46 @@ int32_t apical_isp_init(uintptr_t ctx_addr)
 	return 0;
 }
 
+/* Dispatch slots in t20_fsm_irq_allow_mask, in handler order. */
+enum t20_irq_fsm {
+	T20_IRQ_FSM_CMOS = 0,
+	T20_IRQ_FSM_AE,
+	T20_IRQ_FSM_AWB,
+	T20_IRQ_FSM_COLOR_MATRIX,
+	T20_IRQ_FSM_IRIDIX,
+	T20_IRQ_FSM_CROP,
+	T20_IRQ_FSM_GENERAL,
+	T20_IRQ_FSM_DIS,
+};
+
+enum t20_irq_event {
+	T20_IRQ_EVENT_MASK = 0x1f,	/* event number is 5 bits */
+	T20_IRQ_TRACE_LIMIT = 16,
+	T20_IRQ_AE_TRACE_LIMIT = 12,
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026e34 origin=model_output original=apical_isp_process_interrupt */
 int32_t apical_isp_process_interrupt(void *ctx, char event)
 {
 	static unsigned int trace_count;
-	char *base = (char *)ctx;
 	struct t20_isp_ctx *isp = ctx;
 #define IRQ_STATUS(f) (*(int32_t *)t20_member_ptr(isp, f.hdr.pending_irq))
 #define IRQ_MASK(f) (((int32_t *)t20_member_ptr(isp, f.hdr.pending_irq))[1])
 	uint32_t bit = (uint32_t)event;
-	int32_t mask = 1 << (bit & 0x1f);
+	int32_t mask = 1 << (bit & T20_IRQ_EVENT_MASK);
 	int32_t v;
 
-	if (t20_trace_events && trace_count++ < 16)
+	if (t20_trace_events && trace_count++ < T20_IRQ_TRACE_LIMIT)
 		printk(KERN_INFO "T20FSMIRQ event=%u allow=0x%x status=%08x/%08x/%08x/%08x/%08x/%08x/%08x/%08x\n",
 		       bit, t20_fsm_irq_allow_mask,
-		       *(uint32_t *)(base + 0x108), *(uint32_t *)(base + 0x310),
-		       *(uint32_t *)(base + 0x750), *(uint32_t *)(base + 0xef0),
-		       *(uint32_t *)(base + 0xfdc), *(uint32_t *)(base + 0x14a8),
-		       *(uint32_t *)(base + 0x14f0), *(uint32_t *)(base + 0x1534));
+		       (uint32_t)isp->cmos.hdr.pending_irq,
+		       (uint32_t)isp->ae.hdr.pending_irq,
+		       (uint32_t)isp->awb.hdr.pending_irq,
+		       (uint32_t)isp->color_matrix.hdr.pending_irq,
+		       (uint32_t)isp->iridix.hdr.pending_irq,
+		       (uint32_t)isp->crop.hdr.pending_irq,
+		       (uint32_t)isp->general.hdr.pending_irq,
+		       (uint32_t)isp->dis.hdr.pending_irq);
 
 	/* Beyond vendor: the Iridix variance word of a safe anti-fog preset is
 	 * written at the frame-start interrupt (bit 0), independent of the
@@ -13449,7 +13553,7 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* cmos: status 0x108, pending 0x10c, handler arg 0x100 */
 	v = IRQ_STATUS(cmos) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << 0)))
+	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_CMOS)))
 		v = 0;
 	if (v) {
 		IRQ_STATUS(cmos) = (~v | IRQ_MASK(cmos)) & IRQ_STATUS(cmos);
@@ -13458,26 +13562,27 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* AE: status 0x310, pending 0x314, handler arg 0x308 */
 	v = IRQ_STATUS(ae) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << 1)))
+	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_AE)))
 		v = 0;
 	if (v) {
 		static unsigned int ae_dispatch_trace_count;
-		int trace_ae = t20_trace_events && ae_dispatch_trace_count++ < 12;
+		int trace_ae = t20_trace_events &&
+			ae_dispatch_trace_count++ < T20_IRQ_AE_TRACE_LIMIT;
 		if (trace_ae)
 			printk(KERN_INFO "T20AE dispatch before event=%u status=%08x pending=%08x ae=%p isp=%p fw=%p\n",
-			       bit, *(uint32_t *)(base + 0x310),
-			       *(uint32_t *)(base + 0x314), base + 0x308,
-			       *(void **)(base + 0x308), *(void **)(base + 4));
+			       bit, (uint32_t)isp->ae.hdr.pending_irq,
+			       isp->ae.word_0c, (char *)&isp->ae,
+			       isp->ae.hdr.isp, (void *)isp->fw);
 		IRQ_STATUS(ae) = (~v | IRQ_MASK(ae)) & IRQ_STATUS(ae);
 		AE_fsm_process_interrupt((int32_t *)&isp->ae, (char)bit);
 		if (trace_ae)
 			printk(KERN_INFO "T20AE dispatch after status=%08x\n",
-			       *(uint32_t *)(base + 0x310));
+			       (uint32_t)isp->ae.hdr.pending_irq);
 	}
 
 	/* AWB: status 0x750, pending 0x754, handler arg 0x748 */
 	v = IRQ_STATUS(awb) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << 2)))
+	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_AWB)))
 		v = 0;
 	if (v) {
 		IRQ_STATUS(awb) = (~v | IRQ_MASK(awb)) & IRQ_STATUS(awb);
@@ -13486,7 +13591,7 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* color_matrix: status 0xef0, pending 0xef4, handler arg 0xee8 */
 	v = IRQ_STATUS(color_matrix) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << 3)))
+	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_COLOR_MATRIX)))
 		v = 0;
 	if (v) {
 		IRQ_STATUS(color_matrix) = (~v | IRQ_MASK(color_matrix)) & IRQ_STATUS(color_matrix);
@@ -13495,7 +13600,7 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* iridix: status 0xfdc, pending 0xfe0, handler arg 0xfd4 */
 	v = IRQ_STATUS(iridix) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << 4)))
+	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_IRIDIX)))
 		v = 0;
 	if (v) {
 		IRQ_STATUS(iridix) = (~v | IRQ_MASK(iridix)) & IRQ_STATUS(iridix);
@@ -13504,7 +13609,7 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* crop: status 0x14a8, pending 0x14ac, handler arg 0x14a0 */
 	v = IRQ_STATUS(crop) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << 5)))
+	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_CROP)))
 		v = 0;
 	if (v) {
 		IRQ_STATUS(crop) = (~v | IRQ_MASK(crop)) & IRQ_STATUS(crop);
@@ -13513,7 +13618,7 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* general: status 0x14f0, pending 0x14f4, handler arg 0x14e8 */
 	v = IRQ_STATUS(general) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << 6)))
+	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_GENERAL)))
 		v = 0;
 	if (v) {
 		IRQ_STATUS(general) = (~v | IRQ_MASK(general)) & IRQ_STATUS(general);
@@ -13522,14 +13627,14 @@ int32_t apical_isp_process_interrupt(void *ctx, char event)
 
 	/* dis: status 0x1534, pending 0x1538, handler arg 0x152c */
 	v = IRQ_STATUS(dis) & mask;
-	if (!(t20_fsm_irq_allow_mask & (1u << 7)))
+	if (!(t20_fsm_irq_allow_mask & (1u << T20_IRQ_FSM_DIS)))
 		v = 0;
 	if (v) {
 		IRQ_STATUS(dis) = (~v | IRQ_MASK(dis)) & IRQ_STATUS(dis);
 		return dis_fsm_process_interrupt((int32_t *)&isp->dis, (char)bit);
 	}
 
-	return *(int32_t *)(base + 0x1534);
+	return isp->dis.hdr.pending_irq;
 #undef IRQ_STATUS
 #undef IRQ_MASK
 }
@@ -14264,18 +14369,19 @@ int32_t AWB_fsm_clear(uintptr_t fsm_addr)
 	t20_awb_last_color_temperature = 5000;
 
 	/*
-	 * Vendor defaults for the statistics/gain limits.  The remaining
-	 * generic fields 0x20/0x24, 0x30/0x34 and 0x38/0x3c are consumed
-	 * outside this firmware unit; their store order is unchanged.
+	 * Vendor defaults for the statistics/gain limits.  The generic
+	 * 0x20/0x24 pair is consumed outside this firmware unit; the mesh
+	 * point and sum fields are consumed by
+	 * awb_calc_avg_weighted_gr_gb_mesh.  Keep the store order unchanged.
 	 */
 	awb->zone_count = 225;
 	awb->field_20 = 50;
 	awb->field_24 = 50;
-	awb->field_38 = 256;
-	awb->field_3c = 256;
+	awb->rg_sum = 256;
+	awb->bg_sum = 256;
 	awb->auto_mode = 0;
-	awb->field_30 = 128;
-	awb->field_34 = 128;
+	awb->rg_avg = 128;
+	awb->bg_avg = 128;
 
 	static_wb = (const uint16_t *)(uintptr_t)_GET_USHORT_PTR(T20_CAL_STATIC_WB);
 	awb->static_gain[0] = static_wb[0];
@@ -15018,8 +15124,8 @@ T20_NO_STORE_MERGE int32_t general_fsm_clear(struct t20_fsm_general *fsm)
 	fsm->antifog_preset = 0;
 	fsm->antifog_on = 0;
 	fsm->wdr_mode_request = 0;
-	fsm->field_40 = 0;
-	fsm->field_41 = 0;
+	fsm->exposure_guard_ready = 0;
+	fsm->extreme_streak = 0;
 
 	return 0;
 }
@@ -18008,10 +18114,12 @@ static inline uint16_t *t20_awb_lut16(int32_t id)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002cf34 origin=model_output original=awb_calc_avg_weighted_gr_gb_mesh */
-int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
+T20_NO_STORE_MERGE int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 {
 	uint8_t *fsm = (uint8_t *)awb_fsm;
 	uint8_t *isp = *(uint8_t **)fsm;
+	struct t20_fsm_awb *awb = (void *)fsm;
+	struct t20_isp_ctx *isp_ctx = (void *)isp;
 	uint32_t *weight = t20_awb_weight;
 	uint8_t *valid = t20_awb_valid;
 	uint32_t stat0 = APICAL_READ_32(0x870);
@@ -18030,9 +18138,34 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 	uint32_t *cts;
 	uint32_t len;
 	uint8_t idx;
+	enum {
+		AWB_ZONE_BYTES = sizeof(struct t20_awb_stat_zone),
+		AWB_ZONE_FIRST = offsetof(struct t20_awb_stats_view, zones) /
+				 AWB_ZONE_BYTES,
+		AWB_TRACE_ZONE = 112,
+	};
+#define AWB_ZONE(i) \
+	((struct t20_awb_stat_zone *)(fsm + \
+	 ((i) + AWB_ZONE_FIRST) * AWB_ZONE_BYTES))
+#define AWB_ZONE_RG(i) \
+	(*(uint16_t *)(fsm + offsetof(struct t20_awb_stats_view, zones) + \
+	 offsetof(struct t20_awb_stat_zone, inv_r) + \
+	 (i) * AWB_ZONE_BYTES))
+#define AWB_ZONE_BG(i) \
+	(*(uint16_t *)(fsm + offsetof(struct t20_awb_stats_view, zones) + \
+	 offsetof(struct t20_awb_stat_zone, inv_b) + \
+	 (i) * AWB_ZONE_BYTES))
+#define AWB_ZONE_COUNT(i) \
+	(*(uint32_t *)(fsm + offsetof(struct t20_awb_stats_view, zones) + \
+	 offsetof(struct t20_awb_stat_zone, count) + \
+	 (i) * AWB_ZONE_BYTES))
+#define AWB_FIELD(type, field) \
+	(*(type *)(fsm + offsetof(struct t20_fsm_awb, field)))
+#define AWB_BYTE(field) \
+	(*(uint8_t *)(fsm + offsetof(struct t20_fsm_awb, field)))
 
-	((struct t20_fsm_awb *)fsm)->zone_count = (uint16_t)(((stat1 & 0xff00) >> 8) * (stat0 & 0xff));
-	zones = ((struct t20_fsm_awb *)fsm)->zone_count;
+	awb->zone_count = (uint16_t)(((stat1 & 0xff00) >> 8) * (stat0 & 0xff));
+	zones = awb->zone_count;
 	if (zones >= 226)
 		return 0;
 	for (i = 0; (uint16_t)i < zones; i++) {
@@ -18045,8 +18178,8 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 	}
 
 	/* colour-temperature limit from the sensor gain (tables 151 -> 243) */
-	gain = (uint32_t)((struct t20_isp_ctx *)isp)->cmos.exposure_log2;
-	idx = (uint8_t)_GET_HDR_TABLE_INDEX(151, ((struct t20_isp_ctx *)isp)->general.wdr_mode);
+	gain = (uint32_t)isp_ctx->cmos.exposure_log2;
+	idx = (uint8_t)_GET_HDR_TABLE_INDEX(151, isp_ctx->general.wdr_mode);
 	gains = (uint32_t *)(uintptr_t)_GET_UINT_PTR(idx);
 	cts = (uint32_t *)(uintptr_t)_GET_UINT_PTR(243);
 	len = _GET_LEN(idx);
@@ -18102,15 +18235,17 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 	counted = 0;
 	sum_a = 0;
 	sum_b = 0;
-	for (i = 0; i < ((struct t20_fsm_awb *)fsm)->zone_count; i = (uint16_t)(i + 1)) {
-		uint16_t *zone = (uint16_t *)(fsm + (i + 11) * 8);
-		int32_t rg = zone[0];
-		int32_t bg = zone[1];
+	for (i = 0; i < awb->zone_count; i = (uint16_t)(i + 1)) {
+		struct t20_awb_stat_zone *zone =
+			(struct t20_awb_stat_zone *)(fsm +
+				(i + AWB_ZONE_FIRST) * AWB_ZONE_BYTES);
+		int32_t rg = zone->inv_r;
+		int32_t bg = zone->inv_b;
 		int32_t best;
 		uint32_t part_a, part_b, total;
 
 		valid[i] = rg >= lo_rg && rg <= hi_rg && bg >= lo_bg &&
-			   bg <= hi_bg && *(uint32_t *)(zone + 2) > 256;
+			   bg <= hi_bg && zone->count > 256;
 		if (!valid[i])
 			continue;
 		best = AWB_mesh(rg, bg, (int16_t *)t20_awb_lut16(226),
@@ -18166,10 +18301,11 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 		avg_b = 50;
 		ct = 500;
 	}
-	fsm[28] = avg_a;
-	fsm[29] = avg_b;
+	/* Mesh share bytes overlay light_source and its first pad byte. */
+	AWB_BYTE(light_source) = avg_a;
+	AWB_BYTE(pad_1d) = avg_b;
 
-	zones = ((struct t20_fsm_awb *)fsm)->zone_count;
+	zones = awb->zone_count;
 	if ((avg_a < avg_b ? avg_b - avg_a : avg_a - avg_b) < 15) {
 		if (ct < 80) {
 			uint16_t *lim_rg = t20_awb_lut16(224);
@@ -18177,10 +18313,10 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 			uint32_t row = t20_awb_lut16(221)[0];
 
 			for (i = 0; i < zones; i++) {
-				uint16_t *zone = (uint16_t *)(fsm + (i + 11) * 8);
+				struct t20_awb_stat_zone *zone = AWB_ZONE(i);
 
-				if (valid[i] && !(zone[0] < lim_rg[row]) &&
-				    !(lim_bg[row] < zone[1]))
+				if (valid[i] && !(zone->inv_r < lim_rg[row]) &&
+				    !(lim_bg[row] < zone->inv_b))
 					weight[i] *= t20_awb_share_b[i];
 				else
 					weight[i] = 0;
@@ -18204,7 +18340,7 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 
 		high_ct_shift = t20_awb_lut16(247)[0] < ct;
 		for (i = 0; i != zones; i = (uint16_t)(i + 1))
-			bg_avg += *(uint16_t *)(fsm + 90 + i * 8);
+			bg_avg += AWB_ZONE_BG(i);
 		if (i)
 			bg_avg /= i;
 		if (t20_awb_lut16(247)[0] < ct && bg_avg > 256) {
@@ -18223,10 +18359,11 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 				uint32_t acc = 0;
 
 				for (i = 0; i < zones; i++) {
-					uint16_t *zone = (uint16_t *)(fsm + (i + 11) * 8);
+					struct t20_awb_stat_zone *zone = AWB_ZONE(i);
 
-					t20_awb_in_box[i] = !(zone[0] < lo) &&
-						!(hi < zone[0]) && !(bg_hi < zone[1]);
+					t20_awb_in_box[i] = !(zone->inv_r < lo) &&
+						!(hi < zone->inv_r) &&
+						!(bg_hi < zone->inv_b);
 					acc += valid[i] * weight[i] *
 					       t20_awb_share_a[i] * t20_awb_in_box[i];
 				}
@@ -18253,7 +18390,7 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 	}
 
 	/* which zones count, and their ratios */
-	zones = ((struct t20_fsm_awb *)fsm)->zone_count;
+	zones = awb->zone_count;
 	near0 = 0;
 	for (i = 0; (uint16_t)i < zones; i++)
 		near0 += t20_awb_near_source0[i];
@@ -18268,26 +18405,28 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 		mode = near0 == 0 || ct < 901 ? 7 : 6;
 	}
 	for (i = 0; (uint16_t)i < zones; i++) {
-		uint16_t *zone = (uint16_t *)(fsm + (i + 11) * 8);
+		struct t20_awb_stat_zone *zone = AWB_ZONE(i);
 
 		if (mode == 5) {
 			uint32_t keep = t20_awb_near_source0[i] * valid[i];
 
-			t20_awb_zone_rg[i] = keep * zone[0];
-			t20_awb_zone_bg[i] = keep * zone[1];
+			t20_awb_zone_rg[i] = keep * zone->inv_r;
+			t20_awb_zone_bg[i] = keep * zone->inv_b;
 			weight[i] *= t20_awb_near_source0[i];
 		} else if (mode == 6) {
 			uint32_t keep = (uint16_t)(t20_awb_in_box[i] * valid[i]);
 			int32_t other = 1 - t20_awb_near_source0[i];
 
-			t20_awb_zone_rg[i] = (uint16_t)other * (keep * zone[0]);
-			t20_awb_zone_bg[i] = (uint16_t)other * (keep * zone[1]);
+			t20_awb_zone_rg[i] = (uint16_t)other *
+				(keep * zone->inv_r);
+			t20_awb_zone_bg[i] = (uint16_t)other *
+				(keep * zone->inv_b);
 			weight[i] *= other;
 		} else {
 			uint32_t keep = (uint16_t)(t20_awb_in_box[i] * valid[i]);
 
-			t20_awb_zone_rg[i] = keep * zone[0];
-			t20_awb_zone_bg[i] = keep * zone[1];
+			t20_awb_zone_rg[i] = keep * zone->inv_r;
+			t20_awb_zone_bg[i] = keep * zone->inv_b;
 		}
 	}
 
@@ -18303,14 +18442,14 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 		}
 		bg_sum /= sum;
 		rg_sum /= sum;
-		*(uint32_t *)(fsm + 60) = bg_sum;
-		*(uint32_t *)(fsm + 56) = rg_sum;
+		awb->bg_sum = bg_sum;
+		awb->rg_sum = rg_sum;
 	} else {
 		uint32_t row = t20_awb_lut16(216)[0];
 
 		rg_sum = 0;
 		for (i = 0; i != zones; i = (uint16_t)(i + 1))
-			rg_sum += *(uint16_t *)(fsm + 88 + i * 8);
+			rg_sum += AWB_ZONE_RG(i);
 		if (i)
 			rg_sum /= i;
 		if (t20_awb_lut16(224)[row] < rg_sum) {
@@ -18327,17 +18466,17 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 		bg_sum = t20_awb_lut16(230)[1] * bg_sum / t20_awb_lut16(230)[2];
 	}
 	if (!rg_sum)
-		rg_sum = *(uint32_t *)(fsm + 56);
+		rg_sum = awb->rg_sum;
 	if (!bg_sum)
-		bg_sum = *(uint32_t *)(fsm + 60);
+		bg_sum = awb->bg_sum;
 	if (rg_sum && bg_sum)
 		fifo_push(0xffff / rg_sum, 0xffff / bg_sum);
 	else
 		fifo_push(0, 0);
 
 	get_point((uint16_t *)&point);
-	*(uint32_t *)(fsm + 48) = point.x;
-	*(uint32_t *)(fsm + 52) = point.y;
+	awb->rg_avg = point.x;
+	awb->bg_avg = point.y;
 	if (stab.global_manual_awb == 0) {
 		int32_t temperature = 0;
 
@@ -18351,30 +18490,30 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 				temperature = 1000000 / mesh;
 			if (high_ct_shift && temperature < 5000)
 				temperature = 10000 - temperature;
-			if (temperature < *(int32_t *)(fsm + 1928)) {
-				*(uint16_t *)(fsm + 24) = *(uint16_t *)(fsm + 1936);
-				*(uint16_t *)(fsm + 26) = *(uint16_t *)(fsm + 1938);
-				temperature = *(int32_t *)(fsm + 1928);
-			} else if (*(int32_t *)(fsm + 1924) < temperature) {
-				*(uint16_t *)(fsm + 24) = *(uint16_t *)(fsm + 1932);
-				*(uint16_t *)(fsm + 26) = *(uint16_t *)(fsm + 1934);
-				temperature = *(int32_t *)(fsm + 1924);
+			if (temperature < (int32_t)awb->color_temp_kelvin) {
+				awb->red_gain = awb->rg_pos_inv;
+				awb->blue_gain = awb->bg_pos_inv;
+				temperature = (int32_t)awb->color_temp_kelvin;
+			} else if ((int32_t)awb->inv_cct_first < temperature) {
+				awb->red_gain = awb->inv_rg_first;
+				awb->blue_gain = awb->inv_bg_first;
+				temperature = (int32_t)awb->inv_cct_first;
 			} else {
-				*(uint16_t *)(fsm + 24) = *(uint32_t *)(fsm + 48);
-				*(uint16_t *)(fsm + 26) = *(uint32_t *)(fsm + 52);
+				awb->red_gain = (uint16_t)awb->rg_avg;
+				awb->blue_gain = (uint16_t)awb->bg_avg;
 			}
 		}
-		*(int32_t *)(fsm + 1912) = temperature;
+		awb->color_temp = temperature;
 	} else {
-		int32_t red = *(uint16_t *)(fsm + 24) ?
-			0xffff / *(uint16_t *)(fsm + 24) : 0xffff;
-		int32_t blue = *(uint16_t *)(fsm + 26) ?
-			0xffff / *(uint16_t *)(fsm + 26) : 0xffff;
+		int32_t red = awb->red_gain ?
+			0xffff / awb->red_gain : 0xffff;
+		int32_t blue = awb->blue_gain ?
+			0xffff / awb->blue_gain : 0xffff;
 		int32_t mesh = AWB_mesh(red, blue, (int16_t *)t20_awb_lut16(226),
 					(int16_t *)t20_awb_lut16(251),
 					t20_awb_lut16(214));
 
-		*(int32_t *)(fsm + 1912) = mesh ? 1000000 / mesh : 0;
+		awb->color_temp = mesh ? 1000000 / mesh : 0;
 	}
 	if (t20_trace_events) {
 		static unsigned int calls, prints;
@@ -18387,16 +18526,18 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(uintptr_t awb_fsm)
 			printk(KERN_INFO "T20AWB mesh zones=%u valid=%u counted=%u near0=%u share=%u/%u ctlim=%u mode=%d wsum=%u avg=%u/%u pt=%u/%u gain=%u/%u ct=%d ctrange=%d..%d manual=%u stab=%u/%u\n",
 			       zones, valid_zones, counted, near0, avg_a, avg_b,
 			       ct, mode, sum, rg_sum, bg_sum, point.x, point.y,
-			       *(uint16_t *)(fsm + 24), *(uint16_t *)(fsm + 26),
-			       *(int32_t *)(fsm + 1912),
-			       *(int32_t *)(fsm + 1928), *(int32_t *)(fsm + 1924),
+			       AWB_FIELD(uint16_t, red_gain),
+			       AWB_FIELD(uint16_t, blue_gain),
+			       AWB_FIELD(int32_t, color_temp),
+			       AWB_FIELD(int32_t, color_temp_kelvin),
+			       AWB_FIELD(int32_t, inv_cct_first),
 			       stab.global_manual_awb, stab.global_awb_red_gain, stab.global_awb_blue_gain);
 			printk(KERN_INFO "T20AWB zone0 rg=%u bg=%u pop=%u zone112 rg=%u bg=%u pop=%u\n",
-			       *(uint16_t *)(fsm + 88), *(uint16_t *)(fsm + 90),
-			       *(uint32_t *)(fsm + 92),
-			       *(uint16_t *)(fsm + 88 + 112 * 8),
-			       *(uint16_t *)(fsm + 90 + 112 * 8),
-			       *(uint32_t *)(fsm + 92 + 112 * 8));
+			       AWB_ZONE_RG(0), AWB_ZONE_BG(0),
+			       AWB_ZONE_COUNT(0),
+			       AWB_ZONE_RG(AWB_TRACE_ZONE),
+			       AWB_ZONE_BG(AWB_TRACE_ZONE),
+			       AWB_ZONE_COUNT(AWB_TRACE_ZONE));
 		}
 	}
 	return 0;
@@ -20199,6 +20340,52 @@ static int32_t dis_check_settings(int32_t unused_a, int32_t unused_b, int32_t un
 	return 0;
 }
 
+/*
+ * Private tail of the DIS context.  struct t20_dis_ctx in the header only
+ * models 0x00..0x24; these offsets are fixed by dis_open and the
+ * get_gmv_gauss_* helpers.  0xdc/0xf4/0xf8 are IEEE-754 coefficients
+ * (0.1f and 0.45f); the IIR limits at 0xe0/0xe4 come from t20_iir_filter.
+ */
+enum {
+	DIS_IIR_SMOOTHING_0_1F = 0x3dcccccd,
+	DIS_IIR_COEFFICIENT_0_45F = 0x3ee66666,
+	DIS_IIR_LIMIT_LO = 20,
+	DIS_IIR_LIMIT_HI = 40,
+};
+
+struct t20_dis_ctx_tail {
+	union {
+		struct t20_iir_filter filter;	/* 0x00: clear[] + limits at 0xe0/0xe4 */
+		struct {
+			uint8_t pad_000[0xdc];
+			uint32_t iir_smoothing;	/* 0xdc: 0.1f */
+		};
+	};
+	uint32_t iir_coefficient_x;	/* 0xf4: 0.45f */
+	uint32_t iir_coefficient_y;	/* 0xf8: 0.45f */
+	union {
+		void *words[3];		/* 0xfc: table, count, size */
+		struct {
+			void *table;	/* 0xfc */
+			uint32_t count;	/* 0x100 */
+			uint32_t size;	/* 0x104 */
+		};
+	} gmv_lut;
+	uint32_t alloc_mode;		/* 0x108: 1 = dis_global_static */
+};
+_Static_assert(__builtin_offsetof(struct t20_dis_ctx_tail, filter) == 0x00,
+	       "t20_dis_ctx_tail.filter");
+_Static_assert(__builtin_offsetof(struct t20_dis_ctx_tail, iir_smoothing) == 0xdc,
+	       "t20_dis_ctx_tail.iir_smoothing");
+_Static_assert(__builtin_offsetof(struct t20_dis_ctx_tail, iir_coefficient_x) == 0xf4,
+	       "t20_dis_ctx_tail.iir_coefficient_x");
+_Static_assert(__builtin_offsetof(struct t20_dis_ctx_tail, iir_coefficient_y) == 0xf8,
+	       "t20_dis_ctx_tail.iir_coefficient_y");
+_Static_assert(__builtin_offsetof(struct t20_dis_ctx_tail, gmv_lut) == 0xfc,
+	       "t20_dis_ctx_tail.gmv_lut");
+_Static_assert(__builtin_offsetof(struct t20_dis_ctx_tail, alloc_mode) == 0x108,
+	       "t20_dis_ctx_tail.alloc_mode");
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030924 origin=model_output original=dis_open */
 int32_t dis_open(void **ctx_out, int32_t setting0, int32_t setting1,
 		 int32_t setting2, int32_t setting3, int32_t setting4,
@@ -20207,7 +20394,7 @@ int32_t dis_open(void **ctx_out, int32_t setting0, int32_t setting1,
 {
 	uint8_t *ctx;
 	struct t20_dis_ctx *dis;
-	struct t20_iir_filter *filter;
+	struct t20_dis_ctx_tail *tail;
 	int32_t open_settings[8] = {
 		setting0, setting1, setting2, setting3,
 		setting4, setting5, setting6, setting7,
@@ -20218,26 +20405,21 @@ int32_t dis_open(void **ctx_out, int32_t setting0, int32_t setting1,
 
 	ctx = use_global == 1 ? dis_global_static : NULL;
 	dis = (struct t20_dis_ctx *)ctx;
-	filter = (struct t20_iir_filter *)ctx;
+	tail = (struct t20_dis_ctx_tail *)ctx;
 	memset(ctx, 0, sizeof(dis_global_static));
-	/* 0x108: allocation mode (1 = the static context above). */
-	*(uint32_t *)(ctx + 0x108) = use_global;
+	tail->alloc_mode = use_global;
 	*ctx_out = ctx;
 	dis_get_default_settings((int32_t *)&dis->settings);
 	memcpy(&dis->settings, open_settings, sizeof(open_settings));
-	/* Private tail of the DIS context; the header only models 0x00..0x24.
-	 * 0xf4/0xf8 are the IEEE-754 bit pattern of 0.45f and 0xdc of 0.1f. */
-	*(uint32_t *)(ctx + 0xf4) = 0x3ee66666;
-	*(uint32_t *)(ctx + 0xf8) = 0x3ee66666;
-	*(uint32_t *)(ctx + 0xdc) = 0x3dcccccd;
-	/* 0xe0/0xe4: IIR output limits, 20 and 40 pixels. */
-	filter->limit_lo = 0x14;
-	filter->limit_hi = 0x28;
+	tail->iir_coefficient_x = DIS_IIR_COEFFICIENT_0_45F;
+	tail->iir_coefficient_y = DIS_IIR_COEFFICIENT_0_45F;
+	tail->iir_smoothing = DIS_IIR_SMOOTHING_0_1F;
+	tail->filter.limit_lo = DIS_IIR_LIMIT_LO;
+	tail->filter.limit_hi = DIS_IIR_LIMIT_HI;
 	dis->method = (void *)get_gmv_gauss_method_fast_v2;
 	if (setting0 != 0)
 		return 0;
-	/* 0xfc: three-word Gaussian LUT descriptor (table, count, size). */
-	return get_gmv_gauss_init((void **)(ctx + 0xfc), setting6);
+	return get_gmv_gauss_init(tail->gmv_lut.words, setting6);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030a5c origin=model_output original=dis_close */

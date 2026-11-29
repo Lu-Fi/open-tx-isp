@@ -274,10 +274,10 @@ struct t20_fsm_awb {
 	uint32_t field_20;
 	uint32_t field_24;
 	uint8_t pad_28[8];
-	uint32_t field_30;
-	uint32_t field_34;
-	uint32_t field_38;
-	uint32_t field_3c;
+	uint32_t rg_avg;	/* 0x30: fifo-smoothed R/G mesh point */
+	uint32_t bg_avg;	/* 0x34: fifo-smoothed B/G mesh point */
+	uint32_t rg_sum;	/* 0x38: weighted R/G sum from the mesh */
+	uint32_t bg_sum;	/* 0x3c: weighted B/G sum from the mesh */
 	uint32_t field_40;
 	uint8_t pad_44[1820];
 	int32_t wb_log2[4];		/* 0x760: output gains, log2 */
@@ -482,8 +482,8 @@ struct t20_fsm_general {
 	uint8_t antifog_preset;		/* 0x3d: last antifog preset (context 0x1525) */
 	uint8_t antifog_on;		/* 0x3e (context 0x1526) */
 	uint8_t wdr_mode_request;	/* 0x3f: pending WDR mode (context 0x1527) */
-	uint8_t field_40;
-	uint8_t field_41;
+	uint8_t exposure_guard_ready;	/* 0x40 (context 0x1528): run the frame-start guard */
+	uint8_t extreme_streak;		/* 0x41: consecutive extreme-histogram frames */
 };
 
 struct t20_fsm_dis {
