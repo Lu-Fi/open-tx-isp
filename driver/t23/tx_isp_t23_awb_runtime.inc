@@ -8,6 +8,44 @@
 static uint32_t regtrace_t23_awb_custom_ct;
 
 /*
+ * Stock tisp_lsc_judge_ct_update_flag (vendor tx-isp-t23.ko 0x315a8): the
+ * CT falls into one of five parts of lsc_ct_points (<= p0: A LUT, p0..p1:
+ * A/T blend, p1..p2: T LUT, p2..p3: T/D blend, > p3: D LUT).  A part change
+ * rewrites the LUT; inside a blend part a CT step of >= 30 K does; inside a
+ * flat part the CT is only remembered.  There is no lower CT bound: below
+ * p0 (2850 K in the SC2336P bin) the stock driver selects the A LUT (#1047).
+ */
+static uint32_t regtrace_t23_lsc_ct_part(uint32_t ct)
+{
+    const uint32_t *points = (const uint32_t *)(const void *)lsc_ct_points;
+
+    if (ct <= points[0])
+        return 0U;
+    if (ct <= points[1])
+        return 1U;
+    if (ct <= points[2])
+        return 2U;
+    if (ct <= points[3])
+        return 3U;
+    return 4U;
+}
+
+static bool regtrace_t23_lsc_judge_ct_update(uint32_t ct, uint32_t *last)
+{
+    uint32_t part = regtrace_t23_lsc_ct_part(ct);
+    uint32_t delta;
+
+    if (part != regtrace_t23_lsc_ct_part(*last))
+        return true;
+    if (!(part & 1U)) {
+        *last = ct;
+        return false;
+    }
+    delta = *last >= ct ? *last - ct : ct - *last;
+    return delta >= 30U;
+}
+
+/*
  * Set/GetAwbClust and Set/GetAwbCtTrend objects (see t23x_awb_cluster_set):
  * the AWB run reads them under this mutex, the controls and the IQ bank
  * load write them under it.
@@ -970,13 +1008,16 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
         if (regtrace_t23_source_lsc_events &&
             regtrace_t23_source_lsc_tuning_init &&
             regtrace_t23_source_lsc_tables_initialized &&
-            result.ct >= ((uint32_t *)(void *)lsc_ct_points)[0] &&
             result.ct <= 10000U) {
-            uint32_t delta = regtrace_t23_source_lsc_last_ct >= result.ct ?
-                regtrace_t23_source_lsc_last_ct - result.ct :
-                result.ct - regtrace_t23_source_lsc_last_ct;
-
-            if (delta > 0x20U) {
+            /*
+             * #1047: no lower bound (was ct >= lsc_ct_points[0]): at 3000 K
+             * lamps the AWB reads 2770..2815 K, below p0 = 2850, and the LUT
+             * stayed at the CT of the startup / convergence path, a
+             * different lens shading per streamer restart (Y-only gradient,
+             * FixQP PSNR -3.8 dB vs the vendor).
+             */
+            if (regtrace_t23_lsc_judge_ct_update(
+                    result.ct, &regtrace_t23_source_lsc_last_ct)) {
                 tisp_lsc_ct_update(result.ct);
                 if (!tisp_lsc_write_lut_datas()) {
                     regtrace_t23_source_lsc_last_ct = result.ct;

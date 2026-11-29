@@ -55899,10 +55899,11 @@ static int tisp_lsc_wdr_en(int arg1)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021400 origin=fragment_seed original=tisp_lsc_ct_update */
 int32_t tisp_lsc_ct_update(uint32_t a0)
 {
-    const uint32_t *points = (const uint32_t *)(const void *)lsc_ct_points;
-
-    if (!regtrace_t23_source_lsc_tables_initialized ||
-        a0 < points[0] || a0 > 10000U)
+    /*
+     * Stock (0x312d0) stores every CT: lsc_ct_curr = a0.  No lower bound
+     * (#1047): a CT <= lsc_ct_points[0] selects the A LUT.
+     */
+    if (!regtrace_t23_source_lsc_tables_initialized || a0 > 10000U)
         return -EINVAL;
     if (a0 != regtrace_t23_source_lsc_runtime_ct) {
         regtrace_t23_source_lsc_runtime_ct = a0;

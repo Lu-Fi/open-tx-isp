@@ -216,6 +216,7 @@ t23_param_own_check:
 	sh ./check_t41_rawinject_noprealloc.sh ../driver/t41
 	sh ./check_t23_adr_ring.sh ../driver/t23
 	sh ./check_t23_awb_ccm_gates.sh ../driver/t23
+	sh ./check_t23_lsc_ct_judge.sh ../driver/t23
 	sh ./check_t23_ae_session_init.sh ../driver/t23
 	sh ./check_t23_sensor_session_reinit.sh ../driver/t23
 	sh ./check_919_lows.sh ../driver
