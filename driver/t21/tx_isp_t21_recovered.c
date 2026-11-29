@@ -5090,7 +5090,7 @@ int32_t tx_isp_vin_init(void *arg1, int32_t arg2);
 int tx_isp_vin_probe(struct platform_device *pdev);
 int32_t subdev_sensor_ops_set_input(uintptr_t a0, uintptr_t a1, uint32_t a2);
 int tx_isp_vin_activate_subdev(void *arg1);
-int32_t video_input_cmd_open(uint32_t a0, uint32_t a1);
+int video_input_cmd_open(struct inode *inode, struct file *file);
 int video_input_cmd_set(void *arg1, int arg2, int arg3);
 int32_t subdev_sensor_ops_release_all_sensor(void *arg1);
 int32_t tx_isp_vin_slake_subdev(void *arg1);
@@ -8469,16 +8469,10 @@ int tx_isp_vin_activate_subdev(void *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002eac origin=fragment_seed original=video_input_cmd_open */
-int32_t video_input_cmd_open(uint32_t a0, uint32_t a1)
+int video_input_cmd_open(struct inode *inode, struct file *file)
 {
-	/*
-	 * Stock: single_open_size(file, video_input_cmd_show, PDE_DATA(inode), size).
-	 * The recovery passed &slock + 14200 (a .text offset bound to a data
-	 * symbol) as the show callback, i.e. a data address to execute.
-	 */
-	return private_single_open_size((struct file *)(uintptr_t)a1,
-		video_input_cmd_show,
-		PDE_DATA((struct inode *)(uintptr_t)a0), 512);
+    return private_single_open_size(file, video_input_cmd_show,
+                                    PDE_DATA(inode), 0x200U);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002ef4 origin=model_output original=video_input_cmd_set */
