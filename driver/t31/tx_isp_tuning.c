@@ -9607,7 +9607,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             /* Only the four bin thresholds are consumed.  The value is a
              * userspace pointer: copy it in; the old code dereferenced it
              * directly in kernel context (Oops on a bad pointer). */
-            uint8_t in_buf[0x10];
+            uint8_t in_buf[IMPISP_AE_HIST_SIZE];
 
             if (!ctrl->value) {
                 ret = -EINVAL;
@@ -9670,7 +9670,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
         }
 
         case 0x8000044: { /* OEM: apical_isp_af_weight_s_attr — set AF weights (0xe1 bytes) */
-            uint8_t wt_buf[0xe1];
+            uint8_t wt_buf[IMPISP_AF_WEIGHT_SIZE];
             if (copy_from_user(wt_buf, (void __user *)(unsigned long)ctrl->value, 0xe1)) {
                 ret = -EFAULT;
                 goto out;
@@ -9681,7 +9681,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
         }
 
         case 0x8000080: { /* OEM: copy 0x106 bytes to internal buffer */
-            uint8_t param_buf[0x106];
+            uint8_t param_buf[IMPISP_PARAM_BLOB_SIZE];
             if (copy_from_user(param_buf, (void __user *)(unsigned long)ctrl->value, 0x106)) {
                 ret = -EFAULT;
                 goto out;
@@ -9754,7 +9754,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
         }
 
         case 0x80000e5: { /* OEM: apical_isp_mask_s_attr — set mask (0xac bytes) */
-            uint8_t mask_buf[0xac];
+            uint8_t mask_buf[IMPISP_MASK_ATTR_SIZE];
             if (copy_from_user(mask_buf, (void __user *)(unsigned long)ctrl->value, 0xac)) {
                 ret = -EFAULT;
                 goto out;
@@ -25906,11 +25906,11 @@ static void tisp_defog_soft_process(uint32_t *hist_info, uint32_t *sum_r,
     uint32_t fpga_range_hi = le32_at(param_defog_fpga_para_now + 8); /* OEM para[2] */
 
     /* Read main para fields for air-light computation */
-    uint32_t air_r_offset = le32_at(param_defog_fpga_para_now + 0x0c);
-    uint32_t air_g_offset = le32_at(param_defog_fpga_para_now + 0x10);
-    uint32_t air_b_offset = le32_at(param_defog_fpga_para_now + 0x14);
-    uint32_t air_t_lo = le32_at(param_defog_fpga_para_now + 0x18);
-    uint32_t air_t_hi = le32_at(param_defog_fpga_para_now + 0x1c);
+    uint32_t air_r_offset = le32_at(param_defog_fpga_para_now + DEFOG_PARA_AIR_R_OFF);
+    uint32_t air_g_offset = le32_at(param_defog_fpga_para_now + DEFOG_PARA_AIR_G_OFF);
+    uint32_t air_b_offset = le32_at(param_defog_fpga_para_now + DEFOG_PARA_AIR_B_OFF);
+    uint32_t air_t_lo = le32_at(param_defog_fpga_para_now + DEFOG_PARA_AIR_T_LO_OFF);
+    uint32_t air_t_hi = le32_at(param_defog_fpga_para_now + DEFOG_PARA_AIR_T_HI_OFF);
 
     /* Read manual control fields (OEM: defog_manual_ctrl LE32 array) */
     uint32_t mc_mode = le32_at(defog_manual_ctrl + 0);
