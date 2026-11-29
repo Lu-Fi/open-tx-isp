@@ -91,6 +91,18 @@ as follows:
 | ADR / defog: bit 18 / 20 `tiziano_*_interrupt_static`, events 2 / 3 `tisp_adr_process` / `tisp_defog_process` | lifted stock code, ISR + work item (`tx_isp_t23_adr_oem_glue.inc`, `source_adr_oem=1`) | `adr_oem_runs` (adr irq, adr process, defog irq, defog process) |
 | AWB: bit 30 `awb_interrupt_static` (statistics, `tiziano_awb_set_lum_th_freq`), event 9 `JZ_Isp_Awb`, event 8 `tisp_ct_update` | statistics snapshot + `t23x_awb_set_lum_th_freq` in the ISR, HLIL AWB work (every `source_awb_hlil_interval`-th interrupt, default 1 = every interrupt like stock, openimp #233) calling the CT updates directly | `awb_lum_th_runs`, `awb_lum_th_last` (0444) |
 
+Sensor and AE at a new IMP session (openimp #1014): stock 1.3.0 initialises
+the sensor again for every session (the sensor is silent on I2C between two
+streamer runs, the next session writes the mode table, 0x3e00..0x3e02 =
+0x0095a0) and nothing writes the previous exposure back (`tiziano_ae_init`
+0x49b08 sends `_ae_result` to the sensor only with `ta_custom_en == 1`).  The
+first frames run at the table exposure, the AE dips and climbs again.  This
+driver does the same (`sensor_session_reinit=1`); stream restarts inside a
+session keep the sensor and its exposure (the lifted AE state is kept, see
+`t23_aelift_start`).  Device check: sample the sensor exposure registers and
+the isp-m0 IT/gain around a streamer restart on both stacks; both now run
+133 -> 121 -> 109 -> 165 -> 260 lines -> 360 lines + gain at 5000 K.
+
 `t23x_awb_set_lum_th_freq` writes 0xb038 on every AWB interrupt like stock:
 `par[176] << 16 | par[172] << 8 | max(1, min(wmean, par[168]) * _ae_reg[8] >> 10)`
 (`_awb_parameter` = IQ 0x1028, loaded with the bank; wmean = stock
@@ -407,6 +419,8 @@ The defaults are the release set; the switches are debug escape hatches.
 | `msca_releases` | (0444) | outputs released at a session start |
 | `isp_block_reset` | 1 | vendor ISP block stop/ack/soft reset at each tx-isp session start (#800); 0: session release with FIFO clear (debug) |
 | `isp_block_resets` | (0444) | block resets done, ack timeouts, skipped |
+| `sensor_session_reinit` | 1 | new IMP session (first /dev/tx-isp open): sensor init again (chip ident + mode table) and no exposure replay after the stream on, like stock (#1014); 0 keep the sensor and its exposure (debug) |
+| `sensor_session_reinits` | (0444) | sensor inits done for a new session |
 | `chan_stop_keep_input` | 1 | 0: input stops with the last channel (before; hangs with `msca_fifo_rearm=1`) |
 | `msca_fifo_rearm` | 0 | 1: clear and refill the FIFO at STREAMON (1911bb83, debug) |
 | `chan_stop_drain` | 21 | STREAMOFF drain wait in 10 ms steps (stock), 0 off |
