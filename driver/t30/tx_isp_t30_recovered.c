@@ -6217,7 +6217,7 @@ int32_t isp_lfb_ctrl_hw_recovery(uint32_t a0);
 int32_t isp_lfb_ctrl_select_fr(void);
 int32_t isp_lfb_ctrl_select_ds1(void);
 uint32_t isp_lfb_config_default_dma(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
-void* isp_lfb_config_resolution(uint32_t a0, uint32_t a1);
+void* isp_lfb_config_resolution(uint32_t width, uint32_t height);
 void tx_vic_enable_irq(int32_t irq_mask);
 void tx_vic_disable_irq(int irq);
 int32_t vic_core_ops_init(void *arg1, int32_t arg2, int32_t arg3);
@@ -6322,7 +6322,7 @@ int32_t system_program_interrupt_event(int32_t arg1, int32_t arg2);
 int32_t ispcore_core_ops_init(void *arg1, int32_t arg2);
 int32_t ispcore_slake_module(void *arg1);
 int tx_isp_core_probe(struct platform_device *pdev);
-int32_t system_set_interrupt_handler(int32_t arg1, int32_t arg2, int32_t arg3);
+int32_t system_set_interrupt_handler(int32_t source, int32_t handler, int32_t param);
 int32_t system_init_interrupt(void);
 int32_t system_hw_interrupts_enable(void);
 int32_t system_hw_interrupts_disable(void);
@@ -6596,7 +6596,7 @@ int32_t apical_program_interrupt_event_part_0(int32_t arg1, int32_t arg2);
 char * load_isp_sequence(uint32_t arg1);
 int32_t apical_fw_interrupts_init(void *arg1);
 int32_t apical_fw_init(int32_t *arg1);
-int32_t apical_fw_process(int32_t *arg1);
+int32_t apical_fw_process(int32_t *fw_ctx);
 uint32_t apical_fw_raise_event(void *arg1, int32_t arg2);
 int32_t apical_interrupt_frame_end(int32_t *arg1);
 uint32_t apical_isp_raise_event(void *arg1, int32_t arg2);
@@ -6799,7 +6799,7 @@ int32_t cmos_get_manual_dgain_log2(int32_t *arg1);
 int32_t cmos_get_manual_isp_dgain_log2(void *arg1);
 uint32_t cmos_convert_integration_time_ms2lines(uint32_t *cmos_words, uint32_t ms);
 int32_t cmos_update_exposure_partitioning_lut(int32_t *arg1);
-int32_t cmos_init(int32_t *arg1);
+int32_t cmos_init(int32_t *cmos);
 int32_t cmos_get_lines_per_second(int32_t *arg1);
 void * cmos_get_frame_exposure_set(void *arg1, int32_t arg2);
 uint32_t cmos_update_exposure_history(int32_t *arg1);
@@ -6827,7 +6827,7 @@ int32_t direct_to_complement(int32_t arg1);
 int32_t color_matrix_recalculate(int32_t *fsm);
 int32_t color_matrix_setup(int16_t *arg1, int16_t arg2, int16_t arg3, int16_t arg4, int16_t arg5, int16_t arg6, int16_t arg7, int16_t arg8, int16_t arg9, int16_t arg10);
 int32_t shading_mesh_reload(int32_t arg1);
-int32_t shading_mesh_load(int32_t arg1);
+int32_t shading_mesh_load(int32_t wdr_mode);
 int32_t color_matrix_write(void *arg1);
 int32_t color_matrix_update(int32_t *arg1);
 int32_t color_matrix_change_CCMs(int32_t *arg1);
@@ -6841,7 +6841,7 @@ uint32_t _update_ds(uint32_t *arg1);
 int32_t _update_ds2(uint32_t *arg1);
 int32_t _update_fr(uint32_t *arg1);
 int32_t crop_fsm_process_interrupt(int32_t *arg1, char arg2);
-int32_t crop_resolution_changed(int32_t *arg1);
+int32_t crop_resolution_changed(int32_t *crop);
 int32_t crop_initialize(int32_t *arg1);
 int32_t adjust_exposure(void *arg1, int32_t arg2);
 int32_t apical_switch_wdr_mode(uint32_t arg1);
@@ -6917,7 +6917,7 @@ int32_t crop_fsm_process_state(int32_t *arg1);
 int32_t crop_fsm_process_event(int32_t *arg1, int32_t arg2);
 int32_t general_fsm_clear(struct t20_fsm_general *fsm);
 int32_t general_request_interrupt(int32_t *fsm, int32_t mask);
-void general_fsm_switch_state(int32_t *arg1, int32_t arg2);
+void general_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state);
 int32_t general_fsm_process_state(int32_t *arg1);
 int32_t general_fsm_process_event(void);
 int32_t dis_fsm_clear(struct t20_fsm_dis *fsm);
@@ -6994,17 +6994,17 @@ int32_t dis_update_stats(int32_t *arg1);
 int32_t dis_update_settings(uintptr_t arg1);
 void dis_analyze_stats(void *arg1);
 int32_t dis_fsm_process_interrupt(int32_t *arg1, char arg2);
-int32_t dis_get_default_settings(int32_t *settings_ptr);
-int32_t dis_reset(void *filter);
-int32_t dis_set_settings(int32_t arg1, int32_t arg2);
-int32_t dis_get_settings(int32_t dis, struct t20_dis_settings *settings);
+int32_t dis_get_default_settings(int32_t *arg1);
+int32_t dis_reset(void *arg1);
+struct tx_isp_t30_dis_settings; /* settings block, see the DIS code below */
+struct tx_isp_t30_dis_ctx; /* context holding those settings, likewise below */
 int32_t dis_open(void **arg1, int32_t arg2, int32_t arg3, int32_t arg4,
 		 int32_t arg5, int32_t arg6, int32_t arg7, int32_t arg8,
 		 int32_t arg9, int32_t arg10);
 int32_t dis_clip_gmv_vector(void *arg1, int32_t *arg2);
 int32_t dis_analyze(void *arg1, void *arg2, int32_t *arg3, int32_t *arg4);
 int32_t apical_wdr_fs_isp_setup(int32_t arg1);
-int32_t iir_filter_reset(void *arg1);
+int32_t iir_filter_reset(void *filter_ptr);
 int32_t iir_filter_v2(int32_t arg1, int32_t arg2, int32_t arg3, int32_t *arg4);
 int32_t validate_complexity_test(void *arg1, int32_t arg2);
 int32_t validate_motion_vectors(int32_t arg1, void *arg2, int32_t arg3, int32_t arg4);
@@ -16840,11 +16840,11 @@ int tx_isp_core_probe(struct platform_device *pdev)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000eb68 origin=model_output original=system_set_interrupt_handler */
-int32_t system_set_interrupt_handler(int32_t arg1, int32_t arg2, int32_t arg3)
+int32_t system_set_interrupt_handler(int32_t source, int32_t handler, int32_t param)
 {
-	((void **)isr_func)[arg1] = arg2;
-	((void **)isr_param)[arg1] = arg3;
-	return (int32_t)isr_param;
+	*(isr_func + source) = (void (*)(void *))(uintptr_t)handler;
+	*(isr_param + source) = (void *)(uintptr_t)param;
+	return (int32_t)(uintptr_t)isr_param;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000eb90 origin=model_output original=system_init_interrupt */
@@ -30006,14 +30006,39 @@ int32_t apical_fw_init(int32_t *arg1)
     return APICAL_WRITE_32(0x78, APICAL_READ_32(0x78) & 0xfffffffe);
 }
 
+/*
+ * APICAL firmware object (__fw, 0x2fd0 bytes): a 0x18-byte head followed by
+ * the ISP context described by struct apical_isp.  Same OEM layout as the
+ * already de-lifted T20 struct t20_fw_outer (driver/t20/tx_isp_t20_fsm.h).
+ */
+struct tx_isp_t30_fw_outer {
+	uint32_t isp_index;	/* 0x00: context the command API uses */
+	uint32_t irq_locked;	/* 0x04: caller already holds the IRQ lock */
+	uint32_t word_08;
+	void *event_sem;	/* 0x0c: event semaphore storage */
+	uint8_t sw_state;	/* 0x10: software run/pause state */
+	uint8_t flip_pending;	/* 0x11 */
+	uint8_t hflip;		/* 0x12 */
+	uint8_t saved_2cc;	/* 0x13 */
+	uint8_t vflip;		/* 0x14 */
+	uint8_t pad_15[3];
+	uint8_t isp[];		/* 0x18: ISP context */
+};
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_fw_outer, sw_state) == 0x10,
+	       "tx_isp_t30_fw_outer.sw_state");
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_fw_outer, isp) == 0x18,
+	       "tx_isp_t30_fw_outer.isp");
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001cf80 origin=model_output original=apical_fw_process */
-int32_t apical_fw_process(int32_t *arg1)
+int32_t apical_fw_process(int32_t *fw_ctx)
 {
-    if (stab[0] == 0 && ((uint8_t *)arg1)[16] == 1) {
-        *arg1 = 0;
-        apical_isp_process_events((void *)(arg1 + 6), 5);
-    }
-    return wait_semaphore((void *)(arg1 + 3), 0xa);
+	struct tx_isp_t30_fw_outer *fw = (struct tx_isp_t30_fw_outer *)fw_ctx;
+
+	if (stab[0] == 0 && fw->sw_state == 1) {
+		fw->isp_index = 0;
+		apical_isp_process_events(fw->isp, 5);
+	}
+	return wait_semaphore((uintptr_t)&fw->event_sem, 0xa);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001cfe4 origin=model_output original=apical_fw_raise_event */
@@ -30816,13 +30841,24 @@ read:
 	return result;
 }
 
+/* Event loop buffer header (apical_loop_buffer_init), 0x10 bytes. */
+struct tx_isp_t30_loop_buffer {
+	int32_t head;		/* 0x00: next write position */
+	int32_t tail;		/* 0x04: next read position */
+	int32_t data;		/* 0x08: storage base address */
+	int32_t size;		/* 0x0c: capacity */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e170 origin=model_output original=apical_loop_buffer_init */
-int32_t apical_loop_buffer_init(int32_t *arg1, int32_t arg2, int32_t arg3)
+int32_t apical_loop_buffer_init(int32_t *buffer, int32_t data, int32_t size)
 {
-	((void **)arg1)[1] = 0;
-	((void **)arg1)[2] = arg2;
-	*arg1 = 0;
-	((void **)arg1)[3] = arg3;
+	struct tx_isp_t30_loop_buffer *lb =
+		(struct tx_isp_t30_loop_buffer *)buffer;
+
+	lb->tail = 0;
+	lb->data = data;
+	lb->head = 0;
+	lb->size = size;
 	return 0;
 }
 
@@ -31913,13 +31949,20 @@ int32_t selftest_api_revision(int32_t unused_ctx, int32_t unused_value, char dir
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020db4 origin=model_output original=selftest_calibration_revision */
-int32_t selftest_calibration_revision(int32_t arg1, int32_t arg2, char arg3, int32_t *arg4)
+int32_t selftest_calibration_revision(int32_t unused_ctx, int32_t unused_value,
+				      char direction, int32_t *revision)
 {
-	arg3 &= 0xff;
-	*arg4 = 0;
-	if (arg3 != 1)
+	direction &= 0xff;
+	*revision = 0;
+	if (direction != 1)
 		return 2;
-	*arg4 = ((int32_t)sensor_calibration_date << 8) | ((int32_t)sensor_no << 24);
+	/*
+	 * Keep the lifted baseline expression: sensor_calibration_date is
+	 * zero-initialised, and sensor_no contributes the address of the
+	 * array (array decay), not the stored byte.
+	 */
+	*revision = ((int32_t)sensor_calibration_date << 8) |
+		    ((int32_t)(uintptr_t)sensor_no << 24);
 	return 0;
 }
 
@@ -35370,12 +35413,15 @@ int32_t cmos_update_exposure_partitioning_lut(int32_t *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002565c origin=model_output original=cmos_init */
-int32_t cmos_init(int32_t *arg1)
+int32_t cmos_init(int32_t *cmos)
 {
-	cmos_update_exposure_partitioning_lut(arg1);
-	((void **)arg1)[3] = 0x81;
-	cmos_request_interrupt(arg1, 0x81);
-	return _init_fps_cnt(&arg1[0x6a]);
+	struct apical_isp_fsm_slot *slot = (struct apical_isp_fsm_slot *)cmos;
+
+	cmos_update_exposure_partitioning_lut(cmos);
+	slot->pending = BIT(0) | BIT(7);
+	cmos_request_interrupt(cmos, BIT(0) | BIT(7));
+	/* frame-rate counter array starts at word 0x6a (byte +0x1a8) */
+	return _init_fps_cnt(&cmos[0x6a]);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000256b0 origin=model_output original=cmos_get_lines_per_second */
@@ -36442,11 +36488,11 @@ int32_t shading_mesh_reload(int32_t arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002753c origin=model_output original=shading_mesh_load */
-int32_t shading_mesh_load(int32_t arg1)
+int32_t shading_mesh_load(int32_t wdr_mode)
 {
-	if (arg1 == 0 || arg1 == 3)
-		arg1 = 0;
-	return shading_mesh_reload(arg1);
+	if (wdr_mode == 0 || wdr_mode == 3)
+		wdr_mode = 0;
+	return shading_mesh_reload(wdr_mode);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000275a4 origin=model_output original=shading_mesh_init */
@@ -37425,12 +37471,13 @@ int32_t crop_fsm_process_interrupt(int32_t *arg1, char arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029718 origin=model_output original=crop_resolution_changed */
-int32_t crop_resolution_changed(int32_t *arg1)
+int32_t crop_resolution_changed(int32_t *crop)
 {
-	_update_ds((uint32_t *)arg1);
-	_update_ds2((uint32_t *)arg1);
-	_update_fr((uint32_t *)arg1);
-	return apical_isp_raise_event((void *)(uintptr_t)arg1[0], 7);
+	_update_ds((uint32_t *)crop);
+	_update_ds2((uint32_t *)crop);
+	_update_fr((uint32_t *)crop);
+	return apical_isp_raise_event(
+		(void *)(uintptr_t)((struct apical_isp_fsm_slot *)crop)->owner, 7);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029780 origin=model_output original=crop_initialize */
@@ -40436,13 +40483,16 @@ int32_t crop_request_interrupt(int32_t *fsm, int32_t mask)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f9fc origin=model_output original=crop_fsm_switch_state */
-int32_t crop_fsm_switch_state(int32_t *arg1, int32_t arg2)
+int32_t crop_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 {
-	if (arg2 != arg1[1])
-		((void **)arg1)[1] = arg2;
+	struct apical_isp_fsm_slot *fsm = (struct apical_isp_fsm_slot *)fsm_ptr;
 
-	if (arg2 == 4)
-		return crop_initialize(arg1);
+	/* OEM stores the new state first; state 4 always re-initialises. */
+	if (new_state != (int32_t)fsm->state)
+		fsm->state = (uint32_t)new_state;
+
+	if (new_state == 4)
+		return crop_initialize(fsm_ptr);
 
 	return 4;
 }
@@ -40519,15 +40569,17 @@ int32_t general_request_interrupt(int32_t *fsm, int32_t mask)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fc08 origin=model_output original=general_fsm_switch_state */
-void general_fsm_switch_state(int32_t *arg1, int32_t arg2)
+void general_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 {
-	if (arg2 == arg1[1])
+	struct apical_isp_fsm_slot *fsm = (struct apical_isp_fsm_slot *)fsm_ptr;
+
+	if (new_state == (int32_t)fsm->state)
 		return;
 
-	((void **)arg1)[1] = arg2;
+	fsm->state = (uint32_t)new_state;
 
-	if (arg2 == 0)
-		general_initialize(arg1);
+	if (new_state == 0)
+		general_initialize(fsm_ptr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fc34 origin=model_output original=general_fsm_process_state */
@@ -44673,6 +44725,40 @@ int32_t dis_update_stats(int32_t *arg1)
     return apical_isp_raise_event(*(void **)arg1, 0xd);
 }
 
+/* DIS settings block filled by dis_get_default_settings, 0x20 bytes. */
+struct tx_isp_t30_dis_settings {
+	int32_t enable;		/* 0x00 */
+	int32_t grid_cols;	/* 0x04: MVE zone columns */
+	int32_t grid_rows;	/* 0x08: MVE zone rows */
+	int32_t word_0c;
+	int32_t word_10;
+	int32_t word_14;
+	int32_t word_18;
+	int32_t word_1c;
+};
+
+/* DIS context opened by dis_open (dis_context); settings start at 0x04. */
+struct tx_isp_t30_dis_ctx {
+	uint32_t word_00;
+	struct tx_isp_t30_dis_settings settings;	/* 0x04 */
+};
+
+/* DIS IIR filter state cleared by iir_filter_reset (same layout as T20). */
+struct tx_isp_t30_iir_filter {
+	uint8_t pad_00[0x28];
+	union {
+		uint8_t clear[0xcc];	/* 0x28 */
+		struct {
+			uint8_t pad_28[0xb8];
+			uint32_t limit_lo;	/* 0xe0 */
+			uint32_t limit_hi;	/* 0xe4 */
+		};
+	};
+};
+
+int32_t dis_set_settings(int32_t dis, struct tx_isp_t30_dis_settings *settings);
+int32_t dis_get_settings(int32_t dis, struct tx_isp_t30_dis_settings *settings);
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036f00 origin=model_output original=dis_update_settings */
 int32_t dis_update_settings(uintptr_t arg1)
 {
@@ -44691,13 +44777,15 @@ int32_t dis_update_settings(uintptr_t arg1)
 	if (s2 != *(uint32_t *)((char *)arg1 + 0x18) || v0_5 != *(uint32_t *)((char *)arg1 + 0x14)) {
 		*(uint32_t *)((char *)arg1 + 0x14) = v0_5;
 		uint32_t settings[8];
-		dis_get_settings(*(uint32_t *)((char *)arg1 + 0x10), (int32_t)settings);
+		dis_get_settings(*(uint32_t *)((char *)arg1 + 0x10),
+				 (struct tx_isp_t30_dis_settings *)settings);
 		*(uint32_t *)((char *)arg1 + 0x18) = s2;
 		uint32_t val3 = APICAL_READ_32(0x908);
 		uint32_t val4 = APICAL_READ_32(0x908);
 		((void **)settings)[0] = val3 & 0x1f;
 		((void **)settings)[1] = (val4 & 0x1f00) >> 8;
-		dis_set_settings(*(uint32_t *)((char *)arg1 + 0x10), (int32_t)settings);
+		dis_set_settings(*(uint32_t *)((char *)arg1 + 0x10),
+				 (struct tx_isp_t30_dis_settings *)settings);
 	}
 
 	return 0;
@@ -44798,22 +44886,26 @@ int32_t dis_reset(void *filter)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037210 origin=model_output original=dis_set_settings */
-int32_t dis_set_settings(int32_t arg1, int32_t arg2)
+int32_t dis_set_settings(int32_t dis, struct tx_isp_t30_dis_settings *settings)
 {
-	if (arg1 == 0 || arg2 == 0)
+	struct tx_isp_t30_dis_ctx *ctx = (struct tx_isp_t30_dis_ctx *)dis;
+
+	if (ctx == NULL || settings == NULL)
 		return -1;
 
-	memcpy((void *)(arg1 + 4), (void *)arg2, 32);
+	memcpy(&ctx->settings, settings, sizeof(*settings));
 	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037254 origin=model_output original=dis_get_settings */
-int32_t dis_get_settings(int32_t dis, struct t20_dis_settings *settings)
+int32_t dis_get_settings(int32_t dis, struct tx_isp_t30_dis_settings *settings)
 {
-	if (dis == 0 || settings == NULL)
+	struct tx_isp_t30_dis_ctx *ctx = (struct tx_isp_t30_dis_ctx *)dis;
+
+	if (ctx == NULL || settings == NULL)
 		return -1;
 
-	memcpy(settings, (const void *)(dis + 4), sizeof(*settings));
+	memcpy(settings, &ctx->settings, sizeof(*settings));
 	return 0;
 }
 
@@ -44968,14 +45060,16 @@ int32_t apical_wdr_fs_isp_setup(int32_t arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037900 origin=model_output original=iir_filter_reset */
-int32_t iir_filter_reset(void *arg1)
+int32_t iir_filter_reset(void *filter_ptr)
 {
-	if (arg1 == 0)
+	struct tx_isp_t30_iir_filter *filter = filter_ptr;
+
+	if (filter == 0)
 		return -1;
 
-	memset((uintptr_t)arg1 + 0x28, 0, 0xcc);
-	*(uint32_t *)((uintptr_t)arg1 + 0xe0) = 0x14;
-	*(uint32_t *)((uintptr_t)arg1 + 0xe4) = 0x28;
+	memset(filter->clear, 0, 0xcc);
+	filter->limit_lo = 0x14;
+	filter->limit_hi = 0x28;
 	return 0;
 }
 
