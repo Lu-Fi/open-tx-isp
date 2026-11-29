@@ -43,12 +43,15 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
   CALLS ... !ARG:LEN[:OFF=V1,V2..]   (after the NAME item, repeatable) the callee FILLS the LEN bytes ARG points to with
                                 deterministic pseudo-random bytes (the LE u32 at each OFF one of the values), the same
                                 on both sides: copy_from_user style callees whose result the code under test reads
+  REGWIN                        (line) the ISP register window: system_isp_read/write_8/16/32 (vendor module functions / our
+                                undefined imports) act on one byte bank with deterministic random initial content per (case,
+                                offset); every access is recorded like a CALLS entry (R4 off / W4 off val) and compared
   NOP NAME ...                  (line) vendor module functions (spin lock wrappers around a block state) that return 0
                                 without running or being recorded; ours does not call them
   VEC VENDOR V1 V2 ...          (line) fixed values for the scalar arguments of VENDOR (pointer arguments
                                 generated as usual), run before the random cases
   More than four argument words go to the stack (o32).
-  GLOBAL VSYM OSYM SIZE [w:OFF:V1,V2,..] [p:OFF:N]
+  GLOBAL VSYM[+OFF] OSYM[+OFF] SIZE [w:OFF:V1,V2,..] [p:OFF:N]
                                 (line) a module global of SIZE bytes: same random content before every call
                                 on both sides, compared after.  Optional w:OFF:V1,V2,.. (several allowed): the LE
                                 u32 at byte OFF is one of V1,V2,.. (random choice) instead of random, so mode
@@ -84,6 +87,31 @@ def _udiv(n, d):
     return (q & M32, (q >> 32) & M32)
 
 
+def _rb(a):
+    # initial content of ISP register byte a: deterministic per (case, address), identical on both sides
+    x = (a * 0x9E3779B1 ^ caseno[0] * 0x85EBCA6B) & M32
+    x ^= x >> 15; x = x * 0x2C1B3C6D & M32; x ^= x >> 13
+    return x & 0xff
+
+
+def regwin_handlers():
+    """REGWIN: system_isp_read_N(off) / system_isp_write_N(off, val) over one byte bank; every access is logged
+    (kind, size, offset[, value]) in call order, so the access sequence and all written values are compared."""
+    h = {}
+    for n in (1, 2, 4):
+        def rd(e, n=n):
+            a = _r(e, 0); b = regwin['b']
+            v = sum((b.setdefault(a + k, _rb(a + k)) << (8 * k)) for k in range(n))
+            calllog.append(('R%d' % n, a)); return v
+        def wr(e, n=n):
+            a = _r(e, 0); v = _r(e, 1); b = regwin['b']
+            for k in range(n):
+                b[a + k] = (v >> (8 * k)) & 0xff
+            calllog.append(('W%d' % n, a, v & ((1 << (8 * n)) - 1))); return 0
+        h['system_isp_read_%d' % (8 * n)] = rd; h['system_isp_write_%d' % (8 * n)] = wr
+    return h
+
+
 # kernel 64-bit division helpers the vendor module imports (linux/math64.h), besides ko_emu's libgcc set
 KERNEL_HLE = {
     'div64_u64': lambda e: _udiv(_q(e, 0), _q(e, 2)),
@@ -105,6 +133,7 @@ calls = {}   # CALLS: name -> (return values, nargs, derefs)
 nops = set()  # NOP: module functions (spin lock wrappers) that return 0 unrecorded on the vendor side
 caseno = [0]
 calllog = []
+regwin = {'on': False, 'b': {}}   # REGWIN: byte-addressed ISP register bank shared by system_isp_read/write_8/16/32
 
 
 def _deref(d):
@@ -156,6 +185,8 @@ def parse(path):
                     q = f.split(':')
                     fl.append((int(q[0], 0), int(q[1], 0), [(int(o.split('=')[0], 0), [int(v, 0) for v in o.split('=')[1].split(',')]) for o in q[2:]]))
                 calls[n] = ([int(v, 0) for v in rv.split(',')] if rv else [0], int(na) if na else 4, [_deref(d) for d in deref], fl, hold)
+        elif t[0] == 'REGWIN':
+            regwin['on'] = True
         elif t[0] == 'NOP':
             nops.update(t[1:])
         elif t[0] == 'VEC':
@@ -274,7 +305,7 @@ def info_block(r, size, lim=''):
 def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
     """args: list of ('v', int) / ('v64', int) / ('p', bytes) / ('i', (vsym, bytes)); returns (v0, v1, [buffers],
     [globals], stop)"""
-    e.heap_reset(); words = []; ptrs = []; del calllog[:]
+    e.heap_reset(); words = []; ptrs = []; del calllog[:]; regwin['b'].clear()
     for k, v in args:
         if k == 'i':
             sym, (blk, sub) = v
@@ -359,10 +390,22 @@ def main():
                     return r[(caseno[0] + (_r(e, 0) if hd == '^' else 0 if hd else len(calllog))) % len(r)]
                 return h
             emu.hle[n] = mk(n, rv, na, dr, fl, hold)
+    if regwin['on']:
+        for emu in (oem, our):
+            for n, hf in regwin_handlers().items():
+                if n in emu.symaddr:            # a function of the vendor module: trap its entry
+                    emu.stubname[emu.symaddr[n]] = n; emu.hle[n] = hf
+                elif n in emu.stubs:            # undefined import of our object
+                    emu.hle[n] = hf
     for n in nops:                              # NOP: trap the vendor function's entry, return 0, not recorded
         if n not in oem.symaddr:
             print('t33_binoracle: NOP %s not found on the vendor side' % n); return 2
         oem.stubname[oem.symaddr[n]] = n; oem.hle[n] = lambda e: 0
+    for emu, ix in ((oem, 0), (our, 1)):         # GLOBAL SYM+OFF: a part of a bigger symbol (the vendor keeps a pair of words in one .bss local)
+        for g in gl:
+            nm = g[ix]
+            if '+' in nm and nm not in emu.symaddr and nm.split('+')[0] in emu.symaddr:
+                emu.symaddr[nm] = emu.symaddr[nm.split('+')[0]] + int(nm.split('+')[1], 0)
     for v, o, sz, _w in gl:
         if v not in oem.symaddr or o not in our.symaddr:
             print('t33_binoracle: global %s / %s missing' % (v, o)); return 2

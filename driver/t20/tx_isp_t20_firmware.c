@@ -4570,7 +4570,9 @@ int32_t read_data(void)
 	r3 = fn(0x2048);
 	r4 = fn(0x204c);
 
-	return ((r1 >> 8) << 0x18) | (r2 & 0xff0000) | (r3 & 0xff) | ((r4 >> 0x18) << 8);
+	/* OEM 0x17ac0: the third 0x2048 read supplies bits 15:8 (>> 0x18 << 8), the 0x204c read bits 7:0 (& 0xff);
+	 * the open version had the two swapped and used arithmetic shifts (OEM: srl). */
+	return (((uint32_t)r1 >> 8) << 0x18) | (r2 & 0xff0000) | (r4 & 0xff) | (((uint32_t)r3 >> 0x18) << 8);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000018c30 origin=model_output original=write_data */
@@ -15957,17 +15959,21 @@ tail:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002aae0 origin=model_output original=sensor_sync_get_output_resolution */
 static uint32_t sensor_sync_get_output_resolution(void *sensor, int16_t *resolution)
 {
-	uint16_t val = ((struct t20_fsm_sensor *)sensor)->output_height;
-	uint32_t result;
+	/*
+	 * OEM 0x29a00 (T10 tx-isp-t10.ko): lhu v0,230(a0); v0 == 720 -> sh 1280,0(a1), result = 720 (v0 still holds the
+	 * height); else sh 1920,0(a1), result = 1080; then sh result,2(a1) in the jr ra delay slot and return result.
+	 * (The earlier open version stored a 32-bit word at +4 and always returned 1080.)  No caller in the vendor
+	 * module or in this tree.
+	 */
+	uint32_t result = ((struct t20_fsm_sensor *)sensor)->output_height;
 
-	if (val != 720) {
-		*resolution = 1920;
+	if (result != 720) {
+		resolution[0] = 1920;
 		result = 1080;
 	} else {
-		*resolution = 1280;
-		result = 1080;
+		resolution[0] = 1280;
 	}
-	((void **)resolution)[1] = result;
+	resolution[1] = (int16_t)result;
 	return result;
 }
 
@@ -15997,13 +16003,17 @@ static int32_t apply_dvi_sync_param(int16_t *param)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002acc4 origin=model_output original=apply_dvi_fpga_sync_param */
 static int32_t apply_dvi_fpga_sync_param(int16_t *param)
 {
+	/*
+	 * OEM 0x29be4: params 6..9 go to 0x2004c / 0x20050 (the earlier open version had the decompiler's 0x200d0 / 0x200d4)
+	 * and the 0x20044 high half keeps only the low 16 bits of the read-back.
+	 */
 	uint32_t reg;
 
 	reg = APICAL_READ_32(0x20044);
 	APICAL_WRITE_32(0x20044, (reg & 0xffff0000u) | (uint32_t)(uint16_t)param[2]);
 
 	reg = APICAL_READ_32(0x20044);
-	APICAL_WRITE_32(0x20044, reg | ((uint32_t)(uint16_t)param[3] << 16));
+	APICAL_WRITE_32(0x20044, (reg & 0xffffu) | ((uint32_t)(uint16_t)param[3] << 16));
 
 	reg = APICAL_READ_32(0x20010);
 	APICAL_WRITE_32(0x20010, (reg & 0xffff0000u) | (uint32_t)(uint16_t)param[0]);
@@ -16011,17 +16021,17 @@ static int32_t apply_dvi_fpga_sync_param(int16_t *param)
 	reg = APICAL_READ_32(0x20014);
 	APICAL_WRITE_32(0x20014, (reg & 0xffff0000u) | (uint32_t)(uint16_t)param[1]);
 
-	reg = APICAL_READ_32(0x200d0);
-	APICAL_WRITE_32(0x200d0, (reg & 0xffffe000u) | ((uint32_t)(uint16_t)param[6] & 0x1fffu));
+	reg = APICAL_READ_32(0x2004c);
+	APICAL_WRITE_32(0x2004c, (reg & 0xffffe000u) | ((uint32_t)(uint16_t)param[6] & 0x1fffu));
 
-	reg = APICAL_READ_32(0x200d0);
-	APICAL_WRITE_32(0x200d0, (reg & 0xe000ffffu) | (((uint32_t)(uint16_t)param[7] & 0x1fffu) << 16));
+	reg = APICAL_READ_32(0x2004c);
+	APICAL_WRITE_32(0x2004c, (reg & 0xe000ffffu) | (((uint32_t)(uint16_t)param[7] & 0x1fffu) << 16));
 
-	reg = APICAL_READ_32(0x200d4);
-	APICAL_WRITE_32(0x200d4, (reg & 0xffffe000u) | ((uint32_t)(uint16_t)param[8] & 0x1fffu));
+	reg = APICAL_READ_32(0x20050);
+	APICAL_WRITE_32(0x20050, (reg & 0xffffe000u) | ((uint32_t)(uint16_t)param[8] & 0x1fffu));
 
-	reg = APICAL_READ_32(0x200d4);
-	APICAL_WRITE_32(0x200d4, (reg & 0xe000ffffu) | (((uint32_t)(uint16_t)param[9] & 0x1fffu) << 16));
+	reg = APICAL_READ_32(0x20050);
+	APICAL_WRITE_32(0x20050, (reg & 0xe000ffffu) | (((uint32_t)(uint16_t)param[9] & 0x1fffu) << 16));
 
 	reg = APICAL_READ_32(0x20040);
 	APICAL_WRITE_32(0x20040, (reg & 0xffffe000u) | ((uint32_t)(uint16_t)param[4] & 0x1fffu));
@@ -20963,7 +20973,9 @@ int32_t iir_filter_v2(int32_t ctx, int32_t gmv_x, int32_t gmv_y, int32_t *out)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000316ec origin=model_output original=iir_filter_v4 */
 static int32_t iir_filter_v4(int32_t unused_ctx, int32_t in_x, int32_t in_y, int32_t *out)
 {
-    int32_t *acc_state = (int32_t *)((char *)&csp_9009 + 0x4);
+    /* OEM 0x3060c: the accumulators are the .bss local sp.9015 (.sbss+0x2c); the open version addressed csp_9009 + 4,
+     * which only worked while the linker happened to place sp_9015 right behind csp_9009. */
+    int32_t *acc_state = (int32_t *)&sp_9015;
     int32_t *cur_state = (int32_t *)((char *)&csp_9017);
     int32_t *slow_state = (int32_t *)((char *)&fsp_9016);
     int32_t *mv_state = (int32_t *)((char *)&fmv_9018);
@@ -21036,8 +21048,10 @@ static int32_t iir_filter_v4(int32_t unused_ctx, int32_t in_x, int32_t in_y, int
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000031868 origin=model_output original=iir_filter_v3 */
 static int32_t iir_filter_v3(int32_t ctx, int32_t gmv_x, int32_t gmv_y, int32_t *out)
 {
-    int32_t *acc_x;
-    int32_t *acc_y;
+    /* OEM 0x30788: acc_x/acc_y are plain ints (the decompiler typed them as pointers, so the subtractions below were
+     * scaled by 4), and 0x900 takes delta_x, not new_err_y. */
+    int32_t acc_x;
+    int32_t acc_y;
     int32_t scaled_x;
     int32_t delta_x;
     int32_t blend;
@@ -21077,7 +21091,7 @@ static int32_t iir_filter_v3(int32_t ctx, int32_t gmv_x, int32_t gmv_y, int32_t 
     *out = acc_x - new_err_x;
     ((void **)out)[1] = acc_y - new_err_y;
 
-    APICAL_WRITE_32(0x900, (APICAL_READ_32(0x900) & 0xffff0000) | (new_err_y & 0xffff));
+    APICAL_WRITE_32(0x900, (APICAL_READ_32(0x900) & 0xffff0000) | (delta_x & 0xffff));
     APICAL_WRITE_32(0x904, (APICAL_READ_32(0x904) & 0xffff0000) | (delta_y & 0xffff));
 
     return 0;
