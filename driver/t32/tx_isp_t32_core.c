@@ -1453,7 +1453,9 @@ static struct t32_clk t32_clks[] = {
 	{ "gate_isp" },
 	{ "div_ispa", 500000000, T32_CLK_ISPA, &isp_clka },
 	{ "div_vpu", T32_CLK_VPU_PROBE, T32_CLK_VPU, &isp_clkv },
+	{ "gate_ldc" },
 	{ "gate_ivdc" },
+	{ "gate_vpu" },
 	{ "gate_csi" },
 };
 
@@ -1555,6 +1557,20 @@ static void t32_clks_activate(void)
 		struct clk *mux = clk_get(NULL, p->mux);
 		struct clk *par = clk_get(NULL, pname);
 
+		if (IS_ERR(mux)) {
+			/*
+			 * The 3.10.14 tree has no mux_* clocks (the vendor ko of the
+			 * 4.4/5.10 trees names them, tx-isp-t32.ko strings mux_isp ..
+			 * mux_vpu); like the vendor T33 3.10 module the parent is set on
+			 * the divider (div_isp ... div_vpu) itself (#1019).
+			 */
+			char dn[16];
+
+			snprintf(dn, sizeof(dn), "div_%s", p->mux + 4);
+			mux = clk_get(NULL, dn);
+			if (IS_ERR(mux))
+				pr_warn("tx-isp-t32: clock %s / %s not found, parent %s not set\n", p->mux, dn, pname);
+		}
 		if (!IS_ERR(mux) && !IS_ERR(par) && clk_set_parent(mux, par))
 			pr_warn("tx-isp-t32: %s parent %s not set\n", p->mux, pname);
 		if (!IS_ERR(par))
