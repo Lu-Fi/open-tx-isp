@@ -43,13 +43,17 @@ static u64 vae_x_private_dma_cache_sync(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 	return (u32)private_dma_cache_sync((struct device *)(uintptr_t)a0,
 					   (void *)(uintptr_t)a1, a2, a3);
 }
-static u64 vae_x_private_kmalloc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+/* OEM calls kmalloc(size, flags) with its own flag word (0xd0 at the generated
+ * call sites); this runtime deliberately allocates with GFP_KERNEL instead. */
+static u64 vae_x_private_kmalloc(u32 size, u32 oem_flags, u32 unused0, u32 unused1, u32 caller_sp)
 {
-	return (u32)(uintptr_t)private_kmalloc(a0, GFP_KERNEL);
+	return (u32)(uintptr_t)private_kmalloc(size, GFP_KERNEL);
 }
-static u64 vae_x_private_vmalloc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+/* OEM vmalloc(size): only the size word is an argument; the rest is the
+ * emulated 5-word VAE call ABI. */
+static u64 vae_x_private_vmalloc(u32 size, u32 unused0, u32 unused1, u32 unused2, u32 caller_sp)
 {
-	return (u32)(uintptr_t)private_vmalloc(a0);
+	return (u32)(uintptr_t)private_vmalloc(size);
 }
 static u64 vae_x_private_kfree(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 {
@@ -63,15 +67,17 @@ static u64 vae_x_private_vfree(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 		private_vfree((void *)(uintptr_t)a0);
 	return 0;
 }
-static u64 vae_x_system_irq_func_set(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_system_irq_func_set(u32 channel, u32 irq, u32 handler, u32 unused, u32 caller_sp)
 {
-	return (u32)system_irq_func_set(a0, a1, a2);
+	return (u32)system_irq_func_set(channel, irq, handler);
 }
-static u64 vae_x_system_reg_read(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x_system_reg_read(u32 reg, u32 unused0, u32 unused1, u32 unused2, u32 caller_sp)
 {
-	return (u32)system_reg_read(a0);
+	return (u32)system_reg_read(reg);
 }
-static u64 vae_x_tisp_get_tuning(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+/* OEM tisp_get_tuning() takes no arguments; the five words are the emulated
+ * VAE call ABI.  Returns the global tisp_tattr word (tuning pointer). */
+static u64 vae_x_tisp_get_tuning(u32 unused0, u32 unused1, u32 unused2, u32 unused3, u32 caller_sp)
 {
 	return (u32)tisp_get_tuning();
 }

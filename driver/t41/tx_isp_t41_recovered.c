@@ -4590,8 +4590,8 @@ int32_t* private_set_current_state(uint32_t a0);
 int32_t private_schedule_hrtimeout(ktime_t *expires, enum hrtimer_mode mode);
 int32_t private_schedule_work(struct work_struct *work);
 int32_t private_do_gettimeofday(struct timeval *tv);
-int32_t private_atomic_set(int32_t *arg1, int32_t arg2);
-int32_t private_atomic_read(int32_t* arg1);
+int32_t private_atomic_set(int32_t *value, int32_t new_value);
+int32_t private_atomic_read(int32_t *value);
 long private_wait_event_interruptible_timeout(wait_queue_head_t queue,
                                               int condition, long timeout);
 void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
@@ -6008,15 +6008,15 @@ int32_t tisp_get_wdr_output_mode(void);
 int32_t tisp_set_frame_drop(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_get_frame_drop(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_set_scaler_level(uint32_t a0, uintptr_t a1);
-int32_t tisp_lsc_hvflip(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
+int32_t tisp_lsc_hvflip(uint32_t width, uint32_t height, uint32_t flip, uint32_t mirror);
 int32_t tisp_g_csccr_mode(uint32_t a0, uint32_t a1);
 int32_t tisp_s_csccr_mode(uint32_t a0, uintptr_t a1, uint32_t a2);
 int32_t tisp_s_ae_explist(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_ae_explist(uint32_t a0, uintptr_t a1);
 int64_t tisp_s_raw_rw_control(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_raw_rw_control_internal(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_raw_rw_handler(uint32_t a0, uintptr_t a1);
-int32_t tisp_s_raw_rw_handler(uint32_t a0, uintptr_t a1);
+int32_t tisp_g_raw_rw_handler(uint32_t unused, uintptr_t paddr_out);
+int32_t tisp_s_raw_rw_handler(uint32_t unused, uintptr_t paddr_in);
 int32_t tisp_s_raw_row_control(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_coefft_wb(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_coefft_wb(uint32_t a0, uint32_t a1);
@@ -7790,16 +7790,16 @@ int32_t private_do_gettimeofday(struct timeval *tv)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000f6c origin=model_output original=private_atomic_set */
-int32_t private_atomic_set(int32_t *arg1, int32_t arg2)
+int32_t private_atomic_set(int32_t *value, int32_t new_value)
 {
-    *arg1 = arg2;
-    return arg2;
+    *value = new_value;
+    return new_value;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000f78 origin=model_output original=private_atomic_read */
-int32_t private_atomic_read(int32_t* arg1)
+int32_t private_atomic_read(int32_t *value)
 {
-    return *arg1;
+    return *value;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000f84 origin=fragment_seed original=private_wait_event_interruptible_timeout */
@@ -160937,9 +160937,9 @@ int32_t tisp_set_scaler_level(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e294 origin=fragment_seed original=tisp_lsc_hvflip */
-int32_t tisp_lsc_hvflip(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t tisp_lsc_hvflip(uint32_t width, uint32_t height, uint32_t flip, uint32_t mirror)
 {
-    return (int32_t)tisp_lsc_mirror_flip(a0, a1, a2, a3);
+    return (int32_t)tisp_lsc_mirror_flip(width, height, flip, mirror);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e2bc origin=fragment_seed original=tisp_g_csccr_mode */
@@ -161132,14 +161132,14 @@ tisp_s_raw_rw_control_internal0xc4:
 }
 
 /* OEM 0x6bfdc / 0x6bfec: tail calls (the recovered thunks had lost them). */
-int32_t tisp_g_raw_rw_handler(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_raw_rw_handler(uint32_t unused, uintptr_t paddr_out)
 {
-    return tisp_raw_get_rw_handler(a0, a1);
+    return tisp_raw_get_rw_handler(unused, paddr_out);
 }
 
-int32_t tisp_s_raw_rw_handler(uint32_t a0, uintptr_t a1)
+int32_t tisp_s_raw_rw_handler(uint32_t unused, uintptr_t paddr_in)
 {
-    return tisp_raw_set_rw_handler(a0, a1);
+    return tisp_raw_set_rw_handler(unused, paddr_in);
 }
 
 /*

@@ -136,11 +136,15 @@ static u64 vae_x_private_spin_unlock_irqrestore(u32 a0, u32 a1, u32 a2, u32 a3, 
 	local_irq_restore((unsigned long)a1);
 	return 0;
 }
-static u64 vae_x_system_reg_write(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+/* OEM system_reg_write(reg, value): only the first two words are arguments;
+ * the rest is the emulated 5-word VAE call ABI. */
+static u64 vae_x_system_reg_write(u32 reg, u32 value, u32 unused0, u32 unused1, u32 caller_sp)
 {
-	return (u32)system_reg_write(a0, a1);
+	return (u32)system_reg_write(reg, value);
 }
-static u64 vae_x_isp_printf(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+/* OEM debug printf, called as isp_printf(level, format, value0, value1):
+ * dropped by design (the stub cannot rebuild the OEM varargs frame). */
+static u64 vae_x_isp_printf(u32 level, u32 format, u32 value0, u32 value1, u32 caller_sp)
 {
 	return 0;
 }
@@ -166,17 +170,17 @@ static u64 vae_x_tisp_event_push(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 	vae_events_dropped++;
 	return 0;
 }
-static u64 vae_x___ashldi3(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x___ashldi3(u32 low, u32 high, u32 shift, u32 unused, u32 caller_sp)
 {
-	return (((u64)a1 << 32) | a0) << (a2 & 63);
+	return (((u64)high << 32) | low) << (shift & 63);
 }
-static u64 vae_x___lshrdi3(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x___lshrdi3(u32 low, u32 high, u32 shift, u32 unused, u32 caller_sp)
 {
-	return (((u64)a1 << 32) | a0) >> (a2 & 63);
+	return (((u64)high << 32) | low) >> (shift & 63);
 }
-static u64 vae_x___ashrdi3(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+static u64 vae_x___ashrdi3(u32 low, u32 high, u32 shift, u32 unused, u32 caller_sp)
 {
-	return (u64)((s64)(((u64)a1 << 32) | a0) >> (a2 & 63));
+	return (u64)((s64)(((u64)high << 32) | low) >> (shift & 63));
 }
 static u64 vae_x___div64_32(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 {
