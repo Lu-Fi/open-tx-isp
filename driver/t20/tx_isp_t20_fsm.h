@@ -222,7 +222,7 @@ struct t20_fsm_cmos {
 	uint32_t field_1d8;
 	uint32_t field_1dc;
 	uint8_t pad_1e0[4];
-	uint32_t field_1e4;
+	uint32_t isp_dgain_hw_max_log2;	/* 0x1e4: ISP digital gain hardware max, log2 <<16 */
 };
 
 struct t20_fsm_ae {
@@ -247,7 +247,7 @@ struct t20_fsm_ae {
 			int32_t integrator_b;	/* 0x24 */
 		};
 	};
-	uint32_t field_28;
+	uint32_t exposure_ratio;	/* 0x28: Q6, unity 0x40 */
 	uint32_t field_2c;
 	uint32_t hist[256];		/* 0x30: full histogram */
 	uint32_t hist_total;		/* 0x430: sum of all bins */
@@ -300,11 +300,11 @@ struct t20_fsm_awb {
 	uint8_t pad_77f;
 	int32_t api_mode;		/* 0x780: last AWB_MODE API value */
 	uint32_t field_784;
-	uint32_t field_788;
+	uint32_t color_temp_kelvin;	/* 0x788: current range temperature, K */
 	uint16_t field_78c;
 	uint16_t field_78e;
-	uint16_t field_790;
-	uint16_t field_792;
+	uint16_t rg_pos_inv;		/* 0x790: 0xffff / RG position */
+	uint16_t bg_pos_inv;		/* 0x792: 0xffff / BG position */
 	uint32_t roi;			/* 0x794: AWB ROI, 4 x u8 */
 	uint32_t field_798;
 	uint32_t field_79c;

@@ -2108,9 +2108,9 @@ uint32_t _process_fps_cnt(uintptr_t cnt_addr, uint32_t average);
 int32_t _init_fps_cnt(int32_t *arg1);
 uint32_t cmos_get_fps(void *arg1);
 uint32_t cmos_alloc_integration_time(int32_t *arg1, int32_t arg2);
-int32_t cmos_alloc_sensor_analog_gain(int32_t *arg1, uint32_t arg2);
-int32_t cmos_alloc_sensor_digital_gain(int32_t *arg1, uint32_t arg2);
-uint32_t cmos_alloc_isp_digital_gain(void *arg1, int arg2);
+int32_t cmos_alloc_sensor_analog_gain(struct t20_fsm_cmos *cmos, uint32_t gain_log2);
+int32_t cmos_alloc_sensor_digital_gain(struct t20_fsm_cmos *cmos, uint32_t gain_log2);
+uint32_t cmos_alloc_isp_digital_gain(struct t20_fsm_cmos *fsm, int gain_log2);
 int32_t cmos_get_manual_again_log2(int32_t *arg1);
 int32_t cmos_get_manual_dgain_log2(int32_t *arg1);
 int cmos_get_manual_isp_dgain_log2(void *arg1);
@@ -2172,7 +2172,7 @@ void _update_fr(struct t20_fsm_crop *fsm);
 int32_t crop_fsm_process_interrupt(int32_t *arg1, char arg2);
 int32_t crop_resolution_changed(int32_t *arg1);
 int32_t crop_initialize(int32_t *arg1);
-int32_t adjust_exposure(void *arg1, int32_t arg2);
+int32_t adjust_exposure(struct t20_fw_outer *fw, int32_t correction);
 int32_t apical_switch_wdr_mode(uint32_t arg1);
 int32_t general_set_wdr_mode(int32_t *arg1);
 int32_t general_initialize(int32_t *arg1);
@@ -2347,7 +2347,7 @@ int32_t setup_parameters_to_default(uintptr_t a0);
 uint32_t sharpening_initialize(int32_t *arg1);
 int32_t sharpening_update(int32_t *arg1);
 int32_t write_to_flash_output_port(int32_t arg1);
-int32_t flash_initialize(void *arg1);
+int32_t flash_initialize(struct t20_fsm_flash *flash);
 int32_t flash_processing(int32_t *arg1);
 int32_t dis_initialize(uintptr_t a0);
 int32_t dis_update_stats(int32_t *arg1);
@@ -6654,7 +6654,7 @@ int awb_range_low(void *api, int color_temp, char direction, int32_t *result_out
 	if (cmd_id != 0) {
 		if (cmd_id != 1)
 			return 2;
-		*result_out = isp->awb.field_788 / 0x64;
+		*result_out = isp->awb.color_temp_kelvin / 0x64;
 		return 0;
 	}
 
@@ -6713,7 +6713,7 @@ int awb_range_low(void *api, int color_temp, char direction, int32_t *result_out
 				quotient = 0;
 
 			bg_interp = (uint32_t)(bg_base - (int16_t)quotient);
-			isp->awb.field_788 = (uint32_t)(color_temp * 0x64);
+			isp->awb.color_temp_kelvin = (uint32_t)(color_temp * 0x64);
 
 			rg_interp_u = (uint32_t)(uint16_t)rg_interp;
 			rg_inv = 1;
@@ -6721,14 +6721,14 @@ int awb_range_low(void *api, int color_temp, char direction, int32_t *result_out
 				rg_div = 0xffff / (int32_t)rg_interp_u;
 				rg_inv = (int16_t)rg_div;
 			}
-			isp->awb.field_790 = rg_inv;
+			isp->awb.rg_pos_inv = rg_inv;
 
 			bg_inv = 1;
 			if (bg_interp != 0) {
 				bg_div = 0xffff / (int32_t)bg_interp;
 				bg_inv = (int16_t)bg_div;
 			}
-			isp->awb.field_792 = bg_inv;
+			isp->awb.bg_pos_inv = bg_inv;
 		} else {
 			high_color_temp = 1;
 			ct_curve = _GET_USHORT_PTR(CALIBRATION_COLOR_TEMP);
@@ -6736,7 +6736,7 @@ int awb_range_low(void *api, int color_temp, char direction, int32_t *result_out
 			ct_last = (uint32_t)ct_curve[((ct_len - 1) << 1) / 2];
 			if (ct_last != 0)
 				high_color_temp = 0xf4240 / (int32_t)ct_last;
-			isp->awb.field_788 = (uint32_t)high_color_temp;
+			isp->awb.color_temp_kelvin = (uint32_t)high_color_temp;
 
 			high_rg_inv = 1;
 			rg_curve = _GET_USHORT_PTR(CALIBRATION_CT_RG_POS_CALC);
@@ -6746,7 +6746,7 @@ int awb_range_low(void *api, int color_temp, char direction, int32_t *result_out
 				high_rg_div = 0xffff / (int32_t)rg_last;
 				high_rg_inv = (int16_t)high_rg_div;
 			}
-			isp->awb.field_790 = high_rg_inv;
+			isp->awb.rg_pos_inv = high_rg_inv;
 
 			bg_curve = _GET_USHORT_PTR(CALIBRATION_CT_BG_POS_CALC);
 			bg_len = _GET_LEN(CALIBRATION_CT_BG_POS_CALC);
@@ -6754,9 +6754,9 @@ int awb_range_low(void *api, int color_temp, char direction, int32_t *result_out
 			if (bg_last != 0) {
 				bg_inv_src = bg_last;
 				bg_div_edge = 0xffff / (int32_t)bg_inv_src;
-				isp->awb.field_792 = (int16_t)bg_div_edge;
+				isp->awb.bg_pos_inv = (int16_t)bg_div_edge;
 			} else {
-				isp->awb.field_792 = 1;
+				isp->awb.bg_pos_inv = 1;
 			}
 		}
 	} else {
@@ -6765,7 +6765,7 @@ int awb_range_low(void *api, int color_temp, char direction, int32_t *result_out
 		ct_first = (uint32_t)ct_curve[0];
 		if (ct_first != 0)
 			low_color_temp = 0xf4240 / (int32_t)ct_first;
-		isp->awb.field_788 = (uint32_t)low_color_temp;
+		isp->awb.color_temp_kelvin = (uint32_t)low_color_temp;
 
 		low_rg_inv = 1;
 		rg_curve = _GET_USHORT_PTR(CALIBRATION_CT_RG_POS_CALC);
@@ -6774,16 +6774,16 @@ int awb_range_low(void *api, int color_temp, char direction, int32_t *result_out
 			low_rg_div = 0xffff / (int32_t)rg_first;
 			low_rg_inv = (int16_t)low_rg_div;
 		}
-		isp->awb.field_790 = low_rg_inv;
+		isp->awb.rg_pos_inv = low_rg_inv;
 
 		bg_curve = _GET_USHORT_PTR(CALIBRATION_CT_BG_POS_CALC);
 		bg_first = (uint32_t)bg_curve[0];
 		if (bg_first == 0) {
-			isp->awb.field_792 = 1;
+			isp->awb.bg_pos_inv = 1;
 		} else {
 			bg_inv_src = bg_first;
 			bg_div_edge = 0xffff / (int32_t)bg_inv_src;
-			isp->awb.field_792 = (int16_t)bg_div_edge;
+			isp->awb.bg_pos_inv = (int16_t)bg_div_edge;
 		}
 	}
 
@@ -8603,40 +8603,40 @@ uint32_t cmos_alloc_integration_time(int32_t *cmos_words, int32_t target_log2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e9c0 origin=model_output original=cmos_alloc_sensor_analog_gain */
-int32_t cmos_alloc_sensor_analog_gain(int32_t *cmos_words, uint32_t gain)
+int32_t cmos_alloc_sensor_analog_gain(struct t20_fsm_cmos *cmos, uint32_t gain_log2)
 {
 	struct t20_isp_ctx *isp;
-	int32_t max_gain;
+	int32_t gain_limit;
 
-	if ((int32_t)gain < 0)
+	if ((int32_t)gain_log2 < 0)
 		return 0;
 
-	isp = (struct t20_isp_ctx *)(uintptr_t)cmos_words[0];
-	max_gain = (int32_t)stab.global_max_sensor_analog_gain << 11;
-	if (max_gain >= (int32_t)gain)
-		max_gain = (int32_t)gain;
+	isp = cmos->hdr.isp;
+	gain_limit = (int32_t)stab.global_max_sensor_analog_gain << 11;
+	if (gain_limit >= (int32_t)gain_log2)
+		gain_limit = (int32_t)gain_log2;
 
-	return isp->sensor.ctrl.alloc_analog_gain(max_gain, &isp->sensor.ctrl.param.sensor_ctx);
+	return isp->sensor.ctrl.alloc_analog_gain(gain_limit, &isp->sensor.ctrl.param.sensor_ctx);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e9f4 origin=model_output original=cmos_alloc_sensor_digital_gain */
-int32_t cmos_alloc_sensor_digital_gain(int32_t *cmos_words, uint32_t gain_in)
+int32_t cmos_alloc_sensor_digital_gain(struct t20_fsm_cmos *cmos, uint32_t gain_log2)
 {
 	struct t20_isp_ctx *isp;
-	int32_t max_gain;
-	int32_t gain;
+	int32_t gain_limit;
+	int32_t requested_gain;
 	int32_t result;
 
-	if ((int32_t)gain_in < 0)
+	if ((int32_t)gain_log2 < 0)
 		return 0;
 
-	isp = (struct t20_isp_ctx *)(uintptr_t)cmos_words[0];
-	max_gain = (int32_t)stab.global_max_sensor_digital_gain << 11;
-	gain = max_gain;
-	if (max_gain >= (int32_t)gain_in)
-		gain = (int32_t)gain_in;
+	isp = cmos->hdr.isp;
+	gain_limit = (int32_t)stab.global_max_sensor_digital_gain << 11;
+	requested_gain = gain_limit;
+	if (gain_limit >= (int32_t)gain_log2)
+		requested_gain = (int32_t)gain_log2;
 
-	result = isp->sensor.ctrl.alloc_digital_gain(gain, &isp->sensor.ctrl.param.sensor_ctx);
+	result = isp->sensor.ctrl.alloc_digital_gain(requested_gain, &isp->sensor.ctrl.param.sensor_ctx);
 	if (result < 0)
 		return 0;
 
@@ -8644,25 +8644,23 @@ int32_t cmos_alloc_sensor_digital_gain(int32_t *cmos_words, uint32_t gain_in)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ea4c origin=model_output original=cmos_alloc_isp_digital_gain */
-uint32_t cmos_alloc_isp_digital_gain(void *cmos, int gain)
+uint32_t cmos_alloc_isp_digital_gain(struct t20_fsm_cmos *fsm, int gain_log2)
 {
-    struct t20_fsm_cmos *fsm = cmos;
-    uint32_t cur_limit;
-    uint32_t limit;
+	uint32_t hw_limit;
+	uint32_t gain_limit;
 
-    if (gain < 0)
-        return 0;
+	if (gain_log2 < 0)
+		return 0;
 
-	limit = (uint32_t)stab.global_max_isp_digital_gain << 11;
-    cur_limit = fsm->field_1e4;
+	gain_limit = (uint32_t)stab.global_max_isp_digital_gain << 11;
+	if (gain_log2 < (int)gain_limit)
+		gain_limit = (uint32_t)gain_log2;
 
-    if ((int)cur_limit < (int)limit)
-        limit = cur_limit;
+	hw_limit = fsm->isp_dgain_hw_max_log2;
+	if ((int)hw_limit < (int)gain_limit)
+		gain_limit = hw_limit;
 
-    if (gain < (int)limit)
-        return (uint32_t)gain;
-
-    return limit;
+	return gain_limit;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ea80 origin=model_output original=cmos_get_manual_again_log2 */
@@ -8721,7 +8719,7 @@ int32_t cmos_update_exposure_partitioning_lut(int32_t *cmos_words)
 	else
 		partition = (int32_t *)&exposure_partitions_balanced;
 
-	total_log2 = sensor[0x64/4] + sensor[0x68/4] + ((struct t20_fsm_cmos *)cmos_words)->field_1e4;
+	total_log2 = sensor[0x64/4] + sensor[0x68/4] + ((struct t20_fsm_cmos *)cmos_words)->isp_dgain_hw_max_log2;
 
 	/* OEM 0x1e1fc: one accumulator per partition type (0 integration
 	 * time, 1 gain) in two stack words sp+16/sp+20, zeroed per call; the
@@ -11342,25 +11340,32 @@ int32_t crop_initialize(int32_t *crop)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023180 origin=model_output original=adjust_exposure */
-int32_t adjust_exposure(void *isp, int32_t correction)
+int32_t adjust_exposure(struct t20_fw_outer *fw, int32_t correction)
 {
+	struct t20_isp_ctx *ctx = &fw->isp[0];
+	struct t20_exposure_set *exposure;
 	int32_t *frame;
-	int32_t *exposure;
 	int32_t exposure_new;
 
+	/*
+	 * Keep the counter pointer-typed and increment it through uintptr_t:
+	 * that is what makes GCC compare the old index and schedule the store
+	 * in the branch delay slot, exactly like the OEM loop.
+	 */
 	for (frame = 0; frame != 8; ) {
-		/* OEM 0x229f8: store through the returned history slot (was NULL) */
-		exposure = cmos_get_frame_exposure_set((uintptr_t)isp + 0x118, frame);
-		frame = (void *)(uintptr_t)((uintptr_t)frame + (1));
-		exposure_new = correction + *exposure;
+		exposure = cmos_get_frame_exposure_set(&ctx->cmos,
+						      (int32_t)(uintptr_t)frame);
+		frame = (int32_t *)((uintptr_t)frame + 1);
+		exposure_new = correction + exposure->exposure_log2;
 		if (exposure_new < 0)
 			exposure_new = 0;
-		*exposure = exposure_new;
+		exposure->exposure_log2 = exposure_new;
 	}
 
-	ae_exposure_correction((uintptr_t)isp + 0x320, correction);
-	cmos_set_exposure_target((uintptr_t)isp + 0x118, *(int32_t *)((uintptr_t)isp + 0x334), *(int32_t *)((uintptr_t)isp + 0x348));
-	return apical_fw_raise_event(isp, 8);
+	ae_exposure_correction((uintptr_t)&ctx->ae, correction);
+	cmos_set_exposure_target(&ctx->cmos, ctx->ae.exposure_log2,
+				 ctx->ae.exposure_ratio);
+	return apical_fw_raise_event(fw, 8);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023250 origin=model_output original=apical_switch_wdr_mode */
@@ -13794,7 +13799,7 @@ T20_NO_STORE_MERGE void* cmos_fsm_clear(uintptr_t fsm_addr)
 	log2_val = (uintptr_t)log2_fixed_to_fixed(4095, 12, 16);
 	log2_val = log2_val + (uint32_t)262144;
 
-	fsm->field_1e4 = log2_val;
+	fsm->isp_dgain_hw_max_log2 = log2_val;
 
 	return (void *)log2_val;
 }
@@ -14039,7 +14044,7 @@ int32_t AE_fsm_clear(void *fsm_ptr)
 
 	/* Exact OEM word/byte layout at 0x27db0. */
 	memset(fsm->clear_10, 0, sizeof(fsm->clear_10));
-	fsm->field_28 = 0x40;
+	fsm->exposure_ratio = 0x40;
 	fsm->field_2c = 0x40;
 	fsm->roi = 0x4040c0c0;
 	fsm->hist_request = 0;
@@ -14188,13 +14193,13 @@ int32_t AWB_fsm_clear(uintptr_t fsm_addr)
 	fsm->field_778 = 5000;
 	fsm->field_77c = 3;
 	fsm->field_784 = 10000;
-	fsm->field_788 = 2100;
+	fsm->color_temp_kelvin = 2100;
 	fsm->roi = 65535;
 	fsm->field_798 = 15;
 	fsm->field_78c = 256;
 	fsm->field_78e = 256;
-	fsm->field_790 = 256;
-	fsm->field_792 = 256;
+	fsm->rg_pos_inv = 256;
+	fsm->bg_pos_inv = 256;
 	fsm->field_77e = 0;
 	fsm->field_79c = 35;
 
@@ -17093,11 +17098,11 @@ uint32_t awb_init(void *awb_fsm)
 	uint32_t *wb_log2_2 = AWB_FIELD(uint32_t, wb_log2[2]);
 	uint32_t *wb_log2_3 = AWB_FIELD(uint32_t, wb_log2[3]);
 	uint32_t *inv_cct_first = AWB_FIELD(uint32_t, field_784);
-	uint32_t *inv_cct_last = AWB_FIELD(uint32_t, field_788);
+	uint32_t *inv_cct_last = AWB_FIELD(uint32_t, color_temp_kelvin);
 	uint16_t *inv_rg_first = AWB_FIELD(uint16_t, field_78c);
 	uint16_t *inv_bg_first = AWB_FIELD(uint16_t, field_78e);
-	uint16_t *inv_rg_last = AWB_FIELD(uint16_t, field_790);
-	uint16_t *inv_bg_last = AWB_FIELD(uint16_t, field_792);
+	uint16_t *inv_rg_last = AWB_FIELD(uint16_t, rg_pos_inv);
+	uint16_t *inv_bg_last = AWB_FIELD(uint16_t, bg_pos_inv);
 	uint16_t *field_10 = AWB_FIELD(uint16_t, field_10);
 #undef AWB_FIELD
 	uint32_t cal_val;
@@ -19668,28 +19673,34 @@ int32_t write_to_flash_output_port(int32_t value)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ff18 origin=model_output original=flash_initialize */
-int32_t flash_initialize(void *fsm)
+int32_t flash_initialize(struct t20_fsm_flash *flash)
 {
-    ((struct t20_fsm_flash *)fsm)->state = 0x58;
+	flash->state = 0x58;
 
-    flash_clear_bits(0x2020, 0xffff0000);
-    flash_clear_bits(0x2020, 0xfffeffff);
-    flash_clear_bits(0x2024, 0xffff0000);
-    flash_clear_bits(0x2024, 0xfffeffff);
-    flash_clear_bits(0x2028, 0xffff0000);
-    flash_clear_bits(0x2028, 0xfffeffff);
-    flash_clear_bits(0x202c, 0xffff0000);
-    flash_clear_bits(0x202c, 0xfffeffff);
-    flash_clear_bits(0x2030, 0xffff0000);
-    flash_clear_bits(0x2030, 0xfffeffff);
-    /* OEM 0x2f6b8: register 0x2034 (the recovery used the address of a
-     * format string here) */
-    flash_clear_bits(0x2034, 0xffff0000);
-    flash_clear_bits(0x2034, 0xfffeffff);
-    flash_clear_bits(0x2038, 0xffff0000);
-    flash_clear_bits(0x2038, 0xfffeffff);
-    flash_clear_bits(0x203c, 0xffff0000);
-    return APICAL_WRITE_32(0x203c, APICAL_READ_32(0x203c) & 0xfffeffff);
+	/*
+	 * Clear the upper 16 bits of the eight consecutive global registers
+	 * 0x2020..0x203c.  Two read-modify-write steps per register are
+	 * intentional (0xffff0000, then bit 16 cleared as well), as in the
+	 * OEM routine.
+	 */
+	flash_clear_bits(0x2020, 0xffff0000);
+	flash_clear_bits(0x2020, 0xfffeffff);
+	flash_clear_bits(0x2024, 0xffff0000);
+	flash_clear_bits(0x2024, 0xfffeffff);
+	flash_clear_bits(0x2028, 0xffff0000);
+	flash_clear_bits(0x2028, 0xfffeffff);
+	flash_clear_bits(0x202c, 0xffff0000);
+	flash_clear_bits(0x202c, 0xfffeffff);
+	flash_clear_bits(0x2030, 0xffff0000);
+	flash_clear_bits(0x2030, 0xfffeffff);
+	/* OEM 0x2f6b8: register 0x2034 (the recovery used the address of a
+	 * format string here) */
+	flash_clear_bits(0x2034, 0xffff0000);
+	flash_clear_bits(0x2034, 0xfffeffff);
+	flash_clear_bits(0x2038, 0xffff0000);
+	flash_clear_bits(0x2038, 0xfffeffff);
+	flash_clear_bits(0x203c, 0xffff0000);
+	return APICAL_WRITE_32(0x203c, APICAL_READ_32(0x203c) & 0xfffeffff);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000300ac origin=model_output original=flash_processing */
