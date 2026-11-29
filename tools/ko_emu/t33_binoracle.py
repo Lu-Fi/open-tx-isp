@@ -361,6 +361,8 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('oem'); ap.add_argument('our'); ap.add_argument('spec')
     ap.add_argument('--n', type=int, default=2000); ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--only', default=None)
+    ap.add_argument('--cover', default=None, help='NAME[,NAME..]: branch coverage of these functions of the first '
+                    '(vendor / old) object: both directions of every conditional branch, printed after the run')
     a = ap.parse_args()
     fns, gl, vec = parse(a.spec)
     try:
@@ -409,6 +411,7 @@ def main():
     for v, o, sz, _w in gl:
         if v not in oem.symaddr or o not in our.symaddr:
             print('t33_binoracle: global %s / %s missing' % (v, o)); return 2
+    cov = cover_setup(oem, a.cover.split(',')) if a.cover else None
     bad = 0; total = 0
     for vfn, ofn, ret, argt in fns:
         if a.only and vfn != a.only:
@@ -492,7 +495,61 @@ def main():
                 print('MISMATCH %s(%s): %s' % (vfn, ', '.join(shown), diff))
         print('%s: %d cases, %d mismatches' % (vfn, a.n + len(fixed), nf))
     print('t33_binoracle: %d cases, %d mismatches' % (total, bad))
+    if cov:
+        cover_report(cov)
     return 1 if bad else 0
+
+
+def _cond_branch(w, pc):
+    """target of a MIPS32 conditional branch word at pc (beq/bne/blez/bgtz, their likely forms, REGIMM bltz/bgez
+    (+likely, +al)), else None; beq x,x and bgezal $0 (b / bal) are unconditional"""
+    op, rs, rt = w >> 26, (w >> 21) & 31, (w >> 16) & 31
+    off = ((w & 0xffff) ^ 0x8000) - 0x8000
+    if op in (4, 20) and rs == rt:
+        return None
+    if op in (4, 5, 6, 7, 20, 21, 22, 23) or (op == 1 and rt in (0, 1, 2, 3, 16, 17, 18, 19) and not (rs == 0 and rt in (1, 17))):
+        return (pc + 4 + (off << 2)) & 0xffffffff
+    return None
+
+
+def cover_setup(emu, names):
+    """hook the code of the named functions; returns the state cover_report() prints: every conditional branch
+    with its taken target and fall-through (pc + 8), and the (branch, next pc) edges seen"""
+    from unicorn import UC_HOOK_CODE
+    st = {'fn': [], 'edges': set()}
+    syms = {}
+    for s in emu.elf.get_section_by_name('.symtab').iter_symbols():
+        if s['st_info']['type'] == 'STT_FUNC' and s.name in names:
+            syms[s.name] = s['st_size']
+    for n in names:
+        if n not in syms or n not in emu.symaddr:
+            print('t33_binoracle: --cover %s not found' % n); continue
+        lo = emu.symaddr[n]; hi = lo + syms[n]; br = {}
+        code = emu.read(lo, hi - lo)
+        for o in range(0, hi - lo, 4):
+            tg = _cond_branch(struct.unpack_from('<I', code, o)[0], lo + o)
+            if tg is not None:
+                br[lo + o] = tg
+        st['fn'].append((n, lo, br))
+        prev = [0, 0]                       # the last two pcs inside the function
+
+        def h(uc, addr, size, ud, br=br, prev=prev):
+            p2, p1 = prev
+            if p2 in br and p1 == p2 + 4:   # branch, its delay slot, now the next pc
+                st['edges'].add((p2, addr))
+            elif p1 in br and addr == p1 + 8:   # a branch-likely not taken: delay slot annulled
+                st['edges'].add((p1, addr))
+            prev[0], prev[1] = p1, addr
+        emu.uc.hook_add(UC_HOOK_CODE, h, begin=lo, end=hi - 1)
+    return st
+
+
+def cover_report(st):
+    for n, lo, br in st['fn']:
+        seen = sum(((b, t) in st['edges']) + ((b, b + 8) in st['edges']) for b, t in br.items())
+        miss = sorted('+%#x%s' % (b - lo, d) for b, t in br.items() for d, x in (('T', t), ('F', b + 8)) if (b, x) not in st['edges'])
+        print('coverage %s: %d/%d branch directions (%.1f %%)%s' % (n, seen, 2 * len(br), 100.0 * seen / max(1, 2 * len(br)),
+              (' missing ' + ' '.join(miss if os.environ.get('BINORACLE_COVER_ALL') else miss[:12]) + (' ..' if len(miss) > 12 and not os.environ.get('BINORACLE_COVER_ALL') else '')) if miss else ''))
 
 
 if __name__ == '__main__':

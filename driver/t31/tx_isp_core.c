@@ -3392,8 +3392,9 @@ int tisp_channel_attr_set(uint32_t channel_id, void* attr)
 
         if ((uint32_t)win_w < (uint32_t)(fc_w + fc_left) ||
             (uint32_t)win_h < (uint32_t)(fc_h + fc_top)) {
-            isp_printf(2, "sensor type is BT656!\n", "tisp_channel_attr_set");
-            return 0xffffffff;
+            /* vendor 0x156ec: isp_printf(2, "%s:%d::fcrop attr is wrong!\n", __func__, 740) */
+            isp_printf(2, (unsigned char *)"%s:%d::fcrop attr is wrong!\n", "tisp_channel_attr_set", __LINE__);
+            return -1;
         }
 
         win_w = fc_w;
@@ -3491,8 +3492,10 @@ int tisp_channel_attr_set(uint32_t channel_id, void* attr)
 
         if ((uint32_t)out_w_hw < (uint32_t)(crop_w_hw + crop_x_hw) ||
             (uint32_t)out_h_hw < (uint32_t)(crop_h_hw + crop_y_hw)) {
-            isp_printf(2, "sensor type is BT601!\n", "tisp_channel_attr_set");
-            return 0xffffffff;
+            /* vendor 0x157fc: the same with the crop and scaler sizes (line 772) */
+            isp_printf(2, (unsigned char *)"%s:%d::crop attr is wrong!crop width is %d,cropx is %d,scaout_w is %d,crop height is %d,crop y is %d,scaout y is %d\n",
+                       "tisp_channel_attr_set", __LINE__, crop_w_hw, crop_x_hw, out_w_hw, crop_h_hw, crop_y_hw, out_h_hw);
+            return -1;
         }
 
         out_w_hw = crop_w_hw;

@@ -184,6 +184,5 @@
 #define VIC_BASE_PRI_REG_7824 0x7824
 #define VIC_BASE_PRI_REG_7828 0x7828
 
-#define ADR_LOOKUP_LAST 0x80	/* last entry of the 129-point lookup */
 
 #endif

@@ -15,7 +15,10 @@ grep -q 'ev_buffer\[9\] = tisp_log2_fixed_to_fixed(tisp_ae_ctrls\[8\] + 4, 10, 5
 grep -q 'tisp_ae_ctrls\[5\] = ae_exp_th.data\[1\];' "$F" && grep -q 'tisp_ae_ctrls\[8\] = ae_exp_th.data\[3\];' "$F" || no "AE init must fill ctrls[5] / [8] from ae_exp_th"
 # openimp #553: ae0_tune2 stable + ratio inside stable_tol must hold the EV (vendor 0x506a4..0x506e0 branches to
 # 0x50c10 = _ae_ev store); falling through to the +-1 margin check keeps re-aiming and never holds like the vendor.
-awk '/if \(v0_68 < v0_6 && v0_7 < v0_68\) \{/{f=1} f{print} f&&/^        \}/{exit}' "$F" | grep -q 'goto phase_g;' || no "ae0_tune2 stable in-band case must goto phase_g (hold)"
+# (since the #539 phase split: ae0_tune2_settle returns false = no Phase F, with new_ev = the current EV)
+blk=$(awk '/if \(t->ratio < band_hi && band_lo < t->ratio\) \{/{f=1} f{print} f&&/^        \}/{exit}' "$F")
+printf '%s\n' "$blk" | grep -q 't->new_ev = t->ev;' && printf '%s\n' "$blk" | grep -q 'return false;' ||
+	no "ae0_tune2 stable in-band case must hold the EV (no Phase F)"
 # openimp #559: vendor tisp_set_fps only re-tunes the anti-flicker table (if flicker_hz), no tisp_ae_trig (that
 # force-wrote both AE channels: AE1 latch 0xa800 = 1 at boot, vendor 0); flicker_hz (init 50) survives anti-flicker off.
 awk 'index($0, "case 0x80000e0: { // SET FPS"){f=1;next} f&&/^        case 0x/{exit} f' "$F" | grep -q 'tisp_ae_trig()' && no "SetSensorFPS must not call tisp_ae_trig (vendor tisp_set_fps)"

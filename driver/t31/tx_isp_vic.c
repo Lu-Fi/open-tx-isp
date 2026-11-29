@@ -1720,6 +1720,8 @@ static enum vic_dvp_class vic_dvp_classify(u32 mbus_code, u32 *fixed)
 }
 
 /* BEGIN vic_dvp_input_fmt (host equivalence test extracts this block) */
+/* the messages keep the OEM text "tx_isp_vic_start[line] ..." (vendor .rodata), not this helper's name */
+#define VIC_DVP_LOG_FN "tx_isp_vic_start"
 static int vic_dvp_input_fmt(const struct tx_isp_dvp_bus *dvp, u32 mbus_code, u32 *fmt)
 {
 	bool sony = dvp->mode == SENSOR_DVP_SONY_MODE;
@@ -1732,8 +1734,8 @@ static int vic_dvp_input_fmt(const struct tx_isp_dvp_bus *dvp, u32 mbus_code, u3
 		else if (dvp->gpio == DVP_PA_HIGH_10BIT)
 			*fmt = sony ? 0x130000 : 0x120000;
 		else {
-			pr_err("%s VIC failed to config DVP %smode!(10bits-sensor)\n",
-			       __func__, sony ? "SONY " : "");
+			pr_err("%s[%d] VIC failed to config DVP %smode!(10bits-sensor)\n",
+			       VIC_DVP_LOG_FN, __LINE__, sony ? "SONY " : "");
 			return -1;
 		}
 		return 0;
@@ -1743,7 +1745,7 @@ static int vic_dvp_input_fmt(const struct tx_isp_dvp_bus *dvp, u32 mbus_code, u3
 		if (dvp->gpio == DVP_PA_HIGH_8BIT)
 			*fmt = 0x100000;
 		else if (dvp->gpio != DVP_PA_LOW_8BIT) {
-			pr_err("%s VIC failed to config DVP mode!(8bits-sensor)\n", __func__);
+			pr_err("%s[%d] VIC failed to config DVP mode!(8bits-sensor)\n", VIC_DVP_LOG_FN, __LINE__);
 			return -1;
 		}
 		return 0;
@@ -1754,7 +1756,7 @@ static int vic_dvp_input_fmt(const struct tx_isp_dvp_bus *dvp, u32 mbus_code, u3
 		*fmt = fixed;
 		return 0;
 	default:
-		pr_err("%s VIC do not support this format 0x%x\n", __func__, mbus_code);
+		pr_err("%s[%d] VIC do not support this format %d\n", VIC_DVP_LOG_FN, __LINE__, mbus_code);
 		return -1;
 	}
 }
