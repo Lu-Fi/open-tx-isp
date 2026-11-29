@@ -19,6 +19,7 @@ TEST_TIMEOUT ?= 600
 TESTS += tx_isp_t41_ysp_test
 TESTS += tx_isp_t41_switchbin_test
 TESTS += tx_isp_t41_tuning_open_test
+TESTS += tx_isp_tuning_buf_test
 TESTS += tx_isp_t41_devioctl_test
 TESTS += tx_isp_t41_vic_bypass_test
 
@@ -26,6 +27,9 @@ tx_isp_t41_vic_bypass_test: tx_isp_t41_vic_bypass_test.c ../driver/t41/tx_isp_t4
 	$(CC) $(CFLAGS) -o $@ $<
 
 tx_isp_t41_devioctl_test: tx_isp_t41_devioctl_test.c ../driver/t41/tx_isp_t41_devioctl.h
+	$(CC) $(CFLAGS) -o $@ $<
+
+tx_isp_tuning_buf_test: tx_isp_tuning_buf_test.c ../driver/include/tx_isp/tx_isp_tuning_buf.h
 	$(CC) $(CFLAGS) -o $@ $<
 
 tx_isp_t41_tuning_open_test: tx_isp_t41_tuning_open_test.c ../driver/t41/tx_isp_t41_tuning_open.h

@@ -36,6 +36,7 @@ bool t41_dfg_ready(void);
 #include "tx_isp_t41_hvflip.h"
 #include "tx_isp_t41_ae.h"
 #include "tx_isp_t41_tuning_ctl.h"
+#include "../include/tx_isp/tx_isp_tuning_buf.h"
 #include "tx_isp_t41_msca_shadow.h"
 #include "tx_isp_t41_msca_ctl.h"
 #include "tx_isp_t41_osd.h"
@@ -43749,73 +43750,51 @@ uint32_t tisp_ratio(int32_t ratio, int32_t strength, int32_t maximum)
  * stop carrying recovery-time line identifiers.
  */
 
+/*
+ * Beyond vendor (openimp C3, user 2026-11-29): the vendor release (0x17340) frees the
+ * global buffer without clearing the pointer and open (0x17394) overwrites it, so two
+ * openers double-free.  Reuse an existing buffer, count openers, free at the last
+ * release and clear the pointer (T33 vendor 0x1f744/0x1e9b4 form, plus the count).
+ */
+static DEFINE_MUTEX(t41_code_tuning_mutex);
+static unsigned int t41_code_tuning_refs;
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000018600 origin=fragment_seed original=tisp_code_tuning_release */
 int32_t tisp_code_tuning_release(void)
 {
     t41_heapwatch_mark("tisp_code_tuning_release");
-    uint32_t local_14 = 0;
-    uint32_t *a0 = 0;
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
+    void *ptr = NULL;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: CallSetup */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC0, &__pow2_lut, 558); /* jalr target resolved by relocation */
-
-    /* fragment 2: CallSetup */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(*(uint32_t *)((char *)((char *)&tisp_par_ioctl))); /* jalr target resolved by relocation */
-
-    /* fragment 3: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 4: Arithmetic */
-    v0 = 0;
-
-    /* fragment 5: Epilogue */
-    /* function epilogue: restore registers and return */
-
+    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC0, &__pow2_lut, 558);
+    mutex_lock(&t41_code_tuning_mutex);
+    if (tisp_tuning_buf_release(tisp_par_ioctl, &t41_code_tuning_refs)) {
+        ptr = (void *)(uintptr_t)tisp_par_ioctl;
+        tisp_par_ioctl = 0;
+    }
+    mutex_unlock(&t41_code_tuning_mutex);
+    if (ptr)
+        private_kfree(ptr);
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000018654 origin=fragment_seed original=tisp_code_tuning_open */
 int32_t tisp_code_tuning_open(void)
 {
-    uint32_t local_14 = 0;
-    uint32_t *a0 = 0;
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    void *buf;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: CallSetup */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC0, &__pow2_lut, 549); /* jalr target resolved by relocation */
-
-    /* fragment 2: CallSetup */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(20508, 37748736 + 192); /* jalr target resolved by relocation */
-
-    /* fragment 3: CallSetup */
-    *(uint32_t *)((char *)((char *)&tisp_par_ioctl)) = v0;
-    v0 = (unsigned int *)memset((void *)(uintptr_t)v0, 0, 20508); /* jalr target resolved by relocation */
-
-    /* fragment 4: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 5: Arithmetic */
-    v0 = 0;
-
-    /* fragment 6: Epilogue */
-    /* function epilogue: restore registers and return */
-
+    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC0, &__pow2_lut, 549);
+    mutex_lock(&t41_code_tuning_mutex);
+    if (tisp_tuning_buf_open(tisp_par_ioctl, &t41_code_tuning_refs)) {
+        buf = (void *)(uintptr_t)private_kmalloc(20508, 37748736 + 192);
+        if (!buf) {
+            t41_code_tuning_refs = 0;
+            mutex_unlock(&t41_code_tuning_mutex);
+            return -ENOMEM;
+        }
+        memset(buf, 0, 20508);
+        tisp_par_ioctl = (uint32_t)(uintptr_t)buf;
+    }
+    mutex_unlock(&t41_code_tuning_mutex);
     return 0;
 }
 

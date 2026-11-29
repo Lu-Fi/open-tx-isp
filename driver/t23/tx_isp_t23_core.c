@@ -63,6 +63,7 @@
 #include <linux/list.h>
 #include <linux/spinlock.h>
 #include <linux/mutex.h>
+#include "../include/tx_isp/tx_isp_tuning_buf.h"
 #include <linux/workqueue.h>
 #include <linux/wait.h>
 #include <linux/kthread.h>
@@ -49273,15 +49274,29 @@ out:
     return 0;
 }
 
+/*
+ * Beyond vendor (openimp C3, user 2026-11-29): the vendor release frees the global buffer
+ * without clearing the pointer and open overwrites it (two openers: double free).  Reuse an
+ * existing buffer, count openers, free at the last release and clear the pointer.
+ */
+static DEFINE_MUTEX(t23_code_tuning_mutex);
+static unsigned int t23_code_tuning_refs;
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001be24 origin=fragment_seed original=tisp_code_tuning_release */
 static int tisp_code_tuning_release(struct inode *inode, struct file *file)
 {
-    void *ptr;
+    void *ptr = NULL;
 
     ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)("func is %s, lined is %d\n"), (uintptr_t)("tisp_code_tuning_release"), (uintptr_t)(537));
 
-    ptr = *(void **)((char *)((char *)&tisp_par_ioctl));
-    private_kfree(ptr);
+    mutex_lock(&t23_code_tuning_mutex);
+    if (tisp_tuning_buf_release(tisp_par_ioctl, &t23_code_tuning_refs)) {
+        ptr = (void *)tisp_par_ioctl;
+        tisp_par_ioctl = 0;
+    }
+    mutex_unlock(&t23_code_tuning_mutex);
+    if (ptr)
+        private_kfree(ptr);
 
     return 0;
 }
@@ -49289,33 +49304,20 @@ static int tisp_code_tuning_release(struct inode *inode, struct file *file)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001be78 origin=fragment_seed original=tisp_code_tuning_open */
 static int32_t tisp_code_tuning_open(void)
 {
-    uint32_t *local_14 = 0;
-    uint32_t *a0 = 0;
-    uint32_t *a1 = 0;
-    uint32_t *a2 = 0;
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+    void *buf;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_kmalloc)(20508, 208); /* jalr target resolved by relocation */
-
-    /* fragment 2: CallSetup */
-    *(uint32_t *)((char *)((char *)&tisp_par_ioctl)) = v0;
-    v0 = (uintptr_t *)memset((void *)(uint32_t *)v0, 0, 20508); /* jalr target resolved by relocation */
-
-    /* fragment 3: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 4: Arithmetic */
-    v0 = 0;
-
-    /* fragment 5: Epilogue */
-    /* function epilogue: restore registers and return */
-
+    mutex_lock(&t23_code_tuning_mutex);
+    if (tisp_tuning_buf_open(tisp_par_ioctl, &t23_code_tuning_refs)) {
+        buf = (void *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_kmalloc)(20508, 208);
+        if (!buf) {
+            t23_code_tuning_refs = 0;
+            mutex_unlock(&t23_code_tuning_mutex);
+            return -ENOMEM;
+        }
+        memset(buf, 0, 20508);
+        tisp_par_ioctl = (uintptr_t)buf;
+    }
+    mutex_unlock(&t23_code_tuning_mutex);
     return 0;
 }
 
