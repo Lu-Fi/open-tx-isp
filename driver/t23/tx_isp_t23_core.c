@@ -9649,6 +9649,32 @@ static void regtrace_t23_pin_sensor_owner(void)
 static bool regtrace_t23_sensor_identified;
 static bool regtrace_t23_sensor_initialized;
 static bool regtrace_t23_sensor_streaming;
+/*
+ * openimp #1014: stock 1.3.0 tx-isp-t23.ko (7695c89c) brings the sensor up
+ * again for every IMP session: between two streamer runs the sensor does not
+ * answer on I2C (clock off), the next session writes the mode table again
+ * (0x3e00..0x3e02 = 0x0095a0 of the table, read back on .23 2026-11-29) and
+ * nothing writes the previous exposure back: tiziano_ae_init (0x49b08)
+ * writes _ae_result to the sensor only with ta_custom_en == 1 (bne at
+ * 0x49c9c), so the first frames run at the table exposure until the AE's
+ * first tisp_set_sensor_integration_time.  This driver kept the sensor
+ * initialised and streaming at the old exposure: no bright start frames,
+ * a different AE start and a different flicker step at the end
+ * (360 lines x 1.9 vs stock 720 x 1.0 at 5000 K in the box).
+ * 1 (default): the first stream start of a new IMP session re-runs the
+ * sensor init (chip ident + mode table) and sends no exposure after the
+ * stream on (lifted stock AE only); stream restarts inside a session keep
+ * the sensor and its exposure as before.  0: old behaviour (debug).
+ */
+static bool regtrace_t23_sensor_session_reinit = true;
+module_param_named(sensor_session_reinit, regtrace_t23_sensor_session_reinit,
+                   bool, 0644);
+MODULE_PARM_DESC(sensor_session_reinit,
+                 "1 (default, stock): a new IMP session initialises the sensor again (mode table, no exposure replay); 0 keep it (debug)");
+static bool regtrace_t23_sensor_session_pending;
+static uint regtrace_t23_sensor_session_reinits;
+module_param_named(sensor_session_reinits, regtrace_t23_sensor_session_reinits,
+                   uint, 0444);
 static bool regtrace_t23_csi_initialized;
 static void regtrace_t23_seed_sensor_caches(const char *reason);
 static int regtrace_t23_call_sensor_chip_ident(const char *reason);
@@ -11870,6 +11896,18 @@ static int regtrace_t23_call_sensor_core_init(const char *reason)
     uintptr_t init_fn;
     int ret;
 
+    /* #1014: the first sensor start of a new IMP session runs the sensor
+     * init again like stock (not while the sensor streams) */
+    if (regtrace_t23_sensor_session_pending) {
+        regtrace_t23_sensor_session_pending = false;	/* one shot */
+        if (regtrace_t23_sensor_initialized &&
+            !regtrace_t23_sensor_streaming) {
+            regtrace_t23_sensor_initialized = false;
+            regtrace_t23_sensor_session_reinits++;
+            printk(KERN_INFO "t23: new IMP session: sensor init again (stock) reason=%s\n",
+                   reason ? reason : "?");
+        }
+    }
     if (regtrace_t23_sensor_initialized)
         return 0;
     ret = regtrace_t23_call_sensor_chip_ident(reason);
@@ -16387,6 +16425,9 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
         regtrace_t23_bcsh_user_defaults();
         /* new IMP session: stock tisp_init runs tiziano_ae_init (#1014) */
         t23_aelift_session_open();
+        /* new IMP session: stock initialises the sensor again (#1014) */
+        if (regtrace_t23_sensor_session_reinit && regtrace_t23_source_ae_oem)
+            regtrace_t23_sensor_session_pending = true;
     }
     regtrace_t23_pin_sensor_owner();
     if (file)

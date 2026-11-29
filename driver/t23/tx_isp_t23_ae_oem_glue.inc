@@ -542,6 +542,13 @@ static bool t23_aelift_new_session;
 static void t23_aelift_session_open(void)
 {
 	t23_aelift_new_session = true;
+	/* #1014: the sensor gets its mode table again; as stock nothing sends
+	 * the previous session's exposure after the stream on
+	 * (t23_aelift_stream_packed = 0 until the AE writes one) */
+	if (regtrace_t23_sensor_session_reinit) {
+		t23_aelift_it = 0;
+		t23_aelift_again = 0;
+	}
 }
 static uint32_t t23_aelift_init_w, t23_aelift_init_h, t23_aelift_init_fps;
 static uint32_t t23_aelift_tgain;		/* last event-4 total gain, Q16 */
