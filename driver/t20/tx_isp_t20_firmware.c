@@ -6592,187 +6592,198 @@ int32_t awb_roi(uintptr_t ctx_addr, uint32_t roi, uint32_t direction, uintptr_t 
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001bbfc origin=model_output original=awb_range_low */
-int awb_range_low(void *api, int value, char direction, int32_t *result_out)
+/*
+ * AWB colour-temperature range low setter/getter.  The API value is a
+ * colour temperature in units of 100 K; the firmware stores it in kelvin
+ * and derives reciprocal RG/BG position factors by interpolating the
+ * calibration curves.  The getter returns kelvin / 100.
+ */
+int awb_range_low(void *api, int color_temp, char direction, int32_t *result_out)
 {
+	enum {
+		CALIBRATION_COLOR_TEMP = 0xeb,
+		CALIBRATION_CT_RG_POS_CALC = 0xe0,
+		CALIBRATION_CT_BG_POS_CALC = 0xe4,
+	};
+	struct t20_isp_ctx *isp = api;
 	uint32_t cmd_id = (uint32_t)(uint8_t)direction;
-	uint32_t i;
-	uint32_t e4_inv_src;
-	uint16_t *eb;
-	uint16_t *e0;
-	uint16_t *e4;
-	uint32_t eb_len;
-	uint32_t e0_len;
-	uint32_t e4_len;
-	uint32_t eb_last;
-	uint32_t e0_last;
-	uint32_t e4_last;
-	uint32_t eb_first;
-	uint32_t e0_first;
-	uint32_t e4_first;
-	uint32_t idx;
-	uint32_t idx_lo;
-	uint32_t off_lo;
-	uint32_t off_hi;
-	uint32_t e0_hi;
-	uint32_t e0_lo;
-	uint32_t eb_hi;
-	uint32_t eb_lo;
-	uint32_t e4_hi;
-	uint32_t e4_lo;
-	uint32_t denom;
-	uint32_t num;
-	uint32_t q;
-	uint32_t e4_interp;
-	int16_t e0_interp;
-	int16_t e4_base;
-	uint32_t e0_interp_u;
-	int16_t inv_e0;
-	int16_t inv_e4;
-	int32_t div_e0;
-	int32_t div_e4;
-	int32_t high_ct;
-	int16_t high_inv_e0;
-	int32_t low_ct;
-	int16_t low_inv_e0;
-	int32_t high_div_e0;
-	int32_t low_div_e0;
-	int32_t div_e4_edge;
+	uint32_t mired;
+	uint32_t bg_inv_src;
+	uint16_t *ct_curve;
+	uint16_t *rg_curve;
+	uint16_t *bg_curve;
+	uint32_t ct_len;
+	uint32_t rg_len;
+	uint32_t bg_len;
+	uint32_t ct_last;
+	uint32_t rg_last;
+	uint32_t bg_last;
+	uint32_t ct_first;
+	uint32_t rg_first;
+	uint32_t bg_first;
+	uint32_t lower_index;
+	uint32_t lower_offset;
+	uint32_t upper_offset;
+	uint32_t rg_hi;
+	uint32_t rg_lo;
+	uint32_t ct_hi;
+	uint32_t ct_lo;
+	uint32_t bg_hi;
+	uint32_t bg_lo;
+	uint32_t ct_span;
+	uint32_t interp;
+	uint32_t quotient;
+	uint32_t bg_interp;
+	int16_t rg_interp;
+	int16_t bg_base;
+	uint32_t rg_interp_u;
+	int16_t rg_inv;
+	int16_t bg_inv;
+	int32_t rg_div;
+	int32_t bg_div;
+	int32_t high_color_temp;
+	int16_t high_rg_inv;
+	int32_t low_color_temp;
+	int16_t low_rg_inv;
+	int32_t high_rg_div;
+	int32_t low_rg_div;
+	int32_t bg_div_edge;
 
 	*result_out = 0;
 
 	if (cmd_id != 0) {
 		if (cmd_id != 1)
 			return 2;
-		*result_out = *(uint32_t *)((char *)api + 0xed0) / 0x64;
+		*result_out = isp->awb.field_788 / 0x64;
 		return 0;
 	}
 
-	if (value != 0) {
-		int32_t scaled_ct = value * 0x64;
+	if (color_temp != 0) {
+		int32_t scaled_ct = color_temp * 0x64;
 		if (scaled_ct == 0)
 			return -1;
-		i = 0xf4240u / (uint32_t)scaled_ct;
+		mired = 0xf4240u / (uint32_t)scaled_ct;
 	} else {
-		eb = _GET_USHORT_PTR(0xeb);
-		eb_len = _GET_LEN(0xeb);
-		i = (uintptr_t)eb[((eb_len - 1) << 1) / 2];
+		ct_curve = _GET_USHORT_PTR(CALIBRATION_COLOR_TEMP);
+		ct_len = _GET_LEN(CALIBRATION_COLOR_TEMP);
+		mired = (uintptr_t)ct_curve[((ct_len - 1) << 1) / 2];
 	}
 
-	eb = _GET_USHORT_PTR(0xeb);
-	eb_first = (uint32_t)eb[0];
+	ct_curve = _GET_USHORT_PTR(CALIBRATION_COLOR_TEMP);
+	ct_first = (uint32_t)ct_curve[0];
 
-	if (eb_first < i) {
+	if (ct_first < mired) {
 		uint32_t node = 0;
-		eb_len = _GET_LEN(0xeb);
-		eb_last = (uint32_t)eb[((eb_len - 1) << 1) / 2];
+		ct_len = _GET_LEN(CALIBRATION_COLOR_TEMP);
+		ct_last = (uint32_t)ct_curve[((ct_len - 1) << 1) / 2];
 
-		if (i < eb_last) {
-			while ((uint32_t)eb[node] < i)
+		if (mired < ct_last) {
+			while ((uint32_t)ct_curve[node] < mired)
 				node++;
 
-			idx_lo = node - 1;
-			off_hi = (idx_lo + 1) << 1;
-			off_lo = idx_lo << 1;
+			lower_index = node - 1;
+			upper_offset = (lower_index + 1) << 1;
+			lower_offset = lower_index << 1;
 
-			e0 = _GET_USHORT_PTR(0xe0);
-			eb = _GET_USHORT_PTR(0xeb);
-			e4 = _GET_USHORT_PTR(0xe4);
+			rg_curve = _GET_USHORT_PTR(CALIBRATION_CT_RG_POS_CALC);
+			ct_curve = _GET_USHORT_PTR(CALIBRATION_COLOR_TEMP);
+			bg_curve = _GET_USHORT_PTR(CALIBRATION_CT_BG_POS_CALC);
 
-			e0_hi = (uint32_t)e0[off_hi / 2];
-			e0_lo = (uint32_t)e0[off_lo / 2];
-			eb_hi = (uint32_t)eb[off_hi / 2];
-			eb_lo = (uint32_t)eb[off_lo / 2];
-			e4_hi = (uint32_t)e4[off_hi / 2];
-			e4_lo = (uint32_t)e4[off_lo / 2];
+			rg_hi = (uint32_t)rg_curve[upper_offset / 2];
+			rg_lo = (uint32_t)rg_curve[lower_offset / 2];
+			ct_hi = (uint32_t)ct_curve[upper_offset / 2];
+			ct_lo = (uint32_t)ct_curve[lower_offset / 2];
+			bg_hi = (uint32_t)bg_curve[upper_offset / 2];
+			bg_lo = (uint32_t)bg_curve[lower_offset / 2];
 
-			denom = eb_hi - eb_lo;
-			if (denom == 0)
-				denom = 1;
+			ct_span = ct_hi - ct_lo;
+			if (ct_span == 0)
+				ct_span = 1;
 
-			num = (e0_hi - e0_lo) * ((uintptr_t)i - eb_lo);
-			q = num / denom;
-			e0_interp = (int16_t)(e0_lo + (int16_t)q);
+			interp = (rg_hi - rg_lo) * ((uintptr_t)mired - ct_lo);
+			quotient = interp / ct_span;
+			rg_interp = (int16_t)(rg_lo + (int16_t)quotient);
 
-			e4_base = (int16_t)e4[off_lo / 2];
-			num = ((uintptr_t)i - eb_lo) * (int32_t)(e4_lo - e4_hi);
-			denom = eb_hi - eb_lo;
-			if (denom != 0)
-				q = num / denom;
+			bg_base = (int16_t)bg_curve[lower_offset / 2];
+			interp = ((uintptr_t)mired - ct_lo) * (int32_t)(bg_lo - bg_hi);
+			ct_span = ct_hi - ct_lo;
+			if (ct_span != 0)
+				quotient = interp / ct_span;
 			else
-				q = 0;
+				quotient = 0;
 
-			e4_interp = (uint32_t)(e4_base - (int16_t)q);
-			*(uint32_t *)((char *)api + 0xed0) = (uint32_t)(value * 0x64);
+			bg_interp = (uint32_t)(bg_base - (int16_t)quotient);
+			isp->awb.field_788 = (uint32_t)(color_temp * 0x64);
 
-			e0_interp_u = (uint32_t)(uint16_t)e0_interp;
-			inv_e0 = 1;
-			if (e0_interp_u != 0) {
-				div_e0 = 0xffff / (int32_t)e0_interp_u;
-				inv_e0 = (int16_t)div_e0;
+			rg_interp_u = (uint32_t)(uint16_t)rg_interp;
+			rg_inv = 1;
+			if (rg_interp_u != 0) {
+				rg_div = 0xffff / (int32_t)rg_interp_u;
+				rg_inv = (int16_t)rg_div;
 			}
-			*(int16_t *)((char *)api + 0xed8) = inv_e0;
+			isp->awb.field_790 = rg_inv;
 
-			inv_e4 = 1;
-			if (e4_interp != 0) {
-				div_e4 = 0xffff / (int32_t)e4_interp;
-				inv_e4 = (int16_t)div_e4;
+			bg_inv = 1;
+			if (bg_interp != 0) {
+				bg_div = 0xffff / (int32_t)bg_interp;
+				bg_inv = (int16_t)bg_div;
 			}
-			*(int16_t *)((char *)api + 0xeda) = inv_e4;
+			isp->awb.field_792 = bg_inv;
 		} else {
-			high_ct = 1;
-			eb = _GET_USHORT_PTR(0xeb);
-			eb_len = _GET_LEN(0xeb);
-			eb_last = (uint32_t)eb[((eb_len - 1) << 1) / 2];
-			if (eb_last != 0)
-				high_ct = 0xf4240 / (int32_t)eb_last;
-			*(uint32_t *)((char *)api + 0xed0) = (uint32_t)high_ct;
+			high_color_temp = 1;
+			ct_curve = _GET_USHORT_PTR(CALIBRATION_COLOR_TEMP);
+			ct_len = _GET_LEN(CALIBRATION_COLOR_TEMP);
+			ct_last = (uint32_t)ct_curve[((ct_len - 1) << 1) / 2];
+			if (ct_last != 0)
+				high_color_temp = 0xf4240 / (int32_t)ct_last;
+			isp->awb.field_788 = (uint32_t)high_color_temp;
 
-			high_inv_e0 = 1;
-			e0 = _GET_USHORT_PTR(0xe0);
-			e0_len = _GET_LEN(0xe0);
-			e0_last = (uint32_t)e0[((e0_len - 1) << 1) / 2];
-			if (e0_last != 0) {
-				high_div_e0 = 0xffff / (int32_t)e0_last;
-				high_inv_e0 = (int16_t)high_div_e0;
+			high_rg_inv = 1;
+			rg_curve = _GET_USHORT_PTR(CALIBRATION_CT_RG_POS_CALC);
+			rg_len = _GET_LEN(CALIBRATION_CT_RG_POS_CALC);
+			rg_last = (uint32_t)rg_curve[((rg_len - 1) << 1) / 2];
+			if (rg_last != 0) {
+				high_rg_div = 0xffff / (int32_t)rg_last;
+				high_rg_inv = (int16_t)high_rg_div;
 			}
-			*(int16_t *)((char *)api + 0xed8) = high_inv_e0;
+			isp->awb.field_790 = high_rg_inv;
 
-			e4 = _GET_USHORT_PTR(0xe4);
-			e4_len = _GET_LEN(0xe4);
-			e4_last = (uint32_t)e4[((e4_len - 1) << 1) / 2];
-			if (e4_last != 0) {
-				e4_inv_src = e4_last;
-				div_e4_edge = 0xffff / (int32_t)e4_inv_src;
-				*(int16_t *)((char *)api + 0xeda) = (int16_t)div_e4_edge;
+			bg_curve = _GET_USHORT_PTR(CALIBRATION_CT_BG_POS_CALC);
+			bg_len = _GET_LEN(CALIBRATION_CT_BG_POS_CALC);
+			bg_last = (uint32_t)bg_curve[((bg_len - 1) << 1) / 2];
+			if (bg_last != 0) {
+				bg_inv_src = bg_last;
+				bg_div_edge = 0xffff / (int32_t)bg_inv_src;
+				isp->awb.field_792 = (int16_t)bg_div_edge;
 			} else {
-				*(int16_t *)((char *)api + 0xeda) = 1;
+				isp->awb.field_792 = 1;
 			}
 		}
 	} else {
-		low_ct = 1;
-		eb = _GET_USHORT_PTR(0xeb);
-		eb_first = (uint32_t)eb[0];
-		if (eb_first != 0)
-			low_ct = 0xf4240 / (int32_t)eb_first;
-		*(uint32_t *)((char *)api + 0xed0) = (uint32_t)low_ct;
+		low_color_temp = 1;
+		ct_curve = _GET_USHORT_PTR(CALIBRATION_COLOR_TEMP);
+		ct_first = (uint32_t)ct_curve[0];
+		if (ct_first != 0)
+			low_color_temp = 0xf4240 / (int32_t)ct_first;
+		isp->awb.field_788 = (uint32_t)low_color_temp;
 
-		low_inv_e0 = 1;
-		e0 = _GET_USHORT_PTR(0xe0);
-		e0_first = (uint32_t)e0[0];
-		if (e0_first != 0) {
-			low_div_e0 = 0xffff / (int32_t)e0_first;
-			low_inv_e0 = (int16_t)low_div_e0;
+		low_rg_inv = 1;
+		rg_curve = _GET_USHORT_PTR(CALIBRATION_CT_RG_POS_CALC);
+		rg_first = (uint32_t)rg_curve[0];
+		if (rg_first != 0) {
+			low_rg_div = 0xffff / (int32_t)rg_first;
+			low_rg_inv = (int16_t)low_rg_div;
 		}
-		*(int16_t *)((char *)api + 0xed8) = low_inv_e0;
+		isp->awb.field_790 = low_rg_inv;
 
-		e4 = _GET_USHORT_PTR(0xe4);
-		e4_first = (uint32_t)e4[0];
-		if (e4_first == 0) {
-			*(int16_t *)((char *)api + 0xeda) = 1;
+		bg_curve = _GET_USHORT_PTR(CALIBRATION_CT_BG_POS_CALC);
+		bg_first = (uint32_t)bg_curve[0];
+		if (bg_first == 0) {
+			isp->awb.field_792 = 1;
 		} else {
-			e4_inv_src = e4_first;
-			div_e4_edge = 0xffff / (int32_t)e4_inv_src;
-			*(int16_t *)((char *)api + 0xeda) = (int16_t)div_e4_edge;
+			bg_inv_src = bg_first;
+			bg_div_edge = 0xffff / (int32_t)bg_inv_src;
+			isp->awb.field_792 = (int16_t)bg_div_edge;
 		}
 	}
 
@@ -15147,31 +15158,37 @@ uint32_t mem_read_u16(uintptr_t addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029728 origin=model_output original=mem_read_u32 */
+/*
+ * Read a 32-bit word from a possibly unaligned address.  The T10 core has
+ * no unaligned word load, so the bytes and halfwords are combined according
+ * to the low two address bits.
+ */
 uint32_t mem_read_u32(uint32_t *addr)
 {
-	uint32_t align = (uint32_t)(uintptr_t)addr & 3;
-	uint32_t lo;
-	uint32_t hi;
+	uintptr_t offset = (uintptr_t)addr & 3;
+	uint32_t value;
+	uint32_t byte;
+	uint32_t middle;
 
-	if (align == 2) {
-		lo = *(uint16_t *)((char *)addr + 2) << 16;
-		hi = *(uint16_t *)addr;
-		return lo | hi;
+	if (offset == 2) {
+		value = *(uint16_t *)((char *)addr + 2) << 16;
+		byte = *(uint16_t *)addr;
+		return value | byte;
 	}
 
-	if (align == 3) {
-		lo = *(uint8_t *)((char *)addr + 3) << 24;
-		hi = *(uint8_t *)addr;
+	if (offset == 3) {
+		value = *(uint8_t *)((char *)addr + 3) << 24;
+		byte = *(uint8_t *)addr;
 	} else {
-		if (align != 1)
+		if (offset != 1)
 			return *(uint32_t *)addr;
-		lo = *(uint8_t *)((char *)addr + 3) << 24;
-		hi = *(uint8_t *)addr;
+		value = *(uint8_t *)((char *)addr + 3) << 24;
+		byte = *(uint8_t *)addr;
 	}
 
-	lo |= hi;
-	hi = *(uint16_t *)((char *)addr + 1) << 8;
-	return lo | hi;
+	value |= byte;
+	middle = *(uint16_t *)((char *)addr + 1) << 8;
+	return value | middle;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029788 origin=model_output original=mem_write_u16 */
@@ -15193,28 +15210,31 @@ void *mem_write_u16(uint8_t *addr, int16_t value)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000297ac origin=fragment_seed original=mem_write_u32 */
 void* mem_write_u32(uintptr_t addr, uint32_t value)
 {
-	/* vendor 0x28fdc (tx-isp-t10.ko, same in tx-isp-t20.ko): an aligned address stores the word (sw in the
-	 * delay slot of jr ra; the lift missed it), 2 stores both halfwords, 1 and 3 a byte, a halfword at +1 and
-	 * a byte at +3 (openimp #631). */
-	uintptr_t sel = addr & 3;
-	int is_two = sel == 2;
-	int is_three = sel == 3;
-	int is_one = sel == 1;
+	/*
+	 * Vendor 0x28fdc (same in tx-isp-t20.ko): an aligned address stores
+	 * the word; offset 2 stores both halfwords; offsets 1 and 3 store a
+	 * byte, the halfword at +1 and the byte at +3 (openimp #631).
+	 */
+	uintptr_t offset = addr & 3;
 
-	if (sel == 0) {
+	if (offset == 0) {
 		*(uint32_t *)addr = value;
 		return (void *)(uintptr_t)(value >> 8);
 	}
-	if (is_two) {
-		*(uint16_t *)((char *)addr + 0) = value;
-		*(uint16_t *)((char *)addr + 2) = value >> 16;
-		return (void *)sel;
+
+	if (offset == 2) {
+		*(uint16_t *)addr = value;
+		*(uint16_t *)(addr + 2) = value >> 16;
+		return (void *)offset;
 	}
-	if (is_three || is_one) {
-		*(uint8_t *)((char *)addr + 0) = value;
-		*(uint16_t *)((char *)addr + 1) = value >> 8;
-		*(uint8_t *)((char *)addr + 3) = value >> 24;
+
+	/* Offsets 1 and 3 straddle a halfword boundary. */
+	if (offset & 1) {
+		*(uint8_t *)addr = value;
+		*(uint16_t *)(addr + 1) = value >> 8;
+		*(uint8_t *)(addr + 3) = value >> 24;
 	}
+
 	return (void *)(uintptr_t)(value >> 8);
 }
 
