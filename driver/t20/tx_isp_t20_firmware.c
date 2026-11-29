@@ -20274,18 +20274,20 @@ static int32_t validate_smooth_test(void *samples, int32_t limit)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030dfc origin=model_output original=validate_complexity_test */
 int32_t validate_complexity_test(void *block, int32_t threshold)
 {
-    int32_t val = *(int32_t *)((char *)block + 0x10);
-    int32_t base = *(int32_t *)((char *)block + 8);
-    int32_t diff = val - base;
-    int32_t scaled = diff * 100;
-    int32_t denom = val + 1;
+	struct t20_motion_block *motion = block;
+	int32_t value = motion->value;
+	int32_t base = motion->base;
+	int32_t diff = value - base;
+	int32_t scaled = diff * 100;
+	int32_t denominator = value + 1;
+	int32_t quotient;
 
-    if (denom == 0)
-        return 0;
+	if (denominator == 0)
+		return 0;
 
-    int32_t quotient = scaled / denom;
+	quotient = scaled / denominator;
 
-    return threshold < quotient;
+	return threshold < quotient;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030e30 origin=model_output original=validate_borders */
