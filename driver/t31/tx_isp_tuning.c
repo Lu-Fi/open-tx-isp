@@ -18452,11 +18452,11 @@ static void Tiziano_Awb_Ct_Detect(
 	uint32_t *out_rg_bg,     /* arg19 */
 	uint32_t *out_status)    /* arg20 */
 {
-	uint32_t fp = *pp_ptr;            /* Q-format shift count */
-	uint32_t q_mask = fp & 0x1f;
+	uint32_t q_shift = *pp_ptr;            /* Q-format shift count */
+	uint32_t q_mask = q_shift & 0x1f;
 	uint32_t total = cols * rows;
 	uint32_t v0_28 = total;           /* offset from rg to bg in zone_rg */
-	uint32_t rounding = 1u << ((fp - 1) & 0x1f);
+	uint32_t rounding = 1u << ((q_shift - 1) & 0x1f);
 
 	/* Local copies of mode/threshold params */
 	uint32_t ct_enable = ct_mode[0];
@@ -18472,7 +18472,7 @@ static void Tiziano_Awb_Ct_Detect(
 	uint32_t dis_lo = dis_tw[2];
 
 	/* CT-weight ramp factors (precomputed) */
-	uint32_t var_a0 = 0, var_a4 = 0;
+	uint32_t inv_rg = 0, inv_bg = 0;
 
 	/* Light source CT reference array (subtract 1 from each entry) */
 	uint32_t ls_ref[20]; /* max 10 light sources * 2 */
@@ -18491,9 +18491,9 @@ static void Tiziano_Awb_Ct_Detect(
 		uint32_t denom_bg = (ct_wght_p[3] - ct_wght_p[2]) << q_mask;
 		uint32_t denom_rg = (ct_wght_p[0] - ct_wght_p[1]) << q_mask;
 		if (denom_bg)
-			var_a4 = awb_div(fp, s2_2, denom_bg);
+			inv_bg = awb_div(q_shift, s2_2, denom_bg);
 		if (denom_rg)
-			var_a0 = awb_div(fp, s2_2, denom_rg);
+			inv_rg = awb_div(q_shift, s2_2, denom_rg);
 	}
 
 	/* Copy light-source reference points (subtract 1 from each) */
@@ -18518,7 +18518,7 @@ static void Tiziano_Awb_Ct_Detect(
 				/* OEM breaks the inner loop on max_pix==0 */
 				break;
 			}
-			zone_pix_wgh[idx] = awb_div(fp,
+			zone_pix_wgh[idx] = awb_div(q_shift,
 				zone_pix[idx] << q_mask,
 				max_pix << q_mask);
 		}
@@ -18659,8 +18659,8 @@ find_bg_idx:
 					if (inv_ct_val)
 						inv_ct_val = 1000000u / inv_ct_val;
 					*wght_p = func_zone_ct_weight(inv_ct_val,
-						ct_wght_p, ct_scale, fp,
-						mesh_val, var_a4, var_a0);
+						ct_wght_p, ct_scale, q_shift,
+						mesh_val, inv_bg, inv_rg);
 				} else {
 					*wght_p = mesh_val;
 				}
@@ -18670,7 +18670,7 @@ find_bg_idx:
 				uint32_t row_last = rgbg_weight_mesh[mesh_off - 1]; /* last element of prev row */
 				uint32_t row_last_next = rgbg_weight_mesh[mesh_off - 1 + 15]; /* next row last */
 
-				mesh_val = ISPAWBInterpolation1(fp,
+				mesh_val = ISPAWBInterpolation1(q_shift,
 					zone_bg_val,
 					bg_pos[bg_idx - 1], bg_pos[bg_idx],
 					row_last, row_last_next);
@@ -18678,7 +18678,7 @@ find_bg_idx:
 				if (ct_enable == 1) {
 					uint32_t ct_w_last = ct_mesh[mesh_off - 1];
 					uint32_t ct_w_last_next = ct_mesh[mesh_off - 1 + 15];
-					uint32_t ct_interp = ISPAWBInterpolation1(fp,
+					uint32_t ct_interp = ISPAWBInterpolation1(q_shift,
 						zone_bg_val,
 						bg_pos[bg_idx - 1], bg_pos[bg_idx],
 						ct_w_last, ct_w_last_next);
@@ -18686,8 +18686,8 @@ find_bg_idx:
 					if (inv_ct_val)
 						inv_ct_val = 1000000u / inv_ct_val;
 					*wght_p = func_zone_ct_weight(inv_ct_val,
-						ct_wght_p, ct_scale, fp,
-						mesh_val, var_a4, var_a0);
+						ct_wght_p, ct_scale, q_shift,
+						mesh_val, inv_bg, inv_rg);
 				} else {
 					*wght_p = mesh_val;
 				}
@@ -18697,7 +18697,7 @@ find_bg_idx:
 				uint32_t col_rg = rgbg_weight_mesh[14 * 15 + mesh_off - 1];
 				uint32_t col_rg_next = rgbg_weight_mesh[14 * 15 + mesh_off];
 
-				mesh_val = ISPAWBInterpolation1(fp,
+				mesh_val = ISPAWBInterpolation1(q_shift,
 					zone_rg_val,
 					rg_pos[rg_idx - 1], rg_pos[rg_idx],
 					col_rg, col_rg_next);
@@ -18705,7 +18705,7 @@ find_bg_idx:
 				if (ct_enable == 1) {
 					uint32_t ct_col = ct_mesh[14 * 15 + mesh_off - 1];
 					uint32_t ct_col_next = ct_mesh[14 * 15 + mesh_off];
-					uint32_t ct_interp = ISPAWBInterpolation1(fp,
+					uint32_t ct_interp = ISPAWBInterpolation1(q_shift,
 						zone_rg_val,
 						rg_pos[rg_idx - 1], rg_pos[rg_idx],
 						ct_col, ct_col_next);
@@ -18713,8 +18713,8 @@ find_bg_idx:
 					if (inv_ct_val)
 						inv_ct_val = 1000000u / inv_ct_val;
 					*wght_p = func_zone_ct_weight(inv_ct_val,
-						ct_wght_p, ct_scale, fp,
-						mesh_val, var_a4, var_a0);
+						ct_wght_p, ct_scale, q_shift,
+						mesh_val, inv_bg, inv_rg);
 				} else {
 					*wght_p = mesh_val;
 				}
@@ -18723,17 +18723,17 @@ find_bg_idx:
 				uint32_t mesh_off = (bg_idx - 1) * 15 + (rg_idx - 1);
 				uint32_t row0_val, row1_val;
 
-				row0_val = ISPAWBInterpolation1(fp,
+				row0_val = ISPAWBInterpolation1(q_shift,
 					zone_rg_val,
 					rg_pos[rg_idx - 1], rg_pos[rg_idx],
 					rgbg_weight_mesh[mesh_off], rgbg_weight_mesh[mesh_off + 1]);
 
-				row1_val = ISPAWBInterpolation1(fp,
+				row1_val = ISPAWBInterpolation1(q_shift,
 					zone_rg_val,
 					rg_pos[rg_idx - 1], rg_pos[rg_idx],
 					rgbg_weight_mesh[mesh_off + 15], rgbg_weight_mesh[mesh_off + 16]);
 
-				mesh_val = ISPAWBInterpolation2(fp,
+				mesh_val = ISPAWBInterpolation2(q_shift,
 					zone_bg_val,
 					bg_pos[bg_idx - 1], bg_pos[bg_idx],
 					row0_val, row1_val);
@@ -18741,17 +18741,17 @@ find_bg_idx:
 				*wght_p = mesh_val;
 
 				if (ct_enable == 1) {
-					uint32_t ct_r0 = ISPAWBInterpolation1(fp,
+					uint32_t ct_r0 = ISPAWBInterpolation1(q_shift,
 						zone_rg_val,
 						rg_pos[rg_idx - 1], rg_pos[rg_idx],
 						ct_mesh[mesh_off],
 						ct_mesh[mesh_off + 1]);
-					uint32_t ct_r1 = ISPAWBInterpolation1(fp,
+					uint32_t ct_r1 = ISPAWBInterpolation1(q_shift,
 						zone_rg_val,
 						rg_pos[rg_idx - 1], rg_pos[rg_idx],
 						ct_mesh[mesh_off + 15],
 						ct_mesh[mesh_off + 16]);
-					uint32_t ct_interp = ISPAWBInterpolation2(fp,
+					uint32_t ct_interp = ISPAWBInterpolation2(q_shift,
 						zone_bg_val,
 						bg_pos[bg_idx - 1], bg_pos[bg_idx],
 						ct_r0, ct_r1);
@@ -18759,8 +18759,8 @@ find_bg_idx:
 					if (inv_ct_val)
 						inv_ct_val = 1000000u / inv_ct_val;
 					*wght_p = func_zone_ct_weight(inv_ct_val,
-						ct_wght_p, ct_scale, fp,
-						mesh_val, var_a4, var_a0);
+						ct_wght_p, ct_scale, q_shift,
+						mesh_val, inv_bg, inv_rg);
 				}
 			}
 		}
@@ -18768,10 +18768,10 @@ find_bg_idx:
 
 	/* --- Phase 5: Compute distance-based proximity weights in rg/bg space --- */
 	{
-		uint32_t t1 = 0;
-		for (t1 = 0; t1 < n_lights; t1++) {
-			uint32_t ls_rg_ref = ls_ref[t1 * 2];
-			uint32_t ls_bg_ref = ls_ref[t1 * 2 + 1];
+		uint32_t light_idx = 0;
+		for (light_idx = 0; light_idx < n_lights; light_idx++) {
+			uint32_t ls_rg_ref = ls_ref[light_idx * 2];
+			uint32_t ls_bg_ref = ls_ref[light_idx * 2 + 1];
 
 			for (r = 0; r < rows; r++) {
 				for (c = 0; c < cols; c++) {
@@ -19303,13 +19303,13 @@ find_bg_idx:
 						 * rgbg_wght, zone_pix_wgh, and arg13 (_awb_wght) in
 						 * a1/a2/a3.  Some older T31 binaries expose a three-
 						 * argument alias here, so follow the active VDB2 ABI. */
-						uint32_t w = awb_mul3(fp,
+						uint32_t w = awb_mul3(q_shift,
 							rgbg_wght[idx],
 							zone_pix_wgh[idx],
 							awb_wght[idx] << q_mask);
-						sum_rg_w += (uint64_t)awb_mul(fp,
+						sum_rg_w += (uint64_t)awb_mul(q_shift,
 							zone_rg[idx], w);
-						sum_bg_w += (uint64_t)awb_mul(fp,
+						sum_bg_w += (uint64_t)awb_mul(q_shift,
 							zone_rg[v0_28 + idx], w);
 						sum_w += w;
 					}
@@ -19320,11 +19320,11 @@ find_bg_idx:
 				goto fail_output;
 
 			/* fix_point_div_64 for rg: sum_rg_w / sum_w */
-			i_18 = fix_point_div_64(fp, 0,
+			i_18 = fix_point_div_64(q_shift, 0,
 				(uint32_t)sum_rg_w, (uint32_t)(sum_rg_w >> 32),
 				(uint32_t)sum_w, (uint32_t)(sum_w >> 32));
 
-			i_17 = fix_point_div_64(fp, 0,
+			i_17 = fix_point_div_64(q_shift, 0,
 				(uint32_t)sum_bg_w, (uint32_t)(sum_bg_w >> 32),
 				(uint32_t)sum_w, (uint32_t)(sum_w >> 32));
 
@@ -19359,8 +19359,8 @@ find_bg_idx:
 						d_bg = (i_17 >= zbg) ?
 							(i_17 - zbg) : (zbg - i_17);
 
-						dist = awb_mul(fp, d_rg, d_rg)
-						     + awb_mul(fp, d_bg, d_bg);
+						dist = awb_mul(q_shift, d_rg, d_rg)
+						     + awb_mul(q_shift, d_bg, d_bg);
 
 						rgbg_dis[zone_idx] = dist;
 
@@ -19374,8 +19374,8 @@ find_bg_idx:
 						if (awb_wght[zone_idx] == 0)
 							continue;
 
-						dist_sum_w += awb_mul(fp,
-							awb_mul3(fp, dist,
+						dist_sum_w += awb_mul(q_shift,
+							awb_mul3(q_shift, dist,
 								rgbg_wght[zone_idx],
 								zone_pix_wgh[zone_idx]),
 							awb_wght[zone_idx] << q_mask);
@@ -19383,7 +19383,7 @@ find_bg_idx:
 				}
 
 				{
-					uint32_t norm_dist = awb_div(fp, dist_sum_w, (uint32_t)sum_w);
+					uint32_t norm_dist = awb_div(q_shift, dist_sum_w, (uint32_t)sum_w);
 
 					if (norm_dist != 0) {
 						/* Compute distance-weighted rgbg_d_wght */
@@ -19399,7 +19399,7 @@ find_bg_idx:
 									uint32_t dw;
 									uint32_t w_combined;
 
-									rel_dist = awb_div(fp,
+									rel_dist = awb_div(q_shift,
 										rgbg_dis[idx],
 										norm_dist);
 
@@ -19409,10 +19409,10 @@ find_bg_idx:
 									} else if (rel_dist >= dis_lo) {
 										uint32_t w_base = rgbg_wght[idx];
 										rgbg_d_wght[idx] =
-											awb_mul(fp,
+											awb_mul(q_shift,
 												w_base,
 												(1u << q_mask) -
-												awb_div(fp,
+												awb_div(q_shift,
 													rel_dist - dis_lo,
 													dis_hi - dis_lo));
 									} else {
@@ -19421,16 +19421,16 @@ find_bg_idx:
 
 									/* VDB2 OEM 0x1bfd8: retain all three zone
 									 * confidence terms in the refined average. */
-									dw = awb_mul3(fp,
+									dw = awb_mul3(q_shift,
 										rgbg_d_wght[idx],
 										zone_pix_wgh[idx],
 										awb_wght[idx] << q_mask);
 
-									w_combined = awb_mul(fp,
+									w_combined = awb_mul(q_shift,
 										zone_rg[idx], dw);
 									dw_sum_rg += w_combined;
 
-									w_combined = awb_mul(fp,
+									w_combined = awb_mul(q_shift,
 										zone_rg[v0_28 + idx], dw);
 									dw_sum_bg += w_combined;
 
@@ -19440,10 +19440,10 @@ find_bg_idx:
 						}
 
 						if (dw_sum_w != 0) {
-							i_18 = fix_point_div_64(fp, 0,
+							i_18 = fix_point_div_64(q_shift, 0,
 								(uint32_t)dw_sum_rg, (uint32_t)(dw_sum_rg >> 32),
 								(uint32_t)dw_sum_w, (uint32_t)(dw_sum_w >> 32));
-							i_17 = fix_point_div_64(fp, 0,
+							i_17 = fix_point_div_64(q_shift, 0,
 								(uint32_t)dw_sum_bg, (uint32_t)(dw_sum_bg >> 32),
 								(uint32_t)dw_sum_w, (uint32_t)(dw_sum_w >> 32));
 						}
@@ -19521,29 +19521,29 @@ find_bg_idx:
 				} else if (rg_bi == 15) {
 					/* rg at max — interpolate along bg axis in last column */
 					uint32_t off = bg_bi * 15;
-					uint32_t v0 = ct_mesh[off - 1];
-					uint32_t v1 = ct_mesh[off - 1 + 15];
-					interp_val = ISPAWBInterpolation1(fp,
+					uint32_t mesh_a = ct_mesh[off - 1];
+					uint32_t mesh_b = ct_mesh[off - 1 + 15];
+					interp_val = ISPAWBInterpolation1(q_shift,
 						final_bg, bg_pos[bg_bi - 1], bg_pos[bg_bi],
-						v0, v1);
+						mesh_a, mesh_b);
 				} else if (bg_bi == 15) {
 					/* bg at max — interpolate along rg axis in last row */
 					uint32_t off = 14 * 15 + rg_bi;
-					uint32_t v0 = ct_mesh[off - 1];
-					uint32_t v1 = ct_mesh[off];
-					interp_val = ISPAWBInterpolation1(fp,
+					uint32_t mesh_a = ct_mesh[off - 1];
+					uint32_t mesh_b = ct_mesh[off];
+					interp_val = ISPAWBInterpolation1(q_shift,
 						final_rg, rg_pos[rg_bi - 1], rg_pos[rg_bi],
-						v0, v1);
+						mesh_a, mesh_b);
 				} else {
 					/* Normal bilinear interpolation */
 					uint32_t off = (bg_bi - 1) * 15 + (rg_bi - 1);
-					uint32_t r0 = ISPAWBInterpolation1(fp,
+					uint32_t r0 = ISPAWBInterpolation1(q_shift,
 						final_rg, rg_pos[rg_bi - 1], rg_pos[rg_bi],
 						ct_mesh[off], ct_mesh[off + 1]);
-					uint32_t r1 = ISPAWBInterpolation1(fp,
+					uint32_t r1 = ISPAWBInterpolation1(q_shift,
 						final_rg, rg_pos[rg_bi - 1], rg_pos[rg_bi],
 						ct_mesh[off + 15], ct_mesh[off + 16]);
-					interp_val = ISPAWBInterpolation2(fp,
+					interp_val = ISPAWBInterpolation2(q_shift,
 						final_bg, bg_pos[bg_bi - 1], bg_pos[bg_bi],
 						r0, r1);
 				}
@@ -19551,7 +19551,7 @@ find_bg_idx:
 				/* Convert to CT: 1000000 / (interp >> q) */
 				if (interp_val != 0) {
 					ct_val = (rounding +
-						awb_div(fp,
+						awb_div(q_shift,
 							0xf4240u << q_mask,
 							interp_val)) >> q_mask;
 				} else {
