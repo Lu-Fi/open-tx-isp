@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-11-29: cross-SoC de-lift transfer: 34 functions taken over from already-readable SoCs (openimp #539)
+- Functions whose compiled machine code is identical (same opcodes, registers, immediates, relocation symbols) on two SoCs were fingerprinted; where one SoC already had the readable body, it was copied into the other unit (T10 -> T30: 31 functions, T41 -> T40: 1, T30 -> T40: 1, T23 -> T21: 1). Only names that differ (enum constants, prototypes) were adapted; `#line` keeps `__LINE__` constants unchanged.
+- Each transfer accepted only when the receiver unit's per-function check is all-SAME (T21 631, T30 840, T40 1676 SAME). No behaviour change.
+
 ## 2026-11-29: T33 TMO register list sized like the vendor (openimp #1035)
 - T41, T23: `tisp_code_tuning_open/_release` reuse the tuning buffer, count openers, free at the last release and clear the pointer (vendor T41/T23 left it dangling: double free with two openers; T33 vendor form plus the count; beyond vendor, user OK 2026-11-29; openimp #1041). Host test `tx_isp_tuning_buf_test`; T41 .34 runtime ko swap: 50 rounds of two overlapping /dev/isp-m0 openers, 0 oops, 200/200 snapshots.
 - T41 RAW inject: on kernel >= 5.0 the buffer is freed with the same DMA device it was allocated from (was NULL, likely oops in dma_free_attrs on k7; openimp #1040, found in the 2026-11-29 merge review)
