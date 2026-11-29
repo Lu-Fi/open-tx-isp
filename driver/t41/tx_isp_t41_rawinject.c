@@ -44,8 +44,16 @@ extern const void *t41_proc_ops(const struct file_operations *f);	/* the IVDC pl
 
 static dma_addr_t rj_dma;	/* set when the buffer came from dma_alloc_coherent */
 static void *rj_dma_virt;
-static uint32_t rj_prealloc = 10 << 20;	/* at load time, before memory fragments */
-module_param_named(t41_rawinject_mb, rj_prealloc, uint, 0444);
+/*
+ * openimp #1011: no buffer at load by default (the vendor tx-isp-t41 has no
+ * RAW inject at all; a failed 10 MiB order-12 attempt put a page allocation
+ * call trace into every T41 4.4 boot log).  t41_rawinject_mb=N (MiB)
+ * reserves the buffer at load, before memory fragments; otherwise
+ * "alloc <bytes>" on /proc/t41_rawinject allocates it on first use.
+ */
+static uint32_t rj_prealloc_mb;
+module_param_named(t41_rawinject_mb, rj_prealloc_mb, uint, 0444);
+MODULE_PARM_DESC(t41_rawinject_mb, "RAW inject: MiB of DMA buffer to reserve at load (debug), default 0 = allocate on 'alloc'");
 
 static uint32_t rj_paddr;
 static uint32_t rj_size;
@@ -67,10 +75,10 @@ static int rj_alloc(uint32_t bytes)
 	 */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
 	rj_dma_virt = dma_alloc_coherent(t41_rawinject_dma_dev(), bytes, &rj_dma,
-					 GFP_KERNEL);
+					 GFP_KERNEL | __GFP_NOWARN);
 #else
 	/* 4.4: NULL works and gets the 10 MiB; the IVDC device does not */
-	rj_dma_virt = dma_alloc_coherent(NULL, bytes, &rj_dma, GFP_KERNEL);
+	rj_dma_virt = dma_alloc_coherent(NULL, bytes, &rj_dma, GFP_KERNEL | __GFP_NOWARN);
 #endif
 	if (rj_dma_virt) {
 		rj_paddr = (uint32_t)rj_dma;
@@ -328,8 +336,8 @@ static struct proc_dir_entry *rj_ctl_pde, *rj_buf_pde;
 
 int t41_rawinject_init(void)
 {
-	if (rj_prealloc)
-		rj_alloc(rj_prealloc);
+	if (rj_prealloc_mb && rj_prealloc_mb <= 64)
+		rj_alloc(rj_prealloc_mb << 20);
 	/* 5.6+ wants proc_ops (tx_isp_t41_procops.c) */
 	rj_ctl_pde = proc_create("t41_rawinject", 0644, NULL, t41_proc_ops(&rj_ctl_fops));
 	rj_buf_pde = proc_create("t41_rawbuf", 0644, NULL, t41_proc_ops(&rj_buf_fops));

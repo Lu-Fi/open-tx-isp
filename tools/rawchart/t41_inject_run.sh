@@ -16,7 +16,7 @@ $SSH 'mkdir -p /tmp/rj; cat > /tmp/rj/tx-isp-t41.ko' < $KO || { log "upload ko f
 ISPP=$($SSH 'sed -n "s/^tx_isp_t41 *//p" /etc/modules.d/20-isp')
 SENS=$($SSH 'sed -n "s/^\(sensor_[a-z0-9_]*\).*/\1/p" /etc/modules.d/30-sensor')
 log "isp params=[$ISPP] sensor=$SENS"
-$SSH "/etc/init.d/S95timps stop >/dev/null 2>&1; sleep 2; dmesg -c >/dev/null; rmmod $SENS; rmmod tx_isp_t41 || echo FAIL-rmmod; sleep 1; insmod /tmp/rj/tx-isp-t41.ko $ISPP || echo FAIL-insmod; modprobe $SENS || echo FAIL-sensor; ls -la /proc/t41_rawinject /proc/t41_rawbuf; /etc/init.d/S95timps start >/dev/null 2>&1; sleep 12; pidof timpsd" 2>&1 | tee -a $OUT/run.log
+$SSH "/etc/init.d/S95timps stop >/dev/null 2>&1; sleep 2; dmesg -c >/dev/null; rmmod $SENS; rmmod tx_isp_t41 || echo FAIL-rmmod; sleep 1; insmod /tmp/rj/tx-isp-t41.ko $ISPP t41_rawinject_mb=10 || echo FAIL-insmod; modprobe $SENS || echo FAIL-sensor; ls -la /proc/t41_rawinject /proc/t41_rawbuf; /etc/init.d/S95timps start >/dev/null 2>&1; sleep 12; pidof timpsd" 2>&1 | tee -a $OUT/run.log
 $SSH true || { log "camera not reachable after reload - STOP"; exit 4; }
 snap 00-baseline
 log "alloc"; $SSH "echo alloc $(stat -c %s $CHART) > /proc/t41_rawinject; cat /proc/t41_rawinject" | tee -a $OUT/run.log
