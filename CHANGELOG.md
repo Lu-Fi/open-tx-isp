@@ -5,6 +5,7 @@ Newest first, grouped by date. Everything listed was device-tested on the SoC na
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
 ## 2026-11-29: T33 TMO register list sized like the vendor (openimp #1035)
+- T41 RAW inject: on kernel >= 5.0 the buffer is freed with the same DMA device it was allocated from (was NULL, likely oops in dma_free_attrs on k7; openimp #1040, found in the 2026-11-29 merge review)
 - Fixed: `tisp_rcfg_tmo_reg_init` writes word 1700 (0x8000c898); the vendor's `tisp_tmo_init` sets `tisp_t33_tmo_rcfg_reg_num` = 1701 before the list is registered (SDK 2.1.0 PRJ008 0xf87a8, 0xf5f40), our list was one 4 KiB page, so the word landed 0xa90 bytes into the next physical page (module text on T33L: oops `t33_awbc_attach+0xeb0`, code word `8000c898`, at a later stream-on). Present since 2026-11-14; the #926/#927 builds only moved the page layout.
 - The TMO list now gets 1701 words (two pages), freed with the same order; the reg_init check buffer `t33_rinit_e` holds 1701 words too.
 - New host guard `tests/tx_isp_t33_rinit_bounds_test`: every T33 reg_init stays inside its list buffer.

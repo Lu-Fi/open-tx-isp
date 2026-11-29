@@ -107,7 +107,12 @@ static int rj_alloc(uint32_t bytes)
 static void rj_free(void)
 {
 	if (rj_dma_virt) {
+		/* free with the same device the buffer came from (rj_alloc) */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0)
+		dma_free_coherent(t41_rawinject_dma_dev(), rj_size, rj_dma_virt, rj_dma);
+#else
 		dma_free_coherent(NULL, rj_size, rj_dma_virt, rj_dma);
+#endif
 		rj_dma_virt = NULL;
 	} else if (rj_virt) {
 		iounmap(rj_virt);
