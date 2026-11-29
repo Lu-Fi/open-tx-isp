@@ -13,6 +13,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T40 `tisp_wdr_interplate`: rewritten as the vendor arithmetic (the lifted body scaled the subtractions through `int32_t *` temporaries and divided by dx>>1) and `x1 == x0` returns y0 instead of a division by zero (#1043; T41's lifted body is a `return 0` stub with no division: unchanged).
 - T40 `defog_count_weight35abc`: a failed allocation among the 13 `private_kmalloc` results frees the others and returns -1 instead of `memset(NULL)` (#1044; T41's live defog runs in the guarded translation runtime: unchanged).
 - T23 `tisp_msca_init`: a failed allocation of the three 56-byte blocks frees the earlier ones and returns -ENOMEM (#1045; T23 curve calc and T41 init / curve calc were already guarded).
+- Binary oracle `tests/t40_wdr_interplate_oracle.sh` (T40_OEM_KO + T40_CC, else SKIP): the vendor `tisp_wdr_interplate` instructions vs the open function in Unicorn, 19404 inputs with x1 != x0 identical, 2208 with x1 == x0 give y0, 10 mutants detected (#1043).
 - Host test `tests/check_crosssdk_x1x4.sh --mutate` runs the real function text with a fault-injecting shim (division by zero, NULL allocation, NULL class); every guard mutant is killed. Per-SoC check: only the guarded functions differ. Device: no-regression run on the T41 and T40 test cameras (the guards cannot be triggered there).
 
 ## 2026-11-29: cross-SoC de-lift transfer: 31 functions taken over from already-readable SoCs (openimp #539)
