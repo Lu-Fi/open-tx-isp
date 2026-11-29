@@ -35135,11 +35135,12 @@ static int data_b2f04(uint32_t param, int flag)
         /* Publish the completed IT/AG attribute tuple atomically with the
          * worker's consume operation.  A plain store paired with the old
          * unconditional worker clear could lose a request during sensor I2C. */
-        xchg(&ourISPdev->sensor_update_pending, 1);
-        {
-            extern struct work_struct sensor_expo_work;
-            schedule_work(&sensor_expo_work);
-        }
+        /* openimp #1002: stock sensor_set_integration_time / _analog_gain
+         * (0x1d00c / 0x1d090) only latch; the core IRQ (thread wake-up on
+         * bit 13/27/29, or frame start bit 12 with expo_fs) sends it.  The
+         * latch queues sensor_expo_work from the ISR (or at once when no
+         * frame interrupt came between two AE runs). */
+        tx_isp_t31_expo_latch();
         return 0;
     }
 

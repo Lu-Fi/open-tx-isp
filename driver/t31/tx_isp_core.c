@@ -1611,6 +1611,15 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
     if (ispcore_bypass_enabled(isp_dev))
         return IRQ_HANDLED;
 
+    /* openimp #1002: send the exposure the last AE run latched, at the
+     * stock point (vendor 0x79cc0: bit 12 -> ispcore_irq_fs_work for a
+     * sensor with expo_fs; else isp_irq_handle wakes ispcore_irq_thread_
+     * handle when the bit 13 / 27 / 29 callbacks return 2). */
+    if (interrupt_status)
+        tx_isp_t31_expo_irq(interrupt_status,
+                            isp_dev->sensor &&
+                            isp_dev->sensor->attr.expo_fs == 1);
+
     /* Binary Ninja: Frame sync interrupt processing */
     if (interrupt_status & 0x1000) {
         /* Queue frame-sync work on CPU 0 (private_schedule_work). Its only

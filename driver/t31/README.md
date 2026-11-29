@@ -124,6 +124,11 @@ SC2336 camera through the stock Ingenic userspace and the application:
   (`0x7814=0x00f01100`)
 - duplicate sensor exposure tuples are suppressed after the first successful
   write, avoiding redundant 25 Hz SC2336 timing-register transactions
+- the AE exposure reaches the sensor at the stock time (openimp #1002): the
+  AE path latches it like stock `sensor_set_integration_time` /
+  `_analog_gain`, and the core ISR sends it on status bit 13 / 27 / 29 (the
+  stock IRQ-thread wake-up) or bit 12 for a sensor with `expo_fs`; counters
+  `t31_ae_fs_counts`, A/B switch `t31_ae_fs_expo` (0 = old immediate write)
 - the main frame source uses two VBM buffers and rotates QUEUED/ACTIVE/DONE
   ownership before waking DQBUF; userspace receives only DMA-complete frames
   while both RTSP streams retain the configured 25 fps

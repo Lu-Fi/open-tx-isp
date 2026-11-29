@@ -260,6 +260,109 @@ static void sensor_expo_work_func(struct work_struct *work)
     }
 }
 
+/*
+ * openimp #1002: the sensor gets the exposure of an AE run at the stock time.
+ * Stock sensor_set_integration_time / _analog_gain (vendor tx-isp-t31.ko
+ * .text 0x1d00c / 0x1d090) only latch the value in the ispcore object
+ * (+0x198 / +0x180 flag, +0x1b0 flag + 0x1b4 packed word); it reaches the
+ * sensor (0x2000005 / 0x2000007 / 0x2000016) from
+ *  - sensor attr expo_fs (+0xf0) == 1: ispcore_irq_fs_work (0x76b08), the
+ *    work the frame-start interrupt (status bit 12) schedules
+ *    (ispcore_interrupt_service_routine 0x79cc0);
+ *  - expo_fs == 0: ispcore_irq_thread_handle (0x77030), the threaded core
+ *    IRQ handler; isp_irq_handle (0x1a570) wakes it when an irq_func_cb
+ *    returns 2: ip_done_interrupt_static (bit 13, 0x253bc),
+ *    ae0_interrupt_hist (bit 27, 0x5fc40, which also queues the AE run
+ *    itself, so its own exposure goes out at the next wake-up) and
+ *    ae1_interrupt_hist (bit 29, 0x5f800); the static AE/AWB/ADR/defog/AF
+ *    callbacks return 1.
+ * The stock AE models the sensor apply delays of the attribute on that
+ * timing.  The AE path (data_b2f04) used to queue the write at once, one
+ * frame earlier (same finding as T23 #988).  Now data_b2f04 latches
+ * (tx_isp_t31_expo_latch) and the core ISR sends it (tx_isp_t31_expo_irq).
+ * Fallback: no wake-up between two AE runs (no frame interrupt) -> write at
+ * once.  Counters (t31_ae_fs_counts): wake-ups with an exposure pending,
+ * fallback writes, flushes at the last close.
+ */
+static DEFINE_SPINLOCK(t31_expo_fs_lock);
+static bool t31_expo_fs_pending;
+static unsigned int t31_expo_fs_seen, t31_expo_fs_seen_latch;
+static unsigned int t31_ae_fs_counts[3];
+module_param_array_named(t31_ae_fs_counts, t31_ae_fs_counts, uint, NULL, 0444);
+MODULE_PARM_DESC(t31_ae_fs_counts,
+                 "AE exposure at the stock time: wake-ups with a pending exposure, fallback writes, last-close flushes");
+/* 1 (default): stock timing; 0: write at once from the AE (old behaviour,
+ * for A/B only) */
+static bool t31_ae_fs_expo = true;
+module_param_named(t31_ae_fs_expo, t31_ae_fs_expo, bool, 0644);
+MODULE_PARM_DESC(t31_ae_fs_expo,
+                 "1 = AE exposure reaches the sensor at the stock time (frame IRQ), 0 = at once (A/B)");
+
+static void t31_expo_queue(void)
+{
+    xchg(&ourISPdev->sensor_update_pending, 1);
+    schedule_work(&sensor_expo_work);
+}
+
+/* AE (data_b2f04): latch the exposure for the next wake-up (stock sensor_set_*) */
+void tx_isp_t31_expo_latch(void)
+{
+    unsigned long flags;
+    bool now;
+
+    if (!ourISPdev)
+        return;
+    if (!READ_ONCE(t31_ae_fs_expo)) {
+        t31_expo_queue();
+        return;
+    }
+    spin_lock_irqsave(&t31_expo_fs_lock, flags);
+    /* still pending and no wake-up since the last latch: none comes */
+    now = t31_expo_fs_pending &&
+          t31_expo_fs_seen == t31_expo_fs_seen_latch;
+    t31_expo_fs_seen_latch = t31_expo_fs_seen;
+    t31_expo_fs_pending = !now;
+    spin_unlock_irqrestore(&t31_expo_fs_lock, flags);
+    if (now) {
+        t31_ae_fs_counts[1]++;
+        t31_expo_queue();
+    }
+}
+
+/* core ISR: stock fs_work (expo_fs 1, bit 12) / IRQ thread wake-up (expo_fs 0,
+ * bits 13 / 27 / 29) */
+void tx_isp_t31_expo_irq(u32 status, bool expo_fs)
+{
+    if (!(status & (expo_fs ? BIT(12) : BIT(13) | BIT(27) | BIT(29))))
+        return;
+    spin_lock(&t31_expo_fs_lock);
+    t31_expo_fs_seen++;
+    if (t31_expo_fs_pending && ourISPdev) {
+        t31_expo_fs_pending = false;
+        t31_ae_fs_counts[0]++;
+        t31_expo_queue();
+    }
+    spin_unlock(&t31_expo_fs_lock);
+}
+
+/* last close: send a latched exposure before the sensor stops, as the
+ * immediate write did; returns true when one was pending */
+static bool tx_isp_t31_expo_flush(void)
+{
+    unsigned long flags;
+    bool go;
+
+    spin_lock_irqsave(&t31_expo_fs_lock, flags);
+    go = t31_expo_fs_pending;
+    t31_expo_fs_pending = false;
+    spin_unlock_irqrestore(&t31_expo_fs_lock, flags);
+    if (go && ourISPdev) {
+        t31_ae_fs_counts[2]++;
+        t31_expo_queue();
+    }
+    return go;
+}
+
 static int tx_isp_sensor_has_usable_attachment(struct tx_isp_sensor *sensor)
 {
     u32 width;
@@ -5824,6 +5927,7 @@ static void tx_isp_last_close_teardown(struct tx_isp_dev *isp)
          * streams, as they would before a clean DISABLE_SENSOR. */
         if (isp->fw_thread && tisp_event_drain(500))
             pr_warn("last close: ISP events still queued after 500 ms\n");
+        tx_isp_t31_expo_flush();   /* #1002: a latched AE exposure */
         flush_work(&sensor_expo_work);
 
         pr_info("last close: DISABLE_SENSOR\n");
