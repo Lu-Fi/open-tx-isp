@@ -698,17 +698,17 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 	int32_t v0_4;     /* arg16[0] — mean Y mode */
 	int32_t v1_1;     /* arg16[0xa] — kneepoint gap[0] */
 	int32_t v0_5;     /* arg16[1] — contrast mode */
-	int32_t var_128;  /* arg16[2] — mean_y / contrast param */
+	int32_t ymean_p;  /* arg16[2] — mean_y / contrast param */
 	int32_t v1_2;     /* arg16[0xb] — kneepoint gap[1] */
-	int32_t var_11c;  /* arg16[3] — sigma_bright initial */
+	int32_t sigma_cur;  /* arg16[3] — sigma_bright initial */
 	int32_t v0_8;     /* arg16[4] — sigma param */
 	int32_t v1_3;     /* arg16[0xc] — kneepoint gap[2] */
 	int32_t v0_9;     /* arg16[7] — light level ($v0_9, used in Path A second search) */
 	int32_t v1_4;     /* arg16[0xd] — kneepoint gap[3] */
-	int32_t s1;       /* arg16[6] — current light level for Path A first search */
+	int32_t light_level;       /* arg16[6] — current light level for Path A first search */
 	int32_t v0_10;    /* arg16[8] — block size W */
 	int32_t a1_val;   /* arg16[9] — block size H */
-	int32_t t2;       /* arg16[0xe] — accumulate mode flag */
+	int32_t accum_mode;       /* arg16[0xe] — accumulate mode flag */
 	int32_t v1_5;     /* arg15[0x12] — clamp control flag */
 	int32_t v1_6, v1_7; /* arg15[0x13], arg15[0x14] — clamp limits */
 	int32_t v1_8, v1_9; /* arg15[0x15], arg15[0x16] — sigma clamp limits */
@@ -716,7 +716,7 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 	int32_t v1_12;    /* arg15[0x19] — slope limiting enable */
 	int32_t v1_13;    /* arg15[0x1c] — spatial weight scale */
 	int32_t s6_1;     /* arg15[0xe] — path select (!=1=direct, 1=subsection path) */
-	int32_t t0;       /* arg15[0x1a] — blend mode for subsection */
+	int32_t blend_sel;       /* arg15[0x1a] — blend mode for subsection */
 
 	/* arg14 fields */
 	int32_t a0_13, a0_14, a0_15, a0_16, a0_17;
@@ -728,23 +728,23 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 	int32_t slope_limits[11];
 
 	/* Light level thresholds (8 entries) */
-	int32_t var_148[8] = { 0, 0x1e, 0x28, 0x32, 0x3c, 0x46, 0x50, 0x64 };
+	int32_t weight_thresh[8] = { 0, 0x1e, 0x28, 0x32, 0x3c, 0x46, 0x50, 0x64 };
 
-	/* var_16c: working curve, var_190: per-block curve, var_1d8: spatial curve */
-	int32_t var_16c[9], var_190[9], var_1d8[9];
+	/* x_knot: working curve, blk_curve_a: per-block curve, knee_interp: spatial curve */
+	int32_t x_knot[9], blk_curve_a[9], knee_interp[9];
 	int32_t min_curve11[11];
 	int32_t ctc_curve9[9];
 
 	/* 8 light levels x 9 kneepoints = 72 entries */
-	int32_t var_420[72];
+	int32_t knee_tab[72];
 
 	/* 9-entry monotonic curve for per-block processing */
-	int32_t var_1b4[9];
+	int32_t blk_curve_b[9];
 
 	int32_t v0_12;     /* total pixel count per block */
 	int32_t lo_2;      /* histogram sum / pixel count */
 	int32_t var_114_1; /* min block mean Y */
-	int32_t var_128_1, var_11c_1, var_124_2;
+	int32_t ymean_p_eff, sigma_cur_eff, var_124_2;
 
 	int i, j, k;
 	int result = 1;
@@ -756,17 +756,17 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 	v0_4   = arg16_s[0];    /* mean Y mode */
 	v1_1   = arg16_s[0xa];  /* kneepoint gap[0] */
 	v0_5   = arg16_s[1];    /* contrast mode */
-	var_128 = arg16_s[2];   /* mean Y / contrast value */
+	ymean_p = arg16_s[2];   /* mean Y / contrast value */
 	v1_2   = arg16_s[0xb];  /* kneepoint gap[1] */
-	var_11c = arg16_s[3];   /* sigma_bright */
+	sigma_cur = arg16_s[3];   /* sigma_bright */
 	v0_8   = arg16_s[4];    /* sigma param */
 	v1_3   = arg16_s[0xc];  /* kneepoint gap[2] */
 	v0_9   = arg16_s[7];    /* light level for per-block curve */
 	v1_4   = arg16_s[0xd];  /* kneepoint gap[3] */
-	s1     = arg16_s[6];    /* light level for global curve */
+	light_level     = arg16_s[6];    /* light level for global curve */
 	a1_val = arg16_s[9];    /* block H */
 	v0_10  = arg16_s[8];    /* block W */
-	t2     = arg16_s[0xe];  /* accumulate mode */
+	accum_mode     = arg16_s[0xe];  /* accumulate mode */
 
 	/* === Read arg15 parameters === */
 	for (i = 0; i < 11; i++)
@@ -782,7 +782,7 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 	v1_12  = arg15_s[0x19];
 	v1_13  = arg15_s[0x1c];
 	s6_1   = arg15_s[0xe];
-	t0     = arg15_s[0x1a];
+	blend_sel     = arg15_s[0x1a];
 
 	/* === Read arg14 parameters === */
 	a0_13  = arg14_s[0];
@@ -800,9 +800,9 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 	/* === Initialize 3 working copies of arg10 base LUT === */
 	for (i = 0; i < 9; i++) {
 		int32_t val = arg10_s[i];
-		var_16c[i] = val;
-		var_190[i] = val;
-		var_1d8[i] = val;
+		x_knot[i] = val;
+		blk_curve_a[i] = val;
+		knee_interp[i] = val;
 	}
 
 	/* === Compute pixel count per block === */
@@ -847,9 +847,9 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 	 *   Inner loop j=1..4: reads 5 values per iteration from arg9
 	 *   Each row produces 20 histogram entries in adr_block_hist_120 */
 	{
-		uint8_t *s7 = (uint8_t *)arg9 + 0x78;
+		uint8_t *arg9_blk = (uint8_t *)arg9 + 0x78;
 		for (i = 0; i < 6; i++) {
-			uint32_t *src = (uint32_t *)s7;
+			uint32_t *src = (uint32_t *)arg9_blk;
 			int32_t *dst = (int32_t *)&adr_block_hist_120[i * 20];
 
 			/* OEM HLIL:
@@ -869,7 +869,7 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 				dst[4] = src[4];
 				dst += 5;
 			}
-			s7 += 0x78;
+			arg9_blk += 0x78;
 		}
 	}
 
@@ -883,8 +883,8 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 		}
 	}
 
-	/* === Accumulate mode (t2 == 1): add corner/edge adjustments === */
-	if (t2 == 1) {
+	/* === Accumulate mode (accum_mode == 1): add corner/edge adjustments === */
+	if (accum_mode == 1) {
 		adr_block_y_24[0] += arg8_s[0] + arg8_s[1] + arg8_s[6];
 		adr_block_y_24[1] += arg8_s[2];
 		adr_block_y_24[2] += arg8_s[3];
@@ -926,65 +926,65 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 		arg15_s[0xd] = min_y * 0x3e8 + min_idx;
 	}
 
-	/* === Compute 8x9 kneepoint table (var_420) ===
+	/* === Compute 8x9 kneepoint table (knee_tab) ===
 	 * For each of 8 light levels, call subsection() to compute 9 kneepoints.
 	 * OEM: calls (&data_20000 - 0x428c) = subsection at 0x1bd74 */
 	for (i = 0; i < 8; i++) {
 		int32_t result[9];
-		subsection(result, var_148[i],
+		subsection(result, weight_thresh[i],
 			   (int16_t *)arg11, (int16_t *)arg12,
-			   (int32_t *)data_980b0, 8, 0xa, 0x10, t0);
+			   (int32_t *)data_980b0, 8, 0xa, 0x10, blend_sel);
 		for (j = 0; j < 9; j++)
-			var_420[i * 9 + j] = result[j];
+			knee_tab[i * 9 + j] = result[j];
 	}
 
 	/* === Main curve computation — two paths based on s6_1 === */
 	if (s6_1 != 1) {
 		/* ====== Path B (s6_1 != 1): Direct interpolation ======
-		 * Search var_148[0..7] for the bracket containing s1,
+		 * Search weight_thresh[0..7] for the bracket containing light_level,
 		 * then interpolate or copy the 9-entry curve. */
 		int found = 0;
 		int idx;
 		int32_t v0_172;
 
 		for (idx = 0; idx < 8; idx++) {
-			int32_t thresh = var_148[idx];
+			int32_t thresh = weight_thresh[idx];
 			int32_t base = idx * 9;
 
-			if (s1 == thresh) {
+			if (light_level == thresh) {
 				/* Exact match: copy directly */
 				for (k = 0; k < 9; k++)
-					var_16c[k] = var_420[base + k];
-				v0_172 = var_16c[0];
+					x_knot[k] = knee_tab[base + k];
+				v0_172 = x_knot[0];
 				found = 1;
 				break;
 			}
-			if (s1 < thresh) {
+			if (light_level < thresh) {
 				if (idx != 0) {
 					/* Interpolate between idx-1 and idx */
-					int32_t ev_lo = var_148[idx - 1];
+					int32_t ev_lo = weight_thresh[idx - 1];
 					int32_t ev_hi = thresh;
 					/* OEM EXACT: only entries 1..4 come from the light-level table
 					 * in the interpolated case. Entry 0 and entries 5..8 stay on the
 					 * arg10-derived base curve initialized at function entry. */
-					var_16c[1] = interpolate_adr_x8_y12(ev_lo, ev_hi,
-						var_420[(idx - 1) * 9 + 1],
-						var_420[base + 1], s1);
-					var_16c[2] = interpolate_adr_x8_y12(ev_lo, ev_hi,
-						var_420[(idx - 1) * 9 + 2],
-						var_420[base + 2], s1);
-					var_16c[3] = interpolate_adr_x8_y12(ev_lo, ev_hi,
-						var_420[(idx - 1) * 9 + 3],
-						var_420[base + 3], s1);
-					var_16c[4] = interpolate_adr_x8_y12(ev_lo, ev_hi,
-						var_420[(idx - 1) * 9 + 4],
-						var_420[base + 4], s1);
+					x_knot[1] = interpolate_adr_x8_y12(ev_lo, ev_hi,
+						knee_tab[(idx - 1) * 9 + 1],
+						knee_tab[base + 1], light_level);
+					x_knot[2] = interpolate_adr_x8_y12(ev_lo, ev_hi,
+						knee_tab[(idx - 1) * 9 + 2],
+						knee_tab[base + 2], light_level);
+					x_knot[3] = interpolate_adr_x8_y12(ev_lo, ev_hi,
+						knee_tab[(idx - 1) * 9 + 3],
+						knee_tab[base + 3], light_level);
+					x_knot[4] = interpolate_adr_x8_y12(ev_lo, ev_hi,
+						knee_tab[(idx - 1) * 9 + 4],
+						knee_tab[base + 4], light_level);
 				} else {
 					/* Below first level: use first entry */
 					for (k = 0; k < 9; k++)
-						var_16c[k] = var_420[k];
+						x_knot[k] = knee_tab[k];
 				}
-				v0_172 = var_16c[0];
+				v0_172 = x_knot[0];
 				found = 1;
 				break;
 			}
@@ -992,59 +992,59 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 		if (!found) {
 			/* Above all levels: use last entry (level 7) */
 			for (k = 0; k < 9; k++)
-				var_16c[k] = var_420[7 * 9 + k];
-			v0_172 = var_16c[0];
+				x_knot[k] = knee_tab[7 * 9 + k];
+			v0_172 = x_knot[0];
 		}
 
-		/* === Monotonicity enforcement on var_16c === */
+		/* === Monotonicity enforcement on x_knot === */
 		if (v0_172 <= 0)
-			var_16c[0] = 0;
+			x_knot[0] = 0;
 		{
-			int32_t prev = var_16c[0];
+			int32_t prev = x_knot[0];
 			for (k = 1; k < 9; k++) {
-				if (prev < var_16c[k]) {
-					prev = var_16c[k];
+				if (prev < x_knot[k]) {
+					prev = x_knot[k];
 				} else {
-					var_16c[k] = prev + 1;
-					prev = var_16c[k];
+					x_knot[k] = prev + 1;
+					prev = x_knot[k];
 				}
 			}
 		}
 
 		/* === Compute global output curve (arg4) === */
-		adr_compute_output_curve(var_16c, arg10_s, arg3_s, min_curve11);
+		adr_compute_output_curve(x_knot, arg10_s, arg3_s, min_curve11);
 		adr_store_min_curve11(min_curve11, arg4_s);
 
-		/* === Per-block curve: find bracket for v0_9 in var_148 ===
-		 * Then compute var_190 (9-entry curve for per-block weighting) */
+		/* === Per-block curve: find bracket for v0_9 in weight_thresh ===
+		 * Then compute blk_curve_a (9-entry curve for per-block weighting) */
 		{
 			int blk_found = 0;
 			int blk_idx = 0;
 
 			for (blk_idx = 0; blk_idx < 8; blk_idx++) {
-				int32_t thresh = var_148[blk_idx];
+				int32_t thresh = weight_thresh[blk_idx];
 
 				if (v0_9 == thresh) {
 					int32_t base = blk_idx * 9;
 					for (k = 0; k < 9; k++)
-						var_190[k] = var_420[base + k];
+						blk_curve_a[k] = knee_tab[base + k];
 					blk_found = 1;
 					break;
 				}
 				if (v0_9 < thresh) {
 					if (blk_idx != 0) {
 						int32_t base = blk_idx * 9;
-						int32_t ev_lo = var_148[blk_idx - 1];
+						int32_t ev_lo = weight_thresh[blk_idx - 1];
 						int32_t ev_hi = thresh;
 						int32_t seg_range = (ev_hi - ev_lo) << 0xa;
 						int32_t seg_pos = (v0_9 - ev_lo) << 0xa;
 
 						/* OEM EXACT: Only interpolate entries 1..4.
 						 * Entries 0 and 5-8 retain their arg10 init values
-						 * (set at the top of the function), NOT from var_420. */
+						 * (set at the top of the function), NOT from knee_tab. */
 						for (k = 1; k <= 4; k++) {
-							int32_t val_hi = var_420[base + k];
-							int32_t val_lo = var_420[base - 9 + k];
+							int32_t val_hi = knee_tab[base + k];
+							int32_t val_lo = knee_tab[base - 9 + k];
 							int32_t diff, interp;
 							int sign;
 							if (val_lo >= val_hi) {
@@ -1058,11 +1058,11 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 								fix_point_div_32(0xa,
 									diff << 0xa, seg_range),
 								seg_pos) + 0x200) >> 0xa;
-							var_190[k] = sign ? val_lo + interp : val_lo - interp;
+							blk_curve_a[k] = sign ? val_lo + interp : val_lo - interp;
 						}
 					} else {
 						for (k = 0; k < 9; k++)
-							var_190[k] = var_420[k];
+							blk_curve_a[k] = knee_tab[k];
 					}
 					blk_found = 1;
 					break;
@@ -1070,28 +1070,28 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 			}
 			if (!blk_found) {
 				for (k = 0; k < 9; k++)
-					var_190[k] = var_420[7 * 9 + k];
+					blk_curve_a[k] = knee_tab[7 * 9 + k];
 			}
 		}
 
-		/* Monotonicity on var_190, min 1 for entry[1] */
-		if (var_190[1] < 2)
-			var_190[1] = 1;
-		/* Copy to var_1b4 with monotonicity enforcement */
+		/* Monotonicity on blk_curve_a, min 1 for entry[1] */
+		if (blk_curve_a[1] < 2)
+			blk_curve_a[1] = 1;
+		/* Copy to blk_curve_b with monotonicity enforcement */
 		{
-			int32_t prev = var_190[0];
-			var_1b4[0] = prev;
+			int32_t prev = blk_curve_a[0];
+			blk_curve_b[0] = prev;
 			for (k = 1; k < 9; k++) {
-				if (k < 8 && prev >= var_190[k]) {
-					var_190[k] = prev + 1;
+				if (k < 8 && prev >= blk_curve_a[k]) {
+					blk_curve_a[k] = prev + 1;
 				}
-				var_1b4[k] = var_190[k];
-				prev = var_190[k];
+				blk_curve_b[k] = blk_curve_a[k];
+				prev = blk_curve_a[k];
 			}
 		}
 
 		/* === Per-block 9-point interpolation === */
-		adr_interp_9pt(arg1_s, arg2_s, arg13_s, var_1b4, 8);
+		adr_interp_9pt(arg1_s, arg2_s, arg13_s, blk_curve_b, 8);
 	} else {
 		/* ====== Path A (s6_1 == 1): OEM subsection path ====== */
 		uint32_t subsection_up_curve[9];
@@ -1103,27 +1103,27 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 				 v0_9 * 10, blended_curve);
 
 		for (k = 0; k < 9; k++)
-			var_16c[k] = blended_curve[k];
+			x_knot[k] = blended_curve[k];
 
-		if (var_16c[0] <= 0)
-			var_16c[0] = 0;
+		if (x_knot[0] <= 0)
+			x_knot[0] = 0;
 		for (k = 1; k < 9; k++) {
-			if (var_16c[k - 1] >= var_16c[k])
-				var_16c[k] = var_16c[k - 1] + 1;
+			if (x_knot[k - 1] >= x_knot[k])
+				x_knot[k] = x_knot[k - 1] + 1;
 		}
 
-		adr_compute_output_curve(var_16c, arg10_s, arg3_s, min_curve11);
+		adr_compute_output_curve(x_knot, arg10_s, arg3_s, min_curve11);
 		adr_store_min_curve11(min_curve11, arg4_s);
 
 		subsection_light(subsection_up_curve, adr_const_table_6b224,
-				 0, (uint32_t *)var_190);
+				 0, (uint32_t *)blk_curve_a);
 		for (k = 0; k < 9; k++)
-			var_1b4[k] = var_190[k];
+			blk_curve_b[k] = blk_curve_a[k];
 
 		/* OEM special-case: x < curve[0] holds arg13[0] instead of scaling down. */
-		adr_interp_9pt(arg1_s, ctc_curve9, arg13_s, var_1b4, 9);
+		adr_interp_9pt(arg1_s, ctc_curve9, arg13_s, blk_curve_b, 9);
 		for (k = 0; k < 9; k++) {
-			if (arg1_s[k] < var_1b4[0])
+			if (arg1_s[k] < blk_curve_b[0])
 				ctc_curve9[k] = arg13_s[0];
 		}
 		adr_store_ctc_curve9(ctc_curve9, arg2_s);
@@ -1151,8 +1151,8 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 				arg10_s[5], arg10_s[6], arg10_s[7], arg10_s[8]);
 			pr_info("ADR_CURVE_G9[%d]: %d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 				adr_curve_log,
-				var_16c[0], var_16c[1], var_16c[2], var_16c[3], var_16c[4],
-				var_16c[5], var_16c[6], var_16c[7], var_16c[8]);
+				x_knot[0], x_knot[1], x_knot[2], x_knot[3], x_knot[4],
+				x_knot[5], x_knot[6], x_knot[7], x_knot[8]);
 			pr_info("ADR_CURVE_OUT11[%d]: %d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 				adr_curve_log,
 				arg4_s[0], arg4_s[1], arg4_s[2], arg4_s[3], arg4_s[4],
@@ -1160,29 +1160,29 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 				data_9f0a8);
 			pr_info("ADR_CURVE_BLK9[%d]: %d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 				adr_curve_log,
-				var_1b4[0], var_1b4[1], var_1b4[2], var_1b4[3], var_1b4[4],
-				var_1b4[5], var_1b4[6], var_1b4[7], var_1b4[8]);
+				blk_curve_b[0], blk_curve_b[1], blk_curve_b[2], blk_curve_b[3], blk_curve_b[4],
+				blk_curve_b[5], blk_curve_b[6], blk_curve_b[7], blk_curve_b[8]);
 		}
 		adr_curve_log++;
 	}
 
 	/* === Mean Y / contrast parameter computation (OEM: $v0_171 switch) ===
 	 * Based on v0_4 (arg16[0]):
-	 *   0: no change to var_128
-	 *   1: var_128 = lo_2 (histogram mean)
-	 *   2: var_128 = a0_13 (arg14[0])
-	 *   3: var_128 = blend(a0_13, lo_2, a0_14) */
+	 *   0: no change to ymean_p
+	 *   1: ymean_p = lo_2 (histogram mean)
+	 *   2: ymean_p = a0_13 (arg14[0])
+	 *   3: ymean_p = blend(a0_13, lo_2, a0_14) */
 	switch (v0_4) {
 	case 1:
-		var_128 = lo_2;
+		ymean_p = lo_2;
 		break;
 	case 2:
-		var_128 = a0_13;
+		ymean_p = a0_13;
 		break;
 	case 3: {
 		uint32_t blend = (uint32_t)a0_13 * (uint32_t)a0_14 +
 				 (uint32_t)(0x100 - a0_14) * (uint32_t)lo_2;
-		var_128 = (int32_t)(blend / 0x100);
+		ymean_p = (int32_t)(blend / 0x100);
 		break;
 	}
 	default:
@@ -1190,38 +1190,38 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 	}
 
 	/* === Contrast/sigma parameter computation ===
-	 * Complex multi-mode logic for var_128_1, var_11c_1, var_124_2
+	 * Complex multi-mode logic for ymean_p_eff, sigma_cur_eff, var_124_2
 	 * Based on v1_5 (clamp flag), v0_5 (contrast mode), a0_17 (sigma mode) */
 	if (v1_5 != 1) {
 		/* Non-clamped path */
-		if (var_128 < 0x14)
-			var_128_1 = 0x14;
-		else if (var_128 >= 0xfa1)
-			var_128_1 = 0xfa0;
+		if (ymean_p < 0x14)
+			ymean_p_eff = 0x14;
+		else if (ymean_p >= 0xfa1)
+			ymean_p_eff = 0xfa0;
 		else
-			var_128_1 = var_128;
+			ymean_p_eff = ymean_p;
 
 		/* Sigma bright computation based on v0_5 */
 		if (v0_5 == 0) {
-			/* No override, use var_11c as-is */
+			/* No override, use sigma_cur as-is */
 		} else if (v0_5 == 1) {
-			var_11c = (var_128_1 - var_114_1) / 2;
+			sigma_cur = (ymean_p_eff - var_114_1) / 2;
 		} else if (v0_5 == 2) {
-			var_11c = a0_15;
+			sigma_cur = a0_15;
 		} else if (v0_5 == 3) {
 			uint32_t blend = (uint32_t)a0_15 * (uint32_t)a0_16 +
-					 (uint32_t)((var_128_1 - var_114_1) / 2) *
+					 (uint32_t)((ymean_p_eff - var_114_1) / 2) *
 					 (uint32_t)(0x100 - a0_16);
-			var_11c = (int32_t)(blend / 0x100);
+			sigma_cur = (int32_t)(blend / 0x100);
 		}
 
-		/* Clamp var_11c */
-		if (var_11c < 0x14)
-			var_11c_1 = 0x14;
-		else if (var_11c >= 0x259)
-			var_11c_1 = 0x258;
+		/* Clamp sigma_cur */
+		if (sigma_cur < 0x14)
+			sigma_cur_eff = 0x14;
+		else if (sigma_cur >= 0x259)
+			sigma_cur_eff = 0x258;
 		else
-			var_11c_1 = var_11c;
+			sigma_cur_eff = sigma_cur;
 
 		/* Sigma light computation based on a0_17 */
 		if (a0_17 == 1) {
@@ -1244,33 +1244,33 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 			var_124_2 = var_124_1;
 	} else {
 		/* Clamped path (v1_5 == 1) */
-		int32_t clamped = var_128;
+		int32_t clamped = ymean_p;
 		if (clamped < v1_6)
 			clamped = v1_6;
 		if (clamped < v1_7)
 			; /* keep clamped */
 		else
 			clamped = v1_7;
-		var_128_1 = clamped;
+		ymean_p_eff = clamped;
 
 		/* Sigma bright with clamp */
 		if (v0_5 != 0) {
 			if (v0_5 == 1) {
-				var_11c = (var_128_1 - var_114_1) / 2;
+				sigma_cur = (ymean_p_eff - var_114_1) / 2;
 			} else if (v0_5 == 2) {
-				var_11c = a0_15;
+				sigma_cur = a0_15;
 			} else if (v0_5 == 3) {
 				uint32_t blend = (uint32_t)a0_15 * (uint32_t)a0_16 +
-						 (uint32_t)((var_128_1 - var_114_1) / 2) *
+						 (uint32_t)((ymean_p_eff - var_114_1) / 2) *
 						 (uint32_t)(0x100 - a0_16);
-				var_11c = (int32_t)(blend / 0x100);
+				sigma_cur = (int32_t)(blend / 0x100);
 			}
 		}
 		{
-			int32_t sc = var_11c;
+			int32_t sc = sigma_cur;
 			if (sc < v1_8) sc = v1_8;
 			if (sc < v1_9) ; else sc = v1_9;
-			var_11c_1 = sc;
+			sigma_cur_eff = sc;
 		}
 
 		/* Sigma light with clamp */
@@ -1295,13 +1295,13 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 	}
 
 	/* Store computed parameters back to arg15 */
-	arg15_s[0xf] = var_128_1;
-	arg15_s[0x10] = var_11c_1;
+	arg15_s[0xf] = ymean_p_eff;
+	arg15_s[0x10] = sigma_cur_eff;
 	arg15_s[0x11] = var_124_2;
 
 	/* === Gaussian spatial weighting: per-block output curves ===
 	 * For each of 24 blocks, compute spatial weight based on distance
-	 * from the block's mean_y to var_128_1, then use tisp_math_exp2
+	 * from the block's mean_y to ymean_p_eff, then use tisp_math_exp2
 	 * to generate a Gaussian weight. Blend between per-block and global curves. */
 	{
 		int32_t *fp = arg6_s;  /* output: 24 blocks x 11 entries */
@@ -1314,8 +1314,8 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 		{
 			static int adr_wt_log;
 			if (adr_wt_log < 5 || (adr_wt_log % 300) == 0) {
-				pr_info("ADR_WT[%d]: v1_13=%d v0_3=%d var_128_1=%d var_11c_1=%d var_124_2=%d v0_248=0x%x s6_1=%d v0_9=%d s1=%d\n",
-					adr_wt_log, v1_13, v0_3, var_128_1, var_11c_1, var_124_2, v0_248, s6_1, v0_9, s1);
+				pr_info("ADR_WT[%d]: v1_13=%d v0_3=%d ymean_p_eff=%d sigma_cur_eff=%d var_124_2=%d v0_248=0x%x s6_1=%d v0_9=%d light_level=%d\n",
+					adr_wt_log, v1_13, v0_3, ymean_p_eff, sigma_cur_eff, var_124_2, v0_248, s6_1, v0_9, light_level);
 			}
 			adr_wt_log++;
 		}
@@ -1330,9 +1330,9 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 				block_mean_y[i] = 1;
 			}
 
-			/* Compute Gaussian weight based on distance to var_128_1 */
-			if (var_128_1 >= bmy) {
-				int32_t d = var_128_1 - bmy;
+			/* Compute Gaussian weight based on distance to ymean_p_eff */
+			if (ymean_p_eff >= bmy) {
+				int32_t d = ymean_p_eff - bmy;
 				int32_t d_sq = d * d;
 				int32_t sigma_sq;
 				int32_t exp_arg, exp_val;
@@ -1340,7 +1340,7 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 				if (d_sq >= 0x3ffffd)
 					d_sq = max_sq;
 
-				sigma_sq = ((var_11c_1 << 1) * var_11c_1) << 0xa;
+				sigma_sq = ((sigma_cur_eff << 1) * sigma_cur_eff) << 0xa;
 				exp_arg = fix_point_div_32(0xa, d_sq << 0xa, sigma_sq);
 				exp_val = fix_point_mult2_32(0x10, exp_arg << 6, v0_3);
 				if (exp_val >= 0xf0000)
@@ -1349,7 +1349,7 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 				weight = ((v0_248 - fix_point_div_32(0x10, v0_248,
 					tisp_math_exp2(exp_val, 0x10, 0x10))) >> 0x10) + v1_13;
 			} else {
-				int32_t d = bmy - var_128_1;
+				int32_t d = bmy - ymean_p_eff;
 				int32_t d_sq = d * d;
 				int32_t sigma_sq;
 				int32_t exp_arg, exp_val;
@@ -1392,29 +1392,29 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 					adr_blk_log++;
 				}
 
-				/* Find bracket in var_148 for mapped_weight, interpolate var_1d8 */
+				/* Find bracket in weight_thresh for mapped_weight, interpolate knee_interp */
 				blk_found2 = 0;
 				for (j = 0; j < 8; j++) {
-					int32_t thresh = var_148[j];
+					int32_t thresh = weight_thresh[j];
 					if (mapped_weight == thresh) {
 						int32_t base = j * 9;
 						for (k = 0; k < 9; k++)
-							var_1d8[k] = var_420[base + k];
+							knee_interp[k] = knee_tab[base + k];
 						blk_found2 = 1;
 						break;
 					}
 					if (mapped_weight < thresh) {
 						if (j != 0) {
 							int32_t base = j * 9;
-							int32_t ev_lo = var_148[j - 1];
+							int32_t ev_lo = weight_thresh[j - 1];
 							int32_t seg = (thresh - ev_lo) << 0xa;
 							int32_t pos = (mapped_weight - ev_lo) << 0xa;
 							/* OEM HLIL only rewrites kneepoints 1..4 in the
 							 * interpolated spatial path. Entries 0 and 5..8
 							 * retain the current working state. */
 							for (k = 1; k <= 4; k++) {
-								int32_t vhi = var_420[base + k];
-								int32_t vlo = var_420[base - 9 + k];
+								int32_t vhi = knee_tab[base + k];
+								int32_t vlo = knee_tab[base - 9 + k];
 								int32_t diff, interp;
 								int sign;
 								if (vlo >= vhi) {
@@ -1428,11 +1428,11 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 									fix_point_div_32(0xa,
 										diff << 0xa, seg),
 									pos) + 0x200) >> 0xa;
-								var_1d8[k] = sign ? vlo + interp : vlo - interp;
+								knee_interp[k] = sign ? vlo + interp : vlo - interp;
 							}
 						} else {
 							for (k = 0; k < 9; k++)
-								var_1d8[k] = var_420[k];
+								knee_interp[k] = knee_tab[k];
 						}
 						blk_found2 = 1;
 						break;
@@ -1440,32 +1440,32 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 				}
 				if (!blk_found2) {
 					for (k = 0; k < 9; k++)
-						var_1d8[k] = var_420[7 * 9 + k];
+						knee_interp[k] = knee_tab[7 * 9 + k];
 				}
 			}
 
-			/* Monotonicity on var_1d8 */
-			if (var_1d8[0] < 2)
-				var_1d8[0] = 1;
+			/* Monotonicity on knee_interp */
+			if (knee_interp[0] < 2)
+				knee_interp[0] = 1;
 			{
-				int32_t prev = var_1d8[0];
+				int32_t prev = knee_interp[0];
 				for (k = 1; k < 9; k++) {
-					if (prev >= var_1d8[k]) {
-						var_1d8[k] = prev + 1;
+					if (prev >= knee_interp[k]) {
+						knee_interp[k] = prev + 1;
 					}
-					prev = var_1d8[k];
+					prev = knee_interp[k];
 				}
 			}
 
 			/* Compute per-block output curve (11 entries) using 7-segment
-			 * piecewise interpolation through var_1d8 kneepoints */
+			 * piecewise interpolation through knee_interp kneepoints */
 			{
-				int32_t knee0 = var_1d8[0];
-				int32_t knee1 = var_1d8[1] - knee0;
-				int32_t knee2_gap = var_1d8[2] - var_1d8[1];
-				int32_t knee3_gap = var_1d8[3] - var_1d8[2];
-				int32_t knee4_gap = var_1d8[4] - var_1d8[3];
-				int32_t knee8 = var_1d8[8];
+				int32_t knee0 = knee_interp[0];
+				int32_t knee1 = knee_interp[1] - knee0;
+				int32_t knee2_gap = knee_interp[2] - knee_interp[1];
+				int32_t knee3_gap = knee_interp[3] - knee_interp[2];
+				int32_t knee4_gap = knee_interp[4] - knee_interp[3];
+				int32_t knee8 = knee_interp[8];
 				int32_t y0 = arg10_s[0];
 				int32_t y_last = arg10_s[8];
 				int32_t gap0 = knee1;
@@ -1500,37 +1500,37 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 							fix_point_div_32(0xa,
 								y0 << 0xa, knee0 << 0xa),
 							(knee0 - x) << 0xa) + 0x200) >> 0xa);
-					} else if (x < var_1d8[1]) {
+					} else if (x < knee_interp[1]) {
 						out = s4b - ((int32_t)(fix_point_mult2_32(0xa,
 							fix_point_div_32(0xa,
 								(s4b - y0) << 0xa,
 								gap0 << 0xa),
-							(var_1d8[1] - x) << 0xa) + 0x200) >> 0xa);
-					} else if (x < var_1d8[2]) {
+							(knee_interp[1] - x) << 0xa) + 0x200) >> 0xa);
+					} else if (x < knee_interp[2]) {
 						out = s2b - ((int32_t)(fix_point_mult2_32(0xa,
 							fix_point_div_32(0xa,
 								(s2b - s4b) << 0xa,
 								knee2_gap << 0xa),
-							(var_1d8[2] - x) << 0xa) + 0x200) >> 0xa);
-					} else if (x < var_1d8[3]) {
+							(knee_interp[2] - x) << 0xa) + 0x200) >> 0xa);
+					} else if (x < knee_interp[3]) {
 						out = s3b - ((int32_t)(fix_point_mult2_32(0xa,
 							fix_point_div_32(0xa,
 								(s3b - s2b) << 0xa,
 								knee3_gap << 0xa),
-							(var_1d8[3] - x) << 0xa) + 0x200) >> 0xa);
-					} else if (x < var_1d8[4]) {
+							(knee_interp[3] - x) << 0xa) + 0x200) >> 0xa);
+					} else if (x < knee_interp[4]) {
 						out = s1b - ((int32_t)(fix_point_mult2_32(0xa,
 							fix_point_div_32(0xa,
 								(s1b - s3b) << 0xa,
 								knee4_gap << 0xa),
-							(var_1d8[4] - x) << 0xa) + 0x200) >> 0xa);
+							(knee_interp[4] - x) << 0xa) + 0x200) >> 0xa);
 					} else if (x >= knee8) {
 						out = y_last;
 					} else {
 						out = y_last - ((int32_t)(fix_point_mult2_32(0xa,
 							fix_point_div_32(0xa,
 								(y_last - s1b) << 0xa,
-								(knee8 - var_1d8[4]) << 0xa),
+								(knee8 - knee_interp[4]) << 0xa),
 							(knee8 - x) << 0xa) + 0x200) >> 0xa);
 					}
 					out_ptr[j] = out;
@@ -1570,8 +1570,8 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 					if (adr_blk_curve_log < 5 || (adr_blk_curve_log % 300) == 0) {
 						pr_info("ADR_BLK9[%d]: %d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 							adr_blk_curve_log,
-							var_1d8[0], var_1d8[1], var_1d8[2], var_1d8[3], var_1d8[4],
-							var_1d8[5], var_1d8[6], var_1d8[7], var_1d8[8]);
+							knee_interp[0], knee_interp[1], knee_interp[2], knee_interp[3], knee_interp[4],
+							knee_interp[5], knee_interp[6], knee_interp[7], knee_interp[8]);
 						pr_info("ADR_BLKOUT11[%d]: %d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 							adr_blk_curve_log,
 							out_ptr[0], out_ptr[1], out_ptr[2], out_ptr[3], out_ptr[4],
@@ -1596,9 +1596,9 @@ static int Tiziano_adr_fpga(void *arg1, uint32_t *arg2, uint32_t *arg3,
 				if (hist_idx >= 0 && hist_idx < 512)
 					hist_val = data_980b0[hist_idx];
 
-				pr_info("ADR_BLEND[%d]: en=%d idx=%d hist=%d lo=%d hi=%d path=%d t0=%d mean0=%d mean5=%d mean12=%d mean23=%d\n",
+				pr_info("ADR_BLEND[%d]: en=%d idx=%d hist=%d lo=%d hi=%d path=%d blend_sel=%d mean0=%d mean5=%d mean12=%d mean23=%d\n",
 					adr_preblend_log, a0_20, hist_idx, hist_val, a0_21, a0_22,
-					s6_1, t0, block_mean_y[0], block_mean_y[5],
+					s6_1, blend_sel, block_mean_y[0], block_mean_y[5],
 					block_mean_y[12], block_mean_y[23]);
 				adr_log_curve11("ADR_PRE11", adr_preblend_log, 0, (uint32_t *)&arg6_s[0 * 11]);
 				adr_log_curve11("ADR_PRE11", adr_preblend_log, 5, (uint32_t *)&arg6_s[5 * 11]);
