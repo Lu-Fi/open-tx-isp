@@ -206,6 +206,7 @@ t23_param_own_check:
 	sh ./check_t23_adr_ring.sh ../driver/t23
 	sh ./check_t23_awb_ccm_gates.sh ../driver/t23
 	sh ./check_t23_ae_session_init.sh ../driver/t23
+	sh ./check_t23_sensor_session_reinit.sh ../driver/t23
 	sh ./check_919_lows.sh ../driver
 
 # T23 bypass graph VIC bank ring: mutation check (Lu-Fi/openimp#129)
