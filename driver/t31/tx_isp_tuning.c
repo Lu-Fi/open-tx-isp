@@ -3818,7 +3818,6 @@ static int tiziano_af_params_refresh(void);
 static uint8_t *mscaler_mask_saved;  /* OEM data_ba47c — copy for getter */
 static uint8_t *mscaler_mask_active; /* OEM data_ba480 — active copy */
 
-static uint32_t data_b0e00 = 0;  /* AE0 interrupt flag */
 static uint32_t data_b0e10 = 0;  /* AE histogram flag */
 static uint32_t data_b0dfc = 0;  /* AE1 interrupt flag */
 static uint32_t ta_custom_en = 0; /* Custom AE enable flag */
@@ -7183,8 +7182,17 @@ EXPORT_SYMBOL(tiziano_ae_set_hardware_param);
  *   1. Read status from 0xa050, compute bank offset: (status << 8) & 0x3000
  *   2. Cache sync the 0x1000-byte DMA bank
  *   3. Call tisp_ae0_get_statistics(bank + data_b2f3c, 0xf001f001)
- *   4. If data_b0e00 == 1, clear it and zero dmsc_fc_t3_stren_intp[1]
+ *   4. If data_a0df0 == 1, clear it and zero _ae_stat stable flag
  *   5. Return 1
+ *
+ * Vendor tx-isp-t31.ko (md5 66be565) 0x4f118..0x4f13c: lw a0,16(IspAeFlag
+ * block) = data_a0df0 (set by tisp_ae_s_comp 0x54b74 / tisp_ae_trig
+ * 0x55bb8 / dn refresh); if 1: data_a0df0 = 0 and
+ * *(IspAeTuneParam[7] + 4) = 0, IspAeTuneParam[7] = &_ae_stat
+ * (tiziano_ae_para_addr 0x53c34).  This drops the AE stable hold so the
+ * next ae0_tune2 re-checks the margins and, with data_a0df4 set, re-aims at
+ * the new compensated target (openimp #1027: a private data_b0e00 that
+ * nothing ever set kept the hold forever after SetAeComp).
  */
 int ae0_interrupt_static(void)
 {
@@ -7210,10 +7218,10 @@ int ae0_interrupt_static(void)
     /* OEM path: decode the packed AE DMA bank into per-zone planes. */
     tisp_ae0_get_statistics(dma, 0xf001f001);
 
-    /* Binary Ninja: Handle DMSC interrupt flag */
-    if (data_b0e00 == 1) {
+    /* Vendor 0x4f120: comp/trigger request drops the AE stable hold */
+    if (data_a0df0 == 1) {
         uint32_t *dmsc_ptr = (uint32_t *)dmsc_fc_t3_stren_intp;
-        data_b0e00 = 0;
+        data_a0df0 = 0;
         if (dmsc_ptr) {
             dmsc_ptr[1] = 0;  /* *(dmsc_fc_t3_stren_intp + 4) = 0 */
         }
