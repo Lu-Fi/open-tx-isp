@@ -6944,7 +6944,7 @@ int32_t private_i2c_new_device(void);
 int32_t private_i2c_unregister_device(void);
 int32_t private_gpio_direction_input(void);
 int32_t private_gpio_set_debounce(uint32_t a0, uint32_t a1);
-int32_t private_sched_clock(void);
+unsigned long long private_sched_clock(void);
 int32_t private_try_module_get(void);
 int32_t private_request_module(int32_t arg1, int32_t arg2, int32_t arg3);
 int32_t private_module_put(void);
@@ -6963,7 +6963,7 @@ int32_t private_vmalloc(void);
 int private_vfree(void);
 void *private_kmalloc(size_t size, gfp_t flags);
 void private_kfree(void *ptr);
-int32_t private_copy_from_user(int32_t arg1, int32_t arg2, int32_t arg3);
+int32_t private_copy_from_user(void *to, const void __user *from, unsigned long n);
 int32_t private_copy_to_user(int32_t arg1, int32_t arg2, int32_t arg3);
 struct file * private_filp_open(const char *pathname, int flags, umode_t mode);
 int private_filp_close(struct file *filp, fl_owner_t id);
@@ -29658,17 +29658,9 @@ int32_t private_gpio_set_debounce(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000004e8 origin=fragment_seed original=private_sched_clock */
-int32_t private_sched_clock(void)
+unsigned long long private_sched_clock(void)
 {
-    uint32_t t9 = 0;
-
-    /* fragment 0: ConstantLoad */
-    t9 = 0x0;
-
-    /* fragment 1: IndirectTailCall */
     return sched_clock();
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000004f8 origin=model_output original=private_try_module_get */
@@ -29934,12 +29926,12 @@ void private_kfree(void *ptr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000075c origin=model_output original=private_copy_from_user */
-int32_t private_copy_from_user(int32_t arg1, int32_t arg2, int32_t arg3)
+int32_t private_copy_from_user(void *to, const void __user *from,
+                               unsigned long n)
 {
-    return copy_from_user((void *)(uintptr_t)arg1,
-                          (const void __user *)(uintptr_t)arg2,
-                          (unsigned long)arg3);
+    return copy_from_user(to, from, n);
 }
+#line 29935
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000007c8 origin=model_output original=private_copy_to_user */
 int32_t private_copy_to_user(int32_t arg1, int32_t arg2, int32_t arg3)
