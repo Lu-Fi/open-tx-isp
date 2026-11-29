@@ -3926,31 +3926,24 @@ static uint64_t L_tisp_awb_ev_update(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_tisp_ct_update(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tisp_ct_update: publish the AWB colour temperature, then feed the CCM
+ * and LSC interpolation blocks.  frame[] is the OEM shadow/home frame that the
+ * lifted callees receive as their o32 fifth argument.
+ */
+static uint64_t L_tisp_ct_update(uint32_t ct, uint32_t reserved, uint32_t unused_a2,
+				 uint32_t unused_a3, uint32_t csp)
 {
 	uint32_t frame[8] __aligned(8);
 	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2020000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ccm_ct_update + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_s0;
-	r_s1 = (uint32_t)(r_a1 + 0u);
-	r_s0 = (uint32_t)(r_a0 + 0u);
-	{ uint64_t q_ = L_tisp_ccm_ct_update(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a0 = (uint32_t)(r_s0 + 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_lsc_ct_update + 0))) + 0u)));
-	r_a1 = (uint32_t)(r_s1 + 0u);
-	{ uint64_t q_ = L_tisp_lsc_ct_update(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_v0 = (uint32_t)(0u + 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t shadow_s1 = 0, shadow_s0 = 0, shadow_ra = 0;
+
+	(void)csp;
+	*(uint32_t *)(uintptr_t)(sp_base + 28) = shadow_ra;
+	*(uint32_t *)(uintptr_t)(sp_base + 24) = shadow_s1;
+	*(uint32_t *)(uintptr_t)(sp_base + 20) = shadow_s0;
+	L_tisp_ccm_ct_update(ct, reserved, unused_a2, unused_a3, sp_base);
+	return L_tisp_lsc_ct_update(ct, reserved, unused_a2, unused_a3, sp_base);
 }
 
 static uint64_t L_tisp_ccm_ct_update(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -13176,30 +13169,45 @@ L_2bfe4:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static __attribute__((optimize("O2"))) uint64_t L_fix_point_mult2_32(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static __attribute__((optimize("O2"))) uint64_t L_fix_point_mult2_32(uint32_t point_pos, uint32_t first,
+						     uint32_t second, uint32_t mask,
+						     uint32_t unused_csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0u - r_a0);
-	r_a3 = (uint32_t)(0u + (uint32_t)-1);
-	r_v1 = (uint32_t)(r_a1 >> (r_a0 & 31));
-	r_a3 = (uint32_t)(r_a3 >> (r_v0 & 31));
-	r_v0 = (uint32_t)(r_a2 >> (r_a0 & 31));
-	r_a1 = (uint32_t)(r_a3 & r_a1);
-	r_a2 = (uint32_t)(r_a3 & r_a2);
-	r_a3 = (uint32_t)(r_v0 * r_v1);
-	r_a3 = (uint32_t)(r_a3 << (r_a0 & 31));
-	r_lo = r_a3;
-	{ int64_t p = (int64_t)(((uint64_t)r_hi << 32) | r_lo) + (int64_t)(int32_t)r_a2 * (int32_t)r_v1; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	{ int64_t p = (int64_t)(((uint64_t)r_hi << 32) | r_lo) + (int64_t)(int32_t)r_a1 * (int32_t)r_v0; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	r_v0 = (uint32_t)(r_lo);
-	r_a1 = (uint32_t)(r_a2 * r_a1);
-	r_a0 = (uint32_t)(r_a1 >> (r_a0 & 31));
-	r_v0 = (uint32_t)(r_v0 + r_a0);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t work;
+	uint32_t first_int;
+	uint32_t acc_lo;
+	uint32_t acc_hi = 0;
+
+	(void)unused_csp;
+	/* Q-format multiply.  As in the OEM binary the parameter registers
+	 * are reused as scratch (mask, then the two fraction parts), the two
+	 * signed cross terms share one mult/madd accumulator and the fraction
+	 * product is rounded down. */
+	work = 0u - point_pos;
+	mask = 0xffffffffu;
+	first_int = first >> (point_pos & 31);
+	mask = mask >> (work & 31);
+	work = second >> (point_pos & 31);
+	first = mask & first;
+	second = mask & second;
+	mask = work * first_int;
+	mask = mask << (point_pos & 31);
+	acc_lo = mask;
+	{ int64_t p = (int64_t)(((uint64_t)acc_hi << 32) | acc_lo) +
+		      (int64_t)(int32_t)second * (int32_t)first_int;
+	  acc_lo = (uint32_t)p;
+	  acc_hi = (uint32_t)((uint64_t)p >> 32); }
+	{ int64_t p = (int64_t)(((uint64_t)acc_hi << 32) | acc_lo) +
+		      (int64_t)(int32_t)first * (int32_t)work;
+	  acc_lo = (uint32_t)p;
+	  acc_hi = (uint32_t)((uint64_t)p >> 32); }
+	work = acc_lo;
+	first = second * first;
+	point_pos = first >> (point_pos & 31);
+	work = work + point_pos;
+	/* The lift shim reads both o32 return registers; the high half carries
+	 * the integer part in the OEM binary and is not part of the Q result. */
+	return ((uint64_t)first_int << 32) | work;
 }
 
 static uint64_t L_JZ_Isp_Ae_Dg2reg(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -16915,15 +16923,15 @@ L_132b0:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static uint64_t L_fix_point_add_32(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static uint64_t L_fix_point_add_32(uint32_t point_pos, uint32_t left, uint32_t right,
+				   uint32_t unused_a3, uint32_t unused_csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(r_a2 + r_a1);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	/* Same Q-format on both sides, so the sum needs no shift.  The OEM
+	 * compiler emits the right addend first; keep that order for identity. */
+	(void)point_pos;
+	(void)unused_a3;
+	(void)unused_csp;
+	return (uint64_t)(right + left);
 }
 
 static uint64_t L_ae_weight_mean2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
