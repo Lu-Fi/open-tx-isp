@@ -334,18 +334,18 @@ static int tiziano_bcsh_update(struct isp_tuning_data *tuning);
 /* Forward declarations for g_ctrl/s_ctrl dispatch */
 int tisp_g_awb_start(uint32_t *gains);
 int apical_isp_awb_zone_statis_g_attr(void __user *uptr);
-int tisp_g_wb_ct(void *arg1);
-int tisp_g_awb_cluster(void *arg1);
-int tisp_g_awb_ct_trend(void *arg1);
+int tisp_g_wb_ct(void *ct_out);
+int tisp_g_awb_cluster(void *cluster_out);
+int tisp_g_awb_ct_trend(void *ct_trend_out);
 int tisp_g_Hilightdepress(uint32_t *out);
 int apical_isp_gamma_g_attr(void __user *uptr);
 int tisp_ae_state_get(uint32_t *out);
 int tisp_g_BacklightComp(uint32_t *out);
 int tisp_g_ccm_attr(void *out);
 int tiziano_s_awb_start(uint32_t gain0, uint32_t gain1);
-int tisp_s_wb_ct(void *arg1);
-int tisp_s_awb_cluster(void *arg1, uint32_t arg2, uint32_t arg3);
-int tisp_s_awb_ct_trend(void *arg1);
+int tisp_s_wb_ct(void *ct_in);
+int tisp_s_awb_cluster(void *cluster_in, uint32_t ext1, uint32_t ext2);
+int tisp_s_awb_ct_trend(void *ct_trend_in);
 int tisp_s_Hilightdepress(int depress_level);
 int apical_isp_gamma_s_attr(void __user *uptr);
 int tisp_s_BacklightComp(int comp_level);
@@ -16035,48 +16035,48 @@ static int JZ_Isp_Awb_Reg2par(uint32_t *out, const uint32_t *regs)
 }
 
 /* OEM EXACT: tisp_s_awb_ct_trend — set AWB CT trend.
- * Decompiled from OEM at 0x63ac8. Thin wrapper. */
-int tisp_s_awb_ct_trend(void *arg1)
+ * Decompiled from OEM at 0x63ac8. Copies the caller's 0x18-byte CT trend into the driver state. */
+int tisp_s_awb_ct_trend(void *ct_trend_in)
 {
-    tisp_awb_set_ct_trend(arg1);
+    tisp_awb_set_ct_trend(ct_trend_in);
     return 0;
 }
 
 /* OEM EXACT: tisp_g_awb_ct_trend — get AWB CT trend.
- * Decompiled from OEM at 0x63b0c. Thin wrapper. */
-int tisp_g_awb_ct_trend(void *arg1)
+ * Decompiled from OEM at 0x63b0c. Fills the 0x18-byte CT-trend result; returns 0. */
+int tisp_g_awb_ct_trend(void *ct_trend_out)
 {
-    tisp_awb_get_ct_trend(arg1);
+    tisp_awb_get_ct_trend(ct_trend_out);
     return 0;
 }
 
 /* OEM EXACT: tisp_s_awb_cluster — set AWB cluster params.
- * Decompiled from OEM at 0x63a30. */
-int tisp_s_awb_cluster(void *arg1, uint32_t arg2, uint32_t arg3)
+ * Decompiled from OEM at 0x63a30. Copies the 0x28-byte block plus two ext words. */
+int tisp_s_awb_cluster(void *cluster_in, uint32_t ext1, uint32_t ext2)
 {
-    tisp_awb_set_cluster_awb_params(arg1, arg2, arg3);
+    tisp_awb_set_cluster_awb_params(cluster_in, ext1, ext2);
     return 0;
 }
 
 /* OEM EXACT: tisp_g_awb_cluster — get AWB cluster params.
- * Decompiled from OEM at 0x63aa0. Thin wrapper. */
-int tisp_g_awb_cluster(void *arg1)
+ * Decompiled from OEM at 0x63aa0. Fills the 0x28-byte cluster result; returns 0. */
+int tisp_g_awb_cluster(void *cluster_out)
 {
-    tisp_awb_get_cluster_awb_params(arg1);
+    tisp_awb_get_cluster_awb_params(cluster_out);
     return 0;
 }
 
 /* OEM EXACT: tisp_s_wb_ct / tisp_g_wb_ct — set/get WB color temperature.
- * Decompiled from OEM at 0x63a08 / 0x639e0. Thin wrappers. */
-int tisp_s_wb_ct(void *arg1)
+ * Decompiled from OEM at 0x63a08 / 0x639e0. `ct_in` points at a 4-byte WB colour temperature. */
+int tisp_s_wb_ct(void *ct_in)
 {
-    tisp_awb_set_ct(arg1);
+    tisp_awb_set_ct(ct_in);
     return 0;
 }
-
-int tisp_g_wb_ct(void *arg1)
+/* Get WB colour temperature into the caller's 4-byte word. */
+int tisp_g_wb_ct(void *ct_out)
 {
-    tisp_awb_get_ct(arg1);
+    tisp_awb_get_ct(ct_out);
     return 0;
 }
 
@@ -17425,13 +17425,13 @@ static uint32_t ae1_dg_q10_cur = 0x400;
 /* OEM EXACT: JZ_Isp_Ae_Dg2reg (0x4eab8) — pack DG into register format.
  * Multiplies the R/G and B/IR linear gain ratios by the digital gain value,
  * producing the packed register values for 0x1030 and 0x1034.
- * arg1=q, arg2=output_regs[2], arg3=dg_val, arg4=linear_gain_pair[2] */
+ * q = fixed-point position; out_regs and linear_pair each hold two entries. */
 static void JZ_Isp_Ae_Dg2reg(uint32_t q, uint32_t *out_regs, uint32_t dg_val, uint32_t *linear_pair)
 {
-    uint32_t v0 = fix_point_mult2_32(q, linear_pair[0], dg_val);
-    uint32_t v1 = fix_point_mult2_32(q, linear_pair[1], dg_val);
-    out_regs[0] = (dg_val << 16) | v0;
-    out_regs[1] = (v1 << 16) | dg_val;
+    uint32_t rg_gain = fix_point_mult2_32(q, linear_pair[0], dg_val);
+    uint32_t bir_gain = fix_point_mult2_32(q, linear_pair[1], dg_val);
+    out_regs[0] = (dg_val << 16) | rg_gain;
+    out_regs[1] = (bir_gain << 16) | dg_val;
 }
 
 
@@ -27889,26 +27889,26 @@ static uint32_t tisp_simple_intp(int gain_hi, int gain_lo, const uint32_t *array
 }
 
 /* OEM EXACT: absFun (0x1f5cc) — absolute difference of two values */
-static int32_t absFun(int32_t arg1, int32_t arg2) __attribute__((pure));
-static int32_t absFun(int32_t arg1, int32_t arg2)
+static int32_t absFun(int32_t lhs, int32_t rhs) __attribute__((pure));
+static int32_t absFun(int32_t lhs, int32_t rhs)
 {
-	if (arg2 >= arg1)
-		return arg2 - arg1;
-	return arg1 - arg2;
+	if (rhs >= lhs)
+		return rhs - lhs;
+	return lhs - rhs;
 }
 
-/* OEM EXACT: minFun (0x1f560) */
-static int32_t minFun(int32_t arg1, int32_t arg2) __attribute__((pure));
-static int32_t minFun(int32_t arg1, int32_t arg2)
+/* OEM EXACT: minFun (0x1f560) — smaller of two values */
+static int32_t minFun(int32_t lhs, int32_t rhs) __attribute__((pure));
+static int32_t minFun(int32_t lhs, int32_t rhs)
 {
-	return (arg2 >= arg1) ? arg1 : arg2;
+	return (rhs >= lhs) ? lhs : rhs;
 }
 
-/* OEM EXACT: maxFun (0x1f570) */
-static int32_t maxFun(int32_t arg1, int32_t arg2) __attribute__((pure));
-static int32_t maxFun(int32_t arg1, int32_t arg2)
+/* OEM EXACT: maxFun (0x1f570) — larger of two values */
+static int32_t maxFun(int32_t lhs, int32_t rhs) __attribute__((pure));
+static int32_t maxFun(int32_t lhs, int32_t rhs)
 {
-	return (arg1 >= arg2) ? arg1 : arg2;
+	return (lhs >= rhs) ? lhs : rhs;
 }
 
 /* OEM EXACT: Log2 (0x1f580) — integer log2 */
@@ -27966,30 +27966,30 @@ static int32_t getVar(void *arg1)
 	return (variance + half_count) / count;
 }
 
-/* OEM EXACT: fix_point_add (0x10864) */
-static int32_t fix_point_add(int32_t a1, int32_t a2, int32_t a3, int32_t a4, int32_t a5, int32_t a6) __attribute__((pure));
-static int32_t fix_point_add(int32_t a1, int32_t a2, int32_t a3, int32_t a4, int32_t a5, int32_t a6)
+/* OEM EXACT: fix_point_add (0x10864) — fixed-point sum, lifted as the o32 split of (point_pos, u64 left, u64 right). */
+static int32_t fix_point_add(int32_t point_pos, int32_t abi_pad, int32_t left_lo, int32_t left_hi, int32_t right_lo, int32_t right_hi) __attribute__((pure));
+static int32_t fix_point_add(int32_t point_pos, int32_t abi_pad, int32_t left_lo, int32_t left_hi, int32_t right_lo, int32_t right_hi)
 {
-	(void)a1; (void)a2;
-	if (a6 == a4)
-		return a3 + a5;
-	return a3 + a5; /* OEM: same result regardless */
+	(void)point_pos; (void)abi_pad;
+	if (right_hi == left_hi)
+		return left_lo + right_lo;
+	return left_lo + right_lo; /* OEM: same result regardless */
 }
 
-/* OEM: fix_point_add_32 — same as fix_point_add for 32-bit */
-static int32_t fix_point_add_32(int32_t a1, int32_t a2, int32_t a3) __attribute__((pure));
-static int32_t fix_point_add_32(int32_t a1, int32_t a2, int32_t a3)
+/* OEM: fix_point_add_32 — 32-bit fixed-point add; both addends share the same point position */
+static int32_t fix_point_add_32(int32_t point_pos, int32_t left, int32_t right) __attribute__((pure));
+static int32_t fix_point_add_32(int32_t point_pos, int32_t left, int32_t right)
 {
-	(void)a1;
-	return a2 + a3;
+	(void)point_pos;
+	return left + right;
 }
 
-/* OEM: fix_point_add_64 — 64-bit add */
-static int64_t fix_point_add_64(int32_t a1, int64_t a2, int64_t a3) __attribute__((pure));
-static int64_t fix_point_add_64(int32_t a1, int64_t a2, int64_t a3)
+/* OEM: fix_point_add_64 — 64-bit fixed-point add; both addends share the same point position */
+static int64_t fix_point_add_64(int32_t point_pos, int64_t left, int64_t right) __attribute__((pure));
+static int64_t fix_point_add_64(int32_t point_pos, int64_t left, int64_t right)
 {
-	(void)a1;
-	return a2 + a3;
+	(void)point_pos;
+	return left + right;
 }
 
 /* OEM EXACT: fix_point_sub (0x10880) */
@@ -28002,20 +28002,20 @@ static int32_t fix_point_sub(int32_t a1, int32_t a2, int32_t a3, int32_t a4, int
 	return a3 - a5;
 }
 
-/* OEM: fix_point_sub_32 */
-static int32_t fix_point_sub_32(int32_t a1, int32_t a2, int32_t a3);
-static int32_t fix_point_sub_32(int32_t a1, int32_t a2, int32_t a3)
+/* OEM: fix_point_sub_32 — 32-bit fixed-point subtract; both operands share the same point position */
+static int32_t fix_point_sub_32(int32_t point_pos, int32_t left, int32_t right);
+static int32_t fix_point_sub_32(int32_t point_pos, int32_t left, int32_t right)
 {
-	(void)a1;
-	return a2 - a3;
+	(void)point_pos;
+	return left - right;
 }
 
-/* OEM: fix_point_sub_64 */
-static int64_t fix_point_sub_64(int32_t a1, int64_t a2, int64_t a3);
-static int64_t fix_point_sub_64(int32_t a1, int64_t a2, int64_t a3)
+/* OEM: fix_point_sub_64 — 64-bit fixed-point subtract; both operands share the same point position */
+static int64_t fix_point_sub_64(int32_t point_pos, int64_t left, int64_t right);
+static int64_t fix_point_sub_64(int32_t point_pos, int64_t left, int64_t right)
 {
-	(void)a1;
-	return a2 - a3;
+	(void)point_pos;
+	return left - right;
 }
 
 /* OEM EXACT: fix_point_intp (0x110cc) — fixed-point interpolation */
