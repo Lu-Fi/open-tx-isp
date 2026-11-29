@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-11-29: T10/T20 firmware de-lift: 58 more functions vendor-proven (openimp #539, tests only)
+- New binary-oracle blocks `tests/t10_binoracle/p539a.conf` (13 functions: sequence_write_u16/u32, set_integrator_ae, dis_update_output, get_common_estimations, APICAL_WRITE_8/16, i2c_init_access and the no-op hooks) and `p539b.conf` (5 two-instruction stubs) run our firmware object against the vendor tx-isp-t10.ko in Unicorn (return value, buffers, globals, recorded calls) and must catch every one-token mutant; `make -C tests t10_binoracle_p539a` (SKIP without T10_OEM_KO).
+- The stale mutants of `disfilt.conf` and `apictx.conf` (text changed by later de-lifts) are updated, so those blocks pass again.
+- Fresh `vdiff` of next (378 functions, 0 differing) plus the existing blocks put 58 more T10/T20 functions on vendor-equal evidence. No driver change.
+- Found: `sensor_sync_get_output_resolution` differs from the vendor (second value stored at +4 instead of +2, 720 branch returns 1080); issue #1034, not fixed here.
+
 ## 2026-11-29: T41 RAW-inject buffer no longer reserved at load (openimp #1011)
 - The vendor tx-isp-t41 has no RAW inject; ours tried a 10 MiB `dma_alloc_coherent` at every load (`rj_prealloc = 10 << 20`), which fails on the 4.4 cameras (order 12) and put a page allocation failure + call trace into every T41 boot log, or pinned 16 MiB of a ~52 MiB camera where it succeeded.
 - Now `t41_rawinject_mb` (unit MiB, as the name says; was bytes) defaults to 0: the buffer comes from `alloc <bytes>` on /proc/t41_rawinject on first use, or at load with `t41_rawinject_mb=N` (<= 64). Both allocations are `__GFP_NOWARN` (the driver logs its own error). tools/rawchart/t41_inject_run.sh loads with `t41_rawinject_mb=10`. Guard: tests/check_t41_rawinject_noprealloc.sh.
