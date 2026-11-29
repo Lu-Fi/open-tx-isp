@@ -449,6 +449,10 @@ static struct completion ldc_done;
 static DEFINE_MUTEX(ldc_lock);
 static int ldc_irq_on, ldc_irq_ok;
 static u32 ldc_jobs, ldc_job_timeouts, ldc_irqs, ldc_errors;
+#ifndef TX_ISP_T33
+#include "tx_isp_t32_ldcguard.h"
+static u32 ldc_consec_timeouts;	/* #978 c: reset by a completed job and by open */
+#endif
 
 static inline void ldc_wr(u32 off, u32 v)
 {
@@ -787,6 +791,9 @@ static irqreturn_t t32_ldc_isr(int irq, void *dev)
 static int t32_ldc_open(struct inode *inode, struct file *file)
 {
 	init_completion(&ldc_done);
+#ifndef TX_ISP_T33
+	ldc_consec_timeouts = 0;
+#endif
 	if (ldc_irq_ok && !ldc_irq_on) {
 		enable_irq(ldc_irq);
 		ldc_irq_on = 1;
@@ -950,6 +957,7 @@ static long t32_ldc_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 static long t32_ldc_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	u32 t[7], i;
+	int rc;
 	const u8 *p;
 
 	if (cmd != 2)
@@ -959,12 +967,25 @@ static long t32_ldc_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 		return 0;
 	}
 	mutex_lock(&ldc_lock);
+	/* #978 c (beyond vendor): LDC stuck, do not wait 1000 jiffies for every further job */
+	if ((rc = t32_ldc_gate(ldc_consec_timeouts))) {
+		mutex_unlock(&ldc_lock);
+		return rc;
+	}
 	/* tisp_offline_ldc_set_attr (tx_isp_t32_ldcattr.h): header, then the user's parameter block */
 	if (copy_from_user(ldc_param + 20, (void __user *)(uintptr_t)t[6], T32_LDC_PARAM)) {
 		isp_printf(2, "[ %s:%d ] copy from user error\n", "tisp_offline_ldc_set_attr", 410);
-		goto wait;
+		/* #978 b (beyond vendor): no job was started, nothing to wait for (the vendor waits a full timeout) */
+		mutex_unlock(&ldc_lock);
+		return -EFAULT;
 	}
 	p = ldc_param + 20;
+	/* #978 d (beyond vendor): an all-zero block (the PRJ007 default) would program a 0x0 job */
+	if (!t32_ldc_blk_ok(p)) {
+		isp_printf(2, "LDC parameter block has width/height/stride 0, job refused\n");
+		mutex_unlock(&ldc_lock);
+		return -EINVAL;
+	}
 	*(u16 *)(ldc_param + 0) = t[1] & 0xffff;
 	*(u16 *)(ldc_param + 2) = t[1] >> 16;
 	memcpy(ldc_param + 4, &t[2], 16);
@@ -993,10 +1014,12 @@ static long t32_ldc_ioctl(struct file *file, unsigned int cmd, unsigned long arg
 	reinit_completion(&ldc_done);
 	ldc_jobs++;
 	ldc_wr(4, 1);
-wait:
 	if (!wait_for_completion_timeout(&ldc_done, 1000)) {
 		ldc_job_timeouts++;
 		isp_printf(2, "The LDC module failed in this operation.\n");
+		ldc_consec_timeouts = t32_ldc_account(ldc_consec_timeouts, 0);
+	} else {
+		ldc_consec_timeouts = t32_ldc_account(ldc_consec_timeouts, 1);
 	}
 	mutex_unlock(&ldc_lock);
 	return 0;
