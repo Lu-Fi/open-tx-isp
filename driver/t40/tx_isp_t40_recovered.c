@@ -62367,8 +62367,11 @@ int32_t tisp_code_destroy_tuning_node(void)
 
     major_1 = (uint32_t)major;
     cdev_del(&tisp_cdev);
-    device_destroy(cls, major_1 << 0x14);
-    class_destroy(cls);
+    /* BEYOND VENDOR (openimp #1042, user OK 2026-11-29): the vendor calls both unguarded; newer vendor kos test cls */
+    if (cls) {
+        device_destroy(cls, major_1 << 0x14);
+        class_destroy(cls);
+    }
     unregister_chrdev_region(major_1 << 0x14, 1);
     major = 0;
     return 0;
@@ -82038,22 +82041,17 @@ tisp_wdr_absfun0x10:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d34 origin=model_output original=tisp_wdr_interplate */
 int32_t tisp_wdr_interplate(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5)
 {
-    int32_t *v1;
-    int32_t *a1;
-    int32_t *a3;
-    int32_t *a0;
-    
-    v1 = arg5;  // lw v1,16(sp) - arg5 is at stack offset 16 in o32
-    a1 = arg2 - arg1;
-    a3 = arg4 - arg3;
-    a0 = v1 - arg1;
-    v1 = (uintptr_t)a3 * (uintptr_t)a0;
-    a1 = (uintptr_t)a1 >> 1;  // sra v0,(uintptr_t)a1,0x1 - but result goes to v0
-    a3 = (uintptr_t)v1 + (uintptr_t)a1;
-    // div zero,a3,a1 followed by mflo v0
-    a1 = (uintptr_t)a3 / (uintptr_t)a1;  // integer division
-    a1 = a1 + arg3;
-    return a1;
+    /* (x0, x1, y0, y1, x): y at x on the line (x0,y0)-(x1,y1), rounded (OEM 0x4a754:
+     * num = (y1 - y0) * (x - x0) + ((x1 - x0) >> 1); signed div by (x1 - x0); + y0).
+     * The lifted body scaled the subtractions through int32_t * temporaries and divided by dx >> 1.
+     * BEYOND VENDOR (openimp #1043, user OK 2026-11-29): x1 == x0 returns y0 (the vendor divides by zero). */
+    int32_t dx = (int32_t)((uint32_t)arg2 - (uint32_t)arg1);
+    int32_t num = (int32_t)(((uint32_t)arg4 - (uint32_t)arg3) * ((uint32_t)arg5 - (uint32_t)arg1) +
+                            (uint32_t)(dx >> 1));
+
+    if (dx == 0)
+        return arg3;
+    return (int32_t)((uint32_t)(num / dx) + (uint32_t)arg3);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d60 origin=model_output original=tisp_wdr_exptime_update */
@@ -103031,6 +103029,24 @@ defog_count_weight35abc0x1f4:
 
     /* fragment 49: CallSetup */
     s2 = v0;
+    /* BEYOND VENDOR (openimp #1044, user OK 2026-11-29): the vendor memsets the allocations unchecked; free and fail instead */
+    if (!s8 || !s7 || !s6 || !s5 || !s4 || !s3 || !local_140 || !local_144 || !local_148 || !local_14c ||
+        !local_150 || !local_154 || !s2) {
+        private_kfree((void *)(uintptr_t)s8);
+        private_kfree((void *)(uintptr_t)s7);
+        private_kfree((void *)(uintptr_t)s6);
+        private_kfree((void *)(uintptr_t)s5);
+        private_kfree((void *)(uintptr_t)s4);
+        private_kfree((void *)(uintptr_t)s3);
+        private_kfree((void *)(uintptr_t)local_140);
+        private_kfree((void *)(uintptr_t)local_144);
+        private_kfree((void *)(uintptr_t)local_148);
+        private_kfree((void *)(uintptr_t)local_14c);
+        private_kfree((void *)(uintptr_t)local_150);
+        private_kfree((void *)(uintptr_t)local_154);
+        private_kfree((void *)(uintptr_t)s2);
+        return -1;
+    }
     v0 = (uintptr_t *)memset((void *)(uintptr_t)s8, 0, s0); /* jalr target resolved by relocation */
 
     /* fragment 50: CallSetup */

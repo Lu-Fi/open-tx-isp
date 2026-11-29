@@ -48062,6 +48062,15 @@ static int32_t tisp_msca_init(uint32_t a0, uint32_t a1, uint32_t a2)
     for (i = 0; i < 3; i++) {
         par[i] = (uintptr_t)private_kmalloc(56, 208);
         tmp[i] = par[i];
+        /* BEYOND VENDOR (openimp #1045, user OK 2026-11-29): the vendor memsets the blocks unchecked */
+        if (!par[i]) {
+            while (i--) {
+                private_kfree((void *)(uintptr_t)par[i]);
+                par[i] = 0;
+                tmp[i] = 0;
+            }
+            return -ENOMEM;
+        }
     }
     for (i = 0; i < 3; i++)
         memset((void *)(uintptr_t)par[i], 0, 56);
