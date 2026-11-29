@@ -136,8 +136,12 @@ TESTS += tx_isp_t32_vic_test
 TESTS += tx_isp_t33_rcfg_test
 TESTS += tx_isp_t33_awb_test
 TESTS += tx_isp_t33_bst_test
+TESTS += tx_isp_t33_rinit_bounds_test
 
 tx_isp_t33_rcfg_test: tx_isp_t33_rcfg_test.c $(wildcard ../driver/t32/tx_isp_t3*.h)
+	$(CC) $(CFLAGS) -o $@ $<
+
+tx_isp_t33_rinit_bounds_test: tx_isp_t33_rinit_bounds_test.c $(wildcard ../driver/t32/tx_isp_t3*.h)
 	$(CC) $(CFLAGS) -o $@ $<
 
 tx_isp_t33_awb_test: tx_isp_t33_awb_test.c $(wildcard ../driver/t32/tx_isp_t3*.h)

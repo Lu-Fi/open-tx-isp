@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-11-29: T33 TMO register list sized like the vendor (openimp #1035)
+- Fixed: `tisp_rcfg_tmo_reg_init` writes word 1700 (0x8000c898); the vendor's `tisp_tmo_init` sets `tisp_t33_tmo_rcfg_reg_num` = 1701 before the list is registered (SDK 2.1.0 PRJ008 0xf87a8, 0xf5f40), our list was one 4 KiB page, so the word landed 0xa90 bytes into the next physical page (module text on T33L: oops `t33_awbc_attach+0xeb0`, code word `8000c898`, at a later stream-on). Present since 2026-11-14; the #926/#927 builds only moved the page layout.
+- The TMO list now gets 1701 words (two pages), freed with the same order; the reg_init check buffer `t33_rinit_e` holds 1701 words too.
+- New host guard `tests/tx_isp_t33_rinit_bounds_test`: every T33 reg_init stays inside its list buffer.
+- Device: T33L, runtime ko swap, 20/20 stream start/stop, kill -9 of a streaming client + restart, 0 oops, snapshot 200.
+
 ## 2026-11-29: T10/T20 firmware de-lift: 58 more functions vendor-proven (openimp #539, tests only)
 - New binary-oracle blocks `tests/t10_binoracle/p539a.conf` (13 functions: sequence_write_u16/u32, set_integrator_ae, dis_update_output, get_common_estimations, APICAL_WRITE_8/16, i2c_init_access and the no-op hooks) and `p539b.conf` (5 two-instruction stubs) run our firmware object against the vendor tx-isp-t10.ko in Unicorn (return value, buffers, globals, recorded calls) and must catch every one-token mutant; `make -C tests t10_binoracle_p539a` (SKIP without T10_OEM_KO).
 - The stale mutants of `disfilt.conf` and `apictx.conf` (text changed by later de-lifts) are updated, so those blocks pass again.

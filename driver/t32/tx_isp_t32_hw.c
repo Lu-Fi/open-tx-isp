@@ -641,7 +641,7 @@ static const struct t33_rinit t33_rinit_tab[] = {
 	{ T33_MOD_AE, t33_rcfg_ae_init }, { T33_MOD_AF, t33_rcfg_af_init }, { T33_MOD_TOP, t33_rcfg_ipc_init },
 	{ T33_MOD_LSF, t33_rcfg_lsf_init }, { T33_MOD_MSCA, t33_msca_rinit },
 };
-static u32 t33_rinit_e[T33_SLOT_WORDS];
+static u32 t33_rinit_e[T33_TMO_LIST_WORDS];	/* >= every reg_init (TMO writes word 1700, #1035) */
 u32 t33_rinit_ok, t33_rinit_bad;
 static u64 t33_rinit_logged;
 
@@ -698,8 +698,14 @@ static u8 t33_rc_refresh;
 static unsigned int t33_rc_cur_id;
 u32 t33_rc_errors;
 
+#define T33_TMO_LIST_ORDER	get_order(T33_TMO_LIST_WORDS * 4)
+static unsigned long t33_rc_tmo_list;	/* the TMO list: T33_TMO_LIST_ORDER pages (#1035) */
+
 static void *t33_rc_alloc(u32 n)
 {
+	/* #1035: the TMO list gets the vendor's 1701 words, its reg_init writes word 1700 */
+	if (t33_rc_cur_id == T33_MOD_TMO)
+		return (void *)(t33_rc_tmo_list = t32_dma_zpages(T33_TMO_LIST_ORDER));
 	return n <= PAGE_SIZE ? (void *)t32_dma_zpages(0) : NULL;
 }
 
@@ -710,6 +716,11 @@ static void t33_rc_zero(void *p, u32 n)
 
 static void t33_rc_free(void *p)
 {
+	if (p && (unsigned long)p == t33_rc_tmo_list) {
+		free_pages(t33_rc_tmo_list, T33_TMO_LIST_ORDER);
+		t33_rc_tmo_list = 0;
+		return;
+	}
 	free_page((unsigned long)p);
 }
 

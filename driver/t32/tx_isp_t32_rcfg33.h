@@ -51,6 +51,14 @@
 #define T33_MODULES		40
 
 #define T33_SLOT_WORDS		1024U	/* list capacity per module (vendor max seen: 868) */
+/*
+ * TMO list (8) words as the vendor allocates it: SDK 2.1.0 PRJ008 tisp_tmo_init sets
+ * tisp_t33_tmo_rcfg_reg_num = 1701 (0xf87a8 li v1,1701; 0xf87ac sh) before
+ * tisp_rcfg_module_register(ch, 8, tisp_rcfg_tmo_reg_init), so the list is kmalloc(6804);
+ * tisp_rcfg_tmo_reg_init writes word 1700 (0xf5f40 sw v0,6800(a1) = 0x8000c898).
+ * A one-page list overflows into the next physical page (openimp #1035).
+ */
+#define T33_TMO_LIST_WORDS	0x6a5U
 
 /*
  * Build a module's list from the block's writes: block id registers
