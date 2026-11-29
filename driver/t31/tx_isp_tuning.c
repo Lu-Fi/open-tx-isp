@@ -1,6 +1,6 @@
 #include <linux/module.h>
 #include <linux/workqueue.h>
-
+#include "tx_isp_t31_regs.h"
 #include <linux/platform_device.h>
 #include <linux/of.h>
 #include <linux/interrupt.h>
@@ -7393,15 +7393,15 @@ int tisp_init(void *sensor_info_arg, char *param_name)
         /* OEM stores raw KSEG0 (cached) address. dma_cache_sync
          * invalidates cache before reads, matching OEM pattern. */
         data_b2f3c = (uint32_t)ae0_buffer;
-        data_b2f48 = data_b2f3c + 0x4000;
+        data_b2f48 = data_b2f3c + TISP_AE_HIST_HALF;
         system_reg_write(0xa02c, ae0_phys);
-        system_reg_write(0xa030, ae0_phys + 0x1000);
-        system_reg_write(0xa034, ae0_phys + 0x2000);
-        system_reg_write(0xa038, ae0_phys + 0x3000);
-        system_reg_write(0xa03c, ae0_phys + 0x4000);
-        system_reg_write(0xa040, ae0_phys + 0x4800);
-        system_reg_write(0xa044, ae0_phys + 0x5000);
-        system_reg_write(0xa048, ae0_phys + 0x5800);
+        system_reg_write(0xa030, ae0_phys + TISP_AE_PAGE1);
+        system_reg_write(0xa034, ae0_phys + TISP_AE_PAGE2);
+        system_reg_write(0xa038, ae0_phys + TISP_AE_PAGE3);
+        system_reg_write(0xa03c, ae0_phys + TISP_AE_PAGE4);
+        system_reg_write(0xa040, ae0_phys + TISP_AE_PAGE5);
+        system_reg_write(0xa044, ae0_phys + TISP_AE_PAGE6);
+        system_reg_write(0xa048, ae0_phys + TISP_AE_PAGE7);
         system_reg_write(0xa04c, 0x33);
         pr_info("*** tisp_init: AE0 buffer allocated at 0x%08x ***\n", (uint32_t)ae0_phys);
     } else {
@@ -7413,15 +7413,15 @@ int tisp_init(void *sensor_info_arg, char *param_name)
     if (ae1_buffer != NULL) {
         dma_addr_t ae1_phys = virt_to_phys(ae1_buffer);
         data_b2f54 = (uint32_t)ae1_buffer;
-        data_b2f60 = data_b2f54 + 0x4000;
+        data_b2f60 = data_b2f54 + TISP_AE_HIST_HALF;
         system_reg_write(0xa82c, ae1_phys);
-        system_reg_write(0xa830, ae1_phys + 0x1000);
-        system_reg_write(0xa834, ae1_phys + 0x2000);
-        system_reg_write(0xa838, ae1_phys + 0x3000);
-        system_reg_write(0xa83c, ae1_phys + 0x4000);
-        system_reg_write(0xa840, ae1_phys + 0x4800);
-        system_reg_write(0xa844, ae1_phys + 0x5000);
-        system_reg_write(0xa848, ae1_phys + 0x5800);
+        system_reg_write(0xa830, ae1_phys + TISP_AE_PAGE1);
+        system_reg_write(0xa834, ae1_phys + TISP_AE_PAGE2);
+        system_reg_write(0xa838, ae1_phys + TISP_AE_PAGE3);
+        system_reg_write(0xa83c, ae1_phys + TISP_AE_PAGE4);
+        system_reg_write(0xa840, ae1_phys + TISP_AE_PAGE5);
+        system_reg_write(0xa844, ae1_phys + TISP_AE_PAGE6);
+        system_reg_write(0xa848, ae1_phys + TISP_AE_PAGE7);
         system_reg_write(0xa84c, 0x33);
         pr_info("*** tisp_init: AE1 buffer allocated at 0x%08x ***\n", (uint32_t)ae1_phys);
     } else {
@@ -7439,9 +7439,9 @@ int tisp_init(void *sensor_info_arg, char *param_name)
         data_a2f5c = (uint32_t)awb_buffer;
         data_a2f60 = (uint32_t)awb_phys;
         system_reg_write(0xb03c, awb_phys);
-        system_reg_write(0xb040, awb_phys + 0x1000);
-        system_reg_write(0xb044, awb_phys + 0x2000);
-        system_reg_write(0xb048, awb_phys + 0x3000);
+        system_reg_write(0xb040, awb_phys + TISP_AWB_PAGE1);
+        system_reg_write(0xb044, awb_phys + TISP_AWB_PAGE2);
+        system_reg_write(0xb048, awb_phys + TISP_AWB_PAGE3);
         system_reg_write(0xb04c, 3);
         pr_info("*** tisp_init: AWB DMA buffer virt=%p phys=0x%08x pages=%u ***\n",
                 awb_buffer, data_a2f60, data_a2f58);
@@ -7455,9 +7455,9 @@ int tisp_init(void *sensor_info_arg, char *param_name)
     if (adr_buffer != NULL) {
         dma_addr_t adr_phys_addr = virt_to_phys(adr_buffer);
         system_reg_write(0x4494, adr_phys_addr);
-        system_reg_write(0x4498, adr_phys_addr + 0x1000);
-        system_reg_write(0x449c, adr_phys_addr + 0x2000);
-        system_reg_write(0x44a0, adr_phys_addr + 0x3000);
+        system_reg_write(0x4498, adr_phys_addr + TISP_ADR_PAGE1);
+        system_reg_write(0x449c, adr_phys_addr + TISP_ADR_PAGE2);
+        system_reg_write(0x44a0, adr_phys_addr + TISP_ADR_PAGE3);
         /* OEM enables both ADR statistics DMA banks through 0x4490. */
         system_reg_write(0x4490, 3);
         /* Save for interrupt handler (OEM: data_a2f68/data_a2f6c) */
@@ -7474,9 +7474,9 @@ int tisp_init(void *sensor_info_arg, char *param_name)
     if (dpc_buffer != NULL) {
         dma_addr_t dpc_phys = virt_to_phys(dpc_buffer);
         system_reg_write(0x5b84, dpc_phys);
-        system_reg_write(0x5b88, dpc_phys + 0x1000);
-        system_reg_write(0x5b8c, dpc_phys + 0x2000);
-        system_reg_write(0x5b90, dpc_phys + 0x3000);
+        system_reg_write(0x5b88, dpc_phys + TISP_DPC_PAGE1);
+        system_reg_write(0x5b8c, dpc_phys + TISP_DPC_PAGE2);
+        system_reg_write(0x5b90, dpc_phys + TISP_DPC_PAGE3);
         system_reg_write(0x5b80, 3);  /* Note: control reg is at 0x5b80, not 0x5b94 */
         /* OEM: DPC buffer is shared with defog (data_a2f74/data_a2f78) */
         defog_dma_virt = dpc_buffer;
@@ -7495,9 +7495,9 @@ int tisp_init(void *sensor_info_arg, char *param_name)
         data_a2f84 = (uint32_t)buf6_phys;
         data_a2f7c = 4;
         system_reg_write(0xb8a8, buf6_phys);
-        system_reg_write(0xb8ac, buf6_phys + 0x1000);
-        system_reg_write(0xb8b0, buf6_phys + 0x2000);
-        system_reg_write(0xb8b4, buf6_phys + 0x3000);
+        system_reg_write(0xb8ac, buf6_phys + TISP_BUF6_PAGE1);
+        system_reg_write(0xb8b0, buf6_phys + TISP_BUF6_PAGE2);
+        system_reg_write(0xb8b4, buf6_phys + TISP_BUF6_PAGE3);
         system_reg_write(0xb8b8, 3);
         pr_info("*** tisp_init: Buf6 allocated at 0x%08x ***\n", (uint32_t)buf6_phys);
     } else {
@@ -7519,9 +7519,9 @@ int tisp_init(void *sensor_info_arg, char *param_name)
         dma_addr_t lut_phys = wdr_dma_phys;
         private_dma_cache_sync(NULL, wdr_dma_buffer, 0x8000, DMA_BIDIRECTIONAL);
         system_reg_write(0x2010, lut_phys);
-        system_reg_write(0x2014, lut_phys + 0x2000);
-        system_reg_write(0x2018, lut_phys + 0x4000);
-        system_reg_write(0x201c, lut_phys + 0x6000);
+        system_reg_write(0x2014, lut_phys + TISP_LUT_PAGE1);
+        system_reg_write(0x2018, lut_phys + TISP_LUT_PAGE2);
+        system_reg_write(0x201c, lut_phys + TISP_LUT_PAGE3);
         system_reg_write(0x2020, 0x400);
         system_reg_write(0x2024, 3);
         pr_info("*** tisp_init: ISP LUT buffer allocated at 0x%08x ***\n", (uint32_t)lut_phys);
@@ -33607,36 +33607,36 @@ int tiziano_ae_params_refresh(void)
         /* OEM EXACT: Copy _ae_parameter from tuning binary.
          * The zone spacing fields ([4..18] col, [19..33] row) are overwritten
          * below by the sensor-dimension-based computation loops, matching OEM. */
-        memcpy(&_ae_parameter,      p + 0x0080, 0xa8);
-        memcpy(&ae_exp_th,          p + 0x0128, 0x50);
-        memcpy(&_AePointPos,        p + 0x0178, 0x08);
-        memcpy(&_exp_parameter,     p + 0x0180, 0x2c);
-        memcpy(&ae_ev_step,         p + 0x01ac, 0x14);
-        memcpy(&ae_stable_tol,      p + 0x01c0, 0x10);
-        memcpy(&ae0_ev_list,        p + 0x01d0, 0x28);
-        memcpy(&_lum_list,          p + 0x01f8, 0x28);
+        memcpy(&_ae_parameter,      p + TPARAMS_OFF_AE_PARAMETER, 0xa8);
+        memcpy(&ae_exp_th,          p + TPARAMS_OFF_AE_EXP_TH, 0x50);
+        memcpy(&_AePointPos,        p + TPARAMS_OFF_AEPOINTPOS, 0x08);
+        memcpy(&_exp_parameter,     p + TPARAMS_OFF_EXP_PARAMETER, 0x2c);
+        memcpy(&ae_ev_step,         p + TPARAMS_OFF_AE_EV_STEP, 0x14);
+        memcpy(&ae_stable_tol,      p + TPARAMS_OFF_AE_STABLE_TOL, 0x10);
+        memcpy(&ae0_ev_list,        p + TPARAMS_OFF_AE0_EV_LIST, 0x28);
+        memcpy(&_lum_list,          p + TPARAMS_OFF_LUM_LIST, 0x28);
         /* _at_list is captured directly from the raw day/night runtime blobs
          * at standard-bin read time. */
-        memcpy(&_deflicker_para,    p + 0x0248, 0x0c);
-        memcpy(&_flicker_t,         p + 0x0254, 0x18);
-        memcpy(&_scene_para,        p + 0x026c, 0x2c);
-        memcpy(&ae_scene_mode_th,   p + 0x0298, 0x10);
-        memcpy(&_log2_lut,          p + 0x02a8, 0x50);
-        memcpy(&_weight_lut,        p + 0x02f8, 0x50);
-        memcpy(&_ae_zone_weight,    p + 0x0348, 0x384);
-        memcpy(&_scene_roui_weight, p + 0x06cc, 0x384);
-        memcpy(&_scene_roi_weight,  p + 0x0a50, 0x384);
-        memcpy(&ae_comp_param,      p + 0x0e3c, 0x18);
-        memcpy(&ae_comp_ev_list,    p + 0x0e54, 0x28);
-        memcpy(&ae_extra_at_list,   p + 0x0ea4, 0x28);
+        memcpy(&_deflicker_para,    p + TPARAMS_OFF_DEFLICKER_PARA, 0x0c);
+        memcpy(&_flicker_t,         p + TPARAMS_OFF_FLICKER_T, 0x18);
+        memcpy(&_scene_para,        p + TPARAMS_OFF_SCENE_PARA, 0x2c);
+        memcpy(&ae_scene_mode_th,   p + TPARAMS_OFF_AE_SCENE_MODE_TH, 0x10);
+        memcpy(&_log2_lut,          p + TPARAMS_OFF_LOG2_LUT, 0x50);
+        memcpy(&_weight_lut,        p + TPARAMS_OFF_WEIGHT_LUT, 0x50);
+        memcpy(&_ae_zone_weight,    p + TPARAMS_OFF_AE_ZONE_WEIGHT, 0x384);
+        memcpy(&_scene_roui_weight, p + TPARAMS_OFF_SCENE_ROUI_WEIGHT, 0x384);
+        memcpy(&_scene_roi_weight,  p + TPARAMS_OFF_SCENE_ROI_WEIGHT, 0x384);
+        memcpy(&ae_comp_param,      p + TPARAMS_OFF_AE_COMP_PARAM, 0x18);
+        memcpy(&ae_comp_ev_list,    p + TPARAMS_OFF_AE_COMP_EV_LIST, 0x28);
+        memcpy(&ae_extra_at_list,   p + TPARAMS_OFF_AE_EXTRA_AT_LIST, 0x28);
 
         /* OEM 0x52d74: seed the exposure state only during initial setup.
          * tiziano_ae_dn_params_refresh sets data_a0de8 before calling us so
          * day/night bank changes preserve the live exposure tuple. */
         if (data_a0de8 == 0) {
-            memcpy(&_ae_result, p + 0x0dd4, 0x18);
-            memcpy(&_ae_stat,  p + 0x0dec, 0x14);
-            memcpy(&_ae_wm_q,  p + 0x0e00, 0x3c);
+            memcpy(&_ae_result, p + TPARAMS_OFF_AE_RESULT, 0x18);
+            memcpy(&_ae_stat,  p + TPARAMS_OFF_AE_STAT, 0x14);
+            memcpy(&_ae_wm_q,  p + TPARAMS_OFF_AE_WM_Q, 0x3c);
         }
 
         pr_info("tiziano_ae_params_refresh: loaded AE params from tuning binary "
@@ -33664,8 +33664,8 @@ int tiziano_ae_params_refresh(void)
 
     /* OEM EXACT: ae1 lists from tuning binary at +0x0ecc and +0x0fe8 */
     if (p && tuning_bin_loaded) {
-        memcpy(&ae1_ev_list, p + 0x0ecc, 0x28);
-        memcpy(&ae1_comp_ev_list, p + 0x0fe8, 0x28);
+        memcpy(&ae1_ev_list, p + TPARAMS_OFF_AE1_EV_LIST, 0x28);
+        memcpy(&ae1_comp_ev_list, p + TPARAMS_OFF_AE1_COMP_EV_LIST, 0x28);
     } else {
         memset(&ae1_ev_list, 0, 0x28);
         memset(&ae1_comp_ev_list, 0, 0x28);
@@ -33718,14 +33718,14 @@ int tiziano_ae_params_refresh(void)
      * OEM copies these at 0x85a04..0x85af8 = tparams + 0x0ef4..0x0fe8.
      * Non-WDR sensors will have zeros in these offsets. */
     if (p && tuning_bin_loaded) {
-        memcpy(&ae0_ev_list_wdr,       p + 0x0ef4, 0x28);
-        memcpy(&_lum_list_wdr,         p + 0x0f1c, 0x28);
+        memcpy(&ae0_ev_list_wdr,       p + TPARAMS_OFF_AE0_EV_LIST_WDR, 0x28);
+        memcpy(&_lum_list_wdr,         p + TPARAMS_OFF_LUM_LIST_WDR, 0x28);
         /* _at_list_wdr is captured directly from the raw day/night runtime
          * blobs at standard-bin read time. */
-        memcpy(&_scene_para_wdr,       p + 0x0f6c, 0x2c);
-        memcpy(&ae_scene_mode_th_wdr,  p + 0x0f98, 0x10);
-        memcpy(&ae_comp_param_wdr,     p + 0x0fa8, 0x18);
-        memcpy(&ae_extra_at_list_wdr,  p + 0x0fc0, 0x28);
+        memcpy(&_scene_para_wdr,       p + TPARAMS_OFF_SCENE_PARA_WDR, 0x2c);
+        memcpy(&ae_scene_mode_th_wdr,  p + TPARAMS_OFF_AE_SCENE_MODE_TH_WDR, 0x10);
+        memcpy(&ae_comp_param_wdr,     p + TPARAMS_OFF_AE_COMP_PARAM_WDR, 0x18);
+        memcpy(&ae_extra_at_list_wdr,  p + TPARAMS_OFF_AE_EXTRA_AT_LIST_WDR, 0x28);
     } else {
         memset(&ae0_ev_list_wdr, 0, sizeof(ae0_ev_list_wdr));
         memset(&_lum_list_wdr, 0, sizeof(_lum_list_wdr));
