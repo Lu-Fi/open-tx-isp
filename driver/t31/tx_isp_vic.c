@@ -1664,6 +1664,102 @@ out:
 
 
 
+/* DVP input format for VIC register 0x10 from the sensor mbus code (OEM tx_isp_vic_start,
+ * 00010804-00010b44).  The mbus code picks one of five format classes; the class and the
+ * sensor's DVP pin mapping (dvp->gpio) / SONY mode then give the format bits.
+ * Returns 0 and the format in *fmt, or -1 for an unsupported code or pin mapping. */
+enum vic_dvp_class {
+	VIC_DVP_NONE,		/* fixed format or no format bits (see *fixed) */
+	VIC_DVP_10BIT,		/* 10 bit on the low or high pins */
+	VIC_DVP_8BIT,		/* 8 bit interleaved */
+	VIC_DVP_SPECIAL,	/* 12 bit style */
+	VIC_DVP_BAD,
+};
+
+static enum vic_dvp_class vic_dvp_classify(u32 mbus_code, u32 *fixed)
+{
+	*fixed = 0;
+	if (mbus_code >= 0x3010) {
+		if (mbus_code >= 0x3200 && mbus_code < 0x3210)	/* RGBIR 10 bit */
+			return VIC_DVP_10BIT;
+		if (mbus_code >= 0x3300 && mbus_code < 0x3310)	/* RGBIR 12 bit */
+			return VIC_DVP_SPECIAL;
+		if (mbus_code >= 0x3100 && mbus_code < 0x3110)	/* RGBIR 8 bit */
+			return VIC_DVP_8BIT;
+		if (mbus_code >= 0x3013 && mbus_code < 0x3015)	/* DPCM8 Bayer */
+			return VIC_DVP_8BIT;
+		if (mbus_code >= 0x3010 && mbus_code < 0x3013)	/* 12 bit Bayer */
+			return VIC_DVP_SPECIAL;
+		if (mbus_code >= 0x3110)
+			return VIC_DVP_BAD;
+		return VIC_DVP_NONE;	/* 0x3015..0x30ff: no format bits */
+	}
+	if (mbus_code >= 0x300e && mbus_code < 0x3010)	/* 10 bit GBRG/RGGB */
+		return VIC_DVP_10BIT;
+	if (mbus_code == 0x300a || mbus_code == 0x3007)	/* 10 bit SGRBG / SBGGR */
+		return VIC_DVP_10BIT;
+	if (mbus_code == 0x3008)			/* 10 bit SGBRG */
+		return VIC_DVP_SPECIAL;
+	if (mbus_code >= 0x3001 && mbus_code < 0x3003) {	/* 2x8 bit Bayer */
+		*fixed = 0xc0000;
+		return VIC_DVP_8BIT;
+	}
+	if (mbus_code == 0x2011 || (mbus_code >= 0x2002 && mbus_code < 0x2006)) {
+		*fixed = 0xc0000;
+		return VIC_DVP_NONE;
+	}
+	if (mbus_code == 0x1008) {
+		*fixed = 0x80000;
+		return VIC_DVP_NONE;
+	}
+	if (mbus_code == 0x1006) {
+		*fixed = 0xa0000;
+		return VIC_DVP_NONE;
+	}
+	return VIC_DVP_BAD;
+}
+
+/* BEGIN vic_dvp_input_fmt (host equivalence test extracts this block) */
+static int vic_dvp_input_fmt(const struct tx_isp_dvp_bus *dvp, u32 mbus_code, u32 *fmt)
+{
+	bool sony = dvp->mode == SENSOR_DVP_SONY_MODE;
+	u32 fixed;
+
+	switch (vic_dvp_classify(mbus_code, &fixed)) {
+	case VIC_DVP_10BIT:
+		if (dvp->gpio == DVP_PA_LOW_10BIT)
+			*fmt = sony ? 0x30000 : 0x20000;
+		else if (dvp->gpio == DVP_PA_HIGH_10BIT)
+			*fmt = sony ? 0x130000 : 0x120000;
+		else {
+			pr_err("%s VIC failed to config DVP %smode!(10bits-sensor)\n",
+			       __func__, sony ? "SONY " : "");
+			return -1;
+		}
+		return 0;
+	case VIC_DVP_8BIT:
+		/* the fixed bits (0xc0000 for 2x8 Bayer, 0 for RGBIR8) stay unless the high pins are used */
+		*fmt = fixed;
+		if (dvp->gpio == DVP_PA_HIGH_8BIT)
+			*fmt = 0x100000;
+		else if (dvp->gpio != DVP_PA_LOW_8BIT) {
+			pr_err("%s VIC failed to config DVP mode!(8bits-sensor)\n", __func__);
+			return -1;
+		}
+		return 0;
+	case VIC_DVP_SPECIAL:
+		*fmt = sony ? 0x50000 : 0x40000;
+		return 0;
+	case VIC_DVP_NONE:
+		*fmt = fixed;
+		return 0;
+	default:
+		pr_err("%s VIC do not support this format 0x%x\n", __func__, mbus_code);
+		return -1;
+	}
+}
+/* END vic_dvp_input_fmt */
+
 /* tx_isp_vic_start - Following EXACT Binary Ninja flow with reference driver sequences */
 int tx_isp_vic_start(struct tx_isp_vic_device *vic_dev)
 {
@@ -1865,102 +1961,9 @@ int tx_isp_vic_start(struct tx_isp_vic_device *vic_dev)
         if (isp_dev && isp_dev->sensor)
             mbus_code = isp_dev->sensor->video.mbus.code;
 
-        /* OEM exact mbus_code → VIC input format switch.
-         * Determines the DVP data format bits for VIC register 0x10. */
-        if (mbus_code >= 0x3010) {
-            if (mbus_code >= 0x3200 && mbus_code < 0x3210) {
-                /* RGBIR 10-bit native */
-                goto dvp_10bit_native;
-            } else if (mbus_code >= 0x3300 && mbus_code < 0x3310) {
-                /* RGBIR 12-bit → special format */
-                goto dvp_special;
-            } else if (mbus_code >= 0x3100 && mbus_code < 0x3110) {
-                /* RGBIR 8-bit → 8-bit interleaved */
-                goto dvp_8bit_interleaved;
-            } else if (mbus_code >= 0x3013 && mbus_code < 0x3015) {
-                /* DPCM8 Bayer → 8-bit interleaved */
-                goto dvp_8bit_interleaved;
-            } else if (mbus_code >= 0x3010 && mbus_code < 0x3013) {
-                /* 12-bit Bayer → special format */
-                goto dvp_special;
-            } else if (mbus_code >= 0x3110) {
-                goto dvp_fmt_unsupported;
-            }
-        } else if (mbus_code >= 0x300e && mbus_code < 0x3010) {
-            /* 10-bit Bayer GBRG/RGGB (0x300e, 0x300f) */
-            goto dvp_10bit_native;
-        } else if (mbus_code == 0x300a) {
-            /* 10-bit SGRBG */
-            goto dvp_10bit_native;
-        } else if (mbus_code == 0x3008) {
-            /* 10-bit SGBRG → special format */
-            goto dvp_special;
-        } else if (mbus_code == 0x3007) {
-            /* 10-bit SBGGR */
-            goto dvp_10bit_native;
-        } else if (mbus_code >= 0x3001 && mbus_code < 0x3003) {
-            /* 8-bit Bayer interleaved (2x8) */
-            vic_input_fmt = 0xc0000;
-            goto dvp_8bit_interleaved;
-        } else if (mbus_code == 0x2011 ||
-                   (mbus_code >= 0x2002 && mbus_code < 0x2006)) {
-            vic_input_fmt = 0xc0000;
-        } else if (mbus_code == 0x1008) {
-            vic_input_fmt = 0x80000;
-        } else if (mbus_code == 0x1006) {
-            vic_input_fmt = 0xa0000;
-        } else {
-            goto dvp_fmt_unsupported;
-        }
-        goto dvp_apply;
-
-dvp_10bit_native:
-        if (dvp->mode != SENSOR_DVP_SONY_MODE) {
-            if (dvp->gpio == DVP_PA_LOW_10BIT) {
-                vic_input_fmt = 0x20000;
-            } else if (dvp->gpio == DVP_PA_HIGH_10BIT) {
-                vic_input_fmt = 0x120000;
-            } else {
-                pr_err("%s[%d] VIC failed to config DVP mode!(10bits-sensor)\n",
-                       __func__, __LINE__);
-                return -1;
-            }
-        } else {
-            if (dvp->gpio == DVP_PA_LOW_10BIT) {
-                vic_input_fmt = 0x30000;
-            } else if (dvp->gpio == DVP_PA_HIGH_10BIT) {
-                vic_input_fmt = 0x130000;
-            } else {
-                pr_err("%s[%d] VIC failed to config DVP SONY mode!(10bits-sensor)\n",
-                       __func__, __LINE__);
-                return -1;
-            }
-        }
-        goto dvp_apply;
-
-dvp_8bit_interleaved:
-        /* vic_input_fmt keeps value from entry (0xc0000 for Bayer8, 0 for RGBIR8) */
-        if (dvp->gpio == DVP_PA_HIGH_8BIT)
-            vic_input_fmt = 0x100000;
-        else if (dvp->gpio != DVP_PA_LOW_8BIT) {
-            pr_err("%s[%d] VIC failed to config DVP mode!(8bits-sensor)\n",
-                   __func__, __LINE__);
+        /* OEM exact mbus_code -> VIC input format (VIC register 0x10). */
+        if (vic_dvp_input_fmt(dvp, mbus_code, &vic_input_fmt))
             return -1;
-        }
-        goto dvp_apply;
-
-dvp_special:
-        vic_input_fmt = 0x40000;
-        if (dvp->mode == SENSOR_DVP_SONY_MODE)
-            vic_input_fmt = 0x50000;
-        goto dvp_apply;
-
-dvp_fmt_unsupported:
-        pr_err("%s[%d] VIC do not support this format 0x%x\n",
-               __func__, __LINE__, mbus_code);
-        return -1;
-
-dvp_apply:
         /* Apply DVP polarity: hsync_polar==2 → bit 1, vsync_polar==2 → bit 0 */
         if (dvp->polar.hsync_polar == 2)
             vic_input_fmt |= 2;
