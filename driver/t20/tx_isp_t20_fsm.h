@@ -214,13 +214,13 @@ struct t20_fsm_cmos {
 		uint16_t integration_time;	/* 0x1c4: lines */
 	};
 	uint16_t field_1c6;
-	uint16_t field_1c8;
+	uint16_t integration_time_long;	/* 0x1c8: WDR long integration time, lines */
 	uint16_t exposure_ratio;	/* 0x1ca: Q6, 0x40 = 1 */
 	int32_t sensor_again_log2;	/* 0x1cc */
 	int32_t sensor_dgain_log2;	/* 0x1d0 */
 	int32_t isp_dgain_log2;		/* 0x1d4 */
-	uint32_t field_1d8;
-	uint32_t field_1dc;
+	uint32_t target_gain_log2;	/* 0x1d8: total gain target, log2 */
+	uint32_t target_gain_delta;	/* 0x1dc: |new - previous| target */
 	uint8_t pad_1e0[4];
 	uint32_t isp_dgain_hw_max_log2;	/* 0x1e4: ISP digital gain hardware max, log2 <<16 */
 };
@@ -430,7 +430,7 @@ struct t20_fsm_sharpening {
 	uint16_t field_20;
 	uint8_t field_22;
 	uint8_t pad_23[41];
-	uint8_t field_4c;
+	uint8_t mode;		/* 0x4c: 0x2d = initialised, 0x2e = histogram update */
 	uint8_t field_4d;
 	uint8_t field_4e;
 	uint8_t pad_4f;
@@ -442,9 +442,9 @@ struct t20_fsm_sharpening {
 	uint32_t field_5c;
 	uint8_t field_60;
 	uint8_t pad_61;
-	uint16_t field_62;
-	uint16_t field_64;
-	uint8_t field_66;
+	uint16_t offset;	/* 0x62: signed curve offset */
+	uint16_t inv_slope;	/* 0x64: inverse slope, 0x3ff max */
+	uint8_t gamma_log2;	/* 0x66: log2 of the last gamma entry */
 	uint8_t pad_67;
 	union {
 		uint32_t hist[256];	/* 0x68: luminance histogram */
@@ -493,10 +493,10 @@ struct t20_fsm_dis {
 	uint32_t field_14;
 	uint32_t field_18;
 	uint32_t field_1c;
-	uint32_t field_20;
-	uint32_t field_24;
-	uint32_t field_28;
-	uint8_t pad_2c[0x1800];
+	uint32_t busy;			/* 0x20: stats update in progress */
+	uint32_t busy_count;		/* 0x24: interrupts seen while busy */
+	uint32_t block_capacity;	/* 0x28: motion block slots (256) */
+	uint8_t motion_blocks[0x1800];	/* 0x2c: 256 x 24-byte records */
 	uint32_t out_x;			/* 0x182c */
 	uint32_t out_y;			/* 0x1830 */
 	uint32_t out_w;			/* 0x1834 */
@@ -607,10 +607,10 @@ struct t20_fsm_matrix_yuv {
 	uint8_t field_a8;
 	uint8_t pad_a9;
 	int16_t transform_aa[12];	/* 0xaa */
-	uint8_t field_c2;
+	uint8_t ds1_output_mode;	/* 0xc2: DS1 matrix/out mode */
 	uint8_t pad_c3;
 	int16_t transform_c4[12];	/* 0xc4 */
-	uint8_t field_dc;
+	uint8_t ds2_output_mode;	/* 0xdc: DS2 matrix/out mode */
 	uint8_t pad_dd;
 	int16_t transform_de[12];	/* 0xde */
 	uint16_t color_mode;		/* 0xf6: COLOR_MODE API value */
