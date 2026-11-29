@@ -6332,10 +6332,10 @@ int32_t init_isp_set(int32_t arg1);
 int32_t preview_set_supported(void);
 int32_t _GET_LOOKUP_PTR(int32_t arg1);
 int32_t _GET_LUT_PTR(uint32_t a0);
-int32_t _GET_UCHAR_PTR(int32_t arg1);
-int32_t _GET_USHORT_PTR(int32_t arg1);
-int32_t _GET_UINT_PTR(int32_t arg1);
-int32_t _GET_MOD_ENTRY16_PTR(int32_t arg1);
+int32_t _GET_UCHAR_PTR(int32_t calibration_id);
+int32_t _GET_USHORT_PTR(int32_t calibration_id);
+int32_t _GET_UINT_PTR(int32_t calibration_id);
+int32_t _GET_MOD_ENTRY16_PTR(int32_t calibration_id);
 uint32_t _GET_ROWS(int32_t arg1);
 uint32_t _GET_COLS(int32_t arg1);
 int32_t _GET_LEN(int32_t arg1);
@@ -6822,7 +6822,7 @@ int32_t color_matrix_fsm_process_interrupt(void);
 int32_t matrix_matrix_multiply(void *arg1, void *arg2, void *arg3, int32_t arg4, int32_t arg5, int32_t arg6);
 int32_t complement_to_direct(int32_t arg1);
 int32_t direct_to_complement(int32_t arg1);
-int32_t color_matrix_recalculate(int32_t *arg1);
+int32_t color_matrix_recalculate(int32_t *fsm);
 int32_t color_matrix_setup(int16_t *arg1, int16_t arg2, int16_t arg3, int16_t arg4, int16_t arg5, int16_t arg6, int16_t arg7, int16_t arg8, int16_t arg9, int16_t arg10);
 int32_t shading_mesh_reload(int32_t arg1);
 int32_t shading_mesh_load(int32_t arg1);
@@ -6867,7 +6867,7 @@ uint32_t sensor_fsm_switch_state(int32_t *fsm, int32_t new_state);
 uint32_t sensor_fsm_process_state(int32_t *fsm);
 int32_t sensor_fsm_process_event(int32_t *fsm, int32_t event);
 void* cmos_fsm_clear(uintptr_t a0);
-int32_t cmos_request_interrupt(int32_t *arg1, int32_t arg2);
+int32_t cmos_request_interrupt(int32_t *fsm, int32_t mask);
 int cmos_fsm_switch_state(int32_t *arg1, int32_t arg2);
 int32_t cmos_fsm_process_state(int32_t *arg1);
 int32_t cmos_fsm_process_event(int32_t *arg1, int32_t arg2);
@@ -6876,22 +6876,22 @@ void defect_pixel_fsm_switch_state(int32_t *fsm, int32_t new_state);
 void defect_pixel_fsm_process_state(int32_t *arg1);
 int32_t defect_pixel_fsm_process_event(int32_t *arg1, int32_t arg2);
 int32_t AE_fsm_clear(void *arg1);
-int32_t AE_request_interrupt(int32_t *arg1, int32_t arg2);
+int32_t AE_request_interrupt(int32_t *fsm, int32_t mask);
 int32_t AE_fsm_switch_state(int32_t *arg1, int32_t arg2);
 int32_t AE_fsm_process_state(int32_t *arg1);
 int32_t AE_fsm_process_event(int32_t *arg1, int32_t arg2);
 int32_t AWB_fsm_clear(uintptr_t a0);
-int32_t AWB_request_interrupt(int32_t *arg1, int32_t arg2);
+int32_t AWB_request_interrupt(int32_t *fsm, int32_t mask);
 int32_t AWB_fsm_switch_state(int32_t *arg1, int32_t arg2);
 int32_t AWB_fsm_process_state(int32_t *arg1);
 int32_t AWB_fsm_process_event(int32_t *arg1, int32_t arg2);
 int32_t color_matrix_fsm_clear(void *arg1);
-int32_t color_matrix_request_interrupt(int32_t *arg1, int32_t arg2);
+int32_t color_matrix_request_interrupt(int32_t *fsm, int32_t mask);
 int color_matrix_fsm_switch_state(int32_t *arg1, int32_t arg2);
 void color_matrix_fsm_process_state(int32_t *arg1);
 int32_t color_matrix_fsm_process_event(int32_t *arg1, int32_t arg2);
 uint32_t iridix_fsm_clear(void *arg1);
-int32_t iridix_request_interrupt(int32_t *arg1, int32_t arg2);
+int32_t iridix_request_interrupt(int32_t *fsm, int32_t mask);
 int iridix_fsm_switch_state(int32_t *arg1, int32_t arg2);
 void iridix_fsm_process_state(int32_t *arg1);
 int32_t iridix_fsm_process_event(int32_t *fsm, int32_t event);
@@ -6909,17 +6909,17 @@ void flash_fsm_switch_state(int32_t *arg1, int32_t arg2);
 void flash_fsm_process_state(int32_t *arg1);
 int32_t flash_fsm_process_event(int32_t *fsm, int32_t event);
 int32_t crop_fsm_clear(void *fsm);
-int32_t crop_request_interrupt(int32_t *arg1, int32_t arg2);
+int32_t crop_request_interrupt(int32_t *fsm, int32_t mask);
 int32_t crop_fsm_switch_state(int32_t *arg1, int32_t arg2);
 int32_t crop_fsm_process_state(int32_t *arg1);
 int32_t crop_fsm_process_event(int32_t *arg1, int32_t arg2);
 int32_t general_fsm_clear(uintptr_t a0);
-int32_t general_request_interrupt(int32_t *arg1, int32_t arg2);
+int32_t general_request_interrupt(int32_t *fsm, int32_t mask);
 void general_fsm_switch_state(int32_t *arg1, int32_t arg2);
 int32_t general_fsm_process_state(int32_t *arg1);
 int32_t general_fsm_process_event(void);
 int32_t dis_fsm_clear(uintptr_t a0);
-int32_t dis_request_interrupt(int32_t *arg1, int32_t arg2);
+int32_t dis_request_interrupt(int32_t *fsm, int32_t mask);
 void dis_fsm_switch_state(int32_t *fsm, int32_t new_state);
 void dis_fsm_process_state(int32_t *arg1);
 int32_t dis_fsm_process_event(int32_t *fsm, int32_t event);
@@ -6966,7 +6966,7 @@ int32_t AWB_fsm_process_interrupt(int32_t *arg1, char arg2);
 int32_t awb_zones_calculate(void);
 int32_t compute_weight(int32_t arg1, int32_t arg2, void *arg3, int32_t *arg4, void *arg5, void *arg6);
 int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *arg1);
-int32_t awb_calc_avg_weighted_gr_gb(int32_t *arg1);
+int32_t awb_calc_avg_weighted_gr_gb(int32_t *awb_fsm);
 int32_t awb_process_temp_and_shift(void);
 int32_t awb_detect_light_source(uintptr_t a0);
 int32_t awb_process_light_source(int32_t *arg1);
@@ -17115,27 +17115,27 @@ int32_t _GET_LUT_PTR(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f3f4 origin=model_output original=_GET_UCHAR_PTR */
-int32_t _GET_UCHAR_PTR(int32_t arg1)
+int32_t _GET_UCHAR_PTR(int32_t calibration_id)
 {
-	return _GET_LUT_PTR(arg1);
+	return _GET_LUT_PTR(calibration_id);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f404 origin=model_output original=_GET_USHORT_PTR */
-int32_t _GET_USHORT_PTR(int32_t arg1)
+int32_t _GET_USHORT_PTR(int32_t calibration_id)
 {
-	return _GET_LUT_PTR(arg1);
+	return _GET_LUT_PTR(calibration_id);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f414 origin=model_output original=_GET_UINT_PTR */
-int32_t _GET_UINT_PTR(int32_t arg1)
+int32_t _GET_UINT_PTR(int32_t calibration_id)
 {
-	return _GET_LUT_PTR(arg1);
+	return _GET_LUT_PTR(calibration_id);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f424 origin=model_output original=_GET_MOD_ENTRY16_PTR */
-int32_t _GET_MOD_ENTRY16_PTR(int32_t arg1)
+int32_t _GET_MOD_ENTRY16_PTR(int32_t calibration_id)
 {
-	return _GET_LUT_PTR(arg1);
+	return _GET_LUT_PTR(calibration_id);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f444 origin=model_output original=_GET_ROWS */
@@ -31413,10 +31413,10 @@ finish:
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001fac0 origin=model_output original=ae_roi.part.1 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t ae_roi_part_1(void *arg1, int32_t arg2, int32_t *arg3) __asm__("ae_roi.part.1");
+int32_t ae_roi_part_1(void *api, int32_t roi_bounds, int32_t *status) __asm__("ae_roi.part.1");
 #endif
 /*
- * #375: OEM ae_roi.part.1 (vendor 4ea12e1f 0x1f1e0) / awb_roi.part.2 (0x1f470).  arg2 = x0 << 24 | y0 << 16 |
+ * #375: OEM ae_roi.part.1 (vendor 4ea12e1f 0x1f1e0) / awb_roi.part.2 (0x1f470).  roi_bounds = x0 << 24 | y0 << 16 |
  * x1 << 8 | y1 (zone units 0..255); the zone weight bytes (rows = reg >> 8 & 0xff, cols = reg & 0xff, stride 15)
  * get 0xf inside the window and 0 outside, mirrored by the flip bytes +0x12 / +0x14 of the context at api +4.
  * The lift kept the column counter in a `uint32_t *` (stepped 4 per zone), read the flip bytes from the API
@@ -31467,9 +31467,9 @@ static int32_t t30_roi_zone_write(void *api, uint32_t arg2, int32_t *status, uin
 	}
 }
 
-int32_t ae_roi_part_1(void *arg1, int32_t arg2, int32_t *arg3)
+int32_t ae_roi_part_1(void *api, int32_t roi_bounds, int32_t *status)
 {
-	return t30_roi_zone_write(arg1, (uint32_t)arg2, arg3, 0x73c, 0x830, 0x1e00);
+	return t30_roi_zone_write(api, (uint32_t)roi_bounds, status, 0x73c, 0x830, 0x1e00);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001fd50 origin=model_output original=awb_roi.part.2 */
@@ -36328,9 +36328,9 @@ static int32_t tx_isp_t30_color_matrix_recalculate(int32_t *arg1,
 	return result;
 }
 
-int32_t color_matrix_recalculate(int32_t *arg1)
+int32_t color_matrix_recalculate(int32_t *fsm)
 {
-	return tx_isp_t30_color_matrix_recalculate(arg1, true);
+	return tx_isp_t30_color_matrix_recalculate(fsm, true);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027088 origin=model_output original=color_matrix_setup */
@@ -39407,9 +39407,9 @@ void* cmos_fsm_clear(uintptr_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e188 origin=model_output original=cmos_request_interrupt */
-int32_t cmos_request_interrupt(int32_t *arg1, int32_t arg2)
+int32_t cmos_request_interrupt(int32_t *fsm, int32_t mask)
 {
-	return tx_isp_t30_fsm_request_interrupt(arg1, arg2);
+	return tx_isp_t30_fsm_request_interrupt(fsm, mask);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e20c origin=model_output original=cmos_fsm_switch_state */
@@ -39673,9 +39673,9 @@ int32_t AE_fsm_clear(void *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e7a0 origin=model_output original=AE_request_interrupt */
-int32_t AE_request_interrupt(int32_t *arg1, int32_t arg2)
+int32_t AE_request_interrupt(int32_t *fsm, int32_t mask)
 {
-	return tx_isp_t30_fsm_request_interrupt(arg1, arg2);
+	return tx_isp_t30_fsm_request_interrupt(fsm, mask);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e824 origin=model_output original=AE_fsm_switch_state */
@@ -39827,9 +39827,9 @@ int32_t AWB_fsm_clear(uintptr_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002eb34 origin=model_output original=AWB_request_interrupt */
-int32_t AWB_request_interrupt(int32_t *arg1, int32_t arg2)
+int32_t AWB_request_interrupt(int32_t *fsm, int32_t mask)
 {
-	return tx_isp_t30_fsm_request_interrupt(arg1, arg2);
+	return tx_isp_t30_fsm_request_interrupt(fsm, mask);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ebb8 origin=model_output original=AWB_fsm_switch_state */
@@ -39972,9 +39972,9 @@ int32_t color_matrix_fsm_clear(void *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002eec8 origin=model_output original=color_matrix_request_interrupt */
-int32_t color_matrix_request_interrupt(int32_t *arg1, int32_t arg2)
+int32_t color_matrix_request_interrupt(int32_t *fsm, int32_t mask)
 {
-	return tx_isp_t30_fsm_request_interrupt(arg1, arg2);
+	return tx_isp_t30_fsm_request_interrupt(fsm, mask);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ef4c origin=model_output original=color_matrix_fsm_switch_state */
@@ -40067,9 +40067,9 @@ uint32_t iridix_fsm_clear(void *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f118 origin=model_output original=iridix_request_interrupt */
-int32_t iridix_request_interrupt(int32_t *arg1, int32_t arg2)
+int32_t iridix_request_interrupt(int32_t *fsm, int32_t mask)
 {
-	return tx_isp_t30_fsm_request_interrupt(arg1, arg2);
+	return tx_isp_t30_fsm_request_interrupt(fsm, mask);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f19c origin=model_output original=iridix_fsm_switch_state */
@@ -40425,9 +40425,9 @@ int32_t crop_fsm_clear(void *fsm)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f978 origin=model_output original=crop_request_interrupt */
-int32_t crop_request_interrupt(int32_t *arg1, int32_t arg2)
+int32_t crop_request_interrupt(int32_t *fsm, int32_t mask)
 {
-	return tx_isp_t30_fsm_request_interrupt(arg1, arg2);
+	return tx_isp_t30_fsm_request_interrupt(fsm, mask);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f9fc origin=model_output original=crop_fsm_switch_state */
@@ -40519,9 +40519,9 @@ int32_t general_fsm_clear(uintptr_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fb84 origin=model_output original=general_request_interrupt */
-int32_t general_request_interrupt(int32_t *arg1, int32_t arg2)
+int32_t general_request_interrupt(int32_t *fsm, int32_t mask)
 {
-	return tx_isp_t30_fsm_request_interrupt(arg1, arg2);
+	return tx_isp_t30_fsm_request_interrupt(fsm, mask);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fc08 origin=model_output original=general_fsm_switch_state */
@@ -40590,9 +40590,9 @@ int32_t dis_fsm_clear(uintptr_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fc84 origin=model_output original=dis_request_interrupt */
-int32_t dis_request_interrupt(int32_t *arg1, int32_t arg2)
+int32_t dis_request_interrupt(int32_t *fsm, int32_t mask)
 {
-	return tx_isp_t30_fsm_request_interrupt(arg1, arg2);
+	return tx_isp_t30_fsm_request_interrupt(fsm, mask);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fd08 origin=model_output original=dis_fsm_switch_state */
@@ -43510,9 +43510,9 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034e08 origin=model_output original=awb_calc_avg_weighted_gr_gb */
-int32_t awb_calc_avg_weighted_gr_gb(int32_t *arg1)
+int32_t awb_calc_avg_weighted_gr_gb(int32_t *awb_fsm)
 {
-	return awb_calc_avg_weighted_gr_gb_mesh(arg1);
+	return awb_calc_avg_weighted_gr_gb_mesh(awb_fsm);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034e18 origin=model_output original=awb_process_temp_and_shift */
