@@ -182,7 +182,7 @@ static void subsection(int32_t *result, int32_t blend_pct,
 	int16_t *lookup_x = gam_lut_a;
 	int16_t *lookup_y = gam_lut_b;
 	int32_t v0_val = 2 << (prec_a & 0x1f);
-	int32_t fp;
+	int32_t bins_q;
 	int32_t half_a = (1 << (prec_a & 0x1f)) / 2;
 	int j;
 
@@ -215,14 +215,14 @@ static void subsection(int32_t *result, int32_t blend_pct,
 			}
 		}
 		if (j == 0x81)
-			result[4] = (int32_t)(int16_t)lookup_x[0x80];
+			result[4] = (int32_t)(int16_t)lookup_x[ADR_LOOKUP_LAST];
 
-		fp = num_bins << (prec_a & 0x1f);
+		bins_q = num_bins << (prec_a & 0x1f);
 
 		/* Kneepoint 2 */
 		{
 			int32_t idx = (fix_point_div_32(prec_a,
-					result[4] << (prec_a & 0x1f), fp) + half_a)
+					result[4] << (prec_a & 0x1f), bins_q) + half_a)
 					>> (prec_a & 0x1f);
 			int32_t sub_arg1 = lut[idx] / 2;
 			int32_t map_in2 = (fix_point_div_32(prec_a,
@@ -248,17 +248,17 @@ static void subsection(int32_t *result, int32_t blend_pct,
 				}
 			}
 			if (j == 0x81)
-				result[2] = (int32_t)(int16_t)lookup_x[0x80];
+				result[2] = (int32_t)(int16_t)lookup_x[ADR_LOOKUP_LAST];
 
 			/* OEM EXACT: Kneepoints 1 and 3 via two separate subsection_map calls.
 			 * Kneepoint 1 uses result[2] index and mapped2 alone.
 			 * Kneepoint 3 uses average of result[4]/result[2] indices and mapped/mapped2. */
 			{
 				int32_t idx2 = (fix_point_div_32(prec_a,
-						result[2] << (prec_a & 0x1f), fp) + half_a)
+						result[2] << (prec_a & 0x1f), bins_q) + half_a)
 						>> (prec_a & 0x1f);
 				int32_t idx4 = (fix_point_div_32(prec_a,
-						result[4] << (prec_a & 0x1f), fp) + half_a)
+						result[4] << (prec_a & 0x1f), bins_q) + half_a)
 						>> (prec_a & 0x1f);
 
 				/* Kneepoint 1: OEM third subsection_map call */
@@ -288,7 +288,7 @@ static void subsection(int32_t *result, int32_t blend_pct,
 						}
 					}
 					if (j == 0x81)
-						result[1] = (int32_t)(int16_t)lookup_x[0x80];
+						result[1] = (int32_t)(int16_t)lookup_x[ADR_LOOKUP_LAST];
 				}
 
 				/* Kneepoint 3: OEM fourth subsection_map call */
@@ -318,7 +318,7 @@ static void subsection(int32_t *result, int32_t blend_pct,
 						}
 					}
 					if (j == 0x81)
-						result[3] = (int32_t)(int16_t)lookup_x[0x80];
+						result[3] = (int32_t)(int16_t)lookup_x[ADR_LOOKUP_LAST];
 				}
 			}
 		}
@@ -487,155 +487,155 @@ static void adr_store_ctc_curve9(const int32_t *curve9, int32_t *ctc8)
  * Maps arg1[i] (block X values) through a 9-kneepoint curve (var_1b4)
  * using arg13 (base Y values), writes to arg2[i].
  */
-static void adr_interp_9pt(int32_t *arg1, int32_t *arg2, int32_t *arg13,
+static void adr_interp_9pt(int32_t *x_in, int32_t *y_out, int32_t *knot_y,
 			   int32_t *curve9, int count)
 {
 	int i;
 
 	for (i = 0; i < count; i++) {
-		int32_t x = arg1[i];
+		int32_t x = x_in[i];
 
-		/* Default: copy from arg13 */
-		arg2[i] = arg13[i];
+		/* Default: copy from knot_y */
+		y_out[i] = knot_y[i];
 
 		if (x < curve9[0]) {
-			int32_t y0 = arg13[0];
+			int32_t y0 = knot_y[0];
 			if (y0 >= 0) {
 				int32_t v = (int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, y0 << 0xa, curve9[0] << 0xa),
 					(curve9[0] - x) << 0xa) + 0x200) >> 0xa;
-				arg2[i] = arg13[0] - v;
+				y_out[i] = knot_y[0] - v;
 			}
 		} else if (x < curve9[1]) {
-			int32_t y_hi = arg13[1];
-			int32_t y_lo = arg13[0];
+			int32_t y_hi = knot_y[1];
+			int32_t y_lo = knot_y[0];
 			int32_t diff = y_hi - y_lo;
 			int32_t seg = (curve9[1] - curve9[0]) << 0xa;
 			int32_t dist = (curve9[1] - x) << 0xa;
 			if (diff < 0) {
-				arg2[i] = ((int32_t)(fix_point_mult2_32(0xa,
+				y_out[i] = ((int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, (y_lo - y_hi) << 0xa, seg),
-					dist) + 0x200) >> 0xa) + arg13[1];
+					dist) + 0x200) >> 0xa) + knot_y[1];
 			} else {
 				int32_t v = (int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, diff << 0xa, seg),
 					dist) + 0x200) >> 0xa;
-				arg2[i] = arg13[1] - v;
+				y_out[i] = knot_y[1] - v;
 			}
 		} else if (x < curve9[2]) {
-			int32_t y_hi = arg13[2];
-			int32_t y_lo = arg13[1];
+			int32_t y_hi = knot_y[2];
+			int32_t y_lo = knot_y[1];
 			int32_t diff = y_hi - y_lo;
 			int32_t seg = (curve9[2] - curve9[1]) << 0xa;
 			int32_t dist = (curve9[2] - x) << 0xa;
 			if (diff < 0) {
-				arg2[i] = ((int32_t)(fix_point_mult2_32(0xa,
+				y_out[i] = ((int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, (y_lo - y_hi) << 0xa, seg),
-					dist) + 0x200) >> 0xa) + arg13[2];
+					dist) + 0x200) >> 0xa) + knot_y[2];
 			} else {
 				int32_t v = (int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, diff << 0xa, seg),
 					dist) + 0x200) >> 0xa;
-				arg2[i] = arg13[2] - v;
+				y_out[i] = knot_y[2] - v;
 			}
 		} else if (x < curve9[3]) {
-			int32_t y_hi = arg13[3];
-			int32_t y_lo = arg13[2];
+			int32_t y_hi = knot_y[3];
+			int32_t y_lo = knot_y[2];
 			int32_t diff = y_hi - y_lo;
 			int32_t seg = (curve9[3] - curve9[2]) << 0xa;
 			int32_t dist = (curve9[3] - x) << 0xa;
 			if (diff < 0) {
-				arg2[i] = ((int32_t)(fix_point_mult2_32(0xa,
+				y_out[i] = ((int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, (y_lo - y_hi) << 0xa, seg),
-					dist) + 0x200) >> 0xa) + arg13[3];
+					dist) + 0x200) >> 0xa) + knot_y[3];
 			} else {
 				int32_t v = (int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, diff << 0xa, seg),
 					dist) + 0x200) >> 0xa;
-				arg2[i] = arg13[3] - v;
+				y_out[i] = knot_y[3] - v;
 			}
 		} else if (x < curve9[4]) {
-			int32_t y_hi = arg13[4];
-			int32_t y_lo = arg13[3];
+			int32_t y_hi = knot_y[4];
+			int32_t y_lo = knot_y[3];
 			int32_t diff = y_hi - y_lo;
 			int32_t seg = (curve9[4] - curve9[3]) << 0xa;
 			int32_t dist = (curve9[4] - x) << 0xa;
 			if (diff < 0) {
-				arg2[i] = ((int32_t)(fix_point_mult2_32(0xa,
+				y_out[i] = ((int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, (y_lo - y_hi) << 0xa, seg),
-					dist) + 0x200) >> 0xa) + arg13[4];
+					dist) + 0x200) >> 0xa) + knot_y[4];
 			} else {
 				int32_t v = (int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, diff << 0xa, seg),
 					dist) + 0x200) >> 0xa;
-				arg2[i] = arg13[4] - v;
+				y_out[i] = knot_y[4] - v;
 			}
 		} else if (x < curve9[5]) {
-			int32_t y_hi = arg13[5];
-			int32_t y_lo = arg13[4];
+			int32_t y_hi = knot_y[5];
+			int32_t y_lo = knot_y[4];
 			int32_t diff = y_hi - y_lo;
 			int32_t seg = (curve9[5] - curve9[4]) << 0xa;
 			int32_t dist = (curve9[5] - x) << 0xa;
 			if (diff < 0) {
-				arg2[i] = ((int32_t)(fix_point_mult2_32(0xa,
+				y_out[i] = ((int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, (y_lo - y_hi) << 0xa, seg),
-					dist) + 0x200) >> 0xa) + arg13[5];
+					dist) + 0x200) >> 0xa) + knot_y[5];
 			} else {
 				int32_t v = (int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, diff << 0xa, seg),
 					dist) + 0x200) >> 0xa;
-				arg2[i] = arg13[5] - v;
+				y_out[i] = knot_y[5] - v;
 			}
 		} else if (x < curve9[6]) {
-			int32_t y_hi = arg13[6];
-			int32_t y_lo = arg13[5];
+			int32_t y_hi = knot_y[6];
+			int32_t y_lo = knot_y[5];
 			int32_t diff = y_hi - y_lo;
 			int32_t seg = (curve9[6] - curve9[5]) << 0xa;
 			int32_t dist = (curve9[6] - x) << 0xa;
 			if (diff < 0) {
-				arg2[i] = ((int32_t)(fix_point_mult2_32(0xa,
+				y_out[i] = ((int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, (y_lo - y_hi) << 0xa, seg),
-					dist) + 0x200) >> 0xa) + arg13[6];
+					dist) + 0x200) >> 0xa) + knot_y[6];
 			} else {
 				int32_t v = (int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, diff << 0xa, seg),
 					dist) + 0x200) >> 0xa;
-				arg2[i] = arg13[6] - v;
+				y_out[i] = knot_y[6] - v;
 			}
 		} else if (x >= curve9[8]) {
-			arg2[i] = arg13[8];
+			y_out[i] = knot_y[8];
 		} else if (x >= curve9[7]) {
-			int32_t y_hi = arg13[8];
-			int32_t y_lo = arg13[7];
+			int32_t y_hi = knot_y[8];
+			int32_t y_lo = knot_y[7];
 			int32_t diff = y_hi - y_lo;
 			int32_t seg = (curve9[8] - curve9[7]) << 0xa;
 			int32_t dist = (curve9[8] - x) << 0xa;
 			if (diff < 0) {
-				arg2[i] = ((int32_t)(fix_point_mult2_32(0xa,
+				y_out[i] = ((int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, (y_lo - y_hi) << 0xa, seg),
-					dist) + 0x200) >> 0xa) + arg13[8];
+					dist) + 0x200) >> 0xa) + knot_y[8];
 			} else {
 				int32_t v = (int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, diff << 0xa, seg),
 					dist) + 0x200) >> 0xa;
-				arg2[i] = arg13[8] - v;
+				y_out[i] = knot_y[8] - v;
 			}
 		} else {
 			/* x >= curve9[6] && x < curve9[7] */
-			int32_t y_hi = arg13[7];
-			int32_t y_lo = arg13[6];
+			int32_t y_hi = knot_y[7];
+			int32_t y_lo = knot_y[6];
 			int32_t diff = y_hi - y_lo;
 			int32_t seg = (curve9[7] - curve9[6]) << 0xa;
 			int32_t dist = (curve9[7] - x) << 0xa;
 			if (diff < 0) {
-				arg2[i] = ((int32_t)(fix_point_mult2_32(0xa,
+				y_out[i] = ((int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, (y_lo - y_hi) << 0xa, seg),
-					dist) + 0x200) >> 0xa) + arg13[7];
+					dist) + 0x200) >> 0xa) + knot_y[7];
 			} else {
 				int32_t v = (int32_t)(fix_point_mult2_32(0xa,
 					fix_point_div_32(0xa, diff << 0xa, seg),
 					dist) + 0x200) >> 0xa;
-				arg2[i] = arg13[7] - v;
+				y_out[i] = knot_y[7] - v;
 			}
 		}
 	}
