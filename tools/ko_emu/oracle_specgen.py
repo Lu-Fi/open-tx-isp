@@ -3,9 +3,8 @@
 
 For every function NAME of a name list that both our firmware object (tests/t20_fw build) and the vendor tx-isp-tNN.ko define:
   1. prototype (arg / return kinds) from driver/t20/tx_isp_t20_firmware.c
-  2. memory windows: data symbols the function (and its internal callees) touches, from the REL relocations of BOTH objects
-     (R_MIPS_HI16/LO16 pairs, R_MIPS_26) -> GLOBAL lines for the symbols both sides have; undefined callees -> CALLS (vendor
-     function of the module), REGWIN (system_isp_read/write_*), KERNEL_HLE names need nothing, anything else = unsupported
+  2. the base spec (RET/ARG kinds, CALLS, GLOBAL, REGWIN, NOP) comes from tools/ko_emu/specgen.py gen, the ONE generator
+     path for all SoCs (it reads the relocations of the function's byte range when the object has one shared .text)
   3. argument ladder: wide u32 edges first, then narrower ranges (r:0:0xffff .. r:0:1), pointers buf:512 then out:512; the first
      level without a mismatch wins when every wider level only failed by BOTH sides stopping (invalid input); a mismatch of
      another kind at every level is reported as a vendor deviation candidate
@@ -16,89 +15,13 @@ For every function NAME of a name list that both our firmware object (tests/t20_
 Writes <out>/<fn>.conf (tests/t10_binoracle format, run by run.sh gen10/<fn>) and <out>/RESULTS.tsv.
 usage: oracle_specgen.py --oem KO --cc CC --tree TREE --out DIR --names FILE [--jobs 8] [--n 1000] [--src REL] [--limit K]"""
 import argparse, collections, json, multiprocessing, os, re, shutil, struct, subprocess, sys, tempfile
-from elftools.elf.elffile import ELFFile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import specgen
 SRC_DEFAULT = 'driver/t20/tx_isp_t20_firmware.c'
 REGWIN_FN = {'system_isp_read_8', 'system_isp_read_16', 'system_isp_read_32', 'system_isp_write_8', 'system_isp_write_16', 'system_isp_write_32'}
 LEVELS = [None, 0xffff, 0xff, 0x3f, 7, 3, 1]
-DATA_SEC = re.compile(r'^\.(s?bss|s?data)(\.|$)')
-
-
-def norm(n):
-    return re.sub(r'(\.\d+)+$', '', n)
-
-
-def sext16(v):
-    v &= 0xffff
-    return v - 0x10000 if v & 0x8000 else v
-
-
-class Elf:
-    def __init__(s, path):
-        s.f = open(path, 'rb'); s.e = ELFFile(s.f)
-        s.secs = list(s.e.iter_sections()); st = s.e.get_section_by_name('.symtab')
-        s.syms = [(x.name, x['st_shndx'], x['st_value'], x['st_size'], x['st_info']['type'], x['st_info']['bind']) for x in st.iter_symbols()]
-        s.funcs = {}; s.ranges = collections.defaultdict(list); s.data = collections.defaultdict(list)
-        for i, (n, sh, v, sz, ty, bd) in enumerate(s.syms):
-            if not isinstance(sh, int) or not n:
-                continue
-            if ty == 'STT_FUNC' and sz:
-                s.funcs.setdefault(n, (sh, v, sz)); s.ranges[sh].append((v, v + sz, n))
-            elif ty in ('STT_OBJECT', 'STT_NOTYPE') and sz and DATA_SEC.match(s.secs[sh].name):
-                s.data[sh].append((v, v + sz, n))
-        s.rels = {}
-        for sec in s.secs:
-            if sec.name.startswith('.rel') and sec['sh_type'] in ('SHT_REL', 'SHT_RELA'):
-                tgt = sec['sh_info']
-                s.rels[tgt] = sorted(((r['r_offset'], r['r_info_type'], r['r_info_sym'], r.entry.get('r_addend')) for r in sec.iter_relocations()))
-        s.code = {i: x.data() for i, x in enumerate(s.secs) if x['sh_flags'] & 4 and x['sh_type'] == 'SHT_PROGBITS'}   # read before fork: the file handle is shared
-        s.cache = {}
-
-    def analyze(s, name):
-        """closure over internal callees: (data symbol names (normalised, as defined), undefined names, unresolved refs)"""
-        if name in s.cache:
-            return s.cache[name]
-        seen = set(); stack = [name]; data = {}; undef = set(); bad = set()
-        while stack:
-            f = stack.pop()
-            if f in seen or f not in s.funcs:
-                continue
-            seen.add(f); sh, v, sz = s.funcs[f]; code = s.code[sh]
-            hi = {}
-            for off, ty, si, ad in s.rels.get(sh, []):
-                if not v <= off < v + sz:
-                    continue
-                insn = struct.unpack_from('<I', code, off)[0]
-                sn, ssh, sv, ssz, sty, sbd = s.syms[si]
-                if ty == 5:                                   # HI16
-                    hi[si] = [insn & 0xffff]; continue
-                if ty == 6:                                   # LO16 pairs with the nearest earlier HI16 of the same symbol
-                    add = (hi[si][-1] << 16) + sext16(insn) if hi.get(si) else sext16(insn)
-                elif ty == 4:                                 # R_MIPS_26
-                    add = (insn & 0x3ffffff) << 2
-                elif ty == 2:
-                    add = insn
-                else:
-                    continue
-                if ssh == 'SHN_UNDEF':
-                    undef.add(sn); continue
-                if not isinstance(ssh, int):
-                    continue
-                t = (sv if sty != 'STT_SECTION' else 0) + add
-                if s.secs[ssh]['sh_flags'] & 4:               # executable section: an internal function
-                    c = [r for r in s.ranges[ssh] if r[0] <= t < r[1]]
-                    if c:
-                        stack.append(c[0][2])
-                elif DATA_SEC.match(s.secs[ssh].name):
-                    c = [r for r in s.data[ssh] if r[0] <= t < r[1]]
-                    if c:
-                        data[c[0][2]] = c[0][1] - c[0][0]
-                    else:
-                        bad.add('%s+%#x' % (s.secs[ssh].name, t))
-        s.cache[name] = (data, undef, bad)
-        return s.cache[name]
 
 
 # ---------------------------------------------------------------- C source
@@ -157,21 +80,19 @@ def ret_kind(ret):
     return {8: 'u8', 16: 'u16', 64: 'v0v1'}.get(k, 'v0') if k else 'v0'
 
 
-def spec_line(vname, oname, ret, args, lvl, ptr):
+def spec_line(head, rk, lvl, ptr):
+    """the specgen function line with the ladder applied: scalars capped at LEVELS[lvl], pointers pbuf:512 -> ptr:512, RET rk"""
+    f = head.split()
     toks = []
-    for kind, k in args:
-        if kind == 'ptr':
-            toks.append('%s:512' % ptr)
-        elif k == 64:
-            toks.append('u64')
-        else:
-            cap = {8: 0xff, 16: 0xffff}.get(k)
-            hi = LEVELS[lvl]
-            if hi is None:
-                toks.append('r:0:%#x' % cap if cap else 'u32')
-            else:
-                toks.append('r:0:%#x' % (min(hi, cap) if cap else hi))
-    return '%s %s %s %s' % (vname, oname, ret, ' '.join(toks))
+    for a in f[3:]:
+        if a == 'u32' and LEVELS[lvl] is not None:
+            a = 'r:0:%#x' % LEVELS[lvl]
+        elif a.startswith('r:0:') and LEVELS[lvl] is not None:
+            a = 'r:0:%#x' % min(int(a[4:], 0), LEVELS[lvl])
+        elif a == 'pbuf:512':
+            a = ptr + ':512'
+        toks.append(a)
+    return '%s %s %s %s' % (f[0], f[1], rk, ' '.join(toks))
 
 
 # ---------------------------------------------------------------- mutants
@@ -270,8 +191,7 @@ def gen_one(fn):
 
 def one(c, fn):
     res = dict(fn=fn, status='unsupported', detail='')
-    ov, ou = c.oem_elf, c.our_elf
-    if fn not in ov.funcs or fn not in ou.funcs:
+    if fn not in c.oem_syms or fn not in c.our_syms:
         res['detail'] = 'no symbol on one side'; return res
     d = c.defs.get(fn)
     if not d:
@@ -279,45 +199,26 @@ def one(c, fn):
     args, ret = parse_proto(d)
     if args is None:
         res['detail'] = ret; return res
-    rk = ret_kind(d['ret'])
-    dv, uv, bv = ov.analyze(fn); do, uo, bo = ou.analyze(fn)
-    if bv or bo:
-        res['detail'] = 'unresolved data ref ' + ','.join(sorted(bv | bo))[:60]; return res
-    from t33_binoracle import KERNEL_HLE
-    from ko_emu import DEFAULT_HLE
-    hle = set(KERNEL_HLE) | set(DEFAULT_HLE)
-    lines = []; calls = []; regwin = False
-    vknown = set(ov.funcs) | {x[0] for x in ov.syms if x[1] == 'SHN_UNDEF'}
-    for u in sorted(uv | uo):
-        if u in REGWIN_FN: regwin = True
-        elif u in hle: pass
-        elif u in ov.funcs and u in ou.funcs: pass                    # internal callee: both sides run it
-        elif u in vknown and u in {x[0] for x in ou.syms if x[1] == 'SHN_UNDEF'}: calls.append(u)    # kernel import / vendor function ours leaves extern
-        else:
-            res['detail'] = 'import ' + u; return res
-    # ours may call a vendor module function it does not define (extern): CALLS needs it on both sides, not run
-    glob = {}
-    for nm_v in dv:
-        k = norm(nm_v); cand = [x for x in do if norm(x) == k]
-        if not cand:
-            res['detail'] = 'global %s not in ours' % nm_v; return res
-        glob[nm_v] = (cand[0], min(dv[nm_v], do[cand[0]]))
-    for nm_o in do:
-        if not any(norm(nm_o) == norm(v) for v in dv):
-            res['detail'] = 'global %s not in vendor' % nm_o; return res
-    if any(sz > 0x10000 for _, sz in glob.values()):
-        res['detail'] = 'global > 64K'; return res
-    pre = ['GLOBAL %s %s %d' % (v, o, sz) for v, (o, sz) in sorted(glob.items())]
-    if calls: pre.append('CALLS ' + ' '.join(calls))
-    if regwin: pre.append('REGWIN')
-    nlev = len(LEVELS) if any(k == 'int' for k, _ in args) else 1
-    ptrs = ['buf', 'out'] if any(k == 'ptr' for k, _ in args) else ['buf']
+    # ONE generator path (tools/ko_emu/specgen.py gen): RET/ARG kinds, CALLS, GLOBAL, REGWIN, NOP of the base spec
+    sf = os.path.join(c.work, fn + '.base.spec')
+    ns = argparse.Namespace(ko=c.oem, obj=c.ok_obj, src=os.path.join(c.base_tree, c.src), func=fn, line=c.text.count('\n', 0, d['start']) + 1, out=sf)
+    import io, contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = specgen.gen(ns)
+    if rc:
+        res['detail'] = 'specgen: ' + buf.getvalue().strip()[:100]; return res
+    base = [x for x in open(sf).read().split('\n') if x]; os.unlink(sf)
+    head = next(x for x in base if x.split()[0] == fn); pre = [x for x in base if x is not head]
+    rk = head.split()[2]
+    nlev = len(LEVELS) if any(a == 'u32' or a.startswith('r:0:') for a in head.split()[3:]) else 1
+    ptrs = ['buf', 'out'] if 'pbuf:512' in head.split() else ['buf']
     accepted = None; pr = os.path.join(c.work, fn + '.json'); retnote = ''
-    for rk_try in ([rk] + (['none'] if rk != 'none' else [])):
+    for rk_try in ([rk] + (['none'] if rk != 'none' else [])):  # a void vendor function leaves a leftover $v0
         devs = []
         for ptr in ptrs:
             for lvl in range(nlev):
-                spec = '\n'.join(pre + [spec_line(fn, fn, rk_try, args, lvl, ptr)])
+                spec = '\n'.join(pre + [spec_line(head, rk_try, lvl, ptr)])
                 r = run_oracle(c, c.ok_obj, spec, 150, pr, timeout=100, maxi=300_000)
                 if r.returncode == 124:
                     continue                                 # a level that loops (max_insns per case): try a narrower one
@@ -425,9 +326,9 @@ def main():
     c.ok_obj = os.path.join(c.work, 'ok.o')
     if not build_obj(c, c.base_tree, c.ok_obj):
         print('oracle_specgen: build of our object failed'); return 2
-    c.oem_elf = Elf(c.oem); c.our_elf = Elf(c.ok_obj)
+    c.oem_syms = specgen.elf_syms(c.oem)[1]; c.our_syms = specgen.elf_syms(c.ok_obj)[1]
     names = [x.split()[0] for x in open(a.names) if x.strip()]
-    inobj = [x for x in names if x in c.our_elf.funcs and x in c.oem_elf.funcs]
+    inobj = [x for x in names if x in c.our_syms and x in c.oem_syms and c.our_syms[x]['st_info']['type'] == 'STT_FUNC' and c.oem_syms[x]['st_info']['type'] == 'STT_FUNC']
     print('oracle_specgen: %d names, %d defined in our firmware object and the vendor module' % (len(names), len(inobj)))
     names = inobj
     if a.limit: names = names[:a.limit]

@@ -74,9 +74,16 @@ def kind_arg(a):
 
 def relocs(e, func):
     sec = e.get_section_by_name('.rel.text.' + func)
-    if sec is None:
-        return None
     st = e.get_section_by_name('.symtab')
+    if sec is None:         # one shared .text (T10/T20 firmware object): the relocations inside the function's own byte range
+        fs = next((s for s in st.iter_symbols() if s.name == func and s['st_info']['type'] == 'STT_FUNC'), None)
+        if fs is None or not isinstance(fs['st_shndx'], int):
+            return None
+        rs = e.get_section_by_name('.rel' + e.get_section(fs['st_shndx']).name)
+        if rs is None:
+            return None
+        lo = fs['st_value']; hi = lo + fs['st_size']
+        return [st.get_symbol(r['r_info_sym']) for r in rs.iter_relocations() if lo <= r['r_offset'] < hi]
     return [st.get_symbol(r['r_info_sym']) for r in sec.iter_relocations()]
 
 
