@@ -67,6 +67,7 @@ Exit 0 = all cases equal, 1 = mismatch (first 5 printed), 2 = setup error.
 Nothing of the vendor module is stored here; point it at your own copy.
 """
 import argparse, os, random, struct, sys
+from unicorn import UC_HOOK_CODE
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ko_emu import KoEmu  # noqa: E402
 
@@ -402,11 +403,53 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
     r = e.call(fn, *words[:4], stack_args=words[4:])
     bufs = [e.read(a, n + 16) for a, n in ptrs]
     gls = [e.read(e.addr(sym), size) for sym, size in gl_syms]
-    return r.v0, r.v1, bufs, gls, r.stop, list(calllog)
+    stop = r.stop or ('max_insns' if r.insns >= e.max_insns else None)     # emu_start(count=) ends silently: a truncated run is a stop, not a result
+    return r.v0, r.v1, bufs, gls, stop, list(calllog)
 
 
 def ret_of(ret, v0, v1):
     return {'v0': v0, 'u8': v0 & 0xff, 'u16': v0 & 0xffff, 's16': v0 & 0xffff, 'v0v1': (v0, v1), 'none': None}[ret]
+
+
+class BranchCov:
+    """Branch-edge and instruction coverage of one vendor function from Unicorn's executed addresses (code hook limited to the
+    function's range).  Conditional MIPS branches are decoded from the function's own words; an edge is covered when the
+    instruction after the delay slot was the branch target (taken) or a+8 (not taken)."""
+    def __init__(s, e, name):
+        s.e = e; s.a = e.symaddr[name]
+        sz = 0
+        for sy in e.elf.get_section_by_name('.symtab').iter_symbols():
+            if sy.name == name and sy['st_info']['type'] == 'STT_FUNC':
+                sz = sy['st_size']; break
+        s.sz = sz or 4; s.hit = set(); s.edges = set(); s.pend = None; s.br = {}
+        for pc in range(s.a, s.a + s.sz, 4):
+            w = struct.unpack('<I', e.read(pc, 4))[0]; op = w >> 26; rt = (w >> 16) & 31
+            if (op == 4 and (w >> 21) & 31 == 0 and rt == 0) or (op == 1 and rt in (1, 17) and (w >> 21) & 31 == 0):
+                continue                                    # b / bal: unconditional
+            if op in (4, 5, 6, 7, 20, 21, 22, 23) or (op == 1 and rt in (0, 1, 2, 3, 16, 17)):
+                off = w & 0xffff; off -= 0x10000 if off & 0x8000 else 0
+                s.br[pc] = (pc + 4 + (off << 2), op in (20, 21, 22, 23) or (op == 1 and rt in (2, 3)))
+        s.h = None
+    def _hook(s, uc, addr, size, ud):
+        s.hit.add(addr)
+        if s.pend:
+            a, t, lk, st = s.pend
+            if st == 0 and addr == a + 4:
+                s.pend = (a, t, lk, 1)
+            else:
+                if addr == t: s.edges.add((a, 'T'))
+                if addr == a + 8: s.edges.add((a, 'N'))
+                s.pend = None
+        if addr in s.br and not s.pend:
+            t, lk = s.br[addr]; s.pend = (addr, t, lk, 0)
+    def arm(s):
+        s.pend = None
+        if s.h is None: s.h = s.e.uc.hook_add(UC_HOOK_CODE, s._hook, None, s.a, s.a + s.sz - 1)
+    def disarm(s): pass
+    def result(s):
+        n = len(s.br); tot = sum(1 if (v[0] == k + 8) else 2 for k, v in s.br.items())
+        hit = sum(((k, 'T') in s.edges) + ((k, 'N') in s.edges and v[0] != k + 8) for k, v in s.br.items())
+        return {'insns': s.sz // 4, 'insns_hit': len(s.hit), 'branches': n, 'edges': tot, 'edges_hit': hit}
 
 
 def main():
@@ -418,10 +461,14 @@ def main():
     ap.add_argument('--harvest', action='store_true', help='add the immediates of the vendor function to the random argument values')
     ap.add_argument('--faultequal', action='store_true', help='both sides stopping with the same fault on a case count as equal (random pointers)')
     ap.add_argument('--cov', action='store_true', help='alias of --cover for every function of the spec')
+    ap.add_argument('--max-insns', type=int, default=20_000_000, help='instruction budget per call (a longer run counts as a stop)')
+    ap.add_argument('--stop-first', action='store_true', help='stop at the first mismatch (mutant detection)')
+    ap.add_argument('--report', default=None, help='write per-function JSON (mismatch kinds, observability, branch coverage of the vendor function)')
     a = ap.parse_args()
+    rep = {}
     fns, gl, vec = parse(a.spec)
     try:
-        oem = KoEmu(a.oem, hle=KERNEL_HLE, max_insns=20_000_000); our = KoEmu(a.our, hle=KERNEL_HLE, max_insns=20_000_000)
+        oem = KoEmu(a.oem, hle=KERNEL_HLE, max_insns=a.max_insns); our = KoEmu(a.our, hle=KERNEL_HLE, max_insns=a.max_insns)
     except Exception as ex:  # noqa: BLE001
         print('t33_binoracle: setup error: %s' % ex); return 2
     from unicorn.mips_const import UC_MIPS_REG_A0 as A0
@@ -475,6 +522,7 @@ def main():
             print('t33_binoracle: %s / %s missing' % (vfn, ofn)); return 2
         rnd = random.Random('%d:%s' % (a.seed, vfn)); g = Gen(rnd); nf = 0
         Gen.pool = harvest(oem, vfn) if a.harvest else []
+        st = {'cases': 0, 'kinds': {}, 'rets': set(), 'modified': 0, 'with_calls': 0}; bcov = BranchCov(oem, vfn) if a.report else None
         fixed = vec.get(vfn, [])
         for case in range(a.n + len(fixed)):
             args = []; fv = list(fixed[case]) if case < len(fixed) else None
@@ -528,37 +576,51 @@ def main():
                     gb[off:off + 4] = struct.pack('<I', rnd.choice(vals) & M32)[:max(0, sz - off)]
                     del gb[sz:]
                 gi.append(bytes(gb))
+            if bcov: bcov.arm()
             ro = run_one(oem, vfn, args, gi, [(v, sz) for v, _, sz, _w in gl], gpv, vendor=True)
+            if bcov: bcov.disarm()
             ru = run_one(our, ofn, args, gi, [(o, sz) for _, o, sz, _w in gl], gpo)
-            total += 1
+            total += 1; st['cases'] += 1; st['rets'].add(ret_of(ret, ro[0], ro[1]))
+            st['with_calls'] += bool(ro[5])
+            pin = [v + bytes(16) for k, v in args if k == 'p']
+            st['modified'] += any(ro[3][k] != gi[k] for k in range(len(gi))) or any(b != x for b, x in zip(ro[2], pin))
             if a.faultequal and ro[4] and ro[4] == ru[4]:
                 faults[0] += 1; continue
             if ro[4] or ru[4]:
+                kind = 'both_stop' if (ro[4] and ru[4]) else 'one_stop'
                 diff = 'stopped: vendor %s, ours %s' % (ro[4], ru[4])
             elif ret_of(ret, ro[0], ro[1]) != ret_of(ret, ru[0], ru[1]):
-                diff = 'return vendor %s ours %s' % (ret_of(ret, ro[0], ro[1]), ret_of(ret, ru[0], ru[1]))
+                kind = 'ret'; diff = 'return vendor %s ours %s' % (ret_of(ret, ro[0], ro[1]), ret_of(ret, ru[0], ru[1]))
             elif ro[2] != ru[2]:
-                i = next(k for k in range(len(ro[2])) if ro[2][k] != ru[2][k])
+                kind = 'ptr'; i = next(k for k in range(len(ro[2])) if ro[2][k] != ru[2][k])
                 j = next(k for k in range(len(ro[2][i])) if ro[2][i][k] != ru[2][i][k])
                 diff = 'pointer arg %d byte +%#x vendor %02x ours %02x' % (i, j, ro[2][i][j], ru[2][i][j])
             elif ro[5] != ru[5]:
-                diff = 'calls vendor %s ours %s' % (['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ro[5]],
+                kind = 'calls'; diff = 'calls vendor %s ours %s' % (['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ro[5]],
                                                     ['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ru[5]])
             elif ro[3] != ru[3]:
-                i = next(k for k in range(len(ro[3])) if ro[3][k] != ru[3][k])
+                kind = 'global'; i = next(k for k in range(len(ro[3])) if ro[3][k] != ru[3][k])
                 diff = 'global %s differs' % gl[i][0]
             else:
                 continue
-            nf += 1; bad += 1
+            nf += 1; bad += 1; st['kinds'][kind] = st['kinds'].get(kind, 0) + 1
+            if a.stop_first:
+                print('MISMATCH %s: %s' % (vfn, diff)); print('t33_binoracle: stopped at first mismatch'); return 1
             if nf <= 5:
                 shown = ['%#x' % v if k in ('v', 'v64') else '<%d B>' % len(v if k == 'p' else (v[0] if k == 'n' else v[1][0])) for k, v in args]
                 print('MISMATCH %s(%s): %s' % (vfn, ', '.join(shown), diff))
         print('%s: %d cases, %d mismatches' % (vfn, a.n + len(fixed), nf))
         if a.faultequal:
             print('FAULTS %s %d' % (vfn, faults[0])); faults[0] = 0
+        if a.report:
+            rep[vfn] = {'cases': st['cases'], 'mismatches': nf, 'kinds': st['kinds'], 'distinct_ret': len(st['rets']),
+                        'modified_cases': st['modified'], 'cases_with_calls': st['with_calls'], 'cov': bcov.result()}
     print('t33_binoracle: %d cases, %d mismatches' % (total, bad))
     if cov:
         cover_report(cov)
+    if a.report:
+        import json
+        json.dump(rep, open(a.report, 'w'), indent=1)
     return 1 if bad else 0
 
 

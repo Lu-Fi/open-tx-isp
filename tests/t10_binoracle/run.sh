@@ -30,7 +30,14 @@ mk() {  # tree-root out.o: firmware object of that tree + the globals our object
 	mkfw "$1" "$W/fw.o" && "${CC%gcc}ld" -r -o "$2" "$W/fw.o" "$W/glob.o"
 }
 mk "$R" "$W/ok.o" || { echo "t10_binoracle $B: FAIL build"; cat "$W/build.log" | tail -5; exit 1; }
-$PY "$KO" "$W/ok.o" "$W/spec" --n "${N:-2000}" || { echo "t10_binoracle $B: FAIL"; exit 1; }
+$PY "$KO" "$W/ok.o" "$W/spec" --n "${N:-2000}" --report "$W/rep.json" || { echo "t10_binoracle $B: FAIL"; exit 1; }
+# branch-edge / instruction coverage of the vendor functions (Unicorn executed addresses), one line per block
+python3 -c "
+import json, sys
+r = json.load(open(sys.argv[2])); e = h = i = ih = 0
+for v in r.values():
+    c = v['cov']; e += c['edges']; h += c['edges_hit']; i += c['insns']; ih += c['insns_hit']
+print('t10_binoracle %s: coverage functions %d branch-edges %d/%d insns %d/%d' % (sys.argv[1], len(r), h, e, ih, i))" "$B" "$W/rep.json"
 NM=0; NF=0; i=0
 printf '%s\n' "$MUTATIONS" | grep . > "$W/muts" || true
 mkdir -p "$W/t/tests" "$W/t/driver"
