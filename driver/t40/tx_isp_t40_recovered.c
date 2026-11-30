@@ -6946,7 +6946,7 @@ int32_t private_gpio_direction_input(void);
 int32_t private_gpio_set_debounce(uint32_t a0, uint32_t a1);
 unsigned long long private_sched_clock(void);
 int32_t private_try_module_get(void);
-int32_t private_request_module(int32_t arg1, int32_t arg2, int32_t arg3);
+int32_t private_request_module(int32_t wait, int32_t fmt, int32_t unused);
 int32_t private_module_put(void);
 int32_t private_init_completion(uintptr_t a0);
 int32_t private_complete(uintptr_t a0);
@@ -6984,7 +6984,7 @@ int32_t private_single_open_size(void);
 int32_t private_jz_proc_mkdir(const char *name);
 extern struct proc_dir_entry *jz_proc_mkdir(char *name);
 int private_proc_remove(struct platform_device *pdev);
-int private_seq_printf(int arg1, int arg2, int arg3);
+int private_seq_printf(int seq, int value, int unused);
 int32_t private_simple_strtoull(void);
 int32_t private_get_isp_priv_mem(int32_t* arg1, int32_t* arg2);
 int32_t * private_ktime_set(int32_t *ktime_out, int32_t sec, int32_t nsec);
@@ -7889,7 +7889,7 @@ int32_t tisp_awb_set_start(uint32_t a0, uintptr_t a1);
 int32_t tisp_awb_set_mode(int32_t arg1, int32_t *arg2);
 char * tisp_awb_set_frz(int32_t arg1, char arg2);
 int32_t tisp_awb_get_frz(uint32_t a0, uintptr_t a1);
-int64_t tisp_awb_set_ct(uint32_t a0, uintptr_t a1);
+int64_t tisp_awb_set_ct(uint32_t channel, uintptr_t ct_in);
 char* tisp_awb_set_statis_localtion(uint32_t a0, uintptr_t a1);
 int32_t tisp_awb_main_face_pos(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int16_t arg5);
 void* tisp_awb_main_sel_en(uint32_t a0);
@@ -7992,7 +7992,7 @@ int32_t tisp_dpc_intp(uint32_t a0, uint32_t a1);
 void * tisp_dpc_wdr_en(int32_t arg1, int32_t arg2);
 int32_t tisp_dpc_all_reg_refresh(uint32_t a0, uint32_t a1);
 int32_t tisp_dpc_intp_reg_refresh(uint32_t a0, uint32_t a1);
-int32_t tisp_dpc_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2);
+int32_t tisp_dpc_par_refresh(uint32_t vinum, uint32_t gain, uint32_t thres);
 int32_t tisp_dpc_refresh(uint32_t a0, uint32_t a1);
 int64_t tisp_dpc_params_refresh(uint32_t a0);
 int32_t tisp_dpc_main_init(void);
@@ -8001,7 +8001,7 @@ int32_t tisp_dpc_sec_init(void);
 int32_t tisp_dpc_sec_deinit(void);
 int32_t tisp_dpc_dn_params_refresh(uint32_t a0);
 int64_t tisp_dpc_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
-int32_t tisp_dpc_param_array_set(uint32_t a0, uint32_t a1);
+int32_t tisp_dpc_param_array_set(uint32_t vinum, uint32_t src);
 int dpc_remove(struct platform_device *pdev);
 int32_t tisp_s_dpc_ratio(uint32_t a0);
 int32_t tisp_dmsc_noref_reg_cfg(uint32_t a0);
@@ -8190,7 +8190,7 @@ int32_t tisp_ydns_sec_deinit(void);
 int32_t tisp_ydns_sec_init(void);
 int32_t tisp_ydns_dn_params_refresh(uint32_t a0);
 int64_t tisp_ydns_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
-int32_t tisp_ydns_param_array_set(uint32_t a0, uint32_t a1);
+int32_t tisp_ydns_param_array_set(uint32_t vinum, uint32_t src);
 int64_t tisp_cdns_wdr_en(uint32_t a0, uint32_t a1);
 int32_t tisp_cdns_all_reg_refresh(uint32_t ch, uint32_t ev);
 int32_t tisp_cdns_intp_reg_refresh(uint32_t ch, uint32_t ev);
@@ -8219,7 +8219,7 @@ int32_t tisp_sdns_main_init(void);
 int32_t tisp_sdns_main_deinit(void);
 int32_t tisp_sdns_sec_deinit(void);
 int32_t tisp_sdns_sec_init(void);
-int64_t tisp_sdns_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
+int64_t tisp_sdns_param_array_get(uint32_t vinum, uint32_t dst, uintptr_t len);
 int32_t tisp_sdns_param_array_set(uint32_t vinum, uint32_t in_buf);
 int64_t tisp_s_sdns_ratio(uint32_t a0);
 int32_t tisp_sdns_dn_params_refresh(uint32_t a0);
@@ -29600,17 +29600,17 @@ int32_t private_try_module_get(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000508 origin=model_output original=private_request_module */
-int32_t private_request_module(int32_t arg1, int32_t arg2, int32_t arg3)
+/* Vendor __request_module thunk from the seed: wait is hard-coded true and the
+ * "module_request" placeholder is the lifted format; `fmt` is forwarded by
+ * address as the sole vararg.  The first and third arguments are not used by
+ * the recovered body; the address-taken locals keep the seed's stack layout. */
+int32_t private_request_module(int32_t wait, int32_t fmt, int32_t unused)
 {
-    int32_t *local_18;
-    int32_t *local_10;
-    int32_t **local_14;
-    
-    local_18 = arg2;
-    local_10 = &local_18;
-    local_14 = &local_10;
-    
-    return __request_module(1, "module_request", &local_18);
+    int32_t fmt_slot = fmt;
+    int32_t *fmt_slot_ptr = &fmt_slot;
+    int32_t **fmt_slot_ptr_ptr = &fmt_slot_ptr;
+
+    return __request_module(1, "module_request", &fmt_slot);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000554 origin=model_output original=private_module_put */
@@ -30053,19 +30053,20 @@ int private_proc_remove(struct platform_device *pdev)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000994 origin=model_output original=private_seq_printf */
-int private_seq_printf(int arg1, int arg2, int arg3)
+/* Vendor seq_printf thunk: forwards `value` by address as the sole vararg under
+ * the recovered "$LC0" placeholder format.  The address-taken locals keep the
+ * seed's stack layout; the third argument is unused by the recovered body. */
+int private_seq_printf(int seq, int value, int unused)
 {
-    int *var_18 = arg2;
-    int arg_8 = arg3;
-    int *var_10 = &arg_8;
-        int ** var_14 = &var_10;
-    
-    // Use string constant to generate $LC0 relocations
-    const char *str = "$LC0";
-    
-    // Call seq_printf with the string constant
-    int result = seq_printf(arg1, str, &var_18);
-    
+    int value_slot = value;
+    int unused_slot = unused;
+    int *unused_slot_ptr = &unused_slot;
+    int **unused_slot_ptr_ptr = &unused_slot_ptr;
+
+    const char *fmt = "$LC0";
+
+    int result = seq_printf((struct seq_file *)(uintptr_t)seq, fmt, &value_slot);
+
     return result;
 }
 
@@ -71142,18 +71143,18 @@ tisp_awb_get_frz0x20:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000347a0 origin=fragment_seed original=tisp_awb_set_ct */
-int64_t tisp_awb_set_ct(uint32_t a0, uintptr_t a1)
+/* OEM tisp_awb_set_ct (Eufy 0x33d10): write the requested override colour
+ * temperature to the word the AWB context's pointer table entry 121 holds
+ * (ctx[121] "override CT", see tx_isp_t40_awb_gain.inc).  tisp_awb_set_gain
+ * copies it to the live CT ctx[7] for override modes 1..8. */
+int64_t tisp_awb_set_ct(uint32_t channel, uintptr_t ct_in)
 {
-    /*
-     * H2 (review-week-1030): OEM tisp_awb_set_ct (Eufy 0x33d10): *(u32 *)*(ori + 484) = *(u32 *)a1
-     * with ori = pst{Main,Sec}AwbOri.  The lift returned before the store (the ct never landed).
-     */
-    uint8_t *ori = a0 ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
-    uint32_t *ct = (uint32_t *)(uintptr_t)*(uint32_t *)(ori + 484);
+    uint32_t *ctx = channel ? pstSecAwbOri : pstMainAwbOri;
+    uint32_t *override_ct = (uint32_t *)(uintptr_t)ctx[121];
 
-    if (!a1 || !regtrace_is_kernel_ptr(ct))
+    if (!ct_in || !regtrace_is_kernel_ptr(override_ct))
         return -1;
-    *ct = *(const uint32_t *)a1;
+    *override_ct = *(const uint32_t *)ct_in;
     return 0;
 }
 
@@ -81479,7 +81480,7 @@ int32_t tisp_dpc_intp_reg_refresh(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044014 origin=fragment_seed original=tisp_dpc_par_refresh */
-int32_t tisp_dpc_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
+int32_t tisp_dpc_par_refresh(uint32_t vinum, uint32_t gain, uint32_t thres)
 {
     /*
      * T40-C1-REFRESH: hand translation of OEM tisp_dpc_par_refresh (Eufy 0x43584).  OEM: slot =
@@ -81491,10 +81492,10 @@ int32_t tisp_dpc_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
      * is the DPC C chain (t40_dpc_gain_step = the same compare on t40_dpc.gain_old plus the two
      * packs); the second-sensor DPC unit (0x7100) is not driven on this driver.
      */
-    if (a0 >= 2)
+    if (vinum >= 2)
         return -EINVAL;
-    if (a0 == 0 && regtrace_t40_dpc_active)
-        t40_dpc_gain_step(&t40_dpc, a1, a2);
+    if (vinum == 0 && regtrace_t40_dpc_active)
+        t40_dpc_gain_step(&t40_dpc, gain, thres);
     return 0;
 }
 
@@ -81756,7 +81757,7 @@ tisp_dpc_param_array_get0x50:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044498 origin=fragment_seed original=tisp_dpc_param_array_set */
-int32_t tisp_dpc_param_array_set(uint32_t a0, uint32_t a1)
+int32_t tisp_dpc_param_array_set(uint32_t vinum, uint32_t src)
 {
     /*
      * #140 anchors: OEM tisp_dpc_param_array_set (0x43a08): memcpy(dpc[vinum], src, 1074);
@@ -81765,13 +81766,13 @@ int32_t tisp_dpc_param_array_set(uint32_t a0, uint32_t a1)
      * never allocates (NULL).  The main channel is the C chain section copy; the second-sensor unit
      * is not driven.
      */
-    if (!a1)
+    if (!src)
         return -EINVAL;
-    if (a0 >= 2)
+    if (vinum >= 2)
         return -EINVAL;
-    if (a0 != 0 || !regtrace_t40_dpc_active)
-        return a0 ? 0 : -ENODEV;
-    memcpy(t40_dpc.par, (const void *)(uintptr_t)a1, T40_DPC_PAR_BYTES);
+    if (vinum != 0 || !regtrace_t40_dpc_active)
+        return vinum ? 0 : -ENODEV;
+    memcpy(t40_dpc.par, (const void *)(uintptr_t)src, T40_DPC_PAR_BYTES);
     return tisp_dpc_refresh(0, t40_dpc.gain_old);
 }
 
@@ -103172,7 +103173,7 @@ tisp_ydns_param_array_get0x50:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000060f54 origin=fragment_seed original=tisp_ydns_param_array_set */
-int32_t tisp_ydns_param_array_set(uint32_t a0, uint32_t a1)
+int32_t tisp_ydns_param_array_set(uint32_t vinum, uint32_t src)
 {
     /*
      * #140 anchors: OEM tisp_ydns_param_array_set (0x604c4): memcpy(ydns[vinum], src, 465);
@@ -103181,13 +103182,13 @@ int32_t tisp_ydns_param_array_set(uint32_t a0, uint32_t a1)
      */
     uintptr_t dst;
 
-    if (!a1 || a0 >= 2)
+    if (!src || vinum >= 2)
         return -EINVAL;
-    dst = a0 ? sec_ydns : main_ydns;
+    dst = vinum ? sec_ydns : main_ydns;
     if (!dst)
-        return a0 ? 0 : -ENODEV;   /* the second-sensor unit is not allocated on this driver */
-    memcpy((void *)dst, (const void *)(uintptr_t)a1, 465);
-    (void)tisp_ydns_all_reg_refresh(a0, regtrace_ydns_gain_old[a0]);
+        return vinum ? 0 : -ENODEV;   /* the second-sensor unit is not allocated on this driver */
+    memcpy((void *)dst, (const void *)(uintptr_t)src, 465);
+    (void)tisp_ydns_all_reg_refresh(vinum, regtrace_ydns_gain_old[vinum]);
     return 0;
 }
 
@@ -104137,17 +104138,17 @@ int32_t tisp_sdns_sec_init(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000063d34 origin=fragment_seed original=tisp_sdns_param_array_get */
-int64_t tisp_sdns_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
+int64_t tisp_sdns_param_array_get(uint32_t vinum, uint32_t dst, uintptr_t len)
 {
 	/* OEM 0x632a4: memcpy(dst, sdns[vinum], 2900); *len = 2900; return 0 */
-	if (!a1 || !a2)
+	if (!dst || !len)
 		return -EINVAL;
-	if (a0 != 0 || !t40_sdns_live(&t40_sdns)) {
-		*(uint32_t *)a2 = 0;
+	if (vinum != 0 || !t40_sdns_live(&t40_sdns)) {
+		*(uint32_t *)len = 0;
 		return -ENODEV;
 	}
-	memcpy((void *)(uintptr_t)a1, t40_sdns.par, T40_SDNS_PAR_BYTES);
-	*(uint32_t *)a2 = T40_SDNS_PAR_BYTES;
+	memcpy((void *)(uintptr_t)dst, t40_sdns.par, T40_SDNS_PAR_BYTES);
+	*(uint32_t *)len = T40_SDNS_PAR_BYTES;
 	return 0;
 }
 
