@@ -7,6 +7,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-11-30: T33 cv2005 again table fix in the T33L image (openimp #925)
 
 - The T33L user overlay now ships the vendor `sensor_cv2005_t33.ko` patched by `tools/patch_cv2005_again.py` (md5 6351e2d9 -> 49bde23e; codes 0x0d-0x0f in SDK 2.1.0 order). Device proof (manual again sweep through SetAeExprInfo, AE trace): requests 1080/1084/1088 (x1024) give sensor codes 0x0d/0x0e/0x0f with the patched ko and 0x0f/0x0d/0x0e with the vendor ko; 72/72 frames, 0 oops. Beyond vendor, user OK 2026-11-30 (docs/BEYOND_VENDOR.md).
+## 2026-11-30: external/ingenic-sdk is a submodule again (openimp #1073)
+
+- 844b702b2 had committed `external/ingenic-sdk` as a symlink to an absolute host path (mode 120000) instead of the submodule gitlink; fresh clones got a dangling link and the thingino T10/T20 SDK compat hook (`mkdir -p external/ingenic-sdk/...`) could fail or write through the link. Gitlink restored at 5e5d7d2c (`.gitmodules` unchanged).
 
 ## 2026-11-30: oracle_auto robust for T21, nightly oracle runner for T10/T20/T31/T21 (openimp #539, step 5)
 
