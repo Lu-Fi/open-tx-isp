@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""specgen.py: SoC-generic spec generator for the binary oracle (tools/ko_emu/t33_binoracle.py), openimp #539.
+
+A block costs no hand work: our whole driver unit (driver/<soc>/<unit>.c compiled with the Kbuild flags, as
+deepcode/check-soc.sh does) is the "ours" side and runs in Unicorn next to the vendor tx-isp-<soc>.ko; no wrapper.
+
+  specgen.py gen  --ko VENDOR.ko --obj UNIT.o --src UNIT.c --func NAME [--line N] --out SPEC
+        writes the spec of one function: RET and ARG kinds from the C prototype, CALLS for every function the
+        code calls (relocations of .rel.text.NAME of our object that the vendor module also has), GLOBAL for every
+        writable data symbol both objects have with the same size, REGWIN when system_isp_* is called.
+        Exit 3 = not generable (prototype not parsed / vendor symbol missing / callee unknown): the reason is printed.
+  specgen.py mutate --src UNIT.c --func NAME --line N --lines L --k K --out UNIT.mK.c
+        the K-th automatic mutant (one token of the function body: comparison flip, && <-> ||, constant +1,
+        + <-> -, & <-> |, negated if): prints the mutated line; exit 3 if the function has no K-th site.
+Kinds: pointer -> buf:512, u8/bool -> r:0:255/r:0:1, u16 -> r:0:65535, other scalars -> u32.
+"""
+import argparse, os, re, struct, sys
+
+HLE_RUN = {'memcpy', 'memset', 'memmove', 'strlen', 'strcmp', 'strncmp', 'strcpy', 'strncpy', 'memcmp', '__udivdi3',
+           '__umoddi3', '__divdi3', '__moddi3', '__ashldi3', '__lshrdi3', '__ashrdi3', '_mcount'}
+QUIET = re.compile(r'^(printk|_printk|isp_printf|pr_\w+|dev_\w+|__dynamic_\w+|__stack_chk_fail|dump_stack|__warn_printk|warn_slowpath\w*)$')
+
+
+def elf_syms(path):
+    from elftools.elf.elffile import ELFFile
+    f = open(path, 'rb'); e = ELFFile(f)
+    return e, {s.name: s for s in e.get_section_by_name('.symtab').iter_symbols() if s.name}
+
+
+def parse_proto(src, func, line):
+    txt = open(src, errors='replace').read().split('\n')
+    head = ' '.join(txt[max(0, line - 4):line + 6])
+    m = re.search(r'([\w\s\*]+?)\b%s\s*\(([^)]*)\)\s*\{' % re.escape(func), head)
+    if not m:
+        return None
+    ret = ' '.join(m.group(1).split()[-4:]); args = m.group(2).strip()
+    if args in ('', 'void'):
+        al = []
+    else:
+        al = [a.strip() for a in args.split(',')]
+    return ret, al
+
+
+def kind_ret(r):
+    r = re.sub(r'\b(static|inline|__attribute__\(\(.*?\)\)|noinline|notrace)\b', '', r).strip()
+    if r.endswith('void') and '*' not in r:
+        return 'none'
+    if re.search(r'\b(u8|uint8_t|unsigned char|bool|_Bool)\b', r) and '*' not in r:
+        return 'u8'
+    if re.search(r'\b(u16|uint16_t|unsigned short)\b', r) and '*' not in r:
+        return 'u16'
+    if re.search(r'\b(s16|int16_t|short)\b', r) and '*' not in r:
+        return 's16'
+    if re.search(r'\b(u64|s64|uint64_t|int64_t|long long|unsigned long long)\b', r) and '*' not in r:
+        return None
+    return 'v0'
+
+
+def kind_arg(a):
+    if '...' in a:
+        return None
+    if '*' in a or '[' in a:
+        return 'pbuf:512'
+    if re.search(r'\b(u64|s64|uint64_t|int64_t|long long)\b', a):
+        return 'u64'
+    if re.search(r'\b(u8|uint8_t|char)\b', a):
+        return 'r:0:255'
+    if re.search(r'\b(bool|_Bool)\b', a):
+        return 'r:0:1'
+    if re.search(r'\b(u16|uint16_t|unsigned short)\b', a):
+        return 'r:0:65535'
+    return 'u32'
+
+
+def relocs(e, func):
+    sec = e.get_section_by_name('.rel.text.' + func)
+    if sec is None:
+        return None
+    st = e.get_section_by_name('.symtab')
+    return [st.get_symbol(r['r_info_sym']) for r in sec.iter_relocations()]
+
+
+def gen(a):
+    ke, ksym = elf_syms(a.ko); oe, osym = elf_syms(a.obj)
+    if a.func not in ksym or ksym[a.func]['st_info']['type'] != 'STT_FUNC':
+        print('NOVENDOR %s' % a.func); return 3
+    if a.func not in osym:
+        print('NOOURS %s' % a.func); return 3
+    pr = parse_proto(a.src, a.func, a.line)
+    if not pr:
+        print('NOPROTO %s' % a.func); return 3
+    ret, args = pr
+    rk = kind_ret(ret); ak = [kind_arg(x) for x in args]
+    if rk is None or None in ak or len(ak) > 8:
+        print('UNSUPPORTED_ARGS %s (%s)' % (a.func, ' | '.join(args))); return 3
+    rl = relocs(oe, a.func)
+    if rl is None:
+        print('NORELSEC %s' % a.func); return 3
+    calls = []; glob = []; regwin = False
+    vcalls = vendor_callees(ke, ksym[a.func])
+    from t33_binoracle import KERNEL_HLE
+    nops = sorted(c for c in vcalls if QUIET.match(c) and ksym[c]['st_shndx'] != 'SHN_UNDEF' and c not in KERNEL_HLE)
+    vmiss = sorted(c for c in vcalls if c not in {s.name for s in rl} and c != a.func and c not in HLE_RUN and not QUIET.match(c))
+    if vmiss:
+        print('VENDOR_ONLY_CALLEE %s %s' % (a.func, ','.join(vmiss))); return 4
+    for s in rl:
+        n = s.name
+        if not n or n == a.func or n.startswith('.') or n in HLE_RUN:
+            continue
+        t = s['st_info']['type']
+        if QUIET.match(n) and n in KERNEL_HLE:
+            continue
+        if n.startswith('system_isp_'):
+            regwin = True; continue
+        if t == 'STT_FUNC' or (t == 'STT_NOTYPE' and s['st_shndx'] == 'SHN_UNDEF'):
+            if n in calls:
+                continue
+            if n not in ksym and n not in KERNEL_IMPORTS(ke):
+                print('CALLEE_NOT_IN_VENDOR %s %s' % (a.func, n)); return 3
+            calls.append(n)
+        elif t == 'STT_OBJECT':
+            sec = oe.get_section(s['st_shndx']) if isinstance(s['st_shndx'], int) else None
+            if sec is not None and (sec['sh_flags'] & 1) and n in ksym and ksym[n]['st_size'] == s['st_size'] and s['st_size'] and (n, s['st_size']) not in glob:
+                glob.append((n, s['st_size']))
+    out = ['%s %s %s %s' % (a.func, a.func, rk, ' '.join(ak))]
+    if regwin:
+        out.append('REGWIN')
+    if nops:
+        out.append('NOP ' + ' '.join(nops))
+    if calls:
+        out.append('CALLS ' + ' '.join(('%s:0' % c) if QUIET.match(c) else ('%s:2' % c) for c in calls))
+    for n, sz in glob:
+        out.append('GLOBAL %s %s %d' % (n, n, min(sz, 4096)))
+    open(a.out, 'w').write('\n'.join(out) + '\n'); return 0
+
+
+def vendor_callees(ke, fs):
+    """names the vendor function calls (R_MIPS_26 relocations of its .text range)"""
+    sh = ke.get_section(fs['st_shndx']); rs = ke.get_section_by_name('.rel' + sh.name)
+    st = ke.get_section_by_name('.symtab'); lo = fs['st_value']; hi = lo + fs['st_size']; out = set()
+    if rs is None:
+        return out
+    for r in rs.iter_relocations():
+        if lo <= r['r_offset'] < hi and r['r_info_type'] in (4, 5, 6):
+            s = st.get_symbol(r['r_info_sym'])
+            if s.name and not s.name.startswith('$') and (s['st_info']['type'] == 'STT_FUNC' or s['st_shndx'] == 'SHN_UNDEF' and s['st_info']['type'] == 'STT_NOTYPE'):
+                out.add(s.name)
+    return out
+
+
+def KERNEL_IMPORTS(ke):
+    from elftools.elf.elffile import ELFFile
+    s = ke.get_section_by_name('.symtab')
+    return {x.name for x in s.iter_symbols() if x['st_shndx'] == 'SHN_UNDEF'}
+
+
+MUT = [  # (regex, replacement) one token flips; applied to code outside strings/comments
+    (r'(?<![=!<>&|+\-*/%^])==(?!=)', '!='), (r'!=(?!=)', '=='), (r'(?<![<-])<=(?!=)', '>'), (r'(?<![>-])>=(?!=)', '<'),
+    (r'(?<![<>-])<(?![<>=])', '>='), (r'(?<![<>-])>(?![<>=])', '<='), (r'&&', '||'), (r'\|\|', '&&'),
+    (r'(?<=[\w\)] )&(?![&=])', '|'), (r'(?<=[\w\)] )\|(?![|=])', '&'),
+    (r'(?<=\w )\+ (?=\w)', '- '), (r'(?<=\w )- (?=\w)', '+ '),
+    (r'(?<![\w.])(0x[0-9a-fA-F]+|[1-9]\d*)(?![\w.])', None)
+]
+
+
+def sites(line):
+    code = re.sub(r'"(\\.|[^"\\])*"', '""', line)
+    code = code.split('//')[0]
+    if code.strip().startswith(('*', '/*', '#')):
+        return []
+    out = []
+    for i, (rx, rep) in enumerate(MUT):
+        for m in re.finditer(rx, code):
+            out.append((m.start(), m.end(), i, rep))
+    return out
+
+
+def mutate(a):
+    lines = open(a.src, errors='replace').read().split('\n')
+    cand = []
+    for ln in range(a.line - 1, min(len(lines), a.line - 1 + a.lines)):
+        if ln == a.line - 1 and '{' not in lines[ln]:
+            pass
+        for st, en, i, rep in sites(lines[ln]):
+            if lines[ln][:st].count('"') % 2:
+                continue
+            cand.append((ln, st, en, i, rep))
+    # skip the first brace-less header lines: prototypes carry no mutable code but may hold constants
+    cand = [c for c in cand if c[0] > a.line - 1 or '(' not in lines[c[0]][:c[1]]]
+    if not cand:
+        print('NOSITE'); return 3
+    k = a.k
+    if k >= len(cand):
+        print('NOSITE'); return 3
+    step = max(1, len(cand) // (a.n if a.n else 4)); ln, st, en, i, rep = cand[(k * step + k) % len(cand)]
+    old = lines[ln][st:en]
+    if rep is None:
+        rep = str(int(old, 0) + 1)
+    new = lines[ln][:st] + rep + lines[ln][en:]
+    lines[ln] = new
+    open(a.out, 'w').write('\n'.join(lines))
+    print('%d: %s -> %s' % (ln + 1, old.strip(), rep.strip())); return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
+    g = sp.add_parser('gen'); g.add_argument('--ko', required=True); g.add_argument('--obj', required=True)
+    g.add_argument('--src', required=True); g.add_argument('--func', required=True); g.add_argument('--line', type=int, required=True)
+    g.add_argument('--out', required=True)
+    m = sp.add_parser('mutate'); m.add_argument('--src', required=True); m.add_argument('--func', required=True)
+    m.add_argument('--line', type=int, required=True); m.add_argument('--lines', type=int, required=True)
+    m.add_argument('--k', type=int, required=True); m.add_argument('--n', type=int, default=4); m.add_argument('--out', required=True)
+    a = ap.parse_args()
+    return gen(a) if a.cmd == 'gen' else mutate(a)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -9268,7 +9268,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
 		 * or re-stage (issue 117; stock fails here, see
 		 * tisp_cust_mode_s_ctrl_locked) */
 		if (ctrl->value == 0 && !tparams_cust &&
-		    tisp_cust_mode_g_ctrl() == 0) {
+		    cust_mode == 0) {
 			ret = 0;
 			break;
 		}
@@ -15872,7 +15872,10 @@ int tisp_g_wb_ct(void *ct_out)
  * Decompiled from OEM at 0x62918. */
 int tisp_cust_mode_g_ctrl(void)
 {
-    return cust_mode;
+	/* vendor 0x62968: -1 while no custom parameter bank is loaded (oracle p539tc) */
+	if (!tparams_cust)
+		return -1;
+	return cust_mode;
 }
 
 /* OEM EXACT: tisp_cust_mode_s_ctrl — set custom tuning mode.
@@ -27889,7 +27892,9 @@ int system_yvu_or_yuv(int arg1, int arg2, int arg3)
 /* OEM EXACT: tisp_top_read (0x6843c) — read ISP top register */
 int tisp_top_read(int reg)
 {
-	return system_reg_read(reg);
+	/* vendor 0x6843c tail-jumps to the register read with a0 = 0xc: the argument is ignored (oracle p539tb) */
+	(void)reg;
+	return system_reg_read(0xc);
 }
 
 /* OEM: tisp_flip_enable — enable ISP flip mode */

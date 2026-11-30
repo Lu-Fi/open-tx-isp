@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""oracle_auto.py: run the generated binary oracle for every function of a driver unit (openimp #539, SoC-generic).
+
+  oracle_auto.py --soc t31 --unit tx_isp_core --ko VENDOR.ko --tree WT --inventory INVENTORY.tsv --work DIR
+                 [--check-soc deepcode/check-soc.sh] [--n 600] [--mut 4] [--jobs 12] [--only f1,f2]
+For each function of the unit's file with status readable (or --all): specgen gen -> vendor vs ours in Unicorn
+(t33_binoracle.py --cov --harvest) -> if equal, K automatic mutants (specgen mutate; all functions mutated in one
+compile per mutant round, callees are CALLS-trapped so they do not disturb each other) must die.
+Result TSV (DIR/<unit>.result.tsv): function, verdict, cases, branches, both-ways, insns, mutants dead/run, note.
+Verdicts: PROVEN (equal, >= 1 mutant dead, compare non-empty), WEAK (equal, no mutant dead), DEVIATION (mismatch),
+UNGEN (spec not generable: reason in note).  The unit .o comes from check-soc.sh (Kbuild flags of a real build).
+"""
+import argparse, concurrent.futures as cf, csv, os, re, shutil, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def sh(cmd, env=None, timeout=900):
+    p = subprocess.run(cmd, shell=isinstance(cmd, str), capture_output=True, text=True, env=env, timeout=timeout)
+    return p.returncode, p.stdout + p.stderr
+
+
+def build_obj(a, tree, work, unit):
+    env = dict(os.environ, FILE=unit, WT=tree, WORK=work, MKBASE='1', CPUS=a.cpus)
+    rc, out = sh(['bash', a.check_soc, a.soc], env)
+    o = '%s/%s/%s.base.o' % (work, a.soc, unit)
+    if rc or not os.path.exists(o):
+        print('build failed', unit, out[-400:]); sys.exit(2)
+    return o
+
+
+def run_oracle(a, obj, spec, n):
+    rc, out = sh(['python3', os.path.join(HERE, 't33_binoracle.py'), a.ko, obj, spec, '--n', str(n), '--cov', '--harvest', '--faultequal'])
+    return rc, out
+
+
+def one(a, f, obj, wd):
+    fn, line, lines = f['function'], int(f['line']), int(f['lines'])
+    sp = '%s/%s.spec' % (wd, fn)
+    rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'gen', '--ko', a.ko, '--obj', obj, '--src', f['src'], '--func', fn,
+                  '--line', str(line), '--out', sp])
+    if rc:
+        return [fn, 'UNGEN', 0, 0, 0, 0, '-', out.strip().replace('\t', ' ')[:160]]
+    spec = open(sp).read()
+    rc, out = run_oracle(a, obj, sp, a.n)
+    m = re.search(r'coverage \S+: (\d+)/(\d+) branch directions', out); c = (m.group(2), m.group(1), '0', '0') if m else ('0', '0', '0', '0')   # (directions, seen)
+    fl = re.search(r'FAULTS \S+ (\d+)', out); fl = int(fl.group(1)) if fl else 0
+    cases = re.search(r': (\d+) cases, (\d+) mismatches', out)
+    if rc != 0:
+        first = next((x for x in out.split('\n') if x.startswith('MISMATCH') or 'error' in x), out.strip()[-160:])
+        return [fn, 'DEVIATION' if rc == 1 else 'UNGEN', cases.group(1) if cases else 0, c[0], c[1], c[2], '-',
+                ('%s/%s mismatches; ' % (cases.group(2), cases.group(1)) if cases else '') + first[:200]]
+    empty = spec.split('\n')[0].split()[2] == 'none' and 'buf:' not in spec and 'CALLS' not in spec and 'GLOBAL' not in spec and 'REGWIN' not in spec
+    return [fn, 'EQUAL', cases.group(1), c[0], c[1], c[2], '0/0', ('empty compare' if empty else '') + (' faults=%d' % fl if fl else '')]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    for k in ('soc', 'unit', 'ko', 'tree', 'inventory', 'work'):
+        ap.add_argument('--' + k, required=True)
+    ap.add_argument('--check-soc', dest='check_soc', default='/mnt/NVMe/git/scratch-clones/session-110bf918/deepcode/check-soc.sh')
+    ap.add_argument('--n', type=int, default=600); ap.add_argument('--mut', type=int, default=4); ap.add_argument('--jobs', type=int, default=12)
+    ap.add_argument('--only', default=''); ap.add_argument('--all', action='store_true'); ap.add_argument('--cpus', default='4-15')
+    a = ap.parse_args()
+    os.makedirs(a.work, exist_ok=True)
+    src = '%s/driver/%s/%s.c' % (a.tree, a.soc, a.unit)
+    rows = [r for r in csv.DictReader(open(a.inventory), delimiter='\t') if r['file'].endswith('/%s.c' % a.unit)]
+    only = set(filter(None, a.only.split(',')))
+    rows = [dict(r, src=src) for r in rows if (r['status'] != 'machine' and (a.all or r['status'] == 'readable' or r['function'] in only)) and (not only or r['function'] in only)]
+    obj = build_obj(a, a.tree, a.work, a.unit); wd = '%s/%s.specs' % (a.work, a.unit); os.makedirs(wd, exist_ok=True)
+    with cf.ThreadPoolExecutor(a.jobs) as ex:
+        res = {r[0]: r for r in ex.map(lambda f: one(a, f, obj, wd), rows)}
+    byname = {f['function']: f for f in rows}
+    # mutant rounds: one compile per round, every EQUAL function mutated at its k-th site
+    for k in range(a.mut):
+        todo = [fn for fn, r in res.items() if r[1] == 'EQUAL']
+        if not todo:
+            break
+        mt = '%s/m%d' % (a.work, k); shutil.rmtree(mt, ignore_errors=True); os.makedirs(mt)
+        for e in os.listdir(a.tree):
+            if e != 'driver':
+                os.symlink(os.path.join(a.tree, e), os.path.join(mt, e))
+        shutil.copytree(os.path.join(a.tree, 'driver'), os.path.join(mt, 'driver'), symlinks=True)
+        msrc = '%s/driver/%s/%s.c' % (mt, a.soc, a.unit); text = open(src, errors='replace').read().split('\n'); tmp = '%s/m.tmp.c' % mt
+        shutil.copy(src, tmp); done = []
+        for fn in sorted(todo, key=lambda x: -int(byname[x]['line'])):     # bottom-up: line numbers stay valid
+            f = byname[fn]
+            rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'mutate', '--src', tmp, '--func', fn, '--line', f['line'],
+                          '--lines', f['lines'], '--k', str(k), '--n', str(a.mut), '--out', tmp + '.o'])
+            if rc == 0:
+                shutil.move(tmp + '.o', tmp); done.append((fn, out.strip()))
+        orig = text; mo = '%s/w/%s/%s.base.o' % (mt, a.soc, a.unit); lines_now = open(tmp, errors='replace').read().split('\n')
+        for attempt in range(6):        # a mutant that does not compile is reverted line by line (errors name the lines)
+            open(msrc, 'w').write('\n'.join(lines_now))
+            env = dict(os.environ, FILE=a.unit, WT=mt, WORK=mt + '/w', MKBASE='1', CPUS=a.cpus)
+            if os.path.exists(mo):
+                os.remove(mo)
+            rc, out = sh(['bash', a.check_soc, a.soc], env)
+            if os.path.exists(mo):
+                break
+            bad = {int(x) for x in re.findall(r'%s\.c:(\d+):\d+: error' % re.escape(a.unit), out)}
+            if not bad:
+                break
+            for ln in bad:
+                lines_now[ln - 1] = orig[ln - 1]
+            done = [(fn, d) for fn, d in done if int(d.split(':')[0]) not in bad]
+        if not os.path.exists(mo):
+            print('mutant round %d does not build: %s' % (k, out[-300:])); continue
+
+        def runm(item):
+            fn, desc = item
+            rc, out = run_oracle(a, mo, '%s/%s.spec' % (wd, fn), 200)
+            return fn, rc == 1, desc
+        with cf.ThreadPoolExecutor(a.jobs) as ex:
+            for fn, dead, desc in ex.map(runm, done):
+                r = res[fn]; d, n = (int(x) for x in r[6].split('/')); r[6] = '%d/%d' % (d + dead, n + 1)
+                if not dead:
+                    r[7] = (r[7] + ' alive:' + desc).strip()
+    for r in res.values():
+        if r[1] == 'EQUAL':
+            d = int(r[6].split('/')[0]); r[1] = 'PROVEN' if d >= 1 and 'empty' not in r[7] else 'WEAK'
+    with open('%s/%s.result.tsv' % (a.work, a.unit), 'w') as fh:
+        for r in res.values():
+            fh.write('\t'.join(str(x) for x in r) + '\n')
+    from collections import Counter
+    print(a.unit, dict(Counter(r[1] for r in res.values())))
+
+
+if __name__ == '__main__':
+    main()

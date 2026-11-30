@@ -197,11 +197,20 @@ def parse(path):
 
 
 class Gen:
+    pool = []     # --harvest: immediates of the vendor function (+-1) as extra argument / buffer word values
+
     def __init__(s, rnd):
         s.r = rnd
 
     def value(s, a, case):
         r = s.r
+        if a == 'u32' and s.pool and case >= len(EDGE32) and r.random() < .5:
+            return r.choice(s.pool)
+        if a.startswith('r:') and s.pool and r.random() < .4:
+            lo, hi = (int(x, 0) for x in a[2:].split(':'))
+            c = [x for x in s.pool if lo <= x <= hi or lo <= x - (1 << 32) <= hi]
+            if c:
+                x = r.choice(c); return x if lo <= x <= hi else x - (1 << 32)
         if a == 'u32':
             return EDGE32[case] if case < len(EDGE32) else (r.getrandbits(32) if r.random() < .5 else r.getrandbits(r.randint(1, 31)))
         if a.startswith('r:'):
@@ -222,7 +231,13 @@ class Gen:
         r = s.r; p = a.split(':')
         if p[0] in ('buf', 'out'):
             n = int(p[1], 0)
-            return bytes(n) if p[0] == 'out' else bytes(r.getrandbits(8) for _ in range(n))
+            if p[0] == 'out':
+                return bytes(n)
+            b = bytearray(r.getrandbits(8) for _ in range(n))
+            if s.pool and n >= 4 and r.random() < .7:
+                for _ in range(r.randint(1, 4)):
+                    o = 4 * r.randrange(n // 4); b[o:o + 4] = struct.pack('<I', r.choice(s.pool) & M32)
+            return bytes(b)
         if p[0] == 'st':     # st:N:OFF=V1,V2:OFF=V..   N random bytes, the LE u32 at each OFF one of the listed values
             n = int(p[1], 0); b = bytearray(r.getrandbits(8) for _ in range(n))
             for f in p[2:]:
@@ -242,7 +257,20 @@ class Gen:
 
 
 def is_ptr(a):
+    if a.startswith('pbuf:'):
+        return False
     return a.split(':')[0] in ('buf', 'out', 'kn', 'kn16', 's32s', 's16s', 'st')
+
+
+def ptr_tree(g, n, depth=2):
+    """pbuf:N (--auto): N random bytes of which a per-case fraction (0, .3, .7, 1) of the aligned words points at sub-blocks
+    (two levels), so a function that dereferences struct members runs instead of faulting on both sides"""
+    r = g.r; frac = r.choice((0, 0.3, 0.7, 1.0)); b = bytearray(g.buf('buf:%d' % n, r.randrange(1 << 30)) if not g.pool else g.buf('buf:%d' % n, 99)); subs = []
+    if depth and frac:
+        for o in range(0, n - 3, 4):
+            if r.random() < frac:
+                subs.append((o, ptr_tree(g, r.choice((64, 128, 256)), depth - 1)))
+    return bytes(b), subs
 
 
 def split_top(s, sep):
@@ -300,6 +328,30 @@ def info_block(r, size, lim=''):
         i, mx = c.split('<')
         w[int(i, 16)] %= int(mx, 0)
     return struct.pack('<%dI' % n, *w) + bytes(size - 4 * n), sub
+
+
+faults = [0]
+
+
+def harvest(e, fn):
+    lo = e.symaddr[fn]; sz = next(s['st_size'] for s in e.elf.get_section_by_name('.symtab').iter_symbols() if s.name == fn)
+    code = e.read(lo, sz); out = set(); hi = {}
+    for i in range(0, sz - 3, 4):
+        w = struct.unpack('<I', code[i:i + 4])[0]; op = w >> 26; imm = w & 0xffff; simm = imm - 0x10000 if imm & 0x8000 else imm
+        if op == 15:
+            hi[(w >> 16) & 31] = imm << 16; out.add(imm << 16)
+        elif op in (8, 9, 10, 11):
+            out.update(((simm + d) & M32) for d in (-1, 0, 1))
+            if op in (8, 9) and abs(simm) >= 16:      # x + c range checks: the biased range starts at -c
+                out.update(((-simm + k) & M32) for k in (0, 1, 2, 3, 4, 7, 8, 15, 16, 31, 32))
+        elif op in (12, 13, 14):
+            out.update({imm, (imm + 1) & M32, (imm - 1) & M32}); out.add(imm | hi.get((w >> 21) & 31, 0))
+            if op == 12 and imm:
+                out.add(imm & -imm)
+    for v in list(out):
+        for d in (-1, 1):
+            out.add((v + d) & M32)
+    return sorted(x for x in out if x not in (0, 1))[:400]
 
 
 def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
@@ -363,6 +415,9 @@ def main():
     ap.add_argument('--only', default=None)
     ap.add_argument('--cover', default=None, help='NAME[,NAME..]: branch coverage of these functions of the first '
                     '(vendor / old) object: both directions of every conditional branch, printed after the run')
+    ap.add_argument('--harvest', action='store_true', help='add the immediates of the vendor function to the random argument values')
+    ap.add_argument('--faultequal', action='store_true', help='both sides stopping with the same fault on a case count as equal (random pointers)')
+    ap.add_argument('--cov', action='store_true', help='alias of --cover for every function of the spec')
     a = ap.parse_args()
     fns, gl, vec = parse(a.spec)
     try:
@@ -411,7 +466,7 @@ def main():
     for v, o, sz, _w in gl:
         if v not in oem.symaddr or o not in our.symaddr:
             print('t33_binoracle: global %s / %s missing' % (v, o)); return 2
-    cov = cover_setup(oem, a.cover.split(',')) if a.cover else None
+    cov = cover_setup(oem, a.cover.split(',') if a.cover else [f[0] for f in fns]) if (a.cover or a.cov) else None
     bad = 0; total = 0
     for vfn, ofn, ret, argt in fns:
         if a.only and vfn != a.only:
@@ -419,6 +474,7 @@ def main():
         if vfn not in oem.symaddr or ofn not in our.symaddr:
             print('t33_binoracle: %s / %s missing' % (vfn, ofn)); return 2
         rnd = random.Random('%d:%s' % (a.seed, vfn)); g = Gen(rnd); nf = 0
+        Gen.pool = harvest(oem, vfn) if a.harvest else []
         fixed = vec.get(vfn, [])
         for case in range(a.n + len(fixed)):
             args = []; fv = list(fixed[case]) if case < len(fixed) else None
@@ -430,6 +486,8 @@ def main():
                     args.append(('i', (sym, info_block(rnd, int(sz, 0), lim))))
                 elif t.startswith('fn:'):
                     args.append(('v', 0x70000f00 + 0x10 * fnames.index(t[3:])))
+                elif t.startswith('pbuf:'):
+                    args.append(('n', ptr_tree(g, int(t[5:], 0))))
                 elif t.startswith('nest:'):
                     args.append(('n', nest_tree(g, t, case)))
                 elif is_ptr(t):
@@ -473,6 +531,8 @@ def main():
             ro = run_one(oem, vfn, args, gi, [(v, sz) for v, _, sz, _w in gl], gpv, vendor=True)
             ru = run_one(our, ofn, args, gi, [(o, sz) for _, o, sz, _w in gl], gpo)
             total += 1
+            if a.faultequal and ro[4] and ro[4] == ru[4]:
+                faults[0] += 1; continue
             if ro[4] or ru[4]:
                 diff = 'stopped: vendor %s, ours %s' % (ro[4], ru[4])
             elif ret_of(ret, ro[0], ro[1]) != ret_of(ret, ru[0], ru[1]):
@@ -494,6 +554,8 @@ def main():
                 shown = ['%#x' % v if k in ('v', 'v64') else '<%d B>' % len(v if k == 'p' else (v[0] if k == 'n' else v[1][0])) for k, v in args]
                 print('MISMATCH %s(%s): %s' % (vfn, ', '.join(shown), diff))
         print('%s: %d cases, %d mismatches' % (vfn, a.n + len(fixed), nf))
+        if a.faultequal:
+            print('FAULTS %s %d' % (vfn, faults[0])); faults[0] = 0
     print('t33_binoracle: %d cases, %d mismatches' % (total, bad))
     if cov:
         cover_report(cov)

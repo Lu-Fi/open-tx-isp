@@ -883,7 +883,7 @@ int mbus_to_bayer_write(u32 mbus_code)
 	if ((mbus_code - 0x3001) >= 0x14) {
 		pr_err("%s[%d] the format(0x%08x) of input couldn't be handled!\n",
 		       __func__, __LINE__, mbus_code);
-		return -EINVAL;
+		return 0;	/* vendor: logs and returns 0 (oracle p539ta) */
 	}
 
 	system_reg_write(8, tisp_cfa_base_from_mbus(mbus_code));
