@@ -359,7 +359,7 @@ extern int tisp_g_fcrop_control(char *arg1);
 extern int tisp_s_fcrop_control_user(const u32 *f);
 extern int tisp_s_scaler_level_control(u32 ch, u32 mode, u32 level);
 static void tisp_apply_hvflip(struct isp_tuning_data *tuning);
-int apical_isp_hvflip_update(void *arg1, int arg2);
+int apical_isp_hvflip_update(void *core_private, int flip_request);
 
 /* External hardware register write functions from tx_isp_module.c */
 extern void system_reg_write(u32 reg, u32 value);
@@ -1495,36 +1495,36 @@ static void tiziano_bcsh_compute_slopes(const uint32_t Sth[3], const uint32_t C[
     *hbp_s = dhbp ? (0x400u / dhbp) : 0;
 }
 /* Exact OEM StrenCal equations (from BN) */
-static inline uint32_t tiziano_bcsh_StrenCal_part0(uint32_t a1, uint32_t a2, uint32_t a3,
-                                                  uint32_t a4, uint32_t a5)
+static inline uint32_t tiziano_bcsh_StrenCal_part0(uint32_t control, uint32_t anchor_lo,
+                                                  uint32_t anchor_hi, uint32_t base, uint32_t full)
 {
-    /* part.0: ((|a2-a1|*|a4-a5|) + (|a2-a3|*a4)) / |a2-a3| */
-    uint32_t d21 = (a2 >= a1) ? (a2 - a1) : (a1 - a2);
-    uint32_t d23 = (a2 >= a3) ? (a2 - a3) : (a3 - a2);
-    uint32_t d45 = (a4 >= a5) ? (a4 - a5) : (a5 - a4);
+    /* part.0: base + |base-full| * |anchor_lo-control| / |anchor_lo-anchor_hi|. */
+    uint32_t control_dist = (anchor_lo >= control) ? (anchor_lo - control) : (control - anchor_lo);
+    uint32_t anchor_span = (anchor_lo >= anchor_hi) ? (anchor_lo - anchor_hi) : (anchor_hi - anchor_lo);
+    uint32_t value_delta = (base >= full) ? (base - full) : (full - base);
     uint64_t num;
-    if (d23 == 0) return a4;
-    num = (uint64_t)d21 * d45 + (uint64_t)d23 * a4;
-    return (uint32_t)div_u64(num, d23);
+    if (anchor_span == 0) return base;
+    num = (uint64_t)control_dist * value_delta + (uint64_t)anchor_span * base;
+    return (uint32_t)div_u64(num, anchor_span);
 }
 
-static inline uint32_t tiziano_bcsh_StrenCal(uint32_t a1, uint32_t a2, uint32_t a3,
-                                            uint32_t a4, uint32_t a5, uint32_t a6)
+static inline uint32_t tiziano_bcsh_StrenCal(uint32_t control, uint32_t anchor_lo,
+                                            uint32_t anchor_hi, uint32_t value_lo,
+                                            uint32_t value_hi, uint32_t hi_form)
 {
-    /* full: if a6==0 -> part0;
-     * else: ((|a3-a1|*|a4-a5|) + (|a2-a3|*a5)) / |a2-a3| */
-    uint32_t d31;
+    /* hi_form == 0 delegates to part0; else interpolate from the hi anchor. */
+    uint32_t dist_hi;
     uint64_t num;
-    uint32_t d23;
-    uint32_t d45;
-    if (a6 == 0)
-        return tiziano_bcsh_StrenCal_part0(a1, a2, a3, a4, a5);
-    d31 = (a3 >= a1) ? (a3 - a1) : (a1 - a3);
-    d23 = (a2 >= a3) ? (a2 - a3) : (a3 - a2);
-    d45 = (a4 >= a5) ? (a4 - a5) : (a5 - a4);
-    if (d23 == 0) return a5;
-    num = (uint64_t)d31 * d45 + (uint64_t)d23 * a5;
-    return (uint32_t)div_u64(num, d23);
+    uint32_t span;
+    uint32_t value_delta;
+    if (hi_form == 0)
+        return tiziano_bcsh_StrenCal_part0(control, anchor_lo, anchor_hi, value_lo, value_hi);
+    dist_hi = (anchor_hi >= control) ? (anchor_hi - control) : (control - anchor_hi);
+    span = (anchor_lo >= anchor_hi) ? (anchor_lo - anchor_hi) : (anchor_hi - anchor_lo);
+    value_delta = (value_lo >= value_hi) ? (value_lo - value_hi) : (value_hi - value_lo);
+    if (span == 0) return value_hi;
+    num = (uint64_t)dist_hi * value_delta + (uint64_t)span * value_hi;
+    return (uint32_t)div_u64(num, span);
 }
 
 /* OEM-exact unsigned interpolation: handles both ascending and descending
@@ -10566,20 +10566,20 @@ int apical_isp_ae_g_roi(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl)
     return result;
 }
 
-/* apical_isp_ae_zone_g_ctrl.isra.84 - EXACT Binary Ninja reference implementation */
+/* apical_isp_ae_zone_g_ctrl.isra.84 - get the 15x15 AE zone statistics. */
 int apical_isp_ae_zone_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl)
 {
-    /* Binary Ninja: void var_390; tisp_g_ae_zone(&var_390) */
-    char var_390[0x384];
+    /* 15x15 AE zone luma values (225 x u32 = 900 bytes). */
+    uint32_t zone_luma[225];
 
     pr_debug("apical_isp_ae_zone_g_ctrl: entry\n");
 
-    memset(var_390, 0, sizeof(var_390));
-    tisp_g_ae_zone(var_390);
+    memset(zone_luma, 0, sizeof(zone_luma));
+    tisp_g_ae_zone(zone_luma);
 
-    /* Binary Ninja: private_copy_to_user(*arg1, &var_390, 0x384) */
+    /* Copy the whole zone block back to the user control value. */
     if (copy_to_user((void __user *)(unsigned long)(uint32_t)ctrl->value,
-                     var_390, 0x384)) {
+                     zone_luma, sizeof(zone_luma))) {
         return -EFAULT;
     }
 
@@ -16097,14 +16097,17 @@ static int tiziano_awb_dump(void)
     return 0;
 }
 
-/* tisp_reg_map_set - Binary Ninja EXACT implementation */
+#define T31_REG_MAP_OFFSET_POS 0x0cU
+#define T31_REG_MAP_VALUE_POS  0x10U
+/* tisp_reg_map_set - write one tuning register through the mapped ISP base. */
 int tisp_reg_map_set(void *in_buf)
 {
+    const uint8_t *request = in_buf;
     uint32_t reg_offset;
     uint32_t reg_value;
     extern void __iomem *isp_reg_base;  /* Global ISP register base from tx_isp_core.c */
 
-    if (!in_buf) {
+    if (!request) {
         pr_debug("tisp_reg_map_set: NULL buffer, skipping\n");
         return 0;
     }
@@ -16114,19 +16117,16 @@ int tisp_reg_map_set(void *in_buf)
         return -EINVAL;
     }
 
-    /* Binary Ninja: memcpy(&var_14, arg1 + 0xc, 4) - read register offset */
-    memcpy(&reg_offset, (char*)in_buf + 0xc, 4);
+    /* Request layout: the register offset is at +0x0c and the value at
+     * +0x10, both copied as 32-bit words. */
+    memcpy(&reg_offset, request + T31_REG_MAP_OFFSET_POS, sizeof(reg_offset));
 
-    /* Binary Ninja: memcpy(&var_18, arg1 + 0x10, 4) - read value to write */
-    memcpy(&reg_value, (char*)in_buf + 0x10, 4);
+    memcpy(&reg_value, request + T31_REG_MAP_VALUE_POS, sizeof(reg_value));
 
     if (tisp_reg_map_offset(reg_offset, &reg_offset))
         return -EINVAL;
 
-    /* Binary Ninja: system_reg_write(0xecd00000 + var_14, var_18) */
-    /* Note: 0xecd00000 is subtracted from physical address 0x13300000 to get offset */
-    /* Physical ISP base = 0x13300000, so offset = phys - 0xecd00000 = 0x46300000 */
-    /* But we already have isp_reg_base mapped, so just use the offset directly */
+    /* isp_reg_base is already mapped; use the translated offset directly. */
 
     pr_info("tisp_reg_map_set: Writing 0x%x to ISP register offset 0x%x\n", reg_value, reg_offset);
 
@@ -16362,28 +16362,28 @@ int tisp_set_awb_info(void *in_buf)
 			      wb_attr[3], wb_attr[4], wb_attr[5]);
 }
 
-/* tisp_g_aeroi_weight - EXACT Binary Ninja reference implementation */
+/* tisp_g_aeroi_weight — read the AE scene-ROI weight table. */
 int tisp_g_aeroi_weight(void *buffer)
 {
-    /* Binary Ninja: int32_t var_10 = 0
-     * tisp_ae_param_array_get(0x12, arg1, &var_10)
-     * if (var_10 == 0x384) return 0
-     * isp_printf(2, "bank no free\n", "tisp_g_aeroi_weight")
-     * return 0xffffffff */
+    /* OEM: copy the 15x15 scene ROI weight table from AE parameter slot
+     * 0x12 into the caller's buffer. tisp_ae_param_array_get() reports
+     * the copied size in `size`; only a complete table (225 u32 weights,
+     * 0x384 bytes) is accepted. Its return value is ignored, and every
+     * failure path returns -1, exactly as in the lifted original. */
 
-    int var_10 = 0;
+    int size = 0;
 
     pr_debug("tisp_g_aeroi_weight: entry, buffer=%p\n", buffer);
 
-    tisp_ae_param_array_get(0x12, buffer, &var_10);
+    tisp_ae_param_array_get(0x12, buffer, &size);
 
-    if (var_10 == 0x384) {
+    if (size == sizeof(_scene_roi_weight)) {
         pr_debug("tisp_g_aeroi_weight: success, size=0x384\n");
         return 0;
     }
 
     pr_err("tisp_g_aeroi_weight: bank no free\n");
-    return -1;  /* Binary Ninja returns 0xffffffff */
+    return -1;  /* OEM: 0xffffffff */
 }
 
 /* tisp_g_ae_zone_internal - EXACT Binary Ninja reference implementation */
@@ -16408,28 +16408,28 @@ int tisp_g_af_zone_buffer(void *buffer)
     return 0;
 }
 
-/* tisp_g_aezone_weight - EXACT Binary Ninja reference implementation */
+/* tisp_g_aezone_weight — read the AE 15x15 zone-weight table. */
 int tisp_g_aezone_weight(void *buffer)
 {
-    /* Binary Ninja: int32_t var_10 = 0
-     * tisp_ae_param_array_get(0x10, arg1, &var_10)
-     * if (var_10 == 0x384) return 0
-     * isp_printf(2, "Failed to allocate vic device\n", "tisp_g_aezone_weight")
-     * return 0xffffffff */
+    /* OEM: copy the 15x15 AE zone-weight table from AE parameter slot
+     * 0x10 into the caller's buffer. tisp_ae_param_array_get() reports
+     * the copied size in `size`; only a complete table (225 u32 weights,
+     * 0x384 bytes) is accepted. Its return value is ignored, and every
+     * failure path returns -1, exactly as in the lifted original. */
 
-    int var_10 = 0;
+    int size = 0;
 
     pr_debug("tisp_g_aezone_weight: entry, buffer=%p\n", buffer);
 
-    tisp_ae_param_array_get(0x10, buffer, &var_10);
+    tisp_ae_param_array_get(0x10, buffer, &size);
 
-    if (var_10 == 0x384) {
+    if (size == sizeof(_ae_zone_weight)) {
         pr_debug("tisp_g_aezone_weight: success, size=0x384\n");
         return 0;
     }
 
     pr_err("tisp_g_aezone_weight: Failed to allocate vic device\n");
-    return -1;  /* Binary Ninja returns 0xffffffff */
+    return -1;  /* OEM: 0xffffffff */
 }
 
 /* tisp_g_ae_hist - EXACT Binary Ninja reference implementation */
@@ -16806,7 +16806,7 @@ static void tisp_mscaler_mask_change(u32 change)
 	}
 }
 
-int system_yvu_or_yuv(int arg1, int arg2, int arg3);
+int system_yvu_or_yuv(int yvu, int reg, int packed);
 
 static void tisp_mscaler_mask_setreg(const uint8_t *attr)
 {
@@ -17185,11 +17185,11 @@ void private_spin_lock_init(spinlock_t *lock);
 
 /* Sensor interface functions - Forward declarations */
 static int data_b2eec(uint32_t time, void **var_ptr);
-static int data_b2ef0(uint32_t time, void **var_ptr);
+static int data_b2ef0(uint32_t time, void **sensor_token_out);
 static int data_b2ef4(uint32_t param, int flag);
 static int data_b2ef8(uint32_t param, int flag);
-static uint32_t data_b2ee0(uint32_t log_val, unsigned int *var_ptr);
-static uint32_t data_b2ee4(uint32_t log_val, void **var_ptr);
+static uint32_t data_b2ee0(uint32_t log_gain, unsigned int *sensor_again_out);
+static uint32_t data_b2ee4(uint32_t log_gain, void **sensor_token_out);
 static int data_b2f04(uint32_t param, int flag);
 static int data_b2f08(uint32_t param, int flag);
 /* tisp_log2_fixed_to_fixed(void) stub removed — tisp_log2_fixed_to_fixed
@@ -26766,22 +26766,22 @@ int tiziano_adr_params_refresh(void)
  * 3) 0x4084..0x4290: map_kneepoint_y pairs (132 regs = 264 entries) */
 static int tisp_adr_set_params(void)
 {
-    uint32_t *s0;
-    uint32_t i;
+    uint32_t *values;
+    uint32_t reg;
 
     /* 1) min_kneepoint_y → regs 0x4390..0x43a0 (5 regs, 10 entries as pairs) */
-    s0 = min_kneepoint_y;
-    for (i = 0x4390; i != 0x43a4; i += 4) {
-        system_reg_write(i, (s0[1] << 16) | (s0[0] & 0xFFFF));
-        s0 += 2;
+    values = min_kneepoint_y;
+    for (reg = 0x4390; reg != 0x43a4; reg += 4) {
+        system_reg_write(reg, (values[1] << 16) | (values[0] & 0xFFFF));
+        values += 2;
     }
     system_reg_write(0x43a4, data_9f0a8);
 
     /* 2) ctc_kneepoint_y → regs 0x4354..0x4360 (4 regs, 8 entries as pairs) */
-    s0 = ctc_kneepoint_y;
-    for (i = 0x4354; i != 0x4364; i += 4) {
-        system_reg_write(i, (s0[1] << 16) | (s0[0] & 0xFFFF));
-        s0 += 2;
+    values = ctc_kneepoint_y;
+    for (reg = 0x4354; reg != 0x4364; reg += 4) {
+        system_reg_write(reg, (values[1] << 16) | (values[0] & 0xFFFF));
+        values += 2;
     }
     system_reg_write(0x4364, data_9f0cc);
 
@@ -26789,10 +26789,10 @@ static int tisp_adr_set_params(void)
      * The OEM writes the per-block tone curves computed by Tiziano_adr_fpga
      * directly as packed 16-bit pairs. Previous code used tisp_adr_build_lut_payload
      * which incorrectly wrote weight LUTs and parameter arrays instead. */
-    s0 = map_kneepoint_y;
-    for (i = 0x4084; i != 0x4294; i += 4) {
-        system_reg_write(i, (s0[1] << 16) | (s0[0] & 0xFFFF));
-        s0 += 2;
+    values = map_kneepoint_y;
+    for (reg = 0x4084; reg != 0x4294; reg += 4) {
+        system_reg_write(reg, (values[1] << 16) | (values[0] & 0xFFFF));
+        values += 2;
     }
 
     {
@@ -27786,14 +27786,14 @@ static int64_t fix_point_add_64(int32_t point_pos, int64_t left, int64_t right)
 	return left + right;
 }
 
-/* OEM EXACT: fix_point_sub (0x10880) */
-static int32_t fix_point_sub(int32_t a1, int32_t a2, int32_t a3, int32_t a4, int32_t a5, int32_t a6);
-static int32_t fix_point_sub(int32_t a1, int32_t a2, int32_t a3, int32_t a4, int32_t a5, int32_t a6)
+/* OEM EXACT: fix_point_sub (0x10880) — fixed-point difference, o32 split of (point_pos, u64 left, u64 right). */
+static int32_t fix_point_sub(int32_t point_pos, int32_t abi_pad, int32_t left_lo, int32_t left_hi, int32_t right_lo, int32_t right_hi);
+static int32_t fix_point_sub(int32_t point_pos, int32_t abi_pad, int32_t left_lo, int32_t left_hi, int32_t right_lo, int32_t right_hi)
 {
-	(void)a1; (void)a2;
-	if (a6 == a4 && a3 < a5)
-		return 0; /* Underflow clamp */
-	return a3 - a5;
+	(void)point_pos; (void)abi_pad;
+	if (right_hi == left_hi && left_lo < right_lo)
+		return 0; /* underflow clamp */
+	return left_lo - right_lo;
 }
 
 /* OEM: fix_point_sub_32 — 32-bit fixed-point subtract; both operands share the same point position */
@@ -27812,38 +27812,38 @@ static int64_t fix_point_sub_64(int32_t point_pos, int64_t left, int64_t right)
 	return left - right;
 }
 
-/* OEM EXACT: fix_point_intp (0x110cc) — fixed-point interpolation */
-static int32_t fix_point_intp(int32_t a1, int32_t a2, int32_t a3, int32_t a4, int32_t a5);
-static int32_t fix_point_intp(int32_t a1, int32_t a2, int32_t a3, int32_t a4, int32_t a5)
+/* OEM EXACT: fix_point_intp (0x110cc) — fixed-point slope between (x0,y0) and (x1,y1). */
+static int32_t fix_point_intp(int32_t point_pos, int32_t x0, int32_t x1, int32_t y0, int32_t y1);
+static int32_t fix_point_intp(int32_t point_pos, int32_t x0, int32_t x1, int32_t y0, int32_t y1)
 {
-	int32_t dx;
-	int64_t dy;
+	int32_t x_span;
+	int64_t y_delta_q;
 
-	if (a3 < a2) {
-		pr_debug("fix_point_intp: invalid descending domain %d..%d\n", a2, a3);
+	if (x1 < x0) {
+		pr_debug("fix_point_intp: invalid descending domain %d..%d\n", x0, x1);
 		return 0;
 	}
 
-	if (a3 == a2) {
-		if (a4 != a5) {
+	if (x1 == x0) {
+		if (y0 != y1) {
 			pr_debug("fix_point_intp: zero-width domain with differing range %d..%d\n",
-				 a4, a5);
+				 y0, y1);
 			return 0;
 		}
-		return a4;
+		return y0;
 	}
 
-	if (a4 == a5)
-		return a4;
+	if (y0 == y1)
+		return y0;
 
-	dx = a3 - a2;
-	dy = (int64_t)(a5 - a4) << (a1 & 0x1f);
-	return (int32_t)(dy / dx);
+	x_span = x1 - x0;
+	y_delta_q = (int64_t)(y1 - y0) << (point_pos & 0x1f);
+	return (int32_t)(y_delta_q / x_span);
 }
 
-/* OEM EXACT: table_intp (0x11264) — table-based interpolation */
-static int32_t table_intp(int32_t arg1, int32_t *arg2, int32_t arg3, int32_t arg4);
-static int32_t table_intp(int32_t arg1, int32_t *arg2, int32_t arg3, int32_t arg4)
+/* OEM EXACT: table_intp (0x11264) — interpolate y at query x over {y, x} int32 pairs; point_pos = Q-format shift, count = pairs */
+static int32_t table_intp(int32_t point_pos, int32_t *table, int32_t count, int32_t x);
+static int32_t table_intp(int32_t point_pos, int32_t *table, int32_t count, int32_t x)
 {
 	uint32_t idx = 1;
 	int32_t *hi_pair;
@@ -27851,44 +27851,44 @@ static int32_t table_intp(int32_t arg1, int32_t *arg2, int32_t arg3, int32_t arg
 	int32_t slope_q;
 	int32_t x_delta;
 
-	if (!arg2 || arg3 <= 0)
+	if (!table || count <= 0)
 		return 0;
 
-	if ((uint32_t)arg2[1] >= (uint32_t)arg4)
-		return arg2[0];
+	if ((uint32_t)table[1] >= (uint32_t)x)
+		return table[0];
 
 	while (1) {
-		if (idx >= (uint32_t)arg3)
-			return *(&arg2[arg3 * 2] - 2);
+		if (idx >= (uint32_t)count)
+			return table[(count - 1) * 2];
 
-		hi_pair = &arg2[idx * 2];
-		if ((uint32_t)hi_pair[1] >= (uint32_t)arg4)
+		hi_pair = &table[idx * 2];
+		if ((uint32_t)hi_pair[1] >= (uint32_t)x)
 			break;
 
 		idx++;
 	}
 
-	lo_pair = &arg2[(idx - 1) * 2];
-	slope_q = fix_point_intp(arg1, lo_pair[1], hi_pair[1], lo_pair[0], hi_pair[0]);
-	x_delta = arg4 - lo_pair[1];
+	lo_pair = &table[(idx - 1) * 2];
+	slope_q = fix_point_intp(point_pos, lo_pair[1], hi_pair[1], lo_pair[0], hi_pair[0]);
+	x_delta = x - lo_pair[1];
 
-	return lo_pair[0] + (int32_t)(((int64_t)slope_q * x_delta) >> (arg1 & 0x1f));
+	return lo_pair[0] + (int32_t)(((int64_t)slope_q * x_delta) >> (point_pos & 0x1f));
 }
 
-/* OEM EXACT: system_yvu_or_yuv (0x622b0) — swap UV byte order for YVU/YUV */
-int system_yvu_or_yuv(int arg1, int arg2, int arg3)
+/* OEM EXACT: system_yvu_or_yuv (0x622b0) — write packed 24-bit chroma, swapping U/V unless yvu is set. */
+int system_yvu_or_yuv(int yvu, int reg, int packed)
 {
-	uint32_t byte0 = arg3 & 0xff;
-	uint32_t byte1 = (arg3 >> 8) & 0xff;
-	uint32_t byte2 = (arg3 >> 16) & 0xff;
-	int32_t val;
+	uint32_t low_byte = packed & 0xff;
+	uint32_t mid_byte = (packed >> 8) & 0xff;
+	uint32_t high_byte = (packed >> 16) & 0xff;
+	int32_t value;
 
-	if (arg1 == 0)
-		val = (byte0 << 16) | (byte2 << 8) | byte1; /* YUV order */
+	if (yvu == 0)
+		value = (low_byte << 16) | (high_byte << 8) | mid_byte; /* YUV order */
 	else
-		val = (byte0 << 16) | (byte1 << 8) | byte2; /* YVU order */
+		value = (low_byte << 16) | (mid_byte << 8) | high_byte; /* YVU order */
 
-	system_reg_write(arg2, val);
+	system_reg_write(reg, value);
 	return 0;
 }
 
@@ -28215,30 +28215,30 @@ module_param_cb(msca_flip_state, &t31_msca_flip_state_ops, NULL, 0444);
 MODULE_PARM_DESC(msca_flip_state,
 		 "read-only: flip done by sensor/ISP, bits 0 sensor_h, 1 sensor_v, 2 isp_h, 3 isp_v");
 
-int apical_isp_hvflip_update(void *arg1, int arg2)
+int apical_isp_hvflip_update(void *core_private, int flip_request)
 {
 	struct tx_isp_sensor *sensor = ourISPdev ? ourISPdev->sensor : NULL;
-	u8 flip_mask = (u8)(arg2 & 0xff);
+	u8 flip_mask = (u8)(flip_request & 0xff);
 	u32 state = 0;
 
-	(void)arg1;
+	(void)core_private;
 	if (sensor && sensor->video.shvflip == 1) {
 		int ret;
 
-		ret = tx_isp_sensor_hvflip_control(arg2);
+		ret = tx_isp_sensor_hvflip_control(flip_request);
 		if (ret) {
 			/* Beyond the OEM (which drops V from the MSCA mask either
 			 * way): a sensor that cannot flip (-ENOTSUPP from the 7.x
 			 * V4L2 bridge without flip controls) leaves both axes
 			 * to the MSCA and the LSC mesh unflipped. */
 			pr_warn("hvflip: sensor flip 0x%x failed: %d, flipping in the ISP\n",
-				arg2, ret);
+				flip_request, ret);
 		} else {
 			tisp_lsc_set_sensor_flip(sensor->video.vi_max_width,
 						 sensor->video.vi_max_height,
-						 (u8)(arg2 & 3));
-			state = (u32)(arg2 & 3);
-			flip_mask = (u8)(arg2 & 0xfd);
+						 (u8)(flip_request & 3));
+			state = (u32)(flip_request & 3);
+			flip_mask = (u8)(flip_request & 0xfd);
 		}
 	}
 
@@ -33648,20 +33648,20 @@ EXPORT_SYMBOL(tiziano_ae_para_addr);
  */
 int tisp_ae_s_comp(uint8_t comp_x)
 {
-    uint32_t a0 = (uint32_t)comp_x;
+    uint32_t comp_value = (uint32_t)comp_x;
     int32_t result;
 
     /* OEM: ae_comp_param.data[0] = 1 (mark compensation active) */
     ae_comp_param.data[0] = 1;
 
-    /* OEM: ae_comp_x = $a0 */
+    /* OEM: ae_comp_x = comp_x */
     ae_comp_x = comp_x;
 
     /* OEM: compute scaled compensation target */
-    if (a0 >= 0x81)
-        result = a0 * 0x12c / 0x7f + ae_comp_default - 0x12e;
+    if (comp_value >= 0x81)
+        result = comp_value * 0x12c / 0x7f + ae_comp_default - 0x12e;
     else
-        result = a0 * ae_comp_default / 0x80;
+        result = comp_value * ae_comp_default / 0x80;
 
     /* OEM: data_a0c08 = result */
     data_a0c08 = result;
@@ -33714,15 +33714,15 @@ int tiziano_ae_dn_params_refresh(void)
      *   tiziano_deflicker_expt(_flicker_t, a1, a2, a3, &_deflick_lut, &_nodes_num)
      */
     {
-        uint32_t a3 = tisp_si_total_width(&sensor_info);
-        uint32_t a1 = tisp_si_fps(&sensor_info);
-        uint32_t a2 = tisp_si_total_height(&sensor_info);
+        uint32_t total_width = tisp_si_total_width(&sensor_info);
+        uint32_t fps = tisp_si_fps(&sensor_info);
+        uint32_t total_height = tisp_si_total_height(&sensor_info);
 
-        data_b0b28 = a1;
-        data_b0b2c = a2;
-        data_b0b30 = a3;
+        data_b0b28 = fps;
+        data_b0b2c = total_height;
+        data_b0b30 = total_width;
 
-        tiziano_deflicker_expt(_flicker_t.data[0], a1, a2, a3,
+        tiziano_deflicker_expt(_flicker_t.data[0], fps, total_height, total_width,
                                _deflick_lut.data,
                                (uint32_t *)&_nodes_num.data[0]);
     }
@@ -34597,33 +34597,33 @@ static void tisp_set_sensor_integration_time(uint32_t time)
  * provide the full requested analog gain. */
 static uint32_t tisp_set_sensor_analog_gain(uint32_t requested_gain)
 {
-    unsigned int var_28 = 0;
-    uint32_t log_result, gain_param, v0_2, final_gain;
+    unsigned int again_idx = 0;
+    uint32_t gain_log2, clipped_log2, gain_q16, final_gain;
 
     pr_debug("tisp_set_sensor_analog_gain: requested gain=0x%x\n", requested_gain);
 
-    /* OEM EXACT: tisp_log2_fixed_to_fixed(arg1 << 6, 0x10, 0x10)
+    /* OEM EXACT: tisp_log2_fixed_to_fixed(requested_gain << 6, 0x10, 0x10)
      * The << 6 converts from Q10 to Q16 before log2. */
-    log_result = tisp_log2_fixed_to_fixed(
+    gain_log2 = tisp_log2_fixed_to_fixed(
         requested_gain << 6, 0x10, 0x10);
 
-    /* OEM EXACT: data_a2ed0(log_result, &var_28)
+    /* OEM EXACT: data_b2ee0(gain_log2, &again_idx)
      * alloc_again clips to sensor's real max and returns clipped log2.
-     * var_28 receives the sensor register index to write. */
-    gain_param = data_b2ee0(log_result, &var_28);
+     * again_idx receives the sensor register index to write. */
+    clipped_log2 = data_b2ee0(gain_log2, &again_idx);
 
     /* OEM EXACT: tisp_math_exp2(clipped_log2, 0x10, 0x10)
      * Convert clipped log2 back to linear Q16. */
-    v0_2 = tisp_math_exp2(gain_param, 0x10, 0x10);
+    gain_q16 = tisp_math_exp2(clipped_log2, 0x10, 0x10);
 
     /* OEM uses lhu on the alloc_again output slot before calling set_again.
      * Several stock sensor drivers only store a 16-bit token through this
      * ABI, so forwarding the whole word also forwards stale stack bits. */
-    data_b2f04((uint32_t)(uint16_t)var_28, 0);
+    data_b2f04((uint32_t)(uint16_t)again_idx, 0);
 
-    /* OEM EXACT: return $v0_2 u>> 6
+    /* OEM EXACT: return $v0 u>> 6
      * Convert from Q16 linear back to Q10 linear. */
-    final_gain = v0_2 >> 6;
+    final_gain = gain_q16 >> 6;
     pr_debug("tisp_set_sensor_analog_gain: actual gain=0x%x\n", final_gain);
     return final_gain;
 }
@@ -34715,23 +34715,23 @@ static void tisp_set_sensor_integration_time_short(uint32_t time)
  * Only called in WDR mode. */
 static uint32_t tisp_set_sensor_analog_gain_short(uint32_t requested_gain)
 {
-    void *var_28 = NULL;
-    uint32_t log_result, gain_param, v0_2, final_gain;
+    void *sensor_token = NULL;
+    uint32_t log_gain, clipped_log_gain, linear_gain, final_gain;
 
     pr_debug("tisp_set_sensor_analog_gain_short: requested=0x%x\n", requested_gain);
 
-    log_result = tisp_log2_fixed_to_fixed(
+    log_gain = tisp_log2_fixed_to_fixed(
         requested_gain << 6, 0x10, 0x10);
-    gain_param = data_b2ee4(log_result, &var_28);
-    v0_2 = tisp_math_exp2(gain_param, 0x10, 0x10);
+    clipped_log_gain = data_b2ee4(log_gain, &sensor_token);
+    linear_gain = tisp_math_exp2(clipped_log_gain, 0x10, 0x10);
 
     /* OEM: data_a2ef8(zx.d(var_1a), 0)
-     * var_1a is stored by alloc_again_short at *(arg2+2) which overlaps var_28.
-     * data_b2ee4 stores the sensor index in var_28 as (void*)(uintptr_t)val.
+     * The alloc_again_short callback stores the sensor index in the low half
+     * of sensor_token; data_b2ee4 returns it as (void *)(uintptr_t)val.
      * Pass the low 16 bits as the sensor register index. */
-    data_b2f08((uint32_t)(uint16_t)(uintptr_t)var_28, 0);
+    data_b2f08((uint32_t)(uint16_t)(uintptr_t)sensor_token, 0);
 
-    final_gain = v0_2 >> 6;
+    final_gain = linear_gain >> 6;
     pr_debug("tisp_set_sensor_analog_gain_short: actual=0x%x\n", final_gain);
     return final_gain;
 }
@@ -34782,7 +34782,7 @@ static int data_b2eec(uint32_t time, void **var_ptr)
     return time;
 }
 
-static int data_b2ef0(uint32_t time, void **var_ptr)
+static int data_b2ef0(uint32_t time, void **sensor_token_out)
 {
     /* Safe sensor short integration time allocation */
     extern struct tx_isp_dev *ourISPdev;
@@ -34790,20 +34790,20 @@ static int data_b2ef0(uint32_t time, void **var_ptr)
 
     if (!ourISPdev || !ourISPdev->sensor) {
         pr_err("data_b2ef0: No ISP device or sensor available\n");
-        if (var_ptr) *var_ptr = NULL;
+        if (sensor_token_out) *sensor_token_out = NULL;
         return time;
     }
 
     /* Use sensor's short integration time allocation if available */
     if (ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time_short) {
-        unsigned int sensor_it_short = 0;
-        int result = ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time_short(time, 0, &sensor_it_short);
-        if (var_ptr) *var_ptr = (void *)(uintptr_t)sensor_it_short;
-        return result;
+        unsigned int sensor_token = 0;
+        int allocated_time = ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time_short(time, 0, &sensor_token);
+        if (sensor_token_out) *sensor_token_out = (void *)(uintptr_t)sensor_token;
+        return allocated_time;
     }
 
     /* Fallback: return input time */
-    if (var_ptr) *var_ptr = NULL;
+    if (sensor_token_out) *sensor_token_out = NULL;
     return time;
 }
 
@@ -34853,57 +34853,57 @@ static int data_b2ef8(uint32_t param, int flag)
     return 0;
 }
 
-static uint32_t data_b2ee0(uint32_t log_val, unsigned int *var_ptr)
+static uint32_t data_b2ee0(uint32_t log_gain, unsigned int *sensor_again_out)
 {
     /* Safe sensor analog gain allocation */
     extern struct tx_isp_dev *ourISPdev;
-    pr_debug("data_b2ee0: Allocating analog gain log_val %u\n", log_val);
+    pr_debug("data_b2ee0: Allocating analog gain log_val %u\n", log_gain);
 
     if (!ourISPdev || !ourISPdev->sensor) {
         pr_err("data_b2ee0: No ISP device or sensor available\n");
-        if (var_ptr) *var_ptr = 0;
-        return log_val;
+        if (sensor_again_out) *sensor_again_out = 0;
+        return log_gain;
     }
 
     /* Use sensor's analog gain allocation if available */
     if (ourISPdev->sensor->attr.sensor_ctrl.alloc_again) {
         unsigned int sensor_again = 0;
-        uint32_t result = ourISPdev->sensor->attr.sensor_ctrl.alloc_again(log_val, TX_ISP_GAIN_FIXED_POINT, &sensor_again);
-        if (var_ptr) *var_ptr = sensor_again;
+        uint32_t clipped_log_gain = ourISPdev->sensor->attr.sensor_ctrl.alloc_again(log_gain, TX_ISP_GAIN_FIXED_POINT, &sensor_again);
+        if (sensor_again_out) *sensor_again_out = sensor_again;
         if (isp_ae_log)
             pr_info_ratelimited("alloc_again: log_val=%u result=%u sensor_again=0x%x\n",
-                    log_val, result, sensor_again);
-        return result;
+                    log_gain, clipped_log_gain, sensor_again);
+        return clipped_log_gain;
     }
 
     /* Fallback: return input value */
-    if (var_ptr) *var_ptr = 0;
-    return log_val;
+    if (sensor_again_out) *sensor_again_out = 0;
+    return log_gain;
 }
 
-static uint32_t data_b2ee4(uint32_t log_val, void **var_ptr)
+static uint32_t data_b2ee4(uint32_t log_gain, void **sensor_token_out)
 {
     /* Safe sensor short analog gain allocation */
     extern struct tx_isp_dev *ourISPdev;
-    pr_debug("data_b2ee4: Allocating short analog gain log_val %u\n", log_val);
+    pr_debug("data_b2ee4: Allocating short analog gain log_val %u\n", log_gain);
 
     if (!ourISPdev || !ourISPdev->sensor) {
         pr_err("data_b2ee4: No ISP device or sensor available\n");
-        if (var_ptr) *var_ptr = NULL;
-        return log_val;
+        if (sensor_token_out) *sensor_token_out = NULL;
+        return log_gain;
     }
 
     /* Use sensor's short analog gain allocation if available */
     if (ourISPdev->sensor->attr.sensor_ctrl.alloc_again_short) {
-        unsigned int sensor_again_short = 0;
-        uint32_t result = ourISPdev->sensor->attr.sensor_ctrl.alloc_again_short(log_val, TX_ISP_GAIN_FIXED_POINT, &sensor_again_short);
-        if (var_ptr) *var_ptr = (void *)(uintptr_t)sensor_again_short;
-        return result;
+        unsigned int sensor_token = 0;
+        uint32_t clipped_log_gain = ourISPdev->sensor->attr.sensor_ctrl.alloc_again_short(log_gain, TX_ISP_GAIN_FIXED_POINT, &sensor_token);
+        if (sensor_token_out) *sensor_token_out = (void *)(uintptr_t)sensor_token;
+        return clipped_log_gain;
     }
 
     /* Fallback: return input value */
-    if (var_ptr) *var_ptr = NULL;
-    return log_val;
+    if (sensor_token_out) *sensor_token_out = NULL;
+    return log_gain;
 }
 
 static int data_b2f04(uint32_t param, int flag)
