@@ -4614,7 +4614,7 @@ int32_t private_device_destroy(struct class *cls, dev_t devt);
 int32_t private_clk_set_parent(struct clk *clk, struct clk *parent);
 int32_t tx_isp_release_device(void);
 int32_t tx_isp_release_ldc_device(void);
-int32_t* pop_buffer_fifo(int32_t* arg1);
+struct list_head *pop_buffer_fifo(struct list_head *fifo_head);
 int32_t vic_frame_channel_reqbufs(void);
 int32_t vic_frame_channel_get_fmt(uintptr_t a0, uintptr_t a1);
 int64_t vic_frame_channel_streamoff(uintptr_t a0);
@@ -5490,7 +5490,7 @@ int32_t tisp_dmsc_intp(uint32_t a0, uint32_t a1);
 int32_t tisp_dmsc_all_reg_refresh(uint32_t a0, uint32_t a1);
 int32_t tisp_dmsc_intp_reg_refresh(uint32_t a0, uint32_t a1);
 int64_t tisp_dmsc_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2);
-int32_t tisp_dmsc_refresh(uint32_t a0, uint32_t a1);
+int32_t tisp_dmsc_refresh(uint32_t channel, uint32_t gain);
 int32_t tisp_dmsc_init(uint32_t a0);
 int32_t tisp_dmsc_deinit(int32_t arg1);
 int32_t tisp_dmsc_dn_params_refresh(uint32_t a0);
@@ -5946,7 +5946,7 @@ int32_t tisp_enable_tuning(void);
 void tisp_disable_tuning(void);
 uint32_t tisp_get_tuning(void);
 int32_t tisp_day_or_night_s_ctrl(uint32_t a0, uint32_t a1);
-int32_t tisp_day_or_night_g_ctrl(uint32_t a0);
+int32_t tisp_day_or_night_g_ctrl(uint32_t channel);
 int32_t tisp_s_module_control(uint32_t a0, uint32_t a1);
 int32_t tisp_g_module_control(int32_t arg1, int32_t *arg2);
 int32_t tisp_s_hv_flip(uint32_t a0, uintptr_t a1);
@@ -7928,20 +7928,19 @@ int32_t tx_isp_release_ldc_device(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000012d0 origin=model_output original=pop_buffer_fifo */
-int32_t* pop_buffer_fifo(int32_t* arg1)
+/* FIFO pop for the VIC list heads (twin: t31 tx_isp_module.c pop_buffer_fifo).
+ * The caller holds the queue lock; this only unlinks and poisons the node.
+ */
+struct list_head *pop_buffer_fifo(struct list_head *fifo_head)
 {
-    int32_t* result = *arg1;
+    struct list_head *buffer;
 
-    if (arg1 == result)
-        return 0;
+    if (list_empty(fifo_head))
+        return NULL;
 
-    void** v1 = (void**)result[1];
-    void* a0 = (void*)*result;
-    *((void**)((char*)a0 + 4)) = v1;
-    *v1 = a0;
-    *result = 0x100;
-    ((void **)result)[1] = 0x200;
-    return result;
+    buffer = fifo_head->next;
+    list_del(buffer);
+    return buffer;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001308 origin=fragment_seed original=vic_frame_channel_reqbufs */
@@ -9012,8 +9011,8 @@ int64_t vic_frame_channel_qbuf(uintptr_t a0, uintptr_t a1)
 	} else if (*(char **)(bank + 0x14) == bank + 0x14) {
 		isp_printf(0, "qbuffer null\n");
 	} else {
-		queued = (struct t41_vic_list *)pop_buffer_fifo((int32_t *)(bank + 0x14));
-		node = (struct t41_vic_list *)pop_buffer_fifo((int32_t *)(bank + 0x1c));
+		queued = (struct t41_vic_list *)pop_buffer_fifo((struct list_head *)(bank + 0x14));
+		node = (struct t41_vic_list *)pop_buffer_fifo((struct list_head *)(bank + 0x1c));
 		buf = (uint32_t *)queued;
 		dma = (uint32_t *)node;
 		dma[2] = buf[2];
@@ -11243,7 +11242,7 @@ static void t41_vic_bank_done(char *vic, char *bank)
 	if (!*(uint32_t *)(bank + 0x2c))
 		return;
 	hw_addr = regs[((uint8_t)bank[1] ? 0x388 : 0x380) / 4];
-	node = (uint32_t *)pop_buffer_fifo((int32_t *)busy);
+	node = (uint32_t *)pop_buffer_fifo((struct list_head *)busy);
 	if (!node) {
 		if (!print_level)
 			printk(KERN_ERR "vic: no dma buffer to complete\n");
@@ -11267,7 +11266,7 @@ static void t41_vic_bank_done(char *vic, char *bank)
 					   "vic_mdma_irq_function", 796, regs[0x300 / 4]);
 				return;
 			}
-			node = (uint32_t *)pop_buffer_fifo((int32_t *)busy);
+			node = (uint32_t *)pop_buffer_fifo((struct list_head *)busy);
 			if (!node) {
 				isp_printf(1, "[%s %d], i=%d ;num = %d;busy_buf_count %d\n",
 					   "vic_mdma_irq_function", 792, i, pending,
@@ -11284,8 +11283,8 @@ static void t41_vic_bank_done(char *vic, char *bank)
 	/* re-arm: next queued user buffer into a free node */
 	if (free_list->next == free_list || queue->next == queue)
 		return;
-	queued = (uint32_t *)pop_buffer_fifo((int32_t *)queue);
-	node = (uint32_t *)pop_buffer_fifo((int32_t *)free_list);
+	queued = (uint32_t *)pop_buffer_fifo((struct list_head *)queue);
+	node = (uint32_t *)pop_buffer_fifo((struct list_head *)free_list);
 	if (!queued || !node)
 		return;
 	node[2] = queued[2];
@@ -83862,20 +83861,14 @@ tisp_dmsc_par_refresh0xa4:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042294 origin=fragment_seed original=tisp_dmsc_refresh */
-int32_t tisp_dmsc_refresh(uint32_t a0, uint32_t a1)
+/*
+ * Refresh the DMSC gain stage (twin: t31 tisp_dmsc_refresh).  The parameter
+ * refresh is skipped while the requested 16.16 gain is within 0x100 of the
+ * last applied gain, so pass 0x100 as the minimum delta.
+ */
+int32_t tisp_dmsc_refresh(uint32_t channel, uint32_t gain)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-    return (int)tisp_dmsc_par_refresh(a0, a1, 256);
-    }
-#endif
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_dmsc_par_refresh)(a0, a1, 256);
-
-    v0 = 0;
-
-    return 0;
+    return (int)tisp_dmsc_par_refresh(channel, gain, 0x100);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000422bc origin=fragment_seed original=tisp_dmsc_init */
@@ -124984,19 +124977,14 @@ int32_t tisp_day_or_night_s_ctrl(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c1b0 origin=fragment_seed original=tisp_day_or_night_g_ctrl */
-int32_t tisp_day_or_night_g_ctrl(uint32_t a0)
+/*
+ * Day/night get-control entry point (twin: t31 tisp_day_or_night_g_ctrl).
+ * T41 indexes 160-byte per-channel blocks in tisp_par_info by `channel`;
+ * the OEM getter reads +0x7c from that block, but the recovered unit's
+ * baseline is the two-instruction `return 0` stub, so keep it a stub.
+ */
+int32_t tisp_day_or_night_g_ctrl(uint32_t channel)
 {
-    uint32_t a1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = 160;
-    a1 = a0 * (uintptr_t)v0;
-    v1 = (unsigned int *)&tisp_par_info;
-    a0 = a1 + (uintptr_t)v1;
-
-    v0 = *(uint32_t *)((char *)a0 + 124);
-
     return 0;
 }
 
