@@ -213,3 +213,13 @@ unchanged-EV skip, call order, `ev_last`; #532) and `t31_binoracle_bcshtr` (`tis
 (`tiziano_ct_ccm_interpolation`, `tiziano_ct_bcsh_interpolation`; same header) and `t31_binoracle_bcshup`
 (`tiziano_bcsh_update`; `driver/t31/tx_isp_t31_bcshup.h`). Vendor static locals are named with their suffix
 (`cm_ev.31983`). A mutation line is split at `|`: mutation text must not contain `|`, and one VEC line holds one vector.
+
+## Nightly oracle runs and T21 (openimp #539 step 5)
+
+No oracle block lives in git for T21: `tools/ko_emu/oracle_auto.py --soc t21 --unit tx_isp_t21_recovered --all` generates one
+spec per non-machine function (specgen), runs vendor `tx-isp-t21.ko` against our object in Unicorn and kills automatic
+mutants; verdicts PROVEN / WEAK / DEVIATION / UNGEN per function (`<work>/<unit>.result.tsv`). T31, T21 run this way,
+T10/T20 through `tools/ko_emu/oracle_specgen.py` + `tests/t10_binoracle/run_gen.sh`. The nightly table (one line per SoC: vendor ko,
+compiler, test dir, generator) and the triage into cosmetic / spec gap / real difference are Lu-Fi automation (audit scripts,
+not part of this repository); a function counts as vendor-proven only with a non-empty compare, >= 1 dead mutant and the
+verdict PROVEN. A mutation never lands in `BUILD_BUG_ON` / `static_assert` lines or `case` labels (they only fail to build).
