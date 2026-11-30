@@ -1295,3 +1295,4 @@ t40 tx_isp_probe arity 1 unreach
 t40 tx_isp_statis_config_g_attr_isra_49 arity 2 shim OEM mismatch confirmed (tisp_g_* takes the user buffer); the command is answered earlier by regtrace_t40_g_ctrl_attr, the wrapper is not entered (#193)
 t40 tx_isp_video_link_stream arity 2 dead #199: both lifted jalr sites call video_ops[1] (link_stream); no OEM subdev fills that slot (vendor tx-isp-t40.ko relocations: vic/vin/csi/ispcore video_ops hold only [0] s_stream, ispcore also [2] link_setup), so the slot is NULL and the call is never made. Left as the counting no-op on purpose
 t40 video_input_cmd_set arity 3 unreach
+t23 tisp_ae_g_at_list step 1 ok typed int *out, out += 1 = 4 bytes = vendor arg2 += 4 (DeepSeek de-lift 2026-11-30, check-soc SAME)

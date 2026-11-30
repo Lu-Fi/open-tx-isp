@@ -16,13 +16,17 @@ grep -q '^[[:space:]]*\*(void \*\*)((char \*)arg1 + 0x338) = &calibration_ae_exp
 CC=${CC:-cc}
 t=$(mktemp -d) || exit 2
 trap 'rm -rf "$t"' EXIT
+# readable views used by the extracted functions (DeepSeek de-lift 2026-11-30)
+awk '/^struct tx_isp_t30_ae_correction_view \{/ {on=1} on {print} on && /^\};/ {exit}' "$f" >> "$t/ae.c"
 for fn in 'int32_t AE_fsm_clear(void *arg1)' \
 	  'void* cmos_fsm_clear(uintptr_t a0)' \
 	  'int32_t adjust_exposure(void *arg1, int32_t arg2)' \
 	  'int32_t ae_exposure_correction(int32_t *arg1, int32_t arg2)'; do
-	n=$(grep -cFx -- "$fn" "$f")
-	[ "$n" = 1 ] || { echo "t30_ae_init: '$fn' found $n times"; exit 1; }
-	awk -v p="$fn" '$0 == p {on=1} on {print} on && /^}/ {exit}' "$f" >> "$t/ae.c"
+	# match the definition by return type + name only: parameter names may be made readable
+	pre="${fn%%(*}("
+	n=$(awk -v p="$pre" 'index($0, p) == 1 && $0 !~ /;/ {c++} END {print c+0}' "$f")
+	[ "$n" = 1 ] || { echo "t30_ae_init: '$pre...)' found $n times"; exit 1; }
+	awk -v p="$pre" 'index($0, p) == 1 && $0 !~ /;/ {on=1} on {print} on && /^}/ {exit}' "$f" >> "$t/ae.c"
 done
 cp "$o" "$t/oracle.h"
 cat > "$t/main.c" <<'EOC'
