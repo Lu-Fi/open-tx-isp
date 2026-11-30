@@ -181,6 +181,7 @@ static inline void trap(int code) { (void)code; }
 /* --- regtrace kernel-ABI portability shims --- */
 #ifndef REGTRACE_SEQ_PRINTF_SHIM
 #define REGTRACE_SEQ_PRINTF_SHIM
+#line 182
 static int regtrace_seq_printf(struct seq_file *regtrace_seq, const char *regtrace_fmt, ...)
 {
     __builtin_va_list regtrace_args;
@@ -193,6 +194,7 @@ static int regtrace_seq_printf(struct seq_file *regtrace_seq, const char *regtra
 #endif
 #ifndef REGTRACE_RAW_SPIN_UNLOCK_IRQRESTORE_SHIM
 #define REGTRACE_RAW_SPIN_UNLOCK_IRQRESTORE_SHIM
+#line 194
 static inline void regtrace_raw_spin_unlock_irqrestore(raw_spinlock_t *regtrace_lock, unsigned long regtrace_flags)
 {
     raw_spin_unlock_irqrestore(regtrace_lock, regtrace_flags);
@@ -899,6 +901,7 @@ static unsigned char __attribute__((aligned(4))) LC9[48] = {
 };
 static const char LC16[] = "Failed to init %s's clks!\n";
 static const char LC17[] = "Failed to malloc %s's outpads\n";
+#line 900
 static inline int tx_isp_vin_init_call(int (*fn)(int))
 {
 	int ret = fn(0);
@@ -7710,13 +7713,6 @@ static struct miscdevice misc_dev = {
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000000 origin=fragment_seed original=tx_isp_release_device */
 int32_t tx_isp_release_device(void)
 {
-    uint32_t ra = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Unknown */
-    /* unmatched fragment 1 (Unknown): no deterministic matcher for Unknown */
     /* asm: 4:	00000000 	nop */
 
     return 0;
@@ -7725,88 +7721,62 @@ int32_t tx_isp_release_device(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000010 origin=fragment_seed original=vic_core_ops_ioctl */
 int64_t vin_vic_core_ops_ioctl(uintptr_t a0, uint32_t a1)
 {
-    uint32_t local_14 = 0;
     uintptr_t a2 = 0;
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: Arithmetic */
     v1 = 16777216;
 
-    /* fragment 2: Branch */
     if (a1 == v1) { goto vic_core_ops_ioctl0x6c; }
 
-    /* fragment 3: Arithmetic */
     v1 = v1 + 1;
 
-    /* fragment 4: Branch */
     v0 = 0;
     if (a1 != v1) { goto vic_core_ops_ioctl0x24; }
 
-    /* fragment 5: Branch */
     v0 = -19;
     if (a0 != 0) { goto vic_core_ops_ioctl0x30; }
 
 vic_core_ops_ioctl0x24:
-    /* fragment 6: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)v0;
 
 vic_core_ops_ioctl0x30:
-    /* fragment 7: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 196);
     v0 = *(uint32_t *)((char *)v0 + 12);
 
-    /* fragment 8: Branch */
     if (v0 != 0) { goto vic_core_ops_ioctl0x48; }
 
 vic_core_ops_ioctl0x40:
-    /* fragment 9: Branch */
     v0 = 0;
     goto vic_core_ops_ioctl0x24;
 
 vic_core_ops_ioctl0x48:
-    /* fragment 10: MemoryAccess */
     v0 = *(uint32_t *)((char *)v0 + 4);
 
-    /* fragment 11: Branch */
     a1 = a2;
     if (v0 == 0) { goto vic_core_ops_ioctl0x40; }
 
 vic_core_ops_ioctl0x54:
-    /* fragment 12: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0);
 
-    /* fragment 13: Arithmetic */
     v1 = -515;
     v1 = (uintptr_t)v0 ^ v1;
 
-    /* fragment 14: Branch */
     goto vic_core_ops_ioctl0x24;
 
 vic_core_ops_ioctl0x6c:
-    /* fragment 15: Branch */
     v0 = -19;
     if (a0 == 0) { goto vic_core_ops_ioctl0x24; }
 
-    /* fragment 16: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 196);
     v0 = *(uint32_t *)((char *)v0 + 0);
 
-    /* fragment 17: Branch */
     if (v0 == 0) { goto vic_core_ops_ioctl0x40; }
 
-    /* fragment 18: MemoryAccess */
     v0 = *(uint32_t *)((char *)v0 + 4);
 
-    /* fragment 19: Branch */
     if (v0 == 0) { goto vic_core_ops_ioctl0x40; }
 
-    /* fragment 20: Branch */
     a1 = *(uint32_t *)((char *)(a2) + 0);
     goto vic_core_ops_ioctl0x54;
 
@@ -8068,86 +8038,58 @@ int tx_isp_vic_probe(struct platform_device *pdev)
     uintptr_t a0 = (uintptr_t)pdev;
 
     uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t *a1 = 0;
     uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
     char *s0 = 0;
     uintptr_t *s1 = 0;
     uintptr_t *s2 = 0;
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: CallSetup */
     s1 = a0;
-    v0 = (uintptr_t *)kmem_cache_alloc((void *)(int32_t *)(*(uint32_t *)((char *)&kmalloc_caches + 36)), 32976); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)kmem_cache_alloc((void *)(int32_t *)(*(uint32_t *)((char *)&kmalloc_caches + 36)), 32976);
 
-    /* fragment 2: Branch */
     a2 = (uintptr_t)&tx_isp_platform_device;
     if (v0 != 0) { goto tx_isp_vic_probe0x6c; }
 
-    /* fragment 3: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC5, (uintptr_t)a2);	/* #369 "%s" arg a2 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC5, (uintptr_t)a2);	/* #369 "%s" arg a2 */
 
-    /* fragment 4: Arithmetic */
     v0 = -1;
 
 tx_isp_vic_probe0x54:
-    /* fragment 5: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int)v0;
 
 tx_isp_vic_probe0x6c:
-    /* fragment 6: CallSetup */
     s0 = v0;
     s2 = *(uint32_t *)((char *)(s1) + 88);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tx_isp_subdev_init)(s1, v0, &vic_subdev_ops); /* OEM tx-isp-vic.c */
 
-    /* fragment 7: Branch */
     v1 = (uintptr_t)&private_platform_set_drvdata;
     if (v0 == 0) { goto tx_isp_vic_probe0xcc; }
 
-    /* fragment 8: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC6, *(uint8_t *)((char *)(s2) + 2), *(uint8_t *)((char *)(s2) + 3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC6, *(uint8_t *)((char *)(s2) + 2), *(uint8_t *)((char *)(s2) + 3));
 
-    /* fragment 9: CallSetup */
-    kfree((void *)(uintptr_t)s0); /* jalr target resolved by relocation */
+    kfree((void *)(uintptr_t)s0);
 
-    /* fragment 10: Branch */
     v0 = -12;
     goto tx_isp_vic_probe0x54;
 
 tx_isp_vic_probe0xcc:
-    /* fragment 11: CallSetup */
     local_10 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)private_platform_set_drvdata)(s1, s0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)private_platform_set_drvdata)(s1, s0);
 
-    /* fragment 12: CallSetup */
     *(uint32_t *)((char *)s0 + 52) = (uintptr_t)&isp_vic_frd_fops;
-    __mutex_init((void *)(uintptr_t)(s0 + 300), (const char *)(uintptr_t)&LC7, (void *)(uintptr_t)0); /* jalr target resolved by relocation */
+    __mutex_init((void *)(uintptr_t)(s0 + 300), (const char *)(uintptr_t)&LC7, (void *)(uintptr_t)0);
 
-    /* fragment 13: CallSetup */
-    __mutex_init((void *)(uintptr_t)(s0 + 336), (const char *)(uintptr_t)&LC8, (void *)(uintptr_t)0); /* jalr target resolved by relocation */
+    __mutex_init((void *)(uintptr_t)(s0 + 336), (const char *)(uintptr_t)&LC8, (void *)(uintptr_t)0);
 
-    /* fragment 14: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_init_completion)(s0 + 324); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_init_completion)(s0 + 324);
 
-    /* fragment 15: Arithmetic */
     v1 = 1;
 
-    /* fragment 16: MemoryAccess */
     *(uint32_t *)((char *)s0 + 292) = v1;
     v0 = local_10;
     *(uint32_t *)((char *)s0 + 212) = s0;
 
-    /* fragment 17: Branch */
     *(void **)dump_vsd = s0;
 	tx_isp_t30_vic_sd = (struct tx_isp_t30_subdev *)s0;
     goto tx_isp_vic_probe0x54;
@@ -8177,13 +8119,6 @@ int32_t vic_sensor_ops_sync_sensor_attr(void *arg1, void *arg2, int32_t arg3)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000d80 origin=fragment_seed original=tx_isp_vic_activate_subdev */
 int32_t tx_isp_vic_activate_subdev(uintptr_t a0)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t ra = 0;
     char *s0 = 0;
     char *s1 = 0;
     uint32_t *s2 = 0;
@@ -8192,100 +8127,65 @@ int32_t tx_isp_vic_activate_subdev(uintptr_t a0)
     char *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Branch */
     if (a0 == 0) { goto tx_isp_vic_activate_subdev0xe0; }
 
-    /* fragment 1: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 2: Arithmetic */
     v0 = a0 < -4095;
 
-    /* fragment 3: StackAccess */
-    local_10 = s0;
-    local_24 = ra;
-    local_20 = s4;
-    local_1c = s3;
-    local_18 = s2;
-    local_14 = s1;
-
-    /* fragment 4: Branch */
     s0 = a0;
     if (v0 == 0) { goto tx_isp_vic_activate_subdev0xd8; }
 
-    /* fragment 5: MemoryAccess */
     s1 = *(uint32_t *)((char *)a0 + 212);
 
-    /* fragment 6: Branch */
     if (s1 == 0) { goto tx_isp_vic_activate_subdev0xd8; }
 
-    /* fragment 7: Arithmetic */
     v0 = s1 < -4095;
 
-    /* fragment 8: Branch */
     s3 = s1 + 300;
     if (v0 == 0) { goto tx_isp_vic_activate_subdev0xd8; }
 
-    /* fragment 9: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_lock)(s3); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_lock)(s3);
 
-    /* fragment 10: MemoryAccess */
     v1 = *(uint32_t *)((char *)s1 + 292);
     v0 = 1;
 
-    /* fragment 11: Branch */
     int _bc_v1_11 = v1 == v0;
     v0 = 2;
     if (_bc_v1_11) { goto tx_isp_vic_activate_subdev0x9c; }
 
 tx_isp_vic_activate_subdev0x68:
-    /* fragment 12: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s3); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s3);
 
-    /* fragment 13: Arithmetic */
     v0 = 0;
 
 tx_isp_vic_activate_subdev0x7c:
-    /* fragment 14: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int32_t)v0;
 
 tx_isp_vic_activate_subdev0x9c:
-    /* fragment 15: MemoryAccess */
     *(uint32_t *)((char *)s1 + 292) = v0;
     s2 = (uint32_t *)&private_clk_enable;
     s4 = *(uint32_t *)((char *)s0 + 188);
     s1 = 0;
-    s2 = s2;
     v0 = *(uint32_t *)((char *)s0 + 192);
 
 tx_isp_vic_activate_subdev0xb4:
-    /* fragment 16: Arithmetic */
     v0 = s1 < v0;
 
-    /* fragment 17: Branch */
     int _bc_v0_17 = v0 == 0;
     v0 = (uintptr_t)s1 << 2;
     if (_bc_v0_17) { goto tx_isp_vic_activate_subdev0x68; }
 
-    /* fragment 18: CallSetup */
     s1 = s1 + 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_clk_enable)(*(uint32_t *)((char *)(s4 + (uintptr_t)v0) + 0)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_clk_enable)(*(uint32_t *)((char *)(s4 + (uintptr_t)v0) + 0));
 
-    /* fragment 19: Branch */
     v0 = *(uint32_t *)((char *)(s0) + 192);
     goto tx_isp_vic_activate_subdev0xb4;
 
 tx_isp_vic_activate_subdev0xd8:
-    /* fragment 20: Branch */
     v0 = -22;
     goto tx_isp_vic_activate_subdev0x7c;
 
 tx_isp_vic_activate_subdev0xe0:
-    /* fragment 21: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 22: Arithmetic */
     v0 = -22;
 
     return 0;
@@ -8448,7 +8348,6 @@ int32_t vic_core_ops_init(void *arg1, int32_t arg2, int32_t arg3)
 {
     void *s0;
     int32_t v1;
-    int32_t *s1;
     int32_t *result;
 
     if (arg1 == NULL)
@@ -9468,13 +9367,7 @@ int32_t csi_set_on_lanes(void *arg1, int32_t arg2)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003184 origin=fragment_seed original=csi_core_ops_init */
 int64_t csi_core_ops_init(uintptr_t a0, uint32_t a1)
 {
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
     uint32_t a2 = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uint32_t *s1 = 0;
     uint32_t s2 = 0;
@@ -9482,61 +9375,41 @@ int64_t csi_core_ops_init(uintptr_t a0, uint32_t a1)
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    /* fragment 0: Branch */
     if (a0 != 0) { goto csi_core_ops_init0x30; }
 
 csi_core_ops_init0x8:
-    /* fragment 1: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 2: Arithmetic */
     v0 = -22;
 
 csi_core_ops_init0x10:
-    /* fragment 3: Arithmetic */
     v0 = -22;
 
 csi_core_ops_init0x14:
-    /* fragment 4: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)v0;
 
 csi_core_ops_init0x30:
-    /* fragment 5: Arithmetic */
     v1 = a0 < -4095;
 
-    /* fragment 6: Branch */
     if (v1 == 0) { goto csi_core_ops_init0x8; }
 
-    /* fragment 7: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 8: MemoryAccess */
     s0 = *(uint32_t *)((char *)a0 + 212);
 
-    /* fragment 9: Branch */
     v1 = s0 < -4095;
     if (s0 == 0) { goto csi_core_ops_init0x10; }
 
-    /* fragment 10: Branch */
     if (v1 == 0) { goto csi_core_ops_init0x10; }
 
-    /* fragment 11: Branch */
     v0 = a1;
     if (a1 == 0) { goto csi_core_ops_init0x2a4; }
 
-    /* fragment 12: MemoryAccess */
     v1 = *(uint32_t *)((char *)s0 + 272);
     v0 = 1;
     a2 = *(uint32_t *)((char *)v1 + 20);
 
-    /* fragment 13: Branch */
     if (a2 != v0) { goto csi_core_ops_init0x238; }
 
-    /* fragment 14: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)csi_set_on_lanes)(s0, *(uint8_t *)((char *)(v1) + 32)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)csi_set_on_lanes)(s0, *(uint8_t *)((char *)(v1) + 32));
 
-    /* fragment 15: CallSetup */
     v1 = *(uint32_t *)((char *)s0 + 184);
     a0 = -2;
     s1 = (uintptr_t *)&__udelay;
@@ -9544,25 +9417,20 @@ csi_core_ops_init0x30:
     s2 = 10;
     v0 = (uintptr_t)v0 & a0;
     writel(v0, (void __iomem *)((char *)v1 + 8));
-    s1 = s1;
     a0 = 1000;
 
 csi_core_ops_init0xbc:
-    /* fragment 16: CallSetup */
     s2 = s2 - 1;
-    __udelay(a0); /* jalr target resolved by relocation */
+    __udelay(a0);
 
-    /* fragment 17: Branch */
     a0 = 1000;
     if (s2 != 0) { goto csi_core_ops_init0xbc; }
 
-    /* fragment 18: CallSetup */
     s3 = -2;
     writel((readl((void __iomem *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 184)) + 8)) | 1), (void __iomem *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 184)) + 8));
     writel(((readl((void __iomem *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 184)) + 12))) & (uintptr_t)s3), (void __iomem *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 184)) + 12));
-    msleep(10); /* jalr target resolved by relocation */
+    msleep(10);
 
-    /* fragment 19: MemoryAccess */
     v1 = *(uint32_t *)((char *)s0 + 184);
     v0 = readl((void __iomem *)((char *)v1 + 12));
     v0 = (uintptr_t)v0 | 1;
@@ -9594,29 +9462,24 @@ csi_core_ops_init0xbc:
     v1 = *(uint32_t *)((char *)s0 + 312);
     writel(v0, (void __iomem *)((char *)v1 + 128));
 
-    /* fragment 20: CallSetup */
     writel(30, (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 312)) + 768));
     writel(31, (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 312)) + 128));
-    msleep(a0); /* jalr target resolved by relocation */
+    msleep(a0);
 
-    /* fragment 21: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 272);
     v1 = *(uint32_t *)((char *)v0 + 24);
     v0 = 1;
 
-    /* fragment 22: Branch */
     int _bc_v1_22 = v1 != v0;
     v0 = 134;
     if (_bc_v1_22) { goto csi_core_ops_init0x1d4; }
 
-    /* fragment 23: CallSetup */
     writel(v0, (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 312)) + 256));
     writel(v0, (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 312)) + 384));
     writel(v0, (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 312)) + 512));
-    msleep(10); /* jalr target resolved by relocation */
+    msleep(10);
 
 csi_core_ops_init0x1d4:
-    /* fragment 24: CallSetup */
     v1 = *(uint32_t *)((char *)s0 + 184);
     a0 = -2;
     s2 = 10;
@@ -9626,15 +9489,12 @@ csi_core_ops_init0x1d4:
     a0 = 1000;
 
 csi_core_ops_init0x1f0:
-    /* fragment 25: CallSetup */
     s2 = s2 - 1;
-    __udelay(a0); /* jalr target resolved by relocation */
+    __udelay(a0);
 
-    /* fragment 26: Branch */
     a0 = 1000;
     if (s2 != 0) { goto csi_core_ops_init0x1f0; }
 
-    /* fragment 27: CallSetup */
     v1 = *(uint32_t *)((char *)s0 + 184);
     s2 = 10;
     v0 = readl((void __iomem *)((char *)v1 + 16));
@@ -9643,34 +9503,26 @@ csi_core_ops_init0x1f0:
     a0 = 1000;
 
 csi_core_ops_init0x218:
-    /* fragment 28: CallSetup */
     s2 = s2 - 1;
-    __udelay(a0); /* jalr target resolved by relocation */
+    __udelay(a0);
 
-    /* fragment 29: Branch */
     a0 = 1000;
     if (s2 != 0) { goto csi_core_ops_init0x218; }
 
-    /* fragment 30: Arithmetic */
     v0 = 3;
 
 csi_core_ops_init0x22c:
-    /* fragment 31: MemoryAccess */
     *(uint32_t *)((char *)s0 + 292) = v0;
 
-    /* fragment 32: Branch */
     v0 = 0;
     goto csi_core_ops_init0x14;
 
 csi_core_ops_init0x238:
-    /* fragment 33: Arithmetic */
     v1 = 2;
 
-    /* fragment 34: Branch */
     a0 = 125;
     if (a2 != v1) { goto csi_core_ops_init0x284; }
 
-    /* fragment 35: MemoryAccess */
     v1 = *(uint32_t *)((char *)s0 + 184);
     writel(0, (void __iomem *)((char *)v1 + 12));
     v1 = *(uint32_t *)((char *)s0 + 184);
@@ -9686,20 +9538,16 @@ csi_core_ops_init0x238:
     v1 = *(uint32_t *)((char *)s0 + 312);
     writel(v0, (void __iomem *)((char *)v1 + 716));
 
-    /* fragment 36: Branch */
     v0 = 3;
     goto csi_core_ops_init0x22c;
 
 csi_core_ops_init0x284:
-    /* fragment 37: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC28); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC28);
 
-    /* fragment 38: Branch */
     v0 = 3;
     goto csi_core_ops_init0x22c;
 
 csi_core_ops_init0x2a4:
-    /* fragment 39: MemoryAccess */
     a1 = *(uint32_t *)((char *)s0 + 184);
     a0 = -2;
     v1 = readl((void __iomem *)((char *)a1 + 8));
@@ -9715,7 +9563,6 @@ csi_core_ops_init0x2a4:
     writel(v1, (void __iomem *)((char *)a1 + 16));
     v1 = 2;
 
-    /* fragment 40: Branch */
     *(uint32_t *)((char *)s0 + 292) = v1;
     goto csi_core_ops_init0x14;
 
@@ -9904,21 +9751,7 @@ int32_t apical_isp_ae_weight_s_attr_isra_0(uint32_t a0)
 {
     char local_10[225];
     uint32_t local_f8 = 0;
-    uint32_t local_100 = 0;
-    uint32_t local_104 = 0;
-    uint32_t local_108 = 0;
-    uint32_t local_10c = 0;
-    uint32_t local_110 = 0;
-    uint32_t local_114 = 0;
-    uint32_t local_118 = 0;
-    uint32_t local_11c = 0;
-    uint32_t local_120 = 0;
-    uint32_t local_124 = 0;
-    uint32_t *a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t at = 0;
     uintptr_t gp = 0;
-    uint32_t ra = 0;
     uint32_t s0 = 0;	/* #375: untyped register (zone address / counter, vendor 4ea12e1f 0x3d0c) */
     uint32_t s1 = 0;	/* #375: untyped register (zone address / counter, vendor 4ea12e1f 0x3d0c) */
     uint32_t s2 = 0;	/* #375: untyped register (zone address / counter, vendor 4ea12e1f 0x3d0c) */
@@ -9931,76 +9764,46 @@ int32_t apical_isp_ae_weight_s_attr_isra_0(uint32_t a0)
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: Arithmetic */
     v0 = a0 + 225;
 
-    /* fragment 2: StackAccess */
-    local_124 = ra;
-    local_120 = s8;
-    local_11c = s7;
-    local_118 = s6;
-    local_114 = s5;
-    local_110 = s4;
-    local_10c = s3;
-    local_108 = s2;
-    local_104 = s1;
-    local_100 = s0;
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
     v0 = (uintptr_t)v0 | a0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 3: Branch */
     s0 = a0;
     if (v0 != 0) { goto apical_isp_ae_weight_s_attr_isra_00x7c; }
 
-    /* fragment 4: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0);
 
-    /* fragment 5: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 225); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 225);
 
 apical_isp_ae_weight_s_attr_isra_00x7c:
-    /* fragment 6: CallSetup */
     s5 = (uintptr_t)&APICAL_READ_32;
     s3 = (int32_t *)&APICAL_WRITE_32;
     s1 = 7680;
     s7 = -4;
-    s5 = s5;
     s4 = 255;
-    s3 = s3;
     s8 = 15;
 
 apical_isp_ae_weight_s_attr_isra_00x9c:
-    /* fragment 7: CallSetup */
     s0 = s1;
     s2 = 0;
 
 apical_isp_ae_weight_s_attr_isra_00xa4:
-    /* fragment 8: CallSetup */
     s6 = *(uint8_t *)((char *)&local_10 + (uintptr_t)s0 + -7680);
     local_f8 = (uintptr_t)s0 & s7;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)APICAL_READ_32)((uintptr_t)s0 & s7); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)APICAL_READ_32)((uintptr_t)s0 & s7);
 
-    /* fragment 9: CallSetup */
     s2 = s2 + 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(local_f8, ((~(0 | (s4 << ((s0 << 3) & 31)))) & (uintptr_t)v0) | (s6 << ((s0 << 3) & 31))	/* OEM sllv: low 5 bits */); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(local_f8, ((~(0 | (s4 << ((s0 << 3) & 31)))) & (uintptr_t)v0) | (s6 << ((s0 << 3) & 31))	/* OEM sllv: low 5 bits */);
 
-    /* fragment 10: Branch */
     s0 = s0 + 1;
     if (s2 != s8) { goto apical_isp_ae_weight_s_attr_isra_00xa4; }
 
-    /* fragment 11: Arithmetic */
     s1 = s1 + 15;
     v0 = 7905;
 
-    /* fragment 12: Branch */
     if (s1 != v0) { goto apical_isp_ae_weight_s_attr_isra_00x9c; }
-
-    /* fragment 13: Epilogue */
-    /* function epilogue: restore registers and return */
 
     return 0;
 }
@@ -10011,78 +9814,48 @@ int32_t apical_isp_gamma_s_attr_isra_0(uint32_t a0) __asm__("apical_isp_gamma_s_
 #endif
 int32_t apical_isp_gamma_s_attr_isra_0(uint32_t a0)
 {
-    uint32_t *local_10 = 0;
     char local_18[258];
     uint32_t local_11c = 0;
-    uint32_t local_120 = 0;
-    uint32_t local_124 = 0;
-    uint32_t local_128 = 0;
-    uint32_t local_12c = 0;
-    uint32_t *a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t at = 0;
     uintptr_t gp = 0;
-    uint32_t ra = 0;
     uint32_t *s0 = 0;
     uint32_t *s1 = 0;
     uint32_t *s2 = 0;
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: Arithmetic */
     s1 = (uintptr_t *)&apical_api_calibration;
 
-    /* fragment 2: StackAccess */
-    local_128 = s2;
-    local_12c = ra;
-    local_120 = s0;
     local_11c = 0;
     s2 = (uint32_t *)&local_11c;
 
-    /* fragment 3: Branch */
     s1 = (uintptr_t *)&apical_api_calibration;
     if (a0 != 0) { goto apical_isp_gamma_s_attr_isra_00x64; }
 
-    /* fragment 4: CallSetup */
     v0 = (uintptr_t *)(uintptr_t)apical_api_calibration(77, 1, (uintptr_t)&local_18, 258, (uintptr_t)&local_11c); /* 5th arg (status, OEM sw s2,16(sp)) was dropped by the lift */
 
-    /* fragment 5: StackAccess */
     v0 = local_11c;
 
-    /* fragment 6: Branch */
     if (v0 == 0) { goto apical_isp_gamma_s_attr_isra_00xb4; }
 
 apical_isp_gamma_s_attr_isra_00x4c:
-    /* fragment 7: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int32_t)v0;
 
 apical_isp_gamma_s_attr_isra_00x64:
-    /* fragment 8: MemoryAccess */
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
     v0 = a0 + 258;
     v0 = (uintptr_t)v0 | a0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 9: Branch */
     s0 = a0;
     if (v0 != 0) { goto apical_isp_gamma_s_attr_isra_00xb4; }
 
-    /* fragment 10: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0);
 
-    /* fragment 11: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 258); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 258);
 
 apical_isp_gamma_s_attr_isra_00xb4:
-    /* fragment 12: CallSetup */
     v0 = (uintptr_t *)(uintptr_t)apical_api_calibration(77, 0, (uintptr_t)&local_18, 258, (uintptr_t)&local_11c); /* 5th arg (status) was dropped by the lift */
 
-    /* fragment 13: Branch */
     v0 = local_11c;
     goto apical_isp_gamma_s_attr_isra_00x4c;
 
@@ -10147,17 +9920,9 @@ static void tx_isp_t30_daynight_reload(void *tuning,
 int32_t isp_core_tuning_event(int32_t *arg1, int32_t arg2, int32_t arg3)
 {
     int32_t ret = 0;
-    int32_t var_34 = 0;
-    uint32_t *var_38 = 0;
     int32_t *s6 = arg1;
     int32_t *s1;
-    int32_t *s0;
-    int32_t *s5;
-    int32_t s7;
-    uint32_t *s2;
-    int32_t *calib_ptr;
     uint16_t w4, w6, w8;
-    uint32_t prod;
 
     if (arg2 == 0x4000002) {	/* frame done (OEM ISR frame end) */
         {
@@ -10403,6 +10168,7 @@ static int t30_g_ctrl_ae_attr(void *tuning, uint32_t *ctl)
 	return 0;
 }
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008a14 origin=fragment_seed original=apical_isp_core_ops_g_ctrl */
+#line 10404
 int64_t apical_isp_core_ops_g_ctrl(uintptr_t a0, uintptr_t a1)
 {
     uint32_t *local_10 = 0;
@@ -12458,24 +12224,12 @@ void *isp_core_tuning_init(void *arg1)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a104 origin=fragment_seed original=isp_core_tuning_deinit */
 int32_t isp_core_tuning_deinit(uint32_t a0)
 {
-    uint32_t ra = 0;
-    uint32_t t9 = 0;
-
-    /* fragment 0: Branch */
     if (a0 == 0) { goto isp_core_tuning_deinit0x18; }
 
-    /* fragment 1: ConstantLoad */
-    t9 = 0x0;
-
-    /* fragment 2: IndirectTailCall */
     return ((int32_t (*)())kfree)((void *)(uintptr_t)a0);
 
 isp_core_tuning_deinit0x18:
-    /* fragment 3: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 4: Unknown */
-    /* unmatched fragment 4 (Unknown): no deterministic matcher for Unknown */
     /* asm: a120:	00000000 	nop */
 
     return 0;
@@ -12543,15 +12297,6 @@ int ispcore_sensor_ops_ioctl(void *file, unsigned int cmd, void *arg)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a240 origin=fragment_seed original=ispcore_link_setup */
 int32_t ispcore_link_setup(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
@@ -12797,7 +12542,6 @@ int32_t isp_info_show(struct seq_file *m)
 	uint8_t cal_byte;
 	int32_t cal_int;
 	uint32_t exp_val;
-	const char *fmt_str;
 	const char *ae_str;
 	const char *mode_str;
 	const char *lsc_str;
@@ -12842,7 +12586,6 @@ int32_t isp_info_show(struct seq_file *m)
 	uint32_t bl_01;
 	uint32_t bl_10;
 	uint32_t bl_11;
-	uint32_t lsc_mesh;
 	uint32_t lsc_blend_mode;
 	uint32_t lsc_r_table;
 	uint32_t lsc_g_table;
@@ -13671,7 +13414,6 @@ int32_t ispcore_frame_channel_set_crop(int32_t channel, void *crop_info)
     int32_t cmd_base;
     int32_t val;
     int32_t shift;
-    int32_t *mask;
     int32_t reg_val;
     int32_t a2_val;
     int32_t *ret_ptr = &ret;
@@ -14195,21 +13937,10 @@ disable_crop:
 int64_t ispcore_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
 {
     uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
     uint32_t local_20 = 0;
-    uint32_t local_28 = 0;
     uint32_t local_30 = 0;
-    uint32_t local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t local_50 = 0;
-    uint32_t local_54 = 0;
     uintptr_t *a3 = 0;
     uintptr_t gp = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uintptr_t *s1 = 0;
     uint32_t *s2 = 0;
@@ -14223,8 +13954,6 @@ int64_t ispcore_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
 	if (a1 == TX_ISP_FRAME_EVENT_GET_FORMAT)
 		return tx_isp_t30_ispcore_get_format((void *)a0, (void *)a2);
 	if (a1 == TX_ISP_FRAME_EVENT_QUEUE_BUFFER ||
@@ -14250,10 +13979,8 @@ int64_t ispcore_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
 	if (a1 == TX_ISP_FRAME_EVENT_STREAM_ON)
 		return tx_isp_t30_ispcore_stream_on((void *)a0);
 
-    /* fragment 1: MemoryAccess */
     v0 = *(uint8_t *)((char *)a0 + 5);
 
-    /* fragment 2: Branch */
     int _bc_v0_2 = v0 == 0;
     if (_bc_v0_2) { goto ispcore_pad_event_handle0xbc; }
 
@@ -14261,17 +13988,14 @@ int64_t ispcore_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
     a1 -= TX_ISP_FRAME_EVENT_GET_FORMAT;
     v0 = (uintptr_t *)(a1 < 8);
 
-    /* fragment 4: Branch */
     int _bc_v0_4 = v0 == 0;
     v0 = 0;
     if (_bc_v0_4) { goto ispcore_pad_event_handle0xbc; }
 
-    /* fragment 5: Arithmetic */
     a1 = a1 << 2;
     s1 = a0;
 	s0 = (uintptr_t *)a2;
 
-    /* fragment 7: IndirectTailCall */
     switch (a1) {
         case 0: goto ispcore_pad_event_handle_get_fmt;
         case 4: goto ispcore_pad_event_handle_set_fmt;
@@ -14285,27 +14009,21 @@ int64_t ispcore_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
     }
 
 ispcore_pad_event_handle_get_fmt:
-    /* fragment 8: Branch */
     s2 = 0;
     if (a2 == 0) { goto ispcore_pad_event_handle0xc0; }
 
-    /* fragment 9: MemoryAccess */
     a1 = *(uint32_t *)((char *)a0 + 32);
 
-    /* fragment 10: Branch */
     v1 = 1;
     if (a1 == 0) { goto ispcore_pad_event_handle0xc0; }
 
-    /* fragment 11: MemoryAccess */
     v0 = *(uint32_t *)((char *)a1 + 88);
     a0 = *(uint32_t *)((char *)v0 + 352);
 
-    /* fragment 12: Branch */
     int _bc_a0_12 = a0 != v1;
     a0 = 44;
     if (_bc_a0_12) { goto ispcore_pad_event_handle0xe8; }
 
-    /* fragment 13: MemoryAccess */
     v1 = *(uint32_t *)((char *)a1 + 4);
     v0 = *(uint32_t *)((char *)v0 + 336);
     *(uint32_t *)((char *)a2 + 4) = v1;
@@ -14323,168 +14041,121 @@ ispcore_pad_event_handle_get_fmt:
     *(uint8_t *)((char *)s0 + 56) = 0;
 
 ispcore_pad_event_handle0xbc:
-    /* fragment 14: Arithmetic */
     s2 = 0;
 
 ispcore_pad_event_handle0xc0:
-    /* fragment 15: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)s2;	/* OEM c69c: move v0,s2, the lift returned the stale v0 (#371) */
 
 ispcore_pad_event_handle0xc4:
-    /* fragment 16: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 17: Arithmetic */
     v0 = s2;
 
-    /* fragment 18: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)v0;
 
 ispcore_pad_event_handle0xe8:
-    /* fragment 19: CallSetup */
-    v0 = (uintptr_t *)memcpy((void *)(int32_t *)s0, (void *)(uintptr_t)a1, 76); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memcpy((void *)(int32_t *)s0, (void *)(uintptr_t)a1, 76);
 
-    /* fragment 20: Branch */
     s2 = 0;
     goto ispcore_pad_event_handle0xc0;
 
 ispcore_pad_event_handle_set_fmt:
-    /* fragment 21: Branch */
     v0 = a0 < -4095;
     if (a0 == 0) { goto ispcore_pad_event_handle0x1c0; }
 
-    /* fragment 22: Branch */
     s2 = -22;
     if (v0 == 0) { goto ispcore_pad_event_handle0xc0; }
 
-    /* fragment 23: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 0);
 
-    /* fragment 24: Branch */
     v1 = v0 < -4095;
     if (v0 == 0) { goto ispcore_pad_event_handle0x1c0; }
 
-    /* fragment 25: Branch */
     if (v1 == 0) { goto ispcore_pad_event_handle0xc4; }
 
-    /* fragment 26: MemoryAccess */
     v1 = *(uint32_t *)((char *)v0 + 212);
 
-    /* fragment 27: Branch */
     v0 = v1 < -4095;
     if (v1 == 0) { goto ispcore_pad_event_handle0x1c0; }
 
-    /* fragment 28: Branch */
     int _bc_v0_28 = v0 == 0;
     v0 = 1;
     if (_bc_v0_28) { goto ispcore_pad_event_handle0x1c0; }
 
-    /* fragment 29: MemoryAccess */
     a2 = *(uint32_t *)((char *)v1 + 352);
     s1 = *(uint32_t *)((char *)a0 + 32);
 
-    /* fragment 30: Branch */
     a0 = *(uint8_t *)((char *)(s0) + 36);
     if (a2 != v0) { goto ispcore_pad_event_handle0x180; }
 
-    /* fragment 31: MemoryAccess */
     v0 = *(uint8_t *)((char *)s0 + 56);
 
-    /* fragment 32: Branch */
     a1 = (uint32_t *)&LC99;
     if (v0 != 0) { goto ispcore_pad_event_handle0x160; }
 
-    /* fragment 33: Branch */
     if (a0 == 0) { goto ispcore_pad_event_handle0x180; }
 
 ispcore_pad_event_handle0x160:
-    /* fragment 34: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC99, *(uint32_t *)((char *)(s1) + 76)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC99, *(uint32_t *)((char *)(s1) + 76));
 
-    /* fragment 35: Branch */
     s2 = -1;
     goto ispcore_pad_event_handle0xc0;
 
 ispcore_pad_event_handle0x180:
-    /* fragment 36: MemoryAccess */
     a1 = *(uint32_t *)((char *)v1 + 244);
     v0 = 8209;
 
-    /* fragment 37: Branch */
     if (a1 != v0) { goto ispcore_pad_event_handle0x1c8; }
 
-    /* fragment 38: MemoryAccess */
     v0 = *(uint8_t *)((char *)s0 + 56);
 
-    /* fragment 39: Branch */
     if (v0 != 0) { goto ispcore_pad_event_handle0x1a4; }
 
-    /* fragment 40: Branch */
     if (a0 == 0) { goto ispcore_pad_event_handle0x1e8; }
 
 ispcore_pad_event_handle0x1a4:
-    /* fragment 41: CallSetup */
     a1 = (uint32_t *)&LC100;
     a2 = *(uint32_t *)((char *)s1 + 76);
-    a1 = a1;
 
 ispcore_pad_event_handle0x1b0:
-    /* fragment 42: CallSetup */
 	isp_printf(2, "ispcore: channel %u rejected crop/scaler request\n",
 		   *(uint32_t *)((char *)s1 + 76));
 	v0 = 0;
 
 ispcore_pad_event_handle0x1c0:
-    /* fragment 43: Branch */
     s2 = -22;
     goto ispcore_pad_event_handle0xc0;
 
 ispcore_pad_event_handle0x1c8:
-    /* fragment 44: Branch */
     if (a0 == 0) { goto ispcore_pad_event_handle0x1e8; }
 
-    /* fragment 45: MemoryAccess */
     v0 = *(uint8_t *)((char *)s1 + 108);
 
-    /* fragment 46: Branch */
     a1 = (uint32_t *)&LC101;
     if (v0 != 0) { goto ispcore_pad_event_handle0x1e8; }
 
-    /* fragment 47: MemoryAccess */
     a2 = *(uint32_t *)((char *)s1 + 76);
 
-    /* fragment 48: Branch */
     a1 = (uint32_t *)&LC101;
     goto ispcore_pad_event_handle0x1b0;
 
 ispcore_pad_event_handle0x1e8:
-    /* fragment 49: MemoryAccess */
     t0 = *(uint8_t *)((char *)s0 + 56);
 
-    /* fragment 50: Branch */
     if (t0 == 0) { goto ispcore_pad_event_handle0x20c; }
 
-    /* fragment 51: MemoryAccess */
     v0 = *(uint8_t *)((char *)s1 + 109);
 
-    /* fragment 52: Branch */
     a1 = (uint32_t *)&LC102;
     if (v0 != 0) { goto ispcore_pad_event_handle0x20c; }
 
-    /* fragment 53: MemoryAccess */
     a2 = *(uint32_t *)((char *)s1 + 76);
 
-    /* fragment 54: Branch */
     a1 = (uint32_t *)&LC102;
     goto ispcore_pad_event_handle0x1b0;
 
 ispcore_pad_event_handle0x20c:
-    /* fragment 55: Branch */
     if (a0 == 0) { goto ispcore_pad_event_handle0x27c; }
 
-    /* fragment 56: MemoryAccess */
     t2 = *(uint32_t *)((char *)s0 + 40);
     v0 = *(uint32_t *)((char *)s0 + 52);
     t3 = *(uint32_t *)((char *)s1 + 96);
@@ -14492,140 +14163,103 @@ ispcore_pad_event_handle0x20c:
     a1 = t3 < a1;
     t1 = *(uint32_t *)((char *)s0 + 44);
 
-    /* fragment 57: Branch */
     a3 = *(uint32_t *)((char *)(s0) + 48);
     if (a1 != 0) { goto ispcore_pad_event_handle0x248; }
 
-    /* fragment 58: MemoryAccess */
     t3 = *(uint32_t *)((char *)s1 + 92);
     a1 = a3 + t1;
     a1 = t3 < a1;
 
-    /* fragment 59: Branch */
     if (a1 == 0) { goto ispcore_pad_event_handle0x284; }
 
 ispcore_pad_event_handle0x248:
-    /* fragment 60: CallSetup */
     a1 = (uint32_t *)&LC103;
     a2 = *(uint32_t *)((char *)s1 + 76);
-    a1 = a1;
-    local_14 = a3;
-    local_18 = v0;
     local_10 = t2;
     a3 = t1;
 
 ispcore_pad_event_handle0x264:
-    /* fragment 61: CallSetup */
 	isp_printf(2,
 		   "ispcore: channel %u rejected requested crop/scaler geometry\n",
 		   *(uint32_t *)((char *)s1 + 76));
 	v0 = 0;
 
-    /* fragment 62: Branch */
     s2 = -22;
     goto ispcore_pad_event_handle0xc0;
 
 ispcore_pad_event_handle0x27c:
-    /* fragment 63: MemoryAccess */
     a3 = *(uint32_t *)((char *)s1 + 4);
     v0 = *(uint32_t *)((char *)s1 + 8);
 
 ispcore_pad_event_handle0x284:
-    /* fragment 64: Branch */
     if (t0 == 0) { goto ispcore_pad_event_handle0x2cc; }
 
-    /* fragment 65: MemoryAccess */
     a1 = *(uint32_t *)((char *)s0 + 60);
     t1 = a3 < a1;
 
-    /* fragment 66: Branch */
     t0 = *(uint32_t *)((char *)(s0) + 64);
     if (t1 != 0) { goto ispcore_pad_event_handle0x2a8; }
 
-    /* fragment 67: Arithmetic */
     t1 = v0 < t0;
 
-    /* fragment 68: Branch */
     if (t1 == 0) { goto ispcore_pad_event_handle0x2c4; }
 
 ispcore_pad_event_handle0x2a8:
-    /* fragment 69: MemoryAccess */
     a2 = *(uint32_t *)((char *)s1 + 76);
-    local_14 = a1;
     a1 = (uint32_t *)&LC104;
-    local_18 = t0;
     local_10 = v0;
 
-    /* fragment 70: Branch */
     a1 = (uint32_t *)&LC104;
     goto ispcore_pad_event_handle0x264;
 
 ispcore_pad_event_handle0x2c4:
-    /* fragment 71: Arithmetic */
     v0 = t0;
     a3 = a1;
 
 ispcore_pad_event_handle0x2cc:
-    /* fragment 72: MemoryAccess */
     a1 = *(uint32_t *)((char *)s1 + 100);
     a1 = a3 < a1;
 
-    /* fragment 73: Branch */
     if (a1 != 0) { goto ispcore_pad_event_handle0x2ec; }
 
-    /* fragment 74: MemoryAccess */
     a1 = *(uint32_t *)((char *)s1 + 104);
     a1 = v0 < a1;
 
-    /* fragment 75: Branch */
     if (a1 == 0) { goto ispcore_pad_event_handle0x314; }
 
 ispcore_pad_event_handle0x2ec:
-    /* fragment 76: CallSetup */
     a1 = (uint32_t *)&LC105;
     a2 = *(uint32_t *)((char *)s1 + 76);
-    a1 = a1;
     local_10 = v0;
 
 ispcore_pad_event_handle0x2fc:
-    /* fragment 77: CallSetup */
 	isp_printf(2, "ispcore: channel %u cannot output %u x %u\n",
 		   *(uint32_t *)((char *)s1 + 76), (uint32_t)a3,
 		   (uint32_t)(uintptr_t)v0);
 	v0 = 0;
 
-    /* fragment 78: Branch */
     s2 = -22;
     goto ispcore_pad_event_handle0xc0;
 
 ispcore_pad_event_handle0x314:
-    /* fragment 79: MemoryAccess */
     a1 = *(uint32_t *)((char *)s0 + 4);
 
-    /* fragment 80: Branch */
     if (a3 != a1) { goto ispcore_pad_event_handle0x32c; }
 
-    /* fragment 81: MemoryAccess */
     a1 = *(uint32_t *)((char *)s0 + 8);
 
-    /* fragment 82: Branch */
     s3 = (int32_t *)&tx_isp_platform_device;
     if (v0 == a1) { goto ispcore_pad_event_handle0x340; }
 
 ispcore_pad_event_handle0x32c:
-    /* fragment 83: Arithmetic */
     a1 = (uint32_t *)&LC106;
 
-    /* fragment 84: MemoryAccess */
     a2 = *(uint32_t *)((char *)s1 + 76);
-    a1 = a1;
 
-    /* fragment 85: Branch */
     local_10 = v0;
     goto ispcore_pad_event_handle0x2fc;
 
 ispcore_pad_event_handle0x340:
-    /* fragment 86: MemoryAccess */
     t0 = *(uint32_t *)((char *)v1 + 332);
     v1 = *(uint32_t *)((char *)v1 + 336);
     a2 = a2 ^ 1;
@@ -14633,92 +14267,66 @@ ispcore_pad_event_handle0x340:
     s3 = s3 + 3796;
 
 ispcore_pad_event_handle0x358:
-    /* fragment 87: Arithmetic */
     a1 = v1 < v0;
 
-    /* fragment 88: Branch */
     a3 = *(uint32_t *)((char *)(s0) + 12);
     if (a1 == 0) { goto ispcore_pad_event_handle0x3c8; }
 
-    /* fragment 89: CallSetup */
     local_10 = v0;
-    local_18 = v1;
-    local_14 = t0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC107), (uintptr_t)(0 + 1652), (uintptr_t)(1031)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC107), (uintptr_t)(0 + 1652), (uintptr_t)(1031));
 
-    /* fragment 90: CallSetup */
-    local_14 = *(uint8_t *)((char *)(s0) + 15);
     local_10 = *(uint8_t *)((char *)(s0) + 14);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC108, *(uint8_t *)((char *)(s0) + 12), *(uint8_t *)((char *)(s0) + 13)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC108, *(uint8_t *)((char *)(s0) + 12), *(uint8_t *)((char *)(s0) + 13));
 
-    /* fragment 91: Branch */
     s2 = -22;
     goto ispcore_pad_event_handle0xc0;
 
 ispcore_pad_event_handle0x3c8:
-    /* fragment 92: Arithmetic */
     a1 = 44;
     a2 = (uintptr_t)v0 * a1;
     a1 = a2 + (uintptr_t)s3;
 
-    /* fragment 93: MemoryAccess */
     a1 = *(uint32_t *)((char *)a1 + 32);
 
-    /* fragment 94: Branch */
     v0 = v0 + 1;
     if (a3 != a1) { goto ispcore_pad_event_handle0x358; }
 
-    /* fragment 95: Branch */
     v0 = 65536;
     if (a0 == 0) { goto ispcore_pad_event_handle0x420; }
 
-    /* fragment 96: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_frame_channel_set_crop_isra_0)(*(uint32_t *)((char *)(s1) + 76), s0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_frame_channel_set_crop_isra_0)(*(uint32_t *)((char *)(s1) + 76), s0);
 
-    /* fragment 97: Branch */
     s2 = v0;
     if (v0 == 0) { goto ispcore_pad_event_handle0x420; }
 
-    /* fragment 98: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC109); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC109);
 
-    /* fragment 99: Branch */
     goto ispcore_pad_event_handle0xc4;
 
 ispcore_pad_event_handle0x420:
-    /* fragment 100: MemoryAccess */
     v0 = *(uint8_t *)((char *)s0 + 56);
 
-    /* fragment 101: Branch */
     int _bc_v0_101 = v0 == 0;
     v0 = 65536;
     if (_bc_v0_101) { goto ispcore_pad_event_handle0x484; }
 
-    /* fragment 102: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)ispcore_frame_channel_set_scaler)(s1, s0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)ispcore_frame_channel_set_scaler)(s1, s0);
 
-    /* fragment 103: Branch */
     s2 = v0;
     if (v0 == 0) { goto ispcore_pad_event_handle0x484; }
 
-    /* fragment 104: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC110); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC110);
 
 ispcore_pad_event_handle0x45c:
-    /* fragment 105: MemoryAccess */
     v0 = *(uint8_t *)((char *)s0 + 36);
 
-    /* fragment 106: Branch */
     if (v0 == 0) { goto ispcore_pad_event_handle0xc4; }
 
-    /* fragment 107: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_frame_channel_set_crop_isra_0)(*(uint32_t *)((char *)(s1) + 76), 0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_frame_channel_set_crop_isra_0)(*(uint32_t *)((char *)(s1) + 76), 0);
 
-    /* fragment 108: Branch */
     goto ispcore_pad_event_handle0xc4;
 
 ispcore_pad_event_handle0x484:
-    /* fragment 109: MemoryAccess */
     v1 = *(uint32_t *)((char *)s1 + 88);
     a3 = *(uint32_t *)((char *)s0 + 12);
     v0 = *(uint32_t *)((char *)v1 + 332);
@@ -14728,129 +14336,96 @@ ispcore_pad_event_handle0x484:
     s3 = a1 + (uintptr_t)s3;
 
 ispcore_pad_event_handle0x4a0:
-    /* fragment 110: Arithmetic */
     v1 = a0 < v0;
 
-    /* fragment 111: Branch */
     a1 = 0;
     if (v1 == 0) { goto ispcore_pad_event_handle0x4f0; }
 
-    /* fragment 112: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC114), (uintptr_t)(a1 + 1624), (uintptr_t)(1052)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC114), (uintptr_t)(a1 + 1624), (uintptr_t)(1052));
 
-    /* fragment 113: MemoryAccess */
     v0 = *(uint8_t *)((char *)s0 + 56);
 
-    /* fragment 114: Branch */
     s2 = -22;
     if (v0 == 0) { goto ispcore_pad_event_handle0x45c; }
 
-    /* fragment 115: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)ispcore_frame_channel_set_scaler)(s1, 0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)ispcore_frame_channel_set_scaler)(s1, 0);
 
-    /* fragment 116: Branch */
     s2 = v0;
     goto ispcore_pad_event_handle0x45c;
 
 ispcore_pad_event_handle0x4f0:
-    /* fragment 117: MemoryAccess */
     v1 = *(uint32_t *)((char *)s3 + 32);
 
-    /* fragment 118: Branch */
     v0 = v0 + 1;
     if (v1 == a3) { goto ispcore_pad_event_handle0xc68; }
 
-    /* fragment 119: Branch */
     s3 = s3 + 44;
     goto ispcore_pad_event_handle0x4a0;
 
 ispcore_pad_event_handle0x504:
-    /* fragment 120: Arithmetic */
     a0 = v1 + 18258;
 
-    /* fragment 121: Branch */
     if (v0 != a0) { goto ispcore_pad_event_handle0xd28; }
 
 ispcore_pad_event_handle0x510:
-    /* fragment 122: CallSetup */
     a1 = *(uint32_t *)((char *)s3 + 40);
 
 ispcore_pad_event_handle0x514:
-    /* fragment 123: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4, a1 & 15); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4, a1 & 15);
 
-    /* fragment 124: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 4, ((*(uint32_t *)((char *)((uintptr_t)s0) + 8)) << 16) | (*(uint32_t *)((char *)((uintptr_t)s0) + 4))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 4, ((*(uint32_t *)((char *)((uintptr_t)s0) + 8)) << 16) | (*(uint32_t *)((char *)((uintptr_t)s0) + 4)));
 
-    /* fragment 125: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 32, *(uint32_t *)((char *)(s1) + 152)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 32, *(uint32_t *)((char *)(s1) + 152));
 
-    /* fragment 126: Branch */
     s2 = 15;
     goto ispcore_pad_event_handle0xd38;
 
 ispcore_pad_event_handle0x554:
-    /* fragment 127: ConstantLoad */
     v1 = 0x50424752;
 
-    /* fragment 128: Branch */
     v1 = v1 + 18259;
     if (v0 == a1) { goto ispcore_pad_event_handle0x6d0; }
 
-    /* fragment 129: Arithmetic */
     v1 = v0 < v1;
 
-    /* fragment 130: Branch */
     int _bc_v1_130 = v1 == 0;
     v1 = 877789184;
     if (_bc_v1_130) { goto ispcore_pad_event_handle0x640; }
 
-    /* fragment 131: Arithmetic */
     v1 = v1 + 18242;
 
-    /* fragment 132: Branch */
     int _bc_v0_132 = v0 == v1;
     v1 = 1094844416;
     if (_bc_v0_132) { goto ispcore_pad_event_handle0x6d0; }
 
-    /* fragment 133: Arithmetic */
     v1 = v1 + 18258;
 
-    /* fragment 134: Branch */
     int _bc_v0_134 = v0 == v1;
     v1 = 875823104;
     if (_bc_v0_134) { goto ispcore_pad_event_handle0x6d0; }
 
-    /* fragment 135: Arithmetic */
     v1 = v1 + 13401;
 
 ispcore_pad_event_handle0x58c:
-    /* fragment 136: Branch */
     s2 = 15;
     if (v0 != v1) { goto ispcore_pad_event_handle0xd38; }
 
 ispcore_pad_event_handle0x594:
-    /* fragment 137: MemoryAccess */
     v0 = *(uint32_t *)((char *)s1 + 76);
 
 ispcore_pad_event_handle0x598:
-    /* fragment 138: Arithmetic */
     v1 = 1;
 
-    /* fragment 139: Branch */
     int _bc_v0_139 = v0 == v1;
     v1 = 2;
     if (_bc_v0_139) { goto ispcore_pad_event_handle0x694; }
 
-    /* fragment 140: Branch */
     a1 = 0;
     if (v0 == v1) { goto ispcore_pad_event_handle0x6b4; }
 
-    /* fragment 141: Branch */
     s2 = 15;
     if (v0 != 0) { goto ispcore_pad_event_handle0x5dc; }
 
-    /* fragment 142: CallSetup */
     v0 = *(uint32_t *)((char *)s5 + 244);
     v1 = 8;
     v0 = (uintptr_t)v0 ^ 8209;
@@ -14860,65 +14435,49 @@ ispcore_pad_event_handle0x598:
     a0 = 22;
 
 ispcore_pad_event_handle0x5cc:
-    /* fragment 143: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_core_config_top_ctl_register)(a0, a1);	/* #369 OEM 0xcba0/0xccec a1 = bit */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_core_config_top_ctl_register)(a0, a1);	/* #369 OEM 0xcba0/0xccec a1 = bit */
 
 ispcore_pad_event_handle0x5dc:
-    /* fragment 144: MemoryAccess */
     v1 = *(uint32_t *)((char *)s5 + 336);
     v0 = 9;
 
-    /* fragment 145: Branch */
     int _bc_v1_145 = v1 != v0;
     v0 = 65536;
     if (_bc_v1_145) { goto ispcore_pad_event_handle0x5fc; }
 
-    /* fragment 146: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_core_config_top_ctl_register)(16, 0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_core_config_top_ctl_register)(16, 0);
 
 ispcore_pad_event_handle0x5fc:
-    /* fragment 147: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4, *(uint32_t *)((char *)((uintptr_t)s3) + 40) & 15); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4, *(uint32_t *)((char *)((uintptr_t)s3) + 40) & 15);
 
-    /* fragment 148: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 4, ((*(uint32_t *)((char *)((uintptr_t)s0) + 8)) << 16) | (*(uint32_t *)((char *)((uintptr_t)s0) + 4))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 4, ((*(uint32_t *)((char *)((uintptr_t)s0) + 8)) << 16) | (*(uint32_t *)((char *)((uintptr_t)s0) + 4)));
 
-    /* fragment 149: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 32, *(uint32_t *)((char *)(s1) + 152)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 32, *(uint32_t *)((char *)(s1) + 152));
 
-    /* fragment 150: Branch */
     a1 = *(uint32_t *)((char *)(s1) + 76);
     goto ispcore_pad_event_handle0xd3c;
 
 ispcore_pad_event_handle0x640:
-    /* fragment 151: ConstantLoad */
     v1 = 0x56595559;
 
-    /* fragment 152: Branch */
     int _bc_v0_152 = v0 == v1;
     v1 = 1498808320;
     if (_bc_v0_152) { goto ispcore_pad_event_handle0x594; }
 
-    /* fragment 153: Branch */
     v1 = v1 + 22869;
     goto ispcore_pad_event_handle0x58c;
 
 ispcore_pad_event_handle0x658:
-    /* fragment 154: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 128, *(uint32_t *)((char *)(s3) + 40)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 128, *(uint32_t *)((char *)(s3) + 40));
 
-    /* fragment 155: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 132, ((*(uint32_t *)((char *)((uintptr_t)s0) + 8)) << 16) | (*(uint32_t *)((char *)((uintptr_t)s0) + 4))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 132, ((*(uint32_t *)((char *)((uintptr_t)s0) + 8)) << 16) | (*(uint32_t *)((char *)((uintptr_t)s0) + 4)));
 
-    /* fragment 156: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 160, *(uint32_t *)((char *)(s1) + 152)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s4 + 160, *(uint32_t *)((char *)(s1) + 152));
 
-    /* fragment 157: Branch */
     v0 = *(uint32_t *)((char *)(s1) + 76);
     goto ispcore_pad_event_handle0x598;
 
 ispcore_pad_event_handle0x694:
-    /* fragment 158: MemoryAccess */
     v0 = *(uint32_t *)((char *)s5 + 244);
     s2 = 15;
     v0 = (uintptr_t)v0 ^ 8209;
@@ -14927,12 +14486,10 @@ ispcore_pad_event_handle0x694:
     if (v0 == 0) { s2 = (uint32_t *)(uintptr_t)v1; }
     a1 = 0;
 
-    /* fragment 159: Branch */
     a0 = 28;
     goto ispcore_pad_event_handle0x5cc;
 
 ispcore_pad_event_handle0x6b4:
-    /* fragment 160: MemoryAccess */
     v0 = *(uint32_t *)((char *)s5 + 244);
     s2 = 15;
     v0 = (uintptr_t)v0 ^ 8209;
@@ -14940,275 +14497,204 @@ ispcore_pad_event_handle0x6b4:
     /* lost movz s2,v1,v0 (OEM 0xcb9c/0xcc80/0xcca0): csc 8 for YUYV8_1X16 */
     if (v0 == 0) { s2 = (uint32_t *)(uintptr_t)v1; }
 
-    /* fragment 161: Branch */
     a0 = 36;
     goto ispcore_pad_event_handle0x5cc;
 
 ispcore_pad_event_handle0x6d0:
-    /* fragment 162: Branch */
     v0 = 1;
     if (a0 == 0) { goto ispcore_pad_event_handle0x708; }
 
-    /* fragment 163: Branch */
     a1 = 1;
     if (a0 == v0) { goto ispcore_pad_event_handle0x728; }
 
-    /* fragment 164: MemoryAccess */
     v1 = *(uint32_t *)((char *)s5 + 336);
 
 ispcore_pad_event_handle0x6e4:
-    /* fragment 165: Arithmetic */
     v0 = 9;
 
-    /* fragment 166: Branch */
     a1 = 0;
     if (v1 != v0) { goto ispcore_pad_event_handle0x510; }
 
-    /* fragment 167: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_core_config_top_ctl_register)(16, 0);	/* #369 OEM 0xccc8 move a1,zero */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_core_config_top_ctl_register)(16, 0);	/* #369 OEM 0xccc8 move a1,zero */
 
-    /* fragment 168: Branch */
     a1 = *(uint32_t *)((char *)(s3) + 40);
     goto ispcore_pad_event_handle0x514;
 
 ispcore_pad_event_handle0x708:
-    /* fragment 169: CallSetup */
     a1 = 1;
     a0 = 22;
 
 ispcore_pad_event_handle0x710:
-    /* fragment 170: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_core_config_top_ctl_register)(a0, a1);	/* #369 OEM 0xcce4 li a1,1 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_core_config_top_ctl_register)(a0, a1);	/* #369 OEM 0xcce4 li a1,1 */
 
-    /* fragment 171: Branch */
     v1 = *(uint32_t *)((char *)(s5) + 336);
     goto ispcore_pad_event_handle0x6e4;
 
 ispcore_pad_event_handle0x728:
-    /* fragment 172: Branch */
     a0 = 28;
     goto ispcore_pad_event_handle0x710;
 
 ispcore_pad_event_handle0x730:
-    /* fragment 173: Arithmetic */
     v0 = -22;
 
-    /* fragment 174: StackAccess */
     local_20 = v0;
 
-    /* fragment 175: Branch */
     a1 = 255;
     goto ispcore_pad_event_handle0xd4c;
 
 ispcore_pad_event_handle0x740:
-    /* fragment 176: ConstantLoad */
     v1 = 0x56595559;
 
-    /* fragment 177: Branch */
     v1 = v1 + 21850;
     if (v0 == a0) { goto ispcore_pad_event_handle0x7b8; }
 
-    /* fragment 178: Arithmetic */
     v1 = v0 < v1;
 
-    /* fragment 179: Branch */
     int _bc_v1_179 = v1 == 0;
     v1 = 1094844416;
     if (_bc_v1_179) { goto ispcore_pad_event_handle0x7a8; }
 
-    /* fragment 180: Arithmetic */
     v1 = v1 + 18258;
 
-    /* fragment 181: Branch */
     int _bc_v0_181 = v0 == v1;
     v1 = 1346502656;
     if (_bc_v0_181) { goto ispcore_pad_event_handle0x780; }
 
-    /* fragment 182: Arithmetic */
     v1 = v1 + 18258;
 
-    /* fragment 183: Branch */
     int _bc_v0_183 = v0 == v1;
     v1 = 877789184;
     if (_bc_v0_183) { goto ispcore_pad_event_handle0x780; }
 
-    /* fragment 184: Arithmetic */
     v1 = v1 + 18242;
 
-    /* fragment 185: Branch */
     int _bc_v0_185 = v0 != v1;
     v0 = -22;
     if (_bc_v0_185) { goto ispcore_pad_event_handle0xd94; }
 
 ispcore_pad_event_handle0x780:
-    /* fragment 186: CallSetup */
     a2 = 84;
 
 ispcore_pad_event_handle0x784:
-    /* fragment 187: CallSetup */
     local_10 = (uint32_t *)&local_20;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)apical_command)(4, a1, a2, 0, (uintptr_t)&local_20);	/* #369 OEM 0xcd5c-0xcd74: a1 = subcmd, a2 = value, a3 = 0, 16(sp) = &local_20 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)apical_command)(4, a1, a2, 0, (uintptr_t)&local_20);	/* #369 OEM 0xcd5c-0xcd74: a1 = subcmd, a2 = value, a3 = 0, 16(sp) = &local_20 */
 
-    /* fragment 188: Branch */
     v0 = *(uint32_t *)((char *)(s1) + 76);
     goto ispcore_pad_event_handle0xd9c;
 
 ispcore_pad_event_handle0x7a8:
-    /* fragment 189: ConstantLoad */
     v1 = 0x59565955;
 
-    /* fragment 190: Branch */
     int _bc_v0_190 = v0 != v1;
     v0 = -22;
     if (_bc_v0_190) { goto ispcore_pad_event_handle0xd94; }
 
 ispcore_pad_event_handle0x7b8:
-    /* fragment 191: Branch */
     a2 = 86;
     goto ispcore_pad_event_handle0x784;
 
 ispcore_pad_event_handle0x7c0:
-    /* fragment 192: Branch */
     a2 = 87;
     goto ispcore_pad_event_handle0x784;
 
 ispcore_pad_event_handle0x7c8:
-    /* fragment 193: Branch */
     a2 = 85;
     goto ispcore_pad_event_handle0x784;
 
 ispcore_pad_event_handle0x7d0:
-    /* fragment 194: Arithmetic */
     a1 = s2;
 
-    /* fragment 195: Branch */
     a0 = 1712;
     goto ispcore_pad_event_handle0xdbc;
 
 ispcore_pad_event_handle0x7dc:
-    /* fragment 196: Arithmetic */
     a1 = s2;
 
-    /* fragment 197: Branch */
     a0 = 1968;
     goto ispcore_pad_event_handle0xdbc;
 
 ispcore_pad_event_handle_stream_on:
-    /* fragment 198: MemoryAccess */
     v1 = *(uint8_t *)((char *)a0 + 7);
     v0 = 3;
 
-    /* fragment 199: Branch */
     a1 = (uint32_t *)&LC111;
     if (v1 == v0) { goto ispcore_pad_event_handle0x814; }
 
-    /* fragment 200: CallSetup */
-    a1 = a1;
-
 ispcore_pad_event_handle0x7fc:
-    /* fragment 201: CallSetup */
 	isp_printf(2, "ispcore: channel stream request rejected by state\n");
 	v0 = 0;
 
-    /* fragment 202: Branch */
     s2 = -1;
     goto ispcore_pad_event_handle0xc0;
 
 ispcore_pad_event_handle0x814:
-    /* fragment 203: MemoryAccess */
     s0 = *(uint32_t *)((char *)a0 + 32);
     v0 = *(uint32_t *)((char *)s0 + 88);
     v1 = *(uint32_t *)((char *)v0 + 232);
     v0 = 4;
 
-    /* fragment 204: Branch */
     a1 = (uint32_t *)&LC112;
     if (v1 == v0) { goto ispcore_pad_event_handle0x834; }
 
-    /* fragment 205: Branch */
     a1 = (uint32_t *)&LC112;
     goto ispcore_pad_event_handle0x7fc;
 
 ispcore_pad_event_handle0x834:
-    /* fragment 206: MemoryAccess */
     s2 = *(uint32_t *)((char *)s0 + 76);
     v0 = *(uint32_t *)((char *)a0 + 20);
     s2 = s2 + 11;
     v0 = (uintptr_t)v0 & 32;
 
-    /* fragment 207: Branch */
     s2 = (uintptr_t)s2 << 8;
     if (v0 == 0) { goto ispcore_pad_event_handle0x914; }
 
-    /* fragment 208: CallSetup */
     *(uint8_t *)((char *)s0 + 159) = 2;
-    local_28 = 4026531840;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_set_buffer_address_vflip_disable_isra_0)(s0, &local_20, 0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_set_buffer_address_vflip_disable_isra_0)(s0, &local_20, 0);
 
-    /* fragment 209: CallSetup */
-    local_28 = 4160749568;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_set_buffer_address_vflip_disable_isra_0)(s0, &local_20, 1); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_set_buffer_address_vflip_disable_isra_0)(s0, &local_20, 1);
 
-    /* fragment 210: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 76);
 
-    /* fragment 211: Branch */
     v1 = 1;
     if (v0 == 0) { goto ispcore_pad_event_handle0x9f8; }
 
-    /* fragment 212: Branch */
     if (v0 == v1) { goto ispcore_pad_event_handle0xa10; }
 
-    /* fragment 213: CallSetup */
     a1 = *(uint32_t *)((char *)s0 + 8);
 
 ispcore_pad_event_handle0x8a4:
-    /* fragment 214: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_lfb_config_resolution)(*(uint32_t *)((char *)(s0) + 4), a1);	/* #369 OEM 0xce7c lw a1,8(s0) */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_lfb_config_resolution)(*(uint32_t *)((char *)(s0) + 4), a1);	/* #369 OEM 0xce7c lw a1,8(s0) */
 
-    /* fragment 215: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_lfb_ctrl_hw_recovery)(1); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_lfb_ctrl_hw_recovery)(1);
 
-    /* fragment 216: Arithmetic */
     s4 = (uintptr_t)&private_msleep;
     v0 = 1;
 
-    /* fragment 217: MemoryAccess */
     *(uint8_t *)((char *)((char *)&g_switch_lfb_on)) = v0;
     s3 = 100;
-    s4 = s4;
     v0 = *(uint8_t *)((char *)((char *)&g_switch_lfb_on));
 
 ispcore_pad_event_handle0x8e0:
-    /* fragment 218: Branch */
     if (v0 == 0) { goto ispcore_pad_event_handle0x914; }
 
-    /* fragment 219: CallSetup */
     s3 = s3 - 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_msleep)(5); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_msleep)(5);
 
-    /* fragment 220: Branch */
     v0 = *(uint8_t *)((char *)((char *)&g_switch_lfb_on));
     if (s3 != 0) { goto ispcore_pad_event_handle0x8e0; }
 
-    /* fragment 221: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC113); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC113);
 
 ispcore_pad_event_handle0x914:
-    /* fragment 222: CallSetup */
     s5 = s0 + 120;
-    v0 = (uintptr_t *)memset((void *)(int32_t *)(s0 + 120), 0, 5); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memset((void *)(int32_t *)(s0 + 120), 0, 5);
 
-    /* fragment 223: CallSetup */
-    v0 = (uintptr_t *)memset((void *)(int32_t *)(s0 + 125), 0, 5); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memset((void *)(int32_t *)(s0 + 125), 0, 5);
 
-    /* fragment 224: CallSetup */
-    v0 = (uintptr_t *)memset((void *)(int32_t *)(s0 + 132), 0, 20); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memset((void *)(int32_t *)(s0 + 132), 0, 20);
 
-    /* fragment 225: Arithmetic */
     v0 = -1;
 
-    /* fragment 226: MemoryAccess */
     *(uint8_t *)((char *)s0 + 158) = v0;
     v0 = 2;
     *(uint32_t *)((char *)s0 + 80) = v0;
@@ -15218,208 +14704,152 @@ ispcore_pad_event_handle0x914:
     s4 = (uintptr_t)&APICAL_READ_32;
     a0 = v1 + 22094;
     *(uint8_t *)((char *)s0 + 156) = 0;
-    s3 = s3;
 
-    /* fragment 227: Branch */
     s4 = (uintptr_t)&APICAL_READ_32;
     if (v0 == a0) { goto ispcore_pad_event_handle0xb00; }
 
-    /* fragment 228: Arithmetic */
     a0 = v1 + 22095;
     a0 = v0 < a0;
 
-    /* fragment 229: Branch */
     int _bc_a0_229 = a0 == 0;
     a0 = 825360384;
     if (_bc_a0_229) { goto ispcore_pad_event_handle0xa1c; }
 
-    /* fragment 230: Arithmetic */
     a0 = a0 + 22094;
 
-    /* fragment 231: Branch */
     int _bc_v0_231 = v0 == a0;
     a0 = v0 < a0;
     if (_bc_v0_231) { goto ispcore_pad_event_handle0xb00; }
 
-    /* fragment 232: Branch */
     int _bc_a0_232 = a0 != 0;
     a0 = v1 + 18242;
     if (_bc_a0_232) { goto ispcore_pad_event_handle0xaa0; }
 
-    /* fragment 233: Branch */
     if (v0 == a0) { goto ispcore_pad_event_handle0x9c8; }
 
-    /* fragment 234: Arithmetic */
     a0 = v1 + 18243;
     a0 = v0 < a0;
 
-    /* fragment 235: Branch */
     int _bc_a0_235 = a0 == 0;
     a0 = v1 + 16706;
     if (_bc_a0_235) { goto ispcore_pad_event_handle0xa94; }
 
-    /* fragment 236: Branch */
     v1 = v1 + 16967;
     if (v0 != a0) { goto ispcore_pad_event_handle0xa98; }
 
 ispcore_pad_event_handle0x9c8:
-    /* fragment 237: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(s2); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(s2);
 
-    /* fragment 238: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)((uintptr_t)s2, (uintptr_t)v0 | 512); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)((uintptr_t)s2, (uintptr_t)v0 | 512);
 
-    /* fragment 239: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s2 + 28, (*(uint8_t *)((char *)(s0) + 159)) - 1); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s2 + 28, (*(uint8_t *)((char *)(s0) + 159)) - 1);
 
-    /* fragment 240: Branch */
     v0 = (uintptr_t *)&arch_local_irq_save;
     goto ispcore_pad_event_handle0xaa4;
 
 ispcore_pad_event_handle0x9f8:
-    /* fragment 241: CallSetup */
     v0 = (uintptr_t *)&isp_lfb_ctrl_select_fr;
-    v0 = v0;
 
 ispcore_pad_event_handle0xa00:
-    /* fragment 242: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_lfb_ctrl_select_fr)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_lfb_ctrl_select_fr)(a0);
 
-    /* fragment 243: Branch */
     a1 = *(uint32_t *)((char *)(s0) + 8);
     goto ispcore_pad_event_handle0x8a4;
 
 ispcore_pad_event_handle0xa10:
-    /* fragment 244: Arithmetic */
     v0 = (uintptr_t *)&isp_lfb_ctrl_select_ds1;
 
-    /* fragment 245: Branch */
     v0 = (uintptr_t *)&isp_lfb_ctrl_select_ds1;
     goto ispcore_pad_event_handle0xa00;
 
 ispcore_pad_event_handle0xa1c:
-    /* fragment 246: ConstantLoad */
     v1 = 0x41424752;
 
-    /* fragment 247: Branch */
     if (v0 == a0) { goto ispcore_pad_event_handle0x9c8; }
 
-    /* fragment 248: Arithmetic */
     v1 = v1 + 18259;
     v1 = v0 < v1;
 
-    /* fragment 249: Branch */
     int _bc_v1_249 = v1 == 0;
     v1 = 875823104;
     if (_bc_v1_249) { goto ispcore_pad_event_handle0xa70; }
 
-    /* fragment 250: Arithmetic */
     v1 = v1 + 13401;
 
-    /* fragment 251: Branch */
     if (v0 == v1) { goto ispcore_pad_event_handle0x9c8; }
 
-    /* fragment 252: ConstantLoad */
     v1 = 0xccadb8be;
 
-    /* fragment 253: Branch */
     if (v0 != 0) { goto ispcore_pad_event_handle0xaa0; }
 
-    /* fragment 254: Branch */
     goto ispcore_pad_event_handle0x9c8;
 
 ispcore_pad_event_handle0xa70:
-    /* fragment 255: ConstantLoad */
     v1 = 0x56595559;
 
-    /* fragment 256: Branch */
     if (v0 == v1) { goto ispcore_pad_event_handle0x9c8; }
 
-    /* fragment 257: ConstantLoad */
     v1 = 0x59565955;
 
-    /* fragment 258: Branch */
     if (v0 == v1) { goto ispcore_pad_event_handle0x9c8; }
 
-    /* fragment 259: ConstantLoad */
     v1 = 0x50420000;
 
 ispcore_pad_event_handle0xa94:
-    /* fragment 260: Arithmetic */
     v1 = v1 + 18258;
 
 ispcore_pad_event_handle0xa98:
-    /* fragment 261: Branch */
     if (v0 == v1) { goto ispcore_pad_event_handle0x9c8; }
 
 ispcore_pad_event_handle0xaa0:
-    /* fragment 262: CallSetup */
     v0 = (uintptr_t *)&arch_local_irq_save;
 
 ispcore_pad_event_handle0xaa4:
-    /* fragment 263: CallSetup */
-    v0 = (uintptr_t *)arch_local_irq_save(); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)arch_local_irq_save();
 
-    /* fragment 264: CallSetup */
     T30_GP_PREEMPT() += 1;	/* OEM gp+20 (#371) */
     *(uint32_t *)((char *)s0 + 80) = 4;
     *(uint8_t *)((char *)s1 + 7) = 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)private_spin_unlock_irqrestore)(s5, v0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)private_spin_unlock_irqrestore)(s5, v0);
 
-    /* fragment 265: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(260); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(260);
 
-    /* fragment 266: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(260, (uintptr_t)v0 & (4160684032 | 65535)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(260, (uintptr_t)v0 & (4160684032 | 65535));
 
-    /* fragment 267: Branch */
     s2 = 0;
     goto ispcore_pad_event_handle0xc0;
 
 ispcore_pad_event_handle0xb00:
-    /* fragment 268: CallSetup */
     local_30 = s2 + 128;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)APICAL_READ_32)(s2 + 128); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)APICAL_READ_32)(s2 + 128);
 
-    /* fragment 269: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(local_30, (uintptr_t)v0 | 512); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(local_30, (uintptr_t)v0 | 512);
 
-    /* fragment 270: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s2 + 156, (*(uint8_t *)((char *)(s0) + 159)) - 1); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(s2 + 156, (*(uint8_t *)((char *)(s0) + 159)) - 1);
 
-    /* fragment 271: Branch */
     goto ispcore_pad_event_handle0x9c8;
 
-    /* fragment 272: CallSetup */
     s2 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)ispcore_frame_channel_streamoff_isra_0)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)ispcore_frame_channel_streamoff_isra_0)(a0);
 
-    /* fragment 273: Branch */
     goto ispcore_pad_event_handle0xc4;
 
 ispcore_pad_event_handle_queue_buffer:
-    /* fragment 274: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 20);
     v0 = (uintptr_t)v0 & 32;
 
-    /* fragment 275: Branch */
     s2 = 0;
     if (v0 != 0) { goto ispcore_pad_event_handle0xc0; }
 
-    /* fragment 276: Branch */
     if (a2 == 0) { goto ispcore_pad_event_handle0xc4; }
 
-    /* fragment 277: MemoryAccess */
     s1 = *(uint32_t *)((char *)a0 + 32);
 
-    /* fragment 278: Branch */
     v0 = (uintptr_t *)&arch_local_irq_save;
     if (s1 == 0) { goto ispcore_pad_event_handle0xc0; }
 
-    /* fragment 279: CallSetup */
-    v0 = (uintptr_t *)arch_local_irq_save(); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)arch_local_irq_save();
 
-    /* fragment 280: CallSetup */
     T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
     v1 = *(uint32_t *)((char *)s1 + 116);
     a0 = s1 + 112;
@@ -15431,33 +14861,25 @@ ispcore_pad_event_handle_queue_buffer:
     *(uint32_t *)((char *)v1 + 0) = s0;
 
 ispcore_pad_event_handle0xba8:
-    /* fragment 281: CallSetup */
     s2 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(a0, a1);	/* OEM a1 = flags (#371) */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(a0, a1);	/* OEM a1 = flags (#371) */
 
-    /* fragment 282: Branch */
     goto ispcore_pad_event_handle0xc4;
 
 ispcore_pad_event_handle_free_buffers:
-    /* fragment 283: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 20);
     v0 = (uintptr_t)v0 & 32;
 
-    /* fragment 284: Branch */
     s2 = 0;
     if (v0 != 0) { goto ispcore_pad_event_handle0xc0; }
 
-    /* fragment 285: MemoryAccess */
     s0 = *(uint32_t *)((char *)a0 + 32);
 
-    /* fragment 286: Branch */
     v0 = (uintptr_t *)&arch_local_irq_save;
     if (s0 == 0) { goto ispcore_pad_event_handle0xc0; }
 
-    /* fragment 287: CallSetup */
-    v0 = (uintptr_t *)arch_local_irq_save(); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)arch_local_irq_save();
 
-    /* fragment 288: MemoryAccess */
     T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
     a0 = 1048576;
     a2 = 2097152;
@@ -15466,52 +14888,41 @@ ispcore_pad_event_handle_free_buffers:
     a2 = a2 + 512;
 
 ispcore_pad_event_handle0xc08:
-    /* fragment 289: MemoryAccess */
     v1 = *(uint32_t *)((char *)s0 + 112);
 
-    /* fragment 290: Branch */
     if (a1 != v1) { goto ispcore_pad_event_handle0xc20; }
 
-    /* fragment 291: Arithmetic */
     a1 = v0;
 
-    /* fragment 292: Branch */
     a0 = s0 + 120;
     goto ispcore_pad_event_handle0xba8;
 
 ispcore_pad_event_handle0xc20:
-    /* fragment 293: MemoryAccess */
     a3 = *(uint32_t *)((char *)v1 + 4);
     t0 = *(uint32_t *)((char *)v1 + 0);
     *(uint32_t *)((char *)t0 + 4) = a3;
     *(uint32_t *)((char *)a3 + 0) = t0;
     *(uint32_t *)((char *)v1 + 0) = a0;
 
-    /* fragment 294: Branch */
     *(uint32_t *)((char *)v1 + 4) = a2;
     goto ispcore_pad_event_handle0xc08;
 
 ispcore_pad_event_handle_set_banks:
-    /* fragment 295: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 20);
     v0 = (uintptr_t)v0 & 32;
 
-    /* fragment 296: Branch */
     s2 = 0;
     if (v0 != 0) { goto ispcore_pad_event_handle0xc0; }
 
-    /* fragment 297: MemoryAccess */
     v0 = *(uint32_t *)((char *)a2 + 0);
     v1 = *(uint32_t *)((char *)a0 + 32);
     a1 = v0 < 6;
     a0 = 5;
 
-    /* fragment 298: Branch */
     *(uint8_t *)((char *)v1 + 159) = v0;
     goto ispcore_pad_event_handle0xc0;
 
 ispcore_pad_event_handle0xc68:
-    /* fragment 299: MemoryAccess */
     v0 = *(uint32_t *)((char *)s3 + 36);
     a1 = *(uint32_t *)((char *)s0 + 4);
     a0 = 825360384;
@@ -15520,26 +14931,21 @@ ispcore_pad_event_handle0xc68:
     v1 = *(uint32_t *)((char *)s0 + 8);
     v0 = (uintptr_t)v0 >> 3;
 
-    /* fragment 300: Branch */
     *(uint32_t *)((char *)s0 + 20) = v0;
     if (a3 == a0) { goto ispcore_pad_event_handle0xc9c; }
 
-    /* fragment 301: ConstantLoad */
     a0 = 0x3231564e;
 
-    /* fragment 302: Branch */
     a2 = (uintptr_t)v0 * v1;
     if (a3 != a0) { goto ispcore_pad_event_handle0xcac; }
 
 ispcore_pad_event_handle0xc9c:
-    /* fragment 303: Arithmetic */
     v1 = v1 + 15;
     a0 = -16;
     v1 = v1 & a0;
     a2 = v1 * (uintptr_t)v0;
 
 ispcore_pad_event_handle0xcac:
-    /* fragment 304: MemoryAccess */
     *(uint32_t *)((char *)s0 + 24) = a2;
     v0 = *(uint32_t *)((char *)s3 + 36);
     v1 = 861011968;
@@ -15554,152 +14960,113 @@ ispcore_pad_event_handle0xcac:
     s5 = *(uint32_t *)((char *)s1 + 88);
     s4 = s4 << 8;
 
-    /* fragment 305: Branch */
     local_20 = 0;
     if (v0 == a1) { goto ispcore_pad_event_handle0x6d0; }
 
-    /* fragment 306: Arithmetic */
     v1 = v1 + 18243;
     v1 = v0 < v1;
 
-    /* fragment 307: Branch */
     int _bc_v1_307 = v1 == 0;
     v1 = 842072064;
     if (_bc_v1_307) { goto ispcore_pad_event_handle0x554; }
 
-    /* fragment 308: Arithmetic */
     a0 = v1 + 18242;
 
-    /* fragment 309: Branch */
     int _bc_v0_309 = v0 == a0;
     a0 = v1 + 18243;
     if (_bc_v0_309) { goto ispcore_pad_event_handle0x510; }
 
-    /* fragment 310: Arithmetic */
     a0 = v0 < a0;
 
-    /* fragment 311: Branch */
     int _bc_a0_311 = a0 == 0;
     a0 = v1 + 16706;
     if (_bc_a0_311) { goto ispcore_pad_event_handle0x504; }
 
-    /* fragment 312: Branch */
     if (v0 == a0) { goto ispcore_pad_event_handle0x510; }
 
-    /* fragment 313: Arithmetic */
     v1 = v1 + 16967;
 
-    /* fragment 314: Branch */
     if (v0 == v1) { goto ispcore_pad_event_handle0x510; }
 
-    /* fragment 315: ConstantLoad */
     v1 = 0x31320000;
 
 ispcore_pad_event_handle0xd28:
-    /* fragment 316: Arithmetic */
     v1 = v1 + 22094;
 
-    /* fragment 317: Branch */
     s2 = (uint32_t *)&APICAL_WRITE_32;
     if (v0 == v1) { goto ispcore_pad_event_handle0x658; }
 
-    /* fragment 318: Arithmetic */
     s2 = 15;
 
 ispcore_pad_event_handle0xd38:
-    /* fragment 319: MemoryAccess */
     a1 = *(uint32_t *)((char *)s1 + 76);
 
 ispcore_pad_event_handle0xd3c:
-    /* fragment 320: Arithmetic */
     v0 = a1 < 3;
 
-    /* fragment 321: Branch */
     a1 = a1 + 115;
     if (v0 == 0) { goto ispcore_pad_event_handle0x730; }
 
-    /* fragment 322: Arithmetic */
     a1 = a1 & 255;
 
 ispcore_pad_event_handle0xd4c:
-    /* fragment 323: Arithmetic */
     v1 = 875823104;
 
-    /* fragment 324: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 12);
     a0 = v1 + 13401;
 
-    /* fragment 325: Branch */
     v1 = v1 + 13402;
     if (v0 == a0) { goto ispcore_pad_event_handle0x7c8; }
 
-    /* fragment 326: Arithmetic */
     v1 = v0 < v1;
 
-    /* fragment 327: Branch */
     int _bc_v1_327 = v1 == 0;
     v1 = 842072064;
     if (_bc_v1_327) { goto ispcore_pad_event_handle0x740; }
 
-    /* fragment 328: Arithmetic */
     v1 = v1 + 22094;
 
-    /* fragment 329: Branch */
     int _bc_v0_329 = v0 == v1;
     v1 = 861011968;
     if (_bc_v0_329) { goto ispcore_pad_event_handle0x7c0; }
 
-    /* fragment 330: Arithmetic */
     v1 = v1 + 18242;
 
-    /* fragment 331: Branch */
     int _bc_v0_331 = v0 == v1;
     v1 = 825360384;
     if (_bc_v0_331) { goto ispcore_pad_event_handle0x780; }
 
-    /* fragment 332: Arithmetic */
     v1 = v1 + 22094;
 
-    /* fragment 333: Branch */
     a2 = 87;
     if (v0 == v1) { goto ispcore_pad_event_handle0x784; }
 
-    /* fragment 334: Arithmetic */
     v0 = -22;
 
 ispcore_pad_event_handle0xd94:
-    /* fragment 335: StackAccess */
     local_20 = v0;
     v0 = *(uint32_t *)((char *)s1 + 76);
 
 ispcore_pad_event_handle0xd9c:
-    /* fragment 336: Arithmetic */
     v1 = 1;
 
-    /* fragment 337: Branch */
     int _bc_v0_337 = v0 == v1;
     v1 = 2;
     if (_bc_v0_337) { goto ispcore_pad_event_handle0x7d0; }
 
-    /* fragment 338: Branch */
     if (v0 == v1) { goto ispcore_pad_event_handle0x7dc; }
 
-    /* fragment 339: Branch */
     a1 = s2;
     if (v0 != 0) { goto ispcore_pad_event_handle0xdcc; }
 
-    /* fragment 340: CallSetup */
     a0 = 1392;
 
 ispcore_pad_event_handle0xdbc:
-    /* fragment 341: CallSetup */
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(a0, (uintptr_t)s2); /* csc value was lost by the lift (OEM 0xd390 move a1,s2) */
 
 ispcore_pad_event_handle0xdcc:
-    /* fragment 342: CallSetup */
-    v0 = (uintptr_t *)memcpy((void *)(int32_t *)s1, (void *)(uintptr_t)s0, 76); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memcpy((void *)(int32_t *)s1, (void *)(uintptr_t)s0, 76);
 
-    /* fragment 343: Branch */
     s2 = 0;
     goto ispcore_pad_event_handle0xc0;
 
@@ -16727,7 +16094,6 @@ int tx_isp_core_probe(struct platform_device *pdev)
 	uint32_t *subdev_arr;
 	uint32_t ch_count;
 	uint32_t ch_offset;
-	uint32_t *subdev_entry;
 	uint32_t *pad_ptr;
 	uint32_t *tuning;
 	uint32_t base_addr;
@@ -16870,13 +16236,6 @@ int32_t system_init_interrupt(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ec14 origin=fragment_seed original=system_hw_interrupts_enable */
 int32_t system_hw_interrupts_enable(void)
 {
-    uint32_t a0 = 0;
-    uint32_t t9 = 0;
-
-    /* fragment 0: ConstantLoad */
-    t9 = 0x0;
-
-    /* fragment 1: IndirectTailCall */
     tx_vic_enable_irq(65535);
     return 0;
 
@@ -16886,13 +16245,6 @@ int32_t system_hw_interrupts_enable(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ec24 origin=fragment_seed original=system_hw_interrupts_disable */
 int32_t system_hw_interrupts_disable(void)
 {
-    uint32_t a0 = 0;
-    uint32_t t9 = 0;
-
-    /* fragment 0: ConstantLoad */
-    t9 = 0x0;
-
-    /* fragment 1: IndirectTailCall */
     tx_vic_disable_irq(65535);
     return 0;
 
@@ -17084,15 +16436,6 @@ int32_t init_isp_set(int32_t arg1)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f384 origin=fragment_seed original=preview_set_supported */
 int32_t preview_set_supported(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
@@ -17253,21 +16596,9 @@ uint32_t apical_custom_initialization(void)
     /* #202: the customer table pointer set by init_tx_isp_customer_parameter (OEM lw 6784(s2) of .bss);
      * the lift read the unrelated static array "customer" (always 0), so the whole customer initialisation was skipped */
     uint32_t customer_ptr = tx_isp_t30_customer;
-    uint32_t *local_10 = 0;
     uint32_t *local_18 = 0;
-    uint32_t local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t local_3c = 0;
     uint32_t a0 = 0;
     uint32_t *a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
     uint32_t *s1 = 0;
     uintptr_t *s2 = 0;
     uint32_t *s3 = 0;
@@ -17276,92 +16607,65 @@ uint32_t apical_custom_initialization(void)
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: CallSetup */
     local_18 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, 1065287680 | 65535); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, 1065287680 | 65535);
 
-    /* fragment 2: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)APICAL_WRITE_32)(68, 3198); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)APICAL_WRITE_32)(68, 3198);
 
-    /* fragment 3: MemoryAccess */
     v0 = customer_ptr;
 
-    /* fragment 4: Branch */
     if (v0 == 0) { goto apical_custom_initialization0x868; }
 
-    /* fragment 5: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(64); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(64);
 
-    /* fragment 6: CallSetup */
     s3 = 524288;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (~(0 | (*(uint32_t *)((char *)(customer_ptr) + 0)))) & ((uintptr_t)v0 | (201457664 | 55916))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (~(0 | (*(uint32_t *)((char *)(customer_ptr) + 0)))) & ((uintptr_t)v0 | (201457664 | 55916)));
 
-    /* fragment 7: MemoryAccess */
     v0 = customer_ptr;
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)s3 & (uintptr_t)v0;
 
-    /* fragment 8: Branch */
     a0 = 64;
     if (v0 == 0) { goto apical_custom_initialization0x888; }
 
-    /* fragment 9: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
 
-    /* fragment 10: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 & (4294377472 | 65535)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 & (4294377472 | 65535));
 
-    /* fragment 11: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1248); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1248);
 
-    /* fragment 12: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1248, (uintptr_t)v0 | 1); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1248, (uintptr_t)v0 | 1);
 
-    /* fragment 13: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68);
 
-    /* fragment 14: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 & (-9)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 & (-9));
 
-    /* fragment 15: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1256); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1256);
 
-    /* fragment 16: CallSetup */
     a1 = (uintptr_t)v0 | 1;
 
 apical_custom_initialization0xf8:
-    /* fragment 17: CallSetup */
     /* OEM 0xf4..0xf8: a1 = READ(0x4e8) | 1 (or & ~1 from 0x888) is the value; the lift dropped it */
     APICAL_WRITE_32(1256, (uint32_t)(uintptr_t)a1);
 
-    /* fragment 18: MemoryAccess */
     v0 = customer_ptr;
     s3 = 1048576;
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)s3 & (uintptr_t)v0;
 
-    /* fragment 19: Branch */
     a0 = 64;
     if (v0 == 0) { goto apical_custom_initialization0x8d8; }
 
-    /* fragment 20: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
 
-    /* fragment 21: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 & (4293853184 | 65535)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 & (4293853184 | 65535));
 
-    /* fragment 22: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1280); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1280);
 
-    /* fragment 23: CallSetup */
     a1 = (uintptr_t)v0 | 1;
     a0 = 1280;
 
 apical_custom_initialization0x144:
-    /* fragment 24: CallSetup */
     /*
      * OEM 0x13c..0x144 (apical_isp_fr_sharpen_enable_write(1)): a1 = READ(0x500) | 1, or from 0x8d8
      * READ(0x720) & ~1 with a0 = 0x720.  The lift dropped a1, so 0x500 got a stale register value
@@ -17370,452 +16674,328 @@ apical_custom_initialization0x144:
      */
     APICAL_WRITE_32(a0, (uint32_t)(uintptr_t)a1);
 
-    /* fragment 25: MemoryAccess */
     v0 = customer_ptr;
     v1 = *(uint32_t *)((char *)v0 + 0);
     v0 = 134217728;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 26: Branch */
     a0 = 1568;
     if (v0 == 0) { goto apical_custom_initialization0x92c; }
 
-    /* fragment 27: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
 
-    /* fragment 28: CallSetup */
     a1 = (uintptr_t)v0 | 1;
 
 apical_custom_initialization0x170:
-    /* fragment 29: CallSetup */
     /* OEM 0x16c..0x170 (apical_isp_ds1_sharpen_enable_write): a1 = READ(0x620) | 1 or & ~1 (0x92c); the
      * lift dropped it, 0x620 lost the coring bits like 0x500 (b22 open 1, vendor 5) */
     APICAL_WRITE_32(1568, (uint32_t)(uintptr_t)a1);
 
-    /* fragment 30: CallSetup */
     s4 = -256;
     s3 = *(uint32_t *)((char *)(customer_ptr) + 4);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(452); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(452);
 
-    /* fragment 31: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(452, ((uintptr_t)s3 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(452, ((uintptr_t)s3 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 32: CallSetup */
     s3 = *(uint32_t *)((char *)(customer_ptr) + 8);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(464); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(464);
 
-    /* fragment 33: CallSetup */
     /* OEM: ge_threshold (customer word 2) into 0x1d0[11:0]; the lift reused s3 after loading -4096,
      * so the field was always written 0 */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(464, ((uintptr_t)s3 & 4095) | ((uintptr_t)v0 & (-4096))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(464, ((uintptr_t)s3 & 4095) | ((uintptr_t)v0 & (-4096)));
     s3 = -4096;
 
-    /* fragment 34: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 12);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(472); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(472);
 
-    /* fragment 35: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(472, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(472, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 36: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 16);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(476); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(476);
 
-    /* fragment 37: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(476, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(476, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 38: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 20);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(448); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(448);
 
-    /* fragment 39: CallSetup */
     /* OEM: dp_module (customer word 5) -> 0x1c0 bit 2 (raw frontend defect pixel enable); the lift
      * shifted twice, so DPC was always written off */
     s5 = s5 << 2;
     s5 = s5 & 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(448, s5 | ((uintptr_t)v0 & (-5))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(448, s5 | ((uintptr_t)v0 & (-5)));
 
-    /* fragment 40: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 24);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(480); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(480);
 
-    /* fragment 41: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(480, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(480, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 42: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 28);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(484); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(484);
 
-    /* fragment 43: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(484, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(484, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 44: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 32);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(488); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(488);
 
-    /* fragment 45: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(488, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(488, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 46: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 36);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1024); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1024);
 
-    /* fragment 47: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1024, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1024, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 48: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 40);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1028); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1028);
 
-    /* fragment 49: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1028, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1028, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 50: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 44);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1032); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1032);
 
-    /* fragment 51: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1032, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1032, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 52: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 48);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1036); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1036);
 
-    /* fragment 53: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1036, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1036, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 54: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 52);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1040); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1040);
 
-    /* fragment 55: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1040, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1040, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 56: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 56);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1044); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1044);
 
-    /* fragment 57: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1044, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1044, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 58: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 60);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1048); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1048);
 
-    /* fragment 59: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1048, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1048, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 60: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 64);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1052); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1052);
 
-    /* fragment 61: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1052, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1052, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 62: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 68);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1056); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1056);
 
-    /* fragment 63: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1056, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1056, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 64: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 72);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1060); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1060);
 
-    /* fragment 65: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1060, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1060, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 66: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 76);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1064); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1064);
 
-    /* fragment 67: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1064, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1064, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 68: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 80);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1068); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1068);
 
-    /* fragment 69: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1068, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1068, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 70: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 84);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1072); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1072);
 
-    /* fragment 71: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1072, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1072, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 72: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 88);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1076); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1076);
 
-    /* fragment 73: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1076, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1076, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 74: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 92);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1080); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1080);
 
-    /* fragment 75: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1080, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1080, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 76: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 96);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1092); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1092);
 
-    /* fragment 77: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1092, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1092, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 78: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 100);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1096); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1096);
 
-    /* fragment 79: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1096, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1096, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 80: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 104);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1100); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1100);
 
-    /* fragment 81: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1100, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1100, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 82: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 108);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1104); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1104);
 
-    /* fragment 83: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1104, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1104, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 84: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 112);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1108); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1108);
 
-    /* fragment 85: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1108, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1108, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 86: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 116);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1112); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1112);
 
-    /* fragment 87: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1112, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1112, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 88: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 120);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1116); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1116);
 
-    /* fragment 89: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1116, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1116, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 90: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 124);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1120); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1120);
 
-    /* fragment 91: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1120, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1120, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 92: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 128);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1124); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1124);
 
-    /* fragment 93: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1124, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1124, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 94: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 132);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1132); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1132);
 
-    /* fragment 95: CallSetup */
     s5 = s5 & 63;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1132, ((uintptr_t)v0 & (-128)) | (s5 & 63)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1132, ((uintptr_t)v0 & (-128)) | (s5 & 63));
 
-    /* fragment 96: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 132);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1132); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1132);
 
-    /* fragment 97: CallSetup */
     s5 = s5 >> 6;
     s5 = s5 & 1;
     s5 = s5 << 7;
     /* OEM 0x640..0x654: bit 6 of customer word 33 -> 0x46c bit 7; the lift applied the shift twice (always 0) */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1132, s5 | ((uintptr_t)v0 & (-129))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1132, s5 | ((uintptr_t)v0 & (-129)));
 
-    /* fragment 98: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 136);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(716); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(716);
 
-    /* fragment 99: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(716, (s5 & 15) | ((uintptr_t)v0 & (-16))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(716, (s5 & 15) | ((uintptr_t)v0 & (-16)));
 
-    /* fragment 100: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 140);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(580); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(580);
 
-    /* fragment 101: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(580, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(580, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 102: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 144);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(584); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(584);
 
-    /* fragment 103: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(584, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(584, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 104: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 148);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(588); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(588);
 
-    /* fragment 105: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(588, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(588, (s5 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 106: CallSetup */
     s5 = *(uint32_t *)((char *)(customer_ptr) + 152);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(592); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(592);
 
-    /* fragment 107: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(592, (s5 & 255) | ((uintptr_t)v0 & s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(592, (s5 & 255) | ((uintptr_t)v0 & s4));
 
-    /* fragment 108: CallSetup */
     s5 = 4294901760;
     s4 = *(uint32_t *)((char *)(customer_ptr) + 156);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(596); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(596);
 
-    /* fragment 109: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(596, (s4 & 65535) | ((uintptr_t)v0 & s5)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(596, (s4 & 65535) | ((uintptr_t)v0 & s5));
 
-    /* fragment 110: CallSetup */
     s4 = *(uint32_t *)((char *)(customer_ptr) + 160);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(600); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(600);
 
-    /* fragment 111: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(600, (s4 & 65535) | ((uintptr_t)v0 & s5)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(600, (s4 & 65535) | ((uintptr_t)v0 & s5));
 
-    /* fragment 112: CallSetup */
     s4 = *(uint32_t *)((char *)(customer_ptr) + 172);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(616); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(616);
 
-    /* fragment 113: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(616, (s4 & 65535) | ((uintptr_t)v0 & s5)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(616, (s4 & 65535) | ((uintptr_t)v0 & s5));
 
-    /* fragment 114: CallSetup */
     s4 = *(uint32_t *)((char *)(customer_ptr) + 168);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(612); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(612);
 
-    /* fragment 115: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(612, (s4 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(612, (s4 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 116: CallSetup */
     s4 = *(uint32_t *)((char *)(customer_ptr) + 164);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(608); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(608);
 
-    /* fragment 117: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(608, (s4 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(608, (s4 & 4095) | ((uintptr_t)v0 & (uintptr_t)s3));
 
-    /* fragment 118: CallSetup */
     s1 = (uintptr_t *)&local_18;
-    local_10 = s1;
     /* #202: the OEM passes &local_18 as the fifth argument (sw s1,16(sp)); the lift dropped it, so the
      * customer ceiling (MAX_ISP_DGAIN 41 / MAX_SENSOR_AGAIN 37) of the tuning bin was never applied */
     v0 = (uintptr_t *)(uintptr_t)apical_command(1, 41, *(uint32_t *)((char *)(customer_ptr) + 176), 0, (uint32_t *)&local_18);
     pr_info("tx-isp-t30: customer ceiling id 41 value %u ret %d\n", *(uint32_t *)((char *)(customer_ptr) + 176), (int)(uintptr_t)v0);
 
-    /* fragment 119: Branch */
     if (v0 == 0) { goto apical_custom_initialization0x820; }
 
-    /* fragment 120: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC0, v0, local_18); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC0, v0, local_18);
 
 apical_custom_initialization0x820:
-    /* fragment 121: CallSetup */
     /* #202: the OEM passes &local_18 as the fifth argument (sw s1,16(sp)); the lift dropped it, so the
      * customer ceiling (MAX_ISP_DGAIN 41 / MAX_SENSOR_AGAIN 37) of the tuning bin was never applied */
     v0 = (uintptr_t *)(uintptr_t)apical_command(1, 37, *(uint32_t *)((char *)(customer_ptr) + 180), 0, (uint32_t *)&local_18);
     pr_info("tx-isp-t30: customer ceiling id 37 value %u ret %d\n", *(uint32_t *)((char *)(customer_ptr) + 180), (int)(uintptr_t)v0);
 
-    /* fragment 122: Branch */
     if (v0 == 0) { goto apical_custom_initialization0x864; }
 
-    /* fragment 123: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC0, v0, local_18); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC0, v0, local_18);
 
 apical_custom_initialization0x864:
-    /* fragment 124: Epilogue */
-    /* function epilogue: restore registers and return */
     return (uint32_t)v0;
 
 apical_custom_initialization0x868:
-    /* fragment 125: Epilogue */
-    /* function epilogue: restore registers and return */
     return (uint32_t)v0;
 
 apical_custom_initialization0x888:
-    /* fragment 126: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
 
-    /* fragment 127: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 | (uintptr_t)s3); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 | (uintptr_t)s3);
 
-    /* fragment 128: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1248); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1248);
 
-    /* fragment 129: CallSetup */
     s3 = -2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1248, (uintptr_t)v0 & (-2)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1248, (uintptr_t)v0 & (-2));
 
-    /* fragment 130: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68);
 
-    /* fragment 131: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 | 8); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 | 8);
 
-    /* fragment 132: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1256); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1256);
 
-    /* fragment 133: Branch */
     a1 = (uintptr_t)v0 & (uintptr_t)s3;
     goto apical_custom_initialization0xf8;
 
 apical_custom_initialization0x8d8:
-    /* fragment 134: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
 
-    /* fragment 135: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 | (uintptr_t)s3); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(64, (uintptr_t)v0 | (uintptr_t)s3);
 
-    /* fragment 136: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1280); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1280);
 
-    /* fragment 137: CallSetup */
     s3 = -2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1280, (uintptr_t)v0 & (-2)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(1280, (uintptr_t)v0 & (-2));
 
-    /* fragment 138: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(68);
 
-    /* fragment 139: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 | 16); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(68, (uintptr_t)v0 | 16);
 
-    /* fragment 140: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1824); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(1824);
 
-    /* fragment 141: Arithmetic */
     a1 = (uintptr_t)v0 & (uintptr_t)s3;
 
-    /* fragment 142: Branch */
     a0 = 1824;
     goto apical_custom_initialization0x144;
 
 apical_custom_initialization0x92c:
-    /* fragment 143: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(a0);
 
-    /* fragment 144: Arithmetic */
     a1 = -2;
 
-    /* fragment 145: Branch */
     a1 = (uintptr_t)v0 & (uintptr_t)a1;
     goto apical_custom_initialization0x170;
 
@@ -17912,30 +17092,12 @@ void *system_isp_write_8(uint32_t address, uint8_t value)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010790 origin=fragment_seed original=spi_rw32 */
 int32_t spi_rw32(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010798 origin=fragment_seed original=spi_rw48 */
 int32_t spi_rw48(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
@@ -18086,45 +17248,33 @@ int32_t sensor_alloc_integration_time(uintptr_t a0)
 {
     uintptr_t *a1 = 0;
     uint32_t a2 = 0;
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Arithmetic */
     v0 = (uintptr_t *)&vic_cmd_buf;
 
-    /* fragment 1: MemoryAccess */
     v0 = *(uint32_t *)((char *)((char *)&ispcore));
     a1 = *(uint32_t *)((char *)v0 + 288);
     v0 = *(uint16_t *)((char *)a0 + 0);
     v1 = *(uint16_t *)((char *)a1 + 106);
     a2 = v0 < v1;
 
-    /* fragment 2: Branch */
     if (a2 == 0) { goto sensor_alloc_integration_time0x28; }
 
-    /* fragment 3: MemoryAccess */
     *(uint16_t *)((char *)a0 + 0) = v1;
     v0 = v1;
 
 sensor_alloc_integration_time0x28:
-    /* fragment 4: MemoryAccess */
     v1 = *(uint16_t *)((char *)a1 + 108);
     v1 = v1 - 1;
     v0 = (int32_t)v1 < (int32_t)(uintptr_t)v0;	/* OEM 0x109f8 slt (signed: native max 0 clamps to 0xffff as the SDK) */
 
-    /* fragment 5: Branch */
     if (v0 == 0) { goto sensor_alloc_integration_time0x40; }
 
-    /* fragment 6: MemoryAccess */
     *(uint16_t *)((char *)a0 + 0) = v1;
 
 sensor_alloc_integration_time0x40:
-    /* fragment 7: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 8: Unknown */
-    /* unmatched fragment 8 (Unknown): no deterministic matcher for Unknown */
     /* asm: 10a0c:	00000000 	nop */
 
     return 0;
@@ -18173,33 +17323,24 @@ uint32_t sensor_set_analog_gain(uint32_t a0, uint32_t a1)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010a70 origin=fragment_seed original=sensor_set_digital_gain */
 uint32_t sensor_set_digital_gain(uint32_t a0, uint32_t a1)
 {
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    /* fragment 0: Arithmetic */
     v0 = (uintptr_t *)&vic_cmd_buf;
 
-    /* fragment 1: MemoryAccess */
     v0 = *(uint32_t *)((char *)((char *)&ispcore));
     v1 = *(uint32_t *)((char *)v0 + 288);
     a0 = *(uint32_t *)((char *)v1 + 100);
 
-    /* fragment 2: Branch */
     if (a0 == a1) { goto sensor_set_digital_gain0x28; }
 
-    /* fragment 3: MemoryAccess */
     *(uint32_t *)((char *)v1 + 100) = a1;
     v1 = 1;
     *(uint32_t *)((char *)v0 + 392) = v1;
     *(uint32_t *)((char *)v0 + 396) = a1;
 
 sensor_set_digital_gain0x28:
-    /* fragment 4: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 5: Unknown */
-    /* unmatched fragment 5 (Unknown): no deterministic matcher for Unknown */
     /* asm: 10a9c:	00000000 	nop */
 
     return (uint32_t)v0;
@@ -18238,20 +17379,13 @@ int32_t sensor_start_changes(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010ae4 origin=fragment_seed original=sensor_get_id */
 uint32_t sensor_get_id(void)
 {
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
 
-    /* fragment 0: Arithmetic */
     v0 = (uintptr_t *)&vic_cmd_buf;
 
-    /* fragment 1: MemoryAccess */
     v0 = *(uint32_t *)((char *)((char *)&ispcore));
     v0 = *(uint32_t *)((char *)v0 + 288);
 
-    /* fragment 2: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 3: MemoryAccess */
     v0 = *(uint16_t *)((char *)v0 + 4);
 
     return (uint32_t)v0;
@@ -18268,14 +17402,11 @@ int32_t sensor_set_wdr_mode(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010b00 origin=fragment_seed original=sensor_fps_control */
 int64_t sensor_fps_control(uint32_t a0, uint32_t a1, uintptr_t a2)
 {
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    /* fragment 0: Arithmetic */
     v0 = (uintptr_t *)&vic_cmd_buf;
 
-    /* fragment 1: MemoryAccess */
     v1 = *(uint32_t *)((char *)((char *)&ispcore));
     v0 = *(uint32_t *)((char *)v1 + 288);
     a0 = *(uint16_t *)((char *)v0 + 116);
@@ -18291,10 +17422,6 @@ int64_t sensor_fps_control(uint32_t a0, uint32_t a1, uintptr_t a2)
     v0 = *(uint16_t *)((char *)v0 + 110);
     *(uint32_t *)((char *)a2 + 44) = v0;
 
-    /* fragment 2: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 3: MemoryAccess */
     v0 = *(uint8_t *)((char *)v1 + 302);
 
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
@@ -18310,15 +17437,6 @@ int32_t sensor_disable_isp(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010b4c origin=fragment_seed original=sensor_get_lines_per_second */
 int32_t sensor_get_lines_per_second(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
@@ -18327,87 +17445,57 @@ uint32_t sensor_set_mode(uint32_t a0, uint32_t a1, uintptr_t a2)
 {
     uint32_t *local_10 = 0;
     uint32_t *local_18 = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uint32_t *s1 = 0;
     uintptr_t *s2 = 0;
     uintptr_t *v0 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: Arithmetic */
     v0 = 1;
 
-    /* fragment 2: StackAccess */
     local_10 = v0;
     v0 = (uintptr_t *)&vic_cmd_buf;
-    local_24 = s1;
     a0 = *(uint32_t *)((char *)((char *)&ispcore));
-    local_20 = s0;
-    local_2c = ra;
-    local_28 = s2;
     v0 = 1;
     s2 = *(uint32_t *)((char *)a0 + 288);
     s1 = a1;
 
-    /* fragment 3: Branch */
     s0 = a2;
     if (a1 == v0) { goto sensor_set_mode0x44; }
 
-    /* fragment 4: Branch */
     v0 = 2;
     if (a1 != 0) { goto sensor_set_mode0x8c; }
 
-    /* fragment 5: StackAccess */
     local_10 = v0;
 
 sensor_set_mode0x44:
-    /* fragment 6: Branch */
     if (a0 == 0) { goto sensor_set_mode0x70; }
 
-    /* fragment 7: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 124);
 
-    /* fragment 8: Branch */
     a1 = 33554432;
     if (v0 == 0) { goto sensor_set_mode0x70; }
 
-    /* fragment 9: CallSetup */
     local_18 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_release_device)(a0, a1 + 11, &local_10); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_release_device)(a0, a1 + 11, &local_10);
 
-    /* fragment 10: Branch */
     a0 = local_18;
     if (v0 == 0) { goto sensor_set_mode0xc4; }
 
 sensor_set_mode0x70:
-    /* fragment 11: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC1); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC1); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
 
-    /* fragment 12: Branch */
     goto sensor_set_mode0xb0;
 
 sensor_set_mode0x8c:
-    /* fragment 13: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC0), (uintptr_t)(0 + 2048), (uintptr_t)(a1)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC0), (uintptr_t)(0 + 2048), (uintptr_t)(a1));
 
 sensor_set_mode0xac:
-    /* fragment 14: Epilogue */
-    /* function epilogue: restore registers and return */
     return (uint32_t)v0;
 
 sensor_set_mode0xb0:
-    /* fragment 15: Epilogue */
-    /* function epilogue: restore registers and return */
     return (uint32_t)v0;
 
 sensor_set_mode0xc4:
-    /* fragment 16: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 236);
     *(uint16_t *)((char *)s0 + 6) = v0;
     v0 = *(uint32_t *)((char *)a0 + 240);
@@ -18425,7 +17513,6 @@ sensor_set_mode0xc4:
     v0 = *(uint16_t *)((char *)s2 + 110);
     *(uint8_t *)((char *)s0 + 0) = s1;
 
-    /* fragment 17: Branch */
     *(uint32_t *)((char *)s0 + 44) = v0;
     goto sensor_set_mode0xac;
 
@@ -18494,7 +17581,7 @@ int32_t sensor_hw_reset_disable(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010d60 origin=model_output original=sensor_init */
 int sensor_init(void *arg1)
 {
-	void *ispcore_cursor = (void *)(void *)ispcore;
+	void *ispcore_cursor = (void *)ispcore;
 	void *s1 = *(void **)((char *)ispcore_cursor + 0x120);
 	int result = *(int *)((char *)s1 + 8);
 	void *init_fn;
@@ -18795,11 +17882,9 @@ int32_t private_log2_fixed_to_fixed(uint32_t arg1, int32_t arg2, int32_t arg3)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000116a0 origin=fragment_seed original=private_leading_one_position_64 */
 int32_t private_leading_one_position_64(uint32_t a0, uint32_t a1)
 {
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Arithmetic */
     if (a1 != 0) { a0 = a1; }
     v0 = 32;
     if (a1 == 0) { v0 = 0; }
@@ -18827,10 +17912,6 @@ int32_t private_leading_one_position_64(uint32_t a0, uint32_t a1)
     a0 = a0 < 2;
     a0 = a0 < 1;
 
-    /* fragment 1: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 2: Arithmetic */
     v0 = v0 + a0;
 
     return 0;
@@ -18866,7 +17947,6 @@ int32_t private_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, int32_t arg3,
 		uint32_t prod_lo, prod_hi;
 		uint32_t carry_bit;
 		uint32_t sum_lo, sum_hi;
-		uint32_t new_carry;
 
 		__asm__ __volatile__("multu %0, %0\n\tmflo %1\n\tmfhi %2"
 			     : "=&r"(mul_lo), "=&r"(mul_hi), "=r"(prod_lo)
@@ -19177,7 +18257,6 @@ void *find_new_buffer(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000011d50 origin=model_output original=isp_mem_init */
 void isp_mem_init(void)
 {
-
     memset(ispmem, 0, 0x1ac);
     private_get_isp_priv_mem(&ispmem[0], &ispmem_data[0]);
     __mutex_init(&ispmem_mlock[0], ispmem_mlock_name, (struct lock_class_key *)0);
@@ -19395,6 +18474,7 @@ void tx_isp_disable_irq(struct tx_isp_t30_irq_device *irqdev)
 		private_disable_irq(irqdev->irq);
 }
 
+#line 19396
 int tx_isp_request_irq(struct platform_device *pdev,
 		       struct tx_isp_t30_irq_device *irqdev)
 {
@@ -19462,15 +18542,6 @@ int32_t ncu_core_ops_ioctl(void *subdev, uint32_t event, void *data)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000123c8 origin=fragment_seed original=ncu_link_setup */
 int32_t ncu_link_setup(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
@@ -19644,7 +18715,6 @@ out_unlock:
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000128e0 origin=model_output original=ncu_core_ops_init */
 int32_t ncu_core_ops_init(void *arg1, int32_t arg2)
 {
-	void *s2 = arg1;
 	void *s1;
 	int32_t *result;
 	int32_t state;
@@ -20042,22 +19112,9 @@ out_unlock:
 int64_t ncu_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
 {
     uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
     uint32_t local_20 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
     uint32_t *a3 = 0;
     uintptr_t gp = 0;
-    uint32_t ra = 0;
     uintptr_t s0 = 0;	/* #375: untyped MIPS register: OEM addiu v1,s0,404 is the list head (byte offset) */
     uintptr_t s1 = 0;	/* #375: untyped MIPS register: OEM addiu v1,s0,404 is the list head (byte offset) */
     uint32_t *s2 = 0;
@@ -20078,30 +19135,22 @@ int64_t ncu_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
 	if (a1 == TX_ISP_FRAME_EVENT_STREAM_ON)
 		return tx_isp_t30_ncu_stream_on((void *)a0);
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: MemoryAccess */
     v1 = *(uint8_t *)((char *)a0 + 5);
 
-    /* fragment 2: Branch */
     if (v1 == 0) { goto ncu_pad_event_handle0x70; }
 
     /* Normalize the six contiguous frame-channel events. */
     a1 -= TX_ISP_FRAME_EVENT_GET_FORMAT;
     v0 = (uintptr_t *)(a1 < 6);
 
-    /* fragment 4: Branch */
     int _bc_v0_4 = v0 == 0;
     v0 = 0;
     if (_bc_v0_4) { goto ncu_pad_event_handle0x70; }
 
-    /* fragment 5: Arithmetic */
     a1 = a1 << 2;
     s1 = a0;
 	s3 = (uintptr_t *)a2;
 
-    /* fragment 7: IndirectTailCall */
     switch (a1) {
         case 0: goto ncu_pad_event_handle_get_fmt;
         case 4: goto ncu_pad_event_handle_set_fmt;
@@ -20113,211 +19162,153 @@ int64_t ncu_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
     }
 
 ncu_pad_event_handle_get_fmt:
-    /* fragment 8: Branch */
     if (a2 != 0) { goto ncu_pad_event_handle0xa8; }
 
 ncu_pad_event_handle0x70:
-    /* fragment 9: Arithmetic */
     s2 = 0;
 
 ncu_pad_event_handle0x74:
-    /* fragment 10: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)s2;	/* OEM 12f8c: move v0,s2, the lift returned the stale v0 (#371) */
 
 ncu_pad_event_handle0x78:
-    /* fragment 11: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 12: Arithmetic */
     v0 = s2;
 
-    /* fragment 13: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)v0;
 
 ncu_pad_event_handle0xa8:
-    /* fragment 14: MemoryAccess */
     a1 = *(uint32_t *)((char *)a0 + 32);
 
-    /* fragment 15: Branch */
     v0 = (uintptr_t *)&memcpy;
     if (a1 == 0) { goto ncu_pad_event_handle0x70; }
 
-    /* fragment 16: CallSetup */
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s3, (void *)(uintptr_t)(a1 + 292), 76); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s3, (void *)(uintptr_t)(a1 + 292), 76);
 
-    /* fragment 17: Branch */
     s2 = 0;
     goto ncu_pad_event_handle0x74;
 
 ncu_pad_event_handle_set_fmt:
-    /* fragment 18: Branch */
     v0 = 0;
     if (a0 == 0) { goto ncu_pad_event_handle0xe8; }
 
-    /* fragment 19: Arithmetic */
     a0 = a0 < -4095;
 
-    /* fragment 20: Branch */
     if (a0 == 0) { goto ncu_pad_event_handle0xe8; }
 
-    /* fragment 21: MemoryAccess */
     v0 = *(uint32_t *)((char *)s1 + 0);
 
 ncu_pad_event_handle0xe8:
-    /* fragment 22: Arithmetic */
     a0 = 2;
 
-    /* fragment 23: Branch */
     s2 = 0;
     if (v1 != a0) { goto ncu_pad_event_handle0x74; }
 
-    /* fragment 24: Arithmetic */
     v1 = 842072064;
 
-    /* fragment 25: MemoryAccess */
     a0 = *(uint32_t *)((char *)s3 + 12);
     v1 = v1 + 22094;
 
-    /* fragment 26: Branch */
     int _bc_a0_26 = a0 == v1;
     v1 = 825360384;
     if (_bc_a0_26) { goto ncu_pad_event_handle0x150; }
 
-    /* fragment 27: Arithmetic */
     v1 = v1 + 22094;
 
-    /* fragment 28: Branch */
     a1 = (uint32_t *)&LC15;
     if (a0 == v1) { goto ncu_pad_event_handle0x150; }
 
-    /* fragment 29: CallSetup */
-    local_18 = *(uint8_t *)((char *)(s3) + 15);
-    local_14 = *(uint8_t *)((char *)(s3) + 14);
     local_10 = *(uint8_t *)((char *)(s3) + 13);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC15, *(uint32_t *)((char *)(v0) + 8), *(uint8_t *)((char *)(s3) + 12)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC15, *(uint32_t *)((char *)(v0) + 8), *(uint8_t *)((char *)(s3) + 12));
 
-    /* fragment 30: Branch */
     s2 = -22;
     goto ncu_pad_event_handle0x74;
 
 ncu_pad_event_handle0x150:
-    /* fragment 31: CallSetup */
     s0 = *(uint32_t *)((char *)(s1) + 32);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(v0) + 208), TX_ISP_FRAME_EVENT_SET_FORMAT, s3); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(v0) + 208), TX_ISP_FRAME_EVENT_SET_FORMAT, s3);
 
-    /* fragment 32: Branch */
     s2 = v0;
     if (v0 == 0) { goto ncu_pad_event_handle0x184; }
 
-    /* fragment 33: Arithmetic */
     v0 = -515;
 
-    /* fragment 34: Branch */
     if (s2 != v0) { goto ncu_pad_event_handle0x78; }
 
 ncu_pad_event_handle0x184:
-    /* fragment 35: MemoryAccess */
     a2 = *(uint32_t *)((char *)s3 + 4);
     v0 = *(uint32_t *)((char *)s0 + 276);
     a3 = *(uint32_t *)((char *)s3 + 8);
     a0 = v0 < a2;
 
-    /* fragment 36: Branch */
     v1 = *(uint32_t *)((char *)(s0) + 280);
     if (a0 != 0) { goto ncu_pad_event_handle0x1a8; }
 
-    /* fragment 37: Arithmetic */
     a0 = v1 < a3;
 
-    /* fragment 38: Branch */
     a1 = s3;
     if (a0 == 0) { goto ncu_pad_event_handle0x1d0; }
 
 ncu_pad_event_handle0x1a8:
-    /* fragment 39: CallSetup */
     local_10 = v0;
-    local_14 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC16); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC16);
 
-    /* fragment 40: Branch */
     s2 = -22;
     goto ncu_pad_event_handle0x74;
 
 ncu_pad_event_handle0x1d0:
-    /* fragment 41: CallSetup */
-    v0 = (uintptr_t *)memcpy((void *)(int32_t *)(s0 + 292), (void *)(uintptr_t)a1, 76); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memcpy((void *)(int32_t *)(s0 + 292), (void *)(uintptr_t)a1, 76);
 
-    /* fragment 42: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 296);
     v1 = *(uint32_t *)((char *)s0 + 300);
     v0 = (uintptr_t)v0 * v1;
 
-    /* fragment 43: Branch */
     *(uint32_t *)((char *)s0 + 368) = v0;
     goto ncu_pad_event_handle0x70;
 
 ncu_pad_event_handle_stream_on:
-    /* fragment 44: MemoryAccess */
     s0 = *(uint32_t *)((char *)a0 + 32);
     v0 = 2;
     local_20 = 0;
 
-    /* fragment 45: Branch */
     s5 = *(uint32_t *)((char *)(s0) + 208);
     if (v1 != v0) { goto ncu_pad_event_handle0x70; }
 
-    /* fragment 46: CallSetup */
     s4 = s0 + 424;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_lock)(s0 + 424); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_lock)(s0 + 424);
 
-    /* fragment 47: MemoryAccess */
     v0 = *(uint8_t *)((char *)s5 + 7);
     v1 = 3;
 
-    /* fragment 48: Branch */
     a1 = (uint32_t *)&LC17;
     if (v0 != v1) { goto ncu_pad_event_handle0x23c; }
 
-    /* fragment 49: MemoryAccess */
     v1 = *(uint8_t *)((char *)s1 + 7);
 
-    /* fragment 50: Branch */
     if (v1 == v0) { goto ncu_pad_event_handle0x268; }
 
 ncu_pad_event_handle0x23c:
-    /* fragment 51: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC17); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC17);
 
-    /* fragment 52: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s4);
 
-    /* fragment 53: Branch */
     s2 = -1;
     goto ncu_pad_event_handle0x74;
 
 ncu_pad_event_handle0x268:
-    /* fragment 54: MemoryAccess */
     v0 = *(uint32_t *)((char *)s1 + 20);
     v0 = (uintptr_t)v0 & 16;
 
-    /* fragment 55: Branch */
     a1 = (uint32_t *)&LC18;
     if (v0 == 0) { goto ncu_pad_event_handle0x2a4; }
 
-    /* fragment 56: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC18); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC18);
 
-    /* fragment 57: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s4);
 
-    /* fragment 58: Branch */
     s2 = -22;
     goto ncu_pad_event_handle0x74;
 
 ncu_pad_event_handle0x2a4:
-    /* fragment 59: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 184);
     v1 = *(uint32_t *)((char *)s0 + 296);
     writel(v1, (void __iomem *)((char *)v0 + 52));
@@ -20339,69 +19330,52 @@ ncu_pad_event_handle0x2a4:
     s3 = *(uint32_t *)((char *)s5 + 20);
     s3 = (uintptr_t)s3 & 16;
 
-    /* fragment 60: Branch */
     s2 = (uint32_t *)&tx_isp_reg_set;
     if (s3 == 0) { goto ncu_pad_event_handle0x3c4; }
 
-    /* fragment 61: MemoryAccess */
     s2 = *(uint32_t *)((char *)s0 + 400);
 
-    /* fragment 62: Branch */
     a1 = (uint32_t *)&LC19;
     if (s2 != 0) { goto ncu_pad_event_handle0x354; }
 
-    /* fragment 63: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC19); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC19);
 
 ncu_pad_event_handle0x31c:
-    /* fragment 64: MemoryAccess */
     a0 = *(uint32_t *)((char *)s0 + 420);
 
 ncu_pad_event_handle0x320:
-    /* fragment 65: Branch */
     v0 = (uintptr_t *)&private_mutex_unlock;
     if (a0 == 0) { goto ncu_pad_event_handle0x340; }
 
-    /* fragment 66: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_free_buffer)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_free_buffer)(a0);
 
-    /* fragment 67: CallSetup */
     *(uint32_t *)((char *)s0 + 420) = 0;
     v0 = (uintptr_t *)&private_mutex_unlock;
 
 ncu_pad_event_handle0x340:
-    /* fragment 68: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s4);
 
-    /* fragment 69: Branch */
     goto ncu_pad_event_handle0x78;
 
 ncu_pad_event_handle0x354:
-    /* fragment 70: CallSetup */
     s6 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_malloc_buffer)((uintptr_t)s2 * (*(uint32_t *)((char *)((uintptr_t)s0) + 316))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_malloc_buffer)((uintptr_t)s2 * (*(uint32_t *)((char *)((uintptr_t)s0) + 316)));
 
-    /* fragment 71: Branch */
     s3 = v0;
     if (v0 == 0) { goto ncu_pad_event_handle0x508; }
 
-    /* fragment 72: Arithmetic */
     a1 = TX_ISP_FRAME_EVENT_BYPASS_ISP;
     s7 = (uintptr_t)&tx_isp_send_event_to_remote;
     a1 = a1 + 5;
-    s7 = s7;
     s8 = -515;
 
 ncu_pad_event_handle0x388:
-    /* fragment 73: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 400);
     v0 = s6 < v0;
 
-    /* fragment 74: Branch */
     a2 = s6 << 4;
     if (v0 != 0) { goto ncu_pad_event_handle0x528; }
 
-    /* fragment 75: CallSetup */
     v0 = local_20;
     v1 = *(uint32_t *)((char *)s0 + 296);
     v0 = (uintptr_t)v0 | 16;
@@ -20415,114 +19389,85 @@ ncu_pad_event_handle0x388:
     s2 = (uint32_t *)&tx_isp_reg_set;
 
 ncu_pad_event_handle0x3c4:
-    /* fragment 76: CallSetup */
     local_10 = 0;
     v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 0, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    /* fragment 77: CallSetup */
     local_10 = local_20;
     v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 36, 0, 7, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    /* fragment 78: CallSetup */
     s7 = 1;
     writel((((*(uint32_t *)((char *)((uintptr_t)s0) + 300)) << 16) | (*(uint32_t *)((char *)((uintptr_t)s0) + 296))), (void __iomem *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 184)) + 44));
     local_10 = 0;
     v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 8, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    /* fragment 79: CallSetup */
     v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 4, 1, 1, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    /* fragment 80: CallSetup */
     v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 16, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    /* fragment 81: CallSetup */
     v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 12, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    /* fragment 82: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 128);
 
-    /* fragment 83: Branch */
     s6 = s0 + 128;
     if (v0 == 0) { goto ncu_pad_event_handle0x490; }
 
-    /* fragment 84: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(s6); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(s6);
 
 ncu_pad_event_handle0x490:
-    /* fragment 85: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(s5, TX_ISP_FRAME_EVENT_STREAM_ON, 0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(s5, TX_ISP_FRAME_EVENT_STREAM_ON, 0);
 
-    /* fragment 86: Branch */
     s2 = v0;
     if (v0 == 0) { goto ncu_pad_event_handle0x580; }
 
-    /* fragment 87: Arithmetic */
     v0 = -515;
 
-    /* fragment 88: Branch */
     if (s2 == v0) { goto ncu_pad_event_handle0x580; }
 
-    /* fragment 89: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 128);
 
-    /* fragment 90: Branch */
     if (v0 != 0) { goto ncu_pad_event_handle0x5fc; }
 
 ncu_pad_event_handle0x4cc:
-    /* fragment 91: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 400);
 
 ncu_pad_event_handle0x4d0:
-    /* fragment 92: Branch */
     a1 = TX_ISP_FRAME_EVENT_BYPASS_ISP;
     if (v0 == 0) { goto ncu_pad_event_handle0x31c; }
 
-    /* fragment 93: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(s5, a1 + 7, 0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(s5, a1 + 7, 0);
 
-    /* fragment 94: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_free_buffer)(s3); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_free_buffer)(s3);
 
-    /* fragment 95: Branch */
     a0 = *(uint32_t *)((char *)(s0) + 420);
     goto ncu_pad_event_handle0x320;
 
 ncu_pad_event_handle0x508:
-    /* fragment 96: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC20); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC20);
 
-    /* fragment 97: Branch */
     s2 = 0;
     goto ncu_pad_event_handle0x31c;
 
 ncu_pad_event_handle0x528:
-    /* fragment 98: CallSetup */
     *(uint32_t *)((char *)((*(uint32_t *)((char *)(s0) + 392)) + a2) + 0) = ((*(uint32_t *)((char *)(s0) + 392)) + a2);
     *(uint32_t *)((char *)((*(uint32_t *)((char *)(s0) + 392)) + a2) + 4) = ((*(uint32_t *)((char *)(s0) + 392)) + a2);
     *(uint32_t *)((char *)((*(uint32_t *)((char *)((uintptr_t)s0) + 392)) + a2) + 8) = ((s6 * (*(uint32_t *)((char *)((uintptr_t)s0) + 316))) + (uintptr_t)s3);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_send_event_to_remote)(s5); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_send_event_to_remote)(s5);
 
-    /* fragment 99: Arithmetic */
     s2 = v0;
     v0 = TX_ISP_FRAME_EVENT_BYPASS_ISP;
 
-    /* fragment 100: Branch */
     a1 = (uintptr_t)v0 | 5;
     if (s2 == 0) { goto ncu_pad_event_handle0x578; }
 
-    /* fragment 101: Branch */
     if (s2 != s8) { goto ncu_pad_event_handle0x4cc; }
 
 ncu_pad_event_handle0x578:
-    /* fragment 102: Branch */
     s6 = s6 + 1;
     goto ncu_pad_event_handle0x388;
 
 ncu_pad_event_handle0x580:
-    /* fragment 103: CallSetup */
-    v0 = (uintptr_t *)arch_local_irq_save(); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)arch_local_irq_save();
 
-    /* fragment 104: CallSetup */
     T30_GP_PREEMPT() += 1;	/* OEM gp+20 (#371) */
     *(uint8_t *)((char *)s5 + 7) = 4;
     *(uint8_t *)((char *)s1 + 7) = 4;
@@ -20533,61 +19478,43 @@ ncu_pad_event_handle0x580:
     *(uint32_t *)((char *)s0 + 372) = 4;
     *(uint32_t *)((char *)s0 + 416) = 0;
     *(uint32_t *)((char *)s0 + 456) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)private_spin_unlock_irqrestore)(s4, v0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)private_spin_unlock_irqrestore)(s4, v0);
 
-    /* fragment 105: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s4);
 
-    /* fragment 106: Branch */
     s2 = 0;
     goto ncu_pad_event_handle0x74;
 
 ncu_pad_event_handle0x5fc:
-    /* fragment 107: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(s6); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(s6);
 
-    /* fragment 108: Branch */
     v0 = *(uint32_t *)((char *)(s0) + 400);
     goto ncu_pad_event_handle0x4d0;
 
-    /* fragment 109: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 110: ConstantLoad */
     t9 = 0x1264c;
 
-    /* fragment 111: IndirectTailCall */
-    /* unmatched fragment 111 (IndirectTailCall): indirect tail call target register t9 has no known symbol */
     /* asm: 1355c:	03200008 	jr	t9 */
     /* asm: 13560:	27bd0050 	addiu	sp,sp,80 */
 
 ncu_pad_event_handle_dqueue_buffer:
-    /* fragment 112: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 20);
     v0 = (uintptr_t)v0 & 32;
 
-    /* fragment 113: Branch */
     s2 = 0;
     if (v0 != 0) { goto ncu_pad_event_handle0x74; }
 
-    /* fragment 114: CallSetup */
     s0 = *(uint32_t *)((char *)(a0) + 32);
-    v0 = (uintptr_t *)arch_local_irq_save(); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)arch_local_irq_save();
 
-    /* fragment 115: Arithmetic */
     s1 = v0;
 
-    /* fragment 116: MemoryAccess */
     T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
 
-    /* fragment 117: Branch */
     if (s3 == 0) { goto ncu_pad_event_handle0x698; }
 
-    /* fragment 118: Branch */
     v1 = s0 + 404;
     if (s0 == 0) { goto ncu_pad_event_handle0x698; }
 
-    /* fragment 119: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 408);
     *(uint32_t *)((char *)s0 + 408) = s3;
     *(uint32_t *)((char *)s3 + 0) = v1;
@@ -20595,37 +19522,28 @@ ncu_pad_event_handle_dqueue_buffer:
     *(uint32_t *)((char *)v0 + 0) = s3;
 
 ncu_pad_event_handle0x698:
-    /* fragment 120: MemoryAccess */
     v1 = *(uint32_t *)((char *)s0 + 372);
     v0 = 4;
 
-    /* fragment 121: Branch */
     int _bc_v1_121 = v1 != v0;
     v1 = 65536;
     if (_bc_v1_121) { goto ncu_pad_event_handle0x768; }
 
-    /* fragment 122: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 184);
     v0 = readl((void __iomem *)((char *)v0 + 4));
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 123: Branch */
     if (v0 == 0) { goto ncu_pad_event_handle0x768; }
 
-    /* fragment 124: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 416);
 
-    /* fragment 125: Branch */
     v1 = s0 + 404;
     if (v0 != 0) { goto ncu_pad_event_handle0x768; }
 
-    /* fragment 126: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 404);
 
-    /* fragment 127: Branch */
     if (v0 == v1) { goto ncu_pad_event_handle0x768; }
 
-    /* fragment 128: MemoryAccess */
     v1 = *(uint32_t *)((char *)v0 + 4);
     a0 = *(uint32_t *)((char *)v0 + 0);
     *(uint32_t *)((char *)a0 + 4) = v1;
@@ -20636,11 +19554,9 @@ ncu_pad_event_handle0x698:
     v1 = 2097152;
     v1 = v1 + 512;
 
-    /* fragment 129: Branch */
     *(uint32_t *)((char *)v0 + 4) = v1;
     if (v0 == 0) { goto ncu_pad_event_handle0x768; }
 
-    /* fragment 130: CallSetup */
     s2 = 1;
     writel((*(uint32_t *)((char *)(v0) + 8)), (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 184)) + 48));
     writel(((*(uint32_t *)((char *)(v0) + 8)) + (*(uint32_t *)((char *)(s0) + 368))), (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 184)) + 64));
@@ -20648,7 +19564,6 @@ ncu_pad_event_handle0x698:
     local_10 = s2;
     v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 4, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    /* fragment 131: CallSetup */
     v0 = *(uint32_t *)((char *)s0 + 440);
     a0 = *(uint32_t *)((char *)s0 + 444);
     v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
@@ -20659,86 +19574,63 @@ ncu_pad_event_handle0x698:
     *(uint32_t *)((char *)s0 + 444) = v0;
 
 ncu_pad_event_handle0x768:
-    /* fragment 132: CallSetup */
     v0 = (uintptr_t *)&arch_local_irq_restore;
-    v0 = v0;
     a0 = s1;
 
 ncu_pad_event_handle0x774:
-    /* fragment 133: CallSetup */
-    arch_local_irq_restore(a0); /* jalr target resolved by relocation */
+    arch_local_irq_restore(a0);
 
-    /* fragment 134: MemoryAccess */
     T30_GP_PREEMPT() -= 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
     v0 = T30_GP_FLAGS();
     v0 = (uintptr_t)v0 & 4;
 
-    /* fragment 135: Branch */
     s2 = 0;
     if (v0 == 0) { goto ncu_pad_event_handle0x74; }
 
-    /* fragment 136: CallSetup */
-    preempt_schedule(); /* jalr target resolved by relocation */
+    preempt_schedule();
 
-    /* fragment 137: Branch */
     goto ncu_pad_event_handle0x78;
 
 ncu_pad_event_handle_queue_buffer:
-    /* fragment 138: Branch */
     s0 = 0;
     if (a0 == 0) { goto ncu_pad_event_handle0x7e0; }
 
-    /* fragment 139: Arithmetic */
     v0 = a0 < -4095;
 
-    /* fragment 140: Branch */
     if (v0 == 0) { goto ncu_pad_event_handle0x928; }
 
-    /* fragment 141: MemoryAccess */
     s0 = *(uint32_t *)((char *)a0 + 0);
 
-    /* fragment 142: Branch */
     s1 = *(uint32_t *)((char *)(a0) + 32);
     if (s0 == 0) { goto ncu_pad_event_handle0x7e0; }
 
-    /* fragment 143: Arithmetic */
     v0 = s0 < -4095;
 
-    /* fragment 144: Branch */
     if (v0 == 0) { goto ncu_pad_event_handle0x92c; }
 
-    /* fragment 145: MemoryAccess */
     s0 = *(uint32_t *)((char *)s0 + 208);
 
 ncu_pad_event_handle0x7e0:
-    /* fragment 146: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 20);
     v0 = (uintptr_t)v0 & 32;
 
-    /* fragment 147: Branch */
     s2 = 0;
     if (v0 != 0) { goto ncu_pad_event_handle0x74; }
 
-    /* fragment 148: CallSetup */
-    v0 = (uintptr_t *)arch_local_irq_save(); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)arch_local_irq_save();
 
-    /* fragment 149: Arithmetic */
     s2 = v0;
 
-    /* fragment 150: MemoryAccess */
     T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
     a2 = *(uint32_t *)((char *)s1 + 412);
 
-    /* fragment 151: Branch */
     *(uint32_t *)((char *)s1 + 416) = 0;
     if (a2 == 0) { goto ncu_pad_event_handle0x854; }
 
-    /* fragment 152: CallSetup */
     /* OEM 0x1372c lw a2,412(s1): the held buffer goes to the remote pad as the 3rd argument
      * (the lift dropped it; ispcore's fifo handler list_add_tail()s it). Review M1, #365. */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(s0, TX_ISP_FRAME_EVENT_QUEUE_BUFFER, a2); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(s0, TX_ISP_FRAME_EVENT_QUEUE_BUFFER, a2);
 
-    /* fragment 153: MemoryAccess */
     v0 = *(uint32_t *)((char *)s1 + 448);
     a0 = *(uint32_t *)((char *)s1 + 452);
     v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
@@ -20749,31 +19641,24 @@ ncu_pad_event_handle0x7e0:
     *(uint32_t *)((char *)s1 + 452) = v0;
 
 ncu_pad_event_handle0x854:
-    /* fragment 154: MemoryAccess */
     v1 = *(uint32_t *)((char *)s1 + 372);
     v0 = 4;
 
-    /* fragment 155: Branch */
     int _bc_v1_155 = v1 != v0;
     v1 = 65536;
     if (_bc_v1_155) { goto ncu_pad_event_handle0x918; }
 
-    /* fragment 156: MemoryAccess */
     v0 = *(uint32_t *)((char *)s1 + 184);
     v0 = *(uint32_t *)((char *)v0 + 4);
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 157: Branch */
     v1 = s1 + 404;
     if (v0 == 0) { goto ncu_pad_event_handle0x918; }
 
-    /* fragment 158: MemoryAccess */
     v0 = *(uint32_t *)((char *)s1 + 404);
 
-    /* fragment 159: Branch */
     if (v0 == v1) { goto ncu_pad_event_handle0x918; }
 
-    /* fragment 160: MemoryAccess */
     v1 = *(uint32_t *)((char *)v0 + 4);
     a0 = *(uint32_t *)((char *)v0 + 0);
     *(uint32_t *)((char *)a0 + 4) = v1;
@@ -20784,11 +19669,9 @@ ncu_pad_event_handle0x854:
     v1 = 2097152;
     v1 = v1 + 512;
 
-    /* fragment 161: Branch */
     *(uint32_t *)((char *)v0 + 4) = v1;
     if (v0 == 0) { goto ncu_pad_event_handle0x918; }
 
-    /* fragment 162: CallSetup */
     s0 = 1;
     *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 184)) + 48) = (*(uint32_t *)((char *)(v0) + 8));
     *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 184)) + 64) = ((*(uint32_t *)((char *)(v0) + 8)) + (*(uint32_t *)((char *)(s1) + 368)));
@@ -20796,7 +19679,6 @@ ncu_pad_event_handle0x854:
     local_10 = s0;
     v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s1, 4, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    /* fragment 163: MemoryAccess */
     v0 = *(uint32_t *)((char *)s1 + 440);
     a0 = *(uint32_t *)((char *)s1 + 444);
     v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
@@ -20807,19 +19689,15 @@ ncu_pad_event_handle0x854:
     *(uint32_t *)((char *)s1 + 444) = v0;
 
 ncu_pad_event_handle0x918:
-    /* fragment 164: ConstantLoad */
     v0 = 0x0;
 
-    /* fragment 165: Branch */
     a0 = s2;
     goto ncu_pad_event_handle0x774;
 
 ncu_pad_event_handle0x928:
-    /* fragment 166: Arithmetic */
     s1 = 0;
 
 ncu_pad_event_handle0x92c:
-    /* fragment 167: Branch */
     s0 = 0;
     goto ncu_pad_event_handle0x7e0;
 
@@ -20944,15 +19822,6 @@ int32_t ldc_core_ops_ioctl(void *subdev, uint32_t event, void *data)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000139e8 origin=fragment_seed original=ldc_link_setup */
 int32_t ldc_link_setup(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
@@ -20970,7 +19839,6 @@ int tx_isp_ldc_show(struct seq_file *m)
 	void *ldc;
 	int *result = 0;
 	unsigned long flags;
-	void *entry;
 	void *inbuf;
 	void *outbuf;
 	uint32_t inbuf_addr;
@@ -21057,7 +19925,6 @@ int tx_isp_ldc_show(struct seq_file *m)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013c8c origin=model_output original=ldc_frame_channel_streamoff */
 int ldc_frame_channel_streamoff(void *arg1)
 {
-    int *i = 0;
 	if (*(uint8_t *)((char *)arg1 + 5) != 2)
 		return 0;
 
@@ -21131,196 +19998,132 @@ int ldc_frame_channel_streamoff(void *arg1)
 int64_t ldc_core_ops_init(uintptr_t a0, uint32_t a1)
 {
 	unsigned long irq_flags;
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
     char local_18[64];
-    uint32_t local_58 = 0;
-    uint32_t local_5c = 0;
-    uint32_t local_60 = 0;
-    uint32_t local_64 = 0;
-    uint32_t local_68 = 0;
-    uint32_t local_6c = 0;
-    uint32_t local_70 = 0;
-    uint32_t local_74 = 0;
     uint32_t a2 = 0;
     uintptr_t *a3 = 0;
-    uintptr_t gp = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uintptr_t *s1 = 0;
     uint32_t *s2 = 0;
     uint32_t *s3 = 0;
     uintptr_t s4 = 0;
     uintptr_t s5 = 0;
-    uint32_t s6 = 0;
     uint32_t t0 = 0;
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: Branch */
     if (a0 == 0) { goto ldc_core_ops_init0xb4; }
 
-    /* fragment 2: Arithmetic */
     v0 = a0 < -4095;
 
-    /* fragment 3: Branch */
     s1 = a0;
     if (v0 == 0) { goto ldc_core_ops_init0xb4; }
 
-    /* fragment 4: MemoryAccess */
     s0 = *(uint32_t *)((char *)a0 + 212);
 
-    /* fragment 5: Branch */
     v0 = s0 < -4095;
     if (s0 == 0) { goto ldc_core_ops_init0xb4; }
 
-    /* fragment 6: Branch */
     v1 = 1;
     if (v0 == 0) { goto ldc_core_ops_init0xb4; }
 
-    /* fragment 7: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 376);
 
-    /* fragment 8: Branch */
     s2 = 0;
     if (v0 == v1) { goto ldc_core_ops_init0xb8; }
 
-    /* fragment 9: Branch */
     s3 = a1;
     if (a1 == 0) { goto ldc_core_ops_init0x368; }
 
-    /* fragment 10: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_reset_tx_isp_module)(1); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_reset_tx_isp_module)(1);
 
-    /* fragment 11: Branch */
     s2 = v0;
     if (v0 == 0) { goto ldc_core_ops_init0xe4; }
 
-    /* fragment 12: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC12, *(uint32_t *)((char *)(s1) + 8)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC12, *(uint32_t *)((char *)(s1) + 8));
 
-    /* fragment 13: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC13), (uintptr_t)(0 + 2352), (uintptr_t)(621), (uintptr_t)(s3)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC13), (uintptr_t)(0 + 2352), (uintptr_t)(621), (uintptr_t)(s3));
 
 ldc_core_ops_init0xb4:
-    /* fragment 14: Arithmetic */
     s2 = -22;
 
 ldc_core_ops_init0xb8:
-    /* fragment 15: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)(int32_t)(uintptr_t)s2;
 
 ldc_core_ops_init0xbc:
-    /* fragment 16: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 17: Arithmetic */
     v0 = s2;
 
-    /* fragment 18: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)v0;
 
 ldc_core_ops_init0xe4:
-    /* fragment 19: Arithmetic */
     s4 = (uintptr_t)&ldc_user_params;
 
-    /* fragment 20: MemoryAccess */
     v0 = *(uint32_t *)((char *)((char *)&ldc_user_params));
 
-    /* fragment 21: Branch */
     int _bc_v0_21 = v0 != 0;
     v0 = (uintptr_t *)&memset;
     if (_bc_v0_21) { goto ldc_core_ops_init0x1cc; }
 
-    /* fragment 22: CallSetup */
     s1 = *(uint32_t *)((char *)(s0) + 272);
-    v0 = (uintptr_t *)memset((void *)(int32_t *)&local_18, 0, 64); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memset((void *)(int32_t *)&local_18, 0, 64);
 
-    /* fragment 23: CallSetup */
-    v0 = (uintptr_t *)snprintf((const char *)(int32_t *)&local_18, 64, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC14); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)snprintf((const char *)(int32_t *)&local_18, 64, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC14); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }));
 
-    /* fragment 24: CallSetup */
-    v0 = (uintptr_t *)filp_open((const char *)(int32_t *)&local_18, 0, 0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)filp_open((const char *)(int32_t *)&local_18, 0, 0);
 
-    /* fragment 25: Arithmetic */
     s5 = v0;
     v0 = v0 < -4095;
 
-    /* fragment 26: Branch */
     if (v0 == 0) { goto ldc_core_ops_init0x1cc; }
 
-    /* fragment 27: MemoryAccess */
     v0 = *(uint32_t *)((char *)s5 + 12);
-    s6 = 0;
     v0 = *(uint32_t *)((char *)v0 + 40);
     s1 = *(uint32_t *)((char *)v0 + 48);
     s3 = *(uint32_t *)((char *)v0 + 52);
     (void)0;
     a1 = *(uint32_t *)((char *)s0 + 508);
 
-    /* fragment 28: Branch */
     v0 = (uintptr_t *)&__kmalloc;
     if (a1 != 0) { goto ldc_core_ops_init0x230; }
 
-    /* fragment 29: CallSetup */
-    v0 = (uintptr_t *)__kmalloc(s1, 208); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)__kmalloc(s1, 208);
 
-    /* fragment 30: Arithmetic */
     a1 = v0;
 
-    /* fragment 31: Branch */
     int _bc_v0_31 = v0 != 0;
     *(uint32_t *)((char *)s0 + 508) = v0;
     if (_bc_v0_31) { goto ldc_core_ops_init0x230; }
 
-    /* fragment 32: CallSetup */
     s1 = (uintptr_t)s1 >> 10;
     s1 = ((uintptr_t)s3 << 22) + (uintptr_t)s1;
     s3 = (uintptr_t)s3 >> 10;
-    local_10 = s1;
-    local_14 = s3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC15), (uintptr_t)(0 + 2332), (uintptr_t)(569)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC15), (uintptr_t)(0 + 2332), (uintptr_t)(569));
 
 ldc_core_ops_init0x1cc:
-    /* fragment 33: CallSetup */
 
 ldc_core_ops_init0x1d0:
-    /* fragment 34: CallSetup */
     spin_lock_irqsave((spinlock_t *)((char *)s0 + 476), irq_flags);
 
-    /* fragment 35: MemoryAccess */
     a2 = *(uint32_t *)((char *)s0 + 376);
     v1 = (uintptr_t)&private_spin_unlock_irqrestore;
     v0 = 2;
     a0 = (uintptr_t)((char *)s0 + 476);	/* #375: byte offset (OEM addiu a0,s0,476) */
 
-    /* fragment 36: Branch */
     v1 = (uintptr_t)&private_spin_unlock_irqrestore;
     if (a2 == v0) { goto ldc_core_ops_init0x354; }
 
-    /* fragment 37: CallSetup */
     s2 = -1;
     private_spin_unlock_irqrestore((spinlock_t *)a0, irq_flags);
 
-    /* fragment 38: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC18, *(uint32_t *)((char *)(s0) + 376)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC18, *(uint32_t *)((char *)(s0) + 376));
 
-    /* fragment 39: Branch */
     goto ldc_core_ops_init0xbc;
 
 ldc_core_ops_init0x230:
-    /* fragment 40: CallSetup */
-    v0 = (uintptr_t *)vfs_read((void *)(uintptr_t)s5, (const char *)(uintptr_t)a1, s1, (void *)(uintptr_t)(s5 + 40)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)vfs_read((void *)(uintptr_t)s5, (const char *)(uintptr_t)a1, s1, (void *)(uintptr_t)(s5 + 40));
 
-    /* fragment 41: CallSetup */
-    v0 = (uintptr_t *)filp_close((void *)(int32_t *)s5, (void *)(uintptr_t)0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)filp_close((void *)(int32_t *)s5, (void *)(uintptr_t)0);
 
-    /* fragment 42: MemoryAccess */
     (void)0;
     a1 = *(uint32_t *)((char *)s0 + 508);
     v0 = (uintptr_t *)((uintptr_t)s1 - 24);	/* #375: integer arithmetic (OEM addiu v0,s1,-24) */
@@ -21328,33 +20131,26 @@ ldc_core_ops_init0x230:
     a2 = *(uint32_t *)((char *)a1 + 16);
     s3 = (uint32_t *)((uintptr_t)s3 - 1);	/* #375: counter, not a pointer step */
 
-    /* fragment 43: Branch */
     s1 = (uintptr_t)s1 + (uintptr_t)s3;
     if (a2 != v0) { goto ldc_core_ops_init0x284; }
 
-    /* fragment 44: Branch */
     v1 = a2 >> 2;
     if (s1 == 0) { goto ldc_core_ops_init0x2b0; }
 
 ldc_core_ops_init0x284:
-    /* fragment 45: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC16); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC16); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
 
 ldc_core_ops_init0x298:
-    /* fragment 46: CallSetup */
-    kfree((void *)(uintptr_t)(*(uint32_t *)((char *)(s0) + 508))); /* jalr target resolved by relocation */
+    kfree((void *)(uintptr_t)(*(uint32_t *)((char *)(s0) + 508)));
 
-    /* fragment 47: Branch */
     *(uint32_t *)((char *)s0 + 508) = 0;
     goto ldc_core_ops_init0x1cc;
 
 ldc_core_ops_init0x2b0:
-    /* fragment 48: Arithmetic */
     v0 = a1 + 24;
     v1 = v1 << 2;
     t0 = 0;
 
-    /* fragment 49: MemoryAccess */
     *(uint32_t *)((char *)((char *)&ldc_user_params)) = v0;
     a3 = a1;
     v1 = v1 + a1;
@@ -21362,25 +20158,19 @@ ldc_core_ops_init0x2b0:
     t0 = (uint32_t)(uintptr_t)ldc_crc_tab;	/* #418: OEM .rodata+2372 (the lift kept the raw offset 2372 = a wild read) */
 
 ldc_core_ops_init0x2d0:
-    /* fragment 50: Branch */
     if (v1 != a3) { goto ldc_core_ops_init0x300; }
 
-    /* fragment 51: MemoryAccess */
     v1 = *(uint32_t *)((char *)a1 + 20);
 
-    /* fragment 52: Branch */
     a0 = (uintptr_t)&tx_isp_platform_device;
     if (v1 == v0) { goto ldc_core_ops_init0x324; }
 
-    /* fragment 53: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC17); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC17); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
 
-    /* fragment 54: Branch */
     *(uint32_t *)((char *)s4 + 0) = 0;
     goto ldc_core_ops_init0x298;
 
 ldc_core_ops_init0x300:
-    /* fragment 55: MemoryAccess */
     a0 = *(uint32_t *)((char *)a3 + 24);
     a3 = (uintptr_t *)((char *)a3 + 4);	/* #375: OEM addiu a3,a3,4 (byte step) */
     v0 = (uintptr_t)v0 ^ a0;
@@ -21389,51 +20179,40 @@ ldc_core_ops_init0x300:
     a0 = a0 + t0;
     a0 = *(uint32_t *)((char *)a0 + 0);
 
-    /* fragment 56: Branch */
     v0 = (uintptr_t)v0 ^ a0;
     goto ldc_core_ops_init0x2d0;
 
 ldc_core_ops_init0x324:
-    /* fragment 57: CallSetup */
     /* #418: OEM 0x14230..0x14254 stores (size-24)/1104 to ldc_params_nums (.data+0xb434) and copies the 16 header bytes to
      * ldc_params_version (.data+0xce18); the lift wrote -19404 bytes before tx_isp_platform_device and over the device itself. */
     ldc_params_nums = a2 / 1104;
-    v0 = (uintptr_t *)memcpy((void *)ldc_params_version, (void *)(uintptr_t)a1, 16); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memcpy((void *)ldc_params_version, (void *)(uintptr_t)a1, 16);
 
-    /* fragment 58: Branch */
     v0 = (uintptr_t *)&arch_local_irq_save;
     goto ldc_core_ops_init0x1d0;
 
 ldc_core_ops_init0x354:
-    /* fragment 59: CallSetup */
     *(uint32_t *)((char *)s0 + 376) = 3;
     private_spin_unlock_irqrestore((spinlock_t *)a0, irq_flags);
 
-    /* fragment 60: Branch */
     goto ldc_core_ops_init0xbc;
 
 ldc_core_ops_init0x368:
-    /* fragment 61: Arithmetic */
     v1 = 4;
 
-    /* fragment 62: Branch */
     int _bc_v0_62 = v0 != v1;
     v0 = 65536;
     if (_bc_v0_62) { goto ldc_core_ops_init0x380; }
 
-    /* fragment 63: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ldc_frame_channel_streamoff)(*(uint32_t *)((char *)(a0) + 204)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ldc_frame_channel_streamoff)(*(uint32_t *)((char *)(a0) + 204));
 
 ldc_core_ops_init0x380:
-    /* fragment 64: CallSetup */
     spin_lock_irqsave((spinlock_t *)((char *)s0 + 476), irq_flags);
 
-    /* fragment 65: CallSetup */
     *(uint32_t *)((char *)s0 + 376) = 2;
     private_spin_unlock_irqrestore((spinlock_t *)((char *)s0 + 476),
 					   irq_flags);
 
-    /* fragment 66: Branch */
     s2 = 0;
     goto ldc_core_ops_init0xb8;
 
@@ -21690,46 +20469,27 @@ int32_t *ldc_restart_module(void *arg1)
 int32_t ldc_core_interrupt_service_routine(uintptr_t a0)
 {
     uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t *a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uintptr_t *s1 = 0;
     uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
     uint32_t s4 = 0;
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: MemoryAccess */
     s0 = *(uint32_t *)((char *)a0 + 212);
     v0 = *(uint32_t *)((char *)s0 + 184);
     s2 = readl((void __iomem *)((char *)v0 + 4));
     v0 = (uintptr_t)s2 & 1;
 
-    /* fragment 2: Branch */
     s1 = a0;
     if (v0 == 0) { goto ldc_core_interrupt_service_routine0x88; }
 
-    /* fragment 3: CallSetup */
     s4 = TX_ISP_FRAME_EVENT_BYPASS_ISP;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(a0) + 204), TX_ISP_FRAME_EVENT_BUFFER_DONE, *(uint32_t *)((char *)(s0) + 472)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(a0) + 204), TX_ISP_FRAME_EVENT_BUFFER_DONE, *(uint32_t *)((char *)(s0) + 472));
 
-    /* fragment 4: CallSetup */
     *(uint32_t *)((char *)s0 + 472) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(s1) + 208), s4 + 5, *(uint32_t *)((char *)(s0) + 460)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(s1) + 208), s4 + 5, *(uint32_t *)((char *)(s0) + 460));
 
-    /* fragment 5: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 496);
     a0 = *(uint32_t *)((char *)s0 + 500);
     /* OEM 0x14970 addiu/sltu/addu: done cnt (u64) + 1 in bytes; on the typed v0 the lift added 4
@@ -21743,44 +20503,29 @@ int32_t ldc_core_interrupt_service_routine(uintptr_t a0)
     *(uint32_t *)((char *)s0 + 500) = v0;
 
 ldc_core_interrupt_service_routine0x88:
-    /* fragment 6: MemoryAccess */
     v1 = *(uint32_t *)((char *)s0 + 376);
     v0 = 4;
 
-    /* fragment 7: Branch */
     s2 = (uintptr_t)s2 & 6;
     if (v1 != v0) { goto ldc_core_interrupt_service_routine0xbc; }
 
-    /* fragment 8: Arithmetic */
     v0 = 2;
 
-    /* fragment 9: Branch */
     if (s2 == v0) { goto ldc_core_interrupt_service_routine0xbc; }
 
-    /* fragment 10: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 392);
 
-    /* fragment 11: Branch */
     int _bc_v0_11 = v0 != 0;
     v0 = 65536;
     if (_bc_v0_11) { goto ldc_core_interrupt_service_routine0xbc; }
 
-    /* fragment 12: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)ldc_restart_module)(s0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)ldc_restart_module)(s0);
 
 ldc_core_interrupt_service_routine0xbc:
-    /* fragment 13: CallSetup */
     local_10 = 1;
     v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 4, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    /* fragment 14: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 15: Arithmetic */
     v0 = 1;
-
-    /* fragment 16: Epilogue */
-    /* function epilogue: restore registers and return */
 
     /* #365: the OEM returns v0 = 1 (IRQ_HANDLED) */
     return 1;
@@ -21790,7 +20535,6 @@ ldc_core_interrupt_service_routine0xbc:
 int32_t ldc_pad_event_handle(int32_t *arg1, int32_t arg2, int32_t *arg3)
 {
     int *i = 0;
-    int32_t ret = 0;
     uint8_t type = *(uint8_t *)((char *)arg1 + 5);
 
     if (type == 0 || (uint32_t)(arg2 - TX_ISP_FRAME_EVENT_GET_FORMAT) >= 7)
@@ -22116,15 +20860,6 @@ int32_t mscaler_core_ops_ioctl(void *subdev, unsigned int event, void *data)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000015788 origin=fragment_seed original=mscaler_link_setup */
 int32_t mscaler_link_setup(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
@@ -22595,20 +21330,11 @@ int32_t mscaler_frame_channel_streamoff_isra_0(uintptr_t a0) __asm__("mscaler_fr
 int32_t mscaler_frame_channel_streamoff_isra_0(uintptr_t a0)
 {
     uint32_t *local_10 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
     uint32_t local_38 = 0;
-    uint32_t local_3c = 0;
     uint32_t *a1 = 0;
     uintptr_t a2 = 0;
     uintptr_t *a3 = 0;
     uintptr_t gp = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uint32_t *s1 = 0;
     uintptr_t *s2 = 0;
@@ -22622,146 +21348,100 @@ int32_t mscaler_frame_channel_streamoff_isra_0(uintptr_t a0)
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: Arithmetic */
     v0 = 4;
 
-    /* fragment 2: StackAccess */
-    local_3c = ra;
     local_38 = s7;
-    local_34 = s6;
-    local_30 = s5;
-    local_2c = s4;
-    local_28 = s3;
-    local_24 = s2;
-    local_20 = s1;
-    local_1c = s0;
     s7 = *(uint8_t *)((char *)a0 + 7);
 
-    /* fragment 3: Branch */
     s5 = (uintptr_t)&arch_local_irq_save;
     if (s7 != v0) { goto mscaler_frame_channel_streamoff_isra_00x27c; }
 
-    /* fragment 4: CallSetup */
     s0 = *(uint32_t *)((char *)(a0) + 32);
     s2 = *(uint32_t *)((char *)(s0) + 100);
     s3 = a0;
-    v0 = (uintptr_t *)arch_local_irq_save(); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)arch_local_irq_save();
 
-    /* fragment 5: Arithmetic */
     s4 = v0;
 
-    /* fragment 6: MemoryAccess */
     T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
     v0 = *(uint32_t *)((char *)s0 + 80);
     s1 = (uintptr_t *)&arch_local_irq_restore;
 
-    /* fragment 7: Branch */
     s1 = (uintptr_t *)&arch_local_irq_restore;
     if (v0 == s7) { goto mscaler_frame_channel_streamoff_isra_00xc0; }
 
-    /* fragment 8: CallSetup */
-    arch_local_irq_restore(s4); /* jalr target resolved by relocation */
+    arch_local_irq_restore(s4);
 
-    /* fragment 9: MemoryAccess */
     T30_GP_PREEMPT() -= 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
     v0 = T30_GP_FLAGS();
     v0 = (uintptr_t)v0 & 4;
 
-    /* fragment 10: Branch */
     s7 = local_38;
     if (v0 == 0) { goto mscaler_frame_channel_streamoff_isra_00x27c; }
 
-    /* fragment 11: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 12: ConstantLoad */
     t9 = 0x0;
 
-    /* fragment 13: IndirectTailCall */
     return ((int32_t (*)())preempt_schedule)();
 
 mscaler_frame_channel_streamoff_isra_00xc0:
-    /* fragment 14: CallSetup */
     local_10 = 0;
     v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s2, 4, *(uint32_t *)((char *)(s0) + 76), *(uint32_t *)((char *)(s0) + 76), (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    /* fragment 15: CallSetup */
     *(uint32_t *)((char *)s0 + 80) = 3;
-    arch_local_irq_restore(s4); /* jalr target resolved by relocation */
+    arch_local_irq_restore(s4);
 
-    /* fragment 16: MemoryAccess */
     T30_GP_PREEMPT() -= 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
     v0 = T30_GP_FLAGS();
     v0 = (uintptr_t)v0 & 4;
 
-    /* fragment 17: Branch */
     s6 = (uintptr_t)&msleep;
     if (v0 == 0) { goto mscaler_frame_channel_streamoff_isra_00x11c; }
 
-    /* fragment 18: CallSetup */
-    preempt_schedule(); /* jalr target resolved by relocation */
+    preempt_schedule();
 
 mscaler_frame_channel_streamoff_isra_00x11c:
-    /* fragment 19: Arithmetic */
     s4 = 201;
     s7 = 1;
-    s6 = s6;
 
-    /* fragment 20: MemoryAccess */
     v0 = *(uint32_t *)((char *)s2 + 184);
 
 mscaler_frame_channel_streamoff_isra_00x12c:
-    /* fragment 21: MemoryAccess */
     v1 = readl((void __iomem *)((char *)v0 + 8));
     v0 = *(uint32_t *)((char *)s0 + 76);
     v0 = s7 << (uintptr_t)v0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 22: Branch */
     if (v0 == 0) { goto mscaler_frame_channel_streamoff_isra_00x150; }
 
-    /* fragment 23: Arithmetic */
     s4 = s4 - 1;
 
-    /* fragment 24: Branch */
     if (s4 != 0) { goto mscaler_frame_channel_streamoff_isra_00x250; }
 
 mscaler_frame_channel_streamoff_isra_00x150:
-    /* fragment 25: CallSetup */
-    v0 = (uintptr_t *)arch_local_irq_save(); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)arch_local_irq_save();
 
-    /* fragment 26: Arithmetic */
     a0 = v0;
 
-    /* fragment 27: MemoryAccess */
     T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
     v0 = 877789184;
     v1 = *(uint32_t *)((char *)s0 + 12);
     v0 = (uintptr_t *)(uintptr_t)0x34524742;	/* OEM 168ec: lui 0x3452 + 18242 (the typed v0 scaled it, #371) */
 
-    /* fragment 28: Branch */
     int _bc_v1_28 = v1 == v0;
     v0 = 1346502656;
     if (_bc_v1_28) { goto mscaler_frame_channel_streamoff_isra_00x188; }
 
-    /* fragment 29: Arithmetic */
     v0 = (uintptr_t *)(uintptr_t)0x50424752;	/* OEM 168f8 */
 
-    /* fragment 30: Branch */
     int _bc_v1_30 = v1 != v0;
     v0 = 3;
     if (_bc_v1_30) { goto mscaler_frame_channel_streamoff_isra_00x190; }
 
 mscaler_frame_channel_streamoff_isra_00x188:
-    /* fragment 31: MemoryAccess */
     *(uint32_t *)((char *)s2 + 320) = 0;
     v0 = 3;
 
 mscaler_frame_channel_streamoff_isra_00x190:
-    /* fragment 32: MemoryAccess */
     *(uint8_t *)((char *)s3 + 7) = v0;
     /* OEM 16910..16920: LIST_POISON1/2 = 0x00100100 / 0x00200200; on the typed
      * pointers v0/a1 the lift's "+ 256" / "+ 512" scaled to 0x100400 / 0x200800 (#371) */
@@ -22770,73 +21450,52 @@ mscaler_frame_channel_streamoff_isra_00x190:
     t0 = (uintptr_t)s0 + 124;	/* OEM 16918 addiu t0,s0,124: byte offset of the list head (#371) */
 
 mscaler_frame_channel_streamoff_isra_00x1a8:
-    /* fragment 33: MemoryAccess */
     v1 = *(uint32_t *)((char *)s0 + 124);
 
-    /* fragment 34: Branch */
     if (t0 != v1) { goto mscaler_frame_channel_streamoff_isra_00x260; }
 
-    /* fragment 35: CallSetup */
     writel(1, (void __iomem *)((char *)((*(uint32_t *)((char *)((uintptr_t)s2) + 184)) + ((*(uint32_t *)((char *)((uintptr_t)s0) + 76)) << 8)) + 412));
     writel(1, (void __iomem *)((char *)((*(uint32_t *)((char *)((uintptr_t)s2) + 184)) + ((*(uint32_t *)((char *)((uintptr_t)s0) + 76)) << 8)) + 416));
-    arch_local_irq_restore(a0); /* jalr target resolved by relocation */
+    arch_local_irq_restore(a0);
 
-    /* fragment 36: MemoryAccess */
     T30_GP_PREEMPT() -= 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
     v0 = T30_GP_FLAGS();
     v0 = (uintptr_t)v0 & 4;
 
-    /* fragment 37: Branch */
     if (v0 == 0) { goto mscaler_frame_channel_streamoff_isra_00x214; }
 
-    /* fragment 38: CallSetup */
-    preempt_schedule(); /* jalr target resolved by relocation */
+    preempt_schedule();
 
     /* fragment 39: OEM 16984..16990 falls through into the memset tail call
      * after preempt_schedule; the lift returned here and skipped it (#371) */
 
 mscaler_frame_channel_streamoff_isra_00x214:
-    /* fragment 40: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 41: Arithmetic */
     a0 = s0;
     t9 = (uintptr_t)&memset;
 
-    /* fragment 42: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 43: Arithmetic */
     a2 = 76;
     a1 = 0;
-    t9 = t9;
 
-    /* fragment 44: IndirectTailCall */
     return memset((void *)(uintptr_t)a0, a1, a2);
 
 mscaler_frame_channel_streamoff_isra_00x250:
-    /* fragment 45: CallSetup */
-    msleep(2); /* jalr target resolved by relocation */
+    msleep(2);
 
-    /* fragment 46: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 184);
     goto mscaler_frame_channel_streamoff_isra_00x12c;
 
 mscaler_frame_channel_streamoff_isra_00x260:
-    /* fragment 47: MemoryAccess */
     a2 = *(uint32_t *)((char *)v1 + 4);
     a3 = *(uint32_t *)((char *)v1 + 0);
     *(uint32_t *)((char *)a3 + 4) = a2;
     *(uint32_t *)((char *)a2 + 0) = a3;
     *(uint32_t *)((char *)v1 + 0) = v0;
 
-    /* fragment 48: Branch */
     *(uint32_t *)((char *)v1 + 4) = a1;
     goto mscaler_frame_channel_streamoff_isra_00x1a8;
 
 mscaler_frame_channel_streamoff_isra_00x27c:
-    /* fragment 49: Epilogue */
-    /* function epilogue: restore registers and return */
 
     return 0;
 }
@@ -23747,25 +22406,10 @@ static long frame_channel_unlocked_ioctl_raw(struct file *a0_file,
     uint32_t local_44 = 0;
     uint32_t local_48 = 0;
     uint32_t local_5c = 0;
-    uint32_t local_60 = 0;
-    uint32_t local_64 = 0;
     uint32_t local_68 = 0;
-    uint32_t local_6c = 0;
     uint32_t local_70 = 0;
-    uint32_t local_78 = 0;
-    uint32_t local_7c = 0;
-    uint32_t local_80 = 0;
-    uint32_t local_84 = 0;
-    uint32_t local_88 = 0;
-    uint32_t local_8c = 0;
-    uint32_t local_90 = 0;
-    uint32_t local_94 = 0;
-    uint32_t local_98 = 0;
-    uint32_t local_9c = 0;
     uint32_t *a3 = 0;
-    uint32_t at = 0;
     uintptr_t gp = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uintptr_t *s1 = 0;
     uint32_t *s2 = 0;
@@ -23778,242 +22422,164 @@ static long frame_channel_unlocked_ioctl_raw(struct file *a0_file,
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: Arithmetic */
     v0 = 2147745792;
 
-    /* fragment 2: StackAccess */
-    local_7c = s1;
-    local_9c = ra;
-    local_98 = s8;
-    local_94 = s7;
-    local_90 = s6;
-    local_8c = s5;
-    local_88 = s4;
-    local_84 = s3;
-    local_80 = s2;
-    local_78 = s0;
     s8 = *(uint32_t *)((char *)a0 + 112);
     s1 = a2;
 
-    /* fragment 3: Branch */
     a0 = (uintptr_t)v0 + 22213;	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
     if (s8 == 0) { goto frame_channel_unlocked_ioctl0x4c; }
 
-    /* fragment 4: Arithmetic */
     a2 = s8 < -4095;
 
-    /* fragment 5: Branch */
     if (a2 != 0) { goto frame_channel_unlocked_ioctl0xcd0; }
 
 frame_channel_unlocked_ioctl0x4c:
-    /* fragment 6: Branch */
     v0 = 2147745792;
     if (a1 == a0) { goto frame_channel_unlocked_ioctl0x650; }
 
-    /* fragment 7: Arithmetic */
     v1 = (uintptr_t)v0 + 22214;	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
     v1 = a1 < v1;
 
-    /* fragment 8: Branch */
     int _bc_v1_8 = v1 == 0;
     v1 = (uintptr_t)v0 + 22034;	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
     if (_bc_v1_8) { goto frame_channel_unlocked_ioctl0xc84; }
 
-    /* fragment 9: Branch */
     v0 = (uintptr_t *)((uintptr_t)v0 + 22035);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
     if (a1 == v1) { goto frame_channel_unlocked_ioctl0x650; }
 
-    /* fragment 10: Arithmetic */
     v1 = a1 < v0;
 
-    /* fragment 11: Branch */
     if (v1 == 0) { goto frame_channel_unlocked_ioctl0xcac; }
 
-    /* fragment 12: ConstantLoad */
     v0 = 0x400456bf;
 
-    /* fragment 13: Branch */
     int _bc_a1_13 = a1 == v0;
     v0 = 1078722560;
     if (_bc_a1_13) { goto frame_channel_unlocked_ioctl0xbfc; }
 
-    /* fragment 14: Arithmetic */
     v0 = (uintptr_t *)((uintptr_t)v0 + 22212);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
 
-    /* fragment 15: Branch */
     s0 = -22;
     if (a1 == v0) { goto frame_channel_unlocked_ioctl0x14c; }
 
 frame_channel_unlocked_ioctl0x94:
-    /* fragment 16: Branch */
     s0 = -515;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0x9c:
-    /* fragment 17: Arithmetic */
     v0 = 1;
 
-    /* fragment 18: Branch */
     a1 = (uint32_t *)&LC38;
     if (a0 == v0) { goto frame_channel_unlocked_ioctl0xc4; }
 
-    /* fragment 19: CallSetup */
-    a1 = a1;
-
 frame_channel_unlocked_ioctl0xac:
-    /* fragment 20: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */
 
-    /* fragment 21: Branch */
     s0 = -22;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0xc4:
-    /* fragment 22: StackAccess */
     v0 = local_20;
 
-    /* fragment 23: Branch */
     a0 = 4;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xf4; }
 
-    /* fragment 24: Arithmetic */
     v0 = 4;
 
-    /* fragment 25: StackAccess */
     local_20 = v0;
 
 frame_channel_unlocked_ioctl0xd8:
-    /* fragment 26: StackAccess */
     a0 = local_2c;
     v0 = 8;
 
-    /* fragment 27: Branch */
     a1 = TX_ISP_FRAME_EVENT_BYPASS_ISP;
     if (a0 == v0) { goto frame_channel_unlocked_ioctl0x104; }
 
-    /* fragment 28: Arithmetic */
     a1 = (uint32_t *)&LC40;
 
-    /* fragment 29: Branch */
     a1 = (uint32_t *)&LC40;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0xf4:
-    /* fragment 30: Branch */
     a1 = (uint32_t *)&LC39;
     if (v0 == a0) { goto frame_channel_unlocked_ioctl0xd8; }
 
-    /* fragment 31: Branch */
     a1 = (uint32_t *)&LC39;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0x104:
-    /* fragment 32: CallSetup */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), a1 + 2, &local_10); /* jalr target resolved by relocation */
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), a1 + 2, &local_10);
 
-    /* fragment 33: Branch */
     s0 = v0;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x180; }
 
-    /* fragment 34: Arithmetic */
     v0 = -515;
 
-    /* fragment 35: Branch */
     a1 = (uint32_t *)&LC41;
     if (s0 == v0) { goto frame_channel_unlocked_ioctl0x180; }
 
-    /* fragment 36: CallSetup */
     a2 = *(uint32_t *)((char *)s8 + 660);
-    a1 = a1;
 
 frame_channel_unlocked_ioctl0x138:
-    /* fragment 37: CallSetup */
     v0 = (uintptr_t *)&isp_printf;
     a0 = 2;
-    v0 = v0;
 
 frame_channel_unlocked_ioctl0x144:
-    /* fragment 38: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(a0, (uintptr_t)a1, (uintptr_t)a2);	/* #369 fmt a1, arg a2 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(a0, (uintptr_t)a1, (uintptr_t)a2);	/* #369 fmt a1, arg a2 */
 
 frame_channel_unlocked_ioctl0x14c:
-    /* fragment 39: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)s0;	/* OEM 18640: move v0,s0, the lift returned the stale v0 (#371) */
 
 frame_channel_unlocked_ioctl0x150:
-    /* fragment 40: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 41: Arithmetic */
     v0 = s0;
 
-    /* fragment 42: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)v0;
 
 frame_channel_unlocked_ioctl0x180:
-    /* fragment 43: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s2 = (uintptr_t)s2 & (uintptr_t)v0;
 
-    /* fragment 44: Branch */
     a2 = 0;
     if (s2 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
 
-    /* fragment 45: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2);
 
-    /* fragment 46: CallSetup */
     a0 = s1;
 
 frame_channel_unlocked_ioctl0x1a0:
-    /* fragment 47: CallSetup */
     a2 = __copy_to_user((void __user *)(uintptr_t)a0, &local_10, 76);	/* OEM inlined access_ok + __copy_user: a2 = bytes not copied (#381) */
 
-    /* fragment 48: Branch */
     s0 = (uintptr_t *)(uintptr_t)a2;	/* OEM 186b0 move s0,a2 */
     if (a2 == 0) { goto frame_channel_unlocked_ioctl0x258; }
 
 frame_channel_unlocked_ioctl0x1c0:
-    /* fragment 49: Arithmetic */
     a1 = (uint32_t *)&LC42;
 
 frame_channel_unlocked_ioctl0x1c4:
-    /* fragment 50: Branch */
     a1 = (uint32_t *)&LC42;
     goto frame_channel_unlocked_ioctl0xeb0;
 
 frame_channel_unlocked_ioctl0x1cc:
-    /* fragment 51: CallSetup */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), TX_ISP_FRAME_EVENT_GET_FORMAT, &local_10); /* jalr target resolved by relocation */
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), TX_ISP_FRAME_EVENT_GET_FORMAT, &local_10);
 
-    /* fragment 52: Branch */
     s0 = v0;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x208; }
 
-    /* fragment 53: Arithmetic */
     v0 = -515;
 
-    /* fragment 54: Branch */
     a1 = (uint32_t *)&LC43;
     if (s0 == v0) { goto frame_channel_unlocked_ioctl0x208; }
 
-    /* fragment 55: MemoryAccess */
     a2 = *(uint32_t *)((char *)s8 + 660);
 
-    /* fragment 56: Branch */
     a1 = (uint32_t *)&LC43;
     goto frame_channel_unlocked_ioctl0x138;
 
 frame_channel_unlocked_ioctl0x208:
-    /* fragment 57: Arithmetic */
     v0 = 8;
 
-    /* fragment 58: StackAccess */
     local_2c = v0;
     v0 = 4;
     local_20 = v0;
@@ -24024,167 +22590,122 @@ frame_channel_unlocked_ioctl0x208:
     v0 = (uintptr_t)v0 | (uintptr_t)s1;
     v0 = (uintptr_t)v0 & a0;
 
-    /* fragment 59: Branch */
     a0 = (uintptr_t)&LC36;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
 
-    /* fragment 60: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
 
-    /* fragment 61: Branch */
     a0 = s1;
     goto frame_channel_unlocked_ioctl0x1a0;
 
 frame_channel_unlocked_ioctl0x258:
-    /* fragment 62: CallSetup */
-    v0 = (uintptr_t *)memcpy((void *)(int32_t *)(s8 + 564), (void *)(uintptr_t)&local_10, 76); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memcpy((void *)(int32_t *)(s8 + 564), (void *)(uintptr_t)&local_10, 76);
 
-    /* fragment 63: Branch */
     goto frame_channel_unlocked_ioctl0x150;
 
 frame_channel_unlocked_ioctl0x278:
-    /* fragment 64: Arithmetic */
     v0 = s1 - 1;
     v0 = v0 < -4096;
 
-    /* fragment 65: Branch */
     s4 = s1 + 20;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0x294; }
 
 frame_channel_unlocked_ioctl0x288:
-    /* fragment 66: Arithmetic */
     a1 = (uint32_t *)&LC44;
 
-    /* fragment 67: Branch */
     a1 = (uint32_t *)&LC44;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0x294:
-    /* fragment 68: MemoryAccess */
     s2 = T30_GP_ADDR_LIMIT();	/* OEM lw s2,24(gp): addr_limit (#371) */
     s4 = s4 | (uintptr_t)s1;
     s2 = s4 & (uintptr_t)s2;
 
-    /* fragment 69: Branch */
     s7 = (uintptr_t)&LC36;
     if (s2 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 70: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
 
-    /* fragment 71: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 20); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 20);
 
-    /* fragment 72: Branch */
     s0 = v0;	/* OEM 187d4 move s0,a2 = bytes not copied; the lift took the ioctl arg a2, so REQBUFS(0) etc. returned the user pointer (#381) */
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 73: MemoryAccess */
     v0 = *(uint8_t *)((char *)s8 + 560);
     v0 = (uintptr_t)v0 & 1;
 
-    /* fragment 74: Branch */
     a1 = (uint32_t *)&LC45;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x310; }
 
-    /* fragment 75: CallSetup */
-    a1 = a1;
-
 frame_channel_unlocked_ioctl0x2f8:
-    /* fragment 76: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */
 
-    /* fragment 77: Branch */
     s0 = -16;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0x310:
-    /* fragment 78: StackAccess */
     v0 = local_10;
     a1 = *(uint32_t *)((char *)s8 + 524);
 
-    /* fragment 79: Branch */
     s6 = s8 + 36;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x334; }
 
-    /* fragment 80: Branch */
     a0 = local_18;
     if (a1 != 0) { goto frame_channel_unlocked_ioctl0x334; }
 
-    /* fragment 81: MemoryAccess */
     a2 = *(uint32_t *)((char *)s8 + 60);
 
-    /* fragment 82: Branch */
     if (a2 == a0) { goto frame_channel_unlocked_ioctl0x364; }
 
 frame_channel_unlocked_ioctl0x334:
-    /* fragment 83: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__vb2_queue_free)(s6, a1);	/* #369 OEM 0x18814 lw a1,524(s8) is the count */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__vb2_queue_free)(s6, a1);	/* #369 OEM 0x18814 lw a1,524(s8) is the count */
 
-    /* fragment 84: StackAccess */
     v0 = local_10;
 
-    /* fragment 85: Branch */
     a0 = local_18;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x14c; }
 
-    /* fragment 86: MemoryAccess */
     a1 = *(uint32_t *)((char *)s8 + 60);
 
-    /* fragment 87: Branch */
     int _bc_a1_87 = a1 == a0;
     a1 = (uint32_t *)&LC46;
     if (_bc_a1_87) { goto frame_channel_unlocked_ioctl0x364; }
 
-    /* fragment 88: Branch */
     a1 = (uint32_t *)&LC46;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0x364:
-    /* fragment 89: CallSetup */
     a1 = (uintptr_t)v0 < 65;
     a0 = 64;
     if (a1 != 0) { a0 = (uintptr_t)v0; }	/* #369 OEM 0x18860 movn a0,v0,a1: count = min(req, 64) */
     s3 = (int32_t *)&__kmalloc;
-    s3 = s3;
     s0 = a0;
 
 frame_channel_unlocked_ioctl0x37c:
-    /* fragment 90: CallSetup */
-    v0 = (uintptr_t)__kmalloc(*(uint32_t *)((char *)s8 + 52), 32976); /* jalr target resolved by relocation */
+    v0 = (uintptr_t)__kmalloc(*(uint32_t *)((char *)s8 + 52), 32976);
 
-    /* fragment 91: Branch */
     a1 = (uint32_t *)&LC47;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0x3e0; }
 
-    /* fragment 92: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC47); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC47);
 
-    /* fragment 93: CallSetup */
     a1 = (uint32_t *)&LC48;
 
 frame_channel_unlocked_ioctl0x3a8:
-    /* fragment 94: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(0, &LC48, s2); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(0, &LC48, s2);
 
-    /* fragment 95: Branch */
     v0 = s2 < s0;
     if (s2 != 0) { goto frame_channel_unlocked_ioctl0x42c; }
 
-    /* fragment 96: CallSetup */
     a1 = (uint32_t *)&LC49;
-    a1 = a1;
 
 frame_channel_unlocked_ioctl0x3d0:
-    /* fragment 97: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */
 
-    /* fragment 98: Branch */
     s0 = -12;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0x3e0:
-    /* fragment 99: MemoryAccess */
     *(uint32_t *)((char *)v0 + 72) = 0;
     *(uint32_t *)((char *)v0 + 68) = s6;
     a0 = *(uint32_t *)((char *)s8 + 524);
@@ -24201,284 +22722,211 @@ frame_channel_unlocked_ioctl0x3e0:
     a0 = s8 + a0;
     s2 = s2 + 1;
 
-    /* fragment 100: Branch */
     *(uint32_t *)((char *)a0 + 36) = v0;
     if (s0 != s2) { goto frame_channel_unlocked_ioctl0x37c; }
 
-    /* fragment 101: Branch */
     a1 = (uint32_t *)&LC48;
     goto frame_channel_unlocked_ioctl0x3a8;
 
 frame_channel_unlocked_ioctl0x42c:
-    /* fragment 102: Branch */
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x464; }
 
-    /* fragment 103: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)__vb2_queue_free)(s6, s2); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)__vb2_queue_free)(s6, s2);
 
-    /* fragment 104: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC50, s0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC50, s0);
 
-    /* fragment 105: Branch */
     s0 = -12;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0x464:
-    /* fragment 106: CallSetup */
     *(uint32_t *)((char *)s8 + 524) = s2;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), TX_ISP_T30_FRAME_EVENT_SET_BANKS, &local_5c); /* jalr target resolved by relocation */
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), TX_ISP_T30_FRAME_EVENT_SET_BANKS, &local_5c);
 
-    /* fragment 107: Branch */
     s0 = v0;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x4b0; }
 
-    /* fragment 108: Arithmetic */
     v0 = -515;
 
-    /* fragment 109: Branch */
     a1 = (uint32_t *)&LC51;
     if (s0 == v0) { goto frame_channel_unlocked_ioctl0x4b0; }
 
-    /* fragment 110: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC51); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC51);
 
-    /* fragment 111: Branch */
     goto frame_channel_unlocked_ioctl0x150;
 
 frame_channel_unlocked_ioctl0x4b0:
-    /* fragment 112: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s4 = s4 & (uintptr_t)v0;
 
-    /* fragment 113: Branch */
     a0 = (uintptr_t)&LC36;
     if (s4 != 0) { goto frame_channel_unlocked_ioctl0x4f0; }
 
-    /* fragment 114: CallSetup */
-    __might_sleep((const char *)(uintptr_t)a0, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)a0, 201, 0);
 
-    /* fragment 115: CallSetup */
     a2 = __copy_to_user((void __user *)(uintptr_t)s1, &local_10, 20);	/* OEM inlined access_ok + __copy_user: a2 = bytes not copied (#381) */
 
-    /* fragment 116: Branch */
     s0 = (uintptr_t *)(uintptr_t)a2;	/* OEM 189e0 move s0,a2 */
     if (a2 == 0) { goto frame_channel_unlocked_ioctl0x4fc; }
 
 frame_channel_unlocked_ioctl0x4f0:
-    /* fragment 117: Arithmetic */
     a1 = (uint32_t *)&LC42;
 
-    /* fragment 118: Branch */
     a1 = (uint32_t *)&LC42;
     goto frame_channel_unlocked_ioctl0x3d0;
 
 frame_channel_unlocked_ioctl0x4fc:
-    /* fragment 119: Arithmetic */
     v0 = s8 + 564;
 
-    /* fragment 120: Branch */
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x150; }
 
-    /* fragment 121: Arithmetic */
     v0 = v0 < -4095;
 
-    /* fragment 122: Branch */
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x150; }
 
-    /* fragment 123: Arithmetic */
     v0 = s8 + 64;
 
-    /* fragment 124: Branch */
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x150; }
 
-    /* fragment 125: Arithmetic */
     v0 = v0 < -4095;
 
-    /* fragment 126: Branch */
     a2 = 32;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x150; }
 
-    /* fragment 127: MemoryAccess */
     v0 = *(uint32_t *)((char *)s8 + 564);
     *(uint32_t *)((char *)s8 + 64) = v0;
     v0 = (uintptr_t *)&memcpy;
     a1 = s8 + 568;
     a0 = s8 + 68;
 
-    /* fragment 128: Branch */
     v0 = (uintptr_t *)&memcpy;
     goto frame_channel_unlocked_ioctl0x144;
 
 frame_channel_unlocked_ioctl0x548:
-    /* fragment 129: MemoryAccess */
     a0 = *(uint32_t *)((char *)s8 + 524);
     a0 = v0 < a0;
 
-    /* fragment 130: Branch */
     v0 = v0 + 58;
     if (a0 != 0) { goto frame_channel_unlocked_ioctl0x568; }
 
-    /* fragment 131: Arithmetic */
     v0 = v0 - 58;
     a1 = (uint32_t *)&LC53;
 
-    /* fragment 132: Branch */
     a1 = (uint32_t *)&LC53;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0x568:
-    /* fragment 133: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__fill_v4l2_buffer)(*(uint32_t *)((char *)(s8 + ((uintptr_t)v0 << 2)) + 36), &local_10); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__fill_v4l2_buffer)(*(uint32_t *)((char *)(s8 + ((uintptr_t)v0 << 2)) + 36), &local_10);
 
-    /* fragment 134: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s0 = (uintptr_t)s0 & (uintptr_t)v0;
 
-    /* fragment 135: Branch */
     a2 = 0;
     if (s0 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
 
-    /* fragment 136: CallSetup */
     a1 = 201;
     a0 = s3;
 
 frame_channel_unlocked_ioctl0x59c:
-    /* fragment 137: CallSetup */
-    __might_sleep((const char *)(uintptr_t)a0, a1, a2); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)a0, a1, a2);
 
-    /* fragment 138: Branch */
     a0 = s1;
     goto frame_channel_unlocked_ioctl0x7d8;
 
 frame_channel_unlocked_ioctl0x5ac:
-    /* fragment 139: Arithmetic */
     v0 = s1 - 1;
     v0 = v0 < -4096;
 
-    /* fragment 140: Branch */
     s2 = s1 + 68;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x288; }
 
-    /* fragment 141: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s2 = (uintptr_t)s2 | (uintptr_t)s1;
     v0 = (uintptr_t)s2 & (uintptr_t)v0;
 
-    /* fragment 142: Branch */
     a2 = 0;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 143: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2);
 
-    /* fragment 144: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 68); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 68);
 
-    /* fragment 145: Branch */
     a0 = local_14;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 146: MemoryAccess */
     v0 = *(uint32_t *)((char *)s8 + 36);
 
-    /* fragment 147: Branch */
     a1 = (uint32_t *)&LC54;
     if (a0 == v0) { goto frame_channel_unlocked_ioctl0x620; }
 
-    /* fragment 148: Branch */
     a1 = (uint32_t *)&LC54;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0x620:
-    /* fragment 149: StackAccess */
     a2 = local_10;
     a3 = *(uint32_t *)((char *)s8 + 524);
     v0 = a2 < a3;
 
-    /* fragment 150: Branch */
     a2 = a2 + 58;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0x658; }
 
-    /* fragment 151: CallSetup */
     a2 = a2 - 58;
     a1 = (uint32_t *)&LC55;
-    a1 = a1;
 
 frame_channel_unlocked_ioctl0x640:
-    /* fragment 152: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1, (uintptr_t)a2, (uintptr_t)a3);	/* #369 fmt a1, args a2/a3 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1, (uintptr_t)a2, (uintptr_t)a3);	/* #369 fmt a1, args a2/a3 */
 
 frame_channel_unlocked_ioctl0x650:
-    /* fragment 153: Branch */
     s0 = -22;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0x658:
-    /* fragment 154: Arithmetic */
     a2 = a2 << 2;
     a2 = s8 + a2;
 
-    /* fragment 155: MemoryAccess */
     s0 = *(uint32_t *)((char *)a2 + 36);
 
-    /* fragment 156: Branch */
     a0 = local_40;
     if (s0 != 0) { goto frame_channel_unlocked_ioctl0x678; }
 
-    /* fragment 157: Arithmetic */
     a1 = (uint32_t *)&LC56;
 
-    /* fragment 158: Branch */
     a1 = (uint32_t *)&LC56;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0x678:
-    /* fragment 159: MemoryAccess */
     v0 = *(uint32_t *)((char *)s8 + 60);
 
-    /* fragment 160: Branch */
     a2 = local_48;
     if (a0 == v0) { goto frame_channel_unlocked_ioctl0x690; }
 
-    /* fragment 161: Arithmetic */
     a1 = (uint32_t *)&LC57;
 
-    /* fragment 162: Branch */
     a1 = (uint32_t *)&LC57;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0x690:
-    /* fragment 163: MemoryAccess */
     a3 = *(uint32_t *)((char *)s8 + 88);
 
-    /* fragment 164: Branch */
     a1 = (uint32_t *)&LC58;
     if (a2 == a3) { goto frame_channel_unlocked_ioctl0x6a4; }
 
-    /* fragment 165: Branch */
     a1 = (uint32_t *)&LC58;
     goto frame_channel_unlocked_ioctl0x640;
 
 frame_channel_unlocked_ioctl0x6a4:
-    /* fragment 166: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 72);
 
-    /* fragment 167: Branch */
     s5 = local_44;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x6bc; }
 
-    /* fragment 168: Arithmetic */
     a1 = (uint32_t *)&LC59;
 
-    /* fragment 169: Branch */
     a1 = (uint32_t *)&LC59;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0x6bc:
-    /* fragment 170: Arithmetic */
     a0 = 4294901760;
 
-    /* fragment 171: MemoryAccess */
     *(uint32_t *)((char *)s0 + 52) = s5;
     a2 = local_48;
     a0 = a0 + 7096;
@@ -24496,25 +22944,20 @@ frame_channel_unlocked_ioctl0x6bc:
     v0 = *(uint32_t *)((char *)&mips_dma_map_ops + 0);
     v0 = *(uint32_t *)((char *)v0 + 36);
 
-    /* fragment 172: Branch */
     a3 = 2;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x714; }
 
-    /* fragment 173: CallSetup */
-    /* unmatched fragment 173 (CallSetup): call fragment did not include a relocated symbol */
     /* asm: 18bfc:	02a02825 	move	a1,s5 */
     /* asm: 18c00:	0040f809 	jalr	v0 */
     /* asm: 18c04:	00002025 	move	a0,zero */
 
 frame_channel_unlocked_ioctl0x714:
-    /* fragment 174: CallSetup */
     *(uint32_t *)((char *)s0 + 92) = (s0 + 92);
     *(uint32_t *)((char *)s0 + 96) = (s0 + 92);
     *(uint32_t *)((char *)s0 + 72) = 2;
     *(uint32_t *)((char *)s0 + 100) = s5;
-    v0 = (uintptr_t *)arch_local_irq_save(); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)arch_local_irq_save();
 
-    /* fragment 175: CallSetup */
     T30_GP_PREEMPT() += 1;	/* OEM gp+20 (#371) */
     *(uint32_t *)((char *)s8 + 532) = (s0 + 76);
     *(uint32_t *)((char *)s0 + 76) = (s8 + 528);
@@ -24522,181 +22965,134 @@ frame_channel_unlocked_ioctl0x714:
     *(uint32_t *)((char *)(*(uint32_t *)((char *)(s8) + 532)) + 0) = (s0 + 76);
     *(uint32_t *)((char *)s0 + 72) = 1;
     *(uint32_t *)((char *)s8 + 536) = ((*(uint32_t *)((char *)(s8) + 536)) + 1);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s8 + 664, v0, *(uint32_t *)((char *)s8 + 532)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s8 + 664, v0, *(uint32_t *)((char *)s8 + 532));
 
-    /* fragment 176: MemoryAccess */
     v0 = *(uint8_t *)((char *)s8 + 560);
     v0 = (uintptr_t)v0 & 1;
 
-    /* fragment 177: Branch */
     int _bc_v0_177 = v0 == 0;
     v0 = 131072;
     if (_bc_v0_177) { goto frame_channel_unlocked_ioctl0x7a4; }
 
-    /* fragment 178: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)__enqueue_in_driver_isra_0)(s0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)__enqueue_in_driver_isra_0)(s0);
 
 frame_channel_unlocked_ioctl0x7a4:
-    /* fragment 179: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)__fill_v4l2_buffer)(s0, &local_10); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)__fill_v4l2_buffer)(s0, &local_10);
 
-    /* fragment 180: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s2 = (uintptr_t)s2 & (uintptr_t)v0;
 
-    /* fragment 181: Branch */
     a2 = 0;
     if (s2 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
 
-    /* fragment 182: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2);
 
-    /* fragment 183: CallSetup */
     a0 = s1;
 
 frame_channel_unlocked_ioctl0x7d8:
-    /* fragment 184: CallSetup */
     a2 = __copy_to_user((void __user *)(uintptr_t)a0, &local_10, 68);	/* OEM inlined access_ok + __copy_user: a2 = bytes not copied (#381) */
 
-    /* fragment 185: Branch */
     s0 = (uintptr_t *)(uintptr_t)a2;	/* OEM 18ce8 move s0,a2 */
     if (a2 == 0) { goto frame_channel_unlocked_ioctl0x14c; }
 
-    /* fragment 186: Branch */
     a1 = (uint32_t *)&LC42;
     goto frame_channel_unlocked_ioctl0x1c4;
 
 frame_channel_unlocked_ioctl0x800:
-    /* fragment 187: Arithmetic */
     v0 = s1 - 1;
     v0 = v0 < -4096;
 
-    /* fragment 188: Branch */
     s0 = s1 + 68;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x288; }
 
-    /* fragment 189: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s0 = (uintptr_t)s0 | (uintptr_t)s1;
     v0 = (uintptr_t)s0 & (uintptr_t)v0;
 
-    /* fragment 190: Branch */
     s6 = (uintptr_t)&LC36;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 191: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
 
-    /* fragment 192: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 68); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 68);
 
-    /* fragment 193: Branch */
     a0 = local_14;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 194: MemoryAccess */
     v0 = *(uint32_t *)((char *)s8 + 36);
 
-    /* fragment 195: Branch */
     s4 = (uintptr_t)&schedule;
     if (a0 != v0) { goto frame_channel_unlocked_ioctl0xe34; }
 
-    /* fragment 196: ConstantLoad */
     s3 = 0x0;
 
-    /* fragment 197: MemoryAccess */
     v0 = *(uint8_t *)((char *)s8 + 560);
 
 frame_channel_unlocked_ioctl0x87c:
-    /* fragment 198: Arithmetic */
     v0 = (uintptr_t)v0 & 1;
 
-    /* fragment 199: Branch */
     s7 = s8 + 540;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0x894; }
 
-    /* fragment 200: Arithmetic */
     a1 = (uint32_t *)&LC60;
 
-    /* fragment 201: Branch */
     a1 = (uint32_t *)&LC60;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0x894:
-    /* fragment 202: MemoryAccess */
     v0 = *(uint32_t *)((char *)s8 + 540);
 
-    /* fragment 203: Branch */
     s5 = (uintptr_t)&prepare_to_wait;
     if (s7 != v0) { goto frame_channel_unlocked_ioctl0x934; }
 
-    /* fragment 204: CallSetup */
     local_5c = 0;
     v0 = T30_GP_TASK();
-    local_60 = v0;
     v0 = (uintptr_t *)&local_68;
     local_68 = v0;
-    local_6c = v0;
     v0 = s8 + 552;
-    local_64 = s3;
     local_70 = v0;
-    s5 = s5;
     a0 = local_70;
 
 frame_channel_unlocked_ioctl0x8cc:
-    /* fragment 205: CallSetup */
-    prepare_to_wait((void *)(uintptr_t)a0, (void *)(uintptr_t)&local_5c, 1); /* jalr target resolved by relocation */
+    prepare_to_wait((void *)(uintptr_t)a0, (void *)(uintptr_t)&local_5c, 1);
 
-    /* fragment 206: MemoryAccess */
     v0 = *(uint32_t *)((char *)s8 + 540);
 
-    /* fragment 207: Branch */
     a0 = local_70;
     if (s7 != v0) { goto frame_channel_unlocked_ioctl0x91c; }
 
-    /* fragment 208: MemoryAccess */
     v0 = *(uint8_t *)((char *)s8 + 560);
     v0 = (uintptr_t)v0 & 1;
 
-    /* fragment 209: Branch */
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x91c; }
 
-    /* fragment 210: MemoryAccess */
     v0 = T30_GP_TASK();
     v0 = *(uint32_t *)((char *)v0 + 4);
     v0 = *(uint32_t *)((char *)v0 + 8);
     v0 = (uintptr_t)v0 & 2;
 
-    /* fragment 211: Branch */
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0x91c; }
 
-    /* fragment 212: CallSetup */
-    v0 = (uintptr_t *)(schedule(), 0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)(schedule(), 0);
 
-    /* fragment 213: Branch */
     a0 = local_70;
     goto frame_channel_unlocked_ioctl0x8cc;
 
 frame_channel_unlocked_ioctl0x91c:
-    /* fragment 214: CallSetup */
-    finish_wait((void *)(uintptr_t)a0, (void *)(uintptr_t)&local_5c); /* jalr target resolved by relocation */
+    finish_wait((void *)(uintptr_t)a0, (void *)(uintptr_t)&local_5c);
 
-    /* fragment 215: Branch */
     v0 = *(uint8_t *)((char *)s8 + 560);
     goto frame_channel_unlocked_ioctl0x87c;
 
 frame_channel_unlocked_ioctl0x934:
-    /* fragment 216: CallSetup */
-    v0 = (uintptr_t *)arch_local_irq_save(); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)arch_local_irq_save();
 
-    /* fragment 217: MemoryAccess */
     T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
     s3 = *(uint32_t *)((char *)s8 + 540);
     a1 = v0;
     v0 = (uintptr_t *)&private_spin_unlock_irqrestore;
     a0 = *(uint32_t *)((char *)s3 + 4);
     a2 = *(uint32_t *)((char *)s3 + 0);
-    v0 = v0;
     *(uint32_t *)((char *)a2 + 4) = a0;
     *(uint32_t *)((char *)a0 + 0) = a2;
     a0 = 1048576;
@@ -24709,504 +23105,377 @@ frame_channel_unlocked_ioctl0x934:
     a0 = a0 - 1;
     *(uint32_t *)((char *)s8 + 548) = a0;
 
-    /* fragment 218: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s8 + 548, a1);	/* OEM 18e48 move a1,v0 = flags (#371) */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s8 + 548, a1);	/* OEM 18e48 move a1,v0 = flags (#371) */
 
-    /* fragment 219: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__fill_v4l2_buffer)(s3 - 84, &local_10); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__fill_v4l2_buffer)(s3 - 84, &local_10);
 
-    /* fragment 220: MemoryAccess */
     *(uint32_t *)((char *)s3 + -12) = 0;
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s0 = (uintptr_t)s0 & (uintptr_t)v0;
 
-    /* fragment 221: Branch */
     a2 = 0;
     if (s0 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
 
-    /* fragment 222: Arithmetic */
     a1 = 201;
 
-    /* fragment 223: Branch */
     a0 = (uintptr_t)&LC36;
     goto frame_channel_unlocked_ioctl0x59c;
 
 frame_channel_unlocked_ioctl0x9d0:
-    /* fragment 224: MemoryAccess */
     a3 = *(uint32_t *)((char *)s8 + 676);
     v0 = 3;
 
-    /* fragment 225: Branch */
     a1 = (uint32_t *)&LC61;
     if (a3 == v0) { goto frame_channel_unlocked_ioctl0xa00; }
 
-    /* fragment 226: CallSetup */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC61, *(uint32_t *)((char *)s8 + 660)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC61, *(uint32_t *)((char *)s8 + 660));
 
-    /* fragment 227: Branch */
     s0 = -1;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0xa00:
-    /* fragment 228: Arithmetic */
     v0 = s1 - 1;
     v0 = v0 < -4096;
 
-    /* fragment 229: Branch */
     int _bc_v0_229 = v0 == 0;
     v0 = s1 + 4;
     if (_bc_v0_229) { goto frame_channel_unlocked_ioctl0x288; }
 
-    /* fragment 230: MemoryAccess */
     a0 = T30_GP_ADDR_LIMIT();	/* OEM lw a0,24(gp): addr_limit (#371) */
     v0 = (uintptr_t)v0 | (uintptr_t)s1;
     v0 = (uintptr_t)v0 & a0;
 
-    /* fragment 231: Branch */
     a0 = (uintptr_t)&LC36;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 232: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
 
-    /* fragment 233: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4);
 
-    /* fragment 234: Branch */
     s0 = v0;	/* OEM 18f50 move s0,a2 = bytes not copied; the lift took the ioctl arg a2, so REQBUFS(0) etc. returned the user pointer (#381) */
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 235: MemoryAccess */
     a0 = *(uint32_t *)((char *)s8 + 36);
     v0 = local_10;
 
-    /* fragment 236: Branch */
     a1 = (uint32_t *)&LC26;
     if (a0 == v0) { goto frame_channel_unlocked_ioctl0xa78; }
 
-    /* fragment 237: Branch */
     a1 = (uint32_t *)&LC26;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0xa78:
-    /* fragment 238: MemoryAccess */
     v0 = *(uint8_t *)((char *)s8 + 560);
     v0 = (uintptr_t)v0 & 1;
 
-    /* fragment 239: Branch */
     s2 = 131072;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0xa94; }
 
-    /* fragment 240: Arithmetic */
     a1 = (uint32_t *)&LC62;
 
-    /* fragment 241: Branch */
     a1 = (uint32_t *)&LC62;
     goto frame_channel_unlocked_ioctl0x2f8;
 
 frame_channel_unlocked_ioctl0xa94:
-    /* fragment 242: MemoryAccess */
     s1 = *(uint32_t *)((char *)s8 + 528);
     s1 = s1 - 76;
     s3 = s8 + 528;
     s2 = s2 - 31672;
 
 frame_channel_unlocked_ioctl0xaa4:
-    /* fragment 243: Arithmetic */
     v0 = s1 + 76;
 
-    /* fragment 244: Branch */
     a1 = TX_ISP_FRAME_EVENT_BYPASS_ISP;
     if (s3 != v0) { goto frame_channel_unlocked_ioctl0xb08; }
 
-    /* fragment 245: CallSetup */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), a1 + 3, 0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), a1 + 3, 0);
 
-    /* fragment 246: Arithmetic */
     s1 = v0;
     v0 = (uintptr_t *)&isp_printf;
 
-    /* fragment 247: Branch */
     v0 = (uintptr_t *)&isp_printf;
     if (s1 == 0) { goto frame_channel_unlocked_ioctl0xb1c; }
 
-    /* fragment 248: Arithmetic */
     a0 = -515;
 
-    /* fragment 249: Branch */
     a1 = (uint32_t *)&LC51;
     if (s1 == a0) { goto frame_channel_unlocked_ioctl0xb1c; }
 
-    /* fragment 250: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC51); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC51);
 
-    /* fragment 251: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_cancel)(s8 + 36); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_cancel)(s8 + 36);
 
 frame_channel_unlocked_ioctl0xb00:
-    /* fragment 252: Branch */
     s0 = s1;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0xb08:
-    /* fragment 253: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)__enqueue_in_driver_isra_0)(s1); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)__enqueue_in_driver_isra_0)(s1);
 
-    /* fragment 254: MemoryAccess */
     s1 = *(uint32_t *)((char *)s1 + 76);
 
-    /* fragment 255: Branch */
     s1 = s1 - 76;
     goto frame_channel_unlocked_ioctl0xaa4;
 
 frame_channel_unlocked_ioctl0xb1c:
-    /* fragment 256: CallSetup */
     *(uint8_t *)((char *)s8 + 560) = (*(uint8_t *)((char *)(s8) + 560) | 1);
     *(uint32_t *)((char *)s8 + 676) = 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(0, &LC63); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(0, &LC63);
 
-    /* fragment 257: Branch */
     goto frame_channel_unlocked_ioctl0x150;
 
 frame_channel_unlocked_ioctl0xb48:
-    /* fragment 258: Arithmetic */
     v0 = s1 - 1;
     v0 = v0 < -4096;
 
-    /* fragment 259: Branch */
     local_10 = 0;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x288; }
 
-    /* fragment 260: MemoryAccess */
     a0 = T30_GP_ADDR_LIMIT();	/* OEM lw a0,24(gp): addr_limit (#371) */
     v0 = s1 + 4;
     v0 = (uintptr_t)v0 | (uintptr_t)s1;
     v0 = (uintptr_t)v0 & a0;
 
-    /* fragment 261: Branch */
     a0 = (uintptr_t)&LC36;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 262: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
 
-    /* fragment 263: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4);
 
-    /* fragment 264: Branch */
     s0 = v0;	/* OEM 1909c move s0,a2 = bytes not copied; the lift took the ioctl arg a2, so REQBUFS(0) etc. returned the user pointer (#381) */
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 265: CallSetup */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), TX_ISP_T30_FRAME_EVENT_SET_BANKS, &local_10); /* jalr target resolved by relocation */
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)s8 + 656), TX_ISP_T30_FRAME_EVENT_SET_BANKS, &local_10);
 
-    /* fragment 266: Branch */
     s1 = v0;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0xb00; }
 
-    /* fragment 267: Arithmetic */
     v0 = -515;
 
-    /* fragment 268: Branch */
     if (s1 == v0) { goto frame_channel_unlocked_ioctl0x150; }
 
-    /* fragment 269: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC51); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC51);
 
-    /* fragment 270: Branch */
     s0 = s1;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0xbfc:
-    /* fragment 271: CallSetup */
     s8 = 0;
 
 frame_channel_unlocked_ioctl0xc00:
-    /* fragment 272: CallSetup */
     local_10 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_wait_for_completion_interruptible)(s8 + 680); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_wait_for_completion_interruptible)(s8 + 680);
 
-    /* fragment 273: Branch */
     s0 = v0;
     if (v0 < 0) { goto frame_channel_unlocked_ioctl0xc24; }
 
-    /* fragment 274: MemoryAccess */
     v0 = *(uint32_t *)((char *)s8 + 680);
     v0 = v0 + 1;
 
 frame_channel_unlocked_ioctl0xc24:
-    /* fragment 275: StackAccess */
     local_10 = v0;
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
     v0 = s1 + 4;
     v0 = (uintptr_t)v0 | (uintptr_t)s1;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 276: Branch */
     a0 = (uintptr_t)&LC36;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0x1c0; }
 
-    /* fragment 277: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
 
-    /* fragment 278: CallSetup */
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 4);
 
-    /* fragment 279: Branch */
     if (a2 == 0) { goto frame_channel_unlocked_ioctl0x150; }
 
-    /* fragment 280: Branch */
     a1 = (uint32_t *)&LC42;
     goto frame_channel_unlocked_ioctl0x1c4;
 
 frame_channel_unlocked_ioctl0xc84:
-    /* fragment 281: ConstantLoad */
     v0 = (uintptr_t *)(uintptr_t)0xc0440000;	/* OEM 19178 lui v0,0xc044; the lift folded addiu v1,v0,22031 into v0 (#381) */
     v1 = 0xc044560f;
 
-    /* fragment 282: Branch */
     int _bc_a1_282 = a1 == v1;
     v1 = 0xc0445610;	/* OEM addiu v1,v0,22032 (#381) */
     if (_bc_a1_282) { goto frame_channel_unlocked_ioctl0x650; }
 
-    /* fragment 283: Arithmetic */
     v1 = a1 < v1;
 
-    /* fragment 284: Branch */
     int _bc_v1_284 = v1 == 0;
     v1 = 3222536192;
     if (_bc_v1_284) { goto frame_channel_unlocked_ioctl0xcbc; }
 
-    /* fragment 285: Arithmetic */
     v1 = v1 + 22024;
 
-    /* fragment 286: Branch */
     v0 = (uintptr_t *)((uintptr_t)v0 + 22025);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
     if (a1 == v1) { goto frame_channel_unlocked_ioctl0x650; }
 
 frame_channel_unlocked_ioctl0xcac:
-    /* fragment 287: Branch */
     s0 = -22;
     if (a1 == v0) { goto frame_channel_unlocked_ioctl0x14c; }
 
-    /* fragment 288: Branch */
     s0 = -515;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0xcbc:
-    /* fragment 289: Arithmetic */
     v0 = (uintptr_t *)((uintptr_t)v0 + 22033);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
 
-    /* fragment 290: Branch */
     int _bc_a1_290 = a1 == v0;
     v0 = 3226206208;
     if (_bc_a1_290) { goto frame_channel_unlocked_ioctl0x650; }
 
-    /* fragment 291: Branch */
     v0 = (uintptr_t *)((uintptr_t)v0 + 22211);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
     goto frame_channel_unlocked_ioctl0xcac;
 
 frame_channel_unlocked_ioctl0xcd0:
-    /* fragment 292: Branch */
     int _bc_a1_292 = a1 == a0;
     a0 = (uintptr_t)v0 + 22214;	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
     if (_bc_a1_292) { goto frame_channel_unlocked_ioctl0xb48; }
 
-    /* fragment 293: Arithmetic */
     a0 = a1 < a0;
 
-    /* fragment 294: Branch */
     int _bc_a0_294 = a0 == 0;
     a0 = 1078722560;
     if (_bc_a0_294) { goto frame_channel_unlocked_ioctl0xd9c; }
 
-    /* fragment 295: Arithmetic */
     a2 = a0 + 22212;
 
-    /* fragment 296: Branch */
     a0 = a0 + 22213;
     if (a1 == a2) { goto frame_channel_unlocked_ioctl0x1cc; }
 
-    /* fragment 297: Arithmetic */
     a0 = a1 < a0;
 
-    /* fragment 298: Branch */
     if (a0 == 0) { goto frame_channel_unlocked_ioctl0xd14; }
 
-    /* fragment 299: ConstantLoad */
     v0 = 0x400456bf;
 
-    /* fragment 300: Branch */
     s0 = -515;
     if (a1 == v0) { goto frame_channel_unlocked_ioctl0xc00; }
 
-    /* fragment 301: Branch */
     goto frame_channel_unlocked_ioctl0x150;
 
 frame_channel_unlocked_ioctl0xd14:
-    /* fragment 302: Arithmetic */
     a0 = (uintptr_t)v0 + 22034;	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
 
-    /* fragment 303: Branch */
     v0 = (uintptr_t *)((uintptr_t)v0 + 22035);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
     if (a1 == a0) { goto frame_channel_unlocked_ioctl0x9d0; }
 
-    /* fragment 304: Branch */
     int _bc_a1_304 = a1 != v0;
     v0 = s1 - 1;
     if (_bc_a1_304) { goto frame_channel_unlocked_ioctl0x94; }
 
-    /* fragment 305: Arithmetic */
     v0 = v0 < -4096;
 
-    /* fragment 306: Branch */
     int _bc_v0_306 = v0 == 0;
     v0 = s1 + 4;
     if (_bc_v0_306) { goto frame_channel_unlocked_ioctl0x288; }
 
-    /* fragment 307: MemoryAccess */
     a0 = T30_GP_ADDR_LIMIT();	/* OEM lw a0,24(gp): addr_limit (#371) */
     v0 = (uintptr_t)v0 | (uintptr_t)s1;
     v0 = (uintptr_t)v0 & a0;
 
-    /* fragment 308: Branch */
     a0 = (uintptr_t)&LC36;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 309: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, 0);
 
-    /* fragment 310: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4);
 
-    /* fragment 311: Branch */
     a1 = local_10;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 312: CallSetup */
     v0 = (int32_t *)__frame_channel_vb2_streamoff((void *)s0, local_10, 0);
 
-    /* fragment 313: Branch */
     s0 = v0;
     goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0xd9c:
-    /* fragment 314: ConstantLoad */
     v0 = (uintptr_t *)(uintptr_t)0xc0440000;	/* OEM 19290 lui v0,0xc044; the lift folded addiu a0,v0,22031 into v0 (#381) */
     a0 = 0xc044560f;
 
-    /* fragment 315: Branch */
     int _bc_a1_315 = a1 == a0;
     a0 = 0xc0445610;	/* OEM addiu a0,v0,22032 (#381) */
     if (_bc_a1_315) { goto frame_channel_unlocked_ioctl0x5ac; }
 
-    /* fragment 316: Arithmetic */
     a0 = a1 < a0;
 
-    /* fragment 317: Branch */
     int _bc_a0_317 = a0 == 0;
     a0 = 3222536192;
     if (_bc_a0_317) { goto frame_channel_unlocked_ioctl0xe40; }
 
-    /* fragment 318: Arithmetic */
     a0 = a0 + 22024;
 
-    /* fragment 319: Branch */
     v0 = (uintptr_t *)((uintptr_t)v0 + 22025);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
     if (a1 == a0) { goto frame_channel_unlocked_ioctl0x278; }
 
-    /* fragment 320: Branch */
     int _bc_a1_320 = a1 != v0;
     v0 = s1 - 1;
     if (_bc_a1_320) { goto frame_channel_unlocked_ioctl0x94; }
 
-    /* fragment 321: Arithmetic */
     v0 = v0 < -4096;
 
-    /* fragment 322: Branch */
     s0 = s1 + 68;
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x288; }
 
-    /* fragment 323: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s0 = (uintptr_t)s0 | (uintptr_t)s1;
     v0 = (uintptr_t)s0 & (uintptr_t)v0;
 
-    /* fragment 324: Branch */
     a2 = 0;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 325: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2);
 
-    /* fragment 326: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 68); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 68);
 
-    /* fragment 327: Branch */
     a0 = local_14;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 328: MemoryAccess */
     v0 = *(uint32_t *)((char *)s8 + 36);
 
-    /* fragment 329: Branch */
     int _bc_a0_329 = a0 == v0;
     v0 = local_10;
     if (_bc_a0_329) { goto frame_channel_unlocked_ioctl0x548; }
 
 frame_channel_unlocked_ioctl0xe34:
-    /* fragment 330: Arithmetic */
     a1 = (uint32_t *)&LC52;
 
-    /* fragment 331: Branch */
     a1 = (uint32_t *)&LC52;
     goto frame_channel_unlocked_ioctl0xac;
 
 frame_channel_unlocked_ioctl0xe40:
-    /* fragment 332: Arithmetic */
     v0 = (uintptr_t *)((uintptr_t)v0 + 22033);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
 
-    /* fragment 333: Branch */
     int _bc_a1_333 = a1 == v0;
     v0 = 3226206208;
     if (_bc_a1_333) { goto frame_channel_unlocked_ioctl0x800; }
 
-    /* fragment 334: Arithmetic */
     v0 = (uintptr_t *)((uintptr_t)v0 + 22211);	/* OEM byte arithmetic on the lui value; the typed v0 scaled it x4 (#381) */
 
-    /* fragment 335: Branch */
     s2 = s1 + 76;
     if (a1 != v0) { goto frame_channel_unlocked_ioctl0x94; }
 
-    /* fragment 336: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s2 = (uintptr_t)s2 | (uintptr_t)s1;
     v0 = (uintptr_t)s2 & (uintptr_t)v0;
 
-    /* fragment 337: Branch */
     a2 = 0;
     if (v0 != 0) { goto frame_channel_unlocked_ioctl0xea8; }
 
-    /* fragment 338: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC36, 201, a2);
 
-    /* fragment 339: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 76); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 76);
 
-    /* fragment 340: Branch */
     a0 = local_10;
     if (a2 == 0) { goto frame_channel_unlocked_ioctl0x9c; }
 
 frame_channel_unlocked_ioctl0xea8:
-    /* fragment 341: CallSetup */
     a1 = (uint32_t *)&LC37;
-    a1 = a1;
 
 frame_channel_unlocked_ioctl0xeb0:
-    /* fragment 342: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1);	/* #369 fmt in a1 */
 
-    /* fragment 343: Branch */
     s0 = -12;
     goto frame_channel_unlocked_ioctl0x14c;
 
@@ -26172,135 +24441,93 @@ int32_t tx_isp_notify(void *module, uint32_t event, void *data)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001999c origin=fragment_seed original=find_subdev_link_pad */
 int64_t find_subdev_link_pad(uintptr_t a0, uintptr_t a1)
 {
-    uint32_t local_14 = 0;
     uintptr_t a2 = 0;
     uintptr_t *a3 = 0;
     uint32_t at = 0;
-    uint32_t ra = 0;
     uint32_t t0 = 0;
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    /* fragment 0: Arithmetic */
     a3 = a0 + 56;
     a0 = a0 + 120;
 
 find_subdev_link_pad0x8:
-    /* fragment 1: MemoryAccess */
     v1 = *(uint32_t *)((char *)a3 + 0);
 
-    /* fragment 2: Branch */
     if (v1 == 0) { goto find_subdev_link_pad0x48; }
 
-    /* fragment 3: MemoryAccess */
     v0 = *(uint32_t *)((char *)v1 + 8);
     a2 = *(uint32_t *)((char *)a1 + 0);
     t0 = *(uint8_t *)((char *)v0 + 0);
 
 find_subdev_link_pad0x20:
-    /* fragment 4: MemoryAccess */
     at = *(uint8_t *)((char *)a2 + 0);
     v0 = v0 + 1;
 
-    /* fragment 5: Branch */
     a2 = a2 + 1;
     if (at != t0) { goto find_subdev_link_pad0x3c; }
 
-    /* fragment 6: Branch */
     int _bc_t0_6 = t0 != 0;
     t0 = *(uint8_t *)((char *)(v0) + 0);
     if (_bc_t0_6) { goto find_subdev_link_pad0x20; }
 
-    /* fragment 7: Arithmetic */
     t0 = at;
 
 find_subdev_link_pad0x3c:
-    /* fragment 8: Arithmetic */
     t0 = t0 - at;
 
-    /* fragment 9: Branch */
     if (t0 == 0) { goto find_subdev_link_pad0xb4; }
 
 find_subdev_link_pad0x48:
-    /* fragment 10: Arithmetic */
     a3 = a3 + 4;
 
-    /* fragment 11: Branch */
     v0 = 0;
     if (a3 != a0) { goto find_subdev_link_pad0x8; }
 
-    /* fragment 12: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)v0;
 
-    /* fragment 13: Unknown */
-    /* unmatched fragment 13 (Unknown): no deterministic matcher for Unknown */
     /* asm: 199f4:	00000000 	nop */
 
 find_subdev_link_pad0x5c:
-    /* fragment 14: Arithmetic */
     a0 = 2;
 
-    /* fragment 15: Branch */
     if (v0 != a0) { goto find_subdev_link_pad0x84; }
 
-    /* fragment 16: MemoryAccess */
     v0 = *(uint8_t *)((char *)a1 + 5);
     a0 = *(uint16_t *)((char *)v1 + 200);
     a0 = v0 < a0;
 
-    /* fragment 17: Branch */
     if (a0 == 0) { goto find_subdev_link_pad0x84; }
 
-    /* fragment 18: Branch */
     v1 = *(uint32_t *)((char *)(v1) + 204);
     goto find_subdev_link_pad0xdc;
 
 find_subdev_link_pad0x84:
-    /* fragment 19: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
 
-    /* fragment 20: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC0);
 
-    /* fragment 21: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 22: Arithmetic */
     v0 = 0;
 
-    /* fragment 23: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int64_t)v0;
 
 find_subdev_link_pad0xb4:
-    /* fragment 24: MemoryAccess */
     v0 = *(uint8_t *)((char *)a1 + 4);
     a0 = 1;
 
-    /* fragment 25: Branch */
     if (v0 != a0) { goto find_subdev_link_pad0x5c; }
 
-    /* fragment 26: MemoryAccess */
     v0 = *(uint8_t *)((char *)a1 + 5);
     a0 = *(uint16_t *)((char *)v1 + 202);
     a0 = v0 < a0;
 
-    /* fragment 27: Branch */
     if (a0 == 0) { goto find_subdev_link_pad0x84; }
 
-    /* fragment 28: MemoryAccess */
     v1 = *(uint32_t *)((char *)v1 + 208);
 
 find_subdev_link_pad0xdc:
-    /* fragment 29: Arithmetic */
     a0 = 36;
     a1 = (uintptr_t)v0 * a0;
 
-    /* fragment 30: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 31: Arithmetic */
     v0 = a1 + v1;
 
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
@@ -26315,6 +24542,7 @@ void *find_subdev_link_pad(void *graph, void *descriptor)
 }
 #endif /* TX_ISP_T30_SHARED_SUBDEV */
 
+#line 26316
 int64_t isp_subdev_init_clks(uintptr_t subdev, uintptr_t clock_info)
 {
 	struct tx_isp_t30_subdev *sd = (void *)subdev;
@@ -26968,6 +25196,7 @@ static long tx_isp_t30_sensor_ioctl(struct file *file, unsigned int cmd,
 	return 0;
 }
 
+#line 26969
 static int tx_isp_t30_video_link_setup(struct tx_isp_t30_device *ispdev,
 				       unsigned long arg)
 {
@@ -27114,35 +25343,20 @@ static long tx_isp_unlocked_ioctl(struct file *a0_file, unsigned int a1,
 	uintptr_t a0 = (uintptr_t)a0_file;
     uint32_t *local_10 = 0;
     uint32_t local_14 = 0;
-    uint32_t local_34 = 0;
     uint32_t local_38 = 0;
     uint32_t local_3c = 0;
     uint32_t local_40 = 0;
     uint32_t local_44 = 0;
     uint32_t local_60 = 0;
     uint32_t local_64 = 0;
-    uint32_t local_68 = 0;
-    uint32_t local_6c = 0;
     uint32_t local_70 = 0;
     uint32_t local_74 = 0;
     uint32_t local_78 = 0;
     uint32_t local_7c = 0;
     uint32_t local_80 = 0;
     uint32_t local_84 = 0;
-    uint32_t local_88 = 0;
-    uint32_t local_8c = 0;
-    uint32_t local_90 = 0;
-    uint32_t local_94 = 0;
-    uint32_t local_98 = 0;
-    uint32_t local_9c = 0;
-    uint32_t local_a0 = 0;
-    uint32_t local_a4 = 0;
-    uint32_t local_a8 = 0;
-    uint32_t local_ac = 0;
     uint32_t *a3 = 0;
-    uint32_t at = 0;
     uintptr_t gp = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uintptr_t *s1 = 0;
     uintptr_t *s2 = 0;
@@ -27170,833 +25384,607 @@ static long tx_isp_unlocked_ioctl(struct file *a0_file, unsigned int a1,
 	if (video_ioctl_handled)
 		return video_ioctl_ret;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: Arithmetic */
     v0 = 2147745792;
 
-    /* fragment 2: StackAccess */
-    local_94 = s3;
-    local_ac = ra;
-    local_a8 = s8;
-    local_a4 = s7;
-    local_a0 = s6;
-    local_9c = s5;
-    local_98 = s4;
-    local_90 = s2;
-    local_8c = s1;
-    local_88 = s0;
     s0 = *(uint32_t *)((char *)a0 + 112);
     v1 = v0 + 22227;
 
-    /* fragment 3: Branch */
     s3 = s0 - 12;
     if (a1 == v1) { goto tx_isp_unlocked_ioctl0x90c; }
 
-    /* fragment 4: Arithmetic */
     v1 = v0 + 22228;
     v1 = a1 < v1;
 
-    /* fragment 5: Branch */
     s1 = a2;
     if (v1 == 0) { goto tx_isp_unlocked_ioctl0xac; }
 
-    /* fragment 6: Arithmetic */
     v1 = v0 + 22224;
 
-    /* fragment 7: Branch */
     int _bc_a1_7 = a1 == v1;
     v1 = v0 + 22225;
     if (_bc_a1_7) { goto tx_isp_unlocked_ioctl0x630; }
 
-    /* fragment 8: Arithmetic */
     a0 = a1 < v1;
 
-    /* fragment 9: Branch */
     if (a0 == 0) { goto tx_isp_unlocked_ioctl0x90; }
 
-    /* fragment 10: Arithmetic */
     v1 = v0 + 22034;
 
-    /* fragment 11: Branch */
     v0 = v0 + 22035;
     if (a1 == v1) { goto tx_isp_unlocked_ioctl0x5e8; }
 
-    /* fragment 12: Branch */
     int _bc_a1_12 = a1 == v0;
     v0 = 1074003968;
     if (_bc_a1_12) { goto tx_isp_unlocked_ioctl0x628; }
 
-    /* fragment 13: Arithmetic */
     v0 = v0 + 22054;
 
-    /* fragment 14: Branch */
     s2 = s0 + 44;
     if (a1 == v0) { goto tx_isp_unlocked_ioctl0x294; }
 
 tx_isp_unlocked_ioctl0x88:
-    /* fragment 15: Branch */
     s8 = 0;
     goto tx_isp_unlocked_ioctl0x6d0;
 
 tx_isp_unlocked_ioctl0x90:
-    /* fragment 16: Branch */
     v0 = 131072;
     if (a1 != v1) { goto tx_isp_unlocked_ioctl0x8f8; }
 
-    /* fragment 17: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_video_link_destroy_isra_0)(s3); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_video_link_destroy_isra_0)(s3);
 
-    /* fragment 18: Branch */
     s8 = 0;
     goto tx_isp_unlocked_ioctl0x6d0;
 
 tx_isp_unlocked_ioctl0xac:
-    /* fragment 19: ConstantLoad */
     v0 = 0xc0045627;
 
-    /* fragment 20: Branch */
     v0 = v0 + 22056;
     if (a1 == v1) { goto tx_isp_unlocked_ioctl0x350; }
 
-    /* fragment 21: Arithmetic */
     v0 = a1 < v0;
 
-    /* fragment 22: Branch */
     int _bc_v0_22 = v0 == 0;
     v0 = 2152726528;
     if (_bc_v0_22) { goto tx_isp_unlocked_ioctl0x148; }
 
-    /* fragment 23: Arithmetic */
     v1 = v0 + 22209;
 
-    /* fragment 24: Branch */
     v0 = v0 + 22210;
     if (a1 == v1) { goto tx_isp_unlocked_ioctl0x460; }
 
-    /* fragment 25: Branch */
     int _bc_a1_25 = a1 == v0;
     v0 = 2151153664;
     if (_bc_a1_25) { goto tx_isp_unlocked_ioctl0x520; }
 
-    /* fragment 26: Arithmetic */
     v0 = v0 + 22095;
 
-    /* fragment 27: Branch */
     int _bc_a1_27 = a1 != v0;
     v0 = a2 + 56;
     if (_bc_a1_27) { goto tx_isp_unlocked_ioctl0x88; }
 
-    /* fragment 28: MemoryAccess */
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
     v0 = (uintptr_t)v0 | a2;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 29: Branch */
     a0 = (uintptr_t)&LC4;
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x138; }
 
-    /* fragment 30: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0);
 
-    /* fragment 31: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 56); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 56);
 
-    /* fragment 32: Branch */
     v0 = (uintptr_t *)&local_14;
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0x914; }
 
 tx_isp_unlocked_ioctl0x138:
-    /* fragment 33: Arithmetic */
     a2 = 0;
     a3 = 596;
 
-    /* fragment 34: Branch */
     a2 = a2 + 2588;
     goto tx_isp_unlocked_ioctl0x288;
 
 tx_isp_unlocked_ioctl0x148:
-    /* fragment 35: ConstantLoad */
     v0 = 0xc0385650;
 
-    /* fragment 36: Branch */
     int _bc_a1_36 = a1 == v0;
     v0 = 3226468352;
     if (_bc_a1_36) { goto tx_isp_unlocked_ioctl0x9a0; }
 
-    /* fragment 37: Arithmetic */
     v0 = v0 + 22042;
 
-    /* fragment 38: Branch */
     s2 = a2 + 80;
     if (a1 != v0) { goto tx_isp_unlocked_ioctl0x88; }
 
-    /* fragment 39: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s2 = (uintptr_t)s2 | a2;
     v0 = (uintptr_t)s2 & (uintptr_t)v0;
 
-    /* fragment 40: Branch */
     s5 = (uintptr_t)&LC4;
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x27c; }
 
-    /* fragment 41: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0);
 
-    /* fragment 42: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 80); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 80);
 
-    /* fragment 43: Arithmetic */
     s4 = s0 + 44;
 
-    /* fragment 44: Branch */
     s0 = s0 + 108;
     if (a2 != 0) { goto tx_isp_unlocked_ioctl0x27c; }
 
-    /* fragment 45: ConstantLoad */
     s6 = 0x2000002;
 
 tx_isp_unlocked_ioctl0x1c4:
-    /* fragment 46: MemoryAccess */
     a0 = *(uint32_t *)((char *)s4 + 0);
 
-    /* fragment 47: Branch */
     if (a0 == 0) { goto tx_isp_unlocked_ioctl0x204; }
 
-    /* fragment 48: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 196);
     v0 = *(uint32_t *)((char *)v0 + 12);
 
-    /* fragment 49: Branch */
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x204; }
 
-    /* fragment 50: MemoryAccess */
     v0 = *(uint32_t *)((char *)v0 + 8);
 
-    /* fragment 51: Branch */
     a2 = (uintptr_t)&local_10;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x204; }
 
-    /* fragment 52: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0);
 
-    /* fragment 53: Branch */
     s8 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x204; }
 
-    /* fragment 54: Branch */
     if (v0 != s7) { goto tx_isp_unlocked_ioctl0x6d4; }
 
 tx_isp_unlocked_ioctl0x204:
-    /* fragment 55: Arithmetic */
     s4 = s4 + 4;
 
-    /* fragment 56: Branch */
     if (s4 != s0) { goto tx_isp_unlocked_ioctl0x1c4; }
 
-    /* fragment 57: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s2 = (uintptr_t)s2 & (uintptr_t)v0;
 
-    /* fragment 58: Branch */
     a0 = (uintptr_t)&LC4;
     if (s2 != 0) { goto tx_isp_unlocked_ioctl0x250; }
 
-    /* fragment 59: CallSetup */
-    __might_sleep((const char *)(uintptr_t)a0, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)a0, 201, 0);
 
-    /* fragment 60: CallSetup */
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 80); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 80);
 
-    /* fragment 61: Branch */
     s8 = a2;
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0x6d0; }
 
 tx_isp_unlocked_ioctl0x250:
-    /* fragment 62: CallSetup */
     a2 = 0;
     a3 = 422;
     a2 = a2 + 2752;
 
 tx_isp_unlocked_ioctl0x25c:
-    /* fragment 63: CallSetup */
     a1 = (uint32_t *)&LC6;
-    a1 = a1;
 
 tx_isp_unlocked_ioctl0x264:
-    /* fragment 64: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1, (uintptr_t)a2, (uintptr_t)a3);	/* #369 fmt a1, args a2/a3 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)a1, (uintptr_t)a2, (uintptr_t)a3);	/* #369 fmt a1, args a2/a3 */
 
-    /* fragment 65: Branch */
     s8 = -14;
     goto tx_isp_unlocked_ioctl0x6d0;
 
 tx_isp_unlocked_ioctl0x27c:
-    /* fragment 66: Arithmetic */
     a2 = 0;
     a3 = 408;
     a2 = a2 + 2752;
 
 tx_isp_unlocked_ioctl0x288:
-    /* fragment 67: Arithmetic */
     a1 = (uint32_t *)&LC5;
 
-    /* fragment 68: Branch */
     a1 = (uint32_t *)&LC5;
     goto tx_isp_unlocked_ioctl0x264;
 
 tx_isp_unlocked_ioctl0x294:
-    /* fragment 69: ConstantLoad */
     s3 = 0x2000003;
 
 tx_isp_unlocked_ioctl0x2a4:
-    /* fragment 70: MemoryAccess */
     a0 = *(uint32_t *)((char *)s2 + 0);
 
-    /* fragment 71: Branch */
     if (a0 == 0) { goto tx_isp_unlocked_ioctl0x2e4; }
 
-    /* fragment 72: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 196);
     v0 = *(uint32_t *)((char *)v0 + 12);
 
-    /* fragment 73: Branch */
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2e4; }
 
-    /* fragment 74: MemoryAccess */
     v0 = *(uint32_t *)((char *)v0 + 8);
 
-    /* fragment 75: Branch */
     a2 = (uintptr_t)&local_10;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2e4; }
 
-    /* fragment 76: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0);
 
-    /* fragment 77: Branch */
     s8 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2e4; }
 
-    /* fragment 78: Branch */
     if (v0 != s4) { goto tx_isp_unlocked_ioctl0x6d4; }
 
 tx_isp_unlocked_ioctl0x2e4:
-    /* fragment 79: Arithmetic */
     s2 = s2 + 4;
 
-    /* fragment 80: Branch */
     v0 = s1 + 4;
     if (s2 != s0) { goto tx_isp_unlocked_ioctl0x2a4; }
 
-    /* fragment 81: MemoryAccess */
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
     v0 = (uintptr_t)v0 | (uintptr_t)s1;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 82: Branch */
     a0 = (uintptr_t)&LC4;
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x340; }
 
-    /* fragment 83: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0);
 
-    /* fragment 84: CallSetup */
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 4);
 
-    /* fragment 85: Branch */
     s8 = a2;
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0x6d0; }
 
 tx_isp_unlocked_ioctl0x340:
-    /* fragment 86: Arithmetic */
     a2 = 0;
     a3 = 447;
 
-    /* fragment 87: Branch */
     a2 = a2 + 2728;
     goto tx_isp_unlocked_ioctl0x25c;
 
 tx_isp_unlocked_ioctl0x350:
-    /* fragment 88: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s2 = a2 + 4;
     s2 = (uintptr_t)s2 | a2;
     v0 = (uintptr_t)s2 & (uintptr_t)v0;
 
-    /* fragment 89: Branch */
     s5 = (uintptr_t)&LC4;
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x450; }
 
-    /* fragment 90: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0);
 
-    /* fragment 91: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4);
 
-    /* fragment 92: Arithmetic */
     s3 = s0 + 44;
 
-    /* fragment 93: Branch */
     s0 = s0 + 108;
     if (a2 != 0) { goto tx_isp_unlocked_ioctl0x450; }
 
-    /* fragment 94: ConstantLoad */
     s6 = 0x2000004;
 
 tx_isp_unlocked_ioctl0x3b4:
-    /* fragment 95: MemoryAccess */
     a0 = *(uint32_t *)((char *)s3 + 0);
 
-    /* fragment 96: Branch */
     if (a0 == 0) { goto tx_isp_unlocked_ioctl0x3f4; }
 
-    /* fragment 97: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 196);
     v0 = *(uint32_t *)((char *)v0 + 12);
 
-    /* fragment 98: Branch */
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x3f4; }
 
-    /* fragment 99: MemoryAccess */
     v0 = *(uint32_t *)((char *)v0 + 8);
 
-    /* fragment 100: Branch */
     a2 = (uintptr_t)&local_10;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x3f4; }
 
-    /* fragment 101: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0);
 
-    /* fragment 102: Branch */
     s8 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x3f4; }
 
-    /* fragment 103: Branch */
     if (v0 != s7) { goto tx_isp_unlocked_ioctl0x6d4; }
 
 tx_isp_unlocked_ioctl0x3f4:
-    /* fragment 104: Arithmetic */
     s3 = s3 + 4;
 
-    /* fragment 105: Branch */
     if (s0 != s3) { goto tx_isp_unlocked_ioctl0x3b4; }
 
-    /* fragment 106: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s2 = (uintptr_t)s2 & (uintptr_t)v0;
 
-    /* fragment 107: Branch */
     a0 = (uintptr_t)&LC4;
     if (s2 != 0) { goto tx_isp_unlocked_ioctl0x440; }
 
-    /* fragment 108: CallSetup */
-    __might_sleep((const char *)(uintptr_t)a0, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)a0, 201, 0);
 
-    /* fragment 109: CallSetup */
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 4);
 
-    /* fragment 110: Branch */
     s8 = a2;
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0x6d0; }
 
 tx_isp_unlocked_ioctl0x440:
-    /* fragment 111: Arithmetic */
     a2 = 0;
     a3 = 477;
 
-    /* fragment 112: Branch */
     a2 = a2 + 2704;
     goto tx_isp_unlocked_ioctl0x25c;
 
 tx_isp_unlocked_ioctl0x450:
-    /* fragment 113: Arithmetic */
     a2 = 0;
     a3 = 462;
 
-    /* fragment 114: Branch */
     a2 = a2 + 2704;
     goto tx_isp_unlocked_ioctl0x288;
 
 tx_isp_unlocked_ioctl0x460:
-    /* fragment 115: MemoryAccess */
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
     v0 = a2 + 80;
     v0 = (uintptr_t)v0 | a2;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 116: Branch */
     a0 = (uintptr_t)&LC4;
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x4bc; }
 
-    /* fragment 117: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0);
 
-    /* fragment 118: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 80); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 80);
 
-    /* fragment 119: Arithmetic */
     s2 = -515;
     s1 = s0 + 44;
 
-    /* fragment 120: Branch */
     s0 = s0 + 108;
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0x4cc; }
 
 tx_isp_unlocked_ioctl0x4bc:
-    /* fragment 121: Arithmetic */
     a2 = 0;
     a3 = 492;
 
-    /* fragment 122: Branch */
     a2 = a2 + 2672;
     goto tx_isp_unlocked_ioctl0x288;
 
 tx_isp_unlocked_ioctl0x4cc:
-    /* fragment 123: MemoryAccess */
     a0 = *(uint32_t *)((char *)s1 + 0);
 
-    /* fragment 124: Branch */
     if (a0 == 0) { goto tx_isp_unlocked_ioctl0x50c; }
 
-    /* fragment 125: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 196);
     v0 = *(uint32_t *)((char *)v0 + 12);
 
-    /* fragment 126: Branch */
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x50c; }
 
-    /* fragment 127: MemoryAccess */
     v0 = *(uint32_t *)((char *)v0 + 8);
 
-    /* fragment 128: Branch */
     a2 = (uintptr_t)&local_10;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x50c; }
 
-    /* fragment 129: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0);
 
-    /* fragment 130: Branch */
     s8 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x50c; }
 
-    /* fragment 131: Branch */
     if (v0 != s2) { goto tx_isp_unlocked_ioctl0x6d4; }
 
 tx_isp_unlocked_ioctl0x50c:
-    /* fragment 132: Arithmetic */
     s1 = s1 + 4;
 
-    /* fragment 133: Branch */
     s8 = 0;
     if (s0 != s1) { goto tx_isp_unlocked_ioctl0x4cc; }
 
-    /* fragment 134: Branch */
     goto tx_isp_unlocked_ioctl0x6d4;
 
 tx_isp_unlocked_ioctl0x520:
-    /* fragment 135: MemoryAccess */
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
     v0 = a2 + 80;
     v0 = (uintptr_t)v0 | a2;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 136: Branch */
     a0 = (uintptr_t)&LC4;
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x5d8; }
 
-    /* fragment 137: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0);
 
-    /* fragment 138: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 80); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 80);
 
-    /* fragment 139: Arithmetic */
     s1 = s0 + 44;
 
-    /* fragment 140: Branch */
     s0 = s0 + 108;
     if (a2 != 0) { goto tx_isp_unlocked_ioctl0x5d8; }
 
-    /* fragment 141: ConstantLoad */
     s2 = 0x2000001;
 
 tx_isp_unlocked_ioctl0x584:
-    /* fragment 142: MemoryAccess */
     a0 = *(uint32_t *)((char *)s1 + 0);
 
-    /* fragment 143: Branch */
     if (a0 == 0) { goto tx_isp_unlocked_ioctl0x5c4; }
 
-    /* fragment 144: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 196);
     v0 = *(uint32_t *)((char *)v0 + 12);
 
-    /* fragment 145: Branch */
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x5c4; }
 
-    /* fragment 146: MemoryAccess */
     v0 = *(uint32_t *)((char *)v0 + 8);
 
-    /* fragment 147: Branch */
     a2 = (uintptr_t)&local_10;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x5c4; }
 
-    /* fragment 148: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0);
 
-    /* fragment 149: Branch */
     s8 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x5c4; }
 
-    /* fragment 150: Branch */
     if (v0 != s3) { goto tx_isp_unlocked_ioctl0x6d4; }
 
 tx_isp_unlocked_ioctl0x5c4:
-    /* fragment 151: Arithmetic */
     s1 = s1 + 4;
 
-    /* fragment 152: Branch */
     s8 = 0;
     if (s1 != s0) { goto tx_isp_unlocked_ioctl0x584; }
 
-    /* fragment 153: Branch */
     goto tx_isp_unlocked_ioctl0x6d4;
 
 tx_isp_unlocked_ioctl0x5d8:
-    /* fragment 154: Arithmetic */
     a2 = 0;
     a3 = 517;
 
-    /* fragment 155: Branch */
     a2 = a2 + 2640;
     goto tx_isp_unlocked_ioctl0x288;
 
 tx_isp_unlocked_ioctl0x5e8:
-    /* fragment 156: Arithmetic */
     a1 = 1;
 
 tx_isp_unlocked_ioctl0x5ec:
-    /* fragment 157: Arithmetic */
     t9 = 131072;
     a0 = s3;
     t9 = t9 - 27152;
 
 tx_isp_unlocked_ioctl0x5f8:
-    /* fragment 158: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int32_t)v0;
 
-    /* fragment 159: IndirectTailCall */
-    /* unmatched fragment 159 (IndirectTailCall): indirect tail call target register t9 has no known symbol */
     /* asm: 1a548:	03200008 	jr	t9 */
     /* asm: 1a54c:	27bd00b0 	addiu	sp,sp,176 */
 
 tx_isp_unlocked_ioctl0x628:
-    /* fragment 160: Branch */
     a1 = 0;
     goto tx_isp_unlocked_ioctl0x5ec;
 
 tx_isp_unlocked_ioctl0x630:
-    /* fragment 161: Arithmetic */
     v0 = a2 + 4;
     v0 = (uintptr_t)v0 | a2;
 
-    /* fragment 162: StackAccess */
     local_78 = v0;
     local_10 = 0;
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     v1 = local_78;
     v0 = v1 & (uintptr_t)v0;
 
-    /* fragment 163: Branch */
     int _bc_v0_163 = v0 != 0;
     v0 = (uintptr_t *)&LC4;
     if (_bc_v0_163) { goto tx_isp_unlocked_ioctl0x698; }
 
-    /* fragment 164: CallSetup */
     local_84 = v0;
     local_7c = (uintptr_t)&__might_sleep;
-    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0);
 
-    /* fragment 165: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_60, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_60, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 4);
 
-    /* fragment 166: Branch */
     s8 = a2;
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0x6a8; }
 
 tx_isp_unlocked_ioctl0x698:
-    /* fragment 167: Arithmetic */
     a2 = 0;
     a3 = 327;
 
-    /* fragment 168: Branch */
     a2 = a2 + 2616;
     goto tx_isp_unlocked_ioctl0x288;
 
 tx_isp_unlocked_ioctl0x6a8:
-    /* fragment 169: StackAccess */
     a2 = local_60;
     v0 = a2 < 3;
 
-    /* fragment 170: Branch */
     a1 = (uint32_t *)&LC7;
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x704; }
 
-    /* fragment 171: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC7, (uintptr_t)a2);	/* #369 "%u" arg a2 = local_60 */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC7, (uintptr_t)a2);	/* #369 "%u" arg a2 = local_60 */
 
-    /* fragment 172: Arithmetic */
     s8 = -22;
 
 tx_isp_unlocked_ioctl0x6d0:
-    /* fragment 173: Epilogue */
     /* OEM 0x1a5f8..0x1a618 returns s8 (move v0,s8) like 0x6d4; the lift returned the
      * stale v0, e.g. the cmd constant 0x40055898 for unknown commands (#371) */
     return (int32_t)s8;
 
 tx_isp_unlocked_ioctl0x6d4:
-    /* fragment 174: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 175: Arithmetic */
     v0 = s8;
 
-    /* fragment 176: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int32_t)v0;
 
 tx_isp_unlocked_ioctl0x704:
-    /* fragment 177: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 268);
 
-    /* fragment 178: Branch */
     if (a2 == v0) { goto tx_isp_unlocked_ioctl0x6d4; }
 
-    /* fragment 179: Arithmetic */
     a0 = 0;
     v0 = a2 << 3;
     a0 = a0 + 2876;
     v0 = v0 + a0;
 
-    /* fragment 180: MemoryAccess */
     s2 = *(uint32_t *)((char *)v0 + 0);
     v0 = *(uint32_t *)((char *)v0 + 4);
     local_80 = v0;
     v0 = -3;
     a2 = a2 & (uintptr_t)v0;
 
-    /* fragment 181: Branch */
     s4 = 131072;
     if (a2 != 0) { goto tx_isp_unlocked_ioctl0x74c; }
 
-    /* fragment 182: CallSetup */
     v0 = (uintptr_t *)&ispscalerwh;
     v0 = *(uint32_t *)((char *)((char *)&ispscalerwh));
     v0 = 0 < v0;
     *(uint8_t *)((char *)s2 + 5) = v0;
 
 tx_isp_unlocked_ioctl0x74c:
-    /* fragment 183: CallSetup */
     s4 = s4 - 26212;
     s6 = 4;
     s7 = 3;
 
 tx_isp_unlocked_ioctl0x758:
-    /* fragment 184: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)find_subdev_link_pad)(s3, s2); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)find_subdev_link_pad)(s3, s2);
 
-    /* fragment 185: CallSetup */
     s5 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)find_subdev_link_pad)(s3, s2 + 8); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)find_subdev_link_pad)(s3, s2 + 8);
 
-    /* fragment 186: Branch */
     t1 = v0;
     if (s5 == 0) { goto tx_isp_unlocked_ioctl0x868; }
 
-    /* fragment 187: Branch */
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x868; }
 
-    /* fragment 188: MemoryAccess */
     v0 = *(uint8_t *)((char *)v0 + 6);
     a0 = *(uint8_t *)((char *)s5 + 6);
     t0 = *(uint32_t *)((char *)s2 + 16);
     a0 = a0 & (uintptr_t)v0;
     a0 = a0 & t0;
 
-    /* fragment 189: Branch */
     a1 = (uint32_t *)&LC8;
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0x7bc; }
 
-    /* fragment 190: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC8); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC8);
 
-    /* fragment 191: Branch */
     s8 = -1;
     goto tx_isp_unlocked_ioctl0x6d0;
 
 tx_isp_unlocked_ioctl0x7bc:
-    /* fragment 192: MemoryAccess */
     a0 = *(uint8_t *)((char *)s5 + 7);
 
-    /* fragment 193: Branch */
     a1 = (uint32_t *)&LC9;
     if (a0 == s6) { goto tx_isp_unlocked_ioctl0x7d4; }
 
-    /* fragment 194: MemoryAccess */
     v0 = *(uint8_t *)((char *)t1 + 7);
 
-    /* fragment 195: Branch */
     if (v0 != s6) { goto tx_isp_unlocked_ioctl0x7f4; }
 
 tx_isp_unlocked_ioctl0x7d4:
-    /* fragment 196: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC9, 275); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC9, 275);
 
-    /* fragment 197: Branch */
     s8 = -1;
     goto tx_isp_unlocked_ioctl0x6d0;
 
 tx_isp_unlocked_ioctl0x7f4:
-    /* fragment 198: Branch */
     t2 = s5 + 8;
     if (a0 != s7) { goto tx_isp_unlocked_ioctl0x814; }
 
-    /* fragment 199: MemoryAccess */
     v0 = *(uint32_t *)((char *)s5 + 12);
 
-    /* fragment 200: Branch */
     a1 = 131072;
     if (t1 == v0) { goto tx_isp_unlocked_ioctl0x814; }
 
-    /* fragment 201: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)subdev_video_destroy_link_isra_0)(t2, a1 - 25296); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)subdev_video_destroy_link_isra_0)(t2, a1 - 25296);
 
 tx_isp_unlocked_ioctl0x814:
-    /* fragment 202: MemoryAccess */
     v0 = *(uint8_t *)((char *)t1 + 7);
 
-    /* fragment 203: Branch */
     a2 = t1 + 8;
     if (v0 != s7) { goto tx_isp_unlocked_ioctl0x838; }
 
-    /* fragment 204: MemoryAccess */
     v0 = *(uint32_t *)((char *)t1 + 12);
 
-    /* fragment 205: Branch */
     a1 = 131072;
     if (s5 == v0) { goto tx_isp_unlocked_ioctl0x838; }
 
-    /* fragment 206: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)subdev_video_destroy_link_isra_0)(a2, a1 - 25296); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)subdev_video_destroy_link_isra_0)(a2, a1 - 25296);
 
 tx_isp_unlocked_ioctl0x838:
-    /* fragment 207: Arithmetic */
     a0 = t0 | 1;
     v0 = 3;
 
-    /* fragment 208: MemoryAccess */
     *(uint32_t *)((char *)s5 + 8) = s5;
     *(uint32_t *)((char *)s5 + 12) = t1;
     *(uint32_t *)((char *)s5 + 16) = a2;
@@ -28009,15 +25997,12 @@ tx_isp_unlocked_ioctl0x838:
     *(uint8_t *)((char *)t1 + 7) = v0;
 
 tx_isp_unlocked_ioctl0x868:
-    /* fragment 209: StackAccess */
     v0 = local_80;
     s8 = s8 + 1;
 
-    /* fragment 210: Branch */
     s2 = s2 + 20;
     if (v0 != s8) { goto tx_isp_unlocked_ioctl0x758; }
 
-    /* fragment 211: StackAccess */
     v0 = local_60;
     v1 = (uintptr_t)&isph;
     *(uint32_t *)((char *)s0 + 268) = v0;
@@ -28031,55 +26016,42 @@ tx_isp_unlocked_ioctl0x868:
     v1 = local_78;
     v0 = v1 & (uintptr_t)v0;
 
-    /* fragment 212: Branch */
     int _bc_v0_212 = v0 != 0;
     v0 = local_84;
     if (_bc_v0_212) { goto tx_isp_unlocked_ioctl0x8e8; }
 
-    /* fragment 213: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC4, 201, 0);
 
-    /* fragment 214: CallSetup */
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 4);
 
-    /* fragment 215: Branch */
     s8 = a2;
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0x6d0; }
 
 tx_isp_unlocked_ioctl0x8e8:
-    /* fragment 216: Arithmetic */
     a2 = 0;
     a3 = 360;
 
-    /* fragment 217: Branch */
     a2 = a2 + 2616;
     goto tx_isp_unlocked_ioctl0x25c;
 
 tx_isp_unlocked_ioctl0x8f8:
-    /* fragment 218: Arithmetic */
     a1 = 1;
 
 tx_isp_unlocked_ioctl0x8fc:
-    /* fragment 219: Arithmetic */
     t9 = 131072;
     a0 = s3;
 
-    /* fragment 220: Branch */
     t9 = t9 - 26900;
     goto tx_isp_unlocked_ioctl0x5f8;
 
 tx_isp_unlocked_ioctl0x90c:
-    /* fragment 221: Branch */
     a1 = 0;
     goto tx_isp_unlocked_ioctl0x8fc;
 
 tx_isp_unlocked_ioctl0x914:
-    /* fragment 222: StackAccess */
     v1 = local_3c;
     local_60 = v0;
     v0 = local_38;
-    local_6c = v1;
-    local_68 = v0;
     v1 = local_44;
     v0 = local_40;
     s2 = 33554432;
@@ -28091,157 +26063,116 @@ tx_isp_unlocked_ioctl0x914:
     s3 = -515;
 
 tx_isp_unlocked_ioctl0x94c:
-    /* fragment 223: MemoryAccess */
     a0 = *(uint32_t *)((char *)s1 + 0);
 
-    /* fragment 224: Branch */
     if (a0 == 0) { goto tx_isp_unlocked_ioctl0x98c; }
 
-    /* fragment 225: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 196);
     v0 = *(uint32_t *)((char *)v0 + 12);
 
-    /* fragment 226: Branch */
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x98c; }
 
-    /* fragment 227: MemoryAccess */
     v0 = *(uint32_t *)((char *)v0 + 8);
 
-    /* fragment 228: Branch */
     a2 = (uintptr_t)&local_60;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x98c; }
 
-    /* fragment 229: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0);
 
-    /* fragment 230: Branch */
     s8 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x98c; }
 
-    /* fragment 231: Branch */
     if (v0 != s3) { goto tx_isp_unlocked_ioctl0x6d4; }
 
 tx_isp_unlocked_ioctl0x98c:
-    /* fragment 232: Arithmetic */
     s1 = s1 + 4;
 
-    /* fragment 233: Branch */
     s8 = 0;
     if (s1 != s0) { goto tx_isp_unlocked_ioctl0x94c; }
 
-    /* fragment 234: Branch */
     goto tx_isp_unlocked_ioctl0x6d4;
 
 tx_isp_unlocked_ioctl0x9a0:
-    /* fragment 235: MemoryAccess */
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s2 = a2 + 56;
     s2 = (uintptr_t)s2 | a2;
     v0 = (uintptr_t)s2 & (uintptr_t)v0;
 
-    /* fragment 236: Branch */
     a2 = 0;
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x9f4; }
 
-    /* fragment 237: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC4, 201, a2); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)&LC4, 201, a2);
 
-    /* fragment 238: CallSetup */
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 56); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s1), 56);
 
-    /* fragment 239: Branch */
     v0 = (uintptr_t *)&local_14;
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0xa04; }
 
 tx_isp_unlocked_ioctl0x9f4:
-    /* fragment 240: Arithmetic */
     a3 = 626;
 
 tx_isp_unlocked_ioctl0x9f8:
-    /* fragment 241: Arithmetic */
     a2 = 0;
 
-    /* fragment 242: Branch */
     a2 = a2 + 2560;
     goto tx_isp_unlocked_ioctl0x288;
 
 tx_isp_unlocked_ioctl0xa04:
-    /* fragment 243: StackAccess */
     v1 = local_3c;
     local_60 = v0;
     v0 = local_38;
     s6 = 33554432;
     s3 = s0 + 44;
-    local_68 = v0;
-    local_6c = v1;
     s0 = s0 + 108;
     s6 = s6 + 16;
     s7 = -515;
 
 tx_isp_unlocked_ioctl0xa2c:
-    /* fragment 244: MemoryAccess */
     a0 = *(uint32_t *)((char *)s3 + 0);
 
-    /* fragment 245: Branch */
     if (a0 == 0) { goto tx_isp_unlocked_ioctl0xa6c; }
 
-    /* fragment 246: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 196);
     v0 = *(uint32_t *)((char *)v0 + 12);
 
-    /* fragment 247: Branch */
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0xa6c; }
 
-    /* fragment 248: MemoryAccess */
     v0 = *(uint32_t *)((char *)v0 + 8);
 
-    /* fragment 249: Branch */
     a2 = (uintptr_t)&local_60;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0xa6c; }
 
-    /* fragment 250: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0);
 
-    /* fragment 251: Branch */
     s8 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0xa6c; }
 
-    /* fragment 252: Branch */
     if (v0 != s7) { goto tx_isp_unlocked_ioctl0x6d4; }
 
 tx_isp_unlocked_ioctl0xa6c:
-    /* fragment 253: Arithmetic */
     s3 = s3 + 4;
 
-    /* fragment 254: Branch */
     v0 = local_70;
     if (s0 != s3) { goto tx_isp_unlocked_ioctl0xa2c; }
 
-    /* fragment 255: StackAccess */
     v1 = local_74;
     local_40 = v0;
     v0 = local_64;
     local_44 = v1;
-    local_34 = v0;
     v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
     s2 = (uintptr_t)s2 & (uintptr_t)v0;
 
-    /* fragment 256: Branch */
     a0 = (uintptr_t)&LC4;
     if (s2 != 0) { goto tx_isp_unlocked_ioctl0xacc; }
 
-    /* fragment 257: CallSetup */
-    __might_sleep((const char *)(uintptr_t)a0, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep((const char *)(uintptr_t)a0, 201, 0);
 
-    /* fragment 258: CallSetup */
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 56); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 56);
 
-    /* fragment 259: Branch */
     s8 = a2;
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0x6d0; }
 
 tx_isp_unlocked_ioctl0xacc:
-    /* fragment 260: Branch */
     a3 = 644;
     goto tx_isp_unlocked_ioctl0x9f8;
 
@@ -28393,28 +26324,18 @@ int32_t tx_isp_module_init(uint32_t *arg1, void *arg2)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ac44 origin=fragment_seed original=tx_isp_module_deinit */
 int32_t tx_isp_module_deinit(uint32_t a0)
 {
-    uint32_t *a1 = 0;
     uint32_t a2 = 0;
-    uint32_t ra = 0;
     uint32_t t9 = 0;
 
-    /* fragment 0: Branch */
     if (a0 == 0) { goto tx_isp_module_deinit0x1c; }
 
-    /* fragment 1: Arithmetic */
     t9 = (uintptr_t)&memset;
     a2 = 128;
-    t9 = t9;
 
-    /* fragment 2: IndirectTailCall */
     return memset((void *)(uintptr_t)a0, 0, a2);
 
 tx_isp_module_deinit0x1c:
-    /* fragment 3: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 4: Unknown */
-    /* unmatched fragment 4 (Unknown): no deterministic matcher for Unknown */
     /* asm: 1ac64:	00000000 	nop */
 
     return 0;
@@ -28493,6 +26414,7 @@ fail:
 	return ret;
 }
 
+#line 28494
 int tx_isp_subdev_init(struct platform_device *pdev, void *subdev, void *ops)
 {
 	struct tx_isp_t30_subdev *sd = subdev;
@@ -28850,14 +26772,11 @@ int32_t sinfo_count_open(void)
     uint32_t a2 = 0;
     uint32_t t9 = 0;
 
-    /* fragment 0: Arithmetic */
     a0 = a1;
     t9 = (uintptr_t)&single_open;
     a1 = 131072;
     a2 = 0;
-    t9 = t9;
 
-    /* fragment 1: IndirectTailCall */
     return single_open((void *)(uintptr_t)a0, (void *)(uintptr_t)(a1 - 18208), (void *)(uintptr_t)a2);
 
     return 0;
@@ -29002,55 +26921,36 @@ int32_t tx_isp_sinfo_driver_add(void *arg1, int16_t arg2, int32_t arg3)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001bcac origin=fragment_seed original=tx_isp_sinfo_sensor_bind */
 int32_t tx_isp_sinfo_sensor_bind(uint32_t a0, uint32_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
     uintptr_t a2 = 0;
     uint32_t *a3 = 0;
-    uint32_t ra = 0;
     uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
     uint32_t *s2 = 0;
     uint32_t t0 = 0;
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    /* fragment 0: Branch */
     if (a0 == 0) { goto tx_isp_sinfo_sensor_bind0x1b0; }
 
-    /* fragment 1: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 2: CallSetup */
     s0 = a0;
     s2 = a1;
-    mutex_lock((void *)(uintptr_t)&tx_isp_platform_device); /* jalr target resolved by relocation */
+    mutex_lock((void *)(uintptr_t)&tx_isp_platform_device);
 
-    /* fragment 3: ConstantLoad */
     v0 = ((char *)&sinfo_slots);
 
 tx_isp_sinfo_sensor_bind0x50:
-    /* fragment 4: MemoryAccess */
     a3 = *(uint8_t *)((char *)a0 + 0);
 
-    /* fragment 5: Branch */
     if (a3 == 0) { goto tx_isp_sinfo_sensor_bind0xb4; }
 
-    /* fragment 6: MemoryAccess */
     a3 = *(uint32_t *)((char *)a0 + 8);
 
-    /* fragment 7: Branch */
     if (s2 != a3) { goto tx_isp_sinfo_sensor_bind0xb4; }
 
-    /* fragment 8: MemoryAccess */
     a3 = *(uint32_t *)((char *)a0 + 16);
 
-    /* fragment 9: Branch */
     v1 = v1 + 1;
     if (a3 != 0) { goto tx_isp_sinfo_sensor_bind0xb8; }
 
-    /* fragment 10: CallSetup */
     v1 = v1 - 1;
     a0 = 160;
     a1 = v1 * a0;
@@ -29058,46 +26958,32 @@ tx_isp_sinfo_sensor_bind0x50:
     *(uint32_t *)((char *)v1 + 16) = s0;
 
 tx_isp_sinfo_sensor_bind0x88:
-    /* fragment 11: CallSetup */
     v0 = (uintptr_t *)&mutex_unlock;
 
 tx_isp_sinfo_sensor_bind0x8c:
-    /* fragment 12: CallSetup */
-    mutex_unlock((void *)(uintptr_t)&tx_isp_platform_device); /* jalr target resolved by relocation */
+    mutex_unlock((void *)(uintptr_t)&tx_isp_platform_device);
 
-    /* fragment 13: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 14: Arithmetic */
     v0 = 0;
 
-    /* fragment 15: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int32_t)v0;
 
 tx_isp_sinfo_sensor_bind0xb4:
-    /* fragment 16: Arithmetic */
     v1 = v1 + 1;
 
 tx_isp_sinfo_sensor_bind0xb8:
-    /* fragment 17: Branch */
     a0 = a0 + 160;
     if (v1 != a1) { goto tx_isp_sinfo_sensor_bind0x50; }
 
-    /* fragment 18: Arithmetic */
     v1 = v0;
     a1 = 0;
     a0 = 4;
 
-    /* fragment 19: MemoryAccess */
     a3 = *(uint8_t *)((char *)v1 + 0);
 
 tx_isp_sinfo_sensor_bind0xd0:
-    /* fragment 20: Branch */
     a1 = a1 + 1;
     if (a3 != 0) { goto tx_isp_sinfo_sensor_bind0x1a0; }
 
-    /* fragment 21: Arithmetic */
     a1 = a1 - 1;
     a0 = 160;
     v1 = a1 * a0;
@@ -29106,20 +26992,15 @@ tx_isp_sinfo_sensor_bind0xd0:
     v1 = 0;
 
 tx_isp_sinfo_sensor_bind0xf0:
-    /* fragment 22: MemoryAccess */
     t0 = *(uint8_t *)((char *)v0 + 0);
 
-    /* fragment 23: Branch */
     if (t0 == 0) { goto tx_isp_sinfo_sensor_bind0x174; }
 
-    /* fragment 24: MemoryAccess */
     t0 = *(uint32_t *)((char *)v0 + 8);
 
-    /* fragment 25: Branch */
     v1 = v1 + 1;
     if (s2 != t0) { goto tx_isp_sinfo_sensor_bind0x178; }
 
-    /* fragment 26: Arithmetic */
     v1 = v1 - 1;
     a3 = 160;
     t0 = v1 * (uintptr_t)a3;
@@ -29128,74 +27009,57 @@ tx_isp_sinfo_sensor_bind0xf0:
     a3 = 1;
     v1 = t0 + a2;
 
-    /* fragment 27: MemoryAccess */
     *(uint8_t *)((char *)v1 + 0) = a3;
     a3 = *(uint32_t *)((char *)v0 + 4);
 
 tx_isp_sinfo_sensor_bind0x12c:
-    /* fragment 28: Arithmetic */
     v1 = 160;
     t0 = a1 * v1;
     v1 = t0 + a2;
 
-    /* fragment 29: MemoryAccess */
     *(uint32_t *)((char *)v1 + 4) = a3;
     *(uint32_t *)((char *)v1 + 8) = s2;
 
-    /* fragment 30: Branch */
     v1 = 0;
     if (v0 == 0) { goto tx_isp_sinfo_sensor_bind0x14c; }
 
-    /* fragment 31: CallSetup */
     v1 = *(uint16_t *)((char *)v0 + 12);
 
 tx_isp_sinfo_sensor_bind0x14c:
-    /* fragment 32: CallSetup */
     *(uint16_t *)((char *)((a1 * 160) + a2) + 12) = v1;
     *(uint32_t *)((char *)((a1 * 160) + a2) + 16) = (uintptr_t)s0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)sinfo_slot_publish)(a0, a1);	/* #369 slot index a1 (as tx_isp_sinfo_driver_add) */ /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)sinfo_slot_publish)(a0, a1);	/* #369 slot index a1 (as tx_isp_sinfo_driver_add) */
 
-    /* fragment 33: Branch */
     v0 = (uintptr_t *)&mutex_unlock;
     goto tx_isp_sinfo_sensor_bind0x8c;
 
 tx_isp_sinfo_sensor_bind0x174:
-    /* fragment 34: Arithmetic */
     v1 = v1 + 1;
 
 tx_isp_sinfo_sensor_bind0x178:
-    /* fragment 35: Branch */
     v0 = v0 + 160;
     if (v1 != a3) { goto tx_isp_sinfo_sensor_bind0xf0; }
 
-    /* fragment 36: Arithmetic */
     v0 = 160;
     v1 = a1 * (uintptr_t)v0;
     a3 = 0;
     v0 = v1 + a2;
     v1 = 1;
 
-    /* fragment 37: MemoryAccess */
     *(uint8_t *)((char *)v0 + 0) = v1;
 
-    /* fragment 38: Branch */
     v0 = 0;
     goto tx_isp_sinfo_sensor_bind0x12c;
 
 tx_isp_sinfo_sensor_bind0x1a0:
-    /* fragment 39: Branch */
     v1 = v1 + 160;
     if (a1 == a0) { goto tx_isp_sinfo_sensor_bind0x88; }
 
-    /* fragment 40: Branch */
     a3 = *(uint8_t *)((char *)(v1) + 0);
     goto tx_isp_sinfo_sensor_bind0xd0;
 
 tx_isp_sinfo_sensor_bind0x1b0:
-    /* fragment 41: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 42: Arithmetic */
     v0 = -22;
 
     return 0;
@@ -29210,7 +27074,6 @@ int sinfo_show(struct seq_file *seq)
 	void *hw;
 	void *reg;
 	uint32_t val;
-	const char *fmt;
 	uint32_t divisor;
 	uint32_t quotient;
 	const char *status;
@@ -29317,50 +27180,30 @@ out:
 int32_t tx_isp_sinfo_init(void)
 {
     uint32_t *local_10 = 0;
-    uint32_t local_1c = 0;
-    uint32_t a0 = 0;
-    uint32_t *a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
+    v0 = (uintptr_t *)proc_mkdir((const char *)(int32_t *)&LC8, (void *)(uintptr_t)0);
 
-    /* fragment 1: CallSetup */
-    v0 = (uintptr_t *)proc_mkdir((const char *)(int32_t *)&LC8, (void *)(uintptr_t)0); /* jalr target resolved by relocation */
-
-    /* fragment 2: Arithmetic */
     v1 = (uintptr_t)&vic_cmd_buf;
 
-    /* fragment 3: Branch */
     int _bc_v0_3 = v0 != 0;
     *(uint32_t *)((char *)v1 + 15888) = v0;
     if (_bc_v0_3) { goto tx_isp_sinfo_init0x50; }
 
-    /* fragment 4: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC9); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }))); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC9); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
 
-    /* fragment 5: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int32_t)v0;
 
 tx_isp_sinfo_init0x44:
-    /* fragment 6: Arithmetic */
     v0 = 0;
 
-    /* fragment 7: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int32_t)v0;
 
 tx_isp_sinfo_init0x50:
-    /* fragment 8: CallSetup */
     local_10 = 0;
-    v0 = (uintptr_t *)proc_create_data((const char *)(uintptr_t)&LC10, 292, (void *)(uintptr_t)v0, (void *)(uintptr_t)(0 + 2944), local_10); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)proc_create_data((const char *)(uintptr_t)&LC10, 292, (void *)(uintptr_t)v0, (void *)(uintptr_t)(0 + 2944), local_10);
 
-    /* fragment 9: Branch */
     goto tx_isp_sinfo_init0x44;
 
     return 0;
@@ -29369,44 +27212,25 @@ tx_isp_sinfo_init0x50:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c0d4 origin=fragment_seed original=tx_isp_sinfo_exit */
 void* tx_isp_sinfo_exit(void)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t a0 = 0;
-    uint32_t *a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
     uintptr_t *v0 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
+    mutex_lock((void *)(uintptr_t)&tx_isp_platform_device);
 
-    /* fragment 1: CallSetup */
-    mutex_lock((void *)(uintptr_t)&tx_isp_platform_device); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)memset((void *)(int32_t *)&vic_cmd_buf, 0, 640);
 
-    /* fragment 2: CallSetup */
-    v0 = (uintptr_t *)memset((void *)(int32_t *)&vic_cmd_buf, 0, 640); /* jalr target resolved by relocation */
+    mutex_unlock((void *)(uintptr_t)&tx_isp_platform_device);
 
-    /* fragment 3: CallSetup */
-    mutex_unlock((void *)(uintptr_t)&tx_isp_platform_device); /* jalr target resolved by relocation */
-
-    /* fragment 4: MemoryAccess */
     v0 = *(uint32_t *)((char *)((char *)&sinfo_root));
 
-    /* fragment 5: Branch */
     int _bc_v0_5 = v0 == 0;
     v0 = (uintptr_t *)&remove_proc_subtree;
     if (_bc_v0_5) { goto tx_isp_sinfo_exit0x74; }
 
-    /* fragment 6: CallSetup */
-    v0 = (uintptr_t *)remove_proc_subtree((const char *)(int32_t *)&LC8, (void *)(uintptr_t)0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)remove_proc_subtree((const char *)(int32_t *)&LC8, (void *)(uintptr_t)0);
 
-    /* fragment 7: MemoryAccess */
     *(uint32_t *)((char *)((char *)&sinfo_root)) = 0;
 
 tx_isp_sinfo_exit0x74:
-    /* fragment 8: Epilogue */
-    /* function epilogue: restore registers and return */
 
     return (void*)v0;
 }
@@ -30290,14 +28114,11 @@ uint32_t calc_scaled_modulation_u16(int16_t arg1, int16_t arg2, int16_t arg3, in
     if (t1_2 == 0)
         return 0;
 
-    uint32_t var_8_1 = lo_3;
     int64_t hi6_lo6 = (int64_t)lo_1 * ((int64_t)((a2 << 8) / t1_2)) + (int64_t)(256 - lo_1) * (int64_t)lo_3;
     int32_t lo_6 = (int32_t)(hi6_lo6 & 0xFFFFFFFF);
-    int32_t hi_6 = (int32_t)(hi6_lo6 >> 32);
 
     int64_t hi8_lo8 = (int64_t)(uint32_t)(uint16_t)a3[1] * (int64_t)(256 - lo_2) + (int64_t)(uint32_t)(uint16_t)t0_2[1] * (int64_t)lo_2;
     int32_t lo_8 = (int32_t)(hi8_lo8 & 0xFFFFFFFF);
-    int32_t hi_8 = (int32_t)(hi8_lo8 >> 32);
 
     return ((uint32_t)lo_6 >> 8) * (uint32_t)lo_8 >> 16;
 }
@@ -30381,7 +28202,6 @@ uint32_t calc_inv_equidistant_modulation_u16(uint16_t value, uint16_t *table, ui
     uint32_t whole;
     int64_t acc;
     int32_t acc_lo;
-    int32_t adj;
 
     value = value & 0xffff;
     count = count & 0xffff;
@@ -30449,8 +28269,6 @@ uint32_t calc_inv_equidistant_modulation_u32(uint32_t a0, uint32_t *a1, uint32_t
     uint32_t frac;
     uint32_t num;
     uint32_t lo;
-    uint32_t hi;
-    uint32_t acc;
 
     if (!(a1[0] < a0))
         return 0;
@@ -30691,7 +28509,6 @@ int32_t math_log2(uint32_t arg1, char arg2, char arg3)
 	int32_t *v0;
 	int32_t v1;
 	int32_t a0;
-	int32_t *a3;
 	int32_t *i;
 
 	if (arg1 == 0)
@@ -30706,7 +28523,6 @@ int32_t math_log2(uint32_t arg1, char arg2, char arg3)
 		a0 = a0 << ((0xf - (uintptr_t)v0) & 0x1f);
 
 	v1 = 0;
-	a3 = 0;
 
 	for (i = 0; i < (int32_t)s1; i++) {
 		a0 = a0 * a0;
@@ -30767,19 +28583,13 @@ int32_t solving_nth_root_045(int32_t arg1, int32_t arg2)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ddcc origin=fragment_seed original=line_offset */
 int32_t line_offset(uint32_t a0, uint32_t a1)
 {
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
 
-    /* fragment 0: Arithmetic */
     a1 = a1 & 255;
     a0 = a0 & 65535;
     a0 = a1 * a0;
     v0 = a0 + 127;
 
-    /* fragment 1: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 2: Arithmetic */
     v0 = (uintptr_t)v0 & 65408;
 
     return 0;
@@ -30913,17 +28723,7 @@ int32_t apical_sbus_i2c_init(void *arg1)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e650 origin=fragment_seed original=spi_io_write_sample */
 int32_t spi_io_write_sample(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
     uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uint32_t *s1 = 0;
     uintptr_t *s2 = 0;
@@ -30931,14 +28731,9 @@ int32_t spi_io_write_sample(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     uint32_t s4 = 0;
     uint32_t s5 = 0;
     uint32_t s6 = 0;
-    uint32_t t9 = 0;
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: MemoryAccess */
     v1 = *(uint8_t *)((char *)a0 + 4);
     s6 = 1;
     s6 = s6 << v1;
@@ -30949,75 +28744,52 @@ int32_t spi_io_write_sample(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     s3 = a2;
     v0 = *(uint32_t *)((char *)a0 + 0);
 
-    /* fragment 2: Branch */
     s0 = *(uint32_t *)((char *)(a0) + 12);
     if (s4 != v1) { goto spi_io_write_sample0x100; }
 
-    /* fragment 3: Arithmetic */
     v1 = (uintptr_t)v0 & 8;
 
-    /* fragment 4: Branch */
     s5 = 1;
     if (v1 != 0) { goto spi_io_write_sample0x74; }
 
-    /* fragment 5: Arithmetic */
     v1 = (uintptr_t)v0 & 16;
 
-    /* fragment 6: Branch */
     s5 = 2;
     if (v1 != 0) { goto spi_io_write_sample0x74; }
 
-    /* fragment 7: Arithmetic */
     v0 = (uintptr_t)v0 & 32;
     s5 = s4;
     if (v0 == 0) { s5 = 0; }
 
 spi_io_write_sample0x74:
-    /* fragment 8: Branch */
     v0 = 4;
     if (s0 == 0) { goto spi_io_write_sample0x9c; }
 
-    /* fragment 9: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 4);
 
-    /* fragment 10: Branch */
     int _bc_v0_10 = v0 != 0;
     v0 = 4;
     if (_bc_v0_10) { goto spi_io_write_sample0x9c; }
 
-    /* fragment 11: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_hw_interrupts_disable)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_hw_interrupts_disable)(a0);
 
-    /* fragment 12: CallSetup */
     v0 = 4;
 
 spi_io_write_sample0x9c:
-    /* fragment 13: CallSetup */
-    local_14 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)spi_rw48)(s6, *(uint32_t *)((char *)(s2) + 8), s1, s5); /* jalr target resolved by relocation */
+    ;
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)spi_rw48)(s6, *(uint32_t *)((char *)(s2) + 8), s1, s5);
 
 spi_io_write_sample0xc0:
-    /* fragment 14: Branch */
     if (s0 == 0) { goto spi_io_write_sample0x1b0; }
 
-    /* fragment 15: MemoryAccess */
     v0 = *(uint32_t *)((char *)s0 + 4);
 
-    /* fragment 16: Branch */
     s6 = local_30;
     if (v0 != 0) { goto spi_io_write_sample0x1b4; }
 
-    /* fragment 17: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 18: ConstantLoad */
-    t9 = 0x0;
-
-    /* fragment 19: IndirectTailCall */
     return system_hw_interrupts_enable();
 
 spi_io_write_sample0x100:
-    /* fragment 20: Arithmetic */
     a0 = (uintptr_t)v0 & 33792;
     v1 = a1 >> 1;
     a0 = a0 ^ 32768;
@@ -31025,75 +28797,55 @@ spi_io_write_sample0x100:
     v1 = 65536;
     v1 = (uintptr_t)v0 & v1;
 
-    /* fragment 21: Branch */
     int _bc_v1_21 = v1 == 0;
     v1 = (uintptr_t)v0 & 2;
     if (_bc_v1_21) { goto spi_io_write_sample0x140; }
 
-    /* fragment 22: Arithmetic */
     v1 = (uintptr_t)v0 & 16;
 
-    /* fragment 23: Branch */
     s3 = a2 << 16;
     if (v1 != 0) { goto spi_io_write_sample0x158; }
 
-    /* fragment 24: Arithmetic */
     v1 = (uintptr_t)v0 & 8;
 
-    /* fragment 25: Branch */
     s3 = a2 << 8;
     if (v1 != 0) { goto spi_io_write_sample0x158; }
 
-    /* fragment 26: Branch */
     goto spi_io_write_sample0x1b0;
 
 spi_io_write_sample0x140:
-    /* fragment 27: Branch */
     int _bc_v1_27 = v1 == 0;
     v1 = (uintptr_t)v0 & 1;
     if (_bc_v1_27) { goto spi_io_write_sample0x150; }
 
-    /* fragment 28: Branch */
     s1 = (uintptr_t)s1 << 16;
     goto spi_io_write_sample0x158;
 
 spi_io_write_sample0x150:
-    /* fragment 29: Branch */
     s1 = (uintptr_t)s1 << 8;
     if (v1 == 0) { goto spi_io_write_sample0x1ac; }
 
 spi_io_write_sample0x158:
-    /* fragment 30: Arithmetic */
     s1 = (uintptr_t)s1 | (uintptr_t)s3;
     v0 = (uintptr_t)v0 & 16384;
     v1 = ~(0 | (uintptr_t)s1);
 
-    /* fragment 31: Branch */
     if (s0 == 0) { goto spi_io_write_sample0x188; }
 
-    /* fragment 32: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_hw_interrupts_disable)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_hw_interrupts_disable)(a0);
 
 spi_io_write_sample0x188:
-    /* fragment 33: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)spi_rw32)(s6, *(uint32_t *)((char *)(s2) + 8), s1, s4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)spi_rw32)(s6, *(uint32_t *)((char *)(s2) + 8), s1, s4);
 
-    /* fragment 34: Branch */
     goto spi_io_write_sample0xc0;
 
 spi_io_write_sample0x1ac:
-    /* fragment 35: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int32_t)v0;
 
 spi_io_write_sample0x1b0:
-    /* fragment 36: Epilogue */
-    /* function epilogue: restore registers and return */
     return (int32_t)v0;
 
 spi_io_write_sample0x1b4:
-    /* fragment 37: Epilogue */
-    /* function epilogue: restore registers and return */
 
     return 0;
 }
@@ -31104,30 +28856,22 @@ int32_t spi_io_read_sample(uint32_t *arg1, uint32_t arg2, char arg3)
 	uint32_t status = *arg1;
 	uint8_t shift = *(uint8_t *)(arg1 + 1);
 	uint32_t *irq_ctrl = (uint32_t *)(arg1 + 3);
-	uint32_t spi_clk = 1u << shift;
 	uint32_t irq_mask = arg2;
 	uint32_t sample_size = (uint32_t)arg3 & 0xff;
-	uint32_t *result;
 	uint32_t irq_state;
 	uint32_t spi_data;
-	uint32_t irq_flag;
 
 	if ((status & 0x2000) == 0) {
-		irq_flag = 0;
 	} else {
 		if ((status & 0x8) != 0) {
-			irq_flag = 0;
 		} else {
 			if ((status & 0x410) == 0x410) {
 				irq_mask |= 0x8000;
-				irq_flag = 0;
 			} else {
 				if ((status & 0x410) == 0x400) {
 					irq_mask |= 0x8000;
-					irq_flag = 0;
 				} else {
 					irq_mask |= 0x80;
-					irq_flag = 0;
 				}
 			}
 		}
@@ -31135,11 +28879,8 @@ int32_t spi_io_read_sample(uint32_t *arg1, uint32_t arg2, char arg3)
 
 	if (sample_size == 4) {
 		if ((status & 0x8) != 0) {
-			result = 1;
 		} else if ((status & 0x10) != 0) {
-			result = 2;
 		} else {
-			result = (status & 0x20) ? sample_size : 0;
 		}
 
 		if (irq_ctrl != 0 && *(irq_ctrl + 1) == 0) {
@@ -31147,7 +28888,6 @@ int32_t spi_io_read_sample(uint32_t *arg1, uint32_t arg2, char arg3)
 		}
 
 		spi_data = spi_rw48();
-		result = 0;
 
 		if (irq_ctrl != 0 && *(irq_ctrl + 1) == 0) {
 			system_hw_interrupts_enable();
@@ -31155,7 +28895,6 @@ int32_t spi_io_read_sample(uint32_t *arg1, uint32_t arg2, char arg3)
 	} else {
 		if ((status & 0x10000) == 0) {
 			if ((status & 0x3) == 0) {
-				result = -1;
 				goto out;
 			}
 			irq_state = ~irq_mask;
@@ -31445,7 +29184,6 @@ finish:
 	if (apical_api_read_buffer((uintptr_t)api_cmd_buffer) == 0)
 		apical_api_buffer_data_size = 0;
 	return 0;
-
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001fac0 origin=model_output original=ae_roi.part.1 */
@@ -31542,21 +29280,14 @@ int32_t selftest_sensor_id(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020038 origin=fragment_seed original=selftest_sensor_interface */
 int32_t selftest_sensor_interface(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 {
-    uint32_t ra = 0;
     uint32_t *v0 = 0;
 
-    /* fragment 0: Arithmetic */
     a2 = a2 & 255;
     a2 = a2 ^ 1;
     v0 = 2;
 
-    /* fragment 1: MemoryAccess */
     *(uint32_t *)((char *)a3 + 0) = 0;
 
-    /* fragment 2: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 3: Arithmetic */
     if (a2 == 0) { v0 = 0; }
 
     return 0;
@@ -31891,17 +29622,7 @@ int32_t system_calibrate_bad_pixels(int32_t arg1, char arg2, char arg3, int32_t 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020d0c origin=fragment_seed original=selftest_lens_interface */
 int32_t selftest_lens_interface(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: MemoryAccess */
     *(uint32_t *)((char *)a3 + 0) = 0;
-
-    /* fragment 1: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 2: Arithmetic */
-    v0 = 2;
 
     return 0;
 }
@@ -32325,15 +30046,6 @@ int32_t set_sensor_fps(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002165c origin=fragment_seed original=dvi_output */
 int32_t dvi_output(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 2;
-
     return 0;
 }
 
@@ -32647,30 +30359,12 @@ int32_t image_crop_yoffset(void *arg1, int32_t arg2, char arg3, uint32_t *arg4)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021c20 origin=fragment_seed original=sd_capture_frames */
 int32_t sd_capture_frames(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 2;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021c28 origin=fragment_seed original=sd_capture_run */
 int32_t sd_capture_run(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 2;
-
     return 0;
 }
 
@@ -32680,7 +30374,6 @@ int32_t wdr_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 	uint32_t a2 = (uint32_t)(uint8_t)arg3;
 	uint32_t *v0;
 	uint32_t v1;
-	uint32_t *p;
 
 	*arg4 = 0;
 	if (a2 != 0) {
@@ -32743,15 +30436,12 @@ int32_t histogram_lum(uintptr_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Arithmetic */
     a2 = a2 & 255;
     v1 = 1;
 
-    /* fragment 1: Branch */
     v0 = 1;
     if (a2 != v1) { goto histogram_lum0x8c; }
 
-    /* fragment 2: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 4);
     v0 = *(uint32_t *)((char *)v0 + 4);
     local_18 = s1;
@@ -32759,21 +30449,17 @@ int32_t histogram_lum(uintptr_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
     local_1c = ra;
     s0 = a0;
 
-    /* fragment 3: Branch */
     s1 = a3;
     if (v0 != 0) { goto histogram_lum0x44; }
 
-    /* fragment 4: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_hw_interrupts_disable)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_hw_interrupts_disable)(a0);
 
 histogram_lum0x44:
-    /* fragment 5: CallSetup */
     *(uint32_t *)((char *)((char *)&apical_api_buffer_data_size)) = 0;
     *(uint8_t *)((char *)s0 + 1856) = 1;
     *(uint32_t *)((char *)s1 + 0) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_hw_interrupts_enable)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_hw_interrupts_enable)(a0);
 
-    /* fragment 6: MemoryAccess */
     *(uint32_t *)((char *)s1 + 0) = 0;
     ra = local_1c;
     s1 = local_18;
@@ -32781,11 +30467,7 @@ histogram_lum0x44:
     v0 = 0;
 
 histogram_lum0x8c:
-    /* fragment 7: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 8: Unknown */
-    /* unmatched fragment 8 (Unknown): no deterministic matcher for Unknown */
     /* asm: 21d48:	00000000 	nop */
 
     return 0;
@@ -32794,17 +30476,7 @@ histogram_lum0x8c:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021d4c origin=fragment_seed original=af_mode */
 int32_t af_mode(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: MemoryAccess */
     *(uint32_t *)((char *)a3 + 0) = 0;
-
-    /* fragment 1: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 2: Arithmetic */
-    v0 = 2;
 
     return 0;
 }
@@ -32812,17 +30484,7 @@ int32_t af_mode(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021d58 origin=fragment_seed original=af_range_low */
 int32_t af_range_low(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: MemoryAccess */
     *(uint32_t *)((char *)a3 + 0) = 0;
-
-    /* fragment 1: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 2: Arithmetic */
-    v0 = 2;
 
     return 0;
 }
@@ -32830,17 +30492,7 @@ int32_t af_range_low(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021d64 origin=fragment_seed original=af_range_high */
 int32_t af_range_high(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: MemoryAccess */
     *(uint32_t *)((char *)a3 + 0) = 0;
-
-    /* fragment 1: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 2: Arithmetic */
-    v0 = 2;
 
     return 0;
 }
@@ -32848,66 +30500,45 @@ int32_t af_range_high(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021d70 origin=fragment_seed original=af_roi */
 int64_t af_roi(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 {
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    /* fragment 0: Arithmetic */
     a2 = a2 & 255;
 
-    /* fragment 1: Branch */
     v0 = a2 ^ 1;
     if (a2 != 0) { goto af_roi0x54; }
 
-    /* fragment 2: Arithmetic */
     v0 = a1 >> 8;
     v0 = (uintptr_t)v0 & 255;
     v1 = a1 >> 24;
     v0 = v1 < v0;
 
-    /* fragment 3: Branch */
     int _bc_v0_3 = v0 == 0;
     v0 = 1;
     if (_bc_v0_3) { goto af_roi0x40; }
 
-    /* fragment 4: Arithmetic */
     v0 = a1 >> 16;
     v0 = (uintptr_t)v0 & 255;
     a1 = a1 & 255;
     a1 = v0 < a1;
 
-    /* fragment 5: Branch */
     if (a1 != 0) { goto af_roi0x4c; }
 
-    /* fragment 6: Arithmetic */
     v0 = 1;
 
 af_roi0x40:
-    /* fragment 7: MemoryAccess */
     *(uint32_t *)((char *)a3 + 0) = v0;
 
-    /* fragment 8: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 9: Arithmetic */
     v0 = 5;
 
 af_roi0x4c:
-    /* fragment 10: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 11: Arithmetic */
     v0 = 0;
 
 af_roi0x54:
-    /* fragment 12: Arithmetic */
     v1 = 2;
     if (v0 == 0) { v1 = 0; }
 
-    /* fragment 13: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 14: Arithmetic */
     v0 = v1;
 
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
@@ -32916,17 +30547,7 @@ af_roi0x54:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021dd4 origin=fragment_seed original=af_status */
 int32_t af_status(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: MemoryAccess */
     *(uint32_t *)((char *)a3 + 0) = 0;
-
-    /* fragment 1: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 2: Arithmetic */
-    v0 = 2;
 
     return 0;
 }
@@ -32935,7 +30556,6 @@ int32_t af_status(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 int32_t ae_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 {
     int32_t mode = (uint8_t)arg3;
-    int32_t ret;
     int32_t val;
     uint8_t field_110;
 
@@ -32991,7 +30611,6 @@ int32_t ae_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021ef4 origin=model_output original=ae_split_preset */
 int32_t ae_split_preset(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 {
-    int32_t ret;
     int32_t val;
 
     *arg4 = 0;
@@ -33281,7 +30900,6 @@ int32_t awb_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 int32_t awb_red_gain(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 {
 	uint32_t a2 = (uint32_t)(uint8_t)arg3;
-	uint32_t v1;
 	uint32_t v0;
 
 	*arg4 = 0;
@@ -33300,7 +30918,6 @@ int32_t awb_red_gain(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 
 	v0 = 2;
 	if ((uint32_t)arg2 < 256) {
-		v1 = (uint32_t)(uintptr_t)stab;
 		if (stab[12] != 0) {
 			stab[49] = (uint8_t)arg2;
 			return 0;
@@ -33396,7 +31013,6 @@ int32_t awb_range_low(uintptr_t arg1, uint32_t arg2, uint32_t arg3, uintptr_t ar
 	uint32_t val_e4_lo;
 	uint32_t val_e4_hi;
 	uint32_t diff_eb;
-	uint32_t diff_e0;
 	uint32_t diff_e4;
 	uint32_t num;
 	uint32_t den;
@@ -34227,7 +31843,6 @@ int32_t register_value(void *arg1, char arg2, char arg3, uint32_t *arg4)
 	uint32_t flags;
 	uint32_t addr;
 	uint32_t data_size;
-	int32_t ret;
 	uint32_t *reg_ptr;
 
 	reg_id = *(uint16_t *)((char *)arg1 + 0x1506);
@@ -34798,7 +32413,6 @@ int32_t antifog_set_preset(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 int32_t orientation_hflip(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 {
 	uint32_t a2 = (uint32_t)(uint8_t)arg3;
-	int32_t ret;
 	int32_t val;
 	int32_t *reg;
 	int32_t tmp;
@@ -34938,36 +32552,25 @@ int32_t color_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024c18 origin=fragment_seed original=exposure_log2 */
 int32_t exposure_log2(uintptr_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 {
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
 
-    /* fragment 0: Arithmetic */
     a2 = a2 & 255;
 
-    /* fragment 1: MemoryAccess */
     *(uint32_t *)((char *)a3 + 0) = 0;
 
-    /* fragment 2: Branch */
     v0 = 3;
     if (a2 == 0) { goto exposure_log20x28; }
 
-    /* fragment 3: Arithmetic */
     v0 = 1;
 
-    /* fragment 4: Branch */
     if (a2 != v0) { goto exposure_log20x28; }
 
-    /* fragment 5: MemoryAccess */
     v0 = *(uint32_t *)((char *)a0 + 284);
     *(uint32_t *)((char *)a3 + 0) = v0;
     v0 = 0;
 
 exposure_log20x28:
-    /* fragment 6: Epilogue */
-    /* function epilogue: restore registers and return */
 
-    /* fragment 7: Unknown */
-    /* unmatched fragment 7 (Unknown): no deterministic matcher for Unknown */
     /* asm: 24c44:	00000000 	nop */
 
     return 0;
@@ -35234,7 +32837,6 @@ uint32_t cmos_get_fps(void *cmos)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000252b0 origin=model_output original=cmos_alloc_integration_time */
 uint32_t cmos_alloc_integration_time(uint32_t *arg1, int32_t arg2)
 {
-
     uint32_t *ptr = *(uint32_t **)arg1;
     uint32_t max_val = *(uint32_t *)((char *)ptr + 0x6c);
     uint16_t max_int = *(uint16_t *)((char *)stab + 26);
@@ -35992,7 +33594,6 @@ uint32_t cmos_long_exposure_update(uint32_t *arg1)
 {
 	uint32_t *dev = (uint32_t *)*arg1;
 	uint8_t mode = *(uint8_t *)((char *)dev + 0x1524);
-	uint32_t s0 = (uint32_t)arg1;
 	uint32_t *s1;
 	uint32_t v1;
 	uint32_t *result;
@@ -36152,59 +33753,32 @@ int32_t defect_pixel_table_write(void *arg1, void *arg2)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026a1c origin=fragment_seed original=defect_pixel_initialize */
 int32_t defect_pixel_initialize(uintptr_t a0)
 {
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
     uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t *a1 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
     uintptr_t *s2 = 0;
     uint32_t *s3 = 0;
     uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: CallSetup */
     s2 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(448); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(448);
 
-    /* fragment 2: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(448, (uintptr_t)v0 | 1); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(448, (uintptr_t)v0 | 1);
 
-    /* fragment 3: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(448); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(448);
 
-    /* fragment 4: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(448, (uintptr_t)v0 | 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(448, (uintptr_t)v0 | 4);
 
-    /* fragment 5: CallSetup */
     *(uint16_t *)((char *)s2 + 18) = 64;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(512); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(512);
 
-    /* fragment 6: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(512, (uintptr_t)v0 | 4); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(512, (uintptr_t)v0 | 4);
 
-    /* fragment 7: CallSetup */
     s3 = *(uint16_t *)((char *)(s2) + 18);
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(460); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(460);
 
-    /* fragment 8: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(460, ((uintptr_t)v0 & (-4096)) | ((uintptr_t)s3 & 4095)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(460, ((uintptr_t)v0 & (-4096)) | ((uintptr_t)s3 & 4095));
 
-    /* fragment 9: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 10: MemoryAccess */
     *(uint8_t *)((char *)s2 + 20) = 0;
     s2 = local_1c;
-
-    /* fragment 11: Epilogue */
-    /* function epilogue: restore registers and return */
 
     return 0;
 }
@@ -36844,7 +34418,6 @@ int32_t iridix_init_pre_post_gamma(int32_t *arg1)
 	uint32_t i;
 	uint32_t val;
 	uint32_t post_val;
-	uint32_t lut_idx;
 	uint32_t gamma_mode;
 	uint32_t *base_ptr;
 	uint32_t *post_base_ptr;
@@ -37599,7 +35172,6 @@ int32_t apical_switch_wdr_mode(uint32_t arg1)
 	uint32_t len3;
 	uint8_t *uchar_ptr2;
 	uint32_t k;
-	uint32_t word_addr3;
 	uint32_t byte_shift2;
 	uint32_t byte_mask2;
 	uint32_t byte_val2;
@@ -38417,11 +35989,6 @@ int32_t GET_API2FRM_IDX(void)
 int32_t apical_api_init_idx_array(void)
 {
     uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t a0 = 0;
-    uint32_t *a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
@@ -38430,16 +35997,10 @@ int32_t apical_api_init_idx_array(void)
 	       sizeof(api2frm_idx_default));
 	return (int32_t)(uintptr_t)API2FRM_IDX;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
+    v0 = (uintptr_t *)memset((void *)(int32_t *)&vic_cmd_buf, 277, 280);
 
-    /* fragment 1: CallSetup */
-    v0 = (uintptr_t *)memset((void *)(int32_t *)&vic_cmd_buf, 277, 280); /* jalr target resolved by relocation */
-
-    /* fragment 2: Arithmetic */
     v0 = 239;
 
-    /* fragment 3: MemoryAccess */
     *(uint16_t *)((char *)&vic_cmd_buf + -31552) = v0;
     v1 = 226;
     v0 = s0 - 31552;
@@ -38471,10 +36032,8 @@ int32_t apical_api_init_idx_array(void)
     v1 = 236;
     *(uint16_t *)((char *)&fsp_9008) = v1;
 
-    /* fragment 4: Arithmetic */
     v1 = 240;
 
-    /* fragment 5: MemoryAccess */
     *(uint16_t *)((char *)((char *)&fsp_9008 + 0x2)) = v1;
     v1 = 229;
     *(uint16_t *)((char *)((char *)&fsp_9008 + 0x4)) = v1;
@@ -38506,7 +36065,6 @@ int32_t apical_api_init_idx_array(void)
     *(uint16_t *)((char *)((char *)&fsp_9016 + 0x6)) = v1;
     v1 = 151;
 
-    /* fragment 6: MemoryAccess */
     *(uint16_t *)((char *)&csp_9017) = v1;
     v1 = 152;
     *(uint16_t *)((char *)((char *)&csp_9017 + 0x2)) = v1;
@@ -38538,7 +36096,6 @@ int32_t apical_api_init_idx_array(void)
     *(uint16_t *)((char *)((char *)&fsp_9025 + 0x4)) = v1;
     v1 = 249;
 
-    /* fragment 7: MemoryAccess */
     *(uint16_t *)((char *)((char *)&fsp_9025 + 0x6)) = v1;
     v1 = 156;
     *(uint16_t *)((char *)&fmv_9026) = v1;
@@ -38570,7 +36127,6 @@ int32_t apical_api_init_idx_array(void)
     *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x6)) = v1;
     v1 = 182;
 
-    /* fragment 8: MemoryAccess */
     *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x8)) = v1;
     v1 = 187;
     *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0xa)) = v1;
@@ -38602,7 +36158,6 @@ int32_t apical_api_init_idx_array(void)
     *(uint16_t *)((char *)((char *)&dump_vsd + 0x4)) = v1;
     v1 = 127;
 
-    /* fragment 9: MemoryAccess */
     *(uint16_t *)((char *)((char *)&dump_vsd + 0x6)) = v1;
     v1 = 122;
     *(uint16_t *)((char *)((char *)&dump_vsd + 0x8)) = v1;
@@ -38634,7 +36189,6 @@ int32_t apical_api_init_idx_array(void)
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x12)) = v1;
     v1 = 262;
 
-    /* fragment 10: MemoryAccess */
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x14)) = v1;
     v1 = 263;
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x16)) = v1;
@@ -38666,7 +36220,6 @@ int32_t apical_api_init_idx_array(void)
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x30)) = v1;
     v1 = 37;
 
-    /* fragment 11: MemoryAccess */
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x32)) = v1;
     v1 = 41;
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x34)) = v1;
@@ -38698,7 +36251,6 @@ int32_t apical_api_init_idx_array(void)
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x4e)) = v1;
     v1 = 72;
 
-    /* fragment 12: MemoryAccess */
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x50)) = v1;
     v1 = 101;
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x52)) = v1;
@@ -38730,21 +36282,16 @@ int32_t apical_api_init_idx_array(void)
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x6c)) = v1;
     v1 = 265;
 
-    /* fragment 13: MemoryAccess */
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x6e)) = v1;
     v1 = 146;
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x70)) = v1;
     v1 = 147;
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x72)) = v1;
-    ra = local_14;
     v1 = 261;
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x74)) = v1;
     v1 = 276;
     s0 = local_10;
     *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x76)) = v1;
-
-    /* fragment 14: Epilogue */
-    /* function epilogue: restore registers and return */
 
     return 0;
 }
@@ -39384,7 +36931,6 @@ uint32_t sensor_fsm_process_state(int32_t *fsm)
 int32_t sensor_fsm_process_event(int32_t *fsm, int32_t event)
 {
 	int32_t state;
-	int32_t *result = 0;
 
 	if (event == 0xb) {
 		state = fsm[1];
@@ -39821,18 +37367,10 @@ int32_t AWB_fsm_clear(uintptr_t a0)
 {
     uint32_t *local_10 = 0;
     uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
     uintptr_t *v0 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: CallSetup */
     *(uint16_t *)((char *)a0 + 16) = 225;
     s1 = 256;
     *(uint32_t *)((char *)a0 + 32) = 50;
@@ -39843,23 +37381,18 @@ int32_t AWB_fsm_clear(uintptr_t a0)
     *(uint8_t *)((char *)a0 + 18) = 0;
     *(uint32_t *)((char *)a0 + 48) = 128;
     *(uint32_t *)((char *)a0 + 52) = 128;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)_GET_USHORT_PTR)(233); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)_GET_USHORT_PTR)(233);
 
-    /* fragment 2: CallSetup */
     *(uint16_t *)((char *)s0 + 1904) = (*(uint16_t *)((char *)(v0) + 0));
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)_GET_USHORT_PTR)(233); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)_GET_USHORT_PTR)(233);
 
-    /* fragment 3: CallSetup */
     *(uint16_t *)((char *)s0 + 1906) = (*(uint16_t *)((char *)(v0) + 2));
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)_GET_USHORT_PTR)(233); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)_GET_USHORT_PTR)(233);
 
-    /* fragment 4: CallSetup */
     *(uint16_t *)((char *)s0 + 1908) = (*(uint16_t *)((char *)(v0) + 4));
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)_GET_USHORT_PTR)(233); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)_GET_USHORT_PTR)(233);
 
-    /* fragment 5: MemoryAccess */
     v0 = *(uint16_t *)((char *)v0 + 6);
-    ra = local_1c;
     *(uint16_t *)((char *)s0 + 1910) = v0;
     v0 = 5000;
     *(uint32_t *)((char *)s0 + 1912) = v0;
@@ -39878,14 +37411,10 @@ int32_t AWB_fsm_clear(uintptr_t a0)
     *(uint16_t *)((char *)s0 + 1934) = s1;
     *(uint16_t *)((char *)s0 + 1936) = s1;
     *(uint16_t *)((char *)s0 + 1938) = s1;
-    s2 = local_18;
     s1 = local_14;
     *(uint8_t *)((char *)s0 + 1918) = 0;
     *(uint32_t *)((char *)s0 + 1948) = v0;
     s0 = local_10;
-
-    /* fragment 6: Epilogue */
-    /* function epilogue: restore registers and return */
 
     return 0;
 }
@@ -39974,12 +37503,8 @@ int32_t AWB_fsm_process_state(int32_t *arg1)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002edbc origin=model_output original=AWB_fsm_process_event */
 int32_t AWB_fsm_process_event(int32_t *arg1, int32_t arg2)
 {
-	int32_t *result;
-
 	if (arg2 == 0xb) {
-		result = 0;
 		if (arg1[1] == 8) {
-			arg1 = arg1;
 			arg2 = 0xb;
 			AWB_fsm_switch_state(arg1, arg2);
 			AWB_fsm_process_state(arg1);
@@ -39989,7 +37514,6 @@ int32_t AWB_fsm_process_event(int32_t *arg1, int32_t arg2)
 	} else if ((unsigned int)arg2 < 0xc) {
 		if (arg2 != 4)
 			return 0;
-		result = 0;
 		if (arg1[1] == 0xb) {
 			/* OEM transitions from the wait state to event/source 4. */
 			AWB_fsm_switch_state(arg1, arg2);
@@ -39998,7 +37522,6 @@ int32_t AWB_fsm_process_event(int32_t *arg1, int32_t arg2)
 		}
 		return 0;
 	} else if (arg2 == 0xf) {
-		result = 0;
 		if ((unsigned int)(arg1[1] - 2) < 0xa) {
 			((void **)arg1)[1] = 1;
 			AWB_fsm_process_state(arg1);
@@ -40006,7 +37529,6 @@ int32_t AWB_fsm_process_event(int32_t *arg1, int32_t arg2)
 		}
 		return 0;
 	} else {
-		result = 0;
 		if (arg2 == 0x10) {
 			if (arg1[1] != 1)
 				return 0;
@@ -40180,7 +37702,6 @@ void iridix_fsm_process_state(int32_t *arg1)
 int32_t iridix_fsm_process_event(int32_t *fsm, int32_t event)
 {
 	int32_t state;
-	int32_t ret;
 
 	if (event == 0x10) {
 		state = fsm[1];
@@ -40597,15 +38118,6 @@ int32_t general_fsm_process_state(int32_t *arg1)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fc54 origin=fragment_seed original=general_fsm_process_event */
 int32_t general_fsm_process_event(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
@@ -44085,17 +41597,13 @@ int32_t setup_parameters_to_default(uintptr_t a0)
     uint32_t t9 = 0;
     uintptr_t *v0 = 0;
 
-    /* fragment 0: Arithmetic */
     v0 = 256;
 
-    /* fragment 1: MemoryAccess */
     *(uint16_t *)((char *)a0 + 98) = 0;
     *(uint16_t *)((char *)a0 + 100) = v0;
     a0 = *(uint32_t *)((char *)a0 + 0);
     t9 = (uintptr_t)&sensor_update_black;
-    t9 = t9;
 
-    /* fragment 2: IndirectTailCall */
     return sensor_update_black(a0 + 12);
 
     return 0;
@@ -44111,11 +41619,9 @@ uint32_t sharpening_initialize(int32_t *arg1)
 	uint16_t val;
 	uint32_t log2_val;
 	uint32_t *result;
-	int32_t *stab_ptr;
 	int32_t *mod_ptr;
 	int32_t *mod_ptr2;
 	uint32_t rows;
-	int32_t *stab_base;
 
 	/* OEM 0x35644..0x356a0: table 0xb..0xe for WDR modes 0..3; any other
 	 * mode leaves the table pointer NULL without a lookup (the lift read
@@ -44144,8 +41650,6 @@ uint32_t sharpening_initialize(int32_t *arg1)
 
 	ptr = *(int32_t **)arg1;
 	result = (uintptr_t)(uint8_t)(*(uint8_t *)((char *)ptr + 0x1524));
-
-	stab_base = (int32_t *)0;
 
 	if (result == 1) {
 		mod_ptr = (int32_t *)_GET_MOD_ENTRY16_PTR(0x43);
@@ -44245,7 +41749,6 @@ int32_t sharpening_update(int32_t *arg1)
 	uint32_t mod_val;
 	uint32_t rows;
 	uint32_t stab_val;
-	uint32_t mask256 = 0xffffff00;
 
 	if (mode == 0x2d) {
 		setup_parameters_to_default(arg1);
@@ -44455,7 +41958,6 @@ common_tail:
 		if (flag2 == 0) {
 			uint8_t b38 = stab[38];
 			uint8_t b39 = stab[39];
-			uint8_t b37 = stab[37];
 			rows = _GET_ROWS(0x47);
 			uint32_t scaled2 = calc_scaled_modulation_u16((int16_t)(s5_3 & 0xffff), (int16_t)b38, (int16_t)b39, v0_30, (int32_t)rows);
 			uint16_t w20b = *(uint16_t *)((char *)arg1 + 0x20);
@@ -44563,7 +42065,6 @@ int32_t flash_processing(int32_t *arg1)
 {
     uint8_t state = *(uint8_t *)(arg1 + 4);
     int32_t *result;
-    int32_t *s0;
     char *s1;
     uint8_t phase;
     int32_t *cur;
@@ -44593,7 +42094,6 @@ int32_t flash_processing(int32_t *arg1)
         return write_to_flash_output_port(0);
     }
 
-    s0 = arg1;
     s1 = (char *)*(int32_t **)arg1;
     phase = *((uint8_t *)arg1 + 0x11);	/* #463: phase byte +0x11 (vendor 3619c lbu 17(a0)), not +0x14 */
 
@@ -45017,11 +42517,6 @@ int32_t dis_analyze(void *arg1, void *arg2, int32_t *arg3, int32_t *arg4)
 int32_t apical_wdr_fs_isp_setup(int32_t arg1)
 {
     int32_t val;
-    int32_t reg_val;
-    int32_t *mask;
-    int32_t data;
-    int32_t *ptr;
-    int32_t word;
     int32_t low12;
     int32_t reg16;
     int32_t reg20;
