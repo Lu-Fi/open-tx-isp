@@ -32,9 +32,14 @@ while IFS= read -r m; do
 	[ -z "${EXTRACT:-}" ] || cp "$H/../../driver/t31/${EXTRACT%% *}" "$W/d/"
 	python3 - "$m" "$W/d" <<'PY' || { echo "t31_binoracle $B: mutation $i text not found: $m"; exit 1; }
 import sys
-f, a, b = sys.argv[1].split('|', 2); p = sys.argv[2] + '/' + f; t = open(p).read()
-if a not in t: sys.exit(1)
-open(p, 'w').write(t.replace(a, b, 1))
+f, a, b = sys.argv[1].split('|', 2); n = 1
+if '#' in f: f, n = f.split('#'); n = int(n)          # file.c#N: the N-th occurrence (the text also occurs in other functions)
+p = sys.argv[2] + '/' + f; t = open(p).read()
+i = -1
+for _ in range(n):
+    i = t.find(a, i + 1)
+    if i < 0: sys.exit(1)
+open(p, 'w').write(t[:i] + b + t[i + len(a):])
 PY
 	ext "$W/d" || exit 1
 	"$H/../t33_binoracle/build_emu.sh" "$CC" "$H/$SRC" "$W/m.o" "$W/d" 2>/dev/null || { echo "t31_binoracle $B: mutation $i does not build: $m"; exit 1; }

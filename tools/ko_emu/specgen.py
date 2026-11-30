@@ -18,6 +18,7 @@ import argparse, os, re, struct, sys
 
 HLE_RUN = {'memcpy', 'memset', 'memmove', 'strlen', 'strcmp', 'strncmp', 'strcpy', 'strncpy', 'memcmp', '__udivdi3',
            '__umoddi3', '__divdi3', '__moddi3', '__ashldi3', '__lshrdi3', '__ashrdi3', '_mcount'}
+SILENT = re.compile(r'^(arch_local_irq_(save|restore|disable|enable)|_raw_spin_\w+|mutex_(un)?lock\w*|_cond_resched|__might_sleep)$')   # kernel locking/irq helpers: no state the oracle compares
 QUIET = re.compile(r'^(printk|_printk|isp_printf|pr_\w+|dev_\w+|__dynamic_\w+|__stack_chk_fail|dump_stack|__warn_printk|warn_slowpath\w*)$')
 
 
@@ -87,6 +88,104 @@ def relocs(e, func):
     return [st.get_symbol(r['r_info_sym']) for r in sec.iter_relocations()]
 
 
+def _alias():
+    """tools/ko_emu/specgen_alias.tsv: <our static/global name> TAB <vendor symbol>: the same state under another name"""
+    out = {}
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'specgen_alias.tsv')
+    if os.path.exists(p):
+        for ln in open(p):
+            c = ln.split('#')[0].split()
+            if len(c) == 2:
+                out[c[0]] = c[1]
+    return out
+
+
+ALIAS = _alias()
+
+
+def _ret_none():
+    """tools/ko_emu/specgen_ret_none.txt: functions that are `void` in the vendor module (the disassembly leaves $v0 as it
+    was: the return value is stale register content) while ours returns int 0: the return value is not compared"""
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'specgen_ret_none.txt')
+    return {w for ln in open(p) for w in ln.split('#')[0].split()} if os.path.exists(p) else set()
+
+
+RET_NONE = _ret_none()
+
+
+def _arg_override():
+    """tools/ko_emu/specgen_args.tsv: <function> TAB <ARG kinds...>: the arguments the callers can actually pass (a channel
+    number 0..2 the ioctl layer checked, ...); outside that range ours may add guards (openimp #1051)"""
+    out = {}
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'specgen_args.tsv')
+    if os.path.exists(p):
+        for ln in open(p):
+            c = ln.split('#')[0].split()
+            if len(c) >= 2:
+                out[c[0]] = c[1:]
+    return out
+
+
+ARGS = _arg_override()
+
+
+def local_statics(oe, func):
+    """(name, size, section) of the file-static data symbols a function reaches through HI16/LO16 relocations against
+    a data section symbol: gas turns a reference to a static into section + offset; the offset sits in the immediates
+    of the HI16/LO16 instructions and, when GCC keeps one base register for several statics, in the load/store
+    displacements that follow ("la $v0,.data" then "lw $v1,11064($v0)"): those are followed per register (openimp #1051)."""
+    rs = oe.get_section_by_name('.rel.text.' + func)
+    if rs is None:
+        return []
+    ts = oe.get_section(rs['sh_info']); data = ts.data(); st = oe.get_section_by_name('.symtab'); syms = list(st.iter_symbols())
+    rel = {}
+    for r in rs.iter_relocations():
+        rel.setdefault(r['r_offset'], []).append(r)
+    objs = [c for c in syms if c['st_info']['type'] == 'STT_OBJECT']
+    out = []
+
+    def add(sec, off):
+        for c in objs:
+            if c['st_shndx'] == sec and c['st_value'] <= off < c['st_value'] + max(1, c['st_size']):
+                if (c.name, c['st_size'], sec) not in out:
+                    out.append((c.name, c['st_size'], sec))
+                return
+    weak = {}; hi = {}; base = {}                       # symbol index -> HI16 imm; register -> (section, offset)
+    for off in range(0, len(data) - 3, 4):
+        w = struct.unpack_from('<I', data, off)[0]; op = w >> 26; rsr = (w >> 21) & 31; rt = (w >> 16) & 31; imm = w & 0xffff
+        simm = imm - 0x10000 if imm & 0x8000 else imm
+        done = False
+        for r in rel.get(off, []):
+            t = r['r_info_type']; s = st.get_symbol(r['r_info_sym'])
+            if s['st_info']['type'] != 'STT_SECTION':
+                continue
+            if t == 5:
+                hi[r['r_info_sym']] = imm
+            elif t == 6:
+                o = (hi.get(r['r_info_sym'], 0) << 16) + simm
+                done = True
+                if op == 0x09:               # addiu rt, rs, %lo: rt now holds section + o (a base register until a displaced use)
+                    before = len(out); add(s['st_shndx'], o); weak[rt] = out[before:]
+                    base[rt] = (s['st_shndx'], o)
+                else:
+                    add(s['st_shndx'], o)
+        if done:
+            continue
+        if rsr in base and op in (0x20, 0x21, 0x23, 0x24, 0x25, 0x28, 0x29, 0x2b, 0x09):
+            sec, o = base[rsr]
+            for w_ in weak.pop(rsr, []):             # the address was a base for displaced accesses, not a symbol of its own
+                if w_ in out and not any(x[0] == w_[0] for x in out[:0]):
+                    out.remove(w_)
+            add(sec, o + simm)
+            if op == 0x09:
+                base[rt] = (sec, o + simm)
+            elif op in (0x20, 0x21, 0x23, 0x24, 0x25):
+                base.pop(rt, None)
+        elif op in (0x20, 0x21, 0x23, 0x24, 0x25, 0x09, 0x0f) and rt in base:
+            base.pop(rt, None)
+    return out
+
+
 def gen(a):
     ke, ksym = elf_syms(a.ko); oe, osym = elf_syms(a.obj)
     if a.func not in ksym or ksym[a.func]['st_info']['type'] != 'STT_FUNC':
@@ -94,10 +193,20 @@ def gen(a):
     if a.func not in osym:
         print('NOOURS %s' % a.func); return 3
     pr = parse_proto(a.src, a.func, a.line)
+    if not pr:                       # the inventory line is stale after edits of the unit: find the definition
+        for i, l in enumerate(open(a.src, errors='replace').read().split('\n')):
+            if re.match(r'^[A-Za-z_][^;{}()=]*\b%s\s*\(' % re.escape(a.func), l):
+                pr = parse_proto(a.src, a.func, i + 1)
+                if pr:
+                    break
     if not pr:
         print('NOPROTO %s' % a.func); return 3
     ret, args = pr
     rk = kind_ret(ret); ak = [kind_arg(x) for x in args]
+    if a.func in RET_NONE:
+        rk = 'none'
+    if a.func in ARGS:
+        ak = ARGS[a.func]
     if rk is None or None in ak or len(ak) > 8:
         print('UNSUPPORTED_ARGS %s (%s)' % (a.func, ' | '.join(args))); return 3
     rl = relocs(oe, a.func)
@@ -115,7 +224,7 @@ def gen(a):
         if not n or n == a.func or n.startswith('.') or n in HLE_RUN:
             continue
         t = s['st_info']['type']
-        if QUIET.match(n) and n in KERNEL_HLE:
+        if (QUIET.match(n) and n in KERNEL_HLE) or SILENT.match(n):
             continue
         if n.startswith('system_isp_'):
             regwin = True; continue
@@ -127,8 +236,18 @@ def gen(a):
             calls.append(n)
         elif t == 'STT_OBJECT':
             sec = oe.get_section(s['st_shndx']) if isinstance(s['st_shndx'], int) else None
-            if sec is not None and (sec['sh_flags'] & 1) and n in ksym and ksym[n]['st_size'] == s['st_size'] and s['st_size'] and (n, s['st_size']) not in glob:
-                glob.append((n, s['st_size']))
+            vn = ALIAS.get(n, n)
+            if '+' in vn and vn.split('+')[0] in ksym:
+                glob.append((vn, n, min(s['st_size'], 4096))); continue
+            if sec is not None and (sec['sh_flags'] & 1) and vn in ksym and s['st_size'] and ksym[vn]['st_size'] and (vn == n) == (ksym[vn]['st_size'] == s['st_size'] or vn != n) and not any(g_[1] == n for g_ in glob):
+                glob.append((vn, n, min(s['st_size'], ksym[vn]['st_size'], 4096)))
+    for n, sz, sec in local_statics(oe, a.func):
+        sc = oe.get_section(sec)
+        vn = ALIAS.get(n, n)
+        if '+' in vn and vn.split('+')[0] in ksym and sz and not any(g_[1] == n for g_ in glob):
+            glob.append((vn, n, min(sz, 4096))); continue
+        if (sc['sh_flags'] & 1) and vn in ksym and sz and ksym[vn]['st_size'] and not any(g_[1] == n for g_ in glob):
+            glob.append((vn, n, min(sz, ksym[vn]['st_size'], 4096)))
     out = ['%s %s %s %s' % (a.func, a.func, rk, ' '.join(ak))]
     if regwin:
         out.append('REGWIN')
@@ -136,8 +255,8 @@ def gen(a):
         out.append('NOP ' + ' '.join(nops))
     if calls:
         out.append('CALLS ' + ' '.join(('%s:0' % c) if QUIET.match(c) else ('%s:2' % c) for c in calls))
-    for n, sz in glob:
-        out.append('GLOBAL %s %s %d' % (n, n, min(sz, 4096)))
+    for vn, n, sz in glob:
+        out.append('GLOBAL %s %s %d' % (vn, n, sz))
     open(a.out, 'w').write('\n'.join(out) + '\n'); return 0
 
 

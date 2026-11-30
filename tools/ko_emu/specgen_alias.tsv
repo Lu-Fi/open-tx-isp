@@ -1,0 +1,5 @@
+ae_at_list	_at_list	# T31 AE at-list table (tisp_ae_g_at_list / s_at_list)
+bcsh_attr_blob	awb_array_r+292	# tisp_bcsh_get_attr: the vendor keeps the BCSH attribute inside a .bss block (local symbol size too big)
+_awb_cluster_head	_awb_cluster+0	# vendor keeps head+tail in one 40-byte table
+_awb_cluster_tail	_awb_cluster+12
+tisp_csc_user_preset	csc_manual	# vendor tisp_set_user_csc stores the 60-byte user preset in csc_manual

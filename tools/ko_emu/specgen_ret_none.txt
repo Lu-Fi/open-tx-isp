@@ -1,0 +1,5 @@
+# vendor `void` functions whose stale $v0 the oracle must not compare (openimp #1051; each checked in the vendor disassembly:
+# no write to $v0 on any path that is meant as a result)
+tisp_awb_set_ct tisp_awb_algo_init tiziano_ae_s_ev_start tisp_ae_deinit tisp_ae_g_comp tisp_g_adr_str_internal
+tisp_g_defog_str_internal vic_framedone_irq_function
+tisp_bcsh_get_attr tisp_ccm_get_attr   # tail-call memcpy: $v0 = the destination pointer

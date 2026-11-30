@@ -66,6 +66,17 @@ def main():
     src = '%s/driver/%s/%s.c' % (a.tree, a.soc, a.unit)
     rows = [r for r in csv.DictReader(open(a.inventory), delimiter='\t') if r['file'].endswith('/%s.c' % a.unit)]
     only = set(filter(None, a.only.split(',')))
+    stext = open(src, errors='replace').read().split('\n')
+
+    def fixline(r):      # the inventory line is stale after edits of the unit (openimp #1051): search the definition
+        ln = int(r['line'])
+        if re.search(r'\b%s\s*\(' % re.escape(r['function']), ' '.join(stext[max(0, ln - 2):ln + 4])):
+            return r
+        for i, l in enumerate(stext):
+            if re.match(r'^[A-Za-z_][^;{}()=]*\b%s\s*\(' % re.escape(r['function']), l):
+                return dict(r, line=str(i + 1))
+        return r
+    rows = [fixline(r) for r in rows]
     rows = [dict(r, src=src) for r in rows if (r['status'] != 'machine' and (a.all or r['status'] == 'readable' or r['function'] in only)) and (not only or r['function'] in only)]
     obj = build_obj(a, a.tree, a.work, a.unit); wd = '%s/%s.specs' % (a.work, a.unit); os.makedirs(wd, exist_ok=True)
     with cf.ThreadPoolExecutor(a.jobs) as ex:

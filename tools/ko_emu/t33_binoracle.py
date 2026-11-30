@@ -47,7 +47,8 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
                                 undefined imports) act on one byte bank with deterministic random initial content per (case,
                                 offset); every access is recorded like a CALLS entry (R4 off / W4 off val) and compared
   NOP NAME ...                  (line) vendor module functions (spin lock wrappers around a block state) that return 0
-                                without running or being recorded; ours does not call them
+                                without running or being recorded; ours does not call them (an undefined import of ours with
+                                the same name, e.g. isp_printf, returns 0 unrecorded too)
   VEC VENDOR V1 V2 ...          (line) fixed values for the scalar arguments of VENDOR (pointer arguments
                                 generated as usual), run before the random cases
   More than four argument words go to the stack (o32).
@@ -125,8 +126,19 @@ KERNEL_HLE = {
     'vmalloc': lambda e: (e.alloc(max(_r(e, 0), 4)), 0),
     '__kmalloc': lambda e: (e.alloc(max(_r(e, 0), 4)), 0),
     'vfree': lambda e: (0, 0),
+    # copy_to_user / copy_from_user back end (MIPS __copy_user: $a0 dst, $a1 src, $a2 n; returns the bytes NOT copied in $a2): a
+    # plain copy that succeeds; __might_sleep (inlined into copy_to_user) is silent (openimp #1051)
+    '__copy_user': lambda e: (e.write(_r(e, 0), e.read(_r(e, 1), _r(e, 2))), e.set_reg(_UC_A2, 0), 0)[2],
+    '__might_sleep': lambda e: (0, 0),
+    # irq / spin lock helpers of a UP kernel (the vendor module inlines them): silent, flags return 0 (openimp #1051)
+    'arch_local_irq_save': lambda e: (0, 0), 'arch_local_irq_restore': lambda e: (0, 0),
+    'arch_local_irq_disable': lambda e: (0, 0), 'arch_local_irq_enable': lambda e: (0, 0),
+    '_raw_spin_lock_irqsave': lambda e: (0, 0), '_raw_spin_unlock_irqrestore': lambda e: (0, 0),
+    '_raw_spin_lock': lambda e: (0, 0), '_raw_spin_unlock': lambda e: (0, 0),
+    '_raw_spin_lock_irq': lambda e: (0, 0), '_raw_spin_unlock_irq': lambda e: (0, 0),
     'kfree': lambda e: (0, 0),
 }
+from unicorn.mips_const import UC_MIPS_REG_A2 as _UC_A2  # noqa: E402
 EDGE32 = [0, 1, 2, 3, 0x7fffffff, 0x80000000, 0xffffffff, 0xfffffffe, 0x100, 0x1000, 0x10000]
 
 
@@ -359,6 +371,7 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
     """args: list of ('v', int) / ('v64', int) / ('p', bytes) / ('i', (vsym, bytes)); returns (v0, v1, [buffers],
     [globals], stop)"""
     e.heap_reset(); words = []; ptrs = []; del calllog[:]; regwin['b'].clear()
+    e.gp = e.alloc(0x40, struct.pack('<8I', 0, 0, 0, 0, 0, 0, 0x80000000, 0))     # current_thread_info(): addr_limit = USER_DS (access_ok inlined by the vendor, #1051)
     for k, v in args:
         if k == 'i':
             sym, (blk, sub) = v
@@ -505,6 +518,10 @@ def main():
         if n not in oem.symaddr:
             print('t33_binoracle: NOP %s not found on the vendor side' % n); return 2
         oem.stubname[oem.symaddr[n]] = n; oem.hle[n] = lambda e: 0
+        if n in our.stubs or n in our.symaddr:  # ... and ours of the same name (an import or a function of the unit: a log call): silent too (#1051)
+            if n in our.symaddr and n not in our.stubs:
+                our.stubname[our.symaddr[n]] = n
+            our.hle[n] = lambda e: 0
     for emu, ix in ((oem, 0), (our, 1)):         # GLOBAL SYM+OFF: a part of a bigger symbol (the vendor keeps a pair of words in one .bss local)
         for g in gl:
             nm = g[ix]

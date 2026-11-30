@@ -15633,9 +15633,12 @@ int tisp_awb_get_zone(void *out_buf)
  * out[0] = convergence flag (1 if converged), out[1] = _ae_stat, out[2] = extra state */
 int tisp_ae_state_get(uint32_t *out)
 {
+    /* OEM 0x54678 (openimp #1051): word 1 = _ae_stat[0] (target), byte 0 = _ae_stat[1] > 0 (the
+     * stable flag ae0_tune2 keeps, not IspAeFlag), word 2 = _ae_stat[2] (the last sample).  The
+     * stock stores one byte into word 0. */
     out[1] = _ae_stat.data[0];
-    out[0] = (IspAeFlag > 0) ? 1 : 0;
-    out[2] = 0; /* data_9fcb0 — additional state, zero for now */
+    *(uint8_t *)out = _ae_stat.data[1] > 0;
+    out[2] = _ae_stat.data[2];
     return 0;
 }
 
@@ -30944,18 +30947,22 @@ int isp_core_tunning_release(struct inode *inode, struct file *file)
 }
 EXPORT_SYMBOL(isp_core_tunning_release);
 
-/* OEM: isp_tunning_read — read handler for tuning device.
- * Copies tispPollValue to user-space if set, then clears it.
- * Returns count on success, -ENODATA if no poll value, -EFAULT on copy error. */
+/* OEM isp_tunning_read (0x1273c): read handler of /dev/isp-m0.  A non-blocking file or no pending
+ * value returns -EAGAIN (stock: both give -11; it never blocks).  Otherwise the pending value (one
+ * byte) is copied to the user buffer, cleared, and `count` is returned.  Stock copies `count` bytes
+ * starting at the one-byte variable (it reads kernel memory behind it); here the bytes behind the
+ * value are zero (openimp #1051: -EAGAIN instead of -ENODATA, return value count as stock). */
 ssize_t isp_tunning_read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
 {
-	if (!tispPollValue)
-		return -ENODATA;  /* -61, matches OEM 0xfffffff5 pattern */
+	size_t n;
 
-	if (count > sizeof(tispPollValue))
-		count = sizeof(tispPollValue);
+	if ((file->f_flags & O_NONBLOCK) || !tispPollValue)
+		return -EAGAIN;
 
-	if (copy_to_user(buf, &tispPollValue, count))
+	n = count < sizeof(tispPollValue) ? count : sizeof(tispPollValue);
+	if (copy_to_user(buf, &tispPollValue, n))
+		return -EFAULT;
+	if (count > n && clear_user(buf + n, count - n))
 		return -EFAULT;
 
 	tispPollValue = 0;

@@ -1,0 +1,2 @@
+# function<TAB>arg kinds (t33_binoracle spec syntax) for what the callers can pass; each line says why (openimp #1051)
+tisp_channel_attr_set	r:0:2 pbuf:512	# channel 0..2: tx_isp_frame_chan / ioctl layer; ours refuses channel > 2 (guard), the vendor does not look
