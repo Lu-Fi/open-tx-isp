@@ -25302,67 +25302,67 @@ static void tisp_dpc_d_m1_par_cfg(void)
 /* OEM EXACT: tisp_dpc_d_m2_par_cfg — write DPC method 2 registers */
 static void tisp_dpc_d_m2_par_cfg(void)
 {
-    uint32_t lvl = dpc_d_m2_level_intp;
-    uint32_t v0, a1, a3, t0;
-    uint32_t bit_field, reg_280c;
+    uint32_t level = dpc_d_m2_level_intp;
+    /* en_lN = this detection tap is enabled from DPC level N upwards */
+    uint32_t en_l1, en_l2, en_l3, en_l4;
+    uint32_t lane_mask, enable_mask;
     int32_t margin = (int32_t)dpc_d_m2_con_par_array[4];
-    int32_t d, f;
+    int32_t hi, lo;
 
-    /* OEM: build 32-bit DPC method-2 enable bit field from level */
-    if (lvl == 0) {
-        a3 = 0; t0 = 0; a1 = 0; v0 = 0;
-    } else if (lvl == 1) {
-        a3 = 0; t0 = 0; a1 = 0; v0 = 1;
-    } else if (lvl == 2) {
-        a3 = 0; t0 = 0; a1 = 1; v0 = 1;
+    /* OEM: build 32-bit DPC method-2 enable bit field from level.
+     * Level N enables the taps whose triangular position index is < N. */
+    if (level == 0) {
+        en_l4 = 0; en_l3 = 0; en_l2 = 0; en_l1 = 0;
+    } else if (level == 1) {
+        en_l4 = 0; en_l3 = 0; en_l2 = 0; en_l1 = 1;
+    } else if (level == 2) {
+        en_l4 = 0; en_l3 = 0; en_l2 = 1; en_l1 = 1;
     } else {
-        a3 = (lvl != 3) ? 1 : 0;
-        t0 = 1; a1 = 1; v0 = 1;
+        en_l4 = (level != 3) ? 1 : 0;
+        en_l3 = 1; en_l2 = 1; en_l1 = 1;
     }
 
-    bit_field = v0 | a1 << 1 | t0 << 2 | a3 << 3
-              | a1 << 4 | t0 << 5 | a3 << 6
-              | t0 << 8 | a3 << 9;
-    reg_280c = bit_field | a3 << 0xc
-             | v0 << 0x10 | a1 << 0x11 | t0 << 0x12
-             | a3 << 0x13 | a1 << 0x14 | t0 << 0x15 | a3 << 0x16
-             | t0 << 0x18 | a3 << 0x19 | a3 << 0x1c;
-    system_reg_write(0x280c, reg_280c);
+    lane_mask = en_l1 | en_l2 << 1 | en_l3 << 2 | en_l4 << 3
+              | en_l2 << 4 | en_l3 << 5 | en_l4 << 6
+              | en_l3 << 8 | en_l4 << 9;
+    /* the same 16-bit lane mask appears in both halves of the register */
+    enable_mask = lane_mask | en_l4 << 0xc
+                | en_l1 << 0x10 | en_l2 << 0x11 | en_l3 << 0x12
+                | en_l4 << 0x13 | en_l2 << 0x14 | en_l3 << 0x15 | en_l4 << 0x16
+                | en_l3 << 0x18 | en_l4 << 0x19 | en_l4 << 0x1c;
+    system_reg_write(0x280c, enable_mask);
 
-    system_reg_write(0x283c, dpc_d_m2_hthres_intp << 0x10 | dpc_d_m2_lthres_intp);
-    d = (int32_t)dpc_d_m2_hthres_intp - margin;
-    f = (int32_t)dpc_d_m2_lthres_intp - margin;
-    if (d < 0) d = 0;
-    if (f < 0) f = 0;
-    system_reg_write(0x2820, (uint32_t)d << 0x10 | (uint32_t)f);
+    /* Write each raw threshold pair, then the same pair reduced by the
+     * correction margin (clamped at zero at the low end), to the full and
+     * the shadow register respectively. The five pairs are, in hardware
+     * order: the high/low detection thresholds, the p0/p1 and p2/p3
+     * distance-1 thresholds and the p0/p1 and p2/p3 distance-2
+     * thresholds. */
+#define DPC_M2_THRES_PAIR(full_reg, shadow_reg, high, low) do { \
+        system_reg_write((full_reg), (high) << 0x10 | (low)); \
+        hi = (int32_t)(high) - margin; \
+        lo = (int32_t)(low) - margin; \
+        if (hi < 0) hi = 0; \
+        if (lo < 0) lo = 0; \
+        system_reg_write((shadow_reg), (uint32_t)hi << 0x10 | (uint32_t)lo); \
+    } while (0)
 
-    system_reg_write(0x2840, dpc_d_m2_p1_d1_thres_intp << 0x10 | dpc_d_m2_p0_d1_thres_intp);
-    d = (int32_t)dpc_d_m2_p1_d1_thres_intp - margin;
-    f = (int32_t)dpc_d_m2_p0_d1_thres_intp - margin;
-    if (d < 0) d = 0;
-    if (f < 0) f = 0;
-    system_reg_write(0x2824, (uint32_t)d << 0x10 | (uint32_t)f);
-
-    system_reg_write(0x2844, dpc_d_m2_p3_d1_thres_intp << 0x10 | dpc_d_m2_p2_d1_thres_intp);
-    d = (int32_t)dpc_d_m2_p3_d1_thres_intp - margin;
-    f = (int32_t)dpc_d_m2_p2_d1_thres_intp - margin;
-    if (d < 0) d = 0;
-    if (f < 0) f = 0;
-    system_reg_write(0x2828, (uint32_t)d << 0x10 | (uint32_t)f);
-
-    system_reg_write(0x2848, dpc_d_m2_p1_d2_thres_intp << 0x10 | dpc_d_m2_p0_d2_thres_intp);
-    d = (int32_t)dpc_d_m2_p1_d2_thres_intp - margin;
-    f = (int32_t)dpc_d_m2_p0_d2_thres_intp - margin;
-    if (d < 0) d = 0;
-    if (f < 0) f = 0;
-    system_reg_write(0x282c, (uint32_t)d << 0x10 | (uint32_t)f);
-
-    system_reg_write(0x284c, dpc_d_m2_p3_d2_thres_intp << 0x10 | dpc_d_m2_p2_d2_thres_intp);
-    d = (int32_t)dpc_d_m2_p3_d2_thres_intp - margin;
-    f = (int32_t)dpc_d_m2_p2_d2_thres_intp - margin;
-    if (d < 0) d = 0;
-    if (f < 0) f = 0;
-    system_reg_write(0x2830, (uint32_t)d << 0x10 | (uint32_t)f);
+    /* high/low detection thresholds */
+    DPC_M2_THRES_PAIR(0x283c, 0x2820,
+                      dpc_d_m2_hthres_intp, dpc_d_m2_lthres_intp);
+    /* p0/p1 distance-1 thresholds */
+    DPC_M2_THRES_PAIR(0x2840, 0x2824,
+                      dpc_d_m2_p1_d1_thres_intp, dpc_d_m2_p0_d1_thres_intp);
+    /* p2/p3 distance-1 thresholds */
+    DPC_M2_THRES_PAIR(0x2844, 0x2828,
+                      dpc_d_m2_p3_d1_thres_intp, dpc_d_m2_p2_d1_thres_intp);
+    /* p0/p1 distance-2 thresholds */
+    DPC_M2_THRES_PAIR(0x2848, 0x282c,
+                      dpc_d_m2_p1_d2_thres_intp, dpc_d_m2_p0_d2_thres_intp);
+    /* p2/p3 distance-2 thresholds */
+    DPC_M2_THRES_PAIR(0x284c, 0x2830,
+                      dpc_d_m2_p3_d2_thres_intp, dpc_d_m2_p2_d2_thres_intp);
+#undef DPC_M2_THRES_PAIR
 
     system_reg_write(0x2808, dpc_d_m2_con_par_array[0] << 8 | dpc_d_m3_con_par_array[0] << 0x10
                      | dpc_d_m1_con_par_array[0] | dpc_d_m2_con_par_array[1] << 0x18);
