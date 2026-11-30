@@ -561,6 +561,7 @@ static int regtrace_t23_awb_hlil_calculate(
     const uint32_t total = REGTRACE_T23_AWB_HLIL_ZONES;
     const uint32_t bg_offset = REGTRACE_T23_AWB_HLIL_ZONES;
     uint32_t max_pixels = 0;
+    uint32_t used_max_pixels = 0;
     uint32_t coefficient_rg_q;
     uint32_t coefficient_bg_q;
     uint64_t total_mesh_weight = 0;
@@ -609,8 +610,20 @@ static int regtrace_t23_awb_hlil_calculate(
         regtrace_t23_awb_raw_rg[i] = rg_q;
         regtrace_t23_awb_raw_bg[i] = bg_q;
 
-        if (pixels < regtrace_t23_source_awb_hlil_min_pixels ||
-            !rg_q || !bg_q) {
+        /*
+         * #1062, stock Tiziano_awb_fpga (pike 1.3.0 @0x2eb6c): a zone with
+         * no green or with pixels <= _pixel_cnt_th (20 on the sc2336p IQ)
+         * gets ratio 0 and pixel count 0, i.e. no weight in the mean.  A
+         * zone with green but a zero R or B sum keeps its pixels: its
+         * ratio 0 is clamped to the first position like every other ratio
+         * (Tiziano_Awb_Ct_Detect).  The open driver used every zone with
+         * >= 1 pixel and dropped the zero-ratio ones.  In the dark frames
+         * after lamps off it wrote 0x800/0x800 (raw R/G = B/G = 1/2, the
+         * mean of few-pixel zones) one frame before the no-zone result
+         * both stacks write (0x6e0/0x7f0 = unity MF over wb_static).
+         */
+        if (!green || pixels <= REGTRACE_T23_AWB_HLIL_PIXEL_THRESHOLD ||
+            pixels < regtrace_t23_source_awb_hlil_min_pixels) {
             regtrace_t23_awb_hlil_ratio[i] = 0;
             regtrace_t23_awb_hlil_ratio[bg_offset + i] = 0;
             regtrace_t23_awb_hlil_pixel_weight[i] = 0;
@@ -624,13 +637,20 @@ static int regtrace_t23_awb_hlil_calculate(
         bg_q = min(bg_q, regtrace_t23_awb_hlil_bg_positions[14] << q);
         regtrace_t23_awb_hlil_ratio[i] = rg_q;
         regtrace_t23_awb_hlil_ratio[bg_offset + i] = bg_q;
-        regtrace_t23_awb_hlil_pixel_weight[i] =
-            regtrace_t23_awb_hlil_div_q(pixels, max_pixels);
+        regtrace_t23_awb_hlil_pixel_weight[i] = pixels;
         regtrace_t23_awb_hlil_mesh_weight[i] =
             regtrace_t23_awb_hlil_mesh_q(
                 rgbg_weight_mesh, rg_q, bg_q);
+        used_max_pixels = max(used_max_pixels, pixels);
         active_zones++;
     }
+    /* stock Ct_Detect: zone_pix_wgh = count / max over the counts left
+     * after the threshold (zeroed zones do not set the maximum) */
+    for (i = 0; i < total; ++i)
+        if (regtrace_t23_awb_hlil_pixel_weight[i])
+            regtrace_t23_awb_hlil_pixel_weight[i] =
+                regtrace_t23_awb_hlil_div_q(
+                    regtrace_t23_awb_hlil_pixel_weight[i], used_max_pixels);
 
     if (indoor) {
         for (i = 0; i < total; ++i) {

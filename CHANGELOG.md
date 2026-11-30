@@ -12,6 +12,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-11-30: T23 WB presets use the preset gain as the vendor does (openimp #1061)
 
 - `driver/t23/tx_isp_t23_awb_runtime.inc`, `tx_isp_t23_awb_cluster.h` (`t23x_awb_mode_gain`): stock `Tiziano_awb_set_gain` (pike T23 1.3.0 @0x2e9e0) hands WB mode 1..8 (manual and the `tisp_s_wb_mode` @0x304c4 presets) to `JZ_Isp_Awb_Awbg2reg` as they are; the open driver multiplied them by `wb_static` (0x6df/0x7f1 on the sc2336p IQ), so every preset gave a different grey than the vendor (preset 2 R/G 1.26 vs 0.93 at 5000 K). Mode 9 now scales the gain after `wb_static` like stock. Host test `tx_isp_t23_awb_cluster_test` (mode gain), guard in `check_t23_awb_ccm_gates.sh`.
+## 2026-11-30: T23 AWB zone selection as the vendor: pixel threshold, zero ratios clamped (openimp #1062)
+
+- `driver/t23/tx_isp_t23_awb_runtime.inc`: stock `Tiziano_awb_fpga` (pike T23 1.3.0 @0x2eb6c) drops zones with no green or with a pixel count <= `_pixel_cnt_th` (20 on the sc2336p IQ) from the AWB mean and normalises the pixel weights to the largest remaining zone; zones with green but a zero R or B sum keep their weight with the ratio clamped to the first position (`Tiziano_Awb_Ct_Detect`). The open driver used every zone with >= 1 pixel and dropped the zero-ratio ones: after lamps off it wrote 0x800/0x800 for one frame before the no-zone result (0x6e0/0x7f0, written by both stacks). Guard in `check_t23_awb_ccm_gates.sh`.
 
 ## 2026-11-30: T31 beyond-vendor guards documented (openimp #1057)
 

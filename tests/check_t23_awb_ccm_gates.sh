@@ -21,5 +21,7 @@ grep -q 'regtrace_t23_ccm_saturation(.*) !=' "$g" "$r" && { echo "check_t23_awb_
 grep -q 'regtrace_t23_source_ccm_ev_update(' "$g" || { echo "check_t23_awb_ccm_gates: AE event 6 does not call the stock CCM EV gate"; fail=1; }
 grep -q 't23x_awb_mode_gain(wb_mode,' "$a" || { echo "check_t23_awb_ccm_gates: WB modes 1..9 not via the stock set_gain rule (#1061)"; fail=1; }
 grep -q 'mf_rg = ACCESS_ONCE(regtrace_t23_source_wb_mode_rg);' "$a" && { echo "check_t23_awb_ccm_gates: preset multiplied by wb_static again (#1061)"; fail=1; }
+grep -q 'pixels <= REGTRACE_T23_AWB_HLIL_PIXEL_THRESHOLD ||' "$a" || { echo "check_t23_awb_ccm_gates: AWB mean uses zones at or below _pixel_cnt_th (#1062)"; fail=1; }
+grep -q '!rg_q || !bg_q) {' "$a" && { echo "check_t23_awb_ccm_gates: zero-ratio zones dropped instead of clamped (#1062)"; fail=1; }
 [ $fail -eq 0 ] && echo "check_t23_awb_ccm_gates: OK"
 exit $fail
