@@ -183,6 +183,25 @@ static void test_pick_and_trend(void)
 	assert(t23x_awb_gain_trend(obj, 5000U, 0x200U, 0) == 0x800U);
 }
 
+/* #1061: Tiziano_awb_set_gain @0x2e9e0 (pike 1.3.0) - modes 1..8 hand the
+ * mode value itself to Awbg2reg, mode 9 scales the gain after wb_static */
+static void test_mode_gain(void)
+{
+	/* sc2336p wb_static 0x6df/0x7f1, auto MF 0x100 -> 0x1b8/0x1fc */
+	assert(t23x_awb_mode_gain(0U, 0x1b6U, 0x1b8U) == 0x1b8U);
+	/* preset 3 (tisp_s_wb_mode @0x304c4: 0x1b6/0x12f) -> 0x6d8/0x4bc */
+	assert(t23x_awb_gain_trend((const uint32_t[7]){ 1, 1024, 1024, 1024, 1024, 1024, 1024 }, 5000U,
+				   t23x_awb_mode_gain(3U, 0x1b6U, 0x1b8U), 0) == 0x6d8U);
+	assert(t23x_awb_mode_gain(3U, 0x12fU, 0x1fcU) == 0x12fU);
+	assert(t23x_awb_mode_gain(1U, 0x155U, 0x1b8U) == 0x155U);
+	assert(t23x_awb_mode_gain(8U, 0x178U, 0x1fcU) == 0x178U);
+	/* mode 9: (v + 0x40) * g >> 6 on the gain after wb_static */
+	assert(t23x_awb_mode_gain(9U, 0x40U, 0x1b8U) == 0x370U);
+	assert(t23x_awb_mode_gain(9U, 0U, 0x1b8U) == 0x1b8U);
+	/* out of range: automatic */
+	assert(t23x_awb_mode_gain(10U, 0x40U, 0x1b8U) == 0x1b8U);
+}
+
 int main(void)
 {
 	test_bin();
@@ -190,6 +209,7 @@ int main(void)
 	test_stage();
 	test_iteration_cap();
 	test_pick_and_trend();
+	test_mode_gain();
 	puts("tx_isp_t23_awb_cluster_test ok");
 	return 0;
 }

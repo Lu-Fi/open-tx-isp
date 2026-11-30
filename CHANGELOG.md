@@ -9,6 +9,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tools/ko_emu/oracle_auto.py`: a function whose oracle run exceeds the time limit (420 s) is reported UNGEN/TIMEOUT instead of ending the unit run.
 - `tools/ko_emu/specgen.py mutate`: no mutation sites in `BUILD_BUG_ON`/`static_assert` lines and `case` labels (a mutant there only fails to build and made whole mutant rounds drop out on T21).
 - T21: oracle set up like T31 (vendor `tx-isp-t21.ko`, `oracle_auto.py --soc t21`): 303 non-machine functions of the three t21 units attempted, 39 vendor-proven (non-empty compare, >= 1 mutant dead), see audit notes in openimp #539.
+## 2026-11-30: T23 WB presets use the preset gain as the vendor does (openimp #1061)
+
+- `driver/t23/tx_isp_t23_awb_runtime.inc`, `tx_isp_t23_awb_cluster.h` (`t23x_awb_mode_gain`): stock `Tiziano_awb_set_gain` (pike T23 1.3.0 @0x2e9e0) hands WB mode 1..8 (manual and the `tisp_s_wb_mode` @0x304c4 presets) to `JZ_Isp_Awb_Awbg2reg` as they are; the open driver multiplied them by `wb_static` (0x6df/0x7f1 on the sc2336p IQ), so every preset gave a different grey than the vendor (preset 2 R/G 1.26 vs 0.93 at 5000 K). Mode 9 now scales the gain after `wb_static` like stock. Host test `tx_isp_t23_awb_cluster_test` (mode gain), guard in `check_t23_awb_ccm_gates.sh`.
 
 ## 2026-11-30: T31 beyond-vendor guards documented (openimp #1057)
 

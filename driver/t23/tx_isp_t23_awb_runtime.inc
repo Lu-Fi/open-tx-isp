@@ -963,21 +963,25 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
                                        &regtrace_t23_awb_custom_ct);
         mf_rg = auto_mf_rg;
         mf_bg = auto_mf_bg;
-        if (wb_mode == 9U) {
-            mf_rg = ((ACCESS_ONCE(regtrace_t23_source_wb_mode_rg) + 0x40U) *
-                     auto_mf_rg) >> 6;
-            mf_bg = ((ACCESS_ONCE(regtrace_t23_source_wb_mode_bg) + 0x40U) *
-                     auto_mf_bg) >> 6;
-        } else if (wb_mode != 0U) {
-            mf_rg = ACCESS_ONCE(regtrace_t23_source_wb_mode_rg);
-            mf_bg = ACCESS_ONCE(regtrace_t23_source_wb_mode_bg);
-        }
         gain_rg = (mf_rg * regtrace_t23_awb_hlil_wb_static[0] +
                    (1U << (REGTRACE_T23_AWB_HLIL_POINT_POSITION - 1U))) >>
                   REGTRACE_T23_AWB_HLIL_POINT_POSITION;
         gain_bg = (mf_bg * regtrace_t23_awb_hlil_wb_static[1] +
                    (1U << (REGTRACE_T23_AWB_HLIL_POINT_POSITION - 1U))) >>
                   REGTRACE_T23_AWB_HLIL_POINT_POSITION;
+        /* stock Tiziano_awb_set_gain: modes 1..8 take the mode value
+         * itself (no wb_static), mode 9 scales the gain after wb_static
+         * (#1061) */
+        gain_rg = t23x_awb_mode_gain(wb_mode,
+                                     ACCESS_ONCE(regtrace_t23_source_wb_mode_rg),
+                                     gain_rg);
+        gain_bg = t23x_awb_mode_gain(wb_mode,
+                                     ACCESS_ONCE(regtrace_t23_source_wb_mode_bg),
+                                     gain_bg);
+        if (wb_mode != 0U) {
+            mf_rg = gain_rg;
+            mf_bg = gain_bg;
+        }
         /* Awbg2reg: Q2 gain, the colour temperature trend, the limit */
         gain_rg = t23x_awb_gain_trend(trend, trend_ct, gain_rg, 0);
         gain_bg = t23x_awb_gain_trend(trend, trend_ct, gain_bg, 1);

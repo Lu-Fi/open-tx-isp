@@ -19,5 +19,7 @@ grep -q '#define REGTRACE_T23_CCM_EV_GATE 0x28U' "$c" || { echo "check_t23_awb_c
 grep -q '#define REGTRACE_T23_CCM_CT_GATE 100U' "$c" || { echo "check_t23_awb_ccm_gates: CCM CT gate is not 100"; fail=1; }
 grep -q 'regtrace_t23_ccm_saturation(.*) !=' "$g" "$r" && { echo "check_t23_awb_ccm_gates: CCM EV path still gated on a saturation change"; fail=1; }
 grep -q 'regtrace_t23_source_ccm_ev_update(' "$g" || { echo "check_t23_awb_ccm_gates: AE event 6 does not call the stock CCM EV gate"; fail=1; }
+grep -q 't23x_awb_mode_gain(wb_mode,' "$a" || { echo "check_t23_awb_ccm_gates: WB modes 1..9 not via the stock set_gain rule (#1061)"; fail=1; }
+grep -q 'mf_rg = ACCESS_ONCE(regtrace_t23_source_wb_mode_rg);' "$a" && { echo "check_t23_awb_ccm_gates: preset multiplied by wb_static again (#1061)"; fail=1; }
 [ $fail -eq 0 ] && echo "check_t23_awb_ccm_gates: OK"
 exit $fail

@@ -390,4 +390,23 @@ static inline uint32_t t23x_awb_gain_trend(const uint32_t *tr, uint32_t ct,
 	return x < 0x4000U ? x : 0x3fffU;
 }
 
+/*
+ * Tiziano_awb_set_gain (stock pike T23 1.3.0 @0x2e9e0): the gain handed to
+ * JZ_Isp_Awb_Awbg2reg.  g = the automatic gain after wb_static,
+ * (mf * wb_static + half) >> q.  WB mode 1..8 (tisp_wb_attr - 1 < 8: manual
+ * rg/bg and the presets of tisp_s_wb_mode @0x304c4) REPLACE it with the
+ * mode value as it is - no wb_static, no automatic gain (#1061: the open
+ * driver multiplied the preset by wb_static, a different grey per preset).
+ * Mode 9 scales the gain after wb_static: (v + 0x40) * g >> 6.
+ */
+static inline uint32_t t23x_awb_mode_gain(uint32_t mode, uint32_t v,
+					  uint32_t g)
+{
+	if (mode - 1U < 8U)
+		return v;
+	if (mode == 9U)
+		return (v + 0x40U) * g >> 6;
+	return g;
+}
+
 #endif /* TX_ISP_T23_AWB_CLUSTER_H */
