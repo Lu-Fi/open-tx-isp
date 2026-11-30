@@ -6641,32 +6641,32 @@ L_2c8c4:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static __attribute__((optimize("O2"))) uint64_t L_fix_point_mult3_32(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static __attribute__((optimize("O2"))) uint64_t L_fix_point_mult3_32(uint32_t point_pos, uint32_t first,
+								     uint32_t second, uint32_t third,
+								     uint32_t unused_csp)
 {
+	enum { OEM_FRAME_THIRD = 0x18 };	/* OEM scratch slot at sp+24 */
 	uint32_t frame[8] __aligned(8);
 	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_s0;
-	r_s0 = (uint32_t)(0x2010000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_s2;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_s1;
-	r_s2 = (uint32_t)(r_a3 + 0u);
-	r_s0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_fix_point_mult2_32 + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_ra;
-	r_s1 = (uint32_t)(r_a0 + 0u);
-	{ uint64_t q_ = L_fix_point_mult2_32(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	r_a0 = (uint32_t)(r_s1 + 0u);
-	r_a2 = (uint32_t)(r_s2 + 0u);
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	r_t9 = (uint32_t)(r_s0 + 0u);
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	r_a1 = (uint32_t)(r_v0 + 0u);
-	{ uint64_t q_ = L_dispatch_fx(r_t9, r_a0, r_a1, r_a2, r_a3, csp); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint64_t product;
+
+	/* Q-format product of three factors: (first * second) * third, all
+	 * sharing point_pos fractional bits.  The first multiply is direct;
+	 * the second goes through the OEM indirect-call dispatcher, exactly
+	 * as the 0x2010000 pointer call does in the binary (that also keeps
+	 * the OEM's shrink-wrapped 32-byte o32 argument area).  The third
+	 * factor is spilled to the OEM scratch slot across the first
+	 * multiply; keeping it as a plain register copy would drop the
+	 * frame.  The low word is the fractional result; the high word
+	 * carries the integer part of the last stage (the lift shim reads
+	 * both o32 return registers). */
+	*(uint32_t *)(uintptr_t)(sp_base + OEM_FRAME_THIRD) = third;
+	product = L_fix_point_mult2_32(point_pos, first, second, 0, unused_csp);
+	third = *(uint32_t *)(uintptr_t)(sp_base + OEM_FRAME_THIRD);
+
+	return L_dispatch_fx((uint32_t)(uintptr_t)&L_fix_point_mult2_32,
+			     point_pos, (uint32_t)product, third, third,
+			     unused_csp);
 }
 
 static uint64_t L_tisp_math_exp2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
