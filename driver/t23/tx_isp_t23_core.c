@@ -25132,7 +25132,6 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1)
     uintptr_t *s0;
     uintptr_t v0_ptr;
     uint32_t tmp;
-    uint32_t *loop_ptr;
 
     if (a0 == 0)
         return 1;
@@ -25181,7 +25180,8 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1)
             isp_printf(1, "Err [VIC_INT] : hor err ch1 !!!!!\n");
         }
 
-        if ((v1_7 & (uintptr_t)&tparams) != 0) {
+        /* stock: andi 0x1000 (the lift had &tparams here, openimp #1081) */
+        if ((v1_7 & 0x1000) != 0) {
             data_a8f70 += 1;
             isp_printf(1, "Err [VIC_INT] : hor err ch2 !!!!!\n");
         }
@@ -25216,7 +25216,8 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1)
             isp_printf(1, "Err [VIC_INT] : hvf err !!!!!\n");
         }
 
-        if ((v1_7 & (uintptr_t)((char *)&tparams + 0xb000)) != 0) {
+        /* stock: lui 0x8 = 0x80000 (the lift had &tparams + 0xb000, openimp #1081) */
+        if ((v1_7 & 0x80000) != 0) {
             data_a8f4c += 1;
             isp_printf(1, "Err [VIC_INT] : dvp hcomp err!!!!\n");
         }
@@ -25301,18 +25302,22 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1)
         }
 
         if ((v1_7 & 0xde00) != 0 && vic_start_ok == 1) {
+            volatile uint32_t *vic_regs;
+
             isp_printf(1, "error handler!!!\n");
-            *(uint32_t *)((char *)s0 + 0xb8) = 4;
-            loop_ptr = *(uint32_t **)((char *)s0 + 0xb8);
-            while (*loop_ptr != 0) {
-                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("addr ctl is 0x%x\n"), (uintptr_t)(*loop_ptr));
-                loop_ptr = *(uint32_t **)((char *)s0 + 0xb8);
-            }
-            tmp = *(uint32_t *)((char *)s0 + 0xb8);
-            *(uint32_t *)((char *)tmp + 0x104) = *(uint32_t *)((char *)tmp + 0x104);
-            tmp = *(uint32_t *)((char *)s0 + 0xb8);
-            *(uint32_t *)((char *)tmp + 0x108) = *(uint32_t *)((char *)tmp + 0x108);
-            *(uint32_t *)((char *)s0 + 0xb8) = 1;
+            /*
+             * Stock: write 4 to VIC register 0, wait until it reads 0,
+             * rewrite the interrupt masks 0x104/0x108, write 1 to register 0.
+             * The lift stored 4 and 1 into the register-base pointer itself
+             * and then dereferenced address 4 (oops, openimp #1081).
+             */
+            vic_regs = *(volatile uint32_t **)((char *)s0 + 0xb8);
+            vic_regs[0] = 4;
+            while (vic_regs[0] != 0)
+                isp_printf(1, "addr ctl is 0x%x\n", vic_regs[0]);
+            vic_regs[0x104 / 4] = vic_regs[0x104 / 4];
+            vic_regs[0x108 / 4] = vic_regs[0x108 / 4];
+            vic_regs[0] = 1;
         }
     }
 

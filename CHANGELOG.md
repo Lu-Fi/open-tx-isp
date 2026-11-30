@@ -8,6 +8,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `tiziano_mdns_params_refresh` (969 -> 496 lines), `tiziano_mdns_init`, `tiziano_awb_params_refresh`, `tiziano_dpc_params_refresh` in `driver/t23/tx_isp_t23_core.c`: lifted memcpy/pointer-slot casts and goto chains replaced by plain C; per-function object code unchanged (`check-soc t23`: 854 SAME). No behaviour change (host tests only).
 - Findings from this pass (kept bit-exact, filed): openimp #1078 (bank copies read tparams + 0), #1079 (`tiziano_af_set_hardware_param` 18 KiB past `sclk_name`), #1081 (VIC ISR error bits vs `&tparams`, error handler overwrites the register pointer), #1082 (per-file `$LCnn` strings mapped to one table).
+## 2026-12-01: T23 VIC ISR: vendor error bits and error handler (openimp #1081)
+
+- `isp_vic_interrupt_service_routine` (`driver/t23/tx_isp_t23_core.c`): the "hor err ch2" and "dvp hcomp err" tests use the stock bits 0x1000 / 0x80000 instead of the address of `tparams`, and the VIC error handler writes 4 / polls / writes 1 through the VIC register base like the stock module instead of overwriting the register-base pointer and dereferencing address 4 (hard-IRQ oops on the first frame-asfifo / hor / ver ch0 error with the VIC started). Object code checked against the stock ko flow; host tests only, T23 device proof pending.
 
 ## 2026-11-30: T33 proc diagnostics for the stream-on list wait and the online-LDC reset (openimp #927, #926)
 
