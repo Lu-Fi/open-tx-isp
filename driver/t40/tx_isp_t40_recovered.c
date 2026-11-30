@@ -7333,7 +7333,7 @@ void* sensor_set_digital_gain_short(uint32_t a0, uintptr_t a1);
 uint32_t sensor_get_normal_fps(uintptr_t a0);
 int32_t sensor_read_black_pedestal(void);
 int32_t sensor_start_changes(void);
-uint32_t sensor_get_id(uintptr_t a0);
+uint32_t sensor_get_id(uintptr_t state);
 int32_t sensor_set_wdr_mode(void);
 int64_t sensor_fps_control(uint32_t a0, uintptr_t a1);
 int32_t sensor_get_lines_per_second(void);
@@ -7686,7 +7686,7 @@ int32_t table_intp(uint32_t a0, uintptr_t a1, uint32_t a2, uint32_t a3);
 int64_t tisp_simple_intp(uint32_t a0, uint32_t a1, uintptr_t a2);
 uint32_t tisp_simple_intp_int8(int32_t arg1, int32_t arg2, void* arg3);
 uint32_t tisp_simple_intp_int16(int32_t arg1, int32_t arg2, void* arg3);
-int32_t tisp_log2_int_to_fixed(uint32_t arg1, int32_t arg2, int32_t arg3);
+int32_t tisp_log2_int_to_fixed(uint32_t value, int32_t precision, int32_t output_shift);
 int32_t tisp_log2_fixed_to_fixed(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, int32_t arg3, int32_t arg4);
 int32_t tisp_log2_fixed_to_fixed_64(uint32_t value_low, uint32_t value_high, uint32_t in_precision, uint32_t out_precision);
@@ -7727,7 +7727,7 @@ int64_t tisp_deinit(uint32_t a0);
 int32_t tisp_fw_process(uint32_t a0);
 int32_t tisp_channel_main_start(uint32_t a0);
 int32_t tisp_channel_sec_start(uint32_t a0);
-int32_t tisp_channel_main_stop(uint32_t a0);
+int32_t tisp_channel_main_stop(uint32_t channel);
 int32_t tisp_channel_sec_stop(uint32_t a0);
 int32_t tisp_channel_main_fifo_clear(int32_t arg1);
 int32_t tisp_channel_sec_fifo_clear(uint32_t a0);
@@ -7990,8 +7990,8 @@ int32_t tisp_dpc_ref_reg_cfg(int32_t arg1);
 int32_t tisp_dpc_reg_trig(int32_t arg1);
 int32_t tisp_dpc_intp(uint32_t a0, uint32_t a1);
 void * tisp_dpc_wdr_en(int32_t arg1, int32_t arg2);
-int32_t tisp_dpc_all_reg_refresh(uint32_t a0, uint32_t a1);
-int32_t tisp_dpc_intp_reg_refresh(uint32_t a0, uint32_t a1);
+int32_t tisp_dpc_all_reg_refresh(uint32_t vinum, uint32_t gain);
+int32_t tisp_dpc_intp_reg_refresh(uint32_t vinum, uint32_t gain);
 int32_t tisp_dpc_par_refresh(uint32_t vinum, uint32_t gain, uint32_t thres);
 int32_t tisp_dpc_refresh(uint32_t a0, uint32_t a1);
 int64_t tisp_dpc_params_refresh(uint32_t a0);
@@ -8270,6 +8270,7 @@ int32_t tisp_bcsh_contrast(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_saturation(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_brightness(uint32_t a0, uint32_t a1);
 char* tisp_bcsh_s_hue(uint32_t a0, uint32_t a1);
+int32_t tisp_dmsc_sharpness_set(uint32_t channel, uint32_t value);
 int32_t tisp_bcsh_get_attr(int32_t arg1);
 char* tisp_bcsh_set_attr(uint32_t a0, uint32_t a1);
 char* tisp_bcsh_csc_attr(uint32_t a0, uintptr_t a1);
@@ -8368,11 +8369,11 @@ int32_t tisp_g_module_control(int32_t arg1, int32_t *arg2);
 int32_t tisp_hv_flip_enable(uint32_t a0, uint32_t a1);
 int tisp_hv_flip_get(void);
 int64_t tisp_set_fps(uint32_t a0, uint32_t a1);
-int32_t tisp_set_brightness(uint32_t a0, uint32_t a1);
-int32_t tisp_set_sharpness(uint32_t a0, uint32_t a1);
+int32_t tisp_set_brightness(uint32_t channel, uint32_t value);
+int32_t tisp_set_sharpness(uint32_t channel, uint32_t value);
 int32_t tisp_set_saturation(uint32_t channel, uint32_t value);
-int32_t tisp_set_contrast(uint32_t a0, uint32_t a1);
-int32_t tisp_set_csc_attr(uint32_t a0, uintptr_t a1);
+int32_t tisp_set_contrast(uint32_t channel, uint32_t value);
+int32_t tisp_set_csc_attr(uint32_t vinum, uintptr_t attr);
 int32_t tisp_get_csc_attr(int32_t arg1, int32_t arg2);
 int64_t tisp_g_ccm_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_ccm_attr(uint32_t a0, uintptr_t a1);
@@ -8380,7 +8381,7 @@ int32_t tisp_s_Gamma(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_Gamma(uint32_t a0, uint32_t a1);
 int tisp_s_wdr_en(char *arg1, int arg2, int arg3);
 int32_t tisp_g_wdr_en(uint32_t *wdr_en);
-int32_t tisp_set_bcsh_hue(uint32_t a0, uint32_t a1);
+int32_t tisp_set_bcsh_hue(uint32_t channel, uint32_t value);
 int32_t tisp_g_antiflick(int32_t arg1, int32_t *arg2);
 int64_t tisp_enable_tuning(void);
 int64_t tisp_s_antiflick(uint32_t a0, uintptr_t a1, uint32_t a2);
@@ -48360,25 +48361,27 @@ int32_t sensor_start_changes(void)
     return 0;
 }
 
+/* The T40 ISP core keeps one 96-byte sensor video block per channel at +368;
+ * its first word is the bound sensor's attr, and chip_id is the u16 at attr+4
+ * (tx_isp_t40_sinfo.c: .attr_chip_id_offset = 4). */
+struct t40_sensor_video_block {
+    void *attr;
+    uint8_t rest[92];
+};
+struct t40_sensor_attr_id {
+    uint32_t reserved;
+    uint16_t chip_id;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010a90 origin=fragment_seed original=sensor_get_id */
-uint32_t sensor_get_id(uintptr_t a0)
+uint32_t sensor_get_id(uintptr_t state)
 {
-    uint32_t *a1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t ch = *(uint32_t *)state;
+    uintptr_t core = *(uint32_t *)((char *)&g_ispcore);
+    struct t40_sensor_video_block *video =
+        (struct t40_sensor_video_block *)(core + 368);
 
-    v0 = (uintptr_t *)&g_ispcore;
-
-    v1 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    a0 = 96;
-    a1 = (uintptr_t)v0 * a0;
-    v0 = (uintptr_t)a1 + (uintptr_t)v1;
-    v0 = *(uint32_t *)((char *)v0 + 368);
-
-    v0 = *(uint16_t *)((char *)v0 + 4);
-
-    return (uint32_t)v0;
+    return ((struct t40_sensor_attr_id *)video[ch].attr)->chip_id;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010ab4 origin=fragment_seed original=sensor_set_wdr_mode */
@@ -55393,28 +55396,29 @@ uint32_t tisp_simple_intp_int16(int32_t arg1, int32_t arg2, void* arg3)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000017174 origin=model_output original=tisp_log2_int_to_fixed */
-int32_t tisp_log2_int_to_fixed(uint32_t arg1, int32_t arg2, int32_t arg3)
+int32_t tisp_log2_int_to_fixed(uint32_t value, int32_t precision, int32_t output_shift)
 {
-    /* Hand translation of OEM 0x17b94..0x17c88: integer part = floor(log2 x), arg2 fraction bits by
-     * repeated squaring of the normalised mantissa, result shifted left by arg3 with the next (15-arg3)
-     * mantissa bits or-ed in. */
-    uint32_t x = arg1, v1, v0 = 0, a0, frac = 0, nb = (uint32_t)arg2, sh = (uint32_t)arg3 & 31U, i;
+    /* Hand translation of OEM 0x17b94..0x17c88: integer part = floor(log2 value), `precision` fraction
+     * bits by repeated squaring of the normalised mantissa, result shifted left by `output_shift` with
+     * the next (15-output_shift) mantissa bits or-ed in. */
+    uint32_t x = value, scan, exponent = 0, normalized, fraction = 0,
+             precision_bits = (uint32_t)precision, out_shift = (uint32_t)output_shift & 31U, i;
     if (x == 0)
         return 0;
-    v1 = x;
-    if (x >= 0x10000U) { v1 = x >> 16; v0 = 16; }
-    if (v1 >= 256U) { v0 = (v0 + 8U) & 0xffU; v1 >>= 8; }
-    if (v1 >= 16U) { v0 = (v0 + 4U) & 0xffU; v1 >>= 4; }
-    if (v1 >= 4U) { v0 = (v0 + 2U) & 0xffU; v1 >>= 2; }
-    if (v1 != 1U) v0 = (v0 + 1U) & 0xffU;
-    if (v0 < 16U) a0 = x << (15U - v0); else a0 = x >> ((v0 - 15U) & 31U);
-    for (i = 0; (int32_t)i < (int32_t)nb; i++) {
-        uint32_t t0 = a0 * a0;
-        frac <<= 1;
-        if ((int32_t)t0 < 0) { frac += 1U; a0 = t0 >> 16; } else { a0 = t0 >> 15; }
+    scan = x;
+    if (x >= 0x10000U) { scan = x >> 16; exponent = 16; }
+    if (scan >= 256U) { exponent = (exponent + 8U) & 0xffU; scan >>= 8; }
+    if (scan >= 16U) { exponent = (exponent + 4U) & 0xffU; scan >>= 4; }
+    if (scan >= 4U) { exponent = (exponent + 2U) & 0xffU; scan >>= 2; }
+    if (scan != 1U) exponent = (exponent + 1U) & 0xffU;
+    if (exponent < 16U) normalized = x << (15U - exponent); else normalized = x >> ((exponent - 15U) & 31U);
+    for (i = 0; (int32_t)i < (int32_t)precision_bits; i++) {
+        uint32_t square = normalized * normalized;
+        fraction <<= 1;
+        if ((int32_t)square < 0) { fraction += 1U; normalized = square >> 16; } else { normalized = square >> 15; }
     }
-    v0 = ((v0 << (nb & 31U)) + frac) << sh;
-    return (int32_t)(v0 | ((a0 & 0x7fffU) >> ((15U - sh) & 31U)));
+    exponent = ((exponent << (precision_bits & 31U)) + fraction) << out_shift;
+    return (int32_t)(exponent | ((normalized & 0x7fffU) >> ((15U - out_shift) & 31U)));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001726c origin=fragment_seed original=tisp_log2_fixed_to_fixed */
@@ -56741,23 +56745,17 @@ int32_t tisp_process_init(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c890 origin=fragment_seed original=tisp_process_deinit */
-int32_t tisp_process_deinit(uint32_t a0)
+int32_t tisp_process_deinit(uint32_t channel)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *v0 = 0;
+    /* Both calls go through function pointers on purpose: a direct call lets
+     * GCC prove tisp_event_exit() always returns 0 and drop the error message. */
+    uint32_t ret = (uint32_t)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_event_exit)(channel);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_event_exit)(a0);
+    if (ret == 0)
+        return 0;
 
-    if (v0 == 0) { goto tisp_process_deinit0x54; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC2, &__param_str_isp_dual_buf, 1177);
-
-    return (int32_t)v0;
-
-tisp_process_deinit0x54:
-
-    return 0;
+    return (int32_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(
+        2, (uintptr_t)LC2, (uintptr_t)__param_str_isp_dual_buf, 1177);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c8ec origin=fragment_seed original=tisp_activate_all */
@@ -57388,22 +57386,18 @@ int32_t tisp_channel_sec_start(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d1dc origin=fragment_seed original=tisp_channel_main_stop */
-int32_t tisp_channel_main_stop(uint32_t a0)
+int32_t tisp_channel_main_stop(uint32_t channel)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    ((uint8_t *)mscaler_s0)[a0 * 616U + 8U] = 0;   /* lift had (a0*616) + &mscaler_s0: pointer-to-array arithmetic
+    ((uint8_t *)mscaler_s0)[channel * 616U + 8U] = 0;   /* lift had (a0*616) + &mscaler_s0: pointer-to-array arithmetic
                                                  * scaled by sizeof(mscaler_s0) = 1860 -> ch1 wrote 1.1 MB past the state */
-    if (regtrace_t40_msca_oem_stop && a0 < 3) {
+    if (regtrace_t40_msca_oem_stop && channel < 3) {
         /* OEM Tzn_Msca_cfg_load(0) tail: 0x16010=0, geometry of the still enabled outputs, 0x16010=1,
          * then 0x16008 from the enable flags (this driver's state stride is 616, flags at +8/+624/+1240). */
-        regtrace_t40_msca_cfg_program((int)a0, "streamoff");
+        regtrace_t40_msca_cfg_program((int)channel, "streamoff");
         regtrace_t40_msca_oem_stop_count++;
     }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_Work_en)(0, (uintptr_t)mscaler_s0);
-
-    v0 = 0;
+    /* Result unused; keep the call indirect so GCC cannot inline the later definition. */
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_Work_en)(0, (uintptr_t)mscaler_s0);
 
     return 0;
 }
@@ -81427,50 +81421,19 @@ void *tisp_dpc_wdr_en(int32_t arg1, int32_t arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043f74 origin=fragment_seed original=tisp_dpc_all_reg_refresh */
-int32_t tisp_dpc_all_reg_refresh(uint32_t a0, uint32_t a1)
+int32_t tisp_dpc_all_reg_refresh(uint32_t vinum, uint32_t gain)
 {
-    uint32_t *s0 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-
-    s0 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_intp)(a0, (uintptr_t)a1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_noref_reg_cfg)(s0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_ref_reg_cfg)(s0);
-
-    a0 = s0;
-
-    t9 = 0x0;
-
-    /* asm: 43fc4:	03200408 	jr.hb	t9 */
-
-    /* asm: 43fc8:	27bd0018 	addiu	sp,sp,24 */
-
+    tisp_dpc_intp(vinum, gain);
+    tisp_dpc_noref_reg_cfg(vinum);
+    tisp_dpc_ref_reg_cfg(vinum);
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043fcc origin=fragment_seed original=tisp_dpc_intp_reg_refresh */
-int32_t tisp_dpc_intp_reg_refresh(uint32_t a0, uint32_t a1)
+int32_t tisp_dpc_intp_reg_refresh(uint32_t vinum, uint32_t gain)
 {
-    uint32_t *s0 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-
-    s0 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_intp)(a0, (uintptr_t)a1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_ref_reg_cfg)(s0);
-
-    a0 = s0;
-
-    t9 = 0x0;
-
-    /* asm: 4400c:	03200408 	jr.hb	t9 */
-
-    /* asm: 44010:	27bd0018 	addiu	sp,sp,24 */
-
+    tisp_dpc_intp(vinum, gain);
+    tisp_dpc_ref_reg_cfg(vinum);
     return 0;
 }
 
@@ -110990,50 +110953,48 @@ tisp_set_fps0x8c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000720f4 origin=fragment_seed original=tisp_set_brightness */
-int32_t tisp_set_brightness(uint32_t a0, uint32_t a1)
+int32_t tisp_set_brightness(uint32_t channel, uint32_t value)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
+    /* Kernel tree: the live brightness path is the hand-written
+     * regtrace_isp_m0_set_brightness / t40_bcsh chain, so this entry
+     * point stays the recovered image's `return 0` stub. */
     return 0;
 #else
+    /* OEM 0x72184: tisp_bcsh_brightness(channel, value), then the low
+     * byte of value into the per-channel BCSH cache byte tattr[channel + 9].
+     * The lift kept the OEM addiu on a uint32_t *, so it scaled that byte
+     * offset by 4; the T41 twin stores attrs[a0 + 9]. */
+    uint8_t *attrs = (uint8_t *)(uintptr_t)tisp_tattr;
+    uint8_t value_byte = (uint8_t)value;
 
-    uint32_t *local_24 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-
-    s1 = *(uint32_t *)((char *)((char *)&tisp_tattr));
-    s0 = a0;
-    local_24 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_brightness)(a0, a1);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + (s0 + 9)), (void *)(uintptr_t)&local_24, 1);
+    tisp_bcsh_brightness(channel, value);
+    memcpy(&attrs[channel + 9], &value_byte, 1);
 
     return 0;
-
 #endif
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072150 origin=fragment_seed original=tisp_set_sharpness */
-int32_t tisp_set_sharpness(uint32_t a0, uint32_t a1)
+int32_t tisp_set_sharpness(uint32_t channel, uint32_t value)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
+    /* Kernel tree: the live sharpness path is the hand-written
+     * regtrace_t40_apply_dmsc_sharpness / t40_dmsc chain, so this entry
+     * point stays the recovered image's `return 0` stub. */
     return 0;
 #else
+    /* OEM 0x721e0: tisp_dmsc_sharpness_set(channel, value), then the low
+     * byte of value into the per-channel attribute cache byte
+     * tattr[channel + 6].  The lift kept the OEM addiu on a uint32_t *, so
+     * it scaled that byte offset by 4; the T41 twin stores attrs[a0 + 6]. */
+    uint8_t *attrs = (uint8_t *)(uintptr_t)tisp_tattr;
+    uint8_t value_byte = (uint8_t)value;
 
-    uint32_t *local_24 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-
-    s1 = *(uint32_t *)((char *)((char *)&tisp_tattr));
-    s0 = a0;
-    local_24 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dmsc_sharpness_set)(a0);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + (s0 + 6)), (void *)(uintptr_t)&local_24, 1);
+    tisp_dmsc_sharpness_set(channel, value);
+    memcpy(&attrs[channel + 6], &value_byte, 1);
 
     return 0;
-
 #endif
 }
 
@@ -111052,50 +111013,35 @@ int32_t tisp_set_saturation(uint32_t channel, uint32_t value)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072204 origin=fragment_seed original=tisp_set_contrast */
-int32_t tisp_set_contrast(uint32_t a0, uint32_t a1)
+int32_t tisp_set_contrast(uint32_t channel, uint32_t value)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
+    /* Kernel tree: the live contrast path is the hand-written
+     * regtrace_isp_m0_apply_contrast / t40_bcsh chain, so this entry
+     * point stays the recovered image's `return 0` stub. */
     return 0;
 #else
+    /* OEM 0x72294: tisp_bcsh_contrast(channel, value), then the low byte
+     * of value into the per-channel BCSH cache byte tattr[channel + 3].
+     * The lift kept the OEM addiu on a uint32_t *, so it scaled that byte
+     * offset by 4; the T41 twin stores attrs[a0 + 3]. */
+    uint8_t *attrs = (uint8_t *)(uintptr_t)tisp_tattr;
+    uint8_t value_byte = (uint8_t)value;
 
-    uint32_t *local_24 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-
-    s1 = *(uint32_t *)((char *)((char *)&tisp_tattr));
-    s0 = a0;
-    local_24 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_contrast)(a0, a1);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + (s0 + 3)), (void *)(uintptr_t)&local_24, 1);
+    tisp_bcsh_contrast(channel, value);
+    memcpy(&attrs[channel + 3], &value_byte, 1);
 
     return 0;
-
 #endif
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072260 origin=fragment_seed original=tisp_set_csc_attr */
-int32_t tisp_set_csc_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_set_csc_attr(uint32_t vinum, uintptr_t attr)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    s1 = a1;
-    s0 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_csc_set_attr)(a0, a1);
-
-    local_10 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_csc_attr)(s0, s1);
-
-    v0 = local_10;
-    s1 = local_20;
-    s0 = local_1c;
+    /* OEM 0x717d0: program the CSC registers from the attribute block, then pass the same block to
+     * the BCSH-side CSC.  The OEM return value is always 0, not the CSC call's result. */
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_csc_set_attr)(vinum, attr);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_csc_attr)(vinum, attr);
 
     return 0;
 }
@@ -111518,26 +111464,25 @@ int32_t tisp_g_wdr_en(uint32_t *wdr_en)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072b08 origin=fragment_seed original=tisp_set_bcsh_hue */
-int32_t tisp_set_bcsh_hue(uint32_t a0, uint32_t a1)
+int32_t tisp_set_bcsh_hue(uint32_t channel, uint32_t value)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
+    /* Kernel tree: the live hue path is the hand-written
+     * regtrace_isp_m0_apply_hue / t40_bcsh chain, so this entry point
+     * stays the recovered image's `return 0` stub. */
     return 0;
 #else
+    /* OEM 0x72b98: tisp_bcsh_s_hue(channel, value), then the low byte of
+     * value into the per-channel BCSH cache byte tattr[channel + 12].
+     * The lift kept the OEM addiu on a uint32_t *, so it scaled that byte
+     * offset by 4; the T31 twin tisp_set_bcsh_hue only calls the helper. */
+    uint8_t *attrs = (uint8_t *)(uintptr_t)tisp_tattr;
+    uint8_t value_byte = (uint8_t)value;
 
-    uint32_t *local_24 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-
-    s1 = *(uint32_t *)((char *)((char *)&tisp_tattr));
-    s0 = a0;
-    local_24 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_s_hue)(a0, a1);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + (s0 + 12)), (void *)(uintptr_t)&local_24, 1);
+    tisp_bcsh_s_hue(channel, value);
+    memcpy(&attrs[channel + 12], &value_byte, 1);
 
     return 0;
-
 #endif
 }
 
@@ -122394,23 +122339,15 @@ tx_isp_vic_remove0x90:
 int tx_isp_vin_remove(struct platform_device *pdev)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x92, 0);
-    uintptr_t a0 = (uintptr_t)pdev;
+    void *vin = (void *)(uintptr_t)private_platform_get_drvdata((uintptr_t)pdev);
 
-    uintptr_t *s0;
-    uintptr_t *s1;
-    uintptr_t *v0;
+    /* OEM drops an error-pointer driver datum (>= -MAX_ERRNO); NULL is below that, so one test suffices. */
+    if ((uint32_t)(uintptr_t)vin >= 0xfffff001U)
+        vin = NULL;
 
-    s1 = a0;
-    v0 = (uintptr_t *)private_platform_get_drvdata((void *)a0);
-    s0 = v0;
-
-    if (v0 != 0 && v0 >= 0xfffff001) {
-        s0 = 0;
-    }
-
-    private_platform_set_drvdata((void *)s1, 0);
-    tx_isp_subdev_deinit((void *)s0);
-    private_kfree((void *)s0);   /* OEM: kfree(vin) (352 bytes from the probe); the lift freed NULL */
+    private_platform_set_drvdata((void *)pdev, 0);
+    tx_isp_subdev_deinit(vin);
+    private_kfree(vin);   /* OEM: kfree(vin) (352 bytes from the probe); the lift freed NULL */
 
     return 0;
 }
