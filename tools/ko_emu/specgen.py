@@ -292,8 +292,8 @@ MUT = [  # (regex, replacement) one token flips; applied to code outside strings
 def sites(line):
     code = re.sub(r'"(\\.|[^"\\])*"', '""', line)
     code = code.split('//')[0]
-    if code.strip().startswith(('*', '/*', '#')):
-        return []
+    if code.strip().startswith(('*', '/*', '#')) or re.search(r'\bBUILD_BUG_ON\b|\b_?[Ss]tatic_assert\b|^\s*case\b', code):
+        return []      # layout asserts and case labels: a mutant there only fails to build (T21 run 2026-11-30)
     out = []
     for i, (rx, rep) in enumerate(MUT):
         for m in re.finditer(rx, code):

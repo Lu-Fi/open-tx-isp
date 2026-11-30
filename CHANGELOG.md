@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-11-30: oracle_auto robust for T21, nightly oracle runner for T10/T20/T31/T21 (openimp #539, step 5)
+
+- `tools/ko_emu/oracle_auto.py`: a function whose oracle run exceeds the time limit (420 s) is reported UNGEN/TIMEOUT instead of ending the unit run.
+- `tools/ko_emu/specgen.py mutate`: no mutation sites in `BUILD_BUG_ON`/`static_assert` lines and `case` labels (a mutant there only fails to build and made whole mutant rounds drop out on T21).
+- T21: oracle set up like T31 (vendor `tx-isp-t21.ko`, `oracle_auto.py --soc t21`): 303 non-machine functions of the three t21 units attempted, 39 vendor-proven (non-empty compare, >= 1 mutant dead), see audit notes in openimp #539.
+
 ## 2026-11-30: T31 beyond-vendor guards documented (openimp #1057)
 
 - docs/BEYOND_VENDOR.md: six T31 guards found by the oracle triage (#1051) are kept with the user's OK and listed (front-crop misfit, autozoom request check, reg_map_get window, g_wb_mode division guard, isp_tunning_read zero fill, frame_drop channel guard). No code change.

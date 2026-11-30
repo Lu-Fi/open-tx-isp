@@ -16,7 +16,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def sh(cmd, env=None, timeout=900):
-    p = subprocess.run(cmd, shell=isinstance(cmd, str), capture_output=True, text=True, env=env, timeout=timeout)
+    try:
+        p = subprocess.run(cmd, shell=isinstance(cmd, str), capture_output=True, text=True, env=env, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return 124, 'TIMEOUT after %d s' % timeout       # one runaway function must not end the unit run
     return p.returncode, p.stdout + p.stderr
 
 
@@ -30,7 +33,7 @@ def build_obj(a, tree, work, unit):
 
 
 def run_oracle(a, obj, spec, n):
-    rc, out = sh(['python3', os.path.join(HERE, 't33_binoracle.py'), a.ko, obj, spec, '--n', str(n), '--cov', '--harvest', '--faultequal'])
+    rc, out = sh(['python3', os.path.join(HERE, 't33_binoracle.py'), a.ko, obj, spec, '--n', str(n), '--cov', '--harvest', '--faultequal'], timeout=420)
     return rc, out
 
 
