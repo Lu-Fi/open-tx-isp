@@ -10524,44 +10524,44 @@ int tisp_code_tuning_release(struct inode *inode, struct file *file)
 }
 EXPORT_SYMBOL(tisp_code_tuning_release);
 
-/* apical_isp_ae_g_roi.isra.77 - EXACT Binary Ninja reference implementation */
+/* apical_isp_ae_g_roi.isra.77 - get the 15x15 AE ROI weight map as one byte per zone. */
 int apical_isp_ae_g_roi(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl)
 {
-    /* Binary Ninja: void* $v0, int32_t $a2 = private_kmalloc(0x384, 0xd0) */
+    enum { AE_ROI_COLS = 15, AE_ROI_ZONES = 225, AE_ROI_WORDS_BYTES = 0x384 };
     void *buffer;
     int result;
-    int i, j;
-    char var_f8[0xe8];
+    int row, col;
+    uint8_t roi[0xe8];
 
     pr_debug("apical_isp_ae_g_roi: entry\n");
 
-    buffer = kmalloc(0x384, GFP_KERNEL);
+    buffer = kmalloc(AE_ROI_WORDS_BYTES, GFP_KERNEL);
     if (buffer == NULL) {
         ISP_ERROR("apical_isp_ae_g_roi: out of memory\n");
-        return -ENOMEM;  /* Binary Ninja returns 0xffffffff */
+        return -ENOMEM;
     }
 
-    /* Binary Ninja: int32_t result = tisp_g_aeroi_weight($v0) */
+    /* Fill the shared weight buffer with 15x15 u32 zone weights. */
     result = tisp_g_aeroi_weight(buffer);
 
     if (result == 0) {
-        /* 15x15 u32 weights to 15x15 bytes; OEM 0x71c8 steps the source
-         * row offset after advancing i, so row r reads words r*15.. */
-        for (i = 0; i != 0xe1; i += 0xf) {
-            for (j = 0; j != 0xf; j++)
-                var_f8[j + i] = (char)((uint32_t *)buffer)[i + j];
+        /* The OEM loop advances the source row offset after each row and
+         * stores only the low byte of each 32-bit zone weight. */
+        for (row = 0; row != AE_ROI_ZONES; row += AE_ROI_COLS) {
+            for (col = 0; col != AE_ROI_COLS; col++)
+                roi[row + col] = (uint8_t)((uint32_t *)buffer)[row + col];
         }
 
-        /* Binary Ninja: private_copy_to_user(*arg1, &var_f8, 0xe1) */
-        if (copy_to_user((void __user *)ctrl->value, var_f8, 0xe1)) {
+        /* Copy the 15x15 byte map back to the user control value. */
+        if (copy_to_user((void __user *)ctrl->value, roi, AE_ROI_ZONES)) {
             result = -EFAULT;
         }
     } else {
-        /* Binary Ninja: isp_printf error message */
+        /* The AE library rejected the requested ROI dimensions. */
         pr_err("apical_isp_ae_g_roi: width/height/imagesize error\n");
     }
 
-    /* Binary Ninja: private_kfree($v0) */
+    /* Release the temporary weight buffer. */
     kfree(buffer);
     return result;
 }
@@ -17184,7 +17184,7 @@ void private_spin_lock_init(spinlock_t *lock);
 /* tisp_math_exp2 extern moved earlier (before tisp_s_max_again) */
 
 /* Sensor interface functions - Forward declarations */
-static int data_b2eec(uint32_t time, void **var_ptr);
+static int data_b2eec(uint32_t time, void **sensor_token_out);
 static int data_b2ef0(uint32_t time, void **sensor_token_out);
 static int data_b2ef4(uint32_t param, int flag);
 static int data_b2ef8(uint32_t param, int flag);
@@ -21533,28 +21533,28 @@ int tisp_ccm_is_initialized(void)
     return (tiziano_ccm_a_now != NULL && cm_ev_list_now != NULL && cm_sat_list_now != NULL);
 }
 
-/* tiziano_ccm_lut_parameter - OEM EXACT: uses system_reg_write like BN decompilation */
+/* tiziano_ccm_lut_parameter — write the nine CCM coefficients and DP settings to hardware */
 static int tiziano_ccm_lut_parameter(int32_t *ccm_data)
 {
-    int32_t i;
-    int32_t *ptr = ccm_data + 1;  /* OEM: $s4 = arg1 + 4 */
+    int32_t pair_idx;
+    int32_t *pair = ccm_data + 1;  /* second coefficient of the current pair */
 
     pr_debug("tiziano_ccm_lut_parameter: Writing CCM matrix to registers\n");
 
-    for (i = 0; i != 0xa; i += 2, ptr += 2) {
-        uint32_t val;
+    for (pair_idx = 0; pair_idx != 0xa; pair_idx += 2, pair += 2) {
+        uint32_t packed;
 
-        if (i != 8) {
-            /* OEM: *$s4 << 16 | *($s4 - 4) — pack two 16-bit coefficients */
-            val = ((uint32_t)(*ptr) << 16) | ((uint32_t)(*(ptr - 1)) & 0xFFFF);
+        if (pair_idx != 8) {
+            /* High coefficient in the upper half, low coefficient in the lower half. */
+            packed = ((uint32_t)(*pair) << 16) | ((uint32_t)(*(pair - 1)) & 0xFFFF);
         } else {
-            /* OEM: *(arg1 + 0x20) — last coefficient standalone */
-            val = (uint32_t)ccm_data[8];
+            /* The ninth coefficient is written on its own. */
+            packed = (uint32_t)ccm_data[8];
         }
 
-        /* OEM: writes enable INSIDE the loop before each coefficient */
+        /* The OEM re-enables the block before every coefficient write. */
         system_reg_write(0x5000, 1);
-        system_reg_write((uint32_t)(i + 0x2802) << 1, val);
+        system_reg_write((uint32_t)(pair_idx + 0x2802) << 1, packed);
     }
 
     /* OEM: additional DP configuration when ccm_real == 1 */
@@ -24942,36 +24942,36 @@ EXPORT_SYMBOL(tiziano_mdns_dn_params_refresh);
 static void clm_lut2reg(const int16_t *s_lut, const uint8_t *h_lut,
 			 uint32_t *s_reg, uint32_t *h_reg)
 {
-	int g, k;
-	int si = 0, ri = 0;
+	int group, iter;
+	int lut_idx = 0, reg_idx = 0;
 
-	for (g = 0; g < 30; g++) {
-		for (k = 0; k < 7; k++) {
-			uint32_t s0 = (uint32_t)(uint16_t)s_lut[si]     & 0x1ff;
-			uint32_t s1 = (uint32_t)(uint16_t)s_lut[si + 1] & 0x1ff;
-			uint32_t s2 = (uint32_t)(uint16_t)s_lut[si + 2] & 0x1ff;
-			uint32_t s3 = (uint32_t)(uint16_t)s_lut[si + 3] & 0x1ff;
-			uint32_t s4 = (uint32_t)(uint16_t)s_lut[si + 4] & 0x1ff;
+	for (group = 0; group < 30; group++) {
+		for (iter = 0; iter < 7; iter++) {
+			uint32_t s_val0 = (uint32_t)(uint16_t)s_lut[lut_idx]     & 0x1ff;
+			uint32_t s_val1 = (uint32_t)(uint16_t)s_lut[lut_idx + 1] & 0x1ff;
+			uint32_t s_val2 = (uint32_t)(uint16_t)s_lut[lut_idx + 2] & 0x1ff;
+			uint32_t s_val3 = (uint32_t)(uint16_t)s_lut[lut_idx + 3] & 0x1ff;
+			uint32_t s_val4 = (uint32_t)(uint16_t)s_lut[lut_idx + 4] & 0x1ff;
 
-			uint32_t h0;
-			uint32_t h1;
-			uint32_t h2;
-			uint32_t h3;
-			uint32_t h4;
-			s_reg[ri]     = s0 | (s1 << 9) | (s2 << 18) | ((s3 & 0x1f) << 27);
-			s_reg[ri + 1] = (s3 >> 5) | (s4 << 4);
+			uint32_t h_val0;
+			uint32_t h_val1;
+			uint32_t h_val2;
+			uint32_t h_val3;
+			uint32_t h_val4;
+			s_reg[reg_idx]     = s_val0 | (s_val1 << 9) | (s_val2 << 18) | ((s_val3 & 0x1f) << 27);
+			s_reg[reg_idx + 1] = (s_val3 >> 5) | (s_val4 << 4);
 
-			h0 = h_lut[si]     & 0x7f;
-			h1 = h_lut[si + 1] & 0x7f;
-			h2 = h_lut[si + 2] & 0x7f;
-			h3 = h_lut[si + 3] & 0x7f;
-			h4 = h_lut[si + 4] & 0x7f;
+			h_val0 = h_lut[lut_idx]     & 0x7f;
+			h_val1 = h_lut[lut_idx + 1] & 0x7f;
+			h_val2 = h_lut[lut_idx + 2] & 0x7f;
+			h_val3 = h_lut[lut_idx + 3] & 0x7f;
+			h_val4 = h_lut[lut_idx + 4] & 0x7f;
 
-			h_reg[ri]     = h0 | (h1 << 7) | (h2 << 14) | (h3 << 21) | ((h4 & 0xf) << 28);
-			h_reg[ri + 1] = (h4 >> 4) & 0x7;
+			h_reg[reg_idx]     = h_val0 | (h_val1 << 7) | (h_val2 << 14) | (h_val3 << 21) | ((h_val4 & 0xf) << 28);
+			h_reg[reg_idx + 1] = (h_val4 >> 4) & 0x7;
 
-			si += 5;
-			ri += 2;
+			lut_idx += 5;
+			reg_idx += 2;
 		}
 	}
 }
@@ -27059,66 +27059,66 @@ static void tiziano_adr_params_init(void)
     }
 }
 
-/* tiziano_adr_get_data - Binary Ninja EXACT: Parse ADR DMA statistics buffer
- * OEM: parses 0x1000 byte DMA buffer into adr_block_hist[], adr_block_y[], adr_hist[] */
+/* tiziano_adr_get_data — unpack the ADR statistics DMA block into the block
+ * histograms/Y values and the 21-bit histogram counters. */
 static void tiziano_adr_get_data(uint32_t *buf)
 {
-    int i, j;
-    uint32_t *t0 = buf;
-
-    /* Part 1: Parse block histogram (5 halfword entries) and block Y (28-bit word)
-     * OEM: outer i=0,4,8,12,16,20 (6 rows, step 4 bytes)
-     *       inner j=0,24,48,...,168 (8 cols, step 24 bytes)
-     *       Each iteration reads 4 input words (16 bytes) */
-    for (i = 0; i != 0x18; i += 4) {
-        uint16_t *a3 = (uint16_t *)t0;
-        uint16_t *v1 = (uint16_t *)t0;
-        uint32_t *bh = &adr_block_hist[(i / 4) * 5];  /* OEM: &adr_block_hist + i * 5 (byte offset) */
-
-        for (j = 0; j != 0xc0; j += 0x18) {
-            /* OEM reads 5 halfwords from the 16-byte DMA record */
-            /* $a3_1[2].w = halfword at byte offset 8 from a3 base */
-            bh[0] = a3[4];
-            /* *($a3_1 + 0xa) = halfword at byte offset 10 */
-            bh[1] = a3[5];
-            /* Advance both pointers by 4 words (8 halfwords) */
-            v1 += 8;
-            a3 += 8;
-            /* *($v1_1 - 4) = halfword at v1 - 4 bytes = v1[-2] */
-            bh[2] = v1[-2];
-            /* *($v1_1 - 2) = halfword at v1 - 2 bytes = v1[-1] */
-            bh[3] = v1[-1];
-            /* $v1_1[1].w = halfword at v1 + 4 bytes = v1[2] */
-            bh[4] = v1[2];
-            /* *$v1_1 & 0xfffffff = word at v1, masked to 28 bits */
-            adr_block_y[(i + j) / 4] = ((uint32_t *)v1)[0] & 0x0FFFFFFF;
-
-            bh += 30;  /* OEM: $v0_3 += 0x78 (120 bytes = 30 words) */
+    struct adr_block_record {
+        uint32_t y;
+        uint16_t reserved0, reserved1;
+        uint16_t bin0, bin1, bin2, bin3;
+    };
+    enum {
+        ADR_ROW_STEP = 4, ADR_ROW_LIMIT = 0x18, ADR_COL_STEP = 0x18, ADR_COL_LIMIT = 0xc0,
+        ADR_ROW_WORDS = 0x20, ADR_BLOCK_HIST_STRIDE = 30, ADR_BLOCK_HIST_PER_ROW = 5,
+        ADR_BLOCK_Y_DIVISOR = 4, ADR_BLOCK_Y_MASK = 0x0FFFFFFF,
+        ADR_HIST_IN_START = 0xc2, ADR_HIST_IN_END = 0x216,
+        ADR_HIST_VALUE_MASK = 0x1FFFFF, ADR_HIST_LOW_MASK = 0x3FF,
+        ADR_HIST_LOW_SHIFT = 11, ADR_HIST_HIGH_SHIFT = 21, ADR_HIST_TOP_SHIFT = 10,
+    };
+    uint32_t *row_base = buf;
+    int row, col;
+    /* Part 1: six rows of eight 16-byte block records. */
+    for (row = 0; row != ADR_ROW_LIMIT; row += ADR_ROW_STEP) {
+        struct adr_block_record *record = (struct adr_block_record *)row_base;
+        uint32_t *block_hist = &adr_block_hist[(row / ADR_ROW_STEP) * ADR_BLOCK_HIST_PER_ROW];
+        for (col = 0; col != ADR_COL_LIMIT; col += ADR_COL_STEP) {
+            /* The first two bins live in this record; the later reads use
+             * the advanced pointer (the DMA layout is interleaved). */
+            block_hist[0] = record->bin0;
+            block_hist[1] = record->bin1;
+            record++;
+            block_hist[2] = record[-1].bin2;
+            block_hist[3] = record[-1].bin3;
+            block_hist[4] = record->reserved0;
+            adr_block_y[(row + col) / ADR_BLOCK_Y_DIVISOR] = record->y & ADR_BLOCK_Y_MASK;
+            block_hist += ADR_BLOCK_HIST_STRIDE;
         }
-        t0 += 0x20;  /* OEM: $t0 = &$t0[0x20] (advance by 32 words per row) */
+        row_base += ADR_ROW_WORDS;
     }
 
-    /* Part 2: Parse histogram - 170 iterations, each reads 2 words → 3 entries (21-bit each) */
+    /* Part 2: 170 word pairs pack three 21-bit histogram values each. */
     {
-        uint32_t *out = adr_hist;
-        uint32_t *in = &buf[0xc2];  /* OEM: &arg1[0xc2] */
-
+        uint32_t *hist_out = adr_hist;
+        uint32_t *hist_in = &buf[ADR_HIST_IN_START];
         do {
-            uint32_t w0 = in[0];
-            uint32_t w1 = in[1];
-            in += 2;
+            uint32_t word0 = hist_in[0];
+            uint32_t word1 = hist_in[1];
+            hist_in += 2;
 
-            out[0] = w0 & 0x1FFFFF;
-            out[1] = ((w1 & 0x3FF) << 11) | (w0 >> 21);
-            out[2] = (w1 >> 10) & 0x1FFFFF;
-            out += 3;
-        } while (in != &buf[0x216]);
+            hist_out[0] = word0 & ADR_HIST_VALUE_MASK;
+            hist_out[1] = ((word1 & ADR_HIST_LOW_MASK) << ADR_HIST_LOW_SHIFT) |
+                          (word0 >> ADR_HIST_HIGH_SHIFT);
+            hist_out[2] = (word1 >> ADR_HIST_TOP_SHIFT) & ADR_HIST_VALUE_MASK;
+            hist_out += 3;
+        } while (hist_in != &buf[ADR_HIST_IN_END]);
 
-        /* Last 2 values → separate globals (OEM: data_c00c8, data_c00cc) */
+        /* The trailing two words carry the last two 21-bit values. */
         {
-            uint32_t v = buf[0x216];
-            data_c00c8 = v & 0x1FFFFF;
-            data_c00cc = ((buf[0x217] & 0x3FF) << 11) | (v >> 21);
+            uint32_t last = buf[ADR_HIST_IN_END];
+            data_c00c8 = last & ADR_HIST_VALUE_MASK;
+            data_c00cc = ((buf[ADR_HIST_IN_END + 1] & ADR_HIST_LOW_MASK) << ADR_HIST_LOW_SHIFT) |
+                         (last >> ADR_HIST_HIGH_SHIFT);
         }
     }
 }
@@ -27717,31 +27717,33 @@ static int32_t Log2(int32_t arg1)
 	return result;
 }
 
-/* OEM EXACT: getVar (0x1f5e0) — compute variance from array.
- * Walks array at arg1+4 counting entries < 200 (0xc8). */
-static int32_t getVar(void *arg1)
+/* OEM EXACT: getVar (0x1f5e0) — variance of the centered map derivative,
+ * counting samples below code 200 (0xc8). */
+static int32_t getVar(void *map_ptr)
 {
-	int32_t *p = (int32_t *)arg1 + 1;
+	enum { VAR_CODE_LIMIT = 0xc8, VAR_SAMPLES = 255, VAR_MAP_BYTES = 0x400 };
+	const int32_t *map = map_ptr;
+	const int32_t *cursor = map + 1;
 	int32_t count = 0;
 	int32_t mean_acc = 0;
 	int32_t variance = 0;
 	int32_t half_count;
 	int i;
 
-	if (!arg1)
+	if (!map)
 		return 0;
 
-	for (i = 0; i < 255; ++i) {
-		int32_t cur = p[i];
-		if (cur < 0xc8) {
-			int32_t next = p[i + 1];
-			if (next < 0xc8) {
+	for (i = 0; i < VAR_SAMPLES; ++i) {
+		int32_t cur = cursor[i];
+		if (cur < VAR_CODE_LIMIT) {
+			int32_t next = cursor[i + 1];
+			if (next < VAR_CODE_LIMIT) {
 				count++;
-				mean_acc += (next - *((int32_t *)p - 1) + 1) / 2;
+				mean_acc += (next - cursor[-1] + 1) / 2;
 			}
 		}
-		p++;
-		if ((uint8_t *)p == (uint8_t *)arg1 + 0x400)
+		cursor++;
+		if ((const uint8_t *)cursor == (const uint8_t *)map + VAR_MAP_BYTES)
 			break;
 	}
 
@@ -27749,12 +27751,10 @@ static int32_t getVar(void *arg1)
 		return 0;
 
 	half_count = count >> 1;
-	p = (int32_t *)arg1 + 2;
 	for (i = 1; i < count + 1; ++i) {
-		int32_t center = (p[0] - p[-2] + 1) / 2;
+		int32_t center = (map[i + 1] - map[i - 1] + 1) / 2;
 		int32_t delta = center * 10 - ((mean_acc * 10 + half_count) / count);
 		variance += delta * delta;
-		p++;
 	}
 
 	return (variance + half_count) / count;
@@ -32901,8 +32901,6 @@ EXPORT_SYMBOL(tisp_s_ae_at_list);
 int tisp_s_ae_attr(void *ae_attr_data)
 {
     uint8_t param_buffer[0x98];
-    uint8_t temp_buffer[0x88];
-    int i;
 
     pr_info("tisp_s_ae_attr: Setting AE attributes\n");
 
@@ -32911,12 +32909,12 @@ int tisp_s_ae_attr(void *ae_attr_data)
         return -EINVAL;
     }
 
-    /* Binary Ninja implementation:
-     * memset(&var_a0, 0, 0x98);
-     * memcpy(&var_a0, &dmsc_sp_d_w_stren_wdr_array, 0x98);
-     * for (int32_t i = 0; i u< 0x88; i += 1)
-     *     var_128[i] = var_90[i];
-     * tisp_ae_manual_set(var_a0, var_9c, var_98, arg1);
+    /* Stage the OEM AE parameter block (0x98 bytes).  The OEM hands the
+     * staged block, the block length and two adjacent control words to
+     * tisp_ae_manual_set(); this port has no manual-set backend, so the
+     * staged block is built and dropped.  The memset/memcpy calls are
+     * kept because they are the OEM object code for the staging.
+     * The block itself has no reader in this port.
      */
 
     /* Initialize parameter buffer */
@@ -32927,10 +32925,12 @@ int tisp_s_ae_attr(void *ae_attr_data)
         memcpy(param_buffer, dmsc_sp_d_w_stren_wdr_array, sizeof(param_buffer));
     }
 
-    /* Copy AE attribute data */
-    for (i = 0; i < 0x88; i++) {
-        temp_buffer[i] = ((uint8_t*)ae_attr_data)[i];
-    }
+    /* The 0x88-byte AE attribute payload (ae_attr_data) is not consumed
+     * by this port.  The OEM copied it into its own stack block whose
+     * content was write-only, so that block and its copy loop exist
+     * only as dead lifter output; they have been dropped here.
+     * The object code never reads either buffer.
+     */
 
     /* Apply AE manual settings - simplified implementation */
     pr_info("tisp_s_ae_attr: Applied AE attribute settings\n");
@@ -33173,42 +33173,42 @@ void check_csi_error(void)
 
 /* ===== REMAINING MISSING SYMBOL IMPLEMENTATIONS - Binary Ninja EXACT ===== */
 
-/* ae0_interrupt_hist - Binary Ninja EXACT implementation */
+/* ae0_interrupt_hist — unpack the selected AE0 histogram DMA bank, then queue event 1. */
 int ae0_interrupt_hist(void)
 {
-    uint32_t ae0_status;
-    void *hist_base;
+    uint32_t ae0_bank_reg;
+    void *hist_dma_base;
     struct tisp_event_record event_data = {0};
-    uint32_t buffer_offset;
-    int hist_flag;
-    void *buffer_addr;
+    uint32_t bank_offset;
+    int linear_mode;
+    void *hist_bank;
     pr_debug("ae0_interrupt_hist: Processing AE0 histogram interrupt\n");
 
     /* Guard: tisp_deinit frees the AE DMA pages */
     if (!data_b2f48)
         return 2;
 
-    /* Binary Ninja: int32_t $s0 = (system_reg_read(0xa050) & 3) << 0xb */
-    ae0_status = system_reg_read(0xa050);
-    buffer_offset = (ae0_status & 3) << 11;
+    /* Bits [1:0] of the AE0 register select the 2 KiB histogram DMA bank. */
+    ae0_bank_reg = system_reg_read(0xa050);
+    bank_offset = (ae0_bank_reg & 3) << 11;
 
     /* OEM invalidates the selected DMA bank before reading its histogram. */
-    buffer_addr = (void *)(buffer_offset + data_b2f48);
-    private_dma_cache_sync(NULL, buffer_addr, 0x800, DMA_BIDIRECTIONAL);
+    hist_bank = (void *)(bank_offset + data_b2f48);
+    private_dma_cache_sync(NULL, hist_bank, 0x800, DMA_BIDIRECTIONAL);
 
-    /* Binary Ninja: Determine histogram parameters */
-    hist_base = (void *)data_b2f48;
+    /* tisp_ae0_get_hist() gets the bank base and adds the selected offset. */
+    hist_dma_base = (void *)data_b2f48;
 
     if (data_b0e10 != 1) {
-        hist_flag = 1;
+        linear_mode = 1;
     } else {
-        hist_flag = 0;
+        linear_mode = 0;
     }
 
-    /* Binary Ninja: tisp_ae0_get_hist($s0 + $a0_1, 1, $a2) */
-    tisp_ae0_get_hist(buffer_offset + hist_base, 1, hist_flag);
+    /* mode 1 unpacks the primary 256-bin histogram. */
+    tisp_ae0_get_hist(bank_offset + hist_dma_base, 1, linear_mode);
 
-    /* Binary Ninja: Create and push event - int32_t var_38 = 1; tisp_event_push(&var_40) */
+    /* Queue the AE0 histogram event. */
 
     event_data.event_id = 1;
     tisp_event_push(&event_data);
@@ -33254,36 +33254,36 @@ EXPORT_SYMBOL(ae1_interrupt_static);
 /* ae1_interrupt_hist - Binary Ninja EXACT implementation */
 int ae1_interrupt_hist(void)
 {
-    uint32_t ae1_status;
+    uint32_t ae1_bank_reg;
     struct tisp_event_record event_data = {0};
-    uint32_t buffer_offset;
-    void *buffer_addr;
+    uint32_t bank_offset;
+    void *hist_bank;
     pr_debug("ae1_interrupt_hist: Processing AE1 histogram interrupt\n");
 
     /* Guard: tisp_deinit frees the AE1 DMA pages */
     if (!data_b2f60)
         return 2;
 
-    /* Binary Ninja: int32_t $s0 = (system_reg_read(0xa850) & 3) << 0xb */
-    ae1_status = system_reg_read(0xa850);
-    buffer_offset = (ae1_status & 3) << 11;
+    /* Bits [1:0] of the AE1 register select the 2 KiB histogram DMA bank. */
+    ae1_bank_reg = system_reg_read(0xa850);
+    bank_offset = (ae1_bank_reg & 3) << 11;
 
-    buffer_addr = (void *)(buffer_offset + data_b2f60);
+    hist_bank = (void *)(bank_offset + data_b2f60);
 
     /* AE1 histogram is only synced for the WDR engine and the event 6 callback, tisp_ae1_process(),
      * is empty. In linear mode skip the sync and the event thread wakeup. */
     if (!READ_ONCE(wdr_ready))
         return 2;
 
-    /* Binary Ninja: private_dma_cache_sync(0, $s0 + data_b2f60, 0x800, 0) */
-    private_dma_cache_sync(NULL, buffer_addr, 0x800, 0);
+    /* Invalidate the selected histogram DMA bank before the event thread reads it. */
+    private_dma_cache_sync(NULL, hist_bank, 0x800, DMA_BIDIRECTIONAL);
 
     /* OEM tisp_ae1_get_hist(0x4f270) unpacks the 256 bins into an AE1
      * histogram that nothing in the OEM or in this port reads; the port's
      * copy (wdr_hist_Y1, 256 stores under wdr_stats_lock per WDR frame)
      * was write-only and is gone. */
 
-    /* Binary Ninja: Create and push event - int32_t var_38 = 6; tisp_event_push(&var_40) */
+    /* Wake the event thread with the AE1 histogram event (6). */
 
     event_data.event_id = 6;
     tisp_event_push(&event_data);
@@ -34558,29 +34558,29 @@ static void tisp_set_sensor_integration_time(uint32_t time)
      * When ctrls[0] == 0: use requested IT, adjust AG if clipped */
     if (tisp_ae_integration_hold_active()) {
         /* AE ctrl active: use cached IT value */
-        void *var_ptr = NULL;
-        int32_t allocated_time = data_b2eec(data_c46a8, &var_ptr);
+        void *sensor_token = NULL;
+        int32_t allocated_time = data_b2eec(data_c46a8, &sensor_token);
         _ae_reg.data[0] = allocated_time;
         data_c46a8 = allocated_time;
         /* OEM: set_integration_time with allocated value */
         data_b2ef4(allocated_time, 0);
     } else {
         /* Normal: allocate requested IT */
-        void *var_ptr = NULL;
-        int32_t s3 = data_b2eec(time, &var_ptr);
-        _ae_reg.data[0] = s3;
+        void *sensor_token = NULL;
+        int32_t allocated_time = data_b2eec(time, &sensor_token);
+        _ae_reg.data[0] = allocated_time;
 
-        if (time != (uint32_t)s3) {
+        if (time != (uint32_t)allocated_time) {
             /* IT was clipped — compensate AG ratio.
              * OEM: AG = div(mult(q, AG, req<<q), alloc<<q) */
-            int32_t q = _AePointPos.data[0];
-            uint32_t qm = q & 0x1f;
-            int32_t mult_result = fix_point_mult2_32(q, _ae_reg.data[1], time << qm);
-            _ae_reg.data[1] = fix_point_div_32(q, mult_result, s3 << qm);
+            int32_t point_pos = _AePointPos.data[0];
+            uint32_t shift = point_pos & 0x1f;
+            int32_t gain_product = fix_point_mult2_32(point_pos, _ae_reg.data[1], time << shift);
+            _ae_reg.data[1] = fix_point_div_32(point_pos, gain_product, allocated_time << shift);
         }
 
         /* OEM: set_integration_time, then cache */
-        data_b2ef4(s3, 0);
+        data_b2ef4(allocated_time, 0);
         data_c46a8 = _ae_reg.data[0];
     }
 }
@@ -34672,41 +34672,41 @@ static uint32_t tisp_set_sensor_digital_gain_short(uint32_t requested_gain)
 
 static void tisp_set_sensor_integration_time_short(uint32_t time)
 {
-    void *var_38;
-    int16_t var_26;
+    void *sensor_token;
+    int16_t short_it_value;
 
     pr_debug("tisp_set_sensor_integration_time_short: Setting short integration time to %u\n", time);
 
-    /* Binary Ninja: if (data_c470c == 0) */
+    /* No analog-gain floor configured: honour the requested short
+     * integration time directly. */
     if (data_c470c == 0) {
-        /* Binary Ninja: int32_t $v0_5 = data_b2ef0(arg1, &var_38) */
-        int32_t v0_5 = data_b2ef0(time, &var_38);
-        data_d04a8 = v0_5;
+        /* Clip through the sensor's short integration-time allocator. */
+        int32_t allocated_time = data_b2ef0(time, &sensor_token);
+        data_d04a8 = allocated_time;
 
-        /* Binary Ninja: if (arg1 != $v0_5) */
-        if (time != v0_5) {
-            /* Binary Ninja: int32_t _AePointPos_1 = _AePointPos.d */
-            int32_t AePointPos_1 = _AePointPos.data[0];
+        /* If the sensor clipped the time, rescale the short-frame gain:
+         * gain *= requested / allocated, keeping the exposure constant. */
+        if (time != (uint32_t)allocated_time) {
+            int32_t point_pos = _AePointPos.data[0];
 
-            /* Binary Ninja: int32_t $v0_6 = fix_point_mult2_32(_AePointPos_1, data_d04ac, arg1 << (_AePointPos_1 & 0x1f)) */
-            int32_t v0_6 = fix_point_mult2_32(AePointPos_1, data_d04ac, time << (AePointPos_1 & 0x1f));
+            int32_t gain_product = fix_point_mult2_32(point_pos, data_d04ac,
+                                                      time << (point_pos & 0x1f));
 
-            /* Binary Ninja: int32_t _AePointPos_2 = _AePointPos.d */
-            int32_t AePointPos_2 = _AePointPos.data[0];
+            int32_t point_pos_again = _AePointPos.data[0];
 
-            /* Binary Ninja: data_d04ac = fix_point_div_32(_AePointPos_2, $v0_6, $v0_5 << (_AePointPos_2 & 0x1f)) */
-            data_d04ac = fix_point_div_32(AePointPos_2, v0_6, v0_5 << (AePointPos_2 & 0x1f));
+            data_d04ac = fix_point_div_32(point_pos_again, gain_product,
+                                          allocated_time << (point_pos_again & 0x1f));
         }
 
-        /* Binary Ninja: data_b2ef8(zx.d(var_26), 0) */
-        data_b2ef8((uint32_t)var_26, 0);
+        /* Write the short-frame integration value, then cache it. */
+        data_b2ef8((uint32_t)short_it_value, 0);
         data_c46f8 = data_d04a8;
     } else {
-        /* Binary Ninja: int32_t $v0_2 = data_b2ef0(data_c46f8, &var_38) */
-        int32_t v0_2 = data_b2ef0(data_c46f8, &var_38);
-        data_d04a8 = v0_2;
-        data_c46f8 = v0_2;
-        data_b2ef8((uint32_t)var_26, 0);
+        /* Analog-gain floor active: reuse the cached short time. */
+        int32_t allocated_time = data_b2ef0(data_c46f8, &sensor_token);
+        data_d04a8 = allocated_time;
+        data_c46f8 = allocated_time;
+        data_b2ef8((uint32_t)short_it_value, 0);
     }
 }
 
@@ -34748,23 +34748,23 @@ static uint32_t tisp_set_sensor_analog_gain_short(uint32_t requested_gain)
  * GC2053 does NOT register alloc_integration_time, so the clamp path
  * is critical — without it, IT starts at 1410 (tuning binary default)
  * instead of 1173 (sensor max at 30fps), causing overexposure deadlock. */
-static int data_b2eec(uint32_t time, void **var_ptr)
+static int data_b2eec(uint32_t time, void **sensor_token_out)
 {
     extern struct tx_isp_dev *ourISPdev;
 
     pr_debug("data_b2eec: Allocating integration time %u\n", time);
 
     if (!ourISPdev || !ourISPdev->sensor) {
-        if (var_ptr) *var_ptr = NULL;
+        if (sensor_token_out) *sensor_token_out = NULL;
         return time;
     }
 
     /* Use sensor's integration time allocation if available */
     if (ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time) {
-        unsigned int sensor_it = 0;
-        int result = ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time(time, 0, &sensor_it);
-        if (var_ptr) *var_ptr = (void *)(uintptr_t)sensor_it;
-        return result;
+        unsigned int sensor_token = 0;
+        int allocated_time = ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time(time, 0, &sensor_token);
+        if (sensor_token_out) *sensor_token_out = (void *)(uintptr_t)sensor_token;
+        return allocated_time;
     }
 
     /* No sensor callback: clamp to sensor max_integration_time.
@@ -34778,7 +34778,7 @@ static int data_b2eec(uint32_t time, void **var_ptr)
             time = max_it;
     }
 
-    if (var_ptr) *var_ptr = NULL;
+    if (sensor_token_out) *sensor_token_out = NULL;
     return time;
 }
 
