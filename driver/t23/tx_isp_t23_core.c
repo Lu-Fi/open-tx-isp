@@ -4,9 +4,9 @@
 /* Target kernel version: 3.10.14 */
 /* Target kernel arch/ABI: mips32 32bit */
 /* Module vermagic: 3.10.14__isvp_pike_1.0__ preempt mod_unload MIPS32_R1 32BIT  */
-
 #define pr_fmt(fmt) "t23: " fmt
 #include "../include/tx_isp/tx_isp_subdev_abi.h"
+#include "../include/tx_isp/tx_isp_math.h"
 #include "../include/tx_isp/tx_isp_tuning_abi.h"
 #include "../include/tx_isp/tx_isp_frame_layout.h"
 #include "../include/tx_isp/tx_isp_sensor_format.h"
@@ -9451,7 +9451,7 @@ int32_t tx_isp_send_event_to_remote(void *arg1, uint32_t event, void *data);
 int32_t tx_isp_module_init(uintptr_t a0, uintptr_t a1);
 int32_t tx_isp_module_deinit(uint32_t a0);
 int32_t tx_isp_subdev_init(uintptr_t a0, uintptr_t a1, uint32_t a2);
-int32_t tx_isp_subdev_deinit(uintptr_t arg1);
+int32_t tx_isp_subdev_deinit(struct tx_isp_subdev *sd);
 #ifdef REGTRACE_KERNEL_TREE_BUILD
 
 static int private_platform_driver_register(struct platform_driver *drv) { return platform_driver_register(drv); }
@@ -9902,13 +9902,13 @@ int32_t tx_isp_subdev_init(uintptr_t a0, uintptr_t a1, uint32_t a2)
 }
 void tx_isp_t23_sinfo_sensor_unbound(void *subdev, struct module *owner);
 
-int32_t tx_isp_subdev_deinit(uintptr_t arg1)
+int32_t tx_isp_subdev_deinit(struct tx_isp_subdev *sd)
 {
-    if (arg1)
-        *(uint32_t *)((char *)arg1 + REGTRACE_TX_ISP_SUBDEV_OPS_OFFSET) = 0;
+    if (sd)
+        *(uint32_t *)((char *)sd + REGTRACE_TX_ISP_SUBDEV_OPS_OFFSET) = 0;
     /* A sensor's remove() frees the subdev right after this call. */
-    if (arg1 && (uintptr_t)regtrace_t23_sensor_sd == arg1)
-        tx_isp_t23_sinfo_sensor_unbound((void *)arg1, NULL);
+    if (sd && regtrace_t23_sensor_sd == sd)
+        tx_isp_t23_sinfo_sensor_unbound(sd, NULL);
     return 0;
 }
 
@@ -20035,7 +20035,8 @@ static int32_t sub_13210(void);
 static int32_t sub_13218(void);
 uint32_t tisp_math_exp2(uint32_t a0, uint32_t a1, uint32_t a2);
 static int32_t fix_point_mult2(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
-static int32_t fix_point_mult3(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6, int32_t arg7, int32_t arg8);
+static uint64_t fix_point_mult3(uint32_t point_pos, uint64_t first,
+                                uint64_t second, uint64_t third);
 static int32_t fix_point_mult2_64(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5);
 static int32_t fix_point_mult3_64(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6, uint32_t arg7);
 static int32_t fix_point_div_64(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5);
@@ -20145,7 +20146,7 @@ static int32_t tisp_get_awb_info(uintptr_t a0);
 static int32_t tisp_set_awb_info(uintptr_t a0);
 static int32_t tisp_set_ae_minmax(void *arg1);
 static int32_t tisp_reg_map_get(uint32_t a0, uint32_t a1, uintptr_t a2);
-static int32_t tisp_reg_map_set(int32_t arg1);
+static int32_t tisp_reg_map_set(const void *in_buf);
 static int32_t tisp_code_tuning_ioctl(int32_t arg1, int32_t arg2, int32_t arg3);
 static int32_t tisp_code_create_tuning_node(void);
 static int32_t tisp_code_destroy_tuning_node(void);
@@ -20190,7 +20191,7 @@ static int64_t tisp_awb_set_ct(uint32_t unused0, uintptr_t in_ct);
 static int tisp_api_awb_zone_weight_set(const void *src);
 static int32_t tisp_api_awb_zone_weight_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
 int32_t tiziano_s_awb_start(int32_t arg1, int32_t arg2, int32_t arg3);
-int32_t tiziano_g_awb_start(int32_t arg0, int32_t *arg2);
+int32_t tiziano_g_awb_start(int32_t unused0, int32_t *mf_gains);
 static int32_t tiziano_s_wb_algo(int32_t arg1, int32_t arg2);
 static int32_t tisp_awb_get_zone(uint32_t a0, uint32_t a1);
 int32_t tisp_awb_set_cluster_awb_params(int32_t arg1,
@@ -20200,7 +20201,9 @@ int32_t tisp_awb_set_cluster_awb_params(int32_t arg1,
                                         uint32_t arg8, uint32_t arg9,
                                         uint32_t arg10, uint32_t arg11);
 int32_t tisp_awb_get_cluster_awb_params(uint32_t a0, uintptr_t a1);
-int32_t tisp_awb_set_ct_trend(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5, uint32_t a6);
+int32_t tisp_awb_set_ct_trend(int32_t unused0, uint32_t trend0, uint32_t trend1,
+                              uint32_t trend2, uint32_t trend3,
+                              uint32_t trend4, uint32_t trend5);
 int32_t tisp_awb_get_ct_trend(uint32_t a0, uintptr_t a1);
 static int32_t tisp_awb_param_array_get(int32_t arg1, void *arg2, int32_t *arg3);
 static int32_t tisp_awb_param_array_set(uint32_t a0, uint32_t a1);
@@ -20274,7 +20277,7 @@ static int tisp_bcsh_set_mjpeg_contrast(uint32_t unused_pipe, uint32_t mode,
 int32_t tisp_bcsh_contrast(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_saturation(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_brightness(uint32_t a0, uint32_t a1);
-int32_t tisp_bcsh_s_hue(int32_t arg1, char arg2);
+int32_t tisp_bcsh_s_hue(int32_t unused, char hue);
 uint8_t tisp_bcsh_g_hue(uint32_t a0, uintptr_t a1);
 static uint32_t tisp_bcsh_g_brightness(void);
 static uint32_t tisp_bcsh_g_saturation(void);
@@ -20458,7 +20461,7 @@ static int32_t tisp_hldc_set_attr(int32_t arg1, const void *arg2);
 static int32_t tisp_hldc_get_attr(int32_t arg1, void *arg2);
 static int32_t tiziano_hldc_params_refresh(void);
 static int32_t tiziano_hldc_init(void);
-static int32_t tisp_hldc_param_array_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
+static int32_t tisp_hldc_param_array_get(int32_t param_id, void *out_buf, int32_t *size_buf);
 static int32_t tisp_hldc_param_array_set(int32_t arg1, const void *arg2);
 static void tisp_set_sensor_integration_time(uint32_t arg1);
 static int32_t tisp_set_sensor_integration_time_short(uint32_t a0);
@@ -20467,7 +20470,7 @@ static uint32_t tisp_set_sensor_analog_gain_short(uint32_t arg1);
 static uint32_t tisp_set_sensor_digital_gain_short(uint32_t arg1);
 static uint32_t tisp_set_sensor_digital_gain(int32_t arg1);
 static int32_t JZ_Isp_Ae_Reg2par(int32_t *arg1, int32_t *arg2);
-static int32_t JZ_Isp_Ae_Dg2reg(int32_t arg1, int32_t *arg2, int32_t arg3, int32_t *arg4);
+static int32_t JZ_Isp_Ae_Dg2reg(int32_t precision, int32_t *regs, int32_t dg_val, int32_t *gain_pair);
 static int32_t printf_func0(uint32_t a0, uint32_t a1);
 static int tisp_ae0_get_statistics(void *buffer, uint32_t flags);
 int32_t ae0_interrupt_static(void);
@@ -20631,8 +20634,8 @@ uint32_t tisp_set_fps(uint32_t a0, uint32_t a1);
 static int32_t tisp_set_brightness(int32_t arg1, uint8_t arg2);
 static int32_t tisp_set_ae_comp(uint32_t a0, uint32_t a1);
 static char tisp_get_ae_comp(int32_t unused0, char *comp_out);
-static int32_t tisp_get_ae_luma(uint32_t a0, uintptr_t a1);
-int32_t tisp_set_sharpness(uint32_t a0, uint32_t a1);
+static int32_t tisp_get_ae_luma(uint32_t unused, uint8_t *luma_out);
+int32_t tisp_set_sharpness(uint32_t unused, uint32_t value);
 int32_t tisp_set_saturation(int32_t arg1, uint8_t arg2);
 int32_t tisp_set_contrast(int32_t arg1, uint8_t arg2);
 static int32_t tisp_set_bcsh_hue(int32_t arg1, char arg2);
@@ -41840,17 +41843,10 @@ static int sensor_disable_isp(void) {
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001011c origin=fragment_seed original=sensor_get_lines_per_second */
+/* OEM stub: the T23 sensor driver reports no line rate, matching the T31
+ * twin (`return 0`). */
 static int32_t sensor_get_lines_per_second(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
@@ -43450,15 +43446,12 @@ static int32_t fix_point_mult2(int32_t arg1, int32_t arg2, int32_t arg3,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013558 origin=model_output original=fix_point_mult3 */
-static int32_t fix_point_mult3(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4,
-                        int32_t arg5, int32_t arg6, int32_t arg7, int32_t arg8) {
-    int32_t *v0;
-    int32_t v1;
-    int32_t *a1;
-    v0 = fix_point_mult2(arg1, arg2, arg3, arg4, arg5, arg6);
-    a1 = v0;
-    /* tailcall fix_point_mult2(arg1, a1, v0, v1, arg7, arg8) */
-    return fix_point_mult2(arg1, a1, v0, v1, arg7, arg8);
+static uint64_t fix_point_mult3(uint32_t point_pos, uint64_t first,
+                                uint64_t second, uint64_t third)
+{
+    uint64_t pair = tx_isp_fixmul_u64(point_pos, first, second);
+
+    return tx_isp_fixmul_u64(point_pos, pair, third);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013670 origin=fragment_seed original=fix_point_mult2_64 */
@@ -49773,17 +49766,25 @@ static int32_t tisp_reg_map_get(uint32_t a0, uint32_t a1, uintptr_t a2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c32c origin=model_output original=tisp_reg_map_set */
-static int32_t tisp_reg_map_set(int32_t arg1)
+#define T23_TUNING_REG_MAP_OFFSET_POS 0x1bU
+#define T23_TUNING_REG_MAP_VALUE_POS  0x1fU
+
+static int32_t tisp_reg_map_set(const void *in_buf)
 {
-	int32_t var_14;
-	int32_t var_18;
+	const uint8_t *request = in_buf;
+	uint32_t reg_offset;
+	uint32_t reg_value;
 
-	memcpy(&var_14, (const void *)(arg1 + 0x1b), 4);
-	memcpy(&var_18, (const void *)(arg1 + 0x1f), 4);
+	memcpy(&reg_offset, request + T23_TUNING_REG_MAP_OFFSET_POS,
+	       sizeof(reg_offset));
+	memcpy(&reg_value, request + T23_TUNING_REG_MAP_VALUE_POS,
+	       sizeof(reg_value));
 
-	system_reg_write(0xecd00000 + var_14, var_18);
+	system_reg_write(0xecd00000U + reg_offset, reg_value);
 	return 0;
 }
+#undef T23_TUNING_REG_MAP_OFFSET_POS
+#undef T23_TUNING_REG_MAP_VALUE_POS
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c3a0 origin=model_output original=tisp_code_tuning_ioctl */
 static int32_t tisp_code_tuning_ioctl(int32_t arg1, int32_t arg2, int32_t arg3)
@@ -55292,16 +55293,21 @@ int32_t tiziano_s_awb_start(int32_t arg1, int32_t arg2, int32_t arg3)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002082c origin=model_output original=tiziano_g_awb_start */
-int32_t tiziano_g_awb_start(int32_t arg0, int32_t *arg2)
+/*
+ * GetAwbStart helper: report the manual-frame RG/BG gain pair kept in
+ * _awb_mf_para words [2]/[3] and return the BG word.  `unused0` is the
+ * context word the stock handler ignores.
+ */
+int32_t tiziano_g_awb_start(int32_t unused0, int32_t *mf_gains)
 {
-    int32_t *p = (int32_t *)(void *)_awb_mf_para;
+    int32_t *mf = (int32_t *)(void *)_awb_mf_para;
 
-    (void)arg0;
-    if (!arg2)
+    (void)unused0;
+    if (!mf_gains)
         return -EINVAL;
-    arg2[0] = p[2];
-    arg2[1] = p[3];
-    return p[3];
+    mf_gains[0] = mf[2];
+    mf_gains[1] = mf[3];
+    return mf[3];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020848 origin=model_output original=tiziano_s_wb_algo */
@@ -55399,17 +55405,24 @@ int32_t tisp_awb_get_cluster_awb_params(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000209e8 origin=fragment_seed original=tisp_awb_set_ct_trend */
-int32_t tisp_awb_set_ct_trend(uint32_t a0, uint32_t a1, uint32_t a2,
-                              uint32_t a3, uint32_t a4, uint32_t a5,
-                              uint32_t a6)
+/*
+ * SetAwbCtTrend: hand the six IMPISPAWBCtTrend words to t23x_awb_trend_set,
+ * which stores them as _awb_trend[1..6], sets enable word [0] and marks the
+ * user value pending.  `unused0` is the device word the stock handler ignores.
+ */
+int32_t tisp_awb_set_ct_trend(int32_t unused0, uint32_t trend0, uint32_t trend1,
+                              uint32_t trend2, uint32_t trend3,
+                              uint32_t trend4, uint32_t trend5)
 {
-    uint32_t user[T23X_AWB_TREND_WORDS - 1U] = { a1, a2, a3, a4, a5, a6 };
+    uint32_t trend_array[T23X_AWB_TREND_WORDS - 1U] = {
+        trend0, trend1, trend2, trend3, trend4, trend5,
+    };
 
-    (void)a0;
+    (void)unused0;
     mutex_lock(&t23x_awb_api_mutex);
     t23x_awb_trend_set((uint32_t *)(void *)&_awb_trend,
                        (uint32_t *)(void *)&awb_trend_api_status,
-                       (uint32_t *)(void *)awb_trend_api_para, user);
+                       (uint32_t *)(void *)awb_trend_api_para, trend_array);
     mutex_unlock(&t23x_awb_api_mutex);
     return 0;
 }
@@ -61191,15 +61204,18 @@ int32_t tisp_bcsh_brightness(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027c38 origin=model_output original=tisp_bcsh_s_hue */
-int32_t tisp_bcsh_s_hue(int32_t arg1, char arg2) {
-    uint32_t s0 = (uint8_t)arg2;
-    int32_t tmp = (int32_t)s0 * 120;
-    (void)arg1;
-    bcsh_hue_user = (uint8_t)s0;
-    tmp = tmp - 1;
-    tmp = tmp / 256;
-    tmp = tmp + 1;
-    bcsh_hue = (uint8_t)tmp;
+int32_t tisp_bcsh_s_hue(int32_t unused, char hue)
+{
+    uint32_t user_hue = (uint8_t)hue;
+    int32_t scaled_hue = (int32_t)user_hue * 120;
+
+    (void)unused;
+    bcsh_hue_user = (uint8_t)user_hue;
+    /* map the user hue 0..255 onto the 1..120 hardware range */
+    scaled_hue = scaled_hue - 1;
+    scaled_hue = scaled_hue / 256;
+    scaled_hue = scaled_hue + 1;
+    bcsh_hue = (uint8_t)scaled_hue;
     return regtrace_t23_source_bcsh_runtime ? tiziano_bcsh_update() : 0;
 }
 
@@ -71171,13 +71187,19 @@ static int32_t tisp_sdns_sp_ud_stren_shift_opt_cfg(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003cda0 origin=model_output original=tisp_sdns_sp_uu_np_array_cfg */
+/*
+ * Program the four packed SP UU noise-profile registers (0x8acc..0x8ad8).
+ * The word indices, the shared tail word and the << 18 come from the lift;
+ * the shipped register writer is regtrace_t23_sdns_sp_uu_np_array_cfg().
+ */
 static int32_t tisp_sdns_sp_uu_np_array_cfg(void)
 {
-	uint32_t *s0 = sdns_sp_uu_np_array;
-	system_reg_write(0x8acc, s0[1] << 8 | s0[2] << 16 | s0[0] | s0[3] << 18);
-	system_reg_write(0x8ad0, s0[4] << 8 | s0[5] << 16 | s0[3] | s0[6] << 18);
-	system_reg_write(0x8ad4, s0[7] << 8 | s0[8] << 16 | s0[6] | s0[9] << 18);
-	system_reg_write(0x8ad8, s0[10] << 8 | s0[11] << 16 | s0[9] | s0[12] << 18);
+	const uint32_t *noise_profile = (const uint32_t *)sdns_sp_uu_np_array;
+
+	system_reg_write(0x8acc, noise_profile[1] << 8 | noise_profile[2] << 16 | noise_profile[0] | noise_profile[3] << 18);
+	system_reg_write(0x8ad0, noise_profile[4] << 8 | noise_profile[5] << 16 | noise_profile[3] | noise_profile[6] << 18);
+	system_reg_write(0x8ad4, noise_profile[7] << 8 | noise_profile[8] << 16 | noise_profile[6] | noise_profile[9] << 18);
+	system_reg_write(0x8ad8, noise_profile[10] << 8 | noise_profile[11] << 16 | noise_profile[9] | noise_profile[12] << 18);
 	return 0;
 }
 
@@ -75416,13 +75438,18 @@ static int32_t tiziano_hldc_init(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043e10 origin=model_output original=tisp_hldc_param_array_get */
-static int32_t tisp_hldc_param_array_get(int32_t arg1, int32_t *arg2, int32_t *arg3)
+/*
+ * Copy the 18-word HLDC constraint array to user space.  The t23 stock
+ * handler ignores the parameter id and only validates the two pointers.
+ */
+static int32_t tisp_hldc_param_array_get(int32_t param_id, void *out_buf,
+					 int32_t *size_buf)
 {
-    (void)arg1;
-    if (!arg2 || !arg3)
+    (void)param_id;
+    if (!out_buf || !size_buf)
         return -EINVAL;
-    memcpy(arg2, hldc_con_par_array, sizeof(hldc_con_par_array));
-    *arg3 = sizeof(hldc_con_par_array);
+    memcpy(out_buf, hldc_con_par_array, sizeof(hldc_con_par_array));
+    *size_buf = sizeof(hldc_con_par_array);
     return 0;
 }
 
@@ -75720,14 +75747,21 @@ static int32_t JZ_Isp_Ae_Reg2par(int32_t *arg1, int32_t *arg2) {
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044378 origin=model_output original=JZ_Isp_Ae_Dg2reg */
-static int32_t JZ_Isp_Ae_Dg2reg(int32_t arg1, int32_t *arg2, int32_t arg3, int32_t *arg4)
+/*
+ * Digital gain to register: scale both Q-format gain factors by dg_val,
+ * pack each product with dg_val into one 32-bit AE gain register and
+ * return the second register value.
+ */
+static int32_t JZ_Isp_Ae_Dg2reg(int32_t precision, int32_t *regs,
+				int32_t dg_val, int32_t *gain_pair)
 {
-	int32_t r0 = fix_point_mult2_32(arg1, *arg4, arg3);
-	int32_t r1 = fix_point_mult2_32(arg1, arg4[1], arg3);
-	int32_t result = (r1 << 16) | arg3;
-	((void **)arg2)[0] = (arg3 << 16) | r0;
-	((void **)arg2)[1] = result;
-	return result;
+	int32_t product0 = fix_point_mult2_32(precision, gain_pair[0], dg_val);
+	int32_t product1 = fix_point_mult2_32(precision, gain_pair[1], dg_val);
+	int32_t reg1 = (product1 << 16) | dg_val;
+
+	regs[0] = (dg_val << 16) | product0;
+	regs[1] = reg1;
+	return reg1;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044408 origin=fragment_seed original=printf_func0 */
@@ -96265,31 +96299,19 @@ static char tisp_get_ae_comp(int32_t unused0, char *comp_out)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657a0 origin=fragment_seed original=tisp_get_ae_luma */
-static int32_t tisp_get_ae_luma(uint32_t a0, uintptr_t a1)
+/* AE luma getter (control 0x8000033): the context word is unused, the luma is
+ * returned and optionally stored through luma_out. */
+static int32_t tisp_get_ae_luma(uint32_t unused, uint8_t *luma_out)
 {
-    uint32_t t9 = 0;
-
-    /* fragment 0: ConstantLoad */
-    t9 = 0x0;
-
-    /* fragment 1: IndirectTailCall */
-    return tisp_ae_g_luma(a1);
-
-    return 0;
+    (void)unused;
+    return tisp_ae_g_luma(luma_out);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657b0 origin=fragment_seed original=tisp_set_sharpness */
-int32_t tisp_set_sharpness(uint32_t a0, uint32_t a1)
+int32_t tisp_set_sharpness(uint32_t unused, uint32_t value)
 {
-    uint32_t t9 = 0;
-
-    /* fragment 0: ConstantLoad */
-    t9 = 0x0;
-
-    /* fragment 1: IndirectTailCall */
-    return tisp_dmsc_sharpness_set(a1 & 255, 0);
-
-    return 0;
+    (void)unused;
+    return tisp_dmsc_sharpness_set(value & 0xffU, 0);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657c0 origin=model_output original=tisp_set_saturation */
@@ -99550,17 +99572,10 @@ ispcore_irq_fs_work0x110:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068434 origin=fragment_seed original=ispcore_link_setup */
+/* OEM link_setup stub: no sensor-link reconfiguration (the T31 twin only
+ * logs and returns 0 as well), so the video op just reports success. */
 int32_t ispcore_link_setup(void)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Epilogue */
-    /* function epilogue: restore registers and return */
-
-    /* fragment 1: Arithmetic */
-    v0 = 0;
-
     return 0;
 }
 
