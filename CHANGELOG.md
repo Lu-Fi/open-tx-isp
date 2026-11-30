@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: T23 driver de-lift: 4 large lifted functions readable, bit-exact (openimp #539)
+
+- `tiziano_mdns_params_refresh` (969 -> 496 lines), `tiziano_mdns_init`, `tiziano_awb_params_refresh`, `tiziano_dpc_params_refresh` in `driver/t23/tx_isp_t23_core.c`: lifted memcpy/pointer-slot casts and goto chains replaced by plain C; per-function object code unchanged (`check-soc t23`: 854 SAME). No behaviour change (host tests only).
+- Findings from this pass (kept bit-exact, filed): openimp #1078 (bank copies read tparams + 0), #1079 (`tiziano_af_set_hardware_param` 18 KiB past `sclk_name`), #1081 (VIC ISR error bits vs `&tparams`, error handler overwrites the register pointer), #1082 (per-file `$LCnn` strings mapped to one table).
+
 ## 2026-11-30: T33 proc diagnostics for the stream-on list wait and the online-LDC reset (openimp #927, #926)
 
 - `/proc/jz/isp/isp-m0` on T33 now prints `t33 rcfg: stream-on list runs N timeouts N failed N` and `ldc online T33: mode N init N` (diagnostics only, no behaviour change). Device proof T33L (ko = origin/next + these lines, runtime swap): 20/20 stream-ons 15/15 frames, `timeouts 0`, 0 "did not finish"; an online-LDC client (`mode 1` while alive) killed with kill -9 leaves `mode 0 init 0`, the next client streams 90/90 with `init 0`; 0 oops.

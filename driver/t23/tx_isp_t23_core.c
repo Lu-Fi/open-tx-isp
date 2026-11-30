@@ -46417,97 +46417,53 @@ int32_t tisp_awb_ev_update(uint32_t ev)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e450 origin=fragment_seed original=tiziano_awb_params_refresh */
 int32_t tiziano_awb_params_refresh(void)
 {
-    uint32_t *a2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+    uint32_t *cluster_status = (uint32_t *)awb_cluster_api_status;
+    uint32_t *trend_status = (uint32_t *)&awb_trend_api_status;
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_parameter, (void *)(uintptr_t)&tparams, 180);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_pixel_cnt_th, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_lowlight_rg_th, (void *)(uintptr_t)&tparams, 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_AwbPointPos, (void *)(uintptr_t)&tparams, 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_cof, (void *)(uintptr_t)&tparams, 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_mode, (void *)(uintptr_t)&tparams, 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_wb_static, (void *)(uintptr_t)&tparams, 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_light_src, (void *)(uintptr_t)&tparams, 80);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_light_src_num, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_rg_pos, (void *)(uintptr_t)&tparams, 60);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_bg_pos, (void *)(uintptr_t)&tparams, 60);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_ct_th_ot_luxhigh, (void *)(uintptr_t)&tparams, 16);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_ct_th_ot_luxlow, (void *)(uintptr_t)&tparams, 16);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_ct_th_in, (void *)(uintptr_t)&tparams, 16);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_ct_para_ot, (void *)(uintptr_t)&tparams, 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_ct_para_in, (void *)(uintptr_t)&tparams, 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_dis_tw, (void *)(uintptr_t)&tparams, 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_rgbg_weight, (void *)(uintptr_t)&tparams, 900);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_color_temp_mesh, (void *)(uintptr_t)&tparams, 900);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_wght, (void *)(uintptr_t)&tparams, 900);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_rgbg_weight_ot, (void *)(uintptr_t)&tparams, 900);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ls_w_lut, (void *)(uintptr_t)&tparams, 2056);
-
-    *(uint32_t *)((char *)((char *)&awb_trend_api_status)) = (*(uint32_t *)((char *)((char *)&tparams + 0x5974)));
-    *(uint32_t *)((char *)((char *)&awb_cluster_api_status + 0x4)) = 0;
-    *(uint32_t *)((char *)((char *)&awb_cluster_api_status)) = (*(uint32_t *)((char *)((char *)&tparams + 0x5944)));
-    *(uint32_t *)((char *)((char *)&awb_trend_api_status + 0x4)) = 0;
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&awb_cluster_api_para, (void *)(uintptr_t)&tparams, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&awb_trend_api_para, (void *)(uintptr_t)&tparams, 28);
-
-    v1 = *(uint32_t *)((char *)((char *)&awb_cluster_api_status));
-    v0 = 2;
-
-    a2 = 40;
-    if (v1 == v0) { goto tiziano_awb_params_refresh0x2b4; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_cluster, (void *)(uintptr_t)&awb_cluster_api_para, a2);
-
-tiziano_awb_params_refresh0x2b4:
-    v1 = *(uint32_t *)((char *)((char *)&awb_trend_api_status));
-    v0 = 2;
-
-    a2 = 28;
-    if (v1 == v0) { goto tiziano_awb_params_refresh0x2d4; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_trend, (void *)(uintptr_t)&awb_trend_api_para, a2);
-
-tiziano_awb_params_refresh0x2d4:
-    v0 = (uintptr_t *)&ivdc_threshold_line;
-
-    v1 = *(uint32_t *)((char *)((char *)&awb_dn_refresh_flag));
-
-    if (v1 != 0) { goto tiziano_awb_params_refresh0x32c; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_mf_para, (void *)(uintptr_t)&tparams, 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_ct, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_awb_ct_last, (void *)(uintptr_t)&tparams, 4);
-
-tiziano_awb_params_refresh0x32c:
-
-    *(uint32_t *)((char *)((char *)&awb_dn_refresh_flag)) = 0;
-    v0 = 0;
-
+    /*
+     * Copy the AWB IQ arrays from the tuning bank. The lift lost the bank
+     * offsets of these copies (all read tparams + 0, openimp #1078); kept
+     * bit-exact until that issue is fixed.
+     */
+    memcpy(&_awb_parameter, &tparams, 180);
+    memcpy(&_pixel_cnt_th, &tparams, 4);
+    memcpy(&_awb_lowlight_rg_th, &tparams, 8);
+    memcpy(&_AwbPointPos, &tparams, 8);
+    memcpy(&_awb_cof, &tparams, 8);
+    memcpy(&_awb_mode, &tparams, 12);
+    memcpy(&_wb_static, &tparams, 8);
+    memcpy(&_light_src, &tparams, 80);
+    memcpy(&_light_src_num, &tparams, 4);
+    memcpy(&_rg_pos, &tparams, 60);
+    memcpy(&_bg_pos, &tparams, 60);
+    memcpy(&_awb_ct_th_ot_luxhigh, &tparams, 16);
+    memcpy(&_awb_ct_th_ot_luxlow, &tparams, 16);
+    memcpy(&_awb_ct_th_in, &tparams, 16);
+    memcpy(&_awb_ct_para_ot, &tparams, 8);
+    memcpy(&_awb_ct_para_in, &tparams, 8);
+    memcpy(&_awb_dis_tw, &tparams, 12);
+    memcpy(&_rgbg_weight, &tparams, 900);
+    memcpy(&_color_temp_mesh, &tparams, 900);
+    memcpy(&_awb_wght, &tparams, 900);
+    memcpy(&_rgbg_weight_ot, &tparams, 900);
+    memcpy(&_ls_w_lut, &tparams, 2056);
+    trend_status[0] = *(uint32_t *)(tparams + 0x5974);
+    cluster_status[1] = 0;
+    cluster_status[0] = *(uint32_t *)(tparams + 0x5944);
+    trend_status[1] = 0;
+    memcpy(&awb_cluster_api_para, &tparams, 40);
+    memcpy(&awb_trend_api_para, &tparams, 28);
+    /* status 2: the API owns the cluster / trend parameters */
+    if (cluster_status[0] != 2)
+        memcpy(&_awb_cluster, &awb_cluster_api_para, 40);
+    if (trend_status[0] != 2)
+        memcpy(&_awb_trend, &awb_trend_api_para, 28);
+    if (awb_dn_refresh_flag == 0) {
+        memcpy(&_awb_mf_para, &tparams, 24);
+        memcpy(&_awb_ct, &tparams, 4);
+        memcpy(&_awb_ct_last, &tparams, 4);
+    }
+    awb_dn_refresh_flag = 0;
     return 0;
 }
 
@@ -54401,7 +54357,6 @@ int32_t tiziano_dpc_params_refresh(void)
 {
     unsigned char file_params[REGTRACE_T23_DPC_TUNING_SIZE];
     const unsigned char *params = file_params;
-    uintptr_t *v0 = 0;
     int ret;
 
     ret = regtrace_t23_read_tuning_data(REGTRACE_T23_DPC_TUNING_OFFSET,
@@ -54409,67 +54364,67 @@ int32_t tiziano_dpc_params_refresh(void)
     if (ret)
         return ret;
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ctr_md_np_array, params + 0x000, 64);
+    memcpy(&ctr_md_np_array, params + 0x000, 64);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ctr_std_np_array, params + 0x040, 64);
+    memcpy(&ctr_std_np_array, params + 0x040, 64);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_s_con_par_array, params + 0x080, 20);
+    memcpy(&dpc_s_con_par_array, params + 0x080, 20);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m1_fthres_array, params + 0x094, 36);
+    memcpy(&dpc_d_m1_fthres_array, params + 0x094, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m1_dthres_array, params + 0x0b8, 36);
+    memcpy(&dpc_d_m1_dthres_array, params + 0x0b8, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m1_con_par_array, params + 0x0dc, 12);
+    memcpy(&dpc_d_m1_con_par_array, params + 0x0dc, 12);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_level_array, params + 0x0e8, 36);
+    memcpy(&dpc_d_m2_level_array, params + 0x0e8, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_hthres_array, params + 0x10c, 36);
+    memcpy(&dpc_d_m2_hthres_array, params + 0x10c, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_lthres_array, params + 0x130, 36);
+    memcpy(&dpc_d_m2_lthres_array, params + 0x130, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_p0_d1_thres_array, params + 0x154, 36);
+    memcpy(&dpc_d_m2_p0_d1_thres_array, params + 0x154, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_p1_d1_thres_array, params + 0x178, 36);
+    memcpy(&dpc_d_m2_p1_d1_thres_array, params + 0x178, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_p2_d1_thres_array, params + 0x19c, 36);
+    memcpy(&dpc_d_m2_p2_d1_thres_array, params + 0x19c, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_p3_d1_thres_array, params + 0x1c0, 36);
+    memcpy(&dpc_d_m2_p3_d1_thres_array, params + 0x1c0, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_p0_d2_thres_array, params + 0x1e4, 36);
+    memcpy(&dpc_d_m2_p0_d2_thres_array, params + 0x1e4, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_p1_d2_thres_array, params + 0x208, 36);
+    memcpy(&dpc_d_m2_p1_d2_thres_array, params + 0x208, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_p2_d2_thres_array, params + 0x22c, 36);
+    memcpy(&dpc_d_m2_p2_d2_thres_array, params + 0x22c, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_p3_d2_thres_array, params + 0x250, 36);
+    memcpy(&dpc_d_m2_p3_d2_thres_array, params + 0x250, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m2_con_par_array, params + 0x274, 20);
+    memcpy(&dpc_d_m2_con_par_array, params + 0x274, 20);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m3_fthres_array, params + 0x288, 36);
+    memcpy(&dpc_d_m3_fthres_array, params + 0x288, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m3_dthres_array, params + 0x2ac, 36);
+    memcpy(&dpc_d_m3_dthres_array, params + 0x2ac, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m3_con_par_array, params + 0x2d0, 16);
+    memcpy(&dpc_d_m3_con_par_array, params + 0x2d0, 16);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_cor_par_array, params + 0x2e0, 44);
+    memcpy(&dpc_d_cor_par_array, params + 0x2e0, 44);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ctr_stren_array, params + 0x30c, 36);
+    memcpy(&ctr_stren_array, params + 0x30c, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ctr_md_thres_array, params + 0x330, 36);
+    memcpy(&ctr_md_thres_array, params + 0x330, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ctr_el_thres_array, params + 0x354, 36);
+    memcpy(&ctr_el_thres_array, params + 0x354, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ctr_eh_thres_array, params + 0x378, 36);
+    memcpy(&ctr_eh_thres_array, params + 0x378, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m1_fthres_wdr_array, params + 0x39c, 36);
+    memcpy(&dpc_d_m1_fthres_wdr_array, params + 0x39c, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m1_dthres_wdr_array, params + 0x3c0, 36);
+    memcpy(&dpc_d_m1_dthres_wdr_array, params + 0x3c0, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m3_fthres_wdr_array, params + 0x3e4, 36);
+    memcpy(&dpc_d_m3_fthres_wdr_array, params + 0x3e4, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&dpc_d_m3_dthres_wdr_array, params + 0x408, 36);
+    memcpy(&dpc_d_m3_dthres_wdr_array, params + 0x408, 36);
 
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ctr_con_par_array, params + 0x42c, 28);
+    memcpy(&ctr_con_par_array, params + 0x42c, 28);
 
     if (regtrace_t23_dpc_ratio != 0x80U)
         return regtrace_t23_dpc_ratio_scale();
@@ -79755,970 +79710,488 @@ int32_t tiziano_mdns_params_refresh(void)
     if (regtrace_t23_source_mdns_tuning_init)
         return regtrace_t23_source_mdns_load_tuning();
 
-    uint32_t *a0 = 0;
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_filter_en_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sf_cur_en_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sf_ref_en_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_debug_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_uv_filter_en_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_uv_sf_cur_en_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_uv_sf_ref_en_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_uv_debug_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_ass_enable_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_sta_inter_en_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_sta_group_num_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_sta_max_num_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_bgm_enable_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_bgm_inter_en_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_psn_enable_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_psn_max_num_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_ref_wei_byps_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_out_adj_mode_y_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_out_adj_mode_c_array, (void *)(uintptr_t)&tparams, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_win_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_ave_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_ave_slope_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_dtb_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_ass_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sta_blk_size_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sta_win_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sta_ave_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sta_dtb_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sta_ass_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sta_motion_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_sta_array, (void *)(uintptr_t)&tparams, 64);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_psn_array, (void *)(uintptr_t)&tparams, 64);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_mv_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_fake_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_sta_fs_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_psn_fs_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_f_max_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_f_min_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_b_max_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_b_min_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_r_max_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_r_min_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_increase_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_corner_length_t_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_corner_length_b_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_corner_length_l_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_corner_length_r_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_win_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_div_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_type_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_win_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_div_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_squ_en_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_squ_div_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_win_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_div_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_sad_en_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_sta_en_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_num_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_cmp_thres0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_cmp_thres1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_cmp_thres2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_cmp_thres3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_thres0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_thres1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_thres2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_hist_thres3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_thr_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_thr_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_thr_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_thr_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_corner_thr_adj_value_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_thr_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_thr_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_thr_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_thr_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_thr_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_thr_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_thr_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_thr_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_thr_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_thr_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_thr_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_thr_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_thr_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_thr_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_thr_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_thr_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_thr_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_thr_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_thr_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_thr_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_thr_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_thr_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_thr_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_thr_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_wei_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_wei_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_wei_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_wei_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_wei_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_corner_wei_adj_value_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_wei_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_wei_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_wei_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_wei_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_wei_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_edge_wei_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_wei_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_wei_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_wei_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_wei_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_wei_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_luma_wei_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_wei_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_wei_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_wei_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_wei_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_wei_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_dtb_wei_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_wei_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_wei_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_wei_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_wei_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_wei_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ass_wei_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_wei_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_wei_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_wei_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_wei_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_wei_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_wei_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_median_win_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_bi_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_bi_wei_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_bi_wei0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_bi_wei1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_bi_wei2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_bi_wei3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_bi_wei4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_lmt_op_en_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_lmt_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_median_win_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_bi_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_bi_wei_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_bi_wei0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_bi_wei1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_bi_wei2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_bi_wei3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_bi_wei4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_lmt_op_en_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_lmt_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_edge_thres0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_edge_thres1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_edge_thres2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_edge_wei0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_edge_wei1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_edge_wei2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_edge_wei3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_cur_fs_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_ref_fs_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_fnl_fus_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_fnl_fus_swei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_fnl_fus_dwei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_16_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_32_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_48_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_64_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_80_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_96_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_112_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_128_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_144_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_160_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_176_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_192_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_208_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_224_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_240_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_16_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_32_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_48_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_64_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_80_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_96_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_112_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_128_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_144_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_160_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_176_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_192_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_208_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_224_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_240_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_edge_thres0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_edge_thres1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_edge_thres2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_edge_wei0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_edge_wei1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_edge_wei2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_edge_wei3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei6_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei7_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei8_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_con_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_con_stren_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_win_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_ave_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_ave_slope_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_dtb_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_ass_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_mv_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_fake_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_f_max_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_f_min_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_b_max_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_b_min_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_r_max_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_r_min_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_increase_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_thr_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_thr_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_thr_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_thr_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_corner_thr_adj_value_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_thr_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_thr_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_thr_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_thr_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_thr_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_thr_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_thr_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_thr_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_thr_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_thr_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_thr_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_thr_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_thr_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_thr_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_thr_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_thr_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_thr_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_thr_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_thr_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_thr_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_thr_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_thr_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_thr_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_thr_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_wei_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_wei_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_wei_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_wei_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_wei_adj_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_corner_wei_adj_value_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_wei_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_wei_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_wei_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_wei_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_wei_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_edge_wei_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_wei_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_wei_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_wei_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_wei_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_wei_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_luma_wei_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_wei_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_wei_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_wei_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_wei_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_wei_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_dtb_wei_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_wei_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_wei_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_wei_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_wei_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_wei_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ass_wei_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_wei_adj_value0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_wei_adj_value1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_wei_adj_value2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_wei_adj_value3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_wei_adj_value4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_wei_adj_value5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_smj_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_edg_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_cur_lmt_op_en_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_cur_lmt_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_cur_ss_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_cur_se_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_cur_ms_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_cur_me_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_ref_lmt_op_en_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_ref_lmt_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_ref_ss_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_ref_se_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_ref_ms_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_ref_me_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_bgm_win_opt_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_bgm_cur_src_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_bgm_ref_src_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_bgm_false_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_bgm_false_step_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_edge_thres0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_edge_thres1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_edge_thres2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_edge_wei0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_edge_wei1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_edge_wei2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_edge_wei3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_cur_fs_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_ref_fs_wei_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_16_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_32_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_48_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_64_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_80_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_96_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_112_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_128_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_144_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_160_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_176_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_192_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_208_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_224_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_240_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_16_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_32_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_48_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_64_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_80_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_96_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_112_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_128_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_144_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_160_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_176_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_192_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_208_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_224_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_240_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_edge_thres0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_edge_thres1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_edge_thres2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_edge_wei0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_edge_wei1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_edge_wei2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_edge_wei3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_seg_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei4_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei5_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei6_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei7_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei8_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_smj_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_edg_thres0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_edg_thres1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_edg_thres2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_thres_s0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_thres_s1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_thres_s2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_thres_s3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_step_s0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_step_s1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_step_s2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_step_s3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_thres_m0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_thres_m1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_thres_m2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_thres_m3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_step_m0_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_step_m1_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_step_m2_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_false_step_m3_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sat_lmt_thres_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sat_lmt_stren_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_ave_thres_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sad_ass_thres_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sta_ave_thres_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sta_ass_thres_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_sta_motion_thres_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_b_max_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_ref_wei_b_min_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_median_win_opt_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_bi_thres_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_cur_bi_wei0_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_median_win_opt_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_bi_thres_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_pspa_ref_bi_wei0_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_cur_fs_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_piir_ref_fs_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_144_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_160_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_176_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_192_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_208_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_224_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_cur_fus_wei_240_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_144_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_160_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_176_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_192_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_208_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_224_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fspa_ref_fus_wei_240_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei0_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei1_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei2_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei3_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei4_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei5_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei6_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei7_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_y_fiir_fus_wei8_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_ave_thres_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sad_ass_thres_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_b_max_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_ref_wei_b_min_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_cur_ss_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_cur_se_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_cur_ms_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_cur_me_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_ref_ss_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_ref_se_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_ref_ms_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_median_ref_me_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_cur_fs_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_piir_ref_fs_wei_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_144_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_160_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_176_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_192_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_208_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_224_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_cur_fus_wei_240_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_144_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_160_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_176_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_192_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_208_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_224_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fspa_ref_fus_wei_240_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei0_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei1_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei2_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei3_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei4_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei5_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei6_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei7_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_fiir_fus_wei8_wdr_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&mdns_c_sat_nml_stren_array, (void *)(uintptr_t)&tparams, 36);
-
-    v0 = (uintptr_t *)&sclk_name;
-
-    a0 = *(uint32_t *)((char *)((char *)&regtrace_t23_mdns_ratio));
-    v0 = 128;
-
-    unsigned int _bc_a0_476 = a0 == v0;
-    v0 = (uintptr_t *)&tisp_s_mdns_ratio;
-    if (_bc_a0_476) { goto tiziano_mdns_params_refresh0x2c8c; }
-
-    v0 = ((int (*)(uintptr_t))tisp_s_mdns_ratio)(a0);
-
-tiziano_mdns_params_refresh0x2c8c:
-
-    v0 = 0;
-
+    /*
+     * Fallback copy of the MDNS IQ arrays from the tuning bank. The stock
+     * module copies each array from its own slot (tparams + 0x202b8 ...);
+     * the lift lost those offsets, so every copy reads tparams + 0 here.
+     * Kept bit-exact (openimp #1078); the default path above loads the bank.
+     */
+    memcpy(&mdns_y_filter_en_array, &tparams, 4);
+    memcpy(&mdns_y_sf_cur_en_array, &tparams, 4);
+    memcpy(&mdns_y_sf_ref_en_array, &tparams, 4);
+    memcpy(&mdns_y_debug_array, &tparams, 4);
+    memcpy(&mdns_uv_filter_en_array, &tparams, 4);
+    memcpy(&mdns_uv_sf_cur_en_array, &tparams, 4);
+    memcpy(&mdns_uv_sf_ref_en_array, &tparams, 4);
+    memcpy(&mdns_uv_debug_array, &tparams, 4);
+    memcpy(&mdns_ass_enable_array, &tparams, 4);
+    memcpy(&mdns_sta_inter_en_array, &tparams, 4);
+    memcpy(&mdns_sta_group_num_array, &tparams, 4);
+    memcpy(&mdns_sta_max_num_array, &tparams, 4);
+    memcpy(&mdns_bgm_enable_array, &tparams, 4);
+    memcpy(&mdns_bgm_inter_en_array, &tparams, 4);
+    memcpy(&mdns_psn_enable_array, &tparams, 4);
+    memcpy(&mdns_psn_max_num_array, &tparams, 4);
+    memcpy(&mdns_ref_wei_byps_array, &tparams, 4);
+    memcpy(&mdns_out_adj_mode_y_array, &tparams, 4);
+    memcpy(&mdns_out_adj_mode_c_array, &tparams, 4);
+    memcpy(&mdns_y_sad_win_opt_array, &tparams, 36);
+    memcpy(&mdns_y_sad_ave_thres_array, &tparams, 36);
+    memcpy(&mdns_y_sad_ave_slope_array, &tparams, 36);
+    memcpy(&mdns_y_sad_dtb_thres_array, &tparams, 36);
+    memcpy(&mdns_y_sad_ass_thres_array, &tparams, 36);
+    memcpy(&mdns_y_sta_blk_size_array, &tparams, 36);
+    memcpy(&mdns_y_sta_win_opt_array, &tparams, 36);
+    memcpy(&mdns_y_sta_ave_thres_array, &tparams, 36);
+    memcpy(&mdns_y_sta_dtb_thres_array, &tparams, 36);
+    memcpy(&mdns_y_sta_ass_thres_array, &tparams, 36);
+    memcpy(&mdns_y_sta_motion_thres_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_sta_array, &tparams, 64);
+    memcpy(&mdns_y_ref_wei_psn_array, &tparams, 64);
+    memcpy(&mdns_y_ref_wei_mv_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_fake_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_sta_fs_opt_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_psn_fs_opt_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_f_max_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_f_min_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_b_max_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_b_min_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_r_max_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_r_min_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_increase_array, &tparams, 36);
+    memcpy(&mdns_y_corner_length_t_array, &tparams, 36);
+    memcpy(&mdns_y_corner_length_b_array, &tparams, 36);
+    memcpy(&mdns_y_corner_length_l_array, &tparams, 36);
+    memcpy(&mdns_y_corner_length_r_array, &tparams, 36);
+    memcpy(&mdns_y_edge_win_opt_array, &tparams, 36);
+    memcpy(&mdns_y_edge_div_opt_array, &tparams, 36);
+    memcpy(&mdns_y_edge_type_opt_array, &tparams, 36);
+    memcpy(&mdns_y_luma_win_opt_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_div_opt_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_squ_en_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_squ_div_opt_array, &tparams, 36);
+    memcpy(&mdns_y_ass_win_opt_array, &tparams, 36);
+    memcpy(&mdns_y_ass_div_opt_array, &tparams, 36);
+    memcpy(&mdns_y_hist_sad_en_array, &tparams, 36);
+    memcpy(&mdns_y_hist_sta_en_array, &tparams, 36);
+    memcpy(&mdns_y_hist_num_thres_array, &tparams, 36);
+    memcpy(&mdns_y_hist_cmp_thres0_array, &tparams, 36);
+    memcpy(&mdns_y_hist_cmp_thres1_array, &tparams, 36);
+    memcpy(&mdns_y_hist_cmp_thres2_array, &tparams, 36);
+    memcpy(&mdns_y_hist_cmp_thres3_array, &tparams, 36);
+    memcpy(&mdns_y_hist_thres0_array, &tparams, 36);
+    memcpy(&mdns_y_hist_thres1_array, &tparams, 36);
+    memcpy(&mdns_y_hist_thres2_array, &tparams, 36);
+    memcpy(&mdns_y_hist_thres3_array, &tparams, 36);
+    memcpy(&mdns_y_edge_thr_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_y_luma_thr_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_thr_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_y_ass_thr_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_y_corner_thr_adj_value_array, &tparams, 36);
+    memcpy(&mdns_y_edge_thr_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_y_edge_thr_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_y_edge_thr_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_y_edge_thr_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_y_edge_thr_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_y_edge_thr_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_y_luma_thr_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_y_luma_thr_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_y_luma_thr_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_y_luma_thr_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_y_luma_thr_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_y_luma_thr_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_thr_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_thr_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_thr_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_thr_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_thr_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_thr_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_y_ass_thr_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_y_ass_thr_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_y_ass_thr_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_y_ass_thr_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_y_ass_thr_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_y_ass_thr_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_y_edge_wei_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_y_luma_wei_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_wei_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_y_ass_wei_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_y_sad_wei_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_y_corner_wei_adj_value_array, &tparams, 36);
+    memcpy(&mdns_y_edge_wei_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_y_edge_wei_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_y_edge_wei_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_y_edge_wei_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_y_edge_wei_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_y_edge_wei_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_y_luma_wei_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_y_luma_wei_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_y_luma_wei_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_y_luma_wei_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_y_luma_wei_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_y_luma_wei_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_wei_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_wei_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_wei_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_wei_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_wei_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_y_dtb_wei_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_y_ass_wei_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_y_ass_wei_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_y_ass_wei_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_y_ass_wei_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_y_ass_wei_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_y_ass_wei_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_y_sad_wei_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_y_sad_wei_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_y_sad_wei_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_y_sad_wei_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_y_sad_wei_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_y_sad_wei_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_median_win_opt_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_bi_thres_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_bi_wei_seg_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_bi_wei0_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_bi_wei1_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_bi_wei2_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_bi_wei3_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_bi_wei4_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_lmt_op_en_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_lmt_wei_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_median_win_opt_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_bi_thres_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_bi_wei_seg_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_bi_wei0_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_bi_wei1_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_bi_wei2_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_bi_wei3_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_bi_wei4_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_lmt_op_en_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_lmt_wei_array, &tparams, 36);
+    memcpy(&mdns_y_piir_edge_thres0_array, &tparams, 36);
+    memcpy(&mdns_y_piir_edge_thres1_array, &tparams, 36);
+    memcpy(&mdns_y_piir_edge_thres2_array, &tparams, 36);
+    memcpy(&mdns_y_piir_edge_wei0_array, &tparams, 36);
+    memcpy(&mdns_y_piir_edge_wei1_array, &tparams, 36);
+    memcpy(&mdns_y_piir_edge_wei2_array, &tparams, 36);
+    memcpy(&mdns_y_piir_edge_wei3_array, &tparams, 36);
+    memcpy(&mdns_y_piir_cur_fs_wei_array, &tparams, 36);
+    memcpy(&mdns_y_piir_ref_fs_wei_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_fnl_fus_thres_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_fnl_fus_swei_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_fnl_fus_dwei_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_seg_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_0_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_16_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_32_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_48_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_64_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_80_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_96_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_112_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_128_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_144_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_160_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_176_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_192_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_208_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_224_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_240_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_seg_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_0_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_16_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_32_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_48_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_64_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_80_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_96_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_112_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_128_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_144_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_160_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_176_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_192_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_208_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_224_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_240_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_edge_thres0_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_edge_thres1_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_edge_thres2_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_edge_wei0_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_edge_wei1_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_edge_wei2_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_edge_wei3_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_seg_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei0_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei1_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei2_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei3_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei4_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei5_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei6_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei7_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei8_array, &tparams, 36);
+    memcpy(&mdns_y_con_thres_array, &tparams, 36);
+    memcpy(&mdns_y_con_stren_array, &tparams, 36);
+    memcpy(&mdns_c_sad_win_opt_array, &tparams, 36);
+    memcpy(&mdns_c_sad_ave_thres_array, &tparams, 36);
+    memcpy(&mdns_c_sad_ave_slope_array, &tparams, 36);
+    memcpy(&mdns_c_sad_dtb_thres_array, &tparams, 36);
+    memcpy(&mdns_c_sad_ass_thres_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_mv_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_fake_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_f_max_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_f_min_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_b_max_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_b_min_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_r_max_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_r_min_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_increase_array, &tparams, 36);
+    memcpy(&mdns_c_edge_thr_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_c_luma_thr_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_thr_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_c_ass_thr_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_c_corner_thr_adj_value_array, &tparams, 36);
+    memcpy(&mdns_c_edge_thr_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_c_edge_thr_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_c_edge_thr_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_c_edge_thr_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_c_edge_thr_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_c_edge_thr_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_c_luma_thr_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_c_luma_thr_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_c_luma_thr_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_c_luma_thr_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_c_luma_thr_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_c_luma_thr_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_thr_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_thr_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_thr_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_thr_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_thr_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_thr_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_c_ass_thr_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_c_ass_thr_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_c_ass_thr_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_c_ass_thr_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_c_ass_thr_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_c_ass_thr_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_c_edge_wei_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_c_luma_wei_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_wei_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_c_ass_wei_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_c_sad_wei_adj_seg_array, &tparams, 36);
+    memcpy(&mdns_c_corner_wei_adj_value_array, &tparams, 36);
+    memcpy(&mdns_c_edge_wei_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_c_edge_wei_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_c_edge_wei_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_c_edge_wei_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_c_edge_wei_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_c_edge_wei_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_c_luma_wei_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_c_luma_wei_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_c_luma_wei_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_c_luma_wei_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_c_luma_wei_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_c_luma_wei_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_wei_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_wei_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_wei_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_wei_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_wei_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_c_dtb_wei_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_c_ass_wei_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_c_ass_wei_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_c_ass_wei_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_c_ass_wei_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_c_ass_wei_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_c_ass_wei_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_c_sad_wei_adj_value0_array, &tparams, 36);
+    memcpy(&mdns_c_sad_wei_adj_value1_array, &tparams, 36);
+    memcpy(&mdns_c_sad_wei_adj_value2_array, &tparams, 36);
+    memcpy(&mdns_c_sad_wei_adj_value3_array, &tparams, 36);
+    memcpy(&mdns_c_sad_wei_adj_value4_array, &tparams, 36);
+    memcpy(&mdns_c_sad_wei_adj_value5_array, &tparams, 36);
+    memcpy(&mdns_c_median_smj_thres_array, &tparams, 36);
+    memcpy(&mdns_c_median_edg_thres_array, &tparams, 36);
+    memcpy(&mdns_c_median_cur_lmt_op_en_array, &tparams, 36);
+    memcpy(&mdns_c_median_cur_lmt_wei_array, &tparams, 36);
+    memcpy(&mdns_c_median_cur_ss_wei_array, &tparams, 36);
+    memcpy(&mdns_c_median_cur_se_wei_array, &tparams, 36);
+    memcpy(&mdns_c_median_cur_ms_wei_array, &tparams, 36);
+    memcpy(&mdns_c_median_cur_me_wei_array, &tparams, 36);
+    memcpy(&mdns_c_median_ref_lmt_op_en_array, &tparams, 36);
+    memcpy(&mdns_c_median_ref_lmt_wei_array, &tparams, 36);
+    memcpy(&mdns_c_median_ref_ss_wei_array, &tparams, 36);
+    memcpy(&mdns_c_median_ref_se_wei_array, &tparams, 36);
+    memcpy(&mdns_c_median_ref_ms_wei_array, &tparams, 36);
+    memcpy(&mdns_c_median_ref_me_wei_array, &tparams, 36);
+    memcpy(&mdns_c_bgm_win_opt_array, &tparams, 36);
+    memcpy(&mdns_c_bgm_cur_src_array, &tparams, 36);
+    memcpy(&mdns_c_bgm_ref_src_array, &tparams, 36);
+    memcpy(&mdns_c_bgm_false_thres_array, &tparams, 36);
+    memcpy(&mdns_c_bgm_false_step_array, &tparams, 36);
+    memcpy(&mdns_c_piir_edge_thres0_array, &tparams, 36);
+    memcpy(&mdns_c_piir_edge_thres1_array, &tparams, 36);
+    memcpy(&mdns_c_piir_edge_thres2_array, &tparams, 36);
+    memcpy(&mdns_c_piir_edge_wei0_array, &tparams, 36);
+    memcpy(&mdns_c_piir_edge_wei1_array, &tparams, 36);
+    memcpy(&mdns_c_piir_edge_wei2_array, &tparams, 36);
+    memcpy(&mdns_c_piir_edge_wei3_array, &tparams, 36);
+    memcpy(&mdns_c_piir_cur_fs_wei_array, &tparams, 36);
+    memcpy(&mdns_c_piir_ref_fs_wei_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_seg_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_0_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_16_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_32_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_48_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_64_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_80_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_96_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_112_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_128_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_144_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_160_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_176_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_192_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_208_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_224_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_240_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_seg_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_0_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_16_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_32_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_48_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_64_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_80_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_96_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_112_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_128_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_144_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_160_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_176_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_192_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_208_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_224_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_240_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_edge_thres0_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_edge_thres1_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_edge_thres2_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_edge_wei0_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_edge_wei1_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_edge_wei2_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_edge_wei3_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_seg_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei0_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei1_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei2_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei3_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei4_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei5_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei6_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei7_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei8_array, &tparams, 36);
+    memcpy(&mdns_c_false_smj_thres_array, &tparams, 36);
+    memcpy(&mdns_c_false_edg_thres0_array, &tparams, 36);
+    memcpy(&mdns_c_false_edg_thres1_array, &tparams, 36);
+    memcpy(&mdns_c_false_edg_thres2_array, &tparams, 36);
+    memcpy(&mdns_c_false_thres_s0_array, &tparams, 36);
+    memcpy(&mdns_c_false_thres_s1_array, &tparams, 36);
+    memcpy(&mdns_c_false_thres_s2_array, &tparams, 36);
+    memcpy(&mdns_c_false_thres_s3_array, &tparams, 36);
+    memcpy(&mdns_c_false_step_s0_array, &tparams, 36);
+    memcpy(&mdns_c_false_step_s1_array, &tparams, 36);
+    memcpy(&mdns_c_false_step_s2_array, &tparams, 36);
+    memcpy(&mdns_c_false_step_s3_array, &tparams, 36);
+    memcpy(&mdns_c_false_thres_m0_array, &tparams, 36);
+    memcpy(&mdns_c_false_thres_m1_array, &tparams, 36);
+    memcpy(&mdns_c_false_thres_m2_array, &tparams, 36);
+    memcpy(&mdns_c_false_thres_m3_array, &tparams, 36);
+    memcpy(&mdns_c_false_step_m0_array, &tparams, 36);
+    memcpy(&mdns_c_false_step_m1_array, &tparams, 36);
+    memcpy(&mdns_c_false_step_m2_array, &tparams, 36);
+    memcpy(&mdns_c_false_step_m3_array, &tparams, 36);
+    memcpy(&mdns_c_sat_lmt_thres_array, &tparams, 36);
+    memcpy(&mdns_c_sat_lmt_stren_array, &tparams, 36);
+    memcpy(&mdns_y_sad_ave_thres_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_sad_ass_thres_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_sta_ave_thres_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_sta_ass_thres_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_sta_motion_thres_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_b_max_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_ref_wei_b_min_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_median_win_opt_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_bi_thres_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_cur_bi_wei0_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_median_win_opt_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_bi_thres_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_pspa_ref_bi_wei0_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_piir_cur_fs_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_piir_ref_fs_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_144_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_160_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_176_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_192_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_208_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_224_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_cur_fus_wei_240_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_144_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_160_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_176_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_192_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_208_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_224_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fspa_ref_fus_wei_240_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei0_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei1_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei2_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei3_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei4_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei5_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei6_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei7_wdr_array, &tparams, 36);
+    memcpy(&mdns_y_fiir_fus_wei8_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_sad_ave_thres_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_sad_ass_thres_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_b_max_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_ref_wei_b_min_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_median_cur_ss_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_median_cur_se_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_median_cur_ms_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_median_cur_me_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_median_ref_ss_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_median_ref_se_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_median_ref_ms_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_median_ref_me_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_piir_cur_fs_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_piir_ref_fs_wei_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_144_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_160_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_176_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_192_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_208_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_224_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_cur_fus_wei_240_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_144_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_160_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_176_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_192_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_208_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_224_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fspa_ref_fus_wei_240_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei0_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei1_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei2_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei3_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei4_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei5_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei6_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei7_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_fiir_fus_wei8_wdr_array, &tparams, 36);
+    memcpy(&mdns_c_sat_nml_stren_array, &tparams, 36);
+
+    if (regtrace_t23_mdns_ratio != 0x80U)
+        tisp_s_mdns_ratio(regtrace_t23_mdns_ratio);
     return 0;
 }
 
@@ -80742,87 +80215,89 @@ void tiziano_mdns_dn_params_refresh(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000644e4 origin=fragment_seed original=tiziano_mdns_init */
+/* Each *_now slot is a 4-byte word holding the active MDNS IQ table. */
+#define MDNS_SELECT_TABLE(table) (*(const void **)(table##_now) = &(table))
 int32_t tiziano_mdns_init(uint32_t arg1, uint32_t arg2)
 {
     int ret;
 
     regtrace_t23_mdns_frame_width = arg1;
     regtrace_t23_mdns_frame_height = arg2;
-    *(uint32_t *)((char *)((char *)&mdns_y_sad_ave_thres_array_now)) = (uint32_t)&mdns_y_sad_ave_thres_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_sad_ass_thres_array_now)) = (uint32_t)&mdns_y_sad_ass_thres_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_sta_ave_thres_array_now)) = (uint32_t)&mdns_y_sta_ave_thres_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_sta_ass_thres_array_now)) = (uint32_t)&mdns_y_sta_ass_thres_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_sta_motion_thres_array_now)) = (uint32_t)&mdns_y_sta_motion_thres_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_ref_wei_b_max_array_now)) = (uint32_t)&mdns_y_ref_wei_b_max_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_ref_wei_b_min_array_now)) = (uint32_t)&mdns_y_ref_wei_b_min_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_pspa_cur_median_win_opt_array_now)) = (uint32_t)&mdns_y_pspa_cur_median_win_opt_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_pspa_cur_bi_thres_array_now)) = (uint32_t)&mdns_y_pspa_cur_bi_thres_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_pspa_cur_bi_wei0_array_now)) = (uint32_t)&mdns_y_pspa_cur_bi_wei0_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_pspa_ref_median_win_opt_array_now)) = (uint32_t)&mdns_y_pspa_ref_median_win_opt_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_pspa_ref_bi_thres_array_now)) = (uint32_t)&mdns_y_pspa_ref_bi_thres_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_pspa_ref_bi_wei0_array_now)) = (uint32_t)&mdns_y_pspa_ref_bi_wei0_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_piir_cur_fs_wei_array_now)) = (uint32_t)&mdns_y_piir_cur_fs_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_piir_ref_fs_wei_array_now)) = (uint32_t)&mdns_y_piir_ref_fs_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_cur_fus_wei_144_array_now)) = (uint32_t)&mdns_y_fspa_cur_fus_wei_144_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_cur_fus_wei_160_array_now)) = (uint32_t)&mdns_y_fspa_cur_fus_wei_160_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_cur_fus_wei_176_array_now)) = (uint32_t)&mdns_y_fspa_cur_fus_wei_176_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_cur_fus_wei_192_array_now)) = (uint32_t)&mdns_y_fspa_cur_fus_wei_192_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_cur_fus_wei_208_array_now)) = (uint32_t)&mdns_y_fspa_cur_fus_wei_208_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_cur_fus_wei_224_array_now)) = (uint32_t)&mdns_y_fspa_cur_fus_wei_224_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_cur_fus_wei_240_array_now)) = (uint32_t)&mdns_y_fspa_cur_fus_wei_240_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_ref_fus_wei_144_array_now)) = (uint32_t)&mdns_y_fspa_ref_fus_wei_144_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_ref_fus_wei_160_array_now)) = (uint32_t)&mdns_y_fspa_ref_fus_wei_160_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_ref_fus_wei_176_array_now)) = (uint32_t)&mdns_y_fspa_ref_fus_wei_176_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_ref_fus_wei_192_array_now)) = (uint32_t)&mdns_y_fspa_ref_fus_wei_192_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_ref_fus_wei_208_array_now)) = (uint32_t)&mdns_y_fspa_ref_fus_wei_208_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_ref_fus_wei_224_array_now)) = (uint32_t)&mdns_y_fspa_ref_fus_wei_224_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fspa_ref_fus_wei_240_array_now)) = (uint32_t)&mdns_y_fspa_ref_fus_wei_240_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fiir_fus_wei0_array_now)) = (uint32_t)&mdns_y_fiir_fus_wei0_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fiir_fus_wei1_array_now)) = (uint32_t)&mdns_y_fiir_fus_wei1_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fiir_fus_wei2_array_now)) = (uint32_t)&mdns_y_fiir_fus_wei2_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fiir_fus_wei3_array_now)) = (uint32_t)&mdns_y_fiir_fus_wei3_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fiir_fus_wei4_array_now)) = (uint32_t)&mdns_y_fiir_fus_wei4_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fiir_fus_wei5_array_now)) = (uint32_t)&mdns_y_fiir_fus_wei5_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fiir_fus_wei6_array_now)) = (uint32_t)&mdns_y_fiir_fus_wei6_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fiir_fus_wei7_array_now)) = (uint32_t)&mdns_y_fiir_fus_wei7_array;
-    *(uint32_t *)((char *)((char *)&mdns_y_fiir_fus_wei8_array_now)) = (uint32_t)&mdns_y_fiir_fus_wei8_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_sad_ave_thres_array_now)) = (uint32_t)&mdns_c_sad_ave_thres_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_sad_ass_thres_array_now)) = (uint32_t)&mdns_c_sad_ass_thres_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_ref_wei_b_max_array_now)) = (uint32_t)&mdns_c_ref_wei_b_max_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_ref_wei_b_min_array_now)) = (uint32_t)&mdns_c_ref_wei_b_min_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_median_cur_ss_wei_array_now)) = (uint32_t)&mdns_c_median_cur_ss_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_median_cur_se_wei_array_now)) = (uint32_t)&mdns_c_median_cur_se_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_median_cur_ms_wei_array_now)) = (uint32_t)&mdns_c_median_cur_ms_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_median_cur_me_wei_array_now)) = (uint32_t)&mdns_c_median_cur_me_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_median_ref_ss_wei_array_now)) = (uint32_t)&mdns_c_median_ref_ss_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_median_ref_se_wei_array_now)) = (uint32_t)&mdns_c_median_ref_se_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_median_ref_ms_wei_array_now)) = (uint32_t)&mdns_c_median_ref_ms_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_median_ref_me_wei_array_now)) = (uint32_t)&mdns_c_median_ref_me_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_piir_cur_fs_wei_array_now)) = (uint32_t)&mdns_c_piir_cur_fs_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_piir_ref_fs_wei_array_now)) = (uint32_t)&mdns_c_piir_ref_fs_wei_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_cur_fus_wei_144_array_now)) = (uint32_t)&mdns_c_fspa_cur_fus_wei_144_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_cur_fus_wei_160_array_now)) = (uint32_t)&mdns_c_fspa_cur_fus_wei_160_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_cur_fus_wei_176_array_now)) = (uint32_t)&mdns_c_fspa_cur_fus_wei_176_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_cur_fus_wei_192_array_now)) = (uint32_t)&mdns_c_fspa_cur_fus_wei_192_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_cur_fus_wei_208_array_now)) = (uint32_t)&mdns_c_fspa_cur_fus_wei_208_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_cur_fus_wei_224_array_now)) = (uint32_t)&mdns_c_fspa_cur_fus_wei_224_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_cur_fus_wei_240_array_now)) = (uint32_t)&mdns_c_fspa_cur_fus_wei_240_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_ref_fus_wei_144_array_now)) = (uint32_t)&mdns_c_fspa_ref_fus_wei_144_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_ref_fus_wei_160_array_now)) = (uint32_t)&mdns_c_fspa_ref_fus_wei_160_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_ref_fus_wei_176_array_now)) = (uint32_t)&mdns_c_fspa_ref_fus_wei_176_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_ref_fus_wei_192_array_now)) = (uint32_t)&mdns_c_fspa_ref_fus_wei_192_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_ref_fus_wei_208_array_now)) = (uint32_t)&mdns_c_fspa_ref_fus_wei_208_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_ref_fus_wei_224_array_now)) = (uint32_t)&mdns_c_fspa_ref_fus_wei_224_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fspa_ref_fus_wei_240_array_now)) = (uint32_t)&mdns_c_fspa_ref_fus_wei_240_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fiir_fus_wei0_array_now)) = (uint32_t)&mdns_c_fiir_fus_wei0_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fiir_fus_wei1_array_now)) = (uint32_t)&mdns_c_fiir_fus_wei1_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fiir_fus_wei2_array_now)) = (uint32_t)&mdns_c_fiir_fus_wei2_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fiir_fus_wei3_array_now)) = (uint32_t)&mdns_c_fiir_fus_wei3_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fiir_fus_wei4_array_now)) = (uint32_t)&mdns_c_fiir_fus_wei4_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fiir_fus_wei5_array_now)) = (uint32_t)&mdns_c_fiir_fus_wei5_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fiir_fus_wei6_array_now)) = (uint32_t)&mdns_c_fiir_fus_wei6_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fiir_fus_wei7_array_now)) = (uint32_t)&mdns_c_fiir_fus_wei7_array;
-    *(uint32_t *)((char *)((char *)&mdns_c_fiir_fus_wei8_array_now)) = (uint32_t)&mdns_c_fiir_fus_wei8_array;
+    MDNS_SELECT_TABLE(mdns_y_sad_ave_thres_array);
+    MDNS_SELECT_TABLE(mdns_y_sad_ass_thres_array);
+    MDNS_SELECT_TABLE(mdns_y_sta_ave_thres_array);
+    MDNS_SELECT_TABLE(mdns_y_sta_ass_thres_array);
+    MDNS_SELECT_TABLE(mdns_y_sta_motion_thres_array);
+    MDNS_SELECT_TABLE(mdns_y_ref_wei_b_max_array);
+    MDNS_SELECT_TABLE(mdns_y_ref_wei_b_min_array);
+    MDNS_SELECT_TABLE(mdns_y_pspa_cur_median_win_opt_array);
+    MDNS_SELECT_TABLE(mdns_y_pspa_cur_bi_thres_array);
+    MDNS_SELECT_TABLE(mdns_y_pspa_cur_bi_wei0_array);
+    MDNS_SELECT_TABLE(mdns_y_pspa_ref_median_win_opt_array);
+    MDNS_SELECT_TABLE(mdns_y_pspa_ref_bi_thres_array);
+    MDNS_SELECT_TABLE(mdns_y_pspa_ref_bi_wei0_array);
+    MDNS_SELECT_TABLE(mdns_y_piir_cur_fs_wei_array);
+    MDNS_SELECT_TABLE(mdns_y_piir_ref_fs_wei_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_cur_fus_wei_144_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_cur_fus_wei_160_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_cur_fus_wei_176_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_cur_fus_wei_192_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_cur_fus_wei_208_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_cur_fus_wei_224_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_cur_fus_wei_240_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_ref_fus_wei_144_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_ref_fus_wei_160_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_ref_fus_wei_176_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_ref_fus_wei_192_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_ref_fus_wei_208_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_ref_fus_wei_224_array);
+    MDNS_SELECT_TABLE(mdns_y_fspa_ref_fus_wei_240_array);
+    MDNS_SELECT_TABLE(mdns_y_fiir_fus_wei0_array);
+    MDNS_SELECT_TABLE(mdns_y_fiir_fus_wei1_array);
+    MDNS_SELECT_TABLE(mdns_y_fiir_fus_wei2_array);
+    MDNS_SELECT_TABLE(mdns_y_fiir_fus_wei3_array);
+    MDNS_SELECT_TABLE(mdns_y_fiir_fus_wei4_array);
+    MDNS_SELECT_TABLE(mdns_y_fiir_fus_wei5_array);
+    MDNS_SELECT_TABLE(mdns_y_fiir_fus_wei6_array);
+    MDNS_SELECT_TABLE(mdns_y_fiir_fus_wei7_array);
+    MDNS_SELECT_TABLE(mdns_y_fiir_fus_wei8_array);
+    MDNS_SELECT_TABLE(mdns_c_sad_ave_thres_array);
+    MDNS_SELECT_TABLE(mdns_c_sad_ass_thres_array);
+    MDNS_SELECT_TABLE(mdns_c_ref_wei_b_max_array);
+    MDNS_SELECT_TABLE(mdns_c_ref_wei_b_min_array);
+    MDNS_SELECT_TABLE(mdns_c_median_cur_ss_wei_array);
+    MDNS_SELECT_TABLE(mdns_c_median_cur_se_wei_array);
+    MDNS_SELECT_TABLE(mdns_c_median_cur_ms_wei_array);
+    MDNS_SELECT_TABLE(mdns_c_median_cur_me_wei_array);
+    MDNS_SELECT_TABLE(mdns_c_median_ref_ss_wei_array);
+    MDNS_SELECT_TABLE(mdns_c_median_ref_se_wei_array);
+    MDNS_SELECT_TABLE(mdns_c_median_ref_ms_wei_array);
+    MDNS_SELECT_TABLE(mdns_c_median_ref_me_wei_array);
+    MDNS_SELECT_TABLE(mdns_c_piir_cur_fs_wei_array);
+    MDNS_SELECT_TABLE(mdns_c_piir_ref_fs_wei_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_cur_fus_wei_144_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_cur_fus_wei_160_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_cur_fus_wei_176_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_cur_fus_wei_192_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_cur_fus_wei_208_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_cur_fus_wei_224_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_cur_fus_wei_240_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_ref_fus_wei_144_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_ref_fus_wei_160_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_ref_fus_wei_176_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_ref_fus_wei_192_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_ref_fus_wei_208_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_ref_fus_wei_224_array);
+    MDNS_SELECT_TABLE(mdns_c_fspa_ref_fus_wei_240_array);
+    MDNS_SELECT_TABLE(mdns_c_fiir_fus_wei0_array);
+    MDNS_SELECT_TABLE(mdns_c_fiir_fus_wei1_array);
+    MDNS_SELECT_TABLE(mdns_c_fiir_fus_wei2_array);
+    MDNS_SELECT_TABLE(mdns_c_fiir_fus_wei3_array);
+    MDNS_SELECT_TABLE(mdns_c_fiir_fus_wei4_array);
+    MDNS_SELECT_TABLE(mdns_c_fiir_fus_wei5_array);
+    MDNS_SELECT_TABLE(mdns_c_fiir_fus_wei6_array);
+    MDNS_SELECT_TABLE(mdns_c_fiir_fus_wei7_array);
+    MDNS_SELECT_TABLE(mdns_c_fiir_fus_wei8_array);
     regtrace_t23_source_mdns_gain_old = 0xffffffffU;
     /*
      * The OEM stores arg1/arg2 into its static vin_width/vin_height
@@ -80841,6 +80316,7 @@ int32_t tiziano_mdns_init(uint32_t arg1, uint32_t arg2)
                      regtrace_t23_source_mdns_internal_enable ? 0 : 1);
     return 0;
 }
+#undef MDNS_SELECT_TABLE
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064a10 origin=fragment_seed original=tisp_api_mdns_y_filter_get */
 int32_t tisp_api_mdns_y_filter_get(int32_t unused_pipe, uint32_t *enabled_out)
