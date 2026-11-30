@@ -8979,7 +8979,7 @@ void private_do_gettimeofday(struct timeval *tv);
 static void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
 int64_t private_get_driver_interface(uintptr_t a0);
 static int32_t tx_isp_release_device(void);
-int32_t * pop_buffer_fifo(int32_t *arg1);
+struct list_head *pop_buffer_fifo(struct list_head *fifo_head);
 static int32_t tx_isp_vic_start(void* arg1);
 int ispvic_frame_channel_qbuf(void *arg1, int arg2, int **arg3);
 int32_t ispvic_frame_channel_clearbuf(void *arg1);
@@ -20129,7 +20129,8 @@ int32_t tiziano_gamma_params_refresh(void);
 static int tisp_gamma_wdr_en(int enable);
 int32_t tiziano_gamma_dn_params_refresh(void);
 int32_t tiziano_gamma_init(void);
-int32_t tisp_gamma_param_array_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
+int32_t tisp_gamma_param_array_get(int32_t param_id, int32_t *out_buf,
+                                   int32_t *size_buf);
 static int32_t tisp_gamma_param_array_set(int32_t arg1, const void *arg2);
 static int32_t tisp_api_gamma_param_set(const void *src);
 static int32_t tisp_api_gamma_param_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
@@ -20188,7 +20189,7 @@ int32_t tisp_g_wb_mode(void *arg1);
 static int32_t tisp_awb_set_frz(uint32_t a0, uint32_t a1);
 static int32_t tisp_awb_get_frz(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_wb_mode(uint32_t a0, uint32_t a1, uint32_t a2);
-static uint32_t tisp_awb_get_ct(uint32_t a0, uintptr_t a1);
+static uint32_t tisp_awb_get_ct(uint32_t unused0, uintptr_t out_buf);
 static int64_t tisp_awb_set_ct(uint32_t unused0, uintptr_t in_ct);
 static int tisp_api_awb_zone_weight_set(const void *src);
 static int32_t tisp_api_awb_zone_weight_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
@@ -20196,12 +20197,17 @@ int32_t tiziano_s_awb_start(int32_t arg1, int32_t arg2, int32_t arg3);
 int32_t tiziano_g_awb_start(int32_t unused0, int32_t *mf_gains);
 static int32_t tiziano_s_wb_algo(int32_t arg1, int32_t arg2);
 static int32_t tisp_awb_get_zone(uint32_t unused0, uintptr_t out_buf);
-int32_t tisp_awb_set_cluster_awb_params(int32_t arg1,
-                                        uint32_t arg2, uint32_t arg3,
-                                        uint32_t arg4, uint32_t arg5,
-                                        uint32_t arg6, uint32_t arg7,
-                                        uint32_t arg8, uint32_t arg9,
-                                        uint32_t arg10, uint32_t arg11);
+int32_t tisp_awb_set_cluster_awb_params(int32_t unused_dev,
+                                        uint32_t cluster_en,
+                                        uint32_t tolerance_en,
+                                        uint32_t tolerance_th,
+                                        uint32_t awb_cluster0,
+                                        uint32_t awb_cluster1,
+                                        uint32_t awb_cluster2,
+                                        uint32_t awb_cluster3,
+                                        uint32_t awb_cluster4,
+                                        uint32_t awb_cluster5,
+                                        uint32_t awb_cluster6);
 int32_t tisp_awb_get_cluster_awb_params(uint32_t a0, uintptr_t a1);
 int32_t tisp_awb_set_ct_trend(int32_t unused0, uint32_t trend0, uint32_t trend1,
                               uint32_t trend2, uint32_t trend3,
@@ -20308,7 +20314,7 @@ int32_t tisp_s_dpc_str_internal(uint32_t a0);
 int32_t tiziano_dpc_params_refresh(void);
 int32_t tiziano_dpc_dn_params_refresh(void);
 int tiziano_dpc_init(void);
-static uint32_t tisp_g_dpc_str_internal(uint32_t a0, uintptr_t a1);
+static uint32_t tisp_g_dpc_str_internal(uint32_t unused0, uintptr_t value_ptr);
 int32_t tisp_ydns_param_cfg(void);
 int32_t tisp_ydns_intp(uint32_t a0);
 static int32_t tisp_ydns_all_reg_refresh(int32_t arg1);
@@ -20350,7 +20356,7 @@ int32_t tiziano_adr_params_refresh(void);
 int32_t tiziano_adr_dn_params_refresh(void);
 int32_t tisp_adr_wdr_en(uint32_t arg1);
 int32_t tiziano_adr_init(uint32_t a0, uint32_t a1, uint32_t a2);
-int32_t * tisp_defog_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
+int32_t * tisp_defog_ev_update(uint32_t ev, uint32_t aux_ev, uint32_t spare2, uint32_t spare3);
 static int32_t* tiziano_defog_get_data(uintptr_t a0);
 int32_t tiziano_defog_set_reg_params(void);
 int32_t tiziano_defog_interrupt_static(void);
@@ -20559,7 +20565,7 @@ static int32_t tiziano_af_init(uint32_t a0, uint32_t a1);
 static int tisp_af_get_metric(uint32_t *out_metric);
 static int32_t tisp_af_get_attr(uint32_t a0, uintptr_t a1);
 static int32_t tisp_af_set_attr_refresh(void);
-static int32_t tisp_af_set_attr(uint32_t a0, uint32_t a1);
+static int32_t tisp_af_set_attr(uint32_t unused, uint32_t attr_word0);
 int32_t tiziano_af_dn_params_refresh(void);
 static int tisp_af_param_array_get(int param_id, void *out_buf, int *size_buf);
 static int32_t tisp_af_param_array_set(uint32_t arg1, uint32_t arg2);
@@ -20606,7 +20612,7 @@ int32_t tisp_mdns_bypass(int32_t arg1);
 static int32_t tisp_mdns_get_malloc_cfg(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_mdns_set_malloc_cfg(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t tisp_mdns_malloc_reflash(void);
-static int32_t tisp_mdns_refresh(uint32_t a0);
+static int32_t tisp_mdns_refresh(uint32_t gain);
 static int32_t tisp_mdns_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 static int32_t tisp_mdns_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_s_mdns_ratio(uint32_t a0);
@@ -20726,7 +20732,7 @@ static int32_t isp_tlib_api_s_awb_zone_weight(uint32_t a0, uint32_t a1);
 static int32_t isp_tlib_api_g_awb_zone_weight(uint32_t a0, uint32_t a1);
 static int32_t tisp_deinit_free(void);
 int32_t tisp_s_ae_it_max(void);
-static int32_t tisp_g_ae_it_max(uint32_t a0, uintptr_t a1);
+static int32_t tisp_g_ae_it_max(uint32_t unused0, uintptr_t it_max_out);
 static int tisp_s_adr_enable(int arg1, int arg2);
 static int tisp_s_defog_enable(int arg1, int arg2);
 static int32_t tisp_set_ae_freeze(uint32_t a0, uint32_t a1);
@@ -22606,19 +22612,29 @@ static int32_t tx_isp_release_device(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000250 origin=model_output original=pop_buffer_fifo */
-int32_t *pop_buffer_fifo(int32_t *arg1) {
-    int32_t *result = *arg1;
+struct list_head *pop_buffer_fifo(struct list_head *fifo_head)
+{
+    struct list_head *buffer;
+    struct list_head *prev;
+    struct list_head *next;
 
-    if (arg1 == result)
-        return 0;
+    buffer = fifo_head->next;
+    if (buffer == fifo_head)
+        return NULL;
 
-    void **v1 = result[1];
-    void *a0 = *result;
-    *(int32_t *)(a0 + 4) = (int32_t)v1;
-    *(int32_t *)v1 = (int32_t)a0;
-    *arg1 = 0x100100;
-    ((void **)result)[1] = 0x200200;
-    return result;
+    prev = buffer->prev;
+    next = buffer->next;
+    next->prev = prev;
+    prev->next = next;
+
+    /*
+     * The stock helper poisons the fifo head's next link and the popped
+     * node's prev link (LIST_POISON1/2), not the node's own next link.
+     * Keep those exact store targets.
+     */
+    fifo_head->next = LIST_POISON1;
+    buffer->prev = LIST_POISON2;
+    return buffer;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000290 origin=model_output original=tx_isp_vic_start */
@@ -37789,18 +37805,28 @@ static int sensor_end_changes(void) {
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000100a4 origin=fragment_seed original=sensor_get_id */
+/* T23 sensor bridge state: `g_ispcore` holds the runtime pointer, the
+ * runtime's +0x120 field points at this state, and chip_id is its low
+ * half-word at +0x04 (same layout as the T21 sibling). */
+struct t23_sensor_bridge_state {
+    uint8_t reserved_000[0x04];
+    uint16_t chip_id;       /* sensor chip ID reported to the video core */
+};
+
+struct t23_sensor_bridge_runtime {
+    uint8_t reserved_000[0x120];
+    struct t23_sensor_bridge_state *sensor;
+};
+
 static uint32_t sensor_get_id(void)
 {
-    uintptr_t *v0 = 0;
+    struct t23_sensor_bridge_runtime *core = *(void **)&g_ispcore;
+    struct t23_sensor_bridge_state *sensor = core->sensor;
 
-    v0 = (uintptr_t *)&ivdc_threshold_line;
+    BUILD_BUG_ON(offsetof(struct t23_sensor_bridge_runtime, sensor) != 0x120);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_bridge_state, chip_id) != 0x04);
 
-    v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v0 = *(uint32_t *)((char *)v0 + 288);
-
-    v0 = *(uint16_t *)((char *)v0 + 4);
-
-    return (uint32_t)v0;
+    return sensor->chip_id;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000100b8 origin=model_output original=sensor_set_wdr_mode */
@@ -43731,18 +43757,22 @@ int32_t tiziano_gamma_init(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001bbac origin=model_output original=tisp_gamma_param_array_get */
-int32_t tisp_gamma_param_array_get(int32_t arg1, int32_t *arg2, int32_t *arg3)
+int32_t tisp_gamma_param_array_get(int32_t param_id, int32_t *out_buf,
+                                   int32_t *size_buf)
 {
-    unsigned char *out = (unsigned char *)arg2;
+    unsigned char *out = (unsigned char *)out_buf;
 
-    (void)arg1;
-    if (!out || !arg3)
+    /* The T23 ABI returns both 129-entry gamma tables back to back and
+     * always reports their combined size; the caller-supplied ID is not
+     * decoded by this build. */
+    (void)param_id;
+    if (!out_buf || !size_buf)
         return -EINVAL;
 
     memcpy(out, tiziano_gamma_lut, sizeof(tiziano_gamma_lut));
     memcpy(out + sizeof(tiziano_gamma_lut), tiziano_gamma_lut_wdr,
            sizeof(tiziano_gamma_lut_wdr));
-    *arg3 = sizeof(tiziano_gamma_lut) + sizeof(tiziano_gamma_lut_wdr);
+    *size_buf = sizeof(tiziano_gamma_lut) + sizeof(tiziano_gamma_lut_wdr);
     return 0;
 }
 
@@ -48338,16 +48368,23 @@ int32_t tiziano_awb_set_lum_th_freq(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020008 origin=fragment_seed original=awb_interrupt_static */
+/* The 0x74-byte tispinfo block; word 0x3c is the word offset of the AWB
+ * statistics inside the bank selected by register 0xb050. */
+struct t23_tisp_awb_stats_view {
+	uint32_t reserved[15];
+	uint32_t stat_word_offset;	/* +0x3c */
+};
+
 int32_t awb_interrupt_static(void)
 {
-	uintptr_t *s0;
-	uint32_t *s1;
+	struct t23_tisp_awb_stats_view *tisp_info = (void *)tispinfo;
+	uint32_t *awb_bank = (uint32_t *)(uintptr_t)(system_reg_read(0xb050) << 12);
 	struct tisp_event_record event = { .event_id = 9 };
 
-	s0 = tispinfo;
-	s1 = system_reg_read(0xb050) << 12;
-	private_dma_cache_sync(0, s1 + *(uint32_t *)((char *)s0 + 60), ((char *)&tparams), 0);
-	JZ_Isp_Get_Awb_Statistics((void *)(s1 + *(uint32_t *)((char *)s0 + 60)), 0xf001f001);
+	private_dma_cache_sync(0, awb_bank + tisp_info->stat_word_offset,
+			       (size_t)(uintptr_t)&tparams, 0);
+	JZ_Isp_Get_Awb_Statistics((void *)(awb_bank + tisp_info->stat_word_offset),
+				  0xf001f001);
 	tiziano_awb_set_lum_th_freq();
 	tisp_event_push(0, &event);
 	return 1;
@@ -48535,17 +48572,17 @@ int32_t tisp_s_wb_mode(uint32_t a0, uint32_t a1, uint32_t a2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002075c origin=fragment_seed original=tisp_awb_get_ct */
-static uint32_t tisp_awb_get_ct(uint32_t a0, uintptr_t a1)
+/*
+ * Read the 32-bit AWB colour temperature from its byte-typed storage and
+ * hand it back through the caller's output word.  `unused0` is the context
+ * word the stock GetAWBCt handler ignores.
+ */
+static uint32_t tisp_awb_get_ct(uint32_t unused0, uintptr_t out_buf)
 {
-    uintptr_t *v0 = 0;
+    uint32_t ct = *(const uint32_t *)(const void *)_awb_ct;
 
-    v0 = (uintptr_t *)&_awb_ct;
-
-    v0 = *(uint32_t *)((char *)((char *)&_awb_ct));
-
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    return (uint32_t)v0;
+    *(uint32_t *)(void *)out_buf = ct;
+    return ct;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002076c origin=fragment_seed original=tisp_awb_set_ct */
@@ -48670,22 +48707,29 @@ static int32_t tisp_awb_get_zone(uint32_t unused0, uintptr_t out_buf)
  * a1, a2, a3 and the stack words).  Not reached by the open driver (the
  * controls go through t23x_awb_control); kept stock-exact.
  */
-int32_t tisp_awb_set_cluster_awb_params(int32_t arg1,
-                                        uint32_t arg2, uint32_t arg3,
-                                        uint32_t arg4, uint32_t arg5,
-                                        uint32_t arg6, uint32_t arg7,
-                                        uint32_t arg8, uint32_t arg9,
-                                        uint32_t arg10, uint32_t arg11)
+int32_t tisp_awb_set_cluster_awb_params(int32_t unused_dev,
+                                        uint32_t cluster_en,
+                                        uint32_t tolerance_en,
+                                        uint32_t tolerance_th,
+                                        uint32_t awb_cluster0,
+                                        uint32_t awb_cluster1,
+                                        uint32_t awb_cluster2,
+                                        uint32_t awb_cluster3,
+                                        uint32_t awb_cluster4,
+                                        uint32_t awb_cluster5,
+                                        uint32_t awb_cluster6)
 {
     uint32_t user[T23X_AWB_CLUSTER_WORDS] = {
-        arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11,
+        cluster_en, tolerance_en, tolerance_th,
+        awb_cluster0, awb_cluster1, awb_cluster2, awb_cluster3,
+        awb_cluster4, awb_cluster5, awb_cluster6,
     };
 
-    (void)arg1;
+    (void)unused_dev;
     mutex_lock(&t23x_awb_api_mutex);
-    t23x_awb_cluster_set((uint32_t *)(void *)_awb_cluster,
-                         (uint32_t *)(void *)awb_cluster_api_status,
-                         (uint32_t *)(void *)awb_cluster_api_para, user);
+    t23x_awb_cluster_set((uint32_t *)_awb_cluster,
+                         (uint32_t *)awb_cluster_api_status,
+                         (uint32_t *)awb_cluster_api_para, user);
     mutex_unlock(&t23x_awb_api_mutex);
     return 0;
 }
@@ -54453,17 +54497,18 @@ int tiziano_dpc_init(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000299bc origin=fragment_seed original=tisp_g_dpc_str_internal */
-static uint32_t tisp_g_dpc_str_internal(uint32_t a0, uintptr_t a1)
+/*
+ * Return the stored DPC strength ratio and copy it to the caller's word.
+ * The lift addressed the stock ratio through `sclk_name - 16124`; the bss
+ * audit maps that stock .data word to regtrace_t23_dpc_ratio.
+ * `unused0` is the ignored context word of the lifted two-argument ABI.
+ */
+static uint32_t tisp_g_dpc_str_internal(uint32_t unused0, uintptr_t value_ptr)
 {
-    uintptr_t *v0 = 0;
+    uint32_t ratio = regtrace_t23_dpc_ratio;
 
-    v0 = (uintptr_t *)&sclk_name;
-
-    v0 = *(uint32_t *)((char *)&sclk_name + -16124);
-
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    return (uint32_t)v0;
+    *(uint32_t *)(void *)value_ptr = ratio;
+    return ratio;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000299d0 origin=model_output original=tisp_ydns_param_cfg */
@@ -58661,19 +58706,12 @@ int32_t tiziano_adr_init(uint32_t arg0, uint32_t width, uint32_t height)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000035420 origin=fragment_seed original=tisp_defog_ev_update */
-int32_t *tisp_defog_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t *tisp_defog_ev_update(uint32_t ev, uint32_t aux_ev, uint32_t spare2, uint32_t spare3)
 {
     if (regtrace_t23_source_adr_oem)
-        return (int32_t *)(uintptr_t)(uint32_t)T23_ADRLIFT_CALL(LD_tisp_defog_ev_update, a0, a1, a2, a3);
-    uint32_t *result;
+        return (int32_t *)(uintptr_t)(uint32_t)T23_ADRLIFT_CALL(LD_tisp_defog_ev_update, ev, aux_ev, spare2, spare3);
 
-    (void)a2;
-    (void)a3;
-    a1 = a1 << 0x16;
-    a0 = a0 >> 0xa;
-    result = a1 | a0;
-    defog_ev_now = result;
-
+    defog_ev_now = (aux_ev << 22) | (ev >> 10);
     return (int32_t *)&defog_ev_now;
 }
 
@@ -61340,16 +61378,21 @@ static int32_t tisp_sdns_h_mv_wei_opt_cfg(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003baf4 origin=fragment_seed original=tisp_sdns_mv_seg_number_num_thres_cfg */
+/*
+ * Program the SDNS motion-segmentation count (0x8810) and the 5x5/7x7/9x9/
+ * 11x11 motion-segment thresholds (0x8814).  The option bytes are read as
+ * words through the generated SDNS word view, as in the .inc writer.
+ */
 static int32_t tisp_sdns_mv_seg_number_num_thres_cfg(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(34832, ((*(uint32_t *)((char *)((char *)&sdns_aa_mv_det_opt + 0x10))) << 8) | (*(uint32_t *)((char *)((char *)&sdns_aa_mv_det_opt + 0xc))));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(34836, ((*(uint32_t *)((char *)(uintptr_t)&sdns_mv_num_thr_7x7_intp)) << 8) | ((*(uint32_t *)((char *)(uintptr_t)&sdns_mv_num_thr_9x9_intp)) << 16) | (*(uint32_t *)((char *)(uintptr_t)&sdns_mv_num_thr_5x5_intp)) | ((*(uint32_t *)((char *)(uintptr_t)&sdns_mv_num_thr_11x11_intp)) << 24));
-
-    v0 = 0;
-
+    system_reg_write(0x8810U,
+                     REGTRACE_T23_SDNS_WORD(sdns_aa_mv_det_opt, 3) |
+                     (REGTRACE_T23_SDNS_WORD(sdns_aa_mv_det_opt, 4) << 8));
+    system_reg_write(0x8814U,
+                     sdns_mv_num_thr_5x5_intp |
+                     (sdns_mv_num_thr_7x7_intp << 8) |
+                     (sdns_mv_num_thr_9x9_intp << 16) |
+                     (sdns_mv_num_thr_11x11_intp << 24));
     return 0;
 }
 
@@ -61862,14 +61905,8 @@ static int32_t tisp_sdns_sp_ud_v2_v1_coef_w_wei_opt_cfg(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003cb94 origin=fragment_seed original=tisp_sdns_sp_ud_w_stren_cfg */
 static int32_t tisp_sdns_sp_ud_w_stren_cfg(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(35492, ((*(uint32_t *)((char *)(uintptr_t)&sdns_sp_ud_w_sp_stren_1_intp)) << 16) | (*(uint32_t *)((char *)(uintptr_t)&sdns_sp_ud_w_sp_stren_0_intp)));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(35496, ((*(uint32_t *)((char *)(uintptr_t)&sdns_sp_ud_w_sp_stren_3_intp)) << 16) | (*(uint32_t *)((char *)(uintptr_t)&sdns_sp_ud_w_sp_stren_2_intp)));
-
-    v0 = 0;
-
+    system_reg_write(0x8aa4, sdns_sp_ud_w_sp_stren_0_intp | (sdns_sp_ud_w_sp_stren_1_intp << 16));
+    system_reg_write(0x8aa8, sdns_sp_ud_w_sp_stren_2_intp | (sdns_sp_ud_w_sp_stren_3_intp << 16));
     return 0;
 }
 
@@ -74066,17 +74103,17 @@ static int32_t tisp_af_set_attr_refresh(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004df8c origin=fragment_seed original=tisp_af_set_attr */
-static int32_t tisp_af_set_attr(uint32_t a0, uint32_t a1)
+static int32_t tisp_af_set_attr(uint32_t unused, uint32_t attr_word0)
 {
     /*
-     * OEM: the 88-byte attribute arrives by value (a1.. and the stack);
-     * the recovered code copied it over ivdc_threshold_line. Take the
-     * first word, as the recovered prototype carries only that one.
+     * OEM: the 88-byte attribute arrives by value (attr_word0 followed by
+     * the stack); the recovered code copied it over ivdc_threshold_line.
+     * Take the first word, as the recovered prototype carries only that one.
      */
-    (void)a0;
+    (void)unused;
     af_first = 0;
     memset(af_attr, 0, 88);
-    memcpy(af_attr, &a1, sizeof(a1));
+    memcpy(af_attr, &attr_word0, sizeof(attr_word0));
     tisp_af_set_attr_refresh();
     regtrace_t23_af_set_trig = 1;
     return 0;
@@ -77110,20 +77147,10 @@ int32_t tisp_mdns_malloc_reflash(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005b4c0 origin=fragment_seed original=tisp_mdns_refresh */
-static int32_t tisp_mdns_refresh(uint32_t a0)
+static int32_t tisp_mdns_refresh(uint32_t gain)
 {
-	uint32_t *a1;
-	uintptr_t ra;
-	uintptr_t *v0;
-
-	v0 = (uintptr_t *)tisp_mdns_par_refresh;
-	ra = (uintptr_t)(__builtin_return_address(0));
-	*(uint32_t *)((char *)&ra + 20) = ra;
-	a1 = 256;
-	((void (*)(uintptr_t, uintptr_t))v0)(a0, a1);
-	ra = *(uint32_t *)((char *)&ra + 20);
-	v0 = 0;
-	return 0;
+    tisp_mdns_par_refresh(gain, 0x100);
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005b4f8 origin=fragment_seed original=tisp_mdns_param_array_get */
@@ -83306,17 +83333,19 @@ tisp_s_ae_it_max0x64:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006723c origin=fragment_seed original=tisp_g_ae_it_max */
-static int32_t tisp_g_ae_it_max(uint32_t a0, uintptr_t a1)
+/* Byte-typed AE control block (`tisp_ae_ctrls`); word 7 at +0x1c is the
+ * integration-time limit reported to libimp. */
+struct t23_ae_ctrl_view {
+    uint32_t word[7];
+    uint32_t it_max;        /* +0x1c */
+};
+
+static int32_t tisp_g_ae_it_max(uint32_t unused0, uintptr_t it_max_out)
 {
-    uintptr_t *v0 = 0;
+    const struct t23_ae_ctrl_view *ctrls = (const void *)tisp_ae_ctrls;
 
-    v0 = (uintptr_t *)&tisp_ae_ctrls;
-
-    v0 = *(uint32_t *)((char *)((char *)&tisp_ae_ctrls + 0x1c));
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
-
+    (void)unused0;
+    *(uint32_t *)it_max_out = ctrls->it_max;
     return 0;
 }
 
