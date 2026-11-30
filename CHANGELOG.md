@@ -4,6 +4,9 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-11-30: T33 proc diagnostics for the stream-on list wait and the online-LDC reset (openimp #927, #926)
+
+- `/proc/jz/isp/isp-m0` on T33 now prints `t33 rcfg: stream-on list runs N timeouts N failed N` and `ldc online T33: mode N init N` (diagnostics only, no behaviour change). Device proof T33L (ko = origin/next + these lines, runtime swap): 20/20 stream-ons 15/15 frames, `timeouts 0`, 0 "did not finish"; an online-LDC client (`mode 1` while alive) killed with kill -9 leaves `mode 0 init 0`, the next client streams 90/90 with `init 0`; 0 oops.
 ## 2026-11-30: T33 cv2005 again table fix in the T33L image (openimp #925)
 
 - The T33L user overlay now ships the vendor `sensor_cv2005_t33.ko` patched by `tools/patch_cv2005_again.py` (md5 6351e2d9 -> 49bde23e; codes 0x0d-0x0f in SDK 2.1.0 order). Device proof (manual again sweep through SetAeExprInfo, AE trace): requests 1080/1084/1088 (x1024) give sensor codes 0x0d/0x0e/0x0f with the patched ko and 0x0f/0x0d/0x0e with the vendor ko; 72/72 frames, 0 oops. Beyond vendor, user OK 2026-11-30 (docs/BEYOND_VENDOR.md).

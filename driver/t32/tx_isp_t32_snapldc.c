@@ -1049,6 +1049,8 @@ void t32_snapldc_show(struct seq_file *m)
 	seq_printf(m, "ldc online: %u probes, %u attributes\n", ldc_probes, ldc_inits);
 #ifndef TX_ISP_T33
 	t32_ldc_online_show(m);
+#else
+	seq_printf(m, "ldc online T33: mode %d init %d\n", ldc_online_mode, ldc_init_on);	/* #926 proof */
 #endif
 	for (i = 0; i < T32_LDC_VIS; i++)
 		if (ldc_on[i].valid)

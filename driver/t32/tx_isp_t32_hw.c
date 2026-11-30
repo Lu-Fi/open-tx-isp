@@ -2954,6 +2954,8 @@ void t32_flip_show(struct seq_file *m)
 
 void t33_stats_show(struct seq_file *m)
 {
+	seq_printf(m, "t33 rcfg: stream-on list runs %u timeouts %u failed %d\n", t33_rcfg_runs, t33_rcfg_timeouts,
+		   t33_rcfg_failed);	/* #927 proof */
 	seq_printf(m, "t33 flip: requests %u applied %u mode %u ret %d pending %u vic holds %u releases %u left %d"
 		   " deferred %u stop releases %u\n",
 		   t33_flip_st.requests, t33_flip_st.applied, t33_flip_st.mode, t33_flip_st.ret, t33_flip_pend,
