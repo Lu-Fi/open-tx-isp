@@ -7515,6 +7515,7 @@ static u32 t40_wdr_out_mode[2];  /* SetWdrOutputMode shadow (linear sensor: flag
  * ~700 bytes of new statics in .bss delivered no frames at all).  State added after the lift lives in its own
  * section, outside .bss/.data. */
 #define T40C2 __attribute__((section(".t40c2")))
+#define T40C3 __attribute__((section(".t40c3")))   /* openimp #1103: new objects after .t40c2 (keeps its layout) */
 /* #189 layout: the VIC interrupt counter block.  OEM vic_err (.bss, 0x12c bytes = 75 words) is three instances of 25 counters, one per
  * VIC interrupt register set: [0..22] = one counter per status bit 9..31 (bit 9 = the OEM "vic_err" word itself), [23] = "dma arb trans done
  * ovf", [24] = "dma chid ovf".  The lifted ISR bumped them at `&isp_memopt + 72 words + K` (x4 scaled), i.e. inside unrelated .bss objects
@@ -13479,6 +13480,19 @@ static struct file_operations t40_isp_vic_frd_fops T40C2 = {
  * (whichever of the two comes second), removed with the VIC remove or the core remove, whichever runs first. */
 static void t40_isp_proc_vic_create(void);
 static void t40_isp_proc_vic_remove(void);
+/* openimp #1103: /proc/jz/isp/isp-w00 (VIN), isp-w01 (CSI) and isp-fs like the OEM (tx_isp_create_graph_and_nodes:
+ * proc_create_data(subdev name, 0444, /proc/jz/isp, subdev proc fops, subdev) for every subdev with fops; OEM fops
+ * video_input_cmd_fops / isp_csi_fops / isp_framesource_fops = seq trio + the dump opens below).  The lifted objects keep
+ * their layout role (isp_csi_fops is a 16 KB .bss anchor array in the lift, the others empty); these copies live in
+ * the own section like t40_isp_vic_frd_fops. */
+noinline int t40_video_input_cmd_open(struct inode *inode, struct file *file);
+noinline int t40_dump_isp_csi_open(struct inode *inode, struct file *file);
+noinline int t40_dump_isp_framesource_open(struct inode *inode, struct file *file);
+static struct file_operations t40_isp_proc_fops[3] T40C3;   /* filled in t40_isp_proc_more_create (keeps the .bss order) */
+static void *t40_isp_proc_sd[3] T40C3;                  /* VIN, CSI, FS subdev (proc data) */
+static struct proc_dir_entry *t40_isp_proc_pe[3] T40C3;
+static void t40_isp_proc_more_create(void);
+static void t40_isp_proc_more_remove(void);
 static void *regtrace_sensor_subdev;
 static void *regtrace_sensor_ops;
 static struct i2c_client *regtrace_sensor_client;
@@ -14956,7 +14970,13 @@ static int regtrace_subdev_init_internal(uintptr_t pdev_addr, uintptr_t sd_addr,
     } else if (!strcmp(pdev->name, "isp-fs")) {
         regtrace_fs_subdev = sd;
         regtrace_sync_tx_isp_slots();
+        t40_isp_proc_sd[2] = sd;
+    } else if (!strcmp(pdev->name, "isp-w00")) {
+        t40_isp_proc_sd[0] = sd;
+    } else if (!strcmp(pdev->name, "isp-w01")) {
+        t40_isp_proc_sd[1] = sd;
     }
+    t40_isp_proc_more_create();   /* openimp #1103: once /proc/jz/isp exists (core) and the subdev is registered */
     regtrace_ensure_oem_links();
     return 0;
 
@@ -30957,6 +30977,7 @@ static void t40_isp_proc_vic_remove(void)
 }
 
 
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001960 origin=model_output original=vic_sensor_ops_sync_sensor_attr */
 #line 31255
 int32_t vic_sensor_ops_sync_sensor_attr(void *arg1, int32_t arg2)
@@ -46710,6 +46731,200 @@ isp_framesource_show0x468:
 
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
+
+/* openimp #1103: OEM isp_framesource_show (SDK .text 0xd35c; Eufy OEM 0x1e80c): seq private = the FS subdev, +0x10c the FS
+ * device, +0x114 the channel array (stride 900), +0x118 the channel count.  Per running channel (state +0x2e4 == 4): format,
+ * size, scaler, crop, the queued (+0x21c, node - 0x24 = buffer address) and done (+0x228, node - 0x2c) lists under the
+ * channel lock +0x2d0, output/lost counters, the ch0 pre-dequeue counters (pre_queue_attr +0x6c, byte +0x69, +0x70, +0x74)
+ * and the 64 buffer slots +0x118; at the end the sbuf_state row per channel.  Better than the OEM: list walks stop after
+ * 64 nodes or at a NULL link (a corrupt list cannot hang the reader). */
+/* openimp #1103: address of an existing lifted .bss object without a compiler-visible reference.  A plain C reference
+ * from these new functions changes the order in which gcc emits pre_queue_attr / t40_sbuf_state / video_input_cmd_buf
+ * (they move ~0x2400 bytes in .bss and every lifted access shifts, check-soc t40); the asm `la` keeps the lifted layout. */
+#define T40_BSS_ADDR(sym) ({ void *__a; __asm__("la %0, " #sym : "=r"(__a)); __a; })
+
+noinline int t40_isp_framesource_show(struct seq_file *m, void *v)
+{
+    uintptr_t sd = (uintptr_t)m->private, fs;
+    uint32_t (*sb)[3];
+    int i, k;
+
+    if (!sd || sd >= 0xfffff001U || !(fs = *(uintptr_t *)(sd + 0x10c)) || fs >= 0xfffff001U) {
+        isp_printf(2, "[%s %d] The parameter is invalid!\n", "isp_framesource_show", 0x62a);
+        return 0;
+    }
+    for (i = 0; i < *(int32_t *)(fs + 0x118); i++) {
+        uintptr_t ch = *(uintptr_t *)(fs + 0x114) + (uintptr_t)i * 900;
+        struct list_head *h, *n;
+        unsigned long flags;
+
+        seq_printf(m, "############## framesource %d ###############\n", i);
+        seq_printf(m, "chan status: %s\n", *(int32_t *)(ch + 0x2e4) == 4 ? "running" : "stop");
+        if (*(int32_t *)(ch + 0x2e4) != 4)
+            continue;
+        seq_printf(m, "output pixformat: %c%c%c%c\n", *(char *)(ch + 0x254), *(char *)(ch + 0x255),
+                   *(char *)(ch + 0x256), *(char *)(ch + 0x257));
+        seq_printf(m, "output resolution: %d * %d\n", *(int32_t *)(ch + 0x24c), *(int32_t *)(ch + 0x250));
+        seq_printf(m, "scaler : %s\n", *(uint8_t *)(ch + 0x290) ? "enable" : "disable");
+        if (*(uint8_t *)(ch + 0x290)) {
+            seq_printf(m, "scaler width: %d\n", *(int32_t *)(ch + 0x294));
+            seq_printf(m, "scaler height: %d\n", *(int32_t *)(ch + 0x298));
+        }
+        seq_printf(m, "crop : %s\n", *(uint8_t *)(ch + 0x27c) ? "enable" : "disable");
+        if (*(uint8_t *)(ch + 0x27c)) {
+            seq_printf(m, "crop top: %d\n", *(int32_t *)(ch + 0x280));
+            seq_printf(m, "crop left: %d\n", *(int32_t *)(ch + 0x284));
+            seq_printf(m, "crop width: %d\n", *(int32_t *)(ch + 0x288));
+            seq_printf(m, "crop height: %d\n", *(int32_t *)(ch + 0x28c));
+        }
+        seq_printf(m, "the state of buffers:\n");
+        spin_lock_irqsave((spinlock_t *)(ch + 0x2d0), flags);
+        seq_printf(m, "queue count: %d\n", *(int32_t *)(ch + 0x224));
+        h = (struct list_head *)(ch + 0x21c);
+        for (n = h->next, k = 0; n && n != h && k < 64; n = n->next, k++)
+            seq_printf(m, "queue addr: 0x%08lx\n", *(unsigned long *)((char *)n - 0x24));
+        seq_printf(m, "done count: %d\n", *(int32_t *)(ch + 0x234));
+        h = (struct list_head *)(ch + 0x228);
+        for (n = h->next, k = 0; n && n != h && k < 64; n = n->next, k++)
+            seq_printf(m, "done addr: 0x%08lx\n", *(unsigned long *)((char *)n - 0x2c));
+        spin_unlock_irqrestore((spinlock_t *)(ch + 0x2d0), flags);
+        seq_printf(m, "the output buffers is: %d\n", *(int32_t *)(ch + 0x2f8));
+        seq_printf(m, "the losted buffers is: %d\n", *(int32_t *)(ch + 0x2fc));
+        if (i == 0) {
+            uint8_t *pq = T40_BSS_ADDR(pre_queue_attr);
+
+            seq_printf(m, "ch0_pre_dequeue_drop is: %d\n", *(int32_t *)(pq + 0x6c));
+            seq_printf(m, "ch0_pre_dequeue_intc_ahead_cnt is: %d\n", pq[0x69]);
+            seq_printf(m, "pdq cnt: %d, pdq intc cnt:%d\n", *(int32_t *)(pq + 0x70),
+                       *(int32_t *)(pq + 0x74));
+        }
+        seq_printf(m, "---------------------------\n");
+        for (k = 0; k < 64; k++) {
+            uintptr_t vb = *(uintptr_t *)(ch + 0x118 + 4 * k);
+
+            if (vb)
+                seq_printf(m, "buf:%d, state:%d, buf_state:%d, buf_qcnt:%d, buf_dqcnt:%d\n", k,
+                           *(int32_t *)(vb + 0x48), *(uint8_t *)(vb + 0x4c), *(int32_t *)(vb + 0x50),
+                           *(int32_t *)(vb + 0x54));
+        }
+    }
+    sb = T40_BSS_ADDR(t40_sbuf_state);
+    for (i = 0; i < *(int32_t *)(fs + 0x118) && i < 7; i++)   /* OEM sbuf_state: 7 rows of {qbuf, listen, dqbuf} */
+        seq_printf(m, "chinx:%d, qbuf:%d, listen:%d, dqbuf:%d\n", i, sb[i][0], sb[i][1], sb[i][2]);
+    return 0;
+}
+
+/* OEM dump_isp_framesource_open (SDK .text 0xd314): single_open_size(file, isp_framesource_show, PDE_DATA(inode), 0x800) */
+noinline int t40_dump_isp_framesource_open(struct inode *inode, struct file *file)
+{
+    return single_open_size(file, t40_isp_framesource_show, PDE_DATA(inode), 0x800);
+}
+
+/* openimp #1103: OEM video_input_cmd_show (SDK 1.3.1 tx-isp-t40.ko .text 0x671c; Eufy OEM 0x17bcc): seq private = the VIN
+ * subdev, +0x110 the VIN device, state +0x138 < 4 -> "sensor doesn't work"; else per sensor id 0..2 the 128-byte command
+ * text (video_input_cmd_buf + id * 0x80, "null" when empty) with "%s\n". */
+noinline int t40_video_input_cmd_show(struct seq_file *m, void *v)
+{
+    uintptr_t sd = (uintptr_t)m->private, vin = 0;
+    int i;
+
+    if (sd && sd < 0xfffff001U)
+        vin = *(uintptr_t *)(sd + 0x110);
+    if (!vin || vin >= 0xfffff001U || *(int32_t *)(vin + 0x138) < 4) {   /* OEM: no NULL check (vin 0 would oops) */
+        seq_printf(m, "sensor doesn't work, please enable sensor\n");
+        return 0;
+    }
+    for (i = 0; i < 3; i++) {
+        char *s = (char *)T40_BSS_ADDR(video_input_cmd_buf) + i * 0x80;
+
+        seq_printf(m, "------------>> sensor id: %d <<------------\n", i);
+        if (strlen(s) == 0)
+            sprintf(s, "%s", "null");
+        seq_printf(m, "%s\n", s);
+    }
+    return 0;
+}
+
+/* OEM video_input_cmd_open (SDK .text 0x6194): single_open_size(file, show, PDE_DATA(inode), 512) */
+noinline int t40_video_input_cmd_open(struct inode *inode, struct file *file)
+{
+    return single_open_size(file, t40_video_input_cmd_show, PDE_DATA(inode), 512);
+}
+
+/* openimp #1103: OEM isp_csi_show (SDK .text 0x7918; Eufy OEM 0x18dc8): seq private = the CSI subdev, +0x10c its device,
+ * +0xe8 the CSI register base; 0x20 / 0x24 when set, then 0x14.  Like the OEM it returns the byte count: 3.10 seq_read
+ * drops the text on a non-zero return, so a read of isp-w01 is empty with rc 0 on the vendor module as well. */
+noinline int t40_isp_csi_show(struct seq_file *m, void *v)
+{
+    uintptr_t sd = (uintptr_t)m->private, dev;
+    uint32_t r20, r24;
+    int n = 0;
+
+    if (!sd || sd >= 0xfffff001U || !(dev = *(uintptr_t *)(sd + 0x10c)) || dev >= 0xfffff001U ||
+        !*(uintptr_t *)(dev + 0xe8)) {   /* OEM: no check of the register base */
+        isp_printf(2, "[%s %d] The parameter is invalid!\n", "isp_csi_show", 0x23e);
+        return 0;
+    }
+    r20 = readl((void __iomem *)(*(uintptr_t *)(dev + 0xe8) + 0x20));
+    r24 = readl((void __iomem *)(*(uintptr_t *)(dev + 0xe8) + 0x24));
+    if (r20) {
+        seq_printf(m, "0x0020 is  0x%08x\n", r20);
+        n = m->count;
+    }
+    if (r24) {
+        seq_printf(m, "0x0024 is  0x%08x\n", r24);
+        n += m->count;
+    }
+    if (!r20 && !r24)
+        return n;
+    seq_printf(m, "0x0014 is  0x%08x\n", readl((void __iomem *)(*(uintptr_t *)(dev + 0xe8) + 0x14)));
+    return n + m->count;
+}
+
+/* OEM dump_isp_csi_open (SDK .text 0x78d0): single_open_size(file, isp_csi_show, PDE_DATA(inode), 0x400) */
+noinline int t40_dump_isp_csi_open(struct inode *inode, struct file *file)
+{
+    return single_open_size(file, t40_isp_csi_show, PDE_DATA(inode), 0x400);
+}
+
+static void t40_isp_proc_more_create(void)
+{
+    int i;
+
+    if (!t40_isp_proc_dir_rm)
+        return;
+    for (i = 0; i < 3; i++) {
+        struct file_operations *fo = &t40_isp_proc_fops[i];
+
+        if (!fo->open) {
+            fo->owner = THIS_MODULE;
+            fo->open = i == 0 ? t40_video_input_cmd_open : i == 1 ? t40_dump_isp_csi_open : t40_dump_isp_framesource_open;
+            fo->llseek = seq_lseek;
+            fo->read = seq_read;
+            fo->release = single_release;
+        }
+        if (t40_isp_proc_pe[i] || !t40_isp_proc_sd[i])
+            continue;
+        const char *nm = i == 0 ? "isp-w00" : i == 1 ? "isp-w01" : "isp-fs";
+
+        t40_isp_proc_pe[i] = proc_create_data(nm, 0444, t40_isp_proc_dir_rm, &t40_isp_proc_fops[i],
+                                              t40_isp_proc_sd[i]);
+        printk(KERN_INFO "tx_isp_t40_recovered: proc /proc/jz/isp/%s %s\n", nm, t40_isp_proc_pe[i] ? "created" : "FAILED");
+    }
+}
+
+static void t40_isp_proc_more_remove(void)
+{
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        if (t40_isp_proc_pe[i]) {
+            proc_remove(t40_isp_proc_pe[i]);
+            t40_isp_proc_pe[i] = NULL;
+        }
+    }
+}
+
 
 /* Frame channel private context: the OEM's 0x400-byte per-channel slot.
  * Only the fields this unit touches are named; the byte arrays keep the
@@ -122415,6 +122630,7 @@ int tx_isp_vic_remove(struct platform_device *pdev)
     uintptr_t a0 = (uintptr_t)pdev;
 
     t40_isp_proc_vic_remove();   /* the node holds the VIC subdev pointer */
+    t40_isp_proc_more_remove();  /* openimp #1103: isp-w00/w01/fs hold their subdev pointers */
 
     uint32_t *local_10 = 0;
     uintptr_t *s0 = 0;
@@ -122633,6 +122849,7 @@ int tx_isp_core_remove(struct platform_device *pdev)
 
     /* /proc/jz/isp/isp-m0 points at this object and the module's fops */
     t40_isp_proc_vic_remove();
+    t40_isp_proc_more_remove();
     if (t40_isp_proc_m0) {
         proc_remove(t40_isp_proc_m0);
         t40_isp_proc_m0 = NULL;

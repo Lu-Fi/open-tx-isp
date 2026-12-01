@@ -4,6 +4,31 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: T40 /proc/jz/isp isp-w00, isp-w01 and isp-fs like the vendor (openimp #1103)
+
+QEMU -M ingenic-t40 (eufy-img1128 image, module swapped) and device (Eufy T40, runtime reload of the test module,
+installed module reloaded afterwards, snapshot 200): all five entries (isp-fs, isp-m0, isp-w00, isp-w01, isp-w02) read
+rc 0, 3 rounds each, 0 oops. Before: only isp-m0 and isp-w02 existed.
+
+- The OEM creates a /proc/jz/isp entry for every subdev with proc fops (tx_isp_create_graph_and_nodes); the open T40
+  bring-up created only isp-m0 and isp-w02. Now isp-w00 (VIN), isp-w01 (CSI) and isp-fs are created once /proc/jz/isp
+  exists and the subdev is registered, and removed with the VIC / core remove.
+- Shows and opens from the SDK 1.3.1 tx-isp-t40.ko (Eufy OEM addresses in brackets): `video_input_cmd_show` 0x671c
+  (0x17bcc, VIN +0x110 -> state +0x138 < 4 -> "sensor doesn't work", else 3 sensor-id rows + the command text with
+  "%s\n"), `video_input_cmd_open` 0x6194 (size 512), `isp_csi_show` 0x7918 (0x18dc8, CSI regs 0x20/0x24/0x14, returns
+  the byte count like the OEM -> empty read with rc 0), `dump_isp_csi_open` 0x78d0 (0x400), `isp_framesource_show`
+  0xd35c (0x1e80c, per channel state/format/scaler/crop/queue and done lists/counters, ch0 pre-dequeue counters,
+  64 buffer slots, sbuf_state rows), `dump_isp_framesource_open` 0xd314 (0x800). The lifted bodies were stubs
+  (`private_single_open_size()` without arguments) and stay unused.
+- Better than the OEM: NULL checks on the VIN device and CSI register base, list walks stop after 64 nodes / at a NULL
+  link.
+- Layout: the lifted `isp_csi_fops` is a 16 KB .bss anchor array; the new fops, subdev and entry pointers live in a new
+  section `.t40c3` (filled at runtime) and the shows reach `pre_queue_attr` / `t40_sbuf_state` / `video_input_cmd_buf`
+  through an asm `la` (a plain C reference moved those objects ~0x2400 bytes in .bss). check-soc t40,
+  `$LC`-normalised: 1674 SAME + 7 new functions + 3 intended DIFF (tx_isp_subdev_init, tx_isp_core_remove,
+  tx_isp_vic_remove); the raw extra DIFFs are `.rodata.str1.4` addends only.
+- Content gaps found on the device (VIN state never 4, fs done/output/dq counters and pixformat not kept): openimp #1119.
+
 ## 2026-12-01: T30 lifted log/format strings mapped to the vendor strings, LDC parameter file name (openimp #1107)
 
 Host-only (no T30 camera free; device proof owed in DEVICE_PROOFS_OWED.md). Vendor reference: tx-isp-t30.ko of the
