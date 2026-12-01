@@ -849,6 +849,15 @@ static u32 t20_simple_awb_red_target_sum;
 static u32 t20_simple_awb_blue_target_sum;
 static u16 t20_simple_awb_color_temperature = 5000;
 static bool t20_simple_awb_initialized;
+/* openimp #1092: AWB zone snapshot (IRQ) for the firmware-thread calculation */
+/* own section: the lifted objects keep their .bss/.data offsets (de-lift check) */
+#define T20_AWB1092_BSS __attribute__((section(".bss.t20_awb1092")))
+static u32 t20_simple_awb_zone_stats[225 * 2] T20_AWB1092_BSS;
+static int32_t *t20_simple_awb_pending_fsm T20_AWB1092_BSS;
+static unsigned int t20_simple_awb_thread_runs T20_AWB1092_BSS;
+module_param(t20_simple_awb_thread_runs, uint, 0444);
+MODULE_PARM_DESC(t20_simple_awb_thread_runs,
+	"compact AWB calculations run in the firmware thread (openimp #1092)");
 /* the last update applied the manual/preset gains, not the AWB result */
 static bool t20_simple_awb_manual_applied;
 static unsigned int t20_simple_awb_updates;
@@ -3825,6 +3834,10 @@ uint32_t i2c_io_read_sample(struct t20_sbus *bus, uint32_t addr,
 	uint32_t i;
 	int32_t err;
 
+	/* #1098: callers read 1..4 bytes; never more than buf[] holds */
+	if (sample_size > 4)
+		return 0;
+
 	/* register address, LSB first */
 	for (i = 0; i < addr_size; i++) {
 		buf[i] = addr;
@@ -4369,7 +4382,9 @@ int32_t APICAL_READ_32(int32_t addr)
 	if ((uint32_t)addr < 0x1ffffu)
 		return system_isp_read_32(addr);
 
-	if ((uint32_t)(addr - 0x40100) >= 0xf8u)
+	/* #1098: 4 bytes must fit the 248-byte ext memory (OEM: < 0xf8,
+	 * a 3-byte over-read at 0xf5..0xf7) */
+	if ((uint32_t)(addr - 0x40100) > 0xf8u - 4u)
 		return 0;
 
 	{
@@ -4392,7 +4407,8 @@ uint32_t APICAL_READ_16(int32_t addr)
         return system_isp_read_16(addr);
 
 	offset = (uint32_t)(addr - 0x40100);
-	if (offset >= 0xf8u)
+	/* #1098: 2 bytes must fit (OEM: < 0xf8, 1-byte over-read at 0xf7) */
+	if (offset > 0xf8u - 2u)
         return 0;
 
 	return ((uint32_t)apical_ext_sytem_mem[offset + 1] << 8) |
@@ -17566,8 +17582,22 @@ static void t20_awb_ct_update(int32_t *awb_fsm, const u16 *rg_pos,
 	tx_isp_t20_awb_light_source(awb_fsm, t20_simple_awb_color_temperature);
 }
 
-static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm)
+/*
+ * openimp #1092: as the vendor, the AWB-statistics interrupt only reads the
+ * statistics (OEM awb_read_statistics: 225 zones, two words each) and the
+ * calculation runs in the firmware thread.  The compact AWB did its whole
+ * zone calculation (mesh lookups, divisions, CT, gains) in hard IRQ.  The
+ * IRQ now snapshots the zones and wakes the thread, which runs
+ * tx_isp_t20_simple_awb_thread() after each apical_process() pass and
+ * re-arms the statistics interrupt afterwards, so the snapshot cannot be
+ * overwritten while it is used.  With a parked firmware thread
+ * (t20_simple_ae=1 and t20_simple_awb=1) the calculation stays in the IRQ.
+ */
+
+static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm, const u32 *zone_stats)
 {
+	unsigned long irq_flags;
+	bool static_ok;
 	const u16 *static_wb;
 	const u16 *rg_pos;
 	const u16 *bg_pos;
@@ -17596,8 +17626,13 @@ static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm)
 	u32 minimum_gain;
 	u32 zone;
 
-	/* Static gains are the safe IQ-owned state during AE convergence. */
-	if (!tx_isp_t20_awb_apply_static_gains())
+	/* Static gains are the safe IQ-owned state during AE convergence.
+	 * #1092: gain variables and registers are shared with the frame-start
+	 * writer in the IRQ: publish them with interrupts off. */
+	local_irq_save(irq_flags);
+	static_ok = tx_isp_t20_awb_apply_static_gains();
+	local_irq_restore(irq_flags);
+	if (!static_ok)
 		return;
 	if (t20_simple_awb_static_only)
 		return;
@@ -17702,8 +17737,10 @@ static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm)
 	 * 0x740 is configuration space, while live AWB zones begin at 0x8740.
 	 */
 	for (zone = 0; zone < 225; zone++) {
-		u32 packed = APICAL_READ_32(0x8740 + zone * 8);
-		u32 population = APICAL_READ_32(0x8744 + zone * 8);
+		u32 packed = zone_stats ? zone_stats[zone * 2] :
+			APICAL_READ_32(0x8740 + zone * 8);
+		u32 population = zone_stats ? zone_stats[zone * 2 + 1] :
+			APICAL_READ_32(0x8744 + zone * 8);
 		u32 raw_rg = packed & 0xfff;
 		u32 raw_bg = (packed >> 16) & 0xfff;
 		u32 scaled_rg;
@@ -17852,6 +17889,7 @@ apply_gains:
 	gains[3] = clamp_t(u32,
 		(gains[3] * 0x100U + minimum_gain / 2) / minimum_gain,
 		0x40, 0xfff);
+	local_irq_save(irq_flags);	/* #1092: one consistent set of four */
 	t20_simple_awb_gain_00 = gains[0];
 	t20_simple_awb_gain_01 = gains[1];
 	t20_simple_awb_gain_10 = gains[2];
@@ -17867,6 +17905,7 @@ apply_gains:
 	t20_awb_last_gain_11 = gains[3];
 	t20_awb_last_color_temperature = t20_simple_awb_color_temperature;
 	tx_isp_t20_awb_write_gains();
+	local_irq_restore(irq_flags);
 	/*
 	 * Consume the active saturation and CCM calibrations for this CT.
 	 * OEM AWB_fsm_process_interrupt only reads the statistics; the CCM
@@ -17902,13 +17941,51 @@ int32_t AWB_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 		return 4;
 	t20_awb_irq4++;
 	if (t20_simple_awb) {
-		tx_isp_t20_simple_awb_update(fsm_ptr);
+		if (!tx_isp_t20_fw_may_park()) {
+			/* #1092: read here, calculate in the firmware thread */
+			struct t20_isp_ctx *ctx = (struct t20_isp_ctx *)fsm->hdr.isp;
+			u32 zone;
+
+			for (zone = 0; zone < 225; zone++) {
+				t20_simple_awb_zone_stats[zone * 2] =
+					APICAL_READ_32(0x8740 + zone * 8);
+				t20_simple_awb_zone_stats[zone * 2 + 1] =
+					APICAL_READ_32(0x8744 + zone * 8);
+			}
+			t20_simple_awb_pending_fsm = fsm_ptr;
+			return raise_semaphore((uintptr_t)&ctx->fw->event_sem);
+		}
+		tx_isp_t20_simple_awb_update(fsm_ptr, NULL);
 		return AWB_request_interrupt(fsm_ptr, 1 << 4);
 	}
 
 	awb_read_statistics(fsm_ptr);
 	isp = (int32_t)(uintptr_t)fsm->hdr.isp;
 	return apical_isp_raise_event((void *)(uintptr_t)isp, 4);
+}
+
+/*
+ * openimp #1092: the compact AWB calculation for the statistics the IRQ
+ * took; called by the firmware thread after every apical_process() pass.
+ * A frozen firmware keeps the request until it runs again (the vendor
+ * thread does not process events while frozen either).
+ */
+void tx_isp_t20_simple_awb_thread(void)
+{
+	int32_t *fsm = ACCESS_ONCE(t20_simple_awb_pending_fsm);
+
+	if (!fsm || stab.global_freeze_firmware)
+		return;
+	t20_simple_awb_pending_fsm = NULL;
+	tx_isp_t20_simple_awb_update(fsm, t20_simple_awb_zone_stats);
+	t20_simple_awb_thread_runs++;
+	AWB_request_interrupt(fsm, 1 << 4);
+}
+
+/* #1092: drop a request of a previous run (called before the thread starts) */
+void tx_isp_t20_simple_awb_thread_reset(void)
+{
+	t20_simple_awb_pending_fsm = NULL;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ce4c origin=model_output original=awb_zones_calculate */

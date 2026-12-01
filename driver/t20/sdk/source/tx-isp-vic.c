@@ -1,4 +1,5 @@
 #include <linux/delay.h>
+#include "tx-isp-t2x-wait.h"	/* #1098 P5 */
 #include <media/v4l2-common.h>
 #include <linux/v4l2-mediabus.h>
 #include <linux/mm.h>
@@ -53,6 +54,7 @@ static int isp_vic_init_clk(struct tx_isp_vic_driver *vsd)
 			ret = clk_set_rate(clks[i], info[i].rate);
 			if(ret){
 				v4l2_err(v4l2_dev, "Failed to set %s clock rate(%ld)\n", info[i].name, info[i].rate);
+				clk_put(clks[i]);	/* #1098: the loop below starts at i - 1 */
 				goto failed_to_get_clk;
 			}
 		}
@@ -187,7 +189,7 @@ static int tx_isp_vic_start(struct tx_isp_vic_driver *vsd)
 		tx_isp_vic_writel(vsd,VIC_CONTROL, REG_ENABLE);
 		/* openimp #470 (beyond vendor, user OK 2026-11-13): bounded, vendor spins forever */
 		for (i = 0; i < 5000 && tx_isp_vic_readl(vsd,VIC_CONTROL); i++)
-			udelay(100);
+			t2x_wait_us(100);
 		if (i == 5000)
 			printk_ratelimited(KERN_WARNING "tx-isp: VIC_CONTROL still busy after 500 ms, starting anyway\n");
 		tx_isp_vic_writel(vsd, VIC_CONTROL, VIC_SRART);
@@ -523,8 +525,14 @@ int register_tx_isp_vic_device(struct platform_device *pdev, struct v4l2_device 
 
 	ret = isp_vic_init_clk(vsd);
 	if(ret < 0){
+		/*
+		 * openimp #1098: the SDK logged this and returned success with
+		 * vsd->clks NULL and clk_num set, so the first clock switch
+		 * dereferenced NULL.  Fail the probe instead.
+		 */
 		v4l2_err(v4l2_dev, "Failed to init isp's clks!\n");
 		ret = -ISP_ERROR;
+		goto clk_failed;
 	}
 	dump_vsd=vsd;
 
@@ -535,10 +543,13 @@ int register_tx_isp_vic_device(struct platform_device *pdev, struct v4l2_device 
 		v4l2_err(v4l2_dev, "create dev_attr_isp_info failed!\n");
 	} else {
 		vsd->proc_vic = proc;
+		/* #1098: a NULL parent put isp_vic_frd in /proc, never removed */
+		proc_create_data("isp_vic_frd", S_IRUGO, proc, &isp_vic_frd_fops, (void *)vsd);
 	}
-	proc_create_data("isp_vic_frd", S_IRUGO, proc, &isp_vic_frd_fops, (void *)vsd);
 
 	return ISP_SUCCESS;
+clk_failed:
+	v4l2_device_unregister_subdev(sd);
 register_failed:
 	media_entity_cleanup(me);
 entity_init_failed:
@@ -562,8 +573,11 @@ void release_tx_isp_vic_device(struct v4l2_subdev *sd)
 
 	v4l2_device_unregister_subdev(sd);
 
-	iounmap(vsd->base);
-	release_mem_region(res->start,res->end - res->start + 1);
+	/* #1098: the probe accepts a device without a MEM resource */
+	if (vsd->base)
+		iounmap(vsd->base);
+	if (res)
+		release_mem_region(res->start,res->end - res->start + 1);
 	if (vsd->proc_vic) {
 		proc_remove(vsd->proc_vic);
 	}

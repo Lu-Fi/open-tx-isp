@@ -81,12 +81,31 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 			return -ISP_ERROR;
 		}
 	}else if (info->cbus_type == TX_SENSOR_CONTROL_INTERFACE_SPI){
+		/*
+		 * openimp #1097: the SDK has no SPI sensor path here; it went on
+		 * with sd == NULL and oopsed in v4l2_get_subdev_hostdata().
+		 */
+		v4l2_warn(v4l2_dev, "%s: SPI sensor %s is not supported\n",
+			  __func__, info->name);
+		return -ISP_ERROR;
 	}else{
 		v4l2_warn(v4l2_dev, "%s[%d] the type of sensor SBUS hasn't been defined.\n",__func__,__LINE__);
 		return -ISP_ERROR;
 	}
 	/* add private data of sensor */
 	sensor = (struct tx_isp_sensor *)v4l2_get_subdev_hostdata(sd);
+	if (!sensor) {
+		/* #1097: an I2C driver that never set its hostdata */
+		struct i2c_client *client = v4l2_get_subdevdata(sd);
+		struct i2c_adapter *adapter = client->adapter;
+
+		v4l2_warn(v4l2_dev, "%s: sensor %s has no sensor data\n",
+			  __func__, info->name);
+		i2c_unregister_device(client);
+		if (adapter)
+			i2c_put_adapter(adapter);
+		return -ISP_ERROR;
+	}
 	sensor->info = *info;
 
 	ret = v4l2_subdev_call(sd, core, g_chip_ident, NULL);

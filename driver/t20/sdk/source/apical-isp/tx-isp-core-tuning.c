@@ -438,10 +438,10 @@ static int apical_isp_temper_dns_s_control(struct tx_isp_core_device *core, stru
 	if(tuning->temper_paddr == 0){
 		return -EPERM;
 	}
-	printk("###### %s %d #######\n",__func__,__LINE__);
+	pr_debug("###### %s %d #######\n",__func__,__LINE__);
 //	while(core->frame_state)
 //		mdelay(1);
-	printk("###### %s %d #######\n",__func__,__LINE__);
+	pr_debug("###### %s %d #######\n",__func__,__LINE__);
 	if(temper->val == ISPCORE_MODULE_ENABLE){
 		apical_isp_temper_frame_buffer_active_width_write(contrl->inwidth);
 		apical_isp_temper_frame_buffer_active_height_write(contrl->inheight);
@@ -1617,12 +1617,24 @@ int apical_isp_day_or_night_s_ctrl_internal(struct tx_isp_core_device *core)
 	apical_api_control_t api;
 	unsigned int reason = 0;
 	unsigned int status = 0;
+	unsigned long dn_flags;
 
 	ISP_CORE_MODE_DN_E dn = ctrls->daynight;
 	if(!param){
 		v4l2_err(tuning->video->v4l2_dev,"Can't get the parameters of isp tuning!\n");
 		return -ISP_ERROR;
 	}
+	/*
+	 * openimp #1089: the vendor runs this switch from the frame-end hard
+	 * IRQ (SDK apical-isp/tx-isp-core.c, isp_core_interrupt_service_routine
+	 * APICAL_IRQ_FRAME_START case), so on the single-core T10/T20 the ~400
+	 * calibration writes are atomic against the firmware thread
+	 * (apical_fw_process), the ISP interrupt and the tuning ioctls.  Here
+	 * it runs from a work item on a preemptible kernel: hold interrupts
+	 * (and with them preemption) off for the table switch, as the vendor
+	 * does.  The CSC re-apply below takes a mutex and runs after it.
+	 */
+	local_irq_save(dn_flags);
 	{
 		tmp_top = APICAL_READ_32(0x40);
 		if(dn == ISP_CORE_RUNING_MODE_DAY_MODE){
@@ -2111,10 +2123,30 @@ int apical_isp_day_or_night_s_ctrl_internal(struct tx_isp_core_device *core)
 			spin_unlock_irqrestore(&t20_isp_top_lock, top_flags);
 		}
 		ctrls->daynight = dn;
-		t2x_csc_reapply(core);
 		/* #284 L5: the flip guard holds a value of the old curve */
 		tx_isp_t20_ae_curve_hold_reset();
 	}
+	local_irq_restore(dn_flags);
+	t2x_csc_reapply(core);
+	return ret;
+}
+
+/*
+ * openimp #1089: the day/night work item.  tuning->mlock is the lock of
+ * the tuning node (vfd->lock): it serialises the switch against every
+ * tuning ioctl, which may otherwise sit preempted in the middle of an
+ * apical_api_calibration() when the work runs.  No path that holds mlock
+ * waits for this work (cancel_work_sync callers: core init(0) and the
+ * core release, neither under mlock).
+ */
+int apical_isp_day_or_night_switch(struct tx_isp_core_device *core)
+{
+	image_tuning_vdrv_t *tuning = video_get_drvdata(core->tun);
+	int ret;
+
+	mutex_lock(&tuning->mlock);
+	ret = apical_isp_day_or_night_s_ctrl_internal(core);
+	mutex_unlock(&tuning->mlock);
 	return ret;
 }
 
@@ -4825,7 +4857,7 @@ static int image_tuning_v4l2_open(struct file *file)
 	struct tx_isp_core_device *core = sd_to_tx_isp_core_device(tuning->parent);
 	struct tx_isp_video_in *vin = &core->vin;
 	int ret = ISP_SUCCESS;
-	printk("###### %s %d #######\n",__func__,__LINE__);
+	pr_debug("###### %s %d #######\n",__func__,__LINE__);
 	/* ISP must be runing */
 	if(atomic_read(&core->state) < TX_ISP_STATE_START){
 		return -EPERM;

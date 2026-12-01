@@ -120,14 +120,33 @@ static const struct dma_buf_ops frame_channel_dmabuf_ops = {
 	.release = frame_channel_dmabuf_release,
 };
 
+/*
+ * openimp #1098: the MMAP pool is a bump allocator (cursor mmap.used).  The
+ * SDK subtracted every freed size from the cursor, which is only right for
+ * LIFO frees: freeing channel 0 while channel 1 lived moved the cursor into
+ * channel 1, and the next allocation overlapped it.  Now the cursor only
+ * moves back for the top-most buffer and drops to 0 when the pool is empty;
+ * a hole below a live buffer is reused once the buffers above it are gone.
+ * One pool per module (frame_buffer_manager_create runs once per core).
+ */
+static unsigned int t20_mmap_live;
+
 static void frame_channel_vb2_put(void *buf_priv)
 {
 	struct vb2_dc_buf *buf = buf_priv;
 	struct vb2_dc_conf *conf = buf->conf;
 
 	if (atomic_dec_and_test(&buf->refcount)) {
+		struct vb2_mmap_conf *mmap = &conf->mmap;
+
 		mutex_lock(&conf->mlock);
-		conf->mmap.used -= PAGE_ALIGN(buf->size);
+		if (t20_mmap_live)
+			t20_mmap_live--;
+		if (!t20_mmap_live)
+			mmap->used = 0;
+		else if (buf->paddr + PAGE_ALIGN(buf->size) ==
+			 mmap->paddr + mmap->used)
+			mmap->used -= PAGE_ALIGN(buf->size);
 		mutex_unlock(&conf->mlock);
 		kfree(buf);
 	}
@@ -159,9 +178,16 @@ static void *frame_channel_vb2_alloc(void *alloc_ctx, unsigned long size, gfp_t 
 	if (!buf)
 		return ERR_PTR(-ENOMEM);
 	mutex_lock(&conf->mlock);
+	/* #1098: check again, the cursor may have moved while unlocked */
+	if (PAGE_ALIGN(size) > mmap->size - mmap->used) {
+		mutex_unlock(&conf->mlock);
+		kfree(buf);
+		return ERR_PTR(-ENOMEM);
+	}
 	buf->vaddr = mmap->vaddr + mmap->used;
 	buf->paddr = mmap->paddr + mmap->used;
 	mmap->used += PAGE_ALIGN(size);
+	t20_mmap_live++;
 	mutex_unlock(&conf->mlock);
 
 	buf->conf = conf;
@@ -202,11 +228,14 @@ static int frame_channel_vb2_mmap(void *buf_priv, struct vm_area_struct *vma)
 {
 	struct vb2_dc_buf *buf = buf_priv;
 	int ret = 0;
-	unsigned long size = min_t(unsigned long, vma->vm_end - vma->vm_start, buf->size);
+	unsigned long size;
+
+	/* #1098: buf->size was read before this check */
 	if (!buf) {
 		ISP_PRINT(ISP_ERROR_LEVEL,KERN_ERR "No buffer to map\n");
 		return -EINVAL;
 	}
+	size = min_t(unsigned long, vma->vm_end - vma->vm_start, buf->size);
 #if 0
 	struct vb2_dc_conf *conf = buf->conf;
 	/*
@@ -245,7 +274,7 @@ static int frame_channel_vb2_mmap(void *buf_priv, struct vm_area_struct *vma)
 
 //	ret = vb2_mmap_pfn_range(vma, buf->paddr, buf->size,
 //				  &vb2_common_vm_ops, &buf->handler);
-	printk("virtureaddr = 0x%08lx physicaladdr = 0x%08x\n", vma->vm_start,buf->paddr);
+	pr_debug("virtureaddr = 0x%08lx physicaladdr = 0x%08x\n", vma->vm_start,buf->paddr);
 	return ret;
 }
 
@@ -520,5 +549,9 @@ int frame_buffer_manager_cleanup(void *alloc_ctx)
 		ret = frame_buffer_mmap_deinit(&(conf->mmap));
 	if(ret == ISP_SUCCESS)
 		kfree(alloc_ctx);
+	else
+		/* #1098: kept on purpose (buffers may still be mapped), but say so */
+		printk(KERN_WARNING "%s: MMAP pool still in use (%lu bytes, %u buffers), not freed\n",
+		       __func__, conf->mmap.used, t20_mmap_live);
 	return ret;
 }

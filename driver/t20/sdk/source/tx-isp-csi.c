@@ -1,4 +1,5 @@
 #include <linux/delay.h>
+#include "tx-isp-t2x-wait.h"	/* #1098 P5 */
 #include <media/v4l2-common.h>
 #include <linux/v4l2-mediabus.h>
 #include <linux/mm.h>
@@ -316,12 +317,12 @@ static long csi_phy_start(struct tx_isp_csi_driver *csd)
 
 	data[0]=0x1;
 	mipi_csih_dphy_write(csd,0xb1,data, 1);
-	mdelay(10);
+	t2x_wait_ms(10);
 	csi_core_write_part(csd,PHY_SHUTDOWNZ, 1, 0, 1);
 	//udelay(10);
-	mdelay(10);
+	t2x_wait_ms(10);
 	csi_core_write_part(csd,DPHY_RSTZ, 1, 0, 1);
-	mdelay(10);
+	t2x_wait_ms(10);
 	//udelay(10);
 	csi_core_write_part(csd,CSI2_RESETN, 1, 0, 1);
 

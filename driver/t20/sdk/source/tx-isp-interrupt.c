@@ -75,7 +75,7 @@ static irqreturn_t isp_irq_handle(int this_irq, void *dev)
 	struct tx_isp_media_pipeline *p = &ispdev->pipeline;
 	struct tx_isp_irq_device *irqdev = ispdev->irq_dev;
 	struct v4l2_subdev *sd = NULL;
-	volatile unsigned int state, pending, mask;
+	volatile unsigned int state, pending, mask, enable;
 	int index = 0;
 	int ret = IRQ_HANDLED;
 	irqreturn_t retval = IRQ_HANDLED;
@@ -87,12 +87,22 @@ static irqreturn_t isp_irq_handle(int this_irq, void *dev)
 
 	mask = tx_isp_readl(irqdev->base, TX_ISP_TOP_IRQ_MASK);
 	state = tx_isp_readl(irqdev->base, TX_ISP_TOP_IRQ_STA);
-	pending = state & (~mask);
+	enable = tx_isp_readl(irqdev->base, TX_ISP_TOP_IRQ_ENABLE);
+	/*
+	 * openimp #1090 (beyond vendor, approved 2026-12-01): only dispatch
+	 * sources that are enabled.  The firmware's critical sections
+	 * (system_hw_interrupts_disable) clear the ISP bits in
+	 * TX_ISP_TOP_IRQ_ENABLE; the VIC frame-done source stays enabled and
+	 * used to call the core ISR anyway, which then processed ISP events
+	 * inside the section.  A disabled ISP source stays latched in the
+	 * Apical status and is handled once the section re-enables it.  The
+	 * vendor masks with ~mask only (same weakness).
+	 */
+	pending = state & (~mask) & enable;
 	if (isp_runtime_trace && t20_top_irq_trace_count < 32)
 		printk(KERN_INFO "T20TOPIRQ n=%u irq=%d enable=0x%x mask=0x%x state=0x%x pending=0x%x\n",
 			t20_top_irq_trace_count, this_irq,
-			tx_isp_readl(irqdev->base, TX_ISP_TOP_IRQ_ENABLE),
-			mask, state, pending);
+			enable, mask, state, pending);
 	t20_top_irq_trace_count++;
 	if(pending){
 		tx_isp_clear_irq(irqdev, pending);

@@ -1,11 +1,12 @@
 #include <linux/module.h>
+#include "../tx-isp-t2x-wait.h"	/* #1098 P5 */
 /*
  * Load statistics (TX_ISP_LOAD_STATS=y, see
  * driver/include/tx_isp/tx_isp_load_stats.h), shared by T10 and T20;
  * parameters are t10_* or t20_*.
  * isr_bits[0..15]: APICAL interrupt status (bits 16..31 unused).
  * work_*[0..15]: hard-IRQ handling per interrupt source, [16] ISP IRQ
- * thread, [17] day/night work.
+ * thread, [17] day/night work, [18] QBUF cache invalidate (#1098 P3).
  */
 #define TX_LS_STORAGE
 #ifdef TX_ISP_T10
@@ -14,9 +15,10 @@
 #define TX_LS_PREFIX		t20_
 #endif
 #define TX_LS_ISR_WORDS		1
-#define TX_LS_WORKS		18
+#define TX_LS_WORKS		19
 #define APICAL_LS_WORK_IRQ_THREAD	16
 #define APICAL_LS_WORK_DAYNIGHT		17
+/* 18 = QBUF cache invalidate, tx-isp-frame-channel.c (openimp #1098 P3) */
 #include "../../../../include/tx_isp/tx_isp_load_stats.h"
 #include <linux/delay.h>
 #include <linux/sched.h>
@@ -531,7 +533,7 @@ static inline void isp_core_update_addr(struct tx_isp_frame_channel *chan)
 	return;
 }
 
-extern int apical_isp_day_or_night_s_ctrl_internal(struct tx_isp_core_device *core);
+extern int apical_isp_day_or_night_switch(struct tx_isp_core_device *core);
 
 extern void isp_frame_done_wakeup(void);
 
@@ -563,10 +565,25 @@ static void t20_daynight_work(struct work_struct *work)
 		return;
 	}
 
-	ret = apical_isp_day_or_night_s_ctrl_internal(core);
+	ret = apical_isp_day_or_night_switch(core);
 	if (ret)
 		printk(KERN_ERR "%s: day/night update failed: %d\n", __func__, ret);
 }
+
+/*
+ * openimp #1098 B8: the ISR paths walk chan->fifo / bank_flag without
+ * chan->slock (the process paths use spin_lock_irqsave): correct only on
+ * the single-core T10/T20.  Refuse an SMP build instead of racing.
+ */
+#ifdef CONFIG_SMP
+#error "driver/t20 (T10/T20) ISR relies on a uniprocessor kernel (openimp #1098 B8)"
+#endif
+
+/* openimp #1090: core ISR calls without a pending ISP source (VIC only) */
+static unsigned int t20_core_isr_skipped;
+module_param(t20_core_isr_skipped, uint, 0444);
+MODULE_PARM_DESC(t20_core_isr_skipped,
+	"top interrupts without a pending ISP source the core ISR skipped (openimp #1090)");
 
 static int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status, bool *handled)
 {
@@ -577,6 +594,18 @@ static int isp_core_interrupt_service_routine(struct v4l2_subdev *sd, u32 status
 	unsigned char color = apical_isp_top_rggb_start_read();
 	unsigned int i = 0;
 	int ret = IRQ_HANDLED;
+
+	/*
+	 * openimp #1090 (beyond vendor): status is the top-level pending set.
+	 * The vendor core ISR ignores it and reads the Apical status on every
+	 * top interrupt, VIC frame-done included, so it also ran while the
+	 * firmware held the ISP source off in a critical section.  Only
+	 * handle the Apical events when an ISP source is pending.
+	 */
+	if (!(status & TX_ISP_TOP_IRQ_ISP)) {
+		t20_core_isr_skipped++;
+		return ret;
+	}
 	if ((isp_irq_status = isp_intc_state()) != 0) {
 		u32 ls_status = isp_irq_status;
 
@@ -878,10 +907,16 @@ static long isp_core_set_clk(struct tx_isp_core_device *core, int state)
 	return ISP_SUCCESS;
 }
 #endif
+extern void tx_isp_t20_simple_awb_thread(void);
+extern void tx_isp_t20_simple_awb_thread_reset(void);
+
 static int isp_fw_process(void *data)
 {
 	while (!kthread_should_stop()) {
 		apical_process();
+		/* openimp #1092: compact AWB calculation, as the vendor AWB in
+		 * the firmware thread (statistics were read in the IRQ) */
+		tx_isp_t20_simple_awb_thread();
 #if ISP_HAS_CONNECTION_DEBUG && ISP_HAS_API
 		apical_cmd_process();
 #endif //ISP_HAS_API
@@ -932,6 +967,7 @@ static int isp_core_ops_init(struct v4l2_subdev *sd, u32 on)
 #if TX_ISP_EXIST_DS2_CHANNEL
 			system_program_interrupt_event(APICAL_IRQ_DS2_OUTPUT_END, 53);
 #endif
+			tx_isp_t20_simple_awb_thread_reset();	/* #1092 */
 			core->process_thread = kthread_run(isp_fw_process, NULL, "apical_isp_fw_process");
 			if (IS_ERR_OR_NULL(core->process_thread)) {
 				v4l2_err(v4l2_dev, "%s[%d] kthread_run was failed!\n",__func__,__LINE__);
@@ -1960,7 +1996,7 @@ static void isp_dma_writer_wait_idle(unsigned int reg)
 	int i;
 
 	for (i = 0; i < 5000 && (APICAL_READ_32(reg) & (1 << 16)); i++)
-		udelay(100);
+		t2x_wait_us(100);
 	if (i == 5000)
 		printk_ratelimited(KERN_WARNING "tx-isp: DMA writer 0x%x still busy after 500 ms at stream-off, cancelling\n", reg);
 }
@@ -3120,7 +3156,7 @@ static ssize_t isp_gamma_put(struct file *file, const char __user *buffer, size_
 		kfree(buf);
 		return -EFAULT;
 	}
-	printk("%s\n", buf);
+	pr_debug("%s\n", buf);	/* #1098 P6 */
 
 	ps = buf;
 	pe = buf;
@@ -3356,7 +3392,8 @@ static ssize_t isp_cmd_set(struct file *file, const char __user *buffer, size_t 
 	/* Every command fits a page; do not let a write size the allocation. */
 	if (count > PAGE_SIZE)
 		return -EINVAL;
-	buf = kzalloc((count+1), GFP_KERNEL);
+	/* #1098: +2, "w sen_reg" parses one byte past the command name */
+	buf = kzalloc((count+2), GFP_KERNEL);
 	if (!buf)
 		return -ENOMEM;
 	if (copy_from_user(buf, buffer, count)) {
@@ -3379,7 +3416,8 @@ static ssize_t isp_cmd_set(struct file *file, const char __user *buffer, size_t 
 		unsigned val = 0;
 		char *p = 0;
 		reg = simple_strtoull(buf+sizeof("w sen_reg"), &p, 0);
-		val = simple_strtoull(p+1, NULL, 0);
+		/* #1098: no value -> p is at the NUL, do not step past it */
+		val = simple_strtoull(*p ? p+1 : p, NULL, 0);
 		printk("isp: sensor reg write 0x%x(0x%x)\n", reg, val);
 		ret = isp_sen_reg_write(core, reg, val);
 		if (!ret)
@@ -3437,8 +3475,10 @@ int register_tx_isp_core_device(struct platform_device *pdev, struct v4l2_device
 	}
 
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	res = request_mem_region(res->start,
-			res->end - res->start + 1, dev_name(&pdev->dev));
+	/* #1098: the SDK used the resource unchecked */
+	if (res)
+		res = request_mem_region(res->start,
+				res->end - res->start + 1, dev_name(&pdev->dev));
 	if (!res) {
 		v4l2_err(v4l2_dev, "Not enough memory for resources\n");
 		ret = -EBUSY;

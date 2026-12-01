@@ -1,4 +1,6 @@
 #include <linux/module.h>
+#include "../../../include/tx_isp/tx_isp_load_stats.h"
+#define APICAL_LS_WORK_QBUF_SYNC	18	/* openimp #1098 P3 */
 #include <linux/kernel.h>
 #include <linux/version.h>
 #include <linux/types.h>
@@ -193,8 +195,17 @@ static int frame_channel_vb2_buffer_prepare(struct vb2_buffer *vb)
 		ret = -EINVAL;
 	}
 
+	/*
+	 * openimp #1098 P3: the whole-frame invalidate per QBUF stays (the
+	 * vendor does the same and OpenIMP reads frames through a cached rmem
+	 * mapping: IVS, software OSD, snapshots).  Its cost is counted in
+	 * load-stats work slot 18 so a device run can decide on a range-based
+	 * invalidate; QEMU does not model caches.
+	 */
 //	if(v4l2_buf->flags & TX_ISP_VIDEO_BUFFER_CACHE)
 	{
+		u64 ls_start = tx_ls_work_begin();
+
 		if(v4l2_buf->memory == V4L2_MEMORY_USERPTR){
 			dma_sync_single_for_device(dev, (dma_addr_t)addr, size, DMA_FROM_DEVICE);
 //			dma_cache_sync(NULL, (void *)addr, size, DMA_FROM_DEVICE);
@@ -204,6 +215,7 @@ static int frame_channel_vb2_buffer_prepare(struct vb2_buffer *vb)
 			ISP_PRINT(ISP_ERROR_LEVEL,"%s[%d] memory is invalid!\n", __func__, __LINE__);
 			ret = -EINVAL;
 		}
+		tx_ls_work_end(APICAL_LS_WORK_QBUF_SYNC, ls_start);
 	}
 //	printk("~~~~ %s[%d] index = %d addr = 0x%08x ~~~~\n",__func__,__LINE__, v4l2_buf->index, (unsigned int)addr);
 	buf->buf.addr = (unsigned int)addr;
@@ -354,16 +366,30 @@ static int frame_channel_vb2_stop_streaming(struct vb2_queue *vq)
 	return ret;
 }
 
+/*
+ * openimp #1091 (beyond vendor, hardening): QBUF and DQBUF now run under
+ * the channel's vfd->lock (vdev->mlock) like every other ioctl of the node.
+ * vb2 in 3.10 expects the driver to serialise its queue calls: vb2_qbuf
+ * adds to q->queued_list and vb2_dqbuf deletes from it without a lock of
+ * their own, and OpenIMP queues released frames from the consumer threads
+ * while the frame-source thread dequeues.  A blocking DQBUF must not hold
+ * the lock while it sleeps: vb2 calls wait_prepare before and wait_finish
+ * after the wait, which drop and retake mlock (the standard vb2 pattern).
+ * The vendor (SDK tx-isp-frame-channel.c) disabled the ioctl locking for
+ * both and left these empty.
+ */
 static void frame_channel_vb2_lock(struct vb2_queue *vq)
 {
-//	frame_chan_vdev_t *vdev = vb2_get_drv_priv(vq);
-//	mutex_lock(&vdev->mlock);
+	frame_chan_vdev_t *vdev = vb2_get_drv_priv(vq);
+
+	mutex_lock(&vdev->mlock);
 }
 
 static void frame_channel_vb2_unlock(struct vb2_queue *vq)
 {
-//	frame_chan_vdev_t *vdev = vb2_get_drv_priv(vq);
-//	mutex_unlock(&vdev->mlock);
+	frame_chan_vdev_t *vdev = vb2_get_drv_priv(vq);
+
+	mutex_unlock(&vdev->mlock);
 }
 
 static struct vb2_ops frame_channel_vb2_qops = {
@@ -448,11 +474,11 @@ static int frame_channel_vidioc_g_fmt_vid_cap(struct file *file, void *priv,
 #else
 	memcpy(f, &vdev->attr.output, sizeof(*f));
 #endif
-	printk("%s[%d] pixformat = 0x%08x width = %d height = %d lineoffset = %d sizeimage = %d\n", __func__, __LINE__,
+	pr_debug("%s[%d] pixformat = 0x%08x width = %d height = %d lineoffset = %d sizeimage = %d\n", __func__, __LINE__,
 	out->fmt.pix.pixelformat, out->fmt.pix.width, out->fmt.pix.height, out->fmt.pix.bytesperline, out->fmt.pix.sizeimage);
-	printk("%s[%d] pixformat = 0x%08x width = %d height = %d lineoffset = %d sizeimage = %d\n", __func__, __LINE__,
+	pr_debug("%s[%d] pixformat = 0x%08x width = %d height = %d lineoffset = %d sizeimage = %d\n", __func__, __LINE__,
 	f->fmt.pix.pixelformat, f->fmt.pix.width, f->fmt.pix.height, f->fmt.pix.bytesperline, f->fmt.pix.sizeimage);
-	printk("%s[%d] g_fmt is ok!\n", __func__, __LINE__);
+	pr_debug("%s[%d] g_fmt is ok!\n", __func__, __LINE__);
 	return ISP_SUCCESS;
 }
 
@@ -1006,7 +1032,14 @@ static int frame_channel_v4l2_open(struct file *file)
 	struct isp_private_ioctl ioctl;
 	unsigned long flags;
 
+	/*
+	 * #1098: v4l2_open() takes no lock in 3.10, so two openers could both
+	 * pass the STOP check; serialise the check and the state change.
+	 */
+	if (mutex_lock_interruptible(&vdev->mlock))
+		return -ERESTARTSYS;
 	if(atomic_read(&vdev->state) != TX_ISP_STATE_STOP){
+		mutex_unlock(&vdev->mlock);
 		return -EBUSY;
 	}
 
@@ -1039,8 +1072,10 @@ static int frame_channel_v4l2_open(struct file *file)
 	spin_lock_irqsave(&vdev->slock, flags);
 	atomic_set(&vdev->state, TX_ISP_STATE_START);
 	spin_unlock_irqrestore(&vdev->slock, flags);
+	mutex_unlock(&vdev->mlock);
 	return ISP_SUCCESS;
 fh_alloc_fail:
+	mutex_unlock(&vdev->mlock);
 	return -ENOMEM;
 }
 
@@ -1169,8 +1204,7 @@ int tx_isp_frame_channel_device_register(frame_chan_vdev_t *vdev)
 
 	vdev->video = vfd;
 
-	v4l2_disable_ioctl_locking(vfd, VIDIOC_DQBUF);
-	v4l2_disable_ioctl_locking(vfd, VIDIOC_QBUF);
+	/* #1091: QBUF/DQBUF keep the ioctl lock (see frame_channel_vb2_lock) */
 	v4l2_disable_ioctl_locking(vfd, VIDIOC_DEFAULT_CMD_LISTEN_BUF);
 
 	/* open() can run as soon as the node is registered. */
