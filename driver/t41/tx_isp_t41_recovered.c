@@ -15013,7 +15013,11 @@ int32_t isp_core_tunning_open(uint32_t a0, uintptr_t a1)
 		*(uint32_t *)(void *)(tun + 148) = 3;
 		if (*(uint32_t *)(void *)(core + 468) == 10) {
 			*(uint32_t *)(void *)(tun + 24) = 1;
-			*(uint32_t *)(void *)(core + 468) = 0;
+			/* stock clears the word (its tisp_init already ran the
+			 * night event); here the first frame applies the night
+			 * mode through the open switch (#1113, see tisp_init) */
+			*(uint32_t *)(void *)(core + 468) =
+				t41_safe_tuning_events ? TX_ISP_DAYNIGHT_SWITCH : 0;
 		}
 	}
 	t41_tuning_open_done(&t41_tuning_open_count);
@@ -47193,7 +47197,22 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
 
     *(uint32_t *)(par + 156) = *(uint32_t *)(cfg + 156);
     if (*(uint32_t *)(par + 124) == 1) {
-        tisp_day_or_night_event(channel, 0, 1, 0);
+        /*
+         * Night start (StartNightMode before the sensor stream, #1113).
+         * Stock calls tisp_day_or_night_event(ch, 0, 1, 0) here.  With the
+         * event-18 callback quarantined (t41_safe_tuning_events) its lifted
+         * module refreshers are not used anywhere else (several still read
+         * unresolved .bss anchors), so only its state part runs here
+         * (day_night[ch] = 1; par+124 is already 1) and the bank copy,
+         * module refresh, TOP and CSC of the night mode are applied by the
+         * open running-mode switch on the first frame:
+         * isp_core_tunning_open turns the night-start word into a pending
+         * switch (core+468 = TX_ISP_DAYNIGHT_SWITCH).
+         */
+        if (t41_safe_tuning_events)
+            ((uint32_t *)(void *)day_night_storage)[channel] = 1;
+        else
+            tisp_day_or_night_event(channel, 0, 1, 0);
         system_reg_write(0xd030, 0xff008080);
         system_reg_write(0xd000, 0xffffffff);
     }
@@ -70391,33 +70410,26 @@ int32_t tisp_gib_ir_hist_update(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000033534 origin=fragment_seed original=tisp_gib_dn_params_refresh */
 int32_t tisp_gib_dn_params_refresh(uint32_t a0, uint32_t a1)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /*
+     * Stock tx-isp-t41.ko 0x33574: the per-channel context is gib_info[ch]
+     * (lui/addiu .bss+16016 = gib_info in the stock symbol table).  The lift
+     * lost that relocation and read 16016 bytes past ivdc_threshold_line in
+     * our layout (NULL -> oops when tisp_init starts in night mode, #1113).
+     * a1 == 1 (night): clear byte 808 of the GIB parameter block, then
+     * re-interpolate by the current again (info word 2), convert and write.
+     */
+    uint32_t *info;
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
-    v1 = (uintptr_t)v1 + 16016;
-    v0 = a0 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-
-    v1 = 1;
-    s0 = a0;
-
-    v0 = *(uint32_t *)((char *)(v0) + 0);
-    if (a1 != v1) { goto tisp_gib_dn_params_refresh0x34; }
-
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint8_t *)((char *)v1 + 808) = 0;
-
-tisp_gib_dn_params_refresh0x34:
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_gib_interp_by_again)(s0, *(uint32_t *)((char *)(v0) + 8), 1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gib_rgb2channel)(s0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_gib_write_reg)(s0, 0);
-
-    v0 = 0;
-
+    if (a0 >= ARRAY_SIZE(gib_info))
+        return -EINVAL;
+    info = (uint32_t *)(uintptr_t)gib_info[a0];
+    if (!t41_kernel_data_ptr(info))   /* GIB not initialised: stock would oops */
+        return -ENODEV;
+    if (a1 == 1)
+        *((uint8_t *)(uintptr_t)info[0] + 808) = 0;
+    tisp_gib_interp_by_again(a0, info[2], 1);
+    tisp_gib_rgb2channel(a0);
+    tisp_gib_write_reg(a0, 0);
     return 0;
 }
 
@@ -124677,7 +124689,8 @@ tisp_day_or_night_event0x410:
 
 tisp_day_or_night_event0x444:
     s2 = (uintptr_t)s4 + (uintptr_t)s2;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gib_dn_params_refresh)(a0);
+    /* #1113: stock passes a1 = s1 (night flag, move a1,s1 @0x6bba0) to the two-argument tisp_gib_dn_params_refresh */
+    v0 = (unsigned int *)(uintptr_t)tisp_gib_dn_params_refresh(a0, a1);
 
     v1 = *(uint32_t *)((char *)(s2) + 0);
     goto tisp_day_or_night_event0x1bc;
