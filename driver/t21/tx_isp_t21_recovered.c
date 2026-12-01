@@ -21160,108 +21160,41 @@ int32_t tisp_dmsc_fc_par_cfg(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001976c origin=fragment_seed original=tisp_dmsc_intp */
-int32_t tisp_dmsc_intp(uint32_t a0)
+int32_t tisp_dmsc_intp(uint32_t gain)
 {
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t s1 = 0;
-    uint32_t s2 = 0;
-    uint32_t *v0 = 0;
-    uintptr_t v1 = 0;
+    /* gain: integer part in the high half, fraction in the low half */
+    uint32_t gain_int = (int32_t)gain >> 16;
+    uint32_t gain_frac = gain & 0xffff;
 
-    s2 = (int32_t)a0 >> 16;
-    s1 = a0 & 65535;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp)((uintptr_t)a0 >> 16, a0 & 65535, &dmsc_hv_thres_1_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_hv_thres_1_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_hv_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_hv_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_aa_thres_1_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_aa_thres_1_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_aa_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_aa_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_hvaa_thres_1_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_hvaa_thres_1_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_hvaa_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_hvaa_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_uu_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_uu_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_uu_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_uu_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_alias_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_alias_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_alias_thres_1_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_alias_thres_1_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_alias_thres_2_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_alias_thres_2_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_alias_dir_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_alias_dir_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_nor_alias_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_nor_alias_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_sp_d_w_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_sp_d_w_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_sp_d_b_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_sp_d_b_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_sp_d_brig_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_sp_d_brig_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_sp_d_dark_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_sp_d_dark_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_sp_ud_w_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_sp_ud_w_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_sp_ud_b_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_sp_ud_b_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_sp_ud_brig_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_sp_ud_brig_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_sp_ud_dark_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_sp_ud_dark_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_sp_alias_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_sp_alias_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_rgb_dir_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_rgb_dir_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_rgb_alias_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_rgb_alias_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_fc_alias_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_fc_alias_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_fc_t1_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_fc_t1_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_fc_t1_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_fc_t1_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_fc_t2_stren_array);
-
-    *(uint32_t *)((char *)((char *)&dmsc_fc_t2_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dmsc_fc_t3_stren_array);
-
-    v1 = (uintptr_t)&dmsc_fc_t3_stren_intp;
-
-    *(uint32_t *)((char *)((char *)&dmsc_fc_t3_stren_intp)) = v0;
-    v0 = 0;
-
+    dmsc_hv_thres_1_intp = tisp_simple_intp(gain >> 16, gain & 0xffff, &dmsc_hv_thres_1_array);
+    dmsc_hv_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_hv_stren_array);
+    dmsc_aa_thres_1_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_aa_thres_1_array);
+    dmsc_aa_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_aa_stren_array);
+    dmsc_hvaa_thres_1_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_hvaa_thres_1_array);
+    dmsc_hvaa_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_hvaa_stren_array);
+    dmsc_uu_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_uu_thres_array);
+    dmsc_uu_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_uu_stren_array);
+    dmsc_alias_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_alias_stren_array);
+    dmsc_alias_thres_1_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_alias_thres_1_array);
+    dmsc_alias_thres_2_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_alias_thres_2_array);
+    dmsc_alias_dir_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_alias_dir_thres_array);
+    dmsc_nor_alias_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_nor_alias_thres_array);
+    dmsc_sp_d_w_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_sp_d_w_stren_array);
+    dmsc_sp_d_b_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_sp_d_b_stren_array);
+    dmsc_sp_d_brig_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_sp_d_brig_thres_array);
+    dmsc_sp_d_dark_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_sp_d_dark_thres_array);
+    dmsc_sp_ud_w_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_sp_ud_w_stren_array);
+    dmsc_sp_ud_b_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_sp_ud_b_stren_array);
+    dmsc_sp_ud_brig_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_sp_ud_brig_thres_array);
+    dmsc_sp_ud_dark_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_sp_ud_dark_thres_array);
+    dmsc_sp_alias_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_sp_alias_thres_array);
+    dmsc_rgb_dir_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_rgb_dir_thres_array);
+    dmsc_rgb_alias_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_rgb_alias_stren_array);
+    dmsc_fc_alias_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_fc_alias_stren_array);
+    dmsc_fc_t1_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_fc_t1_thres_array);
+    dmsc_fc_t1_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_fc_t1_stren_array);
+    dmsc_fc_t2_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_fc_t2_stren_array);
+    dmsc_fc_t3_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_fc_t3_stren_array);
     return 0;
 }
 
@@ -22568,90 +22501,35 @@ int32_t tisp_sdns_c_param_cfg(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001cb20 origin=fragment_seed original=tisp_sdns_intp */
-int32_t tisp_sdns_intp(uint32_t a0)
+int32_t tisp_sdns_intp(uint32_t gain)
 {
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t s1 = 0;
-    uint32_t s2 = 0;
-    uint32_t *v0 = 0;
-    uintptr_t v1 = 0;
+    /* gain: integer part in the high half, fraction in the low half */
+    uint32_t gain_int = (int32_t)gain >> 16;
+    uint32_t gain_frac = gain & 0xffff;
 
-    s2 = (int32_t)a0 >> 16;
-    s1 = a0 & 65535;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp)((uintptr_t)a0 >> 16, a0 & 65535, &sdns_y_dtl_thres_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_dtl_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_fus_slope_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_fus_slope_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_lum_divop_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_lum_divop_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_dtl_segop_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_dtl_segop_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_fus_segop_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_fus_segop_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_lum_segop_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_lum_segop_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_dsp_segop_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_dsp_segop_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_bsp_segop_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_bsp_segop_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_dtl_stren_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_dtl_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_fus_stren_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_fus_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_lum_stren_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_lum_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_dsp_stren_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_dsp_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_bsp_stren_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_bsp_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_bil_stren_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_bil_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_dtl_npv_0_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_dtl_npv_0_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_dtl_npv_1_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_dtl_npv_1_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_dtl_npv_2_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_dtl_npv_2_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_dtl_npv_3_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_dtl_npv_3_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_y_dtl_npv_4_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_y_dtl_npv_4_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_c_bas_wei_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_c_bas_wei_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_c_fus_mod_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_c_fus_mod_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_c_flu_cal_array);
-
-    *(uint32_t *)((char *)((char *)&sdns_c_flu_cal_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &sdns_c_flu_stren_array);
-
-    v1 = (uintptr_t)&sdns_c_flu_stren_intp;
-
-    *(uint32_t *)((char *)((char *)&sdns_c_flu_stren_intp)) = v0;
-    v0 = 0;
-
+    sdns_y_dtl_thres_intp = tisp_simple_intp(gain >> 16, gain & 0xffff, &sdns_y_dtl_thres_array);
+    sdns_y_fus_slope_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_fus_slope_array);
+    sdns_y_lum_divop_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_lum_divop_array);
+    sdns_y_dtl_segop_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dtl_segop_array);
+    sdns_y_fus_segop_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_fus_segop_array);
+    sdns_y_lum_segop_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_lum_segop_array);
+    sdns_y_dsp_segop_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dsp_segop_array);
+    sdns_y_bsp_segop_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_bsp_segop_array);
+    sdns_y_dtl_stren_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dtl_stren_array);
+    sdns_y_fus_stren_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_fus_stren_array);
+    sdns_y_lum_stren_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_lum_stren_array);
+    sdns_y_dsp_stren_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dsp_stren_array);
+    sdns_y_bsp_stren_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_bsp_stren_array);
+    sdns_y_bil_stren_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_bil_stren_array);
+    sdns_y_dtl_npv_0_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dtl_npv_0_array);
+    sdns_y_dtl_npv_1_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dtl_npv_1_array);
+    sdns_y_dtl_npv_2_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dtl_npv_2_array);
+    sdns_y_dtl_npv_3_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dtl_npv_3_array);
+    sdns_y_dtl_npv_4_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dtl_npv_4_array);
+    sdns_c_bas_wei_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_c_bas_wei_array);
+    sdns_c_fus_mod_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_c_fus_mod_array);
+    sdns_c_flu_cal_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_c_flu_cal_array);
+    sdns_c_flu_stren_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_c_flu_stren_array);
     return 0;
 }
 
@@ -24861,336 +24739,117 @@ int32_t tisp_mdns_c_adj_param_cfg(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ff6c origin=fragment_seed original=tisp_mdns_intp */
-int32_t tisp_mdns_intp(uint32_t a0)
+int32_t tisp_mdns_intp(uint32_t gain)
 {
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t s1 = 0;
-    uint32_t s2 = 0;
-    uint32_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    s2 = (int32_t)a0 >> 16;
-    s1 = a0 & 65535;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp)((uintptr_t)a0 >> 16, a0 & 65535, &mdns_sta_size_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_sta_size_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_pbt_size_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_pbt_size_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_sad_thres_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_sad_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_sta_thres_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_sta_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_pbt_thres_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_pbt_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_sad_stren_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_sad_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_sta_stren_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_sta_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_pbt_stren_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_pbt_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_sad_win_opt_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_sad_win_opt_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_sta_win_opt_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_sta_win_opt_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_pbt_win_opt_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_pbt_win_opt_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_sad_win_wei_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_sad_win_wei_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_sta_win_wei_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_sta_win_wei_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_pbt_win_wei_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_pbt_win_wei_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_sta_mv_num_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_sta_mv_num_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_pbt_mv_num_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_pbt_mv_num_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_sta_mx_num_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_sta_mx_num_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_pbt_mx_num_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_pbt_mx_num_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_ref_wei_min_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_ref_wei_min_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_ref_wei_max_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_ref_wei_max_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_edge_win_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_edge_win_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_bi_thres_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_bi_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_smj_thres_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_smj_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_swei_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_swei_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_mwei_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_mwei_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cs_bhold_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cs_bhold_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cm_bhold_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cm_bhold_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rs_bhold_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rs_bhold_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rm_bhold_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rm_bhold_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cs_bwin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cs_bwin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cm_bwin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cm_bwin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rs_bwin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rs_bwin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rm_bwin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rm_bwin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cs_iwin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cs_iwin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cm_iwin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cm_iwin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rs_iwin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rs_iwin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rm_iwin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rm_iwin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cs_ewin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cs_ewin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cm_ewin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cm_ewin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rs_ewin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rs_ewin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rm_ewin_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rm_ewin_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cs_sego_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cs_sego_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cm_sego_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cm_sego_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rs_sego_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rs_sego_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rm_sego_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rm_sego_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cs_stren_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cs_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_cm_stren_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_cm_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rs_stren_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rs_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_rm_stren_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_rm_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_0_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_0_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_1_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_1_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_2_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_2_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_3_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_3_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_4_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_4_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_5_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_5_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_6_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_6_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_7_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_7_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_8_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_8_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_9_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_9_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_a_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_a_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_b_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_b_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_c_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_c_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_d_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_d_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_e_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_e_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_c_f_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_c_f_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_0_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_0_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_1_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_1_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_2_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_2_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_3_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_3_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_4_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_4_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_5_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_5_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_6_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_6_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_7_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_7_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_8_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_8_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_9_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_9_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_a_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_a_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_b_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_b_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_c_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_c_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_d_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_d_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_e_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_e_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_shp_r_f_npv_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_shp_r_f_npv_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_adj_tedg_s_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_adj_tedg_s_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_adj_wedg_s_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_adj_wedg_s_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_adj_tlum_s_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_adj_tlum_s_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_y_adj_wlum_s_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_y_adj_wlum_s_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_sad_thres_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_sad_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_sad_win_opt_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_sad_win_opt_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_sad_stren_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_sad_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_sta_stren_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_sta_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_pbt_stren_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_pbt_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_ref_wei_min_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_ref_wei_min_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_ref_wei_max_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_ref_wei_max_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_cur_blur_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_cur_blur_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_ref_blur_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_ref_blur_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_smj_thres_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_smj_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_sfla_boh_t_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_sfla_boh_t_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_sfla_cut_t_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_sfla_cut_t_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_sfla_boh_s_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_sfla_boh_s_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_sfla_cut_s_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_sfla_cut_s_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_mfla_boh_t_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_mfla_boh_t_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_mfla_cut_t_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_mfla_cut_t_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_mfla_boh_s_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_mfla_boh_s_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_mfla_cut_s_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_mfla_cut_s_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_adj_tcrm_s_array);
-
-    *(uint32_t *)((char *)((char *)&mdns_c_adj_tcrm_s_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &mdns_c_adj_wcrm_s_array);
-
-    v1 = (uintptr_t)&mdns_c_adj_wcrm_s_intp;
-
-    *(uint32_t *)((char *)((char *)&mdns_c_adj_wcrm_s_intp)) = v0;
-    v0 = 0;
-
+    /* gain: integer part in the high half, fraction in the low half */
+    uint32_t gain_int = (int32_t)gain >> 16;
+    uint32_t gain_frac = gain & 0xffff;
+
+    mdns_sta_size_intp = tisp_simple_intp(gain >> 16, gain & 0xffff, &mdns_sta_size_array);
+    mdns_pbt_size_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_pbt_size_array);
+    mdns_y_sad_thres_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sad_thres_array);
+    mdns_y_sta_thres_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sta_thres_array);
+    mdns_y_pbt_thres_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_pbt_thres_array);
+    mdns_y_sad_stren_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sad_stren_array);
+    mdns_y_sta_stren_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sta_stren_array);
+    mdns_y_pbt_stren_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_pbt_stren_array);
+    mdns_y_sad_win_opt_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sad_win_opt_array);
+    mdns_y_sta_win_opt_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sta_win_opt_array);
+    mdns_y_pbt_win_opt_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_pbt_win_opt_array);
+    mdns_y_sad_win_wei_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sad_win_wei_array);
+    mdns_y_sta_win_wei_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sta_win_wei_array);
+    mdns_y_pbt_win_wei_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_pbt_win_wei_array);
+    mdns_y_sta_mv_num_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sta_mv_num_array);
+    mdns_y_pbt_mv_num_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_pbt_mv_num_array);
+    mdns_y_sta_mx_num_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sta_mx_num_array);
+    mdns_y_pbt_mx_num_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_pbt_mx_num_array);
+    mdns_y_ref_wei_min_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_ref_wei_min_array);
+    mdns_y_ref_wei_max_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_ref_wei_max_array);
+    mdns_y_edge_win_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_edge_win_array);
+    mdns_y_bi_thres_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_bi_thres_array);
+    mdns_y_smj_thres_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_smj_thres_array);
+    mdns_y_shp_swei_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_swei_array);
+    mdns_y_shp_mwei_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_mwei_array);
+    mdns_y_cs_bhold_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cs_bhold_array);
+    mdns_y_cm_bhold_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cm_bhold_array);
+    mdns_y_rs_bhold_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rs_bhold_array);
+    mdns_y_rm_bhold_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rm_bhold_array);
+    mdns_y_cs_bwin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cs_bwin_array);
+    mdns_y_cm_bwin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cm_bwin_array);
+    mdns_y_rs_bwin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rs_bwin_array);
+    mdns_y_rm_bwin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rm_bwin_array);
+    mdns_y_cs_iwin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cs_iwin_array);
+    mdns_y_cm_iwin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cm_iwin_array);
+    mdns_y_rs_iwin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rs_iwin_array);
+    mdns_y_rm_iwin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rm_iwin_array);
+    mdns_y_cs_ewin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cs_ewin_array);
+    mdns_y_cm_ewin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cm_ewin_array);
+    mdns_y_rs_ewin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rs_ewin_array);
+    mdns_y_rm_ewin_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rm_ewin_array);
+    mdns_y_cs_sego_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cs_sego_array);
+    mdns_y_cm_sego_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cm_sego_array);
+    mdns_y_rs_sego_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rs_sego_array);
+    mdns_y_rm_sego_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rm_sego_array);
+    mdns_y_cs_stren_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cs_stren_array);
+    mdns_y_cm_stren_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_cm_stren_array);
+    mdns_y_rs_stren_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rs_stren_array);
+    mdns_y_rm_stren_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_rm_stren_array);
+    mdns_y_shp_c_0_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_0_npv_array);
+    mdns_y_shp_c_1_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_1_npv_array);
+    mdns_y_shp_c_2_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_2_npv_array);
+    mdns_y_shp_c_3_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_3_npv_array);
+    mdns_y_shp_c_4_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_4_npv_array);
+    mdns_y_shp_c_5_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_5_npv_array);
+    mdns_y_shp_c_6_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_6_npv_array);
+    mdns_y_shp_c_7_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_7_npv_array);
+    mdns_y_shp_c_8_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_8_npv_array);
+    mdns_y_shp_c_9_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_9_npv_array);
+    mdns_y_shp_c_a_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_a_npv_array);
+    mdns_y_shp_c_b_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_b_npv_array);
+    mdns_y_shp_c_c_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_c_npv_array);
+    mdns_y_shp_c_d_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_d_npv_array);
+    mdns_y_shp_c_e_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_e_npv_array);
+    mdns_y_shp_c_f_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_c_f_npv_array);
+    mdns_y_shp_r_0_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_0_npv_array);
+    mdns_y_shp_r_1_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_1_npv_array);
+    mdns_y_shp_r_2_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_2_npv_array);
+    mdns_y_shp_r_3_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_3_npv_array);
+    mdns_y_shp_r_4_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_4_npv_array);
+    mdns_y_shp_r_5_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_5_npv_array);
+    mdns_y_shp_r_6_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_6_npv_array);
+    mdns_y_shp_r_7_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_7_npv_array);
+    mdns_y_shp_r_8_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_8_npv_array);
+    mdns_y_shp_r_9_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_9_npv_array);
+    mdns_y_shp_r_a_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_a_npv_array);
+    mdns_y_shp_r_b_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_b_npv_array);
+    mdns_y_shp_r_c_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_c_npv_array);
+    mdns_y_shp_r_d_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_d_npv_array);
+    mdns_y_shp_r_e_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_e_npv_array);
+    mdns_y_shp_r_f_npv_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_shp_r_f_npv_array);
+    mdns_y_adj_tedg_s_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_adj_tedg_s_array);
+    mdns_y_adj_wedg_s_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_adj_wedg_s_array);
+    mdns_y_adj_tlum_s_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_adj_tlum_s_array);
+    mdns_y_adj_wlum_s_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_adj_wlum_s_array);
+    mdns_c_sad_thres_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_sad_thres_array);
+    mdns_c_sad_win_opt_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_sad_win_opt_array);
+    mdns_c_sad_stren_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_sad_stren_array);
+    mdns_c_sta_stren_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_sta_stren_array);
+    mdns_c_pbt_stren_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_pbt_stren_array);
+    mdns_c_ref_wei_min_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_ref_wei_min_array);
+    mdns_c_ref_wei_max_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_ref_wei_max_array);
+    mdns_c_cur_blur_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_cur_blur_array);
+    mdns_c_ref_blur_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_ref_blur_array);
+    mdns_c_smj_thres_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_smj_thres_array);
+    mdns_c_sfla_boh_t_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_sfla_boh_t_array);
+    mdns_c_sfla_cut_t_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_sfla_cut_t_array);
+    mdns_c_sfla_boh_s_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_sfla_boh_s_array);
+    mdns_c_sfla_cut_s_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_sfla_cut_s_array);
+    mdns_c_mfla_boh_t_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_mfla_boh_t_array);
+    mdns_c_mfla_cut_t_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_mfla_cut_t_array);
+    mdns_c_mfla_boh_s_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_mfla_boh_s_array);
+    mdns_c_mfla_cut_s_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_mfla_cut_s_array);
+    mdns_c_adj_tcrm_s_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_adj_tcrm_s_array);
+    mdns_c_adj_wcrm_s_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_c_adj_wcrm_s_array);
     return 0;
 }
 
@@ -26333,87 +25992,34 @@ int32_t tisp_rdns_par_cfg(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024194 origin=fragment_seed original=tisp_dpc_intp */
-int32_t tisp_dpc_intp(uint32_t a0)
+int32_t tisp_dpc_intp(uint32_t gain)
 {
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t s1 = 0;
-    uint32_t s2 = 0;
-    uint32_t *v0 = 0;
-    uintptr_t v1 = 0;
+    /* gain: integer part in the high half, fraction in the low half */
+    uint32_t gain_int = (int32_t)gain >> 16;
+    uint32_t gain_frac = gain & 0xffff;
 
-    s2 = (int32_t)a0 >> 16;
-    s1 = a0 & 65535;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_simple_intp)((uintptr_t)a0 >> 16, a0 & 65535, &dpc_s_text_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_s_text_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m1_level_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m1_level_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m1_l0_fthres_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m1_l0_fthres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m1_l0_dthres_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m1_l0_dthres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m1_l1_hthres_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m1_l1_hthres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m1_l1_lthres_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m1_l1_lthres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m1_l1_d1_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m1_l1_d1_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m1_l1_d2_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m1_l1_d2_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m2_level_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m2_level_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m2_l0_thres_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m2_l0_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m2_l1_ldthres_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m2_l1_ldthres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &dpc_d_m2_l1_pdthres_array);
-
-    *(uint32_t *)((char *)((char *)&dpc_d_m2_l1_pdthres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &ctr_stren_array);
-
-    *(uint32_t *)((char *)((char *)&ctr_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &ctr_md_thres_array);
-
-    *(uint32_t *)((char *)((char *)&ctr_md_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &ctr_el_thres_array);
-
-    *(uint32_t *)((char *)((char *)&ctr_el_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &ctr_eh_thres_array);
-
-    *(uint32_t *)((char *)((char *)&ctr_eh_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &rdns_stren_array);
-
-    *(uint32_t *)((char *)((char *)&rdns_stren_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &rdns_std_thres_array);
-
-    *(uint32_t *)((char *)((char *)&rdns_std_thres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &rdns_y_fthres_array);
-
-    *(uint32_t *)((char *)((char *)&rdns_y_fthres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &rdns_y_tthres_array);
-
-    *(uint32_t *)((char *)((char *)&rdns_y_tthres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &rdns_uv_fthres_array);
-
-    *(uint32_t *)((char *)((char *)&rdns_uv_fthres_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tisp_simple_intp)(s2, s1, &rdns_uv_tthres_array);
-
-    v1 = (uintptr_t)&rdns_uv_tthres_intp;
-
-    *(uint32_t *)((char *)((char *)&rdns_uv_tthres_intp)) = v0;
-    v0 = 0;
-
+    dpc_s_text_thres_intp = tisp_simple_intp(gain >> 16, gain & 0xffff, &dpc_s_text_thres_array);
+    dpc_d_m1_level_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m1_level_array);
+    dpc_d_m1_l0_fthres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m1_l0_fthres_array);
+    dpc_d_m1_l0_dthres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m1_l0_dthres_array);
+    dpc_d_m1_l1_hthres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m1_l1_hthres_array);
+    dpc_d_m1_l1_lthres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m1_l1_lthres_array);
+    dpc_d_m1_l1_d1_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m1_l1_d1_thres_array);
+    dpc_d_m1_l1_d2_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m1_l1_d2_thres_array);
+    dpc_d_m2_level_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m2_level_array);
+    dpc_d_m2_l0_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m2_l0_thres_array);
+    dpc_d_m2_l1_ldthres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m2_l1_ldthres_array);
+    dpc_d_m2_l1_pdthres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m2_l1_pdthres_array);
+    ctr_stren_intp = tisp_simple_intp(gain_int, gain_frac, &ctr_stren_array);
+    ctr_md_thres_intp = tisp_simple_intp(gain_int, gain_frac, &ctr_md_thres_array);
+    ctr_el_thres_intp = tisp_simple_intp(gain_int, gain_frac, &ctr_el_thres_array);
+    ctr_eh_thres_intp = tisp_simple_intp(gain_int, gain_frac, &ctr_eh_thres_array);
+    rdns_stren_intp = tisp_simple_intp(gain_int, gain_frac, &rdns_stren_array);
+    rdns_std_thres_intp = tisp_simple_intp(gain_int, gain_frac, &rdns_std_thres_array);
+    rdns_y_fthres_intp = tisp_simple_intp(gain_int, gain_frac, &rdns_y_fthres_array);
+    rdns_y_tthres_intp = tisp_simple_intp(gain_int, gain_frac, &rdns_y_tthres_array);
+    rdns_uv_fthres_intp = tisp_simple_intp(gain_int, gain_frac, &rdns_uv_fthres_array);
+    rdns_uv_tthres_intp = tisp_simple_intp(gain_int, gain_frac, &rdns_uv_tthres_array);
     return 0;
 }
 

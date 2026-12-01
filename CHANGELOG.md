@@ -7,6 +7,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-01: T23 log strings of 7 functions from their own stock source file (openimp #1082)
 
 - The lifted T23 unit maps the stock per-file `$LCnn` string labels onto one global `LCnn` table, so log calls printed another file's text (e.g. the IVDC DMA-done line printed "ISP EV value log2: %d"). A script (`audit/delift/work-big/lc_map.py`: stock symtab + `$LC` relocations per function vs our `&LCnn`) lists 87 wrong sites in linked functions; 12 unambiguous ones are fixed: tx_isp_init, tisp_msca_set_omi_api, apical_isp_sensor_hvflip_update (also restores its `%s:%d` arguments: function name and line instead of a raw rodata offset), tisp_gib_gain_interpolation, ivdc_core_interrupt_service_routine, tisp_g_ncuinfo, __enqueue_in_driver. Object code: only `apical_isp_sensor_hvflip_update` changes instructions; all other differences are .rodata offsets. The remaining sites (apical_isp_core_ops_s_ctrl/g_ctrl, tisp_core_switch_bin, ...) stay listed in #1082. Host tests only.
+## 2026-12-01: T21 driver de-lift: 4 gain-interpolation functions readable, bit-exact (openimp #539)
+
+- `tisp_mdns_intp` (105 tables), `tisp_dmsc_intp`, `tisp_sdns_intp`, `tisp_dpc_intp` in `driver/t21/tx_isp_t21_recovered.c`: the lifted cast-call/store pairs are plain `X_intp = tisp_simple_intp(gain_int, gain_frac, &X_array);` lines; object code unchanged (`check-soc t21`: 631 SAME). Host tests only.
 
 ## 2026-12-01: T23 driver de-lift: 4 large lifted functions readable, bit-exact (openimp #539)
 
