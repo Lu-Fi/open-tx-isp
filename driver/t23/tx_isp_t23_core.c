@@ -1124,6 +1124,14 @@ static ssize_t regtrace_t23_vic_proc_write(struct file *file,
                                            size_t count, loff_t *ppos);
 static unsigned char video_input_cmd_buf[128] = "null";
 static struct proc_dir_entry *regtrace_t23_isp_proc_root;
+/* openimp #1103: /proc/jz/isp isp-w01 (CSI) and isp-fs like the vendor (tx_isp_create_graph_and_nodes creates one entry
+ * per subdev with proc fops; isp_csi_fops / isp_framesource_fops stayed empty here).  Own section: no .bss/.data shift. */
+#define T23C3 __attribute__((section(".t23c3")))
+static struct file_operations t23_proc_fops[2] T23C3;      /* filled in t23_proc_more_create */
+static void *t23_proc_sd[2] T23C3;                          /* CSI, FS subdev (proc data) */
+static struct proc_dir_entry *t23_proc_pe[2] T23C3;
+static void t23_proc_more_create(void);
+static void t23_proc_more_remove(int i);
 static const char LC5[] = "The parameter is invalid!\n";
 static const char LC6[] = "get %s failed!\n";
 static const char LC7[] = "The %s was not found!\n";
@@ -9995,6 +10003,10 @@ static int regtrace_t23_vin_proc_init(void)
         regtrace_t23_isp_proc_root = NULL;
         return -ENOMEM;
     }
+    /* openimp #1103: the vendor names the VIN node isp-w00 (0444, video_input_cmd_fops); "vin" stays as the
+     * open alias (README, beyond vendor) */
+    proc_create("isp-w00", 0444, regtrace_t23_isp_proc_root, &video_input_cmd_fops);
+    t23_proc_more_create();
 
     return 0;
 }
@@ -10004,6 +10016,7 @@ static void regtrace_t23_vin_proc_exit(void)
     if (regtrace_t23_isp_proc_root) {
         remove_proc_subtree("jz/isp", NULL);
         regtrace_t23_isp_proc_root = NULL;
+        t23_proc_pe[0] = t23_proc_pe[1] = NULL;   /* removed with the subtree */
     }
 }
 
@@ -21051,6 +21064,8 @@ static int regtrace_t23_probe_csi_safe(struct platform_device *pdev)
         goto fail;
     *(uint32_t *)(csi + 52) = (uint32_t)(uintptr_t)&isp_csi_fops;
     *(uint32_t *)(csi + 212) = (uint32_t)(uintptr_t)csi;
+    t23_proc_sd[0] = csi;          /* openimp #1103: /proc/jz/isp/isp-w01 */
+    t23_proc_more_create();
     *(uint32_t *)(csi + 300) = 1;
     private_spin_lock_init((spinlock_t *)(csi + 304));
     private_raw_mutex_init((struct mutex *)(csi + 304), "csi->mlock", 0);
@@ -21232,6 +21247,8 @@ static int regtrace_t23_probe_fs_safe(struct platform_device *pdev)
     *(uint32_t *)(fs + 228) = 1;
     *(uint32_t *)(fs + 52) = (uint32_t)(uintptr_t)&isp_framesource_fops;
     regtrace_t23_fs_sd = fs;
+    t23_proc_sd[1] = fs;           /* openimp #1103: /proc/jz/isp/isp-fs */
+    t23_proc_more_create();
     printk(KERN_INFO "t23: safe probe fs sd=%p channels=%u\n",
            fs, *(uint32_t *)(fs + 224));
     return 0;
@@ -21457,6 +21474,7 @@ static int regtrace_t23_remove_csi_safe(struct platform_device *pdev)
     void __iomem *phy;
     struct resource *phy_res;
 
+    t23_proc_more_remove(0);       /* openimp #1103: the node holds the CSI subdev */
     if (!csi)
         return 0;
     phy = (void __iomem *)(uintptr_t)*(uint32_t *)(csi + 320);
@@ -21520,6 +21538,7 @@ static int regtrace_t23_remove_fs_safe(struct platform_device *pdev)
 {
     unsigned char *fs = platform_get_drvdata(pdev);
 
+    t23_proc_more_remove(1);       /* openimp #1103: the node holds the FS subdev */
     regtrace_t23_release_subdev_safe(pdev, fs, false, false, NULL);
     private_kfree(fs);
     regtrace_t23_fs_sd = NULL;
@@ -36441,6 +36460,142 @@ isp_framesource_show0x400:
     v0 = 0;
 
     return 0;
+}
+
+/* openimp #1103: vendor isp_csi_show (T23 1.3.0 tx-isp-t23.ko 0x15110): seq private = the CSI subdev, +0xd4 its device,
+ * +0xb8 the register base; 0x20 / 0x24 when set, then 0x14; returns 0 (T23: the text is shown). */
+static int t23_isp_csi_show(struct seq_file *m, void *v)
+{
+    uintptr_t sd = (uintptr_t)m->private, dev, base;
+    uint32_t r20, r24;
+
+    if (!sd || sd >= 0xfffff001U || !(dev = *(uintptr_t *)(sd + 0xd4)) || dev >= 0xfffff001U ||
+        !(base = *(uintptr_t *)(dev + 0xb8))) {   /* vendor: no check of the register base */
+        isp_printf(2, "The parameter is invalid!\n");
+        return 0;
+    }
+    r20 = readl((void __iomem *)(base + 0x20));
+    r24 = readl((void __iomem *)(base + 0x24));
+    if (r20)
+        seq_printf(m, "0x0020 is  0x%08x\n", r20);
+    if (r24)
+        seq_printf(m, "0x0024 is  0x%08x\n", r24);
+    if (r20 || r24)
+        seq_printf(m, "0x0014 is  0x%08x\n", readl((void __iomem *)(base + 0x14)));
+    return 0;
+}
+
+/* vendor dump_isp_csi_open 0x150c8: single_open_size(file, isp_csi_show, PDE_DATA(inode), 0x400) */
+static int t23_dump_isp_csi_open(struct inode *inode, struct file *file)
+{
+    return single_open_size(file, t23_isp_csi_show, PDE_DATA(inode), 0x400);
+}
+
+/* openimp #1103: vendor isp_framesource_show (0x1da6c): seq private = the FS subdev, +0xd4 the FS device, +0xdc the
+ * channel array (stride 0x2ec), +0xe0 the count.  Per running channel (+0x2d0 == 4): format +0x248, size +0x240/+0x244,
+ * scaler +0x284, crop +0x270, queued (+0x210, node - 0x24) and done (+0x21c, node - 0x2c) lists under the lock +0x2c4,
+ * output/lost +0x2e0/+0x2e4, ch0 pre-dequeue counters, 64 buffer slots +0x10c.  Better than the vendor: list walks stop
+ * after 64 nodes or at a NULL link. */
+static int t23_isp_framesource_show(struct seq_file *m, void *v)
+{
+    uintptr_t sd = (uintptr_t)m->private, fs;
+    int i, k;
+
+    if (!sd || sd >= 0xfffff001U || !(fs = *(uintptr_t *)(sd + 0xd4)) || fs >= 0xfffff001U) {
+        isp_printf(2, "The parameter is invalid!\n");
+        return 0;
+    }
+    for (i = 0; i < *(int32_t *)(fs + 0xe0); i++) {
+        uintptr_t ch = *(uintptr_t *)(fs + 0xdc) + (uintptr_t)i * 0x2ec;
+        struct list_head *h, *n;
+        unsigned long flags;
+
+        seq_printf(m, "############## framesource %d ###############\n", i);
+        seq_printf(m, "chan status: %s\n", *(int32_t *)(ch + 0x2d0) == 4 ? "running" : "stop");
+        if (*(int32_t *)(ch + 0x2d0) != 4)
+            continue;
+        seq_printf(m, "output pixformat: %c%c%c%c\n", *(char *)(ch + 0x248), *(char *)(ch + 0x249),
+                   *(char *)(ch + 0x24a), *(char *)(ch + 0x24b));
+        seq_printf(m, "output resolution: %d * %d\n", *(int32_t *)(ch + 0x240), *(int32_t *)(ch + 0x244));
+        seq_printf(m, "scaler : %s\n", *(uint8_t *)(ch + 0x284) ? "enable" : "disable");
+        if (*(uint8_t *)(ch + 0x284)) {
+            seq_printf(m, "scaler width: %d\n", *(int32_t *)(ch + 0x288));
+            seq_printf(m, "scaler height: %d\n", *(int32_t *)(ch + 0x28c));
+        }
+        seq_printf(m, "crop : %s\n", *(uint8_t *)(ch + 0x270) ? "enable" : "disable");
+        if (*(uint8_t *)(ch + 0x270)) {
+            seq_printf(m, "crop top: %d\n", *(int32_t *)(ch + 0x274));
+            seq_printf(m, "crop left: %d\n", *(int32_t *)(ch + 0x278));
+            seq_printf(m, "crop width: %d\n", *(int32_t *)(ch + 0x27c));
+            seq_printf(m, "crop height: %d\n", *(int32_t *)(ch + 0x280));
+        }
+        seq_printf(m, "the state of buffers:\n");
+        spin_lock_irqsave((spinlock_t *)(ch + 0x2c4), flags);
+        seq_printf(m, "queue count: %d\n", *(int32_t *)(ch + 0x218));
+        h = (struct list_head *)(ch + 0x210);
+        for (n = h->next, k = 0; n && n != h && k < 64; n = n->next, k++)
+            seq_printf(m, "queue addr: 0x%08lx\n", *(unsigned long *)((char *)n - 0x24));
+        seq_printf(m, "done count: %d\n", *(int32_t *)(ch + 0x224));
+        h = (struct list_head *)(ch + 0x21c);
+        for (n = h->next, k = 0; n && n != h && k < 64; n = n->next, k++)
+            seq_printf(m, "done addr: 0x%08lx\n", *(unsigned long *)((char *)n - 0x2c));
+        spin_unlock_irqrestore((spinlock_t *)(ch + 0x2c4), flags);
+        seq_printf(m, "the output buffers is: %d\n", *(int32_t *)(ch + 0x2e0));
+        seq_printf(m, "the losted buffers is: %d\n", *(int32_t *)(ch + 0x2e4));
+        if (i == 0) {   /* the open driver keeps no pre-dequeue counters (the lifted objects are not even emitted): 0 */
+            seq_printf(m, "ch0_pre_dequeue_drop is: %d\n", 0);
+            seq_printf(m, "ch0_pre_dequeue_intc_ahead_cnt is: %d\n", 0);
+            seq_printf(m, "pdq cnt: %d, pdq intc cnt:%d, pdq intc cnt1:%d\n", 0, 0, 0);
+        }
+        seq_printf(m, "---------------------------\n");
+        for (k = 0; k < 64; k++) {
+            uintptr_t vb = *(uintptr_t *)(ch + 0x10c + 4 * k);
+
+            if (vb)
+                seq_printf(m, "buf:%d, state:%d, buf_state:%d, buf_qcnt:%d, buf_dqcnt:%d\n", k,
+                           *(int32_t *)(vb + 0x48), *(uint8_t *)(vb + 0x4c), *(int32_t *)(vb + 0x50),
+                           *(int32_t *)(vb + 0x54));
+        }
+    }
+    return 0;
+}
+
+/* vendor dump_isp_framesource_open 0x1da24: single_open_size(file, isp_framesource_show, PDE_DATA(inode), 0x800) */
+static int t23_dump_isp_framesource_open(struct inode *inode, struct file *file)
+{
+    return single_open_size(file, t23_isp_framesource_show, PDE_DATA(inode), 0x800);
+}
+
+static void t23_proc_more_create(void)
+{
+    int i;
+
+    if (!regtrace_t23_isp_proc_root)
+        return;
+    for (i = 0; i < 2; i++) {
+        struct file_operations *fo = &t23_proc_fops[i];
+
+        if (t23_proc_pe[i] || !t23_proc_sd[i])
+            continue;
+        if (!fo->open) {
+            fo->owner = THIS_MODULE;
+            fo->open = i == 0 ? t23_dump_isp_csi_open : t23_dump_isp_framesource_open;
+            fo->llseek = seq_lseek;
+            fo->read = seq_read;
+            fo->release = single_release;
+        }
+        t23_proc_pe[i] = proc_create_data(i == 0 ? "isp-w01" : "isp-fs", 0444, regtrace_t23_isp_proc_root, fo,
+                                          t23_proc_sd[i]);
+    }
+}
+
+static void t23_proc_more_remove(int i)
+{
+    if (t23_proc_pe[i]) {
+        proc_remove(t23_proc_pe[i]);
+        t23_proc_pe[i] = NULL;
+    }
+    t23_proc_sd[i] = NULL;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000dfd0 origin=model_output original=__fill_v4l2_buffer */

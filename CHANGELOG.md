@@ -28,6 +28,19 @@ rc 0, 3 rounds each, 0 oops. Before: only isp-m0 and isp-w02 existed.
   `$LC`-normalised: 1674 SAME + 7 new functions + 3 intended DIFF (tx_isp_subdev_init, tx_isp_core_remove,
   tx_isp_vic_remove); the raw extra DIFFs are `.rodata.str1.4` addends only.
 - Content gaps found on the device (VIN state never 4, fs done/output/dq counters and pixformat not kept): openimp #1119.
+## 2026-12-01: T23 /proc/jz/isp isp-w00, isp-w01 and isp-fs like the vendor (openimp #1103) - host-only, proof pending
+
+- The vendor T23 1.3.0 module creates isp-w00 (VIN), isp-w01 (CSI), isp-w02, isp-m0, isp-fs, isp-ivdc; the open
+  module had isp-m0, isp-w02, isp-ivdc and the VIN node under the open name "vin" (kept as alias). isp_csi_fops /
+  isp_framesource_fops were empty and the lifted opens passed a wrong show pointer.
+- New: isp-w00 (0444, video_input_cmd_fops), isp-w01 / isp-fs (0444, created from the CSI / FS probe once
+  /proc/jz/isp exists, removed with their subdev). Shows from the vendor ko: `isp_csi_show` 0x15110 (CSI +0xd4 ->
+  +0xb8 regs 0x20/0x24/0x14, returns 0), `isp_framesource_show` 0x1da6c (stride 0x2ec, lists +0x210/+0x21c, lock
+  +0x2c4, buffer slots +0x10c), opens 0x150c8 (0x400) / 0x1da24 (0x800). The ch0 pre-dequeue counters print 0: the
+  open driver keeps none (the lifted objects are not emitted). List walks stop after 64 nodes.
+- Layout: new objects in section `.t23c3`; check-soc t23 `$LC`-normalised 848 SAME + 5 new + 6 DIFF (the 5 touched
+  functions + ispcore_interrupt_service_routine, whose instructions are identical by symbol disassembly: objcmp count
+  artefact).
 
 ## 2026-12-01: T30 lifted log/format strings mapped to the vendor strings, LDC parameter file name (openimp #1107)
 
