@@ -938,6 +938,35 @@ static void t23_aelift_ev_event(uint32_t q10, uint32_t hi)
 	}
 }
 
+#include "../common/tx_isp_ae_speed.h"
+
+/* openimp #1104: switchable AE fall speed (beyond vendor, default 0 = the bin values; driver/common/tx_isp_ae_speed.h) */
+static int t23_ae_speed;
+module_param_named(ae_speed, t23_ae_speed, int, 0644);
+MODULE_PARM_DESC(ae_speed, "AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
+static unsigned int t23_ae_speed_custom[5];
+module_param_named(ae_speed_dn, t23_ae_speed_custom[0], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (bin 0x9a), 0 = bin");
+module_param_named(ae_speed_dnk, t23_ae_speed_custom[1], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dnk, "ae_speed=3: linear/quadratic knee, Q10 (bin 0x200), 0 = bin");
+module_param_named(ae_speed_min, t23_ae_speed_custom[2], uint, 0644);
+MODULE_PARM_DESC(ae_speed_min, "ae_speed=3: minimum step, Q10 (bin 4), 0 = bin");
+module_param_named(ae_speed_boost, t23_ae_speed_custom[3], uint, 0644);
+MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (_exp_parameter[7]/[8], bin 1-2), 0 = bin");
+module_param_named(ae_speed_hist, t23_ae_speed_custom[4], uint, 0644);
+MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (_exp_parameter[2], bin 1 or 15), 0 = bin");
+static struct tx_isp_ae_speed_state t23_ae_speed_st;
+
+static void t23_ae_speed_update(void)
+{
+	int mode = ACCESS_ONCE(t23_ae_speed);
+
+	if (mode == 0 && !t23_ae_speed_st.active)
+		return;
+	tx_isp_ae_speed_apply((uint32_t *)oem_ae_ev_step, (uint32_t *)oem__exp_parameter,
+			   ((uint32_t *)oem__AePointPos)[0], mode, t23_ae_speed_custom, &t23_ae_speed_st);
+}
+
 static void t23_aelift_work_fn(struct work_struct *work)
 {
 	struct t23_aelift_event ev[T23_AELIFT_EVENTS];
@@ -949,6 +978,7 @@ static void t23_aelift_work_fn(struct work_struct *work)
 		mutex_unlock(&t23_aelift_mutex);
 		return;
 	}
+	t23_ae_speed_update();
 	T23_AELIFT_CALL(LA_tisp_ae0_process, 0, 0, 0, 0);
 	mutex_unlock(&t23_aelift_mutex);
 	/* stock tisp_ae0_process: complete(&ae_algo_comp) while ta_custom_en == 1 */

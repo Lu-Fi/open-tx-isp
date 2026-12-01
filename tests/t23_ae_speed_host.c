@@ -1,0 +1,45 @@
+/* openimp #1104: driver/common/tx_isp_ae_speed.h - the switchable AE fall speed (default 0 = vendor words untouched) */
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "../driver/common/tx_isp_ae_speed.h"
+
+static int fails;
+#define CHECK(c, m) do { if (!(c)) { printf("FAIL: %s\n", m); fails++; } } while (0)
+
+int main(void)
+{
+	/* sc2336p-t23 day bank: ae_ev_step, _exp_parameter (Q10) */
+	const uint32_t step0[5] = { 0x9a, 0x64, 4, 0x400, 0x200 };
+	const uint32_t exp0[11] = { 1, 0xa, 1, 0x445c, 0x2000, 4, 6, 2, 2, 0, 2 };
+	uint32_t step[5], expp[11], cust[5] = { 0, 0, 0, 0, 0 };
+	struct tx_isp_ae_speed_state s;
+
+	memcpy(step, step0, sizeof(step)); memcpy(expp, exp0, sizeof(expp)); memset(&s, 0, sizeof(s));
+	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 0, cust, &s) == 0, "mode 0 writes nothing");
+	CHECK(!memcmp(step, step0, sizeof(step)) && !memcmp(expp, exp0, sizeof(expp)), "mode 0 keeps the bin words");
+
+	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 1, cust, &s) == 1, "mode 1 writes");
+	CHECK(step[0] == 0x133 && step[4] == 0x100 && step[2] == 8 && step[1] == 0x64 && step[3] == 0x400, "mode 1 ae_ev_step");
+	CHECK(expp[7] == 2 && expp[8] == 2 && expp[2] == 1, "mode 1 keeps the boost, history 1");
+	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 1, cust, &s) == 0, "mode 1 again: no write");
+
+	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 2, cust, &s) == 1 && step[0] == 0x100 && expp[7] == 128 && expp[8] == 128,
+	      "mode 2 set");
+	/* stock params refresh (day/night) reloads the bank: new snapshot, set applied again */
+	memcpy(step, step0, sizeof(step)); memcpy(expp, exp0, sizeof(expp)); step[1] = 0x33; expp[2] = 0x693;
+	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 2, cust, &s) == 1 && step[0] == 0x100 && step[1] == 0x33, "re-apply after refresh");
+	CHECK(expp[2] == 1, "history 1 after refresh");
+	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 0, cust, &s) == 1, "back to 0 restores");
+	CHECK(step[0] == 0x9a && step[4] == 0x200 && step[2] == 4 && expp[7] == 2 && expp[8] == 2 && step[1] == 0x33 && expp[2] == 0x693,
+	      "restored words = the refreshed bank");
+	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 0, cust, &s) == 0, "0 after restore: no write");
+
+	/* custom, 0 = keep; Q16 bank (stock .data defaults) scales the Q10 values */
+	cust[0] = 0x200;
+	CHECK(tx_isp_ae_speed_apply(step, expp, 16, 3, cust, &s) == 1 && step[0] == 0x200 << 6 && step[4] == 0x200 && step[2] == 4,
+	      "custom dn only, Q16");
+	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 7, cust, &s) == 1 && step[0] == 0x9a, "unknown mode = vendor");
+	printf("t23_ae_speed_host: %s\n", fails ? "FAIL" : "OK");
+	return fails != 0;
+}

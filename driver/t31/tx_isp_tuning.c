@@ -4353,6 +4353,25 @@ module_param_named(ae_fifo_depth_override, ae_fifo_depth_override, uint,
 MODULE_PARM_DESC(ae_fifo_depth_override,
 		 "Override the tuning binary's measured-luma FIFO depth (0 = tuning, max 15)");
 
+/* openimp #1104: switchable AE fall speed (beyond vendor, default 0 = the bin values; driver/common/tx_isp_ae_speed.h).
+ * Applied to ae_ev_step / _exp_parameter before every ae0_tune2 run; a params refresh (day/night) is re-snapshotted. */
+#include "../common/tx_isp_ae_speed.h"
+static int ae_speed;
+module_param_named(ae_speed, ae_speed, int, 0644);
+MODULE_PARM_DESC(ae_speed, "AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
+static unsigned int ae_speed_custom[5];
+module_param_named(ae_speed_dn, ae_speed_custom[0], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (bin 0x9a), 0 = bin");
+module_param_named(ae_speed_dnk, ae_speed_custom[1], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dnk, "ae_speed=3: linear/quadratic knee, Q10 (bin 0x200), 0 = bin");
+module_param_named(ae_speed_min, ae_speed_custom[2], uint, 0644);
+MODULE_PARM_DESC(ae_speed_min, "ae_speed=3: minimum step, Q10 (bin 4), 0 = bin");
+module_param_named(ae_speed_boost, ae_speed_custom[3], uint, 0644);
+MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (_exp_parameter[7]/[8], bin 1-2), 0 = bin");
+module_param_named(ae_speed_hist, ae_speed_custom[4], uint, 0644);
+MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (_exp_parameter[2], bin 1 or 15), 0 = bin");
+static struct tx_isp_ae_speed_state ae_speed_st;
+
 /* Diagnostic override for the sensor-to-ISP gain phase.  Zero keeps the
  * tuning binary's OEM value; GC2053 supplies two frames.  The recovered
  * driver applies sensor exposure through an asynchronous worker, so a live
@@ -6161,6 +6180,9 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     uint32_t ev_ratio;
 
     (void)q;
+    if (ACCESS_ONCE(ae_speed) != 0 || ae_speed_st.active)
+        tx_isp_ae_speed_apply(ae_ev_step.data, _exp_parameter.data, _AePointPos.data[0], ACCESS_ONCE(ae_speed),
+                              ae_speed_custom, &ae_speed_st);
     ae0_tune2_init(&t, wmean, fifo_target);
     ae0_tune2_tables(&t);
     t.luma = ae0_tune2_luma(&t);

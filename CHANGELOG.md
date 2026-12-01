@@ -4,6 +4,25 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: switchable faster AE fall after a brightness rise on T23 / T31, default off (openimp #1104, beyond vendor)
+
+Host-tested (closed-loop simulation of the bit-exact OEM AE step, stock tx-isp-t23.ko replay in the MIPS emulator,
+`make -C tests t23_ae_speed_host`); T23 device proof on the sc1a4t board (AE comp step); light-box run pending.
+
+- Cause of the light-box gap (lamp on: T40 1.65-1.95 s, T20/T21/T23 3.4-5.1 s): not the AE law and not the step
+  values. The AE step of T21/T23/T31 (`ae0_tune2`) and T40 (`tisp_ae_long_tune2`) is the same law, and the bins
+  carry the same step set (sc830ai-t40, sc2336p-t23, sc1a4t-t23, sc2336-t31, sc4336p-t31: fall 0x9a, minimum step 4,
+  knee 0x200, stable band 0x47e / 0x3b6 / 1 / 1, Q10). A clipped picture falls ~0.2 stop per frame on every SoC (ISP
+  traces: T40 0.86x, T23 0.87x, T20 0.88x per frame). The gap is frame rate (box T20/T23 15 fps, T40 20 fps), EV
+  distance (T23 8.7-9.1 stops, T40 6.2-6.6: the sc2336p needs 5x less exposure for the lit box), the minimum-step tail
+  with the antiflicker IT ladder at the end, and the T40 output luma that stops moving ~25 % of EV before the AE ends.
+- New module parameter `ae_speed` (0644, T23 and T31; `driver/common/tx_isp_ae_speed.h`): 0 = bin values (vendor,
+  default), 1 = T40-equal set (fall 0x133, knee 0x100, min step 8, luma history 1), 2 = fast set (fall 0x100 +
+  over-exposed boost 128, knee 0x100, min step 8, history 1), 3 = custom (`ae_speed_dn/_dnk/_min/_boost/_hist`,
+  0 = bin value). Written into `ae_ev_step` / `_exp_parameter` before every AE run; a day/night params refresh is
+  re-snapshotted; back to 0 restores the bin words. The history word matters: with the 15-frame luma history of
+  sc1a4t / sc2336-t31 / sc4336p-t31 the larger steps oscillate (device, first prototype without it).
+
 ## 2026-12-01: T23 AWB keeps its target like the vendor (_awb_mf_para hold and ramp) (openimp #1068)
 
 Host-tested (emulator driver/t23/audit/awb_cadence_emu.py: stock pike 1.3.0 tx-isp-t23.ko vs built objects, sc2336p IQ, 200 AWB runs per case); light-box regtrace proof owed (audit/DEVICE_PROOFS_OWED.md).
