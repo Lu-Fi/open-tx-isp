@@ -7008,7 +7008,7 @@ int32_t vic_core_ops_init(uintptr_t a0, uintptr_t a1);
 int32_t dump_vic_reg(uintptr_t vic);
 void check_vic_error(void);
 void tx_vic_enable_irq(int32_t arg1);
-void * tx_vic_disable_irq(int32_t arg1);
+void * tx_vic_disable_irq(int32_t irq_index);
 int64_t vic_core_s_stream(uintptr_t a0, uintptr_t a1);
 int32_t tx_isp_vic_slake_subdev(void *arg1);
 int64_t vic_mdma_enable(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6);
@@ -7052,7 +7052,8 @@ int64_t csi_phy_start(uintptr_t a0, uint32_t a1);
 int64_t isp_csi_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2);
 int32_t csi_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int64_t tx_isp_csi_activate_subdev(uintptr_t a0);
-int32_t csi_video_s_stream(void *arg1, int32_t *arg2);
+struct t40_csi_stream_cmd;
+int32_t csi_video_s_stream(void *sd, struct t40_csi_stream_cmd *cmd);
 int tx_isp_csi_slake_subdev(void *arg1);
 int32_t dump_csi_reg(uintptr_t a0);
 void check_csi_error(void);
@@ -7336,7 +7337,8 @@ int32_t sensor_read_black_pedestal(void);
 int32_t sensor_start_changes(void);
 uint32_t sensor_get_id(uintptr_t state);
 int32_t sensor_set_wdr_mode(void);
-int64_t sensor_fps_control(uint32_t a0, uintptr_t a1);
+struct t40_sensor_fps_state;
+int64_t sensor_fps_control(uint32_t fps, struct t40_sensor_fps_state *state);
 int32_t sensor_get_lines_per_second(void);
 void* sensor_set_fps(uint32_t a0, uintptr_t a1);
 uint32_t sensor_set_mode(uint32_t a0, uintptr_t a1);
@@ -32384,31 +32386,31 @@ void tx_vic_enable_irq(int32_t arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002c00 origin=model_output original=tx_vic_disable_irq */
-void *tx_vic_disable_irq(int32_t arg1)
+void *tx_vic_disable_irq(int32_t irq_index)
 {
-    uintptr_t vsd = (uintptr_t)dump_vsd;
-    uintptr_t irq_base;
-    uintptr_t disable_cb;
-    uint32_t *statep;
+    uintptr_t subdev = (uintptr_t)dump_vsd;
+    uintptr_t irq_table;
+    uintptr_t disable_callback;
+    uint32_t *slot_state;
     int flags = 0;
 
-    if (!vsd || vsd >= 0xfffff001UL || arg1 < 0 ||
-        arg1 >= REGTRACE_MAX_IRQS_PER_DEVICE)
+    if (!subdev || subdev >= 0xfffff001UL || irq_index < 0 ||
+        irq_index >= REGTRACE_MAX_IRQS_PER_DEVICE)
         return NULL;
 
-    irq_base = vsd + REGTRACE_IRQ_TABLE_SUBDEV_OFF;
-    statep = (uint32_t *)(irq_base + REGTRACE_IRQ_SLOT_STATE_OFF +
-                          (arg1 * sizeof(uint32_t)));
+    irq_table = subdev + REGTRACE_IRQ_TABLE_SUBDEV_OFF;
+    slot_state = (uint32_t *)(irq_table + REGTRACE_IRQ_SLOT_STATE_OFF +
+                              (irq_index * sizeof(uint32_t)));
 
-    __private_spin_lock_irqsave(irq_base + (arg1 * sizeof(uint32_t)), &flags);
+    __private_spin_lock_irqsave(irq_table + (irq_index * sizeof(uint32_t)), &flags);
 
-    disable_cb = *(uintptr_t *)(irq_base + REGTRACE_IRQ_DISABLE_OFF);
-    if (disable_cb && *statep != 0) {
-        regtrace_fr_mark(0x07, (uint32_t)arg1);
-        ((void (*)(uintptr_t, int32_t))disable_cb)(irq_base, arg1);
-        *statep = 0;
+    disable_callback = *(uintptr_t *)(irq_table + REGTRACE_IRQ_DISABLE_OFF);
+    if (disable_callback && *slot_state != 0) {
+        regtrace_fr_mark(0x07, (uint32_t)irq_index);
+        ((void (*)(uintptr_t, int32_t))disable_callback)(irq_table, irq_index);
+        *slot_state = 0;
         printk("tx_isp_t40_recovered: tx_vic_disable_irq idx=%d vsd=%p\n",
-               arg1, (void *)vsd);
+               irq_index, (void *)subdev);
     }
 
     private_spin_unlock_irqrestore();
@@ -39286,41 +39288,51 @@ tx_isp_csi_activate_subdev0x108:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/* Two-word argument block of the OEM CSI stream callback: start flag + channel. */
+struct t40_csi_stream_cmd {
+    int32_t start;
+    int32_t channel;
+};
+
+#define T40_CSI_STREAM_CHANNEL_STRIDE 0x60U
+#define T40_CSI_STREAM_LOCK_OFFSET    0x250U
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000091e4 origin=fragment_seed original=csi_video_s_stream */
 #line 41722
-int32_t csi_video_s_stream(void *arg1, int32_t *arg2)
+int32_t csi_video_s_stream(void *sd, struct t40_csi_stream_cmd *cmd)
 {
-    int __maybe_unused __fr = regtrace_fr_mark(0x08, (uint32_t)(uintptr_t)arg2);
-    int32_t *result;
-    int32_t var_20 = 0;
-    int32_t *s1_1;
-    void *ptr;
-    int32_t *field_14;
+    int __maybe_unused __fr = regtrace_fr_mark(0x08, (uint32_t)(uintptr_t)cmd);
+    int32_t start;
+    int32_t irq_flags = 0;
+    int32_t channel;
+    void *channel_ptr;
+    int32_t *active;
 
-    if (arg1 == NULL || (uintptr_t)arg1 >= 0xfffff001) {
+    if (sd == NULL || (uintptr_t)sd >= 0xfffff001) {
         isp_printf(2, "[%s %d] The parameter is invalid!\n", "csi_video_s_stream", __LINE__);
         return 0xffffffea;
     }
 
-    s1_1 = arg2[1];
+    channel = cmd->channel;
 
-    ptr = (void *)((uintptr_t)s1_1 * 0x60 + (uintptr_t)arg1 + 0x148);
-    field_14 = (int32_t *)((uintptr_t)ptr + 0x14);
-    if (*field_14 != 1) {
+    channel_ptr = (void *)((uintptr_t)channel * T40_CSI_STREAM_CHANNEL_STRIDE +
+                           (uintptr_t)sd + REGTRACE_CSI_CHANNEL_BASE_OFFSET);
+    active = (int32_t *)((uintptr_t)channel_ptr + REGTRACE_CSI_CH_ACTIVE_OFFSET);
+    if (*active != 1) {
         return 0;
     }
 
-    result = *arg2;
+    start = cmd->start;
 
-    if (result != 0) {
-        return csi_phy_start(arg1, s1_1);
+    if (start != 0) {
+        return csi_phy_start(sd, channel);
     }
 
-    __private_spin_lock_irqsave((char *)arg1 + 0x250, &var_20);
-    *(int32_t *)((char *)arg1 + (((uintptr_t)s1_1 + 0x8c) << 2) + 4) = 3;
+    __private_spin_lock_irqsave((char *)sd + T40_CSI_STREAM_LOCK_OFFSET, &irq_flags);
+    *(int32_t *)((char *)sd + (((uintptr_t)channel + REGTRACE_CSI_DECOMPILER_STATE_BASE_INDEX) << 2) + 4) = 3;
     private_spin_unlock_irqrestore();
 
-    return result;
+    return start;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000092e0 origin=fragment_seed original=tx_isp_csi_slake_subdev */
@@ -42597,38 +42609,52 @@ int32_t (*find_new_buffer(void))(void* arg1, int32_t arg2)
     return (int32_t (*)(void* arg1, int32_t arg2))s1;
 }
 
+/* Header of one ISP memory-pool block (the pool array used by
+ * find_new_buffer()).  The head pointer lives in the global video command
+ * buffer workspace, and the OEM keeps the pool size in the word after the
+ * isp_memopt module parameter. */
+struct t40_isp_mem_block {
+    uint32_t used;      /* 1 while allocated */
+    uint32_t prev;      /* previous block in the pool list */
+    uint32_t next;      /* next block in the pool list */
+    uint32_t address;   /* start of the block in ISP memory */
+    uint32_t size;      /* block size in bytes */
+};
+
+struct t40_isp_mem_pool {
+    uint8_t reserved[0x1c];
+    struct t40_isp_mem_block *head;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000cf34 origin=fragment_seed original=isp_mem_init */
 void* isp_mem_init(void)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *a0 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t40_isp_mem_pool *pool = (struct t40_isp_mem_pool *)video_input_cmd_buf;
+    struct t40_isp_mem_block *block;
+    uint32_t ispmem_word;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_get_isp_priv_mem)(&isp_memopt, &isp_memopt);
+    /* OEM hooks: get_isp_priv_mem() republishes the (zero) ISP base/size
+     * pair at isp_memopt, raw_mutex_init() is a no-op stub. */
+    block = (struct t40_isp_mem_block *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_get_isp_priv_mem)((uintptr_t)&isp_memopt, (uintptr_t)&isp_memopt);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_raw_mutex_init)(&isp_memopt, &LC0, 0);
+    block = (struct t40_isp_mem_block *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_raw_mutex_init)((uintptr_t)&isp_memopt, (uintptr_t)&LC0, 0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)find_new_buffer)(a0);
+    block = (struct t40_isp_mem_block *)((uintptr_t (*)(uintptr_t))(uintptr_t)find_new_buffer)(0);
 
-    v1 = s0 + 864;
+    pool->head = block;
 
-    *(uint32_t *)((char *)((char *)&video_input_cmd_buf + 0x1c)) = v0;
-    *(uint8_t *)((char *)&isp_memopt) = 0;
-    v0 = *(uint32_t *)((char *)((char *)&video_input_cmd_buf + 0x1c));
-    a0 = *(uint32_t *)((char *)((char *)&ispmem));
-    *(uint32_t *)((char *)v0 + 4) = 0;
-    v0 = *(uint32_t *)((char *)((char *)&video_input_cmd_buf + 0x1c));
-    *(uint32_t *)((char *)v0 + 8) = 0;
-    v0 = *(uint32_t *)((char *)((char *)&video_input_cmd_buf + 0x1c));
-    *(uint32_t *)((char *)v0 + 12) = a0;
-    v0 = *(uint32_t *)((char *)((char *)&video_input_cmd_buf + 0x1c));
-    v1 = *(uint32_t *)((char *)((char *)&isp_memopt + 0x4));
-    *(uint32_t *)((char *)v0 + 16) = v1;
-    s0 = local_10;
+    *(uint8_t *)&isp_memopt = 0;
+    block = pool->head;
+    ispmem_word = *(uint32_t *)((char *)&ispmem);
+    block->prev = 0;
+    block = pool->head;
+    block->next = 0;
+    block = pool->head;
+    block->address = ispmem_word;
+    block = pool->head;
+    block->size = *(uint32_t *)((char *)&isp_memopt + 4);
 
-    return (void*)v0;
+    return (void *)block;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000cfd4 origin=fragment_seed original=isp_malloc_buffer */
@@ -46150,32 +46176,35 @@ int32_t tx_isp_request_irq(uintptr_t a0, uintptr_t a1)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d940 origin=reference_derived original=tx_isp_free_irq */
 void tx_isp_free_irq(struct tx_isp_irq_info *irq_info)
 {
-    uintptr_t base = (uintptr_t)irq_info;
-    unsigned int count;
-    unsigned int idx;
+    uintptr_t irq_table = (uintptr_t)irq_info;
+    unsigned int slot_count;
+    unsigned int slot;
 
-    if (!base) {
+    if (!irq_table) {
         pr_err("tx_isp_free_irq: Invalid IRQ info\n");
         return;
     }
 
-    count = *(uint32_t *)(base + REGTRACE_IRQ_COUNT_OFF);
-    if (count > REGTRACE_MAX_IRQS_PER_DEVICE)
-        count = REGTRACE_MAX_IRQS_PER_DEVICE;
+    slot_count = *(uint32_t *)(irq_table + REGTRACE_IRQ_COUNT_OFF);
+    if (slot_count > REGTRACE_MAX_IRQS_PER_DEVICE)
+        slot_count = REGTRACE_MAX_IRQS_PER_DEVICE;
 
-    for (idx = 0; idx < count; idx++) {
-        unsigned int irq = *(uint32_t *)(base + REGTRACE_IRQ_SLOT_IRQ_OFF + (idx * sizeof(uint32_t)));
+    for (slot = 0; slot < slot_count; slot++) {
+        unsigned int irq_number = *(uint32_t *)(irq_table + REGTRACE_IRQ_SLOT_IRQ_OFF +
+                                                (slot * sizeof(uint32_t)));
 
-        if (irq > 0) {
-            free_irq(irq, irq_info);
-            *(uint32_t *)(base + REGTRACE_IRQ_SLOT_IRQ_OFF + (idx * sizeof(uint32_t))) = 0;
+        if (irq_number > 0) {
+            free_irq(irq_number, irq_info);
+            *(uint32_t *)(irq_table + REGTRACE_IRQ_SLOT_IRQ_OFF +
+                          (slot * sizeof(uint32_t))) = 0;
         }
-        *(uint32_t *)(base + REGTRACE_IRQ_SLOT_STATE_OFF + (idx * sizeof(uint32_t))) = 0;
+        *(uint32_t *)(irq_table + REGTRACE_IRQ_SLOT_STATE_OFF +
+                      (slot * sizeof(uint32_t))) = 0;
     }
 
-    *(uint32_t *)(base + REGTRACE_IRQ_COUNT_OFF) = 0;
-    *(uintptr_t *)(base + REGTRACE_IRQ_ENABLE_OFF) = 0;
-    *(uintptr_t *)(base + REGTRACE_IRQ_DISABLE_OFF) = 0;
+    *(uint32_t *)(irq_table + REGTRACE_IRQ_COUNT_OFF) = 0;
+    *(uintptr_t *)(irq_table + REGTRACE_IRQ_ENABLE_OFF) = 0;
+    *(uintptr_t *)(irq_table + REGTRACE_IRQ_DISABLE_OFF) = 0;
 
     pr_info("tx_isp_free_irq: IRQ freed\n");
 }
@@ -48440,40 +48469,74 @@ int32_t sensor_set_wdr_mode(void)
     return 0;
 }
 
+/*
+ * The T40 sensor core keeps one 96-byte video block per channel: the bound
+ * sensor's attribute pointer, a hole, then the packed fps word.  The fps
+ * callback copies the attribute's frame geometry and integration limits into
+ * the AE-side state object.  The T31 twin of this copy is
+ * sensor_fps_control_state() in driver/t31/tx_isp_module.c.
+ */
+struct t40_sensor_fps_video {
+    void *attr;
+    uint8_t reserved_04[12];
+    uint32_t fps;
+    uint8_t reserved_14[76];
+};
+
+struct t40_sensor_fps_attr {
+    uint8_t reserved_000[168];
+    uint16_t min_integration_time;
+    uint8_t reserved_10a[4];
+    uint16_t integration_time_limit;
+    uint8_t reserved_110[4];
+    uint16_t total_width;
+    uint16_t total_height;
+    uint16_t max_integration_time;
+    uint8_t reserved_118[82];
+    uint16_t min_integration_time_short;
+    uint16_t max_integration_time_short;
+};
+
+struct t40_sensor_fps_state {
+    uint8_t reserved_00[2];
+    uint16_t total_width;
+    uint16_t total_height;
+    uint8_t reserved_06[6];
+    uint32_t channel;
+    uint8_t reserved_10[32];
+    uint32_t min_integration_time;
+    uint32_t max_integration_time;
+    uint32_t max_integration_time_native;
+    uint32_t integration_time_limit;
+    uint8_t reserved_40[24];
+    uint32_t min_integration_time_short;
+    uint32_t max_integration_time_short;
+};
+
+#define T40_SENSOR_VIDEO_OFFSET 368U
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010abc origin=fragment_seed original=sensor_fps_control */
-int64_t sensor_fps_control(uint32_t a0, uintptr_t a1)
+int64_t sensor_fps_control(uint32_t fps, struct t40_sensor_fps_state *state)
 {
-    uint32_t *a2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t channel = state->channel;
+    uintptr_t core = *(uint32_t *)((char *)&g_ispcore);
+    uintptr_t video_base = (uintptr_t)channel * sizeof(struct t40_sensor_fps_video) + core;
+    struct t40_sensor_fps_video *video =
+        (struct t40_sensor_fps_video *)(video_base + T40_SENSOR_VIDEO_OFFSET);
+    struct t40_sensor_fps_attr *attr = video->attr;
 
-    v1 = *(uint32_t *)((char *)a1 + 12);
-    a0 = 96;
-    v0 = (uintptr_t *)&g_ispcore;
-    a2 = (uintptr_t)v1 * a0;
-    v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v1 = (uintptr_t)a2 + (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)v1 + 368);
-    a0 = *(uint16_t *)((char *)v0 + 180);
-    *(uint16_t *)((char *)a1 + 2) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 182);
-    *(uint16_t *)((char *)a1 + 4) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 168);
-    *(uint32_t *)((char *)a1 + 48) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 184);
-    *(uint32_t *)((char *)a1 + 52) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 268);
-    *(uint32_t *)((char *)a1 + 88) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 270);
-    *(uint32_t *)((char *)a1 + 92) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 184);
-    *(uint32_t *)((char *)a1 + 56) = a0;
-    v0 = *(uint16_t *)((char *)v0 + 174);
-    *(uint32_t *)((char *)a1 + 60) = v0;
+    state->total_width = attr->total_width;
+    state->total_height = attr->total_height;
+    state->min_integration_time = attr->min_integration_time;
+    state->max_integration_time = attr->max_integration_time;
+    state->min_integration_time_short = attr->min_integration_time_short;
+    state->max_integration_time_short = attr->max_integration_time_short;
+    state->max_integration_time_native = attr->max_integration_time;
+    state->integration_time_limit = attr->integration_time_limit;
 
-    v0 = *(uint32_t *)((char *)v1 + 384);
+    fps = video->fps;
 
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return ((int64_t)(uint32_t)video_base << 32) | (uint32_t)fps;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010b20 origin=fragment_seed original=sensor_get_lines_per_second */
@@ -92697,38 +92760,32 @@ tisp_defog_deinit0x104:
     return 0;
 }
 
+/*
+ * Per-vinum defog WDR-enable fragment.  The lift bases its enable word on the
+ * `isp_memopt` module parameter (four words per vinum); that layout is kept
+ * because the machine code is the proof.  The original tail jumped through the
+ * loaded memset address, which GCC dropped, leaving the choose-para rewrite
+ * loop endless as in the baseline.  `soft_para` points at the OEM soft-param
+ * block; the lifted code steps a 3179-word sub-block into `vinum`.
+ */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000052760 origin=fragment_seed original=tisp_defog_wdr_en */
-int32_t tisp_defog_wdr_en(uint32_t a0, uint32_t a1)
+int32_t tisp_defog_wdr_en(uint32_t vinum, uint32_t enable)
 {
-    uint32_t *a3 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t soft_para;
 
-    if (a0 == 0) { goto tisp_defog_wdr_en0x54; }
+    if (vinum == 0) { goto select_main_para; }
 
-    v0 = (uintptr_t *)&isp_memopt;
-    a3 = *(uint32_t *)((char *)((char *)&defog_seco_soft_para));
+    soft_para = defog_seco_soft_para;
 
-tisp_defog_wdr_en0x14:
-    *(uint32_t *)((char *)((a0 << 2) + &isp_memopt) + 0) = a1;
-    t9 = (uintptr_t)&memset;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_wdr_choose_para)(a0);
+apply_enable:
+    ((uint32_t *)&isp_memopt)[vinum << 2] = enable;
+    (void)tisp_defog_wdr_choose_para(vinum);
+    enable = 0;
+    vinum = (uint32_t)(soft_para + 12716);
 
-    a1 = 0;
-    a0 = a3 + 3179;
-
-    /* asm: 527ac:	03200408 	jr.hb	t9 */
-
-    /* asm: 527b0:	27bd0018 	addiu	sp,sp,24 */
-
-tisp_defog_wdr_en0x54:
-    v0 = (uintptr_t *)&isp_memopt;
-
-    a3 = *(uint32_t *)((char *)((char *)&defog_main_soft_para));
-    goto tisp_defog_wdr_en0x14;
-
-    return 0;
+select_main_para:
+    soft_para = defog_main_soft_para;
+    goto apply_enable;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000527c0 origin=model_output original=tisp_defog_param_array_get */
