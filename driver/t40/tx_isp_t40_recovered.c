@@ -632,6 +632,28 @@ static int isp_dual_buf = 65538;
 module_param(isp_dual_buf, int, 0);
 MODULE_PARM_DESC(isp_dual_buf, "isp dual buff");
 
+/* openimp #1104 ae_speed (hook before t40_aet_tune2, update function at the end of the file).  T40-LAYOUT: state
+ * and presets in sections of their own (no .bss / .t40c2 / .rodata shift); the parameters sit here because .rodata
+ * is emitted in reverse definition order, so their name strings land behind the stock ones. */
+#define TX_ISP_AE_SPEED_RO __attribute__((section(".t40aesro")))
+#include "../common/tx_isp_ae_speed.h"
+#define T40AES __attribute__((section(".t40aes")))
+static int t40_ae_speed_mode T40AES;
+static unsigned int t40_ae_speed_custom[5] T40AES;
+static struct tx_isp_ae_speed_state t40_ae_speed_st T40AES;
+module_param_named(ae_speed, t40_ae_speed_mode, int, 0644);
+MODULE_PARM_DESC(ae_speed, "AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
+module_param_named(ae_speed_dn, t40_ae_speed_custom[0], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (bin 0x9a), 0 = bin");
+module_param_named(ae_speed_dnk, t40_ae_speed_custom[1], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dnk, "ae_speed=3: linear/quadratic knee, Q10 (bin 0x200), 0 = bin");
+module_param_named(ae_speed_min, t40_ae_speed_custom[2], uint, 0644);
+MODULE_PARM_DESC(ae_speed_min, "ae_speed=3: minimum step, Q10 (bin 4), 0 = bin");
+module_param_named(ae_speed_boost, t40_ae_speed_custom[3], uint, 0644);
+MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (mp48[7]/[8], bin 2), 0 = bin");
+module_param_named(ae_speed_hist, t40_ae_speed_custom[4], uint, 0644);
+MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (mp48[2], bin 1), 0 = bin");
+
 static int isp_ch0_pre_dequeue_time;
 module_param(isp_ch0_pre_dequeue_time, int, 0);
 MODULE_PARM_DESC(isp_ch0_pre_dequeue_time, "isp pre dequeue time, unit ms");
@@ -69026,6 +69048,18 @@ static uint32_t f3a_lc[2][T40_AE_ZONES] T40C2;     /* dark / bright band counts 
 static uint32_t f3a_lhist[T40_AE_BINS] T40C2;
 static uint8_t f3a_ginv[256] T40C2;
 static struct t40_aet_bank f3a_bank T40C2;
+
+/*
+ * openimp #1104: switchable AE fall speed (beyond vendor, default 0 = the bin values; driver/common/tx_isp_ae_speed.h,
+ * same parameter names as T21 / T23 / T31 / T41).  Vendor tx-isp-t40.ko tisp_ae_long_tune2 @0x35b58 (Ghidra
+ * decompile l.193, l.320-326, l.420-427) and tisp_ae_long_tune @0x35a40: the step words are stMainAeOuter +0x29e
+ * (spd[0] fall, [2] minimum step, [4] fall knee), the luma history length is +0x28a (mp48[2], 0 -> 1, >= 16 -> 15),
+ * the boost is mp48[7] (antiflicker off) / mp48[8] (on) - the same order as the T23 / T31 ae_ev_step /
+ * _exp_parameter, bit-exact in t40_aet_tune2 (tools/ko_emu/diff_ae_target.py case S).  f3a_bank is re-parsed from
+ * the live bank every AE pass, so the core sees the bin words each time and the set is applied to the parsed copy.
+ */
+
+static noinline void t40_ae_speed_update(struct t40_aet_bank *b);	/* end of file (T40-LAYOUT) */
 static bool t40_ae_af_enable T40C2 = true;     /* antiflicker in the frame AE (SetAntiFlickerAttr) */
 module_param_named(t40_ae_af_enable, t40_ae_af_enable, bool, 0644);
 
@@ -69616,6 +69650,7 @@ ae_meter:
                 uint32_t agq = tx_isp_exp2_u32(trade_gain(again), 16, 10);
                 uint32_t ev0 = t40_aet_ev_q10(it, agq ? agq : 1024U, dgain), ev1;
 
+                t40_ae_speed_update(&f3a_bank);   /* openimp #1104, default off */
                 ev1 = t40_aet_tune2(&f3a_bank, f3a_evl, f3a_tgl, &t40_ae_tune_st, ev0, t40_ae_oem_diag[1],
                                     f3a_band);
                 t40_ae_tune_st.refresh = 0;   /* OEM: cleared by tisp_ae_main_long_ev_alloc after the step */
@@ -122645,6 +122680,20 @@ EXPORT_SYMBOL(isp_printf);
 #endif
 
 #include "tx_isp_t40_vawb.h"
+
+/* openimp #1104 ae_speed: the update and the parameters (state next to f3a_bank); here at the end so the lifted
+ * code above keeps its .rodata / .t40c2 layout (check-soc SAME) */
+static noinline __attribute__((noclone)) void t40_ae_speed_update(struct t40_aet_bank *b)
+{
+	void *const p[TX_ISP_AE_SPEED_N] = { &b->spd[0], &b->spd[4], &b->spd[2], &b->mp48[7], &b->mp48[8], &b->mp48[2] };
+	const uint8_t sz[TX_ISP_AE_SPEED_N] = { 2, 2, 2, 2, 2, 2 };
+	int mode = READ_ONCE(t40_ae_speed_mode);
+
+	if (mode == 0 && !t40_ae_speed_st.active)
+		return;
+	tx_isp_ae_speed_apply_mixed(p, sz, T40_AET_Q, mode, t40_ae_speed_custom, &t40_ae_speed_st);
+}
+
 
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("tx isp driver");

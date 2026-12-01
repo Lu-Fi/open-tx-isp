@@ -824,6 +824,41 @@ extern struct module __this_module;
 #endif
 #endif
 
+/* openimp #1104 ae_speed (update + hook in tx_isp_t41_vae.h).  Layout: the lifted code is checked object-for-object
+ * (section anchors), so state and presets sit in sections of their own and the parameters before the stock ones
+ * (.rodata is emitted in reverse definition order: their name strings land behind the stock strings). */
+#define T41AES __attribute__((section(".t41aes")))
+#define TX_ISP_AE_SPEED_RO __attribute__((section(".t41aesro")))
+#include "../common/tx_isp_ae_speed.h"
+/*
+ * openimp #1104: switchable AE fall speed (beyond vendor, default 0 = the bin values; driver/common/tx_isp_ae_speed.h,
+ * same parameter names as T21 / T23 / T31 / T40).  T41 word layout (vendor tx-isp-t41.ko tisp_ae_tune @0x344f4,
+ * Ghidra decompile l.81-104 / 272 / 370-376; the same offsets in the translated H20250310a chain,
+ * vae_tisp_ae_tune: lhu 1884..1892, lhu 1952, lw 1636 / 1640, lw 1728), AE bank = ae_info[ch][0]:
+ *   +0x75c u16 fall coefficient, +0x760 u16 minimum step, +0x764 u16 fall knee (+0x75e / +0x762 rise, untouched);
+ *   +0x664 u32 boost while +0x7a0 == 1, +0x668 u32 boost otherwise (tisp_ae_calc_convergence_speed, x share^2/128);
+ *   +0x6c0 low half = Q.
+ * T41 has no luma history in tisp_ae_tune (the weighted mean of this frame is used), so ae_speed_hist does nothing
+ * here; and its step factor is capped at 0.75..1.25 (1 -/+ 1 << (q + 8)), against 0.5..1.5 on T40 and none on
+ * T21 / T23 / T31, so the presets gain less per frame.  The stock params refresh rewrites the words; the core then
+ * takes them as the new bin snapshot.
+ */
+static int t41_ae_speed_mode T41AES;
+module_param_named(ae_speed, t41_ae_speed_mode, int, 0644);
+MODULE_PARM_DESC(ae_speed, "AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost; _hist has no T41 word)");
+static unsigned int t41_ae_speed_custom[5] T41AES;
+module_param_named(ae_speed_dn, t41_ae_speed_custom[0], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10, 0 = bin");
+module_param_named(ae_speed_dnk, t41_ae_speed_custom[1], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dnk, "ae_speed=3: linear/quadratic knee, Q10, 0 = bin");
+module_param_named(ae_speed_min, t41_ae_speed_custom[2], uint, 0644);
+MODULE_PARM_DESC(ae_speed_min, "ae_speed=3: minimum step, Q10, 0 = bin");
+module_param_named(ae_speed_boost, t41_ae_speed_custom[3], uint, 0644);
+MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (bank +0x664 / +0x668), 0 = bin");
+module_param_named(ae_speed_hist, t41_ae_speed_custom[4], uint, 0644);
+MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length - no T41 word, ignored");
+static struct tx_isp_ae_speed_state t41_ae_speed_st[2] T41AES;
+
 static int tx_isp_core_ioctl_mask;
 module_param(tx_isp_core_ioctl_mask, int, 0);
 /* Real ISP bypass (IMP_ISP_Tuning_SetISPBypass(DISABLE) / RAW capture, #125): route

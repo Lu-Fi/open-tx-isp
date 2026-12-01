@@ -222,6 +222,21 @@ static void t41_vae_install_sensor_ctrl(void)
 	*(void **)(s + 380) = vae_sensor_set_digital_gain;
 }
 
+/* openimp #1104 ae_speed: word layout, state and parameters in tx_isp_t41_recovered.c (before the first stock
+ * parameter, T41 layout); this update runs before every vendor AE pass */
+
+static noinline __attribute__((noclone)) void t41_ae_speed_update(uint32_t channel, unsigned char *bank)
+{
+	void *const p[TX_ISP_AE_SPEED_N] = { bank + 0x75c, bank + 0x764, bank + 0x760, bank + 0x664, bank + 0x668, NULL };
+	const uint8_t sz[TX_ISP_AE_SPEED_N] = { 2, 2, 2, 4, 4, 4 };
+	int mode = READ_ONCE(t41_ae_speed_mode);
+	uint32_t q = bank[0x6c0] | (bank[0x6c1] << 8);
+
+	if (channel >= ARRAY_SIZE(t41_ae_speed_st) || (mode == 0 && !t41_ae_speed_st[channel].active) || !q || q > 16)
+		return;
+	tx_isp_ae_speed_apply_mixed(p, sz, q, mode, t41_ae_speed_custom, &t41_ae_speed_st[channel]);
+}
+
 static u32 vae_frames;
 
 int32_t t41_vae_calc_process(uint32_t channel)
@@ -271,6 +286,7 @@ int32_t t41_vae_calc_process(uint32_t channel)
 		if (shift && shift <= 16)
 			WRITE_ONCE(t41_ae_ev_shift, shift);
 	}
+	t41_ae_speed_update(channel, (unsigned char *)(uintptr_t)info[0]);	/* openimp #1104, default off */
 	faults0 = vae_faults;
 	ret = vae_tisp_ae_calc_process(channel, 0, 0, 0, (u32)(uintptr_t)argarea);
 	vae_frames++;

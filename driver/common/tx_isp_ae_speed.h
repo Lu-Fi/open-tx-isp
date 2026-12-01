@@ -35,7 +35,12 @@ struct tx_isp_ae_speed_state {
  * with the 15-frame weighted history of sc1a4t-t23 / sc2336-t31 / sc4336p-t31 the larger steps act on a lagging
  * luma and the loop oscillates (T23 sc1a4t device, AE comp step 255 -> 20: EV swings ~60x with a 1.8 s period).
  */
-static const uint32_t tx_isp_ae_speed_presets[3][5] = {
+/* a driver whose lifted code depends on the .rodata layout (T40 / T41: section anchors, stray offsets) defines
+ * TX_ISP_AE_SPEED_RO to a section of its own before the include */
+#ifndef TX_ISP_AE_SPEED_RO
+#define TX_ISP_AE_SPEED_RO
+#endif
+static const uint32_t tx_isp_ae_speed_presets[3][5] TX_ISP_AE_SPEED_RO = {
 	{ 0, 0, 0, 0, 0 },		/* 0: vendor */
 	{ 0x133, 0x100, 8, 0, 1 },	/* 1: T40-equal: dn 0.30, knee 0.25, min 0.8 %, history 1 */
 	{ 0x100, 0x100, 8, 128, 1 },	/* 2: fast: dn 0.25 + clip boost 128, knee 0.25, min 0.8 %, history 1 */
@@ -121,6 +126,41 @@ static inline int tx_isp_ae_speed_apply_t21(uint32_t *step, uint32_t *expp, uint
 	uint32_t *const w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[8], &expp[8], &night_mode[0] };
 
 	return tx_isp_ae_speed_apply_words(w, q, mode, custom, s);
+}
+
+/*
+ * Banks whose words are not all uint32_t (T40 parsed bank: u16; T41 tisp bank: u16 step words, u32 boost words) or
+ * lack a word (T41 has no luma history): the words are read into a shadow, the core runs on the shadow and changed
+ * words are written back.  ptr[i] = word address, size[i] = 2 or 4, ptr[i] == NULL = the word does not exist (the
+ * shadow keeps the value the core last set, nothing is written).
+ */
+static inline int tx_isp_ae_speed_apply_mixed(void *const *ptr, const uint8_t *size, uint32_t q, int mode,
+					   const uint32_t *custom, struct tx_isp_ae_speed_state *s)
+{
+	uint32_t v[TX_ISP_AE_SPEED_N], old[TX_ISP_AE_SPEED_N];
+	uint32_t *w[TX_ISP_AE_SPEED_N];
+	int i, ret;
+
+	for (i = 0; i < TX_ISP_AE_SPEED_N; i++) {
+		if (!ptr[i])
+			v[i] = s->active ? s->set[i] : 0;
+		else if (size[i] == 2)
+			v[i] = *(const uint16_t *)ptr[i];
+		else
+			v[i] = *(const uint32_t *)ptr[i];
+		old[i] = v[i];
+		w[i] = &v[i];
+	}
+	ret = tx_isp_ae_speed_apply_words(w, q, mode, custom, s);
+	for (i = 0; i < TX_ISP_AE_SPEED_N; i++) {
+		if (!ptr[i] || v[i] == old[i])
+			continue;
+		if (size[i] == 2)
+			*(uint16_t *)ptr[i] = (uint16_t)v[i];
+		else
+			*(uint32_t *)ptr[i] = v[i];
+	}
+	return ret;
 }
 
 #endif /* TX_ISP_AE_SPEED_H */
