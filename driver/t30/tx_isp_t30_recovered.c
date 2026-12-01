@@ -10604,12 +10604,10 @@ apical_isp_core_ops_g_ctrl0xf8:
     s0 = (uintptr_t *)&APICAL_READ_32;
     if (v0 == v1) { goto apical_isp_core_ops_g_ctrl0x320; }
 
-    /* fragment 38: ConstantLoad */
-    s0 = 0xf7ffff7e;
-
-    /* fragment 39: Unknown */
-    /* unmatched fragment 39 (Unknown): no deterministic matcher for Unknown */
-    /* asm: 8b5c:	00108023 	negu	s0,s0 */
+    /* OEM 0x8b4c..0x8b5c (#1110): addu s0,v0,0xf7ffff7e; sltu s0,zero,s0; negu s0:
+     * 0 for 0x8000082 (TEMPER_STRENGTH), -1 for the other ids of this range;
+     * the lift kept only the constant and returned 0xf7ffff7e. */
+    s0 = -(uintptr_t)(v0 != 0x8000082);
 
 apical_isp_core_ops_g_ctrl0x14c:
     /* fragment 40: Epilogue */
