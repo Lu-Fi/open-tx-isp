@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: T23 log strings of 9 functions from their own stock source file (openimp #1082)
+
+- The lifted T23 unit maps the stock per-file `$LCnn` string labels onto one global `LCnn` table, so log calls printed another file's text (e.g. the IVDC DMA-done line printed "ISP EV value log2: %d"). A script (`audit/delift/work-big/lc_map.py`: stock symtab + `$LC` relocations per function vs our `&LCnn`) lists 87 wrong sites in linked functions; 12 unambiguous ones are fixed: tx_isp_init, tisp_msca_set_omi_api, apical_isp_sensor_hvflip_update (also restores its `%s:%d` arguments: function name and line instead of a raw rodata offset), tisp_gib_gain_interpolation, ivdc_core_interrupt_service_routine, tisp_g_ncuinfo, __enqueue_in_driver. Object code: only `apical_isp_sensor_hvflip_update` changes instructions; all other differences are .rodata offsets. The remaining sites (apical_isp_core_ops_s_ctrl/g_ctrl, tisp_core_switch_bin, ...) stay listed in #1082. Host tests only.
+
 ## 2026-12-01: T23 driver de-lift: 4 large lifted functions readable, bit-exact (openimp #539)
 
 - `tiziano_mdns_params_refresh` (969 -> 496 lines), `tiziano_mdns_init`, `tiziano_awb_params_refresh`, `tiziano_dpc_params_refresh` in `driver/t23/tx_isp_t23_core.c`: lifted memcpy/pointer-slot casts and goto chains replaced by plain C; per-function object code unchanged (`check-soc t23`: 854 SAME). No behaviour change (host tests only).

@@ -27283,7 +27283,7 @@ int32_t apical_isp_sensor_hvflip_update(uintptr_t a0, uint32_t a1)
     *(uint8_t *)((char *)a0 + 555) = a1;
     if (v0 == 0) { goto apical_isp_sensor_hvflip_update0x5c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC1, 0 + 2220, 128);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, "%s:%d Warning,mirror or flip may conflict!!!\n", "apical_isp_sensor_hvflip_update", 128);
 
 apical_isp_sensor_hvflip_update0x5c:
     v1 = *(uint32_t *)((char *)s0 + 308);
@@ -27328,7 +27328,7 @@ apical_isp_sensor_hvflip_update0xac:
     goto apical_isp_sensor_hvflip_update0xec;
 
 apical_isp_sensor_hvflip_update0xcc:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC2, a2 + 2220, 142);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, "%s:%d Please enable sensor shvflip!!!\n", "apical_isp_sensor_hvflip_update", 142);
 
 apical_isp_sensor_hvflip_update0xec:
 
@@ -35291,7 +35291,7 @@ ivdc_core_interrupt_service_routine0x1cc:
     *(uint32_t *)((char *)&ivdc_dma_done) = ((*(uint32_t *)((char *)((char *)&ivdc_dma_done))) + 1);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_complete)(a0 + 392);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC53);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, "### IVDC ISP Dma Frame Done! ###\n");
 
     v0 = 1;
 
@@ -36154,10 +36154,10 @@ int32_t __enqueue_in_driver(uintptr_t a0)
 
     v0 = -515;
 
-    a1 = (uint32_t *)&LC1;
+    a1 = (uint32_t *)"Failed to qbuf to driver; chan%d!\n";
     if (s0 == v0) { goto __enqueue_in_driver0x68; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC1, *(uint32_t *)((char *)(s1) + 668));
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "Failed to qbuf to driver; chan%d!\n", *(uint32_t *)((char *)(s1) + 668));
 
 __enqueue_in_driver0x68:
 
@@ -38791,7 +38791,7 @@ int32_t tx_isp_init(void)
     if (v0 != 0) {
         s1 = (int32_t *)&tx_isp_platform_device;
         s0 = v0;
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)(LC4), (uintptr_t)(a2));
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)((uintptr_t)"Failed to insmod isp driver!\n"), (uintptr_t)(a2));
         return s0;
     }
 
@@ -38799,7 +38799,7 @@ int32_t tx_isp_init(void)
     s0 = v0;
 
     if (v0 != 0) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)(LC5), (uintptr_t)(a2));
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)((uintptr_t)"Failed to insmod isp driver!!!\n"), (uintptr_t)(a2));
         return s0;
     }
 
@@ -43405,7 +43405,7 @@ int32_t tisp_msca_set_omi_api(uint32_t a0, uintptr_t a1)
     s2 = (uintptr_t *)&isp_printf;
     if (v0 == 0) { goto tisp_msca_set_omi_api0x5c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC4);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n");
 
     goto tisp_msca_set_omi_api0x120;
 
@@ -43427,7 +43427,7 @@ tisp_msca_set_omi_api0x5c:
     v0 = (uintptr_t *)&ivdc_threshold_line;
 
 tisp_msca_set_omi_api0xe0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(0, &LC6, *(uint8_t *)((char *)((char *)&api_offset_flag)));
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(0, "----------->> api_offset_flag:%d <<----------\n", *(uint8_t *)((char *)((char *)&api_offset_flag)));
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(57344, 16842752 + 258);
 
@@ -45372,7 +45372,7 @@ tisp_gib_gain_interpolation0x244:
     goto tisp_gib_gain_interpolation0x28c;
 
 tisp_gib_gain_interpolation0x24c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC0);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "gib byper error!!!\n");
 
     s1 = 0;
     s3 = 0;
@@ -81591,10 +81591,10 @@ int32_t tisp_g_ncuinfo(uint32_t a0)
     uint32_t *a1 = 0;
     uintptr_t *v0 = 0;
 
-    a1 = (uint32_t *)&LC6;
+    a1 = (uint32_t *)"The ncu info addr is NULL!!!\n";
     if (a0 != 0) { goto tisp_g_ncuinfo0x34; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC6);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "The ncu info addr is NULL!!!\n");
 
     v0 = -1;
 
