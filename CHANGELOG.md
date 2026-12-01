@@ -48,6 +48,22 @@ device proof.
   printed "tx-isp"); 62 more LC sites listed in the issue.
 - #1110: `apical_isp_core_ops_g_ctrl` returned 0xf7ffff7e for ids 0x8000043..0x800009f (lost
   addu/sltu/negu, vendor 0x8b4c..0x8b5c); now 0 for TEMPER_STRENGTH, -1 otherwise.
+## 2026-12-01: T41 /proc/jz/isp/isp-w00 and isp-w01 read like stock (openimp #1103)
+
+Device read check on the T41 Cinnado (runtime reload, streaming): isp-w00 rc 0 (`------------>> sensor id: 0
+<<------------`), isp-w01 rc 0, 0 oops, installed module reloaded afterwards; QEMU t41: same, 0 oops.
+
+- isp-w00 (vin): `video_input_cmd_open` = stock `single_open_size(file, video_input_cmd_show, PDE_DATA, 512)`
+  (vendor41 0x148b8), `video_input_cmd_fops` gets the stock seq trio, `video_input_cmd_show` re-written from vendor41
+  0x14dec (VIN state +0x130 < 4 -> "sensor doesn't work, please enable sensor", else the sensor id line). The stock
+  command text is not shown: `video_input_cmd_set` is not recovered on T41 (#1112).
+- isp-w01 (csi): `dump_isp_csi_open` = stock `single_open_size(.., isp_csi_show, .., 0x400)` (vendor41 0x15d98, the
+  lifted body had lost the tail call), `isp_csi_show` re-written from vendor41 0x15de0 (0x20 / 0x24 / 0x14 of the CSI
+  registers); like stock it returns the byte count, which seq_read takes as "skip", so the read is empty with rc 0 on
+  the vendor module too. `isp_csi_fops` gets the stock trio at CSI probe (object stays in .bss).
+- Layout: the lifted bodies stay as unused `*_lifted` functions so .rodata keeps its layout; check-soc t41 1834 SAME,
+  5 intended DIFF (the four functions + `tx_isp_csi_probe`).
+- Still rc 1 on T41: isp-w02 (VIC counters mis-anchored, #1112), isp-fs, isp-ivdc, isp-m2.
 
 ## 2026-12-01: T40/T41 large-function de-lift and T41 lift errors (openimp #539, #1108, #1111, #1113)
 

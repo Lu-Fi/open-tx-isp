@@ -6561,9 +6561,12 @@ static struct file_operations tx_isp_fops = {
     .open = (int (*)(struct inode *, struct file *))tx_isp_open,
     .release = (int (*)(struct inode *, struct file *))tx_isp_release,
 };
-static struct file_operations video_input_cmd_fops = {
+static struct file_operations video_input_cmd_fops = {   /* openimp #1103: stock seq trio (libt41-firmware 1.2.5 .data 0x109c) */
     .owner = THIS_MODULE,
     .open = (int (*)(struct inode *, struct file *))video_input_cmd_open,
+    .llseek = seq_lseek,
+    .read = seq_read,
+    .release = single_release,
 };
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000000 origin=fragment_seed original=private_math_exp2 */
 uint32_t private_math_exp2(uint32_t arg1, uint32_t arg2, uint32_t arg3)
@@ -12629,7 +12632,8 @@ tx_isp_vin_probe0x14c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005d98 origin=fragment_seed original=video_input_cmd_open */
-int32_t video_input_cmd_open(uint32_t a0, uint32_t a1)
+/* openimp #1103: the lifted body, kept (unused) so .rodata keeps its layout (T41 strays are anchor-relative) */
+static __used noinline int32_t video_input_cmd_open_lifted(uint32_t a0, uint32_t a1)
 {
     /* #189 pass 4: the stock tail is single_open_size(file, video_input_cmd_show, PDE_DATA(inode), 512) (vendor41 video_input_cmd_open 0x148b8), but the
      * lifted video_input_cmd_fops has no .read/.release (a read already returns -EIO, so the old `NULL private_data` suspicion was wrong) and the lifted
@@ -12637,6 +12641,13 @@ int32_t video_input_cmd_open(uint32_t a0, uint32_t a1)
      * from isp-w00, so it stays a shim until show is re-lifted. */
     (void)PDE_DATA((void *)(uintptr_t)a0);
     return 0;
+}
+int32_t video_input_cmd_open(uint32_t a0, uint32_t a1)
+{
+    /* openimp #1103: stock vendor41 video_input_cmd_open 0x148b8: single_open_size(file, video_input_cmd_show,
+     * PDE_DATA(inode), 512), with the stock seq trio in video_input_cmd_fops and the show below */
+    return single_open_size((struct file *)(uintptr_t)a1, (int (*)(struct seq_file *, void *))video_input_cmd_show,
+                            PDE_DATA((struct inode *)(uintptr_t)a0), 512);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005de0 origin=fragment_seed original=video_input_cmd_set */
@@ -12975,7 +12986,8 @@ tx_isp_vin_reset0x6c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000062cc origin=fragment_seed original=video_input_cmd_show */
-int32_t video_input_cmd_show(uintptr_t a0)
+/* openimp #1103: the lifted body, kept (unused) so .rodata keeps its layout (T41 strays are anchor-relative) */
+static __used noinline int32_t video_input_cmd_show_lifted(uintptr_t a0)
 {
     uint32_t a1 = 0;
     uint32_t *s0 = 0;
@@ -13030,6 +13042,25 @@ video_input_cmd_show0xc8:
 
     goto video_input_cmd_show0xb0;
 
+    return 0;
+}
+int32_t video_input_cmd_show(uintptr_t a0)
+{
+    /* openimp #1103: stock vendor41 video_input_cmd_show 0x14dec (0xe0 bytes): seq private = the VIN subdev, +0x110
+     * the VIN device, state +0x130 < 4 -> "sensor doesn't work"; else the sensor id line and the command text.  The
+     * stock text buffer is what video_input_cmd_set stored; that handler is not recovered on T41 (the lifted
+     * video_input_cmd_buf is a 4-byte word other code uses as a stray anchor), so the text stays empty here. */
+    struct seq_file *m = (struct seq_file *)(uintptr_t)a0;
+    uintptr_t sd = (uintptr_t)m->private, vin = 0;
+
+    if (sd && sd < 0xfffff001U)
+        vin = *(uintptr_t *)(sd + 0x110);
+    if (!vin || *(int32_t *)(vin + 0x130) < 4) {
+        seq_printf(m, "sensor doesn't work, please enable sensor\n");
+        return 0;
+    }
+    seq_printf(m, "------------>> sensor id: %d <<------------\n", 0);
+    seq_printf(m, "%s", "");
     return 0;
 }
 
@@ -13877,6 +13908,13 @@ int tx_isp_csi_probe(struct platform_device *pdev)
             uintptr_t size = (*(uintptr_t *)(req + 4) + 1) - base;
             void *mapped = private_ioremap((phys_addr_t)base, size);
             *(void **)((char *)v0 + 0x190) = mapped;
+            /* openimp #1103: stock isp_csi_fops (libt41-firmware 1.2.5 .data 0x11cc) = seq trio on dump_isp_csi_open;
+             * filled here so the object stays in .bss (layout) */
+            isp_csi_fops.owner = THIS_MODULE;
+            isp_csi_fops.open = (int (*)(struct inode *, struct file *))dump_isp_csi_open;
+            isp_csi_fops.llseek = seq_lseek;
+            isp_csi_fops.read = seq_read;
+            isp_csi_fops.release = single_release;
             *(void **)((char *)v0 + 0x38) = &isp_csi_fops;
             *(void **)((char *)v0 + 0x18c) = req;
             private_spin_lock_init((char *)v0 + 0x188);
@@ -13905,7 +13943,8 @@ done:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007278 origin=fragment_seed original=dump_isp_csi_open */
-int32_t dump_isp_csi_open(uint32_t a0, uint32_t a1)
+/* openimp #1103: the lifted body, kept (unused) so .rodata keeps its layout (T41 strays are anchor-relative) */
+static __used noinline int32_t dump_isp_csi_open_lifted(uint32_t a0, uint32_t a1)
 {
     uint32_t *s0 = 0;
     uint32_t *t9 = 0;
@@ -13926,9 +13965,17 @@ int32_t dump_isp_csi_open(uint32_t a0, uint32_t a1)
 
     return 0;
 }
+int32_t dump_isp_csi_open(uint32_t a0, uint32_t a1)
+{
+    /* openimp #1103: stock vendor41 dump_isp_csi_open 0x15d98: single_open_size(file, isp_csi_show, PDE_DATA(inode),
+     * 0x400) (the lifted body lost the tail call) */
+    return single_open_size((struct file *)(uintptr_t)a1, (int (*)(struct seq_file *, void *))isp_csi_show,
+                            PDE_DATA((struct inode *)(uintptr_t)a0), 0x400);
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000072c0 origin=fragment_seed original=isp_csi_show */
-int32_t isp_csi_show(uintptr_t a0)
+/* openimp #1103: the lifted body, kept (unused) so .rodata keeps its layout (T41 strays are anchor-relative) */
+static __used noinline int32_t isp_csi_show_lifted(uintptr_t a0)
 {
     uint32_t *local_10 = 0;
     uint32_t local_14 = 0;
@@ -14014,6 +14061,36 @@ isp_csi_show0x108:
     goto isp_csi_show0x64;
 
     return 0;
+}
+int32_t isp_csi_show(uintptr_t a0)
+{
+    /* openimp #1103: stock vendor41 isp_csi_show 0x15de0 (0x134 bytes): seq private = the CSI subdev, +0x10c its
+     * device, +0xe8 the CSI register base; prints 0x20 / 0x24 when set and then 0x14 (the lifted body printed other
+     * string labels).  Like stock it returns the byte count: a positive return makes seq_read drop the text (4.4
+     * SEQ_SKIP rule), so a read of isp-w01 is empty with rc 0 on the vendor module as well. */
+    struct seq_file *m = (struct seq_file *)(uintptr_t)a0;
+    uintptr_t sd = (uintptr_t)m->private, dev;
+    uint32_t r20, r24;
+    int n = 0;
+
+    if (!sd || sd >= 0xfffff001U || !(dev = *(uintptr_t *)(sd + 0x10c)) || dev >= 0xfffff001U) {
+        isp_printf(2, "[%s %d] The parameter is invalid!\n", "isp_csi_show", 0x231);
+        return 0;
+    }
+    r20 = *(volatile uint32_t *)(*(uintptr_t *)(dev + 0xe8) + 0x20);
+    r24 = *(volatile uint32_t *)(*(uintptr_t *)(dev + 0xe8) + 0x24);
+    if (r20) {
+        seq_printf(m, "0x0020 is  0x%08x\n", r20);
+        n = m->count;
+    }
+    if (r24) {
+        seq_printf(m, "0x0024 is  0x%08x\n", r24);
+        n += m->count;
+    }
+    if (!r20 && !r24)
+        return n;
+    seq_printf(m, "0x0014 is  0x%08x\n", *(volatile uint32_t *)(*(uintptr_t *)(dev + 0xe8) + 0x14));
+    return n + m->count;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000073f4 origin=fragment_seed original=csi_core_ops_init */
