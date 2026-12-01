@@ -124430,9 +124430,9 @@ int32_t tisp_day_or_night_event(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t 
     s1 = a2;
     if (v0 != 0) { goto tisp_day_or_night_event0x3a4; }
 
-    v0 = 0x0;
+    /* openimp #1113: stock stores into day_night[ch] (the lift lost the %lo relocation and wrote to 0x0) */
 
-    *(uint32_t *)((char *)v0 + 0) = 0;
+    (&day_night)[a0] = 0;
     v0 = (unsigned int *)&tisp_par_info;
     v1 = v0;
     v0 = 160;
@@ -124447,11 +124447,12 @@ int32_t tisp_day_or_night_event(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t 
     v0 = (uintptr_t)s2 + (uintptr_t)v0;
     a1 = *(uint32_t *)((char *)v0 + 0);
     v0 = (unsigned int *)&dnw;
-    v0 = *(uint8_t *)((char *)((char *)&dnw + 0x1));
+    v0 = *(int8_t *)((char *)((char *)&dnw + 0x1));
     local_10 = v0;
 
 tisp_day_or_night_event0xb4:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_params_copy)(a0);
+    /* #1113: stock passes (ch, bank, global_wdr_en[ch], 0, signed dnw byte) */
+    v0 = (unsigned int *)tisp_params_copy(a0, a1, a2, a3, (uint32_t)(uintptr_t)local_10);
 
     v0 = (uintptr_t)s4 + (uintptr_t)s2;
 
@@ -124538,7 +124539,8 @@ tisp_day_or_night_event0x1bc:
     v0 = (unsigned int *)&tisp_csccr_range_compress_mode;
 
 tisp_day_or_night_event0x1dc:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_csccr_range_compress_mode)(a0);
+    /* #1113: stock calls the selected CSC-CR range function (jalr v0 @0x6bbec) */
+    ((void (*)(void))(uintptr_t)v0)();
 
     v0 = (unsigned int *)&tisp_top_dn_params_refresh;
 
@@ -124599,9 +124601,9 @@ tisp_day_or_night_event0x3a4:
 
     if (a3 != 0) { goto tisp_day_or_night_event0x410; }
 
-    v0 = 0x0;
+    /* #1113: day_night[ch] = night */
 
-    *(uint32_t *)((char *)v0 + 0) = a2;
+    (&day_night)[a0] = a2;
     v0 = (unsigned int *)&tisp_par_info;
     v1 = v0;
     v0 = 160;
@@ -124615,7 +124617,7 @@ tisp_day_or_night_event0x3a4:
     v0 = (uintptr_t)s2 + (uintptr_t)v0;
     a1 = *(uint32_t *)((char *)v0 + 0);
     v0 = (unsigned int *)&dnw;
-    v0 = *(uint8_t *)((char *)((char *)&dnw + 0x3));
+    v0 = *(int8_t *)((char *)((char *)&dnw + 0x3));
 
     local_10 = v0;
     goto tisp_day_or_night_event0xb4;
