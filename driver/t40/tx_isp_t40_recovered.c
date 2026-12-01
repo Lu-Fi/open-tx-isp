@@ -38646,394 +38646,241 @@ int32_t settle_time_cal(int32_t arg1) {
     return result;
 }
 
+/*
+ * Readable views for csi_phy_start.
+ * Sensor attribute (OEM SDK tx-isp-common.h struct tx_isp_sensor_attribute, only the fields used here).
+ */
+struct t40_csi_sensor_attr_view {
+    uint8_t  head[20];
+    uint32_t dbus_type;               /* 1 = MIPI, 2 = DVP */
+    uint32_t mipi_mode;
+    uint32_t mipi_clk;                /* lane rate for settle_time_cal() */
+    uint32_t mipi_clk_nocontinue;
+    uint32_t mipi_data;
+    uint8_t  mipi_index;              /* which CSI controller / PHY half */
+    uint8_t  mipi_lans;               /* data lanes */
+    uint8_t  pad[22];
+    uint32_t mipi_settle_time_apative_en;
+};
+#define T40_CSI_PHY_CH_STRIDE   0x60U   /* sensor channel stride (= T40_CSI_STREAM_CHANNEL_STRIDE) */
+#define T40_CSI_PHY_LOCK_OFFSET 0x250U  /* channel-state spinlock (= T40_CSI_STREAM_LOCK_OFFSET) */
+/* CSI sub-device: the attribute pointer of each sensor channel (REGTRACE_CSI_CHANNEL_BASE_OFFSET + ch * 0x60). */
+#define T40_CSI_CH_ATTR(csi, ch) \
+    (*(struct t40_csi_sensor_attr_view **)((char *)(csi) + REGTRACE_CSI_CHANNEL_BASE_OFFSET + (ch) * T40_CSI_PHY_CH_STRIDE))
+/* CSI sub-device words: controller register bases (REG0 / REG1), private data, per-channel state, lock, MIPI PHY base, counters. */
+#define T40_CSI_REGS(csi, n)       (*(uint8_t **)((char *)(csi) + REGTRACE_CSI_REG0_OFFSET + (n) * 4))
+#define T40_CSI_PRIV(csi)          (*(uint32_t *)((char *)(csi) + 268))
+/* per-channel state word: index = channel + REGTRACE_CSI_DECOMPILER_STATE_BASE_INDEX (OEM: 2 = ready, 4 = PHY started) */
+#define T40_CSI_STATE(csi, idx)    (*(uint32_t *)((char *)((uintptr_t)(csi) + ((idx) << 2)) + 4))
+#define T40_CSI_LOCK(csi)          ((uintptr_t)(csi) + T40_CSI_PHY_LOCK_OFFSET)
+#define T40_CSI_PHY(csi)           (*(uint8_t **)((char *)(csi) + REGTRACE_CSI_DECOMPILER_MIPI_PHY_OFFSET))
+#define T40_CSI_STREAM_COUNT(csi)  (*(uint32_t *)((char *)(csi) + REGTRACE_CSI_DECOMPILER_STREAM_COUNT_OFFSET))
+#define T40_CSI_MIPI_COUNT(csi)    (*(uint32_t *)((char *)(csi) + REGTRACE_CSI_DECOMPILER_MIPI_COUNT_OFFSET))
+/* 32-bit register at byte offset off of a CSI controller / MIPI PHY block. */
+#define T40_CSI_REG(base, off)     (*(uint32_t *)((base) + (off)))
+#define T40_CSI_LOCK_SAVE(lock, flags) \
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)((lock), (uintptr_t)(flags))
+#define T40_CSI_UNLOCK_RESTORE(lock, flags) \
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)((lock), (flags))
+#define T40_MSLEEP(ms) ((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(ms)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008828 origin=fragment_seed original=csi_phy_start */
+/*
+ * csi_phy_start: start the MIPI CSI controller(s) and the D-PHY for sensor channel ch (OEM 0x8828), then mark
+ * the channel started (state 4).  One MIPI sensor: its controller (mipi_index), lanes, PHY lane mode and the
+ * settle time (settle_time_cal() unless the sensor asks for the adaptive settle).  Two MIPI sensors: both
+ * controllers in 2-lane mode (dual branch, see #1121).  Runs once per stream start; the open spin lock helpers
+ * are no-ops.
+ */
 int64_t csi_phy_start(uintptr_t a0, uint32_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uintptr_t a2 = 0;
-    uintptr_t a3 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uintptr_t s7 = 0;
-    uint32_t s8 = 0;
-    uint32_t t0 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
-
-    s2 = a0;
-
-    s3 = a1;
-    local_24 = 0;
-    a0 = a0 + 328;
-    a3 = s2 + 616;
-    v0 = 0;
-    v1 = 0;
-    a2 = 1;
-
-csi_phy_start0x4c:
-    a1 = *(uint32_t *)((char *)a0 + 0);
-
-    if (a1 == 0) { goto csi_phy_start0x74; }
-
-    t0 = *(uint32_t *)((char *)a1 + 20);
-
-    if (t0 != a2) { goto csi_phy_start0x74; }
-
-    a1 = *(uint8_t *)((char *)a1 + 40);
-
-    v0 = v0 + 1;
-    if (a1 != a2) { goto csi_phy_start0x74; }
-
-    v1 = v1 + 1;
-
-csi_phy_start0x74:
-    a0 = a0 + 96;
-
-    if (a3 != a0) { goto csi_phy_start0x4c; }
-
-    a0 = v0 < 3;
-
-    *(uint32_t *)((char *)s2 + 640) = v0;
-    if (a0 == 0) { goto csi_phy_start0x98; }
-
-    a0 = v1 < 2;
-
-    s5 = (uintptr_t)&__private_spin_lock_irqsave;
-    if (a0 != 0) { goto csi_phy_start0xd4; }
-
-csi_phy_start0x98:
-    ;
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC9, &__param_str_isp_dual_buf, 75);
-
-    s5 = (uintptr_t)&__private_spin_lock_irqsave;
-
-csi_phy_start0xd4:
-    s4 = (uintptr_t *)&private_spin_unlock_irqrestore;
-    s6 = s3 + 140;
-
-    s4 = (uintptr_t *)&private_spin_unlock_irqrestore;
-    if (s2 == 0) { goto csi_phy_start0x310; }
-
-    v0 = s2 < -4095;
-
-    s0 = s2 + 592;
-    if (v0 == 0) { goto csi_phy_start0x314; }
-
-    s0 = *(uint32_t *)((char *)s2 + 268);
-
-    local_20 = 0;
-    if (s0 == 0) { goto csi_phy_start0x310; }
-
-    v0 = s0 < -4095;
-
-    int _bc_v0_25 = v0 == 0;
-    v0 = s6 << 2;
-    if (_bc_v0_25) { goto csi_phy_start0x310; }
-
-    v0 = (uintptr_t)s0 + (uintptr_t)v0;
-
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    v0 = v0 < 2;
-
-    a0 = 1;
-    if (v0 != 0) { goto csi_phy_start0x310; }
-
-    v1 = *(uint32_t *)((char *)s0 + 640);
-
-    v0 = 2;
-    if (v1 != a0) { goto csi_phy_start0x3bc; }
-
-    v0 = 96;
-    a0 = (uintptr_t)s3 * (uintptr_t)v0;
-    v0 = a0 + (uintptr_t)s0;
-
-    v0 = *(uint32_t *)((char *)v0 + 328);
-    s1 = *(uint32_t *)((char *)v0 + 20);
-
-    s7 = (uintptr_t)&private_msleep;
-    if (s1 != v1) { goto csi_phy_start0x390; }
-
-    s8 = *(uint8_t *)((char *)v0 + 40);
-    v0 = *(uint32_t *)((char *)s0 + 636);
-
-    s7 = (uintptr_t)&private_msleep;
-    if (v0 != 0) { goto csi_phy_start0x19c; }
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 12) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 12) = s1;
-    s1 = s0 + 592;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s0 + 592, &local_20);
-
-    *(uint32_t *)((char *)s0 + 636) = ((*(uint32_t *)((char *)(s0) + 636)) + 1);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s1, local_20);
-
-csi_phy_start0x19c:
-    v0 = 96;
-    v1 = (uintptr_t)s3 * (uintptr_t)v0;
-    s1 = s8 << 2;
-    s1 = (uintptr_t)s0 + (uintptr_t)s1;
-
-    a0 = *(uint32_t *)((char *)s1 + 232);
-    v0 = (uintptr_t)v1 + (uintptr_t)s0;
-    v1 = *(uint32_t *)((char *)v0 + 328);
-    v1 = *(uint8_t *)((char *)v1 + 41);
-    v1 = v1 - 1;
-    *(uint32_t *)((char *)a0 + 4) = v1;
-    v0 = *(uint32_t *)((char *)v0 + 328);
-    v1 = 4;
-    a0 = *(uint8_t *)((char *)v0 + 41);
-
-    v0 = *(uint32_t *)((char *)(s1) + 232);
-    if (a0 != v1) { goto csi_phy_start0x370; }
-
-    v1 = 15;
-
-csi_phy_start0x1dc:
-    *(uint32_t *)((char *)v0 + 256) = v1;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 8) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 16) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 16) = 1;
-    local_28 = 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 40) = (-1);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 44) = (-1);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    v0 = *(uint32_t *)((char *)s0 + 600);
-    v1 = local_28;
-    a0 = 125;
-    *(uint32_t *)((char *)v0 + 0) = a0;
-
-    v0 = *(uint32_t *)((char *)(s0) + 232);
-    if (s8 != v1) { goto csi_phy_start0x378; }
-
-    *(uint32_t *)((char *)v0 + 128) = s8;
-    v0 = *(uint32_t *)((char *)s0 + 600);
-    v1 = 95;
-
-csi_phy_start0x260:
-    *(uint32_t *)((char *)v0 + 128) = v1;
-    v0 = 96;
-    a0 = (uintptr_t)s3 * (uintptr_t)v0;
-    v0 = a0 + (uintptr_t)s0;
-    v0 = *(uint32_t *)((char *)v0 + 328);
-    v0 = *(uint8_t *)((char *)v0 + 40);
-
-    v1 = *(uint32_t *)((char *)(s0) + 600);
-    if (v0 != 0) { goto csi_phy_start0x388; }
-
-    v0 = 63;
-
-csi_phy_start0x284:
-    *(uint32_t *)((char *)v1 + 296) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 600);
-    *(uint32_t *)((char *)v1 + 424) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 600);
-    *(uint32_t *)((char *)v1 + 552) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 600);
-    *(uint32_t *)((char *)v1 + 680) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 600);
-    *(uint32_t *)((char *)v1 + 808) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 600);
-    *(uint32_t *)((char *)v1 + 936) = v0;
-    v0 = 96;
-    v1 = (uintptr_t)s3 * (uintptr_t)v0;
-    s3 = (uintptr_t)v1 + (uintptr_t)s0;
-    v1 = *(uint32_t *)((char *)s3 + 328);
-    a0 = *(uint32_t *)((char *)v1 + 64);
-
-    v0 = 0;
-    if (a0 != 0) { goto csi_phy_start0x2dc; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)settle_time_cal)(*(uint32_t *)((char *)(v1) + 28));
-
-csi_phy_start0x2dc:
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 600)) + 352) = v0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 600)) + 480) = v0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 600)) + 608) = v0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 600)) + 736) = v0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 600)) + 864) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(10);
-
-csi_phy_start0x310:
-    s0 = s2 + 592;
-
-csi_phy_start0x314:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s0, &local_24);
-
-    s6 = s6 << 2;
-    s2 = s2 + s6;
-    *(uint32_t *)((char *)s2 + 4) = 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s0, local_24);
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-csi_phy_start0x370:
-    v1 = 3;
-    goto csi_phy_start0x1dc;
-
-csi_phy_start0x378:
-    *(uint32_t *)((char *)v0 + 128) = 0;
-    v0 = *(uint32_t *)((char *)s0 + 600);
-
-    v1 = 31;
-    goto csi_phy_start0x260;
-
-csi_phy_start0x388:
-    v0 = 15;
-    goto csi_phy_start0x284;
-
-csi_phy_start0x390:
-    v0 = 2;
-
-    a1 = (uint32_t *)&LC10;
-    if (s1 == v0) { goto csi_phy_start0x310; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC10, s1);
-
-    s0 = s2 + 592;
-    goto csi_phy_start0x314;
-
-csi_phy_start0x3bc:
-    if (v1 != v0) { goto csi_phy_start0x310; }
-
-    v0 = *(uint32_t *)((char *)s0 + 636);
-
-    if (v0 != 0) { goto csi_phy_start0x310; }
-
-    a1 = *(uint32_t *)((char *)s0 + 424);
-
-    s7 = 1;
-    if (a1 == 0) { goto csi_phy_start0x3ec; }
-
-    s7 = *(uint32_t *)((char *)a1 + 20);
-    s7 = s7 ^ 1;
-    s7 = a0;
-
-csi_phy_start0x3ec:
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 12) = 0;
-    local_2c = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    a1 = 96;
-    v0 = s7 * a1;
-
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    s8 = 1;
-    local_28 = a1;
-    *(uint32_t *)((char *)v1 + 12) = s8;
-    v1 = *(uint32_t *)((char *)s0 + 328);
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = *(uint8_t *)((char *)v1 + 41);
-    v1 = v1 - 1;
-    *(uint32_t *)((char *)a0 + 4) = v1;
-    a0 = *(uint32_t *)((char *)s0 + 236);
-    s7 = (uintptr_t)v0 + (uintptr_t)s0;
-    v1 = *(uint32_t *)((char *)s7 + 328);
-    v1 = *(uint8_t *)((char *)v1 + 41);
-    v1 = v1 - 1;
-    *(uint32_t *)((char *)a0 + 4) = v1;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 3;
-    *(uint32_t *)((char *)a0 + 256) = v1;
-    a0 = *(uint32_t *)((char *)s0 + 236);
-    *(uint32_t *)((char *)a0 + 256) = v1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = 1;
-    *(uint32_t *)((char *)v1 + 8) = 0;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(a0);
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 236)) + 8) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 16) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 236)) + 16) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 16) = s8;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 236)) + 16) = s8;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 40) = (-1);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 236)) + 40) = (-1);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 44) = (-1);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 236)) + 44) = (-1);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1);
-
-    v1 = *(uint32_t *)((char *)s0 + 600);
-    a0 = 125;
-    a1 = local_28;
-    *(uint32_t *)((char *)v1 + 0) = a0;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = 95;
-    v0 = (uintptr_t)s3 * a1;
-    *(uint32_t *)((char *)v1 + 128) = s8;
-    v1 = *(uint32_t *)((char *)s0 + 600);
-    *(uint32_t *)((char *)v1 + 128) = a0;
-    a0 = *(uint32_t *)((char *)s0 + 600);
-    v1 = 15;
-    *(uint32_t *)((char *)a0 + 296) = v1;
-    a0 = *(uint32_t *)((char *)s0 + 600);
-    *(uint32_t *)((char *)a0 + 424) = v1;
-    a0 = *(uint32_t *)((char *)s0 + 600);
-    *(uint32_t *)((char *)a0 + 552) = v1;
-    a0 = *(uint32_t *)((char *)s0 + 600);
-    s3 = (uintptr_t)v0 + (uintptr_t)s0;
-    v0 = local_2c;
-    *(uint32_t *)((char *)a0 + 680) = v1;
-    a0 = *(uint32_t *)((char *)s0 + 600);
-    *(uint32_t *)((char *)a0 + 808) = v1;
-    a0 = *(uint32_t *)((char *)s0 + 600);
-    *(uint32_t *)((char *)a0 + 936) = v1;
-    v1 = *(uint32_t *)((char *)s3 + 328);
-    a0 = *(uint32_t *)((char *)v1 + 64);
-
-    if (a0 != 0) { goto csi_phy_start0x588; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)settle_time_cal)(*(uint32_t *)((char *)(v1) + 28));
-
-csi_phy_start0x588:
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 600)) + 352) = v0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 600)) + 480) = v0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 600)) + 608) = v0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 600)) + 736) = v0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 600)) + 864) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(10);
-
-    s1 = s0 + 592;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s0 + 592, &local_20);
-
-    *(uint32_t *)((char *)s0 + 636) = ((*(uint32_t *)((char *)(s0) + 636)) + 1);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s1, local_20);
-
-    s0 = s2 + 592;
-    goto csi_phy_start0x314;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    uintptr_t csi = a0;            /* the CSI sub-device */
+    uintptr_t ch = a1;             /* sensor channel */
+    uintptr_t priv;                /* its private data (the CSI device that owns PHY and controllers) */
+    uintptr_t lock;
+    uintptr_t mipi_count;
+    uintptr_t ch_off;
+    uintptr_t ch_base;
+    uintptr_t dbus_type;
+    uintptr_t settle;
+    uint32_t state_idx;
+    uint32_t index;
+    uint32_t stream_count;
+    uint32_t stream_count_word;
+    uint32_t ch_stride;
+    uint32_t second;
+    uint32_t *flags = 0;
+    uint32_t *priv_flags = 0;
+    uint8_t *phy;
+    struct t40_csi_sensor_attr_view *attr;
+    /* Count the MIPI sensors of the three channels and those on CSI controller 1 (OEM line 75: at most 2 / 1). */
+    {
+        uintptr_t ch_slot, slots_end;
+        uint32_t mipi_sensors = 0, on_index1 = 0;
+        ch_slot = csi + REGTRACE_CSI_CHANNEL_BASE_OFFSET;
+        slots_end = csi + REGTRACE_CSI_CHANNEL_BASE_OFFSET + 3 * T40_CSI_PHY_CH_STRIDE;
+        do {
+            attr = *(struct t40_csi_sensor_attr_view **)ch_slot;
+            if (attr != NULL && attr->dbus_type == 1) {
+                mipi_sensors++;
+                if (attr->mipi_index == 1)
+                    on_index1++;
+            }
+            ch_slot += T40_CSI_PHY_CH_STRIDE;
+        } while (slots_end != ch_slot);
+        T40_CSI_MIPI_COUNT(csi) = mipi_sensors;
+        if (mipi_sensors >= 3 || on_index1 >= 2)
+            ((int32_t (*)(uint32_t, const char *, const char *, uint32_t))(uintptr_t)isp_printf)(2, LC9, __param_str_isp_dual_buf, 75);
+    }
+    state_idx = ch + REGTRACE_CSI_DECOMPILER_STATE_BASE_INDEX;
+    if (csi == 0 || csi >= (uintptr_t)-4095)
+        goto out;
+    priv = T40_CSI_PRIV(csi);
+    if (priv == 0 || priv >= (uintptr_t)-4095)
+        goto out;
+    if (T40_CSI_STATE(priv, state_idx) < 2)
+        goto out;
+    mipi_count = T40_CSI_MIPI_COUNT(priv);
+    if (mipi_count != 1)
+        goto dual;
+    attr = T40_CSI_CH_ATTR(priv, ch);
+    dbus_type = attr->dbus_type;
+    if (dbus_type != mipi_count)      /* mipi_count == 1 here */
+        goto not_mipi;
+    index = attr->mipi_index;
+    if (T40_CSI_STREAM_COUNT(priv) == 0) {
+        T40_CSI_REG(T40_CSI_REGS(priv, 0), 12) = 0;
+        T40_MSLEEP(1);
+        T40_CSI_REG(T40_CSI_REGS(priv, 0), 12) = dbus_type;
+        lock = T40_CSI_LOCK(priv);
+        T40_CSI_LOCK_SAVE(T40_CSI_LOCK(priv), &priv_flags);
+        T40_CSI_STREAM_COUNT(priv) = T40_CSI_STREAM_COUNT(priv) + 1;
+        T40_CSI_UNLOCK_RESTORE(lock, priv_flags);
+    }
+    T40_CSI_REG(T40_CSI_REGS(priv, index), 4) = T40_CSI_CH_ATTR(priv, ch)->mipi_lans - 1;
+    {
+        uint32_t lanes, value, settle;
+        uint8_t *regs, *phy;
+        struct t40_csi_sensor_attr_view *attr;
+        lanes = T40_CSI_CH_ATTR(priv, ch)->mipi_lans;
+        regs = T40_CSI_REGS(priv, index);
+        T40_CSI_REG(regs, 256) = lanes == 4 ? 15 : 3;
+        T40_CSI_REG(T40_CSI_REGS(priv, index), 8) = 0;
+        T40_MSLEEP(1);
+        T40_CSI_REG(T40_CSI_REGS(priv, index), 16) = 0;
+        T40_MSLEEP(1);
+        T40_CSI_REG(T40_CSI_REGS(priv, index), 16) = 1;
+        T40_MSLEEP(1);
+        T40_CSI_REG(T40_CSI_REGS(priv, index), 40) = -1;
+        T40_CSI_REG(T40_CSI_REGS(priv, index), 44) = -1;
+        T40_MSLEEP(1);
+        T40_CSI_REG(T40_CSI_PHY(priv), 0) = 125;
+        regs = T40_CSI_REGS(priv, 0);
+        if (index != 1) {
+            T40_CSI_REG(regs, 128) = 0;
+            phy = T40_CSI_PHY(priv);
+            value = 31;
+        } else {
+            T40_CSI_REG(regs, 128) = index;
+            phy = T40_CSI_PHY(priv);
+            value = 95;
+        }
+        T40_CSI_REG(phy, 128) = value;
+        value = T40_CSI_CH_ATTR(priv, ch)->mipi_index;
+        phy = T40_CSI_PHY(priv);
+        value = value == 0 ? 63 : 15;
+        T40_CSI_REG(phy, 296) = value;
+        T40_CSI_REG(T40_CSI_PHY(priv), 424) = value;
+        T40_CSI_REG(T40_CSI_PHY(priv), 552) = value;
+        T40_CSI_REG(T40_CSI_PHY(priv), 680) = value;
+        T40_CSI_REG(T40_CSI_PHY(priv), 808) = value;
+        T40_CSI_REG(T40_CSI_PHY(priv), 936) = value;
+        attr = T40_CSI_CH_ATTR(priv, ch);
+        settle = 0;
+        if (attr->mipi_settle_time_apative_en == 0)
+            settle = settle_time_cal(attr->mipi_clk);
+        T40_CSI_REG(T40_CSI_PHY(priv), 352) = settle;
+        T40_CSI_REG(T40_CSI_PHY(priv), 480) = settle;
+        T40_CSI_REG(T40_CSI_PHY(priv), 608) = settle;
+        T40_CSI_REG(T40_CSI_PHY(priv), 736) = settle;
+        T40_CSI_REG(T40_CSI_PHY(priv), 864) = settle;
+        T40_MSLEEP(10);
+    }
+out:
+    /* channel state 4 = PHY started, on the caller's sub-device */
+    lock = T40_CSI_LOCK(csi);
+    T40_CSI_LOCK_SAVE(lock, &flags);
+    T40_CSI_STATE(csi, state_idx) = 4;
+    T40_CSI_UNLOCK_RESTORE(lock, flags);
+    return 0;
+not_mipi:
+    if (dbus_type != 2)   /* DVP needs no PHY start */
+        ((int32_t (*)(uint32_t, const char *, uint32_t))(uintptr_t)isp_printf)(1, LC10, dbus_type);
+    goto out;
+dual:
+    /*
+     * Two MIPI sensors.  The OEM takes the second sensor's channel as (channel 1 is MIPI ? 1 : 2)
+     * (SDK ko 0x8174 `xori s7,s7,1; movn a0,v1,s7`); the lift lost the movn and uses channel 1 (#1121).
+     */
+    if (mipi_count != 2)
+        goto out;
+    stream_count = T40_CSI_STREAM_COUNT(priv);
+    if (stream_count != 0)
+        goto out;
+    second = 1;   /* #1121: OEM picks 1 or 2 */
+    T40_CSI_REG(T40_CSI_REGS(priv, 0), 12) = 0;
+    stream_count_word = stream_count;
+    T40_MSLEEP(1);
+    index = 1;
+    ch_stride = T40_CSI_PHY_CH_STRIDE;
+    T40_CSI_REG(T40_CSI_REGS(priv, 0), 12) = index;
+    T40_CSI_REG(T40_CSI_REGS(priv, 0), 4) = T40_CSI_CH_ATTR(priv, 0)->mipi_lans - 1;
+    T40_CSI_REG(T40_CSI_REGS(priv, 1), 4) = T40_CSI_CH_ATTR(priv, second)->mipi_lans - 1;
+    T40_CSI_REG(T40_CSI_REGS(priv, 0), 256) = 3;
+    T40_CSI_REG(T40_CSI_REGS(priv, 1), 256) = 3;
+    T40_CSI_REG(T40_CSI_REGS(priv, 0), 8) = 0;
+    T40_MSLEEP(1);
+    T40_CSI_REG(T40_CSI_REGS(priv, 1), 8) = 0;
+    T40_MSLEEP(1);
+    T40_CSI_REG(T40_CSI_REGS(priv, 0), 16) = 0;
+    T40_MSLEEP(1);
+    T40_CSI_REG(T40_CSI_REGS(priv, 1), 16) = 0;
+    T40_MSLEEP(1);
+    T40_CSI_REG(T40_CSI_REGS(priv, 0), 16) = index;
+    T40_MSLEEP(1);
+    T40_CSI_REG(T40_CSI_REGS(priv, 1), 16) = index;
+    T40_MSLEEP(1);
+    T40_CSI_REG(T40_CSI_REGS(priv, 0), 40) = (-1);
+    T40_CSI_REG(T40_CSI_REGS(priv, 1), 40) = (-1);
+    T40_CSI_REG(T40_CSI_REGS(priv, 0), 44) = (-1);
+    T40_CSI_REG(T40_CSI_REGS(priv, 1), 44) = (-1);
+    T40_MSLEEP(1);
+    T40_CSI_REG(T40_CSI_PHY(priv), 0) = 125;
+    ch_off = ch * ch_stride;
+    T40_CSI_REG(T40_CSI_REGS(priv, 0), 128) = index;
+    T40_CSI_REG(T40_CSI_PHY(priv), 128) = 95;
+    T40_CSI_REG(T40_CSI_PHY(priv), 296) = 15;
+    T40_CSI_REG(T40_CSI_PHY(priv), 424) = 15;
+    T40_CSI_REG(T40_CSI_PHY(priv), 552) = 15;
+    phy = T40_CSI_PHY(priv);
+    ch_base = ch_off + priv;
+    settle = stream_count_word;
+    T40_CSI_REG(phy, 680) = 15;
+    T40_CSI_REG(T40_CSI_PHY(priv), 808) = 15;
+    T40_CSI_REG(T40_CSI_PHY(priv), 936) = 15;
+    attr = *(struct t40_csi_sensor_attr_view **)(ch_base + REGTRACE_CSI_CHANNEL_BASE_OFFSET);
+    if (attr->mipi_settle_time_apative_en == 0)
+        settle = ((uintptr_t (*)(uintptr_t))(uintptr_t)settle_time_cal)(attr->mipi_clk);
+    T40_CSI_REG(T40_CSI_PHY(priv), 352) = settle;
+    T40_CSI_REG(T40_CSI_PHY(priv), 480) = settle;
+    T40_CSI_REG(T40_CSI_PHY(priv), 608) = settle;
+    T40_CSI_REG(T40_CSI_PHY(priv), 736) = settle;
+    T40_CSI_REG(T40_CSI_PHY(priv), 864) = settle;
+    T40_MSLEEP(10);
+    lock = T40_CSI_LOCK(priv);
+    T40_CSI_LOCK_SAVE(T40_CSI_LOCK(priv), &priv_flags);
+    T40_CSI_STREAM_COUNT(priv) = T40_CSI_STREAM_COUNT(priv) + 1;
+    T40_CSI_UNLOCK_RESTORE(lock, priv_flags);
+    goto out;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008e14 origin=fragment_seed original=isp_csi_cmd_set */
@@ -57300,9 +57147,51 @@ int32_t tisp_function_clear(int32_t arg1)
     return 0;
 }
 
+/* Readable view of tispinfo / tispSecdInfo (REGTRACE_TISP_INFO_SIZE = 104 bytes): frame size, then the
+ * statistics DMA slots {size, kernel virtual address, physical address}; tisp_main_init fills them. */
+struct t40_tisp_dma_slot {
+    uint32_t size;
+    uint32_t virt;
+    uint32_t phys;
+};
+
+struct t40_tisp_info {
+    uint32_t width;
+    uint32_t height;
+    struct t40_tisp_dma_slot dma[7];
+    uint32_t reserved[3];
+};
+_Static_assert(sizeof(struct t40_tisp_info) == REGTRACE_TISP_INFO_SIZE, "tispinfo layout");
+
+/* private_vfree is declared (void) here: it takes its pointer from a0 (see its body). */
+#define T40_PRIVATE_VFREE(p) ((int (*)(uint32_t))(uintptr_t)private_vfree)(p)
+
+/* Free one tparams/tsbin buffer and clear its pointer word. */
+#define T40_VFREE_WORD(word)                     \
+    do {                                         \
+        if ((word) != 0) {                       \
+            T40_PRIVATE_VFREE(word);             \
+            (word) = 0;                          \
+        }                                        \
+    } while (0)
+
+/* Free one statistics DMA slot and clear its virtual and physical address. */
+#define T40_KFREE_DMA(slot)                      \
+    do {                                         \
+        if ((slot).virt != 0) {                  \
+            private_kfree((void *)(uintptr_t)(slot).virt); \
+            (slot).virt = 0;                     \
+            (slot).phys = 0;                     \
+        }                                        \
+    } while (0)
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001cb38 origin=fragment_seed original=tisp_deinit */
 int64_t tisp_deinit(uint32_t a0)
 {
+    struct t40_tisp_info *info = (struct t40_tisp_info *)tispinfo;
+    uint32_t sbin;
+    uint32_t last;
+
     if (regtrace_skip_tisp_deinit) {
         printk(KERN_INFO "tx_isp_t40_recovered: tisp_deinit skipped (regtrace frees its own tisp resources)\n");
         return 0;
@@ -57311,381 +57200,62 @@ int64_t tisp_deinit(uint32_t a0)
      * open driver allocates; the lift reached it through NULL bases (5 compiled stores to 4(zero)).  Nothing to free. */
     if (a0 != 0)
         return 0;
-    uint32_t *a2 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
 
-    s1 = a0;
-    if (a0 != 0) { goto tisp_deinit0x360; }
-
-    s0 = (uintptr_t *)&tparamsN;
-
-    a0 = *(uint32_t *)((char *)((char *)&tparamsN));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_deinit0x38; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)((char *)&tparamsN)) = 0;
-
-tisp_deinit0x38:
-    s0 = (uintptr_t *)&tparams_day;
-
-    a0 = *(uint32_t *)((char *)((char *)&tparams_day));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_deinit0x58; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)((char *)&tparams_day)) = 0;
-
-tisp_deinit0x58:
-    s0 = (uintptr_t *)&tparams_night;
-
-    a0 = *(uint32_t *)((char *)((char *)&tparams_night));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_deinit0x78; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)((char *)&tparams_night)) = 0;
-
-tisp_deinit0x78:
-    s0 = (uintptr_t *)&tparams_status;
-
-    a0 = *(uint32_t *)((char *)((char *)&tparams_status));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_deinit0x98; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)((char *)&tparams_status)) = 0;
-
-tisp_deinit0x98:
-    s0 = (uintptr_t *)&tsbin;
-
-    a0 = *(uint32_t *)((char *)((char *)&tsbin));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_deinit0xb8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)((char *)&tsbin)) = 0;
-
-tisp_deinit0xb8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_blc_deinit)(0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gib_deinit)(0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_deinit)(0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_main_deinit)(a0);
-
-    v0 = (uintptr_t *)&isp_memopt;
-
-    v1 = *(uint32_t *)((char *)((char *)&adr_init));
-    v0 = 1;
-
-    int _bc_v1_35 = v1 != v0;
-    v0 = (uintptr_t *)&tisp_dmsc_main_deinit;
-    if (_bc_v1_35) { goto tisp_deinit0x140; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_adr_main_deinit)(a0);
-
-    v0 = (uintptr_t *)&tisp_dmsc_main_deinit;
-
-tisp_deinit0x140:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dmsc_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_deinit)(0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_deinit)(0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_deinit)(0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ydns_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_cdns_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_sdns_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ysp_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_deinit)(0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_hldc_main_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_tstp_main_deinit)(a0);
-
-    v0 = (uintptr_t *)&isp_memopt;
-
-    v1 = *(uint32_t *)((char *)((char *)&wdr_init));
-    v0 = 1;
-
-    int _bc_v1_55 = v1 != v0;
-    v0 = (uintptr_t *)&tiziano_enable;
-    if (_bc_v1_55) { goto tisp_deinit0x254; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_main_deinit)(a0);
-
-    v0 = (uintptr_t *)&tiziano_enable;
-
-tisp_deinit0x254:
-    s0 = (uintptr_t *)&tispinfo;
-    *(uint32_t *)((char *)((char *)&tiziano_enable)) = 0;
-
-tisp_deinit0x260:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_function_clear)(s1);
-
-    /* rmmod oops (Eufy 2026-10-12, BadVA 0xc): the 0x5cc error path arrives here with s0 == 0. */
-    if (!regtrace_is_kernel_ptr((void *)s0)) { s0 = (uintptr_t *)&tispinfo; }
-    a0 = *(uint32_t *)((char *)s0 + 12);
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_deinit0x290; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 12) = 0;
-    *(uint32_t *)((char *)s0 + 16) = 0;
-
-tisp_deinit0x290:
-    a0 = *(uint32_t *)((char *)s0 + 36);
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_deinit0x2b0; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 36) = 0;
-    *(uint32_t *)((char *)s0 + 40) = 0;
-
-tisp_deinit0x2b0:
-    a0 = *(uint32_t *)((char *)s0 + 48);
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_deinit0x2d0; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 48) = 0;
-    *(uint32_t *)((char *)s0 + 52) = 0;
-
-tisp_deinit0x2d0:
-    a0 = *(uint32_t *)((char *)s0 + 60);
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_deinit0x2f0; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 60) = 0;
-    *(uint32_t *)((char *)s0 + 64) = 0;
-
-tisp_deinit0x2f0:
-    a0 = *(uint32_t *)((char *)s0 + 72);
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_deinit0x310; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 72) = 0;
-    *(uint32_t *)((char *)s0 + 76) = 0;
-
-tisp_deinit0x310:
-    a0 = *(uint32_t *)((char *)s0 + 84);
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_deinit0x330; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 84) = 0;
-    *(uint32_t *)((char *)s0 + 88) = 0;
-
-tisp_deinit0x330:
-    if (s1 != 0) { goto tisp_deinit0x34c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_code_destroy_tuning_node)(a0);
-
-    return (int64_t)v0;
-
-tisp_deinit0x34c:
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_deinit0x360:
-    v0 = 1;
-
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (a0 != v0) { goto tisp_deinit0x5cc; }
-
-    s0 = 0x0;
-
-    a0 = *(uint32_t *)((char *)s0 + 4);
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_deinit0x390; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 4) = 0;
-
-tisp_deinit0x390:
-    s0 = 0x0;
-
-    a0 = *(uint32_t *)((char *)s0 + 4);
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_deinit0x3b4; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 4) = 0;
-
-tisp_deinit0x3b4:
-    s0 = 0x0;
-
-    a0 = *(uint32_t *)((char *)s0 + 4);
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_deinit0x3d8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 4) = 0;
-
-tisp_deinit0x3d8:
-    s0 = 0x0;
-
-    a0 = *(uint32_t *)((char *)s0 + 4);
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_deinit0x3fc; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 4) = 0;
-
-tisp_deinit0x3fc:
-    s0 = 0x0;
-
-    a0 = *(uint32_t *)((char *)s0 + 4);
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_deinit0x420; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 4) = 0;
-
-tisp_deinit0x420:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_blc_deinit)(1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gib_deinit)(1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_deinit)(1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)&isp_memopt;
-
-    v1 = *(uint32_t *)((char *)((char *)&adr_init + 0x4));
-    v0 = 1;
-
-    int _bc_v1_125 = v1 != v0;
-    v0 = (uintptr_t *)&tisp_dmsc_sec_deinit;
-    if (_bc_v1_125) { goto tisp_deinit0x4a8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_adr_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)&tisp_dmsc_sec_deinit;
-
-tisp_deinit0x4a8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dmsc_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_deinit)(1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_deinit)(1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_deinit)(1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ydns_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_cdns_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_sdns_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ysp_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_deinit)(1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_hldc_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_tstp_sec_deinit)(a0);
-
-    v0 = (uintptr_t *)&isp_memopt;
-
-    v1 = *(uint32_t *)((char *)((char *)&wdr_init + 0x4));
-    v0 = 1;
-
-    int _bc_v1_145 = v1 != v0;
-    v0 = (uintptr_t *)&tiziano_enable;
-    if (_bc_v1_145) { goto tisp_deinit0x5bc; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_seco_deinit)(a0);
-
-    v0 = (uintptr_t *)&tiziano_enable;
-
-tisp_deinit0x5bc:
-    s0 = (uintptr_t *)&tispSecdInfo;
-
-    *(uint32_t *)((char *)((char *)&tiziano_enable + 0x4)) = 0;
-
-    s0 = (uintptr_t *)&tispSecdInfo;
-    goto tisp_deinit0x260;
-
-tisp_deinit0x5cc:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC3, &__param_str_isp_dual_buf, 1334);
-
-    s0 = 0;
-    goto tisp_deinit0x260;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    T40_VFREE_WORD(tparamsN[0]);
+    T40_VFREE_WORD(tparams_day);
+    T40_VFREE_WORD(tparams_night);
+    T40_VFREE_WORD(tparams_status);
+
+    /* The OEM build hands the (already freed) tsbin pointer on in a0 to the *_main_deinit calls below; they ignore it. */
+    sbin = tsbin;
+    if (sbin != 0) {
+        T40_PRIVATE_VFREE(sbin);
+        tsbin = 0;
+    }
+
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_ae_main_deinit)(sbin);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_awb_main_deinit)(sbin);
+    tisp_blc_deinit(0);
+    tisp_gib_deinit(0);
+    tisp_lsc_deinit(0);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_dpc_main_deinit)(sbin);
+    if (adr_init == 1)
+        ((int32_t (*)(uint32_t))(uintptr_t)tisp_adr_main_deinit)(sbin);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_dmsc_main_deinit)(sbin);
+    tisp_gamma_deinit(0);
+    tisp_defog_deinit(0);
+    tisp_lce_deinit(0);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_mdns_main_deinit)(sbin);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_af_main_deinit)(sbin);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_ydns_main_deinit)(sbin);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_cdns_main_deinit)(sbin);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_sdns_main_deinit)(sbin);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_ysp_main_deinit)(sbin);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_bcsh_main_deinit)(sbin);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_ccm_main_deinit)(sbin);
+    tisp_clm_deinit(0);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_hldc_main_deinit)(sbin);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_tstp_main_deinit)(sbin);
+    if (wdr_init == 1)
+        ((int32_t (*)(uint32_t))(uintptr_t)tisp_wdr_main_deinit)(sbin);
+    tiziano_enable = 0;
+
+    tisp_function_clear(0);
+    /* dma[1] shares the dma[0] allocation (second half of it), so it is not freed on its own. */
+    T40_KFREE_DMA(info->dma[0]);
+    T40_KFREE_DMA(info->dma[2]);
+    T40_KFREE_DMA(info->dma[3]);
+    T40_KFREE_DMA(info->dma[4]);
+    T40_KFREE_DMA(info->dma[5]);
+    /* Same pattern for dma[6]; its old pointer stays in a0 for the tuning-node destroy call as in the OEM build. */
+    last = info->dma[6].virt;
+    if (last != 0) {
+        private_kfree((void *)(uintptr_t)last);
+        info->dma[6].virt = 0;
+        info->dma[6].phys = 0;
+    }
+    /* Called through a uintptr_t type as in the OEM build: with its own int32_t prototype GCC folds the known 0. */
+    return (int64_t)(long)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_code_destroy_tuning_node)(last);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d12c origin=fragment_seed original=tisp_fw_process */
@@ -60947,6 +60517,7 @@ tisp_hardware_reg_refresh0x1f4:
 
     return (int32_t)(uintptr_t)v0;
 }
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020490 origin=model_output original=tisp_push_frame_count */
 /*

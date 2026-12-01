@@ -115,6 +115,23 @@ Device (T41 Cinnado sc5336, runtime reload of the test module, installed module 
   (tools/gen_t41_wso_oracle.py). No WDR device proof (WDR off in the T41 configs, no WDR sensor mode).
 - check-soc t41: code changes only in the touched functions; the other DIFFs are data-layout offsets only (an
   indirect call changes GCC's static order), checked with a masked-immediate compare.
+## 2026-12-01: T40 large-function de-lift round 2: tisp_deinit, csi_phy_start readable, bit-exact (openimp #539, #1116, #1121)
+
+Host only (no behaviour change: `check-soc-wt.sh t40` 1677 SAME against origin/next, `make -C tests check` green).
+
+- `tisp_deinit` (skipped by default, `skip_tisp_deinit=1`): register lift replaced by C with a `tispinfo` view
+  (`struct t40_tisp_info`: frame size + 7 statistics DMA slots {size, virt, phys}, size asserted = 104). The OEM hands
+  the freed `tsbin` pointer on in a0 to the `*_main_deinit` calls and the last DMA pointer to
+  `tisp_code_destroy_tuning_node`; kept and commented.
+- `csi_phy_start`: MIPI controller / D-PHY start written as structured C with a sensor-attribute view
+  (`dbus_type`, `mipi_clk`, `mipi_index`, `mipi_lans`, `mipi_settle_time_apative_en` from the SDK header) and named
+  CSI words (controller bases, private data, channel state, PHY base, stream / MIPI counters).
+- Found while lifting (separate issues, not fixed here): #1121 the dual-MIPI branch lost the OEM `movn` that picks
+  the second sensor's channel (only boards with two MIPI sensors); #1116 53 live `isp_printf(&LCnn)` sites pass fewer
+  varargs than the format needs and some LCnn labels point at the wrong string (csi_phy_start prints
+  "/tmp/savenv12-%d.%s").
+- Not converted: `isp_mbus_to_bayer` (OEM compare tree; any structured form changes the -Os block order) and
+  `tisp_hardware_reg_refresh` (the bank-1 flag layout in .bss follows the reference order of the lift).
 
 ## 2026-12-01: T41 night start without the lifted day/night event, first lost-argument batch + T41 callarg guard, IVDC REQBUFS (openimp #1113, #1114, #1108)
 
