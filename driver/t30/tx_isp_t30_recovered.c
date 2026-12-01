@@ -9546,29 +9546,22 @@ fail_subdev:
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002cb4 origin=model_output original=csi_video_s_stream */
 /*
- * CSI stream slots: the cached sensor attribute at +0x110 (inside the vin[]
- * copy of tx_isp_t30_csi_device) and the CSI stream state at +0x124.  The
- * attribute stays a word pointer because the lifted stream check reads its
- * word 0x14, i.e. byte +0x50.
+ * Vendor fn 0x2cb4 (SDK videoin/tx-isp-csi.c:220): only a MIPI sensor
+ * (vin.attr->dbus_type, byte +0x14 of the attribute; vendor 0x2cf8
+ * "lw a1,20(v1)") moves the CSI state between INIT (3) and RUNNING (4).
+ * The lift read the attribute as a word array and tested byte +0x50 (#1106).
  */
-struct tx_isp_t30_csi_stream_view {
-	u8 reserved_000[0x110];
-	uint32_t *sensor_attr;		/* 0x110 */
-	u8 reserved_114[0x124 - 0x114];
-	int32_t state;			/* 0x124 */
-};
-
 int32_t csi_video_s_stream(struct tx_isp_t30_subdev *sd, int32_t enable,
 			   int32_t unused_value)
 {
-	struct tx_isp_t30_csi_stream_view *csi = (void *)sd;
+	struct tx_isp_t30_csi_device *csi = (void *)sd;
 
 	if (sd == NULL || (uint32_t)sd >= 0xfffff001u) {
 		isp_printf(2, "The parameter is invalid!\n", unused_value);
 		return -22;
 	}
 
-	if (csi->sensor_attr[0x14] == 1) {
+	if (csi->vin.attr->dbus_type == TX_ISP_T30_DBUS_MIPI) {
 		if (enable == 0) {
 			csi->state = 3;
 			return enable;
