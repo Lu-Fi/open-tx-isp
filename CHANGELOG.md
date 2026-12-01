@@ -48,6 +48,19 @@ device proof.
   printed "tx-isp"); 62 more LC sites listed in the issue.
 - #1110: `apical_isp_core_ops_g_ctrl` returned 0xf7ffff7e for ids 0x8000043..0x800009f (lost
   addu/sltu/negu, vendor 0x8b4c..0x8b5c); now 0 for TEMPER_STRENGTH, -1 otherwise.
+## 2026-12-01: T40/T41 large-function de-lift and three T41 lift errors (openimp #539, #1108, #1111)
+
+Host-tested only (bit-exact per function, `make -C tests check` 660/0); the two fixes are on paths not used by the
+default T41 setups (IVDC direct mode, WDR short frame), no device symptom was seen.
+
+- Readable, bit-exact (check-soc: T41 1839 SAME, T40 1676 SAME): T41 `ivdc_pad_event_handle` (pad/subdev/register
+  views), `tisp_tmo_default_reg_refresh` (runtime-block view, register addresses in hex), `tiziano_sync_sensor_attr`;
+  T40 `tiziano_sync_sensor_attr`.
+- T41 #1108: IVDC STREAM_ON writes registers 0x04 = 2 / 0x08 = 0xc like the stock module (the lift wrote two words
+  of the subdev object). REQBUFS still differs from the vendor (open in #1108).
+- T41 #1111: the short-frame max again is converted with `tisp_math_exp2(x, 16, 10)` (the lift lost both arguments).
+- Found and filed, not fixed yet: #1109 (T41 `tisp_wdr_softout_reg_refresh` lost three divisions), #1113
+  (T41 `tisp_day_or_night_event` NULL store / lost `tisp_params_copy` arguments).
 
 ## 2026-12-01: T21 gets the switchable AE fall speed `ae_speed`, default off (openimp #1104, beyond vendor)
 
