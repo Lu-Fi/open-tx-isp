@@ -24176,7 +24176,7 @@ int32_t ivdc_disable_irq(void *arg1) {
 
 /*
  * IVDC (direct ISP->encoder line buffer) pad, subdev and register window as seen by ivdc_pad_event_handle
- * (OEM tx-isp-t41.ko fn 0xf21c). Field names follow their use here; offsets are the OEM layout.
+ * (stock tx-isp-t41.ko symbol at 0xf25c). Field names follow their use here; offsets are the OEM layout.
  */
 struct t41_ivdc_pad_view {
 	int32_t owner;				/* +0x00 owning subdev, a struct t41_ivdc_view * kept as a word */
@@ -24286,7 +24286,7 @@ typedef uint32_t (*t41_ivdc_owner_t)(int32_t, int32_t, int32_t);
 #define T41_IVDC_REGS_INT(p) (*(int32_t **)((uintptr_t)(p) + offsetof(struct t41_ivdc_view, regs)))
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f21c origin=model_output original=ivdc_pad_event_handle */
-/* OEM 0xf21c: pad event handler of the ivdc subdev (format, stream on/off, qbuf/done, reqbufs). */
+/* OEM 0xf25c: pad event handler of the ivdc subdev (format, stream on/off, qbuf/done, reqbufs). */
 int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
     struct t41_ivdc_pad_view *pad = (struct t41_ivdc_pad_view *)arg1;
     if (arg2 == TX_ISP_FRAME_EVENT_GET_FORMAT || arg2 == TX_ISP_FRAME_EVENT_SET_FORMAT ||
@@ -123019,7 +123019,7 @@ union t41_tmo_rt_view {
 	uint16_t u16[395];
 };
 
-/* OEM 0x69b60: write the TMO default registers 0x1e040..0x1e118 from the runtime block (every EV/gain change). */
+/* OEM 0x69ba0: write the TMO default registers 0x1e040..0x1e118 from the runtime block (every EV/gain change). */
 int32_t tisp_tmo_default_reg_refresh(uint32_t a0)
 {
 	const union t41_tmo_rt_view *rt =
