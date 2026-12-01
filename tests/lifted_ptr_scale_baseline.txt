@@ -244,7 +244,6 @@ t23 vic_sensor_ops_ioctl step 4 dead #189 T23 pass 5: dead - sensor ops slot onl
 t30 cmos_long_exposure_update unal 2 ok #375: `(uint32_t *)((char *)dev + 0x56)` is the callback argument, not a load (OEM 25df4 addiu a1,a1,86)
 t30 dis_update_stats step 1 ok #375: `dst += 6` on int32_t * = OEM piVar5 + 6 (24 bytes); the function itself was fixed (0x1f00 mask, event owner)
 t30 ispcore_irq_thread_handle_body step 1 ok #375: hand-written, `entry += 2` on uint32_t * = OEM piVar3 + 2 (8 bytes)
-t30 ncu_pad_event_handle tailcall 1 ok #189: unreachable epilogue leftover; the OEM tail call (t9 = 0x1264c = ncu_frame_channel_streamoff, switch slot 12) is the hand-written `case 12: return ncu_frame_channel_streamoff(a0)`; nothing to fix
 t40 Tisp_lce_soft ctr 1 unreach
 t40 Tisp_lce_soft loop 7 unreach
 t40 Tisp_lce_soft off 9 unreach
