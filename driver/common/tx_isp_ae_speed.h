@@ -49,13 +49,13 @@ static inline uint32_t tx_isp_ae_speed_q(uint32_t v_q10, uint32_t q)
 }
 
 /*
- * step = ae_ev_step (5 words), expp = _exp_parameter (11 words), q = _AePointPos[0].  custom = the five ae_speed_*
- * values for mode 3 (dn, dnk, min, boost, hist).  Returns 1 when words were written.
+ * w = the six words (dn, dn_knee, min step, boost A, boost B, luma history) of the SoC's own bank layout; boost A and
+ * B may be the same word (T21).  q = _AePointPos[0].  custom = the five ae_speed_* values for mode 3 (dn, dnk, min,
+ * boost, hist).  Returns 1 when words were written.
  */
-static inline int tx_isp_ae_speed_apply(uint32_t *step, uint32_t *expp, uint32_t q, int mode, const uint32_t *custom,
-				     struct tx_isp_ae_speed_state *s)
+static inline int tx_isp_ae_speed_apply_words(uint32_t *const *w, uint32_t q, int mode, const uint32_t *custom,
+					   struct tx_isp_ae_speed_state *s)
 {
-	uint32_t *w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[7], &expp[8], &expp[2] };
 	uint32_t want[TX_ISP_AE_SPEED_N];
 	const uint32_t *p;
 	int i, changed = 0;
@@ -97,6 +97,30 @@ static inline int tx_isp_ae_speed_apply(uint32_t *step, uint32_t *expp, uint32_t
 	}
 	s->active = 1;
 	return changed;
+}
+
+/* T23 / T31 bank layout: step = ae_ev_step (5 words), expp = _exp_parameter (11 words, [7]/[8] boost, [2] history) */
+static inline int tx_isp_ae_speed_apply(uint32_t *step, uint32_t *expp, uint32_t q, int mode, const uint32_t *custom,
+				     struct tx_isp_ae_speed_state *s)
+{
+	uint32_t *const w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[7], &expp[8], &expp[2] };
+
+	return tx_isp_ae_speed_apply_words(w, q, mode, custom, s);
+}
+
+/*
+ * T21 bank layout (libt21-firmware 1.0.33): ae_tune2 takes the boost from _exp_parameter[8] and applies it only while
+ * _exp_parameter[7] == 1 (ae_tune2 .text 0x2a38c lw v1,28(s5) / 0x2a390 lw s4,32(s5) -> tisp_ae_tune a3; the jxf23
+ * and gc2053 bins carry [7] = 1), the luma history length is ae_switch_night_mode[0] (0x2a5ec, 0 -> 1, >= 16 -> 15),
+ * and _exp_parameter[2] is the integration-time limit that tisp_ae_ctrls_update keeps in step with the sensor
+ * (0x2b9c0 sw a0,8(v1)) - it must not be touched.  The flag word [7] is left alone.
+ */
+static inline int tx_isp_ae_speed_apply_t21(uint32_t *step, uint32_t *expp, uint32_t *night_mode, uint32_t q, int mode,
+					 const uint32_t *custom, struct tx_isp_ae_speed_state *s)
+{
+	uint32_t *const w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[8], &expp[8], &night_mode[0] };
+
+	return tx_isp_ae_speed_apply_words(w, q, mode, custom, s);
 }
 
 #endif /* TX_ISP_AE_SPEED_H */

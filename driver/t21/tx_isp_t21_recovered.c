@@ -28723,9 +28723,35 @@ static u32 t21_ae_target_for_exposure(u32 exposure)
 	return at[9];
 }
 
+/* openimp #1104: switchable AE fall speed (beyond vendor, default 0 = the bin values; driver/common/tx_isp_ae_speed.h,
+ * T21 word layout in tx_isp_ae_speed_apply_t21).  Applied before every stock AE run; a params refresh (day/night) is
+ * re-snapshotted, ae_speed=0 restores the bin words. */
+#include "../common/tx_isp_ae_speed.h"
+static int t21_ae_speed;
+module_param_named(ae_speed, t21_ae_speed, int, 0644);
+MODULE_PARM_DESC(ae_speed, "AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
+static unsigned int t21_ae_speed_custom[5];
+module_param_named(ae_speed_dn, t21_ae_speed_custom[0], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (jxf23 bin 0x78), 0 = bin");
+module_param_named(ae_speed_dnk, t21_ae_speed_custom[1], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dnk, "ae_speed=3: linear/quadratic knee, Q10 (bin 0x200), 0 = bin");
+module_param_named(ae_speed_min, t21_ae_speed_custom[2], uint, 0644);
+MODULE_PARM_DESC(ae_speed_min, "ae_speed=3: minimum step, Q10 (bin 4), 0 = bin");
+module_param_named(ae_speed_boost, t21_ae_speed_custom[3], uint, 0644);
+MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (_exp_parameter[8], acts while [7] == 1; jxf23 bin 2), 0 = bin");
+module_param_named(ae_speed_hist, t21_ae_speed_custom[4], uint, 0644);
+MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (ae_switch_night_mode[0], 1..15; bin 0/1 = 1), 0 = bin");
+static struct tx_isp_ae_speed_state t21_ae_speed_st;
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002d884 origin=model_output original=tisp_ae_process */
 int32_t tisp_ae_process(void)
 {
+	int mode = ACCESS_ONCE(t21_ae_speed);
+
+	if (mode != 0 || t21_ae_speed_st.active)
+		tx_isp_ae_speed_apply_t21((uint32_t *)ae_ev_step, (uint32_t *)_exp_parameter,
+					  (uint32_t *)ae_switch_night_mode, ((uint32_t *)_AePointPos)[0], mode,
+					  t21_ae_speed_custom, &t21_ae_speed_st);
 	/* Stock AE (tisp_ae_ctrls_update + tisp_ae_process_impl with
 	 * Tiziano_ae_fpga/ae_tune2), lifted from oem-t21.ko. */
 	return LIFT_CALL(L_tisp_ae_process, 0, 0, 0, 0);

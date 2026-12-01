@@ -4,6 +4,22 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: T21 gets the switchable AE fall speed `ae_speed`, default off (openimp #1104, beyond vendor)
+
+Host-tested only (`make -C tests t21_ae_speed_host`, closed-loop sim); T21 device proof owed (T21 cams in soak).
+
+- Same module parameters as T23/T31 (`ae_speed` 0 = bin (default), 1 = T40-equal, 2 = fast, 3 = custom
+  `ae_speed_dn/_dnk/_min/_boost/_hist`, 0644), applied in `tisp_ae_process` before the stock lifted AE run.
+- The T21 bank layout differs from T23/T31 (libt21-firmware 1.0.33): `ae_tune2` takes the over-exposed boost from
+  `_exp_parameter[8]` only while `[7] == 1` (.text 0x2a38c/0x2a390 -> `tisp_ae_tune`), the luma history length is
+  `ae_switch_night_mode[0]` (0x2a5ec, 0 -> 1, >= 16 -> 15) and `_exp_parameter[2]` is the integration-time limit
+  `tisp_ae_ctrls_update` keeps in step with the sensor (0x2b9c0). New `tx_isp_ae_speed_apply_t21` maps the six words
+  accordingly (`tx_isp_ae_speed_apply_words` is the shared core; T23/T31 code generation unchanged); the flag [7]
+  and the IT limit are never written. Bins: jxf23-t21 day dn 0x78 / knee 0x200 / min 4 / boost 2 / history 1.
+- Host sim (T23 plant, jxf23 values, EV within 10 %): vendor 6.8-7.1 s, set 1 1.7-1.9 s, set 2 1.5 s at latency 2
+  (4.6 % undershoot at latency 3, as on T23 -> set 1 stays the default candidate).
+- check-soc t21: 633 functions SAME, only `tisp_ae_process` changed (the hook).
+
 ## 2026-12-01: switchable faster AE fall after a brightness rise on T23 / T31, default off (openimp #1104, beyond vendor)
 
 Host-tested (closed-loop simulation of the bit-exact OEM AE step, stock tx-isp-t23.ko replay in the MIPS emulator,
