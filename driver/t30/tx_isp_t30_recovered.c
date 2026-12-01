@@ -973,7 +973,20 @@ static const uint16_t resize_height_read_table[T30_WIN_COUNT] = {
 #include "tx_isp_t30_temper.h"	/* Temper attr system-table items (SDK s/g_attr) */
 static uint32_t fifo_rg_avg;
 static uint32_t fifo_gb_avg;
-static int32_t iir_state[16];
+/*
+ * IIR filter state used by iir_filter_v2: the x/y low-pass accumulators
+ * live in words 5 and 1, word 9 is their shared average.
+ */
+struct tx_isp_t30_iir_v2_state {
+	int32_t pad_00;
+	int32_t y_acc;		/* 0x04 */
+	int32_t pad_08[3];
+	int32_t x_acc;		/* 0x14 */
+	int32_t pad_18[3];
+	int32_t avg;		/* 0x24 */
+	int32_t pad_28[6];
+};
+static struct tx_isp_t30_iir_v2_state iir_state;
 static int32_t iir_state_a;
 static int32_t iir_state_b;
 static int32_t iir_state_c;
@@ -6251,7 +6264,7 @@ int video_input_cmd_open(struct inode *inode, struct file *file);
 int tx_isp_vin_probe(struct platform_device *pdev);
 int32_t tx_isp_vin_reset(void *arg1);
 int video_input_cmd_show(struct seq_file *m, void *v);
-int32_t subdev_sensor_ops_release_all_sensor(void *arg1);
+int32_t subdev_sensor_ops_release_all_sensor(struct tx_isp_t30_vin_device *vin);
 int32_t tx_isp_vin_slake_subdev(uintptr_t a0);
 void *isp_i2c_new_subdev_board(struct i2c_adapter *adap,
 			       const struct i2c_board_info *info);
@@ -6836,7 +6849,7 @@ int32_t cmos_get_manual_again_log2(int32_t *arg1);
 int32_t cmos_get_manual_dgain_log2(int32_t *arg1);
 int32_t cmos_get_manual_isp_dgain_log2(void *arg1);
 uint32_t cmos_convert_integration_time_ms2lines(uint32_t *cmos_words, uint32_t ms);
-int32_t cmos_update_exposure_partitioning_lut(int32_t *arg1);
+int32_t cmos_update_exposure_partitioning_lut(int32_t *cmos_words);
 int32_t cmos_init(int32_t *cmos);
 int32_t cmos_get_lines_per_second(int32_t *arg1);
 void * cmos_get_frame_exposure_set(void *arg1, int32_t arg2);
@@ -6850,7 +6863,7 @@ int32_t get_quantised_integration_time(uint32_t *arg1, uint32_t arg2);
 int32_t get_quantised_long_integration_time(int32_t *cmos_words, int32_t time,
 					    int32_t limit);
 int32_t cmos_antiflicker_update(int32_t *cmos_words);
-uint32_t cmos_long_exposure_update(uint32_t *arg1);
+uint32_t cmos_long_exposure_update(uint32_t *cmos_words);
 int32_t cmos_calc_target_gain(void *arg1);
 int32_t cmos_update_wdr_mode(void);
 void * cmos_set_exposure_target(void *cmos_ptr, int32_t target, int32_t ratio);
@@ -8877,44 +8890,61 @@ static void tx_isp_t30_sensor_ref_put(void *sensor)
 		module_put(owner);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000001fc4 origin=model_output original=subdev_sensor_ops_release_all_sensor */
-int32_t subdev_sensor_ops_release_all_sensor(void *arg1)
-{
-    if (arg1 == NULL)
-        return -22;
+/*
+ * SBUS sensor entry in tx_isp_t30_vin_device.sensors: i2c client at offset
+ * 0xd4, list node at 0xe4, SBUS type word after the 32-byte v4l2 name.
+ */
+struct tx_isp_t30_sbus_sensor {
+	uint8_t pad_000[0xd4];		/* 0x00 */
+	struct i2c_client *client;	/* 0xd4: i2c client for SBUS type 1 */
+	uint8_t pad_0d8[0x34];		/* 0xd8 */
+	int32_t sbus_type;		/* 0x10c: 1 = i2c, 2 = unlink only */
+};
+_Static_assert(offsetof(struct tx_isp_t30_sbus_sensor, client) == 0xd4, "sbus sensor client");
+_Static_assert(offsetof(struct tx_isp_t30_sbus_sensor, sbus_type) == 0x10c, "sbus sensor type");
 
-    if (*(int32_t *)((char *)arg1 + 0xf4) == 1) {
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000001fc4 origin=model_output original=subdev_sensor_ops_release_all_sensor */
+int32_t subdev_sensor_ops_release_all_sensor(struct tx_isp_t30_vin_device *vin)
+{
+    struct tx_isp_t30_sbus_sensor *sensor;
+    void *node, *list_head;
+
+    if (vin == NULL)
+        return -EINVAL;
+
+    if (vin->state == 1) {
         isp_printf(2, "the devnode does't have been opened.\n", 0);
         return -1;
     }
 
-    int32_t *i;
-    void *node = *(void **)((char *)arg1 + 0xdc);
-    void *list_head = (char *)arg1 + 0xdc;
+    node = vin->sensors.next;
+    list_head = &vin->sensors;
 
     while (node != list_head) {
-        void *next = *(void **)((char *)node + 4);
-        void *entry = *(void **)node;
-        *(void **)((char *)entry + 4) = next;
-        *(void **)next = entry;
-        *(int32_t *)node = 0x100100;
-        *(int32_t *)((char *)node + 4) = 0x200200;
-        i = *(int32_t *)((char *)node + 0x28);
+        void *prev = ((struct list_head *)node)->prev;
+        void *next = ((struct list_head *)node)->next;
 
-        if (i == 1) {
-            void *client = *(void **)((char *)node - 0x10);
-            int32_t adapter = *(int32_t *)((char *)client + 0x18);
-            if (adapter != 0)
-                private_i2c_put_adapter((void *)adapter);
+        ((struct list_head *)next)->prev = prev;
+        ((struct list_head *)prev)->next = next;
+        ((struct list_head *)node)->next = (struct list_head *)0x100100;
+        ((struct list_head *)node)->prev = (struct list_head *)0x200200;
+        sensor = (void *)((char *)node - 0xe4);
+
+        if (sensor->sbus_type == 1) {
+            struct i2c_client *client = sensor->client;
+            struct i2c_adapter *adapter = client->adapter;
+
+            if (adapter != NULL)
+                private_i2c_put_adapter(adapter);
             private_i2c_unregister_device(client);
             tx_isp_t30_sensor_ref_put((char *)node - 0xe4);
-            node = *(void **)((char *)arg1 + 0xdc);
-        } else if (i == 2) {
-            node = *(void **)((char *)arg1 + 0xdc);
+            node = vin->sensors.next;
+        } else if (sensor->sbus_type == 2) {
+            node = vin->sensors.next;
         } else {
             isp_printf(2, "%s[%d] the type of sensor SBUS hasn't been defined.\n",
                        "subdev_sensor_ops_release_all_sensor", 206);
-            return -22;
+            return -EINVAL;
         }
     }
 
@@ -27860,6 +27890,36 @@ _Static_assert(__builtin_offsetof(struct tx_isp_t30_fw_outer, sw_state) == 0x10,
 _Static_assert(__builtin_offsetof(struct tx_isp_t30_fw_outer, isp) == 0x18,
 	       "tx_isp_t30_fw_outer.isp");
 
+/* Event loop buffer header filled by apical_loop_buffer_init. */
+struct tx_isp_t30_loop_buffer {
+	int32_t head;		/* 0x00: next write position */
+	int32_t tail;		/* 0x04: next read position */
+	int32_t data;		/* 0x08: storage base address */
+	int32_t size;		/* 0x0c: capacity */
+};
+
+/* Head of the sensor FSM, the first context inside the ISP state. */
+struct tx_isp_t30_fw_sensor {
+	uint8_t pad_00[0xf1];
+	uint8_t field_f1;	/* 0xfd in the ISP context: set to 0x1e on init */
+};
+
+/* ISP context view: fw back-pointer at 0x04, event queue at 0x2ea4. */
+struct tx_isp_t30_fw_isp {
+	uint32_t word_00;	/* 0x00: cleared before apical_isp_init */
+	struct tx_isp_t30_fw_outer *fw;	/* 0x04: owning firmware object */
+	uint8_t pad_08[4];
+	struct tx_isp_t30_fw_sensor sensor;	/* 0x0c: sensor FSM head */
+	uint8_t pad_fe[0x2ea4 - 0xfe];
+	struct tx_isp_t30_loop_buffer event_queue;	/* 0x2ea4 */
+};
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_fw_isp, fw) == 0x04,
+	       "tx_isp_t30_fw_isp.fw");
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_fw_isp, sensor.field_f1) == 0xfd,
+	       "tx_isp_t30_fw_isp.sensor.field_f1");
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_fw_isp, event_queue) == 0x2ea4,
+	       "tx_isp_t30_fw_isp.event_queue");
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001cd64 origin=model_output original=apical_fw_interrupts_init */
 int32_t apical_fw_interrupts_init(void *fw_ctx)
 {
@@ -27947,26 +28007,6 @@ int32_t apical_fw_process(int32_t *fw_ctx)
 	return wait_semaphore((uintptr_t)&fw->event_sem, 0xa);
 }
 
-/* Event loop buffer header (apical_loop_buffer_init), 0x10 bytes. */
-struct tx_isp_t30_loop_buffer {
-	int32_t head;		/* 0x00: next write position */
-	int32_t tail;		/* 0x04: next read position */
-	int32_t data;		/* 0x08: storage base address */
-	int32_t size;		/* 0x0c: capacity */
-};
-
-/* ISP context view: fw back-pointer at 0x04, event queue at 0x2ea4. */
-struct tx_isp_t30_fw_isp {
-	uint8_t pad_00[4];
-	struct tx_isp_t30_fw_outer *fw;	/* 0x04: owning firmware object */
-	uint8_t pad_08[0x2e9c];
-	struct tx_isp_t30_loop_buffer event_queue;	/* 0x2ea4 (fw + 0x2ebc) */
-};
-_Static_assert(__builtin_offsetof(struct tx_isp_t30_fw_isp, fw) == 0x04,
-	       "tx_isp_t30_fw_isp.fw");
-_Static_assert(__builtin_offsetof(struct tx_isp_t30_fw_isp, event_queue) == 0x2ea4,
-	       "tx_isp_t30_fw_isp.event_queue");
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001cfe4 origin=model_output original=apical_fw_raise_event */
 uint32_t apical_fw_raise_event(void *fw_ctx, int32_t event)
 {
@@ -27989,48 +28029,46 @@ uint32_t apical_fw_raise_event(void *fw_ctx, int32_t event)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d070 origin=model_output original=apical_interrupt_frame_end */
-int32_t apical_interrupt_frame_end(int32_t *arg1)
+int32_t apical_interrupt_frame_end(int32_t *fw_ctx)
 {
-    int32_t *ctx = arg1;
-    uint8_t *field_11 = (void *)((uintptr_t)ctx + 0x11);
-    uint8_t *field_12 = (void *)((uintptr_t)ctx + 0x12);
-    uint8_t *field_13 = (void *)((uintptr_t)ctx + 0x13);
-    int32_t saved_val;
-    int32_t *result;
+    struct tx_isp_t30_fw_outer *fw = (struct tx_isp_t30_fw_outer *)fw_ctx;
+    int32_t saved_index;
+    int32_t depth;
 
-    ctx[1] += 1;
+    fw->irq_locked += 1;
 
 	if (tx_isp_t30_frame_end_trace_count++ < 6)
 		pr_debug("tx-isp-t30: APICAL frame-end ctx=%p depth=%d\n",
-		       ctx, ctx[1]);
+		       fw, fw->irq_locked);
 
     if (stab[0] == 0) {
-        saved_val = ctx[0];
-        ((uint32_t *)ctx)[0] = 0;
-        apical_isp_process_interrupt((void *)(ctx + 6), 0);
-        ((uint32_t *)ctx)[0] = saved_val;
+        saved_index = fw->isp_index;
+        fw->isp_index = 0;
+        apical_isp_process_interrupt((void *)fw->isp, 0);
+        fw->isp_index = saved_index;
     }
 
-    apical_fw_raise_event(ctx, 0xb);
+    apical_fw_raise_event(fw, 0xb);
 
-    if (*field_11 == 1) {
-        uint8_t val12 = *field_12;
-        *field_11 = 0;
-        APICAL_WRITE_32(0x40, (APICAL_READ_32(0x40) & 0xfffffffd) | ((val12 < 1) ? 1 : 0) << 1);
+    if (fw->flip_pending == 1) {
+        uint8_t hflip = fw->hflip;
+
+        fw->flip_pending = 0;
+        APICAL_WRITE_32(0x40, (APICAL_READ_32(0x40) & 0xfffffffd) | ((hflip < 1) ? 1 : 0) << 1);
         *(uint8_t *)&__key_0 = 0xb4;
     }
 
     if (*(uint8_t *)&__key_0 != 0) {
         uint8_t dec = *(uint8_t *)&__key_0 - 1;
+
         *(uint8_t *)&__key_0 = dec;
-        if (dec == 0) {
-            APICAL_WRITE_32(0x2cc, (APICAL_READ_32(0x2cc) & 0xfffffff0) | (*field_13 & 0xf));
-        }
+        if (dec == 0)
+            APICAL_WRITE_32(0x2cc, (APICAL_READ_32(0x2cc) & 0xfffffff0) | (fw->saved_2cc & 0xf));
     }
 
-    result = ctx[1] - 1;
-    ((uint32_t *)ctx)[1] = result;
-    return result;
+    depth = fw->irq_locked - 1;
+    fw->irq_locked = (uint32_t)depth;
+    return depth;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d19c origin=model_output original=apical_isp_raise_event */
@@ -30581,50 +30619,32 @@ int32_t af_range_high(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021d70 origin=fragment_seed original=af_roi */
-int64_t af_roi(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
+/*
+ * AF ROI attribute, SDK af_s_attr: direction 0 sets the ROI, direction 1
+ * reads it back, anything else is unsupported (status 2).  roi packs the
+ * two corners as x1:y1:x2:y2, one byte each, and both coordinates must
+ * increase (the y test is written second-corner-first, as in the baseline).
+ * An invalid ROI stores 1 into *ret_addr.  The recovered code returns
+ * status 0 there and returns the status in both words of the int64 result;
+ * the T20 twin documents the OEM status 5 for that store, so keep the
+ * lift's behaviour until the OEM binary is re-checked.
+ */
+int64_t af_roi(uint32_t ctx_addr, uint32_t roi, uint32_t direction, uintptr_t ret_addr)
 {
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+	uint32_t dir = direction & 255;
+	uint32_t status;
 
-    a2 = a2 & 255;
+	if (dir != 0)
+		status = dir == 1 ? 0 : 2;
+	else if ((roi >> 24) < ((roi >> 8) & 255) &&
+		 (roi & 255) > ((roi >> 16) & 255))
+		status = 0;
+	else {
+		*(uint32_t *)ret_addr = 1;
+		status = 0;
+	}
 
-    v0 = a2 ^ 1;
-    if (a2 != 0) { goto af_roi0x54; }
-
-    v0 = a1 >> 8;
-    v0 = (uintptr_t)v0 & 255;
-    v1 = a1 >> 24;
-    v0 = v1 < v0;
-
-    int _bc_v0_3 = v0 == 0;
-    v0 = 1;
-    if (_bc_v0_3) { goto af_roi0x40; }
-
-    v0 = a1 >> 16;
-    v0 = (uintptr_t)v0 & 255;
-    a1 = a1 & 255;
-    a1 = v0 < a1;
-
-    if (a1 != 0) { goto af_roi0x4c; }
-
-    v0 = 1;
-
-af_roi0x40:
-    *(uint32_t *)((char *)a3 + 0) = v0;
-
-    v0 = 5;
-
-af_roi0x4c:
-
-    v0 = 0;
-
-af_roi0x54:
-    v1 = 2;
-    if (v0 == 0) { v1 = 0; }
-
-    v0 = v1;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+	return ((int64_t)status << 32) | status;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021dd4 origin=fragment_seed original=af_status */
@@ -31721,45 +31741,55 @@ int32_t dis_mode(void *ctx, int32_t value, char direction, int32_t *result)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002360c origin=model_output original=sinter */
-int32_t sinter(int32_t arg1, int32_t arg2, char arg3, int32_t *arg4)
+/*
+ * Sinter (spatial noise reduction) mode attribute, SDK sinter_s_attr:
+ * direction 0 selects a preset, direction 1 reads the current mode back.
+ * The manual flag is the system table's global_manual_sinter byte.
+ */
+int32_t sinter(int32_t unused_ctx, int32_t value, char direction, int32_t *result)
 {
-    *arg4 = 0;
-    uint32_t s3 = (uint8_t)arg3;
-    int32_t status = APICAL_READ_32(0x40);
+    struct stab_t *system = (struct stab_t *)stab;
+    uint32_t dir;
+    int32_t reg_40;
 
-    if ((status & 0x200) != 0)
+    *result = 0;
+    dir = (uint8_t)direction;
+    reg_40 = APICAL_READ_32(0x40);
+
+    if ((reg_40 & 0x200) != 0)
         return 2;
 
-    if (s3 == 0) {
-        if (arg2 == 0x3b) {
+    if (dir == 0) {
+        if (value == 0x3b) {
             APICAL_WRITE_32(0x280, APICAL_READ_32(0x280) | 0x10);
-            *(uint8_t *)((char *)&stab + 0xa) = 1;
+            system->global_manual_sinter = 1;
             return 0;
         }
-        if (arg2 == 0x40) {
+        if (value == 0x40) {
             APICAL_WRITE_32(0x280, APICAL_READ_32(0x280) | 0x10);
-            *(uint8_t *)((char *)&stab + 0xa) = 0;
+            system->global_manual_sinter = 0;
             return 0;
         }
-        if (arg2 == 3) {
+        if (value == 3) {
             APICAL_WRITE_32(0x280, APICAL_READ_32(0x280) & 0xffffffef);
-            *(uint8_t *)((char *)&stab + 0xa) = 0;
+            system->global_manual_sinter = 0;
             return 0;
         }
         return 2;
     }
 
-    if (s3 == 1) {
-        int32_t reg = APICAL_READ_32(0x280);
-        int32_t *result;
-        if ((reg & 0x10) != 0) {
-            result = 0x3b;
-            if (*(uint8_t *)((char *)&stab + 0xa) == 0)
-                result = 0x40;
+    if (dir == 1) {
+        int32_t reg_280 = APICAL_READ_32(0x280);
+        int32_t mode;
+
+        if ((reg_280 & 0x10) != 0) {
+            mode = 0x3b;
+            if (system->global_manual_sinter == 0)
+                mode = 0x40;
         } else {
-            result = 3;
+            mode = 3;
         }
-        *arg4 = result;
+        *result = mode;
         return 0;
     }
 
@@ -33113,19 +33143,27 @@ uint32_t cmos_convert_integration_time_ms2lines(uint32_t *cmos_words, uint32_t m
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002550c origin=model_output original=cmos_update_exposure_partitioning_lut */
-int32_t cmos_update_exposure_partitioning_lut(int32_t *arg1)
+int32_t cmos_update_exposure_partitioning_lut(int32_t *cmos_words)
 {
-	int32_t *isp = (int32_t *)(uintptr_t)arg1[0];
+	struct t20_fsm_cmos *cmos = (struct t20_fsm_cmos *)cmos_words;
+	struct t20_isp_ctx *isp = cmos->hdr.isp;
 	const uint8_t *partition;
 	int32_t accumulated[2] = { 0, 0 };
-	int32_t total_gain;
+	int32_t total_log2;
 	unsigned int index;
 
-	partition = arg1[0x48 / sizeof(*arg1)] == 0x2a ?
+	partition = cmos->partition_mode == 0x2a ?
 		exposure_partition_int_priority : exposure_partitions_balanced;
-	total_gain = isp[0x64 / sizeof(*isp)] + isp[0x68 / sizeof(*isp)] +
-		arg1[0x1e4 / sizeof(*arg1)];
+	total_log2 = isp->sensor.ctrl.param.again_log2_max +
+		isp->sensor.ctrl.param.dgain_log2_max +
+		cmos->isp_dgain_hw_max_log2;
 
+	/*
+	 * One accumulator per partition type (0 integration time, 1 gain):
+	 * each LUT slot gets the part of the type's log2 limit not covered by
+	 * earlier slots of the same type.  Slots with an unused type are left
+	 * unchanged.
+	 */
 	for (index = 0; index < ARRAY_SIZE(exposure_partition_lut);
 	     index++, partition += 2) {
 		unsigned int type = partition[0];
@@ -33138,16 +33176,20 @@ int32_t cmos_update_exposure_partitioning_lut(int32_t *arg1)
 
 		if (type == 1) {
 			limit = value ?
-				log2_fixed_to_fixed(value, 0, 16) : total_gain;
+				log2_fixed_to_fixed(value, 0, 16) : total_log2;
 		} else if (value) {
-			limit = (int32_t)(uintptr_t)
-				cmos_convert_integration_time_ms2lines(arg1, value);
-			if (limit < isp[0x6c / sizeof(*isp)])
-				limit = isp[0x6c / sizeof(*isp)];
-			limit = log2_fixed_to_fixed(limit, 0, 16);
+			int32_t lines = (int32_t)
+				cmos_convert_integration_time_ms2lines(cmos_words, value);
+			int32_t min_lines = (int32_t)
+				isp->sensor.ctrl.param.integration_time_min;
+
+			if (min_lines < lines)
+				min_lines = lines;
+			limit = log2_fixed_to_fixed(min_lines, 0, 16);
 		} else {
 			limit = log2_fixed_to_fixed(
-				isp[0x78 / sizeof(*isp)], 0, 16);
+				(int32_t)isp->sensor.ctrl.param.integration_time_limit,
+				0, 16);
 		}
 
 		step = limit - accumulated[type];
@@ -33742,50 +33784,60 @@ int32_t cmos_antiflicker_update(int32_t *cmos_words)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026644 origin=model_output original=cmos_long_exposure_update */
-uint32_t cmos_long_exposure_update(uint32_t *arg1)
+uint32_t cmos_long_exposure_update(uint32_t *cmos_words)
 {
-	uint32_t *dev = (uint32_t *)*arg1;
-	uint8_t mode = *(uint8_t *)((char *)dev + 0x1524);
-	uint32_t *s1;
-	uint32_t v1;
-	uint32_t *result;
+	/*
+	 * OEM 0x1f334.  The sensor alloc_integration_time callback gets the
+	 * short integration time and clamps it; the long integration time is
+	 * cmos->integration_time_long.  Both SHORT and LONG exposures are set
+	 * here: the WDR ratio scales the requested exposure, the quantiser
+	 * limits the long time and exposure_ratio is the Q6 ratio that was
+	 * actually programmed.  Unlike the T20 twin, the non-WDR path returns
+	 * the callback result (the OEM code does not force the return to 0).
+	 */
+	struct t20_fsm_cmos *cmos = (struct t20_fsm_cmos *)cmos_words;
+	struct t20_isp_ctx *dev = cmos->hdr.isp;
+	uint8_t wdr_mode = dev->general.wdr_mode;
+	uint32_t ratio, max_long_time, long_time;
+	uint16_t short_time;
 
-	if (mode != 1 && mode != 3) {
-		uint32_t func = *(uint32_t *)((char *)dev + 0xa4);
-		*(uint16_t *)((char *)arg1 + 0x1ca) = 0x40;
-		return ((uint32_t (*)(uint32_t *, uint32_t *))func)(
-			(uint32_t *)((char *)arg1 + 0x1c4),
-			(uint32_t *)((char *)dev + 0x56));
+	if (wdr_mode != 1 && wdr_mode != 3) {
+		uint32_t (*alloc_integration_time)(uint16_t *,
+				struct t20_sensor_context *);
+
+		alloc_integration_time =
+			(uint32_t (*)(uint16_t *, struct t20_sensor_context *))
+			dev->sensor.ctrl.alloc_integration_time;
+		cmos->exposure_ratio = 0x40;	/* Q6 unity */
+		return alloc_integration_time(&cmos->integration_time,
+				&dev->sensor.ctrl.param.sensor_ctx);
 	}
 
-	v1 = *(uint32_t *)((char *)arg1 + 0x1bc);
-	if (v1 < 0x40)
-		v1 = 0x40;
+	ratio = cmos->ratio_request;
+	if (ratio < 0x40)
+		ratio = 0x40;
+	max_long_time = dev->sensor.ctrl.param.integration_time_long_max;
+	long_time = (ratio * cmos->integration_time) >> 6;
+	if (long_time >= 0x10000)
+		long_time = 0xffff;
 
-	s1 = *(uint32_t *)((char *)dev + 0x74);
-	uint16_t hw_val = *(uint16_t *)((char *)arg1 + 0x1c4);
-	uint32_t shifted = ((uint32_t)v1 * (uint32_t)hw_val) >> 6;
-	uint32_t clamped = 0xffff;
-	if (shifted < 0x10000)
-		clamped = shifted;
+	long_time = get_quantised_long_integration_time((int32_t *)cmos, long_time,
+							max_long_time);
+	if (!(max_long_time < long_time))
+		max_long_time = long_time;
+	dev = cmos->hdr.isp;		/* reload after the quantiser call */
+	void (*alloc_integration_time)(uint16_t *, struct t20_sensor_context *) =
+		dev->sensor.ctrl.alloc_integration_time;
+	cmos->integration_time_long = (uint16_t)max_long_time;
+	alloc_integration_time(&cmos->integration_time,
+			&dev->sensor.ctrl.param.sensor_ctx);
 
-	uint32_t quant = get_quantised_long_integration_time(arg1, clamped, s1);
-	uint32_t *dev2 = (uint32_t *)*arg1;
-	if (s1 >= quant)
-		s1 = quant;
-
-	uint32_t func2 = *(uint32_t *)((char *)dev2 + 0xa4);
-	*(uint16_t *)((char *)arg1 + 0x1c8) = (uint16_t)s1;
-	((void (*)(uint32_t *, uint32_t *))func2)(
-		(uint32_t *)((char *)arg1 + 0x1c4),
-		(uint32_t *)((char *)dev2 + 0x56));
-
-	uint16_t stored = *(uint16_t *)((char *)arg1 + 0x1c8);
-	result = *(uint16_t *)((char *)arg1 + 0x1c4);
-	if (result == 0)
+	short_time = cmos->integration_time;
+	if (short_time == 0)
 		BUG();
-	*(uint16_t *)((char *)arg1 + 0x1ca) = (uint16_t)(((uint32_t)stored << 6) / (uintptr_t)result);
-	return result;
+
+	cmos->exposure_ratio = ((uint32_t)cmos->integration_time_long << 6) / short_time;
+	return short_time;
 }
 
 /* CMOS FSM context fields used here; same layout as the T20 t20_fsm_cmos view. */
@@ -35611,46 +35663,48 @@ int32_t general_initialize(int32_t *fsm)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a3d0 origin=model_output original=general_frame_start */
-uint32_t general_frame_start(uint32_t *arg1)
+/*
+ * OEM general_frame_start (SDK ko 0x29af0), void there.  Runs the
+ * exposure guard once per frame: it sums the ten brightest histogram
+ * bins plus either the 50 darkest WDR bins or the 10 darkest linear
+ * bins.  When the extreme fraction stays above/below 6.5% for 21
+ * consecutive frames, the exposure is nudged by one step.
+ * The lift scaled the extreme streak, histogram total and pending WDR
+ * mode as word indices (four times their byte offsets) and never
+ * computed the ratio in mode 0.  Divisor 0: the OEM traps (teq), kept
+ * as an early return.
+ */
+uint32_t general_frame_start(uint32_t *fsm_ptr)
 {
-	/*
-	 * OEM general_frame_start (SDK ko 0x29af0), void there.  Byte offsets of
-	 * the general FSM (a0) and its context (v1 = *a0): enable +64, mode +60,
-	 * counter +65; context sums +0x710 (10 words) plus +0x338 (10 words, mode
-	 * 0, or 50 words, mode != 0), divisor +0x738 (1848), flag +0x1527 (5415).
-	 * Mode 0: brightness ratio >= 65 for 21 frames -> adjust_exposure(+0x3762f);
-	 * mode != 0: ratio < 65 for 21 frames -> adjust_exposure(-0x3762f).
-	 * The lift scaled +0x41/+0x738/+0x1527 as word indices (4x the OEM byte
-	 * offsets) and never computed the ratio / counter in mode 0.  Divisor 0:
-	 * the OEM traps (teq), kept as an early return.
-	 */
-	uint8_t *fsm = (uint8_t *)arg1;
-	uint8_t *ctx;
-	uint32_t sum = 0, n, i, q;
-	uint8_t cnt;
+	struct t20_fsm_general *general = (struct t20_fsm_general *)fsm_ptr;
+	struct t20_isp_ctx *isp;
+	uint32_t *hist;
+	uint32_t pixel_sum = 0, dark_bins, i, permille;
+	uint8_t streak;
 
-	if (fsm[64] == 0)
+	if (general->exposure_guard_ready == 0)
 		return 0;
-	ctx = *(uint8_t **)fsm;
+	isp = general->hdr.isp;
+	hist = isp->ae.hist;
 	for (i = 0; i < 10; i++)
-		sum += *(uint32_t *)(ctx + 0x308 + 0x408 + 4 * i);
-	n = fsm[60] ? 50 : 10;
-	for (i = 0; i < n; i++)
-		sum += *(uint32_t *)(ctx + 0x308 + 0x30 + 4 * i);
-	if (*(uint32_t *)(ctx + 0x738) == 0)
+		pixel_sum += hist[246 + i];
+	dark_bins = general->wdr_mode ? 50 : 10;
+	for (i = 0; i < dark_bins; i++)
+		pixel_sum += hist[i];
+	if (isp->ae.hist_total == 0)
 		return 0;
-	q = (sum * 1000) / *(uint32_t *)(ctx + 0x738);
-	if ((fsm[60] == 0) == (q < 65)) {
-		fsm[65] = 0;
+	permille = (pixel_sum * 1000) / isp->ae.hist_total;
+	if ((general->wdr_mode == 0) == (permille < 65)) {
+		general->extreme_streak = 0;
 		return 0;
 	}
-	cnt = fsm[65] + 1;
-	fsm[65] = cnt;
-	if (cnt < 21)
+	streak = general->extreme_streak + 1;
+	general->extreme_streak = streak;
+	if (streak < 21)
 		return 0;
-	fsm[65] = 0;
-	ctx[0x1527] = 0;
-	return adjust_exposure(*(void **)(ctx + 4), fsm[60] ? (int32_t)0xfffc89d1 : 0x3762f);
+	general->extreme_streak = 0;
+	isp->general.wdr_mode_request = 0;
+	return adjust_exposure(isp->fw, general->wdr_mode ? -226863 : 226863);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a4fc origin=model_output original=general_frame_end */
@@ -41533,47 +41587,57 @@ int32_t awb_update(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034fb4 origin=model_output original=awb_normalise */
-int32_t *awb_normalise(int32_t *arg1)
+/*
+ * OEM awb_normalise (SDK ko 0x346d4), void there.  The four static WB
+ * gains become log2 values; channels 0 and 3 add the red/blue feedback:
+ * the AWB red_gain/blue_gain while AWB is auto, or the manual gains from
+ * the system table while system->global_manual_awb is set.  The minimum of
+ * the four is then moved to unity and written to the AWB FSM's wb_log2[]
+ * outputs, shifted by the sensor black level.
+ *
+ * The lift wrote those outputs to unrelated stack slots and returned that
+ * stack address instead of the wb_log2[] array.
+ */
+int32_t *awb_normalise(int32_t *fsm_words)
 {
-	/*
-	 * OEM awb_normalise (SDK ko 0x346d4), void there.  gain[4] = log2 of the
-	 * four static WB values (+0x770..+0x776, Q8); channels 0 and 3 add the
-	 * red/blue feedback (+0x18/+0x1a, or stab[49]/stab[50] while AWB is manual,
-	 * stab[12]).  The minimum of the four is moved to unity:
-	 * +0x760 + 4*i = gain[i] + 0xc0000 - min - log2(0x1000 - ctx[0]+0xe6).
-	 * The lift added the offset to four unrelated stack slots starting at a
-	 * local (&sum0) instead of gain[0..3] and returned that stack address.
-	 */
+	struct t20_fsm_awb *awb = (struct t20_fsm_awb *)fsm_words;
+	struct stab_t *system = (struct stab_t *)stab;
+	struct t20_isp_ctx *isp;
 	int32_t gain[4];
-	int32_t r0, r3, m, offset, i;
+	int32_t static_red_log2, static_blue_log2;
+	int32_t lowest, offset, i;
 
-	r0 = log2_fixed_to_fixed(*(uint16_t *)((char *)arg1 + 0x770), 8, 0x10);
-	gain[1] = log2_fixed_to_fixed(*(uint16_t *)((char *)arg1 + 0x772), 8, 0x10);
-	gain[2] = log2_fixed_to_fixed(*(uint16_t *)((char *)arg1 + 0x774), 8, 0x10);
-	r3 = log2_fixed_to_fixed(*(uint16_t *)((char *)arg1 + 0x776), 8, 0x10);
+	static_red_log2 = log2_fixed_to_fixed(awb->static_gain[0], 8, 0x10);
+	gain[1] = log2_fixed_to_fixed(awb->static_gain[1], 8, 0x10);
+	gain[2] = log2_fixed_to_fixed(awb->static_gain[2], 8, 0x10);
+	static_blue_log2 = log2_fixed_to_fixed(awb->static_gain[3], 8, 0x10);
 
 	/* #202 symval: lbu 12/49/50(stab), OEM ko 0x34770/0x3477c/0x3478c */
-	if (stab[12] == 0) {
-		gain[0] = log2_fixed_to_fixed(*(uint16_t *)((char *)arg1 + 0x18), 8, 0x10) + r0;
-		gain[3] = log2_fixed_to_fixed(*(uint16_t *)((char *)arg1 + 0x1a), 8, 0x10) + r3;
-		stab[0x31] = (uint8_t)(*(uint16_t *)((char *)arg1 + 0x18) >> 1);
-		stab[0x32] = (uint8_t)(*(uint16_t *)((char *)arg1 + 0x1a) >> 1);
+	if (system->global_manual_awb == 0) {
+		gain[0] = log2_fixed_to_fixed(awb->red_gain, 8, 0x10) + static_red_log2;
+		gain[3] = log2_fixed_to_fixed(awb->blue_gain, 8, 0x10) + static_blue_log2;
+		system->global_awb_red_gain = (uint8_t)(awb->red_gain >> 1);
+		system->global_awb_blue_gain = (uint8_t)(awb->blue_gain >> 1);
 	} else {
-		gain[0] = log2_fixed_to_fixed(stab[0x31], 7, 0x10) + r0;
-		gain[3] = log2_fixed_to_fixed(stab[0x32], 7, 0x10) + r3;
-		*(uint16_t *)((char *)arg1 + 0x18) = (uint16_t)(stab[0x31] << 1);
-		*(uint16_t *)((char *)arg1 + 0x1a) = (uint16_t)(stab[0x32] << 1);
+		gain[0] = log2_fixed_to_fixed(system->global_awb_red_gain, 7, 0x10) + static_red_log2;
+		gain[3] = log2_fixed_to_fixed(system->global_awb_blue_gain, 7, 0x10) + static_blue_log2;
+		awb->red_gain = (uint16_t)(system->global_awb_red_gain << 1);
+		awb->blue_gain = (uint16_t)(system->global_awb_blue_gain << 1);
 	}
 
-	m = gain[3] < gain[0] ? gain[3] : gain[0];
-	if (gain[1] < m)
-		m = gain[1];
-	if (gain[2] < m)
-		m = gain[2];
+	lowest = gain[3] < gain[0] ? gain[3] : gain[0];
+	if (gain[1] < lowest)
+		lowest = gain[1];
+	if (gain[2] < lowest)
+		lowest = gain[2];
 
-	offset = 0xc0000 - m - log2_fixed_to_fixed(0x1000 - *(uint16_t *)((char *)(*(int32_t *)arg1) + 0xe6), 0, 0x10);
+	isp = awb->hdr.isp;
+	offset = 0xc0000 - lowest -
+		 log2_fixed_to_fixed(0x1000 - isp->sensor.field_da, 0, 0x10);
 	for (i = 0; i < 4; i++)
-		*(int32_t *)((char *)arg1 + 0x760 + 4 * i) = gain[i] + offset;
+		*(int32_t *)((char *)awb +
+			     __builtin_offsetof(struct t20_fsm_awb, wb_log2) + 4 * i) =
+			gain[i] + offset;
 
 	return NULL;
 }
@@ -42509,48 +42573,61 @@ int32_t dis_initialize(struct t20_fsm_dis *fsm)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036d78 origin=model_output original=dis_update_stats */
-int32_t dis_update_stats(int32_t *arg1)
+int32_t dis_update_stats(int32_t *dis_ctx)
 {
-    int32_t reg_20 = arg1[8];
-    int32_t val1 = APICAL_READ_32(0x908);
-    int32_t val2 = APICAL_READ_32(0x908);
+    struct t20_fsm_dis *dis = (struct t20_fsm_dis *)dis_ctx;
+    /* 0x908: MVE zone cols in bits 0..4, zone rows in bits 8..12. The vendor
+     * reads the register twice; keep both reads. */
+    /* The shared t20_fsm_dis view types busy as uint32_t; the FSM engine
+     * reads it as a signed word, keep that access. */
+    int32_t busy = *(const int32_t *)&dis->busy;
+    int32_t grid_reg_a = APICAL_READ_32(0x908);
+    int32_t grid_reg_b = APICAL_READ_32(0x908);
 
-    if (reg_20 != 0) {
-        int32_t result = arg1[9] + 1;
-        ((void **)arg1)[9] = result;
+    if (busy != 0) {
+        int32_t result = (int32_t)dis->busy_count + 1;
+
+        dis->busy_count = (uint32_t)result;
         return result;
     }
 
     /* #375: vendor 4ea12e1f 0x36498: rows = reg 0x908 & 0x1f00 (the lift masked with the address of a
-     * string literal) and the event goes to the FSM owner *arg1 (the lift raised it on the FSM itself) */
-    int32_t count = (val1 & 0x1f) * ((val2 & 0x1f00) >> 8);
-    int32_t threshold = arg1[10];
-    ((void **)arg1)[8] = 1;
+     * string literal) and the event goes to the FSM owner hdr.isp (the lift raised it on the FSM itself) */
+    int32_t zone_count = (grid_reg_a & 0x1f) * ((grid_reg_b & 0x1f00) >> 8);
+    int32_t capacity = (int32_t)dis->block_capacity;
 
-    if (threshold < count) {
-        ((void **)arg1)[8] = 0;
-        return apical_isp_raise_event(*(void **)arg1, 0xd);
+    dis->busy = 1;
+
+    if (capacity < zone_count) {
+        dis->busy = 0;
+        return apical_isp_raise_event(dis->hdr.isp, 0xd);
     }
 
-    int32_t *dst = &arg1[11];
-    int32_t i = 0;
-    int32_t limit = count << 1;
+    /* One 24-byte motion record per zone, stored behind the DIS header. */
+    struct t20_motion_block *block =
+        (struct t20_motion_block *)dis->motion_blocks;
+    /* Stats bank: one two-word record per zone at 0x95c0; each word carries
+     * two signed bytes / two halfwords. */
+    const int32_t *stats = (const int32_t *)0x95c0;
+    int32_t zone_word = 0;
+    int32_t zone_word_limit = zone_count << 1;
 
-    while (i < limit) {
-        int32_t r1 = APICAL_READ_32((((uintptr_t)i + 0x570) << 2) + 0x8000);
-        int32_t r2 = APICAL_READ_32((((uintptr_t)i + 0x571) << 2) + 0x8000);
-        ((void **)dst)[0] = (r1 << 0x18) >> 0x18;
-        ((void **)dst)[1] = ((r1 >> 0x10) << 0x18) >> 0x18;
-        ((void **)dst)[2] = r2 & 0xffff;
-        ((void **)dst)[3] = r2 >> 0x10;
-        ((void **)dst)[4] = r2 >> 0x10;
-        ((void **)dst)[5] = 1;
-        i = (void *)(uintptr_t)((uintptr_t)i + (2));
-        dst += 6;
+    for (; zone_word < zone_word_limit; stats += 2) {
+        int32_t raw_a = APICAL_READ_32((int32_t)(uintptr_t)stats);
+        int32_t raw_b = APICAL_READ_32((int32_t)(uintptr_t)&stats[1]);
+
+        block->f_00 = (int8_t)raw_a;
+        block->f_04 = (int8_t)(raw_a >> 0x10);
+        block->base = raw_b & 0xffff;
+        block->f_0c = raw_b >> 0x10;
+        block->value = raw_b >> 0x10;
+        block->valid = 1;
+        zone_word += 2;
+        block++;
     }
 
-    ((void **)arg1)[8] = 0;
-    return apical_isp_raise_event(*(void **)arg1, 0xd);
+    dis->busy = 0;
+    return apical_isp_raise_event(dis->hdr.isp, 0xd);
 }
 
 /* DIS settings block filled by dis_get_default_settings, 0x20 bytes. */
@@ -42953,46 +43030,47 @@ int32_t iir_filter_reset(void *filter_ptr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003795c origin=model_output original=iir_filter_v2 */
-int32_t iir_filter_v2(int32_t arg1, int32_t arg2, int32_t arg3, int32_t *arg4)
+int32_t iir_filter_v2(int32_t unused_ctx, int32_t gmv_x, int32_t gmv_y, int32_t *out)
 {
-    int32_t t0 = iir_state[5] + arg2;
-    ((void **)iir_state)[5] = t0;
-    int32_t a0 = iir_state[1] + arg3;
-    ((void **)iir_state)[1] = a0;
+	int32_t x_acc = iir_state.x_acc + gmv_x;
+	int32_t y_acc;
 
-    int32_t v1 = 7 * iir_state[5];
-    int32_t *a1 = v1 + 7;
-    if (v1 >= 0)
-        a1 = v1;
-    int32_t a1_2 = ((uintptr_t)a1 >> 3) + t0;
-    ((void **)iir_state)[5] = a1_2;
+	iir_state.x_acc = x_acc;
+	y_acc = iir_state.y_acc + gmv_y;
+	iir_state.y_acc = y_acc;
 
-    int32_t v0 = 7 * iir_state[1];
-    if (v0 < 0)
-        v0 += 7;
-    int32_t a2_3 = (v0 >> 3) + a0;
-    ((void **)iir_state)[1] = a2_3;
+	int32_t x_lp = 7 * iir_state.x_acc;
+	if (x_lp < 0)
+		x_lp += 7;
+	x_lp = (int32_t)(((uint32_t)x_lp >> 3) + (uint32_t)x_acc);
+	iir_state.x_acc = x_lp;
 
-    int32_t c0 = iir_state[9];
-    int32_t v1_7 = c0 + a1_2 - (((uint32_t)c0 >> 31) + c0) / 2;
-    ((void **)iir_state)[9] = v1_7;
+	int32_t y_lp = 7 * iir_state.y_acc;
+	if (y_lp < 0)
+		y_lp += 7;
+	y_lp = (y_lp >> 3) + y_acc;
+	iir_state.y_acc = y_lp;
 
-    int32_t c1 = iir_state[10 - 1];
-    int32_t v0_5 = c1 + a2_3 - (((uint32_t)c1 >> 31) + c1) / 2;
-    ((void **)iir_state)[10 - 1] = v0_5;
+	int32_t x_avg = iir_state.avg;
+	x_avg = x_avg + x_lp - (((uint32_t)x_avg >> 31) + x_avg) / 2;
+	iir_state.avg = x_avg;
 
-    if (v1_7 < 0)
-        v1_7 += 15;
-    if (v0_5 < 0)
-        v0_5 += 15;
+	int32_t y_avg = iir_state.avg;
+	y_avg = y_avg + y_lp - (((uint32_t)y_avg >> 31) + y_avg) / 2;
+	iir_state.avg = y_avg;
 
-    ((void **)arg4)[1] = a0 - (v0_5 >> 4);
-    ((void **)arg4)[0] = t0 - (v1_7 >> 4);
+	if (x_avg < 0)
+		x_avg += 15;
+	if (y_avg < 0)
+		y_avg += 15;
 
-    APICAL_WRITE_32(0x900, (APICAL_READ_32(0x900) & 0xffff0000) | (arg2 & 0xffff));
-    APICAL_WRITE_32(0x904, (APICAL_READ_32(0x904) & 0xffff0000) | (arg3 & 0xffff));
+	out[1] = y_acc - (y_avg >> 4);
+	out[0] = x_acc - (x_avg >> 4);
 
-    return 0;
+	APICAL_WRITE_32(0x900, (gmv_x & 0xffff) | (APICAL_READ_32(0x900) & 0xffff0000));
+	APICAL_WRITE_32(0x904, (gmv_y & 0xffff) | (APICAL_READ_32(0x904) & 0xffff0000));
+
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037e0c origin=model_output original=validate_complexity_test */
