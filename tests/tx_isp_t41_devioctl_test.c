@@ -12,6 +12,17 @@ int main(void)
 	assert(t41_night_start_word(2) == 2);
 	assert(t41_night_start_word(3) == -EINVAL);
 	assert(t41_night_start_word(0xffffffffU) == -EINVAL);
+	{	/* #1115: a night-start word reads as idle in the per-frame apply and stays for the tuning open */
+		uint32_t word = T41_NIGHT_START_MAGIC, idle = 7, *p = t41_dn_pending_word(&word, &idle);
+
+		assert(p == &idle && *p == 0 && word == T41_NIGHT_START_MAGIC);
+		*p = 0;	/* what the apply writes back on a consumed switch */
+		assert(word == T41_NIGHT_START_MAGIC);
+		word = 1;
+		assert(t41_dn_pending_word(&word, &idle) == &word);
+		word = 0;
+		assert(t41_dn_pending_word(&word, &idle) == &word);
+	}
 
 	assert(t41_wdr_open_mode(0, &b) == -EFAULT && b == 0xee);
 	assert(t41_wdr_open_mode(1, &b) == 0 && b == 1);

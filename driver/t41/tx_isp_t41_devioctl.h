@@ -38,6 +38,21 @@ static inline int t41_night_start_word(uint32_t vinum)
 	return vinum < T41_NIGHT_WORDS ? (int)vinum : -EINVAL;
 }
 
+/*
+ * openimp #1115: the per-frame day/night apply shares core + 468 with the
+ * StartNightMode word.  Stock leaves a night-start word alone until the next
+ * first tuning open consumes it, so while it holds the magic the per-frame
+ * apply sees an idle word (idle points to a zero word) and the magic stays.
+ */
+static inline uint32_t *t41_dn_pending_word(uint32_t *word, uint32_t *idle)
+{
+	if (*word == T41_NIGHT_START_MAGIC) {
+		*idle = 0;
+		return idle;
+	}
+	return word;
+}
+
 /* Returns 0 and the byte to store, or -EFAULT (stock answer for mode 0). */
 static inline int t41_wdr_open_mode(uint32_t mode, uint8_t *store)
 {

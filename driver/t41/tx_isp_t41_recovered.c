@@ -21245,6 +21245,7 @@ static void t41_apply_pending_day_night(char *core)
     struct tx_isp_daynight_runtime runtime;
     char *tuning;
     uint32_t mode;
+    uint32_t idle;
     int notify_ret = 0;
     int ret;
 
@@ -21258,7 +21259,8 @@ static void t41_apply_pending_day_night(char *core)
     context.tuning = tuning;
     memset(&runtime, 0, sizeof(runtime));
     runtime.running_mode = (uint32_t *)(void *)(tuning + 24);
-    runtime.pending = (uint32_t *)(void *)(core + 468);
+    /* #1115: a StartNightMode word (10) waits for the next tuning open like stock; idle here */
+    runtime.pending = t41_dn_pending_word((uint32_t *)(void *)(core + 468), &idle);
     runtime.commit_pending = &csc_switch;
     runtime.registers = &t41_daynight_registers;
     runtime.write = t41_daynight_write;
