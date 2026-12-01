@@ -241,8 +241,6 @@ t23 vic_mdma_enable var 2 dead #189 T23 pass 5: not linked - no symbol in the tx
 t23 vic_sensor_ops_ioctl ctr 1 dead #189 T23 pass 5: dead - sensor ops slot only; the lifted body returns -ENOSYS for every event (vendor calls tx_isp_vic_start for 0x200000c/f); VIC start is done by the hand-written vic stream path
 t23 vic_sensor_ops_ioctl loop 1 dead #189 T23 pass 5: dead - sensor ops slot only; the lifted body returns -ENOSYS for every event (vendor calls tx_isp_vic_start for 0x200000c/f); VIC start is done by the hand-written vic stream path
 t23 vic_sensor_ops_ioctl step 4 dead #189 T23 pass 5: dead - sensor ops slot only; the lifted body returns -ENOSYS for every event (vendor calls tx_isp_vic_start for 0x200000c/f); VIC start is done by the hand-written vic stream path
-t30 apical_api_init_idx_array off 1 dead #375: behind the hand-written memcpy + return (tx_isp_t30_recovered.c:37554)
-t30 apical_api_init_idx_array postret 1 shim hand-written tail call / dispatcher in front of the old lifted body (the lifted rest never runs, no delay slot lost at runtime)
 t30 cmos_long_exposure_update unal 2 ok #375: `(uint32_t *)((char *)dev + 0x56)` is the callback argument, not a load (OEM 25df4 addiu a1,a1,86)
 t30 dis_update_stats step 1 ok #375: `dst += 6` on int32_t * = OEM piVar5 + 6 (24 bytes); the function itself was fixed (0x1f00 mask, event owner)
 t30 ispcore_irq_thread_handle_body step 1 ok #375: hand-written, `entry += 2` on uint32_t * = OEM piVar3 + 2 (8 bytes)

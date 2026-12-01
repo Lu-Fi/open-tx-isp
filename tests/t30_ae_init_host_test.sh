@@ -11,7 +11,9 @@ d=${1:-$(dirname "$0")/../driver/t30}
 f=$d/tx_isp_t30_recovered.c
 o=$(dirname "$0")/t30_ae_init_oracle.h
 [ -f "$f" ] && [ -f "$o" ] || { echo "usage: $0 [driver/t30]" >&2; exit 2; }
-grep -q '^[[:space:]]*\*(void \*\*)((char \*)arg1 + 0x338) = &calibration_ae_exposure_correction;' "$f" || {
+# get_dynamic_calibrations stores by calibration ID (#539 readable form): the ID must be 206 (+0x338)
+grep -q '^[[:space:]]*TX_ISP_T30_CAL_AE_EXPOSURE_CORRECTION = 206,' "$f" &&
+grep -q '^[[:space:]]*cal->table\[TX_ISP_T30_CAL_AE_EXPOSURE_CORRECTION\] = (void \*)&calibration_ae_exposure_correction;' "$f" || {
 	echo "t30_ae_init: calibration 206 (+0x338) is not &calibration_ae_exposure_correction"; exit 1; }
 CC=${CC:-cc}
 t=$(mktemp -d) || exit 2
