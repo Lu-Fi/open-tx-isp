@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: T33 online LDC LUT address also in +0x1c for the vendor libimp (openimp #935, beyond vendor)
+
+- `t32_ldc_online_probe` (0xc00454b9, T33 only) now also returns the first LUT buffer address in word 7 (+0x1c);
+  size (+0x24) and the two buffer addresses (+0x28/+0x2c) stay as the vendor's. Vendor libimp 2.0.2.1
+  (`IMP_ISP_AddSensor` 0x129a68 / 0x129928) mmaps /dev/mem at +0x1c, which the vendor tx-isp-t33.ko (case 0xc00454b9
+  at .text 0x18c00) never fills, so the vendor library wrote an online LDC LUT file to physical address 0.
+  Approved by the user 2026-12-01 (docs/BEYOND_VENDOR.md). T32 has no handler for this ioctl and is unchanged.
+- Host guard `tests/check_t33_ldc_lut_1c.sh` (order + 4 mutants).
+
 ## 2026-12-01: T40 /proc/jz/isp isp-w00, isp-w01 and isp-fs like the vendor (openimp #1103)
 
 QEMU -M ingenic-t40 (eufy-img1128 image, module swapped) and device (Eufy T40, runtime reload of the test module,

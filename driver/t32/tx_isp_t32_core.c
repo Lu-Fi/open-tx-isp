@@ -980,6 +980,17 @@ static long t32_ldc_online_probe(unsigned long arg)
 			b[9] = size;
 			b[10 + k] = bi.word1;
 		}
+		/*
+		 * Beyond vendor (openimp #935, approved by the user 2026-12-01): also
+		 * hand the first buffer in word 7 (+0x1c).  Vendor libimp 2.0.2.1
+		 * (IMP_ISP_AddSensor, LUT-file path 0x129a68 / mesh path 0x129928)
+		 * mmaps /dev/mem at +0x1c and the 0xc00454ba attribute takes the LUT
+		 * from +0x1c + +0x20, but the vendor tx-isp-t33.ko (unlocked_ioctl
+		 * .text 0x18c00) only fills +0x24 / +0x28 / +0x2c, so the vendor
+		 * library wrote the LUT to physical 0 (kernel exception vectors).
+		 * OpenIMP copies word 10 to word 7 itself; words 9..11 stay as the vendor.
+		 */
+		b[7] = b[10];
 	}
 	if (copy_to_user((void __user *)arg, b, sizeof(b))) {
 		isp_printf(2, "[ %s:%d ] copy from user error\n", "tx_isp_ldc_online_probe", 0xa67);
