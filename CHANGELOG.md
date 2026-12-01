@@ -4,6 +4,46 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: T41 night start without the lifted day/night event, first lost-argument batch + T41 callarg guard, IVDC REQBUFS (openimp #1113, #1114, #1108)
+
+Device (T41 Cinnado sc5336, runtime reload of the test module, installed module reloaded afterwards, no flash): StartNightMode before the stream with timps asking for night: first applied running mode 1 (night bank, CSC 0xff008080), grey picture (mean |Cb|+|Cr| 0.02), 0 oopses; with timps asking for day the night start is replaced by day at the first frame, then 10 day/night switches over POST /control (persist false, config md5 unchanged): 21 applied, 0 failed, every snapshot 200, night 0.02 / day 7.8 chroma, 0 oopses. QEMU T41 the same (the minimal #1113 fix oopsed there in tisp_gib_dn_params_refresh).
+
+- #1113: QEMU T41 showed that the minimal fix (7460e1372) still oopsed on a night start (StartNightMode before the
+  sensor stream): `tisp_gib_dn_params_refresh` read the GIB context 16016 bytes past `ivdc_threshold_line` in our
+  layout (BadVA 0) instead of `gib_info` (stock 0x33574: `lui/addiu .bss+16016` = `gib_info` in the stock symbol
+  table), and the event passed it no night flag (stock `move a1,s1` @0x6bba0). The function is readable now
+  (`gib_info[ch]`, night clears byte 808 of the GIB block, then interp / rgb2channel / write_reg like stock; a
+  missing context returns -ENODEV), the event passes the flag.
+- #1113: with `t41_safe_tuning_events` (default) `tisp_init` no longer runs the lifted `tisp_day_or_night_event` on
+  a night start (its module refreshers are used nowhere else and several still read unresolved .bss anchors): it
+  sets `day_night[ch] = 1`, and `isp_core_tunning_open` turns the night-start word into tuning+24 = 1 plus a pending
+  switch, so the first frame applies CSC, TOP bank bypass, bank copy and module refresh through the open,
+  device-tested running-mode switch. `t41_safe_tuning_events=0` keeps the stock call. Docs: T41_TUNING_CONTROLS.md.
+- #1114: 56 lost-argument (ARITY) call sites fixed from the stock register setup (tool-derived, each from
+  `move/li/lw` or the incoming argument before the stock `jal`; o32 64-bit pairs leave a1 unused, passed as 0):
+  `tisp_long_tgain_update` / `tisp_short_tgain_update` / `tisp_long_ev_update` / `tisp_short_ev_update` /
+  `tisp_ct_update` (the module gain/EV/CT updates now get the gain, EV and CT), `tisp_bcsh_ev_update` (readable,
+  stock 0x5def8: EV >> 10 saturated, interp(ch, a1, ev, 0, 0), bcsh_info+335 flag), `tisp_ae_long_ev_alloc` /
+  `tisp_ae_short_ev_alloc` / `tisp_ae_ev_list_alloc_calc` / `tisp_ae_par_update_trig`, `isp_frame_done_wakeup`,
+  `tisp_gib_pm_resume`, `tisp_dpc_dn_params_refresh`, `tisp_dpc_wdr_en` (non-kernel tail), `tisp_raw_set_row_control`,
+  `tx_isp_vic_suspend/resume_module` (stock passes &{0,0} / &{1,0} to `vic_core_s_stream`),
+  `tx_isp_video_link_destroy` / ioctl link lookup (`find_subdev_link_pad` pad argument), the CDNS/SDNS/YSP par
+  refresh and WDR fusion stack arguments. check-soc t41: 1822 SAME, 20 DIFF = exactly the functions listed here
+  plus `tisp_init` / `isp_core_tunning_open` / `tisp_day_or_night_event` / `tisp_gib_dn_params_refresh` (#1113).
+- New guard `make -C tests t41_callarg_check` (check_ioctl_ptr_scale.py --call-args with `tests/t41_callarg_baseline.txt`,
+  like T30/T40): fails on the previous tree (56 new), passes now. Per-site triage of the remaining 511 ARITY hits in
+  `tests/t41_callarg_triage.txt`: 408 dead (unreachable or compiled out after a readable return), 70 lifted vendor AE
+  (off by default: `t41_safe_ae_controller`), 14 WDR fusion (refused by default), 15 unresolved jalr (ops pointers),
+  2 dispatch tails, 2 harmless (callee reads fewer arguments than the lifted prototype).
+- #1108: IVDC REQBUFS (0x3000007) re-lifted from stock 0xf61c..0xf8a4: after the line buffer only 0x28/0x2c by
+  direct_mode (width > 3072 forces mode 2; mode 0 and modes above 4 are refused with -EINVAL like stock), 0x30 =
+  min(lines/2, 3840) << 16 | min(lines, 3840), 0x34 = paddr, 0x38 = paddr + stride * lines; the lift wrote the
+  SET_FORMAT register tail 0x30..0xd0 instead. 0x3000008 is the buffer release (stock 0xf8e8..0xf978: remote first,
+  then free / drop the reserved paddr); the lift allocated a second buffer there. Host build only: IVDC is not used
+  on T41 yet.
+- Cross-SoC: T40 has 33 live ARITY sites, all in its audited baseline (#140/#193); T40 has no lifted
+  `tisp_day_or_night_event` (its StartNightMode was device-tested earlier).
+
 ## 2026-12-01: T40 and T41 get the switchable AE fall speed `ae_speed`, default off (openimp #1104, beyond vendor)
 
 Device toggle proof on T40 (Eufy sc830ai, runtime reload, AE comp 255 -> 20, 2 interleaved rounds): fall settle
