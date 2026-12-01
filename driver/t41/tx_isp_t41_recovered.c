@@ -2707,6 +2707,21 @@ static uint32_t tv_frame_start, tv_frame_start_next, vaddr, vic_cmd_buf, vic_err
  */
 static uint32_t t41_vic_cmd_buf_hi[3] __attribute__((section(".data..t41_h1")));
 static uint32_t t41_tgain_wdr_s_hi[3] __attribute__((section(".data..t41_h1")));
+/*
+ * openimp #1112: the stock VIC error counter block (libt41-firmware 1.2.5 .bss 0x38 "vic_err", 0x34 bytes =
+ * 13 words; vendor41 0x93418..0x93448).  The lifted ISR addressed it through other symbols (vic_err+72 behind
+ * ivdc_threshold_line, ivdc_mem_line, direct_mode, ivdc_threshold_line, vic_mdma_*, vic_cmd_buf, the
+ * t41_vic_cmd_buf_hi words).  Own section so the .bss layout stays as it was (T41 strays are anchor-relative).
+ * Index per VIC status-0 error bit, stock isp_vic_interrupt_service_routine 0x3784 stores 0x3928..0x3dfc:
+ * bit 9 [11], 10 [0], 14 [1], 18 [2], 19 [3], 20 [4], 21 [5], 22 [6], 23 [7], 24 [8], 28 [9], every other bit
+ * of 0xfffffe00 [12]; status-1 bit 3 (dma chid ovf, 0x3ef8) [10].
+ */
+static uint32_t t41_vic_err[13] __attribute__((section(".data..t41_1112")));
+static const uint8_t t41_vic_err_idx[32] __attribute__((section(".rodata.t41_1112"))) = {
+    [9] = 11, [10] = 0, [11] = 12, [12] = 12, [13] = 12, [14] = 1, [15] = 12, [16] = 12, [17] = 12,
+    [18] = 2, [19] = 3, [20] = 4, [21] = 5, [22] = 6, [23] = 7, [24] = 8, [25] = 12, [26] = 12, [27] = 12,
+    [28] = 9, [29] = 12, [30] = 12, [31] = 12,
+};
 static uint32_t vpu0_end, vpu0_half_end, vpu1_end, vpu1_half_end, vpu_discard_over, vpu_err, vpu_stop_over;
 static uint32_t wdr_en_adr, wdr_ev_changed, wdr_frm_num, wdr_hist_B0, wdr_hist_B1, wdr_hist_G0, wdr_hist_G1;
 static uint32_t wdr_hist_R0, wdr_hist_R1, wdr_info[2], wdr_sum_block, width_adr, ydns_info;
@@ -4674,7 +4689,7 @@ int64_t vic_frame_channel_set_fmt(uintptr_t a0, uintptr_t a1);
 int tx_isp_vic_probe(struct platform_device *pdev);
 int tisp_vic_ctrl_release(uint32_t a0, uint32_t a1);
 int32_t dump_isp_vic_frd_open(struct inode *inode, struct file *file);
-int64_t isp_vic_frd_show(uintptr_t a0);
+int isp_vic_frd_show(struct seq_file *m, void *v);
 int64_t tisp_vic_mmap(uint32_t a0, uintptr_t a1);
 int32_t tx_isp_vic_activate_subdev(void *arg1);
 int32_t vic_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
@@ -9312,6 +9327,13 @@ int tx_isp_vic_probe(struct platform_device *pdev)
 
     private_platform_set_drvdata(pdev, vic_dev);
 
+    /* openimp #1112: stock isp_vic_frd_fops = seq trio on dump_isp_vic_frd_open (the lifted object was empty, so
+     * isp-w02 failed); filled here so the object stays where it was (layout) */
+    isp_vic_frd_fops.owner = THIS_MODULE;
+    isp_vic_frd_fops.open = dump_isp_vic_frd_open;
+    isp_vic_frd_fops.llseek = seq_lseek;
+    isp_vic_frd_fops.read = seq_read;
+    isp_vic_frd_fops.release = single_release;
     *(void **)((char *)vic_dev + 0x38) = &isp_vic_frd_fops;
 
     private_spin_lock_init((char *)vic_dev + 0x190);
@@ -9387,19 +9409,13 @@ cleanup:
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000027d0 origin=fragment_seed original=dump_isp_vic_frd_open */
 int32_t dump_isp_vic_frd_open(struct inode *inode, struct file *file)
 {
-	(void)file;
-	/*
-	 * The OEM body (18 instructions) tail-calls single_open_size(); the
-	 * recovered baseline only calls PDE_DATA() and returns 0 (10
-	 * instructions, see driver/t41/audit/binary_audit.json), so keep that
-	 * shape to stay bit-identical.
-	 */
-	(void)PDE_DATA(inode);
-	return 0;
+    /* openimp #1112: stock dump_isp_vic_frd_open (libt41-firmware 1.2.5 0x1500, 18 insns): tail call
+     * private_single_open_size(file, isp_vic_frd_show, PDE_DATA(inode), 1024) (the lift kept only PDE_DATA) */
+    return single_open_size(file, isp_vic_frd_show, PDE_DATA(inode), 1024);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000002818 origin=fragment_seed original=isp_vic_frd_show */
-int64_t isp_vic_frd_show(uintptr_t a0)
+/* openimp #1112: the lifted body, kept (unused) so .rodata keeps its layout (T41 strays are anchor-relative) */
+static __used noinline int64_t isp_vic_frd_show_lifted(uintptr_t a0)
 {
     uint32_t a1 = 0;
     uint32_t a2 = 0;
@@ -9486,6 +9502,42 @@ isp_vic_frd_show0xac:
     goto isp_vic_frd_show0x6c;
 
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+}
+
+/* openimp #1112: the stock isp-w02 strings (libt41-firmware 1.2.5 .rodata.str1.4 0x3d4..0x434); named arrays so
+ * the $LC numbering of the lifted code stays as it was */
+static const char t41_frd_fn[] __attribute__((section(".rodata.t41_1112"))) = "isp_vic_frd_show";
+static const char t41_frd_fmt_inval[] __attribute__((section(".rodata.t41_1112"))) = "[%s %d] The parameter is invalid!\n";
+static const char t41_frd_fmt_idx[] __attribute__((section(".rodata.t41_1112"))) = "vic index: %d  vic mux: 0x%x\n";
+static const char t41_frd_fmt_cnt[] __attribute__((section(".rodata.t41_1112"))) = "(%d, %d, %d, %d), (%d, %d)\n";
+static const char t41_frd_fmt_err[] __attribute__((section(".rodata.t41_1112"))) = "%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d\n";
+
+int isp_vic_frd_show(struct seq_file *m, void *v)
+{
+    /* openimp #1112: stock isp_vic_frd_show (libt41-firmware 1.2.5 0x1548, 0x19c bytes): seq private = the VIC
+     * subdev, +0x10c the VIC device; the 13 error words are summed into vic+0x1f0, then three lines: index/mux
+     * (vic+0x17c / +0x188), the frame/status counters vic+0x1d0..+0x1e4, and the sum + the 13 error words. */
+    uintptr_t sd = (uintptr_t)m->private, vic;
+    uint32_t sum = 0;
+    int i;
+
+    (void)v;
+    if (!sd || sd >= 0xfffff001U || !(vic = *(uintptr_t *)(sd + 0x10c)) || vic >= 0xfffff001U) {
+        isp_printf(2, t41_frd_fmt_inval, t41_frd_fn, 2030);
+        return 0;
+    }
+    *(uint32_t *)(vic + 0x1f0) = 0;
+    for (i = 0; i < 13; i++)
+        sum += t41_vic_err[i];
+    *(uint32_t *)(vic + 0x1f0) = sum;
+    seq_printf(m, t41_frd_fmt_idx, *(int32_t *)(vic + 0x17c), *(uint32_t *)(vic + 0x188));
+    seq_printf(m, t41_frd_fmt_cnt, *(int32_t *)(vic + 0x1d0), *(int32_t *)(vic + 0x1d4),
+               *(int32_t *)(vic + 0x1d8), *(int32_t *)(vic + 0x1dc), *(int32_t *)(vic + 0x1e0),
+               *(int32_t *)(vic + 0x1e4));
+    seq_printf(m, t41_frd_fmt_err, sum, t41_vic_err[0],
+               t41_vic_err[1], t41_vic_err[2], t41_vic_err[3], t41_vic_err[4], t41_vic_err[5], t41_vic_err[6],
+               t41_vic_err[7], t41_vic_err[8], t41_vic_err[9], t41_vic_err[10], t41_vic_err[11], t41_vic_err[12]);
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000029b4 origin=fragment_seed original=tisp_vic_mmap */
@@ -11513,6 +11565,15 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1, uint32_t a2
          * register (reset + start). Same here, with a rate-limited print.
          */
         if (active0 & 0xfffffe00U) {
+            uint32_t bits = active0 & 0xfffffe00U;
+
+            /* openimp #1112: count per error bit like stock (one word per bit, see t41_vic_err_idx) */
+            while (bits) {
+                unsigned int b = __ffs(bits);
+
+                t41_vic_err[t41_vic_err_idx[b]]++;
+                bits &= bits - 1;
+            }
             ++t41_vic_err_restarts;
             t41_trace_printk_ratelimited(KERN_WARNING
                                "t41: VIC error %#x, reset start (n=%u)\n",
@@ -11540,6 +11601,9 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1, uint32_t a2
                 vic_mdma_irq_function((uintptr_t)vic, 0, 1);
             }
         }
+        /* openimp #1112: stock 0x3ef8 counts "dma chid ovf" (VIC status 1 bit 3) in vic_err[10] */
+        if (active1 & 0x8)
+            t41_vic_err[10]++;
         trace_count++;
         return IRQ_HANDLED;
     }
@@ -11701,7 +11765,7 @@ isp_vic_interrupt_service_routine0x214:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_40) { goto isp_vic_interrupt_service_routine0x260; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[1])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[1]))) + 1);
+    t41_vic_err[11]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[1] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC79);
 
 isp_vic_interrupt_service_routine0x260:
@@ -11711,7 +11775,7 @@ isp_vic_interrupt_service_routine0x260:
     v1 = (unsigned int *)&ivdc_threshold_line;
     if (v0 == 0) { goto isp_vic_interrupt_service_routine0x2a0; }
 
-    *(uint32_t *)((char *)v1 + 72) = ((*(uint32_t *)((char *)((char *)&vic_err))) + 1);
+    t41_vic_err[0]++;   /* openimp #1112: was a write 72 bytes behind ivdc_threshold_line */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC80, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 936));
 
 isp_vic_interrupt_service_routine0x2a0:
@@ -11722,7 +11786,7 @@ isp_vic_interrupt_service_routine0x2a0:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_46) { goto isp_vic_interrupt_service_routine0x2d8; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC81);
 
 isp_vic_interrupt_service_routine0x2d8:
@@ -11733,7 +11797,7 @@ isp_vic_interrupt_service_routine0x2d8:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_49) { goto isp_vic_interrupt_service_routine0x310; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC82);
 
 isp_vic_interrupt_service_routine0x310:
@@ -11744,7 +11808,7 @@ isp_vic_interrupt_service_routine0x310:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_52) { goto isp_vic_interrupt_service_routine0x348; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC83);
 
 isp_vic_interrupt_service_routine0x348:
@@ -11755,7 +11819,7 @@ isp_vic_interrupt_service_routine0x348:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_55) { goto isp_vic_interrupt_service_routine0x380; }
 
-    *(uint32_t *)((char *)((char *)&ivdc_mem_line)) = ((*(uint32_t *)((char *)((char *)&ivdc_mem_line))) + 1);
+    t41_vic_err[1]++;   /* openimp #1112: was &ivdc_mem_line */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC84);
 
 isp_vic_interrupt_service_routine0x380:
@@ -11766,7 +11830,7 @@ isp_vic_interrupt_service_routine0x380:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_58) { goto isp_vic_interrupt_service_routine0x3b8; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC85);
 
 isp_vic_interrupt_service_routine0x3b8:
@@ -11776,7 +11840,7 @@ isp_vic_interrupt_service_routine0x3b8:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_61) { goto isp_vic_interrupt_service_routine0x3f0; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC86);
 
 isp_vic_interrupt_service_routine0x3f0:
@@ -11786,7 +11850,7 @@ isp_vic_interrupt_service_routine0x3f0:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_64) { goto isp_vic_interrupt_service_routine0x428; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC87);
 
 isp_vic_interrupt_service_routine0x428:
@@ -11796,7 +11860,7 @@ isp_vic_interrupt_service_routine0x428:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_67) { goto isp_vic_interrupt_service_routine0x460; }
 
-    *(uint32_t *)((char *)((char *)&direct_mode)) = ((*(uint32_t *)((char *)((char *)&direct_mode))) + 1);
+    t41_vic_err[2]++;   /* openimp #1112: was &direct_mode */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC88);
 
 isp_vic_interrupt_service_routine0x460:
@@ -11806,7 +11870,7 @@ isp_vic_interrupt_service_routine0x460:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_70) { goto isp_vic_interrupt_service_routine0x498; }
 
-    *(uint32_t *)((char *)((char *)&ivdc_threshold_line)) = ((*(uint32_t *)((char *)((char *)&ivdc_threshold_line))) + 1);
+    t41_vic_err[3]++;   /* openimp #1112: was &ivdc_threshold_line */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC89);
 
 isp_vic_interrupt_service_routine0x498:
@@ -11816,7 +11880,7 @@ isp_vic_interrupt_service_routine0x498:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_73) { goto isp_vic_interrupt_service_routine0x4d0; }
 
-    *(uint32_t *)((char *)((char *)&vic_mdma_bypass_onoff)) = ((*(uint32_t *)((char *)((char *)&vic_mdma_bypass_onoff))) + 1);
+    t41_vic_err[4]++;   /* openimp #1112: was &vic_mdma_bypass_onoff */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC90);
 
 isp_vic_interrupt_service_routine0x4d0:
@@ -11826,7 +11890,7 @@ isp_vic_interrupt_service_routine0x4d0:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_76) { goto isp_vic_interrupt_service_routine0x508; }
 
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch1_sub_get_num)) = ((*(uint32_t *)((char *)((char *)&vic_mdma_ch1_sub_get_num))) + 1);
+    t41_vic_err[5]++;   /* openimp #1112: was &vic_mdma_ch1_sub_get_num */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC91);
 
 isp_vic_interrupt_service_routine0x508:
@@ -11836,7 +11900,7 @@ isp_vic_interrupt_service_routine0x508:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_79) { goto isp_vic_interrupt_service_routine0x540; }
 
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch0_sub_get_num)) = ((*(uint32_t *)((char *)((char *)&vic_mdma_ch0_sub_get_num))) + 1);
+    t41_vic_err[6]++;   /* openimp #1112: was &vic_mdma_ch0_sub_get_num */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC92);
 
 isp_vic_interrupt_service_routine0x540:
@@ -11846,7 +11910,7 @@ isp_vic_interrupt_service_routine0x540:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_82) { goto isp_vic_interrupt_service_routine0x578; }
 
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch1_set_buff_index)) = ((*(uint32_t *)((char *)((char *)&vic_mdma_ch1_set_buff_index))) + 1);
+    t41_vic_err[7]++;   /* openimp #1112: was &vic_mdma_ch1_set_buff_index */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC93);
 
 isp_vic_interrupt_service_routine0x578:
@@ -11856,7 +11920,7 @@ isp_vic_interrupt_service_routine0x578:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_85) { goto isp_vic_interrupt_service_routine0x5b0; }
 
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch0_set_buff_index)) = ((*(uint32_t *)((char *)((char *)&vic_mdma_ch0_set_buff_index))) + 1);
+    t41_vic_err[8]++;   /* openimp #1112: was &vic_mdma_ch0_set_buff_index */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC94);
 
 isp_vic_interrupt_service_routine0x5b0:
@@ -11866,7 +11930,7 @@ isp_vic_interrupt_service_routine0x5b0:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_88) { goto isp_vic_interrupt_service_routine0x5e8; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC95);
 
 isp_vic_interrupt_service_routine0x5e8:
@@ -11876,7 +11940,7 @@ isp_vic_interrupt_service_routine0x5e8:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_91) { goto isp_vic_interrupt_service_routine0x620; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC96);
 
 isp_vic_interrupt_service_routine0x620:
@@ -11886,7 +11950,7 @@ isp_vic_interrupt_service_routine0x620:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_94) { goto isp_vic_interrupt_service_routine0x658; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC97);
 
 isp_vic_interrupt_service_routine0x658:
@@ -11896,7 +11960,7 @@ isp_vic_interrupt_service_routine0x658:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_97) { goto isp_vic_interrupt_service_routine0x690; }
 
-    *(uint32_t *)((char *)((char *)&vic_cmd_buf)) = ((*(uint32_t *)((char *)((char *)&vic_cmd_buf))) + 1);
+    t41_vic_err[9]++;   /* openimp #1112: was &vic_cmd_buf */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC98);
 
 isp_vic_interrupt_service_routine0x690:
@@ -11906,7 +11970,7 @@ isp_vic_interrupt_service_routine0x690:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_100) { goto isp_vic_interrupt_service_routine0x6c8; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC99);
 
 isp_vic_interrupt_service_routine0x6c8:
@@ -11916,7 +11980,7 @@ isp_vic_interrupt_service_routine0x6c8:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_103) { goto isp_vic_interrupt_service_routine0x700; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC100);
 
 isp_vic_interrupt_service_routine0x700:
@@ -11926,7 +11990,7 @@ isp_vic_interrupt_service_routine0x700:
     v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_106) { goto isp_vic_interrupt_service_routine0x734; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[2]))) + 1);
+    t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC101);
 
 isp_vic_interrupt_service_routine0x734:
@@ -11978,7 +12042,7 @@ isp_vic_interrupt_service_routine0x7f4:
 
     if (v0 == 0) { goto isp_vic_interrupt_service_routine0x834; }
 
-    *(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[0])) = ((*(uint32_t *)((char *)((char *)&t41_vic_cmd_buf_hi[0]))) + 1);
+    t41_vic_err[10]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[0] */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC104);
 
 isp_vic_interrupt_service_routine0x830:
