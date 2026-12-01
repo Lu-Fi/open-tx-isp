@@ -12,6 +12,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   at .text 0x18c00) never fills, so the vendor library wrote an online LDC LUT file to physical address 0.
   Approved by the user 2026-12-01 (docs/BEYOND_VENDOR.md). T32 has no handler for this ioctl and is unchanged.
 - Host guard `tests/check_t33_ldc_lut_1c.sh` (order + 4 mutants).
+- Device (T33L module, runtime reload): vendor libimp maps the LUT at the buffer (+0x1c = +0x28 = 0x01e00000),
+  AddSensor 0, 0 oops; with the uncalibrated test LUT online LDC gives 0 frames on vendor and OpenIMP alike (#491).
 
 ## 2026-12-01: T40 /proc/jz/isp isp-w00, isp-w01 and isp-fs like the vendor (openimp #1103)
 
