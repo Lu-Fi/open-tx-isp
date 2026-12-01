@@ -9,6 +9,9 @@
 static uint32_t regtrace_t23_awb_hlil_pixel_threshold;
 static uint32_t regtrace_t23_awb_hlil_point_position;
 static uint32_t regtrace_t23_awb_hlil_history_window;
+/* _awb_cof[1]: target change (sum of both mf, Q8) that starts a new AWB
+ * target when the cluster tolerance is off (stock Tiziano_awb_fpga) */
+static uint32_t regtrace_t23_awb_hlil_retarget_th = 4U;
 static uint32_t regtrace_t23_awb_hlil_startup_ev;
 static uint32_t regtrace_t23_awb_hlil_startup_ct;
 static uint32_t regtrace_t23_awb_hlil_outdoor_ev;

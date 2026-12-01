@@ -60,8 +60,6 @@ static uint32_t regtrace_t23_awb_raw_bg[T23X_CL_ZONES];
 /* the cluster object of this run (picked like stock JZ_Isp_Awb) */
 static uint32_t regtrace_t23_awb_cl_run[T23X_AWB_CLUSTER_WORDS];
 /* ToleranceEn: the automatic Q8 gains the AWB follows (see the work) */
-static uint32_t regtrace_t23_awb_tol_rg;
-static uint32_t regtrace_t23_awb_tol_bg;
 static bool regtrace_t23_awb_tol_valid;
 
 static uint32_t regtrace_t23_awb_absdiff(uint32_t a, uint32_t b)
@@ -877,6 +875,85 @@ static uint32_t regtrace_t23_awb_hlil_ratio_to_mf(uint32_t ratio)
     return (uint32_t)((reciprocal + rounding) >> q);
 }
 
+/*
+ * #1068: stock Tiziano_awb_fpga (pike 1.3.0 tx-isp-t23.ko, the part after
+ * Tiziano_Awb_Ct_Detect) keeps the AWB target in _awb_mf_para and only moves
+ * it when the new history-averaged target differs by more than a threshold:
+ *   mf[0] ramp active, mf[1] ramp step, mf[2..3] target rg/bg,
+ *   mf[4..5] current rg/bg (what Tiziano_awb_set_gain writes);
+ *   len = _awb_cof[0] clamped to 1..15, hold threshold = _awb_cluster[9]
+ *   when _awb_cluster[8] (ToleranceEn) is set, else _awb_cof[1];
+ *   a running ramp continues while the change stays <= _awb_cof[1].
+ * Before, the open runtime followed every run unless ToleranceEn was on and
+ * then jumped to the new target at once (about 1.6x the vendor gain writes).
+ * Not ported: the Ct_Detect "no white zone" flag that sets all mf to 0x100;
+ * the open runtime holds the gains on -ENODATA instead (unchanged).
+ */
+static uint32_t regtrace_t23_awb_mf[6];
+
+static void regtrace_t23_awb_mf_retarget(uint32_t t_rg, uint32_t t_bg,
+                                         uint32_t tolerance_en,
+                                         uint32_t tolerance_th)
+{
+    uint32_t *mf = regtrace_t23_awb_mf;
+    uint32_t len = REGTRACE_T23_AWB_HLIL_HISTORY_WINDOW;
+    uint32_t cof1 = regtrace_t23_awb_hlil_retarget_th;
+    uint32_t hold = tolerance_en ? tolerance_th : cof1;
+    uint32_t diff;
+
+    if (!regtrace_t23_awb_tol_valid) {
+        /* stock: _awb_mf_para starts as the IQ copy; the first frame
+         * (first_frame) runs with len 1 */
+        memcpy(mf, regtrace_t23_awb_hlil_mf_parameters, sizeof(regtrace_t23_awb_mf));
+        regtrace_t23_awb_tol_valid = true;
+        len = 1U;
+    }
+    if (len < 1U)
+        len = 1U;
+    if (len > 15U)
+        len = 15U;
+    diff = regtrace_t23_awb_absdiff(t_rg, mf[2]) +
+           regtrace_t23_awb_absdiff(t_bg, mf[3]);
+
+    if (!mf[0]) {
+        if (diff > hold) {
+            mf[0] = 1U;
+            mf[1] = 1U;
+            mf[4] = (uint32_t)((int32_t)(t_rg - mf[2]) / (int32_t)len +
+                               (int32_t)mf[4]);
+            mf[5] = (uint32_t)((int32_t)(t_bg - mf[3]) / (int32_t)len +
+                               (int32_t)mf[5]);
+            mf[2] = t_rg;
+            mf[3] = t_bg;
+        } else {
+            mf[0] = 0U;
+            mf[1] = 0U;
+        }
+        return;
+    }
+    if (diff <= cof1) {
+        if (len == mf[1] + 1U || len == 1U) {
+            mf[0] = 0U;
+            mf[4] = mf[2];
+            mf[5] = mf[3];
+        } else {
+            mf[0] = 1U;
+            mf[4] = (uint32_t)((int32_t)(t_rg - mf[4]) /
+                               (int32_t)(len - mf[1]) + (int32_t)mf[4]);
+            mf[5] = (uint32_t)((int32_t)(t_bg - mf[5]) /
+                               (int32_t)(len - mf[1]) + (int32_t)mf[5]);
+        }
+        mf[1]++;
+        return;
+    }
+    mf[0] = 1U;
+    mf[1] = 1U;
+    mf[2] = t_rg;
+    mf[3] = t_bg;
+    mf[4] = (uint32_t)((int32_t)(t_rg - mf[4]) / (int32_t)len + (int32_t)mf[4]);
+    mf[5] = (uint32_t)((int32_t)(t_bg - mf[5]) / (int32_t)len + (int32_t)mf[5]);
+}
+
 static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work);
 
 static void regtrace_t23_source_awb_hlil_work(struct work_struct *work)
@@ -947,33 +1024,16 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
                 &result.rg, &result.bg, &result.ct);
         auto_mf_rg = regtrace_t23_awb_hlil_ratio_to_mf(result.rg);
         auto_mf_bg = regtrace_t23_awb_hlil_ratio_to_mf(result.bg);
-        /*
-         * ToleranceEn (SetAwbClust): the automatic gains only follow a
-         * change of the summed Q8 gains above tolerance_th (stock
-         * Tiziano_awb_fpga, the part that decides a new target; stock then
-         * also ramps to it over the history length, here it is taken at
-         * once).  Off: the update rule stays as it is.
-         */
-        if (tolerance_en) {
-            if (!regtrace_t23_awb_tol_valid ||
-                regtrace_t23_awb_absdiff(auto_mf_rg, regtrace_t23_awb_tol_rg) +
-                regtrace_t23_awb_absdiff(auto_mf_bg, regtrace_t23_awb_tol_bg) >
-                tolerance_th) {
-                regtrace_t23_awb_tol_rg = auto_mf_rg;
-                regtrace_t23_awb_tol_bg = auto_mf_bg;
-                regtrace_t23_awb_tol_valid = true;
-            }
-            auto_mf_rg = regtrace_t23_awb_tol_rg;
-            auto_mf_bg = regtrace_t23_awb_tol_bg;
-        } else {
-            regtrace_t23_awb_tol_valid = false;
-        }
+        /* #1068: stock target hold and ramp (_awb_mf_para) */
+        regtrace_t23_awb_mf_retarget(auto_mf_rg, auto_mf_bg,
+                                     tolerance_en, tolerance_th);
+        auto_mf_rg = regtrace_t23_awb_mf[4];
+        auto_mf_bg = regtrace_t23_awb_mf[5];
         regtrace_t23_source_awb_last_mf_rg = auto_mf_rg;
         regtrace_t23_source_awb_last_mf_bg = auto_mf_bg;
         regtrace_t23_awb_statis[2] = auto_mf_rg ? 0x10000U / auto_mf_rg : 0x100U;
         regtrace_t23_awb_statis[3] = auto_mf_bg ? 0x10000U / auto_mf_bg : 0x100U;
-        ((uint32_t *)(void *)_awb_mf_para)[4] = auto_mf_rg;
-        ((uint32_t *)(void *)_awb_mf_para)[5] = auto_mf_bg;
+        memcpy(_awb_mf_para, regtrace_t23_awb_mf, sizeof(regtrace_t23_awb_mf));
 
         wb_mode = ACCESS_ONCE(regtrace_t23_source_wb_mode);
         /* the colour temperature the gains are written at (stock sets

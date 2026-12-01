@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: T23 AWB keeps its target like the vendor (_awb_mf_para hold and ramp) (openimp #1068)
+
+Host-tested (emulator driver/t23/audit/awb_cadence_emu.py: stock pike 1.3.0 tx-isp-t23.ko vs built objects, sc2336p IQ, 200 AWB runs per case); light-box regtrace proof owed (audit/DEVICE_PROOFS_OWED.md).
+
+- #1068 (vendor-equal rule): stock Tiziano_awb_fpga keeps the AWB target in _awb_mf_para ([0] ramp, [1] step, [2..3] target, [4..5] current) and starts a new target only when the history-averaged target moves by more than _awb_cof[1] (4 on the T23 IQs; _awb_cluster[9] when ToleranceEn is on), then ramps over _awb_cof[0] runs (1 on the T23 IQs). The open runtime followed every run unless ToleranceEn was on (then jumped at once), so it rewrote the WB gains about 1.6x as often as the vendor (light box: 102 vs 60 writes in 8 s). `regtrace_t23_awb_mf_retarget` ports the stock state machine; _awb_cof[1] is read with the AWB profile (`regtrace_t23_awb_hlil_retarget_th`). Emulator, gain value changes over 200 runs (noise 0.5/2/5 %, with and without a 25 % R step at run 100): stock 17/10/27/17/63/49, old open 1/43/26/28/108/100, new open 1/2/1/2/6/3; end gains new = stock within 0..0x1c (0x66c/0x670/0x684 vs stock 0x66c/0x670/0x694 after the step). The new open writes fewer gain changes than the vendor because its target (HLIL cluster path) is less noisy than the stock Ct_Detect output; the hold rule itself is the vendor's.
+- Not ported (no effect on the T23 IQs): the zone_rgbg_last skip gate (threshold _AwbPointPos[1] = 0 on sc2336p and sc1a4t, so the stock gate never skips) and the Ct_Detect "no white zone" flag that resets mf to 0x100 (the open runtime holds the gains on -ENODATA, unchanged).
+
 ## 2026-12-01: T21 /proc/jz/isp/isp-fs prints the vendor capture counters (openimp #1088)
 
 QEMU-tested (-M ingenic-t21, jxf23, image o1072 with the module swapped at runtime); device proof owed on the T21 test cam after the #1083 soak (audit/DEVICE_PROOFS_OWED.md).

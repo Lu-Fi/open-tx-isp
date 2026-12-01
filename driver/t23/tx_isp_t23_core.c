@@ -13345,6 +13345,7 @@ static int regtrace_t23_source_awb_hlil_load_tuning(void)
     regtrace_t23_awb_hlil_pixel_threshold = pixel_threshold;
     regtrace_t23_awb_hlil_point_position = point_position[0];
     regtrace_t23_awb_hlil_history_window = history[0];
+    regtrace_t23_awb_hlil_retarget_th = history[1];
     regtrace_t23_awb_hlil_outdoor_ev = mode[0];
     regtrace_t23_awb_hlil_indoor_ev = mode[1];
     regtrace_t23_awb_hlil_startup_ev = mode[2] << point_position[0];
