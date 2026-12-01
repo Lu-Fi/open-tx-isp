@@ -4103,6 +4103,29 @@ struct t21_ev_attr_view {
 	u32 max_sensor_dgain_log2;
 };
 
+/* AE lower bounds returned by tisp_ae_g_min(): minimum integration time
+ * and minimum analog gain, in that order. */
+struct t21_ae_min_view {
+	u32 min_it;
+	u32 min_ag;
+};
+
+/* struct v4l2_control as passed to the ISP core get-control handlers. */
+struct t21_v4l2_control_view {
+	int32_t id;
+	int32_t value;
+};
+
+/* IMP_ISP_Tuning_GetNCUInfo record: the sensor dimensions followed by the
+ * MDNS statistics buffer layout (cell size, cells per row and cell count). */
+struct t21_ncu_info_view {
+	u32 sensor_width;
+	u32 sensor_height;
+	u32 stats_cell_size;
+	u32 stats_cells_per_row;
+	u32 stats_cell_count;
+};
+
 /* IMPISPEVAttr of the T21 SDK: words 1..6 of the record above. */
 struct t21_ev_user_view {
 	u32 ev;
@@ -5221,13 +5244,13 @@ int32_t apical_isp_af_weight_s_attr_isra_54(void *arg1);
 int32_t apical_isp_core_ops_s_ctrl(struct t21_tuning_state_view *tuning,
 				   int32_t *ctl, int32_t reserved);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t apical_isp_max_again_g_ctrl_isra_60(uintptr_t a0) __asm__("apical_isp_max_again_g_ctrl.isra.60");
+int32_t apical_isp_max_again_g_ctrl_isra_60(struct t21_v4l2_control_view *ctrl) __asm__("apical_isp_max_again_g_ctrl.isra.60");
 #endif
-int32_t apical_isp_max_again_g_ctrl_isra_60(uintptr_t a0);
+int32_t apical_isp_max_again_g_ctrl_isra_60(struct t21_v4l2_control_view *ctrl);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t apical_isp_max_dgain_g_ctrl_isra_61(uintptr_t a0) __asm__("apical_isp_max_dgain_g_ctrl.isra.61");
+int32_t apical_isp_max_dgain_g_ctrl_isra_61(struct t21_v4l2_control_view *ctrl) __asm__("apical_isp_max_dgain_g_ctrl.isra.61");
 #endif
-int32_t apical_isp_max_dgain_g_ctrl_isra_61(uintptr_t a0);
+int32_t apical_isp_max_dgain_g_ctrl_isra_61(struct t21_v4l2_control_view *ctrl);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t apical_isp_ev_g_attr_isra_62(uintptr_t a0) __asm__("apical_isp_ev_g_attr.isra.62");
 #endif
@@ -5483,7 +5506,7 @@ int32_t tisp_param_operate_init(void);
 int32_t tisp_param_operate_deinit(void);
 int32_t tisp_ae_ir_update(uint32_t a0);
 int32_t tisp_ct_update(uint32_t ct, uint32_t reserved);
-int32_t tisp_again_update(uint32_t a0);
+int32_t tisp_again_update(uint32_t again);
 int32_t tisp_tgain_update(uint32_t gain, uint32_t force);
 int32_t tisp_ev_update(uint32_t a0, uint32_t a1);
 int32_t tisp_deinit(void);
@@ -5774,7 +5797,7 @@ uint32_t tisp_get_saturation(void);
 uint32_t tisp_get_contrast(void);
 int32_t tisp_top_sel(void);
 int32_t tisp_top_read(void);
-int32_t tisp_g_ncuinfo(uint32_t *arg1);
+int32_t tisp_g_ncuinfo(struct t21_ncu_info_view *info);
 int32_t tisp_s_antiflick(uint32_t hz);
 int32_t tisp_s_Hilightdepress(uint32_t a0);
 int32_t tisp_g_Hilightdepress(int32_t *arg1);
@@ -5798,11 +5821,11 @@ int32_t tisp_s_ae_hist(void);
 int32_t tisp_s_3dns_ratio(int32_t arg1);
 int32_t tisp_s_ae_attr(uint32_t a0, uint32_t a1);
 int32_t tisp_g_ae_attr(void);
-int32_t tisp_g_ae_min(uintptr_t a0);
+int32_t tisp_g_ae_min(uintptr_t ae_min_addr);
 int32_t tisp_s_ae_min(uint32_t arg1, uint32_t arg2, int32_t arg3);
 int32_t tisp_g_ae_zone(uint32_t a0);
-int32_t tisp_g_af_metric(uintptr_t a0);
-int32_t tisp_g_af_attr(uintptr_t a0);
+int32_t tisp_g_af_metric(uint32_t *metric);
+int32_t tisp_g_af_attr(void *af_attr);
 int32_t tisp_s_af_attr(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4);
 int32_t tisp_s_wb_frz(uint32_t a0);
 uint8_t tisp_g_wb_frz(uint8_t *arg1);
@@ -9110,9 +9133,9 @@ int32_t apical_isp_core_ops_s_ctrl(struct t21_tuning_state_view *tuning,
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000503c origin=fragment_seed original=apical_isp_max_again_g_ctrl.isra.60 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t apical_isp_max_again_g_ctrl_isra_60(uintptr_t a0) __asm__("apical_isp_max_again_g_ctrl.isra.60");
+int32_t apical_isp_max_again_g_ctrl_isra_60(struct t21_v4l2_control_view *ctrl) __asm__("apical_isp_max_again_g_ctrl.isra.60");
 #endif
-int32_t apical_isp_max_again_g_ctrl_isra_60(uintptr_t a0)
+int32_t apical_isp_max_again_g_ctrl_isra_60(struct t21_v4l2_control_view *ctrl)
 {
 	/* The fragment rebuild passed tisp_g_ev_attr a single stack word for
 	 * its twelve-word record, smashing the frame on every query. */
@@ -9123,15 +9146,15 @@ int32_t apical_isp_max_again_g_ctrl_isra_60(uintptr_t a0)
 		isp_printf(1, "%s:%d get control failed!!!\n", "apical_isp_max_again_g_ctrl", 2094);
 		return ret;
 	}
-	*(uint32_t *)((char *)a0 + 4) = ev.max_sensor_again_log2;
+	ctrl->value = ev.max_sensor_again_log2;
 	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000050b4 origin=fragment_seed original=apical_isp_max_dgain_g_ctrl.isra.61 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t apical_isp_max_dgain_g_ctrl_isra_61(uintptr_t a0) __asm__("apical_isp_max_dgain_g_ctrl.isra.61");
+int32_t apical_isp_max_dgain_g_ctrl_isra_61(struct t21_v4l2_control_view *ctrl) __asm__("apical_isp_max_dgain_g_ctrl.isra.61");
 #endif
-int32_t apical_isp_max_dgain_g_ctrl_isra_61(uintptr_t a0)
+int32_t apical_isp_max_dgain_g_ctrl_isra_61(struct t21_v4l2_control_view *ctrl)
 {
 	/* The fragment rebuild passed tisp_g_ev_attr a single stack word for
 	 * its twelve-word record, smashing the frame on every query. */
@@ -9142,7 +9165,7 @@ int32_t apical_isp_max_dgain_g_ctrl_isra_61(uintptr_t a0)
 		isp_printf(1, "%s:%d get control failed!!!\n", "apical_isp_max_dgain_g_ctrl", 2120);
 		return ret;
 	}
-	*(uint32_t *)((char *)a0 + 4) = ev.max_isp_dgain_log2;
+	ctrl->value = ev.max_isp_dgain_log2;
 	return 0;
 }
 
@@ -15268,15 +15291,27 @@ int32_t tisp_ct_update(uint32_t ct, uint32_t reserved)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000e058 origin=fragment_seed original=tisp_again_update */
-int32_t tisp_again_update(uint32_t a0)
+/*
+ * Sensor analog gain changed: refresh the GIB gain interpolation for the new
+ * 16.16 gain.  The interpolation only programs the GIB registers, so it has
+ * no failure status to propagate.
+ */
+int32_t tisp_again_update(uint32_t again)
 {
-    uintptr_t *v0 = 0;
+	uintptr_t (*gain_interpolation)(uint32_t);
+	uintptr_t *refresh_result;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tisp_gib_gain_interpolation)(a0);
+	/*
+	 * OEM dispatches through a function pointer (jalr) and keeps the call
+	 * result; a matching direct call is devirtualized to a tail call.
+	 */
+	gain_interpolation =
+		(uintptr_t (*)(uint32_t))(uintptr_t)tisp_gib_gain_interpolation;
+	refresh_result = gain_interpolation(again);
 
-    v0 = 0;
+	refresh_result = NULL;
 
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000e080 origin=fragment_seed original=tisp_tgain_update */
@@ -15386,18 +15421,22 @@ int32_t tisp_channel_start(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000e3b8 origin=fragment_seed original=tisp_channel_start_restore */
+/*
+ * Re-enable the channels whose enable bits tisp_channel_stop_save() kept in
+ * ch_en_value: OR the saved word into the channel-enable register.  The stock
+ * code calls the register accessors through pointers; keep that indirection.
+ */
 int32_t tisp_channel_start_restore(void)
 {
-    uint32_t *a0 = 0;
-    uint32_t a1 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t (*read_reg)(uint32_t) =
+        (uint32_t (*)(uint32_t))(uintptr_t)system_reg_read;
+    uint32_t (*write_reg)(uint32_t, uint32_t) =
+        (uint32_t (*)(uint32_t, uint32_t))(uintptr_t)system_reg_write;
+    const uint32_t *saved = (const uint32_t *)ch_en_value;
+    uint32_t ch_en;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_reg_read)(8964);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(8964, (uintptr_t)v0 | (*(uint32_t *)((char *)(uintptr_t)&ch_en_value)));
-
-    v0 = 0;
-
+    ch_en = read_reg(0x2304);
+    ch_en = write_reg(0x2304, ch_en | *saved);
     return 0;
 }
 
@@ -22033,24 +22072,38 @@ int32_t tiziano_sharpen_params_refresh(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001b470 origin=fragment_seed original=tisp_sharpen_uu_np_cfg */
 int32_t tisp_sharpen_uu_np_cfg(void)
 {
-    uint32_t *a0 = 0;
-    uint32_t a1 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t *v0 = 0;
+	uintptr_t result;
 
-    s0 = (uintptr_t)&sharpen_uu_np_array;
+	/* 0x191c..0x1928: the four sharpen UU noise-profile words, four
+	 * 8-bit entries per register, lowest entry in the low byte.  The
+	 * calls go through a pointer so that the always-zero
+	 * system_reg_write() is not turned into a sibling call. */
+	result = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(
+		0x191c, (sharpen_uu_np_array[3] << 24) |
+			(sharpen_uu_np_array[2] << 16) |
+			 sharpen_uu_np_array[0] |
+			(sharpen_uu_np_array[1] << 8));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(6428, ((*(uint32_t *)((char *)((char *)&sharpen_uu_np_array + 0xc))) << 24) | ((*(uint32_t *)((char *)((char *)&sharpen_uu_np_array + 0x8))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&sharpen_uu_np_array)) | ((*(uint32_t *)((char *)((char *)&sharpen_uu_np_array + 0x4))) << 8));
+	result = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(
+		0x1920, (sharpen_uu_np_array[7] << 24) |
+			(sharpen_uu_np_array[6] << 16) |
+			 sharpen_uu_np_array[4] |
+			(sharpen_uu_np_array[5] << 8));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(6432, ((*(uint32_t *)((char *)(s0) + 28)) << 24) | ((*(uint32_t *)((char *)(s0) + 24)) << 16) | (*(uint32_t *)((char *)(s0) + 16)) | ((*(uint32_t *)((char *)(s0) + 20)) << 8));
+	result = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(
+		0x1924, (sharpen_uu_np_array[11] << 24) |
+			(sharpen_uu_np_array[10] << 16) |
+			 sharpen_uu_np_array[8] |
+			(sharpen_uu_np_array[9] << 8));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(6436, ((*(uint32_t *)((char *)(s0) + 44)) << 24) | ((*(uint32_t *)((char *)(s0) + 40)) << 16) | (*(uint32_t *)((char *)(s0) + 32)) | ((*(uint32_t *)((char *)(s0) + 36)) << 8));
+	result = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(
+		0x1928, (sharpen_uu_np_array[15] << 24) |
+			(sharpen_uu_np_array[14] << 16) |
+			 sharpen_uu_np_array[12] |
+			(sharpen_uu_np_array[13] << 8));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(6440, ((*(uint32_t *)((char *)(s0) + 60)) << 24) | ((*(uint32_t *)((char *)(s0) + 56)) << 16) | (*(uint32_t *)((char *)(s0) + 48)) | ((*(uint32_t *)((char *)(s0) + 52)) << 8));
-
-    v0 = 0;
-
-    return 0;
+	result = 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001b568 origin=fragment_seed original=tisp_sharpen_v1_sigma_np_cfg */
@@ -22148,24 +22201,26 @@ int32_t tisp_sharpen_b_wei_np_cfg(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001b854 origin=fragment_seed original=tisp_sharpen_uu_par_cfg */
 int32_t tisp_sharpen_uu_par_cfg(void)
 {
-    uint32_t *a0 = 0;
-    uint32_t a1 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t *v0 = 0;
+	uintptr_t reg_value;
 
-    s1 = (uintptr_t)&sharpen_uu_par_array;
+	/* 0x1904: UU threshold and strength plus parameter words 0 and 1. */
+	reg_value = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(
+		0x1904,
+		(sharpen_uu_thres_intp << 8) |
+		 sharpen_uu_stren_intp |
+		(sharpen_uu_par_array[1] << 16) |
+		(sharpen_uu_par_array[0] << 18));
 
-    v0 = (uintptr_t *)&sharpen_uu_thres_intp;
+	/* 0x1918: keep the low 20 bits and put parameter word 2 in bits
+	 * 23:20.  The read/write calls go through pointers so that the
+	 * always-zero system_reg_write() is not turned into a sibling call. */
+	reg_value = ((uintptr_t (*)(int32_t *))(uintptr_t)system_reg_read)(0x1918);
+	reg_value = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(
+		0x1918,
+		(reg_value & 0xfffffU) |
+		(sharpen_uu_par_array[2] << 20));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(6404, ((*(uint32_t *)((char *)(uintptr_t)&sharpen_uu_thres_intp)) << 8) | (*(uint32_t *)((char *)(uintptr_t)&sharpen_uu_stren_intp)) | ((*(uint32_t *)((char *)((char *)&sharpen_uu_par_array + 0x4))) << 16) | ((*(uint32_t *)((char *)(uintptr_t)&sharpen_uu_par_array)) << 18));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_reg_read)(6424);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(6424, ((uintptr_t)v0 & (983040 | 65535)) | ((*(uint32_t *)((char *)(s1) + 8)) << 20));
-
-    v0 = 0;
-
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001b8f4 origin=fragment_seed original=tisp_sharpen_con_par_cfg */
@@ -29520,51 +29575,43 @@ int32_t tisp_set_contrast(uint32_t arg)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000307fc origin=fragment_seed original=tisp_get_brightness */
+/*
+ * Read back the 0..255 brightness the tweak menu stored in the first
+ * custom_eff byte.
+ */
 uint32_t tisp_get_brightness(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&custom_eff;
-
-    v0 = *(uint8_t *)((char *)((char *)&custom_eff));
-
-    return (uint32_t)v0;
+	return custom_eff[0];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030808 origin=fragment_seed original=tisp_get_sharpness */
+/*
+ * Read back the 0..255 sharpness the tweak menu stored in the second
+ * custom_eff byte.
+ */
 uint32_t tisp_get_sharpness(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&custom_eff;
-
-    v0 = *(uint8_t *)((char *)((char *)&custom_eff + 0x1));
-
-    return (uint32_t)v0;
+	return custom_eff[1];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030814 origin=fragment_seed original=tisp_get_saturation */
+/*
+ * Read back the 0..255 saturation the tweak menu stored in the fourth
+ * custom_eff byte.
+ */
 uint32_t tisp_get_saturation(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&custom_eff;
-
-    v0 = *(uint8_t *)((char *)((char *)&custom_eff + 0x3));
-
-    return (uint32_t)v0;
+	return custom_eff[3];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030820 origin=fragment_seed original=tisp_get_contrast */
+/*
+ * Read back the 0..255 contrast the tweak menu stored in the third
+ * custom_eff byte.
+ */
 uint32_t tisp_get_contrast(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&custom_eff;
-
-    v0 = *(uint8_t *)((char *)((char *)&custom_eff + 0x2));
-
-    return (uint32_t)v0;
+	return custom_eff[2];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003082c origin=model_output original=tisp_top_sel */
@@ -29588,18 +29635,20 @@ int32_t tisp_top_read(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030874 origin=model_output original=tisp_g_ncuinfo */
-int32_t tisp_g_ncuinfo(uint32_t *arg1)
+int32_t tisp_g_ncuinfo(struct t21_ncu_info_view *info)
 {
-    if (arg1 == NULL) {
+    if (info == NULL) {
         isp_printf(2, "The ncu info addr is NULL!!!\n", 0);
         return -1;
     }
 
-    ((void **)arg1)[0] = system_reg_read(4) >> 16;
-    ((void **)arg1)[1] = system_reg_read(4) & 0xffff;
-    ((void **)arg1)[2] = system_reg_read(0x1b78) & 0xffff;
-    ((void **)arg1)[3] = system_reg_read(0x1b34);
-    ((void **)arg1)[4] = system_reg_read(0x1b38);
+    /* Two reads of the sensor-size register: width in the upper half, height
+     * in the lower half. */
+    info->sensor_width = system_reg_read(4) >> 16;
+    info->sensor_height = system_reg_read(4) & 0xffff;
+    info->stats_cell_size = system_reg_read(0x1b78) & 0xffff;
+    info->stats_cells_per_row = system_reg_read(0x1b34);
+    info->stats_cell_count = system_reg_read(0x1b38);
 
     return 0;
 }
@@ -29902,40 +29951,57 @@ int32_t tisp_s_3dns_ratio(int32_t arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000316cc origin=fragment_seed original=tisp_g_ae_min */
-int32_t tisp_g_ae_min(uintptr_t a0)
+int32_t tisp_g_ae_min(uintptr_t ae_min_addr)
 {
-	/* tisp_ae_g_min writes two words; the fragment rebuild handed it a
-	 * single stack word and copied a neighbouring local as the second. */
-	u32 ae_min[2];
+	/* tisp_ae_g_min writes two words; keep the two-word stack block the
+	 * OEM call shape expects and hand both limits to the caller. */
+	struct t21_ae_min_view *ae_min = (struct t21_ae_min_view *)ae_min_addr;
+	u32 raw[2];
 
-	tisp_ae_g_min(ae_min);
-	((u32 *)a0)[0] = ae_min[0];
-	((u32 *)a0)[1] = ae_min[1];
+	tisp_ae_g_min(raw);
+	ae_min->min_it = raw[0];
+	ae_min->min_ag = raw[1];
 	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000031770 origin=fragment_seed original=tisp_g_af_metric */
-int32_t tisp_g_af_metric(uintptr_t a0)
+int32_t tisp_g_af_metric(uint32_t *metric)
 {
-    uintptr_t *v0 = 0;
+	uintptr_t (*get_metric)(uint32_t *);
+	uintptr_t *call_result;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tisp_af_get_metric)(a0);
+	/*
+	 * Getter for the current AF figure-of-merit; its status is
+	 * deliberately not propagated.  The OEM dispatches through a function
+	 * pointer (jalr) and keeps the result; a matching direct call is
+	 * devirtualized to a tail call.
+	 */
+	get_metric = (uintptr_t (*)(uint32_t *))(uintptr_t)tisp_af_get_metric;
+	call_result = get_metric(metric);
 
-    v0 = 0;
+	call_result = NULL;
 
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000031798 origin=fragment_seed original=tisp_g_af_attr */
-int32_t tisp_g_af_attr(uintptr_t a0)
+int32_t tisp_g_af_attr(void *af_attr)
 {
-    uintptr_t *v0 = 0;
+	uintptr_t (*get_attr)(void *);
+	uintptr_t *call_result;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tisp_af_get_attr)(a0);
+	/*
+	 * Getter for the 24-byte AF attribute block (metric, enable/shift,
+	 * tilt and zone setup); its status is deliberately not propagated.
+	 * The OEM dispatches through a function pointer (jalr) and keeps the
+	 * result; a matching direct call is devirtualized to a tail call.
+	 */
+	get_attr = (uintptr_t (*)(void *))(uintptr_t)tisp_af_get_attr;
+	call_result = get_attr(af_attr);
 
-    v0 = 0;
+	call_result = NULL;
 
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000317c0 origin=model_output original=tisp_s_af_attr */
