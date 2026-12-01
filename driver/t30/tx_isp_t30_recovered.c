@@ -860,14 +860,14 @@ typedef char t30_gp_layout_check[(offsetof(struct thread_info, task) == 0 &&
 /* WHOLE_DRIVER_SUPPORT_DECLARATIONS */
 static const char LC3[] = "active";
 static const char LC4[] = "loaded";
-static unsigned char __attribute__((aligned(4))) LC5[4] = {
+static unsigned char __attribute__((used)) __attribute__((aligned(4))) LC5[4] = {
     0x25, 0x73, 0x0a, 0x00,
 };
-static const char LC6[] = "0x%x\n";
-static unsigned char __attribute__((aligned(4))) LC7[4] = {
+static const char __attribute__((used)) LC6[] = "0x%x\n";
+static unsigned char __attribute__((used)) __attribute__((aligned(4))) LC7[4] = {
     0x25, 0x75, 0x0a, 0x00,
 };
-static const char LC8[] = "jz/sensor";
+static const char __attribute__((used)) LC8[] = "jz/sensor";
 #ifdef REGTRACE_KERNEL_TREE_BUILD
 static void tx_isp_platform_device_platform_release(struct device *dev) { (void)dev; }
 static u64 tx_isp_platform_device_dma_mask = ~(u64)0;
@@ -890,17 +890,17 @@ static struct platform_device tx_isp_platform_device;
 static unsigned char vic_cmd_buf[32];
 static const char LC10[] = "count";
 static const char LC11[] = "Failed to init isp module(%s)\n";
-static const char LC12[] = "Failed to request irq!\n";
-static const char LC13[] = "isp-device";
-static const char LC14[] = "%s[%d] Not enough memory for resources\n";
-static const char LC15[] = "%s[%d] Unable to ioremap registers\n";
+static const char __attribute__((used)) LC12[] = "Failed to request irq!\n";
+static const char __attribute__((used)) LC13[] = "isp-device";
+static const char __attribute__((used)) LC14[] = "%s[%d] Not enough memory for resources\n";
+static const char __attribute__((used)) LC15[] = "%s[%d] Unable to ioremap registers\n";
 static unsigned char __attribute__((aligned(4))) LC9[48] = {
     0x01, 0x34, 0x74, 0x78, 0x2d, 0x69, 0x73, 0x70, 0x2d, 0x73, 0x69, 0x6e, 0x66, 0x6f, 0x3a, 0x20,
     0x63, 0x61, 0x6e, 0x6e, 0x6f, 0x74, 0x20, 0x63, 0x72, 0x65, 0x61, 0x74, 0x65, 0x20, 0x2f, 0x70,
     0x72, 0x6f, 0x63, 0x2f, 0x6a, 0x7a, 0x2f, 0x73, 0x65, 0x6e, 0x73, 0x6f, 0x72, 0x0a, 0x00, 0x00,
 };
-static const char LC16[] = "Failed to init %s's clks!\n";
-static const char LC17[] = "Failed to malloc %s's outpads\n";
+static const char __attribute__((used)) LC16[] = "Failed to init %s's clks!\n";
+static const char __attribute__((used)) LC17[] = "Failed to malloc %s's outpads\n";
 #line 900
 static inline int tx_isp_vin_init_call(int (*fn)(int))
 {
@@ -909,7 +909,7 @@ static inline int tx_isp_vin_init_call(int (*fn)(int))
 		ret = 0;
 	return ret;
 }
-static unsigned char LC1[12];
+static unsigned char __attribute__((used)) LC1[12];
 static unsigned char __attribute__((aligned(4))) LC2[44] = {
     0x01, 0x34, 0x74, 0x78, 0x2d, 0x69, 0x73, 0x70, 0x2d, 0x73, 0x69, 0x6e, 0x66, 0x6f, 0x3a, 0x20,
     0x6e, 0x6f, 0x20, 0x66, 0x72, 0x65, 0x65, 0x20, 0x73, 0x65, 0x6e, 0x73, 0x6f, 0x72, 0x20, 0x73,
@@ -920,7 +920,7 @@ static unsigned char __attribute__((aligned(4))) vin_subdev_ops[20] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00,
 };
-static uintptr_t LC0;
+static uintptr_t __attribute__((used)) LC0;
 static const char LC28[] = "tx-isp";
 static unsigned char stab[60] __aligned(4);
 /*
@@ -1008,7 +1008,7 @@ static const char LC22[] = "the module(%d.%d) doesn't have parent!\n";
 static const char LC23[] = "Failed to register tx-isp miscdev(%d.%d)!\n";
 static const char LC24[] = "Failed to allocate camera device\n";
 static const char LC25[] = "The number of platform device is too much!\n";
-static const char LC26[] = "Failed to register isp device(%d)\n";
+static const char __attribute__((used)) LC26[] = "Failed to register isp device(%d)\n";
 static unsigned char __attribute__((aligned(4))) frame_done_wq[20] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00,
@@ -1729,7 +1729,7 @@ static unsigned char __attribute__((aligned(4))) ncu_subdev_ops[20] = {
 };
 static int32_t g_ncu;
 static struct file_operations ncu_proc_fops;
-static const char LC18[] = "Failed to malloc %s's inpads\n";
+static const char __attribute__((used)) LC18[] = "Failed to malloc %s's inpads\n";
 static uintptr_t ldc_user_params;
 static void *g_ldc;
 static struct file_operations ldc_proc_fops;
@@ -8343,7 +8343,7 @@ int tx_isp_vic_probe(struct platform_device *pdev)
     a2 = (uintptr_t)&tx_isp_platform_device;
     if (v0 != 0) { goto tx_isp_vic_probe0x6c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC5, (uintptr_t)a2);	/* #369 "%s" arg a2 */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, "Failed to allocate vic device\n", (uintptr_t)a2);	/* #369 "%s" arg a2 */
 
     v0 = -1;
 
@@ -8358,7 +8358,7 @@ tx_isp_vic_probe0x6c:
     v1 = (uintptr_t)&private_platform_set_drvdata;
     if (v0 == 0) { goto tx_isp_vic_probe0xcc; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC6, *(uint8_t *)((char *)(s2) + 2), *(uint8_t *)((char *)(s2) + 3));
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "Failed to init isp module(%d.%d)\n", *(uint8_t *)((char *)(s2) + 2), *(uint8_t *)((char *)(s2) + 3));
 
     kfree((void *)(uintptr_t)s0);
 
@@ -8370,9 +8370,9 @@ tx_isp_vic_probe0xcc:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)private_platform_set_drvdata)(s1, s0);
 
     *(uint32_t *)((char *)s0 + 52) = (uintptr_t)&isp_vic_frd_fops;
-    __mutex_init((void *)(uintptr_t)(s0 + 300), (const char *)(uintptr_t)&LC7, (void *)(uintptr_t)0);
+    __mutex_init((void *)(uintptr_t)(s0 + 300), "(&vsd->mlock)", (void *)(uintptr_t)0);
 
-    __mutex_init((void *)(uintptr_t)(s0 + 336), (const char *)(uintptr_t)&LC8, (void *)(uintptr_t)0);
+    __mutex_init((void *)(uintptr_t)(s0 + 336), "(&vsd->snap_mlock)", (void *)(uintptr_t)0);
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_init_completion)(s0 + 324);
 
@@ -10745,7 +10745,7 @@ apical_isp_core_ops_g_ctrl0x1a0:
     if (_bc_v0_61) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
     /* fragment 62: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 63: CallSetup */
     a0 = s0;
@@ -10796,7 +10796,7 @@ apical_isp_core_ops_g_ctrl0x2d0:
     if (_bc_v0_71) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
     /* fragment 72: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 73: Arithmetic */
     a0 = s0;
@@ -10853,7 +10853,7 @@ apical_isp_core_ops_g_ctrl0x390:
 
 apical_isp_core_ops_g_ctrl0x398:
     /* fragment 85: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 86: Arithmetic */
     a0 = s0;
@@ -10921,7 +10921,7 @@ apical_isp_core_ops_g_ctrl0x46c:
     if (v0 == 0) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
     /* fragment 100: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC24, v0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom Get AE strategy failure!reture value is %d,reason is %d\n", v0); /* jalr target resolved by relocation */
 
     /* fragment 101: Branch */
     s0 = 0;
@@ -10976,11 +10976,11 @@ apical_isp_core_ops_g_ctrl0x9dc:
     v0 = (uintptr_t)v0 & v1;
 
     /* fragment 200: Branch */
-    a0 = (uintptr_t)&LC1;
+    a0 = (uintptr_t)"include/linux/kernel.h";
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xa5c; }
 
     /* fragment 201: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 202: CallSetup */
     v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 24); /* jalr target resolved by relocation */
@@ -11009,7 +11009,7 @@ apical_isp_core_ops_g_ctrl0xa5c:
     if (s4 == v0) { goto apical_isp_core_ops_g_ctrl0xb84; }
 
     /* fragment 209: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC26), (uintptr_t)(0 + 936), (uintptr_t)(2910), (uintptr_t)(s4)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)("%s,%d, err id: %d\n"), (uintptr_t)"apical_isp_table_g_attr", (uintptr_t)(2910), (uintptr_t)(s4)); /* jalr target resolved by relocation */
 
     /* fragment 210: Arithmetic */
     v0 = -1;
@@ -11043,11 +11043,11 @@ apical_isp_core_ops_g_ctrl0xad0:
     v0 = (uintptr_t)v0 & v1;
 
     /* fragment 215: Branch */
-    a0 = (uintptr_t)&LC1;
+    a0 = (uintptr_t)"include/linux/kernel.h";
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xb2c; }
 
     /* fragment 216: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 217: CallSetup */
     v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_18, 24); /* jalr target resolved by relocation */
@@ -11075,11 +11075,12 @@ apical_isp_core_ops_g_ctrl0xb2c:
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xb98; }
 
     /* fragment 224: Arithmetic */
-    a0 = (uintptr_t)&LC2;
+    a0 = (uintptr_t)"Failed to allocate isp table mem\n";
 
     /* fragment 225: Branch */
-    a0 = (uintptr_t)&LC2;
-    goto apical_isp_core_ops_g_ctrl0x858;
+    printk("Failed to allocate isp table mem\n");	/* OEM g_ctrl+0xb60 -> 0x858: printk, li s0,-1, b 0x150 (#1107) */
+    s0 = -1;
+    goto apical_isp_core_ops_g_ctrl0x14c;
 
 apical_isp_core_ops_g_ctrl0xb6c:
     /* fragment 226: MemoryAccess */
@@ -11116,7 +11117,7 @@ apical_isp_core_ops_g_ctrl0xb98:
 
     /* fragment 233: CallSetup */
     local_10 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC3), (uintptr_t)(0 + 936), (uintptr_t)(2929), (uintptr_t)(v0)); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)printk("%s,%d, status = %d, ret = %d\n", "apical_isp_table_g_attr", 2929, (int)(uintptr_t)v0, (int)v1);	/* OEM g_ctrl+0xbd8..0xbfc, 5th arg sw v1,16(sp) (#1107) */
 
     /* fragment 234: Epilogue */
     /* function epilogue: restore registers and return */
@@ -11133,11 +11134,11 @@ apical_isp_core_ops_g_ctrl0xbf4:
     v0 = (uintptr_t)v0 & v1;
 
     /* fragment 237: Branch */
-    a0 = (uintptr_t)&LC1;
+    a0 = (uintptr_t)"include/linux/kernel.h";
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xc44; }
 
     /* fragment 238: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 239: CallSetup */
     v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s2, (void *)(uintptr_t)s1, s0); /* jalr target resolved by relocation */
@@ -11167,7 +11168,7 @@ apical_isp_core_ops_g_ctrl0xc5c:
 
     /* fragment 245: CallSetup */
     s2 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s2 + (uintptr_t)v0) + 0)) + 0);
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 246: Arithmetic */
     a0 = s1;
@@ -11185,11 +11186,11 @@ apical_isp_core_ops_g_ctrl0xc5c:
     v0 = (uintptr_t)v0 & v1;
 
     /* fragment 249: Branch */
-    a0 = (uintptr_t)&LC1;
+    a0 = (uintptr_t)"include/linux/kernel.h";
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xd00; }
 
     /* fragment 250: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 251: CallSetup */
     v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 24); /* jalr target resolved by relocation */
@@ -11289,11 +11290,11 @@ apical_isp_core_ops_g_ctrl0xdc4:
     v0 = (uintptr_t)v0 & v1;
 
     /* fragment 268: Branch */
-    a0 = (uintptr_t)&LC1;
+    a0 = (uintptr_t)"include/linux/kernel.h";
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0x14c; }
 
     /* fragment 269: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 270: CallSetup */
     v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_18, 24); /* jalr target resolved by relocation */
@@ -11373,7 +11374,7 @@ apical_isp_core_ops_g_ctrl0xf64:
     if (_bc_v0_288) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
     /* fragment 289: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 290: Arithmetic */
     a0 = s0;
@@ -11480,7 +11481,7 @@ apical_isp_core_ops_g_ctrl0xf64:
     if (_bc_v0_312) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
     /* fragment 313: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 314: Arithmetic */
     a0 = s0;
@@ -11554,7 +11555,7 @@ apical_isp_core_ops_g_ctrl0xf64:
     if (_bc_v0_330) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
     /* fragment 331: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 332: Arithmetic */
     a0 = s0;
@@ -11660,7 +11661,7 @@ apical_isp_core_ops_g_ctrl0xf64:
     if (_bc_v0_356) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
     /* fragment 357: CallSetup */
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0); /* jalr target resolved by relocation */
+    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
     /* fragment 358: Arithmetic */
     a0 = s0;
@@ -15705,7 +15706,7 @@ apical_custom_initialization0x170:
 
     if (v0 == 0) { goto apical_custom_initialization0x820; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC0, v0, local_18);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", v0, local_18);
 
 apical_custom_initialization0x820:
     /* #202: the OEM passes &local_18 as the fifth argument (sw s1,16(sp)); the lift dropped it, so the
@@ -15715,7 +15716,7 @@ apical_custom_initialization0x820:
 
     if (v0 == 0) { goto apical_custom_initialization0x864; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC0, v0, local_18);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", v0, local_18);
 
 apical_custom_initialization0x864:
     return (uint32_t)v0;
@@ -16259,12 +16260,12 @@ sensor_set_mode0x44:
     if (v0 == 0) { goto sensor_set_mode0xc4; }
 
 sensor_set_mode0x70:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC1); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)("Failed to set sensor mode!!!\n"); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
 
     goto sensor_set_mode0xb0;
 
 sensor_set_mode0x8c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC0), (uintptr_t)(0 + 2048), (uintptr_t)(a1));
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)("^^^ %s mode(%d) is invalid! ^^^\n"), (uintptr_t)"sensor_set_mode", (uintptr_t)(a1));
 
 sensor_set_mode0xac:
     return (uint32_t)v0;
@@ -18547,9 +18548,9 @@ int64_t ldc_core_ops_init(uintptr_t a0, uint32_t a1)
     s2 = v0;
     if (v0 == 0) { goto ldc_core_ops_init0xe4; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC12, *(uint32_t *)((char *)(s1) + 8));
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "Failed to reset %s\n", *(uint32_t *)((char *)(s1) + 8));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC13), (uintptr_t)(0 + 2352), (uintptr_t)(621), (uintptr_t)(s3));
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)("## %s %d on=%d ##\n"), (uintptr_t)"ldc_core_ops_init", (uintptr_t)(621), (uintptr_t)(s3));
 
 ldc_core_ops_init0xb4:
     s2 = -22;
@@ -18575,7 +18576,7 @@ ldc_core_ops_init0xe4:
     s1 = *(uint32_t *)((char *)(s0) + 272);
     v0 = (uintptr_t *)memset((void *)(int32_t *)&local_18, 0, 64);
 
-    v0 = (uintptr_t *)snprintf((const char *)(int32_t *)&local_18, 64, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC14); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }));
+    v0 = (uintptr_t *)snprintf((const char *)(int32_t *)&local_18, 64, "/etc/sensor/ldc_%s.bin", (const char *)(uintptr_t)*(uint32_t *)((char *)s1 + 0));	/* OEM ldc_core_ops_init+0x10c: a3 = lw 0(s1) (#1107) */
 
     v0 = (uintptr_t *)filp_open((const char *)(int32_t *)&local_18, 0, 0);
 
@@ -18604,8 +18605,8 @@ ldc_core_ops_init0xe4:
 
     s1 = (uintptr_t)s1 >> 10;
     s1 = ((uintptr_t)s3 << 22) + (uintptr_t)s1;
-    s3 = (uintptr_t)s3 >> 10;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)((const char *)(uintptr_t)&LC15), (uintptr_t)(0 + 2332), (uintptr_t)(569));
+    s3 = (uintptr_t)((int32_t)s3 >> 10);	/* OEM sra */
+    v0 = (uintptr_t *)printk("%s[%d]: Failed to alloc %lld KB buffer!\n", "ldc_load_parameters", 569, (long long)(((uint64_t)(uint32_t)s3 << 32) | (uint32_t)s1));	/* OEM +0x1b0: sw s1,16(sp); sw s3,20(sp) (#1107) */
 
 ldc_core_ops_init0x1cc:
 
@@ -18623,7 +18624,7 @@ ldc_core_ops_init0x1d0:
     s2 = -1;
     private_spin_unlock_irqrestore((spinlock_t *)a0, irq_flags);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC18, *(uint32_t *)((char *)(s0) + 376));
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "Can't init ispcore when its state is %d\n!", *(uint32_t *)((char *)(s0) + 376));
 
     goto ldc_core_ops_init0xbc;
 
@@ -18646,7 +18647,7 @@ ldc_core_ops_init0x230:
     if (s1 == 0) { goto ldc_core_ops_init0x2b0; }
 
 ldc_core_ops_init0x284:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC16); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)("flags is error; LDC will use default parameter!\n"); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
 
 ldc_core_ops_init0x298:
     kfree((void *)(uintptr_t)(*(uint32_t *)((char *)(s0) + 508)));
@@ -18673,7 +18674,7 @@ ldc_core_ops_init0x2d0:
     a0 = (uintptr_t)&tx_isp_platform_device;
     if (v1 == v0) { goto ldc_core_ops_init0x324; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC17); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)("crc is error; LDC will use default parameter!\n"); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
 
     *(uint32_t *)((char *)s4 + 0) = 0;
     goto ldc_core_ops_init0x298;
@@ -23010,7 +23011,7 @@ find_subdev_link_pad0x5c:
 
 find_subdev_link_pad0x84:
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC0);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, "Can't find the matched pad!\n");
 
     v0 = 0;
 

@@ -4,6 +4,32 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: T30 lifted log/format strings mapped to the vendor strings, LDC parameter file name (openimp #1107)
+
+Host-only (no T30 camera free; device proof owed in DEVICE_PROOFS_OWED.md). Vendor reference: tx-isp-t30.ko of the
+SDK build (per-site `$LC` relocations of the same-named function, tool `audit/issue1107/lc_site.py`).
+
+- 39 `&LCnn` sites in the T30 recovered driver pointed at the file-wide `LCnn` anchors of another vendor object
+  (lifter numbering), so they printed unrelated text or passed .bss anchors as strings. Each is now the string the
+  vendor function references at that offset: `tx_isp_vic_probe` (4: "Failed to allocate vic device",
+  "Failed to init isp module(%d.%d)", lockdep names "(&vsd->mlock)"/"(&vsd->snap_mlock)"),
+  `apical_isp_core_ops_g_ctrl` (18 `__might_sleep` file names "include/linux/kernel.h", the AE-strategy, err-id and
+  status messages), `apical_custom_initialization` (2), `sensor_set_mode` (2), `ldc_core_ops_init` (7),
+  `find_subdev_link_pad` (1). `csi_core_ops_init` was already fixed in 9f0b7219d.
+- `ldc_core_ops_init`: the parameter file name was built from the wrong string (`snprintf(buf, 64, "%s", LC14)` ->
+  file "%s[%d] Not enough memory for resources\n"), so `/etc/sensor/ldc_<sensor>.bin` was never opened. Now
+  `snprintf(buf, 64, "/etc/sensor/ldc_%s.bin", name)` like the vendor (+0x10c, a3 = lw 0(s1)). The alloc-failure
+  message gets its lost 64-bit KB argument (vendor sw s1/s3 to 16/20(sp), sra).
+- `apical_isp_core_ops_g_ctrl`: the isp-table kmalloc failure (+0xb60) fell through into an unrelated block; now
+  printk "Failed to allocate isp table mem" and return -1 like the vendor (+0x858: li s0,-1; b +0x150). The status
+  message gets its lost 5th argument (vendor sw v1,16(sp)).
+- Lifted `(0 + N)` .rodata offsets passed as `%s` (`__func__` of the vendor) replaced by the vendor names
+  ("apical_isp_table_g_attr", "sensor_set_mode", "ldc_core_ops_init", "ldc_load_parameters").
+- Layout: the now unreferenced anchors LC0/1/5-8/12-18/26 are kept `__attribute__((used))` so .data/.bss/.rodata
+  objects stay at their offsets. check-soc t30, `$LC`-normalised: 835 SAME + 5 intended DIFF (g_ctrl,
+  apical_custom_initialization, ldc_core_ops_init, sensor_set_mode, tx_isp_vic_probe). Raw check-soc shows more
+  DIFF only because new literals shift addends inside `.rodata.str1.4` (string merge section); no object moved.
+
 ## 2026-12-01: T41 night start without the lifted day/night event, first lost-argument batch + T41 callarg guard, IVDC REQBUFS (openimp #1113, #1114, #1108)
 
 Device (T41 Cinnado sc5336, runtime reload of the test module, installed module reloaded afterwards, no flash): StartNightMode before the stream with timps asking for night: first applied running mode 1 (night bank, CSC 0xff008080), grey picture (mean |Cb|+|Cr| 0.02), 0 oopses; with timps asking for day the night start is replaced by day at the first frame, then 10 day/night switches over POST /control (persist false, config md5 unchanged): 21 applied, 0 failed, every snapshot 200, night 0.02 / day 7.8 chroma, 0 oopses. QEMU T41 the same (the minimal #1113 fix oopsed there in tisp_gib_dn_params_refresh).
