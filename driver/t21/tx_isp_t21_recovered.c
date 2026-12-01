@@ -5411,8 +5411,8 @@ void* __vb2_queue_free(uintptr_t a0, uint32_t a1);
 void __vb2_queue_cancel(struct t21_frame_queue_view *queue);
 int32_t __enqueue_in_driver(uintptr_t a0);
 int32_t fs_activate_module(struct t21_frame_source_view *source);
-int32_t dump_isp_framesource_open(uint32_t a0, uint32_t a1);
-int32_t isp_framesource_show(uintptr_t a0);
+int dump_isp_framesource_open(struct inode *inode, struct file *file);
+int isp_framesource_show(struct seq_file *m, void *unused);
 int32_t frame_channel_open(struct inode *inode, struct file *file);
 int32_t __fill_v4l2_buffer(struct t21_frame_buffer_abi *vb,
 			   struct t21_v4l2_buffer_view *b);
@@ -10429,6 +10429,141 @@ int32_t __enqueue_in_driver(uintptr_t buffer_ptr)
 			   *(u32 *)(queue + 0x270));
 	return ret == -ENOIOCTLCMD ? 0 : ret;
 }
+
+/*
+ * /proc/jz/isp/isp-fs (openimp #1088).  Stock libt21-firmware 1.0.33:
+ * isp_framesource_fops (.data+0x860) = { llseek = seq_lseek, read = seq_read,
+ * open = dump_isp_framesource_open, release = single_release };
+ * dump_isp_framesource_open (.text+0x6784) = single_open_size(file,
+ * isp_framesource_show, PDE_DATA(inode), 2048).  The recovery left the
+ * table empty (owner only), so a read failed and e14eee81f then dropped both
+ * functions as unreachable.
+ *
+ * isp_framesource_show (.text+0x67cc): PDE data = the frame-source subdev,
+ * its private pointer at +0xd4 = struct t21_frame_source_view.  Per channel
+ * (stride 0x2c0, count at +0xe0): state 4 = running; only running channels
+ * print format, scaler, crop, the queued/done lists under the state lock, the
+ * output/lost counters (+0x2b4/+0x2b8) and buffers[0..63] (+0x10c): state
+ * +0x48, buf_state byte +0x4c, qcnt +0x50, dqcnt +0x54.  Returns the sum of
+ * the seq_printf results like the stock code.
+ */
+int isp_framesource_show(struct seq_file *m, void *unused)
+{
+	void *subdev = m->private;
+	struct t21_frame_source_view *source = NULL;
+	struct t21_frame_channel_abi *ch;
+	struct t21_frame_buffer_abi *buf;
+	struct list_head *pos;
+	unsigned long flags = 0;
+	int ret = 0;
+	u32 i;
+	int b;
+
+	BUILD_BUG_ON(offsetof(struct t21_frame_channel_abi, format) != 0x234);
+	BUILD_BUG_ON(offsetof(struct t21_frame_channel_abi, queued_count) != 0x218);
+	BUILD_BUG_ON(offsetof(struct t21_frame_channel_abi, done_count) != 0x224);
+	BUILD_BUG_ON(offsetof(struct t21_frame_channel_abi, state_lock) != 0x298);
+	BUILD_BUG_ON(offsetof(struct t21_frame_channel_abi, last_sequence) != 0x2b4);
+	BUILD_BUG_ON(offsetof(struct t21_frame_channel_abi, error_count) != 0x2b8);
+	BUILD_BUG_ON(offsetof(struct t21_frame_format_view, crop_enable) != 0x24);
+	BUILD_BUG_ON(offsetof(struct t21_frame_format_view, scaler_enable) != 0x38);
+	BUILD_BUG_ON(offsetof(struct t21_frame_buffer_abi, completed) != 0x50);
+	BUILD_BUG_ON(offsetof(struct t21_frame_buffer_abi, reserved_54) != 0x54);
+	BUILD_BUG_ON(offsetof(struct t21_frame_buffer_abi, queued) != 0x58);
+	BUILD_BUG_ON(offsetof(struct t21_frame_buffer_abi, done) != 0x60);
+
+	if (subdev && (uintptr_t)subdev < (uintptr_t)-4095)
+		source = *(struct t21_frame_source_view **)((char *)subdev + 0xd4);
+	if (!source || (uintptr_t)source >= (uintptr_t)-4095) {
+		isp_printf(2, "The parameter is invalid!\n");
+		return 0;
+	}
+
+	for (i = 0; i < source->num_channels; i++) {
+		ch = &source->channels[i].channel;
+		ret += private_seq_printf(m,
+			"############## framesource %d ###############\n", i);
+		ret += private_seq_printf(m, "chan status: %s\n",
+			ch->state == 4 ? "running" : "stop");
+		if (ch->state != 4)
+			continue;
+
+		ret += private_seq_printf(m, "output pixformat: %c%c%c%c\n",
+			(s8)(ch->format.pixelformat),
+			(s8)(ch->format.pixelformat >> 8),
+			(s8)(ch->format.pixelformat >> 16),
+			(s8)(ch->format.pixelformat >> 24));
+		ret += private_seq_printf(m, "output resolution: %d * %d\n",
+			ch->format.width, ch->format.height);
+		ret += private_seq_printf(m, "scaler : %s\n",
+			ch->format.scaler_enable ? "enable" : "disable");
+		if (ch->format.scaler_enable) {
+			ret += private_seq_printf(m, "scaler width: %d\n",
+				ch->format.scaler_width);
+			ret += private_seq_printf(m, "scaler height: %d\n",
+				ch->format.scaler_height);
+		}
+		ret += private_seq_printf(m, "crop : %s\n",
+			ch->format.crop_enable ? "enable" : "disable");
+		if (ch->format.crop_enable) {
+			ret += private_seq_printf(m, "crop top: %d\n",
+				ch->format.crop_top);
+			ret += private_seq_printf(m, "crop left: %d\n",
+				ch->format.crop_left);
+			ret += private_seq_printf(m, "crop width: %d\n",
+				ch->format.crop_width);
+			ret += private_seq_printf(m, "crop height: %d\n",
+				ch->format.crop_height);
+		}
+		ret += private_seq_printf(m, "the state of buffers:\n");
+
+		__private_spin_lock_irqsave((spinlock_t *)ch->state_lock, &flags);
+		ret += private_seq_printf(m, "queue count: %d\n",
+			ch->queued_count);
+		for (pos = ch->queued.next; pos != &ch->queued; pos = pos->next) {
+			buf = container_of(pos, struct t21_frame_buffer_abi, queued);
+			ret += private_seq_printf(m, "queue addr: 0x%08lx\n",
+				(unsigned long)buf->dma_addr);
+		}
+		ret += private_seq_printf(m, "done count: %d\n", ch->done_count);
+		for (pos = ch->done.next; pos != &ch->done; pos = pos->next) {
+			buf = container_of(pos, struct t21_frame_buffer_abi, done);
+			ret += private_seq_printf(m, "done addr: 0x%08lx\n",
+				(unsigned long)buf->dma_addr);
+		}
+		private_spin_unlock_irqrestore((spinlock_t *)ch->state_lock, flags);
+
+		ret += private_seq_printf(m, "the output buffers is: %d\n",
+			ch->last_sequence);
+		ret += private_seq_printf(m, "the losted buffers is: %d\n",
+			ch->error_count);
+		ret += private_seq_printf(m, "---------------------------\n");
+		for (b = 0; b < 64; b++) {
+			buf = ch->buffers[b];
+			if (!buf)
+				continue;
+			ret += private_seq_printf(m,
+				"buf:%d, state:%d, buf_state:%d, buf_qcnt:%d, buf_dqcnt:%d\n",
+				b, buf->state, buf->marker, buf->completed,
+				buf->reserved_54);
+		}
+	}
+	return ret;
+}
+
+int dump_isp_framesource_open(struct inode *inode, struct file *file)
+{
+	return private_single_open_size(file, isp_framesource_show,
+					PDE_DATA(inode), 2048);
+}
+
+static struct file_operations isp_framesource_fops = {
+	.owner = THIS_MODULE,
+	.llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
+	.read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
+	.open = dump_isp_framesource_open,
+	.release = (int (*)(struct inode *, struct file *))single_release,
+};
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007658 origin=model_output original=fs_activate_module */
 int32_t fs_activate_module(struct t21_frame_source_view *source)

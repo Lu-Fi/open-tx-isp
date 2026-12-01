@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: T21 /proc/jz/isp/isp-fs prints the vendor capture counters (openimp #1088)
+
+QEMU-tested (-M ingenic-t21, jxf23, image o1072 with the module swapped at runtime); device proof owed on the T21 test cam after the #1083 soak (audit/DEVICE_PROOFS_OWED.md).
+
+- #1088 (vendor-equal): `isp_framesource_fops` had only `.owner` (the recovery never filled the stock table at libt21-firmware 1.0.33 .data+0x860), so `cat /proc/jz/isp/isp-fs` failed with EIO and e14eee81f then dropped the show/open pair as unreachable. Readable C for `dump_isp_framesource_open` (.text+0x6784: `single_open_size(..., 2048)`) and `isp_framesource_show` (.text+0x67cc) with the stock table (seq_lseek, seq_read, single_release). Output format and fields equal to the vendor ko: per channel status, pixformat, resolution, scaler, crop, queue/done lists (under the channel state lock), "the output buffers is" (+0x2b4), "the losted buffers is" (+0x2b8) and buf_qcnt/buf_dqcnt per buffer. QEMU: idle 3x "stop"; streaming 2 channels running with NV12 1920x1080 crop / 640x360 scaler, qcnt-dqcnt = 1, lost 0; 100 reads (incl. 7-byte reads) while streaming, 0 oops. Old module: `read error: Input/output error`.
+
 ## 2026-12-01: T10/T20 audit fixes: day/night switch, ISR exclusion, QBUF lock, AWB out of hard IRQ, hardening (openimp #1089-#1092, #1097, #1098)
 
 QEMU-tested on -M ingenic-t10 (jxh42) and -M ingenic-t20 (jxf23), old vs new module (TX_ISP_LOAD_STATS=y), 5 module reloads with stream, 10 day/night switches with concurrent tuning POSTs, 0 oops; device proof owed on the T10/T20 test cams after the soak (audit/DEVICE_PROOFS_OWED.md). Audit: session audit t10-audit1201/FABLE_T10_AUDIT.md.
