@@ -533,6 +533,8 @@ QEMU-tested on -M ingenic-t10 (jxh42) and -M ingenic-t20 (jxf23), old vs new mod
 
 ## 2026-11-24 (night): T32 PRJ007 restart after kill -9 proven (openimp #830)
 - The #830 symptom (no frames or a reset after `kill -9` of the streamer) is gone with the #806 / #828 last-close slake. On the PRJ007 module (.136, image ko = next d0c0a4168 which contains 5d0d72e1e): 10 of 10 cycles `kill -9 timpsd`, start again, snapshot 200 within 2 s, no oops, no module reset, no runtime insmod needed.
+## 2026-12-01: T41 night-mode start default documented as beyond vendor (openimp #1113)
+- docs/BEYOND_VENDOR.md: `tisp_init` only sets `day_night[ch]=1` at a night start and the first frame applies night mode via the day/night switcher; `t41_safe_tuning_events=0` restores the stock call. Approved by the user 2026-12-01; proof .34 (mode 1, CSC 0xff008080, 10 switches / 21 applied, 0 oops). Docs only.
 
 ## 2026-11-24: T32 (PRJ007) AE histogram for GetAeStatistics (openimp #859)
 - Cause: the T32 interrupt path never ran the vendor `tisp_ae_interrupt_hist` (tx-isp-t32.ko 0x2ab70, system irq 5: buffer 0x1708c & 3, then `tisp_ae_get_hist` 0x2a9e4 into the AE block B + 0 / + 1024 by bits 1 / 2 of top 0x60). The AE block histogram stayed zero, `api_ae_long_process` put every pixel into bin 0 and GetAeStatistics showed one non-zero bin. Also the 5-bin thresholds: the vendor `tisp_ae_hist` block is .data with bytes 1044..1051 = 13 / 64 / 144 / 192 / 15 / 15 (.data + 0x37a0 + 1044); ours was zeroed, so the 5-bin histogram sat in the last bin until SetStatisConfig.
