@@ -21247,8 +21247,9 @@ static int regtrace_t23_probe_fs_safe(struct platform_device *pdev)
     *(uint32_t *)(fs + 228) = 1;
     *(uint32_t *)(fs + 52) = (uint32_t)(uintptr_t)&isp_framesource_fops;
     regtrace_t23_fs_sd = fs;
-    t23_proc_sd[1] = fs;           /* openimp #1103: /proc/jz/isp/isp-fs */
-    t23_proc_more_create();
+    /* openimp #1103: isp-fs NOT created yet: the open T23 FS keeps its channels outside fs+0xdc (the vendor channel
+     * array pointer is never set by this probe), so the vendor show read a NULL-based array and reset the T23 Jooan
+     * (device run 2026-12-02 23:17).  t23_isp_framesource_show stays for when the channel array is wired. */
     printk(KERN_INFO "t23: safe probe fs sd=%p channels=%u\n",
            fs, *(uint32_t *)(fs + 224));
     return 0;
@@ -36501,7 +36502,8 @@ static int t23_isp_framesource_show(struct seq_file *m, void *v)
     uintptr_t sd = (uintptr_t)m->private, fs;
     int i, k;
 
-    if (!sd || sd >= 0xfffff001U || !(fs = *(uintptr_t *)(sd + 0xd4)) || fs >= 0xfffff001U) {
+    if (!sd || sd >= 0xfffff001U || !(fs = *(uintptr_t *)(sd + 0xd4)) || fs >= 0xfffff001U ||
+        *(uintptr_t *)(fs + 0xdc) < 0x80000000U) {   /* no channel array (open FS layout): never walk it */
         isp_printf(2, "The parameter is invalid!\n");
         return 0;
     }
