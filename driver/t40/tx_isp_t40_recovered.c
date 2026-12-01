@@ -60368,131 +60368,148 @@ uint32_t tisp_core_switch_bin(int32_t arg1, int32_t *arg2)
     return 0;
 }
 
+/*
+ * tisp sensor parameters (tiziano_sync_sensor_attr argument; tisp_par_info[] keeps 152-byte copies of the same
+ * layout with the gains converted to linear). Names where the use is known, otherwise by OEM offset.
+ */
+struct t40_tisp_sensor_par_view {
+	uint32_t w00;				/* +0x00 */
+	uint32_t w04;				/* +0x04 */
+	uint8_t pad_08[0x14];
+	uint32_t max_again;			/* +0x1c log2 Q16 in the argument, linear Q10 in tisp_par_info */
+	uint32_t max_dgain;			/* +0x20 same */
+	uint8_t pad_24[0x08];
+	uint32_t w2c;				/* +0x2c */
+	uint8_t pad_30[0x08];
+	uint16_t min_integration_time;		/* +0x38 (#424) */
+	uint16_t h3a, h3c, h3e;			/* +0x3a..+0x3e */
+	uint8_t pad_40[0x04];
+	uint16_t h44, h46, h48, h4a, h4c, h4e, h50, h52, h54;	/* +0x44..+0x54 */
+	uint8_t pad_56[0x06];
+	uint32_t max_again_short;		/* +0x5c log2 Q16 / linear Q10 (WDR short frame) */
+	uint8_t pad_60[0x04];
+	uint32_t max_dgain_short;		/* +0x64 */
+	uint8_t pad_68[0x04];
+	uint16_t integration_time_apply_delay;	/* +0x6c */
+	uint16_t again_apply_delay;		/* +0x6e */
+	uint16_t dgain_apply_delay;		/* +0x70 */
+	uint8_t pad_72[0x0a];
+	uint32_t channel;			/* +0x7c */
+	uint8_t pad_80[0x18];
+};
+
+/* AE control words of the channel (tisp_ae_main_ctrls / tisp_ae_sec_ctrls), the ones written here */
+struct t40_ae_ctrls_sync_view {
+	uint8_t pad_00[0x18];
+	uint32_t max_dgain;			/* +0x18 */
+	uint32_t w1c;				/* +0x1c = par h48 */
+	uint8_t pad_20[0x34];
+	uint32_t w54;				/* +0x54 = par h54 */
+	uint32_t max_dgain_short;		/* +0x58 */
+	uint8_t pad_5c[0x1c];
+	uint32_t min_integration_time;		/* +0x78 */
+	uint8_t pad_7c[0x08];
+	uint32_t w84;				/* +0x84 = par h52 */
+};
+
+/* per-channel AE sensor control (sensor_ctrl_main[], 108-byte entries), fields written here */
+struct t40_sensor_ctrl_view {
+	uint8_t pad_00[0x28];
+	uint32_t max_again_log2;		/* +0x28 */
+	uint32_t max_dgain_log2;		/* +0x2c */
+	uint32_t min_integration_time;		/* +0x30 */
+	uint32_t w34;				/* +0x34 = par h48 */
+	uint8_t pad_38[0x0a];
+	uint8_t b42, b43, b44;			/* +0x42..+0x44 = par h4a/h4c/h4e */
+	uint8_t pad_45[0x13];
+	uint32_t w58;				/* +0x58 = par h52 */
+	uint32_t w5c;				/* +0x5c = par h54 */
+	uint32_t max_again_short_log2;		/* +0x60 */
+	uint32_t max_dgain_short_log2;		/* +0x64 */
+	uint8_t integration_time_apply_delay;	/* +0x68 */
+	uint8_t again_apply_delay;		/* +0x69 */
+	uint8_t dgain_apply_delay;		/* +0x6a */
+	uint8_t pad_6b;
+};
+
+/* OEM tiziano_sync_sensor_attr: copy the sensor parameters into tisp_par_info[ch], the channel's AE control
+ * words and sensor_ctrl_main[ch], then re-trigger the AE sensor setup. */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020054 origin=fragment_seed original=tiziano_sync_sensor_attr */
 int32_t tiziano_sync_sensor_attr(uintptr_t a0)
 {
-    uint32_t *a1 = 0;
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s4 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    const struct t40_tisp_sensor_par_view *attr = (const struct t40_tisp_sensor_par_view *)a0;
+    uint32_t channel = attr->channel;
+    struct t40_ae_ctrls_sync_view *ae;
+    struct t40_tisp_sensor_par_view *par;
+    struct t40_sensor_ctrl_view *ctrl;
+    uint32_t dgain_short, max_dgain, h48, h52, min_it, h54, h4a;
+    uint16_t it_delay, again_delay, dgain_delay;
 
-    s4 = *(uint32_t *)((char *)a0 + 124);
+    if (channel == 0)
+        ae = (struct t40_ae_ctrls_sync_view *)&tisp_ae_main_ctrls;
+    else
+        ae = (struct t40_ae_ctrls_sync_view *)&tisp_ae_sec_ctrls;
+    par = (struct t40_tisp_sensor_par_view *)(((uintptr_t)channel * (uintptr_t)152) + &tisp_par_info);
+    par->w00 = attr->w00;
+    par->w04 = attr->w04;
+    par->max_again = tisp_math_exp2(attr->max_again, 16, 10);
+    par->max_dgain = tisp_math_exp2(attr->max_dgain, 16, 10);
+    par->w2c = attr->w2c;
+    par->min_integration_time = attr->min_integration_time;
+    par->h52 = attr->h52;
+    par->h54 = attr->h54;
+    par->h3a = attr->h3a;
+    par->h3c = attr->h3c;
+    par->h3e = attr->h3e;
+    par->h44 = attr->h44;
+    par->h46 = attr->h46;
+    par->h48 = attr->h48;
+    par->h4a = attr->h4a;
+    par->h4c = attr->h4c;
+    par->h4e = attr->h4e;
+    par->h50 = attr->h50;
+    par->h52 = attr->h52;
+    par->h54 = attr->h54;
+    par->max_again_short = tisp_math_exp2(attr->max_again_short, 16, 10);
+    dgain_short = tisp_math_exp2(attr->max_dgain_short, 16, 10);
+    par->max_dgain_short = dgain_short;
 
-    s1 = a0;
-    if (s4 != 0) { goto tiziano_sync_sensor_attr0x20c; }
-
-    s2 = (uintptr_t *)&tisp_ae_main_ctrls;
-
-tiziano_sync_sensor_attr0x30:
-    s0 = 152;
-    s0 = ((uintptr_t)s4 * (uintptr_t)s0) + &tisp_par_info;
-    *(uint32_t *)((char *)s0 + 0) = (*(uint32_t *)((char *)(s1) + 0));
-    *(uint32_t *)((char *)s0 + 4) = (*(uint32_t *)((char *)(s1) + 4));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(*(uint32_t *)((char *)(s1) + 28), 16, 10);
-
-    *(uint32_t *)((char *)s0 + 28) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(*(uint32_t *)((char *)(s1) + 32), 16, 10);
-
-    *(uint32_t *)((char *)s0 + 32) = v0;
-    v0 = *(uint32_t *)((char *)s1 + 44);
-    a2 = 10;
-    a1 = 16;
-    *(uint32_t *)((char *)s0 + 44) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 56);
-    *(uint16_t *)((char *)s0 + 56) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 82);
-    *(uint16_t *)((char *)s0 + 82) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 84);
-    *(uint16_t *)((char *)s0 + 84) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 58);
-    *(uint16_t *)((char *)s0 + 58) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 60);
-    *(uint16_t *)((char *)s0 + 60) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 62);
-    *(uint16_t *)((char *)s0 + 62) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 68);
-    *(uint16_t *)((char *)s0 + 68) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 70);
-    *(uint16_t *)((char *)s0 + 70) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 72);
-    *(uint16_t *)((char *)s0 + 72) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 74);
-    *(uint16_t *)((char *)s0 + 74) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 76);
-    *(uint16_t *)((char *)s0 + 76) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 78);
-    *(uint16_t *)((char *)s0 + 78) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 80);
-
-    *(uint16_t *)((char *)s0 + 80) = v0;
-    *(uint16_t *)((char *)s0 + 82) = (*(uint16_t *)((char *)(s1) + 82));
-    *(uint16_t *)((char *)s0 + 84) = (*(uint16_t *)((char *)(s1) + 84));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(*(uint32_t *)((char *)(s1) + 92), 16, 10);
-
-    *(uint32_t *)((char *)s0 + 92) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(*(uint32_t *)((char *)(s1) + 100), 16, 10);
-
-    *(uint32_t *)((char *)s0 + 100) = v0;
-    a2 = *(uint16_t *)((char *)s1 + 108);
-    v1 = *(uint32_t *)((char *)s0 + 32);
-    t1 = *(uint16_t *)((char *)s0 + 72);
-    *(uint16_t *)((char *)s0 + 108) = a2;
-    a1 = *(uint16_t *)((char *)s1 + 110);
-    a3 = *(uint16_t *)((char *)s0 + 84);
-    t2 = *(uint16_t *)((char *)s0 + 56);
-    *(uint16_t *)((char *)s0 + 110) = a1;
-    a0 = *(uint16_t *)((char *)s1 + 112);
-    *(uint32_t *)((char *)s2 + 88) = v0;
-    v0 = 108;
-    t3 = (uintptr_t)s4 * (uintptr_t)v0;
-    t0 = *(uint16_t *)((char *)s0 + 82);
-    *(uint32_t *)((char *)s2 + 24) = v1;
-    v1 = (int32_t *)&sensor_ctrl_main;
-    *(uint16_t *)((char *)s0 + 112) = a0;
-    *(uint32_t *)((char *)s2 + 28) = t1;
-    *(uint32_t *)((char *)s2 + 84) = a3;
-    *(uint32_t *)((char *)s2 + 120) = t2;
-    *(uint32_t *)((char *)s2 + 132) = t0;
-    v0 = (uintptr_t)t3 + (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)s1 + 28);
-    *(uint32_t *)((char *)v0 + 40) = v1;
-    v1 = *(uint32_t *)((char *)s1 + 32);
-    *(uint32_t *)((char *)v0 + 48) = t2;
-    *(uint32_t *)((char *)v0 + 52) = t1;
-    *(uint32_t *)((char *)v0 + 44) = v1;
-    v1 = *(uint16_t *)((char *)s0 + 74);
-
-    *(uint32_t *)((char *)v0 + 88) = t0;
-    *(uint32_t *)((char *)v0 + 92) = a3;
-    *(uint8_t *)((char *)v0 + 66) = v1;
-    *(uint8_t *)((char *)v0 + 67) = (*(uint16_t *)((char *)(s0) + 76));
-    *(uint8_t *)((char *)v0 + 68) = (*(uint16_t *)((char *)(s0) + 78));
-    *(uint32_t *)((char *)v0 + 96) = (*(uint32_t *)((char *)(s1) + 92));
-    *(uint8_t *)((char *)v0 + 106) = a0;
-    *(uint8_t *)((char *)v0 + 104) = a2;
-    *(uint32_t *)((char *)v0 + 100) = (*(uint32_t *)((char *)(s1) + 100));
-    *(uint8_t *)((char *)v0 + 105) = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ae_sensor_trig)((uintptr_t)s4 & 255, (uintptr_t)a1, (uintptr_t)a2, (uintptr_t)a3);
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tiziano_sync_sensor_attr0x20c:
-    s2 = (uintptr_t *)&tisp_ae_sec_ctrls;
-
-    s2 = (uintptr_t *)&tisp_ae_sec_ctrls;
-    goto tiziano_sync_sensor_attr0x30;
-
+    /* OEM store order kept (all through possibly aliasing pointers) */
+    it_delay = attr->integration_time_apply_delay;
+    max_dgain = par->max_dgain;
+    h48 = par->h48;
+    par->integration_time_apply_delay = it_delay;
+    again_delay = attr->again_apply_delay;
+    h54 = par->h54;
+    min_it = par->min_integration_time;
+    par->again_apply_delay = again_delay;
+    dgain_delay = attr->dgain_apply_delay;
+    ae->max_dgain_short = dgain_short;
+    h52 = par->h52;
+    ae->max_dgain = max_dgain;
+    par->dgain_apply_delay = dgain_delay;
+    ae->w1c = h48;
+    ae->w54 = h54;
+    ae->min_integration_time = min_it;
+    ae->w84 = h52;
+    ctrl = (struct t40_sensor_ctrl_view *)((uintptr_t)(channel * (uintptr_t)108) + (uintptr_t)&sensor_ctrl_main);
+    ctrl->max_again_log2 = attr->max_again;
+    max_dgain = attr->max_dgain;
+    ctrl->min_integration_time = min_it;
+    ctrl->w34 = h48;
+    ctrl->max_dgain_log2 = max_dgain;
+    h4a = par->h4a;
+    ctrl->w58 = h52;
+    ctrl->w5c = h54;
+    ctrl->b42 = h4a;
+    ctrl->b43 = par->h4c;
+    ctrl->b44 = par->h4e;
+    ctrl->max_again_short_log2 = attr->max_again_short;
+    ctrl->dgain_apply_delay = dgain_delay;
+    ctrl->integration_time_apply_delay = it_delay;
+    ctrl->max_dgain_short_log2 = attr->max_dgain_short;
+    ctrl->again_apply_delay = again_delay;
+    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ae_sensor_trig)((uintptr_t)channel & 255, (uintptr_t)again_delay, (uintptr_t)it_delay, (uintptr_t)h54);
     return 0;
 }
 
