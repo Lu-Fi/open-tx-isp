@@ -30,3 +30,16 @@ kernel, not the library.
 | 0x08000091 | WaitFrameDone | u32 timeout, pad, u64 cnt, u32 irqtype, pad (24 B), get | waits for the next ch0 frame done (`isp_frame_done_wait`) and returns the frame counter; as stock the timeout is in jiffies (10 ms at HZ=100); beyond stock a timeout returns -ETIMEDOUT and a signal -ERESTARTSYS (stock returns 0 for both), the counter is filled in every case; capped at 60 s; runs without the tuning mutex. Frames are only counted while channel 0 runs: a streamer that stops its main channel when no client is connected (the application) makes every wait time out. |
 
 Not routed yet (-EOPNOTSUPP): WdrOutputMode (0x08000054). Not implemented (-EPERM): GetAeBv (0x080000b3) and GetAEFlickerFlag (0x0800003a): both report vendor-AE internal state (BV from the stock AE zone math, the stock flicker detector) that the default open AE does not maintain.
+
+## Running mode and night start (openimp #1113)
+
+- `SetISPRunningMode` (0x08000071) stages the mode (tuning+24) and a pending switch (core+468 = 1); the next frame
+  applies it through the open day/night switch: CSC fill, TOP module bypass of the selected bank (`t41_dn_top`) and
+  the bank copy + module refresh work item (`t41_dn_bank`, steps listed in the parameter description).
+- `IMP_ISP_StartNightMode` (ISP-device ioctl 0xc004542e, before the sensor stream) stores the night-start word 10.
+  `ispcore_core_ops_init` then hands the night running mode to `tisp_init` (config+124 = 1). Stock runs
+  `tisp_day_or_night_event(ch, 0, 1, 0)` there. With the event-18 callback quarantined (`t41_safe_tuning_events`,
+  default 1) its lifted module refreshers are used nowhere else, so `tisp_init` only sets `day_night[ch] = 1`, and
+  `isp_core_tunning_open` turns the night-start word into tuning+24 = 1 plus a pending switch: the first frame
+  applies the night mode through the same open switch as a runtime `SetISPRunningMode(NIGHT)`. With
+  `t41_safe_tuning_events=0` the stock call is kept.

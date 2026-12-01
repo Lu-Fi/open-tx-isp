@@ -1,0 +1,1129 @@
+# check_ioctl_ptr_scale.py --call-args baseline for driver/t41/tx_isp_t41_recovered.c (openimp #1114).
+# Remaining findings after the 2026-12-01 lost-argument batch: dead lifted tails (compiled out after a readable
+# return), the vendor AE / WDR-fusion bodies that are off by default (t41_safe_ae_controller, t41_wdr_fusion_unsafe),
+# calls through t41_unresolved_jalr, and the typed-pointer (scaled) class.  Triage per site: tests/t41_callarg_triage.txt.
+# Only NEW findings fail make check; a fixed site leaves a stale entry (regenerate with --write-baseline).
+argc ISPAWBInterpolation1 fix_point_mult2_32 1/3
+argc ISPAWBInterpolation1 fix_point_mult2_32 1/3
+argc ISPAWBInterpolation2 fix_point_mult2_32 1/3
+argc ISPAWBInterpolation2 fix_point_mult2_32 1/3
+argc Tisp_lce_soft lce_16bit_data_converge 4/7
+argc Tisp_lce_soft lce_16bit_data_converge 4/7
+argc Tisp_lce_soft lce_hist_filter_and_judge 2/4
+argc Tisp_lce_soft lce_light_lock_adjust_hist 3/4
+argc Tisp_lce_soft lce_self_light_correct 4/5
+argc Tisp_lce_soft lce_self_light_correct 4/5
+argc Tisp_lce_soft lce_wdr_light_lock 4/6
+argc Tiziano_Awb_Ct_Cal ISPAWBInterpolation1 1/7
+argc Tiziano_Awb_Ct_Cal ISPAWBInterpolation1 3/7
+argc Tiziano_Awb_Ct_Cal ISPAWBInterpolation1 4/7
+argc Tiziano_adr_fpga func_adr_map_curve1 1/3
+argc Tiziano_adr_fpga func_interp1_short 1/6
+argc Tiziano_adr_fpga func_interp1_short 4/6
+argc Tiziano_adr_fpga func_interp1_short 4/6
+argc Tiziano_adr_fpga func_interp1_short 4/6
+argc Tiziano_adr_fpga func_interp1_short 4/6
+argc Tiziano_adr_fpga func_local_info 3/5
+argc Tiziano_adr_fpga func_map_y_filter_sp 1/3
+argc Tiziano_adr_fpga ispint_adr_16 2/4
+argc Tiziano_adr_fpga subsection_up 4/9
+argc Tiziano_defog_soft tisp_defog_img_filter25 1/3
+argc Tiziano_defog_soft tisp_defog_img_filter25 1/3
+argc Tiziano_defog_soft tisp_defog_img_filter25 2/3
+argc Tiziano_defog_soft tisp_defog_img_filter9 1/3
+argc Tiziano_wdr_fusion_fpga tisp_tmo_timeratio_curve_adjust 4/8
+argc Tiziano_wdr_fusion_fpga tisp_wdr_get_lum_s 4/5
+argc Tiziano_wdr_fusion_fpga tisp_wdr_get_lum_s 4/5
+argc Tiziano_wdr_fusion_fpga tisp_wdr_get_lum_s 4/5
+argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 1/5
+argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 1/5
+argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 1/5
+argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 1/5
+argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 1/5
+argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 4/5
+argc aisp_core_tunning_unlocked_ioctl isp_core_tunning_default_ioctl_isra_80 1/2
+argc api_ae_get_exprinfo_attr tisp_log2_fixed_to_fixed 1/3
+argc fix_point_mult3 fix_point_mult2 1/6
+argc fix_point_mult3_64 fix_point_mult2_64 1/6
+argc frame_channel_release __frame_channel_vb2_streamoff 2/3
+argc frame_channel_unlocked_ioctl __vb2_queue_free 1/2
+argc frame_channel_unlocked_ioctl t41_unresolved_jalr 1/3
+argc func_adr_reg_write_sometimes system_reg_write 1/2
+argc isp_core_tunning_default_ioctl_isra_80 tx_isp_core_ops_g_ctrl 1/4
+argc isp_core_tunning_default_ioctl_isra_80 tx_isp_core_ops_s_ctrl 1/3
+argc isp_core_tunning_unlocked_ioctl_body isp_core_tunning_default_ioctl_isra_80 1/2
+argc isp_frame_done_wait private_atomic_set 1/2
+argc isp_frame_done_wait private_atomic_set 1/2
+argc isp_vic_cmd_set vic_mdma_enable 3/7
+argc ispcore_activate_module ispcore_clks_ops 1/2
+argc ispcore_activate_module t41_unresolved_jalr 1/3
+argc ispcore_frame_channel1_debug_qbuf t41_unresolved_jalr 1/3
+argc ispcore_s_wdr_en isp_mbus_to_bayer_isra_1 1/3
+argc ispcore_sensor_ops_release_all_sensor t41_unresolved_jalr 1/3
+argc ispcore_slake_module t41_unresolved_jalr 1/3
+argc ispint_adr_64 fix_point_div 1/6
+argc ispint_adr_64 fix_point_div 1/6
+argc ivdc_core_ops_ioctl t41_unresolved_jalr 1/3
+argc sensor_alloc_analog_gain t41_unresolved_jalr 1/3
+argc sensor_alloc_analog_gain_short t41_unresolved_jalr 1/3
+argc sensor_alloc_digital_gain t41_unresolved_jalr 1/3
+argc sensor_alloc_integration_time t41_unresolved_jalr 1/3
+argc sensor_alloc_integration_time_short t41_unresolved_jalr 1/3
+argc subsection_up fix_point_div_32 1/3
+argc subsection_up subsection_map 4/10
+argc subsection_up subsection_map 4/10
+argc subsection_up subsection_map 4/10
+argc subsection_up subsection_map 4/10
+argc subsection_up subsection_map 4/10
+argc subsection_up subsection_map 4/10
+argc table_intp fix_point_intp 1/5
+argc tisp_ae_algo_handle fix_point_mult2_32 2/3
+argc tisp_ae_algo_handle fix_point_mult2_32 2/3
+argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
+argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
+argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
+argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
+argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
+argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
+argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
+argc tisp_ae_algo_handle t41_unresolved_jalr 2/3
+argc tisp_ae_algo_handle tisp_blc_ae_write_dgain 2/5
+argc tisp_ae_algo_handle tisp_blc_ae_write_dgain 4/5
+argc tisp_ae_algo_handle tisp_gib_ae_write_dgain 2/5
+argc tisp_ae_algorithm tisp_ae_weight_mean 3/6
+argc tisp_ae_api_get_scene_luma fix_point_div_32 2/3
+argc tisp_ae_api_set_scene_par tisp_event_push 1/2
+argc tisp_ae_calc_convergence_speed fix_point_mult3_32 3/4
+argc tisp_ae_ev_alloc_calc fix_point_div_32 1/3
+argc tisp_ae_ev_alloc_calc fix_point_div_32 1/3
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_mult2_32 1/3
+argc tisp_ae_ev_alloc_calc fix_point_mult2_32 1/3
+argc tisp_ae_ev_alloc_calc fix_point_mult2_32 1/3
+argc tisp_ae_ev_alloc_calc fix_point_mult2_32 1/3
+argc tisp_ae_ev_alloc_calc fix_point_mult2_32 2/3
+argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
+argc tisp_ae_ev_alloc_calc fix_point_mult3_64 1/8
+argc tisp_ae_ev_list_alloc_calc fix_point_div_32 1/3
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_ev_list_alloc_calc fix_point_mult2_32 1/3
+argc tisp_ae_ev_list_alloc_calc fix_point_mult2_32 1/3
+argc tisp_ae_ev_list_alloc_calc fix_point_mult2_32 1/3
+argc tisp_ae_ev_list_alloc_calc fix_point_mult2_32 2/3
+argc tisp_ae_ev_list_alloc_calc fix_point_mult2_32 2/3
+argc tisp_ae_ev_list_alloc_calc fix_point_mult2_32 2/3
+argc tisp_ae_ev_list_alloc_calc tisp_ae_max_exp_calc_fps 1/2
+argc tisp_ae_face_get tisp_ae_api_get_faceae 1/2
+argc tisp_ae_face_set tisp_ae_sepc_area 1/2
+argc tisp_ae_get_bv fix_point_mult3 1/8
+argc tisp_ae_lib_bilinear_intp tisp_ae_lib_div_64 2/4
+argc tisp_ae_long_ev_alloc fix_point_mult3_64 1/8
+argc tisp_ae_sepc_area tisp_ae_roi_point 1/5
+argc tisp_ae_short_ev_alloc fix_point_div_32 1/3
+argc tisp_ae_short_ev_alloc_calc fix_point_div_32 1/3
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 1/6
+argc tisp_ae_short_ev_alloc_calc fix_point_div_64 3/6
+argc tisp_ae_short_ev_alloc_calc fix_point_mult2_32 1/3
+argc tisp_ae_short_ev_alloc_calc fix_point_mult2_32 1/3
+argc tisp_ae_short_ev_alloc_calc fix_point_mult2_32 1/3
+argc tisp_ae_short_ev_alloc_calc fix_point_mult2_32 2/3
+argc tisp_ae_short_ev_alloc_calc fix_point_mult2_32 2/3
+argc tisp_ae_short_ev_alloc_calc fix_point_mult2_32 2/3
+argc tisp_ae_short_expt fix_point_div_64 1/6
+argc tisp_ae_short_expt tisp_ae_lib_bilinear_intp 4/8
+argc tisp_ae_short_expt tisp_ae_short_ev_alloc_calc 1/7
+argc tisp_ae_tune fix_point_div_64 1/6
+argc tisp_ae_tune fix_point_div_64 1/6
+argc tisp_ae_tune fix_point_mult2_32 1/3
+argc tisp_ae_tune fix_point_mult2_64 1/6
+argc tisp_ae_tune fix_point_mult2_64 1/6
+argc tisp_ae_tune fix_point_mult2_64 1/6
+argc tisp_ae_tune fix_point_mult2_64 1/6
+argc tisp_ae_tune fix_point_mult3_64 1/8
+argc tisp_ae_tune fix_point_mult3_64 1/8
+argc tisp_ae_tune fix_point_mult3_64 1/8
+argc tisp_ae_tune fix_point_mult3_64 3/8
+argc tisp_ae_tune fix_point_mult3_64 4/8
+argc tisp_ae_tune tisp_ae_calc_convergence_speed 3/6
+argc tisp_ae_tune tisp_ae_calc_convergence_speed 4/6
+argc tisp_ae_tune tisp_ae_ev_list_alloc_calc 1/8
+argc tisp_ae_tune tisp_ae_long_target 4/5
+argc tisp_ae_tune tisp_ae_long_target 4/5
+argc tisp_ae_weight_mean fix_point_mult2_32 1/3
+argc tisp_af_alogrithm fix_point_mult2_32 1/3
+argc tisp_af_set_hardware_param system_reg_write 1/2
+argc tisp_af_set_hardware_param system_reg_write 1/2
+argc tisp_af_set_hardware_param system_reg_write_af 1/4
+argc tisp_awb_ct_detect ISPAWBInterpolation1 1/7
+argc tisp_awb_ct_detect ISPAWBInterpolation1 1/7
+argc tisp_awb_ct_detect ISPAWBInterpolation1 1/7
+argc tisp_awb_ct_detect ISPAWBInterpolation1 2/7
+argc tisp_awb_ct_detect ISPAWBInterpolation1 4/7
+argc tisp_awb_ct_detect ISPAWBInterpolation1 4/7
+argc tisp_awb_ct_detect ISPAWBInterpolation1 4/7
+argc tisp_awb_ct_detect ISPAWBInterpolation1 4/7
+argc tisp_awb_ct_detect ISPAWBInterpolation2 4/7
+argc tisp_awb_ct_detect ISPAWBInterpolation2 4/7
+argc tisp_awb_ct_detect Tiziano_Awb_Ct_Detect_GrayWorld 4/5
+argc tisp_awb_ct_detect fix_point_div_32 2/3
+argc tisp_awb_ct_detect fix_point_mult2_32 2/3
+argc tisp_awb_ct_detect fix_point_mult3_32 1/4
+argc tisp_awb_ct_detect func_zone_ct_weight 1/5
+argc tisp_awb_ct_detect func_zone_ct_weight 4/5
+argc tisp_awb_ct_detect func_zone_ct_weight 4/5
+argc tisp_awb_ct_detect t41_unresolved_jalr 1/3
+argc tisp_awb_long_alogrithm fix_point_div 1/6
+argc tisp_awb_long_alogrithm fix_point_div 1/6
+argc tisp_awb_long_alogrithm fix_point_div 1/6
+argc tisp_awb_long_alogrithm fix_point_div 4/6
+argc tisp_awb_long_alogrithm fix_point_mult2_32 2/3
+argc tisp_awb_long_alogrithm fix_point_mult2_32 2/3
+argc tisp_awb_long_alogrithm tisp_awb_sat_weight 4/7
+argc tisp_awb_process tisp_awb_long_par_update 1/2
+argc tisp_awb_spec_calculate system_reg_write 1/2
+argc tisp_awb_spec_calculate system_reg_write 1/2
+argc tisp_awb_spec_calculate system_reg_write 1/2
+argc tisp_awb_spec_calculate system_reg_write 1/2
+argc tisp_awb_spec_calculate system_reg_write 1/2
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 1/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 1/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 3/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 3/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_BCS_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_H_adjust tisp_bcsh_itp 3/5
+argc tisp_bcsh_H_adjust tisp_bcsh_itp 4/5
+argc tisp_bcsh_api_set_ccm tisp_bcsh_interp_by_ct 1/4
+argc tisp_bcsh_api_set_ccm tisp_bcsh_interp_by_ev 1/5
+argc tisp_bcsh_dn_params_refresh tisp_bcsh_interp_by_ct 1/4
+argc tisp_bcsh_dn_params_refresh tisp_bcsh_interp_by_ev 1/5
+argc tisp_bcsh_init tisp_bcsh_interp_by_ct 1/4
+argc tisp_bcsh_init tisp_bcsh_interp_by_ev 1/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_interp_by_ev tisp_bcsh_itp 4/5
+argc tisp_bcsh_param_array_set tisp_bcsh_interp_by_ct 1/4
+argc tisp_bcsh_param_array_set tisp_bcsh_interp_by_ev 1/5
+argc tisp_bcsh_refresh_by_csc tisp_bcsh_interp_by_ct 1/4
+argc tisp_bcsh_refresh_by_csc tisp_bcsh_interp_by_ev 1/5
+argc tisp_bcsh_refresh_by_csc tisp_csc_api_get 1/2
+argc tisp_bcsh_wdr_en tisp_bcsh_interp_by_ct 1/4
+argc tisp_bcsh_wdr_en tisp_bcsh_interp_by_ev 1/5
+argc tisp_blc_ae_write_dgain tisp_max 2/4
+argc tisp_blc_again_update tisp_blc_ag_interp 1/2
+argc tisp_blc_api_set tisp_blc_ag_interp 1/2
+argc tisp_ccm_api_set tisp_ccm_interp_by_ev 1/5
+argc tisp_ccm_ct_update tisp_ccm_interp_by_ct 1/3
+argc tisp_ccm_dn_params_refresh tisp_ccm_interp_by_ct 1/3
+argc tisp_ccm_dn_params_refresh tisp_ccm_interp_by_ev 1/5
+argc tisp_ccm_ev_update tisp_ccm_interp_by_ev 1/5
+argc tisp_ccm_init tisp_ccm_interp_by_ev 1/5
+argc tisp_ccm_param_array_set tisp_ccm_interp_by_ev 1/5
+argc tisp_ccm_refresh_by_csc tisp_csc_api_get 1/2
+argc tisp_ccm_wdr_en tisp_ccm_interp_by_ct 1/3
+argc tisp_ccm_wdr_en tisp_ccm_interp_by_ev 1/5
+argc tisp_cdns_all_reg_refresh tisp_cdns_intp 1/2
+argc tisp_cdns_dn_params_refresh tisp_cdns_all_reg_refresh 1/2
+argc tisp_clm_dn_params_refresh tisp_csc_api_get 1/2
+argc tisp_clm_refresh_by_csc tisp_csc_api_get 1/2
+argc tisp_clm_write_csc_para system_reg_write 1/2
+argc tisp_clm_write_csc_para system_reg_write 1/2
+argc tisp_clm_write_lut system_reg_write 1/2
+argc tisp_code_tuning_ioctl tisp_blc_param_array_get 1/3
+argc tisp_code_tuning_ioctl tisp_blc_param_array_set 1/2
+argc tisp_comn_param_array_set system_reg_write 1/2
+argc tisp_core_switch_bin tiziano_load_parameters 1/3
+argc tisp_defog_dn_params_refresh defog_count_weight35abc 3/10
+argc tisp_defog_dn_params_refresh tisp_defog_interp_trans_k 4/8
+argc tisp_defog_init defog_count_weight35abc 2/10
+argc tisp_defog_init private_kmalloc 1/2
+argc tisp_defog_init system_reg_write 1/2
+argc tisp_defog_init tisp_defog_interp_trans_k 4/8
+argc tisp_defog_param_array_set defog_count_weight35abc 4/10
+argc tisp_defog_param_array_set tisp_defog_interp_trans_k 4/8
+argc tisp_defog_update_trans_k tisp_defog_interp_trans_k 2/8
+argc tisp_defog_write_reg_para2 system_reg_write 1/2
+argc tisp_dmsc_dn_params_refresh tisp_dmsc_all_reg_refresh 1/2
+argc tisp_event_exit tisp_event_push 1/2
+argc tisp_g_Gamma tisp_gamma_get_attr 1/3
+argc tisp_g_ae_exprinfo_attr api_ae_get_exprinfo_attr 1/2
+argc tisp_g_ae_scence_attr tisp_ae_api_get_scene_par 1/2
+argc tisp_g_ae_statis_attr api_ae_get_hist_bin 1/2
+argc tisp_g_ae_statis_attr api_ae_get_y_zone 1/2
+argc tisp_g_ae_weight_attr api_ae_get_weight 1/2
+argc tisp_g_af_metric_attr tisp_af_api_get_metric 1/4
+argc tisp_g_awb_attr tisp_awb_get_attr 1/2
+argc tisp_g_awb_ct_trend_offset tisp_awb_api_get_ct_trend_offset 1/2
+argc tisp_g_awb_global_statis_attr tisp_awb_get_global_statis 1/2
+argc tisp_g_awb_statis_attr tisp_awb_get_zone 1/2
+argc tisp_g_awb_weight_attr tisp_awb_get_weight 1/2
+argc tisp_g_ccm_attr tisp_ccm_api_get 1/2
+argc tisp_g_mdns_ai_par tisp_mdns_api_ai_par_push 1/2
+argc tisp_gamma_init tisp_gamma_interp_by_ev 1/5
+argc tisp_gamma_param_array_set tisp_gamma_interp_by_ev 1/5
+argc tisp_gamma_set_attr tisp_gamma_interp_by_ev 1/5
+argc tisp_get_antiflicker_step api_ae_get_antiflicker_step 1/3
+argc tisp_gib_a_gain_update tisp_gib_interp_by_again 1/3
+argc tisp_gib_ae_write_dgain system_reg_write 1/2
+argc tisp_gib_ae_write_dgain tisp_max 2/4
+argc tisp_gib_api_set_blc tisp_gib_interp_by_again 1/3
+argc tisp_hldc_set_attr tisp_hldc_calc_para 4/7
+argc tisp_hldc_set_attr tisp_hldc_calc_para 4/7
+argc tisp_lce_clr_ram system_reg_write 1/2
+argc tisp_lce_clr_ram system_reg_write 1/2
+argc tisp_lce_get_data system_reg_write 1/2
+argc tisp_lce_get_show_data lce_compress_data 1/3
+argc tisp_lce_get_show_data t41_unresolved_jalr 2/3
+argc tisp_lce_get_show_data t41_unresolved_jalr 2/3
+argc tisp_lce_get_show_data t41_unresolved_jalr 2/3
+argc tisp_lce_get_show_data t41_unresolved_jalr 2/3
+argc tisp_lce_get_show_data t41_unresolved_jalr 2/3
+argc tisp_lce_init tisp_lce_pm_get_regsize 1/2
+argc tisp_lce_interrupt_static system_reg_write 1/2
+argc tisp_lce_interrupt_static tisp_lce_get_data 1/2
+argc tisp_lsc_gain_update tisp_lsc_gain_interp 1/3
+argc tisp_lsc_mirror_flip tisp_lsc_lut_valid_judge 4/6
+argc tisp_mdns_refresh tisp_mdns_par_refresh 1/3
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_mdns_reg_cfg system_reg_write 1/2
+argc tisp_msca_addr_fifo_write system_reg_write 1/2
+argc tisp_msca_chx_cfg_load system_reg_write 1/2
+argc tisp_msca_chx_cfg_load tisp_msca_curve_calc 1/4
+argc tisp_msca_chx_cfg_load tisp_msca_para_calc 1/3
+argc tisp_msca_crop_api tisp_msca_curve_calc 1/4
+argc tisp_msca_curve_calc tisp_sin 1/3
+argc tisp_msca_curve_calc tisp_sin 1/3
+argc tisp_msca_curve_calc tisp_sin 1/3
+argc tisp_msca_curve_calc tisp_sin 2/3
+argc tisp_msca_init private_kmalloc 1/2
+argc tisp_msca_init_chx_cfg system_reg_write 1/2
+argc tisp_msca_params_update tisp_msca_curve_calc 2/4
+argc tisp_msca_params_update tisp_msca_curve_calc 2/4
+argc tisp_msca_params_update tisp_msca_curve_calc 2/4
+argc tisp_msca_params_update tisp_msca_para_calc 1/3
+argc tisp_msca_params_update tisp_msca_para_calc 2/3
+argc tisp_msca_params_update tisp_msca_para_calc 2/3
+argc tisp_msca_ram_write system_reg_write 1/2
+argc tisp_msca_scaling_algorithm system_reg_write 1/2
+argc tisp_msca_set_line system_reg_write 1/2
+argc tisp_msca_set_line system_reg_write 1/2
+argc tisp_msca_set_mask system_reg_write 1/2
+argc tisp_reg_map_set system_reg_write 1/2
+argc tisp_reg_map_set system_reg_write 1/2
+argc tisp_reg_map_set tisp_bypass_update 1/2
+argc tisp_resume_all t41_unresolved_jalr 2/3
+argc tisp_resume_all t41_unresolved_jalr 2/3
+argc tisp_s_Gamma tisp_gamma_set_attr 1/3
+argc tisp_s_ae_exprinfo_attr api_ae_set_exprinfo_attr 1/2
+argc tisp_s_ae_scence_attr tisp_ae_api_set_scene_par 1/2
+argc tisp_s_ae_weight_attr api_ae_set_weight 1/2
+argc tisp_s_autozoom_control tisp_msca_crop_api 1/2
+argc tisp_s_awb_attr tisp_awb_set_mode 1/2
+argc tisp_s_awb_ct_trend_offset tisp_awb_api_set_ct_trend_offset 1/2
+argc tisp_s_awb_weight_attr tisp_awb_set_weight 1/2
+argc tisp_s_ccm_attr tisp_bcsh_api_set_ccm 1/2
+argc tisp_s_ccm_attr tisp_ccm_api_set 1/2
+argc tisp_s_ccm_attr tisp_ccm_api_set 1/2
+argc tisp_s_ccm_attr tisp_ccm_api_set 1/2
+argc tisp_s_defog_ratio tisp_defog_interp_trans_k 4/8
+argc tisp_s_statis_config_attr tisp_af_api_set_attr 1/2
+argc tisp_s_tmo_faceae tisp_tmo_faceae_refresh 1/7
+argc tisp_s_wdr_en system_reg_write 1/2
+argc tisp_s_wdr_en system_reg_write 1/2
+argc tisp_s_wdr_en tisp_params_copy 1/5
+argc tisp_sdns_refresh tisp_sdns_par_refresh 1/3
+argc tisp_set_ae_long_ag tisp_set_sensor_analog_gain 1/4
+argc tisp_set_ae_short_ag tisp_set_sensor_short_analog_gain 1/4
+argc tisp_set_brightness tisp_bcsh_api_set_brightness 1/2
+argc tisp_set_contrast tisp_bcsh_api_set_contrast 1/2
+argc tisp_set_hue tisp_bcsh_api_set_hue 1/2
+argc tisp_set_saturation tisp_bcsh_api_set_saturation 1/2
+argc tisp_set_scaler_level_control_set system_reg_write 1/2
+argc tisp_set_scaler_level_control_set system_reg_write 1/2
+argc tisp_set_sensor_analog_gain t41_unresolved_jalr 2/3
+argc tisp_set_sensor_analog_gain t41_unresolved_jalr 2/3
+argc tisp_set_sensor_short_analog_gain t41_unresolved_jalr 2/3
+argc tisp_set_sensor_short_analog_gain t41_unresolved_jalr 2/3
+argc tisp_stream_on system_reg_write 1/2
+argc tisp_stream_on tisp_ct_update 3/4
+argc tisp_stream_on tisp_long_ev_update 3/4
+argc tisp_stream_on tisp_long_tgain_update 3/4
+argc tisp_stream_on tisp_short_ev_update 3/4
+argc tisp_stream_on tisp_short_tgain_update 3/4
+argc tisp_suspend_all t41_unresolved_jalr 2/3
+argc tisp_suspend_all t41_unresolved_jalr 2/3
+argc tisp_switch_bin tisp_core_switch_bin 1/2
+argc tisp_tmo_fpga tisp_tmo_interplate 1/5
+argc tisp_tmo_fpga tisp_tmo_interplate 1/5
+argc tisp_tmo_fpga tisp_tmo_interplate 1/5
+argc tisp_tmo_fpga tisp_tmo_interplate 1/5
+argc tisp_tmo_fpga tisp_tmo_interplate 1/5
+argc tisp_tmo_ram_reg_refresh system_reg_write 1/2
+argc tisp_tmo_ram_reg_refresh system_reg_write 1/2
+argc tisp_tmo_ram_reg_refresh system_reg_write 1/2
+argc tisp_top_write_bypass system_reg_write 1/2
+argc tisp_top_write_bypass tisp_bypass_update 1/2
+argc tisp_tstp_mark2_func system_reg_write 1/2
+argc tisp_vic_ctrl_ioctl vic_mdma_enable 3/7
+argc tisp_vic_ctrl_ioctl vic_mdma_enable 4/7
+argc tisp_vic_mmap private_remap_pfn_range 4/5
+argc tisp_vic_mmap private_remap_pfn_range 4/5
+argc tisp_vic_mmap private_remap_pfn_range 4/5
+argc tisp_wdr_quicksort tisp_wdr_quicksort 1/3
+argc tisp_wdr_softout_reg_refresh system_reg_write 1/2
+argc tisp_wdr_softout_reg_refresh system_reg_write 1/2
+argc tisp_wdr_softout_reg_refresh system_reg_write 1/2
+argc tisp_wdr_softout_reg_refresh system_reg_write 1/2
+argc tisp_ydns_dn_params_refresh tisp_ydns_all_reg_refresh 1/2
+argc tisp_ydns_refresh tisp_ydns_par_refresh 1/2
+argc tisp_ysp_intp_reg_refresh tisp_ysp_intp 1/2
+argc tisp_ysp_noref_reg_cfg system_reg_write 1/2
+argc tisp_ysp_ref_reg_cfg system_reg_write 1/2
+argc tisp_ysp_refresh tisp_ysp_par_refresh 1/3
+argc tiziano_adr_5x5_init tiziano_adr_5x5_out 3/5
+argc tiziano_adr_5x5_init tiziano_adr_5x5_out 3/5
+argc tiziano_adr_5x5_init tiziano_adr_5x5_out 3/5
+argc tiziano_adr_5x5_init tiziano_adr_5x5_out 3/5
+argc tiziano_adr_5x5_init tiziano_adr_5x5_out 4/5
+argc tiziano_adr_5x5_init tiziano_adr_5x5_out 4/5
+argc tiziano_adr_5x5_init tiziano_adr_5x5_out 4/5
+argc tiziano_adr_5x5_init tiziano_adr_5x5_out 4/5
+argc tiziano_adr_algorithm func_interp1_short 4/6
+argc tiziano_adr_ev_func ispint_adr_64 1/5
+argc tiziano_adr_ev_func ispint_adr_64 1/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tiziano_adr_ev_func ispint_adr_64 4/5
+argc tx_isp_ae_expoinfo_g_attr_isra_55 tisp_g_ae_exprinfo_attr 1/2
+argc tx_isp_ae_g_at_list_isra_70 tisp_g_at_list 1/2
+argc tx_isp_ae_g_ev_list_isra_69 tisp_g_ev_list 1/2
+argc tx_isp_ae_g_explist_isra_63 tisp_g_ae_explist 1/2
+argc tx_isp_ai_g_ratio_table_isra_75 tisp_g_bin_ai_ratio_table 1/2
+argc tx_isp_awb_attr_g_attr_isra_51 tisp_g_awb_attr 1/2
+argc tx_isp_awb_weight_g_attr_isra_50 tisp_g_awb_weight_attr 1/2
+argc tx_isp_core_ops_g_ctrl t41_unresolved_jalr 1/3
+argc tx_isp_core_ops_g_ctrl tisp_ae_face_get 1/2
+argc tx_isp_core_ops_g_ctrl tisp_ae_get_fps 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_ae_bv 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_ae_flicker_flag 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_ae_scence_attr 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_af_metric_attr 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_antiflick 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_autozoom_control 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_awb_ct_trend_offset 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_ccm_attr 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_coefft_wb 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_csccr_mode 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_draw_block_attr 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_face_ae_luma 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_face_ae_weiget 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_module_control 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_mscaler_mask_block_attr 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_osd_attr 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_osd_block_attr 1/2
+argc tx_isp_core_ops_g_ctrl tisp_g_statis_config_attr 1/2
+argc tx_isp_csi_slake_subdev csi_video_s_stream 1/2
+argc tx_isp_csi_slake_subdev private_spin_unlock_irqrestore 1/2
+argc tx_isp_gamma_g_attr_isra_42 tisp_g_Gamma 1/2
+argc tx_isp_gamma_s_attr_isra_9 tisp_s_Gamma 1/2
+argc tx_isp_module_ratio_g_attr_isra_60 tisp_g_module_ratio_attr 1/2
+argc tx_isp_module_ratio_s_attr_isra_10 tisp_s_module_ratio_attr 1/2
+argc tx_isp_notify t41_unresolved_jalr 1/3
+argc tx_isp_tmo_g_curve_isra_72 tisp_g_tmo_curve 1/2
+argc tx_isp_tmo_s_curve_isra_34 tisp_s_tmo_curve 1/2
+argc tx_isp_unlocked_ioctl system_reg_write 1/2
+argc tx_isp_unlocked_ioctl system_reg_write 1/2
+argc tx_isp_unlocked_ioctl t41_unresolved_jalr 1/3
+argc tx_isp_unlocked_ioctl t41_unresolved_jalr 1/3
+argc tx_isp_unlocked_ioctl t41_unresolved_jalr 1/3
+argc tx_isp_unlocked_ioctl t41_unresolved_jalr 1/3
+argc tx_isp_unlocked_ioctl t41_unresolved_jalr 1/3
+argc tx_isp_unlocked_ioctl t41_unresolved_jalr 1/3
+argc tx_isp_unlocked_ioctl t41_unresolved_jalr 1/3
+argc tx_isp_unlocked_ioctl t41_unresolved_jalr 2/3
+argc tx_isp_unlocked_ioctl tisp_ae_algo_handle 1/2
+argc tx_isp_unlocked_ioctl tisp_get_frame_drop 1/3
+argc tx_isp_unlocked_ioctl tisp_set_frame_drop 1/3
+argc tx_isp_video_s_stream t41_unresolved_jalr 1/3
+argc tx_isp_video_s_stream t41_unresolved_jalr 1/3
+argc tx_isp_vin_reset t41_unresolved_jalr 1/3
+argc tx_isp_vin_resume_module t41_unresolved_jalr 1/3
+argc tx_isp_vin_resume_module t41_unresolved_jalr 1/3
+argc tx_isp_vin_suspend_module t41_unresolved_jalr 1/3
+argc video_input_cmd_set private_simple_strtoull 1/3
+argc video_input_cmd_set private_simple_strtoull 1/3
+argc video_input_cmd_set t41_unresolved_jalr 1/3
+argc video_input_cmd_set t41_unresolved_jalr 2/3
+scaled Tiziano_adr_fpga func_interp1_short s0 + 872
+scaled frame_channel_unlocked_ioctl __private_spin_lock_irqsave s0 + 560
+scaled frame_channel_unlocked_ioctl __private_spin_lock_irqsave s0 + 736
+scaled frame_channel_unlocked_ioctl private_mutex_lock s0 + 48
+scaled frame_channel_unlocked_ioctl private_wait_event_interruptible s0 + 568
+scaled frame_channel_unlocked_ioctl private_wait_for_completion_interruptible s0 + 760
+scaled func_adr_reg_write_sometimes system_reg_write s1 + 24
+scaled func_adr_reg_write_sometimes system_reg_write s1 + 28
+scaled isp_info_show_isra_6 private_seq_printf s4 + 2476
+scaled isp_info_show_isra_6 private_seq_printf s4 + 2484
+scaled isp_info_show_isra_6 private_seq_printf s4 + 2556
+scaled isp_save_cmd_set isp_printf s0 - 1
+scaled isp_save_cmd_set private_vfs_write s6 + 56
+scaled isp_vic_cmd_set tisp_mdns_addr_alloc s0 + 424
+scaled isp_vic_cmd_set tisp_mdns_addr_alloc s0 + 428
+scaled tisp_ae_api_get_scene_par tisp_ae_api_get_scene_luma t5 + 36
+scaled tisp_awb_set_gain system_reg_write s2 + 12
+scaled tisp_awb_set_gain system_reg_write s2 + 16
+scaled tisp_awb_set_gain system_reg_write s2 + 4100
+scaled tisp_awb_set_gain system_reg_write s2 + 4104
+scaled tisp_awb_set_gain system_reg_write s2 + 4108
+scaled tisp_awb_set_gain system_reg_write s2 + 4112
+scaled tisp_awb_set_gain system_reg_write s2 + 8
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 100
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 111
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 12
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 122
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 133
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 144
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 155
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 166
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 177
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 188
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 199
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 210
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 221
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 23
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 232
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 243
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 254
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 265
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 276
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 287
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 298
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 309
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 320
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 331
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 34
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 342
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 45
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 56
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 67
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 78
+scaled tisp_cdns_intp tisp_simple_intp_int8 s4 + 89
+scaled tisp_clm_write_lut system_reg_write s1 + 224
+scaled tisp_clm_write_lut system_reg_write s1 + 256
+scaled tisp_clm_write_lut system_reg_write s1 + 288
+scaled tisp_clm_write_lut system_reg_write s1 + 8192
+scaled tisp_clm_write_lut system_reg_write s2 + 228
+scaled tisp_clm_write_lut system_reg_write s2 + 292
+scaled tisp_day_or_night_event system_reg_write s2 + 16
+scaled tisp_day_or_night_event system_reg_write s2 + 2284
+scaled tisp_defog_dn_params_refresh tisp_defog_interp_trans_k s0 + 644
+scaled tisp_defog_dn_params_refresh tisp_defog_interp_trans_k s0 + 680
+scaled tisp_defog_dn_params_refresh tisp_defog_interp_trans_k s0 + 689
+scaled tisp_defog_param_array_set defog_count_weight35abc s0 + 4
+scaled tisp_defog_param_array_set tisp_defog_interp_trans_k s0 + 644
+scaled tisp_defog_param_array_set tisp_defog_interp_trans_k s0 + 680
+scaled tisp_defog_param_array_set tisp_defog_interp_trans_k s0 + 689
+scaled tisp_defog_update_trans_k tisp_defog_interp_trans_k s0 + 644
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1018
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1040
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1062
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1084
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1106
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1128
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1150
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 1172
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 118
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 140
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 162
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 184
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 206
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 228
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 250
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 272
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 294
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 30
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 316
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 338
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 360
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 382
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 412
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 434
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 456
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 478
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 500
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 52
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 522
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 544
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 566
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 74
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 798
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 8
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 820
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 842
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 864
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 886
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 908
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 930
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 952
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 96
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 974
+scaled tisp_dpc_gain_interp tisp_simple_intp_int16 s2 + 996
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1216
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1266
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1277
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1288
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1299
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1310
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1321
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1332
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1343
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1354
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1365
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1376
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1387
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1398
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1409
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1420
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 1431
+scaled tisp_dpc_gain_interp tisp_simple_intp_int8 s2 + 741
+scaled tisp_gamma_write_lut_rgb system_reg_write s2 + 128
+scaled tisp_gamma_write_lut_rgb system_reg_write s2 + 96
+scaled tisp_lce_get_show_data lce_compress_data s0 + 16460
+scaled tisp_lce_get_show_data lce_compress_data s0 + 16588
+scaled tisp_lce_get_show_data lce_compress_data s0 + 16844
+scaled tisp_lce_get_show_data lce_compress_data s0 + 16972
+scaled tisp_lce_get_show_data lce_compress_data_part_1 s0 + 17548
+scaled tisp_lce_get_show_data lce_compress_data_part_1 s0 + 4
+scaled tisp_lce_tgain_interp_strength tisp_simple_intp_int8 s4 + 100
+scaled tisp_lce_tgain_interp_strength tisp_simple_intp_int8 s4 + 111
+scaled tisp_lce_tgain_interp_strength tisp_simple_intp_int8 s4 + 122
+scaled tisp_lce_tgain_interp_strength tisp_simple_intp_int8 s4 + 133
+scaled tisp_lce_tgain_interp_strength tisp_simple_intp_int8 s4 + 221
+scaled tisp_lce_tgain_interp_strength tisp_simple_intp_int8 s4 + 232
+scaled tisp_lce_tgain_interp_strength tisp_simple_intp_int8 s4 + 243
+scaled tisp_lce_tgain_interp_strength tisp_simple_intp_int8 s4 + 254
+scaled tisp_lce_tgain_interp_strength tisp_simple_intp_int8 s4 + 265
+scaled tisp_lce_write_all_reg system_reg_write s4 + 480
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 18560
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 18560
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 18560
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 18560
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 23168
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 23168
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 23168
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 23168
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 27776
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 27776
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 27776
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 27776
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 32384
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 32384
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 32384
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 32384
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 36992
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 36992
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 41600
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 41600
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 41600
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 41600
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 46208
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 46208
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 46208
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 46208
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 50816
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 50816
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 50816
+scaled tisp_lsc_mirror_flip t41_unresolved_jalr s0 + 50816
+scaled tisp_mdns_api_ai_par_push system_reg_read s0 + 256
+scaled tisp_mdns_api_ai_par_push system_reg_read s0 + 264
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 10
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1001
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1012
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1023
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1034
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1045
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1056
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1067
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1078
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1089
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 109
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1100
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1111
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1122
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1133
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1144
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1155
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1166
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1177
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1188
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1199
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 120
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1210
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1221
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1232
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1243
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1254
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1265
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1276
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1287
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1298
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1309
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 131
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1320
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1331
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1342
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1353
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1364
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1375
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1386
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1397
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1408
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1419
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 142
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1430
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1441
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1452
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1463
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1474
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1485
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1496
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1507
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1518
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1529
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 153
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1540
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 1551
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 164
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 175
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 186
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 197
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 208
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 21
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 219
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 230
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 241
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 252
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 263
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 274
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 285
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 296
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 307
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 318
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 32
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 341
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 352
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 363
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 374
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 385
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 396
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 407
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 418
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 429
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 43
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 440
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 451
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 462
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 473
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 484
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 495
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 506
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 517
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 528
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 539
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 54
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 550
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 561
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 572
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 583
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 594
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 605
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 616
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 627
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 649
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 65
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 660
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 671
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 682
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 693
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 704
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 715
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 726
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 737
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 748
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 759
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 76
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 770
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 781
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 792
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 803
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 814
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 825
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 836
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 847
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 858
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 869
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 87
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 880
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 891
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 902
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 913
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 924
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 935
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 946
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 957
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 968
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 979
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 98
+scaled tisp_mdns_intp tisp_simple_intp_int8 s4 + 990
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 256
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 340
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 344
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 348
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 352
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 356
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 360
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 364
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 404
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 436
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 464
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 468
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 484
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 488
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 492
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 500
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 504
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 516
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 520
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 524
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 576
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 584
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 600
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 604
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 608
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 620
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 624
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 628
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 676
+scaled tisp_mdns_reg_cfg system_reg_write s0 + 688
+scaled tisp_msca_chx_cfg_load system_reg_read s2 + 8
+scaled tisp_msca_init system_reg_write s2 + 128
+scaled tisp_msca_init_chx_cfg system_reg_write s1 + 1820
+scaled tisp_msca_init_chx_cfg system_reg_write s1 + 1824
+scaled tisp_msca_init_chx_cfg system_reg_write s1 + 1828
+scaled tisp_msca_init_chx_cfg system_reg_write s1 + 1832
+scaled tisp_msca_init_chx_cfg system_reg_write s1 + 1836
+scaled tisp_msca_init_chx_cfg system_reg_write s1 + 1840
+scaled tisp_msca_set_mask system_reg_write s2 + 4
+scaled tisp_msca_set_mask system_reg_write s2 - 4
+scaled tisp_msca_set_osd system_reg_write s6 + 12
+scaled tisp_msca_set_osd system_reg_write s6 + 4
+scaled tisp_msca_set_osd system_reg_write s6 + 8
+scaled tisp_raw_init tisp_raw_rdma_fd_interrupt s1 + 69
+scaled tisp_raw_init tisp_raw_wdma_fd_interrupt s1 + 68
+scaled tisp_raw_set_row_control private_wait_for_completion_interruptible v0 + 16
+scaled tisp_raw_set_row_control system_reg_write s4 + 424
+scaled tisp_reg_map_set system_reg_write s1 + 16
+scaled tisp_reg_map_set system_reg_write s1 + 2284
+scaled tisp_s_awb_attr tisp_awb_set_ct s0 + 16
+scaled tisp_s_awb_attr tisp_awb_set_start s0 + 68
+scaled tisp_s_defog_ratio tisp_defog_interp_trans_k s6 + 644
+scaled tisp_s_defog_ratio tisp_defog_interp_trans_k s6 + 680
+scaled tisp_s_defog_ratio tisp_defog_interp_trans_k s6 + 689
+scaled tisp_s_statis_config_attr tisp_awb_set_statis_localtion s0 + 28
+scaled tisp_sdns_intp tisp_simple_intp_int16 s4 + 88
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 11
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 121
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 132
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 143
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 154
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 165
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 176
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 187
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 198
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 209
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 22
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 220
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 231
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 242
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 253
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 264
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 275
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 286
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 297
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 308
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 319
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 330
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 341
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 352
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 363
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 374
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 385
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 396
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 407
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 418
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 429
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 440
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 451
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 462
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 473
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 484
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 495
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 506
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 517
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 528
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 539
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 550
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 561
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 572
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 583
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 594
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 605
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 616
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 627
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 638
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 649
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 660
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 671
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 682
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 693
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 704
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 715
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 726
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 737
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 748
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 759
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 770
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 781
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 800
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 811
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 822
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 833
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 844
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 855
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 866
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 877
+scaled tisp_sdns_intp tisp_simple_intp_int8 s4 + 888
+scaled tisp_sdns_noref_reg_cfg system_reg_write s1 + 140
+scaled tisp_sdns_noref_reg_cfg system_reg_write s1 + 144
+scaled tisp_sdns_noref_reg_cfg system_reg_write s1 + 380
+scaled tisp_sdns_noref_reg_cfg system_reg_write s1 + 384
+scaled tisp_sdns_noref_reg_cfg system_reg_write s1 + 404
+scaled tisp_sdns_noref_reg_cfg system_reg_write s1 + 408
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 148
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 16
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 320
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 324
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 328
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 332
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 336
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 340
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 344
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 348
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 388
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 392
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 396
+scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 400
+scaled tisp_top_write_bypass system_reg_write s1 + 2284
+scaled tisp_tstp_mark1_func system_reg_write s2 + 100
+scaled tisp_tstp_mark1_func system_reg_write s2 + 104
+scaled tisp_tstp_mark1_func system_reg_write s2 + 108
+scaled tisp_tstp_mark1_func system_reg_write s2 + 112
+scaled tisp_tstp_mark1_func system_reg_write s2 + 116
+scaled tisp_tstp_mark1_func system_reg_write s2 + 120
+scaled tisp_tstp_mark1_func system_reg_write s2 + 124
+scaled tisp_tstp_mark1_func system_reg_write s2 + 128
+scaled tisp_tstp_mark1_func system_reg_write s2 + 132
+scaled tisp_tstp_mark1_func system_reg_write s2 + 136
+scaled tisp_tstp_mark1_func system_reg_write s2 + 140
+scaled tisp_tstp_mark1_func system_reg_write s2 + 80
+scaled tisp_tstp_mark1_func system_reg_write s2 + 84
+scaled tisp_tstp_mark1_func system_reg_write s2 + 88
+scaled tisp_tstp_mark1_func system_reg_write s2 + 92
+scaled tisp_tstp_mark1_func system_reg_write s2 + 96
+scaled tisp_tstp_mark2_func system_reg_write s1 + 160
+scaled tisp_tstp_mark2_func system_reg_write s1 + 164
+scaled tisp_tstp_mark2_func system_reg_write s1 + 48
+scaled tisp_vic_ctrl_ioctl private_wait_for_completion_timeout s0 + 432
+scaled tisp_vic_ctrl_ioctl private_wait_for_completion_timeout s0 + 432
+scaled tisp_wdr_softout_reg_refresh system_reg_write s2 + 1048
+scaled tisp_wdr_softout_reg_refresh system_reg_write s2 + 784
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 102
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 113
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 124
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 135
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 14
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 146
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 157
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 168
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 179
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 190
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 201
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 212
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 223
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 234
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 25
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 36
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 47
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 58
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 69
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 80
+scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 91
+scaled tisp_ydns_reg_cfg system_reg_write s1 + 36
+scaled tisp_ydns_reg_cfg system_reg_write s1 + 40
+scaled tisp_ydns_reg_cfg system_reg_write s1 + 68
+scaled tisp_ysp_noref_reg_cfg system_reg_write s2 + 12420
+scaled tisp_ysp_noref_reg_cfg system_reg_write s2 + 12424
+scaled tisp_ysp_noref_reg_cfg system_reg_write s2 + 12436
+scaled tiziano_adr_algorithm func_interp1_short s0 + 1894
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1002
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1002
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1024
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1024
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1046
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1046
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1068
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1090
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1112
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1134
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1156
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1178
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1200
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1222
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1244
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1266
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1288
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1310
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1332
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1464
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1486
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1508
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1530
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1552
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1574
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1596
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1618
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1640
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1662
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1684
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1706
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1728
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1750
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1772
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 1794
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 800
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 800
+scaled tiziano_adr_ev_func ispint_adr_64 s0 + 800
+scaled tx_isp_unlocked_ioctl find_subdev_link_pad s1 + 8

@@ -1,0 +1,514 @@
+# T41 lost-argument (ARITY) triage, openimp #1114 (tools/t40_uninit_scan.py, 2026-12-01 after the first batch).
+# category | caller | callee | arguments given/prototype.  Live = reachable by relocation (reach.py).
+# totals: dead 408, dispatch 2, harmless 2, indirect 15, vendor-ae 70, wdr 14
+dead: compiled out (lifted tail after a readable return) | aisp_core_tunning_unlocked_ioctl | isp_core_tunning_default_ioctl_isra_80 | 1/2
+dead: compiled out (lifted tail after a readable return) | frame_channel_unlocked_ioctl | __vb2_queue_free | 1/2
+dead: compiled out (lifted tail after a readable return) | frame_channel_unlocked_ioctl | t41_unresolved_jalr | 1/3
+dead: compiled out (lifted tail after a readable return) | isp_frame_done_wait | private_atomic_set | 1/2
+dead: compiled out (lifted tail after a readable return) | isp_frame_done_wait | private_atomic_set | 1/2
+dead: compiled out (lifted tail after a readable return) | isp_frame_done_wait | private_wait_event_interruptible_timeout | 1/3
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
+dead: compiled out (lifted tail after a readable return) | tisp_blc_ae_write_dgain | tisp_max | 2/4
+dead: compiled out (lifted tail after a readable return) | tisp_set_sensor_analog_gain | t41_unresolved_jalr | 2/3
+dead: compiled out (lifted tail after a readable return) | tisp_set_sensor_analog_gain | t41_unresolved_jalr | 2/3
+dead: compiled out (lifted tail after a readable return) | tisp_set_sensor_short_analog_gain | t41_unresolved_jalr | 2/3
+dead: compiled out (lifted tail after a readable return) | tisp_set_sensor_short_analog_gain | t41_unresolved_jalr | 2/3
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | system_reg_write | 1/2
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | system_reg_write | 1/2
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | t41_unresolved_jalr | 1/3
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | t41_unresolved_jalr | 1/3
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | t41_unresolved_jalr | 1/3
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | t41_unresolved_jalr | 1/3
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | t41_unresolved_jalr | 1/3
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | t41_unresolved_jalr | 1/3
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | t41_unresolved_jalr | 1/3
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | t41_unresolved_jalr | 2/3
+dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | tisp_ae_algo_handle | 1/2
+dead: not reachable from a module root | ISPAWBInterpolation1 | fix_point_mult2_32 | 1/3
+dead: not reachable from a module root | ISPAWBInterpolation1 | fix_point_mult2_32 | 1/3
+dead: not reachable from a module root | ISPAWBInterpolation2 | fix_point_mult2_32 | 1/3
+dead: not reachable from a module root | ISPAWBInterpolation2 | fix_point_mult2_32 | 1/3
+dead: not reachable from a module root | Tiziano_Awb_Ct_Cal | ISPAWBInterpolation1 | 1/7
+dead: not reachable from a module root | Tiziano_Awb_Ct_Cal | ISPAWBInterpolation1 | 3/7
+dead: not reachable from a module root | Tiziano_Awb_Ct_Cal | ISPAWBInterpolation1 | 4/7
+dead: not reachable from a module root | Tiziano_adr_fpga | func_adr_map_curve1 | 1/3
+dead: not reachable from a module root | Tiziano_adr_fpga | func_interp1_short | 1/6
+dead: not reachable from a module root | Tiziano_adr_fpga | func_interp1_short | 4/6
+dead: not reachable from a module root | Tiziano_adr_fpga | func_interp1_short | 4/6
+dead: not reachable from a module root | Tiziano_adr_fpga | func_interp1_short | 4/6
+dead: not reachable from a module root | Tiziano_adr_fpga | func_interp1_short | 4/6
+dead: not reachable from a module root | Tiziano_adr_fpga | func_local_info | 3/5
+dead: not reachable from a module root | Tiziano_adr_fpga | func_map_y_filter_sp | 1/3
+dead: not reachable from a module root | Tiziano_adr_fpga | ispint_adr_16 | 2/4
+dead: not reachable from a module root | Tiziano_adr_fpga | subsection_up | 4/9
+dead: not reachable from a module root | Tiziano_defog_soft | tisp_defog_img_filter25 | 1/3
+dead: not reachable from a module root | Tiziano_defog_soft | tisp_defog_img_filter25 | 1/3
+dead: not reachable from a module root | Tiziano_defog_soft | tisp_defog_img_filter25 | 2/3
+dead: not reachable from a module root | Tiziano_defog_soft | tisp_defog_img_filter9 | 1/3
+dead: not reachable from a module root | api_ae_get_exprinfo_attr | tisp_log2_fixed_to_fixed | 1/3
+dead: not reachable from a module root | fix_point_mult3 | fix_point_mult2 | 1/6
+dead: not reachable from a module root | fix_point_mult3_64 | fix_point_mult2_64 | 1/6
+dead: not reachable from a module root | frame_chan_event_legacy | private_spin_unlock_irqrestore | 1/2
+dead: not reachable from a module root | isp_core_tunning_default_ioctl_isra_80 | tx_isp_core_ops_g_ctrl | 1/4
+dead: not reachable from a module root | isp_core_tunning_default_ioctl_isra_80 | tx_isp_core_ops_s_ctrl | 1/3
+dead: not reachable from a module root | isp_core_tunning_unlocked_ioctl_body | isp_core_tunning_default_ioctl_isra_80 | 1/2
+dead: not reachable from a module root | isp_save_cmd_set | private_copy_from_user | 1/3
+dead: not reachable from a module root | isp_vic_cmd_set | vic_mdma_enable | 3/7
+dead: not reachable from a module root | ispint_adr_64 | fix_point_div | 1/6
+dead: not reachable from a module root | ispint_adr_64 | fix_point_div | 1/6
+dead: not reachable from a module root | subsection_up | fix_point_div_32 | 1/3
+dead: not reachable from a module root | subsection_up | subsection_map | 4/10
+dead: not reachable from a module root | subsection_up | subsection_map | 4/10
+dead: not reachable from a module root | subsection_up | subsection_map | 4/10
+dead: not reachable from a module root | subsection_up | subsection_map | 4/10
+dead: not reachable from a module root | subsection_up | subsection_map | 4/10
+dead: not reachable from a module root | subsection_up | subsection_map | 4/10
+dead: not reachable from a module root | table_intp | fix_point_intp | 1/5
+dead: not reachable from a module root | tisp_ae_algo_handle | fix_point_mult2_32 | 2/3
+dead: not reachable from a module root | tisp_ae_algo_handle | fix_point_mult2_32 | 2/3
+dead: not reachable from a module root | tisp_ae_algo_handle | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_ae_algo_handle | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_ae_algo_handle | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_ae_algo_handle | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_ae_algo_handle | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_ae_algo_handle | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_ae_algo_handle | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_ae_algo_handle | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_ae_algo_handle | tisp_blc_ae_write_dgain | 2/5
+dead: not reachable from a module root | tisp_ae_algo_handle | tisp_blc_ae_write_dgain | 4/5
+dead: not reachable from a module root | tisp_ae_algo_handle | tisp_gib_ae_write_dgain | 2/5
+dead: not reachable from a module root | tisp_ae_api_get_scene_luma | fix_point_div_32 | 2/3
+dead: not reachable from a module root | tisp_ae_api_set_scene_par | tisp_event_push | 1/2
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_32 | 1/3
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_32 | 1/3
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_div_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult2_32 | 1/3
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult2_32 | 1/3
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult2_32 | 1/3
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult2_32 | 1/3
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult2_32 | 2/3
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult2_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult2_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult2_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult2_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult2_64 | 1/6
+dead: not reachable from a module root | tisp_ae_ev_alloc_calc | fix_point_mult3_64 | 1/8
+dead: not reachable from a module root | tisp_ae_face_get | tisp_ae_api_get_faceae | 1/2
+dead: not reachable from a module root | tisp_ae_face_set | tisp_ae_sepc_area | 1/2
+dead: not reachable from a module root | tisp_ae_get_bv | fix_point_mult3 | 1/8
+dead: not reachable from a module root | tisp_ae_sepc_area | tisp_ae_roi_point | 1/5
+dead: not reachable from a module root | tisp_af_alogrithm | fix_point_mult2_32 | 1/3
+dead: not reachable from a module root | tisp_awb_ct_detect | ISPAWBInterpolation1 | 1/7
+dead: not reachable from a module root | tisp_awb_ct_detect | ISPAWBInterpolation1 | 1/7
+dead: not reachable from a module root | tisp_awb_ct_detect | ISPAWBInterpolation1 | 1/7
+dead: not reachable from a module root | tisp_awb_ct_detect | ISPAWBInterpolation1 | 2/7
+dead: not reachable from a module root | tisp_awb_ct_detect | ISPAWBInterpolation1 | 4/7
+dead: not reachable from a module root | tisp_awb_ct_detect | ISPAWBInterpolation1 | 4/7
+dead: not reachable from a module root | tisp_awb_ct_detect | ISPAWBInterpolation1 | 4/7
+dead: not reachable from a module root | tisp_awb_ct_detect | ISPAWBInterpolation1 | 4/7
+dead: not reachable from a module root | tisp_awb_ct_detect | ISPAWBInterpolation2 | 4/7
+dead: not reachable from a module root | tisp_awb_ct_detect | ISPAWBInterpolation2 | 4/7
+dead: not reachable from a module root | tisp_awb_ct_detect | Tiziano_Awb_Ct_Detect_GrayWorld | 4/5
+dead: not reachable from a module root | tisp_awb_ct_detect | fix_point_div_32 | 2/3
+dead: not reachable from a module root | tisp_awb_ct_detect | fix_point_mult2_32 | 2/3
+dead: not reachable from a module root | tisp_awb_ct_detect | fix_point_mult3_32 | 1/4
+dead: not reachable from a module root | tisp_awb_ct_detect | func_zone_ct_weight | 1/5
+dead: not reachable from a module root | tisp_awb_ct_detect | func_zone_ct_weight | 4/5
+dead: not reachable from a module root | tisp_awb_ct_detect | func_zone_ct_weight | 4/5
+dead: not reachable from a module root | tisp_awb_ct_detect | t41_unresolved_jalr | 1/3
+dead: not reachable from a module root | tisp_awb_long_alogrithm | fix_point_div | 1/6
+dead: not reachable from a module root | tisp_awb_long_alogrithm | fix_point_div | 1/6
+dead: not reachable from a module root | tisp_awb_long_alogrithm | fix_point_div | 1/6
+dead: not reachable from a module root | tisp_awb_long_alogrithm | fix_point_div | 4/6
+dead: not reachable from a module root | tisp_awb_long_alogrithm | fix_point_mult2_32 | 2/3
+dead: not reachable from a module root | tisp_awb_long_alogrithm | fix_point_mult2_32 | 2/3
+dead: not reachable from a module root | tisp_awb_long_alogrithm | tisp_awb_sat_weight | 4/7
+dead: not reachable from a module root | tisp_awb_process | tisp_awb_long_par_update | 1/2
+dead: not reachable from a module root | tisp_awb_spec_calculate | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_awb_spec_calculate | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_awb_spec_calculate | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_awb_spec_calculate | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_awb_spec_calculate | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 1/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 1/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 3/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 3/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_BCS_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_H_adjust | tisp_bcsh_itp | 3/5
+dead: not reachable from a module root | tisp_bcsh_H_adjust | tisp_bcsh_itp | 4/5
+dead: not reachable from a module root | tisp_bcsh_api_set_ccm | tisp_bcsh_interp_by_ct | 1/4
+dead: not reachable from a module root | tisp_bcsh_api_set_ccm | tisp_bcsh_interp_by_ev | 1/5
+dead: not reachable from a module root | tisp_bcsh_param_array_set | tisp_bcsh_interp_by_ct | 1/4
+dead: not reachable from a module root | tisp_bcsh_param_array_set | tisp_bcsh_interp_by_ev | 1/5
+dead: not reachable from a module root | tisp_bcsh_refresh_by_csc | tisp_bcsh_interp_by_ct | 1/4
+dead: not reachable from a module root | tisp_bcsh_refresh_by_csc | tisp_bcsh_interp_by_ev | 1/5
+dead: not reachable from a module root | tisp_bcsh_refresh_by_csc | tisp_csc_api_get | 1/2
+dead: not reachable from a module root | tisp_bcsh_wdr_en | tisp_bcsh_interp_by_ct | 1/4
+dead: not reachable from a module root | tisp_bcsh_wdr_en | tisp_bcsh_interp_by_ev | 1/5
+dead: not reachable from a module root | tisp_blc_api_set | tisp_blc_ag_interp | 1/2
+dead: not reachable from a module root | tisp_ccm_api_set | tisp_ccm_interp_by_ev | 1/5
+dead: not reachable from a module root | tisp_ccm_param_array_set | tisp_ccm_interp_by_ev | 1/5
+dead: not reachable from a module root | tisp_cdns_all_reg_refresh | tisp_cdns_intp | 1/2
+dead: not reachable from a module root | tisp_clm_refresh_by_csc | tisp_csc_api_get | 1/2
+dead: not reachable from a module root | tisp_clm_write_csc_para | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_clm_write_csc_para | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_clm_write_csc_para | tisp_round_int64 | 1/3
+dead: not reachable from a module root | tisp_clm_write_lut | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_code_tuning_ioctl | tisp_blc_param_array_get | 1/3
+dead: not reachable from a module root | tisp_code_tuning_ioctl | tisp_blc_param_array_set | 1/2
+dead: not reachable from a module root | tisp_core_switch_bin | tiziano_load_parameters | 1/2
+dead: not reachable from a module root | tisp_defog_param_array_set | defog_count_weight35abc | 4/10
+dead: not reachable from a module root | tisp_defog_param_array_set | tisp_defog_interp_trans_k | 4/8
+dead: not reachable from a module root | tisp_defog_update_trans_k | tisp_defog_interp_trans_k | 2/8
+dead: not reachable from a module root | tisp_defog_write_reg_para2 | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_dmsc_dn_params_refresh | tisp_dmsc_all_reg_refresh | 1/2
+dead: not reachable from a module root | tisp_g_Gamma | tisp_gamma_get_attr | 1/3
+dead: not reachable from a module root | tisp_g_ae_exprinfo_attr | api_ae_get_exprinfo_attr | 1/2
+dead: not reachable from a module root | tisp_g_ae_scence_attr | tisp_ae_api_get_scene_par | 1/2
+dead: not reachable from a module root | tisp_g_ae_statis_attr | api_ae_get_hist_bin | 1/2
+dead: not reachable from a module root | tisp_g_ae_statis_attr | api_ae_get_y_zone | 1/2
+dead: not reachable from a module root | tisp_g_ae_weight_attr | api_ae_get_weight | 1/2
+dead: not reachable from a module root | tisp_g_af_metric_attr | tisp_af_api_get_metric | 1/4
+dead: not reachable from a module root | tisp_g_awb_attr | tisp_awb_get_attr | 1/2
+dead: not reachable from a module root | tisp_g_awb_ct_trend_offset | tisp_awb_api_get_ct_trend_offset | 1/2
+dead: not reachable from a module root | tisp_g_awb_global_statis_attr | tisp_awb_get_global_statis | 1/2
+dead: not reachable from a module root | tisp_g_awb_statis_attr | tisp_awb_get_zone | 1/2
+dead: not reachable from a module root | tisp_g_awb_weight_attr | tisp_awb_get_weight | 1/2
+dead: not reachable from a module root | tisp_g_ccm_attr | tisp_ccm_api_get | 1/2
+dead: not reachable from a module root | tisp_g_mdns_ai_par | tisp_mdns_api_ai_par_push | 1/2
+dead: not reachable from a module root | tisp_gamma_param_array_set | tisp_gamma_interp_by_ev | 1/5
+dead: not reachable from a module root | tisp_gamma_set_attr | tisp_gamma_interp_by_ev | 1/5
+dead: not reachable from a module root | tisp_get_antiflicker_step | api_ae_get_antiflicker_step | 1/3
+dead: not reachable from a module root | tisp_gib_api_set_blc | tisp_gib_interp_by_again | 1/3
+dead: not reachable from a module root | tisp_hldc_set_attr | tisp_hldc_calc_para | 4/7
+dead: not reachable from a module root | tisp_hldc_set_attr | tisp_hldc_calc_para | 4/7
+dead: not reachable from a module root | tisp_lce_clr_ram | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_lce_clr_ram | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_lce_get_show_data | lce_compress_data | 1/3
+dead: not reachable from a module root | tisp_lce_get_show_data | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_lce_get_show_data | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_lce_get_show_data | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_lce_get_show_data | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_lce_get_show_data | t41_unresolved_jalr | 2/3
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_mdns_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_msca_crop_api | tisp_msca_curve_calc | 1/4
+dead: not reachable from a module root | tisp_msca_curve_calc | tisp_sin | 1/3
+dead: not reachable from a module root | tisp_msca_curve_calc | tisp_sin | 1/3
+dead: not reachable from a module root | tisp_msca_curve_calc | tisp_sin | 1/3
+dead: not reachable from a module root | tisp_msca_curve_calc | tisp_sin | 2/3
+dead: not reachable from a module root | tisp_msca_init_chx_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_msca_params_update | tisp_msca_curve_calc | 2/4
+dead: not reachable from a module root | tisp_msca_params_update | tisp_msca_curve_calc | 2/4
+dead: not reachable from a module root | tisp_msca_params_update | tisp_msca_curve_calc | 2/4
+dead: not reachable from a module root | tisp_msca_params_update | tisp_msca_para_calc | 1/3
+dead: not reachable from a module root | tisp_msca_params_update | tisp_msca_para_calc | 2/3
+dead: not reachable from a module root | tisp_msca_params_update | tisp_msca_para_calc | 2/3
+dead: not reachable from a module root | tisp_msca_ram_write | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_msca_scaling_algorithm | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_msca_set_line | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_msca_set_line | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_msca_set_mask | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_reg_map_set | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_reg_map_set | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_reg_map_set | tisp_bypass_update | 1/2
+dead: not reachable from a module root | tisp_s_Gamma | tisp_gamma_set_attr | 1/3
+dead: not reachable from a module root | tisp_s_ae_exprinfo_attr | api_ae_set_exprinfo_attr | 1/2
+dead: not reachable from a module root | tisp_s_ae_scence_attr | tisp_ae_api_set_scene_par | 1/2
+dead: not reachable from a module root | tisp_s_ae_weight_attr | api_ae_set_weight | 1/2
+dead: not reachable from a module root | tisp_s_autozoom_control | tisp_msca_crop_api | 1/2
+dead: not reachable from a module root | tisp_s_awb_attr | tisp_awb_set_mode | 1/2
+dead: not reachable from a module root | tisp_s_awb_ct_trend_offset | tisp_awb_api_set_ct_trend_offset | 1/2
+dead: not reachable from a module root | tisp_s_awb_weight_attr | tisp_awb_set_weight | 1/2
+dead: not reachable from a module root | tisp_s_ccm_attr | tisp_bcsh_api_set_ccm | 1/2
+dead: not reachable from a module root | tisp_s_ccm_attr | tisp_ccm_api_set | 1/2
+dead: not reachable from a module root | tisp_s_ccm_attr | tisp_ccm_api_set | 1/2
+dead: not reachable from a module root | tisp_s_ccm_attr | tisp_ccm_api_set | 1/2
+dead: not reachable from a module root | tisp_s_defog_ratio | tisp_defog_interp_trans_k | 4/8
+dead: not reachable from a module root | tisp_s_statis_config_attr | tisp_af_api_set_attr | 1/2
+dead: not reachable from a module root | tisp_s_tmo_faceae | tisp_tmo_faceae_refresh | 1/7
+dead: not reachable from a module root | tisp_s_wdr_en | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_s_wdr_en | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_s_wdr_en | tisp_params_copy | 1/5
+dead: not reachable from a module root | tisp_set_scaler_level_control_set | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_set_scaler_level_control_set | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_switch_bin | tisp_core_switch_bin | 1/2
+dead: not reachable from a module root | tisp_tmo_fpga | tisp_tmo_interplate | 1/5
+dead: not reachable from a module root | tisp_tmo_fpga | tisp_tmo_interplate | 1/5
+dead: not reachable from a module root | tisp_tmo_fpga | tisp_tmo_interplate | 1/5
+dead: not reachable from a module root | tisp_tmo_fpga | tisp_tmo_interplate | 1/5
+dead: not reachable from a module root | tisp_tmo_fpga | tisp_tmo_interplate | 1/5
+dead: not reachable from a module root | tisp_top_write_bypass | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_top_write_bypass | tisp_bypass_update | 1/2
+dead: not reachable from a module root | tisp_tstp_mark2_func | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_vic_ctrl_ioctl | vic_mdma_enable | 3/7
+dead: not reachable from a module root | tisp_vic_ctrl_ioctl | vic_mdma_enable | 4/7
+dead: not reachable from a module root | tisp_vic_mmap | private_remap_pfn_range | 4/5
+dead: not reachable from a module root | tisp_vic_mmap | private_remap_pfn_range | 4/5
+dead: not reachable from a module root | tisp_vic_mmap | private_remap_pfn_range | 4/5
+dead: not reachable from a module root | tisp_wdr_quicksort | tisp_wdr_quicksort | 1/3
+dead: not reachable from a module root | tisp_ysp_intp_reg_refresh | tisp_ysp_intp | 1/2
+dead: not reachable from a module root | tisp_ysp_noref_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tisp_ysp_ref_reg_cfg | system_reg_write | 1/2
+dead: not reachable from a module root | tiziano_adr_5x5_init | tiziano_adr_5x5_out | 3/5
+dead: not reachable from a module root | tiziano_adr_5x5_init | tiziano_adr_5x5_out | 3/5
+dead: not reachable from a module root | tiziano_adr_5x5_init | tiziano_adr_5x5_out | 3/5
+dead: not reachable from a module root | tiziano_adr_5x5_init | tiziano_adr_5x5_out | 3/5
+dead: not reachable from a module root | tiziano_adr_5x5_init | tiziano_adr_5x5_out | 4/5
+dead: not reachable from a module root | tiziano_adr_5x5_init | tiziano_adr_5x5_out | 4/5
+dead: not reachable from a module root | tiziano_adr_5x5_init | tiziano_adr_5x5_out | 4/5
+dead: not reachable from a module root | tiziano_adr_5x5_init | tiziano_adr_5x5_out | 4/5
+dead: not reachable from a module root | tiziano_adr_algorithm | func_interp1_short | 4/6
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 1/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 1/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tiziano_adr_ev_func | ispint_adr_64 | 4/5
+dead: not reachable from a module root | tx_isp_ae_expoinfo_g_attr_isra_55 | private_copy_to_user | 2/3
+dead: not reachable from a module root | tx_isp_ae_expoinfo_g_attr_isra_55 | tisp_g_ae_exprinfo_attr | 1/2
+dead: not reachable from a module root | tx_isp_ae_expoinfo_s_attr_isra_20 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_ae_g_at_list_isra_70 | tisp_g_at_list | 1/2
+dead: not reachable from a module root | tx_isp_ae_g_ev_list_isra_69 | tisp_g_ev_list | 1/2
+dead: not reachable from a module root | tx_isp_ae_g_explist_isra_63 | tisp_g_ae_explist | 1/2
+dead: not reachable from a module root | tx_isp_ae_s_explist_isra_24 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_ae_weight_g_attr_isra_58 | private_copy_to_user | 2/3
+dead: not reachable from a module root | tx_isp_ae_weight_s_attr_isra_21 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_af_weight_g_attr_isra_49 | private_copy_to_user | 2/3
+dead: not reachable from a module root | tx_isp_af_weight_s_attr_isra_16 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_ai_g_ratio_table_isra_75 | tisp_g_bin_ai_ratio_table | 1/2
+dead: not reachable from a module root | tx_isp_awb_attr_g_attr_isra_51 | private_copy_to_user | 2/3
+dead: not reachable from a module root | tx_isp_awb_attr_g_attr_isra_51 | tisp_g_awb_attr | 1/2
+dead: not reachable from a module root | tx_isp_awb_weight_g_attr_isra_50 | private_copy_to_user | 2/3
+dead: not reachable from a module root | tx_isp_awb_weight_g_attr_isra_50 | tisp_g_awb_weight_attr | 1/2
+dead: not reachable from a module root | tx_isp_awb_weight_s_attr_isra_17 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | t41_unresolved_jalr | 1/3
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_ae_face_get | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_ae_get_fps | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_ae_bv | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_ae_flicker_flag | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_ae_scence_attr | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_af_metric_attr | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_antiflick | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_autozoom_control | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_awb_ct_trend_offset | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_ccm_attr | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_coefft_wb | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_csccr_mode | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_draw_block_attr | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_face_ae_luma | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_face_ae_weiget | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_module_control | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_mscaler_mask_block_attr | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_osd_attr | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_osd_block_attr | 1/2
+dead: not reachable from a module root | tx_isp_core_ops_g_ctrl | tisp_g_statis_config_attr | 1/2
+dead: not reachable from a module root | tx_isp_gamma_g_attr_isra_42 | private_copy_to_user | 2/3
+dead: not reachable from a module root | tx_isp_gamma_g_attr_isra_42 | tisp_g_Gamma | 1/2
+dead: not reachable from a module root | tx_isp_gamma_s_attr_isra_9 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_gamma_s_attr_isra_9 | tisp_s_Gamma | 1/2
+dead: not reachable from a module root | tx_isp_get_ae_algo_handle_isra_21 | private_copy_to_user | 1/3
+dead: not reachable from a module root | tx_isp_get_default_bin_path_isra_25 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_module_ratio_g_attr_isra_60 | tisp_g_module_ratio_attr | 1/2
+dead: not reachable from a module root | tx_isp_module_ratio_s_attr_isra_10 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_module_ratio_s_attr_isra_10 | tisp_s_module_ratio_attr | 1/2
+dead: not reachable from a module root | tx_isp_set_ae_algo_open_isra_23 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_set_default_bin_path_isra_16 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_tmo_g_curve_isra_72 | tisp_g_tmo_curve | 1/2
+dead: not reachable from a module root | tx_isp_tmo_s_curve_isra_34 | private_copy_from_user | 1/3
+dead: not reachable from a module root | tx_isp_tmo_s_curve_isra_34 | tisp_s_tmo_curve | 1/2
+dead: not reachable from a module root | video_input_cmd_set | private_simple_strtoull | 1/3
+dead: not reachable from a module root | video_input_cmd_set | private_simple_strtoull | 1/3
+dead: not reachable from a module root | video_input_cmd_set | t41_unresolved_jalr | 1/3
+dead: not reachable from a module root | video_input_cmd_set | t41_unresolved_jalr | 2/3
+dispatch: lifted generic tail; the command is answered first by t41_ioctl_frame_drop | tx_isp_unlocked_ioctl | tisp_get_frame_drop | 1/3
+dispatch: lifted generic tail; the command is answered first by t41_ioctl_frame_drop | tx_isp_unlocked_ioctl | tisp_set_frame_drop | 1/3
+harmless: stock isp_mbus_to_bayer.isra.1 (0x70704) reads only a0 | ispcore_s_wdr_en | isp_mbus_to_bayer_isra_1 | 1/3
+harmless: stock passes the same 2 arguments (lw a1,44(s0) @0x112d8); 3rd prototype parameter unused | frame_channel_release | __frame_channel_vb2_streamoff | 2/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | ispcore_frame_channel1_debug_qbuf | t41_unresolved_jalr | 1/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | ispcore_sensor_ops_release_all_sensor | t41_unresolved_jalr | 1/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | sensor_alloc_analog_gain | t41_unresolved_jalr | 1/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | sensor_alloc_analog_gain_short | t41_unresolved_jalr | 1/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | sensor_alloc_digital_gain | t41_unresolved_jalr | 1/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | sensor_alloc_integration_time | t41_unresolved_jalr | 1/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | sensor_alloc_integration_time_short | t41_unresolved_jalr | 1/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | tisp_resume_all | t41_unresolved_jalr | 2/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | tisp_resume_all | t41_unresolved_jalr | 2/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | tisp_suspend_all | t41_unresolved_jalr | 2/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | tisp_suspend_all | t41_unresolved_jalr | 2/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | tx_isp_vin_reset | t41_unresolved_jalr | 1/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | tx_isp_vin_resume_module | t41_unresolved_jalr | 1/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | tx_isp_vin_resume_module | t41_unresolved_jalr | 1/3
+indirect: unresolved jalr (ops pointer), needs the ops struct | tx_isp_vin_suspend_module | t41_unresolved_jalr | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_algorithm | tisp_ae_weight_mean | 3/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_calc_convergence_speed | fix_point_mult3_32 | 3/4
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 2/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 2/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 2/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | tisp_ae_max_exp_calc_fps | 1/2
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_lib_bilinear_intp | tisp_ae_lib_div_64 | 2/4
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_long_ev_alloc | fix_point_mult3_64 | 1/8
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc | fix_point_div_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 3/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 2/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 2/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 2/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_expt | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_expt | tisp_ae_lib_bilinear_intp | 4/8
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_expt | tisp_ae_short_ev_alloc_calc | 1/7
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_div_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult2_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult2_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult2_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult2_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult2_64 | 1/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult3_64 | 1/8
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult3_64 | 1/8
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult3_64 | 1/8
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult3_64 | 3/8
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult3_64 | 4/8
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | tisp_ae_calc_convergence_speed | 3/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | tisp_ae_calc_convergence_speed | 4/6
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | tisp_ae_ev_list_alloc_calc | 1/8
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | tisp_ae_long_target | 4/5
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | tisp_ae_long_target | 4/5
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_weight_mean | fix_point_mult2_32 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_blc_ae_write_dgain | tisp_round_int64 | 1/3
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_set_ae_long_ag | tisp_set_sensor_analog_gain | 1/4
+vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_set_ae_short_ag | tisp_set_sensor_short_analog_gain | 1/4
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_tmo_timeratio_curve_adjust | 4/8
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_get_lum_s | 4/5
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_get_lum_s | 4/5
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_get_lum_s | 4/5
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_interplate | 1/5
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_interplate | 1/5
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_interplate | 1/5
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_interplate | 1/5
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_interplate | 1/5
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_interplate | 4/5
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | tisp_wdr_softout_reg_refresh | system_reg_write | 1/2
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | tisp_wdr_softout_reg_refresh | system_reg_write | 1/2
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | tisp_wdr_softout_reg_refresh | system_reg_write | 1/2
+wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | tisp_wdr_softout_reg_refresh | system_reg_write | 1/2
