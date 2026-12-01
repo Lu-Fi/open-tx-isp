@@ -2702,29 +2702,42 @@ struct tx_isp_t30_sensor_attr_head {
 	unsigned int cbus_mask;
 	unsigned int cbus_device;
 	unsigned int dbus_type;		/* 0x14: 1 MIPI, 2 DVP */
-	unsigned int mipi_mode;		/* 0x18: 1 = SENSOR_MIPI_SONY_MODE */
-	unsigned int mipi_clk;		/* 0x1c */
-	unsigned char mipi_lans;	/* 0x20 */
+	union {
+		struct {
+			unsigned int mode;	/* 0x18: 1 = SENSOR_MIPI_SONY_MODE */
+			unsigned int clk;	/* 0x1c */
+			unsigned char lans;	/* 0x20 */
+		} mipi;
+		struct {
+			unsigned int gpio;	/* 0x18: DVP_PA_LOW/HIGH_8/10BIT */
+			unsigned int mode;	/* 0x1c: 2 = SENSOR_DVP_SONY_MODE */
+			unsigned short vblanking;	/* 0x20 */
+			unsigned short hblanking;	/* 0x22 */
+			unsigned char hsync_polar;	/* 0x24: 2 = DVP_POLARITY_LOW */
+			unsigned char vsync_polar;	/* 0x25 */
+		} dvp;
+	};
 };
 
 #define TX_ISP_T30_DBUS_MIPI		1
 #define TX_ISP_T30_DBUS_DVP		2
 #define TX_ISP_T30_MIPI_SONY_MODE	1
 
-/* OEM struct tx_isp_video_in as copied into the CSI device (0x48 bytes). */
-struct tx_isp_t30_csi_video_in {
-	u8 mbus[0x30];			/* struct v4l2_mbus_framefmt */
-	unsigned int mbus_change;
+/* OEM T30 tx_isp_video_in ABI copied by sensor synchronization (0x48 bytes,
+ * copied into the CSI, VIC, core, NCU and mscaler devices). */
+struct tx_isp_t30_video_in {
+	struct v4l2_mbus_framefmt mbus;
+	u32 mbus_change;
 	struct tx_isp_t30_sensor_attr_head *attr;
-	unsigned int vi_max_width;
-	unsigned int vi_max_height;
-	unsigned int fps;
-	int grp_id;
+	u32 max_width;
+	u32 max_height;
+	u32 fps;
+	int group_id;
 };
 
 struct tx_isp_t30_csi_device {
 	struct tx_isp_t30_subdev sd;
-	struct tx_isp_t30_csi_video_in vin;
+	struct tx_isp_t30_video_in vin;
 	int state;
 	struct mutex mlock;
 	struct resource *phy_res;
@@ -5911,17 +5924,6 @@ struct tx_isp_t30_frame_sources {
 	int state;
 };
 
-/* OEM T30 tx_isp_video_in ABI copied by sensor synchronization. */
-struct tx_isp_t30_video_in {
-	struct v4l2_mbus_framefmt mbus;
-	u32 mbus_change;
-	void *attr;
-	u32 max_width;
-	u32 max_height;
-	u32 fps;
-	int group_id;
-};
-
 struct tx_isp_t30_mscaler_device;
 
 struct tx_isp_t30_mscaler_output {
@@ -8023,159 +8025,6 @@ vic_core_ops_ioctl0x6c:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000000a8 origin=model_output original=tx_isp_vic_start; VIC registers volatile so -Os keeps START/poll/RUN (openimp #274) */
-int tx_isp_vic_start(void *arg1)
-{
-	void *vic = *(void **)((char *)arg1 + 0xb8);
-	void *sensor = *(void **)((char *)arg1 + 0x110);
-	int mode = *(int *)((char *)sensor + 0x14);
-	int sensor_id = *(int *)((char *)arg1 + 0xe4);
-	int width = *(int *)((char *)arg1 + 0xdc);
-	int height = *(int *)((char *)arg1 + 0xe0);
-	int val;
-	int bits;
-
-	if (mode == 1) {
-		*(volatile int *)((char *)vic + 0xc) = 2;
-		if (sensor_id >= 0x3015) {
-			val = width;
-		} else if (sensor_id >= 0x3001) {
-			int bit = mode << ((sensor_id - 0x3001) & 0x1f);
-			if (bit & 0x38080) {
-				*(volatile int *)((char *)vic + 0x14) = 2;
-				val = width;
-			} else if (bit & 0x6240) {
-				*(volatile int *)((char *)vic + 0x14) = mode;
-				val = width;
-			} else if ((bit & 0xc0003) == 0) {
-				val = width;
-			} else {
-				*(volatile int *)((char *)vic + 0x14) = 0;
-				val = width;
-			}
-		} else if (sensor_id == 0x1008) {
-			*(volatile int *)((char *)vic + 0x14) = 4;
-			val = width;
-		} else if (sensor_id < 0x1009) {
-			if (sensor_id == 0x1004)
-				*(volatile int *)((char *)vic + 0x14) = 3;
-			val = width;
-		} else if (sensor_id < 0x2006) {
-			if (sensor_id >= 0x2002) {
-				*(volatile int *)((char *)vic + 0x14) = 7;
-				val = width;
-			} else {
-				val = width;
-			}
-		} else if (sensor_id == 0x2011) {
-			*(volatile int *)((char *)vic + 0x14) = 7;
-			val = width;
-		} else {
-			val = width;
-		}
-		*(volatile int *)((uintptr_t)vic + 4) = (val << 16) | height;
-		*(volatile int *)((char *)vic + 8) = 1;
-		*(volatile int *)((char *)vic + 0) = 2;
-		while (*(volatile int *)((char *)vic + 0) != 0)
-			;
-		*(volatile int *)((char *)vic + 0) = 1;
-		return 0;
-	} else if (mode == 2) {
-		*(volatile int *)((char *)vic + 0xc) = 3;
-		int v0_18;
-		if (sensor_id >= 0x3015) {
-			v0_18 = 0;
-		} else if (sensor_id >= 0x3001) {
-			int bit = 1 << ((sensor_id - 0x3001) & 0x1f);
-			if (bit & 0x38080) {
-				/* OEM/SDK-built ko tx_isp_vic_start 0x400-0x414: lui 0x4 / lui 0x5 (values, not addresses) */
-				v0_18 = 0x40000;
-				if (*(int *)((char *)sensor + 0x1c) == 2)
-					v0_18 = 0x50000;
-			} else if (bit & 0x6240) {
-				bits = *(int *)((char *)sensor + 0x18);
-				if (*(int *)((char *)sensor + 0x1c) != mode) {
-					if (bits == 0) {
-						v0_18 = 0x20000;
-					} else {
-						v0_18 = 0x120000;
-						if (bits != 1) {
-							((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("%s[%d] VIC failed to config DVP mode!(10bits-(uintptr_t)sensor)\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(0x13d));
-							return -1;
-						}
-					}
-				} else {
-					if (bits == 0) {
-						v0_18 = 0x30000;
-					} else {
-						v0_18 = 0x130000;
-						if (bits != 1) {
-							((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("%s[%d] VIC failed to config DVP SONY mode!(10bits-(uintptr_t)sensor)\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(0x134));
-							return -1;
-						}
-					}
-				}
-			} else if ((bit & 0xc0003) == 0) {
-				v0_18 = 0;
-			} else {
-				bits = *(int *)((char *)sensor + 0x18);
-				if (bits != 3) {
-					v0_18 = 0x100000;
-					if (bits != 4) {
-						((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("%s[%d] VIC failed to config DVP mode!(8bits-(uintptr_t)sensor)\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(0x126));
-						return -1;
-					}
-				} else {
-					v0_18 = 0;
-				}
-			}
-		} else {
-			int a3_1 = 0xa0000;
-			int t1_1 = 0xc0000;
-			if (sensor_id != 0x1006)
-				a3_1 = 0;
-			if (sensor_id < 0x2002)	/* ko 0x224: sltiu id,0x2002 ; movn t1,zero */
-				t1_1 = 0;
-			v0_18 = 0xc0000;
-			if (sensor_id != 0x2011)
-				v0_18 = 0;
-			if (sensor_id < 0x2006)
-				v0_18 = t1_1;
-			if (sensor_id < 0x1009)
-				v0_18 = a3_1;
-			if (sensor_id == 0x1008)
-				v0_18 = 0x80000;
-		}
-		if (*(unsigned char *)((char *)sensor + 0x24) == 2)
-			v0_18 |= 2;
-		if (*(unsigned char *)((char *)sensor + 0x25) == 2)
-			v0_18 |= 1;
-		*(volatile int *)((char *)vic + 0x10) = v0_18;
-		uint16_t h0 = *(uint16_t *)((char *)sensor + 0x22);
-		if (h0 != 0)
-			*(volatile int *)((uintptr_t)vic + 0x20) = (h0 << 16) + width;
-		uint16_t h1 = *(uint16_t *)((char *)sensor + 0x20);
-		if (h1 != 0)
-			*(volatile int *)((char *)vic + 0x3c) = h1;
-		*(volatile int *)((uintptr_t)vic + 0x20) = (h0 << 16) + width;
-		*(volatile int *)((char *)vic + 0x150) = 2;
-		*(volatile int *)((uintptr_t)vic + 4) = (width << 16) | height;
-		*(volatile int *)((char *)vic + 0x50) = 0;
-		*(volatile int *)((char *)vic + 0) = 2;
-		*(volatile int *)((char *)vic + 0) = 1;
-		return 0;
-	} else {
-		/* ko 0x428-0x470: lui 0x4 (value), no poll of VIC_CONTROL before START in this branch */
-		*(volatile int *)((char *)vic + 0x10) = 0x40000;
-		*(volatile int *)((char *)vic + 0xc) = 3;
-		*(volatile int *)((uintptr_t)vic + 4) = (width << 16) | height;
-		*(volatile int *)((char *)vic + 0x50) = 0;
-		*(volatile int *)((char *)vic + 0xb0) = 0x80008000;
-		*(volatile int *)((char *)vic + 0) = 1;
-		return 0;
-	}
-}
-
 /*
  * VIC device layout: the subdevice is embedded at offset zero, followed by
  * the cached sensor attribute at +0xdc.  The T30 ABI copies that attribute
@@ -8184,9 +8033,200 @@ int tx_isp_vic_start(void *arg1)
  */
 struct tx_isp_t30_vic_device {
 	struct tx_isp_t30_subdev sd;
-	u8 sensor_attr[72];		/* 0xdc */
+	struct tx_isp_t30_video_in vin;	/* 0xdc */
 	int32_t state;			/* 0x124 */
 };
+
+/* WHOLE_DRIVER_CANDIDATE fn_00000000000000a8 origin=model_output original=tx_isp_vic_start; VIC registers volatile so -Os keeps START/poll/RUN (openimp #274) */
+/* VIC registers of T20/T21/T30 (SDK include/tx-vic-regs.h, VIC_SUPPORT_MIPI) */
+#define TX_ISP_T30_VIC_CONTROL		0x00	/* REG_ENABLE (1 << 1), VIC_SRART (1 << 0) */
+#define TX_ISP_T30_VIC_RESOLUTION	0x04	/* width << 16 | height */
+#define TX_ISP_T30_VIC_FRM_ECC		0x08	/* FRAME_ECC_EN (1 << 0) */
+#define TX_ISP_T30_VIC_INTF_TYPE	0x0c	/* 2 MIPI, 3 DVP */
+#define TX_ISP_T30_VIC_DB_CFG		0x10	/* DVP input format */
+#define TX_ISP_T30_VIC_IDI_TYPE		0x14	/* MIPI_RAW8 0 .. MIPI_YUV422 7 */
+#define TX_ISP_T30_VIC_HSYNC_BLANKING	0x20
+#define TX_ISP_T30_VIC_VSYNC_BLANKING	0x3c
+#define TX_ISP_T30_VIC_GLOBAL_CFG	0x50	/* ISP_PRESET_MODE1 = 0 */
+#define TX_ISP_T30_VIC_CB_MODE0		0xb0
+#define TX_ISP_T30_VIC_REG_0x150	0x150	/* SDK writes 2 here for T21/T30 DVP */
+
+static inline void tx_isp_t30_vic_write(void __iomem *base, u32 reg, int val)
+{
+	*(volatile int *)((char *)base + reg) = val;
+}
+
+/*
+ * Vendor fn 0xa8 (SDK videoin/tx-isp-vic.c tx_isp_vic_start).  The mbus-code
+ * switches of the SDK are compiled as range/bit tests (codes 0x3001..0x3014
+ * as bits of 1 << (code - 0x3001)):
+ *  bits 0x38080 = 12-bit Bayer, 0x6240 = 10-bit, 0xc0003 = 8-bit;
+ *  0x1004 RGB565, 0x1008 RGB555/BGR565, 0x2002..0x2005 and 0x2011 YUV422.
+ */
+int tx_isp_vic_start(void *arg1)
+{
+	struct tx_isp_t30_vic_device *vsd = arg1;
+	void __iomem *vic = vsd->sd.base;
+	struct tx_isp_t30_sensor_attr_head *attr = vsd->vin.attr;
+	int dbus_type = attr->dbus_type;
+	int code = vsd->vin.mbus.code;
+	int width = vsd->vin.mbus.width;
+	int height = vsd->vin.mbus.height;
+	int val;
+	int gpio;
+
+	if (dbus_type == TX_ISP_T30_DBUS_MIPI) {
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_INTF_TYPE, 2);	/* MIPI */
+		if (code >= 0x3015) {
+			val = width;
+		} else if (code >= 0x3001) {
+			int bit = dbus_type << ((code - 0x3001) & 0x1f);
+
+			if (bit & 0x38080) {		/* RAW12 */
+				tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_IDI_TYPE, 2);
+				val = width;
+			} else if (bit & 0x6240) {	/* RAW10 */
+				tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_IDI_TYPE,
+						     dbus_type);
+				val = width;
+			} else if ((bit & 0xc0003) == 0) {
+				val = width;
+			} else {			/* RAW8 */
+				tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_IDI_TYPE, 0);
+				val = width;
+			}
+		} else if (code == 0x1008) {		/* RGB565 */
+			tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_IDI_TYPE, 4);
+			val = width;
+		} else if (code < 0x1009) {
+			if (code == 0x1004)		/* RGB555 */
+				tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_IDI_TYPE, 3);
+			val = width;
+		} else if (code < 0x2006) {
+			if (code >= 0x2002) {		/* YUV422 */
+				tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_IDI_TYPE, 7);
+				val = width;
+			} else {
+				val = width;
+			}
+		} else if (code == 0x2011) {		/* YUYV8_1X16 */
+			tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_IDI_TYPE, 7);
+			val = width;
+		} else {
+			val = width;
+		}
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_RESOLUTION,
+				     (val << 16) | height);
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_FRM_ECC, 1);
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_CONTROL, 2);	/* REG_ENABLE */
+		while (*(volatile int *)((char *)vic + TX_ISP_T30_VIC_CONTROL) != 0)
+			;
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_CONTROL, 1);	/* START */
+		return 0;
+	} else if (dbus_type == TX_ISP_T30_DBUS_DVP) {
+		int input_cfg;
+
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_INTF_TYPE, 3);	/* DVP */
+		if (code >= 0x3015) {
+			input_cfg = 0;
+		} else if (code >= 0x3001) {
+			int bit = 1 << ((code - 0x3001) & 0x1f);
+
+			if (bit & 0x38080) {
+				/* OEM/SDK-built ko tx_isp_vic_start 0x400-0x414: lui 0x4 / lui 0x5 (values, not addresses) */
+				input_cfg = 0x40000;		/* DVP_RAW12 */
+				if (attr->dvp.mode == 2)
+					input_cfg = 0x50000;	/* + DVP_DATA_TYPE bit 16 */
+			} else if (bit & 0x6240) {
+				gpio = attr->dvp.gpio;
+				if (attr->dvp.mode != dbus_type) {
+					if (gpio == 0) {
+						input_cfg = 0x20000;	/* DVP_RAW10 */
+					} else {
+						input_cfg = 0x120000;	/* DVP_RAW10 | DVP_RAW_ALIG */
+						if (gpio != 1) {
+							printk("%s[%d] VIC failed to config DVP mode!(10bits-sensor)\n", "tx_isp_vic_start", 0x13d);
+							return -1;
+						}
+					}
+				} else {
+					if (gpio == 0) {
+						input_cfg = 0x30000;	/* DVP_SONY_MODE | DVP_RAW10 */
+					} else {
+						input_cfg = 0x130000;
+						if (gpio != 1) {
+							printk("%s[%d] VIC failed to config DVP SONY mode!(10bits-sensor)\n", "tx_isp_vic_start", 0x134);
+							return -1;
+						}
+					}
+				}
+			} else if ((bit & 0xc0003) == 0) {
+				input_cfg = 0;
+			} else {
+				gpio = attr->dvp.gpio;
+				if (gpio != 3) {
+					input_cfg = 0x100000;	/* DVP_RAW8 | DVP_RAW_ALIG */
+					if (gpio != 4) {
+						printk("%s[%d] VIC failed to config DVP mode!(8bits-sensor)\n", "tx_isp_vic_start", 0x126);
+						return -1;
+					}
+				} else {
+					input_cfg = 0;		/* DVP_RAW8 */
+				}
+			}
+		} else {
+			int rgb565 = 0xa0000;
+			int yuv422 = 0xc0000;
+
+			if (code != 0x1006)
+				rgb565 = 0;
+			if (code < 0x2002)	/* ko 0x224: sltiu id,0x2002 ; movn t1,zero */
+				yuv422 = 0;
+			input_cfg = 0xc0000;		/* DVP_YUV422_8BIT */
+			if (code != 0x2011)
+				input_cfg = 0;
+			if (code < 0x2006)
+				input_cfg = yuv422;
+			if (code < 0x1009)
+				input_cfg = rgb565;
+			if (code == 0x1008)
+				input_cfg = 0x80000;	/* DVP_RGB565_16BIT */
+		}
+		if (attr->dvp.hsync_polar == 2)		/* DVP_POLARITY_LOW */
+			input_cfg |= 2;			/* HSYN_POLAR */
+		if (attr->dvp.vsync_polar == 2)
+			input_cfg |= 1;			/* VSYN_POLAR */
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_DB_CFG, input_cfg);
+		uint16_t hblanking = attr->dvp.hblanking;
+		if (hblanking != 0)
+			tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_HSYNC_BLANKING,
+					     (hblanking << 16) + width);
+		uint16_t vblanking = attr->dvp.vblanking;
+		if (vblanking != 0)
+			tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_VSYNC_BLANKING,
+					     vblanking);
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_HSYNC_BLANKING,
+				     (hblanking << 16) + width);
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_REG_0x150, 2);
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_RESOLUTION,
+				     (width << 16) | height);
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_GLOBAL_CFG, 0);
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_CONTROL, 2);	/* REG_ENABLE */
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_CONTROL, 1);	/* START */
+		return 0;
+	} else {
+		/* ko 0x428-0x470: lui 0x4 (value), no poll of VIC_CONTROL before START in this branch */
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_DB_CFG, 0x40000);	/* DVP_RAW12 */
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_INTF_TYPE, 3);	/* DVP */
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_RESOLUTION,
+				     (width << 16) | height);
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_GLOBAL_CFG, 0);
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_CB_MODE0, 0x80008000);
+		tx_isp_t30_vic_write(vic, TX_ISP_T30_VIC_CONTROL, 1);	/* START */
+		return 0;
+	}
+}
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000474 origin=model_output original=vic_core_s_stream */
 int vic_core_s_stream(struct tx_isp_t30_subdev *sd, int enable)
@@ -8359,11 +8399,11 @@ int32_t vic_sensor_ops_sync_sensor_attr(struct tx_isp_t30_subdev *sd,
 		vic_dev = sd->dev_priv;
 		if (vic_dev != NULL && (uintptr_t)vic_dev < 0xfffff001u) {
 			if (attr == NULL)
-				memset(vic_dev->sensor_attr, 0,
-				       sizeof(vic_dev->sensor_attr));
+				memset(&vic_dev->vin, 0,
+				       sizeof(vic_dev->vin));
 			else
-				memcpy(vic_dev->sensor_attr, attr,
-				       sizeof(vic_dev->sensor_attr));
+				memcpy(&vic_dev->vin, attr,
+				       sizeof(vic_dev->vin));
 			return 0;
 		}
 	}
@@ -9731,7 +9771,7 @@ int64_t csi_core_ops_init(struct tx_isp_t30_subdev *sd, unsigned int on)
 	dbus_type = attr->dbus_type;
 	switch (dbus_type) {
 	case TX_ISP_T30_DBUS_MIPI:
-		csi_set_on_lanes(csd, attr->mipi_lans);
+		csi_set_on_lanes(csd, attr->mipi.lans);
 		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_PHY_SHUTDOWNZ, 1);
 		mdelay(10);
 		tx_isp_t30_csi_set_bits(csd, TX_ISP_T30_CSI_PHY_SHUTDOWNZ, 1);
@@ -9752,7 +9792,7 @@ int64_t csi_core_ops_init(struct tx_isp_t30_subdev *sd, unsigned int on)
 		writel(0x1f, csd->phy_base + TX_ISP_T30_PHY_CRTL1);
 		msleep(10);
 
-		if (csd->vin.attr->mipi_mode == TX_ISP_T30_MIPI_SONY_MODE) {
+		if (csd->vin.attr->mipi.mode == TX_ISP_T30_MIPI_SONY_MODE) {
 			writel(0x86, csd->phy_base + TX_ISP_T30_PHY_CK_SETTLE_TIME);
 			writel(0x86, csd->phy_base + TX_ISP_T30_PHY_DT0_SETTLE_TIME);
 			writel(0x86, csd->phy_base + TX_ISP_T30_PHY_DT1_SETTLE_TIME);
