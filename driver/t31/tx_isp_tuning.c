@@ -4335,7 +4335,6 @@ static uint32_t ae_hist_scale_enable = 1; /* Debug gate for AE wmean-driven
                                            * from GIB state so normal Bayer sensors
                                            * still adapt AE to scene brightness. */
 static uint32_t ae_hist_tail_enable = 1;
-static uint32_t data_c46d0 = 0;    /* AE gain distribution mode */
 static uint32_t ftune_wmeans_state = 0; /* OEM: ftune_wmeans.32574 */
 
 /* Diagnostic controls for comparing the T31 OEM-weighted AE path with the
@@ -6188,9 +6187,16 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
 
         data_a0dfc = 1;
         data_a0df8 = 0;
-        if (data_c46d0 == 1) {
+        /* Stock ae0_tune2 (tx-isp-t31.ko b5ba5fa8 0x51500-0x51530, 0x518d0):
+         * the split mode is the IT pin flag of the AE control object,
+         * ctrls[13] (+0x34, SetExpr manual / SetAeAttr): 1 = keep at least
+         * the pinned IT ctrls[3] and reach the EV with AG/DG, 0 = free
+         * split.  This driver tested a never-set data_c46d0, so a pinned IT
+         * left the AE splitting freely: the sensor got the pinned IT but
+         * the gains of the free split (gain stuck at 1x). */
+        if (tisp_ae_ctrls[13] == 1) {
             next = ae0_tune2_gains_ref_it(&t);
-        } else if (data_c46d0 == 0) {
+        } else if (tisp_ae_ctrls[13] == 0) {
             next = ae0_tune2_gains_split(&t);
         } else {
             /* OEM: unknown mode -> zero all (NOT restore current) */
@@ -7551,7 +7557,7 @@ static int tisp_g_ev_attr(uint32_t *ev_buffer, struct isp_tuning_data *tuning)
 	 * which this driver keeps in tisp_ae_ctrls[6] */
 	ev_buffer[11] = tisp_log2_fixed_to_fixed(tisp_ae_ctrls[6] ?
 						 tisp_ae_ctrls[6] : 0x400, 10, 5);
-	ev_buffer[12] = data_c46d0;
+	ev_buffer[12] = tisp_ae_ctrls[13];	/* stock tisp_g_ev_attr 0x64258: lw 52(ctrls) */
 
 	/* Preserve the OEM sparse halfword layout at offsets 0x6c/0x6e/0x7c.
 	 * Stock reads the AE integration-time window straight from the AE
@@ -34556,7 +34562,10 @@ static void tisp_set_sensor_integration_time(uint32_t time)
     /* OEM EXACT (0x4e5f0): Branch on tisp_ae_ctrls[0], NOT WDR mode.
      * When ctrls[0] != 0: use cached IT (data_c46a8), update cache+AG
      * When ctrls[0] == 0: use requested IT, adjust AG if clipped */
-    if (tisp_ae_integration_hold_active()) {
+    /* Stock 0x4ef2c-0x4ef58 tests ctrls[0] (full manual) only: with the IT
+     * pin alone (ctrls[13]) the AE itself keeps the IT (ref-IT split) and
+     * its result is written.  The freeze flags are this driver's own. */
+    if (tisp_ae_ctrls[0] != 0 || ae_freeze != 0 || ae_freeze_integration != 0) {
         /* AE ctrl active: use cached IT value */
         void *sensor_token = NULL;
         int32_t allocated_time = data_b2eec(data_c46a8, &sensor_token);

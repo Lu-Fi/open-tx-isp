@@ -211,6 +211,7 @@ t23_param_own_check:
 	sh ./check_t23_ivdc_proc.sh ../driver/t23
 	sh ./check_t23_ae_fs_expo.sh ../driver/t23
 	sh ./check_t31_ae_fs_expo.sh ../driver/t31
+	sh ./check_t31_ae_it_pin.sh ../driver/t31
 	sh ./check_t31_ae_comp_hold.sh ../driver/t31
 	sh ./check_t23_ae_it_max.sh ../driver/t23
 	sh ./check_t41_rawinject_noprealloc.sh ../driver/t41
