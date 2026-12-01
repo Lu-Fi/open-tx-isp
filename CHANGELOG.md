@@ -4,6 +4,31 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-01: T40 and T41 get the switchable AE fall speed `ae_speed`, default off (openimp #1104, beyond vendor)
+
+Device toggle proof on T40 (Eufy sc830ai, runtime reload, AE comp 255 -> 20, 2 interleaved rounds): fall settle
+(EV within 10 %) vendor words 2.01 / 1.10 s, set 1 0.87 / 0.87 s, set 2 0.62 / 0.69 s, no overshoot, 0 oops, installed
+module reloaded afterwards. T41 (Cinnado sc5336): load / toggles / restore clean, 0 oops, but the night scene kept the
+EV at its maximum through the comp step, so the T41 settle proof is owed (daylight); host sim below.
+
+- Same module parameters as T21/T23/T31 (`ae_speed` 0 = bin (default), 1 = T40-equal, 2 = fast, 3 = custom
+  `ae_speed_dn/_dnk/_min/_boost/_hist`, 0644), one shared core (`driver/common/tx_isp_ae_speed.h`).
+- T40: word layout from vendor `tisp_ae_long_tune2` @0x35b58 / `tisp_ae_long_tune` @0x35a40 = the parsed AE bank
+  (`spd[0]` fall, `spd[4]` knee, `spd[2]` minimum step, `mp48[7]` / `[8]` boost, `mp48[2]` luma history), applied to
+  the per-pass copy `f3a_bank` right before `t40_aet_tune2`.
+- T41: word layout from vendor `tisp_ae_tune` @0x344f4 (and the translated H20250310a chain): live tisp bank
+  `+0x75c` fall, `+0x764` knee, `+0x760` minimum step (u16), boost `+0x664` / `+0x668` (u32, selected by `+0x7a0`),
+  Q at `+0x6c0`; T41 has no luma history word (`ae_speed_hist` has no effect) and caps the step factor at
+  0.75..1.25, so set 2 is not faster than set 1 there. Applied before every translated vendor AE pass.
+- New `tx_isp_ae_speed_apply_mixed` (u16 / u32 / absent words on a shadow); T21/T23/T31 code unchanged.
+- Layout: the lifted T40/T41 code is anchor-relative, so state and presets sit in sections of their own and the
+  parameters before the stock ones: check-soc t40 1675 SAME + the hook function, t41 1838 SAME + the hook function.
+- Host test `make -C tests t4x_ae_speed_host`; host sim (bit-exact step, latency 2, output luma within 5 % of the step): T40 15 fps
+  vendor 6.4 s, set 1 2.5 s, set 2 1.5 s; T41 20 fps with its 0.75 cap vendor 4.6 s, set 1 1.7 s, set 2 1.7 s
+  (undershoot at latency 4: set 1 16-18 %, set 2 5-14 %).
+- T32/T33 use the same law (`t32_ae_tune`: T+2852/2854 fall/rise, 2856 minimum step, 2858/2860 knees, boost
+  1644/1648) but are not wired here (driver/t32 is owned by the T32/T33 port work); T10/T20/T30 (Apical AE) excluded.
+
 ## 2026-12-01: T21 gets the switchable AE fall speed `ae_speed`, default off (openimp #1104, beyond vendor)
 
 Host-tested only (`make -C tests t21_ae_speed_host`, closed-loop sim); T21 device proof owed (T21 cams in soak).

@@ -1025,3 +1025,10 @@ in user space (`IMP_System_GetTimeStamp`) and does not use it; a vendor libimp c
 at 0/4/8): the lift passed 8 bytes, so `tv_nsec` overwrote the saved s0. That path (`frame_chan_event`) only runs with
 `core_isr_oem_frame_event=1` or a REMOTE frame-done delivery mode, not with the default LOCAL profile, which is why it
 never crashed. Guard: `tests/check_t40_frame_ts.sh`.
+
+## AE fall speed switch (openimp #1104, beyond vendor, default off)
+
+`ae_speed` (0644; 0 = bin values = vendor, 1 = T40-equal set, 2 = fast, 3 = custom `ae_speed_dn/_dnk/_min/_boost/_hist`)
+writes the step words of the parsed AE bank (`spd[0]/[4]/[2]`, `mp48[7]/[8]/[2]`, vendor `tisp_ae_long_tune2`
+@0x35b58) before every `t40_aet_tune2`; shared core `driver/common/tx_isp_ae_speed.h`. Device: fall settle 2.01/1.10 s
+(vendor words) -> 0.87 s (set 1) -> 0.62/0.69 s (set 2), 2026-12-01.
