@@ -12632,16 +12632,6 @@ tx_isp_vin_probe0x14c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005d98 origin=fragment_seed original=video_input_cmd_open */
-/* openimp #1103: the lifted body, kept (unused) so .rodata keeps its layout (T41 strays are anchor-relative) */
-static __used noinline int32_t video_input_cmd_open_lifted(uint32_t a0, uint32_t a1)
-{
-    /* #189 pass 4: the stock tail is single_open_size(file, video_input_cmd_show, PDE_DATA(inode), 512) (vendor41 video_input_cmd_open 0x148b8), but the
-     * lifted video_input_cmd_fops has no .read/.release (a read already returns -EIO, so the old `NULL private_data` suspicion was wrong) and the lifted
-     * video_input_cmd_show prints through wrong string labels (camera: garbage text). Restoring the tail with the seq trio printed garbage
-     * from isp-w00, so it stays a shim until show is re-lifted. */
-    (void)PDE_DATA((void *)(uintptr_t)a0);
-    return 0;
-}
 int32_t video_input_cmd_open(uint32_t a0, uint32_t a1)
 {
     /* openimp #1103: stock vendor41 video_input_cmd_open 0x148b8: single_open_size(file, video_input_cmd_show,
@@ -13943,28 +13933,6 @@ done:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007278 origin=fragment_seed original=dump_isp_csi_open */
-/* openimp #1103: the lifted body, kept (unused) so .rodata keeps its layout (T41 strays are anchor-relative) */
-static __used noinline int32_t dump_isp_csi_open_lifted(uint32_t a0, uint32_t a1)
-{
-    uint32_t *s0 = 0;
-    uint32_t *t9 = 0;
-    uint32_t *v0 = 0;
-
-    s0 = a1;
-    v0 = (unsigned int *)PDE_DATA((void *)(uintptr_t)a0);
-
-    a0 = s0;
-
-    a1 = 0;
-    t9 = (uint32_t *)&private_single_open_size;
-    a1 = a1 + 29376;
-
-    /* asm: 72b8:	03200408 	jr.hb	t9 */
-
-    /* asm: 72bc:	27bd0018 	addiu	sp,sp,24 */
-
-    return 0;
-}
 int32_t dump_isp_csi_open(uint32_t a0, uint32_t a1)
 {
     /* openimp #1103: stock vendor41 dump_isp_csi_open 0x15d98: single_open_size(file, isp_csi_show, PDE_DATA(inode),

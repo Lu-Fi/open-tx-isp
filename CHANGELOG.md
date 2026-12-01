@@ -61,7 +61,7 @@ Device read check on the T41 Cinnado (runtime reload, streaming): isp-w00 rc 0 (
   lifted body had lost the tail call), `isp_csi_show` re-written from vendor41 0x15de0 (0x20 / 0x24 / 0x14 of the CSI
   registers); like stock it returns the byte count, which seq_read takes as "skip", so the read is empty with rc 0 on
   the vendor module too. `isp_csi_fops` gets the stock trio at CSI probe (object stays in .bss).
-- Layout: the lifted bodies stay as unused `*_lifted` functions so .rodata keeps its layout; check-soc t41 1834 SAME,
+- Layout: the two lifted show bodies stay as unused `*_lifted` functions so .rodata keeps its layout; check-soc t41 1834 SAME,
   5 intended DIFF (the four functions + `tx_isp_csi_probe`).
 - Still rc 1 on T41: isp-w02 (VIC counters mis-anchored, #1112), isp-fs, isp-ivdc, isp-m2.
 
