@@ -5601,6 +5601,153 @@ struct tx_isp_t30_lookup_table {
 	u16 width;
 };
 
+/* Calibration table IDs (index into struct tx_isp_t30_calibrations::table, the
+ * slot each get_*_calibrations() store fills; vendor fn 0xec40 / 0xef00). */
+enum tx_isp_t30_calibration_id {
+	TX_ISP_T30_CAL_NOISE_PROFILE_LINEAR = 1,
+	TX_ISP_T30_CAL_NOISE_PROFILE_FS_HDR = 2,
+	TX_ISP_T30_CAL_DEMOSAIC_LINEAR = 6,
+	TX_ISP_T30_CAL_DEMOSAIC_FS_HDR = 7,
+	TX_ISP_T30_CAL_GAMMA_LINEAR = 11,
+	TX_ISP_T30_CAL_GAMMA_FS_HDR = 12,
+	TX_ISP_T30_CAL_GAMMA_FE_0_FS_HDR = 27,
+	TX_ISP_T30_CAL_GAMMA_FE_1_FS_HDR = 32,
+	TX_ISP_T30_CAL_IRIDIX_EV_LIM_NO_STR_LINEAR = 36,
+	TX_ISP_T30_CAL_IRIDIX_EV_LIM_NO_STR_FS_HDR = 37,
+	TX_ISP_T30_CAL_AE_CORRECTION_LINEAR = 41,
+	TX_ISP_T30_CAL_AE_CORRECTION_FS_HDR = 42,
+	TX_ISP_T30_CAL_SINTER_STRENGTH_LINEAR = 46,
+	TX_ISP_T30_CAL_SINTER_STRENGTH_FS_HDR = 47,
+	TX_ISP_T30_CAL_SINTER_STRENGTH1_LINEAR = 51,
+	TX_ISP_T30_CAL_SINTER_STRENGTH1_FS_HDR = 52,
+	TX_ISP_T30_CAL_SINTER_THRESH1_LINEAR = 56,
+	TX_ISP_T30_CAL_SINTER_THRESH1_FS_HDR = 57,
+	TX_ISP_T30_CAL_SINTER_THRESH4_LINEAR = 61,
+	TX_ISP_T30_CAL_SINTER_THRESH4_FS_HDR = 62,
+	TX_ISP_T30_CAL_SHARP_ALT_D_LINEAR = 66,
+	TX_ISP_T30_CAL_SHARP_ALT_D_FS_HDR = 67,
+	TX_ISP_T30_CAL_SHARP_ALT_UD_LINEAR = 71,
+	TX_ISP_T30_CAL_SHARP_ALT_UD_FS_HDR = 72,
+	TX_ISP_T30_CAL_DEMOSAIC_NP_OFFSET_LINEAR = 81,
+	TX_ISP_T30_CAL_DEMOSAIC_NP_OFFSET_FS_HDR = 82,
+	TX_ISP_T30_CAL_SATURATION_STRENGTH_LINEAR = 86,
+	TX_ISP_T30_CAL_SATURATION_STRENGTH_FS_HDR = 87,
+	TX_ISP_T30_CAL_IRIDIX_STRENGTH_MAXIMUM_LINEAR = 91,
+	TX_ISP_T30_CAL_IRIDIX_STRENGTH_MAXIMUM_WDR = 92,
+	TX_ISP_T30_CAL_SHARPEN_FR_LINEAR = 101,
+	TX_ISP_T30_CAL_SHARPEN_FR_HDR = 102,
+	TX_ISP_T30_CAL_SHARPEN_DS1_LINEAR = 106,
+	TX_ISP_T30_CAL_SHARPEN_DS1_HDR = 107,
+	TX_ISP_T30_CAL_SHARPEN_DS2_LINEAR = 111,
+	TX_ISP_T30_CAL_SHARPEN_DS2_HDR = 112,
+	TX_ISP_T30_CAL_BLACK_LEVEL_R_LINEAR = 116,
+	TX_ISP_T30_CAL_BLACK_LEVEL_R_FS_HDR = 117,
+	TX_ISP_T30_CAL_BLACK_LEVEL_B_LINEAR = 121,
+	TX_ISP_T30_CAL_BLACK_LEVEL_B_FS_HDR = 122,
+	TX_ISP_T30_CAL_BLACK_LEVEL_GB_LINEAR = 126,
+	TX_ISP_T30_CAL_BLACK_LEVEL_GB_FS_HDR = 127,
+	TX_ISP_T30_CAL_BLACK_LEVEL_GR_LINEAR = 131,
+	TX_ISP_T30_CAL_BLACK_LEVEL_GR_FS_HDR = 132,
+	TX_ISP_T30_CAL_DP_SLOPE_LINEAR = 136,
+	TX_ISP_T30_CAL_DP_SLOPE_FS_HDR = 137,
+	TX_ISP_T30_CAL_DP_THRESHOLD_LINEAR = 141,
+	TX_ISP_T30_CAL_DP_THRESHOLD_FS_HDR = 142,
+	TX_ISP_T30_CAL_AE_BALANCED_LINEAR = 146,
+	TX_ISP_T30_CAL_AE_BALANCED_WDR = 147,
+	TX_ISP_T30_CAL_EVTOLUX_EV_LUT_LINEAR = 151,
+	TX_ISP_T30_CAL_EVTOLUX_EV_LUT_FS_HDR = 152,
+	TX_ISP_T30_CAL_SHADING_LS_A_R = 156,
+	TX_ISP_T30_CAL_SHADING_LS_A_R_WDR = 157,
+	TX_ISP_T30_CAL_SHADING_LS_A_G = 161,
+	TX_ISP_T30_CAL_SHADING_LS_A_G_WDR = 162,
+	TX_ISP_T30_CAL_SHADING_LS_A_B = 166,
+	TX_ISP_T30_CAL_SHADING_LS_A_B_WDR = 167,
+	TX_ISP_T30_CAL_SHADING_LS_TL84_R = 171,
+	TX_ISP_T30_CAL_SHADING_LS_TL84_R_WDR = 172,
+	TX_ISP_T30_CAL_SHADING_LS_TL84_G = 176,
+	TX_ISP_T30_CAL_SHADING_LS_TL84_G_WDR = 177,
+	TX_ISP_T30_CAL_SHADING_LS_TL84_B = 181,
+	TX_ISP_T30_CAL_SHADING_LS_TL84_B_WDR = 182,
+	TX_ISP_T30_CAL_SHADING_LS_D65_R = 186,
+	TX_ISP_T30_CAL_SHADING_LS_D65_R_WDR = 187,
+	TX_ISP_T30_CAL_SHADING_LS_D65_G = 191,
+	TX_ISP_T30_CAL_SHADING_LS_D65_G_WDR = 192,
+	TX_ISP_T30_CAL_SHADING_LS_D65_B = 196,
+	TX_ISP_T30_CAL_SHADING_LS_D65_B_WDR = 197,
+	TX_ISP_T30_CAL_STITCHING_ERROR_THRESH = 201,
+	TX_ISP_T30_CAL_MESH_SHADING_STRENGTH = 202,
+	TX_ISP_T30_CAL_IRIDIX_RGB2REC709 = 203,
+	TX_ISP_T30_CAL_IRIDIX_REC709TORGB = 204,
+	TX_ISP_T30_CAL_TEMPER_STRENGTH = 205,
+	TX_ISP_T30_CAL_AE_EXPOSURE_CORRECTION = 206,
+	TX_ISP_T30_CAL_IRIDIX_ASYMMETRY = 207,
+	TX_ISP_T30_CAL_IRIDIX_BLACK_PRC = 208,
+	TX_ISP_T30_CAL_IRIDIX_GAIN_MAX = 209,
+	TX_ISP_T30_CAL_IRIDIX_MIN_MAX_STR = 210,
+	TX_ISP_T30_CAL_IRIDIX_EV_LIM_FULL_STR = 211,
+	TX_ISP_T30_CAL_LUXLOW_LUT = 212,
+	TX_ISP_T30_CAL_MT_ABSOLUTE_LS_A_CCM_LINEAR = 213,
+	TX_ISP_T30_CAL_MESH_COLOR_TEMPERATURE = 214,
+	TX_ISP_T30_CAL_RGHIGH_LUT_MIN = 215,
+	TX_ISP_T30_CAL_CT30POS = 216,
+	TX_ISP_T30_CAL_MESH_LS_WEIGHT = 217,
+	TX_ISP_T30_CAL_AWB_WARMING_LS_D50 = 218,
+	TX_ISP_T30_CAL_MT_ABSOLUTE_LS_D50_CCM_LINEAR = 219,
+	TX_ISP_T30_CAL_MT_ABSOLUTE_LS_D40_CCM_LINEAR = 220,
+	TX_ISP_T30_CAL_CT65POS = 221,
+	TX_ISP_T30_CAL_AUTO_WB = 222,
+	TX_ISP_T30_CAL_AWB_WARMING_LS_A = 223,
+	TX_ISP_T30_CAL_CT_RG_POS_CALC = 224,
+	TX_ISP_T30_CAL_RGHIGH_LUT_MAX = 225,
+	TX_ISP_T30_CAL_RG_POS = 226,
+	TX_ISP_T30_CAL_LUXLOW_LUT_STEP = 227,
+	TX_ISP_T30_CAL_CT_BG_POS_CALC = 228,
+	TX_ISP_T30_CAL_RGLOW_LUT_STEP = 229,
+	TX_ISP_T30_CAL_WB_STRENGTH = 230,
+	TX_ISP_T30_CAL_LUXLOW_LUT_MIN = 231,
+	TX_ISP_T30_CAL_SKIN_TONE_CCM = 232,
+	TX_ISP_T30_CAL_STATIC_WB = 233,
+	TX_ISP_T30_CAL_AWB_WARMING_LS_D40 = 234,
+	TX_ISP_T30_CAL_COLOR_TEMP = 235,
+	TX_ISP_T30_CAL_RGLOW_LUT_MIN = 236,
+	TX_ISP_T30_CAL_MT_ABSOLUTE_LS_D40_CCM_HDR = 237,
+	TX_ISP_T30_CAL_MESH_RGBG_WEIGHT = 238,
+	TX_ISP_T30_CAL_LIGHT_SRC = 239,
+	TX_ISP_T30_CAL_RGLOW_LUT_MAX = 240,
+	TX_ISP_T30_CAL_CT40POS = 241,
+	TX_ISP_T30_CAL_MT_ABSOLUTE_LS_A_CCM_HDR = 242,
+	TX_ISP_T30_CAL_EVTOLUX_LUX_LUT = 243,
+	TX_ISP_T30_CAL_LUXHIGH_LUT_STEP = 244,
+	TX_ISP_T30_CAL_RGHIGH_LUT = 245,
+	TX_ISP_T30_CAL_LUXLOW_LUT_MAX = 246,
+	TX_ISP_T30_CAL_SKY_LUX_TH = 247,
+	TX_ISP_T30_CAL_RGLOW_LUT = 248,
+	TX_ISP_T30_CAL_MT_ABSOLUTE_LS_D50_CCM_HDR = 249,
+	TX_ISP_T30_CAL_LUXHIGH_LUT_MIN = 250,
+	TX_ISP_T30_CAL_BG_POS = 251,
+	TX_ISP_T30_CAL_LUXHIGH_LUT_MAX = 252,
+	TX_ISP_T30_CAL_LUXHIGH_LUT = 253,
+	TX_ISP_T30_CAL_RGHIGH_LUT_STEP = 254,
+	TX_ISP_T30_CAL_AWB_SCENE_PRESETS = 255,
+	TX_ISP_T30_CAL_CNR_UV_DELTA12_SLOPE = 256,
+	TX_ISP_T30_CAL_AF_MIN_TABLE = 257,
+	TX_ISP_T30_CAL_AF_MAX_TABLE = 258,
+	TX_ISP_T30_CAL_AF_WINDOW_RESIZE_TABLE = 259,
+	TX_ISP_T30_CAL_EXP_RATIO_TABLE = 260,
+	TX_ISP_T30_CAL_IRIDIX_STRENGTH_TABLE = 261,
+	TX_ISP_T30_CAL_AWB_AVG_COEF = 262,
+	TX_ISP_T30_CAL_IRIDIX_AVG_COEF = 263,
+	TX_ISP_T30_CAL_EXPOSURE_AVG_COEF = 264,
+	TX_ISP_T30_CAL_CCM_ONE_GAIN_THRESHOLD = 265,
+	TX_ISP_T30_CAL_NP_LUT_MEAN = 266,
+	TX_ISP_T30_CAL_EVTOLUX_PROBABILITY_ENABLE = 267,
+	TX_ISP_T30_CAL_DEFECT_PIXELS = 268,
+	TX_ISP_T30_CAL_FLASH_RG = 269,
+	TX_ISP_T30_CAL_FLASH_BG = 270,
+	TX_ISP_T30_CAL_BLACK_LEVEL_FS = 275,
+	TX_ISP_T30_CAL_RGB2YUV_CONVERSION = 276,
+};
+
 struct tx_isp_t30_calibrations {
 	struct tx_isp_t30_lookup_table *table[TX_ISP_T30_CALIBRATION_COUNT];
 };
@@ -16393,163 +16540,167 @@ int32_t system_hw_interrupts_disable(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ec40 origin=model_output original=get_dynamic_calibrations */
 int get_dynamic_calibrations(void *arg1)
 {
-	if (!arg1)
+	struct tx_isp_t30_calibrations *cal = arg1;
+
+	if (!cal)
 		return -1;
 
-	*(void **)((char *)arg1 + 0x220) = &calibration_dp_slope_linear;
-	*(void **)((char *)arg1 + 0x224) = &calibration_dp_slope_fs_hdr;
-	*(void **)((char *)arg1 + 0x234) = &calibration_dp_threshold_linear;
-	*(void **)((char *)arg1 + 0x238) = &calibration_dp_threshold_fs_hdr;
-	*(void **)((char *)arg1 + 0x324) = &calibration_stitching_error_thresh;
-	*(void **)((char *)arg1 + 0x42c) = &calibration_evtolux_probability_enable;
-	*(void **)((char *)arg1 + 0x428) = &calibration_np_lut_mean;
-	*(void **)((char *)arg1 + 0x418) = &calibration_awb_avg_coef;
-	*(void **)((char *)arg1 + 0x41c) = &calibration_iridix_avg_coef;
-	*(void **)((char *)arg1 + 0x420) = &calibration_exposure_avg_coef;
-	*(void **)((char *)arg1 + 0x400) = &calibration_cnr_uv_delta12_slope;
-	*(void **)((char *)arg1 + 0x404) = &calibration_af_min_table;
-	*(void **)((char *)arg1 + 0x408) = &calibration_af_max_table;
-	*(void **)((char *)arg1 + 0x40c) = &calibration_af_window_resize_table;
-	*(void **)((char *)arg1 + 0x410) = &calibration_exp_ratio_table;
-	*(void **)((char *)arg1 + 0x16c) = &calibration_iridix_strength_maximum_linear;
-	*(void **)((char *)arg1 + 0x170) = &calibration_iridix_strength_maximum_wdr;
-	*(void **)((char *)arg1 + 0x340) = &calibration_iridix_black_prc;
-	*(void **)((char *)arg1 + 0x344) = &calibration_iridix_gain_max;
-	*(void **)((char *)arg1 + 0x348) = &calibration_iridix_min_max_str;
-	*(void **)((char *)arg1 + 0x34c) = &calibration_iridix_ev_lim_full_str;
-	*(void **)((char *)arg1 + 0x90) = &calibration_iridix_ev_lim_no_str_linear;
-	*(void **)((char *)arg1 + 0x94) = &calibration_iridix_ev_lim_no_str_fs_hdr;
-	*(void **)((char *)arg1 + 0xa4) = &calibration_ae_correction_linear;
-	*(void **)((char *)arg1 + 0xa8) = &calibration_ae_correction_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_DP_SLOPE_LINEAR] = (void *)&calibration_dp_slope_linear;
+	cal->table[TX_ISP_T30_CAL_DP_SLOPE_FS_HDR] = (void *)&calibration_dp_slope_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_DP_THRESHOLD_LINEAR] = (void *)&calibration_dp_threshold_linear;
+	cal->table[TX_ISP_T30_CAL_DP_THRESHOLD_FS_HDR] = (void *)&calibration_dp_threshold_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_STITCHING_ERROR_THRESH] = (void *)&calibration_stitching_error_thresh;
+	cal->table[TX_ISP_T30_CAL_EVTOLUX_PROBABILITY_ENABLE] = (void *)&calibration_evtolux_probability_enable;
+	cal->table[TX_ISP_T30_CAL_NP_LUT_MEAN] = (void *)&calibration_np_lut_mean;
+	cal->table[TX_ISP_T30_CAL_AWB_AVG_COEF] = (void *)&calibration_awb_avg_coef;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_AVG_COEF] = (void *)&calibration_iridix_avg_coef;
+	cal->table[TX_ISP_T30_CAL_EXPOSURE_AVG_COEF] = (void *)&calibration_exposure_avg_coef;
+	cal->table[TX_ISP_T30_CAL_CNR_UV_DELTA12_SLOPE] = (void *)&calibration_cnr_uv_delta12_slope;
+	cal->table[TX_ISP_T30_CAL_AF_MIN_TABLE] = (void *)&calibration_af_min_table;
+	cal->table[TX_ISP_T30_CAL_AF_MAX_TABLE] = (void *)&calibration_af_max_table;
+	cal->table[TX_ISP_T30_CAL_AF_WINDOW_RESIZE_TABLE] = (void *)&calibration_af_window_resize_table;
+	cal->table[TX_ISP_T30_CAL_EXP_RATIO_TABLE] = (void *)&calibration_exp_ratio_table;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_STRENGTH_MAXIMUM_LINEAR] = (void *)&calibration_iridix_strength_maximum_linear;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_STRENGTH_MAXIMUM_WDR] = (void *)&calibration_iridix_strength_maximum_wdr;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_BLACK_PRC] = (void *)&calibration_iridix_black_prc;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_GAIN_MAX] = (void *)&calibration_iridix_gain_max;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_MIN_MAX_STR] = (void *)&calibration_iridix_min_max_str;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_EV_LIM_FULL_STR] = (void *)&calibration_iridix_ev_lim_full_str;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_EV_LIM_NO_STR_LINEAR] = (void *)&calibration_iridix_ev_lim_no_str_linear;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_EV_LIM_NO_STR_FS_HDR] = (void *)&calibration_iridix_ev_lim_no_str_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_AE_CORRECTION_LINEAR] = (void *)&calibration_ae_correction_linear;
+	cal->table[TX_ISP_T30_CAL_AE_CORRECTION_FS_HDR] = (void *)&calibration_ae_correction_fs_hdr;
 	/* OEM .data 0x3204: the exposure-correction LUT (calibration 206, read by
 	 * ae_calculate_target), not the function ae_exposure_correction (#338) */
-	*(void **)((char *)arg1 + 0x338) = &calibration_ae_exposure_correction;
-	*(void **)((char *)arg1 + 0xb8) = &calibration_sinter_strength_linear;
-	*(void **)((char *)arg1 + 0xbc) = &calibration_sinter_strength_fs_hdr;
-	*(void **)((char *)arg1 + 0xcc) = &calibration_sinter_strength1_linear;
-	*(void **)((char *)arg1 + 0xd0) = &calibration_sinter_strength1_fs_hdr;
-	*(void **)((char *)arg1 + 0xe0) = &calibration_sinter_thresh1_linear;
-	*(void **)((char *)arg1 + 0xe4) = &calibration_sinter_thresh1_fs_hdr;
-	*(void **)((char *)arg1 + 0xf4) = &calibration_sinter_thresh4_linear;
-	*(void **)((char *)arg1 + 0xf8) = &calibration_sinter_thresh4_fs_hdr;
-	*(void **)((char *)arg1 + 0x108) = &calibration_sharp_alt_d_linear;
-	*(void **)((char *)arg1 + 0x10c) = &calibration_sharp_alt_d_fs_hdr;
-	*(void **)((char *)arg1 + 0x11c) = &calibration_sharp_alt_ud_linear;
-	*(void **)((char *)arg1 + 0x120) = &calibration_sharp_alt_ud_fs_hdr;
-	*(void **)((char *)arg1 + 0x194) = &calibration_sharpen_fr_linear;
-	*(void **)((char *)arg1 + 0x198) = &calibration_sharpen_fr_hdr;
-	*(void **)((char *)arg1 + 0x1a8) = &calibration_sharpen_ds1_linear;
-	*(void **)((char *)arg1 + 0x1ac) = &calibration_sharpen_ds1_hdr;
-	*(void **)((char *)arg1 + 0x1bc) = &calibration_sharpen_ds2_linear;
-	*(void **)((char *)arg1 + 0x1c0) = &calibration_sharpen_ds2_hdr;
-	*(void **)((char *)arg1 + 0x144) = &calibration_demosaic_np_offset_linear;
-	*(void **)((char *)arg1 + 0x148) = &calibration_demosaic_np_offset_fs_hdr;
-	*(void **)((char *)arg1 + 0x328) = &calibration_mesh_shading_strength;
-	*(void **)((char *)arg1 + 0x158) = &calibration_saturation_strength_linear;
-	*(void **)((char *)arg1 + 0x15c) = &calibration_saturation_strength_fs_hdr;
-	*(void **)((char *)arg1 + 0x334) = &calibration_temper_strength;
-	*(void **)((char *)arg1 + 0x434) = &calibration_flash_rg;
-	*(void **)((char *)arg1 + 0x438) = &calibration_flash_bg;
-	*(void **)((char *)arg1 + 0x424) = &calibration_ccm_one_gain_threshold;
-	*(void **)((char *)arg1 + 0x248) = &calibration_ae_balanced_linear;
-	*(void **)((char *)arg1 + 0x24c) = &calibration_ae_balanced_wdr;
-	*(void **)((char *)arg1 + 0x414) = &calibration_iridix_strength_table;
-	*(void **)((char *)arg1 + 0x450) = &calibration_rgb2yuv_conversion;
+	cal->table[TX_ISP_T30_CAL_AE_EXPOSURE_CORRECTION] = (void *)&calibration_ae_exposure_correction;
+	cal->table[TX_ISP_T30_CAL_SINTER_STRENGTH_LINEAR] = (void *)&calibration_sinter_strength_linear;
+	cal->table[TX_ISP_T30_CAL_SINTER_STRENGTH_FS_HDR] = (void *)&calibration_sinter_strength_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_SINTER_STRENGTH1_LINEAR] = (void *)&calibration_sinter_strength1_linear;
+	cal->table[TX_ISP_T30_CAL_SINTER_STRENGTH1_FS_HDR] = (void *)&calibration_sinter_strength1_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_SINTER_THRESH1_LINEAR] = (void *)&calibration_sinter_thresh1_linear;
+	cal->table[TX_ISP_T30_CAL_SINTER_THRESH1_FS_HDR] = (void *)&calibration_sinter_thresh1_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_SINTER_THRESH4_LINEAR] = (void *)&calibration_sinter_thresh4_linear;
+	cal->table[TX_ISP_T30_CAL_SINTER_THRESH4_FS_HDR] = (void *)&calibration_sinter_thresh4_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_SHARP_ALT_D_LINEAR] = (void *)&calibration_sharp_alt_d_linear;
+	cal->table[TX_ISP_T30_CAL_SHARP_ALT_D_FS_HDR] = (void *)&calibration_sharp_alt_d_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_SHARP_ALT_UD_LINEAR] = (void *)&calibration_sharp_alt_ud_linear;
+	cal->table[TX_ISP_T30_CAL_SHARP_ALT_UD_FS_HDR] = (void *)&calibration_sharp_alt_ud_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_SHARPEN_FR_LINEAR] = (void *)&calibration_sharpen_fr_linear;
+	cal->table[TX_ISP_T30_CAL_SHARPEN_FR_HDR] = (void *)&calibration_sharpen_fr_hdr;
+	cal->table[TX_ISP_T30_CAL_SHARPEN_DS1_LINEAR] = (void *)&calibration_sharpen_ds1_linear;
+	cal->table[TX_ISP_T30_CAL_SHARPEN_DS1_HDR] = (void *)&calibration_sharpen_ds1_hdr;
+	cal->table[TX_ISP_T30_CAL_SHARPEN_DS2_LINEAR] = (void *)&calibration_sharpen_ds2_linear;
+	cal->table[TX_ISP_T30_CAL_SHARPEN_DS2_HDR] = (void *)&calibration_sharpen_ds2_hdr;
+	cal->table[TX_ISP_T30_CAL_DEMOSAIC_NP_OFFSET_LINEAR] = (void *)&calibration_demosaic_np_offset_linear;
+	cal->table[TX_ISP_T30_CAL_DEMOSAIC_NP_OFFSET_FS_HDR] = (void *)&calibration_demosaic_np_offset_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_MESH_SHADING_STRENGTH] = (void *)&calibration_mesh_shading_strength;
+	cal->table[TX_ISP_T30_CAL_SATURATION_STRENGTH_LINEAR] = (void *)&calibration_saturation_strength_linear;
+	cal->table[TX_ISP_T30_CAL_SATURATION_STRENGTH_FS_HDR] = (void *)&calibration_saturation_strength_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_TEMPER_STRENGTH] = (void *)&calibration_temper_strength;
+	cal->table[TX_ISP_T30_CAL_FLASH_RG] = (void *)&calibration_flash_rg;
+	cal->table[TX_ISP_T30_CAL_FLASH_BG] = (void *)&calibration_flash_bg;
+	cal->table[TX_ISP_T30_CAL_CCM_ONE_GAIN_THRESHOLD] = (void *)&calibration_ccm_one_gain_threshold;
+	cal->table[TX_ISP_T30_CAL_AE_BALANCED_LINEAR] = (void *)&calibration_ae_balanced_linear;
+	cal->table[TX_ISP_T30_CAL_AE_BALANCED_WDR] = (void *)&calibration_ae_balanced_wdr;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_STRENGTH_TABLE] = (void *)&calibration_iridix_strength_table;
+	cal->table[TX_ISP_T30_CAL_RGB2YUV_CONVERSION] = (void *)&calibration_rgb2yuv_conversion;
 	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ef00 origin=model_output original=get_static_calibrations */
 int32_t get_static_calibrations(void *arg1)
 {
-    if (arg1 == 0)
-        return -1;
+	struct tx_isp_t30_calibrations *cal = arg1;
 
-    *(void **)((char *)arg1 + 0x44c) = &calibration_black_level_fs;
-    *(void **)((char *)arg1 + 0x430) = &calibration_defect_pixels;
-    *(void **)((char *)arg1 + 0x3bc) = &calibration_light_src;
-    *(void **)((char *)arg1 + 0x388) = &calibration_rg_pos;
-    *(void **)((char *)arg1 + 0x3ec) = &calibration_bg_pos;
-    *(void **)((char *)arg1 + 0x3b8) = &calibration_mesh_rgbg_weight;
-    *(void **)((char *)arg1 + 0x364) = &calibration_mesh_ls_weight;
-    *(void **)((char *)arg1 + 0x358) = &calibration_mesh_color_temperature;
-    *(void **)((char *)arg1 + 0x39c) = &calibration_luxlow_lut_min;
-    *(void **)((char *)arg1 + 0x3d8) = &calibration_luxlow_lut_max;
-    *(void **)((char *)arg1 + 0x38c) = &calibration_luxlow_lut_step;
-    *(void **)((char *)arg1 + 0x350) = &calibration_luxlow_lut;
-    *(void **)((char *)arg1 + 0x3e8) = &calibration_luxhigh_lut_min;
-    *(void **)((char *)arg1 + 0x3f0) = &calibration_luxhigh_lut_max;
-    *(void **)((char *)arg1 + 0x3d0) = &calibration_luxhigh_lut_step;
-    *(void **)((char *)arg1 + 0x3f4) = &calibration_luxhigh_lut;
-    *(void **)((char *)arg1 + 0x3b0) = &calibration_rglow_lut_min;
-    *(void **)((char *)arg1 + 0x3c0) = &calibration_rglow_lut_max;
-    *(void **)((char *)arg1 + 0x394) = &calibration_rglow_lut_step;
-    *(void **)((char *)arg1 + 0x3e0) = &calibration_rglow_lut;
-    *(void **)((char *)arg1 + 0x35c) = &calibration_rghigh_lut_min;
-    *(void **)((char *)arg1 + 0x384) = &calibration_rghigh_lut_max;
-    *(void **)((char *)arg1 + 0x3f8) = &calibration_rghigh_lut_step;
-    *(void **)((char *)arg1 + 0x3d4) = &calibration_rghigh_lut;
-    *(void **)((char *)arg1 + 0x398) = &calibration_wb_strength;
-    *(void **)((char *)arg1 + 0x3dc) = &calibration_sky_lux_th;
-    *(void **)((char *)arg1 + 0x3fc) = &calibration_awb_scene_presets;
-    *(void **)((char *)arg1 + 0x380) = &calibration_ct_rg_pos_calc;
-    *(void **)((char *)arg1 + 0x390) = &calibration_ct_bg_pos_calc;
-    *(void **)((char *)arg1 + 0x3ac) = &calibration_color_temp;
-    *(void **)((char *)arg1 + 0x374) = &calibration_ct65pos;
-    *(void **)((char *)arg1 + 0x3c4) = &calibration_ct40pos;
-    *(void **)((char *)arg1 + 0x360) = &calibration_ct30pos;
-    *(void **)((char *)arg1 + 0x25c) = &calibration_evtolux_ev_lut_linear;
-    *(void **)((char *)arg1 + 0x260) = &calibration_evtolux_ev_lut_fs_hdr;
-    *(void **)((char *)arg1 + 0x3cc) = &calibration_evtolux_lux_lut;
-    *(void **)((char *)arg1 + 0x1d0) = &calibration_black_level_r_linear;
-    *(void **)((char *)arg1 + 0x20c) = &calibration_black_level_gr_linear;
-    *(void **)((char *)arg1 + 0x1f8) = &calibration_black_level_gb_linear;
-    *(void **)((char *)arg1 + 0x1e4) = &calibration_black_level_b_linear;
-    *(void **)((char *)arg1 + 0x3a4) = &calibration_static_wb;
-    *(void **)((char *)arg1 + 0x378) = &calibration_auto_wb;
-    *(void **)((char *)arg1 + 0x3a0) = &calibration_skin_tone_ccm;
-    *(void **)((char *)arg1 + 0x354) = &calibration_mt_absolute_ls_a_ccm_linear;
-    *(void **)((char *)arg1 + 0x370) = &calibration_mt_absolute_ls_d40_ccm_linear;
-    *(void **)((char *)arg1 + 0x36c) = &calibration_mt_absolute_ls_d50_ccm_linear;
-    *(void **)((char *)arg1 + 0x3c8) = &calibration_mt_absolute_ls_a_ccm_hdr;
-    *(void **)((char *)arg1 + 0x3b4) = &calibration_mt_absolute_ls_d40_ccm_hdr;
-    *(void **)((char *)arg1 + 0x3e4) = &calibration_mt_absolute_ls_d50_ccm_hdr;
-    *(void **)((char *)arg1 + 0x270) = &calibration_shading_ls_a_r;
-    *(void **)((char *)arg1 + 0x284) = &calibration_shading_ls_a_g;
-    *(void **)((char *)arg1 + 0x298) = &calibration_shading_ls_a_b;
-    *(void **)((char *)arg1 + 0x2ac) = &calibration_shading_ls_tl84_r;
-    *(void **)((char *)arg1 + 0x2c0) = &calibration_shading_ls_tl84_g;
-    *(void **)((char *)arg1 + 0x2d4) = &calibration_shading_ls_tl84_b;
-    *(void **)((char *)arg1 + 0x2e8) = &calibration_shading_ls_d65_r;
-    *(void **)((char *)arg1 + 0x2fc) = &calibration_shading_ls_d65_g;
-    *(void **)((char *)arg1 + 0x310) = &calibration_shading_ls_d65_b;
-    *(void **)((char *)arg1 + 0x274) = &calibration_shading_ls_a_r_wdr;
-    *(void **)((char *)arg1 + 0x288) = &calibration_shading_ls_a_g_wdr;
-    *(void **)((char *)arg1 + 0x29c) = &calibration_shading_ls_a_b_wdr;
-    *(void **)((char *)arg1 + 0x2b0) = &calibration_shading_ls_tl84_r_wdr;
-    *(void **)((char *)arg1 + 0x2c4) = &calibration_shading_ls_tl84_g_wdr;
-    *(void **)((char *)arg1 + 0x2d8) = &calibration_shading_ls_tl84_b_wdr;
-    *(void **)((char *)arg1 + 0x2ec) = &calibration_shading_ls_d65_r_wdr;
-    *(void **)((char *)arg1 + 0x300) = &calibration_shading_ls_d65_g_wdr;
-    *(void **)((char *)arg1 + 0x314) = &calibration_shading_ls_d65_b_wdr;
-    *(void **)((char *)arg1 + 0x37c) = &calibration_awb_warming_ls_a;
-    *(void **)((char *)arg1 + 0x3a8) = &calibration_awb_warming_ls_d40;
-    *(void **)((char *)arg1 + 0x368) = &calibration_awb_warming_ls_d50;
-    *(void **)((char *)arg1 + 4) = &calibration_noise_profile_linear;
-    *(void **)((char *)arg1 + 0x18) = &calibration_demosaic_linear;
-    *(void **)((char *)arg1 + 8) = &calibration_noise_profile_fs_hdr;
-    *(void **)((char *)arg1 + 0x1c) = &calibration_demosaic_fs_hdr;
-    *(void **)((char *)arg1 + 0x6c) = &calibration_gamma_fe_0_fs_hdr;
-    *(void **)((char *)arg1 + 0x80) = &calibration_gamma_fe_1_fs_hdr;
-    *(void **)((char *)arg1 + 0x1d4) = &calibration_black_level_r_fs_hdr;
-    *(void **)((char *)arg1 + 0x210) = &calibration_black_level_gr_fs_hdr;
-    *(void **)((char *)arg1 + 0x1fc) = &calibration_black_level_gb_fs_hdr;
-    *(void **)((char *)arg1 + 0x1e8) = &calibration_black_level_b_fs_hdr;
-    *(void **)((char *)arg1 + 0x2c) = &calibration_gamma_linear;
-    *(void **)((char *)arg1 + 0x30) = &calibration_gamma_fs_hdr;
-    *(void **)((char *)arg1 + 0x32c) = &calibration_iridix_rgb2rec709;
-    *(void **)((char *)arg1 + 0x330) = &calibration_iridix_rec709torgb;
-    *(void **)((char *)arg1 + 0x33c) = &calibration_iridix_asymmetry;
-    return 0;
+	if (!cal)
+		return -1;
+
+	cal->table[TX_ISP_T30_CAL_BLACK_LEVEL_FS] = (void *)&calibration_black_level_fs;
+	cal->table[TX_ISP_T30_CAL_DEFECT_PIXELS] = (void *)&calibration_defect_pixels;
+	cal->table[TX_ISP_T30_CAL_LIGHT_SRC] = (void *)&calibration_light_src;
+	cal->table[TX_ISP_T30_CAL_RG_POS] = (void *)&calibration_rg_pos;
+	cal->table[TX_ISP_T30_CAL_BG_POS] = (void *)&calibration_bg_pos;
+	cal->table[TX_ISP_T30_CAL_MESH_RGBG_WEIGHT] = (void *)&calibration_mesh_rgbg_weight;
+	cal->table[TX_ISP_T30_CAL_MESH_LS_WEIGHT] = (void *)&calibration_mesh_ls_weight;
+	cal->table[TX_ISP_T30_CAL_MESH_COLOR_TEMPERATURE] = (void *)&calibration_mesh_color_temperature;
+	cal->table[TX_ISP_T30_CAL_LUXLOW_LUT_MIN] = (void *)&calibration_luxlow_lut_min;
+	cal->table[TX_ISP_T30_CAL_LUXLOW_LUT_MAX] = (void *)&calibration_luxlow_lut_max;
+	cal->table[TX_ISP_T30_CAL_LUXLOW_LUT_STEP] = (void *)&calibration_luxlow_lut_step;
+	cal->table[TX_ISP_T30_CAL_LUXLOW_LUT] = (void *)&calibration_luxlow_lut;
+	cal->table[TX_ISP_T30_CAL_LUXHIGH_LUT_MIN] = (void *)&calibration_luxhigh_lut_min;
+	cal->table[TX_ISP_T30_CAL_LUXHIGH_LUT_MAX] = (void *)&calibration_luxhigh_lut_max;
+	cal->table[TX_ISP_T30_CAL_LUXHIGH_LUT_STEP] = (void *)&calibration_luxhigh_lut_step;
+	cal->table[TX_ISP_T30_CAL_LUXHIGH_LUT] = (void *)&calibration_luxhigh_lut;
+	cal->table[TX_ISP_T30_CAL_RGLOW_LUT_MIN] = (void *)&calibration_rglow_lut_min;
+	cal->table[TX_ISP_T30_CAL_RGLOW_LUT_MAX] = (void *)&calibration_rglow_lut_max;
+	cal->table[TX_ISP_T30_CAL_RGLOW_LUT_STEP] = (void *)&calibration_rglow_lut_step;
+	cal->table[TX_ISP_T30_CAL_RGLOW_LUT] = (void *)&calibration_rglow_lut;
+	cal->table[TX_ISP_T30_CAL_RGHIGH_LUT_MIN] = (void *)&calibration_rghigh_lut_min;
+	cal->table[TX_ISP_T30_CAL_RGHIGH_LUT_MAX] = (void *)&calibration_rghigh_lut_max;
+	cal->table[TX_ISP_T30_CAL_RGHIGH_LUT_STEP] = (void *)&calibration_rghigh_lut_step;
+	cal->table[TX_ISP_T30_CAL_RGHIGH_LUT] = (void *)&calibration_rghigh_lut;
+	cal->table[TX_ISP_T30_CAL_WB_STRENGTH] = (void *)&calibration_wb_strength;
+	cal->table[TX_ISP_T30_CAL_SKY_LUX_TH] = (void *)&calibration_sky_lux_th;
+	cal->table[TX_ISP_T30_CAL_AWB_SCENE_PRESETS] = (void *)&calibration_awb_scene_presets;
+	cal->table[TX_ISP_T30_CAL_CT_RG_POS_CALC] = (void *)&calibration_ct_rg_pos_calc;
+	cal->table[TX_ISP_T30_CAL_CT_BG_POS_CALC] = (void *)&calibration_ct_bg_pos_calc;
+	cal->table[TX_ISP_T30_CAL_COLOR_TEMP] = (void *)&calibration_color_temp;
+	cal->table[TX_ISP_T30_CAL_CT65POS] = (void *)&calibration_ct65pos;
+	cal->table[TX_ISP_T30_CAL_CT40POS] = (void *)&calibration_ct40pos;
+	cal->table[TX_ISP_T30_CAL_CT30POS] = (void *)&calibration_ct30pos;
+	cal->table[TX_ISP_T30_CAL_EVTOLUX_EV_LUT_LINEAR] = (void *)&calibration_evtolux_ev_lut_linear;
+	cal->table[TX_ISP_T30_CAL_EVTOLUX_EV_LUT_FS_HDR] = (void *)&calibration_evtolux_ev_lut_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_EVTOLUX_LUX_LUT] = (void *)&calibration_evtolux_lux_lut;
+	cal->table[TX_ISP_T30_CAL_BLACK_LEVEL_R_LINEAR] = (void *)&calibration_black_level_r_linear;
+	cal->table[TX_ISP_T30_CAL_BLACK_LEVEL_GR_LINEAR] = (void *)&calibration_black_level_gr_linear;
+	cal->table[TX_ISP_T30_CAL_BLACK_LEVEL_GB_LINEAR] = (void *)&calibration_black_level_gb_linear;
+	cal->table[TX_ISP_T30_CAL_BLACK_LEVEL_B_LINEAR] = (void *)&calibration_black_level_b_linear;
+	cal->table[TX_ISP_T30_CAL_STATIC_WB] = (void *)&calibration_static_wb;
+	cal->table[TX_ISP_T30_CAL_AUTO_WB] = (void *)&calibration_auto_wb;
+	cal->table[TX_ISP_T30_CAL_SKIN_TONE_CCM] = (void *)&calibration_skin_tone_ccm;
+	cal->table[TX_ISP_T30_CAL_MT_ABSOLUTE_LS_A_CCM_LINEAR] = (void *)&calibration_mt_absolute_ls_a_ccm_linear;
+	cal->table[TX_ISP_T30_CAL_MT_ABSOLUTE_LS_D40_CCM_LINEAR] = (void *)&calibration_mt_absolute_ls_d40_ccm_linear;
+	cal->table[TX_ISP_T30_CAL_MT_ABSOLUTE_LS_D50_CCM_LINEAR] = (void *)&calibration_mt_absolute_ls_d50_ccm_linear;
+	cal->table[TX_ISP_T30_CAL_MT_ABSOLUTE_LS_A_CCM_HDR] = (void *)&calibration_mt_absolute_ls_a_ccm_hdr;
+	cal->table[TX_ISP_T30_CAL_MT_ABSOLUTE_LS_D40_CCM_HDR] = (void *)&calibration_mt_absolute_ls_d40_ccm_hdr;
+	cal->table[TX_ISP_T30_CAL_MT_ABSOLUTE_LS_D50_CCM_HDR] = (void *)&calibration_mt_absolute_ls_d50_ccm_hdr;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_A_R] = (void *)&calibration_shading_ls_a_r;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_A_G] = (void *)&calibration_shading_ls_a_g;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_A_B] = (void *)&calibration_shading_ls_a_b;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_TL84_R] = (void *)&calibration_shading_ls_tl84_r;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_TL84_G] = (void *)&calibration_shading_ls_tl84_g;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_TL84_B] = (void *)&calibration_shading_ls_tl84_b;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_D65_R] = (void *)&calibration_shading_ls_d65_r;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_D65_G] = (void *)&calibration_shading_ls_d65_g;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_D65_B] = (void *)&calibration_shading_ls_d65_b;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_A_R_WDR] = (void *)&calibration_shading_ls_a_r_wdr;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_A_G_WDR] = (void *)&calibration_shading_ls_a_g_wdr;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_A_B_WDR] = (void *)&calibration_shading_ls_a_b_wdr;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_TL84_R_WDR] = (void *)&calibration_shading_ls_tl84_r_wdr;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_TL84_G_WDR] = (void *)&calibration_shading_ls_tl84_g_wdr;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_TL84_B_WDR] = (void *)&calibration_shading_ls_tl84_b_wdr;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_D65_R_WDR] = (void *)&calibration_shading_ls_d65_r_wdr;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_D65_G_WDR] = (void *)&calibration_shading_ls_d65_g_wdr;
+	cal->table[TX_ISP_T30_CAL_SHADING_LS_D65_B_WDR] = (void *)&calibration_shading_ls_d65_b_wdr;
+	cal->table[TX_ISP_T30_CAL_AWB_WARMING_LS_A] = (void *)&calibration_awb_warming_ls_a;
+	cal->table[TX_ISP_T30_CAL_AWB_WARMING_LS_D40] = (void *)&calibration_awb_warming_ls_d40;
+	cal->table[TX_ISP_T30_CAL_AWB_WARMING_LS_D50] = (void *)&calibration_awb_warming_ls_d50;
+	cal->table[TX_ISP_T30_CAL_NOISE_PROFILE_LINEAR] = (void *)&calibration_noise_profile_linear;
+	cal->table[TX_ISP_T30_CAL_DEMOSAIC_LINEAR] = (void *)&calibration_demosaic_linear;
+	cal->table[TX_ISP_T30_CAL_NOISE_PROFILE_FS_HDR] = (void *)&calibration_noise_profile_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_DEMOSAIC_FS_HDR] = (void *)&calibration_demosaic_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_GAMMA_FE_0_FS_HDR] = (void *)&calibration_gamma_fe_0_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_GAMMA_FE_1_FS_HDR] = (void *)&calibration_gamma_fe_1_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_BLACK_LEVEL_R_FS_HDR] = (void *)&calibration_black_level_r_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_BLACK_LEVEL_GR_FS_HDR] = (void *)&calibration_black_level_gr_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_BLACK_LEVEL_GB_FS_HDR] = (void *)&calibration_black_level_gb_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_BLACK_LEVEL_B_FS_HDR] = (void *)&calibration_black_level_b_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_GAMMA_LINEAR] = (void *)&calibration_gamma_linear;
+	cal->table[TX_ISP_T30_CAL_GAMMA_FS_HDR] = (void *)&calibration_gamma_fs_hdr;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_RGB2REC709] = (void *)&calibration_iridix_rgb2rec709;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_REC709TORGB] = (void *)&calibration_iridix_rec709torgb;
+	cal->table[TX_ISP_T30_CAL_IRIDIX_ASYMMETRY] = (void *)&calibration_iridix_asymmetry;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f310 origin=model_output original=init_isp_set */
@@ -36420,312 +36571,11 @@ int32_t GET_API2FRM_IDX(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ba8c origin=fragment_seed original=apical_api_init_idx_array */
 int32_t apical_api_init_idx_array(void)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
-
-	memcpy(API2FRM_IDX, api2frm_idx_default,
-	       sizeof(api2frm_idx_default));
+	/* Vendor fn 0x2ba8c fills the 140-entry API-to-firmware index map with
+	 * halfword stores; api2frm_idx_default holds the same 140 values in store
+	 * order (checked against the lifted store sequence, 2026-12-01). */
+	memcpy(API2FRM_IDX, api2frm_idx_default, sizeof(api2frm_idx_default));
 	return (int32_t)(uintptr_t)API2FRM_IDX;
-
-    v0 = (uintptr_t *)memset((void *)(int32_t *)&vic_cmd_buf, 277, 280);
-
-    v0 = 239;
-
-    *(uint16_t *)((char *)&vic_cmd_buf + -31552) = v0;
-    v1 = 226;
-    v0 = s0 - 31552;
-    *(uint16_t *)((char *)((char *)&frame_delay_10417 + 0x2)) = v1;
-    v1 = 251;
-    *(uint16_t *)((char *)&_qlock1) = v1;
-    v1 = 238;
-    *(uint16_t *)((char *)((char *)&_qlock1 + 0x2)) = v1;
-    v1 = 217;
-    *(uint16_t *)((char *)&_qlock2) = v1;
-    v1 = 214;
-    *(uint16_t *)((char *)((char *)&_qlock2 + 0x2)) = v1;
-    v1 = 231;
-    *(uint16_t *)((char *)&rg_avg) = v1;
-    v1 = 246;
-    *(uint16_t *)((char *)((char *)&rg_avg + 0x2)) = v1;
-    v1 = 227;
-    *(uint16_t *)((char *)&gb_avg) = v1;
-    v1 = 212;
-    *(uint16_t *)((char *)((char *)&gb_avg + 0x2)) = v1;
-    v1 = 250;
-    *(uint16_t *)((char *)&sp_9007) = v1;
-    v1 = 252;
-    *(uint16_t *)((char *)((char *)&sp_9007 + 0x2)) = v1;
-    v1 = 244;
-    *(uint16_t *)((char *)((char *)&sp_9007 + 0x4)) = v1;
-    v1 = 253;
-    *(uint16_t *)((char *)((char *)&sp_9007 + 0x6)) = v1;
-    v1 = 236;
-    *(uint16_t *)((char *)&fsp_9008) = v1;
-
-    v1 = 240;
-
-    *(uint16_t *)((char *)((char *)&fsp_9008 + 0x2)) = v1;
-    v1 = 229;
-    *(uint16_t *)((char *)((char *)&fsp_9008 + 0x4)) = v1;
-    v1 = 248;
-    *(uint16_t *)((char *)((char *)&fsp_9008 + 0x6)) = v1;
-    v1 = 215;
-    *(uint16_t *)((char *)&csp_9009) = v1;
-    v1 = 225;
-    *(uint16_t *)((char *)((char *)&csp_9009 + 0x2)) = v1;
-    v1 = 254;
-    *(uint16_t *)((char *)((char *)&csp_9009 + 0x4)) = v1;
-    v1 = 245;
-    *(uint16_t *)((char *)((char *)&csp_9009 + 0x6)) = v1;
-    v1 = 230;
-    *(uint16_t *)((char *)&sp_9015) = v1;
-    v1 = 247;
-    *(uint16_t *)((char *)((char *)&sp_9015 + 0x2)) = v1;
-    v1 = 224;
-    *(uint16_t *)((char *)((char *)&sp_9015 + 0x4)) = v1;
-    v1 = 228;
-    *(uint16_t *)((char *)((char *)&sp_9015 + 0x6)) = v1;
-    v1 = 235;
-    *(uint16_t *)((char *)&fsp_9016) = v1;
-    v1 = 221;
-    *(uint16_t *)((char *)((char *)&fsp_9016 + 0x2)) = v1;
-    v1 = 241;
-    *(uint16_t *)((char *)((char *)&fsp_9016 + 0x4)) = v1;
-    v1 = 216;
-    *(uint16_t *)((char *)((char *)&fsp_9016 + 0x6)) = v1;
-    v1 = 151;
-
-    *(uint16_t *)((char *)&csp_9017) = v1;
-    v1 = 152;
-    *(uint16_t *)((char *)((char *)&csp_9017 + 0x2)) = v1;
-    v1 = 243;
-    *(uint16_t *)((char *)((char *)&csp_9017 + 0x4)) = v1;
-    v1 = 116;
-    *(uint16_t *)((char *)((char *)&csp_9017 + 0x6)) = v1;
-    v1 = 131;
-    *(uint16_t *)((char *)&fmv_9018) = v1;
-    v1 = 126;
-    *(uint16_t *)((char *)((char *)&fmv_9018 + 0x2)) = v1;
-    v1 = 121;
-    *(uint16_t *)((char *)((char *)&fmv_9018 + 0x4)) = v1;
-    v1 = 233;
-    *(uint16_t *)((char *)((char *)&fmv_9018 + 0x6)) = v1;
-    v1 = 222;
-    *(uint16_t *)((char *)&sp_9024) = v1;
-    v1 = 232;
-    *(uint16_t *)((char *)((char *)&sp_9024 + 0x2)) = v1;
-    v1 = 213;
-    *(uint16_t *)((char *)((char *)&sp_9024 + 0x4)) = v1;
-    v1 = 220;
-    *(uint16_t *)((char *)((char *)&sp_9024 + 0x6)) = v1;
-    v1 = 219;
-    *(uint16_t *)((char *)&fsp_9025) = v1;
-    v1 = 242;
-    *(uint16_t *)((char *)((char *)&fsp_9025 + 0x2)) = v1;
-    v1 = 237;
-    *(uint16_t *)((char *)((char *)&fsp_9025 + 0x4)) = v1;
-    v1 = 249;
-
-    *(uint16_t *)((char *)((char *)&fsp_9025 + 0x6)) = v1;
-    v1 = 156;
-    *(uint16_t *)((char *)&fmv_9026) = v1;
-    v1 = 161;
-    *(uint16_t *)((char *)((char *)&fmv_9026 + 0x2)) = v1;
-    v1 = 166;
-    *(uint16_t *)((char *)((char *)&fmv_9026 + 0x4)) = v1;
-    v1 = 171;
-    *(uint16_t *)((char *)((char *)&fmv_9026 + 0x6)) = v1;
-    v1 = 176;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x34)) = v1;
-    v1 = 181;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x36)) = v1;
-    v1 = 186;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x38)) = v1;
-    v1 = 191;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x3a)) = v1;
-    v1 = 196;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x3c)) = v1;
-    v1 = 157;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x3e)) = v1;
-    v1 = 162;
-    *(uint16_t *)((char *)&vic_cmd_buf) = v1;
-    v1 = 167;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x2)) = v1;
-    v1 = 172;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x4)) = v1;
-    v1 = 177;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x6)) = v1;
-    v1 = 182;
-
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x8)) = v1;
-    v1 = 187;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0xa)) = v1;
-    v1 = 192;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0xc)) = v1;
-    v1 = 197;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0xe)) = v1;
-    v1 = 223;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x10)) = v1;
-    v1 = 234;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x12)) = v1;
-    v1 = 218;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x14)) = v1;
-    v1 = 1;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x16)) = v1;
-    v1 = 6;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x18)) = v1;
-    v1 = 2;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x1a)) = v1;
-    v1 = 7;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x1c)) = v1;
-    v1 = 27;
-    *(uint16_t *)((char *)((char *)&vic_cmd_buf + 0x1e)) = v1;
-    v1 = 32;
-    *(uint16_t *)((char *)&dump_vsd) = v1;
-    v1 = 117;
-    *(uint16_t *)((char *)((char *)&dump_vsd + 0x2)) = v1;
-    v1 = 132;
-    *(uint16_t *)((char *)((char *)&dump_vsd + 0x4)) = v1;
-    v1 = 127;
-
-    *(uint16_t *)((char *)((char *)&dump_vsd + 0x6)) = v1;
-    v1 = 122;
-    *(uint16_t *)((char *)((char *)&dump_vsd + 0x8)) = v1;
-    v1 = 11;
-    *(uint16_t *)((char *)((char *)&dump_vsd + 0xa)) = v1;
-    v1 = 12;
-    *(uint16_t *)((char *)((char *)&dump_vsd + 0xc)) = v1;
-    v1 = 203;
-    *(uint16_t *)((char *)((char *)&dump_vsd + 0xe)) = v1;
-    v1 = 204;
-    *(uint16_t *)((char *)&video_input_cmd_buf) = v1;
-    v1 = 207;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x2)) = v1;
-    v1 = 268;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x4)) = v1;
-    v1 = 136;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x6)) = v1;
-    v1 = 137;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x8)) = v1;
-    v1 = 141;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0xa)) = v1;
-    v1 = 142;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0xc)) = v1;
-    v1 = 201;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0xe)) = v1;
-    v1 = 267;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x10)) = v1;
-    v1 = 266;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x12)) = v1;
-    v1 = 262;
-
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x14)) = v1;
-    v1 = 263;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x16)) = v1;
-    v1 = 264;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x18)) = v1;
-    v1 = 256;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x1a)) = v1;
-    v1 = 257;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x1c)) = v1;
-    v1 = 258;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x1e)) = v1;
-    v1 = 259;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x20)) = v1;
-    v1 = 260;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x22)) = v1;
-    v1 = 91;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x24)) = v1;
-    v1 = 92;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x26)) = v1;
-    v1 = 208;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x28)) = v1;
-    v1 = 209;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x2a)) = v1;
-    v1 = 210;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x2c)) = v1;
-    v1 = 211;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x2e)) = v1;
-    v1 = 36;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x30)) = v1;
-    v1 = 37;
-
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x32)) = v1;
-    v1 = 41;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x34)) = v1;
-    v1 = 42;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x36)) = v1;
-    v1 = 206;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x38)) = v1;
-    v1 = 46;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x3a)) = v1;
-    v1 = 47;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x3c)) = v1;
-    v1 = 51;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x3e)) = v1;
-    v1 = 52;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x40)) = v1;
-    v1 = 56;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x42)) = v1;
-    v1 = 57;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x44)) = v1;
-    v1 = 61;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x46)) = v1;
-    v1 = 62;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x48)) = v1;
-    v1 = 66;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x4a)) = v1;
-    v1 = 67;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x4c)) = v1;
-    v1 = 71;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x4e)) = v1;
-    v1 = 72;
-
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x50)) = v1;
-    v1 = 101;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x52)) = v1;
-    v1 = 102;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x54)) = v1;
-    v1 = 106;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x56)) = v1;
-    v1 = 107;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x58)) = v1;
-    v1 = 111;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x5a)) = v1;
-    v1 = 112;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x5c)) = v1;
-    v1 = 81;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x5e)) = v1;
-    v1 = 82;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x60)) = v1;
-    v1 = 202;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x62)) = v1;
-    v1 = 86;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x64)) = v1;
-    v1 = 87;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x66)) = v1;
-    v1 = 205;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x68)) = v1;
-    v1 = 269;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x6a)) = v1;
-    v1 = 270;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x6c)) = v1;
-    v1 = 265;
-
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x6e)) = v1;
-    v1 = 146;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x70)) = v1;
-    v1 = 147;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x72)) = v1;
-    v1 = 261;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x74)) = v1;
-    v1 = 276;
-    s0 = local_10;
-    *(uint16_t *)((char *)((char *)&video_input_cmd_buf + 0x76)) = v1;
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002bf28 origin=model_output original=apical_command */
@@ -39405,18 +39255,6 @@ static u32 tx_isp_t30_histogram_metered_mean(
 	return max_t(u32, (u32)(weighted / (population * 2)), 1);
 #endif
 }
-
-enum tx_isp_t30_calibration_id {
-	TX_ISP_T30_CAL_AE_CORRECTION_LINEAR = 41,
-	TX_ISP_T30_CAL_AE_BALANCED_LINEAR = 146,
-	TX_ISP_T30_CAL_AE_EXPOSURE_CORRECTION = 206,
-	TX_ISP_T30_CAL_MESH_COLOR_TEMPERATURE = 214,
-	TX_ISP_T30_CAL_RG_POS = 226,
-	TX_ISP_T30_CAL_STATIC_WB = 233,
-	TX_ISP_T30_CAL_MESH_RGBG_WEIGHT = 238,
-	TX_ISP_T30_CAL_BG_POS = 251,
-	TX_ISP_T30_CAL_AWB_AVG_COEF = 262,
-};
 
 static const void *tx_isp_t30_calibration_data(u32 id, u16 min_cols,
 					       u16 width)
