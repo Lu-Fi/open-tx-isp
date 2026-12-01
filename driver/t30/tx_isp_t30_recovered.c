@@ -937,11 +937,37 @@ static unsigned char stab[60] __aligned(4);
 #include "tx_isp_t30_fps_cnt.h"
 static const uint8_t CSWTCH_192[10];
 #include "tx_isp_t30_tuning_math.h"
-static const uint16_t resize_height_write_table[5] = {
-	0x14b4, 0x14c2, 0x14cc, 0x14d6, 0x14e0
+/*
+ * Crop-window selectors of the image_resize_* commands and the byte offsets
+ * of the matching height words in struct t20_isp_ctx.  The OEM height
+ * command indexes these 16-bit offset tables instead of using a code jump
+ * table (the width twin does); the offsets are verified against the named
+ * fields right after tx_isp_t20_fsm.h is included below.
+ */
+enum {
+	T30_WIN_FR_CROP = 0x13,
+	T30_WIN_DS1_CROP,
+	T30_WIN_DS1_SCALER,
+	T30_WIN_DS2_CROP,
+	T30_WIN_DS2_SCALER,
+	T30_WIN_COUNT = 5
 };
-static const uint16_t resize_height_read_table[5] = {
-	0x14b4, 0x14c2, 0x14cc, 0x14d6, 0x14e0
+
+enum {
+	T30_HEIGHT_FR_CROP = 0x14b4,		/* crop.fr.crop.height */
+	T30_HEIGHT_DS1_CROP = 0x14c2,		/* crop.ds1.crop.height */
+	T30_HEIGHT_DS1_SCALER = 0x14cc,		/* crop.ds1.scaled_height */
+	T30_HEIGHT_DS2_CROP = 0x14d6,		/* crop.ds2.crop.height */
+	T30_HEIGHT_DS2_SCALER = 0x14e0		/* crop.ds2.scaled_height */
+};
+
+static const uint16_t resize_height_write_table[T30_WIN_COUNT] = {
+	T30_HEIGHT_FR_CROP, T30_HEIGHT_DS1_CROP, T30_HEIGHT_DS1_SCALER,
+	T30_HEIGHT_DS2_CROP, T30_HEIGHT_DS2_SCALER
+};
+static const uint16_t resize_height_read_table[T30_WIN_COUNT] = {
+	T30_HEIGHT_FR_CROP, T30_HEIGHT_DS1_CROP, T30_HEIGHT_DS1_SCALER,
+	T30_HEIGHT_DS2_CROP, T30_HEIGHT_DS2_SCALER
 };
 #include "tx_isp_t30_awb_preset.h"	/* get_awb_idx table (ko .rodata 0xdec) */
 #include "tx_isp_t30_temper.h"	/* Temper attr system-table items (SDK s/g_attr) */
@@ -2420,6 +2446,16 @@ struct apical_sbus_dev {
 	uint32_t (*read)(struct apical_sbus_dev *dev, uint32_t offset, uint32_t size);
 	void (*write_fn)(struct apical_sbus_dev *dev, uint32_t offset,
 			 uint32_t value, uint32_t size);
+};
+/*
+ * Recovered T30 firmware SBUS view: flags word at 0x00, sample callback at
+ * 0x04 (baseline asm loads it with "lw a3,4(a0)").  The SDK apical_sbus_t
+ * places read_sample at 0x10 instead; this baseline variant does not.
+ */
+struct t30_sbus_view {
+	uint32_t mask;
+	uint32_t (*read_sample)(struct t30_sbus_view *bus, uint32_t addr,
+				uint32_t sample_size);
 };
 static inline uint16_t byte_swap16(uint16_t v)
 {
@@ -6201,7 +6237,7 @@ uint32_t isp_lfb_config_default_dma(uint32_t a0, uint32_t a1, uint32_t a2, uint3
 void* isp_lfb_config_resolution(uint32_t width, uint32_t height);
 void tx_vic_enable_irq(int32_t irq_mask);
 void tx_vic_disable_irq(int irq);
-int32_t vic_core_ops_init(void *arg1, int32_t arg2, int32_t arg3);
+int32_t vic_core_ops_init(struct tx_isp_t30_subdev *sd, int32_t enable, int32_t printf_value);
 int tx_isp_vic_slake_subdev(void *arg1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int vic_core_ops_ioctl_1(void *file, unsigned int cmd, unsigned int arg) __asm__("vic_core_ops_ioctl");
@@ -6565,6 +6601,21 @@ struct stab_t * init_stab(void);
 int32_t apical_process(void);
 int32_t apical_init(void);
 #include "../t20/tx_isp_t20_fsm.h"
+_Static_assert(T30_HEIGHT_FR_CROP ==
+	       __builtin_offsetof(struct t20_isp_ctx, crop.fr.crop.height),
+	       "T30_HEIGHT_FR_CROP");
+_Static_assert(T30_HEIGHT_DS1_CROP ==
+	       __builtin_offsetof(struct t20_isp_ctx, crop.ds1.crop.height),
+	       "T30_HEIGHT_DS1_CROP");
+_Static_assert(T30_HEIGHT_DS1_SCALER ==
+	       __builtin_offsetof(struct t20_isp_ctx, crop.ds1.scaled_height),
+	       "T30_HEIGHT_DS1_SCALER");
+_Static_assert(T30_HEIGHT_DS2_CROP ==
+	       __builtin_offsetof(struct t20_isp_ctx, crop.ds2.crop.height),
+	       "T30_HEIGHT_DS2_CROP");
+_Static_assert(T30_HEIGHT_DS2_SCALER ==
+	       __builtin_offsetof(struct t20_isp_ctx, crop.ds2.scaled_height),
+	       "T30_HEIGHT_DS2_SCALER");
 int32_t apical_interrupt_frame_start(int32_t *fsm_ptr);
 int32_t apical_interrupt_ae_stats(int32_t *fsm_ptr);
 int32_t apical_interrupt_awb_stats(int32_t *fsm_ptr);
@@ -6700,7 +6751,7 @@ int32_t test_pattern_enable(int32_t arg1, int32_t arg2, char arg3, int32_t *arg4
 int32_t test_pattern(int32_t arg1, int32_t arg2, char arg3, int32_t *arg4);
 int32_t fr_pipe_status(int32_t arg1, int32_t arg2, char arg3, int32_t *arg4);
 int32_t ds1_pipe_status(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
-int32_t ds2_pipe_status(int32_t arg1, int32_t arg2, char arg3, int32_t *arg4);
+int32_t ds2_pipe_status(int32_t unused_ctx, int32_t value, char direction, int32_t *result);
 int32_t resolution_active_image(void *arg1, int32_t arg2, char arg3, int32_t *arg4);
 int32_t fps_mode(void *ctx, int32_t unused_value, char direction, int32_t *result);
 int32_t set_sensor_fps(void *arg1, int32_t arg2, char arg3, int32_t *arg4);
@@ -6904,7 +6955,7 @@ int32_t crop_fsm_clear(void *fsm);
 int32_t crop_request_interrupt(int32_t *fsm, int32_t mask);
 int32_t crop_fsm_switch_state(int32_t *arg1, int32_t arg2);
 int32_t crop_fsm_process_state(int32_t *arg1);
-int32_t crop_fsm_process_event(int32_t *arg1, int32_t arg2);
+int32_t crop_fsm_process_event(int32_t *fsm_ptr, int32_t event);
 int32_t general_fsm_clear(struct t20_fsm_general *fsm);
 int32_t general_request_interrupt(int32_t *fsm, int32_t mask);
 void general_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state);
@@ -6920,7 +6971,7 @@ int32_t matrix_yuv_request_interrupt(int32_t *arg1, int32_t arg2);
 int32_t matrix_yuv_fsm_switch_state(int32_t *arg1, int32_t arg2);
 void matrix_yuv_fsm_process_state(int32_t *arg1);
 int32_t matrix_yuv_fsm_process_event(int32_t *fsm_ptr, int32_t event);
-uint32_t apical_sbus_read_u8(int32_t *arg1, uint32_t arg2);
+uint32_t apical_sbus_read_u8(struct t30_sbus_view *bus, uint32_t addr);
 uint32_t apical_sbus_read_u16(int32_t *dev, uint32_t addr);
 uint32_t apical_sbus_read_u32(struct apical_sbus_dev *dev, uint32_t offset);
 int32_t apical_sbus_write_u8(struct t20_sbus *bus, int32_t addr, uint32_t value);
@@ -6956,7 +7007,8 @@ uint32_t awb_init(void *arg1);
 void awb_read_statistics(int32_t *fsm);
 int32_t AWB_fsm_process_interrupt(int32_t *arg1, char arg2);
 int32_t awb_zones_calculate(void);
-int32_t compute_weight(int32_t arg1, int32_t arg2, void *arg3, int32_t *arg4, void *arg5, void *arg6);
+int32_t compute_weight(int32_t ratio, int32_t offset, void *valid_flags,
+		       int32_t *weights, void *factors, void *fsm);
 int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *arg1);
 int32_t awb_calc_avg_weighted_gr_gb(int32_t *awb_fsm);
 int32_t awb_process_temp_and_shift(void);
@@ -8347,39 +8399,39 @@ void tx_vic_disable_irq(int irq)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000013b4 origin=model_output original=vic_core_ops_init */
-int32_t vic_core_ops_init(void *arg1, int32_t arg2, int32_t arg3)
+int32_t vic_core_ops_init(struct tx_isp_t30_subdev *sd, int32_t enable, int32_t printf_value)
 {
-    void *s0;
-    int32_t v1;
-    int32_t *result;
+	struct tx_isp_t30_vic_device *vic_dev;
+	int32_t state;
+	int32_t result;
 
-    if (arg1 == NULL)
-        goto err;
-    if ((uint32_t)arg1 >= 0xfffff001u)
-        goto err;
+	if (sd == NULL)
+		goto invalid;
+	if ((uint32_t)sd >= 0xfffff001u)
+		goto invalid;
 
-    result = arg2;
-    s0 = *(void **)((char *)arg1 + 0xd4);
-    v1 = *(int32_t *)((char *)s0 + 0x124);
+	result = enable;
+	vic_dev = sd->dev_priv;
+	state = vic_dev->state;
 
-    if (arg2 != 0) {
-        if (v1 != 3) {
-            tx_vic_enable_irq(0x5310000);
-            *(int32_t *)((char *)s0 + 0x124) = 3;
-        }
-        return 0;
-    }
+	if (enable != 0) {
+		if (state != 3) {
+			tx_vic_enable_irq(0x5310000);
+			vic_dev->state = 3;
+		}
+		return 0;
+	}
 
-    if (v1 != 2) {
-        tx_vic_disable_irq(0x5310000);
-        result = arg2;
-        *(int32_t *)((char *)s0 + 0x124) = 2;
-    }
-    return result;
+	if (state != 2) {
+		tx_vic_disable_irq(0x5310000);
+		result = enable;
+		vic_dev->state = 2;
+	}
+	return result;
 
-err:
-    isp_printf(2, "The parameter is invalid!\n", arg3);
-    return -22;
+invalid:
+	isp_printf(2, "The parameter is invalid!\n", printf_value);
+	return -22;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001464 origin=model_output original=tx_isp_vic_slake_subdev */
@@ -8650,12 +8702,22 @@ int video_input_cmd_open(struct inode *inode, struct file *file)
     return private_single_open_size(file, video_input_cmd_show, PDE_DATA(inode), 0x200);
 }
 
+/*
+ * OEM vin_probe's error path prints bytes 2 and 3 of the platform_data
+ * pointer value itself, not the descriptor it points at (baseline asm:
+ * lbu 90/91(pdev)).  Keep that exact ABI and name the pointer slot.
+ */
+struct tx_isp_t30_platform_data_slot {
+    u8 before_platform_data[offsetof(struct platform_device, dev.platform_data)];
+    u8 pointer_bytes[sizeof(void *)];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001a08 origin=model_output original=tx_isp_vin_probe */
 int tx_isp_vin_probe(struct platform_device *pdev)
 {
-	void *vin;
+	struct tx_isp_t30_vin_device *vin;
+	struct tx_isp_t30_platform_data_slot *pdata;
 	int ret;
-	uint32_t *ver;
 
 	vin = kmem_cache_alloc(kmalloc_caches[8], 0x80d0);
 	if (!vin) {
@@ -8663,26 +8725,25 @@ int tx_isp_vin_probe(struct platform_device *pdev)
 		return -ENOMEM;
 	}
 
-	__mutex_init((void *)((char *)vin + 0xe8), "(&vin->mlock)", (struct lock_class_key *)0);
-	*(void **)((char *)vin + 0xdc) = (void *)((char *)vin + 0xdc);
-	*(void **)((char *)vin + 0xe0) = (void *)((char *)vin + 0xdc);
-	*(uint32_t *)((char *)vin + 0xf8) = 0;
-	*(uint32_t *)((char *)vin + 0xe4) = 0;
+	__mutex_init(&vin->mlock, "(&vin->mlock)", (struct lock_class_key *)0);
+	INIT_LIST_HEAD(&vin->sensors);
+	vin->refcnt = 0;
+	vin->active = NULL;
 
-	ver = (uint32_t *)((char *)pdev + 0x58);
-	ret = tx_isp_subdev_init(pdev, vin, (void *)&vin_subdev_ops);
+	pdata = (struct tx_isp_t30_platform_data_slot *)pdev;
+	ret = tx_isp_subdev_init(pdev, &vin->sd, (void *)&vin_subdev_ops);
 	if (ret != 0) {
 		isp_printf(2, "Failed to init isp module(%d.%d)\n",
-			   *(uint8_t *)((char *)ver + 2),
-			   *(uint8_t *)((char *)ver + 3));
+			   pdata->pointer_bytes[2],
+			   pdata->pointer_bytes[3]);
 		kfree(vin);
 		return -ENOMEM;
 	}
 
-	*(void **)((char *)vin + 0xd8) = vin;
+	vin->sd.host_priv = vin;
 	private_platform_set_drvdata(pdev, vin);
-	*(void **)((char *)vin + 0x34) = (void *)&video_input_cmd_fops;
-	*(uint32_t *)((char *)vin + 0xf4) = 1;
+	vin->sd.module.debug_ops = &video_input_cmd_fops;
+	vin->state = TX_ISP_T30_MODULE_SLAKE;
 	return ret;
 }
 
@@ -29897,18 +29958,20 @@ int32_t ds1_pipe_status(int32_t unused_ctx, int32_t value, char direction, int32
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021280 origin=model_output original=ds2_pipe_status */
-int32_t ds2_pipe_status(int32_t arg1, int32_t arg2, char arg3, int32_t *arg4)
+int32_t ds2_pipe_status(int32_t unused_ctx, int32_t value, char direction,
+			int32_t *result)
 {
-	uint32_t cmd = (uint32_t)arg3 & 0xff;
+	uint32_t cmd = (uint32_t)direction & 0xff;
+	int32_t status;
 
-	*arg4 = 0;
+	*result = 0;
 
 	if (cmd == 0) {
 		uint32_t val;
 
-		if (arg2 == 12)
+		if (value == 12)
 			val = APICAL_READ_32(0xd00) | 0x200;
-		else if (arg2 != 13)
+		else if (value != 13)
 			return 0;
 		else
 			val = APICAL_READ_32(0xd00) & 0xfffffdff;
@@ -29920,15 +29983,11 @@ int32_t ds2_pipe_status(int32_t arg1, int32_t arg2, char arg3, int32_t *arg4)
 	if (cmd != 1)
 		return 2;
 
-	{
-		int32_t status = 13;
+	status = 13;
+	if ((APICAL_READ_32(0xd00) & 0x200) != 0)
+		status = 12;
 
-		if (((APICAL_READ_32(0xd00) & 0x200) != 0) == 1)
-			status = 12;
-
-		*arg4 = status;
-	}
-
+	*result = status;
 	return 0;
 }
 
@@ -30273,8 +30332,8 @@ int32_t image_resize_height(void *arg1, int32_t arg2, char arg3, uint32_t *arg4)
     *arg4 = 0;
 
     if (mode == 0) {
-        if (height - 0x13 < 5) {
-            idx = height - 0x13;
+        if (height - T30_WIN_FR_CROP < T30_WIN_COUNT) {
+            idx = height - T30_WIN_FR_CROP;
             *(uint16_t *)((uintptr_t)base + resize_height_write_table[idx]) = (uint16_t)arg2;	/* #695: vendor sh 5300.. */
             return 0;
         }
@@ -30286,9 +30345,9 @@ int32_t image_resize_height(void *arg1, int32_t arg2, char arg3, uint32_t *arg4)
         return 1;
     }
 
-    if (height - 0x13 < 5) {
+    if (height - T30_WIN_FR_CROP < T30_WIN_COUNT) {
         uint32_t high = (uint32_t)arg2 & 0xffff0000u;
-        idx = height - 0x13;
+        idx = height - T30_WIN_FR_CROP;
         *arg4 = high | base[(size_t)resize_height_read_table[idx] / 2];
         return 0;
     }
@@ -30666,39 +30725,46 @@ int32_t ae_split_preset(void *ctx, int32_t value, char direction, int32_t *resul
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021f5c origin=model_output original=ae_gain */
-int32_t ae_gain(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
+int32_t ae_gain(void *ctx, int32_t value, char direction, int32_t *result)
 {
-	uint32_t mode = (uint32_t)(uint8_t)arg3;
-	int32_t *result;
+	struct t20_isp_ctx *isp = ctx;
+	uint32_t mode = (uint32_t)(uint8_t)direction;
+	/*
+	 * Keep the status as a pointer-sized temporary, as in the lifted code:
+	 * GCC otherwise allocates the manual-gain branch in different
+	 * registers and the function is no longer bit-exact.
+	 */
+	int32_t *status;
 	uint32_t v;
 
-	*arg4 = 0;
+	*result = 0;
 
 	if (mode != 0) {
-		result = 2;
+		status = 2;
 
 		if (mode == 1) {
-			uint32_t *p = (uint32_t *)arg1;
-			v = math_exp2(p[0x2cc / 4] + p[0x2d0 / 4] + p[0x2d4 / 4], 0x10, 8);
-			*arg4 = (int32_t)v;
-			((void **)(uintptr_t)p)[0x114 / 4] = v;
+			v = math_exp2(isp->cmos.sensor_again_log2 +
+				      isp->cmos.sensor_dgain_log2 +
+				      isp->cmos.isp_dgain_log2, 0x10, 8);
+			*result = (int32_t)v;
+			isp->cmos.field_14 = v;
 			return 0;
 		}
 	} else {
-		result = 3;
+		status = 3;
 
-		if (((uint8_t *)arg1)[0x110] != 0) {
-			if ((uint32_t)arg2 < 0x100) {
-				*arg4 = 1;
+		if (isp->cmos.manual_gain != 0) {
+			if ((uint32_t)value < 0x100) {
+				*result = 1;
 				return 5;
 			}
 
-			((uint32_t *)arg1)[0x114 / 4] = arg2;
+			isp->cmos.field_14 = value;
 			return 0;
 		}
 	}
 
-	return result;
+	return status;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000022008 origin=model_output original=ae_exposure */
@@ -31785,39 +31851,39 @@ int32_t temper(int32_t arg1, int32_t arg2, char arg3, int32_t *arg4)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023950 origin=model_output original=temper_strength */
-int32_t temper_strength(int32_t arg1, int32_t arg2, char arg3, int32_t *arg4)
+int32_t temper_strength(int32_t unused_ctx, int32_t value, char direction, int32_t *result)
 {
-    *arg4 = 0;
-    int32_t *result;
-    uint32_t mode = (uint32_t)arg3;
+    *result = 0;
+    uint32_t status;
+    uint32_t mode = (uint32_t)direction;
 
     if ((APICAL_READ_32(0x40) & 0x400) == 0) {
         if (mode == 0) {
-            int32_t flag = APICAL_READ_32(0x2c0) & 1;
-            result = 3;
-            if (flag != 0) {
-                uint8_t val = stab[11];
-                if (val == (uint8_t)flag) {
-                    if ((uint32_t)arg2 >= 0x100) {
-                        *arg4 = val;
+            int32_t enabled = APICAL_READ_32(0x2c0) & 1;
+            status = 3;
+            if (enabled != 0) {
+                uint8_t manual = stab[T30_STAB_MANUAL_TEMPER];
+                if (manual == (uint8_t)enabled) {
+                    if ((uint32_t)value >= 0x100) {
+                        *result = manual;
                         return 5;
                     }
-                    stab[46] = (uint8_t)arg2;
+                    stab[T30_STAB_TEMPER_TARGET] = (uint8_t)value;
                     return 0;
                 }
             }
         } else if (mode == 1) {
-            *arg4 = stab[46];
+            *result = stab[T30_STAB_TEMPER_TARGET];
             return 0;
         } else {
-            /* OEM 0x23070: selector other than 0/1 returns 2 (lift: uninitialised) */
-            result = 2;
+            /* OEM 0x23070: selector other than 0/1 returns 2 */
+            status = 2;
         }
     } else {
-        result = 2;
+        status = 2;
     }
 
-    return result;
+    return status;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023a14 origin=model_output original=defect_pixel */
@@ -31938,7 +32004,7 @@ int32_t register_value(void *arg1, char arg2, char arg3, uint32_t *arg4)
 			return 0;
 		}
 		if (data_size == 8) {
-			*arg4 = apical_sbus_read_u8((int32_t *)reg_ptr, addr);
+			*arg4 = apical_sbus_read_u8((struct t30_sbus_view *)reg_ptr, addr);
 			return 0;
 		}
 		*arg4 = arg3;
@@ -32590,36 +32656,33 @@ int32_t orientation_vflip(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024b34 origin=model_output original=color_mode */
 int32_t color_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 {
+	struct t20_isp_ctx *isp = arg1;
 	uint32_t mode = (uint32_t)arg3;
-	int32_t *result;
 
 	*arg4 = 0;
 
 	if (mode != 0) {
-		result = 2;
 		if (mode == 1) {
-			*arg4 = *(uint16_t *)((char *)arg1 + 0x2e6a);
+			*arg4 = isp->matrix_yuv.color_mode;
 			return 0;
 		}
-		return result;
+		return 2;
 	}
 
 	apical_command(4, 0x79, 0x80, 0, arg4);
 
-	result = 2;
-
 	if ((uint32_t)arg2 >= 0x4f) {
 		if ((uint32_t)arg2 >= 0x53) {
 			if (arg2 != 0x53)
-				return result;
+				return 2;
 			apical_command(4, 0x79, 0x9a, 0, arg4);
 		}
-		*(uint16_t *)((char *)arg1 + 0x2e6a) = (uint16_t)arg2;
-		matrix_yuv_update((char *)arg1 + 0x2d74);
+		isp->matrix_yuv.color_mode = (uint16_t)arg2;
+		matrix_yuv_update(&isp->matrix_yuv);
 		return 0;
 	}
 
-	return result;
+	return 2;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024c18 origin=fragment_seed original=exposure_log2 */
@@ -34155,40 +34218,102 @@ int32_t shading_mesh_load(int32_t wdr_mode)
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000275a4 origin=model_output original=shading_mesh_init */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000275ac origin=model_output original=color_matrix_write */
-int32_t color_matrix_write(void *arg1)
+int32_t color_matrix_write(void *ccm)
 {
-    uint8_t *p = (uint8_t *)arg1;
-    uint16_t val;
+	struct t20_fsm_color_matrix *cm = ccm;
+	uint32_t val;
+	uint16_t field;
 
-    if (*(uint8_t *)(p + 0xae) == 0) {
-        APICAL_WRITE_32(0x480, (APICAL_READ_32(0x480) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0x26));
-        APICAL_WRITE_32(0x484, (APICAL_READ_32(0x484) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0x28));
-        APICAL_WRITE_32(0x488, (APICAL_READ_32(0x488) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0x2a));
-        APICAL_WRITE_32(0x48c, (APICAL_READ_32(0x48c) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0x2c));
-        APICAL_WRITE_32(0x490, (APICAL_READ_32(0x490) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0x2e));
-        APICAL_WRITE_32(0x494, (APICAL_READ_32(0x494) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0x30));
-        APICAL_WRITE_32(0x498, (APICAL_READ_32(0x498) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0x32));
-        APICAL_WRITE_32(0x49c, (APICAL_READ_32(0x49c) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0x34));
-        val = *(uint16_t *)(p + 0x36);
-    } else {
-        APICAL_WRITE_32(0x394, (APICAL_READ_32(0x394) & 0xfffffff8) | 2);
-        APICAL_WRITE_32(0x394, (APICAL_READ_32(0x394) & 0xfffff8ff) | 0x200);
-        APICAL_WRITE_32(0x394, (APICAL_READ_32(0x394) & 0xfff8ffff) | 0x20000);
-        APICAL_WRITE_32(0x398, APICAL_READ_32(0x398) & 0xffffff00);
-        APICAL_WRITE_32(0x398, APICAL_READ_32(0x398) & 0xffff00ff);
-        APICAL_WRITE_32(0x398, APICAL_READ_32(0x398) & 0xff00ffff);
-        APICAL_WRITE_32(0x480, (APICAL_READ_32(0x480) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0xb0));
-        APICAL_WRITE_32(0x484, (APICAL_READ_32(0x484) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0xb2));
-        APICAL_WRITE_32(0x488, (APICAL_READ_32(0x488) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0xb4));
-        APICAL_WRITE_32(0x48c, (APICAL_READ_32(0x48c) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0xb6));
-        APICAL_WRITE_32(0x490, (APICAL_READ_32(0x490) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0xb8));
-        APICAL_WRITE_32(0x494, (APICAL_READ_32(0x494) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0xba));
-        APICAL_WRITE_32(0x498, (APICAL_READ_32(0x498) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0xbc));
-        APICAL_WRITE_32(0x49c, (APICAL_READ_32(0x49c) & 0xffff0000) | *(uint16_t *)((uintptr_t)p + 0xbe));
-        val = *(uint16_t *)(p + 0xc0);
-    }
+	if (cm->manual_matrix_enabled == 0) {
+		val = APICAL_READ_32(0x480);
+		field = cm->out_matrix[0];
+		APICAL_WRITE_32(0x480, field | (val & 0xffff0000));
 
-    return APICAL_WRITE_32(0x4a0, (APICAL_READ_32(0x4a0) & 0xffff0000) | val);
+		val = APICAL_READ_32(0x484);
+		field = cm->out_matrix[1];
+		APICAL_WRITE_32(0x484, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x488);
+		field = cm->out_matrix[2];
+		APICAL_WRITE_32(0x488, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x48c);
+		field = cm->out_matrix[3];
+		APICAL_WRITE_32(0x48c, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x490);
+		field = cm->out_matrix[4];
+		APICAL_WRITE_32(0x490, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x494);
+		field = cm->out_matrix[5];
+		APICAL_WRITE_32(0x494, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x498);
+		field = cm->out_matrix[6];
+		APICAL_WRITE_32(0x498, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x49c);
+		field = cm->out_matrix[7];
+		APICAL_WRITE_32(0x49c, field | (val & 0xffff0000));
+
+		field = cm->out_matrix[8];
+	} else {
+		val = APICAL_READ_32(0x394);
+		APICAL_WRITE_32(0x394, (val & 0xfffffff8) | 2);
+
+		val = APICAL_READ_32(0x394);
+		APICAL_WRITE_32(0x394, (val & 0xfffff8ff) | 0x200);
+
+		val = APICAL_READ_32(0x394);
+		APICAL_WRITE_32(0x394, (val & 0xfff8ffff) | 0x20000);
+
+		val = APICAL_READ_32(0x398);
+		APICAL_WRITE_32(0x398, val & 0xffffff00);
+
+		val = APICAL_READ_32(0x398);
+		APICAL_WRITE_32(0x398, val & 0xffff00ff);
+
+		val = APICAL_READ_32(0x398);
+		APICAL_WRITE_32(0x398, val & 0xff00ffff);
+
+		val = APICAL_READ_32(0x480);
+		field = cm->manual_matrix[0];
+		APICAL_WRITE_32(0x480, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x484);
+		field = cm->manual_matrix[1];
+		APICAL_WRITE_32(0x484, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x488);
+		field = cm->manual_matrix[2];
+		APICAL_WRITE_32(0x488, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x48c);
+		field = cm->manual_matrix[3];
+		APICAL_WRITE_32(0x48c, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x490);
+		field = cm->manual_matrix[4];
+		APICAL_WRITE_32(0x490, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x494);
+		field = cm->manual_matrix[5];
+		APICAL_WRITE_32(0x494, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x498);
+		field = cm->manual_matrix[6];
+		APICAL_WRITE_32(0x498, field | (val & 0xffff0000));
+
+		val = APICAL_READ_32(0x49c);
+		field = cm->manual_matrix[7];
+		APICAL_WRITE_32(0x49c, field | (val & 0xffff0000));
+
+		field = cm->manual_matrix[8];
+	}
+
+	val = APICAL_READ_32(0x4a0);
+	return APICAL_WRITE_32(0x4a0, field | (val & 0xffff0000));
 }
 
 static const s16 *tx_isp_t30_color_ccm(
@@ -36085,33 +36210,34 @@ int32_t matrix_yuv_update(void *arg1)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002b958 origin=model_output original=matrix_yuv_initialize */
 int32_t matrix_yuv_initialize(void *arg1)
 {
-	uint8_t *dst = arg1;
-	uint16_t buf[12];
+	struct t20_matrix_yuv_regs *regs = (struct t20_matrix_yuv_regs *)arg1;
+	uint16_t identity[12];
 	unsigned int i;
 	int32_t result = 0;
 
-	memcpy(buf, matrix_yuv_src, sizeof(buf));
+	memcpy(identity, matrix_yuv_src, sizeof(identity));
 
-	dst[0xa2] = 0x80;
-	dst[0xa3] = 0x80;
-	dst[0xa4] = 0x80;
-	*(uint16_t *)(dst + 0xa0) = 0xb4;
-	dst[0xa5] = 0x40;
-	dst[0xa7] = 0x40;
-	dst[0xa6] = 0x40;
-	*(uint16_t *)(dst + 0xf6) = 0x4f;
+	regs->strength[0] = 0x80;
+	regs->strength[1] = 0x80;
+	regs->strength[2] = 0x80;
+	regs->hue = 0xb4;
+	regs->field_a5 = 0x40;
+	regs->field_a7 = 0x40;
+	regs->field_a6 = 0x40;
+	regs->color_mode = 0x4f;
 
-	for (i = 0; i < ARRAY_SIZE(buf); i++, dst += 2) {
-		uint32_t v = buf[i];
+	for (i = 0; i < ARRAY_SIZE(identity); i++,
+	     regs = (void *)((uint8_t *)regs + sizeof(regs->coef_28[0]))) {
+		uint32_t v = identity[i];
 
-		*(uint16_t *)(dst + 0x88) = direct_to_complement(v);
-		*(uint16_t *)(dst + 0x40) = direct_to_complement(v);
-		*(uint16_t *)(dst + 0x28) = direct_to_complement(v);
-		*(uint16_t *)(dst + 0x58) = direct_to_complement(v);
-		*(uint16_t *)(dst + 0xaa) = direct_to_complement(v);
-		*(uint16_t *)(dst + 0xc4) = direct_to_complement(v);
+		regs->coef_88[0] = direct_to_complement(v);
+		regs->coef_40[0] = direct_to_complement(v);
+		regs->coef_28[0] = direct_to_complement(v);
+		regs->coef_58[0] = direct_to_complement(v);
+		regs->coef_aa[0] = direct_to_complement(v);
+		regs->coef_c4[0] = direct_to_complement(v);
 		result = direct_to_complement(v);
-		*(uint16_t *)(dst + 0xde) = result;
+		regs->coef_de[0] = result;
 	}
 
 	return result;
@@ -37386,40 +37512,27 @@ void defect_pixel_fsm_process_state(int32_t *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e6ac origin=model_output original=defect_pixel_fsm_process_event */
-int32_t defect_pixel_fsm_process_event(int32_t *arg1, int32_t arg2)
+int32_t defect_pixel_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 {
-	int32_t *result;
-	int32_t new_state;
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
 
-	if (arg2 == 15) {
-		result = 0;
-		if (arg1[1] == 2) {
-			new_state = 1;
-			((void **)arg1)[1] = new_state;
-			goto call_process;
-		}
-		return 0;
-	} else if (arg2 == 16) {
-		result = 0;
-		if (arg1[1] == 1) {
-			new_state = 2;
-			((void **)arg1)[1] = new_state;
-			goto call_process;
-		}
-		return 0;
-	} else {
-		if (arg2 != 11)
+	if (event == 0xf) {
+		if (fsm->state != 2)
 			return 0;
-		result = 0;
-		if (arg1[1] == 2) {
-			defect_pixel_fsm_switch_state(arg1, 3);
-			goto call_process;
-		}
-		return result;
+		fsm->state = 1;
+	} else if (event == 0x10) {
+		if (fsm->state != 1)
+			return 0;
+		fsm->state = 2;
+	} else if (event == 0xb) {
+		if (fsm->state != 2)
+			return 0;
+		defect_pixel_fsm_switch_state(fsm_ptr, 3);
+	} else {
+		return 0;
 	}
 
-call_process:
-	defect_pixel_fsm_process_state(arg1);
+	defect_pixel_fsm_process_state(fsm_ptr);
 	return 1;
 }
 
@@ -38203,7 +38316,7 @@ int32_t crop_fsm_process_state(int32_t *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fa4c origin=model_output original=crop_fsm_process_event */
-int32_t crop_fsm_process_event(int32_t *arg1, int32_t arg2)
+int32_t crop_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 {
 	/*
 	 * OEM crop_fsm_process_event (SDK ko 0x2f16c).  Event 0x10 (state 3)
@@ -38211,32 +38324,33 @@ int32_t crop_fsm_process_event(int32_t *arg1, int32_t arg2)
 	 * lift fell through into the common store and wrote an uninitialised
 	 * new_state over it.  Event and state compare unsigned (OEM sltu/sltiu).
 	 */
-	uint32_t ev = (uint32_t)arg2;
-	uint32_t state = (uint32_t)arg1[1];
+	struct apical_isp_fsm_slot *fsm = (void *)fsm_ptr;
+	uint32_t event_code = (uint32_t)event;
+	uint32_t state = fsm->state;
 
-	if (ev == 7) {
+	if (event_code == 7) {
 		if (state != 2)
 			return 0;
-		arg1[1] = 1;
-	} else if (ev < 8) {
-		if (ev != 6 || state != 1)
+		fsm->state = 1;
+	} else if (event_code < 8) {
+		if (event_code != 6 || state != 1)
 			return 0;
-		arg1[1] = 2;
-	} else if (ev == 0xf) {
+		fsm->state = 2;
+	} else if (event_code == 0xf) {
 		if (state >= 3)
 			return 0;
-		arg1[1] = 3;
-	} else if (ev == 0x10) {
+		fsm->state = 3;
+	} else if (event_code == 0x10) {
 		if (state != 3)
 			return 0;
-		crop_initialize(arg1);
-		crop_resolution_changed(arg1);
-		if (arg1[1] != 2)
-			arg1[1] = 2;
+		crop_initialize(fsm_ptr);
+		crop_resolution_changed(fsm_ptr);
+		if (fsm->state != 2)
+			fsm->state = 2;
 	} else {
 		return 0;
 	}
-	crop_fsm_process_state(arg1);
+	crop_fsm_process_state(fsm_ptr);
 	return 1;
 }
 
@@ -38489,39 +38603,39 @@ int32_t matrix_yuv_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000301ac origin=model_output original=apical_sbus_read_u8 */
-uint32_t apical_sbus_read_u8(int32_t *arg1, uint32_t arg2)
+uint32_t apical_sbus_read_u8(struct t30_sbus_view *bus, uint32_t addr)
 {
-	int32_t flags = *arg1;
-	uint32_t value = arg2;
-	uint32_t (*fn)(int32_t *, uint32_t, uint32_t);
+	int32_t flags = bus->mask;
+	uint32_t mapped_addr = addr;
+	uint32_t (*read_fn)(struct t30_sbus_view *, uint32_t, uint32_t);
 
 	if ((flags & 1) == 0)
 		return 0xff;
 
-	fn = *(void (**)(void *, int32_t, int32_t))((uintptr_t)arg1 + 4);
+	read_fn = bus->read_sample;
 
 	if ((flags & 0x20) == 0) {
 		if ((flags & 0x410) == 0x410) {
-			uint32_t lo = value & 0xffff;
-			value = (uint32_t)((uint16_t)(lo << 8) | (uint16_t)(lo >> 8));
+			uint32_t lo = mapped_addr & 0xffff;
+			mapped_addr = (uint32_t)((uint16_t)(lo << 8) | (uint16_t)(lo >> 8));
 		}
 	} else if ((flags & 0x400) == 0) {
 		if ((flags & 0x200) != 0) {
-			value = (value << 0x10) | (value >> 0x10);
+			mapped_addr = (mapped_addr << 0x10) | (mapped_addr >> 0x10);
 		}
 	} else {
-		uint32_t lo = value & 0xffff;
-		uint32_t hi = value >> 0x10;
+		uint32_t lo = mapped_addr & 0xffff;
+		uint32_t hi = mapped_addr >> 0x10;
 		uint32_t lo_swapped = (uint32_t)((uint16_t)(lo << 8) | (uint16_t)(lo >> 8));
 		uint32_t hi_swapped = (uint32_t)((uint16_t)(hi << 8) | (uint16_t)(hi >> 8));
 
 		if ((flags & 0x800) == 0)
-			value = (hi_swapped << 0x10) | lo_swapped;
+			mapped_addr = (hi_swapped << 0x10) | lo_swapped;
 		else
-			value = hi_swapped | (lo_swapped << 0x10);
+			mapped_addr = hi_swapped | (lo_swapped << 0x10);
 	}
 
-	return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))fn)((uintptr_t)(arg1), (uintptr_t)(value), (uintptr_t)(1)) & 0xff;
+	return read_fn(bus, mapped_addr, 1) & 0xff;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030270 origin=model_output original=apical_sbus_read_u16 */
@@ -38532,8 +38646,8 @@ uint32_t apical_sbus_read_u16(int32_t *dev, uint32_t addr)
 
 	if ((status & 2) == 0) {
 		if ((status & 0xc0) == 0) {
-			uint32_t lo = apical_sbus_read_u8(dev, addr);
-			uint32_t hi = apical_sbus_read_u8(dev, addr + 1);
+			uint32_t lo = apical_sbus_read_u8((struct t30_sbus_view *)dev, addr);
+			uint32_t hi = apical_sbus_read_u8((struct t30_sbus_view *)dev, addr + 1);
 
 			if ((*dev & 0x100) == 0)
 				hi <<= 8;
@@ -40783,39 +40897,46 @@ int32_t awb_zones_calculate(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000033804 origin=model_output original=compute_weight */
-int32_t compute_weight(int32_t arg1, int32_t arg2, void *arg3, int32_t *arg4, void *arg5, void *arg6)
+int32_t compute_weight(int32_t ratio, int32_t offset, void *valid_flags,
+                       int32_t *weights, void *factors, void *fsm)
 {
     /*
      * OEM compute_weight (SDK ko 0x32f24), void there.  Per zone i < count
-     * (u16 arg6+0x10), record arg6 + 0x58 + 8 * i = {u16 x; u16 y}: with x,
-     * y and arg2 != 0x100, w[i] = 0 if the mask arg3[i] is 0 or y lies above
-     * the line sign * |(x - arg1) * (arg1 - 0x100)| / (0x100 - arg2) + arg2,
-     * else w[i] *= arg5[i].  Divide and compare are unsigned (OEM divu/sltu;
-     * the lift divided signed).
+     * (u16 fsm+0x10), record fsm + 0x58 + 8 * i = {u16 x; u16 y}: with x,
+     * y and offset != 0x100, weights[i] = 0 if valid_flags[i] is 0 or y lies
+     * above the line sign * |(x - ratio) * (ratio - 0x100)| /
+     * (0x100 - offset) + offset, else weights[i] *= factors[i].  Divide and
+     * compare are unsigned (OEM divu/sltu; the lift divided signed).
      */
-    uint16_t count = *(uint16_t *)((char *)arg6 + 0x10);
-    uint8_t *rec = (uint8_t *)arg6;
+    struct t20_awb_stats_view *stats = fsm;
+    uint8_t *rec = (uint8_t *)stats;
+    uint16_t count = stats->zone_count;
+    uint8_t *valid = valid_flags;
+    uint8_t *factor = factors;
     uint32_t i;
 
-    for (i = 0; (i & 0xffff) < count; i++, rec += 8, arg4++) {
-        uint32_t x = *(uint16_t *)(rec + 0x58);
-        uint32_t y = *(uint16_t *)(rec + 0x5a);
+    for (i = 0; (i & 0xffff) < count;
+         i++, rec += sizeof(struct t20_awb_stat_zone), weights++) {
+        uint32_t x = ((struct t20_awb_stat_zone *)(rec +
+                offsetof(struct t20_awb_stats_view, zones)))->inv_r;
+        uint32_t y = ((struct t20_awb_stat_zone *)(rec +
+                offsetof(struct t20_awb_stats_view, zones)))->inv_b;
         int32_t prod, sign;
         uint32_t mag;
 
-        if (x == 0 || y == 0 || arg2 == 0x100)
+        if (x == 0 || y == 0 || offset == 0x100)
             continue;
-        prod = (int32_t)((x - (uint32_t)arg1) * (uint32_t)(arg1 - 0x100));
+        prod = (int32_t)((x - (uint32_t)ratio) * (uint32_t)(ratio - 0x100));
         sign = prod < 0 ? -1 : 1;
-        if (((uint8_t *)arg3)[i] == 0) {
-            *arg4 = 0;
+        if (valid[i] == 0) {
+            *weights = 0;
             continue;
         }
         mag = (uint32_t)((prod >> 31 ^ prod) - (prod >> 31));
-        if (y < (uint32_t)(sign * (int32_t)(mag / (uint32_t)(0x100 - arg2)) + arg2))
-            *arg4 = 0;
+        if (y < (uint32_t)(sign * (int32_t)(mag / (uint32_t)(0x100 - offset)) + offset))
+            *weights = 0;
         else
-            *arg4 = *arg4 * ((uint8_t *)arg5)[i];
+            *weights = *weights * factor[i];
     }
     return 0;
 }
@@ -42592,45 +42713,94 @@ int32_t dis_get_settings(int32_t dis, struct tx_isp_t30_dis_settings *settings)
 	return 0;
 }
 
+/*
+ * Private tail of the DIS context (same layout as T20).  struct
+ * tx_isp_t30_dis_ctx only models 0x00..0x27; dis_open and the
+ * get_gmv_gauss_* helpers fix these offsets.  0xdc/0xf4/0xf8 hold IEEE-754
+ * coefficients (0.1f / 0.45f), 0xe0/0xe4 the IIR limits.
+ */
+enum {
+	DIS_IIR_SMOOTHING_0_1F = 0x3dcccccd,
+	DIS_IIR_COEFFICIENT_0_45F = 0x3ee66666,
+	DIS_IIR_LIMIT_LO = 20,
+	DIS_IIR_LIMIT_HI = 40,
+};
+
+struct tx_isp_t30_dis_ctx_tail {
+	union {
+		struct tx_isp_t30_iir_filter filter;	/* 0x00: limits at 0xe0/0xe4 */
+		struct {
+			uint8_t pad_000[0xdc];
+			uint32_t iir_smoothing;	/* 0xdc: 0.1f */
+		};
+	};
+	uint32_t iir_coefficient_x;	/* 0xf4: 0.45f */
+	uint32_t iir_coefficient_y;	/* 0xf8: 0.45f */
+	union {
+		void *words[3];		/* 0xfc: Gauss LUT descriptor */
+		struct tx_isp_t30_gmv_lut *descriptor;
+	} gmv_lut;
+	uint32_t alloc_mode;		/* 0x108: 1 = dis_context */
+};
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_dis_ctx_tail, filter) == 0x00,
+	       "tx_isp_t30_dis_ctx_tail.filter");
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_dis_ctx_tail, iir_smoothing) == 0xdc,
+	       "tx_isp_t30_dis_ctx_tail.iir_smoothing");
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_dis_ctx_tail, iir_coefficient_x) == 0xf4,
+	       "tx_isp_t30_dis_ctx_tail.iir_coefficient_x");
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_dis_ctx_tail, iir_coefficient_y) == 0xf8,
+	       "tx_isp_t30_dis_ctx_tail.iir_coefficient_y");
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_dis_ctx_tail, gmv_lut) == 0xfc,
+	       "tx_isp_t30_dis_ctx_tail.gmv_lut");
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_dis_ctx_tail, alloc_mode) == 0x108,
+	       "tx_isp_t30_dis_ctx_tail.alloc_mode");
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000372b4 origin=model_output original=dis_open */
-int32_t dis_open(void **arg1, int32_t arg2, int32_t arg3, int32_t arg4,
-		 int32_t arg5, int32_t arg6, int32_t arg7, int32_t arg8,
-		 int32_t arg9, int32_t arg10)
+int32_t dis_open(void **ctx_out, int32_t setting0, int32_t setting1,
+		 int32_t setting2, int32_t setting3, int32_t setting4,
+		 int32_t setting5, int32_t setting6, int32_t setting7,
+		 int32_t use_global)
 {
 	uint8_t *ctx;
-	int32_t settings[8];
+	struct tx_isp_t30_dis_ctx *dis;
+	struct tx_isp_t30_dis_ctx_tail *tail;
+	int32_t open_settings[8];
 
-	if (arg1 == 0)
+	if (ctx_out == 0)
 		return -1;
 
-	if (arg10 != 1)
+	if (use_global != 1)
 		return -1;
 
 	ctx = dis_context;
+	dis = (struct tx_isp_t30_dis_ctx *)ctx;
+	tail = (struct tx_isp_t30_dis_ctx_tail *)ctx;
 	memset(ctx, 0, sizeof(dis_context));
-	*(int32_t *)(ctx + 0x108) = arg10;
-	*arg1 = ctx;
-	dis_get_default_settings((int32_t *)(ctx + 4));
-	settings[0] = arg2;
-	settings[1] = arg3;
-	settings[2] = arg4;
-	settings[3] = arg5;
-	settings[4] = arg6;
-	settings[5] = arg7;
-	settings[6] = arg8;
-	settings[7] = arg9;
-	memcpy(ctx + 4, settings, sizeof(settings));
-	*(uint32_t *)(ctx + 0xf4) = 0x3ee66666;
-	*(uint32_t *)(ctx + 0xf8) = 0x3ee66666;
-	*(uint32_t *)(ctx + 0xdc) = 0x3dcccccd;
-	*(uint32_t *)(ctx + 0xe0) = 20;
-	*(uint32_t *)(ctx + 0xe4) = 40;
-	*(uintptr_t *)(ctx + 0x24) = (uintptr_t)get_gmv_gauss_method_fast_v2;
+	tail->alloc_mode = use_global;
+	*ctx_out = ctx;
+	dis_get_default_settings((int32_t *)&dis->settings);
+	open_settings[0] = setting0;
+	open_settings[1] = setting1;
+	open_settings[2] = setting2;
+	open_settings[3] = setting3;
+	open_settings[4] = setting4;
+	open_settings[5] = setting5;
+	open_settings[6] = setting6;
+	open_settings[7] = setting7;
+	memcpy(&dis->settings, open_settings, sizeof(open_settings));
+	tail->iir_coefficient_x = DIS_IIR_COEFFICIENT_0_45F;
+	tail->iir_coefficient_y = DIS_IIR_COEFFICIENT_0_45F;
+	tail->iir_smoothing = DIS_IIR_SMOOTHING_0_1F;
+	tail->filter.limit_lo = DIS_IIR_LIMIT_LO;
+	tail->filter.limit_hi = DIS_IIR_LIMIT_HI;
+	dis->method = (int32_t (*)(void *, void *, int32_t, int32_t, int32_t *))
+		      get_gmv_gauss_method_fast_v2;
 
-	if (arg2 != 0)
+	if (setting0 != 0)
 		return 0;
 
-	return get_gmv_gauss_init((void **)(ctx + 0xfc), arg8);
+	return get_gmv_gauss_init((struct tx_isp_t30_gmv_lut *)tail->gmv_lut.words,
+				  setting6);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000373f8 origin=model_output original=dis_clip_gmv_vector */
