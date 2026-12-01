@@ -45,12 +45,12 @@ static inline u32 tisp_frame_drop_base(u32 channel)
 	return (channel + 0x98U) << 8;
 }
 
-/* Register pair for a request: -EINVAL for lsize >= 32 (stock refuses). */
+/* Register pair for a request: -1 for lsize >= 32 (stock 0x663a8 logs and returns -1, openimp #1056). */
 static inline int tisp_frame_drop_regs(u32 enable, u32 lsize, u32 fmark,
 				       u32 *reg_lsize, u32 *reg_fmark)
 {
 	if (lsize >= TISP_FRAME_DROP_LSIZE_MAX)
-		return -EINVAL;
+		return -1;
 	*reg_lsize = enable ? lsize : 0;
 	*reg_fmark = enable ? fmark : 1;
 	return 0;

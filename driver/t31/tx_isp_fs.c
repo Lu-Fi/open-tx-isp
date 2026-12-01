@@ -144,7 +144,7 @@ int fs_activate_module(struct tx_isp_subdev *sd)
         if (channels[i].state != 1) {
             isp_printf(2, (unsigned char *)
                 "The state of channel%d is invalid when be activated!\n", i);
-            return -EINVAL;
+            return -1;  /* stock 0xa3f0: li v0,-1 (openimp #1056) */
         }
         channels[i].state = 2;
     }

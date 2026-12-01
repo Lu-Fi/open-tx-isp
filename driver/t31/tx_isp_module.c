@@ -9242,7 +9242,11 @@ int tx_isp_driver_graph_init(struct tx_isp_dev *isp_dev)
     return 0;
 }
 
-/* tx_isp_module_deinit - Binary Ninja stub implementation */
+/* tx_isp_module_deinit - stock 0xf708 does memset(sd, 0, 128) (the module header).
+ * Not copied: our only caller is the tx_isp_subdev_init error path, where the
+ * module header may still be referenced by the caller's cleanup (miscdev, name,
+ * parent); the probe frees the device anyway, so clearing it has no effect a
+ * user can see (openimp #1056, documented difference). */
 void tx_isp_module_deinit(struct tx_isp_subdev *sd)
 {
     if (!sd) {

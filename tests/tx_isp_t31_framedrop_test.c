@@ -20,8 +20,8 @@ int main(void)
 	assert(tisp_frame_drop_regs(1, 3, 0x5, &a, &b) == 0 && a == 3 && b == 5);
 	assert(tisp_frame_drop_regs(0, 3, 0x5, &a, &b) == 0 && a == 0 && b == 1);
 	assert(tisp_frame_drop_regs(1, 31, 0xffffffff, &a, &b) == 0 && a == 31);
-	assert(tisp_frame_drop_regs(1, 32, 1, &a, &b) == -EINVAL);
-	assert(tisp_frame_drop_regs(0, 32, 1, &a, &b) == -EINVAL);
+	assert(tisp_frame_drop_regs(1, 32, 1, &a, &b) == -1);
+	assert(tisp_frame_drop_regs(0, 32, 1, &a, &b) == -1);
 
 	/* reset state is what a disabled channel is written with */
 	assert(tisp_frame_drop_regs(0, 0, 0, &a, &b) == 0 && a == 0 && b == 1);
