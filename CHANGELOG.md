@@ -28,6 +28,26 @@ EV at its maximum through the comp step, so the T41 settle proof is owed (daylig
   (undershoot at latency 4: set 1 16-18 %, set 2 5-14 %).
 - T32/T33 use the same law (`t32_ae_tune`: T+2852/2854 fall/rise, 2856 minimum step, 2858/2860 knees, boost
   1644/1648) but are not wired here (driver/t32 is owned by the T32/T33 port work); T10/T20/T30 (Apical AE) excluded.
+## 2026-12-01: T30 large-function de-lift (openimp #539) and three lift bugs (#1106, #1107, #1110)
+
+Host-tested only (bit-exact per function against the previous build, `$LC` label numbering
+normalised; `make -C tests check`). The three fixes change T30 behaviour and still owe a T30
+device proof.
+
+- Readable, bit-exact: `apical_api_init_idx_array` (dead store tail dropped), `get_dynamic/
+  get_static_calibrations` (calibration ID enum instead of byte offsets), `csi_core_ops_init`
+  (named CSI/PHY registers, SDK structure), `ispcore_pad_event_handle` (one event switch; the
+  1100-line lifted jump-table body was unreachable), `tx_isp_vic_start` (SDK VIC register
+  names, typed VIC device). Shared views: `struct tx_isp_t30_video_in` with a typed sensor
+  attribute head (`dbus_type`, MIPI/DVP union).
+- Unreachable or code-free lifted blocks removed: `ncu_pad_event_handle` (-320 lines),
+  `apical_isp_core_ops_g_ctrl` (-400), `tx_isp_unlocked_ioctl` (-44).
+- #1106: `csi_video_s_stream` tested attribute byte +0x50 instead of `dbus_type` (+0x14), so
+  the CSI state did not follow stream on/off for MIPI sensors (vendor 0x2cf8 `lw a1,20(v1)`).
+- #1107: `csi_core_ops_init` prints the vendor "The sensor dbus_type is %d" warning (the lift
+  printed "tx-isp"); 62 more LC sites listed in the issue.
+- #1110: `apical_isp_core_ops_g_ctrl` returned 0xf7ffff7e for ids 0x8000043..0x800009f (lost
+  addu/sltu/negu, vendor 0x8b4c..0x8b5c); now 0 for TEMPER_STRENGTH, -1 otherwise.
 
 ## 2026-12-01: T21 gets the switchable AE fall speed `ae_speed`, default off (openimp #1104, beyond vendor)
 
