@@ -47289,8 +47289,8 @@ int32_t tiziano_sync_sensor_attr(uintptr_t a0)
     par->h54 = attr->h54;
     par->h56 = attr->h56;
     par->h58 = attr->h58;
-    /* Lift error kept bit-exact: the OEM passes (16, 10) here too (a1/a2 stay loaded); the lift calls with one argument. */
-    par->max_again_short = ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_math_exp2)(attr->max_again_short);
+    /* openimp #1111: OEM @0x21174/0x21178 keeps a1 = 16, a2 = 10 loaded for this call (the lift dropped them) */
+    par->max_again_short = tisp_math_exp2(attr->max_again_short, 16, 10);
     par->max_dgain_short = tisp_math_exp2(attr->max_dgain_short, 16, 10);
 
     it_delay = attr->integration_time_apply_delay;
