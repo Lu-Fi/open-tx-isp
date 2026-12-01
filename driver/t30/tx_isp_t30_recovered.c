@@ -2694,9 +2694,37 @@ struct tx_isp_t30_subdev {
  * retained the slab-cache lookup but lost the kzalloc(sizeof(*csd)) request,
  * leaving the 0x48-byte vin copy below free to run past the allocation.
  */
+/* Head of the OEM struct tx_isp_sensor_attribute (T30 SDK tx-isp-common.h). */
+struct tx_isp_t30_sensor_attr_head {
+	const char *name;
+	unsigned int chip_id;
+	unsigned int cbus_type;
+	unsigned int cbus_mask;
+	unsigned int cbus_device;
+	unsigned int dbus_type;		/* 0x14: 1 MIPI, 2 DVP */
+	unsigned int mipi_mode;		/* 0x18: 1 = SENSOR_MIPI_SONY_MODE */
+	unsigned int mipi_clk;		/* 0x1c */
+	unsigned char mipi_lans;	/* 0x20 */
+};
+
+#define TX_ISP_T30_DBUS_MIPI		1
+#define TX_ISP_T30_DBUS_DVP		2
+#define TX_ISP_T30_MIPI_SONY_MODE	1
+
+/* OEM struct tx_isp_video_in as copied into the CSI device (0x48 bytes). */
+struct tx_isp_t30_csi_video_in {
+	u8 mbus[0x30];			/* struct v4l2_mbus_framefmt */
+	unsigned int mbus_change;
+	struct tx_isp_t30_sensor_attr_head *attr;
+	unsigned int vi_max_width;
+	unsigned int vi_max_height;
+	unsigned int fps;
+	int grp_id;
+};
+
 struct tx_isp_t30_csi_device {
 	struct tx_isp_t30_subdev sd;
-	u8 vin[0x48];
+	struct tx_isp_t30_csi_video_in vin;
 	int state;
 	struct mutex mlock;
 	struct resource *phy_res;
@@ -6423,7 +6451,7 @@ int csi_sensor_ops_ioctl(void *file, unsigned int cmd);
 int32_t csi_sensor_ops_sync_sensor_attr(void *subdev, void *video_in);
 int32_t tx_isp_csi_activate_subdev(uintptr_t a0);
 int32_t csi_set_on_lanes(void *arg1, int32_t arg2);
-int64_t csi_core_ops_init(uintptr_t a0, uint32_t a1);
+int64_t csi_core_ops_init(struct tx_isp_t30_subdev *sd, unsigned int on);
 int32_t tx_isp_csi_slake_subdev(uintptr_t a0);
 int32_t isp_core_tunning_open(uint32_t a0, uintptr_t a1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
@@ -9585,9 +9613,9 @@ int32_t csi_sensor_ops_sync_sensor_attr(void *subdev, void *video_in)
 
 	csd = container_of(sd, struct tx_isp_t30_csi_device, sd);
 	if (video_in)
-		memcpy(csd->vin, video_in, sizeof(csd->vin));
+		memcpy(&csd->vin, video_in, sizeof(csd->vin));
 	else
-		memset(csd->vin, 0, sizeof(csd->vin));
+		memset(&csd->vin, 0, sizeof(csd->vin));
 	return 0;
 }
 
@@ -9644,208 +9672,123 @@ int32_t csi_set_on_lanes(void *arg1, int32_t arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003184 origin=fragment_seed original=csi_core_ops_init */
-int64_t csi_core_ops_init(uintptr_t a0, uint32_t a1)
+/*
+ * Vendor fn 0x3184 (T30 SDK videoin/tx-isp-csi.c csi_core_ops_init): bring
+ * the MIPI D-PHY and the CSI-2 controller out of reset (or set up the PHY for
+ * DVP), or put all three blocks back into reset when on == 0.
+ */
+#define TX_ISP_T30_CSI_PHY_SHUTDOWNZ	0x08
+#define TX_ISP_T30_CSI_DPHY_RSTZ	0x0c
+#define TX_ISP_T30_CSI_CSI2_RESETN	0x10
+#define TX_ISP_T30_CSI_PHY_TST_CTRL0	0x30
+#define TX_ISP_T30_CSI_PHY_TST_CTRL1	0x34
+#define TX_ISP_T30_PHY_CRTL0		0x000
+#define TX_ISP_T30_PHY_CRTL1		0x080
+#define TX_ISP_T30_PHY_CK_SETTLE_TIME	0x100
+#define TX_ISP_T30_PHY_CK_LANE_CONFIG	0x128
+#define TX_ISP_T30_PHY_DT0_SETTLE_TIME	0x180
+#define TX_ISP_T30_PHY_DT1_SETTLE_TIME	0x200
+#define TX_ISP_T30_PHY_MODEL_SWITCH	0x2cc
+#define TX_ISP_T30_PHY_LVDS_MODE	0x300
+
+static inline void tx_isp_t30_csi_clear_bits(struct tx_isp_t30_csi_device *csd,
+					     u32 reg, u32 bits)
 {
-    uint32_t a2 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+	writel(readl(csd->sd.base + reg) & ~bits, csd->sd.base + reg);
+}
 
-    if (a0 != 0) { goto csi_core_ops_init0x30; }
+static inline void tx_isp_t30_csi_set_bits(struct tx_isp_t30_csi_device *csd,
+					   u32 reg, u32 bits)
+{
+	writel(readl(csd->sd.base + reg) | bits, csd->sd.base + reg);
+}
 
-csi_core_ops_init0x8:
+/* int64_t: the lifted baseline returned its pointer-typed result register
+ * as 64 bits (one sign-extending "sra v1" per exit); the caller only reads
+ * v0.  The single exit keeps that shape. */
+int64_t csi_core_ops_init(struct tx_isp_t30_subdev *sd, unsigned int on)
+{
+	struct tx_isp_t30_csi_device *csd;
+	struct tx_isp_t30_sensor_attr_head *attr;
+	unsigned int dbus_type;
+	int ret;
 
-    v0 = -22;
+	/* IS_ERR_OR_NULL(sd) as one unsigned compare (vendor code shape) */
+	if ((unsigned long)sd - 1 >= (unsigned long)-MAX_ERRNO - 1) {
+		ret = -EINVAL;
+		goto out;
+	}
+	csd = sd->dev_priv;
+	if (!csd || (unsigned long)csd >= (unsigned long)-MAX_ERRNO) {
+		ret = -EINVAL;
+		goto out;
+	}
 
-csi_core_ops_init0x10:
-    v0 = -22;
+	if (!on) {
+		/* reset PHY, D-PHY and the CSI-2 controller */
+		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_PHY_SHUTDOWNZ, 1);
+		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_DPHY_RSTZ, 1);
+		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_CSI2_RESETN, 1);
+		csd->state = 2;		/* TX_ISP_MODULE_DEINIT */
+		ret = 0;
+		goto out;
+	}
 
-csi_core_ops_init0x14:
-    return (int64_t)v0;
+	attr = csd->vin.attr;
+	dbus_type = attr->dbus_type;
+	switch (dbus_type) {
+	case TX_ISP_T30_DBUS_MIPI:
+		csi_set_on_lanes(csd, attr->mipi_lans);
+		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_PHY_SHUTDOWNZ, 1);
+		mdelay(10);
+		tx_isp_t30_csi_set_bits(csd, TX_ISP_T30_CSI_PHY_SHUTDOWNZ, 1);
+		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_DPHY_RSTZ, 1);
+		msleep(10);
+		tx_isp_t30_csi_set_bits(csd, TX_ISP_T30_CSI_DPHY_RSTZ, 1);
 
-csi_core_ops_init0x30:
-    v1 = a0 < -4095;
+		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_PHY_TST_CTRL0, 1);
+		writel(0, csd->sd.base + TX_ISP_T30_CSI_PHY_TST_CTRL1);
+		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_PHY_TST_CTRL1, 1 << 16);
+		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_PHY_TST_CTRL0, 1 << 1);
 
-    if (v1 == 0) { goto csi_core_ops_init0x8; }
+		/* PHY init (vendor "fllows1.8") */
+		writel(0x7d, csd->phy_base + TX_ISP_T30_PHY_CRTL0);
+		writel(0x3f, csd->phy_base + TX_ISP_T30_PHY_CK_LANE_CONFIG);
+		writel(0x3f, csd->phy_base + TX_ISP_T30_PHY_CRTL1);
+		writel(0x1e, csd->phy_base + TX_ISP_T30_PHY_LVDS_MODE);
+		writel(0x1f, csd->phy_base + TX_ISP_T30_PHY_CRTL1);
+		msleep(10);
 
-    s0 = *(uint32_t *)((char *)a0 + 212);
+		if (csd->vin.attr->mipi_mode == TX_ISP_T30_MIPI_SONY_MODE) {
+			writel(0x86, csd->phy_base + TX_ISP_T30_PHY_CK_SETTLE_TIME);
+			writel(0x86, csd->phy_base + TX_ISP_T30_PHY_DT0_SETTLE_TIME);
+			writel(0x86, csd->phy_base + TX_ISP_T30_PHY_DT1_SETTLE_TIME);
+			msleep(10);
+		}
 
-    v1 = s0 < -4095;
-    if (s0 == 0) { goto csi_core_ops_init0x10; }
-
-    if (v1 == 0) { goto csi_core_ops_init0x10; }
-
-    v0 = a1;
-    if (a1 == 0) { goto csi_core_ops_init0x2a4; }
-
-    v1 = *(uint32_t *)((char *)s0 + 272);
-    v0 = 1;
-    a2 = *(uint32_t *)((char *)v1 + 20);
-
-    if (a2 != v0) { goto csi_core_ops_init0x238; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)csi_set_on_lanes)(s0, *(uint8_t *)((char *)(v1) + 32));
-
-    v1 = *(uint32_t *)((char *)s0 + 184);
-    a0 = -2;
-    s1 = (uintptr_t *)&__udelay;
-    v0 = readl((void __iomem *)((char *)v1 + 8));
-    s2 = 10;
-    v0 = (uintptr_t)v0 & a0;
-    writel(v0, (void __iomem *)((char *)v1 + 8));
-    a0 = 1000;
-
-csi_core_ops_init0xbc:
-    s2 = s2 - 1;
-    __udelay(a0);
-
-    a0 = 1000;
-    if (s2 != 0) { goto csi_core_ops_init0xbc; }
-
-    s3 = -2;
-    writel((readl((void __iomem *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 184)) + 8)) | 1), (void __iomem *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 184)) + 8));
-    writel(((readl((void __iomem *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 184)) + 12))) & (uintptr_t)s3), (void __iomem *)((char *)(*(uint32_t *)((char *)((uintptr_t)s0) + 184)) + 12));
-    msleep(10);
-
-    v1 = *(uint32_t *)((char *)s0 + 184);
-    v0 = readl((void __iomem *)((char *)v1 + 12));
-    v0 = (uintptr_t)v0 | 1;
-    writel(v0, (void __iomem *)((char *)v1 + 12));
-    v1 = *(uint32_t *)((char *)s0 + 184);
-    v0 = readl((void __iomem *)((char *)v1 + 48));
-    v0 = (uintptr_t)v0 & (uintptr_t)s3;
-    writel(v0, (void __iomem *)((char *)v1 + 48));
-    v0 = *(uint32_t *)((char *)s0 + 184);
-    v1 = 4294836224;
-    v1 = v1 | 65535;
-    writel(0, (void __iomem *)((char *)v0 + 52));
-    a0 = *(uint32_t *)((char *)s0 + 184);
-    v0 = readl((void __iomem *)((char *)a0 + 52));
-    v0 = (uintptr_t)v0 & v1;
-    writel(v0, (void __iomem *)((char *)a0 + 52));
-    v1 = *(uint32_t *)((char *)s0 + 184);
-    a0 = -3;
-    v0 = readl((void __iomem *)((char *)v1 + 48));
-    v0 = (uintptr_t)v0 & a0;
-    writel(v0, (void __iomem *)((char *)v1 + 48));
-    v0 = *(uint32_t *)((char *)s0 + 312);
-    v1 = 125;
-    a0 = 10;
-    writel(v1, (void __iomem *)((char *)v0 + 0));
-    v1 = *(uint32_t *)((char *)s0 + 312);
-    v0 = 63;
-    writel(v0, (void __iomem *)((char *)v1 + 296));
-    v1 = *(uint32_t *)((char *)s0 + 312);
-    writel(v0, (void __iomem *)((char *)v1 + 128));
-
-    writel(30, (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 312)) + 768));
-    writel(31, (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 312)) + 128));
-    msleep(a0);
-
-    v0 = *(uint32_t *)((char *)s0 + 272);
-    v1 = *(uint32_t *)((char *)v0 + 24);
-    v0 = 1;
-
-    int _bc_v1_22 = v1 != v0;
-    v0 = 134;
-    if (_bc_v1_22) { goto csi_core_ops_init0x1d4; }
-
-    writel(v0, (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 312)) + 256));
-    writel(v0, (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 312)) + 384));
-    writel(v0, (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 312)) + 512));
-    msleep(10);
-
-csi_core_ops_init0x1d4:
-    v1 = *(uint32_t *)((char *)s0 + 184);
-    a0 = -2;
-    s2 = 10;
-    v0 = readl((void __iomem *)((char *)v1 + 16));
-    v0 = (uintptr_t)v0 & a0;
-    writel(v0, (void __iomem *)((char *)v1 + 16));
-    a0 = 1000;
-
-csi_core_ops_init0x1f0:
-    s2 = s2 - 1;
-    __udelay(a0);
-
-    a0 = 1000;
-    if (s2 != 0) { goto csi_core_ops_init0x1f0; }
-
-    v1 = *(uint32_t *)((char *)s0 + 184);
-    s2 = 10;
-    v0 = readl((void __iomem *)((char *)v1 + 16));
-    v0 = (uintptr_t)v0 | 1;
-    writel(v0, (void __iomem *)((char *)v1 + 16));
-    a0 = 1000;
-
-csi_core_ops_init0x218:
-    s2 = s2 - 1;
-    __udelay(a0);
-
-    a0 = 1000;
-    if (s2 != 0) { goto csi_core_ops_init0x218; }
-
-    v0 = 3;
-
-csi_core_ops_init0x22c:
-    *(uint32_t *)((char *)s0 + 292) = v0;
-
-    v0 = 0;
-    goto csi_core_ops_init0x14;
-
-csi_core_ops_init0x238:
-    v1 = 2;
-
-    a0 = 125;
-    if (a2 != v1) { goto csi_core_ops_init0x284; }
-
-    v1 = *(uint32_t *)((char *)s0 + 184);
-    writel(0, (void __iomem *)((char *)v1 + 12));
-    v1 = *(uint32_t *)((char *)s0 + 184);
-    writel(v0, (void __iomem *)((char *)v1 + 12));
-    v1 = *(uint32_t *)((char *)s0 + 312);
-    writel(a0, (void __iomem *)((char *)v1 + 0));
-    v1 = *(uint32_t *)((char *)s0 + 312);
-    a0 = 62;
-    writel(a0, (void __iomem *)((char *)v1 + 128));
-    v1 = *(uint32_t *)((char *)s0 + 312);
-    a0 = 30;
-    writel(a0, (void __iomem *)((char *)v1 + 768));
-    v1 = *(uint32_t *)((char *)s0 + 312);
-    writel(v0, (void __iomem *)((char *)v1 + 716));
-
-    v0 = 3;
-    goto csi_core_ops_init0x22c;
-
-csi_core_ops_init0x284:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC28);
-
-    v0 = 3;
-    goto csi_core_ops_init0x22c;
-
-csi_core_ops_init0x2a4:
-    a1 = *(uint32_t *)((char *)s0 + 184);
-    a0 = -2;
-    v1 = readl((void __iomem *)((char *)a1 + 8));
-    v1 = v1 & a0;
-    writel(v1, (void __iomem *)((char *)a1 + 8));
-    a1 = *(uint32_t *)((char *)s0 + 184);
-    v1 = readl((void __iomem *)((char *)a1 + 12));
-    v1 = v1 & a0;
-    writel(v1, (void __iomem *)((char *)a1 + 12));
-    a1 = *(uint32_t *)((char *)s0 + 184);
-    v1 = readl((void __iomem *)((char *)a1 + 16));
-    v1 = v1 & a0;
-    writel(v1, (void __iomem *)((char *)a1 + 16));
-    v1 = 2;
-
-    *(uint32_t *)((char *)s0 + 292) = v1;
-    goto csi_core_ops_init0x14;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_CSI2_RESETN, 1);
+		mdelay(10);
+		tx_isp_t30_csi_set_bits(csd, TX_ISP_T30_CSI_CSI2_RESETN, 1);
+		mdelay(10);
+		break;
+	case TX_ISP_T30_DBUS_DVP:
+		writel(0, csd->sd.base + TX_ISP_T30_CSI_DPHY_RSTZ);
+		writel(1, csd->sd.base + TX_ISP_T30_CSI_DPHY_RSTZ);
+		writel(0x7d, csd->phy_base + TX_ISP_T30_PHY_CRTL0);
+		writel(0x3e, csd->phy_base + TX_ISP_T30_PHY_CRTL1);
+		writel(0x1e, csd->phy_base + TX_ISP_T30_PHY_LVDS_MODE);
+		writel(1, csd->phy_base + TX_ISP_T30_PHY_MODEL_SWITCH);
+		break;
+	default:
+		/* vendor: ISP_WRANING("The sensor dbus_type is %d\n", dbus_type);
+		 * the lifted string/argument are wrong, see the LC28 note */
+		isp_printf(1, LC28);
+		break;
+	}
+	csd->state = 3;		/* TX_ISP_MODULE_INIT */
+	ret = 0;
+out:
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003468 origin=fragment_seed original=tx_isp_csi_slake_subdev */
@@ -9870,7 +9813,7 @@ int32_t tx_isp_csi_slake_subdev(uintptr_t a0)
 	if (*(int32_t *)(csd + 0x124) == 4)
 		csi_video_s_stream(sd, 0, 0);
 	if (*(int32_t *)(csd + 0x124) == 3)
-		csi_core_ops_init(a0, 0);
+		csi_core_ops_init((struct tx_isp_t30_subdev *)a0, 0);
 	private_mutex_lock((struct mutex *)(csd + 0x128));
 	if (*(int32_t *)(csd + 0x124) == 2) {
 		*(int32_t *)(csd + 0x124) = 1;
