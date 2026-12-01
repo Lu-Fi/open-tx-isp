@@ -19,6 +19,19 @@ Host-tested only (`make -C tests t21_ae_speed_host`, closed-loop sim); T21 devic
 - Host sim (T23 plant, jxf23 values, EV within 10 %): vendor 6.8-7.1 s, set 1 1.7-1.9 s, set 2 1.5 s at latency 2
   (4.6 % undershoot at latency 3, as on T23 -> set 1 stays the default candidate).
 - check-soc t21: 633 functions SAME, only `tisp_ae_process` changed (the hook).
+## 2026-12-01: T21 /proc/jz/isp/isp-w00 reads like stock again (openimp #1103)
+
+Host build + check-soc only; QEMU / device proof owed (T21 cams in soak).
+
+- `isp_vic_frd_fops` had only `.owner` (like isp-fs before #1088): `cat /proc/jz/isp/isp-w00` failed with EIO. Restored
+  from libt21-firmware 1.0.33: fops .data+0x5a8 (seq_lseek, seq_read, open, single_release), `dump_isp_vic_frd_open`
+  (.text+0x984, single_open_size 1024) and `isp_vic_frd_show` (.text+0x9cc): frame count (vic +0x15c), restart count
+  (+0x160), VIC error count, status-8 count, then "frame id: %d, status is 0x%x" per logged error.
+- The VIC ISR logs (frame id, status) of the first 1000 errors again (stock .text 0x7f8-0x838, word indices; the old
+  lift had scaled the index twice and the arrays had been dropped as write-only). Arrays live in their own
+  `.bss.t21_vic_err` section so no other .bss anchor moves.
+- Not yet: the stock write handler `isp_vic_cmd_set` (.text+0xb40, raw snapshot commands); `echo` into isp-w00 still
+  has no handler.
 
 ## 2026-12-01: switchable faster AE fall after a brightness rise on T23 / T31, default off (openimp #1104, beyond vendor)
 

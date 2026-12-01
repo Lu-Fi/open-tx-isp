@@ -741,6 +741,10 @@ static uintptr_t dump_vsd;
 static uintptr_t test_addr;
 static uintptr_t err_all;
 static uintptr_t async_vf;
+/* stock .bss+16 / .bss+4016: frame id and status of the first 1000 VIC errors (isp-w00, openimp #1103) */
+#define T21_VIC_ERR_LOG 1000
+static uint32_t t21_vic_err_frame[T21_VIC_ERR_LOG] __attribute__((section(".bss.t21_vic_err")));
+static uint32_t t21_vic_err_status[T21_VIC_ERR_LOG] __attribute__((section(".bss.t21_vic_err")));
 static int8_t vic_frame_id;
 static unsigned char __attribute__((aligned(4))) LC20[4] = {
     0x44, 0x61, 0x79, 0x00,
@@ -5190,8 +5194,8 @@ int32_t vic_core_s_stream(struct t21_vic_subdev_view *sd, int32_t enable);
 int tx_isp_vic_probe(struct platform_device *pdev);
 int tx_isp_vic_activate_subdev(struct t21_vic_subdev_view *sd);
 int32_t isp_vic_interrupt_service_routine(void *arg1);
-int32_t dump_isp_vic_frd_open(uint32_t a0, uint32_t a1);
-int isp_vic_frd_show(struct seq_file *m);
+int dump_isp_vic_frd_open(struct inode *inode, struct file *file);
+int isp_vic_frd_show(struct seq_file *m, void *v);
 int32_t isp_vic_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2);
 int32_t vic_sensor_ops_sync_sensor_attr(struct t21_vic_subdev_view *sd,
 					void *attr, int32_t reserved);
@@ -7910,9 +7914,15 @@ int32_t isp_vic_interrupt_service_routine(void *arg1)
              * twice (frama + 16 * n: past the 4000-byte array after 250
              * errors) and lost the second array (vic_status_tmp is a word,
              * so the store went to address 16 * n: NULL-page oops in hard
-             * IRQ on the first VIC error).  Nothing reads either array;
-             * only the error count is kept. */
+             * IRQ on the first VIC error).  /proc/jz/isp/isp-w00
+             * (isp_vic_frd_show) prints them, so they are kept again with
+             * word indices like stock (.text 0x7f8-0x838: frame id = vic
+             * +0x15c into .bss+16, status into .bss+4016, n < 1000). */
             err_all_val = err_all;
+            if (err_all_val < T21_VIC_ERR_LOG) {
+                t21_vic_err_frame[err_all_val] = *(uint32_t *)((char *)s0 + 0x15c);
+                t21_vic_err_status[err_all_val] = status;
+            }
             err_all = err_all_val + 1;
             /* Review2 L2: hard IRQ; isp_printf(2) also dumps the stack. */
             printk_ratelimited(KERN_WARNING "## VIC ERROR status = 0x%08x\n", status);
@@ -10566,6 +10576,60 @@ static struct file_operations isp_framesource_fops = {
 	.llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
 	.read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
 	.open = dump_isp_framesource_open,
+	.release = (int (*)(struct inode *, struct file *))single_release,
+};
+
+/*
+ * /proc/jz/isp/isp-w00 (openimp #1103).  Stock libt21-firmware 1.0.33:
+ * isp_vic_frd_fops (.data+0x5a8) = { llseek = seq_lseek, read = seq_read,
+ * write = isp_vic_cmd_set (.text+0xb40), open = dump_isp_vic_frd_open,
+ * release = single_release }; the recovery kept only .owner, so a read
+ * failed with EIO.  dump_isp_vic_frd_open (.text+0x984) = single_open_size(
+ * file, isp_vic_frd_show, PDE_DATA(inode), 1024).
+ *
+ * isp_vic_frd_show (.text+0x9cc): PDE data = the VIC subdev, private at
+ * +0xd4.  Prints " %d\n" of the frame count (vic +0x15c), the restart count
+ * (vic +0x160, VIC status 0x30), the error count (.bss+12 = err_all) and the
+ * status-8 count (.bss+8016 = async_vf), then "frame id: %d, status is 0x%x \n"
+ * for each logged error (at most 1000).  Returns the sum of the seq_printf
+ * results like stock.  The write side (isp_vic_cmd_set, raw snapshot
+ * commands) is not ported yet: no .write, as before.
+ */
+int isp_vic_frd_show(struct seq_file *m, void *v)
+{
+	void *sd = m->private;
+	char *vic;
+	uint32_t i, n;
+	int ret;
+
+	(void)v;
+	if (sd == NULL || IS_ERR(sd) ||
+	    (vic = *(char **)((char *)sd + 0xd4)) == NULL || IS_ERR(vic)) {
+		isp_printf(2, "The parameter is invalid!\n");
+		return 0;
+	}
+	ret = private_seq_printf(m, " %d\n", *(uint32_t *)(vic + 0x15c));
+	ret += private_seq_printf(m, " %d\n", *(uint32_t *)(vic + 0x160));
+	ret += private_seq_printf(m, " %d\n", (uint32_t)err_all);
+	ret += private_seq_printf(m, " %d\n", (uint32_t)async_vf);
+	n = err_all < T21_VIC_ERR_LOG ? (uint32_t)err_all : T21_VIC_ERR_LOG;
+	for (i = 0; i < n; i++)
+		ret += private_seq_printf(m, "frame id: %d, status is 0x%x \n",
+					  t21_vic_err_frame[i], t21_vic_err_status[i]);
+	return ret;
+}
+
+int dump_isp_vic_frd_open(struct inode *inode, struct file *file)
+{
+	return private_single_open_size(file, isp_vic_frd_show,
+					PDE_DATA(inode), 1024);
+}
+
+static struct file_operations isp_vic_frd_fops = {
+	.owner = THIS_MODULE,
+	.llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
+	.read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
+	.open = dump_isp_vic_frd_open,
 	.release = (int (*)(struct inode *, struct file *))single_release,
 };
 
