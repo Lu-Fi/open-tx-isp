@@ -9773,9 +9773,8 @@ int64_t csi_core_ops_init(struct tx_isp_t30_subdev *sd, unsigned int on)
 		writel(1, csd->phy_base + TX_ISP_T30_PHY_MODEL_SWITCH);
 		break;
 	default:
-		/* vendor: ISP_WRANING("The sensor dbus_type is %d\n", dbus_type);
-		 * the lifted string/argument are wrong, see the LC28 note */
-		isp_printf(1, LC28);
+		/* vendor ISP_WRANING; the lift printed LC28 "tx-isp" (#1107) */
+		isp_printf(1, "The sensor dbus_type is %d\n", dbus_type);
 		break;
 	}
 	csd->state = 3;		/* TX_ISP_MODULE_INIT */
