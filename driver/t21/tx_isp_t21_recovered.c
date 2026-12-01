@@ -979,7 +979,7 @@ struct t21_frame_channel_abi {
 	u32 type;
 	u8 queue_mutex[0x0c];
 	u32 buffer_size;
-	void *queue_ops;
+	u32 timestamp_type;
 	u32 memory;
 	struct t21_frame_format_view active_format;
 	u8 pad_8c[0x80];
@@ -1017,7 +1017,7 @@ struct t21_frame_queue_view {
 	u32 type;
 	u8 queue_mutex[0x0c];
 	u32 buffer_size;
-	void *queue_ops;
+	u32 timestamp_type;
 	u32 memory;
 	struct t21_frame_format_view active_format;
 	u8 pad_68[0x80];
@@ -1159,7 +1159,9 @@ struct t21_isp_core_runtime_view {
 };
 
 struct t21_isp_core_info_view {
-    uint8_t pad_state[0xe8];
+    uint8_t pad_state[0x7c];
+    void *notify;               /* 0x7c: module notify/ioctl hook */
+    uint8_t pad_state_80[0xe8 - 0x80];
     uint32_t state;
     uint32_t width;
     uint32_t height;
@@ -4036,7 +4038,7 @@ struct t21_sensor_ctrl_view {
 	uint32_t (*set_digital_gain)(uint32_t);
 	uint32_t (*get_normal_fps)(void);
 	int32_t (*read_black_pedestal)(void);
-	uint32_t (*set_mode)(uint32_t, uintptr_t);
+	uint32_t (*set_mode)(uint32_t, struct t21_sensor_ctrl_view *);
 	int32_t (*set_wdr_mode)(void);
 	int64_t (*fps_control)(uint32_t, uintptr_t);
 	uint32_t (*get_id)(void);
@@ -5389,7 +5391,8 @@ int32_t fs_activate_module(struct t21_frame_source_view *source);
 int32_t dump_isp_framesource_open(uint32_t a0, uint32_t a1);
 int32_t isp_framesource_show(uintptr_t a0);
 int32_t frame_channel_open(struct inode *inode, struct file *file);
-int32_t __fill_v4l2_buffer(uintptr_t a0, uintptr_t a1);
+int32_t __fill_v4l2_buffer(struct t21_frame_buffer_abi *vb,
+			   struct t21_v4l2_buffer_view *b);
 int32_t frame_chan_event(uint32_t *arg1, int32_t arg2, void *arg3);
 int32_t tx_isp_frame_chan_deinit(struct t21_frame_channel_abi *channel);
 int tx_isp_fs_probe(struct platform_device *pdev);
@@ -5418,7 +5421,7 @@ int32_t sensor_set_wdr_mode(void);
 int64_t sensor_fps_control(uint32_t fps, uintptr_t param_addr);
 int32_t sensor_disable_isp(void);
 int32_t sensor_get_lines_per_second(void);
-uint32_t sensor_set_mode(uint32_t a0, uintptr_t a1);
+uint32_t sensor_set_mode(uint32_t mode, struct t21_sensor_ctrl_view *param);
 int32_t sensor_init(void *arg1);
 int sensor_early_init(uint32_t arg1);
 int32_t tx_isp_video_s_stream(void *arg1, int32_t arg2);
@@ -5535,7 +5538,7 @@ int32_t tiziano_gib_params_refresh(void);
 int32_t tiziano_gib_dn_params_refresh(void);
 int32_t tiziano_gib_deir_reg(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tiziano_gib_deir_interpolate(int32_t *out, int32_t ir_val, int32_t thresh_hi, int32_t thresh_lo, const int32_t *coefs_hi, const int32_t *coefs_lo);
-uint32_t tiziano_gib_deir_ir_interpolation(int32_t arg1);
+uint32_t tiziano_gib_deir_ir_interpolation(uint32_t ir_value);
 int32_t tisp_gib_deir_ir_update(uint32_t arg1);
 int32_t tiziano_gib_init(void);
 int32_t tisp_gib_param_array_get(int32_t param_id, void *dst, int32_t *size_out);
@@ -7061,13 +7064,7 @@ int32_t isp_printf(uint32_t level, const char *fmt, ...)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000084 origin=fragment_seed original=get_isp_clk */
 uint32_t get_isp_clk(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&isp_clk;
-
-    v0 = *(uint32_t *)((char *)((char *)&isp_clk));
-
-    return (uint32_t)v0;
+    return (uint32_t)isp_clk;
 }
 
 struct resource *private_request_mem_region(resource_size_t start, resource_size_t n, const char *name)
@@ -10473,81 +10470,53 @@ int32_t frame_channel_open(struct inode *inode, struct file *file)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007ccc origin=fragment_seed original=__fill_v4l2_buffer */
-int32_t __fill_v4l2_buffer(uintptr_t a0, uintptr_t a1)
+int32_t __fill_v4l2_buffer(struct t21_frame_buffer_abi *vb,
+			   struct t21_v4l2_buffer_view *b)
 {
-    uint32_t a2 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+	struct t21_frame_queue_view *q = (void *)vb->queue;
+	uint32_t flags;
+	uint32_t state;
 
-    s1 = a0;
-    s0 = a1;
-    s2 = *(uint32_t *)((char *)(a0) + 68);
-    v0 = (uintptr_t *)memcpy((void *)(int32_t *)a1, (void *)(uintptr_t)s1, 52);
+	/* Copy the v4l2_buffer header up to (excluding) the m union. */
+	memcpy(b, &vb->index, offsetof(struct t21_v4l2_buffer_view, userptr));
+	b->reserved2 = vb->reserved2;
+	b->reserved = vb->reserved;
 
-    v0 = *(uint32_t *)((char *)s1 + 60);
-    v1 = 4294901760;
-    *(uint32_t *)((char *)s0 + 60) = v0;
-    v0 = *(uint32_t *)((char *)s1 + 64);
-    v1 = v1 + 7096;
-    *(uint32_t *)((char *)s0 + 64) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 12);
-    a0 = 3;
-    v1 = (uintptr_t)v0 & v1;
-    *(uint32_t *)((char *)s0 + 12) = v1;
-    v0 = *(uint32_t *)((char *)s2 + 20);
-    v1 = v1 | (uintptr_t)v0;
-    *(uint32_t *)((char *)s0 + 12) = v1;
-    v0 = *(uint32_t *)((char *)s1 + 72);
+	/* Drop the volatile state flags, then add the queue's timestamp type. */
+	b->flags &= 0xffff1bb8;
+	b->flags |= q->timestamp_type;
 
-    int _bc_v0_3 = v0 == a0;
-    a0 = v0 < 4;
-    if (_bc_v0_3) { goto __fill_v4l2_buffer0xac; }
+	flags = b->flags;
+	state = vb->state;
 
-    int _bc_a0_4 = a0 == 0;
-    a0 = 4;
-    if (_bc_a0_4) { goto __fill_v4l2_buffer0x94; }
+	uint32_t is_active = (state == 3);
+	uint32_t below_done = (state < 4);
 
-    a0 = 1;
+	if (is_active)			/* FS_VB2_BUF_STATE_ACTIVE */
+		goto queued;
+	if (below_done == 0)		/* state >= FS_VB2_BUF_STATE_DONE */
+		goto at_least_done;
+	if (state != 1)			/* FS_VB2_BUF_STATE_QUEUED */
+		return 0;
 
-    if (v0 != a0) { goto __fill_v4l2_buffer0xcc; }
+queued:
+	flags |= 0x2;			/* V4L2_BUF_FLAG_QUEUED */
+	goto store;
 
-    v1 = v1 | 2;
-    goto __fill_v4l2_buffer0xb0;
+at_least_done:
+	if (state == 4)			/* FS_VB2_BUF_STATE_DONE */
+		goto done;
+	if (state != 5)			/* FS_VB2_BUF_STATE_ERROR */
+		return 0;
+	flags |= 0x40;			/* V4L2_BUF_FLAG_ERROR */
 
-__fill_v4l2_buffer0x94:
-    int _bc_v0_8 = v0 == a0;
-    a0 = 5;
-    if (_bc_v0_8) { goto __fill_v4l2_buffer0xbc; }
+done:
+	flags |= 0x4;			/* V4L2_BUF_FLAG_DONE */
+	state = flags;
 
-    if (v0 != a0) { goto __fill_v4l2_buffer0xcc; }
-
-    v1 = v1 | 64;
-    goto __fill_v4l2_buffer0xb8;
-
-__fill_v4l2_buffer0xac:
-    v1 = v1 | 2;
-
-__fill_v4l2_buffer0xb0:
-    *(uint32_t *)((char *)s0 + 12) = v1;
-    goto __fill_v4l2_buffer0xc8;
-
-__fill_v4l2_buffer0xb8:
-    *(uint32_t *)((char *)s0 + 12) = v1;
-
-__fill_v4l2_buffer0xbc:
-    v0 = *(uint32_t *)((char *)s0 + 12);
-    v0 = (uintptr_t)v0 | 4;
-    *(uint32_t *)((char *)s0 + 12) = v0;
-
-__fill_v4l2_buffer0xc8:
-    return (int32_t)v0;
-
-__fill_v4l2_buffer0xcc:
-
-    return 0;
+store:
+	b->flags = flags;
+	return (int32_t)state;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007dac origin=model_output original=frame_chan_event */
@@ -11053,7 +11022,7 @@ static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
 		buffer = ch->buffers[user.index];
 		if (!buffer)
 			return -EINVAL;
-		__fill_v4l2_buffer((uintptr_t)buffer, (uintptr_t)&user);
+		__fill_v4l2_buffer(buffer, &user);
 		return private_copy_to_user(argp, &user, sizeof(user)) ?
 			-EFAULT : 0;
 	}
@@ -11110,7 +11079,7 @@ static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
 		if (ch->streaming & 1)
 			__enqueue_in_driver((uintptr_t)buffer);
 		buffer->marker = 0x1e;
-		__fill_v4l2_buffer((uintptr_t)buffer, (uintptr_t)&user);
+		__fill_v4l2_buffer(buffer, &user);
 		private_mutex_unlock((struct mutex *)ch->queue_mutex);
 		return private_copy_to_user(argp, &user, sizeof(user)) ?
 			-EFAULT : 0;
@@ -11167,7 +11136,7 @@ static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
 			if (ret)
 				return ret;
 		}
-		__fill_v4l2_buffer((uintptr_t)buffer, (uintptr_t)&user);
+		__fill_v4l2_buffer(buffer, &user);
 		buffer->state = 0;
 		return private_copy_to_user(argp, &user, sizeof(user)) ?
 			-EFAULT : 0;
@@ -11620,70 +11589,58 @@ int32_t sensor_get_lines_per_second(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000099bc origin=fragment_seed original=sensor_set_mode */
-uint32_t sensor_set_mode(uint32_t a0, uintptr_t a1)
+/*
+ * Fill the caller's sensor-control block with the live frame geometry and
+ * timing limits.  The OEM first asks the ISP module's notify hook for the
+ * packed mode word; the recovered object reaches that hook through the
+ * isp_printf symbol, so the address-formed call is kept for bit-exactness.
+ * The failure tail keeps its shared label pair because both the missing-hook
+ * and the failed-ioctl paths print through one block with the format address
+ * already prepared in the argument register.
+ */
+uint32_t sensor_set_mode(uint32_t mode, struct t21_sensor_ctrl_view *param)
 {
-    uint32_t local_10 = 0;
-    uint32_t local_2c = 0;
-    uint32_t a2 = 0;
-    uint32_t ra = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *v0 = 0;
+	volatile uint32_t mode_arg = 1;
+	struct t21_sensor_bridge_runtime *core =
+		(void *)(uintptr_t)g_ispcore;
+	struct t21_isp_core_info_view *info = (void *)core;
+	struct t21_sensor_bridge_state *sensor;
+	uintptr_t fmt;
+	u16 limit;
+	uint32_t ret;
 
-    v0 = 1;
+	if (core != NULL)
+		goto have_core;
 
-    local_10 = v0;
-    v0 = (uintptr_t *)&sinfo_root;
-    s2 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    local_2c = ra;
+set_format:
+	fmt = (uintptr_t)LC0;
+print_failed:
+	return ((uint32_t (*)(uint32_t, const char *, uint32_t))
+		(uintptr_t)isp_printf)(1, (const char *)fmt, mode_arg);
 
-    s1 = *(uint32_t *)((char *)(s2) + 288);
-    if (s2 != 0) { goto sensor_set_mode0x54; }
+have_core:
+	if (info->notify == NULL)
+		goto set_format;
 
-sensor_set_mode0x30:
-    a1 = (uintptr_t)&LC0;
+	sensor = core->sensor;
+	ret = ((uint32_t (*)(uintptr_t, uint32_t, uint32_t *))
+	       (uintptr_t)isp_printf)((uintptr_t)core, 0x200000b,
+				      (uint32_t *)(void *)&mode_arg);
+	fmt = (uintptr_t)LC0;
+	if (ret != 0)
+		goto print_failed;
 
-sensor_set_mode0x34:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, &LC0, local_10);
-
-    goto sensor_set_mode0xc8;
-
-sensor_set_mode0x54:
-    v0 = *(uint32_t *)((char *)s2 + 124);
-
-    s0 = a1;
-    if (v0 == 0) { goto sensor_set_mode0x30; }
-
-    s3 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(s2, 33554432 + 11, &local_10);
-
-    a1 = (uintptr_t)&LC0;
-    if (v0 != 0) { goto sensor_set_mode0x34; }
-
-    v0 = *(uint32_t *)((char *)s2 + 236);
-    *(uint16_t *)((char *)s0 + 6) = v0;
-    v0 = *(uint32_t *)((char *)s2 + 240);
-    *(uint16_t *)((char *)s0 + 8) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 116);
-    *(uint16_t *)((char *)s0 + 2) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 118);
-    *(uint16_t *)((char *)s0 + 4) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 104);
-    *(uint32_t *)((char *)s0 + 32) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 120);
-    *(uint32_t *)((char *)s0 + 36) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 120);
-    *(uint32_t *)((char *)s0 + 40) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 110);
-    *(uint8_t *)((char *)s0 + 0) = s3;
-    *(uint32_t *)((char *)s0 + 44) = v0;
-    ra = local_2c;
-
-sensor_set_mode0xc8:
-
-    return (uint32_t)v0;
+	param->active_width = info->width;
+	param->active_height = info->height;
+	param->total_width = sensor->total_width;
+	param->total_height = sensor->total_height;
+	param->min_integration_time = sensor->min_integration_time;
+	param->max_integration_time = sensor->max_integration_time;
+	param->integration_time_long_max = sensor->max_integration_time;
+	limit = sensor->integration_time_limit;
+	param->integration_time_limit = limit;
+	param->mode = (u8)mode;
+	return limit;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009a9c origin=model_output original=sensor_init */
@@ -12014,66 +11971,111 @@ int32_t tx_isp_unregister_platforms(void *arg0)
 	return 0;
 }
 
+/* Link endpoint description (OEM layout: name pointer, type, index). */
+struct t21_link_pad_desc {
+    const char *name;
+    u8 type;
+    u8 index;
+    u16 reserved;
+};
+
+enum t21_link_pad_type {
+    T21_LINK_PAD_OUTPUT = 1,
+    T21_LINK_PAD_INPUT = 2,
+};
+
+/* tx_isp_subdev layout shared by all T21 module objects (0xdc bytes). */
+struct t21_subdev_view {
+    u8 desc[0x04];
+    void *dev;                     /* 0x04 */
+    const char *name;              /* 0x08 */
+    u8 miscdev[0x24];              /* 0x0c: embedded struct miscdevice */
+    const void *module_ops;        /* 0x30 */
+    const void *debug_ops;         /* 0x34 */
+    void *submods[16];             /* 0x38 */
+    void *parent;                  /* 0x78 */
+    void *notify;                  /* 0x7c */
+    u32 irq;                       /* 0x80 */
+    void (*enable_irq)(void *);    /* 0x84 */
+    void (*disable_irq)(void *);   /* 0x88 */
+    u8 chip[0x28];                 /* 0x8c..0xb3: chip ident/private */
+    struct resource *res;          /* 0xb4 */
+    void *base;                    /* 0xb8 */
+    struct clk **clks;             /* 0xbc */
+    u32 clk_num;                   /* 0xc0 */
+    const void *ops;               /* 0xc4 */
+    u16 num_inpads;                /* 0xc8 */
+    u16 num_outpads;               /* 0xca */
+    u8 *inpads;                    /* 0xcc */
+    u8 *outpads;                   /* 0xd0 */
+    void *dev_priv;                /* 0xd4 */
+    void *host_priv;               /* 0xd8 */
+};
+
+struct t21_link_graph_view {
+    u8 pad_subdevs[0x38];
+    struct t21_subdev_view *subdevs[16];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a0a4 origin=model_output original=find_subdev_link_pad */
 int32_t find_subdev_link_pad(void *arg1, int32_t *arg2)
 {
-    uint32_t *v0 = 0;
-    uint32_t t0 = 64;
-    void *v1;
-    char *a2;
-    char *a3;
-    uint8_t t1;
-    uint8_t at;
-    uint8_t pad_type;
-    uint8_t pad_index;
-    uint16_t max_pad;
-    uint32_t *base;
+    struct t21_link_graph_view *graph = arg1;
+    const struct t21_link_pad_desc *desc =
+        (const struct t21_link_pad_desc *)arg2;
+    unsigned int i;
 
-    while (1) {
-        v1 = (void *)((char *)arg1 + (uintptr_t)v0);
-        v1 = *(void **)((char *)v1 + 0x38);
-        if (v1 == 0) {
-            v0 = (void *)(int32_t *)((uintptr_t)v0 + (4));
-        } else {
-            a2 = *(char **)((char *)v1 + 8);
-            a3 = *(char **)arg2;
-            t1 = (uint8_t)*a2;
-            while (1) {
-                at = (uint8_t)*a3;
-                a2++;
-                a3++;
-                if (at != t1)
-                    break;
-                t1 = (uint8_t)*a2;
-                if (t1 == 0) {
-                    t1 = at;
-                    break;
-                }
-            }
-            v0 = (void *)(int32_t *)((uintptr_t)v0 + (4));
-            if (t1 - at == 0) {
-                pad_type = *(uint8_t *)((char *)arg2 + 4);
-                if (pad_type == 1) {
-                    pad_index = *(uint8_t *)((char *)arg2 + 5);
-                    max_pad = *(uint16_t *)((char *)v1 + 0xca);
-                    if ((uint32_t)pad_index < (uint32_t)max_pad) {
-                        base = *(uint32_t *)((char *)v1 + 0xd0);
-                        return pad_index * 0x24 + (uintptr_t)base;
-                    }
-                } else if (pad_type == 2) {
-                    pad_index = *(uint8_t *)((char *)arg2 + 5);
-                    max_pad = *(uint16_t *)((char *)v1 + 0xc8);
-                    if ((uint32_t)pad_index < (uint32_t)max_pad) {
-                        base = *(uint32_t *)((char *)v1 + 0xcc);
-                        return pad_index * 0x24 + (uintptr_t)base;
-                    }
-                }
-                isp_printf(2, "Can't find the matched pad!\n", a2);
-                return 0;
+    for (i = 0; i < ARRAY_SIZE(graph->subdevs); i++) {
+        struct t21_subdev_view *subdev = graph->subdevs[i];
+        const char *have;
+        const char *want;
+        u8 have_ch;
+        u8 want_ch;
+        u8 pad_type;
+        u8 pad_index;
+        u16 num_pads;
+        u8 *pads;
+
+        if (!subdev)
+            continue;
+
+        /* Inline strcmp(): the OEM compares entity names byte by byte. */
+        have = subdev->name;
+        want = desc->name;
+        have_ch = (u8)*have;
+        while (1) {
+            want_ch = (u8)*want;
+            have++;
+            want++;
+            if (want_ch != have_ch)
+                break;
+            have_ch = (u8)*have;
+            if (have_ch == 0) {
+                have_ch = want_ch;
+                break;
             }
         }
-        if (v0 == t0)
-            break;
+
+        if (have_ch - want_ch == 0) {
+            pad_type = desc->type;
+            if (pad_type == T21_LINK_PAD_OUTPUT) {
+                pad_index = desc->index;
+                num_pads = subdev->num_outpads;
+                if ((uint32_t)pad_index < (uint32_t)num_pads) {
+                    pads = subdev->outpads;
+                    return pad_index * 0x24 + (uintptr_t)pads;
+                }
+            } else if (pad_type == T21_LINK_PAD_INPUT) {
+                pad_index = desc->index;
+                num_pads = subdev->num_inpads;
+                if ((uint32_t)pad_index < (uint32_t)num_pads) {
+                    pads = subdev->inpads;
+                    return pad_index * 0x24 + (uintptr_t)pads;
+                }
+            }
+            isp_printf(2, "Can't find the matched pad!\n", have);
+            return 0;
+        }
     }
     return 0;
 }
@@ -12222,18 +12224,21 @@ struct t21_device_clk {
 /* Rebuilt from the stock T21 clock acquisition loop at 0xa218. */
 int32_t isp_subdev_init_clks(void *arg0, const void *arg1)
 {
-	u8 *subdev = arg0;
+	struct t21_subdev_view *sd = arg0;
 	const struct t21_device_clk *info =
 		(const struct t21_device_clk *)arg1;
 	struct clk **clks;
-	u32 count = *(u32 *)(subdev + 0xc0);
+	u32 count = sd->clk_num;
 	u32 i;
 	int ret;
 
 	BUILD_BUG_ON(sizeof(struct t21_device_clk) != 8);
+	BUILD_BUG_ON(offsetof(struct t21_subdev_view, dev) != 0x04);
+	BUILD_BUG_ON(offsetof(struct t21_subdev_view, clks) != 0xbc);
+	BUILD_BUG_ON(offsetof(struct t21_subdev_view, clk_num) != 0xc0);
 
 	if (!count) {
-		*(struct clk ***)(subdev + 0xbc) = NULL;
+		sd->clks = NULL;
 		return 0;
 	}
 
@@ -12247,8 +12252,7 @@ int32_t isp_subdev_init_clks(void *arg0, const void *arg1)
 	memset(clks, 0, count * sizeof(*clks));
 
 	for (i = 0; i < count; i++) {
-		clks[i] = private_clk_get(*(struct device **)(subdev + 4),
-					      info[i].name);
+		clks[i] = private_clk_get(sd->dev, info[i].name);
 		if ((uintptr_t)clks[i] >= (uintptr_t)-4095) {
 			ret = (int)(long)clks[i];
 			isp_printf(2, "Failed to get %s clock %d\n",
@@ -12267,7 +12271,7 @@ int32_t isp_subdev_init_clks(void *arg0, const void *arg1)
 		}
 	}
 
-	*(struct clk ***)(subdev + 0xbc) = clks;
+	sd->clks = clks;
 	return 0;
 
 fail:
@@ -12318,13 +12322,6 @@ subdev_video_destroy_link0x54:
 
     return 0;
 }
-
-struct t21_link_pad_desc {
-	const char *name;
-	u8 type;
-	u8 index;
-	u16 reserved;
-};
 
 struct t21_video_link_desc {
 	struct t21_link_pad_desc source;
@@ -13992,39 +13989,39 @@ tx_isp_subdev_deinit0xcc:
 /* Rebuilt from the stock T21 teardown sequence at 0xb554. */
 int32_t tx_isp_subdev_deinit(uintptr_t a0)
 {
-	u8 *subdev = (u8 *)a0;
+	struct t21_subdev_view *subdev = (struct t21_subdev_view *)a0;
 	struct resource *mem;
-	void *mapped;
+
+	BUILD_BUG_ON(sizeof(struct t21_subdev_view) != 0xdc);
 
 	if (!subdev)
 		return 0;
 
-	t21_vin_forget_sensor(subdev);
+	t21_vin_forget_sensor((u8 *)subdev);
 
-	if (*(u32 *)(subdev + 0x30))
-		private_misc_deregister((struct miscdevice *)(subdev + 0xc));
+	if (subdev->module_ops)
+		private_misc_deregister((struct miscdevice *)subdev->miscdev);
 
 	isp_subdev_release_clks((uintptr_t)subdev);
-	if (*(void **)(subdev + 0xcc))
-		private_kfree(*(void **)(subdev + 0xcc));
-	if (*(void **)(subdev + 0xd0))
-		private_kfree(*(void **)(subdev + 0xd0));
+	if (subdev->inpads)
+		private_kfree(subdev->inpads);
+	if (subdev->outpads)
+		private_kfree(subdev->outpads);
 
-	mapped = *(void **)(subdev + 0xb8);
-	if (mapped)
-		private_iounmap(mapped);
+	if (subdev->base)
+		private_iounmap(subdev->base);
 
-	mem = *(struct resource **)(subdev + 0xb4);
+	mem = subdev->res;
 	if (mem) {
 		private_release_mem_region(mem->start,
 					   mem->end + 1 - mem->start);
-		*(struct resource **)(subdev + 0xb4) = NULL;
+		subdev->res = NULL;
 	}
 
-	if (*(u32 *)(subdev + 0x80))
-		tx_isp_free_irq((int32_t *)(subdev + 0x80));
+	if (subdev->irq)
+		tx_isp_free_irq((int32_t *)&subdev->irq);
 	tx_isp_module_deinit((uint32_t)(uintptr_t)subdev);
-	*(void **)(subdev + 0xc4) = NULL;
+	subdev->ops = NULL;
 	return 0;
 }
 
@@ -14329,128 +14326,177 @@ int32_t tx_isp_create_graph_and_nodes(void *arg1)
 	return 0;
 }
 
+/* OEM T21 root platform descriptor (the root pdev's platform_data). */
+struct t21_device_descriptor {
+	u8 type;
+	u8 subtype;
+	u8 parentid;
+	u8 unitid;
+	u8 entity_num;
+	struct platform_device **entities;
+};
+
+/* Module header shared by the root camera device and its subdevices. */
+struct t21_root_module_view {
+	u8 desc[0x04];
+	struct device *dev;
+	const char *name;
+	struct miscdevice miscdev;
+	const struct file_operations *ops;
+	const struct file_operations *debug_ops;
+	void *submods[16];
+	void *parent;
+	void *notify;
+};
+
+/* Camera device allocated by tx_isp_probe (0x120 bytes). */
+struct t21_isp_root_view {
+	struct t21_root_module_view module;
+	int32_t pdev_num;
+	struct t21_child_platform_slot pdevs[16];
+	const char *version;
+	u8 mlock[0x0c];
+	spinlock_t slock;		/* empty on this uniprocessor kernel */
+	u32 refcnt;
+	u32 active_link;
+	struct proc_dir_entry *proc;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000be74 origin=model_output original=tx_isp_probe */
 int tx_isp_probe(struct platform_device *pdev)
 {
-    void *dev = private_kmalloc(0x120, 0xd0);
-    void *plat_info;
-    void **dev_list;
-    int32_t result;
-    int32_t count;
-    int32_t i;
+	struct t21_isp_root_view *root = private_kmalloc(sizeof(*root), 0xd0);
+	void *plat_info;
+	struct t21_child_platform_slot *dev_list;
+	int32_t result;
+	int32_t count;
+	int32_t i;
 
-    if (!dev) {
-        isp_printf(2, "Failed to allocate camera device\n");
-        return -ENOMEM;
-    }
+	BUILD_BUG_ON(sizeof(struct t21_root_module_view) != 0x80);
+	BUILD_BUG_ON(sizeof(struct t21_isp_root_view) != 0x120);
+	BUILD_BUG_ON(offsetof(struct t21_isp_root_view, pdev_num) != 0x80);
+	BUILD_BUG_ON(offsetof(struct t21_isp_root_view, pdevs) != 0x84);
+	BUILD_BUG_ON(offsetof(struct t21_isp_root_view, version) != 0x104);
+	BUILD_BUG_ON(offsetof(struct t21_isp_root_view, refcnt) != 0x114);
+	BUILD_BUG_ON(offsetof(struct t21_isp_root_view, proc) != 0x11c);
+	BUILD_BUG_ON(offsetof(struct t21_device_descriptor, entities) != 0x08);
+	BUILD_BUG_ON(offsetof(struct platform_device, dev.platform_data) != 0x58);
 
-    memset(dev, 0, 0x120);
-    plat_info = *(void **)((char *)pdev + 0x58);
-    if (!plat_info) {
-        result = -EINVAL;
-        goto out_free;
-    }
+	if (!root) {
+		isp_printf(2, "Failed to allocate camera device\n");
+		return -ENOMEM;
+	}
 
-    count = *(uint8_t *)((char *)plat_info + 4);
-    if (count >= 0x11) {
-        isp_printf(2, "The number of platform device is too much!\n");
-        result = -EINVAL;
-        goto out_free;
-    }
+	memset(root, 0, sizeof(*root));
+	plat_info = pdev->dev.platform_data;
+	if (!plat_info) {
+		result = -EINVAL;
+		goto out_free;
+	}
 
-    dev_list = (void **)((char *)dev + 0x84);
-    for (i = 0; i < count; i++, dev_list += 2) {
-        void **platforms = *(void ***)((char *)plat_info + 8);
-        void *platform = platforms[i];
-        void *driver = NULL;
-        int32_t j;
+	/* Byte-typed load through the named field offset: the baseline uses a
+	 * uint8_t access here and its exact register allocation depends on it. */
+	count = *(const uint8_t *)((const char *)plat_info +
+				   offsetof(struct t21_device_descriptor,
+					    entity_num));
+	if (count >= 0x11) {
+		isp_printf(2, "The number of platform device is too much!\n");
+		result = -EINVAL;
+		goto out_free;
+	}
 
-        dev_list[0] = platform;
-        for (j = 0; j < 4; j++) {
-            void *candidate = ((void **)isp_drivers)[j];
+	dev_list = root->pdevs;
+	for (i = 0; i < count; i++, dev_list++) {
+		struct platform_device **entities =
+			((struct t21_device_descriptor *)plat_info)->entities;
+		struct platform_device *platform = entities[i];
+		struct platform_driver *driver = NULL;
+		int32_t j;
 
-            if (candidate &&
-                strcmp(*(char **)platform,
-                       *(char **)((char *)candidate + 20)) == 0) {
-                driver = candidate;
-                break;
-            }
-        }
+		dev_list->pdev = platform;
+		for (j = 0; j < 4; j++) {
+			struct platform_driver *candidate =
+				((struct platform_driver **)isp_drivers)[j];
 
-        if (!driver)
-            continue;
+			if (candidate &&
+			    strcmp(platform->name,
+				   candidate->driver.name) == 0) {
+				driver = candidate;
+				break;
+			}
+		}
 
-        result = private_platform_device_register(
-            (struct platform_device *)platform);
-        if (result) {
-            isp_printf(2, "Failed to register isp device(%d)\n", i);
-            dev_list[0] = NULL;
-            goto out_unregister;
-        }
+		if (!driver)
+			continue;
 
-        if (*(void **)driver)
-            ((void (*)(void *))*(void **)driver)(platform);
-        dev_list[1] = driver;
-    }
+		result = private_platform_device_register(platform);
+		if (result) {
+			isp_printf(2, "Failed to register isp device(%d)\n", i);
+			dev_list->pdev = NULL;
+			goto out_unregister;
+		}
 
-    *(int32_t *)((char *)dev + 0x80) = count;
-    private_spin_lock_init((spinlock_t *)((char *)dev + 0x114));
-    result = tx_isp_module_init(pdev, dev);
-    if (result) {
-        isp_printf(2, "Failed to init isp module(%d.%d)\n",
-                   *(uint8_t *)((char *)plat_info + 2),
-                   *(uint8_t *)((char *)plat_info + 3));
-        result = -ENOMEM;
-        goto out_unregister;
-    }
+		if (driver->probe)
+			driver->probe(platform);
+		dev_list->driver = (void **)driver;
+	}
 
-    *(int32_t *)((char *)dev + 0xc) = 0xff;
-    *(void **)((char *)dev + 0x30) = &tx_isp_fops;
-    *(void **)((char *)dev + 0x14) = &tx_isp_fops;
-    *(char **)((char *)dev + 0x10) = "tx-isp";
-    result = private_misc_register((struct miscdevice *)((char *)dev + 0xc));
-    if (result < 0) {
-        isp_printf(2, "Failed to register tx-isp miscdev!\n");
-        result = -ENODEV;
-        goto out_deinit;
-    }
+	root->pdev_num = count;
+	private_spin_lock_init(&root->slock);
+	result = tx_isp_module_init(pdev, root);
+	if (result) {
+		isp_printf(2, "Failed to init isp module(%d.%d)\n",
+			   ((struct t21_device_descriptor *)plat_info)->parentid,
+			   ((struct t21_device_descriptor *)plat_info)->unitid);
+		result = -ENOMEM;
+		goto out_unregister;
+	}
 
-    *(struct proc_dir_entry **)((char *)dev + 0x11c) =
-        private_jz_proc_mkdir("isp");
-    if (!*(struct proc_dir_entry **)((char *)dev + 0x11c)) {
-        isp_printf(2, "Failed to create debug directory of tx-isp!\n");
-        result = -ENODEV;
-        goto out_deregister;
-    }
+	root->module.miscdev.minor = 0xff;
+	root->module.ops = &tx_isp_fops;
+	root->module.miscdev.fops = &tx_isp_fops;
+	root->module.miscdev.name = "tx-isp";
+	result = private_misc_register(&root->module.miscdev);
+	if (result < 0) {
+		isp_printf(2, "Failed to register tx-isp miscdev!\n");
+		result = -ENODEV;
+		goto out_deinit;
+	}
 
-    private_platform_set_drvdata(pdev, dev);
-    globe_ispdev = (uintptr_t (*)())(uintptr_t)dev;
-    result = tx_isp_create_graph_and_nodes(dev);
-    if (result) {
-        private_proc_remove(
-            *(struct proc_dir_entry **)((char *)dev + 0x11c));
-        goto out_deregister;
-    }
+	root->proc = private_jz_proc_mkdir("isp");
+	if (!root->proc) {
+		isp_printf(2, "Failed to create debug directory of tx-isp!\n");
+		result = -ENODEV;
+		goto out_deregister;
+	}
 
-    isp_mem_init();
-    *(char **)((char *)dev + 0x104) = "H20200509a";
+	private_platform_set_drvdata(pdev, root);
+	globe_ispdev = (uintptr_t (*)())(uintptr_t)root;
+	result = tx_isp_create_graph_and_nodes(root);
+	if (result) {
+		private_proc_remove(root->proc);
+		goto out_deregister;
+	}
+
+	isp_mem_init();
+	root->version = "H20200509a";
 #ifndef OTX_BUILD_ID
 #define OTX_BUILD_ID "unknown"
 #endif
-    isp_printf(0,
-               "@@@@ tx-isp-probe ok(version %s), build=%s @@@@@\n",
-               "H20200509a", OTX_BUILD_ID);
-    return 0;
+	isp_printf(0,
+		   "@@@@ tx-isp-probe ok(version %s), build=%s @@@@@\n",
+		   "H20200509a", OTX_BUILD_ID);
+	return 0;
 
 out_deregister:
-    private_misc_deregister((struct miscdevice *)((char *)dev + 0xc));
+	private_misc_deregister(&root->module.miscdev);
 out_deinit:
-    tx_isp_module_deinit(dev);
+	tx_isp_module_deinit(root);
 out_unregister:
-    tx_isp_unregister_platforms((char *)dev + 0x84);
+	tx_isp_unregister_platforms(root->pdevs);
 out_free:
-    private_kfree(dev);
-    return result;
+	private_kfree(root);
+	return result;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c220 origin=model_output original=tisp_math_exp2 */
@@ -16333,56 +16379,45 @@ tiziano_awb_params_refresh0x280:
     return 0;
 }
 
+typedef uintptr_t (*t21_awb_reg_write_fn)(uintptr_t, uintptr_t);
+
+/* The OEM object reaches system_reg_write through its absolute address. */
+#define T21_AWB_REG_WRITE(offset, value) \
+    ((t21_awb_reg_write_fn)(uintptr_t)system_reg_write)((offset), (value))
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000011048 origin=fragment_seed original=tiziano_awb_set_hardware_param */
 int32_t tiziano_awb_set_hardware_param(void)
 {
-    uint32_t *a0 = 0;
-    uint32_t a1 = 0;
-    uintptr_t s0 = (uintptr_t)&_awb_parameter;
-    uintptr_t s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+    uint32_t *wp = (uint32_t *)_awb_parameter;
 
-    v0 = (uintptr_t *)&sinfo_root;
+    if (!awb_first) {
+        awb_first = 1;
 
-    v1 = *(uint32_t *)((char *)((char *)&awb_first));
-    s2 = (uintptr_t)&_awb_parameter;
+        /* Zone grid: rows/cols, enables and zone width/height. */
+        T21_AWB_REG_WRITE(0x804, (wp[3] << 28) | (wp[2] << 16) |
+                                 wp[0] | (wp[1] << 12));
+        T21_AWB_REG_WRITE(0x808, (wp[7] << 24) | (wp[6] << 16) |
+                                 wp[4] | (wp[5] << 8));
+        T21_AWB_REG_WRITE(0x80c, (wp[11] << 24) | (wp[10] << 16) |
+                                 wp[8] | (wp[9] << 8));
+        T21_AWB_REG_WRITE(0x810, (wp[15] << 24) | (wp[14] << 16) |
+                                 wp[12] | (wp[13] << 8));
+        T21_AWB_REG_WRITE(0x814, (wp[18] << 16) | (wp[17] << 8) | wp[16]);
+        T21_AWB_REG_WRITE(0x818, (wp[22] << 24) | (wp[21] << 16) |
+                                 wp[19] | (wp[20] << 8));
+        T21_AWB_REG_WRITE(0x81c, (wp[26] << 24) | (wp[25] << 16) |
+                                 wp[23] | (wp[24] << 8));
+        T21_AWB_REG_WRITE(0x820, (wp[30] << 24) | (wp[29] << 16) |
+                                 wp[27] | (wp[28] << 8));
+        T21_AWB_REG_WRITE(0x824, (wp[33] << 16) | (wp[32] << 8) | wp[31]);
+    }
 
-    s3 = (uintptr_t)&system_reg_write;
-    if (v1 != 0) { goto tiziano_awb_set_hardware_param0x1d4; }
-
-    awb_first = 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2052, ((*(uint32_t *)((char *)((char *)&_awb_parameter + 0xc))) << 28) | ((*(uint32_t *)((char *)((char *)&_awb_parameter + 0x8))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&_awb_parameter)) | ((*(uint32_t *)((char *)((char *)&_awb_parameter + 0x4))) << 12));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2056, ((*(uint32_t *)((char *)(s0) + 28)) << 24) | ((*(uint32_t *)((char *)(s0) + 24)) << 16) | (*(uint32_t *)((char *)(s0) + 16)) | ((*(uint32_t *)((char *)(s0) + 20)) << 8));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2060, ((*(uint32_t *)((char *)(s0) + 44)) << 24) | ((*(uint32_t *)((char *)(s0) + 40)) << 16) | (*(uint32_t *)((char *)(s0) + 32)) | ((*(uint32_t *)((char *)(s0) + 36)) << 8));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2064, ((*(uint32_t *)((char *)(s0) + 60)) << 24) | ((*(uint32_t *)((char *)(s0) + 56)) << 16) | (*(uint32_t *)((char *)(s0) + 48)) | ((*(uint32_t *)((char *)(s0) + 52)) << 8));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2068, ((*(uint32_t *)((char *)(s0) + 72)) << 16) | ((*(uint32_t *)((char *)(s0) + 68)) << 8) | (*(uint32_t *)((char *)(s0) + 64)));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2072, ((*(uint32_t *)((char *)(s0) + 88)) << 24) | ((*(uint32_t *)((char *)(s0) + 84)) << 16) | (*(uint32_t *)((char *)(s0) + 76)) | ((*(uint32_t *)((char *)(s0) + 80)) << 8));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2076, ((*(uint32_t *)((char *)(s0) + 104)) << 24) | ((*(uint32_t *)((char *)(s0) + 100)) << 16) | (*(uint32_t *)((char *)(s0) + 92)) | ((*(uint32_t *)((char *)(s0) + 96)) << 8));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2080, ((*(uint32_t *)((char *)(s0) + 120)) << 24) | ((*(uint32_t *)((char *)(s0) + 116)) << 16) | (*(uint32_t *)((char *)(s0) + 108)) | ((*(uint32_t *)((char *)(s0) + 112)) << 8));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2084, ((*(uint32_t *)((char *)(s0) + 132)) << 16) | ((*(uint32_t *)((char *)(s0) + 128)) << 8) | (*(uint32_t *)((char *)(s0) + 124)));
-
-tiziano_awb_set_hardware_param0x1d4:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2088, ((*(uint32_t *)((char *)((char *)&_awb_parameter + 0x8c))) << 16) | (*(uint32_t *)((char *)((char *)&_awb_parameter + 0x88))));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2092, ((*(uint32_t *)((char *)(s0) + 148)) << 16) | (*(uint32_t *)((char *)(s0) + 144)));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2096, ((*(uint32_t *)((char *)(s0) + 156)) << 16) | (*(uint32_t *)((char *)(s0) + 152)));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2100, ((*(uint32_t *)((char *)(s0) + 164)) << 16) | (*(uint32_t *)((char *)(s0) + 160)));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(2104, ((*(uint32_t *)((char *)(s0) + 176)) << 16) | ((*(uint32_t *)((char *)(s0) + 172)) << 8) | (*(uint32_t *)((char *)(s0) + 168)));
-
-    v0 = 0;
+    /* AWB thresholds, point position and coefficients. */
+    T21_AWB_REG_WRITE(0x828, (wp[35] << 16) | wp[34]);
+    T21_AWB_REG_WRITE(0x82c, (wp[37] << 16) | wp[36]);
+    T21_AWB_REG_WRITE(0x830, (wp[39] << 16) | wp[38]);
+    T21_AWB_REG_WRITE(0x834, (wp[41] << 16) | wp[40]);
+    T21_AWB_REG_WRITE(0x838, (wp[44] << 16) | (wp[43] << 8) | wp[42]);
 
     return 0;
 }
@@ -20178,71 +20213,77 @@ int32_t tiziano_gib_deir_interpolate(int32_t *out, int32_t ir_val,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000176b8 origin=model_output original=tiziano_gib_deir_ir_interpolation */
-uint32_t tiziano_gib_deir_ir_interpolation(int32_t arg1)
+/*
+ * Map the current IR value to a DEIR zone and program the matching
+ * coefficient set.  The four gib_ir_point[] thresholds split the range:
+ * 0 = above high (use the H set), 1 = interpolate H..M, 2 = M set,
+ * 3 = interpolate M..L, 4 = below low (use the L set).
+ */
+uint32_t tiziano_gib_deir_ir_interpolation(uint32_t ir_value)
 {
-	uint32_t s2_val;
-	uint32_t s3_val;
-	uint32_t s4_val;
-	uint32_t s5_val;
-	uint32_t v1_val;
-	uint32_t flag_val;
+	uint32_t ir_low;
+	uint32_t ir_mid_low;
+	uint32_t ir_mid_high;
+	uint32_t ir_high;
+	uint32_t next_zone;
+	uint32_t zone;
 
-	s2_val = gib_ir_point[0];
-	s5_val = gib_ir_point[3];
-	s3_val = gib_ir_point[1];
-	s4_val = gib_ir_point[2];
+	ir_low = gib_ir_point[0];
+	ir_high = gib_ir_point[3];
+	ir_mid_low = gib_ir_point[1];
+	ir_mid_high = gib_ir_point[2];
 
-	if (s5_val < (uint32_t)arg1) {
+	if (ir_high < ir_value) {
 		deir_flag = 0;
 	} else {
-		if (s4_val < (uint32_t)arg1) {
-			v1_val = 1;
-		} else if (s3_val < (uint32_t)arg1) {
-			v1_val = 2;
-		} else if (s2_val >= (uint32_t)arg1) {
-			v1_val = 4;
-		} else {
-			v1_val = 3;
-		}
-		deir_flag = v1_val;
+		if (ir_mid_high < ir_value)
+			next_zone = 1;
+		else if (ir_mid_low < ir_value)
+			next_zone = 2;
+		else if (ir_low >= ir_value)
+			next_zone = 4;
+		else
+			next_zone = 3;
+		deir_flag = next_zone;
 	}
 
-	flag_val = deir_flag;
+	zone = deir_flag;
 
-	if (flag_val != 0) {
-		if (flag_val != 2) {
-			if (flag_val != 4 || deir_flag_last != flag_val) {
-				deir_flag_last = flag_val;
-			}
-		} else if (deir_flag_last != flag_val) {
-			deir_flag_last = flag_val;
+	/* Remember the last programmed zone.  Repeating zones 2 and 4 still
+	 * fall through to the register programming below, as in the object. */
+	if (zone != 0) {
+		if (zone != 2) {
+			if (zone != 4 || deir_flag_last != zone)
+				deir_flag_last = zone;
+		} else if (deir_flag_last != zone) {
+			deir_flag_last = zone;
 		}
 	} else if (deir_flag_last != 0) {
-		deir_flag_last = flag_val;
+		deir_flag_last = zone;
 	}
 
-	if (flag_val < 5) {
-		switch (flag_val) {
+	if (zone < 5) {
+		switch (zone) {
 		case 0:
 			return tiziano_gib_deir_reg(&tiziano_gib_deir_r_h, &tiziano_gib_deir_g_h, &tiziano_gib_deir_b_h);
 		case 1:
-			tiziano_gib_deir_interpolate(&gib_deir_r, arg1, s5_val, s4_val, &tiziano_gib_deir_r_h, &tiziano_gib_deir_r_m);
-			tiziano_gib_deir_interpolate(&gib_deir_g, arg1, s5_val, s4_val, &tiziano_gib_deir_g_h, &tiziano_gib_deir_g_m);
-			tiziano_gib_deir_interpolate(&gib_deir_b, arg1, s5_val, s4_val, &tiziano_gib_deir_b_h, &tiziano_gib_deir_b_m);
+			tiziano_gib_deir_interpolate(&gib_deir_r, ir_value, ir_high, ir_mid_high, &tiziano_gib_deir_r_h, &tiziano_gib_deir_r_m);
+			tiziano_gib_deir_interpolate(&gib_deir_g, ir_value, ir_high, ir_mid_high, &tiziano_gib_deir_g_h, &tiziano_gib_deir_g_m);
+			tiziano_gib_deir_interpolate(&gib_deir_b, ir_value, ir_high, ir_mid_high, &tiziano_gib_deir_b_h, &tiziano_gib_deir_b_m);
 			return tiziano_gib_deir_reg(&gib_deir_r, &gib_deir_g, &gib_deir_b);
 		case 2:
 			return tiziano_gib_deir_reg(&tiziano_gib_deir_r_m, &tiziano_gib_deir_g_m, &tiziano_gib_deir_b_m);
 		case 3:
-			tiziano_gib_deir_interpolate(&gib_deir_r, arg1, s3_val, s2_val, &tiziano_gib_deir_r_m, &tiziano_gib_deir_r_l);
-			tiziano_gib_deir_interpolate(&gib_deir_g, arg1, s3_val, s2_val, &tiziano_gib_deir_g_m, &tiziano_gib_deir_g_l);
-			tiziano_gib_deir_interpolate(&gib_deir_b, arg1, s3_val, s2_val, &tiziano_gib_deir_b_m, &tiziano_gib_deir_b_l);
+			tiziano_gib_deir_interpolate(&gib_deir_r, ir_value, ir_mid_low, ir_low, &tiziano_gib_deir_r_m, &tiziano_gib_deir_r_l);
+			tiziano_gib_deir_interpolate(&gib_deir_g, ir_value, ir_mid_low, ir_low, &tiziano_gib_deir_g_m, &tiziano_gib_deir_g_l);
+			tiziano_gib_deir_interpolate(&gib_deir_b, ir_value, ir_mid_low, ir_low, &tiziano_gib_deir_b_m, &tiziano_gib_deir_b_l);
 			return tiziano_gib_deir_reg(&gib_deir_r, &gib_deir_g, &gib_deir_b);
 		case 4:
 			return tiziano_gib_deir_reg(&tiziano_gib_deir_r_l, &tiziano_gib_deir_g_l, &tiziano_gib_deir_b_l);
 		}
 	}
 
-	return flag_val;
+	return zone;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000179ac origin=model_output original=tisp_gib_deir_ir_update */
@@ -20687,11 +20728,40 @@ int32_t tisp_lsc_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
     return 0;
 }
 
+/*
+ * Parameter IDs 0x46..0x4e select the recovered T21 LSC tables.  Three of
+ * the destinations live inside the .bss block represented by
+ * af_array_fird1; the big table load overlaps the mode/dirty words that the
+ * OEM rewrites afterwards, so the view uses a union.
+ */
+struct t21_lsc_param_region {
+	u8 pad_000[0x1c8];
+	u32 control;			/* single control word */
+	union {
+		u8 a_lut[0x1ffc];	/* 8188-byte table */
+		struct {
+			u8 pad_to_mode[0x1f4 - 0x1cc];
+			u32 mode;
+			u32 dirty;
+			u8 t_lut[0x10];
+		} tail;
+	} table;
+};
+
+/* Air-light colour temperature kept in the defog B block. */
+struct t21_defog_air_light_view {
+	u8 pad_000[0x188];
+	u32 ct;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000188c8 origin=model_output original=tisp_lsc_param_array_set */
 int32_t tisp_lsc_param_array_set(uint32_t param_id)
 {
+	struct t21_lsc_param_region *lsc = (void *)af_array_fird1;
 	uint32_t idx = param_id - 0x46;
-	uint32_t *dst;
+	/* The recovered object carries the payload pointer in the id word. */
+	const void *src = (const void *)(uintptr_t)param_id;
+	void *dst;
 	uint32_t size;
 
 	if (idx >= 9) {
@@ -20701,56 +20771,55 @@ int32_t tisp_lsc_param_array_set(uint32_t param_id)
 
 	switch (idx) {
 	case 0:
-		dst = (uint32_t *)((char *)&af_array_fird1 + 0x1c8);
+		dst = &lsc->control;
 		size = 4;
 		break;
 	case 1:
-		dst = (uint32_t *)&mesh_size;
+		dst = mesh_size;
 		size = 4;
 		break;
 	case 2:
-		dst = (uint32_t *)&tiziano_lsc_ct_points;
+		dst = tiziano_lsc_ct_points;
 		size = 8;
 		break;
 	case 3:
-		dst = (uint32_t *)&a_linear;
+		dst = a_linear;
 		size = 16;
 		break;
 	case 4:
-		dst = (uint32_t *)((char *)&af_array_fird1 + 0x1fc);
+		dst = lsc->table.tail.t_lut;
 		size = 16;
 		break;
 	case 5:
-		dst = (uint32_t *)&d_linear;
+		dst = d_linear;
 		size = 16;
 		break;
 	case 6:
-		dst = (uint32_t *)((char *)&af_array_fird1 + 0x1cc);
+		dst = lsc->table.a_lut;
 		size = 8188;
 		break;
 	case 7:
-		dst = (uint32_t *)((char *)&af_array_fird1 + 0x1c8);
+		dst = &lsc->control;
 		size = 4;
 		break;
 	case 8:
-		dst = (uint32_t *)&mesh_scale;
+		dst = &mesh_scale;
 		size = 4;
 		break;
 	}
 
-	memcpy(dst, (void *)param_id, size);
+	memcpy(dst, src, size);
 
-	system_reg_write(0x514, (uint32_t)mesh_scale);
-	system_reg_write(0x518, (uint32_t)lut_stride);
-	system_reg_write(0x510,
-		(*(uint32_t *)((char *)&mesh_size + 4) << 16) |
-		 *(uint32_t *)&mesh_size);
+	system_reg_write(0x514, mesh_scale);
+	system_reg_write(0x518, lut_stride);
+	system_reg_write(0x510, (mesh_size[1] << 16) | mesh_size[0]);
 
-	*(uint32_t *)((char *)&af_array_fird1 + 0x1f4) = 5;
-	*(uint32_t *)&ct_last = *(uint32_t *)((char *)&defog_block_air_light_b + 0x188);
-	*(uint32_t *)((char *)&af_array_fird1 + 0x1f8) = 0;
+	lsc->table.tail.mode = 5;
+	*(uint32_t *)&ct_last =
+		((struct t21_defog_air_light_view *)defog_block_air_light_b)->ct;
+	lsc->table.tail.dirty = 0;
 	jz_isp_lsc_ct();
-	*(uint32_t *)((char *)&af_array_fird1 + 0x1f8) = 1;
+	lsc->table.tail.dirty = 1;
 
 	return 0;
 }
@@ -27881,68 +27950,76 @@ int32_t tiziano_adr_params_refresh(void)
 	return 0;
 }
 
+/* ADR block-light table: eight light parameters, then the active resolution. */
+struct t21_adr_block_light {
+	u8 pad_000[0x20];
+	u32 width;
+	u32 height;
+	u8 pad_028[0x14];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000296ec origin=model_output original=tiziano_adr_init */
 int32_t tiziano_adr_init(uint32_t width, uint32_t height)
 {
-	uint32_t lo = width / 5;
-	uint32_t hi = height >> 2;
-	uint32_t *map_kp;
-	uint32_t *min_kp;
-	uint32_t *ctc_kp;
-	uint32_t *ct_par;
-	uint32_t *contrast_w;
+	uint32_t width_div = width / 5;
+	uint32_t height_div = height >> 2;
+	struct t21_adr_block_light *block_light = (void *)adr_block_light;
+	uint32_t *map_lut;
+	uint32_t *min_lut;
+	const uint32_t *ctc_kp;
+	const uint32_t *contrast_w;
+	const uint32_t *ct_par;
 	uint32_t i, j;
 	uint32_t reg;
 
+	BUILD_BUG_ON(sizeof(struct t21_adr_block_light) != 60);
+
 	width_def = width;
 	height_def = height;
-	*(uint32_t *)((char *)((char *)&adr_block_light + 0x20)) = width;
-	*(uint32_t *)((char *)((char *)&adr_block_light + 0x24)) = height;
+	block_light->width = width;
+	block_light->height = height;
 
 	tiziano_adr_params_refresh();
 
-	system_reg_write(0xa10, (uintptr_t)hi << 16);
-	system_reg_write(0xa14, ((uintptr_t)hi * 3 << 16) | ((uintptr_t)hi << 1));
-	system_reg_write(0xa18, (uintptr_t)hi << 2);
-	system_reg_write(0xa1c, (uintptr_t)lo << 16);
-	system_reg_write(0xa20, ((uintptr_t)lo * 3 << 16) | ((uintptr_t)lo << 1));
-	system_reg_write(0xa24, ((uintptr_t)lo * 5 << 16) | ((uintptr_t)lo << 2));
+	system_reg_write(0xa10, height_div << 16);
+	system_reg_write(0xa14, (height_div * 3 << 16) | (height_div << 1));
+	system_reg_write(0xa18, height_div << 2);
+	system_reg_write(0xa1c, width_div << 16);
+	system_reg_write(0xa20, (width_div * 3 << 16) | (width_div << 1));
+	system_reg_write(0xa24, (width_div * 5 << 16) | (width_div << 2));
 
-	map_kp = (uint32_t *)&map_kneepoint_y;
+	/* Pack each 11-word map curve into six ADR registers. */
+	map_lut = (uint32_t *)map_kneepoint_y;
 	for (i = 0; i != 0x14; i++) {
 		for (j = 5; j != 0; j--) {
-			uint32_t *entry = (uint32_t *)((char *)map_kp + (j * -8));
-		system_reg_write(((i * 6 + 0x2a5 - j) << 2),
-				(*(uint32_t *)((uintptr_t)entry + 0x2c) << 16) |
-			(*(uint32_t *)((char *)entry + 0x28)));
+			uint32_t *pair = (uint32_t *)((char *)map_lut - j * 8);
+
+			system_reg_write((i * 6 + 0x2a5 - j) << 2,
+					 (pair[11] << 16) | pair[10]);
 		}
-		system_reg_write(i * 0x18 + 0xa94,
-			*(uint32_t *)((char *)map_kp + 0x28));
-		map_kp = (uint32_t *)((char *)map_kp + 0x2c);
+		system_reg_write(i * 0x18 + 0xa94, map_lut[10]);
+		map_lut += 11;
 	}
 
-	min_kp = (uint32_t *)min_kneepoint_y + 1;
+	/* Min-knee curve: five packed pairs, then the last knee. */
+	min_lut = (uint32_t *)min_kneepoint_y + 1;
 	for (reg = 0xdc8; reg != 0xddc; reg += 4) {
-		system_reg_write(reg,
-			(*(uint32_t *)(uintptr_t)min_kp << 16) |
-			(*(uint32_t *)((char *)min_kp - 4)));
-		min_kp += 2;
+		system_reg_write(reg, (min_lut[0] << 16) | min_lut[-1]);
+		min_lut += 2;
 	}
+	system_reg_write(0xddc, min_lut[-1]);
 
-	system_reg_write(0xddc, *(uint32_t *)((char *)&min_kneepoint_y + 0x28));
-
-	ctc_kp = (uint32_t *)&param_adr_ctc_kneepoint_array;
+	ctc_kp = (const uint32_t *)param_adr_ctc_kneepoint_array;
 	system_reg_write(0xd10, (ctc_kp[2] << 16) | ctc_kp[1]);
 	system_reg_write(0xd14, ctc_kp[3]);
 	system_reg_write(0xda0, ctc_kp[6]);
 	system_reg_write(0xda4, ctc_kp[7]);
 
-	contrast_w = (uint32_t *)&param_adr_contrast_w_dis_array;
-	for (reg = 0xd20; reg != 0xda0; reg += 4) {
+	contrast_w = (const uint32_t *)param_adr_contrast_w_dis_array;
+	for (reg = 0xd20; reg != 0xda0; reg += 4)
 		system_reg_write(reg, contrast_w[(reg - 0xd20) >> 2]);
-	}
 
-	ct_par = (uint32_t *)&param_adr_ct_par_array;
+	ct_par = (const uint32_t *)param_adr_ct_par_array;
 	system_reg_write(0xda8, (ct_par[2] << 16) | (ct_par[1] << 8) | ct_par[0]);
 
 	tiziano_adr_params_init();
@@ -32113,86 +32190,143 @@ err:
 }
 #endif
 
+/* Objects walked by ispcore_slake_module(): the ISP device/module owned by
+ * the platform driver, the core runtime record it points at, one of the
+ * core's 16 child endpoints and the module's internal activate/slake ops. */
+
+/* ispcore_internal_ops: module activate/slake callbacks, installed by
+ * ispcore_core_ops_init(). */
+struct t21_isp_internal_ops_view {
+	int32_t (*activate_module)(void *subdev);
+	int32_t (*slake_module)(void *subdev);	/* 0x04 */
+};
+
+/* One output channel of the core: 0xa0 bytes apart, state word at 0x50. */
+struct t21_isp_channel_view {
+	u8 pad_state[0x50];
+	u32 slaked;				/* 0x50: 1 slaked, 2 activated */
+	u8 pad_tail[0xa0 - 0x54];
+};
+
+/* Child endpoint registered in the core's 16-entry subdev table. */
+struct t21_isp_child_view {
+	u8 pad_module[0x08];
+	const char *name;			/* 0x08: failure print only */
+	u8 pad_ops[0xc4 - 0x0c];
+	const struct t21_subdev_ops_view *ops;	/* 0xc4 */
+};
+
+/* Core runtime record: child table, state word, channels, tuning state. */
+struct t21_isp_core_walk_view {
+	u8 pad_children[0x38];
+	struct t21_isp_child_view *children[16];	/* 0x38 */
+	u8 pad_state[0xe8 - 0x78];
+	u32 state;					/* 0xe8: 1 = slaked */
+	u8 pad_channels[0x14c - 0xec];
+	struct t21_isp_channel_view *channels;		/* 0x14c */
+	u32 num_channels;				/* 0x150 */
+	u8 pad_tuning[0x19c - 0x154];
+	struct t21_tuning_state_view *tuning;		/* 0x19c */
+};
+
+/* ISP device/module object: clock table plus the core pointer. */
+struct t21_isp_module_view {
+	u8 pad_clocks[0xbc];
+	struct clk **clocks;			/* 0xbc: clock table */
+	u32 num_clocks;				/* 0xc0 */
+	u8 pad_core[0xd4 - 0xc4];
+	struct t21_isp_core_walk_view *core;	/* 0xd4 */
+};
+
 /* Rebuilt from the stock T21 core shutdown walk at 0x33f64. */
 int32_t ispcore_slake_module(void *arg1)
 {
-	u8 *subdev = arg1;
-	u8 *core;
-	u8 *channels;
-	void *tuning;
-	void **clks;
+	struct t21_isp_module_view *module = arg1;
+	struct t21_isp_core_walk_view *core;
+	struct t21_isp_channel_view *channels;
+	struct t21_tuning_state_view *tuning;
+	struct clk **clks;
 	u32 state;
 	u32 i;
 	int ret;
 
-	if (!t21_isp_valid_ptr(subdev))
+	BUILD_BUG_ON(offsetof(struct t21_isp_module_view, clocks) != 0xbc);
+	BUILD_BUG_ON(offsetof(struct t21_isp_module_view, num_clocks) != 0xc0);
+	BUILD_BUG_ON(offsetof(struct t21_isp_module_view, core) != 0xd4);
+	BUILD_BUG_ON(offsetof(struct t21_isp_core_walk_view, state) != 0xe8);
+	BUILD_BUG_ON(offsetof(struct t21_isp_core_walk_view, channels) != 0x14c);
+	BUILD_BUG_ON(offsetof(struct t21_isp_core_walk_view, num_channels) != 0x150);
+	BUILD_BUG_ON(offsetof(struct t21_isp_core_walk_view, tuning) != 0x19c);
+	BUILD_BUG_ON(offsetof(struct t21_isp_channel_view, slaked) != 0x50);
+	BUILD_BUG_ON(sizeof(struct t21_isp_channel_view) != 0xa0);
+
+	if (!t21_isp_valid_ptr(module))
 		return -EINVAL;
-	core = *(u8 **)(subdev + 0xd4);
+	core = module->core;
 	if (!t21_isp_valid_ptr(core))
 		return -EINVAL;
 
-	state = *(u32 *)(core + 0xe8);
+	state = core->state;
 	if (state == 1)
 		return 0;
 	if (state >= 3) {
 		isp_printf(1, "%s,%d: \n", "ispcore_slake_module", 1328);
-		ispcore_core_ops_init((uintptr_t)subdev, 0);
+		ispcore_core_ops_init((uintptr_t)module, 0);
 	}
 
-	channels = *(u8 **)(core + 0x14c);
-	for (i = 0; i < *(u32 *)(core + 0x150); i++)
-		*(u32 *)(channels + i * 0xa0 + 0x50) = 1;
+	channels = core->channels;
+	for (i = 0; i < core->num_channels; i++)
+		channels[i].slaked = 1;
 
-	tuning = *(void **)(core + 0x19c);
+	tuning = core->tuning;
 	/* NULL when the core probe failed to allocate it (its error path
 	 * slakes too): nothing to notify then. */
 	if (t21_isp_valid_ptr(tuning)) {
 		T21_STOP_TRACE("core slake: tuning %p event fn=%p", tuning,
-			       *(void **)((u8 *)tuning + 0x40cc));
+			       (void *)tuning->event);
 		/* The slot is only ever isp_core_tuning_event
 		 * (isp_core_tuning_init); a corrupted slot must not become an
 		 * indirect jump. */
-		if (*(void **)((u8 *)tuning + 0x40cc) !=
-		    (void *)isp_core_tuning_event) {
+		if ((void *)tuning->event != (void *)isp_core_tuning_event) {
 			pr_err("tx-isp-t21: tuning event slot corrupted (%p), restoring\n",
-			       *(void **)((u8 *)tuning + 0x40cc));
-			*(void **)((u8 *)tuning + 0x40cc) =
-				(void *)isp_core_tuning_event;
+			       (void *)tuning->event);
+			tuning->event = (int32_t (*)(void *, int32_t, int32_t))
+					isp_core_tuning_event;
 		}
-		((void (*)(void *, u32, u32))
-		 *(void **)((u8 *)tuning + 0x40cc))(tuning, 0x4000001, 0);
+		tuning->event(tuning, T21_TUNING_EVENT_MODE1, 0);
 		T21_STOP_TRACE("core slake: tuning event done");
 	}
-	*(u32 *)(core + 0xe8) = 1;
+	core->state = 1;
 
 	for (i = 0; i < 16; i++) {
-		u8 *child = *(u8 **)(core + 0x38 + i * 4);
-		void **ops;
+		struct t21_isp_child_view *child = core->children[i];
+		const struct t21_subdev_ops_view *ops;
+		const struct t21_isp_internal_ops_view *internal;
 		int (*slake)(void *);
 
 		if (!t21_isp_valid_ptr(child))
 			continue;
-		ops = *(void ***)(child + 0xc4);
-		if (!ops || !ops[4])
+		ops = child->ops;
+		if (!ops || !ops->internal)
 			continue;
-		slake = *(int (**)(void *))((u8 *)ops[4] + 4);
+		internal = ops->internal;
+		slake = internal->slake_module;
 		if (!slake)
 			continue;
 		T21_STOP_TRACE("core slake: child[%u]=%p fn=%p", i, child, slake);
 		ret = slake(child);
 		T21_STOP_TRACE("core slake: child[%u] ret=%d", i, ret);
 		if (ret && ret != -ENOIOCTLCMD) {
-			isp_printf(2, "Failed to slake %s\n",
-				   *(char **)(child + 8));
+			isp_printf(2, "Failed to slake %s\n", child->name);
 			break;
 		}
 	}
 
 	isp_printf(0, "%s,%d: \n", "ispcore_slake_module", 1353);
-	clks = *(void ***)(subdev + 0xbc);
-	T21_STOP_TRACE("core slake: gating %u clocks", *(u32 *)(subdev + 0xc0));
+	clks = module->clocks;
+	T21_STOP_TRACE("core slake: gating %u clocks", module->num_clocks);
 	ACCESS_ONCE(t21_isp_clocks_off) = 1;
-	for (i = *(u32 *)(subdev + 0xc0); i > 0; i--)
+	for (i = module->num_clocks; i > 0; i--)
 		private_clk_disable(clks[i - 1]);
 	T21_STOP_TRACE("core slake: clocks gated");
 	return 0;
