@@ -31222,13 +31222,24 @@ int32_t ispcore_sync_sensor_attr(void *subdev, void *attr, int32_t reserved)
 	return 0;
 }
 
+/*
+ * Object behind channel->format_descriptor as read by the stock G_FMT event
+ * (tx-isp-t21.ko ispcore_pad_event_handle: lw 88(chan); lw 344(v0)): when
+ * this word is 1 the event reports only width/height/sizeimage and clears
+ * crop/scaler; otherwise it copies the whole stored format.
+ */
+struct t21_pad_gfmt_desc_view {
+	u8 pad_0[0x158];
+	u32 size_only;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000032ad4 origin=model_output original=ispcore_pad_event_handle */
 int32_t ispcore_pad_event_handle(int32_t *arg1, int32_t arg2, void *arg3)
 {
 	struct t21_frame_pad_view *pad = (void *)arg1;
 	int32_t result = 0;
 	int32_t var_40;
-	int32_t var_20;
+	int32_t irq_flags;
 	void *s1;
 
 	if (!t21_isp_valid_ptr(pad) || !pad->enabled)
@@ -31238,21 +31249,24 @@ int32_t ispcore_pad_event_handle(int32_t *arg1, int32_t arg2, void *arg3)
 
 	switch (arg2) {
 	case 0x3000001: {
-		void *a1_3 = (void *)arg1[8];
+		/* G_FMT: the channel's format, or size only (see view above) */
+		struct t21_ispcore_channel_abi *channel = (void *)arg1[8];	/* pad->event_priv */
+		struct t21_frame_format_view *format = arg3;
+		struct t21_pad_gfmt_desc_view *desc;
 
-		if (arg3 == 0)
+		if (format == NULL)
 			return 0;
-
-		if (a1_3 != 0) {
-			if (*(uintptr_t *)((uintptr_t)*((int32_t **)((char *)a1_3 + 0x58)) + 0x158) != 1) {
-				memcpy(arg3, a1_3, 0x4c);
+		if (channel != NULL) {
+			desc = channel->format_descriptor;
+			if (desc->size_only != 1) {
+				memcpy(format, &channel->format, sizeof(*format));
 				return 0;
 			}
-			*(int32_t *)((char *)arg3 + 4) = *(int32_t *)((char *)a1_3 + 4);
-			*(int32_t *)((char *)arg3 + 8) = *(int32_t *)((char *)a1_3 + 8);
-			*(int32_t *)((char *)arg3 + 0x18) = *(int32_t *)((char *)a1_3 + 0x18);
-			*(uint8_t *)((char *)arg3 + 0x24) = 0;
-			*(uint8_t *)((char *)arg3 + 0x38) = 0;
+			format->width = channel->format.width;
+			format->height = channel->format.height;
+			format->sizeimage = channel->format.sizeimage;
+			format->crop_enable = 0;
+			format->scaler_enable = 0;
 		}
 		return 0;
 	}
@@ -31339,7 +31353,7 @@ int32_t ispcore_pad_event_handle(int32_t *arg1, int32_t arg2, void *arg3)
 	}
 	case 0x3000003: {
 		struct t21_ispcore_channel_abi *channel = pad->event_priv;
-		var_20 = 0;
+		irq_flags = 0;
 		pr_debug("tx-isp-t21: core streamon pad=%p index=%u state=%u flags=%08x channel=%p channel_state=%u\n",
 			pad, pad->index, pad->state, pad->link.flags, channel,
 			t21_isp_valid_ptr(channel) ? channel->state : ~0U);
@@ -31348,7 +31362,7 @@ int32_t ispcore_pad_event_handle(int32_t *arg1, int32_t arg2, void *arg3)
 			return 0;
 
 		__private_spin_lock_irqsave((spinlock_t *)channel->state_lock,
-					    (unsigned long *)&var_20);
+					    (unsigned long *)&irq_flags);
 		if (channel->state != 4) {
 			tisp_channel_start(pad->index);
 			pr_debug("tx-isp-t21: core streamon started index=%u enable=%08x writer=%08x\n",
@@ -31358,7 +31372,7 @@ int32_t ispcore_pad_event_handle(int32_t *arg1, int32_t arg2, void *arg3)
 			pad->state = 4;
 		}
 		private_spin_unlock_irqrestore((spinlock_t *)channel->state_lock,
-					       (unsigned long)var_20);
+					       (unsigned long)irq_flags);
 		return 0;
 	}
 	case 0x3000004:
@@ -31370,7 +31384,7 @@ int32_t ispcore_pad_event_handle(int32_t *arg1, int32_t arg2, void *arg3)
 		struct t21_frame_buffer_abi *buffer;
 		void __iomem *base;
 		u32 height;
-		var_20 = 0;
+		irq_flags = 0;
 		result = 0;
 		pr_debug_ratelimited("tx-isp-t21: core qbuf pad=%p index=%u state=%u flags=%08x owner=%p channel=%p event=%p\n",
 			pad, pad->index, pad->state, pad->link.flags, owner, channel,
@@ -31389,11 +31403,11 @@ int32_t ispcore_pad_event_handle(int32_t *arg1, int32_t arg2, void *arg3)
 			*(void **)(owner + 0xb8));
 		buffer->marker = 4;
 		__private_spin_lock_irqsave((spinlock_t *)channel->state_lock,
-					    (unsigned long *)&var_20);
+					    (unsigned long *)&irq_flags);
 		if (channel->format.pixelformat != 0x3231564e) {
 			private_spin_unlock_irqrestore(
 				(spinlock_t *)channel->state_lock,
-				(unsigned long)var_20);
+				(unsigned long)irq_flags);
 			isp_printf(1, "error: %s, %d, not support this format\n",
 				   "ispcore_frame_channel_qbuf", 456);
 			return -1;
@@ -31411,26 +31425,28 @@ int32_t ispcore_pad_event_handle(int32_t *arg1, int32_t arg2, void *arg3)
 			       base + (channel->channel_id << 8) + 0x2484);
 		}
 		private_spin_unlock_irqrestore((spinlock_t *)channel->state_lock,
-					       (unsigned long)var_20);
+					       (unsigned long)irq_flags);
 		return 0;
 	}
 	case 0x3000006:
 	case 0x3000008:
 		return 0;
 	case 0x3000007: {
-		int32_t v0_53 = arg1[5] & 0x20;
-		var_20 = 0;
+		/* stock takes and drops the channel lock, nothing else */
+		int32_t lfb = arg1[5] & 0x20;	/* pad->link.flags */
+		struct t21_ispcore_channel_abi *channel;
 
-		if (v0_53 != 0)
+		irq_flags = 0;
+		if (lfb)
 			return 0;
-		{
-			void *s0_3 = (void *)arg1[8];
-			if (s0_3 == 0)
-				return 0;
-			__private_spin_lock_irqsave((spinlock_t *)((char *)s0_3 + 0x78), (unsigned long *)&var_20);
-			private_spin_unlock_irqrestore((spinlock_t *)((char *)s0_3 + 0x78), (unsigned long)var_20);
+		channel = (void *)arg1[8];	/* pad->event_priv */
+		if (channel == NULL)
 			return 0;
-		}
+		__private_spin_lock_irqsave((spinlock_t *)channel->state_lock,
+					    (unsigned long *)&irq_flags);
+		private_spin_unlock_irqrestore((spinlock_t *)channel->state_lock,
+					       (unsigned long)irq_flags);
+		return 0;
 	}
 	case 0x3000009: {
 		if (arg1 == 0)
