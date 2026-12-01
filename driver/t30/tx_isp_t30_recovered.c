@@ -24117,52 +24117,8 @@ tx_isp_unlocked_ioctl0x350:
     s6 = 0x2000004;
 
 tx_isp_unlocked_ioctl0x3b4:
-    a0 = *(uint32_t *)((char *)s3 + 0);
-
-    if (a0 == 0) { goto tx_isp_unlocked_ioctl0x3f4; }
-
-    v0 = *(uint32_t *)((char *)a0 + 196);
-    v0 = *(uint32_t *)((char *)v0 + 12);
-
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x3f4; }
-
-    v0 = *(uint32_t *)((char *)v0 + 8);
-
-    a2 = (uintptr_t)&local_10;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x3f4; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tx_isp_release_device)(a0);
-
-    s8 = v0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x3f4; }
-
-    if (v0 != s7) { goto tx_isp_unlocked_ioctl0x6d4; }
-
 tx_isp_unlocked_ioctl0x3f4:
-    s3 = s3 + 4;
-
-    if (s0 != s3) { goto tx_isp_unlocked_ioctl0x3b4; }
-
-    v0 = T30_GP_ADDR_LIMIT();	/* OEM lw v0,24(gp): addr_limit (#371) */
-    s2 = (uintptr_t)s2 & (uintptr_t)v0;
-
-    a0 = (uintptr_t)&LC4;
-    if (s2 != 0) { goto tx_isp_unlocked_ioctl0x440; }
-
-    __might_sleep((const char *)(uintptr_t)a0, 201, 0);
-
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_10, 4);
-
-    s8 = a2;
-    if (a2 == 0) { goto tx_isp_unlocked_ioctl0x6d0; }
-
 tx_isp_unlocked_ioctl0x440:
-    a2 = 0;
-    a3 = 477;
-
-    a2 = a2 + 2704;
-    goto tx_isp_unlocked_ioctl0x25c;
-
 tx_isp_unlocked_ioctl0x450:
     a2 = 0;
     a3 = 462;
