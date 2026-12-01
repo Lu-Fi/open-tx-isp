@@ -432,10 +432,6 @@ argc tisp_vic_mmap private_remap_pfn_range 4/5
 argc tisp_vic_mmap private_remap_pfn_range 4/5
 argc tisp_vic_mmap private_remap_pfn_range 4/5
 argc tisp_wdr_quicksort tisp_wdr_quicksort 1/3
-argc tisp_wdr_softout_reg_refresh system_reg_write 1/2
-argc tisp_wdr_softout_reg_refresh system_reg_write 1/2
-argc tisp_wdr_softout_reg_refresh system_reg_write 1/2
-argc tisp_wdr_softout_reg_refresh system_reg_write 1/2
 argc tisp_ydns_dn_params_refresh tisp_ydns_all_reg_refresh 1/2
 argc tisp_ydns_refresh tisp_ydns_par_refresh 1/2
 argc tisp_ysp_intp_reg_refresh tisp_ysp_intp 1/2
@@ -1043,8 +1039,6 @@ scaled tisp_tstp_mark2_func system_reg_write s1 + 164
 scaled tisp_tstp_mark2_func system_reg_write s1 + 48
 scaled tisp_vic_ctrl_ioctl private_wait_for_completion_timeout s0 + 432
 scaled tisp_vic_ctrl_ioctl private_wait_for_completion_timeout s0 + 432
-scaled tisp_wdr_softout_reg_refresh system_reg_write s2 + 1048
-scaled tisp_wdr_softout_reg_refresh system_reg_write s2 + 784
 scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 102
 scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 113
 scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 124

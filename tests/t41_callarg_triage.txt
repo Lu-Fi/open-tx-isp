@@ -1,6 +1,6 @@
 # T41 lost-argument (ARITY) triage, openimp #1114 (tools/t40_uninit_scan.py, 2026-12-01 after the first batch).
 # category | caller | callee | arguments given/prototype.  Live = reachable by relocation (reach.py).
-# totals: dead 408, dispatch 2, harmless 2, vendor-ae 70, wdr 14 (the 15 indirect ops-pointer sites were resolved from the stock jalr setup, #1114 batch 2)
+# totals: dead 408, dispatch 2, harmless 2, vendor-ae 70, wdr 10 (the 4 tisp_wdr_softout_reg_refresh sites went with its readable re-lift, #1109; the 15 indirect ops-pointer sites were resolved from the stock jalr setup, #1114 batch 2)
 dead: compiled out (lifted tail after a readable return) | aisp_core_tunning_unlocked_ioctl | isp_core_tunning_default_ioctl_isra_80 | 1/2
 dead: compiled out (lifted tail after a readable return) | frame_channel_unlocked_ioctl | __vb2_queue_free | 1/2
 dead: compiled out (lifted tail after a readable return) | frame_channel_unlocked_ioctl | t41_unresolved_jalr | 1/3
@@ -493,7 +493,3 @@ wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tizian
 wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_interplate | 1/5
 wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_interplate | 1/5
 wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_interplate | 4/5
-wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | tisp_wdr_softout_reg_refresh | system_reg_write | 1/2
-wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | tisp_wdr_softout_reg_refresh | system_reg_write | 1/2
-wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | tisp_wdr_softout_reg_refresh | system_reg_write | 1/2
-wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | tisp_wdr_softout_reg_refresh | system_reg_write | 1/2
