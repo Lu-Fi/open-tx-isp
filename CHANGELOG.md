@@ -29,6 +29,19 @@ SDK build (per-site `$LC` relocations of the same-named function, tool `audit/is
   objects stay at their offsets. check-soc t30, `$LC`-normalised: 835 SAME + 5 intended DIFF (g_ctrl,
   apical_custom_initialization, ldc_core_ops_init, sensor_set_mode, tx_isp_vic_probe). Raw check-soc shows more
   DIFF only because new literals shift addends inside `.rodata.str1.4` (string merge section); no object moved.
+## 2026-12-01: T21/T23 large-function de-lift, T21 crop/scaler event attr order (openimp #539, #1117)
+
+Host only (bit-exact object compare + `make -C tests check`); no device test needed: the changed T21 path is unreachable in the open stack.
+
+- T23 `ispcore_core_ops_init`: the machine lift had lost the bnezl after the core-device check and fell through
+  to the exit, so only the checks were compiled; written out as that behaviour (705 lift lines gone), note on
+  where the open driver does the core enable. `csi_core_ops_init`: unreachable lift body after the early return
+  to `regtrace_t23_csi_core_ops_init_repaired()` removed. t23 854 SAME.
+- T21 `ispcore_pad_event_handle`: G_FMT (0x3000001) and the lock-only 0x3000007 case readable; t21 635 SAME.
+- #1117: T21 case 0x3000009 (live crop/scaler, stock ioctl 0xc04c56d6) built the `tisp_channel_attr_set_crop_scaler`
+  array as {1, 1, crop_h, crop_top, crop_w, crop_left}; now the vendor layout {1, out_w, out_h, 1, crop_left,
+  crop_top, crop_w, crop_h} (tx-isp-t21.ko 0x32440-0x324f0). The open frame channel does not send this event,
+  so runtime behaviour is unchanged. Guard: `tests/check_t21_crop_scaler_attr.sh`.
 
 ## 2026-12-01: T41 night start without the lifted day/night event, first lost-argument batch + T41 callarg guard, IVDC REQBUFS (openimp #1113, #1114, #1108)
 

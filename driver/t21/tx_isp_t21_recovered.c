@@ -31449,58 +31449,53 @@ int32_t ispcore_pad_event_handle(int32_t *arg1, int32_t arg2, void *arg3)
 		return 0;
 	}
 	case 0x3000009: {
-		if (arg1 == 0)
+		/*
+		 * Live crop/scaler update (stock frame channel ioctl 0xc04c56d6;
+		 * not sent by the open frame channel).  Stock layout of the
+		 * attr words (tx-isp-t21.ko 0x32440-0x324f0, sp+24..sp+52):
+		 * {1, out_w, out_h, 1, crop_left, crop_top, crop_w, crop_h},
+		 * the same as SET_FORMAT above; out = scaler size or sensor size,
+		 * no crop = the whole output.
+		 */
+		struct t21_frame_format_view *format = arg3;
+		struct t21_ispcore_channel_abi *channel;
+		u8 *owner;
+		u8 *core;
+		u32 out_width;
+		u32 out_height;
+		u32 attr[10] = { 0 };
+
+		if (!t21_isp_valid_ptr(pad))
 			return -22;
-		if ((uint32_t)arg1 >= 0xfffff001)
+		owner = pad->owner;
+		if (!t21_isp_valid_ptr(owner))
 			return -22;
-		{
-			void *v0_27 = *(void **)arg1;
-			if (v0_27 == 0)
-				return -22;
-			if ((uint32_t)v0_27 >= 0xfffff001)
-				return -22;
-			{
-				void *v0_28 = *(void **)((char *)v0_27 + 0xd4);
-				if (v0_28 == 0)
-					return -22;
-				if ((uint32_t)v0_28 >= 0xfffff001)
-					return -22;
-				int32_t v1_20 = *(int32_t *)((char *)v0_28 + 0x124);
-				int32_t v0_30 = *(int32_t *)((char *)v0_28 + 0x128);
-				var_40 = 1;
-				s1 = (void *)arg1[8];
-				int32_t var_3c_2;
-				if (*(uint8_t *)((char *)arg3 + 0x38) != 0) {
-					var_3c_2 = *(int32_t *)((char *)arg3 + 0x3c);
-					v0_30 = *(int32_t *)((char *)arg3 + 0x40);
-				} else {
-					var_3c_2 = v1_20;
-				}
-				int32_t var_34_2 = 1;
-				int32_t v0_36;
-				int32_t var_30_2;
-				int32_t var_28_2;
-				int32_t var_2c_2;
-				if (*(uint8_t *)((char *)arg3 + 0x24) == 0) {
-					var_30_2 = 0;
-					var_28_2 = var_3c_2;
-					v0_36 = v0_30;
-					var_2c_2 = 0;
-				} else {
-					var_30_2 = *(int32_t *)((char *)arg3 + 0x2c);
-					var_2c_2 = *(int32_t *)((char *)arg3 + 0x28);
-					var_28_2 = *(int32_t *)((char *)arg3 + 0x30);
-					v0_36 = *(int32_t *)((char *)arg3 + 0x34);
-				}
-				int32_t var_24_2 = v0_36;
-				int32_t attr[10] = {var_40, var_34_2, var_24_2, var_2c_2, var_28_2, var_30_2, 0, 0, 0, 0};
-				tisp_channel_stop_save();
-				tisp_channel_attr_set_crop_scaler(*(int32_t *)((char *)s1 + 0x4c), attr);
-				tisp_channel_start_restore();
-				memcpy(s1, arg3, 0x4c);
-				return 0;
-			}
+		core = *(u8 **)(owner + 0xd4);
+		if (!t21_isp_valid_ptr(core))
+			return -22;
+		channel = pad->event_priv;
+		out_width = format->scaler_enable ?
+			format->scaler_width : *(u32 *)(core + 0x124);
+		out_height = format->scaler_enable ?
+			format->scaler_height : *(u32 *)(core + 0x128);
+		attr[0] = 1;
+		attr[1] = out_width;
+		attr[2] = out_height;
+		attr[3] = 1;
+		if (format->crop_enable) {
+			attr[4] = format->crop_left;
+			attr[5] = format->crop_top;
+			attr[6] = format->crop_width;
+			attr[7] = format->crop_height;
+		} else {
+			attr[6] = out_width;
+			attr[7] = out_height;
 		}
+		tisp_channel_stop_save();
+		tisp_channel_attr_set_crop_scaler(channel->channel_id, attr);
+		tisp_channel_start_restore();
+		memcpy(&channel->format, format, sizeof(*format));
+		return 0;
 	}
 	}
 out:
