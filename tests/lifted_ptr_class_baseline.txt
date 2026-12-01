@@ -50,7 +50,6 @@ t30 iridix_fsm_switch_state castidx 1 ok reviewed-463-vs-ko
 t30 iridix_initialize castidx 1 ok reviewed-463-vs-ko
 t30 isp_core_tuning_init castidx 1 ok reviewed-463-vs-ko
 t30 ispcore_irq_thread_handle_body castidx 1 ok reviewed-463-vs-ko
-t30 ispcore_pad_event_handle inline 6 ok reviewed-463-vs-ko
 t30 ldc_pad_event_handle inline 9 ok reviewed-463-vs-ko
 t30 ldc_pad_event_handle ptrctr 2 ok reviewed-463-vs-ko
 t30 matrix_compute_hue_saturation inline 1 ok reviewed-463-vs-ko
