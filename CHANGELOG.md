@@ -20,10 +20,16 @@ Host-tested only (`make -C tests t21_ae_speed_host`, closed-loop sim); T21 devic
   (4.6 % undershoot at latency 3, as on T23 -> set 1 stays the default candidate).
 - check-soc t21: 633 functions SAME, only `tisp_ae_process` changed (the hook).
 ## 2026-12-01: T21 /proc/jz/isp/isp-w00 reads like stock again (openimp #1103)
+## 2026-12-01: T21 /proc/jz/isp/isp-w00 and isp-w02 read like stock again (openimp #1103)
 
-Host build + check-soc only; QEMU / device proof owed (T21 cams in soak).
+QEMU -M ingenic-t21 (ko swapped, jxf23): isp-fs / isp-m0 / isp-w00 / isp-w02 all read rc 0, 100 reads each, 0 oops
+(before: isp-w00 EIO, isp-w02 EIO). Device proof owed (T21 cams in soak).
 
-- `isp_vic_frd_fops` had only `.owner` (like isp-fs before #1088): `cat /proc/jz/isp/isp-w00` failed with EIO. Restored
+- isp-w00 is the vin subdev: `video_input_cmd_fops` had no .read/.llseek (EIO), and `video_input_cmd_show` read the
+  subdev from the seq iterator argument, inverted the state test and changed the format. Now like stock (.data+0x6c8,
+  .text+0x27f8): state < 4 prints "sensor doesn't work, please enable sensor", else "%s" of the command buffer. The
+  stock write handler `video_input_cmd_set` (.text+0x1f74) is still not recovered.
+- isp-w02 is the VIC: `isp_vic_frd_fops` had only `.owner` (like isp-fs before #1088). Restored
   from libt21-firmware 1.0.33: fops .data+0x5a8 (seq_lseek, seq_read, open, single_release), `dump_isp_vic_frd_open`
   (.text+0x984, single_open_size 1024) and `isp_vic_frd_show` (.text+0x9cc): frame count (vic +0x15c), restart count
   (+0x160), VIC error count, status-8 count, then "frame id: %d, status is 0x%x" per logged error.

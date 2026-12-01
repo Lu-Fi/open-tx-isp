@@ -6998,8 +6998,12 @@ static struct file_operations tx_isp_fops = {
 };
 /* Stock also has read/llseek/write; only open is wired here, so at least
  * free the seq_file it allocates. */
+/* stock .data+0x6c8: seq_lseek, seq_read, write = video_input_cmd_set (not
+ * recovered yet), open, single_release; without .read isp-w00 gave EIO (#1103) */
 static struct file_operations video_input_cmd_fops = {
     .owner = THIS_MODULE,
+    .llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
+    .read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
     .open = (int (*)(struct inode *, struct file *))video_input_cmd_open,
     .release = (int (*)(struct inode *, struct file *))single_release,
 };
@@ -8661,23 +8665,27 @@ int32_t tx_isp_vin_slake_subdev(void *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003778 origin=model_output original=video_input_cmd_show */
+/*
+ * /proc/jz/isp/isp-w00 (openimp #1103).  Stock .text+0x27f8: the vin subdev is
+ * m->private (seq_file +0x3c), its private at +0xd8; state (+0xf4) < 4 prints
+ * "sensor doesn't work, please enable sensor", else "%s\n" of the command
+ * buffer (.bss+8064).  The recovery read the subdev from the seq iterator
+ * argument, inverted the state test and changed the format.  A NULL subdev
+ * (stock would fault) prints the "sensor doesn't work" line.
+ */
 int video_input_cmd_show(struct seq_file *m, void *arg1)
 {
-    void *ptr = *(void **)((char *)arg1 + 0x3c);
-    void *obj;
+    void *ptr = m->private;
+    void *obj = NULL;
 
-    if (ptr == NULL) {
-        obj = NULL;
-    } else if ((unsigned int)ptr >= 0xfffff001u) {
-        obj = NULL;
-    } else {
+    (void)arg1;
+    if (ptr != NULL && (unsigned int)(uintptr_t)ptr < 0xfffff001u)
         obj = *(void **)((char *)ptr + 0xd8);
-    }
 
-    if (*(int *)((char *)obj + 0xf4) >= 4)
-        return private_seq_printf(m, "sensor doesn't work, please enable sensor\n", 0);
+    if (obj == NULL || *(int *)((char *)obj + 0xf4) < 4)
+        return private_seq_printf(m, "sensor doesn't work, please enable sensor\n");
 
-    return private_seq_printf(m, "video_input_cmd: %s\n", (void *)&video_input_cmd_buf);
+    return private_seq_printf(m, "%s\n", (char *)video_input_cmd_buf);
 }
 
 /* Sensor modules registered since the first open of /dev/tx-isp. */
