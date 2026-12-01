@@ -5525,7 +5525,7 @@ int32_t tisp_gamma_dn_params_refresh(uint32_t channel, uint32_t mode);
 int32_t tisp_gamma_init(uint32_t a0);
 int32_t tisp_gamma_deinit(uint32_t arg1);
 int32_t tisp_gamma_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_buf);
-int32_t tisp_gamma_param_array_set(uint32_t a0, uint32_t a1);
+int32_t tisp_gamma_param_array_set(uint32_t channel, const void *in_buf);
 int64_t tisp_gamma_set_attr(uint32_t a0, uintptr_t a1, uint32_t a2);
 int32_t tisp_gamma_get_attr(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_gamma_api_set(void);
@@ -5559,7 +5559,7 @@ int64_t tisp_lce_top_change_state(uint32_t a0);
 int32_t tisp_lce_tgain_interp_strength(uint32_t a0);
 int64_t tisp_lce_awdr_to_used(uint32_t a0);
 int32_t tisp_lce_wdr_en(uint32_t a0, uint32_t a1);
-int32_t tisp_lce_dn_params_refresh(uint32_t a0);
+int32_t tisp_lce_dn_params_refresh(uint32_t channel);
 int32_t tisp_lce_clr_ram(uint32_t a0);
 int32_t tisp_lce_get_data(uint32_t a0, uint32_t a1);
 int64_t tisp_lce_interrupt_static(uint32_t a0);
@@ -84459,11 +84459,17 @@ tisp_gamma_ev_update0x98:
     return 0;
 }
 
-/* Head of the per-channel gamma context: the parameter pointer and the EV of
- * the last interpolation. */
+/* Per-channel gamma context.  params points at the 568-byte calibration
+ * block; lut_ir holds the separate IR curve that tisp_gamma_write_lut_ir()
+ * programs.  fixed is the fixed-curve flag (the OEM clears it with a 16-bit
+ * store when a new parameter block is installed). */
 struct t41_gamma_context {
-    uint8_t reserved[532];
+    uint8_t *params;
+    uint8_t reserved0[528];
     uint32_t ev;
+    uint8_t reserved1[262];
+    uint8_t lut_ir[258];
+    uint16_t fixed;
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042bec origin=fragment_seed original=tisp_gamma_wdr_en */
@@ -84634,33 +84640,25 @@ int32_t tisp_gamma_param_array_get(uint32_t channel, void *out_buf, uint32_t *si
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042f60 origin=fragment_seed original=tisp_gamma_param_array_set */
-int32_t tisp_gamma_param_array_set(uint32_t a0, uint32_t a1)
+int32_t tisp_gamma_param_array_set(uint32_t channel, const void *in_buf)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    struct t41_gamma_context **slot;
 
-    if (a0 >= ARRAY_SIZE(gamma_info) || !gamma_info[a0] || !a1)
+    if (channel >= ARRAY_SIZE(gamma_info) || !gamma_info[channel] || !in_buf)
         return -EINVAL;
 
-    s1 = a0 << 2;
-    s1 = s1 + (uintptr_t)&gamma_info;
-    s0 = a0;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0)), (void *)(uintptr_t)a1, 568);
+    /* OEM reaches the per-channel slot through a uintptr_t-sized table, so
+     * the byte index is scaled by the pointer size. */
+    slot = (struct t41_gamma_context **)(uintptr_t)(channel << 2);
+    slot = slot + (uintptr_t)&gamma_info;
 
-    *(uint16_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 1056) = 0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_interp_by_ev)(s0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_strength_transform)(s0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_write_lut_rgb)(s0);
-
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(s1) + 0)) + 798), (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0)), 258);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_write_lut_ir)(s0);
-
-    v0 = 0;
-
+    memcpy((*slot)->params, in_buf, 568);
+    (*slot)->fixed = 0;
+    ((int64_t (*)(uint32_t))(uintptr_t)tisp_gamma_interp_by_ev)(channel);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_gamma_strength_transform)(channel);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_gamma_write_lut_rgb)(channel);
+    memcpy((*slot)->lut_ir, (*slot)->params, 258);
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_gamma_write_lut_ir)(channel);
     return 0;
 }
 
@@ -88308,11 +88306,11 @@ int32_t tisp_lce_wdr_en(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000045d9c origin=fragment_seed original=tisp_lce_dn_params_refresh */
-int32_t tisp_lce_dn_params_refresh(uint32_t a0)
+int32_t tisp_lce_dn_params_refresh(uint32_t channel)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     uint8_t *s; int ret = -ENODEV;
-    if (a0) return -EINVAL;
+    if (channel) return -EINVAL;
     mutex_lock(&t41_lce_lock);
     s = t41_lce_object();
     if (s) {
@@ -88323,17 +88321,15 @@ int32_t tisp_lce_dn_params_refresh(uint32_t a0)
     mutex_unlock(&t41_lce_lock);
     return ret;
 #else
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    /* Unbuilt fallback: the OEM channel table (anchored at
+     * ivdc_threshold_line) holds the per-channel LCE state; the refresh mode
+     * word lives in that state block. */
+    uint8_t *s = (uint8_t *)(uintptr_t)
+        (*(uint32_t *)((channel << 2) + (uintptr_t)&ivdc_threshold_line));
 
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 22780) = 3;
-    s0 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_awdr_to_used)(a0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_curve_init_default)(s0);
-
-    v0 = 0;
-
+    t41_lce_put32(s + 0x58fc, 3);
+    tisp_lce_awdr_to_used(channel);
+    tisp_lce_curve_init_default(channel);
     return 0;
 #endif
 }
