@@ -148,6 +148,7 @@ static DEFINE_MUTEX(sensor_ops_call_mutex);
 
 /* Deferred sensor I2C write — runs in workqueue context (process context) */
 static void sensor_expo_work_func(struct work_struct *work);
+static bool t31_expo_snap_take(unsigned int *again, unsigned int *it);
 TX_LS_TIMED_WORK(sensor_expo_work_timed, sensor_expo_work_func, T31_LS_WORK_EXPO)
 DECLARE_WORK(sensor_expo_work, sensor_expo_work_timed);
 /* Review2 L14: internal, not exported. */
@@ -199,8 +200,13 @@ static void sensor_expo_work_func(struct work_struct *work)
             continue;
         }
 
-        again = sensor->attr.again;
-        it = sensor->attr.integration_time;
+        /* openimp #1002 B-R1: send the IT|AG tuple latched with the AE run
+         * (stock +0x1b0/+0x1b4 snapshot); the live attrs only without one
+         * (t31_ae_fs_expo=0 or non-AE callers). */
+        if (!t31_expo_snap_take(&again, &it)) {
+            again = sensor->attr.again;
+            it = sensor->attr.integration_time;
+        }
         /* The sensor driver's set_again iterates its own LUT with
          * bounds checking against sensor_attr.max_again — no need
          * to clamp here.  The LUT size is sensor-specific (e.g.,
@@ -298,6 +304,45 @@ module_param_named(t31_ae_fs_expo, t31_ae_fs_expo, bool, 0644);
 MODULE_PARM_DESC(t31_ae_fs_expo,
                  "1 = AE exposure reaches the sensor at the stock time (frame IRQ), 0 = at once (A/B)");
 
+/*
+ * openimp #1002 B-R1: stock sensor_set_integration_time / _analog_gain
+ * (vendor tx-isp-t31.ko b5ba5fa8 .text 0xd414-0xd430 / 0xd490-0xd4ac) store
+ * a packed IT|AG<<16 snapshot (+0x1b4, flag +0x1b0) at latch time and the
+ * sender writes that word.  Reading the live attrs in the worker could send
+ * the tuple of a later AE run, or a torn one (new IT, old AG), when the AE
+ * run queued by the same interrupt updates the attrs first.  The latch now
+ * keeps the tuple; the worker sends it.
+ */
+static unsigned int t31_expo_snap_it, t31_expo_snap_again;
+static bool t31_expo_snap_valid;
+
+static void t31_expo_snap_store(void)
+{
+    struct tx_isp_sensor *sensor = ourISPdev->sensor;
+
+    if (!sensor)
+        return;
+    t31_expo_snap_it = sensor->attr.integration_time;
+    t31_expo_snap_again = sensor->attr.again;
+    t31_expo_snap_valid = true;
+}
+
+static bool t31_expo_snap_take(unsigned int *again, unsigned int *it)
+{
+    unsigned long flags;
+    bool ok;
+
+    spin_lock_irqsave(&t31_expo_fs_lock, flags);
+    ok = t31_expo_snap_valid;
+    if (ok) {
+        *it = t31_expo_snap_it;
+        *again = t31_expo_snap_again;
+        t31_expo_snap_valid = false;
+    }
+    spin_unlock_irqrestore(&t31_expo_fs_lock, flags);
+    return ok;
+}
+
 static void t31_expo_queue(void)
 {
     xchg(&ourISPdev->sensor_update_pending, 1);
@@ -313,10 +358,15 @@ void tx_isp_t31_expo_latch(void)
     if (!ourISPdev)
         return;
     if (!READ_ONCE(t31_ae_fs_expo)) {
+        /* A/B mode: live attrs, drop a snapshot left from mode 1 */
+        spin_lock_irqsave(&t31_expo_fs_lock, flags);
+        t31_expo_snap_valid = false;
+        spin_unlock_irqrestore(&t31_expo_fs_lock, flags);
         t31_expo_queue();
         return;
     }
     spin_lock_irqsave(&t31_expo_fs_lock, flags);
+    t31_expo_snap_store();
     /* still pending and no wake-up since the last latch: none comes */
     now = t31_expo_fs_pending &&
           t31_expo_fs_seen == t31_expo_fs_seen_latch;
