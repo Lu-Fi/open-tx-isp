@@ -9,6 +9,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 QEMU-tested (-M ingenic-t21, jxf23, image o1072 with the module swapped at runtime); device proof owed on the T21 test cam after the #1083 soak (audit/DEVICE_PROOFS_OWED.md).
 
 - #1088 (vendor-equal): `isp_framesource_fops` had only `.owner` (the recovery never filled the stock table at libt21-firmware 1.0.33 .data+0x860), so `cat /proc/jz/isp/isp-fs` failed with EIO and e14eee81f then dropped the show/open pair as unreachable. Readable C for `dump_isp_framesource_open` (.text+0x6784: `single_open_size(..., 2048)`) and `isp_framesource_show` (.text+0x67cc) with the stock table (seq_lseek, seq_read, single_release). Output format and fields equal to the vendor ko: per channel status, pixformat, resolution, scaler, crop, queue/done lists (under the channel state lock), "the output buffers is" (+0x2b4), "the losted buffers is" (+0x2b8) and buf_qcnt/buf_dqcnt per buffer. QEMU: idle 3x "stop"; streaming 2 channels running with NV12 1920x1080 crop / 640x360 scaler, qcnt-dqcnt = 1, lost 0; 100 reads (incl. 7-byte reads) while streaming, 0 oops. Old module: `read error: Input/output error`.
+## 2026-12-01: T31 VIC/VIN core ioctl vendor-equal (openimp #1055)
+
+Host-tested only (T31 vendor-binary oracle + compile check); device proof on the T31 box cam owed (audit/DEVICE_PROOFS_OWED.md).
+
+- #1055 (vendor-equal): `vic_core_ops_ioctl` (stock tx-isp-t31.ko 0x31b4) now returns 0 for every command it does not know (was -ENOIOCTLCMD), dispatches 0x1000001 to `sd->ops->sensor->sync_sensor_attr(sd, arg)` and 0x1000000 to `sd->ops->core->init(sd, *arg)` like the stock code (ours called a never-set pad-priv callback without arguments and returned -ENOTSUPP), -ENODEV for a NULL subdev, 0 for a missing op. The REQBUFS buffer-count reset (0x3000008, not a stock VIC command) moved into `tx_isp_vic_reqbufs_event`, called directly by the VIC pad event handler, so REQBUFS behaves as before. The VIN `vic_core_ops_ioctl` (stock 0x3280) handles 0x1000000 only and returns 0 otherwise (the extra 0x2000000 case had no sender). Generated oracle: vic_core_ops_ioctl 300/300 equal (was 296/300 mismatches).
 
 ## 2026-12-01: T10/T20 audit fixes: day/night switch, ISR exclusion, QBUF lock, AWB out of hard IRQ, hardening (openimp #1089-#1092, #1097, #1098)
 

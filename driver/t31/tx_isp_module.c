@@ -1843,6 +1843,7 @@ int system_irq_func_set(int index, irqreturn_t (*handler)(int irq, void *dev_id)
 
 
 int vic_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *arg);
+int tx_isp_vic_reqbufs_event(struct tx_isp_subdev *sd, void *arg);
 
 /* Custom AE algorithm interface — OEM ioctls 0x800456db-0x800456de */
 extern int tx_isp_get_ae_algo_handle(void __user *arg);
@@ -8064,7 +8065,7 @@ int vic_event_handler(void *subdev, int event_type, void *data)
     }
     case 0x3000008: { /* TX_ISP_EVENT_FRAME_QBUF - ONLY buffer programming, NO VIC restart! */
         pr_debug("*** VIC EVENT: QBUF (0x3000008) - forwarding to vic_core_ops_ioctl ***\n");
-        return vic_core_ops_ioctl(&vic_dev->sd, 0x3000008, data);
+        return tx_isp_vic_reqbufs_event(&vic_dev->sd, data);
     }
     case TX_ISP_FRAME_EVENT_STREAM_ON: { /* TX_ISP_EVENT_FRAME_STREAMON - Start VIC streaming */
         pr_info("*** VIC EVENT: STREAM_START (0x3000003) - ACTIVATING VIC HARDWARE (chn0 only) ***\n");

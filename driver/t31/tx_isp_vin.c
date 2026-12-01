@@ -630,7 +630,7 @@ int tx_isp_vin_slake_subdev(struct tx_isp_subdev *sd)
 }
 
 /**
- * vic_core_ops_ioctl - VIN core ioctl handler
+ * vic_core_ops_ioctl - VIN core ioctl handler (stock tx-isp-t31.ko 0x3280)
  * @sd: Subdev structure
  * @cmd: Command
  * @arg: Argument
@@ -645,7 +645,7 @@ static int vic_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *
 
     switch (cmd) {
     case TX_ISP_EVENT_SUBDEV_INIT:
-        if (sensor && is_valid_kernel_pointer(sensor)) {
+        if (sensor) {
             if (sensor->sd.ops && sensor->sd.ops->core && sensor->sd.ops->core->init) {
                 ret = sensor->sd.ops->core->init(&sensor->sd, *(int*)arg);
                 if (ret == -0x203) {
@@ -654,18 +654,10 @@ static int vic_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *
             }
         }
         break;
-    case 0x2000000: /* Special command from binary analysis - changed to avoid duplicate */
-        if (sensor && is_valid_kernel_pointer(sensor)) {
-            if (sensor->sd.ops && sensor->sd.ops->core && sensor->sd.ops->core->init) {
-                ret = sensor->sd.ops->core->init(&sensor->sd, 1);
-                if (ret == -0x203) {
-                    ret = 0;
-                }
-            }
-        }
-        break;
     default:
-        ret = -ENOIOCTLCMD;
+        /* stock 0x3280: only 0x1000000 is handled, every other command returns 0
+         * (openimp #1055; the former extra 0x2000000 case had no sender) */
+        ret = 0;
         break;
     }
 

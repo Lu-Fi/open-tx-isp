@@ -2200,113 +2200,80 @@ int vic_sensor_ops_sync_sensor_attr(struct tx_isp_subdev *sd, struct tx_isp_sens
     return 0;
 }
 
-/* VIC core operations ioctl - EXACT Binary Ninja implementation */
-int vic_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *arg)
+/*
+ * REQBUFS (0x3000008) from the frame channels: reset the VIC buffer count.
+ * Not part of the stock vic_core_ops_ioctl (stock tx-isp-t31.ko 0x31b4 only knows
+ * 0x1000000/0x1000001/0x3000009); our frame channels send REQBUFS to the VIC
+ * subdev, so vic_pad_event_handler calls this helper directly (openimp #1055).
+ */
+int tx_isp_vic_reqbufs_event(struct tx_isp_subdev *sd, void *arg)
 {
-    int result = -ENOTSUPP;  /* 0xffffffed */
-    void *callback_ptr;
-    int (*callback_func)(void);  /* Changed to int return type */
-
-    pr_info("vic_core_ops_ioctl: cmd=0x%x, arg=%p\n", cmd, arg);
-
-    if (cmd == 0x1000001) {
-        result = -ENOTSUPP;
-        if (sd != NULL) {
-            struct tx_isp_subdev_pad *inpad0;
-
-            /* Binary Ninja: void* $v0_2 = *(*(arg1 + 0xc4) + 0xc) */
-            inpad0 = tx_isp_subdev_raw_inpad_get(sd, 0);
-            if (inpad0 && inpad0->priv) {
-                callback_ptr = inpad0->priv;
-                if (callback_ptr != NULL) {
-                    /* Get function pointer at offset +4 in callback structure */
-                    callback_func = *((int (**)(void))((char *)callback_ptr + 4));
-                    if (callback_func != NULL) {
-                        pr_info("vic_core_ops_ioctl: Calling callback function for cmd 0x1000001\n");
-                        result = callback_func();  /* Call the function without casting */
-                    }
-                }
-            }
-        }
-    } else if (cmd == 0x3000008) {  /* TX_ISP_EVENT_BUFFER_REQUEST / Buffer allocation */
-        struct tx_isp_vic_device *vic_dev;
-        struct {
-            int32_t channel_id;
-            int32_t buffer_count;
-        } *event_data = (void *)arg;
+    struct tx_isp_vic_device *vic_dev;
+    struct {
         int32_t channel_id;
         int32_t buffer_count;
+    } *event_data = (void *)arg;
+    int32_t channel_id;
+    int32_t buffer_count;
 
-        if (!sd || !sd->host_priv || !event_data) {
-            pr_err("vic_core_ops_ioctl: 0x3000008 - missing sd/host_priv/arg\n");
-            return -EINVAL;
-        }
+    if (!sd || !sd->host_priv || !event_data) {
+        pr_err("tx_isp_vic_reqbufs_event: missing sd/host_priv/arg\n");
+        return -EINVAL;
+    }
 
-        vic_dev = (struct tx_isp_vic_device *)sd->host_priv;
-        channel_id = event_data->channel_id;
-        buffer_count = event_data->buffer_count;
+    vic_dev = (struct tx_isp_vic_device *)sd->host_priv;
+    channel_id = event_data->channel_id;
+    buffer_count = event_data->buffer_count;
 
-        pr_info("*** vic_core_ops_ioctl: 0x3000008 - Channel %d buffer allocation: count=%d ***\n",
-                channel_id, buffer_count);
+    pr_debug("tx_isp_vic_reqbufs_event: channel %d buffer count %d\n",
+             channel_id, buffer_count);
 
-        /* Validate buffer count */
-        if (buffer_count < 0 || buffer_count > 64) {
-            pr_err("vic_core_ops_ioctl: 0x3000008 - invalid buffer count %d\n", buffer_count);
-            return -EINVAL;
-        }
+    if (buffer_count < 0 || buffer_count > 64) {
+        pr_err("tx_isp_vic_reqbufs_event: invalid buffer count %d\n", buffer_count);
+        return -EINVAL;
+    }
 
-        /* Only Channel 0 controls VIC hardware buffer count */
-        if (channel_id == 0) {
-            vic_dev->buffer_count = (buffer_count > 5) ? 5 : buffer_count;
-            vic_dev->active_buffer_count = 0;
-            pr_info("*** vic_core_ops_ioctl: Channel 0 - buffer_count=%u active_buffer_count reset to %u ***\n",
-                    vic_dev->buffer_count, vic_dev->active_buffer_count);
-        } else {
-            pr_info("*** vic_core_ops_ioctl: Channel %d - VIC active_buffer_count unchanged (%d) ***\n",
-                    channel_id, vic_dev->active_buffer_count);
-        }
-        return 0;
+    /* Only channel 0 controls the VIC hardware buffer count */
+    if (channel_id == 0) {
+        vic_dev->buffer_count = (buffer_count > 5) ? 5 : buffer_count;
+        vic_dev->active_buffer_count = 0;
+    }
+    return 0;
+}
+
+/*
+ * vic_core_ops_ioctl - stock tx-isp-t31.ko 0x31b4 (the first of the two
+ * same-named statics; the second, 0x3280, is the VIN one in tx_isp_vin.c).
+ *   0x1000001 (SYNC_SENSOR_ATTR): sd->ops->sensor->sync_sensor_attr(sd, arg)
+ *   0x1000000 (SUBDEV_INIT):      sd->ops->core->init(sd, *(int *)arg)
+ *   0x3000009:                    tx_isp_subdev_pipo(sd, arg)
+ *   sd == NULL -> -ENODEV, missing op -> 0, -ENOIOCTLCMD -> 0,
+ *   every other command -> 0 (stock 0x31e4 "move v0,zero").
+ * The stock code dereferences sd->ops without a check; ours returns 0 then.
+ */
+int vic_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *arg)
+{
+    int result;
+
+    if (cmd == TX_ISP_EVENT_SYNC_SENSOR_ATTR) {
+        if (!sd)
+            return -ENODEV;
+        if (!sd->ops || !sd->ops->sensor || !sd->ops->sensor->sync_sensor_attr)
+            return 0;
+        result = sd->ops->sensor->sync_sensor_attr(sd, arg);
     } else if (cmd == 0x3000009) {
-        /* OEM: vic_core_ops_ioctl does NOT handle 0x3000005 (QBUF).
-         * QBUF is handled entirely by ispcore_pad_event_handle which
-         * writes MSCA output DMA addresses only.  VIC MDMA bank registers
-         * are managed internally by the pipo/IRQ mechanism.
-         * Writing user buffer addresses to VIC MDMA banks causes raw
-         * sensor data to overwrite MSCA-processed NV12 → color corruption.
-         */
-        pr_info("vic_core_ops_ioctl: tx_isp_subdev_pipo cmd=0x%x\n", cmd);
         result = tx_isp_subdev_pipo(sd, arg);
-    } else if (cmd == 0x1000000) {
-        result = -ENOTSUPP;
-        if (sd != NULL) {
-            struct tx_isp_subdev_pad *inpad0;
-
-            /* Binary Ninja: void* $v0_5 = **(arg1 + 0xc4) */
-            inpad0 = tx_isp_subdev_raw_inpad_get(sd, 0);
-            if (inpad0 && inpad0->priv) {
-                callback_ptr = inpad0->priv;
-                if (callback_ptr != NULL) {
-                    /* Get function pointer at offset +4 in callback structure */
-                    callback_func = *((int (**)(void))((char *)callback_ptr + 4));
-                    if (callback_func != NULL) {
-                        pr_info("vic_core_ops_ioctl: Calling callback function for cmd 0x1000000\n");
-                        result = callback_func();  /* Call the function without casting */
-                    }
-                }
-            }
-        }
+    } else if (cmd == TX_ISP_EVENT_SUBDEV_INIT) {
+        if (!sd)
+            return -ENODEV;
+        if (!sd->ops || !sd->ops->core || !sd->ops->core->init)
+            return 0;
+        result = sd->ops->core->init(sd, *(int *)arg);
     } else {
-        pr_info("vic_core_ops_ioctl: Unknown cmd=0x%x, returning -ENOIOCTLCMD\n", cmd);
-        return -ENOIOCTLCMD;
-    }
-
-    /* Binary Ninja: if (result == 0xfffffdfd) return 0 */
-    if (result == -515) {  /* 0xfffffdfd */
-        pr_info("vic_core_ops_ioctl: Result -515, returning 0\n");
         return 0;
     }
 
-    return result;
+    return result == -ENOIOCTLCMD ? 0 : result;
 }
 
 /* ISP VIC FRD show function - EXACT Binary Ninja implementation */
@@ -3096,7 +3063,7 @@ static int vic_pad_event_handler(void *priv, unsigned int cmd, void *data)
             break;
         case 0x3000008:
             pr_debug("*** VIC EVENT: REQBUFS (0x3000008) via dispatch ***\n");
-            ret = data ? vic_core_ops_ioctl(sd, cmd, data) : -EINVAL;
+            ret = data ? tx_isp_vic_reqbufs_event(sd, data) : -EINVAL;
             break;
         default:
             pr_debug("VIC: Unknown event cmd=0x%x\n", cmd);
