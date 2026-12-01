@@ -24174,391 +24174,442 @@ int32_t ivdc_disable_irq(void *arg1) {
                                           (unsigned long)var_18);
 }
 
+/*
+ * IVDC (direct ISP->encoder line buffer) pad, subdev and register window as seen by ivdc_pad_event_handle
+ * (OEM tx-isp-t41.ko fn 0xf21c). Field names follow their use here; offsets are the OEM layout.
+ */
+struct t41_ivdc_pad_view {
+	int32_t owner;				/* +0x00 owning subdev, a struct t41_ivdc_view * kept as a word */
+	uint8_t pad_04[0x10];
+	int32_t enabled;			/* +0x14 pad linked/enabled */
+	uint8_t pad_18[0x08];
+	struct t41_ivdc_view *ivdc;		/* +0x20 ivdc private (same layout as sd->priv) */
+};
+
+struct t41_ivdc_fmt_view {			/* 0x74-byte frame format copied from the event data */
+	int32_t type;				/* +0x00 */
+	int32_t width;				/* +0x04 */
+	int32_t height;				/* +0x08 */
+	uint8_t rest[0x68];
+};
+
+struct t41_ivdc_dev_dma_view {			/* struct device, only the MIPS dma_map_ops pointer */
+	uint8_t pad_000[0x124];
+	int32_t *dma_ops;			/* +0x124 first word = ops->alloc */
+};
+
+struct t41_ivdc_view {
+	uint8_t pad_000[0x04];
+	struct t41_ivdc_dev_dma_view *dev;	/* +0x004 */
+	uint8_t pad_008[0xfc];
+	void *remote_done;			/* +0x104 BUFFER_DONE goes here */
+	void *remote;				/* +0x108 all other events go here */
+	struct t41_ivdc_view *priv;		/* +0x10c */
+	int32_t *regs;				/* +0x110 IVDC register window (word index = byte offset / 4) */
+	uint8_t pad_114[0x28];
+	struct t41_ivdc_fmt_view fmt;		/* +0x13c */
+	uint8_t pad_1b0[0x40];
+	int32_t buf_vaddr;			/* +0x1f0 line buffer (kseg0) */
+	int32_t buf_paddr;			/* +0x1f4 */
+	int32_t buf_size;			/* +0x1f8 */
+};
+
+/* the owner word as a subdev pointer (the OEM compares the raw word, so it stays an integer until used) */
+#define T41_IVDC_OWNER(pad) ((struct t41_ivdc_view *)(uintptr_t)(pad)->owner)
+
+/*
+ * The lift keeps the owner subdev of the stream/buffer events in a function-pointer typed local (a decompiler
+ * guess). GCC predicts NULL checks of function pointers differently from data pointers, so that type is kept for
+ * the bit-exact build; T41_IVDC_SD() turns it into the subdev view where it is used.
+ */
+typedef uint32_t (*t41_ivdc_owner_t)(int32_t, int32_t, int32_t);
+#define T41_IVDC_SD(o) ((struct t41_ivdc_view *)(o))
+
+/* OEM pointer check `p != 0 && p < 0xfffff001` (not NULL, not an ERR_PTR) */
+#define T41_IVDC_PTR_OK(p) ((p) != 0 && (unsigned int)(p) < 0xfffff001)
+
+/*
+ * Allocate (or take the reserved ivdc_mem_paddr) line buffer for REQBUFS (events 0x3000007/0x3000008):
+ * ivdc_mem_line lines of the 256-aligned width, 12 bit per pixel (NV12).  Inlined twice in the OEM.
+ */
+#define T41_IVDC_ALLOC_LINEBUF(ivdc, width, stride)						\
+	do {											\
+		uint32_t mem_line = ivdc_mem_line;						\
+		(width) = (ivdc)->fmt.width;							\
+		(stride) = ((width) + 0xff) & 0xffffff00;					\
+		if (mem_line != 0)								\
+			(ivdc)->buf_size = (mem_line * 3 * (stride)) >> 1;			\
+		else {										\
+			int32_t height = (ivdc)->fmt.height;					\
+			ivdc_mem_line = height >> 2;						\
+			(ivdc)->buf_size = (height * 3 * (stride)) >> 3;			\
+		}										\
+	} while (0)
+
+/* Common tail of the REQBUFS register setup (words 0x58..0xd0), identical for both buffer events. */
+#define T41_IVDC_REGS_TAIL(ivdc, mem_line)		\
+	do {						\
+		(ivdc)->regs[0x58 / 4] = 0;	\
+		(ivdc)->regs[0x5c / 4] = 0;	\
+		(ivdc)->regs[0x60 / 4] = 0x100702;	\
+		(ivdc)->regs[0x64 / 4] = 7;	\
+		(ivdc)->regs[0x68 / 4] = (int32_t)0x10000;	\
+		(ivdc)->regs[0x6c / 4] = TX_ISP_FRAME_EVENT_GET_FORMAT;	\
+		(ivdc)->regs[0x70 / 4] = 0;	\
+		(ivdc)->regs[0x74 / 4] = 0;	\
+		(ivdc)->regs[0x78 / 4] = 0;	\
+		(ivdc)->regs[0x7c / 4] = 0;	\
+		(ivdc)->regs[0x80 / 4] = 0;	\
+		(ivdc)->regs[0x84 / 4] = 1;	\
+		(ivdc)->regs[0x88 / 4] = 0;	\
+		(ivdc)->regs[0x8c / 4] = 0;	\
+		(ivdc)->regs[0x90 / 4] = 0;	\
+		(ivdc)->regs[0x94 / 4] = 0;	\
+		(ivdc)->regs[0x98 / 4] = 0;	\
+		(ivdc)->regs[0x9c / 4] = 0;	\
+		(ivdc)->regs[0xa0 / 4] = 0;	\
+		(ivdc)->regs[0xa4 / 4] = (mem_line);	\
+		(ivdc)->regs[0xa8 / 4] = 0;	\
+		(ivdc)->regs[0xac / 4] = 0;	\
+		(ivdc)->regs[0xb0 / 4] = 0;	\
+		(ivdc)->regs[0xb4 / 4] = 0;	\
+		(ivdc)->regs[0xb8 / 4] = 0;	\
+		(ivdc)->regs[0xbc / 4] = 0;	\
+		(ivdc)->regs[0xc0 / 4] = 0;	\
+		(ivdc)->regs[0xc4 / 4] = 0;	\
+		(ivdc)->regs[0xc8 / 4] = 0;	\
+		(ivdc)->regs[0xcc / 4] = 0;	\
+		(ivdc)->regs[0xd0 / 4] = 0x400;	\
+	} while (0)
+
+/* regs pointer loaded through an integer address (the OEM-faithful lifted form; keeps the code generation) */
+#define T41_IVDC_REGS_INT(p) (*(int32_t **)((uintptr_t)(p) + offsetof(struct t41_ivdc_view, regs)))
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f21c origin=model_output original=ivdc_pad_event_handle */
+/* OEM 0xf21c: pad event handler of the ivdc subdev (format, stream on/off, qbuf/done, reqbufs). */
 int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
+    struct t41_ivdc_pad_view *pad = (struct t41_ivdc_pad_view *)arg1;
     if (arg2 == TX_ISP_FRAME_EVENT_GET_FORMAT || arg2 == TX_ISP_FRAME_EVENT_SET_FORMAT ||
         arg2 == TX_ISP_FRAME_EVENT_STREAM_ON || arg2 == TX_ISP_FRAME_EVENT_QUEUE_BUFFER)
         printk(KERN_WARNING
                "t41: ivdc pad event=%08x pad=%p "
                "enabled=%d owner=%p data=%p\n",
-               arg2, arg1, arg1 ? *(int32_t *)(arg1 + 5) : -1,
-               arg1 ? (void *)(uintptr_t)*arg1 : NULL, arg3);
-    if (*(int32_t *)(arg1 + 5) == 0 || (unsigned int)(arg2 - TX_ISP_FRAME_EVENT_GET_FORMAT) >= 8)
+               arg2, arg1, arg1 ? pad->enabled : -1,
+               arg1 ? (void *)T41_IVDC_OWNER(pad) : NULL, arg3);
+    if (pad->enabled == 0 || (unsigned int)(arg2 - TX_ISP_FRAME_EVENT_GET_FORMAT) >= 8)
         return 0;
 
     int32_t *result;
-    void * a0;
-    int32_t a1_3;
-    uint32_t (* s0_2)(int32_t arg1, int32_t arg2, int32_t arg3);
+    void *remote;
+    int32_t event;
+    t41_ivdc_owner_t sd;
 
     switch (arg2) {
     case TX_ISP_FRAME_EVENT_GET_FORMAT:
         result = 0xffffffff;
-        if (arg1 != 0 && (unsigned int)arg1 < 0xfffff001) {
-            a1_3 = TX_ISP_FRAME_EVENT_GET_FORMAT;
-            a0 = *(void **)((char *)*arg1 + 0x108);
+        if (T41_IVDC_PTR_OK(arg1)) {
+            event = TX_ISP_FRAME_EVENT_GET_FORMAT;
+            remote = T41_IVDC_OWNER(pad)->remote;
         }
-        goto label_f2b0;
-    label_f2b0:
-        result = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((int32_t *)(a0), (uintptr_t)(a1_3), (uintptr_t)(arg3));
+        goto send_event;
+    send_event:
+        result = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((int32_t *)(remote), (uintptr_t)(event), (uintptr_t)(arg3));
         if (result == 0 || result == 0xfffffdfd)
             return 0;
         break;
     case TX_ISP_FRAME_EVENT_SET_FORMAT:
         result = 0xffffffff;
-        if (arg1 != 0 && (unsigned int)arg1 < 0xfffff001) {
-            void * s3_1 = *arg1;
-            void * s0_1 = NULL;
-            if (s3_1 != 0 && (unsigned int)s3_1 < 0xfffff001)
-                s0_1 = *(void **)((char *)s3_1 + 0x10c);
-            memcpy(s0_1 + 0x13c, arg3, 0x74);
-            int32_t s1_1 = ((int32_t *)arg3)[1];
-            int32_t s4_1 = ((int32_t *)arg3)[2];
-            isp_printf(0, "width = %d, height = %d\n", s1_1);
-            int32_t *a0_2 = s4_1 << 0x10;
-            int32_t t0_1 = (uintptr_t)a0_2 & 0xfff0000;
-            int32_t a1_6 = (s1_1 & 0xfff) | t0_1;
-            uint32_t a3_1 = s4_1 >> 1;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0x10) = a1_6;
-            *(int32_t *)((char *)*(void **)((uintptr_t)s0_1 + 0x110) + 0x14) = (a3_1 << 0x10 & 0xfff0000) | ((s1_1 + 7) & 0xff8);
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0x18) = a1_6;
-            *(int32_t *)((char *)*(void **)((uintptr_t)s0_1 + 0x110) + 0x1c) = ((s1_1 + 0x1f) & 0xfe0) | t0_1;
-            *(int32_t *)((char *)*(void **)((uintptr_t)s0_1 + 0x110) + 0x20) = (s1_1 + 0xff) >> 8 << 0x10 | ((s1_1 + 0xff) & 0xffffff00);
-            void * v1_10 = *(void **)((char *)s0_1 + 0x110);
-            if ((*(int32_t *)((uintptr_t)v1_10 + 0x24) & 0x700) == 0) {
-                *(int32_t *)((char *)v1_10 + 0x24) = (int32_t)0x3288;
-                v1_10 = *(void **)((char *)s0_1 + 0x110);
+        if (T41_IVDC_PTR_OK(arg1)) {
+            struct t41_ivdc_view *owner = T41_IVDC_OWNER(pad);
+            struct t41_ivdc_view *priv = NULL;
+            if (T41_IVDC_PTR_OK(owner))
+                priv = owner->priv;
+            memcpy(&priv->fmt, arg3, 0x74);
+            int32_t width = ((int32_t *)arg3)[1];
+            int32_t height = ((int32_t *)arg3)[2];
+            isp_printf(0, "width = %d, height = %d\n", width);
+            uint32_t height_hi = height << 0x10;
+            int32_t height_field = height_hi & 0xfff0000;
+            int32_t size_reg = (width & 0xfff) | height_field;
+            uint32_t half_height = height >> 1;
+            priv->regs[0x10 / 4] = size_reg;
+            T41_IVDC_REGS_INT(priv)[0x14 / 4] = (half_height << 0x10 & 0xfff0000) | ((width + 7) & 0xff8);
+            priv->regs[0x18 / 4] = size_reg;
+            T41_IVDC_REGS_INT(priv)[0x1c / 4] = ((width + 0x1f) & 0xfe0) | height_field;
+            T41_IVDC_REGS_INT(priv)[0x20 / 4] = (width + 0xff) >> 8 << 0x10 | ((width + 0xff) & 0xffffff00);
+            int32_t *regs = priv->regs;
+            if ((regs[0x24 / 4] & 0x700) == 0) {
+                regs[0x24 / 4] = (int32_t)0x3288;
+                regs = priv->regs;
             }
-            *(int32_t *)((char *)v1_10 + 0x60) = 0x100702;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0x64) = 7;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0x84) = 1;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0x68) = (int32_t)0x10000;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0x6c) = TX_ISP_FRAME_EVENT_GET_FORMAT;
+            regs[0x60 / 4] = 0x100702;
+            priv->regs[0x64 / 4] = 7;
+            priv->regs[0x84 / 4] = 1;
+            priv->regs[0x68 / 4] = (int32_t)0x10000;
+            priv->regs[0x6c / 4] = TX_ISP_FRAME_EVENT_GET_FORMAT;
             if (ivdc_threshold_line == 0)
-                ivdc_threshold_line = a3_1;
-            uint32_t ivdc_threshold_line_1 = ivdc_threshold_line;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0xa4) = ivdc_threshold_line_1;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0xa8) = s4_1 - ivdc_threshold_line_1;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0x3c) = 0x10000000;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0x48) = 0x20;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0x4c) = 0x20;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0x50) = 0x20;
-            *(int32_t *)((char *)*(void **)((uintptr_t)s0_1 + 0x110) + 0x1c0) = s1_1 | (uintptr_t)a0_2;
-            *(int32_t *)((char *)*(void **)((char *)s0_1 + 0x110) + 0xd0) = 0x400;
-            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(*(void **)((char *)s3_1 + 0x108)), (uintptr_t)(TX_ISP_FRAME_EVENT_SET_FORMAT), (uintptr_t)(arg3));
+                ivdc_threshold_line = half_height;
+            uint32_t threshold = ivdc_threshold_line;
+            priv->regs[0xa4 / 4] = threshold;
+            priv->regs[0xa8 / 4] = height - threshold;
+            priv->regs[0x3c / 4] = 0x10000000;
+            priv->regs[0x48 / 4] = 0x20;
+            priv->regs[0x4c / 4] = 0x20;
+            priv->regs[0x50 / 4] = 0x20;
+            T41_IVDC_REGS_INT(priv)[0x1c0 / 4] = width | height_hi;
+            priv->regs[0xd0 / 4] = 0x400;
+            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(owner->remote), (uintptr_t)(TX_ISP_FRAME_EVENT_SET_FORMAT), (uintptr_t)(arg3));
     case TX_ISP_FRAME_EVENT_STREAM_ON:
-        uint32_t (* s1_3)(int32_t arg1, int32_t arg2, int32_t arg3);
-        if (arg1 == 0) {
-            s0_2 = NULL;
-            s1_3 = NULL;
-        } else {
-            s0_2 = NULL;
-            if ((unsigned int)arg1 >= 0xfffff001)
-                s1_3 = NULL;
-            else {
-                s0_2 = *arg1;
-                s1_3 = NULL;
-                if (s0_2 != 0 && (unsigned int)s0_2 < 0xfffff001)
-                    s1_3 = *(uint32_t (*)(int32_t, int32_t, int32_t))((char *)s0_2 + 0x10c);
+        {
+            t41_ivdc_owner_t on_priv;	/* lifted: the ADDRESS of sd->priv, not its value (see below) */
+            if (arg1 == 0) {
+                sd = NULL;
+                on_priv = NULL;
+            } else {
+                sd = NULL;
+                if ((unsigned int)arg1 >= 0xfffff001)
+                    on_priv = NULL;
+                else {
+                    sd = pad->owner;
+                    on_priv = NULL;
+                    if (T41_IVDC_PTR_OK(sd))
+                        on_priv = (t41_ivdc_owner_t)&T41_IVDC_SD(sd)->priv;
+                }
             }
+            ivdc_enable_irq(sd);
+            /*
+             * Lift error kept bit-exact: OEM 0xf52c..0xf55c loads sd->priv and writes priv->regs[1] = 2 and
+             * priv->regs[2] = 0xc (IVDC registers 0x04/0x08); the lift writes two words of the subdev itself.
+             */
+            ((int32_t *)on_priv)[0x114 / 4] = 2;
+            arg3 = NULL;
+            ((int32_t *)on_priv)[0x118 / 4] = 0xc;
         }
-        ivdc_enable_irq(s0_2);
-        *(int32_t *)((char *)s1_3 + 0x114) = 2;
-        arg3 = NULL;
-        *(int32_t *)((char *)s1_3 + 0x118) = 0xc;
-        a1_3 = TX_ISP_FRAME_EVENT_STREAM_ON;
-        goto label_f528;
+        event = TX_ISP_FRAME_EVENT_STREAM_ON;
+        goto send_to_sd;
     case TX_ISP_FRAME_EVENT_STREAM_OFF:
-        s0_2 = NULL;
-        if (arg1 != 0 && (unsigned int)arg1 < 0xfffff001)
-            s0_2 = *arg1;
-        ivdc_disable_irq(s0_2);
+        sd = NULL;
+        if (T41_IVDC_PTR_OK(arg1))
+            sd = pad->owner;
+        ivdc_disable_irq(sd);
         arg3 = NULL;
-        a1_3 = TX_ISP_FRAME_EVENT_STREAM_OFF;
-    label_f528:
-        a0 = *(void **)((char *)s0_2 + 0x108);
-        goto label_f2b0;
+        event = TX_ISP_FRAME_EVENT_STREAM_OFF;
+    send_to_sd:
+        remote = T41_IVDC_SD(sd)->remote;
+        goto send_event;
     case TX_ISP_FRAME_EVENT_QUEUE_BUFFER:
-        uint32_t (* v0_27)(int32_t arg1, int32_t arg2, int32_t arg3) = NULL;
-        if (arg1 != 0 && (unsigned int)arg1 < 0xfffff001)
-            v0_27 = *arg1;
-        return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(*(void **)((char *)v0_27 + 0x108)), (uintptr_t)(TX_ISP_FRAME_EVENT_QUEUE_BUFFER), (uintptr_t)(arg3));
+        {
+            t41_ivdc_owner_t qsd = NULL;
+            if (T41_IVDC_PTR_OK(arg1))
+                qsd = pad->owner;
+            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(T41_IVDC_SD(qsd)->remote), (uintptr_t)(TX_ISP_FRAME_EVENT_QUEUE_BUFFER), (uintptr_t)(arg3));
+        }
     case TX_ISP_FRAME_EVENT_BUFFER_DONE:
-        uint32_t (* v0_26)(int32_t arg1, int32_t arg2, int32_t arg3) = NULL;
-        if (arg1 != 0 && (unsigned int)arg1 < 0xfffff001)
-            v0_26 = *arg1;
-        return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(*(void **)((char *)v0_26 + 0x104)), (uintptr_t)(TX_ISP_FRAME_EVENT_BUFFER_DONE), (uintptr_t)(arg3));
+        {
+            t41_ivdc_owner_t dsd = NULL;
+            if (T41_IVDC_PTR_OK(arg1))
+                dsd = pad->owner;
+            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(T41_IVDC_SD(dsd)->remote_done), (uintptr_t)(TX_ISP_FRAME_EVENT_BUFFER_DONE), (uintptr_t)(arg3));
+        }
     case 0x3000007:
-        void * s3_2 = NULL;
-        if (arg1 != 0 && (unsigned int)arg1 < 0xfffff001)
-            s3_2 = *arg1;
-        void * s0_3 = arg1[8];
-        uint32_t ivdc_mem_line_1 = ivdc_mem_line;
-        int32_t s5_3 = *(int32_t *)((char *)s0_3 + 0x140);
-        int32_t s1_5 = (s5_3 + 0xff) & 0xffffff00;
-        if (ivdc_mem_line_1 != 0)
-            *(int32_t *)((char *)s0_3 + 0x1f8) = (ivdc_mem_line_1 * 3 * s1_5) >> 1;
-        else {
-            int32_t v1_19 = *(int32_t *)((char *)s0_3 + 0x144);
-            ivdc_mem_line = v1_19 >> 2;
-            *(int32_t *)((char *)s0_3 + 0x1f8) = (v1_19 * 3 * s1_5) >> 3;
-        }
-        uint32_t ivdc_mem_paddr_1 = ivdc_mem_paddr;
-        if (ivdc_mem_paddr_1 == 0) {
-            void * s6_1 = *(void **)((char *)s3_2 + 4);
-            int32_t fp_1 = *(int32_t *)((char *)s0_3 + 0x1f8);
-            int32_t v0_39;
-            int32_t * s7_1;
-            if (s6_1 != 0) {
-                s7_1 = *(int32_t **)((char *)s6_1 + 0x124);
-                v0_39 = (s7_1 < 1) ? 1 : 0;
-            }
-            if (s6_1 == 0 || s7_1 == 0) {
-                s7_1 = NULL;
-                v0_39 = 1;
-            }
-            if (0 != v0_39)
-                trap(0);
-            int32_t *var_38;
-            if (dma_alloc_from_coherent(s6_1, fp_1, s0_3 + 0x1f4, &var_38) == 0) {
-                int32_t v1_21 = (int32_t)*s7_1;
-                if (v1_21 == 0)
-                    *(int32_t *)((char *)s0_3 + 0x1f0) = 0;
-                else {
-                    int32_t (*dma_release_func)(void *, int32_t, void *, int32_t, int32_t) = (int32_t (*)(void *, int32_t, void *, int32_t, int32_t))v1_21;
-                    *(int32_t *)((char *)s0_3 + 0x1f0) = dma_release_func(s6_1, fp_1, s0_3 + 0x1f4, 0x24000c0, 0);
+        {
+            struct t41_ivdc_view *rsd = NULL;
+            if (T41_IVDC_PTR_OK(arg1))
+                rsd = pad->owner;
+            struct t41_ivdc_view *ivdc = pad->ivdc;
+            int32_t width, stride;
+            T41_IVDC_ALLOC_LINEBUF(ivdc, width, stride);
+            uint32_t reserved_paddr = ivdc_mem_paddr;
+            if (reserved_paddr == 0) {
+                struct t41_ivdc_dev_dma_view *dev = rsd->dev;
+                int32_t size = ivdc->buf_size;
+                int32_t bad;
+                int32_t *ops;
+                if (dev != 0) {
+                    ops = dev->dma_ops;
+                    bad = (ops < 1) ? 1 : 0;
                 }
-            } else
-                *(int32_t *)((char *)s0_3 + 0x1f0) = var_38;
-        } else {
-            *(int32_t *)((char *)s0_3 + 0x1f4) = ivdc_mem_paddr_1;
-            *(int32_t *)((char *)s0_3 + 0x1f0) = ivdc_mem_paddr_1 - 0x80000000;
-        }
-       if (*(int32_t *)((char *)s0_3 + 0x1f0) == 0) {
-            isp_printf(2, "[%s %d] dma alloc frame buffer Failed\n", "ivdc_frame_channel_reqbufs");
-            return 0xfffffff4;
-        }
-        isp_printf(0, "ivdc_paddr = 0x%08x\n", *(int32_t *)((char *)s0_3 + 0x1f4));
-        uint32_t ivdc_mem_line_2;
-        uint32_t v0_55;
-        if (s5_3 >= 0xc01) {
-            direct_mode = 2;
-            v0_55 = 0x48000U / s1_5;
-            *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x2c) = 0;
-            ivdc_mem_line_2 = ivdc_mem_line;
-        } else {
-            uint32_t direct_mode_1 = direct_mode;
-            if (direct_mode_1 == 2) {
-                v0_55 = 0x48000U / s1_5;
-                *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x28) = v0_55;
-                *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x2c) = 0;
-               ivdc_mem_line_2 = ivdc_mem_line;
-            } else if ((int32_t)direct_mode_1 >= 3) {
-                if (direct_mode_1 == 3) {
-                    v0_55 = (0x48000U / s1_5) << 0x10;
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x28) = v0_55;
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_2 = ivdc_mem_line;
-                } else if (direct_mode_1 != 4) {
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x28) = 0;
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_2 = ivdc_mem_line;
-                } else {
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x28) = 0;
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_2 = ivdc_mem_line;
+                if (dev == 0 || ops == 0) {
+                    ops = NULL;
+                    bad = 1;
                 }
+                if (0 != bad)
+                    trap(0);
+                int32_t *coherent;
+                if (dma_alloc_from_coherent(dev, size, &ivdc->buf_paddr, &coherent) == 0) {
+                    int32_t alloc_fn = (int32_t)*ops;
+                    if (alloc_fn == 0)
+                        ivdc->buf_vaddr = 0;
+                    else {
+                        int32_t (*dma_alloc)(void *, int32_t, void *, int32_t, int32_t) = (int32_t (*)(void *, int32_t, void *, int32_t, int32_t))alloc_fn;
+                        ivdc->buf_vaddr = dma_alloc(dev, size, &ivdc->buf_paddr, 0x24000c0, 0);
+                    }
+                } else
+                    ivdc->buf_vaddr = coherent;
             } else {
-                if (direct_mode_1 == 0) {
-                    v0_55 = 0x48000U / s1_5;
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x28) = v0_55;
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_2 = ivdc_mem_line;
-                } else if (direct_mode_1 == 1) {
-                    v0_55 = (0x48000U / s1_5) << 0x10;
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x28) = v0_55;
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_2 = ivdc_mem_line;
+                ivdc->buf_paddr = reserved_paddr;
+                ivdc->buf_vaddr = reserved_paddr - 0x80000000;
+            }
+           if (ivdc->buf_vaddr == 0) {
+                isp_printf(2, "[%s %d] dma alloc frame buffer Failed\n", "ivdc_frame_channel_reqbufs");
+                return 0xfffffff4;
+            }
+            isp_printf(0, "ivdc_paddr = 0x%08x\n", ivdc->buf_paddr);
+            uint32_t mem_line;
+            uint32_t lines_per_buf;
+            if (width >= 0xc01) {
+                direct_mode = 2;
+                lines_per_buf = 0x48000U / stride;
+                ivdc->regs[0x2c / 4] = 0;
+                mem_line = ivdc_mem_line;
+            } else {
+                uint32_t mode = direct_mode;
+                if (mode == 2) {
+                    lines_per_buf = 0x48000U / stride;
+                    ivdc->regs[0x28 / 4] = lines_per_buf;
+                    ivdc->regs[0x2c / 4] = 0;
+                   mem_line = ivdc_mem_line;
+                } else if ((int32_t)mode >= 3) {
+                    if (mode == 3) {
+                        lines_per_buf = (0x48000U / stride) << 0x10;
+                        ivdc->regs[0x28 / 4] = lines_per_buf;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    } else if (mode != 4) {
+                        ivdc->regs[0x28 / 4] = 0;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    } else {
+                        ivdc->regs[0x28 / 4] = 0;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    }
                 } else {
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x28) = 0;
-                    *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_2 = ivdc_mem_line;
+                    if (mode == 0) {
+                        lines_per_buf = 0x48000U / stride;
+                        ivdc->regs[0x28 / 4] = lines_per_buf;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    } else if (mode == 1) {
+                        lines_per_buf = (0x48000U / stride) << 0x10;
+                        ivdc->regs[0x28 / 4] = lines_per_buf;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    } else {
+                        ivdc->regs[0x28 / 4] = 0;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    }
                 }
             }
+            ivdc->regs[0x30 / 4] = mem_line;
+            ivdc->regs[0x34 / 4] = 0;
+            ivdc->regs[0x38 / 4] = 0;
+            ivdc->regs[0x3c / 4] = 0x10000000;
+            ivdc->regs[0x40 / 4] = 0;
+            ivdc->regs[0x44 / 4] = 0;
+            ivdc->regs[0x48 / 4] = 0x20;
+            ivdc->regs[0x4c / 4] = 0x20;
+            ivdc->regs[0x50 / 4] = 0x20;
+            ivdc->regs[0x54 / 4] = 0;
+            T41_IVDC_REGS_TAIL(ivdc, mem_line);
+            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(rsd->remote), (uintptr_t)(0x3000007), (uintptr_t)(arg3));
         }
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x30) = ivdc_mem_line_2;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x34) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x38) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x3c) = 0x10000000;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x40) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x44) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x48) = 0x20;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x4c) = 0x20;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x50) = 0x20;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x54) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x58) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x5c) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x60) = 0x100702;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x64) = 7;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x68) = (int32_t)0x10000;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x6c) = TX_ISP_FRAME_EVENT_GET_FORMAT;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x70) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x74) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x78) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x7c) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x80) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x84) = 1;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x88) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x8c) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x90) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x94) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x98) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0x9c) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xa0) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xa4) = ivdc_mem_line_2;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xa8) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xac) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xb0) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xb4) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xb8) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xbc) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xc0) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xc4) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xc8) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xcc) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_3 + 0x110) + 0xd0) = 0x400;
-        return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(*(void **)((char *)s3_2 + 0x108)), (uintptr_t)(0x3000007), (uintptr_t)(arg3));
     case 0x3000008:
-        void * s3_3 = NULL;
-        if (arg1 != 0 && (unsigned int)arg1 < 0xfffff001)
-            s3_3 = *arg1;
-        void * s0_4 = arg1[8];
-        uint32_t ivdc_mem_line_3 = ivdc_mem_line;
-        int32_t s5_4 = *(int32_t *)((char *)s0_4 + 0x140);
-        int32_t s1_6 = (s5_4 + 0xff) & 0xffffff00;
-        if (ivdc_mem_line_3 != 0)
-            *(int32_t *)((char *)s0_4 + 0x1f8) = (ivdc_mem_line_3 * 3 * s1_6) >> 1;
-        else {
-            int32_t v1_20 = *(int32_t *)((char *)s0_4 + 0x144);
-            ivdc_mem_line = v1_20 >> 2;
-            *(int32_t *)((char *)s0_4 + 0x1f8) = (v1_20 * 3 * s1_6) >> 3;
-        }
-        uint32_t ivdc_mem_paddr_2 = ivdc_mem_paddr;
-        if (ivdc_mem_paddr_2 == 0) {
-            void * s6_2 = *(void **)((char *)s3_3 + 4);
-            int32_t fp_2 = *(int32_t *)((char *)s0_4 + 0x1f8);
-            int32_t v0_40;
-            int32_t * s7_2;
-            if (s6_2 != 0) {
-                s7_2 = *(int32_t **)((char *)s6_2 + 0x124);
-                v0_40 = (s7_2 < 1) ? 1 : 0;
-            }
-            if (s6_2 == 0 || s7_2 == 0) {
-                s7_2 = NULL;
-                v0_40 = 1;
-            }
-            if (0 != v0_40)
-                trap(0);
-            int32_t var_39;
-            if (dma_alloc_from_coherent(s6_2, fp_2, s0_4 + 0x1f4, &var_39) == 0) {
-                int32_t v1_22 = (int32_t)*s7_2;
-                if (v1_22 == 0)
-                    *(int32_t *)((char *)s0_4 + 0x1f0) = 0;
-                else {
-                    int32_t (*dma_release_func)(void *, int32_t, void *, int32_t, int32_t) = (int32_t (*)(void *, int32_t, void *, int32_t, int32_t))v1_22;
-                    *(int32_t *)((char *)s0_4 + 0x1f0) = dma_release_func(s6_2, fp_2, s0_4 + 0x1f4, 0x24000c0, 0);
+        {
+            struct t41_ivdc_view *rsd = NULL;
+            if (T41_IVDC_PTR_OK(arg1))
+                rsd = pad->owner;
+            struct t41_ivdc_view *ivdc = pad->ivdc;
+            int32_t width, stride;
+            T41_IVDC_ALLOC_LINEBUF(ivdc, width, stride);
+            uint32_t reserved_paddr = ivdc_mem_paddr;
+            if (reserved_paddr == 0) {
+                struct t41_ivdc_dev_dma_view *dev = rsd->dev;
+                int32_t size = ivdc->buf_size;
+                int32_t bad;
+                int32_t *ops;
+                if (dev != 0) {
+                    ops = dev->dma_ops;
+                    bad = (ops < 1) ? 1 : 0;
                 }
-            } else
-                *(int32_t *)((char *)s0_4 + 0x1f0) = var_39;
-        } else {
-            *(int32_t *)((char *)s0_4 + 0x1f4) = ivdc_mem_paddr_2;
-            *(int32_t *)((char *)s0_4 + 0x1f0) = ivdc_mem_paddr_2 - 0x80000000;
-        }
-        if (*(int32_t *)((char *)s0_4 + 0x1f0) == 0) {
-            isp_printf(2, "[%s %d] dma alloc frame buffer Failed\n", "ivdc_frame_channel_reqbufs");
-            return 0xfffffff4;
-        }
-        isp_printf(0, "ivdc_paddr = 0x%08x\n", *(int32_t *)((char *)s0_4 + 0x1f4));
-      uint32_t ivdc_mem_line_4;
-        uint32_t v0_56;
-        if (s5_4 >= 0xc01) {
-            direct_mode = 2;
-            v0_56 = 0x48000U / s1_6;
-            *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x28) = v0_56;
-            *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x2c) = 0;
-            ivdc_mem_line_4 = ivdc_mem_line;
-        } else {
-            uint32_t direct_mode_2 = direct_mode;
-            if (direct_mode_2 == 2) {
-                v0_56 = 0x48000U / s1_6;
-                *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x28) = v0_56;
-                *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x2c) = 0;
-                ivdc_mem_line_4 = ivdc_mem_line;
-            } else if ((int32_t)direct_mode_2 >= 3) {
-                if (direct_mode_2 == 3) {
-                    v0_56 = (0x48000U / s1_6) << 0x10;
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x28) = v0_56;
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_4 = ivdc_mem_line;
-                } else if (direct_mode_2 != 4) {
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x28) = 0;
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_4 = ivdc_mem_line;
-                } else {
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x28) = 0;
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_4 = ivdc_mem_line;
+                if (dev == 0 || ops == 0) {
+                    ops = NULL;
+                    bad = 1;
                 }
+                if (0 != bad)
+                    trap(0);
+                int32_t coherent;
+                if (dma_alloc_from_coherent(dev, size, &ivdc->buf_paddr, &coherent) == 0) {
+                    int32_t alloc_fn = (int32_t)*ops;
+                    if (alloc_fn == 0)
+                        ivdc->buf_vaddr = 0;
+                    else {
+                        int32_t (*dma_alloc)(void *, int32_t, void *, int32_t, int32_t) = (int32_t (*)(void *, int32_t, void *, int32_t, int32_t))alloc_fn;
+                        ivdc->buf_vaddr = dma_alloc(dev, size, &ivdc->buf_paddr, 0x24000c0, 0);
+                    }
+                } else
+                    ivdc->buf_vaddr = coherent;
             } else {
-                if (direct_mode_2 == 0) {
-                    v0_56 = 0x48000U / s1_6;
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x28) = v0_56;
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_4 = ivdc_mem_line;
-                } else if (direct_mode_2 == 1) {
-                    v0_56 = (0x48000U / s1_6) << 0x10;
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x28) = v0_56;
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_4 = ivdc_mem_line;
+                ivdc->buf_paddr = reserved_paddr;
+                ivdc->buf_vaddr = reserved_paddr - 0x80000000;
+            }
+            if (ivdc->buf_vaddr == 0) {
+                isp_printf(2, "[%s %d] dma alloc frame buffer Failed\n", "ivdc_frame_channel_reqbufs");
+                return 0xfffffff4;
+            }
+            isp_printf(0, "ivdc_paddr = 0x%08x\n", ivdc->buf_paddr);
+            uint32_t mem_line;
+            uint32_t lines_per_buf;
+            if (width >= 0xc01) {
+                direct_mode = 2;
+                lines_per_buf = 0x48000U / stride;
+                ivdc->regs[0x28 / 4] = lines_per_buf;
+                ivdc->regs[0x2c / 4] = 0;
+                mem_line = ivdc_mem_line;
+            } else {
+                uint32_t mode = direct_mode;
+                if (mode == 2) {
+                    lines_per_buf = 0x48000U / stride;
+                    ivdc->regs[0x28 / 4] = lines_per_buf;
+                    ivdc->regs[0x2c / 4] = 0;
+                    mem_line = ivdc_mem_line;
+                } else if ((int32_t)mode >= 3) {
+                    if (mode == 3) {
+                        lines_per_buf = (0x48000U / stride) << 0x10;
+                        ivdc->regs[0x28 / 4] = lines_per_buf;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    } else if (mode != 4) {
+                        ivdc->regs[0x28 / 4] = 0;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    } else {
+                        ivdc->regs[0x28 / 4] = 0;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    }
                 } else {
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x28) = 0;
-                    *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x2c) = 0;
-                    ivdc_mem_line_4 = ivdc_mem_line;
+                    if (mode == 0) {
+                        lines_per_buf = 0x48000U / stride;
+                        ivdc->regs[0x28 / 4] = lines_per_buf;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    } else if (mode == 1) {
+                        lines_per_buf = (0x48000U / stride) << 0x10;
+                        ivdc->regs[0x28 / 4] = lines_per_buf;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    } else {
+                        ivdc->regs[0x28 / 4] = 0;
+                        ivdc->regs[0x2c / 4] = 0;
+                        mem_line = ivdc_mem_line;
+                    }
                 }
             }
+            T41_IVDC_REGS_TAIL(ivdc, mem_line);
+            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(rsd->remote), (uintptr_t)(0x3000008), (uintptr_t)(arg3));
         }
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x58) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x5c) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x60) = 0x100702;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x64) = 7;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x68) = (int32_t)0x10000;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x6c) = TX_ISP_FRAME_EVENT_GET_FORMAT;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x70) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x74) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x78) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x7c) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x80) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x84) = 1;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x88) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x8c) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x90) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x94) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x98) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0x9c) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xa0) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xa4) = ivdc_mem_line_4;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xa8) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xac) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xb0) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xb4) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xb8) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xbc) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xc0) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xc4) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xc8) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xcc) = 0;
-        *(int32_t *)((char *)*(void **)((char *)s0_4 + 0x110) + 0xd0) = 0x400;
-        return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(*(void **)((char *)s3_3 + 0x108)), (uintptr_t)(0x3000008), (uintptr_t)(arg3));
     default:
         return 0;
     }
