@@ -24301,42 +24301,6 @@ typedef uint32_t (*t41_ivdc_owner_t)(int32_t, int32_t, int32_t);
 		}										\
 	} while (0)
 
-/* Common tail of the REQBUFS register setup (words 0x58..0xd0), identical for both buffer events. */
-#define T41_IVDC_REGS_TAIL(ivdc, mem_line)		\
-	do {						\
-		(ivdc)->regs[0x58 / 4] = 0;	\
-		(ivdc)->regs[0x5c / 4] = 0;	\
-		(ivdc)->regs[0x60 / 4] = 0x100702;	\
-		(ivdc)->regs[0x64 / 4] = 7;	\
-		(ivdc)->regs[0x68 / 4] = (int32_t)0x10000;	\
-		(ivdc)->regs[0x6c / 4] = TX_ISP_FRAME_EVENT_GET_FORMAT;	\
-		(ivdc)->regs[0x70 / 4] = 0;	\
-		(ivdc)->regs[0x74 / 4] = 0;	\
-		(ivdc)->regs[0x78 / 4] = 0;	\
-		(ivdc)->regs[0x7c / 4] = 0;	\
-		(ivdc)->regs[0x80 / 4] = 0;	\
-		(ivdc)->regs[0x84 / 4] = 1;	\
-		(ivdc)->regs[0x88 / 4] = 0;	\
-		(ivdc)->regs[0x8c / 4] = 0;	\
-		(ivdc)->regs[0x90 / 4] = 0;	\
-		(ivdc)->regs[0x94 / 4] = 0;	\
-		(ivdc)->regs[0x98 / 4] = 0;	\
-		(ivdc)->regs[0x9c / 4] = 0;	\
-		(ivdc)->regs[0xa0 / 4] = 0;	\
-		(ivdc)->regs[0xa4 / 4] = (mem_line);	\
-		(ivdc)->regs[0xa8 / 4] = 0;	\
-		(ivdc)->regs[0xac / 4] = 0;	\
-		(ivdc)->regs[0xb0 / 4] = 0;	\
-		(ivdc)->regs[0xb4 / 4] = 0;	\
-		(ivdc)->regs[0xb8 / 4] = 0;	\
-		(ivdc)->regs[0xbc / 4] = 0;	\
-		(ivdc)->regs[0xc0 / 4] = 0;	\
-		(ivdc)->regs[0xc4 / 4] = 0;	\
-		(ivdc)->regs[0xc8 / 4] = 0;	\
-		(ivdc)->regs[0xcc / 4] = 0;	\
-		(ivdc)->regs[0xd0 / 4] = 0x400;	\
-	} while (0)
-
 /* regs pointer loaded through an integer address (the OEM-faithful lifted form; keeps the code generation) */
 #define T41_IVDC_REGS_INT(p) (*(int32_t **)((uintptr_t)(p) + offsetof(struct t41_ivdc_view, regs)))
 
@@ -24464,6 +24428,13 @@ int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
             return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(T41_IVDC_SD(dsd)->remote_done), (uintptr_t)(TX_ISP_FRAME_EVENT_BUFFER_DONE), (uintptr_t)(arg3));
         }
     case 0x3000007:
+        /*
+         * REQBUFS (stock tx-isp-t41.ko 0xf61c..0xf8a4, openimp #1108): line buffer
+         * (reserved ivdc_mem_paddr or DMA), then only the window registers:
+         * 0x28/0x2c by direct_mode (width > 3072 forces mode 2; modes 0 and
+         * other than 1..4 are refused), 0x30 = min(lines / 2, 3840) << 16 |
+         * min(lines, 3840), 0x34 = buffer paddr, 0x38 = paddr + stride * lines.
+         */
         {
             struct t41_ivdc_view *rsd = NULL;
             if (T41_IVDC_PTR_OK(arg1))
@@ -24507,160 +24478,70 @@ int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
                 return 0xfffffff4;
             }
             isp_printf(0, "ivdc_paddr = 0x%08x\n", ivdc->buf_paddr);
-            uint32_t mem_line;
-            uint32_t lines_per_buf;
-            if (width >= 0xc01) {
-                direct_mode = 2;
-                lines_per_buf = 0x48000U / stride;
-                ivdc->regs[0x2c / 4] = 0;
-                mem_line = ivdc_mem_line;
-            } else {
-                uint32_t mode = direct_mode;
-                if (mode == 2) {
-                    lines_per_buf = 0x48000U / stride;
-                    ivdc->regs[0x28 / 4] = lines_per_buf;
+            {
+                uint32_t mode, lines, half;
+
+                if ((uint32_t)width > 3072)
+                    direct_mode = 2;
+                mode = direct_mode;
+                if (mode == 1) {
+                    uint32_t n = 0x30000U / (uint32_t)stride;
+
+                    ivdc->regs[0x28 / 4] = (int32_t)(((0x18000U / (uint32_t)stride) << 16) | n);
+                    ivdc->regs[0x2c / 4] = (int32_t)(((uint32_t)stride * n) << 13);
+                } else if (mode == 2) {
+                    ivdc->regs[0x28 / 4] = (int32_t)(0x48000U / (uint32_t)stride);
                     ivdc->regs[0x2c / 4] = 0;
-                   mem_line = ivdc_mem_line;
-                } else if ((int32_t)mode >= 3) {
-                    if (mode == 3) {
-                        lines_per_buf = (0x48000U / stride) << 0x10;
-                        ivdc->regs[0x28 / 4] = lines_per_buf;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    } else if (mode != 4) {
-                        ivdc->regs[0x28 / 4] = 0;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    } else {
-                        ivdc->regs[0x28 / 4] = 0;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    }
+                } else if (mode == 3) {
+                    ivdc->regs[0x28 / 4] = (int32_t)((0x48000U / (uint32_t)stride) << 16);
+                    ivdc->regs[0x2c / 4] = 0;
+                } else if (mode == 4) {
+                    ivdc->regs[0x28 / 4] = 0;
+                    ivdc->regs[0x2c / 4] = 0;
                 } else {
-                    if (mode == 0) {
-                        lines_per_buf = 0x48000U / stride;
-                        ivdc->regs[0x28 / 4] = lines_per_buf;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    } else if (mode == 1) {
-                        lines_per_buf = (0x48000U / stride) << 0x10;
-                        ivdc->regs[0x28 / 4] = lines_per_buf;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    } else {
-                        ivdc->regs[0x28 / 4] = 0;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    }
+                    /* stock: error print, -EINVAL, the buffer stays allocated */
+                    isp_printf(2, "[%s %d] direct_mode %d is not supported\n",
+                               "ivdc_frame_channel_reqbufs", 689, mode);
+                    return -EINVAL;
                 }
+                lines = ivdc_mem_line;
+                half = (uint32_t)((int32_t)lines / 2);
+                if (lines > 3840)
+                    lines = 3840;
+                if (half > 3840)
+                    half = 3840;
+                ivdc->regs[0x30 / 4] = (int32_t)((half << 16) | lines);
+                ivdc->regs[0x34 / 4] = ivdc->buf_paddr;
+                ivdc->regs[0x38 / 4] = (int32_t)((uint32_t)stride * lines + (uint32_t)ivdc->buf_paddr);
             }
-            ivdc->regs[0x30 / 4] = mem_line;
-            ivdc->regs[0x34 / 4] = 0;
-            ivdc->regs[0x38 / 4] = 0;
-            ivdc->regs[0x3c / 4] = 0x10000000;
-            ivdc->regs[0x40 / 4] = 0;
-            ivdc->regs[0x44 / 4] = 0;
-            ivdc->regs[0x48 / 4] = 0x20;
-            ivdc->regs[0x4c / 4] = 0x20;
-            ivdc->regs[0x50 / 4] = 0x20;
-            ivdc->regs[0x54 / 4] = 0;
-            T41_IVDC_REGS_TAIL(ivdc, mem_line);
             return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(rsd->remote), (uintptr_t)(0x3000007), (uintptr_t)(arg3));
         }
     case 0x3000008:
+        /*
+         * Buffer release (stock 0xf8e8..0xf978, openimp #1108): tell the remote
+         * first; on 0 or -515 free the line buffer (a reserved buffer only drops
+         * ivdc_mem_paddr, like stock) and clear vaddr/paddr.  The lift allocated
+         * and programmed a second buffer here instead.
+         */
         {
             struct t41_ivdc_view *rsd = NULL;
+            struct t41_ivdc_view *ivdc = pad->ivdc;
+            int32_t ret;
+
             if (T41_IVDC_PTR_OK(arg1))
                 rsd = pad->owner;
-            struct t41_ivdc_view *ivdc = pad->ivdc;
-            int32_t width, stride;
-            T41_IVDC_ALLOC_LINEBUF(ivdc, width, stride);
-            uint32_t reserved_paddr = ivdc_mem_paddr;
-            if (reserved_paddr == 0) {
-                struct t41_ivdc_dev_dma_view *dev = rsd->dev;
-                int32_t size = ivdc->buf_size;
-                int32_t bad;
-                int32_t *ops;
-                if (dev != 0) {
-                    ops = dev->dma_ops;
-                    bad = (ops < 1) ? 1 : 0;
-                }
-                if (dev == 0 || ops == 0) {
-                    ops = NULL;
-                    bad = 1;
-                }
-                if (0 != bad)
-                    trap(0);
-                int32_t coherent;
-                if (dma_alloc_from_coherent(dev, size, &ivdc->buf_paddr, &coherent) == 0) {
-                    int32_t alloc_fn = (int32_t)*ops;
-                    if (alloc_fn == 0)
-                        ivdc->buf_vaddr = 0;
-                    else {
-                        int32_t (*dma_alloc)(void *, int32_t, void *, int32_t, int32_t) = (int32_t (*)(void *, int32_t, void *, int32_t, int32_t))alloc_fn;
-                        ivdc->buf_vaddr = dma_alloc(dev, size, &ivdc->buf_paddr, 0x24000c0, 0);
-                    }
-                } else
-                    ivdc->buf_vaddr = coherent;
-            } else {
-                ivdc->buf_paddr = reserved_paddr;
-                ivdc->buf_vaddr = reserved_paddr - 0x80000000;
-            }
-            if (ivdc->buf_vaddr == 0) {
-                isp_printf(2, "[%s %d] dma alloc frame buffer Failed\n", "ivdc_frame_channel_reqbufs");
-                return 0xfffffff4;
-            }
-            isp_printf(0, "ivdc_paddr = 0x%08x\n", ivdc->buf_paddr);
-            uint32_t mem_line;
-            uint32_t lines_per_buf;
-            if (width >= 0xc01) {
-                direct_mode = 2;
-                lines_per_buf = 0x48000U / stride;
-                ivdc->regs[0x28 / 4] = lines_per_buf;
-                ivdc->regs[0x2c / 4] = 0;
-                mem_line = ivdc_mem_line;
-            } else {
-                uint32_t mode = direct_mode;
-                if (mode == 2) {
-                    lines_per_buf = 0x48000U / stride;
-                    ivdc->regs[0x28 / 4] = lines_per_buf;
-                    ivdc->regs[0x2c / 4] = 0;
-                    mem_line = ivdc_mem_line;
-                } else if ((int32_t)mode >= 3) {
-                    if (mode == 3) {
-                        lines_per_buf = (0x48000U / stride) << 0x10;
-                        ivdc->regs[0x28 / 4] = lines_per_buf;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    } else if (mode != 4) {
-                        ivdc->regs[0x28 / 4] = 0;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    } else {
-                        ivdc->regs[0x28 / 4] = 0;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    }
-                } else {
-                    if (mode == 0) {
-                        lines_per_buf = 0x48000U / stride;
-                        ivdc->regs[0x28 / 4] = lines_per_buf;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    } else if (mode == 1) {
-                        lines_per_buf = (0x48000U / stride) << 0x10;
-                        ivdc->regs[0x28 / 4] = lines_per_buf;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    } else {
-                        ivdc->regs[0x28 / 4] = 0;
-                        ivdc->regs[0x2c / 4] = 0;
-                        mem_line = ivdc_mem_line;
-                    }
-                }
-            }
-            T41_IVDC_REGS_TAIL(ivdc, mem_line);
-            return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(rsd->remote), (uintptr_t)(0x3000008), (uintptr_t)(arg3));
+            ret = (int32_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(rsd->remote), (uintptr_t)(0x3000008), 0);
+            if (ret != 0 && ret != -515)
+                return ret;
+            if (ivdc->buf_vaddr == 0)
+                return ret;
+            if (ivdc_mem_paddr != 0)
+                ivdc_mem_paddr = 0;
+            else
+                private_dma_free_coherent(rsd->dev, ivdc->buf_size, ivdc->buf_vaddr, ivdc->buf_paddr);
+            ivdc->buf_vaddr = 0;
+            ivdc->buf_paddr = 0;
+            return ret;
         }
     default:
         return 0;
