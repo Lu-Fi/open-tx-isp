@@ -6411,7 +6411,8 @@ static unsigned char tmp_isp_param[277 * sizeof(uint32_t)]
 int32_t tx_isp_release_device(void);
 int64_t vin_vic_core_ops_ioctl(uintptr_t a0, uint32_t a1);
 int vic_core_ops_ioctl(void *file, unsigned int cmd, unsigned int arg);
-int tx_isp_vic_start(void *arg1);
+struct tx_isp_t30_vic_device;
+int tx_isp_vic_start(struct tx_isp_t30_vic_device *vsd);
 int vic_core_s_stream(struct tx_isp_t30_subdev *sd, int enable);
 int vic_sensor_ops_ioctl(void *file, unsigned int cmd);
 int32_t isp_vic_interrupt_service_routine(uintptr_t a0);
@@ -8063,9 +8064,8 @@ static inline void tx_isp_t30_vic_write(void __iomem *base, u32 reg, int val)
  *  bits 0x38080 = 12-bit Bayer, 0x6240 = 10-bit, 0xc0003 = 8-bit;
  *  0x1004 RGB565, 0x1008 RGB555/BGR565, 0x2002..0x2005 and 0x2011 YUV422.
  */
-int tx_isp_vic_start(void *arg1)
+int tx_isp_vic_start(struct tx_isp_t30_vic_device *vsd)
 {
-	struct tx_isp_t30_vic_device *vsd = arg1;
 	void __iomem *vic = vsd->sd.base;
 	struct tx_isp_t30_sensor_attr_head *attr = vsd->vin.attr;
 	int dbus_type = attr->dbus_type;
