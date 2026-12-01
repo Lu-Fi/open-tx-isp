@@ -84,6 +84,26 @@ Host only (bit-exact object compare + `make -C tests check`); no device test nee
   array as {1, 1, crop_h, crop_top, crop_w, crop_left}; now the vendor layout {1, out_w, out_h, 1, crop_left,
   crop_top, crop_w, crop_h} (tx-isp-t21.ko 0x32440-0x324f0). The open frame channel does not send this event,
   so runtime behaviour is unchanged. Guard: `tests/check_t21_crop_scaler_attr.sh`.
+## 2026-12-01: T41 VIC error counters + isp-w02, StartNightMode while streaming, 15 ops-pointer calls, WDR soft output re-lift (openimp #1112, #1115, #1114, #1109)
+
+Device (T41 Cinnado sc5336, runtime reload of the test module, installed module reloaded afterwards, no flash): isp-w02 rc 0 with the stock text (frame counter 83 -> 796, 13 error words 0), StartNightMode while streaming: 0 "apply failed" lines (was one per frame in QEMU), timps restart and module unload clean, unresolved_jalr_count 0, 0 oopses, snapshot 200 throughout. QEMU T41 first (isp-w02, StartNightMode, restart, rmmod: rc 0, 0 oopses).
+
+- #1112: the VIC error counters are the stock 13-word block (`t41_vic_err`, libt41-firmware 1.2.5 .bss 0x38); the
+  lifted ISR counted into other objects (a write 72 bytes behind `ivdc_threshold_line`, `ivdc_mem_line`,
+  `direct_mode`, `ivdc_threshold_line`, `vic_mdma_*`, `vic_cmd_buf`). The live ISR counts per error bit like the
+  stock stores 0x3928..0x3dfc / 0x3ef8. `/proc/jz/isp/isp-w02` reads like stock (open = single_open_size 1024,
+  readable show: index/mux, counters, sum + 13 words). Guard: tests/t41_vic_err_check.py.
+- #1115: a StartNightMode word (10) reads as idle in the per-frame day/night apply (`t41_dn_pending_word`) and stays
+  for the next first tuning open, like stock; host test in tx_isp_t41_devioctl_test.
+- #1114: the 15 live `t41_unresolved_jalr` sites call their real ops target with the stock argument setup
+  (VIN suspend/resume/reset, tisp_suspend_all/resume_all, release_all_sensor, channel-1 debug qbuf, the five
+  sensor_alloc_* callbacks readable from stock 0x10428..0x10660). t41_callarg_check baseline -15.
+- #1109: `tisp_wdr_softout_reg_refresh` re-lifted readable (driver/t41/tx_isp_t41_wdr_softout.h) from stock 0x38e84
+  with all three divisions and the table port 0x50314; `tisp_wdr_log2` compares signed like stock. Host oracle
+  `t41_wso_oracle_host`: 48 cases bit-equal to the stock function run offline in unicorn
+  (tools/gen_t41_wso_oracle.py). No WDR device proof (WDR off in the T41 configs, no WDR sensor mode).
+- check-soc t41: code changes only in the touched functions; the other DIFFs are data-layout offsets only (an
+  indirect call changes GCC's static order), checked with a masked-immediate compare.
 
 ## 2026-12-01: T41 night start without the lifted day/night event, first lost-argument batch + T41 callarg guard, IVDC REQBUFS (openimp #1113, #1114, #1108)
 
