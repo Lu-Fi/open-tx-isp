@@ -12526,7 +12526,7 @@ tx_isp_vin_resume_module0xcc:
     a1 = s0 + 180;
     if (v0 == 0) { goto tx_isp_vin_resume_module0x128; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(s0);
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1);   /* openimp #1114: stock jalr v0 (sd, a1) @0x4580/0x45b8 */
 
 tx_isp_vin_resume_module0x128:
     v0 = 1;
@@ -12548,7 +12548,7 @@ tx_isp_vin_resume_module0x12c:
     a1 = (uintptr_t)&local_18;
     if (v0 == 0) { goto tx_isp_vin_resume_module0x160; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(s0);
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1);   /* openimp #1114: stock jalr v0 (sd, a1) @0x4580/0x45b8 */
 
     s1 = v0;
 
@@ -12619,7 +12619,7 @@ tx_isp_vin_suspend_module0xc4:
     a1 = (uintptr_t)&local_18;
     if (v0 == 0) { goto tx_isp_vin_suspend_module0x120; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(s0);
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1);   /* openimp #1114: stock jalr v0 (sd, sp+24) */
 
 tx_isp_vin_suspend_module0x120:
     s0 = *(uint32_t *)((char *)s0 + 288);
@@ -13027,7 +13027,7 @@ tx_isp_vin_reset0x44:
 
     if (v0 == 0) { goto tx_isp_vin_reset0x34; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(a0);
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(a0, a1);   /* openimp #1114: stock 0x4d7c core_ops->reset(sd, a1) */
 
     v1 = -515;
 
@@ -28113,97 +28113,60 @@ int32_t sensor_hw_reset_enable(void)
     return 0;
 }
 
+/*
+ * openimp #1114: the sensor allocator callbacks of the vendor AE (sensor_init table core+332..352).  Stock
+ * libt41-firmware 1.2.5 sensor_alloc_* 0x10428..0x10660: attr = *(g_ispcore + ch * 96 + 360), ch = *(u32 *)a1,
+ * the sensor_ctrl op (attr + 196 again / +200 again short / +204 dgain / +212 integration / +216 integration short)
+ * is called (value, shift, &code) and code lands as u16 in the request (+4 / +18 / +6 / +20 / +22).  The lift
+ * called t41_unresolved_jalr(value) instead.  An invalid attr returns 0 here (stock would fault).
+ */
+static uintptr_t t41_sensor_alloc_attr(uintptr_t req)
+{
+    uintptr_t core = *(uint32_t *)(void *)g_ispcore, attr;
+    uint32_t ch;
+
+    if (!t41_kernel_data_ptr((void *)req) || !t41_kernel_data_ptr((void *)core))
+        return 0;
+    ch = *(uint32_t *)req;
+    if (ch >= 2)
+        return 0;
+    attr = *(uint32_t *)(core + ch * 96 + 360);
+    return t41_kernel_data_ptr((void *)attr) ? attr : 0;
+}
+
+static int32_t t41_sensor_alloc_call(uint32_t value, uintptr_t req, unsigned int op, uint32_t shift,
+                                     unsigned int out)
+{
+    uintptr_t attr = t41_sensor_alloc_attr(req), fn;
+    uint32_t code = 0;
+    int32_t ret;
+
+    if (!attr)
+        return 0;
+    fn = *(uint32_t *)(attr + op);
+    if (!t41_kernel_data_ptr((void *)fn))
+        return 0;
+    ret = ((int32_t (*)(uint32_t, uint32_t, uint32_t *))fn)(value, shift, &code);
+    *(uint16_t *)(req + out) = (uint16_t)code;
+    return ret;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000124c8 origin=fragment_seed original=sensor_alloc_analog_gain */
 int32_t sensor_alloc_analog_gain(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    s0 = a1;
-    local_10 = 0;
-    /*
-     * TODO(t41-unresolved-calls): target proven, path not live.  Vendor
-     * 1.2.6-720-4494 / 1.2.0-720-4494 sensor_alloc_analog_gain:
-     *   attr = *(core + *(uint32_t *)a1 * 96 + 360), core = *g_ispcore;
-     *   ret = attr->sensor_ctrl.alloc_again (attr + 196)(a0, 16, &code);
-     *   *(uint16_t *)(a1 + 4) = code; return ret;
-     * (same ABI as t41_safe_sensor_limits: core + 308 + ch * 96 + 52.)
-     * Only the recovered vendor AE (tisp_ae_algo_handle via sensor_init's
-     * table) calls this; t41_safe_ae_controller=1 (default) does not.
-     * Restore together with that path, not in isolation.
-     */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(a0);
-
-    v1 = local_10;
-    *(uint16_t *)((char *)s0 + 4) = v1;
-    s0 = local_18;
-
-    return 0;
+    return t41_sensor_alloc_call(a0, a1, 196, 16, 4);   /* openimp #1114: stock 0x10428 */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012520 origin=fragment_seed original=sensor_alloc_analog_gain_short */
 int32_t sensor_alloc_analog_gain_short(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    s0 = a1;
-    local_10 = 0;
-    /*
-     * TODO(t41-unresolved-calls): target proven, path not live.  Vendor
-     * 1.2.6-720-4494 / 1.2.0-720-4494 sensor_alloc_analog_gain_short:
-     *   attr = *(core + *(uint32_t *)a1 * 96 + 360), core = *g_ispcore;
-     *   ret = attr->sensor_ctrl.alloc_again_short (attr + 200)(a0, 16, &code);
-     *   *(uint16_t *)(a1 + 18) = code; return ret;
-     * (same ABI as t41_safe_sensor_limits: core + 308 + ch * 96 + 52.)
-     * Only the recovered vendor AE (tisp_ae_algo_handle via sensor_init's
-     * table) calls this; t41_safe_ae_controller=1 (default) does not.
-     * Restore together with that path, not in isolation.
-     */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(a0);
-
-    v1 = local_10;
-    *(uint16_t *)((char *)s0 + 18) = v1;
-    s0 = local_18;
-
-    return 0;
+    return t41_sensor_alloc_call(a0, a1, 200, 16, 18);   /* openimp #1114: stock 0x10480 */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012578 origin=fragment_seed original=sensor_alloc_digital_gain */
 int32_t sensor_alloc_digital_gain(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    s0 = a1;
-    local_10 = 0;
-    /*
-     * TODO(t41-unresolved-calls): target proven, path not live.  Vendor
-     * 1.2.6-720-4494 / 1.2.0-720-4494 sensor_alloc_digital_gain:
-     *   attr = *(core + *(uint32_t *)a1 * 96 + 360), core = *g_ispcore;
-     *   ret = attr->sensor_ctrl.alloc_dgain (attr + 204)(a0, 16, &code);
-     *   *(uint16_t *)(a1 + 6) = code; return ret;
-     * (same ABI as t41_safe_sensor_limits: core + 308 + ch * 96 + 52.)
-     * Only the recovered vendor AE (tisp_ae_algo_handle via sensor_init's
-     * table) calls this; t41_safe_ae_controller=1 (default) does not.
-     * Restore together with that path, not in isolation.
-     */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(a0);
-
-    v1 = local_10;
-    *(uint16_t *)((char *)s0 + 6) = v1;
-    s0 = local_18;
-
-    return 0;
+    return t41_sensor_alloc_call(a0, a1, 204, 16, 6);   /* openimp #1114: stock 0x104d8 */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000125d0 origin=fragment_seed original=sensor_alloc_digital_gain_short */
@@ -28248,109 +28211,31 @@ int32_t sensor_alloc_digital_gain_short(int32_t arg1, int32_t *arg2)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012634 origin=fragment_seed original=sensor_alloc_integration_time */
 int64_t sensor_alloc_integration_time(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* openimp #1114: stock 0x10594: without an allocator (attr + 212) the value itself is stored and returned */
+    uintptr_t attr = t41_sensor_alloc_attr(a1);
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
-
-    s0 = a1;
-    a1 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    a2 = 96;
-    local_10 = 0;
-    a3 = (uintptr_t)v1 * a2;
-    v1 = (uintptr_t)a3 + a1;
-    v1 = *(uint32_t *)((char *)v1 + 360);
-    v1 = *(uint32_t *)((char *)v1 + 212);
-
-    a2 = (uintptr_t)&local_10;
-    if (v1 != 0) { goto sensor_alloc_integration_time0x54; }
-
-    v0 = a0;
-
-    *(uint16_t *)((char *)s0 + 20) = a0;
-
-sensor_alloc_integration_time0x44:
-    return (int64_t)v0;
-
-sensor_alloc_integration_time0x54:
-    /*
-     * TODO(t41-unresolved-calls): target proven, path not live.  Vendor
-     * 1.2.6-720-4494 / 1.2.0-720-4494 sensor_alloc_integration_time:
-     *   attr = *(core + *(uint32_t *)a1 * 96 + 360), core = *g_ispcore;
-     *   ret = attr->sensor_ctrl.alloc_integration_time (attr + 212)(a0, 16, &code);
-     *   *(uint16_t *)(a1 + 20) = code; return ret;
-     * (same ABI as t41_safe_sensor_limits: core + 308 + ch * 96 + 52.)
-     * Only the recovered vendor AE (tisp_ae_algo_handle via sensor_init's
-     * table) calls this; t41_safe_ae_controller=1 (default) does not.
-     * Restore together with that path, not in isolation.
-     */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(a0);
-
-    v1 = local_10;
-
-    *(uint16_t *)((char *)s0 + 20) = v1;
-    goto sensor_alloc_integration_time0x44;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (!attr)
+        return 0;
+    if (!*(uint32_t *)(attr + 212)) {
+        *(uint16_t *)(a1 + 20) = (uint16_t)a0;
+        return a0;
+    }
+    return t41_sensor_alloc_call(a0, a1, 212, 0, 20);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001269c origin=fragment_seed original=sensor_alloc_integration_time_short */
 int64_t sensor_alloc_integration_time_short(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* openimp #1114: stock 0x105fc: gated on the long allocator (attr + 212), calls attr + 216 */
+    uintptr_t attr = t41_sensor_alloc_attr(a1);
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
-
-    s0 = a1;
-    a1 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    a2 = 96;
-    local_10 = 0;
-    a3 = (uintptr_t)v1 * a2;
-    v1 = (uintptr_t)a3 + a1;
-    v1 = *(uint32_t *)((char *)v1 + 360);
-    a1 = *(uint32_t *)((char *)v1 + 212);
-
-    a2 = (uintptr_t)&local_10;
-    if (a1 != 0) { goto sensor_alloc_integration_time_short0x54; }
-
-    v0 = a0;
-
-    *(uint16_t *)((char *)s0 + 22) = a0;
-
-sensor_alloc_integration_time_short0x44:
-    return (int64_t)v0;
-
-sensor_alloc_integration_time_short0x54:
-    /*
-     * TODO(t41-unresolved-calls): target proven, path not live.  Vendor
-     * 1.2.6-720-4494 / 1.2.0-720-4494 sensor_alloc_integration_time_short:
-     *   attr = *(core + *(uint32_t *)a1 * 96 + 360), core = *g_ispcore;
-     *   ret = attr->sensor_ctrl.alloc_integration_time_short (attr + 216)(a0, 16, &code);
-     *   *(uint16_t *)(a1 + 22) = code; return ret;
-     * (same ABI as t41_safe_sensor_limits: core + 308 + ch * 96 + 52.)
-     * Only the recovered vendor AE (tisp_ae_algo_handle via sensor_init's
-     * table) calls this; t41_safe_ae_controller=1 (default) does not.
-     * Restore together with that path, not in isolation.
-     */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(a0);
-
-    v1 = local_10;
-
-    *(uint16_t *)((char *)s0 + 22) = v1;
-    goto sensor_alloc_integration_time_short0x44;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (!attr)
+        return 0;
+    if (!*(uint32_t *)(attr + 212)) {
+        *(uint16_t *)(a1 + 22) = (uint16_t)a0;
+        return a0;
+    }
+    return t41_sensor_alloc_call(a0, a1, 216, 0, 22);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012708 origin=fragment_seed original=sensor_set_integration_time */
@@ -45248,7 +45133,7 @@ tisp_suspend_all0x6c:
     v0 = -14;
     if (v1 == 0) { goto tisp_suspend_all0x84; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)t41_unresolved_jalr)(s2, &local_1c);
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v1)   /* openimp #1114: stock 0x1d3ec/0x1d49c jalr v1 */(s2, &local_1c);
 
 tisp_suspend_all0x84:
     s5 = s5 + 1;
@@ -45289,7 +45174,7 @@ tisp_suspend_all0x118:
     v0 = -14;
     if (v1 == 0) { goto tisp_suspend_all0x134; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)t41_unresolved_jalr)(s2, &local_18);
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v1)   /* openimp #1114: stock 0x1d3ec/0x1d49c jalr v1 */(s2, &local_18);
 
 tisp_suspend_all0x134:
     s1 = s1 + 12;
@@ -45391,7 +45276,7 @@ tisp_resume_all0x6c:
     v0 = -14;
     if (v1 == 0) { goto tisp_resume_all0x84; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)t41_unresolved_jalr)(s3, &local_1c);
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v1)   /* openimp #1114: stock 0x1d610/0x1d67c jalr v1 */(s3, &local_1c);
 
 tisp_resume_all0x84:
     s6 = (uintptr_t)s6 + 1;
@@ -45431,7 +45316,7 @@ tisp_resume_all0xd4:
     v0 = -14;
     if (v1 == 0) { goto tisp_resume_all0xf0; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)t41_unresolved_jalr)(s3, &local_18);
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v1)   /* openimp #1114: stock 0x1d610/0x1d67c jalr v1 */(s3, &local_18);
 
 tisp_resume_all0xf0:
     s0 = (uintptr_t)s0 + 12;
@@ -128085,7 +127970,7 @@ ispcore_sensor_ops_release_all_sensor0x60:
 
     if (v0 == 0) { goto ispcore_sensor_ops_release_all_sensor0x40; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(a0);
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(a0);   /* openimp #1114: stock 0x6c2cc sensor_ops->release_all_sensor(sd) */
 
     if (v0 == 0) { goto ispcore_sensor_ops_release_all_sensor0x44; }
 
@@ -128676,7 +128561,14 @@ ispcore_frame_channel1_debug_qbuf0x180:
     return (int32_t)v0;
 
 ispcore_frame_channel1_debug_qbuf0x198:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(a0);
+    {
+        /* openimp #1114: stock 0x6c9b0: a0 = *(core + 560); (*(a0 + 156))(a0, 0x4000004, &buf), buf = the queued
+         * buffer address *(s0 + 8) (sw a0,32(sp) @0x6c950) */
+        uint32_t buf = *(uint32_t *)((char *)s0 + 8);
+        uintptr_t fn = *(uint32_t *)((char *)a0 + 156);
+
+        v0 = fn ? (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))fn)(a0, 0x4000004, (uintptr_t)&buf) : 0;
+    }
 
     a1 = local_2c;
     goto ispcore_frame_channel1_debug_qbuf0x130;

@@ -1,7 +1,7 @@
 # check_ioctl_ptr_scale.py --call-args baseline for driver/t41/tx_isp_t41_recovered.c (openimp #1114).
 # Remaining findings after the 2026-12-01 lost-argument batch: dead lifted tails (compiled out after a readable
 # return), the vendor AE / WDR-fusion bodies that are off by default (t41_safe_ae_controller, t41_wdr_fusion_unsafe),
-# calls through t41_unresolved_jalr, and the typed-pointer (scaled) class.  Triage per site: tests/t41_callarg_triage.txt.
+# calls through t41_unresolved_jalr in dead code (the 15 live ops-pointer sites are resolved, #1114 batch 2), and the typed-pointer (scaled) class.  Triage per site: tests/t41_callarg_triage.txt.
 # Only NEW findings fail make check; a fixed site leaves a stale entry (regenerate with --write-baseline).
 argc ISPAWBInterpolation1 fix_point_mult2_32 1/3
 argc ISPAWBInterpolation1 fix_point_mult2_32 1/3
@@ -57,18 +57,11 @@ argc isp_frame_done_wait private_atomic_set 1/2
 argc isp_vic_cmd_set vic_mdma_enable 3/7
 argc ispcore_activate_module ispcore_clks_ops 1/2
 argc ispcore_activate_module t41_unresolved_jalr 1/3
-argc ispcore_frame_channel1_debug_qbuf t41_unresolved_jalr 1/3
 argc ispcore_s_wdr_en isp_mbus_to_bayer_isra_1 1/3
-argc ispcore_sensor_ops_release_all_sensor t41_unresolved_jalr 1/3
 argc ispcore_slake_module t41_unresolved_jalr 1/3
 argc ispint_adr_64 fix_point_div 1/6
 argc ispint_adr_64 fix_point_div 1/6
 argc ivdc_core_ops_ioctl t41_unresolved_jalr 1/3
-argc sensor_alloc_analog_gain t41_unresolved_jalr 1/3
-argc sensor_alloc_analog_gain_short t41_unresolved_jalr 1/3
-argc sensor_alloc_digital_gain t41_unresolved_jalr 1/3
-argc sensor_alloc_integration_time t41_unresolved_jalr 1/3
-argc sensor_alloc_integration_time_short t41_unresolved_jalr 1/3
 argc subsection_up fix_point_div_32 1/3
 argc subsection_up subsection_map 4/10
 argc subsection_up subsection_map 4/10
@@ -384,8 +377,6 @@ argc tisp_msca_set_mask system_reg_write 1/2
 argc tisp_reg_map_set system_reg_write 1/2
 argc tisp_reg_map_set system_reg_write 1/2
 argc tisp_reg_map_set tisp_bypass_update 1/2
-argc tisp_resume_all t41_unresolved_jalr 2/3
-argc tisp_resume_all t41_unresolved_jalr 2/3
 argc tisp_s_Gamma tisp_gamma_set_attr 1/3
 argc tisp_s_ae_exprinfo_attr api_ae_set_exprinfo_attr 1/2
 argc tisp_s_ae_scence_attr tisp_ae_api_set_scene_par 1/2
@@ -423,8 +414,6 @@ argc tisp_stream_on tisp_long_ev_update 3/4
 argc tisp_stream_on tisp_long_tgain_update 3/4
 argc tisp_stream_on tisp_short_ev_update 3/4
 argc tisp_stream_on tisp_short_tgain_update 3/4
-argc tisp_suspend_all t41_unresolved_jalr 2/3
-argc tisp_suspend_all t41_unresolved_jalr 2/3
 argc tisp_switch_bin tisp_core_switch_bin 1/2
 argc tisp_tmo_fpga tisp_tmo_interplate 1/5
 argc tisp_tmo_fpga tisp_tmo_interplate 1/5
@@ -559,10 +548,6 @@ argc tx_isp_unlocked_ioctl tisp_get_frame_drop 1/3
 argc tx_isp_unlocked_ioctl tisp_set_frame_drop 1/3
 argc tx_isp_video_s_stream t41_unresolved_jalr 1/3
 argc tx_isp_video_s_stream t41_unresolved_jalr 1/3
-argc tx_isp_vin_reset t41_unresolved_jalr 1/3
-argc tx_isp_vin_resume_module t41_unresolved_jalr 1/3
-argc tx_isp_vin_resume_module t41_unresolved_jalr 1/3
-argc tx_isp_vin_suspend_module t41_unresolved_jalr 1/3
 argc video_input_cmd_set private_simple_strtoull 1/3
 argc video_input_cmd_set private_simple_strtoull 1/3
 argc video_input_cmd_set t41_unresolved_jalr 1/3
