@@ -24361,7 +24361,7 @@ int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
             return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(owner->remote), (uintptr_t)(TX_ISP_FRAME_EVENT_SET_FORMAT), (uintptr_t)(arg3));
     case TX_ISP_FRAME_EVENT_STREAM_ON:
         {
-            t41_ivdc_owner_t on_priv;	/* lifted: the ADDRESS of sd->priv, not its value (see below) */
+            struct t41_ivdc_view *on_priv;
             if (arg1 == 0) {
                 sd = NULL;
                 on_priv = NULL;
@@ -24373,17 +24373,14 @@ int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
                     sd = pad->owner;
                     on_priv = NULL;
                     if (T41_IVDC_PTR_OK(sd))
-                        on_priv = (t41_ivdc_owner_t)&T41_IVDC_SD(sd)->priv;
+                        on_priv = T41_IVDC_SD(sd)->priv;
                 }
             }
             ivdc_enable_irq(sd);
-            /*
-             * Lift error kept bit-exact: OEM 0xf52c..0xf55c loads sd->priv and writes priv->regs[1] = 2 and
-             * priv->regs[2] = 0xc (IVDC registers 0x04/0x08); the lift writes two words of the subdev itself.
-             */
-            ((int32_t *)on_priv)[0x114 / 4] = 2;
+            /* OEM 0xf52c..0xf55c: IVDC registers 0x04 = 2, 0x08 = 0xc (openimp #1108: the lift wrote two subdev words) */
+            on_priv->regs[0x04 / 4] = 2;
             arg3 = NULL;
-            ((int32_t *)on_priv)[0x118 / 4] = 0xc;
+            on_priv->regs[0x08 / 4] = 0xc;
         }
         event = TX_ISP_FRAME_EVENT_STREAM_ON;
         goto send_to_sd;
