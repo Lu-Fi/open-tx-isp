@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-02: T41 isp_printf residue of the #1129 class: shared print tails, __func__ and per-object formats (openimp #1139)
+
+- T41 `tx_isp_t41_recovered.c`: every compiled `isp_printf` now passes the stock format, `__func__`, line and stack
+  arguments of tx-isp-t41.ko (md5 4bf4e6fb). Fixed: 28 level-only calls (shared print tails whose a1/a2/a3 the lift
+  set but did not pass, e.g. `tx_isp_vic_start` 0x1978/0x1c70/0x1edc, `check_csi_error` 0x82a8, `frame_chan_event`
+  0x10d60; a3 restored where the lift dropped the `li a3` delay slot), 96 calls with `&__pow2_lut` as `__func__`
+  (stock `.rodata+off`) and 75 calls whose global `LCnn` format was a different object's string (the per-object
+  stock `$LCnn` is resolved by relocation inside the stock function). In the 23 functions with print tails the
+  `a1 = &LCnn` / `a2 = .rodata+off` stores use the stock strings too. Strings live in `.rodata.t41_1139`; old
+  pointer arguments stay referenced through an empty asm so no other function moves (check-soc t41: 71 touched
+  functions DIFF, 1775 SAME, `frame_channel_open` only by a `__LINE__` constant). Two stock calls print a stack
+  slot the stock path never writes (`proc_ivdc_writel` sp16, `tisp_s_osd_block_attr` sp16) and two pass a clobbered
+  a3 (`tx_isp_vin_{resume,suspend}_module`): 0 is passed there. Guard `tests/check_t41_printf_1139.sh --mutate`
+  (no level-only, `__pow2_lut` or global-LC format in compiled code, stock spot checks). Host only so far.
+
 ## 2026-12-02: T41 /proc/jz/isp isp-m2, isp-ivdc, isp-fs like stock; unresolved-jalr prints (openimp #1103 #1131)
 
 - T41 `/proc/jz/isp`: isp-m2 opens `aisp_core_debug_show` (stock tx-isp-t41.ko 0x8300, 1024) and its write returns
