@@ -4,6 +4,7 @@ The `ingenic-txx` branch of [gtxaspec/qemu](https://github.com/gtxaspec/qemu) mo
 
 ## Setup
 
+- **Default QEMU since 2026-12-02: ingenic-0.7.37 plus the T40 ISP core-reset fix** (Lu-Fi/qemu branch `claude/t40-isp-core-reset`, #1134). Plain 0.7.37 has no reset for the T40 core interrupt registers (offset 0x24 bit 0), so a module reload could take an ISR panic in the model (not a driver bug: stock also requests the IRQ before ioremap); with the fix 36 of 36 reloads (`t40_rmmod_skip_slake` 0 and 1) ran without a panic and the interrupt rate is unchanged.
 - `qemu-bsp.sh` (gtxaspec/qemu) knows T40 and T41 since ingenic-0.6.18 (`-V t40n`, `-V t41nq`); T20 defaults to the `t20x` variant with 128 MiB.
 - Build only the MIPS target: `configure --target-list=mipsel-softmmu --disable-docs --enable-slirp`, then `ninja qemu-system-mipsel` (about 9 minutes with `nice`).
 - Boot a **copy** of the flash image (QEMU writes to the flash file). The flash starts through its SPL header, so no `-kernel` is needed: `-M ingenic-<soc> -m <RAM> -drive file=<copy>,format=raw,if=none,id=flash0`, the console is the second UART (`-serial null -serial <chardev>`), and the sensor is a device on the I2C bus the board uses: `-device image-sensor,model=<sensor>,bus=i2c<N>`.

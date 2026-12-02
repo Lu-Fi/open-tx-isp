@@ -29002,7 +29002,7 @@ static u32 t21_ae_target_for_exposure(u32 exposure)
 #include "../common/tx_isp_ae_speed.h"
 static int t21_ae_speed;
 module_param_named(ae_speed, t21_ae_speed, int, 0644);
-MODULE_PARM_DESC(ae_speed, "AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
 static unsigned int t21_ae_speed_custom[5];
 module_param_named(ae_speed_dn, t21_ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (jxf23 bin 0x78), 0 = bin");

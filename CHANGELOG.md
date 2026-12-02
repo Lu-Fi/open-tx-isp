@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-02: OIMP Plus codename, ae_speed description, QEMU default 0.7.37 (openimp #1134)
+
+- Codename **OIMP Plus** for the beyond-vendor 3A switches: `oimp_ae_plus` = module parameter `ae_speed`
+  (T31 default 1), `oimp_awb_plus` = the AWB set (in progress, not merged). Parameter names unchanged; the
+  `ae_speed` description of T21/T23/T31/T40/T41 starts with `oimp_ae_plus`. `docs/BEYOND_VENDOR.md` has an OIMP Plus section.
+- `docs/QEMU_TESTING.md`: default QEMU is ingenic-0.7.37 plus the T40 ISP core-reset fix (the T40 core interrupt
+  latched over rmmod produced an ISR panic in the model, not a driver bug; #1134).
+- T41 `frame_channel_open` print uses a fixed line number instead of `__LINE__` (#539, f736d3aad); T40
+  `t40_rmmod_skip_slake` defaults to 0 (75f212517).
+
 ## 2026-12-02: T41 WDR soft-out oracle on 300 stock cases (openimp #1109)
 
 - `tests/t41_wso_oracle_expected.h` regenerated with `tools/gen_t41_wso_oracle.py --cases 300` from stock

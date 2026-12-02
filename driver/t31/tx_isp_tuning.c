@@ -4360,7 +4360,7 @@ MODULE_PARM_DESC(ae_fifo_depth_override,
 #include "../common/tx_isp_ae_speed.h"
 static int ae_speed = 1;
 module_param_named(ae_speed, ae_speed, int, 0644);
-MODULE_PARM_DESC(ae_speed, "AE fall speed after a brightness rise: 0 = vendor bin, 1 = T40-equal (T31 default), 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin, 1 = T40-equal (T31 default), 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
 static unsigned int ae_speed_custom[5];
 module_param_named(ae_speed_dn, ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (bin 0x9a), 0 = bin");

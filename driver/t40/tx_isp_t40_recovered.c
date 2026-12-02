@@ -642,7 +642,7 @@ static int t40_ae_speed_mode T40AES;
 static unsigned int t40_ae_speed_custom[5] T40AES;
 static struct tx_isp_ae_speed_state t40_ae_speed_st T40AES;
 module_param_named(ae_speed, t40_ae_speed_mode, int, 0644);
-MODULE_PARM_DESC(ae_speed, "AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
 module_param_named(ae_speed_dn, t40_ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (bin 0x9a), 0 = bin");
 module_param_named(ae_speed_dnk, t40_ae_speed_custom[1], uint, 0644);
