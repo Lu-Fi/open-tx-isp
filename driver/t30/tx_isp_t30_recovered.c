@@ -6137,17 +6137,35 @@ struct tx_isp_t30_ncu_device {
 };
 
 /*
- * The LDC object embeds the subdevice at offset zero, followed by the cached
- * sensor attribute filled in by the sync callback.  dev_priv is runtime
- * callback context and is not an ownership pointer, so keep the one field
- * needed by teardown in a layout-checked owner view.
+ * The LDC object embeds the subdevice at offset zero and carries the OEM
+ * frame-buffer fifos, counters and the subdevice register base.  The pads keep
+ * the OEM ABI; only the fields used by the restart/teardown paths are named.
  */
 struct tx_isp_t30_ldc_device {
 	struct tx_isp_t30_subdev sd;
 	struct tx_isp_t30_video_in vin;
-	u8 before_inbufs[0x1b8 - sizeof(struct tx_isp_t30_subdev) -
-			  sizeof(struct tx_isp_t30_video_in)];
+	u8 before_uv_offset[0x170 - sizeof(struct tx_isp_t30_subdev) -
+			     sizeof(struct tx_isp_t30_video_in)];
+	u32 uv_offset;
+	u8 before_state[0x178 - 0x174];
+	int state;
+	struct completion stop_comp;
+	int frame_state;
+	void *pdata;
+	u8 before_inbufs[0x1b8 - 0x190];
 	struct tx_isp_t30_frame_buffer *inbufs;
+	u32 buf_addr;
+	int num_inbufs;
+	struct list_head infifo;
+	struct tx_isp_t30_frame_buffer *cur_inbuf;
+	struct list_head outfifo;
+	struct tx_isp_t30_frame_buffer *cur_outbuf;
+	spinlock_t slock;
+	struct mutex mlock;
+	u32 start_cnt_lo;
+	u32 start_cnt_hi;
+	u64 done_cnt;
+	u32 reset_cnt;
 };
 
 enum tx_isp_t30_ncu_register {
@@ -6513,7 +6531,9 @@ int32_t ispcore_core_ops_ioctl(void *file, uint32_t cmd, void *arg);
 int32_t isp_fw_process(void);
 static void tx_isp_t30_stop_fw_thread(struct task_struct **threadp);
 static void tx_isp_t30_cancel_ae_work(void);
-int32_t ispcore_frame_channel_set_scaler(void *arg1, void *arg2, int32_t arg3);
+int32_t ispcore_frame_channel_set_scaler(struct tx_isp_t30_core_output_channel *chan,
+					  struct tx_isp_t30_frame_image_format *fmt,
+					  int32_t cmd_base);
 int dump_isp_info_open(struct inode *inode, struct file *file);
 int32_t isp_info_show(struct seq_file *m);
 int32_t ispcore_sync_sensor_attr(void *subdev, void *video_in);
@@ -6717,8 +6737,8 @@ int32_t ldc_sync_sensor_attr(struct tx_isp_t30_subdev *sd, void *attr,
 			     int32_t log_arg);
 int ldc_slake_module(void *arg1);
 int32_t ldc_activate_module(void *arg1);
-int32_t * ldc_restart_module(void *arg1);
-int32_t ldc_core_interrupt_service_routine(uintptr_t a0);
+int32_t *ldc_restart_module(struct tx_isp_t30_ldc_device *ldc);
+int32_t ldc_core_interrupt_service_routine(struct tx_isp_t30_subdev *sd);
 int32_t ldc_pad_event_handle(int32_t *arg1, int32_t arg2, int32_t *arg3);
 int32_t mscaler_core_ops_ioctl(void *subdev, unsigned int event, void *data);
 int32_t mscaler_link_setup(void);
@@ -6738,7 +6758,7 @@ static inline void tx_isp_t30_check_mscaler_layout(void);
 int32_t mscaler_frame_channel_streamoff_isra_0(uintptr_t a0) __asm__("mscaler_frame_channel_streamoff.isra.0");
 #endif
 int32_t mscaler_frame_channel_streamoff_isra_0(uintptr_t a0);
-int mscaler_core_ops_init(void *arg1, int arg2);
+int mscaler_core_ops_init(struct tx_isp_t30_subdev *sd, int on);
 int32_t mscaler_pad_event_handle(void *arg1, int32_t arg2, void **arg3);
 int mscaler_slake_module(void *arg1);
 int mscaler_activate_module(void *arg1);
@@ -6882,7 +6902,7 @@ uint32_t apical_loop_buffer_read_u8(void *arg1, int32_t arg2);
 int32_t apical_loop_buffer_write_u8(int32_t *buf, int32_t offset, uint8_t val);
 int32_t apical_sbus_isp_init(void *arg1);
 int32_t apical_sbus_i2c_init(void *arg1);
-int32_t spi_io_write_sample(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
+int32_t spi_io_write_sample(struct t20_sbus *bus, uint32_t addr, uint32_t sample, uint32_t sample_size);
 int32_t spi_io_read_sample(uint32_t *arg1, uint32_t arg2, char arg3);
 int32_t apical_sbus_spi_init(void *arg1);
 int32_t APICAL_READ_32(int32_t arg1);
@@ -9940,82 +9960,84 @@ int32_t isp_core_tunning_open(uint32_t a0, uintptr_t a1)
 	return 0;
 }
 
+/*
+ * OEM 24-byte isp-table request: id selects the table type, a/b/c are the
+ * element dimensions and user_buf points at the userspace table data.
+ */
+struct tx_isp_t30_table_request {
+	int32_t id;
+	int32_t a;
+	int32_t b;
+	int32_t c;
+	int32_t res;
+	uint32_t user_buf;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003820 origin=model_output original=apical_isp_table_s_attr.isra.0 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int apical_isp_table_s_attr_isra_0(void *arg1, void *arg2) __asm__("apical_isp_table_s_attr.isra.0");
 #endif
 int apical_isp_table_s_attr(void *arg1, void *arg2)
 {
-    void *ptr;
-    void *buf;
-    int status;
-    int ret;
-    int size;
-    char type;
-    int var_34;
-    int var_30;
-    int var_2c;
-    int var_24;
-    int var_20;
-    uint32_t var_38[6];
-    int retval;
+	struct tx_isp_t30_subdev *sd = arg1;
+	struct tx_isp_t30_core_tuning_view *core = sd->dev_priv;
+	struct tx_isp_t30_table_request req;
+	void *buf;
+	int32_t status = 0;
+	int32_t ret;
+	int32_t size;
+	int32_t user_buf;
+	char type;
+	int32_t retval;
 
-    ptr = *(void **)((char *)arg1 + 0xd4);
-    var_20 = 0;
+	if (core->param == NULL)
+		goto err_alloc;
 
-    if (*(int *)((char *)ptr + 0x19c) == 0)
-        goto err_alloc;
+	/*
+	 * copy_from_user() does the OEM access_ok check; on a fault the OEM
+	 * continued with an uncopied stack buffer, here it is zero.
+	 */
+	memset(&req, 0, sizeof(req));
+	if (copy_from_user(&req, (const void __user *)(uintptr_t)arg2,
+			   sizeof(req)))
+		memset(&req, 0, sizeof(req));
 
-    /*
-     * OEM SDK ko 0x3820: the 24-byte request {u32 id; u32 a, b, c; u32 res;
-     * u32 user_buf} is copied to sp+24, size = a * b * c (sp+28/32/36), buffer
-     * pointer sp+44.  The lift read the fields at var_38 + 0x1c..0x2c (past
-     * the 24-byte copy, stack garbage) and tested the user range against
-     * entry_gp[24] (outside the 16-word stand-in for gp/thread_info, so not
-     * the addr_limit).  copy_from_user() does the OEM access_ok check; on a
-     * fault the OEM continued with an uncopied stack buffer, here it is zero.
-     */
-    memset(var_38, 0, sizeof(var_38));
-    if (copy_from_user(var_38, (const void __user *)(uintptr_t)(arg2), 0x18))
-        memset(var_38, 0, sizeof(var_38));
+	size = req.a * req.b * req.c;
+	user_buf = (int32_t)req.user_buf;
+	type = (char)req.id;
 
-    var_34 = (int)var_38[1];
-    var_30 = (int)var_38[2];
-    var_2c = (int)var_38[3];
-    size = var_34 * var_30 * var_2c;
-    var_24 = (int)var_38[5];
-    type = (char)var_38[0];
+	if (user_buf == 0) {
+		printk("%s,%d, param err\n", "apical_isp_table_s_attr", 0xbaa);
+		retval = 0;
+		goto out;
+	}
 
-    if (var_24 == 0) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("%s,%d, param err\n"), (uintptr_t)("apical_isp_table_s_attr"), (uintptr_t)(0xbaa));
-        retval = 0;
-        goto out;
-    }
+	buf = __kmalloc(size, 0x80d0);
+	if (buf == NULL) {
+		printk("Failed to allocate isp table mem\n");
+		goto err_alloc;
+	}
 
-    buf = __kmalloc(size, 0x80d0);
-    if (buf == 0) {
-        printk("Failed to allocate isp table mem\n");
-        goto err_alloc;
-    }
+	/* OEM: access_ok + __copy_user; buf is __GFP_ZERO (0x80d0) if it faults */
+	if (copy_from_user(buf, (const void __user *)(uintptr_t)user_buf,
+			   size))
+		memset(buf, 0, size);
 
-    /* OEM: access_ok + __copy_user; buf is __GFP_ZERO (0x80d0) if it faults */
-    if (copy_from_user(buf, (const void __user *)(uintptr_t)var_24, size))
-        memset(buf, 0, size);
+	ret = apical_api_calibration(type & 0xff, 0, (uintptr_t)buf, size,
+				     &status);
 
-    ret = apical_api_calibration(type & 0xff, 0, (uintptr_t)buf, size, &var_20);
-    status = var_20;
+	if (status != 0)
+		printk("%s,%d, status = %d, ret = %d\n",
+		       "apical_isp_table_s_attr", 0xba7, ret, status);
 
-    if (status != 0)
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((uintptr_t)("%s,%d, status = %d, ret = %d\n"), (uintptr_t)("apical_isp_table_s_attr"), (uintptr_t)(0xba7), (uintptr_t)(ret), (uintptr_t)(status));
-
-    kfree(buf);
-    retval = 0;
-    goto out;
+	kfree(buf);
+	retval = 0;
+	goto out;
 
 err_alloc:
-    retval = -1;
+	retval = -1;
 out:
-    return retval;
+	return retval;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000039f0 origin=model_output original=apical_isp_awb_weight_g_attr.isra.0 */
@@ -12325,66 +12347,101 @@ static void tx_isp_t30_stop_fw_thread(struct task_struct **threadp)
 	tx_isp_t30_cancel_ae_work();
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000a550 origin=model_output original=ispcore_frame_channel_set_scaler */
-int32_t ispcore_frame_channel_set_scaler(void *arg1, void *arg2, int32_t arg3)
-{
-	int32_t channel = *(int32_t *)((char *)arg1 + 0x4c);
-	int32_t ret = 0;
-	int32_t scaler_val;
-	int32_t cmd_val;
-	int32_t *ret_ptr;
-	int32_t cmd_val2;
+/* Image-resize/crop command ids shared by the scaler and crop paths. */
+enum tx_isp_t30_image_command {
+	TX_ISP_T30_IMAGE_RESIZE_ENABLE_ID = 0x49,
+	TX_ISP_T30_IMAGE_RESIZE_WIDTH_ID = 0x4a,
+	TX_ISP_T30_IMAGE_RESIZE_HEIGHT_ID = 0x4b,
+	TX_ISP_T30_IMAGE_CROP_XOFFSET_ID = 0x4c,
+	TX_ISP_T30_IMAGE_CROP_YOFFSET_ID = 0x4d,
+};
 
-	if (channel == 1) {
-		scaler_val = 1;
-		if (arg2 != 0)
-			scaler_val = *(uint8_t *)((char *)arg2 + 0x38) ^ 1;
-		cmd_val = APICAL_READ_32(0x40);
-		APICAL_WRITE_32(0x40, (scaler_val << 0x19) | (cmd_val & 0xfdffffff));
-		cmd_val = APICAL_READ_32(0x668);
-		APICAL_WRITE_32(0x668, cmd_val | 1);
-		arg3 = 0x15;
-	} else if (channel == 2) {
-		scaler_val = 1;
-		if (arg2 != 0)
-			scaler_val = *(uint8_t *)((char *)arg2 + 0x38) ^ 1;
-		cmd_val = APICAL_READ_32(0x44);
-		APICAL_WRITE_32(0x44, (scaler_val << 2) | (cmd_val & 0xfffffffb));
-		cmd_val = APICAL_READ_32(0x768);
-		APICAL_WRITE_32(0x768, cmd_val | 1);
-		arg3 = 0x17;
+/* Vendor scaler command bases (SCALER / SCALER2) and enable/disable ids. */
+enum tx_isp_t30_scaler_command {
+	TX_ISP_T30_SCALER_DS1 = 0x15,
+	TX_ISP_T30_SCALER_DS2 = 0x17,
+	TX_ISP_T30_SCALER_DISABLE = 0x0d,
+	TX_ISP_T30_SCALER_ENABLE = 0x0c,
+};
+
+#define TX_ISP_T30_DS1_SCALER_IMGRST 0x668
+#define TX_ISP_T30_DS2_SCALER_IMGRST 0x768
+#define TX_ISP_T30_SCALER_IMGRST_BIT 0
+
+/* Per-output-channel scaler bypass bits in the two top-control words. */
+#define TX_ISP_T30_TOP_CTL_DS1_SCALER_SHIFT 25
+#define TX_ISP_T30_TOP_CTL_DS2_SCALER_SHIFT 2
+
+/* WHOLE_DRIVER_CANDIDATE fn_000000000000a550 origin=model_output original=ispcore_frame_channel_set_scaler */
+int32_t ispcore_frame_channel_set_scaler(struct tx_isp_t30_core_output_channel *chan,
+					  struct tx_isp_t30_frame_image_format *fmt,
+					  int32_t cmd_base)
+{
+	int32_t ret = 0;
+	int32_t bypass;
+	int32_t reg_val;
+	int32_t cmd_val;
+	int32_t value;
+
+	if (chan->index == 1) {
+		bypass = 1;
+		if (fmt)
+			bypass = fmt->scaler_enable ^ 1;
+		reg_val = APICAL_READ_32(TX_ISP_T30_TOP_CTL_LOW);
+		APICAL_WRITE_32(TX_ISP_T30_TOP_CTL_LOW,
+				(bypass << TX_ISP_T30_TOP_CTL_DS1_SCALER_SHIFT) |
+				(reg_val & ~BIT(TX_ISP_T30_TOP_CTL_DS1_SCALER_SHIFT)));
+		reg_val = APICAL_READ_32(TX_ISP_T30_DS1_SCALER_IMGRST);
+		APICAL_WRITE_32(TX_ISP_T30_DS1_SCALER_IMGRST,
+				reg_val | BIT(TX_ISP_T30_SCALER_IMGRST_BIT));
+		cmd_base = TX_ISP_T30_SCALER_DS1;
+	} else if (chan->index == 2) {
+		bypass = 1;
+		if (fmt)
+			bypass = fmt->scaler_enable ^ 1;
+		reg_val = APICAL_READ_32(TX_ISP_T30_TOP_CTL_HIGH);
+		APICAL_WRITE_32(TX_ISP_T30_TOP_CTL_HIGH,
+				(bypass << TX_ISP_T30_TOP_CTL_DS2_SCALER_SHIFT) |
+				(reg_val & ~BIT(TX_ISP_T30_TOP_CTL_DS2_SCALER_SHIFT)));
+		reg_val = APICAL_READ_32(TX_ISP_T30_DS2_SCALER_IMGRST);
+		APICAL_WRITE_32(TX_ISP_T30_DS2_SCALER_IMGRST,
+				reg_val | BIT(TX_ISP_T30_SCALER_IMGRST_BIT));
+		cmd_base = TX_ISP_T30_SCALER_DS2;
 	} else {
-		ret = -22;
+		ret = -EINVAL;
 	}
 
-	cmd_val = arg3 << 0x10;
+	cmd_val = cmd_base << 16;
 	if (ret < 0)
 		goto out;
 
-	cmd_val2 = cmd_val + 0xd;
-	ret_ptr = &ret;
-
-	if (arg2 == 0 || *(uint8_t *)((char *)arg2 + 0x38) == 0) {
-		ret_ptr = &ret;
-	} else {
-		apical_command(2, 0x49, cmd_val2, 0, &ret);
-		apical_command(2, 0x4a, cmd_val + *(int32_t *)((char *)arg2 + 0x3c), 0, &ret);
-		apical_command(2, 0x4b, cmd_val + *(int32_t *)((char *)arg2 + 0x40), 0, &ret);
-		channel = *(int32_t *)((char *)arg1 + 0x4c);
-		if (channel == 1) {
-			cmd_val = APICAL_READ_32(0x668);
-			APICAL_WRITE_32(0x668, cmd_val & 0xfffffffe);
-		} else if (channel == 2) {
-			cmd_val = APICAL_READ_32(0x768);
-			APICAL_WRITE_32(0x768, cmd_val & 0xfffffffe);
+	value = cmd_val + TX_ISP_T30_SCALER_DISABLE;
+	if (fmt && fmt->scaler_enable) {
+		apical_command(2, TX_ISP_T30_IMAGE_RESIZE_ENABLE_ID, value, 0, &ret);
+		apical_command(2, TX_ISP_T30_IMAGE_RESIZE_WIDTH_ID,
+			       cmd_val + fmt->scaler_out_width, 0, &ret);
+		apical_command(2, TX_ISP_T30_IMAGE_RESIZE_HEIGHT_ID,
+			       cmd_val + fmt->scaler_out_height, 0, &ret);
+		/*
+		 * The vendor binary reuses the image-reset readback as the
+		 * enable value; on the unreachable default arm the shifted
+		 * command base is kept instead.  Both stay bit-exact.
+		 */
+		if (chan->index == 1) {
+			cmd_val = APICAL_READ_32(TX_ISP_T30_DS1_SCALER_IMGRST);
+			APICAL_WRITE_32(TX_ISP_T30_DS1_SCALER_IMGRST,
+					cmd_val & ~BIT(TX_ISP_T30_SCALER_IMGRST_BIT));
+		} else if (chan->index == 2) {
+			cmd_val = APICAL_READ_32(TX_ISP_T30_DS2_SCALER_IMGRST);
+			APICAL_WRITE_32(TX_ISP_T30_DS2_SCALER_IMGRST,
+					cmd_val & ~BIT(TX_ISP_T30_SCALER_IMGRST_BIT));
 		} else {
-			ret = -22;
+			ret = -EINVAL;
 		}
-		ret_ptr = &ret;
-		cmd_val2 = cmd_val + 0xc;
+		value = cmd_val + TX_ISP_T30_SCALER_ENABLE;
 	}
 
-	apical_command(2, 0x49, cmd_val2, 0, ret_ptr);
+	apical_command(2, TX_ISP_T30_IMAGE_RESIZE_ENABLE_ID, value, 0, &ret);
 out:
 	return ret;
 }
@@ -13299,18 +13356,13 @@ int64_t ispcore_video_s_stream(uintptr_t a0, uint32_t a1)
 	return 0;
 }
 
-/* Vendor crop command bases (CROP_FR/CROP_DS/CROP_DS2) and API ids. */
+/* Vendor crop command bases (CROP_FR/CROP_DS/CROP_DS2); ids are shared. */
 enum tx_isp_t30_crop_command {
 	TX_ISP_T30_CROP_FR = 0x13,
 	TX_ISP_T30_CROP_DS = 0x14,
 	TX_ISP_T30_CROP_DS2 = 0x16,
 	TX_ISP_T30_CROP_DISABLE = 0x0d,
 	TX_ISP_T30_CROP_ENABLE = 0x0c,
-	TX_ISP_T30_IMAGE_RESIZE_ENABLE_ID = 0x49,
-	TX_ISP_T30_IMAGE_RESIZE_WIDTH_ID = 0x4a,
-	TX_ISP_T30_IMAGE_RESIZE_HEIGHT_ID = 0x4b,
-	TX_ISP_T30_IMAGE_CROP_XOFFSET_ID = 0x4c,
-	TX_ISP_T30_IMAGE_CROP_YOFFSET_ID = 0x4d,
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c070 origin=model_output original=ispcore_frame_channel_set_crop.isra.0 */
@@ -17541,11 +17593,11 @@ int tx_isp_ncu_show(struct seq_file *m)
 	result = (void *)(uintptr_t)((uintptr_t)result + (((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("current inbuf addr: 0x%08x\n"), (uintptr_t)(inbuf))));
 	result = (void *)(uintptr_t)((uintptr_t)result + (((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("ms_flag = %d\n"), (uintptr_t)(*(int *)((char *)(uintptr_t)ncu + 0x1a0)))));
 
+	/* OEM 0x125c0..0x125e4: two u64 counts, start (440/444) and done (448/452) (#377) */
 	cnt0 = *(uint32_t *)((char *)ncu + 0x1b8);
 	cnt1 = *(uint32_t *)((char *)ncu + 0x1bc);
 	cnt2 = *(uint32_t *)((char *)ncu + 0x1c0);
 	cnt3 = *(uint32_t *)((char *)ncu + 0x1c4);
-	/* OEM 0x125c0..0x125e4: two u64 counts, start (440/444) and done (448/452) (#377) */
 	result = (uintptr_t)result + seq_printf(m, "start cnt = %lld, done_cnt = %lld\n",
 			     (long long)(((u64)cnt1 << 32) | cnt0),
 			     (long long)(((u64)cnt3 << 32) | cnt2));
@@ -18434,15 +18486,26 @@ int tx_isp_ldc_open(struct inode *inode, struct file *file)
     return private_single_open_size(file, (int (*)(struct seq_file *, void *))tx_isp_ldc_show, PDE_DATA(inode), 2048);
 }
 
+/* Tail of struct tx_isp_t30_ldc_device: the two 64-bit counters plus reset. */
+struct tx_isp_t30_ldc_counters {
+	u32 start_lo;
+	u32 start_hi;
+	u32 done_lo;
+	u32 done_hi;
+	u32 reset;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013a38 origin=model_output original=tx_isp_ldc_show */
 int tx_isp_ldc_show(struct seq_file *m)
 {
-	void *dev = *(void **)((char *)m + 0x3c);
-	void *ldc;
+	struct tx_isp_t30_subdev *sd = m->private;
+	struct tx_isp_t30_ldc_device *ldc;
+	struct tx_isp_t30_ldc_counters *counters;
+	struct tx_isp_t30_frame_buffer *buf;
+	struct tx_isp_t30_frame_buffer *inbuf;
+	struct tx_isp_t30_frame_buffer *outbuf;
 	int *result = 0;
 	unsigned long flags;
-	void *inbuf;
-	void *outbuf;
 	uint32_t inbuf_addr;
 	uint32_t outbuf_addr;
 	uint32_t start_cnt_lo;
@@ -18450,25 +18513,21 @@ int tx_isp_ldc_show(struct seq_file *m)
 	uint32_t done_cnt_lo;
 	uint32_t done_cnt_hi;
 	uint32_t reset_cnt;
-	void *list_head;
-	void *list_end;
-	void *cur;
-	void *out_list_head;
-	void *out_list_end;
-	void *out_cur;
 
-	if (dev == NULL || (unsigned long)dev >= 0xfffff001UL) {
+	if (sd == NULL || (unsigned long)sd >= 0xfffff001UL) {
 		isp_printf(2, "The parameter is invalid!\n", 0);
 		return 0;
 	}
 
-	ldc = *(void **)((char *)dev + 0xd4);
+	ldc = sd->dev_priv;
 	if (ldc == NULL || (unsigned long)ldc >= 0xfffff001UL) {
 		isp_printf(2, "The parameter is invalid!\n", 0);
 		return 0;
 	}
 
-	if (*(uint32_t *)((char *)ldc + 0x178) != 4) {
+	counters = (struct tx_isp_t30_ldc_counters *)&ldc->start_cnt_lo;
+
+	if (ldc->state != TX_ISP_T30_MODULE_RUNNING) {
 		result = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))seq_printf)((int32_t *)(m), (uintptr_t)("############## %s is %s ###############\n"), (uintptr_t)("ldc"), (uintptr_t)("disabled"));
 		result = (void *)(uintptr_t)((uintptr_t)result + (((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("The version is %s\n"), (uintptr_t)("20190610a"))));
 		return result;
@@ -18484,42 +18543,38 @@ int tx_isp_ldc_show(struct seq_file *m)
 	/* #365: OEM spin_lock_irqsave (gp->preempt_count++); was a store through current + 0x14 */
 	T30_GP_PREEMPT() += 1;	/* OEM 0x13b64 lw/addiu/sw 20(gp): preempt_count (#365, review M2) */
 
-	list_head = *(void **)((char *)ldc + 0x1c4);
-	list_end = (char *)ldc + 0x1c4;
-	for (cur = list_head; cur != list_end; cur = *(void **)cur) {
-		result = (void *)(uintptr_t)((uintptr_t)result + (((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("infifo addr: 0x%08x\n"), (uintptr_t)(*(uint32_t *)((char *)(uintptr_t)cur + 8)))));
+	list_for_each_entry(buf, &ldc->infifo, entry) {
+		result = (void *)(uintptr_t)((uintptr_t)result + (((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("infifo addr: 0x%08x\n"), (uintptr_t)(buf->addr))));
 	}
 
-	out_list_head = *(void **)((char *)ldc + 0x1d0);
-	out_list_end = (char *)ldc + 0x1d0;
-	for (out_cur = out_list_head; out_cur != out_list_end; out_cur = *(void **)out_cur) {
-		result = (void *)(uintptr_t)((uintptr_t)result + (((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("outfifo addr: 0x%08x\n"), (uintptr_t)(*(uint32_t *)((char *)(uintptr_t)out_cur + 8)))));
+	list_for_each_entry(buf, &ldc->outfifo, entry) {
+		result = (void *)(uintptr_t)((uintptr_t)result + (((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("outfifo addr: 0x%08x\n"), (uintptr_t)(buf->addr))));
 	}
 
-	inbuf = *(void **)((char *)ldc + 0x1cc);
+	inbuf = ldc->cur_inbuf;
 	inbuf_addr = 0;
 	if (inbuf != NULL)
-		inbuf_addr = *(uint32_t *)((char *)inbuf + 8);
+		inbuf_addr = inbuf->addr;
 	result = (void *)(uintptr_t)((uintptr_t)result + (((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("current (uintptr_t)inbuf addr: 0x%08x\n"), (uintptr_t)(inbuf_addr))));
 
-	outbuf = *(void **)((char *)ldc + 0x1d8);
+	outbuf = ldc->cur_outbuf;
 	outbuf_addr = 0;
 	if (outbuf != NULL)
-		outbuf_addr = *(uint32_t *)((char *)outbuf + 8);
+		outbuf_addr = outbuf->addr;
 	result = (void *)(uintptr_t)((uintptr_t)result + (((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("current (uintptr_t)outbuf addr: 0x%08x\n"), (uintptr_t)(outbuf_addr))));
 
-	start_cnt_lo = *(uint32_t *)((char *)ldc + 0x1e8);
-	start_cnt_hi = *(uint32_t *)((char *)ldc + 0x1ec);
-	done_cnt_lo = *(uint32_t *)((char *)ldc + 0x1f0);
-	done_cnt_hi = *(uint32_t *)((char *)ldc + 0x1f4);
+	start_cnt_lo = counters->start_lo;
+	start_cnt_hi = counters->start_hi;
+	done_cnt_lo = counters->done_lo;
+	done_cnt_hi = counters->done_hi;
 	result = (uintptr_t)result + seq_printf(m, "start cnt = %lld done cnt = %lld\n",
 			   ((uint64_t)start_cnt_hi << 32) | start_cnt_lo,
 			   ((uint64_t)done_cnt_hi << 32) | done_cnt_lo);
 
-	reset_cnt = *(uint32_t *)((char *)ldc + 0x1f8);
+	reset_cnt = counters->reset;
 	result = (void *)(uintptr_t)((uintptr_t)result + (((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(m), (uintptr_t)("reset cnt = %d\n"), (uintptr_t)(reset_cnt))));
 
-	private_spin_unlock_irqrestore((spinlock_t *)((char *)ldc + 0x1dc), flags);
+	private_spin_unlock_irqrestore(&ldc->slock, flags);
 
 	return result;
 }
@@ -18527,72 +18582,94 @@ int tx_isp_ldc_show(struct seq_file *m)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013c8c origin=model_output original=ldc_frame_channel_streamoff */
 int ldc_frame_channel_streamoff(void *arg1)
 {
-	if (*(uint8_t *)((char *)arg1 + 5) != 2)
+	struct tx_isp_t30_subdev_pad *pad = arg1;
+	struct tx_isp_t30_ldc_device *ldc;
+	struct tx_isp_t30_subdev_pad *inpad;
+	struct tx_isp_t30_irq_device *irqdev;
+	unsigned long flags;
+	uint8_t in_state;
+	int32_t timeout;
+	int32_t result;
+
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, state) != 0x178);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, inbufs) != 0x1b8);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, infifo) != 0x1c4);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, outfifo) != 0x1d0);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, mlock) != 0x1dc);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, start_cnt_lo) != 0x1e8);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, inpads) != 0xd0);
+
+	if (pad->type != TX_ISP_ABI_PADTYPE_OUTPUT)
 		return 0;
 
-	void *s0 = *(void **)((char *)arg1 + 0x20);
-	void *s4 = *(void **)((char *)s0 + 0xd0);
+	ldc = pad->priv;
+	inpad = ldc->sd.inpads;
+	irqdev = &ldc->sd.irqdev;
 
-	private_mutex_lock((struct mutex *)((char *)s0 + 0x1dc));
+	private_mutex_lock(&ldc->mlock);
 
-	uint8_t s4_state = *(uint8_t *)((char *)s4 + 7);
-
-	if (s4_state == 4 && *(uint8_t *)((char *)arg1 + 7) == s4_state) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(s4), (uintptr_t)(TX_ISP_T30_FRAME_EVENT_FREE_BUFFER), (uintptr_t)(0));
-		unsigned long flags = arch_local_irq_save();
+	in_state = inpad->state;
+	if (in_state == TX_ISP_ABI_PADSTATE_STREAM &&
+	    pad->state == in_state) {
+		tx_isp_send_event_to_remote(inpad,
+					    TX_ISP_T30_FRAME_EVENT_FREE_BUFFER,
+					    NULL);
+		flags = arch_local_irq_save();
 		T30_GP_PREEMPT() += 1;	/* OEM 0x13d70 lw/addiu/sw 20(gp): preempt_count (#365, review M2) */
-		*(uint32_t *)((char *)s0 + 0x178) = 3;
-		tx_isp_reg_set(s0, 0, 2, 2, 1);
-		private_spin_unlock_irqrestore((spinlock_t *)((char *)s0 + 0x1dc), flags);
+		ldc->state = TX_ISP_T30_MODULE_INIT;
+		tx_isp_reg_set(&ldc->sd, 0, 2, 2, 1);
+		private_spin_unlock_irqrestore(&ldc->slock, flags);
 
-		int32_t timeout = 0xc9;
+		timeout = 201;	/* OEM spin-wait count (2 ms each) */
 		while (1) {
 			timeout -= 1;
-			if ((readl(*(void __iomem **)((uintptr_t)s0 + 0xb8)) & 4) == 0)
+			if ((readl(ldc->sd.base) & 4) == 0)
 				break;
 			if (timeout == 0)
 				break;
 			msleep(2);
 		}
 
-		int32_t result = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(s4), (uintptr_t)(TX_ISP_FRAME_EVENT_STREAM_OFF), (uintptr_t)(0));
-
+		result = tx_isp_send_event_to_remote(inpad,
+						     TX_ISP_FRAME_EVENT_STREAM_OFF,
+						     NULL);
 		if (result != 0 && result != 0xfffffdfd) {
-			private_mutex_unlock((struct mutex *)((char *)s0 + 0x1dc));
+			private_mutex_unlock(&ldc->mlock);
 			return result;
 		}
 
-		if (*(uint32_t *)((char *)s0 + 0x1c0) != 0) {
-			isp_free_buffer(*(int32_t *)((char *)s0 + 0x1bc));
+		if (ldc->num_inbufs != 0) {
 			int32_t n;
-			/* #365: OEM 0x13ee4 resets entry n of the array at 0x1b8 (was a NULL store) */
-			for (n = 0; n < *(int32_t *)((char *)s0 + 0x1c0); n++) {
-				uint32_t *entry = (uint32_t *)(*(uintptr_t *)((char *)s0 + 0x1b8) + ((uintptr_t)n << 4));
+
+			isp_free_buffer(ldc->buf_addr);
+			/* #365: OEM 0x13ee4 resets entry n of the input buffer array */
+			for (n = 0; n < ldc->num_inbufs; n++) {
+				uint32_t *entry = (uint32_t *)
+					(*(uintptr_t *)&ldc->inbufs +
+					 ((uintptr_t)n << 4));
+
 				entry[0] = (uint32_t)(uintptr_t)entry;
 				entry[1] = (uint32_t)(uintptr_t)entry;
 				entry[2] = 0;
 			}
-			*(uint32_t *)((char *)s0 + 0x1bc) = 0;
+			ldc->buf_addr = 0;
 		}
 
-		*(uint32_t *)((char *)s0 + 0x1d0) = (uint32_t)((char *)s0 + 0x1d0);
-		*(uint32_t *)((char *)s0 + 0x1d4) = (uint32_t)((char *)s0 + 0x1d0);
-		*(uint32_t *)((char *)s0 + 0x1c4) = (uint32_t)((char *)s0 + 0x1c4);
-		*(uint32_t *)((char *)s0 + 0x1c8) = (uint32_t)((char *)s0 + 0x1c4);
-		tx_isp_reg_set(s0, 0, 3, 3, 0);
+		INIT_LIST_HEAD(&ldc->outfifo);
+		INIT_LIST_HEAD(&ldc->infifo);
+		tx_isp_reg_set(&ldc->sd, 0, 3, 3, 0);
 
-		if (*(uint32_t *)((char *)s0 + 0x80) != 0)
-			/* #365: OEM lw v0,136(s0); jalr v0 (one load; was a second through the code) */
-			((void (*)(void *))(uintptr_t)*(uint32_t *)((char *)s0 + 0x88))((char *)s0 + 0x80);
+		if (irqdev->irq)
+			irqdev->disable_irq(irqdev);
 
-		unsigned long flags2 = arch_local_irq_save();
+		flags = arch_local_irq_save();
 		T30_GP_PREEMPT() += 1;	/* OEM 0x13e7c lw/addiu/sw 20(gp): preempt_count (#365, review M2) */
-		*(uint8_t *)((char *)s4 + 7) = 3;
-		*(uint8_t *)((char *)arg1 + 7) = 3;
-		private_spin_unlock_irqrestore((spinlock_t *)((char *)s0 + 0x1dc), flags2);
+		inpad->state = TX_ISP_ABI_PADSTATE_LINKED;
+		pad->state = TX_ISP_ABI_PADSTATE_LINKED;
+		private_spin_unlock_irqrestore(&ldc->slock, flags);
 	}
 
-	private_mutex_unlock((struct mutex *)((char *)s0 + 0x1dc));
+	private_mutex_unlock(&ldc->mlock);
 	return 0;
 }
 
@@ -18824,95 +18901,94 @@ ldc_core_ops_init0x380:
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000142cc origin=model_output original=tx_isp_ldc_probe */
 int tx_isp_ldc_probe(struct platform_device *pdev)
 {
-	void *ldc_dev;
+	struct tx_isp_t30_ldc_device *ldc;
 	int ret;
 	uint32_t m1_bufs;
 	void *bufs;
-	int i;	/* #463: buffer counter (vendor 14468 addiu v1,v1,1, slt vs +0x1c0); was uint32_t *, i++ = +4 */
-	uint32_t *entry;
-	void *list_head;
-	void *pad1;
-	void *pad2;
-	uint16_t pad1_valid;
-	uint16_t pad2_valid;
+	int i;	/* #463: buffer counter; the OEM compares against num_inbufs and steps 16 bytes */
+	struct tx_isp_t30_frame_buffer *entry;
+	struct list_head *outfifo_head;
+	struct tx_isp_t30_subdev_pad *in_pad;
+	struct tx_isp_t30_subdev_pad *out_pad;
+	uint16_t in_pads_valid;
+	uint16_t out_pads_valid;
 	void *ver_ptr;
 
 	/* OEM kzalloc(sizeof(struct tx_isp_ldc_device)): 0x208 bytes. */
-	ldc_dev = kzalloc(0x208, GFP_KERNEL);
-	if (!ldc_dev) {
+	ldc = kzalloc(0x208, GFP_KERNEL);
+	if (!ldc) {
 		isp_printf(2, "Failed to allocate sensor device\n", 0);
 		return -ENOMEM;
 	}
 
-	ver_ptr = *(void **)((char *)pdev + 0x58);
-	ret = tx_isp_subdev_init(pdev, ldc_dev, &ldc_subdev_ops);
+	ver_ptr = pdev->dev.platform_data;
+	ret = tx_isp_subdev_init(pdev, ldc, &ldc_subdev_ops);
 	if (ret != 0) {
 		isp_printf(2, "Failed to init isp module(%d.%d)\n",
 			   (uint8_t)((char *)ver_ptr)[2],
 			   (uint8_t)((char *)ver_ptr)[3]);
-		kfree(ldc_dev);
+		kfree(ldc);
 		return -ENOMEM;
 	}
 
 	m1_bufs = isp_m1_bufs;
-	/* #365: OEM 0x143b4 keeps the count at 0x1c0 (STREAM_ON, BUFFER_DONE, streamoff) */
-	*(uint32_t *)((char *)ldc_dev + 0x1c0) = (uint32_t)m1_bufs;
+	/* #365: OEM 0x143b4 keeps num_inbufs authoritative (STREAM_ON, BUFFER_DONE, streamoff) */
+	ldc->num_inbufs = m1_bufs;
 
 	if (m1_bufs != 0) {
 		bufs = __kmalloc(m1_bufs << 4, GFP_KERNEL);
-		*(uint32_t *)((char *)ldc_dev + 0x1b8) = (uint32_t)bufs;
+		ldc->inbufs = bufs;
 		if (bufs != 0) {
 			for (i = 0; i < (int)m1_bufs; i++) {
-				entry = (uint32_t *)((uintptr_t)bufs + ((uintptr_t)(unsigned int)i << 4));
-				((void **)entry)[0] = (uint32_t)entry;
-				((void **)entry)[1] = (uint32_t)entry;
-				((void **)entry)[3] = (uint32_t)ldc_dev;
+				entry = (struct tx_isp_t30_frame_buffer *)
+					((uintptr_t)bufs + ((uintptr_t)(unsigned int)i << 4));
+				INIT_LIST_HEAD(&entry->entry);
+				entry->priv = (uint32_t)(uintptr_t)ldc;
 			}
-			list_head = (void *)((char *)ldc_dev + 0x1d0);
+			outfifo_head = &ldc->outfifo;
 		} else {
 			isp_printf(2, "Can't alloc memory!\n", 0);
 			ret = -ENOMEM;
-			tx_isp_subdev_deinit(ldc_dev);
-			kfree(ldc_dev);
+			tx_isp_subdev_deinit(ldc);
+			kfree(ldc);
 			return ret;
 		}
 	} else {
-		list_head = (void *)((char *)ldc_dev + 0x1d0);
+		outfifo_head = &ldc->outfifo;
 	}
 
-	*(uint32_t *)((char *)ldc_dev + 0x1d0) = (uint32_t)list_head;
-	*(uint32_t *)((char *)ldc_dev + 0x1d4) = (uint32_t)list_head;
-	*(uint32_t *)((char *)ldc_dev + 0x1c4) = (uint32_t)((char *)ldc_dev + 0x1c4);
-	*(uint32_t *)((char *)ldc_dev + 0x1c8) = (uint32_t)((char *)ldc_dev + 0x1c4);
-	__mutex_init((struct mutex *)((char *)ldc_dev + 0x1dc),
-		     "(&ldc_dev->mlock)", &ldc_mlock_key);
-	*(uint32_t *)((char *)ldc_dev + 0x18c) = (uint32_t)ver_ptr;
+	ldc->outfifo.next = outfifo_head;
+	ldc->outfifo.prev = outfifo_head;
+	ldc->infifo.next = &ldc->infifo;
+	ldc->infifo.prev = &ldc->infifo;
+	__mutex_init(&ldc->mlock, "(&ldc_dev->mlock)", &ldc_mlock_key);
+	ldc->pdata = ver_ptr;
 
-	pad1_valid = *(uint16_t *)((char *)ldc_dev + 0xca);
-	if (pad1_valid != 0) {
-		pad1 = (void *)(*(void **)((char *)ldc_dev + 0xd0));
-		*(uint32_t *)((char *)pad1 + 0x1c) = (uint32_t)ldc_pad_event_handle;
-		*(uint32_t *)((char *)pad1 + 0x20) = (uint32_t)ldc_dev;
+	in_pads_valid = ldc->sd.num_inpads;
+	if (in_pads_valid != 0) {
+		in_pad = ldc->sd.inpads;
+		in_pad->event = ldc_pad_event_handle;
+		in_pad->priv = ldc;
 	}
 
-	pad2_valid = *(uint16_t *)((char *)ldc_dev + 0xc8);
-	if (pad1_valid == 0 || pad2_valid == 0) {
+	out_pads_valid = ldc->sd.num_outpads;
+	if (in_pads_valid == 0 || out_pads_valid == 0) {
 		ret = -ENODEV;
-		tx_isp_subdev_deinit(ldc_dev);
-		kfree(ldc_dev);
+		tx_isp_subdev_deinit(ldc);
+		kfree(ldc);
 		return ret;
 	}
 
-	pad2 = (void *)(*(void **)((char *)ldc_dev + 0xcc));
-	*(uint32_t *)((char *)pad2 + 0x1c) = (uint32_t)ldc_pad_event_handle;
-	*(uint32_t *)((char *)pad2 + 0x20) = (uint32_t)ldc_dev;
+	out_pad = ldc->sd.outpads;
+	out_pad->event = ldc_pad_event_handle;
+	out_pad->priv = ldc;
 
-	private_init_completion((struct completion *)((char *)ldc_dev + 0x17c));
-	*(uint32_t *)((char *)ldc_dev + 0x178) = 1;
-	private_platform_set_drvdata(pdev, ldc_dev);
-	*(uint32_t *)((char *)ldc_dev + 0x34) = (uint32_t)&ldc_proc_fops;
-	*(uint32_t *)((char *)ldc_dev + 0xd4) = (uint32_t)ldc_dev;
-	g_ldc = (uintptr_t (*)())(uintptr_t)ldc_dev;
+	private_init_completion(&ldc->stop_comp);
+	ldc->state = TX_ISP_T30_MODULE_SLAKE;
+	private_platform_set_drvdata(pdev, ldc);
+	ldc->sd.module.debug_ops = &ldc_proc_fops;
+	ldc->sd.dev_priv = ldc;
+	g_ldc = ldc;
 
 	return 0;
 }
@@ -19003,135 +19079,119 @@ int32_t ldc_activate_module(void *arg1)
 	return 0;
 }
 
+enum tx_isp_t30_ldc_register {
+	TX_ISP_T30_LDC_CTR = 0x00,
+	TX_ISP_T30_LDC_SAT = 0x04,
+	TX_ISP_T30_LDC_Y_DMAIN = 0x2c,
+	TX_ISP_T30_LDC_UV_DMAIN = 0x30,
+	TX_ISP_T30_LDC_Y_DMAOUT = 0x34,
+	TX_ISP_T30_LDC_UV_DMAOUT = 0x38,
+};
+
+/* LDC_SAT status bits */
+#define TX_ISP_T30_LDC_STAT_FRAME_DONE	(1 << 0)
+#define TX_ISP_T30_LDC_STAT_ST_MASK	(3 << 1)
+#define TX_ISP_T30_LDC_STAT_ST_RUN	(1 << 1)
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000146cc origin=model_output original=ldc_activate_module */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000147dc origin=model_output original=ldc_restart_module */
-int32_t *ldc_restart_module(void *arg1)
+int32_t *ldc_restart_module(struct tx_isp_t30_ldc_device *ldc)
 {
-	uint32_t *ptr1 = *(uint32_t **)((char *)arg1 + 0x1d0);
-	uint32_t *ptr2;
-	uint32_t *reg_base;
-	uint32_t *next;
-	uint32_t *prev;
-	uint32_t val;
-	uint32_t offset;
-	uint32_t count;
-	uint32_t sum;
+	struct tx_isp_t30_frame_buffer *out;
+	struct tx_isp_t30_frame_buffer *in;
+	void __iomem *base;
+	u32 addr;
+	u32 count;
+	u32 sum;
+	u32 next;
+	u32 carry;
 
-	if (ptr1 == (uint32_t *)((char *)arg1 + 0x1d0))
-		return (int32_t *)ptr1;
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, uv_offset) != 0x170);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, frame_state) != 0x188);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, inbufs) != 0x1b8);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, infifo) != 0x1c4);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, outfifo) != 0x1d0);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, start_cnt_lo) != 0x1e8);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, sd) +
+		     offsetof(struct tx_isp_t30_subdev, base) != 0xb8);
 
-	ptr2 = *(uint32_t **)((char *)arg1 + 0x1c4);
-	if (ptr2 == (uint32_t *)((char *)arg1 + 0x1c4))
-		return (int32_t *)ptr1;
+	if (list_empty(&ldc->outfifo) || list_empty(&ldc->infifo))
+		return (int32_t *)ldc->outfifo.next;
 
-	next = *(uint32_t **)((char *)ptr1 + 4);
-	prev = *(uint32_t **)((char *)ptr1 + 0);
-	*(uint32_t *)((char *)prev + 4) = (uint32_t)next;
-	*(uint32_t *)((char *)next + 0) = (uint32_t)prev;
-	*(uint32_t *)((char *)ptr1 + 0) = 0x100100;
-	*(uint32_t *)((char *)ptr1 + 4) = 0x200200;
+	out = list_first_entry(&ldc->outfifo, struct tx_isp_t30_frame_buffer,
+			       entry);
+	list_del(&out->entry);
 
-	reg_base = *(uint32_t **)((char *)arg1 + 0xb8);
-	val = *(uint32_t *)((char *)ptr1 + 8);
-	writel(val, (void __iomem *)((char *)reg_base + 0x34));
-	offset = *(uint32_t *)((char *)arg1 + 0x170);
-	writel(val + offset, (void __iomem *)((char *)reg_base + 0x38));
-	*(uint32_t **)((char *)arg1 + 0x1d8) = (void *)ptr1;
+	base = ldc->sd.base;
+	addr = out->addr;
+	writel(addr, base + TX_ISP_T30_LDC_Y_DMAOUT);
+	writel(addr + ldc->uv_offset, base + TX_ISP_T30_LDC_UV_DMAOUT);
+	ldc->cur_outbuf = out;
 
-	ptr2 = *(uint32_t **)((char *)arg1 + 0x1c4);
-	if (ptr2 == (uint32_t *)((char *)arg1 + 0x1c4)) {
-		ptr2 = NULL;
-	} else {
-		/* #365: OEM 0x14860 unlinks the in-fifo head itself (was globals) */
-		next = *(uint32_t **)((char *)ptr2 + 4);
-		prev = *(uint32_t **)((char *)ptr2 + 0);
-		*(uint32_t *)((char *)prev + 4) = (uint32_t)next;
-		*(uint32_t *)((char *)next + 0) = (uint32_t)prev;
-		*(uint32_t *)((char *)ptr2 + 0) = 0x100100;
-		*(uint32_t *)((char *)ptr2 + 4) = 0x200200;
+	in = NULL;
+	if (!list_empty(&ldc->infifo)) {
+		in = list_first_entry(&ldc->infifo,
+				      struct tx_isp_t30_frame_buffer, entry);
+		list_del(&in->entry);
 	}
 
-	reg_base = *(uint32_t **)((char *)arg1 + 0xb8);
-	val = *(uint32_t *)((char *)ptr2 + 8);
-	writel(val, (void __iomem *)((char *)reg_base + 0x2c));
-	offset = *(uint32_t *)((char *)arg1 + 0x170);
-	writel(val + offset, (void __iomem *)((char *)reg_base + 0x30));
-	*(uint32_t **)((char *)arg1 + 0x1cc) = (void *)ptr2;
+	base = ldc->sd.base;
+	addr = in->addr;
+	writel(addr, base + TX_ISP_T30_LDC_Y_DMAIN);
+	writel(addr + ldc->uv_offset, base + TX_ISP_T30_LDC_UV_DMAIN);
+	ldc->cur_inbuf = in;
 
-	tx_isp_reg_set(arg1, 0, 0, 0, 1);
+	tx_isp_reg_set(&ldc->sd, TX_ISP_T30_LDC_CTR, 0, 0, 1);
 
-	count = *(uint32_t *)((char *)arg1 + 0x1e8);
-	sum = *(uint32_t *)((char *)arg1 + 0x1ec);
-	*(uint32_t *)((char *)arg1 + 0x188) = 1;
-	*(uint32_t *)((char *)arg1 + 0x1e8) = count + 1;
-	*(uint32_t *)((char *)arg1 + 0x1ec) = sum + ((count + 1) < count ? 1 : 0);
-	return (int32_t *)(sum + ((count + 1) < count ? 1 : 0));
+	count = ldc->start_cnt_lo;
+	sum = ldc->start_cnt_hi;
+	next = count + 1;
+	carry = next < 1;		/* carry out of the low word */
+	ldc->frame_state = 1;
+	ldc->start_cnt_lo = next;
+	ldc->start_cnt_hi = sum + carry;
+	return (int32_t *)(uintptr_t)(sum + carry);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000014904 origin=fragment_seed original=ldc_core_interrupt_service_routine */
-int32_t ldc_core_interrupt_service_routine(uintptr_t a0)
+int32_t ldc_core_interrupt_service_routine(struct tx_isp_t30_subdev *sd)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s4 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+	struct tx_isp_t30_ldc_device *ldc = sd->dev_priv;
+	u32 status;
 
-    s0 = *(uint32_t *)((char *)a0 + 212);
-    v0 = *(uint32_t *)((char *)s0 + 184);
-    s2 = readl((void __iomem *)((char *)v0 + 4));
-    v0 = (uintptr_t)s2 & 1;
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, state) != 0x178);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, frame_state) != 0x188);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ldc_device, done_cnt) != 0x1f0);
 
-    s1 = a0;
-    if (v0 == 0) { goto ldc_core_interrupt_service_routine0x88; }
+	status = readl(ldc->sd.base + TX_ISP_T30_LDC_SAT);
 
-    s4 = TX_ISP_FRAME_EVENT_BYPASS_ISP;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(a0) + 204), TX_ISP_FRAME_EVENT_BUFFER_DONE, *(uint32_t *)((char *)(s0) + 472));
+	if (status & TX_ISP_T30_LDC_STAT_FRAME_DONE) {
+		/* hand the finished buffers back to the frame channels */
+		tx_isp_send_event_to_remote(sd->outpads,
+					    TX_ISP_FRAME_EVENT_BUFFER_DONE,
+					    ldc->cur_outbuf);
+		ldc->cur_outbuf = NULL;
+		tx_isp_send_event_to_remote(sd->inpads,
+					    TX_ISP_FRAME_EVENT_QUEUE_BUFFER,
+					    ldc->cur_inbuf);
+		ldc->cur_inbuf = NULL;
+		ldc->frame_state = 0;
+		/* OEM 0x14970: the done count is a 64-bit counter incremented by
+		 * one per finished job (#377) */
+		ldc->done_cnt++;
+	}
 
-    *(uint32_t *)((char *)s0 + 472) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(s1) + 208), s4 + 5, *(uint32_t *)((char *)(s0) + 460));
+	if (ldc->state == TX_ISP_T30_MODULE_RUNNING) {
+		/* the engine stopped although a frame is not in flight: restart */
+		if ((status & TX_ISP_T30_LDC_STAT_ST_MASK) !=
+		    TX_ISP_T30_LDC_STAT_ST_RUN && !ldc->frame_state)
+			ldc_restart_module(ldc);
+	}
 
-    v0 = *(uint32_t *)((char *)s0 + 496);
-    a0 = *(uint32_t *)((char *)s0 + 500);
-    /* OEM 0x14970 addiu/sltu/addu: done cnt (u64) + 1 in bytes; on the typed v0 the lift added 4
-     * per job (start 2, done 8), so done never equalled start for the 0x153fc watchdog (#377) */
-    v1 = (uintptr_t)v0 + 1;
-    v0 = (uintptr_t *)(uintptr_t)(v1 < (uintptr_t)v0);
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);
-    *(uint32_t *)((char *)s0 + 460) = 0;
-    *(uint32_t *)((char *)s0 + 392) = 0;
-    *(uint32_t *)((char *)s0 + 496) = v1;
-    *(uint32_t *)((char *)s0 + 500) = v0;
+	/* clear the interrupt */
+	tx_isp_reg_set(&ldc->sd, TX_ISP_T30_LDC_SAT, 0, 0, 1);
 
-ldc_core_interrupt_service_routine0x88:
-    v1 = *(uint32_t *)((char *)s0 + 376);
-    v0 = 4;
-
-    s2 = (uintptr_t)s2 & 6;
-    if (v1 != v0) { goto ldc_core_interrupt_service_routine0xbc; }
-
-    v0 = 2;
-
-    if (s2 == v0) { goto ldc_core_interrupt_service_routine0xbc; }
-
-    v0 = *(uint32_t *)((char *)s0 + 392);
-
-    int _bc_v0_11 = v0 != 0;
-    v0 = 65536;
-    if (_bc_v0_11) { goto ldc_core_interrupt_service_routine0xbc; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)ldc_restart_module)(s0);
-
-ldc_core_interrupt_service_routine0xbc:
-    local_10 = 1;
-    v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 4, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
-
-    v0 = 1;
-
-    /* #365: the OEM returns v0 = 1 (IRQ_HANDLED) */
-    return 1;
+	return IRQ_HANDLED;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000014a08 origin=model_output original=ldc_pad_event_handle */
@@ -20105,74 +20165,122 @@ mscaler_frame_channel_streamoff_isra_00x27c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016a24 origin=model_output original=mscaler_core_ops_init */
-int mscaler_core_ops_init(void *arg1, int arg2)
+int mscaler_core_ops_init(struct tx_isp_t30_subdev *sd, int on)
 {
-	void *s0;
+	struct tx_isp_t30_mscaler_device *mscaler;
+	unsigned long flags;
+	unsigned int i;	/* #463: channel counter; was int *, i++ = +4 */
 	int state;
 	int ret;
-	unsigned long flags;
-	unsigned int i;	/* #463: channel counter (vendor 16bec addiu s1,s1,1, sltu); was int *, i++ = +4 */
-	void *ch_base;
-	unsigned int ch_count;
-	void *vid_base;
-	unsigned int vid_count;
-	int *result = -22;
+	/* unsigned: the error codes must reach the exits as v0 immediates; a
+	 * signed result ends up in a callee-saved register and grows the frame */
+	unsigned int result = -EINVAL;
 
-	if (arg1 != NULL && (unsigned long)arg1 < 0xfffff001UL) {
-		s0 = *(void **)((char *)arg1 + 0xd4);
-		if (s0 != NULL && (unsigned long)s0 < 0xfffff001UL) {
-			state = *(int *)((char *)s0 + 0xe8);
-			if (state == 1) {
+	if (sd != NULL && (unsigned long)sd < 0xfffff001UL) {
+		mscaler = sd->dev_priv;
+		if (mscaler != NULL &&
+		    (unsigned long)mscaler < 0xfffff001UL) {
+			state = mscaler->state;
+			if (state == TX_ISP_T30_MODULE_SLAKE) {
 				result = 0;
 			} else {
-				if (arg2 == 0) {
-					if (state == 4) {
-						ch_base = *(void **)((char *)s0 + 0x138);
-						ch_count = *(unsigned int *)((char *)s0 + 0x13c);
+				if (on == 0) {
+					if (state ==
+					    TX_ISP_T30_MODULE_RUNNING) {
+						void *ch_base = mscaler->outputs;
+						unsigned int ch_count =
+							mscaler->num_outputs;
+
+						/* the OEM induction variable points at the
+						 * state field, hence the offsetof form */
 						for (i = 0; i < ch_count; i++) {
-							mscaler_frame_channel_streamoff_isra_0(*(void **)((uintptr_t)ch_base + i * 0x90 + 0x60));
-							*(int *)((uintptr_t)ch_base + i * 0x90 + 0x50) = 2;
+							uintptr_t chan =
+								(uintptr_t)ch_base +
+								i * sizeof(struct tx_isp_t30_mscaler_output);
+
+							mscaler_frame_channel_streamoff_isra_0(
+								*(void **)(chan +
+									offsetof(struct tx_isp_t30_mscaler_output, pad)));
+							*(int *)(chan +
+								 offsetof(struct tx_isp_t30_mscaler_output, state)) =
+								TX_ISP_T30_MODULE_ACTIVATE;
 						}
-						mscaler_video_s_stream(arg1, 0);
+						mscaler_video_s_stream(sd, 0);
 					}
-					spin_lock_irqsave((spinlock_t *)((char *)s0 + 0xdc), flags);
-					*(int *)((char *)s0 + 0xe8) = 2;
-					vid_base = *(void **)((char *)s0 + 0x144);
-					vid_count = *(unsigned int *)((char *)s0 + 0x148);
-					for (i = 0; i < vid_count; i++)
-						*(int *)((uintptr_t)vid_base + i * 0x5c + 0x50) = 2;
-					private_spin_unlock_irqrestore((spinlock_t *)((char *)s0 + 0xdc), flags);
+					spin_lock_irqsave(&mscaler->slock,
+							  flags);
+					mscaler->state =
+						TX_ISP_T30_MODULE_ACTIVATE;
+					{
+						void *vid_base = mscaler->inputs;
+						unsigned int vid_count =
+							mscaler->num_inputs;
+
+						for (i = 0; i < vid_count; i++)
+							*(int *)((uintptr_t)vid_base +
+								 i * sizeof(struct tx_isp_t30_mscaler_input) +
+								 offsetof(struct tx_isp_t30_mscaler_input, state)) =
+								TX_ISP_T30_MODULE_ACTIVATE;
+					}
+					private_spin_unlock_irqrestore(
+						&mscaler->slock, flags);
 					result = 0;
 				} else {
-					ret = private_reset_tx_isp_module(3);
+					ret = private_reset_tx_isp_module(
+						3 /* TX_ISP_MSCALER_SUBDEV_ID */);
 					if (ret == 0) {
-						spin_lock_irqsave((spinlock_t *)((char *)s0 + 0xdc), flags);
-						if (*(int *)((char *)s0 + 0xe8) == 2) {
-							*(int *)((char *)s0 + 0xe8) = 3;
-							ch_base = *(void **)((char *)s0 + 0x138);
-							ch_count = *(unsigned int *)((char *)s0 + 0x13c);
-							for (i = 0; i < ch_count; i++)
-								*(int *)((uintptr_t)ch_base + i * 0x90 + 0x50) = 3;
-							vid_base = *(void **)((char *)s0 + 0x144);
-							vid_count = *(unsigned int *)((char *)s0 + 0x148);
-							for (i = 0; i < vid_count; i++)
-								*(int *)((uintptr_t)vid_base + i * 0x5c + 0x50) = 3;
-							private_spin_unlock_irqrestore((spinlock_t *)((char *)s0 + 0xdc), flags);
+						spin_lock_irqsave(
+							&mscaler->slock, flags);
+						if (mscaler->state ==
+						    TX_ISP_T30_MODULE_ACTIVATE) {
+							mscaler->state =
+								TX_ISP_T30_MODULE_INIT;
+							{
+								void *ch_base =
+									mscaler->outputs;
+								unsigned int ch_count =
+									mscaler->num_outputs;
+
+								for (i = 0; i < ch_count; i++)
+									*(int *)((uintptr_t)ch_base +
+										 i * sizeof(struct tx_isp_t30_mscaler_output) +
+										 offsetof(struct tx_isp_t30_mscaler_output, state)) =
+										TX_ISP_T30_MODULE_INIT;
+							}
+							{
+								void *vid_base =
+									mscaler->inputs;
+								unsigned int vid_count =
+									mscaler->num_inputs;
+
+								for (i = 0; i < vid_count; i++)
+									*(int *)((uintptr_t)vid_base +
+										 i * sizeof(struct tx_isp_t30_mscaler_input) +
+										 offsetof(struct tx_isp_t30_mscaler_input, state)) =
+										TX_ISP_T30_MODULE_INIT;
+							}
+							private_spin_unlock_irqrestore(
+								&mscaler->slock, flags);
 							result = 0;
 						} else {
-							private_spin_unlock_irqrestore((spinlock_t *)((char *)s0 + 0xdc), flags);
-							isp_printf(2, "Can't init ms when its state is %d\n!", *(int *)((char *)s0 + 0xe8));
+							private_spin_unlock_irqrestore(
+								&mscaler->slock, flags);
+							isp_printf(2,
+								   "Can't init ms when its state is %d\n!",
+								   mscaler->state);
 							result = -1;
 						}
 					} else {
-						isp_printf(2, "Failed to reset %s\n", *(int *)((char *)arg1 + 8));
-						result = -22;
+						isp_printf(2,
+							   "Failed to reset %s\n",
+							   sd->module.name);
+						result = -EINVAL;
 					}
 				}
 			}
 		}
 	}
-	return result;
+	return (int)result;
 }
 
 static inline void tx_isp_t30_check_mscaler_layout(void)
@@ -27297,132 +27405,127 @@ int32_t apical_sbus_i2c_init(void *arg1)
     return 0x1e510;
 }
 
+/*
+ * The SPI and IRQ helpers are unprototyped (void-argument) stubs in this
+ * unit; the baseline calls them through their fixed-argument ABI shape.
+ */
+typedef uintptr_t (*tx_isp_sbus_rw_fn)(uintptr_t sel_mask, uintptr_t control,
+                                       uintptr_t data, uintptr_t size);
+typedef uintptr_t (*tx_isp_irq_disable_fn)(int32_t *ctx);
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e650 origin=fragment_seed original=spi_io_write_sample */
-int32_t spi_io_write_sample(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t spi_io_write_sample(struct t20_sbus *bus, uint32_t addr, uint32_t sample,
+                            uint32_t sample_size)
 {
-    uint32_t local_30 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+    struct t20_sbus_lock *lock = 0;
+    void *addr_copy = 0;
+    struct t20_sbus *bus_copy = 0;
+    uint32_t sample_copy = 0;
+    uint32_t sample_len = 0;
+    uint32_t addr_size = 0;
+    uint32_t sel_mask = 0;
+    uintptr_t result = 0;
+    uint32_t temp = 0;
+    uintptr_t irq_flag = 0;
 
-    v1 = *(uint8_t *)((char *)a0 + 4);
-    s6 = 1;
-    s6 = s6 << v1;
-    s4 = a3 & 255;
-    v1 = 4;
-    s2 = a0;
-    s1 = a1;
-    s3 = a2;
-    v0 = *(uint32_t *)((char *)a0 + 0);
+    temp = bus->device;
+    sel_mask = 1;
+    sel_mask = sel_mask << temp;
+    sample_len = sample_size & 0xff;
+    temp = 4;
+    bus_copy = bus;
+    addr_copy = addr;
+    sample_copy = sample;
+    result = bus->mask;
 
-    s0 = *(uint32_t *)((char *)(a0) + 12);
-    if (s4 != v1) { goto spi_io_write_sample0x100; }
+    lock = bus->p_control;
+    if (sample_len != temp) { goto non_4byte_sample; }
 
-    v1 = (uintptr_t)v0 & 8;
+    temp = (uintptr_t)result & 8;
+    if (temp != 0) {
+        addr_size = 1;
+    } else {
+        temp = (uintptr_t)result & 16;
+        if (temp != 0) {
+            addr_size = 2;
+        } else {
+            result = (uintptr_t)result & 32;
+            addr_size = sample_len;
+            if (result == 0)
+                addr_size = 0;
+        }
+    }
+    if (lock != 0) {
+        result = lock->irq_masked;
+        if (result == 0)
+            result = ((tx_isp_irq_disable_fn)(uintptr_t)system_hw_interrupts_disable)((uintptr_t)bus);
+    }
 
-    s5 = 1;
-    if (v1 != 0) { goto spi_io_write_sample0x74; }
+    result = ((tx_isp_sbus_rw_fn)(uintptr_t)spi_rw48)(sel_mask, bus_copy->control, addr_copy, addr_size);
 
-    v1 = (uintptr_t)v0 & 16;
+finish:
+    if (lock == 0) { goto return_value_2; }
 
-    s5 = 2;
-    if (v1 != 0) { goto spi_io_write_sample0x74; }
+    result = lock->irq_masked;
 
-    v0 = (uintptr_t)v0 & 32;
-    s5 = s4;
-    if (v0 == 0) { s5 = 0; }
-
-spi_io_write_sample0x74:
-    v0 = 4;
-    if (s0 == 0) { goto spi_io_write_sample0x9c; }
-
-    v0 = *(uint32_t *)((char *)s0 + 4);
-
-    int _bc_v0_10 = v0 != 0;
-    v0 = 4;
-    if (_bc_v0_10) { goto spi_io_write_sample0x9c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_hw_interrupts_disable)(a0);
-
-    v0 = 4;
-
-spi_io_write_sample0x9c:
-    ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)spi_rw48)(s6, *(uint32_t *)((char *)(s2) + 8), s1, s5);
-
-spi_io_write_sample0xc0:
-    if (s0 == 0) { goto spi_io_write_sample0x1b0; }
-
-    v0 = *(uint32_t *)((char *)s0 + 4);
-
-    s6 = local_30;
-    if (v0 != 0) { goto spi_io_write_sample0x1b4; }
+    if (result != 0) { goto return_zero; }
 
     return system_hw_interrupts_enable();
 
-spi_io_write_sample0x100:
-    a0 = (uintptr_t)v0 & 33792;
-    v1 = a1 >> 1;
-    a0 = a0 ^ 32768;
-    if (a0 == 0) { s1 = v1; }
-    v1 = 65536;
-    v1 = (uintptr_t)v0 & v1;
+non_4byte_sample:
+    irq_flag = (uintptr_t)result & 0x8400;
+    temp = addr >> 1;
+    irq_flag = irq_flag ^ 0x8000;
+    if (irq_flag == 0) { addr_copy = temp; }
+    temp = 0x10000;
+    temp = (uintptr_t)result & temp;
 
-    int _bc_v1_21 = v1 == 0;
-    v1 = (uintptr_t)v0 & 2;
-    if (_bc_v1_21) { goto spi_io_write_sample0x140; }
+    int no_high_word = temp == 0;
+    temp = (uintptr_t)result & 2;
+    if (no_high_word) { goto shift_address_16_or_8; }
 
-    v1 = (uintptr_t)v0 & 16;
+    temp = (uintptr_t)result & 16;
 
-    s3 = a2 << 16;
-    if (v1 != 0) { goto spi_io_write_sample0x158; }
+    sample_copy = sample << 16;
+    if (temp != 0) { goto combine_address; }
 
-    v1 = (uintptr_t)v0 & 8;
+    temp = (uintptr_t)result & 8;
 
-    s3 = a2 << 8;
-    if (v1 != 0) { goto spi_io_write_sample0x158; }
+    sample_copy = sample << 8;
+    if (temp != 0) { goto combine_address; }
 
-    goto spi_io_write_sample0x1b0;
+    goto return_value_2;
 
-spi_io_write_sample0x140:
-    int _bc_v1_27 = v1 == 0;
-    v1 = (uintptr_t)v0 & 1;
-    if (_bc_v1_27) { goto spi_io_write_sample0x150; }
+shift_address_16_or_8:
+    int no_bit1 = temp == 0;
+    temp = (uintptr_t)result & 1;
+    if (no_bit1) { goto shift_address_8; }
 
-    s1 = (uintptr_t)s1 << 16;
-    goto spi_io_write_sample0x158;
+    addr_copy = (uintptr_t)addr_copy << 16;
+    goto combine_address;
 
-spi_io_write_sample0x150:
-    s1 = (uintptr_t)s1 << 8;
-    if (v1 == 0) { goto spi_io_write_sample0x1ac; }
+shift_address_8:
+    addr_copy = (uintptr_t)addr_copy << 8;
+    if (temp == 0) { goto return_value; }
 
-spi_io_write_sample0x158:
-    s1 = (uintptr_t)s1 | (uintptr_t)s3;
-    v0 = (uintptr_t)v0 & 16384;
-    v1 = ~(0 | (uintptr_t)s1);
+combine_address:
+    addr_copy = (uintptr_t)addr_copy | (uintptr_t)sample_copy;
+    if (lock == 0) { goto write_spi32; }
 
-    if (s0 == 0) { goto spi_io_write_sample0x188; }
+    result = ((tx_isp_irq_disable_fn)(uintptr_t)system_hw_interrupts_disable)(irq_flag);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)system_hw_interrupts_disable)(a0);
+write_spi32:
+    result = ((tx_isp_sbus_rw_fn)(uintptr_t)spi_rw32)(sel_mask, bus_copy->control, addr_copy, sample_len);
 
-spi_io_write_sample0x188:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)spi_rw32)(s6, *(uint32_t *)((char *)(s2) + 8), s1, s4);
+    goto finish;
 
-    goto spi_io_write_sample0xc0;
+return_value:
+    return (int32_t)result;
 
-spi_io_write_sample0x1ac:
-    return (int32_t)v0;
+return_value_2:
+    return (int32_t)result;
 
-spi_io_write_sample0x1b0:
-    return (int32_t)v0;
-
-spi_io_write_sample0x1b4:
+return_zero:
 
     return 0;
 }
