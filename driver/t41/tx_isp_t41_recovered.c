@@ -5342,7 +5342,7 @@ int64_t tx_isp_vin_reset(uintptr_t a0, uintptr_t a1);
 int32_t video_input_cmd_show(uintptr_t a0);
 int32_t subdev_sensor_ops_release_all_sensor(uintptr_t a0);
 int tx_isp_vin_slake_subdev(struct tx_isp_subdev *sd);
-int64_t subdev_sensor_ops_enum_input(uintptr_t a0, uintptr_t a1);
+int64_t subdev_sensor_ops_enum_input(uintptr_t vin_addr, uintptr_t arg_addr);
 struct tx_isp_subdev *isp_i2c_new_subdev_board(
 	struct i2c_adapter *adapter, struct i2c_board_info *info,
 	const unsigned short *probe_addrs);
@@ -5796,7 +5796,7 @@ uint32_t fix_point_sub_32(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t fix_point_mult2_32(int32_t arg1, int32_t arg2, int32_t arg3);
 uint32_t fix_point_mult3_32(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t fix_point_intp(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
-int32_t table_intp(uint32_t a0, uintptr_t a1, uint32_t a2, uint32_t a3);
+int32_t table_intp(uint32_t point_pos, uintptr_t table, uint32_t count, uint32_t x);
 int64_t tisp_simple_intp(uint32_t a0, uint32_t a1, uintptr_t a2);
 uint32_t tisp_simple_intp_int8(int32_t arg1, int32_t arg2, void *arg3);
 int64_t tisp_simple_intp_int16(uint32_t a0, uint32_t a1, uintptr_t a2);
@@ -6259,7 +6259,7 @@ int32_t* tisp_defog_get_data(uint32_t a0, uintptr_t a1);
 int32_t tisp_defog_interrupt_static(uint32_t a0);
 int64_t tisp_defog_init(uint32_t a0, uintptr_t a1);
 int32_t tisp_defog_deinit(uint32_t a0);
-int32_t tisp_defog_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
+int32_t tisp_defog_ev_update(uint32_t channel, uint32_t unused, uint32_t ev, uint32_t ev_high);
 int32_t tisp_defog_wdr_en(uint32_t ch, uint32_t enable);
 /* OEM defog chain (tx_isp_t41_dfg.h), falls back to the bypass-only block */
 int64_t t41_dfg_init(uint32_t ch, uintptr_t par);
@@ -6542,7 +6542,7 @@ int32_t tisp_ccm_dn_params_refresh(uint32_t a0);
 int32_t tisp_ccm_init(uint32_t a0);
 int32_t tisp_ccm_deinit(uint32_t a0);
 int32_t tisp_ccm_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
-int32_t tisp_ccm_param_array_set(uint32_t a0, uint32_t a1);
+int32_t tisp_ccm_param_array_set(uint32_t channel, uint32_t in_buf);
 int32_t tisp_ccm_api_set(uint32_t a0, uintptr_t a1);
 int32_t tisp_ccm_api_get(uint32_t a0, uint32_t a1);
 int32_t tisp_ccm_refresh_by_csc(uint32_t a0);
@@ -13786,88 +13786,115 @@ subdev_sensor_ops_release_all_sensor0x148:
     return 0;
 }
 
+/*
+ * Partial view of the T41 VIN device.  The VIN callbacks receive the embedded
+ * subdev pointer, so the bookkeeping fields follow the subdev prefix.
+ */
+struct t41_vin_runtime {
+	uint8_t reserved[0x114];
+	struct list_head sensors;	/* registered sensors */
+	void *active;			/* selected sensor */
+	struct mutex mlock;		/* guards the sensor list */
+	int state;			/* TX_ISP_MODULE_* */
+	unsigned int refcnt;
+	unsigned int input_mode;	/* 1: index inputs by sensor interface */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000064fc origin=fragment_seed original=tx_isp_vin_slake_subdev */
 int tx_isp_vin_slake_subdev(struct tx_isp_subdev *sd)
 {
-	uint32_t val = *(uint32_t *)((char *)sd + 0x134);
+	struct t41_vin_runtime *vin = (struct t41_vin_runtime *)sd;
 	uint32_t input[2] = { 0, 0 };
 
-	if (val != 0) {
-		*(uint32_t *)((char *)sd + 0x134) = val - 1;
-	}
+	if (vin->refcnt != 0)
+		vin->refcnt = vin->refcnt - 1;
 
-	if (*(uint32_t *)((char *)sd + 0x134) == 0) {
-		uint32_t *state_ptr = (uint32_t *)((char *)sd + 0x130);
+	if (vin->refcnt == 0) {
+		if (vin->state == 4)
+			vin_s_stream((uintptr_t)sd, (uintptr_t)input);
 
-		if (*state_ptr == 4) {
-			vin_s_stream(sd, input);
-		}
-
-		if (*state_ptr == 3) {
+		if (vin->state == 3)
 			tx_isp_vin_init((uintptr_t)sd, (uintptr_t)input);
-		}
 
-		uint32_t *mutex_ptr = (uint32_t *)((char *)sd + 0x120);
-
-		if (*(uint32_t *)((char *)sd + 0x11c) != 0) {
+		if (vin->active)
 			subdev_sensor_ops_set_input(sd, (int32_t *)input, 0);
-			mutex_ptr = (uint32_t *)((char *)sd + 0x120);
-		}
 
-		private_mutex_lock(mutex_ptr);
+		private_mutex_lock(&vin->mlock);
 
-		if (*(uint32_t *)((char *)sd + 0x114) != (uint32_t)((char *)sd + 0x114)) {
+		if (!list_empty(&vin->sensors))
 			subdev_sensor_ops_release_all_sensor(sd);
-		}
 
-		if (*state_ptr == 2) {
-			*state_ptr = 1;
-		}
+		if (vin->state == 2)
+			vin->state = 1;
 
-		private_mutex_unlock(mutex_ptr);
+		private_mutex_unlock(&vin->mlock);
 	}
 
-	*(uint32_t *)((char *)sd + 0x138) = 1;
+	vin->input_mode = 1;
 	return 0;
 }
 
+/*
+ * One probed sensor object as the VIN keeps it: input index and media type,
+ * the list node, then the 32-byte sensor name and the interface number.
+ * The trailing fields are only touched elsewhere in this unit.
+ */
+struct t41_sensor_object {
+    uint8_t reserved_000[280];
+    uint32_t index;              /* +0x118 */
+    uint32_t type;               /* +0x11c */
+    struct list_head list;       /* +0x120 */
+    uint8_t name[32];            /* +0x128 */
+    uint8_t reserved_148[52];
+    uint16_t interface;          /* +0x17c */
+};
+
+/* VIDIOC_ENUMINPUT-style result: index, 32-byte name and media type. */
+struct t41_sensor_input {
+    uint32_t index;
+    char name[32];
+    uint32_t type;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006618 origin=fragment_seed original=subdev_sensor_ops_enum_input */
-int64_t subdev_sensor_ops_enum_input(uintptr_t a0, uintptr_t a1)
+int64_t subdev_sensor_ops_enum_input(uintptr_t vin_addr, uintptr_t arg_addr)
 {
-    uintptr_t head;
-    uintptr_t node;
-    uintptr_t sensor;
+    struct t41_vin_runtime *vin = (struct t41_vin_runtime *)vin_addr;
+    struct t41_sensor_input *input = (struct t41_sensor_input *)arg_addr;
+    struct list_head *head;
+    struct list_head *node;
+    struct t41_sensor_object *sensor;
     unsigned int requested;
     unsigned int next_index = 0;
     unsigned int input_index;
     unsigned int i;
     int found = 0;
 
-    if (!a0 || !a1)
+    if (!vin || !input)
         return -EINVAL;
 
-    requested = *(uint32_t *)a1;
-    head = a0 + 276;
-    private_mutex_lock((void *)(a0 + 288));
+    requested = input->index;
+    head = &vin->sensors;
+    private_mutex_lock(&vin->mlock);
 
-    for (node = *(uintptr_t *)head; node != head;
-         node = *(uintptr_t *)node) {
-        sensor = node - 288;
-        if (*(uint32_t *)(a0 + 312) == 1)
-            input_index = *(uint16_t *)(sensor + 380);
+    for (node = head->next; node != head; node = node->next) {
+        sensor = (struct t41_sensor_object *)
+            ((char *)node - offsetof(struct t41_sensor_object, list));
+        if (vin->input_mode == 1)
+            input_index = sensor->interface;
         else {
             input_index = next_index++;
-            *(uint32_t *)(sensor + 280) = input_index;
+            sensor->index = input_index;
         }
 
         if (input_index != requested)
             continue;
 
-        *(uint32_t *)(a1 + 36) = *(uint32_t *)(sensor + 284);
+        input->type = sensor->type;
         for (i = 0; i < 32; i++) {
-            uint8_t ch = *(uint8_t *)(sensor + 296 + i);
+            uint8_t ch = sensor->name[i];
 
-            *(uint8_t *)(a1 + 4 + i) = ch;
+            input->name[i] = ch;
             if (!ch)
                 break;
         }
@@ -13875,7 +13902,7 @@ int64_t subdev_sensor_ops_enum_input(uintptr_t a0, uintptr_t a1)
         break;
     }
 
-    private_mutex_unlock((void *)(a0 + 288));
+    private_mutex_unlock(&vin->mlock);
     return found ? 0 : -EINVAL;
 }
 
@@ -26003,17 +26030,24 @@ epilogue:
     return result;
 }
 
+/* Frame-channel fields used by the vidioc format handlers. */
+struct t41_frame_channel_format_view {
+    uint8_t reserved0[0x254];
+    struct tx_isp_t41_frame_format_wire format;  /* cached channel format */
+    uint8_t reserved1[0x10];
+    void *remote;                                /* remote frame-source pad */
+    uint32_t channel_num;                        /* framechanN index */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000106d8 origin=manual_repair original=frame_channel_vidioc_get_fmt */
-#line 29256
+#line 29258
 int frame_channel_vidioc_get_fmt(void *arg1, struct v4l2_format *arg2)
 {
-    union {
-        unsigned char bytes[TX_ISP_T41_FRAME_FORMAT_BYTES];
-        uint32_t words[TX_ISP_T41_FRAME_FORMAT_WORD_COUNT];
-    } format;
+    struct t41_frame_channel_format_view *channel = arg1;
+    struct tx_isp_t41_frame_format_wire format;
     int result = -EINVAL;
 
-    if (arg1 == 0 || (unsigned long)arg1 >= 0xfffff001)
+    if (channel == 0 || (unsigned long)channel >= 0xfffff001)
         goto epilogue;
 
     if (private_copy_from_user(&format, arg2, sizeof(format)) != 0) {
@@ -26024,12 +26058,12 @@ int frame_channel_vidioc_get_fmt(void *arg1, struct v4l2_format *arg2)
     }
 
     result = tx_isp_send_event_to_remote(
-        *(void **)((char *)arg1 + 0x2d8), TX_ISP_FRAME_EVENT_GET_FORMAT, &format);
+        channel->remote, TX_ISP_FRAME_EVENT_GET_FORMAT, &format);
     if (result == 0 || result == -ENOIOCTLCMD) {
         /* The OEM handler normalizes these fields after the remote event. */
-        format.words[TX_ISP_FRAME_FORMAT_WORD_TYPE] = 1;
-        format.words[TX_ISP_FRAME_FORMAT_WORD_FIELD] = 4;
-        format.words[TX_ISP_FRAME_FORMAT_WORD_COLORSPACE] = 8;
+        format.base.type = 1;
+        format.base.pix.field = 4;
+        format.base.pix.colorspace = 8;
 
         if (private_copy_to_user(arg2, &format, sizeof(format)) != 0) {
             isp_printf(2, "[%s %d] Failed to copy to user\n",
@@ -26037,12 +26071,12 @@ int frame_channel_vidioc_get_fmt(void *arg1, struct v4l2_format *arg2)
             result = -EFAULT;
             goto epilogue;
         }
-        memcpy((char *)arg1 + 0x254, &format, sizeof(format));
+        memcpy(&channel->format, &format, sizeof(format));
         result = 0;
     } else {
         isp_printf(2, "[%s %d] Failed to get fmt from frame chan%d!\n",
                    "frame_channel_vidioc_get_fmt", __LINE__,
-                   *(uint32_t *)((char *)arg1 + 0x2dc));
+                   channel->channel_num);
     }
 
 epilogue:
@@ -37592,49 +37626,39 @@ label_17e20:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000017f68 origin=fragment_seed original=table_intp */
-int32_t table_intp(uint32_t a0, uintptr_t a1, uint32_t a2, uint32_t a3)
+/*
+ * Vendor table {y, x} pairs, but the recovered index is pointer-typed: the
+ * `idx++` of the source adds sizeof(uintptr_t) bytes, not one.  Keep that
+ * scaling to stay bit-identical; the t31 twin advances a uint8_t instead.
+ */
+int32_t table_intp(uint32_t point_pos, uintptr_t table, uint32_t count, uint32_t x)
 {
-    uintptr_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t idx = 1;
+    uintptr_t pair;
+    uint32_t pair_x;
+    int pair_x_below;
 
-    v1 = a2;
+    if (*(uint32_t *)(table + 4) < x)
+        goto check_count;
 
-    a2 = *(uint32_t *)((char *)a1 + 4);
-    a2 = a2 < a3;
+    idx = *(uint32_t *)table;
 
-    v0 = 1;
-    if (a2 != 0) { goto table_intp0x84; }
+loop:
+    pair = table + idx * 8;
+    pair_x = *(uint32_t *)(pair + 4);
+    pair_x_below = pair_x < x;
+    idx += sizeof(uintptr_t);
+    if (pair_x_below)
+        goto mask;
 
-    v0 = *(uint32_t *)((char *)a1 + 0);
+    return (int32_t)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_intp)(point_pos);
 
-table_intp0x1c:
-    t0 = (uintptr_t)v0 << 3;
-    t0 = a1 + t0;
+mask:
+    idx &= 0xff;
 
-    a2 = *(uint32_t *)((char *)t0 + 4);
-    t1 = a2 < a3;
-
-    v0 = v0 + 1;
-    if (t1 != 0) { goto table_intp0x80; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_intp)(a0);
-
-    return (int32_t)v0;
-
-table_intp0x80:
-    v0 = (uintptr_t)v0 & 255;
-
-table_intp0x84:
-    a2 = v0 < v1;
-
-    if (a2 != 0) { goto table_intp0x1c; }
-
-    v1 = (uintptr_t)v1 << 3;
-    a1 = a1 + (uintptr_t)v1;
-
-    v0 = *(uint32_t *)((char *)a1 + -8);
+check_count:
+    if (idx < count)
+        goto loop;
 
     return 0;
 }
@@ -39383,50 +39407,33 @@ ISPAWBInterpolation10x90:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000019c44 origin=fragment_seed original=ISPAWBInterpolation2 */
-int64_t ISPAWBInterpolation2(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6)
+/*
+ * Fixed-point interpolation remnant.  The lift left both interpolation
+ * endpoints uninitialised (NULL object pointers); the live computation is the
+ * pointer-scaled denominator followed by the fixed-point multiply/divide pair.
+ * Keeping the pointer arithmetic is what folds this body into
+ * ISPAWBInterpolation1 in the object.
+ */
+int64_t ISPAWBInterpolation2(uint32_t value, uint32_t q, uint32_t unused,
+			     uint32_t x0, uint32_t arg4, uint32_t arg5,
+			     uint32_t arg6)
 {
-    uint32_t *local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+	uint32_t *endpoint = NULL;
+	uint32_t *y_base = NULL;
+	uintptr_t *result;
 
-    v1 = local_40;
-    s0 = local_3c;
-    v0 = a3 << a1;
-    s1 = s1 - a3;
-    a2 = a2 - (uintptr_t)v0;
-    v0 = (unsigned int *)&fix_point_mult2_32;
-    s1 = (uintptr_t)s1 << a1;
-    s2 = (unsigned int *)&fix_point_div_32;
-    a1 = v1 < s0;
-    s3 = a0;
+	(void)unused;
+	(void)arg4;
+	(void)arg5;
+	(void)arg6;
 
-    s2 = (unsigned int *)&fix_point_div_32;
-    if (a1 != 0) { goto ISPAWBInterpolation20x88; }
+	endpoint = endpoint - x0;
+	endpoint = (uint32_t *)((uintptr_t)endpoint << q);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult2_32)(a0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)(s3, v0, s1);
-
-    v0 = (uintptr_t)s0 + (uintptr_t)v0;
-
-ISPAWBInterpolation20x6c:
-    return (int64_t)v0;
-
-ISPAWBInterpolation20x88:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult2_32)(a0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)(s3, v0, s1);
-
-    v0 = (uintptr_t)s0 - (uintptr_t)v0;
-    goto ISPAWBInterpolation20x6c;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+	result = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult2_32)(value);
+	result = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)(value, (uintptr_t)result, (uintptr_t)endpoint);
+	result = (uintptr_t *)((uintptr_t)y_base + (uintptr_t)result);
+	return (int64_t)result;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000019cec origin=fragment_seed original=func_zone_ct_weight */
@@ -69958,46 +69965,46 @@ int32_t tisp_awb_param_array_get(uint32_t channel, void *out_buf,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000323a0 origin=fragment_seed original=tisp_awb_param_array_set */
-int32_t tisp_awb_param_array_set(uint32_t a0, uint32_t a1)
+/*
+ * Legacy (non-native) AWB parameter write: copy the caller's parameter block
+ * into the channel context, refresh the derived state, then let the hardware
+ * layer pick it up unless AWB is frozen.  The native AWB path keeps its own
+ * parameter store and ignores the legacy context below.  The caller owns a
+ * T41_AWB_PARAM_BYTES block.
+ */
+/* AWB runtime bytes used by the legacy parameter path. */
+struct t41_awb_runtime_flags {
+    uint8_t reserved[60064];
+    uint8_t params_changed;   /* tuning parameters need a refresh */
+    uint8_t freeze;           /* frozen: keep the hardware registers */
+};
+int32_t tisp_awb_param_array_set(uint32_t channel, uint32_t in_buf)
 {
-    if (t41_native_awb) return t41_native_awb_control(a0, T41_AWB_PARAMS, (void *)(uintptr_t)a1, T41_AWB_PARAM_BYTES, 0);
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *v0 = 0;
+    struct t41_awb_context *info;
+    struct t41_awb_runtime_flags *runtime;
+    uint8_t *params;
 
-    v0 = ((char *)&awb_info);
+    if (t41_native_awb)
+        return t41_native_awb_control(channel, T41_AWB_PARAMS,
+                                      (void *)(uintptr_t)in_buf,
+                                      T41_AWB_PARAM_BYTES, 0);
 
-    s1 = a0 << 2;
-    s1 = (uintptr_t)s1 + (uintptr_t)v0;
-    s2 = 65536;
-    s3 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0);
-    s0 = a0;
-    *(uint8_t *)((char *)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 4)) + (uintptr_t)s2) + -5472) = 1;
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)s3, (void *)(uintptr_t)a1, 4836);
+    info = (void *)(uintptr_t)awb_info[channel];
+    params = info->params;
+    runtime = (void *)info->runtime;
+    runtime->params_changed = 1;
+    memcpy(params, (void *)(uintptr_t)in_buf, T41_AWB_PARAM_BYTES);
+    ((int64_t (*)(uint32_t, uint8_t *))(uintptr_t)tisp_awb_params_refresh)(
+        channel, params);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_awb_params_refresh)(s0, s3);
+    /* Refresh may replace the per-channel context pointers. */
+    info = (void *)(uintptr_t)awb_info[channel];
+    runtime = (void *)info->runtime;
 
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    v0 = (uintptr_t)v0 + (uintptr_t)s2;
-    v0 = *(uint8_t *)((char *)v0 + -5471);
-
-    int _bc_v0_5 = v0 != 0;
-    v0 = (unsigned int *)&tisp_awb_ev_update_Ywgt;
-    if (_bc_v0_5) { goto tisp_awb_param_array_set0x9c; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_set_hardware_param)(s0);
-
-    v0 = (unsigned int *)&tisp_awb_ev_update_Ywgt;
-
-tisp_awb_param_array_set0x9c:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_ev_update_Ywgt)(s0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_show_para_update)(s0);
-
-    v0 = 0;
+    if (!runtime->freeze)
+        tisp_awb_set_hardware_param(channel);
+    tisp_awb_ev_update_Ywgt(channel);
+    tisp_awb_show_para_update(channel);
 
     return 0;
 }
@@ -93693,47 +93700,52 @@ tisp_defog_deinit0x138:
 #endif
 }
 
+/*
+ * Per-channel defog slot reached through the defog channel table.  This event
+ * path only touches the packed EV word; the slot also carries the tuning and
+ * runtime pointers used by the other defog helpers.
+ */
+struct t41_defog_ev_state {
+    uint8_t reserved_00[24];
+    uint32_t packed_ev;              /* 32-bit EV sample or saturation */
+};
+
+/*
+ * The defog channel table lives in the recovered BSS block behind
+ * ivdc_threshold_line; the leading words belong to the other recovered state.
+ */
+struct t41_defog_ev_table {
+    uint32_t reserved[16320];
+    struct t41_defog_ev_state *channel[2];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004bd1c origin=fragment_seed original=tisp_defog_ev_update */
-int32_t tisp_defog_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t tisp_defog_ev_update(uint32_t channel, uint32_t unused,
+                             uint32_t ev, uint32_t ev_high)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     /* Defog is deliberately bypassed until its interpolation path is safe. */
-    (void)a0;
-    (void)a1;
-    (void)a2;
-    (void)a3;
+    (void)channel;
+    (void)unused;
+    (void)ev;
+    (void)ev_high;
     return 0;
 #else
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t41_defog_ev_table *table;
+    struct t41_defog_ev_state *state;
+    uint32_t packed_ev;
 
-    v0 = a3 << 22;
-    a2 = a2 >> 10;
-    a2 = (uintptr_t)v0 | a2;
-    a3 = a3 >> 10;
-    v0 = -1;
-    v1 = (unsigned int *)&ivdc_threshold_line;
-    v1 = v1 + 16320;
-    if (a3 != 0) { a2 = v0; }
-    v0 = a0 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
+    packed_ev = (ev_high << 22) | (ev >> 10);
+    if (ev_high >> 10)
+        packed_ev = 0xffffffffU;
 
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint32_t *)((char *)v0 + 24);
+    table = (struct t41_defog_ev_table *)&ivdc_threshold_line;
+    state = table->channel[channel];
+    if (state->packed_ev == packed_ev)
+        return 0;
 
-    if (v1 == a2) { goto tisp_defog_ev_update0x64; }
-
-    *(uint32_t *)((char *)v0 + 24) = a2;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_update_trans_k)(a0);
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_defog_ev_update0x64:
-
-    v0 = 0;
-
+    state->packed_ev = packed_ev;
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_update_trans_k)(channel);
     return 0;
 #endif
 }
@@ -111771,46 +111783,46 @@ int32_t tisp_bcsh_ev_update(uint32_t ch, uint32_t a1, uint32_t ev_lo, uint32_t e
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005df3c origin=fragment_seed original=tisp_bcsh_ct_update */
-int32_t tisp_bcsh_ct_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+/*
+ * CT change for one BCSH channel.  When the 40-byte CCM attribute block
+ * is in manual mode its first byte takes precedence over the interpolated
+ * colour temperature and the call reports "handled" without touching the
+ * hardware.
+ * The (ct, ct2) pair is the AWB colour-temperature pair of the channel;
+ * x is the auxiliary value the CT fan-out passes to every unit.
+ *
+ * Otherwise the CT interpolation runs: a non-zero return means there is
+ * nothing new to program.  When it returns 0 the register image is rebuilt
+ * from the interpolated set and the write-register flag is raised for the
+ * frame-down interrupt.
+ */
+/* BCSH channel state bytes used by this path. */
+struct t41_bcsh_state {
+    uint8_t reserved0[172];
+    uint8_t ccm_manual_en;   /* first byte of the 40-byte CCM attribute block */
+    uint8_t reserved1[335 - 173];
+    uint8_t write_reg_pending;  /* set until the registers have been written */
+};
+int32_t tisp_bcsh_ct_update(uint32_t channel, uint32_t x, uint32_t ct, uint32_t ct2)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t41_bcsh_state *info;
+    uint32_t ret;
 
-    v1 = ((char *)&bcsh_info);
+    info = (void *)(uintptr_t)(&bcsh_info)[channel];
 
-    s1 = a0 << 2;
-    s1 = (uintptr_t)s1 + (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)s1 + 0);
-    s0 = 1;
-    v1 = *(uint8_t *)((char *)v1 + 172);
+    if (info->ccm_manual_en == 1)
+        return 1;
 
-    v0 = (unsigned int *)&tisp_bcsh_interp_by_ct;
-    if (v1 == s0) { goto tisp_bcsh_ct_update0x6c; }
+    ret = ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))(uintptr_t)
+           tisp_bcsh_interp_by_ct)(channel, x, ct, ct2);
+    if (ret != 0)
+        return 0;
 
-    s2 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ct)(a0, a1, a2, a3);
+    tisp_bcsh_aitp_to_hard(channel);
 
-    s0 = v0;
-    if (v0 != 0) { goto tisp_bcsh_ct_update0x88; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(s2);
-
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    v1 = 1;
-    *(uint8_t *)((char *)v0 + 335) = v1;
-
-tisp_bcsh_ct_update0x6c:
-
-    v0 = s0;
-
-    return (int32_t)v0;
-
-tisp_bcsh_ct_update0x88:
-    s0 = 0;
-    goto tisp_bcsh_ct_update0x6c;
+    /* The interpolation may have replaced the channel context pointer. */
+    info = (void *)(uintptr_t)(&bcsh_info)[channel];
+    info->write_reg_pending = 1;
 
     return 0;
 }
@@ -120095,22 +120107,38 @@ int32_t tisp_ccm_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
     return 0;
 }
 
+/*
+ * Per-channel CCM state reached through the channel table anchored at
+ * ivdc_threshold_line.  A slot owns the user parameter block that the
+ * interpolation helpers consume and caches the colour temperature used for
+ * the CT interpolation step.
+ */
+struct t41_ccm_params {
+    uint8_t bytes[T41_CCM_PARAM_BYTES];
+};
+
+struct t41_ccm_slot {
+    struct t41_ccm_params *params;   /* parameter block copied from user space */
+    uint8_t reserved[140];
+    uint32_t ct;                     /* current colour temperature */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066294 origin=fragment_seed original=tisp_ccm_param_array_set */
-int32_t tisp_ccm_param_array_set(uint32_t a0, uint32_t a1)
+int32_t tisp_ccm_param_array_set(uint32_t channel, uint32_t in_buf)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     uint8_t *info;
     short matrix[9];
     uint32_t sat;
     int ret = -ENODEV;
-    if (a0 != 0 || !t41_kernel_data_ptr((void *)(uintptr_t)a1) ||
-        t41_ccm_select((void *)(uintptr_t)a1, T41_CCM_PARAM_BYTES, 5000, 0, matrix, &sat))
+    if (channel != 0 || !t41_kernel_data_ptr((void *)(uintptr_t)in_buf) ||
+        t41_ccm_select((void *)(uintptr_t)in_buf, T41_CCM_PARAM_BYTES, 5000, 0, matrix, &sat))
         return -EINVAL;
     mutex_lock(&t41_ccm_lock);
     info = (uint8_t *)(uintptr_t)ccm_info;
     if (t41_kernel_data_ptr(info)) {
         memcpy((void *)(uintptr_t)*(uint32_t *)(void *)info,
-               (void *)(uintptr_t)a1, T41_CCM_PARAM_BYTES);
+               (void *)(uintptr_t)in_buf, T41_CCM_PARAM_BYTES);
         ret = 0;
     }
     mutex_unlock(&t41_ccm_lock);
@@ -120118,25 +120146,15 @@ int32_t tisp_ccm_param_array_set(uint32_t a0, uint32_t a1)
         tx_isp_t41_calibrated_ccm_apply();
     return ret ? ret : t41_ccm_error;
 #endif
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    struct t41_ccm_slot *slot;
 
-    s1 = a0 << 2;
-    s1 = s1 + (uintptr_t)&ivdc_threshold_line;
-    s0 = a0;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0)), (void *)(uintptr_t)a1, 148);
+    slot = ((struct t41_ccm_slot **)&ivdc_threshold_line)[channel];
+    memcpy(slot->params, (void *)(uintptr_t)in_buf, T41_CCM_PARAM_BYTES);
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ccm_interp_by_ct)(s0, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 144), 1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_interp_by_ev)(s0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_matrix_trans_by_sat)(s0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_write_reg)(s0);
-
-    v0 = 0;
-
+    tisp_ccm_interp_by_ct(channel, slot->ct, 1);
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_interp_by_ev)(channel);
+    tisp_ccm_matrix_trans_by_sat(channel);
+    tisp_ccm_write_reg(channel);
     return 0;
 }
 
@@ -133627,6 +133645,33 @@ int32_t system_irq_func_set(int32_t vinum, int32_t slot_offset, int32_t callback
     return 0;
 }
 
+/*
+ * The extended subdevice's first core pointer, the core's per-sensor
+ * attribute pointer and the ten frame-start event slots (pending word
+ * first, argument second; slot five is the sensor flip).
+ */
+struct t41_fs_work_slot {
+	uint32_t pending;
+	uint32_t value;
+};
+
+struct t41_fs_work_core {
+	uint8_t reserved_000[360];
+	void *sensor_attr;			/* +0x168 */
+	uint8_t reserved_16c[112];
+	struct t41_fs_work_slot slots[10];	/* +0x1dc */
+};
+
+struct t41_fs_work_subdev {
+	uint8_t reserved_000[268];
+	struct t41_fs_work_core *core;		/* +0x10c */
+};
+
+struct t41_fs_work_sensor_attr {
+	uint8_t reserved_000[296];
+	uint32_t frame_start;			/* +0x128 */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072544 origin=fragment_seed original=ispcore_irq_main_fs_work */
 void ispcore_irq_main_fs_work(void *work)
 {
@@ -133644,27 +133689,39 @@ void ispcore_irq_main_fs_work(void *work)
 	(void)work;
 	if (!core_sd)
 		return;
-	core = *(uintptr_t *)(core_sd + 268);
+	core = *(uintptr_t *)(core_sd +
+			      offsetof(struct t41_fs_work_subdev, core));
 	if (!core)
 		return;
-	stream = *(uintptr_t *)(core + 360);
+	stream = *(uintptr_t *)(core +
+				offsetof(struct t41_fs_work_core, sensor_attr));
 
 	for (index = 0; index < 10; index++) {
 		volatile uint32_t *pending =
-			(volatile uint32_t *)(core + 476 + index * 8);
+			(volatile uint32_t *)(core +
+				offsetof(struct t41_fs_work_core, slots) +
+				index * sizeof(struct t41_fs_work_slot));
 		int32_t event = sensor_event[index];
 
 		if (!*pending)
 			continue;
 		if (index == 5) {
 			event_arg[0] = 0;
-			event_arg[1] = *(uint32_t *)(core + 520);
+			event_arg[1] = *(uint32_t *)(core +
+				offsetof(struct t41_fs_work_core, slots) +
+				5 * sizeof(struct t41_fs_work_slot) +
+				offsetof(struct t41_fs_work_slot, value));
 			ispcore_sensor_ops_ioctl(core_sd, 0x02000010,
 						 (uintptr_t)&event_arg[0]);
-			*(volatile uint32_t *)(core + 516) = 0;
+			*(volatile uint32_t *)(core +
+				offsetof(struct t41_fs_work_core, slots) +
+				5 * sizeof(struct t41_fs_work_slot)) = 0;
 			continue;
 		}
-		if (!stream || *(uint32_t *)(stream + 296) != 1 || event == -1)
+		if (!stream || *(uint32_t *)(stream +
+				offsetof(struct t41_fs_work_sensor_attr,
+					 frame_start)) != 1 ||
+		    event == -1)
 			continue;
 
 		event_arg[0] = 0;
