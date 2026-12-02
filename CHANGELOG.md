@@ -174,7 +174,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   handlers are now emitted and move the .bss anchors; with layout masking (audit normcmp.py) only the 7 repaired
   functions + one anchor-scheduled function differ. Guard `tests/check_t21_t23_jalr.sh --mutate` in `make check`
   (uncompiled lifted statics listed by name). Device smoke T23 Jooan: apitest sys,fs,isp 113 PASS / 0 FAIL on the installed and on the fix ko, timpsd 2 min snapshot 200, 0 oops, installed ko restored; T21 QEMU boot + reload (see openimp #1131).
-## 2026-12-02: AWB study A' / B / C host prototypes, every switch default off (openimp #1133, branch only, not device-tested)
+## 2026-12-02: AWB study A' / B / C host prototypes, every switch default off (openimp #1133, in next with every switch 0 = vendor; device box pass pending)
 
 - Shared leaves in `driver/common/`: `tx_isp_awb_prior.h` (B: EV blend of the CT thresholds / CT-prior pair, a
   transcription of the T23 vendor `JZ_Isp_Awb` table step; 0 mismatches against the vendor tx-isp-t23.ko in Unicorn on
