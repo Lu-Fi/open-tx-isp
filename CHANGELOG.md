@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-02: T40 /proc/jz/isp/isp-fs shows the open frame ring (openimp #1119, beyond vendor with user OK)
+
+- `t40_isp_framesource_show`: the open frame path keeps its buffers in its own ring, not in the vendor channel lists /
+  vb counters, so isp-fs showed blank pixformat and done/output counts 0 while frames flowed. Per channel it now prints,
+  in the vendor layout: pixformat from the cached format (NV12 fourcc), queue count/addresses from the qbuf shadow,
+  done count/addresses from the frame-done ring, output buffers = ring pushes, lost buffers = ring overflows, per buffer
+  state/driver state, and a `note:` line (buf_qcnt/buf_dqcnt have no equivalent; channel qbuf/dqbuf counts instead).
+  Display only, frame path unchanged; documented in docs/BEYOND_VENDOR.md (user decision 2026-12-02, option b).
+- check-soc t40: only `t40_isp_framesource_show` changes (ring objects via asm `la`, new strings in `.rodata.t40fs`).
+  Guard in `tests/check_t40_lift_fixes.sh` (7 mutations). QEMU t40 + Eufy .184 runtime reload: counters move with the
+  stream, all /proc/jz/isp entries rc 0, 0 oops.
+
 ## 2026-12-02: T40 lift bugs: isp_printf argument lists, slake 0x24 pulse, dual-MIPI channel, VIN state for isp-w00 (openimp #1116 #1121 #1122 #1119)
 
 - #1116: 102 lifted `isp_printf` sites in `driver/t40/tx_isp_t40_recovered.c` passed fewer arguments than their format

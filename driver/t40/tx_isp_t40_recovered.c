@@ -46731,6 +46731,12 @@ isp_framesource_show0x468:
  * (they move ~0x2400 bytes in .bss and every lifted access shifts, check-soc t40); the asm `la` keeps the lifted layout. */
 #define T40_BSS_ADDR(sym) ({ void *__a; __asm__("la %0, " #sym : "=r"(__a)); __a; })
 
+/* openimp #1119: new isp-fs strings in their own section (string literals would renumber every later $LC, check-soc) */
+static const char t40_fs_ring_buf_fmt[] __attribute__((section(".rodata.t40fs"))) = "buf:%d, state:%d, buf_state:%d\n";
+static const char t40_fs_ring_note_fmt[] __attribute__((section(".rodata.t40fs"))) =
+    "note: open frame ring (vendor lists unused): state 0 free 1 queued 3 active 4 done; "
+    "buf_qcnt/buf_dqcnt not kept per buffer, channel qbuf %u dqbuf %u\n";
+
 noinline int t40_isp_framesource_show(struct seq_file *m, void *v)
 {
     uintptr_t sd = (uintptr_t)m->private, fs;
@@ -46750,8 +46756,27 @@ noinline int t40_isp_framesource_show(struct seq_file *m, void *v)
         seq_printf(m, "chan status: %s\n", *(int32_t *)(ch + 0x2e4) == 4 ? "running" : "stop");
         if (*(int32_t *)(ch + 0x2e4) != 4)
             continue;
-        seq_printf(m, "output pixformat: %c%c%c%c\n", *(char *)(ch + 0x254), *(char *)(ch + 0x255),
-                   *(char *)(ch + 0x256), *(char *)(ch + 0x257));
+        /*
+         * openimp #1119 option (b), beyond vendor (user OK 2026-12-02, docs/BEYOND_VENDOR.md): the open frame path keeps
+         * its buffers in its own ring (regtrace_framechan_qbuf_* shadow, regtrace_irq_frame_done_queue_*), not in the
+         * vendor lists at ch+0x21c/+0x228 or the vb counters, so this show prints the ring in the vendor layout where a
+         * field maps.  Display only.  Ring objects by asm la (a C reference reorders the lifted .bss, #1103).
+         */
+        if (i < 4) {
+            uint8_t *fmt_ready = T40_BSS_ADDR(regtrace_framechan_format_ready);
+            struct regtrace_frame_image_format *fmt = T40_BSS_ADDR(regtrace_framechan_formats);
+            uint32_t pf = *(int32_t *)(fmt_ready + 4 * i) ? fmt[i].pix.pixelformat : *(uint32_t *)(ch + 0x254);
+
+            /* the cache holds the normalised libimp value (NV12 = pool enum 0 / enum 10): show the fourcc like the OEM */
+            if (*(int32_t *)(fmt_ready + 4 * i) && (pf == REGTRACE_TISP_PIX_FMT_NV12_POOL ||
+                                                    pf == REGTRACE_TISP_PIX_FMT_NV12_ENUM))
+                pf = REGTRACE_TISP_PIX_FMT_NV12_FOURCC;
+
+            seq_printf(m, "output pixformat: %c%c%c%c\n", (char)pf, (char)(pf >> 8), (char)(pf >> 16), (char)(pf >> 24));
+        } else {
+            seq_printf(m, "output pixformat: %c%c%c%c\n", *(char *)(ch + 0x254), *(char *)(ch + 0x255),
+                       *(char *)(ch + 0x256), *(char *)(ch + 0x257));
+        }
         seq_printf(m, "output resolution: %d * %d\n", *(int32_t *)(ch + 0x24c), *(int32_t *)(ch + 0x250));
         seq_printf(m, "scaler : %s\n", *(uint8_t *)(ch + 0x290) ? "enable" : "disable");
         if (*(uint8_t *)(ch + 0x290)) {
@@ -46766,6 +46791,51 @@ noinline int t40_isp_framesource_show(struct seq_file *m, void *v)
             seq_printf(m, "crop height: %d\n", *(int32_t *)(ch + 0x28c));
         }
         seq_printf(m, "the state of buffers:\n");
+        if (i < 4) {
+            uint32_t (*qst)[REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX] = T40_BSS_ADDR(regtrace_framechan_qbuf_state);
+            uint32_t (*qdst)[REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX] = T40_BSS_ADDR(regtrace_framechan_qbuf_driver_state);
+            uint32_t (*qph)[REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX] = T40_BSS_ADDR(regtrace_framechan_qbuf_phys);
+            uint32_t (*dph)[REGTRACE_IRQ_FRAME_DONE_QUEUE_MAX] = T40_BSS_ADDR(regtrace_irq_frame_done_queue_phys);
+            uint32_t *dhead = T40_BSS_ADDR(regtrace_irq_frame_done_queue_head);
+            uint32_t *dcnt = T40_BSS_ADDR(regtrace_irq_frame_done_queue_count);
+            uint32_t *push = T40_BSS_ADDR(regtrace_irq_frame_done_queue_push_count);
+            uint32_t *ovf = T40_BSS_ADDR(regtrace_irq_frame_done_queue_overflow_count);
+            spinlock_t *dlock = T40_BSS_ADDR(regtrace_irq_frame_done_queue_lock);
+            struct regtrace_framechan_diag *dg = T40_BSS_ADDR(regtrace_framechan_diag);
+            uint32_t done_phys[REGTRACE_IRQ_FRAME_DONE_QUEUE_MAX], nd, head, q = 0;
+
+            for (k = 0; k < REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX; k++)
+                q += qst[i][k] == REGTRACE_FRAMECHAN_SHADOW_STATE_QUEUED || qst[i][k] == REGTRACE_FRAMECHAN_SHADOW_STATE_ACTIVE;
+            seq_printf(m, "queue count: %d\n", q);
+            for (k = 0; k < REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX; k++)
+                if (qst[i][k] == REGTRACE_FRAMECHAN_SHADOW_STATE_QUEUED || qst[i][k] == REGTRACE_FRAMECHAN_SHADOW_STATE_ACTIVE)
+                    seq_printf(m, "queue addr: 0x%08lx\n", (unsigned long)qph[i][k]);
+            spin_lock_irqsave(&dlock[i], flags);
+            nd = dcnt[i] < REGTRACE_IRQ_FRAME_DONE_QUEUE_MAX ? dcnt[i] : REGTRACE_IRQ_FRAME_DONE_QUEUE_MAX;
+            head = dhead[i];
+            for (k = 0; k < (int)nd; k++)
+                done_phys[k] = dph[i][(head + k) % REGTRACE_IRQ_FRAME_DONE_QUEUE_MAX];
+            spin_unlock_irqrestore(&dlock[i], flags);
+            seq_printf(m, "done count: %d\n", nd);
+            for (k = 0; k < (int)nd; k++)
+                seq_printf(m, "done addr: 0x%08lx\n", (unsigned long)done_phys[k]);
+            seq_printf(m, "the output buffers is: %d\n", push[i]);
+            seq_printf(m, "the losted buffers is: %d\n", ovf[i]);
+            if (i == 0) {
+                uint8_t *pq = T40_BSS_ADDR(pre_queue_attr);
+
+                seq_printf(m, "ch0_pre_dequeue_drop is: %d\n", *(int32_t *)(pq + 0x6c));
+                seq_printf(m, "ch0_pre_dequeue_intc_ahead_cnt is: %d\n", pq[0x69]);
+                seq_printf(m, "pdq cnt: %d, pdq intc cnt:%d\n", *(int32_t *)(pq + 0x70),
+                           *(int32_t *)(pq + 0x74));
+            }
+            seq_printf(m, "---------------------------\n");
+            for (k = 0; k < REGTRACE_FRAMECHAN_QBUF_SHADOW_MAX; k++)
+                if (qph[i][k] || qst[i][k])
+                    seq_printf(m, t40_fs_ring_buf_fmt, k, qst[i][k], qdst[i][k]);
+            seq_printf(m, t40_fs_ring_note_fmt, dg[i].qbuf, dg[i].dqbuf);
+            continue;
+        }
         spin_lock_irqsave((spinlock_t *)(ch + 0x2d0), flags);
         seq_printf(m, "queue count: %d\n", *(int32_t *)(ch + 0x224));
         h = (struct list_head *)(ch + 0x21c);

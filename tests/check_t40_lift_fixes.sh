@@ -10,6 +10,7 @@
 # 4. #1121 csi_phy_start dual-MIPI picks channel (ch1 empty or MIPI ? 1 : 2) (OEM 0x9618 movn).
 # 5. #1119 a successful sensor stream on/off sets the VIN state word vin + 0x138 + vinum * 4 to 4 / 3 (OEM vin_s_stream
 #    0x16e74; isp-w00 prints the sensor lines only at 4) and vin + 0x38 holds the isp-w00 fops (OEM 0x7628).
+# 6. #1119 option b (beyond vendor, user OK): isp-fs prints the open frame ring counters (display only).
 # --mutate: each check must also fail on a one-line mutation of the source.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t40}
@@ -76,6 +77,9 @@ EOF
 	body=$(awk '/^int tx_isp_vin_probe\(struct platform_device \*pdev\)$/{p=1} p{print} p&&/^}/{exit}' "$src")
 	echo "$body" | grep -q '__asm__("la %0, t40_isp_proc_fops" : "=r"(v1));' ||
 		{ echo "check_t40_lift_fixes: #1119 vin + 0x38 does not get the isp-w00 fops"; bad=1; }
+	body=$(awk '/^noinline int t40_isp_framesource_show\(struct seq_file \*m, void \*v\)$/{p=1} p{print} p&&/^}/{exit}' "$src")
+	echo "$body" | grep -q 'push = T40_BSS_ADDR(regtrace_irq_frame_done_queue_push_count);' && echo "$body" | grep -q 'seq_printf(m, "the output buffers is: %d\\n", push\[i\]);' ||
+		{ echo "check_t40_lift_fixes: #1119 isp-fs does not print the open frame ring counters"; bad=1; }
 	return $bad
 }
 
@@ -89,7 +93,8 @@ for m in 's/, 2689, \(t40_pf_[0-9]*\), 2689, v1); }/, 2689, \1, 2689); }/' \
 	 's/(36, r24 \& (-2));/(36, (uintptr_t)a2 \& (-2));/' \
 	 's/        second = 2;/        second = 1;/' \
 	 's/            \*vin_state = 4;/            *vin_state = 3;/' \
-	 's/__asm__("la %0, t40_isp_proc_fops" : "=r"(v1));/v1 = (uint32_t *)0xd1c;/'; do
+	 's/__asm__("la %0, t40_isp_proc_fops" : "=r"(v1));/v1 = (uint32_t *)0xd1c;/' \
+	 's/"the output buffers is: %d\\n", push\[i\]);/"the output buffers is: %d\\n", *(int32_t *)(ch + 0x2f8));/'; do
 	n=$((n + 1))
 	sed "$m" "$f" > "$tmp/m.c"
 	cmp -s "$f" "$tmp/m.c" && { echo "check_t40_lift_fixes: mutation $n did not apply"; exit 1; }
