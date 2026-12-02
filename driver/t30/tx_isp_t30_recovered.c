@@ -21134,6 +21134,7 @@ frame_channel_unlocked_ioctl0x138:
     a0 = 2;
 
 frame_channel_unlocked_ioctl0x144:
+    /* #1131: OEM print tail (0x138 path: v0 = isp_printf, a0 = 2); the memcpy path calls memcpy itself */
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(a0, (uintptr_t)a1, (uintptr_t)a2);	/* #369 fmt a1, arg a2 */
 
 frame_channel_unlocked_ioctl0x14c:
@@ -21406,8 +21407,11 @@ frame_channel_unlocked_ioctl0x4fc:
     a1 = s8 + 568;
     a0 = s8 + 68;
 
-    v0 = (uintptr_t *)&memcpy;
-    goto frame_channel_unlocked_ioctl0x144;
+    /* #1131 (T30): OEM 0x144 is `jalr v0`; on this path v0 = memcpy (a0 = chan + 68, a1 = chan + 568,
+     * a2 = 32), on the 0x138 path v0 = isp_printf.  The lift sent both through isp_printf, so this path
+     * printed with the channel pointer as level and the format copy never happened. */
+    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)a0, (const void *)(uintptr_t)a1, (size_t)a2);
+    goto frame_channel_unlocked_ioctl0x14c;
 
 frame_channel_unlocked_ioctl0x548:
     a0 = *(uint32_t *)((char *)s8 + 524);

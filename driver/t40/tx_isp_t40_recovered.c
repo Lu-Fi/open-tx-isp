@@ -31256,6 +31256,20 @@ tx_isp_vic_activate_subdev0xb0:
     return 0;
 }
 
+/*
+ * #1131 (T40): print tails of tx_isp_vic_start / tx_isp_unlocked_ioctl that the lifter emitted as a
+ * one-argument isp_printf(a0) (format and arguments dropped).  Strings from the stock
+ * vendor-tx-isp-t40.ko (md5 e64d88e9): $LC14 0x25c0, $LC27 0x3054, $LC30 0x33c8, $LC26 0x3280,
+ * $LC23 0x14cdc; function names .rodata+588 (0x25b4) and .rodata+4288 (0x14c94).
+ */
+static const char t40_j1131_fn_vic_start[] = "tx_isp_vic_start";
+static const char t40_j1131_vic_index[] = "%s:%d###vic index %d, vinum is %d, dbus type %d\n";
+static const char t40_j1131_gpio_mode[] = "[ %s:%d ] not support the gpio mode!\n";
+static const char t40_j1131_no_if[] = "[ %s:%d ] do not support this interface\n";
+static const char t40_j1131_vic_ctrl[] = "[ %s:%d ] VIC_CTRL : %08x\n";
+static const char t40_j1131_fn_dual_buf[] = "tx_isp_dualsensor_set_buf";
+static const char t40_j1131_tsize[] = "[ %s:%d ]  tsize is %d,%d, paddr is 0x%p\n";
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001b28 origin=fragment_seed original=tx_isp_vic_start */
 int64_t tx_isp_vic_start(uintptr_t a0, uint32_t a1)
 {
@@ -31309,7 +31323,10 @@ int64_t tx_isp_vic_start(uintptr_t a0, uint32_t a1)
     v0 = *(uint32_t *)((char *)v0 + 20);
     local_10 = s5;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+    /* #1131: OEM 0x25e8 print tail (isp_printf via s2), format and arguments restored */
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_j1131_vic_index, t40_j1131_fn_vic_start, 213,
+                                            (uint32_t)(uintptr_t)s5, (uint32_t)(uintptr_t)s3,
+                                            (uint32_t)(uintptr_t)v0);
 
     v0 = *(uint32_t *)((char *)s7 + 328);
     v1 = *(uint32_t *)((char *)v0 + 20);
@@ -32134,15 +32151,19 @@ tx_isp_vic_start0xb00:
     a3 = 470;
 
 tx_isp_vic_start0xb04:
-    a1 = (uint32_t *)&LC27;
+    a1 = (uint32_t *)t40_j1131_gpio_mode;   /* #1131: OEM $LC27 0x3054 */
     a2 = s6 + 220;
     a0 = 0;
 
 tx_isp_vic_start0xb14:
     s1 = -1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+    /* #1131: OEM 0x305c print tail (isp_printf via s2): level a0, format a1, fn name, line a3 */
+    v0 = (uintptr_t *)(uintptr_t)isp_printf((uint32_t)(uintptr_t)a0, (const char *)a1,
+                                            t40_j1131_fn_vic_start, (uint32_t)(uintptr_t)a3);
 
 tx_isp_vic_start0xb1c:
+    /* #1131: OEM 0x3064..0x3068 epilogue returns s1 (move v0,s1), not the isp_printf result */
+    v0 = s1;
     return (int64_t)v0;
 
 tx_isp_vic_start0xb20:
@@ -32334,7 +32355,9 @@ tx_isp_vic_start0xd14:
 
     *(uint32_t *)((char *)v0 + 0) = v1;
     local_10 = *(uint32_t *)((char *)((*(uint32_t *)((char *)((uintptr_t)s0) + 232)) + (uintptr_t)s1) + 0);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+    /* #1131: OEM 0x3364 print tail (isp_printf via s2), format $LC26 0x3280, line 532 */
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_j1131_vic_ctrl, t40_j1131_fn_vic_start, 532,
+                                            (uint32_t)(uintptr_t)local_10);
 
     v0 = *(uint32_t *)((char *)(s0) + 232);
     goto tx_isp_vic_start0x4b0;
@@ -32363,7 +32386,7 @@ tx_isp_vic_start0xe2c:
     goto tx_isp_vic_start0xd14;
 
 tx_isp_vic_start0xe78:
-    a1 = (uint32_t *)&LC30;
+    a1 = (uint32_t *)t40_j1131_no_if;   /* #1131: OEM $LC30 0x33c8 */
     a2 = s6 + 220;
 
     a0 = 1;
@@ -52937,7 +52960,10 @@ tx_isp_unlocked_ioctl0x1df0:
 
     s3 = (uintptr_t)s3 + (uintptr_t)s0;
     (*__p_10) = s3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+    /* #1131: OEM 0x14ce8 print tail (isp_printf via s4), format $LC23 0x14cdc, line 1062 */
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_j1131_tsize, t40_j1131_fn_dual_buf, 1062,
+                                            (uint32_t)(*__p_10), (uint32_t)(*__p_14),
+                                            (uint32_t)(*__p_18));
 
     v0 = (*__p_28);
 
@@ -119059,8 +119085,9 @@ ispcore_core_ops_init0xb4:
     goto ispcore_core_ops_init0x80;
 
 ispcore_core_ops_init0x190:
+    /* #1131: OEM 0x7ac68 jalr v0 = private_spin_unlock_irqrestore(s7, flags) (v0 loaded 0x7abf4/0x7abf8,
+     * a0 = s7 in the 0x7ac00 delay slot); the lifted extra isp_printf(lock pointer as level, no format) is dropped */
     private_spin_unlock_irqrestore();
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
 
     a2 = *(uint32_t *)((char *)s1 + 4);
     v0 = (uintptr_t)a2 * s6;

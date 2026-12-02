@@ -222,6 +222,7 @@ t23_param_own_check:
 	sh ./check_t21_t23_printf_args.sh --mutate ..
 	sh ./check_t23_sensor_ioctl.sh --mutate ../driver/t23
 	sh ./check_t21_t23_jalr.sh --mutate ..
+	sh ./check_t40_t30_jalr.sh --mutate ..
 	sh ./check_t23_ae_session_init.sh ../driver/t23
 	sh ./check_t23_sensor_session_reinit.sh ../driver/t23
 	sh ./check_t23_af_hw_param.sh ../driver/t23

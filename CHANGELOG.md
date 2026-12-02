@@ -19,6 +19,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   __func__, line and stack arguments (0x1f564, 0x1f758, 0x1f788, 0x1f8f4). `frame_channel_unlocked_ioctl` 0x11700
   calls `private_kmalloc(12, s7|0xc0)` (stock `jalr s4`) instead of isp_printf (dead path behind the readable
   dispatch). Guard `tests/check_t41_jalr_1131.sh --mutate` (openimp #1131).
+## 2026-12-02: T40/T30 lifted jalr sites (openimp #1131), T40 QEMU insmod IRQ window (openimp #1134)
+
+- T40 (#1131, stock vendor-tx-isp-t40.ko md5 e64d88e9): `ispcore_core_ops_init` 0x190 (OEM 0x7ac68 `jalr v0` =
+  `private_spin_unlock_irqrestore(s7, flags)`) is a real indirect call; the lift added an `isp_printf(lock pointer, ...)`
+  after it (pointer as level = always printed, stale a1 as format) - dropped. Print tails restored with the stock
+  format, function name, line and stack args: `tx_isp_vic_start` 0x25e8 ($LC14 "vic index"), 0x305c ($LC27 / $LC30 by
+  entry), 0x3364 ($LC26 VIC_CTRL), `tx_isp_unlocked_ioctl` 0x14ce8 ($LC23 tsize). `tx_isp_vic_start` 0xb1c returns s1
+  like the OEM epilogue (0x3068 `move v0,s1`), not the print result. The 6th site (`t40_ae_sensor_inform_unlocked`) is
+  an uncompiled lifted copy. 19 further format-less `isp_printf(N)` tails are listed in openimp #1138 (guard KNOWN list).
+- T30 (#1131): `frame_channel_unlocked_ioctl_raw` 0x144 is `jalr v0` with v0 = memcpy on the 0x4fc path (chan+68 <-
+  chan+568, 32 bytes) and isp_printf on the 0x138 path; the memcpy path called isp_printf(chan pointer, ...) - it now
+  calls memcpy. Not device-tested (ABUS T30 rules): owed row in DEVICE_PROOFS_OWED.md.
+- Guard: `tests/check_t40_t30_jalr.sh --mutate` (4 mutations).
+- T40 #1134 (QEMU insmod ISR NULL base): no driver change - the stock `tx_isp_subdev_init` also requests the IRQ
+  (0x15f40) before the ioremap (0x16074, `sw v0,232(a0)` 0x16088) and `tx_isp_request_irq` disables it only after
+  `request_threaded_irq` (0xe258 -> `disable_irq` 0xe33c); the QEMU ISP model keeps int_sta & int_en latched across the
+  core soft reset (0x24 bit 0) that the slake pulses, so the line fires at request time.
 
 ## 2026-12-02: T41 probe error prints with the stock arguments, #1129 guard reads the cast call form (openimp #1129)
 
