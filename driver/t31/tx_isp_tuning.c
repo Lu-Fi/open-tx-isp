@@ -13884,7 +13884,6 @@ static uint32_t awb_start_gain1_last;  /* OEM data_99f8c */
 static uint32_t awb_gain_history_gr[15];
 static uint32_t awb_gain_history_gb[15];
 static uint32_t awb_ct_history[15];
-static uint32_t awb_history_count;
 static uint32_t awb_history_reset = 1;
 static uint32_t awb_gain_original[2];
 static uint32_t awb_gr_offset = 0x400;
@@ -13904,8 +13903,10 @@ static int      awb_moa;               /* modified-on-apply flag */
 static uint32_t awb_ct_trend[6] = {
 	0x400, 0x400, 0x400, 0x400, 0x400, 0x400,
 };
-static uint32_t _awb_cluster_head[3];  /* cluster heads */
-static uint32_t _awb_cluster_tail[7];  /* 0x1c bytes tail */
+/* stock _awb_cluster .data defaults (tx-isp-t31.ko .data 0x2716c): words 0..2
+ * head, 3..9 tail; word 8 = ToleranceEn, word 9 = its hold threshold (#1125) */
+static uint32_t _awb_cluster_head[3] = { 0, 0x12c, 0x12c };
+static uint32_t _awb_cluster_tail[7] = { 0x12c, 2, 0xa, 0, 0, 0, 0x20 };
 static uint32_t _awb_cluster_ext1;     /* data_a9e4c */
 static uint32_t _awb_cluster_ext2;     /* data_a9e50 */
 static uint8_t  tisp_wb_zone_attr[0x2a3]; /* AWB zone attribute blob */
@@ -17952,191 +17953,6 @@ static uint8_t awb_zone_mean_u8(uint32_t numer, uint32_t denom)
 	return tx_isp_awb_zone_mean(numer, denom);
 }
 
-static uint32_t awb_clamp_u32(uint32_t value, uint32_t lo, uint32_t hi)
-{
-	if (value < lo)
-		return lo;
-	if (value > hi)
-		return hi;
-	return value;
-}
-
-static uint32_t awb_find_mesh_index(const uint32_t *table, uint32_t value)
-{
-	uint32_t idx;
-
-	for (idx = 0; idx < 14; ++idx) {
-		if (value < table[idx + 1])
-			break;
-	}
-
-	return idx;
-}
-
-static uint32_t awb_estimate_ct(uint32_t rg, uint32_t bg)
-{
-	const uint32_t *rg_pos = (const uint32_t *)_rg_pos;
-	const uint32_t *bg_pos = (const uint32_t *)_bg_pos;
-	const uint32_t *ct_mesh = (const uint32_t *)_color_temp_mesh;
-	uint32_t q = _AwbPointPos[0] & 0x1f;
-	uint32_t rounding = q ? (1u << ((q - 1) & 0x1f)) : 0;
-	uint32_t rg_clamped;
-	uint32_t bg_clamped;
-	uint32_t rg_idx;
-	uint32_t bg_idx;
-	u32 mesh_q;
-	u64 ct_q;
-	static unsigned int ct_diag_count;
-
-	if (!rg_pos || !bg_pos || !ct_mesh)
-		return 5000;
-
-	rg_clamped = awb_clamp_u32(rg, rg_pos[0], rg_pos[14]);
-	bg_clamped = awb_clamp_u32(bg, bg_pos[0], bg_pos[14]);
-	rg_idx = awb_find_mesh_index(rg_pos, rg_clamped);
-	bg_idx = awb_find_mesh_index(bg_pos, bg_clamped);
-
-	if (rg_idx >= 14)
-		rg_idx = 13;
-	if (bg_idx >= 14)
-		bg_idx = 13;
-
-	{
-		const uint32_t *row0 = ct_mesh + (bg_idx * 15);
-		const uint32_t *row1 = ct_mesh + ((bg_idx + 1) * 15);
-		u32 rg_q = rg_clamped << q;
-		u32 bg_q = bg_clamped << q;
-		u32 row0_q = ISPAWBInterpolation1(q, rg_q,
-			rg_pos[rg_idx], rg_pos[rg_idx + 1],
-			row0[rg_idx], row0[rg_idx + 1]);
-		u32 row1_q = ISPAWBInterpolation1(q, rg_q,
-			rg_pos[rg_idx], rg_pos[rg_idx + 1],
-			row1[rg_idx], row1[rg_idx + 1]);
-
-		mesh_q = ISPAWBInterpolation2(q, bg_q,
-			bg_pos[bg_idx], bg_pos[bg_idx + 1],
-			row0_q, row1_q);
-
-		ct_diag_count++;
-		if (ct_diag_count <= 5 || (ct_diag_count % 300) == 0) {
-			pr_info("AWB_CT_DIAG[%u]: rg=%u bg=%u q=%u "
-				"rg_pos[0]=%u rg_pos[14]=%u "
-				"bg_pos[0]=%u bg_pos[14]=%u "
-				"rg_clamped=%u bg_clamped=%u "
-				"rg_idx=%u bg_idx=%u\n",
-				ct_diag_count, rg, bg, q,
-				rg_pos[0], rg_pos[14],
-				bg_pos[0], bg_pos[14],
-				rg_clamped, bg_clamped,
-				rg_idx, bg_idx);
-			pr_info("AWB_CT_DIAG[%u]: row0[%u]=%u row0[%u]=%u "
-				"row1[%u]=%u row1[%u]=%u "
-				"rg_q=%u bg_q=%u row0_q=%u row1_q=%u mesh_q=%u\n",
-				ct_diag_count,
-				rg_idx, row0[rg_idx], rg_idx + 1, row0[rg_idx + 1],
-				rg_idx, row1[rg_idx], rg_idx + 1, row1[rg_idx + 1],
-				rg_q, bg_q, row0_q, row1_q, mesh_q);
-		}
-	}
-
-	if (mesh_q == 0)
-		return 5000;
-
-	/* OEM: fix_point_div_32(q, 0xf4240 << q, mesh_q) >> q
-	 * = ((1000000 << q) << q) / mesh_q >> q
-	 * = (1000000 << 2q) / mesh_q >> q
-	 * = (1000000 << q) / mesh_q
-	 *
-	 * mesh_q is in Q-format (actual_value << q), so final CT is:
-	 * (1000000 << q) / (actual_value << q) = 1000000 / actual_value
-	 *
-	 * Bug fix: previous code had (1000000 << q) / mesh_q >> q which
-	 * double-divided by 2^q, producing CT ~= 2 instead of ~5000.
-	 */
-	ct_q = div_u64((u64)1000000 << (q * 2u), mesh_q);
-
-	if (ct_diag_count <= 5 || (ct_diag_count % 300) == 0) {
-		u32 old_ct_q = (u32)div_u64((u64)1000000 << q, mesh_q);
-		pr_info("AWB_CT_DIAG[%u]: mesh_q=%u ct_q=%llu "
-			"result_ct=%u (old_buggy_ct=%u)\n",
-			ct_diag_count, mesh_q, ct_q,
-			(uint32_t)((ct_q + rounding) >> q),
-			q ? (old_ct_q >> q) : old_ct_q);
-	}
-
-	return (uint32_t)((ct_q + rounding) >> q);
-}
-
-static void awb_history_fill(uint32_t gr, uint32_t gb, uint32_t ct)
-{
-	int i;
-
-	for (i = 0; i < 15; ++i) {
-		awb_gain_history_gr[i] = gr;
-		awb_gain_history_gb[i] = gb;
-		awb_ct_history[i] = ct;
-	}
-
-	awb_history_count = 1;
-	awb_history_reset = 0;
-}
-
-static void awb_history_push(uint32_t gr, uint32_t gb, uint32_t ct)
-{
-	memmove(awb_gain_history_gr, awb_gain_history_gr + 1,
-		(sizeof(awb_gain_history_gr[0]) * 14));
-	memmove(awb_gain_history_gb, awb_gain_history_gb + 1,
-		(sizeof(awb_gain_history_gb[0]) * 14));
-	memmove(awb_ct_history, awb_ct_history + 1,
-		(sizeof(awb_ct_history[0]) * 14));
-	awb_gain_history_gr[14] = gr;
-	awb_gain_history_gb[14] = gb;
-	awb_ct_history[14] = ct;
-	if (awb_history_count < 15)
-		awb_history_count++;
-}
-
-static void awb_history_average(uint32_t *gr, uint32_t *gb, uint32_t *ct)
-{
-	u64 gr_sum = 0;
-	u64 gb_sum = 0;
-	u64 ct_sum = 0;
-	u32 weight_sum = 0;
-	u32 window;
-	u32 start;
-	u32 weight;
-	int i;
-
-	if (!gr || !gb || !ct || awb_history_count == 0)
-		return;
-
-	/* OEM uses _awb_cof[0] as window size, not full history.
-	 * With _awb_cof[0]=1, only the latest entry is used (no averaging).
-	 * This prevents over-smoothing that blocks AWB adaptation. */
-	window = _awb_cof[0];
-	if (window == 0)
-		window = 1;
-	if (window > awb_history_count)
-		window = awb_history_count;
-
-	start = 15 - window;
-	weight = start;
-	for (i = start; i < 15; ++i) {
-		weight++;
-		gr_sum += (u64)weight * awb_gain_history_gr[i];
-		gb_sum += (u64)weight * awb_gain_history_gb[i];
-		ct_sum += (u64)weight * awb_ct_history[i];
-		weight_sum += weight;
-	}
-
-	if (weight_sum == 0)
-		return;
-
-	*gr = (uint32_t)div_u64(gr_sum + (weight_sum >> 1), weight_sum);
-	*gb = (uint32_t)div_u64(gb_sum + (weight_sum >> 1), weight_sum);
-	*ct = (uint32_t)div_u64(ct_sum + (weight_sum >> 1), weight_sum);
-}
-
 static uint32_t awb_ratio_to_mf_gain(uint32_t point_pos, uint32_t ratio)
 {
 	u32 q = point_pos & 0x1f;
@@ -19772,19 +19588,19 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 	u64 bg_sum = 0;
 	u32 rg_pix_cnt;
 	u32 bg_pix_cnt;
-	u64 diff_rg_sum = 0;
-	u64 diff_bg_sum = 0;
+	u32 diff_rg_sum32 = 0;
+	u32 diff_bg_sum32 = 0;
+	bool keep_last = true;
 	u32 total_zones;
 	u32 idx;
 	u32 diff_threshold = _AwbPointPos[1];
-	bool history_reset = awb_history_reset != 0;
-	bool force_recalc = history_reset || !awb_zone_cache_valid ||
-		awb_moa || tisp_wb_attr[0] != 0;
+	bool history_reset = awb_history_reset != 0;	/* stock first_frame */
 	u32 target_rg;
 	u32 target_bg;
 	u32 live_gr;
 	u32 live_gb;
 	u32 target_ct;
+	u32 ct_status = 0;
 	bool zero_zone_frame = false;
 	static unsigned int fpga_diag_count;
 
@@ -19821,36 +19637,34 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 			bg = fix_point_mult2_32(pp, b_q, cof_bg_q);
 		}
 
-		/* OEM: zero out zones below pixel threshold */
-		if (pix < _pixel_cnt_th) {
-			awb_zone_rg[idx] = 0;
-			awb_zone_bg[idx] = 0;
+		/* #1125, stock Tiziano_awb_fpga (tx-isp-t31.ko 0x282f8): a zone
+		 * without green gets ratio 0 and pixel count 0, then every zone
+		 * with pixels <= _pixel_cnt_th (<=, not <) is cleared.  The
+		 * change sum for the "scene unchanged" skip runs over all zones,
+		 * cleared ones included (|last - 0|). */
+		if (g == 0 || pix <= _pixel_cnt_th) {
+			rg = 0;
+			bg = 0;
 			awb_zone_pix_cnt[idx] = 0;
 			rg_pix_cnt--;
 			bg_pix_cnt--;
-			continue;
+		} else {
+			rg_sum += rg;
+			bg_sum += bg;
+			if (rg == 0)
+				rg_pix_cnt--;
+			if (bg == 0)
+				bg_pix_cnt--;
 		}
 
 		awb_zone_rg[idx] = rg;
 		awb_zone_bg[idx] = bg;
 
-		/* OEM: accumulate sums; track zero zones separately */
-		rg_sum += rg;
-		bg_sum += bg;
-		if (rg == 0)
-			rg_pix_cnt--;
-		if (bg == 0)
-			bg_pix_cnt--;
-
-		if (awb_zone_cache_valid) {
-			u32 rg_diff = (awb_zone_rg_last[idx] > rg) ?
-				(awb_zone_rg_last[idx] - rg) : (rg - awb_zone_rg_last[idx]);
-			u32 bg_diff = (awb_zone_bg_last[idx] > bg) ?
-				(awb_zone_bg_last[idx] - bg) : (bg - awb_zone_bg_last[idx]);
-
-			diff_rg_sum += rg_diff;
-			diff_bg_sum += bg_diff;
-		}
+		/* stock: 32-bit sums of |last - now| */
+		diff_rg_sum32 += (awb_zone_rg_last[idx] > rg) ?
+			(awb_zone_rg_last[idx] - rg) : (rg - awb_zone_rg_last[idx]);
+		diff_bg_sum32 += (awb_zone_bg_last[idx] > bg) ?
+			(awb_zone_bg_last[idx] - bg) : (bg - awb_zone_bg_last[idx]);
 	}
 
 	/* the zone block above is from this statistics frame (GetAwbZone) */
@@ -19882,24 +19696,26 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 	if (!zero_zone_frame && awb_zero_zone_count != 0)
 		awb_zero_zone_count = 0;
 
-	if (!force_recalc) {
-		/* OEM: ((diff_rg_sum + diff_bg_sum) >> q) / total_zones >= threshold */
-		u64 total_diff = diff_rg_sum + diff_bg_sum;
-		u32 scaled_diff = (u32)(total_diff >> q);
-		u32 avg_diff = total_zones ? (scaled_diff / total_zones) : 0;
+	/* #1125, stock Tiziano_awb_fpga: after the first frame (first_frame,
+	 * set again by tiziano_awb_dn_params_refresh) the zone ratios are kept
+	 * only when ((sum |last - now|) >> q) / zones >= _AwbPointPos[1].  A
+	 * smaller change ends the run without a gain write unless a WB mode is
+	 * set or awb_moa asks for one; that run does NOT update the last
+	 * ratios. */
+	if (!history_reset) {
+		u32 avg_diff = ((diff_rg_sum32 + diff_bg_sum32) >> q) / total_zones;
 
 		if (avg_diff < diff_threshold) {
-			static unsigned int awb_stable_count;
-			awb_stable_count++;
-			if (awb_stable_count <= 10 || (awb_stable_count % 300) == 0)
-				pr_info("Tiziano_awb_fpga[%u]: stable (diff=%u < thr=%u), skip update\n",
-					awb_stable_count, avg_diff, diff_threshold);
-			return awb_moa;
+			if (tisp_wb_attr[0] == 0 && awb_moa == 0)
+				return 0;
+			keep_last = false;
 		}
 	}
 
-	memcpy(awb_zone_rg_last, awb_zone_rg, sizeof(awb_zone_rg));
-	memcpy(awb_zone_bg_last, awb_zone_bg, sizeof(awb_zone_bg));
+	if (keep_last) {
+		memcpy(awb_zone_rg_last, awb_zone_rg, sizeof(awb_zone_rg));
+		memcpy(awb_zone_bg_last, awb_zone_bg, sizeof(awb_zone_bg));
+	}
 	awb_zone_cache_valid = 1;
 
 	/* OEM: rg_global = fix_point_div(q, rg_sum, _awb_cof[0]) >> q
@@ -20033,18 +19849,12 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 				awb_zone_rg_global, awb_zone_bg_global,
 				rg_pix_cnt, total_zones);
 
-		if (ct_detect_status == 0) {
-			target_rg = ct_detect_rg_bg[0];
-			target_bg = ct_detect_rg_bg[1];
-			target_ct = ct_detect_ct;
-		} else {
-			/* Ct_Detect failed — fallback to simple average */
-			target_rg = awb_zone_rg_global;
-			target_bg = awb_zone_bg_global;
-			target_ct = awb_estimate_ct(target_rg, target_bg);
-			if (target_ct == 0)
-				target_ct = 5000;
-		}
+		/* stock: the Ct_Detect outputs are used as they are; on "no white
+		 * zone" (status 1) they are 0x100 / 0x100 / 5000 K */
+		target_rg = ct_detect_rg_bg[0];
+		target_bg = ct_detect_rg_bg[1];
+		target_ct = ct_detect_ct;
+		ct_status = ct_detect_status;
 
 		if (fpga_diag_count <= 10 || (fpga_diag_count % 300) == 0) {
 			pr_debug("AWB_FPGA[%u]: Ct_Detect status=%u "
@@ -20058,118 +19868,119 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 		}
 	}
 
-	if (awb_history_reset || awb_history_count == 0)
-		awb_history_fill(target_rg, target_bg, target_ct);
-	else
-		awb_history_push(target_rg, target_bg, target_ct);
-
-	awb_history_average(&target_rg, &target_bg, &target_ct);
-	live_gr = awb_ratio_to_mf_gain(_AwbPointPos[0], target_rg);
-	live_gb = awb_ratio_to_mf_gain(_AwbPointPos[0], target_bg);
-
-	awb_gain_track[0] = live_gr;
-	awb_gain_track[1] = live_gb;
-	awb_gain_original[0] = target_rg;
-	awb_gain_original[1] = target_bg;
-	_awb_ct = target_ct;
-
-	/* OEM mf_para smooth ramp logic:
-	 *   mf[0] = convergence flag (0=idle, 1=converging)
-	 *   mf[1] = iteration counter
-	 *   mf[2] = stored target gr (what we're converging toward)
-	 *   mf[3] = stored target gb
-	 *   mf[4] = current applied mf gr (used by Tiziano_awb_set_gain)
-	 *   mf[5] = current applied mf gb
-	 *
-	 * The OEM compares the new gain against the current mf[4]/mf[5]
-	 * and ramps gradually using signed division by the remaining step
-	 * count, avoiding sudden jumps.
-	 */
+	/* #1125: stock Tiziano_awb_fpga after Tiziano_Awb_Ct_Detect
+	 * (tx-isp-t31.ko 0x28934 .. 0x28e44):
+	 *   history: 15 entries (rg, bg, ct); the first frame fills all of them
+	 *   and runs with len 1, later frames shift one in and average the last
+	 *   len = _awb_cof[0] (1..15) with weights 16 - len .. 15, rounded;
+	 *   skip: averaged rg / bg unchanged, no WB mode, no awb_moa and no ramp
+	 *   pending (mf[2..3] == mf[4..5]) -> only _awb_ct, no gain write;
+	 *   ramp (_awb_mf_para): mf[0] active, mf[1] step, mf[2..3] target,
+	 *   mf[4..5] applied; start when |new - target| > hold (hold =
+	 *   _awb_cluster[9] if _awb_cluster[8] else _awb_cof[1]) with
+	 *   mf[4] += (new - old target) / len; a running ramp goes on while the
+	 *   change stays <= _awb_cof[1] (mf[4] += (new - mf[4]) / (len - step),
+	 *   snap at the last step) and restarts otherwise; "no white zone"
+	 *   (Ct_Detect status 1) sets mf[2..5] to 0x100 and starts no ramp.
+	 * The open code averaged a growing window from a reset history, ramped
+	 * from the applied gain instead of the old target and wrote the gains
+	 * every run (different transients, #1125 oracle). */
 	{
-		u32 old_mf_gr = mf_words[4]; /* current applied gain */
-		u32 old_mf_gb = mf_words[5];
-		u32 tgt_gr = mf_words[2];    /* stored target from last convergence */
-		u32 tgt_gb = mf_words[3];
-		/* OEM: diff is between NEW gain and STORED target [2]/[3],
-		 * not the current applied [4]/[5] */
-		u32 diff_gr = (live_gr > tgt_gr) ?
-			(live_gr - tgt_gr) : (tgt_gr - live_gr);
-		u32 diff_gb = (live_gb > tgt_gb) ?
-			(live_gb - tgt_gb) : (tgt_gb - live_gb);
-		u32 total_diff = diff_gr + diff_gb;
-		u32 threshold;
-		/* OEM: step count ($s1) comes from _awb_cof[0], clamped 1-15.
-		 * _awb_cof[0]=1 means snap immediately (no ramping).
-		 * First frame after reset uses 1. */
-		u32 step_count = (history_reset || awb_history_count <= 1)
-			? 1 : _awb_cof[0];
+		u32 old_on = mf_words[0], old_step = mf_words[1];
+		u32 old_tr = mf_words[2], old_tb = mf_words[3];
+		u32 old_ar = mf_words[4], old_ab = mf_words[5];
+		u32 len = _awb_cof[0];
+		u32 hold, d, i;
 
-		if (step_count > 15)
-			step_count = 15;
-		if (step_count == 0)
-			step_count = 1;
-
-		/* OEM threshold for starting convergence ramp.
-		 * From decompilation: uses _awb_cof[1] as primary threshold;
-		 * _awb_cof[1]=4 means adapt when gain changes by 4 units.
-		 * Falls through to default if [1]==0. */
-		threshold = _awb_cof[1];
-		if (threshold == 0)
-			threshold = 8;
-
-		if (mf_words[0] != 0) {
-			/* Currently converging: snap when iter reaches
-			 * step_count-1, or when step_count==1 (immediate).
-			 * OEM: ($s1 == $a0_38 + 1 || $s1 == 1) */
-			if (step_count == mf_words[1] + 1 ||
-			    step_count == 1) {
-				/* Convergence done: snap to stored target */
-				mf_words[0] = 0;
-				mf_words[4] = mf_words[2];
-				mf_words[5] = mf_words[3];
-			} else {
-				/* Step toward new target */
-				s32 remaining = (s32)step_count - (s32)mf_words[1];
-				s32 step_gr, step_gb;
-				if (remaining <= 0)
-					remaining = 1;
-				mf_words[0] = 1;
-				step_gr = (s32)old_mf_gr +
-					((s32)live_gr - (s32)old_mf_gr) /
-					remaining;
-				step_gb = (s32)old_mf_gb +
-					((s32)live_gb - (s32)old_mf_gb) /
-					remaining;
-				mf_words[4] = (step_gr > 0) ? step_gr : 1;
-				mf_words[5] = (step_gb > 0) ? step_gb : 1;
+		if (history_reset) {
+			for (i = 0; i < 15; i++) {
+				awb_gain_history_gr[i] = target_rg;
+				awb_gain_history_gb[i] = target_bg;
+				awb_ct_history[i] = target_ct;
 			}
-			mf_words[1] += 1;
+			awb_history_reset = 0;
+			len = 1;
 		} else {
-			/* Idle: check if new gain differs enough to start */
-			if (total_diff >= threshold) {
-				/* Start convergence ramp */
+			u32 sr = 0, sb = 0, sc = 0, wr = 0, wb = 0, wc = 0, w;
+
+			memmove(awb_gain_history_gr, awb_gain_history_gr + 1, 14 * sizeof(u32));
+			memmove(awb_gain_history_gb, awb_gain_history_gb + 1, 14 * sizeof(u32));
+			memmove(awb_ct_history, awb_ct_history + 1, 14 * sizeof(u32));
+			awb_gain_history_gr[14] = target_rg;
+			awb_gain_history_gb[14] = target_bg;
+			awb_ct_history[14] = target_ct;
+			if (len >= 16)
+				len = 15;
+			else if (len == 0)
+				len = 1;
+			for (w = 16 - len, i = 15 - len; i < 15; i++, w++) {
+				sr += w * awb_gain_history_gr[i];
+				sb += w * awb_gain_history_gb[i];
+				sc += w * awb_ct_history[i];
+				wr += w;
+				wb += w;
+				wc += w;
+			}
+			target_rg = ((wr >> 1) + sr) / wr;
+			target_bg = ((wb >> 1) + sb) / wb;
+			target_ct = ((wc >> 1) + sc) / wc;
+			if (target_rg == awb_gain_original[0] &&
+			    target_bg == awb_gain_original[1] &&
+			    tisp_wb_attr[0] == 0 && awb_moa == 0 &&
+			    old_tr == old_ar && old_tb == old_ab) {
+				_awb_ct = target_ct;
+				return 0;
+			}
+		}
+
+		_awb_ct = target_ct;
+		live_gr = awb_ratio_to_mf_gain(_AwbPointPos[0], target_rg);
+		live_gb = awb_ratio_to_mf_gain(_AwbPointPos[0], target_bg);
+		awb_gain_track[0] = live_gr;
+		awb_gain_track[1] = live_gb;
+		d = ((old_tr > live_gr) ? old_tr - live_gr : live_gr - old_tr) +
+		    ((live_gb > old_tb) ? live_gb - old_tb : old_tb - live_gb);
+		hold = _awb_cluster_tail[5] ? _awb_cluster_tail[6] : _awb_cof[1];
+		awb_gain_original[0] = target_rg;
+		awb_gain_original[1] = target_bg;
+		if (ct_status == 1) {
+			mf_words[2] = 0x100;
+			mf_words[3] = 0x100;
+			mf_words[4] = 0x100;
+			mf_words[5] = 0x100;
+		}
+		if (old_on == 0) {
+			if (hold < d && ct_status != 1) {
 				mf_words[0] = 1;
 				mf_words[1] = 1;
 				mf_words[2] = live_gr;
 				mf_words[3] = live_gb;
-				if (step_count > 1) {
-					s32 s_gr = (s32)old_mf_gr +
-						((s32)live_gr - (s32)old_mf_gr)
-						/ (s32)step_count;
-					s32 s_gb = (s32)old_mf_gb +
-						((s32)live_gb - (s32)old_mf_gb)
-						/ (s32)step_count;
-					mf_words[4] = (s_gr > 0) ? s_gr : 1;
-					mf_words[5] = (s_gb > 0) ? s_gb : 1;
-				} else {
-					mf_words[4] = live_gr;
-					mf_words[5] = live_gb;
-				}
+				mf_words[4] = (u32)((s32)(live_gr - old_tr) / (s32)len + (s32)old_ar);
+				mf_words[5] = (u32)((s32)(live_gb - old_tb) / (s32)len + (s32)old_ab);
 			} else {
-				/* Below threshold: keep current gains */
 				mf_words[0] = 0;
 				mf_words[1] = 0;
 			}
+		} else if (d <= _awb_cof[1] || ct_status == 1) {
+			if (len == old_step + 1 || len == 1) {
+				mf_words[0] = 0;
+				mf_words[4] = mf_words[2];
+				mf_words[5] = mf_words[3];
+			} else {
+				mf_words[0] = 1;
+				mf_words[4] = (u32)((s32)(live_gr - old_ar) /
+					(s32)(len - old_step) + (s32)old_ar);
+				mf_words[5] = (u32)((s32)(live_gb - old_ab) /
+					(s32)(len - old_step) + (s32)old_ab);
+			}
+			mf_words[1] = mf_words[1] + 1;
+		} else {
+			mf_words[0] = 1;
+			mf_words[1] = 1;
+			mf_words[2] = live_gr;
+			mf_words[3] = live_gb;
+			mf_words[4] = (u32)((s32)(live_gr - old_ar) / (s32)len + (s32)old_ar);
+			mf_words[5] = (u32)((s32)(live_gb - old_ab) / (s32)len + (s32)old_ab);
 		}
 	}
 
@@ -20496,8 +20307,8 @@ int tiziano_awb_init(uint32_t height, uint32_t width)
     awb_first = 0;
     awb_zone_cache_valid = 0;
     awb_zone_attr_stamp = 0;
-	awb_history_count = 0;
-	awb_history_reset = 1;
+	/* stock tiziano_awb_init keeps first_frame (module start value 1;
+	 * tiziano_awb_dn_params_refresh sets it again) (#1125) */
 	awb_zero_zone_count = 0;
 	awb_irq_diag_armed = 1;
 	awb_transition_diag_frames = 4;

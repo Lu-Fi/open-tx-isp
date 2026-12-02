@@ -22,6 +22,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   check-soc t40 1641 SAME, 43 changed = the fixed functions. Guard `tests/check_t40_lift_fixes.sh --mutate` (make check).
 - Evidence: QEMU t40 and Eufy T40XP .184 runtime reload: all /proc/jz/isp entries rc 0, isp-w00 sensor lines, snapshot
   200, 0 oops, installed ko reloaded.
+## 2026-12-02: T31 AWB frame tail like the stock driver: zone filter, history, gain ramp, skip (openimp #1125)
+
+- `Tiziano_awb_fpga` (`driver/t31/tx_isp_tuning.c`) after `Tiziano_Awb_Ct_Detect` now follows the stock
+  tx-isp-t31.ko (0x282f8..0x28e44): 15-entry history filled on the first frame (`first_frame`, set again only by
+  `tiziano_awb_dn_params_refresh`, not by `tiziano_awb_init`), weights 16-len..15 over len = `_awb_cof[0]`;
+  "unchanged" skip without a gain write; `_awb_mf_para` ramp from the old target (`mf[4] += (new - mf[2]) / len`),
+  hold threshold `_awb_cluster[9]` when `_awb_cluster[8]`, else `_awb_cof[1]`; "no white zone" sets mf to 0x100.
+  The open code averaged a growing window from a reset history, ramped from the applied gain and wrote every run.
+- Zone filter as stock: no green or pixels <= `_pixel_cnt_th` (was <) clears the zone; the scene-change sum runs
+  over all zones in 32 bit, and a run forced only by a WB mode / `awb_moa` does not update the last ratios.
+- `_awb_cluster` keeps the stock .data defaults (0, 0x12c, 0x12c, 0x12c, 2, 0xa, 0, 0, 0, 0x20); the simple-average
+  fallback after a failed Ct_Detect is gone (stock uses its 0x100 / 0x100 / 5000 K output).
+- Guard: `tests/t31_awb_fpga_oracle.sh` + `tools/ko_emu/diff_t31_awb_fpga.py`: stock JZ_Isp_Awb vs ours in Unicorn,
+  every frame (gain / threshold writes, `_awb_ct`, ramp), random scenes, EV branches, WB modes, day/night refresh,
+  empty frames; ramp mutation must fail. Before: 124 of 160 frames differed (transients, modes), now 0 of 640.
+- Note: steady-state gains were already equal; the 3000 K grey R/G gap of the box gate is not an AWB gain
+  difference (box register dump 3000 K: WB gains open 0x500/0xa14 vs vendor 0x520/0x9fc, CCM differs with CT).
 
 ## 2026-12-02: T10/T20 top ISR does not claim un-acked interrupts, line off while TOP_IRQ_ENABLE is 0 (openimp #1123, QEMU only)
 

@@ -1,0 +1,45 @@
+#!/bin/bash
+# T31 AWB frame chain (openimp #1125): our JZ_Isp_Awb / Tiziano_awb_fpga / Ct_Detect / set_gain (driver/t31/tx_isp_tuning.c,
+# built for mipsel with the exact Kbuild flags) vs the stock tx-isp-t31.ko in Unicorn (tools/ko_emu/diff_t31_awb_fpga.py):
+# WB gain and AWB threshold writes, _awb_ct and the _awb_mf_para ramp, frame by frame, on every tuning bin.
+# Always: static check that the stock history / ramp structure is in place (and that a mutation of it is caught).
+# Oracle part needs T31_OEM_KO (vendor module), T31_TUNING_BINS (dir with T31 sensor bins), T31_KCC (a file defining
+# KDIR, HOSTBIN and CC = the tx_isp_tuning.o compile command of a T31 kernel build, @WT@ / @BASE@ placeholders, as
+# deepcode/soc/t31.cc) and python3 unicorn + pyelftools, else SKIP (error with T40_ORACLE_STRICT=1).
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$HERE/..; SRC=$ROOT/driver/t31/tx_isp_tuning.c
+static_check() {  # $1 = source: the stock tail markers must all be there
+	local f=$1 m
+	for m in 'mf_words\[4\] = (u32)((s32)(live_gr - old_tr) / (s32)len + (s32)old_ar);' \
+	         'hold = _awb_cluster_tail\[5\] ? _awb_cluster_tail\[6\] : _awb_cof\[1\];' \
+	         'for (w = 16 - len, i = 15 - len; i < 15; i++, w++) {' \
+	         'if (g == 0 || pix <= _pixel_cnt_th) {' \
+	         'old_tr == old_ar && old_tb == old_ab) {'; do
+		grep -q "$m" "$f" || { echo "missing: $m"; return 1; }
+	done
+}
+static_check "$SRC" || { echo "t31_awb_fpga_oracle: FAIL (static: stock AWB tail not in tx_isp_tuning.c)"; exit 1; }
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+sed 's/if (g == 0 || pix <= _pixel_cnt_th) {/if (g == 0 || pix < _pixel_cnt_th) {/' "$SRC" > "$W/m.c"
+static_check "$W/m.c" >/dev/null && { echo "t31_awb_fpga_oracle: FAIL (static mutation not detected)"; exit 1; }
+KO=${T31_OEM_KO:-}; BD=${T31_TUNING_BINS:-}; KCC=${T31_KCC:-}
+if [ ! -r "$KO" ] || [ ! -d "$BD" ] || [ ! -r "$KCC" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
+	echo "t31_awb_fpga_oracle: SKIP (T31_OEM_KO / T31_TUNING_BINS / T31_KCC / python3 unicorn+pyelftools missing; static checks ok)"
+	[ -z "$T40_ORACLE_STRICT" ] || exit 1; exit 0
+fi
+. "$KCC"
+build() {  # $1 = worktree root, $2 = out .o
+	local cc=${CC//@WT@/$1}; cc=${cc//@BASE@/tx_isp_tuning}
+	( cd "$KDIR" && PATH=$HOSTBIN:$PATH eval "$cc -ffunction-sections -w -c -o $2 $1/driver/t31/tx_isp_tuning.c" ) > "$2.log" 2>&1
+}
+build "$ROOT" "$W/ok.o" || { tail -5 "$W/ok.o.log"; echo "t31_awb_fpga_oracle: FAIL build"; exit 1; }
+python3 "$ROOT/tools/ko_emu/diff_t31_awb_fpga.py" "$KO" "$W/ok.o" "$BD"/*.bin --n ${N:-24} --frames 16 > "$W/o.txt" \
+	|| { head -12 "$W/o.txt"; tail -2 "$W/o.txt"; echo "t31_awb_fpga_oracle: FAIL"; exit 1; }
+tail -1 "$W/o.txt"
+# mutation: the old ramp (step from the applied gain instead of the old target) must be caught by the oracle
+mkdir -p "$W/m/driver/t31"; cp -a "$ROOT/driver/t31/." "$W/m/driver/t31/"; ln -s "$ROOT/driver/include" "$W/m/driver/include"
+[ -d "$ROOT/driver/common" ] && ln -s "$ROOT/driver/common" "$W/m/driver/common"
+sed -i 's/(s32)(live_gr - old_tr) \/ (s32)len + (s32)old_ar)/(s32)(live_gr - old_ar) \/ (s32)len + (s32)old_ar)/' "$W/m/driver/t31/tx_isp_tuning.c"
+build "$W/m" "$W/m.o" || { echo "t31_awb_fpga_oracle: FAIL mutation build"; exit 1; }
+python3 "$ROOT/tools/ko_emu/diff_t31_awb_fpga.py" "$KO" "$W/m.o" "$(ls "$BD"/*.bin | head -1)" --n 12 --frames 16 > /dev/null \
+	&& { echo "t31_awb_fpga_oracle: FAIL (ramp mutation not detected)"; exit 1; }
+echo "t31_awb_fpga_oracle: ok (stock == ours on all bins, mutation detected)"
