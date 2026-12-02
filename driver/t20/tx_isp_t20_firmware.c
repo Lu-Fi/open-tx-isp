@@ -897,7 +897,7 @@ module_param(t20_awb_fallback_updates, uint, 0444);
 #include "../common/tx_isp_awb_hold.h"
 static unsigned int awb_hold_last;
 module_param(awb_hold_last, uint, 0644);
-MODULE_PARM_DESC(awb_hold_last, "AWB update without weighted zone: 0 = vendor calibrated fallback point (default), 1 = hold the last good point (beyond vendor)");
+MODULE_PARM_DESC(awb_hold_last, "oimp_awb_plus: AWB update without weighted zone: 0 = vendor calibrated fallback point (default), 1 = hold the last good point (beyond vendor)");
 static struct tx_isp_awb_hold t20_awb_hold;
 module_param_named(awb_hold_held, t20_awb_hold.held, uint, 0444);
 /* CCM light source in use (ccm ctx +92: 1 = A, 2 = D40, 3 = D50, 0 = identity at high gain), openimp #246 */

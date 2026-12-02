@@ -14,7 +14,7 @@
 
 unsigned int awb_gw_fallback;
 module_param(awb_gw_fallback, uint, 0644);
-MODULE_PARM_DESC(awb_gw_fallback, "AWB on a failed CT detection: 0 = vendor static point (default), 1 = gray world, 2 = hold last, 3 = gray world then hold (1-3 beyond vendor)");
+MODULE_PARM_DESC(awb_gw_fallback, "oimp_awb_plus: AWB on a failed CT detection: 0 = vendor static point (default), 1 = gray world, 2 = hold last, 3 = gray world then hold (1-3 beyond vendor)");
 
 struct t31_awb_gwfb_stat t31_awb_gwfb_stats;
 struct t31_awb_gwfb_ws t31_awb_gwfb_ws;
@@ -36,10 +36,10 @@ module_param_named(awb_gwfb_held, t31_awb_gwfb_stats.held, uint, 0444);
  */
 unsigned int awb_ev_blend;
 module_param(awb_ev_blend, uint, 0644);
-MODULE_PARM_DESC(awb_ev_blend, "AWB EV blend of the CT tables (0 = vendor hard switch, default; 1 = T23-vendor blend + mesh blend, beyond vendor)");
+MODULE_PARM_DESC(awb_ev_blend, "oimp_awb_plus: AWB EV blend of the CT tables (0 = vendor hard switch, default; 1 = T23-vendor blend + mesh blend, beyond vendor)");
 unsigned int awb_sat_weight;
 module_param(awb_sat_weight, uint, 0644);
-MODULE_PARM_DESC(awb_sat_weight, "AWB saturation weighting of the zones (0 = vendor, default; 1 = min/max, 2 = min/mean, beyond vendor)");
+MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: AWB saturation weighting of the zones (0 = vendor, default; 1 = min/max, 2 = min/mean, beyond vendor)");
 struct tx_isp_awb_t1x_state t31_awb_t1x_state;
 module_param_named(awb_t1x_blend_frames, t31_awb_t1x_state.blend_frames, uint, 0444);
 module_param_named(awb_t1x_satw_frames, t31_awb_t1x_state.satw_frames, uint, 0444);
