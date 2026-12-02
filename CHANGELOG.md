@@ -10,6 +10,27 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   lw, lwl 6, lhu + lwl 9, lwr 9); the lift had dropped the unaligned loads, so sums 1..3 were wrong whenever WDR runs.
   Guard `tests/check_t41_wdr_unpack_1132.sh` (MIPS32 LE lwl/lwr model vs the byte formula, source check, --mutate).
   check-soc t41: only `tisp_wdr_get_data` differs. WDR-on device proof owed together with #1109.
+## 2026-12-02: T23/T21 unresolved indirect calls (jalr) lifted as isp_printf, .text anchor calls (openimp #1131)
+
+- The lifter resolved unresolved `jalr` targets to address 0 of the stock `.text` (= `isp_printf`) and named
+  `.text` addresses after an anchor (`&slock_af_hist +- N` on T23). Fixed in the compiled code against the stock
+  tx-isp-t23.ko (md5 5f3ea370) / tx-isp-t21.ko (md5 61a560d5):
+  - T23 `apical_isp_core_ops_g_ctrl` / `_s_ctrl` (the ISP tuning get/set controls): the per-control attribute
+    handlers (`.text` lui+lo resolved to the stock symbols, e.g. 0x8914 `apical_isp_awb_zone_weight_g_attr`,
+    0x67b0 `apical_isp_awb_zone_weight_s_attr`; 16 g_ctrl + 7 s_ctrl targets) are called again through the OEM
+    `jalr v0` tails (0x9a14 / 0x7c48); the shared print tails print `isp_printf(a0, a1, a2, a3)` with the lost
+    `.rodata` function names and `$LC` formats restored (NULL formats on 4 paths); the VIN op 0x200000a block
+    (OEM 0x7268) returns -2 / -515 / the op result. `apical_isp_gamma_s_attr` rewritten from 0x5f60 (the
+    decompiled body wrote past its frame): copy 258 bytes, `tisp_s_Gamma(0, curve)`, OEM failure print.
+  - T23 `ivdc_core_ops_ioctl` (OEM 0xb4f0: core op [1](sd, arg), -515 -> 0), `ispcore_irq_thread_handle`
+    (sensor ioctl 0x2000015, OEM 0x68d6c), `__frame_channel_vb2_streamoff` (printk `$LC4`/`$LC5`,
+    `__vb2_queue_cancel` instead of a jump to an anchor-relative address), GPIO error print level/line 1/623,
+    `tisp_g_Gamma` print had level and format swapped; uncompiled ISR / LSC tails made consistent.
+  - T21 `sensor_set_mode` calls `info->notify` (+0x7c, OEM 0x9130-0x914c) instead of isp_printf.
+- check-soc: t21 634 SAME + 1 DIFF (sensor_set_mode); t23 raw 549 SAME / 310 DIFF / 11 ONLYNEW because 11 lifted
+  handlers are now emitted and move the .bss anchors; with layout masking (audit normcmp.py) only the 7 repaired
+  functions + one anchor-scheduled function differ. Guard `tests/check_t21_t23_jalr.sh --mutate` in `make check`
+  (uncompiled lifted statics listed by name). Device smoke T23 Jooan: apitest sys,fs,isp 113 PASS / 0 FAIL on the installed and on the fix ko, timpsd 2 min snapshot 200, 0 oops, installed ko restored; T21 QEMU boot + reload (see openimp #1131).
 
 ## 2026-12-02: T40 /proc/jz/isp/isp-fs shows the open frame ring (openimp #1119, beyond vendor with user OK)
 

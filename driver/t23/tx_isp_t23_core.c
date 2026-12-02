@@ -25133,8 +25133,8 @@ int32_t (*vic_framedone_irq_function(void *arg1))(void)
                 int32_t result = private_gpio_direction_output(a0_2, s1_1[10]);
 
                 if (result < 0) {
-                    isp_printf("%s[%d] SET ERR GPIO(%d),STATE(%d),%d",
-                        "vic_framedone_irq_function", i, a0_2,
+                    isp_printf(1, "%s[%d] SET ERR GPIO(%d),STATE(%d),%d", /* #1131: OEM level 1, line 623 */
+                        "vic_framedone_irq_function", 623, a0_2,
                         *(uint32_t *)((char *)&gpio_info + (((uintptr_t)i << 1) % 0x100)),
                         *(uint32_t *)(((uintptr_t)s1_1 + ((uintptr_t)i + 8)) + ((((uintptr_t)i + 8) << 1) % 0x100) + 0xa8ed4));
                     return (int32_t (*)(void))result;
@@ -26416,6 +26416,10 @@ int32_t subdev_sensor_ops_enum_input(void *arg1, int32_t *arg2)
 
 /* #1118: refusal text for SBUS type 2 (own section, unit layout unchanged) */
 static const char t23_sbus2_fmt[] __attribute__((section(".rodata.t23_pf"))) = "%s[%d] sensor SBUS type 2 is not supported.\n";
+/* #1131: strings of repaired lifted print sites (stock $LC, own section) */
+static const char t23_jr_lsc_lut[] __attribute__((section(".rodata.t23_pf"))) = " [ LSC ] LUT is invalid\n";
+static const char t23_jr_wait_stop[] __attribute__((section(".rodata.t23_pf"))) = "wait stop  q->num_buffers=%d q->done_count=%d\n";
+static const char t23_jr_streamoff_stop[] __attribute__((section(".rodata.t23_pf"))) = "streamoff stop\xef\xbc\x81\xef\xbc\x81\n";
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000004a78 origin=model_output original=subdev_sensor_ops_ioctl */
 int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
 {
@@ -27469,6 +27473,30 @@ apical_isp_gamma_s_attr_isra_320xa8:
     return 0;
 }
 #endif /* decompiled setter: unreachable, writes past its stack frame */
+/*
+ * apical_isp_gamma_s_attr (stock tx-isp-t23.ko 0x5f60, #1131): copy the 129-entry user gamma curve (258 bytes),
+ * repack it halfword by halfword into a second stack buffer (OEM 0x5f94-0x5fb0) and hand it to tisp_s_Gamma(0, buf);
+ * on failure print "%s:%d set control failed!!!" (OEM $LC4, line 628).  Rewritten from the stock asm because the
+ * decompiled body above writes past its frame; s_ctrl reaches it through the resolved .text call (#1131).
+ */
+static const char t23_jr_gamma_fail[] __attribute__((section(".rodata.t23_pf"))) = "%s:%d set control failed!!!\n";
+static const char t23_jr_gamma_fn[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_gamma_s_attr";
+int32_t apical_isp_gamma_s_attr_isra_32(uint32_t a0)
+{
+    uint16_t user[129], curve[129];
+    int32_t ret;
+    int i;
+
+    if (a0 == 0)
+        return -1;
+    private_copy_from_user(user, (const void __user *)(uintptr_t)a0, sizeof(user));
+    for (i = 0; i < 129; i++)
+        curve[i] = user[i];
+    ret = tisp_s_Gamma(0, (uint32_t)(uintptr_t)curve);
+    if (ret != 0)
+        isp_printf(1, t23_jr_gamma_fail, t23_jr_gamma_fn, 628);
+    return ret;
+}
 
 #if 0 /* decompiled setter: unreachable, writes past its stack frame */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006010 origin=fragment_seed original=apical_isp_expr_s_ctrl.isra.33 */
@@ -28023,6 +28051,43 @@ apical_isp_awb_zone_weight_s_attr_isra_680x90:
 }
 #endif /* decompiled setter: unreachable, writes past its stack frame */
 
+/* #1131: format and function-name strings of the repaired s_ctrl/g_ctrl print tails (stock .rodata / $LC, own section) */
+static const char t23_jr_s0[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_hvflip_update";
+static const char t23_jr_s1[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_dpc_strength_s_ctrl";
+static const char t23_jr_s2[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_drc_strength_s_ctrl";
+static const char t23_jr_s3[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_flicker_s_control";
+static const char t23_jr_s4[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_wb_s_ctrl";
+static const char t23_jr_s5[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_hi_light_depress_s_ctrl";
+static const char t23_jr_s6[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_backlight_comp_s_ctrl";
+static const char t23_jr_s7[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_ae_target_list_s_ctrl";
+static const char t23_jr_s8[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_ae_it_max_s_ctrl";
+static const char t23_jr_s9[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_wb_algo_s_ctrl";
+static const char t23_jr_s10[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_awb_ct_trend_s_attr";
+static const char t23_jr_s11[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_ccm_attr_s_ctrl";
+static const char t23_jr_s12[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_awb_ct_s_ctrl";
+static const char t23_jr_s13[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_ae_manual_attr_s_ctrl";
+static const char t23_jr_s14[] __attribute__((section(".rodata.t23_pf"))) = "tx_isp_mask_block_s_attr";
+static const char t23_jr_s15[] __attribute__((section(".rodata.t23_pf"))) = "tx_isp_osd_s_attr";
+static const char t23_jr_s16[] __attribute__((section(".rodata.t23_pf"))) = "tx_isp_osd_block_s_attr";
+static const char t23_jr_s17[] __attribute__((section(".rodata.t23_pf"))) = "tx_isp_draw_block_s_attr";
+static const char t23_jr_s18[] __attribute__((section(".rodata.t23_pf"))) = "tx_isp_switch_bin";
+static const char t23_jr_s19[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_dpc_strength_g_ctrl";
+static const char t23_jr_s20[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_drc_strength_g_ctrl";
+static const char t23_jr_s21[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_af_metric_g_ctrl";
+static const char t23_jr_s22[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_g_totalgain";
+static const char t23_jr_s23[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_wb_g_ctrl";
+static const char t23_jr_s24[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_hi_light_depress_g_ctrl";
+static const char t23_jr_s25[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_backlight_comp_g_ctrl";
+static const char t23_jr_s26[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_ae_target_list_g_ctrl";
+static const char t23_jr_s27[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_ae_it_max_g_ctrl";
+static const char t23_jr_s28[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_awb_cluster_g_attr";
+static const char t23_jr_s29[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_isp_awb_ct_trend_g_attr";
+static const char t23_jr_s30[] __attribute__((section(".rodata.t23_pf"))) = "tx_isp_mask_block_g_attr";
+static const char t23_jr_s31[] __attribute__((section(".rodata.t23_pf"))) = "tx_isp_osd_g_attr";
+static const char t23_jr_s32[] __attribute__((section(".rodata.t23_pf"))) = "tx_isp_osd_block_g_attr";
+static const char t23_jr_s33[] __attribute__((section(".rodata.t23_pf"))) = "tx_isp_draw_block_g_attr";
+static const char t23_jr_s34[] __attribute__((section(".rodata.t23_pf"))) = "Ratio value overflow!!!\n";
+static const char t23_jr_s35[] __attribute__((section(".rodata.t23_pf"))) = "[ %s:%d ] copy error!!!\n";
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006854 origin=fragment_seed original=apical_isp_core_ops_s_ctrl */
 int32_t apical_isp_core_ops_s_ctrl(uintptr_t a0, uintptr_t a1, uint32_t a2)
 {
@@ -28782,7 +28847,8 @@ apical_isp_core_ops_s_ctrl0x664:
 apical_isp_core_ops_s_ctrl0x6c0:
     a0 = a1 + 4;
 
-    v0 = (uintptr_t *)&slock_af_hist + 24136;
+    v0 = (uintptr_t *)&slock_af_hist + 24136; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_autozoom_s_attr_isra_28; /* #1131: OEM .text+0x5e48 apical_isp_autozoom_s_attr.isra.28 */
     goto apical_isp_core_ops_s_ctrl0x13f4;
 
 apical_isp_core_ops_s_ctrl0x6cc:
@@ -28872,7 +28938,7 @@ apical_isp_core_ops_s_ctrl0x784:
 
 apical_isp_core_ops_s_ctrl0x7cc:
     a1 = (uint32_t *)"%s:%d Warning,mirror or flip may conflict!!!\n";
-    a2 = a2 + 2316;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s0; /* #1129/#1131: OEM .rodata+2316 "apical_isp_hvflip_update" */
 
     a0 = 1;
     goto apical_isp_core_ops_s_ctrl0x11f4;
@@ -28886,7 +28952,7 @@ apical_isp_core_ops_s_ctrl0x7e0:
     a2 = 0;
     a3 = 1846;
 
-    a2 = a2 + 2284;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s1; /* #1129/#1131: OEM .rodata+2284 "apical_isp_dpc_strength_s_ctrl" */
     goto apical_isp_core_ops_s_ctrl0x834;
 
 apical_isp_core_ops_s_ctrl0x80c:
@@ -28897,7 +28963,7 @@ apical_isp_core_ops_s_ctrl0x80c:
 
     a2 = 0;
     a3 = 1874;
-    a2 = a2 + 2252;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s2; /* #1129/#1131: OEM .rodata+2252 "apical_isp_drc_strength_s_ctrl" */
 
 apical_isp_core_ops_s_ctrl0x834:
     a1 = (uint32_t *)"%s:%d set control failed!!!\n";
@@ -28983,7 +29049,7 @@ apical_isp_core_ops_s_ctrl0x928:
     a2 = 0;
     a3 = 297;
 
-    a2 = a2 + 2188;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s3; /* #1129/#1131: OEM .rodata+2188 "apical_isp_flicker_s_control" */
     goto apical_isp_core_ops_s_ctrl0x834;
 
 apical_isp_core_ops_s_ctrl0x950:
@@ -29060,11 +29126,14 @@ apical_isp_core_ops_s_ctrl0x9d0:
     s1 = 0;
     if (v0 == v1) { goto apical_isp_core_ops_s_ctrl0x141c; }
 
+    /* #1131: OEM 0x7268-0x728c: s1 = -2 without a subdev, -515 without the op at +124, else the op's result */
     s1 = -2;
+    if (a0 == 0) { goto apical_isp_core_ops_s_ctrl0xa40; }
+    v0 = (uintptr_t *)*(uint32_t *)((char *)a0 + 124);
     s1 = -515;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(a0, 33554432 + 10, &local_420);
-
-    s1 = v0;
+    if (v0 == 0) { goto apical_isp_core_ops_s_ctrl0xa40; }
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(a0, 33554432 + 10, (uintptr_t)&local_420);
+    s1 = (uint32_t)(uintptr_t)v0;
     if (v0 == 0) { goto apical_isp_core_ops_s_ctrl0xa54; }
 
 apical_isp_core_ops_s_ctrl0xa40:
@@ -29106,14 +29175,16 @@ apical_isp_core_ops_s_ctrl0xa98:
 
     a0 = *(uint32_t *)((char *)a1 + 4);
 
-    v0 = (uintptr_t *)&slock_af_hist + 24416;
+    v0 = (uintptr_t *)&slock_af_hist + 24416; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_gamma_s_attr_isra_32; /* #1131: OEM .text+0x5f60 apical_isp_gamma_s_attr.isra.32 */
     goto apical_isp_core_ops_s_ctrl0x13f4;
 
 apical_isp_core_ops_s_ctrl0xaa8:
     v0 = (uintptr_t *)&slock_af_hist;
     a0 = a1 + 4;
 
-    v0 = (uintptr_t *)&slock_af_hist + 24912;
+    v0 = (uintptr_t *)&slock_af_hist + 24912; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_ae_s_roi_isra_34; /* #1131: OEM .text+0x6150 apical_isp_ae_s_roi.isra.34 */
     goto apical_isp_core_ops_s_ctrl0x13f4;
 
     a1 = *(uint32_t *)((char *)a1 + 4);
@@ -29166,7 +29237,7 @@ apical_isp_core_ops_s_ctrl0xb44:
     a2 = 0;
     a1 = (uint32_t *)"%s:%d::Can not support this mode!!!\n";
     a3 = 1397;
-    a2 = a2 + 2096;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s4; /* #1129/#1131: OEM .rodata+2096 "apical_isp_wb_s_ctrl" */
 
     a1 = (uint32_t *)"%s:%d::Can not support this mode!!!\n";
     goto apical_isp_core_ops_s_ctrl0x138c;
@@ -29227,7 +29298,7 @@ apical_isp_core_ops_s_ctrl0xbdc:
     a2 = 0;
     a3 = 1590;
 
-    a2 = a2 + 2060;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s5; /* #1129/#1131: OEM .rodata+2060 "apical_isp_hi_light_depress_s_ctrl" */
     goto apical_isp_core_ops_s_ctrl0x834;
 
 apical_isp_core_ops_s_ctrl0xc14:
@@ -29239,7 +29310,7 @@ apical_isp_core_ops_s_ctrl0xc14:
     a2 = 0;
     a3 = 1618;
 
-    a2 = a2 + 2024;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s6; /* #1129/#1131: OEM .rodata+2024 "tiziano_isp_backlight_comp_s_ctrl" */
     goto apical_isp_core_ops_s_ctrl0x834;
 
     v0 = a1 < 256;
@@ -29289,7 +29360,7 @@ apical_isp_core_ops_s_ctrl0xca8:
     a2 = 0;
     a1 = (uint32_t *)"%s:%d set ae target list failed!!!\n";
     a3 = 1145;
-    a2 = a2 + 1988;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s7; /* #1129/#1131: OEM .rodata+1988 "tiziano_isp_ae_target_list_s_ctrl" */
 
     a1 = (uint32_t *)"%s:%d set ae target list failed!!!\n";
     goto apical_isp_core_ops_s_ctrl0x13cc;
@@ -29303,12 +29374,13 @@ apical_isp_core_ops_s_ctrl0xce4:
     a2 = 0;
     a3 = 1818;
 
-    a2 = a2 + 1960;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s8; /* #1129/#1131: OEM .rodata+1960 "apical_isp_ae_it_max_s_ctrl" */
     goto apical_isp_core_ops_s_ctrl0x834;
 
     a0 = a1 + 4;
 
-    v0 = (uintptr_t *)&slock_af_hist + 25252;
+    v0 = (uintptr_t *)&slock_af_hist + 25252; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_ae_zone_weight_s_attr_isra_45; /* #1131: OEM .text+0x62a4 apical_isp_ae_zone_weight_s_attr.isra.45 */
     goto apical_isp_core_ops_s_ctrl0x13f4;
 
     s1 = -1;
@@ -29374,12 +29446,14 @@ apical_isp_core_ops_s_ctrl0xe24:
 
     a0 = *(uint32_t *)((char *)a1 + 4);
 
-    v0 = (uintptr_t *)&slock_af_hist + 25592;
+    v0 = (uintptr_t *)&slock_af_hist + 25592; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_af_hist_s_attr_isra_48; /* #1131: OEM .text+0x63f8 apical_isp_af_hist_s_attr.isra.48 */
     goto apical_isp_core_ops_s_ctrl0x13f4;
 
     a0 = a1 + 4;
 
-    v0 = (uintptr_t *)&slock_af_hist + 26204;
+    v0 = (uintptr_t *)&slock_af_hist + 26204; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_af_weight_s_attr_isra_49; /* #1131: OEM .text+0x665c apical_isp_af_weight_s_attr.isra.49 */
     goto apical_isp_core_ops_s_ctrl0x13f4;
 
 apical_isp_core_ops_s_ctrl0xe40:
@@ -29391,7 +29465,7 @@ apical_isp_core_ops_s_ctrl0xe40:
     if (_bc_v0_417) { goto apical_isp_core_ops_s_ctrl0xe60; }
 
 apical_isp_core_ops_s_ctrl0xe50:
-    a1 = 0x0;
+    a1 = (uintptr_t)t23_jr_s34; /* #1131: OEM 0x76a8 $LC21 */
 
 apical_isp_core_ops_s_ctrl0xe58:
     a0 = 1;
@@ -29457,7 +29531,7 @@ apical_isp_core_ops_s_ctrl0xf04:
     a2 = 0;
     a1 = (uint32_t *)"%s:%d set wb algo failed!!!\n";
     a3 = 2003;
-    a2 = a2 + 1840;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s9; /* #1129/#1131: OEM .rodata+1840 "tiziano_isp_wb_algo_s_ctrl" */
 
     a1 = (uint32_t *)"%s:%d set wb algo failed!!!\n";
     goto apical_isp_core_ops_s_ctrl0x13cc;
@@ -29492,7 +29566,7 @@ apical_isp_core_ops_s_ctrl0xfa0:
     a2 = 0;
     a1 = (uint32_t *)"%s:%d set awb_cluster attr failed!!!\n";
     a3 = 921;
-    a2 = a2 + 1808;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s10; /* #1129/#1131: OEM .rodata+1808 "tiziano_isp_awb_ct_trend_s_attr" */
 
     a1 = (uint32_t *)"%s:%d set awb_cluster attr failed!!!\n";
     goto apical_isp_core_ops_s_ctrl0x13cc;
@@ -29532,9 +29606,9 @@ apical_isp_core_ops_s_ctrl0x1040:
 apical_isp_core_ops_s_ctrl0x1070:
     a0 = 2;
 
-apical_isp_core_ops_s_ctrl0x1074:
+apical_isp_core_ops_s_ctrl0x1074: /* #1131: OEM print tail isp_printf(a0, a1, a2, a3) */
     s1 = -1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(a0), (uintptr_t)(a1), (uintptr_t)(a2), (uintptr_t)(a3));
 
     goto apical_isp_core_ops_s_ctrl0x1420;
 
@@ -29588,7 +29662,7 @@ apical_isp_core_ops_s_ctrl0x10dc:
     a2 = 0;
     a1 = (uint32_t *)"%s:%d set ccm attr failed!!!\n";
     a3 = 2049;
-    a2 = a2 + 1780;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s11; /* #1129/#1131: OEM .rodata+1780 "tiziano_isp_ccm_attr_s_ctrl" */
 
     a1 = (uint32_t *)"%s:%d set ccm attr failed!!!\n";
     goto apical_isp_core_ops_s_ctrl0x13cc;
@@ -29602,7 +29676,7 @@ apical_isp_core_ops_s_ctrl0x10dc:
     a2 = 0;
     a1 = (uint32_t *)"%s:%d set wb ct failed!!!\n";
     a3 = 2026;
-    a2 = a2 + 1752;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s12; /* #1129/#1131: OEM .rodata+1752 "tiziano_isp_awb_ct_s_ctrl" */
 
     a1 = (uint32_t *)"%s:%d set wb ct failed!!!\n";
     goto apical_isp_core_ops_s_ctrl0x13cc;
@@ -29617,7 +29691,7 @@ apical_isp_core_ops_s_ctrl0x10dc:
     a2 = 0;
     a1 = (uint32_t *)"%s:%d set ae attr failed!!!\n";
     a3 = 2082;
-    a2 = a2 + 1716;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s13; /* #1129/#1131: OEM .rodata+1716 "tiziano_isp_ae_manual_attr_s_ctrl" */
 
     a1 = (uint32_t *)"%s:%d set ae attr failed!!!\n";
     goto apical_isp_core_ops_s_ctrl0x13cc;
@@ -29638,12 +29712,12 @@ apical_isp_core_ops_s_ctrl0x11c0:
     a2 = 0;
     a1 = (uint32_t *)"[ %s:%d ] copy error!!!\n";
     a3 = 2278;
-    a2 = a2 + 1688;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s14; /* #1129/#1131: OEM .rodata+1688 "tx_isp_mask_block_s_attr" */
     a0 = 2;
 
-apical_isp_core_ops_s_ctrl0x11f4:
+apical_isp_core_ops_s_ctrl0x11f4: /* #1131: OEM print tail isp_printf(a0, a1, a2, a3) */
     s1 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(a0), (uintptr_t)(a1), (uintptr_t)(a2), (uintptr_t)(a3));
 
     goto apical_isp_core_ops_s_ctrl0x1420;
 
@@ -29666,7 +29740,7 @@ apical_isp_core_ops_s_ctrl0x1228:
     a2 = 0;
     a3 = 2307;
 
-    a2 = a2 + 1668;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s15; /* #1129/#1131: OEM .rodata+1668 "tx_isp_osd_s_attr" */
     goto apical_isp_core_ops_s_ctrl0x1330;
 
 apical_isp_core_ops_s_ctrl0x1258:
@@ -29686,7 +29760,7 @@ apical_isp_core_ops_s_ctrl0x126c:
     a2 = 0;
     a3 = 2342;
 
-    a2 = a2 + 1644;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s16; /* #1129/#1131: OEM .rodata+1644 "tx_isp_osd_block_s_attr" */
     goto apical_isp_core_ops_s_ctrl0x1330;
 
 apical_isp_core_ops_s_ctrl0x129c:
@@ -29705,7 +29779,7 @@ apical_isp_core_ops_s_ctrl0x129c:
     a2 = 0;
     a3 = 2376;
 
-    a2 = a2 + 1616;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s17; /* #1129/#1131: OEM .rodata+1616 "tx_isp_draw_block_s_attr" */
     goto apical_isp_core_ops_s_ctrl0x1330;
 
 apical_isp_core_ops_s_ctrl0x12dc:
@@ -29727,10 +29801,10 @@ apical_isp_core_ops_s_ctrl0x12fc:
 
     a2 = 0;
     a3 = 2412;
-    a2 = a2 + 1596;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s18; /* #1129/#1131: OEM .rodata+1596 "tx_isp_switch_bin" */
 
 apical_isp_core_ops_s_ctrl0x1330:
-    a1 = 0x0;
+    a1 = (uintptr_t)t23_jr_s35; /* #1131: OEM 0x7b88 $LC3 */
 
     a0 = 2;
     goto apical_isp_core_ops_s_ctrl0x13d0;
@@ -29759,7 +29833,7 @@ apical_isp_core_ops_s_ctrl0x1378:
     a2 = 0;
     a1 = (uint32_t *)"[ %s:%d ] switch bin not enable!!\n";
     a3 = 2420;
-    a2 = a2 + 1596;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s18; /* #1129/#1131: OEM .rodata+1596 "tx_isp_switch_bin" */
 
 apical_isp_core_ops_s_ctrl0x138c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(1);
@@ -29780,13 +29854,13 @@ apical_isp_core_ops_s_ctrl0x13b0:
     a2 = 0;
     a1 = (uint32_t *)"[ %s:%d ] switch bin failed!!!\n";
     a3 = 2429;
-    a2 = a2 + 1596;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s18; /* #1129/#1131: OEM .rodata+1596 "tx_isp_switch_bin" */
 
 apical_isp_core_ops_s_ctrl0x13cc:
     a0 = 1;
 
-apical_isp_core_ops_s_ctrl0x13d0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+apical_isp_core_ops_s_ctrl0x13d0: /* #1131: OEM print tail isp_printf(a0, a1, a2, a3) */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(a0), (uintptr_t)(a1), (uintptr_t)(a2), (uintptr_t)(a3));
 
     goto apical_isp_core_ops_s_ctrl0x1420;
 
@@ -29796,7 +29870,7 @@ apical_isp_core_ops_s_ctrl0x13e8:
     v0 = v0 + 26544;
 
 apical_isp_core_ops_s_ctrl0x13f4:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(a0); /* #1131: OEM 0x7c48 jalr v0 (the attr handler set on each path) */
 
     s1 = v0;
     goto apical_isp_core_ops_s_ctrl0x141c;
@@ -30795,7 +30869,8 @@ apical_isp_core_ops_g_ctrl0x158:
     a0 = s0 + 4;
 
     /* fragment 52: Branch */
-    v0 = (uintptr_t *)&slock_af_hist - 31500;
+    v0 = (uintptr_t *)&slock_af_hist - 31500; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_awb_zone_statis_g_attr_isra_97; /* #1131: OEM .text+0x84f4 apical_isp_awb_zone_statis_g_attr.isra.97 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0x184:
@@ -30877,7 +30952,8 @@ apical_isp_core_ops_g_ctrl0x184:
     a0 = s0 + 4;
 
     /* fragment 72: Branch */
-    v0 = (uintptr_t *)&slock_af_hist - 32440;
+    v0 = (uintptr_t *)&slock_af_hist - 32440; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_ae_g_roi_isra_80; /* #1131: OEM .text+0x8148 apical_isp_ae_g_roi.isra.80 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0x218:
@@ -31295,7 +31371,8 @@ apical_isp_core_ops_g_ctrl0x4bc:
     a0 = s0 + 4;
 
     /* fragment 174: Branch */
-    v0 = (uintptr_t *)&slock_af_hist + 31888;
+    v0 = (uintptr_t *)&slock_af_hist + 31888; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_autozoom_g_attr_isra_71; /* #1131: OEM .text+0x7c90 apical_isp_autozoom_g_attr.isra.71 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0x4f0:
@@ -31471,7 +31548,7 @@ apical_isp_core_ops_g_ctrl0x638:
     a3 = 1858;
 
     /* fragment 212: Branch */
-    a2 = a2 + 1500;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s19; /* #1129/#1131: OEM .rodata+1500 "apical_isp_dpc_strength_g_ctrl" */
     goto apical_isp_core_ops_g_ctrl0x688;
 
 apical_isp_core_ops_g_ctrl0x660:
@@ -31485,7 +31562,7 @@ apical_isp_core_ops_g_ctrl0x660:
     /* fragment 215: Arithmetic */
     a2 = 0;
     a3 = 1886;
-    a2 = a2 + 1468;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s20; /* #1129/#1131: OEM .rodata+1468 "apical_isp_drc_strength_g_ctrl" */
 
 apical_isp_core_ops_g_ctrl0x688:
     /* fragment 216: Arithmetic */
@@ -31511,7 +31588,7 @@ apical_isp_core_ops_g_ctrl0x694:
     a3 = 1646;
 
     /* fragment 222: Branch */
-    a2 = a2 + 1440;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s21; /* #1129/#1131: OEM .rodata+1440 "apical_isp_af_metric_g_ctrl" */
     goto apical_isp_core_ops_g_ctrl0x688;
 
 apical_isp_core_ops_g_ctrl0x6c0:
@@ -31527,7 +31604,7 @@ apical_isp_core_ops_g_ctrl0x6c0:
     a3 = 24;
 
     /* fragment 226: Branch */
-    a2 = a2 + 1416;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s22; /* #1129/#1131: OEM .rodata+1416 "apical_isp_g_totalgain" */
     goto apical_isp_core_ops_g_ctrl0x740;
 
 apical_isp_core_ops_g_ctrl0x6e8:
@@ -31552,14 +31629,16 @@ apical_isp_core_ops_g_ctrl0x700:
     a0 = s0 + 4;
 
     /* fragment 232: Branch */
-    v0 = (uintptr_t *)&slock_af_hist - 32620;
+    v0 = (uintptr_t *)&slock_af_hist - 32620; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_gamma_g_attr_isra_79; /* #1131: OEM .text+0x8094 apical_isp_gamma_g_attr.isra.79 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
     /* fragment 233: Arithmetic */
     a0 = s0 + 4;
 
     /* fragment 234: Branch */
-    v0 = (uintptr_t *)&slock_af_hist + 32356;
+    v0 = (uintptr_t *)&slock_af_hist + 32356; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_expr_g_ctrl_isra_75; /* #1131: OEM .text+0x7e64 apical_isp_expr_g_ctrl.isra.75 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0x718:
@@ -31573,7 +31652,7 @@ apical_isp_core_ops_g_ctrl0x718:
     /* fragment 237: Arithmetic */
     a2 = 0;
     a3 = 1479;
-    a2 = a2 + 1348;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s23; /* #1129/#1131: OEM .rodata+1348 "apical_isp_wb_g_ctrl" */
 
 apical_isp_core_ops_g_ctrl0x740:
     /* fragment 238: Arithmetic */
@@ -31708,7 +31787,8 @@ apical_isp_core_ops_g_ctrl0x878:
     a0 = s0 + 4;
 
     /* fragment 269: Branch */
-    v0 = (uintptr_t *)&slock_af_hist + 32480;
+    v0 = (uintptr_t *)&slock_af_hist + 32480; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_max_again_g_ctrl_isra_76; /* #1131: OEM .text+0x7ee0 apical_isp_max_again_g_ctrl.isra.76 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0x888:
@@ -31717,7 +31797,8 @@ apical_isp_core_ops_g_ctrl0x888:
     a0 = s0 + 4;
 
     /* fragment 271: Branch */
-    v0 = (uintptr_t *)&slock_af_hist + 32604;
+    v0 = (uintptr_t *)&slock_af_hist + 32604; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_max_dgain_g_ctrl_isra_77; /* #1131: OEM .text+0x7f5c apical_isp_max_dgain_g_ctrl.isra.77 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0x898:
@@ -31733,7 +31814,7 @@ apical_isp_core_ops_g_ctrl0x898:
     a3 = 1602;
 
     /* fragment 275: Branch */
-    a2 = a2 + 1256;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s24; /* #1129/#1131: OEM .rodata+1256 "apical_isp_hi_light_depress_g_ctrl" */
     goto apical_isp_core_ops_g_ctrl0x688;
 
 apical_isp_core_ops_g_ctrl0x8c4:
@@ -31749,21 +31830,23 @@ apical_isp_core_ops_g_ctrl0x8c4:
     a3 = 1630;
 
     /* fragment 279: Branch */
-    a2 = a2 + 1220;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s25; /* #1129/#1131: OEM .rodata+1220 "tiziano_isp_backlight_comp_g_ctrl" */
     goto apical_isp_core_ops_g_ctrl0x688;
 
     /* fragment 280: Arithmetic */
     a0 = s0 + 4;
 
     /* fragment 281: Branch */
-    v0 = (uintptr_t *)&slock_af_hist - 32144;
+    v0 = (uintptr_t *)&slock_af_hist - 32144; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_ae_zone_g_ctrl_isra_87; /* #1131: OEM .text+0x8270 apical_isp_ae_zone_g_ctrl.isra.87 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
     /* fragment 282: Arithmetic */
     a0 = s0 + 4;
 
     /* fragment 283: Branch */
-    v0 = (uintptr_t *)&slock_af_hist - 32064;
+    v0 = (uintptr_t *)&slock_af_hist - 32064; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_af_zone_g_ctrl_isra_88; /* #1131: OEM .text+0x82c0 apical_isp_af_zone_g_ctrl.isra.88 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0x908:
@@ -31794,7 +31877,7 @@ apical_isp_core_ops_g_ctrl0x918:
     a2 = 0;
     a1 = (uint32_t *)"%s:%d get ae target list failed!!!\n";
     a3 = 1158;
-    a2 = a2 + 1184;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s26; /* #1129/#1131: OEM .rodata+1184 "tiziano_isp_ae_target_list_g_ctrl" */
 
     /* fragment 291: Branch */
     a1 = (uint32_t *)"%s:%d get ae target list failed!!!\n";
@@ -31859,7 +31942,8 @@ apical_isp_core_ops_g_ctrl0xa40:
     a0 = s0 + 4;
 
     /* fragment 305: Branch */
-    v0 = (uintptr_t *)&slock_af_hist + 32728;
+    v0 = (uintptr_t *)&slock_af_hist + 32728; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_ev_g_attr_isra_78; /* #1131: OEM .text+0x7fd8 apical_isp_ev_g_attr.isra.78 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0xa4c:
@@ -31875,7 +31959,7 @@ apical_isp_core_ops_g_ctrl0xa4c:
     a3 = 1830;
 
     /* fragment 309: Branch */
-    a2 = a2 + 1132;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s27; /* #1129/#1131: OEM .rodata+1132 "apical_isp_ae_it_max_g_ctrl" */
     goto apical_isp_core_ops_g_ctrl0x688;
 
 apical_isp_core_ops_g_ctrl0xa74:
@@ -31889,7 +31973,8 @@ apical_isp_core_ops_g_ctrl0xa7c:
     a0 = s0 + 4;
 
     /* fragment 312: Branch */
-    v0 = (uintptr_t *)&slock_af_hist - 31984;
+    v0 = (uintptr_t *)&slock_af_hist - 31984; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_ae_zone_weight_g_attr_isra_92; /* #1131: OEM .text+0x8310 apical_isp_ae_zone_weight_g_attr.isra.92 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0xa8c:
@@ -31990,7 +32075,8 @@ apical_isp_core_ops_g_ctrl0xb78:
     a0 = s0 + 4;
 
     /* fragment 327: Branch */
-    v0 = (uintptr_t *)&slock_af_hist - 31688;
+    v0 = (uintptr_t *)&slock_af_hist - 31688; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_ae_hist_origin_g_attr_isra_95; /* #1131: OEM .text+0x8438 apical_isp_ae_hist_origin_g_attr.isra.95 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0xb84:
@@ -32005,7 +32091,8 @@ apical_isp_core_ops_g_ctrl0xb84:
     a0 = s0 + 4;
 
     /* fragment 331: Branch */
-    v0 = (uintptr_t *)&slock_af_hist - 31316;
+    v0 = (uintptr_t *)&slock_af_hist - 31316; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_af_hist_g_attr_isra_98; /* #1131: OEM .text+0x85ac apical_isp_af_hist_g_attr.isra.98 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0xbac:
@@ -32014,7 +32101,8 @@ apical_isp_core_ops_g_ctrl0xbac:
     a0 = s0 + 4;
 
     /* fragment 333: Branch */
-    v0 = (uintptr_t *)&slock_af_hist - 30820;
+    v0 = (uintptr_t *)&slock_af_hist - 30820; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&apical_isp_af_weight_g_attr_isra_99; /* #1131: OEM .text+0x879c apical_isp_af_weight_g_attr.isra.99 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0xbbc:
@@ -32075,7 +32163,7 @@ apical_isp_core_ops_g_ctrl0xc1c:
 
 apical_isp_core_ops_g_ctrl0xc40:
     /* fragment 346: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(a0), (uintptr_t)(a1), (uintptr_t)(a2), (uintptr_t)(a3)); /* #1131: OEM print tail isp_printf(a0, a1, a2, a3) */
 
 apical_isp_core_ops_g_ctrl0xc50:
     /* fragment 347: Branch */
@@ -32103,7 +32191,8 @@ apical_isp_core_ops_g_ctrl0xc90:
     a0 = s0 + 4;
 
     /* fragment 353: Branch */
-    v0 = (uintptr_t *)&slock_af_hist - 30524;
+    v0 = (uintptr_t *)&slock_af_hist - 30524; /* lifted .text ref, kept for the unit layout */
+    v0 = (uintptr_t *)&tiziano_isp_ae_manual_attr_g_ctrl_isra_106; /* #1131: OEM .text+0x88c4 tiziano_isp_ae_manual_attr_g_ctrl.isra.106 */
     goto apical_isp_core_ops_g_ctrl0xf10;
 
 apical_isp_core_ops_g_ctrl0xc9c:
@@ -32126,7 +32215,7 @@ apical_isp_core_ops_g_ctrl0xc9c:
     a3 = 908;
 
     /* fragment 359: Branch */
-    a2 = a2 + 1036;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s28; /* #1129/#1131: OEM .rodata+1036 "tiziano_isp_awb_cluster_g_attr" */
     goto apical_isp_core_ops_g_ctrl0xd28;
 
 apical_isp_core_ops_g_ctrl0xce4:
@@ -32147,7 +32236,7 @@ apical_isp_core_ops_g_ctrl0xce4:
     /* fragment 364: Arithmetic */
     a2 = 0;
     a3 = 934;
-    a2 = a2 + 1004;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s29; /* #1129/#1131: OEM .rodata+1004 "tiziano_isp_awb_ct_trend_g_attr" */
 
 apical_isp_core_ops_g_ctrl0xd28:
     /* fragment 365: Arithmetic */
@@ -32204,7 +32293,7 @@ apical_isp_core_ops_g_ctrl0xd88:
     a3 = 2294;
 
     /* fragment 379: Branch */
-    a2 = a2 + 976;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s30; /* #1129/#1131: OEM .rodata+976 "tx_isp_mask_block_g_attr" */
     goto apical_isp_core_ops_g_ctrl0xef8;
 
 apical_isp_core_ops_g_ctrl0xdcc:
@@ -32220,7 +32309,7 @@ apical_isp_core_ops_g_ctrl0xdcc:
     a3 = 2322;
 
     /* fragment 383: Branch */
-    a2 = a2 + 956;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s31; /* #1129/#1131: OEM .rodata+956 "tx_isp_osd_g_attr" */
     goto apical_isp_core_ops_g_ctrl0xea8;
 
 apical_isp_core_ops_g_ctrl0xdf8:
@@ -32236,7 +32325,7 @@ apical_isp_core_ops_g_ctrl0xdf8:
     a3 = 2328;
 
     /* fragment 387: Branch */
-    a2 = a2 + 956;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s31; /* #1129/#1131: OEM .rodata+956 "tx_isp_osd_g_attr" */
     goto apical_isp_core_ops_g_ctrl0xef8;
 
 apical_isp_core_ops_g_ctrl0xe28:
@@ -32252,7 +32341,7 @@ apical_isp_core_ops_g_ctrl0xe28:
     a3 = 2357;
 
     /* fragment 391: Branch */
-    a2 = a2 + 932;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s32; /* #1129/#1131: OEM .rodata+932 "tx_isp_osd_block_g_attr" */
     goto apical_isp_core_ops_g_ctrl0xea8;
 
 apical_isp_core_ops_g_ctrl0xe54:
@@ -32268,7 +32357,7 @@ apical_isp_core_ops_g_ctrl0xe54:
     a3 = 2363;
 
     /* fragment 395: Branch */
-    a2 = a2 + 932;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s32; /* #1129/#1131: OEM .rodata+932 "tx_isp_osd_block_g_attr" */
     goto apical_isp_core_ops_g_ctrl0xef8;
 
 apical_isp_core_ops_g_ctrl0xe84:
@@ -32282,7 +32371,7 @@ apical_isp_core_ops_g_ctrl0xe84:
     /* fragment 398: CallSetup */
     a2 = 0;
     a3 = 2391;
-    a2 = a2 + 904;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s33; /* #1129/#1131: OEM .rodata+904 "tx_isp_draw_block_g_attr" */
 
 apical_isp_core_ops_g_ctrl0xea8:
     /* fragment 399: CallSetup */
@@ -32295,7 +32384,7 @@ apical_isp_core_ops_g_ctrl0xeb0:
 
 apical_isp_core_ops_g_ctrl0xeb4:
     /* fragment 401: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(a0), (uintptr_t)(a1), (uintptr_t)(a2), (uintptr_t)(a3)); /* #1131: OEM print tail isp_printf(a0, a1, a2, a3) */
 
     /* fragment 402: Branch */
     goto apical_isp_core_ops_g_ctrl0xf28;
@@ -32311,7 +32400,7 @@ apical_isp_core_ops_g_ctrl0xecc:
     /* fragment 405: Arithmetic */
     a2 = 0;
     a3 = 2397;
-    a2 = a2 + 904;
+    a2 = (uint32_t)(uintptr_t)t23_jr_s33; /* #1129/#1131: OEM .rodata+904 "tx_isp_draw_block_g_attr" */
 
 apical_isp_core_ops_g_ctrl0xef8:
     /* fragment 406: ConstantLoad */
@@ -32324,11 +32413,11 @@ apical_isp_core_ops_g_ctrl0xef8:
 apical_isp_core_ops_g_ctrl0xf08:
     /* fragment 408: CallSetup */
     a0 = s0 + 4;
-    v0 = v0 - 30444;
+    v0 = (uintptr_t *)&apical_isp_awb_zone_weight_g_attr_isra_115; /* #1131: OEM lui 1 + -30444 = 0x8914 */
 
 apical_isp_core_ops_g_ctrl0xf10:
     /* fragment 409: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(a0); /* #1131: OEM 0x9a14 jalr v0 (the attr handler set on each path) */
 
     /* fragment 410: Branch */
     s1 = v0;
@@ -34478,10 +34567,11 @@ int32_t ivdc_core_ops_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
 
     if (v0 == 0) { goto ivdc_core_ops_ioctl0x5c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
-
+    /* #1131: OEM 0xb528 jalr v0 = sd->ops->core->[1](sd, arg); 0xb534 beql v0,-515 -> 0 */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(a0, a2);
     v1 = -515;
-
+    if ((int32_t)(uintptr_t)v0 == (int32_t)v1)
+        return 0;
     /* asm: b534:	50430001 	beql	v0,v1,b53c <ivdc_core_ops_ioctl+0x4c> */
 
     v0 = 0;
@@ -36219,9 +36309,10 @@ int32_t __frame_channel_vb2_streamoff(void *arg1, int32_t arg2, int32_t arg3)
         if (s1 != 0) {
             s1 = s1 + 1;
         } else {
-            isp_printf(s2, (const char *)s4,
-                       *(uint32_t *)((char *)s0 + 0x20c),
-                       *(uint32_t *)((char *)s0 + 0x224));
+            /* #1131: OEM 0xd86c printk($LC4, q->num_buffers, q->done_count) */
+            printk(t23_jr_wait_stop,
+                   *(uint32_t *)((char *)s0 + 0x20c),
+                   *(uint32_t *)((char *)s0 + 0x224));
             s1 = s1 + 1;
         }
 
@@ -36230,13 +36321,13 @@ int32_t __frame_channel_vb2_streamoff(void *arg1, int32_t arg2, int32_t arg3)
         }
     }
 
-    isp_printf(s2, "streamoff stop");
+    printk(t23_jr_streamoff_stop); /* #1131: OEM 0xd88c printk($LC5) */
 
     if (*(uint32_t *)((char *)s0 + 0x2c0) == 0 && *(uint32_t *)((char *)&direct_mode) != 0) {
         *(uint32_t *)((char *)&g_banks) = 0;
     }
 
-    ((void (*)(uintptr_t))((uintptr_t)&slock_af_hist - 10580))(s0 + 0x24);
+    __vb2_queue_cancel(s0 + 0x24); /* #1131: OEM 0xd8bc .text 0xd6ac __vb2_queue_cancel (the lift jumped to the anchor-relative .text address) */
 
     *(uint32_t *)((char *)s0 + 0x2d0) = 3;
 
@@ -50241,18 +50332,15 @@ out_unlock:
 
     v0 = 0;
     if (s5 >= 0) { goto tisp_lsc_mirror_flip0x364; }
-
-    a1 = 0x0;
-
+    a1 = (uint32_t *)t23_jr_lsc_lut; /* #1131: OEM 0x22328 $LC4 */
     a0 = 1;
     goto tisp_lsc_mirror_flip0xb8;
-
 tisp_lsc_mirror_flip0xa4:
-    a1 = (uint32_t *)&LC4;
+    __asm__ volatile("" : : "r"(&LC4));
+    a1 = (uint32_t *)t23_jr_lsc_lut; /* #1131: OEM 0x22340 $LC4 */
     a0 = 2;
-
 tisp_lsc_mirror_flip0xb8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(a0, (uintptr_t)a1); /* #1131: OEM 0x22350 */
 
     v0 = -1;
     goto tisp_lsc_mirror_flip0x364;
@@ -81987,10 +82075,9 @@ static int32_t tisp_g_Gamma(uint32_t unused, int32_t *gamma_data)
 	if (size == 0x102)
 		return 0;
 
-	/* OEM logs through a (tag, level, fmt, line) trampoline, while the local
-	 * isp_printf prototype is (level, fmt, ...); preserve the recovered
-	 * 4-argument call shape. */
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)("tisp_g_Gamma"), (uintptr_t)(2), (uintptr_t)("%s,%d:::Get Gamma failed!!!\n"), (uintptr_t)(734));
+	/* #1131: OEM 0x65e2c-0x65e40 isp_printf(2, $LC11, "tisp_g_Gamma", 734); the recovered call had level and
+	 * format swapped (a string pointer as level, 2 as the format pointer). */
+	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d:::Get Gamma failed!!!\n"), (uintptr_t)("tisp_g_Gamma"), (uintptr_t)(734));
 
 	return -1;
 }
@@ -84744,7 +84831,7 @@ ispcore_irq_thread_handle0x60:
     a1 = 33554432;
     if (v0 == 0) { goto ispcore_irq_thread_handle0x94; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(s2, a1 + 21, &local_1c);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s2, a1 + 21, (uintptr_t)&local_1c); /* #1131: OEM 0x68d6c jalr v0 = sd->ops->sensor->ioctl */
 
 ispcore_irq_thread_handle0x94:
     s5 = 0;
@@ -87335,8 +87422,8 @@ ispcore_interrupt_service_routine0x3f0:
 
     if (a0 == 0) { goto ispcore_interrupt_service_routine0x424; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
-
+    /* #1131: OEM 0x6bbfc: (*(a0 + 16592))(a0, 0x4000002, 0) */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)*(uint32_t *)((char *)a0 + 16592))(a0, 0x4000002, 0);
 ispcore_interrupt_service_routine0x424:
     *(uint32_t *)((char *)&csc_switch) = 0;
     /* OEM: day clip only while the tuning mode is day (lost condition) */
@@ -87361,8 +87448,8 @@ ispcore_interrupt_service_routine0x424:
 
     if (a0 == 0) { goto ispcore_interrupt_service_routine0x4dc; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
-
+    /* #1131: OEM 0x6bcb4: (*(a0 + 16592))(a0, 0x4000003, 0) */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)*(uint32_t *)((char *)a0 + 16592))(a0, 0x4000003, 0);
 ispcore_interrupt_service_routine0x4dc:
     v0 = 1;
 

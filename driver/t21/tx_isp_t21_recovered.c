@@ -11892,8 +11892,8 @@ int32_t sensor_get_lines_per_second(void)
 /*
  * Fill the caller's sensor-control block with the live frame geometry and
  * timing limits.  The OEM first asks the ISP module's notify hook for the
- * packed mode word; the recovered object reaches that hook through the
- * isp_printf symbol, so the address-formed call is kept for bit-exactness.
+ * packed mode word through info->notify (+0x7c); the lift had resolved that
+ * jalr to isp_printf (#1131).
  * The failure tail keeps its shared label pair because both the missing-hook
  * and the failed-ioctl paths print through one block with the format address
  * already prepared in the argument register.
@@ -11923,8 +11923,10 @@ have_core:
 		goto set_format;
 
 	sensor = core->sensor;
+	/* #1131: OEM 0x9130-0x914c: v0 = *(core + 0x7c) (info->notify), jalr v0 (core, 0x200000b, &mode);
+	 * the lift had resolved the jalr to isp_printf (address 0 of the stock .text). */
 	ret = ((uint32_t (*)(uintptr_t, uint32_t, uint32_t *))
-	       (uintptr_t)isp_printf)((uintptr_t)core, 0x200000b,
+	       (uintptr_t)info->notify)((uintptr_t)core, 0x200000b,
 				      (uint32_t *)(void *)&mode_arg);
 	fmt = (uintptr_t)LC0;
 	if (ret != 0)
