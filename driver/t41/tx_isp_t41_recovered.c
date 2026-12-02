@@ -5688,7 +5688,8 @@ int32_t tx_isp_sensor_release_sensor(uintptr_t a0, uint32_t a1);
 int32_t tx_isp_video_s_stream(uintptr_t a0, uint32_t a1);
 int32_t tx_isp_video_link_stream(uintptr_t a0, uint32_t a1);
 int32_t tx_isp_exit(void);
-int32_t subdev_video_destroy_link(uintptr_t a0);
+struct t41_subdev_link_record;
+int32_t subdev_video_destroy_link(struct t41_subdev_link_record *link);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tx_isp_video_link_destroy_isra_3(uintptr_t a0, uint32_t a1) __asm__("tx_isp_video_link_destroy.isra.3");
 #endif
@@ -6016,7 +6017,7 @@ int32_t tisp_awb_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_awb_ev_update(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_awb_dn_params_refresh(uint32_t a0);
 int32_t tisp_awb_get_global_statis(uint32_t a0, uintptr_t a1);
-int32_t tisp_awb_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
+int32_t tisp_awb_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_buf);
 int32_t tisp_awb_param_array_set(uint32_t a0, uint32_t a1);
 int64_t tisp_awb_get_attr(uint32_t a0, uintptr_t a1);
 void* tisp_awb_set_weight(uint32_t a0, uintptr_t a1);
@@ -6253,7 +6254,7 @@ int32_t tisp_defog_write_reg_para3(uint32_t a0);
 int32_t tisp_defog_pm_resume(void);
 void * tisp_defog_update_reg_para2(int arg1);
 int32_t Tiziano_defog_soft(uint32_t a0, uintptr_t a1);
-int32_t tisp_defog_process(uint32_t a0);
+int32_t tisp_defog_process(uint32_t channel);
 int32_t* tisp_defog_get_data(uint32_t a0, uintptr_t a1);
 int32_t tisp_defog_interrupt_static(uint32_t a0);
 int64_t tisp_defog_init(uint32_t a0, uintptr_t a1);
@@ -10265,45 +10266,45 @@ int32_t tx_isp_vic_activate_subdev(void *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002cdc origin=fragment_seed original=vic_sensor_ops_ioctl */
-int32_t vic_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2)
+int32_t vic_sensor_ops_ioctl(uintptr_t a0, uint32_t cmd, uintptr_t arg)
 {
+	struct t41_sensor_subdev { uint8_t reserved[0x10c]; uintptr_t dev_priv; };
+	struct t41_vic_ioctl { uint8_t reserved[0xe8]; uintptr_t regs; uint8_t reserved_178[0x8c]; uint32_t bypass_mode; };
 	uintptr_t vic;
 	uintptr_t base;
 	unsigned int vinum;
 
 	if (!a0 || IS_ERR((void *)a0))
 		return 0;
-	vic = *(uintptr_t *)(a0 + 268);
+	vic = ((struct t41_sensor_subdev *)a0)->dev_priv;
 	if (!vic || IS_ERR((void *)vic))
 		return 0;
 
-	switch (a1) {
+	switch (cmd) {
 	case 0x0200000c: /* SENSOR_WDR */
-		if (!a2)
+		if (!arg)
 			return -EINVAL;
-		return (int32_t)tx_isp_vic_start(vic,
-					       *(uint32_t *)(a2 + 4));
+		return (int32_t)tx_isp_vic_start(vic, *(uint32_t *)(arg + 4));
 	case 0x0200000e: /* SENSOR_PREPARE_CHANGE */
-		base = *(uintptr_t *)(vic + 232);
+		base = ((struct t41_vic_ioctl *)vic)->regs;
 		*(uint32_t *)base = 16;
 		break;
 	case 0x0200000f: /* SENSOR_FINISH_CHANGE */
 		return (int32_t)tx_isp_vic_start(vic, 0);
 	case 0x02000013: /* SENSOR_WDR_STOP */
-		if (!a2)
+		if (!arg)
 			return -EINVAL;
-		vinum = *(uint32_t *)(a2 + 4);
-		base = *(uintptr_t *)(vic + 232) + (vinum << 16);
+		vinum = *(uint32_t *)(arg + 4);
+		base = ((struct t41_vic_ioctl *)vic)->regs + (vinum << 16);
 		*(uint32_t *)base = 0;
 		*(uint32_t *)base = 4;
 		break;
 	case 0x02000019: /* BYPASS_MODE */
-		if (!a2)
+		if (!arg)
 			return -EINVAL;
-		*(uint32_t *)(vic + 376) = *(uint32_t *)a2;
+		((struct t41_vic_ioctl *)vic)->bypass_mode = *(uint32_t *)arg;
 		break;
-	default:
-		break;
+	default: break;
 	}
 	return 0;
 }
@@ -31826,44 +31827,38 @@ uint32_t t41_rawinject_rpars(void)
     return rpars;
 }
 
+/* Active link record embedded in a 32-bit recovered pad
+ * (see tx_isp_subdev_abi.h). */
+struct t41_subdev_link_record {
+    uint32_t source;
+    uint32_t sink;
+    uint32_t reverse;
+    uint32_t flags;
+    uint32_t state;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013aa4 origin=fragment_seed original=subdev_video_destroy_link */
-int32_t subdev_video_destroy_link(uintptr_t a0)
+int32_t subdev_video_destroy_link(struct t41_subdev_link_record *link)
 {
-    uintptr_t a1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t source = 0;
+    uintptr_t *reverse = 0;
+    uintptr_t *sink = 0;
 
-    v0 = *(uint32_t *)((char *)a0 + TX_ISP_ABI_LINK_FLAG_OFFSET);
+    /* The recovered code loads the flag word into the reverse slot just before
+     * the helper overwrites it; keep that read so the emitted block is
+     * unchanged.  Reverse-link state then deliberately stays untouched. */
+    reverse = (uintptr_t *)link->flags;
+    if (reverse) {
+        tx_isp_subdev_detach_link(link, &source, &reverse, &sink);
 
-    if (v0 == 0) { goto subdev_video_destroy_link0x54; }
-
-    tx_isp_subdev_detach_link(a0, &a1, &v0, &v1);
-    /* Shared helper preserves source/reverse/sink load order. */
-    /* It clears source, sink, reverse, then flags like the recovery. */
-    /* Link state remains untouched by the common four-word operation. */
-    /* Pad state remains generation-local immediately below. */
-    /* Keep this recovered block physically line-stable. */
-    /* End common link-detach block. */
-    a0 = 2;
-
-    *(uint8_t *)((char *)a1 + TX_ISP_ABI_PAD_STATE_OFFSET) = a0;
-    if (v0 == 0) { goto subdev_video_destroy_link0x44; }
-
-    tx_isp_subdev_clear_link_endpoints(v0);
-    /* Reverse link state intentionally remains untouched. */
-    /* Preserve the recovered block's physical line count. */
-    /* End reverse-link clear block. */
-
-subdev_video_destroy_link0x44:
-    if (v1 == 0) { goto subdev_video_destroy_link0x54; }
-
-    v0 = 2;
-
-    *(uint8_t *)((char *)v1 + TX_ISP_ABI_PAD_STATE_OFFSET) = v0;
-
-subdev_video_destroy_link0x54:
-
-    v0 = 0;
+        *(uint8_t *)((char *)source + TX_ISP_ABI_PAD_STATE_OFFSET) =
+            TX_ISP_ABI_PADSTATE_FREE;
+        if (reverse)
+            tx_isp_subdev_clear_link_endpoints(reverse);
+        if (sink)
+            *(uint8_t *)((char *)sink + TX_ISP_ABI_PAD_STATE_OFFSET) =
+                TX_ISP_ABI_PADSTATE_FREE;
+    }
 
     return 0;
 }
@@ -69913,46 +69908,51 @@ int32_t tisp_awb_get_global_statis(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
+#define T41_AWB_DISPLAY_BYTES 1050U
+struct t41_awb_context {
+    uint8_t *params;       /* tuning parameter block */
+    uint8_t *runtime;      /* AWB runtime, statistics and zone blobs */
+    uint8_t *detect;       /* 28-byte colour-temperature detection state */
+    uint8_t *display;      /* T41_AWB_DISPLAY_BYTES display buffer */
+    uint32_t dma_buffers;  /* statistics DMA buffers in the ring */
+    uint8_t *dma;          /* 128 KiB statistics DMA ring */
+    uint32_t dma_addr;     /* bus address of dma */
+};
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000322cc origin=fragment_seed original=tisp_awb_param_array_get */
-int32_t tisp_awb_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
+int32_t tisp_awb_param_array_get(uint32_t channel, void *out_buf,
+                                 uint32_t *size_buf)
 {
+    struct t41_awb_context *info;
+    uint8_t *buffer;
+    int ret;
+
+    /*
+     * Native AWB owns the parameter state and returns the 5888-byte
+     * snapshot itself.  The legacy path rebuilds that snapshot from the
+     * channel context: T41_AWB_PARAM_BYTES of tuning parameters followed
+     * by the T41_AWB_DISPLAY_BYTES display buffer.
+     */
     if (t41_native_awb) {
-        int ret;
-        if (!t41_kernel_data_ptr((void *)a2)) return -EINVAL;
-        ret = t41_native_awb_control(a0, T41_AWB_PARAMS, (void *)(uintptr_t)a1, T41_AWB_ARRAY_BYTES, 1);
-        if (!ret) *(uint32_t *)a2 = T41_AWB_ARRAY_BYTES;
+        if (!t41_kernel_data_ptr(size_buf))
+            return -EINVAL;
+        ret = t41_native_awb_control(channel, T41_AWB_PARAMS, out_buf,
+                                     T41_AWB_ARRAY_BYTES, 1);
+        if (!ret)
+            *size_buf = T41_AWB_ARRAY_BYTES;
         return ret;
     }
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
 
-    s4 = a1;
-    s0 = a0;
-    s3 = a2;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(5888, 37748736 + 192);
+    info = (void *)(uintptr_t)awb_info[channel];
+    buffer = private_kmalloc(T41_AWB_ARRAY_BYTES, GFP_KERNEL);
 
-    s1 = v0;
-    s0 = (uintptr_t)s0 << 2;
-    s0 = s0 + (uintptr_t)&ivdc_threshold_line;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)s1, (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 0)), 4836);
+    memcpy(buffer, info->params, T41_AWB_PARAM_BYTES);
+    memcpy(buffer + T41_AWB_PARAM_BYTES, info->display,
+           T41_AWB_DISPLAY_BYTES);
 
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(s1 + 4836), (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 12)), 1050);
-
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)s4, (void *)(uintptr_t)s1, 5888);
-
-    v0 = 5888;
-
-    *(uint32_t *)((char *)s3 + 0) = v0;
-    if (s1 == 0) { goto tisp_awb_param_array_get0xb0; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s1);
-
-tisp_awb_param_array_get0xb0:
-
-    v0 = 0;
+    memcpy(out_buf, buffer, T41_AWB_ARRAY_BYTES);
+    *size_buf = T41_AWB_ARRAY_BYTES;
+    if (buffer)
+        private_kfree(buffer);
 
     return 0;
 }
@@ -70145,15 +70145,10 @@ int32_t tisp_awb_get_weight(int32_t arg1, void *arg2)
 #define T41_AWB_ZONE_BYTES (3 * T41_AWB_ZONE_CHUNK)
 #define T41_AWB_RUNTIME_BYTES 62796U
 
-struct t41_awb_context {
-    uint8_t *params;       /* tuning parameter block */
-    uint8_t *runtime;      /* AWB runtime, statistics and zone blobs */
-    uint8_t *detect;       /* 28-byte colour-temperature detection state */
-    uint8_t *display;      /* 1050-byte parameter display buffer */
-    uint32_t dma_buffers;  /* statistics DMA buffers in the ring */
-    uint8_t *dma;          /* 128 KiB statistics DMA ring */
-    uint32_t dma_addr;     /* bus address of dma */
-};
+/*
+ * struct t41_awb_context is declared above, before its first user
+ * tisp_awb_param_array_get(); the zone accessor below shares it.
+ */
 
 struct t41_awb_zone_stats {
     uint8_t state[T41_AWB_RUNTIME_BYTES - T41_AWB_ZONE_BYTES]; /* gains, thresholds, counters and global stats */
@@ -92988,44 +92983,53 @@ Tiziano_defog_soft0xba0:
     return 0;
 }
 
+/*
+ * Per-channel defog state reached through the channel table that the recovered
+ * code anchors at ivdc_threshold_line.  The tuning block and the runtime block
+ * are the two pointers stored in the channel record; the byte at the end of
+ * each view is the defog enable copied by the event callback.
+ */
+struct t41_defog_process_params {
+    uint8_t reserved[119];
+    uint8_t enable;                         /* +119 */
+};
+
+struct t41_defog_process_runtime {
+    uint8_t reserved[2420];
+    uint8_t enable;                         /* +2420 */
+};
+
+struct t41_defog_process_channel {
+    uint32_t reserved_00[3];
+    struct t41_defog_process_params *params;    /* +12 */
+    struct t41_defog_process_runtime *runtime;  /* +16 */
+    uint32_t reserved_14[5];                    /* +20 */
+    uint32_t frame_count;                       /* +40 */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004b2dc origin=fragment_seed original=tisp_defog_process */
-int32_t tisp_defog_process(uint32_t a0)
+int32_t tisp_defog_process(uint32_t channel)
 {
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t *v0 = 0;
+    struct t41_defog_process_channel *defog;
+    struct t41_defog_process_params *params;
+    struct t41_defog_process_runtime *runtime;
+    uintptr_t *slot;
 
-    s0 = a0 << 2;
-    s0 = s0 + (uintptr_t)&ivdc_threshold_line;
-    s3 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 12);
-    s2 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 16);
-    s1 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_update_trans_k)(a0);
+    slot = (uintptr_t *)(channel << 2);
+    slot += (uintptr_t)&ivdc_threshold_line;
+    defog = (struct t41_defog_process_channel *)*slot;
+    params = defog->params;
+    runtime = defog->runtime;
 
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 40);
-    v0 = v0 < 2;
+    tisp_defog_update_trans_k(channel);
 
-    if (v0 != 0) { goto tisp_defog_process0xa4; }
+    if (((struct t41_defog_process_channel *)*slot)->frame_count < 2)
+        runtime->enable = 0;
+    else
+        runtime->enable = params->enable;
 
-    v0 = *(uint8_t *)((char *)s3 + 119);
-    *(uint8_t *)((char *)s2 + 2420) = v0;
-
-tisp_defog_process0x60:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)Tiziano_defog_soft)(s1, s2);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_write_reg_para3)(s1);
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_defog_process0xa4:
-    *(uint8_t *)((char *)s2 + 2420) = 0;
-    goto tisp_defog_process0x60;
-
+    Tiziano_defog_soft(channel, (uintptr_t)runtime);
+    tisp_defog_write_reg_para3(channel);
     return 0;
 }
 
