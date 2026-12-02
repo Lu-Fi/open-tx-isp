@@ -4353,12 +4353,13 @@ module_param_named(ae_fifo_depth_override, ae_fifo_depth_override, uint,
 MODULE_PARM_DESC(ae_fifo_depth_override,
 		 "Override the tuning binary's measured-luma FIFO depth (0 = tuning, max 15)");
 
-/* openimp #1104: switchable AE fall speed (beyond vendor, default 0 = the bin values; driver/common/tx_isp_ae_speed.h).
+/* openimp #1104: switchable AE fall speed (beyond vendor; driver/common/tx_isp_ae_speed.h). T31 default 1 (user 2026-12-02
+ * after the light-box run: fall 1.04 s vs vendor 3.34 s, 0 % overshoot; 0 = the bin values, 2 flashes white on T31, #1126).
  * Applied to ae_ev_step / _exp_parameter before every ae0_tune2 run; a params refresh (day/night) is re-snapshotted. */
 #include "../common/tx_isp_ae_speed.h"
-static int ae_speed;
+static int ae_speed = 1;
 module_param_named(ae_speed, ae_speed, int, 0644);
-MODULE_PARM_DESC(ae_speed, "AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
+MODULE_PARM_DESC(ae_speed, "AE fall speed after a brightness rise: 0 = vendor bin, 1 = T40-equal (T31 default), 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
 static unsigned int ae_speed_custom[5];
 module_param_named(ae_speed_dn, ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (bin 0x9a), 0 = bin");

@@ -6,6 +6,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-02: T10/T20 top ISR does not claim un-acked interrupts, line off while TOP_IRQ_ENABLE is 0 (openimp #1123, QEMU only)
 
+- T31: `ae_speed` default 1 (T40-equal AE fall set), beyond vendor with user OK 2026-12-02; light box .21 5000 K: fall 1.04 s vs vendor 3.34 s, 0 % overshoot; `ae_speed=0` restores the bin values (openimp #1104)
 - `isp_irq_handle` (`driver/t20/sdk/source/tx-isp-interrupt.c`) acks and dispatches only `STA & ~MASK & ENABLE`;
   when only sources outside the enable set are latched it acks nothing and returns IRQ_NONE (was IRQ_HANDLED: an
   IRQ storm if TOP_IRQ_ENABLE does not gate the CPU line on silicon). Counter `t20_top_irq_none` (module parameter).
