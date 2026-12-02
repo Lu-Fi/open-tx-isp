@@ -95,15 +95,20 @@ static long subdev_core_ops_register_sensor(struct tx_isp_video_in_device *vi, v
 	/* add private data of sensor */
 	sensor = (struct tx_isp_sensor *)v4l2_get_subdev_hostdata(sd);
 	if (!sensor) {
-		/* #1097: an I2C driver that never set its hostdata */
+		/*
+		 * #1097: an I2C driver that never set its hostdata.  Only take the
+		 * subdev off the ISP and drop our adapter reference; the client
+		 * stays bound (openimp #1123 F5): i2c_unregister_device() would
+		 * run that driver's remove(), which reads the same NULL hostdata
+		 * (sensor->mclk etc.) and oopses.
+		 */
 		struct i2c_client *client = v4l2_get_subdevdata(sd);
-		struct i2c_adapter *adapter = client->adapter;
 
 		v4l2_warn(v4l2_dev, "%s: sensor %s has no sensor data\n",
 			  __func__, info->name);
-		i2c_unregister_device(client);
-		if (adapter)
-			i2c_put_adapter(adapter);
+		v4l2_device_unregister_subdev(sd);
+		if (client && client->adapter)
+			i2c_put_adapter(client->adapter);
 		return -ISP_ERROR;
 	}
 	sensor->info = *info;

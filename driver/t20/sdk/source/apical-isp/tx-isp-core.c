@@ -1989,16 +1989,15 @@ static int isp_core_frame_channel_streamon(struct tx_isp_core_device *core, int 
 }
 
 /* openimp #470 (beyond vendor, user OK 2026-11-13): the vendor spins on the
- * DMA writer busy bit without limit. Bound it to 5000 x 100 us (500 ms), then
+ * DMA writer busy bit without limit. Bound it to 500 ms of wall time, then
  * warn and let the caller continue with its cancel write. */
 static void isp_dma_writer_wait_idle(unsigned int reg)
 {
-	int i;
+	/* #1123 F7: 500 ms of wall time, the log prints what really elapsed */
+	unsigned int el = t2x_poll_while(APICAL_READ_32(reg) & (1 << 16), 500);
 
-	for (i = 0; i < 5000 && (APICAL_READ_32(reg) & (1 << 16)); i++)
-		t2x_wait_us(100);
-	if (i == 5000)
-		printk_ratelimited(KERN_WARNING "tx-isp: DMA writer 0x%x still busy after 500 ms at stream-off, cancelling\n", reg);
+	if (el)
+		printk_ratelimited(KERN_WARNING "tx-isp: DMA writer 0x%x still busy after %u ms at stream-off, cancelling\n", reg, el);
 }
 
 static int isp_core_frame_channel_streamoff(struct tx_isp_core_device *core, int value)

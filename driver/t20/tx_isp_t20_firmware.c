@@ -17969,6 +17969,14 @@ int32_t AWB_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
  * took; called by the firmware thread after every apical_process() pass.
  * A frozen firmware keeps the request until it runs again (the vendor
  * thread does not process events while frozen either).
+ * openimp #1123 F4 (vendor-equal, kept): compact AWB and the statistics
+ * IRQ re-arm stop while global_freeze_firmware is set.  Stock
+ * tx-isp-t10.ko: apical_fw_process 0x153c4 lbu of the freeze flag, 0x153d4
+ * bnez skips apical_isp_process_events; the AWB statistics IRQ is only
+ * re-armed by AWB_request_interrupt from AWB_fsm_switch_state
+ * (0x271e8/0x2724c), i.e. from that event processing.  So the vendor AWB
+ * also stops while frozen; the pre-#1092 IRQ-side calculation was the
+ * deviation.
  */
 void tx_isp_t20_simple_awb_thread(void)
 {

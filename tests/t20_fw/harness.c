@@ -736,11 +736,15 @@ static void irq(int idx)
 	}
 }
 
+extern void tx_isp_t20_simple_awb_thread(void);
 static void process(void)
 {
 	int32_t r;
 	ENTER();
 	r = apical_process();
+	/* openimp #1092/#1123: the driver thread runs the compact AWB
+	 * calculation after every apical_process() pass (tx-isp-core.c) */
+	tx_isp_t20_simple_awb_thread();
 	EVF("process ret %d", r);
 }
 

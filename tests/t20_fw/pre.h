@@ -22,6 +22,7 @@
 #define clamp(v, lo, hi) min(max(v, lo), hi)
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 #define READ_ONCE(x) (*(volatile typeof(x) *)&(x))
+#define ACCESS_ONCE(x) (*(volatile typeof(x) *)&(x))
 #define WRITE_ONCE(x, v) (*(volatile typeof(x) *)&(x) = (v))
 #define barrier() __asm__ __volatile__("" ::: "memory")
 #define likely(x) __builtin_expect(!!(x), 1)

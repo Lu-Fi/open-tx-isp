@@ -4,6 +4,23 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-02: T10/T20 top ISR does not claim un-acked interrupts, line off while TOP_IRQ_ENABLE is 0 (openimp #1123, QEMU only)
+
+- `isp_irq_handle` (`driver/t20/sdk/source/tx-isp-interrupt.c`) acks and dispatches only `STA & ~MASK & ENABLE`;
+  when only sources outside the enable set are latched it acks nothing and returns IRQ_NONE (was IRQ_HANDLED: an
+  IRQ storm if TOP_IRQ_ENABLE does not gate the CPU line on silicon). Counter `t20_top_irq_none` (module parameter).
+- `tx_isp_disable_irq` turns the Linux line off again when TOP_IRQ_ENABLE becomes 0, as the stock tx-isp-t10.ko
+  (0x4944-0x4978, `disable_irq`), but with `disable_irq_nosync` (no sleep under the spinlock); the line is requested
+  with IRQ_NOAUTOEN and enabled by `vic_interrupts_enable`, as in the vendor driver.
+- Review lows of c1b2dfb6e: NULL-hostdata REGISTER_SENSOR no longer unregisters the I2C client (the sensor's
+  `remove()` reads that hostdata, e.g. SDK jxh42.c:877); stream-on/off busy waits bounded by 500 ms of wall time and
+  logging the real time (`t2x_poll_while`); compact AWB stopping while the firmware is frozen is documented as
+  vendor-equal (stock `apical_fw_process` 0x153d4); guard `tests/check_t2x_audit_1201.sh` now fails on swapped vb2
+  wait hooks; `tests/t20_fw` harness calls the #1092 AWB thread hook (and knows ACCESS_ONCE).
+- QEMU T10/T20 (`audit/t10-audit1201/qemu/cyc.sh`): 5 reloads with stream (T10 19-21 fps, T20 12-13 fps), 10
+  day/night switches with tuning POSTs, `t20_top_irq_none` 0, 0 oops/warnings. Device proof owed on .31/.107 after the
+  soak (DEVICE_PROOFS_OWED row 37).
+
 ## 2026-12-01: T33 online LDC LUT address also in +0x1c for the vendor libimp (openimp #935, beyond vendor)
 
 - `t32_ldc_online_probe` (0xc00454b9, T33 only) now also returns the first LUT buffer address in word 7 (+0x1c);

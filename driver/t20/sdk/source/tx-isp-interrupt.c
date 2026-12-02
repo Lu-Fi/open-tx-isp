@@ -1,5 +1,8 @@
 #include <tx-isp-common.h>
 #include "tx-isp-interrupt.h"
+#include <linux/irq.h>
+#include <linux/interrupt.h>
+#include <linux/moduleparam.h>
 
 static unsigned int refcnt = 0;
 #ifdef TX_ISP_NO_TRACE
@@ -8,6 +11,9 @@ static unsigned int refcnt = 0;
 extern int isp_runtime_trace;
 #endif
 static unsigned int t20_top_irq_trace_count;
+/* openimp #1123: top interrupts with only non-enabled sources latched */
+static unsigned int t20_top_irq_none;
+module_param(t20_top_irq_none, uint, 0444);
 static void tx_isp_enable_irq(struct tx_isp_irq_device *irq_dev, int enable)
 {
 	volatile unsigned int reg;
@@ -35,12 +41,23 @@ static void tx_isp_disable_irq(struct tx_isp_irq_device *irq_dev, int enable)
 	reg &= ~enable;
 	tx_isp_writel(irq_dev->base, TX_ISP_TOP_IRQ_ENABLE, reg);
 	/*
-	 * APICAL uses this operation as a short firmware critical section.
-	 * Synchronous disable_irq() is both unnecessary after the top source is
-	 * masked and unsafe while the SDK spinlock is held, especially with the
-	 * T20 threaded ISP handler.  Keep Linux IRQ ownership unchanged; teardown
-	 * synchronizes it through the normal free_irq path.
+	 * Vendor-equal (openimp #1123): the stock tx-isp-t10.ko
+	 * tx_isp_disable_irq turns the Linux line off only when the whole
+	 * TOP_IRQ_ENABLE becomes 0 (0x4944-0x4954: bnez on the new value,
+	 * beqz on irq_dev->state, then disable_irq at 0x4978).  The APICAL
+	 * critical sections clear only the ISP bits (0xffff) while the VIC
+	 * bits stay set, so they never get here; in practice this is the
+	 * probe-time disable of all sources, keeping the line off until
+	 * vic_interrupts_enable().  disable_irq_nosync() instead of the
+	 * vendor's synchronous disable_irq(): the latter may sleep for the
+	 * threaded handler while slock is held; free_irq() synchronises at
+	 * teardown.
 	 */
+	if (reg == 0 && irq_dev->state) {
+		irq_dev->state = 0;
+		refcnt--;
+		disable_irq_nosync(irq_dev->irq);
+	}
 	spin_unlock_irqrestore(&irq_dev->slock, flags);
 }
 static void tx_isp_mask_irq(struct tx_isp_irq_device *irq_dev, int mask)
@@ -75,7 +92,7 @@ static irqreturn_t isp_irq_handle(int this_irq, void *dev)
 	struct tx_isp_media_pipeline *p = &ispdev->pipeline;
 	struct tx_isp_irq_device *irqdev = ispdev->irq_dev;
 	struct v4l2_subdev *sd = NULL;
-	volatile unsigned int state, pending, mask, enable;
+	volatile unsigned int state, raw, pending, mask, enable;
 	int index = 0;
 	int ret = IRQ_HANDLED;
 	irqreturn_t retval = IRQ_HANDLED;
@@ -97,8 +114,18 @@ static irqreturn_t isp_irq_handle(int this_irq, void *dev)
 	 * inside the section.  A disabled ISP source stays latched in the
 	 * Apical status and is handled once the section re-enables it.  The
 	 * vendor masks with ~mask only (same weakness).
+	 *
+	 * openimp #1123: that is only safe if TOP_IRQ_ENABLE gates the CPU
+	 * line.  When a latched source outside the enable set is the only
+	 * reason the line is up (raw != 0, pending == 0), nothing is acked
+	 * (the ISP source stays latched for the section that re-enables it)
+	 * and IRQ_NONE lets the kernel's spurious-IRQ accounting see it,
+	 * instead of IRQ_HANDLED on a line nobody cleared (IRQ storm on this
+	 * uniprocessor kernel).  raw == 0 keeps the vendor IRQ_HANDLED
+	 * (tx-isp-t10.ko isp_irq_handle 0x4768: s2 = 1 returned always).
 	 */
-	pending = state & (~mask) & enable;
+	raw = state & (~mask);
+	pending = raw & enable;
 	if (isp_runtime_trace && t20_top_irq_trace_count < 32)
 		printk(KERN_INFO "T20TOPIRQ n=%u irq=%d enable=0x%x mask=0x%x state=0x%x pending=0x%x\n",
 			t20_top_irq_trace_count, this_irq,
@@ -113,6 +140,9 @@ static irqreturn_t isp_irq_handle(int this_irq, void *dev)
 				retval = IRQ_WAKE_THREAD;
 			index++;
 		}
+	} else if (raw) {
+		t20_top_irq_none++;
+		return IRQ_NONE;
 	}
 	return retval;
 }
@@ -179,7 +209,16 @@ int tx_isp_request_irq(struct platform_device *pdev, tx_isp_device_t *ispdev)
 	tx_isp_disable_irq(irqdev, TX_ISP_TOP_IRQ_ALL);
 	tx_isp_unmask_irq(irqdev, TX_ISP_TOP_IRQ_ISP);
 
+	/*
+	 * openimp #1123: the disable of all sources above left state == 0
+	 * (vendor: request first, then disable_irq).  Request the line
+	 * without auto-enable so the kernel depth matches; the first
+	 * vic_interrupts_enable() enables it, as in the vendor driver.
+	 */
+	if (!irqdev->state)
+		irq_set_status_flags(irq, IRQ_NOAUTOEN);
 	ret = request_threaded_irq(irq, isp_irq_handle, isp_irq_thread_handle, IRQF_ONESHOT, "isp", ispdev);
+	irq_clear_status_flags(irq, IRQ_NOAUTOEN);
 	if(ret){
 		v4l2_err(v4l2_dev, "%s[%d] Failed to request irq(%d).\n", __func__,__LINE__, irq);
 		ispdev->irq_dev = NULL;
