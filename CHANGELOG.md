@@ -15,6 +15,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - check-soc t40: only `t40_isp_framesource_show` changes (ring objects via asm `la`, new strings in `.rodata.t40fs`).
   Guard in `tests/check_t40_lift_fixes.sh` (7 mutations). QEMU t40 + Eufy .184 runtime reload: counters move with the
   stream, all /proc/jz/isp entries rc 0, 0 oops.
+## 2026-12-02: T23 subdev_sensor_ops_ioctl like the stock module (openimp #1118)
+
+- `driver/t23/tx_isp_t23_core.c` `subdev_sensor_ops_ioctl` (stock tx-isp-t23.ko md5 5f3ea370, 0x4a78-0x4fc8):
+  the active sensor is the pointer at VIN + 0xe4 (OEM 0x4aac `lw a0,228(a0)`; the lift took its address, so
+  the NULL checks never fired); register copies the record i2c address into `i2c_board_info.addr` (OEM 0x4ca4
+  `lw v0,60(s0); sh v0,38(sp)`); register calls `ops->core->init` (OEM 0x4d34-0x4d4c; the lift called the
+  core-ops table) and prints the subdev name (`*(sd + 8)`); the sensor passthrough calls
+  `ops->sensor->ioctl(sd, cmd, arg)` (OEM 0x4bac-0x4bcc; the lift called `ops + 0xc` as code without `cmd`) and
+  maps -ENOIOCTLCMD (-515, lift -35) to 0; the 0x2000011/12 core ops check the function pointer like OEM 0x4b8c.
+- SBUS type 2 is refused with -EINVAL (OEM dereferences NULL at 0x4cf8; the lift copied the record to a fixed
+  address), like T21 9b8dde277 / T32 #281.
+- Guard `tests/check_t23_sensor_ioctl.sh --mutate` in `make check`. Device smoke T23 Jooan (sc1a4t): runtime
+  reload of the fix ko, timpsd 2 min, snapshots 200, 0 oops; installed ko restored.
+
 ## 2026-12-02: T23/T21 lifted isp_printf sites with the OEM format and argument list (openimp #1129)
 
 - T23 `driver/t23/tx_isp_t23_core.c`: 223 lifted `isp_printf` sites used the wrong `LCnn` text (per-object vendor

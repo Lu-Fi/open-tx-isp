@@ -26390,6 +26390,8 @@ int32_t subdev_sensor_ops_enum_input(void *arg1, int32_t *arg2)
     return -22;
 }
 
+/* #1118: refusal text for SBUS type 2 (own section, unit layout unchanged) */
+static const char t23_sbus2_fmt[] __attribute__((section(".rodata.t23_pf"))) = "%s[%d] sensor SBUS type 2 is not supported.\n";
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000004a78 origin=model_output original=subdev_sensor_ops_ioctl */
 int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
 {
@@ -26413,7 +26415,8 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
 
     s1_val = (uintptr_t)arg1;
     s0_val = (uintptr_t)arg3;
-    active_sensor = (void *)((char *)arg1 + 0xe4);
+    /* #1118: OEM 0x4aac lw a0,228(a0): the VIN active-sensor POINTER (the lift took its address) */
+    active_sensor = *(void **)((char *)arg1 + 0xe4);
 
     v0_tmp = arg2 - 0x2000000;
     if ((int32_t)(v0_tmp < 0x13 ? 1 : 0) == 0) {
@@ -26443,6 +26446,8 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
 
             memset(var_40, 0, 0x28);
             memcpy(var_40, (void *)(s0_val + 0x28), 0x14);
+            /* #1118: OEM 0x4ca4-0x4cac lw v0,60(s0); sh v0,38(sp): i2c_board_info.addr = record i2c addr */
+            *(uint16_t *)(var_40 + 0x16) = *(uint16_t *)((char *)s0_val + 0x3c);
 
             subdev_board = isp_i2c_new_subdev_board(i2c_adapter, var_40, 0);
             s2_val = (uintptr_t)subdev_board;
@@ -26462,7 +26467,10 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
                 ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] the type of sensor SBUS hasn't been defined.\n"), (uintptr_t)("subdev_sensor_ops_register_sensor"), (uintptr_t)(119)); /* OEM 0x4cec: a3 = 119 (#1129) */
                 return -22;
             }
-            sensor_list = (void *)0x8fa60018;
+            /* #1118: OEM 0x4ce4/0x4cf8 sets s2 = 0 and loads 216(s2) (NULL oops); the lift copied the record to
+             * a fixed bogus address.  SBUS type 2 has no subdevice here: refuse it like T21 9b8dde277 / T32 #281. */
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)(t23_sbus2_fmt), (uintptr_t)("subdev_sensor_ops_register_sensor"), (uintptr_t)(119));
+            return -22;
         }
 
     label_4d0c:
@@ -26473,7 +26481,10 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
             if (v0_tmp == 0) {
                 cmp_val = *(int32_t *)((char *)s0_val + 0x24);
             } else {
+                /* #1118: OEM 0x4d34-0x4d4c ops->core, then core->init (the lift called the core-ops table) */
                 v0_tmp = *(uint32_t *)v0_tmp;
+                if (v0_tmp != 0)
+                    v0_tmp = *(uint32_t *)v0_tmp;
                 if (v0_tmp != 0 && ((int32_t (*)(void *, void *))v0_tmp)(s2_val, s2_val + 0x8c) == 0) {
                     private_mutex_lock(s1_val + 0xe8);
                     *(uint32_t *)((char *)s1_val + 0xe0) = sensor_list + 0xe4;
@@ -26482,7 +26493,8 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
                     *(uint32_t *)*(uint32_t *)((char *)s1_val + 0xe0) = sensor_list + 0xe4;
                     private_mutex_unlock(s1_val + 0xe8);
 
-                    s4_val = *(uintptr_t *)((char *)s2_val + 0x78);
+                    /* #1118: OEM 0x4d98-0x4da0 prints the subdev name *(s2 + 8) (the lift printed old +0x78 as %s) */
+                    s4_val = *(uintptr_t *)((char *)s2_val + 0x8);
                     *(uint32_t *)((char *)s2_val + 0x78) = *(uint32_t *)((char *)s1_val + 0x78);
                     ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("Registered sensor subdevice %s\n"), (uintptr_t)(s4_val));
                     return 0;
@@ -26630,8 +26642,11 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
 
         if (v0_tmp == 0)
             return 0;
+        v0_tmp = *(uintptr_t *)((char *)v0_tmp + 0x18);
+        if (v0_tmp == 0) /* OEM 0x4b8c beqzl v0 */
+            return 0;
 
-        result = ((int32_t (*)(void *, int32_t *, int32_t))*(uintptr_t *)((char *)v0_tmp + 0x18))(active_sensor, arg3, cmp_val);
+        result = ((int32_t (*)(void *, int32_t *, int32_t))v0_tmp)(active_sensor, arg3, cmp_val);
         goto label_4b8c;
 
     case 0x2000012:
@@ -26646,8 +26661,11 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
 
         if (v0_tmp == 0)
             return 0;
+        v0_tmp = *(uintptr_t *)((char *)v0_tmp + 0xc);
+        if (v0_tmp == 0) /* OEM 0x4b8c beqzl v0 */
+            return 0;
 
-        result = ((int32_t (*)(void *, int32_t *, int32_t))*(uintptr_t *)((char *)v0_tmp + 0xc))(active_sensor, arg3, cmp_val);
+        result = ((int32_t (*)(void *, int32_t *, int32_t))v0_tmp)(active_sensor, arg3, cmp_val);
         goto label_4b8c;
 
     default:
@@ -26657,14 +26675,18 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
             return -1;
         }
 
+        /* #1118: OEM 0x4bac-0x4bcc ops->sensor (+0xc), sensor->ioctl (+8), called (sd, cmd, arg); -ENOIOCTLCMD -> 0 */
         v0_tmp = *(uintptr_t *)((char *)active_sensor + 0xc4);
-        result = ((int32_t (*)(void *, int32_t *))*(uintptr_t *)((char *)v0_tmp + 0xc))(active_sensor, arg3);
-
-        if (result == 0)
+        v0_tmp = *(uintptr_t *)((char *)v0_tmp + 0xc);
+        if (v0_tmp == 0)
             return 0;
+        v0_tmp = *(uintptr_t *)((char *)v0_tmp + 0x8);
+        if (v0_tmp == 0)
+            return 0;
+        result = ((int32_t (*)(void *, int32_t, int32_t *))v0_tmp)(active_sensor, arg2, arg3);
 
     label_4b8c:
-        if (result != -35)
+        if (result != -515) /* OEM 0x4bd0 li v1,-515 (-ENOIOCTLCMD) */
             return result;
         break;
     }
