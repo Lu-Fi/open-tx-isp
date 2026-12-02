@@ -6115,11 +6115,7 @@ struct tx_isp_t30_core_tuning_view {
 /* OEM tx_isp_ncu_device layout used by the frame-event fast path. */
 struct tx_isp_t30_ncu_device {
 	struct tx_isp_t30_subdev sd;
-	u8 vin_prefix[0x38];
-	u32 vin_max_width;
-	u32 vin_max_height;
-	u32 vin_fps;
-	int vin_group;
+	struct tx_isp_t30_video_in vin;
 	struct tx_isp_t30_frame_image_format fmt;
 	u32 uv_offset;
 	int state;
@@ -6141,13 +6137,16 @@ struct tx_isp_t30_ncu_device {
 };
 
 /*
- * The LDC object embeds the subdevice at offset zero.  dev_priv is runtime
+ * The LDC object embeds the subdevice at offset zero, followed by the cached
+ * sensor attribute filled in by the sync callback.  dev_priv is runtime
  * callback context and is not an ownership pointer, so keep the one field
  * needed by teardown in a layout-checked owner view.
  */
 struct tx_isp_t30_ldc_device {
 	struct tx_isp_t30_subdev sd;
-	u8 before_inbufs[0x1b8 - sizeof(struct tx_isp_t30_subdev)];
+	struct tx_isp_t30_video_in vin;
+	u8 before_inbufs[0x1b8 - sizeof(struct tx_isp_t30_subdev) -
+			  sizeof(struct tx_isp_t30_video_in)];
 	struct tx_isp_t30_frame_buffer *inbufs;
 };
 
@@ -6564,7 +6563,7 @@ uint32_t _GET_COLS(int32_t arg1);
 int32_t _GET_LEN(int32_t arg1);
 uint32_t _GET_WIDTH(int32_t arg1);
 int32_t _GET_SIZE(int32_t arg1);
-int32_t _GET_HDR_TABLE_INDEX(int32_t arg1, int32_t arg2);
+int32_t _GET_HDR_TABLE_INDEX(int32_t start_idx, int32_t wdr_mode);
 int32_t apical_calibrations_init(uint32_t a0);
 uint32_t free_tx_isp_priv_param_manage(void);
 uint32_t apical_custom_initialization(void);
@@ -6591,10 +6590,10 @@ int32_t* init_semaphore(uintptr_t a0);
 int32_t raise_semaphore(uintptr_t a0);
 int32_t wait_semaphore(uintptr_t a0, uint32_t a1);
 int32_t sensor_hw_reset_enable(void);
-int32_t sensor_alloc_analog_gain(int32_t arg1, int16_t *arg2);
 struct t20_sensor_context;
+int32_t sensor_alloc_analog_gain(int32_t gain, struct t20_sensor_context *ctx);
 int32_t sensor_alloc_digital_gain(int32_t gain, struct t20_sensor_context *ctx);
-int32_t sensor_alloc_integration_time(uintptr_t a0);
+int32_t sensor_alloc_integration_time(uint16_t *int_time);
 uint32_t sensor_set_integration_time(uint32_t a0, uint32_t a1);
 uint32_t sensor_set_analog_gain(uint32_t a0, uint32_t a1);
 uint32_t sensor_set_digital_gain(uint32_t a0, uint32_t a1);
@@ -6698,7 +6697,8 @@ int tx_isp_ncu_show(struct seq_file *m);
 int32_t ncu_frame_channel_streamoff(void *arg1);
 int32_t ncu_core_ops_init(void *arg1, int32_t arg2);
 int tx_isp_ncu_probe(struct platform_device *pdev);
-int32_t ncu_sync_sensor_attr(void *arg1, void *arg2, int32_t arg3);
+int32_t ncu_sync_sensor_attr(struct tx_isp_t30_subdev *sd, void *attr,
+			     int32_t log_arg);
 int32_t ncu_slake_module(void *arg1);
 int ncu_activate_module(void *arg1);
 int64_t ncu_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2);
@@ -6711,7 +6711,8 @@ int tx_isp_ldc_show(struct seq_file *m);
 int ldc_frame_channel_streamoff(void *arg1);
 int64_t ldc_core_ops_init(uintptr_t a0, uint32_t a1);
 int tx_isp_ldc_probe(struct platform_device *pdev);
-int32_t ldc_sync_sensor_attr(void *arg1, void *arg2, int32_t arg3);
+int32_t ldc_sync_sensor_attr(struct tx_isp_t30_subdev *sd, void *attr,
+			     int32_t log_arg);
 int ldc_slake_module(void *arg1);
 int32_t ldc_activate_module(void *arg1);
 int32_t * ldc_restart_module(void *arg1);
@@ -12789,8 +12790,23 @@ int32_t ispcore_sync_sensor_attr(void *subdev, void *video_in)
 	return 0;
 }
 
+/* Sensor message slots handled by the core IRQ thread, in slot order. */
+enum t30_sensor_message_slot {
+	T30_SENSOR_MSG_AGAIN = 0,
+	T30_SENSOR_MSG_DGAIN,
+	T30_SENSOR_MSG_INT_TIME,
+	T30_SENSOR_MSG_COUNT,
+};
+
+/* T30 sensor events (vendor tx-isp-common.h: gain before time). */
+enum t30_sensor_event {
+	T30_EVENT_SENSOR_INT_TIME = 0x2000005,
+	T30_EVENT_SENSOR_AGAIN	  = 0x2000006,
+	T30_EVENT_SENSOR_DGAIN	  = 0x2000007,
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000b514 origin=model_output original=ispcore_irq_thread_handle */
-static int32_t ispcore_irq_thread_handle_body(void *arg1);
+static int32_t ispcore_irq_thread_handle_body(struct tx_isp_t30_subdev *subdev);
 
 int32_t ispcore_irq_thread_handle(void *arg1)
 {
@@ -12801,27 +12817,27 @@ int32_t ispcore_irq_thread_handle(void *arg1)
 	return ret;
 }
 
-static int32_t ispcore_irq_thread_handle_body(void *arg1)
+static int32_t ispcore_irq_thread_handle_body(struct tx_isp_t30_subdev *subdev)
 {
-	int i;
-	if (arg1 == 0 || (uint32_t)arg1 >= 0xfffff001u)
+	struct tx_isp_t30_core_sensor_view *core;
+	struct tx_isp_t30_sensor_message *msg;
+	int slot;
+
+	if (!subdev || (uint32_t)(uintptr_t)subdev >= 0xfffff001u)
 		return 0;
 
-	{
-		uint32_t *base = *(uint32_t **)((uintptr_t)arg1 + 0xd4);
-		if (base != 0) {
-			uint32_t *entry = (uint32_t *)((char *)base + 0x180);
-			for (i = 0; i != 3; i++) {
-				if (entry[0] != 0) {
-					uint32_t cmd = entry[1];
-					/* SDK ispcore_irq_thread_handle: slot AGAIN 0 -> TX_ISP_EVENT_SENSOR_AGAIN,
-					 * DGAIN 1 -> .._DGAIN, INTEGRATION 2 -> .._INT_TIME (vendor order: gain before time) */
-					uint32_t event = i == 0 ? 0x2000006 :
-							 i == 1 ? 0x2000007 : 0x2000005;
-					((void **)entry)[0] = 0;
-					((int (*)(void *, uint32_t, void *))ispcore_sensor_ops_ioctl)(arg1, event, &cmd);
-				}
-				entry += 2;
+	core = subdev->dev_priv;
+	if (core != 0) {
+		msg = core->messages;
+		for (slot = 0; slot != T30_SENSOR_MSG_COUNT; slot++, msg++) {
+			if (msg->pending) {
+				uint32_t cmd = msg->value;
+				uint32_t event = slot == T30_SENSOR_MSG_AGAIN ? T30_EVENT_SENSOR_AGAIN :
+						 slot == T30_SENSOR_MSG_DGAIN ? T30_EVENT_SENSOR_DGAIN :
+									       T30_EVENT_SENSOR_INT_TIME;
+
+				msg->pending = 0;
+				((int (*)(void *, uint32_t, void *))ispcore_sensor_ops_ioctl)(subdev, event, &cmd);
 			}
 		}
 	}
@@ -15359,33 +15375,64 @@ int32_t _GET_SIZE(int32_t arg1)
     return (int32_t)((uint32_t)e->f4 * (uint32_t)e->f6 * (uint32_t)e->f8);
 }
 
+/* Calibration IDs that share one LUT between linear and all WDR modes, plus
+ * the end of the calibration table and the masks used to test them
+ * (vendor apical_calibrations.c, _GET_HDR_TABLE_INDEX). */
+enum t30_hdr_table_cal {
+	T30_HDR_CAL_IRIDIX_STRENGTH_MAXIMUM	= 0x5b,
+	T30_HDR_CAL_SINTER_SAD			= 0x60,
+	T30_HDR_CAL_SHARPEN_FR			= 0x65,
+	T30_HDR_CAL_SHARPEN_DS1			= 0x6a,
+	T30_HDR_CAL_SHARPEN_DS2			= 0x6f,
+	T30_HDR_CAL_AE_BALANCED			= 0x92,
+	T30_HDR_CAL_SHADING_LS_A_R		= 0x9c,
+	T30_HDR_CAL_SHADING_LS_A_G		= 0xa1,
+	T30_HDR_CAL_SHADING_LS_A_B		= 0xa6,
+	T30_HDR_CAL_SHADING_LS_TL84_R		= 0xab,
+	T30_HDR_CAL_SHADING_LS_TL84_G		= 0xb0,
+	T30_HDR_CAL_SHADING_LS_TL84_B		= 0xb5,
+	T30_HDR_CAL_SHADING_LS_D65_R		= 0xba,
+	T30_HDR_CAL_SHADING_LS_D65_G		= 0xbf,
+	T30_HDR_CAL_SHADING_LS_D65_B		= 0xc4,
+	T30_HDR_CAL_TOTAL_SIZE			= 0x115,
+
+	/* First ID after the AE/shading group and the span of the first group. */
+	T30_HDR_AE_GROUP_LIMIT			= 0xb1,
+	T30_HDR_IRIDIX_GROUP_SIZE		= 0x15,
+	/* One bit per shared ID, relative to the group's first ID. */
+	T30_HDR_SHARED_MASK_IRIDIX		= 0x108421,
+	T30_HDR_SHARED_MASK_AE			= 0x42108401,
+	T30_HDR_SHARED_MASK_SHADING		= 0x8421,
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f560 origin=model_output original=_GET_HDR_TABLE_INDEX */
-int32_t _GET_HDR_TABLE_INDEX(int32_t arg1, int32_t arg2)
+int32_t _GET_HDR_TABLE_INDEX(int32_t start_idx, int32_t wdr_mode)
 {
-	uint32_t *mask;
+	uint32_t shared_mask;
 	uint32_t idx;
 
-	if (arg1 >= 0x115)
+	if (start_idx >= T30_HDR_CAL_TOTAL_SIZE)
 		return -1;
 
-	if (arg1 >= 0xb1) {
-		idx = arg1 - 0xb5;
-		mask = 0x8421;
-	} else if (arg1 >= 0x92) {
-		idx = arg1 - 0x92;
-		mask = 0x42108401;
+	if (start_idx >= T30_HDR_AE_GROUP_LIMIT) {
+		idx = start_idx - T30_HDR_CAL_SHADING_LS_TL84_B;
+		shared_mask = T30_HDR_SHARED_MASK_SHADING;
+	} else if (start_idx >= T30_HDR_CAL_AE_BALANCED) {
+		idx = start_idx - T30_HDR_CAL_AE_BALANCED;
+		shared_mask = T30_HDR_SHARED_MASK_AE;
 	} else {
-		idx = arg1 - 0x5b;
-		if (idx < 0x15)
-			mask = 0x108421;
+		idx = start_idx - T30_HDR_CAL_IRIDIX_STRENGTH_MAXIMUM;
+		if (idx < T30_HDR_IRIDIX_GROUP_SIZE)
+			shared_mask = T30_HDR_SHARED_MASK_IRIDIX;
 		else
-			return arg1 + arg2;
+			return start_idx + wdr_mode;
 	}
 
-	if (((uintptr_t)mask >> (idx & 0x1f)) & 1)
-		arg2 = (arg2 > 0) ? 1 : 0;
+	/* Linear uses the table at +0; every WDR mode uses +WDR_MODE_POSITION. */
+	if ((shared_mask >> (idx & 0x1f)) & 1)
+		wdr_mode = (wdr_mode > 0) ? 1 : 0;
 
-	return arg1 + arg2;
+	return start_idx + wdr_mode;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f5e0 origin=fragment_seed original=apical_calibrations_init */
@@ -16022,11 +16069,11 @@ int32_t sensor_hw_reset_enable(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010938 origin=model_output original=sensor_alloc_analog_gain */
-int32_t sensor_alloc_analog_gain(int32_t arg1, int16_t *arg2)
+int32_t sensor_alloc_analog_gain(int32_t gain, struct t20_sensor_context *ctx)
 {
 	struct tx_isp_t30_core_sensor_view *core = ispcore;
 	struct tx_isp_t30_sensor_attribute_view *attr;
-	u32 sensor_code = 0;
+	u32 again = 0;
 	u32 (*alloc_again)(u32, u8, u32 *);
 
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_sensor_attribute_view,
@@ -16039,15 +16086,15 @@ int32_t sensor_alloc_analog_gain(int32_t arg1, int16_t *arg2)
 			      sensor_attr) != 0x120);
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_core_sensor_view,
 			      messages) != 0x180);
-	if (!core || !arg2)
-		return arg1;
+	if (!core || !ctx)
+		return gain;
 	attr = (void *)(uintptr_t)core->sensor_attr;
 	if (!attr || !attr->alloc_again)
-		return arg1;
+		return gain;
 	alloc_again = (void *)(uintptr_t)attr->alloc_again;
-	arg1 = alloc_again(arg1, 16, &sensor_code);
-	*arg2 = (u16)sensor_code;
-	return arg1;
+	gain = alloc_again(gain, 16, &again);
+	ctx->again = (uint16_t)again;
+	return gain;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010980 origin=model_output original=sensor_alloc_digital_gain */
@@ -16077,40 +16124,31 @@ int32_t sensor_alloc_digital_gain(int32_t gain, struct t20_sensor_context *ctx)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000109c8 origin=fragment_seed original=sensor_alloc_integration_time */
-int32_t sensor_alloc_integration_time(uintptr_t a0)
+int32_t sensor_alloc_integration_time(uint16_t *int_time)
 {
-    uintptr_t *a1 = 0;
-    uint32_t a2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+	struct tx_isp_t30_core_sensor_view *core = ispcore;
+	struct tx_isp_t30_sensor_attribute_view *attr;
+	uint32_t value, min, max;
 
-    v0 = (uintptr_t *)&vic_cmd_buf;
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_core_sensor_view,
+			      sensor_attr) != 0x120);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_sensor_attribute_view,
+			      min_integration_time_native) != 0x6a);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_sensor_attribute_view,
+			      max_integration_time_native) != 0x6c);
 
-    v0 = *(uint32_t *)((char *)((char *)&ispcore));
-    a1 = *(uint32_t *)((char *)v0 + 288);
-    v0 = *(uint16_t *)((char *)a0 + 0);
-    v1 = *(uint16_t *)((char *)a1 + 106);
-    a2 = v0 < v1;
+	attr = (void *)(uintptr_t)core->sensor_attr;
+	value = *int_time;
+	min = attr->min_integration_time_native;
+	if (value < min) {
+		*int_time = (uint16_t)min;
+		value = min;
+	}
+	max = (uint32_t)attr->max_integration_time_native - 1;
+	if ((int32_t)max < (int32_t)value)
+		*int_time = (uint16_t)max;
 
-    if (a2 == 0) { goto sensor_alloc_integration_time0x28; }
-
-    *(uint16_t *)((char *)a0 + 0) = v1;
-    v0 = v1;
-
-sensor_alloc_integration_time0x28:
-    v1 = *(uint16_t *)((char *)a1 + 108);
-    v1 = v1 - 1;
-    v0 = (int32_t)v1 < (int32_t)(uintptr_t)v0;	/* OEM 0x109f8 slt (signed: native max 0 clamps to 0xffff as the SDK) */
-
-    if (v0 == 0) { goto sensor_alloc_integration_time0x40; }
-
-    *(uint16_t *)((char *)a0 + 0) = v1;
-
-sensor_alloc_integration_time0x40:
-
-    /* asm: 10a0c:	00000000 	nop */
-
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010a10 origin=fragment_seed original=sensor_set_integration_time */
@@ -17730,28 +17768,29 @@ failed:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012c90 origin=model_output original=ncu_sync_sensor_attr */
-int32_t ncu_sync_sensor_attr(void *arg1, void *arg2, int32_t arg3)
+int32_t ncu_sync_sensor_attr(struct tx_isp_t30_subdev *sd, void *attr,
+			     int32_t log_arg)
 {
-    void *ptr;
+	struct tx_isp_t30_ncu_device *ncu;
 
-    if (arg1 == NULL || (uintptr_t)arg1 >= 0xfffff001u)
-        goto err;
+	if (sd == NULL || (uintptr_t)sd >= 0xfffff001u)
+		goto err;
 
-    ptr = *(void **)((char *)arg1 + 0xd4);
+	ncu = sd->dev_priv;
 
-    if (ptr == NULL || (uintptr_t)ptr >= 0xfffff001u)
-        goto err;
+	if (ncu == NULL || (uintptr_t)ncu >= 0xfffff001u)
+		goto err;
 
-    if (arg2 == NULL)
-        memset((char *)ptr + 0xdc, 0, 72);
-    else
-        memcpy((char *)ptr + 0xdc, arg2, 72);
+	if (attr == NULL)
+		memset(&ncu->vin, 0, sizeof(ncu->vin));
+	else
+		memcpy(&ncu->vin, attr, sizeof(ncu->vin));
 
-    return 0;
+	return 0;
 
 err:
-    isp_printf(2, "The parameter is invalid!\n", arg3);
-    return -22;
+	isp_printf(2, "The parameter is invalid!\n", log_arg);
+	return -EINVAL;
 }
 
 int32_t ncu_slake_module(void *arg1)
@@ -17845,11 +17884,11 @@ static int tx_isp_t30_ncu_set_format(struct tx_isp_t30_subdev_pad *pad,
 					  TX_ISP_FRAME_EVENT_SET_FORMAT, fmt);
 	if (ret && ret != -ENOIOCTLCMD)
 		return ret;
-	if (fmt->pix.width > ncu->vin_max_width ||
-	    fmt->pix.height > ncu->vin_max_height) {
+	if (fmt->pix.width > ncu->vin.max_width ||
+	    fmt->pix.height > ncu->vin.max_height) {
 		pr_err("tx-isp-t30: NCU resolution %ux%u exceeds sensor %ux%u\n",
 		       fmt->pix.width, fmt->pix.height,
-		       ncu->vin_max_width, ncu->vin_max_height);
+		       ncu->vin.max_width, ncu->vin.max_height);
 		return -EINVAL;
 	}
 	memcpy(&ncu->fmt, fmt, sizeof(ncu->fmt));
@@ -18885,28 +18924,29 @@ int tx_isp_ldc_probe(struct platform_device *pdev)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000014510 origin=model_output original=ldc_sync_sensor_attr */
-int32_t ldc_sync_sensor_attr(void *arg1, void *arg2, int32_t arg3)
+int32_t ldc_sync_sensor_attr(struct tx_isp_t30_subdev *sd, void *attr,
+			     int32_t log_arg)
 {
-    void *ptr;
+	struct tx_isp_t30_ldc_device *ldc;
 
-    if (arg1 == NULL || (uintptr_t)arg1 >= 0xfffff001u)
-        goto err;
+	if (sd == NULL || (uintptr_t)sd >= 0xfffff001u)
+		goto err;
 
-    ptr = *(void **)((char *)arg1 + 0xd4);
+	ldc = sd->dev_priv;
 
-    if (ptr == NULL || (uintptr_t)ptr >= 0xfffff001u)
-        goto err;
+	if (ldc == NULL || (uintptr_t)ldc >= 0xfffff001u)
+		goto err;
 
-    if (arg2 == NULL)
-        memset((char *)ptr + 0xdc, 0, 72);
-    else
-        memcpy((char *)ptr + 0xdc, arg2, 72);
+	if (attr == NULL)
+		memset(&ldc->vin, 0, sizeof(ldc->vin));
+	else
+		memcpy(&ldc->vin, attr, sizeof(ldc->vin));
 
-    return 0;
+	return 0;
 
 err:
-    isp_printf(2, "The parameter is invalid!\n", arg3);
-    return -22;
+	isp_printf(2, "The parameter is invalid!\n", log_arg);
+	return -EINVAL;
 }
 
 int ldc_slake_module(void *arg1)
@@ -32612,10 +32652,10 @@ int32_t direct_to_complement(int32_t arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026f3c origin=model_output original=color_matrix_recalculate */
-static int32_t tx_isp_t30_color_matrix_recalculate(int32_t *arg1,
+static int32_t tx_isp_t30_color_matrix_recalculate(int32_t *fsm_words,
 						    bool modulate)
 {
-	struct tx_isp_t30_color_matrix_fsm *fsm = (void *)arg1;
+	struct tx_isp_t30_color_matrix_fsm *fsm = (void *)fsm_words;
 	int32_t strength;
 	int32_t scaled;
 	int32_t inv_scaled;
@@ -32623,7 +32663,7 @@ static int32_t tx_isp_t30_color_matrix_recalculate(int32_t *arg1,
 	int32_t result = 0;
 
 	if (modulate && stab[15] == 0)
-		saturation_modulate_strength(arg1);
+		saturation_modulate_strength(fsm_words);
 
 	strength = stab[51];
 
