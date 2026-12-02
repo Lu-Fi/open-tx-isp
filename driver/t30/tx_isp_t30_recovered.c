@@ -6472,13 +6472,13 @@ int apical_isp_table_s_attr_isra_0(void *arg1, void *arg2);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 #endif
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t apical_isp_ae_weight_s_attr_isra_0(uint32_t a0) __asm__("apical_isp_ae_weight_s_attr.isra.0");
+int32_t apical_isp_ae_weight_s_attr_isra_0(uint32_t user_weight) __asm__("apical_isp_ae_weight_s_attr.isra.0");
 #endif
-int32_t apical_isp_ae_weight_s_attr_isra_0(uint32_t a0);
+int32_t apical_isp_ae_weight_s_attr_isra_0(uint32_t user_weight);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t apical_isp_gamma_s_attr_isra_0(uint32_t a0) __asm__("apical_isp_gamma_s_attr.isra.0");
+int32_t apical_isp_gamma_s_attr_isra_0(uint32_t user_gamma) __asm__("apical_isp_gamma_s_attr.isra.0");
 #endif
-int32_t apical_isp_gamma_s_attr_isra_0(uint32_t a0);
+int32_t apical_isp_gamma_s_attr_isra_0(uint32_t user_gamma);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 uint32_t apical_isp_stab_s_attr_isra_0(int32_t arg1) __asm__("apical_isp_stab_s_attr.isra.0");
 #endif
@@ -6524,9 +6524,11 @@ int64_t ispcore_frame_channel_streamoff_isra_0(uintptr_t a0) __asm__("ispcore_fr
 int64_t ispcore_frame_channel_streamoff_isra_0(uintptr_t a0);
 int64_t ispcore_video_s_stream(uintptr_t a0, uint32_t a1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t ispcore_frame_channel_set_crop_isra_0(int32_t channel, void *crop_info) __asm__("ispcore_frame_channel_set_crop.isra.0");
+int32_t ispcore_frame_channel_set_crop_isra_0(int32_t channel,
+					      struct tx_isp_t30_frame_image_format *crop) __asm__("ispcore_frame_channel_set_crop.isra.0");
 #endif
-int32_t ispcore_frame_channel_set_crop_isra_0(int32_t channel, void *crop_info);
+int32_t ispcore_frame_channel_set_crop_isra_0(int32_t channel,
+					      struct tx_isp_t30_frame_image_format *crop);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 #endif
 #ifndef REGTRACE_KERNEL_TREE_BUILD
@@ -6776,13 +6778,13 @@ void isp_subdev_release_clks_isra_0(void *arg1) __asm__("isp_subdev_release_clks
 #endif
 void isp_subdev_release_clks_isra_0(void *arg1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t subdev_video_destroy_link_isra_0(int32_t *arg1) __asm__("subdev_video_destroy_link.isra.0");
+int32_t subdev_video_destroy_link_isra_0(void *link) __asm__("subdev_video_destroy_link.isra.0");
 #endif
-int32_t subdev_video_destroy_link_isra_0(int32_t *arg1);
+int32_t subdev_video_destroy_link_isra_0(void *link);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t tx_isp_video_link_destroy_isra_0(void *arg1) __asm__("tx_isp_video_link_destroy.isra.0");
+int32_t tx_isp_video_link_destroy_isra_0(void *graph) __asm__("tx_isp_video_link_destroy.isra.0");
 #endif
-int32_t tx_isp_video_link_destroy_isra_0(void *arg1);
+int32_t tx_isp_video_link_destroy_isra_0(void *graph);
 int tx_isp_release(struct inode *inode, struct file *file);
 static long tx_isp_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg);
 int32_t private_reset_tx_isp_module(uint32_t a0);
@@ -7214,9 +7216,11 @@ struct tx_isp_t30_mesh_point *init_interp_2d_point(struct tx_isp_t30_mesh_point 
 						   int16_t *x_axis, int16_t *y_axis);
 int32_t get_index(int32_t value, void *axis_ptr);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t AWB_mesh_isra_1(uint32_t arg1, uint32_t arg2, int16_t *arg3, int16_t *arg4, void *arg5) __asm__("AWB_mesh.isra.1");
+int32_t AWB_mesh_isra_1(uint32_t x, uint32_t y, int16_t *x_axis,
+			int16_t *y_axis, void *mesh) __asm__("AWB_mesh.isra.1");
 #endif
-int32_t AWB_mesh_isra_1(uint32_t arg1, uint32_t arg2, int16_t *arg3, int16_t *arg4, void *arg5);
+int32_t AWB_mesh_isra_1(uint32_t x, uint32_t y, int16_t *x_axis,
+			int16_t *y_axis, void *mesh);
 int16_t * init_interp_2d_point_LUT(int16_t *out, int32_t x, int32_t y, int32_t base, int16_t x_max, int16_t x_step, int16_t y_base, int16_t y_max, int16_t y_step, void *lut);
 int32_t AWB_mesh_LUT(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int16_t arg5, int16_t arg6, int16_t arg7, int16_t arg8, int16_t arg9, void *arg10);
 int32_t mesh_AWB_getKnownSourceLight_weight_LUT(int32_t arg1, int16_t arg2, int16_t arg3, int32_t arg4, int32_t arg5);
@@ -10024,122 +10028,82 @@ out:
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 #endif
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003d0c origin=fragment_seed original=apical_isp_ae_weight_s_attr.isra.0 */
+/* 15x15 AE weight table: one byte per zone, written to ISP 0x1e00. */
+#define T30_AE_WEIGHT_BASE 0x1e00
+#define T30_AE_WEIGHT_ROW 15
+#define T30_AE_WEIGHT_SIZE (T30_AE_WEIGHT_ROW * T30_AE_WEIGHT_ROW)
+
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t apical_isp_ae_weight_s_attr_isra_0(uint32_t a0) __asm__("apical_isp_ae_weight_s_attr.isra.0");
+int32_t apical_isp_ae_weight_s_attr_isra_0(uint32_t user_weight) __asm__("apical_isp_ae_weight_s_attr.isra.0");
 #endif
-int32_t apical_isp_ae_weight_s_attr_isra_0(uint32_t a0)
+int32_t apical_isp_ae_weight_s_attr_isra_0(uint32_t user_weight)
 {
-    char local_10[225];
-    uint32_t local_f8 = 0;
-    uintptr_t gp = 0;
-    uint32_t s0 = 0;	/* #375: untyped register (zone address / counter, vendor 4ea12e1f 0x3d0c) */
-    uint32_t s1 = 0;	/* #375: untyped register (zone address / counter, vendor 4ea12e1f 0x3d0c) */
-    uint32_t s2 = 0;	/* #375: untyped register (zone address / counter, vendor 4ea12e1f 0x3d0c) */
-    uint32_t *s3 = 0;
-    uint32_t s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+	uint8_t weights[T30_AE_WEIGHT_SIZE];
+	uint32_t address = T30_AE_WEIGHT_BASE;
 
-    v0 = a0 + 225;
+	if (((user_weight + sizeof(weights)) | user_weight) &
+	    T30_GP_ADDR_LIMIT()) {
+		/* access_ok failed: commit the untouched buffer, like the OEM */
+	} else {
+		__might_sleep((const char *)(uintptr_t)&LC1, 201, 0);
+		copy_from_user(weights,
+			       (const void __user *)(uintptr_t)user_weight,
+			       sizeof(weights));
+	}
 
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = (uintptr_t)v0 | a0;
-    v0 = (uintptr_t)v0 & v1;
+	do {
+		uint32_t end = address + T30_AE_WEIGHT_ROW;
 
-    s0 = a0;
-    if (v0 != 0) { goto apical_isp_ae_weight_s_attr_isra_00x7c; }
+		do {
+			uint8_t weight = weights[address - T30_AE_WEIGHT_BASE];
+			uint32_t aligned = address & ~3u;
+			uint32_t value = APICAL_READ_32(aligned);
 
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0);
+			APICAL_WRITE_32(aligned,
+					(value & ~(0xffu << ((address << 3) & 31))) |
+					((uint32_t)weight << ((address << 3) & 31)));
+			address++;
+		} while (address != end);
+	} while (address != T30_AE_WEIGHT_BASE + T30_AE_WEIGHT_SIZE);
 
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_10, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 225);
-
-apical_isp_ae_weight_s_attr_isra_00x7c:
-    s5 = (uintptr_t)&APICAL_READ_32;
-    s3 = (int32_t *)&APICAL_WRITE_32;
-    s1 = 7680;
-    s7 = -4;
-    s4 = 255;
-    s8 = 15;
-
-apical_isp_ae_weight_s_attr_isra_00x9c:
-    s0 = s1;
-    s2 = 0;
-
-apical_isp_ae_weight_s_attr_isra_00xa4:
-    s6 = *(uint8_t *)((char *)&local_10 + (uintptr_t)s0 + -7680);
-    local_f8 = (uintptr_t)s0 & s7;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)APICAL_READ_32)((uintptr_t)s0 & s7);
-
-    s2 = s2 + 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)APICAL_WRITE_32)(local_f8, ((~(0 | (s4 << ((s0 << 3) & 31)))) & (uintptr_t)v0) | (s6 << ((s0 << 3) & 31))	/* OEM sllv: low 5 bits */);
-
-    s0 = s0 + 1;
-    if (s2 != s8) { goto apical_isp_ae_weight_s_attr_isra_00xa4; }
-
-    s1 = s1 + 15;
-    v0 = 7905;
-
-    if (s1 != v0) { goto apical_isp_ae_weight_s_attr_isra_00x9c; }
-
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003e30 origin=fragment_seed original=apical_isp_gamma_s_attr.isra.0 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t apical_isp_gamma_s_attr_isra_0(uint32_t a0) __asm__("apical_isp_gamma_s_attr.isra.0");
+int32_t apical_isp_gamma_s_attr_isra_0(uint32_t user_gamma) __asm__("apical_isp_gamma_s_attr.isra.0");
 #endif
-int32_t apical_isp_gamma_s_attr_isra_0(uint32_t a0)
+/*
+ * Gamma table control (258 bytes, calibration API id 77).  A non-NULL user
+ * pointer is copied in and committed with direction 0; a NULL pointer fetches
+ * the current table with direction 1 and, when that succeeds, commits it with
+ * direction 0.
+ */
+int32_t apical_isp_gamma_s_attr_isra_0(uint32_t user_gamma)
 {
-    char local_18[258];
-    uint32_t local_11c = 0;
-    uintptr_t gp = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+    uint8_t gamma[258];
+    uint32_t status = 0;
 
-    s1 = (uintptr_t *)&apical_api_calibration;
+    if (user_gamma != 0) {
+        if (((user_gamma + sizeof(gamma)) | user_gamma) &
+            T30_GP_ADDR_LIMIT()) {
+            /* access_ok failed: commit the untouched buffer, like the OEM */
+        } else {
+            __might_sleep((const char *)(uintptr_t)&LC1, 201, 0);
+            copy_from_user(gamma,
+                           (const void __user *)(uintptr_t)user_gamma,
+                           sizeof(gamma));
+        }
+    } else {
+        apical_api_calibration(77, 1, (uintptr_t)gamma, sizeof(gamma),
+                               (uintptr_t)&status);
+        if (status != 0)
+            return (int32_t)status;
+    }
 
-    local_11c = 0;
-    s2 = (uint32_t *)&local_11c;
-
-    s1 = (uintptr_t *)&apical_api_calibration;
-    if (a0 != 0) { goto apical_isp_gamma_s_attr_isra_00x64; }
-
-    v0 = (uintptr_t *)(uintptr_t)apical_api_calibration(77, 1, (uintptr_t)&local_18, 258, (uintptr_t)&local_11c); /* 5th arg (status, OEM sw s2,16(sp)) was dropped by the lift */
-
-    v0 = local_11c;
-
-    if (v0 == 0) { goto apical_isp_gamma_s_attr_isra_00xb4; }
-
-apical_isp_gamma_s_attr_isra_00x4c:
-    return (int32_t)v0;
-
-apical_isp_gamma_s_attr_isra_00x64:
-    v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
-    v0 = a0 + 258;
-    v0 = (uintptr_t)v0 | a0;
-    v0 = (uintptr_t)v0 & v1;
-
-    s0 = a0;
-    if (v0 != 0) { goto apical_isp_gamma_s_attr_isra_00xb4; }
-
-    __might_sleep((const char *)(uintptr_t)&LC1, 201, 0);
-
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 258);
-
-apical_isp_gamma_s_attr_isra_00xb4:
-    v0 = (uintptr_t *)(uintptr_t)apical_api_calibration(77, 0, (uintptr_t)&local_18, 258, (uintptr_t)&local_11c); /* 5th arg (status) was dropped by the lift */
-
-    v0 = local_11c;
-    goto apical_isp_gamma_s_attr_isra_00x4c;
-
-    return 0;
+    apical_api_calibration(77, 0, (uintptr_t)gamma, sizeof(gamma),
+                           (uintptr_t)&status);
+    return (int32_t)status;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003f04 origin=model_output original=apical_isp_stab_s_attr.isra.0 */
@@ -12207,6 +12171,11 @@ enum tx_isp_t30_top_ctl_bit {
 #define TX_ISP_T30_TOP_CTL_DS1_CSC_SHIFT	29
 #define TX_ISP_T30_TOP_CTL_DS2_CSC_SHIFT	6
 
+/* Per-output-channel crop bypass bits in the two top-control words. */
+#define TX_ISP_T30_TOP_CTL_FR_CROP_SHIFT 18
+#define TX_ISP_T30_TOP_CTL_DS1_CROP_SHIFT 24
+#define TX_ISP_T30_TOP_CTL_DS2_CROP_SHIFT 1
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a248 origin=model_output original=isp_core_config_top_ctl_register */
 int32_t isp_core_config_top_ctl_register(int32_t name, int32_t value)
 {
@@ -13330,64 +13299,88 @@ int64_t ispcore_video_s_stream(uintptr_t a0, uint32_t a1)
 	return 0;
 }
 
+/* Vendor crop command bases (CROP_FR/CROP_DS/CROP_DS2) and API ids. */
+enum tx_isp_t30_crop_command {
+	TX_ISP_T30_CROP_FR = 0x13,
+	TX_ISP_T30_CROP_DS = 0x14,
+	TX_ISP_T30_CROP_DS2 = 0x16,
+	TX_ISP_T30_CROP_DISABLE = 0x0d,
+	TX_ISP_T30_CROP_ENABLE = 0x0c,
+	TX_ISP_T30_IMAGE_RESIZE_ENABLE_ID = 0x49,
+	TX_ISP_T30_IMAGE_RESIZE_WIDTH_ID = 0x4a,
+	TX_ISP_T30_IMAGE_RESIZE_HEIGHT_ID = 0x4b,
+	TX_ISP_T30_IMAGE_CROP_XOFFSET_ID = 0x4c,
+	TX_ISP_T30_IMAGE_CROP_YOFFSET_ID = 0x4d,
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c070 origin=model_output original=ispcore_frame_channel_set_crop.isra.0 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t ispcore_frame_channel_set_crop_isra_0(int32_t channel, void *crop_info) __asm__("ispcore_frame_channel_set_crop.isra.0");
+int32_t ispcore_frame_channel_set_crop_isra_0(int32_t channel,
+					      struct tx_isp_t30_frame_image_format *crop) __asm__("ispcore_frame_channel_set_crop.isra.0");
 #endif
-int32_t ispcore_frame_channel_set_crop(int32_t channel, void *crop_info)
+int32_t ispcore_frame_channel_set_crop(int32_t channel,
+				       struct tx_isp_t30_frame_image_format *crop)
 {
-    int32_t ret = 0;
-    int32_t cmd_base;
-    int32_t val;
-    int32_t shift;
-    int32_t reg_val;
-    int32_t a2_val;
-    int32_t *ret_ptr = &ret;
+	int32_t ret = 0;
+	int32_t cmd_base;
+	int32_t bypass;
+	int32_t shift;
+	int32_t reg_val;
+	int32_t value;
 
-    if (channel == 1) {
-        val = 1;
-        if (crop_info != 0)
-            val = *(uint8_t *)((char *)crop_info + 0x24) ^ 1;
-        reg_val = APICAL_READ_32(0x40);
-        APICAL_WRITE_32(0x40, (val << 0x18) | (reg_val & 0xfeffffff));
-        cmd_base = 0x14;
-    } else if (channel == 2) {
-        val = 1;
-        if (crop_info != 0)
-            val = *(uint8_t *)((char *)crop_info + 0x24) ^ 1;
-        reg_val = APICAL_READ_32(0x44);
-        APICAL_WRITE_32(0x44, (val << 1) | (reg_val & 0xfffffffd));
-        cmd_base = 0x16;
-    } else if (channel != 0) {
-        ret = -22;
-        cmd_base = 0;
-    } else {
-        val = 1;
-        if (crop_info != 0)
-            val = *(uint8_t *)((char *)crop_info + 0x24) ^ 1;
-        reg_val = APICAL_READ_32(0x40);
-        APICAL_WRITE_32(0x40, (val << 0x12) | (reg_val & 0xfffbffff));
-        cmd_base = 0x13;
-    }
+	if (channel == 1) {
+		bypass = 1;
+		if (crop)
+			bypass = crop->crop_enable ^ 1;
+		reg_val = APICAL_READ_32(TX_ISP_T30_TOP_CTL_LOW);
+		APICAL_WRITE_32(TX_ISP_T30_TOP_CTL_LOW,
+				(bypass << TX_ISP_T30_TOP_CTL_DS1_CROP_SHIFT) |
+				(reg_val & ~BIT(TX_ISP_T30_TOP_CTL_DS1_CROP_SHIFT)));
+		cmd_base = TX_ISP_T30_CROP_DS;
+	} else if (channel == 2) {
+		bypass = 1;
+		if (crop)
+			bypass = crop->crop_enable ^ 1;
+		reg_val = APICAL_READ_32(TX_ISP_T30_TOP_CTL_HIGH);
+		APICAL_WRITE_32(TX_ISP_T30_TOP_CTL_HIGH,
+				(bypass << TX_ISP_T30_TOP_CTL_DS2_CROP_SHIFT) |
+				(reg_val & ~BIT(TX_ISP_T30_TOP_CTL_DS2_CROP_SHIFT)));
+		cmd_base = TX_ISP_T30_CROP_DS2;
+	} else if (channel != 0) {
+		ret = -EINVAL;
+		cmd_base = 0;
+	} else {
+		bypass = 1;
+		if (crop)
+			bypass = crop->crop_enable ^ 1;
+		reg_val = APICAL_READ_32(TX_ISP_T30_TOP_CTL_LOW);
+		APICAL_WRITE_32(TX_ISP_T30_TOP_CTL_LOW,
+				(bypass << TX_ISP_T30_TOP_CTL_FR_CROP_SHIFT) |
+				(reg_val & ~BIT(TX_ISP_T30_TOP_CTL_FR_CROP_SHIFT)));
+		cmd_base = TX_ISP_T30_CROP_FR;
+	}
 
-    if (ret < 0)
-        goto out;
+	if (ret < 0)
+		goto out;
 
-    shift = cmd_base << 0x10;
+	shift = cmd_base << 16;
 
-    if (crop_info == 0 || *(uint8_t *)((char *)crop_info + 0x24) == 0) {
-        a2_val = shift + 0xd;
-    } else {
-        apical_command(2, 0x4a, shift + *(int32_t *)((char *)crop_info + 0x30), 0, &ret);
-        apical_command(2, 0x4b, shift + *(int32_t *)((char *)crop_info + 0x34), 0, &ret);
-        apical_command(2, 0x4c, shift + *(int32_t *)((char *)crop_info + 0x2c), 0, &ret);
-        apical_command(2, 0x4d, shift + *(int32_t *)((char *)crop_info + 0x28), 0, &ret);
-        a2_val = shift + 0xc;
-    }
-
-    apical_command(2, 0x49, a2_val, 0, ret_ptr);
+	if (!crop || !crop->crop_enable) {
+		value = shift + TX_ISP_T30_CROP_DISABLE;
+	} else {
+		apical_command(2, TX_ISP_T30_IMAGE_RESIZE_WIDTH_ID,
+			       shift + crop->crop_width, 0, &ret);
+		apical_command(2, TX_ISP_T30_IMAGE_RESIZE_HEIGHT_ID,
+			       shift + crop->crop_height, 0, &ret);
+		apical_command(2, TX_ISP_T30_IMAGE_CROP_XOFFSET_ID,
+			       shift + crop->crop_left, 0, &ret);
+		apical_command(2, TX_ISP_T30_IMAGE_CROP_YOFFSET_ID,
+			       shift + crop->crop_top, 0, &ret);
+		value = shift + TX_ISP_T30_CROP_ENABLE;
+	}
+	apical_command(2, TX_ISP_T30_IMAGE_RESIZE_ENABLE_ID, value, 0, &ret);
 out:
-    return ret;
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c274 origin=model_output original=isp_enable_dma_transfer.isra.0 */
@@ -17645,50 +17638,51 @@ out_unlock:
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000128e0 origin=model_output original=ncu_core_ops_init */
 int32_t ncu_core_ops_init(void *arg1, int32_t arg2)
 {
-	void *s1;
+	struct tx_isp_t30_subdev *sd = arg1;
+	struct tx_isp_t30_ncu_device *ncu;
 	int32_t *result;
 	int32_t state;
 	unsigned long flags;
 	int32_t ret;
 
-	if (arg1 == NULL || (unsigned long)arg1 >= 0xfffff001UL)
+	if (!sd || IS_ERR(sd))
 		return -EINVAL;
 
-	s1 = *(void **)((char *)arg1 + 0xd4);
-	if (s1 == NULL || (unsigned long)s1 >= 0xfffff001UL)
+	ncu = sd->dev_priv;
+	if (!ncu || IS_ERR(ncu))
 		return -EINVAL;
 
-	state = *(int32_t *)((char *)s1 + 0x174);
-	if (state == 1)
+	state = ncu->state;
+	if (state == 1) /* TX_ISP_MODULE_SLAKE */
 		return 0;
 
 	result = arg2;
 
 	if (arg2 == 0) {
-		if (state == 4)
-			ncu_frame_channel_streamoff(*(void **)((char *)arg1 + 0xcc));
-		spin_lock_irqsave((spinlock_t *)((char *)s1 + 0x1a8), flags);
-		*(int32_t *)((char *)s1 + 0x174) = 2;
-		private_spin_unlock_irqrestore((spinlock_t *)((char *)s1 + 0x1a8), flags);
+		if (state == 4) /* TX_ISP_MODULE_RUNNING */
+			ncu_frame_channel_streamoff(sd->outpads);
+		spin_lock_irqsave(&ncu->slock, flags);
+		ncu->state = 2; /* TX_ISP_MODULE_ACTIVATE */
+		private_spin_unlock_irqrestore(&ncu->slock, flags);
 		return result;
 	}
 
 	ret = private_reset_tx_isp_module(2);
 	result = ret;
 	if (ret != 0) {
-		isp_printf(2, "Failed to reset %s\n", *(void **)((char *)arg1 + 8));
+		isp_printf(2, "Failed to reset %s\n", sd->module.name);
 		return -EINVAL;
 	}
 
-	spin_lock_irqsave((spinlock_t *)((char *)s1 + 0x1a8), flags);
-	state = *(int32_t *)((char *)s1 + 0x174);
+	spin_lock_irqsave(&ncu->slock, flags);
+	state = ncu->state;
 	if (state == 2) {
-		*(int32_t *)((char *)s1 + 0x174) = 3;
-		private_spin_unlock_irqrestore((spinlock_t *)((char *)s1 + 0x1a8), flags);
+		ncu->state = 3; /* TX_ISP_MODULE_INIT */
+		private_spin_unlock_irqrestore(&ncu->slock, flags);
 	} else {
 		result = -1;
-		private_spin_unlock_irqrestore((spinlock_t *)((char *)s1 + 0x1a8), flags);
-		isp_printf(2, "Can't init ispcore when its state is %d\n!", *(int32_t *)((char *)s1 + 0x174));
+		private_spin_unlock_irqrestore(&ncu->slock, flags);
+		isp_printf(2, "Can't init ispcore when its state is %d\n!", ncu->state);
 	}
 	return result;
 }
@@ -23318,68 +23312,68 @@ void isp_subdev_release_clks_isra_0(void *arg1)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000019d30 origin=model_output original=subdev_video_destroy_link.isra.0 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t subdev_video_destroy_link_isra_0(int32_t *arg1) __asm__("subdev_video_destroy_link.isra.0");
+int32_t subdev_video_destroy_link_isra_0(void *link) __asm__("subdev_video_destroy_link.isra.0");
 #endif
-int32_t subdev_video_destroy_link_isra_0(int32_t *arg1)
+int32_t subdev_video_destroy_link_isra_0(void *link)
 {
 #ifdef TX_ISP_T30_SHARED_SUBDEV
+	struct tx_isp_t30_subdev_link *subdev_link = link;
 	unsigned int source;
 	unsigned int reverse;
 	unsigned int sink;
 
-	if (!arg1 ||
-	    !*(unsigned int *)((char *)arg1 + TX_ISP_ABI_LINK_FLAG_OFFSET))
+	if (!subdev_link || !subdev_link->flag)
 		return 0;
 
-	tx_isp_subdev_detach_link(arg1, &source, &reverse, &sink);
+	tx_isp_subdev_detach_link(subdev_link, &source, &reverse, &sink);
 	if (source)
-		*(unsigned char *)((char *)(uintptr_t)source +
-				   TX_ISP_ABI_PAD_STATE_OFFSET) =
+		((struct tx_isp_t30_subdev_pad *)(uintptr_t)source)->state =
 			TX_ISP_ABI_PADSTATE_FREE;
 	if (reverse)
 		tx_isp_subdev_clear_link_endpoints((void *)(uintptr_t)reverse);
 	if (sink)
-		*(unsigned char *)((char *)(uintptr_t)sink +
-				   TX_ISP_ABI_PAD_STATE_OFFSET) =
+		((struct tx_isp_t30_subdev_pad *)(uintptr_t)sink)->state =
 			TX_ISP_ABI_PADSTATE_FREE;
 	return 0;
 #else
-	void *source;
-	int32_t *reverse;
-	void *sink;
+	struct tx_isp_t30_subdev_link *subdev_link = link;
+	struct tx_isp_t30_subdev_pad *source;
+	struct tx_isp_t30_subdev_link *reverse;
+	struct tx_isp_t30_subdev_pad *sink;
 
-	if (!arg1 || !arg1[3])
+	if (!subdev_link || !subdev_link->flag)
 		return 0;
-	source = (void *)(uintptr_t)arg1[0];
-	sink = (void *)(uintptr_t)arg1[1];
-	reverse = (int32_t *)(uintptr_t)arg1[2];
-	arg1[0] = 0;
-	arg1[1] = 0;
-	arg1[2] = 0;
-	arg1[3] = 0;
+	source = subdev_link->source;
+	sink = subdev_link->sink;
+	reverse = subdev_link->reverse;
+	subdev_link->source = NULL;
+	subdev_link->sink = NULL;
+	subdev_link->reverse = NULL;
+	subdev_link->flag = 0;
 	if (source)
-		*(unsigned char *)((char *)source + 7) = 2;
+		source->state = TX_ISP_ABI_PADSTATE_FREE;
 	if (reverse) {
-		reverse[0] = 0;
-		reverse[1] = 0;
-		reverse[2] = 0;
-		reverse[3] = 0;
+		reverse->source = NULL;
+		reverse->sink = NULL;
+		reverse->reverse = NULL;
+		reverse->flag = 0;
 	}
 	if (sink)
-		*(unsigned char *)((char *)sink + 7) = 2;
+		sink->state = TX_ISP_ABI_PADSTATE_FREE;
 	return 0;
 #endif
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000019d88 origin=model_output original=tx_isp_video_link_destroy.isra.0 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t tx_isp_video_link_destroy_isra_0(void *arg1) __asm__("tx_isp_video_link_destroy.isra.0");
+int32_t tx_isp_video_link_destroy_isra_0(void *graph) __asm__("tx_isp_video_link_destroy.isra.0");
 #endif
-int32_t tx_isp_video_link_destroy_isra_0(void *arg1)
+int32_t tx_isp_video_link_destroy_isra_0(void *graph)
 {
-	int32_t index = *(int32_t *)((char *)arg1 + 0x118);
-	int32_t *config;
-	int32_t *record;
+	struct tx_isp_t30_device *ispdev = graph;
+	struct tx_isp_subdev_link_set32 *link_set;
+	struct tx_isp_subdev_link_config32 *record;
+	int32_t index = ispdev->active_link;
 	int32_t count;
 	int32_t i;
 	int32_t ret = 0;
@@ -23389,12 +23383,14 @@ int32_t tx_isp_video_link_destroy_isra_0(void *arg1)
 	if (index >= 3)
 		return -EINVAL;
 
-	config = (int32_t *)((char *)&configs + index * 8);
-	record = (int32_t *)(uintptr_t)config[0];
-	count = config[1];
-	for (i = 0; i < count; ++i, record += 5) {
-		void *source = find_subdev_link_pad(arg1, record);
-		void *sink = find_subdev_link_pad(arg1, (char *)record + 8);
+	link_set = (struct tx_isp_subdev_link_set32 *)
+		(configs + index * TX_ISP_SUBDEV_LINK_SET_SIZE);
+	record = (struct tx_isp_subdev_link_config32 *)(uintptr_t)
+		link_set->records;
+	count = link_set->count;
+	for (i = 0; i < count; ++i, record++) {
+		void *source = find_subdev_link_pad(ispdev, &record->source);
+		void *sink = find_subdev_link_pad(ispdev, &record->sink);
 
 		if (!source || !sink)
 			continue;
@@ -23412,16 +23408,16 @@ int32_t tx_isp_video_link_destroy_isra_0(void *arg1)
 			tx_isp_send_event_to_remote(sink,
 					TX_ISP_FRAME_EVENT_STREAM_OFF, NULL);
 		ret = subdev_video_destroy_link_isra_0(
-			(int32_t *)((char *)source + 8));
+			&((struct tx_isp_t30_subdev_pad *)source)->link);
 		if (ret && ret != -ENOIOCTLCMD)
 			return ret;
 		ret = subdev_video_destroy_link_isra_0(
-			(int32_t *)((char *)sink + 8));
+			&((struct tx_isp_t30_subdev_pad *)sink)->link);
 		if (ret && ret != -ENOIOCTLCMD)
 			return ret;
 	}
 
-	*(int32_t *)((char *)arg1 + 0x118) = -1;
+	ispdev->active_link = -1;
 	return 0;
 }
 
@@ -27770,54 +27766,61 @@ finish:
 int32_t ae_roi_part_1(void *api, int32_t roi_bounds, int32_t *status) __asm__("ae_roi.part.1");
 #endif
 /*
- * #375: OEM ae_roi.part.1 (vendor 4ea12e1f 0x1f1e0) / awb_roi.part.2 (0x1f470).  roi_bounds = x0 << 24 | y0 << 16 |
- * x1 << 8 | y1 (zone units 0..255); the zone weight bytes (rows = reg >> 8 & 0xff, cols = reg & 0xff, stride 15)
- * get 0xf inside the window and 0 outside, mirrored by the flip bytes +0x12 / +0x14 of the context at api +4.
- * The lift kept the column counter in a `uint32_t *` (stepped 4 per zone), read the flip bytes from the API
- * block itself and mixed the row / column bounds.
+ * #375: OEM ae_roi.part.1 (vendor 4ea12e1f 0x1f1e0) and awb_roi.part.2
+ * (0x1f470) share this body.  roi_bounds = x0 << 24 | y0 << 16 | x1 << 8 | y1
+ * in zone units 0..255.  rows/cols come from the zone size register; the zone
+ * table keeps one weight byte per zone (0xf inside the window, 0 outside,
+ * 15-byte stride).  ctx->fw->hflip / ctx->fw->vflip mirror the bounds before
+ * the table is written; the lift read those bytes from the API block itself.
  */
-static int32_t t30_roi_zone_write(void *api, uint32_t arg2, int32_t *status, uint32_t save_off,
-				  uint32_t size_reg, uint32_t mem_base)
+static int32_t t30_roi_zone_write(struct t20_isp_ctx *ctx, uint32_t roi_bounds,
+				  int32_t *status, uint32_t roi_save_offset,
+				  uint32_t zone_size_reg, uint32_t zone_table_base)
 {
-	uint32_t x0 = arg2 >> 24, x1 = (arg2 >> 8) & 0xff, y0 = (arg2 >> 16) & 0xff, y1 = arg2 & 0xff;
-	uint32_t cols, rows, r, c, t, addr, word, sh, v;
-	uint8_t *flip;
+	uint32_t x_start = roi_bounds >> 24;
+	uint32_t x_end = (roi_bounds >> 8) & 0xff;
+	uint32_t y_start = (roi_bounds >> 16) & 0xff;
+	uint32_t y_end = roi_bounds & 0xff;
+	struct t20_fw_outer *fw;
+	uint32_t zone_cols, zone_rows, row, col, inverted, addr, word, shift, value;
 
-	if (!(x0 < x1) || !(y0 < y1)) {
+	if (!(x_start < x_end) || !(y_start < y_end)) {
 		*status = 1;
 		return 5;
 	}
-	*(uint32_t *)((char *)api + save_off) = arg2;
-	flip = *(uint8_t **)((char *)api + 4);
-	if (flip[0x12]) {
-		t = ~x0;
-		x0 = ~x1 & 0xff;
-		x1 = t & 0xff;
+	*(uint32_t *)((uint8_t *)ctx + roi_save_offset) = roi_bounds;
+	fw = ctx->fw;
+	if (fw->hflip) {
+		inverted = ~x_start;
+		x_start = ~x_end & 0xff;
+		x_end = inverted & 0xff;
 	}
-	if (flip[0x14]) {
-		t = ~y0;
-		y0 = ~y1 & 0xff;
-		y1 = t & 0xff;
+	if (fw->vflip) {
+		inverted = ~y_start;
+		y_start = ~y_end & 0xff;
+		y_end = inverted & 0xff;
 	}
-	cols = APICAL_READ_32(size_reg) & 0xff;
-	rows = (APICAL_READ_32(size_reg) & 0xff00) >> 8;
-	for (r = 0;; r++) {
-		uint32_t rr = r & 0xffff;
+	zone_cols = APICAL_READ_32(zone_size_reg) & 0xff;
+	zone_rows = (APICAL_READ_32(zone_size_reg) & 0xff00) >> 8;
+	for (row = 0;; row++) {
+		uint32_t row_in_range = row & 0xffff;
 
-		if (rows <= rr)
+		if (zone_rows <= row_in_range)
 			return 0;
-		c = 0;
+		col = 0;
 		do {
-			addr = c + r * 15 + mem_base;
+			addr = col + row * 15 + zone_table_base;
 			word = addr & ~3u;
-			sh = (addr & 3) << 3;
-			v = APICAL_READ_32(word) & ~(0xffu << sh);
-			if (!(rr < (y0 * rows) / 0xff || (y1 * rows) / 0xff < rr ||
-			      c < (x0 * cols) / 0xff || (x1 * cols) / 0xff < c))
-				v |= 0xfu << sh;
-			APICAL_WRITE_32(word, v);
-			c = (c + 1) & 0xffff;
-		} while (c <= cols);
+			shift = (addr & 3) << 3;
+			value = APICAL_READ_32(word) & ~(0xffu << shift);
+			if (!(row_in_range < (y_start * zone_rows) / 0xff ||
+			      (y_end * zone_rows) / 0xff < row_in_range ||
+			      col < (x_start * zone_cols) / 0xff ||
+			      (x_end * zone_cols) / 0xff < col))
+				value |= 0xfu << shift;
+			APICAL_WRITE_32(word, value);
+			col = (col + 1) & 0xffff;
+		} while (col <= zone_cols);
 	}
 }
 
@@ -38435,50 +38438,50 @@ int32_t get_index(int32_t value, void *axis_ptr)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000032c1c origin=model_output original=AWB_mesh.isra.1 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t AWB_mesh_isra_1(uint32_t arg1, uint32_t arg2, int16_t *arg3, int16_t *arg4, void *arg5) __asm__("AWB_mesh.isra.1");
+int32_t AWB_mesh_isra_1(uint32_t x, uint32_t y, int16_t *x_axis,
+			int16_t *y_axis, void *mesh) __asm__("AWB_mesh.isra.1");
 #endif
-int32_t AWB_mesh_isra_1(uint32_t arg1, uint32_t arg2, int16_t *arg3, int16_t *arg4, void *arg5)
+int32_t AWB_mesh_isra_1(uint32_t x, uint32_t y, int16_t *x_axis,
+			int16_t *y_axis, void *mesh)
 {
 	/*
 	 * OEM AWB_mesh.isra.1 (SDK ko 0x3233c): bilinear lookup of the mesh
-	 * arg5 at (x, y) on the axes arg3/arg4.  x/y clamp to the first/last
+	 * at (x, y) on the axes x_axis/y_axis.  x/y clamp to the first/last
 	 * entry of calibration tables 226/251; interpolate along x in the rows
-	 * idx_y and idx_y + 1, then along y.  Points are {u16 x; u16 y; s32 v}
-	 * (lhu x/y, lw v).  The lift kept 6-byte points (init writes 8) and
-	 * interpolated a third time along x.
+	 * iy and iy + 1, then along y.  Points are {u16 x; u16 y; s32 value}.
 	 */
-	int32_t ix = get_index((int32_t)arg1, arg3);
-	int32_t iy = get_index((int32_t)arg2, arg4);
-	int16_t p00[4], p10[4], p01[4], p11[4];
-	uint16_t *t;
+	int32_t ix = get_index((int32_t)x, x_axis);
+	int32_t iy = get_index((int32_t)y, y_axis);
+	struct tx_isp_t30_mesh_point p00, p10, p01, p11;
+	uint16_t *axis;
 	int32_t r0, r1;
 	uint32_t y0, y1;
 
-	init_interp_2d_point(p00, ix, iy, arg5, arg3, arg4);
-	init_interp_2d_point(p10, ix + 1, iy, arg5, arg3, arg4);
-	init_interp_2d_point(p01, ix, iy + 1, arg5, arg3, arg4);
-	init_interp_2d_point(p11, ix + 1, iy + 1, arg5, arg3, arg4);
+	init_interp_2d_point(&p00, ix, iy, mesh, x_axis, y_axis);
+	init_interp_2d_point(&p10, ix + 1, iy, mesh, x_axis, y_axis);
+	init_interp_2d_point(&p01, ix, iy + 1, mesh, x_axis, y_axis);
+	init_interp_2d_point(&p11, ix + 1, iy + 1, mesh, x_axis, y_axis);
 
-	t = (uint16_t *)(uintptr_t)_GET_USHORT_PTR(226);
-	if (arg1 < t[0])
-		arg1 = t[0];
-	t = (uint16_t *)(uintptr_t)_GET_USHORT_PTR(226);
-	if (arg1 >= t[_GET_LEN(226) - 1])
-		arg1 = t[_GET_LEN(226) - 1];
-	t = (uint16_t *)(uintptr_t)_GET_USHORT_PTR(251);
-	if (arg2 < t[0])
-		arg2 = t[0];
-	t = (uint16_t *)(uintptr_t)_GET_USHORT_PTR(251);
-	if (arg2 >= t[_GET_LEN(251) - 1])
-		arg2 = t[_GET_LEN(251) - 1];
+	axis = (uint16_t *)(uintptr_t)_GET_USHORT_PTR(226);
+	if (x < axis[0])
+		x = axis[0];
+	axis = (uint16_t *)(uintptr_t)_GET_USHORT_PTR(226);
+	if (x >= axis[_GET_LEN(226) - 1])
+		x = axis[_GET_LEN(226) - 1];
+	axis = (uint16_t *)(uintptr_t)_GET_USHORT_PTR(251);
+	if (y < axis[0])
+		y = axis[0];
+	axis = (uint16_t *)(uintptr_t)_GET_USHORT_PTR(251);
+	if (y >= axis[_GET_LEN(251) - 1])
+		y = axis[_GET_LEN(251) - 1];
 
-	r0 = interpl((int32_t)arg1, (uint16_t)p00[0], *(int32_t *)(p00 + 2),
-		     (uint16_t)p10[0], *(int32_t *)(p10 + 2));
-	r1 = interpl((int32_t)arg1, (uint16_t)p01[0], *(int32_t *)(p01 + 2),
-		     (uint16_t)p11[0], *(int32_t *)(p11 + 2));
-	y0 = (uint16_t)p00[1];
-	y1 = (uint16_t)p01[1];
-	return interpl((int32_t)arg2, (int32_t)y0, r0, (int32_t)y1, r1);
+	r0 = interpl((int32_t)x, (int32_t)p00.x, p00.value,
+		     (int32_t)p10.x, p10.value);
+	r1 = interpl((int32_t)x, (int32_t)p01.x, p01.value,
+		     (int32_t)p11.x, p11.value);
+	y0 = p00.y;
+	y1 = p01.y;
+	return interpl((int32_t)y, (int32_t)y0, r0, (int32_t)y1, r1);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000032e9c origin=model_output original=init_interp_2d_point_LUT */
