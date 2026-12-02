@@ -4,6 +4,22 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-02: T41 /proc/jz/isp isp-m2, isp-ivdc, isp-fs like stock; unresolved-jalr prints (openimp #1103 #1131)
+
+- T41 `/proc/jz/isp`: isp-m2 opens `aisp_core_debug_show` (stock tx-isp-t41.ko 0x8300, 1024) and its write returns
+  the count like stock `aisp_save_cmd_set` (0x82f8); isp-ivdc opens a readable `tx_isp_ivdc_show` (0xde54, stock
+  strings, 2048); isp-fs opens a readable `isp_framesource_show` (0xfec8, 2048), fops filled in the FS probe. Before,
+  the three opens returned -EOPNOTSUPP / 0 without a seq file (read rc 1). Lifted copies kept unused for the .rodata
+  layout, counters read through asm `la` (.bss order unchanged). Not wired yet: the stock writes `proc_ivdc_writel`,
+  `isp_save_cmd_set`, `video_input_cmd_set`, `isp_csi_cmd_set`, `isp_vic_cmd_set` (lifted bodies unsafe, #1139).
+  Guard `tests/check_t41_procfs_1103.sh --mutate`. QEMU T41 and T41 test camera: all 7 entries 20/20 reads rc 0
+  while streaming, m2 write ok, snapshot 200, 0 oops (openimp #1103).
+- T41 `tisp_suspend_all` / `tisp_resume_all`: the entry prints called `isp_printf(0)` without format (unresolved
+  `jalr s3/s4`), the tail prints passed the global `LC4`/`LC6` and `&__pow2_lut` as __func__; now the stock format,
+  __func__, line and stack arguments (0x1f564, 0x1f758, 0x1f788, 0x1f8f4). `frame_channel_unlocked_ioctl` 0x11700
+  calls `private_kmalloc(12, s7|0xc0)` (stock `jalr s4`) instead of isp_printf (dead path behind the readable
+  dispatch). Guard `tests/check_t41_jalr_1131.sh --mutate` (openimp #1131).
+
 ## 2026-12-02: T41 probe error prints with the stock arguments, #1129 guard reads the cast call form (openimp #1129)
 
 - T40: `t40_rmmod_skip_slake` default 0 = stock slake on rmmod (user 2026-12-02 after #1128: Eufy 1+5 skip_slake=0 cycles and QEMU 10/10 clean, 0 oops); `=1` keeps the old skip workaround (openimp #1128)
