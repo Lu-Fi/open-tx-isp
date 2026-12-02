@@ -5031,6 +5031,14 @@ static uintptr_t ev_now;
 static unsigned char TizianoDefogStructMe[68];
 static const char LC59[] = "error: %s, %d, not support this format\n";
 static const char LC60[] = "error: %s,%d, buf = %p, chan = %p\n";
+/* #1129: OEM isp_printf formats and function names of the rewritten sites (per-object vendor $LC strings, stock ko) */
+static const char t21_pf_0[] __attribute__((section(".rodata.t21_pf"))) = "ispcore_core_ops_init";
+static const char t21_pf_1[] __attribute__((section(".rodata.t21_pf"))) = "%s[%d] the format(0x%08x) of input couldn't be handled!\n";
+static const char t21_pf_2[] __attribute__((section(".rodata.t21_pf"))) = "tisp_g_Gamma";
+static const char t21_pf_3[] __attribute__((section(".rodata.t21_pf"))) = "%s,%d:::Get Gamma failed!!!\n";
+static const char t21_pf_4[] __attribute__((section(".rodata.t21_pf"))) = "tisp_af_param_array_get";
+static const char t21_pf_5[] __attribute__((section(".rodata.t21_pf"))) = "%s,%d: af not support param id %d\n";
+static const char t21_pf_6[] __attribute__((section(".rodata.t21_pf"))) = "Failed to get %s clock %ld\n";
 struct t21_adr_fpga_args {
 	uint32_t *ctc_kneepoint_x;
 	uint32_t *ctc_kneepoint_mux;
@@ -7404,7 +7412,7 @@ int32_t tx_isp_vic_start(void *arg1)
                             }
                         }
                     } else if (fmt - 0x3300 >= 0x10) {
-                        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(fmt));
+                        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(219), (uintptr_t)(fmt)); /* OEM 0x99c: a3 = 219 (#1129) */
                         v1_3 = 0;
                         result = -1;
                         goto cleanup;
@@ -7430,7 +7438,7 @@ int32_t tx_isp_vic_start(void *arg1)
                         }
                     } else {
                         if (fmt >= 0x3013) {
-                            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(fmt));
+                            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(219), (uintptr_t)(fmt)); /* OEM 0x99c: a3 = 219 (#1129) */
                             v1_3 = 0;
                             result = -1;
                             goto cleanup;
@@ -7518,7 +7526,7 @@ int32_t tx_isp_vic_start(void *arg1)
                         }
                     } else if (fmt < 0x3008) {
                         if (fmt - 0x3001 >= 2) {
-                            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(fmt));
+                            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(219), (uintptr_t)(fmt)); /* OEM 0x99c: a3 = 219 (#1129) */
                             v1_3 = 0;
                             result = -1;
                             goto cleanup;
@@ -7541,7 +7549,7 @@ int32_t tx_isp_vic_start(void *arg1)
                         v1_3 = (sensor_type != 2) ? ((char *)&tparams + 0x6070) : ((char *)&tparams_day + 0xcf0);
                         result = 0;
                     } else if (fmt != 0x300a) {
-                        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(fmt));
+                        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(219), (uintptr_t)(fmt)); /* OEM 0x99c: a3 = 219 (#1129) */
                         v1_3 = 0;
                         result = -1;
                         goto cleanup;
@@ -7582,7 +7590,7 @@ int32_t tx_isp_vic_start(void *arg1)
                         result = 0;
                     } else if (fmt >= 0x1009) {
                         if (fmt - 0x2002 >= 4) {
-                            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(fmt));
+                            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(219), (uintptr_t)(fmt)); /* OEM 0x99c: a3 = 219 (#1129) */
                             v1_3 = 0;
                             result = -1;
                             goto cleanup;
@@ -7591,7 +7599,7 @@ int32_t tx_isp_vic_start(void *arg1)
                         result = 0;
                     } else {
                         if (fmt != 0x1006) {
-                            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(fmt));
+                            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(219), (uintptr_t)(fmt)); /* OEM 0x99c: a3 = 219 (#1129) */
                             v1_3 = 0;
                             result = -1;
                             goto cleanup;
@@ -12452,7 +12460,7 @@ isp_subdev_init_clks0xb8:
     *(uint32_t *)((char *)s4 + 0) = v0;
     if (v1 != 0) { goto isp_subdev_init_clks0x114; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC2, *(uint32_t *)((char *)(s0) + 0), v0);
+    { __asm__ volatile("" : : "r"(&LC2)); v0 = (uintptr_t *)isp_printf(2, t21_pf_6, *(uint32_t *)((char *)(s0) + 0), v0); }
 
     s6 = *(uint32_t *)((char *)s4 + 0);
     s3 = s2 << 2;
@@ -15763,7 +15771,7 @@ int32_t tisp_channel_stop(int32_t ch)
         timeout--;
         msleep(1);
         if (timeout == 0) {
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("error(%s,%d): wait ch%d stop too long\n"), (uintptr_t)("tisp_channel_stop"), (uintptr_t)(ch));
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("error(%s,%d): wait ch%d stop too long\n"), (uintptr_t)("tisp_channel_stop"), (uintptr_t)(547), (uintptr_t)(ch)); /* OEM 0xdbc0: a3 = 547 (#1129) */
             break;
         }
     } while (reg_val & mask);
@@ -16894,7 +16902,7 @@ int32_t tisp_awb_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
 	void *src;
 
 	if (idx >= 0x19) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: awb not support param id %d\n"), (uintptr_t)("tisp_awb_param_array_get"), (uintptr_t)(param_id));
+		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: awb not support param id %d\n"), (uintptr_t)("tisp_awb_param_array_get"), (uintptr_t)(1074), (uintptr_t)(param_id)); /* OEM a3 = 1074 (#1129) */
 		return -1;
 	}
 
@@ -17000,7 +17008,7 @@ int32_t tisp_awb_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
 		copy_size = 0x808;
 		break;
 	default:
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: awb not support param id %d\n"), (uintptr_t)("tisp_awb_param_array_get"), (uintptr_t)(param_id));
+		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: awb not support param id %d\n"), (uintptr_t)("tisp_awb_param_array_get"), (uintptr_t)(1074), (uintptr_t)(param_id)); /* OEM a3 = 1074 (#1129) */
 		return -1;
 	}
 
@@ -17015,7 +17023,7 @@ int32_t tisp_awb_param_array_set(int32_t param_id, int32_t src, int32_t *len)
 	int32_t expected_len;
 
 	if ((uint32_t)(param_id - 0x16) >= 0x19) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: awb not support param id %d\n"), (uintptr_t)("tisp_awb_param_array_set"), (uintptr_t)(param_id));
+		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: awb not support param id %d\n"), (uintptr_t)("tisp_awb_param_array_set"), (uintptr_t)(1212), (uintptr_t)(param_id)); /* OEM a3 = 1212 (#1129) */
 		return -1;
 	}
 
@@ -17126,7 +17134,7 @@ int32_t tisp_awb_param_array_set(int32_t param_id, int32_t src, int32_t *len)
 	}
 
 	isp_printf(2, "%s,%d: param size error %d, want len = %d, recv len = %d\n",
-		   "tisp_awb_param_array_set", param_id, expected_len, *len);
+		   "tisp_awb_param_array_set", 1217, param_id, expected_len, *len); /* OEM 0x11158 (#1129) */
 	return -1;
 }
 
@@ -20388,7 +20396,7 @@ int32_t tisp_gamma_param_array_get(int32_t param_id, void *dst,
 {
 	if (param_id != 0x2f) {
 		isp_printf(2, "%s,%d: gamma not support param id %d\n",
-			   "tisp_gamma_param_array_get", param_id);
+			   "tisp_gamma_param_array_get", 69, param_id); /* OEM 0x16728 (#1129) */
 		return -1;
 	}
 
@@ -22288,7 +22296,7 @@ int32_t tisp_ccm_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
     int32_t len;
 
     if ((unsigned int)idx >= 7) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: ccm not support param id %d\n"), (uintptr_t)("tisp_ccm_param_array_get"), (uintptr_t)(param_id));
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: ccm not support param id %d\n"), (uintptr_t)("tisp_ccm_param_array_get"), (uintptr_t)(323), (uintptr_t)(param_id)); /* OEM a3 = 323 (#1129) */
         return -1;
     }
 
@@ -28204,7 +28212,7 @@ int32_t tisp_adr_param_array_get(int32_t param_id, int32_t *dst, int32_t *size_o
     int32_t *src;
 
     if ((unsigned int)idx >= 0x1a) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: gib not support param id %d\n"), (uintptr_t)("tisp_adr_param_array_get"), (uintptr_t)(param_id));
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: gib not support param id %d\n"), (uintptr_t)("tisp_adr_param_array_get"), (uintptr_t)(960), (uintptr_t)(param_id)); /* OEM a3 = 960 (#1129) */
         return -1;
     }
 
@@ -29223,7 +29231,7 @@ int32_t tisp_ae_param_array_set(int32_t param_id, int32_t data, int32_t *len)
 	int32_t *p;
 
 	if ((unsigned int)(param_id - 1) >= 0x15) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: ae not support param id %d\n"), (uintptr_t)("tisp_ae_param_array_set"), (uintptr_t)(param_id));
+		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: ae not support param id %d\n"), (uintptr_t)("tisp_ae_param_array_set"), (uintptr_t)(2503), (uintptr_t)(param_id)); /* OEM a3 = 2503 (#1129) */
 		return -1;
 	}
 
@@ -29342,7 +29350,7 @@ int32_t tisp_ae_param_array_set(int32_t param_id, int32_t data, int32_t *len)
 		return 0;
 	}
 
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: param size error %d, want len = %d, recv len = %d\n"), (uintptr_t)("tisp_ae_param_array_set"), (uintptr_t)(param_id), (uintptr_t)(expected_size), (uintptr_t)(*len));
+	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: param size error %d, want len = %d, recv len = %d\n"), (uintptr_t)("tisp_ae_param_array_set"), (uintptr_t)(2508), (uintptr_t)(param_id), (uintptr_t)(expected_size), (uintptr_t)(*len)); /* OEM a3 = 2508 (#1129) */
 	return -1;
 }
 
@@ -29746,7 +29754,7 @@ tisp_af_param_array_get0xc0:
 
 tisp_af_param_array_get0x12c:
     ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC2, &__param_str_isp_clk, 670);
+    { __asm__ volatile("" : : "r"(&LC2), "r"(&__param_str_isp_clk)); v0 = (uintptr_t *)isp_printf(2, t21_pf_5, t21_pf_4, 670, v0); }
 
     v0 = -1;
     goto tisp_af_param_array_get0x190;
@@ -30209,7 +30217,7 @@ int32_t tisp_g_Gamma(uint32_t a0)
 
     /* Stock unreachable error print; only parameter id 0x2f is accepted
      * and the getter always reports the 129-word LUT. */
-    result = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC6, &__param_str_isp_clk, 481);
+    { __asm__ volatile("" : : "r"(&LC6), "r"(&__param_str_isp_clk)); result = (uintptr_t *)isp_printf(2, t21_pf_3, t21_pf_2, 481); }
 
     result = (uintptr_t *)-1;
 
@@ -32694,7 +32702,7 @@ ispcore_core_ops_init0x4dc:
     v0 = 19;
     goto ispcore_core_ops_init0x484;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, &LC67, &__param_str_isp_clk, 1135);
+    { __asm__ volatile("" : : "r"(&LC67), "r"(&__param_str_isp_clk)); v0 = (uintptr_t *)isp_printf(2, t21_pf_1, t21_pf_0, 1135, 0); } /* #1129: unreachable lift tail (no label), kept consistent */
 
 ispcore_core_ops_init0x508:
     v0 = *(uint32_t *)((char *)s0 + 292);

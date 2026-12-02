@@ -1176,6 +1176,142 @@ static unsigned char __attribute__((aligned(4))) LC69[4] = {
 };
 static const char LC70[] = "debug : ch done %d %d %d,ip done %d,%d,%d,%d,%d,%d,%d\n";
 static const char LC106[] = "width = %d, height = %d\n";
+/* #1129: OEM isp_printf formats and function names of the rewritten sites (per-object vendor $LC strings, stock ko) */
+static const char t23_pf_0[] __attribute__((section(".rodata.t23_pf"))) = "mbus_to_bayer_write";
+static const char t23_pf_1[] __attribute__((section(".rodata.t23_pf"))) = "%s[%d] the format(0x%08x) of input couldn't be handled!\n";
+static const char t23_pf_2[] __attribute__((section(".rodata.t23_pf"))) = "ispcore_frame_channel_set_fmt";
+static const char t23_pf_3[] __attribute__((section(".rodata.t23_pf"))) = "%s:%d:tiziano set channel attr is error!!!\n";
+static const char t23_pf_4[] __attribute__((section(".rodata.t23_pf"))) = "ispcore_frame_channel_s_fmt";
+static const char t23_pf_5[] __attribute__((section(".rodata.t23_pf"))) = "%s[%d] unfound the pixelformat = %d\n";
+static const char t23_pf_6[] __attribute__((section(".rodata.t23_pf"))) = "##  fcrop_enable = %d, fcrop_top = %d, fcrop_left = %d, fcrop_width = %d, crop_height = %d\n";
+static const char t23_pf_7[] __attribute__((section(".rodata.t23_pf"))) = "##  crop_enable = %d, crop_top = %d, crop_left = %d, crop_width = %d, crop_height = %d\n";
+static const char t23_pf_8[] __attribute__((section(".rodata.t23_pf"))) = "##  scaler_enable = %d, scaler_out_width = %d, scaler_out_height = %d\n";
+static const char t23_pf_9[] __attribute__((section(".rodata.t23_pf"))) = "## %s %d; width=%d height=%d ##\n";
+static const char t23_pf_10[] __attribute__((section(".rodata.t23_pf"))) = "ispcore_frame_channel_qbuf";
+static const char t23_pf_11[] __attribute__((section(".rodata.t23_pf"))) = "error: %s,%d, buf = %p, chan = %p\n";
+static const char t23_pf_12[] __attribute__((section(".rodata.t23_pf"))) = "error: %s, %d, not support this format\n";
+static const char t23_pf_13[] __attribute__((section(".rodata.t23_pf"))) = "The image overflows the OSD boundary !!!";
+static const char t23_pf_14[] __attribute__((section(".rodata.t23_pf"))) = "----->> left:%d, top:%d, width:%d, height:%d, crop_w:%d. crop_h:%d <<-----\n";
+static const char t23_pf_15[] __attribute__((section(".rodata.t23_pf"))) = "tisp_s_osd_block_attr";
+static const char t23_pf_16[] __attribute__((section(".rodata.t23_pf"))) = "[[ %s:%d ]] ISP: The width or height of the image\t\t\t\t\t(block:%d) exceeds the original image!\n";
+static const char t23_pf_17[] __attribute__((section(".rodata.t23_pf"))) = "ae freeze mode error!!! mode is %d\n";
+static const char t23_pf_18[] __attribute__((section(".rodata.t23_pf"))) = "isp_tlib_api_g_awb_zone_weight";
+static const char t23_pf_19[] __attribute__((section(".rodata.t23_pf"))) = "%s,%d:::Get ae_zone_weight failed!!!\n";
+static const char t23_pf_20[] __attribute__((section(".rodata.t23_pf"))) = "tisp_g_af_weight";
+static const char t23_pf_21[] __attribute__((section(".rodata.t23_pf"))) = "%s,%d:::Get af_weight failed!!!\n";
+static const char t23_pf_22[] __attribute__((section(".rodata.t23_pf"))) = "sorry,set integration time 0 failed!\n";
+static const char t23_pf_23[] __attribute__((section(".rodata.t23_pf"))) = "0x%x: 0x%xx\n";
+static const char t23_pf_24[] __attribute__((section(".rodata.t23_pf"))) = "-----ae1 regs dump-----\n";
+static const char t23_pf_25[] __attribute__((section(".rodata.t23_pf"))) = "-----ae0 regs dump-----\n";
+static const char t23_pf_26[] __attribute__((section(".rodata.t23_pf"))) = "invaild min Again:min ag set value is %d,max ag is %d\n";
+static const char t23_pf_27[] __attribute__((section(".rodata.t23_pf"))) = "invaild min integration:min it set value is %d,max it is %d\n";
+static const char t23_pf_28[] __attribute__((section(".rodata.t23_pf"))) = "ae it min is %d, min again is %d,min it short is %d, min again short is %d\n";
+static const char t23_pf_29[] __attribute__((section(".rodata.t23_pf"))) = "ir_hist\n";
+static const char t23_pf_30[] __attribute__((section(".rodata.t23_pf"))) = "hist\n";
+static const char t23_pf_31[] __attribute__((section(".rodata.t23_pf"))) = "ir\n";
+static const char t23_pf_32[] __attribute__((section(".rodata.t23_pf"))) = "sc\n";
+static const char t23_pf_33[] __attribute__((section(".rodata.t23_pf"))) = "dc\n";
+static const char t23_pf_34[] __attribute__((section(".rodata.t23_pf"))) = "s\n";
+static const char t23_pf_35[] __attribute__((section(".rodata.t23_pf"))) = "m\n";
+static const char t23_pf_36[] __attribute__((section(".rodata.t23_pf"))) = "d\n";
+static const char t23_pf_37[] __attribute__((section(".rodata.t23_pf"))) = "AE0 Current IntNum %d\n";
+static const char t23_pf_38[] __attribute__((section(".rodata.t23_pf"))) = "0x%x: 0x%x\n";
+static const char t23_pf_39[] __attribute__((section(".rodata.t23_pf"))) = "-----BCSH regs dump-----\n";
+static const char t23_pf_40[] __attribute__((section(".rodata.t23_pf"))) = "-----awb regs dump-----\n";
+static const char t23_pf_41[] __attribute__((section(".rodata.t23_pf"))) = "####################################################################\n";
+static const char t23_pf_42[] __attribute__((section(".rodata.t23_pf"))) = "#### The version of cust bin doesn't match with driver! ####\n";
+static const char t23_pf_43[] __attribute__((section(".rodata.t23_pf"))) = "tiziano_load_parameters";
+static const char t23_pf_44[] __attribute__((section(".rodata.t23_pf"))) = "%s[%d]: Failed to alloc %lld KB buffer!\n";
+static const char t23_pf_45[] __attribute__((section(".rodata.t23_pf"))) = "ISP: no %s for cust mode isp calibrate\n";
+static const char t23_pf_46[] __attribute__((section(".rodata.t23_pf"))) = "#### The version of bin doesn't match with driver! ####\n";
+static const char t23_pf_47[] __attribute__((section(".rodata.t23_pf"))) = "ISP: open %s file for isp calibrate read failed\n";
+static const char t23_pf_48[] __attribute__((section(".rodata.t23_pf"))) = "Failed to private_kmalloc TISPParamManage\n";
+static const char t23_pf_49[] __attribute__((section(".rodata.t23_pf"))) = "tisp_process_init";
+static const char t23_pf_50[] __attribute__((section(".rodata.t23_pf"))) = "[[ %s:%d ]] tisp_code_create_node error %d\n";
+static const char t23_pf_51[] __attribute__((section(".rodata.t23_pf"))) = "Failed to register framechan%d!\n";
+static const char t23_pf_52[] __attribute__((section(".rodata.t23_pf"))) = "Failed to init isp module(%d.%d)\n";
+static const char t23_pf_53[] __attribute__((section(".rodata.t23_pf"))) = "Failed to allocate csi device\n";
+static const char t23_pf_54[] __attribute__((section(".rodata.t23_pf"))) = "vb is null, buf get:0x%08x lastaddr = 0x%08x idx=%d isp_index = %d\n";
+static const char t23_pf_55[] __attribute__((section(".rodata.t23_pf"))) = "buf get:0x%08x isp_index = %d\n";
+static const char t23_pf_56[] __attribute__((section(".rodata.t23_pf"))) = "mscaler: index = %d, buffer idx = %d\n";
+static const char t23_pf_57[] __attribute__((section(".rodata.t23_pf"))) = "WARN: ch0 frame interrupt time ahead of pre dequeue time\n";
+static const char t23_pf_58[] __attribute__((section(".rodata.t23_pf"))) = "ERROR: Do not have prequeue event between two interrupts!!!\n";
+static const char t23_pf_59[] __attribute__((section(".rodata.t23_pf"))) = "WARN: ch0 frame interrupt time ahead of pre dequeue time, userptr = 0x%x, bufaddr = 0x%x\n";
+static const char t23_pf_60[] __attribute__((section(".rodata.t23_pf"))) = "ERROR: queue list shouldn't be empty here\n";
+static const char t23_pf_61[] __attribute__((section(".rodata.t23_pf"))) = "WARNING: predequeue event hanppened after that max/0 lines, but before dmadone interrupt, lines = %d\n";
+static const char t23_pf_62[] __attribute__((section(".rodata.t23_pf"))) = "frame_channel_buffer_done";
+static const char t23_pf_63[] __attribute__((section(".rodata.t23_pf"))) = "error: %s, %d buf == NULL\n";
+static const char t23_pf_64[] __attribute__((section(".rodata.t23_pf"))) = "The parameter is invalid!\n";
+static const char t23_pf_65[] __attribute__((section(".rodata.t23_pf"))) = "ivdc_frame_channel_reqbufs";
+static const char t23_pf_66[] __attribute__((section(".rodata.t23_pf"))) = "[%s %d] Error!!! direct_mode = %d is invalid\n";
+static const char t23_pf_67[] __attribute__((section(".rodata.t23_pf"))) = "\t Usage: echo ivdc_vb_cnt 500000 > /proc/jz/isp/isp-ivdc\n";
+static const char t23_pf_68[] __attribute__((section(".rodata.t23_pf"))) = "\t Usage: echo set_msca_ivdc > /proc/jz/isp/isp-ivdc\n";
+static const char t23_pf_69[] __attribute__((section(".rodata.t23_pf"))) = "\t Usage: echo snapyuv > /proc/jz/isp/isp-ivdc\n";
+static const char t23_pf_70[] __attribute__((section(".rodata.t23_pf"))) = "\n";
+static const char t23_pf_71[] __attribute__((section(".rodata.t23_pf"))) = "ivdc_fmt_cnt old is %d, will set %d\n";
+static const char t23_pf_72[] __attribute__((section(".rodata.t23_pf"))) = "dma alloc snap image buffer Failed\n";
+static const char t23_pf_73[] __attribute__((section(".rodata.t23_pf"))) = "wait...\n";
+static const char t23_pf_74[] __attribute__((section(".rodata.t23_pf"))) = "proc_ivdc_writel";
+static const char t23_pf_75[] __attribute__((section(".rodata.t23_pf"))) = "[%s %d] copy_from_user Failed\n";
+static const char t23_pf_76[] __attribute__((section(".rodata.t23_pf"))) = "ivdc kmalloc cmd buf Failed\n";
+static const char t23_pf_77[] __attribute__((section(".rodata.t23_pf"))) = "Failed to register isp-ivdc!\n";
+static const char t23_pf_78[] __attribute__((section(".rodata.t23_pf"))) = "Failed to allocate ivdc device\n";
+static const char t23_pf_79[] __attribute__((section(".rodata.t23_pf"))) = "Failed to allocate isp image tuning device\n";
+static const char t23_pf_80[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_awb_zone_weight_g_attr";
+static const char t23_pf_81[] __attribute__((section(".rodata.t23_pf"))) = "[ %s:%d ] copy error!!!\n";
+static const char t23_pf_82[] __attribute__((section(".rodata.t23_pf"))) = "%s:%d get control failed!!!\n";
+static const char t23_pf_83[] __attribute__((section(".rodata.t23_pf"))) = "Failed to private_vmalloc wb_zone\n";
+static const char t23_pf_84[] __attribute__((section(".rodata.t23_pf"))) = "Failed to private_kmalloc ae_hist\n";
+static const char t23_pf_85[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_ae_zone_weight_g_attr";
+static const char t23_pf_86[] __attribute__((section(".rodata.t23_pf"))) = "Failed to kmalloc ae_zone_weight\n";
+static const char t23_pf_87[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_gamma_g_attr";
+static const char t23_pf_88[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_ev_g_attr";
+static const char t23_pf_89[] __attribute__((section(".rodata.t23_pf"))) = "%s:%d:Get Control failed!!!\n";
+static const char t23_pf_90[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_max_dgain_g_ctrl";
+static const char t23_pf_91[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_max_again_g_ctrl";
+static const char t23_pf_92[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_autozoom_g_attr";
+static const char t23_pf_93[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_awb_zone_weight_s_attr";
+static const char t23_pf_94[] __attribute__((section(".rodata.t23_pf"))) = "%s:%d set control failed!!!\n";
+static const char t23_pf_95[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_af_weight_s_attr";
+static const char t23_pf_96[] __attribute__((section(".rodata.t23_pf"))) = "%s:%d::ae weight overflow!!!\n";
+static const char t23_pf_97[] __attribute__((section(".rodata.t23_pf"))) = "Failed to kmalloc ae_weight\n";
+static const char t23_pf_98[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_af_hist_s_attr";
+static const char t23_pf_99[] __attribute__((section(".rodata.t23_pf"))) = "%s:%d: node must be 5~15!!!\n";
+static const char t23_pf_100[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_ae_zone_weight_s_attr";
+static const char t23_pf_101[] __attribute__((section(".rodata.t23_pf"))) = "%s:%d::ae zone weight overflow!!!\n";
+static const char t23_pf_102[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_expr_s_ctrl";
+static const char t23_pf_103[] __attribute__((section(".rodata.t23_pf"))) = "err: %s,%d one_line_expr_in_us = %d \n";
+static const char t23_pf_104[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_gamma_s_attr";
+static const char t23_pf_105[] __attribute__((section(".rodata.t23_pf"))) = "apical_isp_autozoom_s_attr";
+static const char t23_pf_106[] __attribute__((section(".rodata.t23_pf"))) = "tx_isp_csi_probe";
+static const char t23_pf_107[] __attribute__((section(".rodata.t23_pf"))) = "%s[%d] Unable to ioremap registers\n";
+static const char t23_pf_108[] __attribute__((section(".rodata.t23_pf"))) = "%s[%d] Not enough memory for resources\n";
+static const char t23_pf_109[] __attribute__((section(".rodata.t23_pf"))) = "Failed to deinit the pipeline of %s.\n";
+static const char t23_pf_110[] __attribute__((section(".rodata.t23_pf"))) = "Failed to the set input sensor(%d) that .\n";
+static const char t23_pf_111[] __attribute__((section(".rodata.t23_pf"))) = "Please, streamoff sensor firstly!\n";
+static const char t23_pf_112[] __attribute__((section(".rodata.t23_pf"))) = "tisp_vic_cmd_process";
+static const char t23_pf_113[] __attribute__((section(".rodata.t23_pf"))) = "[%s, %d]: vic cmd error !!!\n";
+static const char t23_pf_114[] __attribute__((section(".rodata.t23_pf"))) = "get ioctl par copy_to_user error!!!\n";
+static const char t23_pf_115[] __attribute__((section(".rodata.t23_pf"))) = "\n\n";
+static const char t23_pf_116[] __attribute__((section(".rodata.t23_pf"))) = "\t\t\t \"savenum\" is the num of you save raw picture.\n ";
+static const char t23_pf_117[] __attribute__((section(".rodata.t23_pf"))) = "\t\t\t \"saveraw\"  is cmd; \n";
+static const char t23_pf_118[] __attribute__((section(".rodata.t23_pf"))) = "\t\t\t please use this cmd: \n\t\"echo saveraw savenum > /proc/jz/isp/isp-w02\"\n";
+static const char t23_pf_119[] __attribute__((section(".rodata.t23_pf"))) = "\t\t saveraw\n";
+static const char t23_pf_120[] __attribute__((section(".rodata.t23_pf"))) = "\t\t\t \"snapraw\"  is cmd; \n";
+static const char t23_pf_121[] __attribute__((section(".rodata.t23_pf"))) = "\t\t\t please use this cmd: \n\t\"echo snapraw savenum > /proc/jz/isp/isp-w02\"\n";
+static const char t23_pf_122[] __attribute__((section(".rodata.t23_pf"))) = "\t\t\t use cmd \" snapraw\" you should set ispmem first!!!!!\n";
+static const char t23_pf_123[] __attribute__((section(".rodata.t23_pf"))) = "\t\t snapraw\n";
+static const char t23_pf_124[] __attribute__((section(".rodata.t23_pf"))) = "\t cmd:\n";
+static const char t23_pf_125[] __attribute__((section(".rodata.t23_pf"))) = "help:\n";
+static const char t23_pf_126[] __attribute__((section(".rodata.t23_pf"))) = "snapraw dir set to [%s]\n";
+static const char t23_pf_127[] __attribute__((section(".rodata.t23_pf"))) = "The directory name cannot exceed %d characters !!!\n";
+static const char t23_pf_128[] __attribute__((section(".rodata.t23_pf"))) = "isp_vic_cmd_set";
+static const char t23_pf_129[] __attribute__((section(".rodata.t23_pf"))) = "func is %s,line is %d,snap paddr is 0x%x,imagesize is %d,width is %d,hegiht is %d\n";
+static const char t23_pf_130[] __attribute__((section(".rodata.t23_pf"))) = "width is %d, height is %d, imagesize is %d\n, snap num is %d, buf size is %d";
+static const char t23_pf_131[] __attribute__((section(".rodata.t23_pf"))) = "count is %d\n";
+static const char t23_pf_132[] __attribute__((section(".rodata.t23_pf"))) = "tisp_vic_mmap";
+static const char t23_pf_133[] __attribute__((section(".rodata.t23_pf"))) = "[%s, %d]: ispmem paddr is  0x%08x\n";
+static const char t23_pf_134[] __attribute__((section(".rodata.t23_pf"))) = "Failed to allocate vic device\n";
 static uintptr_t isp_day_night_switch_drop_frame_cnt;
 static uintptr_t isp_err3;
 static unsigned char g_ispcore[16];
@@ -22888,7 +23024,7 @@ block_2cc:
     if (v0 == v1) {
         goto block_700;
     }
-    a2_call = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] do not support this interface\n"), (uintptr_t)("tx_isp_vic_start"));
+    a2_call = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] do not support this interface\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(476)); /* OEM a3 = 476 (#1129) */
     return 0xffffffff;
 block_578:
     s2_fn = (uintptr_t)&isp_printf;
@@ -23029,7 +23165,7 @@ block_834:
     } else {
         wdr_mode_str = 0;
     }
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("%s:%d::%s mode\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(wdr_mode_str ? "wdr" : "linear"));
+    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("%s:%d::%s mode\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(wdr_mode_str ? 491 : 488), (uintptr_t)(wdr_mode_str ? "wdr" : "linear")); /* OEM 0xbb8/0xbcc: a3 = 488 linear, 491 wdr (#1129) */
     vic_start_ok = 1;
     return result;
 }
@@ -23138,7 +23274,7 @@ static int tx_isp_vic_probe(struct platform_device *pdev)
     s1 = a0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_kmalloc)(544, 208);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC17);
+    { __asm__ volatile("" : : "r"(&LC17)); v0 = (uintptr_t *)isp_printf(2, t23_pf_134); }
 
     v0 = -1;
     goto tx_isp_vic_probe0x168;
@@ -23364,7 +23500,7 @@ tisp_vic_mmap0x124:
 
     *(uint32_t *)((char *)s4 + 184) = v0;
     local_10 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC26, 0 + 416, 1659);
+    { __asm__ volatile("" : : "r"(&LC26)); v0 = (uintptr_t *)isp_printf(1, t23_pf_133, t23_pf_132, 1659, local_10); }
 
     v0 = *(uint32_t *)((char *)(s1) + 36);
     goto tisp_vic_mmap0x190;
@@ -24005,7 +24141,7 @@ static int32_t isp_vic_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2)
     s0 = *(uint32_t *)((char *)v0 + 212);
 
 isp_vic_cmd_set0x50:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(0, &LC29, s2);
+    { __asm__ volatile("" : : "r"(&LC29)); v0 = (uintptr_t *)isp_printf(0, t23_pf_131, s2); }
 
     a1 = (uint32_t *)&LC58;
     if (s0 == 0) { goto isp_vic_cmd_set0x80; }
@@ -24098,7 +24234,7 @@ isp_vic_cmd_set0x160:
 isp_vic_cmd_set0x180:
     s4 = (uintptr_t)s4 * (*(uint32_t *)((char *)((uintptr_t)s0) + 224));
     s8 = (uintptr_t)s5 * (uintptr_t)s4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC31);
+    { __asm__ volatile("" : : "r"(&LC31)); v0 = (uintptr_t *)isp_printf(1, t23_pf_130, *(uint32_t *)((char *)(s0) + 220), *(uint32_t *)((char *)(s0) + 224), s4, s5, s8); }
 
     a2 = *(uint32_t *)((char *)s0 + 220);
     v0 = a2 < 2689;
@@ -24111,7 +24247,7 @@ isp_vic_cmd_set0x180:
     a1 = (uint32_t *)&LC33;
     if (s7 != 0) { goto isp_vic_cmd_set0x5a0; }
 
-    v0 = (uint32_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_malloc_buffer)(0);
+    v0 = (uint32_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_malloc_buffer)(s8); /* OEM 0x1e48: a0 = s8, the snap buffer size (#1129) */
 
     int _bc_v0_41 = v0 == 0;
     *(uint32_t *)((char *)s0 + 324) = v0;
@@ -24119,7 +24255,7 @@ isp_vic_cmd_set0x180:
 
     s8 = 0;
     local_68 = (uintptr_t)&LC34;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC34, 0 + 376, 1421);
+    { __asm__ volatile("" : : "r"(&LC34)); v0 = (uintptr_t *)isp_printf(1, t23_pf_129, t23_pf_128, 1421, *(uint32_t *)((char *)(s0) + 324), s4, *(uint32_t *)((char *)(s0) + 220), *(uint32_t *)((char *)(s0) + 224)); }
 
     v1 = *(uint32_t *)((char *)s0 + 324);
     v0 = 2147483648;
@@ -24169,7 +24305,7 @@ isp_vic_cmd_set0x294:
 
 isp_vic_cmd_set0x2b0:
     ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC34, local_64 + 376, 1439);
+    { __asm__ volatile("" : : "r"(&LC34)); v0 = (uintptr_t *)isp_printf(1, t23_pf_129, t23_pf_128, 1439, *(uint32_t *)((char *)(s0) + 324), s4, *(uint32_t *)((char *)(s0) + 220), *(uint32_t *)((char *)(s0) + 224)); }
 
     v0 = (uintptr_t *)&sclk_name;
     if (s8 == 0) { goto isp_vic_cmd_set0x9f0; }
@@ -24489,7 +24625,7 @@ isp_vic_cmd_set0x7e0:
     a2 = 64;
     if (v0 != 0) { goto isp_vic_cmd_set0x814; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC42);
+    { __asm__ volatile("" : : "r"(&LC42)); v0 = (uintptr_t *)isp_printf(1, t23_pf_127, 64); }
 
     v0 = -1;
     goto isp_vic_cmd_set0xa68;
@@ -24499,7 +24635,7 @@ isp_vic_cmd_set0x814:
 
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&sclk_name, (void *)(uintptr_t)s5, s2 - 5);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(0, &LC43, &sclk_name);
+    { __asm__ volatile("" : : "r"(&LC43)); v0 = (uintptr_t *)isp_printf(0, t23_pf_126, &sclk_name); }
 
     a0 = *(uint32_t *)((char *)(s0) + 324);
     goto isp_vic_cmd_set0xa0c;
@@ -24532,31 +24668,31 @@ isp_vic_cmd_set0x894:
     v1 = (uintptr_t)&LC56;
     if (a2 != 0) { goto isp_vic_cmd_set0x970; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC45);
+    { __asm__ volatile("" : : "r"(&LC45)); v0 = (uintptr_t *)isp_printf(1, t23_pf_115); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC46);
+    { __asm__ volatile("" : : "r"(&LC46)); v0 = (uintptr_t *)isp_printf(1, t23_pf_125); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC47);
+    { __asm__ volatile("" : : "r"(&LC47)); v0 = (uintptr_t *)isp_printf(1, t23_pf_124); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC48);
+    { __asm__ volatile("" : : "r"(&LC48)); v0 = (uintptr_t *)isp_printf(1, t23_pf_123); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC49);
+    { __asm__ volatile("" : : "r"(&LC49)); v0 = (uintptr_t *)isp_printf(1, t23_pf_122); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC50);
+    { __asm__ volatile("" : : "r"(&LC50)); v0 = (uintptr_t *)isp_printf(1, t23_pf_121); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC51);
+    { __asm__ volatile("" : : "r"(&LC51)); v0 = (uintptr_t *)isp_printf(1, t23_pf_120); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC52);
+    { __asm__ volatile("" : : "r"(&LC52)); v0 = (uintptr_t *)isp_printf(1, t23_pf_116); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC53);
+    { __asm__ volatile("" : : "r"(&LC53)); v0 = (uintptr_t *)isp_printf(1, t23_pf_119); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC54);
+    { __asm__ volatile("" : : "r"(&LC54)); v0 = (uintptr_t *)isp_printf(1, t23_pf_118); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC55);
+    { __asm__ volatile("" : : "r"(&LC55)); v0 = (uintptr_t *)isp_printf(1, t23_pf_117); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC52);
+    { __asm__ volatile("" : : "r"(&LC52)); v0 = (uintptr_t *)isp_printf(1, t23_pf_116); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC45);
+    { __asm__ volatile("" : : "r"(&LC45)); v0 = (uintptr_t *)isp_printf(1, t23_pf_115); }
 
     a0 = *(uint32_t *)((char *)(s0) + 324);
     goto isp_vic_cmd_set0xa0c;
@@ -24726,7 +24862,7 @@ tisp_vic_ctrl_ioctl0xa8:
     a1 = (uint32_t *)&LC61;
 
 tisp_vic_ctrl_ioctl0xe0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC61);
+    { __asm__ volatile("" : : "r"(&LC61)); v0 = (uintptr_t *)isp_printf(2, t23_pf_114); }
 
     v0 = -14;
     goto tisp_vic_ctrl_ioctl0x31c;
@@ -24830,7 +24966,7 @@ tisp_vic_ctrl_ioctl0x2e4:
     *(uint8_t *)((char *)s3 + 30) = 0;
     goto tisp_vic_ctrl_ioctl0x314;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC65, a2 + 392, 1724);
+    { __asm__ volatile("" : : "r"(&LC65)); v0 = (uintptr_t *)isp_printf(1, t23_pf_113, t23_pf_112, 1724); }
 
     v0 = -1;
     goto tisp_vic_ctrl_ioctl0x31c;
@@ -25735,7 +25871,7 @@ subdev_sensor_ops_set_input0x50:
     s0 = 0;
     goto subdev_sensor_ops_set_input0x22c;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC1);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(1, t23_pf_111); }
 
     s0 = -1;
     goto subdev_sensor_ops_set_input0x22c;
@@ -25756,7 +25892,7 @@ subdev_sensor_ops_set_input0xb4:
     a2 = *(uint32_t *)((char *)s1 + 320);
 
 subdev_sensor_ops_set_input0xbc:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC2);
+    { __asm__ volatile("" : : "r"(&LC2)); v0 = (uintptr_t *)isp_printf(1, t23_pf_109, (const char *)(uintptr_t)*(uint32_t *)((char *)(s1) + 320)); }
 
     goto subdev_sensor_ops_set_input0x230;
 
@@ -25771,7 +25907,7 @@ subdev_sensor_ops_set_input0xf8:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_unlock)(s0);
 
     *(uint32_t *)((char *)s2 + 228) = s1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC3, *(uint32_t *)((char *)(s3) + 0));
+    { __asm__ volatile("" : : "r"(&LC3)); v0 = (uintptr_t *)isp_printf(2, t23_pf_110, *(uint32_t *)((char *)(s3) + 0)); }
 
     s0 = -22;
     goto subdev_sensor_ops_set_input0x22c;
@@ -25813,7 +25949,7 @@ subdev_sensor_ops_set_input0x1b8:
     a2 = *(uint32_t *)((char *)s1 + 320);
 
 subdev_sensor_ops_set_input0x1c0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC2);
+    { __asm__ volatile("" : : "r"(&LC2)); v0 = (uintptr_t *)isp_printf(1, t23_pf_109, (const char *)(uintptr_t)*(uint32_t *)((char *)(s1) + 320)); }
 
     s0 = s2;
     goto subdev_sensor_ops_set_input0x22c;
@@ -26323,7 +26459,7 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
         } else {
             s2_val = 0;
             if (type_field != 2) {
-                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] the type of sensor SBUS hasn't been defined.\n"), (uintptr_t)("subdev_sensor_ops_register_sensor"));
+                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] the type of sensor SBUS hasn't been defined.\n"), (uintptr_t)("subdev_sensor_ops_register_sensor"), (uintptr_t)(119)); /* OEM 0x4cec: a3 = 119 (#1129) */
                 return -22;
             }
             sensor_list = (void *)0x8fa60018;
@@ -26442,7 +26578,7 @@ int32_t subdev_sensor_ops_ioctl(void *arg1, int32_t arg2, int32_t *arg3)
             if (v0_tmp == 2)
                 return 0;
 
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] the type of sensor SBUS hasn't been defined.\n"), (uintptr_t)("subdev_sensor_ops_release_sensor"));
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] the type of sensor SBUS hasn't been defined.\n"), (uintptr_t)("subdev_sensor_ops_release_sensor"), (uintptr_t)(196)); /* OEM a3 = 196 (#1129) */
             return -22;
         }
 
@@ -26550,7 +26686,7 @@ static int tx_isp_csi_probe(struct platform_device *pdev)
     s2 = a0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_kmalloc)(332, 208);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC0);
+    { __asm__ volatile("" : : "r"(&LC0)); v0 = (uintptr_t *)isp_printf(2, t23_pf_53); }
 
     v0 = -12;
     goto tx_isp_csi_probe0x200;
@@ -26564,7 +26700,7 @@ static int tx_isp_csi_probe(struct platform_device *pdev)
     a2 = (uint32_t *)&LC2;
     if (v0 == 0) { goto tx_isp_csi_probe0xbc; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC1, *(uint8_t *)((char *)(s1) + 2), *(uint8_t *)((char *)(s1) + 3));
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_52, *(uint8_t *)((char *)(s1) + 2), *(uint8_t *)((char *)(s1) + 3)); }
 
     s1 = -12;
     goto tx_isp_csi_probe0x1ec;
@@ -26575,7 +26711,7 @@ tx_isp_csi_probe0xbc:
     s1 = v0;
     if (v0 != 0) { goto tx_isp_csi_probe0x10c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC3, 0 + 736, 438);
+    { __asm__ volatile("" : : "r"(&LC3)); v0 = (uintptr_t *)isp_printf(2, t23_pf_108, t23_pf_106, 438); }
 
     s1 = -16;
     goto tx_isp_csi_probe0x1dc;
@@ -26590,7 +26726,7 @@ tx_isp_csi_probe0x10c:
     v0 = (uintptr_t *)&sclk_name;
     if (_bc_v0_15) { goto tx_isp_csi_probe0x180; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC4, 0 + 736, 445);
+    { __asm__ volatile("" : : "r"(&LC4)); v0 = (uintptr_t *)isp_printf(2, t23_pf_107, t23_pf_106, 445); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_release_mem_region)(*(uint32_t *)((char *)(s1) + 0), ((*(uint32_t *)((char *)(s1) + 4)) + 1) - (*(uint32_t *)((char *)(s1) + 0)));
 
@@ -26682,7 +26818,7 @@ isp_csi_show0x38:
     a1 = (uint32_t *)&LC9;
 
 isp_csi_show0x3c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC9);
+    { __asm__ volatile("" : : "r"(&LC9)); v0 = (uintptr_t *)isp_printf(2, t23_pf_64); }
 
     goto isp_csi_show0xec;
 
@@ -27184,7 +27320,7 @@ static int32_t apical_isp_autozoom_s_attr_isra_28(uintptr_t a0)
     s0 = v0;
     if (v0 == 0) { goto apical_isp_autozoom_s_attr_isra_280x74; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC3, 0 + 2344, 2212);
+    { __asm__ volatile("" : : "r"(&LC3)); v0 = (uintptr_t *)isp_printf(2, t23_pf_81, t23_pf_105, 2212); }
 
     goto apical_isp_autozoom_s_attr_isra_280x108;
 
@@ -27273,7 +27409,7 @@ apical_isp_gamma_s_attr_isra_320x34:
     v0 = 0;
     if (s0 == 0) { goto apical_isp_gamma_s_attr_isra_320x9c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC4, 0 + 2164, 628);
+    { __asm__ volatile("" : : "r"(&LC4)); v0 = (uintptr_t *)isp_printf(1, t23_pf_94, t23_pf_104, 628); }
 
     v0 = s0;
 
@@ -27336,7 +27472,7 @@ apical_isp_expr_s_ctrl_isra_330x3c:
 
 apical_isp_expr_s_ctrl_isra_330x68:
     local_10 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC5, a2 + 2140, 1223);
+    { __asm__ volatile("" : : "r"(&LC5)); v0 = (uintptr_t *)isp_printf(1, t23_pf_103, t23_pf_102, 1223, 0); }
 
     v0 = -1;
     goto apical_isp_expr_s_ctrl_isra_330x130;
@@ -27463,7 +27599,7 @@ static int32_t apical_isp_ae_zone_weight_s_attr_isra_45(uintptr_t a0)
     s0 = a0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_kmalloc)(900, 208);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC10);
+    { __asm__ volatile("" : : "r"(&LC10)); v0 = (uintptr_t *)isp_printf(1, t23_pf_86); }
 
     v0 = -1;
     goto apical_isp_ae_zone_weight_s_attr_isra_450x140;
@@ -27495,7 +27631,7 @@ apical_isp_ae_zone_weight_s_attr_isra_450x84:
     a0 = (uintptr_t)v0 << 2;
     if (_bc_a0_11) { goto apical_isp_ae_zone_weight_s_attr_isra_450xcc; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC11, 0 + 1924, 1304);
+    { __asm__ volatile("" : : "r"(&LC11)); v0 = (uintptr_t *)isp_printf(1, t23_pf_101, t23_pf_100, 1304); }
 
     s0 = -1;
     goto apical_isp_ae_zone_weight_s_attr_isra_450x12c;
@@ -27518,7 +27654,7 @@ apical_isp_ae_zone_weight_s_attr_isra_450xcc:
     s0 = v0;
     if (v0 == 0) { goto apical_isp_ae_zone_weight_s_attr_isra_450x12c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC4, 0 + 1924, 1314);
+    { __asm__ volatile("" : : "r"(&LC4)); v0 = (uintptr_t *)isp_printf(1, t23_pf_94, t23_pf_100, 1314); }
 
 apical_isp_ae_zone_weight_s_attr_isra_450x12c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s1);
@@ -27636,7 +27772,7 @@ apical_isp_af_hist_s_attr_isra_480x50:
     if (_bc_v1_14) { goto apical_isp_af_hist_s_attr_isra_480xa0; }
 
 apical_isp_af_hist_s_attr_isra_480x74:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC12, 0 + 1896, 1020);
+    { __asm__ volatile("" : : "r"(&LC12)); v0 = (uintptr_t *)isp_printf(1, t23_pf_99, t23_pf_98, 1020); }
 
     v0 = -1;
     goto apical_isp_af_hist_s_attr_isra_480x258;
@@ -27737,7 +27873,7 @@ static int32_t apical_isp_af_weight_s_attr_isra_49(uintptr_t a0)
     s0 = a0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_kmalloc)(900, 208);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC13);
+    { __asm__ volatile("" : : "r"(&LC13)); v0 = (uintptr_t *)isp_printf(1, t23_pf_97); }
 
     v0 = -1;
     goto apical_isp_af_weight_s_attr_isra_490x140;
@@ -27769,7 +27905,7 @@ apical_isp_af_weight_s_attr_isra_490x84:
     a0 = (uintptr_t)v0 << 2;
     if (_bc_a0_11) { goto apical_isp_af_weight_s_attr_isra_490xcc; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC9, 0 + 1868, 726);
+    { __asm__ volatile("" : : "r"(&LC9)); v0 = (uintptr_t *)isp_printf(1, t23_pf_96, t23_pf_95, 726); }
 
     s0 = -1;
     goto apical_isp_af_weight_s_attr_isra_490x12c;
@@ -27792,7 +27928,7 @@ apical_isp_af_weight_s_attr_isra_490xcc:
     s0 = v0;
     if (v0 == 0) { goto apical_isp_af_weight_s_attr_isra_490x12c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC4, 0 + 1868, 736);
+    { __asm__ volatile("" : : "r"(&LC4)); v0 = (uintptr_t *)isp_printf(1, t23_pf_94, t23_pf_95, 736); }
 
 apical_isp_af_weight_s_attr_isra_490x12c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s1);
@@ -27821,7 +27957,7 @@ int32_t apical_isp_awb_zone_weight_s_attr_isra_68(uint32_t a0)
     v0 = (uintptr_t *)&isp_tlib_api_s_awb_zone_weight;
     if (_bc_v0_2) { goto apical_isp_awb_zone_weight_s_attr_isra_680x54; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC3, 0 + 1560, 2441);
+    { __asm__ volatile("" : : "r"(&LC3)); v0 = (uintptr_t *)isp_printf(2, t23_pf_81, t23_pf_93, 2441); }
 
     v0 = (uintptr_t *)&isp_tlib_api_s_awb_zone_weight;
 
@@ -27831,7 +27967,7 @@ apical_isp_awb_zone_weight_s_attr_isra_680x54:
     s0 = v0;
     if (v0 == 0) { goto apical_isp_awb_zone_weight_s_attr_isra_680x90; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC4, 0 + 1560, 2445);
+    { __asm__ volatile("" : : "r"(&LC4)); v0 = (uintptr_t *)isp_printf(1, t23_pf_94, t23_pf_93, 2445); }
 
 apical_isp_awb_zone_weight_s_attr_isra_680x90:
 
@@ -29677,7 +29813,7 @@ static int32_t apical_isp_autozoom_g_attr_isra_71(uintptr_t a0)
     s3 = local_74;
     if (v0 == 0) { goto apical_isp_autozoom_g_attr_isra_710x94; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC3, 0 + 1532, 2246);
+    { __asm__ volatile("" : : "r"(&LC3)); v0 = (uintptr_t *)isp_printf(2, t23_pf_81, t23_pf_92, 2246); }
 
     a0 = *(uint32_t *)((char *)(s0) + 0);
     goto apical_isp_autozoom_g_attr_isra_710x174;
@@ -29731,7 +29867,7 @@ apical_isp_autozoom_g_attr_isra_710x174:
     s0 = v0;
     if (v0 == 0) { goto apical_isp_autozoom_g_attr_isra_710x1b4; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC3, 0 + 1532, 2266);
+    { __asm__ volatile("" : : "r"(&LC3)); v0 = (uintptr_t *)isp_printf(2, t23_pf_81, t23_pf_92, 2266); }
 
 apical_isp_autozoom_g_attr_isra_710x1b4:
 
@@ -29781,7 +29917,7 @@ static int32_t apical_isp_max_again_g_ctrl_isra_76(uintptr_t a0)
     s0 = v0;
     if (v0 == 0) { goto apical_isp_max_again_g_ctrl_isra_760x5c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC32, 0 + 1320, 1547);
+    { __asm__ volatile("" : : "r"(&LC32)); v0 = (uintptr_t *)isp_printf(1, t23_pf_89, t23_pf_91, 1547); }
 
     goto apical_isp_max_again_g_ctrl_isra_760x68;
 
@@ -29813,7 +29949,7 @@ static int32_t apical_isp_max_dgain_g_ctrl_isra_77(uintptr_t a0)
     s0 = v0;
     if (v0 == 0) { goto apical_isp_max_dgain_g_ctrl_isra_770x5c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC32, 0 + 1292, 1573);
+    { __asm__ volatile("" : : "r"(&LC32)); v0 = (uintptr_t *)isp_printf(1, t23_pf_89, t23_pf_90, 1573); }
 
     goto apical_isp_max_dgain_g_ctrl_isra_770x68;
 
@@ -29846,7 +29982,7 @@ static int32_t apical_isp_ev_g_attr_isra_78(uintptr_t a0)
     s0 = v0;
     if (v0 == 0) { goto apical_isp_ev_g_attr_isra_780x5c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC32, 0 + 1160, 1702);
+    { __asm__ volatile("" : : "r"(&LC32)); v0 = (uintptr_t *)isp_printf(1, t23_pf_89, t23_pf_88, 1702); }
 
     goto apical_isp_ev_g_attr_isra_780xa8;
 
@@ -29882,7 +30018,7 @@ static int32_t apical_isp_gamma_g_attr_isra_79(uintptr_t a0)
     s0 = v0;
     if (v0 == 0) { goto apical_isp_gamma_g_attr_isra_790x5c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC33, 0 + 1392, 599);
+    { __asm__ volatile("" : : "r"(&LC33)); v0 = (uintptr_t *)isp_printf(1, t23_pf_82, t23_pf_87, 599); }
 
     goto apical_isp_gamma_g_attr_isra_790xa0;
 
@@ -30019,7 +30155,7 @@ static int32_t apical_isp_ae_zone_weight_g_attr_isra_92(uintptr_t arg1)
     v0 = (uintptr_t *)private_kmalloc(900, 208);
 
     if (v0 == 0) {
-        isp_printf(1, (const char *)&LC10);
+        { __asm__ volatile("" : : "r"(&LC10)); isp_printf(1, t23_pf_86); }
         v0 = -1;
         goto epilogue;
     }
@@ -30052,7 +30188,7 @@ static int32_t apical_isp_ae_zone_weight_g_attr_isra_92(uintptr_t arg1)
         a2 = 225;
         private_copy_to_user(a0, (void *)a1, a2);
     } else {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)((const char *)&LC33), (uintptr_t)(1096), (uintptr_t)(1338));
+        { __asm__ volatile("" : : "r"(&LC33)); isp_printf(1, t23_pf_82, t23_pf_85, 1338); }
         goto kfree_path;
     }
 
@@ -30081,7 +30217,7 @@ static int32_t apical_isp_ae_hist_origin_g_attr_isra_95(uintptr_t a0)
     s0 = v0;
     if (v0 != 0) { goto apical_isp_ae_hist_origin_g_attr_isra_950x50; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC20);
+    { __asm__ volatile("" : : "r"(&LC20)); v0 = (uintptr_t *)isp_printf(1, t23_pf_84); }
 
     v0 = -1;
     goto apical_isp_ae_hist_origin_g_attr_isra_950xa8;
@@ -30118,7 +30254,7 @@ static int32_t apical_isp_awb_zone_statis_g_attr_isra_97(uintptr_t a0)
     s0 = v0;
     if (v0 != 0) { goto apical_isp_awb_zone_statis_g_attr_isra_970x4c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC34);
+    { __asm__ volatile("" : : "r"(&LC34)); v0 = (uintptr_t *)isp_printf(1, t23_pf_83); }
 
     v0 = -1;
     goto apical_isp_awb_zone_statis_g_attr_isra_970xa4;
@@ -30188,14 +30324,14 @@ static int32_t apical_isp_awb_zone_weight_g_attr_isra_115(uintptr_t a0)
     s0 = a0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_tlib_api_g_awb_zone_weight)(0, &local_10);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC33, 0 + 868, 2457);
+    { __asm__ volatile("" : : "r"(&LC33)); v0 = (uintptr_t *)isp_printf(1, t23_pf_82, t23_pf_80, 2457); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s0) + 0), &local_10, 900);
 
     s0 = v0;
     if (v0 == 0) { goto apical_isp_awb_zone_weight_g_attr_isra_1150x94; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC3, 0 + 868, 2460);
+    { __asm__ volatile("" : : "r"(&LC3)); v0 = (uintptr_t *)isp_printf(2, t23_pf_81, t23_pf_80, 2460); }
 
 apical_isp_awb_zone_weight_g_attr_isra_1150x94:
 
@@ -32274,7 +32410,7 @@ static int32_t* isp_core_tuning_init(uint32_t a0)
     s0 = v0;
     if (v0 != 0) { goto isp_core_tuning_init0x50; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC40);
+    { __asm__ volatile("" : : "r"(&LC40)); v0 = (uintptr_t *)isp_printf(2, t23_pf_79); }
 
     v0 = 0;
     goto isp_core_tuning_init0xc4;
@@ -34352,7 +34488,7 @@ static int tx_isp_ivdc_probe(struct platform_device *pdev)
     s1 = a0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_kmalloc)(440, 208);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC0);
+    { __asm__ volatile("" : : "r"(&LC0)); v0 = (uintptr_t *)isp_printf(2, t23_pf_78); }
 
     v0 = -12;
     goto tx_isp_ivdc_probe0x200;
@@ -34365,7 +34501,7 @@ static int tx_isp_ivdc_probe(struct platform_device *pdev)
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_subdev_init)(s1, s0 + 36, &sclk_name);
 
     s3 = s0 + 380;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC1, *(uint8_t *)((char *)(s0 + 380) + 2), *(uint8_t *)((char *)(s0 + 380) + 3));
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_52, *(uint8_t *)((char *)(s0 + 380) + 2), *(uint8_t *)((char *)(s0 + 380) + 3)); }
 
     s1 = -12;
     goto tx_isp_ivdc_probe0x1ec;
@@ -34398,7 +34534,7 @@ static int tx_isp_ivdc_probe(struct platform_device *pdev)
     *(uint32_t *)((char *)s0 + 248) = s0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_misc_register)(s0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC4);
+    { __asm__ volatile("" : : "r"(&LC4)); v0 = (uintptr_t *)isp_printf(2, t23_pf_77); }
 
     v0 = -2;
     goto tx_isp_ivdc_probe0x200;
@@ -34610,7 +34746,7 @@ static int32_t proc_ivdc_writel(uintptr_t a0, uint32_t a1, uint32_t a2)
     s1 = v0;
     if (v0 != 0) { goto proc_ivdc_writel0xb0; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC34);
+    { __asm__ volatile("" : : "r"(&LC34)); v0 = (uintptr_t *)isp_printf(2, t23_pf_76); }
 
     s0 = -12;
     goto proc_ivdc_writel0x550;
@@ -34622,7 +34758,7 @@ proc_ivdc_writel0xa8:
 proc_ivdc_writel0xb0:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)private_copy_from_user)(s1, s2, s0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC35);
+    { __asm__ volatile("" : : "r"(&LC35)); v0 = (uintptr_t *)isp_printf(2, t23_pf_75, t23_pf_74, 0); } /* #1129: OEM passes no %s/%d argument here (stale a2); filled */
 
     v0 = local_4c;
     goto proc_ivdc_writel0x438;
@@ -34652,7 +34788,7 @@ proc_ivdc_writel0x120:
     v0 = (uintptr_t *)&LC38;
     if (a2 != 0) { goto proc_ivdc_writel0x1d4; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(0, &LC37);
+    { __asm__ volatile("" : : "r"(&LC37)); v0 = (uintptr_t *)isp_printf(0, t23_pf_73); }
 
     a0 = 2952790016;
 
@@ -34683,7 +34819,7 @@ proc_ivdc_writel0x194:
     s5 = v0;
     if (v0 != 0) { goto proc_ivdc_writel0x320; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC47);
+    { __asm__ volatile("" : : "r"(&LC47)); v0 = (uintptr_t *)isp_printf(2, t23_pf_72); }
 
     v0 = local_4c;
     goto proc_ivdc_writel0x438;
@@ -34749,7 +34885,7 @@ proc_ivdc_writel0x24c:
     v0 = (uintptr_t *)simple_strtoull((const char *)(uint32_t *)(s1 + 12), (void *)(uintptr_t)a1, 0);
 
     s3 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC40, *(uint32_t *)((char *)((char *)&ivdc_fmt_cnt)), s3);
+    { __asm__ volatile("" : : "r"(&LC40)); v0 = (uintptr_t *)isp_printf(1, t23_pf_71, *(uint32_t *)((char *)((char *)&ivdc_fmt_cnt)), s3); }
 
     v0 = (uintptr_t *)&ivdc_vb_type;
     v1 = 1;
@@ -34767,13 +34903,13 @@ proc_ivdc_writel0x24c:
     goto proc_ivdc_writel0x310;
 
 proc_ivdc_writel0x2c8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC42);
+    { __asm__ volatile("" : : "r"(&LC42)); v0 = (uintptr_t *)isp_printf(1, t23_pf_70); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC43);
+    { __asm__ volatile("" : : "r"(&LC43)); v0 = (uintptr_t *)isp_printf(1, t23_pf_69); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC44);
+    { __asm__ volatile("" : : "r"(&LC44)); v0 = (uintptr_t *)isp_printf(1, t23_pf_68); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC45);
+    { __asm__ volatile("" : : "r"(&LC45)); v0 = (uintptr_t *)isp_printf(1, t23_pf_67); }
 
     a1 = (uint32_t *)&LC46;
 
@@ -35674,7 +35810,7 @@ ivdc_pad_event_handle0x268:
 
 ivdc_pad_event_handle0x2a8:
     ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC105, a2 + 2608, 676);
+    { __asm__ volatile("" : : "r"(&LC105)); v0 = (uintptr_t *)isp_printf(2, t23_pf_66, t23_pf_65, 676, direct_mode); }
 
     v0 = -22;
     goto ivdc_pad_event_handle0x670;
@@ -36448,7 +36584,7 @@ isp_framesource_show0x3d4:
     goto isp_framesource_show0x70;
 
 isp_framesource_show0x3e8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC34);
+    { __asm__ volatile("" : : "r"(&LC34)); v0 = (uintptr_t *)isp_printf(2, t23_pf_64); }
 
 isp_framesource_show0x400:
 
@@ -36686,7 +36822,7 @@ frame_chan_event0x30:
     local_30 = 0;
     if (a2 != 0) { goto frame_chan_event0xb0; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC35, 0 + 2640, 85);
+    { __asm__ volatile("" : : "r"(&LC35)); v0 = (uintptr_t *)isp_printf(1, t23_pf_63, t23_pf_62, 85); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)dump_msca_regs)(a0);
 
@@ -36759,7 +36895,7 @@ frame_chan_event0x15c:
     a1 = (uint32_t *)&LC36;
     if (v1 == v0) { goto frame_chan_event0x184; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC36, s2);
+    { __asm__ volatile("" : : "r"(&LC36)); v0 = (uintptr_t *)isp_printf(1, t23_pf_61, s2); }
 
 frame_chan_event0x184:
     s6 = *(uint32_t *)((char *)s0 + 528);
@@ -36770,7 +36906,7 @@ frame_chan_event0x184:
     *(uint8_t *)((char *)s5 + 1010) = 0;
     if (s3 != s6) { goto frame_chan_event0x1bc; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC37);
+    { __asm__ volatile("" : : "r"(&LC37)); v0 = (uintptr_t *)isp_printf(2, t23_pf_60); }
 
     v0 = (uintptr_t *)&private_spin_unlock_irqrestore;
     goto frame_chan_event0x6cc;
@@ -36803,7 +36939,7 @@ frame_chan_event0x214:
     a1 = (uint32_t *)&LC38;
     if (a2 == a3) { goto frame_chan_event0x238; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC38);
+    { __asm__ volatile("" : : "r"(&LC38)); v0 = (uintptr_t *)isp_printf(1, t23_pf_59, a2, a3); }
 
 frame_chan_event0x238:
     v0 = (uintptr_t *)&ivdc_threshold_line;
@@ -36814,7 +36950,7 @@ frame_chan_event0x238:
     s1 = v0;
     if (a0 != v1) { goto frame_chan_event0x264; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC39);
+    { __asm__ volatile("" : : "r"(&LC39)); v0 = (uintptr_t *)isp_printf(2, t23_pf_58); }
 
 frame_chan_event0x264:
     v0 = (uintptr_t *)&ivdc_threshold_line;
@@ -36829,7 +36965,7 @@ frame_chan_event0x264:
     goto frame_chan_event0x6c8;
 
 frame_chan_event0x280:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC40);
+    { __asm__ volatile("" : : "r"(&LC40)); v0 = (uintptr_t *)isp_printf(1, t23_pf_57); }
 
     v1 = (uintptr_t)&ivdc_threshold_line;
 
@@ -36880,7 +37016,7 @@ frame_chan_event0x308:
     a2 = *(uint32_t *)((char *)s0 + 704);
 
 frame_chan_event0x314:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC41);
+    { __asm__ volatile("" : : "r"(&LC41)); v0 = (uintptr_t *)isp_printf(1, t23_pf_56, a2, s2); }
 
     s5 = *(uint32_t *)((char *)s0 + 528);
     v1 = (uintptr_t)&LC42;
@@ -36902,7 +37038,7 @@ frame_chan_event0x340:
     goto frame_chan_event0x340;
 
 frame_chan_event0x36c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC43, *(uint32_t *)((char *)(s1) + 8), *(uint32_t *)((char *)(s1) + 24));
+    { __asm__ volatile("" : : "r"(&LC43)); v0 = (uintptr_t *)isp_printf(1, t23_pf_55, *(uint32_t *)((char *)(s1) + 8), *(uint32_t *)((char *)(s1) + 24)); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)dump_msca_regs)(a0);
 
@@ -37088,7 +37224,7 @@ frame_chan_event0x644:
 
 frame_chan_event0x65c:
     ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC45, *(uint32_t *)((char *)((uintptr_t)s1) + 8), *(uint32_t *)((char *)(((*(uint32_t *)((char *)((uintptr_t)s0) + 704)) << 2) + &ivdc_threshold_line) + 0));
+    { __asm__ volatile("" : : "r"(&LC45)); v0 = (uintptr_t *)isp_printf(1, t23_pf_54, *(uint32_t *)((char *)((uintptr_t)s1) + 8), *(uint32_t *)((char *)(((*(uint32_t *)((char *)((uintptr_t)s0) + 704)) << 2) + &ivdc_threshold_line) + 0), s2, *(uint32_t *)((char *)(s1) + 24)); }
 
     v1 = (uintptr_t)&isp_err3;
     v0 = *(uint32_t *)((char *)((char *)&isp_err3));
@@ -37354,7 +37490,7 @@ static int tx_isp_fs_probe(struct platform_device *pdev)
     s3 = (uintptr_t *)&memset;
     if (v0 != 0) { goto tx_isp_fs_probe0x6c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC76);
+    { __asm__ volatile("" : : "r"(&LC76)); v0 = (uintptr_t *)isp_printf(2, t23_pf_53); }
 
     v0 = -12;
     goto tx_isp_fs_probe0x374;
@@ -37366,7 +37502,7 @@ tx_isp_fs_probe0x6c:
     s2 = *(uint32_t *)((char *)(s5) + 88);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tx_isp_subdev_init)(s5, s1, &sclk_name);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC77, *(uint8_t *)((char *)(s2) + 2), *(uint8_t *)((char *)(s2) + 3));
+    { __asm__ volatile("" : : "r"(&LC77)); v0 = (uintptr_t *)isp_printf(2, t23_pf_52, *(uint8_t *)((char *)(s2) + 2), *(uint8_t *)((char *)(s2) + 3)); }
 
     s0 = -12;
     goto tx_isp_fs_probe0x1cc;
@@ -37474,7 +37610,7 @@ tx_isp_fs_probe0x200:
     *(uint32_t *)((char *)s0 + 4) = local_14;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_misc_register)(s0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC79, *(uint32_t *)((char *)(s0) + 704));
+    { __asm__ volatile("" : : "r"(&LC79)); v0 = (uintptr_t *)isp_printf(2, t23_pf_51, *(uint32_t *)((char *)(s0) + 704)); }
 
     s0 = -2;
     goto tx_isp_fs_probe0x1a4;
@@ -40018,7 +40154,7 @@ static int32_t tisp_process_init(void)
         return 0;
 
     /* OEM error path: format string, .rodata function-name offset, line. */
-    return isp_printf(2, LC0, 3672, 655);
+    { __asm__ volatile("" : : "r"(&LC0)); return isp_printf(2, t23_pf_50, t23_pf_49, 655, result); }
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016568 origin=fragment_seed original=tisp_process_deinit */
@@ -40390,7 +40526,7 @@ static int32_t tiziano_load_parameters(uint32_t a0)
     s7 = (uintptr_t)&memset;
     if (v0 != 0) { goto tiziano_load_parameters0x68; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC2);
+    { __asm__ volatile("" : : "r"(&LC2)); v0 = (uintptr_t *)isp_printf(2, t23_pf_48); }
 
     v0 = -1;
     goto tiziano_load_parameters0x70c;
@@ -40419,7 +40555,7 @@ tiziano_load_parameters0x68:
 
     if (v0 != 0) { goto tiziano_load_parameters0x150; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC7, &local_18);
+    { __asm__ volatile("" : : "r"(&LC7)); v0 = (uintptr_t *)isp_printf(2, t23_pf_47, &local_18); }
 
     v0 = -1;
     goto tiziano_load_parameters0x70c;
@@ -40533,9 +40669,9 @@ tiziano_load_parameters0x2a4:
     v0 = s7 + 8;
     if (a2 == 0) { goto tiziano_load_parameters0x2ec; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC10);
+    { __asm__ volatile("" : : "r"(&LC10)); v0 = (uintptr_t *)isp_printf(2, t23_pf_41); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC11);
+    { __asm__ volatile("" : : "r"(&LC11)); v0 = (uintptr_t *)isp_printf(2, t23_pf_46); }
 
     a1 = (uint32_t *)&LC12;
     a3 = s0;
@@ -40564,7 +40700,7 @@ tiziano_load_parameters0x310:
     a1 = at;
 
 tiziano_load_parameters0x314:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC10);
+    { __asm__ volatile("" : : "r"(&LC10)); v0 = (uintptr_t *)isp_printf(2, t23_pf_41); }
 
     a1 = (uint32_t *)&LC13;
 
@@ -40600,7 +40736,7 @@ tiziano_load_parameters0x388:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)private_filp_open)(&local_18, 0, 0);
 
     s1 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(0, &LC16, &local_18);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(0, t23_pf_45, &local_18); }
 
     goto tiziano_load_parameters0x6cc;
 
@@ -40633,7 +40769,7 @@ tiziano_load_parameters0x388:
     a3 = 1074;
 
 tiziano_load_parameters0x4ac:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC8, 0 + 3628);
+    { __asm__ volatile("" : : "r"(&LC8)); v0 = (uintptr_t *)isp_printf(2, t23_pf_44, t23_pf_43, 1074, (long long)(((uint64_t)(uint32_t)v1 << 32) | (uint32_t)a2)); }
 
     v0 = local_5c;
     goto tiziano_load_parameters0x6e4;
@@ -40693,9 +40829,9 @@ tiziano_load_parameters0x570:
     v0 = s7 + 8;
     if (a2 == 0) { goto tiziano_load_parameters0x5d0; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC10);
+    { __asm__ volatile("" : : "r"(&LC10)); v0 = (uintptr_t *)isp_printf(2, t23_pf_41); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC18);
+    { __asm__ volatile("" : : "r"(&LC18)); v0 = (uintptr_t *)isp_printf(2, t23_pf_42); }
 
     a1 = (uint32_t *)&LC19;
     a3 = s0;
@@ -40704,7 +40840,7 @@ tiziano_load_parameters0x570:
 tiziano_load_parameters0x5b4:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC10);
+    { __asm__ volatile("" : : "r"(&LC10)); v0 = (uintptr_t *)isp_printf(2, t23_pf_41); }
 
     goto tiziano_load_parameters0x6f8;
 
@@ -40728,14 +40864,14 @@ tiziano_load_parameters0x5f4:
     a0 = at;
 
 tiziano_load_parameters0x5f8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC10);
+    { __asm__ volatile("" : : "r"(&LC10)); v0 = (uintptr_t *)isp_printf(2, t23_pf_41); }
 
     a1 = (uint32_t *)&LC20;
 
 tiziano_load_parameters0x624:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC10);
+    { __asm__ volatile("" : : "r"(&LC10)); v0 = (uintptr_t *)isp_printf(2, t23_pf_41); }
 
     v0 = local_5c;
     goto tiziano_load_parameters0x6e4;
@@ -46630,95 +46766,95 @@ static int32_t tiziano_awb_dump(void)
     s1 = (int32_t *)&system_reg_read;
     *(uint32_t *)((char *)v0 + 31472) = 1;
     s1 = (int32_t *)&system_reg_read;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC0);
+    { __asm__ volatile("" : : "r"(&LC0)); v0 = (uintptr_t *)isp_printf(2, t23_pf_40); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45056);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45056, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45056, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45060);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45060, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45060, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45064);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45064, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45064, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45068);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45068, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45068, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45072);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45072, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45072, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45076);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45076, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45076, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45080);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45080, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45080, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45084);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45084, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45084, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45088);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45088, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45088, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45092);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45092, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45092, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45096);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45096, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45096, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45100);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45100, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45100, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45104);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45104, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45104, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45108);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45108, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45108, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45112);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45112, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45112, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45116);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45116, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45116, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45120);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45120, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45120, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45124);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45124, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45124, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45128);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45128, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45128, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45132);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45132, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45132, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45136);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45136, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45136, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45140);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC1, 45140, v0);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(2, t23_pf_23, 45140, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(45144);
 
@@ -48820,7 +48956,7 @@ static int32_t tiziano_s_wb_algo(int32_t unused_ctx, int32_t mode)
 	}
 
 	isp_printf(2, "%s:%d::Can not support this awb algo mode!!!\n",
-		   "tiziano_s_wb_algo");
+		   "tiziano_s_wb_algo", 1440); /* OEM 0x30718: line 0x5a0 (#1129) */
 	return -1;
 }
 
@@ -53407,94 +53543,94 @@ static int32_t tiziano_bcsh_dump(void)
 {
     uint32_t *v0;
 
-    isp_printf(2, &LC1);
+    { __asm__ volatile("" : : "r"(&LC1)); isp_printf(2, t23_pf_39); }
 
     v0 = system_reg_read(0x8000);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8000), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8000, v0); }
 
     v0 = system_reg_read(0x8004);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8004), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8004, v0); }
 
     v0 = system_reg_read(0x8008);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8008), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8008, v0); }
 
     v0 = system_reg_read(0x800c);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x800c), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x800c, v0); }
 
     v0 = system_reg_read(0x8010);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8010), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8010, v0); }
 
     v0 = system_reg_read(0x8014);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8014), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8014, v0); }
 
     v0 = system_reg_read(0x8018);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8018), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8018, v0); }
 
     v0 = system_reg_read(0x801c);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x801c), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x801c, v0); }
 
     v0 = system_reg_read(0x8020);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8020), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8020, v0); }
 
     v0 = system_reg_read(0x8024);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8024), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8024, v0); }
 
     v0 = system_reg_read(0x8028);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8028), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8028, v0); }
 
     v0 = system_reg_read(0x802c);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x802c), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x802c, v0); }
 
     v0 = system_reg_read(0x8030);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8030), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8030, v0); }
 
     v0 = system_reg_read(0x8034);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8034), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8034, v0); }
 
     v0 = system_reg_read(0x8038);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8038), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8038, v0); }
 
     v0 = system_reg_read(0x803c);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x803c), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x803c, v0); }
 
     v0 = system_reg_read(0x8040);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8040), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8040, v0); }
 
     v0 = system_reg_read(0x8044);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8044), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8044, v0); }
 
     v0 = system_reg_read(0x8048);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8048), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8048, v0); }
 
     v0 = system_reg_read(0x804c);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x804c), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x804c, v0); }
 
     v0 = system_reg_read(0x8050);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8050), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8050, v0); }
 
     v0 = system_reg_read(0x8054);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8054), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8054, v0); }
 
     v0 = system_reg_read(0x8058);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8058), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8058, v0); }
 
     v0 = system_reg_read(0x805c);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x805c), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x805c, v0); }
 
     v0 = system_reg_read(0x8060);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8060), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8060, v0); }
 
     v0 = system_reg_read(0x8064);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8064), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8064, v0); }
 
     v0 = system_reg_read(0x8068);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8068), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x8068, v0); }
 
     v0 = system_reg_read(0x806c);
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x806c), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); isp_printf(2, t23_pf_38, 0x806c, v0); }
 
     v0 = system_reg_read(0x8070);
-    return ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC8), (uintptr_t)(0x8070), (uintptr_t)(v0));
+    { __asm__ volatile("" : : "r"(&LC8)); return isp_printf(2, t23_pf_38, 0x8070, v0); }
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026c74 origin=fragment_seed original=tiziano_bcsh_params_refresh */
@@ -65999,7 +66135,7 @@ static int32_t printf_func0(uint32_t a0, uint32_t a1)
     if (v0 == 0) { goto printf_func00x1fc; }
 
     s1 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC0);
+    { __asm__ volatile("" : : "r"(&LC0)); v0 = (uintptr_t *)isp_printf(1, t23_pf_37); }
 
     s3 = 0;
     v1 = (uintptr_t)&IspAeStatic;
@@ -66032,54 +66168,54 @@ printf_func00x8c:
     /* asm: 444bc:	00400008 	jr	v0 */
     /* asm: 444c0:	00000000 	nop */
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC1);
+    { __asm__ volatile("" : : "r"(&LC1)); v0 = (uintptr_t *)isp_printf(1, t23_pf_36); }
 
     s5 = local_10;
     goto printf_func00x190;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC2);
+    { __asm__ volatile("" : : "r"(&LC2)); v0 = (uintptr_t *)isp_printf(1, t23_pf_35); }
 
     v1 = (uintptr_t)&IspAeStatic;
 
     s5 = (uintptr_t *)((char *)&IspAeStatic + 0x384);
     goto printf_func00x190;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC3);
+    { __asm__ volatile("" : : "r"(&LC3)); v0 = (uintptr_t *)isp_printf(1, t23_pf_34); }
 
     v1 = (uintptr_t)&IspAeStatic;
 
     s5 = (uintptr_t *)((char *)&IspAeStatic + 0x708);
     goto printf_func00x190;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC4);
+    { __asm__ volatile("" : : "r"(&LC4)); v0 = (uintptr_t *)isp_printf(1, t23_pf_33); }
 
     v1 = (uintptr_t)&IspAeStatic;
 
     s5 = (uintptr_t *)((char *)&IspAeStatic + 0xe10);
     goto printf_func00x190;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC5);
+    { __asm__ volatile("" : : "r"(&LC5)); v0 = (uintptr_t *)isp_printf(1, t23_pf_32); }
 
     v1 = (uintptr_t)&IspAeStatic;
 
     s5 = (uintptr_t *)((char *)&IspAeStatic + 0x1194);
     goto printf_func00x190;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC6);
+    { __asm__ volatile("" : : "r"(&LC6)); v0 = (uintptr_t *)isp_printf(1, t23_pf_31); }
 
     v1 = (uintptr_t)&IspAeStatic;
 
     s5 = (uintptr_t *)((char *)&IspAeStatic + 0xa8c);
     goto printf_func00x190;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC7);
+    { __asm__ volatile("" : : "r"(&LC7)); v0 = (uintptr_t *)isp_printf(1, t23_pf_30); }
 
     v1 = (uintptr_t)&IspAeStatic;
 
     s5 = (uintptr_t *)((char *)&IspAeStatic + 0x1518);
     goto printf_func00x190;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC8);
+    { __asm__ volatile("" : : "r"(&LC8)); v0 = (uintptr_t *)isp_printf(1, t23_pf_29); }
 
     v1 = (uintptr_t)&IspAeStatic;
     s5 = v1 + 6424;
@@ -69038,7 +69174,7 @@ static int32_t tisp_ae_s_min(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 
     s1 = a1;
     s2 = a2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(0, &LC12, a1, a2);
+    { __asm__ volatile("" : : "r"(&LC12)); v0 = (uintptr_t *)isp_printf(0, t23_pf_28, a1, a2, a3, 0); } /* #1129: OEM 0x47008 prints a 5th stack argument the open caller does not pass */
 
     v1 = (uintptr_t)&IspAeExp;
     if (s1 == 0) { goto tisp_ae_s_min0x70; }
@@ -69049,7 +69185,7 @@ static int32_t tisp_ae_s_min(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     v0 = (uintptr_t *)&ae_extra_at_list_wdr;
 
 tisp_ae_s_min0x70:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC13, s1, *(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&IspAeExp))) + 0));
+    { __asm__ volatile("" : : "r"(&LC13)); v0 = (uintptr_t *)isp_printf(1, t23_pf_27, s1, *(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&IspAeExp))) + 0)); }
 
     v0 = (uintptr_t *)&IspAeExp;
     goto tisp_ae_s_min0xa8;
@@ -69073,7 +69209,7 @@ tisp_ae_s_min0xa8:
     v0 = (uintptr_t *)&ae_extra_at_list_wdr;
 
 tisp_ae_s_min0xc8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC14, s2, *(uint32_t *)((char *)(*(uint32_t *)((char *)(v0) + 4)) + 0));
+    { __asm__ volatile("" : : "r"(&LC14)); v0 = (uintptr_t *)isp_printf(1, t23_pf_26, s2, *(uint32_t *)((char *)(*(uint32_t *)((char *)(v0) + 4)) + 0)); }
 
     goto tisp_ae_s_min0x100;
 
@@ -70470,181 +70606,181 @@ static int32_t tiziano_ae_dump(void)
     s1 = (int32_t *)&system_reg_read;
     s1 = (int32_t *)&system_reg_read;
     *(uint32_t *)((char *)v0 + -3520) = 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC15);
+    { __asm__ volatile("" : : "r"(&LC15)); v0 = (uintptr_t *)isp_printf(1, t23_pf_25); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40964);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 40964, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40964, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40968);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 40968, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40968, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40972);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 40972, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40972, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40976);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 40976, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40976, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40980);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 40980, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40980, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40984);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 40984, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40984, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40988);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 40988, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40988, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40992);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 40992, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40992, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(40996);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 40996, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 40996, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41000);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41000, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41000, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41004);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41004, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41004, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41008);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41008, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41008, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41012);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41012, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41012, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41016);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41016, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41016, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41020);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41020, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41020, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41024);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41024, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41024, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41028);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41028, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41028, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41032);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41032, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41032, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41036);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41036, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41036, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41040);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41040, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41040, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41076);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41076, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41076, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(41080);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 41080, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 41080, v0); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC17);
+    { __asm__ volatile("" : : "r"(&LC17)); v0 = (uintptr_t *)isp_printf(1, t23_pf_24); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43012);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43012, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43012, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43016);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43016, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43016, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43020);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43020, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43020, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43024);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43024, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43024, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43028);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43028, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43028, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43032);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43032, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43032, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43036);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43036, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43036, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43040);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43040, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43040, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43044);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43044, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43044, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43048);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43048, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43048, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43052);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43052, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43052, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43056);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43056, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43056, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43060);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43060, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43060, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43064);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43064, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43064, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43068);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43068, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43068, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43072);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43072, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43072, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43076);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43076, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43076, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43080);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43080, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43080, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43084);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43084, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43084, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43088);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43088, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43088, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43124);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC16, 43124, v0);
+    { __asm__ volatile("" : : "r"(&LC16)); v0 = (uintptr_t *)isp_printf(1, t23_pf_23, 43124, v0); }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(43128);
 
@@ -71831,7 +71967,7 @@ tisp_ae0_process_impl0x11c:
     s6 = v0;
     if (v0 == 0) { goto tisp_ae0_process_impl0x154; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC21);
+    { __asm__ volatile("" : : "r"(&LC21)); v0 = (uintptr_t *)isp_printf(1, t23_pf_22); }
 
     s6 = -1;
     goto tisp_ae0_process_impl0x660;
@@ -81900,7 +82036,7 @@ static int32_t tisp_g_af_weight(uint32_t a0, uint32_t a1)
     v0 = 0;
     if (a0 == v1) { goto tisp_g_af_weight0x54; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC14, 0 + 6108, 830);
+    { __asm__ volatile("" : : "r"(&LC14)); v0 = (uintptr_t *)isp_printf(2, t23_pf_21, t23_pf_20, 830); }
 
     v0 = -1;
 
@@ -82780,7 +82916,7 @@ static int32_t isp_tlib_api_g_awb_zone_weight(uint32_t a0, uint32_t a1)
     v0 = 0;
     if (a0 == v1) { goto isp_tlib_api_g_awb_zone_weight0x60; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC13, 0 + 6076, 1855);
+    { __asm__ volatile("" : : "r"(&LC13)); v0 = (uintptr_t *)isp_printf(2, t23_pf_19, t23_pf_18, 1855); }
 
     v0 = -1;
 
@@ -82958,7 +83094,7 @@ tisp_set_ae_freeze0x64:
     goto tisp_set_ae_freeze0x98;
 
 tisp_set_ae_freeze0x78:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC17, s0);
+    { __asm__ volatile("" : : "r"(&LC17)); v0 = (uintptr_t *)isp_printf(2, t23_pf_17, s0); }
 
     v0 = -1;
     goto tisp_set_ae_freeze0xe0;
@@ -83448,7 +83584,7 @@ static int32_t tisp_s_osd_block_attr(uint32_t a0, uintptr_t a1)
     a2 = *(uint16_t *)((char *)a1 + 2);
 
 tisp_s_osd_block_attr0x60:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC19, a0);
+    { __asm__ volatile("" : : "r"(&LC19)); v0 = (uintptr_t *)isp_printf(1, t23_pf_16, t23_pf_15, 0, a0); } /* #1129: OEM passes the block index as %s; filled */
 
     v0 = 0;
     goto tisp_s_osd_block_attr0x290;
@@ -83469,9 +83605,9 @@ tisp_s_osd_block_attr0x60:
 
 tisp_s_osd_block_attr0xac:
     ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, &LC20);
+    { __asm__ volatile("" : : "r"(&LC20)); v0 = (uintptr_t *)isp_printf(1, t23_pf_14, a2, a3, t4, t5, t1, t0); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, &LC21);
+    { __asm__ volatile("" : : "r"(&LC21)); v0 = (uintptr_t *)isp_printf(2, t23_pf_13); }
 
     v0 = -1;
     goto tisp_s_osd_block_attr0x290;
@@ -85857,7 +85993,7 @@ ispcore_pad_event_handle0x29c:
     goto ispcore_pad_event_handle0x3c8;
 
 ispcore_pad_event_handle0x358:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC79, 0 + 6516, 828);
+    { __asm__ volatile("" : : "r"(&LC79)); v0 = (uintptr_t *)isp_printf(2, t23_pf_12, t23_pf_10, 828); }
 
     v0 = -1;
     goto ispcore_pad_event_handle0x85c;
@@ -85910,7 +86046,7 @@ ispcore_pad_event_handle0x410:
     goto ispcore_pad_event_handle0x48c;
 
 ispcore_pad_event_handle0x418:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC80, 0 + 6516, 852);
+    { __asm__ volatile("" : : "r"(&LC80)); v0 = (uintptr_t *)isp_printf(2, t23_pf_11, t23_pf_10, 852, (void *)s0, (void *)s1); }
 
     v0 = 0;
     goto ispcore_pad_event_handle0x85c;
@@ -86056,13 +86192,13 @@ ispcore_pad_event_handle0x580:
 
 ispcore_pad_event_handle0x5c4:
     s3 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC74, 0 + 6572, 1096);
+    { __asm__ volatile("" : : "r"(&LC74)); v0 = (uintptr_t *)isp_printf(0, t23_pf_9, t23_pf_2, 1096, *(uint32_t *)((char *)(s5) + 4), *(uint32_t *)((char *)(s5) + 8)); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC75, *(uint8_t *)((char *)(s0) + 72), *(uint32_t *)((char *)(s0) + 76));
+    { __asm__ volatile("" : : "r"(&LC75)); v0 = (uintptr_t *)isp_printf(0, t23_pf_8, *(uint8_t *)((char *)(s0) + 72), *(uint32_t *)((char *)(s0) + 76), *(uint32_t *)((char *)(s0) + 80)); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC76, *(uint8_t *)((char *)(s0) + 52), *(uint32_t *)((char *)(s0) + 56));
+    { __asm__ volatile("" : : "r"(&LC76)); v0 = (uintptr_t *)isp_printf(0, t23_pf_7, *(uint8_t *)((char *)(s0) + 52), *(uint32_t *)((char *)(s0) + 56), *(uint32_t *)((char *)(s0) + 60), *(uint32_t *)((char *)(s0) + 64), *(uint32_t *)((char *)(s0) + 68)); }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC77, *(uint8_t *)((char *)(s0) + 92), *(uint32_t *)((char *)(s0) + 96));
+    { __asm__ volatile("" : : "r"(&LC77)); v0 = (uintptr_t *)isp_printf(0, t23_pf_6, *(uint8_t *)((char *)(s0) + 92), *(uint32_t *)((char *)(s0) + 96), *(uint32_t *)((char *)(s0) + 100), *(uint32_t *)((char *)(s0) + 104), *(uint32_t *)((char *)(s0) + 108)); }
 
     v0 = *(uint32_t *)((char *)s5 + 124);
     a3 = 44;
@@ -86118,7 +86254,7 @@ ispcore_pad_event_handle0x6e0:
 
 ispcore_pad_event_handle0x6f0:
     ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC81, 0 + 6544, 1000);
+    { __asm__ volatile("" : : "r"(&LC81)); v0 = (uintptr_t *)isp_printf(2, t23_pf_5, t23_pf_4, 1000, *(uint32_t *)((char *)(s0) + 12)); }
 
 ispcore_pad_event_handle0x710:
     v0 = (uintptr_t *)memset((void *)(uint32_t *)&local_20, 0, 52);
@@ -86151,7 +86287,7 @@ ispcore_pad_event_handle0x710:
     goto ispcore_pad_event_handle0x85c;
 
 ispcore_pad_event_handle0x7c8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC78, s3 + 6572, 1127);
+    { __asm__ volatile("" : : "r"(&LC78)); v0 = (uintptr_t *)isp_printf(2, t23_pf_3, t23_pf_2, 1127); }
 
     v0 = 0;
     goto ispcore_pad_event_handle0x85c;
@@ -86486,7 +86622,7 @@ int32_t ispcore_video_s_stream(void *arg1, int32_t arg2)
 
     int32_t status = *(int32_t *)((char *)s0 + 0xe8);
     if (status < 3) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s[%d] the device hasn't been inited!\n"), (uintptr_t)("ispcore_video_s_stream"));
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s[%d] the device hasn't been inited!\n"), (uintptr_t)("ispcore_video_s_stream"), (uintptr_t)(1320)); /* OEM a3 = 1320 (#1129) */
         private_spin_unlock_irqrestore(lock_addr, var_28);
         return -1;
     }
@@ -86777,7 +86913,7 @@ int32_t mbus_to_bayer_write(uint32_t a0)
     v1 = v0 < 20;
 
     if (v1 == 0) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC90), (uintptr_t)(a0), (uintptr_t)(344));
+        { __asm__ volatile("" : : "r"(&LC90)); isp_printf(2, t23_pf_1, t23_pf_0, 344, a0); }
         goto mbus_to_bayer_write0x8c;
     }
 
@@ -86804,7 +86940,7 @@ mbus_to_bayer_write0x40:
 
 mbus_to_bayer_write0x60:
     ;
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC90), (uintptr_t)(a0), (uintptr_t)(344));
+    { __asm__ volatile("" : : "r"(&LC90)); isp_printf(2, t23_pf_1, t23_pf_0, 344, a0); }
 
 mbus_to_bayer_write0x8c:
     v0 = 0;

@@ -15,6 +15,27 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - check-soc t40: only `t40_isp_framesource_show` changes (ring objects via asm `la`, new strings in `.rodata.t40fs`).
   Guard in `tests/check_t40_lift_fixes.sh` (7 mutations). QEMU t40 + Eufy .184 runtime reload: counters move with the
   stream, all /proc/jz/isp entries rc 0, 0 oops.
+## 2026-12-02: T23/T21 lifted isp_printf sites with the OEM format and argument list (openimp #1129)
+
+- T23 `driver/t23/tx_isp_t23_core.c`: 223 lifted `isp_printf` sites used the wrong `LCnn` text (per-object vendor
+  `$LC` labels mapped to one table) and/or passed fewer arguments than the format (lost stack arguments; `%s` got a
+  lost `.rodata` relocation such as `0 + 736`). Each site now prints the string of its function's own `$LCnn` from
+  the stock tx-isp-t23.ko (md5 5f3ea370) with the OEM argument list; `.rodata` offsets resolve to the OEM function
+  names. In the built module this changes `mbus_to_bayer_write` (OEM `"mbus_to_bayer_write", 344, code`),
+  `ispcore_video_s_stream` (line 1320) and `subdev_sensor_ops_ioctl` (SBUS prints, lines 119/196); the other
+  rewritten functions are unreferenced lifted statics (not compiled), fixed so the source matches the OEM.
+  `tiziano_s_wb_algo` passes the OEM line 1440; the uncompiled snapraw path allocates `s8` bytes (OEM 0x1e48).
+- T21 `driver/t21/tx_isp_t21_recovered.c`: the readable error prints of `tx_isp_vic_start` (219),
+  `tisp_channel_stop` (547), `tisp_awb_param_array_get/set` (1074/1212/1217), `tisp_ccm_param_array_get` (323),
+  `tisp_adr_param_array_get` (960), `tisp_ae_param_array_set` (2503/2508), `tisp_gamma_param_array_get` (69) passed
+  no line number (every following `%d` shifted); `tisp_af_param_array_get` / `tisp_g_Gamma` printed the
+  `isp_clk` module-parameter name as function name. All now pass the OEM (name, line, value) list.
+- OEM-own short sites: `printf_func0` "AE0 Current IntNum %d" stays (int). `proc_ivdc_writel` and
+  `tisp_s_osd_block_attr` pass the function name where the OEM leaves a stale register in `%s` (uncompiled).
+- New `$LC` strings live in `.rodata.t23_pf` / `.rodata.t21_pf`, lifted `LCnn` references are kept (empty asm) and
+  cast-call forms stay, so the unit layout does not move: check-soc t23 856 SAME + 3 DIFF, t21 627 SAME + 8 DIFF
+  (only the fixed functions). Guard `tests/check_t21_t23_printf_args.sh --mutate` in `make check` (argument count,
+  no lost-relocation `%s`; four uncompiled lifted functions may still miss int arguments). Host-checked only.
 
 ## 2026-12-02: T40 lift bugs: isp_printf argument lists, slake 0x24 pulse, dual-MIPI channel, VIN state for isp-w00 (openimp #1116 #1121 #1122 #1119)
 

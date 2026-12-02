@@ -219,6 +219,7 @@ t23_param_own_check:
 	sh ./check_t23_awb_ccm_gates.sh ../driver/t23
 	sh ./check_t23_lsc_ct_judge.sh ../driver/t23
 	sh ./check_t21_crop_scaler_attr.sh ../driver/t21
+	sh ./check_t21_t23_printf_args.sh --mutate ..
 	sh ./check_t23_ae_session_init.sh ../driver/t23
 	sh ./check_t23_sensor_session_reinit.sh ../driver/t23
 	sh ./check_t23_af_hw_param.sh ../driver/t23
