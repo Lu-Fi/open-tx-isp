@@ -22971,6 +22971,25 @@ static int regtrace_sensor_call_video_stream(int enable, int vinum)
         regtrace_sensor_subdev, &init);
     printk(KERN_INFO "tx_isp_t40_recovered: sensor video s_stream enable=%d vinum=%d ret=%d\n",
            enable, vinum, ret);
+    /*
+     * #1119: this is the sensor half of the OEM vin_s_stream (vendor-tx-isp-t40.ko 0x16e74): after a successful sensor
+     * stream the VIN keeps its per-sensor state word vin + 0x138 + vinum * 4 = 4 (on), 3 (off, only from 4).  The proc
+     * isp-w00 (video_input_cmd_show 0x17bcc) prints the sensor lines only while that word is 4.
+     */
+    if (ret == 0 && vinum >= 0 && vinum < 3) {
+        void **proc_sd;   /* t40_isp_proc_sd (asm la: a C reference re-plans the inlining of the #1103 proc helpers) */
+        int32_t *vin_state;
+
+        __asm__("la %0, t40_isp_proc_sd" : "=r"(proc_sd));
+        if (!regtrace_is_kernel_ptr(proc_sd[0]))
+            return ret;
+        vin_state = (int32_t *)((char *)proc_sd[0] + 0x138 + vinum * 4);
+
+        if (enable)
+            *vin_state = 4;
+        else if (*vin_state == 4)
+            *vin_state = 3;
+    }
     return ret;
 }
 
@@ -36919,7 +36938,9 @@ tx_isp_vin_probe0x170:
     local_20 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_platform_set_drvdata)(s2, s0);
 
-    v1 = 0xd1c;
+    /* #1119: OEM 0x7628 stores &video_input_cmd_fops (.data 0xd2c) in vin + 0x38; the lift kept the bare .data offset
+     * 0xd1c.  The open isp-w00 fops is t40_isp_proc_fops[0] (asm la: no C reference, keeps the unit layout). */
+    __asm__("la %0, t40_isp_proc_fops" : "=r"(v1));
 
     *(uint32_t *)((char *)s0 + 56) = v1;
     *(uint32_t *)((char *)s0 + 312) = s1;

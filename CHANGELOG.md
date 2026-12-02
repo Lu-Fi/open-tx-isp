@@ -4,6 +4,25 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-02: T40 lift bugs: isp_printf argument lists, slake 0x24 pulse, dual-MIPI channel, VIN state for isp-w00 (openimp #1116 #1121 #1122 #1119)
+
+- #1116: 102 lifted `isp_printf` sites in `driver/t40/tx_isp_t40_recovered.c` passed fewer arguments than their format
+  (the lift dropped the stack arguments: vsnprintf read a garbage `%s`) and mostly the wrong LCnn text (per-object
+  vendor `$LC` labels in one table). Each site now uses the string of that function's own `$LCnn` (resolved from the
+  relocations of the stock tx-isp-t40.ko, md5 e64d88e9) with the OEM argument list. The ISR `dl/y/uv` print reads
+  0x16170/0x16188 and tests ext(r1,8,4) like OEM 0x7bd3c (the lift tested a stale a3). One OEM-own short site stays
+  (`Info[VIC2_MDAM_IRQ]`, OEM 0x57d8 passes no argument).
+- #1122: `ispcore_slake_module` writes 0x24 = r | 1, then r & ~1 (OEM 0x7b6c8); the lift wrote the address of
+  `system_reg_read` into 0x24 (only on rmmod with `t40_rmmod_skip_slake=0`; that path oopses earlier, pre-existing, #1128).
+- #1121: `csi_phy_start` dual-MIPI picks the second channel as (ch1 empty or MIPI ? 1 : 2) (OEM 0x9618 movn).
+- #1119 (VIN part): a successful sensor stream on/off sets the VIN state word vin+0x138+vinum*4 to 4/3 like OEM
+  `vin_s_stream`, so `/proc/jz/isp/isp-w00` prints the sensor lines while streaming; vin+0x38 holds the isp-w00 fops
+  (OEM 0x7628), not the bare .data offset 0xd1c. isp-fs counters: still open (#1119).
+- Layout kept: new strings in `.rodata.t40_pf`, lifted symbol references kept, new references via asm `la`:
+  check-soc t40 1641 SAME, 43 changed = the fixed functions. Guard `tests/check_t40_lift_fixes.sh --mutate` (make check).
+- Evidence: QEMU t40 and Eufy T40XP .184 runtime reload: all /proc/jz/isp entries rc 0, isp-w00 sensor lines, snapshot
+  200, 0 oops, installed ko reloaded.
+
 ## 2026-12-02: T10/T20 top ISR does not claim un-acked interrupts, line off while TOP_IRQ_ENABLE is 0 (openimp #1123, QEMU only)
 
 - T31: `ae_speed` default 1 (T40-equal AE fall set), beyond vendor with user OK 2026-12-02; light box .21 5000 K: fall 1.04 s vs vendor 3.34 s, 0 % overshoot; `ae_speed=0` restores the bin values (openimp #1104)

@@ -8,6 +8,8 @@
 # 3. #1122 ispcore_slake_module pulses 0x24 bit 0 with the read value (OEM 0x7b6c8: write(r | 1), write(r & ~1)),
 #    never the address of system_reg_read that the lift kept in a2.
 # 4. #1121 csi_phy_start dual-MIPI picks channel (ch1 empty or MIPI ? 1 : 2) (OEM 0x9618 movn).
+# 5. #1119 a successful sensor stream on/off sets the VIN state word vin + 0x138 + vinum * 4 to 4 / 3 (OEM vin_s_stream
+#    0x16e74; isp-w00 prints the sensor lines only at 4) and vin + 0x38 holds the isp-w00 fops (OEM 0x7628).
 # --mutate: each check must also fail on a one-line mutation of the source.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t40}
@@ -68,18 +70,26 @@ EOF
 	body=$(awk '/^int64_t csi_phy_start\(uintptr_t a0, uint32_t a1\)$/{p=1} p{print} p&&/^}/{exit}' "$src")
 	echo "$body" | grep -A2 'attr = T40_CSI_CH_ATTR(priv, 1);' | grep -q 'second = 2;' && echo "$body" | grep -q 'attr != NULL && attr->dbus_type != 1' ||
 		{ echo "check_t40_lift_fixes: #1121 csi_phy_start dual-MIPI does not pick channel 2 for a non-MIPI channel 1"; bad=1; }
+	body=$(awk '/^static int regtrace_sensor_call_video_stream\(int enable, int vinum\)$/{p=1} p{print} p&&/^}/{exit}' "$src")
+	echo "$body" | grep -q 'vin_state = (int32_t \*)((char \*)proc_sd\[0\] + 0x138 + vinum \* 4);' && echo "$body" | grep -q '\*vin_state = 4;' ||
+		{ echo "check_t40_lift_fixes: #1119 sensor stream on does not set the VIN state word (isp-w00) to 4"; bad=1; }
+	body=$(awk '/^int tx_isp_vin_probe\(struct platform_device \*pdev\)$/{p=1} p{print} p&&/^}/{exit}' "$src")
+	echo "$body" | grep -q '__asm__("la %0, t40_isp_proc_fops" : "=r"(v1));' ||
+		{ echo "check_t40_lift_fixes: #1119 vin + 0x38 does not get the isp-w00 fops"; bad=1; }
 	return $bad
 }
 
 run "$f" || exit 1
-echo "check_t40_lift_fixes: ok (#1116 printf args, ISR dl print, #1122 slake 0x24, #1121 dual-MIPI channel)"
+echo "check_t40_lift_fixes: ok (#1116 printf args, ISR dl print, #1122 slake 0x24, #1121 dual-MIPI channel, #1119 VIN state + fops)"
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 n=0
 for m in 's/, 2689, \(t40_pf_[0-9]*\), 2689, v1); }/, 2689, \1, 2689); }/' \
 	 's/a3 = (uint32_t \*)((isr_r1 >> 8) \& 0xf);/a3 = a3;/' \
 	 's/(36, r24 \& (-2));/(36, (uintptr_t)a2 \& (-2));/' \
-	 's/        second = 2;/        second = 1;/'; do
+	 's/        second = 2;/        second = 1;/' \
+	 's/            \*vin_state = 4;/            *vin_state = 3;/' \
+	 's/__asm__("la %0, t40_isp_proc_fops" : "=r"(v1));/v1 = (uint32_t *)0xd1c;/'; do
 	n=$((n + 1))
 	sed "$m" "$f" > "$tmp/m.c"
 	cmp -s "$f" "$tmp/m.c" && { echo "check_t40_lift_fixes: mutation $n did not apply"; exit 1; }
