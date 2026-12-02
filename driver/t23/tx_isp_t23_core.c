@@ -9040,7 +9040,7 @@ static int tx_isp_csi_probe(struct platform_device *pdev);
 static int32_t dump_isp_csi_open(uint32_t a0, uint32_t a1);
 static int32_t isp_csi_show(uintptr_t a0);
 int csi_core_ops_init(struct tx_isp_subdev *sd, int enable);
-int32_t csi_sensor_ops_ioctl(void *arg1, int32_t arg2);
+int32_t csi_sensor_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd);
 int64_t csi_sensor_ops_sync_sensor_attr(uint32_t a0, uint32_t a1);
 int tx_isp_csi_activate_subdev(struct tx_isp_subdev *sd);
 int csi_video_s_stream(void *arg1, int arg2);
@@ -9172,7 +9172,7 @@ static int private_jzgpio_set_func(enum gpio_port port, enum gpio_function func,
 void private_msleep(unsigned int msecs);
 bool private_capable(int cap);
 int32_t private_driver_get_interface(void);
-static int32_t private_leading_one_position(uint32_t arg1);
+static int32_t private_leading_one_position(uint32_t value);
 static int32_t private_log2_int_to_fixed(uint32_t arg1);
 static int32_t private_log2_fixed_to_fixed(uint32_t value, int32_t input_precision, char output_precision);
 static int32_t private_leading_one_position_64(uint32_t arg1, uint32_t arg2);
@@ -9401,8 +9401,8 @@ void __vb2_queue_cancel(uintptr_t a0);
 int32_t __frame_channel_vb2_streamoff(void *arg1, int32_t arg2, int32_t arg3);
 int32_t __vb2_queue_free(uintptr_t a0, uint32_t a1);
 int fs_slake_module(struct tx_isp_subdev *sd);
-static int32_t frame_channel_release(uint32_t a0, uintptr_t a1);
-static int32_t dump_isp_framesource_open(uint32_t a0, uint32_t a1);
+static int32_t frame_channel_release(struct inode *inode, struct file *file);
+static int dump_isp_framesource_open(struct inode *inode, struct file *file);
 static int32_t isp_framesource_show(uintptr_t a0);
 int32_t __fill_v4l2_buffer(void *arg1, void *arg2);
 static int32_t frame_chan_event(uintptr_t a0, uint32_t a1, uintptr_t a2);
@@ -9428,7 +9428,8 @@ static int32_t sensor_read_black_pedestal(void);
 static int sensor_end_changes(void);
 static uint32_t sensor_get_id(void);
 static int sensor_set_wdr_mode(void);
-static int64_t sensor_fps_control(uint32_t a0, uintptr_t a1);
+struct t23_sensor_fps_state;
+static int64_t sensor_fps_control(uint32_t fps, struct t23_sensor_fps_state *state);
 static int sensor_disable_isp(void);
 static int32_t sensor_get_lines_per_second(void);
 static uint32_t sensor_set_mode(uint32_t arg1, uint32_t arg2);
@@ -9442,7 +9443,7 @@ static int32_t tx_isp_video_link_stream(void *arg1, int32_t arg2);
 static int32_t tx_isp_open(int32_t arg1, void *arg2);
 int tx_isp_notify(void *module, unsigned int notification, void *data);
 static int64_t find_subdev_link_pad(uintptr_t arg1, uintptr_t arg2);
-static int32_t isp_subdev_release_clks(void *arg1);
+static int32_t isp_subdev_release_clks(void *sd);
 int isp_subdev_init_clks(void * arg1, int32_t * arg2);
 static int32_t tx_isp_unregister_platforms(uintptr_t a0);
 static int32_t tx_isp_exit(void);
@@ -16573,7 +16574,7 @@ MODULE_PARM_DESC(algo_get_wait,
 
 #define T23_ALGO_COOKIE 0x336acU
 static int32_t system_reg_write_ae(int32_t arg1, int32_t arg2, int32_t arg3);
-int32_t tisp_s_wb_mode(uint32_t a0, uint32_t a1, uint32_t a2);
+int32_t tisp_s_wb_mode(uint32_t mode, uint32_t gain_gr, uint32_t gain_gb);
 uint32_t tisp_math_exp2(uint32_t a0, uint32_t a1, uint32_t a2);
 
 static void t23_algo_reinit(struct completion *c)
@@ -20150,7 +20151,8 @@ static int32_t tisp_gamma_param_array_set(int32_t arg1, const void *arg2);
 static int32_t tisp_api_gamma_param_set(const void *src);
 static int32_t tisp_api_gamma_param_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
 int tiziano_adr_gamma_refresh(void);
-static int32_t isp_tunning_poll(uint32_t a0, uintptr_t a1);
+static unsigned int isp_tunning_poll(struct file *file,
+                                     struct poll_table_struct *wait);
 static int32_t isp_tunning_read(uint32_t a0, uint32_t a1, uint32_t a2);
 static int tisp_code_tuning_release(struct inode *inode, struct file *file);
 static int32_t tisp_code_tuning_open(void);
@@ -20203,7 +20205,7 @@ int32_t tiziano_awb_init(uint32_t a0, uint32_t a1);
 int32_t tisp_g_wb_mode(void *arg1);
 static int32_t tisp_awb_set_frz(uint32_t a0, uint32_t a1);
 static int32_t tisp_awb_get_frz(uint32_t a0, uintptr_t a1);
-int32_t tisp_s_wb_mode(uint32_t a0, uint32_t a1, uint32_t a2);
+int32_t tisp_s_wb_mode(uint32_t mode, uint32_t gain_gr, uint32_t gain_gb);
 static uint32_t tisp_awb_get_ct(uint32_t unused0, uintptr_t out_buf);
 static int64_t tisp_awb_set_ct(uint32_t unused0, uintptr_t in_ct);
 static int tisp_api_awb_zone_weight_set(const void *src);
@@ -20407,7 +20409,7 @@ int32_t tisp_clm_interp_by_ct(int32_t ignored, uint32_t ct, uint8_t force);
 int32_t tisp_clm_ct_update(int32_t ignored, uint32_t ct);
 static int32_t tiziano_clm_init(void);
 static int32_t tisp_clm_param_array_get(int32_t param_id, int32_t *out_buf, int32_t *size_buf);
-static int32_t tisp_clm_param_array_set(uint32_t a0, uint32_t a1);
+static int32_t tisp_clm_param_array_set(uint32_t unused, uint32_t params_addr);
 static int32_t tisp_sdns_grad_thres_opt_cfg(void);
 static int32_t tisp_sdns_h_mv_wei_opt_cfg(void);
 static int32_t tisp_sdns_mv_seg_number_num_thres_cfg(void);
@@ -20790,7 +20792,8 @@ struct t23_frame_drop_regs {
 
 int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
 			    const struct tisp_frame_drop_user *drop);
-static int32_t tisp_get_frame_drop(int32_t arg1, int32_t arg2, int32_t *arg3);
+static int32_t tisp_get_frame_drop(uint32_t unused, uint32_t channel,
+				   struct tisp_frame_drop_user *drop);
 static int32_t tisp_s_rgb_coefft(int32_t arg1, int16_t *arg2);
 static int tisp_g_rgb_coefft(int32_t *out);
 int32_t tisp_lsc_hvflip(uint32_t unused, uint32_t width, uint32_t height,
@@ -23606,33 +23609,30 @@ int vic_sensor_ops_sync_sensor_attr(void *arg1, void *arg2, void *arg3)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000168c origin=fragment_seed original=dump_vic_reg */
+/* VIC subdevice private data: the register-base pointer of the mapped window. */
+struct t23_vic_device_view {
+    uint8_t reserved_000[0xb8];
+    void __iomem *regs;
+};
+
+/*
+ * Dump the VIC register window used by the VIC error watcher: walk the first
+ * dump-sized block of words and print offset/value pairs.
+ */
 static int32_t dump_vic_reg(void)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t *a0 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    struct t23_vic_device_view *vic =
+        (struct t23_vic_device_view *)regtrace_t23_vic_sd;
+    uint32_t offset;
 
-    s4 = a0;
-    s0 = 0;
-    s3 = (uintptr_t *)&isp_printf;
-    s2 = 436;
-    s0 = s0 + 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, &LC28, (uintptr_t)s0, *(uint32_t *)((char *)((*(uint32_t *)((char *)((uintptr_t)s4) + 184)) + (uintptr_t)s0) + 0));
+    BUILD_BUG_ON(offsetof(struct t23_vic_device_view, regs) != 0xb8);
 
-    /* asm: 16e4:	5612fff7 	bnel	s0,s2,16c4 <dump_vic_reg+0x38> */
+    if (!vic || !vic->regs)
+        return 0;
 
-    v0 = *(uint32_t *)((char *)&st_vic_save_par);
-    s4 = local_20;
-    s3 = local_1c;
-    s2 = local_18;
-    s0 = local_10;
+    for (offset = 4; offset != 436; offset += 4)
+        isp_printf(1, "register is 0x%x, value is 0x%x\n",
+                   offset, readl(vic->regs + offset));
 
     return 0;
 }
@@ -26710,34 +26710,15 @@ int csi_core_ops_init(struct tx_isp_subdev *sd, int enable)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005630 origin=model_output original=csi_sensor_ops_ioctl */
-int32_t csi_sensor_ops_ioctl(void *arg1, int32_t arg2)
+int32_t csi_sensor_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd)
 {
-	return regtrace_t23_csi_sensor_ioctl_repaired(arg1, (uint32_t)arg2,
+	/*
+	 * The recovered behaviour is the repaired handler: it resolves the CSI
+	 * device and maps the three stream commands onto the cached CSI/sensor
+	 * state.
+	 */
+	return regtrace_t23_csi_sensor_ioctl_repaired(sd, cmd,
 	                                              "csi_sensor_ops_ioctl");
-
-	if (arg1 == 0)
-		return 0;
-	if ((uintptr_t)arg1 >= 0xfffff001UL)
-		return 0;
-
-	if (arg2 == 0x200000f) {
-		if (*(*(uint32_t **)(arg1 + 0x110) + 0x14) == 1)
-			*(*(uint32_t **)(arg1 + 0x12c)) = 3;
-		return 0;
-	}
-
-	if (arg2 == 0x200000e) {
-		if (*(*(uint32_t **)(arg1 + 0x110) + 0x14) == 1)
-			*(*(uint32_t **)(arg1 + 0x12c)) = 4;
-		return 0;
-	}
-
-	if (arg2 == 0x200000c) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))csi_core_ops_init)((uintptr_t)(arg1), (uintptr_t)(1), (uintptr_t)(0x200000f));
-		return 0;
-	}
-
-	return 0;
 }
 
 /*
@@ -27003,36 +26984,6 @@ static int32_t csi_set_on_lanes(void *arg1, char arg2)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000005c60 origin=fragment_seed original=isp_core_tunning_release */
-static int32_t isp_core_tunning_release(uint32_t a0, uintptr_t a1)
-{
-    uintptr_t *s0;
-    uint32_t v1;
-    uint32_t a0_local;
-
-    s0 = *(uintptr_t *)((char *)(*(uintptr_t *)((char *)(*(uintptr_t *)((char *)(a1) + 112)) + 200)) + 448);
-
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("##### %s %d #####\n"), (uintptr_t)("isp_core_tunning_release"), (uintptr_t)(3111));
-
-    v1 = *(uint32_t *)((char *)s0 + 0x40c8);
-
-    if (v1 == 2)
-        goto out;
-
-    a0_local = *(uint32_t *)((char *)s0 + 0x40b0);
-
-    if (a0_local != 0) {
-        *(uint32_t *)((char *)s0 + 0x40c8) = 2;
-        isp_free_buffer(a0_local);
-        *(uint32_t *)((char *)s0 + 0x40c8) = 2;
-    } else {
-        *(uint32_t *)((char *)s0 + 0x40c8) = 2;
-    }
-
-out:
-    return 0;
-}
-
 /*
  * Dereference chain behind file->private_data of the /dev/isp-m0 tuning
  * node: private object -> core object -> OEM tuning state object.
@@ -27047,7 +26998,7 @@ struct t23_tuning_core_view {
 	void *tuning;
 };
 
-/* OEM tuning state, fields touched by the open handler. */
+/* OEM tuning state, fields touched by the open/release handlers. */
 struct t23_tuning_open_view {
 	u8 pad_buffer[0x40b0];
 	void *buffer;
@@ -27060,6 +27011,36 @@ enum t23_tuning_open_state {
 	T23_TUNING_INITIALIZED = 2,
 	T23_TUNING_ACTIVE = 3,
 };
+
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000005c60 origin=fragment_seed original=isp_core_tunning_release */
+static int32_t isp_core_tunning_release(uint32_t inode, uintptr_t file_ptr)
+{
+	struct file *file = (struct file *)file_ptr;
+	struct t23_tuning_file_private_view *private = file->private_data;
+	struct t23_tuning_core_view *core = private->core;
+	struct t23_tuning_open_view *tuning = core->tuning;
+
+	BUILD_BUG_ON(offsetof(struct t23_tuning_file_private_view, core) != 0xc8);
+	BUILD_BUG_ON(offsetof(struct t23_tuning_core_view, tuning) != 0x1c0);
+	BUILD_BUG_ON(offsetof(struct t23_tuning_open_view, buffer) != 0x40b0);
+	BUILD_BUG_ON(offsetof(struct t23_tuning_open_view, state) != 0x40c8);
+
+	(void)inode;
+	isp_printf(0, "##### %s %d #####\n", "isp_core_tunning_release", 3111);
+
+	if (tuning->state == T23_TUNING_INITIALIZED)
+		return 0;
+
+	if (tuning->buffer != NULL) {
+		tuning->state = T23_TUNING_INITIALIZED;
+		isp_free_buffer(tuning->buffer);
+		tuning->state = T23_TUNING_INITIALIZED;
+	} else {
+		tuning->state = T23_TUNING_INITIALIZED;
+	}
+
+	return 0;
+}
 
 static int32_t isp_core_tunning_open(uint32_t inode, uintptr_t file_ptr)
 {
@@ -32500,34 +32481,38 @@ int32_t private_driver_get_interface(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a004 origin=model_output original=private_leading_one_position */
-static int32_t private_leading_one_position(uint32_t arg1) {
-    char *result = 0;
+static int32_t private_leading_one_position(uint32_t value)
+{
+    int32_t position;
 
-    if (arg1 >= 0x10000) {
-        arg1 >>= 16;
-        result = 16;
+    /* Index of the highest set bit, narrowed in 16/8/4/2/1 steps;
+     * value 0 (and value 1) give position 0. */
+    if (value < 0x10000u)
+        position = 0;
+    else {
+        value >>= 16;
+        position = 16;
     }
 
-    if (arg1 >= 256) {
-        arg1 >>= 8;
-        result = (void *)(uintptr_t)((uintptr_t)result + (8));
+    if (value >= 0x100u) {
+        value >>= 8;
+        position += 8;
     }
 
-    if (arg1 >= 16) {
-        arg1 >>= 4;
-        result = (void *)(uintptr_t)((uintptr_t)result + (4));
+    if (value >= 0x10u) {
+        value >>= 4;
+        position += 4;
     }
 
-    if (arg1 >= 4) {
-        arg1 >>= 2;
-        result = (void *)(uintptr_t)((uintptr_t)result + (2));
+    if (value >= 4u) {
+        value >>= 2;
+        position += 2;
     }
 
-    if (arg1 >= 2) {
-        result = (void *)(uintptr_t)((uintptr_t)result + (1));
-    }
+    if (value >= 2u)
+        position += 1;
 
-    return (uintptr_t)result & 0xff;
+    return position;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a080 origin=model_output original=private_log2_int_to_fixed */
@@ -36170,60 +36155,75 @@ int fs_slake_module(struct tx_isp_subdev *sd)
     return result;
 }
 
+/* enum tx_isp_module_state values relevant to the frame channel */
+enum t23_module_state {
+	T23_MODULE_ACTIVATE = 2,
+	T23_MODULE_INIT = 3,
+	T23_MODULE_RUNNING = 4,
+};
+
+/*
+ * Frame-channel record, laid out like the vendor struct tx_isp_frame_channel
+ * (misc device, vb2 queue, frame format, name, pad, index, locks, state,
+ * completion, counters).  Only the fields the open/release handlers touch are
+ * named; the byte arrays keep the remaining members at their vendor positions.
+ */
+struct t23_frame_channel_abi {
+	u8 misc[0x24];		/* struct miscdevice */
+	union {
+		u8 vbq[0x1e8];	/* struct fs_vb2_queue up to num_buffers */
+		struct {
+			u32 type;	/* fs_vb2_queue.type */
+			u8 rest[0x1e4];
+		} queue;
+	};
+	u32 num_buffers;	/* the queue's num_buffers */
+	u8 vbq_tail[0x2c];	/* rest of struct fs_vb2_queue */
+	u8 fmt[0x70];		/* struct frame_image_format */
+	u8 name[0x10];		/* char name[TX_ISP_NAME_LEN] */
+	u8 pad_2bc[0x4];
+	u32 index;
+	u8 mlock[0x0c];		/* struct mutex; slock is empty on this build */
+	int state;
+	u8 completion[0x0c];	/* struct completion */
+	u32 out_frames;
+	u32 losed_frames;
+	void *priv;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000dadc origin=fragment_seed original=frame_channel_release */
-static int32_t frame_channel_release(uint32_t a0, uintptr_t a1)
+static int32_t frame_channel_release(struct inode *inode, struct file *file)
 {
-    uintptr_t *s0;
-    uint32_t v1;
+	struct t23_frame_channel_abi *chan = file->private_data;
 
-    s0 = *(uintptr_t *)((char *)a1 + 112);
+	(void)inode;
 
-    if (s0 == 0) {
-        goto epilogue;
-    }
+	if (chan == NULL || (uint32_t)(uintptr_t)chan >= 0xfffff001u)
+		return 0;
 
-    v1 = s0 < 0xfffff001u;
-    if (v1 == 0) {
-        goto epilogue;
-    }
+	if (chan->state != T23_MODULE_RUNNING)
+		return 0;
 
-    v1 = *(uint32_t *)((char *)s0 + 720);
-    if (v1 != 4) {
-        goto epilogue;
-    }
+	__frame_channel_vb2_streamoff(chan, chan->queue.type, 0);
+	/*
+	 * The recovered release (and the OEM object it came from) hands
+	 * __vb2_queue_free() an interior word index of the channel record,
+	 * not the embedded vbq base that frame_channel_open() passes.  Keep
+	 * the exact operand; changing it to &chan->vbq would change the
+	 * machine code.
+	 */
+	__vb2_queue_free((uintptr_t)((uintptr_t *)chan + 36), chan->num_buffers);
+	chan->state = T23_MODULE_ACTIVATE;
 
-    __frame_channel_vb2_streamoff(s0, *(uint32_t *)((char *)s0 + 36), 0);
-    __vb2_queue_free(s0 + 36, *(uint32_t *)((char *)s0 + 524));
-    *(uint32_t *)((char *)s0 + 720) = 2;
-    return 0;
-
-epilogue:
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000db54 origin=fragment_seed original=dump_isp_framesource_open */
-static int32_t dump_isp_framesource_open(uint32_t a0, uint32_t a1)
+static int dump_isp_framesource_open(struct inode *inode, struct file *file)
 {
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t *s0 = 0;
-    uint32_t t9 = 0;
-    uint32_t *v0 = 0;
-
-    s0 = a1;
-    v0 = (uintptr_t *)PDE_DATA((void *)(uint32_t *)a0);
-
-    a1 = (uint32_t *)&slock_af_hist;
-    a0 = s0;
-    t9 = (uintptr_t)&private_single_open_size;
-
-    a3 = 2048;
-    a2 = v0;
-    a1 = a1 - 9316;
-
-    return private_single_open_size(a0, a1, a2, a3);
-
-    return 0;
+	return private_single_open_size(
+		file, (int (*)(struct seq_file *, void *))isp_framesource_show,
+		PDE_DATA(inode), 2048);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000db9c origin=fragment_seed original=isp_framesource_show */
@@ -37129,35 +37129,6 @@ frame_chan_event0x70c:
     return 0;
 }
 
-/* enum tx_isp_module_state values relevant to the frame channel */
-enum t23_module_state {
-	T23_MODULE_ACTIVATE = 2,
-	T23_MODULE_INIT = 3,
-};
-
-/*
- * Frame-channel record, laid out like the vendor struct tx_isp_frame_channel
- * (misc device, vb2 queue, frame format, name, pad, index, locks, state,
- * completion, counters). Only the fields this handler touches are named;
- * the byte arrays keep the remaining members at their vendor positions.
- */
-struct t23_frame_channel_abi {
-	u8 misc[0x24];		/* struct miscdevice */
-	u8 vbq[0x1e8];		/* struct fs_vb2_queue up to num_buffers */
-	u32 num_buffers;	/* the queue's num_buffers */
-	u8 vbq_tail[0x2c];	/* rest of struct fs_vb2_queue */
-	u8 fmt[0x70];		/* struct frame_image_format */
-	u8 name[0x10];		/* char name[TX_ISP_NAME_LEN] */
-	u8 pad_2bc[0x4];
-	u32 index;
-	u8 mlock[0x0c];		/* struct mutex; slock is empty on this build */
-	int state;
-	u8 completion[0x0c];	/* struct completion */
-	u32 out_frames;
-	u32 losed_frames;
-	void *priv;
-};
-
 static int frame_channel_open(struct inode *inode, struct file *file)
 {
 	uintptr_t chan_addr = (uintptr_t)file->private_data;
@@ -37877,35 +37848,77 @@ static int sensor_set_wdr_mode(void) {
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000100c0 origin=fragment_seed original=sensor_fps_control */
-static int64_t sensor_fps_control(uint32_t a0, uintptr_t a1)
+/*
+ * Sensor attribute fields (vendor tx_isp_sensor_attribute layout) read by the
+ * FPS-control path, and the control-state block it fills.
+ */
+struct t23_sensor_fps_attr {
+    uint8_t reserved_000[0xa8];
+    uint16_t min_integration_time;
+    uint16_t min_integration_time_native;
+    uint16_t max_integration_time_native;
+    uint16_t integration_time_limit;
+    uint32_t integration_time;
+    uint16_t total_width;
+    uint16_t total_height;
+    uint16_t max_integration_time;
+    uint16_t integration_time_apply_delay;
+    uint16_t again_apply_delay;
+    uint16_t dgain_apply_delay;
+    uint32_t one_line_expr_in_us;
+    uint8_t sensor_ctrl[sizeof(void *) * 6]; /* six allocation callbacks */
+    uint16_t min_integration_time_short;
+    uint16_t max_integration_time_short;
+};
+
+struct t23_sensor_fps_state {
+    uint8_t runtime[0x20];
+    uint32_t max_again;
+    uint32_t max_dgain;
+    uint32_t min_integration_time;
+    uint32_t max_integration_time;
+    uint32_t max_integration_time_native;
+    uint32_t integration_time_limit;
+    uint8_t reserved_after_limits[0x18];
+    uint32_t min_integration_time_short;
+    uint32_t max_integration_time_short;
+};
+
+struct t23_sensor_fps_runtime {
+    uint8_t reserved_000[0x120];
+    struct t23_sensor_fps_attr *attr;
+    uint8_t reserved_after_attr[0x8];
+    uint32_t fps;
+};
+
+static int64_t sensor_fps_control(uint32_t fps,
+                                  struct t23_sensor_fps_state *state)
 {
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+    struct t23_sensor_fps_runtime *core = *(void **)&g_ispcore;
+    struct t23_sensor_fps_attr *attr = core->attr;
 
-    v0 = (uintptr_t *)&ivdc_threshold_line;
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, min_integration_time) != 0xa8);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, total_width) != 0xb4);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, max_integration_time) != 0xb8);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, min_integration_time_short) != 0xdc);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, min_integration_time) != 0x28);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, max_integration_time_native) != 0x30);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_state, min_integration_time_short) != 0x50);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_runtime, attr) != 0x120);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_runtime, fps) != 0x12c);
 
-    v1 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v0 = *(uint32_t *)((char *)v1 + 288);
-    a0 = *(uint16_t *)((char *)v0 + 180);
-    *(uint16_t *)((char *)a1 + 2) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 182);
-    *(uint16_t *)((char *)a1 + 4) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 168);
-    *(uint32_t *)((char *)a1 + 40) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 184);
-    *(uint32_t *)((char *)a1 + 44) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 220);
-    *(uint32_t *)((char *)a1 + 80) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 222);
-    *(uint32_t *)((char *)a1 + 84) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 184);
-    *(uint32_t *)((char *)a1 + 48) = a0;
-    v0 = *(uint16_t *)((char *)v0 + 174);
-    *(uint32_t *)((char *)a1 + 52) = v0;
+    *(uint16_t *)&state->runtime[2] = attr->total_width;
+    *(uint16_t *)&state->runtime[4] = attr->total_height;
+    state->min_integration_time = attr->min_integration_time;
+    state->max_integration_time = attr->max_integration_time;
+    state->min_integration_time_short = attr->min_integration_time_short;
+    state->max_integration_time_short = attr->max_integration_time_short;
+    state->max_integration_time_native = attr->max_integration_time;
+    state->integration_time_limit = attr->integration_time_limit;
 
-    v0 = *(uint32_t *)((char *)v1 + 300);
+    (void)fps;
 
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return ((int64_t)(uint32_t)(uintptr_t)core << 32) | core->fps;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010114 origin=model_output original=sensor_disable_isp */
@@ -38423,35 +38436,34 @@ out:
 #endif
 }
 
+/*
+ * Clock array of struct tx_isp_subdev, at the recovered legacy-subdevice
+ * ABI offsets, as released by this helper.
+ */
+struct t23_subdev_clks_view {
+	u8 reserved[TX_ISP_ABI_LEGACY_SUBDEV_CLOCKS_OFFSET];
+	struct clk **clks;
+	u32 clk_num;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010878 origin=fragment_seed original=isp_subdev_release_clks */
-static int32_t isp_subdev_release_clks(void *arg1)
+static int32_t isp_subdev_release_clks(void *sd)
 {
-    void *s0 = arg1;
-    uint32_t s1 = *(uint32_t *)((char *)arg1 + 188);
-    uint32_t *s2 = 0;
-    void *s3 = (void *)s1;
+	struct t23_subdev_clks_view *subdev = sd;
+	struct clk **clk;
+	uint32_t i;
 
-    if (s1 == 0) { goto isp_subdev_release_clks_exit; }
+	if (subdev->clks == NULL)
+		return 0;
 
-    s3 = (void *)s1;
-    s2 = 0;
+	clk = subdev->clks;
+	for (i = 0; i < subdev->clk_num; i++)
+		private_clk_put(*clk++);
 
-isp_subdev_release_clks_loop:
-    {
-        uint32_t count = *(uint32_t *)((char *)s0 + 192);
-        if (!(s2 < count)) { goto isp_subdev_release_clks_after_loop; }
-        private_clk_put(*(void **)s3);
-        s2 = s2 + 1;
-        s3 = (void *)((char *)s3 + 4);
-        goto isp_subdev_release_clks_loop;
-    }
+	private_kfree(clk);
+	subdev->clks = NULL;
 
-isp_subdev_release_clks_after_loop:
-    private_kfree(s3);
-    *(uint32_t *)((char *)s0 + 188) = 0;
-
-isp_subdev_release_clks_exit:
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010908 origin=model_output original=isp_subdev_init_clks */
@@ -43844,34 +43856,17 @@ static int32_t tisp_api_gamma_param_get(int32_t arg1, int32_t *arg2, int32_t *ar
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001bd20 origin=fragment_seed original=isp_tunning_poll */
-static int32_t isp_tunning_poll(uint32_t a0, uintptr_t a1)
+/*
+ * Poll handler of the tuning node.  tispPollValue is set by the day/night
+ * switch; while it is non-zero, reads report the new state as readable.
+ */
+static unsigned int isp_tunning_poll(struct file *file,
+                                     struct poll_table_struct *wait)
 {
-    uintptr_t *v0 = 0;
+    if (wait)
+        poll_wait(file, &dumpQueue, wait);
 
-    v0 = (uintptr_t *)&tispPollValue;
-    if (a1 == 0) { goto isp_tunning_poll0x44; }
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-
-    if (v0 == 0) { goto isp_tunning_poll0x40; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
-
-    v0 = (uintptr_t *)&tispPollValue;
-
-    v0 = *(uint8_t *)((char *)((char *)&tispPollValue));
-
-    v0 = 0 < v0;
-
-isp_tunning_poll0x40:
-    v0 = (uintptr_t *)&tispPollValue;
-
-isp_tunning_poll0x44:
-    v0 = *(uint8_t *)((char *)((char *)&tispPollValue));
-
-    v0 = 0 < v0;
-
-    return 0;
+    return tispPollValue ? (POLLIN | POLLRDNORM) : 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001bd70 origin=fragment_seed original=isp_tunning_read */
@@ -48538,8 +48533,15 @@ static int32_t tisp_awb_get_frz(uint32_t a0, uintptr_t a1)
     return value;
 }
 
+/* First three words of tisp_wb_attr, written by tisp_s_wb_mode. */
+struct t23_wb_mode_attr {
+    uint32_t mode;
+    uint32_t gain_gr;
+    uint32_t gain_gb;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000205f4 origin=fragment_seed original=tisp_s_wb_mode */
-int32_t tisp_s_wb_mode(uint32_t a0, uint32_t a1, uint32_t a2)
+int32_t tisp_s_wb_mode(uint32_t mode, uint32_t gain_gr, uint32_t gain_gb)
 {
     static const uint16_t presets[7][2] = {
         { 0x180, 0x180 },
@@ -48550,21 +48552,21 @@ int32_t tisp_s_wb_mode(uint32_t a0, uint32_t a1, uint32_t a2)
         { 0x1d4, 0x117 },
         { 0x0f0, 0x178 },
     };
-    uint32_t attr[3] = { a0, a1, a2 };
+    struct t23_wb_mode_attr wb = { mode, gain_gr, gain_gb };
 
-    if (a0 >= 10U) {
+    if (mode >= 10U) {
         isp_printf(2, "%s:%d::Can not support this mode!!!\n",
                    "tisp_s_wb_mode", 1367);
         return 0;
     }
-    if (a0 >= 2U && a0 <= 8U) {
-        attr[1] = presets[a0 - 2U][0];
-        attr[2] = presets[a0 - 2U][1];
+    if (mode >= 2U && mode <= 8U) {
+        wb.gain_gr = presets[mode - 2U][0];
+        wb.gain_gb = presets[mode - 2U][1];
     }
-    memcpy(tisp_wb_attr, attr, sizeof(attr));
-    ACCESS_ONCE(regtrace_t23_source_wb_mode_rg) = attr[1];
-    ACCESS_ONCE(regtrace_t23_source_wb_mode_bg) = attr[2];
-    ACCESS_ONCE(regtrace_t23_source_wb_mode) = a0;
+    memcpy(tisp_wb_attr, &wb, sizeof(wb));
+    ACCESS_ONCE(regtrace_t23_source_wb_mode_rg) = wb.gain_gr;
+    ACCESS_ONCE(regtrace_t23_source_wb_mode_bg) = wb.gain_gb;
+    ACCESS_ONCE(regtrace_t23_source_wb_mode) = mode;
     ACCESS_ONCE(awb_moa) = 1U;
 
     return 0;
@@ -61376,34 +61378,47 @@ static int32_t tisp_clm_param_array_get(int32_t param_id, int32_t *out_buf,
 	return 0;
 }
 
+/*
+ * Flat CLM tuning payload consumed by tisp_clm_param_array_set: the H/S LUT
+ * pairs for day, twilight and dark, the colour-temperature list and the LUT
+ * shift.  The OEM payload has two padding bytes before the CT list.
+ */
+struct t23_clm_params {
+    uint8_t h_a_lut[CLM_H_LUT_SIZE];
+    uint8_t s_a_lut[CLM_S_LUT_SIZE];
+    uint8_t h_t_lut[CLM_H_LUT_SIZE];
+    uint8_t s_t_lut[CLM_S_LUT_SIZE];
+    uint8_t h_d_lut[CLM_H_LUT_SIZE];
+    uint8_t s_d_lut[CLM_S_LUT_SIZE];
+    uint8_t gap[2];
+    uint8_t ct_list[CLM_CT_LIST_SIZE];
+    uint32_t lut_shift;
+};
+
+/*
+ * Load the complete CLM parameter block, re-interpolate the tables for the
+ * current colour temperature and program the CLM registers.  The first
+ * argument is unused by the OEM routine.
+ */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003b904 origin=fragment_seed original=tisp_clm_param_array_set */
-static int32_t tisp_clm_param_array_set(uint32_t a0, uint32_t a1)
+static int32_t tisp_clm_param_array_set(uint32_t unused, uint32_t params_addr)
 {
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    const struct t23_clm_params *params =
+        (const struct t23_clm_params *)(uintptr_t)params_addr;
 
-    s1 = a1;
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&tiziano_clm_h_a_lut, (void *)(uintptr_t)a1, 1050);
+    (void)unused;
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&tiziano_clm_s_a_lut, (void *)(uintptr_t)(s1 + 1050), 2100);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&tiziano_clm_h_t_lut, (void *)(uintptr_t)(s1 + 3150), 1050);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&tiziano_clm_s_t_lut, (void *)(uintptr_t)(s1 + 4200), 2100);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&tiziano_clm_h_d_lut, (void *)(uintptr_t)(s1 + 6300), 1050);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&tiziano_clm_s_d_lut, (void *)(uintptr_t)(s1 + 7350), 2100);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&tiziano_clm_ct_list, (void *)(uintptr_t)(s1 + 9452), 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&tiziano_clm_lut_shift, (void *)(uintptr_t)(s1 + 9464), 4);
+    memcpy(tiziano_clm_h_a_lut, params->h_a_lut, CLM_H_LUT_SIZE);
+    memcpy(tiziano_clm_s_a_lut, params->s_a_lut, CLM_S_LUT_SIZE);
+    memcpy(tiziano_clm_h_t_lut, params->h_t_lut, CLM_H_LUT_SIZE);
+    memcpy(tiziano_clm_s_t_lut, params->s_t_lut, CLM_S_LUT_SIZE);
+    memcpy(tiziano_clm_h_d_lut, params->h_d_lut, CLM_H_LUT_SIZE);
+    memcpy(tiziano_clm_s_d_lut, params->s_d_lut, CLM_S_LUT_SIZE);
+    memcpy(tiziano_clm_ct_list, params->ct_list, CLM_CT_LIST_SIZE);
+    memcpy(&tiziano_clm_lut_shift, &params->lut_shift, CLM_LUT_SHIFT_SIZE);
 
     tisp_clm_interp_by_ct(0, clm_ct_value_now, 1U);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tiziano_set_parameter_clm)(a0);
-
-    v0 = 0;
+    tiziano_set_parameter_clm();
 
     return 0;
 }
@@ -66052,36 +66067,67 @@ static int tisp_ae0_get_statistics(void *buffer, uint32_t flags)
     return (int)((uintptr_t)t0 * t8);
 }
 
+/*
+ * AE0 status-hold block: word 4 is the "AE stable hold" request raised by
+ * the compensation and trigger paths (data_a0df0 in the T31 twin).
+ */
+struct t23_ae0_flags {
+	uint32_t reserved[4];
+	uint32_t stable_hold;
+};
+
+/*
+ * The AE statistics object addressed by word 7 of the tuning parameters:
+ * its second word is the stable flag cleared when the hold is dropped.
+ */
+struct t23_ae0_stat {
+	uint32_t reserved;
+	uint32_t stable;
+};
+
+/*
+ * AE tuning parameters: word 7 points at the AE statistics object.
+ */
+struct t23_ae0_tune_param {
+	uint32_t reserved[7];
+	struct t23_ae0_stat *stat;
+};
+
+/*
+ * The global tispinfo block: word 3 is the AE0 statistics ring; register
+ * 0xa050 bits [1:0] select one 2 KiB bank in that ring.
+ */
+struct t23_tispinfo_ae0_stats {
+	uint32_t reserved[3];
+	uint32_t ae0_stats_base;  /* word 3: AE0 statistics ring */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004491c origin=fragment_seed original=ae0_interrupt_static */
 int32_t ae0_interrupt_static(void)
 {
-    uint32_t *v0 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *a0 = 0;
-    uint32_t *a1 = 0;
-    uint32_t v1 = 0;
+    struct t23_tispinfo_ae0_stats *info = (void *)&tispinfo;
+    struct t23_ae0_flags *flags = (void *)(void *)IspAeFlag;
+    struct t23_ae0_tune_param *tune = (void *)(void *)IspAeTuneParam;
+    uint32_t bank_reg;
+    uint32_t bank_offset;
 
-    v0 = system_reg_read(0xa050);
-    s0 = (uintptr_t)v0 << 8 & 0x3000;
-    a1 = *(uint32_t *)((char *)((char *)&tispinfo + 0xc));
-    private_dma_cache_sync(0, (void *)((uintptr_t)s0 + (uintptr_t)a1), 4096, 0);
-    a0 = *(uint32_t *)((char *)((char *)&tispinfo + 0xc));
-    tisp_ae0_get_statistics((void *)((uintptr_t)s0 + (uintptr_t)a0), 0xf001f001);
-    v0 = ((char *)&IspAeFlag);
-    a0 = *(uint32_t *)((char *)v0 + 16);
-    v1 = 1;
-    if (a0 != v1) {
-        goto ae0_interrupt_static0x98;
+    bank_reg = system_reg_read(0xa050);
+    bank_offset = (bank_reg << 8) & 0x3000;
+    private_dma_cache_sync(NULL,
+                           (void *)(uintptr_t)(bank_offset + info->ae0_stats_base),
+                           4096, DMA_BIDIRECTIONAL);
+    tisp_ae0_get_statistics(
+        (void *)(uintptr_t)(bank_offset + info->ae0_stats_base),
+        0xf001f001);
+
+    if (flags->stable_hold == 1) {
+        flags->stable_hold = 0;
+        if (tune->stat)
+            tune->stat->stable = 0;
     }
-    v1 = *(uint32_t *)((char *)((char *)&IspAeTuneParam + 0x1c));
-    *(uint32_t *)((char *)v0 + 16) = 0;
-    *(uint32_t *)((char *)v1 + 4) = 0;
-    v1 = frameNum;
-ae0_interrupt_static0x98:
-    v0 = v1 + 1;
-    frameNum = v0;
-    v0 = 1;
-    return v0;
+
+    frameNum = frameNum + 1;
+    return 1;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000449d8 origin=model_output original=tisp_ae1_get_statistics */
@@ -66399,13 +66445,15 @@ tisp_ae0_get_hist0x2dc:
 }
 
 /*
- * The global tispinfo block (t23_aelift_init): word 3 (+0x0c) is the AE0
- * statistics ring and word 6 (+0x18) the AE0 histogram ring that follows it
- * at +0x4000.  Register 0xa050 bits [1:0] select one 2 KiB bank in the ring.
+ * The global tispinfo block (t23_aelift_init): word 3 is the AE0 statistics
+ * ring and word 6 the AE0 histogram ring (the histogram follows the
+ * statistics ring).  Register 0xa050 bits [1:0] select one 2 KiB bank.
  */
 struct t23_tispinfo_ae_rings {
-    uint32_t reserved[6];
-    uint32_t ae0_hist_base;   /* +0x18 */
+    uint32_t reserved[3];
+    uint32_t ae0_stats_base;  /* word 3: AE0 statistics ring */
+    uint32_t reserved2[2];
+    uint32_t ae0_hist_base;   /* word 6: AE0 histogram ring */
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044e28 origin=model_output original=ae0_interrupt_hist */
@@ -83003,46 +83051,36 @@ int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
 	return 0;
 }
 
+/*
+ * T23 per-channel frame-drop register pair.  The T31 twin uses the same
+ * lsize/fmark pair, but on T23 the channel block starts at
+ * (channel + 0xd0) << 8 and the two registers sit at byte offsets
+ * T23_FRAME_DROP_REG_LSIZE / T23_FRAME_DROP_REG_FMARK.
+ */
+#define T23_FRAME_DROP_CHANNEL_BASE(channel)  (((channel) + 0xd0U) << 8)
+#define T23_FRAME_DROP_REG_LSIZE              0x120U
+#define T23_FRAME_DROP_REG_FMARK              0x124U
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067748 origin=model_output original=tisp_get_frame_drop */
 /**
- * tisp_get_frame_drop - Configure frame drop settings via system registers.
+ * tisp_get_frame_drop - Read back the per-channel frame-drop registers.
  *
- * @arg1: unused (passed through as a1 + 208, shifted left by 8)
- * @arg2: base value added to 208, then shifted left by 8 bits to form register offset
- * @arg3: pointer to a struct where results are stored:
- *          arg3[0] = 1 (int32_t, written last)
- *          arg3[1].b = result of first system_reg_read call (uint8_t, byte store at offset 4)
- *          arg3[2] = result of second system_reg_read call (int32_t, at offset 8)
+ * @unused: unused by the OEM routine.
+ * @channel: channel index; the register block is based on channel + 0xd0.
+ * @drop: user record that receives enable (always 1), lsize and fmark.
  *
  * Returns 0 on success.
  */
-static int32_t tisp_get_frame_drop(int32_t arg1, int32_t arg2, int32_t *arg3)
+static int32_t tisp_get_frame_drop(uint32_t unused, uint32_t channel,
+                                   struct tisp_frame_drop_user *drop)
 {
-    int *i = 0;
-	int32_t *s1;
-	int32_t *s0;
-	int32_t (*reg_read)(int32_t);
+	uint32_t base = T23_FRAME_DROP_CHANNEL_BASE(channel);
 
-	/* s1 = (arg2 + 208) << 8 */
-	s1 = (arg2 + 208) << 8;
+	(void)unused;
 
-	/* Load function pointer for system_reg_read */
-	reg_read = system_reg_read;
-
-	/* First call: system_reg_read(s1 + 288) i.e. s1 + 0x120 */
-	s0 = reg_read(s1 + 288);
-
-	/* Store result as byte at arg3[1] (offset 4) */
-	((uint8_t *)arg3)[1] = (uint8_t)s0;
-
-	/* Second call: system_reg_read(s1 + 292) i.e. s1 + 0x124 */
-	s0 = reg_read(s1 + 292);
-
-	/* Store result at arg3[2] (offset 8) */
-	((void **)arg3)[2] = s0;
-
-	/* Store 1 at arg3[0] (offset 0) */
-	((void **)arg3)[0] = 1;
+	drop->lsize = (uint8_t)system_reg_read(base + T23_FRAME_DROP_REG_LSIZE);
+	drop->fmark = system_reg_read(base + T23_FRAME_DROP_REG_FMARK);
+	drop->enable = 1;
 
 	return 0;
 }
@@ -87336,30 +87374,30 @@ static int tx_isp_vic_remove(struct platform_device *pdev)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006bff0 origin=model_output original=tx_isp_vin_remove */
+/*
+ * Unreferenced recovered VIN remove callback.  The lift lost the
+ * platform_get_drvdata() result, so the recovered body tears down with NULL
+ * arguments; keep exactly that call sequence until the callback is wired up.
+ */
 static int tx_isp_vin_remove(struct platform_device *pdev)
 {
-	uintptr_t arg1 = (uintptr_t)pdev;
-
 	void *drvdata;
-	void *s0;
-	void *s1;
+	void *vin;
 
-	private_platform_get_drvdata((void *)arg1);
-	drvdata = 0;
-	s0 = drvdata;
-	s1 = NULL;
+	(void)private_platform_get_drvdata(pdev);
+
+	drvdata = NULL;
+	vin = NULL;
 
 	if (drvdata != NULL) {
-		/* unsigned comparison: drvdata >= 0xfffff001u */
-		if ((uintptr_t)drvdata >= 0xfffff001u) {
-			s0 = NULL;
-		}
-		s1 = s0;
+		if (IS_ERR(drvdata))
+			drvdata = NULL;
+		vin = drvdata;
 	}
 
-	private_platform_set_drvdata((void *)arg1, NULL);
-	tx_isp_subdev_deinit(s1);
-	private_kfree(s0);
+	private_platform_set_drvdata(pdev, NULL);
+	tx_isp_subdev_deinit(vin);
+	private_kfree(vin);
 
 	return 0;
 }
@@ -87417,35 +87455,47 @@ static int tx_isp_ivdc_remove(struct platform_device *pdev)
 	return 0;
 }
 
+/*
+ * Frame-source device allocated by tx_isp_fs_probe(): the embedded subdev
+ * comes first, followed by the self pointer, the frame-channel array and
+ * its count.
+ */
+struct t23_fs_device {
+	u8 subdev[0xd4];
+	struct t23_fs_device *self;		/* set at the end of probe */
+	u32 reserved_0xd8;
+	struct t23_frame_channel_abi *channel_buffer;
+	u32 channel_count;
+	u32 initialized;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c1e4 origin=fragment_seed original=tx_isp_fs_remove */
+/*
+ * Unreferenced recovered remove callback.  The lifted body lost the drvdata
+ * argument of platform_get_drvdata() and the kfree() pointers; restore the
+ * frame-source device they would have used, following the T31 twin.
+ */
 static int tx_isp_fs_remove(struct platform_device *pdev)
 {
-    uint32_t *s0 = 0;
-    private_platform_get_drvdata(0);
-    uint32_t *v0 = 0;
-    uint32_t s1 = *(uint32_t *)((char *)v0 + 0xd4);
-    uint32_t v1 = *(uint32_t *)((char *)s1 + 0xe0);
-    uint32_t *a0;
-    uint32_t addr;
+	struct t23_fs_device *fs_dev = private_platform_get_drvdata(pdev);
+	struct t23_frame_channel_abi *channels;
+	uint32_t i;
 
-    while (1) {
-        a0 = *(uint32_t *)((char *)s1 + 0xdc);
-        if (s0 >= v1) {
-            break;
-        }
-        addr = (uintptr_t)s0 * 0x2ec + (uintptr_t)a0;
-        s0 = (void *)(uintptr_t)((uintptr_t)s0 + (1));
-        tx_isp_frame_chan_deinit(addr);
-        v1 = *(uint32_t *)((char *)s1 + 0xe0);
-    }
+	if (!fs_dev)
+		return 0;
 
-    if (a0 != 0) {
-        private_kfree((void *)0);
-    }
+	channels = fs_dev->channel_buffer;
+	for (i = 0; i < fs_dev->channel_count; i++)
+		tx_isp_frame_chan_deinit(
+			(struct tx_isp_frame_channel *)(void *)&channels[i]);
 
-    tx_isp_subdev_deinit(v0);
-    private_kfree((void *)s1);
-    return 0;
+	if (channels)
+		private_kfree(channels);
+
+	tx_isp_subdev_deinit((struct tx_isp_subdev *)(void *)fs_dev);
+	private_kfree(fs_dev);
+
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c29c origin=fragment_seed original=tx_isp_remove */
