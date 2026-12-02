@@ -20,6 +20,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - QEMU T10/T20 (`audit/t10-audit1201/qemu/cyc.sh`): 5 reloads with stream (T10 19-21 fps, T20 12-13 fps), 10
   day/night switches with tuning POSTs, `t20_top_irq_none` 0, 0 oops/warnings. Device proof owed on .31/.107 after the
   soak (DEVICE_PROOFS_OWED row 37).
+## 2026-12-02: T41 IVDC REQBUFS line buffer no longer dereferences NULL dma ops (openimp #1124)
+
+- `ivdc_pad_event_handle` REQBUFS (0x3000007, `driver/t41/tx_isp_t41_recovered.c`) allocates the line buffer with
+  `dma_alloc_coherent()`, as the stock tx-isp-t41.ko (0xf6dc..0xf764 = inlined dma_alloc_coherent; `get_dma_ops()`
+  falls back to `mips_dma_map_ops` at 0xf6f8). The lifted form set ops = NULL for a device without dma ops, its
+  `trap(0)` is a no-op, then it dereferenced `*ops`: oops on the first REQBUFS with the IVDC pad on.
+- Like stock: alloc-fail print carries line 656, invalid direct_mode text `[%s %d] [%s %d] Error!!! direct_mode = %d
+  is invalid` (line 689), `T41_IVDC_ALLOC_LINEBUF` height shifts unsigned (srl, 0xf664/0xf66c). direct_mode default 0
+  (stock SDK too) documented. Guard `tests/check_t41_ivdc_reqbufs.sh`.
+- check-soc t41: 1843 SAME, 1 DIFF (`ivdc_pad_event_handle`, the fixed function). T41 .34 smoke: runtime insmod,
+  stream snapshot 200, 0 oops (IVDC REQBUFS itself has no caller yet; device proof owed with #1108).
 
 ## 2026-12-01: T33 online LDC LUT address also in +0x1c for the vendor libimp (openimp #935, beyond vendor)
 

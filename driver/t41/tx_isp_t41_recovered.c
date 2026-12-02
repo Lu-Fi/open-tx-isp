@@ -2058,6 +2058,14 @@ static int ivdc_mem_line;
 module_param(ivdc_mem_line, int, 0);
 MODULE_PARM_DESC(ivdc_mem_line, "ivdc mem line");
 
+/*
+ * openimp #1124 F2 (documented, vendor-equal): default 0 like the stock SDK
+ * (tx-isp-funcs.c:99 "int direct_mode = 0;").  With the IVDC pad on, REQBUFS
+ * then refuses mode 0 with -EINVAL (stock 0xf7c8, line 689) unless the frame is
+ * wider than 3072 (mode 2) or user space sets the mode first (misc-ivdc
+ * ioctl "Set direct_mode", ivdc_misc_unlocked_ioctl).  No current caller: OpenIMP has no T41 IVDC path and no
+ * config sets direct_mode.
+ */
 static int direct_mode;
 module_param(direct_mode, int, 0);
 MODULE_PARM_DESC(direct_mode, "isp direct mode");
@@ -24277,7 +24285,7 @@ typedef uint32_t (*t41_ivdc_owner_t)(int32_t, int32_t, int32_t);
 		if (mem_line != 0)								\
 			(ivdc)->buf_size = (mem_line * 3 * (stride)) >> 1;			\
 		else {										\
-			int32_t height = (ivdc)->fmt.height;					\
+			uint32_t height = (ivdc)->fmt.height;	/* srl like stock 0xf664/0xf66c */	\
 			ivdc_mem_line = height >> 2;						\
 			(ivdc)->buf_size = (height * 3 * (stride)) >> 3;			\
 		}										\
@@ -24426,37 +24434,26 @@ int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
             T41_IVDC_ALLOC_LINEBUF(ivdc, width, stride);
             uint32_t reserved_paddr = ivdc_mem_paddr;
             if (reserved_paddr == 0) {
-                struct t41_ivdc_dev_dma_view *dev = rsd->dev;
-                int32_t size = ivdc->buf_size;
-                int32_t bad;
-                int32_t *ops;
-                if (dev != 0) {
-                    ops = dev->dma_ops;
-                    bad = (ops < 1) ? 1 : 0;
-                }
-                if (dev == 0 || ops == 0) {
-                    ops = NULL;
-                    bad = 1;
-                }
-                if (0 != bad)
-                    trap(0);
-                int32_t *coherent;
-                if (dma_alloc_from_coherent(dev, size, &ivdc->buf_paddr, &coherent) == 0) {
-                    int32_t alloc_fn = (int32_t)*ops;
-                    if (alloc_fn == 0)
-                        ivdc->buf_vaddr = 0;
-                    else {
-                        int32_t (*dma_alloc)(void *, int32_t, void *, int32_t, int32_t) = (int32_t (*)(void *, int32_t, void *, int32_t, int32_t))alloc_fn;
-                        ivdc->buf_vaddr = dma_alloc(dev, size, &ivdc->buf_paddr, 0x24000c0, 0);
-                    }
-                } else
-                    ivdc->buf_vaddr = coherent;
+                /*
+                 * openimp #1124: stock 0xf6dc..0xf764 is the inlined
+                 * dma_alloc_coherent(dev, buf_size, &buf_paddr, GFP_KERNEL):
+                 * get_dma_ops() takes dev->archdata.dma_ops (+0x124) and falls
+                 * back to mips_dma_map_ops when the device has none (0xf6f8),
+                 * then dma_alloc_from_coherent() / ops->alloc (gfp 0x24000c0).
+                 * The lifted form set ops = NULL, its trap(0) is a no-op here
+                 * and it then dereferenced *ops: oops on the first REQBUFS.
+                 */
+                struct device *dev = (struct device *)rsd->dev;
+                dma_addr_t pa = 0;
+
+                ivdc->buf_vaddr = (int32_t)(uintptr_t)dma_alloc_coherent(dev, ivdc->buf_size, &pa, GFP_KERNEL);
+                ivdc->buf_paddr = (int32_t)pa;
             } else {
                 ivdc->buf_paddr = reserved_paddr;
                 ivdc->buf_vaddr = reserved_paddr - 0x80000000;
             }
            if (ivdc->buf_vaddr == 0) {
-                isp_printf(2, "[%s %d] dma alloc frame buffer Failed\n", "ivdc_frame_channel_reqbufs");
+                isp_printf(2, "[%s %d] dma alloc frame buffer Failed\n", "ivdc_frame_channel_reqbufs", 656);
                 return 0xfffffff4;
             }
             isp_printf(0, "ivdc_paddr = 0x%08x\n", ivdc->buf_paddr);
@@ -24482,7 +24479,8 @@ int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
                     ivdc->regs[0x2c / 4] = 0;
                 } else {
                     /* stock: error print, -EINVAL, the buffer stays allocated */
-                    isp_printf(2, "[%s %d] direct_mode %d is not supported\n",
+                    isp_printf(2, "[%s %d] [%s %d] Error!!! direct_mode = %d is invalid\n",
+                               "ivdc_frame_channel_reqbufs", 689,
                                "ivdc_frame_channel_reqbufs", 689, mode);
                     return -EINVAL;
                 }
