@@ -20486,7 +20486,7 @@ int32_t tiziano_ydns_dn_params_refresh(void);
 int32_t tiziano_ydns_init(void);
 static int32_t tisp_ydns_refresh(uint32_t arg1);
 static int32_t tisp_ydns_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
-static int32_t tisp_ydns_param_array_set(uint32_t a0, uint32_t a1);
+static int32_t tisp_ydns_param_array_set(uint32_t param_id, uint32_t in_buf);
 static int32_t subsection_map(int32_t target, int32_t mapped_value,
                        int32_t blend_percent, int16_t *gamma_x,
                        int16_t *gamma_y, int32_t *lookup,
@@ -20953,7 +20953,7 @@ static int32_t tisp_g_draw_block_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_msca_Shd_ctrl(char arg1);
 static int32_t tisp_s_hldc_attr(int32_t channel, int16_t *attr);
 static int32_t tisp_g_hldc_attr(int32_t a0, int32_t a1);
-int32_t ispcore_sensor_ops_release_all_sensor(void *arg1);
+int32_t ispcore_sensor_ops_release_all_sensor(void *core_data);
 int32_t ispcore_sensor_ops_ioctl(void *arg1);
 char* ispcore_irq_fs_work(void);
 static void t23_fs_work_timed(struct work_struct *work)
@@ -20970,7 +20970,7 @@ int32_t isp_ch1_frame_dequeue_delay(void);
 static int32_t ispcore_frame_channel_dqbuf(void *arg1, int32_t arg2);
 int32_t ispcore_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
 static int32_t isp_fw_process(void);
-static int32_t ispcore_frame_channel_streamoff(int32_t *arg1);
+static int32_t ispcore_frame_channel_streamoff(int32_t *pad_data);
 static int dump_isp_info_open(struct inode *inode, struct file *file);
 static int32_t isp_core_cmd_set(uint32_t a0, uint32_t a1, uint32_t a2);
 int ispcore_sync_sensor_attr(struct tx_isp_subdev *sd, struct tx_isp_sensor_attribute *attr);
@@ -27009,52 +27009,67 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t csi_addr, uint32_t attr_addr)
 	return 0;
 }
 
+/* CSI device state touched by the activate path: the state word and the
+ * mutex that guards it. */
+struct t23_csi_dev_state {
+    uint8_t reserved_000[0x12c];
+    uint32_t state;                 /* 1 = idle, 2 = activated */
+    uint8_t reserved_130[0x4c0 - 0x130];
+    struct mutex mlock;
+};
+
+/* Sub-device prefix used by the CSI activate path. */
+struct t23_csi_subdev_prefix {
+    uint8_t reserved_000[0xbc];
+    struct clk **clks;
+    uint32_t clk_num;
+    uint8_t reserved_c4[0xd4 - 0xc4];
+    uintptr_t csi_dev;                  /* opaque CSI device handle */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005738 origin=fragment_seed original=tx_isp_csi_activate_subdev */
 int tx_isp_csi_activate_subdev(struct tx_isp_subdev *sd)
 {
-    uint32_t *s0;
-    uint32_t *s1;
-    uint32_t *s2;
-    uint32_t v1;
-    uint32_t *clk_list;
-    uint32_t count;
-    uint32_t *i;
+    struct t23_csi_subdev_prefix *subdev =
+        (struct t23_csi_subdev_prefix *)(void *)sd;
+    struct t23_csi_dev_state *csi_dev;
+    struct clk **clks;
+    uintptr_t csi_dev_addr;
+    uintptr_t offset;
+    uint32_t clk_num;
 
-    if (sd == 0) {
-        return -22;
-    }
+    BUILD_BUG_ON(offsetof(struct t23_csi_dev_state, state) != 0x12c);
+    BUILD_BUG_ON(offsetof(struct t23_csi_dev_state, mlock) != 0x4c0);
+    BUILD_BUG_ON(offsetof(struct t23_csi_subdev_prefix, clks) != 0xbc);
+    BUILD_BUG_ON(offsetof(struct t23_csi_subdev_prefix, clk_num) != 0xc0);
+    BUILD_BUG_ON(offsetof(struct t23_csi_subdev_prefix, csi_dev) != 0xd4);
 
-    s0 = (uintptr_t *)sd;
-    s1 = *(uint32_t *)((char *)sd + 0xd4);
+    if (!sd)
+        return -EINVAL;
 
-    if (s1 == 0) {
-        return -22;
-    }
+    csi_dev_addr = subdev->csi_dev;
+    if (csi_dev_addr == 0)
+        return -EINVAL;
 
-    if ((uintptr_t)s1 >= 0xfffff001u) {
-        return -22;
-    }
+    if (csi_dev_addr >= 0xfffff001u)
+        return -EINVAL;
 
-    s2 = s1 + 0x130;
-    private_mutex_lock((void *)s2);
+    csi_dev = (struct t23_csi_dev_state *)(void *)csi_dev_addr;
 
-    v1 = *(uint32_t *)((char *)s1 + 0x12c);
-    if (v1 == 1) {
-        *(uint32_t *)((char *)s1 + 0x12c) = 2;
-        clk_list = *(uint32_t **)((char *)s0 + 0xbc);
+    private_mutex_lock(&csi_dev->mlock);
 
-        if (clk_list != 0 && (uintptr_t)clk_list < 0xfffff001u) {
-            count = *(uint32_t *)((char *)s0 + 0xc0);
-            i = 0;
-            while (i < count) {
-                private_clk_enable(*clk_list);
-                i++;
-                clk_list++;
-            }
+    if (csi_dev->state == 1) {
+        csi_dev->state = 2;
+        clks = subdev->clks;
+
+        if (clks != NULL && (uintptr_t)clks < 0xfffff001u) {
+            clk_num = subdev->clk_num;
+            for (offset = 0; offset < clk_num; offset += sizeof(*clks))
+                private_clk_enable(*(struct clk **)((char *)clks + offset));
         }
     }
 
-    private_mutex_unlock((void *)s2);
+    private_mutex_unlock(&csi_dev->mlock);
     return 0;
 }
 
@@ -48907,48 +48922,127 @@ int32_t awb_interrupt_static(void)
 	return 1;
 }
 
+/* AWB statistics grid: the first 34 words of the parameter bank, packed
+ * into the 0xb004..0xb024 shadow registers as 8 four-byte cells. */
+struct t23_awb_zone_grid {
+    uint32_t word0;
+    uint32_t rows;
+    uint32_t enable;
+    uint32_t cols;
+    uint32_t zone_width[15];
+    uint32_t zone_height[15];
+};
+
+/* AWB threshold words 34..41 of the parameter bank. */
+struct t23_awb_threshold_words {
+    uint32_t reserved[2];
+    uint32_t rg_th_low;
+    uint32_t rg_th_high;
+    uint32_t bg_th_low;
+    uint32_t bg_th_high;
+    uint32_t pointpos_low;
+    uint32_t reserved2;
+    uint32_t cof_low;
+};
+
+/* Point position and coefficient halves kept in the AWB zone scratch and in
+ * the first CCM coefficient word. */
+struct t23_awb_zone_words {
+    uint32_t reserved[28];
+    uint32_t pointpos_high;
+};
+
+struct t23_awb_cof_high {
+    uint32_t value;
+};
+
+/* The AWB algorithm selector is the last word of the light-source table. */
+struct t23_awb_algo_words {
+    uint8_t reserved[76];
+    uint32_t algo;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000200b4 origin=fragment_seed original=tiziano_awb_set_hardware_param */
 int32_t tiziano_awb_set_hardware_param(void)
 {
-    uint32_t *awb_first_ptr = (uint32_t *)((char *)((char *)&awb_first));
-    uint32_t *awb_param = (uint32_t *)&_awb_parameter;
-    uint32_t *light_src = (uint32_t *)((char *)((char *)&_light_src + 0x4c));
-    uint32_t mode_flag = *(uint32_t *)((char *)((char *)&ModeFlag));
-    uint32_t awb_first = *awb_first_ptr;
+    struct t23_awb_zone_grid *grid =
+        (struct t23_awb_zone_grid *)(void *)_awb_parameter;
+    struct t23_awb_algo_words *light_src =
+        (struct t23_awb_algo_words *)(void *)_light_src;
+    struct t23_awb_zone_words *zone =
+        (struct t23_awb_zone_words *)(void *)tisp_wb_zone_attr;
+    struct t23_awb_threshold_words *th =
+        (struct t23_awb_threshold_words *)(void *)tiziano_ccm_t_linear;
+    struct t23_awb_cof_high *cof =
+        (struct t23_awb_cof_high *)(void *)tiziano_ccm_a_linear;
+    uint32_t mode_flag = ModeFlag;
 
-    if (awb_first == 0) {
-        *awb_first_ptr = 1;
-        system_reg_write(0xb004, awb_param[3] << 28 | awb_param[2] << 16 | awb_param[0] | awb_param[1] << 12);
-        system_reg_write(0xb008, awb_param[7] << 24 | awb_param[6] << 16 | awb_param[4] | awb_param[5] << 8);
-        system_reg_write(0xb00c, awb_param[11] << 24 | awb_param[10] << 16 | awb_param[8] | awb_param[9] << 8);
-        system_reg_write(0xb010, awb_param[15] << 24 | awb_param[14] << 16 | awb_param[12] | awb_param[13] << 8);
-        system_reg_write(0xb014, awb_param[18] << 16 | awb_param[17] << 8 | awb_param[16]);
-        system_reg_write(0xb018, awb_param[22] << 24 | awb_param[21] << 16 | awb_param[19] | awb_param[20] << 8);
-        system_reg_write(0xb01c, awb_param[26] << 24 | awb_param[25] << 16 | awb_param[23] | awb_param[24] << 8);
-        system_reg_write(0xb020, awb_param[30] << 24 | awb_param[29] << 16 | awb_param[27] | awb_param[28] << 8);
-        system_reg_write(0xb024, awb_param[33] << 16 | awb_param[32] << 8 | awb_param[31]);
+    BUILD_BUG_ON(sizeof(*grid) != 34 * sizeof(uint32_t));
+    BUILD_BUG_ON(offsetof(struct t23_awb_zone_grid, zone_width) != 4 * sizeof(uint32_t));
+    BUILD_BUG_ON(offsetof(struct t23_awb_zone_grid, zone_height) != 19 * sizeof(uint32_t));
+    BUILD_BUG_ON(sizeof(*light_src) != 80);
+    BUILD_BUG_ON(offsetof(struct t23_awb_algo_words, algo) != 76);
+    BUILD_BUG_ON(offsetof(struct t23_awb_zone_words, pointpos_high) != 0x70);
+    BUILD_BUG_ON(sizeof(*th) != 9 * sizeof(uint32_t));
+    BUILD_BUG_ON(offsetof(struct t23_awb_threshold_words, cof_low) != 8 * sizeof(uint32_t));
+
+    if (!awb_first) {
+        awb_first = 1;
+        system_reg_write(0xb004, grid->cols << 28 | grid->enable << 16 |
+                         grid->word0 | grid->rows << 12);
+        system_reg_write(0xb008, grid->zone_width[3] << 24 |
+                         grid->zone_width[2] << 16 | grid->zone_width[0] |
+                         grid->zone_width[1] << 8);
+        system_reg_write(0xb00c, grid->zone_width[7] << 24 |
+                         grid->zone_width[6] << 16 | grid->zone_width[4] |
+                         grid->zone_width[5] << 8);
+        system_reg_write(0xb010, grid->zone_width[11] << 24 |
+                         grid->zone_width[10] << 16 |
+                         grid->zone_width[8] | grid->zone_width[9] << 8);
+        system_reg_write(0xb014, grid->zone_width[14] << 16 |
+                         grid->zone_width[13] << 8 | grid->zone_width[12]);
+        system_reg_write(0xb018, grid->zone_height[3] << 24 |
+                         grid->zone_height[2] << 16 | grid->zone_height[0] |
+                         grid->zone_height[1] << 8);
+        system_reg_write(0xb01c, grid->zone_height[7] << 24 |
+                         grid->zone_height[6] << 16 | grid->zone_height[4] |
+                         grid->zone_height[5] << 8);
+        system_reg_write(0xb020, grid->zone_height[11] << 24 |
+                         grid->zone_height[10] << 16 |
+                         grid->zone_height[8] | grid->zone_height[9] << 8);
+        system_reg_write(0xb024, grid->zone_height[14] << 16 |
+                         grid->zone_height[13] << 8 | grid->zone_height[12]);
     }
 
-    if (*light_src != 0) {
-        system_reg_write_awb(1, 0xb028, 0xfff0001);
-        system_reg_write_awb(1, 0xb02c, 0xfff0001);
-        system_reg_write_awb(1, 0xb030, 0x100);
+    if (light_src->algo != 0) {
+        system_reg_write_awb(1, 0xb028, 0x0fff0001);
+        system_reg_write_awb(1, 0xb02c, 0x0fff0001);
+        system_reg_write_awb(1, 0xb030, 0x00000100);
         system_reg_write_awb(1, 0xb034, 0xffff0100);
     } else {
-        uint32_t val;
+        uint32_t pointpos_high;
+
         if (mode_flag == 1) {
-            system_reg_write_awb(1, 0xb028, ((uint32_t *)(((char *)&_awb_lowlight_rg_th + 0x1)))[0] << 16 | *(uint32_t *)&_awb_lowlight_rg_th);
-            system_reg_write_awb(1, 0xb02c, 0x3ff0001);
-            val = *(uint32_t *)((char *)((char *)&tisp_wb_zone_attr + 0x70));
+            /* The OEM reads the second RG threshold as an unaligned word
+             * one byte past the start of the low-light pair. */
+            system_reg_write_awb(1, 0xb028,
+                ((uint32_t *)((char *)&_awb_lowlight_rg_th + 1))[0] << 16 |
+                *(uint32_t *)(void *)&_awb_lowlight_rg_th);
+            system_reg_write_awb(1, 0xb02c, 0x03ff0001);
+            pointpos_high = zone->pointpos_high;
         } else if (mode_flag != 0) {
-            val = *(uint32_t *)((char *)((char *)&tisp_wb_zone_attr + 0x70));
+            pointpos_high = zone->pointpos_high;
         } else {
-            system_reg_write_awb(1, 0xb028, *(uint32_t *)((char *)((char *)&tiziano_ccm_t_linear + 0xc)) << 16 | *(uint32_t *)((char *)((char *)&tiziano_ccm_t_linear + 0x8)));
-            system_reg_write_awb(1, 0xb02c, *(uint32_t *)((char *)((char *)&tiziano_ccm_t_linear + 0x14)) << 16 | *(uint32_t *)((char *)((char *)&tiziano_ccm_t_linear + 0x10)));
-            val = *(uint32_t *)((char *)((char *)&tisp_wb_zone_attr + 0x70));
+            system_reg_write_awb(1, 0xb028,
+                th->rg_th_high << 16 | th->rg_th_low);
+            system_reg_write_awb(1, 0xb02c,
+                th->bg_th_high << 16 | th->bg_th_low);
+            pointpos_high = zone->pointpos_high;
         }
-        system_reg_write_awb(1, 0xb030, val << 16 | *(uint32_t *)((char *)((char *)&tiziano_ccm_t_linear + 0x18)));
-        system_reg_write_awb(1, 0xb034, *(uint32_t *)((char *)(uintptr_t)&tiziano_ccm_a_linear) << 16 | *(uint32_t *)((char *)((char *)&tiziano_ccm_t_linear + 0x20)));
+        system_reg_write_awb(1, 0xb030,
+            pointpos_high << 16 | th->pointpos_low);
+        system_reg_write_awb(1, 0xb034,
+            cof->value << 16 | th->cof_low);
         tiziano_awb_set_lum_th_freq();
     }
 
@@ -55351,46 +55445,55 @@ static int32_t tisp_ydns_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a21c origin=fragment_seed original=tisp_ydns_param_array_set */
-static int32_t tisp_ydns_param_array_set(uint32_t a0, uint32_t a1)
+/*
+ * OEM "set all" variant of the YDNS parameter setter: the dispatcher passes
+ * the whole IQ-bank block (edge_out followed by fourteen nine-word tables,
+ * the layout of regtrace_t23_ydns_tuning_image), so param_id is ignored and
+ * every live array is overwritten in one go.  The stock tail then re-applies
+ * the interpolated registers at the gain anchor (see the bss audit above)
+ * plus 0x200.
+ */
+static int32_t tisp_ydns_param_array_set(uint32_t param_id, uint32_t in_buf)
 {
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    const struct regtrace_t23_ydns_tuning_image *src =
+        (const struct regtrace_t23_ydns_tuning_image *)(uintptr_t)in_buf;
 
-    s1 = a1;
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ydns_edge_out_array, (void *)(uintptr_t)a1, 4);
+    BUILD_BUG_ON(sizeof(*src) != 0x1fcU);
+    (void)param_id;
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_mv_thres0_array, (void *)(uintptr_t)(s1 + 4), 36);
+    memcpy(&ydns_edge_out_array, &src->edge_out,
+           sizeof(ydns_edge_out_array));
+    memcpy(ydns_mv_thres0_array, src->mv_thres0,
+           sizeof(ydns_mv_thres0_array));
+    memcpy(ydns_mv_thres1_array, src->mv_thres1,
+           sizeof(ydns_mv_thres1_array));
+    memcpy(ydns_mv_thres2_array, src->mv_thres2,
+           sizeof(ydns_mv_thres2_array));
+    memcpy(ydns_fus_level_array, src->fus_level,
+           sizeof(ydns_fus_level_array));
+    memcpy(ydns_fus_min_thres_array, src->fus_min_thres,
+           sizeof(ydns_fus_min_thres_array));
+    memcpy(ydns_fus_max_thres_array, src->fus_max_thres,
+           sizeof(ydns_fus_max_thres_array));
+    memcpy(ydns_fus_sswei_array, src->fus_sswei,
+           sizeof(ydns_fus_sswei_array));
+    memcpy(ydns_fus_sewei_array, src->fus_sewei,
+           sizeof(ydns_fus_sewei_array));
+    memcpy(ydns_fus_mswei_array, src->fus_mswei,
+           sizeof(ydns_fus_mswei_array));
+    memcpy(ydns_fus_mewei_array, src->fus_mewei,
+           sizeof(ydns_fus_mewei_array));
+    memcpy(ydns_fus_uvwei_array, src->fus_uvwei,
+           sizeof(ydns_fus_uvwei_array));
+    memcpy(ydns_edge_wei_array, src->edge_wei,
+           sizeof(ydns_edge_wei_array));
+    memcpy(ydns_edge_div_array, src->edge_div,
+           sizeof(ydns_edge_div_array));
+    memcpy(ydns_edge_thres_array, src->edge_thres,
+           sizeof(ydns_edge_thres_array));
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_mv_thres1_array, (void *)(uintptr_t)(s1 + 40), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_mv_thres2_array, (void *)(uintptr_t)(s1 + 76), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_fus_level_array, (void *)(uintptr_t)(s1 + 112), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_fus_min_thres_array, (void *)(uintptr_t)(s1 + 148), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_fus_max_thres_array, (void *)(uintptr_t)(s1 + 184), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_fus_sswei_array, (void *)(uintptr_t)(s1 + 220), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_fus_sewei_array, (void *)(uintptr_t)(s1 + 256), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_fus_mswei_array, (void *)(uintptr_t)(s1 + 292), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_fus_mewei_array, (void *)(uintptr_t)(s1 + 328), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_fus_uvwei_array, (void *)(uintptr_t)(s1 + 364), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_edge_wei_array, (void *)(uintptr_t)(s1 + 400), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_edge_div_array, (void *)(uintptr_t)(s1 + 436), 36);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ydns_edge_thres_array, (void *)(uintptr_t)(s1 + 472), 36);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ydns_intp_reg_refresh)((*(uint32_t *)((char *)&sclk_name + -16112)) + 512);
-
-    v0 = 0;
-
+    tisp_ydns_intp_reg_refresh(
+        *(const uint32_t *)((const char *)&sclk_name - 16112) + 0x200);
     return 0;
 }
 
@@ -71723,49 +71826,98 @@ int32_t tiziano_ae_init_exp_th(void)
     return 0;
 }
 
+/*
+ * The eleven AE request words of the active tuning bank.  Word 7 is the
+ * reload request that t23_ae_bank_flags names, word 8 selects the WDR
+ * parameter bank (read by tiziano_ae_para_addr); words 2 and 3 are left
+ * untouched and the stock body raises the other update requests.
+ */
+#define T23_AE_REQ_RELOAD	7
+#define T23_AE_REQ_WDR_MODE	8
+
+struct t23_ae_wdr_request {
+    uint32_t request[11];
+};
+
+/*
+ * Live deflicker context (_flicker_t): source flicker rate, packed frame
+ * rate and frame geometry handed to tiziano_deflicker_expt().
+ */
+struct t23_flicker_ctx {
+    uint32_t flicker_hz;
+    uint32_t packed_fps;
+    uint32_t frame_height;
+    uint32_t frame_width;
+};
+
+/*
+ * Cached sensor-info fields the deflicker setup refreshes from (see
+ * struct t23_sensor_info_cache for the rest of the blob).
+ */
+struct t23_flicker_sensor {
+    uint8_t reserved_000[0x30];
+    uint32_t packed_fps;		/* 0x30 */
+    uint8_t reserved_034[0x48 - 0x34];
+    uint16_t frame_height;		/* 0x48 */
+    uint16_t frame_width;		/* 0x4a */
+};
+
+/*
+ * OEM AE WDR enable: raise the tuning-bank update requests, store the WDR
+ * mode in both flag words, publish the current sensor timing and geometry as
+ * the deflicker context, rebuild the exposure table and reload the AE
+ * hardware parameters for both channels.
+ */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000049c54 origin=fragment_seed original=tisp_ae_wdr_en */
 static int tisp_ae_wdr_en(int enable)
 {
-    uint32_t *v0;
-    uint32_t v1;
-    uint32_t *a0;
-    uint32_t *a1;
-    uint32_t *a2;
-    uint32_t *a3;
-    uint32_t *s0;
+    struct t23_ae_wdr_request *request =
+        (struct t23_ae_wdr_request *)((char *)tparams + 0x32bc);
+    struct t23_flicker_ctx *flicker =
+        (struct t23_flicker_ctx *)(void *)_flicker_t;
+    const struct t23_flicker_sensor *sensor =
+        (const struct t23_flicker_sensor *)(const void *)sensor_info;
+    uint32_t *wdr_mode_word =
+        (uint32_t *)((char *)&ivdc_threshold_line - 3476);
+    uint32_t packed_fps, frame_height, frame_width;
+
+    BUILD_BUG_ON(sizeof(*request) != 0x2cU);
+    BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, flicker_hz) != 0x00);
+    BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, packed_fps) != 0x04);
+    BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, frame_height) != 0x08);
+    BUILD_BUG_ON(offsetof(struct t23_flicker_ctx, frame_width) != 0x0c);
+    BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, packed_fps) != 0x30);
+    BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, frame_height) != 0x48);
+    BUILD_BUG_ON(offsetof(struct t23_flicker_sensor, frame_width) != 0x4a);
 
     regtrace_t23_ae_wdr_en = enable ? 1U : 0U;
-    v1 = 1;
-    v0 = (uintptr_t *)&sclk_name;
-    *(uint32_t *)((char *)((char *)&tparams + 0x32bc)) = v1;
-    v0 = (uintptr_t *)((char *)&tparams + 0x32bc);
-    *(uint32_t *)((char *)v0 + 4) = v1;
-    *(uint32_t *)((char *)v0 + 16) = v1;
-    *(uint32_t *)((char *)v0 + 20) = v1;
-    *(uint32_t *)((char *)v0 + 24) = v1;
-    *(uint32_t *)((char *)v0 + 32) = (uint32_t)enable;
-    *(uint32_t *)((char *)v0 + 36) = v1;
-    *(uint32_t *)((char *)v0 + 40) = v1;
-    *(uint32_t *)((char *)v0 + 28) = 0;
-    *(uint32_t *)((char *)&ivdc_threshold_line - 3476) = (uint32_t)enable;
-    v0 = (uintptr_t *)&sensor_info;
-    a3 = *(uint16_t *)((char *)v0 + 72);
-    a1 = *(uint32_t *)((char *)v0 + 48);
-    a2 = *(uint16_t *)((char *)v0 + 74);
-    a0 = (uintptr_t *)&_flicker_t;
-    v0 = (uintptr_t *)&_nodes_num;
-    v1 = a0;
-    *(uint32_t *)((char *)v1 + 4) = a1;
-    *(uint32_t *)((char *)v1 + 8) = a2;
-    *(uint32_t *)((char *)v1 + 12) = a3;
-    v0 = (uintptr_t *)&_deflick_lut;
-    a0 = (uintptr_t *)&_flicker_t;
-    tiziano_deflicker_expt(*(uint32_t *)((char *)((char *)&_flicker_t)), a1, a2, a3, (uint32_t *)&_deflick_lut, (uint32_t *)&_nodes_num);
+
+    request->request[0] = 1;
+    request->request[1] = 1;
+    request->request[4] = 1;
+    request->request[5] = 1;
+    request->request[6] = 1;
+    request->request[T23_AE_REQ_WDR_MODE] = (uint32_t)enable;
+    request->request[9] = 1;
+    request->request[10] = 1;
+    request->request[T23_AE_REQ_RELOAD] = 0;
+    *wdr_mode_word = (uint32_t)enable;
+
+    packed_fps = sensor->packed_fps;
+    frame_height = sensor->frame_height;
+    frame_width = sensor->frame_width;
+    flicker->packed_fps = packed_fps;
+    flicker->frame_height = frame_height;
+    flicker->frame_width = frame_width;
+
+    tiziano_deflicker_expt(flicker->flicker_hz, packed_fps,
+                           frame_height, frame_width,
+                           (uint32_t *)(void *)_deflick_lut,
+                           (uint32_t *)&_nodes_num);
     tiziano_ae_init_exp_th();
     tiziano_ae_para_addr();
-    s0 = (uintptr_t *)&tiziano_ae_set_hardware_param;
-    tiziano_ae_set_hardware_param(0, (uintptr_t)&_ae_parameter, 1);
-    tiziano_ae_set_hardware_param(1, (uintptr_t)&_ae_parameter, 1);
+    tiziano_ae_set_hardware_param(0, (uintptr_t)_ae_parameter, 1);
+    tiziano_ae_set_hardware_param(1, (uintptr_t)_ae_parameter, 1);
     return 0;
 }
 
@@ -84315,44 +84467,64 @@ static int32_t tisp_g_hldc_attr(int32_t a0, int32_t a1)
 	return ret;
 }
 
+/* First ops slot of a subdev: release() is called without arguments. */
+struct t23_ispcore_subdev_ops {
+	sensor_op_func_t release;		/* +0x00 */
+};
+
+struct t23_ispcore_subdev {
+	unsigned char pad[0xc4];
+	struct t23_ispcore_subdev_ops *ops;	/* +0xc4 */
+};
+
+struct t23_ispcore_device {
+	unsigned char pad[0x38];
+	struct t23_ispcore_subdev *subdev[16];	/* +0x38..+0x77 */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000681a0 origin=model_output original=ispcore_sensor_ops_release_all_sensor */
-int32_t ispcore_sensor_ops_release_all_sensor(void *arg1)
+int32_t ispcore_sensor_ops_release_all_sensor(void *core_data)
 {
+	struct t23_ispcore_device *core = core_data;
+	struct t23_ispcore_subdev **slot = core->subdev;
+	struct t23_ispcore_subdev **end = core->subdev + 16;
 	int32_t *result = 0;
-	int32_t *s1 = (int32_t *)((uintptr_t)arg1 + 0x38);
-	int32_t *s0 = (int32_t *)((uintptr_t)arg1 + 0x78);
-	const int32_t ERR_CODE = -515;
+	const int32_t ERR_CODE = T23_ENOIOCTLCMD;
 
 	while (1) {
-		void *a0 = (void *)*s1;
-		if (a0 == NULL) {
-			s1++;
+		struct t23_ispcore_subdev *subdev = *slot;
+
+		if (subdev == NULL) {
+			slot++;
 		} else {
-			int32_t *v0_1 = *(int32_t **)((uintptr_t)a0 + 0xc4);
-			if (v0_1 != NULL) {
-				int32_t *v0_ptr = *v0_1;
-				if (v0_ptr != NULL) {
-					sensor_op_func_t func = (sensor_op_func_t)(uintptr_t)v0_ptr;
+			struct t23_ispcore_subdev_ops *ops = subdev->ops;
+
+			if (ops != NULL) {
+				int32_t *release = (int32_t *)(uintptr_t)ops->release;
+
+				if (release != NULL) {
+					sensor_op_func_t func = (sensor_op_func_t)(uintptr_t)release;
+
 					result = func();
 					if (result == 0) {
-						s1++;
+						slot++;
 					} else if (result == ERR_CODE) {
 						result = ERR_CODE;
-						s1++;
+						slot++;
 					} else {
 						break;
 					}
 				} else {
 					result = ERR_CODE;
-					s1++;
+					slot++;
 				}
 			} else {
 				result = ERR_CODE;
-				s1++;
+				slot++;
 			}
 		}
 
-		if (s1 == s0) {
+		if (slot == end) {
 			if (result == ERR_CODE)
 				return 0;
 			break;
@@ -84597,50 +84769,115 @@ static int32_t isp_fw_process(void)
     return 0;
 }
 
+/*
+ * Frame-channel channel record cleared by STREAMOFF.  Its prefix is the t21
+ * channel ABI: the 112-byte format block, channel id, state word, remote pad
+ * and the state spinlock at +0x9c.
+ */
+struct t23_streamoff_channel {
+	struct t23_frame_image_format format;
+	uint32_t channel_id;		/* +0x70 */
+	uint32_t state;			/* +0x74: 4 = streaming, 3 = stopped */
+	void *remote_pad;		/* +0x78 */
+	void *format_descriptor;	/* +0x7c */
+	uint8_t reserved_080[0x9c - 0x80];
+	spinlock_t state_lock;		/* +0x9c */
+};
+
+/* Frame-channel pad that the STREAMOFF event receives. */
+struct t23_streamoff_pad {
+	void *owner;			/* +0x00: owner sub-device */
+	uint8_t reserved_004[0x1c - 0x04];
+	uint8_t state;			/* +0x1c */
+	uint8_t reserved_01d[0x20 - 0x1d];
+	struct t23_streamoff_channel channel;	/* +0x20 */
+};
+
+/* Counter block whose two counters STREAMOFF clears. */
+struct t23_streamoff_counters {
+	uint8_t reserved_000[0xa0];
+	uint32_t out_frames;		/* +0xa0 */
+	uint8_t reserved_a4[0xb0 - 0xa4];
+	uint32_t losed_frames;		/* +0xb0 */
+};
+
+/* Owner prefix used by the stop path: the core handle is loaded through a
+ * uintptr_t index (word 0xd4, i.e. byte offset 0x350). */
+struct t23_streamoff_core;
+
+struct t23_streamoff_owner {
+	uint8_t reserved_000[0x350];
+	struct t23_streamoff_core *core;
+};
+
+struct t23_streamoff_core {
+	uint8_t reserved_000[0x160];
+	int32_t stop_mode;		/* +0x160: 1 = call the stop callback */
+	uint8_t reserved_164[0x180 - 0x164];
+	uint32_t exception_gate;	/* +0x180 */
+	uint8_t reserved_184[0x1d0 - 0x184];
+	int32_t (*stop_cb)(void *priv, int32_t event);	/* +0x1d0 */
+	void *stop_cb_priv;		/* +0x1d4 */
+	uint8_t reserved_1d8[0x480 - 0x1d8];
+	struct t23_streamoff_counters *counters;	/* +0x480 */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000687fc origin=model_output original=ispcore_frame_channel_streamoff */
-static int32_t ispcore_frame_channel_streamoff(int32_t *arg1)
+static int32_t ispcore_frame_channel_streamoff(int32_t *pad_data)
 {
-	void *v0 = *(void **)arg1;
-	void *s0 = NULL;
-	int32_t v1;
-	void *s2 = arg1 + 8;
-	void *s4;
-	unsigned long *var_28;
+	struct t23_streamoff_pad *pad =
+		(struct t23_streamoff_pad *)(void *)pad_data;
+	struct t23_streamoff_channel *channel = &pad->channel;
+	struct t23_streamoff_owner *owner;
+	struct t23_streamoff_core *core = NULL;
+	struct t23_streamoff_counters *counters;
+	unsigned long flags = 0;
+	uint32_t pad_state;
 
-	/* v0 = *arg1; s1 = arg1 */
-	if (v0 != NULL && (uintptr_t)v0 < 0xfffff001UL)
-		s0 = *(void **)((uintptr_t *)v0 + 0xd4);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_pad, state) != 0x1c);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_pad, channel) != 0x20);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_channel, state) != 0x74);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_channel, state_lock) != 0x9c);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_owner, core) != 0x350);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_core, stop_mode) != 0x160);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_core, exception_gate) != 0x180);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_core, stop_cb) != 0x1d0);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_core, stop_cb_priv) != 0x1d4);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_core, counters) != 0x480);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_counters, out_frames) != 0xa0);
+	BUILD_BUG_ON(offsetof(struct t23_streamoff_counters, losed_frames) != 0xb0);
+	BUILD_BUG_ON(sizeof(struct t23_frame_image_format) != 0x70);
 
-	/* v1 = *(s0 + 0x160); s2 = arg1[8]; s4 = *(s0 + 0x120) */
-	v1 = *(int32_t *)((uintptr_t)s0 + 0x160);
-	s4 = *(void **)((uintptr_t *)s0 + 0x120);
+	owner = (struct t23_streamoff_owner *)(void *)pad->owner;
+	if (owner != NULL && (uintptr_t)owner < 0xfffff001UL)
+		core = owner->core;
 
-	if (v1 == 1) {
-		/* callback path: *(s0+0x1d0)(*(s0+0x1d4), 0) */
-		int32_t (*callback)(void *, int32_t) = *(int32_t **)((uintptr_t)s0 + 0x1d0);
-		if (callback != NULL) {
-			callback(*(void **)((uintptr_t)s0 + 0x1d4), 0);
-		}
+	counters = core->counters;
+
+	if (core->stop_mode == 1) {
+		if (core->stop_cb != NULL)
+			core->stop_cb(core->stop_cb_priv, 0);
 		return 0;
 	}
 
-	/* v1 != 1 path */
-	uint8_t s5 = *(uint8_t *)(arg1 + 7);
+	pad_state = pad->state;
 
-	if (s5 == 4) {
-		var_28 = 0;
-		__private_spin_lock_irqsave((unsigned int *)((uintptr_t)s2 + 0x9c), &var_28);
+	if (pad_state == 4) {
+		__private_spin_lock_irqsave(&channel->state_lock, &flags);
 
-		if (*(int32_t *)((uintptr_t)s2 + 0x74) == s5) {
-			private_spin_unlock_irqrestore((unsigned int *)((uintptr_t)s2 + 0x9c), var_28);
-			*(int32_t *)((uintptr_t)s2 + 0x74) = 3;
-			*(uint8_t *)(arg1 + 7) = 3;
-			memset(s2, 0, 0x70);
-			*(int32_t *)((uintptr_t)s4 + 0xa0) = 0;
-			*(int32_t *)((uintptr_t)s4 + 0xb0) = 0;
-			*(int32_t *)((uintptr_t)s0 + 0x180) = 0;
+		if (channel->state == pad_state) {
+			private_spin_unlock_irqrestore(&channel->state_lock,
+						       flags);
+			channel->state = 3;
+			pad->state = 3;
+			memset(&channel->format, 0,
+			       sizeof(channel->format));
+			counters->out_frames = 0;
+			counters->losed_frames = 0;
+			core->exception_gate = 0;
 		} else {
-			private_spin_unlock_irqrestore((unsigned int *)((uintptr_t)s2 + 0x9c), var_28);
+			private_spin_unlock_irqrestore(&channel->state_lock,
+						       flags);
 		}
 	}
 
