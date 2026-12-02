@@ -9292,7 +9292,7 @@ static int32_t isp_core_tuning_event(void *arg1, int32_t arg2);
 struct t23_tuning_data;
 static struct t23_tuning_data *isp_core_tuning_init(uint32_t core_dev);
 static void isp_core_tuning_deinit(int32_t arg1);
-static uint32_t private_math_exp2(uint32_t a0, uint32_t a1, uint32_t a2);
+static uint32_t private_math_exp2(uint32_t value, char input_precision, char output_precision);
 int private_clk_enable(struct clk *clk);
 void private_clk_disable(struct clk *clk);
 void private_clk_put(struct clk *clk);
@@ -9312,7 +9312,7 @@ int32_t private_driver_get_interface(void);
 static int32_t private_leading_one_position(uint32_t value);
 static int32_t private_log2_int_to_fixed(uint32_t value, char precision, char output_shift);
 static int32_t private_log2_fixed_to_fixed(uint32_t value, int32_t input_precision, char output_precision);
-static int32_t private_leading_one_position_64(uint32_t arg1, uint32_t arg2);
+static int32_t private_leading_one_position_64(uint32_t value_lo, uint32_t value_hi);
 static int32_t private_log2_int_to_fixed_64(uint32_t value_lo, uint32_t value_hi, char out_precision, char shift_out);
 static int32_t private_log2_fixed_to_fixed_64(uint32_t value_lo, uint32_t value_hi, int32_t input_precision, char output_precision);
 static int private_platform_driver_register(struct platform_driver *drv);
@@ -20372,7 +20372,7 @@ int32_t tisp_awb_set_ct_trend(int32_t unused0, uint32_t trend0, uint32_t trend1,
                               uint32_t trend4, uint32_t trend5);
 int32_t tisp_awb_get_ct_trend(uint32_t unused, uintptr_t out_addr);
 static int32_t tisp_awb_param_array_get(int32_t arg1, void *arg2, int32_t *arg3);
-static int32_t tisp_awb_param_array_set(uint32_t a0, uint32_t a1);
+static int32_t tisp_awb_param_array_set(uint32_t unused, const void *in_buf);
 static int32_t * tisp_awb_algo_init(int32_t arg1, int32_t arg2, int32_t arg3);
 static int32_t tisp_awb_algo_handle(void *ctx, uintptr_t unused);
 static int32_t tisp_awb_deinit(void);
@@ -32630,59 +32630,16 @@ static void isp_core_tuning_deinit(int32_t arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009db0 origin=fragment_seed original=private_math_exp2 */
-static uint32_t private_math_exp2(uint32_t a0, uint32_t a1, uint32_t a2)
+/*
+ * Fixed-point 2^x in Q(output_precision) with `input_precision` fractional
+ * bits.  Same adapter as the T21 sibling; the Q30 table and the linear
+ * interpolation live in tx_isp_exp2_u32().
+ */
+static uint32_t private_math_exp2(uint32_t value, char input_precision,
+                                  char output_precision)
 {
-    uintptr_t *a3 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *t0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    a1 = a1 & 255;
-    t0 = 1;
-    v1 = (uintptr_t)t0 << a1;
-    v1 = v1 - 1;
-    a3 = 0;
-    v0 = a1 < 6;
-    v1 = v1 & a0;
-
-    s1 = a2 & 255;
-    s2 = a0 >> a1;
-
-    a3 = a3 + 2400;
-    if (v0 == 0) { goto private_math_exp20x6c; }
-
-    a2 = 5;
-    a1 = a2 - a1;
-    v1 = v1 << a1;
-    v1 = v1 << 2;
-    v1 = a3 + v1;
-    v0 = 30;
-    v0 = (uintptr_t)v0 - (uintptr_t)s1;
-
-    v1 = *(uint32_t *)((char *)v1 + 0);
-    v0 = (uintptr_t)v0 - (uintptr_t)s2;
-
-    v0 = v1 >> (uintptr_t)v0;
-    goto private_math_exp20xcc;
-
-private_math_exp20x6c:
-    s0 = *(uint32_t *)((char *)((uintptr_t)a3 + ((v1 >> (a1 - 5)) << 2)) + 0);
-    t0 = (uintptr_t)t0 << (a1 - 5);
-    t0 = t0 - 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)__lshrdi3)((*(uint32_t *)((char *)((uintptr_t)a3 + (((v1 >> (a1 - 5)) + 1) << 2)) + 0)) - (uintptr_t)s0, ((v1 >> (a1 - 5)) + 1) << 2, a1 - 5, (uintptr_t)a3 + (((v1 >> (a1 - 5)) + 1) << 2));
-
-    v0 = (uintptr_t)s0 + (uintptr_t)v0;
-    s0 = 30;
-    s1 = (uintptr_t)s0 - (uintptr_t)s1;
-    s0 = (uintptr_t)s1 - (uintptr_t)s2;
-    v0 = (uintptr_t)v0 >> (uintptr_t)s0;
-
-private_math_exp20xcc:
-
-    return (uint32_t)v0;
+    return tx_isp_exp2_u32(value, (uint8_t)input_precision,
+                           (uint8_t)output_precision);
 }
 
 int private_clk_enable(struct clk *clk)
@@ -32867,57 +32824,45 @@ static int32_t private_log2_fixed_to_fixed(uint32_t value, int32_t input_precisi
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a168 origin=model_output original=private_leading_one_position_64 */
-static int32_t private_leading_one_position_64(uint32_t arg1, uint32_t arg2) {
-    int32_t *result = 0;
+/*
+ * Index of the most significant set bit of the 64-bit value `value_hi:value_lo`
+ * (0..63, 0 for zero).  The o32 ABI passes the value as two 32-bit halves; the
+ * body keeps the T41 twin's names and shift ladder on the reassembled value.
+ */
+static int32_t private_leading_one_position_64(uint32_t value_lo, uint32_t value_hi)
+{
+    uint64_t value = ((uint64_t)value_hi << 32) | value_lo;
+    int32_t position = 0;
 
-    if (arg2 != 0) {
-        arg1 = arg2;
-        result = 32;
-        arg2 = 0;
+    if (value >= (1ULL << 32)) {
+        value >>= 32;
+        position += 32;
     }
 
-    if (arg1 == 0) {
-        return 0;
+    if (value >= (1U << 16)) {
+        value >>= 16;
+        position += 16;
     }
 
-    if (arg1 >= 0x10000) {
-        arg1 >>= 16;
-        arg2 = 0;
-        result = (void *)(uintptr_t)((uintptr_t)result + (16));
+    if (value >= (1U << 8)) {
+        value >>= 8;
+        position += 8;
     }
 
-    if (arg1 >= 256) {
-        arg1 >>= 8;
-        arg2 = 0;
-        result = (void *)(uintptr_t)((uintptr_t)result + (8));
+    if (value >= (1U << 4)) {
+        value >>= 4;
+        position += 4;
     }
 
-    if (arg1 >= 16) {
-        arg1 >>= 4;
-        arg2 = 0;
-        result = (void *)(uintptr_t)((uintptr_t)result + (4));
+    if (value >= (1U << 2)) {
+        value >>= 2;
+        position += 2;
     }
 
-    if (arg1 >= 4) {
-        arg1 >>= 2;
-        arg2 = 0;
-        result = (void *)(uintptr_t)((uintptr_t)result + (2));
-    }
+    if (value >= (1U << 1))
+        position++;
 
-    if (arg1 < 2) {
-        return result;
-    }
-
-    result = (void *)(uintptr_t)((uintptr_t)result + (1));
-
-    if ((arg2 >> 2) == 0) {
-        uint32_t combined = (arg2 << 30) | (arg1 >> 2);
-        if (combined < 2) {
-            return result;
-        }
-    }
-
-    return result + 1;
+    return position;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a204 origin=model_output original=private_log2_int_to_fixed_64 */
@@ -49419,57 +49364,60 @@ static int32_t tisp_awb_param_array_get(int32_t arg1, void *arg2, int32_t *arg3)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020e84 origin=fragment_seed original=tisp_awb_param_array_set */
-static int32_t tisp_awb_param_array_set(uint32_t a0, uint32_t a1)
+/*
+ * AWB parameter-array setter: `in_buf` holds the flat byte layout produced by
+ * tisp_awb_param_array_get().  Each block is copied into its parameter
+ * storage, the API status words are marked as set, and the hardware layer is
+ * refreshed.  The lift had typed the flat input as uint32_t *, scaling every
+ * byte offset by four; the offsets below are the byte offsets emitted by the
+ * getter.
+ */
+static int32_t tisp_awb_param_array_set(uint32_t unused, const void *in_buf)
 {
-    uint32_t *s1 = a1;
-    uint32_t *s5 = 1;
-    uint32_t *v0;
-    uint32_t v1;
+    const uint8_t *src = in_buf;
+    uint32_t *cluster_status = (uint32_t *)(void *)awb_cluster_api_status;
+    uint32_t *trend_status = (uint32_t *)(void *)awb_trend_api_status;
 
-    memcpy((void *)&_awb_parameter, (void *)a1, 180);
-    memcpy((void *)&_pixel_cnt_th, (void *)(s1 + 180), 4);
-    memcpy((void *)&_awb_lowlight_rg_th, (void *)(s1 + 184), 8);
-    memcpy((void *)&_AwbPointPos, (void *)(s1 + 192), 8);
-    memcpy((void *)&_awb_cof, (void *)(s1 + 200), 8);
-    memcpy((void *)&_awb_mf_para, (void *)(s1 + 208), 24);
-    memcpy((void *)&_awb_mode, (void *)(s1 + 232), 12);
-    memcpy((void *)&_awb_ct, (void *)(s1 + 244), 4);
-    memcpy((void *)&_awb_ct_last, (void *)(s1 + 248), 4);
-    memcpy((void *)&_wb_static, (void *)(s1 + 252), 8);
-    memcpy((void *)&_light_src, (void *)(s1 + 260), 80);
-    memcpy((void *)&_light_src_num, (void *)(s1 + 340), 4);
-    memcpy((void *)&_rg_pos, (void *)(s1 + 344), 60);
-    memcpy((void *)&_bg_pos, (void *)(s1 + 404), 60);
-    memcpy((void *)&_awb_ct_th_ot_luxhigh, (void *)(s1 + 464), 16);
-    memcpy((void *)&_awb_ct_th_ot_luxlow, (void *)(s1 + 480), 16);
-    memcpy((void *)&_awb_ct_th_in, (void *)(s1 + 496), 16);
-    memcpy((void *)&_awb_ct_para_ot, (void *)(s1 + 512), 8);
-    memcpy((void *)&_awb_ct_para_in, (void *)(s1 + 520), 8);
-    memcpy((void *)&_awb_dis_tw, (void *)(s1 + 528), 12);
-    memcpy((void *)&_rgbg_weight, (void *)(s1 + 540), 900);
-    memcpy((void *)&_color_temp_mesh, (void *)(s1 + 1440), 900);
-    memcpy((void *)&_awb_wght, (void *)(s1 + 2340), 900);
-    memcpy((void *)&_rgbg_weight_ot, (void *)(s1 + 3240), 900);
-    memcpy((void *)&_ls_w_lut, (void *)(s1 + 4140), 2056);
-    memcpy((void *)&awb_cluster_api_status, (void *)(s1 + 6196), 8);
-    *(uint32_t *)((char *)((char *)&awb_cluster_api_status + 0x4)) = s5;
-    memcpy((void *)&awb_cluster_api_para, (void *)(s1 + 6204), 40);
-    memcpy((void *)&awb_trend_api_status, (void *)(s1 + 6244), 8);
-    *(uint32_t *)((char *)((char *)&awb_trend_api_status + 0x4)) = s5;
-    memcpy((void *)&awb_trend_api_para, (void *)(s1 + 6252), 28);
+    (void)unused;
 
-    v1 = *(uint32_t *)&awb_cluster_api_status;
-    v0 = 2;
-    if (v1 == v0) { goto tisp_awb_param_array_set0x2a0; }
-    memcpy((void *)&_awb_cluster, (void *)&awb_cluster_api_para, 40);
+    memcpy(&_awb_parameter, src, 0xb4);
+    memcpy(&_pixel_cnt_th, src + 0x0b4, 4);
+    memcpy(&_awb_lowlight_rg_th, src + 0x0b8, 8);
+    memcpy(&_AwbPointPos, src + 0x0c0, 8);
+    memcpy(&_awb_cof, src + 0x0c8, 8);
+    memcpy(&_awb_mf_para, src + 0x0d0, 0x18);
+    memcpy(&_awb_mode, src + 0x0e8, 0xc);
+    memcpy(&_awb_ct, src + 0x0f4, 4);
+    memcpy(&_awb_ct_last, src + 0x0f8, 4);
+    memcpy(&_wb_static, src + 0x0fc, 8);
+    memcpy(&_light_src, src + 0x104, 0x50);
+    memcpy(&_light_src_num, src + 0x154, 4);
+    memcpy(&_rg_pos, src + 0x158, 0x3c);
+    memcpy(&_bg_pos, src + 0x194, 0x3c);
+    memcpy(&_awb_ct_th_ot_luxhigh, src + 0x1d0, 0x10);
+    memcpy(&_awb_ct_th_ot_luxlow, src + 0x1e0, 0x10);
+    memcpy(&_awb_ct_th_in, src + 0x1f0, 0x10);
+    memcpy(&_awb_ct_para_ot, src + 0x200, 8);
+    memcpy(&_awb_ct_para_in, src + 0x208, 8);
+    memcpy(&_awb_dis_tw, src + 0x210, 0xc);
+    memcpy(&_rgbg_weight, src + 0x21c, 0x384);
+    memcpy(&_color_temp_mesh, src + 0x5a0, 0x384);
+    memcpy(&_awb_wght, src + 0x924, 0x384);
+    memcpy(&_rgbg_weight_ot, src + 0xca8, 0x384);
+    memcpy(&_ls_w_lut, src + 0x102c, 0x808);
+    memcpy(&awb_cluster_api_status, src + 0x1834, 8);
+    cluster_status[1] = 1;
+    memcpy(&awb_cluster_api_para, src + 0x183c, 0x28);
+    memcpy(&awb_trend_api_status, src + 0x1864, 8);
+    trend_status[1] = 1;
+    memcpy(&awb_trend_api_para, src + 0x186c, 0x1c);
 
-tisp_awb_param_array_set0x2a0:
-    v1 = *(uint32_t *)&awb_trend_api_status;
-    v0 = 2;
-    if (v1 == v0) { goto tisp_awb_param_array_set0x2c0; }
-    memcpy((void *)&_awb_trend, (void *)&awb_trend_api_para, 28);
+    /* status 2: the API owns the cluster / trend parameters */
+    if (cluster_status[0] != 2)
+        memcpy(&_awb_cluster, &awb_cluster_api_para, 0x28);
+    if (trend_status[0] != 2)
+        memcpy(&_awb_trend, &awb_trend_api_para, 0x1c);
 
-tisp_awb_param_array_set0x2c0:
     tiziano_awb_set_hardware_param();
     return 0;
 }
