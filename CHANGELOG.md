@@ -86,6 +86,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   empty frames; ramp mutation must fail. Before: 124 of 160 frames differed (transients, modes), now 0 of 640.
 - Note: steady-state gains were already equal; the 3000 K grey R/G gap of the box gate is not an AWB gain
   difference (box register dump 3000 K: WB gains open 0x500/0xa14 vs vendor 0x520/0x9fc, CCM differs with CT).
+## 2026-12-02: T41/T30 lifted isp_printf calls get the stock format + arguments (openimp #1129, #1130; host + check-soc only)
+
+- T41 `tx_isp_t41_recovered.c`: 179 short-argument `isp_printf` sites (fewer arguments than conversions, so a `%s`
+  read a stale register / stack word) now use the stock string of the same per-object `$LCnn` label (the lift mapped
+  all objects' labels to one table, so most strings were also wrong) and the stock argument list resolved from the
+  stock tx-isp-t41.ko 1.2.5 (md5 4bf4e6fb) call window (`__func__`, line, stack-slot values). The other 7 short sites
+  are in `#if 0` bodies (allowlisted). New strings live in `.rodata.t41_pf` / `.rodata.t30_pf` and the old pointer
+  arguments stay referenced through an empty asm, so check-soc changes only the fixed functions (T41 1797 SAME,
+  47 DIFF; T30 836 SAME, 4 DIFF).
+- T41 also: `vic_core_ops_ioctl` 0x1000005 (inlined `vic_set_internal_input`) uses the stock 16-byte entry and
+  52-byte record layout (lift scaled the offsets by the pointer type and stored at +0xcd4; not reachable today,
+  #1130); `func_adr_pars_display` prints value / divisor again (lost `div`); lifted STREAMON tail sets the
+  streaming bit (stock `ins`, the live path is `t41_frame_channel_streamon_clean`).
+- T30: SBUS-type prints (register 99 / release 176), LDC format and resolution prints (name of pad->sd, fourcc
+  bytes, width/height), frame-channel state print and the custom AE strategy prints pass the stock arguments.
+- Guard `tests/check_printf_args_1129.sh` (make check, `--mutate`), allowlist only for `#if 0` code.
 
 ## 2026-12-02: T10/T20 top ISR does not claim un-acked interrupts, line off while TOP_IRQ_ENABLE is 0 (openimp #1123, QEMU only)
 

@@ -6667,6 +6667,12 @@ int private_single_open_size(struct file *file, int (*show)(struct seq_file *, v
 void private_get_isp_priv_mem(unsigned int *phyaddr, unsigned int *size);
 struct proc_dir_entry *private_proc_create_data(const char *name, umode_t mode, struct proc_dir_entry *parent, const struct file_operations *proc_fops, void *data);
 int32_t isp_printf(uint32_t level, const char *fmt, ...);
+/* #1129: stock isp_printf formats / __func__ strings of the fixed short-argument sites (own section, keeps $LC order) */
+static const char t30_pf_sbus[] __attribute__((section(".rodata.t30_pf"))) = "%s[%d] the type of sensor SBUS hasn't been defined.\n";
+static const char t30_pf_register[] __attribute__((section(".rodata.t30_pf"))) = "subdev_sensor_ops_register_sensor";
+static const char t30_pf_release[] __attribute__((section(".rodata.t30_pf"))) = "subdev_sensor_ops_release_sensor";
+static const char t30_pf_ldc_fmt[] __attribute__((section(".rodata.t30_pf"))) = "%s can't support the fmt(%c%c%c%c)\n";
+static const char t30_pf_ldc_res[] __attribute__((section(".rodata.t30_pf"))) = "The module of %s couldn't support the resolution(%d*%d)\n";
 #ifndef TX_ISP_T30_SHARED_VIDEOBUF
 void *find_new_buffer(void);
 void isp_mem_init(void);
@@ -9344,7 +9350,8 @@ int subdev_sensor_ops_ioctl(void *file, unsigned int cmd, void *arg)
 				return -22;
 			}
 			if (type != 2) {
-				isp_printf(1, "%s[%d] the type of sensor SBUS hasn't been defined.\n", "subdev_sensor_ops_register_sensor");
+				/* #1129: stock 0x2454 -> shared print 0x25ec: a2 = __func__, a3 = 99 */
+				({ __asm__ volatile("" : : "r"("%s[%d] the type of sensor SBUS hasn't been defined.\n"), "r"("subdev_sensor_ops_register_sensor")); isp_printf(1, t30_pf_sbus, t30_pf_register, 99); });
 				return -22;
 			}
 register_sensor:
@@ -9435,7 +9442,8 @@ register_sensor:
 				if (stype != 1) {
 					if (stype == 2)
 						return 0;
-					isp_printf(1, "%s[%d] the type of sensor SBUS hasn't been defined.\n", "subdev_sensor_ops_release_sensor");
+					/* #1129: stock 0x285c..0x2868 -> shared print 0x25ec: a2 = __func__, a3 = 176 */
+					({ __asm__ volatile("" : : "r"("%s[%d] the type of sensor SBUS hasn't been defined.\n"), "r"("subdev_sensor_ops_release_sensor")); isp_printf(1, t30_pf_sbus, t30_pf_release, 176); });
 					return -22;
 				}
 				void *client = *(void **)((char *)node + 0xd4);
@@ -10252,7 +10260,7 @@ int32_t apical_isp_core_ops_s_ctrl(void **arg1, int32_t *arg2, int32_t arg3)
 				ret = apical_command(3, 0x57, a2 + 0x29, 0, &var_50);
 				if (ret == 0)
 					return 0;
-				isp_printf(1, "Custom Set AE strategy failure!reture value is %d,reason is %d\n", ret);
+				isp_printf(1, "Custom Set AE strategy failure!reture value is %d,reason is %d\n", ret, var_50);	/* #1129: stock 0x7e80 */
 				return 0;
 			}
 			case 0x8000023: {
@@ -10923,7 +10931,7 @@ apical_isp_core_ops_g_ctrl0x46c:
     if (v0 == 0) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
     /* fragment 100: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom Get AE strategy failure!reture value is %d,reason is %d\n", v0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, (uintptr_t)"Custom Get AE strategy failure!reture value is %d,reason is %d\n", (uintptr_t)v0, (uintptr_t)a3);	/* #1129: stock 0x8e64 a3 = the reason word (sp + 24) */ /* jalr target resolved by relocation */
 
     /* fragment 101: Branch */
     s0 = 0;
@@ -19075,8 +19083,9 @@ int32_t ldc_pad_event_handle(int32_t *arg1, int32_t arg2, int32_t *arg3)
         int32_t fmt = arg3[3];
         int32_t *dev = *(int32_t **)((char *)arg1 + 0x20);
         if (fmt != 0x3231564e && fmt != 0x3132564e) {
-            isp_printf(2, "%s can't support the fmt(%c%c%c%c)\n",
-                       *(int32_t **)((char *)arg1 + 0x20) ? *(int32_t **)((char *)arg1 + 0x20) : 0);
+            /* #1129: stock 0x14b04..0x14b34: name of pad->sd (sd + 8), then the four fourcc bytes (signed lb) */
+            ({ __asm__ volatile("" : : "r"("%s can't support the fmt(%c%c%c%c)\n"), "r"(*(int32_t **)((char *)arg1 + 0x20))); isp_printf(2, t30_pf_ldc_fmt, *(char **)(*(char **)arg1 + 8),
+                       ((int8_t *)arg3)[12], ((int8_t *)arg3)[13], ((int8_t *)arg3)[14], ((int8_t *)arg3)[15]); });
             return -22;
         }
         int32_t *params = ldc_user_params ? ldc_user_params : (int32_t *)&ldc_default_params;
@@ -19094,8 +19103,8 @@ int32_t ldc_pad_event_handle(int32_t *arg1, int32_t arg2, int32_t *arg3)
             params = (int32_t *)((char *)params + 0x450);
         }
         if (found == 0 || (uint32_t)found >= 0xfffff001) {
-            isp_printf(2, "The module of %s couldn't support the resolution(%d*%d)\n",
-                       *(int32_t **)((char *)arg1 + 0x20) ? *(int32_t **)((char *)arg1 + 0x20) : 0);
+            /* #1129: stock 0x14b9c..0x14bd0: name of pad->sd (sd + 8), width, height */
+            ({ __asm__ volatile("" : : "r"("The module of %s couldn't support the resolution(%d*%d)\n"), "r"(*(int32_t **)((char *)arg1 + 0x20))); isp_printf(2, t30_pf_ldc_res, *(char **)(*(char **)arg1 + 8), arg3[1], arg3[2]); });
             return -22;
         }
         int32_t max_w = *(int32_t *)((char *)dev + 0x114);
@@ -21643,7 +21652,7 @@ frame_channel_unlocked_ioctl0x9d0:
     a1 = (uint32_t *)&LC61;
     if (a3 == v0) { goto frame_channel_unlocked_ioctl0xa00; }
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC61, *(uint32_t *)((char *)s8 + 660));
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, (uintptr_t)&LC61, *(uint32_t *)((char *)s8 + 660), (uintptr_t)a3);	/* #1129: stock 0x18ec4 a3 = state (s8 + 676) */
 
     s0 = -1;
     goto frame_channel_unlocked_ioctl0x14c;

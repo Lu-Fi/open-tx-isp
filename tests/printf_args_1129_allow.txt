@@ -1,0 +1,5 @@
+# check_printf_args_1129.sh allowlist: "<soc> <function> <format prefix>" (#1129)
+# Only sites in bodies that are not compiled (#if 0: the live code is elsewhere) are allowed here.
+t41 tiziano_load_parameters [%s %d]
+t41 tisp_ae_malloc_cfg [%s %d] [error]
+t41 ispcore_core_ops_init [%s %d] [ %s:%d ]
