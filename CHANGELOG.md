@@ -34,6 +34,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   see #1109); T41 test camera smoke: load, stream, /proc reads, 0 oops.
 - Ghidra: project t41 now also holds the lift source `tx-isp-t41-4bf4e6fb.ko` (`decomp.sh vendor41l`); the older
   program `tx-isp-t41.ko` is a different build (other line numbers and addresses).
+## 2026-12-02: T41 /proc/jz/isp isp-w00 and isp-w01 writes like stock (openimp #1103)
+
+- isp-w00 `.write` = readable `t41_video_input_cmd_set` from stock tx-isp-t41.ko (md5 4bf4e6fb) 0x5e20..0x627c:
+  "r sen_reg <reg>" / "w sen_reg <reg> <val>" read / write one sensor register through the sensor core ops
+  g_register (+0x10) / s_register (+0x1c) with the register name from sensor +0xb4, stock texts in seq and the
+  w00 buffer that isp-w00 now shows; no sensor: stock print, return 0. isp-w01 `.write` = `t41_isp_csi_cmd_set`
+  (0x7bb0..0x7d6c): "reset" sets CSI state +0x174 = 3 under the +0x188 lock and restarts the PHY. Stock strings
+  in `.rodata.t41_1103w`, buffers in `.bss.t41_1103w`, the show reads the text through `la` (check-soc t41:
+  only video_input_cmd_show and tx_isp_csi_probe DIFF, the two handlers new). One difference: the w00 copy buffer
+  is also freed on a copy fault (stock leaks it for count <= 128). Guard `tests/check_t41_procfs_1103.sh --mutate`.
+  Not yet: isp-w02 (`isp_vic_cmd_set` snapraw), isp-ivdc (`proc_ivdc_writel`), `isp_save_cmd_set`.
 
 ## 2026-12-02: T41 isp_printf residue of the #1129 class: shared print tails, __func__ and per-object formats (openimp #1139)
 

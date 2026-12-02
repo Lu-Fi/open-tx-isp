@@ -8,7 +8,8 @@
 #  isp-fs   isp_framesource_fops (.data 0x166c): open dump_isp_framesource_open 0xfe80 = single_open_size(
 #           isp_framesource_show, 2048), filled in the FS probe, readable isp_framesource_show 0xfec8.
 # No proc fops may point at t41_unrecovered_proc_open (open = -EOPNOTSUPP).
-# --mutate: three reverted pieces must fail the check.
+# isp-w00 / isp-w01 writes: stock video_input_cmd_set 0x5e20 and isp_csi_cmd_set 0x7bb0 (tx-isp-t41.ko md5 4bf4e6fb).
+# --mutate: five reverted pieces must fail the check.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t41}
 f=$d/tx_isp_t41_recovered.c
@@ -33,7 +34,12 @@ need=[(body('dump_aisp_info_open'), r'single_open_size\([^;]*aisp_core_debug_sho
       (body('tx_isp_ivdc_show'), r't41_ivdc_fmt_rows\[17\]', 'tx_isp_ivdc_show prints the 18 stock rows'),
       (body('dump_isp_framesource_open'), r'single_open_size\([^;]*isp_framesource_show[^;]*2048\)', 'dump_isp_framesource_open: single_open_size(isp_framesource_show, 2048)'),
       (src, r'isp_framesource_fops\.open = dump_isp_framesource_open;', 'FS probe fills isp_framesource_fops'),
-      (body('isp_framesource_show'), r'n \* 820', 'isp_framesource_show walks the 820-byte channels')]
+      (body('isp_framesource_show'), r'n \* 820', 'isp_framesource_show walks the 820-byte channels'),
+      (fops('video_input_cmd_fops'), r'\.write = t41_video_input_cmd_set,', 'video_input_cmd_fops.write (isp-w00, stock video_input_cmd_set 0x5e20)'),
+      (src, r'isp_csi_fops\.write = t41_isp_csi_cmd_set;', 'isp_csi_fops.write (isp-w01, stock isp_csi_cmd_set 0x7bb0)'),
+      (body('t41_video_input_cmd_set'), r'op = \*\(void \*\*\)\(\*\(uintptr_t \*\)core \+ 0x10\);[\s\S]*op = \*\(void \*\*\)\(\*\(uintptr_t \*\)core \+ 0x1c\);', 'w00: g_register +0x10 / s_register +0x1c'),
+      (body('t41_isp_csi_cmd_set'), r'\*\(uint32_t \*\)\(dev \+ 0x174\) = 3;[\s\S]*csi_phy_start\(dev, 0\);', 'w01 reset: state +0x174 = 3, csi_phy_start(dev, 0)'),
+      (body('video_input_cmd_show'), r'la %0, t41_vin_cmd_text', 'isp-w00 shows the w00 command text')]
 for txt,rx,msg in need:
     if not re.search(rx, txt): print('missing: '+msg); bad=1
 if re.search(r'\.open = t41_unrecovered_proc_open', src): print('a proc fops still opens t41_unrecovered_proc_open'); bad=1
@@ -53,7 +59,9 @@ echo "check_t41_procfs_1103: ok (#1103 isp-m2, isp-ivdc, isp-fs open/show like s
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; n=0
 for m in 's/    return (int32_t)a2;/    return 0;/' \
 	 's/    .open = (int (\*)(struct inode \*, struct file \*))proc_ivdc_open,/    .open = t41_unrecovered_proc_open,/' \
-	 's/	isp_framesource_fops.open = dump_isp_framesource_open;/	isp_framesource_fops.open = NULL;/'; do
+	 's/	isp_framesource_fops.open = dump_isp_framesource_open;/	isp_framesource_fops.open = NULL;/' \
+	 's/    .write = t41_video_input_cmd_set,//' \
+	 's/(dev + 0x174) = 3;/(dev + 0x170) = 3;/'; do
 	n=$((n + 1)); sed "$m" "$f" > "$tmp/t.c"
 	cmp -s "$f" "$tmp/t.c" && { echo "check_t41_procfs_1103: mutation $n did not apply"; exit 1; }
 	run "$tmp/t.c" >/dev/null && { echo "check_t41_procfs_1103: mutation $n not detected"; exit 1; }

@@ -7201,8 +7201,11 @@ static struct file_operations tx_isp_fops = {
     .open = (int (*)(struct inode *, struct file *))tx_isp_open,
     .release = (int (*)(struct inode *, struct file *))tx_isp_release,
 };
+ssize_t t41_video_input_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos);   /* #1103, end of file */
+ssize_t t41_isp_csi_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos);
 static struct file_operations video_input_cmd_fops = {   /* openimp #1103: stock seq trio (libt41-firmware 1.2.5 .data 0x109c) */
     .owner = THIS_MODULE,
+    .write = t41_video_input_cmd_set,
     .open = (int (*)(struct inode *, struct file *))video_input_cmd_open,
     .llseek = seq_lseek,
     .read = seq_read,
@@ -13673,8 +13676,7 @@ int32_t video_input_cmd_show(uintptr_t a0)
 {
     /* openimp #1103: stock vendor41 video_input_cmd_show 0x14dec (0xe0 bytes): seq private = the VIN subdev, +0x110
      * the VIN device, state +0x130 < 4 -> "sensor doesn't work"; else the sensor id line and the command text.  The
-     * stock text buffer is what video_input_cmd_set stored; that handler is not recovered on T41 (the lifted
-     * video_input_cmd_buf is a 4-byte word other code uses as a stray anchor), so the text stays empty here. */
+     * stock text buffer is what video_input_cmd_set stored (t41_vin_cmd_text, written by t41_video_input_cmd_set). */
     struct seq_file *m = (struct seq_file *)(uintptr_t)a0;
     uintptr_t sd = (uintptr_t)m->private, vin = 0;
 
@@ -13685,7 +13687,12 @@ int32_t video_input_cmd_show(uintptr_t a0)
         return 0;
     }
     seq_printf(m, "------------>> sensor id: %d <<------------\n", 0);
-    seq_printf(m, "%s", "");
+    {
+        const char *t;
+
+        __asm__("la %0, t41_vin_cmd_text" : "=r"(t));   /* la: a C reference here moves the recovered layout */
+        seq_printf(m, "%s", *t ? t : "");
+    }
     return 0;
 }
 
@@ -14540,6 +14547,7 @@ int tx_isp_csi_probe(struct platform_device *pdev)
             isp_csi_fops.llseek = seq_lseek;
             isp_csi_fops.read = seq_read;
             isp_csi_fops.release = single_release;
+            isp_csi_fops.write = t41_isp_csi_cmd_set;   /* openimp #1103: stock .write = isp_csi_cmd_set */
             *(void **)((char *)v0 + 0x38) = &isp_csi_fops;
             *(void **)((char *)v0 + 0x18c) = req;
             private_spin_lock_init((char *)v0 + 0x188);
@@ -137436,3 +137444,141 @@ static noinline void t41_note(const char *fmt, ...)
 #include "tx_isp_t41_vae.h"
 #include "tx_isp_t41_awb_algo.h"
 #include "tx_isp_t41_dfg.h"
+
+/* openimp #1103: T41 /proc/jz/isp isp-w00 / isp-w01 write handlers, readable from stock tx-isp-t41.ko (md5 4bf4e6fb).
+ * Strings are the stock per-object $LC strings of each function (own section, so no recovered object moves). */
+#define T41W_S(n, s) static const char n[] __attribute__((section(".rodata.t41_1103w"))) = s
+T41W_S(t41w_no_sensor, "don't have active sensor, please set sensor firstly!\n");	/* $LC9 */
+T41W_S(t41w_r_sen, "r sen_reg");							/* $LC10 */
+T41W_S(t41w_err, "[%s %d] Error: [ %s:%d ]\n");					/* $LC11 */
+T41W_S(t41w_rd, "isp: sensor reg read 0x%x(0x%x)\n");				/* $LC12 */
+T41W_S(t41w_rd_ok, "reg:0x%x, value:0x%x, state:read ok");			/* $LC13 */
+T41W_S(t41w_w_sen, "w sen_reg");							/* $LC14 */
+T41W_S(t41w_wr, "isp: sensor reg write 0x%x(0x%x)\n");				/* $LC15 */
+T41W_S(t41w_wr_st, "reg:0x%x, value:0x%x, state:%s %s");			/* $LC16 */
+T41W_S(t41w_ok, "ok");								/* $LC17 */
+T41W_S(t41w_write, "write");							/* $LC18 */
+T41W_S(t41w_wr_null, "reg:0x%x, value:null, state:%s %s");			/* $LC19 */
+T41W_S(t41w_failed, "failed");							/* $LC20 */
+T41W_S(t41w_vin_fn, "video_input_cmd_set");					/* .rodata+1248 */
+T41W_S(t41w_no_node, "Can't ops the node!\n");					/* isp_csi_cmd_set $LC14 */
+T41W_S(t41w_reset, "reset");								/* $LC15 */
+T41W_S(t41w_mipi_s, "mipi reset start ...\n");					/* $LC16 */
+T41W_S(t41w_mipi_e, "mipi reset end ...\n");						/* $LC17 */
+T41W_S(t41w_pct_s, "%s");
+
+/* stock video_input_cmd_buf (.bss+176): the text isp-w00 shows; the lifted symbol of that name is a 4-byte word other
+ * code uses as an anchor, so the text lives in its own section */
+static char t41_vin_cmd_text[128] __attribute__((section(".bss.t41_1103w")));
+static char t41_csi_cmd_buf[33] __attribute__((section(".bss.t41_1103w")));	/* stock csi_cmd_buf .bss+304 */
+
+struct t41_dbg_register {		/* SDK tx-isp-device.h struct tx_isp_dbg_register, stock frame sp+24 */
+	char name[32];
+	int sensor_id;
+	int type;
+	unsigned int size;
+	unsigned long long reg;		/* sp+72 */
+	unsigned long long val;		/* sp+80 */
+};
+
+/* stock video_input_cmd_set 0x5e20..0x627c (.write of video_input_cmd_fops): seq = file->private_data, seq->private = the
+ * VIN subdev, +0x110 the VIN device, +0x11c its sensor subdev.  "r sen_reg <reg>" reads through the sensor core ops
+ * g_register (+0x10), "w sen_reg <reg> <val>" writes through s_register (+0x1c), both with the register name copied
+ * from sensor +0xb4; the result text goes to the w00 buffer.  No sensor: the stock print and return 0 (an `echo` then
+ * retries, vendor-equal).  Returns count. */
+noinline ssize_t t41_video_input_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
+{
+	struct seq_file *m = file->private_data;
+	uintptr_t sd = (uintptr_t)m->private, vin = 0, sns, core;
+	struct t41_dbg_register dbg;
+	unsigned int reg, val;
+	char *buf, *p, *end = NULL;
+	int (*op)(uintptr_t, struct t41_dbg_register *) = NULL;
+
+	if (sd && sd < 0xfffff001U)
+		vin = *(uintptr_t *)(sd + 0x110);				/* 0x5e4c..0x5e60 */
+	sns = vin && vin < 0xfffff001U ? *(uintptr_t *)(vin + 0x11c) : 0;	/* 0x5e74 */
+	if (!sns || sns >= 0xfffff001U) {
+		private_seq_printf(m, t41w_no_sensor);					/* 0x5e88..0x5ea0 */
+		return 0;
+	}
+	buf = private_kmalloc(count + 1, 0x24000c0);			/* 0x5ed4..0x5f14 kmalloc + memset */
+	if (!buf)
+		return -ENOMEM;
+	memset(buf, 0, count + 1);
+	if (private_copy_from_user(buf, ubuf, count)) {			/* 0x5f18..0x5f5c */
+		private_kfree(buf);	/* stock frees only for count > 128 (leak); freeing is the only difference */
+		return -EFAULT;
+	}
+	memset(&dbg, 0, sizeof(dbg));
+	if (!strncmp(buf, t41w_r_sen, strlen(t41w_r_sen))) {		/* 0x5f90..0x5fdc */
+		for (p = buf + strlen(t41w_r_sen) + 1; *p == ' '; p++)	/* 0x5fe4..0x6000, 0x60c0 */
+			;
+		reg = private_simple_strtoull(p, NULL, 0);
+		memcpy(dbg.name, (void *)(sns + 0xb4), sizeof(dbg.name));	/* 0x6018..0x6030 */
+		dbg.reg = reg;
+		core = *(uintptr_t *)(sns + 0xfc);				/* 0x60c8..0x60e8 */
+		if (core && core < 0xfffff001U && *(uintptr_t *)core && *(uintptr_t *)core < 0xfffff001U)
+			op = *(void **)(*(uintptr_t *)core + 0x10);
+		if (!op || op(sns, &dbg))
+			isp_printf(2, t41w_err, t41w_vin_fn, 825, t41w_vin_fn, 825);	/* 0x6040..0x606c */
+		val = (unsigned int)dbg.val;
+		private_seq_printf(m, t41w_rd, reg, val);				/* 0x6070..0x6090 */
+		sprintf(t41_vin_cmd_text, t41w_rd_ok, reg, val);		/* 0x6094..0x60b4 */
+	} else if (!strncmp(buf, t41w_w_sen, 9)) {			/* 0x6100..0x6138 */
+		for (p = buf + strlen(t41w_w_sen) + 1; *p == ' '; p++)	/* 0x6140..0x615c, 0x6248 */
+			;
+		reg = private_simple_strtoull(p, &end, 0);
+		val = private_simple_strtoull(end + 1, NULL, 0);			/* 0x6174..0x6184 */
+		private_seq_printf(m, t41w_wr, reg, val);				/* 0x6194..0x61ac */
+		memcpy(dbg.name, (void *)(sns + 0xb4), sizeof(dbg.name));
+		dbg.reg = reg;
+		dbg.val = val;
+		core = *(uintptr_t *)(sns + 0xfc);				/* 0x61ec..0x6208 */
+		if (core && core < 0xfffff001U && *(uintptr_t *)core && *(uintptr_t *)core < 0xfffff001U)
+			op = *(void **)(*(uintptr_t *)core + 0x1c);
+		if (op && !op(sns, &dbg))
+			sprintf(t41_vin_cmd_text, t41w_wr_st, reg, val, t41w_write, t41w_ok);	/* 0x6214..0x623c */
+		else
+			sprintf(t41_vin_cmd_text, t41w_wr_null, reg, t41w_write, t41w_failed);	/* 0x6250..0x6270 */
+	}
+	private_kfree(buf);							/* 0x5f64 */
+	return count;
+}
+
+/* stock isp_csi_cmd_set 0x7bb0..0x7d6c (.write of isp_csi_fops): seq->private = the CSI subdev, +0x10c the CSI device;
+ * none -> "Can't ops the node!" and return the seq count.  count <= 32 uses the static csi_cmd_buf (.bss+304), else a
+ * kmalloc'd copy.  "reset": state +0x174 = 3 under the +0x188 lock, csi_phy_start(dev, 0), between two printk.
+ * Returns count (-EFAULT on a copy fault). */
+noinline ssize_t t41_isp_csi_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
+{
+	struct seq_file *m = file->private_data;
+	uintptr_t sd = (uintptr_t)m->private, dev = 0;
+	int small = count < 33;
+	unsigned long flags = 0;
+	ssize_t ret = count;
+	char *buf;
+
+	if (sd && sd < 0xfffff001U)
+		dev = *(uintptr_t *)(sd + 0x10c);				/* 0x7bd0..0x7bf4 */
+	if (!dev || dev >= 0xfffff001U) {
+		private_seq_printf(m, t41w_no_node);					/* 0x7bfc..0x7c14 */
+		return m->count;
+	}
+	buf = small ? t41_csi_cmd_buf : private_kmalloc(count + 1, 0x24000c0);	/* 0x7c40..0x7c68, 0x7cb4 */
+	if (!buf)
+		return -ENOMEM;
+	if (private_copy_from_user(buf, ubuf, count)) {
+		ret = -EFAULT;							/* 0x7c94 */
+	} else if (!strncmp(buf, t41w_reset, 5)) {			/* 0x7cc0..0x7cf4 */
+		printk(t41w_mipi_s);
+		__private_spin_lock_irqsave((uint32_t)(dev + 0x188), (uintptr_t)&flags);	/* 0x7d0c..0x7d40 */
+		*(uint32_t *)(dev + 0x174) = 3;
+		private_spin_unlock_irqrestore((void *)(dev + 0x188), flags);
+		csi_phy_start(dev, 0);						/* 0x7d44..0x7d54 */
+		printk(t41w_mipi_e);
+	}
+	if (!small)
+		private_kfree(buf);
+	return ret;
+}
