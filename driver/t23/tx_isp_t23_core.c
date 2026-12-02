@@ -9583,7 +9583,7 @@ int32_t tx_isp_video_s_stream(void *arg1, int32_t arg2);
 static int32_t tx_isp_video_link_stream(void *arg1, int32_t arg2);
 static int32_t tx_isp_open(int32_t arg1, void *arg2);
 int tx_isp_notify(void *module, unsigned int notification, void *data);
-static int64_t find_subdev_link_pad(uintptr_t arg1, uintptr_t arg2);
+static int64_t find_subdev_link_pad(uintptr_t isp_dev, uintptr_t desc);
 static int32_t isp_subdev_release_clks(void *sd);
 int isp_subdev_init_clks(void * arg1, int32_t * arg2);
 static int32_t tx_isp_unregister_platforms(uintptr_t a0);
@@ -20373,7 +20373,8 @@ int32_t tisp_awb_set_ct_trend(int32_t unused0, uint32_t trend0, uint32_t trend1,
                               uint32_t trend2, uint32_t trend3,
                               uint32_t trend4, uint32_t trend5);
 int32_t tisp_awb_get_ct_trend(uint32_t unused, uintptr_t out_addr);
-static int32_t tisp_awb_param_array_get(int32_t arg1, void *arg2, int32_t *arg3);
+static int32_t tisp_awb_param_array_get(uint32_t unused, void *out_buf,
+                                        int32_t *out_size);
 static int32_t tisp_awb_param_array_set(uint32_t unused, const void *in_buf);
 static int32_t * tisp_awb_algo_init(int32_t arg1, int32_t arg2, int32_t arg3);
 static int32_t tisp_awb_algo_handle(void *ctx, uintptr_t unused);
@@ -20489,7 +20490,8 @@ int32_t tiziano_ydns_params_refresh(void);
 int32_t tiziano_ydns_dn_params_refresh(void);
 int32_t tiziano_ydns_init(void);
 static int32_t tisp_ydns_refresh(uint32_t arg1);
-static int32_t tisp_ydns_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
+static int32_t tisp_ydns_param_array_get(uint32_t unused, void *out_buf,
+                                         uint32_t *out_size);
 static int32_t tisp_ydns_param_array_set(uint32_t param_id, uint32_t in_buf);
 static int32_t subsection_map(int32_t target, int32_t mapped_value,
                        int32_t blend_percent, int16_t *gamma_x,
@@ -38797,9 +38799,14 @@ static void regtrace_t23_install_sensor_notify(uintptr_t sd)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010798 origin=fragment_seed original=find_subdev_link_pad */
-static int64_t find_subdev_link_pad(uintptr_t arg1, uintptr_t arg2)
+/*
+ * Resolve a pad description against the ISP device graph.  The common
+ * resolver reports its status through the third argument, which this legacy
+ * caller does not need.
+ */
+static int64_t find_subdev_link_pad(uintptr_t isp_dev, uintptr_t desc)
 {
-    return tx_isp_t23_resolve_link_pad(arg1, arg2, 0);
+    return tx_isp_t23_resolve_link_pad(isp_dev, desc, 0);
 #if 0 /* Preserved recovered resolver oracle; common code is live. */
     uintptr_t v0 = *(uintptr_t *)a3;
     uint32_t at = 0;
@@ -49340,66 +49347,83 @@ int32_t tisp_awb_get_ct_trend(uint32_t unused, uintptr_t out_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020aa0 origin=model_output original=tisp_awb_param_array_get */
-static int32_t tisp_awb_param_array_get(int32_t arg1, void *arg2, int32_t *arg3) {
-    *arg3 = 0;
-    memcpy(arg2, &_awb_parameter, 0xb4);
-    *arg3 += 0xb4;
-    memcpy(arg2 + *arg3, &_pixel_cnt_th, 4);
-    *arg3 += 4;
-    memcpy(arg2 + *arg3, &_awb_lowlight_rg_th, 8);
-    *arg3 += 8;
-    memcpy(arg2 + *arg3, &_AwbPointPos, 8);
-    *arg3 += 8;
-    memcpy(arg2 + *arg3, &_awb_cof, 8);
-    *arg3 += 8;
-    memcpy(arg2 + *arg3, &_awb_mf_para, 0x18);
-    *arg3 += 0x18;
-    memcpy(arg2 + *arg3, &_awb_mode, 0xc);
-    *arg3 += 0xc;
-    memcpy(arg2 + *arg3, &_awb_ct, 4);
-    *arg3 += 4;
-    memcpy(arg2 + *arg3, &_awb_ct_last, 4);
-    *arg3 += 4;
-    memcpy(arg2 + *arg3, &_wb_static, 8);
-    *arg3 += 8;
-    memcpy(arg2 + *arg3, &_light_src, 0x50);
-    *arg3 += 0x50;
-    memcpy(arg2 + *arg3, &_light_src_num, 4);
-    *arg3 += 4;
-    memcpy(arg2 + *arg3, &_rg_pos, 0x3c);
-    *arg3 += 0x3c;
-    memcpy(arg2 + *arg3, &_bg_pos, 0x3c);
-    *arg3 += 0x3c;
-    memcpy(arg2 + *arg3, &_awb_ct_th_ot_luxhigh, 0x10);
-    *arg3 += 0x10;
-    memcpy(arg2 + *arg3, &_awb_ct_th_ot_luxlow, 0x10);
-    *arg3 += 0x10;
-    memcpy(arg2 + *arg3, &_awb_ct_th_in, 0x10);
-    *arg3 += 0x10;
-    memcpy(arg2 + *arg3, &_awb_ct_para_ot, 8);
-    *arg3 += 8;
-    memcpy(arg2 + *arg3, &_awb_ct_para_in, 8);
-    *arg3 += 8;
-    memcpy(arg2 + *arg3, &_awb_dis_tw, 0xc);
-    *arg3 += 0xc;
-    memcpy(arg2 + *arg3, &_rgbg_weight, 0x384);
-    *arg3 += 0x384;
-    memcpy(arg2 + *arg3, &_color_temp_mesh, 0x384);
-    *arg3 += 0x384;
-    memcpy(arg2 + *arg3, &_awb_wght, 0x384);
-    *arg3 += 0x384;
-    memcpy(arg2 + *arg3, &_rgbg_weight_ot, 0x384);
-    *arg3 += 0x384;
-    memcpy(arg2 + *arg3, &_ls_w_lut, 0x808);
-    *arg3 += 0x808;
-    memcpy(arg2 + *arg3, &awb_cluster_api_status, 8);
-    *arg3 += 8;
-    memcpy(arg2 + *arg3, &awb_cluster_api_para, 0x28);
-    *arg3 += 0x28;
-    memcpy(arg2 + *arg3, &awb_trend_api_status, 8);
-    *arg3 += 8;
-    memcpy(arg2 + *arg3, &awb_trend_api_para, 0x1c);
-    *arg3 += 0x1c;
+/*
+ * AWB parameter-array getter: append every AWB parameter block to `out_buf`
+ * in the order of the flat tuning image and report the appended length in
+ * `out_size`.  The image starts with the 0xb4-byte parameter head.
+ */
+static int32_t tisp_awb_param_array_get(uint32_t unused, void *out_buf,
+                                        int32_t *out_size)
+{
+    uint8_t *dst = out_buf;
+
+    (void)unused;
+
+    *out_size = 0;
+    memcpy(dst + *out_size, &_awb_parameter, sizeof(_awb_parameter));
+    *out_size += sizeof(_awb_parameter);
+    memcpy(dst + *out_size, &_pixel_cnt_th, sizeof(_pixel_cnt_th));
+    *out_size += sizeof(_pixel_cnt_th);
+    memcpy(dst + *out_size, &_awb_lowlight_rg_th,
+           sizeof(_awb_lowlight_rg_th));
+    *out_size += sizeof(_awb_lowlight_rg_th);
+    memcpy(dst + *out_size, &_AwbPointPos, sizeof(_AwbPointPos));
+    *out_size += sizeof(_AwbPointPos);
+    memcpy(dst + *out_size, &_awb_cof, sizeof(_awb_cof));
+    *out_size += sizeof(_awb_cof);
+    memcpy(dst + *out_size, &_awb_mf_para, sizeof(_awb_mf_para));
+    *out_size += sizeof(_awb_mf_para);
+    memcpy(dst + *out_size, &_awb_mode, sizeof(_awb_mode));
+    *out_size += sizeof(_awb_mode);
+    memcpy(dst + *out_size, &_awb_ct, sizeof(_awb_ct));
+    *out_size += sizeof(_awb_ct);
+    memcpy(dst + *out_size, &_awb_ct_last, sizeof(_awb_ct_last));
+    *out_size += sizeof(_awb_ct_last);
+    memcpy(dst + *out_size, &_wb_static, sizeof(_wb_static));
+    *out_size += sizeof(_wb_static);
+    memcpy(dst + *out_size, &_light_src, sizeof(_light_src));
+    *out_size += sizeof(_light_src);
+    memcpy(dst + *out_size, &_light_src_num, sizeof(_light_src_num));
+    *out_size += sizeof(_light_src_num);
+    memcpy(dst + *out_size, &_rg_pos, sizeof(_rg_pos));
+    *out_size += sizeof(_rg_pos);
+    memcpy(dst + *out_size, &_bg_pos, sizeof(_bg_pos));
+    *out_size += sizeof(_bg_pos);
+    memcpy(dst + *out_size, &_awb_ct_th_ot_luxhigh,
+           sizeof(_awb_ct_th_ot_luxhigh));
+    *out_size += sizeof(_awb_ct_th_ot_luxhigh);
+    memcpy(dst + *out_size, &_awb_ct_th_ot_luxlow,
+           sizeof(_awb_ct_th_ot_luxlow));
+    *out_size += sizeof(_awb_ct_th_ot_luxlow);
+    memcpy(dst + *out_size, &_awb_ct_th_in, sizeof(_awb_ct_th_in));
+    *out_size += sizeof(_awb_ct_th_in);
+    memcpy(dst + *out_size, &_awb_ct_para_ot, sizeof(_awb_ct_para_ot));
+    *out_size += sizeof(_awb_ct_para_ot);
+    memcpy(dst + *out_size, &_awb_ct_para_in, sizeof(_awb_ct_para_in));
+    *out_size += sizeof(_awb_ct_para_in);
+    memcpy(dst + *out_size, &_awb_dis_tw, sizeof(_awb_dis_tw));
+    *out_size += sizeof(_awb_dis_tw);
+    memcpy(dst + *out_size, &_rgbg_weight, sizeof(_rgbg_weight));
+    *out_size += sizeof(_rgbg_weight);
+    memcpy(dst + *out_size, &_color_temp_mesh, sizeof(_color_temp_mesh));
+    *out_size += sizeof(_color_temp_mesh);
+    memcpy(dst + *out_size, &_awb_wght, sizeof(_awb_wght));
+    *out_size += sizeof(_awb_wght);
+    memcpy(dst + *out_size, &_rgbg_weight_ot, sizeof(_rgbg_weight_ot));
+    *out_size += sizeof(_rgbg_weight_ot);
+    memcpy(dst + *out_size, &_ls_w_lut, sizeof(_ls_w_lut));
+    *out_size += sizeof(_ls_w_lut);
+    memcpy(dst + *out_size, &awb_cluster_api_status,
+           sizeof(awb_cluster_api_status));
+    *out_size += sizeof(awb_cluster_api_status);
+    memcpy(dst + *out_size, &awb_cluster_api_para,
+           sizeof(awb_cluster_api_para));
+    *out_size += sizeof(awb_cluster_api_para);
+    memcpy(dst + *out_size, &awb_trend_api_status,
+           sizeof(awb_trend_api_status));
+    *out_size += sizeof(awb_trend_api_status);
+    memcpy(dst + *out_size, &awb_trend_api_para, sizeof(awb_trend_api_para));
+    *out_size += sizeof(awb_trend_api_para);
     return 0;
 }
 
@@ -55295,68 +55319,70 @@ static int32_t tisp_ydns_refresh(uint32_t arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029ff8 origin=fragment_seed original=tisp_ydns_param_array_get */
-static int32_t tisp_ydns_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
+/*
+ * YDNS parameter-array getter: append the YDNS tables to `out_buf` in the
+ * order of the flat tuning image and report the appended length in
+ * `out_size`.  The image is the single edge-out word followed by fourteen
+ * nine-word tables - the layout read back by tisp_ydns_param_array_set().
+ *
+ * The lift had typed the destination as a uint32_t pointer and had added the
+ * block length again on top of the running byte count, scaling and shifting
+ * every block; the byte-offset append below is the layout the setter and the
+ * dispatcher's flat parameter buffer expect.
+ */
+static int32_t tisp_ydns_param_array_get(uint32_t unused, void *out_buf,
+                                         uint32_t *out_size)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
+    uint8_t *dst = out_buf;
 
-    s2 = a1;
-    s0 = a2;
-    *(uint32_t *)((char *)a2 + 0) = 0;
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)s2, (void *)(uintptr_t)&ydns_edge_out_array, 4);
+    (void)unused;
 
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 4);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 4)), (void *)(uintptr_t)&ydns_mv_thres0_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_mv_thres1_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_mv_thres2_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_fus_level_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_fus_min_thres_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_fus_max_thres_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_fus_sswei_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_fus_sewei_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_fus_mswei_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_fus_mewei_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_fus_uvwei_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_edge_wei_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_edge_div_array, 36);
-
-    *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s2 + ((*(uint32_t *)((char *)(s0) + 0)) + 36)), (void *)(uintptr_t)&ydns_edge_thres_array, 36);
-
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v0 = v0 + 36;
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    s2 = local_18;
-    s0 = local_10;
-    v0 = 0;
-
+    *out_size = 0;
+    memcpy(dst + *out_size, &ydns_edge_out_array,
+           sizeof(ydns_edge_out_array));
+    *out_size += sizeof(ydns_edge_out_array);
+    memcpy(dst + *out_size, ydns_mv_thres0_array,
+           sizeof(ydns_mv_thres0_array));
+    *out_size += sizeof(ydns_mv_thres0_array);
+    memcpy(dst + *out_size, ydns_mv_thres1_array,
+           sizeof(ydns_mv_thres1_array));
+    *out_size += sizeof(ydns_mv_thres1_array);
+    memcpy(dst + *out_size, ydns_mv_thres2_array,
+           sizeof(ydns_mv_thres2_array));
+    *out_size += sizeof(ydns_mv_thres2_array);
+    memcpy(dst + *out_size, ydns_fus_level_array,
+           sizeof(ydns_fus_level_array));
+    *out_size += sizeof(ydns_fus_level_array);
+    memcpy(dst + *out_size, ydns_fus_min_thres_array,
+           sizeof(ydns_fus_min_thres_array));
+    *out_size += sizeof(ydns_fus_min_thres_array);
+    memcpy(dst + *out_size, ydns_fus_max_thres_array,
+           sizeof(ydns_fus_max_thres_array));
+    *out_size += sizeof(ydns_fus_max_thres_array);
+    memcpy(dst + *out_size, ydns_fus_sswei_array,
+           sizeof(ydns_fus_sswei_array));
+    *out_size += sizeof(ydns_fus_sswei_array);
+    memcpy(dst + *out_size, ydns_fus_sewei_array,
+           sizeof(ydns_fus_sewei_array));
+    *out_size += sizeof(ydns_fus_sewei_array);
+    memcpy(dst + *out_size, ydns_fus_mswei_array,
+           sizeof(ydns_fus_mswei_array));
+    *out_size += sizeof(ydns_fus_mswei_array);
+    memcpy(dst + *out_size, ydns_fus_mewei_array,
+           sizeof(ydns_fus_mewei_array));
+    *out_size += sizeof(ydns_fus_mewei_array);
+    memcpy(dst + *out_size, ydns_fus_uvwei_array,
+           sizeof(ydns_fus_uvwei_array));
+    *out_size += sizeof(ydns_fus_uvwei_array);
+    memcpy(dst + *out_size, ydns_edge_wei_array,
+           sizeof(ydns_edge_wei_array));
+    *out_size += sizeof(ydns_edge_wei_array);
+    memcpy(dst + *out_size, ydns_edge_div_array,
+           sizeof(ydns_edge_div_array));
+    *out_size += sizeof(ydns_edge_div_array);
+    memcpy(dst + *out_size, ydns_edge_thres_array,
+           sizeof(ydns_edge_thres_array));
+    *out_size += sizeof(ydns_edge_thres_array);
     return 0;
 }
 
