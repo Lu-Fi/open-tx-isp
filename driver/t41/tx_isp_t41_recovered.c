@@ -4101,6 +4101,12 @@ static const char t41_pf_205[] __attribute__((section(".rodata.t41_pf"))) = "[%s
 static const char t41_pf_206[] __attribute__((section(".rodata.t41_pf"))) = "ispcore_interrupt_service_routine";
 static const char t41_pf_207[] __attribute__((section(".rodata.t41_pf"))) = "[ %s:%d ] ispcore: irq-status unusual 0x%08x, 0x%x\n ";
 static const char t41_pf_208[] __attribute__((section(".rodata.t41_pf"))) = "[ %s:%d ] ispcore: irq-status unusual 0x%08x\n isp overflow !!!";
+/* #1131 T41: stock tx-isp-t41.ko (md5 61eb2efa) tisp_suspend_all/tisp_resume_all print strings */
+static const char t41_pf_209[] __attribute__((section(".rodata.t41_1131"))) = "tisp_suspend_all";
+static const char t41_pf_210[] __attribute__((section(".rodata.t41_1131"))) = "tisp_resume_all";
+static const char t41_pf_211[] __attribute__((section(".rodata.t41_1131"))) = "[%s %d] The amount of space allocated does not match the number of registers (size: %d %d) !!!\n";
+static const char t41_pf_212[] __attribute__((section(".rodata.t41_1131"))) = "[%s %d] [%s %d]";
+static const char t41_pf_213[] __attribute__((section(".rodata.t41_1131"))) = "[%s %d] Enter the resume ... \n";
 static const char t41_pf_vsii[] __attribute__((section(".rodata.t41_pf"))) = "[%s %d] chx:%d stream:%d\n";
 static const char t41_pf_vsii_fn[] __attribute__((section(".rodata.t41_pf"))) = "vic_set_internal_input";
 static const char t41_pf_fpi[] __attribute__((section(".rodata.t41_pf"))) = "[%s %d] %s,%d: error\n";
@@ -27275,7 +27281,8 @@ frame_channel_unlocked_ioctl0x3b4:
     *(uint32_t *)((char *)s8 + 0) = ((*(uint32_t *)((char *)((uintptr_t)s0) + 536)) + (uintptr_t)s1);
     *(uint32_t *)((char *)s8 + 4) = (*(uint32_t *)((char *)(s0) + 44));
     *(uint32_t *)((char *)s8 + 48) = (*(uint32_t *)((char *)(s0) + 72));
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(12, s7 | 192);
+    /* #1131: stock 0x11700 jalr s4 = private_kmalloc (s4 set at 0x11624/0x11640), a0 12, a1 s7|0xc0 */
+    v0 = (uintptr_t)private_kmalloc(12, (gfp_t)(s7 | 192));
 
     int _bc_v0_89 = v0 != 0;
     *(uint32_t *)((char *)s8 + 60) = v0;
@@ -45337,7 +45344,8 @@ int64_t tisp_suspend_all(uint32_t a0)
     local_1c = 0;
 
     s0 = 0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+    /* #1131: unresolved jalr s3 = isp_printf with the stock arguments (tx-isp-t41.ko 0x1f564..0x1f5b4: a1 $LC3, a2 .rodata+6856, a3 659) */
+    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC3))); isp_printf(0, t41_pf_42, t41_pf_209, 659); });
 
     s5 = 0;
     s6 = s1;
@@ -45442,7 +45450,7 @@ tisp_suspend_all0x1b4:
     a1 = (uintptr_t)&LC4;
     if (v0 == v1) { goto tisp_suspend_all0xc0; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC4, &__pow2_lut, 697);
+    v0 = (unsigned int *)(uintptr_t)isp_printf(2, t41_pf_211, t41_pf_209, 697, (uint32_t)(uintptr_t)v0, (uint32_t)(uintptr_t)v1);
 
     goto tisp_suspend_all0xc4;
 
@@ -45480,7 +45488,8 @@ int32_t tisp_resume_all(uint32_t a0)
     local_1c = 0;
 
     s2 = 0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
+    /* #1131: stock tx-isp-t41.ko 0x1f788..0x1f7dc isp_printf(0, $LC5, .rodata+6840, 713) */
+    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC5))); isp_printf(0, t41_pf_213, t41_pf_210, 713); });
 
     s6 = 0;
     s5 = s1;
@@ -45562,7 +45571,7 @@ tisp_resume_all0x150:
 tisp_resume_all0x170:
     ;
     local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC6, &__pow2_lut, 738);
+    v0 = (unsigned int *)(uintptr_t)isp_printf(2, t41_pf_212, t41_pf_210, 738, t41_pf_210, 738);
 
     goto tisp_resume_all0x124;
 
