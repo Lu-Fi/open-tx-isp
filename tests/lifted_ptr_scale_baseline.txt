@@ -679,7 +679,7 @@ t41 isp_vic_cmd_set step 7 unreach
 t41 isp_vic_cmd_set var 1 unreach
 t41 isp_vic_frd_show off 1 unreach
 t41 isp_vic_frd_show step 1 unreach
-t41 ispcore_s_wdr_en tailcall 1 shim #189 T41: confirmed lost tail call to tisp_s_wdr_en; that is why tisp_s_wdr_en is never reached (WDR toggle goes through a hand-written path). Restoring it would run tisp_s_wdr_en -> tisp_bcsh_wdr_en/t41_dfg_wdr_en with the other typed/argc defects: fix those first
+t41 ispcore_s_wdr_en tailcall 0 fixed #1137: tail call to the readable tisp_s_wdr_en restored (stock 0x73f20..0x73f44), host trace check t41_wdr_en_host.sh
 t41 ispint_adr_16 step 3 unreach
 t41 ispint_adr_32 step 2 unreach
 t41 ispint_adr_64 step 5 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
@@ -1125,7 +1125,7 @@ t41 tisp_s_raw_rw_control off 1 unreach
 t41 tisp_s_raw_rw_control_internal step 1 unreach
 t41 tisp_s_raw_rw_handler tailcall 1 unreach
 t41 tisp_s_statis_config_attr off 1 unreach
-t41 tisp_s_wdr_en argc 2 dead #189 T41: never called (ispcore_s_wdr_en lost its tail call); typed bcsh/adr WDR chain would need the layout fixes first
+t41 tisp_s_wdr_en_lifted argc 2 dead #1137: unused copy of the lifted body (kept for the .bss/.rodata layout); tisp_s_wdr_en is readable from stock 0x6c850
 t41 tisp_sdns_pm_get_regsize step 1 unreach
 t41 tisp_sdns_pm_suspend loop 2 unreach
 t41 tisp_sdns_pm_suspend off 2 unreach
