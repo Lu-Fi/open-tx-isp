@@ -11728,7 +11728,7 @@ apical_isp_core_ops_g_ctrl0x13b0:
 
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
-
+#include "tx_isp_t30_awb_x.h"	/* AWB study #1133 A' (line-neutral, default off) */
 #include "tx_isp_t30_tuning_ctl.h"
 
 static int tx_isp_t30_tuning_set_isp_process(
@@ -39763,7 +39763,7 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *arg1)
 		r /= sum;
 		arg1[0xf] = b;
 		arg1[0xe] = r;
-	}
+	} tx_isp_awb_hold_point(awb_hold_last, sum == 0, &r, &b, &t30_awb_hold);	/* #1133 A', default off */
 	if (hot && t30_lut16(0xe6, 2) != 0) {
 		r = (t30_lut16(0xe6, 0) * r) / t30_lut16(0xe6, 2);
 		b = (t30_lut16(0xe6, 1) * b) / t30_lut16(0xe6, 2);

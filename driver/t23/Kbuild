@@ -7,7 +7,8 @@ tx-isp-t23-objs := tx_isp_t23_core.o \
 			     tx_isp_t23_reg_profile.o \
 			     tx_isp_t23_frame_layout.o \
 			     tx_isp_t23_scaler.o \
-			     tx_isp_t23_tuning_abi.o
+			     tx_isp_t23_tuning_abi.o \
+			     tx_isp_t23_awb_x.o
 obj-m += tx-isp-t23.o
 
 ccflags-y += -I$(src)/../include

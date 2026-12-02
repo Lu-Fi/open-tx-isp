@@ -27,9 +27,13 @@ if [ ! -r "$KO" ] || [ ! -d "$BD" ] || [ ! -r "$KCC" ] || ! python3 -c "import u
 	[ -z "$T40_ORACLE_STRICT" ] || exit 1; exit 0
 fi
 . "$KCC"
-build() {  # $1 = worktree root, $2 = out .o
-	local cc=${CC//@WT@/$1}; cc=${cc//@BASE@/tx_isp_tuning}
-	( cd "$KDIR" && PATH=$HOSTBIN:$PATH eval "$cc -ffunction-sections -w -c -o $2 $1/driver/t31/tx_isp_tuning.c" ) > "$2.log" 2>&1
+build() {  # $1 = worktree root, $2 = out .o (tx_isp_tuning.o, linked -r with the AWB study hook unit when present, #1133)
+	local cc cg; cc=${CC//@WT@/$1}; cc=${cc//@BASE@/tx_isp_tuning}
+	( cd "$KDIR" && PATH=$HOSTBIN:$PATH eval "$cc -ffunction-sections -w -c -o $2 $1/driver/t31/tx_isp_tuning.c" ) > "$2.log" 2>&1 || return 1
+	[ -f "$1/driver/t31/tx_isp_t31_awb_gwfb.c" ] || return 0
+	cg=${CC//@WT@/$1}; cg=${cg//@BASE@/tx_isp_t31_awb_gwfb}
+	( cd "$KDIR" && PATH=$HOSTBIN:$PATH eval "$cg -ffunction-sections -w -c -o $2.gw.o $1/driver/t31/tx_isp_t31_awb_gwfb.c" \
+		&& $HOSTBIN/mipsel-linux-ld -r -o $2.all.o $2 $2.gw.o && mv $2.all.o $2 ) >> "$2.log" 2>&1
 }
 build "$ROOT" "$W/ok.o" || { tail -5 "$W/ok.o.log"; echo "t31_awb_fpga_oracle: FAIL build"; exit 1; }
 python3 "$ROOT/tools/ko_emu/diff_t31_awb_fpga.py" "$KO" "$W/ok.o" "$BD"/*.bin --n ${N:-24} --frames 16 > "$W/o.txt" \

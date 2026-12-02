@@ -888,6 +888,18 @@ module_param(t20_awb_last_color_temperature, uint, 0444);
 /* openimp #358: AWB updates that took the OEM "no zone counted" point */
 static unsigned int t20_awb_fallback_updates;
 module_param(t20_awb_fallback_updates, uint, 0444);
+/*
+ * AWB study item A' (openimp #1133, BEYOND VENDOR, default 0 = stock; T10 builds this file too):
+ * awb_hold_last = 1 answers a "no zone counted" update with the last good weighted point instead of the
+ * OEM calibrated point / 256 (driver/common/tx_isp_awb_hold.h: vendor object and addresses).  The CT stays
+ * the filtered one of the held point (no_zone keeps t20_awb_ct_update off, as for the vendor point).
+ */
+#include "../common/tx_isp_awb_hold.h"
+static unsigned int awb_hold_last;
+module_param(awb_hold_last, uint, 0644);
+MODULE_PARM_DESC(awb_hold_last, "AWB update without weighted zone: 0 = vendor calibrated fallback point (default), 1 = hold the last good point (beyond vendor)");
+static struct tx_isp_awb_hold t20_awb_hold;
+module_param_named(awb_hold_held, t20_awb_hold.held, uint, 0444);
 /* CCM light source in use (ccm ctx +92: 1 = A, 2 = D40, 3 = D50, 0 = identity at high gain), openimp #246 */
 static unsigned int t20_ccm_last_light_source = 3;
 module_param(t20_ccm_last_light_source, uint, 0444);
@@ -17828,6 +17840,7 @@ static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm, const u32 *zone_stats
 		average_bg = div64_u64(weighted_bg + total_weight / 2,
 				       total_weight);
 	}
+	tx_isp_awb_hold_point(awb_hold_last, no_zone, &average_rg, &average_bg, &t20_awb_hold);	/* #1133 A' */
 	/* #358: as OEM (CT from the fifo-smoothed point, get_point()), the
 	 * fallback point takes its CT after the filter below: per update it
 	 * flips with the zone mean around table 224[row] (2865 K / 5000 K on

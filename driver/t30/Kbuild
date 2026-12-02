@@ -1,6 +1,7 @@
 obj-m += tx-isp-t30.o
 tx-isp-t30-objs := tx_isp_t30_recovered.o \
 	tx_isp_t30_math.o \
+	tx_isp_t30_awb_x.o \
 	tx_isp_t30_exports.o \
 	tx_isp_t30_frame.o \
 	tx_isp_t30_io.o \

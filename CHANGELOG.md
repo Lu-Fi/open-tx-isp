@@ -174,6 +174,31 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   handlers are now emitted and move the .bss anchors; with layout masking (audit normcmp.py) only the 7 repaired
   functions + one anchor-scheduled function differ. Guard `tests/check_t21_t23_jalr.sh --mutate` in `make check`
   (uncompiled lifted statics listed by name). Device smoke T23 Jooan: apitest sys,fs,isp 113 PASS / 0 FAIL on the installed and on the fix ko, timpsd 2 min snapshot 200, 0 oops, installed ko restored; T21 QEMU boot + reload (see openimp #1131).
+## 2026-12-02: AWB study A' / B / C host prototypes, every switch default off (openimp #1133, branch only, not device-tested)
+
+- Shared leaves in `driver/common/`: `tx_isp_awb_prior.h` (B: EV blend of the CT thresholds / CT-prior pair, a
+  transcription of the T23 vendor `JZ_Isp_Awb` table step; 0 mismatches against the vendor tx-isp-t23.ko in Unicorn on
+  3000 + 1000 random cases, bit-exact with the T41 port `t41_awb_prior_prepare` on 20000), `tx_isp_awb_satw.h` (C: T32
+  `tisp_awb_sat_weight` 0x3d6f4 + T41 normalisation, bit-exact with both ports), `tx_isp_awb_hold.h` (A': hold the last
+  good point; held targets equal the T41 long tail `failed != 1` rule on 12000 frames), `tx_isp_awb_t1x.h` (tiziano-1
+  adapter: overwrites the tables the stock AWB picks this frame and restores them afterwards; with the switches 0 it
+  writes nothing).
+- Hooks (one line each, the files keep their line numbers): T31 `awb_gw_fallback` (A, the hook of the AWB study patch),
+  `awb_ev_blend`, `awb_sat_weight`; T21 `awb_ev_blend` (replaces the `awb_lux_hyst` band while on), `awb_sat_weight`;
+  T23 `awb_ev_blend` (mesh blend only: the T23 vendor already blends the CT tables), `awb_sat_weight` (both in the live
+  readable runtime `tx_isp_t23_awb_runtime.inc`; the lifted T23 `JZ_Isp_Awb` is not reached); T20 / T10
+  `awb_hold_last` and T30 `awb_hold_last` (the Apical fallback to the calibrated point / 256 in
+  `awb_calc_avg_weighted_gr_gb_mesh`, object `awb_mesh_NBP_func.c.o` identical in libt20-firmware 3.12.0 and
+  libt30-firmware 1.0.5, offset 0x2150..0x2350). All beyond vendor, default 0 = vendor; a non-zero default needs the user.
+- check-soc against the branch base: T31 631 SAME (DIFF only `JZ_Isp_Awb`, `Tiziano_awb_fpga`), T21 634 SAME (only
+  `JZ_Isp_Awb`), T23 857 SAME (only `regtrace_t23_awb_hlil_work_timed` and `regtrace_t23_source_core_set_stream`,
+  which inline the hooked AWB runtime / tuning loader), T30 839 SAME (only
+  `awb_calc_avg_weighted_gr_gb_mesh`); T10 / T20 compile clean. T31 Unicorn oracle with all switches 0: stock == ours.
+- Host replay `tools/awb_replay_t31.sh` (`tools/ko_emu/awb_replay_t31.py`): vendor tx-isp-t31.ko vs ours with every mode
+  on synthetic scenes (CT step, EV sweep, colour card, saturated frame) or an awbrec recording; the stock mode must equal
+  the vendor frame by frame. Tests: `tests/awb_ext_host.sh` (make check; 6 mutations; vendor T23 part with
+  `T23_OEM_KO`), `tests/t31_awb_fpga_oracle.sh` links the hook unit.
+
 ## 2026-12-02: T31 AWB failure fallback prepared, default off (AWB study, not wired)
 
 - `driver/common/tx_isp_awb_grayworld.h`: SoC-neutral gray-world core (the T40/T41/T32 `Tiziano_Awb_Ct_Detect_GrayWorld`

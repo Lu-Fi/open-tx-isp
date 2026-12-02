@@ -13425,7 +13425,7 @@ static int regtrace_t23_read_tuning_data(loff_t offset, void *data, size_t size)
 #include "tx_isp_t23_mdns_writers.inc"
 #include "tx_isp_t23_ydns_tuning.inc"
 #include "tx_isp_t23_sharpen_layout.inc"
-
+#include "tx_isp_t23_awb_x.h"	/* AWB study #1133 B / C (line-neutral, default off) */
 static int regtrace_t23_source_awb_hlil_load_tuning(void)
 {
     uint32_t point_position[2];
@@ -13503,7 +13503,7 @@ static int regtrace_t23_source_awb_hlil_load_tuning(void)
     regtrace_t23_awb_hlil_point_position = point_position[0];
     regtrace_t23_awb_hlil_history_window = history[0];
     regtrace_t23_awb_hlil_retarget_th = history[1];
-    regtrace_t23_awb_hlil_outdoor_ev = mode[0];
+    regtrace_t23_awb_hlil_outdoor_ev = t23_awb_x.mode0 = mode[0];	/* #1133 B: span of the mesh blend */
     regtrace_t23_awb_hlil_indoor_ev = mode[1];
     regtrace_t23_awb_hlil_startup_ev = mode[2] << point_position[0];
     regtrace_t23_awb_hlil_startup_ct = ct;

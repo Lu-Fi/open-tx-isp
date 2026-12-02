@@ -16507,7 +16507,7 @@ int32_t awb_interrupt_static(void)
 {
 	return (int32_t)LIFT_CALL(L_awb_interrupt_static, 0, 0, 0, 0);
 }
-
+#include "tx_isp_t21_awb_x.h"	/* AWB study #1133 B / C (line-neutral, default off) */
 /*
  * Beyond vendor (both default on, 0 = stock behaviour):
  *
@@ -16657,9 +16657,9 @@ int32_t JZ_Isp_Awb(void)
 	if (awb_ir_freeze && day_night == 1 && !t21_awb_user_wb())
 		return 0;
 	ev = awb_ev;
-	eff = t21_awb_hyst_ev(ev);
+	eff = awb_ev_blend ? ev : t21_awb_hyst_ev(ev);	/* #1133: the EV blend replaces the hysteresis band */
 	awb_ev = eff;
-	ret = (int32_t)LIFT_CALL(L_JZ_Isp_Awb, 0, 0, 0, 0);
+	T21_AWB_T1X_CALL(eff, ret = (int32_t)LIFT_CALL(L_JZ_Isp_Awb, 0, 0, 0, 0));	/* #1133 B / C, default off */
 	if (awb_ev == eff)
 		awb_ev = ev;
 	return ret;

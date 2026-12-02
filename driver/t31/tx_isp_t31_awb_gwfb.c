@@ -23,3 +23,24 @@ module_param_named(awb_gwfb_used, t31_awb_gwfb_stats.used, uint, 0444);
 module_param_named(awb_gwfb_gw_fail, t31_awb_gwfb_stats.gw_fail, uint, 0444);
 module_param_named(awb_gwfb_shifted, t31_awb_gwfb_stats.shifted, uint, 0444);
 module_param_named(awb_gwfb_held, t31_awb_gwfb_stats.held, uint, 0444);
+
+/*
+ * AWB study items B and C (#1133, beyond vendor, default 0 = stock; driver/common/tx_isp_awb_t1x.h, call site
+ * around Tiziano_awb_fpga in JZ_Isp_Awb):
+ * awb_ev_blend: 1 = CT thresholds and CT-prior pair blended over the EV like the T23 vendor JZ_Isp_Awb (the T31
+ *   vendor switches them hard at _awb_mode[0] / [1]), plus the zone-weight mesh blended over the same span
+ *   above _awb_mode[1] (our step).
+ * awb_sat_weight: 1 / 2 = saturated zones weighed down before the CT detection (T32 tisp_awb_sat_weight
+ *   sat_mode 1 = min / max, 2 = min / mean, T41 normalisation by the largest zone weight).
+ * Counters: frames blended / weighted, restores skipped because a refresh rewrote a table in between.
+ */
+unsigned int awb_ev_blend;
+module_param(awb_ev_blend, uint, 0644);
+MODULE_PARM_DESC(awb_ev_blend, "AWB EV blend of the CT tables (0 = vendor hard switch, default; 1 = T23-vendor blend + mesh blend, beyond vendor)");
+unsigned int awb_sat_weight;
+module_param(awb_sat_weight, uint, 0644);
+MODULE_PARM_DESC(awb_sat_weight, "AWB saturation weighting of the zones (0 = vendor, default; 1 = min/max, 2 = min/mean, beyond vendor)");
+struct tx_isp_awb_t1x_state t31_awb_t1x_state;
+module_param_named(awb_t1x_blend_frames, t31_awb_t1x_state.blend_frames, uint, 0444);
+module_param_named(awb_t1x_satw_frames, t31_awb_t1x_state.satw_frames, uint, 0444);
+module_param_named(awb_t1x_restore_skip, t31_awb_t1x_state.restore_skip, uint, 0444);

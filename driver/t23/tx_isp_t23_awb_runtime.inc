@@ -571,9 +571,9 @@ static int regtrace_t23_awb_hlil_calculate(
     uint32_t active_zones = 0;
     bool indoor = regtrace_t23_ae_ev_q10() >=
                   (REGTRACE_T23_AWB_HLIL_INDOOR_EV << q);
-    const uint32_t *rgbg_weight_mesh = indoor ?
-        regtrace_t23_awb_hlil_indoor_ct_weight_mesh :
-        regtrace_t23_awb_hlil_outdoor_ct_weight_mesh;
+    const uint32_t *rgbg_weight_mesh = t23_awb_mesh_pick(awb_ev_blend, indoor,	/* #1133 B, default off */
+        regtrace_t23_ae_ev_q10(), t23_awb_x.mode0, REGTRACE_T23_AWB_HLIL_INDOOR_EV,
+        regtrace_t23_awb_hlil_outdoor_ct_weight_mesh, regtrace_t23_awb_hlil_indoor_ct_weight_mesh, &t23_awb_x);
     uint32_t i;
 
     coefficient_rg_q = regtrace_t23_awb_hlil_mul_q(
@@ -649,7 +649,7 @@ static int regtrace_t23_awb_hlil_calculate(
             regtrace_t23_awb_hlil_pixel_weight[i] =
                 regtrace_t23_awb_hlil_div_q(
                     regtrace_t23_awb_hlil_pixel_weight[i], used_max_pixels);
-
+    t23_awb_satw_hook(awb_sat_weight, regtrace_t23_awb_hlil_ratio, regtrace_t23_awb_hlil_pixel_weight, q, &t23_awb_x);	/* #1133 C */
     if (indoor) {
         for (i = 0; i < total; ++i) {
             uint32_t light_weight;
@@ -781,8 +781,8 @@ static int regtrace_t23_awb_hlil_calculate(
     average_bg_q = min(average_bg_q,
                        regtrace_t23_awb_hlil_bg_positions[14] << q);
 
-    result->rg = (average_rg_q + rounding) >> q;
-    result->bg = (average_bg_q + rounding) >> q;
+    result->rg = t23_awb_x.ref[0] = (average_rg_q + rounding) >> q;	/* #1133 C: white reference */
+    result->bg = t23_awb_x.ref[1] = (average_bg_q + rounding) >> q;
     result->active_zones = active_zones;
     {
         uint32_t inverse_ct_q = regtrace_t23_awb_hlil_mesh_q(

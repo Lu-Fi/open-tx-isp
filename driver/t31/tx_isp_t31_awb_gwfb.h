@@ -33,6 +33,7 @@
 #ifndef TX_ISP_T31_AWB_GWFB_H
 #define TX_ISP_T31_AWB_GWFB_H
 
+#include "../common/tx_isp_awb_t1x.h"
 #include "../common/tx_isp_awb_grayworld.h"
 
 #define T31_AWB_GWFB_ZONES 225U
@@ -168,7 +169,43 @@ hold:
 }
 
 #ifdef __KERNEL__
+
+/*
+ * Call sites in driver/t31/tx_isp_tuning.c (one line each, replacing a blank line / the stock call, so the
+ * rest of the file keeps its line numbers and object code):
+ *  - T31_AWB_GWFB_HOOK right after Tiziano_Awb_Ct_Detect in Tiziano_awb_fpga (item A, awb_gw_fallback);
+ *  - T31_AWB_T1X_CALL around the Tiziano_awb_fpga call in JZ_Isp_Awb (items B / C, awb_ev_blend /
+ *    awb_sat_weight, driver/common/tx_isp_awb_t1x.h).
+ * Both expand inside tx_isp_tuning.c (its static AWB tables); with every switch 0 they leave the stock
+ * results unchanged (host: tests/awb_grayworld_host.sh, tests/awb_ext_host.sh; Unicorn: tests/t31_awb_fpga_oracle.sh).
+ */
+#define T31_AWB_GWFB_HOOK(status, rg_bg, ct) do {						\
+		const struct t31_awb_gwfb_in gin_ = {						\
+			awb_zone_rgbg, awb_zone_pix_cnt,					\
+			(const uint32_t *)_rg_pos, (const uint32_t *)_bg_pos,			\
+			(const uint32_t *)_color_temp_mesh, (const uint32_t *)_awb_wght,	\
+			(const uint32_t *)_ls_w_lut, _AwbPointPos[0] & 0x1f, 1 };		\
+		t31_awb_gwfb_apply(awb_gw_fallback, &gin_, &(status), (rg_bg), &(ct),		\
+				   &t31_awb_gwfb_stats, &t31_awb_gwfb_ws);			\
+	} while (0)
+
+#define T31_AWB_T1X_CALL(stock_call) do {							\
+		const struct tx_isp_awb_t1x_tab t1x_ = {					\
+			(unsigned int *)_awb_ct_th_ot_luxhigh, (unsigned int *)_awb_ct_th_ot_luxlow,	\
+			(unsigned int *)_awb_ct_th_in, (unsigned int *)_awb_ct_para_ot,		\
+			(unsigned int *)_awb_ct_para_in, (unsigned int *)_rgbg_weight_ot,	\
+			(unsigned int *)_rgbg_weight, (unsigned int *)_awb_wght, _awb_mode,	\
+			awb_array_r, awb_array_g, awb_array_b, awb_array_p,			\
+			(const unsigned int *)_awb_mf_para, _wb_static, _AwbPointPos,		\
+			_pixel_cnt_th, awb_ev_data, 0 };					\
+		tx_isp_awb_t1x_pre(awb_ev_blend, awb_sat_weight, &t1x_, &t31_awb_t1x_state);	\
+		stock_call;									\
+		tx_isp_awb_t1x_post(&t1x_, &t31_awb_t1x_state);				\
+	} while (0)
+
 extern unsigned int awb_gw_fallback;
+extern unsigned int awb_ev_blend, awb_sat_weight;
+extern struct tx_isp_awb_t1x_state t31_awb_t1x_state;
 extern struct t31_awb_gwfb_stat t31_awb_gwfb_stats;
 extern struct t31_awb_gwfb_ws t31_awb_gwfb_ws;
 #endif

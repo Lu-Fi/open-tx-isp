@@ -68,7 +68,7 @@
 #include "tx_isp_t31_adr.h"
 #include "tx_isp_t31_mdns.h"
 #include "tx_isp_t31_sensor_policy.h"
-
+#include "tx_isp_t31_awb_gwfb.h"	/* AWB study #1133 hooks (line-neutral, default off) */
 #include "include/tx_isp_device.h"
 #include "include/tx_libimp.h"
 
@@ -19861,7 +19861,7 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 				ct_detect_rg_bg[0], ct_detect_rg_bg[1], ct_detect_ct,
 				awb_zone_rg_global, awb_zone_bg_global,
 				rg_pix_cnt, total_zones);
-
+		T31_AWB_GWFB_HOOK(ct_detect_status, ct_detect_rg_bg, ct_detect_ct);	/* #1133 A, default off */
 		/* stock: the Ct_Detect outputs are used as they are; on "no white
 		 * zone" (status 1) they are 0x100 / 0x100 / 5000 K */
 		target_rg = ct_detect_rg_bg[0];
@@ -20152,7 +20152,7 @@ static int JZ_Isp_Awb(void)
 		awb_rgbg_weight_active = _rgbg_weight_ot;
 	}
 
-	Tiziano_awb_fpga(awb_array_r, awb_array_g, awb_array_b, awb_array_p);
+	T31_AWB_T1X_CALL(Tiziano_awb_fpga(awb_array_r, awb_array_g, awb_array_b, awb_array_p));	/* #1133 B / C, default off */
 	/* vendor 0x18b6c: wake a custom AWB library waiting in get-handle */
 	if (tawb_custom_en == 1)
 		complete(&awb_algo_comp);

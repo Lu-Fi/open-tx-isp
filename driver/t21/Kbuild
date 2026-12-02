@@ -1,7 +1,8 @@
 tx-isp-t21-objs := tx_isp_t21_recovered.o \
 			  tx_isp_t21_math.o \
 			  tx_isp_t21_sinfo.o \
-			  tx_isp_t21_exports.o
+			  tx_isp_t21_exports.o \
+			  tx_isp_t21_awb_x.o
 
 ifeq ($(CONFIG_VIDEO_V4L2),y)
 ifeq ($(CONFIG_DMA_SHARED_BUFFER),y)
