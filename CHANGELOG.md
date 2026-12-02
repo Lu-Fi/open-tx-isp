@@ -6,6 +6,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-02: T41 probe error prints with the stock arguments, #1129 guard reads the cast call form (openimp #1129)
 
+- T40: `t40_rmmod_skip_slake` default 0 = stock slake on rmmod (user 2026-12-02 after #1128: Eufy 1+5 skip_slake=0 cycles and QEMU 10/10 clean, 0 oops); `=1` keeps the old skip workaround (openimp #1128)
 - `tx_isp_csi_probe`, `tx_isp_ivdc_probe`, `tx_isp_probe` (2 sites): the lifted cast form
   `((uintptr_t (*)(...))isp_printf)((uintptr_t)(2), (uintptr_t)("fmt"), ...)` passed __func__ but no line, so the
   module id bytes landed in `%d` of the line; now func, stock line (668 / 1150 / 2462 / 2911), func, line and the

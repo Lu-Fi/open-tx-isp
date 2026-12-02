@@ -446,7 +446,7 @@ Open:
    >= 2), tx_isp_subdev_deinit (free_irq, iounmap, release mem),
    tisp_deinit (skipped).  Host-side prepared, untested: a per-device
    bisect (steps 10-14, recorder marks 0x80/0x81/0x91-0x97) and
-   `t40_rmmod_skip_slake=1` (default on) that skips the slake in the core
+   `t40_rmmod_skip_slake=1` (default on until 2026-12-02, now 0, see Reload below) that skips the slake in the core
    remove, since the slake tears down clocks the still-registered VIC/CSI
    removes touch afterwards.  Until tested: do not rmmod on the Eufy,
    reboot instead.  Also open: `gpio request fail 91` on a sensor
@@ -843,7 +843,7 @@ ISP digital gain is 1x there. `SetModule_Ratio` defog -> literal `tisp_s_defog_r
 - **Sensor flip.** The vendor core acts on HVFLIP modes 4..8 only when the sensor module has a vertical-flip handler; the vendor sc830ai module has none, so the vendor never flips this sensor. The open driver can flip through the sensor register profile (`0x3221`) applied from the HVFLIP ioctl, but it is off by default (`t40_c2_flip=0`, like the vendor); with it on the picture did not change on this sensor. `t40_c2_stray=1` restores a stray store of the lifted CSC standard (bisect only).
 - **GetGamma.** Answers `{mode 0, 129 nodes}` from the last programmed LUT (production uses the soft-gamma writer, not the lifted gamma context).
 - **Probe parameters.** `t40_ev_follow=0` switches the AE EV fan-out off (A/B), `t40_adr_ev_shift` scales the EV fed to the ADR chain (diagnosis only, 0 = OEM unit).
-- **Reload.** `t40_rmmod_skip_slake=1` stays the default (the slake step is skipped; the core remove passed every time); the unload order is frame source first, then core.
+- **Reload.** `t40_rmmod_skip_slake=0` is the default since 2026-12-02 (stock slake in the core remove; #1128 fixed the four lift bugs behind the old hang; Eufy 1+5 cycles and QEMU 10/10 clean); `=1` skips the slake as the old workaround. The unload order is frame source first, then core.
 - **Clock teardown at rmmod (#152).** `private_clk_prepare_enable` counts every successful enable per clock name, `private_clk_disable_unprepare` takes it back; `tx_isp_t40_core_exit` gates what is still counted (`gate_isp`, `div_isp`, `gate_csi`, `gate_ahb0`, a sensor MCLK that was left on) after the last child remove. OEM: `tx_isp_subdev_deinit -> isp_subdev_release_clks` does `clk_disable_unprepare` + `devm_clk_put` inside the core remove (core first); the open driver defers the gate because the CSI remove still writes registers behind the ISP clocks and the slake variant of this (early gating) is what hung the Eufy. The sensor modules stop their own MCLK in their remove (CIM CDR stop bit 27), as on stock. Check: `/proc/jz/clock/clocks` counts of `gate_isp`/`div_isp`/`gate_csi` are back to the value before the load, CLKGR (0x10000020) bits 23/24 set after the rmmod; loop script `tests/t40_qemu/clk_reload_cycle.sh`.
 
 ## Lifted OEM AE removed (2026-10-26, `claude/t40-drop-oem-ae`)

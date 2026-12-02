@@ -10576,9 +10576,10 @@ t40_bringup_param_named(t40_msca_work_handshake, regtrace_t40_msca_work_handshak
 t40_bringup_param_named(t40_vic_frame_output_msca_e0_clear, regtrace_t40_vic_frame_output_msca_e0_clear, bool, 0644);
 module_param_named(skip_tisp_deinit, regtrace_skip_tisp_deinit, bool, 0644);
 /* rmmod: the core remove runs ispcore_slake_module (clock/power teardown) before
- * the VIC/CSI/fs removes; the Eufy hangs in that step (p6 x1/x2) and once did
- * not even come back by watchdog.  Default off (skip) until bisected. */
-static bool regtrace_t40_rmmod_skip_slake = true;
+ * the VIC/CSI/fs removes, as on stock.  The Eufy hang in that step was four lift bugs
+ * (#1128, fixed d7a0926e2); since then 6/6 device cycles + 10/10 QEMU cycles are clean,
+ * so the default is the stock path (0, user 2026-12-02).  1 = skip the slake (old workaround). */
+static bool regtrace_t40_rmmod_skip_slake = false;
 module_param_named(t40_rmmod_skip_slake, regtrace_t40_rmmod_skip_slake, bool, 0644);
 
 /*
