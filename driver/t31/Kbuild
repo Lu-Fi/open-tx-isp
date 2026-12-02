@@ -36,6 +36,7 @@ tx-isp-t31-objs := tx_isp_module.o \
                tx_isp_csi.o \
                tx_isp_fs.o \
                tx_isp_tuning.o \
+               tx_isp_t31_awb_gwfb.o \
                tx_isp_fixpt.o \
                tx_isp_ae_zone.o \
                tx_isp_subdev_mgmt.o \

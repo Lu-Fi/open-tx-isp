@@ -174,6 +174,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   handlers are now emitted and move the .bss anchors; with layout masking (audit normcmp.py) only the 7 repaired
   functions + one anchor-scheduled function differ. Guard `tests/check_t21_t23_jalr.sh --mutate` in `make check`
   (uncompiled lifted statics listed by name). Device smoke T23 Jooan: apitest sys,fs,isp 113 PASS / 0 FAIL on the installed and on the fix ko, timpsd 2 min snapshot 200, 0 oops, installed ko restored; T21 QEMU boot + reload (see openimp #1131).
+## 2026-12-02: T31 AWB failure fallback prepared, default off (AWB study, not wired)
+
+- `driver/common/tx_isp_awb_grayworld.h`: SoC-neutral gray-world core (the T40/T41/T32 `Tiziano_Awb_Ct_Detect_GrayWorld`
+  step on plain zone arrays) + CT on the calibrated mesh; bit-exact with the T41 port on 20000 random cases.
+- `driver/t31/tx_isp_t31_awb_gwfb.{h,c}`: module parameter `awb_gw_fallback` (0 = vendor, default; 1 = gray world,
+  2 = hold the last good detection, 3 = gray world then hold) and read-only counters `awb_gwfb_*`. The vendor T31 sets the
+  WB gains to the static calibration point in one frame when the CT detector finds no white zone (`Tiziano_awb_fpga`
+  0x282f8); T41/T32 run gray world and then keep the last gains. The call site in `Tiziano_awb_fpga` is NOT part of this
+  change (T31 gate active); without it the parameter has no effect. Beyond vendor: any non-zero default needs the user's OK.
+- Host test `tests/awb_grayworld_host.sh` (make check): leaf vs T41, T31 switch off byte-identical on 5000 replayed
+  frames, modes 1-3, 2 mutations. Not device-tested.
 
 ## 2026-12-02: T40 /proc/jz/isp/isp-fs shows the open frame ring (openimp #1119, beyond vendor with user OK)
 
