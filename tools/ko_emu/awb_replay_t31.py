@@ -98,6 +98,14 @@ def setup_o(mode):
     return O
 
 
+def jitter(seq):
+    """0.4 % per-zone noise per frame (seeded): identical statistics hit the stock 'scene unchanged' skip"""
+    rnd = random.Random(11); out = []
+    for st, ev, l in seq:
+        out.append(([[max(0, int(x * (1 + rnd.gauss(0, 0.004)))) for x in arr] for arr in st[:3]] + [st[3]], ev, l))
+    return out
+
+
 def frame(e, st, ev):
     for sym, arr in zip(("awb_array_r", "awb_array_g", "awb_array_b", "awb_array_p"), st):
         w32(e, sym, arr)
@@ -126,21 +134,25 @@ def card(rg, bg, pix, share, crg, cbg, seed=3):
 
 def find_points(pix, ev):
     """greys = valid detections (our stock object's Ct_Detect failure counter does not move) closest to 3000 / 5000 K;
-    sat = a failing (no white zone) colour farthest from both greys"""
-    O = setup_o("stock"); best = {3000: None, 5000: None}; fails = []
+    sat = a failing (no white zone) colour farthest from both greys; card = a still-valid colour farthest from both
+    greys (a coloured object inside the mesh weight: it pulls the estimate, item C)"""
+    O = setup_o("stock"); best = {3000: None, 5000: None}; fails = []; valid = []
     for i in range(3, 41, 2):
         for j in range(3, 41, 2):
             O.call("tiziano_awb_init", 1440, 2560); O.rec.clear(); O.last = {}
             f0 = r32(O, "t31_awb_gwfb_stats", 1)[0]; g = frame(O, grey(i / 20, j / 20, pix), ev)
             if r32(O, "t31_awb_gwfb_stats", 1)[0] != f0:
                 fails.append((i / 20, j / 20)); continue
+            valid.append((i / 20, j / 20, g[2]))
             for k in best:
                 if best[k] is None or abs(g[2] - k) < abs(best[k][2] - k):
                     best[k] = (i / 20, j / 20, g[2])
-    sat = None
+    sat = card_c = None
+    far = lambda c: min((c[0] - best[k][0]) ** 2 + (c[1] - best[k][1]) ** 2 for k in best)
     if best[3000] and best[5000] and fails:
-        sat = max(fails, key=lambda c: min((c[0] - best[k][0]) ** 2 + (c[1] - best[k][1]) ** 2 for k in best))
-    return best, sat
+        sat = max(fails, key=far)
+        card_c = max([v[:2] for v in valid], key=far) if valid else None
+    return best, sat, card_c
 
 
 def parse_rec(path):
@@ -160,7 +172,7 @@ def indoor_ev(mode3):
     return ((mode3[1] + (mode3[1] - mode3[0])) << 10) if mode3[1] > mode3[0] else 0x40000
 
 
-def scenarios(th, mode3, greys, sat):
+def scenarios(th, mode3, greys, sat, card_c):
     pix = max(a.pix, th + 1); H = a.hold
     g3, g5 = greys[3000], greys[5000]
     ev_in = indoor_ev(mode3)
@@ -172,11 +184,11 @@ def scenarios(th, mode3, greys, sat):
     for u in steps + steps[::-1]:
         seq += [(grey(g3[0], g3[1], pix), u << 10, "ev%d" % u)] * 2
     sc["evsweep"] = seq
-    sc["card"] = [(grey(g5[0], g5[1], pix), ev_in, "grey")] * H + [(card(g5[0], g5[1], pix, 0.8, sat[0], sat[1]), ev_in, "card")] * (2 * H) + \
+    sc["card"] = [(grey(g5[0], g5[1], pix), ev_in, "grey")] * H + [(card(g5[0], g5[1], pix, 0.6, card_c[0], card_c[1]), ev_in, "card")] * (2 * H) + \
                  [(grey(g5[0], g5[1], pix), ev_in, "grey")] * (2 * H)
     sc["allsat"] = [(grey(g5[0], g5[1], pix), ev_in, "grey")] * H + [(card(g5[0], g5[1], pix, 1.0, sat[0], sat[1]), ev_in, "sat")] * (2 * H) + \
                    [(grey(g5[0], g5[1], pix), ev_in, "grey")] * (2 * H)
-    return {k: v for k, v in sc.items() if k in a.scenarios.split(",")}
+    return {k: jitter(v) for k, v in sc.items() if k in a.scenarios.split(",")}
 
 
 def metrics(tr, labels):
@@ -202,13 +214,13 @@ V0 = setup_v(); th = r32(V0, "_pixel_cnt_th", 1)[0]; mode3 = r32(V0, "_awb_mode"
 if a.rec:
     sc = {"rec": parse_rec(a.rec)}
 else:
-    greys, sat = find_points(max(a.pix, th + 1), indoor_ev(mode3))
-    if not greys[3000] or not greys[5000] or not sat:
+    greys, sat, card_c = find_points(max(a.pix, th + 1), indoor_ev(mode3))
+    if not greys[3000] or not greys[5000] or not sat or not card_c:
         sys.exit("no grey / no failing colour found on this bin")
-    print("greys (raw R/G, B/G, stock CT): 3000 ~ %s, 5000 ~ %s; saturated colour (no white zone) %s; _awb_mode %s, "
-          "_pixel_cnt_th %d" % (greys[3000], greys[5000], sat, mode3, th))
-    summary_pts = {"grey3000": greys[3000], "grey5000": greys[5000], "sat": sat}
-    sc = scenarios(th, mode3, greys, sat)
+    print("greys (raw R/G, B/G, stock CT): 3000 ~ %s, 5000 ~ %s; failing colour (no white zone) %s; card colour (valid) %s; "
+          "_awb_mode %s, _pixel_cnt_th %d" % (greys[3000], greys[5000], sat, card_c, mode3, th))
+    summary_pts = {"grey3000": greys[3000], "grey5000": greys[5000], "sat": sat, "card": card_c}
+    sc = scenarios(th, mode3, greys, sat, card_c)
 modes = [m for m in a.modes.split(",") if m in MODES]
 summary = {"bin": os.path.basename(a.bin), "awb_mode": mode3, "points": None if a.rec else summary_pts, "scenarios": {}, "detect_fail": {}}
 bad = 0
@@ -232,6 +244,7 @@ for name, d in summary["scenarios"].items():
     print("== %s (%d frames)" % (name, len(sc[name])))
     print("  %-7s %9s %9s  %-22s %s" % ("mode", "maxstep%", "excurs%", "settle frames/phase", "final r/b/CT"))
     for k, m in d.items():
-        print("  %-7s %9.2f %9.2f  %-22s %s" % (k, m["max_step_pct"], m["excursion_pct"], m["settle_frames"], m["final"]))
+        st = m["settle_frames"] if len(m["settle_frames"]) <= 6 else "max %s of %d" % (max(x or 0 for x in m["settle_frames"]), len(m["settle_frames"]))
+        print("  %-7s %9.2f %9.2f  %-22s %s" % (k, m["max_step_pct"], m["excursion_pct"], st, m["final"]))
 print("awb_replay_t31: stock-vs-vendor frame mismatches %d" % bad)
 sys.exit(1 if bad else 0)
