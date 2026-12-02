@@ -114,6 +114,34 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard: `tests/check_t40_rmmod_slake.sh --mutate`. check-soc t40 (`$LC`-normalised): 1679 SAME, intended DIFF
   `ispcore_slake_module`, `ispcore_video_s_stream`, `tx_isp_subdev_deinit` (inlined sensor release),
   `t40_video_input_cmd_open`, `t40_dump_isp_csi_open` + 2 new.
+## 2026-12-02: T31 tuning-maths oracle blocks, BCSH hue / MJPEG bytes vendor-equal, ae_speed set 2 without the rise flash (openimp #533 #1126)
+
+- #533: two new binary-oracle blocks against the stock tx-isp-t31.ko in `make -C tests check-oracles`:
+  `t31_binoracle_p533a` (tisp_log2_int_to_fixed / _fixed_to_fixed / _int_to_fixed_64 / _fixed_to_fixed_64, absFun,
+  minFun, maxFun, Log2, fix_point_intp, table_intp) and `t31_binoracle_p533b` (tisp_bcsh_s_rgb_coefft, tisp_bcsh_s_hue,
+  tisp_bcsh_brightness / _contrast / _saturation, tisp_bcsh_set_mjpeg_contrast, tisp_s_ev_start); 2000 cases per
+  function, 0 mismatches, 17/17 mutations detected.
+- Fixed vendor-equal: `tisp_bcsh_s_hue` (vendor 0x2b8b0: `andi 0xff`, `mul 120`, `addiu -1`, signed `div 256`, `+1`)
+  - ours shifted the unsigned word, so hue 0 gave a scaled hue of 0 instead of 1 and values above 255 were not
+  masked (254 of 305 cases differed); the MJPEG contrast words are bytes like the vendor (0x2b7fc `sb`).
+  `fix_point_intp` / `table_intp` follow the vendor body (0x1111c: `div64_u64(0, x1 - x0)` makes the long division
+  0, so the result is y0 when y0 == y1, else 0); neither has a caller in either module. Kept beyond vendor: a NULL
+  table / count <= 0 returns 0 (the vendor reads table[-2]).
+- check-soc t31 (tx_isp_tuning.c): every non-SAME function differs only in immediates (line numbers, .bss offsets)
+  except the fixed tisp_bcsh_s_hue, tisp_bcsh_set_mjpeg_contrast and the byte readers tiziano_bcsh_TransitParam /
+  tiziano_bcsh_init.
+- #1126 (beyond vendor, `ae_speed=2` only; T31 default stays 1): set 2 lifted the up step through the dark-share
+  boost to ~1.0 (dead-beat), and the 1-2 frame AE latency applied it twice: light box AE comp 20 -> 255 EV 17.8x the
+  settled value; the boosted fall undershot and rang. Now the boost acts on the fall step only (the rise uses the bin
+  boost = the set-1 rise) and one fall run at most halves the EV (`tx_isp_ae_speed_up_boost` / `_fall_floor` in
+  driver/common/tx_isp_ae_speed.h, wired in T31 `ae0_tune2_step_boost` / `ae0_tune2_new_ev`). Host closed-loop sim
+  calibrated on the T31 box traces (audit issue1126/aesim31.py): rise = set 1 (5.8 s, 0 % overshoot at latency 1;
+  old set 2 340 %, did not settle), fall 0.67-0.87 s without band crossing at latency 1-2 (old set 2: 2 crossings,
+  set 1 0.87 s). New self oracle `t31_selforacle_aesp1126`: ae0_tune2 with ae_speed 0 / 1 / 3 bit-identical to the
+  tree before. Box proof: #1127.
+- Test fix: the `t31_selforacle_ae0tune` wrapper did not build since the #1104 hook (no ACCESS_ONCE / ae_speed state)
+  and its SELF_BASE predated the #230 pinned-IT change; it now copies driver/common, defines the ae_speed state
+  (ae_speed 0) and compares against 11dbda1bf.
 
 ## 2026-12-02: T40 lift bugs: isp_printf argument lists, slake 0x24 pulse, dual-MIPI channel, VIN state for isp-w00 (openimp #1116 #1121 #1122 #1119)
 

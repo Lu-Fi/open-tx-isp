@@ -35,6 +35,20 @@ int main(void)
 	      "restored words = the refreshed bank");
 	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 0, cust, &s) == 0, "0 after restore: no write");
 
+	/* openimp #1126: set 2 boosts the fall step only (up step keeps the bin boost word) and floors the fall factor at 0.5;
+	 * sets 0 / 1 / 3 see the live word and no floor */
+	memset(&s, 0, sizeof(s)); memcpy(step, step0, sizeof(step)); memcpy(expp, exp0, sizeof(expp));
+	CHECK(tx_isp_ae_speed_up_boost(&s, 2, 3, expp[7]) == 2, "set 2 inactive: live word");
+	tx_isp_ae_speed_apply(step, expp, 10, 2, cust, &s);
+	CHECK(expp[7] == 128 && tx_isp_ae_speed_up_boost(&s, 2, 3, expp[7]) == 2 && tx_isp_ae_speed_up_boost(&s, 2, 4, expp[8]) == 2,
+	      "set 2: up step uses the bin boost");
+	CHECK(tx_isp_ae_speed_up_boost(&s, 1, 3, 77) == 77 && tx_isp_ae_speed_up_boost(&s, 0, 3, 77) == 77 &&
+	      tx_isp_ae_speed_up_boost(&s, 3, 3, 77) == 77, "sets 0/1/3: live boost word");
+	CHECK(tx_isp_ae_speed_fall_floor(2, 1ULL << 20) == 1ULL << 19 && tx_isp_ae_speed_fall_floor(0, 1ULL << 20) == 0 &&
+	      tx_isp_ae_speed_fall_floor(1, 1ULL << 20) == 0 && tx_isp_ae_speed_fall_floor(3, 1ULL << 20) == 0, "fall floor set 2 only");
+	tx_isp_ae_speed_apply(step, expp, 10, 0, cust, &s);
+	CHECK(!memcmp(step, step0, sizeof(step)) && !memcmp(expp, exp0, sizeof(expp)), "set 2 -> 0 restores");
+
 	/* custom, 0 = keep; Q16 bank (stock .data defaults) scales the Q10 values */
 	cust[0] = 0x200;
 	CHECK(tx_isp_ae_speed_apply(step, expp, 16, 3, cust, &s) == 1 && step[0] == 0x200 << 6 && step[4] == 0x200 && step[2] == 4,

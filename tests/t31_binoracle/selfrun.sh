@@ -24,6 +24,9 @@ tree() {
 	mkdir -p "$1"
 	if [ -n "$2" ]; then git -C "$R" archive "$2" driver/t31 driver/include | tar -x -C "$1" || return 1
 	else mkdir -p "$1/driver" && cp -r "$R/driver/t31" "$R/driver/include" "$1/driver/"; fi
+	# driver/common (shared headers such as tx_isp_ae_speed.h, openimp #1104) from the work tree on both sides: an old
+	# revision without it builds the same wrapper (guard after the #1104 hook broke this oracle, openimp #1126)
+	[ -d "$1/driver/common" ] || cp -r "$R/driver/common" "$1/driver/" || return 1
 	mkdir -p "$1/driver/t31/linux"
 	printf '%s\n' '#include <stdint.h>' 'typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;' \
 		'typedef int32_t s32; typedef int64_t s64;' > "$1/driver/t31/linux/types.h"

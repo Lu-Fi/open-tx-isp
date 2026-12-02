@@ -11,6 +11,12 @@
 #include <linux/types.h>
 #include "include/tx_isp_fixpt.h"
 #include "tx_isp_t31_ae_step.h"
+/* openimp #1104 / #1126: the ae_speed hook in ae0_tune2 (its state lives outside the extracted region) */
+#define ACCESS_ONCE(x) (*(volatile __typeof__(x) *)&(x))
+#include "../common/tx_isp_ae_speed.h"
+int ae_speed, ae_speed_run;
+unsigned int ae_speed_custom[5];
+struct tx_isp_ae_speed_state ae_speed_st;
 
 #define KERN_INFO ""
 int printk(const char *fmt, ...);

@@ -1642,9 +1642,10 @@ static void tiziano_bcsh_compute_S_vectors(const struct isp_tuning_data *tuning,
 
 
 /* MJPEG contrast control state */
-static uint32_t s_bcsh_mjpeg_mode;
-static uint32_t s_bcsh_mjpeg_y_range_low;
-static uint32_t s_bcsh_fixed_contrast;
+/* bytes like the vendor (tisp_bcsh_set_mjpeg_contrast 0x2b7fc: sb a0 / a1 / a2; openimp #533 block p533b) */
+static uint8_t s_bcsh_mjpeg_mode;
+static uint8_t s_bcsh_mjpeg_y_range_low;
+static uint8_t s_bcsh_fixed_contrast;
 /* OEM keeps raw user-facing slider values separate from the scaled/internal state. */
 static uint8_t bcsh_hue_user = 0x80;
 static uint8_t bcsh_brightness_user = 0x80;
@@ -4372,6 +4373,7 @@ MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (_exp_par
 module_param_named(ae_speed_hist, ae_speed_custom[4], uint, 0644);
 MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (_exp_parameter[2], bin 1 or 15), 0 = bin");
 static struct tx_isp_ae_speed_state ae_speed_st;
+static int ae_speed_run;	/* ae_speed of the current ae0_tune2 run (read once per run) */
 
 /* Diagnostic override for the sensor-to-ISP gain phase.  Zero keeps the
  * tuning binary's OEM value; GC2053 supplies two frames.  The recovered
@@ -5877,6 +5879,9 @@ static void ae0_tune2_step_boost(const struct ae0_tune *t, uint32_t *step_dn, ui
     uint32_t steps = mode == 0 ? _exp_parameter.data[7] : mode == 1 ? _exp_parameter.data[8] : 0;
     uint32_t ratio_a = (uint32_t)ae0_wm2_ratios[0], ratio_b = (uint32_t)ae0_wm2_ratios[1];
     uint32_t steps_q = steps << t->qm, div128 = 0x80u << t->qm;
+    /* openimp #1126 (beyond vendor, ae_speed 2 only): the up step keeps the bin boost */
+    uint32_t steps_up = mode > 1 ? 0 : tx_isp_ae_speed_up_boost(&ae_speed_st, ae_speed_run, mode == 0 ? 3 : 4, steps);
+    uint32_t steps_up_q = steps_up << t->qm;
 
     if ((int32_t)steps <= 0)
         return;
@@ -5887,7 +5892,8 @@ static void ae0_tune2_step_boost(const struct ae0_tune *t, uint32_t *step_dn, ui
     if (div128 == 0)
         div128 = 1;
     *step_dn += fix_point_div_32(prec, fix_point_mult3_32(prec, steps_q, ratio_a, ratio_a), div128);
-    *step_up += fix_point_div_32(prec, fix_point_mult3_32(prec, steps_q, ratio_b, ratio_b), div128);
+    if ((int32_t)steps_up > 0)
+        *step_up += fix_point_div_32(prec, fix_point_mult3_32(prec, steps_up_q, ratio_b, ratio_b), div128);
 }
 
 /* Phase F: aim at the target of the EV the measured ratio asks for (ev_ratio = ev * ratio) and step the EV
@@ -5940,6 +5946,9 @@ static void ae0_tune2_new_ev(struct ae0_tune *t, uint32_t ev_ratio)
     /* OEM (0x50a44..0x50b2c): ae_ev_step[2] is a MINIMUM step, not
      * a clamp (see tx_isp_t31_ae_step.h). */
     factor_q2 = t31_ae_min_step_q2(factor_q2, base_q2, (uint64_t)min_step << qm);
+    /* openimp #1126 (beyond vendor, ae_speed 2 only): one fall run at most halves the EV */
+    if (factor_q2 < tx_isp_ae_speed_fall_floor(ae_speed_run, base_q2))
+        factor_q2 = tx_isp_ae_speed_fall_floor(ae_speed_run, base_q2);
     /* scale by ev, back to Q(qm); saturate at 32 bits, else at least 1.0 */
     scaled = fix_point_mult2_64_native(qm * 2, (uint64_t)t->ev << qm, factor_q2) >> qm;
     if (scaled >> 32)
@@ -6181,8 +6190,9 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     uint32_t ev_ratio;
 
     (void)q;
-    if (ACCESS_ONCE(ae_speed) != 0 || ae_speed_st.active)
-        tx_isp_ae_speed_apply(ae_ev_step.data, _exp_parameter.data, _AePointPos.data[0], ACCESS_ONCE(ae_speed),
+    ae_speed_run = ACCESS_ONCE(ae_speed);
+    if (ae_speed_run != 0 || ae_speed_st.active)
+        tx_isp_ae_speed_apply(ae_ev_step.data, _exp_parameter.data, _AePointPos.data[0], ae_speed_run,
                               ae_speed_custom, &ae_speed_st);
     ae0_tune2_init(&t, wmean, fifo_target);
     ae0_tune2_tables(&t);
@@ -7901,16 +7911,19 @@ static inline bool tuning_ready(void)
            ourISPdev->tuning_data->state == 1;
 }
 
+/* vendor tisp_bcsh_s_hue (0x2b8b0, oracle block p533b; openimp #533): the byte (val & 0xff) x 120 - 1 is divided by 256
+ * SIGNED (div, truncation towards 0), + 1: hue 0 gives 1 (ours shifted the unsigned word: 0xff + 1 = 0) and a value
+ * above 255 is masked first; the user byte is stored after tiziano_bcsh_update. */
 int tisp_bcsh_s_hue(uint32_t val)
 {
-    uint8_t scaled;
-    scaled = (uint8_t)((((uint32_t)val * 0x78u) - 1u) >> 8);
-    scaled = (uint8_t)(scaled + 1u);
+    uint8_t user = (uint8_t)val;
+    uint8_t scaled = (uint8_t)(((int32_t)user * 120 - 1) / 256 + 1);
+
     bcsh_hue_scaled = scaled;
-    bcsh_hue_user = (uint8_t)val;
     if (ourISPdev && ourISPdev->tuning_data)
         ourISPdev->tuning_data->bcsh_hue = scaled;
     tiziano_bcsh_update(ourISPdev ? ourISPdev->tuning_data : NULL);
+    bcsh_hue_user = user;
     return 0;
 }
 
@@ -27652,67 +27665,46 @@ static int64_t fix_point_sub_64(int32_t point_pos, int64_t left, int64_t right)
 	return left - right;
 }
 
-/* OEM EXACT: fix_point_intp (0x110cc) — fixed-point slope between (x0,y0) and (x1,y1). */
+/* vendor fix_point_intp (tx-isp-t31.ko 0x1111c, 0x198 bytes; openimp #533, oracle block p533a): the vendor body divides
+ * div64_u64(0, x1 - x0) (0x111b8..0x111d0: a0 = a1 = 0), so its long division always yields 0 and the function returns y0
+ * when y0 == y1, else 0 (two isp_printf on a descending / zero-width domain).  No caller in either module (only the
+ * __ksymtab entry); kept vendor-equal. */
 static int32_t fix_point_intp(int32_t point_pos, int32_t x0, int32_t x1, int32_t y0, int32_t y1);
 static int32_t fix_point_intp(int32_t point_pos, int32_t x0, int32_t x1, int32_t y0, int32_t y1)
 {
-	int32_t x_span;
-	int64_t y_delta_q;
-
-	if (x1 < x0) {
+	(void)point_pos;
+	if ((uint32_t)x1 < (uint32_t)x0)
 		pr_debug("fix_point_intp: invalid descending domain %d..%d\n", x0, x1);
-		return 0;
-	}
-
-	if (x1 == x0) {
-		if (y0 != y1) {
-			pr_debug("fix_point_intp: zero-width domain with differing range %d..%d\n",
-				 y0, y1);
-			return 0;
-		}
-		return y0;
-	}
-
 	if (y0 == y1)
 		return y0;
-
-	x_span = x1 - x0;
-	y_delta_q = (int64_t)(y1 - y0) << (point_pos & 0x1f);
-	return (int32_t)(y_delta_q / x_span);
+	if (x1 == x0)
+		pr_debug("fix_point_intp: zero-width domain with differing range %d..%d\n", y0, y1);
+	return 0;
 }
 
-/* OEM EXACT: table_intp (0x11264) — interpolate y at query x over {y, x} int32 pairs; point_pos = Q-format shift, count = pairs */
+/* vendor table_intp (0x112b4; oracle block p533a): {y, x} u32 pairs, unsigned x compares, u8 index; below / at the first x
+ * it returns table[0], past the last pair table[(count - 1) * 2], else the vendor fix_point_intp of the bracketing pairs
+ * (= y_lo when y_lo == y_hi, else 0) with the query x as an unused sixth argument.  Kept beyond vendor: a NULL table or
+ * count <= 0 returns 0 (the vendor reads table[-2]). */
 static int32_t table_intp(int32_t point_pos, int32_t *table, int32_t count, int32_t x);
 static int32_t table_intp(int32_t point_pos, int32_t *table, int32_t count, int32_t x)
 {
-	uint32_t idx = 1;
-	int32_t *hi_pair;
-	int32_t *lo_pair;
-	int32_t slope_q;
-	int32_t x_delta;
+	uint8_t idx = 1;
+	int32_t *hi_pair, *lo_pair;
 
 	if (!table || count <= 0)
 		return 0;
-
 	if ((uint32_t)table[1] >= (uint32_t)x)
 		return table[0];
-
-	while (1) {
-		if (idx >= (uint32_t)count)
+	for (;; idx++) {
+		if ((uint32_t)idx >= (uint32_t)count)
 			return table[(count - 1) * 2];
-
 		hi_pair = &table[idx * 2];
 		if ((uint32_t)hi_pair[1] >= (uint32_t)x)
 			break;
-
-		idx++;
 	}
-
 	lo_pair = &table[(idx - 1) * 2];
-	slope_q = fix_point_intp(point_pos, lo_pair[1], hi_pair[1], lo_pair[0], hi_pair[0]);
-	x_delta = x - lo_pair[1];
-
-	return lo_pair[0] + (int32_t)(((int64_t)slope_q * x_delta) >> (point_pos & 0x1f));
+	return fix_point_intp(point_pos, lo_pair[1], hi_pair[1], lo_pair[0], hi_pair[0]);
 }
 
 /* OEM EXACT: system_yvu_or_yuv (0x622b0) — write packed 24-bit chroma, swapping U/V unless yvu is set. */

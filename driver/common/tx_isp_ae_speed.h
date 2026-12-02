@@ -43,8 +43,30 @@ struct tx_isp_ae_speed_state {
 static const uint32_t tx_isp_ae_speed_presets[3][5] TX_ISP_AE_SPEED_RO = {
 	{ 0, 0, 0, 0, 0 },		/* 0: vendor */
 	{ 0x133, 0x100, 8, 0, 1 },	/* 1: T40-equal: dn 0.30, knee 0.25, min 0.8 %, history 1 */
-	{ 0x100, 0x100, 8, 128, 1 },	/* 2: fast: dn 0.25 + clip boost 128, knee 0.25, min 0.8 %, history 1 */
+	{ 0x100, 0x100, 8, 128, 1 },	/* 2: fast: dn 0.25 + clip boost 128 (fall only where wired, #1126), knee 0.25, min 0.8 %, history 1 */
 };
+
+/*
+ * Set 2 on a driver that wires the two helpers below (T31, openimp #1126): the boost word of set 2 acts on the
+ * over-exposed (fall) step only - the under-exposed (rise) step keeps the bin's boost, so the dark share of a dim
+ * picture no longer pushes the up step to ~1.0 (a dead-beat jump that the 1-2 frame AE latency applied twice: T31 light
+ * box, AE comp 20 -> 255, EV 17.8x the settled value) - and one fall run lowers the EV by at most half (T40
+ * tisp_ae_long_tune2 keeps the factor in 0.5..1.5 inside the law; T31 / T23 have no limit: the boosted fall undershot
+ * the target 40x and rang twice).  Sets 0, 1 and 3 are not affected.
+ */
+#define TX_ISP_AE_SPEED_FAST 2
+
+/* the boost word the under-exposed step uses: the bin word while set 2 is active, else the live word */
+static inline uint32_t tx_isp_ae_speed_up_boost(const struct tx_isp_ae_speed_state *s, int mode, int word, uint32_t live)
+{
+	return mode == TX_ISP_AE_SPEED_FAST && s->active ? s->bin[word] : live;
+}
+
+/* lower limit of the fall factor (same Q as one): one / 2 for set 2, else 0 (no limit) */
+static inline uint64_t tx_isp_ae_speed_fall_floor(int mode, uint64_t one)
+{
+	return mode == TX_ISP_AE_SPEED_FAST ? one >> 1 : 0;
+}
 
 static inline uint32_t tx_isp_ae_speed_q(uint32_t v_q10, uint32_t q)
 {
