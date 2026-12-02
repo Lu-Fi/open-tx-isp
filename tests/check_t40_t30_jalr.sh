@@ -7,6 +7,9 @@
 # 2. T40 ispcore_core_ops_init 0x190 (OEM 0x7ac68 jalr v0 = private_spin_unlock_irqrestore) has no print;
 # 3. T40 tx_isp_vic_start 0xb1c returns s1 (OEM 0x3068 move v0,s1), not the print result;
 # 4. T30 frame_channel_unlocked_ioctl 0x4fc path calls memcpy (OEM 0x144 jalr v0 = memcpy), not isp_printf.
+# Since #1138 the KNOWN list is empty: no level-only isp_printf(N) is left in compiled T40 code.  The mutations run on
+# a temp copy whose name does not end in t40_recovered.c (KNOWN is skipped there), so each mutation must break a
+# check by itself (#1138: the old 3rd mutation only passed because of the 19 KNOWN tails).
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 root=${1:-$(dirname "$0")/..}
 f40=$root/driver/t40/tx_isp_t40_recovered.c; f30=$root/driver/t30/tx_isp_t30_recovered.c
@@ -17,10 +20,7 @@ import re,sys,bisect
 UNCOMPILED={'t40_ae_sensor_inform_unlocked'}
 # Print tails with a level constant but no format (one-argument isp_printf(N)), stock args listed in
 # openimp #1138; the count per function may only shrink.
-KNOWN={'tx_isp_vic_start':2,'isp_vic_cmd_set':2,'subdev_sensor_ops_ioctl':2,'check_csi_error':1,
- 'tx_isp_switch_bin_isra_22':1,'frame_channel_vidioc_get_fmt':1,'frame_channel_reqbufs':2,'tiziano_load_parameters':1,
- 'printf_func_long':1,'printf_func_short':2,'tisp_ae_main_s_min':1,'tisp_ae_sec_s_min':1,'ispcore_pad_event_handle':1,
- 'ispcore_activate_module':1}
+KNOWN={}  # #1138: the 19 T40 print tails pass the stock format + arguments
 seen={}
 bad=0
 for f in sys.argv[1:]:
@@ -73,7 +73,8 @@ echo "check_t40_t30_jalr: ok (#1131 no dropped-format isp_printf / unresolved ja
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; n=0
 for fm in "$f40|/^ispcore_core_ops_init0x190:/,/private_spin_unlock_irqrestore();/s/private_spin_unlock_irqrestore();/private_spin_unlock_irqrestore();\n    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);/" \
 	  "$f40|/^tx_isp_vic_start0xb1c:/,/return (int64_t)/s/^    v0 = s1;$//" \
-	  "$f40|s/(uint32_t)(uintptr_t)s5, (uint32_t)(uintptr_t)s3,/0);\n    (void)(0, s5, s3,/" \
+	  "$f40|s/isp_printf(0, t40_j1131_vic_index, t40_j1131_fn_vic_start, 213,/isp_printf(0); (void)(t40_j1131_vic_index, t40_j1131_fn_vic_start, 213,/" \
+	  "$f40|s/v0 = (uintptr_t \*)(uintptr_t)isp_printf(1, (const char \*)(uintptr_t)a1);/v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(1);/" \
 	  "$f30|s/v0 = (uintptr_t \*)memcpy((void \*)(uintptr_t)a0, (const void \*)(uintptr_t)a1, (size_t)a2);/v0 = (uintptr_t *)\&memcpy;/;s/goto frame_channel_unlocked_ioctl0x14c;\$/goto frame_channel_unlocked_ioctl0x144;/"; do
 	n=$((n + 1)); src=${fm%%|*}; m=${fm#*|}; cp "$f40" "$tmp/t40.c"; cp "$f30" "$tmp/t30.c"
 	case $src in *t40*) sed "$m" "$f40" > "$tmp/t40.c";; *) sed "$m" "$f30" > "$tmp/t30.c";; esac

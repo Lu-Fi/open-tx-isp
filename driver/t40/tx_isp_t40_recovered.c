@@ -2758,6 +2758,54 @@ static const char t40_pf_111[] __attribute__((section(".rodata.t40_pf"))) = "[ %
 static const char t40_pf_112[] __attribute__((section(".rodata.t40_pf"))) = "ispcore_interrupt_service_routine";
 static const char t40_pf_113[] __attribute__((section(".rodata.t40_pf"))) = "[%s %d] [ %s:%d ] Failed to ioctl!\n";
 static const char t40_pf_114[] __attribute__((section(".rodata.t40_pf"))) = "ispcore_core_ops_ioctl";
+/* #1138: stock tx-isp-t40.ko (md5 e64d88e9) strings of the T40 print tails; own section so .rodata does not shift */
+static const char t40_1138_0[] __attribute__((section(".rodata.t40_1138"))) = "tx_isp_vic_start";
+static const char t40_1138_1[] __attribute__((section(".rodata.t40_1138"))) = "[ %s:%d ] VIC failed to config DVP mode!(8bits-sensor)\n";
+static const char t40_1138_2[] __attribute__((section(".rodata.t40_1138"))) = "[ %s:%d ] VIC failed to config DVP SONY mode!(10bits-sensor)\n";
+static const char t40_1138_3[] __attribute__((section(".rodata.t40_1138"))) = "[ %s:%d ] VIC failed to config DVP mode!(10bits-sensor)\n";
+static const char t40_1138_4[] __attribute__((section(".rodata.t40_1138"))) = "[ %s:%d ] linear mode\n";
+static const char t40_1138_5[] __attribute__((section(".rodata.t40_1138"))) = "[ %s:%d ] wdr mode\n";
+static const char t40_1138_6[] __attribute__((section(".rodata.t40_1138"))) = "Enter mode 0!!!\n";
+static const char t40_1138_7[] __attribute__((section(".rodata.t40_1138"))) = "Enter mode 1!!!\n";
+static const char t40_1138_8[] __attribute__((section(".rodata.t40_1138"))) = "isp_vic_cmd_set";
+static const char t40_1138_9[] __attribute__((section(".rodata.t40_1138"))) = "func is %s,line is %d,snap paddr is 0x%x,imagesize is %d,width is %d,hegiht is %d,size is %d, addr is 0x%x,0x%x\n";
+static const char t40_1138_10[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] [ %s:%d ] Failed to get I2C adapter %d, deferring probe\n";
+static const char t40_1138_11[] __attribute__((section(".rodata.t40_1138"))) = "subdev_sensor_ops_register_sensor";
+static const char t40_1138_12[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] [ %s:%d ] Failed to acquire subdev %s, deferring probe\n";
+static const char t40_1138_13[] __attribute__((section(".rodata.t40_1138"))) = "[ %s:%d ] the type of sensor SBUS hasn't been defined.\n";
+static const char t40_1138_14[] __attribute__((section(".rodata.t40_1138"))) = "[ %s:%d ] the sensor is active, please stop it firstly.\n";
+static const char t40_1138_15[] __attribute__((section(".rodata.t40_1138"))) = "subdev_sensor_ops_release_sensor";
+static const char t40_1138_16[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] [ %s:%d ] copy error!!!\n";
+static const char t40_1138_17[] __attribute__((section(".rodata.t40_1138"))) = "tx_isp_switch_bin";
+static const char t40_1138_18[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] [ %s:%d ] The camera is not activated!!!\n";
+static const char t40_1138_19[] __attribute__((section(".rodata.t40_1138"))) = "frame_channel_vidioc_get_fmt";
+static const char t40_1138_20[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] Failed to copy from user\n";
+static const char t40_1138_21[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] Failed to copy to user\n";
+static const char t40_1138_22[] __attribute__((section(".rodata.t40_1138"))) = "frame_channel_reqbufs";
+static const char t40_1138_23[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] The parameter from user is invalid!\n";
+static const char t40_1138_24[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] reqbufs: the memory type isn't userptr!\n";
+static const char t40_1138_25[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] Memory allocation failed\n";
+static const char t40_1138_26[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] [[ %s:%d ]] The size of file has been modify!\n";
+static const char t40_1138_27[] __attribute__((section(".rodata.t40_1138"))) = "tiziano_load_parameters";
+static const char t40_1138_28[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] [[ %s:%d ]] Failed to CRC sensor setting!\n";
+static const char t40_1138_29[] __attribute__((section(".rodata.t40_1138"))) = "d\n";
+static const char t40_1138_30[] __attribute__((section(".rodata.t40_1138"))) = "m\n";
+static const char t40_1138_31[] __attribute__((section(".rodata.t40_1138"))) = "s\n";
+static const char t40_1138_32[] __attribute__((section(".rodata.t40_1138"))) = "ir\n";
+static const char t40_1138_33[] __attribute__((section(".rodata.t40_1138"))) = "dc\n";
+static const char t40_1138_34[] __attribute__((section(".rodata.t40_1138"))) = "sc\n";
+static const char t40_1138_35[] __attribute__((section(".rodata.t40_1138"))) = "hist\n";
+static const char t40_1138_36[] __attribute__((section(".rodata.t40_1138"))) = "ir_hist\n";
+static const char t40_1138_37[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] [ %s:%d ] Can not support this output format!!!\n";
+static const char t40_1138_38[] __attribute__((section(".rodata.t40_1138"))) = "[%s %d] [error] [ %s:%d ] not support this format\n";
+static const char t40_1138_39[] __attribute__((section(".rodata.t40_1138"))) = "ispcore_frame_channel_get_fmt";
+static const char t40_1138_40[] __attribute__((section(".rodata.t40_1138"))) = "ispcore_frame_channel_qbuf";
+static const char t40_1138_41[] __attribute__((section(".rodata.t40_1138"))) = "get mux_isp failed!\n";
+static const char t40_1138_42[] __attribute__((section(".rodata.t40_1138"))) = "Failed to modify the parent clock.\n";
+static const char t40_1138_43[] __attribute__((section(".rodata.t40_1138"))) = "error-------- 1:0x%08x\n";
+static const char t40_1138_44[] __attribute__((section(".rodata.t40_1138"))) = "error-------- 2:0x%08x\n";
+static const char t40_1138_45[] __attribute__((section(".rodata.t40_1138"))) = "\n";
+static const char t40_1138_46[] __attribute__((section(".rodata.t40_1138"))) = "ae it min is %d, min again is %d,min it short is %d, min again short is %d\n";
 static struct miscdevice misc_ptr;
 static unsigned char __attribute__((aligned(4))) isp_drivers[20] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
@@ -31769,12 +31817,12 @@ tx_isp_vic_start0x664:
     v0 = 1048576;
     if (_bc_v0_88) { goto tx_isp_vic_start0x944; }
 
-    a1 = (uint32_t *)&LC21;
+    a1 = (uint32_t *)t40_1138_1;  /* #1138: stock format (was LC21) */
     a3 = 331;
-    a2 = s4 + 220;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_0;  /* #1138: stock __func__ (.rodata+588) */
 
 tx_isp_vic_start0x69c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(1);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(1, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3);
 
     v0 = 0;
 
@@ -31928,12 +31976,12 @@ tx_isp_vic_start0x860:
     a1 = (uint32_t *)&LC32;
     if (v0 != 0) { goto tx_isp_vic_start0xe8c; }
 
-    a1 = (uint32_t *)&LC31;
+    a1 = (uint32_t *)t40_1138_4;  /* #1138: stock format (was LC31) */
     a3 = 540;
-    a2 = s4 + 220;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_0;  /* #1138: stock __func__ (.rodata+588) */
 
 tx_isp_vic_start0x88c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3);
 
     v0 = *(uint32_t *)((char *)s0 + 576);
 
@@ -32025,11 +32073,11 @@ tx_isp_vic_start0x94c:
     v0 = 1245184;
     if (_bc_v0_147) { goto tx_isp_vic_start0x944; }
 
-    a1 = (uint32_t *)&LC22;
+    a1 = (uint32_t *)t40_1138_2;  /* #1138: stock format (was LC22) */
     a3 = 361;
-    a2 = s4 + 220;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_0;  /* #1138: stock __func__ (.rodata+588) */
 
-    a1 = (uint32_t *)&LC22;
+    a1 = (uint32_t *)t40_1138_2;  /* #1138: stock format (was LC22) */
     goto tx_isp_vic_start0x69c;
 
 tx_isp_vic_start0x994:
@@ -32040,11 +32088,11 @@ tx_isp_vic_start0x994:
     v0 = 1179648;
     if (_bc_v0_151) { goto tx_isp_vic_start0x944; }
 
-    a1 = (uint32_t *)&LC23;
+    a1 = (uint32_t *)t40_1138_3;  /* #1138: stock format (was LC23) */
     a3 = 370;
-    a2 = s4 + 220;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_0;  /* #1138: stock __func__ (.rodata+588) */
 
-    a1 = (uint32_t *)&LC23;
+    a1 = (uint32_t *)t40_1138_3;  /* #1138: stock format (was LC23) */
     goto tx_isp_vic_start0x69c;
 
 tx_isp_vic_start0x9b8:
@@ -32394,9 +32442,9 @@ tx_isp_vic_start0xe78:
 
 tx_isp_vic_start0xe8c:
     a3 = 542;
-    a2 = s4 + 220;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_0;  /* #1138: stock __func__ (.rodata+588) */
 
-    a1 = (uint32_t *)&LC32;
+    a1 = (uint32_t *)t40_1138_5;  /* #1138: stock format (was LC32) */
     goto tx_isp_vic_start0x88c;
 
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
@@ -33250,12 +33298,12 @@ isp_vic_cmd_set0x2cc:
 
     v1 = 2147483648;
     *(uint32_t *)((char *)s0 + 668) = v0;
-    a1 = (uint32_t *)&LC40;
+    a1 = (uint32_t *)t40_1138_6;  /* #1138: stock format (was LC40) */
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     *(uint32_t *)((char *)s0 + 664) = v0;
 
 isp_vic_cmd_set0x30c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, (const char *)(uintptr_t)a1);
 
 isp_vic_cmd_set0x314:
     v0 = (uintptr_t *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)(s0) + 668)), 0, s8);
@@ -33285,9 +33333,9 @@ isp_vic_cmd_set0x350:
     (*__p_24) = v0;
     (*__p_20) = s8;
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)&LC44;
+    a1 = (uint32_t *)t40_1138_9;  /* #1138: stock format (was LC44) */
     a3 = 2365;
-    a2 = a2 + 240;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_8;  /* #1138: stock __func__ (.rodata+608) */
     v1 = a0 + (uintptr_t)s0;
     a0 = *(uint32_t *)((char *)v1 + 280);
     (*__p_7c) = v1;
@@ -33297,7 +33345,7 @@ isp_vic_cmd_set0x350:
     (*__p_10) = v0;
     (*__p_18) = a0;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14), (uintptr_t)(*__p_18), (uintptr_t)(*__p_1c), (uintptr_t)(*__p_20), (uintptr_t)(*__p_24), (uintptr_t)(*__p_28));
 
     v0 = *(uint32_t *)((char *)s0 + 664);
 
@@ -33359,11 +33407,11 @@ isp_vic_cmd_set0x454:
     v1 = 2147483648;
 
     *(uint32_t *)((char *)s0 + 664) = v0;
-    a1 = (uint32_t *)&LC41;
+    a1 = (uint32_t *)t40_1138_7;  /* #1138: stock format (was LC41) */
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     *(uint32_t *)((char *)s0 + 668) = v0;
 
-    a1 = (uint32_t *)&LC41;
+    a1 = (uint32_t *)t40_1138_7;  /* #1138: stock format (was LC41) */
     goto isp_vic_cmd_set0x30c;
 
 isp_vic_cmd_set0x48c:
@@ -37911,8 +37959,8 @@ subdev_sensor_ops_ioctl0x14c:
     if (v0 != 0) { goto subdev_sensor_ops_ioctl0x1d8; }
 
     v0 = *(uint32_t *)((char *)s1 + 60);
-    a2 = s3 + 660;
-    a1 = (uint32_t *)&LC28;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_11;  /* #1138: stock __func__ (.rodata+1028) */
+    a1 = (uint32_t *)t40_1138_10;  /* #1138: stock format (was LC28) */
     (*__p_18) = v0;
     v0 = 95;
     (*__p_14) = v0;
@@ -37920,7 +37968,7 @@ subdev_sensor_ops_ioctl0x14c:
     a3 = 95;
 
 subdev_sensor_ops_ioctl0x1a0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(2, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14), (uintptr_t)(*__p_18));
 
     s0 = -22;
 
@@ -37959,15 +38007,15 @@ subdev_sensor_ops_ioctl0x27c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(s6);
 
     v0 = 106;
-    a2 = s3 + 660;
-    a1 = (uint32_t *)&LC30;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_11;  /* #1138: stock __func__ (.rodata+1028) */
+    a1 = (uint32_t *)t40_1138_12;  /* #1138: stock format (was LC30) */
 
     (*__p_18) = s5;
     (*__p_14) = v0;
     (*__p_10) = a2;
     a3 = 106;
 
-    a1 = (uint32_t *)&LC30;
+    a1 = (uint32_t *)t40_1138_12;  /* #1138: stock format (was LC30) */
     goto subdev_sensor_ops_ioctl0x1a0;
 
 subdev_sensor_ops_ioctl0x2b0:
@@ -37976,13 +38024,13 @@ subdev_sensor_ops_ioctl0x2b0:
 
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
     a3 = 112;
-    a2 = a2 + 660;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_11;  /* #1138: stock __func__ (.rodata+1028) */
 
 subdev_sensor_ops_ioctl0x2c4:
-    a1 = (uint32_t *)&LC31;
+    a1 = (uint32_t *)t40_1138_13;  /* #1138: stock format (was LC31) */
 
 subdev_sensor_ops_ioctl0x2cc:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(1);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(1, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3);
 
     s0 = -22;
     goto subdev_sensor_ops_ioctl0x1ac;
@@ -38189,11 +38237,11 @@ subdev_sensor_ops_ioctl0x564:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_unlock)(s3);
 
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)&LC33;
+    a1 = (uint32_t *)t40_1138_14;  /* #1138: stock format (was LC33) */
     a3 = 198;
-    a2 = a2 + 624;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_15;  /* #1138: stock __func__ (.rodata+992) */
 
-    a1 = (uint32_t *)&LC33;
+    a1 = (uint32_t *)t40_1138_14;  /* #1138: stock format (was LC33) */
     goto subdev_sensor_ops_ioctl0x2cc;
 
 subdev_sensor_ops_ioctl0x5a4:
@@ -38229,7 +38277,7 @@ subdev_sensor_ops_ioctl0x60c:
 
     a3 = 214;
 
-    a2 = (uintptr_t)&__param_str_isp_dual_buf + 624;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_15;  /* #1138: stock __func__ (.rodata+992) */
     goto subdev_sensor_ops_ioctl0x2c4;
 
     v0 = *(uint32_t *)((char *)a2 + 32);
@@ -39605,7 +39653,7 @@ check_csi_error0x3c:
     if (a2 == 0) { goto check_csi_error0x68; }
 
     /* fragment 6: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_1138_43, (uintptr_t)a2);  /* #1138: stock $LC30 (OEM 0xa078) */ /* jalr target resolved by relocation */
 
 check_csi_error0x68:
     /* fragment 7: Branch */
@@ -39613,7 +39661,7 @@ check_csi_error0x68:
     if (s4 == 0) { goto check_csi_error0x3c; }
 
     /* fragment 8: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, s1); /* jalr target resolved by relocation */
+    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"(s1)); (uintptr_t)isp_printf(0, t40_1138_44, (uintptr_t)s4); });  /* #1138: stock $LC31 + a2 = s4 (OEM 0xa084..0xa08c) */ /* jalr target resolved by relocation */
 
     /* fragment 9: Branch */
     s3 = (uint32_t *)&LC30;
@@ -40285,6 +40333,7 @@ uint32_t tx_isp_switch_bin_isra_22(uint32_t a0, uintptr_t a1, uint32_t a2) __asm
 #endif
 uint32_t tx_isp_switch_bin_isra_22(uint32_t a0, uintptr_t a1, uint32_t a2)
 {
+    uintptr_t a3 = 0;  /* #1138: stock a3 (line) of the print tails */
     /*
      * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
      * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
@@ -40323,13 +40372,14 @@ uint32_t tx_isp_switch_bin_isra_22(uint32_t a0, uintptr_t a1, uint32_t a2)
 
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = 1183;
-    a2 = a2 + 1924;
-    a1 = (uint32_t *)&LC1;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_17;  /* #1138: stock __func__ (.rodata+2292) */
+    a1 = (uint32_t *)t40_1138_16;  /* #1138: stock format (was LC1) */
     (*__p_14) = v0;
     (*__p_10) = a2;
 
+    a3 = 1183;  /* #1138: stock a3 (line) */
 tx_isp_switch_bin_isra_220x60:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(2, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14));
 
     goto tx_isp_switch_bin_isra_220xe4;
 
@@ -40372,13 +40422,14 @@ tx_isp_switch_bin_isra_220xe4:
 
 tx_isp_switch_bin_isra_220xfc:
     v0 = 1193;
-    a2 = a2 + 1924;
-    a1 = (uint32_t *)&LC4;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_17;  /* #1138: stock __func__ (.rodata+2292) */
+    a1 = (uint32_t *)t40_1138_18;  /* #1138: stock format (was LC4) */
 
     (*__p_14) = v0;
     (*__p_10) = a2;
 
-    a1 = (uint32_t *)&LC4;
+    a1 = (uint32_t *)t40_1138_18;  /* #1138: stock format (was LC4) */
+    a3 = 1193;  /* #1138: stock a3 (line) */
     goto tx_isp_switch_bin_isra_220x60;
 
 tx_isp_switch_bin_isra_220x11c:
@@ -47246,6 +47297,7 @@ int32_t frame_channel_vidioc_set_fmt(void *arg1, int32_t arg2)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000e548 origin=fragment_seed original=frame_channel_vidioc_get_fmt */
 int32_t frame_channel_vidioc_get_fmt(uintptr_t a0, uint32_t a1)
 {
+    uintptr_t a3 = 0;  /* #1138: stock a3 (line) of the print tails */
     /*
      * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
      * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
@@ -47292,11 +47344,12 @@ int32_t frame_channel_vidioc_get_fmt(uintptr_t a0, uint32_t a1)
     if (v0 == 0) { goto frame_channel_vidioc_get_fmt0x74; }
 
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)&LC33;
-    a2 = a2 + 2996;
+    a1 = (uint32_t *)t40_1138_20;  /* #1138: stock format (was LC33) */
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_19;  /* #1138: stock __func__ (.rodata+3364) */
 
+    a3 = 330;  /* #1138: stock a3 (line) */
 frame_channel_vidioc_get_fmt0x5c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(2, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3);
 
     s0 = -12;
     goto frame_channel_vidioc_get_fmt0xcc;
@@ -47337,10 +47390,11 @@ frame_channel_vidioc_get_fmt0xec:
     if (v0 == 0) { goto frame_channel_vidioc_get_fmt0x138; }
 
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)&LC38;
-    a2 = a2 + 2996;
+    a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_19;  /* #1138: stock __func__ (.rodata+3364) */
 
-    a1 = (uint32_t *)&LC38;
+    a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
+    a3 = 346;  /* #1138: stock a3 (line) */
     goto frame_channel_vidioc_get_fmt0x5c;
 
 frame_channel_vidioc_get_fmt0x138:
@@ -47354,6 +47408,7 @@ frame_channel_vidioc_get_fmt0x138:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000e6a0 origin=fragment_seed original=frame_channel_reqbufs */
 int64_t frame_channel_reqbufs(uintptr_t a0, uint32_t a1)
 {
+    uintptr_t a3 = 0;  /* #1138: stock a3 (line) of the print tails */
     /*
      * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
      * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
@@ -47410,6 +47465,7 @@ int64_t frame_channel_reqbufs(uintptr_t a0, uint32_t a1)
     s3 = a1;
 
     s0 = a0;
+    a3 = 509;  /* #1138: stock a3 (line) */
     if (v0 == 0) { goto frame_channel_reqbufs0x94; }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_copy_from_user)(__p_98);
@@ -47424,11 +47480,12 @@ int64_t frame_channel_reqbufs(uintptr_t a0, uint32_t a1)
 
 frame_channel_reqbufs0x94:
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)&LC39;
-    a2 = a2 + 2972;
+    a1 = (uint32_t *)t40_1138_23;  /* #1138: stock format (was LC39) */
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_22;  /* #1138: stock __func__ (.rodata+3340) */
 
+    a3 = 509;  /* #1138: stock a3 (line) */
 frame_channel_reqbufs0xa8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(2, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3);
 
     s1 = -22;
     goto frame_channel_reqbufs0xf8;
@@ -47477,10 +47534,11 @@ frame_channel_reqbufs0x150:
     if (_bc_v1_26) { goto frame_channel_reqbufs0x19c; }
 
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)&LC41;
-    a2 = a2 + 2972;
+    a1 = (uint32_t *)t40_1138_24;  /* #1138: stock format (was LC41) */
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_22;  /* #1138: stock __func__ (.rodata+3340) */
 
-    a1 = (uint32_t *)&LC41;
+    a1 = (uint32_t *)t40_1138_24;  /* #1138: stock format (was LC41) */
+    a3 = 539;  /* #1138: stock a3 (line) */
     goto frame_channel_reqbufs0xa8;
 
 frame_channel_reqbufs0x178:
@@ -47535,6 +47593,7 @@ frame_channel_reqbufs0x20c:
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC42, &__param_str_isp_dual_buf, 423);
 
+    a3 = 555;  /* #1138: stock a3 (line) */
 frame_channel_reqbufs0x244:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC43, s1);
 
@@ -47542,11 +47601,12 @@ frame_channel_reqbufs0x244:
     if (s1 != 0) { goto frame_channel_reqbufs0x2ec; }
 
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)&LC44;
-    a2 = a2 + 2972;
+    a1 = (uint32_t *)t40_1138_25;  /* #1138: stock format (was LC44) */
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_22;  /* #1138: stock __func__ (.rodata+3340) */
 
+    a3 = 555;  /* #1138: stock a3 (line) */
 frame_channel_reqbufs0x27c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(2, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3);
 
     s1 = -12;
     goto frame_channel_reqbufs0xf8;
@@ -47575,6 +47635,7 @@ frame_channel_reqbufs0x2dc:
     if (s2 != s1) { goto frame_channel_reqbufs0x20c; }
 
     s1 = s2;
+    a3 = 555;  /* #1138: stock a3 (line) */
     goto frame_channel_reqbufs0x244;
 
 frame_channel_reqbufs0x2ec:
@@ -47614,10 +47675,11 @@ frame_channel_reqbufs0x390:
     if (v0 == 0) { goto frame_channel_reqbufs0x3c4; }
 
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)&LC38;
-    a2 = a2 + 2972;
+    a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_22;  /* #1138: stock __func__ (.rodata+3340) */
 
-    a1 = (uint32_t *)&LC38;
+    a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
+    a3 = 581;  /* #1138: stock a3 (line) */
     goto frame_channel_reqbufs0x27c;
 
 frame_channel_reqbufs0x3c4:
@@ -58514,14 +58576,14 @@ tiziano_load_parameters0x26c:
 tiziano_load_parameters0x284:
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = 1776;
-    a2 = a2 + 5232;
-    a1 = (uint32_t *)&LC12;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_27;  /* #1138: stock __func__ (.rodata+5600) */
+    a1 = (uint32_t *)t40_1138_26;  /* #1138: stock format (was LC12) */
     (*__p_14) = v0;
     (*__p_10) = a2;
     a3 = 1776;
 
 tiziano_load_parameters0x2a4:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(2, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14));
 
     v0 = (*__p_1b8);
     goto tiziano_load_parameters0x24c;
@@ -58675,13 +58737,13 @@ tiziano_load_parameters0x4f8:
     v0 = 1814;
     if (t1 == a0) { goto tiziano_load_parameters0x548; }
 
-    a2 = ((char *)&LC17);
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_27;  /* #1138: stock __func__ (was LC17) */
 
     (*__p_14) = v0;
     (*__p_10) = a2;
     a3 = 1814;
 
-    a1 = (uint32_t *)&LC20;
+    a1 = (uint32_t *)t40_1138_28;  /* #1138: stock format (was LC20) */
     goto tiziano_load_parameters0x2a4;
 
 tiziano_load_parameters0x528:
@@ -61998,10 +62060,10 @@ printf_func_long0xcc:
     v0 = (uintptr_t)v1 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)v0 + 0);
     s1 = *(uint32_t *)((char *)s2 + 80);
-    a1 = (uint32_t *)&LC4;
+    a1 = (uint32_t *)t40_1138_29;  /* #1138: stock format (was LC4) */
 
 printf_func_long0xf8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, (const char *)(uintptr_t)a1);
 
 printf_func_long0x100:
     v0 = s3 - 7;
@@ -62037,52 +62099,52 @@ printf_func_long0x128:
     a1 = (uint32_t *)&LC13;
     goto printf_func_long0x238;
 
-    a1 = (uint32_t *)&LC5;
+    a1 = (uint32_t *)t40_1138_30;  /* #1138: stock format (was LC5) */
 
     s1 = *(uint32_t *)((char *)s2 + 84);
 
-    a1 = (uint32_t *)&LC5;
+    a1 = (uint32_t *)t40_1138_30;  /* #1138: stock format (was LC5) */
     goto printf_func_long0xf8;
 
-    a1 = (uint32_t *)&LC6;
+    a1 = (uint32_t *)t40_1138_31;  /* #1138: stock format (was LC6) */
 
     s1 = *(uint32_t *)((char *)s2 + 88);
 
-    a1 = (uint32_t *)&LC6;
+    a1 = (uint32_t *)t40_1138_31;  /* #1138: stock format (was LC6) */
     goto printf_func_long0xf8;
 
-    a1 = (uint32_t *)&LC7;
+    a1 = (uint32_t *)t40_1138_32;  /* #1138: stock format (was LC7) */
 
     s1 = *(uint32_t *)((char *)s2 + 92);
 
-    a1 = (uint32_t *)&LC7;
+    a1 = (uint32_t *)t40_1138_32;  /* #1138: stock format (was LC7) */
     goto printf_func_long0xf8;
 
-    a1 = (uint32_t *)&LC8;
+    a1 = (uint32_t *)t40_1138_33;  /* #1138: stock format (was LC8) */
 
     s1 = *(uint32_t *)((char *)s2 + 96);
 
-    a1 = (uint32_t *)&LC8;
+    a1 = (uint32_t *)t40_1138_33;  /* #1138: stock format (was LC8) */
     goto printf_func_long0xf8;
 
-    a1 = (uint32_t *)&LC9;
+    a1 = (uint32_t *)t40_1138_34;  /* #1138: stock format (was LC9) */
 
     s1 = *(uint32_t *)((char *)s2 + 100);
 
-    a1 = (uint32_t *)&LC9;
+    a1 = (uint32_t *)t40_1138_34;  /* #1138: stock format (was LC9) */
     goto printf_func_long0xf8;
 
-    a1 = (uint32_t *)&LC10;
+    a1 = (uint32_t *)t40_1138_35;  /* #1138: stock format (was LC10) */
 
     s1 = *(uint32_t *)((char *)s2 + 104);
 
-    a1 = (uint32_t *)&LC10;
+    a1 = (uint32_t *)t40_1138_35;  /* #1138: stock format (was LC10) */
     goto printf_func_long0xf8;
 
     v0 = local_18;
     s1 = *(uint32_t *)((char *)s2 + 108);
 
-    a1 = (uint32_t *)&LC11;
+    a1 = (uint32_t *)t40_1138_36;  /* #1138: stock format (was LC11) */
     goto printf_func_long0xf8;
 
 printf_func_long0x1e0:
@@ -62174,10 +62236,10 @@ printf_func_short0xc0:
     v0 = (uintptr_t)v1 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)v0 + 0);
     s1 = *(uint32_t *)((char *)s2 + 112);
-    a1 = (uint32_t *)&LC4;
+    a1 = (uint32_t *)t40_1138_29;  /* #1138: stock format (was LC4) */
 
 printf_func_short0xf0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, (const char *)(uintptr_t)a1);
 
 printf_func_short0xf8:
     s6 = s1;
@@ -62186,32 +62248,32 @@ printf_func_short0xf8:
     s8 = 15;
     goto printf_func_short0x204;
 
-    a1 = (uint32_t *)&LC5;
+    a1 = (uint32_t *)t40_1138_30;  /* #1138: stock format (was LC5) */
 
     s1 = *(uint32_t *)((char *)s2 + 116);
 
-    a1 = (uint32_t *)&LC5;
+    a1 = (uint32_t *)t40_1138_30;  /* #1138: stock format (was LC5) */
     goto printf_func_short0xf0;
 
-    a1 = (uint32_t *)&LC6;
+    a1 = (uint32_t *)t40_1138_31;  /* #1138: stock format (was LC6) */
 
     s1 = *(uint32_t *)((char *)s2 + 120);
 
-    a1 = (uint32_t *)&LC6;
+    a1 = (uint32_t *)t40_1138_31;  /* #1138: stock format (was LC6) */
     goto printf_func_short0xf0;
 
-    a1 = (uint32_t *)&LC8;
+    a1 = (uint32_t *)t40_1138_33;  /* #1138: stock format (was LC8) */
 
     s1 = *(uint32_t *)((char *)s2 + 124);
 
-    a1 = (uint32_t *)&LC8;
+    a1 = (uint32_t *)t40_1138_33;  /* #1138: stock format (was LC8) */
     goto printf_func_short0xf0;
 
-    a1 = (uint32_t *)&LC9;
+    a1 = (uint32_t *)t40_1138_34;  /* #1138: stock format (was LC9) */
 
     s1 = *(uint32_t *)((char *)s2 + 128);
 
-    a1 = (uint32_t *)&LC9;
+    a1 = (uint32_t *)t40_1138_34;  /* #1138: stock format (was LC9) */
     goto printf_func_short0xf0;
 
     s1 = *(uint32_t *)((char *)(s2) + 132);
@@ -62242,7 +62304,7 @@ printf_func_short0x174:
     if (s7 != v0) { goto printf_func_short0x16c; }
 
 printf_func_short0x1b0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_1138_45);  /* #1138: stock a1 = s3 = $LC13 (OEM 0x21d1c/0x21d70) */
 
     s4 = s4 + 1;
     goto printf_func_short0x80;
@@ -66291,13 +66353,13 @@ int32_t tisp_ae_main_s_min(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     s5 = a3;
     s4 = (uintptr_t *)&isp_printf;
     a3 = a1;
-    a1 = (uint32_t *)&LC32;
+    a1 = (uint32_t *)t40_1138_46;  /* #1138: stock $LC32 */
     s2 = a0;
     s0 = a2;
     a2 = a0;
 
     local_18 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, (const char *)(uintptr_t)a1, (uintptr_t)a2, (uintptr_t)a3, (uintptr_t)s0, (uintptr_t)s5);  /* #1138: OEM 0x2aa70 jalr: a2 = a0, a3 = a1, 16(sp) = a2, 20(sp) = a3 */
 
     v1 = local_18;
     if (s2 == 0) { goto tisp_ae_main_s_min0xa4; }
@@ -66621,13 +66683,13 @@ int32_t tisp_ae_sec_s_min(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     s5 = a3;
     s4 = (uintptr_t *)&isp_printf;
     a3 = a1;
-    a1 = (uint32_t *)&LC32;
+    a1 = (uint32_t *)t40_1138_46;  /* #1138: stock $LC32 */
     s2 = a0;
     s0 = a2;
     a2 = a0;
 
     local_18 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, (const char *)(uintptr_t)a1, (uintptr_t)a2, (uintptr_t)a3, (uintptr_t)s0, (uintptr_t)s5);  /* #1138: OEM 0x2bbb0 jalr: a2 = a0, a3 = a1, 16(sp) = a2, 20(sp) = a3 */
 
     v1 = local_18;
     if (s2 == 0) { goto tisp_ae_sec_s_min0xa4; }
@@ -115957,16 +116019,16 @@ ispcore_pad_event_handle0x148:
 
 ispcore_pad_event_handle0x198:
     v0 = 2167;
-    a2 = a2 + 9556;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_39;  /* #1138: stock __func__ (.rodata+9924) */
 
     (*__p_14) = v0;
     (*__p_10) = a2;
     a3 = 2167;
 
 ispcore_pad_event_handle0x1ac:
-    a1 = (uint32_t *)&LC146;
+    a1 = (uint32_t *)t40_1138_38;  /* #1138: stock format (was LC146) */
 
-    a1 = (uint32_t *)&LC146;
+    a1 = (uint32_t *)t40_1138_38;  /* #1138: stock format (was LC146) */
     goto ispcore_pad_event_handle0x274;
 
 ispcore_pad_event_handle0x1b8:
@@ -116043,16 +116105,16 @@ ispcore_pad_event_handle0x244:
 
 ispcore_pad_event_handle0x258:
     v0 = 2147;
-    a2 = a2 + 9556;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_39;  /* #1138: stock __func__ (.rodata+9924) */
     (*__p_14) = v0;
     (*__p_10) = a2;
     a3 = 2147;
 
 ispcore_pad_event_handle0x26c:
-    a1 = (uint32_t *)&LC145;
+    a1 = (uint32_t *)t40_1138_37;  /* #1138: stock format (was LC145) */
 
 ispcore_pad_event_handle0x274:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(2, (const char *)(uintptr_t)a1, (const char *)(uintptr_t)a2, (uintptr_t)a3, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14));
 
     s1 = -1;
 
@@ -116090,7 +116152,7 @@ ispcore_pad_event_handle0x2bc:
 ispcore_pad_event_handle0x2fc:
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = 2162;
-    a2 = a2 + 9556;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_39;  /* #1138: stock __func__ (.rodata+9924) */
 
     (*__p_14) = v0;
     (*__p_10) = a2;
@@ -117205,7 +117267,7 @@ ispcore_pad_event_handle0xecc:
 ispcore_pad_event_handle0xed8:
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = 1337;
-    a2 = a2 + 9436;
+    a2 = (__typeof__(a2))(uintptr_t)t40_1138_40;  /* #1138: stock __func__ (.rodata+9804) */
 
     (*__p_14) = v0;
     (*__p_10) = a2;
@@ -117934,10 +117996,10 @@ ispcore_activate_module0xd8:
     v0 = 4;
     if (_bc_v0_24) { goto ispcore_activate_module0x120; }
 
-    a1 = (uint32_t *)&LC157;
+    a1 = (uint32_t *)t40_1138_41;  /* #1138: stock format (was LC157) */
 
 ispcore_activate_module0x108:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(1);
+    v0 = (uintptr_t *)(uintptr_t)isp_printf(1, (const char *)(uintptr_t)a1);
 
     s5 = (uintptr_t)&private_clk_get_rate;
     goto ispcore_activate_module0x148;
@@ -117966,10 +118028,10 @@ ispcore_activate_module0x160:
 
     v0 = (uintptr_t *)clk_set_parent((void *)(uintptr_t)s6, (void *)(uintptr_t)v0);
 
-    a1 = (uint32_t *)&LC159;
+    a1 = (uint32_t *)t40_1138_42;  /* #1138: stock format (was LC159) */
     if (v0 == 0) { goto ispcore_activate_module0x144; }
 
-    a1 = (uint32_t *)&LC159;
+    a1 = (uint32_t *)t40_1138_42;  /* #1138: stock format (was LC159) */
     goto ispcore_activate_module0x108;
 
 ispcore_activate_module0x19c:

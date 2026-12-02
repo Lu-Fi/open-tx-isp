@@ -17,6 +17,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - #1139 follow-up: `tx_isp_vin_{resume,suspend}_module` sensor-loop prints pass the sensor name like stock
   (0x5aa8 / 0x5c0c sp+16; the lift passed nothing for the third %s) and the "Enter the resume" line 712 / 682.
 - Guard `tests/check_t41_lc_1144.sh --mutate`.
+## 2026-12-02: T40 print tails with the stock format and arguments (openimp #1138)
+
+- The 19 lifted T40 print tails that called `isp_printf(level)` without format or arguments (stock tx-isp-t40.ko,
+  md5 e64d88e9, jalr 0x2be4 .. 0x79fdc: tx_isp_vic_start, isp_vic_cmd_set, subdev_sensor_ops_ioctl,
+  check_csi_error, tx_isp_switch_bin, frame_channel_vidioc_get_fmt, frame_channel_reqbufs (2),
+  tiziano_load_parameters, printf_func_long/short, tisp_ae_main/sec_s_min, ispcore_pad_event_handle,
+  ispcore_activate_module) now pass the stock level, format, `__func__`, literal OEM line and stack arguments of
+  every entry path (resolved from the stock relocations; the lifted LCn / __param_str_isp_dual_buf + N
+  pointed at unrelated open strings). check_csi_error's second print also gets its value (stock a2 = s4).
+- Strings in `.rodata.t40_1138`; old string references that were dead in the base object stay dead, so the
+  recovered .rodata order does not move (check-soc t40: only the 12 touched compiled functions DIFF, 1674 SAME;
+  subdev_sensor_ops_ioctl and tiziano_load_parameters are fixed in source but not in the built object).
+- Guards: `tests/check_t40_lift_fixes.sh --mutate` checks the stock format + OEM line per path and the argument
+  count per tail (3 new mutations); `tests/check_t40_t30_jalr.sh` KNOWN list is empty, and its 3rd mutation
+  (only "detected" because of the 19 known tails) now breaks the check by itself.
+
 ## 2026-12-02: T41 WDR enable: ispcore_s_wdr_en tail call and readable tisp_s_wdr_en (openimp #1137)
 
 - T41 `ispcore_s_wdr_en` (core ioctl 0x01000008) tail-calls `tisp_s_wdr_en(arg[1], arg[0], bayer)` like stock
