@@ -31,6 +31,7 @@ MODES = {"stock": {}, "gw1": {"awb_gw_fallback": 1}, "gw2": {"awb_gw_fallback": 
          "evb": {"awb_ev_blend": 1}, "sat1": {"awb_sat_weight": 1}, "sat2": {"awb_sat_weight": 2},
          "all": {"awb_gw_fallback": 3, "awb_ev_blend": 1, "awb_sat_weight": 1}}
 SWITCHES = ("awb_gw_fallback", "awb_ev_blend", "awb_sat_weight")
+T1X_CNT = 4 * (3 + 4 + 2 + 4 + 2 + 225 + 225 + 2 + 2 + 1 + 225)   # offset of blend_frames in tx_isp_awb_t1x_state
 ap = argparse.ArgumentParser()
 ap.add_argument("oem"); ap.add_argument("our"); ap.add_argument("bin")
 ap.add_argument("--rec"); ap.add_argument("--ev-word", type=int, default=0); ap.add_argument("--ev-mul", type=float, default=1.0)
@@ -230,6 +231,8 @@ for name, seq in sc.items():
     for m in modes:
         O = setup_o(m); rows[m] = [frame(O, st, ev) for st, ev, _ in seq]
         summary["detect_fail"].setdefault(name, {})[m] = r32(O, "t31_awb_gwfb_stats", 5)
+        if "t31_awb_t1x_state" in O.symaddr:   # blend_frames / satw_frames / restore_skip (struct tx_isp_awb_t1x_state)
+            summary.setdefault("t1x", {}).setdefault(name, {})[m] = list(struct.unpack("<3I", O.read(O.addr("t31_awb_t1x_state") + T1X_CNT, 12)))
         if m == "stock":
             d = sum(1 for x, y in zip(vt, rows[m]) if x != y)
             if d:
@@ -246,5 +249,6 @@ for name, d in summary["scenarios"].items():
     for k, m in d.items():
         st = m["settle_frames"] if len(m["settle_frames"]) <= 6 else "max %s of %d" % (max(x or 0 for x in m["settle_frames"]), len(m["settle_frames"]))
         print("  %-7s %9.2f %9.2f  %-22s %s" % (k, m["max_step_pct"], m["excursion_pct"], st, m["final"]))
+print("t1x counters (blend, satw, restore_skip):", json.dumps(summary.get("t1x", {})))
 print("awb_replay_t31: stock-vs-vendor frame mismatches %d" % bad)
 sys.exit(1 if bad else 0)
