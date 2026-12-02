@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-02: T41 non-printf references to the global LCnn table use the stock per-object strings (openimp #1144)
+
+- T41 `tx_isp_t41_recovered.c`: 51 references outside isp_printf that used another object's global `LCnn` now use
+  the stock string of their own object (tx-isp-t41.ko md5 4bf4e6fb, resolved from the relocation inside the same
+  stock function; strings in `.rodata.t41_1144`). Live effects (check-soc t41: 7 functions DIFF, 1839 SAME):
+  `tisp_comn_param_array_get` copied an error text instead of "t41" into the common parameter block,
+  `tx_isp_vin_probe` / `tx_isp_set_ae_algo_open` lock and waitqueue names, `func_adr_pars_display` and
+  `tisp_msca_normalized` print formats. The other changed references were dead stores or sit in disabled bodies
+  (the tuning-node "\n" chrdev name is in the disabled `tisp_code_create_tuning_node`). The /proc write handlers
+  (`isp_vic_cmd_set`, `video_input_cmd_set`, `proc_ivdc_writel`, `isp_csi_cmd_set`) are left to their re-lift (#1103).
+- #1139 follow-up: `tx_isp_vin_{resume,suspend}_module` sensor-loop prints pass the sensor name like stock
+  (0x5aa8 / 0x5c0c sp+16; the lift passed nothing for the third %s) and the "Enter the resume" line 712 / 682.
+- Guard `tests/check_t41_lc_1144.sh --mutate`.
 ## 2026-12-02: T41 WDR enable: ispcore_s_wdr_en tail call and readable tisp_s_wdr_en (openimp #1137)
 
 - T41 `ispcore_s_wdr_en` (core ioctl 0x01000008) tail-calls `tisp_s_wdr_en(arg[1], arg[0], bayer)` like stock
