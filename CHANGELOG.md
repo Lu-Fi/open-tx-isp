@@ -4,6 +4,24 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-02: T41 WDR enable: ispcore_s_wdr_en tail call and readable tisp_s_wdr_en (openimp #1137)
+
+- T41 `ispcore_s_wdr_en` (core ioctl 0x01000008) tail-calls `tisp_s_wdr_en(arg[1], arg[0], bayer)` like stock
+  tx-isp-t41.ko (md5 4bf4e6fb) 0x73f20..0x73f44; before it returned 0 and the IMP WDR enable was a no-op.
+- `tisp_s_wdr_en` is readable C from the stock asm 0x6c850..0x6cd5c: handshake 0x200/0x204, 0x24 pulse,
+  `tisp_params_copy(ch, day/night bank, en, 1, dnw byte 1/3)` (the lift had lost four arguments and the night bank),
+  the 32-bit top/pos/mask build from tparamsP, bayer register 0x88 (codes 0..3 direct, 4..19 RGB-IR +4 with
+  deir_en, else the stock print), the enable bits of 0x88, top bypass 0x40+4*ch, 0x60, the eight module
+  `*_wdr_en` callees, 0x20 sequence, IPC trigger and global_wdr_en. The lifted body stays as unused
+  `tisp_s_wdr_en_lifted`; the new function addresses every static through `la` so the recovered .bss/.rodata
+  emission order does not move (check-soc t41: only ispcore_s_wdr_en and tisp_s_wdr_en DIFF, 1844 SAME).
+- Host check `tests/t41_wdr_en_host.sh --mutate`: register/callee traces of three inputs (day enable, night
+  disable RGB-IR, unsupported bayer) equal the stock instruction sequence, ispcore tail call checked. The T41 test
+  cameras run linear sensor modes (WDR off), so the function runs only with a WDR sensor mode (device proof owed,
+  see #1109); T41 test camera smoke: load, stream, /proc reads, 0 oops.
+- Ghidra: project t41 now also holds the lift source `tx-isp-t41-4bf4e6fb.ko` (`decomp.sh vendor41l`); the older
+  program `tx-isp-t41.ko` is a different build (other line numbers and addresses).
+
 ## 2026-12-02: T41 isp_printf residue of the #1129 class: shared print tails, __func__ and per-object formats (openimp #1139)
 
 - T41 `tx_isp_t41_recovered.c`: every compiled `isp_printf` now passes the stock format, `__func__`, line and stack
@@ -13,11 +31,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (stock `.rodata+off`) and 75 calls whose global `LCnn` format was a different object's string (the per-object
   stock `$LCnn` is resolved by relocation inside the stock function). In the 23 functions with print tails the
   `a1 = &LCnn` / `a2 = .rodata+off` stores use the stock strings too. Strings live in `.rodata.t41_1139`; old
-  pointer arguments stay referenced through an empty asm so no other function moves (check-soc t41: 71 touched
-  functions DIFF, 1775 SAME, `frame_channel_open` only by a `__LINE__` constant). Two stock calls print a stack
+  pointer arguments stay referenced through an empty asm so no other function moves (check-soc t41: 70 touched
+  functions DIFF, 1776 SAME). Two stock calls print a stack
   slot the stock path never writes (`proc_ivdc_writel` sp16, `tisp_s_osd_block_attr` sp16) and two pass a clobbered
   a3 (`tx_isp_vin_{resume,suspend}_module`): 0 is passed there. Guard `tests/check_t41_printf_1139.sh --mutate`
-  (no level-only, `__pow2_lut` or global-LC format in compiled code, stock spot checks). Host only so far.
+  (no level-only, `__pow2_lut` or global-LC format in compiled code, stock spot checks). QEMU T41 and T41 test camera (runtime insmod, stream, all 7 /proc/jz/isp
+  entries 20/20 reads, snapshot 200, 0 oops in dmesg and syslog, taint 4096, installed ko restored).
 
 ## 2026-12-02: T41 /proc/jz/isp isp-m2, isp-ivdc, isp-fs like stock; unresolved-jalr prints (openimp #1103 #1131)
 

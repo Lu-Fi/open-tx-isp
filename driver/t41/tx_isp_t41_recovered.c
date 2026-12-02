@@ -125662,7 +125662,100 @@ int32_t tisp_g_Gamma(uint32_t channel, uint32_t unused)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c810 origin=fragment_seed original=tisp_s_wdr_en */
+/*
+ * openimp #1137: tisp_s_wdr_en readable from stock tx-isp-t41.ko (md5 4bf4e6fb, the lift source) 0x6c850..0x6cd5c.
+ * a0 = vinum (channel), a1 = WDR enable, a2 = bayer code from isp_mbus_to_bayer (ispcore_s_wdr_en 0x73ed4 tail call).
+ * Register writes, callee order and the globals it updates are the stock ones (addresses in the comments).  The lifted
+ * body (tisp_s_wdr_en_lifted, kept unused below) lost four tisp_params_copy arguments (stock 0x6c95c..0x6c980), the
+ * night bank and the values of two system_reg_write calls.  Every static object is addressed through la (T41_WDR_LA):
+ * a C reference from this new function changes the emission order of the recovered .bss/.rodata objects.
+ */
+#ifndef T41_WDR_LA
+#define T41_WDR_LA(sym) ({ void *p_; __asm__("la %0, " #sym : "=r"(p_)); p_; })
+#endif
 int32_t tisp_s_wdr_en(uint32_t a0, uint32_t a1, uint32_t a2)
+{
+	uint32_t ch = a0, en = a1, bayer = a2 & 0x1f, top, pos = 0, mask = 0, v, i;
+	uint32_t *top_bypass = T41_WDR_LA(top_bypass_global);
+	uint32_t *tparams = T41_WDR_LA(tparamsP_storage);
+	uint32_t *deir = T41_WDR_LA(deir_en_storage);
+	uint32_t *dn = T41_WDR_LA(day_night_storage);
+	const int8_t *dnw_b = T41_WDR_LA(dnw);
+	const char *fn = T41_WDR_LA(t41_pf_171);			/* "tisp_s_wdr_en" (.rodata+14864) */
+	const uint8_t *tp = (const uint8_t *)(uintptr_t)tparams[ch] + 4;
+	const uint8_t *tp0 = (const uint8_t *)(uintptr_t)tparams[0];
+	uint32_t *par_info = (uint32_t *)((char *)T41_WDR_LA(tisp_par_info_storage) + ch * 160 + 120);
+
+	system_reg_write(0x200, system_reg_read(0x200) | 1);		/* 0x6c894..0x6c8a8 */
+	while (!(system_reg_read(0x204) & 1))				/* 0x6c8ac..0x6c8b8 */
+		;
+	v = system_reg_read(0x24);					/* 0x6c8c0..0x6c8e4: pulse bit 2 */
+	system_reg_write(0x24, v | 4);
+	system_reg_write(0x24, v & ~4U);
+	top = top_bypass[ch];						/* 0x6c8fc */
+	isp_printf(0, T41_WDR_LA(t41_pf_172), fn, 570, ch, en, top);	/* 0x6c904..0x6c92c $LC3 */
+	if (dn[ch] == 0)						/* 0x6c938..0x6c980: dnw byte 1 day, 3 night */
+		tisp_params_copy(ch, ((uint32_t *)T41_WDR_LA(tparams_day_storage))[ch], en, 1, (int32_t)dnw_b[1]);
+	else
+		tisp_params_copy(ch, ((uint32_t *)T41_WDR_LA(tparams_night_storage))[ch], en, 1, (int32_t)dnw_b[3]);
+	for (i = 0; i < 32; i++) {					/* 0x6c9b0..0x6c9f8 */
+		uint32_t m = ~(1U << i);
+
+		top = (top & m) + ((uint32_t)tp[i] << i);
+		pos = (pos & m) + ((uint32_t)tp[i + 32] << i);
+		mask |= (uint32_t)tp0[i + 68] << i;
+	}
+	if (deir[0] == 1)						/* 0x6ca00..0x6ca0c: channel 0 flag like stock */
+		mask |= 4;
+	if (bayer <= 3) {						/* 0x6ca10..0x6ca38, 0x6cac0..0x6cad0, 0x6cd1c/0x6cd24 */
+		system_reg_write(0x88, bayer);
+		deir[ch] = 0;
+	} else if (bayer < 20) {					/* 0x6ca94..0x6cab8: RGB-IR patterns */
+		system_reg_write(0x88, bayer + 4);
+		deir[ch] = 1;
+	} else {							/* 0x6ca3c..0x6ca68 $LC4 */
+		isp_printf(2, T41_WDR_LA(t41_1139_103), fn, 608, fn, 608);
+	}
+	if (en == 1) {							/* 0x6cad4..0x6cb18 */
+		top &= ~8U;
+		*par_info = en;
+		v = system_reg_read(0x88) | (((int32_t)a2 >> 8) & 0x300) | 0x10000;
+	} else {							/* 0x6cd2c..0x6cd58 */
+		int32_t r = (int32_t)system_reg_read(0x88);
+
+		*par_info = 0;
+		v = system_reg_read(0x88) | ((r >> 8) & 0x200);
+	}
+	system_reg_write(0x88, v);
+	top_bypass[ch] = top;						/* 0x6cb20..0x6cb38 */
+	system_reg_write((ch + 16) * 4, top);
+	*(uint32_t *)T41_WDR_LA(pos_value) = pos;			/* 0x6cb3c..0x6cb5c: pos_en is a byte (sb) */
+	*(uint8_t *)T41_WDR_LA(pos_en) = 1;
+	system_reg_write(0x60, mask);
+	tisp_top_wdr_en(ch);						/* 0x6cb60..0x6cbfc: stock passes (ch, en) to each */
+	tisp_lsc_wdr_en(ch, en);
+	tisp_ccm_wdr_en(ch);
+	tisp_bcsh_wdr_en(ch, en);
+	tisp_gamma_wdr_en(ch, en);
+	tisp_mdns_wdr_en(ch, en);
+	tisp_lce_wdr_en(ch, en);
+	tisp_defog_wdr_en(ch, en);
+	system_reg_write(0x20, 0xc7ff1000);				/* 0x6cc00..0x6cc0c */
+	tisp_adr_linear_switch(ch, en);
+	tisp_dpc_wdr_en(ch, en);
+	system_reg_write(0x20, system_reg_read(0x20) & ~0x2000U);	/* 0x6cc38..0x6cc9c */
+	system_reg_write(0x20, system_reg_read(0x20) & ~0x4000U);
+	system_reg_write(0x20, system_reg_read(0x20) & ~0x10000000U);
+	system_reg_write(0x20, system_reg_read(0x20) & ~0x20000000U);
+	tisp_ipc_triger();						/* 0x6cca8 */
+	((uint32_t *)T41_WDR_LA(global_wdr_en_storage))[ch] = en;	/* 0x6ccc4 */
+	isp_printf(0, T41_WDR_LA(t41_1139_101), fn, 654, en, top);	/* 0x6ccc0..0x6cce0 $LC5 */
+	return 0;
+}
+
+/* #1137: the lifted body, kept unused so the recovered .bss/.rodata order does not move (it lost four
+ * tisp_params_copy arguments and two register values); tisp_s_wdr_en below is the readable stock function. */
+int32_t tisp_s_wdr_en_lifted(uint32_t a0, uint32_t a1, uint32_t a2)
 {
     uint32_t *local_10 = 0;
     uint32_t *local_20 = 0;
@@ -135387,13 +135480,8 @@ ispcore_s_wdr_en0x28:
     a1 = s1;
     a0 = s0;
 
-    t9 = (uint32_t *)&tisp_s_wdr_en;
-
-    /* asm: 73f00:	03200408 	jr.hb	t9 */
-
-    /* asm: 73f04:	27bd0020 	addiu	sp,sp,32 */
-
-    return 0;
+    /* #1137: stock 0x73f20..0x73f44 tail-calls tisp_s_wdr_en(arg[1] vinum, arg[0] enable, bayer) (jr.hb t9) */
+    return tisp_s_wdr_en((uint32_t)(uintptr_t)a0, (uint32_t)(uintptr_t)a1, (uint32_t)(uintptr_t)v0);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000073f08 origin=fragment_seed original=ispcore_core_ops_ioctl */
