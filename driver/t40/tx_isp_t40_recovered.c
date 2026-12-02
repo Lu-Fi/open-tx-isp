@@ -13606,6 +13606,8 @@ static void t40_isp_proc_vic_remove(void);
 noinline int t40_video_input_cmd_open(struct inode *inode, struct file *file);
 noinline int t40_dump_isp_csi_open(struct inode *inode, struct file *file);
 noinline int t40_dump_isp_framesource_open(struct inode *inode, struct file *file);
+noinline ssize_t t40_video_input_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos);
+noinline ssize_t t40_isp_csi_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos);
 static struct file_operations t40_isp_proc_fops[3] T40C3;   /* filled in t40_isp_proc_more_create (keeps the .bss order) */
 static void *t40_isp_proc_sd[3] T40C3;                  /* VIN, CSI, FS subdev (proc data) */
 static struct proc_dir_entry *t40_isp_proc_pe[3] T40C3;
@@ -14827,6 +14829,17 @@ static int regtrace_release_sensor_subdev(uintptr_t sd)
 
     printk(KERN_INFO "tx_isp_t40_recovered: released external sensor subdev sd=%p\n",
            regtrace_sensor_subdev);
+    /* #1128: the bring-up seeds core +0x3c + ch * 4 (OEM module.submods[]) with the sensor subdev
+     * (regtrace_tisp_main_init_seed_core_sensor_attr); the OEM never links a sensor there.  Drop it when the sensor
+     * module goes, else the core slake walk (ispcore_video_s_stream, OEM 0x7a7e4..0x7a820) calls into the
+     * unloaded sensor ops at rmmod. */
+    if (ispcore_sd) {
+        unsigned int k;
+
+        for (k = 0; k < 16; k++)
+            if (*(uint32_t *)((uintptr_t)ispcore_sd + 0x3c + k * 4) == (uint32_t)sd)
+                *(uint32_t *)((uintptr_t)ispcore_sd + 0x3c + k * 4) = 0;
+    }
     regtrace_sensor_subdev = NULL;
     regtrace_sensor_ops = NULL;
     regtrace_sync_tx_isp_slots();
@@ -46901,6 +46914,9 @@ noinline int t40_video_input_cmd_show(struct seq_file *m, void *v)
 /* OEM video_input_cmd_open (SDK .text 0x6194): single_open_size(file, show, PDE_DATA(inode), 512) */
 noinline int t40_video_input_cmd_open(struct inode *inode, struct file *file)
 {
+    /* #1103: OEM .write = video_input_cmd_set; set here (not in t40_isp_proc_more_create, which gcc inlines into
+     * tx_isp_subdev_init and re-plans): proc_reg_write reads the fops at write time, after this open */
+    ((struct file_operations *)T40_BSS_ADDR(t40_isp_proc_fops))[0].write = t40_video_input_cmd_set;   /* asm la: keeps the .t40c3 order */
     return single_open_size(file, t40_video_input_cmd_show, PDE_DATA(inode), 512);
 }
 
@@ -46937,7 +46953,139 @@ noinline int t40_isp_csi_show(struct seq_file *m, void *v)
 /* OEM dump_isp_csi_open (SDK .text 0x78d0): single_open_size(file, isp_csi_show, PDE_DATA(inode), 0x400) */
 noinline int t40_dump_isp_csi_open(struct inode *inode, struct file *file)
 {
+    ((struct file_operations *)T40_BSS_ADDR(t40_isp_proc_fops))[1].write = t40_isp_csi_cmd_set;   /* #1103: OEM .write = isp_csi_cmd_set (see t40_video_input_cmd_open) */
     return single_open_size(file, t40_isp_csi_show, PDE_DATA(inode), 0x400);
+}
+
+/* openimp #1103: OEM video_input_cmd_set (Eufy OEM vendor-tx-isp-t40.ko md5 e64d88e9 .text 0x768c, the .write of
+ * video_input_cmd_fops .data 0xd38): "r sen_reg<id> <reg>" / "w sen_reg<id> <reg> <val>" read / write one sensor register
+ * through the sensor core ops g_register (+0x10) / s_register (+0x1c) with struct tx_isp_dbg_register (SDK 1.3.1
+ * tx-isp-device.h: name[32] copied from sensor +0xb4, reg @0x30, val @0x38); the result text goes to
+ * video_input_cmd_buf + id * 0x80 (shown by isp-w00).  seq = file->private_data, seq->private = the VIN subdev, +0x110 the
+ * VIN device, +0x11c.. the sensor subdevs (id > 1 -> 0 like the OEM; sensor 0 falls back to the bound sensor of the
+ * open bring-up, which leaves the VIN slots empty: without it every write hit the OEM "no sensor" path, which returns 0
+ * and makes a shell `echo` retry forever).  Returns count.  Better than the OEM: sensor NULL
+ * checked before the name copy, the unused dbg fields are zeroed, the buffer is freed on a copy_from_user fault too. */
+struct t40_dbg_register {
+    char name[32];
+    int sensor_id;
+    int type;
+    unsigned int size;
+    unsigned long long reg;
+    unsigned long long val;
+};
+
+noinline ssize_t t40_video_input_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
+{
+    struct seq_file *m = file->private_data;
+    uintptr_t sd = (uintptr_t)m->private, vin = 0, sns;
+    struct t40_dbg_register dbg;
+    unsigned int id, reg, val;
+    char *buf, *p, *end = NULL;
+    int (*op)(uintptr_t, struct t40_dbg_register *);
+    uintptr_t core;
+
+    if (sd && sd < 0xfffff001U)
+        vin = *(uintptr_t *)(sd + 0x110);
+    /* the open bring-up keeps the bound sensor in regtrace_sensor_subdev, not in the OEM VIN slots +0x11c.. */
+    sns = vin && vin < 0xfffff001U ? *(uintptr_t *)(vin + 0x11c) : 0;
+    if (!sns)
+        sns = *(uintptr_t *)T40_BSS_ADDR(regtrace_sensor_subdev);
+    if (!vin || vin >= 0xfffff001U || !sns || sns >= 0xfffff001U) {
+        seq_printf(m, "don't have active sensor, please set sensor firstly!\n");
+        return 0;   /* OEM */
+    }
+    buf = kzalloc(count + 1, GFP_KERNEL);
+    if (!buf)
+        return -ENOMEM;
+    if (copy_from_user(buf, ubuf, count)) {
+        kfree(buf);   /* OEM leaks the buffer here when count <= 128 */
+        return -EFAULT;
+    }
+    if (!strncmp(buf, "r sen_reg", 9) || !strncmp(buf, "w sen_reg", 9)) {
+        int wr = buf[0] == 'w';
+
+        id = (unsigned char)(buf[9] - '0');
+        if (id > 1)
+            id = 0;
+        sns = *(uintptr_t *)(vin + 0x11c + id * 4);
+        if (!sns && id == 0)
+            sns = *(uintptr_t *)T40_BSS_ADDR(regtrace_sensor_subdev);
+        p = buf + 9;
+        do
+            p++;
+        while (*p == ' ');
+        reg = simple_strtoull(p, &end, 0);
+        val = wr && end && *end ? simple_strtoull(end + 1, NULL, 0) : 0;
+        if (wr)
+            seq_printf(m, "isp: sensor reg write 0x%x(0x%x)\n", reg, val);
+        memset(&dbg, 0, sizeof(dbg));
+        dbg.reg = reg;
+        dbg.val = val;
+        op = NULL;
+        if (sns && sns < 0xfffff001U) {
+            memcpy(dbg.name, (void *)(sns + 0xb4), sizeof(dbg.name));
+            core = *(uintptr_t *)(sns + 0xfc);
+            if (core && core < 0xfffff001U && *(uintptr_t *)core && *(uintptr_t *)core < 0xfffff001U)
+                op = *(void **)(*(uintptr_t *)core + (wr ? 0x1c : 0x10));
+        }
+        if (!wr) {
+            if (!op || op(sns, &dbg))
+                isp_printf(2, "[%s %d] Error: [ %s:%d ]\n", "video_input_cmd_set", 0x332, "video_input_cmd_set", 0x332);
+            seq_printf(m, "isp: sensor reg read 0x%x(0x%x)\n", reg, (unsigned int)dbg.val);
+            sprintf((char *)T40_BSS_ADDR(video_input_cmd_buf) + id * 0x80, "reg:0x%x, value:0x%x, state:read ok", reg,
+                    (unsigned int)dbg.val);
+        } else if (op && !op(sns, &dbg)) {
+            sprintf((char *)T40_BSS_ADDR(video_input_cmd_buf) + id * 0x80, "reg:0x%x, value:0x%x, state:%s %s", reg, val,
+                    "write", "ok");
+        } else {
+            sprintf((char *)T40_BSS_ADDR(video_input_cmd_buf) + id * 0x80, "reg:0x%x, value:null, state:%s %s", reg,
+                    "write", "failed");
+        }
+    }
+    kfree(buf);
+    return count;
+}
+
+/* openimp #1103: OEM isp_csi_cmd_set (Eufy OEM .text 0x9834, the .write of isp_csi_fops .data 0xe68): "reset" sets every
+ * MIPI channel state (CSI device +0x234[i], i < +0x280, under the lock +0x250) to 3, clears +0x27c and restarts each PHY
+ * with csi_phy_start(dev, i).  count <= 32 uses the static csi_cmd_buf like the OEM, else a kmalloc'd copy.  Returns count. */
+noinline ssize_t t40_isp_csi_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
+{
+    struct seq_file *m = file->private_data;
+    uintptr_t sd = (uintptr_t)m->private, dev = 0;
+    int small = count < 0x21;
+    unsigned long flags;
+    uint32_t i;
+    char *buf;
+
+    if (sd && sd < 0xfffff001U)
+        dev = *(uintptr_t *)(sd + 0x10c);
+    if (!dev || dev >= 0xfffff001U) {
+        seq_printf(m, "Can't ops the node!\n");
+        return m->count;   /* OEM */
+    }
+    buf = small ? (char *)T40_BSS_ADDR(csi_cmd_buf) : kmalloc(count + 1, GFP_KERNEL);
+    if (!buf)
+        return -ENOMEM;
+    if (copy_from_user(buf, ubuf, count)) {
+        count = -EFAULT;
+    } else if (!strncmp(buf, "reset", 5)) {
+        printk("mipi reset start ...\n");
+        for (i = 0; i < *(uint32_t *)(dev + 0x280); i++) {
+            spin_lock_irqsave((spinlock_t *)(dev + 0x250), flags);
+            *(uint32_t *)(dev + 0x234 + i * 4) = 3;
+            spin_unlock_irqrestore((spinlock_t *)(dev + 0x250), flags);
+        }
+        if (*(uint32_t *)(dev + 0x27c))
+            *(uint32_t *)(dev + 0x27c) = 0;
+        for (i = 0; i < *(uint32_t *)(dev + 0x280); i++)
+            csi_phy_start(dev, i);
+        printk("mipi reset end ...\n");
+    }
+    if (!small)
+        kfree(buf);
+    return count;
 }
 
 static void t40_isp_proc_more_create(void)
@@ -118361,10 +118509,19 @@ int64_t ispcore_video_s_stream(uintptr_t a0, uintptr_t a1)
     uint32_t *local_10 = 0;
     uint32_t *local_18 = 0;
     uint32_t local_1c = 0;
-    uintptr_t *s0 = 0;
+    /*
+     * #1128: s0 (the subdev) and s4 (walk cursor) are byte addresses like the OEM registers.  As uintptr_t * the lifted
+     * "s0 + 60" / "s4 + 4" / "s4 + 216" / "s0 + 132" scaled by 4: the deinit walk over the six core channels
+     * (vendor-tx-isp-t40.ko md5 e64d88e9 0x7a860 "li s6,1296", 0x7a880 "addiu s4,s4,216": chans + i * 0xd8, i < 6, streamoff
+     * when +0x7c == 4; 0x7a7e4 "addiu s4,s0,60", 0x7a7f4 "addiu s6,s0,124", 0x7a820 "addiu s4,s4,4")
+     * stepped 864 bytes and never met its end (gcc dropped the compare), so rmmod with t40_rmmod_skip_slake=0 called
+     * ispcore_frame_channel_streamoff on heap garbage; the sensor walk read +0xf0..+0x1f0 instead of +0x3c..+0x7c and
+     * the stop lock was +0x210 instead of +0x84.
+     */
+    uintptr_t s0 = 0;
     uintptr_t *s1 = 0;
     uint32_t *s2 = 0;
-    uintptr_t *s4 = 0;
+    uintptr_t s4 = 0;
     uint32_t s5 = 0;
     uint32_t s6 = 0;
     uintptr_t s7 = 0;
@@ -119458,7 +119615,7 @@ ispcore_core_ops_init0x9b4:
 int32_t ispcore_slake_module(uintptr_t a0)
 {
     uint32_t *local_10 = 0;
-    uint32_t *local_20 = 0;
+    uint32_t local_20[2] = { 0, 0 };   /* #1128: OEM sp+0x20 = {op, channel}, the argument of ispcore_core_ops_init */
     uint32_t *a1 = 0;
     uint32_t *a2 = 0;
     uintptr_t s0 = 0;
@@ -119501,10 +119658,16 @@ ispcore_slake_module0x64:
     v0 = v0 < 3;
     if (_bc_v0_9) { goto ispcore_slake_module0xd8; }
 
-    local_20 = 0;
+    /*
+     * #1128: OEM 0x7b538 "sw s2,36(sp)" + 0x7b540 "sw zero,32(sp)" (vendor-tx-isp-t40.ko md5 e64d88e9): the argument
+     * is {op = 0 (deinit), channel = s2}.  The lift stored only op, so core_ops_init indexed core+(junk+0x4a)*4
+     * (rmmod with t40_rmmod_skip_slake=0: BadVA 0246ee1c in ispcore_core_ops_init).
+     */
+    local_20[1] = s2;
+    local_20[0] = 0;
     if (v0 != 0) { goto ispcore_slake_module0x8c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_core_ops_init)(s1, &local_20);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_core_ops_init)(s1, (uintptr_t)local_20);
 
 ispcore_slake_module0x8c:
     v0 = 0;
@@ -119655,7 +119818,9 @@ ispcore_slake_module0x1f0:
 
 ispcore_slake_module0x254:
     s0 = s0 - 4;
-    if (s1 >= 0) { goto ispcore_slake_module0x2c8; }
+    /* #1128: OEM 0x7b718 "bgez s1" is a signed test; with the unsigned s1 the clock walk never ended and passed
+     * clks[-1], clks[-2] ... (text bytes) to clk_disable_unprepare (rmmod: unaligned access, BadVA 695f6461) */
+    if ((int32_t)s1 >= 0) { goto ispcore_slake_module0x2c8; }
 
     v0 = 0;
 

@@ -57,6 +57,34 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   cast-call forms stay, so the unit layout does not move: check-soc t23 856 SAME + 3 DIFF, t21 627 SAME + 8 DIFF
   (only the fixed functions). Guard `tests/check_t21_t23_printf_args.sh --mutate` in `make check` (argument count,
   no lost-relocation `%s`; four uncompiled lifted functions may still miss int arguments). Host-checked only.
+## 2026-12-02: T40 rmmod core slake path and /proc/jz/isp write handlers (openimp #1128 #1103)
+
+- #1128: rmmod with `t40_rmmod_skip_slake=0` oopsed in the lifted core slake path (QEMU, installed ko too). Four causes,
+  checked against the stock tx-isp-t40.ko (md5 e64d88e9): `ispcore_slake_module` passed only `op = 0` to
+  `ispcore_core_ops_init` and left the channel word junk (OEM 0x7b538 `sw s2,36(sp)` + 0x7b540 `sw zero,32(sp)`;
+  BadVA 0246ee1c), and `ispcore_video_s_stream` kept `s0` / `s4` as `uintptr_t *`, so `s0 + 60`, `s4 + 4`, `s4 + 216`
+  and `s0 + 132` scaled by 4 (OEM 0x7a7e4 `addiu s4,s0,60`, 0x7a820 `addiu s4,s4,4`, 0x7a880 `addiu s4,s4,216`,
+  0x7a860 `li s6,1296`): the six-channel streamoff walk stepped 864 bytes and never ended (gcc dropped the compare),
+  calling `ispcore_frame_channel_streamoff` on heap garbage (both byte-exact to the OEM now). Third: the
+  open bring-up seeds the core `module.submods[]` (+0x3c) with the sensor subdev (the OEM never links a sensor
+  there) and nothing dropped it when the sensor module was removed, so the slake sensor walk called the unloaded
+  sensor's ops; the sensor release now clears that slot. Fourth: the slake clock walk tested its unsigned counter
+  with `>= 0` (OEM 0x7b718 `bgez s1`), so it ran past clks[0] and passed text bytes to `clk_disable_unprepare`. The default stays `t40_rmmod_skip_slake=1` (hand release
+  tail) until the device proof of the slake path.
+- #1103 (T40): isp-w00 and isp-w01 get the OEM write handlers (stock `video_input_cmd_fops` .data 0xd38 =
+  `video_input_cmd_set` 0x768c, `isp_csi_fops` .data 0xe68 = `isp_csi_cmd_set` 0x9834); the lifted bodies were broken
+  (uninitialised compare, wrong lock offset, NULL kfree), so `t40_video_input_cmd_set` ("r sen_reg<id> <reg>",
+  "w sen_reg<id> <reg> <val>" through the sensor g_register / s_register, result text in isp-w00) and
+  `t40_isp_csi_cmd_set` ("reset": channel state 3 under the +0x250 lock, `csi_phy_start` per channel) are written from
+  the OEM. Better than the OEM: sensor NULL check before the name copy, the buffer is freed on a copy fault too.
+  isp-w02 (`isp_vic_cmd_set`, snapraw) is still open.
+- Proof: QEMU ingenic-t40 10/10 rmmod/insmod cycles with `t40_rmmod_skip_slake=0` (timps streaming, sensors out
+  first), 0 oops, snapshot 200; isp-w00 sensor register read/write and isp-w01 `reset` in QEMU, 0 oops. Eufy T40XP:
+  3 runtime reload cycles of the test ko (default path) with snapshot 200 each, isp-w00 read of sensor register
+  0x3107 = 0xc1, isp-w01 write rc 0, 0 oops, installed ko restored.
+- Guard: `tests/check_t40_rmmod_slake.sh --mutate`. check-soc t40 (`$LC`-normalised): 1679 SAME, intended DIFF
+  `ispcore_slake_module`, `ispcore_video_s_stream`, `tx_isp_subdev_deinit` (inlined sensor release),
+  `t40_video_input_cmd_open`, `t40_dump_isp_csi_open` + 2 new.
 
 ## 2026-12-02: T40 lift bugs: isp_printf argument lists, slake 0x24 pulse, dual-MIPI channel, VIN state for isp-w00 (openimp #1116 #1121 #1122 #1119)
 
