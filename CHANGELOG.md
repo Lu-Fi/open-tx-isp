@@ -36,6 +36,16 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (0x15f40) before the ioremap (0x16074, `sw v0,232(a0)` 0x16088) and `tx_isp_request_irq` disables it only after
   `request_threaded_irq` (0xe258 -> `disable_irq` 0xe33c); the QEMU ISP model keeps int_sta & int_en latched across the
   core soft reset (0x24 bit 0) that the slake pulses, so the line fires at request time.
+## 2026-12-02: T23 /proc/jz/isp/isp-fs from the open frame channel state (openimp #1120)
+
+- T23: /proc/jz/isp/isp-fs is created. The open FS (`regtrace_t23_probe_fs_safe`) has no vendor channel array at
+  fs+0xdc (the vendor `isp_framesource_show` 0x1da6c walk on it reset the T23 Jooan), so `t23_isp_framesource_show_open`
+  prints the vendor text from the open framechan state: running (STREAMON..STREAMOFF), format/size/scaler/crop of the
+  last SET_FMT, queued QBUF slots (user address), done ring, output = completions, lost = #816 ring overwrite +
+  no-buffer counters; per-buffer q/dq and ch0 pre-dequeue counters print 0 (not kept). The vendor array walk stays for
+  a kernel pointer at fs+0xdc. Same approach as the user-approved T40 #1119 (option b, BEYOND_VENDOR.md).
+  T23 Jooan (runtime reload): 100 reads while streaming rc 0, counters move, 0 oops, taint O only.
+- Guard: `tests/check_t23_isp_fs.sh --mutate` (3 mutations).
 
 ## 2026-12-02: T41 probe error prints with the stock arguments, #1129 guard reads the cast call form (openimp #1129)
 

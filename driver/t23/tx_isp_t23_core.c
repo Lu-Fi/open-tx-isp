@@ -21393,9 +21393,11 @@ static int regtrace_t23_probe_fs_safe(struct platform_device *pdev)
     *(uint32_t *)(fs + 228) = 1;
     *(uint32_t *)(fs + 52) = (uint32_t)(uintptr_t)&isp_framesource_fops;
     regtrace_t23_fs_sd = fs;
-    /* openimp #1103: isp-fs NOT created yet: the open T23 FS keeps its channels outside fs+0xdc (the vendor channel
-     * array pointer is never set by this probe), so the vendor show read a NULL-based array and reset the T23 Jooan
-     * (device run 2026-12-02 23:17).  t23_isp_framesource_show stays for when the channel array is wired. */
+    /* openimp #1103/#1120: the open T23 FS keeps its channels outside fs+0xdc (the vendor channel array pointer is
+     * never set by this probe; the vendor show on that NULL-based array reset the T23 Jooan on 2026-12-02), so
+     * /proc/jz/isp/isp-fs reads the open framechan state (t23_isp_framesource_show_open). */
+    t23_proc_sd[1] = fs;
+    t23_proc_more_create();
     printk(KERN_INFO "t23: safe probe fs sd=%p channels=%u\n",
            fs, *(uint32_t *)(fs + 224));
     return 0;
@@ -36838,16 +36840,84 @@ static int t23_dump_isp_csi_open(struct inode *inode, struct file *file)
  * scaler +0x284, crop +0x270, queued (+0x210, node - 0x24) and done (+0x21c, node - 0x2c) lists under the lock +0x2c4,
  * output/lost +0x2e0/+0x2e4, ch0 pre-dequeue counters, 64 buffer slots +0x10c.  Better than the vendor: list walks stop
  * after 64 nodes or at a NULL link. */
+/* openimp #1120: the open T23 FS (regtrace_t23_probe_fs_safe) keeps no vendor channel array at fs+0xdc; the frame
+ * channels live in the open framechan code.  Same text as the vendor show, values from the open channel state:
+ * running = between STREAMON and STREAMOFF, format/size/scaler/crop = the last accepted SET_FMT, queued = the queued
+ * QBUF slots (user address), done = the done ring, output = completions handed out, lost = done-ring overwrites +
+ * completions without a queued buffer (#816 counters).  The open driver keeps no per-buffer q/dq counters and no
+ * ch0 pre-dequeue counters: those print 0. */
+static int t23_isp_framesource_show_open(struct seq_file *m, uintptr_t fs)
+{
+    int i, k, n = *(int32_t *)(fs + 0xe0);
+
+    if (n < 0 || n > 3)
+        n = 3;
+    for (i = 0; i < n; i++) {
+        const struct regtrace_t23_frame_image_format *f = &regtrace_t23_framechan_formats[i];
+        uint32_t pf = regtrace_t23_framechan_format_ready[i] && f->pix.pixelformat ? f->pix.pixelformat
+                                                                                   : 0x3231564eU; /* NV12 */
+        unsigned long flags;
+        int q = 0;
+
+        seq_printf(m, "############## framesource %d ###############\n", i);
+        seq_printf(m, "chan status: %s\n", regtrace_framechan_streaming[i] ? "running" : "stop");
+        if (!regtrace_framechan_streaming[i])
+            continue;
+        seq_printf(m, "output pixformat: %c%c%c%c\n", pf & 0xff, (pf >> 8) & 0xff, (pf >> 16) & 0xff, pf >> 24);
+        seq_printf(m, "output resolution: %d * %d\n", regtrace_t23_frame_width(i), regtrace_t23_frame_height(i));
+        seq_printf(m, "scaler : %s\n", f->scaler_enable ? "enable" : "disable");
+        if (f->scaler_enable) {
+            seq_printf(m, "scaler width: %d\n", f->scaler_out_width);
+            seq_printf(m, "scaler height: %d\n", f->scaler_out_height);
+        }
+        seq_printf(m, "crop : %s\n", f->crop_enable ? "enable" : "disable");
+        if (f->crop_enable) {
+            seq_printf(m, "crop top: %d\n", f->crop_top);
+            seq_printf(m, "crop left: %d\n", f->crop_left);
+            seq_printf(m, "crop width: %d\n", f->crop_width);
+            seq_printf(m, "crop height: %d\n", f->crop_height);
+        }
+        seq_printf(m, "the state of buffers:\n");
+        spin_lock_irqsave(&regtrace_framechan_done_lock, flags);
+        for (k = 0; k < REGTRACE_FRAMECHAN_QBUF_SLOTS; k++)
+            q += regtrace_framechan_qbuf_queued[i][k] ? 1 : 0;
+        seq_printf(m, "queue count: %d\n", q);
+        for (k = 0; k < REGTRACE_FRAMECHAN_QBUF_SLOTS; k++)
+            if (regtrace_framechan_qbuf_queued[i][k])
+                seq_printf(m, "queue addr: 0x%08lx\n", (unsigned long)regtrace_framechan_qbuf_userptr[i][k]);
+        seq_printf(m, "done count: %d\n", regtrace_framechan_done_count[i]);
+        for (k = 0; k < (int)regtrace_framechan_done_count[i] && k < REGTRACE_FRAMECHAN_DONE_SLOTS; k++)
+            seq_printf(m, "done addr: 0x%08lx\n", (unsigned long)regtrace_framechan_done_ring[i][
+                       (regtrace_framechan_done_tail[i] + k) % REGTRACE_FRAMECHAN_DONE_SLOTS].userptr);
+        spin_unlock_irqrestore(&regtrace_framechan_done_lock, flags);
+        seq_printf(m, "the output buffers is: %d\n", regtrace_framechan_done_total[i]);
+        seq_printf(m, "the losted buffers is: %d\n", i < 3 ? t23_chan_cnt[4 * i + 1] + t23_chan_cnt[4 * i + 2] : 0);
+        if (i == 0) {
+            seq_printf(m, "ch0_pre_dequeue_drop is: %d\n", 0);
+            seq_printf(m, "ch0_pre_dequeue_intc_ahead_cnt is: %d\n", 0);
+            seq_printf(m, "pdq cnt: %d, pdq intc cnt:%d, pdq intc cnt1:%d\n", 0, 0, 0);
+        }
+        seq_printf(m, "---------------------------\n");
+        for (k = 0; k < REGTRACE_FRAMECHAN_QBUF_SLOTS; k++)
+            if (regtrace_framechan_qbuf_userptr[i][k])
+                seq_printf(m, "buf:%d, state:%d, buf_state:%d, buf_qcnt:%d, buf_dqcnt:%d\n", k,
+                           regtrace_framechan_qbuf_queued[i][k] ? 1 : 0,
+                           regtrace_framechan_qbuf_deferred[i][k] ? 1 : 0, 0, 0);
+    }
+    return 0;
+}
+
 static int t23_isp_framesource_show(struct seq_file *m, void *v)
 {
     uintptr_t sd = (uintptr_t)m->private, fs;
     int i, k;
 
-    if (!sd || sd >= 0xfffff001U || !(fs = *(uintptr_t *)(sd + 0xd4)) || fs >= 0xfffff001U ||
-        *(uintptr_t *)(fs + 0xdc) < 0x80000000U) {   /* no channel array (open FS layout): never walk it */
+    if (!sd || sd >= 0xfffff001U || !(fs = *(uintptr_t *)(sd + 0xd4)) || fs >= 0xfffff001U) {
         isp_printf(2, "The parameter is invalid!\n");
         return 0;
     }
+    if (*(uintptr_t *)(fs + 0xdc) < 0x80000000U)   /* no vendor channel array (open FS layout): never walk it */
+        return t23_isp_framesource_show_open(m, fs);
     for (i = 0; i < *(int32_t *)(fs + 0xe0); i++) {
         uintptr_t ch = *(uintptr_t *)(fs + 0xdc) + (uintptr_t)i * 0x2ec;
         struct list_head *h, *n;
