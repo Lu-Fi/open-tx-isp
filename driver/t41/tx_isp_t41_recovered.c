@@ -6805,9 +6805,13 @@ static int t41_unrecovered_proc_open(struct inode *inode, struct file *file)
     return -EOPNOTSUPP;
 }
 
+/* openimp #1103: stock aisp_info_proc_fops (tx-isp-t41.ko md5 61eb2efa .data 0x12d0): seq trio,
+ * .write = aisp_save_cmd_set (0x82f8), .open = dump_aisp_info_open (0x8300) */
+static int32_t t41_aisp_save_cmd_set(struct file *file, const char __user *buf, size_t count, loff_t *ppos);
 static struct file_operations aisp_info_proc_fops = {
     .owner = THIS_MODULE,
-    .open = t41_unrecovered_proc_open,
+    .open = (int (*)(struct inode *, struct file *))dump_aisp_info_open,
+    .write = (ssize_t (*)(struct file *, const char __user *, size_t, loff_t *))t41_aisp_save_cmd_set,
     .llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
     .read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
     .release = (int (*)(struct inode *, struct file *))single_release,
@@ -6832,9 +6836,12 @@ static struct file_operations ivdc_misc_fops = {
     .open = (int (*)(struct inode *, struct file *))ivdc_misc_open,
     .release = (int (*)(struct inode *, struct file *))ivdc_misc_release,
 };
+/* openimp #1103: stock ivdc_proc_fops (tx-isp-t41.ko md5 61eb2efa .data 0x1508): seq trio, .open = proc_ivdc_open
+ * (0xde0c).  The stock .write proc_ivdc_writel (0xe138) is not wired: its lifted body still has level-only isp_printf
+ * print tails (#1139). */
 static struct file_operations ivdc_proc_fops = {
     .owner = THIS_MODULE,
-    .open = t41_unrecovered_proc_open,
+    .open = (int (*)(struct inode *, struct file *))proc_ivdc_open,
     .llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
     .read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
     .release = (int (*)(struct inode *, struct file *))single_release,
@@ -15155,36 +15162,28 @@ int32_t aisp_core_tunning_open(void)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000082b8 origin=fragment_seed original=aisp_save_cmd_set */
 int32_t aisp_save_cmd_set(uint32_t a0, uint32_t a1, uint32_t a2)
 {
-    return 0;
+    /* openimp #1103: stock 0x82f8 is "jr ra; move v0,a2": the write consumes the whole buffer */
+    return (int32_t)a2;
+}
+
+static int32_t t41_aisp_save_cmd_set(struct file *file, const char __user *buf, size_t count, loff_t *ppos)
+{
+    return aisp_save_cmd_set((uint32_t)(uintptr_t)file, (uint32_t)(uintptr_t)buf, (uint32_t)count);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000082c0 origin=fragment_seed original=dump_aisp_info_open */
 int32_t dump_aisp_info_open(uint32_t a0, uint32_t a1)
 {
-    uint32_t *s0 = 0;
-    uint32_t *t9 = 0;
-    uint32_t *v0 = 0;
-
-    s0 = a1;
-    v0 = (unsigned int *)PDE_DATA((void *)(uintptr_t)a0);
-
-    a0 = s0;
-
-    a1 = 65536;
-    t9 = (uint32_t *)&private_single_open_size;
-    a1 = a1 - 31992;
-
-    /* asm: 8300:	03200408 	jr.hb	t9 */
-
-    /* asm: 8304:	27bd0018 	addiu	sp,sp,24 */
-
-    return 0;
+    /* openimp #1103: stock 0x8300: tail call private_single_open_size(file, aisp_core_debug_show,
+     * PDE_DATA(inode), 1024) (the lift kept only PDE_DATA and returned 0 without opening) */
+    return single_open_size((struct file *)(uintptr_t)a1, (int (*)(struct seq_file *, void *))aisp_core_debug_show,
+                            PDE_DATA((struct inode *)(uintptr_t)a0), 1024);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008308 origin=model_output original=aisp_core_debug_show */
 int32_t aisp_core_debug_show(void *arg1)
 {
-	void *s1 = *(void **)((char *)arg1 + 0x4c);
+	void *s1 = ((struct seq_file *)arg1)->private;	/* stock 0x8348: lw s1,76(a0) = seq_file.private (openimp #1103) */
 	void *s0 = arg1;
 	void *s2;
 
@@ -23180,28 +23179,16 @@ ivdc_misc_unlocked_ioctl0x184:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ddcc origin=fragment_seed original=proc_ivdc_open */
 int32_t proc_ivdc_open(uint32_t a0, uint32_t a1)
 {
-    uint32_t *s0 = 0;
-    uint32_t *t9 = 0;
-    uint32_t *v0 = 0;
-
-    s0 = a1;
-    v0 = (unsigned int *)PDE_DATA((void *)(uintptr_t)a0);
-
-    a0 = s0;
-
-    a1 = 65536;
-    t9 = (uint32_t *)&private_single_open_size;
-    a1 = a1 - 8684;
-
-    /* asm: de0c:	03200408 	jr.hb	t9 */
-
-    /* asm: de10:	27bd0018 	addiu	sp,sp,24 */
-
-    return 0;
+    /* openimp #1103: stock 0xde0c: tail call private_single_open_size(file, tx_isp_ivdc_show, PDE_DATA(inode),
+     * 2048) (the lift kept only PDE_DATA and returned 0 without opening) */
+    return single_open_size((struct file *)(uintptr_t)a1, (int (*)(struct seq_file *, void *))tx_isp_ivdc_show,
+                            PDE_DATA((struct inode *)(uintptr_t)a0), 2048);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000de14 origin=fragment_seed original=tx_isp_ivdc_show */
-int32_t tx_isp_ivdc_show(uintptr_t a0)
+/* openimp #1103: the lifted body (global $LC table = wrong strings, lost stack arguments), kept unused so the
+ * recovered .rodata keeps its layout; the readable tx_isp_ivdc_show follows */
+__used noinline int32_t tx_isp_ivdc_show_lifted(uintptr_t a0)
 {
     uint32_t local_14 = 0;
     uint32_t a2 = 0;
@@ -23297,6 +23284,75 @@ tx_isp_ivdc_show0x2d8:
     s2 = 0;
     goto tx_isp_ivdc_show0x38;
 
+    return 0;
+}
+
+/* openimp #1103: stock isp-ivdc strings (tx-isp-t41.ko md5 61eb2efa .rodata.str1.4 0x2084..0x23e4) */
+static const char t41_ivdc_fmt_clk[] __attribute__((section(".rodata.t41_1103"))) = "clk is %d, fmt_cnt_max is %ld, suggest set %ld ~ %ld\n";
+static const char t41_ivdc_fmt_such[] __attribute__((section(".rodata.t41_1103"))) = "such as:\necho ivdc_vb_cnt %ld > /proc/jz/isp/isp-ivdc\n";
+static const char t41_ivdc_fmt_info[] __attribute__((section(".rodata.t41_1103"))) =
+    "****************** IVDC INFO **********************\n";
+static const char t41_ivdc_fmt_addr[] __attribute__((section(".rodata.t41_1103"))) = " IVDC DDR Addr               : 0x%08x\n";
+static const char t41_ivdc_fmt_rows[][36] __attribute__((section(".rodata.t41_1103"))) = {
+    " IVDC DDR Buffer Size        : %d\n", " IVDC DMA Frame Done         : %d\n",
+    " IVDC Check Sum Err          : %d\n", " IVDC Vpu Err                : %d\n",
+    " IVDC ISP Rst                : %d\n", " IVDC ISP Frm Err            : %d\n",
+    " IVDC Vpu Stop over          : %d\n", " IVDC Vpu discard over       : %d\n",
+    " IVDC FIFO Overflow          : %d\n", " IVDC DDR Overflow           : %d\n",
+    " VPU0 End                    : %d\n", " VPU0 Half End               : %d\n",
+    " VPU1 End                    : %d\n", " VPU1 Half End               : %d\n",
+    " ISP Frame Start             : %d\n", " ISP Frame Done              : %d\n",
+    " IVDC Y Max ddr line         : %d\n", " IVDC UV Max ddr line        : %d\n",
+};
+static const char t41_ivdc_fmt_help[] __attribute__((section(".rodata.t41_1103"))) = " help:\n";
+static const char t41_ivdc_fmt_clean[] __attribute__((section(".rodata.t41_1103"))) =
+    " clean Max ddr line : set 0x132000ec to 0\n,such as:devmem 0x132000ec 32 0x0\n";
+
+/* the counters are read through asm la: a plain C reference from this new function changes the recovered .bss
+ * emission order (the T41 strays are anchor-relative) */
+#define T41_IVDC_G(sym) ({ const uint32_t *p_; __asm__("la %0, " #sym : "=r"(p_)); *(volatile const uint32_t *)p_; })
+int32_t tx_isp_ivdc_show(uintptr_t a0)
+{
+    /* openimp #1103: stock tx_isp_ivdc_show 0xde54 (0x2e4 bytes).  seq private = the IVDC subdev (+268 = its
+     * device: +500 DDR addr, +504 DDR size, +272 register base, line counters at +236); clk[1] at subdev+244. */
+    struct seq_file *m = (struct seq_file *)a0;
+    uintptr_t sd = (uintptr_t)m->private, dev = 0;
+    uint32_t reg;
+
+    if (sd && sd < 0xfffff001U)
+        dev = *(uintptr_t *)(sd + 268);
+    if (T41_IVDC_G(vb_time) && dev && *(uintptr_t *)(sd + 244)) {     /* stock 0xde78: only with a VB time set */
+        uint32_t rate = (uint32_t)clk_get_rate(*(struct clk **)(*(uintptr_t *)(sd + 244) + 4));
+        uint32_t max = rate / 1000000 * T41_IVDC_G(vb_time), half = max >> 1;
+
+        seq_printf(m, t41_ivdc_fmt_clk, rate, max, half, max);
+        seq_printf(m, t41_ivdc_fmt_such, half);
+    }
+    seq_printf(m, t41_ivdc_fmt_info);
+    if (!dev)          /* stock reads through a NULL device here; the PDE data is always the subdev */
+        return 0;
+    seq_printf(m, t41_ivdc_fmt_addr, *(uint32_t *)(dev + 500));
+    seq_printf(m, t41_ivdc_fmt_rows[0], *(uint32_t *)(dev + 504));
+    seq_printf(m, t41_ivdc_fmt_rows[1], T41_IVDC_G(ivdc_dma_done));
+    seq_printf(m, t41_ivdc_fmt_rows[2], 0);     /* stock: move a2,zero */
+    seq_printf(m, t41_ivdc_fmt_rows[3], T41_IVDC_G(vpu_err));
+    seq_printf(m, t41_ivdc_fmt_rows[4], T41_IVDC_G(isp_rst));
+    seq_printf(m, t41_ivdc_fmt_rows[5], T41_IVDC_G(isp_frm_err));
+    seq_printf(m, t41_ivdc_fmt_rows[6], T41_IVDC_G(vpu_stop_over));
+    seq_printf(m, t41_ivdc_fmt_rows[7], T41_IVDC_G(vpu_discard_over));
+    seq_printf(m, t41_ivdc_fmt_rows[8], T41_IVDC_G(ivdc_fifo_c_overflow) + T41_IVDC_G(ivdc_fifo_y_overflow));
+    seq_printf(m, t41_ivdc_fmt_rows[9], T41_IVDC_G(ivdc_ddr_c_overflow) + T41_IVDC_G(ivdc_ddr_y_overflow));
+    seq_printf(m, t41_ivdc_fmt_rows[10], T41_IVDC_G(vpu0_end));
+    seq_printf(m, t41_ivdc_fmt_rows[11], T41_IVDC_G(vpu0_half_end));
+    seq_printf(m, t41_ivdc_fmt_rows[12], T41_IVDC_G(vpu1_end));
+    seq_printf(m, t41_ivdc_fmt_rows[13], T41_IVDC_G(vpu1_half_end));
+    seq_printf(m, t41_ivdc_fmt_rows[14], T41_IVDC_G(isp_frm_start));
+    seq_printf(m, t41_ivdc_fmt_rows[15], T41_IVDC_G(isp_frm_done));
+    reg = *(volatile uint32_t *)(*(uintptr_t *)(dev + 272) + 236);
+    seq_printf(m, t41_ivdc_fmt_rows[16], reg & 0x7fff);
+    seq_printf(m, t41_ivdc_fmt_rows[17], (reg >> 16) & 0x7fff);
+    seq_printf(m, t41_ivdc_fmt_help);
+    seq_printf(m, t41_ivdc_fmt_clean);
     return 0;
 }
 
@@ -25086,17 +25142,15 @@ tx_isp_frame_chan_deinit0x64:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fe40 origin=fragment_seed original=dump_isp_framesource_open */
 int32_t dump_isp_framesource_open(struct inode *inode, struct file *file)
 {
-    /* /proc/jz/isp/isp-fs open: stock is single_open_size(file, isp_framesource_show,
-     * PDE_DATA(inode), 65160); the recovered body kept only the PDE data lookup and
-     * returns 0. */
-    (void)file;
-    (void)PDE_DATA(inode);
-
-    return 0;
+    /* openimp #1103: stock tx-isp-t41.ko (md5 61eb2efa) 0xfe80: tail call private_single_open_size(file,
+     * isp_framesource_show, PDE_DATA(inode), 2048); the recovered body returned 0 without opening */
+    return single_open_size(file, (int (*)(struct seq_file *, void *))isp_framesource_show, PDE_DATA(inode), 2048);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fe88 origin=fragment_seed original=isp_framesource_show */
-int64_t isp_framesource_show(uint32_t a0)
+/* openimp #1103: the recovered body (global $LC table = wrong strings, pointer-typed index, x4 offsets), kept
+ * unused so the recovered .rodata keeps its layout; the readable isp_framesource_show follows */
+__used noinline int64_t isp_framesource_show_lifted(uint32_t a0)
 {
     int *i = 0;
     uint32_t local_38 = 0;
@@ -25207,6 +25261,100 @@ int64_t isp_framesource_show(uint32_t a0)
     }
 
 out:
+    return 0;
+}
+
+/* openimp #1103: stock isp-fs strings (tx-isp-t41.ko md5 61eb2efa .rodata.str1.4 0x2958..0x2b60) */
+static const char t41_fs_fmt_hdr[] __attribute__((section(".rodata.t41_1103"))) = "############## framesource %d ###############\n";
+static const char t41_fs_fmt_status[] __attribute__((section(".rodata.t41_1103"))) = "chan status: %s\n";
+static const char t41_fs_fmt_pix[] __attribute__((section(".rodata.t41_1103"))) = "output pixformat: %c%c%c%c\n";
+static const char t41_fs_fmt_res[] __attribute__((section(".rodata.t41_1103"))) = "output resolution: %d * %d\n";
+static const char t41_fs_fmt_scaler[] __attribute__((section(".rodata.t41_1103"))) = "scaler : %s\n";
+static const char t41_fs_fmt_sw[] __attribute__((section(".rodata.t41_1103"))) = "scaler width: %d\n";
+static const char t41_fs_fmt_sh[] __attribute__((section(".rodata.t41_1103"))) = "scaler height: %d\n";
+static const char t41_fs_fmt_crop[] __attribute__((section(".rodata.t41_1103"))) = "crop : %s\n";
+static const char t41_fs_fmt_ct[] __attribute__((section(".rodata.t41_1103"))) = "crop top: %d\n";
+static const char t41_fs_fmt_cl[] __attribute__((section(".rodata.t41_1103"))) = "crop left: %d\n";
+static const char t41_fs_fmt_cw[] __attribute__((section(".rodata.t41_1103"))) = "crop width: %d\n";
+static const char t41_fs_fmt_ch[] __attribute__((section(".rodata.t41_1103"))) = "crop height: %d\n";
+static const char t41_fs_fmt_bufs[] __attribute__((section(".rodata.t41_1103"))) = "the state of buffers:\n";
+static const char t41_fs_fmt_qcnt[] __attribute__((section(".rodata.t41_1103"))) = "queue count: %d\n";
+static const char t41_fs_fmt_qaddr[] __attribute__((section(".rodata.t41_1103"))) = "queue addr: 0x%08lx\n";
+static const char t41_fs_fmt_dcnt[] __attribute__((section(".rodata.t41_1103"))) = "done count: %d\n";
+static const char t41_fs_fmt_daddr[] __attribute__((section(".rodata.t41_1103"))) = "done addr: 0x%08lx\n";
+static const char t41_fs_fmt_out[] __attribute__((section(".rodata.t41_1103"))) = "the output buffers is: %d\n";
+static const char t41_fs_fmt_lost[] __attribute__((section(".rodata.t41_1103"))) = "the losted buffers is: %d\n";
+static const char t41_fs_fmt_sep[] __attribute__((section(".rodata.t41_1103"))) = "---------------------------\n";
+static const char t41_fs_fmt_buf[] __attribute__((section(".rodata.t41_1103"))) =
+    "buf:%d, state:%d, buf_state:%d, buf_qcnt:%d, buf_dqcnt:%d\n";
+static const char t41_fs_s_run[] __attribute__((section(".rodata.t41_1103"))) = "running";
+static const char t41_fs_s_stop[] __attribute__((section(".rodata.t41_1103"))) = "stop";
+static const char t41_fs_s_en[] __attribute__((section(".rodata.t41_1103"))) = "enable";
+static const char t41_fs_s_dis[] __attribute__((section(".rodata.t41_1103"))) = "disable";
+
+int64_t isp_framesource_show(uint32_t a0)
+{
+    /* openimp #1103: stock isp_framesource_show 0xfec8 (0x3e4 bytes).  seq private = the FS subdev, +268 its
+     * device: +276 channel array (stride 820), +280 channel count.  Per channel: state +756 (4 = running), format
+     * +600/+604/+608..611, crop +648.., scaler +668.., queue list +540 (node at buffer+88, count +548), done list
+     * +552 (node at buffer+96, count +564) under the +736 lock, counters +776/+780, buffers +280 (64 slots). */
+    struct seq_file *m = (struct seq_file *)(uintptr_t)a0;
+    uintptr_t sd = (uintptr_t)m->private, fs = 0;
+    unsigned long flags = 0;
+    int32_t n;
+
+    if (sd && sd < 0xfffff001U)
+        fs = *(uintptr_t *)(sd + 268);
+    if (!fs || fs >= 0xfffff001U) {
+        isp_printf(2, t41_pf_92, t41_pf_91, 1633);     /* stock 0xff14: $LC7, .rodata+4660, 1633 */
+        return 0;
+    }
+    for (n = 0; n < *(int32_t *)(fs + 280); n++) {
+        char *ch = (char *)(*(uintptr_t *)(fs + 276) + n * 820);
+        struct list_head *head, *pos;
+        int32_t k;
+
+        seq_printf(m, t41_fs_fmt_hdr, n);
+        seq_printf(m, t41_fs_fmt_status, *(uint32_t *)(ch + 756) == 4 ? t41_fs_s_run : t41_fs_s_stop);
+        if (*(uint32_t *)(ch + 756) != 4)
+            continue;
+        seq_printf(m, t41_fs_fmt_pix, *(int8_t *)(ch + 608), *(int8_t *)(ch + 609), *(int8_t *)(ch + 610),
+                   *(int8_t *)(ch + 611));
+        seq_printf(m, t41_fs_fmt_res, *(uint32_t *)(ch + 600), *(uint32_t *)(ch + 604));
+        seq_printf(m, t41_fs_fmt_scaler, *(uint8_t *)(ch + 668) ? t41_fs_s_en : t41_fs_s_dis);
+        if (*(uint8_t *)(ch + 668)) {
+            seq_printf(m, t41_fs_fmt_sw, *(uint32_t *)(ch + 672));
+            seq_printf(m, t41_fs_fmt_sh, *(uint32_t *)(ch + 676));
+        }
+        seq_printf(m, t41_fs_fmt_crop, *(uint8_t *)(ch + 648) ? t41_fs_s_en : t41_fs_s_dis);
+        if (*(uint8_t *)(ch + 648)) {
+            seq_printf(m, t41_fs_fmt_ct, *(uint32_t *)(ch + 652));
+            seq_printf(m, t41_fs_fmt_cl, *(uint32_t *)(ch + 656));
+            seq_printf(m, t41_fs_fmt_cw, *(uint32_t *)(ch + 660));
+            seq_printf(m, t41_fs_fmt_ch, *(uint32_t *)(ch + 664));
+        }
+        seq_printf(m, t41_fs_fmt_bufs);
+        spin_lock_irqsave((spinlock_t *)(ch + 736), flags);
+        seq_printf(m, t41_fs_fmt_qcnt, *(uint32_t *)(ch + 548));
+        head = (struct list_head *)(ch + 540);
+        for (pos = head->next; pos != head; pos = pos->next)
+            seq_printf(m, t41_fs_fmt_qaddr, *(unsigned long *)((char *)pos - 88 + 52));
+        seq_printf(m, t41_fs_fmt_dcnt, *(uint32_t *)(ch + 564));
+        head = (struct list_head *)(ch + 552);
+        for (pos = head->next; pos != head; pos = pos->next)
+            seq_printf(m, t41_fs_fmt_daddr, *(unsigned long *)((char *)pos - 96 + 52));
+        spin_unlock_irqrestore((spinlock_t *)(ch + 736), flags);
+        seq_printf(m, t41_fs_fmt_out, *(uint32_t *)(ch + 776));
+        seq_printf(m, t41_fs_fmt_lost, *(uint32_t *)(ch + 780));
+        seq_printf(m, t41_fs_fmt_sep);
+        for (k = 0; k < 64; k++) {
+            char *buf = *(char **)(ch + 280 + k * 4);
+
+            if (buf)
+                seq_printf(m, t41_fs_fmt_buf, k, *(uint32_t *)(buf + 72), *(uint8_t *)(buf + 76),
+                           *(uint32_t *)(buf + 80), *(uint32_t *)(buf + 84));
+        }
+    }
     return 0;
 }
 
@@ -26118,6 +26266,13 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 
 	*(uint32_t *)((char *)mem + 284) = 1;
 	private_platform_set_drvdata(pdev, mem);
+	/* openimp #1103: stock isp_framesource_fops (tx-isp-t41.ko md5 61eb2efa .data 0x166c) = seq trio on
+	 * dump_isp_framesource_open, no write; filled here so the object stays in .bss (layout) */
+	isp_framesource_fops.owner = THIS_MODULE;
+	isp_framesource_fops.open = dump_isp_framesource_open;
+	isp_framesource_fops.llseek = seq_lseek;
+	isp_framesource_fops.read = seq_read;
+	isp_framesource_fops.release = single_release;
 	*(uint32_t *)((char *)mem + 56) = (uintptr_t)&isp_framesource_fops;
 	*(uint32_t *)((char *)mem + 268) = (uintptr_t)mem;
 	return 0;

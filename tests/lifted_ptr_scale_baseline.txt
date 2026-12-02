@@ -668,7 +668,7 @@ t41 isp_core_debug_show step 1 unreach
 t41 isp_core_debug_show tailcall 1 unreach
 t41 isp_core_debug_show var 2 unreach
 t41 isp_core_tuning_clear var 1 unreach
-t41 isp_framesource_show step 1 unreach
+t41 isp_framesource_show_lifted step 1 dead #1103: lifted copy kept unused for the recovered .rodata layout; the readable isp_framesource_show is the one wired
 t41 isp_save_cmd_set ctr 2 unreach
 t41 isp_save_cmd_set loop 3 unreach
 t41 isp_save_cmd_set off 3 unreach
