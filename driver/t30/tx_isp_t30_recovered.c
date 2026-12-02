@@ -2269,7 +2269,7 @@ struct stab_t {
     uint8_t  b48;
     uint8_t  global_awb_red_gain;	/* 0x31: red gain, 50 = 1.0 */
     uint8_t  global_awb_blue_gain;	/* 0x32: blue gain, 50 = 1.0 */
-    uint8_t  b51;
+    uint8_t  global_saturation_target;	/* 0x33: saturation API value */
     uint8_t  global_anti_flicker_frequency;	/* 0x34 */
     uint8_t  b53;
     uint8_t  global_calibrate_bad_pixels;
@@ -2361,7 +2361,7 @@ struct tx_isp_t30_color_matrix_fsm {
 	u32 pending;
 	u8 reserved_10;
 	u8 field_11;
-	u8 field_12;
+	u8 saturation;		/* 0x12: 0x80 at init */
 	u8 reserved_13[0x26 - 0x13];
 	u16 output_ccm[9];
 	s16 active_ccm[9];
@@ -6075,6 +6075,8 @@ struct tx_isp_t30_tuning_open_view {
 	u32 temper_paddr;
 	u8 before_state[0x40cc - 0x40b8];
 	int state;
+	struct file_operations *fops;
+	void (*notify)(void *tuning, uint32_t event, uint32_t arg);
 };
 
 /*
@@ -14794,60 +14796,62 @@ int32_t ispcore_slake_module(void *arg1)
 	 * registered, #2) and called the child slake as fn(0) (vendor 0xe780:
 	 * a0 = child subdev).
 	 */
-	char *sd = arg1;
-	char *core;
+	struct tx_isp_t30_subdev *sd = arg1;
+	struct tx_isp_t30_core_video_view *core;
 	int32_t state, count, i;
-	void **child, **child_end;
+	struct tx_isp_t30_module **child, **child_end;
 	struct clk **clks;
-	char *dev;
+	struct tx_isp_t30_tuning_open_view *dev;
 
 	if (sd == NULL || IS_ERR(sd))
 		return -EINVAL;
-	core = *(char **)(sd + 0xd4);
+	core = sd->dev_priv;
 	if (core == NULL || IS_ERR(core))
 		return -EINVAL;
-	state = *(int32_t *)(core + 0xe8);
-	if (state == 1)
+	state = core->state;
+	if (state == TX_ISP_T30_MODULE_SLAKE)
 		return 0;
-	if (state >= 3)
+	if (state >= TX_ISP_T30_MODULE_INIT)
 		ispcore_core_ops_init(sd, 0);
-	count = *(int32_t *)(core + 0x158);
+	count = core->num_channels;
 	for (i = 0; i < count; i++)
-		*(int32_t *)(*(char **)(core + 0x154) + i * 0xa0 + 0x50) = 1;
-	dev = *(char **)(core + 0x1a0);
+		core->channels[i].state = TX_ISP_T30_MODULE_SLAKE;
+	dev = ((struct tx_isp_t30_core_tuning_view *)core)->tuning;
 	if (dev != NULL && !IS_ERR(dev))
-		(*(void (**)(void *, uint32_t, uint32_t))(dev + 0x40d4))(dev, 0x4000001, 0);
-	*(int32_t *)(core + 0xe8) = 1;
+		dev->notify(dev, TX_ISP_T30_TUNING_EVENT_SLAKE, 0);
+	core->state = TX_ISP_T30_MODULE_SLAKE;
 
-	child = (void **)(core + 0x38);
-	child_end = (void **)(core + 0x78);
+	child = core->sd.module.submods;
+	child_end = child + ARRAY_SIZE(core->sd.module.submods);
 	for (; child != child_end; child++) {
-		char *c = *child;
-		char *ops, *internal;
-		int32_t (*slake)(void *);
+		struct tx_isp_t30_subdev *c =
+			(struct tx_isp_t30_subdev *)*child;
+		struct tx_isp_t30_subdev_ops *ops;
+		struct tx_isp_t30_subdev_internal_ops *internal;
+		int32_t (*slake)(struct tx_isp_t30_subdev *);
 		int32_t r;
 
 		if (c == NULL || IS_ERR(c))
 			continue;
-		ops = *(char **)(c + 0xc4);
-		*(int32_t *)(c + 0x80) = 0;
+		ops = c->ops;
+		c->irqdev.irq = 0;
 		if (ops == NULL || IS_ERR(ops))
 			continue;
-		internal = *(char **)(ops + 0x10);
+		internal = ops->internal;
 		if (internal == NULL)
 			continue;
-		slake = *(int32_t (**)(void *))(internal + 4);
+		slake = internal->slake_module;
 		if (slake == NULL)
 			continue;
 		r = slake(c);
 		if (r != 0 && r != -ENOIOCTLCMD) {
-			isp_printf(2, "Failed to slake %s\n", *(char **)(c + 8));
+			isp_printf(2, "Failed to slake %s\n", c->module.name);
 			break;
 		}
 	}
 
-	clks = *(struct clk ***)(sd + 0xbc);
-	for (i = *(int32_t *)(sd + 0xc0) - 1; i >= 0; i--)
+	clks = sd->clks;
+	for (i = sd->clk_num - 1; i >= 0; i--)
 		private_clk_disable(clks[i]);
 	return 0;
 }
@@ -25762,7 +25766,7 @@ struct stab_t *init_stab(void)
     state->global_temper_threshold_target = 0;
     state->global_awb_red_gain = 50;
     state->global_awb_blue_gain = 50;
-    state->b51 = 0;
+    state->global_saturation_target = 0;
     /* OEM AE compensation is neutral at 0x80; byte 52 is the 50 default. */
     state->b53 = 0x80;
     state->global_calibrate_bad_pixels = 0;
@@ -28160,9 +28164,10 @@ int32_t selftest_calibration_revision(int32_t unused_ctx, int32_t unused_value,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020df4 origin=model_output original=isp_system_state */
-int32_t isp_system_state(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
+int32_t isp_system_state(void *api, int32_t value, char direction, int32_t *result_out)
 {
-	uint8_t *state_ptr;
+	struct t20_isp_ctx *isp = api;
+	uint8_t *sw_state;
 	uint32_t state;
 	int32_t result;
 	uint32_t reg_val;
@@ -28170,14 +28175,14 @@ int32_t isp_system_state(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 	int32_t shifted;
 	uint8_t cur;
 
-	*arg4 = 0;
-	state = (uint32_t)arg3 & 0xff;
-	state_ptr = (uint8_t *)*(void **)((char *)arg1 + 4) + 0x10;
+	*result_out = 0;
+	state = (uint32_t)direction & 0xff;
+	sw_state = &isp->fw->sw_state;
 
 	if (state == 1) {
-		cur = *state_ptr;
+		cur = *sw_state;
 		if (cur == state)
-			*arg4 = cur;
+			*result_out = cur;
 		return 0;
 	}
 
@@ -28186,8 +28191,8 @@ int32_t isp_system_state(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 	if (state != 0)
 		return result;
 
-	if (arg2 == 0) {
-		cur = *state_ptr;
+	if (value == 0) {
+		cur = *sw_state;
 		if (cur == 0)
 			return 0;
 		result = 5;
@@ -28200,13 +28205,13 @@ int32_t isp_system_state(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 			shifted = (int32_t)(0x54000000u << shift);
 			if (shifted < 0) {
 				APICAL_WRITE_32(0x130, APICAL_READ_32(0x130) & 0xfffffff8);
-				*state_ptr = 0;
+				*sw_state = 0;
 				return 0;
 			}
 		}
-	} else if (arg2 == 1) {
-		cur = *state_ptr;
-		if (cur == arg2)
+	} else if (value == 1) {
+		cur = *sw_state;
+		if (cur == value)
 			return 0;
 		result = 5;
 		if (cur == 0) {
@@ -28215,7 +28220,7 @@ int32_t isp_system_state(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 				result = 0;
 			if (reg_val == 0 || reg_val == 2) {
 				APICAL_WRITE_32(0x130, (APICAL_READ_32(0x130) & 0xfffffff8) | 1);
-				*state_ptr = 1;
+				*sw_state = 1;
 				return 0;
 			}
 		}
@@ -28634,75 +28639,76 @@ int32_t image_resize_enable(void *arg1, int32_t arg2, char arg3, uint32_t *arg4)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021860 origin=model_output original=image_resize_width */
-int32_t image_resize_width(void *arg1, int32_t arg2, char arg3, uint32_t *arg4)
+int32_t image_resize_width(void *api, int32_t value, char direction,
+			   uint32_t *result_out)
 {
-	uint16_t *base = (uint16_t *)arg1;
-	uint32_t mode = (uint32_t)arg3 & 0xff;
-	uint32_t width = (uint32_t)arg2 >> 16;
+	struct t20_isp_ctx *ctx = api;
+	uint32_t mode = (uint32_t)direction & 0xff;
+	uint32_t width = (uint32_t)value >> 16;
 	uint32_t idx;
 
-	*arg4 = 0;
+	*result_out = 0;
 
 	if (mode == 0) {
-		if (width - 0x13 < 5) {
-			idx = width - 0x13;
+		if (width - T30_WIN_FR_CROP < T30_WIN_COUNT) {
+			idx = width - T30_WIN_FR_CROP;
 			switch (idx) {
 			case 0:
-				*(uint16_t *)((uintptr_t)base + 0x14b2) = (uint16_t)arg2;	/* #695: byte offset (vendor sh) */
+				ctx->crop.fr.crop.width = (uint16_t)value;
 				break;
 			case 1:
-				*(uint16_t *)((uintptr_t)base + 0x14c0) = (uint16_t)arg2;	/* #695: byte offset (vendor sh) */
+				ctx->crop.ds1.crop.width = (uint16_t)value;
 				break;
 			case 2:
-				*(uint16_t *)((uintptr_t)base + 0x14ca) = (uint16_t)arg2;	/* #695: byte offset (vendor sh) */
+				ctx->crop.ds1.scaled_width = (uint16_t)value;
 				break;
 			case 3:
-				*(uint16_t *)((uintptr_t)base + 0x14d4) = (uint16_t)arg2;	/* #695: byte offset (vendor sh) */
+				ctx->crop.ds2.crop.width = (uint16_t)value;
 				break;
 			case 4:
-				*(uint16_t *)((uintptr_t)base + 0x14de) = (uint16_t)arg2;	/* #695: byte offset (vendor sh) */
+				ctx->crop.ds2.scaled_width = (uint16_t)value;
 				break;
 			}
 			return 0;
 		}
-		*arg4 = 1;
+		*result_out = 1;
 		return 5;
 	}
 
 	if (mode != 1)
 		return 1;
 
-	if (width - 0x13 < 5) {
-		uint32_t hi = (uint32_t)arg2 & 0xffff0000;
+	if (width - T30_WIN_FR_CROP < T30_WIN_COUNT) {
+		uint32_t hi = (uint32_t)value & 0xffff0000;
 		uint32_t lo;
 
-		idx = width - 0x13;
+		idx = width - T30_WIN_FR_CROP;
 		switch (idx) {
 		case 0:
-			lo = base[0x14b2 / 2];
+			lo = ctx->crop.fr.crop.width;
 			break;
 		case 1:
-			lo = base[0x14c0 / 2];
+			lo = ctx->crop.ds1.crop.width;
 			break;
 		case 2:
-			lo = base[0x14ca / 2];
+			lo = ctx->crop.ds1.scaled_width;
 			break;
 		case 3:
-			lo = base[0x14d4 / 2];
+			lo = ctx->crop.ds2.crop.width;
 			break;
 		case 4:
-			lo = base[0x14de / 2];
+			lo = ctx->crop.ds2.scaled_width;
 			break;
 		default:
 			lo = 0;
 			break;
 		}
 
-		*arg4 = hi | lo;
+		*result_out = hi | lo;
 		return 0;
 	}
 
-	*arg4 = mode;
+	*result_out = mode;
 	return 5;
 }
 
@@ -29133,72 +29139,74 @@ int32_t ae_gain(void *ctx, int32_t value, char direction, int32_t *result)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000022008 origin=model_output original=ae_exposure */
-int32_t ae_exposure(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
+int32_t ae_exposure(void *ctx, int32_t value, char direction, int32_t *result_out)
 {
-    uint32_t mode = (uint32_t)(uint8_t)arg3;
-    int32_t *result;
-    uint16_t stab_w;
-    uint8_t stab_b;
-    int32_t lines;
-    uint64_t prod;
-    uint32_t lo;
-    uint32_t hi;
-    uint32_t div_hi;
-    uint32_t div_res;
+    struct stab_t *state = (struct stab_t *)stab;
+    struct t20_isp_ctx *isp = ctx;
+    uint32_t mode = (uint32_t)(uint8_t)direction;
+    int32_t status;
+    uint16_t integration_time;
+    uint8_t saturation_target;
+    int32_t lines_per_second;
+    uint64_t product;
+    uint32_t product_lo;
+    uint32_t product_hi;
+    uint32_t dividend_hi;
+    uint32_t quotient;
     uint64_t dividend;
     uint32_t divisor;
-    uint32_t rem;
+    uint32_t remainder;
 
-    *arg4 = 0;
+    *result_out = 0;
 
     if (mode != 0) {
-        result = 2;
+        status = 2;
         if (mode == 1) {
-            lines = cmos_get_lines_per_second((int32_t *)((char *)arg1 + 0x100));
-            if (lines == 0) {
-                *arg4 = 0;
+            lines_per_second = cmos_get_lines_per_second((int32_t *)&isp->cmos);
+            if (lines_per_second == 0) {
+                *result_out = 0;
             } else {
-				stab_w = *(uint16_t *)((char *)stab + 0x18);
-                dividend = (uint64_t)stab_w * 0xf4240ULL;
-                divisor = (uint32_t)lines;
-                rem = do_div(dividend, divisor);
-                (void)rem;
-                *arg4 = (int32_t)dividend;
+                integration_time = state->global_integration_time;
+                dividend = (uint64_t)integration_time * 1000000ULL;
+                divisor = (uint32_t)lines_per_second;
+                remainder = do_div(dividend, divisor);
+                (void)remainder;
+                *result_out = (int32_t)dividend;
             }
             return 0;
         }
-        return result;
+        return status;
     }
 
-    result = 3;
-    stab_w = *(uint16_t *)((char *)stab + 0x18);
-    if (stab_w == 0)
-        return result;
+    status = 3;
+    integration_time = state->global_integration_time;
+    if (integration_time == 0)
+        return status;
 
-    stab_b = *(uint8_t *)((char *)stab + 0x33);
-    if (stab_b == 0)
-        return result;
+    saturation_target = state->global_saturation_target;
+    if (saturation_target == 0)
+        return status;
 
-    lines = cmos_get_lines_per_second((int32_t *)((char *)arg1 + 0x100));
-    prod = (uint64_t)(uint32_t)lines * (uint32_t)arg2;
-    lo = (uint32_t)prod;
-    hi = (uint32_t)(prod >> 32);
-    div_hi = (int32_t)lines >> 31;
-    div_hi = (uint32_t)div_hi * (uint32_t)arg2 + hi;
+    lines_per_second = cmos_get_lines_per_second((int32_t *)&isp->cmos);
+    product = (uint64_t)(uint32_t)lines_per_second * (uint32_t)value;
+    product_lo = (uint32_t)product;
+    product_hi = (uint32_t)(product >> 32);
+    dividend_hi = (int32_t)lines_per_second >> 31;
+    dividend_hi = (uint32_t)dividend_hi * (uint32_t)value + product_hi;
 
-    dividend = ((uint64_t)div_hi << 32) | lo;
-    divisor = 0xf4240;
-    rem = do_div(dividend, divisor);
-    (void)rem;
-    div_res = (uint32_t)dividend;
+    dividend = ((uint64_t)dividend_hi << 32) | product_lo;
+    divisor = 1000000;
+    remainder = do_div(dividend, divisor);
+    (void)remainder;
+    quotient = (uint32_t)dividend;
 
-    if (div_hi >= 0xf4240)
+    if (dividend_hi >= 1000000)
         return 2;
 
-    if (div_hi == 0xf423f && lo >= 0xfff0bdc1)
+    if (dividend_hi == 999999 && product_lo >= 0xfff0bdc1)
         return 2;
 
-    *(uint16_t *)((char *)stab + 0x18) = (uint16_t)div_res;
+    state->global_integration_time = (uint16_t)quotient;
     return 0;
 }
 
@@ -30343,69 +30351,70 @@ int32_t register_source(void *ctx, int16_t value, char direction, int32_t *resul
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023b0c origin=model_output original=register_value */
-int32_t register_value(void *arg1, char arg2, char arg3, uint32_t *arg4)
+int32_t register_value(void *api, char value, char direction, uint32_t *result_out)
 {
+	struct t20_isp_ctx *isp = api;
+	struct t20_sbus *bus;
 	uint32_t reg_id;
 	uint32_t flags;
 	uint32_t addr;
 	uint32_t data_size;
-	uint32_t *reg_ptr;
 
-	reg_id = *(uint16_t *)((char *)arg1 + 0x1506);
-	*arg4 = 0;
+	reg_id = isp->general.register_source;
+	*result_out = 0;
 
 	if (reg_id == 0x5d) {
-		reg_ptr = (uint32_t *)((char *)arg1 + 0x150c);
+		bus = &isp->general.sbus;
 	} else if (reg_id == 0x5e) {
-		reg_ptr = (uint32_t *)((char *)arg1 + 0x1c);
-		*(uint16_t *)((char *)arg1 + 0x1504) = 0x10;
+		bus = &isp->sensor.isp_sbus;
+		isp->general.register_size = 0x10;
 	} else if (reg_id == 0x5b) {
-		reg_ptr = (uint32_t *)((char *)arg1 + 0x34);
+		bus = &isp->sensor.ctrl.sbus;
 	} else {
-		*arg4 = 1;
+		*result_out = 1;
 		return 5;
 	}
 
-	flags = *reg_ptr;
-	addr = *(uint32_t *)((char *)arg1 + 0x1500);
+	flags = bus->mask;
+	addr = isp->general.register_address;
 	if (flags & 0x8000)
 		addr <<= 1;
 
-	data_size = *(uint16_t *)((char *)arg1 + 0x1504);
+	data_size = isp->general.register_size;
 
-	if (arg3) {
-		if (arg3 != 1)
+	if (direction) {
+		if (direction != 1)
 			return 2;
 
 		if (data_size == 0x10) {
-			*arg4 = apical_sbus_read_u16((int32_t *)reg_ptr, addr);
+			*result_out = apical_sbus_read_u16((void *)bus, addr);
 			return 0;
 		}
 		if (data_size == 0x20) {
-			*arg4 = apical_sbus_read_u32((int32_t *)reg_ptr, addr);
+			*result_out = apical_sbus_read_u32((void *)bus, addr);
 			return 0;
 		}
 		if (data_size == 8) {
-			*arg4 = apical_sbus_read_u8((struct t30_sbus_view *)reg_ptr, addr);
+			*result_out = apical_sbus_read_u8((struct t30_sbus_view *)bus, addr);
 			return 0;
 		}
-		*arg4 = arg3;
+		*result_out = direction;
 		return 5;
 	}
 
 	if (data_size == 0x10) {
-		apical_sbus_write_u16((int32_t *)reg_ptr, addr, (uint16_t)arg2);
+		apical_sbus_write_u16((void *)bus, addr, (uint16_t)value);
 		return 0;
 	}
 	if (data_size == 0x20) {
-		apical_sbus_write_u32((int32_t *)reg_ptr, addr, (uint32_t)arg2);
+		apical_sbus_write_u32((void *)bus, addr, (uint32_t)value);
 		return 0;
 	}
 	if (data_size == 8) {
-		apical_sbus_write_u8((int32_t *)reg_ptr, addr, (uint8_t)arg2);
+		apical_sbus_write_u8((void *)bus, addr, (uint8_t)value);
 		return 0;
 	}
-	*arg4 = 1;
+	*result_out = 1;
 	return 5;
 }
 
@@ -30996,7 +31005,7 @@ int32_t orientation_vflip(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 	 * readout, |0xb20| sign-flipped.  The lift kept the line count in a `uint32_t *` (`s2 - 1` stepped 4)
 	 * and took |x| with a logical shift (abs of a negative value was wrong).
 	 */
-	uint8_t *ctx = *(uint8_t **)((char *)arg1 + 4);
+	struct t20_fw_outer *ctx = ((struct t20_isp_ctx *)arg1)->fw;
 	uint32_t a2 = (uint8_t)arg3, n, mode;
 	int32_t step;
 
@@ -31004,13 +31013,13 @@ int32_t orientation_vflip(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 	if (a2 != 0) {
 		if (a2 != 1)
 			return 1;
-		*arg4 = ctx[0x14] ? 0xc : 0xd;
+		*arg4 = ctx->vflip ? 0xc : 0xd;
 		return 0;
 	}
 	if (arg2 == 0xc) {
-		ctx[0x14] = 1;
+		ctx->vflip = 1;
 	} else if (arg2 == 0xd) {
-		ctx[0x14] = 0;
+		ctx->vflip = 0;
 	} else {
 		*arg4 = 1;
 		return 5;
@@ -31019,7 +31028,7 @@ int32_t orientation_vflip(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 	mode = APICAL_READ_32(0xb1c) & 7;
 	step = (int32_t)APICAL_READ_32(0xb20);
 	step = (step ^ (step >> 31)) - (step >> 31);
-	if (ctx[0x14]) {
+	if (ctx->vflip) {
 		if (mode != 0) {
 			if (mode != 1) {
 				if (mode != 2) {
@@ -31203,7 +31212,8 @@ int32_t buffer_data_type(int32_t unused_ctx, int32_t value, char direction, uint
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024ed0 origin=fragment_seed original=apical_api_calibration */
-int32_t apical_api_calibration(uint32_t a0, uint32_t a1, uintptr_t a2, uint32_t a3, uintptr_t arg4)
+int32_t apical_api_calibration(uint32_t api_id, uint32_t direction, uintptr_t data,
+			       uint32_t length, uintptr_t status_addr)
 {
 	/*
 	 * Rewritten from the OEM disassembly (vendor tx-isp-t30.ko 0x245f0): the lift had
@@ -31211,26 +31221,31 @@ int32_t apical_api_calibration(uint32_t a0, uint32_t a1, uintptr_t a2, uint32_t 
 	 * global instead of *status and always called iridix_initialize, so a SET of a
 	 * calibration table (gamma, CCM, iridix, defect pixels) never reached the hardware.
 	 *
-	 * a0 = API table id, a1 = 0 set / 1 get, a2 = buffer, a3 = length, arg4 = status.
+	 * api_id = API table id, direction = 0 set / 1 get, data = buffer,
+	 * length = buffer length, status_addr = status word.
 	 * After a SET the OEM re-applies what the table feeds, by firmware table index:
 	 *   1-4, 6-9, 11-14, 17-19, 22-24, 26-29, 31-34  apical_switch_wdr_mode (reloads gamma etc.)
 	 *   207  iridix_initialize;  213, 219, 220, 237, 242  color_matrix_change_CCMs
 	 *   268  defect_pixel_table_write;  any other index: nothing to apply.
 	 */
-	uint32_t id = a0 & 0xff, dir = a1 & 0xff, *status = (uint32_t *)arg4;
-	uint8_t *ctx, *set;
+	uint32_t id = api_id & 0xff;
+	uint32_t dir = direction & 0xff;
+	uint32_t *status = (uint32_t *)status_addr;
+	struct tx_isp_t30_core_tuning_view *core = ispcore;
+	uint8_t *ctx;
+	struct t20_isp_ctx *owner;
 	int32_t ret;
-	int16_t lut;
+	int16_t table_idx;
 
 	/*
 	 * Before the first sensor is initialised the firmware instance and its
-	 * calibration tables do not exist (core + 0x19c is set by the core init
+	 * calibration tables do not exist (core->param is set by the core init
 	 * event together with apical_init).  Tuning controls that reach this
 	 * function then followed null table pointers (QEMU, no sensor: oops in
 	 * the t30-tune smoke test); report "not available" like the other
 	 * invalid-argument exits.
 	 */
-	if (!ispcore || !*(void **)((char *)ispcore + 0x19c))
+	if (!core || !core->param)
 		return 5;
 	*status = 0;
 	if (dir >= 2) {
@@ -31239,36 +31254,44 @@ int32_t apical_api_calibration(uint32_t a0, uint32_t a1, uintptr_t a2, uint32_t 
 	}
 	if (id >= 140)
 		return 5;
-	lut = ((int16_t *)(uintptr_t)GET_API2FRM_IDX())[id];
-	if (lut == -1)
+	table_idx = ((int16_t *)(uintptr_t)GET_API2FRM_IDX())[id];
+	if (table_idx == -1)
 		return 5;
-	ret = apical_sensor_calibration_update(lut, (char)dir, (void *)a2, (int32_t)a3, (int32_t *)status);
+	ret = apical_sensor_calibration_update(table_idx, (char)dir, (void *)data,
+					       (int32_t)length, (int32_t *)status);
 	if (dir != 0)
 		return ret;
 
 	ctx = (uint8_t *)(uintptr_t)apical_get_fw();
-	ctx += *(uint32_t *)ctx * 12216 + 24;
-	if ((lut >= 1 && lut <= 4) || (lut >= 6 && lut <= 9) || (lut >= 11 && lut <= 14) ||
-	    (lut >= 17 && lut <= 19) || (lut >= 22 && lut <= 24) || (lut >= 26 && lut <= 29) ||
-	    (lut >= 31 && lut <= 34)) {
-		set = *(uint8_t **)(ctx + 5352);
+	ctx += *(uint32_t *)ctx * sizeof(struct t20_isp_ctx) +
+	       __builtin_offsetof(struct t20_fw_outer, isp);
+	if ((table_idx >= 1 && table_idx <= 4) || (table_idx >= 6 && table_idx <= 9) ||
+	    (table_idx >= 11 && table_idx <= 14) || (table_idx >= 17 && table_idx <= 19) ||
+	    (table_idx >= 22 && table_idx <= 24) || (table_idx >= 26 && table_idx <= 29) ||
+	    (table_idx >= 31 && table_idx <= 34)) {
+		owner = *(struct t20_isp_ctx **)(ctx +
+				__builtin_offsetof(struct t20_isp_ctx, general.hdr.isp));
 		/* the per-set table is not populated before the first sensor mode (QEMU, stale
-		 * sensor: the byte read oopsed at 0x1526); report "not available" */
-		if ((uintptr_t)set < PAGE_SIZE)
+		 * sensor: the WDR-mode byte read oopsed); report "not available" */
+		if ((uintptr_t)owner < PAGE_SIZE)
 			return 5;
-		apical_switch_wdr_mode(set[5412]);
+		apical_switch_wdr_mode(owner->general.wdr_mode);
 		return ret;
 	}
-	if (lut == 207) {
-		iridix_initialize((int32_t *)(ctx + 4052));
+	if (table_idx == 207) {
+		iridix_initialize((int32_t *)(ctx +
+				  __builtin_offsetof(struct t20_isp_ctx, iridix)));
 		return ret;
 	}
-	if (lut == 213 || lut == 219 || lut == 220 || lut == 237 || lut == 242) {
-		color_matrix_change_CCMs((int32_t *)(ctx + 3816));
+	if (table_idx == 213 || table_idx == 219 || table_idx == 220 ||
+	    table_idx == 237 || table_idx == 242) {
+		color_matrix_change_CCMs((int32_t *)(ctx +
+					 __builtin_offsetof(struct t20_isp_ctx, color_matrix)));
 		return ret;
 	}
-	if (lut == 268)
-		return defect_pixel_table_write((void *)a2, (void *)(uintptr_t)_GET_LEN(268)) ? 5 : 0;
+	if (table_idx == 268)
+		return defect_pixel_table_write((void *)data,
+						(void *)(uintptr_t)_GET_LEN(268)) ? 5 : 0;
 	return 0;
 }
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000025110 origin=model_output original=cmos_store_frame_exposure_set */
@@ -32780,18 +32803,19 @@ static void tx_isp_t30_color_write_mesh_blend(u8 blend)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002789c origin=model_output original=color_matrix_update */
-int32_t color_matrix_update(int32_t *arg1)
+int32_t color_matrix_update(int32_t *fsm_words)
 {
-	struct tx_isp_t30_color_matrix_fsm *fsm = (void *)arg1;
-	u8 *isp = (u8 *)(uintptr_t)fsm->owner;
+	struct tx_isp_t30_color_matrix_fsm *fsm = (void *)fsm_words;
+	struct tx_isp_t30_awb_owner_view *owner =
+		(void *)(uintptr_t)fsm->owner;
 	const s16 *from;
 	const s16 *to;
-	s32 cur;
+	s32 color_temp;
 	s32 lo;
 	s32 hi;
 	int i;
 
-	if (!isp)
+	if (!owner)
 		return -EINVAL;
 	if (fsm->transition_remaining) {
 		from = tx_isp_t30_color_ccm(fsm, fsm->previous_ccm_mode);
@@ -32809,40 +32833,40 @@ int32_t color_matrix_update(int32_t *arg1)
 		}
 	}
 
-	cur = *(s32 *)(isp + 0xec0);
-	if (cur < fsm->color_temperature_threshold[0]) {
+	color_temp = owner->color_temperature;
+	if (color_temp < fsm->color_temperature_threshold[0]) {
 		tx_isp_t30_color_select_mesh_page(0);
 		fsm->mesh_blend = 0;
 		fsm->mesh_source = 1;
-	} else if (cur > fsm->color_temperature_threshold[1] &&
-		   cur < fsm->color_temperature_threshold[2]) {
+	} else if (color_temp > fsm->color_temperature_threshold[1] &&
+		   color_temp < fsm->color_temperature_threshold[2]) {
 		tx_isp_t30_color_select_mesh_page(1);
 		fsm->mesh_page = 1;
 		fsm->mesh_blend = 0;
 		fsm->mesh_source = 2;
-	} else if (fsm->color_temperature_threshold[3] < cur) {
+	} else if (fsm->color_temperature_threshold[3] < color_temp) {
 		tx_isp_t30_color_select_mesh_page(2);
 		fsm->mesh_page = 0;
 		fsm->mesh_blend = 0;
 		fsm->mesh_source = 3;
-	} else if (fsm->color_temperature_threshold[4] < cur &&
-		   cur < fsm->color_temperature_threshold[5]) {
+	} else if (fsm->color_temperature_threshold[4] < color_temp &&
+		   color_temp < fsm->color_temperature_threshold[5]) {
 		tx_isp_t30_color_select_mesh_page(0);
 		lo = fsm->color_temperature_threshold[4];
 		hi = fsm->color_temperature_threshold[5];
-		fsm->mesh_blend = (u16)(((cur - lo) * 0xff) / (hi - lo));
-	} else if (fsm->color_temperature_threshold[6] < cur &&
-		   cur < fsm->color_temperature_threshold[7]) {
+		fsm->mesh_blend = (u16)(((color_temp - lo) * 0xff) / (hi - lo));
+	} else if (fsm->color_temperature_threshold[6] < color_temp &&
+		   color_temp < fsm->color_temperature_threshold[7]) {
 		tx_isp_t30_color_select_mesh_page(1);
 		lo = fsm->color_temperature_threshold[6];
 		hi = fsm->color_temperature_threshold[7];
-		fsm->mesh_blend = (u16)(((cur - lo) * 0xff) / (hi - lo));
+		fsm->mesh_blend = (u16)(((color_temp - lo) * 0xff) / (hi - lo));
 	}
 
 	tx_isp_t30_color_write_mesh_blend((u8)fsm->mesh_blend);
-	color_matrix_recalculate(arg1);
-	color_matrix_write(arg1);
-	mesh_shading_modulate_strength(arg1);
+	color_matrix_recalculate(fsm_words);
+	color_matrix_write(fsm_words);
+	mesh_shading_modulate_strength(fsm_words);
 
 	if (fsm->transition_remaining)
 		fsm->transition_remaining--;
@@ -32906,7 +32930,8 @@ int32_t color_matrix_initialize(int32_t *arg1)
 		0x0bb7, 0x0f3b, 0x1003, 0x1323,
 	};
 	struct tx_isp_t30_color_matrix_fsm *fsm = (void *)arg1;
-	u8 *isp = (u8 *)(uintptr_t)fsm->owner;
+	struct t20_isp_ctx *isp = (void *)(uintptr_t)fsm->owner;
+	struct t20_isp_ctx *owner;
 	unsigned int i;
 
 	BUILD_BUG_ON(sizeof(*fsm) != 0xec);
@@ -32924,12 +32949,13 @@ int32_t color_matrix_initialize(int32_t *arg1)
 		return -EINVAL;
 
 	color_matrix_change_CCMs(arg1);
-	fsm->field_12 = 0x80;
+	fsm->saturation = 0x80;
 	fsm->field_11 = 0;
-	stab[51] = 0x80;
+	((struct stab_t *)stab)->global_saturation_target = 0x80;
 	/* OEM 0x276cc..0x276d8: the WDR mode byte through the general FSM's
-	 * owner word (isp + 0x14e8), not isp + 0x1524 directly (#478) */
-	shading_mesh_load((*(u8 **)(isp + 0x14e8))[0x1524]);
+	 * owner word, not through this context's own wdr_mode field (#478) */
+	owner = isp->general.hdr.isp;
+	shading_mesh_load(owner->general.wdr_mode);
 	fsm->mesh_page = 2;
 	fsm->mesh_blend = 0;
 	fsm->mesh_source = 3;
@@ -32949,7 +32975,7 @@ int32_t color_matrix_initialize(int32_t *arg1)
 	color_matrix_write(arg1);
 	mesh_shading_modulate_strength(arg1);
 	pr_info("tx-isp-t30: tuning CCM mode=%u ct=%d d50=%04x/%04x/%04x %04x/%04x/%04x %04x/%04x/%04x\n",
-		fsm->active_ccm_mode, *(s32 *)(isp + 0xec0),
+		fsm->active_ccm_mode, isp->awb.color_temp,
 		(u16)fsm->ccm_d50[0], (u16)fsm->ccm_d50[1],
 		(u16)fsm->ccm_d50[2], (u16)fsm->ccm_d50[3],
 		(u16)fsm->ccm_d50[4], (u16)fsm->ccm_d50[5],
@@ -33680,14 +33706,15 @@ int32_t crop_resolution_changed(int32_t *crop)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029780 origin=model_output original=crop_initialize */
+T20_NO_STORE_MERGE
 int32_t crop_initialize(int32_t *arg1)
 {
-	uint8_t *fsm = (uint8_t *)arg1;
-	uint8_t *isp = (uint8_t *)(uintptr_t)arg1[0];
+	struct t20_fsm_crop *fsm = (struct t20_fsm_crop *)arg1;
+	struct t20_isp_ctx *isp = fsm->hdr.isp;
 	uint32_t i;
 	uint16_t height;
 
-	arg1[3] = 0x20;
+	fsm->irq_mask = 0x20;
 
 	APICAL_WRITE_32(0x40, APICAL_READ_32(0x40) & 0xfdffffff);
 	APICAL_WRITE_32(0x668, APICAL_READ_32(0x668) | 1);
@@ -33724,28 +33751,28 @@ int32_t crop_initialize(int32_t *arg1)
 	APICAL_WRITE_32(0x768, APICAL_READ_32(0x768) | 1);
 	APICAL_WRITE_32(0x768, APICAL_READ_32(0x768) & 0xfffffffe);
 
-	*(uint16_t *)(fsm + 0x12) = 0xffff;
-	*(uint16_t *)(fsm + 0x14) = 0xffff;
-	*(uint16_t *)(fsm + 0x20) = 0xffff;
-	*(uint16_t *)(fsm + 0x22) = 0xffff;
-	fsm[0x10] = 0;
-	fsm[0x1e] = 0;
+	fsm->fr.crop.width = 0xffff;
+	fsm->fr.crop.height = 0xffff;
+	fsm->ds1.crop.width = 0xffff;
+	fsm->ds1.crop.height = 0xffff;
+	fsm->fr.crop_enable = 0;
+	fsm->ds1.crop_enable = 0;
 
 	/* vendor 29194..291b8: lhu 242 (sensor+0xe6, now really set by sensor_fsm_clear, #463); both arms
 	 * of the == 1080 test store 1920 x 1080 */
-	*(uint16_t *)(fsm + 0x2a) = 0x780;
-	*(uint16_t *)(fsm + 0x2c) = 0x438;
+	fsm->ds1.scaled_width = 0x780;
+	fsm->ds1.scaled_height = 0x438;
 
-	height = *(uint16_t *)(isp + 0x54);
-	fsm[0x28] = height >= 0x439;
-	fsm[0x32] = 0;
-	*(uint16_t *)(fsm + 0x34) = 0xffff;
-	*(uint16_t *)(fsm + 0x36) = 0xffff;
-	*(uint16_t *)(fsm + 0x3e) = 0x500;
-	*(uint16_t *)(fsm + 0x40) = 0x2d0;
-	fsm[0x3c] = height >= 0x2d1;
+	height = isp->sensor.ctrl.param.active.height;
+	fsm->ds1.scaler_enable = height >= 0x439;
+	fsm->ds2.crop_enable = 0;
+	fsm->ds2.crop.width = 0xffff;
+	fsm->ds2.crop.height = 0xffff;
+	fsm->ds2.scaled_width = 0x500;
+	fsm->ds2.scaled_height = 0x2d0;
+	fsm->ds2.scaler_enable = height >= 0x2d1;
 
-	return crop_request_interrupt(arg1, arg1[3]);
+	return crop_request_interrupt(arg1, fsm->irq_mask);
 }
 
 /*
@@ -34148,34 +34175,60 @@ uint32_t calc_fe_lut_output(int32_t *fsm, int16_t value)
 	return calc_equidistant_modulation_u16((uint16_t)mid, table2, (uint16_t)len2);
 }
 
+/*
+ * The hue/saturation matrix uses a 91-entry Q15 sine LUT (0..90 degrees)
+ * and 9 rows of three Q15 coefficients, both embedded in v_filter.  The
+ * 16-bit hue is folded into that quarter table with an int8_t truncation;
+ * 76 is the int8 bias for 180 degrees (180 - 256).
+ */
+enum t30_hue_matrix {
+	T30_HUE_ORIGIN = 0xb4,			/* 180 degrees */
+	T30_HUE_WRAP_MASK = 0xffff,		/* keep the folded angle in 16 bits */
+	T30_HUE_LUT_SIZE = 0x5b,		/* 91 entries, 0..90 degrees */
+	T30_HUE_MAX_INDEX = 0x5a,		/* 90 degrees / last LUT index */
+	T30_HUE_SECOND_START = T30_HUE_ORIGIN + T30_HUE_LUT_SIZE, /* 271 */
+	T30_HUE_INDEX_BIAS = 76,		/* 180 - 256, for int8 folding */
+	T30_HUE_MATRIX_ROWS = 3,
+	T30_HUE_MATRIX_COLS = 3,
+	T30_HUE_MATRIX_ENTRIES = T30_HUE_MATRIX_ROWS * T30_HUE_MATRIX_COLS,
+	T30_HUE_COEFF_COUNT = T30_HUE_MATRIX_ENTRIES * T30_HUE_MATRIX_COLS,
+	T30_HUE_Q15_SHIFT = 15,
+	T30_HUE_CENTER_SHIFT = 1,
+	T30_HUE_OUTPUT_SHIFT = 5,
+	T30_MATRIX_SIN_LUT_OFFSET = 0x400,
+	T30_MATRIX_HUE_COEFF_OFFSET = 0x4b8,
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a830 origin=model_output original=matrix_compute_hue_saturation */
-int16_t *matrix_compute_hue_saturation(int32_t arg1, int16_t *arg2)
+int16_t *matrix_compute_hue_saturation(int32_t angle, int16_t *out)
 {
-	int16_t sin_lut[91];
-	int16_t coefficients[27];
-	uint32_t hue = ((uint32_t)arg1 - 0xb4) & 0xffff;
+	int16_t sin_lut[T30_HUE_LUT_SIZE];
+	int16_t coefficients[T30_HUE_COEFF_COUNT];
+	uint32_t hue = ((uint32_t)angle - T30_HUE_ORIGIN) & T30_HUE_WRAP_MASK;
 	int32_t idx1, idx2;
 	int32_t sign1, sign2;
 	int32_t coeff1, coeff2;
 	unsigned int i;
 
-	/* OEM .rodata offsets 0x17a0 and 0x1858. */
-	memcpy(sin_lut, v_filter + 0x400, sizeof(sin_lut));
-	memcpy(coefficients, v_filter + 0x4b8, sizeof(coefficients));
-	memcpy(arg2, matrix_yuv_src, sizeof(matrix_yuv_src));
+	/* T30 sine and coefficient tables embedded in v_filter.  The same
+	 * byte-indexed implementation is used by the T20/T21 path. */
+	memcpy(sin_lut, v_filter + T30_MATRIX_SIN_LUT_OFFSET, sizeof(sin_lut));
+	memcpy(coefficients, v_filter + T30_MATRIX_HUE_COEFF_OFFSET,
+	       sizeof(coefficients));
+	memcpy(out, matrix_yuv_src, sizeof(matrix_yuv_src));
 
-	if (hue < 0x5b) {
+	if (hue < T30_HUE_LUT_SIZE) {
 		idx1 = (int8_t)hue;
 		sign1 = 1;
-	} else if ((uint32_t)arg1 - 0x10f < 0x5a) {
-		idx1 = (int8_t)(-76 - hue);
+	} else if ((uint32_t)angle - T30_HUE_SECOND_START < T30_HUE_MAX_INDEX) {
+		idx1 = (int8_t)(-T30_HUE_INDEX_BIAS - hue);
 		sign1 = -1;
-	} else if ((uint32_t)arg1 - 0x5a >= 0x5a) {
-		if ((uint32_t)arg1 >= 0x5a) {
+	} else if ((uint32_t)angle - T30_HUE_MAX_INDEX >= T30_HUE_MAX_INDEX) {
+		if ((uint32_t)angle >= T30_HUE_MAX_INDEX) {
 			idx1 = 0;
 			sign1 = 0;
 		} else {
-			idx1 = (int8_t)(hue - 76);
+			idx1 = (int8_t)(hue - T30_HUE_INDEX_BIAS);
 			sign1 = -1;
 		}
 	} else {
@@ -34183,40 +34236,42 @@ int16_t *matrix_compute_hue_saturation(int32_t arg1, int16_t *arg2)
 		sign1 = 1;
 	}
 
-	if (hue < 0x5b) {
-		idx2 = (int8_t)(0x5a - hue);
+	if (hue < T30_HUE_LUT_SIZE) {
+		idx2 = (int8_t)(T30_HUE_MAX_INDEX - hue);
 		sign2 = 1;
-	} else if ((uint32_t)arg1 - 0x10f < 0x5a) {
-		idx2 = (int8_t)(hue - 0x5a);
+	} else if ((uint32_t)angle - T30_HUE_SECOND_START < T30_HUE_MAX_INDEX) {
+		idx2 = (int8_t)(hue - T30_HUE_MAX_INDEX);
 		sign2 = 1;
-	} else if ((uint32_t)arg1 >= 0x5a) {
-		if ((uint32_t)arg1 - 0x5a >= 0x5a) {
+	} else if ((uint32_t)angle >= T30_HUE_MAX_INDEX) {
+		if ((uint32_t)angle - T30_HUE_MAX_INDEX >= T30_HUE_MAX_INDEX) {
 			idx2 = 0;
 			sign2 = 0;
 		} else {
-			idx2 = (int8_t)(hue + 0x5a);
+			idx2 = (int8_t)(hue + T30_HUE_MAX_INDEX);
 			sign2 = -1;
 		}
 	} else {
-		idx2 = (int8_t)(-90 - hue);
+		idx2 = (int8_t)(-T30_HUE_MAX_INDEX - hue);
 		sign2 = -1;
 	}
 
-	/* The OEM indexes the 91-entry stack LUT directly. */
-	idx1 = clamp(idx1, 0, 90);
-	idx2 = clamp(idx2, 0, 90);
+	idx1 = clamp(idx1, 0, T30_HUE_MAX_INDEX);
+	idx2 = clamp(idx2, 0, T30_HUE_MAX_INDEX);
 	coeff1 = (int16_t)((uint16_t)sin_lut[idx1] * sign1);
 	coeff2 = (int16_t)((uint16_t)sin_lut[idx2] * sign2);
 
-	for (i = 0; i < 9; i++) {
-		int32_t value = (int32_t)coefficients[i * 3] >> 1;
+	for (i = 0; i < T30_HUE_MATRIX_ENTRIES; i++) {
+		int32_t value = (int32_t)coefficients[i * T30_HUE_MATRIX_COLS] >>
+				T30_HUE_CENTER_SHIFT;
 
-		value += ((int32_t)coefficients[i * 3 + 1] * coeff1) >> 15;
-		value += ((int32_t)coefficients[i * 3 + 2] * coeff2) >> 15;
-		arg2[i] = (int16_t)value >> 5;
+		value += ((int32_t)coefficients[i * T30_HUE_MATRIX_COLS + 1] *
+			  coeff1) >> T30_HUE_Q15_SHIFT;
+		value += ((int32_t)coefficients[i * T30_HUE_MATRIX_COLS + 2] *
+			  coeff2) >> T30_HUE_Q15_SHIFT;
+		out[i] = (int16_t)value >> T30_HUE_OUTPUT_SHIFT;
 	}
 
-	return arg2 + 9;
+	return out + T30_HUE_MATRIX_ENTRIES;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002aa30 origin=model_output original=update_composite_matrix */
@@ -35544,23 +35599,22 @@ int32_t cmos_fsm_process_state(int32_t *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e450 origin=model_output original=cmos_fsm_process_event */
-int32_t cmos_fsm_process_event(int32_t *arg1, int32_t arg2)
+int32_t cmos_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 {
-	int32_t *ptr;
-	int32_t state;
-	int32_t do_switch;
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+	int32_t new_state;
+	int32_t switch_state;
 
-	if ((uint32_t)(arg2 - 2) >= 15)
+	if ((uint32_t)(event - 2) >= 15)
 		return 0;
 
-	do_switch = 0;
-	switch (arg2) {
+	switch_state = 0;
+	switch (event) {
 	case 2:
-		if (arg1[1] != 1)
+		if (fsm->state != 1)
 			return 0;
-		ptr = arg1;
-		state = 8;
-		do_switch = 1;
+		new_state = 8;
+		switch_state = 1;
 		break;
 	case 3:
 	case 4:
@@ -35574,42 +35628,36 @@ int32_t cmos_fsm_process_event(int32_t *arg1, int32_t arg2)
 	case 14:
 		return 0;
 	case 5:
-		if (arg1[1] != 1)
+		if (fsm->state != 1)
 			return 0;
-		cmos_request_interrupt(arg1, 128);
-		{
-			uint8_t *p = (uint8_t *)(*(int32_t *)arg1);
-			p[0xea] += 1;
-		}
+		cmos_request_interrupt(fsm_ptr, 0x80);
+		((struct t20_isp_ctx *)fsm->isp)->sensor.calibrate_count_de += 1;
 		break;
 	case 8:
-		if (arg1[1] != 1)
+		if (fsm->state != 1)
 			return 0;
-		ptr = arg1;
-		state = 7;
-		do_switch = 1;
+		new_state = 7;
+		switch_state = 1;
 		break;
 	case 15:
-		if (arg1[1] != 1)
+		if (fsm->state != 1)
 			return 0;
-		ptr = arg1;
-		state = 0;
-		do_switch = 1;
+		new_state = 0;
+		switch_state = 1;
 		break;
 	case 16:
-		if (arg1[1] != 0)
+		if (fsm->state != 0)
 			return 0;
-		ptr = arg1;
-		state = 7;
-		do_switch = 1;
+		new_state = 7;
+		switch_state = 1;
 		break;
 	default:
 		return 0;
 	}
 
-	if (do_switch)
-		cmos_fsm_switch_state(ptr, state);
-	cmos_fsm_process_state(arg1);
+	if (switch_state)
+		cmos_fsm_switch_state(fsm_ptr, new_state);
+	cmos_fsm_process_state(fsm_ptr);
 	return 1;
 }
 
