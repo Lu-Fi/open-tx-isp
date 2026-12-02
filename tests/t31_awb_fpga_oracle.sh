@@ -35,10 +35,11 @@ build "$ROOT" "$W/ok.o" || { tail -5 "$W/ok.o.log"; echo "t31_awb_fpga_oracle: F
 python3 "$ROOT/tools/ko_emu/diff_t31_awb_fpga.py" "$KO" "$W/ok.o" "$BD"/*.bin --n ${N:-24} --frames 16 > "$W/o.txt" \
 	|| { head -12 "$W/o.txt"; tail -2 "$W/o.txt"; echo "t31_awb_fpga_oracle: FAIL"; exit 1; }
 tail -1 "$W/o.txt"
-# mutation: the old ramp (step from the applied gain instead of the old target) must be caught by the oracle
+# mutation: a ramp step over the full length instead of the remaining steps must be caught by the oracle
 mkdir -p "$W/m/driver/t31"; cp -a "$ROOT/driver/t31/." "$W/m/driver/t31/"; ln -s "$ROOT/driver/include" "$W/m/driver/include"
 [ -d "$ROOT/driver/common" ] && ln -s "$ROOT/driver/common" "$W/m/driver/common"
-sed -i 's/(s32)(live_gr - old_tr) \/ (s32)len + (s32)old_ar)/(s32)(live_gr - old_ar) \/ (s32)len + (s32)old_ar)/' "$W/m/driver/t31/tx_isp_tuning.c"
+sed -i 's/(s32)(len - old_step) + (s32)old_ar);/(s32)len + (s32)old_ar);/' "$W/m/driver/t31/tx_isp_tuning.c"
+grep -q '(s32)(len - old_step) + (s32)old_ar);' "$W/m/driver/t31/tx_isp_tuning.c" && { echo "t31_awb_fpga_oracle: FAIL (mutation did not apply)"; exit 1; }
 build "$W/m" "$W/m.o" || { echo "t31_awb_fpga_oracle: FAIL mutation build"; exit 1; }
 python3 "$ROOT/tools/ko_emu/diff_t31_awb_fpga.py" "$KO" "$W/m.o" "$(ls "$BD"/*.bin | head -1)" --n 12 --frames 16 > /dev/null \
 	&& { echo "t31_awb_fpga_oracle: FAIL (ramp mutation not detected)"; exit 1; }
