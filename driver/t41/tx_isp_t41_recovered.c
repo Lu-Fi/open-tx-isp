@@ -79658,29 +79658,19 @@ tisp_wdr_get_data0x5a4:
     goto tisp_wdr_get_data0x1f0;
 
 tisp_wdr_get_data0x5bc:
-    a0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = a0 & (uintptr_t)t1;
-    *(uint32_t *)((char *)a1 + 0) = v1;
-    a0 = a0 >> 24;
+    /* #1132: stock 0x3c4bc..0x3c4f8 unpacks four 24-bit sums from 12 packed bytes with lw / lwl 6 / lhu + lwl 9 /
+     * lwr 9 (each & 0xffffff in t1); the lift had dropped the unaligned loads.  Byte loads give the same values. */
+    {
+        const uint8_t *pk = (const uint8_t *)v0;
 
-    /* asm: 3c48c:	88440006 	lwl	a0,6(v0) */
-
-    v1 = a0 & (uintptr_t)t1;
-
-    *(uint32_t *)((char *)a1 + 4) = v1;
-    a0 = *(uint16_t *)((char *)v0 + 6);
-
-    /* asm: 3c49c:	88440009 	lwl	a0,9(v0) */
-
-    a0 = a0 & (uintptr_t)t1;
-
-    *(uint32_t *)((char *)a1 + 8) = a0;
-
-    /* asm: 3c4a8:	98440009 	lwr	a0,9(v0) */
-
-    *(uint32_t *)((char *)a1 + 12) = a0;
+        *(uint32_t *)((char *)a1 + 0) = (uint32_t)pk[0] | (uint32_t)pk[1] << 8 | (uint32_t)pk[2] << 16;
+        v1 = (uint32_t)pk[3] | (uint32_t)pk[4] << 8 | (uint32_t)pk[5] << 16;
+        *(uint32_t *)((char *)a1 + 4) = v1;
+        *(uint32_t *)((char *)a1 + 8) = (uint32_t)pk[6] | (uint32_t)pk[7] << 8 | (uint32_t)pk[8] << 16;
+        a0 = (uint32_t)pk[9] | (uint32_t)pk[10] << 8 | (uint32_t)pk[11] << 16;
+        *(uint32_t *)((char *)a1 + 12) = a0;
+    }
     a1 = a1 + 16;
-
     v0 = (uintptr_t)v0 + 12;
     goto tisp_wdr_get_data0x260;
 
