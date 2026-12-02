@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-02: T41 probe error prints with the stock arguments, #1129 guard reads the cast call form (openimp #1129)
+
+- `tx_isp_csi_probe`, `tx_isp_ivdc_probe`, `tx_isp_probe` (2 sites): the lifted cast form
+  `((uintptr_t (*)(...))isp_printf)((uintptr_t)(2), (uintptr_t)("fmt"), ...)` passed __func__ but no line, so the
+  module id bytes landed in `%d` of the line; now func, stock line (668 / 1150 / 2462 / 2911), func, line and the
+  module id byte 2 . byte 3 (stock order). Strings in `.rodata.t41_pf2` (check-soc: only these 3 functions differ).
+- `tests/check_printf_args_1129.sh` unwraps `(uintptr_t)(...)` format arguments (the cast form was not scanned).
+
 ## 2026-12-02: T41 WDR statistics unpack like the stock driver (openimp #1132; host + check-soc only)
 
 - `tisp_wdr_get_data` block 0x5bc unpacks the four 24-bit sums of each 12-byte packed group (stock 0x3c4bc..0x3c4f8:

@@ -56,7 +56,7 @@ for m in re.finditer(r'\bisp_printf\)?\s*\(',src):
         k+=1
     parts.append(cur.strip())
     if len(parts)<2: continue
-    fm=parts[1]; mm=re.search(r'\b(LC\d+|t4[01]_pf_\w+|t30_pf_\w+)\b',fm)
+    fm=re.sub(r'^\(uintptr_t\)\s*\((.*)\)$', r'\1', parts[1]).strip(); mm=re.search(r'\b(LC\d+|t4[01]_pf_\w+|t30_pf_\w+)\b',fm)
     if mm and mm.group(1) in lc: f=lc[mm.group(1)]
     elif fm.startswith('"'): f=''.join(re.findall(r'"((?:[^"\\]|\\.)*)"',fm))
     else: continue

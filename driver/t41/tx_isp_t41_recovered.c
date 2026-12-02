@@ -4137,6 +4137,13 @@ static const char *t41_g_ctrl_fail_fn(uint32_t line)
 			return t41_g_ctrl_fail_tab[i].fn;
 	return t41_pf_gc8;
 }
+static const char t41_pf_cp[] __attribute__((section(".rodata.t41_pf2"))) = "[%s %d] Failed to init isp module(%d.%d)\n";
+static const char t41_pf_rd[] __attribute__((section(".rodata.t41_pf2"))) = "[%s %d] [ %s:%d ] Failed to register isp device(%d)\n";
+static const char t41_pf_ip[] __attribute__((section(".rodata.t41_pf2"))) = "[%s %d] [ %s:%d ] Failed to init isp module(%d.%d)\n";
+static const char t41_pf_fn_csi[] __attribute__((section(".rodata.t41_pf2"))) = "tx_isp_csi_probe";
+static const char t41_pf_fn_ivdc[] __attribute__((section(".rodata.t41_pf2"))) = "tx_isp_ivdc_probe";
+static const char t41_pf_fn_match[] __attribute__((section(".rodata.t41_pf2"))) = "tx_isp_match_and_register_platforms";
+static const char t41_pf_fn_probe[] __attribute__((section(".rodata.t41_pf2"))) = "tx_isp_probe";
 static void ispcore_irq_main_fd_work(struct work_struct *work);
 static void t41_main_fd_work_timed(struct work_struct *work);
 static DECLARE_WORK(main_fd_work, t41_main_fd_work_timed);
@@ -14167,7 +14174,7 @@ int tx_isp_csi_probe(struct platform_device *pdev)
     } else {
         uint8_t b3 = *(uint8_t *)((char *)s2 + 3);
         uint8_t b2 = *(uint8_t *)((char *)s2 + 2);
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("[%s %d] Failed to init isp module(%d.%d)\n"), (uintptr_t)("tx_isp_csi_probe"), (uintptr_t)(b3), (uintptr_t)(b2));
+        ({ __asm__ volatile("" : : "r"("[%s %d] Failed to init isp module(%d.%d)\n"), "r"("tx_isp_csi_probe")); isp_printf(2, t41_pf_cp, t41_pf_fn_csi, 668, b2, b3); });	/* #1129: stock args (func, line, ...; module id byte 2 . byte 3) */
         s1 = -12;
         private_kfree(v0);
     }
@@ -22968,7 +22975,7 @@ int tx_isp_ivdc_probe(struct platform_device *pdev)
     } else {
         uint32_t var_1c = *(uint8_t *)((char *)s4 + 3);
         uint32_t var_20 = *(uint8_t *)((char *)s4 + 2);
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("[%s %d] Failed to init isp module(%d.%d)\n"), (uintptr_t)("tx_isp_ivdc_probe"), (uintptr_t)(var_1c), (uintptr_t)(var_20));
+        ({ __asm__ volatile("" : : "r"("[%s %d] Failed to init isp module(%d.%d)\n"), "r"("tx_isp_ivdc_probe")); isp_printf(2, t41_pf_cp, t41_pf_fn_ivdc, 1150, var_20, var_1c); });	/* #1129: stock args (func, line, ...; module id byte 2 . byte 3) */
         result = -12;
         private_kfree(s0);
     }
@@ -35523,7 +35530,7 @@ int tx_isp_probe(struct platform_device *pdev)
                 result = reg_result;
 
                 if (reg_result != 0) {
-                    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("[%s %d] [ %s:%d ] Failed to register isp device(%d)\n"), (uintptr_t)("tx_isp_match_and_register_platforms"), (uintptr_t)(fp));
+                    ({ __asm__ volatile("" : : "r"("[%s %d] [ %s:%d ] Failed to register isp device(%d)\n"), "r"("tx_isp_match_and_register_platforms")); isp_printf(2, t41_pf_rd, t41_pf_fn_match, 2462, t41_pf_fn_match, 2462, fp); });	/* #1129: stock args (func, line, ...; module id byte 2 . byte 3) */
                     *(struct platform_device **)s3 = 0;
                     goto cleanup_platforms;
                 }
@@ -35555,7 +35562,7 @@ int tx_isp_probe(struct platform_device *pdev)
     if (tx_isp_module_init(arg1, v0) != 0) {
         uint32_t var34 = *(uint8_t *)((char *)s2 + 3);
         uint32_t var38 = *(uint8_t *)((char *)s2 + 2);
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("[%s %d] [ %s:%d ] Failed to init isp module(%d.%d)\n"), (uintptr_t)("tx_isp_probe"), (uintptr_t)(var34), (uintptr_t)(var38));
+        ({ __asm__ volatile("" : : "r"("[%s %d] [ %s:%d ] Failed to init isp module(%d.%d)\n"), "r"("tx_isp_probe")); isp_printf(2, t41_pf_ip, t41_pf_fn_probe, 2911, t41_pf_fn_probe, 2911, var38, var34); });	/* #1129: stock args (func, line, ...; module id byte 2 . byte 3) */
         result = -12;
         goto cleanup_platforms;
     }
