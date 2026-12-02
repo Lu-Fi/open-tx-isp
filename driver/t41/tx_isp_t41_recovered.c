@@ -4962,7 +4962,7 @@ int32_t vic_sensor_ops_sync_sensor_attr_part_4(void) __asm__("vic_sensor_ops_syn
 int32_t vic_sensor_ops_sync_sensor_attr_part_4(void);
 int vic_sensor_ops_sync_sensor_attr(void *arg1, int arg2);
 int vic_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
-void tx_vic_enable_irq(int32_t arg1);
+void tx_vic_enable_irq(int32_t channel);
 void *tx_vic_disable_irq(int32_t channel);
 int64_t vic_core_s_stream(uintptr_t a0, uintptr_t a1);
 int32_t tx_isp_vic_resume_module(uintptr_t a0);
@@ -5016,7 +5016,7 @@ int isp_csi_cmd_set(unsigned int a0, unsigned int a1, unsigned int a2);
 int32_t csi_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int32_t csi_video_s_stream(uintptr_t csi_ptr, uintptr_t stream_ptr);
 int32_t tx_isp_csi_activate_subdev(struct t41_csi_subdev *sd);
-int64_t tx_isp_csi_slake_subdev(uintptr_t a0);
+int64_t tx_isp_csi_slake_subdev(uintptr_t subdev_addr);
 int32_t dump_csi_reg(uintptr_t a0);
 void check_csi_error(void);
 int32_t aisp_core_tunning_open(void);
@@ -5313,7 +5313,8 @@ int32_t sensor_read_black_pedestal(void);
 int32_t sensor_start_changes(void);
 uint32_t sensor_get_id(uintptr_t sensor);
 int32_t sensor_set_wdr_mode(void);
-int64_t sensor_fps_control(uint32_t a0, uintptr_t a1);
+struct t41_sensor_fps_state;
+int64_t sensor_fps_control(uint32_t fps, struct t41_sensor_fps_state *state);
 void* sensor_set_fps(uint32_t a0, uintptr_t a1);
 int32_t sensor_get_lines_per_second(void);
 uint32_t sensor_set_mode(uint32_t a0, uintptr_t a1);
@@ -5718,7 +5719,7 @@ int64_t tisp_lsc_ct_interp(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_lsc_ct_update(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_lsc_gain_interp(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_lsc_gain_update(uint32_t a0, uint32_t a1, uint32_t a2);
-int64_t tisp_lsc_wdr_en(uint32_t a0, uint32_t a1);
+int64_t tisp_lsc_wdr_en(uint32_t channel, uint32_t enabled);
 int tisp_lsc_init(uint32_t arg1, uint32_t *arg2);
 int32_t tisp_lsc_deinit(uint32_t a0);
 int32_t tisp_lsc_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_buf);
@@ -10155,45 +10156,11 @@ int32_t vic_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2)
 	}
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000003264 origin=fragment_seed original=tx_vic_enable_irq */
-void tx_vic_enable_irq(int32_t arg1)
-{
-    char *vic = (char *)(uintptr_t)private_platform_get_drvdata(
-            (uintptr_t)&tx_isp_vic_platform_device);
-    char *regs;
-    unsigned long flags = 0;
-    int (*enable_cb)(void *, unsigned int);
-    int ret = -ENODEV;
-
-    if (!t41_kernel_data_ptr(vic) || arg1 < 0 || arg1 >= 3)
-        return;
-    regs = *(char **)(vic + 0xe8);
-    if (!t41_kernel_data_ptr(regs))
-        return;
-
-    __private_spin_lock_irqsave(
-            (uint32_t)(uintptr_t)(vic + 0x84 + arg1 * 4),
-            (uintptr_t)&flags);
-    enable_cb = *(void **)(vic + 0xac);
-    if (t41_kernel_data_ptr((void *)(uintptr_t)enable_cb) &&
-        *(uint32_t *)(vic + 0x9c + arg1 * 4) == 0) {
-        ret = enable_cb(vic + 0x84, arg1);
-        writel(0, regs + (arg1 << 16) + 0x1e8);
-        writel(0, regs + (arg1 << 16) + 0x1ec);
-        if (!ret)
-            *(uint32_t *)(vic + 0x9c + arg1 * 4) = 1;
-    }
-    private_spin_unlock_irqrestore(vic + 0x84 + arg1 * 4, flags);
-    t41_trace_printk(KERN_WARNING
-           "t41: VIC irq enable ch=%d vic=%p irq=%u callback=%p ret=%d state=%u\n",
-           arg1, vic, *(uint32_t *)(vic + 0x90 + arg1 * 4),
-           enable_cb, ret, *(uint32_t *)(vic + 0x9c + arg1 * 4));
-}
-
 /*
  * Partial view of the VIC runtime covering the per-channel IRQ gates: three
  * parallel arrays of spinlocks, IRQ numbers and enable states, followed by
- * the callbacks the VIC core installs for the enable/disable paths.
+ * the callbacks the VIC core installs for the enable/disable paths and the
+ * VIC register base used by the enable path.
  */
 struct t41_vic_irq_gate {
     uint8_t reserved[0x84];
@@ -10203,7 +10170,51 @@ struct t41_vic_irq_gate {
     uint32_t reserved_a8;
     int (*enable_irq)(void *, unsigned int);
     int (*disable_irq)(void *, unsigned int);
+    uint8_t reserved_b4[0x34];
+    void *regs;                 /* VIC MMIO register base */
 };
+
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000003264 origin=fragment_seed original=tx_vic_enable_irq */
+void tx_vic_enable_irq(int32_t channel)
+{
+    char *vic = (char *)(uintptr_t)private_platform_get_drvdata(
+            (uintptr_t)&tx_isp_vic_platform_device);
+    struct t41_vic_irq_gate *gate;
+    void *regs;
+    unsigned long flags = 0;
+    int (*enable_cb)(void *, unsigned int);
+    int ret = -ENODEV;
+
+    if (!t41_kernel_data_ptr(vic) || channel < 0 || channel >= 3)
+        return;
+    gate = (struct t41_vic_irq_gate *)vic;
+    regs = gate->regs;
+    if (!t41_kernel_data_ptr(regs))
+        return;
+
+    __private_spin_lock_irqsave(
+            (uint32_t)(uintptr_t)(vic +
+                (int)offsetof(struct t41_vic_irq_gate, lock) + channel * 4),
+            (uintptr_t)&flags);
+    enable_cb = gate->enable_irq;
+    if (t41_kernel_data_ptr((void *)(uintptr_t)enable_cb) &&
+        *(uint32_t *)(vic +
+            (int)offsetof(struct t41_vic_irq_gate, irq_enabled) + channel * 4) == 0) {
+        ret = enable_cb(gate->lock, channel);
+        writel(0, regs + (channel << 16) + 0x1e8);
+        writel(0, regs + (channel << 16) + 0x1ec);
+        if (!ret)
+            *(uint32_t *)(vic +
+                (int)offsetof(struct t41_vic_irq_gate, irq_enabled) + channel * 4) = 1;
+    }
+    private_spin_unlock_irqrestore(vic +
+            (int)offsetof(struct t41_vic_irq_gate, lock) + channel * 4, flags);
+    t41_trace_printk(KERN_WARNING
+           "t41: VIC irq enable ch=%d vic=%p irq=%u callback=%p ret=%d state=%u\n",
+           channel, vic, gate->irq[channel],
+           enable_cb, ret, *(uint32_t *)(vic +
+                (int)offsetof(struct t41_vic_irq_gate, irq_enabled) + channel * 4));
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000334c origin=model_output original=tx_vic_disable_irq */
 void *tx_vic_disable_irq(int32_t channel)
@@ -14864,10 +14875,11 @@ int32_t tx_isp_csi_activate_subdev(struct t41_csi_subdev *sd)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007f58 origin=fragment_seed original=tx_isp_csi_slake_subdev */
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-int64_t tx_isp_csi_slake_subdev(uintptr_t a0)
+int64_t tx_isp_csi_slake_subdev(uintptr_t subdev_addr)
 {
-	char *subdev = (char *)a0;
-	char *csi;
+	char *subdev = (char *)subdev_addr;
+	struct t41_csi_subdev *sd = (struct t41_csi_subdev *)subdev_addr;
+	struct t41_csi_stream_device *csi;
 	struct clk **clks;
 	uint32_t stop[2] = { 0, 0 };
 	unsigned long flags = 0;
@@ -14876,22 +14888,22 @@ int64_t tx_isp_csi_slake_subdev(uintptr_t a0)
 
 	if (!subdev || IS_ERR(subdev))
 		return -EINVAL;
-	csi = *(char **)(subdev + 0x10c);
+	csi = sd->dev_priv;
 	if (!csi || IS_ERR(csi))
 		return -EINVAL;
-	if (*(uint32_t *)(csi + 0x174) == 4)
+	if (csi->vc_state[0] == 4)
 		csi_video_s_stream((uintptr_t)subdev, (uintptr_t)stop);
-	if (*(uint32_t *)(csi + 0x174) == 3)
+	if (csi->vc_state[0] == 3)
 		csi_core_ops_init((uintptr_t)subdev, (uintptr_t)stop);
 
-	__private_spin_lock_irqsave((uint32_t)(uintptr_t)(csi + 0x188),
+	__private_spin_lock_irqsave((uint32_t)(uintptr_t)&csi->lock,
 		(uintptr_t)&flags);
-	if (*(uint32_t *)(csi + 0x174) == 2)
-		*(uint32_t *)(csi + 0x174) = 1;
-	private_spin_unlock_irqrestore(csi + 0x188, flags);
+	if (csi->vc_state[0] == 2)
+		csi->vc_state[0] = 1;
+	private_spin_unlock_irqrestore(&csi->lock, flags);
 
-	clks = *(struct clk ***)(subdev + 0xf4);
-	count = *(uint32_t *)(subdev + 0xf8);
+	clks = sd->clks;
+	count = sd->clk_num;
 	if (clks && !IS_ERR(clks))
 		for (i = count; i > 0; --i)
 			private_clk_disable_unprepare(
@@ -28775,40 +28787,75 @@ int32_t sensor_set_wdr_mode(void)
     return 0;
 }
 
+/*
+ * The T41 sensor core keeps one sensor video block per VIN index; its first
+ * word is the bound sensor's attribute block.  The fps callback copies the
+ * frame geometry and integration limits from that attribute block into the
+ * AE-side state object (the T31 twin of this copy is
+ * sensor_fps_control_state() in driver/t31/tx_isp_module.c).
+ */
+struct t41_sensor_fps_video {
+    void *attr;
+    uint8_t reserved_04[12];
+    uint32_t fps;
+    uint8_t reserved_14[76];
+};
+
+struct t41_sensor_fps_attr {
+    uint8_t reserved_000[168];
+    uint16_t min_integration_time;
+    uint8_t reserved_10a[4];
+    uint16_t integration_time_limit;
+    uint8_t reserved_110[4];
+    uint16_t total_width;
+    uint16_t total_height;
+    uint16_t max_integration_time;
+    uint8_t reserved_118[82];
+    uint16_t min_integration_time_short;
+    uint16_t max_integration_time_short;
+};
+
+struct t41_sensor_fps_state {
+    uint8_t reserved_00[2];
+    uint16_t total_width;
+    uint16_t total_height;
+    uint8_t reserved_06[6];
+    uint32_t channel;
+    uint8_t reserved_10[32];
+    uint32_t min_integration_time;
+    uint32_t max_integration_time;
+    uint32_t max_integration_time_native;
+    uint32_t integration_time_limit;
+    uint8_t reserved_40[24];
+    uint32_t min_integration_time_short;
+    uint32_t max_integration_time_short;
+};
+
+#define T41_SENSOR_FPS_VIDEO_OFFSET 360U
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012a78 origin=fragment_seed original=sensor_fps_control */
-int64_t sensor_fps_control(uint32_t a0, uintptr_t a1)
+int64_t sensor_fps_control(uint32_t fps, struct t41_sensor_fps_state *state)
 {
-    uint32_t a2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t channel = state->channel;
+    uintptr_t core = *(uint32_t *)((char *)&g_ispcore);
+    uintptr_t video_base =
+        (uintptr_t)channel * sizeof(struct t41_sensor_fps_video) + core;
+    struct t41_sensor_fps_video *video =
+        (struct t41_sensor_fps_video *)(video_base + T41_SENSOR_FPS_VIDEO_OFFSET);
+    struct t41_sensor_fps_attr *attr = video->attr;
 
-    v1 = *(uint32_t *)((char *)a1 + 12);
-    a0 = 96;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    a2 = (uintptr_t)v1 * a0;
-    v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v1 = a2 + (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)v1 + 360);
-    a0 = *(uint16_t *)((char *)v0 + 180);
-    *(uint16_t *)((char *)a1 + 2) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 182);
-    *(uint16_t *)((char *)a1 + 4) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 168);
-    *(uint32_t *)((char *)a1 + 48) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 184);
-    *(uint32_t *)((char *)a1 + 52) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 268);
-    *(uint32_t *)((char *)a1 + 88) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 270);
-    *(uint32_t *)((char *)a1 + 92) = a0;
-    a0 = *(uint16_t *)((char *)v0 + 184);
-    *(uint32_t *)((char *)a1 + 56) = a0;
-    v0 = *(uint16_t *)((char *)v0 + 174);
-    *(uint32_t *)((char *)a1 + 60) = v0;
+    state->total_width = attr->total_width;
+    state->total_height = attr->total_height;
+    state->min_integration_time = attr->min_integration_time;
+    state->max_integration_time = attr->max_integration_time;
+    state->min_integration_time_short = attr->min_integration_time_short;
+    state->max_integration_time_short = attr->max_integration_time_short;
+    state->max_integration_time_native = attr->max_integration_time;
+    state->integration_time_limit = attr->integration_time_limit;
 
-    v0 = *(uint32_t *)((char *)v1 + 376);
+    fps = video->fps;
 
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return ((int64_t)(uint32_t)video_base << 32) | (uint32_t)fps;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012adc origin=fragment_seed original=sensor_set_fps */
@@ -72661,31 +72708,49 @@ tisp_lsc_wdr_en0xc0:
 }
 #endif
 
+/*
+ * Per-channel LSC runtime context.  The first word points at the tuning
+ * parameter block; the interpolation state follows it, and the trailing
+ * pointer pair selects the mesh-strength table for the active mode.
+ */
+struct t41_lsc_context {
+    uint8_t *params;        /* LSC interpolation parameters */
+    uint32_t height;
+    uint32_t width;
+    uint32_t ct;            /* current colour temperature */
+    uint32_t zone;          /* active interpolation zone */
+    uint32_t ct_threshold;  /* CT update deadband */
+    uint32_t gain;          /* current gain */
+    uint32_t gain_threshold; /* gain update deadband */
+    uint8_t reserved[13824];
+    uint8_t *mesh_str;      /* selected mesh-strength table */
+    uint8_t *mesh_str_aux;  /* second selected table */
+};
+
 int64_t tisp_lsc_wdr_en(uint32_t channel, uint32_t enabled)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     if (enabled > 1) return -EINVAL;
     return t41_native_lsc_refresh(channel, enabled);
 #else
-	uint8_t *info = t41_lsc_info(channel);
+	struct t41_lsc_context *info =
+		(struct t41_lsc_context *)t41_lsc_info(channel);
 	uint8_t *params;
 	int ret;
 
 	if (!info)
 		return -EINVAL;
-	params = (uint8_t *)(uintptr_t)*(uint32_t *)(void *)info;
+	params = info->params;
 	if (!params)
 		return -EINVAL;
-	*(uint32_t *)(void *)(info + 13856) =
-		(uint32_t)(uintptr_t)(params + (enabled == 1 ? 49 : 27));
-	*(uint32_t *)(void *)(info + 13860) =
-		(uint32_t)(uintptr_t)(params + (enabled == 1 ? 60 : 38));
-	ret = tisp_lsc_gain_interp(channel,
-				   *(uint32_t *)(void *)(info + 24), 1);
+	/* Mesh strength sits at a fixed offset in either the WDR or the
+	 * linear tuning block; cache the selected table for the gain path. */
+	info->mesh_str = params + (enabled == 1 ? 49 : 27);
+	info->mesh_str_aux = params + (enabled == 1 ? 60 : 38);
+	ret = tisp_lsc_gain_interp(channel, info->gain, 1);
 	if (ret)
 		return ret;
-	ret = (int)tisp_lsc_ct_interp(channel,
-				      *(uint32_t *)(void *)(info + 12), 1);
+	ret = (int)tisp_lsc_ct_interp(channel, info->ct, 1);
 	if (ret)
 		return ret;
 	ret = tisp_lsc_write_reg(channel, 0);
@@ -72901,12 +72966,6 @@ int32_t tisp_lsc_deinit(uint32_t channel)
  * interpolation parameters inside the tuning parameter block, which the
  * native runtime exposes as saved.params. */
 #define T41_LSC_GET_BYTES 0x68U
-#define T41_LSC_SETUP_WORDS 7U
-
-struct t41_lsc_context {
-    uint8_t *params;      /* LSC interpolation parameters */
-    uint32_t setup[T41_LSC_SETUP_WORDS]; /* mesh, CT and strength setup */
-};
 
 int32_t tisp_lsc_param_array_get(uint32_t channel, void *out_buf,
                                  uint32_t *size_buf)
