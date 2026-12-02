@@ -5280,10 +5280,11 @@ int32_t ivdc_slake_module(uintptr_t arg1);
 int32_t ivdc_enable_irq(void *arg1);
 int32_t ivdc_disable_irq(void *arg1);
 int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3);
-int32_t fs_activate_module(uintptr_t a0);
+int32_t fs_activate_module(uintptr_t fs_arg);
 int32_t __enqueue_in_driver(uintptr_t a0);
 int32_t fs_resume_module(uintptr_t a0);
-void __vb2_queue_cancel(void *arg1);
+struct t41_vb2_queue;
+void __vb2_queue_cancel(struct t41_vb2_queue *queue);
 int32_t __vb2_queue_free(void *arg1, int32_t arg2);
 void* tx_isp_frame_chan_deinit(uintptr_t a0);
 int32_t dump_isp_framesource_open(struct inode *inode, struct file *file);
@@ -5312,7 +5313,7 @@ uint32_t sensor_set_integration_time(uint32_t a0, uintptr_t a1);
 uint32_t sensor_set_integration_time_short(uint32_t a0, uintptr_t a1);
 uint32_t sensor_set_analog_gain(uint32_t a0, uintptr_t a1);
 uint32_t sensor_set_analog_gain_short(uint32_t a0, uintptr_t a1);
-void* sensor_set_digital_gain(uint32_t a0, uintptr_t a1);
+void* sensor_set_digital_gain(uint32_t gain, uintptr_t state);
 void* sensor_set_digital_gain_short(uint32_t a0, uintptr_t a1);
 uint32_t sensor_get_normal_fps(uintptr_t state);
 int32_t sensor_read_black_pedestal(void);
@@ -5979,7 +5980,8 @@ int64_t subsection_up(uintptr_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3, uin
 int64_t Tiziano_adr_fpga(uint32_t a0);
 int32_t tiziano_adr_algorithm(uint32_t a0);
 int32_t tisp_adr_process_func(uint32_t a0);
-int32_t tisp_adr_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
+int32_t tisp_adr_param_array_get(uint32_t channel, void *out_buf,
+                                 uint32_t *size_buf);
 int32_t tisp_adr_param_array_set(uint32_t channel, const void *in_buf);
 int adr_remove(struct platform_device *pdev);
 int32_t tisp_s_drc_ratio(uint32_t a0);
@@ -6091,7 +6093,8 @@ int32_t tisp_bcsh_wdr_en(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_dn_params_refresh(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_init(uint32_t a0);
 int32_t tisp_bcsh_deinit(uint32_t a0);
-int32_t tisp_bcsh_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
+int32_t tisp_bcsh_param_array_get(uint32_t param_id, void *out_buf,
+                                  uint32_t *size_buf);
 int32_t tisp_bcsh_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_api_set_brightness(uint32_t a0, uintptr_t a1);
 int32_t tisp_bcsh_api_get_brightness(uint32_t a0, uintptr_t a1);
@@ -6399,7 +6402,8 @@ int32_t sub_6f378(void);
 int32_t ispcore_frame_channel_reqbufs(void* arg1, int32_t* arg2);
 int32_t ispcore_frame_channel1_debug_qbuf(uintptr_t a0, uintptr_t a1);
 int32_t isp_fw_process(void);
-int32_t ispcore_frame_channel_streamoff(void *arg1);
+struct t41_core_pad;
+int32_t ispcore_frame_channel_streamoff(struct t41_core_pad *pad);
 int32_t ispcore_frame_channel_qbuf(uintptr_t a0, uintptr_t a1);
 int dump_isp_info_open(struct inode *inode, struct file *file);
 int64_t ae_process_kthread(void);
@@ -6432,7 +6436,7 @@ int32_t ispcore_frame_channel_ir_freebufs(void);
 int32_t ispcore_frame_channel_ir_set_fmt(void);
 int32_t ispcore_frame_channel_ir_streamoff(void);
 int dump_msca_regs(void);
-int32_t system_reg_write(uint32_t a0, uint32_t a1);
+int32_t system_reg_write(uint32_t reg, uint32_t value);
 int32_t system_reg_read(int32_t arg1);
 int32_t system_irq_func_set(int32_t vinum, int32_t slot_offset, int32_t callback);
 void ispcore_irq_main_fs_work(void *work);
@@ -24861,41 +24865,70 @@ int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
 }
 }
 
+struct t41_frame_buffer {
+    uint8_t reserved[0x48];
+    uint32_t state;                 /* frame-ownership state */
+};
+
+struct t41_vb2_queue {
+    uint8_t reserved0[0xec];
+    struct t41_frame_buffer *buffers[64];   /* allocated frame buffers */
+    uint32_t num_buffers;
+    struct list_head queued_list;   /* buffers waiting for the ISP */
+    uint32_t queued_count;
+    struct list_head done_list;     /* buffers completed by the ISP */
+    uint32_t lock;                  /* queue spinlock */
+    uint32_t done_count;
+    uint8_t wait_queue[0x18];       /* wait_queue_head_t */
+    uint8_t streaming;              /* bit 0: streaming */
+    uint8_t reserved1[0x87];
+    void *remote;                   /* remote frame-source pad */
+};
+
+/* Frame-channel object: 0x334 bytes per element of the FS channel array. */
+struct t41_frame_channel {
+    uint8_t reserved0[0x2c];
+    struct t41_vb2_queue queue;   /* queue used by the frame-channel vb2 ops */
+    uint32_t channel_num;         /* 0x2dc: index used for framechanN */
+    uint8_t reserved1[0x14];
+    uint32_t state;               /* 0x2f4: channel lifecycle state */
+    uint8_t reserved2[0x3c];      /* pad to the 0x334-byte array stride */
+};
+/* FS device tail: channel array, its element count and the activation state. */
+struct t41_fs_device {
+    uint8_t reserved[0x114];
+    struct t41_frame_channel *channels;
+    uint32_t channel_count;
+    uint32_t initialized;
+};
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f950 origin=fragment_seed original=fs_activate_module */
-int32_t fs_activate_module(uintptr_t a0)
+int32_t fs_activate_module(uintptr_t fs_arg)
 {
-	char *fs = (char *)a0;
-	char *channels;
-	unsigned int count;
-	unsigned int i;
+	struct t41_fs_device *fs = (struct t41_fs_device *)fs_arg;
+	struct t41_frame_channel *channels;
+	unsigned int count, i;
 
 	if (!fs || IS_ERR(fs))
 		return -EINVAL;
-	if (*(uint32_t *)(fs + 0x11c) != 1)
+	if (fs->initialized != 1)
 		return 0;
-	channels = *(char **)(fs + 0x114);
-	count = *(uint32_t *)(fs + 0x118);
-	t41_note(
-	       "t41: fs-activate enter fs=%p state=%u channels=%p count=%u\n",
-	       fs, *(uint32_t *)(fs + 0x11c), channels, count);
+	channels = fs->channels;
+	count = fs->channel_count;
+	t41_note("t41: fs-activate enter fs=%p state=%u channels=%p count=%u\n",
+	         fs, fs->initialized, channels, count);
 	if (count && (!channels || IS_ERR(channels)))
 		return -EINVAL;
 	for (i = 0; i < count; ++i) {
-		char *channel = channels + i * 820;
-
-		if (*(uint32_t *)(channel + 0x2f4) != 1) {
-			isp_printf(2,
-				"fs_activate_module: channel%u state is invalid\n", i);
+		struct t41_frame_channel *channel = &channels[i];
+		if (channel->state != 1) {
+			isp_printf(2, "fs_activate_module: channel%u state is invalid\n", i);
 			return -1;
 		}
-		*(uint32_t *)(channel + 0x2f4) = 2;
-		printk(KERN_WARNING
-		       "t41: fs-activate channel=%u state=2 ptr=%p\n",
-		       i, channel);
+		channel->state = 2;
+		printk(KERN_WARNING "t41: fs-activate channel=%u state=2 ptr=%p\n", i, channel);
 	}
-	*(uint32_t *)(fs + 0x11c) = 2;
-	t41_note(
-	       "t41: fs-activate exit state=2\n");
+	fs->initialized = 2;
+	t41_note("t41: fs-activate exit state=2\n");
 	return 0;
 }
 
@@ -25026,45 +25059,46 @@ fs_resume_module0x114:
     return 0;
 }
 
+#define T41_VB2_EVENT_BUFFER_RELEASE 0x03000008U
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fbb0 origin=fragment_seed original=__vb2_queue_cancel */
-void __vb2_queue_cancel(void *arg1)
+void __vb2_queue_cancel(struct t41_vb2_queue *queue)
 {
 	unsigned long flags = 0;
 	void *lock;
 	unsigned int i;
 
-	if (!arg1 || (uintptr_t)arg1 >= 0xfffff001U)
+	if (!queue || (uintptr_t)queue >= 0xfffff001U)
 		return;
 
-	if (*(uint8_t *)((char *)arg1 + 0x224) & 1)
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))
-		 tx_isp_send_event_to_remote)(
-			*(uintptr_t *)((char *)arg1 + 0x2ac), TX_ISP_FRAME_EVENT_STREAM_OFF, 0);
-	*(uint8_t *)((char *)arg1 + 0x224) &= 0xfe;
+	if (queue->streaming & 1)
+		tx_isp_send_event_to_remote(queue->remote,
+					    TX_ISP_FRAME_EVENT_STREAM_OFF, 0);
+	queue->streaming &= 0xfe;
 
-	*(void **)((char *)arg1 + 0x1f0) = (char *)arg1 + 0x1f0;
-	*(void **)((char *)arg1 + 0x1f4) = (char *)arg1 + 0x1f0;
-	lock = (char *)arg1 + 0x204;
+	queue->queued_list.next = &queue->queued_list;
+	queue->queued_list.prev = &queue->queued_list;
+	lock = &queue->lock;
 	__private_spin_lock_irqsave((uintptr_t)lock, (uintptr_t)&flags);
-	*(void **)((char *)arg1 + 0x1fc) = (char *)arg1 + 0x1fc;
-	*(void **)((char *)arg1 + 0x200) = (char *)arg1 + 0x1fc;
-	*(uint32_t *)((char *)arg1 + 0x1f8) = 0;
-	*(uint32_t *)((char *)arg1 + 0x208) = 0;
+	queue->done_list.next = &queue->done_list;
+	queue->done_list.prev = &queue->done_list;
+	queue->queued_count = 0;
+	queue->done_count = 0;
 	private_spin_unlock_irqrestore(lock, flags);
 
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))
-	 tx_isp_send_event_to_remote)(
-		*(uintptr_t *)((char *)arg1 + 0x2ac), 0x3000008, 0);
-	private_wake_up_all((wait_queue_head_t *)((char *)arg1 + 0x20c));
+	tx_isp_send_event_to_remote(queue->remote,
+				    T41_VB2_EVENT_BUFFER_RELEASE, 0);
+	private_wake_up_all((wait_queue_head_t *)&queue->wait_queue);
 
-	for (i = 0; i < *(uint32_t *)((char *)arg1 + 0x1ec); i++) {
-		void *buf = *(void **)((char *)arg1 + 0xec + i * 4);
+	for (i = 0; i < queue->num_buffers; i++) {
+		struct t41_frame_buffer *buffer = queue->buffers[i];
 
-		if (buf)
-			*(uint32_t *)((char *)buf + 0x48) = 0;
+		if (buffer)
+			buffer->state = 0;
 	}
 }
 
+#line 26925
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fcc0 origin=model_output original=__vb2_queue_free */
 int32_t __vb2_queue_free(void *arg1, int32_t arg2)
 {
@@ -25103,42 +25137,23 @@ int32_t __vb2_queue_free(void *arg1, int32_t arg2)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fdd4 origin=fragment_seed original=tx_isp_frame_chan_deinit */
 void* tx_isp_frame_chan_deinit(uintptr_t a0)
 {
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    struct t41_frame_channel *chan = (struct t41_frame_channel *)a0;
 
     tx_isp_t41_v4l2_unbind_channel((void *)a0);
 
-    v0 = a0 < -4095;
-    if (a0 == 0) { goto tx_isp_frame_chan_deinit0x64; }
+    if (a0 >= (uintptr_t)-4095)
+        return (void *)0x10000;
 
-    int _bc_v0_1 = v0 == 0;
-    v0 = 65536;
-    if (_bc_v0_1) { goto tx_isp_frame_chan_deinit0x64; }
+    if (a0 != 0) {
+        __vb2_queue_cancel(&chan->queue);
+        __vb2_queue_free(&chan->queue, chan->queue.num_buffers);
+        chan->state = 1;
+    }
 
-    s1 = a0 + 44;
-    s0 = a0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_cancel)(a0 + 44);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__vb2_queue_free)(s1, *(uint32_t *)((char *)(s0) + 536));
-
-    v0 = 1;
-
-    *(uint32_t *)((char *)s0 + 756) = v0;
-    s1 = local_18;
-    s0 = local_14;
-
-    return (void*)v0;
-
-tx_isp_frame_chan_deinit0x64:
-
-    /* asm: fe3c:	00000000 	nop */
-
-    return (void*)v0;
+    return (void *)1;
 }
 
+#line 26999
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000fe40 origin=fragment_seed original=dump_isp_framesource_open */
 int32_t dump_isp_framesource_open(struct inode *inode, struct file *file)
 {
@@ -25446,14 +25461,6 @@ int tx_isp_t41_frame_channel_claim(void *channel)
 	return 0;
 }
 
-/* Frame-channel fields used by open(); the reserved bytes preserve the
- * recovered per-channel object layout. */
-struct t41_frame_channel {
-    uint8_t reserved0[0x2dc];
-    uint32_t channel_num;
-    uint8_t reserved1[0x14];
-    uint32_t state;
-};
 
 int frame_channel_open(struct inode *inode, struct file *file)
 {
@@ -28798,43 +28805,68 @@ sensor_set_analog_gain_short0x84:
     return (uint32_t)v0;
 }
 
+/*
+ * The bound sensor attribute block of the T41 sensor core.  The normal gain
+ * words follow the exposure limits; only the fields the sensor hooks touch
+ * are named.  The core keeps one 96-byte sensor video block per VIN index,
+ * whose first word points at this attribute block.
+ */
+struct t41_sensor_gain_attr {
+    uint8_t reserved_000[160];
+    uint32_t again;
+    uint32_t dgain;
+};
+
+struct t41_sensor_gain_video {
+    struct t41_sensor_gain_attr *attr;
+    uint8_t reserved_04[92];
+};
+
+struct t41_sensor_gain_core {
+    uint8_t reserved_000[360];
+    struct t41_sensor_gain_video video[];
+};
+
+/*
+ * The firmware's per-channel sensor write slots are addressed from the core
+ * base with an 80-byte channel stride.  The gain words hold an update flag
+ * followed by the value the sensor hook writes; only the digital-gain pair
+ * is named here.
+ */
+struct t41_sensor_write_queue {
+    uint8_t reserved_000[492];
+    uint32_t dgain_update;
+    uint32_t dgain;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012940 origin=fragment_seed original=sensor_set_digital_gain */
-void* sensor_set_digital_gain(uint32_t a0, uintptr_t a1)
+void* sensor_set_digital_gain(uint32_t gain, uintptr_t state)
 {
-    uintptr_t a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t41_sensor_gain_core *core;
+    struct t41_sensor_gain_attr *attr;
+    struct t41_sensor_write_queue *queue;
+    uintptr_t queue_addr;
+    uint32_t channel;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    channel = *(uint32_t *)state;
+    core = (struct t41_sensor_gain_core *)(uintptr_t)
+        *(uint32_t *)((char *)&g_ispcore);
+    attr = core->video[channel].attr;
+    if (attr->dgain == gain)
+        return attr;
 
-    v1 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    a2 = 96;
-    a3 = (uintptr_t)v0 * a2;
-    v0 = (uintptr_t)a3 + (uintptr_t)v1;
-    v0 = *(uint32_t *)((char *)v0 + 360);
-    a2 = *(uint32_t *)((char *)v0 + 164);
+    attr->dgain = gain;
 
-    a3 = 80;
-    if (a2 == a0) { goto sensor_set_digital_gain0x50; }
+    channel = *(uint32_t *)state;
+    queue_addr = (uintptr_t)core + (uintptr_t)channel * 80;
+    *(uint32_t *)((char *)queue_addr +
+                  offsetof(struct t41_sensor_write_queue, dgain_update)) = 1;
+    channel = *(uint32_t *)state;
+    queue = (struct t41_sensor_write_queue *)
+        ((uintptr_t)core + (uintptr_t)channel * 80);
+    queue->dgain = gain;
 
-    *(uint32_t *)((char *)v0 + 164) = a0;
-    a2 = *(uint32_t *)((char *)a1 + 0);
-    v0 = a2 * (uintptr_t)a3;
-    a2 = (uintptr_t)v0 + (uintptr_t)v1;
-    v0 = 1;
-    *(uint32_t *)((char *)a2 + 492) = v0;
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    a1 = (uintptr_t)v0 * (uintptr_t)a3;
-    v0 = a1 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 496) = a0;
-
-sensor_set_digital_gain0x50:
-
-    /* asm: 12994:	00000000 	nop */
-
-    return (void*)v0;
+    return queue;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012998 origin=fragment_seed original=sensor_set_digital_gain_short */
@@ -91301,43 +91333,65 @@ int32_t tisp_defog_write_reg_para2(uint32_t a0)
     return 0;
 }
 
+/*
+ * Defog channel entry reached through the channel table that the recovered
+ * code anchors at ivdc_threshold_line, plus the part of its runtime block
+ * addressed by the cell-output write path.  The output table holds four
+ * 180-entry byte planes, one plane 180 bytes after the previous one and a
+ * cell byte every fourth byte, packed into one value word per cell slot.
+ */
+struct t41_defog_out_table {
+    uint8_t reserved[9832];
+    uint8_t cell[1264];
+};
+
+struct t41_defog_channel_view {
+    uint32_t reserved_00[3];
+    void *params;                            /* +0x0c */
+    struct t41_defog_out_table *runtime;     /* +0x10 */
+};
+
+#define T41_DEFOG_OPS_REG        0xc2acU
+#define T41_DEFOG_TABLE_WINDOW   0x50000U
+#define T41_DEFOG_TABLE_DATA     0x0a4U
+#define T41_DEFOG_TABLE_ENABLE   0x144U
+#define T41_DEFOG_TABLE_KICK     0x0a0U
+#define T41_DEFOG_TABLE_START    0x101U
+#define T41_DEFOG_TABLE_DONE_HI  0xb30000U
+#define T41_DEFOG_TABLE_DONE     0x102U
+#define T41_DEFOG_CELLS          180U
+#define T41_DEFOG_CELL_STRIDE    4U
+#define T41_DEFOG_TABLE_BYTES    (T41_DEFOG_CELLS * T41_DEFOG_CELL_STRIDE)
+#define T41_DEFOG_PLANE_BYTES    180U
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004a25c origin=fragment_seed original=tisp_defog_write_reg_para3 */
-int32_t tisp_defog_write_reg_para3(uint32_t a0)
+int32_t tisp_defog_write_reg_para3(uint32_t ch)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
+    struct t41_defog_channel_view *channel =
+        ((struct t41_defog_channel_view **)&ivdc_threshold_line)[ch];
+    struct t41_defog_out_table *runtime;
+    uint8_t *cell;
+    uint32_t regs;
 
-    s2 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 16);
-    s3 = 327680;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(49836, 0);
+    regs = T41_DEFOG_TABLE_WINDOW;
+    runtime = channel->runtime;
+    system_reg_write(T41_DEFOG_OPS_REG, 0);
 
-    s1 = s2 + 2458;
-    s3 = s3 + 164;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s3 + 160, 257);
+    cell = runtime->cell;
+    system_reg_write(regs + T41_DEFOG_TABLE_ENABLE, T41_DEFOG_TABLE_START);
+    regs += T41_DEFOG_TABLE_DATA;
 
-    s2 = s2 + 2638;
+    do {
+        cell += T41_DEFOG_CELL_STRIDE;
+        system_reg_write(regs,
+            (uint32_t)cell[T41_DEFOG_PLANE_BYTES] << 8 |
+            (uint32_t)cell[2 * T41_DEFOG_PLANE_BYTES] << 16 |
+            (uint32_t)cell[0] |
+            (uint32_t)cell[3 * T41_DEFOG_PLANE_BYTES] << 24);
+    } while (runtime->cell + T41_DEFOG_TABLE_BYTES != cell);
 
-tisp_defog_write_reg_para30x60:
-    s1 = s1 + 1;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s3, ((*(uint8_t *)((char *)((uintptr_t)s1) + 180)) << 8) | ((*(uint8_t *)((char *)((uintptr_t)s1) + 360)) << 16) | (*(uint8_t *)((char *)((uintptr_t)s1) + 0)) | ((*(uint8_t *)((char *)((uintptr_t)s1 + 1) + 539)) << 24));
-
-    a0 = 327680;
-    if (s2 != s1) { goto tisp_defog_write_reg_para30x60; }
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0 + 160, 11730944 + 258);
-
-    t9 = s0;
-
-    a0 = 49836;
-
-    /* asm: 4a328:	03200408 	jr.hb	t9 */
-
-    /* asm: 4a32c:	27bd0028 	addiu	sp,sp,40 */
-
+    system_reg_write(T41_DEFOG_TABLE_WINDOW + T41_DEFOG_TABLE_KICK,
+                     T41_DEFOG_TABLE_DONE_HI + T41_DEFOG_TABLE_DONE);
     return 0;
 }
 
@@ -100696,39 +100750,32 @@ int32_t tisp_adr_process_func(uint32_t a0)
 #endif
 }
 
+/* ADR channel-table entry: the parameter block copied first and the derived
+ * state block appended to it. */
+struct t41_adr_channel {
+    uint8_t *params;
+    uint8_t *state;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000535bc origin=fragment_seed original=tisp_adr_param_array_get */
-int32_t tisp_adr_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
+int32_t tisp_adr_param_array_get(uint32_t channel, void *out_buf,
+                                 uint32_t *size_buf)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    return t41_native_adr_get(a0, (void *)(uintptr_t)a1, (uint32_t *)a2);
+    return t41_native_adr_get(channel, out_buf, size_buf);
 #else
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *v0 = 0;
+    struct t41_adr_channel *slot;
 
-    if (a0 >= ARRAY_SIZE(adr_info) || !adr_info[a0] || !a1 || !a2)
+    if (channel >= ARRAY_SIZE(adr_info))
+        return -EINVAL;
+    slot = (struct t41_adr_channel *)(uintptr_t)adr_info[channel];
+    if (!slot || !out_buf || !size_buf)
         return -EINVAL;
 
-    s1 = a1;
-    s3 = *(uint32_t *)((char *)(uintptr_t)adr_info[a0] + 4);
-    s2 = a2;
-    v0 = (uintptr_t)memcpy((uintptr_t)s1,
-        (void *)(uintptr_t)(*(uint32_t *)(uintptr_t)adr_info[a0]), 2656);
-
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(s1 + 2656), (void *)(uintptr_t)s3, 800);
-
-    v0 = 3456;
-
-    *(uint32_t *)((char *)s2 + 0) = v0;
-    s3 = local_20;
-    s2 = local_1c;
-    s1 = local_18;
-    v0 = 0;
-
+    memcpy(out_buf, slot->params, T41_ADR_PARAM_BYTES);
+    memcpy((uint8_t *)out_buf + T41_ADR_PARAM_BYTES, slot->state,
+           T41_ADR_STATE_BYTES);
+    *size_buf = T41_ADR_PARAM_BYTES + T41_ADR_STATE_BYTES;
     return 0;
 #endif
 }
@@ -111654,38 +111701,37 @@ int32_t tisp_bcsh_deinit(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e374 origin=fragment_seed original=tisp_bcsh_param_array_get */
-int32_t tisp_bcsh_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
+int32_t tisp_bcsh_param_array_get(uint32_t param_id, void *out_buf,
+                                  uint32_t *size_buf)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     uint8_t *info;
     int ret = -ENODEV;
-    if (a0 != 0 || !t41_kernel_data_ptr((void *)(uintptr_t)a1) ||
-        !t41_kernel_data_ptr((void *)a2))
+
+    if (param_id != 0 || !t41_kernel_data_ptr(out_buf) ||
+        !t41_kernel_data_ptr(size_buf))
         return -EINVAL;
     mutex_lock(&t41_bcsh_lock);
     info = (uint8_t *)(uintptr_t)bcsh_info;
     if (t41_kernel_data_ptr(info) &&
         t41_kernel_data_ptr((void *)(uintptr_t)*(uint32_t *)(void *)info)) {
-        memcpy((void *)(uintptr_t)a1,
-               (void *)(uintptr_t)*(uint32_t *)(void *)info, T41_BCSH_PARAM_BYTES);
-        *(uint32_t *)a2 = T41_BCSH_PARAM_BYTES;
+        memcpy(out_buf, (void *)(uintptr_t)*(uint32_t *)(void *)info,
+               T41_BCSH_PARAM_BYTES);
+        *size_buf = T41_BCSH_PARAM_BYTES;
         ret = 0;
     }
     mutex_unlock(&t41_bcsh_lock);
     return ret;
 #else
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *entry;
+    uint32_t *slot;
 
-    s0 = a2;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)a1, (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 0)), 360);
-
-    v0 = 360;
-
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    s0 = local_10;
-    v0 = 0;
+    /* Recovered BCSH slot table: entry[param_id] selects a pointer pair,
+     * slot[0] addresses the parameter block. */
+    entry = (uint32_t *)((param_id << 2) + (uintptr_t)&ivdc_threshold_line);
+    slot = (uint32_t *)(uintptr_t)*entry;
+    memcpy(out_buf, (void *)(uintptr_t)slot[0], 360);
+    *size_buf = 360;
 
     return 0;
 #endif
@@ -128668,38 +128714,58 @@ int32_t isp_fw_process(void)
     }
 }
 
+/* Core pad object: the STREAM state byte and the owned frame channel. */
+struct t41_core_pad {
+    uint8_t reserved0[4];
+    uint8_t index;
+    uint8_t active;
+    uint8_t reserved1;
+    uint8_t stream_state;
+    uint8_t reserved2[0x18];
+    struct t41_core_channel *channel;
+};
+
+/* Core frame-channel object: MSCA index, stream state and lock word. */
+struct t41_core_channel {
+    uint8_t reserved0[0x78];
+    uint32_t index;
+    uint8_t reserved1[4];
+    uint32_t state;
+    uint8_t reserved2[0x24];
+    uint32_t lock;
+    uint8_t reserved3[0x3c];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006f820 origin=model_output original=ispcore_frame_channel_streamoff */
-int32_t ispcore_frame_channel_streamoff(void *arg1)
+int32_t ispcore_frame_channel_streamoff(struct t41_core_pad *pad)
 {
     t41_heapwatch_mark("ispcore_frame_channel_streamoff");
     t41_fr(3, 0x20, 0);
-    char *pad = arg1;
-    char *channel;
+    struct t41_core_channel *channel;
     unsigned long flags = 0;
     uint32_t channel_index;
 
     if (!t41_kernel_data_ptr(pad))
         return -EINVAL;
-    channel = *(char **)(pad + 0x20);
+    channel = pad->channel;
     if (!t41_kernel_data_ptr(channel))
         return -EINVAL;
-    if (*(uint8_t *)(pad + 7) != 4)
+    if (pad->stream_state != 4)
         return 0;
 
-    __private_spin_lock_irqsave(
-        (uint32_t)(uintptr_t)(channel + 0xa8),
-        (uintptr_t)&flags);
-    if (*(uint32_t *)(channel + 0x80) != 4) {
-        private_spin_unlock_irqrestore(channel + 0xa8, flags);
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)&channel->lock,
+                                (uintptr_t)&flags);
+    if (channel->state != 4) {
+        private_spin_unlock_irqrestore(&channel->lock, flags);
         return 0;
     }
 
-    channel_index = *(uint32_t *)(channel + 0x78);
-    private_spin_unlock_irqrestore(channel + 0xa8, flags);
+    channel_index = channel->index;
+    private_spin_unlock_irqrestore(&channel->lock, flags);
     if (t41_safe_msca_start <= 0)
         tisp_channel_main_stop(channel_index);
-    *(uint32_t *)(channel + 0x80) = 3;
-    *(uint8_t *)(pad + 7) = 3;
+    channel->state = 3;
+    pad->stream_state = 3;
     printk(KERN_WARNING
            "t41: frame-channel streamoff channel=%u msca_deferred=%u\n",
            channel_index, t41_safe_msca_start > 0 ? 1U : 0U);
@@ -132942,24 +133008,31 @@ int dump_msca_regs(void) {
     return 0;
 }
 
+/* Register window of the recovered T41 extended subdevice.  The offset comes
+ * from tx_isp_subdev_abi.h, the same prefix the clock view above uses. */
+struct t41_subdev_regs {
+	uint8_t reserved_00[TX_ISP_ABI_EXTENDED_SUBDEV_BASE_OFFSET];
+	void __iomem *base;		/* +0xe8 */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000724e4 origin=fragment_seed original=system_reg_write */
-int32_t system_reg_write(uint32_t a0, uint32_t a1)
+int32_t system_reg_write(uint32_t reg, uint32_t value)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    char *subdev = (char *)(uintptr_t)ispcore_sd;
+    struct t41_subdev_regs *sd = (struct t41_subdev_regs *)(uintptr_t)ispcore_sd;
     void __iomem *regs;
 
-    if (!t41_kernel_data_ptr(subdev) || a0 >= 0x100000)
+    if (!t41_kernel_data_ptr(sd) || reg >= 0x100000)
         return -EINVAL;
-    regs = *(void __iomem **)(subdev + 0xe8);
+    regs = sd->base;
     if (!t41_kernel_data_ptr((void *)regs))
         return -EINVAL;
 
     /* Exact H20250310a address calculation, paired with system_reg_read():
-     * write to *(ispcore_sd + 0xe8) + the byte offset. */
-    if (a0 >= 0xf0000 || a0 < 0x100)
-        t41_fr(1, a0, a1);
-    writel(a1, regs + a0);
+     * write to the subdev's mapped register base plus the byte offset. */
+    if (reg >= 0xf0000 || reg < 0x100)
+        t41_fr(1, reg, value);
+    writel(value, regs + reg);
     /* T40 and T23 both order each ISP MMIO write before issuing the next
      * command.  This is required for RAM-port transactions such as TMO,
      * where repeated writes to the same data register must not coalesce or
@@ -132967,27 +133040,12 @@ int32_t system_reg_write(uint32_t a0, uint32_t a1)
     wmb();
     return 0;
 #else
-    uintptr_t *v0 = 0;
+    struct t41_subdev_regs *sd = (struct t41_subdev_regs *)(uintptr_t)ispcore_sd;
 
-    v0 = (unsigned int *)&ispcore_sd;
-
-    v0 = *(uint32_t *)((char *)((char *)&ispcore_sd));
-    v0 = *(uint32_t *)((char *)v0 + 232);
-    a0 = v0 + a0;
-    *(uint32_t *)((char *)a0 + 0) = a1;
-
-    v0 = 0;
-
+    *(uint32_t *)((char *)sd->base + reg) = value;
     return 0;
 #endif
 }
-
-/* Register window of the recovered T41 extended subdevice.  The offset comes
- * from tx_isp_subdev_abi.h, the same prefix the clock view above uses. */
-struct t41_subdev_regs {
-	uint8_t reserved_00[TX_ISP_ABI_EXTENDED_SUBDEV_BASE_OFFSET];
-	void __iomem *base;		/* +0xe8 */
-};
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072500 origin=model_output original=system_reg_read */
 int32_t system_reg_read(int32_t reg)
