@@ -25473,7 +25473,7 @@ int frame_channel_open(struct inode *inode, struct file *file)
 		int error = result;
 
 		result = channel->channel_num;
-		({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] Frame channel%d is unavailable!\n")), "r"((uintptr_t)("frame_channel_open"))); isp_printf(2, t41_pf_94, t41_pf_93, __LINE__, result); });
+		({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] Frame channel%d is unavailable!\n")), "r"((uintptr_t)("frame_channel_open"))); isp_printf(2, t41_pf_94, t41_pf_93, 27382 /* fixed: __LINE__ shifted with every edit above (DeepSeek #539 rebuild) */, result); });
 		printk(KERN_WARNING
 		       "t41: framechan open rejected channel=%u state=%u\n",
 		       result, channel->state);
