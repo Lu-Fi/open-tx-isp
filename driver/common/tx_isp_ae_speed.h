@@ -114,9 +114,9 @@ static inline uint32_t tx_isp_ae_speed_up_boost(const struct tx_isp_ae_speed_sta
  * tx_isp_ae_speed_predict), and steps it with one linear law, gain 0.4, no knee (tx_isp_ae_speed_law4) whenever the
  * measured luma is below the target; an over-exposed (possibly clipped) measured luma takes the set-1 stock law on the
  * measured luma, whose clip boost the linear law lacks.  Words, #1155 clamp and #1156 guard as set 1.  Sim
- * (audit/oimpplus1203/ae/m8table.txt, EffectFrame 2 = 3 runs): lamp to 1/4 0.53 -> 0.27 s, x0.7 0.53 -> 0.07 s,
- * AE comp rise 3.73 -> 1.73 s, falls equal, EV excursion <= 1.04x; EffectFrame one run too short (real delay 4 runs):
- * 1.36x on a rise, as set 1 there (1.42x).  Drivers without the law run set 4 as set 1.
+ * (audit/oimpplus1203/ae/final_steps.txt, EffectFrame 2 = 3 runs): lamp to 1/4 0.53 -> 0.27 s, x0.7 0.53 -> 0.20 s,
+ * AE comp rise 3.67 -> 2.00 s, falls equal, EV excursion <= 1.01x; EffectFrame one run too short (real delay 4 runs):
+ * 1.35-1.40x on a rise (set 1 there 1.15-1.40x).  Drivers without the law run set 4 as set 1.
  */
 #define TX_ISP_AE_SPEED_LATCOMP 4
 #define TX_ISP_AE_SPEED_L4_GAIN 0x19a	/* Q10, 0.4 */

@@ -39,9 +39,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   one linear law (gain 0.4, no knee) while the measured luma is below the target; an over-exposed measured luma keeps
   the set-1 stock law (clip boost). Words, #1155 clamp 0.5..1.5 and #1156 guard as set 1; the scene-mode phase sees
   the measured luma. Default never 4; T21 / T23 / T40 / T41 run 4 as set 1.
-- Sim (`audit/oimpplus1203/ae/m8table.txt`, EffectFrame 2): lamp to 1/4 0.53 -> 0.27 s, x0.7 0.53 -> 0.07 s, AE comp
-  rise 3.73 -> 1.73 s, falls equal, EV excursion <= 1.04x; wrong EffectFrame: one run too long = no overshoot, one
-  run too short = 1.36x on a rise (set 1 there: 1.42x).
+- Sim (`audit/oimpplus1203/ae/final_steps.txt`, real bin rise step, with the #1156 guard, EffectFrame 2): lamp to 1/4
+  0.53 -> 0.27 s, x0.7 0.53 -> 0.20 s, AE comp rise 3.67 -> 2.00 s, falls equal, EV excursion <= 1.01x on steps
+  (1.09x on the AE comp fall); wrong EffectFrame: one run too long = no overshoot, one run too short = 1.35-1.40x on
+  rises (set 1 there 1.15-1.40x, set 0 1.68x) and x1/4 slower (1.93 s). Steady state (`final_steady.txt`) equal to the
+  vendor set.
 - Off = vendor: `t31_selforacle_aesp1126` (ae_speed 0 / 3) bit-identical; host test `ae_speed_guard_host` covers the
   set-4 helpers. Device proof owed (T31 box slot).
 
