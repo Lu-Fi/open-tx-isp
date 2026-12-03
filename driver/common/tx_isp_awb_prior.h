@@ -20,7 +20,8 @@
  *
  * tx_isp_awb_prior_mix() is the 4-knot / mesh blend leaf; blending the two zone-weight meshes is OUR
  * step (no vendor blends meshes: T23 and T41 still switch the mesh at mode1), documented as such.
- * Nothing here is called by a driver unless its awb_ev_blend switch is set (default 0).
+ * tx_isp_awb_prior_t23() and tx_isp_awb_prior_t23_zone() are vendor steps: the T23 runtime runs them every frame
+ * (openimp #1136); tx_isp_awb_prior_mix() on meshes only runs with an awb_ev_blend switch set (default 0).
  */
 #ifndef TX_ISP_AWB_PRIOR_H
 #define TX_ISP_AWB_PRIOR_H
@@ -161,6 +162,131 @@ in_off:
 	}
 	/* outdoor enable word neither 0 nor 1: the vendor leaves both buffers as they are */
 	return region;
+}
+
+/*
+ * The per-zone CT-prior step of the T23 vendor Tiziano_Awb_Ct_Detect (tx-isp-t23.ko md5 7695c89c, nm 0x14188,
+ * Ghidra t23 0x24298), openimp #1136.  With _awb_ct_wgt_inter[0] == 1 (the pair tx_isp_awb_prior_t23 builds) the
+ * vendor multiplies every zone's mesh weight by func_zone_ct_weight (nm 0x140b0): 0x100 inside th[0..2], the floor
+ * wgt[1] outside (th[1], th[3]), linear ramps between (slopes precomputed once per frame), on the zone CT read from
+ * the colour-temperature mesh (_color_temp_mesh, Ct_Detect arg 12) with the vendor's own interpolation
+ * (ISPAWBInterpolation1 nm 0x13f60 along R/G, ISPAWBInterpolation2 nm 0x14010 along B/G, fix_point_mult2_32 nm 0x13824,
+ * fix_point_div_32 nm 0x13894).  Done before the light-source maximum (vendor order).
+ * tools/ko_emu/oracle_t23_awb_ctdet.py runs the vendor Ct_Detect with the prior off and on and checks
+ * tx_isp_awb_prior_t23_zone(off weight) == on weight for every zone.
+ */
+static inline unsigned int tx_isp_awb_prior_fmul(unsigned int s, unsigned int a, unsigned int b)
+{
+	unsigned int m = s ? (1U << s) - 1 : ~0U;
+
+	return (a & m) * (b >> s) + (a >> s) * (b & m) + ((a >> s) * (b >> s) << s) + (((a & m) * (b & m)) >> s);
+}
+
+/* fix_point_div_32; b == 0 is not trapped by the vendor (MIPS divu, result undefined): 0 here */
+static inline unsigned int tx_isp_awb_prior_fdiv(unsigned int s, unsigned int a, unsigned int b)
+{
+	unsigned int i, rem, frac = 0;
+
+	if (!b)
+		return 0;
+	rem = a % b;
+	for (i = 0; i < s; ++i) {
+		rem <<= 1;
+		frac <<= 1;
+		if (rem >= b) {
+			rem -= b;
+			frac |= 1;
+		}
+	}
+	return frac | (a / b << s);
+}
+
+/* ISPAWBInterpolation1 (y raw) / ISPAWBInterpolation2 (y in Q s): x in Q s, x0 / x1 integer knots */
+static inline unsigned int tx_isp_awb_prior_ip(unsigned int s, unsigned int x, unsigned int x0, unsigned int x1,
+					       unsigned int y0, unsigned int y1, int raw)
+{
+	unsigned int d = x - (x0 << s), span = (x1 - x0) << s, v;
+
+	if (y1 < y0) {
+		v = tx_isp_awb_prior_fdiv(s, tx_isp_awb_prior_fmul(s, raw ? (y0 - y1) << s : y0 - y1, d), span);
+		return (raw ? y0 << s : y0) - v;
+	}
+	v = tx_isp_awb_prior_fdiv(s, tx_isp_awb_prior_fmul(s, raw ? (y1 - y0) << s : y1 - y0, d), span);
+	return (raw ? y0 << s : y0) + v;
+}
+
+/* knot index as the vendor: 15 at the last knot, else k + 1 with pos[k] << s <= x < pos[k + 1] << s */
+static inline unsigned int tx_isp_awb_prior_knot(unsigned int s, unsigned int x, const unsigned int *pos)
+{
+	unsigned int k;
+
+	if (x == pos[14] << s)
+		return 15;
+	for (k = 0; k < 14; ++k)
+		if (pos[k] << s <= x && x < pos[k + 1] << s)
+			return k + 1;
+	return 15;
+}
+
+/* slopes of the two ramps (Ct_Detect: once per frame when wgt[0] == 1) */
+static inline void tx_isp_awb_prior_t23_slopes(unsigned int s, const unsigned int th[4], unsigned int floor_w,
+					       unsigned int *hi, unsigned int *lo)
+{
+	unsigned int f = (0x100 - floor_w) << s;
+
+	*hi = tx_isp_awb_prior_fdiv(s, f, (th[3] - th[2]) << s);
+	*lo = tx_isp_awb_prior_fdiv(s, f, (th[0] - th[1]) << s);
+}
+
+/*
+ * One zone: rg / bg = the zone ratios clamped to [pos[0], pos[14]] (Q s), w = its mesh weight (Q s), ctm = the
+ * colour-temperature mesh (15 x 15, row = B/G knot).  Returns the weight after the CT prior.
+ */
+static inline unsigned int tx_isp_awb_prior_t23_zone(unsigned int s, unsigned int rg, unsigned int bg,
+						     const unsigned int *rp, const unsigned int *bp,
+						     const unsigned int *ctm, unsigned int w, const unsigned int th[4],
+						     unsigned int floor_w, unsigned int hi, unsigned int lo)
+{
+	unsigned int i = tx_isp_awb_prior_knot(s, rg, rp), j, ct, f, d, slope;
+
+	if (!i)
+		return w;
+	if (bg == bp[14] << s) {
+		if (i == 15)
+			ct = ctm[224];
+		else
+			ct = tx_isp_awb_prior_ip(s, rg, rp[i - 1], rp[i], ctm[210 + i - 1], ctm[210 + i], 1) >> s;
+	} else {
+		j = tx_isp_awb_prior_knot(s, bg, bp);
+		if (i == 15)
+			ct = tx_isp_awb_prior_ip(s, bg, bp[j - 1], bp[j], ctm[(j - 1) * 15 + 14], ctm[j * 15 + 14], 1) >> s;
+		else
+			ct = tx_isp_awb_prior_ip(s, bg, bp[j - 1], bp[j],
+				tx_isp_awb_prior_ip(s, rg, rp[i - 1], rp[i], ctm[(j - 1) * 15 + i - 1], ctm[(j - 1) * 15 + i], 1),
+				tx_isp_awb_prior_ip(s, rg, rp[i - 1], rp[i], ctm[j * 15 + i - 1], ctm[j * 15 + i], 1), 0) >> s;
+	}
+	/* a zero mesh CT: the vendor's 1000000 / 0 is an untrapped MIPS divu (undefined); taken as an infinite CT
+	 * (floor weight), which is also what the vendor gives in the emulator */
+	ct = ct ? 1000000U / ct : ~0U;
+	/* func_zone_ct_weight */
+	if (ct < th[3] && th[1] < ct) {
+		if (th[2] < ct) {
+			d = th[3] - ct;
+			slope = hi;
+		} else {
+			d = ct - th[1];
+			slope = lo;
+			if (th[0] <= ct) {
+				f = 0x100U << s;
+				goto out;
+			}
+		}
+		f = (floor_w << s) + tx_isp_awb_prior_fmul(s, d << s, slope);
+	} else {
+		f = floor_w << s;
+	}
+out:
+	return tx_isp_awb_prior_fdiv(s, tx_isp_awb_prior_fmul(s, w, f), 0x100U << s);
 }
 
 #endif /* TX_ISP_AWB_PRIOR_H */

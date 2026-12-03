@@ -112,6 +112,31 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/awb_ext_host.c` keeps the T41 / T32 cross-check with `TX_ISP_AWB_HOLD_N 1`; new
   `tests/awb_hold_hygiene_host.c` (mean of 4 with one transitional point, fewer points, invalidate, switch 0).
   awb_grayworld_host / awb_ext_host PASS.
+## 2026-12-03: T23 AWB CT prior like the vendor (openimp #1136)
+
+- The live T23 AWB (`driver/t23/tx_isp_t23_awb_runtime.inc`, regtrace_t23_awb_hlil_calculate) had no CT-prior step.
+  The stock module (tx-isp-t23.ko md5 7695c89c) does it every frame: `JZ_Isp_Awb` (nm 0x1f5ac) blends the bin's CT
+  thresholds (lux high -> lux low -> indoor) and CT-prior pair over the EV into `_awb_ct_th_inter` / `_awb_ct_wgt_inter`
+  (.bss, kept between frames), and with `_awb_ct_wgt_inter[0] == 1` `Tiziano_Awb_Ct_Detect` (nm 0x14188) multiplies
+  every zone's mesh weight by `func_zone_ct_weight` (nm 0x140b0) on the zone CT from `_color_temp_mesh`
+  (ISPAWBInterpolation1/2 nm 0x13f60 / 0x14010), before the light-source maximum; the cluster stage sees the same
+  weights. The runtime now runs both steps (`tx_isp_awb_prior_t23`, new `tx_isp_awb_prior_t23_zone` in
+  `driver/common/tx_isp_awb_prior.h`) on the zone and the cluster weights; tables read by the AWB loader at bin offsets
+  0x11f8 / 0x1228 (`regtrace_t23_awb_ct_load`); state in `t23_awb_ctp` (`tx_isp_t23_awb_x.c`), counter
+  `awb_ct_prior_runs`. Vendor step, not a switch; the oimp_awb_plus switches (`awb_ev_blend`, `awb_sat_weight`) stay
+  default 0 and unchanged.
+- Which bins use it: the enable words are 0 in most T23 bins (sc1a4t, sc2336p, ...: no change), set in sc3336,
+  jxh63p (both pairs), gc2083, gc1084-okam_qc3 (day), sc301iot (night) of the thingino sensor-iq set.
+- Proof: `tools/ko_emu/oracle_t23_awb_ctdet.py` runs the vendor Ct_Detect (Unicorn) with the prior off and on and
+  compares every zone with the C leaf: 300 scenes x 225 zones, 0 mismatches (138 bin banks of the T23 IQ set + random
+  tables, all mesh branches incl. last-knot row / column / corner); the table step 3000/0 (oracle_t23_awb_prior.py).
+  A zero mesh CT (vendor: untrapped `divu` by 0) is taken as an infinite CT (floor weight), as in the emulated vendor.
+  Guards: `tests/check_t23_awb_ct_prior_1136.sh --mutate`, `tests/awb_ext_host.sh` (oracle + slope mutation with
+  T23_OEM_KO). check-soc t23: changed code only in the AWB runtime / loader, .bss layout moved (colour-temperature mesh
+  referenced earlier: address-only diffs).
+- Device (T23 Jooan .30, sc1a4t): runtime reload, stock bin: prior inactive (runs 0), gains as before; bin copy with
+  the enable words set: `awb_ct_prior_runs` counts every frame, gains plausible, snapshot 200, 0 oops; installed ko
+  back. Owed: light-box AWB rows on a T23 with a prior-enabled bin (CT switch), vendor vs open.
 
 ## 2026-12-03: T31 `isp_memopt` default 0 like the stock module (openimp #1154)
 

@@ -26,6 +26,14 @@ struct t23_awb_x_state {
 extern unsigned int awb_ev_blend, awb_sat_weight;
 extern struct t23_awb_x_state t23_awb_x;
 
+/* #1136 vendor CT prior (not a switch): the bin's CT thresholds (lux high, lux low, indoor; 4 words each) and CT-prior
+ * pairs (outdoor, indoor), the vendor _awb_ct_th_inter[4] + _awb_ct_wgt_inter[2] (.bss, kept from frame to frame), the
+ * two ramp slopes of the frame and a counter.  Kept out of tx_isp_t23_core.o (its .bss layout stays as it was). */
+struct t23_awb_ctp_state {
+	unsigned int th[12], para[4], inter[6], slope[2], runs;
+};
+extern struct t23_awb_ctp_state t23_awb_ctp;
+
 /* the mesh regtrace_t23_awb_hlil_calculate uses: stock = indoor ? in : ot */
 static inline const unsigned int *t23_awb_mesh_pick(unsigned int b, int indoor, unsigned int ev, unsigned int m0,
 						     unsigned int m1, const unsigned int *ot, const unsigned int *in,

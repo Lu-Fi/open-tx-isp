@@ -499,6 +499,41 @@ static uint32_t regtrace_t23_awb_hlil_light_source_weight_q(uint32_t rg_q,
 }
 
 /*
+ * #1136: the CT prior of the vendor T23 AWB.  Every frame the vendor JZ_Isp_Awb (tx-isp-t23.ko nm 0x1f5ac) blends
+ * the bin's CT thresholds and CT-prior pair over the EV into _awb_ct_th_inter / _awb_ct_wgt_inter
+ * (tx_isp_awb_prior_t23); with _awb_ct_wgt_inter[0] == 1 its Tiziano_Awb_Ct_Detect (nm 0x14188) then weighs every
+ * zone's mesh weight by the zone CT (func_zone_ct_weight nm 0x140b0, tx_isp_awb_prior_t23_zone), before the
+ * light-source maximum and the cluster stage.  Bins with both enable words 0 (e.g. sc1a4t, sc2336p) are unchanged.
+ */
+static void regtrace_t23_awb_ct_prior_frame(void)
+{
+    const unsigned int mode[2] = { REGTRACE_T23_AWB_HLIL_OUTDOOR_EV, REGTRACE_T23_AWB_HLIL_INDOOR_EV };
+    unsigned int *inter = t23_awb_ctp.inter;
+
+    tx_isp_awb_prior_t23(regtrace_t23_ae_ev_q10(), mode, t23_awb_ctp.th,
+                         t23_awb_ctp.th + 4, t23_awb_ctp.th + 8,
+                         t23_awb_ctp.para, t23_awb_ctp.para + 2, inter, inter + 4);
+    if (inter[4] != 1U)
+        return;
+    tx_isp_awb_prior_t23_slopes(REGTRACE_T23_AWB_HLIL_POINT_POSITION, inter, inter[5],
+                                &t23_awb_ctp.slope[0], &t23_awb_ctp.slope[1]);
+    t23_awb_ctp.runs++;
+}
+
+/* zone weight after the CT prior (rg_q / bg_q clamped to the knots, as the mesh lookup) */
+static uint32_t regtrace_t23_awb_ct_prior_w(uint32_t rg_q, uint32_t bg_q, uint32_t w)
+{
+    const unsigned int *inter = t23_awb_ctp.inter;
+
+    if (inter[4] != 1U)
+        return w;
+    return tx_isp_awb_prior_t23_zone(REGTRACE_T23_AWB_HLIL_POINT_POSITION, rg_q, bg_q,
+                                     regtrace_t23_awb_hlil_rg_positions, regtrace_t23_awb_hlil_bg_positions,
+                                     regtrace_t23_awb_hlil_color_temperature_mesh, w, inter, inter[5],
+                                     t23_awb_ctp.slope[0], t23_awb_ctp.slope[1]);
+}
+
+/*
  * The cluster part of stock Tiziano_Awb_Ct_Detect.  Every run fills the
  * rg/bg histogram of the 225 zones as stock does (it is state of the next
  * cluster run); with the cluster object enabled (ClusterEn == 1) the zone
@@ -529,7 +564,7 @@ static void regtrace_t23_awb_cluster_stage(
         b = min(b, regtrace_t23_awb_hlil_bg_positions[14] << q);
         zr[i] = r;
         zb[i] = b;
-        zw[i] = regtrace_t23_awb_hlil_mesh_q(mesh, r, b);
+        zw[i] = regtrace_t23_awb_ct_prior_w(r, b, regtrace_t23_awb_hlil_mesh_q(mesh, r, b));
         if (indoor)
             zw[i] = max(zw[i],
                         regtrace_t23_awb_hlil_light_source_weight_q(r, b));
@@ -576,6 +611,7 @@ static int regtrace_t23_awb_hlil_calculate(
         regtrace_t23_awb_hlil_outdoor_ct_weight_mesh, regtrace_t23_awb_hlil_indoor_ct_weight_mesh, &t23_awb_x);
     uint32_t i;
 
+    regtrace_t23_awb_ct_prior_frame();	/* #1136, vendor JZ_Isp_Awb table step */
     coefficient_rg_q = regtrace_t23_awb_hlil_mul_q(
         0x100U << q, regtrace_t23_awb_hlil_wb_static[0]);
     coefficient_bg_q = regtrace_t23_awb_hlil_mul_q(
@@ -636,9 +672,9 @@ static int regtrace_t23_awb_hlil_calculate(
         regtrace_t23_awb_hlil_ratio[i] = rg_q;
         regtrace_t23_awb_hlil_ratio[bg_offset + i] = bg_q;
         regtrace_t23_awb_hlil_pixel_weight[i] = pixels;
-        regtrace_t23_awb_hlil_mesh_weight[i] =
+        regtrace_t23_awb_hlil_mesh_weight[i] = regtrace_t23_awb_ct_prior_w(rg_q, bg_q,	/* #1136 */
             regtrace_t23_awb_hlil_mesh_q(
-                rgbg_weight_mesh, rg_q, bg_q);
+                rgbg_weight_mesh, rg_q, bg_q));
         used_max_pixels = max(used_max_pixels, pixels);
         active_zones++;
     }

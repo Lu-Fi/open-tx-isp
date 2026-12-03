@@ -13464,7 +13464,7 @@ static int regtrace_t23_source_awb_hlil_load_tuning(void)
     REGTRACE_T23_AWB_READ(REGTRACE_T23_AWB_BG_POSITIONS_OFFSET,
                          regtrace_t23_awb_hlil_bg_positions);
     REGTRACE_T23_AWB_READ(REGTRACE_T23_AWB_DISTANCE_OFFSET,
-                         regtrace_t23_awb_hlil_distance_parameters);
+                         regtrace_t23_awb_hlil_distance_parameters); ret = regtrace_t23_awb_ct_load(); if (ret) return ret;	/* #1136 */
     REGTRACE_T23_AWB_READ(REGTRACE_T23_AWB_INDOOR_MESH_OFFSET,
                          regtrace_t23_awb_hlil_indoor_ct_weight_mesh);
     REGTRACE_T23_AWB_READ(REGTRACE_T23_AWB_CT_MESH_OFFSET,

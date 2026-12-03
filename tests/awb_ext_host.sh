@@ -2,7 +2,8 @@
 # AWB study 2026-12-02 (#1133, A' / B / C): build + run tests/awb_ext_host.c (shared leaves vs the T41 / T32 ports, tiziano-1
 # adapter switch-off byte identity and restore), then mutations that must be caught.  With T23_OEM_KO (vendor tx-isp-t23.ko)
 # and python3 unicorn + pyelftools also the B leaf against the vendor T23 JZ_Isp_Awb table step (tools/ko_emu/
-# oracle_t23_awb_prior.py), else that part is SKIPped (error with T40_ORACLE_STRICT=1).
+# oracle_t23_awb_prior.py) and the #1136 per-zone CT prior against the vendor Tiziano_Awb_Ct_Detect (oracle_t23_awb_ctdet.py,
+# T23_BINS = optional IQ bins), else that part is SKIPped (error with T40_ORACLE_STRICT=1).
 cd "$(dirname "$0")" || exit 2
 CC=${CC:-cc}; W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 run() {  # $1 = driver root, $2 = tag
@@ -31,6 +32,13 @@ mut offwrite common/tx_isp_awb_t1x.h 's/	if ((!b \&\& !c) || !t)/	if (!t)/; s/	i
 [ $fail = 0 ] || { echo "awb_ext_host: FAIL (mutation)"; exit 1; }
 if [ -r "${T23_OEM_KO:-}" ] && python3 -c 'import unicorn, elftools' 2>/dev/null; then
 	python3 ../tools/ko_emu/oracle_t23_awb_prior.py "$T23_OEM_KO" "$W/real/t" --n 3000 | tail -3 || { echo "awb_ext_host: FAIL (T23 vendor prior oracle)"; exit 1; }
+	# #1136: per-zone CT prior vs the vendor Tiziano_Awb_Ct_Detect (T23_BINS = optional T23 IQ bins for real tables)
+	python3 ../tools/ko_emu/oracle_t23_awb_ctdet.py "$T23_OEM_KO" "$W/real/t" ${T23_BINS:-} --n 40 | tail -3 || { echo "awb_ext_host: FAIL (T23 vendor Ct_Detect prior oracle)"; exit 1; }
+	mut ctslope common/tx_isp_awb_prior.h 's/\t\t\tslope = hi;/\t\t\tslope = hi + 1;/' >/dev/null 2>&1
+	[ -x "$W/rctslope/t" ] || { echo "awb_ext_host: FAIL (ctslope mutation not built)"; exit 1; }
+	python3 ../tools/ko_emu/oracle_t23_awb_ctdet.py "$T23_OEM_KO" "$W/rctslope/t" --n 15 >/dev/null 2>&1 \
+		&& { echo "awb_ext_host: FAIL (Ct_Detect oracle missed the slope mutation)"; exit 1; }
+	echo "awb_ext_host: Ct_Detect oracle mutation ctslope detected"
 else
 	echo "awb_ext_host: T23 vendor prior oracle SKIP (set T23_OEM_KO, python3 unicorn + pyelftools)"
 	[ -z "${T40_ORACLE_STRICT:-}" ] || exit 1

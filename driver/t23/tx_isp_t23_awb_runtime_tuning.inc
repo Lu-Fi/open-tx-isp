@@ -37,6 +37,23 @@ static uint32_t regtrace_t23_awb_hlil_light_sources[20];
 static uint32_t regtrace_t23_awb_hlil_rg_positions[15];
 static uint32_t regtrace_t23_awb_hlil_bg_positions[15];
 static uint32_t regtrace_t23_awb_hlil_distance_parameters[3];
+#include "tx_isp_t23_awb_x.h"	/* #1136: t23_awb_ctp (vendor CT prior state) */
+#define REGTRACE_T23_AWB_CT_TH_OFFSET   0x11f8U	/* bin file offset: 0x18 header + (vendor tparams 0x142e0 - 0x13100) */
+#define REGTRACE_T23_AWB_CT_PARA_OFFSET 0x1228U	/* vendor tparams 0x14310 (_awb_ct_para_ot, _awb_ct_para_in) */
+
+/* called by the AWB tuning loader (tx_isp_t23_core.c, line-neutral); the _inter buffers start as the vendor .bss */
+static int regtrace_t23_awb_ct_load(void)
+{
+    int ret = regtrace_t23_read_tuning_data(REGTRACE_T23_AWB_CT_TH_OFFSET, t23_awb_ctp.th,
+                                            sizeof(t23_awb_ctp.th));
+
+    if (!ret)
+        ret = regtrace_t23_read_tuning_data(REGTRACE_T23_AWB_CT_PARA_OFFSET, t23_awb_ctp.para,
+                                            sizeof(t23_awb_ctp.para));
+    if (!ret)
+        memset(t23_awb_ctp.inter, 0, sizeof(t23_awb_ctp.inter));
+    return ret;
+}
 static uint32_t regtrace_t23_awb_hlil_indoor_ct_weight_mesh[225];
 static uint32_t regtrace_t23_awb_hlil_color_temperature_mesh[225];
 static uint32_t regtrace_t23_awb_hlil_zone_weight_mesh[225];

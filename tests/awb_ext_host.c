@@ -353,10 +353,44 @@ static void test_t23(void)
 	printf("awb_ext_host: T23 runtime hooks: 3000 frames (off = stock, %u mesh blends, %u weighted)\n", blends, weighted);
 }
 
+/* #1136 "zone-cli": per line "q floor th[4] rp[15] bp[15] ctm[225] n (rg bg w) x n" (rg / bg clamped, Q q), prints the
+ * n weights after the T23 vendor CT prior (tools/ko_emu/oracle_t23_awb_ctdet.py vs Tiziano_Awb_Ct_Detect) */
+static int zone_cli(void)
+{
+	unsigned int q, fl, th[4], rp[15], bp[15], ctm[225], n, k, rg, bg, w, hi, lo;
+
+	while (scanf("%u %u", &q, &fl) == 2) {
+		for (k = 0; k < 4; k++)
+			if (scanf("%u", &th[k]) != 1)
+				return 2;
+		for (k = 0; k < 15; k++)
+			if (scanf("%u", &rp[k]) != 1)
+				return 2;
+		for (k = 0; k < 15; k++)
+			if (scanf("%u", &bp[k]) != 1)
+				return 2;
+		for (k = 0; k < 225; k++)
+			if (scanf("%u", &ctm[k]) != 1)
+				return 2;
+		if (scanf("%u", &n) != 1)
+			return 2;
+		tx_isp_awb_prior_t23_slopes(q, th, fl, &hi, &lo);
+		for (k = 0; k < n; k++) {
+			if (scanf("%u %u %u", &rg, &bg, &w) != 3)
+				return 2;
+			printf("%s%u", k ? " " : "", tx_isp_awb_prior_t23_zone(q, rg, bg, rp, bp, ctm, w, th, fl, hi, lo));
+		}
+		printf("\n");
+	}
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc > 1 && !strcmp(argv[1], "prior-cli"))
 		return prior_cli();
+	if (argc > 1 && !strcmp(argv[1], "zone-cli"))
+		return zone_cli();
 	test_prior();
 	test_satw();
 	test_hold();
