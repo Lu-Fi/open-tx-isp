@@ -3,7 +3,8 @@
 # 1. Model check: stock tisp_wdr_get_data 0x3c4bc..0x3c4f8 (tx-isp-t41.ko 1.2.5, md5 4bf4e6fb) unpacks four 24-bit
 #    sums from 12 packed bytes with lw, srl 24 + lwl 6, lhu + lwl 9, lwr 9 (mask 0xffffff).  A little-endian MIPS32
 #    lwl/lwr model over 20000 random word-aligned buffers must give the byte formula b[3k] | b[3k+1]<<8 | b[3k+2]<<16.
-# 2. Source guard: the C block uses that byte formula for all four outputs and no dropped lwl/lwr is left in it.
+# 2. Source guard: the readable tisp_wdr_get_data uses that byte formula (block sums + short histogram) and has no
+#    lifted &ivdc_threshold_line + stock .bss offset left.  Full stock-vs-ours run: tools/ko_emu/oracle_t41_wdr_get_data.py.
 # --mutate: a wrong byte index in the source must fail.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t41}
@@ -31,20 +32,29 @@ for _ in range(20000):
     if [o0, o1, o2, o3] != want:
         print('check_t41_wdr_unpack_1132: lwl/lwr model differs', [o0, o1, o2, o3], want); raise SystemExit(1)
 PY
-run() {
-	body=$(awk '/^tisp_wdr_get_data0x5bc:$/{p=1} p{print} p&&/goto tisp_wdr_get_data0x260;/{exit}' "$1")
-	for k in 0 1 2 3; do
-		b=$((k*3)); pat="(uint32_t)pk\[$b\] | (uint32_t)pk\[$((b+1))\] << 8 | (uint32_t)pk\[$((b+2))\] << 16"
-		echo "$body" | grep -q "$pat" || { echo "check_t41_wdr_unpack_1132: output $k is not bytes $b..$((b+2))"; return 1; }
-	done
-	echo "$body" | grep -q 'asm: .*lw[lr]' && { echo "check_t41_wdr_unpack_1132: dropped lwl/lwr left in the block"; return 1; }
+run() {	# the readable tisp_wdr_get_data (#1132 rewrite): both 24-bit unpacks, no stock .bss offsets left
+	body=$(awk '/^int32_t tisp_wdr_get_data\(uint32_t a0, uintptr_t a1\)$/{p=1} p{print} p&&/^}/{exit}' "$1")
+	[ -n "$body" ] || { echo "check_t41_wdr_unpack_1132: tisp_wdr_get_data not found"; return 1; }
+	echo "$body" | grep -qF 'sum[i] = b[3 * i] | b[3 * i + 1] << 8 | (uint32_t)b[3 * i + 2] << 16;' \
+		|| { echo "check_t41_wdr_unpack_1132: block sums are not 24-bit bytes 3i..3i+2"; return 1; }
+	echo "$body" | grep -qF 'hs[i] = b[1368 + 3 * i] | b[1368 + 3 * i + 1] << 8 | (uint32_t)b[1368 + 3 * i + 2] << 16;' \
+		|| { echo "check_t41_wdr_unpack_1132: short histogram is not 24-bit bytes 1368+3i.."; return 1; }
+	echo "$body" | grep -q 'ivdc_threshold_line\|asm: .*lw[lr]' && { echo "check_t41_wdr_unpack_1132: lifted .bss offsets / dropped lwl/lwr left"; return 1; }
 	return 0
 }
 run "$f" || exit 1
-echo "check_t41_wdr_unpack_1132: ok (lwl/lwr model = byte formula, C block unpacks 4 x 24 bit)"
+echo "check_t41_wdr_unpack_1132: ok (lwl/lwr model = byte formula, readable C unpacks 24 bit, no lifted .bss offsets)"
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
-sed 's/(uint32_t)pk\[9\] | (uint32_t)pk\[10\] << 8/(uint32_t)pk[8] | (uint32_t)pk[10] << 8/' "$f" > "$tmp"
+sed 's/hs\[i\] = b\[1368 + 3 \* i\] | b\[1368 + 3 \* i + 1\] << 8/hs[i] = b[1368 + 3 * i] | b[1368 + 3 * i] << 8/' "$f" > "$tmp"
 cmp -s "$tmp" "$f" && { echo "check_t41_wdr_unpack_1132: mutation did not apply"; exit 1; }
 run "$tmp" >/dev/null && { echo "check_t41_wdr_unpack_1132: mutation not caught"; exit 1; }
 echo "check_t41_wdr_unpack_1132: --mutate ok"
+# full stock-vs-ours run (Unicorn) when the stock ko (T41_OEM_KO, md5 4bf4e6fb) and a mipsel tx_isp_t41_recovered.o
+# (T41_OBJ, the .o: the module link drops local symbols) are given
+if [ -r "${T41_OEM_KO:-}" ] && [ -r "${T41_OBJ:-}" ] && python3 -c 'import unicorn, elftools' 2>/dev/null; then
+	python3 "$(dirname "$0")/../tools/ko_emu/oracle_t41_wdr_get_data.py" "$T41_OEM_KO" "$T41_OBJ" --n 60 | tail -2 \
+		|| { echo "check_t41_wdr_unpack_1132: FAIL (stock oracle)"; exit 1; }
+else
+	echo "check_t41_wdr_unpack_1132: stock oracle SKIP (T41_OEM_KO / T41_OBJ)"
+fi

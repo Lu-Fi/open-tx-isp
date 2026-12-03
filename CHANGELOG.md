@@ -137,6 +137,24 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device (T23 Jooan .30, sc1a4t): runtime reload, stock bin: prior inactive (runs 0), gains as before; bin copy with
   the enable words set: `awb_ct_prior_runs` counts every frame, gains plausible, snapshot 200, 0 oops; installed ko
   back. Owed: light-box AWB rows on a T23 with a prior-enabled bin (CT switch), vendor vs open.
+## 2026-12-03: T41 tisp_wdr_get_data rewritten as readable C, bit-exact with stock (openimp #1132)
+
+- The lifted `tisp_wdr_get_data` (driver/t41/tx_isp_t41_recovered.c) was not only missing the lwl/lwr of the
+  24-bit unpacks (#1132 first fix, model check): it reached every WDR pointer through `&ivdc_threshold_line` (a lone
+  int module parameter) + the stock .bss offsets 16082..16192 / 16248, i.e. outside our object, and its control flow
+  had stores of uninitialised registers. In Unicorn the old body stops on an unmapped read at the first call (on a
+  camera: oops as soon as WDR statistics arrive).
+- Now readable C after stock tx-isp-t41.ko (md5 4bf4e6fb) nm 0x3bf00 (0x5fc bytes), stock .bss names from its symbol
+  table (stat_en 0x3ed2, wdr_frm_num 0x3ed3, hist_short 0x3f0c .. wdr_hist_R0 0x3f40, wdr_info 0x3f78): 450 24-bit
+  block sums split long / short by rows of 15, max values / rates from words 338..341, 160 24-bit short histogram
+  bins from word 342, the six 256-bin 21-bit RGB histograms from words 462..1485 only with stat_en == 1, the
+  stock's zeroed "last" values (memset before memcpy, kept), signed halving with wdr_frm_num, copies into the
+  output block of wdr_info[ch] + 24.
+- Proof: `tools/ko_emu/oracle_t41_wdr_get_data.py` (stock ko vs our tx_isp_t41_recovered.o, same buffers behind
+  both sides' pointer variables): 400 random cases (all bits of the statistics block random, stat_en 1/0/other,
+  wdr_frm_num set/clear), 0 mismatches. Guard `tests/check_t41_wdr_unpack_1132.sh --mutate` updated (source
+  form + mutation; runs the oracle when T41_OEM_KO / T41_OBJ are set). check-soc t41: only tisp_wdr_get_data and
+  its caller tisp_wdr_interrupt_static (scheduling) change. Device proof owed: needs a WDR sensor mode on T41.
 
 ## 2026-12-03: T31 `isp_memopt` default 0 like the stock module (openimp #1154)
 

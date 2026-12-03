@@ -79991,398 +79991,98 @@ tisp_wdr_process0x2d0:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003bec0 origin=fragment_seed original=tisp_wdr_get_data */
 int32_t tisp_wdr_get_data(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t *local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t *local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uintptr_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t *s6 = 0;
-    uintptr_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t t0 = 0;
-    uintptr_t *t1 = 0;
-    uintptr_t *t2 = 0;
-    uintptr_t *t3 = 0;
-    uintptr_t *t4 = 0;
-    uint32_t *t5 = 0;
-    uint32_t t6 = 0;
-    uint32_t *t7 = 0;
-    uint32_t *t8 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-    s5 = (uintptr_t)&ivdc_threshold_line;
-
-    local_40 = s8;
-    s5 = s5 + 16248;
-    s8 = a0 << 2;
-    local_44 = ra;
-    local_3c = s7;
-    local_38 = s6;
-    local_30 = s4;
-    local_2c = s3;
-    local_28 = s2;
-    local_24 = s1;
-    local_20 = s0;
-    v0 = s8 + s5;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = (unsigned int *)&ivdc_threshold_line;
-    a0 = *(uint32_t *)((char *)((char *)&wdr_sum_block));
-    a3 = *(uint32_t *)((char *)v0 + 12);
-    s0 = (unsigned int *)&memset;
-    s2 = (unsigned int *)&ivdc_threshold_line;
-    a2 = 1800;
-    s4 = a1;
-    a1 = 0;
-    local_1c = a3;
-
-    local_18 = v1;
-    v0 = (unsigned int *)memset((void *)(uintptr_t)a0, a1, a2);
-
-    v0 = (unsigned int *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&maxvalue_short_last))), 0, 16);
-
-    v0 = (unsigned int *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&rate_long_last))), 0, 8);
-
-    v0 = (unsigned int *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&maxvalue_short))), 0, 16);
-
-    v0 = (unsigned int *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&rate_long))), 0, 8);
-
-    v0 = (unsigned int *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&sum_block_long))), 0, 900);
-
-    local_14 = (uintptr_t)&ivdc_threshold_line;
-    v0 = (unsigned int *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&sum_block_short))), 0, 900);
-
-    local_10 = (uint32_t *)&ivdc_threshold_line;
-    v0 = (unsigned int *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&hist_short))), 0, 640);
-
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&maxvalue_short_last))), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&maxvalue_short))), 16);
-
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&rate_long_last))), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&rate_long))), 8);
-
-    a3 = local_1c;
-    v1 = local_18;
-    t3 = local_14;
-    v0 = *(uint8_t *)((char *)a3 + 1828);
-    t1 = *(uint32_t *)((char *)((char *)&wdr_sum_block));
-    t2 = local_10;
-    a2 = (uintptr_t)&ivdc_threshold_line;
-    t0 = s2;
-    s2 = t3;
-    t3 = 16711680;
-    *(uint8_t *)((char *)((char *)&stat_en)) = v0;
-    a3 = s1;
-    v0 = t1;
-    v1 = s4;
-    s1 = t2;
-    t5 = (uintptr_t)t3 | 65280;
-    t4 = (uintptr_t)t1 + 1824;
-
-tisp_wdr_get_data0x16c:
-    a0 = *(uint32_t *)((char *)v1 + 0);
-    t8 = *(uint32_t *)((char *)v1 + 4);
-    t7 = *(uint32_t *)((char *)v1 + 8);
-    t6 = *(uint32_t *)((char *)v1 + 12);
-    a1 = *(uint32_t *)((char *)v1 + 16);
-    t2 = *(uint32_t *)((char *)v1 + 20);
-    a0 = a0 >> 24;
-    *(uint32_t *)((char *)v0 + 0) = t9;
-    t9 = (uintptr_t)t8 << 8;
-    a0 = (uintptr_t)t9 | a0;
-    *(uint32_t *)((char *)v0 + 4) = a0;
-    v0 = (uintptr_t)v0 + 32;
-
-    v1 = (uintptr_t)v1 + 24;
-    if (t4 != v0) { goto tisp_wdr_get_data0x54c; }
-
-    t6 = *(uint32_t *)((char *)((char *)&sum_block_short));
-    t5 = *(uint32_t *)((char *)((char *)&sum_block_long));
-    v0 = 0;
-    a0 = 0;
-    v1 = 0;
-    t2 = 15;
-    t4 = 450;
-
-tisp_wdr_get_data0x1c8:
-    /* asm: 3c088:	004a001b 	divu	zero,v0,t2 */
-
-    a1 = a1 & 1;
-
-    t3 = *(uint32_t *)((char *)(t1) + 0);
-    if (a1 != 0) { goto tisp_wdr_get_data0x5a4; }
-
-    a1 = a0 << 2;
-    a1 = (uintptr_t)t5 + a1;
-    a0 = a0 + 1;
-
-    *(uint32_t *)((char *)a1 + 0) = t3;
-    a0 = a0 & 65535;
-
-tisp_wdr_get_data0x1f0:
-    v0 = (uintptr_t)v0 + 1;
-    v0 = (uintptr_t)v0 & 65535;
-
-    t1 = (uintptr_t)t1 + 4;
-    if (v0 != t4) { goto tisp_wdr_get_data0x1c8; }
-
-    a0 = *(uint32_t *)((char *)s4 + 1352);
-    v1 = *(uint32_t *)((char *)s4 + 1356);
-    v0 = *(uint32_t *)((char *)((char *)&maxvalue_short));
-    a1 = a0 & 4095;
-    *(uint32_t *)((char *)v0 + 4) = a0;
-    a0 = (uintptr_t)v1 & 4095;
-    *(uint32_t *)((char *)v0 + 0) = a1;
-    *(uint32_t *)((char *)v0 + 8) = a0;
-    *(uint32_t *)((char *)v0 + 12) = v1;
-    v1 = *(uint32_t *)((char *)s4 + 1360);
-    v0 = *(uint32_t *)((char *)s4 + 1364);
-    a0 = *(uint32_t *)((char *)((char *)&rate_long));
-    *(uint32_t *)((char *)a0 + 4) = v0;
-    *(uint32_t *)((char *)a0 + 0) = v1;
-    a1 = *(uint32_t *)((char *)((char *)&hist_short));
-    v0 = (uintptr_t)s4 + 1368;
-    t1 = 16711680;
-    t1 = (uintptr_t)t1 | 65535;
-    v1 = 0;
-    t2 = (uintptr_t)s4 + 1848;
-
-tisp_wdr_get_data0x260:
-    a0 = *(uint8_t *)((char *)((char *)&stat_en));
-    if (v0 != t2) { goto tisp_wdr_get_data0x5bc; }
-
-    v1 = (unsigned int *)&ivdc_threshold_line;
-
-    a1 = *(uint32_t *)((char *)((char *)&wdr_hist_R0));
-    v1 = 1;
-    t2 = (uint32_t *)&ivdc_threshold_line;
-
-    t1 = (uint32_t *)&ivdc_threshold_line;
-    if (a0 != v1) { goto tisp_wdr_get_data0x330; }
-
-    t3 = *(uint32_t *)((char *)((char *)&wdr_hist_G0));
-    a2 = *(uint32_t *)((char *)((char *)&wdr_hist_B0));
-    t4 = a1;
-    t5 = (uintptr_t)s4 + 3896;
-
-tisp_wdr_get_data0x290:
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint32_t *)((char *)v0 + 4);
-    v0 = (uintptr_t)v0 + 8;
-    *(uint32_t *)((char *)t4 + 0) = t6;
-    v1 = (uintptr_t)v1 >> 21;
-    t6 = a0 << 11;
-    v1 = t6 | (uintptr_t)v1;
-    *(uint32_t *)((char *)t3 + 0) = v1;
-    t4 = (uintptr_t)t4 + 4;
-    *(uint32_t *)((char *)a2 + 0) = a0;
-    t3 = (uintptr_t)t3 + 4;
-
-    a2 = a2 + 4;
-    if (t5 != v0) { goto tisp_wdr_get_data0x290; }
-
-    v1 = (unsigned int *)&ivdc_threshold_line;
-
-    t4 = *(uint32_t *)((char *)((char *)&wdr_hist_R1));
-    v1 = (unsigned int *)&ivdc_threshold_line;
-    t3 = *(uint32_t *)((char *)((char *)&wdr_hist_G1));
-    v1 = (unsigned int *)&ivdc_threshold_line;
-    a2 = *(uint32_t *)((char *)((char *)&wdr_hist_B1));
-    v0 = t5;
-    s4 = (uintptr_t)s4 + 5944;
-
-tisp_wdr_get_data0x2f0:
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint32_t *)((char *)v0 + 4);
-    v0 = (uintptr_t)v0 + 8;
-    *(uint32_t *)((char *)t4 + 0) = t5;
-    v1 = (uintptr_t)v1 >> 21;
-    t5 = a0 << 11;
-    v1 = (uintptr_t)t5 | (uintptr_t)v1;
-    *(uint32_t *)((char *)t3 + 0) = v1;
-    t4 = (uintptr_t)t4 + 4;
-    *(uint32_t *)((char *)a2 + 0) = a0;
-    t3 = (uintptr_t)t3 + 4;
-
-    a2 = a2 + 4;
-    if (s4 != v0) { goto tisp_wdr_get_data0x2f0; }
-
-tisp_wdr_get_data0x330:
-    s4 = s5 + s8;
-    local_14 = a3;
-    local_10 = t0;
-    local_1c = t1;
-    local_18 = t2;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 24)) + 56), (void *)(uintptr_t)a1, 1024);
-
-    t2 = local_18;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 24)) + 1080), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&wdr_hist_G0))), 1024);
-
-    t1 = local_1c;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 24)) + 2104), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&wdr_hist_B0))), 1024);
-
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 24)) + 3128), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&wdr_hist_R1))), 1024);
-
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 24)) + 4152), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&wdr_hist_G1))), 1024);
-
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 24)) + 5176), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&wdr_hist_B1))), 1024);
-
-    v0 = (unsigned int *)&ivdc_threshold_line;
-
-    v0 = *(uint8_t *)((char *)((char *)&wdr_frm_num));
-
-    if (v0 == 0) { goto tisp_wdr_get_data0x4a0; }
-
-    t0 = local_10;
-    v1 = *(uint32_t *)((char *)((char *)&maxvalue_short));
-    a3 = local_14;
-    a1 = *(uint32_t *)((char *)((char *)&maxvalue_short_last));
-    a0 = *(uint32_t *)((char *)v1 + 0);
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    a0 = a0 + (uintptr_t)v0;
-    v0 = 2;
-
-    /* asm: 3c2d4:	0082001a 	div	zero,a0,v0 */
-
-    /* asm: 3c2d8:	00002012 	mflo	a0 */
-
-    *(uint32_t *)((char *)v1 + 0) = a0;
-    a2 = *(uint32_t *)((char *)a1 + 4);
-    a0 = *(uint32_t *)((char *)v1 + 4);
-    a0 = a0 + a2;
-
-    /* asm: 3c2ec:	0082001a 	div	zero,a0,v0 */
-
-    /* asm: 3c2f0:	00002012 	mflo	a0 */
-
-    *(uint32_t *)((char *)v1 + 4) = a0;
-    a2 = *(uint32_t *)((char *)a1 + 8);
-    a0 = *(uint32_t *)((char *)v1 + 8);
-    a0 = a0 + a2;
-
-    /* asm: 3c304:	0082001a 	div	zero,a0,v0 */
-
-    /* asm: 3c308:	00002012 	mflo	a0 */
-
-    *(uint32_t *)((char *)v1 + 8) = a0;
-    a1 = *(uint32_t *)((char *)a1 + 12);
-    a0 = *(uint32_t *)((char *)v1 + 12);
-    a0 = a0 + a1;
-
-    /* asm: 3c31c:	0082001a 	div	zero,a0,v0 */
-
-    a1 = *(uint32_t *)((char *)((char *)&rate_long_last));
-    *(uint32_t *)((char *)v1 + 12) = a0;
-    a0 = *(uint32_t *)((char *)((char *)&rate_long));
-    a2 = *(uint32_t *)((char *)a1 + 0);
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    v1 = (uintptr_t)v1 + a2;
-
-    *(uint32_t *)((char *)a0 + 0) = v1;
-    a1 = *(uint32_t *)((char *)a1 + 4);
-    v1 = *(uint32_t *)((char *)a0 + 4);
-    v1 = (uintptr_t)v1 + a1;
-    *(uint32_t *)((char *)a0 + 4) = v0;
-
-tisp_wdr_get_data0x4a0:
-    s5 = s5 + s8;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s5) + 0)) + 24)) + 6200), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&maxvalue_short))), 16);
-
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s5) + 0)) + 24)) + 6216), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&rate_long))), 8);
-
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s5) + 0)) + 24)) + 6224), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&sum_block_long))), 900);
-
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s5) + 0)) + 24)) + 7124), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&sum_block_short))), 900);
-
-    v0 = *(uint32_t *)((char *)s5 + 0);
-    ra = local_44;
-    s8 = local_40;
-    a0 = *(uint32_t *)((char *)v0 + 24);
-    s7 = local_3c;
-    s6 = local_38;
-    s5 = local_34;
-    s4 = local_30;
-    s3 = local_2c;
-    s2 = local_28;
-    a1 = *(uint32_t *)((char *)((char *)&hist_short));
-    t9 = s0;
-    s1 = local_24;
-    s0 = local_20;
-    a2 = 640;
-    a0 = a0 + 8024;
-
-    /* asm: 3c404:	03200408 	jr.hb	t9 */
-
-    /* asm: 3c408:	27bd0048 	addiu	sp,sp,72 */
-
-tisp_wdr_get_data0x54c:
-    a0 = (uintptr_t)t7 << 16;
-    a0 = a0 & (uintptr_t)t3;
-    t8 = (uintptr_t)t8 >> 16;
-    a0 = a0 | (uintptr_t)t8;
-
-    *(uint32_t *)((char *)v0 + -24) = a0;
-    *(uint32_t *)((char *)v0 + -16) = a0;
-    a0 = a1 << 8;
-    t6 = t6 >> 24;
-    a0 = a0 & (uintptr_t)t5;
-    a0 = a0 | t6;
-    *(uint32_t *)((char *)v0 + -12) = a0;
-    t6 = (uintptr_t)t2 << 16;
-    a0 = a1 >> 16;
-    a0 = t6 | a0;
-    t7 = (uintptr_t)t7 >> 8;
-    t2 = (uintptr_t)t2 >> 8;
-    *(uint32_t *)((char *)v0 + -20) = t7;
-    *(uint32_t *)((char *)v0 + -8) = a0;
-
-    *(uint32_t *)((char *)v0 + -4) = t2;
-    goto tisp_wdr_get_data0x16c;
-
-tisp_wdr_get_data0x5a4:
-    a1 = (uintptr_t)v1 << 2;
-    a1 = t6 + a1;
-    v1 = (uintptr_t)v1 + 1;
-
-    *(uint32_t *)((char *)a1 + 0) = t3;
-
-    v1 = (uintptr_t)v1 & 65535;
-    goto tisp_wdr_get_data0x1f0;
-
-tisp_wdr_get_data0x5bc:
-    /* #1132: stock 0x3c4bc..0x3c4f8 unpacks four 24-bit sums from 12 packed bytes with lw / lwl 6 / lhu + lwl 9 /
-     * lwr 9 (each & 0xffffff in t1); the lift had dropped the unaligned loads.  Byte loads give the same values. */
-    {
-        const uint8_t *pk = (const uint8_t *)v0;
-
-        *(uint32_t *)((char *)a1 + 0) = (uint32_t)pk[0] | (uint32_t)pk[1] << 8 | (uint32_t)pk[2] << 16;
-        v1 = (uint32_t)pk[3] | (uint32_t)pk[4] << 8 | (uint32_t)pk[5] << 16;
-        *(uint32_t *)((char *)a1 + 4) = v1;
-        *(uint32_t *)((char *)a1 + 8) = (uint32_t)pk[6] | (uint32_t)pk[7] << 8 | (uint32_t)pk[8] << 16;
-        a0 = (uint32_t)pk[9] | (uint32_t)pk[10] << 8 | (uint32_t)pk[11] << 16;
-        *(uint32_t *)((char *)a1 + 12) = a0;
+    /*
+     * openimp #1132: readable C of stock tisp_wdr_get_data (tx-isp-t41.ko md5 4bf4e6fb, nm 0x3bf00, 0x5fc bytes).
+     * The lifted body had lost the lwl/lwr of the 24-bit unpacks and reached the WDR pointers through
+     * a lone int module parameter + stock .bss offsets (16082..16192, 16248), i.e. outside our object.  Stock .bss map
+     * (nm): stat_en 0x3ed2 (u8), wdr_frm_num 0x3ed3 (u8), hist_short 0x3f0c, sum_block_short 0x3f10,
+     * sum_block_long 0x3f14, rate_long 0x3f18, maxvalue_short 0x3f1c, rate_long_last 0x3f20, maxvalue_short_last
+     * 0x3f24, wdr_sum_block 0x3f28, wdr_hist_B1/G1/R1 0x3f2c/0x3f30/0x3f34, wdr_hist_B0/G0/R0 0x3f38/0x3f3c/0x3f40
+     * (all pointers), wdr_info 0x3f78 (= .bss + 16248).  a0 = channel, a1 = the statistics block (words).
+     * tools/ko_emu/oracle_t41_wdr_get_data.py runs stock and ours in Unicorn.
+     */
+    const uint32_t *in = (const uint32_t *)a1;
+    const uint8_t *b = (const uint8_t *)a1;
+    uint32_t info = ((uint32_t *)&wdr_info)[a0];
+    uint32_t *sum = (uint32_t *)(uintptr_t)wdr_sum_block;
+    uint32_t *ms = (uint32_t *)(uintptr_t)maxvalue_short, *msl = (uint32_t *)(uintptr_t)maxvalue_short_last;
+    uint32_t *rl = (uint32_t *)(uintptr_t)rate_long, *rll = (uint32_t *)(uintptr_t)rate_long_last;
+    uint32_t *sbl = (uint32_t *)(uintptr_t)sum_block_long, *sbs = (uint32_t *)(uintptr_t)sum_block_short;
+    uint32_t *hs = (uint32_t *)(uintptr_t)hist_short, *r, *g, *bl, dst;
+    uint32_t i, nl = 0, ns = 0, w0, w1;
+
+    memset(sum, 0, 1800);
+    memset(msl, 0, 16);
+    memset(rll, 0, 8);
+    memset(ms, 0, 16);
+    memset(rl, 0, 8);
+    memset(sbl, 0, 900);
+    memset(sbs, 0, 900);
+    memset(hs, 0, 640);
+    memcpy(msl, ms, 16);	/* stock order: both were just cleared, so the "last" values are 0 */
+    memcpy(rll, rl, 8);
+    *(uint8_t *)&stat_en = *(uint8_t *)(uintptr_t)(*(uint32_t *)(uintptr_t)(info + 12) + 1828);
+    /* 450 block sums, 24 bit little endian, packed from word 0 (stock 0x3c06c..0x3c0a4 + 0x3c44c) */
+    for (i = 0; i < 450; ++i)
+        sum[i] = b[3 * i] | b[3 * i + 1] << 8 | (uint32_t)b[3 * i + 2] << 16;
+    /* rows of 15 alternate long / short (stock 0x3c0c8: (i / 15) & 1) */
+    for (i = 0; i < 450; ++i) {
+        if ((i / 15) & 1)
+            sbs[ns++] = sum[i];
+        else
+            sbl[nl++] = sum[i];
     }
-    a1 = a1 + 16;
-    v0 = (uintptr_t)v0 + 12;
-    goto tisp_wdr_get_data0x260;
-
+    w0 = in[338];
+    w1 = in[339];
+    ms[0] = w0 & 0xfff;
+    ms[1] = (w0 >> 16) & 0xfff;
+    ms[2] = w1 & 0xfff;
+    ms[3] = (w1 >> 16) & 0xfff;
+    rl[0] = in[340] & 0x7fffff;
+    rl[1] = in[341] & 0x7fffff;
+    /* 160 short histogram bins, 24 bit packed from word 342 (stock lw / lwl / lhu / lwr 0x3c4bc..0x3c4f8) */
+    for (i = 0; i < 160; ++i)
+        hs[i] = b[1368 + 3 * i] | b[1368 + 3 * i + 1] << 8 | (uint32_t)b[1368 + 3 * i + 2] << 16;
+    if (*(uint8_t *)&stat_en == 1) {
+        r = (uint32_t *)(uintptr_t)wdr_hist_R0;
+        g = (uint32_t *)(uintptr_t)wdr_hist_G0;
+        bl = (uint32_t *)(uintptr_t)wdr_hist_B0;
+        for (i = 0; i < 256; ++i) {	/* words 462..973: 21-bit R, G, B in two words */
+            w0 = in[462 + 2 * i];
+            w1 = in[463 + 2 * i];
+            r[i] = w0 & 0x1fffff;
+            g[i] = (w0 >> 21 | w1 << 11) & 0x1fffff;
+            bl[i] = (w1 >> 10) & 0x1fffff;
+        }
+        r = (uint32_t *)(uintptr_t)wdr_hist_R1;
+        g = (uint32_t *)(uintptr_t)wdr_hist_G1;
+        bl = (uint32_t *)(uintptr_t)wdr_hist_B1;
+        for (i = 0; i < 256; ++i) {	/* words 974..1485 */
+            w0 = in[974 + 2 * i];
+            w1 = in[975 + 2 * i];
+            r[i] = w0 & 0x1fffff;
+            g[i] = (w0 >> 21 | w1 << 11) & 0x1fffff;
+            bl[i] = (w1 >> 10) & 0x1fffff;
+        }
+    }
+    dst = *(uint32_t *)(uintptr_t)(info + 24);
+    memcpy((void *)(uintptr_t)(dst + 0x38), (void *)(uintptr_t)wdr_hist_R0, 0x400);
+    memcpy((void *)(uintptr_t)(dst + 0x438), (void *)(uintptr_t)wdr_hist_G0, 0x400);
+    memcpy((void *)(uintptr_t)(dst + 0x838), (void *)(uintptr_t)wdr_hist_B0, 0x400);
+    memcpy((void *)(uintptr_t)(dst + 0xc38), (void *)(uintptr_t)wdr_hist_R1, 0x400);
+    memcpy((void *)(uintptr_t)(dst + 0x1038), (void *)(uintptr_t)wdr_hist_G1, 0x400);
+    memcpy((void *)(uintptr_t)(dst + 0x1438), (void *)(uintptr_t)wdr_hist_B1, 0x400);
+    if (*(uint8_t *)&wdr_frm_num) {	/* stock: signed halving of current + last */
+        for (i = 0; i < 4; ++i)
+            ms[i] = (uint32_t)((int32_t)(ms[i] + msl[i]) / 2);
+        for (i = 0; i < 2; ++i)
+            rl[i] = (uint32_t)((int32_t)(rl[i] + rll[i]) / 2);
+    }
+    memcpy((void *)(uintptr_t)(dst + 0x1838), ms, 16);
+    memcpy((void *)(uintptr_t)(dst + 0x1848), rl, 8);
+    memcpy((void *)(uintptr_t)(dst + 0x1850), sbl, 900);
+    memcpy((void *)(uintptr_t)(dst + 0x1bd4), sbs, 900);
+    memcpy((void *)(uintptr_t)(dst + 0x1f58), hs, 640);
     return 0;
 }
 
