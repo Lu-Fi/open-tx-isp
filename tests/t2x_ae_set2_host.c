@@ -58,13 +58,13 @@ static void *run(void *arg)
 		uint32_t q = 10 + rnd() % 3, one = 1U << q;
 		uint32_t ra = rnd() % (one + 1), rb = rnd() % (one + 1), dn = rnd() % one, up = rnd() % one;
 		uint32_t bset = rnd() % 4 ? 128 : rnd() % 300, bbin = rnd() % 5 ? rnd() % 40 : 0;
-		uint32_t d1, u1, d2, u2, rdn, rup, x, y;
+		uint32_t d1, u1, d2, u2, rdn, rup, x, y, ubin;
 
 		memset(&s, 0, sizeof(s));
 		word = 3 + (int)(rnd() & 1);
 		s.bin[word] = bbin;
 		s.active = (int)(rnd() % 4 != 0);
-		mode = (int)(rnd() % 4);
+		mode = (int)(rnd() % 5);
 		/* independence of the two stock steps */
 		tune_once(q, ra, rb, dn, up, bset, &d1, &u1);
 		tune_once(q, ra, rb, dn, rnd() % one, bset, &d2, &u2);
@@ -75,12 +75,14 @@ static void *run(void *arg)
 		mem[0] = ra; mem[1] = rb; mem[4] = dn; mem[5] = up; mem[8 + 4] = q; mem[8 + 5] = one;
 		tx_isp_ae_speed_tune_split(LA_tisp_ae_tune, &s, mode, word, A(0), A(4), A(5), bset, A(8));
 		x = mem[4]; y = mem[5];
-		if (mode == TX_ISP_AE_SPEED_FAST && s.active && bbin != bset) {
+		/* review 2 S2 (#1155): sets 1 / 2 / 4 take min(bin boost, 2) on the rise step */
+		ubin = (int32_t)bbin > 2 ? 2 : bbin;
+		if (tx_isp_ae_speed_limited(mode) && s.active && ubin != bset) {
 			tune_once(q, ra, rb, dn, up, bset, &rdn, &rup);
-			tune_once(q, ra, rb, dn, up, bbin, &d2, &rup);
-			if ((int32_t)bbin <= 0)
+			tune_once(q, ra, rb, dn, up, ubin, &d2, &rup);
+			if ((int32_t)ubin <= 0)
 				rup = up;
-			CHECK(x == rdn && y == rup, "set 2: dn %u/%u up %u/%u (bset %u bbin %u)", x, rdn, y, rup, bset, bbin);
+			CHECK(x == rdn && y == rup, "set %d: dn %u/%u up %u/%u (bset %u bbin %u)", mode, x, rdn, y, rup, bset, bbin);
 		} else {
 			tune_once(q, ra, rb, dn, up, bset, &rdn, &rup);
 			CHECK(x == rdn && y == rup, "mode %d active %d: not the stock call", mode, s.active);
@@ -92,7 +94,7 @@ static void *run(void *arg)
 		uint32_t qm = 10 + rnd() % 3, hi, lo, h0, l0;
 		uint64_t base = 1ULL << (2 * qm), f = ((uint64_t)rnd() << 16 | (rnd() & 0xffff)) % (base * 2), g;
 
-		mode = (int)(rnd() % 4);
+		mode = (int)(rnd() % 5);
 		h0 = hi = (uint32_t)(f >> 32); l0 = lo = (uint32_t)f;
 		tx_isp_ae_speed_fall_floor_hl(mode, qm, &hi, &lo);
 		g = ((uint64_t)hi << 32) | lo;

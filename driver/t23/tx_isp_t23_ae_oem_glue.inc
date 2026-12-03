@@ -963,7 +963,7 @@ MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (_exp_parameter
 static struct tx_isp_ae_speed_state t23_ae_speed_st;
 static int t23_ae_speed_run;	/* ae_speed of the current AE run (read once per run) */
 
-/* openimp #1157 (beyond vendor, set 2 only): the rise step keeps the bin boost (sel = antiflicker mode: 0 ->
+/* openimp #1157 / #1155 (beyond vendor, sets 1 / 2 / 4): the rise step takes min(bin boost, 2) (sel = antiflicker mode: 0 ->
  * _exp_parameter[7], else [8]: the r_v1 compares before L_45dec / L_45df8 of stock ae0_tune2) */
 static uint64_t t23_ae_speed_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp, uint32_t sel)
 {
@@ -971,7 +971,7 @@ static uint64_t t23_ae_speed_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_
 					  a0, a1, a2, a3, csp);
 }
 
-/* openimp #1157 (beyond vendor, set 2 only): one fall run at most halves the EV (factor after the minimum step) */
+/* openimp #1157 / #1155 (beyond vendor, sets 1 / 2 / 4): step factor kept in 0.5..1.5 after the minimum step */
 static void t23_ae_speed_floor(uint32_t qm, uint32_t *hi, uint32_t *lo)
 {
 	tx_isp_ae_speed_fall_floor_hl(t23_ae_speed_run, qm, hi, lo);

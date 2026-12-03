@@ -14,6 +14,7 @@ int main(void)
 	const uint32_t exp0[11] = { 1, 0xa, 1, 0x445c, 0x2000, 4, 6, 2, 2, 0, 2 };
 	uint32_t step[5], expp[11], cust[5] = { 0, 0, 0, 0, 0 };
 	struct tx_isp_ae_speed_state s;
+	uint32_t b4;
 
 	memcpy(step, step0, sizeof(step)); memcpy(expp, exp0, sizeof(expp)); memset(&s, 0, sizeof(s));
 	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 0, cust, &s) == 0, "mode 0 writes nothing");
@@ -42,8 +43,21 @@ int main(void)
 	tx_isp_ae_speed_apply(step, expp, 10, 2, cust, &s);
 	CHECK(expp[7] == 128 && tx_isp_ae_speed_up_boost(&s, 2, 3, expp[7]) == 2 && tx_isp_ae_speed_up_boost(&s, 2, 4, expp[8]) == 2,
 	      "set 2: up step uses the bin boost");
-	CHECK(tx_isp_ae_speed_up_boost(&s, 1, 3, 77) == 77 && tx_isp_ae_speed_up_boost(&s, 0, 3, 77) == 77 &&
-	      tx_isp_ae_speed_up_boost(&s, 3, 3, 77) == 77, "sets 0/1/3: live boost word");
+	CHECK(tx_isp_ae_speed_up_boost(&s, 0, 3, 77) == 77 && tx_isp_ae_speed_up_boost(&s, 3, 3, 77) == 77,
+	      "sets 0/3: live boost word");
+	/* review 2 S2 (#1155): sets 1 / 2 / 4 take min(bin boost, 2) on the rise (sc2336 bin boost 30 -> 2) */
+	b4 = s.bin[4];
+	s.bin[4] = 30;
+	CHECK(tx_isp_ae_speed_up_boost(&s, 1, 4, 30) == 2 && tx_isp_ae_speed_up_boost(&s, 2, 4, 128) == 2 &&
+	      tx_isp_ae_speed_up_boost(&s, 4, 4, 30) == 2 && tx_isp_ae_speed_up_boost(&s, 1, 3, 77) == 2,
+	      "sets 1/2/4: rise boost min(bin, 2)");
+	s.bin[4] = 1;
+	CHECK(tx_isp_ae_speed_up_boost(&s, 1, 4, 1) == 1, "set 1: bin boost 1 kept");
+	s.bin[4] = 0xffffffffU;
+	CHECK(tx_isp_ae_speed_up_boost(&s, 1, 4, 5) == 0xffffffffU, "set 1: bin boost <= 0 kept (stock skips the boost)");
+	CHECK(tx_isp_ae_speed_up_boost_set2(&s, 1, 4, 5) == 5 && tx_isp_ae_speed_up_boost_set2(&s, 2, 4, 5) == 0xffffffffU,
+	      "T40 variant: set 2 only, bin word");
+	s.bin[4] = b4;
 	CHECK(tx_isp_ae_speed_fall_floor(2, 1ULL << 20) == 1ULL << 19 && tx_isp_ae_speed_fall_floor(0, 1ULL << 20) == 0 &&
 	      tx_isp_ae_speed_fall_floor(1, 1ULL << 20) == 1ULL << 19 && tx_isp_ae_speed_fall_floor(3, 1ULL << 20) == 0,
 	      "fall floor sets 1 / 2 (#1155)");

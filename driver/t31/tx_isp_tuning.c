@@ -4395,6 +4395,17 @@ static uint32_t ae_speed_raw_luma;	/* openimp #1158 ae_speed 4: measured luma of
 module_param_named(ae_speed_trips, ae_speed_guard.trips, uint, 0444);
 MODULE_PARM_DESC(ae_speed_trips, "oimp_ae_plus: times the hunting guard put sets 1 / 2 back to the vendor words (read only, #1156)");
 
+/*
+ * review 2 S3 (openimp #1160): the bank reload (tiziano_ae_params_refresh: _AePointPos, _exp_parameter, ae_ev_step,
+ * then tx_isp_ae_speed_bank_loaded) and the ae_speed snapshot / write of an AE run exclude each other.  Without it an
+ * AE run between the last memcpy and the reload flag wrote the set words, and the next run took them as "the bin"
+ * (ae_speed 0 then restored set values, the #1156 hold depth bin[5] became 1).  The T31 kernel is CONFIG_PREEMPT, so
+ * the AE event thread can be preempted inside the refresh.  The stock reload has no lock (plain memcpys, OEM
+ * 0x52b3c).  T31 is single-core: interrupts off around both critical sections (no lock object, so the vendor-path
+ * .data / .bss layout stays as before); the AE run does it only while a set is or was active (ae_speed 0 from load:
+ * no change in the AE run), the reload around its three memcpys.
+ */
+
 /* Diagnostic override for the sensor-to-ISP gain phase.  Zero keeps the
  * tuning binary's OEM value; GC2053 supplies two frames.  The recovered
  * driver applies sensor exposure through an asynchronous worker, so a live
@@ -5925,7 +5936,7 @@ static void ae0_tune2_step_boost(const struct ae0_tune *t, uint32_t *step_dn, ui
     uint32_t steps = mode == 0 ? _exp_parameter.data[7] : mode == 1 ? _exp_parameter.data[8] : 0;
     uint32_t ratio_a = (uint32_t)ae0_wm2_ratios[0], ratio_b = (uint32_t)ae0_wm2_ratios[1];
     uint32_t steps_q = steps << t->qm, div128 = 0x80u << t->qm;
-    /* openimp #1126 (beyond vendor, ae_speed 2 only): the up step keeps the bin boost */
+    /* openimp #1126 / #1155 (beyond vendor, sets 1 / 2 / 4): the up step takes min(bin boost, 2) */
     uint32_t steps_up = mode > 1 ? 0 : tx_isp_ae_speed_up_boost(&ae_speed_st, ae_speed_run, mode == 0 ? 3 : 4, steps);
     uint32_t steps_up_q = steps_up << t->qm;
 
@@ -6254,9 +6265,14 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
 
     (void)q;
     ae_speed_run = tx_isp_ae_speed_guard_mode(&ae_speed_guard, ae_speed_cfg);
-    if (ae_speed_run != 0 || ae_speed_st.active)
+    if (ae_speed_run != 0 || ae_speed_st.active) {
+        unsigned long aesp_flags;
+
+        local_irq_save(aesp_flags);     /* review 2 S3: atomic against the bank reload (T31 is single-core) */
         tx_isp_ae_speed_apply(ae_ev_step.data, _exp_parameter.data, _AePointPos.data[0], ae_speed_run,
                               ae_speed_custom, &ae_speed_st);
+        local_irq_restore(aesp_flags);
+    }
     ae0_tune2_init(&t, wmean, fifo_target);
     ae0_tune2_tables(&t);
     t.luma = ae0_tune2_luma(&t);
@@ -6291,10 +6307,13 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     if (hold_luma != t.luma) {
         uint32_t law_luma = t.luma, law_ratio = t.ratio;
 
+        /* review 2 S1 (#1156): leave the stable state on the mean (ratio of the hold luma), enter it on the newest luma
+         * (the dead band compares t.luma): entering on the lagging mean kept the law dithering by the minimum step after
+         * every step, and under frame-luma noise those dithers tripped the guard */
         t.luma = hold_luma;
         t.ratio = ae0_tune2_ratio(&t);
-        go = ae0_tune2_settle(&t);
         t.luma = law_luma;
+        go = ae0_tune2_settle(&t);
         t.ratio = law_ratio;
     } else {
         go = ae0_tune2_settle(&t);
@@ -33401,6 +33420,7 @@ EXPORT_SYMBOL(tiziano_deflicker_expt);
 int tiziano_ae_params_refresh(void)
 {
     const u8 *p = (const u8 *)(tparams_active ? tparams_active : tparams_day);
+    unsigned long flags;
 
     pr_debug("tiziano_ae_params_refresh: Refreshing AE parameters\n");
 
@@ -33418,10 +33438,13 @@ int tiziano_ae_params_refresh(void)
          * below by the sensor-dimension-based computation loops, matching OEM. */
         memcpy(&_ae_parameter,      p + TPARAMS_OFF_AE_PARAMETER, 0xa8);
         memcpy(&ae_exp_th,          p + TPARAMS_OFF_AE_EXP_TH, 0x50);
+        /* review 2 S3: the three banks and the reload flag in one step against the ae_speed snapshot (stock order) */
+        local_irq_save(flags);
         memcpy(&_AePointPos,        p + TPARAMS_OFF_AEPOINTPOS, 0x08);
         memcpy(&_exp_parameter,     p + TPARAMS_OFF_EXP_PARAMETER, 0x2c);
         memcpy(&ae_ev_step,         p + TPARAMS_OFF_AE_EV_STEP, 0x14);
         tx_isp_ae_speed_bank_loaded(&ae_speed_st);   /* openimp #1160: new bin words for the ae_speed snapshot */
+        local_irq_restore(flags);
         memcpy(&ae_stable_tol,      p + TPARAMS_OFF_AE_STABLE_TOL, 0x10);
         memcpy(&ae0_ev_list,        p + TPARAMS_OFF_AE0_EV_LIST, 0x28);
         memcpy(&_lum_list,          p + TPARAMS_OFF_LUM_LIST, 0x28);
@@ -35391,3 +35414,8 @@ module_param_named(ae_flicker_figure, ae_flicker_st.figure, uint, 0444);
 MODULE_PARM_DESC(ae_flicker_figure, "oimp_flicker_plus: last detector figure, compared with ae_flicker_thr (read only)");
 module_param_named(ae_flicker_raised, ae_flicker_st.raised, uint, 0444);
 MODULE_PARM_DESC(ae_flicker_raised, "oimp_flicker_plus: times the flag rose (read only)");
+
+/* review 2 S4 (#1156): guard hold counter next to ae_speed_trips (at the end of the file: the parameter strings do not
+ * move the vendor-path .rodata) */
+module_param_named(ae_speed_guard_hold, ae_speed_guard.hold, uint, 0444);
+MODULE_PARM_DESC(ae_speed_guard_hold, "oimp_ae_plus: AE runs left on the vendor words after a guard trip (read only, 0 = the set runs, #1156)");

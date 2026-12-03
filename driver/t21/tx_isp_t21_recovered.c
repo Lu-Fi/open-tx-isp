@@ -29051,14 +29051,14 @@ MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (ae_switch_nigh
 static struct tx_isp_ae_speed_state t21_ae_speed_st;
 static int t21_ae_speed_run;	/* ae_speed of the current AE run (read once per run) */
 
-/* openimp #1157 (beyond vendor, set 2 only): the rise step keeps the bin boost (T21: one boost word,
+/* openimp #1157 / #1155 (beyond vendor, sets 1 / 2 / 4): the rise step takes min(bin boost, 2) (T21: one boost word,
  * _exp_parameter[8]; stock ae_tune2 calls tisp_ae_tune at 0x2aec0, the jalr before L_2aec8, only while _exp_parameter[7] == 1) */
 static uint64_t t21_ae_speed_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp)
 {
 	return tx_isp_ae_speed_tune_split(L_tisp_ae_tune, &t21_ae_speed_st, t21_ae_speed_run, 4, a0, a1, a2, a3, csp);
 }
 
-/* openimp #1157 (beyond vendor, set 2 only): one fall run at most halves the EV (factor after the minimum step) */
+/* openimp #1157 / #1155 (beyond vendor, sets 1 / 2 / 4): step factor kept in 0.5..1.5 after the minimum step */
 static void t21_ae_speed_floor(uint32_t qm, uint32_t *hi, uint32_t *lo)
 {
 	tx_isp_ae_speed_fall_floor_hl(t21_ae_speed_run, qm, hi, lo);

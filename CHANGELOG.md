@@ -18,6 +18,30 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/check_printf_args_1129.sh` scans all `driver/t31/*.c` (comments blanked, the T31 sources quote the
   decompiler calls) and rejects `__LINE__` in T31 isp_printf calls; 2 new mutations.  check-soc t31: only the four
   functions differ, plus `$LCnn` label renumbering in tx_isp_csi.o (identical modulo the label).  Host only.
+## 2026-12-03: oimp_ae_plus review 2 fixes: guard entry, rise boost cap, reload lock (openimp #1156 #1155 #1160, OIMP Plus)
+
+- T31 hunting guard (#1156, review 2 S1): with the bin-history split the stable state is now entered on the newest luma
+  (the dead band) and left on the mean (the stable band).  Entering on the lagging mean left the law dithering by the
+  minimum step after every step, and under frame-luma noise those dithers tripped the guard.  Float sim (set 1,
+  EffectFrame 2, 7 lamp steps x 5 seeds, integer luma, `audit/oimpplus1203b/fix/trips.sh`): runs with a trip 8/35 ->
+  0/35 at 2 % noise, 28/35 -> 13/35 at 5 %; 24 steady flicker / noise cases keep the vendor-equal EV p-p (`steady2.txt`).
+  Rejected: guard REV 4 (a 0.5 Hz beat at 25 fps then hunts, EV p-p 25 % vs vendor 8.5 %) and ignoring minimum-step
+  reversals (0.5-1 Hz beats hunt, EV p-p 27-45 %).  New read-only `ae_speed_guard_hold` (runs left on the vendor words)
+  next to `ae_speed_trips`, so a box row can see a vendor-law fallback.
+- Rise boost cap (#1155, review 2 S2): the rise step of sets 1 / 2 / 4 takes min(bin boost, 2)
+  (`tx_isp_ae_speed_up_boost`, T31 and the lifted T21 / T23 split).  sc2336-t31 / sc2336p-t23 carry boost 30 with
+  antiflicker on; sim with the real words (`boost.txt`): set 1 lamp to 1/16 and 1/4 0.87 s / 1.13x and 0.73 s / 1.15x
+  -> 0.47 s / 1.00x and 0.53 s / 1.00x (set 2 the same); sc4336p-t31 (boost 1 / 2) unchanged.  T40 keeps the set-2-only
+  bin word (`tx_isp_ae_speed_up_boost_set2`, own law, not simulated with the cap).
+- Reload race (#1160, review 2 S3): `tiziano_ae_params_refresh` copies `_AePointPos`, `_exp_parameter`, `ae_ev_step`
+  and sets the reload flag with interrupts off; the ae_speed apply of the AE run does the same (only while a set is or
+  was active).  T31 is single-core but CONFIG_PREEMPT: the AE event thread could be preempted inside the refresh.  An
+  AE run between the last memcpy and the flag can no longer turn the set words into "the bin".
+- Guard: `tests/check_ae_plus_review2.sh` (order of the S1 split, cap / T40 macro, lock span); host tests
+  `t23_ae_speed_host` / `t2x_ae_set2_host` follow the new rise-boost rule (sets 1 / 2 / 4, 400 000 split cases).
+  ae_speed 0 (vendor): check-soc T31 only `tiziano_ae0_fpga_run` (inlined ae0_tune2) and `tiziano_ae_params_refresh`
+  differ, T21 / T23 only the lifted AE law (+ one caller with .bss order noise), T40 all SAME; the `aesp1126` self
+  oracle (ae_speed 0 / 3 bit-identical to SELF_BASE, harness now declares `ae_flicker_auto_run` of #1161) passes.  Host / sim only; the T31 box row is owed.
 
 ## 2026-12-03: oimp_dn_plus part 1: IR-corrected visible-light figure on T31 (openimp #1162, OIMP Plus)
 

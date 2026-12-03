@@ -87,15 +87,43 @@ static const uint32_t tx_isp_ae_speed_presets[5][7] TX_ISP_AE_SPEED_RO = {
  * picture no longer pushes the up step to ~1.0 (a dead-beat jump that the 1-2 frame AE latency applied twice: T31 light
  * box, AE comp 20 -> 255, EV 17.8x the settled value) - and one fall run lowers the EV by at most half (T40
  * tisp_ae_long_tune2 keeps the factor in 0.5..1.5 inside the law; T31 / T23 have no limit: the boosted fall undershot
- * the target 40x and rang twice).  Sets 0, 1 and 3 are not affected.
+ * the target 40x and rang twice).  Sets 0 and 3 are not affected; the rise boost of sets 1 / 2 / 4 is at most 2 (below).
  * Wired on T31 (C law), T21 / T23 (lifted law: tx_isp_ae_speed_tune_split / _fall_floor_hl below, openimp #1157) and
  * T40 (rise boost only: the T40 law already keeps the fall factor >= 0.5).  T41 maps set 2 to set 1 (its law is
  * generated code; set 1 = the same words without the boost).
  */
 #define TX_ISP_AE_SPEED_FAST 2
+#define TX_ISP_AE_SPEED_LATCOMP 4
 
-/* the boost word the under-exposed step uses: the bin word while set 2 is active, else the live word */
+static inline int tx_isp_ae_speed_limited(int mode)
+{
+	return mode == 1 || mode == TX_ISP_AE_SPEED_FAST || mode == TX_ISP_AE_SPEED_LATCOMP;
+}
+
+/*
+ * openimp #1155 (review 2 S2, 2026-12-03): the rise step of every limited set (1, 2, 4) takes at most boost 2 (the
+ * sc4336p-t31 word, with which all set tables were simulated).  sc2336-t31 / sc2336p-t23 carry boost 30 with
+ * antiflicker on (_exp_parameter[8]); with it the dark share pushes the up step to ~0.33 and set 1 overshot a lamp
+ * step to 1/16 or 1/4 by 1.13-1.15x at EffectFrame 2 (1.65-1.73x one run later).  Sim with the real words
+ * (audit/oimpplus1203b/fix/boost.txt): boost 30 kept 0.87 s / 1.13x and 0.73 s / 1.15x, rise boost <= 2 0.47 s / 1.00x
+ * and 0.53 s / 1.00x; bins with boost 1 / 2 are unchanged; the fall keeps the bin boost (set 2: its own 128).
+ */
+#define TX_ISP_AE_SPEED_UP_BOOST_MAX 2U
+
+/* the boost word the under-exposed step uses: min(bin word, 2) while a limited set is active, else the live word */
 static inline uint32_t tx_isp_ae_speed_up_boost(const struct tx_isp_ae_speed_state *s, int mode, int word, uint32_t live)
+{
+	uint32_t b;
+
+	if (!s->active || !tx_isp_ae_speed_limited(mode))
+		return live;
+	b = s->bin[word];
+	return (int32_t)b > (int32_t)TX_ISP_AE_SPEED_UP_BOOST_MAX ? TX_ISP_AE_SPEED_UP_BOOST_MAX : b;
+}
+
+/* T40 (own law with its own rise words, not simulated with the cap): the bin word while set 2 is active (#1157) */
+static inline uint32_t tx_isp_ae_speed_up_boost_set2(const struct tx_isp_ae_speed_state *s, int mode, int word,
+						     uint32_t live)
 {
 	return mode == TX_ISP_AE_SPEED_FAST && s->active ? s->bin[word] : live;
 }
@@ -118,13 +146,8 @@ static inline uint32_t tx_isp_ae_speed_up_boost(const struct tx_isp_ae_speed_sta
  * AE comp rise 3.67 -> 2.00 s, falls equal, EV excursion <= 1.01x; EffectFrame one run too short (real delay 4 runs):
  * 1.35-1.40x on a rise (set 1 there 1.15-1.40x).  Drivers without the law run set 4 as set 1.
  */
-#define TX_ISP_AE_SPEED_LATCOMP 4
 #define TX_ISP_AE_SPEED_L4_GAIN 0x19a	/* Q10, 0.4 */
 
-static inline int tx_isp_ae_speed_limited(int mode)
-{
-	return mode == 1 || mode == TX_ISP_AE_SPEED_FAST || mode == TX_ISP_AE_SPEED_LATCOMP;
-}
 
 /* openimp #1166: a u64 "/" makes gcc call __udivdi3, which the 3.10 MIPS kernel does not export (insmod fails) */
 #ifdef __KERNEL__
@@ -165,10 +188,11 @@ static inline uint64_t tx_isp_ae_speed_rise_cap(int mode, uint64_t one)
 }
 
 /*
- * Set 2 on the lifted stock law (T21 / T23, openimp #1157): the same two rules as T31 at the two stock call sites.
- * tune = the lifted tisp_ae_tune(ratios, &step_dn, &step_up, boost) (csp + 16 = Q, csp + 20 = one); it adds
- * boost x ratio^2 / 128 to both steps.  Off set 2 (or set 2 not active) it is called once with the stock arguments.
- * With set 2 the fall step takes the set boost and the rise step the bin boost: two calls, each keeps one result.
+ * Sets 1 / 2 / 4 on the lifted stock law (T21 / T23, openimp #1157): the same two rules as T31 at the two stock call
+ * sites.  tune = the lifted tisp_ae_tune(ratios, &step_dn, &step_up, boost) (csp + 16 = Q, csp + 20 = one); it adds
+ * boost x ratio^2 / 128 to both steps.  When the rise boost equals the live word (sets 0 / 3, or a bin boost <= 2 under
+ * set 1 / 4) it is called once with the stock arguments.  Else the fall step takes the live boost and the rise step
+ * min(bin boost, 2) (tx_isp_ae_speed_up_boost): two calls, each keeps one result.
  * word = 3 (boost A, antiflicker off) or 4 (boost B, on).
  */
 #ifndef TX_ISP_AE_SPEED_PTR
@@ -222,12 +246,18 @@ static inline void tx_isp_ae_speed_fall_floor_hl(int mode, uint32_t qm, uint32_t
  * openimp #1156 (beyond vendor, part of sets 1 / 2): hunting guard.  The sets cut the luma history from the bin's 15
  * runs to 1; under a mains-flicker beat or noisy low light the larger steps then chase the beat (closed-loop sim
  * audit/oimpplus1203/ae/m7luma.txt: luma peak-to-peak up to 82 % vs 58 % with the vendor set).  Two parts:
- * - the hold / dead-band decision of the AE (stable band, ae_stable_tol) keeps the bin's history (the driver passes
- *   that mean, tx_isp_ae_speed_split), the step law keeps the newest luma: steps stay fast, the hold sees the
- *   damped luma like the vendor;
+ * - the hold decision of the AE (leaving the stable band ae_stable_tol) keeps the bin's history (the driver passes
+ *   that mean, tx_isp_ae_speed_split), the step law and the dead band that enters the stable state keep the newest
+ *   luma: steps stay fast, a held picture sees the damped luma like the vendor (review 2 S1: entering on the mean
+ *   too left the law dithering by the minimum step after each step; sim, 7 lamp steps x 5 seeds, integer luma: guard
+ *   trips at 2 % frame-luma noise 8/35 -> 0/35, at 5 % 28/35 -> 13/35, flicker cases unchanged,
+ *   audit/oimpplus1203b/fix/trips.sh + steady2.txt);
  * - when the EV still reverses direction >= GUARD_REV times within GUARD_WIN AE runs, the vendor words come back for
  *   GUARD_HOLD runs (tx_isp_ae_speed_guard_mode returns 0).  A step (monotone, no overshoot with the #1155 clamp)
- *   has at most one reversal and never trips it.
+ *   has at most one reversal and does not trip it without luma noise; under strong frame-luma noise (5 %) a step
+ *   can still trip it (the safe side: vendor words, no clamp).  REV 4 halves those trips but lets a 0.5 Hz beat at
+ *   25 fps hunt (EV p-p 25 % vs vendor 8.5 %), counting only steps above the minimum step lets 0.5-1 Hz beats hunt
+ *   (EV p-p 27-45 %): both rejected.  Read ae_speed_trips / ae_speed_guard_hold around a measurement.
  * With both, the sim's steady state equals the vendor set in all 22 flicker / noise cases (+-1 % luma p-p).
  */
 #define TX_ISP_AE_SPEED_GUARD_WIN 60
