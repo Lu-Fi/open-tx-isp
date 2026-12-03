@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: oimp_awb_plus review M2 / M6: T31 `awb_det_ev` diagnostics, sat_weight input check (openimp #1133)
+
+- `driver/t31/tx_isp_tuning.c`: read-only `awb_det_ev` = the EV the AWB detector compares with `_awb_mode`
+  (`awb_ev_data`), line-neutral; the light-box recorder (audit/awb1202/recorder) logs it with the
+  `awb_t1x_{blend,satw}_frames` / `restore_skip` counters, so an evb / sat row whose switch never acted is reported
+  as such (review B4).
+- `awb_sat_weight` input (review M6): host replay (`tools/awb_replay_t31.sh --rec`, Unicorn, vendor ko vs ours) of
+  three 2026-12-03 box recordings (580 frames each, dimming sweep 100 -> 4 -> 100 %) with the vendor-form input
+  (unit gains 0x100 / 0x100 like T41 / T32) against the current one (gains in effect): mean deviation from the vendor
+  path 1.6-2.5 % (unit gains) vs 1.0-1.1 % (gains in effect), frame-to-frame step 0.086-0.106 % vs 0.064-0.076 %
+  (stock 0.081-0.089 %), robust excursion 10.0-11.8 % vs 9.3-12.8 % (stock 11.3-14.0 %). The vendor-form input is
+  not better, so it was not added; the switch stays default 0. Docs: BEYOND_VENDOR OIMP Plus review fixes.
+
 ## 2026-12-03: oimp_ae_plus sets 1 / 2: the T40 factor clamp also on T21 / T23 (openimp #1155)
 
 - `driver/common/tx_isp_ae_speed.h` `tx_isp_ae_speed_fall_floor_hl` (the lifted-law hook of #1157 after the stock

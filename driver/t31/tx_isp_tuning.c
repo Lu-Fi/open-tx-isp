@@ -13976,7 +13976,7 @@ static uint32_t awb_ev_data;           /* data_983b0 equivalent */
 static int      awb_first;             /* OEM awb_first gate for one-time HW param pack */
 static uint32_t awb_zero_zone_count;
 static uint32_t awb_irq_diag_armed;
-
+module_param_named(awb_det_ev, awb_ev_data, uint, 0444); MODULE_PARM_DESC(awb_det_ev, "oimp_awb_plus diagnostics: the EV the AWB detector compares with _awb_mode (read-only, #1133)");
 /* AWB params_refresh globals */
 /*
  * OEM tisp_wb_attr is a 0x1c-byte block at 0xa5a24 whose words 1/2 are the
