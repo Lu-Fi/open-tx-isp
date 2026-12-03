@@ -5277,7 +5277,7 @@ int32_t private_atomic_read(int32_t *value);
 long private_wait_event_interruptible_timeout(wait_queue_head_t queue,
                                               int condition, long timeout);
 void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
-int32_t private_dma_free_coherent(void *dev, int32_t size, int32_t handle, int32_t flags);
+void private_dma_free_coherent(void *dev, int32_t size, int32_t vaddr, int32_t handle);
 int32_t private_virt_to_phys(uint32_t a0);
 int32_t private_phys_to_virt(uint32_t a0);
 int private_remap_pfn_range(struct vm_area_struct *vma, unsigned long addr, unsigned long pfn, unsigned long size, struct vm_fault *vmf);
@@ -8449,91 +8449,22 @@ void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, siz
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000108c origin=model_output original=private_dma_free_coherent */
 /*
- * private_dma_free_coherent - free a previously allocated coherent DMA mapping
- *
- * Signature: int32_t(void *dev, int32_t size, int32_t handle, int32_t flags)
- *
- * Logic derived from MIPS32 assembly:
- * 1. If dev is NULL, trap.
- * 2. Read dev->dma_map_ops from offset 0x124. If ops is NULL, trap.
- * 3. Check CP0_STATUS bit 0; if clear, call warn_slowpath_null.
- * 4. Compute an index 'idx' from size using a bit-manipulation cascade.
- * 5. Call dma_release_from_coherent(dev, idx, handle).
- * 6. If result is 0, try the ops->free callback (ops->free + 4) if present.
- * 7. Return the result.
+ * private_dma_free_coherent(dev, size, vaddr, dma_handle) - openimp #1151.
+ * Stock tx-isp-t41.ko (md5 4bf4e6fb) 0x10d4..0x1214 is the 4.4 inline
+ * dma_free_coherent() = dma_free_attrs(dev, size, vaddr, handle, NULL):
+ * get_dma_ops() takes dev->archdata.dma_ops (dev+0x124, 0x1100) and falls
+ * back to mips_dma_map_ops (0x110c) when dev is NULL or has no ops; BUG_ON
+ * only if that is NULL too (tne 0x1118); WARN_ON(irqs_disabled()) line 274;
+ * dma_release_from_coherent(dev, get_order(size), vaddr) (0x11b8); else
+ * ops->free(dev, size, vaddr, handle = a3, attrs = NULL) (0x11d4..0x11ec).
+ * The lifted form trapped on a device without dma ops (the IVDC device, see
+ * #1124), passed 0 as dma_handle and no attrs argument.  It pairs with the
+ * dma_alloc_coherent(dev, buf_size, &buf_paddr, GFP_KERNEL) of REQBUFS.
  */
-int32_t private_dma_free_coherent(void *dev, int32_t size, int32_t handle, int32_t flags)
+void private_dma_free_coherent(void *dev, int32_t size, int32_t vaddr, int32_t handle)
 {
-	struct dma_map_ops *ops;
-	int32_t idx;
-	int32_t *result;
-	uint32_t cop0_status;
-	uint32_t v;
-	const struct dma_map_ops *mips_dma_map_ops;
-
-	/* If dev is NULL, trap */
-	if (!dev)
-		__builtin_trap();
-
-	/* Read ops from dev->dma_map_ops (offset 0x124) */
-	ops = *(struct dma_map_ops **)((char *)dev + 0x124);
-
-	/* If ops is NULL, trap */
-	if (!ops)
-		__builtin_trap();
-
-	/* Load mips_dma_map_ops via relocation (lui + lw pattern in assembly) */
-	mips_dma_map_ops = (const struct dma_map_ops *)0; /* placeholder for relocation */
-
-	/* Check CP0_STATUS bit 0; if clear, warn */
-	cop0_status = mfc0(12);
-	if ((cop0_status & 1) == 0)
-		warn_slowpath_null("include/asm-generic/dma-mapping-common.h", 274);
-
-	/* Compute idx from size */
-	v = (uint32_t)(size - 1) >> 12;
-
-	if (v == 0) {
-		idx = 0;
-	} else {
-		idx = 0;
-		/* Cascade of comparisons and shifts matching assembly */
-		if (v >= 0x1) {
-			v <<= 16;
-			idx = 16;
-			if (v < 0x1000000) {
-				v <<= 8;
-				idx = 8;
-			}
-			if (v < 0x10000000) {
-				v <<= 4;
-				idx -= 4;
-			}
-			if (v < 0x40000000) {
-				v <<= 2;
-				idx -= 2;
-			}
-			/* bltz v0, 1174: signed less-than check */
-			if ((int32_t)v < 0) {
-				idx -= 1;
-			}
-		}
-	}
-
-	/* Try coherent release via indirect call (jalr v0 pattern) */
-	result = dma_release_from_coherent(dev, idx, handle);
-
-	if (result == 0) {
-		/* Try ops->free callback if present */
-		void (*free_fn)(void *, size_t, dma_addr_t, int);
-		free_fn = *(void (**)(void *, int32_t, int32_t, int32_t))((char *)ops + 4);
-		if (free_fn) {
-			free_fn(dev, size, handle, 0);
-			result = 1;
-		}
-	}
-
-	return result;
+	dma_free_coherent((struct device *)dev, (size_t)size,
+			  (void *)(uintptr_t)vaddr, (dma_addr_t)(uint32_t)handle);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000011d4 origin=fragment_seed original=private_virt_to_phys */

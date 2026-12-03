@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: T41 IVDC line-buffer free like stock (openimp #1151)
+
+- `private_dma_free_coherent` (T41) is the stock inline `dma_free_coherent(dev, size, vaddr, handle)` again (tx-isp-t41.ko
+  md5 4bf4e6fb 0x10d4..0x1214, instruction-equal): falls back to `mips_dma_map_ops` on a device without dma ops instead of
+  trapping, passes the real dma handle and attrs NULL to `ops->free`. The lifted body trapped on the first IVDC release after a
+  successful REQBUFS (unlocked by #1124). Guard `tests/check_t41_dma_free_1151.sh --mutate`.
+
 ## 2026-12-03: oimp_awb_plus T31 light-box pass (openimp #1133, docs only)
 
 - `docs/BEYOND_VENDOR.md` OIMP Plus row: T31 box results per mode (vendor x3 vs open x2, ABBA): settle / EV step equal for every mode,
