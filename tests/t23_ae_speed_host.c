@@ -28,7 +28,7 @@ int main(void)
 	      "mode 2 set");
 	/* stock params refresh (day/night) reloads the bank: new snapshot, set applied again */
 	memcpy(step, step0, sizeof(step)); memcpy(expp, exp0, sizeof(expp)); step[1] = 0x33; expp[2] = 0x693;
-	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 2, cust, &s) == 1 && step[0] == 0x100 && step[1] == 0x33, "re-apply after refresh");
+	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 2, cust, &s) == 1 && step[0] == 0x100 && step[1] == 0x64, "re-apply after refresh (#1155: set up step)");
 	CHECK(expp[2] == 1, "history 1 after refresh");
 	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 0, cust, &s) == 1, "back to 0 restores");
 	CHECK(step[0] == 0x9a && step[4] == 0x200 && step[2] == 4 && expp[7] == 2 && expp[8] == 2 && step[1] == 0x33 && expp[2] == 0x693,
@@ -57,7 +57,7 @@ int main(void)
 	cust[0] = 0x200;
 	CHECK(tx_isp_ae_speed_apply(step, expp, 16, 3, cust, &s) == 1 && step[0] == 0x200 << 6 && step[4] == 0x200 && step[2] == 4,
 	      "custom dn only, Q16");
-	CHECK(step[3] == 0x400, "custom keeps the bin up knee (#1155)");
+	CHECK(step[3] == 0x400 && step[1] == 0x64, "custom keeps the bin up knee / up step (#1155)");
 	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 7, cust, &s) == 1 && step[0] == 0x9a, "unknown mode = vendor");
 	printf("t23_ae_speed_host: %s\n", fails ? "FAIL" : "OK");
 	return fails != 0;

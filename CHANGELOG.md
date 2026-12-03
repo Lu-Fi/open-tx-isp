@@ -23,6 +23,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   minimum step, T21 `t21_ae_speed_floor`, T23 `t23_ae_speed_floor`) keeps the factor in 0.5..1.5 for sets 1 and 2
   (was: floor 0.5 for set 2 only). `tests/t2x_ae_set2_host.c`: 200000 random factors, clamp for sets 1 / 2, sets 0 / 3
   untouched. Compile-checked with the Kbuild flags (check-soc t21 / t23).
+## 2026-12-03: oimp_ae_plus sets 1 / 2 / 4 also set the rise step 0x64 (openimp #1155)
+
+- `driver/common/tx_isp_ae_speed.h`: 8th snapshot word `ae_ev_step[1]` (rise step) = 0x64 (0.1) in sets 1, 2 and 4.
+  The T31 / T23 bins carry 0x33 (sc4336p-t31 file 0x1c8, T23 .data 0xccd Q16), not the 0x64 the first sim assumed:
+  with 0x33 the clamped rise after a darkening takes 1.9-2.1 s (sim `audit/oimpplus1203/ae/m4_up33.txt`); with 0x64
+  0.53 s at EffectFrame 2, no overshoot (0x80 / 0x9a overshoot, `m4sweep.txt`). Final tables `final_steps.txt`.
+
 ## 2026-12-03: oimp_ae_plus `ae_speed=4`: latency-compensated AE step law, T31 (openimp #1158, beyond vendor)
 
 - `driver/common/tx_isp_ae_speed.h` (`tx_isp_ae_speed_predict`, `tx_isp_ae_speed_law4`, preset row 4) +

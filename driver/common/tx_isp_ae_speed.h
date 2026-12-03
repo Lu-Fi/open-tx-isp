@@ -29,8 +29,9 @@
 #define TX_ISP_AE_SPEED_H
 
 /* word order: ae_ev_step[0] (dn), ae_ev_step[4] (dn_knee), ae_ev_step[2] (min step), _exp_parameter[7], [8], [2],
- * ae_ev_step[3] (up knee, openimp #1155; T40 / T41 pass NULL: their law has its own rise words) */
-#define TX_ISP_AE_SPEED_N 7
+ * ae_ev_step[3] (up knee), ae_ev_step[1] (up step) (openimp #1155; T40 / T41 pass NULL for the last two: their law has
+ * its own rise words) */
+#define TX_ISP_AE_SPEED_N 8
 
 struct tx_isp_ae_speed_state {
 	uint32_t bin[TX_ISP_AE_SPEED_N];	/* stock words while a set is active */
@@ -67,16 +68,17 @@ static inline uint32_t tx_isp_ae_speed_custom_clamp(int i, uint32_t v)
 /*
  * openimp #1155: both sets also take the up knee 0x66 (0.1, bin 0x400): below the knee the stock rise is quadratic in
  * the error and the last stop before the target ran at the minimum step (T31 box, set 1, AE comp 20 -> 255: 4.6 s of
- * 5.31 s).  The rise coefficient stays the bin's (0x64): with 0x80 / 0x9a the rise after a darkening overshoots again
- * at EffectFrame 2 (closed-loop sim audit/oimpplus1203/ae/m4sweep.txt).  Together with the per-run factor clamp
+ * 5.31 s).  The rise coefficient becomes 0x64 (0.1): the T31 / T23 bins carry 0x33 (sc4336p-t31 0x1c4 + 4, T23 .data
+ * 0xccd Q16), with which the rise after a darkening takes 1.9-2.1 s (sim audit/oimpplus1203/ae/m4_up33.txt); 0x80 /
+ * 0x9a overshoot again at EffectFrame 2 (m4sweep.txt).  Together with the per-run factor clamp
  * below (tx_isp_ae_speed_fall_floor / _rise_cap) the rise is as fast as the fall without overshoot.
  */
-static const uint32_t tx_isp_ae_speed_presets[5][6] TX_ISP_AE_SPEED_RO = {
-	{ 0, 0, 0, 0, 0, 0 },			/* 0: vendor */
-	{ 0x133, 0x100, 8, 0, 1, 0x66 },	/* 1: T40-equal: dn 0.30, knee 0.25, min 0.8 %, history 1, up knee 0.1 */
-	{ 0x100, 0x100, 8, 128, 1, 0x66 },	/* 2: fast: dn 0.25 + clip boost 128 (fall only where wired, #1126), knee 0.25, min 0.8 %, history 1, up knee 0.1 */
-	{ 0, 0, 0, 0, 0, 0 },			/* 3: custom (ae_speed_* parameters) */
-	{ 0x133, 0x100, 8, 0, 1, 0x66 },	/* 4: set 1 words + the latency-compensated law where wired (T31, #1158) */
+static const uint32_t tx_isp_ae_speed_presets[5][7] TX_ISP_AE_SPEED_RO = {
+	{ 0, 0, 0, 0, 0, 0, 0 },		/* 0: vendor */
+	{ 0x133, 0x100, 8, 0, 1, 0x66, 0x64 },	/* 1: T40-equal: dn 0.30, knee 0.25, min 0.8 %, history 1, up knee 0.1, up 0.1 */
+	{ 0x100, 0x100, 8, 128, 1, 0x66, 0x64 },	/* 2: fast: dn 0.25 + clip boost 128 (fall only where wired, #1126), knee 0.25, min 0.8 %, history 1, up knee / up 0.1 */
+	{ 0, 0, 0, 0, 0, 0, 0 },		/* 3: custom (ae_speed_* parameters) */
+	{ 0x133, 0x100, 8, 0, 1, 0x66, 0x64 },	/* 4: set 1 words + the latency-compensated law where wired (T31, #1158) */
 };
 
 /*
@@ -357,9 +359,11 @@ static inline int tx_isp_ae_speed_apply_words(uint32_t *const *w, uint32_t q, in
 	want[3] = p[3] ? p[3] : s->bin[3];
 	want[4] = p[3] ? p[3] : s->bin[4];
 	want[5] = p[4] ? p[4] : s->bin[5];
-	/* up knee: presets only (the custom set has no word for it, #1155) */
+	/* up knee and up step: presets only (the custom set has no word for them, #1155) */
 	want[6] = mode != 3 && tx_isp_ae_speed_presets[mode][5] ? tx_isp_ae_speed_q(tx_isp_ae_speed_presets[mode][5], q) :
 								    s->bin[6];
+	want[7] = mode != 3 && tx_isp_ae_speed_presets[mode][6] ? tx_isp_ae_speed_q(tx_isp_ae_speed_presets[mode][6], q) :
+								    s->bin[7];
 	for (i = 0; i < TX_ISP_AE_SPEED_N; i++) {
 		if (*w[i] != want[i]) {
 			*w[i] = want[i];
@@ -375,7 +379,8 @@ static inline int tx_isp_ae_speed_apply_words(uint32_t *const *w, uint32_t q, in
 static inline int tx_isp_ae_speed_apply(uint32_t *step, uint32_t *expp, uint32_t q, int mode, const uint32_t *custom,
 				     struct tx_isp_ae_speed_state *s)
 {
-	uint32_t *const w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[7], &expp[8], &expp[2], &step[3] };
+	uint32_t *const w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[7], &expp[8], &expp[2], &step[3],
+						  &step[1] };
 
 	return tx_isp_ae_speed_apply_words(w, q, mode, custom, s);
 }
@@ -391,7 +396,7 @@ static inline int tx_isp_ae_speed_apply_t21(uint32_t *step, uint32_t *expp, uint
 					 const uint32_t *custom, struct tx_isp_ae_speed_state *s)
 {
 	uint32_t *const w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[8], &expp[8], &night_mode[0],
-						  &step[3] };
+						  &step[3], &step[1] };
 
 	return tx_isp_ae_speed_apply_words(w, q, mode, custom, s);
 }

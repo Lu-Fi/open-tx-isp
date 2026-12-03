@@ -24,7 +24,7 @@ int main(void)
 	      "mode 0 keeps the bin words");
 
 	tx_isp_ae_speed_apply_t21(step, expp, nm, 10, 1, cust, &s);
-	CHECK(step[0] == 0x133 && step[4] == 0x100 && step[2] == 8 && step[1] == 0x5a && step[3] == 0x66, "mode 1 ae_ev_step (#1155: up knee 0.1)");
+	CHECK(step[0] == 0x133 && step[4] == 0x100 && step[2] == 8 && step[1] == 0x64 && step[3] == 0x66, "mode 1 ae_ev_step (#1155: up knee / up step 0.1)");
 	CHECK(expp[8] == 2 && expp[7] == 1 && nm[0] == 1, "mode 1 keeps the boost, history 1");
 	CHECK(expp[2] == 0xa88 && !memcmp(expp, exp0, 8 * 4) && !memcmp(nm + 1, nm0 + 1, 3 * 4), "mode 1: IT limit and rest untouched");
 	CHECK(tx_isp_ae_speed_apply_t21(step, expp, nm, 10, 1, cust, &s) == 0, "mode 1 again: no write");
