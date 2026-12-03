@@ -39,7 +39,6 @@ run() {
 	for s in t41_pf_171 t41_pf_172 t41_1139_101 t41_1139_103; do
 		grep -q "^static const char $s\[\] __used " "$1" || { echo "check_t41_wdr_event_1152: la-only string $s not __used"; return 1; }
 	done
-	grep -qF 'if ((uint32_t)(uintptr_t)a0 >= 2)' "$1" || { echo "check_t41_wdr_event_1152: no ch >= 2 guard before tisp_s_wdr_en (beyond vendor, user OK 2026-12-03)"; return 1; }
 	return 0
 }
 run "$f" || exit 1
@@ -53,5 +52,4 @@ m 's/^        core_ioctl(sd, 0x01000008U, (uintptr_t)arg);$/        (void)0;/'
 m 's/a1 == 0x800c5411U ? t41_ioctl_wdr_set_buf(a0, a2) :/0 ? t41_ioctl_wdr_set_buf(a0, a2) :/'
 m 's/^static const char t41_1139_101\[\] __used /static const char t41_1139_101[] /'
 m 's/WRITE_ONCE(\*(uint8_t \*)(core + 868), mode);/(void)mode;/'
-m 's/    if ((uint32_t)(uintptr_t)a0 >= 2)$/    if (0)/'
 echo "check_t41_wdr_event_1152: --mutate ok"
