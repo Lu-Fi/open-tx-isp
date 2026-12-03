@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: oimp_ae_plus sets 1 / 2: hunting guard under flicker / low-light noise (openimp #1156, beyond vendor)
+
+- Finding (closed-loop sim, `audit/oimpplus1203/ae/m7luma.txt`): with the luma history cut to 1 run, set 1 (the T31
+  default) chases a mains-flicker beat or frame noise: luma peak-to-peak up to 82 % vs 58 % with the vendor set
+  (15 fps, 30 % beat at 1 Hz), worse in 8 of 22 steady cases.
+- `driver/common/tx_isp_ae_speed.h` + `driver/t31/tx_isp_tuning.c` `ae0_tune2`: sets 1 / 2 take the hold / dead-band
+  decision on the stock FIFO mean with the bin's history depth (`tx_isp_ae_speed_split`, `ae0_tune2_hold_luma`) while
+  the step law keeps the newest luma; and after >= 3 EV direction reversals within 60 AE runs the vendor words come
+  back for 300 runs (`tx_isp_ae_speed_guard_mode` / `_step`; counter `ae_speed_trips`, read only). Sim: steady state
+  equal to the vendor set in all 22 cases (+-1 % luma p-p), step responses unchanged (`m7steps.txt`).
+- Off = vendor: `t31_selforacle_aesp1126` (ae_speed 0 / 3) bit-identical; new host test `ae_speed_guard_host`.
+- T21 / T23 (default 0): sets 1 / 2 there have no guard yet (lifted law); noted on #1156.
+
 ## 2026-12-03: oimp_ae_plus sets 1 / 2: T40 factor clamp 0.5..1.5 and up knee 0.1 (openimp #1155, beyond vendor)
 
 - `driver/common/tx_isp_ae_speed.h`: `ae_speed` sets 1 and 2 keep the per-run AE step factor in 0.5..1.5 like the

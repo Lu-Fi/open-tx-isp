@@ -146,6 +146,83 @@ static inline void tx_isp_ae_speed_fall_floor_hl(int mode, uint32_t qm, uint32_t
 	}
 }
 
+/*
+ * openimp #1156 (beyond vendor, part of sets 1 / 2): hunting guard.  The sets cut the luma history from the bin's 15
+ * runs to 1; under a mains-flicker beat or noisy low light the larger steps then chase the beat (closed-loop sim
+ * audit/oimpplus1203/ae/m7luma.txt: luma peak-to-peak up to 82 % vs 58 % with the vendor set).  Two parts:
+ * - the hold / dead-band decision of the AE (stable band, ae_stable_tol) keeps the bin's history (the driver passes
+ *   that mean, tx_isp_ae_speed_split), the step law keeps the newest luma: steps stay fast, the hold sees the
+ *   damped luma like the vendor;
+ * - when the EV still reverses direction >= GUARD_REV times within GUARD_WIN AE runs, the vendor words come back for
+ *   GUARD_HOLD runs (tx_isp_ae_speed_guard_mode returns 0).  A step (monotone, no overshoot with the #1155 clamp)
+ *   has at most one reversal and never trips it.
+ * With both, the sim's steady state equals the vendor set in all 22 flicker / noise cases (+-1 % luma p-p).
+ */
+#define TX_ISP_AE_SPEED_GUARD_WIN 60
+#define TX_ISP_AE_SPEED_GUARD_REV 3
+#define TX_ISP_AE_SPEED_GUARD_HOLD 300
+
+struct tx_isp_ae_speed_guard {
+	uint32_t run;					/* AE runs (from 1; 0 in rev[] = empty) */
+	uint32_t rev[TX_ISP_AE_SPEED_GUARD_REV];	/* runs of the last reversals, newest first */
+	uint32_t hold;					/* runs left with the vendor words */
+	int dir;					/* last EV move: 1 up, -1 down, 0 none */
+	uint32_t trips;					/* times the guard fired (diagnostic) */
+};
+
+/* the ae_speed this AE run uses: 0 (vendor words) while the guard holds a limited set, else the configured one */
+static inline int tx_isp_ae_speed_guard_mode(struct tx_isp_ae_speed_guard *g, int mode)
+{
+	if (!g->hold)
+		return mode;
+	g->hold--;
+	return tx_isp_ae_speed_limited(mode) ? 0 : mode;
+}
+
+/* after the AE run: ev = EV before, new_ev = EV asked for; mode = the configured ae_speed */
+static inline void tx_isp_ae_speed_guard_step(struct tx_isp_ae_speed_guard *g, int mode, uint32_t ev, uint32_t new_ev)
+{
+	int d = !new_ev ? 0 : new_ev > ev ? 1 : new_ev < ev ? -1 : 0, i;	/* EV 0 = the stock "unknown state" hold */
+
+	if (!tx_isp_ae_speed_limited(mode)) {
+		if (g->run || g->hold || g->dir)
+			for (i = 0, g->run = g->hold = 0, g->dir = 0; i < TX_ISP_AE_SPEED_GUARD_REV; i++)
+				g->rev[i] = 0;
+		return;
+	}
+	g->run++;
+	if (d && g->dir && d != g->dir) {
+		for (i = TX_ISP_AE_SPEED_GUARD_REV - 1; i > 0; i--)
+			g->rev[i] = g->rev[i - 1];
+		g->rev[0] = g->run;
+		if (g->rev[TX_ISP_AE_SPEED_GUARD_REV - 1] &&
+		    g->run - g->rev[TX_ISP_AE_SPEED_GUARD_REV - 1] < TX_ISP_AE_SPEED_GUARD_WIN) {
+			g->hold = TX_ISP_AE_SPEED_GUARD_HOLD;
+			g->trips++;
+		}
+	}
+	if (d)
+		g->dir = d;
+}
+
+/* the stock FIFO mean (T31 ae0_tune2 luma: weight i + 1 for slot i, the newest depth of n slots) with the bin depth */
+static inline uint32_t tx_isp_ae_speed_split(const uint32_t *fifo, int n, uint32_t depth)
+{
+	uint64_t sum_wv = 0;
+	uint32_t sum_w = 0;
+	int i;
+
+	if (depth == 0)
+		depth = 1;
+	if (depth > (uint32_t)n)
+		depth = n;
+	for (i = n - (int)depth; i < n; i++) {
+		sum_wv += (uint64_t)(i + 1) * fifo[i];
+		sum_w += i + 1;
+	}
+	return (uint32_t)(sum_wv / sum_w);
+}
+
 static inline uint32_t tx_isp_ae_speed_q(uint32_t v_q10, uint32_t q)
 {
 	if (q >= 10U)

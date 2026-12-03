@@ -4374,7 +4374,10 @@ MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (_exp_par
 module_param_named(ae_speed_hist, ae_speed_custom[4], uint, 0644);
 MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (_exp_parameter[2], bin 1 or 15), 0 = bin");
 static struct tx_isp_ae_speed_state ae_speed_st;
-static int ae_speed_run;	/* ae_speed of the current ae0_tune2 run (read once per run) */
+static int ae_speed_run;	/* ae_speed of the current ae0_tune2 run (read once per run, after the guard) */
+static struct tx_isp_ae_speed_guard ae_speed_guard;	/* openimp #1156 */
+module_param_named(ae_speed_trips, ae_speed_guard.trips, uint, 0444);
+MODULE_PARM_DESC(ae_speed_trips, "oimp_ae_plus: times the hunting guard put sets 1 / 2 back to the vendor words (read only, #1156)");
 
 /* Diagnostic override for the sensor-to-ISP gain phase.  Zero keeps the
  * tuning binary's OEM value; GC2053 supplies two frames.  The recovered
@@ -5824,6 +5827,20 @@ static uint32_t ae0_tune2_luma(const struct ae0_tune *t)
     return luma ? luma : 1;
 }
 
+/* openimp #1156 (sets 1 / 2): the luma the hold / dead-band decision uses: the stock FIFO mean with the bin's history
+ * depth (the set itself runs the step law on the newest luma).  Where the stock law uses the sample itself (first
+ * convergence, ftune_wmeans_state, a depth override) the luma of the law. */
+static uint32_t ae0_tune2_hold_luma(const struct ae0_tune *t)
+{
+    uint32_t l;
+
+    if (!tx_isp_ae_speed_limited(ae_speed_run) || !ae_speed_st.active || ae_fifo_depth_override ||
+        IspAeFlag == 1 || ftune_wmeans_state == 1)
+        return t->luma;
+    l = tx_isp_ae_speed_split(ae0_ev_fifo, 15, ae_speed_st.bin[5]);
+    return l ? l : 1;
+}
+
 /* target / luma in Q(prec) */
 static uint32_t ae0_tune2_ratio(const struct ae0_tune *t)
 {
@@ -6202,10 +6219,12 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
                      uint32_t *exp_out, uint32_t *ag_out, uint32_t *dg_out)
 {
     struct ae0_tune t = {0};
-    uint32_t ev_ratio;
+    uint32_t ev_ratio, hold_luma;
+    int ae_speed_cfg = ACCESS_ONCE(ae_speed);
+    bool go;
 
     (void)q;
-    ae_speed_run = ACCESS_ONCE(ae_speed);
+    ae_speed_run = tx_isp_ae_speed_guard_mode(&ae_speed_guard, ae_speed_cfg);
     if (ae_speed_run != 0 || ae_speed_st.active)
         tx_isp_ae_speed_apply(ae_ev_step.data, _exp_parameter.data, _AePointPos.data[0], ae_speed_run,
                               ae_speed_custom, &ae_speed_st);
@@ -6225,9 +6244,23 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     t.ratio = ae0_tune2_ratio(&t);
     ev_ratio = fix_point_mult2_32(t.prec, t.ev, t.ratio);
 
-    if (ae0_tune2_settle(&t))
+    /* openimp #1156: sets 1 / 2 hold on the bin-history luma, step on the newest */
+    hold_luma = ae0_tune2_hold_luma(&t);
+    if (hold_luma != t.luma) {
+        uint32_t law_luma = t.luma, law_ratio = t.ratio;
+
+        t.luma = hold_luma;
+        t.ratio = ae0_tune2_ratio(&t);
+        go = ae0_tune2_settle(&t);
+        t.luma = law_luma;
+        t.ratio = law_ratio;
+    } else {
+        go = ae0_tune2_settle(&t);
+    }
+    if (go)
         ae0_tune2_new_ev(&t, ev_ratio);
     _ae_ev = t.new_ev;      /* Phase G */
+    tx_isp_ae_speed_guard_step(&ae_speed_guard, ae_speed_cfg, t.ev, t.new_ev);
 
     /* Phase H, I (OEM EXACT from 0x50b4c) */
     if (t.ev != t.new_ev || data_a0df8 != 0 || data_a0dfc == 0) {
