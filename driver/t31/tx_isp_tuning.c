@@ -4370,9 +4370,9 @@ MODULE_PARM_DESC(ae_speed_dnk, "ae_speed=3: linear/quadratic knee, Q10 (bin 0x20
 module_param_named(ae_speed_min, ae_speed_custom[2], uint, 0644);
 MODULE_PARM_DESC(ae_speed_min, "ae_speed=3: minimum step, Q10 (bin 4), 0 = bin");
 module_param_named(ae_speed_boost, ae_speed_custom[3], uint, 0644);
-MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (_exp_parameter[7]/[8], bin 1-2), 0 = bin");
+MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (_exp_parameter[7]/[8]; bins 1/2, sc2336 1/30), max 128, 0 = bin");
 module_param_named(ae_speed_hist, ae_speed_custom[4], uint, 0644);
-MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (_exp_parameter[2], bin 1 or 15), 0 = bin");
+MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (_exp_parameter[2]; T31 bins 0xd2a, used as 15), max 15, 0 = bin");
 static struct tx_isp_ae_speed_state ae_speed_st;
 static int ae_speed_run;	/* ae_speed of the current ae0_tune2 run (read once per run, after the guard) */
 static struct tx_isp_ae_speed_guard ae_speed_guard;	/* openimp #1156 */
@@ -33292,6 +33292,7 @@ int tiziano_ae_params_refresh(void)
         memcpy(&_AePointPos,        p + TPARAMS_OFF_AEPOINTPOS, 0x08);
         memcpy(&_exp_parameter,     p + TPARAMS_OFF_EXP_PARAMETER, 0x2c);
         memcpy(&ae_ev_step,         p + TPARAMS_OFF_AE_EV_STEP, 0x14);
+        tx_isp_ae_speed_bank_loaded(&ae_speed_st);   /* openimp #1160: new bin words for the ae_speed snapshot */
         memcpy(&ae_stable_tol,      p + TPARAMS_OFF_AE_STABLE_TOL, 0x10);
         memcpy(&ae0_ev_list,        p + TPARAMS_OFF_AE0_EV_LIST, 0x28);
         memcpy(&_lum_list,          p + TPARAMS_OFF_LUM_LIST, 0x28);

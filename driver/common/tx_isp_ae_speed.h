@@ -7,15 +7,23 @@
  *   1 - dn x e^2 / (1 - e)           (e <  dn_knee)
  * per AE run, e = |luma - target| / luma, dn raised by boost x (over-exposed share)^2 / 128 (_exp_parameter[7] with
  * antiflicker off, [8] with antiflicker on), and every move is at least min_step.  The stock bins of sc2336p-t23,
- * sc1a4t-t23, sc2336-t31, sc4336p-t31 and sc830ai-t40 carry the same set: dn 0x9a (0.15), min 4, dn_knee 0x200
- * (0.5), boost 1..2 (Q10, _AePointPos 10).  A clipped picture therefore falls by ~0.2 stop per frame on every SoC;
+ * sc1a4t-t23, sc2336-t31, sc4336p-t31 and sc830ai-t40 carry the same step words: dn 0x9a (0.15), min 4, dn_knee
+ * 0x200 (0.5) (Q10, _AePointPos 10).  The boost words differ: _exp_parameter[7] / [8] = 1 / 2 in sc4336p-t31, 1 / 0x1e
+ * (30 with antiflicker on) in sc2336-t31 / sc2336p-t31 (file 0x198 + 4 x 7 / 8); the T31 luma history word [2] is
+ * 0xd2a in all three (the law clamps it to 15) and EffectFrame [10] = 2 (openimp #1160).  A clipped picture therefore
+ * falls by ~0.2 stop per frame on every SoC;
  * the light-box gap (T40 1.7 s, T23 4.7 s) is frame rate (15 vs 20 fps), EV distance (8.7 vs 6.3 stops) and the
  * min-step tail, not a different law (openimp #1104).
  *
  * ae_speed: 0 = the bin values (vendor), 1 = T40-equal set, 2 = fast set, 3 = custom (ae_speed_dn / _dnk / _min /
- * _boost / _hist, 0 = keep the bin value).  dn / dnk / min are given in Q10 and scaled to the bank's Q.  The stock params
- * refresh (day/night switch) reloads the bin words: a change behind our back is taken as the new bin snapshot and
- * the set is applied again; ae_speed back to 0 restores the snapshot.
+ * _boost / _hist, 0 = keep the bin value).  dn / dnk / min are given in Q10 and scaled to the bank's Q; mode 3 clamps
+ * them to dn <= 0x3ff, dnk <= 0x200, min <= 0x100, boost <= 128, hist <= 15 (dn >= 1.0 or a larger knee / boost lets
+ * the fall factor wrap below zero: one full-white run, openimp #1160).
+ * Bin snapshot per word (openimp #1160): a bank word that differs from the value we wrote is taken as the new bin
+ * value of that word only, so a partial writer (tuning tool: read one array, change one word, write it back; a
+ * day/night reload an AE run falls into) never turns our set values into "the bin".  A driver that reloads the
+ * whole bank calls tx_isp_ae_speed_bank_loaded() after it: the next run takes all words as the new bin.  ae_speed
+ * back to 0 restores the snapshot.
  */
 #ifndef TX_ISP_AE_SPEED_H
 #define TX_ISP_AE_SPEED_H
@@ -28,7 +36,22 @@ struct tx_isp_ae_speed_state {
 	uint32_t bin[TX_ISP_AE_SPEED_N];	/* stock words while a set is active */
 	uint32_t set[TX_ISP_AE_SPEED_N];	/* words we wrote */
 	int active;
+	int reload;	/* the whole bank was reloaded from the bin: next run snapshots all words */
 };
+
+/* call after a full reload of the bank words from the bin (day/night params refresh, bin load), openimp #1160 */
+static inline void tx_isp_ae_speed_bank_loaded(struct tx_isp_ae_speed_state *s)
+{
+	s->reload = 1;
+}
+
+/* mode 3 limits (Q10 for dn / dnk / min): the fall factor stays in (0, 1] whatever the boost adds */
+static inline uint32_t tx_isp_ae_speed_custom_clamp(int i, uint32_t v)
+{
+	uint32_t max = i == 0 ? 0x3ffU : i == 1 ? 0x200U : i == 2 ? 0x100U : i == 3 ? 128U : 15U;
+
+	return v > max ? max : v;
+}
 
 /*
  * presets (dn, dn_knee, min step in Q10, boost, luma history length); host closed-loop simulation + stock-module
@@ -242,22 +265,22 @@ static inline uint32_t tx_isp_ae_speed_q(uint32_t v_q10, uint32_t q)
 static inline int tx_isp_ae_speed_apply_words(uint32_t *const *w, uint32_t q, int mode, const uint32_t *custom,
 					   struct tx_isp_ae_speed_state *s)
 {
-	uint32_t want[TX_ISP_AE_SPEED_N];
+	uint32_t want[TX_ISP_AE_SPEED_N], cust[5];
 	const uint32_t *p;
 	int i, changed = 0;
 
 	if (s->active) {
+		int full = s->reload;
+
+		/* per word: only a word the bank changed behind us is a new bin value (#1160) */
 		for (i = 0; i < TX_ISP_AE_SPEED_N; i++)
-			if (*w[i] != s->set[i])
-				break;
-		if (i < TX_ISP_AE_SPEED_N) {	/* stock refresh reloaded the bank: new snapshot */
-			for (i = 0; i < TX_ISP_AE_SPEED_N; i++)
+			if (full || *w[i] != s->set[i])
 				s->bin[i] = *w[i];
-		}
 	} else {
 		for (i = 0; i < TX_ISP_AE_SPEED_N; i++)
 			s->bin[i] = *w[i];
 	}
+	s->reload = 0;
 	if (mode <= 0 || mode > 3) {
 		if (s->active) {
 			for (i = 0; i < TX_ISP_AE_SPEED_N; i++)
@@ -267,7 +290,13 @@ static inline int tx_isp_ae_speed_apply_words(uint32_t *const *w, uint32_t q, in
 		}
 		return 0;
 	}
-	p = mode == 3 ? custom : tx_isp_ae_speed_presets[mode];
+	if (mode == 3) {
+		for (i = 0; i < 5; i++)
+			cust[i] = tx_isp_ae_speed_custom_clamp(i, custom[i]);
+		p = cust;
+	} else {
+		p = tx_isp_ae_speed_presets[mode];
+	}
 	want[0] = p[0] ? tx_isp_ae_speed_q(p[0], q) : s->bin[0];
 	want[1] = p[1] ? tx_isp_ae_speed_q(p[1], q) : s->bin[1];
 	want[2] = p[2] ? tx_isp_ae_speed_q(p[2], q) : s->bin[2];

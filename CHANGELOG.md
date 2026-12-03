@@ -73,6 +73,21 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - New strings are in `.rodata.t40_1146`. The old pointers stay referenced through an empty asm (call-argument order),
   so check-soc t40 shows only touched functions as DIFF (47 DIFF, 1639 SAME). Guard: `tests/check_t40_printf_1146.sh
   --mutate` (`make check`). tests/t40_lost_tail_host.sh copies the new strings for its extracted bodies.
+## 2026-12-03: oimp_ae_plus bin snapshot per word, reload hook, mode-3 clamp (openimp #1160)
+
+- `driver/common/tx_isp_ae_speed.h` (all SoCs with `ae_speed`): a bank word that differs from the value we wrote is
+  taken as the new bin value of that word only (was: any difference re-snapshotted all six words, so a partial
+  writer - the tuning tool rewriting one array, a day/night reload an AE run falls into - turned our set values
+  into "the bin" and `ae_speed=0` restored them). `tx_isp_ae_speed_bank_loaded()`: after a full bank reload the next
+  run snapshots all words; T31 calls it at the end of the bank copy in `tiziano_ae_params_refresh`.
+- Mode 3 clamps the custom words (Q10): dn <= 0x3ff, dnk <= 0x200, min <= 0x100, boost <= 128, hist <= 15
+  (`ae_speed_dn` >= 0x400 wrapped the fall factor below zero: one full-white run).
+- Header facts: `_exp_parameter[7] / [8]` = 1 / 0x1e in sc2336(p)-t31 (boost 30 with antiflicker on), 1 / 2 in
+  sc4336p-t31; `[2]` = 0xd2a in all three T31 bins (the law clamps it to 15); EffectFrame 2.
+- Host proof `tests/t2x_ae_speed_snapshot_host.c` (tool write, two-stage day/night reload, coinciding word with and
+  without the hook, clamp before the Q scaling, mode 0 never writes); the old header fails 5 of its checks.
+  `t31_selforacle_aesp1126` PASS (sets 0 / 1 / 3 of ae0_tune2 unchanged, 12 / 12 mutations detected); t21 / t23 /
+  t4x ae_speed host tests OK. Default 0 (T31 1) unchanged; off = vendor.
 
 ## 2026-12-03: T31 `isp_memopt` default 0 like the stock module (openimp #1154)
 
