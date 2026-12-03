@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: oimp_ae_plus sets 1 / 2: the T40 factor clamp also on T21 / T23 (openimp #1155)
+
+- `driver/common/tx_isp_ae_speed.h` `tx_isp_ae_speed_fall_floor_hl` (the lifted-law hook of #1157 after the stock
+  minimum step, T21 `t21_ae_speed_floor`, T23 `t23_ae_speed_floor`) keeps the factor in 0.5..1.5 for sets 1 and 2
+  (was: floor 0.5 for set 2 only). `tests/t2x_ae_set2_host.c`: 200000 random factors, clamp for sets 1 / 2, sets 0 / 3
+  untouched. Compile-checked with the Kbuild flags (check-soc t21 / t23).
+
 ## 2026-12-03: oimp_ae_plus sets 1 / 2: hunting guard under flicker / low-light noise (openimp #1156, beyond vendor)
 
 - Finding (closed-loop sim, `audit/oimpplus1203/ae/m7luma.txt`): with the luma history cut to 1 run, set 1 (the T31

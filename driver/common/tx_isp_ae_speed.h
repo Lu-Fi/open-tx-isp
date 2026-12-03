@@ -131,19 +131,23 @@ static inline uint64_t tx_isp_ae_speed_tune_split(tx_isp_ae_speed_tune_fn tune, 
 	return r;
 }
 
-/* fall floor on a lifted Q(2 qm) factor held as hi:lo words (after the stock minimum step, as on T31) */
+/* fall floor and rise cap (#1126 / #1155: 0.5..1.5 for sets 1 / 2) on a lifted Q(2 qm) factor held as hi:lo words
+ * (after the stock minimum step, as on T31) */
 static inline void tx_isp_ae_speed_fall_floor_hl(int mode, uint32_t qm, uint32_t *hi, uint32_t *lo)
 {
-	uint64_t f, fl;
+	uint64_t f, fl, cap;
 
-	if (mode != TX_ISP_AE_SPEED_FAST || qm == 0 || qm >= 31)
+	if (!tx_isp_ae_speed_limited(mode) || qm == 0 || qm >= 31)
 		return;
 	fl = tx_isp_ae_speed_fall_floor(mode, (uint64_t)1 << (2 * qm));
+	cap = tx_isp_ae_speed_rise_cap(mode, (uint64_t)1 << (2 * qm));
 	f = ((uint64_t)*hi << 32) | *lo;
-	if (f < fl) {
-		*hi = (uint32_t)(fl >> 32);
-		*lo = (uint32_t)fl;
-	}
+	if (f < fl)
+		f = fl;
+	else if (cap && f > cap)
+		f = cap;
+	*hi = (uint32_t)(f >> 32);
+	*lo = (uint32_t)f;
 }
 
 /*

@@ -87,7 +87,7 @@ static void *run(void *arg)
 		}
 		n_cases++;
 	}
-	/* fall floor */
+	/* fall floor + rise cap (#1155) */
 	for (i = 0; i < 200000; i++) {
 		uint32_t qm = 10 + rnd() % 3, hi, lo, h0, l0;
 		uint64_t base = 1ULL << (2 * qm), f = ((uint64_t)rnd() << 16 | (rnd() & 0xffff)) % (base * 2), g;
@@ -96,8 +96,8 @@ static void *run(void *arg)
 		h0 = hi = (uint32_t)(f >> 32); l0 = lo = (uint32_t)f;
 		tx_isp_ae_speed_fall_floor_hl(mode, qm, &hi, &lo);
 		g = ((uint64_t)hi << 32) | lo;
-		if (mode == TX_ISP_AE_SPEED_FAST)
-			CHECK(g == (f < base / 2 ? base / 2 : f), "floor set 2");
+		if (tx_isp_ae_speed_limited(mode))	/* #1155: sets 1 / 2 keep the factor in 0.5..1.5 */
+			CHECK(g == (f < base / 2 ? base / 2 : f > base + base / 2 ? base + base / 2 : f), "clamp set %d", mode);
 		else
 			CHECK(hi == h0 && lo == l0, "floor mode %d touched the factor", mode);
 		n_cases++;
