@@ -2672,7 +2672,10 @@ static uint32_t bcsh_info;
 static uint32_t blc_info[2];
 static uint32_t cdns_info, chx_shd_flags, clk_cnt_39069;
 static uint32_t cls, csc_switch, csc_version_now, ctl_table, defog_info, deghost_en, diffLast2Later;
-static uint32_t diff_thr_maxvalue, dmsc_debug_flags, dpc_info[2], dmsc_info[2], dump_csd, ev_last_switch, ev_wdr_l, ev_wdr_s;
+static uint32_t diff_thr_maxvalue, dmsc_debug_flags, dpc_info[2], dmsc_info[2], dump_csd, ev_last_switch;
+/* openimp #1165: stock u64 [2] each (.bss 0x3ee8 / 0x3ef8), [2 * ch] = low word; own section keeps the .bss layout */
+static uint32_t ev_wdr_s[4] __attribute__((section(".data..t41_1165")));
+static uint32_t ev_wdr_l[4] __attribute__((section(".data..t41_1165")));
 static uint32_t find_new_buffer_fn, fix_y_tmp, fliker_info, fliker_para, force_triger, frameSum, frame_vb_measure;
 /* gamma calibration kept across a fixed curve (t41_tuning_gamma): dropped
  * whenever the parameter set behind it is (re)loaded or switched */
@@ -75323,52 +75326,22 @@ tisp_wdr_paixu_part_10x58:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036fc0 origin=fragment_seed original=tisp_wdr_long_ev_update */
 int32_t tisp_wdr_long_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    v1 = 1;
-
-    *(uint8_t *)((char *)((char *)&wdr_ev_changed)) = v1;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    v0 = (uintptr_t)v0 + 16120;
-    a0 = a0 << 3;
-    a0 = a0 + (uintptr_t)v0;
-    a2 = a2 >> 10;
-    v0 = a3 << 22;
-    a2 = a2 | (uintptr_t)v0;
-    a3 = a3 >> 10;
-    *(uint32_t *)((char *)a0 + 0) = a2;
-    *(uint32_t *)((char *)a0 + 4) = a3;
-
-    v0 = 0;
-
+    /* openimp #1165: stock 0x37000 (4bf4e6fb): ev_wdr_l[a0] = (a3:a2) >> 10 as u64, mark the exposure changed for
+     * tisp_wdr_process.  The lift wrote through a lone int module parameter + stock .bss offset 16120. */
+    *(uint8_t *)&wdr_ev_changed = 1;
+    ev_wdr_l[2 * a0] = a2 >> 10 | a3 << 22;
+    ev_wdr_l[2 * a0 + 1] = a3 >> 10;
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036ffc origin=fragment_seed original=tisp_wdr_short_ev_update */
 int32_t tisp_wdr_short_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    v1 = 1;
-
-    *(uint8_t *)((char *)((char *)&wdr_ev_changed)) = v1;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    v0 = (uintptr_t)v0 + 16104;
-    a0 = a0 << 3;
-    a0 = a0 + (uintptr_t)v0;
-    a2 = a2 >> 10;
-    v0 = a3 << 22;
-    a2 = a2 | (uintptr_t)v0;
-    a3 = a3 >> 10;
-    *(uint32_t *)((char *)a0 + 0) = a2;
-    *(uint32_t *)((char *)a0 + 4) = a3;
-
-    v0 = 0;
-
+    /* openimp #1165: stock 0x3703c (4bf4e6fb): ev_wdr_s[a0] = (a3:a2) >> 10 as u64, mark the exposure changed for
+     * tisp_wdr_process.  The lift wrote through a lone int module parameter + stock .bss offset 16104. */
+    *(uint8_t *)&wdr_ev_changed = 1;
+    ev_wdr_s[2 * a0] = a2 >> 10 | a3 << 22;
+    ev_wdr_s[2 * a0 + 1] = a3 >> 10;
     return 0;
 }
 
@@ -79752,240 +79725,73 @@ int32_t tisp_wdr_params_hard_refresh(uint32_t a0)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003bbe8 origin=fragment_seed original=tisp_wdr_process */
 int64_t tisp_wdr_process(uint32_t a0)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t *local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t *local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /*
+     * openimp #1165: readable C of stock tisp_wdr_process (tx-isp-t41.ko md5 4bf4e6fb, nm 0x3bc28, 0x2d8 bytes).
+     * The lifted body reached wdr_info and wdr_count through a lone int module parameter + stock .bss offsets
+     * (+16248, +16196), i.e. outside our object.  Stock .bss map (nm): deghost_en_flag_tmp 0x3ed0 (u8, global),
+     * deghost_en 0x3ed1 (u8), stat_en 0x3ed2 (u8), wdr_frm_num 0x3ed3 (u8), tgain_wdr_s 0x3ed8 (u64: ours keeps the
+     * high word in t41_tgain_wdr_s_hi[0]), ev_wdr_s 0x3ee8, ev_wdr_l 0x3ef8, wdr_ev_changed 0x3f08 (u8),
+     * wdr_count 0x3f44, wdr_info 0x3f78.  wdr_info[a0]: +12 parameter block, +16 exposure block, +20 output block.
+     * tools/ko_emu/oracle_t41_wdr_process.py runs stock and ours in Unicorn.
+     */
+    uint32_t info = ((uint32_t *)&wdr_info)[a0];
+    uint8_t *par = (uint8_t *)(uintptr_t)*(uint32_t *)(uintptr_t)(info + 12);
+    uint32_t *ev = (uint32_t *)(uintptr_t)*(uint32_t *)(uintptr_t)(info + 16);
+    uint8_t *out = (uint8_t *)(uintptr_t)*(uint32_t *)(uintptr_t)(info + 20);
+    uint32_t mode = 0, a2 = 0, a1 = 0, ev_s = 0, lim = 0, lim_dg = 0, v;
+    uint64_t tg;
+    uint8_t dg;
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
-    v0 = a0 << 2;
-    v1 = (uintptr_t)v1 + 16248;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
+    v = wdr_count + 1;		/* stock 0x3bc7c: frame counter 0..29 */
+    wdr_count = v == 30 ? 0 : v;
+    *(uint8_t *)&stat_en = par[1828];
+    dg = par[1827];
+    *(uint8_t *)&deghost_en = dg;
+    if (*(uint8_t *)&wdr_ev_changed == 1) {	/* stock 0x3bcc0: shift in the new short/long exposure */
+        ev[2] = ev[1];
+        ev[3] = tgain_wdr_s;
+        ev[0] = ev_wdr_s[0];	/* stock reads channel 0 only */
+        ev[1] = ev_wdr_l[0];
+        if (*(uint8_t *)&wdr_frm_num == 0)
+            ev[2] = ev_wdr_l[0];
+    }
+    if (dg == 1) {
+        Tiziano_wdr_deghost_fpga(a0);
+        mode = *(uint16_t *)(par + 490);
+        a2 = *(uint16_t *)(par + 502);
+        a1 = *(uint16_t *)(par + 504);
+        ev_s = *(uint16_t *)(par + 510);
+        lim = *(uint16_t *)(par + 512);
+        lim_dg = *(uint16_t *)(par + 500);
+    }
+    Tiziano_wdr_fusion_fpga(a0);
+    if (*(uint8_t *)&deghost_en == 1) {	/* stock 0x3bd48: re-read after the fusion */
+        uint16_t r = *(uint16_t *)(par + 186);
 
-    local_2c = s3;
-    local_44 = ra;
-    local_40 = s8;
-    local_3c = s7;
-    local_38 = s6;
-    local_34 = s5;
-    local_30 = s4;
-    local_28 = s2;
-    local_24 = s1;
-    local_20 = s0;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = (unsigned int *)&ivdc_threshold_line;
-    s3 = a0;
-    s0 = *(uint32_t *)((char *)v0 + 12);
-    s1 = *(uint32_t *)((char *)v0 + 16);
-    s5 = *(uint32_t *)((char *)v0 + 20);
-    v0 = *(uint32_t *)((char *)((char *)&wdr_count));
-    a0 = 30;
-    v0 = (uintptr_t)v0 + 1;
-
-    if (v0 == a0) { goto tisp_wdr_process0x278; }
-
-    *(uint32_t *)((char *)((char *)&wdr_count)) = v0;
-
-tisp_wdr_process0x6c:
-    v1 = *(uint8_t *)((char *)s0 + 1828);
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    s8 = (uintptr_t)&ivdc_threshold_line;
-    *(uint8_t *)((char *)((char *)&stat_en)) = v1;
-    v1 = (unsigned int *)&ivdc_threshold_line;
-    v0 = *(uint8_t *)((char *)s0 + 1827);
-    a0 = *(uint8_t *)((char *)((char *)&wdr_ev_changed));
-    v1 = 1;
-    *(uint8_t *)((char *)((char *)&deghost_en)) = v0;
-
-    s4 = (unsigned int *)&ivdc_threshold_line;
-    if (a0 != v1) { goto tisp_wdr_process0xd4; }
-
-    v1 = *(uint32_t *)((char *)s1 + 4);
-    a0 = (unsigned int *)&ivdc_threshold_line;
-    a0 = *(uint32_t *)((char *)((char *)&tgain_wdr_s));
-    *(uint32_t *)((char *)s1 + 8) = v1;
-    v1 = (unsigned int *)&ivdc_threshold_line;
-    v1 = *(uint32_t *)((char *)((char *)&ev_wdr_s));
-    *(uint32_t *)((char *)s1 + 12) = a0;
-    a0 = *(uint8_t *)((char *)((char *)&wdr_frm_num));
-    *(uint32_t *)((char *)s1 + 0) = v1;
-    v1 = (unsigned int *)&ivdc_threshold_line;
-    v1 = *(uint32_t *)((char *)((char *)&ev_wdr_l));
-
-    *(uint32_t *)((char *)s1 + 4) = v1;
-    if (a0 != 0) { goto tisp_wdr_process0xd0; }
-
-    *(uint32_t *)((char *)s1 + 8) = v1;
-
-tisp_wdr_process0xd0:
-    v1 = 1;
-
-tisp_wdr_process0xd4:
-    s7 = 0;
-    if (v0 != v1) { goto tisp_wdr_process0x280; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)Tiziano_wdr_deghost_fpga)(s3);
-
-    s6 = *(uint16_t *)((char *)s0 + 490);
-    a2 = *(uint16_t *)((char *)s0 + 502);
-    a1 = *(uint16_t *)((char *)s0 + 504);
-    v1 = *(uint16_t *)((char *)s0 + 510);
-    s2 = *(uint16_t *)((char *)s0 + 512);
-    s7 = *(uint16_t *)((char *)s0 + 500);
-
-tisp_wdr_process0x104:
-    local_18 = v1;
-    local_14 = a1;
-    local_10 = a2;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tiziano_wdr_fusion_fpga)(s3, a1, a2);
-
-    v0 = *(uint8_t *)((char *)((char *)&deghost_en));
-    a0 = 1;
-    a2 = local_10;
-    a1 = local_14;
-
-    v1 = local_18;
-    if (v0 != a0) { goto tisp_wdr_process0x184; }
-
-    if (s6 != v0) { goto tisp_wdr_process0x298; }
-
-    v0 = s2;
-    if (a2 == s6) { goto tisp_wdr_process0x16c; }
-
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    if (a1 == s6) { goto tisp_wdr_process0x168; }
-
-    a0 = *(uint32_t *)((char *)((char *)&t41_tgain_wdr_s_hi[0]));
-
-    v0 = *(uint32_t *)((char *)((char *)&tgain_wdr_s));
-    if (a0 != 0) { goto tisp_wdr_process0x168; }
-
-    v0 = v1 < v0;
-
-    if (v0 == 0) { goto tisp_wdr_process0x2d0; }
-
-tisp_wdr_process0x168:
-    v0 = s2;
-
-tisp_wdr_process0x16c:
-    s2 = s7 < s2;
-
-    int _bc_s2_25 = s2 == 0;
-    s2 = (uintptr_t)v0 & 65535;
-    if (_bc_s2_25) { goto tisp_wdr_process0x180; }
-
-    v0 = s7;
-    s2 = (uintptr_t)v0 & 65535;
-
-tisp_wdr_process0x180:
-    *(uint16_t *)((char *)s0 + 186) = s2;
-
-tisp_wdr_process0x184:
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(s5 + 700), (void *)(uintptr_t)((uintptr_t)s1 + 36), 54);
-
-    *(uint16_t *)((char *)s5 + 776) = (*(uint16_t *)((char *)(s1) + 90));
-    *(uint16_t *)((char *)s5 + 778) = (*(uint16_t *)((char *)(s1) + 92));
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(s5 + 8), (void *)(uintptr_t)((uintptr_t)s1 + 16), 20);
-
-    v0 = (unsigned int *)&deghost_en_flag_tmp;
-
-    a0 = *(uint8_t *)((char *)((char *)&deghost_en_flag_tmp));
-    v1 = 1;
-
-    s1 = (uint32_t *)&system_reg_write;
-    if (a0 != v1) { goto tisp_wdr_process0x214; }
-
-    *(uint8_t *)((char *)v0 + 0) = 0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24584, 1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24588, ((*(uint8_t *)((char *)(s5) + 1032)) << 4 & 16) | ((*(uint8_t *)((char *)(s5) + 1033)) << 8 & 256) | (*(uint8_t *)((char *)((uintptr_t)s0) + 1827) & 1));
-
-tisp_wdr_process0x214:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_params_hard_refresh)(s3);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_softout_reg_refresh)(s3);
-
-    v0 = *(uint8_t *)((char *)((char *)&wdr_frm_num));
-    ra = local_44;
-    s8 = local_40;
-    v0 = (uintptr_t)v0 ^ 255;
-    v0 = 0 < v0;
-    *(uint8_t *)((char *)((char *)&wdr_frm_num)) = v0;
-    s7 = local_3c;
-    s6 = local_38;
-    s5 = local_34;
-    s4 = local_30;
-    s3 = local_2c;
-    s2 = local_28;
-    s1 = local_24;
-    s0 = local_20;
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_wdr_process0x278:
-    *(uint32_t *)((char *)v1 + 16196) = 0;
-    goto tisp_wdr_process0x6c;
-
-tisp_wdr_process0x280:
-    s2 = 0;
-    v1 = 0;
-    a1 = 0;
-    a2 = 0;
-
-    s6 = 0;
-    goto tisp_wdr_process0x104;
-
-tisp_wdr_process0x298:
-    if (s6 != 0) { goto tisp_wdr_process0x2c8; }
-
-    if (a2 == v0) { goto tisp_wdr_process0x180; }
-
-    int _bc_a1_44 = a1 == v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    if (_bc_a1_44) { goto tisp_wdr_process0x180; }
-
-    a0 = *(uint32_t *)((char *)((char *)&t41_tgain_wdr_s_hi[0]));
-
-    v0 = *(uint32_t *)((char *)((char *)&tgain_wdr_s));
-    if (a0 != 0) { goto tisp_wdr_process0x180; }
-
-    v0 = v1 < v0;
-
-    if (v0 != 0) { goto tisp_wdr_process0x180; }
-
-tisp_wdr_process0x2c8:
-    s2 = *(uint16_t *)((char *)(s0) + 186);
-    goto tisp_wdr_process0x180;
-
-tisp_wdr_process0x2d0:
-    s2 = s7;
-    goto tisp_wdr_process0x180;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+        tg = (uint64_t)t41_tgain_wdr_s_hi[0] << 32 | tgain_wdr_s;
+        if (mode == 1) {
+            if (a2 == 1 || a1 == 1 || ev_s < tg)
+                r = lim_dg < lim ? lim_dg : lim;
+            else
+                r = lim_dg;
+        } else if (mode == 0 && (a2 == 1 || a1 == 1 || ev_s < tg)) {
+            r = lim;
+        }
+        *(uint16_t *)(par + 186) = r;
+    }
+    memcpy(out + 700, (uint8_t *)ev + 36, 54);
+    *(uint16_t *)(out + 776) = *(uint16_t *)((uint8_t *)ev + 90);
+    *(uint16_t *)(out + 778) = *(uint16_t *)((uint8_t *)ev + 92);
+    memcpy(out + 8, (uint8_t *)ev + 16, 20);
+    if (*(uint8_t *)&deghost_en_flag_tmp == 1) {	/* stock 0x3bde4: one-shot deghost enable */
+        *(uint8_t *)&deghost_en_flag_tmp = 0;
+        system_reg_write(0x6008, 1);
+        system_reg_write(0x600c, (out[1032] << 4 & 0x10) | (out[1033] << 8 & 0x100) | (par[1827] & 1));
+    }
+    tisp_wdr_params_hard_refresh(a0);
+    tisp_wdr_softout_reg_refresh(a0);
+    *(uint8_t *)&wdr_frm_num = *(uint8_t *)&wdr_frm_num != 0xff;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003bec0 origin=fragment_seed original=tisp_wdr_get_data */

@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: T41 `tisp_wdr_process` and the WDR exposure writers as readable C, bit-exact with stock (openimp #1165)
+
+- `driver/t41/tx_isp_t41_recovered.c`: the lifted `tisp_wdr_process` reached `wdr_info` and `wdr_count` through a lone
+  int module parameter (`&ivdc_threshold_line`) + stock .bss offsets (+16248, +16196), i.e. outside our object; its
+  writers `tisp_wdr_long_ev_update` / `tisp_wdr_short_ev_update` stored through the same anchor (+16120 / +16104), so
+  `ev_wdr_l` / `ev_wdr_s` were never written and read as constant 0. Rewritten after stock tx-isp-t41.ko 4bf4e6fb
+  (nm 0x3bc28 / 0x37000 / 0x3703c) with the stock .bss names; `ev_wdr_s` / `ev_wdr_l` are u64 [2] like stock (own
+  section, .bss layout unchanged). WDR sensor modes only (not reached on linear sensors).
+- Unicorn oracle `tools/ko_emu/oracle_t41_wdr_process.py` (callees hooked, call log compared): 2000 + 2000 random
+  cases, 0 mismatches. check-soc t41: only the three functions change (+ `tisp_bypass_update`: one register move
+  dropped by IPA-RA). Guard `tests/check_t41_wdr_process_1165.sh --mutate`. Host only: device proof with a WDR
+  sensor mode still owed.
 ## 2026-12-03: oimp_awb_plus review M2 / M6: T31 `awb_det_ev` diagnostics, sat_weight input check (openimp #1133)
 
 - `driver/t31/tx_isp_tuning.c`: read-only `awb_det_ev` = the EV the AWB detector compares with `_awb_mode`
