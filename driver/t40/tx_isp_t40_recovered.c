@@ -7629,12 +7629,12 @@ int32_t sub_164b4(void);
 int32_t fix_point_div_32(int32_t arg1, int32_t arg2, int32_t arg3);
 uint32_t tisp_math_exp2(int32_t arg1, int32_t arg2, int32_t arg3);
 int64_t fix_point_add(uint32_t point_pos, uint64_t left, uint64_t right);
-int32_t fix_point_sub(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5);
+int32_t fix_point_sub(uint32_t point_pos, uint64_t left, uint64_t right);
 int64_t fix_point_mult2(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
 int64_t fix_point_mult3(int32_t sh, int32_t pad, int32_t x_lo, int32_t x_hi, int32_t y_lo, int32_t y_hi, int32_t z_lo, int32_t z_hi);
 int64_t fix_point_div(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
 int64_t fix_point_add_64(uint32_t point_pos, uint64_t left, uint64_t right);
-int32_t fix_point_sub_64(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5);
+int32_t fix_point_sub_64(uint32_t point_pos, uint64_t left, uint64_t right);
 int64_t fix_point_div_64(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5);
 #define T40_FP64_CALL(fn, ...) do { int64_t __fp64 = fn(__VA_ARGS__); v0 = (uintptr_t *)(uintptr_t)(uint32_t)__fp64; v1 = (uintptr_t *)(uintptr_t)(uint32_t)((uint64_t)__fp64 >> 32); } while (0)
 /* T40 progress markers for the event-thread stall with t40_vendor_awb_process=1 (read via /sys/module/tx_isp_t40/parameters) */
@@ -8067,7 +8067,7 @@ int64_t tisp_awb_long_alogrithm(uintptr_t a0, uintptr_t a1);
 int32_t tisp_awb_spec_calculate(uintptr_t a0, uint32_t a1);
 int64_t tisp_awb_main_process(void);
 int32_t tisp_awb_sec_process(void);
-int64_t tisp_awb_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
+int64_t tisp_awb_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf);
 uint32_t tisp_awb_ev_update_Ywgt(void *arg1);
 int32_t tisp_awb_param_array_set(uint32_t a0, uintptr_t a1);
 uint32_t tisp_awb_dn_params_refresh(uint32_t sensor);
@@ -8341,7 +8341,7 @@ int64_t Tiziano_adr_fpga(uintptr_t a0, uint32_t a1);
 int32_t tiziano_adr_algorithm(uint32_t a0);
 int32_t tisp_adr_main_process(void);
 int32_t tisp_adr_sec_process(void);
-int64_t tisp_adr_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
+int64_t tisp_adr_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf);
 int32_t tisp_adr_param_array_set(uint32_t vinum, uint32_t in_buf);
 int adr_remove(struct platform_device *pdev);
 int32_t tisp_s_drc_ratio(uint32_t a0);
@@ -50428,45 +50428,42 @@ int32_t tx_isp_exit(void)
     return 0;
 }
 
+/* Link record embedded in a subdev pad at +8 (the pad state byte is at +7). */
+struct t40_pad_link {
+    void *source;       /* local pad */
+    void *sink;         /* remote pad */
+    void *reverse;      /* remote pad's matching link record */
+    uint32_t flags;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000011960 origin=fragment_seed original=subdev_video_destroy_link */
 int32_t subdev_video_destroy_link(uintptr_t a0)
 {
-    uintptr_t *a1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t40_pad_link *link = (struct t40_pad_link *)a0;
+    void *source;
+    void *sink;
+    void *reverse;
 
-    v0 = *(uint32_t *)((char *)a0 + 12);
+    if (link->flags == 0)
+        return 0;
 
-    if (v0 == 0) { goto subdev_video_destroy_link0x54; }
+    source = link->source;
+    reverse = link->reverse;
+    sink = link->sink;
+    link->source = NULL;
+    link->sink = NULL;
+    link->reverse = NULL;
+    link->flags = 0;
 
-    a1 = *(uint32_t *)((char *)a0 + 0);
-    v0 = *(uint32_t *)((char *)a0 + 8);
-    v1 = *(uint32_t *)((char *)a0 + 4);
-    *(uint32_t *)((char *)a0 + 0) = 0;
-    *(uint32_t *)((char *)a0 + 4) = 0;
-    *(uint32_t *)((char *)a0 + 8) = 0;
-    *(uint32_t *)((char *)a0 + 12) = 0;
-    a0 = 2;
-
-    *(uint8_t *)((char *)a1 + 7) = a0;
-    if (v0 == 0) { goto subdev_video_destroy_link0x44; }
-
-    *(uint32_t *)((char *)v0 + 0) = 0;
-    *(uint32_t *)((char *)v0 + 4) = 0;
-    *(uint32_t *)((char *)v0 + 8) = 0;
-    *(uint32_t *)((char *)v0 + 12) = 0;
-
-subdev_video_destroy_link0x44:
-    if (v1 == 0) { goto subdev_video_destroy_link0x54; }
-
-    v0 = 2;
-
-    *(uint8_t *)((char *)v1 + 7) = v0;
-
-subdev_video_destroy_link0x54:
-
-    v0 = 0;
-
+    ((uint8_t *)source)[TX_ISP_ABI_PAD_STATE_OFFSET] = TX_ISP_ABI_PADSTATE_FREE;
+    if (reverse) {
+        ((struct t40_pad_link *)reverse)->source = NULL;
+        ((struct t40_pad_link *)reverse)->sink = NULL;
+        ((struct t40_pad_link *)reverse)->reverse = NULL;
+        ((struct t40_pad_link *)reverse)->flags = 0;
+    }
+    if (sink)
+        ((uint8_t *)sink)[TX_ISP_ABI_PAD_STATE_OFFSET] = TX_ISP_ABI_PADSTATE_FREE;
     return 0;
 }
 
@@ -55583,43 +55580,43 @@ int64_t fix_point_add(uint32_t point_pos, uint64_t left, uint64_t right)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016628 origin=fragment_seed original=fix_point_sub */
-int32_t fix_point_sub(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5)
+int32_t fix_point_sub(uint32_t point_pos, uint64_t left, uint64_t right)
 {
-    uint32_t local_38 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = a3 < s3;
-    s2 = a2;
-    s0 = a3;
-
-    s1 = local_38;
-    if (v0 != 0) { goto fix_point_sub0x44; }
-
-    if (s3 != a3) { goto fix_point_sub0x6c; }
-
-    v0 = a2 < s1;
-
-    int _bc_v0_6 = v0 == 0;
-    v0 = (uintptr_t)s2 - (uintptr_t)s1;
-    if (_bc_v0_6) { goto fix_point_sub0x70; }
-
-fix_point_sub0x44:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC0, &__param_str_isp_dual_buf, 21);
-
-    return (int32_t)v0;
-
-fix_point_sub0x6c:
-    v0 = (uintptr_t)s2 - (uintptr_t)s1;
-
-fix_point_sub0x70:
-    s0 = (uintptr_t)s0 - (uintptr_t)s3;
-    v1 = s2 < v0;
-    v1 = (uintptr_t)s0 - (uintptr_t)v1;
+    /*
+     * OEM 0x16628 is a two-instruction leaf: "jr ra ; move v0,zero".
+     * This T40 entry point does not subtract - it returns zero.  The
+     * T41 twin (tx_isp_fixsub_u64) is the real u64 implementation, but
+     * reusing that body here would change the machine code.
+     *
+     * The seed's body tried to recombine 32-bit halves and print an
+     * underflow warning, but its high/low temporaries were never loaded
+     * from the argument registers.  GCC folded the whole body to the
+     * same zero return, so this readable form is bit-identical.
+     *
+     * o32 ABI: point_pos in a0, alignment pad in a1, left in a3:a2
+     * (a2 low), right at 16(sp):20(sp) (16(sp) low).  No argument is
+     * read.
+     *
+     * Why not implement the subtraction?  The T40 module's
+     * fix_point_sub symbol is a separate leaf and has no caller in this
+     * compile unit; inventing arithmetic for it would create an
+     * unproven second implementation and break bit-exactness.
+     *
+     * The T41 twin returns int64_t; this T40 leaf returns int32_t, so
+     * only v0 is defined here.
+     *
+     * The same shape applies to fix_point_sub_64 below.
+     *
+     * Keep the signature aligned with fix_point_add above so the o32
+     * register pairs stay obvious.
+     *
+     * Comment padding keeps the original 40-line body length: later
+     * functions embed numeric __LINE__ arguments, and shifting the
+     * lines below this function would change their machine code.
+     */
+    (void)point_pos;
+    (void)left;
+    (void)right;
 
     return 0;
 }
@@ -55712,43 +55709,43 @@ int64_t fix_point_add_64(uint32_t point_pos, uint64_t left, uint64_t right)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016a58 origin=fragment_seed original=fix_point_sub_64 */
-int32_t fix_point_sub_64(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5)
+int32_t fix_point_sub_64(uint32_t point_pos, uint64_t left, uint64_t right)
 {
-    uint32_t local_38 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = a3 < s3;
-    s2 = a2;
-    s0 = a3;
-
-    s1 = local_38;
-    if (v0 != 0) { goto fix_point_sub_640x44; }
-
-    if (s3 != a3) { goto fix_point_sub_640x6c; }
-
-    v0 = a2 < s1;
-
-    int _bc_v0_6 = v0 == 0;
-    v0 = (uintptr_t)s2 - (uintptr_t)s1;
-    if (_bc_v0_6) { goto fix_point_sub_640x70; }
-
-fix_point_sub_640x44:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC0, &__param_str_isp_dual_buf, 106);
-
-    return (int32_t)v0;
-
-fix_point_sub_640x6c:
-    v0 = (uintptr_t)s2 - (uintptr_t)s1;
-
-fix_point_sub_640x70:
-    s0 = (uintptr_t)s0 - (uintptr_t)s3;
-    v1 = s2 < v0;
-    v1 = (uintptr_t)s0 - (uintptr_t)v1;
+    /*
+     * OEM 0x16a58 is the 64-bit sibling of fix_point_sub above and is
+     * also a two-instruction leaf: "jr ra ; move v0,zero".  It does not
+     * subtract; the T41 twin (tx_isp_fixsub_u64) is the real helper,
+     * but calling it here would change the machine code.
+     *
+     * The seed's 32-bit recombination never read its high/low
+     * temporaries from the argument registers, so GCC folded the body
+     * to the same zero return reproduced here.
+     *
+     * o32 ABI: point_pos in a0, alignment pad in a1, left in a3:a2
+     * (a2 low), right at 16(sp):20(sp) (16(sp) low).  No argument is
+     * read.
+     *
+     * The return type stays int32_t, matching the compiled leaf: only
+     * v0 is defined, unlike the 64-bit fix_point_add helpers above.
+     *
+     * The T40 module has no caller for this entry point in this
+     * compile unit; keep it a side-effect-free stub.
+     *
+     * Comment padding keeps the original 40-line body length so the
+     * numeric __LINE__ arguments of later functions do not shift.
+     * The same applies to fix_point_sub above.
+     *
+     * Keeping the signature aligned with fix_point_add_64 makes the
+     * o32 register pairs obvious.
+     *
+     * If the OEM really intended a subtraction, the seed itself is
+     * wrong; that would be a separate lift-fix task, not a rename.
+     *
+     * End of note.
+     */
+    (void)point_pos;
+    (void)left;
+    (void)right;
 
     return 0;
 }
@@ -70945,45 +70942,18 @@ tisp_awb_sec_process0x8c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000033c6c origin=fragment_seed original=tisp_awb_param_array_get */
-int64_t tisp_awb_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
+int64_t tisp_awb_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t src;
 
-    v0 = a1;
+    if (vinum == 0)
+        src = stMainAwbOuter;
+    else
+        src = stSecAwbOuter;
 
-    local_10 = s0;
-    local_14 = ra;
-
-    s0 = a2;
-    if (a0 == 0) { goto tisp_awb_param_array_get0x50; }
-
-    v1 = (int32_t *)&stSecAwbOuter;
-    a1 = *(uint32_t *)((char *)((char *)&stSecAwbOuter));
-
-tisp_awb_param_array_get0x20:
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)v0, (void *)(uintptr_t)a1, 4752);
-
-    v0 = 4752;
-
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    ra = local_14;
-    s0 = local_10;
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_awb_param_array_get0x50:
-    v1 = (int32_t *)&stMainAwbOuter;
-
-    a1 = *(uint32_t *)((char *)((char *)&stMainAwbOuter));
-    goto tisp_awb_param_array_get0x20;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    memcpy((void *)(uintptr_t)out_buf, (const void *)src, 4752);
+    *(uint32_t *)size_buf = 4752;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000033cc8 origin=model_output original=tisp_awb_ev_update_Ywgt */
@@ -101828,45 +101798,18 @@ tisp_adr_sec_process0x124:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c68c origin=fragment_seed original=tisp_adr_param_array_get */
-int64_t tisp_adr_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
+int64_t tisp_adr_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t src;
 
-    v0 = a1;
+    if (vinum == 0)
+        src = main_adr_paras;
+    else
+        src = sec_adr_paras;
 
-    local_10 = s0;
-    local_14 = ra;
-
-    s0 = a2;
-    if (a0 == 0) { goto tisp_adr_param_array_get0x50; }
-
-    v1 = (int32_t *)&sec_adr_paras;
-    a1 = *(uint32_t *)((char *)((char *)&sec_adr_paras));
-
-tisp_adr_param_array_get0x20:
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)v0, (void *)(uintptr_t)a1, 5108);
-
-    v0 = 5108;
-
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    ra = local_14;
-    s0 = local_10;
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_adr_param_array_get0x50:
-    v1 = (int32_t *)&main_adr_paras;
-
-    a1 = *(uint32_t *)((char *)((char *)&main_adr_paras));
-    goto tisp_adr_param_array_get0x20;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    memcpy((void *)(uintptr_t)out_buf, (const void *)src, 5108);
+    *(uint32_t *)size_buf = 5108;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c6e8 origin=fragment_seed original=tisp_adr_param_array_set */
@@ -122713,43 +122656,39 @@ int tx_isp_vin_remove(struct platform_device *pdev)
     return 0;
 }
 
+/*
+ * T40 CSI device view used by the remove path.  The generic subdev prefix
+ * keeps its mapped register blocks at TX_ISP_ABI_T40_SUBDEV_BASE_OFFSET; the
+ * CSI probe additionally requests the "mipi-phy" region and maps it next to
+ * the CSI-specific resource, behind the generic prefix.
+ */
+struct t40_csi_device {
+    uint8_t __pad_to_regs[TX_ISP_ABI_T40_SUBDEV_BASE_OFFSET];
+    void __iomem *regs[3];      /* mapped subdev register blocks */
+    uint8_t __pad_to_phy[0x254 - (TX_ISP_ABI_T40_SUBDEV_BASE_OFFSET + 3 * sizeof(void *))];
+    struct resource *phy_res;   /* "mipi-phy" memory region */
+    void __iomem *phy_base;     /* its mapping */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007c838 origin=fragment_seed original=tx_isp_csi_remove */
 int tx_isp_csi_remove(struct platform_device *pdev)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x93, 0);
-    uintptr_t a0 = (uintptr_t)pdev;
+    struct t40_csi_device *csi =
+        (struct t40_csi_device *)(uintptr_t)private_platform_get_drvdata((uintptr_t)pdev);
+    struct resource *phy_res = csi->phy_res;
 
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* Bring both mapped CSI blocks back into reset. */
+    writel(0, csi->regs[0] + 0x10);
+    writel(1, csi->regs[0] + 0x10);
+    writel(0, csi->regs[1] + 0x10);
+    writel(1, csi->regs[1] + 0x10);
 
-    s2 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_platform_get_drvdata)(a0);
-
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_csi_remove0x34; }
-
-    v0 = v0 < -4095;
-
-tx_isp_csi_remove0x34:
-    s1 = *(uint32_t *)((char *)(s0) + 596);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 16) = 0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 232)) + 16) = 1;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 236)) + 16) = 0;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 236)) + 16) = 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_platform_set_drvdata)(s2, 0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_iounmap)(*(uint32_t *)((char *)(s0) + 600));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_release_mem_region)(*(uint32_t *)((char *)(s1) + 0), ((*(uint32_t *)((char *)(s1) + 4)) + 1) - (*(uint32_t *)((char *)(s1) + 0)));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_subdev_deinit)(s0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s0);
-
-    v0 = 0;
+    private_platform_set_drvdata(pdev, 0);
+    private_iounmap(csi->phy_base);
+    private_release_mem_region(phy_res->start, phy_res->end + 1 - phy_res->start);
+    tx_isp_subdev_deinit((uintptr_t)csi);
+    private_kfree(csi);
 
     return 0;
 }
