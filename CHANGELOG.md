@@ -40,6 +40,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `gamma_fmt` moves); t23 `t23_aelift_ev_event`, `apical_isp_gamma_s_attr`, `tiziano_gamma_lut_parameter` (+
   `tiziano_s_awb_start` / `regtrace_t23_awb_hlil_work_timed`: only .rodata offsets). Not device-tested: light-box rows
   owed (noise_gain.*, night rows with a tuned set, day rows unchanged).
+## 2026-12-03: T41 lifted AE chain removed as dead code (openimp #1114, option b)
+
+- `driver/t41/tx_isp_t41_recovered.c`: removed the lifted `tisp_ae_calc_process` chain (24 functions incl.
+  `tisp_ae_tune`, `tisp_ae_ev_list_alloc_calc`, `tisp_ae_short_ev_alloc_calc`; ~7200 lines) with 73 of its
+  lost-argument (ARITY) sites. It ran only with `t41_vendor_ae=0 t41_safe_ae_controller=0` (bring-up build) and
+  from `ae_kthread 1` on `/proc/jz/isp/isp-m0`; default and vendor AE use the translated `vae_*` chain.
+- That flag pair is routed to the translated vendor AE at load (printk, `t41_vendor_ae` reads 1); event 1 is only
+  ever the vendor AE or the safe controller; the `ae_kthread` worker `tisp_ae_process` runs the same AE as event 1
+  (before: the lifted chain, also with the vendor AE on).
+- Proof: object compare vs next 7fda166e9 (data sections, layout-normalised, `audit/issue1114/objcmp_norm.py`):
+  1827 functions identical, 24 removed, 3 changed (`tisp_ae_init`, `tisp_ae_process`, `ae_process_kthread`).
+  QEMU T41: both kos load/unload, `ae_kthread 1/0`, 0 oops. Cinnado T41 sc5336: default ko and bring-up ko with
+  the flag pair (routing line printed) stream, snapshots 200, 0 oops (dmesg and central syslog), installed ko restored.
+- Guards: `tests/t41_callarg_baseline.txt` (73 sites + 7 stale entries out), `tests/t41_callarg_triage.txt`,
+  `tests/lifted_ptr_scale_baseline.txt` (32 entries of removed functions). Docs: `driver/t41/README.md`
+  (AE selection, new "Removed dead code" section).
 
 ## 2026-12-03: oimp_flicker_plus: mains-flicker detection + antiflicker AUTO on T31 / T23 / T21 (openimp #1161, OIMP Plus)
 

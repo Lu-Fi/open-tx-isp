@@ -1,6 +1,6 @@
 # T41 lost-argument (ARITY) triage, openimp #1114 (tools/t40_uninit_scan.py, 2026-12-01 after the first batch).
 # category | caller | callee | arguments given/prototype.  Live = reachable by relocation (reach.py).
-# totals: dead 408, dispatch 2, harmless 2, vendor-ae 70, wdr 10 (the 4 tisp_wdr_softout_reg_refresh sites went with its readable re-lift, #1109; the 15 indirect ops-pointer sites were resolved from the stock jalr setup, #1114 batch 2)
+# totals: dead 404, dispatch 2, harmless 2, vendor-ae 1, wdr 10 (2026-12-03 #1114 option b: the 69 vendor-ae + 4 dead sites of the removed lifted tisp_ae_calc_process chain are gone; the one vendor-ae site left is tisp_blc_ae_write_dgain, now only reached from the unreachable lifted tisp_ae_algo_handle; the 4 tisp_wdr_softout_reg_refresh sites went with its readable re-lift, #1109; the 15 indirect ops-pointer sites were resolved from the stock jalr setup, #1114 batch 2)
 dead: compiled out (lifted tail after a readable return) | aisp_core_tunning_unlocked_ioctl | isp_core_tunning_default_ioctl_isra_80 | 1/2
 dead: compiled out (lifted tail after a readable return) | frame_channel_unlocked_ioctl | __vb2_queue_free | 1/2
 dead: compiled out (lifted tail after a readable return) | frame_channel_unlocked_ioctl | t41_unresolved_jalr | 1/3
@@ -19,10 +19,6 @@ dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_e
 dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
 dead: compiled out (lifted tail after a readable return) | tisp_bcsh_interp_by_ev | tisp_bcsh_itp | 4/5
 dead: compiled out (lifted tail after a readable return) | tisp_blc_ae_write_dgain | tisp_max | 2/4
-dead: compiled out (lifted tail after a readable return) | tisp_set_sensor_analog_gain | t41_unresolved_jalr | 2/3
-dead: compiled out (lifted tail after a readable return) | tisp_set_sensor_analog_gain | t41_unresolved_jalr | 2/3
-dead: compiled out (lifted tail after a readable return) | tisp_set_sensor_short_analog_gain | t41_unresolved_jalr | 2/3
-dead: compiled out (lifted tail after a readable return) | tisp_set_sensor_short_analog_gain | t41_unresolved_jalr | 2/3
 dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | system_reg_write | 1/2
 dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | system_reg_write | 1/2
 dead: compiled out (lifted tail after a readable return) | tx_isp_unlocked_ioctl | t41_unresolved_jalr | 1/3
@@ -413,76 +409,7 @@ dispatch: lifted generic tail; the command is answered first by t41_ioctl_frame_
 dispatch: lifted generic tail; the command is answered first by t41_ioctl_frame_drop | tx_isp_unlocked_ioctl | tisp_set_frame_drop | 1/3
 harmless: stock isp_mbus_to_bayer.isra.1 (0x70704) reads only a0 | ispcore_s_wdr_en | isp_mbus_to_bayer_isra_1 | 1/3
 harmless: stock passes the same 2 arguments (lw a1,44(s0) @0x112d8); 3rd prototype parameter unused | frame_channel_release | __frame_channel_vb2_streamoff | 2/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_algorithm | tisp_ae_weight_mean | 3/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_calc_convergence_speed | fix_point_mult3_32 | 3/4
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_32 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 2/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 2/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | fix_point_mult2_32 | 2/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_ev_list_alloc_calc | tisp_ae_max_exp_calc_fps | 1/2
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_lib_bilinear_intp | tisp_ae_lib_div_64 | 2/4
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_long_ev_alloc | fix_point_mult3_64 | 1/8
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc | fix_point_div_32 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_32 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_div_64 | 3/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 2/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 2/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_ev_alloc_calc | fix_point_mult2_32 | 2/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_expt | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_expt | tisp_ae_lib_bilinear_intp | 4/8
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_short_expt | tisp_ae_short_ev_alloc_calc | 1/7
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_div_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult2_32 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult2_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult2_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult2_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult2_64 | 1/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult3_64 | 1/8
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult3_64 | 1/8
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult3_64 | 1/8
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult3_64 | 3/8
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | fix_point_mult3_64 | 4/8
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | tisp_ae_calc_convergence_speed | 3/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | tisp_ae_calc_convergence_speed | 4/6
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | tisp_ae_ev_list_alloc_calc | 1/8
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | tisp_ae_long_target | 4/5
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_tune | tisp_ae_long_target | 4/5
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_ae_weight_mean | fix_point_mult2_32 | 1/3
 vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_blc_ae_write_dgain | tisp_round_int64 | 1/3
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_set_ae_long_ag | tisp_set_sensor_analog_gain | 1/4
-vendor-ae: lifted vendor AE (event 1 runs t41_safe_ae_controller by default) | tisp_set_ae_short_ag | tisp_set_sensor_short_analog_gain | 1/4
 wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_tmo_timeratio_curve_adjust | 4/8
 wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_get_lum_s | 4/5
 wdr: WDR path (fusion refused by default, t41_wdr_fusion_unsafe; #1109) | Tiziano_wdr_fusion_fpga | tisp_wdr_get_lum_s | 4/5

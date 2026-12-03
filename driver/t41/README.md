@@ -19,6 +19,17 @@ are marked "bring-up" in the source (for example `t41_native_awb`,
 `TX_ISP_T41_BRINGUP_PARAMS=y`; a default build keeps their defaults and does not
 accept them on the module line.
 
+AE selection (2026-12-03, openimp #1114): event 1 (the per-frame AE) is the
+translated vendor AE when `t41_vendor_ae=1` (default) and the bounded safe AE
+controller when `t41_vendor_ae=0` (`t41_safe_ae_controller` stays 1 in a default
+build). The combination `t41_vendor_ae=0 t41_safe_ae_controller=0` (bring-up
+build only) used to run the lifted `tisp_ae_calc_process` chain; that chain is
+removed (see "Removed dead code"), so the module now prints
+`t41: t41_vendor_ae=0 t41_safe_ae_controller=0: lifted AE removed (#1114), running
+the translated vendor AE (t41_vendor_ae=1)` at load and runs the vendor AE.
+Writing `t41_safe_ae_controller=0` at runtime with `t41_vendor_ae=0` pauses the
+safe controller (as before); it never selects the removed chain.
+
 This directory contains the recovered T41 TX-ISP driver baseline for the Wyze
 Cam v4 T41NQ/OS04D10 Linux 4.4.94 target. It was generated from the OEM
 `tx-isp-t41.ko` whose SHA-256 is
@@ -1224,3 +1235,37 @@ With the vendor AE running (`t41_vendor_ae=1`, the default) the AE tuning calls 
 writes the live tisp bank words `+0x75c` / `+0x764` / `+0x760` (u16) and `+0x664` / `+0x668` (u32) before every
 translated vendor AE pass (vendor `tisp_ae_tune` @0x344f4). T41 has no luma history word and caps the step factor at
 0.75..1.25. Shared core `driver/common/tx_isp_ae_speed.h`. Device settle proof owed (daylight).
+
+## Removed dead code
+
+Lifted (machine-recovered) code that no default or vendor path reaches is
+removed instead of repaired; the vendor behaviour stays available through the
+translated chain (`tx_isp_t41_vae_gen.inc`).
+
+- 2026-12-03, openimp #1114: the lifted AE chain behind `tisp_ae_calc_process`
+  (24 functions, ~7200 lines, 73 of the lost-argument findings of
+  `tests/t41_callarg_baseline.txt`): `tisp_ae_calc_process`,
+  `api_ae_long_process`, `tisp_ae_algorithm`, `tisp_ae_weight_mean`,
+  `tisp_ae_fliker_detect`, `tisp_ae_par_update_trig`, `tisp_ae_tune`,
+  `tisp_ae_long_target`, `tisp_ae_calc_convergence_speed`,
+  `tisp_ae_ev_list_alloc_calc`, `tisp_ae_short_ev_alloc_calc`,
+  `tisp_ae_max_exp_calc_fps`, `tisp_set_ae_sensor_fps`, `tisp_ae_long_ev_alloc`,
+  `tisp_ae_short_ev_alloc`, `tisp_ae_short_expt`,
+  `tisp_ae_long_set_sensor_integration_time`,
+  `tisp_ae_short_set_sensor_integration_time`, `tisp_set_ae_long_ag`,
+  `tisp_set_ae_short_ag`, `tisp_set_sensor_analog_gain`,
+  `tisp_set_sensor_short_analog_gain`, `tisp_ae_lib_bilinear_intp`,
+  `tisp_ae_lib_div_64`. It ran only with `t41_vendor_ae=0
+  t41_safe_ae_controller=0` (bring-up build) and from the `ae_kthread 1`
+  command of `/proc/jz/isp/isp-m0`. Now `tisp_event_set_cb` binds event 1 to
+  the vendor AE or the safe controller only, `tisp_ae_process` (the
+  `ae_kthread` worker) runs the same AE as event 1, and the flag pair is
+  routed to the vendor AE at load (above). The readable host models in
+  `tx_isp_t41_ae.h` / `tx_isp_t41_ae_alloc.h` and their tests stay.
+  Proof: per-function object compare of `tx_isp_t41_recovered.c` against
+  next 7fda166e9 (`-fdata-sections`, section offsets resolved to symbols,
+  merged strings to their text): 1827 functions identical, the 24 removed
+  ones gone, 3 changed (`tisp_ae_init`, `tisp_ae_process`,
+  `ae_process_kthread`); `tx_isp_init` and `tisp_event_set_cb` compile
+  identically in a default build (the flag pair needs the bring-up build).
+
