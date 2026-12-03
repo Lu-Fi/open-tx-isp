@@ -10991,7 +10991,6 @@ isp_vic_cmd_set0x100:
     goto isp_vic_cmd_set0x78;
 
 isp_vic_cmd_set0x11c:
-    s1 = (uint32_t *)&ivdc_threshold_line;
 
     s1 = (uint32_t *)((char *)&vic_cmd_buf);
     goto isp_vic_cmd_set0xd8;
@@ -11620,7 +11619,6 @@ tisp_vic_ctrl_ioctl0x98:
     v0 = (uintptr_t)v0 | a2;
     v0 = (uintptr_t)v0 & (uintptr_t)v1;
 
-    s1 = (uint32_t *)&ivdc_threshold_line;
     if (v0 != 0) { goto tisp_vic_ctrl_ioctl0x27c; }
 
     v0 = (unsigned int *)__copy_user((void *)(uintptr_t)&ivdc_threshold_line, (void *)(uintptr_t)a2, 40);
@@ -12257,7 +12255,6 @@ isp_vic_interrupt_service_routine0x214:
     v0 = (uintptr_t)v0 & 512;
 
     int _bc_v0_40 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_40) { goto isp_vic_interrupt_service_routine0x260; }
 
     t41_vic_err[11]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[1] */
@@ -12267,7 +12264,6 @@ isp_vic_interrupt_service_routine0x260:
     v0 = local_30;
     v0 = (uintptr_t)v0 & 1024;
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
     if (v0 == 0) { goto isp_vic_interrupt_service_routine0x2a0; }
 
     t41_vic_err[0]++;   /* openimp #1112: was a write 72 bytes behind ivdc_threshold_line */
@@ -12278,7 +12274,6 @@ isp_vic_interrupt_service_routine0x2a0:
     v0 = (uintptr_t)v0 & 2048;
 
     int _bc_v0_46 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_46) { goto isp_vic_interrupt_service_routine0x2d8; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12289,7 +12284,6 @@ isp_vic_interrupt_service_routine0x2d8:
     v0 = (uintptr_t)v0 & 4096;
 
     int _bc_v0_49 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_49) { goto isp_vic_interrupt_service_routine0x310; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12300,7 +12294,6 @@ isp_vic_interrupt_service_routine0x310:
     v0 = (uintptr_t)v0 & 8192;
 
     int _bc_v0_52 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_52) { goto isp_vic_interrupt_service_routine0x348; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12311,7 +12304,6 @@ isp_vic_interrupt_service_routine0x348:
     v0 = (uintptr_t)v0 & 16384;
 
     int _bc_v0_55 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_55) { goto isp_vic_interrupt_service_routine0x380; }
 
     t41_vic_err[1]++;   /* openimp #1112: was &ivdc_mem_line */
@@ -12322,7 +12314,6 @@ isp_vic_interrupt_service_routine0x380:
     v0 = (uintptr_t)v0 & 32768;
 
     int _bc_v0_58 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_58) { goto isp_vic_interrupt_service_routine0x3b8; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12332,7 +12323,6 @@ isp_vic_interrupt_service_routine0x3b8:
     v0 = local_30;
 
     int _bc_v0_61 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_61) { goto isp_vic_interrupt_service_routine0x3f0; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12342,7 +12332,6 @@ isp_vic_interrupt_service_routine0x3f0:
     v0 = local_30;
 
     int _bc_v0_64 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_64) { goto isp_vic_interrupt_service_routine0x428; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12352,7 +12341,6 @@ isp_vic_interrupt_service_routine0x428:
     v0 = local_30;
 
     int _bc_v0_67 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_67) { goto isp_vic_interrupt_service_routine0x460; }
 
     t41_vic_err[2]++;   /* openimp #1112: was &direct_mode */
@@ -12362,7 +12350,6 @@ isp_vic_interrupt_service_routine0x460:
     v0 = local_30;
 
     int _bc_v0_70 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_70) { goto isp_vic_interrupt_service_routine0x498; }
 
     t41_vic_err[3]++;   /* openimp #1112: was &ivdc_threshold_line */
@@ -12372,7 +12359,6 @@ isp_vic_interrupt_service_routine0x498:
     v0 = local_30;
 
     int _bc_v0_73 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_73) { goto isp_vic_interrupt_service_routine0x4d0; }
 
     t41_vic_err[4]++;   /* openimp #1112: was &vic_mdma_bypass_onoff */
@@ -12382,7 +12368,6 @@ isp_vic_interrupt_service_routine0x4d0:
     v0 = local_30;
 
     int _bc_v0_76 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_76) { goto isp_vic_interrupt_service_routine0x508; }
 
     t41_vic_err[5]++;   /* openimp #1112: was &vic_mdma_ch1_sub_get_num */
@@ -12392,7 +12377,6 @@ isp_vic_interrupt_service_routine0x508:
     v0 = local_30;
 
     int _bc_v0_79 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_79) { goto isp_vic_interrupt_service_routine0x540; }
 
     t41_vic_err[6]++;   /* openimp #1112: was &vic_mdma_ch0_sub_get_num */
@@ -12402,7 +12386,6 @@ isp_vic_interrupt_service_routine0x540:
     v0 = local_30;
 
     int _bc_v0_82 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_82) { goto isp_vic_interrupt_service_routine0x578; }
 
     t41_vic_err[7]++;   /* openimp #1112: was &vic_mdma_ch1_set_buff_index */
@@ -12412,7 +12395,6 @@ isp_vic_interrupt_service_routine0x578:
     v0 = local_30;
 
     int _bc_v0_85 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_85) { goto isp_vic_interrupt_service_routine0x5b0; }
 
     t41_vic_err[8]++;   /* openimp #1112: was &vic_mdma_ch0_set_buff_index */
@@ -12422,7 +12404,6 @@ isp_vic_interrupt_service_routine0x5b0:
     v0 = local_30;
 
     int _bc_v0_88 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_88) { goto isp_vic_interrupt_service_routine0x5e8; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12432,7 +12413,6 @@ isp_vic_interrupt_service_routine0x5e8:
     v0 = local_30;
 
     int _bc_v0_91 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_91) { goto isp_vic_interrupt_service_routine0x620; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12442,7 +12422,6 @@ isp_vic_interrupt_service_routine0x620:
     v0 = local_30;
 
     int _bc_v0_94 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_94) { goto isp_vic_interrupt_service_routine0x658; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12452,7 +12431,6 @@ isp_vic_interrupt_service_routine0x658:
     v0 = local_30;
 
     int _bc_v0_97 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_97) { goto isp_vic_interrupt_service_routine0x690; }
 
     t41_vic_err[9]++;   /* openimp #1112: was &vic_cmd_buf */
@@ -12462,7 +12440,6 @@ isp_vic_interrupt_service_routine0x690:
     v0 = local_30;
 
     int _bc_v0_100 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_100) { goto isp_vic_interrupt_service_routine0x6c8; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12472,7 +12449,6 @@ isp_vic_interrupt_service_routine0x6c8:
     v0 = local_30;
 
     int _bc_v0_103 = v0 == 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_103) { goto isp_vic_interrupt_service_routine0x700; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -12482,7 +12458,6 @@ isp_vic_interrupt_service_routine0x700:
     v0 = local_30;
 
     int _bc_v0_106 = v0 >= 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_106) { goto isp_vic_interrupt_service_routine0x734; }
 
     t41_vic_err[12]++;   /* openimp #1112: was &t41_vic_cmd_buf_hi[2] */
@@ -24307,12 +24282,10 @@ int32_t ivdc_core_interrupt_service_routine(uintptr_t a0)
     v0 = (uintptr_t)s0 & 4;
     if (_bc_v0_2) { goto ivdc_core_interrupt_service_routine0x88; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&ivdc_fifo_c_overflow));
     v0 = (uintptr_t)v0 + 1;
     *(uint32_t *)((char *)((char *)&ivdc_fifo_c_overflow)) = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a1 = *(uint32_t *)((char *)((char *)&ivdc_stream_state));
     v1 = 1;
 
@@ -24339,12 +24312,10 @@ ivdc_core_interrupt_service_routine0x88:
     v0 = (uintptr_t)s0 & 2;
     if (_bc_v0_12) { goto ivdc_core_interrupt_service_routine0xe8; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&ivdc_fifo_y_overflow));
     v0 = (uintptr_t)v0 + 1;
     *(uint32_t *)((char *)((char *)&ivdc_fifo_y_overflow)) = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a0 = *(uint32_t *)((char *)((char *)&ivdc_stream_state));
     v1 = 1;
 
@@ -24371,7 +24342,6 @@ ivdc_core_interrupt_service_routine0xe8:
     v0 = (uintptr_t)s0 & 1;
     if (_bc_v0_22) { goto ivdc_core_interrupt_service_routine0x104; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&ivdc_ddr_c_overflow));
     v0 = (uintptr_t)v0 + 1;
@@ -24382,7 +24352,6 @@ ivdc_core_interrupt_service_routine0x104:
     int _bc_v0_25 = v0 == 0;
     if (_bc_v0_25) { goto ivdc_core_interrupt_service_routine0x120; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&ivdc_ddr_y_overflow));
     v0 = (uintptr_t)v0 + 1;
@@ -24392,12 +24361,10 @@ ivdc_core_interrupt_service_routine0x120:
     int _bc_v0_28 = v0 == 0;
     if (_bc_v0_28) { goto ivdc_core_interrupt_service_routine0x180; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&isp_frm_done));
     v0 = (uintptr_t)v0 + 1;
     *(uint32_t *)((char *)((char *)&isp_frm_done)) = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a0 = *(uint32_t *)((char *)((char *)&ivdc_stream_state));
     v1 = 2;
 
@@ -24423,7 +24390,6 @@ ivdc_core_interrupt_service_routine0x180:
     int _bc_v0_38 = v0 == 0;
     if (_bc_v0_38) { goto ivdc_core_interrupt_service_routine0x19c; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&isp_frm_start));
     v0 = (uintptr_t)v0 + 1;
@@ -24434,7 +24400,6 @@ ivdc_core_interrupt_service_routine0x19c:
     v0 = (uintptr_t)s0 & 16384;
     if (_bc_v0_41) { goto ivdc_core_interrupt_service_routine0x1b8; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&vpu0_end));
     v0 = (uintptr_t)v0 + 1;
@@ -24445,7 +24410,6 @@ ivdc_core_interrupt_service_routine0x1b8:
     int _bc_v0_44 = v0 == 0;
     if (_bc_v0_44) { goto ivdc_core_interrupt_service_routine0x1d4; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&vpu0_half_end));
     v0 = (uintptr_t)v0 + 1;
@@ -24456,7 +24420,6 @@ ivdc_core_interrupt_service_routine0x1d4:
     v0 = (uintptr_t)s0 & 32768;
     if (_bc_v0_47) { goto ivdc_core_interrupt_service_routine0x1f0; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&vpu1_end));
     v0 = (uintptr_t)v0 + 1;
@@ -24467,7 +24430,6 @@ ivdc_core_interrupt_service_routine0x1f0:
     int _bc_v0_50 = v0 == 0;
     if (_bc_v0_50) { goto ivdc_core_interrupt_service_routine0x20c; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&vpu1_half_end));
     v0 = (uintptr_t)v0 + 1;
@@ -24478,7 +24440,6 @@ ivdc_core_interrupt_service_routine0x20c:
     v0 = (uintptr_t)s0 & 128;
     if (_bc_v0_53) { goto ivdc_core_interrupt_service_routine0x228; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&vpu_err));
     v0 = (uintptr_t)v0 + 1;
@@ -24490,7 +24451,6 @@ ivdc_core_interrupt_service_routine0x228:
     v0 = (uintptr_t)s0 & 64;
     if (_bc_v0_56) { goto ivdc_core_interrupt_service_routine0x244; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&isp_rst));
     v0 = (uintptr_t)v0 + 1;
@@ -24502,7 +24462,6 @@ ivdc_core_interrupt_service_routine0x244:
     v0 = (uintptr_t)s0 & 32;
     if (_bc_v0_59) { goto ivdc_core_interrupt_service_routine0x260; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&isp_frm_err));
     v0 = (uintptr_t)v0 + 1;
@@ -24514,7 +24473,6 @@ ivdc_core_interrupt_service_routine0x260:
     v0 = (uintptr_t)s0 & 16;
     if (_bc_v0_62) { goto ivdc_core_interrupt_service_routine0x27c; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&vpu_stop_over));
     v0 = (uintptr_t)v0 + 1;
@@ -24522,7 +24480,6 @@ ivdc_core_interrupt_service_routine0x260:
     v0 = (uintptr_t)s0 & 16;
 
 ivdc_core_interrupt_service_routine0x27c:
-    v1 = (unsigned int *)&ivdc_threshold_line;
     if (v0 == 0) { goto ivdc_core_interrupt_service_routine0x290; }
 
     v0 = *(uint32_t *)((char *)((char *)&vpu_discard_over));
@@ -26478,7 +26435,6 @@ frame_chan_event0x32c:
 
 frame_chan_event0x33c:
     v0 = *(uint32_t *)((char *)s0 + 732);
-    v1 = (unsigned int *)&ivdc_threshold_line;
     v1 = v1 + 1008;
     v0 = (uintptr_t)v0 << 2;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
@@ -27849,7 +27805,6 @@ frame_channel_unlocked_ioctl0x444:
     v0 = s1 < s3;
     if (_bc_v0_99) { goto frame_channel_unlocked_ioctl0x470; }
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     *(uint32_t *)((char *)((char *)&g_banks_sum)) = s1;
     v0 = s1 < s3;
@@ -28020,12 +27975,10 @@ frame_channel_unlocked_ioctl0x6b0:
 
     if (v0 == 0) { goto frame_channel_unlocked_ioctl0x71c; }
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&g_banks));
     v0 = v0 + 1;
     *(uint32_t *)((char *)((char *)&g_banks)) = v0;
-    v1 = (unsigned int *)&ivdc_threshold_line;
     v1 = *(uint32_t *)((char *)((char *)&g_banks_sum));
     v0 = v1 < v0;
 
@@ -29094,7 +29047,6 @@ uint32_t sensor_set_analog_gain(uint32_t a0, uintptr_t a1)
 
     v1 = *(uint32_t *)((char *)a1 + 0);
     a2 = 96;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a3 = (uintptr_t)v1 * a2;
     v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
     v1 = (uintptr_t)a3 + (uintptr_t)v0;
@@ -29148,7 +29100,6 @@ uint32_t sensor_set_analog_gain_short(uint32_t a0, uintptr_t a1)
 
     v1 = *(uint32_t *)((char *)a1 + 0);
     a2 = 96;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a3 = (uintptr_t)v1 * a2;
     v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
     v1 = (uintptr_t)a3 + (uintptr_t)v0;
@@ -29262,7 +29213,6 @@ void* sensor_set_digital_gain_short(uint32_t a0, uintptr_t a1)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     v1 = *(uint32_t *)((char *)((char *)&g_ispcore));
     v0 = *(uint32_t *)((char *)a1 + 0);
@@ -29447,7 +29397,6 @@ void* sensor_set_fps(uint32_t a0, uintptr_t a1)
     uintptr_t *v1 = 0;
 
     v1 = *(uint32_t *)((char *)a1 + 12);
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a2 = *(uint32_t *)((char *)((char *)&g_ispcore));
     v0 = 96;
     a3 = (uintptr_t)v1 * (uintptr_t)v0;
@@ -29496,7 +29445,6 @@ uint32_t sensor_set_mode(uint32_t a0, uintptr_t a1)
     v0 = 1;
 
     local_10 = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     s3 = a0;
     a0 = *(uint32_t *)((char *)((char *)&g_ispcore));
 
@@ -29596,7 +29544,6 @@ int32_t sensor_init(uintptr_t a0, uint32_t a1)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     v1 = *(uint32_t *)((char *)((char *)&g_ispcore));
     v0 = 96;
@@ -39356,7 +39303,6 @@ int32_t tisp_code_create_tuning_node(void)
     uintptr_t *s1 = 0;
     uintptr_t *v0 = 0;
 
-    s1 = (uint32_t *)&ivdc_threshold_line;
 
     a0 = *(uint32_t *)((char *)((char *)&major));
 
@@ -39416,8 +39362,6 @@ int32_t tisp_code_destroy_tuning_node(void)
     uint32_t *t9 = 0;
     uintptr_t *v0 = 0;
 
-    s2 = (unsigned int *)&ivdc_threshold_line;
-    s0 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&cls));
     s1 = *(uint32_t *)((char *)((char *)&major));
@@ -44204,7 +44148,6 @@ int32_t tisp_long_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a
 
     local_24 = ra;
     s2 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint8_t *)((char *)((char *)&force_triger));
 
     s4 = (unsigned int *)&sclk_name;
@@ -44448,12 +44391,10 @@ int32_t tisp_long_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint8_t *)((char *)((char *)&force_triger));
     local_24 = ra;
 
-    s4 = (unsigned int *)&ivdc_threshold_line;
     if (v0 != 0) { goto tisp_long_ev_update0x44; }
 
     v0 = *(uint32_t *)((char *)((char *)&ev_last));
@@ -44565,7 +44506,6 @@ int32_t tisp_short_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     local_1c = ra;
     v0 = *(uint32_t *)((char *)&ivdc_threshold_line);
 
-    s2 = (unsigned int *)&ivdc_threshold_line;
     if (v1 != 0) { goto tisp_short_ev_update0x4c; }
 
     v1 = *(uint32_t *)((char *)((char *)&sev_last));
@@ -44610,7 +44550,6 @@ int32_t tisp_ct_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
 
     s3 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint8_t *)((char *)((char *)&force_triger));
 
     int _bc_v0_2 = v0 != 0;
@@ -45677,9 +45616,7 @@ int32_t tisp_bypass_update(uint32_t a0, uint32_t a1)
 
     v0 = 1;
 
-    s1 = (uint32_t *)&ivdc_threshold_line;
     *(uint8_t *)((char *)((char *)&force_triger)) = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a2 = *(uint32_t *)((char *)((char *)&ev_last));
     a3 = *(uint32_t *)((char *)((char *)&ev_last + 0x4));
     s2 = 0;
@@ -62079,7 +62016,6 @@ int64_t tisp_awb_process(uint32_t a0)
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_awb_long_alogrithm)(*(uint32_t *)((char *)(s0) + 0), s1);
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     v1 = *(uint32_t *)((char *)((char *)&tawb_custom_en));
     v0 = 1;
@@ -62098,7 +62034,6 @@ tisp_awb_process0x88:
     local_20 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)&ivdc_threshold_line + (uintptr_t)s2 + 0)) + 0)) + 40);
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_event_push)(0, &local_10);
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint16_t *)((char *)((char *)&awb_count));
     v0 = (uintptr_t)v0 + 1;
@@ -68213,7 +68148,6 @@ int32_t tisp_wdr_short_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2, uint3
 
     v1 = a3 << 16;
     a2 = a2 >> 16;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a2 = a2 | (uintptr_t)v1;
     a3 = a3 >> 16;
 
@@ -73090,7 +73024,6 @@ int32_t tisp_wdr_process_deinit(void)
     uintptr_t *s0 = 0;
     uintptr_t *v0 = 0;
 
-    s0 = (unsigned int *)&ivdc_threshold_line;
 
     a0 = *(uint32_t *)((char *)((char *)&wdr_sum_block));
 
@@ -73101,7 +73034,6 @@ int32_t tisp_wdr_process_deinit(void)
     *(uint32_t *)((char *)((char *)&wdr_sum_block)) = 0;
 
 tisp_wdr_process_deinit0x2c:
-    s0 = (unsigned int *)&ivdc_threshold_line;
 
     a0 = *(uint32_t *)((char *)((char *)&maxvalue_short_last));
 
@@ -73113,7 +73045,6 @@ tisp_wdr_process_deinit0x2c:
     *(uint32_t *)((char *)((char *)&maxvalue_short_last)) = 0;
 
 tisp_wdr_process_deinit0x4c:
-    s0 = (unsigned int *)&ivdc_threshold_line;
 
     a0 = *(uint32_t *)((char *)((char *)&rate_long_last));
 
@@ -73125,7 +73056,6 @@ tisp_wdr_process_deinit0x4c:
     *(uint32_t *)((char *)((char *)&rate_long_last)) = 0;
 
 tisp_wdr_process_deinit0x6c:
-    s0 = (unsigned int *)&ivdc_threshold_line;
 
     a0 = *(uint32_t *)((char *)((char *)&maxvalue_short));
 
@@ -73137,7 +73067,6 @@ tisp_wdr_process_deinit0x6c:
     *(uint32_t *)((char *)((char *)&maxvalue_short)) = 0;
 
 tisp_wdr_process_deinit0x8c:
-    s0 = (unsigned int *)&ivdc_threshold_line;
 
     a0 = *(uint32_t *)((char *)((char *)&rate_long));
 
@@ -73149,7 +73078,6 @@ tisp_wdr_process_deinit0x8c:
     *(uint32_t *)((char *)((char *)&rate_long)) = 0;
 
 tisp_wdr_process_deinit0xac:
-    s0 = (unsigned int *)&ivdc_threshold_line;
 
     a0 = *(uint32_t *)((char *)((char *)&sum_block_long));
 
@@ -73161,7 +73089,6 @@ tisp_wdr_process_deinit0xac:
     *(uint32_t *)((char *)((char *)&sum_block_long)) = 0;
 
 tisp_wdr_process_deinit0xcc:
-    s0 = (unsigned int *)&ivdc_threshold_line;
 
     a0 = *(uint32_t *)((char *)((char *)&sum_block_short));
 
@@ -73173,7 +73100,6 @@ tisp_wdr_process_deinit0xcc:
     *(uint32_t *)((char *)((char *)&sum_block_short)) = 0;
 
 tisp_wdr_process_deinit0xec:
-    s0 = (unsigned int *)&ivdc_threshold_line;
 
     a0 = *(uint32_t *)((char *)((char *)&hist_short));
 
@@ -88081,10 +88007,8 @@ int32_t tiziano_adr_stat_calc(uint32_t a0)
     v0 = a0 + (uintptr_t)v0;
 
     v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = (unsigned int *)&ivdc_threshold_line;
     v1 = v1 + 17320;
     a3 = *(uint32_t *)((char *)v0 + 12);
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = v0 + 17328;
     v0 = a0 + (uintptr_t)v0;
     a0 = a0 + (uintptr_t)v1;
@@ -92376,7 +92300,6 @@ Tiziano_adr_fpga0x4fc:
     t5 = t5 + 2;
     if (s5 != t7) { goto Tiziano_adr_fpga0x4fc; }
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
 Tiziano_adr_fpga0x524:
     a1 = *(uint16_t *)((char *)((char *)&adr_ctc1_y_change));
@@ -92598,7 +92521,6 @@ Tiziano_adr_fpga0x760:
 
     if (s5 != v0) { goto Tiziano_adr_fpga0x760; }
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
     goto Tiziano_adr_fpga0x524;
 
 Tiziano_adr_fpga0x778:
@@ -95055,7 +94977,6 @@ tisp_mdns_reg_cfg0x84:
     a1 = a1 & (uintptr_t)s4;
     v0 = (uintptr_t)v0 | a1;
     a1 = *(uint8_t *)((char *)s7 + 20);
-    s4 = (unsigned int *)&ivdc_threshold_line;
     a1 = a1 << 23;
     a1 = a1 & (uintptr_t)s2;
 
@@ -95065,20 +94986,13 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_dif)(*(uint8_t *)((char *)(s7) + 28), *(uint8_t *)((char *)(s7) + 29), *(uint8_t *)((char *)(s7) + 30), *(uint8_t *)((char *)(s7) + 31));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     s2 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval0));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t4 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval1));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t7 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval3));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a2 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval5));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t8 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval6));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t6 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval7));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_cutval));
     a1 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_segopt));
@@ -95117,23 +95031,16 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_dif)(*(uint8_t *)((char *)(s7) + 32), *(uint8_t *)((char *)(s7) + 33), *(uint8_t *)((char *)(s7) + 34), *(uint8_t *)((char *)(s7) + 35));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     a3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval0));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t6 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval1));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t8 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval3));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a2 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval5));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval6));
     a1 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_segopt));
     t4 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval2));
     local_10 = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t7 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval7));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_cutval));
     a1 = a1 & 3;
@@ -95186,23 +95093,16 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_dif)(*(uint8_t *)((char *)(s7) + 42), *(uint8_t *)((char *)(s7) + 43), *(uint8_t *)((char *)(s7) + 44), *(uint8_t *)((char *)(s7) + 45));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     a3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval0));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t6 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval1));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t8 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval3));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a2 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval5));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval6));
     a1 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_segopt));
     t4 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval2));
     local_10 = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t7 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval7));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_cutval));
     a1 = a1 & 3;
@@ -95237,23 +95137,16 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_dif)(*(uint8_t *)((char *)(s7) + 48), *(uint8_t *)((char *)(s7) + 49), *(uint8_t *)((char *)(s7) + 50), *(uint8_t *)((char *)(s7) + 51));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     a3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval0));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t6 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval1));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t8 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval3));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a2 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval5));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval6));
     a1 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_segopt));
     t5 = local_30;
     local_10 = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t7 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval7));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_cutval));
     a1 = a1 & 3;
@@ -95293,20 +95186,13 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_dif)(*(uint8_t *)((char *)(s7) + 52), *(uint8_t *)((char *)(s7) + 53), *(uint8_t *)((char *)(s7) + 54), *(uint8_t *)((char *)(s7) + 55));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     a3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval0));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t7 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval1));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t8 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval3));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a2 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t4 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval5));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval6));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t5 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval7));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_cutval));
     a1 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_segopt));
@@ -95392,21 +95278,13 @@ tisp_mdns_reg_cfg0x84:
     local_10 = (uint32_t *)&tisp_mdns_reg_cfg_equation_smp;
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_smp)(*(uint8_t *)((char *)(s7) + 38), *(uint8_t *)((char *)(s7) + 39), *(uint8_t *)((char *)(s7) + 40), *(uint8_t *)((char *)(s7) + 41));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     v1 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t8 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval5));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t7 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval6));
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    t5 = (uint32_t *)&ivdc_threshold_line;
     a3 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval7));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t6 = *(uint8_t *)((char *)((char *)&mdns_equation_smp_yval0));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval3));
-    t4 = (uint32_t *)&ivdc_threshold_line;
-    t3 = (uint32_t *)&ivdc_threshold_line;
     v0 = (uintptr_t)v0 << 24;
     t6 = t6 | (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval1));
@@ -95446,29 +95324,22 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_dif)(*(uint8_t *)((char *)(s7) + 70), *(uint8_t *)((char *)(s7) + 71), *(uint8_t *)((char *)(s7) + 72), *(uint8_t *)((char *)(s7) + 73));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     a2 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval0));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t7 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval1));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t8 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval3));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval4));
     a3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_cutval));
     t6 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval2));
     local_14 = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval5));
     a3 = (uintptr_t)a3 << 8;
     a3 = (uintptr_t)a3 & 65535;
     local_18 = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval6));
     a0 = s0 + 472;
     local_34 = a2;
     local_1c = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval7));
     local_30 = t7;
     local_2c = t6;
@@ -95513,17 +95384,12 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_smp)(*(uint8_t *)((char *)(s7) + 89), *(uint8_t *)((char *)(s7) + 90), *(uint8_t *)((char *)(s7) + 91), *(uint8_t *)((char *)(s7) + 92));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     v1 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t5 = local_40;
     t8 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval5));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t7 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval6));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a3 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval7));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t6 = *(uint8_t *)((char *)((char *)&mdns_equation_smp_yval0));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval3));
     t4 = local_3c;
@@ -95571,17 +95437,12 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_smp)(*(uint8_t *)((char *)(s7) + 96), *(uint8_t *)((char *)(s7) + 97), *(uint8_t *)((char *)(s7) + 98), *(uint8_t *)((char *)(s7) + 99));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     a2 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t5 = local_2c;
     t6 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval5));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a3 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval6));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t7 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval7));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a1 = *(uint8_t *)((char *)((char *)&mdns_equation_smp_yval0));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval3));
     t4 = local_28;
@@ -95636,21 +95497,14 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_dif)(*(uint8_t *)((char *)(s7) + 107), *(uint8_t *)((char *)(s7) + 108), *(uint8_t *)((char *)(s7) + 109), *(uint8_t *)((char *)(s7) + 110));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     t2 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval0));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval1));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t1 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval3));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     s3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a3 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval5));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t6 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval6));
     a2 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_cutval));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v1 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_yval7));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_dif_segopt));
     a2 = a2 << 8;
@@ -95699,17 +95553,12 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_smp)(*(uint8_t *)((char *)(s7) + 114), *(uint8_t *)((char *)(s7) + 115), *(uint8_t *)((char *)(s7) + 116), *(uint8_t *)((char *)(s7) + 117));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     s3 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     t5 = local_38;
     s4 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval5));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     s6 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval6));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v1 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval7));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     s5 = *(uint8_t *)((char *)((char *)&mdns_equation_smp_yval0));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval3));
     t4 = local_34;
@@ -95751,17 +95600,12 @@ tisp_mdns_reg_cfg0x84:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_reg_cfg_equation_smp)(*(uint8_t *)((char *)(s7) + 121), *(uint8_t *)((char *)(s7) + 122), *(uint8_t *)((char *)(s7) + 123), *(uint8_t *)((char *)(s7) + 124));
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     s3 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval4));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     s5 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval5));
     t5 = local_1c;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     s4 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval6));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     s6 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval7));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a1 = *(uint8_t *)((char *)((char *)&mdns_equation_smp_yval0));
     v0 = *(uint32_t *)((char *)((char *)&mdns_equation_smp_yval3));
     t4 = local_18;
@@ -99195,7 +99039,6 @@ int32_t tisp_sdns_ref_reg_cfg(uint32_t a0)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
     v1 = v1 + 17504;
     v0 = a0 << 2;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
@@ -99310,7 +99153,6 @@ int32_t tisp_sdns_intp(uint32_t a0, uint32_t a1)
     uintptr_t s5 = 0;
     uintptr_t *v0 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a0 = a0 << 2;
     v0 = v0 + 17504;
 
@@ -99662,7 +99504,6 @@ int64_t tisp_sdns_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    s1 = (uint32_t *)&ivdc_threshold_line;
 
     local_18 = s2;
     s1 = s1 + 17504;
@@ -100322,7 +100163,6 @@ int32_t tisp_ysp_ref_reg_cfg(uint32_t a0)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = v0 + 17524;
     a0 = a0 << 2;
     a0 = a0 + (uintptr_t)v0;
@@ -101623,7 +101463,6 @@ int64_t tisp_ysp_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    s1 = (uint32_t *)&ivdc_threshold_line;
 
     local_18 = s2;
     s1 = s1 + 17524;
@@ -102013,7 +101852,6 @@ int32_t tisp_ysp_sharpness_set(uint32_t a0, uint32_t a1)
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    t1 = (uint32_t *)&ivdc_threshold_line;
     t3 = a0 << 2;
     t1 = t1 + 17524;
     v0 = (uintptr_t)t3 + (uintptr_t)t1;
@@ -103242,7 +103080,6 @@ int64_t tisp_bcsh_BCS_adjust(uint32_t a0)
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = v0 + 17536;
     a0 = a0 << 2;
     a0 = a0 + (uintptr_t)v0;
@@ -107541,7 +107378,6 @@ tisp_msca_curve_calc0x48:
 tisp_msca_curve_calc0x98:
     /* asm: 6206c:	8a090007 	lwl	t1,7(s0) */
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     t2 = *(uint32_t *)((char *)((char *)&mscaHardPar));
 
@@ -107590,7 +107426,6 @@ tisp_msca_curve_calc0x104:
 tisp_msca_curve_calc0x118:
     /* asm: 620ec:	8a090007 	lwl	t1,7(s0) */
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     t2 = *(uint32_t *)((char *)((char *)&mscaHardPar + 0x4));
 
@@ -107617,7 +107452,6 @@ tisp_msca_curve_calc0x118:
 tisp_msca_curve_calc0x15c:
     /* asm: 62130:	8a090007 	lwl	t1,7(s0) */
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     t2 = *(uint32_t *)((char *)((char *)&mscaHardPar + 0x8));
 
@@ -109151,7 +108985,6 @@ int32_t tisp_irsca_write_reg(uint32_t a0)
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = v0 + 17612;
     a0 = a0 << 2;
     a0 = a0 + (uintptr_t)v0;
@@ -109472,7 +109305,6 @@ int32_t tisp_msca_params_update(uint32_t a0)
     s3 = (uintptr_t)&ivdc_threshold_line;
 
     a2 = *(uint32_t *)((char *)((char *)&mscaHardPar));
-    v1 = (unsigned int *)&ivdc_threshold_line;
     v1 = v1 + 17612;
     v0 = a0 << 2;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
@@ -109666,7 +109498,6 @@ tisp_set_scaler_level_control_set0x80:
 tisp_set_scaler_level_control_set0x128:
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0 + 16, -1);
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v1 = 1;
 
     *(uint8_t *)((char *)((char *)&chx_shd_flags)) = v1;
@@ -109814,7 +109645,6 @@ tisp_msca_crop_api0x58:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(983040 + 16, 1);
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v1 = 1;
 
     *(uint8_t *)((char *)((char *)&chx_shd_flags)) = v1;
@@ -114422,12 +114252,10 @@ int32_t tisp_tmo_fpga(uint32_t a0)
     local_298 = v0;
     v0 = (uintptr_t)s0 + 5931;
     local_29c = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&statYNum));
     t0 = (uintptr_t)&tisp_tmo_interplate;
     t4 = 0;
     local_27c = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&statYSum));
     t3 = 490;
     v1 = 0;
@@ -115933,10 +115761,8 @@ uint32_t tisp_tmo_get_data(uint32_t a0, uintptr_t a1)
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
     t1 = *(uint32_t *)((char *)((char *)&statYSum));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a3 = *(uint32_t *)((char *)((char *)&statYNum));
     a0 = 7500;
     v0 = 0;
@@ -124996,10 +124822,8 @@ isp_info_show_isra_60x90:
     v0 = v1 + 20576;
 
     a2 = *(uint32_t *)((char *)((char *)&isp_ch0_frm_done));
-    v1 = (unsigned int *)&ivdc_threshold_line;
     v1 = *(uint32_t *)((char *)((char *)&isp_breakfrm));
     local_20 = 0;
-    v1 = (unsigned int *)&ivdc_threshold_line;
     v1 = *(uint32_t *)((char *)((char *)&isp_overflow));
     local_1c = 0;
     a1 = (uintptr_t)&LC163;
@@ -125007,10 +124831,8 @@ isp_info_show_isra_60x90:
     v1 = *(uint32_t *)((char *)((char *)&isp_err3));
     a0 = s0;
     local_24 = v1;
-    v1 = (unsigned int *)&ivdc_threshold_line;
     v1 = *(uint32_t *)((char *)((char *)&isp_err));
     local_18 = v1;
-    v1 = (unsigned int *)&ivdc_threshold_line;
     v1 = *(uint32_t *)((char *)((char *)&isp_ir_frm_done));
     local_14 = v1;
     v0 = *(uint32_t *)((char *)v0 + 8);
@@ -125772,7 +125594,6 @@ isp_info_show_isra_60x904:
     local_10 = local_17a;
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s0, &LC162, local_176, local_178);
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
     goto isp_info_show_isra_60x90;
 
 isp_info_show_isra_60xedc:
@@ -128961,7 +128782,6 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
     v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC194)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_207, t41_pf_206, 1486, s2, (uintptr_t)local_14); }); /* jalr target resolved by relocation */
 
     v0 = *(uint32_t *)((char *)s4 + 232);
-    v1 = (unsigned int *)&ivdc_threshold_line;
     v0 = v0 + s5;
     *(uint32_t *)((char *)v0 + 100) = s2;
     v0 = *(uint32_t *)((char *)((char *)&isp_err));
@@ -128974,7 +128794,6 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
 
     v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC195)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_208, t41_pf_206, 1491, s2); }); /* jalr target resolved by relocation */
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&isp_overflow));
     v0 = v0 + 1;
@@ -128983,7 +128802,6 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
 ispcore_interrupt_service_routine0xd8:
     s2 = (uintptr_t)s2 & 16;
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
     if (s2 == 0) { goto ispcore_interrupt_service_routine0xf0; }
 
     v0 = *(uint32_t *)((char *)((char *)&isp_breakfrm));
@@ -129100,12 +128918,10 @@ ispcore_interrupt_service_routine0x238:
     *(uint8_t *)((char *)((char *)&frame_vb_measure)) = v0;
 
 ispcore_interrupt_service_routine0x284:
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&isp_ch0_frm_done));
     v0 = v0 + 1;
     *(uint32_t *)((char *)((char *)&isp_ch0_frm_done)) = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v1 = *(uint32_t *)((char *)((char *)&saveflag));
 
     s7 = v0;
@@ -129121,7 +128937,6 @@ ispcore_interrupt_service_routine0x284:
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_msca_addr_fifo_write)(*(uint8_t *)((char *)(s6) + 120), 2147483648, 2164260864); /* jalr target resolved by relocation */
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&irq_count));
     v0 = v0 + 1;
@@ -129225,7 +129040,6 @@ ispcore_interrupt_service_routine0x3fc:
     s5 = *(uint32_t *)((char *)s0 + 428);
     v1 = v1 + 1;
     *(uint32_t *)((char *)v0 + 4) = v1;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&saveflag));
 
     int _bc_v0_88 = v0 != 0;
@@ -129264,7 +129078,6 @@ ispcore_interrupt_service_routine0x484:
     s4 = *(uint32_t *)((char *)s0 + 428);
     v1 = v1 + 1;
     *(uint32_t *)((char *)v0 + 8) = v1;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&saveflag));
 
     int _bc_v0_100 = v0 != 0;
@@ -129388,10 +129201,8 @@ ispcore_interrupt_service_routine0x670:
     v0 = (unsigned int *)&tisp_ae_get_fps;
     if (_bc_v0_139) { goto ispcore_interrupt_service_routine0x6b4; }
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&tmp_addr));
     local_20 = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&tmp_addr_uv));
     local_24 = v0;
     v0 = (unsigned int *)&tisp_ae_get_fps;
@@ -129413,12 +129224,10 @@ ispcore_interrupt_service_routine0x6e8:
     v0 = *(uint32_t *)((char *)((char *)&irq_count));
 
     int _bc_v0_147 = v0 != 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_v0_147) { goto ispcore_interrupt_service_routine0x724; }
 
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_msca_addr_fifo_read)(0, &ivdc_threshold_line, &ivdc_threshold_line); /* jalr target resolved by relocation */
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
 
 ispcore_interrupt_service_routine0x724:
     a1 = *(uint32_t *)((char *)((char *)&irq_count));
@@ -129429,9 +129238,7 @@ ispcore_interrupt_service_routine0x724:
     if (a1 != a0) { goto ispcore_interrupt_service_routine0x76c; }
 
     *(uint32_t *)((char *)((char *)&savenum)) = 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a2 = *(uint32_t *)((char *)((char *)&tmp_addr_uv));
-    v0 = (unsigned int *)&ivdc_threshold_line;
     a1 = *(uint32_t *)((char *)((char *)&tmp_addr));
     *(uint32_t *)((char *)((char *)&saveflag)) = 0;
     *(uint32_t *)((char *)((char *)&irq_count)) = 0;

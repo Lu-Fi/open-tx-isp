@@ -16,6 +16,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   reg_list, osd_en, ivdc_mem_paddr, bin_version).  Proof: per-function object compare with `-fno-section-anchors`,
   22 functions differ only in the relocated address, 2 (tisp_defog_interrupt_static, tisp_tmo_param_array_get) also
   in scheduling because the now-identical base address is shared (CSE); all others unchanged.
+- Batch 2: 194 dead `x = (T *)&ivdc_threshold_line;` register copies dropped in 42 compiled functions (overwritten
+  before any use); object compare: all 1854 functions identical.
 - Guard `tests/t41_anchor_1167_check.py` (make check): no compiled T41 function may hold more `&ivdc_threshold_line`
   uses than `tests/t41_anchor_1167.baseline`, none outside it; `--mutate` proves a new access fails and the same
   text in `#if 0` passes.  Host only; device smoke on T41 pending.
