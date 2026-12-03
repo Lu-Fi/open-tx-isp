@@ -26,6 +26,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   pointer-scaling error); `private_set_current_state` is `current->state = a0` (stock 0xf68, the lift stored through
   the value of the anchor); `tisp_g_ccm_attr` / `tisp_short_ev_update` read `top_bypass_global[ch]`;
   `tisp_short_tgain_update` returns 0 like stock; the disabled tuning-node bodies name `tisp_cdev`.
+- Batch 4: MSCA `msca_info` / `mscaHardPar` / `chx_shd_flags` (tisp_msca_ch_curve_write, _curve_calc,
+  _params_update, _scaling_algorithm: the lift scaled the stock offset by 4 through a `uint32_t *` base, so these
+  addressed .bss + 4 x offset); `chx_shd_flags` is now read, so the store in tisp_set_scaler_level_control_set is no
+  longer dropped as write-only; AWB `pst_awb_ct_detect` / `awb_info`; GSM histograms `s_gsm_hist0/1`; core ISR lifted
+  body (dead behind the readable REGTRACE block): `staticIntpCont[32]`, `irq_count`, `tmp_addr` / `tmp_addr_uv`.
 - Guard `tests/t41_anchor_1167_check.py` (make check): no compiled T41 function may hold more `&ivdc_threshold_line`
   uses than `tests/t41_anchor_1167.baseline`, none outside it; `--mutate` proves a new access fails and the same
   text in `#if 0` passes.  Host only; device smoke on T41 pending.

@@ -10,7 +10,6 @@ api_ae_set_weight 3
 frame_chan_event_legacy 2
 isp_core_debug_show 5
 isp_save_cmd_set 8
-ispcore_interrupt_service_routine 8
 proc_ivdc_writel 3
 sub_69320 1
 sub_74178 1
@@ -42,19 +41,12 @@ tisp_ae_short_ev_alloc_calc 1
 tisp_ae_short_expt 1
 tisp_ae_weight_mean 1
 tisp_awb_face_pos 1
-tisp_awb_process 2
-tisp_awb_tgain_update 1
 tisp_dmsc_param_array_set 1
 tisp_gsm_api_get 2
-tisp_gsm_process 1
 tisp_lce_get_show_data 1
 tisp_mdns_reg_cfg 1
 tisp_mdns_reg_cfg_equation_smp 8
-tisp_msca_ch_curve_write 2
-tisp_msca_curve_calc 1
 tisp_msca_param_array_get 2
-tisp_msca_params_update 1
-tisp_msca_scaling_algorithm 1
 tisp_set_ae_long_ag 1
 tisp_set_ae_sensor_fps 1
 tisp_set_ae_short_ag 1

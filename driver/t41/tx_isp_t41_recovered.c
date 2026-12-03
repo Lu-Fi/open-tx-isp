@@ -5122,6 +5122,8 @@ static unsigned char __attribute__((aligned(4))) fstFrameFlag[14] = {
     0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 };
 static int32_t irq_count;
+/* openimp #1167: stock staticIntpCont[32] (.bss 20388, 0x80): per IRQ-bit dispatch counters of the core ISR */
+static uint32_t staticIntpCont[32] __attribute__((section(".bss.t41_1167")));
 
 /* WHOLE_DRIVER_FORWARD_DECLARATIONS */
 #define mipi_phy_stream_on mipi_phy_stream_on_constprop_3
@@ -61994,7 +61996,7 @@ int64_t tisp_awb_process(uint32_t a0)
     uintptr_t *v1 = 0;
 
     s2 = a0 << 2;
-    s0 = (uintptr_t)s2 + (uintptr_t)&ivdc_threshold_line;
+    s0 = (uintptr_t)s2 + (uintptr_t)&pst_awb_ct_detect;
     s1 = a0;
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_long_par_update)(a0);
 
@@ -62017,7 +62019,7 @@ int64_t tisp_awb_process(uint32_t a0)
 tisp_awb_process0x88:
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_set_gain)(s1);
 
-    local_20 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)&ivdc_threshold_line + (uintptr_t)s2 + 0)) + 0)) + 40);
+    local_20 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)&awb_info + (uintptr_t)s2 + 0)) + 0)) + 40);
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_event_push)(0, &local_10);
 
 
@@ -62593,7 +62595,7 @@ int32_t tisp_awb_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2)
     uint32_t *t9 = 0;
     uintptr_t *v0 = 0;
 
-    *(uint32_t *)((char *)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 4)) + 65536) + -5476) = a2;
+    *(uint32_t *)((char *)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&awb_info) + 0)) + 4)) + 65536) + -5476) = a2;
     s0 = a0;
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_set_regional_threshold)(a0);
 
@@ -106384,7 +106386,7 @@ int64_t tisp_msca_ch_curve_write(uint32_t a0, uintptr_t a1)
     s3 = a1;
     v0 = (unsigned int *)memset((void *)(uintptr_t)&local_10, 0, 528);
 
-    s0 = s0 + (uintptr_t)&ivdc_threshold_line;
+    s0 = s0 + (uintptr_t)&msca_info;
     s0 = *(uint32_t *)((char *)(s0) + 0);
     v0 = (unsigned int *)memset((void *)(uintptr_t)&local_10, 0, 528);
 
@@ -106978,7 +106980,7 @@ tisp_msca_ch_curve_write0x1304:
     ra = local_24c;
 
 tisp_msca_ch_curve_write0x1690:
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    v0 = (unsigned int *)&chx_shd_flags;   /* stock: v0 = %hi of chx_shd_flags (#1167) */
 
     /* #189: delay slot of the OEM `jr ra`; the lift put the return in front of it and lost this statement */
     *(uint8_t *)((char *)((char *)&chx_shd_flags)) = 0;
@@ -107210,8 +107212,7 @@ int32_t tisp_msca_scaling_algorithm(uint32_t a0)
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    v0 = v0 + 17612;
+    v0 = (unsigned int *)&msca_info;
     a0 = a0 << 2;
     a0 = a0 + (uintptr_t)v0;
 
@@ -107306,9 +107307,8 @@ int32_t tisp_msca_curve_calc(uint32_t a0, uint32_t a1, uintptr_t a2, uintptr_t a
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    a2 = (uintptr_t)&ivdc_threshold_line;
+    a2 = (uintptr_t)&msca_info;
     a0 = a0 << 2;
-    a2 = a2 + 17612;
     a0 = a0 + a2;
 
     local_1c = s2;
@@ -109269,7 +109269,7 @@ int32_t tisp_msca_params_update(uint32_t a0)
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    s3 = (uintptr_t)&ivdc_threshold_line;
+    s3 = (uintptr_t)&mscaHardPar;
 
     a2 = *(uint32_t *)((char *)((char *)&mscaHardPar));
     v1 = v1 + 17612;
@@ -109293,7 +109293,6 @@ int32_t tisp_msca_params_update(uint32_t a0)
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_msca_curve_calc)(s1, 0);
 
 tisp_msca_params_update0xe8:
-    s3 = s3 + 17600;
 
     a2 = *(uint32_t *)((char *)s3 + 4);
     v0 = 1;
@@ -112474,10 +112473,10 @@ int32_t tisp_gsm_process(void)
     __private_spin_lock_irqsave("!!!\n", &flags);
 
     /* memcpy(&gsm_hist_para, &sclk_name, 1024) */
-    memcpy(&gsm_hist_para, &sclk_name, 1024);
+    memcpy(&gsm_hist_para, &s_gsm_hist0, 1024);   /* stock 0x66664: .bss 18704 (#1167) */
 
     /* memcpy((void *)0x84e68, &ivdc_threshold_line, 1024) */
-    memcpy((void *)((char *)&gsm_hist_para + 0x400), &ivdc_threshold_line, 1024);
+    memcpy((void *)((char *)&gsm_hist_para + 0x400), &s_gsm_hist1, 1024);   /* stock 0x6667c: .bss 17680 (#1167) */
 
     /* spin_unlock_irqrestore */
     private_spin_unlock_irqrestore(NULL, flags);
@@ -128807,7 +128806,6 @@ ispcore_interrupt_service_routine0xf0:
     v0 = ((uintptr_t)s1 >> 20) & 0x1;
 
 ispcore_interrupt_service_routine0x17c:
-    s3 = (uintptr_t)&ivdc_threshold_line;
     if (v0 == 0) { goto ispcore_interrupt_service_routine0x238; }
 
     v1 = *(uint8_t *)((char *)((char *)&frame_vb_measure));
@@ -128865,7 +128863,6 @@ ispcore_interrupt_service_routine0x238:
     *(uint32_t *)((char *)v0 + 180) = s3;
     v0 = (uintptr_t)s1 & 1;
 
-    s5 = (uintptr_t)&ivdc_threshold_line;
     if (v0 == 0) { goto ispcore_interrupt_service_routine0x3c8; }
 
     v1 = *(uint8_t *)((char *)((char *)&frame_vb_measure));
@@ -128915,7 +128912,6 @@ ispcore_interrupt_service_routine0x2e0:
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(a0); /* jalr target resolved by relocation */
 
 ispcore_interrupt_service_routine0x2fc:
-    s5 = (uintptr_t)&ivdc_threshold_line;
 
     v1 = *(uint32_t *)((char *)((char *)&csc_switch));
     v0 = 1;
@@ -129095,7 +129091,7 @@ ispcore_interrupt_service_routine0x59c:
     local_18 = v0;
     a0 = *(uint32_t *)((char *)s0 + 560);
 
-    s7 = (uintptr_t)&ivdc_threshold_line;
+    s7 = (uintptr_t)staticIntpCont;
     if (a0 == 0) { goto ispcore_interrupt_service_routine0x5d4; }
 
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(a0); /* jalr target resolved by relocation */
@@ -129103,14 +129099,14 @@ ispcore_interrupt_service_routine0x59c:
     s5 = (uintptr_t)&irq_func_cb;
 
 ispcore_interrupt_service_routine0x5d0:
-    s7 = (uintptr_t)&ivdc_threshold_line;
+    s7 = (uintptr_t)staticIntpCont;
 
 ispcore_interrupt_service_routine0x5d4:
     s0 = 0;
     s4 = 1;
     s6 = 1;
     s5 = s5;
-    s7 = s7 + 20388;
+    /* stock 0x74ab8: s7 = staticIntpCont (.bss 20388); the lift added it to &ivdc_threshold_line (#1167) */
     v0 = s0 < 32;
 
 ispcore_interrupt_service_routine0x5ec:
@@ -129181,7 +129177,6 @@ ispcore_interrupt_service_routine0x6b4:
 ispcore_interrupt_service_routine0x6e8:
     v0 = 1;
 
-    s5 = (uintptr_t)&ivdc_threshold_line;
     if (v1 != v0) { goto ispcore_interrupt_service_routine0x2dc; }
 
     v0 = *(uint32_t *)((char *)((char *)&irq_count));
@@ -129189,7 +129184,7 @@ ispcore_interrupt_service_routine0x6e8:
     int _bc_v0_147 = v0 != 0;
     if (_bc_v0_147) { goto ispcore_interrupt_service_routine0x724; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_msca_addr_fifo_read)(0, &ivdc_threshold_line, &ivdc_threshold_line); /* jalr target resolved by relocation */
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_msca_addr_fifo_read)(0, &tmp_addr, &tmp_addr_uv);  /* stock 0x74be0: .bss 20376 / 20372 (#1167) */ /* jalr target resolved by relocation */
 
 
 ispcore_interrupt_service_routine0x724:
@@ -129212,7 +129207,7 @@ ispcore_interrupt_service_routine0x754:
     v0 = *(uint32_t *)((char *)((char *)&irq_count));
     v0 = v0 + 1;
 
-    *(uint32_t *)((char *)s5 + 20380) = v0;
+    irq_count = (int32_t)(uintptr_t)v0;   /* stock sw v0,20380(s5) (#1167) */
     goto ispcore_interrupt_service_routine0x2dc;
 
 ispcore_interrupt_service_routine0x76c:
