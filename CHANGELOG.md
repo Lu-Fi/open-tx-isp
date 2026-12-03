@@ -18,6 +18,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   in scheduling because the now-identical base address is shared (CSE); all others unchanged.
 - Batch 2: 194 dead `x = (T *)&ivdc_threshold_line;` register copies dropped in 42 compiled functions (overwritten
   before any use); object compare: all 1854 functions identical.
+- Batch 1 follow-up: 19 sites then added the stock .bss offset a second time (`r = &af_info; r = r + 15960`, the
+  lift's base + stock address); the addition is dropped where it equals the stock address of the named object.
+- Batch 3: per-channel info pointers of BCSH / CCM / CLM / HLDC / SDNS / YSP / TOP (38 functions, channel-0 storage
+  as before; new `hldc_info[2]`, `top_info` = top_info_storage word 0); VIC ctrl: `st_vic_save_par` is the stock
+  40-byte block (the ioctl copied 40 bytes over the anchor, release/mmap used anchor + 512 for .bss + 128, a
+  pointer-scaling error); `private_set_current_state` is `current->state = a0` (stock 0xf68, the lift stored through
+  the value of the anchor); `tisp_g_ccm_attr` / `tisp_short_ev_update` read `top_bypass_global[ch]`;
+  `tisp_short_tgain_update` returns 0 like stock; the disabled tuning-node bodies name `tisp_cdev`.
 - Guard `tests/t41_anchor_1167_check.py` (make check): no compiled T41 function may hold more `&ivdc_threshold_line`
   uses than `tests/t41_anchor_1167.baseline`, none outside it; `--mutate` proves a new access fails and the same
   text in `#if 0` passes.  Host only; device smoke on T41 pending.
