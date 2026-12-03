@@ -4356,7 +4356,8 @@ MODULE_PARM_DESC(ae_fifo_depth_override,
 
 /* openimp #1104: switchable AE fall speed (beyond vendor; driver/common/tx_isp_ae_speed.h). T31 default 1 (user 2026-12-02
  * after the light-box run: fall 1.04 s vs vendor 3.34 s, 0 % overshoot; 0 = the bin values, 2 flashes white on T31, #1126).
- * Applied to ae_ev_step / _exp_parameter before every ae0_tune2 run; a params refresh (day/night) is re-snapshotted. */
+ * Applied to ae_ev_step / _exp_parameter before every ae0_tune2 run; a params refresh (day/night) is re-snapshotted.
+ * #1155 (user OK 2026-12-03): sets 1 / 2 also clamp the step factor to 0.5..1.5 and set the up knee 0.1. */
 #include "../common/tx_isp_ae_speed.h"
 static int ae_speed = 1;
 module_param_named(ae_speed, ae_speed, int, 0644);
@@ -5958,9 +5959,11 @@ static void ae0_tune2_new_ev(struct ae0_tune *t, uint32_t ev_ratio)
     /* OEM (0x50a44..0x50b2c): ae_ev_step[2] is a MINIMUM step, not
      * a clamp (see tx_isp_t31_ae_step.h). */
     factor_q2 = t31_ae_min_step_q2(factor_q2, base_q2, (uint64_t)min_step << qm);
-    /* openimp #1126 (beyond vendor, ae_speed 2 only): one fall run at most halves the EV */
+    /* openimp #1126 / #1155 (beyond vendor, ae_speed 1 / 2): one run moves the EV by 0.5..1.5 at most (T40 law) */
     if (factor_q2 < tx_isp_ae_speed_fall_floor(ae_speed_run, base_q2))
         factor_q2 = tx_isp_ae_speed_fall_floor(ae_speed_run, base_q2);
+    if (tx_isp_ae_speed_rise_cap(ae_speed_run, base_q2) && factor_q2 > tx_isp_ae_speed_rise_cap(ae_speed_run, base_q2))
+        factor_q2 = tx_isp_ae_speed_rise_cap(ae_speed_run, base_q2);
     /* scale by ev, back to Q(qm); saturate at 32 bits, else at least 1.0 */
     scaled = fix_point_mult2_64_native(qm * 2, (uint64_t)t->ev << qm, factor_q2) >> qm;
     if (scaled >> 32)

@@ -20,8 +20,9 @@
 #ifndef TX_ISP_AE_SPEED_H
 #define TX_ISP_AE_SPEED_H
 
-/* word order: ae_ev_step[0] (dn), ae_ev_step[4] (dn_knee), ae_ev_step[2] (min step), _exp_parameter[7], [8], [2] */
-#define TX_ISP_AE_SPEED_N 6
+/* word order: ae_ev_step[0] (dn), ae_ev_step[4] (dn_knee), ae_ev_step[2] (min step), _exp_parameter[7], [8], [2],
+ * ae_ev_step[3] (up knee, openimp #1155; T40 / T41 pass NULL: their law has its own rise words) */
+#define TX_ISP_AE_SPEED_N 7
 
 struct tx_isp_ae_speed_state {
 	uint32_t bin[TX_ISP_AE_SPEED_N];	/* stock words while a set is active */
@@ -40,10 +41,17 @@ struct tx_isp_ae_speed_state {
 #ifndef TX_ISP_AE_SPEED_RO
 #define TX_ISP_AE_SPEED_RO
 #endif
-static const uint32_t tx_isp_ae_speed_presets[3][5] TX_ISP_AE_SPEED_RO = {
-	{ 0, 0, 0, 0, 0 },		/* 0: vendor */
-	{ 0x133, 0x100, 8, 0, 1 },	/* 1: T40-equal: dn 0.30, knee 0.25, min 0.8 %, history 1 */
-	{ 0x100, 0x100, 8, 128, 1 },	/* 2: fast: dn 0.25 + clip boost 128 (fall only where wired, #1126), knee 0.25, min 0.8 %, history 1 */
+/*
+ * openimp #1155: both sets also take the up knee 0x66 (0.1, bin 0x400): below the knee the stock rise is quadratic in
+ * the error and the last stop before the target ran at the minimum step (T31 box, set 1, AE comp 20 -> 255: 4.6 s of
+ * 5.31 s).  The rise coefficient stays the bin's (0x64): with 0x80 / 0x9a the rise after a darkening overshoots again
+ * at EffectFrame 2 (closed-loop sim audit/oimpplus1203/ae/m4sweep.txt).  Together with the per-run factor clamp
+ * below (tx_isp_ae_speed_fall_floor / _rise_cap) the rise is as fast as the fall without overshoot.
+ */
+static const uint32_t tx_isp_ae_speed_presets[3][6] TX_ISP_AE_SPEED_RO = {
+	{ 0, 0, 0, 0, 0, 0 },			/* 0: vendor */
+	{ 0x133, 0x100, 8, 0, 1, 0x66 },	/* 1: T40-equal: dn 0.30, knee 0.25, min 0.8 %, history 1, up knee 0.1 */
+	{ 0x100, 0x100, 8, 128, 1, 0x66 },	/* 2: fast: dn 0.25 + clip boost 128 (fall only where wired, #1126), knee 0.25, min 0.8 %, history 1, up knee 0.1 */
 };
 
 /*
@@ -62,10 +70,27 @@ static inline uint32_t tx_isp_ae_speed_up_boost(const struct tx_isp_ae_speed_sta
 	return mode == TX_ISP_AE_SPEED_FAST && s->active ? s->bin[word] : live;
 }
 
-/* lower limit of the fall factor (same Q as one): one / 2 for set 2, else 0 (no limit) */
+/*
+ * openimp #1155 (beyond vendor, user OK 2026-12-03): sets 1 and 2 keep the per-run EV factor in 0.5..1.5 like the T40
+ * law (tisp_ae_long_tune2; T41 0.75..1.25).  T21 / T23 / T31 have no limit: after a darkening the unbounded rise
+ * factor (1 + up x err with err = target / luma - 1) acts on a luma that is EffectFrame + 1 runs old and the EV
+ * overshoots (sim, lamp to 1/16, EffectFrame 2: 1.67x the settled EV; 1.00x with the clamp).  Sets 0 and 3 unlimited.
+ */
+static inline int tx_isp_ae_speed_limited(int mode)
+{
+	return mode == 1 || mode == TX_ISP_AE_SPEED_FAST;
+}
+
+/* lower limit of the step factor (same Q as one): one / 2 for sets 1 / 2, else 0 (no limit) */
 static inline uint64_t tx_isp_ae_speed_fall_floor(int mode, uint64_t one)
 {
-	return mode == TX_ISP_AE_SPEED_FAST ? one >> 1 : 0;
+	return tx_isp_ae_speed_limited(mode) ? one >> 1 : 0;
+}
+
+/* upper limit of the step factor (same Q as one): 1.5 x one for sets 1 / 2, else 0 (no limit) */
+static inline uint64_t tx_isp_ae_speed_rise_cap(int mode, uint64_t one)
+{
+	return tx_isp_ae_speed_limited(mode) ? one + (one >> 1) : 0;
 }
 
 static inline uint32_t tx_isp_ae_speed_q(uint32_t v_q10, uint32_t q)
@@ -115,6 +140,9 @@ static inline int tx_isp_ae_speed_apply_words(uint32_t *const *w, uint32_t q, in
 	want[3] = p[3] ? p[3] : s->bin[3];
 	want[4] = p[3] ? p[3] : s->bin[4];
 	want[5] = p[4] ? p[4] : s->bin[5];
+	/* up knee: presets only (the custom set has no word for it, #1155) */
+	want[6] = mode != 3 && tx_isp_ae_speed_presets[mode][5] ? tx_isp_ae_speed_q(tx_isp_ae_speed_presets[mode][5], q) :
+								    s->bin[6];
 	for (i = 0; i < TX_ISP_AE_SPEED_N; i++) {
 		if (*w[i] != want[i]) {
 			*w[i] = want[i];
@@ -130,7 +158,7 @@ static inline int tx_isp_ae_speed_apply_words(uint32_t *const *w, uint32_t q, in
 static inline int tx_isp_ae_speed_apply(uint32_t *step, uint32_t *expp, uint32_t q, int mode, const uint32_t *custom,
 				     struct tx_isp_ae_speed_state *s)
 {
-	uint32_t *const w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[7], &expp[8], &expp[2] };
+	uint32_t *const w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[7], &expp[8], &expp[2], &step[3] };
 
 	return tx_isp_ae_speed_apply_words(w, q, mode, custom, s);
 }
@@ -145,7 +173,8 @@ static inline int tx_isp_ae_speed_apply(uint32_t *step, uint32_t *expp, uint32_t
 static inline int tx_isp_ae_speed_apply_t21(uint32_t *step, uint32_t *expp, uint32_t *night_mode, uint32_t q, int mode,
 					 const uint32_t *custom, struct tx_isp_ae_speed_state *s)
 {
-	uint32_t *const w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[8], &expp[8], &night_mode[0] };
+	uint32_t *const w[TX_ISP_AE_SPEED_N] = { &step[0], &step[4], &step[2], &expp[8], &expp[8], &night_mode[0],
+						  &step[3] };
 
 	return tx_isp_ae_speed_apply_words(w, q, mode, custom, s);
 }

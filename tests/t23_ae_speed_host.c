@@ -20,7 +20,7 @@ int main(void)
 	CHECK(!memcmp(step, step0, sizeof(step)) && !memcmp(expp, exp0, sizeof(expp)), "mode 0 keeps the bin words");
 
 	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 1, cust, &s) == 1, "mode 1 writes");
-	CHECK(step[0] == 0x133 && step[4] == 0x100 && step[2] == 8 && step[1] == 0x64 && step[3] == 0x400, "mode 1 ae_ev_step");
+	CHECK(step[0] == 0x133 && step[4] == 0x100 && step[2] == 8 && step[1] == 0x64 && step[3] == 0x66, "mode 1 ae_ev_step (#1155: up knee 0.1)");
 	CHECK(expp[7] == 2 && expp[8] == 2 && expp[2] == 1, "mode 1 keeps the boost, history 1");
 	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 1, cust, &s) == 0, "mode 1 again: no write");
 
@@ -45,7 +45,11 @@ int main(void)
 	CHECK(tx_isp_ae_speed_up_boost(&s, 1, 3, 77) == 77 && tx_isp_ae_speed_up_boost(&s, 0, 3, 77) == 77 &&
 	      tx_isp_ae_speed_up_boost(&s, 3, 3, 77) == 77, "sets 0/1/3: live boost word");
 	CHECK(tx_isp_ae_speed_fall_floor(2, 1ULL << 20) == 1ULL << 19 && tx_isp_ae_speed_fall_floor(0, 1ULL << 20) == 0 &&
-	      tx_isp_ae_speed_fall_floor(1, 1ULL << 20) == 0 && tx_isp_ae_speed_fall_floor(3, 1ULL << 20) == 0, "fall floor set 2 only");
+	      tx_isp_ae_speed_fall_floor(1, 1ULL << 20) == 1ULL << 19 && tx_isp_ae_speed_fall_floor(3, 1ULL << 20) == 0,
+	      "fall floor sets 1 / 2 (#1155)");
+	CHECK(tx_isp_ae_speed_rise_cap(1, 1ULL << 20) == 3ULL << 19 && tx_isp_ae_speed_rise_cap(2, 1ULL << 20) == 3ULL << 19 &&
+	      tx_isp_ae_speed_rise_cap(0, 1ULL << 20) == 0 && tx_isp_ae_speed_rise_cap(3, 1ULL << 20) == 0 &&
+	      tx_isp_ae_speed_rise_cap(7, 1ULL << 20) == 0, "rise cap 1.5 sets 1 / 2 only (#1155)");
 	tx_isp_ae_speed_apply(step, expp, 10, 0, cust, &s);
 	CHECK(!memcmp(step, step0, sizeof(step)) && !memcmp(expp, exp0, sizeof(expp)), "set 2 -> 0 restores");
 
@@ -53,6 +57,7 @@ int main(void)
 	cust[0] = 0x200;
 	CHECK(tx_isp_ae_speed_apply(step, expp, 16, 3, cust, &s) == 1 && step[0] == 0x200 << 6 && step[4] == 0x200 && step[2] == 4,
 	      "custom dn only, Q16");
+	CHECK(step[3] == 0x400, "custom keeps the bin up knee (#1155)");
 	CHECK(tx_isp_ae_speed_apply(step, expp, 10, 7, cust, &s) == 1 && step[0] == 0x9a, "unknown mode = vendor");
 	printf("t23_ae_speed_host: %s\n", fails ? "FAIL" : "OK");
 	return fails != 0;

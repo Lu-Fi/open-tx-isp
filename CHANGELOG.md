@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: oimp_ae_plus sets 1 / 2: T40 factor clamp 0.5..1.5 and up knee 0.1 (openimp #1155, beyond vendor)
+
+- `driver/common/tx_isp_ae_speed.h`: `ae_speed` sets 1 and 2 keep the per-run AE step factor in 0.5..1.5 like the
+  T40 law (`tx_isp_ae_speed_fall_floor` now also for set 1, new `tx_isp_ae_speed_rise_cap`) and write the up knee
+  `ae_ev_step[3]` = 0x66 (0.1, bin 0x400; 7th snapshot word, T40 / T41 pass no word). Rise coefficient stays the
+  bin's. `driver/t31/tx_isp_tuning.c` `ae0_tune2_new_ev` applies the cap next to the #1126 floor. This changes the
+  T31 default (set 1): approved by the user 2026-12-03.
+- Closed-loop sim (`audit/oimpplus1203/ae/m4table.txt`, calibrated plant of #1126, EffectFrame 2, 15 fps): lamp to
+  1/16 EV excursion 1.67x -> 1.00x, lamp to 1/4 settle 1.13 -> 0.53 s, falls unchanged (x4 0.40 s, x16 0.73 s), AE
+  comp rise 3.00 s / 1.50x -> 3.73 s / 1.00x; EffectFrame 3: comp rise 13.4 s / 5.08x -> 2.47 s / 1.00x.
+- Off = vendor: self oracle `t31_selforacle_aesp1126` now proves `ae_speed` 0 and 3 bit-identical (9000 cases, 12
+  mutations detected); host tests `t23_ae_speed_host` / `t21_ae_speed_host` check the new words and limits.
+- T21 / T23 get the clamp through the lifted-law hook of #1157 (separate commit). Box proof owed (T31 .21).
+
 ## 2026-12-03: T31 `isp_memopt` default 0 like the stock module (openimp #1154)
 
 - `driver/t31/tx_isp_core.c`: `int isp_memopt;` (was `= 1` since 2026-10-25, 698be74d6). Stock tx-isp-t31.ko
