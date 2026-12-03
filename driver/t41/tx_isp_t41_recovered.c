@@ -19044,6 +19044,22 @@ static int t41_tuning_ae_scence(unsigned int channel, unsigned int is_get,
             return ret;
         WRITE_ONCE(t41_ae_comp_en, comp_en);
         WRITE_ONCE(t41_ae_comp, comp);
+        /*
+         * #1172: the vendor AE (t41_vendor_ae, default) gets the scene attr
+         * like the stock driver: tx_isp_core_ops_s_ctrl 0xa5bc passes the
+         * copied structure to tisp_s_ae_scence_attr (0x6d9b0) ->
+         * tisp_ae_api_set_scene_par(channel, attr).  Only with a live AE
+         * (bank, state and ae_cache slot set up by the first AE frame).
+         */
+        if (t41_vendor_ae > 0) {
+            u32 *info = (u32 *)(uintptr_t)ae_info[0];
+
+            if (t41_kernel_data_ptr(info) &&
+                t41_kernel_data_ptr((void *)(uintptr_t)info[0]) &&
+                t41_kernel_data_ptr((void *)(uintptr_t)info[1]) &&
+                t41_kernel_data_ptr(*(void **)(void *)ae_cache))
+                tisp_s_ae_scence_attr(channel, (uintptr_t)buffer);
+        }
         printk(KERN_WARNING
                "t41: AE target comp=%u en=%u\n",
                comp, comp_en);
@@ -55579,183 +55595,74 @@ tisp_ae_api_set_comp0x10:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002b83c origin=fragment_seed original=tisp_ae_api_set_scene_par */
 int64_t tisp_ae_api_set_scene_par(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t local_50 = 0;
-    uint32_t local_54 = 0;
-    uintptr_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /*
+     * #1172: rewritten from stock tx-isp-t41.ko (thingino vendor build, md5
+     * 10534b89) 0x2b87c..0x2ba84.  The lift lost the event-record stores
+     * (sp+24/32/36), the fix_point_div_32 arguments and the .rodata+7236
+     * base of the tail (= ae_cache[ch]; the lift used __pow2_lut / 0 and
+     * oopsed at 0x501 = NULL + 1281).
+     * attr words (IMPISPAEScenceAttr as passed by libimp): [0] HLC mode,
+     * [1].b0 HLC strength, [2] BLC mode, [3].b0 BLC strength, [4] target
+     * comp mode, [5] target comp, [6] AE start mode, [7] AE start EV.
+     */
+    const uint32_t *attr = (const uint32_t *)a1;
+    uint32_t *info = (uint32_t *)(uintptr_t)ae_info[a0];
+    unsigned char *bank = (unsigned char *)(uintptr_t)info[0];
+    uint32_t ev[12];
+    uint32_t mode, ratio;
 
-    s1 = (uint32_t *)&ae_info;
-
-    local_48 = s2;
-    s2 = a0 << 2;
-    local_54 = ra;
-    local_50 = s4;
-    local_4c = s3;
-    local_40 = s0;
-    v0 = (uintptr_t)s2 + (uintptr_t)s1;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    a2 = 1;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint32_t *)((char *)v1 + 1676) = a2;
-    v1 = *(uint32_t *)((char *)a1 + 0);
-
-    a3 = 3;
-    if (v1 != a2) { goto tisp_ae_api_set_scene_par0x18c; }
-
-    a2 = *(uint32_t *)((char *)v0 + 0);
-
-tisp_ae_api_set_scene_par0x4c:
-    *(uint16_t *)((char *)a2 + 1974) = v1;
-
-tisp_ae_api_set_scene_par0x50:
-    v1 = *(uint32_t *)((char *)a1 + 8);
-    a2 = 1;
-
-    a3 = 3;
-    if (v1 != a2) { goto tisp_ae_api_set_scene_par0x1c4; }
-
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    *(uint16_t *)((char *)a2 + 1972) = v1;
-
-tisp_ae_api_set_scene_par0x68:
-    v1 = *(uint32_t *)((char *)a1 + 16);
-    a2 = 1;
-
-    int _bc_v1_10 = v1 != a2;
-    v1 = v1 - 2;
-    if (_bc_v1_10) { goto tisp_ae_api_set_scene_par0x1e8; }
-
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint16_t *)((char *)v1 + 1988) = 0;
-
-tisp_ae_api_set_scene_par0x80:
-    a2 = *(uint32_t *)((char *)a1 + 24);
-    v1 = 1;
-
-    s0 = a1;
-    if (a2 == v1) { goto tisp_ae_api_set_scene_par0x154; }
-
-    s3 = a0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)(10, (*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)v0) + 0)) + 360)) << 10, (*(uint16_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)v0) + 0)) + 1222)) << 10);
-
-    s4 = v0;
-    if (v0 != 0) { goto tisp_ae_api_set_scene_par0xc4; }
-
-    s4 = 1;
-
-tisp_ae_api_set_scene_par0xc4:
-    s1 = (uintptr_t)s1 + (uintptr_t)s2;
-
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    a0 = *(uint32_t *)((char *)s0 + 28);
-    s0 = (unsigned int *)&tisp_event_push;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint32_t *)((char *)v1 + 360) = a0;
-    *(uint32_t *)((char *)v1 + 364) = 0;
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    *(uint16_t *)((char *)v1 + 8566) = 0;
-    v1 = 6;
-    a0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint32_t *)((char *)a0 + 360);
-    v0 = *(uint32_t *)((char *)a0 + 364);
-    a0 = s3;
-    a1 = (uintptr_t)v1 >> 22;
-    v0 = (uintptr_t)v0 << 10;
-    v0 = (uintptr_t)v0 | a1;
-    v1 = (uintptr_t)v1 << 10;
-    a1 = (uintptr_t)&local_10;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_event_push)(a0);
-
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    v1 = *(uint32_t *)((char *)v0 + 12);
-    v0 = 1;
-
-    int _bc_v1_21 = v1 != v0;
-    v0 = (unsigned int *)&__pow2_lut;
-    if (_bc_v1_21) { goto tisp_ae_api_set_scene_par0x158; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_event_push)(s3, &local_10);
-
-tisp_ae_api_set_scene_par0x154:
-    v0 = 0x0;
-
-tisp_ae_api_set_scene_par0x158:
-    v0 = v0 + 7236;
-    v0 = (uintptr_t)v0 + (uintptr_t)s2;
-
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = 1;
-    *(uint8_t *)((char *)v0 + 1281) = v1;
-    ra = local_54;
-    s4 = local_50;
-    s3 = local_4c;
-    s2 = local_48;
-    s1 = local_44;
-    s0 = local_40;
-
-    return (int64_t)v0;
-
-tisp_ae_api_set_scene_par0x18c:
-    if (v1 != a3) { goto tisp_ae_api_set_scene_par0x1ac; }
-
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint16_t *)((char *)v1 + 1972) = a2;
-    v1 = *(uint8_t *)((char *)a1 + 4);
-    a2 = *(uint32_t *)((char *)v0 + 0);
-
-    v1 = v1 + 1;
-    goto tisp_ae_api_set_scene_par0x4c;
-
-tisp_ae_api_set_scene_par0x1ac:
-    a2 = 2;
-
-    if (v1 != a2) { goto tisp_ae_api_set_scene_par0x50; }
-
-    a2 = *(uint32_t *)((char *)v0 + 0);
-
-    *(uint32_t *)((char *)a2 + 1676) = v1;
-    goto tisp_ae_api_set_scene_par0x50;
-
-tisp_ae_api_set_scene_par0x1c4:
-    if (v1 != a3) { goto tisp_ae_api_set_scene_par0x68; }
-
-    v1 = *(uint8_t *)((char *)a1 + 12);
-    a3 = *(uint32_t *)((char *)v0 + 0);
-    v1 = v1 + 1;
-    *(uint16_t *)((char *)a3 + 1972) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-
-    *(uint16_t *)((char *)v1 + 1974) = a2;
-    goto tisp_ae_api_set_scene_par0x68;
-
-tisp_ae_api_set_scene_par0x1e8:
-    v1 = v1 < 2;
-
-    if (v1 == 0) { goto tisp_ae_api_set_scene_par0x80; }
-
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint16_t *)((char *)v1 + 1988) = a2;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a2 = *(uint32_t *)((char *)a1 + 20);
-
-    *(uint16_t *)((char *)v1 + 1992) = a2;
-    goto tisp_ae_api_set_scene_par0x80;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    *(uint32_t *)(bank + 1676) = 1;                      /* 0x2b8b4 */
+    mode = attr[0];                                      /* HLC */
+    if (mode == 1) {
+        *(uint16_t *)(bank + 1974) = 1;
+    } else if (mode == 3) {
+        *(uint16_t *)(bank + 1972) = 1;                  /* 0x2ba14, a2 = 1 */
+        *(uint16_t *)(bank + 1974) =
+            (uint16_t)(*(const uint8_t *)(attr + 1) + 1);
+    } else if (mode == 2) {
+        *(uint32_t *)(bank + 1676) = 2;                  /* 0x2ba3c */
+    }
+    mode = attr[2];                                      /* BLC */
+    if (mode == 1) {
+        *(uint16_t *)(bank + 1972) = 1;
+    } else if (mode == 3) {
+        *(uint16_t *)(bank + 1972) =
+            (uint16_t)(*(const uint8_t *)(attr + 3) + 1);
+        *(uint16_t *)(bank + 1974) = 1;                  /* 0x2ba60, a2 = 1 */
+    }
+    mode = attr[4];                                      /* target comp */
+    if (mode == 1) {
+        *(uint16_t *)(bank + 1988) = 0;
+    } else if (mode - 2 < 2) {
+        *(uint16_t *)(bank + 1988) = 1;
+        *(uint16_t *)(bank + 1992) = (uint16_t)attr[5];
+    }
+    if (attr[6] != 1) {                                  /* AE start */
+        ratio = (uint32_t)fix_point_div_32(10,
+                    *(uint32_t *)(bank + 360) << 10,
+                    (uint32_t)*(uint16_t *)(bank + 1222) << 10);
+        if (!ratio)
+            ratio = 1;
+        bank = (unsigned char *)(uintptr_t)info[0];
+        *(uint32_t *)(bank + 360) = attr[7];
+        *(uint32_t *)(bank + 364) = 0;
+        *(uint16_t *)((unsigned char *)(uintptr_t)info[1] + 8566) = 0;
+        memset(ev, 0, sizeof(ev));
+        ev[2] = 6;
+        ev[4] = *(uint32_t *)(bank + 360) << 10;
+        ev[5] = (*(uint32_t *)(bank + 364) << 10) |
+                (*(uint32_t *)(bank + 360) >> 22);
+        tisp_event_push(a0, (uintptr_t)ev);
+        if (info[3] == 1) {
+            memset(ev, 0, sizeof(ev));
+            ev[2] = 10;
+            ev[4] = ratio;
+            ev[5] = 0;
+            tisp_event_push(a0, (uintptr_t)ev);
+        }
+    }
+    *(uint8_t *)(*(unsigned char **)(void *)(ae_cache + a0 * 4) + 1281) = 1;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ba48 origin=fragment_seed original=tisp_ae_api_get_scene_luma */
@@ -119137,7 +119044,8 @@ int32_t tisp_s_ae_scence_attr(uint32_t a0, uintptr_t a1)
 {
     uintptr_t *v0 = 0;
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_api_set_scene_par)(a0);
+    /* #1172: stock 0x6d9b0 jumps with a0 AND a1 (the attr pointer) unchanged */
+    v0 = (unsigned int *)(uintptr_t)tisp_ae_api_set_scene_par(a0, a1);
 
     v0 = 0;
 

@@ -540,6 +540,42 @@ static void tx_isp_sinfo_unbound_value(struct seq_file *m,
 		seq_printf(m, "%d\n", vi.height);
 }
 
+/*
+ * sensorN/{chip_id,width,height,fps} of an adapter with static metadata
+ * (T41): the static values describe one board's sensor (2560x1440 at 25 fps),
+ * not the loaded one.  The loaded sensor module's own sensor_info - the data
+ * the flat /proc/jz/sensor/<key> view and the stock sensor module publish -
+ * wins whenever it is found; fps = its max_fps, the mode the stock stack runs
+ * when no rate is configured (#1171: sc5336 2880x1620 at 30 fps on the vendor
+ * stack, the static 2560x1440 at 25 fps on ours).  Returns true when printed.
+ */
+static bool tx_isp_sinfo_static_from_module(struct seq_file *m,
+					    struct tx_isp_sinfo_slot *slot,
+					    enum tx_isp_sinfo_key key)
+{
+	struct tx_isp_sinfo_vinfo vi;
+	size_t start = m->count;
+
+	if (!(TX_ISP_SINFO_CONFIG_FLAGS & TX_ISP_SINFO_STATIC_METADATA))
+		return false;
+	if (!slot->used)
+		return false;
+	if (key != TX_ISP_SINFO_CHIP_ID && key != TX_ISP_SINFO_WIDTH &&
+	    key != TX_ISP_SINFO_HEIGHT && key != TX_ISP_SINFO_FPS)
+		return false;
+	if (!tx_isp_sinfo_vendor_lookup(slot, &vi))
+		return false;
+	if (key == TX_ISP_SINFO_CHIP_ID)
+		seq_printf(m, "0x%x\n", vi.chip_id);
+	else if (key == TX_ISP_SINFO_WIDTH && vi.width > 0)
+		seq_printf(m, "%d\n", vi.width);
+	else if (key == TX_ISP_SINFO_HEIGHT && vi.height > 0)
+		seq_printf(m, "%d\n", vi.height);
+	else if (key == TX_ISP_SINFO_FPS && vi.max_fps > 0)
+		seq_printf(m, "%d\n", vi.max_fps);
+	return m->count != start;
+}
+
 static int tx_isp_sinfo_show(struct seq_file *m, void *unused)
 {
 	struct tx_isp_sinfo_file *file = m->private;
@@ -547,7 +583,8 @@ static int tx_isp_sinfo_show(struct seq_file *m, void *unused)
 
 	(void)unused;
 	mutex_lock(&tx_isp_sinfo_lock);
-	tx_isp_sinfo_show_key(m, file->slot, file->key, false);
+	if (!tx_isp_sinfo_static_from_module(m, file->slot, file->key))
+		tx_isp_sinfo_show_key(m, file->slot, file->key, false);
 	if (m->count == start)
 		tx_isp_sinfo_unbound_value(m, file->slot, file->key);
 	mutex_unlock(&tx_isp_sinfo_lock);

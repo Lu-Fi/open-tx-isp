@@ -4,6 +4,30 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: T41 AE compensation (SetAeScenceAttr) reaches the vendor AE (openimp #1172)
+
+- The tuning handler for IMPISPAEScenceAttr only stored AeTargetComp for the safe AE controller; the translated
+  vendor AE (t41_vendor_ae=1, default) never saw it, so AE compensation had no effect (light box .34: comp 255 -> 20
+  -> 255, IT/AGain/EV constant). Stock tx-isp-t41.ko (md5 10534b89): tx_isp_core_ops_s_ctrl 0xa5bc passes the copied
+  structure to tisp_s_ae_scence_attr 0x6d9b0 -> tisp_ae_api_set_scene_par(channel, attr).
+- The handler now calls that path when the vendor AE runs (guarded on a live AE bank/state/ae_cache slot); the lifted
+  wrapper passes a1 again; tisp_ae_api_set_scene_par is rewritten from stock 0x2b87c..0x2ba84 (the lift had lost the
+  event-record stores, the fix_point_div_32 arguments and the .rodata+7236 = ae_cache base: first try oopsed at 0x501).
+- Device (.34 light box, 5000 K, Day, runtime reload): comp 20 -> IT 389 / AGain 1024 / EV 389, comp 255 -> IT 1792 /
+  AGain 2689 / EV 4705, comp 128 -> EV 2632; snapshot 200, 0 oops.
+
+## 2026-12-03: T41 /proc/jz/sensor/sensorN reports the loaded sensor, not static 2560x1440@25 (openimp #1171)
+
+- The T41 sensor-registry adapter (driver/t41/tx_isp_t41_sinfo.c) runs with static metadata (chip 0x530444,
+  2560x1440, 25 fps = one board's sensor). sensor0/ showed those values for every sensor; the streamer takes the
+  sensor size and rate from sensor0/, so the sc5336 Cinnado .34 ran 2560x1440 at 25 fps while the stock stack (no
+  sensor0/ dir, flat view from the sensor module) runs 2880x1620 at 30 fps (light-box gate stack-config guard).
+- driver/common/tx_isp_sinfo.c: with static metadata, sensorN/{chip_id,width,height,fps} come from the loaded sensor
+  module's sensor_info (the data of the flat view; fps = its max_fps) when found; the static values stay the fallback.
+  Adapters without static metadata are unchanged.
+- Device (.34, runtime reload): sensor0/ 0xce50 2880x1620 30, streamer "sc5336 2880x1620 @30fps", ISP OUTPUT FPS 30/1,
+  snapshot 200, 0 oops.
+
 ## 2026-12-03: T41 lifted `&ivdc_threshold_line` .bss anchor accesses name the real stock objects (openimp #1167)
 
 - The T41 lift addressed stock tx-isp-t41.ko (1.2.5, md5 4bf4e6fb) .bss objects as `&ivdc_threshold_line`: the lifter
