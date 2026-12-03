@@ -6,6 +6,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-03: T41 WDR enable/disable/set-buf events like stock (openimp #1152)
 
+- T41: the WDR enable path refuses channel >= 2 before tisp_s_wdr_en (the WDR tables hold 2 channels; stock passes ch 2 through). Beyond vendor, user OK 2026-12-03 (openimp #1152)
 - WDR enable / disable (0x80045413 / 0x80045414) follow stock tx_isp_unlocked_ioctl (tx-isp-t41.ko md5 4bf4e6fb
   0x15828..0x15a98): per-channel flag at core+472, print line 1153, and only when the WDR mode byte core+868 is set
   notify 0x2000013, core ops ioctl 0x1000008 {en, vinum} (-> ispcore_s_wdr_en -> tisp_s_wdr_en), notify 0x200000c and

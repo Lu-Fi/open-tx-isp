@@ -135597,6 +135597,11 @@ ispcore_s_wdr_en0x28:
     a0 = s0;
 
     /* #1137: stock 0x73f20..0x73f44 tail-calls tisp_s_wdr_en(arg[1] vinum, arg[0] enable, bayer) (jr.hb t9) */
+    /* #1152 (beyond vendor, user OK 2026-12-03): the WDR tables (tparams, top_bypass, day_night, par_info)
+     * hold 2 channels, the ioctl bound is ch < 3; stock passes ch 2 through and indexes past the tables.
+     * Refuse ch >= 2 before tisp_s_wdr_en touches registers or tables. */
+    if ((uint32_t)(uintptr_t)a0 >= 2)
+        return -EINVAL;
     return tisp_s_wdr_en((uint32_t)(uintptr_t)a0, (uint32_t)(uintptr_t)a1, (uint32_t)(uintptr_t)v0);
 }
 
