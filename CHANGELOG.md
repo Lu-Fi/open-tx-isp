@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: T41 lifted `&ivdc_threshold_line` .bss anchor accesses name the real stock objects (openimp #1167)
+
+- The T41 lift addressed stock tx-isp-t41.ko (1.2.5, md5 4bf4e6fb) .bss objects as `&ivdc_threshold_line`: the lifter
+  put the first stock .bss symbol (ivdc_threshold_line, .bss+0) in for the section base and dropped the addend, so
+  in our object these sites read and wrote the lone int module parameter and the memory behind it (class of #1132 /
+  #1165).  Each site now names the stock .bss object that stock function addresses (stock `nm` + `.bss` LO16 addends
+  of the same function).
+- Batch 1: 47 compiled functions with one stock .bss object of the same size in our object (af_info, blc_info,
+  cdns_info, defog_info, gib_info, mdns_info, ydns_info, tmo_info, main_tstp, csc_version_now, tisp_par_ioctl,
+  reg_list, osd_en, ivdc_mem_paddr, bin_version).  Proof: per-function object compare with `-fno-section-anchors`,
+  22 functions differ only in the relocated address, 2 (tisp_defog_interrupt_static, tisp_tmo_param_array_get) also
+  in scheduling because the now-identical base address is shared (CSE); all others unchanged.
+- Guard `tests/t41_anchor_1167_check.py` (make check): no compiled T41 function may hold more `&ivdc_threshold_line`
+  uses than `tests/t41_anchor_1167.baseline`, none outside it; `--mutate` proves a new access fails and the same
+  text in `#if 0` passes.  Host only; device smoke on T41 pending.
 ## 2026-12-03: T31 isp_printf sites with the stock format, line and arguments; #1129 guard covers T31 (openimp #1129)
 
 - `driver/t31/tx_isp_core.c` `tisp_channel_stop`: stock format "wait ch%d stop too long" with line 697 and the channel

@@ -23500,7 +23500,7 @@ ivdc_misc_unlocked_ioctl0x148:
     goto ivdc_misc_unlocked_ioctl0xc4;
 
 ivdc_misc_unlocked_ioctl0x184:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(&ivdc_threshold_line, v1, 4);
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(&ivdc_mem_paddr, v1, 4);
 
     s0 = v0;
     if (v0 == 0) { goto ivdc_misc_unlocked_ioctl0xec; }
@@ -38602,7 +38602,7 @@ tisp_code_tuning_ioctl0x98:
 
     v0 = *(uint32_t *)((char *)a1 + 0);
     s1 = a2;
-    s2 = (unsigned int *)&ivdc_threshold_line;
+    s2 = (unsigned int *)&tisp_par_ioctl;
 
     /* asm: 18e90:	00400408 	jr.hb	v0 */
 
@@ -46196,7 +46196,7 @@ tisp_resume_all0x84:
     if (s6 != s7) { goto tisp_resume_all0x6c; }
 
     v0 = local_1c;
-    s1 = (uint32_t *)&ivdc_threshold_line;
+    s1 = (uint32_t *)&reg_list;
     v0 = (uintptr_t)v0 + 123;
     local_1c = v0;
     v0 = *(uint32_t *)((char *)((char *)&reg_list));
@@ -48136,7 +48136,7 @@ int32_t tisp_get_bin_version(void)
     uint32_t a1 = 0;
     uint32_t *t9 = 0;
 
-    a1 = (uintptr_t)&ivdc_threshold_line;
+    a1 = (uintptr_t)&bin_version;
     t9 = (uint32_t *)&memcpy;
 
     /* asm: 212b8:	03200408 	jr.hb	t9 */
@@ -57706,7 +57706,7 @@ int32_t tisp_af_get_statistics(uint32_t a0, uintptr_t a1)
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    s0 = (unsigned int *)&ivdc_threshold_line;
+    s0 = (unsigned int *)&af_info;
 
     local_2c = s1;
     s0 = s0 + 15960;
@@ -58524,7 +58524,7 @@ int32_t tisp_af_param_array_get(uint32_t param_id, uint32_t out_buf,
     uint32_t *dst;
 
     /* Recovered table: entry[param_id] points at a pair of blob pointers. */
-    entry = (param_id << 2) + (uintptr_t)&ivdc_threshold_line;
+    entry = (param_id << 2) + (uintptr_t)&af_info;
     dst = out_buf;
     memcpy(dst, (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(entry) + 0)) + 0)), 756);
 
@@ -58544,7 +58544,7 @@ int32_t tisp_af_param_array_set(uint32_t a0, uint32_t a1)
     uintptr_t *v0 = 0;
 
     s1 = a0 << 2;
-    s1 = s1 + (uintptr_t)&ivdc_threshold_line;
+    s1 = s1 + (uintptr_t)&af_info;
     s2 = a0;
     s3 = a1;
     v0 = (uintptr_t)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0)), (void *)(uintptr_t)a1, 756);
@@ -58603,7 +58603,7 @@ int32_t tisp_af_api_get_metric(uint32_t a0, uintptr_t a1, uintptr_t a2, uintptr_
 
     t0 = 24;
     t2 = a0 * t0;
-    v1 = (unsigned int *)&ivdc_threshold_line;
+    v1 = (unsigned int *)&af_info;
     v0 = a0 << 2;
     v1 = v1 + 15960;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
@@ -58642,7 +58642,7 @@ int32_t tisp_af_api_get_attr(uint32_t a0, uintptr_t a1)
 
     a2 = 24;
     t0 = a0 * a2;
-    v1 = (unsigned int *)&ivdc_threshold_line;
+    v1 = (unsigned int *)&af_info;
     v0 = a0 << 2;
     v1 = v1 + 15960;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
@@ -58712,7 +58712,7 @@ int32_t tisp_af_api_set_attr(uint32_t a0, uint32_t a1)
     s0 = (a0 * (uintptr_t)s0) + &sclk_name;
     v0 = (unsigned int *)memcpy((void *)(uintptr_t)s0, (void *)(uintptr_t)a1, 24);
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
+    v1 = (unsigned int *)&af_info;
     v0 = (uintptr_t)s1 << 2;
     v1 = v1 + 15960;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
@@ -63635,7 +63635,7 @@ int32_t tisp_gib_write_reg(uint32_t a0, uint32_t a1)
 
     v0 = a1 < 2;
 
-    s1 = (uint32_t *)&ivdc_threshold_line;
+    s1 = (uint32_t *)&gib_info;
     local_30 = s7;
     s3 = a1;
     s2 = a0 << 2;
@@ -64089,7 +64089,7 @@ int32_t tisp_gib_param_array_get(uint32_t channel, void *out_buf, uint32_t *size
 {
     /* Channel table entries point at the per-channel context; its first word
      * is the 812-byte GIB parameter block. */
-    uint8_t *gib_params = *(uint8_t **)(void *)((uint32_t *)&ivdc_threshold_line)[channel];
+    uint8_t *gib_params = *(uint8_t **)(void *)((uint32_t *)&gib_info)[channel];
 
     memcpy(out_buf, gib_params, 812);
     *size_buf = 812;
@@ -64102,7 +64102,7 @@ int32_t tisp_gib_param_array_set(uint32_t channel, const void *in_buf)
     /* The lift scaled the scalar anchor by sizeof(uint8_t *); preserve the
      * resulting address (4 * (anchor + channel)) to stay bit-exact. */
     uint8_t **channel_slot =
-        (uint8_t **)(((uintptr_t)&ivdc_threshold_line + channel) << 2);
+        (uint8_t **)(((uintptr_t)&gib_info + channel) << 2);
 
     /* Channel table entries point at the per-channel context; its first word
      * is the 812-byte GIB parameter block. */
@@ -64315,7 +64315,7 @@ int32_t tisp_gib_api_set_blc(uint32_t a0, uintptr_t a1)
 
     v1 = ((char *)&gib_info);
 
-    v1 = *(uint32_t *)((char *)&ivdc_threshold_line);
+    v1 = *(uint32_t *)((char *)&gib_info);
 
     if (v1 == 0) { goto tisp_gib_api_set_blc0xbc; }
 
@@ -67771,7 +67771,7 @@ int32_t tisp_blc_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
     uintptr_t *v0 = 0;
 
     s0 = a2;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)a1, (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 0)), 176);
+    v0 = (uintptr_t)memcpy((void *)(uintptr_t)a1, (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&blc_info) + 0)) + 0)), 176);
 
     v0 = 176;
 
@@ -67791,7 +67791,7 @@ int32_t tisp_blc_param_array_set(uint32_t a0, uint32_t a1)
 
     s0 = a0;
     s1 = (uint32_t *)&tisp_blc_ag_interp;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 0)), (void *)(uintptr_t)a1, 176);
+    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&blc_info) + 0)) + 0)), (void *)(uintptr_t)a1, 176);
 
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_ag_interp)(s0, 0);
 
@@ -67834,7 +67834,7 @@ int32_t tisp_blc_ae_write_dgain(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t 
     v0 = 8228;
     s2 = 8248;
     v0 = 8236;
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    v0 = (unsigned int *)&blc_info;
     v0 = (uintptr_t)v0 + 16064;
     a0 = a0 << 2;
     a0 = a0 + (uintptr_t)v0;
@@ -83689,7 +83689,7 @@ uint32_t tisp_defog_update_trans_k(uint32_t a0)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    s2 = (a0 << 2) + (uintptr_t)&ivdc_threshold_line;
+    s2 = (a0 << 2) + (uintptr_t)&defog_info;
     s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 0)) + 12);
     s1 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 0)) + 16);
     s3 = s0 + 180;
@@ -83745,7 +83745,7 @@ int32_t tisp_defog_write_reg_para1(uint32_t a0)
     uint32_t *t9 = 0;
     uintptr_t *v0 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    v0 = (unsigned int *)&defog_info;
     v0 = v0 + 16320;
     a0 = a0 << 2;
     a0 = a0 + (uintptr_t)v0;
@@ -83934,7 +83934,7 @@ int32_t tisp_defog_write_reg_para2(uint32_t a0)
     uint32_t *t9 = 0;
     uintptr_t *v0 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    v0 = (unsigned int *)&defog_info;
     v0 = v0 + 16320;
     a0 = a0 << 2;
     a0 = a0 + (uintptr_t)v0;
@@ -84167,7 +84167,7 @@ struct t41_defog_channel_view {
 int32_t tisp_defog_write_reg_para3(uint32_t ch)
 {
     struct t41_defog_channel_view *channel =
-        ((struct t41_defog_channel_view **)&ivdc_threshold_line)[ch];
+        ((struct t41_defog_channel_view **)&defog_info)[ch];
     struct t41_defog_out_table *runtime;
     uint8_t *cell;
     uint32_t regs;
@@ -84539,7 +84539,7 @@ int32_t Tiziano_defog_soft(uint32_t a0, uintptr_t a1)
     a1 = *(uint8_t *)((char *)s4 + 4);
     v0 = a1 - (uintptr_t)v0;
     local_ac = v0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    v0 = (unsigned int *)&defog_info;
     v0 = v0 + 16320;
     a0 = a0 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)a0 + 0);
@@ -85393,7 +85393,7 @@ int32_t tisp_defog_process(uint32_t channel)
     uintptr_t *slot;
 
     slot = (uintptr_t *)(channel << 2);
-    slot += (uintptr_t)&ivdc_threshold_line;
+    slot += (uintptr_t)&defog_info;
     defog = (struct t41_defog_process_channel *)*slot;
     params = defog->params;
     runtime = defog->runtime;
@@ -85460,7 +85460,7 @@ int32_t tisp_defog_interrupt_static(uint32_t a0)
     s1 = a0;
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(49844);
 
-    s0 = (unsigned int *)&ivdc_threshold_line;
+    s0 = (unsigned int *)&defog_info;
     s2 = v0;
 
     v0 = *(uint32_t *)((char *)((char *)&defog_info));
@@ -86349,7 +86349,7 @@ tisp_defog_dn_params_refresh0x2f4:
 int32_t tisp_defog_param_array_get(uint32_t ch, void *out_buf, uint32_t *size_out)
 {
     struct t41_defog_channel *channel =
-        ((struct t41_defog_channel **)&ivdc_threshold_line)[ch];
+        ((struct t41_defog_channel **)&defog_info)[ch];
 
     memcpy(out_buf, channel->params, sizeof(*channel->params));
     *size_out = sizeof(*channel->params);
@@ -86370,7 +86370,7 @@ int32_t tisp_defog_param_array_set(uint32_t a0, uint32_t a1)
     uint32_t *v1 = 0;
 
     s6 = a0 << 2;
-    s4 = s6 + (uintptr_t)&ivdc_threshold_line;
+    s4 = s6 + (uintptr_t)&defog_info;
     s3 = a0;
     s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 12);
     s5 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 16);
@@ -86553,7 +86553,7 @@ uint32_t tisp_s_defog_ratio(uint32_t a0)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    s3 = (uintptr_t)&ivdc_threshold_line;
+    s3 = (uintptr_t)&defog_info;
 
     s3 = s3 + 16320;
     s5 = a0 << 2;
@@ -95927,7 +95927,7 @@ int32_t tisp_mdns_intp(uint32_t a0, uint32_t a1)
     uint32_t *s4 = 0;
     uintptr_t *v0 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    v0 = (unsigned int *)&mdns_info;
     v0 = v0 + 17464;
     a0 = a0 << 2;
     a0 = a0 + (uintptr_t)v0;
@@ -96410,7 +96410,7 @@ int32_t tisp_mdns_func_en(uint32_t a0)
     s1 = a0;
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)get_isp_memopt)(a0);
 
-    a1 = (uintptr_t)&ivdc_threshold_line;
+    a1 = (uintptr_t)&mdns_info;
     v1 = (uintptr_t)s1 << 2;
     a1 = a1 + 17464;
     a1 = v1 + a1;
@@ -96529,7 +96529,7 @@ int32_t tisp_mdns_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    a3 = (uint32_t *)&ivdc_threshold_line;
+    a3 = (uint32_t *)&mdns_info;
     a3 = a3 + 17464;
     v1 = a0 << 2;
     v1 = (uintptr_t)v1 + (uintptr_t)a3;
@@ -97004,7 +97004,7 @@ int32_t tisp_s_mdns_ratio(uint32_t a0)
     local_20 = s1;
     local_1c = s0;
     s1 = a0 << 2;
-    s0 = (unsigned int *)&ivdc_threshold_line;
+    s0 = (unsigned int *)&mdns_info;
     local_2c = ra;
     local_28 = s3;
     local_24 = s2;
@@ -97356,7 +97356,7 @@ int32_t tisp_mdns_addr_alloc(uint32_t a0, uintptr_t a1, uintptr_t a2)
 
     T41_UNRECOVERED_RET(-EOPNOTSUPP);
     s5 = a0 << 2;
-    s6 = s5 + (uintptr_t)&ivdc_threshold_line;
+    s6 = s5 + (uintptr_t)&mdns_info;
     s0 = a0;
     s4 = a1;
     s3 = a2;
@@ -97484,7 +97484,7 @@ uint32_t tisp_mdns_api_ai_par_push(uint32_t a0, uintptr_t a1)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    v1 = (unsigned int *)&ivdc_threshold_line;
+    v1 = (unsigned int *)&mdns_info;
     v1 = v1 + 17464;
     v0 = a0 << 2;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
@@ -97632,8 +97632,8 @@ int32_t tisp_ydns_reg_cfg(uint32_t a0)
     uintptr_t *v0 = 0;
 
     s1 = (a0 + 256) << 8;
-    s3 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 0);
-    s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 4);
+    s3 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ydns_info) + 0)) + 0);
+    s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ydns_info) + 0)) + 4);
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((a0 + 256) << 8) + 8, *(uint8_t *)((char *)(s3) + 0));
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 16, ((*(uint8_t *)((char *)(s3) + 2)) << 4 & 16) | (*(uint8_t *)((char *)(s3) + 1) & 1));
@@ -97709,7 +97709,7 @@ int32_t tisp_ydns_intp(uint32_t a0, uint32_t a1)
     uint32_t *s4 = 0;
     uintptr_t *v0 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    v0 = (unsigned int *)&ydns_info;
     v0 = v0 + 17472;
     a0 = a0 << 2;
     a0 = a0 + (uintptr_t)v0;
@@ -97848,7 +97848,7 @@ int32_t tisp_ydns_par_refresh(uint32_t a0, uint32_t a1)
 
     a2 = ((char *)&ydns_info);
 
-    v1 = *(uint32_t *)((char *)&ivdc_threshold_line);
+    v1 = *(uint32_t *)((char *)&ydns_info);
     t0 = -1;
     a3 = a0;
     a2 = *(uint32_t *)((char *)v1 + 8);
@@ -98330,9 +98330,9 @@ int64_t tisp_cdns_reg_cfg(uint32_t a0)
     uint32_t *v1 = 0;
 
     s1 = (a0 + 896) << 7;
-    s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 4);
+    s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&cdns_info) + 0)) + 4);
     s3 = 16711680;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((a0 + 896) << 7) + 8, *(uint8_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 0)) + 0));
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((a0 + 896) << 7) + 8, *(uint8_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&cdns_info) + 0)) + 0)) + 0));
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 16, *(uint8_t *)((char *)((uintptr_t)s0) + 0) & 15);
 
@@ -98430,7 +98430,7 @@ int32_t tisp_cdns_intp(uint32_t a0, uint32_t a1)
     uint32_t *s4 = 0;
     uintptr_t *v0 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    v0 = (unsigned int *)&cdns_info;
     v0 = v0 + 17488;
     a0 = a0 << 2;
     a0 = a0 + (uintptr_t)v0;
@@ -98612,7 +98612,7 @@ int64_t tisp_cdns_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    s1 = (uint32_t *)&ivdc_threshold_line;
+    s1 = (uint32_t *)&cdns_info;
 
     local_18 = s2;
     s1 = s1 + 17488;
@@ -98894,7 +98894,7 @@ int32_t tisp_cdns_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
     uintptr_t *v0 = 0;
 
     s0 = a2;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)a1, (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 0)), 353);
+    v0 = (uintptr_t)memcpy((void *)(uintptr_t)a1, (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&cdns_info) + 0)) + 0)), 353);
 
     v0 = 353;
 
@@ -98922,7 +98922,7 @@ int32_t tisp_cdns_param_array_set(uint32_t a0, uint32_t a1)
     uintptr_t *v0 = 0;
 
     s0 = a0 << 2;
-    s0 = s0 + (uintptr_t)&ivdc_threshold_line;
+    s0 = s0 + (uintptr_t)&cdns_info;
     s1 = a0;
     v0 = (uintptr_t)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 0)), (void *)(uintptr_t)a1, 353);
 
@@ -107886,7 +107886,7 @@ int32_t tisp_msca_set_osd(uintptr_t a0, uintptr_t a1)
     s8 = 61536;
     s2 = s4 + 672;
     s1 = (uintptr_t)s1 | 32772;
-    v1 = (unsigned int *)&ivdc_threshold_line;
+    v1 = (unsigned int *)&osd_en;
     *(uint16_t *)((char *)s3 + 0) = v0;
 
 tisp_msca_set_osd0x7c:
@@ -110017,7 +110017,7 @@ int64_t tisp_tstp_mark1_func(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    s1 = (uint32_t *)&ivdc_threshold_line;
+    s1 = (uint32_t *)&main_tstp;
 
     v1 = *(uint32_t *)((char *)((char *)&main_tstp));
     t0 = local_30;
@@ -110144,7 +110144,7 @@ int32_t tisp_tstp_mark2_func(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    s2 = (unsigned int *)&ivdc_threshold_line;
+    s2 = (unsigned int *)&main_tstp;
 
     v1 = *(uint32_t *)((char *)((char *)&main_tstp));
 
@@ -113485,7 +113485,7 @@ int32_t tisp_csc_api_set(uint32_t a0, uintptr_t a1)
     uint32_t *v1 = 0;
 
     v1 = *(uint32_t *)((char *)a1 + 0);
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    v0 = (unsigned int *)&csc_version_now;
     a0 = 6;
     *(uint32_t *)((char *)((char *)&csc_version_now)) = v1;
 
@@ -113528,7 +113528,7 @@ int32_t tisp_csc_api_get(uint32_t a0, uint32_t a1)
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
+    v0 = (unsigned int *)&csc_version_now;
 
     v0 = *(uint32_t *)((char *)((char *)&csc_version_now));
     v1 = v0 < 7;
@@ -116376,7 +116376,7 @@ int32_t tisp_tmo_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
     uintptr_t *v0 = 0;
 
     s1 = a1;
-    s3 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ivdc_threshold_line) + 0)) + 4);
+    s3 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&tmo_info) + 0)) + 4);
     s2 = a2;
     v0 = (uintptr_t)memcpy((uintptr_t)s1, (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&tmo_info) + 0)) + 0)), 6044);
 
