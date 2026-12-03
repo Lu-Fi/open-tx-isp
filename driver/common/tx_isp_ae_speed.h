@@ -126,6 +126,14 @@ static inline int tx_isp_ae_speed_limited(int mode)
 	return mode == 1 || mode == TX_ISP_AE_SPEED_FAST || mode == TX_ISP_AE_SPEED_LATCOMP;
 }
 
+/* openimp #1166: a u64 "/" makes gcc call __udivdi3, which the 3.10 MIPS kernel does not export (insmod fails) */
+#ifdef __KERNEL__
+#include <linux/math64.h>
+static inline uint64_t tx_isp_ae_speed_div_u64(uint64_t n, uint32_t d) { return div_u64(n, d); }
+#else
+static inline uint64_t tx_isp_ae_speed_div_u64(uint64_t n, uint32_t d) { return n / d; }
+#endif
+
 /* luma x ev_now / ev_eff, the factor kept in 1/4..4; luma unchanged without a delay-line value */
 static inline uint32_t tx_isp_ae_speed_predict(uint32_t luma, uint32_t ev_now, uint32_t ev_eff)
 {
@@ -133,7 +141,8 @@ static inline uint32_t tx_isp_ae_speed_predict(uint32_t luma, uint32_t ev_now, u
 
 	if (!ev_now || !ev_eff || !luma)
 		return luma;
-	l = (uint64_t)luma * ev_now / ev_eff;
+	l = (uint64_t)luma * ev_now;
+	l = tx_isp_ae_speed_div_u64(l, ev_eff);	/* no native u64 "/": __udivdi3 is not exported (#1166) */
 	if (l > (uint64_t)luma * 4)
 		l = (uint64_t)luma * 4;
 	if (l < luma / 4)
@@ -283,7 +292,7 @@ static inline uint32_t tx_isp_ae_speed_split(const uint32_t *fifo, int n, uint32
 		sum_wv += (uint64_t)(i + 1) * fifo[i];
 		sum_w += i + 1;
 	}
-	return (uint32_t)(sum_wv / sum_w);
+	return (uint32_t)tx_isp_ae_speed_div_u64(sum_wv, sum_w);	/* #1166 */
 }
 
 static inline uint32_t tx_isp_ae_speed_q(uint32_t v_q10, uint32_t q)
@@ -304,7 +313,7 @@ static inline uint64_t tx_isp_ae_speed_law4(uint32_t luma, uint32_t target, uint
 	if (!luma)
 		luma = 1;
 	g = tx_isp_ae_speed_q(TX_ISP_AE_SPEED_L4_GAIN, qm);
-	err = ((uint64_t)(target > luma ? target - luma : luma - target) << qm) / luma;	/* Q(qm), < 2^48 */
+	err = tx_isp_ae_speed_div_u64((uint64_t)(target > luma ? target - luma : luma - target) << qm, luma);	/* Q(qm), < 2^48; #1166 */
 	d = (g * err) >> qm;
 	if (d > (one << 4))
 		d = one << 4;		/* the caller clamps to 1.5 anyway; keeps the shift below in 64 bits */

@@ -16,6 +16,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   cases, 0 mismatches. check-soc t41: only the three functions change (+ `tisp_bypass_update`: one register move
   dropped by IPA-RA). Guard `tests/check_t41_wdr_process_1165.sh --mutate`. Host only: device proof with a WDR
   sensor mode still owed.
+## 2026-12-03: T31 module loads again: no __udivdi3 from the AE-speed helpers (openimp #1166)
+
+- `driver/common/tx_isp_ae_speed.h`: the ae_speed=4 luma prediction (`luma * ev_now / ev_eff`), the law-4 error term and
+  the FIFO mean divided u64 values natively; on 3.10 MIPS gcc calls `__udivdi3`, which the kernel does not export, so
+  `tx-isp-t31.ko` from next 9effac8bc..6afe6d9d7 failed insmod ("unknown symbol"). They now go through
+  `tx_isp_ae_speed_div_u64` (`div_u64` in the kernel, plain `/` in the host tests; results unchanged).
+- Guard: `driver/t31/Kbuild` checks the linked object for libgcc helper imports before modpost (as driver/t40/Kbuild),
+  `tests/t31_ko_libgcc_check.sh` (`make check`) checks the Kbuild rule, the header and any built T31 ko (`T31_NM`).
+
 ## 2026-12-03: oimp_awb_plus review M2 / M6: T31 `awb_det_ev` diagnostics, sat_weight input check (openimp #1133)
 
 - `driver/t31/tx_isp_tuning.c`: read-only `awb_det_ev` = the EV the AWB detector compares with `_awb_mode`
