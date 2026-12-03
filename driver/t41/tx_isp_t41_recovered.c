@@ -5647,7 +5647,7 @@ int32_t frame_chan_event(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int tx_isp_fs_probe(struct platform_device *pdev);
 int32_t check_state(uintptr_t a0);
 int32_t fs_suspend_module(uintptr_t a0);
-int32_t __frame_channel_vb2_streamoff(uintptr_t a0, uint32_t a1, uint32_t a2);
+int32_t __frame_channel_vb2_streamoff(uintptr_t channel_addr, uint32_t type, uint32_t unused);
 int32_t frame_channel_release(uint32_t a0, uintptr_t a1, uint32_t a2);
 int64_t frame_channel_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2);
 int32_t fs_slake_module(uintptr_t a0);
@@ -5859,7 +5859,7 @@ int32_t tisp_function_clear(void);
 int tisp_deinit(int channel);
 int32_t tisp_fw_process(uint32_t channel);
 int32_t tisp_channel_main_start(uint32_t a0);
-int32_t tisp_channel_main_stop(uint32_t a0);
+int32_t tisp_channel_main_stop(uint32_t channel);
 int32_t tisp_channel_main_fifo_clear(uint32_t a0);
 int64_t tisp_channel_main_attr_set(uint32_t a0, uintptr_t a1);
 int32_t tisp_sync_ivdc_state(uint32_t a0, uint32_t a1);
@@ -6221,7 +6221,7 @@ int64_t tisp_lce_interrupt_static(uint32_t a0);
 uint16_t lce_compress_data(uint32_t a0, uintptr_t a1, uint32_t a2);
 int32_t tisp_lce_draw_lines(uint32_t arg1);
 int64_t tisp_lce_get_show_data(uint32_t a0);
-int32_t tisp_lce_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
+int32_t tisp_lce_tgain_update(uint32_t channel, uint32_t unused_ev, uint32_t gain_q16, uint32_t unused_hi);
 int64_t tisp_lce_init(uint32_t a0, uintptr_t a1);
 int32_t tisp_lce_deinit(uint32_t a0);
 int32_t tisp_lce_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
@@ -6639,7 +6639,7 @@ int32_t tisp_s_wdr_en(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_g_wdr_en(uint32_t *wdr_en);
 int32_t tisp_g_antiflick(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_antiflick(uint32_t a0, uintptr_t a1);
-int64_t tisp_s_autozoom_control(uint32_t a0, uintptr_t a1);
+int64_t tisp_s_autozoom_control(uint32_t isp_params, const uint32_t *request);
 int32_t tisp_g_autozoom_control(uint32_t a0, uintptr_t a1);
 int64_t tisp_s_mscaler_mask_block_attr(uint32_t a0, uintptr_t a1);
 int tisp_g_mscaler_mask_block_attr(int arg1, char * arg2);
@@ -25213,7 +25213,8 @@ struct t41_frame_buffer {
 };
 
 struct t41_vb2_queue {
-    uint8_t reserved0[0xec];
+    uint32_t type;                  /* 0x00: V4L2 buffer type */
+    uint8_t reserved0[0xe8];
     struct t41_frame_buffer *buffers[64];   /* allocated frame buffers */
     uint32_t num_buffers;
     struct list_head queued_list;   /* buffers waiting for the ISP */
@@ -26694,62 +26695,66 @@ fs_suspend_module0x58:
     return 0;
 }
 
+/*
+ * Field access through the recovered channel object.  The casts keep the
+ * OEM byte/word access pattern (and the register schedule) while the
+ * position comes from the struct instead of a literal offset.
+ */
+#define T41_CHANNEL_FIELD(base, member) \
+	(*(__typeof__(((struct t41_frame_channel *)0)->member) *) \
+	 ((char *)(base) + __builtin_offsetof(struct t41_frame_channel, member)))
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000111a4 origin=fragment_seed original=__frame_channel_vb2_streamoff */
-int32_t __frame_channel_vb2_streamoff(uintptr_t a0, uint32_t a1, uint32_t a2)
+int32_t __frame_channel_vb2_streamoff(uintptr_t channel_addr, uint32_t type,
+				      uint32_t unused)
 {
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
+	uintptr_t *saved_channel = 0;
+	uintptr_t *value = 0;
 
-    v0 = *(uint32_t *)((char *)a0 + 44);
+	value = (uintptr_t *)T41_CHANNEL_FIELD(channel_addr, queue.type);
 
-    s0 = a0;
-    if (v0 == a1) { goto __frame_channel_vb2_streamoff0x50; }
+	saved_channel = channel_addr;
+	if (value == type)
+		goto type_ok;
 
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC53)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_64, t41_1139_63, 172); });
+	value = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC53)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_64, t41_1139_63, 172); });
 
-    v0 = -22;
+	value = (uintptr_t *)-EINVAL;
 
-__frame_channel_vb2_streamoff0x40:
-    return (int32_t)v0;
+done:
+	return (int32_t)value;
 
-__frame_channel_vb2_streamoff0x50:
-    v0 = *(uint8_t *)((char *)a0 + 592);
-    v0 = (uintptr_t)v0 & 1;
+type_ok:
+	value = (uintptr_t *)T41_CHANNEL_FIELD(channel_addr, queue.streaming);
+	value = (uintptr_t *)((uintptr_t)value & 1);
 
-    a1 = (uintptr_t)t41_1144_17;
-    if (v0 != 0) { goto __frame_channel_vb2_streamoff0x7c; }
+	if (value != 0)
+		goto streaming;
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, (__extension__ ({ __asm__ volatile("" : : "r"(&LC54)); (uintptr_t)t41_1139_199; })));
+	value = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, (__extension__ ({ __asm__ volatile("" : : "r"(&LC54)); (uintptr_t)t41_1139_199; })));
 
-    v0 = -22;
-    goto __frame_channel_vb2_streamoff0x40;
+	value = (uintptr_t *)-EINVAL;
+	goto done;
 
-__frame_channel_vb2_streamoff0x7c:
-    v0 = *(uint32_t *)((char *)s0 + 732);
+streaming:
+	value = (uintptr_t *)T41_CHANNEL_FIELD(saved_channel, queue.remote);
 
-    a0 = a0 + 44;
-    if (v0 != 0) { goto __frame_channel_vb2_streamoff0xa0; }
+	channel_addr = (uintptr_t)((char *)channel_addr + __builtin_offsetof(struct t41_frame_channel, queue));
+	if (value != 0)
+		goto cancel;
 
-    v0 = (unsigned int *)&direct_mode;
+	if (direct_mode != 0)
+		g_banks = 0;
 
-    v0 = *(uint32_t *)((char *)((char *)&direct_mode));
+cancel:
+	value = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_cancel)(channel_addr);
 
-    if (v0 == 0) { goto __frame_channel_vb2_streamoff0xa0; }
+	value = (uintptr_t *)3;
 
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    *(uint32_t *)((char *)((char *)&g_banks)) = 0;
+	T41_CHANNEL_FIELD(saved_channel, state) = (uint32_t)value;
 
-__frame_channel_vb2_streamoff0xa0:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_cancel)(a0);
-
-    v0 = 3;
-
-    *(uint32_t *)((char *)s0 + 756) = v0;
-
-    v0 = 0;
-    goto __frame_channel_vb2_streamoff0x40;
-
-    return 0;
+	value = 0;
+	goto done;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000011264 origin=fragment_seed original=frame_channel_release */
@@ -31676,53 +31681,94 @@ tx_isp_video_s_stream0x160:
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000013920 origin=fragment_seed original=tx_isp_video_link_stream */
-int32_t tx_isp_video_link_stream(uintptr_t a0, uint32_t a1)
-{
-    int32_t stream[2];
-    unsigned int i;
+/*
+ * Views used by tx_isp_video_link_stream(): the ISP device keeps the sixteen
+ * remote subdevice pointers behind its device header, a subdevice carries its
+ * ops table in the last word of its 0x100-byte header, and the video ops
+ * table starts with s_stream followed by link_stream.
+ */
+#define T41_VIDEO_LINK_SUBDEVS 16
 
-    if (!a0 || !a1)
+struct t41_video_link_device {
+    uint8_t reserved[0x3c];
+    uintptr_t subdevs[T41_VIDEO_LINK_SUBDEVS];
+};
+
+struct t41_video_link_subdev {
+    uint8_t reserved[0xfc];
+    uintptr_t ops;
+};
+
+struct t41_video_link_ops {
+    uintptr_t core;
+    uintptr_t video;
+};
+
+struct t41_video_link_video_ops {
+    uintptr_t s_stream;
+    uintptr_t link_stream;
+};
+
+/* The link argument copied from user space: enable plus the VIN number. */
+struct t41_video_link_param {
+    int32_t enable;
+    int32_t vinum;
+};
+
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000013920 origin=fragment_seed original=tx_isp_video_link_stream */
+int32_t tx_isp_video_link_stream(uintptr_t isp_dev_addr, uint32_t arg)
+{
+    struct t41_video_link_param link_cfg;
+    uintptr_t subdevs;
+    unsigned int slot;
+
+    if (!isp_dev_addr || !arg)
         return -EINVAL;
-    if (private_copy_from_user(stream,
-            (const void __user *)(uintptr_t)a1, sizeof(stream)))
+    if (private_copy_from_user(&link_cfg,
+            (const void __user *)(uintptr_t)arg, sizeof(link_cfg)))
         return -EFAULT;
 
-    for (i = 0; i < 16; i++) {
-        uintptr_t subdev = t41_load_ptr(a0,
-                                        60 + i * sizeof(uint32_t));
-        uintptr_t ops;
-        uintptr_t video_ops;
+    subdevs = isp_dev_addr + offsetof(struct t41_video_link_device, subdevs);
+    for (slot = 0; slot < T41_VIDEO_LINK_SUBDEVS; slot++) {
+        struct t41_video_link_subdev *subdev;
+        struct t41_video_link_ops *ops;
+        struct t41_video_link_video_ops *video_ops;
         uintptr_t callback;
         int ret;
 
+        subdev = (struct t41_video_link_subdev *)
+            t41_load_ptr(subdevs, slot * sizeof(uintptr_t));
         if (!subdev)
             continue;
-        ops = t41_load_ptr(subdev, 252);
-        video_ops = ops ? t41_load_ptr(ops, 4) : 0;
-        callback = video_ops ? t41_load_ptr(video_ops, 4) : 0;
+        ops = (struct t41_video_link_ops *)subdev->ops;
+        video_ops = ops ?
+            (struct t41_video_link_video_ops *)ops->video : NULL;
+        callback = video_ops ? video_ops->link_stream : 0;
         if (!callback)
             continue;
 
         ret = ((int (*)(uintptr_t, uintptr_t))callback)
-                    (subdev, (uintptr_t)stream);
+                    ((uintptr_t)subdev, (uintptr_t)&link_cfg);
         printk(KERN_WARNING
                "t41: video-link-stream slot=%u subdev=%p enable=%d vinum=%d ret=%d\n",
-               i, (void *)subdev, stream[0], stream[1], ret);
+               slot, (void *)subdev, link_cfg.enable, link_cfg.vinum, ret);
         if (ret && ret != -ENOIOCTLCMD) {
-            int32_t rollback[2] = { !stream[0], stream[1] };
+            struct t41_video_link_param rollback = {
+                !link_cfg.enable, link_cfg.vinum
+            };
 
-            while (i--) {
-                subdev = t41_load_ptr(a0,
-                            60 + i * sizeof(uint32_t));
+            while (slot--) {
+                subdev = (struct t41_video_link_subdev *)
+                    t41_load_ptr(subdevs, slot * sizeof(uintptr_t));
                 if (!subdev)
                     continue;
-                ops = t41_load_ptr(subdev, 252);
-                video_ops = ops ? t41_load_ptr(ops, 4) : 0;
-                callback = video_ops ? t41_load_ptr(video_ops, 4) : 0;
+                ops = (struct t41_video_link_ops *)subdev->ops;
+                video_ops = ops ?
+                    (struct t41_video_link_video_ops *)ops->video : NULL;
+                callback = video_ops ? video_ops->link_stream : 0;
                 if (callback)
                     ((int (*)(uintptr_t, uintptr_t))callback)
-                        (subdev, (uintptr_t)rollback);
+                        ((uintptr_t)subdev, (uintptr_t)&rollback);
             }
             return ret;
         }
@@ -46366,19 +46412,19 @@ int32_t tisp_channel_main_start(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001fc14 origin=fragment_seed original=tisp_channel_main_stop */
-int32_t tisp_channel_main_stop(uint32_t a0)
+int32_t tisp_channel_main_stop(uint32_t channel)
 {
     t41_heapwatch_mark("tisp_channel_main_stop");
-    t41_fr(3, 0x10, a0);
+    t41_fr(3, 0x10, channel);
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     unsigned long flags = 0;
     unsigned long deadline = jiffies + HZ;
     uint32_t mask;
     uint32_t active;
 
-    if (a0 >= 3)
+    if (channel >= 3)
         return -EINVAL;
-    mask = 1U << a0;
+    mask = 1U << channel;
     /* MSCA enable (0xf0008) gates new frames; active (0xf00e0) includes
      * the frame already writing DMA. T41 live STREAMOFF traces show active
      * retaining the disabled channel for the remainder of that frame.
@@ -46386,13 +46432,13 @@ int32_t tisp_channel_main_stop(uint32_t a0)
      * EBUSY before disabling the output, and shutdown needs neither. */
     __private_spin_lock_irqsave((uint32_t)(uintptr_t)&msca_slock,
                                 (uintptr_t)&flags);
-    *(uint8_t *)((char *)&mscaler + a0 * 612 + 4) = 0;
-    *(uint8_t *)((char *)&msca + a0 * 26) = 0;
+    *(uint8_t *)((char *)&mscaler + channel * 612 + 4) = 0;
+    *(uint8_t *)((char *)&msca + channel * 26) = 0;
     t41_msca_enable_pending &= ~mask;
     t41_msca_enable_armed &= ~mask;
     if (t41_msca_stop_disable > 0) {
         system_reg_write(0x0f0008U, system_reg_read(0x0f0008U) & ~mask);
-        t41_msca_live_valid[a0] = false;
+        t41_msca_live_valid[channel] = false;
     }
     private_spin_unlock_irqrestore((void *)(uintptr_t)&msca_slock, flags);
     if (t41_msca_stop_disable <= 0)
@@ -46405,21 +46451,21 @@ int32_t tisp_channel_main_stop(uint32_t a0)
     while ((active = system_reg_read(0x0f00e0U)) & mask) {
         if (time_after_eq(jiffies, deadline)) {
             printk(KERN_ERR "t41: MSCA channel %u still active=%#x; retaining capture buffers\n",
-                   a0, active);
+                   channel, active);
             deadline = jiffies + HZ;
         }
         usleep_range(1000, 2000);
     }
     return 0;
 #else
-    uintptr_t *v0 = 0;
-
-    *(uint8_t *)((char *)((a0 * 612) + (uintptr_t)&mscaler) + 4) = 0;
-    *(uint8_t *)((char *)((a0 * 26) + (uintptr_t)&msca) + 0) = 0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_msca_chx_cfg_load)(0, a0 & 255, (a0 * 26) + (uintptr_t)&msca);
-
-    v0 = 0;
-
+    /*
+     * OEM fallback: clear the scaler and MSCA enable bytes, then reload
+     * the channel's 26-byte MSCA descriptor.
+     */
+    uint8_t *desc = (uint8_t *)(void *)&msca + channel * 26;
+    *(uint8_t *)((char *)&mscaler + channel * 612 + 4) = 0;
+    desc[0] = 0;
+    tisp_msca_chx_cfg_load(0, channel & 0xff, (uintptr_t)desc);
     return 0;
 #endif
 }
@@ -81990,22 +82036,22 @@ tisp_lce_get_show_data0x5d8:
 
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
-
+#define T41_LCE_STATE_GAIN	0x5900U	/* gain word in the LCE state blob */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000046a48 origin=fragment_seed original=tisp_lce_tgain_update */
-int32_t tisp_lce_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t tisp_lce_tgain_update(uint32_t channel, uint32_t unused_ev, uint32_t gain_q16, uint32_t unused_hi)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    uint8_t *s; unsigned int old; int ret = -ENODEV;
-    (void)a1; (void)a3;
-    if (a0 || a2 > (16U << 16)) return -EINVAL;
+    uint8_t *state; unsigned int old; int ret = -ENODEV;
+    (void)unused_ev; (void)unused_hi;
+    if (channel || gain_q16 > (16U << 16)) return -EINVAL;
     mutex_lock(&t41_lce_lock);
-    s = t41_lce_object();
-    if (s) {
-        old = t41_tmo_le32(s + 0x5900); ret = 0;
-        if ((a2 > old ? a2 - old : old - a2) >= 128) {
-            t41_lce_put32(s + 0x5900, a2); ret = t41_lce_calibrate_locked(s);
+    state = t41_lce_object();
+    if (state) {
+        old = t41_tmo_le32(state + T41_LCE_STATE_GAIN); ret = 0;
+        if ((gain_q16 > old ? gain_q16 - old : old - gain_q16) >= 128) {
+            t41_lce_put32(state + T41_LCE_STATE_GAIN, gain_q16); ret = t41_lce_calibrate_locked(state);
         }
-        if (!ret) t41_lce_gain = a2;
+        if (!ret) t41_lce_gain = gain_q16;
     }
     mutex_unlock(&t41_lce_lock);
     return ret;
@@ -82018,24 +82064,24 @@ int32_t tisp_lce_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3
 
     t0 = *(uint32_t *)((char *)&ivdc_threshold_line);
 
-    v1 = *(uint32_t *)((char *)(t0) + 22784);
-    if (a3 != 0) { goto tisp_lce_tgain_update0x28; }
+    v1 = *(uint32_t *)((char *)(t0) + T41_LCE_STATE_GAIN);
+    if (unused_hi != 0) { goto tisp_lce_tgain_update0x28; }
 
-    a1 = a2 < v1;
+    unused_ev = gain_q16 < v1;
 
-    v0 = v1 - a2;
-    if (a1 != 0) { goto tisp_lce_tgain_update0x2c; }
+    v0 = v1 - gain_q16;
+    if (unused_ev != 0) { goto tisp_lce_tgain_update0x2c; }
 
 tisp_lce_tgain_update0x28:
-    v0 = a2 - (uintptr_t)v1;
+    v0 = gain_q16 - (uintptr_t)v1;
 
 tisp_lce_tgain_update0x2c:
     v0 = (uintptr_t)v0 >> 7;
 
     if (v0 <= 0) { goto tisp_lce_tgain_update0x60; }
 
-    *(uint32_t *)((char *)t0 + 22784) = a2;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_tgain_interp_strength)(a0);
+    *(uint32_t *)((char *)t0 + T41_LCE_STATE_GAIN) = gain_q16;
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_tgain_interp_strength)(channel);
 
     v0 = 0;
 
@@ -93587,53 +93633,51 @@ int adr_remove(struct platform_device *pdev)
     (void)pdev;
     return t41_native_adr_deinit(0);
 #else
-    uint32_t *a0 = 0;
-    uint32_t a1 = 0;
-    uintptr_t *v0 = 0;
+    /*
+     * OEM ADR deinit.  The recovered body cleared each state word twice:
+     * once through the named ADR globals and once through the
+     * ivdc_threshold_line anchor with pointer-scaled offsets that land
+     * tens of KB outside the module .bss.  The second set is the known
+     * unresolved-anchor artefact (a 4-byte anchor scaled as a uint32_t
+     * pointer), not a second state block; reproducing it would corrupt
+     * unrelated memory.  Keep the named clears, which are also what the
+     * T40 twin (adr_remove) performs.
+     *
+     * Cleared state:
+     *   adr_ev             per-channel exposure word
+     *   adr_ev_changed     per-channel exposure-changed flag
+     *   adr_ev_top         per-channel 64-bit exposure snapshot
+     *   adr_tg_f_top       total-gain fractional part
+     *   adr_tgain_top      total-gain integer part
+     *   width_adr          ADR input width
+     *   height_adr         ADR input height
+     *   wdr_en_adr         ADR WDR enable
+     *   adr_tgain_changed  total-gain-changed flag
+     *   adr_ctc1_y_change  colour-temperature change flag
+     *
+     * The lift stores two words at adr_ev and adr_ev_top (the per-channel
+     * pair) but the recovered declarations give each a single word; the
+     * fallback clears the named word and lets the following per-channel
+     * flags receive their own clears, as the T40 twin does.
+     *
+     * This fallback is compile-time excluded from the REGTRACE
+     * kernel-tree build; that configuration returns
+     * t41_native_adr_deinit(0) above, which stops the stream, removes
+     * the ADR interrupt and frees the DMA buffer and runtime state.
+     * The live wrapper is what check-soc compares.
+     */
+    (void)pdev;
 
-    a0 = 0;
-    a1 = 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-
-    *(uint32_t *)((char *)((char *)&adr_ev)) = a0;
-    *(uint32_t *)((char *)((char *)&adr_ev + 0x4)) = a1;
-    v0 = v0 + 17296;
-    *(uint32_t *)((char *)v0 + 8) = a0;
-    *(uint32_t *)((char *)v0 + 12) = a1;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    *(uint32_t *)((char *)((char *)&adr_ev_top)) = a0;
-    *(uint32_t *)((char *)((char *)&adr_ev_top + 0x4)) = a1;
-    v0 = v0 + 17280;
-    *(uint32_t *)((char *)v0 + 8) = a0;
-    *(uint32_t *)((char *)v0 + 12) = a1;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    *(uint32_t *)((char *)((char *)&adr_tg_f_top)) = 0;
-    v0 = v0 + 17344;
-    *(uint32_t *)((char *)v0 + 4) = 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    *(uint32_t *)((char *)((char *)&adr_tgain_top)) = 0;
-    v0 = v0 + 17336;
-    *(uint32_t *)((char *)v0 + 4) = 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    *(uint32_t *)((char *)((char *)&width_adr)) = 0;
-    v0 = v0 + 17328;
-    *(uint32_t *)((char *)v0 + 4) = 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    *(uint32_t *)((char *)((char *)&height_adr)) = 0;
-    v0 = v0 + 17320;
-    *(uint32_t *)((char *)v0 + 4) = 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    *(uint32_t *)((char *)((char *)&wdr_en_adr)) = 0;
-    v0 = v0 + 17312;
-
-    *(uint32_t *)((char *)v0 + 4) = 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    *(uint32_t *)((char *)((char *)&adr_ev_changed)) = 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    *(uint32_t *)((char *)((char *)&adr_tgain_changed)) = 0;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-
-    *(uint32_t *)((char *)((char *)&adr_ctc1_y_change)) = 0;
+    adr_ev = 0;
+    adr_ev_changed = 0;
+    adr_ev_top = 0;
+    adr_tg_f_top = 0;
+    adr_tgain_top = 0;
+    width_adr = 0;
+    height_adr = 0;
+    wdr_en_adr = 0;
+    adr_tgain_changed = 0;
+    adr_ctc1_y_change = 0;
 
     return 0;
 #endif
@@ -118459,61 +118503,61 @@ int32_t tisp_s_antiflick(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006cd80 origin=fragment_seed original=tisp_s_autozoom_control */
-int64_t tisp_s_autozoom_control(uint32_t a0, uintptr_t a1)
+/*
+ * Stock AutoZoom setter (0x08000077): req[] is IMPISPAutoZoom,
+ * s32 en[3], left[3], top[3], width[3], height[3].  For each of the
+ * three outputs an enabled window (en == 1) is written to the
+ * descriptor; anything else stores the full input size and leaves
+ * the lock word alone.  The descriptor pointer is uint32_t *, so
+ * the stock 26-word stride is 104 bytes, while the driver's normal
+ * msca descriptor uses 26 bytes per output.  in_w/in_h are the first
+ * two halfwords of mscaler (the sensor input size).  The request is
+ * read-only and isp_params is forwarded to tisp_msca_crop_api();
+ * its result is ignored.  The stock loop shape is kept so GCC emits
+ * the same back-edge comparison operands.
+ */
+struct t41_msca_zoom_desc {
+    uint8_t reserved0[8];
+    uint16_t lock;      /* +8: 1 = AutoZoom owns the window */
+    uint16_t left;      /* +10 */
+    uint16_t top;       /* +12 */
+    uint16_t width;     /* +14 */
+    uint16_t height;    /* +16 */
+    uint8_t reserved1[86];
+};
+
+int64_t tisp_s_autozoom_control(uint32_t isp_params, const uint32_t *request)
 {
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    const uint32_t *req = request;
+    const uint32_t *req_end = req + 3;
+    struct t41_msca_zoom_desc *desc = (void *)&msca;
+    uint32_t in_w;
+    uint32_t in_h;
 
-    v0 = (unsigned int *)&mscaler;
+    in_w = *(const uint16_t *)(const void *)&mscaler;
+    in_h = *(const uint16_t *)((const char *)(const void *)&mscaler + 2);
 
-    t0 = *(uint16_t *)((char *)((char *)&mscaler));
-    v1 = (unsigned int *)&msca;
-    t1 = *(uint16_t *)((char *)v0 + 2);
-    a2 = 1;
-    v0 = v1;
-    a3 = a1 + 12;
+    do {
+        if (req[0] != 1) {
+            desc->left = 0;
+            desc->top = 0;
+            desc->width = in_w;
+            desc->height = in_h;
+        } else {
+            desc->lock = 1;
+            desc->left = req[3];
+            desc->top = req[6];
+            desc->width = req[9];
+            desc->height = req[12];
+        }
 
-tisp_s_autozoom_control0x28:
-    t2 = *(uint32_t *)((char *)a1 + 0);
+        req++;
+        desc++;
+    } while (!(req_end == req));
 
-    if (t2 != a2) { goto tisp_s_autozoom_control0x84; }
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_msca_crop_api)(isp_params);
 
-    *(uint16_t *)((char *)v0 + 8) = a2;
-    t2 = *(uint32_t *)((char *)a1 + 12);
-    *(uint16_t *)((char *)v0 + 10) = t2;
-    t2 = *(uint32_t *)((char *)a1 + 24);
-    *(uint16_t *)((char *)v0 + 12) = t2;
-    t2 = *(uint32_t *)((char *)a1 + 36);
-    *(uint16_t *)((char *)v0 + 14) = t2;
-    t2 = *(uint32_t *)((char *)a1 + 48);
-    *(uint16_t *)((char *)v0 + 16) = t2;
-
-tisp_s_autozoom_control0x58:
-    a1 = a1 + 4;
-
-    v0 = v0 + 26;
-    if (a1 != a3) { goto tisp_s_autozoom_control0x28; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_msca_crop_api)(a0);
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_s_autozoom_control0x84:
-    *(uint16_t *)((char *)v0 + 10) = 0;
-    *(uint16_t *)((char *)v0 + 12) = 0;
-    *(uint16_t *)((char *)v0 + 14) = t0;
-
-    *(uint16_t *)((char *)v0 + 16) = t1;
-    goto tisp_s_autozoom_control0x58;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006ce18 origin=fragment_seed original=tisp_g_autozoom_control */
