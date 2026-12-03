@@ -26,6 +26,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   md5 4bf4e6fb 0x10d4..0x1214, instruction-equal): falls back to `mips_dma_map_ops` on a device without dma ops instead of
   trapping, passes the real dma handle and attrs NULL to `ops->free`. The lifted body trapped on the first IVDC release after a
   successful REQBUFS (unlocked by #1124). Guard `tests/check_t41_dma_free_1151.sh --mutate`.
+## 2026-12-03: T31 AE zone correction gate from the vendor arguments (openimp #1149)
+
+- T31 `ae0_weight_mean2` (AE weighted mean) got `_scene_para` / `ae_scene_mode_th` as its arguments 12 / 13; the vendor
+  (`tiziano_ae_para_addr` block passed by `Tiziano_ae0_fpga`, tx-isp-t31.ko H20221206a) passes `_exp_parameter` / `&_ae_stat`
+  in linear and WDR mode.  The zone correction gate `*(arg12 + 0x24) != 0 && *(arg13 + 4) != 1` was therefore on for every
+  T31 bin (`_exp_parameter[9]` is 0 in all 104 ingenic-sdk T31 bins, `_scene_para[9]` is not), and the AE settled 11-16 % higher
+  in EV than the vendor in the light box (grey ramp tone slope 0.655-0.670 vs vendor 0.702-0.706 at 5000 K).  Now vendor-equal.
+  Guard: `tests/check_t31_ae_ctrls.sh`.  check-soc t31: only `tiziano_ae0_fpga_run` changes (the wrapper is inlined there).
 
 ## 2026-12-03: oimp_awb_plus T31 light-box pass (openimp #1133, docs only)
 

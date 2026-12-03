@@ -23,5 +23,12 @@ printf '%s\n' "$blk" | grep -q 't->new_ev = t->ev;' && printf '%s\n' "$blk" | gr
 # force-wrote both AE channels: AE1 latch 0xa800 = 1 at boot, vendor 0); flicker_hz (init 50) survives anti-flicker off.
 awk 'index($0, "case 0x80000e0: { // SET FPS"){f=1;next} f&&/^        case 0x/{exit} f' "$F" | grep -q 'tisp_ae_trig()' && no "SetSensorFPS must not call tisp_ae_trig (vendor tisp_set_fps)"
 grep -q '^static uint32_t t31_flicker_hz = 50;' "$F" && grep -q '_flicker_t.data\[0\] = t31_flicker_hz;' "$F" || no "anti-flicker must keep the vendor flicker_hz (init 50, unchanged when off)"
+# openimp #1149: vendor Tiziano_ae0_fpga hands ae0_weight_mean2 the tiziano_ae_para_addr block, so arg12 / arg13 (zone
+# correction gate *(arg12+0x24), *(arg13+4)) are _exp_parameter and &_ae_stat (linear and WDR).  _scene_para /
+# ae_scene_mode_th switched the correction on for every T31 bin (_exp_parameter[9] = 0 there): AE 11-16 % brighter.
+w=$(awk '/^static void tiziano_ae0_select_wrapper_inputs\(/{f=1; b=""} f{b=b $0 "\n"} f&&/^}/{f=0; o=b} END{printf "%s", o}' "$F")
+printf '%s\n' "$w" | grep -q '\*awb_cfg = (void \*)&_exp_parameter;' && printf '%s\n' "$w" | grep -q '\*corr_cfg = (void \*)&_ae_stat;' ||
+	no "ae0_weight_mean2 arg12/arg13 must be _exp_parameter / &_ae_stat (vendor tiziano_ae_para_addr block)"
+printf '%s\n' "$w" | grep -vE '^ *(/?\*)' | grep -qE '_scene_para|ae_scene_mode_th' && no "ae0_weight_mean2 correction gate must not read _scene_para / ae_scene_mode_th"
 [ $fail = 0 ] && echo "check_t31_ae_ctrls: ok"
 exit $fail

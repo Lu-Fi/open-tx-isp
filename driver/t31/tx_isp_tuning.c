@@ -4640,13 +4640,25 @@ static void tiziano_ae0_select_wrapper_inputs(void **awb_cfg, void **corr_cfg,
 					      int32_t *corr_param_a,
 					      int32_t *corr_param_b)
 {
-    const int wdr = (data_b0e10 != 0);
-
+    /*
+     * openimp #1149: the vendor (tx-isp-t31.ko H20221206a, tiziano_ae_para_addr
+     * 0x63fc4) fills the ae0_weight_mean2 stack block DAT_000d4b04.. with
+     * [.., _ae_parameter, _ae_zone_weight, _exp_parameter, &_ae_stat,
+     * _scene_roui_weight, _scene_roi_weight, _log2_lut, _weight_lut,
+     * &_AePointPos] (same block in linear and WDR mode).  Tiziano_ae0_fpga
+     * (0x619d8) passes it unchanged, so the zone-correction gate in
+     * ae0_weight_mean2 (0x5fe8c: *(arg12 + 0x24) != 0 && *(arg13 + 4) != 1)
+     * reads _exp_parameter[9] and the AE stable flag _ae_stat[1].  Passing
+     * _scene_para / ae_scene_mode_th here enabled the dark/net/bright zone
+     * correction, which the vendor never runs with the T31 bins (all 104
+     * ingenic-sdk T31 bins have _exp_parameter[9] = 0, _scene_para[9] != 0):
+     * AE settled 11-16 % higher in EV than the vendor in the light box.
+     * The vendor's arg16/arg17 (_log2_lut, _weight_lut) are never read.
+     */
     if (awb_cfg)
-        *awb_cfg = wdr ? (void *)&_scene_para_wdr : (void *)&_scene_para;
+        *awb_cfg = (void *)&_exp_parameter;
     if (corr_cfg)
-        *corr_cfg = wdr ? (void *)&ae_scene_mode_th_wdr
-                        : (void *)&ae_scene_mode_th;
+        *corr_cfg = (void *)&_ae_stat;
     if (r_corr)
         *r_corr = (int32_t *)_scene_roui_weight.data;
     if (b_corr)
