@@ -129,6 +129,7 @@ Each item names the switch that restores the vendor behaviour where one exists.
 | `oimp_awb_plus` | T31 `awb_gw_fallback` (1 gray world / 2 hold last / 3 both on a failed CT detection), `awb_ev_blend`, `awb_sat_weight`; T21 / T23 `awb_ev_blend`, `awb_sat_weight`; T10 / T20 / T30 `awb_hold_last` (#1133; see the AWB study row above) | T10, T20, T21, T23, T30, T31 | off (all 0 = vendor AWB) | default; every switch `0` at runtime (sysfs, `0644`) | **merged into `next` 2026-12-03 (e506ce692), default off**; host-proven (switch-off = vendor: check-soc, T31 Unicorn oracle 768 frames 0 mismatches); T31 light-box pass 2026-12-03 (vendor x3 vs open x2 per mode): CT-switch settle and EV-threshold gain step equal for every mode; dimming-sweep WB excursion vendor 8.4 %, stock 9.7 %, gw 8.9-10.2 %, evb 9.4 % (equal), sat1 11.6 % (worse); the CT detection never failed in the box scene (`awb_gwfb_detect_fail` 0), so gw1-3 never engaged (colour-card row still to run); defaults stay 0, any non-zero default needs the user |
 | `oimp_flicker_plus` | `ae_flicker_detect` (observer), `antiflicker_auto` (AUTO); tuning `ae_flicker_thr/_tol/_n/_hist` (T41 vendor 20 / 30 / 14 / 5), `antiflicker_auto_hold` (1500 AE runs); read-only `ae_flicker_state`, `ae_flicker_figure`, `ae_flicker_raised` | T21, T23, T31 | 0 / 0 | both 0 (runtime, sysfs) | merged 2026-12-03, host-proven (byte-exact vs the T41 vendor detector, T31 AUTO-off self oracle); light-box rows owed (needs a flicker source) |
 | `oimp_gamma_plus` | `gamma_ev_knot` (10 EV knots, integration lines x gain), `gamma_ev_str` (10 strengths 0..255), `gamma_ev_fixed` (1 = user curve stopped the law, write 0 to resume); read-only `gamma_ev_strength`, `gamma_ev_now`, `gamma_ev_updates` | T21, T23, T31 | strengths all 255 (= vendor LUT, byte-identical registers) | `gamma_ev_str` all 255 (runtime, sysfs; takes effect on the next EV change) | merged 2026-12-03, host-proven (core = the T41 gamma functions on 22 000 cases, default identity asserted); light-box rows owed (noise_gain.*, night rows; day rows unchanged); per-sensor knot sets are recommendations only |
+| `oimp_dn_plus` (part 1: figure) | `dn_vis` (switch), tuning `dn_vis_min_g` (4), `dn_vis_sat_g` (250), `dn_vis_ir_rg/_bg` (IR point, Q10, 0 = unset); read-only `dn_vis_figure`, `dn_vis_spread`, `dn_vis_offset`, `dn_vis_rg`, `dn_vis_bg`, `dn_vis_zones`, `dn_vis_frames` | T31 | 0 (off) | `dn_vis=0` (runtime, sysfs) | merged 2026-12-03, observer only (decides nothing), host-tested on synthetic zones; the day/night decision using it is a timps design (openimp #1162, open); light-box row `dn.vis_dim` owed |
 
 **oimp_flicker_plus** (openimp #1161, `driver/common/tx_isp_flicker.h`): the T41 vendor mains-flicker detector
 (`tisp_ae_fliker_detect`, tx-isp-t41.ko .text+0x29380, ported from the T41 body with the full 900-byte zone sample; the
@@ -152,6 +153,13 @@ linear LUT (WDR LUT untouched). Default: all strengths 255, the writer gets the 
 registers), no extra writes. A user curve (SetGammaAttr -> `tisp_s_Gamma`) stops the law like the T41 fixed curve. The
 old bins have no gamma knots: per-sensor values are recommendations derived from the T41 bins (openimp #1163), not
 defaults.
+
+**oimp_dn_plus, part 1** (openimp #1162, `driver/common/tx_isp_dn_vis.h`): an IR-corrected visible-light figure for
+the user-space day/night decision. Under IR light alone every AWB zone sits on one sensor IR point in raw R/G, B/G;
+visible light adds colour. `dn_vis_spread` = luma-weighted mean distance of the zones from their mean point (IR point
+cancels, no calibration), `dn_vis_offset` = distance of the mean point from a configured IR point, `dn_vis_figure` = the
+larger (all Q10). T31 observer in `Tiziano_awb_fpga` after the stock zone loop (stats read-only), zones gated by the
+stock pixel threshold and a green-mean window. Off by default; nothing in the driver acts on it.
 
 **Review fixes 2026-12-03** (OIMP Plus review, audit/oimpplus1203; defaults unchanged, off = vendor):
 - `ae_speed=2` keeps the #1126 rules on every SoC that offers it: the set boost acts on the fall step only and one fall run at most halves the EV (T31 C law; T21 / T23 hooks in the lifted stock law; T40 rise boost from the bin, its law already clamps the fall at 0.5); on T41 set 2 runs as set 1 (#1157).

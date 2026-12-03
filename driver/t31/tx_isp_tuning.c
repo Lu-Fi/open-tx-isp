@@ -19667,6 +19667,13 @@ out:
 	t31_awb_selftest = 0;
 }
 
+/* openimp #1162 oimp_dn_plus: switch + observer defined after Tiziano_awb_fpga (keeps the stock .bss order) */
+#define OIMP_DNV_BSS __attribute__((section(".bss.oimp_dnv")))
+static unsigned int dn_vis OIMP_DNV_BSS;
+static noinline __attribute__((noipa)) void t31_dn_vis_frame(const uint32_t *r, const uint32_t *g, const uint32_t *b,
+		const uint32_t *p, uint32_t pix_th);
+
+
 /* OEM-matched Tiziano_awb_fpga: compute per-zone rg/bg ratios in Q-format
  * with _awb_cof calibration coefficients, matching the OEM exactly.
  *
@@ -19776,6 +19783,8 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 
 	/* the zone block above is from this statistics frame (GetAwbZone) */
 	awb_zone_attr_stamp = jiffies | 1UL;
+	if (unlikely(ACCESS_ONCE(dn_vis)))	/* #1162 oimp_dn_plus observer (read-only on the stats), default off */
+		t31_dn_vis_frame(stats_r, stats_g, stats_b, stats_p, _pixel_cnt_th);
 
 	fpga_diag_count++;
 
@@ -20101,6 +20110,41 @@ static int Tiziano_awb_fpga(const uint32_t *stats_r,
 			mf_words[3], mf_words[4], mf_words[5]);
 
 	return Tiziano_awb_set_gain(_awb_mf_para, _AwbPointPos[0], _wb_static);
+}
+
+/* openimp #1162 oimp_dn_plus (OIMP Plus, beyond vendor, default off): IR-corrected visible-light figure from the AWB
+ * zone sums (driver/common/tx_isp_dn_vis.h), read-only for the user-space day/night decision.  dn_vis=1 turns the
+ * observer on; dn_vis_figure / _spread / _offset / _rg / _bg / _zones / _frames are the results (Q10). */
+#include "../common/tx_isp_dn_vis.h"
+#define OIMP_DNV_DATA __attribute__((section(".data.oimp_dnv")))
+static struct tx_isp_dn_vis_cfg dn_vis_cfg OIMP_DNV_DATA = { 0, 4, 250, 0, 0 };
+static struct tx_isp_dn_vis dn_vis_st OIMP_DNV_BSS;
+module_param(dn_vis, uint, 0644);
+MODULE_PARM_DESC(dn_vis, "oimp_dn_plus: 1 = compute the IR-corrected visible-light figure from the AWB zones (default 0 = off, beyond vendor)");
+module_param_named(dn_vis_min_g, dn_vis_cfg.min_g, uint, 0644);
+MODULE_PARM_DESC(dn_vis_min_g, "oimp_dn_plus: zone green mean floor (8-bit zone mean unit, default 4)");
+module_param_named(dn_vis_sat_g, dn_vis_cfg.sat_g, uint, 0644);
+MODULE_PARM_DESC(dn_vis_sat_g, "oimp_dn_plus: zone green mean ceiling (default 250, 0 = none)");
+module_param_named(dn_vis_ir_rg, dn_vis_cfg.ir_rg, uint, 0644);
+MODULE_PARM_DESC(dn_vis_ir_rg, "oimp_dn_plus: IR point raw R/G, Q10 (0 with dn_vis_ir_bg 0 = not set, offset 0)");
+module_param_named(dn_vis_ir_bg, dn_vis_cfg.ir_bg, uint, 0644);
+MODULE_PARM_DESC(dn_vis_ir_bg, "oimp_dn_plus: IR point raw B/G, Q10");
+module_param_named(dn_vis_figure, dn_vis_st.figure, uint, 0444);
+module_param_named(dn_vis_spread, dn_vis_st.spread, uint, 0444);
+module_param_named(dn_vis_offset, dn_vis_st.offset, uint, 0444);
+module_param_named(dn_vis_rg, dn_vis_st.mean_rg, uint, 0444);
+module_param_named(dn_vis_bg, dn_vis_st.mean_bg, uint, 0444);
+module_param_named(dn_vis_zones, dn_vis_st.zones, uint, 0444);
+module_param_named(dn_vis_frames, dn_vis_st.frames, uint, 0444);
+
+static noinline __attribute__((noipa)) void t31_dn_vis_frame(const uint32_t *r, const uint32_t *g, const uint32_t *b,
+		const uint32_t *p, uint32_t pix_th)
+{
+	struct tx_isp_dn_vis_cfg cfg = dn_vis_cfg;
+
+	if (cfg.min_pix < pix_th)
+		cfg.min_pix = pix_th;	/* the stock AWB pixel threshold (_pixel_cnt_th) */
+	tx_isp_dn_vis_frame(&dn_vis_st, &cfg, r, g, b, p, AWB_STATS_ZONES);
 }
 
 static int JZ_Isp_Get_Awb_Statistics(void *buffer, uint32_t flags)

@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: oimp_dn_plus part 1: IR-corrected visible-light figure on T31 (openimp #1162, OIMP Plus)
+
+- `driver/common/tx_isp_dn_vis.h`: from the raw AWB zone sums (R, G, B, pixel count): `spread` = luma-weighted mean
+  |rg - mean_rg| + |bg - mean_bg| (under IR alone all zones sit on the sensor IR point, so it stays near 0; visible light
+  on coloured parts raises it), `offset` = distance of the mean point from an optional IR point, `figure` = max (Q10).
+  32-bit zone ratios, two 64-bit divisions (`div64_u64`) per frame.
+- T31: observer `t31_dn_vis_frame` called from `Tiziano_awb_fpga` after the stock zone loop when `dn_vis=1` (default
+  0); module parameters `dn_vis`, `dn_vis_min_g`, `dn_vis_sat_g`, `dn_vis_ir_rg/_bg`, read-only `dn_vis_figure/_spread/
+  _offset/_rg/_bg/_zones/_frames`. The driver decides nothing; the decision design (hysteresis, dwell, anti-pumping,
+  fast return) is for the timps day/night thread (openimp #1162 stays open).
+- Proof: `tests/dn_vis_host.c` (synthetic zones: IR-only scenes figure <= 11, IR + visible lamp on a quarter of the
+  scene 309, coloured daylight 459, grey scene under a warm lamp offset 947 with the IR point; dark / clipped / empty
+  zones ignored), guard `tests/check_dn_vis_1162.sh`. check-soc t31: only `Tiziano_awb_fpga` (+ new
+  `t31_dn_vis_frame`). Not device-tested: box row `dn.vis_dim` owed.
+
 ## 2026-12-03: oimp_gamma_plus: EV-driven gamma strength on T31 / T23 / T21 (openimp #1163, OIMP Plus)
 
 - `driver/common/tx_isp_gamma_plus.h`: the T41 vendor gamma law as a shared core: `tisp_gamma_interp_by_ev` (ten EV
