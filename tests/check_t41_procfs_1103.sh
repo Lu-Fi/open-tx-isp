@@ -9,7 +9,9 @@
 #           isp_framesource_show, 2048), filled in the FS probe, readable isp_framesource_show 0xfec8.
 # No proc fops may point at t41_unrecovered_proc_open (open = -EOPNOTSUPP).
 # isp-w00 / isp-w01 writes: stock video_input_cmd_set 0x5e20 and isp_csi_cmd_set 0x7bb0 (tx-isp-t41.ko md5 4bf4e6fb).
-# --mutate: five reverted pieces must fail the check.
+# isp-w02 / isp-ivdc / core info writes: stock isp_vic_cmd_set 0x3904, proc_ivdc_writel 0xe138, isp_save_cmd_set 0x6fbd8
+# (4bf4e6fb): fops wired, snapraw buffer + MDMA call shape, snapyuv IVDC regs, tx_isp_core_ioctl_mask = ushort [12].
+# --mutate: nine reverted pieces must fail the check.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver/t41}
 f=$d/tx_isp_t41_recovered.c
@@ -39,7 +41,16 @@ need=[(body('dump_aisp_info_open'), r'single_open_size\([^;]*aisp_core_debug_sho
       (src, r'isp_csi_fops\.write = t41_isp_csi_cmd_set;', 'isp_csi_fops.write (isp-w01, stock isp_csi_cmd_set 0x7bb0)'),
       (body('t41_video_input_cmd_set'), r'op = \*\(void \*\*\)\(\*\(uintptr_t \*\)core \+ 0x10\);[\s\S]*op = \*\(void \*\*\)\(\*\(uintptr_t \*\)core \+ 0x1c\);', 'w00: g_register +0x10 / s_register +0x1c'),
       (body('t41_isp_csi_cmd_set'), r'\*\(uint32_t \*\)\(dev \+ 0x174\) = 3;[\s\S]*csi_phy_start\(dev, 0\);', 'w01 reset: state +0x174 = 3, csi_phy_start(dev, 0)'),
-      (body('video_input_cmd_show'), r'la %0, t41_vin_cmd_text', 'isp-w00 shows the w00 command text')]
+      (body('video_input_cmd_show'), r'la %0, t41_vin_cmd_text', 'isp-w00 shows the w00 command text'),
+      (src, r'isp_vic_frd_fops\.write = t41_isp_vic_cmd_set;', 'isp_vic_frd_fops.write (isp-w02, stock isp_vic_cmd_set 0x3904)'),
+      (fops('ivdc_proc_fops'), r'\.write = t41_proc_ivdc_writel,', 'ivdc_proc_fops.write (stock proc_ivdc_writel 0xe138)'),
+      (fops('isp_info_proc_fops'), r'\.write = t41_isp_save_cmd_set,', 'isp_info_proc_fops.write (stock isp_save_cmd_set 0x6fbd8)'),
+      (body('t41_isp_vic_cmd_set'), r'vic_mdma_enable\(vic, 0, 0, fmt != 7 && [^;]*\+ 0x94\) != 0, num,\s*\*\(uint32_t \*\)\(vic \+ 0x1a8\), fmt\);', 'w02 snapraw: vic_mdma_enable(vic, 0, 0, wdr, num, paddr, fmt)'),
+      (body('t41_isp_vic_cmd_set'), r'bpl = \*\(uint32_t \*\)\(vic \+ 0x114\) \* 3 >> 1;', 'w02 snapraw: NV12 line = width * 3 / 2'),
+      (body('t41_proc_ivdc_writel'), r'\*\(uint32_t \*\)\(regs \+ 0xbc\) = stride << 16 \| stride;', 'ivdc snapyuv: stride register +0xbc'),
+      (src, r'module_param_array_named\(tx_isp_core_ioctl_mask, t41_core_ioctl_mask, ushort, NULL, 0\);', 'tx_isp_core_ioctl_mask is the stock ushort [12] array'),
+      (src, r'static char t41_vic_dir_buf\[64\][^;]*= "/tmp";', 'snapraw dir default /tmp (stock .data 0xfac)'),
+      (src, r'static uint32_t t41_snapraw_mode [^;]*= 2;', 'snapraw mode default 2 (stock .data 0xfa8)')]
 for txt,rx,msg in need:
     if not re.search(rx, txt): print('missing: '+msg); bad=1
 if re.search(r'\.open = t41_unrecovered_proc_open', src): print('a proc fops still opens t41_unrecovered_proc_open'); bad=1
@@ -61,7 +72,11 @@ for m in 's/    return (int32_t)a2;/    return 0;/' \
 	 's/    .open = (int (\*)(struct inode \*, struct file \*))proc_ivdc_open,/    .open = t41_unrecovered_proc_open,/' \
 	 's/	isp_framesource_fops.open = dump_isp_framesource_open;/	isp_framesource_fops.open = NULL;/' \
 	 's/    .write = t41_video_input_cmd_set,//' \
-	 's/(dev + 0x174) = 3;/(dev + 0x170) = 3;/'; do
+	 's/(dev + 0x174) = 3;/(dev + 0x170) = 3;/' \
+	 's/    isp_vic_frd_fops.write = t41_isp_vic_cmd_set;.*//' \
+	 's/    .write = t41_proc_ivdc_writel,//' \
+	 's/bpl = \*(uint32_t \*)(vic + 0x114) \* 3 >> 1;/bpl = *(uint32_t *)(vic + 0x114) * 3;/' \
+	 's/t41_snapraw_mode __attribute__((section(".data.t41_1103w"))) = 2;/t41_snapraw_mode __attribute__((section(".data.t41_1103w"))) = 0;/'; do
 	n=$((n + 1)); sed "$m" "$f" > "$tmp/t.c"
 	cmp -s "$f" "$tmp/t.c" && { echo "check_t41_procfs_1103: mutation $n did not apply"; exit 1; }
 	run "$tmp/t.c" >/dev/null && { echo "check_t41_procfs_1103: mutation $n not detected"; exit 1; }

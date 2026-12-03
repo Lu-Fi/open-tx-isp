@@ -45,6 +45,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tx_isp_ae_speed_div_u64` (`div_u64` in the kernel, plain `/` in the host tests; results unchanged).
 - Guard: `driver/t31/Kbuild` checks the linked object for libgcc helper imports before modpost (as driver/t40/Kbuild),
   `tests/t31_ko_libgcc_check.sh` (`make check`) checks the Kbuild rule, the header and any built T31 ko (`T31_NM`).
+## 2026-12-03: T41 /proc/jz/isp write handlers isp-w02, isp-ivdc and the core info entry readable from stock (openimp #1103)
+
+- `driver/t41/tx_isp_t41_recovered.c`: the stock `.write` handlers were not wired (lifted bodies unusable). New
+  readable `t41_isp_vic_cmd_set` (stock `isp_vic_cmd_set` 0x3904: `snapraw <vinum> [num]` RAW / NV12 grab through VIC
+  MDMA into `<dir>/snapN.raw`, `mode 0|1|2`, `dir`, `help`), `t41_proc_ivdc_writel` (0xe138: `snapyuv`,
+  `set_msca_ivdc`, `ivdc_vb_cnt`, `mode`, `dir`, usage) and `t41_isp_save_cmd_set` (0x6fbd8: `savenv12`, `get_vb`,
+  `ae_kthread`, `get_imask`, `set_imask`), wired into `isp_vic_frd_fops`, `ivdc_proc_fops`, `isp_info_proc_fops`
+  like stock (tx-isp-t41.ko 4bf4e6fb). Defaults like stock: snapraw mode 2, dirs `/tmp`.
+- `tx_isp_core_ioctl_mask` is the stock `ushort [12]` module parameter array again (was one int); the lifted mask
+  lookup in `isp_core_tunning_default_ioctl` read `*(u16 *)(id >> 4)` (NULL page; the function is still an
+  unrecovered stub, so it was not reachable).
+- Fixes against stock (crash / leak only): command buffers freed on every return, `filp_open` errors checked,
+  `dir` without a name ignored (stock `memcpy(count - 5)`), the isp_save command copy bounded (stock: 32-byte .bss
+  buffer, 256-byte stack copy), snapyuv timeout frees with the allocator of its mode, `ae_kthread 0` without
+  threads does not stop NULL.
+- Guard `tests/check_t41_procfs_1103.sh --mutate` (9 mutations). QEMU T41: help / mode / dir / snapraw / ivdc
+  commands / get_imask / set_imask / get_vb / ae_kthread 0 without oops.
 
 ## 2026-12-03: oimp_awb_plus review M2 / M6: T31 `awb_det_ev` diagnostics, sat_weight input check (openimp #1133)
 

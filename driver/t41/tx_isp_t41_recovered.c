@@ -860,8 +860,9 @@ module_param_named(ae_speed_hist, t41_ae_speed_custom[4], uint, 0644);
 MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length - no T41 word, ignored");
 static struct tx_isp_ae_speed_state t41_ae_speed_st[2] T41AES;
 
-static int tx_isp_core_ioctl_mask;
-module_param(tx_isp_core_ioctl_mask, int, 0);
+static int tx_isp_core_ioctl_mask;	/* lifted word, only the dead lifted isp_save_cmd_set uses it */
+extern unsigned short t41_core_ioctl_mask[12];	/* openimp #1103: stock ushort [12] param (.bss+0x160) */
+module_param_array_named(tx_isp_core_ioctl_mask, t41_core_ioctl_mask, ushort, NULL, 0);
 /* Real ISP bypass (IMP_ISP_Tuning_SetISPBypass(DISABLE) / RAW capture, #125): route
  * frame channel 0 to the VIC frame-channel (MDMA) ops.  Off by default: the
  * request is refused and nothing changes. */
@@ -7184,8 +7185,12 @@ static struct file_operations isp_core_tunning_fops = {
     .open = (int (*)(struct inode *, struct file *))isp_core_tunning_open,
     .release = (int (*)(struct inode *, struct file *))isp_core_tunning_release,
 };
-static struct file_operations isp_info_proc_fops = {
+ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos);	/* #1103, end of file */
+ssize_t t41_proc_ivdc_writel(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos);
+ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos);
+static struct file_operations isp_info_proc_fops = {	/* stock .data 0x5e4c: .write = isp_save_cmd_set (0x6fbd8) */
     .owner = THIS_MODULE,
+    .write = t41_isp_save_cmd_set,
     .llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
     .read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
     .open = dump_isp_info_open,
@@ -7199,10 +7204,10 @@ static struct file_operations ivdc_misc_fops = {
     .release = (int (*)(struct inode *, struct file *))ivdc_misc_release,
 };
 /* openimp #1103: stock ivdc_proc_fops (tx-isp-t41.ko md5 61eb2efa .data 0x1508): seq trio, .open = proc_ivdc_open
- * (0xde0c).  The stock .write proc_ivdc_writel (0xe138) is not wired: its lifted body still has level-only isp_printf
- * print tails (#1139). */
+ * (0xde0c), .write = proc_ivdc_writel (0xe138, readable t41_proc_ivdc_writel at the end of this file). */
 static struct file_operations ivdc_proc_fops = {
     .owner = THIS_MODULE,
+    .write = t41_proc_ivdc_writel,
     .open = (int (*)(struct inode *, struct file *))proc_ivdc_open,
     .llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
     .read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
@@ -9911,6 +9916,7 @@ int tx_isp_vic_probe(struct platform_device *pdev)
      * isp-w02 failed); filled here so the object stays where it was (layout) */
     isp_vic_frd_fops.owner = THIS_MODULE;
     isp_vic_frd_fops.open = dump_isp_vic_frd_open;
+    isp_vic_frd_fops.write = t41_isp_vic_cmd_set;	/* openimp #1103: stock .write isp_vic_cmd_set (0x3904) */
     isp_vic_frd_fops.llseek = seq_lseek;
     isp_vic_frd_fops.read = seq_read;
     isp_vic_frd_fops.release = single_release;
@@ -18834,9 +18840,7 @@ uint32_t isp_core_tunning_default_ioctl_isra_80(uintptr_t a0, uint32_t a1)
     v0 = (uintptr_t)v0 >> 4;
     if (v1 == 0) { goto isp_core_tunning_default_ioctl_isra_800xb0; }
 
-    v1 = 0x0;
-
-    v0 = *(uint16_t *)((char *)v0 + 0);
+    v0 = t41_core_ioctl_mask[(uintptr_t)v0];	/* openimp #1103: was *(u16 *)(id >> 4) (NULL page), stock lhu mask[id >> 4] */
     v1 = a2 & 15;
     v0 = (uintptr_t)v0 >> (uintptr_t)v1;
     v0 = (uintptr_t)v0 & 1;
@@ -137159,4 +137163,502 @@ noinline ssize_t t41_isp_csi_cmd_set(struct file *file, const char __user *ubuf,
 	if (!small)
 		private_kfree(buf);
 	return ret;
+}
+
+/* openimp #1103: T41 /proc/jz/isp isp-w02 (isp_vic_cmd_set), isp-ivdc (proc_ivdc_writel) and the core info entry
+ * (isp_save_cmd_set) write handlers, readable from stock tx-isp-t41.ko (md5 4bf4e6fb).  Strings are the stock per-object
+ * $LC strings; buffers and state live in own sections so no recovered object moves.  Differences to stock (all crash
+ * or leak fixes, no other behaviour): command buffers are freed on every return path, filp_open errors are checked
+ * (stock writes through an ERR_PTR), "dir" needs a name (stock memcpy(count - 5) with count 4), the isp_save copy is
+ * bounded (stock copies count bytes into a 32-byte .bss buffer / 256-byte stack buffer), the ivdc snapyuv timeout frees
+ * the buffer with the allocator of its mode (stock always dma_free_coherent), snapraw without a synced sensor attr is
+ * refused (stock reads +0x80 of NULL), "ae_kthread 0" without threads does not kthread_stop(NULL). */
+T41W_S(t41w_c_ae_kthread, "ae_kthread");
+T41W_S(t41w_c_dir, "dir");
+T41W_S(t41w_c_get_imask, "get_imask");
+T41W_S(t41w_c_get_vb, "get_vb");
+T41W_S(t41w_c_help, "help");
+T41W_S(t41w_c_ivdc_vb_cnt, "ivdc_vb_cnt");
+T41W_S(t41w_c_mode, "mode");
+T41W_S(t41w_c_savenv12, "savenv12");
+T41W_S(t41w_c_set_imask, "set_imask");
+T41W_S(t41w_c_set_msca_ivdc, "set_msca_ivdc");
+T41W_S(t41w_c_snapraw, "snapraw");
+T41W_S(t41w_c_snapyuv, "snapyuv");
+T41W_S(t41w_fmt_snap, "%s/snap%d.%s");						/* vic $LC44 */
+T41W_S(t41w_nv12, "nv12");								/* vic $LC45 */
+T41W_S(t41w_raw, "raw");								/* vic $LC46 */
+T41W_S(t41w_vic_fn, "isp_vic_cmd_set");
+T41W_S(t41w_vinum, "[%s %d] [ %s:%d ] vinum %d is wrong!!!\n");			/* $LC34 */
+T41W_S(t41w_vinfo, "vinum is %d, width is %d, height is %d, imagesize is %d\n, snap num is %d, buf size is %d");
+T41W_S(t41w_width, "Can't output the width(%d)!\n");				/* $LC36 */
+T41W_S(t41w_busy, "The node is busy!\n");						/* $LC37 */
+T41W_S(t41w_m0, "Enter mode 0!!!\n");
+T41W_S(t41w_m1, "Enter mode 1!!!\n");
+T41W_S(t41w_m2err, "Enter mode 2. snapraw error !!!\n");				/* $LC40 */
+T41W_S(t41w_m2, "Enter mode 2!!!\n");
+T41W_S(t41w_merr, "snapraw mode error!\n");					/* $LC42 */
+T41W_S(t41w_paddr, "func is %s,line is %d,snap paddr is 0x%x,imagesize is %d,width is %d,hegiht is %d\n");
+T41W_S(t41w_tmo, "snapraw timeout!\n");						/* $LC65 */
+T41W_S(t41w_nosup, "Can not support this snapraw mode!!!");			/* $LC48 */
+T41W_S(t41w_modeset, "snapraw mode set to %d\n");				/* $LC49 */
+T41W_S(t41w_dirlen, "The directory name cannot exceed %d characters !!!\n");	/* $LC51 */
+T41W_S(t41w_dirset, "snapraw dir set to [%s]\n");				/* $LC52 */
+T41W_S(t41w_nn, "\n\n");								/* $LC54 */
+T41W_S(t41w_help, "help:\n");
+T41W_S(t41w_h1, "\t cmd:\n");
+T41W_S(t41w_h2, "\t\t snapraw\n");
+T41W_S(t41w_h3, "\t\t\t use cmd \" snapraw\" you should set ispmem first!!!!!\n");
+T41W_S(t41w_h4, "\t\t\t please use this cmd: \n\t\"echo snapraw savenum > /proc/jz/isp/isp-w02\"\n");
+T41W_S(t41w_h5, "\t\t\t \"snapraw\"  is cmd; \n");
+T41W_S(t41w_h6, "\t\t\t \"savenum\" is the num of you save raw picture.\n ");
+T41W_S(t41w_h7, "\t\t saveraw\n");
+T41W_S(t41w_h8, "\t\t\t please use this cmd: \n\t\"echo saveraw savenum > /proc/jz/isp/isp-w02\"\n");
+T41W_S(t41w_h9, "\t\t\t \"saveraw\"  is cmd; \n");
+T41W_S(t41w_ivdc_fn, "proc_ivdc_writel");
+T41W_S(t41w_ivkm, "[%s %d] ivdc kmalloc cmd buf Failed\n");			/* ivdc $LC34 */
+T41W_S(t41w_ivcp, "[%s %d] [%s %d] copy_from_user Failed\n");			/* $LC35 */
+T41W_S(t41w_wait, "wait...\n");							/* $LC37 */
+T41W_S(t41w_yerr, "snapyuv mode error!\n");					/* $LC55 */
+T41W_S(t41w_yalloc, "[%s %d] dma alloc snap image buffer Failed\n");		/* $LC56 */
+T41W_S(t41w_ypic, "snap picture width = %d, height = %d, size = %d, paddr = 0x%08x, paddr_uv = 0x%08x\n\n");
+T41W_S(t41w_yfmt, "%s/snap0.%s");						/* $LC60 */
+T41W_S(t41w_yuv, "yuv");								/* $LC61 */
+T41W_S(t41w_yend, "ivdc snap picture end\n");					/* $LC62 */
+T41W_S(t41w_ytmo, "ivdc snapyuv timeout!\n");					/* $LC59 */
+T41W_S(t41w_vbold, "ivdc_fmt_cnt old is %d, will set %d\n");			/* $LC40 */
+T41W_S(t41w_vbsmall, "ivdc_vb_cnt small, you need to reconfigure!\n");		/* $LC41 */
+T41W_S(t41w_ymode, "snapyuv mode set to %d\n");					/* $LC44 */
+T41W_S(t41w_n, "\n");
+T41W_S(t41w_u1, "\t Usage: echo snapyuv > /proc/jz/isp/isp-ivdc\n");
+T41W_S(t41w_u2, "\t Usage: echo set_msca_ivdc > /proc/jz/isp/isp-ivdc\n");
+T41W_S(t41w_u3, "\t Usage: echo ivdc_vb_cnt 500000 > /proc/jz/isp/isp-ivdc\n");
+T41W_S(t41w_save_fn, "isp_save_cmd_set");
+T41W_S(t41w_snum, "[ %s:%d ] The number of the frames that need to be is %d\n");	/* save $LC3 */
+T41W_S(t41w_hash, "####################################################################################################\n");
+T41W_S(t41w_smax, "#########    WARNING : savenum value exceed the limit, max savenum is %d ##########\n");
+T41W_S(t41w_swait, "[ %s:%d ] Please wait !!!%d \n");			/* $LC18 */
+T41W_S(t41w_svaddr, "[ %s:%d ] save vaddr is 0x%x\n");				/* $LC19 */
+T41W_S(t41w_sfile, "/tmp/savenv12-%d.%s");					/* $LC20 */
+T41W_S(t41w_scur, "[ %s:%d ] The number of frames currently being saved is %d\n");	/* $LC22 */
+T41W_S(t41w_aep, "ae_process");
+T41W_S(t41w_fsw, "fs_work");
+T41W_S(t41w_kfail, "[%s %d] [%s,%d] kthread_run was failed!\n");		/* $LC7 */
+T41W_S(t41w_aeerr, "[%s,%d] ae_kthread parameter is %d, error!\n");		/* $LC9 */
+T41W_S(t41w_imask, "ioctl mask:");						/* $LC11 */
+T41W_S(t41w_imv, " 0x%04x,");							/* $LC12 */
+T41W_S(t41w_nosupc, "The cmd is not support!\n");				/* $LC15 */
+
+static char t41_vic_cmd_buf[33] __attribute__((section(".bss.t41_1103w")));	/* stock vic_cmd_buf .bss+0x24 */
+static char t41_ivdc_cmd_buf[33] __attribute__((section(".bss.t41_1103w")));	/* stock ivdc_cmd_buf .bss+0x37c */
+static char t41_save_cmd_buf[320] __attribute__((section(".bss.t41_1103w")));	/* stock isp_save_cmd_buf .bss+0x4f70 (32); set_imask
+										 * steps up to 12 * 4 bytes past a 256-byte command */
+static char t41_vic_dir_buf[64] __attribute__((section(".data.t41_1103w"))) = "/tmp";	/* stock .data+0xfac */
+static char t41_ivdc_dir_buf[64] __attribute__((section(".data.t41_1103w"))) = "/tmp";	/* stock .data+0x1574 */
+static uint32_t t41_snapraw_mode __attribute__((section(".data.t41_1103w"))) = 2;	/* stock snapraw_mode .data+0xfa8 = 2 */
+static uint8_t t41_snapyuv_mode __attribute__((section(".bss.t41_1103w")));	/* stock snapyuv_mode .bss+0x39c (u8) */
+
+/* the stock "strncmp" loops of these handlers: first n bytes equal, stopping early at a common NUL */
+static int t41w_cmd(const char *buf, const char *cmd, size_t n) { return !strncmp(buf, cmd, n); }
+
+/* save n bytes from vaddr to <name> with the kernel address limit (stock filp_open 0x301 O_WRONLY|O_CREAT|O_TRUNC,
+ * 0766, vfs_write at f_pos, filp_close) */
+static void t41w_save_file(const char *name, const void *vaddr, size_t n)
+{
+	struct file *fp = private_filp_open(name, 0x301, 0x1f6);
+	mm_segment_t old;
+
+	if (IS_ERR_OR_NULL(fp))
+		return;
+	old = get_fs();
+	set_fs(KERNEL_DS);
+	private_vfs_write(fp, vaddr, n, &fp->f_pos);
+	private_filp_close(fp, NULL);
+	set_fs(old);
+}
+
+/* stock isp_vic_cmd_set 0x3904..0x4288 (.write of isp_vic_frd_fops, /proc/jz/isp/isp-w02): seq->private = the VIC
+ * subdev, +0x10c the VIC device (+0x114 width, +0x118 height, +0x148 sensor attr: +0x80 format (7 = NV12), +0x94 WDR /
+ * frame mode, +0x1a8 snap paddr, +0x1ac snap vaddr, +0x1b0 MDMA completion, +0xe8 register base).
+ * "snapraw <vinum> [num]" grabs num RAW (or NV12) frames through VIC MDMA into <dir>/snapN.raw; "mode <0|1|2>" picks
+ * the buffer (kmalloc / isp_malloc_buffer / the MDNS buffer), "dir <path>" the output directory, "help" prints. */
+noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
+{
+	struct seq_file *m = file->private_data;
+	uintptr_t sd = (uintptr_t)m->private, vic = 0, attr;
+	int small = count < 33;
+	ssize_t ret = count;
+	char *buf, *end = NULL, name[64];
+	uint32_t vinum, num, bpl, isize, bsize, loops, fmt, wdr, i, off;
+	int tmo;
+
+	if (sd && sd < 0xfffff001U)
+		vic = *(uintptr_t *)(sd + 0x10c);					/* 0x3930..0x3954 */
+	if (!vic || vic >= 0xfffff001U) {
+		private_seq_printf(m, t41w_no_node);					/* 0x395c..0x3974 */
+		return m->count;
+	}
+	buf = small ? t41_vic_cmd_buf : private_kmalloc(count + 1, 0x24000c0);	/* 0x39b0..0x39d4, 0x3a20 */
+	if (!buf)
+		return -ENOMEM;
+	if (private_copy_from_user(buf, ubuf, count)) {				/* 0x39dc..0x3a00 */
+		ret = -EFAULT;
+		goto out;
+	}
+	attr = *(uintptr_t *)(vic + 0x148);
+	if (t41w_cmd(buf, t41w_c_snapraw, 7)) {					/* 0x3a30 */
+		vinum = private_simple_strtoull(buf + 8, &end, 0);		/* 0x3a5c.. */
+		num = private_simple_strtoull(end + 1, NULL, 0);
+		if (num < 2 || count == 8)
+			num = 1;
+		if (vinum) {
+			isp_printf(2, t41w_vinum, t41w_vic_fn, 1917, t41w_vic_fn, 1917, vinum);	/* 0x3ae0 */
+			ret = -1;
+			goto out;
+		}
+		if (!attr) {						/* no sensor synced yet (stock: NULL read) */
+			private_seq_printf(m, t41w_no_node);
+			ret = -ENODEV;
+			goto out;
+		}
+		bpl = *(uint32_t *)(vic + 0x114) * 2;				/* RAW16; NV12: 1.5 bytes per pixel */
+		if (*(uint32_t *)(attr + 0x80) == 7)
+			bpl = *(uint32_t *)(vic + 0x114) * 3 >> 1;
+		isize = bpl * *(uint32_t *)(vic + 0x118);
+		if (*(uint32_t *)(attr + 0x94))					/* WDR: long + short frame */
+			num <<= 1;
+		bsize = num * isize;
+		private_dma_sync_single_for_device(NULL, *(uint32_t *)(vic + 0x1a8), bsize, 2);	/* 0x3b54, stock order */
+		isp_printf(0, t41w_vinfo, 0, *(uint32_t *)(vic + 0x114), *(uint32_t *)(vic + 0x118), isize, num, bsize);
+		if (*(uint32_t *)(vic + 0x114) > 0xf00) {				/* 0x3b84 */
+			private_seq_printf(m, t41w_width, *(uint32_t *)(vic + 0x114));
+			ret = 0;
+			goto out;
+		}
+		if (*(uint32_t *)(vic + 0x1a8)) {					/* 0x3bb4 */
+			private_seq_printf(m, t41w_busy);
+			ret = 0;
+			goto out;
+		}
+		if (t41_snapraw_mode == 0) {					/* 0x3be0 */
+			uintptr_t va = (uintptr_t)private_kmalloc(bsize, 0x24000c0);
+
+			*(uint32_t *)(vic + 0x1ac) = va;
+			*(uint32_t *)(vic + 0x1a8) = private_virt_to_phys(va);
+			isp_printf(0, t41w_m0);
+		} else if (t41_snapraw_mode == 1) {				/* 0x3d00.. */
+			uint32_t pa = isp_malloc_buffer(bsize);
+
+			*(uint32_t *)(vic + 0x1a8) = pa;
+			*(uint32_t *)(vic + 0x1ac) = private_phys_to_virt(pa);
+			isp_printf(0, t41w_m1);
+			num = 1;
+		} else if (t41_snapraw_mode == 2) {				/* 0x3d50.. */
+			int r = tisp_mdns_addr_alloc(0, vic + 0x1ac, vic + 0x1a8);
+
+			if (r) {
+				isp_printf(1, t41w_m2err);
+				ret = r;
+				goto out;
+			}
+			isp_printf(0, t41w_m2);
+			num = 1;
+		} else {
+			private_seq_printf(m, t41w_merr);
+			ret = -1;
+			goto out;
+		}
+		isp_printf(0, t41w_paddr, t41w_vic_fn, 1974, *(uint32_t *)(vic + 0x1a8), isize,
+			   *(uint32_t *)(vic + 0x114), *(uint32_t *)(vic + 0x118));	/* 0x3c58 */
+		if (*(uint32_t *)(vic + 0x1a8)) {
+			wdr = *(uint32_t *)(attr + 0x94);
+			loops = wdr == 2 ? 2 : 1;
+			tmo = 600;
+			while (loops--) {						/* 0x3cd0.. */
+				if (wdr == 2)
+					*(volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) + 0x1ac) = loops ? 0x4440 : 0x4441;
+				fmt = *(uint32_t *)(attr + 0x80) == 7 ? 7 : 0;
+				vic_mdma_enable(vic, 0, 0, fmt != 7 && *(uint32_t *)(attr + 0x94) != 0, num,
+						*(uint32_t *)(vic + 0x1a8), fmt);
+				while ((long)private_wait_for_completion_timeout((struct completion *)(vic + 0x1b0), 20) < 0) {
+					if (--tmo == 0) {				/* 0x3e70..0x3ea0 */
+						private_seq_printf(m, t41w_tmo);
+						goto release;
+					}
+				}
+				vic_mdma_bypass_onoff = 0;
+				for (i = 0, off = 0; i != num; i++, off += isize) {	/* 0x3ec0.. */
+					snprintf(name, sizeof(name), t41w_fmt_snap, t41_vic_dir_buf,
+						 fmt == 7 ? i : loops + i, fmt == 7 ? t41w_nv12 : t41w_raw);
+					private_dma_cache_sync(NULL, (void *)(uintptr_t)*(uint32_t *)(vic + 0x1a8), 0x100000, 0);
+					t41w_save_file(name, (void *)(uintptr_t)(*(uint32_t *)(vic + 0x1ac) + off), isize);
+				}
+			}
+		}
+		if (t41_snapraw_mode == 2) {					/* stock .data+0xfa8 re-read */
+			if (*(uint32_t *)(attr + 0x94) == 2)
+				*(volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) + 0x1ac) = 0x4410;
+			tisp_mdns_addr_free(0);
+		}
+	} else if (t41w_cmd(buf, t41w_c_mode, 4)) {					/* 0x3fec */
+		uint32_t v = private_simple_strtoull(buf + 5, &end, 0);
+
+		t41_snapraw_mode = v;
+		if (v > 2) {
+			isp_printf(1, t41w_nosup);
+			ret = -1;
+			goto out;
+		}
+		isp_printf(0, t41w_modeset, v);
+	} else if (t41w_cmd(buf, t41w_c_dir, 3)) {					/* 0x408c */
+		if (count > 0x43) {
+			isp_printf(1, t41w_dirlen, 64);
+			ret = -1;
+			goto out;
+		}
+		if (count > 5) {
+			memset(t41_vic_dir_buf, 0, sizeof(t41_vic_dir_buf));
+			memcpy(t41_vic_dir_buf, buf + 4, count - 5);		/* drops the trailing newline */
+		}
+		isp_printf(0, t41w_dirset, t41_vic_dir_buf);
+	} else if (t41w_cmd(buf, t41w_c_help, 4)) {					/* 0x4144.. */
+		isp_printf(1, t41w_nn);
+		isp_printf(1, t41w_help);
+		isp_printf(1, t41w_h1);
+		isp_printf(1, t41w_h2);
+		isp_printf(1, t41w_h3);
+		isp_printf(1, t41w_h4);
+		isp_printf(1, t41w_h5);
+		isp_printf(1, t41w_h6);
+		isp_printf(1, t41w_h7);
+		isp_printf(1, t41w_h8);
+		isp_printf(1, t41w_h9);
+		isp_printf(1, t41w_h6);
+		isp_printf(1, t41w_nn);
+	}
+release:									/* 0x3cb4..0x3cfc */
+	if (*(uint32_t *)(vic + 0x1a8)) {
+		if (t41_snapraw_mode == 0)
+			private_kfree((void *)(uintptr_t)*(uint32_t *)(vic + 0x1ac));
+		else if (t41_snapraw_mode == 1)
+			isp_free_buffer(*(uint32_t *)(vic + 0x1a8));
+		*(uint32_t *)(vic + 0x1a8) = 0;
+		*(uint32_t *)(vic + 0x1ac) = 0;
+	}
+out:
+	if (!small)
+		private_kfree(buf);
+	return ret;
+}
+
+/* stock proc_ivdc_writel 0xe138..0xe9b4 (.write of ivdc_proc_fops, /proc/jz/isp/isp-ivdc): seq->private = the IVDC
+ * subdev (+4 its struct device), +0x10c the IVDC device (+0x140 width, +0x144 height, +0x110 register block, +0x1d0
+ * snap completion).  "snapyuv" grabs one NV12 frame into <dir>/snap0.yuv (mode 0: dma_alloc_coherent, mode 1:
+ * isp_malloc_buffer), "set_msca_ivdc" / "ivdc_vb_cnt <n>" switch the IVDC VB counting, "mode", "dir", else usage. */
+noinline ssize_t t41_proc_ivdc_writel(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
+{
+	struct seq_file *m = file->private_data;
+	uintptr_t sd = (uintptr_t)m->private, dev, regs;
+	int small = count < 33;
+	ssize_t ret = count;
+	char *buf, *end = NULL, name[32];
+	struct device *ddev;
+	dma_addr_t pa = 0;
+	void *va = NULL;
+	uint32_t size, stride, v;
+	int tries;
+
+	if (!sd || sd >= 0xfffff001U)						/* 0xe158..0xe1b4 */
+		return -EINVAL;
+	dev = *(uintptr_t *)(sd + 0x10c);
+	if (!dev || dev >= 0xfffff001U)
+		return -EINVAL;
+	buf = small ? t41_ivdc_cmd_buf : private_kmalloc(count + 1, 0x24000c0);
+	if (!buf) {
+		isp_printf(2, t41w_ivkm, t41w_ivdc_fn, 891);			/* 0xe1d8 */
+		return -ENOMEM;
+	}
+	if (private_copy_from_user(buf, ubuf, count)) {
+		isp_printf(2, t41w_ivcp, t41w_ivdc_fn, 901, t41w_ivdc_fn, 901);	/* 0xe248..0xe268 */
+		goto out;
+	}
+	if (t41w_cmd(buf, t41w_c_snapyuv, 7)) {					/* 0xe290 */
+		isp_printf(0, t41w_wait);
+		*(volatile uint32_t *)0xb0000028 &= ~0x4000;			/* CPM CLKGR1: IVDC clock on (0xe2d8..) */
+		*(volatile uint32_t *)0xb32b0004 |= 1;
+		size = *(uint32_t *)(dev + 0x140) * *(uint32_t *)(dev + 0x144) * 3 >> 1;
+		ddev = *(struct device **)(sd + 4);
+		if (t41_snapyuv_mode == 0) {
+			va = dma_alloc_coherent(ddev, size, &pa, 0x24000c0);	/* inline: dma_alloc_from_coherent + ops->alloc */
+			isp_printf(0, t41w_m0);
+		} else if (t41_snapyuv_mode == 1) {
+			pa = isp_malloc_buffer(size);
+			va = (void *)(uintptr_t)(pa + 0x80000000U);			/* KSEG0 */
+			isp_printf(0, t41w_m1);
+		} else {
+			private_seq_printf(m, t41w_yerr);				/* 0xe6ac */
+			ret = -1;
+			goto out;
+		}
+		if (!va) {
+			isp_printf(2, t41w_yalloc, t41w_ivdc_fn, 975);		/* 0xe660 */
+			goto out;
+		}
+		memset(va, 0, size);
+		isp_printf(1, t41w_ypic, *(uint32_t *)(dev + 0x140), *(uint32_t *)(dev + 0x144), size, (uint32_t)pa,
+			   (uint32_t)pa + *(uint32_t *)(dev + 0x140) * *(uint32_t *)(dev + 0x144));
+		stride = (*(uint32_t *)(dev + 0x140) + 15) & ~15U;
+		regs = *(uintptr_t *)(dev + 0x110);
+		*(uint32_t *)(regs + 0xb0) = 1;					/* snap request */
+		*(uint32_t *)(regs + 0xbc) = stride << 16 | stride;
+		*(uint32_t *)(regs + 0xb4) = pa;
+		*(uint32_t *)(regs + 0xb8) = pa + *(uint32_t *)(dev + 0x140) * *(uint32_t *)(dev + 0x144);
+		for (tries = 100; tries; tries--) {				/* 0xe740.. */
+			if (private_wait_for_completion_interruptible((struct completion *)(dev + 0x1d0)) >= 0) {
+				snprintf(name, sizeof(name), t41w_yfmt, t41_ivdc_dir_buf, t41w_yuv);
+				t41w_save_file(name, va, size);
+				isp_printf(1, t41w_yend);
+				*(uint32_t *)(regs + 0xb0) = 0;
+				break;
+			}
+			msleep(1);
+		}
+		if (!tries)
+			isp_printf(1, t41w_ytmo);					/* 0xe7a8 */
+		if (t41_snapyuv_mode == 0)
+			dma_free_coherent(ddev, size, va, pa);
+		else
+			isp_free_buffer(pa);
+	} else if (t41w_cmd(buf, t41w_c_set_msca_ivdc, 13)) {			/* 0xe364 */
+		*(uint8_t *)&ivdc_vb_type = 0;
+	} else if (t41w_cmd(buf, t41w_c_ivdc_vb_cnt, 11)) {			/* 0xe3ac */
+		v = private_simple_strtoull(buf + 12, NULL, 0);
+		if (v > 1000) {
+			isp_printf(1, t41w_vbold, ivdc_fmt_cnt, v);
+			*(uint8_t *)&ivdc_vb_type = 1;
+			ivdc_fmt_cnt = v;
+			*(volatile uint32_t *)0xb33f08f0 = v;			/* IVDC VB count register */
+		} else {
+			isp_printf(1, t41w_vbsmall);
+		}
+	} else if (t41w_cmd(buf, t41w_c_mode, 4)) {					/* 0xe464 */
+		t41_snapyuv_mode = (uint8_t)private_simple_strtoull(buf + 5, &end, 0);
+		if (t41_snapyuv_mode > 2) {
+			isp_printf(1, t41w_nosup);
+			ret = -1;
+			goto out;
+		}
+		isp_printf(0, t41w_ymode, t41_snapyuv_mode);
+	} else if (t41w_cmd(buf, t41w_c_dir, 3)) {					/* 0xe500 */
+		if (count > 0x43) {
+			isp_printf(1, t41w_dirlen, 64);
+			ret = -1;
+			goto out;
+		}
+		if (count > 5) {
+			memset(t41_ivdc_dir_buf, 0, sizeof(t41_ivdc_dir_buf));
+			memcpy(t41_ivdc_dir_buf, buf + 4, count - 5);
+		}
+		isp_printf(0, t41w_dirset, t41_ivdc_dir_buf);
+	} else {
+		isp_printf(1, t41w_n);						/* 0xe5a0..0xe5e4 */
+		isp_printf(1, t41w_u1);
+		isp_printf(1, t41w_u2);
+		isp_printf(1, t41w_u3);
+		isp_printf(1, t41w_nn);
+	}
+out:
+	if (!small)
+		private_kfree(buf);
+	return ret;
+}
+
+/* stock tx_isp_core_ioctl_mask (.bss+0x160): module_param_array of 12 ushort, one bit per tuning control id < 192;
+ * isp_core_tunning_default_ioctl skips a masked id (bit id & 15 of word id >> 4) */
+unsigned short t41_core_ioctl_mask[12] __attribute__((section(".bss.t41_1103w")));
+
+/* stock isp_save_cmd_set 0x6fbd8..0x70294 (.write of isp_info_proc_fops): seq->private = the core subdev, +0x10c the
+ * core device (+0x134 width, +0x138 height).  "savenv12 <n>" waits for the frame thread to fill the reserved DDR at
+ * 0xc0000000 and writes n NV12 frames to /tmp/savenv12-N.nv12; "get_vb" starts the VB measurement; "ae_kthread <0|1>"
+ * stops / starts the ae_process + fs_work threads; "get_imask" / "set_imask <12 hex words>" read / set the ioctl mask. */
+noinline ssize_t t41_isp_save_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
+{
+	struct seq_file *m = file->private_data;
+	uintptr_t sd = (uintptr_t)m->private, dev = 0;
+	char *buf = t41_save_cmd_buf, *p, name[64];
+	size_t n = count < 256 ? count : 256;
+	uint32_t size, i, total;
+	uintptr_t va;
+	int k;
+
+	if (sd && sd < 0xfffff001U)
+		dev = *(uintptr_t *)(sd + 0x10c);					/* 0x6fc0c..0x6fc28 */
+	memset(buf, 0, sizeof(t41_save_cmd_buf));
+	if (private_copy_from_user(buf, ubuf, n))				/* stock ignores the result */
+		return count;
+	if (t41w_cmd(buf, t41w_c_savenv12, 8)) {					/* 0x6fc4c */
+		if (!dev || dev >= 0xfffff001U)					/* stock dereferences it */
+			return count;
+		savenum = private_simple_strtoull(buf + 9, NULL, 0);
+		isp_printf(0, t41w_snum, t41w_save_fn, 3389, savenum);
+		size = *(uint32_t *)(dev + 0x134) * *(uint32_t *)(dev + 0x138) * 3 >> 1;
+		if (size * savenum > 940000000U) {				/* 0x6fcf0 */
+			isp_printf(0, t41w_hash);
+			isp_printf(0, t41w_smax, 940000000U / size - 1);
+			isp_printf(0, t41w_hash);
+			savenum = 940000000U / size - 1;
+		}
+		saveflag = 1;							/* the frame thread clears it when the frames are in DDR */
+		total = savenum;
+		while (saveflag)
+			isp_printf(0, t41w_swait, t41w_save_fn, 3455, saveflag);
+		va = (uintptr_t)__ioremap(0xc0000000, 940000000, 0x400);
+		isp_printf(0, t41w_svaddr, t41w_save_fn, 3458, (uint32_t)va);
+		for (i = 0; (int)i < (int)total; i++) {
+			snprintf(name, sizeof(name), t41w_sfile, i, t41w_nv12);
+			t41w_save_file(name, (void *)(va + i * size), size);
+			isp_printf(0, t41w_scur, t41w_save_fn, 3477, i);
+		}
+		__iounmap((void *)va);
+	} else if (t41w_cmd(buf, t41w_c_get_vb, 6)) {				/* 0x6fdec */
+		isp_core_debug_type = 1;
+		frame_vb_measure = 1;
+		private_msleep(200);
+	} else if (t41w_cmd(buf, t41w_c_ae_kthread, 10)) {				/* 0x6fe58 */
+		ae_kthread_num = private_simple_strtoull(buf + 11, &p, 0);
+		if (ae_kthread_num == 0) {					/* stock stops unconditionally (NULL: oops) */
+			if (ae_process_kthread_fd && ae_process_kthread_fd < 0xfffff001U)
+				private_kthread_stop((struct task_struct *)(uintptr_t)ae_process_kthread_fd);
+			if (fs_work_kthread_fd && fs_work_kthread_fd < 0xfffff001U)
+				private_kthread_stop((struct task_struct *)(uintptr_t)fs_work_kthread_fd);
+			ae_process_kthread_fd = fs_work_kthread_fd = 0;
+		} else if (ae_kthread_num != 1) {
+			isp_printf(1, t41w_aeerr, t41w_save_fn, 3413, ae_kthread_num);
+		} else {
+			ae_process_kthread_fd = (uintptr_t)private_kthread_run((int (*)(void *))ae_process_kthread, NULL, t41w_aep);
+			if (!ae_process_kthread_fd || ae_process_kthread_fd >= 0xfffff001U)
+				isp_printf(2, t41w_kfail, t41w_save_fn, 3404, t41w_save_fn, 3404);
+			private_init_completion((struct completion *)&ae_process_comp);
+			private_init_completion((struct completion *)&fs_work_comp);
+			fs_work_kthread_fd = (uintptr_t)private_kthread_run((int (*)(void *))fs_work_kthread, NULL, t41w_fsw);
+			if (!fs_work_kthread_fd || fs_work_kthread_fd >= 0xfffff001U)
+				isp_printf(2, t41w_kfail, t41w_save_fn, 3410, t41w_save_fn, 3410);
+		}
+	} else if (t41w_cmd(buf, t41w_c_get_imask, 9)) {				/* 0x7003c */
+		isp_printf(1, t41w_imask);
+		for (k = 0; k < 12; k++)
+			isp_printf(1, t41w_imv, t41_core_ioctl_mask[k]);
+		isp_printf(1, t41w_n);
+	} else if (t41w_cmd(buf, t41w_c_set_imask, 9)) {				/* 0x700dc */
+		isp_printf(1, t41w_imask);
+		p = buf + 11;							/* stock: sp+35 = copy + 11, then +4 per word */
+		for (k = 0; k < 12; k++) {
+			t41_core_ioctl_mask[k] = private_simple_strtoull(p + 4, &p, 16);
+			isp_printf(1, t41w_imv, t41_core_ioctl_mask[k]);
+		}
+		isp_printf(1, t41w_n);
+	} else {
+		isp_printf(1, t41w_nosupc);
+	}
+	return count;
 }
