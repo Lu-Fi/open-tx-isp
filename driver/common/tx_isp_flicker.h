@@ -254,6 +254,27 @@ static inline void tx_isp_flicker_frame(struct tx_isp_flicker *f, const uint32_t
 		f->latch--;
 }
 
+/*
+ * Review 2 F1 / F2 (#1161): known limits of AUTO.
+ * - Probe banding: a raised flag holds the grid for auto_hold runs; then the split goes short again and the banding
+ *   comes back until the detector raises again (one decision per 10 runs, repeated over three cycles, figure history
+ *   settled: 30-50 runs).  Under bright mains-powered light that is a band burst of 1-3 s about once per auto_hold
+ *   (~1 min at 25 fps), with a brightness change each way.  Use AUTO where mains light is the exception.
+ * - Blind frame rates: the detector works on frame-to-frame zone differences.  When the frame rate divides the
+ *   flicker rate (2 x mains: 25 / 20 / 10 fps at 50 Hz, 30 / 24 / 20 / 15 fps at 60 Hz) the bands stand still and
+ *   it sees nothing, so AUTO would stay short with standing bands.  tx_isp_flicker_blind() names those rates (the
+ *   band phase moves less than 1/16 period per frame); the drivers keep the vendor grid there (no AUTO).
+ */
+static inline int tx_isp_flicker_blind(uint32_t mains_hz, uint32_t fps_num, uint32_t fps_den)
+{
+	uint32_t f2 = 2U * mains_hz, rem;
+
+	if (!mains_hz || mains_hz > 1000U || !fps_num || !fps_den || fps_den > 0xffffU || fps_num > 0x0fffffffU)
+		return 0;
+	rem = (f2 * fps_den) % fps_num;		/* fractional flicker periods per frame x fps_num (< 2^27, 32-bit) */
+	return rem * 16U < fps_num || rem * 16U > 15U * fps_num;
+}
+
 /* AUTO gate: 1 = the deflicker split may go below the first node this AE run */
 static inline int tx_isp_flicker_auto_short(const struct tx_isp_flicker *f, int auto_mode)
 {

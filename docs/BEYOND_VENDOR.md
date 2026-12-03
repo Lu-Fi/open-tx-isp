@@ -140,7 +140,11 @@ flicker node (its own gain-mode-0 path) while no flicker is known; a raised flag
 flicker grid for `antiflicker_auto_hold` AE runs. Known limits (kept bit-exact with the vendor): standing bands
 (frame rate a divisor of 2 x mains: 100 Hz at 20 / 25 fps, 120 Hz at 15 / 20 / 30 fps) give no frame-to-frame change and
 are not detected; very deep modulation (row mean difference > ~60 of 765) wraps the vendor's 32-bit square sum and is
-missed; the threshold 20 is the T41 value on the T41 zone scale (box calibration owed).
+missed; the threshold 20 is the T41 value on the T41 zone scale (box calibration owed). Since review 2 (2026-12-03) T31
+AUTO keeps the vendor grid at such blind frame rates (`tx_isp_flicker_blind`: band phase step below 1/16 period per
+frame; counter `antiflicker_auto_blind`), and the probe banding is documented: after `antiflicker_auto_hold` runs AUTO
+goes short again and banding under mains light returns for 1-3 s until the detector raises again (about once a minute
+at 25 fps); AUTO suits scenes where mains light is the exception. T21 / T23 do not have the blind-rate guard yet.
 
 **oimp_gamma_plus** (openimp #1163, `driver/common/tx_isp_gamma_plus.h`): the T40 / T41 EV-driven gamma strength on the
 old SoCs. Core = the T41 `tisp_gamma_interp_by_ev` (ten EV knots, ten byte strengths, linear interpolation with the
@@ -150,7 +154,10 @@ functions by the 10 000-case OEM oracle) on 22 000 host cases. The EV event of e
 `tisp_ev_update`, T23 `t23_aelift_ev_event`; EV = Q10 event EV >> 10 with the high word in bits 22+, the vendor ADR /
 defog form) picks the strength and rewrites the gamma LUT only when it changed; the LUT writer programs the transformed
 linear LUT (WDR LUT untouched). Default: all strengths 255, the writer gets the vendor LUT pointer back (byte-identical
-registers), no extra writes. A user curve (SetGammaAttr -> `tisp_s_Gamma`) stops the law like the T41 fixed curve. The
+registers), no extra writes. A user curve (SetGammaAttr -> `tisp_s_Gamma`) stops the law like the T41 fixed curve
+(visible: `gamma_ev_fixed` = 1, T31 counter `gamma_ev_user_stops`; resume with `gamma_ev_fixed=0`). T31: once the law
+has run, the LUT writer chooses and writes the whole LUT with interrupts off, so the EV event and SetGamma / day-night /
+colour effect cannot leave a mixed LUT (review 2 G3; T21 / T23 not yet). The
 old bins have no gamma knots: per-sensor values are recommendations derived from the T41 bins (openimp #1163), not
 defaults.
 
@@ -159,7 +166,10 @@ the user-space day/night decision. Under IR light alone every AWB zone sits on o
 visible light adds colour. `dn_vis_spread` = luma-weighted mean distance of the zones from their mean point (IR point
 cancels, no calibration), `dn_vis_offset` = distance of the mean point from a configured IR point, `dn_vis_figure` = the
 larger (all Q10). T31 observer in `Tiziano_awb_fpga` after the stock zone loop (stats read-only), zones gated by the
-stock pixel threshold and a green-mean window. Off by default; nothing in the driver acts on it.
+stock pixel threshold and a green-mean window. Off by default; nothing in the driver acts on it. `dn_vis_empty`
+counts frames without a valid zone (the figure is then an earlier frame's), and `dn_vis_snapshot` returns figure, spread,
+offset, rg, bg, zones, frames and empty of one frame (sequence-counter copy) for the planned OpenIMP getter; zones 0
+there means "no information in this frame" (review 2 D1 / D2).
 
 **Review fixes 2026-12-03** (OIMP Plus review, audit/oimpplus1203; defaults unchanged, off = vendor):
 - `ae_speed=2` keeps the #1126 rules on every SoC that offers it: the set boost acts on the fall step only and one fall run at most halves the EV (T31 C law; T21 / T23 hooks in the lifted stock law; T40 rise boost from the bin, its law already clamps the fall at 0.5); on T41 set 2 runs as set 1 (#1157).

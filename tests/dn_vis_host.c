@@ -92,6 +92,17 @@ int main(void)
 		CHECK(tx_isp_dn_vis_frame(&st, &cfgir, R, G, B, P, NZ) == 0 && st.figure == k && st.empty == 1 &&
 		      st.frames == 2, "empty frame");
 	}
+	/* review 2 D1 / D2: seq even after a frame, consistent copy; odd seq (writer inside) = busy */
+	{
+		struct tx_isp_dn_vis cp;
+
+		CHECK((c.seq & 1) == 0 && c.seq >= 2, "seq even after frames (%u)", c.seq);
+		CHECK(tx_isp_dn_vis_read(&c, &cp) == 0 && cp.figure == c.figure && cp.zones == c.zones &&
+		      cp.frames == c.frames && cp.empty == c.empty, "consistent copy");
+		c.seq++;
+		CHECK(tx_isp_dn_vis_read(&c, &cp) == -1, "busy while a frame writes");
+		c.seq++;
+	}
 	printf("dn_vis_host: IR-only max %u, daylight %u, IR+lamp %u, grey-warm offset %u: %s\n",
 	       ir_max, b.spread, c.spread, d.offset, fails ? "FAIL" : "PASS");
 	return fails != 0;

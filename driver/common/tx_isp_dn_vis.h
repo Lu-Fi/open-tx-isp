@@ -22,8 +22,12 @@
 #ifdef __KERNEL__
 #include <linux/math64.h>
 #define TX_ISP_DN_VIS_DIV64(a, b)	div64_u64((a), (b))
+#define TX_ISP_DN_VIS_WMB()		smp_wmb()
+#define TX_ISP_DN_VIS_RMB()		smp_rmb()
 #else
 #define TX_ISP_DN_VIS_DIV64(a, b)	((a) / (b))
+#define TX_ISP_DN_VIS_WMB()		__asm__ __volatile__("" ::: "memory")
+#define TX_ISP_DN_VIS_RMB()		__asm__ __volatile__("" ::: "memory")
 #endif
 #define TX_ISP_DN_VIS_RATIO_MAX		0xffffU	/* 64.0 in Q10: clamp of one zone ratio */
 
@@ -44,6 +48,7 @@ struct tx_isp_dn_vis {
 	unsigned int zones;	/* valid zones of the last frame */
 	unsigned int frames;	/* frames evaluated */
 	unsigned int empty;	/* frames without a valid zone (figures kept) */
+	unsigned int seq;	/* odd while a frame writes the words (review 2 D2: tx_isp_dn_vis_read) */
 };
 
 static inline unsigned int tx_isp_dn_vis_absdiff(unsigned int a, unsigned int b)
@@ -72,7 +77,7 @@ static inline unsigned int tx_isp_dn_vis_ratio(unsigned int x, unsigned int gm)
  * r / g / b: per-zone sums, pix: per-zone pixel counts (NULL: the sums are already means, every zone valid),
  * n zones.  Means are sum / pix.  Returns the number of valid zones (0: figures unchanged).
  */
-static inline unsigned int tx_isp_dn_vis_frame(struct tx_isp_dn_vis *st, const struct tx_isp_dn_vis_cfg *cfg,
+static inline unsigned int tx_isp_dn_vis_frame_calc(struct tx_isp_dn_vis *st, const struct tx_isp_dn_vis_cfg *cfg,
 		const unsigned int *r, const unsigned int *g, const unsigned int *b, const unsigned int *pix,
 		unsigned int n)
 {
@@ -121,5 +126,44 @@ static inline unsigned int tx_isp_dn_vis_frame(struct tx_isp_dn_vis *st, const s
 		tx_isp_dn_vis_absdiff(mrg, cfg->ir_rg) + tx_isp_dn_vis_absdiff(mbg, cfg->ir_bg) : 0;
 	st->figure = st->spread > st->offset ? st->spread : st->offset;
 	return valid;
+}
+
+/* one statistics frame; seq is odd while the result words change */
+static inline unsigned int tx_isp_dn_vis_frame(struct tx_isp_dn_vis *st, const struct tx_isp_dn_vis_cfg *cfg,
+		const unsigned int *r, const unsigned int *g, const unsigned int *b, const unsigned int *pix,
+		unsigned int n)
+{
+	unsigned int v;
+
+	st->seq++;
+	TX_ISP_DN_VIS_WMB();
+	v = tx_isp_dn_vis_frame_calc(st, cfg, r, g, b, pix, n);
+	TX_ISP_DN_VIS_WMB();
+	st->seq++;
+	return v;
+}
+
+/*
+ * Review 2 D1 / D2: a consistent copy for a getter (figure, spread, zones, frames and empty of the same frame).
+ * zones == 0 in the copy = the last frame had no valid zone (very dark or all clipped): the figure is the value of an
+ * earlier frame and carries no information about this one; empty counts those frames.  Returns 0, or -1 when a frame
+ * was being written on every try.
+ */
+static inline int tx_isp_dn_vis_read(const struct tx_isp_dn_vis *st, struct tx_isp_dn_vis *out)
+{
+	int t;
+
+	for (t = 0; t < 4; t++) {
+		unsigned int s0 = *(const volatile unsigned int *)&st->seq;
+
+		TX_ISP_DN_VIS_RMB();
+		if (s0 & 1)
+			continue;
+		*out = *st;
+		TX_ISP_DN_VIS_RMB();
+		if (*(const volatile unsigned int *)&st->seq == s0)
+			return 0;
+	}
+	return -1;
 }
 #endif

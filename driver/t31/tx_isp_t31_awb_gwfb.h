@@ -78,20 +78,24 @@ static inline void t31_awb_gwfb_invalidate(struct t31_awb_gwfb_ws *ws)
 
 static inline void t31_awb_gwfb_record(struct t31_awb_gwfb_ws *ws, unsigned int rg, unsigned int bg, unsigned int ct)
 {
+	/* review 2 W2: one read of the ring words (t31_awb_gwfb_invalidate zeroes them from the params refresh path):
+	 * the division uses the local count, never a reloaded 0 */
 	unsigned int i, k, sum[3] = { 0, 0, 0 };
+	unsigned int at = *(volatile unsigned int *)&ws->hist_i % T31_AWB_GWFB_HOLD_N;
+	unsigned int n = *(volatile unsigned int *)&ws->hist_n;
 
-	ws->hist[ws->hist_i][0] = rg;
-	ws->hist[ws->hist_i][1] = bg;
-	ws->hist[ws->hist_i][2] = ct;
-	ws->hist_i = (ws->hist_i + 1) % T31_AWB_GWFB_HOLD_N;
-	if (ws->hist_n < T31_AWB_GWFB_HOLD_N)
-		ws->hist_n++;
-	for (i = 0; i < ws->hist_n; i++)
+	ws->hist[at][0] = rg;
+	ws->hist[at][1] = bg;
+	ws->hist[at][2] = ct;
+	ws->hist_i = (at + 1) % T31_AWB_GWFB_HOLD_N;
+	n = n < T31_AWB_GWFB_HOLD_N ? n + 1 : T31_AWB_GWFB_HOLD_N;
+	ws->hist_n = n;
+	for (i = 0; i < n; i++)
 		for (k = 0; k < 3; k++)
 			sum[k] += ws->hist[i][k];
-	ws->last[0] = (sum[0] + ws->hist_n / 2) / ws->hist_n;
-	ws->last[1] = (sum[1] + ws->hist_n / 2) / ws->hist_n;
-	ws->last_ct = (sum[2] + ws->hist_n / 2) / ws->hist_n;
+	ws->last[0] = (sum[0] + n / 2) / n;
+	ws->last[1] = (sum[1] + n / 2) / n;
+	ws->last_ct = (sum[2] + n / 2) / n;
 	ws->have_last = 1;
 }
 

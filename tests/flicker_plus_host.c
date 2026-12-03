@@ -98,6 +98,19 @@ int main(void)
 	f.flag = 1;
 	CHECK(!tx_isp_flicker_auto_pre(&f, 1, d, &saved) && d[1] == 1, "flicker flagged but word changed");
 
+	/* review 2 F2: blind frame rates (frame rate divides 2 x mains) */
+	{
+		static const unsigned int bl[][3] = { { 50, 25, 1 }, { 50, 20, 1 }, { 50, 10, 1 }, { 60, 30, 1 }, { 60, 15, 1 },
+						      { 60, 24, 1 }, { 60, 20, 1 }, { 60, 30000, 1001 } };
+		static const unsigned int ok[][3] = { { 50, 15, 1 }, { 50, 30, 1 }, { 50, 24, 1 }, { 60, 25, 1 }, { 50, 12, 1 },
+						      { 0, 25, 1 }, { 50, 0, 1 }, { 50, 25, 0 } };
+		unsigned int k;
+
+		for (k = 0; k < sizeof(bl) / sizeof(bl[0]); k++)
+			CHECK(tx_isp_flicker_blind(bl[k][0], bl[k][1], bl[k][2]) == 1, "blind %u Hz %u/%u", bl[k][0], bl[k][1], bl[k][2]);
+		for (k = 0; k < sizeof(ok) / sizeof(ok[0]); k++)
+			CHECK(tx_isp_flicker_blind(ok[k][0], ok[k][1], ok[k][2]) == 0, "not blind %u Hz %u/%u", ok[k][0], ok[k][1], ok[k][2]);
+	}
 	printf("flicker_plus_host: %s\n", fails ? "FAIL" : "PASS");
 	return fails != 0;
 }

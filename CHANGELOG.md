@@ -18,6 +18,28 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `tests/check_printf_args_1129.sh` scans all `driver/t31/*.c` (comments blanked, the T31 sources quote the
   decompiler calls) and rejects `__LINE__` in T31 isp_printf calls; 2 new mutations.  check-soc t31: only the four
   functions differ, plus `$LCnn` label renumbering in tx_isp_csi.o (identical modulo the label).  Host only.
+
+## 2026-12-03: OIMP Plus review 2, default-off items: gamma writer, dn_vis snapshot, AWB hold count, AUTO blind rates (openimp #1163 #1162 #1133 #1161)
+
+- oimp_gamma_plus (#1163, G3 / G4): T31 `tiziano_gamma_lut_parameter` chooses and writes the whole LUT with interrupts
+  off once the EV law has run (the EV event is a second writer next to SetGamma, day/night and colour effect; default:
+  as stock).  A user curve still stops the law; `gamma_ev_fixed` shows it and the new read-only `gamma_ev_user_stops`
+  counts it (struct field `stops` on T21 / T23 too).
+- oimp_dn_plus (#1162, D1 / D2): `tx_isp_dn_vis` gets a sequence counter; `tx_isp_dn_vis_read` copies one frame's words.
+  T31 exports `dn_vis_empty` and `dn_vis_snapshot` ("figure spread offset rg bg zones frames empty", zones 0 = no
+  information in this frame) for the planned OpenIMP getter.
+- oimp_awb_plus hold (#1133, W2): `tx_isp_awb_hold_point` / `t31_awb_gwfb_record` read the ring index and count once
+  (volatile) and divide by the local count: an invalidate from the init / refresh path can no longer make it divide
+  by 0.  W1 (sample every 8th good frame) considered and not changed: a light change just before a fallback would mix
+  two lights for 1-2 s; needs a box row with a moving object first.
+- oimp_flicker_plus (#1161, F1 / F2): `tx_isp_flicker_blind` names frame rates that divide 2 x mains (band phase step
+  < 1/16 period: 25 / 20 / 10 fps at 50 Hz, 30 / 24 / 20 / 15 fps and 29.97 at 60 Hz); T31 AUTO keeps the vendor grid
+  there (counter `antiflicker_auto_blind`).  The 1-3 s probe banding after each `antiflicker_auto_hold` is documented
+  in the header and BEYOND_VENDOR.  T21 / T23 blind guard and gamma lock: open.
+- Tests: `flicker_plus_host` (16 blind / not-blind rates), `dn_vis_host` (copy + busy), guard lines in
+  `check_ae_plus_review2.sh` and `check_flicker_plus_1161.sh`; flicker / gamma oracles unchanged (22 200 / 22 000 cases
+  0 differ).  All default off: host only.
+
 ## 2026-12-03: oimp_ae_plus review 2 fixes: guard entry, rise boost cap, reload lock (openimp #1156 #1155 #1160, OIMP Plus)
 
 - T31 hunting guard (#1156, review 2 S1): with the bin-history split the stable state is now entered on the newest luma

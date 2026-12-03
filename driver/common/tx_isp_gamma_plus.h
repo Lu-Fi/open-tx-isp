@@ -38,6 +38,7 @@ struct tx_isp_gamma_plus {
 	unsigned int updates;	/* LUT rewrites asked for by the EV law */
 	unsigned int bad;	/* events with invalid knots / strengths (no change) */
 	unsigned int fixed;	/* 1 = user curve set, law stands down (write 0 to resume) */
+	unsigned int stops;	/* times a user curve stopped a running law (review 2 G4: visible, not silent) */
 };
 
 /* tisp_gamma_interp_by_ev (T41 0x43490) on separate knot / strength arrays; high_ev forces the last strength. */
@@ -131,6 +132,8 @@ static inline int tx_isp_gamma_plus_ev(struct tx_isp_gamma_plus *st, const unsig
 /* User curve (tisp_s_Gamma): the law stands down, the registers get the user curve untouched (T41 fixed curve). */
 static inline void tx_isp_gamma_plus_fix(struct tx_isp_gamma_plus *st)
 {
+	if (!st->fixed)
+		st->stops++;
 	st->fixed = 1;
 	st->cur = 255;
 	st->set = 1;

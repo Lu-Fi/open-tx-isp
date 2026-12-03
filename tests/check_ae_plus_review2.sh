@@ -18,4 +18,14 @@ awk '/^int tiziano_ae_params_refresh\(void\)/{on=1} on&&/local_irq_save\(flags\)
      END{exit !(a && a < p && p < e && e < b && b < u)}' "$T31" || { echo "FAIL S3: reload memcpys + bank_loaded not inside local_irq_save"; fail=1; }
 [ "$(grep -c 'tx_isp_ae_speed_apply(ae_ev_step.data' "$T31")" = 1 ] || { echo "FAIL S3: tx_isp_ae_speed_apply must have one (locked) call site"; fail=1; }
 awk '/local_irq_save\(aesp_flags\)/{a=NR} /tx_isp_ae_speed_apply\(ae_ev_step.data/{p=NR} /local_irq_restore\(aesp_flags\)/{u=NR} END{exit !(a && a < p && p < u)}' "$T31" || { echo "FAIL S3: apply outside the lock"; fail=1; }
+# default-off items (#1163 G3/G4, #1162 D1/D2, #1133 W2, #1161 F2)
+nochk() { ! grep -q -- "$2" "$1" || { echo "FAIL $(basename $1): must not contain: $2"; fail=1; }; }
+chk "$T31" 'int gam_lock = gamma_plus_st.set;'
+[ "$(grep -c 'local_irq_save(gam_flags);\|local_irq_restore(gam_flags);' "$T31")" = 2 ] || { echo "FAIL G3: gamma LUT writer lock pair"; fail=1; }
+chk "$T31" 'module_param_named(gamma_ev_user_stops, gamma_plus_st.stops, uint, 0444);'
+chk "$T31" 'module_param_cb(dn_vis_snapshot, &t31_dn_vis_snapshot_ops, NULL, 0444);'
+chk "$T31" 'module_param_named(dn_vis_empty, dn_vis_st.empty, uint, 0444);'
+chk "$T31" 'module_param_named(antiflicker_auto_blind, ae_flicker_blind_runs, uint, 0444);'
+nochk "$R/driver/common/tx_isp_awb_hold.h" '/ h->hist_n'
+nochk "$R/driver/t31/tx_isp_t31_awb_gwfb.h" '/ ws->hist_n'
 [ $fail = 0 ] && echo "check_ae_plus_review2: PASS" || { echo "check_ae_plus_review2: FAIL"; exit 1; }

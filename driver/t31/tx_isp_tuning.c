@@ -4367,6 +4367,8 @@ static unsigned int ae_flicker_para[4] OIMP_FLK_DATA = TX_ISP_FLK_PARA_INIT;
 static unsigned int antiflicker_auto_hold OIMP_FLK_DATA = TX_ISP_FLK_AUTO_HOLD;
 static struct tx_isp_flicker ae_flicker_st OIMP_FLK_BSS;
 static int ae_flicker_auto_run OIMP_FLK_BSS;	/* AUTO may go below the first node in this ae0_tune2 run */
+/* review 2 F2: mains and frame rate of the current deflicker table (tiziano_deflicker_expt; mains 0 = antiflicker off) */
+static uint32_t ae_flicker_mains OIMP_FLK_BSS, ae_flicker_fps_num OIMP_FLK_BSS, ae_flicker_fps_den OIMP_FLK_BSS;
 static noinline void t31_flicker_frame(const uint32_t *zones, uint32_t nzones);
 
 /* openimp #1104: switchable AE fall speed (beyond vendor; driver/common/tx_isp_ae_speed.h). T31 default 1 (user 2026-12-02
@@ -20591,10 +20593,18 @@ int tiziano_gamma_lut_parameter(void)
 		uint32_t reg = 0x40000;
 		int32_t i;
 		uint16_t plus[TX_ISP_GAMMA_PLUS_POINTS];
-		/* #1163 oimp_gamma_plus: NULL (default) = the vendor LUT */
-		const uint16_t *lut = tx_isp_gamma_plus_lut(&gamma_plus_st, tiziano_gamma_lut_now, 0,
-				tiziano_gamma_lut_now == tiziano_gamma_lut_linear, plus);
+		/* review 2 G3 (#1163): once the EV law has run (set), the EV event became a second LUT writer next to SetGamma,
+		 * the day/night refresh and the colour effect: the whole LUT is chosen and written with interrupts off
+		 * (T31 single-core, CONFIG_PREEMPT), so two writers cannot leave a mixed LUT.  Default (law never ran): as stock. */
+		int gam_lock = gamma_plus_st.set;
+		unsigned long gam_flags = 0;
+		const uint16_t *lut;
 
+		if (gam_lock)
+			local_irq_save(gam_flags);
+		/* #1163 oimp_gamma_plus: NULL (default) = the vendor LUT */
+		lut = tx_isp_gamma_plus_lut(&gamma_plus_st, tiziano_gamma_lut_now, 0,
+				tiziano_gamma_lut_now == tiziano_gamma_lut_linear, plus);
 		if (!lut)
 			lut = tiziano_gamma_lut_now;
 		for (i = 2; i < 0x102; i += 2) {
@@ -20609,6 +20619,8 @@ int tiziano_gamma_lut_parameter(void)
 
 			reg += 4;
 		}
+		if (gam_lock)
+			local_irq_restore(gam_flags);
 	}
 
     pr_debug("tiziano_gamma_lut_parameter: Gamma LUT written to R/G/B channels\n");
@@ -33342,6 +33354,7 @@ int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t param2, uint32_t param3,
     data_b0b30 = param4;
 
     memset(lut_array, 0, 0x1e0);
+    ae_flicker_mains = 0;   /* review 2 F2 (#1161): AUTO blind-rate guard input */
     if ((flicker_t != 50 && flicker_t != 60) || !total_height) {
         *nodes_count = 0;
         return 0;
@@ -33352,6 +33365,9 @@ int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t param2, uint32_t param3,
         *nodes_count = 0;
         return -EINVAL;
     }
+    ae_flicker_fps_num = fps_num;
+    ae_flicker_fps_den = fps_den;
+    ae_flicker_mains = flicker_t;
 
     /* A node is one mains half-cycle.  For SC2336 at 1440 total lines and
      * 25 fps this yields the probed OEM 60 Hz sequence 300/600/900/1200. */
@@ -35385,11 +35401,18 @@ EXPORT_SYMBOL(tisp_deinit);
 
 /* openimp #1161 oimp_flicker_plus: detector on the ae0_weight_mean2 zone means (observer) and the AUTO gate; out of
  * line at the end of the file so the vendor-path functions and their data keep their layout */
+static unsigned int ae_flicker_blind_runs OIMP_FLK_BSS;	/* review 2 F2: AE runs AUTO kept the grid (blind fps) */
 static noinline void t31_flicker_frame(const uint32_t *zones, uint32_t nzones)
 {
+    int au = ACCESS_ONCE(antiflicker_auto), blind;
+
     tx_isp_flicker_frame(&ae_flicker_st, ae_flicker_para, zones, nzones,
-                         ACCESS_ONCE(ae_flicker_detect) || ACCESS_ONCE(antiflicker_auto), ACCESS_ONCE(antiflicker_auto_hold));
-    ae_flicker_auto_run = tx_isp_flicker_auto_short(&ae_flicker_st, ACCESS_ONCE(antiflicker_auto));
+                         ACCESS_ONCE(ae_flicker_detect) || au, ACCESS_ONCE(antiflicker_auto_hold));
+    /* review 2 F2: the frame rate divides the flicker rate: the detector cannot see standing bands, keep the grid */
+    blind = au && tx_isp_flicker_blind(ae_flicker_mains, ae_flicker_fps_num, ae_flicker_fps_den);
+    if (blind)
+        ae_flicker_blind_runs++;
+    ae_flicker_auto_run = !blind && tx_isp_flicker_auto_short(&ae_flicker_st, au);
 }
 
 /* openimp #1161 oimp_flicker_plus parameters (at the end of the file: the parameter strings do not move the vendor-path
@@ -35419,3 +35442,34 @@ MODULE_PARM_DESC(ae_flicker_raised, "oimp_flicker_plus: times the flag rose (rea
  * move the vendor-path .rodata) */
 module_param_named(ae_speed_guard_hold, ae_speed_guard.hold, uint, 0444);
 MODULE_PARM_DESC(ae_speed_guard_hold, "oimp_ae_plus: AE runs left on the vendor words after a guard trip (read only, 0 = the set runs, #1156)");
+
+/* review 2 G4 (#1163): a user curve (SetGamma) stops the EV law; gamma_ev_fixed shows the state, this counts the stops
+ * (at the end of the file: the parameter strings do not move the vendor-path .rodata) */
+module_param_named(gamma_ev_user_stops, gamma_plus_st.stops, uint, 0444);
+MODULE_PARM_DESC(gamma_ev_user_stops, "oimp_gamma_plus: times a user gamma curve (SetGamma) stopped the EV law (read only; resume: gamma_ev_fixed=0)");
+
+/* review 2 D1 / D2 (#1162): frames without a valid zone, and one consistent line for a getter (OpenIMP: figure, zones,
+ * frames together; zones 0 = no information in this frame).  At the end of the file (vendor-path .rodata unchanged). */
+module_param_named(dn_vis_empty, dn_vis_st.empty, uint, 0444);
+MODULE_PARM_DESC(dn_vis_empty, "oimp_dn_plus: frames without a valid zone (figure kept from an earlier frame)");
+
+static int t31_dn_vis_snapshot_get(char *buffer, const struct kernel_param *kp)
+{
+	struct tx_isp_dn_vis c;
+
+	(void)kp;
+	if (tx_isp_dn_vis_read(&dn_vis_st, &c))
+		return scnprintf(buffer, PAGE_SIZE, "busy\n");
+	return scnprintf(buffer, PAGE_SIZE, "figure %u spread %u offset %u rg %u bg %u zones %u frames %u empty %u\n",
+			 c.figure, c.spread, c.offset, c.mean_rg, c.mean_bg, c.zones, c.frames, c.empty);
+}
+
+static struct kernel_param_ops t31_dn_vis_snapshot_ops OIMP_DNV_DATA = {
+	.get = t31_dn_vis_snapshot_get,
+};
+module_param_cb(dn_vis_snapshot, &t31_dn_vis_snapshot_ops, NULL, 0444);
+MODULE_PARM_DESC(dn_vis_snapshot, "oimp_dn_plus: figure spread offset rg bg zones frames empty of one frame (read only)");
+
+/* review 2 F2 (#1161): AE runs in which AUTO kept the vendor grid because the frame rate divides the flicker rate */
+module_param_named(antiflicker_auto_blind, ae_flicker_blind_runs, uint, 0444);
+MODULE_PARM_DESC(antiflicker_auto_blind, "oimp_flicker_plus: AE runs AUTO stayed on the flicker grid (frame rate divides 2 x mains: detector blind)");

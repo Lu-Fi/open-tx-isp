@@ -26,6 +26,9 @@
  * TX_ISP_AWB_HOLD_N good points (1 = the last one, the T41 / T32 rule the host test proves; drivers use 4, so a
  * transitional point while a coloured object slides in does not get frozen alone), and a driver drops it with
  * tx_isp_awb_hold_invalidate() when the AWB state is re-initialised (awb_init: stream start, calibration reload).
+ * Review 2 W1 (considered, not changed): sampling the ring every 8th good frame would let the mean span 1-2 s (better
+ * against a coloured object sliding in over seconds), but after a light change just before a fallback it would mix
+ * two lights for 1-2 s; 4 consecutive points stay until a box row with a moving object decides.
  */
 #ifndef TX_ISP_AWB_HOLD_N
 #define TX_ISP_AWB_HOLD_N 4
@@ -60,19 +63,23 @@ static inline int tx_isp_awb_hold_point(unsigned int enable, int fallback, unsig
 		return 0;
 	if (!fallback) {
 		if (*r && *b) {
+			/* review 2 W2: one read of the ring words (invalidate zeroes them from the AWB init path): the
+			 * division uses the local count, never a reloaded 0 */
 			unsigned int i, sr = 0, sb = 0;
+			unsigned int at = *(volatile unsigned int *)&h->hist_i % TX_ISP_AWB_HOLD_N;
+			unsigned int n = *(volatile unsigned int *)&h->hist_n;
 
-			h->hist[h->hist_i][0] = *r;
-			h->hist[h->hist_i][1] = *b;
-			h->hist_i = (h->hist_i + 1) % TX_ISP_AWB_HOLD_N;
-			if (h->hist_n < TX_ISP_AWB_HOLD_N)
-				h->hist_n++;
-			for (i = 0; i < h->hist_n; i++) {
+			h->hist[at][0] = *r;
+			h->hist[at][1] = *b;
+			h->hist_i = (at + 1) % TX_ISP_AWB_HOLD_N;
+			n = n < TX_ISP_AWB_HOLD_N ? n + 1 : TX_ISP_AWB_HOLD_N;
+			h->hist_n = n;
+			for (i = 0; i < n; i++) {
 				sr += h->hist[i][0];
 				sb += h->hist[i][1];
 			}
-			h->r = (sr + h->hist_n / 2) / h->hist_n;
-			h->b = (sb + h->hist_n / 2) / h->hist_n;
+			h->r = (sr + n / 2) / n;
+			h->b = (sb + n / 2) / n;
 			h->valid = 1;
 		}
 		return 0;
