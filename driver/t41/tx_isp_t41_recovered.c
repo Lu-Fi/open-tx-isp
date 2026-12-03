@@ -5654,8 +5654,8 @@ int32_t sensor_alloc_digital_gain(uint32_t a0, uintptr_t a1);
 int32_t sensor_alloc_digital_gain_short(int32_t arg1, int32_t *arg2);
 int64_t sensor_alloc_integration_time(uint32_t a0, uintptr_t a1);
 int64_t sensor_alloc_integration_time_short(uint32_t a0, uintptr_t a1);
-uint32_t sensor_set_integration_time(uint32_t a0, uintptr_t a1);
-uint32_t sensor_set_integration_time_short(uint32_t a0, uintptr_t a1);
+uint32_t sensor_set_integration_time(uint32_t time, uintptr_t state);
+uint32_t sensor_set_integration_time_short(uint32_t time, uintptr_t state);
 uint32_t sensor_set_analog_gain(uint32_t a0, uintptr_t a1);
 uint32_t sensor_set_analog_gain_short(uint32_t a0, uintptr_t a1);
 void* sensor_set_digital_gain(uint32_t gain, uintptr_t state);
@@ -29044,114 +29044,123 @@ int64_t sensor_alloc_integration_time_short(uint32_t a0, uintptr_t a1)
     return t41_sensor_alloc_call(a0, a1, 216, 0, 22);
 }
 
+/*
+ * The bound sensor attribute block of the T41 sensor core: the long and short
+ * integration times follow the exposure limits, and each has a packed
+ * exposure word whose high half is the analog gain and whose low half is the
+ * integration time.
+ */
+struct t41_sensor_exposure_attr {
+    uint8_t reserved_000[176];
+    uint32_t integration_time;          /* +0x0b0 */
+    uint8_t reserved_0b4[0x5c];
+    uint32_t integration_time_short;    /* +0x110 */
+    uint8_t reserved_114[0x0c];
+    uint32_t expo;                      /* +0x120 */
+    uint32_t expo_short;                /* +0x124 */
+};
+
+/* One 96-byte per-channel sensor video block; its first word is the attribute pointer. */
+struct t41_sensor_exposure_video {
+    struct t41_sensor_exposure_attr *attr;
+    uint8_t reserved_04[92];
+};
+
+struct t41_sensor_exposure_core {
+    uint8_t reserved_000[360];
+    struct t41_sensor_exposure_video video[];
+};
+
+/* The state object passed to the sensor hooks: the bound channel index. */
+struct t41_sensor_hook_state {
+    uint8_t reserved_00[12];
+    uint32_t channel;
+};
+
+/*
+ * The firmware's per-channel sensor write slots, addressed from the core base
+ * with an 80-byte channel stride.  The integration-time and exposure slots
+ * each hold an update flag followed by the value delivered to the sensor.
+ */
+struct t41_sensor_exposure_queue {
+    uint8_t reserved_000[500];
+    uint32_t integration_time_update;       /* +0x1f4 */
+    uint32_t integration_time;              /* +0x1f8 */
+    uint32_t integration_time_short_update; /* +0x1fc */
+    uint32_t integration_time_short;        /* +0x200 */
+    uint8_t reserved_204[8];
+    uint32_t expo_update;                   /* +0x20c */
+    uint32_t expo;                          /* +0x210 */
+    uint32_t expo_short_update;             /* +0x214 */
+    uint32_t expo_short;                    /* +0x218 */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012708 origin=fragment_seed original=sensor_set_integration_time */
-uint32_t sensor_set_integration_time(uint32_t a0, uintptr_t a1)
+uint32_t sensor_set_integration_time(uint32_t time, uintptr_t state)
 {
-    uint32_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t41_sensor_exposure_core *core =
+        (struct t41_sensor_exposure_core *)(uintptr_t)*(uint32_t *)((char *)&g_ispcore);
+    struct t41_sensor_hook_state *hook = (struct t41_sensor_hook_state *)state;
+    struct t41_sensor_exposure_attr *attr = core->video[hook->channel].attr;
+    struct t41_sensor_exposure_queue *queue;
+    uint32_t current_time;
+    int integration_unchanged;
 
-    v1 = *(uint32_t *)((char *)a1 + 12);
-    a2 = 96;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    a3 = (uintptr_t)v1 * a2;
-    v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    a2 = 4294901760;
-    v1 = (uintptr_t)a3 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)v1 + 360);
-    a3 = *(uint32_t *)((char *)v1 + 288);
-    a2 = a2 & (uintptr_t)a3;
-    a2 = a2 + a0;
-    *(uint32_t *)((char *)v1 + 288) = a2;
-    a2 = *(uint32_t *)((char *)v1 + 176);
+    attr->expo = (attr->expo & 0xffff0000U) + time;
+    current_time = attr->integration_time;
+    integration_unchanged = time == current_time;
+    if (integration_unchanged)
+        return (uint32_t)(uintptr_t)core;
 
-    int _bc_a0_1 = a0 == a2;
-    a2 = 80;
-    if (_bc_a0_1) { goto sensor_set_integration_time0x88; }
+    attr->integration_time = time;
+    queue = (struct t41_sensor_exposure_queue *)
+        ((uintptr_t)core + (uintptr_t)hook->channel * 80);
+    queue->integration_time_update = 1;
+    queue = (struct t41_sensor_exposure_queue *)
+        ((uintptr_t)core + (uintptr_t)hook->channel * 80);
+    queue->integration_time = time;
+    *(uint32_t *)((uintptr_t)core +
+                  offsetof(struct t41_sensor_exposure_queue, expo_update) +
+                  (uintptr_t)hook->channel * 80) = 1;
+    queue = (struct t41_sensor_exposure_queue *)
+        ((uintptr_t)core + (uintptr_t)hook->channel * 80);
+    queue->expo = attr->expo;
 
-    *(uint32_t *)((char *)v1 + 176) = a0;
-    a3 = *(uint32_t *)((char *)a1 + 12);
-    t0 = (uintptr_t)a3 * a2;
-    a3 = t0 + (uintptr_t)v0;
-    t0 = 1;
-    *(uint32_t *)((char *)a3 + 500) = t0;
-    a3 = *(uint32_t *)((char *)a1 + 12);
-    t1 = (uintptr_t)a3 * a2;
-    a3 = (uintptr_t)t1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a3 + 504) = a0;
-    a0 = *(uint32_t *)((char *)a1 + 12);
-    a3 = a0 * a2;
-    a0 = (uintptr_t)a3 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a0 + 524) = t0;
-    a0 = *(uint32_t *)((char *)a1 + 12);
-    v1 = *(uint32_t *)((char *)v1 + 288);
-    a1 = a0 * a2;
-    v0 = a1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 528) = v1;
-
-sensor_set_integration_time0x88:
-
-    /* asm: 12794:	00000000 	nop */
-
-    return (uint32_t)v0;
+    return (uint32_t)(uintptr_t)queue;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012798 origin=fragment_seed original=sensor_set_integration_time_short */
-uint32_t sensor_set_integration_time_short(uint32_t a0, uintptr_t a1)
+uint32_t sensor_set_integration_time_short(uint32_t time, uintptr_t state)
 {
-    uint32_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t41_sensor_exposure_core *core =
+        (struct t41_sensor_exposure_core *)(uintptr_t)*(uint32_t *)((char *)&g_ispcore);
+    struct t41_sensor_hook_state *hook = (struct t41_sensor_hook_state *)state;
+    struct t41_sensor_exposure_attr *attr = core->video[hook->channel].attr;
+    struct t41_sensor_exposure_queue *queue;
+    uint32_t current_time;
+    int integration_unchanged;
 
-    v1 = *(uint32_t *)((char *)a1 + 12);
-    a2 = 96;
-    v0 = (unsigned int *)&ivdc_threshold_line;
-    a3 = (uintptr_t)v1 * a2;
-    v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    a2 = 4294901760;
-    v1 = (uintptr_t)a3 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)v1 + 360);
-    a3 = *(uint32_t *)((char *)v1 + 292);
-    a2 = a2 & (uintptr_t)a3;
-    a2 = a2 + a0;
-    *(uint32_t *)((char *)v1 + 292) = a2;
-    a2 = *(uint32_t *)((char *)v1 + 272);
+    attr->expo_short = (attr->expo_short & 0xffff0000U) + time;
+    current_time = attr->integration_time_short;
+    integration_unchanged = time == current_time;
+    if (integration_unchanged)
+        return (uint32_t)(uintptr_t)core;
 
-    int _bc_a0_1 = a0 == a2;
-    a2 = 80;
-    if (_bc_a0_1) { goto sensor_set_integration_time_short0x88; }
+    attr->integration_time_short = time;
+    queue = (struct t41_sensor_exposure_queue *)
+        ((uintptr_t)core + (uintptr_t)hook->channel * 80);
+    queue->integration_time_short_update = 1;
+    queue = (struct t41_sensor_exposure_queue *)
+        ((uintptr_t)core + (uintptr_t)hook->channel * 80);
+    queue->integration_time_short = time;
+    *(uint32_t *)((uintptr_t)core +
+                  offsetof(struct t41_sensor_exposure_queue, expo_short_update) +
+                  (uintptr_t)hook->channel * 80) = 1;
+    queue = (struct t41_sensor_exposure_queue *)
+        ((uintptr_t)core + (uintptr_t)hook->channel * 80);
+    queue->expo_short = attr->expo_short;
 
-    *(uint32_t *)((char *)v1 + 272) = a0;
-    a3 = *(uint32_t *)((char *)a1 + 12);
-    t0 = (uintptr_t)a3 * a2;
-    a3 = t0 + (uintptr_t)v0;
-    t0 = 1;
-    *(uint32_t *)((char *)a3 + 508) = t0;
-    a3 = *(uint32_t *)((char *)a1 + 12);
-    t1 = (uintptr_t)a3 * a2;
-    a3 = (uintptr_t)t1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a3 + 512) = a0;
-    a0 = *(uint32_t *)((char *)a1 + 12);
-    a3 = a0 * a2;
-    a0 = (uintptr_t)a3 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a0 + 532) = t0;
-    a0 = *(uint32_t *)((char *)a1 + 12);
-    v1 = *(uint32_t *)((char *)v1 + 292);
-    a1 = a0 * a2;
-    v0 = a1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 536) = v1;
-
-sensor_set_integration_time_short0x88:
-
-    /* asm: 12824:	00000000 	nop */
-
-    return (uint32_t)v0;
+    return (uint32_t)(uintptr_t)queue;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012828 origin=fragment_seed original=sensor_set_analog_gain */
@@ -128495,6 +128504,30 @@ int32_t ispcore_irq_thread_handle(void)
     return 0;
 }
 
+/*
+ * Ops chain of a remote sensor subdevice: sd->ops, ops->sensor_ops and
+ * sensor_ops->release_all_sensor.  The ISP core keeps sixteen remote
+ * subdevice pointers in its table.
+ */
+struct t41_release_sensor_ops {
+    int32_t (*release_all_sensor)(struct t41_release_remote *sd);
+};
+
+struct t41_release_sensor_chain {
+    uint8_t reserved_000[12];
+    struct t41_release_sensor_ops *sensor_ops;   /* +0x0c */
+};
+
+struct t41_release_remote {
+    uint8_t reserved_000[252];
+    struct t41_release_sensor_chain *ops;        /* +0xfc */
+};
+
+struct t41_release_core {
+    uint8_t reserved_000[60];
+    struct t41_release_remote *remote[16];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006f020 origin=fragment_seed original=ispcore_sensor_ops_release_all_sensor */
 int32_t ispcore_sensor_ops_release_all_sensor(uintptr_t a0)
 {
@@ -128506,46 +128539,47 @@ int32_t ispcore_sensor_ops_release_all_sensor(uintptr_t a0)
 
     v0 = 0;
 
-    s1 = a0 + 60;
-    s0 = a0 + 124;
-    s2 = -515;
+    s1 = (uintptr_t *)((uintptr_t)a0 + offsetof(struct t41_release_core, remote));
+    s0 = (uint32_t *)((uintptr_t)s1 + sizeof(((struct t41_release_core *)0)->remote));
+    s2 = (uint32_t *)-ENOIOCTLCMD;
 
-ispcore_sensor_ops_release_all_sensor0x24:
-    a0 = *(uint32_t *)((char *)s1 + 0);
+release_all_sensor_loop:
+    a0 = *s1;
 
-    if (a0 == 0) { goto ispcore_sensor_ops_release_all_sensor0x44; }
+    if (a0 == 0) { goto release_all_sensor_next; }
 
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 12);
+    v0 = (uintptr_t *)((struct t41_release_remote *)a0)->ops;
+    v0 = (uintptr_t *)((struct t41_release_sensor_chain *)v0)->sensor_ops;
 
-    if (v0 != 0) { goto ispcore_sensor_ops_release_all_sensor0x60; }
+    if (v0 != 0) { goto release_all_sensor_call; }
 
-ispcore_sensor_ops_release_all_sensor0x40:
-    v0 = -515;
+release_all_sensor_error:
+    v0 = (uintptr_t *)-ENOIOCTLCMD;
 
-ispcore_sensor_ops_release_all_sensor0x44:
-    s1 = (uintptr_t)s1 + 4;
+release_all_sensor_next:
+    s1 = (uintptr_t *)((uintptr_t)s1 + 4);
 
-    v1 = -515;
-    if (s1 != s0) { goto ispcore_sensor_ops_release_all_sensor0x24; }
+    v1 = (uint32_t *)-ENOIOCTLCMD;
+    if (s1 != s0) { goto release_all_sensor_loop; }
 
-    if (v0 != v1) { goto ispcore_sensor_ops_release_all_sensor0x84; }
+    if (v0 != v1) { goto release_all_sensor_done; }
 
     v0 = 0;
-    goto ispcore_sensor_ops_release_all_sensor0x84;
+    goto release_all_sensor_done;
 
-ispcore_sensor_ops_release_all_sensor0x60:
-    v0 = *(uint32_t *)((char *)v0 + 0);
+release_all_sensor_call:
+    v0 = (uintptr_t *)((struct t41_release_sensor_ops *)v0)->release_all_sensor;
 
-    if (v0 == 0) { goto ispcore_sensor_ops_release_all_sensor0x40; }
+    if (v0 == 0) { goto release_all_sensor_error; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(a0);   /* openimp #1114: stock 0x6c2cc sensor_ops->release_all_sensor(sd) */
+    /* openimp #1114: stock 0x6c2cc sensor_ops->release_all_sensor(sd) */
+    v0 = (uintptr_t *)((uintptr_t (*)(struct t41_release_remote *))(uintptr_t)v0)((struct t41_release_remote *)a0);
 
-    if (v0 == 0) { goto ispcore_sensor_ops_release_all_sensor0x44; }
+    if (v0 == 0) { goto release_all_sensor_next; }
 
-    if (v0 == s2) { goto ispcore_sensor_ops_release_all_sensor0x40; }
+    if (v0 == s2) { goto release_all_sensor_error; }
 
-ispcore_sensor_ops_release_all_sensor0x84:
+release_all_sensor_done:
 
     return 0;
 }
