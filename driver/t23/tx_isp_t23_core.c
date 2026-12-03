@@ -9137,8 +9137,8 @@ static unsigned char jump_table_6de04[32];
 int32_t isp_printf(uint32_t level, const char *fmt, ...);
 static uint32_t get_isp_clk(void);
 static uint32_t get_isp_clka(void);
-static char get_clk_name(uintptr_t a0);
-static char get_clka_name(uintptr_t a0);
+static const char *get_clk_name(void);
+static const char *get_clka_name(void);
 void *private_vmalloc(unsigned long size);
 void private_vfree(void *addr);
 static ktime_t private_ktime_set(const long secs, const unsigned long nsecs);
@@ -19156,7 +19156,7 @@ static unsigned int regtrace_framechan_drop_stale_done(int channel)
  * buffers of the new stream, so the channel delivered no frame until it
  * was restarted.
  */
-static int32_t tisp_channel_main_fifo_clear(int32_t arg1);
+static int32_t tisp_channel_main_fifo_clear(int32_t channel);
 /*
  * Default 0: stock never clears an address FIFO (tisp_channel_main_fifo_clear
  * has no caller there).  The cold-start snapshot 503 this used to prevent
@@ -20265,7 +20265,7 @@ static int tisp_deinit(int arg1);
 static int32_t tisp_fw_process(void);
 int32_t tisp_channel_start(int32_t arg1);
 static int32_t tisp_channel_main_stop(int32_t arg1);
-static int32_t tisp_channel_main_fifo_clear(int32_t arg1);
+static int32_t tisp_channel_main_fifo_clear(int32_t channel);
 int64_t tisp_channel_main_attr_set(uint32_t a0, uintptr_t a1);
 static void tiziano_reserve_reg_write(void);
 static int32_t tiziano_load_parameters(uint32_t a0);
@@ -20336,7 +20336,7 @@ static int32_t tisp_get_ae_info(uintptr_t param);
 static int32_t tisp_set_ae_info(uintptr_t param);
 static int32_t tisp_get_awb_info(uintptr_t a0);
 static int32_t tisp_set_awb_info(uintptr_t a0);
-static int32_t tisp_set_ae_minmax(void *arg1);
+static int32_t tisp_set_ae_minmax(void *param_ptr);
 static int32_t tisp_reg_map_get(uint32_t reg_offset, void *param, void *size_out);
 static int32_t tisp_reg_map_set(const void *in_buf);
 static int32_t tisp_code_tuning_ioctl(int32_t arg1, int32_t arg2, int32_t arg3);
@@ -20366,7 +20366,7 @@ static uint32_t JZ_Isp_Get_Awb_Statistics(uintptr_t a0, uint32_t a1);
 int32_t tisp_awb_ev_update(uint32_t ev);
 int32_t tiziano_awb_params_refresh(void);
 static int32_t tiziano_awb_dump(void);
-int32_t system_reg_write_awb(int32_t arg1, int32_t arg2, int32_t arg3);
+int32_t system_reg_write_awb(int32_t block, int32_t reg, int32_t value);
 static int Tiziano_awb_set_gain(void *mf_para, uint32_t point_pos, const uint32_t *arg3);
 static uint32_t Tiziano_awb_fpga(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uint32_t arg7, uintptr_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11, uint32_t arg12);
 int32_t JZ_Isp_Awb(void);
@@ -20729,7 +20729,7 @@ int32_t tiziano_ae_init(uint32_t arg1, uint32_t arg2, uint32_t arg3);
 static int32_t tisp_ae_min_max_set(int32_t arg0, int32_t arg1);
 static int32_t tiziano_ae_s_ev_start(int32_t arg1, uint32_t arg2);
 int32_t tisp_ae_state_get(uint32_t a0, uintptr_t a1);
-static int32_t tisp_ae_manual_get(uint32_t a0, uint32_t a1);
+static int32_t tisp_ae_manual_get(uint32_t unused, uintptr_t ctrls_out);
 static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, int arg6, int arg7, int arg8, int arg9, int arg10, int arg11, int arg12, int arg13, int arg14, int arg15, int arg16, int arg17, int arg18, int arg19, int arg20);
 static int32_t tisp_ae_get_y_zone(uint32_t a0, uint32_t a1);
 int32_t tisp_ae_s_comp(uint32_t a0);
@@ -20786,7 +20786,7 @@ static int32_t tiziano_csccr_init(void);
 static int32_t tisp_csccr_param_array_get(uint32_t a0, uintptr_t a1, uintptr_t a2);
 static int32_t tisp_csccr_param_array_set(uint32_t a0, uintptr_t a1);
 static int tisp_csccr_api_set(int32_t * arg1);
-static int32_t tisp_csccr_api_get(uint32_t a0);
+static int32_t tisp_csccr_api_get(uintptr_t out);
 int32_t tisp_dmsc_noref_reg_cfg(void);
 int32_t tisp_dmsc_ref_reg_cfg(void);
 int32_t tisp_dmsc_intp(uint32_t a0);
@@ -20903,8 +20903,8 @@ static int32_t tisp_g_ae_min(uint32_t a0, uintptr_t a1);
 static int32_t tisp_s_ae_min(int32_t channel, int32_t min_it, int32_t min_again, int32_t reserved, int32_t unused_abi_arg);
 static int32_t tisp_g_ae_zone(uint32_t unused0, uintptr_t buffer);
 static int32_t tisp_g_af_zone(void);
-static int32_t tisp_g_af_metric(uint32_t a0, uintptr_t a1);
-static int32_t tisp_g_af_attr(uint32_t a0, uintptr_t a1);
+static int32_t tisp_g_af_metric(uint32_t unused, uintptr_t out_metric);
+static int32_t tisp_g_af_attr(uint32_t unused, uintptr_t out);
 static int32_t tisp_s_af_attr(uint32_t a0, uint32_t a1);
 static int32_t tisp_s_wb_frz(int32_t arg1, char arg2);
 static int tisp_g_wb_frz(void *out_buf);
@@ -20920,7 +20920,7 @@ static int32_t tisp_s_wdr_init_en(void);
 static int32_t tisp_g_wdr_en(void);
 static int32_t tisp_s_max_again(int32_t arg1, int32_t arg2);
 static int32_t tisp_s_max_isp_dgain(int32_t arg1, int32_t arg2);
-int32_t tisp_g_dpc_strength(uint32_t a0, uintptr_t a1);
+int32_t tisp_g_dpc_strength(uint32_t unused, uintptr_t value);
 static int32_t tisp_s_dpc_strength(int32_t arg1, uint32_t arg2);
 static int32_t tisp_g_drc_strength(uint32_t context, uintptr_t unused1);
 static int32_t tisp_s_drc_strength(int32_t arg1, uint32_t arg2);
@@ -22693,51 +22693,51 @@ int32_t isp_printf(uint32_t level, const char *fmt, ...)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000084 origin=fragment_seed original=get_isp_clk */
+/*
+ * ISP core clock rate (module parameter isp_clk, default 153 MHz).
+ *
+ * The lifted body kept a dead &sclk_name store and read the parameter through
+ * a uint32_t pointer; sclk_name belongs to the sibling get_clk_name accessor,
+ * not here.  Same accessor as the T41 twin, minus its AXI clamp.
+ */
 static uint32_t get_isp_clk(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&sclk_name;
-
-    v0 = *(uint32_t *)((char *)((char *)&isp_clk));
-
-    return (uint32_t)v0;
+    return (uint32_t)isp_clk;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000090 origin=fragment_seed original=get_isp_clka */
+/*
+ * ISP AXI-bus clock rate (module parameter isp_clka, default 416 MHz).
+ *
+ * The lifted body mirrored get_isp_clk's dead &sclk_name store and read the
+ * parameter through a uint32_t pointer.  Unlike the T41 twin there is no
+ * over-clock clamp here.
+ */
 static uint32_t get_isp_clka(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&sclk_name;
-
-    v0 = *(uint32_t *)((char *)((char *)&isp_clka));
-
-    return (uint32_t)v0;
+    return (uint32_t)isp_clka;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000009c origin=fragment_seed original=get_clk_name */
-static char get_clk_name(uintptr_t a0)
+/*
+ * Parent-clock name override (module parameter clk_name, default NULL).
+ * Same accessor as the T41 twin; the lifted body returned the pointer
+ * truncated to a char, which was then misused as a call target (#813).
+ */
+static const char *get_clk_name(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&sclk_name;
-
-    v0 = *(uint32_t *)((char *)((char *)&clk_name));
-
-    return (char)v0;
+    return clk_name;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000000a8 origin=fragment_seed original=get_clka_name */
-static char get_clka_name(uintptr_t a0)
+/*
+ * AXI-bus parent-clock name override (module parameter clka_name, default
+ * NULL).  Same accessor as the T41 twin; the lifted body truncated the
+ * pointer to a char, which was then misused as a call target (#813).
+ */
+static const char *get_clka_name(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&sclk_name;
-
-    v0 = *(uint32_t *)((char *)((char *)&clka_name));
-
-    return (char)v0;
+    return clka_name;
 }
 
 void *private_vmalloc(unsigned long size)
@@ -23864,15 +23864,16 @@ static int32_t dump_vic_reg(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000170c origin=fragment_seed original=check_vic_error */
+/*
+ * Debug helper: endlessly dump the VIC register window, exactly like the
+ * vendor check_vic_error() in tx-isp-vic.c.  It has no caller (a debugger
+ * enters it); the recovered body's extra load of a lost .bss word has no
+ * vendor identity, so only the register dump remains.
+ */
 static void check_vic_error(void)
 {
-	unsigned int s0 = (unsigned int)&dump_vic_reg;
-	unsigned int s1 = (unsigned int)&ivdc_threshold_line;
-
-	while (true) {
-		((int (*)(void))s0)();
-		*(volatile uint32_t *)((char *)s1 + 124);
-	}
+	while (true)
+		dump_vic_reg();
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001738 origin=fragment_seed original=tx_vic_enable_irq */
@@ -40317,14 +40318,25 @@ static int32_t tisp_channel_main_stop(int32_t arg1)
 	return 0;
 }
 
+/*
+ * MSCA channel address-FIFO reset strobes: the current and the last Y/UV
+ * address FIFOs.  Writing 1 flushes the selected channel's FIFO; the channel
+ * stride is selected by the register bank base.
+ */
+#define T23_MSCA_CH_Y_ADDR_CLR		0x144U
+#define T23_MSCA_CH_UV_ADDR_CLR		0x164U
+#define T23_MSCA_CH_Y_LAST_ADDR_CLR	0x148U
+#define T23_MSCA_CH_UV_LAST_ADDR_CLR	0x168U
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016824 origin=model_output original=tisp_channel_main_fifo_clear */
-static int32_t tisp_channel_main_fifo_clear(int32_t arg1)
+static int32_t tisp_channel_main_fifo_clear(int32_t channel)
 {
-	int32_t s1 = (arg1 + 0xd0) << 8;
-	system_reg_write(s1 + 0x144, 1);
-	system_reg_write(s1 + 0x164, 1);
-	system_reg_write(s1 + 0x148, 1);
-	system_reg_write(s1 + 0x168, 1);
+	int32_t fifo_base = (channel + 0xd0) << 8;
+
+	system_reg_write(fifo_base + T23_MSCA_CH_Y_ADDR_CLR, 1);
+	system_reg_write(fifo_base + T23_MSCA_CH_UV_ADDR_CLR, 1);
+	system_reg_write(fifo_base + T23_MSCA_CH_Y_LAST_ADDR_CLR, 1);
+	system_reg_write(fifo_base + T23_MSCA_CH_UV_LAST_ADDR_CLR, 1);
 	return 0;
 }
 
@@ -44431,13 +44443,18 @@ static int32_t tisp_set_awb_info(uintptr_t param)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c270 origin=model_output original=tisp_set_ae_minmax */
-static int32_t tisp_set_ae_minmax(void *arg1)
+/*
+ * SetAeMinMax: report the AE control block size in the parameter header and
+ * stage the payload copy in a local buffer, as the stock handler does.  The
+ * staged copy is not consumed further here.
+ */
+static int32_t tisp_set_ae_minmax(void *param_ptr)
 {
-	char var_b8[176];
-	int32_t *v0 = 176;
+	struct t23_tuning_param *param = param_ptr;
+	uint8_t ae_minmax[sizeof(tisp_ae_ctrls)];
 
-	*(int32_t *)(arg1 + 4) = v0;
-	memcpy(&var_b8, (char *)arg1 + 0x1b, 0xb0);
+	param->size = sizeof(ae_minmax);
+	memcpy(ae_minmax, param->payload, sizeof(ae_minmax));
 	return 0;
 }
 
@@ -46763,14 +46780,24 @@ static int32_t tiziano_awb_dump(void)
     return isp_printf(2, t23_pf_23, 0xb058, system_reg_read(0xb058));
 }
 
+/*
+ * Write one AWB hardware register.  Block 1 and block 2 each live in their
+ * own register window; writing 1 to the window base latches that block
+ * before the actual register write.  Any other selector writes the register
+ * directly.
+ */
+#define T23_AWB_BLOCK1_WINDOW 0xb000
+#define T23_AWB_BLOCK2_WINDOW 0x1800
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ea98 origin=model_output original=system_reg_write_awb */
-int32_t system_reg_write_awb(int32_t arg1, int32_t arg2, int32_t arg3) {
-    if (arg1 == 1) {
-        system_reg_write(0xb000, 1);
-    } else if (arg1 == 2) {
-        system_reg_write(0x1800, 1);
-    }
-    return system_reg_write(arg2, arg3);
+int32_t system_reg_write_awb(int32_t block, int32_t reg, int32_t value)
+{
+    if (block == 1)
+        system_reg_write(T23_AWB_BLOCK1_WINDOW, 1);
+    else if (block == 2)
+        system_reg_write(T23_AWB_BLOCK2_WINDOW, 1);
+
+    return system_reg_write(reg, value);
 }
 
 /* Layout of the AWB gain parameter block consumed below.  mf_para is word 8
@@ -71088,14 +71115,15 @@ int32_t tisp_ae_state_get(uint32_t unused0, uintptr_t state_out)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004a180 origin=fragment_seed original=tisp_ae_manual_get */
-static int32_t tisp_ae_manual_get(uint32_t a0, uint32_t a1)
+/*
+ * Copy the software AE control image (44 uint32_t words, tisp_ae_ctrls) to the
+ * caller's output buffer.  The leading context word is ignored, like the stock
+ * GetAeAttr chain.
+ */
+static int32_t tisp_ae_manual_get(uint32_t unused, uintptr_t ctrls_out)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)a1, (void *)(uintptr_t)&tisp_ae_ctrls, 176);
-
-    v0 = 0;
-
+    (void)unused;
+    memcpy((uint32_t *)ctrls_out, tisp_ae_ctrls, sizeof(tisp_ae_ctrls));
     return 0;
 }
 
@@ -74301,13 +74329,18 @@ static int tisp_csccr_api_set(int32_t * arg1) {
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004ec2c origin=fragment_seed original=tisp_csccr_api_get */
-static int32_t tisp_csccr_api_get(uint32_t a0)
+/*
+ * CSCCR parameter API getter: copy the 12-byte API parameter block to the
+ * caller's buffer.  tiziano_csccr_init() fills the csccr_para_test table with
+ * the working (bp), coefficient (cp) and API (ap) blocks; the API copy is the
+ * one handed out here.  Stock returns 0.
+ */
+static int32_t tisp_csccr_api_get(uintptr_t out)
 {
-    uintptr_t *v0 = 0;
+    struct t23_csccr_blocks *const blocks =
+        (struct t23_csccr_blocks *)(void *)csccr_para_test;
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)a0, (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&csccr_para_test + 0x8))), 12);
-
-    v0 = 0;
+    memcpy((void *)out, blocks->ap, 12);
 
     return 0;
 }
@@ -81954,26 +81987,27 @@ static int32_t tisp_g_af_zone(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066b34 origin=fragment_seed original=tisp_g_af_metric */
-static int32_t tisp_g_af_metric(uint32_t a0, uintptr_t a1)
+/*
+ * GetAfMetric trampoline: `unused` is the context word (0 at the recovered
+ * call site); `out_metric` receives the 4-byte AF metric word.  The getter
+ * status is not propagated; stock returns 0.
+ */
+static int32_t tisp_g_af_metric(uint32_t unused, uintptr_t out_metric)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_get_metric)(a0);
-
-    v0 = 0;
-
+    (void)unused;
+    tisp_af_get_metric((uint32_t *)out_metric);
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066b5c origin=fragment_seed original=tisp_g_af_attr */
-static int32_t tisp_g_af_attr(uint32_t a0, uintptr_t a1)
+/*
+ * GetAfAttr trampoline: `unused` is the context word (the backend overwrites
+ * it), `out` is the AF attribute block that tisp_af_get_attr() fills.  The
+ * backend status is not propagated; stock returns 0.
+ */
+static int32_t tisp_g_af_attr(uint32_t unused, uintptr_t out)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_get_attr)(a0);
-
-    v0 = 0;
-
+    tisp_af_get_attr(unused, out);
     return 0;
 }
 
@@ -82274,14 +82308,17 @@ static int32_t tisp_s_max_isp_dgain(int32_t arg1, int32_t arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066f58 origin=fragment_seed original=tisp_g_dpc_strength */
-int32_t tisp_g_dpc_strength(uint32_t a0, uintptr_t a1)
+/*
+ * GetDpcStrength trampoline.  The lifted body called tisp_g_dpc_str_internal()
+ * through a one-argument function pointer, so the destination word never
+ * reached the callee and the call folded away entirely; the baseline machine
+ * code is just the constant zero return.  `unused` is the context word (0 at
+ * the recovered call site) and `value` is the caller's output word.
+ */
+int32_t tisp_g_dpc_strength(uint32_t unused, uintptr_t value)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_dpc_str_internal)(a0);
-
-    v0 = 0;
-
+    (void)unused;
+    (void)value;
     return 0;
 }
 
