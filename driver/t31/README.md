@@ -290,7 +290,7 @@ The modules can be loaded, unloaded and exercised without a camera in the `ingen
 
 ## Module parameter `isp_memopt`
 
-`isp_memopt` selects the smaller ISP memory layout (the MDNS allocation is `0x2f8740`, which fits `rmem=22M`). Default `1`; `isp_memopt=0` loads the larger OEM layout. Device-tested with `1` on the T31L and the T31X (sc4336p).
+`isp_memopt` selects the smaller ISP memory layout (the MDNS allocation is `0x2f8740`, which fits `rmem=22M`; ASS/BGM/PSN off, OEM `tiziano_load_parameters` patch at 0x160f4). Default `0` like the stock `tx-isp-t31.ko` (`isp_memopt` is in `.bss`, `nm`: `0000065c B isp_memopt`; `docs/re/tx-isp-t31.ko_hlil.txt` 0xa2cbc `isp_memopt = 0x0`), since 2026-12-03 (openimp #1154; from 2026-10-25 to 2026-12-02 the open default was `1`). Boards with 64 MB RAM (T31L, T31LC, T31N, T31ZL) need `isp_memopt=1`: the thingino image build puts it on the module line (`BR2_ISP_MEMOPT_1` is the default for `BR2_SOC_RAM_MB <= 64`), as the vendor images do. 128 MB boards (T31X, T31A, T31AL) run `0` like the vendor. Device-tested with `1` on the T31L and with both values on the T31X (sc4336p). Guard: `tests/check_t31_memopt_1154.sh`.
 
 ## Module parameter `isp_bypass_graph`
 

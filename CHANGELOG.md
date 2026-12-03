@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: T31 `isp_memopt` default 0 like the stock module (openimp #1154)
+
+- `driver/t31/tx_isp_core.c`: `int isp_memopt;` (was `= 1` since 2026-10-25, 698be74d6). Stock tx-isp-t31.ko
+  (b5ba5fa8) keeps `isp_memopt` in `.bss` (`nm`: `0000065c B isp_memopt`; `docs/re/tx-isp-t31.ko_hlil.txt:75534`
+  0xa2cbc `isp_memopt = 0x0`). With the same module line the open module ran the memopt=1 MDNS layout (0x7814
+  0xf01100, ASS/BGM/PSN off, reference strides 0) and the vendor the memopt=0 layout (0xf11101, strides 0x50/0x500),
+  so every T31 light-box comparison compared different MDNS layouts. 64 MB boards (T31L/LC/N/ZL) keep
+  `isp_memopt=1`: the thingino image build writes it on the module line (`BR2_ISP_MEMOPT_1` default for
+  `BR2_SOC_RAM_MB <= 64`, thingino.mk fallback), as the vendor images do; 128 MB boards (T31X/A/AL) now run 0 like the
+  vendor. check-soc t31 (tx_isp_core): 116 SAME, only the symbol moves from `.data` to `.bss`.
+  Guard `tests/check_t31_memopt_1154.sh` (`make check`). Device proof: light-box noise rows on the T31X .21 with
+  both stacks at `isp_memopt=0` (openimp #1154 / #230).
+
 ## 2026-12-03: T41 WDR enable/disable/set-buf events like stock (openimp #1152)
 
 - WDR enable / disable (0x80045413 / 0x80045414) follow stock tx_isp_unlocked_ioctl (tx-isp-t41.ko md5 4bf4e6fb
