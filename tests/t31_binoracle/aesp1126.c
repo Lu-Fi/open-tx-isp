@@ -18,6 +18,7 @@ int ae_speed, ae_speed_run;
 unsigned int ae_speed_custom[5];
 struct tx_isp_ae_speed_state ae_speed_st;
 struct tx_isp_ae_speed_guard ae_speed_guard;	/* openimp #1156 */
+uint32_t ae_speed_raw_luma, ev0_cache[16], EffectFrame;	/* openimp #1158 */
 
 #define KERN_INFO ""
 int printk(const char *fmt, ...);

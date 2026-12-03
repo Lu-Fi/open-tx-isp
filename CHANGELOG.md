@@ -23,6 +23,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   minimum step, T21 `t21_ae_speed_floor`, T23 `t23_ae_speed_floor`) keeps the factor in 0.5..1.5 for sets 1 and 2
   (was: floor 0.5 for set 2 only). `tests/t2x_ae_set2_host.c`: 200000 random factors, clamp for sets 1 / 2, sets 0 / 3
   untouched. Compile-checked with the Kbuild flags (check-soc t21 / t23).
+## 2026-12-03: oimp_ae_plus `ae_speed=4`: latency-compensated AE step law, T31 (openimp #1158, beyond vendor)
+
+- `driver/common/tx_isp_ae_speed.h` (`tx_isp_ae_speed_predict`, `tx_isp_ae_speed_law4`, preset row 4) +
+  `driver/t31/tx_isp_tuning.c` `ae0_tune2` / `ae0_tune2_new_ev`: set 4 predicts the luma the picture will have once
+  the pending commands arrive with the vendor's own delay line (luma x `ev0_cache[0]` / `ev0_cache[EffectFrame]`,
+  EffectFrame = `_exp_parameter[10]` of the sensor bin, 2 in sc2336 / sc4336p-t31; factor 1/4..4) and steps it with
+  one linear law (gain 0.4, no knee) while the measured luma is below the target; an over-exposed measured luma keeps
+  the set-1 stock law (clip boost). Words, #1155 clamp 0.5..1.5 and #1156 guard as set 1; the scene-mode phase sees
+  the measured luma. Default never 4; T21 / T23 / T40 / T41 run 4 as set 1.
+- Sim (`audit/oimpplus1203/ae/m8table.txt`, EffectFrame 2): lamp to 1/4 0.53 -> 0.27 s, x0.7 0.53 -> 0.07 s, AE comp
+  rise 3.73 -> 1.73 s, falls equal, EV excursion <= 1.04x; wrong EffectFrame: one run too long = no overshoot, one
+  run too short = 1.36x on a rise (set 1 there: 1.42x).
+- Off = vendor: `t31_selforacle_aesp1126` (ae_speed 0 / 3) bit-identical; host test `ae_speed_guard_host` covers the
+  set-4 helpers. Device proof owed (T31 box slot).
 
 ## 2026-12-03: oimp_ae_plus sets 1 / 2: hunting guard under flicker / low-light noise (openimp #1156, beyond vendor)
 

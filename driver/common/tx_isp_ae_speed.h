@@ -71,10 +71,12 @@ static inline uint32_t tx_isp_ae_speed_custom_clamp(int i, uint32_t v)
  * at EffectFrame 2 (closed-loop sim audit/oimpplus1203/ae/m4sweep.txt).  Together with the per-run factor clamp
  * below (tx_isp_ae_speed_fall_floor / _rise_cap) the rise is as fast as the fall without overshoot.
  */
-static const uint32_t tx_isp_ae_speed_presets[3][6] TX_ISP_AE_SPEED_RO = {
+static const uint32_t tx_isp_ae_speed_presets[5][6] TX_ISP_AE_SPEED_RO = {
 	{ 0, 0, 0, 0, 0, 0 },			/* 0: vendor */
 	{ 0x133, 0x100, 8, 0, 1, 0x66 },	/* 1: T40-equal: dn 0.30, knee 0.25, min 0.8 %, history 1, up knee 0.1 */
 	{ 0x100, 0x100, 8, 128, 1, 0x66 },	/* 2: fast: dn 0.25 + clip boost 128 (fall only where wired, #1126), knee 0.25, min 0.8 %, history 1, up knee 0.1 */
+	{ 0, 0, 0, 0, 0, 0 },			/* 3: custom (ae_speed_* parameters) */
+	{ 0x133, 0x100, 8, 0, 1, 0x66 },	/* 4: set 1 words + the latency-compensated law where wired (T31, #1158) */
 };
 
 /*
@@ -102,9 +104,41 @@ static inline uint32_t tx_isp_ae_speed_up_boost(const struct tx_isp_ae_speed_sta
  * factor (1 + up x err with err = target / luma - 1) acts on a luma that is EffectFrame + 1 runs old and the EV
  * overshoots (sim, lamp to 1/16, EffectFrame 2: 1.67x the settled EV; 1.00x with the clamp).  Sets 0 and 3 unlimited.
  */
+/*
+ * openimp #1158 (beyond vendor, never a default): ae_speed 4 = latency-compensated step law.  The stock law scales the
+ * newest EV command by a factor from a luma that is EffectFrame + 1 runs old; the vendor keeps that delay itself
+ * (_exp_parameter[10] = EffectFrame, delay line ev0_cache[]).  Set 4 predicts the luma the picture will have once the
+ * pending commands arrive, luma x ev0_cache[0] / ev0_cache[EffectFrame] at the start of the run (factor 1/4..4,
+ * tx_isp_ae_speed_predict), and steps it with one linear law, gain 0.4, no knee (tx_isp_ae_speed_law4) whenever the
+ * measured luma is below the target; an over-exposed (possibly clipped) measured luma takes the set-1 stock law on the
+ * measured luma, whose clip boost the linear law lacks.  Words, #1155 clamp and #1156 guard as set 1.  Sim
+ * (audit/oimpplus1203/ae/m8table.txt, EffectFrame 2 = 3 runs): lamp to 1/4 0.53 -> 0.27 s, x0.7 0.53 -> 0.07 s,
+ * AE comp rise 3.73 -> 1.73 s, falls equal, EV excursion <= 1.04x; EffectFrame one run too short (real delay 4 runs):
+ * 1.36x on a rise, as set 1 there (1.42x).  Drivers without the law run set 4 as set 1.
+ */
+#define TX_ISP_AE_SPEED_LATCOMP 4
+#define TX_ISP_AE_SPEED_L4_GAIN 0x19a	/* Q10, 0.4 */
+
 static inline int tx_isp_ae_speed_limited(int mode)
 {
-	return mode == 1 || mode == TX_ISP_AE_SPEED_FAST;
+	return mode == 1 || mode == TX_ISP_AE_SPEED_FAST || mode == TX_ISP_AE_SPEED_LATCOMP;
+}
+
+/* luma x ev_now / ev_eff, the factor kept in 1/4..4; luma unchanged without a delay-line value */
+static inline uint32_t tx_isp_ae_speed_predict(uint32_t luma, uint32_t ev_now, uint32_t ev_eff)
+{
+	uint64_t l;
+
+	if (!ev_now || !ev_eff || !luma)
+		return luma;
+	l = (uint64_t)luma * ev_now / ev_eff;
+	if (l > (uint64_t)luma * 4)
+		l = (uint64_t)luma * 4;
+	if (l < luma / 4)
+		l = luma / 4;
+	if (l > 0xffffffffULL)
+		l = 0xffffffffULL;
+	return l ? (uint32_t)l : 1;
 }
 
 /* lower limit of the step factor (same Q as one): one / 2 for sets 1 / 2, else 0 (no limit) */
@@ -257,6 +291,26 @@ static inline uint32_t tx_isp_ae_speed_q(uint32_t v_q10, uint32_t q)
 	return v_q10 >> (10U - q);
 }
 
+/* step factor in Q(2 qm) of the linear law: 1 + g (target - luma) / luma, g = 0.4 (no clamp here, see _rise_cap) */
+static inline uint64_t tx_isp_ae_speed_law4(uint32_t luma, uint32_t target, uint32_t qm)
+{
+	uint64_t one, g, err, d;
+
+	if (qm == 0 || qm > 16)
+		return 0;
+	one = 1ULL << qm;
+	if (!luma)
+		luma = 1;
+	g = tx_isp_ae_speed_q(TX_ISP_AE_SPEED_L4_GAIN, qm);
+	err = ((uint64_t)(target > luma ? target - luma : luma - target) << qm) / luma;	/* Q(qm), < 2^48 */
+	d = (g * err) >> qm;
+	if (d > (one << 4))
+		d = one << 4;		/* the caller clamps to 1.5 anyway; keeps the shift below in 64 bits */
+	if (target >= luma)
+		return (one + d) << qm;
+	return d >= one ? 0 : (one - d) << qm;
+}
+
 /*
  * w = the six words (dn, dn_knee, min step, boost A, boost B, luma history) of the SoC's own bank layout; boost A and
  * B may be the same word (T21).  q = _AePointPos[0].  custom = the five ae_speed_* values for mode 3 (dn, dnk, min,
@@ -281,7 +335,7 @@ static inline int tx_isp_ae_speed_apply_words(uint32_t *const *w, uint32_t q, in
 			s->bin[i] = *w[i];
 	}
 	s->reload = 0;
-	if (mode <= 0 || mode > 3) {
+	if (mode <= 0 || mode > TX_ISP_AE_SPEED_LATCOMP) {
 		if (s->active) {
 			for (i = 0; i < TX_ISP_AE_SPEED_N; i++)
 				*w[i] = s->bin[i];

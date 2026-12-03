@@ -1,5 +1,6 @@
 /* openimp #1156: driver/common/tx_isp_ae_speed.h hunting guard (tx_isp_ae_speed_guard_mode / _step) and the
- * bin-history hold luma (tx_isp_ae_speed_split) of oimp_ae_plus sets 1 / 2. */
+ * bin-history hold luma (tx_isp_ae_speed_split) of oimp_ae_plus sets 1 / 2; openimp #1158: set 4 helpers
+ * (tx_isp_ae_speed_predict, tx_isp_ae_speed_law4, words and limits of set 4). */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -90,6 +91,32 @@ int main(void)
 	}
 	CHECK(tx_isp_ae_speed_split(fifo, 15, 0) == fifo[14] && tx_isp_ae_speed_split(fifo, 15, 1) == fifo[14] &&
 	      tx_isp_ae_speed_split(fifo, 15, 0x693) == tx_isp_ae_speed_split(fifo, 15, 15), "split depth clamp 1..15");
+	/* #1158 set 4 */
+	CHECK(tx_isp_ae_speed_predict(60, 2000, 1000) == 120 && tx_isp_ae_speed_predict(60, 1000, 2000) == 30, "predict x2 / x0.5");
+	CHECK(tx_isp_ae_speed_predict(60, 100000, 1000) == 240 && tx_isp_ae_speed_predict(60, 1000, 100000) == 15,
+	      "predict factor kept in 1/4..4");
+	CHECK(tx_isp_ae_speed_predict(60, 0, 1000) == 60 && tx_isp_ae_speed_predict(60, 1000, 0) == 60 &&
+	      tx_isp_ae_speed_predict(1, 1, 4000) == 1, "predict: no delay-line value -> luma, never 0");
+	CHECK(tx_isp_ae_speed_law4(60, 60, 10) == 1ULL << 20, "law4: on target = 1.0");
+	CHECK(tx_isp_ae_speed_law4(30, 60, 10) == (1024ULL + 410) << 10, "law4: luma half the target -> 1 + 0.4");
+	CHECK(tx_isp_ae_speed_law4(120, 60, 10) == (1024ULL - 205) << 10, "law4: luma twice the target -> 1 - 0.2");
+	CHECK(tx_isp_ae_speed_law4(1, 255, 16) == 17ULL << 32, "law4: huge rise kept at 17 (caller clamps), no overflow");
+	CHECK(tx_isp_ae_speed_law4(60, 60, 0) == 0 && tx_isp_ae_speed_law4(60, 60, 17) == 0, "law4: bad Q -> 0");
+	CHECK(tx_isp_ae_speed_limited(4) && !tx_isp_ae_speed_limited(3) && !tx_isp_ae_speed_limited(5) &&
+	      tx_isp_ae_speed_rise_cap(4, 1024) == 1536 && tx_isp_ae_speed_fall_floor(4, 1024) == 512, "set 4 clamp");
+	{
+		uint32_t step[5] = { 0x9a, 0x64, 4, 0x400, 0x200 }, expp[11] = { 0, 3, 15, 0, 0, 0, 0, 2, 2, 0, 2 };
+		const uint32_t step0[5] = { 0x9a, 0x64, 4, 0x400, 0x200 };
+		uint32_t cust[5] = { 0 };
+		struct tx_isp_ae_speed_state st;
+
+		memset(&st, 0, sizeof(st));
+		tx_isp_ae_speed_apply(step, expp, 10, 4, cust, &st);
+		CHECK(step[0] == 0x133 && step[4] == 0x100 && step[2] == 8 && step[3] == 0x66 && step[1] == 0x64 &&
+		      expp[2] == 1 && expp[7] == 2, "set 4 words = set 1");
+		CHECK(tx_isp_ae_speed_apply(step, expp, 10, 5, cust, &st) == 1 && !memcmp(step, step0, sizeof(step)) &&
+		      expp[2] == 15 && !st.active, "ae_speed 5 = vendor");
+	}
 	printf("ae_speed_guard_host: %s\n", fails ? "FAIL" : "OK");
 	return fails != 0;
 }

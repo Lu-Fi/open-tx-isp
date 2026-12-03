@@ -4361,7 +4361,7 @@ MODULE_PARM_DESC(ae_fifo_depth_override,
 #include "../common/tx_isp_ae_speed.h"
 static int ae_speed = 1;
 module_param_named(ae_speed, ae_speed, int, 0644);
-MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin, 1 = T40-equal (T31 default), 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE speed: 0 = vendor bin, 1 = T40-equal (T31 default), 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist), 4 = latency-compensated (#1158)");
 static unsigned int ae_speed_custom[5];
 module_param_named(ae_speed_dn, ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (bin 0x9a), 0 = bin");
@@ -4376,6 +4376,7 @@ MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (_exp_parameter
 static struct tx_isp_ae_speed_state ae_speed_st;
 static int ae_speed_run;	/* ae_speed of the current ae0_tune2 run (read once per run, after the guard) */
 static struct tx_isp_ae_speed_guard ae_speed_guard;	/* openimp #1156 */
+static uint32_t ae_speed_raw_luma;	/* openimp #1158 ae_speed 4: measured luma of this run (0 = law 4 off) */
 module_param_named(ae_speed_trips, ae_speed_guard.trips, uint, 0444);
 MODULE_PARM_DESC(ae_speed_trips, "oimp_ae_plus: times the hunting guard put sets 1 / 2 back to the vendor words (read only, #1156)");
 
@@ -5948,6 +5949,12 @@ static void ae0_tune2_new_ev(struct ae0_tune *t, uint32_t ev_ratio)
     data_a0df4 = 0;
     t->target = tisp_ae_target_ex(ev_ratio, ae0_scaled_ev, ae0_scaled_at, prec);
     _ae_stat.data[0] = t->target;
+    /* openimp #1158 (ae_speed 4): an over-exposed measured luma takes the set-1 stock law on that luma, else law 4 on
+     * the predicted luma (t->luma) */
+    if (ae_speed_raw_luma && ae_speed_raw_luma >= t->target) {
+        t->luma = ae_speed_raw_luma;
+        ae_speed_raw_luma = 0;
+    }
 
     diff = t->luma >= t->target ? t->luma - t->target : t->target - t->luma;
     luma_q = t->luma << qm;
@@ -5955,7 +5962,9 @@ static void ae0_tune2_new_ev(struct ae0_tune *t, uint32_t ev_ratio)
 
     ae0_tune2_step_boost(t, &step_dn, &step_up);
 
-    if (t->luma >= t->target) {
+    if (ae_speed_raw_luma) {
+        factor_q2 = tx_isp_ae_speed_law4(t->luma, t->target, qm);
+    } else if (t->luma >= t->target) {
         if ((uint32_t)(-(int32_t)dn_knee) >= (uint32_t)(-(int32_t)err)) {
             factor_q2 = base_q2 - fix_point_mult2_64_native(qm * 2,
                     (uint64_t)step_dn << qm, (uint64_t)err << qm);
@@ -6219,7 +6228,7 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
                      uint32_t *exp_out, uint32_t *ag_out, uint32_t *dg_out)
 {
     struct ae0_tune t = {0};
-    uint32_t ev_ratio, hold_luma;
+    uint32_t ev_ratio, hold_luma, raw_luma = 0;
     int ae_speed_cfg = ACCESS_ONCE(ae_speed);
     bool go;
 
@@ -6231,6 +6240,7 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     ae0_tune2_init(&t, wmean, fifo_target);
     ae0_tune2_tables(&t);
     t.luma = ae0_tune2_luma(&t);
+    ae_speed_raw_luma = 0;
 
     /* Phase D */
     if (IspAeFlag == 1) {
@@ -6246,6 +6256,18 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
 
     /* openimp #1156: sets 1 / 2 hold on the bin-history luma, step on the newest */
     hold_luma = ae0_tune2_hold_luma(&t);
+    /* openimp #1158 (ae_speed 4): both lumas as the picture will be once the pending commands arrive (the stock delay
+     * line: ev0_cache[0] = the newest command in effect, ev0_cache[EffectFrame] = the one this luma was taken with) */
+    if (ae_speed_run == TX_ISP_AE_SPEED_LATCOMP && ae_speed_st.active && IspAeFlag != 1 && EffectFrame < 15) {
+        uint32_t ev_now = ev0_cache[0], ev_eff = ev0_cache[EffectFrame];
+        uint32_t raw = t.luma;
+
+        t.luma = tx_isp_ae_speed_predict(t.luma, ev_now, ev_eff);
+        hold_luma = tx_isp_ae_speed_predict(hold_luma, ev_now, ev_eff);
+        t.ratio = ae0_tune2_ratio(&t);
+        ev_ratio = fix_point_mult2_32(t.prec, t.ev, t.ratio);
+        ae_speed_raw_luma = raw_luma = raw;
+    }
     if (hold_luma != t.luma) {
         uint32_t law_luma = t.luma, law_ratio = t.ratio;
 
@@ -6260,6 +6282,8 @@ static int ae0_tune2(uint32_t wmean, uint32_t q, uint32_t fifo_target,
     if (go)
         ae0_tune2_new_ev(&t, ev_ratio);
     _ae_ev = t.new_ev;      /* Phase G */
+    if (raw_luma)           /* openimp #1158: Phase H / I (scene mode) see the measured luma as stock */
+        t.luma = raw_luma;
     tx_isp_ae_speed_guard_step(&ae_speed_guard, ae_speed_cfg, t.ev, t.new_ev);
 
     /* Phase H, I (OEM EXACT from 0x50b4c) */
