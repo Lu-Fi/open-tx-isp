@@ -5849,7 +5849,7 @@ int32_t tisp_get_ae_info(void *out_buf);
 int32_t tisp_set_ae_info(uintptr_t arg1);
 int32_t tisp_get_awb_info(void *out_buf);
 int32_t tisp_set_awb_info(void *in_buf);
-int32_t tisp_set_ae_minmax(void *arg1);
+int32_t tisp_set_ae_minmax(void *param_ptr);
 int64_t tisp_reg_map_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int64_t tisp_reg_map_set(uint32_t a0);
 int64_t tisp_code_tuning_ioctl(uint32_t a0, uint32_t a1, uint32_t a2);
@@ -5885,7 +5885,7 @@ int tisp_deinit(int channel);
 int32_t tisp_fw_process(uint32_t channel);
 int32_t tisp_channel_main_start(uint32_t a0);
 int32_t tisp_channel_main_stop(uint32_t channel);
-int32_t tisp_channel_main_fifo_clear(uint32_t a0);
+int32_t tisp_channel_main_fifo_clear(uint32_t channel);
 int64_t tisp_channel_main_attr_set(uint32_t a0, uintptr_t a1);
 int32_t tisp_sync_ivdc_state(uint32_t a0, uint32_t a1);
 void* tiziano_reserve_reg_write(uint32_t a0, uintptr_t a1, uint32_t a2);
@@ -6580,7 +6580,7 @@ int32_t tisp_csccr_range_compress_mode(void);
 int32_t tisp_csc_api_set(uint32_t a0, uintptr_t a1);
 int32_t tisp_csc_api_get(uint32_t a0, uint32_t a1);
 int64_t tisp_csccr_api_set(uint32_t a0, uintptr_t a1, uint32_t a2);
-int32_t tisp_csccr_api_get(uint32_t a0, uint32_t a1);
+int32_t tisp_csccr_api_get(uint32_t vinum, uint32_t out_buf);
 int32_t tisp_tmo_pm_get_regsize(uint32_t a0, uintptr_t a1);
 int32_t tisp_tmo_pm_suspend(uint32_t a0, uintptr_t a1);
 int64_t tisp_tmo_size_update(uint32_t a0, uintptr_t a1);
@@ -38242,20 +38242,20 @@ int32_t tisp_set_awb_info(void *in_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000018ae8 origin=model_output original=tisp_set_ae_minmax */
-int32_t tisp_set_ae_minmax(void *arg1)
+int32_t tisp_set_ae_minmax(void *param_ptr)
 {
-    unsigned char var_b0[164];
-    int32_t _v0;
+    struct t41_tuning_param {
+        uint32_t id;
+        uint32_t size;
+        uint8_t reserved[0x13];
+        uint8_t payload[];
+    } *param = param_ptr;
+    uint8_t ae_minmax[164];
 
     /* sw v0, 4(a0) ÃÂ¢ÃÂÃÂ store 0xa4 (164) at arg1+4 */
-    *((int32_t *)(arg1 + 4)) = 0xa4;
-
-    /* memcpy(&var_b0, arg1 + 27, 164) */
-    memcpy(var_b0, (char *)arg1 + 27, 164);
-
-    /* return 0 */
-    _v0 = 0;
-    return _v0;
+    param->size = sizeof(ae_minmax);
+    memcpy(ae_minmax, param->payload, sizeof(ae_minmax));
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000018b20 origin=fragment_seed original=tisp_reg_map_get */
@@ -46409,26 +46409,26 @@ int32_t tisp_channel_main_stop(uint32_t channel)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001fc70 origin=fragment_seed original=tisp_channel_main_fifo_clear */
-int32_t tisp_channel_main_fifo_clear(uint32_t a0)
+int32_t tisp_channel_main_fifo_clear(uint32_t channel)
 {
     t41_heapwatch_mark("tisp_channel_main_fifo_clear");
-    t41_fr(3, 0x11, a0);
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
+    t41_fr(3, 0x11, channel);
+    enum {
+        T41_MSCA_CH_Y_ADDR_CLR = 0x19c,
+        T41_MSCA_CH_UV_ADDR_CLR = 0x1a0,
+        T41_MSCA_CH_Y_LAST_ADDR_CLR = 0x1a4,
+        T41_MSCA_CH_UV_LAST_ADDR_CLR = 0x1a8,
+    };
+    uint32_t msca_base = 0x0f0000;
+    uint32_t channel_base = channel << 8;
 
-    s1 = 983040;
-    s2 = a0 << 8;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((a0 << 8) + (983040 + 412), 1);
+    system_reg_write((channel << 8) + (msca_base + T41_MSCA_CH_Y_ADDR_CLR), 1);
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + ((uintptr_t)s1 + 416), 1);
+    system_reg_write(channel_base + (msca_base + T41_MSCA_CH_UV_ADDR_CLR), 1);
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + ((uintptr_t)s1 + 420), 1);
+    system_reg_write(channel_base + (msca_base + T41_MSCA_CH_Y_LAST_ADDR_CLR), 1);
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + ((uintptr_t)s1 + 424), 1);
-
-    v0 = 0;
-
+    system_reg_write(channel_base + (msca_base + T41_MSCA_CH_UV_LAST_ADDR_CLR), 1);
     return 0;
 }
 
@@ -113396,13 +113396,13 @@ tisp_csccr_api_set0x110:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000676c8 origin=fragment_seed original=tisp_csccr_api_get */
-int32_t tisp_csccr_api_get(uint32_t a0, uint32_t a1)
+int32_t tisp_csccr_api_get(uint32_t vinum, uint32_t out_buf)
 {
-    uintptr_t *v0 = 0;
+    struct t41_csccr_state *record = (void *)sclk_name;
 
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)a1, (void *)(uintptr_t)&sclk_name, 12);
-
-    v0 = 0;
+    (void)vinum;
+    /* GET returns the 12-byte CSCCR record the set path stored. */
+    memcpy((void *)(uintptr_t)out_buf, record->info, sizeof(record->info));
 
     return 0;
 }
