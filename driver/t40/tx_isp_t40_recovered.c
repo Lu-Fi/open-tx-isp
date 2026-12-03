@@ -8408,7 +8408,7 @@ int32_t tisp_dpc_main_deinit(void);
 int32_t tisp_dpc_sec_init(void);
 int32_t tisp_dpc_sec_deinit(void);
 int32_t tisp_dpc_dn_params_refresh(uint32_t a0);
-int64_t tisp_dpc_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
+int64_t tisp_dpc_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf);
 int32_t tisp_dpc_param_array_set(uint32_t vinum, uint32_t src);
 int dpc_remove(struct platform_device *pdev);
 int32_t tisp_s_dpc_ratio(uint32_t a0);
@@ -8694,7 +8694,7 @@ void tisp_hldc_main_deinit(void);
 int32_t tisp_hldc_sec_init(void);
 void tisp_hldc_sec_deinit(void);
 int32_t tisp_hldc_dn_params_refresh(uint32_t a0);
-int64_t tisp_hldc_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
+int64_t tisp_hldc_param_array_get(uint32_t vin, uint32_t out_buf, uintptr_t size_buf);
 int32_t tisp_hldc_param_array_set(uint32_t a0, uint32_t a1);
 int64_t tisp_hldc_quadratic_func(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5);
 int32_t tisp_hldc_para_validity_judge(int32_t arg1, int32_t arg2);
@@ -8794,7 +8794,7 @@ int32_t tisp_g_antiflick(int32_t arg1, int32_t *arg2);
 int64_t tisp_enable_tuning(void);
 int64_t tisp_s_antiflick(uint32_t a0, uintptr_t a1, uint32_t a2);
 int64_t tisp_s_autozoom_control(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_autozoom_control(int32_t arg1, uint32_t* arg2);
+int32_t tisp_g_autozoom_control(int32_t sensor, uint32_t *attr);
 int32_t tisp_s_mscaler_mask_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_mscaler_mask_attr(int32_t arg1, char *arg2);
 int32_t tisp_s_osd_attr(int32_t chn, void *attr);
@@ -82233,45 +82233,24 @@ int32_t tisp_dpc_dn_params_refresh(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004443c origin=fragment_seed original=tisp_dpc_param_array_get */
-int64_t tisp_dpc_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
+/*
+ * OEM tisp_dpc_param_array_get: hand the 1074-byte DPC parameter section of the
+ * selected sensor back to the caller.  main_dpc / sec_dpc hold the pointer to
+ * the per-sensor block; the OEM keeps the main unit on the fall-through path.
+ */
+int64_t tisp_dpc_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    const void *params;
 
-    v0 = a1;
+    /* sensor 0 (main) is the usual caller: keep its block on the straight-line path */
+    if (__builtin_expect(vinum == 0, 1))
+        params = (const void *)(uintptr_t)main_dpc;
+    else
+        params = (const void *)(uintptr_t)sec_dpc;
 
-    local_10 = s0;
-    local_14 = ra;
-
-    s0 = a2;
-    if (a0 == 0) { goto tisp_dpc_param_array_get0x50; }
-
-    v1 = (int32_t *)&sec_dpc;
-    a1 = *(uint32_t *)((char *)((char *)&sec_dpc));
-
-tisp_dpc_param_array_get0x20:
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)v0, (void *)(uintptr_t)a1, 1074);
-
-    v0 = 1074;
-
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    ra = local_14;
-    s0 = local_10;
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_dpc_param_array_get0x50:
-    v1 = (int32_t *)&main_dpc;
-
-    a1 = *(uint32_t *)((char *)((char *)&main_dpc));
-    goto tisp_dpc_param_array_get0x20;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    memcpy((void *)(uintptr_t)out_buf, params, T40_DPC_PAR_BYTES);
+    *(uint32_t *)size_buf = T40_DPC_PAR_BYTES;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044498 origin=fragment_seed original=tisp_dpc_param_array_set */
@@ -108412,45 +108391,23 @@ int32_t tisp_hldc_dn_params_refresh(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006b7b8 origin=fragment_seed original=tisp_hldc_param_array_get */
-int64_t tisp_hldc_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
+/*
+ * OEM tisp_hldc_param_array_get: copy the selected sensor's 32-byte HLDC
+ * parameter record back to the caller and report its size.
+ */
+int64_t tisp_hldc_param_array_get(uint32_t vin, uint32_t out_buf, uintptr_t size_buf)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t40_hldc_record *para;
 
-    v0 = a1;
+    /* sensor 0 (main) is the usual caller: keep its record on the straight-line path */
+    if (__builtin_expect(vin == 0, 1))
+        para = (struct t40_hldc_record *)(uintptr_t)main_hldc_para;
+    else
+        para = (struct t40_hldc_record *)(uintptr_t)sec_hldc_para;
 
-    local_10 = s0;
-    local_14 = ra;
-
-    s0 = a2;
-    if (a0 == 0) { goto tisp_hldc_param_array_get0x50; }
-
-    v1 = (int32_t *)&sec_hldc_para;
-    a1 = *(uint32_t *)((char *)((char *)&sec_hldc_para));
-
-tisp_hldc_param_array_get0x20:
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)v0, (void *)(uintptr_t)a1, 32);
-
-    v0 = 32;
-
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    ra = local_14;
-    s0 = local_10;
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_hldc_param_array_get0x50:
-    v1 = (int32_t *)&main_hldc_para;
-
-    a1 = *(uint32_t *)((char *)((char *)&main_hldc_para));
-    goto tisp_hldc_param_array_get0x20;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    memcpy((void *)(uintptr_t)out_buf, para, sizeof(*para));
+    *(uint32_t *)size_buf = sizeof(*para);
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006b814 origin=fragment_seed original=tisp_hldc_param_array_set */
@@ -112203,45 +112160,56 @@ tisp_s_autozoom_control0x8c:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/* AutoZoom GET window in the scaler state: five u16 fields per output channel;
+ * the channel records are REGTRACE_MSCA_CHANNEL_BYTES apart and the state header
+ * holds the full image size. */
+struct t40_az_state_win {
+    int16_t en;
+    int16_t left;
+    int16_t top;
+    int16_t width;
+    int16_t height;
+    uint8_t reserved[REGTRACE_MSCA_CHANNEL_BYTES - 5 * (int)sizeof(int16_t)];
+};
+
+struct t40_az_state {
+    int16_t image_width;
+    int16_t image_height;
+    int16_t reserved[7];
+    struct t40_az_state_win win[3];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007317c origin=model_output original=tisp_g_autozoom_control */
-int32_t tisp_g_autozoom_control(int32_t arg1, uint32_t* arg2)
+int32_t tisp_g_autozoom_control(int32_t sensor, uint32_t *attr)
 {
-    int16_t* v1;
-    int16_t* i;
-    int16_t* end;
-    int16_t val;
-    int16_t val1, val2, val3, val4;
-    
-    if (arg1 != 0) {
-        v1 = &mscaler_s1;
-    } else {
-        v1 = &mscaler_s0;
-    }
-    
-    i = &v1[9];
-    end = &v1[0x3a5];
-    
-    while (i != end) {
-        val = *i;
-        *arg2 = (uint32_t)val;
-        
-        if (val != 1) {
-            ((void **)arg2)[3] = 0;
-            ((void **)arg2)[6] = 0;
-            ((void **)arg2)[9] = (uint32_t)*v1;
-            val4 = v1[1];
+    struct t40_az_state *state =
+        (struct t40_az_state *)(sensor ? mscaler_s1 : mscaler_s0);
+    struct t40_az_state_win *win = state->win;
+    struct t40_az_state_win *end = state->win + 3;
+    int16_t height;
+
+    /* five u32[3] arrays for the caller: en, left, top, width, height */
+    while (win != end) {
+        int16_t en = win->en;
+
+        attr[0] = (uint32_t)en;
+        if (en != 1) {
+            attr[3] = 0;
+            attr[6] = 0;
+            attr[9] = (uint32_t)state->image_width;
+            height = state->image_height;
         } else {
-            ((void **)arg2)[3] = (uint32_t)i[1];
-            ((void **)arg2)[6] = (uint32_t)i[2];
-            ((void **)arg2)[9] = (uint32_t)i[3];
-            val4 = i[4];
+            attr[3] = (uint32_t)win->left;
+            attr[6] = (uint32_t)win->top;
+            attr[9] = (uint32_t)win->width;
+            height = win->height;
         }
-        
-        i = &i[0x134];
-        ((void **)arg2)[12] = (uint32_t)val4;
-        arg2 = &arg2[1];
+
+        win++;
+        attr[12] = (uint32_t)height;
+        attr++;
     }
-    
+
     return 0;
 }
 
