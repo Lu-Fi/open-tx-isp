@@ -69087,7 +69087,7 @@ int64_t Tiziano_wdr_fusion_fpga(uint32_t a0)
 
     v0 = *(uint32_t *)((char *)v0 + 0);
     local_2c8 = a0;
-    a0 = (unsigned int *)&ivdc_threshold_line;
+    a0 = (unsigned int *)&FrameSize;
     s8 = *(uint32_t *)((char *)v0 + 12);
     s5 = *(uint32_t *)((char *)v0 + 24);
     s0 = *(uint32_t *)((char *)v0 + 16);
@@ -69133,7 +69133,7 @@ int64_t Tiziano_wdr_fusion_fpga(uint32_t a0)
     v0 = *(uint32_t *)((char *)s0 + 0);
     local_1ec = 0;
     local_27c = v0;
-    v0 = a0 + 16232;
+    v0 = a0;   /* the lift: anchor + 16232 = stock FrameSize (#1167) */
     v1 = *(uint16_t *)((char *)v0 + 8);
 
     local_1e0 = 0;
