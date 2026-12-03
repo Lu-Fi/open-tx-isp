@@ -7206,65 +7206,65 @@ static struct file_operations video_input_cmd_fops = {   /* openimp #1103: stock
     .release = single_release,
 };
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000000 origin=fragment_seed original=private_math_exp2 */
-uint32_t private_math_exp2(uint32_t arg1, uint32_t arg2, uint32_t arg3)
+uint32_t private_math_exp2(uint32_t value, uint32_t input_precision, uint32_t output_precision)
 {
-    uint32_t t0;
-    uint32_t *s0;
-    uint32_t *s1;
-    uint32_t *a0;
-    uint32_t *a3;
-    uint32_t *v0;
-    uint32_t *v1;
+    uint32_t mask;
+    uint32_t *shift;
+    uint32_t *base;
+    uint32_t *index;
+    uint32_t *delta;
+    uint32_t *tmp;
+    uint32_t *table;
     uint32_t lo, hi;
 
     /* prologue: save regs, setup locals */
-    a3 = 1;
-    t0 = (uintptr_t)a3 << (arg2 & 0x1f);
-    t0 = t0 - 1;
-    t0 = t0 & arg1;
+    delta = 1;
+    mask = (uintptr_t)delta << (input_precision & 0x1f);
+    mask = mask - 1;
+    mask = mask & value;
 
-    s0 = 30;
-    s0 = (uintptr_t)s0 - arg3;
-    a0 = arg1 >> (arg2 & 0x1f);
-    s0 = (uintptr_t)s0 - (uintptr_t)a0;
+    shift = 30;
+    shift = (uintptr_t)shift - output_precision;
+    index = value >> (input_precision & 0x1f);
+    shift = (uintptr_t)shift - (uintptr_t)index;
 
-    if (arg2 < 6) {
-        v1 = (unsigned int *)&__pow2_lut;
-        v0 = 5 - arg2;
-        v0 = t0 << ((uintptr_t)v0 & 0x1f);
-        v0 = (uintptr_t)v0 << 2;
-        v1 = (uintptr_t)v1 + (uintptr_t)v0;
-        v0 = *(uint32_t *)v1;
-        v0 = (uintptr_t)v0 >> ((uintptr_t)s0 & 0x1f);
-        return v0;
+    if (input_precision < 6) {
+        table = (unsigned int *)&__pow2_lut;
+        tmp = 5 - input_precision;
+        tmp = mask << ((uintptr_t)tmp & 0x1f);
+        tmp = (uintptr_t)tmp << 2;
+        table = (uintptr_t)table + (uintptr_t)tmp;
+        tmp = *(uint32_t *)table;
+        tmp = (uintptr_t)tmp >> ((uintptr_t)shift & 0x1f);
+        return tmp;
     }
 
-    /* arg2 >= 6 path */
-    a0 = t0 >> ((arg2 - 5) & 0x1f);
-    v1 = (unsigned int *)&__pow2_lut;
-    s1 = *(uint32_t *)((uintptr_t)v1 + ((uintptr_t)a0 << 2));
+    /* input_precision >= 6 path */
+    index = mask >> ((input_precision - 5) & 0x1f);
+    table = (unsigned int *)&__pow2_lut;
+    base = *(uint32_t *)((uintptr_t)table + ((uintptr_t)index << 2));
 
-    a3 = 1 << ((arg2 - 5) & 0x1f);
-    a3 = (uintptr_t)a3 - 1;
-    a3 = (uintptr_t)a3 & t0;
+    delta = 1 << ((input_precision - 5) & 0x1f);
+    delta = (uintptr_t)delta - 1;
+    delta = (uintptr_t)delta & mask;
 
-    v0 = (unsigned int *)&__pow2_lut;
-    v0 = (uintptr_t)v0 + ((((uintptr_t)a0 + 1) << 2));
-    hi = *(uint32_t *)v0;
-    hi = hi - (uintptr_t)s1;
+    tmp = (unsigned int *)&__pow2_lut;
+    tmp = (uintptr_t)tmp + ((((uintptr_t)index + 1) << 2));
+    hi = *(uint32_t *)tmp;
+    hi = hi - (uintptr_t)base;
 
-    /* mulu: hi:lo = hi * a3 */
+    /* mulu: hi:lo = hi * delta */
     __asm__ volatile (
         "multu %0, %1\n\t"
         "mflo %2\n\t"
         "mfhi %3"
         : "=&r"(lo), "=&r"(hi)
-        : "0"(hi), "1"(a3)
+        : "0"(hi), "1"(delta)
     );
 
-    v0 = (uintptr_t)s1 + __lshrdi3(lo, hi);
-    v0 = (uintptr_t)v0 >> ((uintptr_t)s0 & 0x1f);
-    return v0;
+    tmp = (uintptr_t)base + __lshrdi3(lo, hi);
+    tmp = (uintptr_t)tmp >> ((uintptr_t)shift & 0x1f);
+    return tmp;
 }
 
 /*
@@ -10240,61 +10240,61 @@ int32_t vic_sensor_ops_ioctl(uintptr_t a0, uint32_t cmd, uintptr_t arg)
 	return 0;
 }
 
+struct t41_vic_init_sd { uint8_t reserved[0x10c]; uint32_t dev_priv; };
+struct t41_vic_init_chan { uint8_t reserved[0x17c]; uint32_t request; uint32_t pad; uint32_t state; };
+struct t41_vic_init_state { uint32_t pad; uint32_t state; };
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002da4 origin=fragment_seed original=vic_core_ops_init */
-int32_t vic_core_ops_init(uintptr_t a0, uintptr_t a1)
+int32_t vic_core_ops_init(uintptr_t sd_addr, uintptr_t args_addr)
 {
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+    uintptr_t *value = 0;
+    uintptr_t vic = 0;
 
-    v0 = a0 < -4095;
-    if (a0 == 0) { goto vic_core_ops_init0x50; }
+    value = sd_addr < -4095;
+    if (sd_addr == 0) { goto invalid; }
 
-    if (v0 == 0) { goto vic_core_ops_init0x50; }
+    if (value == 0) { goto invalid; }
 
-    v1 = *(uint32_t *)((char *)a0 + 268);
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    a0 = *(uint32_t *)((char *)a1 + 4);
+    vic = *(uint32_t *)((char *)sd_addr + offsetof(struct t41_vic_init_sd, dev_priv));
+    value = ((const uint32_t *)args_addr)[0];
+    sd_addr = ((const uint32_t *)args_addr)[1];
 
-    a0 = a0 << 2;
-    if (v0 != 0) { goto vic_core_ops_init0x8c; }
+    sd_addr = sd_addr << 2;
+    if (value != 0) { goto enabled; }
 
-    a0 = (uintptr_t)v1 + a0;
+    sd_addr = (uintptr_t)vic + sd_addr;
+    args_addr = *(uint32_t *)((char *)sd_addr + offsetof(struct t41_vic_init_chan, request));
+    args_addr = args_addr + 96;
+    args_addr = args_addr << 2;
+    vic = (uintptr_t)vic + args_addr;
+    args_addr = *(uint32_t *)((char *)vic + offsetof(struct t41_vic_init_state, state));
+    vic = 2;
 
-    a1 = *(uint32_t *)((char *)a0 + 380);
-    a1 = a1 + 96;
-    a1 = a1 << 2;
-    v1 = (uintptr_t)v1 + a1;
-    a1 = *(uint32_t *)((char *)v1 + 4);
-    v1 = 2;
-
-    if (a1 == v1) { goto vic_core_ops_init0xa4; }
+    if (args_addr == vic) { goto done; }
 
     /* #189: the OEM `jr ra` carries this store in its delay slot (state record = 2 when it was not 2 yet);
      * the lift put the return in front of it and lost the store. */
-    *(uint32_t *)((char *)a0 + 388) = v1;
-    return (int32_t)v0;
+    *(uint32_t *)((char *)sd_addr + offsetof(struct t41_vic_init_chan, state)) = vic;
+    return (int32_t)value;
 
-vic_core_ops_init0x50:
+invalid:
 
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC21)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_7, t41_1139_6, 71); });
+    value = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC21)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_7, t41_1139_6, 71); });
 
-    v0 = -22;
+    value = -22;
 
-    return (int32_t)v0;
+    return (int32_t)value;
 
-vic_core_ops_init0x8c:
-    v1 = v1 + a0;
+enabled:
+    vic = vic + sd_addr;
 
-    a1 = *(uint32_t *)((char *)v1 + 388);
-    a0 = 3;
+    args_addr = *(uint32_t *)((char *)vic + offsetof(struct t41_vic_init_chan, state));
+    sd_addr = 3;
 
-    v0 = 0;
-    if (a1 == a0) { goto vic_core_ops_init0xa4; }
+    value = 0;
+    if (args_addr == sd_addr) { goto done; }
+    *(uint32_t *)((char *)vic + offsetof(struct t41_vic_init_chan, state)) = sd_addr;
 
-    *(uint32_t *)((char *)v1 + 388) = a0;
-
-vic_core_ops_init0xa4:
+done:
 
     /* asm: 2e4c:	00000000 	nop */
 
@@ -10556,46 +10556,46 @@ void *tx_vic_disable_irq(int32_t channel)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000033fc origin=fragment_seed original=vic_core_s_stream */
-int64_t vic_core_s_stream(uintptr_t a0, uintptr_t a1)
+struct t41_vic_stream_subdev { uint8_t reserved[0x10c]; uint32_t dev_priv; };
+struct t41_vic_stream_runtime {
+    uint8_t reserved[0x184]; uint32_t state[3];
+    uint8_t reserved_190[0x3d4 - 0x190]; uint8_t reset_block[0x2a]; uint8_t reserved_3fe[2]; uint32_t control;
+};
+int64_t vic_core_s_stream(uintptr_t sd_addr, uintptr_t req_addr)
 {
-    uintptr_t vic_dev;
+    /* VIC subdevice and its driver-private streaming runtime. */
+    struct t41_vic_stream_runtime *vic;
     uint32_t enable;
     uint32_t channel;
     uint32_t *state;
     int ret = 0;
-
-    if (!a0 || a0 >= (uintptr_t)-4095 ||
-        !a1 || a1 >= (uintptr_t)-4095)
+    if (!sd_addr || sd_addr >= (uintptr_t)-4095 ||
+        !req_addr || req_addr >= (uintptr_t)-4095)
         return -EINVAL;
-
-    vic_dev = *(uint32_t *)(a0 + 268);
-    if (!vic_dev || vic_dev >= (uintptr_t)-4095)
+    vic = (struct t41_vic_stream_runtime *)
+        ((struct t41_vic_stream_subdev *)sd_addr)->dev_priv;
+    if (!vic || (uintptr_t)vic >= (uintptr_t)-4095)
         return -EINVAL;
-
-    enable = *(uint32_t *)a1;
-    channel = *(uint32_t *)(a1 + sizeof(uint32_t));
+    enable = ((const uint32_t *)req_addr)[0];
+    channel = ((const uint32_t *)req_addr)[1];
     if (channel >= 3)
         return -EINVAL;
-
-    /* OEM T41: vic_dev + ((channel + 0x60) << 2) + 4. */
-    state = (uint32_t *)(vic_dev + ((channel + 0x60U) << 2) + 4U);
+    /* Per-channel state word; keep the OEM word-base addressing. */
+    state = (uint32_t *)((uintptr_t)vic + ((channel + (offsetof(struct t41_vic_stream_runtime, state) / 4 - 1U)) << 2) + 4U);
     t41_trace_printk(KERN_WARNING
            "t41: VIC stream enable=%u ch=%u state=%u vic=%p\n",
-           enable, channel, *state, (void *)vic_dev);
-
+           enable, channel, *state, (void *)vic);
     if (!enable) {
         if (*state == 4) {
             tx_vic_disable_irq(0);
-            *(uint32_t *)(vic_dev + 0x400) = 0;
-            memset((void *)(vic_dev + 0x3d4), 0, 0x2a);
+            vic->control = 0;
+            memset(vic->reset_block, 0, sizeof(vic->reset_block));
             *state = 3;
         }
         return 0;
     }
-
     if (*state == 4)
         return 0;
-
     if (!t41_defer_vic_irq)
         tx_vic_enable_irq(0);
     else
@@ -10608,7 +10608,7 @@ int64_t vic_core_s_stream(uintptr_t a0, uintptr_t a1)
                "buffers are active ch=%u\n", channel);
         return 0;
     } else {
-        ret = (int)tx_isp_vic_start(vic_dev, channel);
+        ret = (int)tx_isp_vic_start((uintptr_t)vic, channel);
     }
     if (!ret)
         *state = 4;
