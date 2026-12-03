@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: T31 isp_printf sites with the stock format, line and arguments; #1129 guard covers T31 (openimp #1129)
+
+- `driver/t31/tx_isp_core.c` `tisp_channel_stop`: stock format "wait ch%d stop too long" with line 697 and the channel
+  (tx-isp-t31.ko md5 66be5653 0x154b4..0x154c8, was "stop timeout" with `__LINE__`); `tisp_channel_attr_set`: line 740
+  (stock 0x156f4) instead of `__LINE__`.
+- `driver/t31/tx_isp_csi.c` `csi_video_s_stream`: the stock call (0x4fec) passes no arguments for "%s[%d]", so the
+  vendor prints the caller's leftover registers; ours passed `enable` as the %s pointer.  It now passes the function
+  name and line 0 (vendor-or-better: no garbage pointer).
+- `driver/t31/tx_isp_subdev.c` `isp_subdev_init_clks`: the clock-array allocation failure prints the stock
+  "%s[%d] Failed to allocate core's clks" with line 1715 (0xd54c); the decompiler had paired it with the wrong
+  format and no arguments.
+- `tests/check_printf_args_1129.sh` scans all `driver/t31/*.c` (comments blanked, the T31 sources quote the
+  decompiler calls) and rejects `__LINE__` in T31 isp_printf calls; 2 new mutations.  check-soc t31: only the four
+  functions differ, plus `$LCnn` label renumbering in tx_isp_csi.o (identical modulo the label).  Host only.
+
 ## 2026-12-03: oimp_dn_plus part 1: IR-corrected visible-light figure on T31 (openimp #1162, OIMP Plus)
 
 - `driver/common/tx_isp_dn_vis.h`: from the raw AWB zone sums (R, G, B, pixel count): `spread` = luma-weighted mean

@@ -3393,7 +3393,7 @@ int tisp_channel_attr_set(uint32_t channel_id, void* attr)
         if ((uint32_t)win_w < (uint32_t)(fc_w + fc_left) ||
             (uint32_t)win_h < (uint32_t)(fc_h + fc_top)) {
             /* vendor 0x156ec: isp_printf(2, "%s:%d::fcrop attr is wrong!\n", __func__, 740) */
-            isp_printf(2, (unsigned char *)"%s:%d::fcrop attr is wrong!\n", "tisp_channel_attr_set", __LINE__);
+            isp_printf(2, (unsigned char *)"%s:%d::fcrop attr is wrong!\n", "tisp_channel_attr_set", 740);
             return -1;
         }
 
@@ -3650,11 +3650,11 @@ int tisp_channel_stop(uint32_t channel_id)
             break;
 
         if (timeout == 0) {
-            /* Binary Ninja: isp_printf(2, "error(%s,%d): wait ch%d stop too…", "tisp_channel_stop") */
+            /* stock tx-isp-t31.ko (md5 66be5653) 0x154b4..0x154c8: isp_printf(2, $LC4, "tisp_channel_stop", 697, ch) */
             pr_err("*** tisp_channel_stop: TIMEOUT waiting for channel %d to stop! ***\n", channel_id);
             pr_err("*** tisp_channel_stop: reg 0x9808 = 0x%08x, expected bit %d clear ***\n",
                    status, channel_id);
-            isp_printf(2, "error(%s,%d): wait ch%d stop timeout\n", "tisp_channel_stop", __LINE__, channel_id);
+            isp_printf(2, "error(%s,%d): wait ch%d stop too long\n", "tisp_channel_stop", 697, channel_id);
             /* Stock returns 0 here. Report it so STREAMOFF and release can
              * say that the channel may still be writing its last frame. */
             return -ETIMEDOUT;

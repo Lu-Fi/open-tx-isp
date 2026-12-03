@@ -637,8 +637,9 @@ int isp_subdev_init_clks(struct tx_isp_subdev *sd, int clk_count)
 
         /* Binary Ninja: if ($v0_1 == 0) */
         if (clk_array == NULL) {
-            /* Binary Ninja: isp_printf(2, "flags = 0x%08x, jzflags = %p,0x%08x", "isp_subdev_init_clks") */
-            isp_printf(2, "flags = 0x%08x, jzflags = %p,0x%08x", "isp_subdev_init_clks");
+            /* stock tx-isp-t31.ko (md5 66be5653) 0xd54c..0xd56c: $LC1, "isp_subdev_init_clks", 1715 (openimp #1129;
+             * the decompiler had paired the call with the wrong format) */
+            isp_printf(2, "%s[%d] Failed to allocate core's clks\n", "isp_subdev_init_clks", 1715);
             return 0xfffffff4;  /* Binary Ninja: return 0xfffffff4 */
         }
 

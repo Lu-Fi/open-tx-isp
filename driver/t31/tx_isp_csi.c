@@ -543,8 +543,11 @@ int csi_video_s_stream(struct tx_isp_subdev *sd, int enable)
 
     /* Binary Ninja: if (arg1 == 0 || arg1 u>= 0xfffff001) */
     if (sd == NULL || (unsigned long)sd >= 0xfffff001) {
-        /* Binary Ninja: isp_printf(2, "%s[%d] VIC failed to config DVP SONY mode!(10bits-sensor)\n", arg3) */
-        isp_printf(2, "%s[%d] VIC failed to config DVP SONY mode!(10bits-sensor)\n", enable);
+        /*
+         * stock tx-isp-t31.ko (md5 66be5653) 0x4fec..0x5000: isp_printf(2, $LC9) with no arguments, so %s/%d read
+         * the caller's leftover a2/a3 (openimp #1129).  The name of the function and line 0 are passed instead.
+         */
+        isp_printf(2, "%s[%d] VIC failed to config DVP SONY mode!(10bits-sensor)\n", "csi_video_s_stream", 0);
         /* Binary Ninja: return 0xffffffea */
         return 0xffffffea;
     }
