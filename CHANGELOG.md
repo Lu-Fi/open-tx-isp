@@ -4,6 +4,28 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: oimp_gamma_plus: EV-driven gamma strength on T31 / T23 / T21 (openimp #1163, OIMP Plus)
+
+- `driver/common/tx_isp_gamma_plus.h`: the T41 vendor gamma law as a shared core: `tisp_gamma_interp_by_ev` (ten EV
+  knots, ten strengths, vendor 32-bit numerator wrap) and `tisp_gamma_strength_transform` (calibration curve blended with
+  the linear ramp, endpoint 4095), plus the EV-event adapter (rewrite only on a strength change) and the LUT-writer
+  adapter (NULL = vendor LUT).
+- Hooks: T31 `tisp_ev_update` (after the vendor fan-out, out of line `t31_gamma_plus_ev`), `tiziano_gamma_lut_parameter`,
+  `tisp_s_Gamma`; T21 `tisp_ev_update`, `tiziano_gamma_lut_parameter` (32-bit LUT words), `tisp_s_Gamma`; T23
+  `t23_aelift_ev_event` (the live stock event 6), `tiziano_gamma_lut_parameter`, `tisp_s_Gamma` (inlined into
+  `apical_isp_gamma_s_attr`). Linear LUT only; a user curve stops the law (`gamma_ev_fixed`, T41 fixed-curve rule).
+- Module parameters `gamma_ev_knot` (10 knots, default the T41 stock night-bank knots 50 .. 81940), `gamma_ev_str`
+  (10 strengths, default all 255 = vendor LUT), `gamma_ev_fixed`; read-only `gamma_ev_strength`, `gamma_ev_now`,
+  `gamma_ev_updates`. State in own sections (`.data/.bss.oimp_gam`).
+- Proof: `tests/gamma_plus/gamma_plus_oracle.c` (`make gamma_plus_oracle`: 12 000 strength + 10 000 curve cases equal
+  to `t41_gamma_strength` / `t41_gamma_curve` incl. 16- and 32-bit LUT input, invalid knots / samples; default all 255
+  never asks for a write and hands back the vendor LUT; on / off / fixed / resume / bad-knot rules), guard
+  `tests/check_gamma_plus_1163.sh`. check-soc: t31 `tisp_ev_update`, `tisp_s_Gamma`, `tiziano_gamma_lut_parameter`
+  (+ new `t31_gamma_plus_ev`); t21 the same three (+ `tisp_gamma_param_array_set`: only the .rodata offset of
+  `gamma_fmt` moves); t23 `t23_aelift_ev_event`, `apical_isp_gamma_s_attr`, `tiziano_gamma_lut_parameter` (+
+  `tiziano_s_awb_start` / `regtrace_t23_awb_hlil_work_timed`: only .rodata offsets). Not device-tested: light-box rows
+  owed (noise_gain.*, night rows with a tuned set, day rows unchanged).
+
 ## 2026-12-03: oimp_flicker_plus: mains-flicker detection + antiflicker AUTO on T31 / T23 / T21 (openimp #1161, OIMP Plus)
 
 - `driver/common/tx_isp_flicker.h`: the T41 vendor detector `tisp_ae_fliker_detect` (.text+0x29380) as a shared core,

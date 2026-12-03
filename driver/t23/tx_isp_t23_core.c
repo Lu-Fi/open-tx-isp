@@ -2513,6 +2513,31 @@ static int32_t regtrace_t23_csc_current[15] = {
 static uint16_t *tiziano_gamma_lut_now;
 static uint16_t tiziano_gamma_lut[129] __attribute__((aligned(4)));
 static uint16_t tiziano_gamma_lut_wdr[129] __attribute__((aligned(4)));
+
+/* openimp #1163 oimp_gamma_plus (OIMP Plus, beyond vendor, default = vendor LUT): the T41 EV-driven gamma strength
+ * (driver/common/tx_isp_gamma_plus.h).  gamma_ev_knot / gamma_ev_str: ten EV knots (integration lines x gain) and
+ * strengths; all strengths 255 (default) = the vendor LUT, byte-identical registers.  Linear LUT only. */
+#include "../common/tx_isp_gamma_plus.h"
+#define OIMP_GAM_BSS __attribute__((section(".bss.oimp_gam")))
+#define OIMP_GAM_DATA __attribute__((section(".data.oimp_gam")))
+static unsigned int t23_gamma_ev_knot[TX_ISP_GAMMA_PLUS_KNOTS] OIMP_GAM_DATA = TX_ISP_GAMMA_PLUS_KNOT_INIT;
+static unsigned int t23_gamma_ev_str[TX_ISP_GAMMA_PLUS_KNOTS] OIMP_GAM_DATA = TX_ISP_GAMMA_PLUS_STR_INIT;
+static struct tx_isp_gamma_plus t23_gamma_plus_st OIMP_GAM_BSS;
+module_param_array_named(gamma_ev_knot, t23_gamma_ev_knot, uint, NULL, 0644);
+MODULE_PARM_DESC(gamma_ev_knot, "oimp_gamma_plus: 10 EV knots (integration lines x gain, strictly increasing)");
+module_param_array_named(gamma_ev_str, t23_gamma_ev_str, uint, NULL, 0644);
+MODULE_PARM_DESC(gamma_ev_str, "oimp_gamma_plus: 10 gamma strengths 0..255 at the EV knots (all 255 = vendor LUT, default; below 255 beyond vendor)");
+module_param_named(gamma_ev_fixed, t23_gamma_plus_st.fixed, uint, 0644);
+MODULE_PARM_DESC(gamma_ev_fixed, "oimp_gamma_plus: 1 = a user gamma curve stopped the EV law (write 0 to resume)");
+module_param_named(gamma_ev_strength, t23_gamma_plus_st.cur, uint, 0444);
+module_param_named(gamma_ev_now, t23_gamma_plus_st.ev, uint, 0444);
+module_param_named(gamma_ev_updates, t23_gamma_plus_st.updates, uint, 0444);
+int32_t tiziano_gamma_lut_parameter(void);
+static noinline void t23_gamma_plus_ev(uint32_t ev, uint32_t aux_ev)
+{
+    if (tx_isp_gamma_plus_ev(&t23_gamma_plus_st, t23_gamma_ev_knot, t23_gamma_ev_str, ev, aux_ev))
+        tiziano_gamma_lut_parameter();
+}
 /*
  * Wait queue of the OEM tuning poll node.  The day/night, custom-mode and
  * bin switches wake it.  The OEM object is a wait_queue_head_t that
@@ -44035,9 +44060,15 @@ int32_t tiziano_gamma_lut_parameter(void)
     volatile uint16_t *lut = tiziano_gamma_lut_now;
     uint32_t reg = 0x40000U;
     unsigned int i;
+    uint16_t plus[TX_ISP_GAMMA_PLUS_POINTS];
+    const uint16_t *pl;
 
     if (!lut)
         lut = tiziano_gamma_lut;
+    /* #1163 oimp_gamma_plus: NULL (default) = the vendor LUT */
+    pl = tx_isp_gamma_plus_lut(&t23_gamma_plus_st, (const void *)lut, 0, lut == tiziano_gamma_lut, plus);
+    if (pl)
+        lut = (volatile uint16_t *)pl;
     for (i = 0; i < 128U; ++i, reg += 4U) {
         uint32_t value;
 
@@ -81744,6 +81775,7 @@ static int32_t tisp_s_Gamma(uint32_t channel, uint32_t gamma_addr)
 {
 	unsigned char *gamma_data = (unsigned char *)(uintptr_t)gamma_addr;
 
+	tx_isp_gamma_plus_fix(&t23_gamma_plus_st);	/* #1163: a user curve stops the EV law (T41 fixed curve) */
 	memcpy(tparams, gamma_data, sizeof(tiziano_gamma_lut));
 
 	/* The stock callee takes the channel/index next to the LUT pointer,

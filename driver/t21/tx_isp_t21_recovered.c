@@ -2910,6 +2910,31 @@ static unsigned char g_out[16384];
 static unsigned char tiziano_gamma_lut[528] __attribute__((aligned(4)));
 static const char __attribute__((section(".rodata"))) gamma_fmt[] =
 	"%s,%d: gamma not support param id %d\n";
+
+/* openimp #1163 oimp_gamma_plus (OIMP Plus, beyond vendor, default = vendor LUT): the T41 EV-driven gamma strength
+ * (driver/common/tx_isp_gamma_plus.h).  gamma_ev_knot / gamma_ev_str: ten EV knots (integration lines x gain) and
+ * strengths; all strengths 255 (default) = the vendor LUT, byte-identical registers. */
+#include "../common/tx_isp_gamma_plus.h"
+#define OIMP_GAM_BSS __attribute__((section(".bss.oimp_gam")))
+#define OIMP_GAM_DATA __attribute__((section(".data.oimp_gam")))
+static unsigned int t21_gamma_ev_knot[TX_ISP_GAMMA_PLUS_KNOTS] OIMP_GAM_DATA = TX_ISP_GAMMA_PLUS_KNOT_INIT;
+static unsigned int t21_gamma_ev_str[TX_ISP_GAMMA_PLUS_KNOTS] OIMP_GAM_DATA = TX_ISP_GAMMA_PLUS_STR_INIT;
+static struct tx_isp_gamma_plus t21_gamma_plus_st OIMP_GAM_BSS;
+module_param_array_named(gamma_ev_knot, t21_gamma_ev_knot, uint, NULL, 0644);
+MODULE_PARM_DESC(gamma_ev_knot, "oimp_gamma_plus: 10 EV knots (integration lines x gain, strictly increasing)");
+module_param_array_named(gamma_ev_str, t21_gamma_ev_str, uint, NULL, 0644);
+MODULE_PARM_DESC(gamma_ev_str, "oimp_gamma_plus: 10 gamma strengths 0..255 at the EV knots (all 255 = vendor LUT, default; below 255 beyond vendor)");
+module_param_named(gamma_ev_fixed, t21_gamma_plus_st.fixed, uint, 0644);
+MODULE_PARM_DESC(gamma_ev_fixed, "oimp_gamma_plus: 1 = a user gamma curve stopped the EV law (write 0 to resume)");
+module_param_named(gamma_ev_strength, t21_gamma_plus_st.cur, uint, 0444);
+module_param_named(gamma_ev_now, t21_gamma_plus_st.ev, uint, 0444);
+module_param_named(gamma_ev_updates, t21_gamma_plus_st.updates, uint, 0444);
+int32_t tiziano_gamma_lut_parameter(void);
+static noinline void t21_gamma_plus_ev(uint32_t ev, uint32_t aux_ev)
+{
+	if (tx_isp_gamma_plus_ev(&t21_gamma_plus_st, t21_gamma_ev_knot, t21_gamma_ev_str, ev, aux_ev))
+		tiziano_gamma_lut_parameter();
+}
 static unsigned char __attribute__((aligned(4))) tiziano_gib_deirm_blc_b_linear[36] = {
     0xfd, 0x00, 0x00, 0x00, 0xfe, 0x00, 0x00, 0x00, 0xfe, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00,
     0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
@@ -15662,6 +15687,7 @@ int32_t tisp_ev_update(uint32_t ev, uint32_t aux_ev)
 	tisp_defog_ev_update(ev, aux_ev);
 	/* Keep the defog update a real call, as in the stock code. */
 	barrier();
+	t21_gamma_plus_ev(ev, aux_ev);	/* #1163 oimp_gamma_plus (default: no write) */
 	return 0;
 }
 
@@ -20354,10 +20380,14 @@ int32_t tiziano_gamma_lut_parameter(void)
 {
 	const uint32_t *lut = (const uint32_t *)tiziano_gamma_lut;
 	uint32_t i;
+	uint16_t plus[TX_ISP_GAMMA_PLUS_POINTS];
+	/* #1163 oimp_gamma_plus: NULL (default) = the vendor LUT words */
+	const uint16_t *pl = tx_isp_gamma_plus_lut(&t21_gamma_plus_st, lut, 1, 1, plus);
 
 	for (i = 0; i < 128; i++) {
 		/* t21_colorfx NEGATIVE inverts the curve (tuning_ctl.h) */
-		uint32_t value = t21_gamma_word(lut[i], lut[i + 1], t21_colorfx);
+		uint32_t value = pl ? t21_gamma_word(pl[i], pl[i + 1], t21_colorfx) :
+			t21_gamma_word(lut[i], lut[i + 1], t21_colorfx);
 		uint32_t offset = i << 2;
 
 		system_reg_write(0x8a00 + offset, value);
@@ -30251,6 +30281,7 @@ int32_t tisp_s_Gamma(uint32_t a0)
 
 	if (!gamma)
 		return -EINVAL;
+	tx_isp_gamma_plus_fix(&t21_gamma_plus_st);	/* #1163: a user curve stops the EV law (T41 fixed curve) */
 	memcpy(tparams + 0x8c18, gamma, size);
 	tisp_gamma_param_array_set(47, (uintptr_t)gamma);
 	memcpy(tparams_day + 0x8c18, gamma, size);

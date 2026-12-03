@@ -940,6 +940,7 @@ static void t23_aelift_ev_event(uint32_t q10, uint32_t hi)
 				    t23_aelift_ev_hi);
 		regtrace_t23_source_bcsh_ev_events++;
 	}
+	t23_gamma_plus_ev(q10, hi);	/* #1163 oimp_gamma_plus after the stock fan-out (default: no write) */
 }
 
 #include "../common/tx_isp_ae_speed.h"
