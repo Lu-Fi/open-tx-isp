@@ -4897,7 +4897,7 @@ L_45df8:
 	r_a2 = (uint32_t)((sp_base + 112));
 	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)21752));
 	r_a1 = (uint32_t)((sp_base + 116));
-	{ uint64_t q_ = LA_tisp_ae_tune(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
+	{ uint64_t q_ = t23_ae_speed_tune(r_a0, r_a1, r_a2, r_a3, sp_base, r_v1); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
 L_45e1c:
 	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 136));
 L_45e20:
@@ -5154,6 +5154,7 @@ L_461a8:
 L_461ac:
 	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 164));
 L_461b0:
+	t23_ae_speed_floor(r_s0, &r_s4, &r_t0);	/* openimp #1157 */
 	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 172));
 	*(uint32_t *)(uintptr_t)(sp_base + 216) = r_t0;
 	*(uint32_t *)(uintptr_t)(sp_base + 208) = r_t1;

@@ -112,4 +112,12 @@ out_, n = re.subn(r'^static uint8_t oem_IspAeStatic\[16572\] __aligned\(4\) = \{
                   '/* stock IspAeStatic: the driver object itself (one copy, like stock) */\n'
                   '#define oem_IspAeStatic IspAeStatic', out_, flags=re.M)
 assert n == 1
+# openimp #1157 (ae_speed set 2, beyond vendor, glue tx_isp_t23_ae_oem_glue.inc): in ae0_tune2 the tisp_ae_tune call
+# (stock jalr 0x45e14 before L_45e1c, r_v1 = antiflicker mode) goes through the set-2 split, and the step factor after the minimum step
+# (r_s4:r_t0, Q 2 x r_s0, stock 0x461b0) gets the set-2 fall floor.  Both are no-ops unless ae_speed = 2.
+out_, n = re.subn(r'\{ uint64_t q_ = LA_tisp_ae_tune\(r_a0, r_a1, r_a2, r_a3, sp_base\);',
+                  '{ uint64_t q_ = t23_ae_speed_tune(r_a0, r_a1, r_a2, r_a3, sp_base, r_v1);', out_)
+assert n == 1
+out_, n = re.subn(r'^L_461b0:$', 'L_461b0:\n\tt23_ae_speed_floor(r_s0, &r_s4, &r_t0);\t/* openimp #1157 */', out_, flags=re.M)
+assert n == 1
 print(out_, end='')

@@ -29,6 +29,11 @@
 #ifndef TX_ISP_T40_AE_TARGET_H
 #define TX_ISP_T40_AE_TARGET_H
 
+/* rise-step boost of the T40 law: the live word unless the driver maps ae_speed set 2 onto the bin word (openimp #1157) */
+#ifndef T40_AET_UP_BOOST
+#define T40_AET_UP_BOOST(s, af) (s)
+#endif
+
 /* 64-bit division: the kernel has no __udivdi3 for modules (1106k: "unknown symbol" at insmod) */
 #ifdef __KERNEL__
 #include <linux/math64.h>
@@ -571,13 +576,15 @@ static inline uint32_t t40_aet_tune2(const struct t40_aet_bank *p, const uint32_
 		s = p->af[0] == 0 ? p->mp48[7] : p->af[0] == 1U ? p->mp48[8] : 0;
 		if (s && band) {	/* tisp_ae_long_tune: coefficients + s x share^2 / 128 */
 			uint32_t a = band[0], b = band[1];
+			/* openimp #1157 (beyond vendor, ae_speed 2 only): the rise step keeps the bin boost */
+			uint32_t su = T40_AET_UP_BOOST(s, p->af[0]);
 
 			if (one < a + w0)
 				a = one - w0;
 			if (one < b + w1)
 				b = one - w1;
 			w0 = (w0 + t40_aet_div32(q, t40_aet_mul32(q, t40_aet_mul32(q, s << q, a), a), 128U << q)) & 0xffffU;
-			w1 = (w1 + t40_aet_div32(q, t40_aet_mul32(q, t40_aet_mul32(q, s << q, b), b), 128U << q)) & 0xffffU;
+			w1 = (w1 + t40_aet_div32(q, t40_aet_mul32(q, t40_aet_mul32(q, su << q, b), b), 128U << q)) & 0xffffU;
 		}
 		eq = (uint64_t)e << q;
 		if (luma >= t2) {

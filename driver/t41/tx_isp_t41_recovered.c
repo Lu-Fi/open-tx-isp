@@ -846,7 +846,7 @@ extern struct module __this_module;
  */
 static int t41_ae_speed_mode T41AES;
 module_param_named(ae_speed, t41_ae_speed_mode, int, 0644);
-MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost; _hist has no T41 word)");
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = runs as 1 on T41 (#1157), 3 = custom (ae_speed_dn/_dnk/_min/_boost; _hist has no T41 word)");
 static unsigned int t41_ae_speed_custom[5] T41AES;
 module_param_named(ae_speed_dn, t41_ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10, 0 = bin");

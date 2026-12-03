@@ -17,6 +17,25 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Off = vendor: self oracle `t31_selforacle_aesp1126` now proves `ae_speed` 0 and 3 bit-identical (9000 cases, 12
   mutations detected); host tests `t23_ae_speed_host` / `t21_ae_speed_host` check the new words and limits.
 - T21 / T23 get the clamp through the lifted-law hook of #1157 (separate commit). Box proof owed (T31 .21).
+## 2026-12-03: oimp_ae_plus `ae_speed=2` protection on T21 / T23 / T40, T41 maps set 2 to set 1 (openimp #1157)
+
+- Beyond vendor (`ae_speed=2` only, default 0 everywhere; T31 default 1 unchanged). The #1126 rules of set 2 (the
+  set boost acts on the fall step only, the rise step keeps the bin boost; one fall run at most halves the EV) were
+  wired on T31 only. T21 / T23 run the lifted stock law: `driver/common/tx_isp_ae_speed.h`
+  `tx_isp_ae_speed_tune_split` (two stock `tisp_ae_tune` calls, each keeps one step) and
+  `tx_isp_ae_speed_fall_floor_hl` (factor after the stock minimum step) at the two stock sites of `ae_tune2` /
+  `ae0_tune2` (T23: `audit/dolift_ae.py` post-processing, T21: `tx_isp_t21_adr_oem.inc` by hand). T40: the rise
+  step of `t40_aet_tune2` keeps the bin boost (`T40_AET_UP_BOOST`); the T40 law already keeps the fall factor at
+  >= 0.5. T41: set 2 runs as set 1 (the law is generated code).
+- Host proof `tests/t2x_ae_set2_host.sh`: the lifted T23 `tisp_ae_tune` runs below 4 GiB; sets 0 / 1 / 3 and an
+  inactive set 2 are one stock call (bit-identical), set 2 = set-boost fall step + bin-boost rise step, the two
+  stock steps are independent, fall floor only in set 2 (400000 cases; mutations of the split / floor fail). Guard
+  on the hook sites. check-soc: T21 `L_ae_tune2` / `tisp_ae_process`, T23 `LA_ae0_tune2` / `t23_aelift_work_fn`,
+  T40 `regtrace_frame_3a_sample` / `t40_ae_speed_update`, T41 `t41_ae_speed_update` change (other DIFFs: layout /
+  register allocation, same size).
+- Device smoke T23 .30 (sc1a4t, runtime insmod, Night, AE comp steps): set 0 rise peak ag 148 then settle, set 2
+  peak 107; set 2 fall 2700 -> 1350 -> 450 lines, settled in 0.8 s without ringing (set 0: 4.2 s); oops 0,
+  snapshot 200, installed ko restored.
 
 ## 2026-12-03: T31 `isp_memopt` default 0 like the stock module (openimp #1154)
 

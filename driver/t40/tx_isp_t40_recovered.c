@@ -641,6 +641,10 @@ MODULE_PARM_DESC(isp_dual_buf, "isp dual buff");
 static int t40_ae_speed_mode T40AES;
 static unsigned int t40_ae_speed_custom[5] T40AES;
 static struct tx_isp_ae_speed_state t40_ae_speed_st T40AES;
+static int t40_ae_speed_run T40AES;	/* ae_speed of the current AE run (openimp #1157) */
+/* set 2: the rise step of t40_aet_tune2 keeps the bin boost (mp48[7] antiflicker off, [8] on); the fall factor is
+ * already kept >= 0.5 by the T40 law itself (vendor tisp_ae_long_tune2) */
+#define T40_AET_UP_BOOST(s, af) tx_isp_ae_speed_up_boost(&t40_ae_speed_st, t40_ae_speed_run, (af) == 0 ? 3 : 4, (s))
 module_param_named(ae_speed, t40_ae_speed_mode, int, 0644);
 MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
 module_param_named(ae_speed_dn, t40_ae_speed_custom[0], uint, 0644);
@@ -122886,6 +122890,7 @@ static noinline __attribute__((noclone)) void t40_ae_speed_update(struct t40_aet
 	const uint8_t sz[TX_ISP_AE_SPEED_N] = { 2, 2, 2, 2, 2, 2 };
 	int mode = READ_ONCE(t40_ae_speed_mode);
 
+	t40_ae_speed_run = mode;
 	if (mode == 0 && !t40_ae_speed_st.active)
 		return;
 	tx_isp_ae_speed_apply_mixed(p, sz, T40_AET_Q, mode, t40_ae_speed_custom, &t40_ae_speed_st);

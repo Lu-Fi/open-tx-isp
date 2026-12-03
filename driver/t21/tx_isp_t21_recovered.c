@@ -7055,6 +7055,10 @@ static void t21_ae_comp_refresh(void)
 {
 	ACCESS_ONCE(t21_ae_comp_pending) = 1;
 }
+/* openimp #1157: ae_speed set-2 hooks at two stock sites of the lifted ae_tune2 (tisp_ae_tune call, step factor after
+ * the minimum step); defined next to the ae_speed parameters */
+static uint64_t t21_ae_speed_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp);
+static void t21_ae_speed_floor(uint32_t qm, uint32_t *hi, uint32_t *lo);
 #include "tx_isp_t21_adr_oem.inc"
 
 /* Lifted functions may spill a0..a3 into their caller's 16-byte home area
@@ -29015,12 +29019,27 @@ MODULE_PARM_DESC(ae_speed_boost, "ae_speed=3: over-exposed share boost (_exp_par
 module_param_named(ae_speed_hist, t21_ae_speed_custom[4], uint, 0644);
 MODULE_PARM_DESC(ae_speed_hist, "ae_speed=3: luma history length (ae_switch_night_mode[0], 1..15; bin 0/1 = 1), 0 = bin");
 static struct tx_isp_ae_speed_state t21_ae_speed_st;
+static int t21_ae_speed_run;	/* ae_speed of the current AE run (read once per run) */
+
+/* openimp #1157 (beyond vendor, set 2 only): the rise step keeps the bin boost (T21: one boost word,
+ * _exp_parameter[8]; stock ae_tune2 calls tisp_ae_tune at 0x2aec0, the jalr before L_2aec8, only while _exp_parameter[7] == 1) */
+static uint64_t t21_ae_speed_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp)
+{
+	return tx_isp_ae_speed_tune_split(L_tisp_ae_tune, &t21_ae_speed_st, t21_ae_speed_run, 4, a0, a1, a2, a3, csp);
+}
+
+/* openimp #1157 (beyond vendor, set 2 only): one fall run at most halves the EV (factor after the minimum step) */
+static void t21_ae_speed_floor(uint32_t qm, uint32_t *hi, uint32_t *lo)
+{
+	tx_isp_ae_speed_fall_floor_hl(t21_ae_speed_run, qm, hi, lo);
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002d884 origin=model_output original=tisp_ae_process */
 int32_t tisp_ae_process(void)
 {
 	int mode = ACCESS_ONCE(t21_ae_speed);
 
+	t21_ae_speed_run = mode;
 	if (mode != 0 || t21_ae_speed_st.active)
 		tx_isp_ae_speed_apply_t21((uint32_t *)ae_ev_step, (uint32_t *)_exp_parameter,
 					  (uint32_t *)ae_switch_night_mode, ((uint32_t *)_AePointPos)[0], mode,

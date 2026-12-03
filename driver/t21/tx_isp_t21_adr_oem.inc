@@ -17730,7 +17730,7 @@ L_2ae7c:
 	r_a2 = (uint32_t)((sp_base + 160));
 	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_tisp_ae_tune + 0))) + 0u)));
 	r_a3 = (uint32_t)(r_s4 + 0u);
-	{ uint64_t q_ = L_tisp_ae_tune(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
+	{ uint64_t q_ = t21_ae_speed_tune(r_a0, r_a1, r_a2, r_a3, sp_base);	/* openimp #1157 */ r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
 L_2aec8:
 	r_v0 = (uint32_t)(r_s1 < r_s3);
 	r_s5 = (uint32_t)(0xe0000000u);
@@ -17989,6 +17989,7 @@ L_2b268:
 L_2b26c:
 	r_a3 = (uint32_t)(r_s7 << 1);
 L_2b270:
+	t21_ae_speed_floor(r_s7, &r_s2, &r_s4);	/* openimp #1157: set-2 fall floor on the factor r_s2:r_s4 */
 	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 172));
 	r_a1 = (uint32_t)(0u + 0u);
 	r_a2 = (uint32_t)(r_s7 + 0u);

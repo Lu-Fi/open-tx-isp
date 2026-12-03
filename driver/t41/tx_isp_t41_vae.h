@@ -232,6 +232,10 @@ static noinline __attribute__((noclone)) void t41_ae_speed_update(uint32_t chann
 	int mode = READ_ONCE(t41_ae_speed_mode);
 	uint32_t q = bank[0x6c0] | (bank[0x6c1] << 8);
 
+	/* openimp #1157: set 2 is not wired into the generated T41 law (its boost would also act on the rise step,
+	 * #1126): set 2 runs as set 1 here (same step words, bin boost) */
+	if (mode == TX_ISP_AE_SPEED_FAST)
+		mode = 1;
 	if (channel >= ARRAY_SIZE(t41_ae_speed_st) || (mode == 0 && !t41_ae_speed_st[channel].active) || !q || q > 16)
 		return;
 	tx_isp_ae_speed_apply_mixed(p, sz, q, mode, t41_ae_speed_custom, &t41_ae_speed_st[channel]);

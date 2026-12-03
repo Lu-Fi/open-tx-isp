@@ -61,6 +61,9 @@ static const uint32_t tx_isp_ae_speed_presets[3][6] TX_ISP_AE_SPEED_RO = {
  * box, AE comp 20 -> 255, EV 17.8x the settled value) - and one fall run lowers the EV by at most half (T40
  * tisp_ae_long_tune2 keeps the factor in 0.5..1.5 inside the law; T31 / T23 have no limit: the boosted fall undershot
  * the target 40x and rang twice).  Sets 0, 1 and 3 are not affected.
+ * Wired on T31 (C law), T21 / T23 (lifted law: tx_isp_ae_speed_tune_split / _fall_floor_hl below, openimp #1157) and
+ * T40 (rise boost only: the T40 law already keeps the fall factor >= 0.5).  T41 maps set 2 to set 1 (its law is
+ * generated code; set 1 = the same words without the boost).
  */
 #define TX_ISP_AE_SPEED_FAST 2
 
@@ -91,6 +94,56 @@ static inline uint64_t tx_isp_ae_speed_fall_floor(int mode, uint64_t one)
 static inline uint64_t tx_isp_ae_speed_rise_cap(int mode, uint64_t one)
 {
 	return tx_isp_ae_speed_limited(mode) ? one + (one >> 1) : 0;
+}
+
+/*
+ * Set 2 on the lifted stock law (T21 / T23, openimp #1157): the same two rules as T31 at the two stock call sites.
+ * tune = the lifted tisp_ae_tune(ratios, &step_dn, &step_up, boost) (csp + 16 = Q, csp + 20 = one); it adds
+ * boost x ratio^2 / 128 to both steps.  Off set 2 (or set 2 not active) it is called once with the stock arguments.
+ * With set 2 the fall step takes the set boost and the rise step the bin boost: two calls, each keeps one result.
+ * word = 3 (boost A, antiflicker off) or 4 (boost B, on).
+ */
+#ifndef TX_ISP_AE_SPEED_PTR
+#define TX_ISP_AE_SPEED_PTR(a) ((uint32_t *)(uintptr_t)(a))
+#endif
+typedef uint64_t (*tx_isp_ae_speed_tune_fn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+
+static inline uint64_t tx_isp_ae_speed_tune_split(tx_isp_ae_speed_tune_fn tune, const struct tx_isp_ae_speed_state *s,
+						  int mode, int word, uint32_t a0, uint32_t a1, uint32_t a2,
+						  uint32_t a3, uint32_t csp)
+{
+	uint32_t up = tx_isp_ae_speed_up_boost(s, mode, word, a3);
+	uint32_t *dn_p = TX_ISP_AE_SPEED_PTR(a1), *up_p = TX_ISP_AE_SPEED_PTR(a2), dn0, up0, dn1;
+	uint64_t r;
+
+	if (up == a3)
+		return tune(a0, a1, a2, a3, csp);
+	dn0 = *dn_p;
+	up0 = *up_p;
+	r = tune(a0, a1, a2, a3, csp);		/* fall step: set boost */
+	dn1 = *dn_p;
+	*up_p = up0;
+	if ((int32_t)up > 0) {			/* rise step: bin boost (stock skips the call for boost <= 0) */
+		*dn_p = dn0;
+		r = tune(a0, a1, a2, up, csp);
+		*dn_p = dn1;
+	}
+	return r;
+}
+
+/* fall floor on a lifted Q(2 qm) factor held as hi:lo words (after the stock minimum step, as on T31) */
+static inline void tx_isp_ae_speed_fall_floor_hl(int mode, uint32_t qm, uint32_t *hi, uint32_t *lo)
+{
+	uint64_t f, fl;
+
+	if (mode != TX_ISP_AE_SPEED_FAST || qm == 0 || qm >= 31)
+		return;
+	fl = tx_isp_ae_speed_fall_floor(mode, (uint64_t)1 << (2 * qm));
+	f = ((uint64_t)*hi << 32) | *lo;
+	if (f < fl) {
+		*hi = (uint32_t)(fl >> 32);
+		*lo = (uint32_t)fl;
+	}
 }
 
 static inline uint32_t tx_isp_ae_speed_q(uint32_t v_q10, uint32_t q)
