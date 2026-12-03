@@ -127,6 +127,18 @@ Each item names the switch that restores the vendor behaviour where one exists.
 |---|---|---|---|---|---|
 | `oimp_ae_plus` | `ae_speed` (+ `ae_speed_dn/_dnk/_min/_boost/_hist` for set 3; 4 = latency-compensated, T31, #1158) | T21, T23, T31, T40, T41 | T31 = 1, all others 0 | `ae_speed=0` (runtime, sysfs) | merged; T31 light box: AE fall 1.04 s vs vendor 3.34 s, rise 5.31 s vs 6.84 s, 0 % overshoot (#1104, #1126, #1127); other SoCs host/oracle tested, T23 device proof, see the `ae_speed` row above |
 | `oimp_awb_plus` | T31 `awb_gw_fallback` (1 gray world / 2 hold last / 3 both on a failed CT detection), `awb_ev_blend`, `awb_sat_weight`; T21 / T23 `awb_ev_blend`, `awb_sat_weight`; T10 / T20 / T30 `awb_hold_last` (#1133; see the AWB study row above) | T10, T20, T21, T23, T30, T31 | off (all 0 = vendor AWB) | default; every switch `0` at runtime (sysfs, `0644`) | **merged into `next` 2026-12-03 (e506ce692), default off**; host-proven (switch-off = vendor: check-soc, T31 Unicorn oracle 768 frames 0 mismatches); T31 light-box pass 2026-12-03 (vendor x3 vs open x2 per mode): CT-switch settle and EV-threshold gain step equal for every mode; dimming-sweep WB excursion vendor 8.4 %, stock 9.7 %, gw 8.9-10.2 %, evb 9.4 % (equal), sat1 11.6 % (worse); the CT detection never failed in the box scene (`awb_gwfb_detect_fail` 0), so gw1-3 never engaged (colour-card row still to run); defaults stay 0, any non-zero default needs the user |
+| `oimp_flicker_plus` | `ae_flicker_detect` (observer), `antiflicker_auto` (AUTO); tuning `ae_flicker_thr/_tol/_n/_hist` (T41 vendor 20 / 30 / 14 / 5), `antiflicker_auto_hold` (1500 AE runs); read-only `ae_flicker_state`, `ae_flicker_figure`, `ae_flicker_raised` | T21, T23, T31 | 0 / 0 | both 0 (runtime, sysfs) | merged 2026-12-03, host-proven (byte-exact vs the T41 vendor detector, T31 AUTO-off self oracle); light-box rows owed (needs a flicker source) |
+
+**oimp_flicker_plus** (openimp #1161, `driver/common/tx_isp_flicker.h`): the T41 vendor mains-flicker detector
+(`tisp_ae_fliker_detect`, tx-isp-t41.ko .text+0x29380, ported from the T41 body with the full 900-byte zone sample; the
+T32 port refreshes only word 0) runs on the 15 x 15 AE zone means of the old SoCs (T31 `ae0_weight_mean2` zones, T21
+`y_zone_last`, T23 IspAeStatic + 13872 = the stock `tisp_ae_get_y_zone` source) and only reports (flag + figure).
+`antiflicker_auto=1` (needs antiflicker 50 / 60 Hz on) lets the stock deflicker split take whole lines below the first
+flicker node (its own gain-mode-0 path) while no flicker is known; a raised flag keeps the integration time on the
+flicker grid for `antiflicker_auto_hold` AE runs. Known limits (kept bit-exact with the vendor): standing bands
+(frame rate a divisor of 2 x mains: 100 Hz at 20 / 25 fps, 120 Hz at 15 / 20 / 30 fps) give no frame-to-frame change and
+are not detected; very deep modulation (row mean difference > ~60 of 765) wraps the vendor's 32-bit square sum and is
+missed; the threshold 20 is the T41 value on the T41 zone scale (box calibration owed).
 
 **Review fixes 2026-12-03** (OIMP Plus review, audit/oimpplus1203; defaults unchanged, off = vendor):
 - `ae_speed=2` keeps the #1126 rules on every SoC that offers it: the set boost acts on the fall step only and one fall run at most halves the EV (T31 C law; T21 / T23 hooks in the lifted stock law; T40 rise boost from the bin, its law already clamps the fall at 0.5); on T41 set 2 runs as set 1 (#1157).

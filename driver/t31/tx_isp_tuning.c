@@ -4354,6 +4354,21 @@ module_param_named(ae_fifo_depth_override, ae_fifo_depth_override, uint,
 MODULE_PARM_DESC(ae_fifo_depth_override,
 		 "Override the tuning binary's measured-luma FIFO depth (0 = tuning, max 15)");
 
+/* openimp #1161 oimp_flicker_plus (OIMP Plus, beyond vendor, both switches default 0 = vendor): the T41 vendor mains-flicker
+ * detector on the ae0_weight_mean2 zone means (pure observer) and antiflicker AUTO in the deflicker split
+ * (driver/common/tx_isp_flicker.h). */
+#include "../common/tx_isp_flicker.h"
+/* own sections: the vendor-path statics keep their .bss / .data offsets (check-soc shows only the hooked functions) */
+#define OIMP_FLK_BSS __attribute__((section(".bss.oimp_flk")))
+#define OIMP_FLK_DATA __attribute__((section(".data.oimp_flk")))
+static int ae_flicker_detect OIMP_FLK_BSS;
+static int antiflicker_auto OIMP_FLK_BSS;
+static unsigned int ae_flicker_para[4] OIMP_FLK_DATA = TX_ISP_FLK_PARA_INIT;
+static unsigned int antiflicker_auto_hold OIMP_FLK_DATA = TX_ISP_FLK_AUTO_HOLD;
+static struct tx_isp_flicker ae_flicker_st OIMP_FLK_BSS;
+static int ae_flicker_auto_run OIMP_FLK_BSS;	/* AUTO may go below the first node in this ae0_tune2 run */
+static noinline void t31_flicker_frame(const uint32_t *zones, uint32_t nzones);
+
 /* openimp #1104: switchable AE fall speed (beyond vendor; driver/common/tx_isp_ae_speed.h). T31 default 1 (user 2026-12-02
  * after the light-box run: fall 1.04 s vs vendor 3.34 s, 0 % overshoot; 0 = the bin values, 2 flashes white on T31, #1126).
  * Applied to ae_ev_step / _exp_parameter before every ae0_tune2 run; a params refresh (day/night) is re-snapshotted.
@@ -6086,6 +6101,11 @@ static void ae0_tune2_split_deflicker(const struct ae0_tune *t, uint32_t need, u
     uint32_t gain_mode = _deflicker_para.data[1], target_ref = _deflicker_para.data[2];
     uint32_t first_q = _deflick_lut.data[0] << qm;
 
+    /* openimp #1161 antiflicker AUTO: below the first node take whole lines (the gain mode 0 path) while no flicker is
+     * known; 0 = vendor */
+    if (ae_flicker_auto_run)
+        gain_mode = 0;
+
     if (_deflicker_para.data[0] != 1) {
         *it_q = 0;
         *ag_r = 0;
@@ -6521,6 +6541,8 @@ static int tiziano_ae0_fpga_run(void)
         &ae0_wm2_total,         /* arg21: OUTPUT accumulated total */
         &ae0_wm2_b_ratio,       /* arg22: OUTPUT B-weighted ratio */
         &ae0_wm2_r_ratio);      /* arg23: OUTPUT R-weighted ratio */
+
+    t31_flicker_frame(zones, _ae_parameter.data[1] * _ae_parameter.data[3]);  /* openimp #1161 oimp_flicker_plus: observer + AUTO gate (end of file) */
 
     {
         static int ae_wm2_diag;
@@ -35254,3 +35276,35 @@ int tisp_deinit(void)
     return 0;
 }
 EXPORT_SYMBOL(tisp_deinit);
+
+/* openimp #1161 oimp_flicker_plus: detector on the ae0_weight_mean2 zone means (observer) and the AUTO gate; out of
+ * line at the end of the file so the vendor-path functions and their data keep their layout */
+static noinline void t31_flicker_frame(const uint32_t *zones, uint32_t nzones)
+{
+    tx_isp_flicker_frame(&ae_flicker_st, ae_flicker_para, zones, nzones,
+                         ACCESS_ONCE(ae_flicker_detect) || ACCESS_ONCE(antiflicker_auto), ACCESS_ONCE(antiflicker_auto_hold));
+    ae_flicker_auto_run = tx_isp_flicker_auto_short(&ae_flicker_st, ACCESS_ONCE(antiflicker_auto));
+}
+
+/* openimp #1161 oimp_flicker_plus parameters (at the end of the file: the parameter strings do not move the vendor-path
+ * .rodata) */
+module_param(ae_flicker_detect, int, 0644);
+MODULE_PARM_DESC(ae_flicker_detect, "oimp_flicker_plus: 1 = run the T41 mains-flicker detector on the AE zone means (observer only), 0 = off (vendor)");
+module_param(antiflicker_auto, int, 0644);
+MODULE_PARM_DESC(antiflicker_auto, "oimp_flicker_plus: 1 = antiflicker AUTO: with antiflicker 50/60 Hz on, the integration time may go below one flicker period while no flicker is detected (runs the detector), 0 = vendor");
+module_param_named(ae_flicker_thr, ae_flicker_para[0], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_thr, "oimp_flicker_plus: figure threshold (T41 vendor 20)");
+module_param_named(ae_flicker_tol, ae_flicker_para[1], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_tol, "oimp_flicker_plus: history tolerance (T41 vendor 30)");
+module_param_named(ae_flicker_n, ae_flicker_para[2], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_n, "oimp_flicker_plus: largest differences averaged per zone row, 1..15 (T41 vendor 14)");
+module_param_named(ae_flicker_hist, ae_flicker_para[3], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_hist, "oimp_flicker_plus: figure history length, 2..10 (T41 vendor 5)");
+module_param(antiflicker_auto_hold, uint, 0644);
+MODULE_PARM_DESC(antiflicker_auto_hold, "oimp_flicker_plus: AE runs AUTO stays on the flicker grid after a detection (1500)");
+module_param_named(ae_flicker_state, ae_flicker_st.flag, uint, 0444);
+MODULE_PARM_DESC(ae_flicker_state, "oimp_flicker_plus: 1 = mains flicker detected (read only)");
+module_param_named(ae_flicker_figure, ae_flicker_st.figure, uint, 0444);
+MODULE_PARM_DESC(ae_flicker_figure, "oimp_flicker_plus: last detector figure, compared with ae_flicker_thr (read only)");
+module_param_named(ae_flicker_raised, ae_flicker_st.raised, uint, 0444);
+MODULE_PARM_DESC(ae_flicker_raised, "oimp_flicker_plus: times the flag rose (read only)");

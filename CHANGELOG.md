@@ -4,6 +4,27 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: oimp_flicker_plus: mains-flicker detection + antiflicker AUTO on T31 / T23 / T21 (openimp #1161, OIMP Plus)
+
+- `driver/common/tx_isp_flicker.h`: the T41 vendor detector `tisp_ae_fliker_detect` (.text+0x29380) as a shared core,
+  ported from the T41 body (whole 900-byte zone sample per call; the T32 port refreshes only word 0 and is not the
+  model), parameters from T41 `tisp_ae_init` (20 / 30 / 14 / 5), the published flag as the vendor's
+  `ae_cache[ch] + 1660` (phase 9 only), plus the AUTO latch and the lifted-AE gain-mode word helpers.
+- Adapters: T31 `tiziano_ae0_fpga_run` (zones of `ae0_weight_mean2`, out of line `t31_flicker_frame`) and the gain
+  mode of `ae0_tune2_split_deflicker`; T21 `tisp_ae_process` (`y_zone_last`, `_deflicker_para` word 1 around the lifted
+  run); T23 `t23_aelift_work_fn` (IspAeStatic + 13872, `oem__deflicker_para` word 1). Module parameters
+  `ae_flicker_detect`, `antiflicker_auto` (both default 0 = vendor), `ae_flicker_thr/_tol/_n/_hist`,
+  `antiflicker_auto_hold`, read-only `ae_flicker_state/_figure/_raised`.
+- Proof: `tests/flicker_plus_oracle.sh` (22200 calls byte-exact vs the generated vendor translation
+  `vae_tisp_ae_fliker_detect`, random states / parameters / samples + synthetic scenes: static, noise, lamp step,
+  motion 0 flags; moving 100 / 120 Hz bands detected, standing bands not, as the vendor law), `flicker_plus_host`
+  (off leaves no trace, clamps, AUTO latch, gain word restore), `t31_selforacle_flk1161` (ae0_tune2 with AUTO off
+  bit-identical to next before the hook, 9000 cases, 89.6 % branch coverage, 4 / 4 mutations incl. the inverted gate),
+  `check_flicker_plus_1161.sh` (defaults 0, hooks gated). check-soc: t31 only `tiziano_ae0_fpga_run` (+ new
+  `t31_flicker_frame`); t21 `tisp_ae_process` + `tisp_gamma_param_array_set` (only the .rodata offset of `gamma_fmt`
+  moves: new parameter strings); t23 `t23_aelift_work_fn` + `tiziano_s_awb_start` / `regtrace_t23_awb_hlil_work_timed`
+  (only the .rodata offset of `awb_frz`). Not device-tested: the light-box rows need a flicker source (the box
+  KAJPLATS bulbs show no PWM banding down to 10 %).
 ## 2026-12-03: T41 `tisp_wdr_process` and the WDR exposure writers as readable C, bit-exact with stock (openimp #1165)
 
 - `driver/t41/tx_isp_t41_recovered.c`: the lifted `tisp_wdr_process` reached `wdr_info` and `wdr_count` through a lone

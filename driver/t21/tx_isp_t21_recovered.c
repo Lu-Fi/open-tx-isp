@@ -29034,6 +29034,41 @@ static void t21_ae_speed_floor(uint32_t qm, uint32_t *hi, uint32_t *lo)
 	tx_isp_ae_speed_fall_floor_hl(t21_ae_speed_run, qm, hi, lo);
 }
 
+
+/* openimp #1161 oimp_flicker_plus (OIMP Plus, beyond vendor, default 0 = vendor; driver/common/tx_isp_flicker.h): the T41
+ * vendor flicker detector on the zone copy y_zone_last (ae_weight_mean2, = tisp_ae_get_y_zone) and antiflicker AUTO as
+ * the gain-mode word of the stock split.  Own sections keep the vendor-path .data / .bss layout; the parameter strings move gamma_fmt
+ * in .rodata (check-soc t21: tisp_gamma_param_array_set differs only in that offset). */
+#include "../common/tx_isp_flicker.h"
+#define OIMP_FLK_BSS __attribute__((section(".bss.oimp_flk")))
+#define OIMP_FLK_DATA __attribute__((section(".data.oimp_flk")))
+static int t21_ae_flicker_detect OIMP_FLK_BSS;
+static int t21_antiflicker_auto OIMP_FLK_BSS;
+static unsigned int t21_ae_flicker_para[4] OIMP_FLK_DATA = TX_ISP_FLK_PARA_INIT;
+static unsigned int t21_antiflicker_auto_hold OIMP_FLK_DATA = TX_ISP_FLK_AUTO_HOLD;
+static struct tx_isp_flicker t21_flk OIMP_FLK_BSS;
+static noinline int32_t t21_flicker_ae_run(void);
+module_param_named(ae_flicker_detect, t21_ae_flicker_detect, int, 0644);
+MODULE_PARM_DESC(ae_flicker_detect, "oimp_flicker_plus: 1 = run the T41 mains-flicker detector on the AE zone means (observer only), 0 = off (vendor)");
+module_param_named(antiflicker_auto, t21_antiflicker_auto, int, 0644);
+MODULE_PARM_DESC(antiflicker_auto, "oimp_flicker_plus: 1 = antiflicker AUTO: with antiflicker 50/60 Hz on, the integration time may go below one flicker period while no flicker is detected (runs the detector), 0 = vendor");
+module_param_named(ae_flicker_thr, t21_ae_flicker_para[0], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_thr, "oimp_flicker_plus: figure threshold (T41 vendor 20)");
+module_param_named(ae_flicker_tol, t21_ae_flicker_para[1], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_tol, "oimp_flicker_plus: history tolerance (T41 vendor 30)");
+module_param_named(ae_flicker_n, t21_ae_flicker_para[2], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_n, "oimp_flicker_plus: largest differences averaged per zone row, 1..15 (T41 vendor 14)");
+module_param_named(ae_flicker_hist, t21_ae_flicker_para[3], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_hist, "oimp_flicker_plus: figure history length, 2..10 (T41 vendor 5)");
+module_param_named(antiflicker_auto_hold, t21_antiflicker_auto_hold, uint, 0644);
+MODULE_PARM_DESC(antiflicker_auto_hold, "oimp_flicker_plus: AE runs AUTO stays on the flicker grid after a detection (1500)");
+module_param_named(ae_flicker_state, t21_flk.flag, uint, 0444);
+MODULE_PARM_DESC(ae_flicker_state, "oimp_flicker_plus: 1 = mains flicker detected (read only)");
+module_param_named(ae_flicker_figure, t21_flk.figure, uint, 0444);
+MODULE_PARM_DESC(ae_flicker_figure, "oimp_flicker_plus: last detector figure, compared with ae_flicker_thr (read only)");
+module_param_named(ae_flicker_raised, t21_flk.raised, uint, 0444);
+MODULE_PARM_DESC(ae_flicker_raised, "oimp_flicker_plus: times the flag rose (read only)");
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002d884 origin=model_output original=tisp_ae_process */
 int32_t tisp_ae_process(void)
 {
@@ -29045,7 +29080,9 @@ int32_t tisp_ae_process(void)
 					  (uint32_t *)ae_switch_night_mode, ((uint32_t *)_AePointPos)[0], mode,
 					  t21_ae_speed_custom, &t21_ae_speed_st);
 	/* Stock AE (tisp_ae_ctrls_update + tisp_ae_process_impl with
-	 * Tiziano_ae_fpga/ae_tune2), lifted from oem-t21.ko. */
+	 * Tiziano_ae_fpga/ae_tune2), lifted from oem-t21.ko; openimp #1161 around it when switched on. */
+	if (ACCESS_ONCE(t21_ae_flicker_detect) || ACCESS_ONCE(t21_antiflicker_auto) || t21_flk.on)
+		return t21_flicker_ae_run();
 	return LIFT_CALL(L_tisp_ae_process, 0, 0, 0, 0);
 }
 
@@ -33542,3 +33579,18 @@ int tx_isp_core_remove(struct platform_device *pdev)
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("tx isp driver");
 MODULE_AUTHOR("Ingenic xhshen");
+
+/* openimp #1161 oimp_flicker_plus: the stock AE run with the AUTO word around it and the detector after it */
+static noinline int32_t t21_flicker_ae_run(void)
+{
+	uint32_t *para = (uint32_t *)_deflicker_para, saved = 0;
+	int on = ACCESS_ONCE(t21_ae_flicker_detect) || ACCESS_ONCE(t21_antiflicker_auto);
+	int ovr = tx_isp_flicker_auto_pre(&t21_flk, ACCESS_ONCE(t21_antiflicker_auto), para, &saved);
+	int32_t ret = LIFT_CALL(L_tisp_ae_process, 0, 0, 0, 0);
+
+	tx_isp_flicker_auto_post(ovr, para, saved);
+	tx_isp_flicker_frame(&t21_flk, t21_ae_flicker_para, (const uint32_t *)y_zone_last,
+			     ((uint32_t *)_ae_parameter)[1] * ((uint32_t *)_ae_parameter)[3], on,
+			     ACCESS_ONCE(t21_antiflicker_auto_hold));
+	return ret;
+}

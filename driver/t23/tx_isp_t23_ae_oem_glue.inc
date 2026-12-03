@@ -987,6 +987,55 @@ static void t23_ae_speed_update(void)
 			   ((uint32_t *)oem__AePointPos)[0], mode, t23_ae_speed_custom, &t23_ae_speed_st);
 }
 
+/* openimp #1161 oimp_flicker_plus (OIMP Plus, beyond vendor, default 0 = vendor; driver/common/tx_isp_flicker.h): the T41
+ * vendor flicker detector on the stock AE0 zone copy (IspAeStatic + 13872, the source of stock tisp_ae_get_y_zone
+ * 0x4a300) after each lifted AE run, and antiflicker AUTO as the gain-mode word of the stock deflicker split. */
+#include "../common/tx_isp_flicker.h"
+#define OIMP_FLK_BSS __attribute__((section(".bss.oimp_flk")))
+#define OIMP_FLK_DATA __attribute__((section(".data.oimp_flk")))
+static int t23_ae_flicker_detect OIMP_FLK_BSS;
+static int t23_antiflicker_auto OIMP_FLK_BSS;
+static unsigned int t23_ae_flicker_para[4] OIMP_FLK_DATA = TX_ISP_FLK_PARA_INIT;
+static unsigned int t23_antiflicker_auto_hold OIMP_FLK_DATA = TX_ISP_FLK_AUTO_HOLD;
+static struct tx_isp_flicker t23_flk OIMP_FLK_BSS;
+module_param_named(ae_flicker_detect, t23_ae_flicker_detect, int, 0644);
+MODULE_PARM_DESC(ae_flicker_detect, "oimp_flicker_plus: 1 = run the T41 mains-flicker detector on the AE zone means (observer only), 0 = off (vendor)");
+module_param_named(antiflicker_auto, t23_antiflicker_auto, int, 0644);
+MODULE_PARM_DESC(antiflicker_auto, "oimp_flicker_plus: 1 = antiflicker AUTO: with antiflicker 50/60 Hz on, the integration time may go below one flicker period while no flicker is detected (runs the detector), 0 = vendor");
+module_param_named(ae_flicker_thr, t23_ae_flicker_para[0], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_thr, "oimp_flicker_plus: figure threshold (T41 vendor 20)");
+module_param_named(ae_flicker_tol, t23_ae_flicker_para[1], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_tol, "oimp_flicker_plus: history tolerance (T41 vendor 30)");
+module_param_named(ae_flicker_n, t23_ae_flicker_para[2], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_n, "oimp_flicker_plus: largest differences averaged per zone row, 1..15 (T41 vendor 14)");
+module_param_named(ae_flicker_hist, t23_ae_flicker_para[3], uint, 0644);
+MODULE_PARM_DESC(ae_flicker_hist, "oimp_flicker_plus: figure history length, 2..10 (T41 vendor 5)");
+module_param_named(antiflicker_auto_hold, t23_antiflicker_auto_hold, uint, 0644);
+MODULE_PARM_DESC(antiflicker_auto_hold, "oimp_flicker_plus: AE runs AUTO stays on the flicker grid after a detection (1500)");
+module_param_named(ae_flicker_state, t23_flk.flag, uint, 0444);
+MODULE_PARM_DESC(ae_flicker_state, "oimp_flicker_plus: 1 = mains flicker detected (read only)");
+module_param_named(ae_flicker_figure, t23_flk.figure, uint, 0444);
+MODULE_PARM_DESC(ae_flicker_figure, "oimp_flicker_plus: last detector figure, compared with ae_flicker_thr (read only)");
+module_param_named(ae_flicker_raised, t23_flk.raised, uint, 0444);
+MODULE_PARM_DESC(ae_flicker_raised, "oimp_flicker_plus: times the flag rose (read only)");
+
+#define T23_FLK_ZONE_OFF 13872U	/* stock tisp_ae_get_y_zone: memcpy(dst, IspAeStatic + 13872, 900) */
+
+/* the stock AE run with the AUTO word around it and the detector after it (caller holds t23_aelift_mutex) */
+static noinline void t23_flicker_ae_run(void)
+{
+	uint32_t *para = (uint32_t *)oem__deflicker_para, saved = 0, n;
+	int on = ACCESS_ONCE(t23_ae_flicker_detect) || ACCESS_ONCE(t23_antiflicker_auto);
+	int ovr = tx_isp_flicker_auto_pre(&t23_flk, ACCESS_ONCE(t23_antiflicker_auto), para, &saved);
+
+	T23_AELIFT_CALL(LA_tisp_ae0_process, 0, 0, 0, 0);
+	tx_isp_flicker_auto_post(ovr, para, saved);
+	n = (uint32_t)*(const uint16_t *)(oem__ae_parameter + 4) * *(const uint16_t *)(oem__ae_parameter + 12);
+	BUILD_BUG_ON(sizeof(oem_IspAeStatic) < T23_FLK_ZONE_OFF + 900U);
+	tx_isp_flicker_frame(&t23_flk, t23_ae_flicker_para, (const uint32_t *)(oem_IspAeStatic + T23_FLK_ZONE_OFF), n, on,
+			     ACCESS_ONCE(t23_antiflicker_auto_hold));
+}
+
 static void t23_aelift_work_fn(struct work_struct *work)
 {
 	struct t23_aelift_event ev[T23_AELIFT_EVENTS];
@@ -999,7 +1048,10 @@ static void t23_aelift_work_fn(struct work_struct *work)
 		return;
 	}
 	t23_ae_speed_update();
-	T23_AELIFT_CALL(LA_tisp_ae0_process, 0, 0, 0, 0);
+	if (ACCESS_ONCE(t23_ae_flicker_detect) || ACCESS_ONCE(t23_antiflicker_auto) || t23_flk.on)
+		t23_flicker_ae_run();	/* openimp #1161 */
+	else
+		T23_AELIFT_CALL(LA_tisp_ae0_process, 0, 0, 0, 0);
 	mutex_unlock(&t23_aelift_mutex);
 	/* stock tisp_ae0_process: complete(&ae_algo_comp) while ta_custom_en == 1 */
 	if (ACCESS_ONCE(t23_algo_ae_on))
