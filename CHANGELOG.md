@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: oimp_awb_plus T31 light-box pass (openimp #1133, docs only)
+
+- `docs/BEYOND_VENDOR.md` OIMP Plus row: T31 box results per mode (vendor x3 vs open x2, ABBA): settle / EV step equal for every mode,
+  dimming-sweep WB excursion sat1 worse (11.6 % vs vendor 8.4 %), evb and gw equal; the gw modes never engaged (CT detection never
+  failed in the box scene). All switches stay default 0.
+
 ## 2026-12-03: oimp_awb_plus codename on the AWB study switches (openimp #1133)
 
 - The AWB study switches merged into `next` (e506ce692, all default 0 = vendor) carry the OIMP Plus codename: the module
