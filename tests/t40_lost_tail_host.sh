@@ -8,6 +8,7 @@ python3 - "$HERE/../driver/t40/tx_isp_t40_recovered.c" "$W/t40_lost_tail_fn.inc"
 import re, sys
 src = open(sys.argv[1], errors="replace").read().split("\n")
 out = ["#include <stdint.h>"]
+out += [l for l in src if l.startswith("static const char t40_1146_")]   # #1146: stock print strings used by the extracted bodies
 for fn in ("system_reg_write_af", "tisp_s_module_control"):
     idx = [i for i, l in enumerate(src) if re.match(r"^[A-Za-z_][\w \*]*?[ \*]" + fn + r"\([^;]*\)\s*$", l) and src[i + 1] == "{"]
     assert idx, fn

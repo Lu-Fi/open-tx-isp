@@ -36,6 +36,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device smoke T23 .30 (sc1a4t, runtime insmod, Night, AE comp steps): set 0 rise peak ag 148 then settle, set 2
   peak 107; set 2 fall 2700 -> 1350 -> 450 lines, settled in 0.8 s without ringing (set 0: 4.2 s); oops 0,
   snapshot 200, installed ko restored.
+## 2026-12-03: T40 isp_printf formats and `__func__` strings of stock (openimp #1146)
+
+- `driver/t40/tx_isp_t40_recovered.c`: every compiled `isp_printf` that passed a global `LCnn` format or
+  `&__param_str_isp_dual_buf` (+N) as `__func__` now passes the format, `__func__` string, OEM line and stack
+  arguments of stock tx-isp-t40.ko (md5 e64d88e9). Values come from the stock relocations at each `jalr`: 207 lifted
+  sites plus 6 hand-written ones (subdev_sensor_ops_set_input lines 323/366/352, csi_phy_start dbus print).
+  The lift had mapped the per-object stock `$LCn` to one global table. Example: check_csi_error's
+  "error-------- 1:0x%08x" became "GIRG". It also mapped stock `.rodata+off` to `__param_str_isp_dual_buf`, so the
+  prints showed other objects' strings, and a `%s` could take a non-pointer.
+- Missing stack arguments are passed as stock does: `sp16..sp32` from the lifted stack-slot variables, or the stock
+  register/load, e.g. tx_isp_vin_probe 0x75a8 `s3 = lw 92(s2)`. The subdev_sensor_ops_ioctl print tail at 0x8840
+  gets its three stock `a2` strings (.rodata+968/944/1064), and the tx_isp_vic_start VIC_CTRL tail gets its line
+  (466/495). Where stock passes undefined registers, 0/NULL is passed: tisp_gamma_dn_params_refresh after memcpy,
+  and sensor_set_mode's mode byte, which the lift does not write.
+- New strings are in `.rodata.t40_1146`. The old pointers stay referenced through an empty asm (call-argument order),
+  so check-soc t40 shows only touched functions as DIFF (47 DIFF, 1639 SAME). Guard: `tests/check_t40_printf_1146.sh
+  --mutate` (`make check`). tests/t40_lost_tail_host.sh copies the new strings for its extracted bodies.
 
 ## 2026-12-03: T31 `isp_memopt` default 0 like the stock module (openimp #1154)
 
