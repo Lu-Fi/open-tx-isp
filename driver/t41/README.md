@@ -1269,3 +1269,15 @@ translated chain (`tx_isp_t41_vae_gen.inc`).
   `ae_process_kthread`); `tx_isp_init` and `tisp_event_set_cb` compile
   identically in a default build (the flag pair needs the bring-up build).
 
+
+## Lifted `.bss` anchor accesses (openimp #1167)
+
+The machine lift addressed stock `.bss` objects of tx-isp-t41.ko (1.2.5, md5 4bf4e6fb) as `&ivdc_threshold_line`
+(the first stock `.bss` symbol, `.bss+0`), usually without the addend or with the stock address added through a
+`uint32_t *` (x4). In our object `ivdc_threshold_line` is a single int module parameter, so those sites read and
+wrote unrelated memory. Since #1167 every compiled site names the stock object of the same function (stock `nm`
+plus the `.bss` LO16 addends): per-channel `*_info` pointers, `st_vic_save_par` (40-byte VIC ctrl block),
+`staticIntpCont`, `ae_ceguang`, `tisp_ae_api_cache`, `ta_custom_tgain_short`, `hldc_info`, `lastaddr`,
+`gsm_spin_luck_api_get`, `diff_fix_y` (new stock-size objects in `.bss.t41_1167`), and the #1103 text buffers for
+the command buffers. `tests/t41_anchor_1167_check.py` (make check) fails on any `&ivdc_threshold_line` in compiled
+code; the baseline is empty. The remaining text matches are comments and bodies that are not compiled.

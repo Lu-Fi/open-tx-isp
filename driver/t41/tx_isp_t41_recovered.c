@@ -70040,12 +70040,10 @@ Tiziano_wdr_fusion_fpga0xd94:
     v0 = local_1a4;
 
 Tiziano_wdr_fusion_fpga0xdac:
-    s7 = (uintptr_t)&ivdc_threshold_line;
 
     a0 = *(uint8_t *)((char *)((char *)&wdr_frm_num));
     t9 = (uintptr_t)t9 * (uintptr_t)v0;
     v0 = local_194;
-    a2 = (uintptr_t)&ivdc_threshold_line;
     t9 = (uintptr_t)t9 + 8;
 
     /* asm: 389a4:	03200013 	mtlo	t9 */
@@ -70247,7 +70245,6 @@ Tiziano_wdr_fusion_fpga0xfc0:
     a0 = *(uint8_t *)((char *)((char *)&wdr_frm_num));
     v0 = *(uint32_t *)((char *)s0 + 4);
 
-    a3 = (uint32_t *)&ivdc_threshold_line;
     if (a0 != 0) { goto Tiziano_wdr_fusion_fpga0xfdc; }
 
     *(uint16_t *)((char *)((char *)&ev_last_switch)) = v0;
@@ -70264,7 +70261,6 @@ Tiziano_wdr_fusion_fpga0xfdc:
 Tiziano_wdr_fusion_fpga0xff0:
     a1 = *(uint32_t *)((char *)s8 + 108);
     a0 = a0 & 65535;
-    a2 = (uintptr_t)&ivdc_threshold_line;
     a0 = a1 < a0;
 
     v0 = *(uint8_t *)((char *)((char *)&frameSum));
@@ -70277,7 +70273,6 @@ Tiziano_wdr_fusion_fpga0x1010:
     a0 = s2 < a0;
 
     int _bc_a0_316 = a0 != 0;
-    a0 = (unsigned int *)&ivdc_threshold_line;
     if (_bc_a0_316) { goto Tiziano_wdr_fusion_fpga0x1670; }
 
     a0 = 1;
@@ -70699,7 +70694,6 @@ Tiziano_wdr_fusion_fpga0x1490:
     a1 = *(uint16_t *)((char *)((char *)&thr_maxvalue_tmp));
     t0 = a1 < t0;
 
-    a0 = (unsigned int *)&ivdc_threshold_line;
     if (t0 == 0) { goto Tiziano_wdr_fusion_fpga0x14d0; }
 
     v0 = (uintptr_t)v0 - a1;
@@ -70714,7 +70708,7 @@ Tiziano_wdr_fusion_fpga0x14b4:
     t0 = t0 + a1;
 
 Tiziano_wdr_fusion_fpga0x14c0:
-    *(uint16_t *)((char *)a2 + 16228) = t0;
+    *(uint16_t *)((char *)&thr_maxvalue_tmp) = t0;   /* stock .bss 16228 (the lift: a2 = &ivdc_threshold_line + 16228, #1167) */
     goto Tiziano_wdr_fusion_fpga0xdf8;
 
 Tiziano_wdr_fusion_fpga0x14c8:

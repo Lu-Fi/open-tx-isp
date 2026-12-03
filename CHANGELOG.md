@@ -31,8 +31,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   addressed .bss + 4 x offset); `chx_shd_flags` is now read, so the store in tisp_set_scaler_level_control_set is no
   longer dropped as write-only; AWB `pst_awb_ct_detect` / `awb_info`; GSM histograms `s_gsm_hist0/1`; core ISR lifted
   body (dead behind the readable REGTRACE block): `staticIntpCont[32]`, `irq_count`, `tmp_addr` / `tmp_addr_uv`.
+- Batch 5 (after #1114): the remaining lifted AE functions address `ae_info`, and where the lift added another
+  stock address `ae_ceguang`, `tisp_ae_api_cache`, `ta_custom_en`, `ta_custom_tgain_short`; 58 `r = anchor;
+  r = r + <stock address>` pairs named by the object at that address (most in uncompiled bodies).
+- Batch 6: the unreferenced lifted bodies kept for the .rodata layout (isp_save_cmd_set, video_input_cmd_set /
+  _show_lifted, proc_ivdc_writel, isp_core_debug_show, tisp_gsm_api_get - it copied 1052 bytes from the 12-byte
+  `sclk_name` instead of `gsm_ae_hist` -, tisp_mdns_reg_cfg_equation_smp, ...), Tiziano_wdr_fusion_fpga
+  (`FrameSize`, `thr_maxvalue_tmp`; the other copies proven dead with marker constants).  Result: 0 compiled
+  `&ivdc_threshold_line` uses (cpp-checked), guard baseline empty.  Object compare vs next: address-only changes
+  except the functions named above (each explained in the commit messages).
 - Guard `tests/t41_anchor_1167_check.py` (make check): no compiled T41 function may hold more `&ivdc_threshold_line`
   uses than `tests/t41_anchor_1167.baseline`, none outside it; `--mutate` proves a new access fails and the same
+  text in `#if 0` passes.
   text in `#if 0` passes.  Host only; device smoke on T41 pending.
 ## 2026-12-03: T31 isp_printf sites with the stock format, line and arguments; #1129 guard covers T31 (openimp #1129)
 

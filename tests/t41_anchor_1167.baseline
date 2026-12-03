@@ -1,3 +1,2 @@
 # openimp #1167: compiled T41 functions that still use &ivdc_threshold_line (lifted stock .bss
 # anchor), with the allowed count.  Only shrinks; see tests/t41_anchor_1167_check.py.
-Tiziano_wdr_fusion_fpga 7
