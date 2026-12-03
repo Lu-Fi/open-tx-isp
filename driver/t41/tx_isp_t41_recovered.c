@@ -3993,9 +3993,9 @@ static const char t41_1139_97[] __attribute__((section(".rodata.t41_1139"))) = "
 static const char t41_1139_98[] __attribute__((section(".rodata.t41_1139"))) = "[%s %d] The image overflows the OSD boundary !!!";
 static const char t41_1139_99[] __attribute__((section(".rodata.t41_1139"))) = "tisp_s_osd_block_attr";
 static const char t41_1139_100[] __attribute__((section(".rodata.t41_1139"))) = "[[ %s:%d ]] ISP: The width or height of the image                                    (block:%d) exceeds the original image!\n";
-static const char t41_1139_101[] __attribute__((section(".rodata.t41_1139"))) = "%s:%d::wdr en is %d,top is 0x%x\n";
+static const char t41_1139_101[] __used __attribute__((section(".rodata.t41_1139"))) = "%s:%d::wdr en is %d,top is 0x%x\n";
 static const char t41_1139_102[] __attribute__((section(".rodata.t41_1139"))) = "tisp_s_wdr_en";
-static const char t41_1139_103[] __attribute__((section(".rodata.t41_1139"))) = "[%s %d] [[ %s:%d ]] Not support this bayer!!!\n";
+static const char t41_1139_103[] __used __attribute__((section(".rodata.t41_1139"))) = "[%s %d] [[ %s:%d ]] Not support this bayer!!!\n";
 static const char t41_1139_104[] __attribute__((section(".rodata.t41_1139"))) = "\n CSCCR API SET DATA ERROR ! MIN-VALUE > MAX-VALUE \n";
 static const char t41_1139_105[] __attribute__((section(".rodata.t41_1139"))) = "[%s %d] clear level index is out of range !\n";
 static const char t41_1139_106[] __attribute__((section(".rodata.t41_1139"))) = "tisp_set_scaler_level_control_set";
@@ -4408,8 +4408,8 @@ static const char t41_pf_167[] __attribute__((section(".rodata.t41_pf"))) = "tis
 static const char t41_pf_168[] __attribute__((section(".rodata.t41_pf"))) = "%s:%d ~~~~~~~~\n";
 static const char t41_pf_169[] __attribute__((section(".rodata.t41_pf"))) = "tisp_day_or_night_event";
 static const char t41_pf_170[] __attribute__((section(".rodata.t41_pf"))) = "[%s %d] %s:%d:can not support this mode!!!";
-static const char t41_pf_171[] __attribute__((section(".rodata.t41_pf"))) = "tisp_s_wdr_en";
-static const char t41_pf_172[] __attribute__((section(".rodata.t41_pf"))) = "[[ %s:%d ]] vinum is %d wdr en is %d top is 0x%x\n";
+static const char t41_pf_171[] __used __attribute__((section(".rodata.t41_pf"))) = "tisp_s_wdr_en";
+static const char t41_pf_172[] __used __attribute__((section(".rodata.t41_pf"))) = "[[ %s:%d ]] vinum is %d wdr en is %d top is 0x%x\n";
 static const char t41_pf_173[] __attribute__((section(".rodata.t41_pf"))) = "----->> left:%d, top:%d, width:%d, height:%d, crop_w:%d. crop_h:%d <<-----\n";
 static const char t41_pf_174[] __attribute__((section(".rodata.t41_pf"))) = "ispcore_frame_channel1_debug_qbuf";
 static const char t41_pf_175[] __attribute__((section(".rodata.t41_pf"))) = "[%s %d] [error] [ %s:%d ] not support this format\n";
@@ -32580,7 +32580,6 @@ static int t41_ioctl_buf_info(uint32_t command, uint32_t user_arg)
  * StartNightMode (0xc004542e), WDR_OPEN (0xc004548d) and the LDC / GPIO
  * commands: see tx_isp_t41_devioctl.h for the stock semantics.
  */
-static u8 t41_wdr_open_byte;
 
 static int t41_ioctl_start_night(uintptr_t file, uint32_t user_arg)
 {
@@ -32607,6 +32606,7 @@ static int t41_ioctl_start_night(uintptr_t file, uint32_t user_arg)
 static int t41_ioctl_wdr_open(uintptr_t file, uint32_t user_arg)
 {
     uint32_t req[2];
+    uintptr_t sd, core;
     u8 mode;
     int ret;
 
@@ -32620,7 +32620,15 @@ static int t41_ioctl_wdr_open(uintptr_t file, uint32_t user_arg)
         pr_warn_ratelimited("t41: wdr_open vinum %u mode 0 refused\n", req[0]);
         return ret;
     }
-    WRITE_ONCE(t41_wdr_open_byte, mode);
+    /* stock 0x1c34: the WDR mode byte lives at core + 868 (= 0x364), read
+     * by the WDR enable/disable events (openimp #1152) and WDR_GET_BUF */
+    sd = t41_load_ptr(t41_load_ptr(file, 136), 48);
+    if (!t41_kernel_data_ptr((void *)sd))
+        return -ENODEV;
+    core = t41_load_ptr(sd, 268);
+    if (!t41_kernel_data_ptr((void *)core))
+        return -ENODEV;
+    WRITE_ONCE(*(uint8_t *)(core + 868), mode);
     return 0;
 }
 
@@ -32832,28 +32840,161 @@ static int t41_ioctl_frame_drop(uintptr_t file, unsigned int command,
 }
 
 /*
- * WDR enable/disable (0x80045413 / 0x80045414): a 4-byte channel word.
- * Stock flips a per-channel flag in the core and, when the core runs, sends
- * the WDR stop/switch events to the sensor and core.  Those events only
- * matter for a WDR sensor mode; a linear sensor (gc5603) has none, so the
- * flag is recorded and no event is sent.  Stock answers 0 once the flag
- * already has the requested value.  The channel is range checked here
- * (stock indexes core memory with it unchecked).
+ * WDR buffer set (0x800c5411, openimp #1152): stock tx_isp_unlocked_ioctl
+ * 0x15550..0x15720 (tx-isp-t41.ko md5 4bf4e6fb).  {vinum, paddr, size};
+ * sd = *(private + 48), core = *(sd + 268), info = *(core + 360 + ch * 96).
+ * A sensor WDR mode (info + 148) != 0 is stored as the WDR mode byte
+ * core + 868 (0x155e0).  Needed bytes: mode 1 = width * height * 4
+ * (core + ch * 96 + 368 / 372), mode 2 = ((v >> 1) * 10 >> 3) + (v >> 6)
+ * with v = info + 284, other modes print line 1017 and answer -1.  A too
+ * small buffer prints line 1026, clears the channel's WDR enable flag
+ * (core + 472 + ch * 4) and sends 0x1000008 {0, ch} to the core ops ioctl
+ * (0x15644..0x15688, -EFAULT).  Otherwise the WDR buffer registers 0x1030 /
+ * 0x1034 = paddr, 0x1040 / 0x1044 = needed size, 0x102c = 0 (0x156dc).
+ * The slot is also kept for WDR_GET_BUF (t41_ioctl_buf_info).
  */
-static u32 t41_wdr_flag[3];
+static int t41_ioctl_wdr_set_buf(uintptr_t file, uint32_t user_arg)
+{
+    const char *fn = t41_1139_77;			/* "tx_isp_wdr_set_buf" */
+    int (*core_ioctl)(uintptr_t, uint32_t, uintptr_t) = NULL;
+    struct t41_isp_buf_info info;
+    uintptr_t priv, sd, core, sinfo, ops;
+    uint32_t need, v, arg[2];
+    uint8_t mode;
 
+    priv = file ? t41_load_ptr(file, 136) : 0;
+    if (!priv)
+        return -EINVAL;
+    if (private_copy_from_user(&info, (const void __user *)(uintptr_t)user_arg,
+                               sizeof(info))) {
+        isp_printf(2, "[%s %d] [ %s:%d ] copy from user error\n", fn, 987, fn, 987);
+        return -EFAULT;
+    }
+    if (info.vinum >= T41_SENSOR_MAX_VIN)
+        return -EINVAL;
+    sd = t41_load_ptr(priv, 48);
+    if (!t41_kernel_data_ptr((void *)sd))
+        return -ENODEV;
+    core = t41_load_ptr(sd, 268);
+    if (!t41_kernel_data_ptr((void *)core))
+        return -ENODEV;
+    sinfo = t41_load_ptr(core + info.vinum * 96, 360);
+    if (!t41_kernel_data_ptr((void *)sinfo))
+        return -ENODEV;
+    if (*(uint32_t *)(sinfo + 148))
+        *(uint8_t *)(core + 868) = (uint8_t)*(uint32_t *)(sinfo + 148);
+    mode = *(uint8_t *)(core + 868);
+    if (mode == 1) {
+        need = *(uint32_t *)(core + info.vinum * 96 + 368) *
+               *(uint32_t *)(core + info.vinum * 96 + 372) * 4;
+    } else if (mode == 2) {
+        v = *(uint32_t *)(sinfo + 284);
+        need = (((v >> 1) * 10) >> 3) + (v >> 6);
+    } else {
+        isp_printf(2, t41_1139_147, fn, 1017, fn, 1017);
+        return -1;
+    }
+    if (info.size < need) {
+        isp_printf(0, t41_1139_78, fn, 1026);
+        *(uint32_t *)(core + 472 + info.vinum * 4) = 0;
+        arg[0] = 0;
+        arg[1] = info.vinum;
+        ops = t41_load_ptr(sd, 252);
+        if (t41_kernel_data_ptr((void *)ops) && t41_load_ptr(ops, 0))
+            core_ioctl = (int (*)(uintptr_t, uint32_t, uintptr_t))
+                         t41_load_ptr(t41_load_ptr(ops, 0), 32);
+        if (core_ioctl)
+            core_ioctl(sd, 0x01000008U, (uintptr_t)arg);
+        return -EFAULT;
+    }
+    system_reg_write(0x1030, info.paddr);
+    system_reg_write(0x1040, need);
+    system_reg_write(0x1034, info.paddr);
+    system_reg_write(0x1044, need);
+    system_reg_write(0x102c, 0);
+    t41_wdr_buf_info[info.vinum] = info;
+    return 0;
+}
+
+/*
+ * WDR enable/disable (0x80045413 / 0x80045414): a 4-byte channel word
+ * (openimp #1152).  Stock tx_isp_unlocked_ioctl (tx-isp-t41.ko md5 4bf4e6fb)
+ * 0x15828..0x15990 (enable) and 0x15994..0x15a98 (disable):
+ *   sd = *(private + 48) (the ISP core subdev), core = *(sd + 268);
+ *   per-channel flag core + 472 + ch * 4: enable returns 0 when it is 1
+ *   already (else prints line 1153), disable returns 0 when it is 0;
+ *   the flag is stored, arg = {enable, ch};
+ *   only when the WDR mode byte core + 868 is set (WDR_OPEN / WDR buffer
+ *   set): sd->notify (+128)(sd, 0x2000013 WDR_STOP, &arg), the core ops
+ *   ioctl (sd->ops->core->ioctl, +252/+0/+32)(sd, 0x1000008, &arg) ->
+ *   ispcore_s_wdr_en -> tisp_s_wdr_en, sd->notify(sd, 0x200000c, &arg), and
+ *   the five words +160/+164/+176/+272/+280 of *(core + 360 + ch * 96) are
+ *   cleared.  The answer is 0 in every case except a failed copy (-EFAULT,
+ *   print line 1139 / 1186).  A linear sensor never sets the mode byte, so
+ *   nothing beyond the flag is touched there (like stock).
+ * The channel is range checked against the three VIN slots (stock indexes
+ * core memory with it unchecked); NULL subdev/core pointers answer -ENODEV
+ * where stock would fault.
+ */
 static int t41_ioctl_wdr_switch(uintptr_t file, bool enable, uint32_t user_arg)
 {
-    uint32_t ch;
+    const char *fn = enable ? t41_1139_145 : t41_1139_143;
+    int (*notify)(uintptr_t, uint32_t, uintptr_t);
+    int (*core_ioctl)(uintptr_t, uint32_t, uintptr_t) = NULL;
+    uintptr_t priv, sd, core, ops, info;
+    uint32_t *flag;
+    uint32_t arg[2];
+    uint32_t ch = 0;
 
-    if (!file || !user_arg || !t41_load_ptr(file, 136))
+    priv = file ? t41_load_ptr(file, 136) : 0;
+    if (!priv)
         return -EINVAL;
     if (private_copy_from_user(&ch, (const void __user *)(uintptr_t)user_arg,
-                               sizeof(ch)))
+                               sizeof(ch))) {
+        isp_printf(2, "[%s %d] [ %s:%d ] vinum is %d, copy from user error\n",
+                   fn, enable ? 1139 : 1186, fn, enable ? 1139 : 1186, ch);
         return -EFAULT;
-    if (ch >= ARRAY_SIZE(t41_wdr_flag))
+    }
+    if (ch >= T41_SENSOR_MAX_VIN)
         return -EINVAL;
-    WRITE_ONCE(t41_wdr_flag[ch], enable ? 1U : 0U);
+    sd = t41_load_ptr(priv, 48);
+    if (!t41_kernel_data_ptr((void *)sd))
+        return -ENODEV;
+    core = t41_load_ptr(sd, 268);
+    if (!t41_kernel_data_ptr((void *)core))
+        return -ENODEV;
+    flag = (uint32_t *)(core + 472 + ch * 4);
+    if (enable) {
+        if (*flag == 1)
+            return 0;
+        isp_printf(0, t41_1139_144, fn, 1153, ch, 1);
+    } else if (*flag == 0) {
+        return 0;
+    }
+    *flag = enable ? 1 : 0;
+    arg[0] = enable ? 1 : 0;
+    arg[1] = ch;
+    if (*(uint8_t *)(core + 868) == 0)
+        return 0;
+    notify = (int (*)(uintptr_t, uint32_t, uintptr_t))t41_load_ptr(sd, 128);
+    if (notify)
+        notify(sd, T41_EVENT_SENSOR_WDR_STOP, (uintptr_t)arg);
+    ops = t41_load_ptr(sd, 252);
+    if (t41_kernel_data_ptr((void *)ops) && t41_load_ptr(ops, 0))
+        core_ioctl = (int (*)(uintptr_t, uint32_t, uintptr_t))
+                     t41_load_ptr(t41_load_ptr(ops, 0), 32);
+    if (core_ioctl)
+        core_ioctl(sd, 0x01000008U, (uintptr_t)arg);
+    if (notify)
+        notify(sd, T41_EVENT_SENSOR_WDR, (uintptr_t)arg);
+    info = t41_load_ptr(core + ch * 96, 360);
+    if (t41_kernel_data_ptr((void *)info)) {
+        *(uint32_t *)(info + 176) = 0;
+        *(uint32_t *)(info + 272) = 0;
+        *(uint32_t *)(info + 160) = 0;
+        *(uint32_t *)(info + 280) = 0;
+        *(uint32_t *)(info + 164) = 0;
+    }
     return 0;
 }
 
@@ -33370,7 +33511,8 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
     }
     if (a1 == 0x800c540fU || a1 == 0x800c5410U ||
         a1 == 0x800c5411U || a1 == 0x800c5412U) {
-        regtrace_ret = t41_ioctl_buf_info(a1, a2);
+        regtrace_ret = a1 == 0x800c5411U ? t41_ioctl_wdr_set_buf(a0, a2) :
+                       t41_ioctl_buf_info(a1, a2);
         if (t41_runtime_trace)
             printk(KERN_WARNING
                "t41: tx-isp ioctl exit cmd=0x%x ret=%d\n",

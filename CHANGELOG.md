@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-03: T41 WDR enable/disable/set-buf events like stock (openimp #1152)
+
+- WDR enable / disable (0x80045413 / 0x80045414) follow stock tx_isp_unlocked_ioctl (tx-isp-t41.ko md5 4bf4e6fb
+  0x15828..0x15a98): per-channel flag at core+472, print line 1153, and only when the WDR mode byte core+868 is set
+  notify 0x2000013, core ops ioctl 0x1000008 {en, vinum} (-> ispcore_s_wdr_en -> tisp_s_wdr_en), notify 0x200000c and
+  the five sensor-info words cleared. Before, the ioctl only recorded a private flag, so the #1137 path was unreachable.
+- WDR_OPEN stores the mode byte at core+868 (stock 0x1c34) instead of a private static; WDR buffer set (0x800c5411)
+  follows stock 0x15550..0x15720 (mode byte from the sensor WDR mode, needed size per mode, line 1017 / 1026 prints,
+  too-small buffer clears the flag and sends 0x1000008 {0, ch}, registers 0x1030/0x1034/0x1040/0x1044/0x102c).
+- The asm-`la`-only strings of tisp_s_wdr_en (t41_pf_171/172, t41_1139_101/103) are `__used`, independent of
+  tisp_s_wdr_en_lifted. Channel bound kept at the three VIN slots (pre-existing); stock has none.
+- Linear mode unchanged (mode byte 0): .34 sc5336 smoke with the WDR ioctls issued from the streamer's own fd: ISP
+  registers 0x88/0x20/0x60/0x40/0x44 equal before/after, no tisp_s_wdr_en print, 0 oops, snapshot 200; QEMU T41 same.
+  Guard `tests/check_t41_wdr_event_1152.sh --mutate`. WDR-sensor proof owed (no WDR sensor on the T41 test cams).
+
 ## 2026-12-03: T41 IVDC line-buffer free like stock (openimp #1151)
 
 - `private_dma_free_coherent` (T41) is the stock inline `dma_free_coherent(dev, size, vaddr, handle)` again (tx-isp-t41.ko
