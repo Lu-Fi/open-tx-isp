@@ -38869,7 +38869,7 @@ uint32_t awb_init(void *awb_fsm)
 		goto out;
 	*inv_bg_last = (uint16_t)(RECIPROCAL_SCALE / (uintptr_t)table_value);
 
-out:
+out:	tx_isp_awb_hold_invalidate(&t30_awb_hold);	/* #1133 M5: no hold point across an AWB re-init */
 	return table_value;
 }
 

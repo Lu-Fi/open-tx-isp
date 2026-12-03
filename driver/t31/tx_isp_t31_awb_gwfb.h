@@ -50,12 +50,50 @@ struct t31_awb_gwfb_in {
 	unsigned int refine;		/* 1 = distance refinement (T41 default) */
 };
 
+#define T31_AWB_GWFB_HOLD_N 4
+
 /* 3.6 KiB working set: static in the driver (one AWB worker), never on the kernel stack */
 struct t31_awb_gwfb_ws {
 	unsigned int red[T31_AWB_GWFB_ZONES], blue[T31_AWB_GWFB_ZONES];
 	unsigned int sp[T31_AWB_GWFB_ZONES], scratch[T31_AWB_GWFB_ZONES];
-	unsigned int have_last, last[2], last_ct;	/* last successful detection (mode 2) */
+	unsigned int have_last, last[2], last_ct;	/* hold point: mean of the last good detections (modes 2, 3) */
+	unsigned int hist[T31_AWB_GWFB_HOLD_N][3], hist_n, hist_i;	/* ring of the last good (R/G, B/G, CT) */
 };
+
+/*
+ * Hold point hygiene (#1133 M5, beyond vendor inside the approved switch): the hold point is the mean of the last
+ * T31_AWB_GWFB_HOLD_N successful detections (T41 / T32 hold their ramp target, which is already smoothed; a raw
+ * single detection can be a transitional value while a coloured object slides in), and it is dropped when the AWB
+ * bank is reloaded (day/night switch, stream start: tiziano_awb_params_refresh), so a hold never carries the
+ * colour of the previous light state.
+ */
+static inline void t31_awb_gwfb_invalidate(struct t31_awb_gwfb_ws *ws)
+{
+	if (ws) {
+		ws->have_last = 0;
+		ws->hist_n = 0;
+		ws->hist_i = 0;
+	}
+}
+
+static inline void t31_awb_gwfb_record(struct t31_awb_gwfb_ws *ws, unsigned int rg, unsigned int bg, unsigned int ct)
+{
+	unsigned int i, k, sum[3] = { 0, 0, 0 };
+
+	ws->hist[ws->hist_i][0] = rg;
+	ws->hist[ws->hist_i][1] = bg;
+	ws->hist[ws->hist_i][2] = ct;
+	ws->hist_i = (ws->hist_i + 1) % T31_AWB_GWFB_HOLD_N;
+	if (ws->hist_n < T31_AWB_GWFB_HOLD_N)
+		ws->hist_n++;
+	for (i = 0; i < ws->hist_n; i++)
+		for (k = 0; k < 3; k++)
+			sum[k] += ws->hist[i][k];
+	ws->last[0] = (sum[0] + ws->hist_n / 2) / ws->hist_n;
+	ws->last[1] = (sum[1] + ws->hist_n / 2) / ws->hist_n;
+	ws->last_ct = (sum[2] + ws->hist_n / 2) / ws->hist_n;
+	ws->have_last = 1;
+}
 
 struct t31_awb_gwfb_stat {
 	unsigned int detect_fail;	/* Ct_Detect status 1 frames (counted with the switch off too) */
@@ -83,12 +121,8 @@ static inline int t31_awb_gwfb_apply(unsigned int enable, const struct t31_awb_g
 	if (!status)
 		return 0;
 	if (*status != 1) {
-		if (ws && rgbg_out && ct_out && *status == 0) {
-			ws->have_last = 1;
-			ws->last[0] = rgbg_out[0];
-			ws->last[1] = rgbg_out[1];
-			ws->last_ct = *ct_out;
-		}
+		if (ws && rgbg_out && ct_out && *status == 0)
+			t31_awb_gwfb_record(ws, rgbg_out[0], rgbg_out[1], *ct_out);
 		return 0;
 	}
 	if (st)

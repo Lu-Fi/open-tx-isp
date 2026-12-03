@@ -14176,7 +14176,7 @@ void tiziano_awb_params_refresh(void)
         pr_info("tiziano_awb_params_refresh: no tuning bin, skipping\n");
         return;
     }
-
+    t31_awb_gwfb_invalidate(&t31_awb_gwfb_ws);	/* #1133 M5: new bank, no stale hold point */
     memcpy(_awb_parameter,          p + 0x1010, 0xb4);
     memcpy(&_pixel_cnt_th,          p + 0x10C4, 4);
     memcpy(_awb_lowlight_rg_th,     p + 0x10C8, 8);

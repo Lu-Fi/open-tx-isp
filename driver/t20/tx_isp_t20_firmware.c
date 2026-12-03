@@ -17302,7 +17302,7 @@ uint32_t awb_init(void *awb_fsm)
 	lut_value = *(uint16_t *)lut_end_addr;
 	*inv_bg_last = (uint16_t)(RECIPROCAL_SCALE / lut_value);
 	table_value = lut_value;
-
+	tx_isp_awb_hold_invalidate(&t20_awb_hold);	/* #1133 M5: no hold point across an AWB re-init */
 	return table_value;
 }
 

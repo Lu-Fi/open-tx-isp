@@ -21,6 +21,7 @@
 #include "../../driver/t41/tx_isp_t41_awb_prior.h"
 #include "../../driver/t41/tx_isp_t41_awb_long.h"
 #include "../../driver/common/tx_isp_awb_t1x.h"
+#define TX_ISP_AWB_HOLD_N 1	/* the T41 / T32 rule (last good point); drivers use the default 4 (#1133 M5) */
 #include "../../driver/common/tx_isp_awb_hold.h"
 #include "../../driver/t23/tx_isp_t23_awb_x.h"
 

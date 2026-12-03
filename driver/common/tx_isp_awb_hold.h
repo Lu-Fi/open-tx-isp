@@ -21,12 +21,32 @@
 #ifndef TX_ISP_AWB_HOLD_H
 #define TX_ISP_AWB_HOLD_H
 
+/*
+ * Hold point hygiene (#1133 M5, beyond vendor inside the approved switch): the held point is the mean of the last
+ * TX_ISP_AWB_HOLD_N good points (1 = the last one, the T41 / T32 rule the host test proves; drivers use 4, so a
+ * transitional point while a coloured object slides in does not get frozen alone), and a driver drops it with
+ * tx_isp_awb_hold_invalidate() when the AWB state is re-initialised (awb_init: stream start, calibration reload).
+ */
+#ifndef TX_ISP_AWB_HOLD_N
+#define TX_ISP_AWB_HOLD_N 4
+#endif
+
 struct tx_isp_awb_hold {
-	unsigned int r, b;		/* last good point (estimator units) */
+	unsigned int r, b;		/* hold point: mean of the last good points (estimator units) */
 	unsigned int valid;		/* a good point was recorded */
 	unsigned int fallback;		/* frames that took the vendor fallback (counter) */
 	unsigned int held;		/* fallback frames answered by the held point (counter) */
+	unsigned int hist[TX_ISP_AWB_HOLD_N][2], hist_n, hist_i;	/* ring of the last good points */
 };
+
+static inline void tx_isp_awb_hold_invalidate(struct tx_isp_awb_hold *h)
+{
+	if (h) {
+		h->valid = 0;
+		h->hist_n = 0;
+		h->hist_i = 0;
+	}
+}
 
 /*
  * fallback: 1 = this frame took the vendor fallback point (r / b hold it), 0 = r / b are a measured point.
@@ -40,8 +60,19 @@ static inline int tx_isp_awb_hold_point(unsigned int enable, int fallback, unsig
 		return 0;
 	if (!fallback) {
 		if (*r && *b) {
-			h->r = *r;
-			h->b = *b;
+			unsigned int i, sr = 0, sb = 0;
+
+			h->hist[h->hist_i][0] = *r;
+			h->hist[h->hist_i][1] = *b;
+			h->hist_i = (h->hist_i + 1) % TX_ISP_AWB_HOLD_N;
+			if (h->hist_n < TX_ISP_AWB_HOLD_N)
+				h->hist_n++;
+			for (i = 0; i < h->hist_n; i++) {
+				sr += h->hist[i][0];
+				sb += h->hist[i][1];
+			}
+			h->r = (sr + h->hist_n / 2) / h->hist_n;
+			h->b = (sb + h->hist_n / 2) / h->hist_n;
 			h->valid = 1;
 		}
 		return 0;

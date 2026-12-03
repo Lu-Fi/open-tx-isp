@@ -88,6 +88,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   without the hook, clamp before the Q scaling, mode 0 never writes); the old header fails 5 of its checks.
   `t31_selforacle_aesp1126` PASS (sets 0 / 1 / 3 of ae0_tune2 unchanged, 12 / 12 mutations detected); t21 / t23 /
   t4x ae_speed host tests OK. Default 0 (T31 1) unchanged; off = vendor.
+## 2026-12-03: oimp_awb_plus hold point hygiene (openimp #1133, review M5)
+
+- Beyond vendor inside the approved switches (`awb_gw_fallback` modes 2 / 3 on T31, `awb_hold_last` on T20 / T30;
+  default 0, switch 0 only counts as before). The hold point is the mean of the last 4 good detections
+  (`T31_AWB_GWFB_HOLD_N`, `TX_ISP_AWB_HOLD_N`; was the last raw detection, which can be a transitional value while a
+  coloured object slides in - T41 / T32 hold their already smoothed ramp target), and it is dropped on a reload:
+  T31 `tiziano_awb_params_refresh` (stream start, day/night switch) calls `t31_awb_gwfb_invalidate`, T20 / T30
+  `awb_init` call `tx_isp_awb_hold_invalidate` (line-neutral hooks; counters kept).
+- `tests/awb_ext_host.c` keeps the T41 / T32 cross-check with `TX_ISP_AWB_HOLD_N 1`; new
+  `tests/awb_hold_hygiene_host.c` (mean of 4 with one transitional point, fewer points, invalidate, switch 0).
+  awb_grayworld_host / awb_ext_host PASS.
 
 ## 2026-12-03: T31 `isp_memopt` default 0 like the stock module (openimp #1154)
 
