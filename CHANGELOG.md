@@ -11,6 +11,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `sensor_set_digital_gain_short` rewritten as structured C with named bypass bits and the
   `t41_sensor_exposure_*` / `t41_sensor_gain_*` views (new fields `again`, `again_short`, `again*_update`,
   `dgain_short*`); bit-exact (check-soc t41 1827 SAME). No behaviour change.
+- Same file: `sensor_set_fps` (new `fps` fields in the sensor video block / write queue); the unreachable lifted
+  tails behind the hand-written bodies of `tx_isp_unlocked_ioctl` (about 2200 lines of the disabled recovered
+  dispatcher), `isp_frame_done_wait` and `isp_frame_done_wakeup` removed, parameters named. Bit-exact, no
+  behaviour change.
 
 ## 2026-12-04: T40 de-lift, Opus pass over the remaining SKIP list (openimp #539)
 
