@@ -11,6 +11,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tx_isp_sensor_register_info` layouts) instead of raw offsets; `tisp_simple_intp_int8` rewritten with named locals;
   `ispcore_sensor_ops_ioctl`, `tisp_set_csc_version`, `isp_core_tunning_unlocked_ioctl` (`file->private_data`),
   `tisp_s_sdns_ratio` get named parameters. Machine code unchanged: `check-soc.sh t40` 1686 SAME.
+- T40 de-lift (Opus) batch 2: `tx_isp_vin_reset`, `dump_csi_reg`, `check_csi_error`, `tisp_adr_sec_process`,
+  `tisp_gamma_dn_params_refresh`, `sensor_set_mode`, `isp_i2c_new_subdev_board` rewritten as structured C with struct
+  views (kernel `i2c_client` / `i2c_board_info`, sensor video block / attribute views, CSI dump view),
+  `tisp_awb_set_hardware_param` named parameters. Lift gaps in these uncalled functions are documented in place and
+  tracked in openimp #1185. Machine code unchanged: `check-soc.sh t40` 1686 SAME.
 - T40 fix (openimp #1184): `tisp_get_antiflicker_step` takes (vinum, table, step) and hands both pointers to the
   main/sec getter, returning 0 like the vendor (tx-isp-t40.ko 0x85cc4). The lift had one parameter, called the getter
   with (0, NULL) and returned its -1, so the isp info proc dump never printed the antiflicker step/table. Not

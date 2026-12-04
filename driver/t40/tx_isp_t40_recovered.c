@@ -37635,58 +37635,58 @@ video_input_cmd_set0x484:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000711c origin=fragment_seed original=tx_isp_vin_reset */
-int64_t tx_isp_vin_reset(uintptr_t a0, uintptr_t a1)
+/* OEM tx_isp_vin_reset (tx-isp-t40.ko 0x17b3c): reset the active sensor of the requested input through its
+ * subdev core ops (ops->core->reset, argument = the sensor subdev, #199); -515 (ENOIOCTLCMD) counts as 0. */
+struct t40_vin_sensor_slots {
+    uint8_t reserved_000[0x11c];
+    uint32_t sensor[];          /* +0x11c: active sensor subdev per input index */
+};
+struct t40_vin_reset_arg {
+    uint32_t reserved_00;
+    uint32_t index;             /* +0x04: input index */
+};
+struct t40_sensor_core_ops_view {
+    uint32_t reserved_00[2];
+    uintptr_t (*reset)(uintptr_t sd);   /* +0x08 */
+};
+struct t40_sensor_subdev_ops_view {
+    struct t40_sensor_core_ops_view *core;  /* +0x00 */
+};
+struct t40_sensor_subdev_view {
+    uint8_t reserved_000[0xfc];
+    struct t40_sensor_subdev_ops_view *ops; /* +0xfc */
+};
+int64_t tx_isp_vin_reset(uintptr_t vin, uintptr_t arg)
 {
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    uintptr_t sensor = ((struct t40_vin_sensor_slots *)vin)->sensor[((struct t40_vin_reset_arg *)arg)->index];
+    struct t40_sensor_core_ops_view *core;
+    uintptr_t ret;
 
-    v0 = *(uint32_t *)((char *)a1 + 4);
-    v0 = v0 + 70;
-    v0 = (uintptr_t)v0 << 2;
-    a0 = a0 + (uintptr_t)v0;
-    a0 = *(uint32_t *)((char *)a0 + 4);
-
-    v0 = (uintptr_t *)&isp_printf;
-    if (a0 == 0) { goto tx_isp_vin_reset0x6c; }
-
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    if (v0 != 0) { goto tx_isp_vin_reset0x44; }
-
-tx_isp_vin_reset0x34:
-    v0 = 0;
-
-tx_isp_vin_reset0x38:
-    return (int64_t)v0;
-
-tx_isp_vin_reset0x3c:
-    return (int64_t)v0;
-
-tx_isp_vin_reset0x44:
-    v0 = *(uint32_t *)((char *)v0 + 8);
-
-    if (v0 == 0) { goto tx_isp_vin_reset0x34; }
-
-    /* #199: OEM jalr v0 = sensor core ops reset (ops->core + 8), argument = the active sensor subdev */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(a0);
-
-    v1 = -515;
-
-    if (v0 != v1) { goto tx_isp_vin_reset0x3c; }
-
-    v0 = 0;
-    goto tx_isp_vin_reset0x3c;
-
-tx_isp_vin_reset0x6c:
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC0))); isp_printf(1, t40_1146_28, 410, 410); });
-
-    v0 = -1;
-    goto tx_isp_vin_reset0x38;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (sensor == 0) {
+        __asm__ volatile("" : : "r"((uintptr_t)(&LC0)));
+        isp_printf(1, t40_1146_28, 410, 410);   /* "Don't have active sensor!" */
+        return (int64_t)(uintptr_t)-1;
+    }
+    core = ((struct t40_sensor_subdev_view *)sensor)->ops->core;
+    if (core == 0 || core->reset == 0)
+        return 0;
+    ret = core->reset(sensor);
+    if (ret == (uintptr_t)-515)
+        ret = 0;
+    return (int64_t)ret;
 }
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000071ac origin=model_output original=video_input_cmd_show */
 int32_t video_input_cmd_show(void *arg1)
@@ -37939,75 +37939,75 @@ tx_isp_vin_slake_subdev0x140:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000007598 origin=fragment_seed original=isp_i2c_new_subdev_board */
-int32_t isp_i2c_new_subdev_board(uint32_t a0, uintptr_t a1, uint32_t a2)
+/* OEM isp_i2c_new_subdev_board: v4l2_i2c_new_subdev_board pattern - instantiate the sensor i2c client from the
+ * board info, pin its driver module while reading the subdev from the client data, drop the client again when
+ * there is no driver or no subdev.  Returns the subdev pointer or 0.  No caller in this driver; the lift lost the
+ * request_module format arguments (only the wait flag 1 is passed). */
+int32_t isp_i2c_new_subdev_board(uint32_t adapter, uintptr_t board, uint32_t unused)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    struct i2c_board_info *info = (struct i2c_board_info *)board;
+    struct i2c_client *client;
+    struct device_driver *drv;
+    int32_t sd;
 
-    s0 = a1;
-    s1 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_request_module)(1);
-
-    v0 = *(uint16_t *)((char *)s0 + 22);
-
-    int _bc_v0_3 = v0 != 0;
-    v0 = 0;
-    if (_bc_v0_3) { goto isp_i2c_new_subdev_board0x70; }
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC26))); isp_printf(1, t40_1146_34, t40_1146_35, 36); });
-
-    v0 = 0;
-
-isp_i2c_new_subdev_board0x5c:
-    return (int32_t)v0;
-
-isp_i2c_new_subdev_board0x60:
-    return (int32_t)v0;
-
-isp_i2c_new_subdev_board0x70:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_i2c_new_device)(s1, s0);
-
-    s0 = v0;
-
-    v0 = 0;
-    if (s0 == 0) { goto isp_i2c_new_subdev_board0x5c; }
-
-    s1 = *(uint32_t *)((char *)s0 + 104);
-    v0 = s1 - 28;
-
-    int _bc_v0_12 = v0 == 0;
-    v0 = 0;
-    if (_bc_v0_12) { goto isp_i2c_new_subdev_board0xe8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_try_module_get)(*(uint32_t *)((char *)(s1) + 8));
-
-    int _bc_v0_14 = v0 == 0;
-    v0 = 0;
-    if (_bc_v0_14) { goto isp_i2c_new_subdev_board0xe8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_get_clientdata)(s0);
-
-    local_10 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_module_put)(*(uint32_t *)((char *)(s1) + 8));
-
-    v0 = local_10;
-
-    if (v0 != 0) { goto isp_i2c_new_subdev_board0x60; }
-
-    v0 = 0;
-
-isp_i2c_new_subdev_board0xe8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_unregister_device)(s0);
-
-    v0 = 0;
-    goto isp_i2c_new_subdev_board0x5c;
-
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)private_request_module)(1);
+    if (info->addr == 0) {
+        __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC26)));
+        isp_printf(1, t40_1146_34, t40_1146_35, 36);
+        return 0;
+    }
+    client = (struct i2c_client *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_i2c_new_device)(adapter, board);
+    if (client == NULL)
+        return 0;
+    drv = client->dev.driver;
+    if (to_i2c_driver(drv) == NULL)
+        goto drop_client;
+    if (((uintptr_t (*)(uintptr_t))(uintptr_t)private_try_module_get)((uintptr_t)drv->owner) == 0)
+        goto drop_client;
+    sd = (int32_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_get_clientdata)((uintptr_t)client);
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)private_module_put)((uintptr_t)drv->owner);
+    if (sd != 0)
+        return sd;
+drop_client:
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_unregister_device)((uintptr_t)client);
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* VIN object seen by the sensor enumeration: registered-sensor list and
  * input-mode flag. */
@@ -39860,130 +39860,130 @@ return_neg22:
     return -22;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000009468 origin=fragment_seed original=dump_csi_reg */
-int32_t dump_csi_reg(uintptr_t a0)
+/* OEM dump_csi_reg (tx-isp-t40.ko 0x19e88): print the CSI controller registers +0x00..+0x34 of regs[0] (csi+0xe8),
+ * re-reading the base pointer for every line.  The OEM prints PHY_TST_CTRL1 (+0x34) last as a tail call; this
+ * lift lost that line.  Only check_csi_error (no callers in OEM or here) uses this function. */
+struct t40_csi_dump_view {
+    uint8_t reserved_000[0xe8];
+    const uint32_t *regs;       /* +0xe8: CSI controller register block (struct t40_csi_device regs[0]) */
+};
+int32_t dump_csi_reg(uintptr_t csi_dev)
 {
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *a1 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
+    struct t40_csi_dump_view *csi = (struct t40_csi_dump_view *)csi_dev;
 
-    s1 = a0;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC15))); isp_printf(0, t40_1146_50); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC16))); isp_printf(0, t40_1146_51, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 0)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC17))); isp_printf(0, t40_1146_52, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 4)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC18))); isp_printf(0, t40_1146_53, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 8)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC19))); isp_printf(0, t40_1146_54, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 12)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC20))); isp_printf(0, t40_1146_55, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 16)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC21))); isp_printf(0, t40_1146_56, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 20)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC22))); isp_printf(0, t40_1146_57, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 24)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC23))); isp_printf(0, t40_1146_58, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 28)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC24))); isp_printf(0, t40_1146_59, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 32)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC25))); isp_printf(0, t40_1146_60, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 36)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC26))); isp_printf(0, t40_1146_61, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 40)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC27))); isp_printf(0, t40_1146_62, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 44)); });
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC28))); isp_printf(0, t40_1146_63, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 232)) + 48)); });
-
-    v0 = *(uint32_t *)((char *)s1 + 232);
-    s1 = local_18;
-    t9 = s0;
-    s0 = local_14;
-    a1 = (uint32_t *)&LC29;
-    a0 = 0;
-
-    /* asm: 95f0:	03200408 	jr.hb	t9 */
-
-    /* asm: 95f4:	27bd0020 	addiu	sp,sp,32 */
-
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC15)));
+    isp_printf(0, t40_1146_50);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC16)));
+    isp_printf(0, t40_1146_51, csi->regs[0]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC17)));
+    isp_printf(0, t40_1146_52, csi->regs[1]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC18)));
+    isp_printf(0, t40_1146_53, csi->regs[2]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC19)));
+    isp_printf(0, t40_1146_54, csi->regs[3]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC20)));
+    isp_printf(0, t40_1146_55, csi->regs[4]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC21)));
+    isp_printf(0, t40_1146_56, csi->regs[5]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC22)));
+    isp_printf(0, t40_1146_57, csi->regs[6]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC23)));
+    isp_printf(0, t40_1146_58, csi->regs[7]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC24)));
+    isp_printf(0, t40_1146_59, csi->regs[8]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC25)));
+    isp_printf(0, t40_1146_60, csi->regs[9]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC26)));
+    isp_printf(0, t40_1146_61, csi->regs[10]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC27)));
+    isp_printf(0, t40_1146_62, csi->regs[11]);
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC28)));
+    isp_printf(0, t40_1146_63, csi->regs[12]);
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000095f8 origin=fragment_seed original=check_csi_error */
-#line 41934
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* OEM check_csi_error (tx-isp-t40.ko 0x1a018): endless debug loop - dump the CSI registers, then print the
+ * two error words +0x20 / +0x24 of regs[0] when set.  No caller in the OEM module or here. */
 void check_csi_error(void)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t *a0 = 0;
-    uint32_t *a1 = 0;
-    uint32_t *a2 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    const char *err2_fmt = LC31;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
+    for (;;) {
+        struct t40_csi_dump_view *csi;
+        uint32_t err1, err2;
 
-    /* fragment 1: CallSetup */
-    s2 = (uintptr_t *)&dump_csi_reg;
-    s0 = (uintptr_t *)&isp_printf;
-    s1 = (uintptr_t *)&LC31;
-    local_24 = ra;
-    local_20 = s4;
-    local_1c = s3;
-    s2 = s2;
-    s0 = s0;
-    s1 = s1;
-    s3 = (uint32_t *)&LC30;
-
-check_csi_error0x38:
-    /* fragment 2: CallSetup */
-    s3 = s3;
-
-check_csi_error0x3c:
-    /* fragment 3: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)dump_csi_reg)(*(uint32_t *)((char *)((char *)&dump_csd))); /* jalr target resolved by relocation */
-
-    /* fragment 4: MemoryAccess */
-    v0 = *(uint32_t *)((char *)((char *)&dump_csd));
-    v0 = *(uint32_t *)((char *)v0 + 232);
-    a2 = *(uint32_t *)((char *)v0 + 32);
-    s4 = *(uint32_t *)((char *)v0 + 36);
-
-    /* fragment 5: Branch */
-    a1 = s3;
-    if (a2 == 0) { goto check_csi_error0x68; }
-
-    /* fragment 6: CallSetup */
-    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_1138_43, (uintptr_t)a2);  /* #1138: stock $LC30 (OEM 0xa078) */ /* jalr target resolved by relocation */
-
-check_csi_error0x68:
-    /* fragment 7: Branch */
-    a2 = s4;
-    if (s4 == 0) { goto check_csi_error0x3c; }
-
-    /* fragment 8: CallSetup */
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"(s1)); (uintptr_t)isp_printf(0, t40_1138_44, (uintptr_t)s4); });  /* #1138: stock $LC31 + a2 = s4 (OEM 0xa084..0xa08c) */ /* jalr target resolved by relocation */
-
-    /* fragment 9: Branch */
-    s3 = (uint32_t *)&LC30;
-    goto check_csi_error0x38;
-
+        dump_csi_reg((uintptr_t)dump_csd);
+        csi = (struct t40_csi_dump_view *)dump_csd;
+        err1 = csi->regs[8];    /* +0x20 */
+        err2 = csi->regs[9];    /* +0x24 */
+        if (err1 != 0)
+            isp_printf(0, t40_1138_43, err1);  /* #1138: stock $LC30 (OEM 0xa078) */
+        if (err2 != 0) {
+            __asm__ volatile("" : : "r"(err2_fmt));
+            isp_printf(0, t40_1138_44, err2);  /* #1138: stock $LC31 + a2 = s4 (OEM 0xa084..0xa08c) */
+        }
+    }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* The 132-byte tuning object from isp_core_tuning_init(); the head fields it
  * initialises and the tail fields used by the m0 handlers are named. */
@@ -49449,73 +49449,73 @@ sensor_set_fps0x48:
     return (void*)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010b78 origin=fragment_seed original=sensor_set_mode */
-uint32_t sensor_set_mode(uint32_t a0, uintptr_t a1)
+/* OEM sensor_set_mode (tx-isp-t40.ko 0x21598, sensor ctrl hook +0x18c set in sensor_init): ask the core
+ * (core+0x80 callback, cmd 0x200000d, mode word 1) and on success copy the channel's frame size and integration
+ * limits into the AE state; else print "Failed to set sensor mode=1".  The lift lost the core callback: it is the
+ * counting regtrace_unresolved_jalr(core) here (returns 0, #193 lost-callee class).  The OEM is void; this lift
+ * returns the last copied word (integration_time_limit) or the isp_printf result. */
+struct t40_sensor_mode_state {
+    uint8_t mode;                       /* +0x00 */
+    uint8_t reserved_01;
+    uint16_t total_width;               /* +0x02 */
+    uint16_t total_height;              /* +0x04 */
+    uint16_t width;                     /* +0x06 */
+    uint16_t height;                    /* +0x08 */
+    uint8_t reserved_0a[2];
+    uint32_t channel;                   /* +0x0c */
+    uint8_t reserved_10[0x20];
+    uint32_t min_integration_time;      /* +0x30 */
+    uint32_t max_integration_time;      /* +0x34 */
+    uint32_t max_integration_time_native;       /* +0x38: OEM copies max_integration_time */
+    uint32_t integration_time_limit;    /* +0x3c */
+    uint8_t reserved_40[0x18];
+    uint32_t min_integration_time_short;        /* +0x58 */
+    uint32_t max_integration_time_short;        /* +0x5c */
+};
+struct t40_core_mode_cb_view {
+    uint8_t reserved_00[0x80];
+    uint32_t set_mode_cb;               /* +0x80: core callback (cmd 0x200000d) */
+};
+uint32_t sensor_set_mode(uint32_t mode, uintptr_t state_addr)
 {
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t40_sensor_mode_state *st;
+    struct t40_video_in_view *video;
+    const struct t40_sensor_attr_timing *tm;
+    struct t40_sensor_attribute_view *attr;
+    uintptr_t core = *(uint32_t *)&g_ispcore;
+    uint32_t limit;
 
-    v0 = 1;
-
-    v0 = (uintptr_t *)&isp_memopt;
-    s3 = a0;
-    a0 = *(uint32_t *)((char *)((char *)&g_ispcore));
-
-    if (a0 != 0) { goto sensor_set_mode0x68; }
-
-sensor_set_mode0x30:
-    ;
-
-sensor_set_mode0x34:
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC0))); isp_printf(1, t40_1146_87, 1); });
-
-sensor_set_mode0x4c:
-    return (uint32_t)v0;
-
-sensor_set_mode0x68:
-    v0 = *(uint32_t *)((char *)a0 + 128);
-
-    v1 = 96;
-    if (v0 == 0) { goto sensor_set_mode0x30; }
-
-    s2 = *(uint32_t *)((char *)(a1) + 12);
-    s0 = a1;
-    s2 = ((uintptr_t)s2 * (uintptr_t)v1) + a0;
-    s1 = *(uint32_t *)((char *)(s2) + 368);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(a0);
-
-    if (v0 != 0) { goto sensor_set_mode0x34; }
-
-    v0 = *(uint32_t *)((char *)s2 + 316);
-    *(uint16_t *)((char *)s0 + 6) = v0;
-    v0 = *(uint32_t *)((char *)s2 + 320);
-    *(uint16_t *)((char *)s0 + 8) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 180);
-    *(uint16_t *)((char *)s0 + 2) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 182);
-    *(uint16_t *)((char *)s0 + 4) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 168);
-    *(uint32_t *)((char *)s0 + 48) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 184);
-    *(uint32_t *)((char *)s0 + 52) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 268);
-    *(uint32_t *)((char *)s0 + 88) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 270);
-    *(uint32_t *)((char *)s0 + 92) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 184);
-    *(uint32_t *)((char *)s0 + 56) = v0;
-    v0 = *(uint16_t *)((char *)s1 + 174);
-    *(uint8_t *)((char *)s0 + 0) = s3;
-
-    *(uint32_t *)((char *)s0 + 60) = v0;
-    goto sensor_set_mode0x4c;
-
-    return (uint32_t)v0;
+    if (core == 0 || ((struct t40_core_mode_cb_view *)core)->set_mode_cb == 0)
+        goto fail;
+    st = (struct t40_sensor_mode_state *)state_addr;
+    video = ((struct t40_core_video_slots *)(st->channel * sizeof(*video) + core))->video;   /* video[channel] */
+    attr = video->attr;
+    if (((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(core) != 0)
+        goto fail;
+    tm = &attr->timing;
+    st->width = video->width;
+    st->height = video->height;
+    st->total_width = tm->total_width;
+    st->total_height = tm->total_height;
+    st->min_integration_time = tm->min_integration_time;
+    st->max_integration_time = tm->max_integration_time;
+    st->min_integration_time_short = attr->min_integration_time_short;
+    st->max_integration_time_short = attr->max_integration_time_short;
+    st->max_integration_time_native = tm->max_integration_time;
+    limit = tm->integration_time_limit;
+    st->mode = mode;
+    st->integration_time_limit = limit;
+    return limit;
+fail:
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC0)));
+    return isp_printf(1, t40_1146_87, 1);
 }
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010c70 origin=fragment_seed original=sensor_disable_isp */
 /* OEM stub: the T40 firmware body is only "jr ra; move v0,zero" (return 0);
@@ -69108,7 +69108,7 @@ int64_t tisp_awb_set_lum_th_freq(uintptr_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030a70 origin=fragment_seed original=tisp_awb_set_hardware_param */
-int32_t tisp_awb_set_hardware_param(uintptr_t a0, uint32_t a1)
+int32_t tisp_awb_set_hardware_param(uintptr_t awb_ctx, uint32_t sec)
 {
     /*
      * Repaired against OEM 0x30a70: unless the *ctx[100] flag is set, pack
@@ -69116,7 +69116,7 @@ int32_t tisp_awb_set_hardware_param(uintptr_t a0, uint32_t a1)
      * 0x18004..0x18024 + 0x1804c bank (sec: +0x200), then always call
      * tisp_awb_set_regional_threshold and tisp_awb_set_lum_th_freq.
      */
-    uint32_t *ctx = (uint32_t *)a0;
+    uint32_t *ctx = (uint32_t *)awb_ctx;
     const uint16_t *o16;
     const uint8_t *o8;
     const uint8_t *skip;
@@ -69152,14 +69152,14 @@ int32_t tisp_awb_set_hardware_param(uintptr_t a0, uint32_t a1)
         w[9] = ((uint32_t)o8[94] << 28) | ((uint32_t)o8[96] << 25) |
                ((uint32_t)o8[92] << 12) | 0x1010103U;
 
-        base = a1 ? 0x18204U : 0x18004U;
+        base = sec ? 0x18204U : 0x18004U;
         for (i = 0; i < 9; i++)
             (void)system_reg_write(base + 4 * i, w[i]);
-        (void)system_reg_write((a1 ? 0x1824cU : 0x1804cU), w[9]);
+        (void)system_reg_write((sec ? 0x1824cU : 0x1804cU), w[9]);
     }
 
-    (void)tisp_awb_set_regional_threshold(a0, a1);
-    (void)tisp_awb_set_lum_th_freq(a0, a1);
+    (void)tisp_awb_set_regional_threshold(awb_ctx, sec);
+    (void)tisp_awb_set_lum_th_freq(awb_ctx, sec);
 
     return 0;
 }
@@ -84188,70 +84188,70 @@ tisp_gamma_interp_by_ev0xe4:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000048aa4 origin=fragment_seed original=tisp_gamma_dn_params_refresh */
-int32_t tisp_gamma_dn_params_refresh(uint32_t a0)
+/* OEM tisp_gamma_dn_params_refresh: reload the 620-byte gamma parameters of the vinum from the tuning bin
+ * (OEM +0x106ec, see T40_GAMMA_DN_BIN_OFF; no caller in this driver); when the API attr says "set from API" (byte +5 == 1) keep the API LUT (both 258-byte curves from
+ * the API table +4, two 10-byte 0xff runs at +556 / +608), then re-interpolate by EV and rebuild the LUT. */
+struct t40_gamma_api_attr {
+    uint32_t ev;                /* +0x00: handed to tisp_gamma_interp_by_ev */
+    uint8_t reserved_04;
+    uint8_t set_from_api;       /* +0x05: 1 = keep the API curve */
+};
+struct t40_gamma_ctx_view {
+    uint8_t *para;              /* +0x00: working gamma parameters (620 bytes) */
+    uint32_t reserved_04[2];
+    uint8_t *api_lut;           /* +0x0c: API gamma table (curve at +4) */
+    struct t40_gamma_api_attr *api_attr;    /* +0x10 */
+};
+#define T40_GAMMA_DN_BIN_OFF 0x11bb0U   /* lift value: OEM +0x106ec (gamma section), the lift scaled 1772 by 4 */
+int32_t tisp_gamma_dn_params_refresh(uint32_t vinum)
 {
-    if (regtrace_isr_oem_hw_refresh) return t40_writer_gamma_control(a0, 0, 0, 0);
+    struct t40_gamma_ctx_view **ctx;    /* slot in the gamma ctx table, re-read after every copy like the OEM */
 
-    uint32_t *a1 = 0;
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-    s0 = (uintptr_t *)&gamma_para;
-
-    s0 = (uintptr_t *)T40_GAMMA_CTX_BASE;   /* T40-GAMMA-CTX: the lift scaled x4 */
-    s4 = a0 << 2;
-    s1 = (uintptr_t)s4 + (uintptr_t)s0;
-    v0 = (uintptr_t *)&tparamsN;
-    v1 = *(uint32_t *)((char *)s1 + 0);
-    v0 = (uintptr_t)s4 + (uintptr_t)v0;
-    a1 = *(uint32_t *)((char *)v0 + 0);
-    s3 = a0;
-    v0 = 65536;
-    a0 = *(uint32_t *)((char *)v1 + 0);
-    v0 = v0 + 1772;
-    s2 = (uintptr_t *)&memcpy;
-    a2 = 620;
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)a0, (void *)(uintptr_t)((uintptr_t)a1 + (uintptr_t)v0), (uintptr_t)a2);
-
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 16);
-    v1 = *(uint8_t *)((char *)v0 + 5);
-    v0 = 1;
-
-    a1 = (uint32_t *)&LC0;
-    if (v1 != v0) { goto tisp_gamma_dn_params_refresh0xfc; }
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC0))); isp_printf(1, t40_1146_181, (const char *)0, 0); });
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0)), (void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 12)) + 4), 258);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0)) + 258), (void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 12)) + 4), 258);
-
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0)) + 556), 255, 10);
-
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0)) + 608), 255, 10);
-
-tisp_gamma_dn_params_refresh0xfc:
-    s0 = (uintptr_t)s0 + (uintptr_t)s4;
-    v0 = (uintptr_t *)(uintptr_t)tisp_gamma_interp_by_ev((uint32_t)(uintptr_t)s3, 0, *(uint32_t *)(uintptr_t)*(uint32_t *)((char *)(uintptr_t)*(uint32_t *)((char *)s0 + 0) + 16), 0, 1);   /* #140 OEM args: a2 = *ctx[16], a3 = 0, 16(sp) = 1 */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_strength_transform)(s3);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_prepare_write_lut)(s3);
-
-    v0 = 0;
-
+    if (regtrace_isr_oem_hw_refresh) return t40_writer_gamma_control(vinum, 0, 0, 0);
+    ctx = (struct t40_gamma_ctx_view **)(T40_GAMMA_CTX_BASE + vinum * 4);
+    memcpy((*ctx)->para, (const void *)(*(uintptr_t *)((uintptr_t)tparamsN + vinum * 4) + T40_GAMMA_DN_BIN_OFF), 620);
+    if ((*ctx)->api_attr->set_from_api == 1) {
+        __asm__ volatile("" : : "r"((uintptr_t)(&LC0)));
+        isp_printf(1, t40_1146_181, (const char *)0, 0);
+        memcpy((*ctx)->para, (*ctx)->api_lut + 4, 258);
+        memcpy((*ctx)->para + 258, (*ctx)->api_lut + 4, 258);
+        memset((*ctx)->para + 556, 255, 10);
+        memset((*ctx)->para + 608, 255, 10);
+    }
+    tisp_gamma_interp_by_ev(vinum, 0, (*ctx)->api_attr->ev, 0, 1);   /* #140 OEM args: a2 = *ctx[16], a3 = 0, 16(sp) = 1 */
+    /* called through a cast like the OEM call sites (no tail call, no use of the results) */
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_strength_transform)(vinum);
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_prepare_write_lut)(vinum);
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000048e68 origin=fragment_seed original=tisp_gamma_deinit */
@@ -101944,60 +101944,60 @@ tisp_adr_main_process0x120:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005c550 origin=fragment_seed original=tisp_adr_sec_process */
+/* OEM tisp_adr_sec_process: ADR step of the second sensor (vinum 1) - once all sec ADR blocks exist, print the
+ * ADR version on the first frame, count frames up to 0x10000, then stat -> ev -> tgain -> algorithm -> register
+ * write for vinum 1.  The sec blocks are never allocated in this driver (single-sensor setup), so the compiler
+ * reduces the body to "return 0" (same as the bit-exact baseline).  The OEM sec frame counter is the second word
+ * of count_adr_test; count_adr_test is one word here, so the counter has its own word. */
+static uint32_t t40_adr_sec_frames;
 int32_t tisp_adr_sec_process(void)
 {
-    uint32_t *s0;
-    uint32_t *v0;
-    uint32_t *v1;
-
     private_mutex_lock();
-
-    v0 = *(uint32_t *)((char *)((char *)&adr_sec_wal_para));
-    if (v0 == 0) { goto tisp_adr_sec_process0x124; }
-
-    v0 = *(uint32_t *)((char *)((char *)&adr_sec_top_para));
-    if (v0 == 0) { goto tisp_adr_sec_process0x124; }
-
-    v0 = *(uint32_t *)((char *)((char *)&adr_sec_soft_para));
-    if (v0 == 0) { goto tisp_adr_sec_process0x124; }
-
-    v0 = *(uint32_t *)((char *)((char *)&adr_sec_hard_para));
-    if (v0 == 0) { goto tisp_adr_sec_process0x124; }
-
-    v0 = *(uint32_t *)((char *)((char *)&adr_sec_hard_base));
-    if (v0 == 0) { goto tisp_adr_sec_process0x124; }
-
-    v0 = *(uint32_t *)((char *)((char *)&adr_sec_stat_info));
-    if (v0 == 0) { goto tisp_adr_sec_process0x124; }
-
-    v0 = *(uint32_t *)((char *)((char *)&adr_sec_fpga_para));
-    if (v0 == 0) { goto tisp_adr_sec_process0x124; }
-
-    s0 = (uint32_t *)((char *)((char *)&count_adr_test));
-    v0 = *(uint32_t *)((char *)s0 + 4);
-
-    if (v0 == 0) {
-        ({ __asm__ volatile("" : : "r"((uintptr_t)(&LC28))); isp_printf(0, t40_1146_183, adr_version_num); }) /* #140: OEM adr_version_num (.data+0x2c890); the lift read &sclk_name - 14160 */;
-        v0 = *(uint32_t *)((char *)s0 + 4);
+    if (!adr_sec_wal_para || !adr_sec_top_para || !adr_sec_soft_para || !adr_sec_hard_para ||
+        !adr_sec_hard_base || !adr_sec_stat_info || !adr_sec_fpga_para)
+        return 0;
+    if (t40_adr_sec_frames == 0) {
+        __asm__ volatile("" : : "r"((uintptr_t)(&LC28)));
+        isp_printf(0, t40_1146_183, adr_version_num);   /* #140: OEM adr_version_num (.data+0x2c890); the lift read &sclk_name - 14160 */
     }
-
-    v1 = 0x10000;
-    if (v0 < v1) {
-        v0 = v0 + 1;
-        *(uint32_t *)((char *)s0 + 4) = v0;
-    }
-
+    if (t40_adr_sec_frames < 0x10000)
+        t40_adr_sec_frames++;
     tiziano_adr_stat_calc(1);
     tiziano_adr_ev_func(1);
     tiziano_adr_tgain_func(1);
     tiziano_adr_algorithm(1);
     func_adr_reg_write_every(1);
     private_mutex_unlock();
-
-tisp_adr_sec_process0x124:
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c68c origin=fragment_seed original=tisp_adr_param_array_get */
 int64_t tisp_adr_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf)
