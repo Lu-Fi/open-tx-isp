@@ -243,6 +243,60 @@ static noinline __attribute__((noclone)) void t41_ae_speed_update(uint32_t chann
 
 static u32 vae_frames;
 
+/*
+ * openimp #1178: CCM and BCSH follow the AE EV like stock.  Stock
+ * tisp_ae_long_ev_alloc (0x27950, md5 10534b89) stores the realized EV (u64)
+ * at AE state +7472 (0x27af8) and pushes it as event 6 (0x27b50); tisp_long_ev_update
+ * (0x1dc14) runs, when the EV changed, tisp_ccm_ev_update (0x65de0) unless
+ * TOP bypass bit 9 (0x200) and tisp_bcsh_ev_update (0x5def8) unless bit 15
+ * (0x8000), both with ev = (u64 >> 10, 0xffffffff when it does not fit).
+ * The lifted event consumers are not trusted (t41_vae_events drops event
+ * 6), so the two gates run here on the driver's own CCM/BCSH writers:
+ *   tisp_ccm_interp_by_ev (0x65834): only when |ev - info+136| >= info+152
+ *     (16, tisp_ccm_init); the saturation is re-read from the EV knots;
+ *   tisp_bcsh_interp_by_ev (0x5cccc): only when |ev - info+320| > info+324
+ *     (16, tisp_bcsh_init); the EV-interpolated BCSH words follow.
+ * The CT stays the one of the last CT update (info+144 / info+312).
+ */
+static u32 vae_ev_last_lo[2], vae_ev_last_hi[2];
+static unsigned int t41_vae_colour_ev = 1;
+module_param(t41_vae_colour_ev, uint, 0644);
+MODULE_PARM_DESC(t41_vae_colour_ev, "vendor AE: CCM/BCSH follow the AE EV like stock (1, openimp #1178; 0 = A/B)");
+
+static void t41_vae_colour_ev_update(u32 channel, const unsigned char *st)
+{
+	u32 lo = *(const u32 *)(st + 7472), hi = *(const u32 *)(st + 7476);
+	u32 ev, bypass, last, diff;
+	uint8_t *ci, *bi;
+
+	if (!t41_vae_colour_ev || channel >= 2)
+		return;
+	if (lo == vae_ev_last_lo[channel] && hi == vae_ev_last_hi[channel])
+		return;					/* 0x1dc14: ev_last / hi compare */
+	vae_ev_last_lo[channel] = lo;
+	vae_ev_last_hi[channel] = hi;
+	ev = (hi >> 10) ? 0xffffffffU : (hi << 22 | lo >> 10);	/* 0x65de0..0x65e00 */
+	bypass = ((uint32_t *)(void *)top_bypass_global)[channel];
+	ci = (uint8_t *)(uintptr_t)ccm_info;
+	if (!(bypass & 0x200U) && channel == 0 && t41_kernel_data_ptr(ci)) {
+		last = *(uint32_t *)(void *)(ci + 136);
+		diff = last > ev ? last - ev : ev - last;
+		if (diff >= *(uint32_t *)(void *)(ci + 152))
+			t41_ccm_update(*(uint32_t *)(void *)(ci + 144), ev, 0);
+	}
+	bi = (uint8_t *)(uintptr_t)bcsh_info;
+	if (!(bypass & 0x8000U) && channel == 0 && t41_kernel_data_ptr(bi)) {
+		last = *(uint32_t *)(void *)(bi + 320);
+		diff = ev >= last ? ev - last : last - ev;
+		if (diff > *(uint32_t *)(void *)(bi + 324))
+			t41_bcsh_update(*(uint32_t *)(void *)(bi + 312), ev, 0);
+	}
+	if (t41_ae_diag >= 2)
+		printk(KERN_WARNING "t41: vendor AE ev=%u ccm ev/sat=%u/%u bcsh ev=%u\n", ev,
+		       ci ? *(uint32_t *)(void *)(ci + 136) : 0, ci ? *(uint32_t *)(void *)(ci + 140) : 0,
+		       bi ? *(uint32_t *)(void *)(bi + 320) : 0);
+}
+
 int32_t t41_vae_calc_process(uint32_t channel)
 {
 	u32 argarea[8] __aligned(8) = { 0 };
@@ -325,6 +379,8 @@ int32_t t41_vae_calc_process(uint32_t channel)
 			t41_apply_safe_gain_fanout(channel, gain_q16,
 						   t41_safe_gain_fanout_mask & 0x3fU);
 	}
+	if (!vae_ta_custom_en[channel])
+		t41_vae_colour_ev_update(channel, (const unsigned char *)(uintptr_t)info[1]);
 	if (vae_frames <= 30 || (t41_ae_diag == 1 && !(vae_frames % 25)) || t41_ae_diag >= 2 ||
 	    (vae_faults != faults0 && vae_faults <= 8))
 		printk(KERN_WARNING
