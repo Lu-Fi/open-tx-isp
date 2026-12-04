@@ -320,6 +320,9 @@ int32_t t41_vae_calc_process(uint32_t channel)
 		t41_safe_ae_integration = it;
 		t41_safe_ae_gain_q16 = gain_q16;
 		t41_tmo_exposure(it, gain_q16);
+		/* #1176: the OEM EV event (6) is dropped (t41_vae_events), so
+		 * CCM / BCSH follow EV + CT here */
+		t41_colour_ev_refresh();
 		if ((t41_safe_gain_fanout_mask & 0x3fU) &&
 		    gain_q16 != t41_safe_gain_last_q16)
 			t41_apply_safe_gain_fanout(channel, gain_q16,

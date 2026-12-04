@@ -1946,6 +1946,7 @@ static int t41_ccm_error = -ENODEV;
 module_param(t41_ccm_ct, uint, 0444);
 t41_bringup_param(t41_ccm_error, int, 0444);
 static int t41_ccm_update(uint32_t ct, uint32_t ev, int force);
+static void t41_colour_ev_refresh(void);
 static DEFINE_MUTEX(t41_bcsh_lock);
 static int t41_bcsh_error = -ENODEV;
 static uint32_t t41_bcsh_last[T41_BCSH_WORDS] = { UINT_MAX };
@@ -2033,6 +2034,12 @@ t41_bringup_param_call(t41_tmo_replay_trigger, t41_tmo_replay_set,
                   param_get_int, &t41_tmo_replay_trigger, 0644);
 t41_bringup_param_desc(t41_tmo_replay_trigger,
 		 "TMO lifecycle control: zero bypasses; positive reinstalls the stock profile");
+/* #1176: CCM/BCSH follow EV + CT from the AE process like stock (0 = old
+ * event-only apply, for A/B) */
+static unsigned int t41_colour_ev_follow = 1;
+t41_bringup_param(t41_colour_ev_follow, uint, 0644);
+t41_bringup_param_desc(t41_colour_ev_follow,
+    "CCM/BCSH follow EV and AWB CT per AE update like stock (1, #1176)");
 static unsigned int t41_bcsh_color_model = ~0U;
 t41_bringup_param(t41_bcsh_color_model, uint, 0444);
 t41_bringup_param_desc(t41_bcsh_color_model,
@@ -49819,6 +49826,40 @@ static int t41_module_ratio_apply(uint32_t channel, unsigned int pending)
 	return ret;
 }
 
+/*
+ * #1176: CCM and BCSH follow the current exposure (EV) and the AWB colour
+ * temperature like the stock driver.  Stock registers tisp_long_ev_update
+ * (event 6) and tisp_ct_update (event 11); their CCM consumers
+ * tisp_ccm_ev_update / tisp_ccm_ct_update (fn 0x65da0 / 0x65e50) run
+ * interp_by_ev|ct -> matrix_trans_by_sat -> write_reg, and
+ * tisp_bcsh_ev_update (0x5deb8) rebuilds BCSH.  In this tree both CCM
+ * consumers are stubs and the safe AE posts no EV event, so the bank kept the
+ * EV of the last explicit apply (init, CSC/attr set, day/night): at a manual
+ * low exposure the stock saturation dropped with EV, ours did not (light box
+ * p1_lowexp dE00 5000 K 7.79 vs 6.58).  Same EV formula as
+ * tx_isp_t41_calibrated_ccm_apply; registers are written only when the packed
+ * words change (force 0).  Runs in the AE process (kthread) context.
+ */
+static void t41_colour_ev_refresh(void)
+{
+    static uint32_t last_ev = ~0U, last_ct = ~0U;
+    uint32_t gain = READ_ONCE(t41_safe_ae_gain_q16);
+    uint32_t integration = READ_ONCE(t41_safe_ae_integration);
+    uint32_t ct = READ_ONCE(t41_ccm_ct);
+    uint64_t ev;
+
+    if (!t41_colour_ev_follow || gain > (16U << 16) || integration == UINT_MAX)
+        return;
+    ev = (uint64_t)integration * tisp_math_exp2(gain, 16, 10) >> 10;
+    ev = min_t(uint64_t, ev, UINT_MAX);
+    if ((uint32_t)ev == last_ev && ct == last_ct)
+        return;
+    last_ev = (uint32_t)ev;
+    last_ct = ct;
+    t41_ccm_update(ct, (uint32_t)ev, 0);
+    t41_bcsh_update(ct, (uint32_t)ev, 0);
+}
+
 int32_t t41_safe_ae_calc_process(uint32_t channel)
 {
 	struct t41_safe_ae_state *control;
@@ -49899,6 +49940,7 @@ int32_t t41_safe_ae_calc_process(uint32_t channel)
 	gain_q16 = t41_safe_ae_sensor[channel].log2_q16;
 	t41_safe_ae_gain_q16 = gain_q16;
 	t41_tmo_exposure(control->integration, gain_q16);
+	t41_colour_ev_refresh();
 	if ((t41_safe_gain_fanout_mask & 0x3fU) &&
 	    gain_q16 != t41_safe_gain_last_q16)
 		t41_apply_safe_gain_fanout(channel, gain_q16,
@@ -50246,6 +50288,7 @@ apply_sensor:
 		gain_q16 = allocated_gain.log2_q16;
 		t41_safe_ae_gain_q16 = gain_q16;
 		t41_tmo_exposure(actual_integration, gain_q16);
+		t41_colour_ev_refresh();
 		if ((t41_safe_gain_fanout_mask & 0x3fU) &&
 		    gain_q16 != t41_safe_gain_last_q16)
 			t41_apply_safe_gain_fanout(
