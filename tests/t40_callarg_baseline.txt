@@ -269,5 +269,4 @@ scaled tx_isp_create_graph_and_nodes private_misc_deregister v0 + 12
 scaled tx_isp_create_graph_and_nodes private_misc_register s0 + 12
 scaled tx_isp_probe private_misc_register s0 + 12
 scaled tx_isp_probe private_spin_lock_init s0 + 284
-scaled tx_isp_subdev_deinit tx_isp_free_irq s0 + 132
 scaled tx_isp_vin_probe private_raw_mutex_init s0 + 296

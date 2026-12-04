@@ -23,12 +23,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tx_isp_module_init` (new `t40_module_header_view`), `vic_core_ops_init`, `tx_isp_vic_index_cal`,
   `isp_subdev_init_clks`, `tx_isp_subdev_init` (a `#line` keeps the later `__LINE__` constants). check-soc t40 1686
   SAME; two `t40_callarg_baseline.txt` entries of the removed tails are gone.
+- T40 de-lift (Opus) batch 5: `tx_isp_subdev_deinit` and `tisp_adr_main_init` likewise keep only their
+  kernel-tree port (dead lifted tails removed, #161 note kept); the blank-line pads after
+  `private_reset_tx_isp_module`, `tx_isp_module_init` and `tx_isp_subdev_deinit` became `#line` directives.
+  check-soc t40 1686 SAME.
 - T40 fix (openimp #1185, uncalled function): `private_reset_tx_isp_module` polled CPM word 0xb0000310 for 125
   rounds (typed-pointer scaling of the lift: `s2 + 196` and `s0 - 1` on `uintptr_t *`) instead of 0xb00000c4 for 500
   rounds like the OEM (tx-isp-t40.ko 0x25be0: set bit 21, poll bit 20 every 2 ms, clear bits 21/22). Rewritten
   readable and vendor-equal; neither the OEM nor our driver calls it, so no runtime change. Three
   `lifted_ptr_scale_baseline.txt` entries are gone with it.
 
+## 2026-12-04: T41 de-lift, Opus pass over the remaining SKIP list (openimp #539)
+
+- `driver/t41/tx_isp_t41_recovered.c`: per-frame exposure fan-out `tisp_long_ev_update`, `tisp_short_ev_update`,
+  `tisp_short_tgain_update` and the sensor hooks `sensor_set_analog_gain`, `sensor_set_analog_gain_short`,
+  `sensor_set_digital_gain_short` rewritten as structured C with named bypass bits and the
+  `t41_sensor_exposure_*` / `t41_sensor_gain_*` views (new fields `again`, `again_short`, `again*_update`,
+  `dgain_short*`); bit-exact (check-soc t41 1827 SAME). No behaviour change.
 ## 2026-12-04: T40 de-lift, Opus pass over the remaining SKIP list (openimp #539)
 
 - `driver/t40/tx_isp_t40_recovered.c`: `csi_sensor_ops_sync_sensor_attr` and `ispcore_sync_sensor_attr` use the new
