@@ -32,14 +32,17 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
                                 takes from 8-bit IQ fields and does not mask)
         info:VSYM:SIZE:W@N,..   block word W (hex index) points at N random bytes (same address on both sides,
                                 compared after the call): the section / parameter pointers a block state holds
-  CALLS NAME[:NARGS][@ARG:LEN]..[=RET] ...        (line) functions the code under test calls (vendor: a function of the module or a kernel
+  CALLS NAME[|ALT][:NARGS][@ARG:LEN]..[=RET] ...  (line; NAME|ALT: the vendor traps NAME, ours ALT, recorded as NAME:
+                                a wrapper one side inlines; LEN may be aN = argument register N; =alloc: a fresh zeroed heap block of $a0 bytes, compared after the call) functions the code under test calls (vendor: a function of the module or a kernel
                                 import; ours: an `extern` declaration in the wrapper with the SAME name): neither side runs
-                                them, every call is recorded as (name, first NARGS of $a0..$a3; default 4) and returns RET (default 0; R1,R2,.. cycles through the values, by case number and call index, identical on both sides; =~R1,R2,.. holds one value per case, =^R1,R2,.. one per case and first argument (a register): polls that time out); @ARG:LEN (repeatable) records the LEN bytes argument ARG points to instead of the pointer value (@ARG:LEN:sOFF,..: the LE u32 at each byte OFF is a string pointer, recorded as the string: descriptors that name a subdevice; @ARG:LEN:wOFF,..: only the LE u32 at these byte offsets: blocks partly uninitialised in the vendor code); the call
+                                them, every call is recorded as (name, first NARGS of $a0..$a3; default 4) and returns RET (default 0; R1,R2,.. cycles through the values, by case number and call index, identical on both sides; =~R1,R2,.. holds one value per case, =^R1,R2,.. one per case and first argument (a register): polls that time out; =+R1,R2,.. R1 for the first call of NAME in a case, then R2,.. cycling: failures only after a first success); @ARG:LEN (repeatable) records the LEN bytes argument ARG points to instead of the pointer value (@ARG:LEN:sOFF,..: the LE u32 at each byte OFF is a string pointer, recorded as the string: descriptors that name a subdevice; @ARG:LEN:wOFF,..: only the LE u32 at these byte offsets: blocks partly uninitialised in the vendor code); the call
                                 sequences are compared like the buffers.  Use it for callees that are ported elsewhere
                                 or need hardware (register access, rcfg trigger, printk).
         nest:N:OFF=[SPEC]:OFF=V1,V2..   pointer chains (OFF=V..: word values as in st): N random bytes whose LE u32 at each OFF points at the block SPEC
                                 describes (buf / out / st / nest again, in brackets); every block of the chain is
-                                compared after the call (functions that dereference a pointer stored in an argument)
+                                compared after the call (functions that dereference a pointer stored in an argument);
+                                a value may also be &R (this block + R), ^R (parent + R), %R (grandparent + R) or
+                                *O+R (the child block at OFF O + R): list heads and two-entry lists
   CALLS ... !ARG:LEN[:OFF=V1,V2..]   (after the NAME item, repeatable) the callee FILLS the LEN bytes ARG points to with
                                 deterministic pseudo-random bytes (the LE u32 at each OFF one of the values), the same
                                 on both sides: copy_from_user style callees whose result the code under test reads
@@ -49,6 +52,15 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
   NOP NAME ...                  (line) vendor module functions (spin lock wrappers around a block state) that return 0
                                 without running or being recorded; ours does not call them (an undefined import of ours with
                                 the same name, e.g. isp_printf, returns 0 unrecorded too)
+  MAP ADDR SIZE [OFF=V1,V2..]..  (line) map SIZE zero bytes at the fixed address ADDR on both sides (KSEG1 reads of a buffer
+                                address: unicorn translates KSEG0/1, so 0x1000 serves 0xa0001000); the LE u32 at each OFF one of the values per case;
+                                compared after the call
+  KEEPV1                        (line) CALLS stubs keep $v1 (ours may hold a value in $v1 across a call into the unit: -fipa-ra)
+  POLL ADDR N1,N2..              (line) a status word inside a MAP window: the first N reads of a case (N one of the values)
+                                see 0, later ones 1 (FIFO-empty / done polls that a callee would change on hardware)
+  PTRSYM VSYM[|OSYM][:SIZE] ... (line) module symbols whose ADDRESS the code stores (fops, callbacks): in the compared
+                                buffers, globals and call arguments the address (with SIZE: any address inside the
+                                object, e.g. a table entry) becomes a token (+ offset), the same on both sides
   VEC VENDOR V1 V2 ...          (line) fixed values for the scalar arguments of VENDOR (pointer arguments
                                 generated as usual), run before the random cases
   More than four argument words go to the stack (o32).
@@ -146,20 +158,35 @@ calls = {}   # CALLS: name -> (return values, nargs, derefs)
 nops = set()  # NOP: module functions (spin lock wrappers) that return 0 unrecorded on the vendor side
 caseno = [0]
 calllog = []
+allocd = []   # =alloc blocks of the current call, compared after it (#1173)
+ptrsyms = []  # PTRSYM: (vendor symbol, our symbol) whose addresses the code stores (fops, callbacks)
+keepv1 = {'on': False}
+polls = {'l': [], 'cur': [], 'cnt': {}}   # POLL: status words that read 0 for the first N reads of a case, then 1
+kmaps = {'l': [], 'cur': []}   # MAP: fixed address windows (KSEG1 views of buffer addresses), words chosen per case
 regwin = {'on': False, 'b': {}}   # REGWIN: byte-addressed ISP register bank shared by system_isp_read/write_8/16/32
+
+
+def _len(t):
+    """a CALLS byte count: a number, or aN = the value of argument register N (capped at 0x1000): one callee
+    (copy_to_user / copy_from_user) called with different sizes"""
+    return ('a', int(t[1:])) if t[:1] == 'a' else int(t, 0)
+
+
+def _lenof(e, ln):
+    return min(_r(e, ln[1]), 0x1000) if isinstance(ln, tuple) else ln
 
 
 def _deref(d):
     """CALLS @ARG:LEN[:sOFF,..]: (arg, len, string-pointer offsets)"""
     q = d.split(':')
     if len(q) > 2 and q[2][:1] == 'w':
-        return (int(q[0], 0), int(q[1], 0), [], [int(o, 0) for o in q[2][1:].split(',')])
-    return (int(q[0], 0), int(q[1], 0), [int(o, 0) for o in q[2][1:].split(',')] if len(q) > 2 and q[2][:1] == 's' else [])
+        return (int(q[0], 0), _len(q[1]), [], [int(o, 0) for o in q[2][1:].split(',')])
+    return (int(q[0], 0), _len(q[1]), [int(o, 0) for o in q[2][1:].split(',')] if len(q) > 2 and q[2][:1] == 's' else [])
 
 
 def _derefrec(e, p, x):
     """the LEN bytes at p; with sOFF the LE u32 at each OFF is a string pointer, recorded as its string"""
-    _, ln, so = x[:3]
+    _, ln, so = x[:3]; ln = _lenof(e, ln)
     b = bytes(e.read(p, ln))
     if len(x) > 3:                  # wOFF,..: only these LE u32 (the rest is uninitialised in the vendor code)
         return ' '.join(b[o:o + 4].hex() for o in x[3])
@@ -192,14 +219,24 @@ def parse(path):
                 n, _, rv = x.partition('=')
                 n, *deref = n.split('@')
                 n, _, na = n.partition(':')
-                hold = rv[:1] if rv[:1] in ('~', '^') else ''; rv = rv.lstrip('~^')
+                hold = rv[:1] if rv[:1] in ('~', '^', '+') else ''; rv = rv.lstrip('~^+')
                 fl = []
                 for f in fills:
                     q = f.split(':')
-                    fl.append((int(q[0], 0), int(q[1], 0), [(int(o.split('=')[0], 0), [int(v, 0) for v in o.split('=')[1].split(',')]) for o in q[2:]]))
-                calls[n] = ([int(v, 0) for v in rv.split(',')] if rv else [0], int(na) if na else 4, [_deref(d) for d in deref], fl, hold)
+                    fl.append((int(q[0], 0), _len(q[1]), [(int(o.split('=')[0], 0), [int(v, 0) for v in o.split('=')[1].split(',')]) for o in q[2:]]))
+                calls[n] = (['alloc'] if rv == 'alloc' else [int(v, 0) for v in rv.split(',')] if rv else [0], int(na) if na else 4, [_deref(d) for d in deref], fl, hold)
         elif t[0] == 'REGWIN':
             regwin['on'] = True
+        elif t[0] == 'PTRSYM':
+            for x in t[1:]:     # VSYM[|OSYM][:SIZE]: SIZE > 1: every address inside the object becomes token + offset
+                x, _, sz = x.partition(':'); v, _, o = x.partition('|')
+                ptrsyms.append((v, o or v, int(sz, 0) if sz else 1))
+        elif t[0] == 'KEEPV1':
+            keepv1['on'] = True
+        elif t[0] == 'POLL':
+            polls['l'].append((int(t[1], 0), [int(v, 0) for v in t[2].split(',')]))
+        elif t[0] == 'MAP':
+            kmaps['l'].append((int(t[1], 0), int(t[2], 0), [(int(x.split('=')[0], 0), [int(v, 0) for v in x.split('=')[1].split(',')]) for x in t[3:]]))
         elif t[0] == 'NOP':
             nops.update(t[1:])
         elif t[0] == 'VEC':
@@ -224,6 +261,9 @@ class Gen:
             c = [x for x in s.pool if lo <= x <= hi or lo <= x - (1 << 32) <= hi]
             if c:
                 x = r.choice(c); return x if lo <= x <= hi else x - (1 << 32)
+        if a.startswith('one:'):             # one:V1,V2,..: each value once in order, then a random choice (ioctl commands)
+            v = [int(x, 0) for x in a[4:].split(',')]
+            return v[case] if case < len(v) else r.choice(v)
         if a == 'u32':
             return EDGE32[case] if case < len(EDGE32) else (r.getrandbits(32) if r.random() < .5 else r.getrandbits(r.randint(1, 31)))
         if a.startswith('r:'):
@@ -307,14 +347,20 @@ def nest_tree(g, spec, case):
     if not spec.startswith('nest:'):
         return g.buf(spec, case), []
     f = split_top(spec[5:], ':')
-    b = bytearray(g.buf('buf:' + f[0], case)); subs = []
+    b = bytearray(g.buf('buf:' + f[0], case)); subs = []; fix = []
     for x in f[1:]:
         off, _, child = x.partition('=')
         if child.startswith('['):
             subs.append((int(off, 0), nest_tree(g, child[1:-1], case)))
         else:                                   # OFF=V1,V2: the LE u32 at OFF is one of the values
-            o = int(off, 0); b[o:o + 4] = struct.pack('<I', g.r.choice([int(v, 0) for v in child.split(',')]) & M32)
-    return bytes(b), subs
+            o = int(off, 0); v = g.r.choice(child.split(','))
+            if v[:1] in ('&', '^', '%'):        # &R: this block + R (empty list heads), ^R: the parent block + R, %R: grandparent
+                fix.append((o, (v[0], int(v[1:], 0))))
+            elif v[:1] == '*':                  # *O+R: the child block at OFF O of this block + R (list entries)
+                c, _, rel = v[1:].partition('+'); fix.append((o, ('*', int(c, 0), int(rel or '0', 0))))
+            else:
+                b[o:o + 4] = struct.pack('<I', int(v, 0) & M32)
+    return (bytes(b), subs, fix) if fix else (bytes(b), subs)
 
 
 def fill_bytes(case, idx, ln, offs):
@@ -370,7 +416,21 @@ def harvest(e, fn):
 def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
     """args: list of ('v', int) / ('v64', int) / ('p', bytes) / ('i', (vsym, bytes)); returns (v0, v1, [buffers],
     [globals], stop)"""
-    e.heap_reset(); words = []; ptrs = []; del calllog[:]; regwin['b'].clear()
+    e.heap_reset(); words = []; ptrs = []; del calllog[:]; regwin['b'].clear(); del allocd[:]
+    for ka, kn, _ in kmaps['l']:
+        if ka not in getattr(e, 'kmapped', ()):
+            e.uc.mem_map(ka & ~0xfff, (ka + kn - (ka & ~0xfff) + 0xfff) & ~0xfff); e.kmapped = getattr(e, 'kmapped', set()) | {ka}
+        e.uc.mem_write(ka, bytes(kn))
+    for ka, kv in kmaps['cur']:
+        e.uc.mem_write(ka, struct.pack('<I', kv & M32))
+    polls['cnt'] = {pa: 0 for pa, _ in polls['l']}
+    if polls['l'] and not getattr(e, 'pollhook', None):
+        from unicorn import UC_HOOK_MEM_READ
+        def ph(uc, acc, addr, size, val, ud):
+            for (pa, _), n in zip(polls['l'], polls['cur']):
+                if pa <= addr < pa + 4:
+                    uc.mem_write(pa, struct.pack('<I', 0 if polls['cnt'][pa] < n else 1)); polls['cnt'][pa] += 1
+        e.pollhook = e.uc.hook_add(UC_HOOK_MEM_READ, ph, None, min(p for p, _ in polls['l']), max(p for p, _ in polls['l']) + 3)
     e.gp = e.alloc(0x40, struct.pack('<8I', 0, 0, 0, 0, 0, 0, 0x80000000, 0))     # current_thread_info(): addr_limit = USER_DS (access_ok inlined by the vendor, #1051)
     for k, v in args:
         if k == 'i':
@@ -386,13 +446,22 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
             else:
                 words.append(ad)
         elif k == 'n':
-            def put(tree):
-                data, subs = tree; data = bytearray(data); kids = []
-                for off, st in subs:
-                    ca = put(st); data[off:off + 4] = struct.pack('<I', ca)
-                ad = e.alloc(len(data) + 16, bytes(data) + bytes(16)); ptrs.append((ad, len(data)))
-                return ad
-            words.append(put(v))
+            def place(tree):         # children first (the order of ptrs and of the heap as before), then the block
+                data, subs = tree[0], tree[1]
+                kids = [(off, place(st)) for off, st in subs]
+                ad = e.alloc(len(data) + 16, bytes(len(data) + 16)); ptrs.append((ad, len(data)))
+                return (ad, kids)
+
+            def put(tree, pl, parent, grand=0):
+                data, subs = bytearray(tree[0]), tree[1]; ad, kids = pl; kad = {}
+                for (off, st), (_, kpl) in zip(subs, kids):
+                    put(st, kpl, ad, parent); data[off:off + 4] = struct.pack('<I', kpl[0]); kad[off] = kpl[0]
+                for off, (kind, *x) in (tree[2] if len(tree) > 2 else ()):      # &R self, ^R parent, %R grandparent, *O+R child at O
+                    val = {'&': lambda: ad + x[0], '^': lambda: (parent or 0) + x[0], '%': lambda: (grand or 0) + x[0],
+                           '*': lambda: kad.get(x[0], 0) + x[1]}[kind]()
+                    data[off:off + 4] = struct.pack('<I', val & M32)
+                e.write(ad, bytes(data) + bytes(16))
+            pl = place(v); put(v, pl, 0); words.append(pl[0])
         elif k == 'p':
             ad = e.alloc(max(len(v), 4) + 16, v + bytes(16)); ptrs.append((ad, len(v))); words.append(ad)
         elif k == 'v64':
@@ -414,8 +483,23 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
         ad = e.alloc(len(data) + 16, data + bytes(16)); ptrs.append((ad, len(data)))
         e.write(e.addr(sym) + off, struct.pack('<I', ad))
     r = e.call(fn, *words[:4], stack_args=words[4:])
-    bufs = [e.read(a, n + 16) for a, n in ptrs]
+    bufs = [e.read(a, n + 16) for a, n in ptrs] + [e.read(ka, kn) for ka, kn, _ in kmaps['l']] + [e.read(ad, n) for ad, n in allocd]
     gls = [e.read(e.addr(sym), size) for sym, size in gl_syms]
+    if ptrsyms:     # PTRSYM: a stored symbol address becomes a token, the same on both sides
+        rng = [(e.addr(p[0 if vendor else 1]) & M32, p[2], 0xc0de0000 + (i << 12)) for i, p in enumerate(ptrsyms)]
+        def tokof(w):
+            for lo, n, tk in rng:
+                if lo <= w < lo + n: return tk + (w - lo)
+            return w
+        tok = {}
+        def canon(b):
+            b = bytearray(b)
+            for o in range(0, len(b) - 3, 4):
+                w = struct.unpack_from('<I', b, o)[0]
+                if tokof(w) != w: struct.pack_into('<I', b, o, tokof(w))
+            return bytes(b)
+        bufs = [canon(x) for x in bufs]; gls = [canon(x) for x in gls]
+        calllog[:] = [tuple(tokof(v) if isinstance(v, int) else v for v in c) for c in calllog]
     stop = r.stop or ('max_insns' if r.insns >= e.max_insns else None)     # emu_start(count=) ends silently: a truncated run is a stop, not a result
     return r.v0, r.v1, bufs, gls, stop, list(calllog)
 
@@ -491,6 +575,10 @@ def main():
             emu.fnaddr = getattr(emu, 'fnaddr', {}); emu.fnaddr[n] = 0x70000f00 + 0x10 * i; emu.stubname[emu.fnaddr[n]] = n
     for emu, side in ((oem, 'vendor'), (our, 'ours')):
         for n, (rv, na, dr, fl, hold) in calls.items():
+            rec = n
+            if '|' in n:            # V|O: the vendor side traps V, ours O (a wrapper our unit inlines, e.g.
+                rec, o = n.split('|')   # private_kfree|kfree); recorded as V on both sides
+                n = rec if side == 'vendor' else o
             if n in fnames:
                 pass
             elif n not in emu.symaddr and n not in emu.stubs:
@@ -503,10 +591,20 @@ def main():
                 def h(e):
                     calllog.append((nm,) + tuple('*' if i in [x[0] for x in d] else _r(e, i) for i in range(k)) + tuple(_derefrec(e, _r(e, x[0]), x) for x in d))
                     for fa, fln, fo in fl:
-                        e.write(_r(e, fa), fill_bytes(caseno[0], len(calllog), fln, fo))
-                    return r[(caseno[0] + (_r(e, 0) if hd == '^' else 0 if hd else len(calllog))) % len(r)]
+                        e.write(_r(e, fa), fill_bytes(caseno[0], len(calllog), _lenof(e, fln), fo))
+                    if r == ['alloc']:          # =alloc: a fresh heap block of $a0 bytes (kmalloc wrappers), same address both sides
+                        ad = e.alloc(max(_r(e, 0), 4) + 16, bytes(max(_r(e, 0), 4) + 16)); allocd.append((ad, max(_r(e, 0), 4)))
+                        return ad
+                    if hd == '+':               # =+R1,R2,..: the first call of NAME in a case returns R1, later ones cycle R2,..
+                        nth = sum(1 for c in calllog if c[0] == nm) - 1
+                        return r[0] if nth == 0 or len(r) == 1 else r[1 + (caseno[0] + nth) % (len(r) - 1)]
+                    rv = r[(caseno[0] + (_r(e, 0) if hd == '^' else 0 if hd else len(calllog))) % len(r)]
+                    if keepv1['on']:            # KEEPV1: a 32-bit stub leaves $v1 alone (gcc -fipa-ra keeps values in $v1 across unit-local calls)
+                        from unicorn.mips_const import UC_MIPS_REG_V1
+                        return (rv, e.uc.reg_read(UC_MIPS_REG_V1))
+                    return rv
                 return h
-            emu.hle[n] = mk(n, rv, na, dr, fl, hold)
+            emu.hle[n] = mk(rec, rv, na, dr, fl, hold)
     if regwin['on']:
         for emu in (oem, our):
             for n, hf in regwin_handlers().items():
@@ -528,6 +626,10 @@ def main():
             if '+' in nm and nm not in emu.symaddr and nm.split('+')[0] in emu.symaddr:
                 emu.symaddr[nm] = emu.symaddr[nm.split('+')[0]] + int(nm.split('+')[1], 0)
     for v, o, sz, _w in gl:
+        # an undefined vendor data import (a kernel global of the vendor's built-in driver, e.g. the T23 Zeratul
+        # lib's frame_channel1_nrvbs): its 16-byte stub slot serves as the variable (#1173)
+        if v not in oem.symaddr and v in oem.stubs and sz <= 16:
+            oem.symaddr[v] = oem.stubs[v]
         if v not in oem.symaddr or o not in our.symaddr:
             print('t33_binoracle: global %s / %s missing' % (v, o)); return 2
     cov = cover_setup(oem, a.cover.split(',') if a.cover else [f[0] for f in fns]) if (a.cover or a.cov) else None
@@ -561,6 +663,8 @@ def main():
                     v = fv.pop(0) if fv else g.value(t, case - len(fixed))
                     args.append(('v64' if t.startswith('u64') else 'v', v))
             caseno[0] = case; gi = []; gpv = []; gpo = []
+            kmaps['cur'] = [(ka + o, rnd.choice(vv)) for ka, _, ws in kmaps['l'] for o, vv in ws]
+            polls['cur'] = [rnd.choice(nn) for _, nn in polls['l']]
             for (vs, os_, sz, ws) in gl:
                 gb = bytearray(rnd.getrandbits(8) for _ in range(sz))
                 for kind, off, vals in ws:
@@ -602,16 +706,23 @@ def main():
             pin = [v + bytes(16) for k, v in args if k == 'p']
             st['modified'] += any(ro[3][k] != gi[k] for k in range(len(gi))) or any(b != x for b, x in zip(ro[2], pin))
             if a.faultequal and ro[4] and ro[4] == ru[4]:
-                faults[0] += 1; continue
+                faults[0] += 1
+                if os.environ.get('ORACLE_SHOW_FAULTS'):    # which cases end in the same fault on both sides (harness gaps)
+                    print('FAULT case %d %s: %s calls %s' % (case, vfn, ro[4], [c[0] for c in ro[5]][-4:]))
+                continue
             if ro[4] or ru[4]:
                 kind = 'both_stop' if (ro[4] and ru[4]) else 'one_stop'
                 diff = 'stopped: vendor %s, ours %s' % (ro[4], ru[4])
+                if os.environ.get('ORACLE_SHOW_FAULTS'):
+                    diff += ' (case %d; calls vendor %s .. %s ours %s .. %s)' % (case, ro[5][:4], [c[0] for c in ro[5]][-6:], ru[5][:4], [c[0] for c in ru[5]][-6:])
             elif ret_of(ret, ro[0], ro[1]) != ret_of(ret, ru[0], ru[1]):
                 kind = 'ret'; diff = 'return vendor %s ours %s' % (ret_of(ret, ro[0], ro[1]), ret_of(ret, ru[0], ru[1]))
             elif ro[2] != ru[2]:
                 kind = 'ptr'; i = next(k for k in range(len(ro[2])) if ro[2][k] != ru[2][k])
                 j = next(k for k in range(len(ro[2][i])) if ro[2][i][k] != ru[2][i][k])
                 diff = 'pointer arg %d byte +%#x vendor %02x ours %02x' % (i, j, ro[2][i][j], ru[2][i][j])
+                if os.environ.get('ORACLE_SHOW_FAULTS'):
+                    diff += ' (case %d, %d B block)' % (case, len(ro[2][i]))
             elif ro[5] != ru[5]:
                 kind = 'calls'; diff = 'calls vendor %s ours %s' % (['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ro[5]],
                                                     ['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ru[5]])

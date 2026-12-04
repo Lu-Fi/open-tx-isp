@@ -61,11 +61,11 @@ for f in sys.argv[1:]:
         print('%s:%d: .text reference &slock_af_hist +- N in %s' % (f.split('/')[-1],ln,fn)); bad=1
 t23=open(sys.argv[1]).read(); t21=open(sys.argv[2]).read()
 for need,msg in (('(uintptr_t)v0)(a0, a2);','T23 ivdc_core_ops_ioctl does not call the core op'),
-                 ('(uintptr_t)v0)(s2, a1 + 21, (uintptr_t)&local_1c);','T23 irq thread does not call the sensor op')):
+                 ('fn(a0, 0x2000015, (uintptr_t)&val);','T23 irq thread does not call the sensor op')):
     if need not in t23: print(msg); bad=1
 # streamoff: any direct call form of __vb2_queue_cancel (lifted 's0 + 0x24' or the readable '&chan->vbq' after a de-lift);
 # the anchor-relative .text jump of the old lift is caught by the &slock_af_hist scan above.
-if not re.search(r'\n[ \t]+__vb2_queue_cancel\((s0 \+ 0x24|\(uintptr_t\)&chan->vbq)\);', t23): print('T23 streamoff does not call __vb2_queue_cancel'); bad=1
+if not re.search(r'\n[ \t]+__vb2_queue_cancel\((s0 \+ 0x24|c \+ 0x24|\(uintptr_t\)&chan->vbq)\);', t23): print('T23 streamoff does not call __vb2_queue_cancel'); bad=1
 if '(uintptr_t)info->notify)((uintptr_t)core, 0x200000b,' not in t21: print('T21 sensor_set_mode does not call info->notify'); bad=1
 sys.exit(bad)
 EOF
@@ -75,8 +75,8 @@ echo "check_t21_t23_jalr: ok (#1131 no unresolved-jalr isp_printf / .text anchor
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; n=0
 for fm in "$f21|s/(uintptr_t)info->notify)((uintptr_t)core, 0x200000b,/(uintptr_t)isp_printf)((uintptr_t)core, 0x200000b,/" \
-	  "$f23|s/^\([ \t]*\)__vb2_queue_cancel(\(s0 + 0x24\|(uintptr_t)\&chan->vbq\));/\1((void (*)(uintptr_t))((uintptr_t)\&slock_af_hist - 10580))(\2);/" \
-	  "$f23|s/(uintptr_t)v0)(s2, a1 + 21, (uintptr_t)\&local_1c);/(uintptr_t)isp_printf)(s2, a1 + 21, (uintptr_t)\&local_1c);/"; do
+	  "$f23|s/^\([ \t]*\)__vb2_queue_cancel(\(s0 + 0x24\|c + 0x24\|(uintptr_t)\&chan->vbq\));/\1((void (*)(uintptr_t))((uintptr_t)\&slock_af_hist - 10580))(\2);/" \
+	  "$f23|s/fn(a0, 0x2000015, (uintptr_t)\&val);/isp_printf(a0, 0x2000015, (uintptr_t)\&val);/"; do
 	n=$((n + 1)); src=${fm%%|*}; m=${fm#*|}; cp "$f23" "$tmp/t23.c"; cp "$f21" "$tmp/t21.c"
 	case $src in *t23*) sed "$m" "$f23" > "$tmp/t23.c";; *) sed "$m" "$f21" > "$tmp/t21.c";; esac
 	cmp -s "$f23" "$tmp/t23.c" && cmp -s "$f21" "$tmp/t21.c" && { echo "check_t21_t23_jalr: mutation $n did not apply"; exit 1; }

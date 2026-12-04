@@ -223,3 +223,23 @@ T10/T20 through `tools/ko_emu/oracle_specgen.py` + `tests/t10_binoracle/run_gen.
 compiler, test dir, generator) and the triage into cosmetic / spec gap / real difference are Lu-Fi automation (audit scripts,
 not part of this repository); a function counts as vendor-proven only with a non-empty compare, >= 1 dead mutant and the
 verdict PROVEN. A mutation never lands in `BUILD_BUG_ON` / `static_assert` lines or `case` labels (they only fail to build).
+
+## Lessons (hand state specs, openimp #1173)
+- A byte field inside a spec word is little-endian: pad +5 "enabled" in the word at +4 is `0x0100`, not `0x01000000`.
+  The T23 ispcore_pad_event_handle spec first packed it at the wrong end (every case took the "pad disabled" exit:
+  1 of 120 branches both ways).  Guard: with `--hand`, oracle_auto.py reports WEAK `low-coverage` when fewer than
+  1/4 of the vendor branches run both ways.
+- Never edit the driver while oracle_auto.py runs: the mutant rounds build the live tree, a mid-run edit shifts the
+  inventory lines (mutants land in the wrong function).
+- Kernel headers define `noinline` as a macro (`__attribute__((noinline))` around it does not compile), and gcc drops
+  calls to a unit-local stub that returns a constant: use `__attribute__((__noipa__))` to keep a call the oracle
+  must trap.  gcc -fipa-ra may keep a value in `$v1` across such a call: spec line `KEEPV1`.
+- `make check` with `T23_OEM_KO` set for the frame-path oracle also ran t23_awb_lum_oracle against that ko (it needs
+  another one) and failed.  Guard: the frame-path oracle reads its own `T23_VFP_KO` / `T23_VFP_OBJ`.
+- Source guards that grep lifted text (check_t23_framedrop_wrap.sh, check_t21_t23_jalr.sh, the printf mutations) must
+  be moved to the new text in the same commit as a lift.
+- `t23_zrt_oracle` (#1173 stage 3) runs the fast-start lifts against the T23 Zeratul SDK ISP lib object
+  `libt23-firmware.o` (ar member of the SDK's `libtxisp-t23.hex`, local only): set `T23_ZRT_O`.  The vendor object
+  reads kernel globals it does not define (`frame_channel1_nrvbs` ...); a spec `GLOBAL` of such an undefined
+  symbol uses its 16-byte import stub slot as the variable (t33_binoracle.py).  Our side keeps those globals
+  non-static: gcc folds a never-written static to the constant 0 and the oracle then reports it "missing".

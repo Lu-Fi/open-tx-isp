@@ -1,0 +1,363 @@
+/*
+ * openimp #1173 stage 3: T23 kernel fast start (vendor Zeratul "K_MODE" prime of frame channel 0).
+ *
+ * Vendor reference (T23 Zeratul SDK 20250605, built-in ISP):
+ *   - zeratul/single_camera/include/fast_start_common.h: Zeratul_Platform 1 (un-direct), TX_ISP_NRVBS 2,
+ *     K_MODE 1, FRAME_CHANNEL_DEF_WIDTH/HEIGHT 1920x1080.
+ *   - lib/isp-t23/tx-isp-fast.c: the start callback (tx_isp_riscv_hf_resize, called from the end of
+ *     tx_isp_probe, libt23-firmware.o 0x15f2c/0x15f48) activates the modules, registers the sensor,
+ *     set_input, get_buf/set_buf (NCU at ALIGN(rmem_base)), tx_isp_video_s_stream(1),
+ *     tx_isp_video_link_setup(K_MODE), tx_isp_video_link_stream(1), then frame_channel0_fast_start(NCU end):
+ *     kernel open, set_fmt NV12 w x h, reqbufs(nrvbs, USERPTR), set_channel_banks(nrvbs), QBUF nrvbs buffers
+ *     at addr + i * w * align16(h) * 3 / 2, streamon - all with K_MODE (no user copies).
+ *   - libt23-firmware.o: zbuffer_user_mask 0x114c4 (44 insns), zeratul_ignore_first_time 0x121e0
+ *     (74 insns), called by frame_channel_open/set_fmt/reqbufs/set_channel_banks/qbuf/streamon: the first
+ *     user call(s) of a primed channel return 0 and leave the running queue alone;
+ *     tx_isp_video_s_stream 0x13ca0: the second call (the first one from user space) is skipped (.bss+1968).
+ *     tx_isp_video_link_setup 0x1385c: a config equal to the active link returns 0.
+ *
+ * Lifted (bit-exact, tests/t23_zrt_oracle): zbuffer_user_mask, zeratul_ignore_first_time.
+ * Glue (our modular driver; documented in driver/t23/README.md "Fast start"):
+ *   - fast_start=1 module parameter (default 0 = unchanged), implies frame_path=1; not with direct_mode=1.
+ *   - the vendor runs the sequence synchronously at the end of probe with a built-in sensor; our sensor is a
+ *     separate module loaded after the ISP, so a kthread started at module init waits (<= 10 s) for the
+ *     sensor subdev, then runs the vendor order through our own tx-isp / framechan ioctl handlers with
+ *     KERNEL_DS (= K_MODE: the handlers' user copies take the kernel structures).
+ *   - the kernel keeps its tx-isp session open (the vendor has no session count): a later library open is
+ *     then the 2nd opener and does not re-initialise the running ISP; module exit closes it.
+ *   - frame size: init_vw / init_vh / nrvbs module parameters, else the vendor kernel cmdline words
+ *     init_vw= init_vh= nrvbs= (tx-isp-t23-device.c), else the sensor size (the vendor default 1920x1080
+ *     assumes a 1080p sensor) and TX_ISP_NRVBS 2.
+ *   - fs_chn0_paddr / fs_ncu_size (read-only parameters) report the primed layout to the library
+ *     (OpenIMP RVBMPool0, stage 4): NCU at ALIGN(rmem base), ch0 buffers at NCU + ALIGN(NCU size).
+ */
+#define T23_FS_NRVBS		2	/* TX_ISP_NRVBS */
+#define T23_FS_ALIGN(x)		(((x) + 0xfffU) & ~0xfffU)	/* ALIGN_ADDR / ALIGN_SIZE, 4 KiB */
+
+static int t23_fast_start;
+module_param_named(fast_start, t23_fast_start, int, 0444);
+MODULE_PARM_DESC(fast_start, "kernel fast start of frame channel 0 like the vendor Zeratul SDK (implies frame_path=1), default 0 (openimp #1173)");
+static int frame_channel_width;
+module_param_named(init_vw, frame_channel_width, int, 0444);
+MODULE_PARM_DESC(init_vw, "fast_start channel 0 width (else cmdline init_vw=, else sensor width)");
+static int frame_channel_height;
+module_param_named(init_vh, frame_channel_height, int, 0444);
+MODULE_PARM_DESC(init_vh, "fast_start channel 0 height (else cmdline init_vh=, else sensor height)");
+static int frame_channel_nrvbs;
+module_param_named(nrvbs, frame_channel_nrvbs, int, 0444);
+MODULE_PARM_DESC(nrvbs, "fast_start channel 0 buffers (else cmdline nrvbs=, else 2)");
+static uint t23_fs_chn0_paddr;
+module_param_named(fs_chn0_paddr, t23_fs_chn0_paddr, uint, 0444);
+MODULE_PARM_DESC(fs_chn0_paddr, "fast_start: physical address of the primed channel 0 buffers (0 = not primed)");
+static uint t23_fs_ncu_size;
+module_param_named(fs_ncu_size, t23_fs_ncu_size, uint, 0444);
+MODULE_PARM_DESC(fs_ncu_size, "fast_start: size of the kernel NCU (MDNS) buffer at the rmem head");
+
+/*
+ * vendor globals of the Zeratul lib; channels 1/2 are never primed here (ZRT_BSC1/2_ENABLE 0).  Not static:
+ * kept as real objects like the vendor's (the oracle reads them; static zero constants would be folded).
+ */
+int frame_channel1_width, frame_channel1_height, frame_channel1_nrvbs;
+int frame_channel2_width, frame_channel2_height, frame_channel2_nrvbs;
+int fs1_zbuffer_type, fs2_zbuffer_type;
+
+static int t23_fs_primed;		/* ch0 queue owned by the kernel prime: ignore-first-time active */
+static int t23_fs_kmode;		/* K_MODE: the kernel prime is calling the handlers */
+static int t23_fs_sstream_cnt;		/* vendor tx_isp_video_s_stream .bss+1968 */
+static int t23_fs_cnt[6][3];		/* per handler and channel (vendor .bss 1024.. counters) */
+static struct task_struct *t23_fs_task;
+static DECLARE_COMPLETION(t23_fs_done);	/* the prime thread finished (primed or given up) */
+static struct file t23_fs_kf_isp, t23_fs_kf_ch0;
+static int t23_fs_isp_open, t23_fs_ch0_open;
+
+/*
+ * Vendor zbuffer_user_mask(chn) (libt23-firmware.o 0x114c4), lifted.  Channel 0 is kernel-buffered in the
+ * un-direct mode only; channels 1/2 when their zbuffer type is CACHE_INTO_RMEM (2).  As in the vendor, a
+ * channel 1 that is not RMEM falls through to the channel 2 test.
+ */
+noinline int zbuffer_user_mask(int chn)
+{
+	if (t23_ivdc_direct_mode) {
+		if (chn == 1)
+			goto ch1;
+		if (chn == 2)
+			goto ch2;
+		if (chn != 0)
+			isp_printf(2, "not support this index %d\n", chn);
+		return 0;
+	}
+	if (chn == 1)
+		goto ch1;
+	if (chn == 2)
+		goto ch2;
+	return (unsigned int)chn < 1;
+ch1:
+	if (fs1_zbuffer_type == 2)
+		return 1;
+ch2:
+	return fs2_zbuffer_type == 2;
+}
+
+/*
+ * Vendor zeratul_ignore_first_time(count, chn, kmode, limit) (libt23-firmware.o 0x121e0), lifted: a user
+ * call (kmode 0) on a kernel-buffered channel counts and is ignored while the old count < limit.
+ */
+noinline int zeratul_ignore_first_time(int *count, int chn, int kmode, int limit)
+{
+	int n;
+
+	if (chn == 1) {
+		if (kmode || !frame_channel1_nrvbs || !frame_channel1_width || !frame_channel1_height)
+			return 0;
+		if (!zbuffer_user_mask(1))
+			return 0;
+	} else if (chn == 2) {
+		if (kmode || !frame_channel2_nrvbs || !frame_channel2_width || !frame_channel2_height)
+			return 0;
+		if (!zbuffer_user_mask(2))
+			return 0;
+	} else if (chn != 0) {
+		isp_printf(2, "not support this index %d\n", chn);
+		return 0;
+	} else {
+		if (kmode)
+			return 0;
+		if (!zbuffer_user_mask(0))
+			return 0;
+	}
+	n = *count;
+	*count = n + 1;
+	return n < limit;
+}
+
+/* glue: the vendor handlers' call sites (only while the kernel prime owns channel 0) */
+static int t23_fs_ignore(int slot, uintptr_t chan, int limit)
+{
+	uint32_t idx;
+
+	if (!t23_fs_primed || FC_BAD(chan))
+		return 0;
+	idx = FC32(chan, 0x2c0);
+	if (idx >= 3)
+		return 0;
+	return zeratul_ignore_first_time(&t23_fs_cnt[slot][idx], idx, t23_fs_kmode, limit);
+}
+
+/* glue: vendor tx_isp_video_s_stream counter - the 2nd call (first from user space) is skipped */
+static int t23_fs_sstream_skip(void)
+{
+	if (!t23_fast_start)
+		return 0;
+	return ++t23_fs_sstream_cnt == 2;
+}
+
+static void t23_fs_cmdline(void)
+{
+	struct file *file;
+	char *buf, *p;
+	ssize_t n;
+
+	buf = kzalloc(2048, GFP_KERNEL);
+	if (!buf)
+		return;
+	file = filp_open("/proc/cmdline", O_RDONLY, 0);
+	if (!IS_ERR(file)) {
+		n = kernel_read(file, 0, buf, 2047);
+		filp_close(file, NULL);
+		if (n > 0) {
+			p = strstr(buf, "init_vw=");
+			if (!frame_channel_width && p)
+				frame_channel_width = simple_strtoul(p + 8, NULL, 0);
+			p = strstr(buf, "init_vh=");
+			if (!frame_channel_height && p)
+				frame_channel_height = simple_strtoul(p + 8, NULL, 0);
+			p = strstr(buf, "nrvbs=");
+			if (!frame_channel_nrvbs && p && (p == buf || p[-1] == ' '))
+				frame_channel_nrvbs = simple_strtoul(p + 6, NULL, 0);
+		}
+	}
+	kfree(buf);
+}
+
+static long t23_fs_isp_ioctl(unsigned int cmd, void *arg)
+{
+	return regtrace_tx_isp_ioctl(&t23_fs_kf_isp, cmd, (unsigned long)arg);
+}
+
+static long t23_fs_ch0_ioctl(unsigned int cmd, void *arg)
+{
+	return frame_channel_unlocked_ioctl(&t23_fs_kf_ch0, cmd, (unsigned long)arg);
+}
+
+#define T23_FS_STEP(what, expr) do { ret = (expr); if (ret < 0) { \
+	printk(KERN_ERR "t23: fast_start: %s failed (%ld)\n", what, ret); goto out; } } while (0)
+
+/* the vendor start sequence (tx-isp-fast.c, Zeratul_Platform 1) through our handlers */
+static int t23_fs_thread(void *unused)
+{
+	struct regtrace_isp_buf_info ncu = { 0 };
+	uint32_t f[28], req[5], b[0x11], w, h, code, size, addr, i;
+	int32_t word, link = 0;
+	uintptr_t chan;
+	unsigned long t0 = jiffies;
+	mm_segment_t old_fs;
+	long ret = 0;
+
+	(void)unused;
+	/* the sensor module registers after us: wait for its subdev (vendor: built-in, already there) */
+	while (regtrace_t23_sensor_mbus(&w, &h, &code) || !w || !h) {
+		if (kthread_should_stop() || time_after(jiffies, t0 + 10 * HZ)) {
+			printk(KERN_ERR "t23: fast_start: no sensor after 10 s, not primed\n");
+			goto done;
+		}
+		msleep(5);
+	}
+	t23_fs_cmdline();
+	if (!frame_channel_width || !frame_channel_height) {
+		frame_channel_width = w;
+		frame_channel_height = h;
+	}
+	if (!frame_channel_nrvbs)
+		frame_channel_nrvbs = T23_FS_NRVBS;
+	if (!TX_ISP_READ_ONCE(tx_isp_rmem_window.state))
+		tx_isp_rmem_probe();
+	if (TX_ISP_READ_ONCE(tx_isp_rmem_window.state) != 1) {
+		printk(KERN_ERR "t23: fast_start: no rmem= on the cmdline, not primed\n");
+		goto done;
+	}
+
+	old_fs = get_fs();
+	set_fs(KERNEL_DS);		/* K_MODE */
+	t23_fs_kmode = 1;
+	regtrace_tx_isp_open(NULL, &t23_fs_kf_isp);	/* modules activated like the vendor loop */
+	t23_fs_isp_open = 1;
+	memset(f, 0, 0x50);
+	T23_FS_STEP("register sensor", t23_fs_isp_ioctl(REGTRACE_T23_REGISTER_SENSOR, f));
+	T23_FS_STEP("get_buf", t23_fs_isp_ioctl(REGTRACE_TX_ISP_GET_BUF, &ncu));
+	ncu.paddr = T23_FS_ALIGN(tx_isp_rmem_window.base);
+	T23_FS_STEP("set_buf", t23_fs_isp_ioctl(REGTRACE_TX_ISP_SET_BUF, &ncu));
+	T23_FS_STEP("s_stream", t23_fs_isp_ioctl(REGTRACE_T23_VIDIOC_STREAMON, NULL));
+	T23_FS_STEP("link_setup", t23_fs_isp_ioctl(0x800456d0U, &link));
+	T23_FS_STEP("link_stream", t23_fs_isp_ioctl(0x800456d2U, NULL));
+
+	/* frame_channel0_fast_start(NCU end) */
+	addr = ncu.paddr + T23_FS_ALIGN(ncu.size);
+	chan = t23_vfp_fs_sd ? FC32(t23_vfp_fs_sd, 0xdc) : 0;
+	if (FC_BAD(chan)) {
+		ret = -ENODEV;
+		printk(KERN_ERR "t23: fast_start: no frame channel 0\n");
+		goto out;
+	}
+	t23_fs_kf_ch0.private_data = (void *)chan;
+	T23_FS_STEP("frame_channel_open", frame_channel_open(NULL, &t23_fs_kf_ch0));
+	t23_fs_ch0_open = 1;
+	memset(f, 0, sizeof(f));
+	f[0] = 1;				/* V4L2_BUF_TYPE_VIDEO_CAPTURE */
+	f[1] = f[16] = f[19] = frame_channel_width;	/* pix.width, crop_width, scaler_out_width */
+	f[2] = f[17] = f[20] = frame_channel_height;
+	f[3] = 0x3231564e;			/* V4L2_PIX_FMT_NV12 */
+	f[4] = 0;				/* V4L2_FIELD_ANY */
+	f[7] = 8;				/* V4L2_COLORSPACE_SRGB */
+	f[18] = 1;				/* scaler_enable */
+	f[21] = 0;				/* rate_bits */
+	f[22] = 1;				/* rate_mask */
+	T23_FS_STEP("set_fmt", t23_fs_ch0_ioctl(0xc07056c3U, f));
+	memset(req, 0, sizeof(req));
+	req[0] = frame_channel_nrvbs;
+	req[1] = 1;
+	req[2] = 2;				/* V4L2_MEMORY_USERPTR */
+	T23_FS_STEP("reqbufs", t23_fs_ch0_ioctl(0xc0145608U, req));
+	word = frame_channel_nrvbs;
+	T23_FS_STEP("set_channel_banks", t23_fs_ch0_ioctl(0x800456c5U, &word));
+	size = frame_channel_width * ((frame_channel_height + 0xf) & ~0xfU) * 3 / 2;
+	for (i = 0; i < (uint32_t)frame_channel_nrvbs; i++) {
+		memset(b, 0, sizeof(b));
+		b[0] = i;			/* index */
+		b[1] = 1;			/* type */
+		b[12] = 2;			/* memory USERPTR */
+		b[13] = addr + i * size;	/* m.userptr */
+		b[14] = size;			/* length */
+		T23_FS_STEP("qbuf", t23_fs_ch0_ioctl(0xc044560fU, b));
+	}
+	word = 1;
+	T23_FS_STEP("streamon", t23_fs_ch0_ioctl(0x80045612U, &word));
+	t23_fs_ncu_size = ncu.size;
+	t23_fs_chn0_paddr = addr;
+	t23_fs_primed = 1;
+	printk(KERN_NOTICE "t23: fast_start: ch0 %dx%d x%d primed at 0x%08x (NCU 0x%08x+0x%x), %u ms after load\n",
+	       frame_channel_width, frame_channel_height, frame_channel_nrvbs, addr, ncu.paddr, ncu.size,
+	       jiffies_to_msecs(jiffies - t0));
+out:
+	t23_fs_kmode = 0;
+	set_fs(old_fs);
+	complete_all(&t23_fs_done);
+	if (t23_fs_primed) {
+		/* first done frame of the primed queue (frame_chan_event counts +0x224) */
+		while (!FC32(chan, 0x224) && !kthread_should_stop() && time_before(jiffies, t0 + 15 * HZ))
+			msleep(1);
+		if (FC32(chan, 0x224))
+			printk(KERN_NOTICE "t23: fast_start: first ch0 frame %u ms after load\n",
+			       jiffies_to_msecs(jiffies - t0));
+	}
+done:
+	complete_all(&t23_fs_done);
+	while (!kthread_should_stop())
+		msleep(50);
+	return 0;
+}
+#undef T23_FS_STEP
+
+static void t23_fs_start(void)
+{
+	struct task_struct *t;
+
+	t = kthread_run(t23_fs_thread, NULL, "t23_fast_start");
+	if (IS_ERR(t)) {
+		printk(KERN_ERR "t23: fast_start: kthread failed (%ld)\n", PTR_ERR(t));
+		return;
+	}
+	t23_fs_task = t;
+}
+
+/*
+ * glue: the vendor has no tx-isp session count, so a streamer's close of /dev/tx-isp runs the full vendor
+ * release on the primed ISP.  Ours: when the last user session closes and only the kernel's prime session is
+ * left, close that one too (last-close teardown, sensor unpinned), so the state after the first streamer is
+ * the same as without fast start and the modules can be unloaded.
+ */
+static void t23_fs_after_release(struct file *file)
+{
+	if (!t23_fs_isp_open || file == &t23_fs_kf_isp ||
+	    atomic_read(&regtrace_tx_isp_open_count) != 1)
+		return;
+	t23_fs_isp_open = 0;
+	t23_fs_primed = 0;
+	regtrace_tx_isp_release(NULL, &t23_fs_kf_isp);
+}
+
+/*
+ * glue: the vendor runs the prime inside probe, before /dev/tx-isp exists.  Ours runs in a thread after the
+ * sensor module loaded, so a streamer started right away would race it (its first library allocation would
+ * miss the reported layout).  A user open waits for the prime (bounded by the thread's 10 s sensor wait).
+ */
+static void t23_fs_wait_prime(struct file *file)
+{
+	if (!t23_fast_start || !t23_fs_task || file == &t23_fs_kf_isp)
+		return;
+	wait_for_completion_timeout(&t23_fs_done, 12 * HZ);
+}
+
+/* module exit: stop the prime thread, stop channel 0 if still the kernel's, close the kernel session */
+static void t23_fs_stop(void)
+{
+	if (!t23_fs_task)
+		return;
+	kthread_stop(t23_fs_task);
+	t23_fs_task = NULL;
+	t23_fs_primed = 0;
+	if (t23_fs_ch0_open)
+		frame_channel_release(NULL, &t23_fs_kf_ch0);
+	if (t23_fs_isp_open)
+		regtrace_tx_isp_release(NULL, &t23_fs_kf_isp);
+	t23_fs_ch0_open = t23_fs_isp_open = 0;
+}

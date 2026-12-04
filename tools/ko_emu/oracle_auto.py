@@ -2,7 +2,7 @@
 """oracle_auto.py: run the generated binary oracle for every function of a driver unit (openimp #539, SoC-generic).
 
   oracle_auto.py --soc t31 --unit tx_isp_core --ko VENDOR.ko --tree WT --inventory INVENTORY.tsv --work DIR
-                 [--check-soc deepcode/check-soc.sh] [--n 600] [--mut 4] [--jobs 12] [--only f1,f2]
+                 [--check-soc deepcode/check-soc.sh] [--n 600] [--mut 4] [--jobs 12] [--only f1,f2] [--hand SPECDIR]
 For each function of the unit's file with status readable (or --all): specgen gen -> vendor vs ours in Unicorn
 (t33_binoracle.py --cov --harvest) -> if equal, K automatic mutants (specgen mutate; all functions mutated in one
 compile per mutant round, callees are CALLS-trapped so they do not disturb each other) must die.
@@ -33,15 +33,19 @@ def build_obj(a, tree, work, unit):
 
 
 def run_oracle(a, obj, spec, n):
-    rc, out = sh(['python3', os.path.join(HERE, 't33_binoracle.py'), a.ko, obj, spec, '--n', str(n), '--cov', '--harvest', '--faultequal'], timeout=420)
+    rc, out = sh(['python3', os.path.join(HERE, 't33_binoracle.py'), a.ko, obj, spec, '--n', str(n), '--cov', '--harvest', '--faultequal']
+                 + (['--max-insns', str(a.max_insns)] if a.max_insns else []), timeout=420)
     return rc, out
 
 
 def one(a, f, obj, wd):
     fn, line, lines = f['function'], int(f['line']), int(f['lines'])
     sp = '%s/%s.spec' % (wd, fn)
-    rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'gen', '--ko', a.ko, '--obj', obj, '--src', f['src'], '--func', fn,
-                  '--line', str(line), '--out', sp])
+    if a.hand and os.path.exists('%s/%s.spec' % (a.hand, fn)):     # a hand-written state spec (channel records, lists)
+        shutil.copy('%s/%s.spec' % (a.hand, fn), sp); rc = 0
+    else:
+        rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'gen', '--ko', a.ko, '--obj', obj, '--src', f['src'], '--func', fn,
+                      '--line', str(line), '--out', sp])
     if rc:
         return [fn, 'UNGEN', 0, 0, 0, 0, '-', out.strip().replace('\t', ' ')[:160]]
     spec = open(sp).read()
@@ -63,6 +67,8 @@ def main():
         ap.add_argument('--' + k, required=True)
     ap.add_argument('--check-soc', dest='check_soc', default='/mnt/NVMe/git/scratch-clones/session-110bf918/deepcode/check-soc.sh')
     ap.add_argument('--n', type=int, default=600); ap.add_argument('--mut', type=int, default=4); ap.add_argument('--jobs', type=int, default=12)
+    ap.add_argument('--max-insns', dest='max_insns', type=int, default=0, help='per-call instruction budget (wait loops of a channel state)')
+    ap.add_argument('--hand', default='', help='dir of hand-written FUNC.spec files used instead of specgen gen (openimp #1173)')
     ap.add_argument('--only', default=''); ap.add_argument('--all', action='store_true'); ap.add_argument('--cpus', default='4-15')
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -133,6 +139,10 @@ def main():
     for r in res.values():
         if r[1] == 'EQUAL':
             d = int(r[6].split('/')[0]); r[1] = 'PROVEN' if d >= 1 and 'empty' not in r[7] else 'WEAK'
+            # hand specs (#1173): a state spec that drives < 1/4 of the vendor branches both ways is a spec fault (e.g. a
+            # byte flag packed at the wrong end of its word), not a proof
+            if a.hand and r[1] == 'PROVEN' and str(r[3]).isdigit() and str(r[4]).isdigit() and int(r[4]) * 4 < int(r[3]):
+                r[1] = 'WEAK'; r[7] = (r[7] + ' low-coverage').strip()
     with open('%s/%s.result.tsv' % (a.work, a.unit), 'w') as fh:
         for r in res.values():
             fh.write('\t'.join(str(x) for x in r) + '\n')

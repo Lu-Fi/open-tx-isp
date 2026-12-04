@@ -18,6 +18,122 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `driver/t40/tx_isp_t40_recovered.c`: 20 functions the first pass gave up on are readable or confirmed readable: structured control flow instead of goto chains in `tx_isp_ae_scence_g_attr`, `tx_isp_ae_expoinfo_g_attr`, `__enqueue_in_driver`, `tisp_ae_main_s_max_again`, `tisp_ae_sec_s_max_again`; named parameters in `tisp_get_frame_drop` and `tisp_reg_map_get`; lifter markers and dead locals removed from the stub `/proc` open handlers, `sensor_alloc_digital_gain`, `tiziano_mdns_params_refresh` and others.
 - Bit-exact: `check-soc.sh t40` reports 1686 SAME (no DIFF, no ONLY). `check_t40_printf_1146.sh` follows the rename `v0` -> `limit` in `tisp_ae_main_s_max_again` (same call, same arguments).
 
+## 2026-12-04: T23 kernel fast start, stage 3: kernel prime of frame channel 0 (openimp #1173)
+
+- New read-only module parameter `fast_start` (tx-isp-t23, default 0 = unchanged; implies `frame_path=1`, not with
+  `direct_mode=1`): the vendor Zeratul SDK K_MODE start (`tx-isp-fast.c`, `Zeratul_Platform 1`, `TX_ISP_NRVBS 2`).
+  A kthread waits for the sensor, then runs the vendor order through the driver's handlers with KERNEL_DS: register,
+  NCU get/set_buf at the rmem head, tx-isp s_stream, link setup + stream, channel 0 open / set_fmt NV12 / reqbufs /
+  set_channel_banks / nrvbs QBUFs / streamon.  `init_vw` / `init_vh` / `nrvbs` parameters (else the vendor cmdline
+  words, else sensor size and 2); `fs_chn0_paddr` / `fs_ncu_size` report the layout to the library (OpenIMP
+  RVBMPool0).  The kernel session is closed with the last user session (then the modules unload as before).
+- Lifted bit-exact from the Zeratul lib `libt23-firmware.o`: `zbuffer_user_mask` (0x114c4) and
+  `zeratul_ignore_first_time` (0x121e0), new oracle `tests/t23_zrt_oracle.sh` (`T23_ZRT_O`): 400 cases each, 0
+  mismatches, 14/14 and 28/28 vendor branch directions.  Wired like the vendor: the first user open / set_fmt /
+  reqbufs / set_channel_banks / nrvbs QBUFs / streamon of the primed channel return 0 and leave the running queue;
+  the 2nd tx-isp s_stream is skipped (ZRT 0x13cb4); a link setup with the active config returns 0 (ZRT 0x1385c,
+  also for `frame_path=1` without fast start).
+- `tools/ko_emu/t33_binoracle.py`: a spec `GLOBAL` of an undefined vendor data symbol uses its import stub slot.
+- A user open of /dev/tx-isp waits for the prime (the vendor primes inside probe, before the node exists): a streamer
+  started right after the sensor module otherwise allocated its rmem before the layout was reported and its OSD
+  buffers overlapped the primed frames (white OSD boxes, first device run).
+- QEMU T23 (sc2336): fast_start=1 primed ch0 280-340 ms after insmod (incl. the sensor module load), first ch0 frame
+  60 ms later, ISR 25/s before any streamer; timps on top, stop, rmmod, fast_start=0 control: 0 oops.
+- Device (Jooan A6M, T23 sc1a4t, runtime insmod from /tmp, OpenIMP from /tmp, stock module restored): ch0 1280x720 x2
+  primed 200-250 ms after insmod, first ch0 frame 330 ms after insmod (before any streamer); OpenIMP adopts the
+  primed buffers (`chn=0 adopts the kernel fast-start buffers 0x03233000`); first streamer snapshot 459-470 ms after
+  insmod vs 579-589 ms with fast_start=0 (streamer started right after the sensor module in both); picture and OSD
+  correct; rmmod / reload clean; 0 oops.
+
+## 2026-12-04: T23 vendor frame path: stage 2, frame_path module parameter (openimp #1173)
+
+- New read-only module parameter `frame_path` (tx-isp-t23): 0 (default) keeps the regtrace frame channels
+  unchanged; 1 runs the lifted vendor frame path: vendor tx_isp_fs_probe/remove create /dev/framechanN with the
+  vendor fops (frame_channel_open/release/unlocked_ioctl), the core output pads get ispcore_pad_event_handle
+  (vendor tx_isp_core_probe 0x6b3b0), tx-isp CREATE/DESTROY_LINKS (0x800456d0/d1) link the core pads to the
+  frame-source pads from configs[0|1] (open glue with the common link helper), and the core interrupt runs the
+  vendor ispcore_interrupt_service_routine (FIFO entries -> 0x3000006 -> frame_chan_event, fs_work at the frame
+  start).  Not with direct_mode=1 (forced back to 0, logged).
+- Fresh lifts, PROVEN against tx-isp-t23.ko 7695c89c (tests/t23_vfp_oracle, now 21 specs; mutants all killed):
+  ispcore_sensor_ops_ioctl (was a stub; in the core ops table only with frame_path=1, the default keeps a
+  return-0 stub), ispcore_irq_fs_work (the fs_work function; was the GCC reduction of the stubbed callee),
+  fs_activate_module (was a stub) and fs_slake_module (the old body called a queue record as a function); with
+  frame_path=1 they run at the first open / last close of /dev/tx-isp like the vendor tx_isp_open/release.
+- Deviations with frame_path=1, marked in the source: the 3A callbacks stay on the device-proven regtrace hooks
+  of isp_irq_handle (system_irq_func_set registers nothing, so the vendor ISR does not run them twice; the hooks
+  use a status read taken just before the vendor ISR reads and acks it); the irq thread
+  (ispcore_irq_thread_handle) is not hooked yet; fs_channel_ops gets THIS_MODULE as owner (beyond vendor: an open
+  framechan pins the module).
+- QEMU T23 (sc2336, stock timps): frame_path=1 load, stream, 3 live snapshots (HTTP 200, distinct frames), core IRQ
+  ~20/s, unload, then frame_path=0 the same; 0 oops / call traces.  Device proof on a T23 camera still open.
+- The 3 error-path deviations of stage 1 (qbuf non-NV12 unlocks, probe fail index -1, ISR event zero-init) are
+  approved by the user as beyond-vendor fixes (2026-12-04).
+- Kernel wrappers added for the newly linked vendor code: private_wake_up(_all), private_init_waitqueue_head,
+  private_misc_register (noipa, so the oracle traps them by name in the module object as well).
+
+## 2026-12-04: T23 vendor frame path: stage 1b done (openimp #1173)
+
+- Fresh lifts, each PROVEN against tx-isp-t23.ko 7695c89c (tests/t23_vfp_oracle, 17 state specs): frame_chan_event
+  (buffer-done event: pre-dequeue, skipped-buffer completion, day/night requeue, KSEG1 marker check),
+  tx_isp_fs_probe + tx_isp_frame_chan_deinit (was a stub), ispcore_pad_event_handle (get/set fmt, streamon via a
+  vendor copy t23_vfp_channel_start without the live OSD restart, qbuf FIFO registers, banks),
+  ispcore_interrupt_service_routine (FIFO address read once per entry), ispcore_irq_thread_handle.  All dead in
+  the default regtrace path, whose C is unchanged: vs 267c3152a 641 functions are bit-identical, 233 differ only
+  in data-address immediates and 5 (JZ_Isp_Awb, ae0_interrupt_hist, tisp_ae0_process, tisp_s_defog_str_internal,
+  tiziano_awb_init) only in address formation / scheduling (gcc orders the statics by first use).  Data only the
+  vendor path uses lives in sections .t23vfp / .rodata.t23vfp.
+- Deviations from the vendor (error paths only): qbuf of a non-NV12 channel unlocks before returning -1 (vendor
+  keeps the channel lock, irqs off); a framechan0 register failure in tx_isp_fs_probe does not unwind from index -1;
+  the ISR's event record is zero-initialised (vendor: stack words in the IVDC events).
+- Oracle: MAP (fixed windows: registers, KSEG1 buffer views), POLL (FIFO-empty polls), PTRSYM (stored symbol
+  addresses as tokens), KEEPV1 (gcc -fipa-ra keeps values in $v1 across unit calls), `%R` grandparent pointers
+  (two-entry lists), `=+R1,R2` (first call R1), `=alloc` blocks are compared; PTRSYM `SYM:SIZE` tokenises addresses
+  inside a table.
+- Open: ispcore_sensor_ops_ioctl is still a stub (now noipa so the callers keep the call); fs_work /
+  pre_frame_dequeue / ch1_frame_dequeue_delay / irq_func_cb are zero blobs until stage 2 wires the vendor path.
+
+## 2026-12-04: T23 vendor frame path: channel-state oracle and stage 1b lifts (openimp #1173)
+
+- Binary oracle (tools/ko_emu/t33_binoracle.py): `nest:` blocks take self / parent / child pointers (`&R`, `^R`,
+  `*O+R`: list heads and list entries), scalar `one:V1,V2,..` (ioctl commands), CALLS byte counts `aN` (from an
+  argument register), `=alloc` (kmalloc wrappers), `VENDOR|OURS` call aliases (a wrapper our unit inlines);
+  ORACLE_SHOW_FAULTS=1 names the cases that fault on both sides.  oracle_auto.py: `--hand SPECDIR`, `--max-insns`.
+- New check `t23_vfp_oracle` (needs T23_OEM_KO + T23_OBJ, else SKIP): hand channel-state specs give
+  `frame_channel_unlocked_ioctl` a real channel (file->private_data at +0x70, vb2 records, empty or one-entry
+  queued/done lists): 600 cases equal, 145/232 branch directions (was 18/232 with random pointers).
+- Fresh lifts from the stock ko (7695c89c), all dead in the default path (regtrace frame channel unchanged):
+  `__enqueue_in_driver` (returns the event result; was 0), `__fill_v4l2_buffer` (state tested unsigned like
+  the vendor), `__vb2_queue_free` (readable), `__vb2_queue_cancel` (was a compile stub),
+  `__frame_channel_vb2_streamoff` (bounded 21 x 10 ms done-count wait like the vendor; was unbounded),
+  `frame_channel_release` (bad channel -EINVAL, queue at +0x24; was +0x90), `frame_channel_open` (state check
+  under the channel mutex, -1 like the vendor), `frame_channel_vidioc_set_fmt` (was a faulting fragment),
+  `ispcore_frame_channel_streamoff` (pad state byte +0x07 and channel data pointer +0x20; the old lift had
+  the channel embedded at +0x20).  The ioctl and streamoff read the loaded `direct_mode` (t23_ivdc_direct_mode)
+  instead of the lifted-code scratch word; the vendor wait wrappers hide the kernel macros' 0/-ERESTARTSYS
+  range from GCC's IPA so the vendor's "Sleep was interrupted" branch stays (the oracle found it dropped).
+- Mutant run (oracle_auto --hand, 400 cases, 4 mutants): 12/12 PROVEN (`frame_channel_unlocked_ioctl` 2/4 mutants
+  dead, 141/232 branch directions; the others 3/4 or 4/4; alive ones are log levels / comments).
+- Default path: source unchanged; per-function object compare vs d8742dd8c shows only the lifted functions plus
+  register-allocation / string-label changes in 5 unchanged functions (whole-unit GCC heuristics).
+
+## 2026-12-03: T23 vendor frame-channel ioctl lifted (openimp #1173, stage 1 of the fast start)
+
+- The T23 driver had `frame_channel_unlocked_ioctl` as a `return 0` stub since the first commit; the live
+  `/dev/framechanN` path is the hand-written regtrace frame channel, which stays the default and is unchanged.
+- Lifted from stock tx-isp-t23.ko (md5 7695c89c, nm 0xe904, 899 instructions): GET/SET_FRAME_FORMAT, REQBUFS
+  (cap 64, ch0 pre-dequeue single-buffer rule, kmalloc'd buffer records, events 0x3000009 + 0x3000007, format cache),
+  QUERYBUF, QBUF (direct-mode bank count, cache sync, ch0 pre-dequeue marker, queued list), DQBUF (ch0 pre-dequeue
+  buffer, done list, interruptible wait, direct-mode requeue), STREAMON (enqueue queued buffers, event 0x3000003,
+  state 4), STREAMOFF, SET_BANKS (event 0x3000009), LISTEN_BUF; the vendor NULL-channel cases kept.
+  Added the vendor `private_wait_event_interruptible` / `private_wait_for_completion_interruptible` wrappers.
+- Not wired yet: the vendor frame path (fops, frame source, pad events, ISR hook) is built only for the binary
+  oracle (a keep table); it becomes selectable with `frame_path=1` in the next stages (kernel prime of channel 0,
+  Zeratul-style first-call adoption).
+- Evidence: binary oracle (tools/ko_emu/oracle_auto.py, vendor ko vs our object in Unicorn) on the lifted ioctl:
+  600 random cases equal, 232 branches covered, verdict WEAK: the generic spec passes a random file buffer, so
+  most cases end at the channel/argument checks and 8 of 8 automatic mutants survive; a channel-state harness
+  (valid queue lists, buffer records) follows with the next stage.  `make -C tests check` 697 passed.
+
 ## 2026-12-04: T23 channel 1 maximum size 1920x1080 like the vendor (openimp #1174)
 
 - `driver/t23/tx_isp_t23_core.c` (probe): channel 1 `max_width` 2048 -> 1920 (height stays 1080). Vendor `tx_isp_core_probe` in tx-isp-t23.ko 7695c89c (ISVP T23 1.3.0): channel index 1 stores 1920 at +128 (0x6b350) and 1080 at +132 (0x6b358); channel 0 2624x2048 (0x6b344, 0x6b370) is unchanged. Device (Jooan A6M T23, runtime insmod from /tmp, stock ko restored): ch0 1280x720 and ch1 640x360 stream, 0 decode errors, picture ok (YAVG 59.5).

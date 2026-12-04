@@ -856,6 +856,20 @@ static int t23_param_isp_memopt;
 module_param_named(isp_memopt, t23_param_isp_memopt, int, 0444);
 MODULE_PARM_DESC(isp_memopt, "isp memory optimize");
 
+/*
+ * openimp #1173 stage 2: frame data path.  0 (default) = the device-proven regtrace frame channels
+ * (/dev/framechanN = regtrace_framechan_fops, own MSCA FIFO drain in isp_irq_handle).  1 = the lifted
+ * vendor frame path: vendor tx_isp_fs_probe/remove (framechanN with fs_channel_ops = vendor
+ * frame_channel_open/release/unlocked_ioctl), core output pads -> ispcore_pad_event_handle (vendor
+ * tx_isp_core_probe 0x6b3b0), CREATE/DESTROY_LINKS build the vendor pad links (configs[]), and the core
+ * interrupt runs the vendor ispcore_interrupt_service_routine (FIFO -> 0x3000006 -> frame_chan_event).
+ * Not with direct_mode=1 (forced back to 0).  Read-only: chosen at load time.
+ */
+static int t23_frame_path;
+module_param_named(frame_path, t23_frame_path, int, 0444);
+MODULE_PARM_DESC(frame_path, "frame data path: 0 = regtrace (default), 1 = vendor frame channel + ISR (openimp #1173)");
+static uintptr_t t23_vfp_fs_sd;	/* frame_path=1: the vendor frame-source subdev (tx_isp_fs_probe) */
+
 /* lifted-code words (see above); not module parameters */
 static int ivdc_threshold_line;
 static int ivdc_mem_line;
@@ -1127,6 +1141,9 @@ static struct proc_dir_entry *regtrace_t23_isp_proc_root;
 /* openimp #1103: /proc/jz/isp isp-w01 (CSI) and isp-fs like the vendor (tx_isp_create_graph_and_nodes creates one entry
  * per subdev with proc fops; isp_csi_fops / isp_framesource_fops stayed empty here).  Own section: no .bss/.data shift. */
 #define T23C3 __attribute__((section(".t23c3")))
+/* openimp #1173: vendor frame path data, own section (the default path's .bss layout stays) */
+#define T23VFP __attribute__((section(".t23vfp")))
+static uint32_t lastaddr[3] T23VFP;	/* last written address per channel (frame_chan_event) */
 static struct file_operations t23_proc_fops[2] T23C3;      /* filled in t23_proc_more_create */
 static void *t23_proc_sd[2] T23C3;                          /* CSI, FS subdev (proc data) */
 static struct proc_dir_entry *t23_proc_pe[2] T23C3;
@@ -1312,8 +1329,8 @@ static const char t23_pf_131[] __attribute__((section(".rodata.t23_pf"))) = "cou
 static const char t23_pf_132[] __attribute__((section(".rodata.t23_pf"))) = "tisp_vic_mmap";
 static const char t23_pf_133[] __attribute__((section(".rodata.t23_pf"))) = "[%s, %d]: ispmem paddr is  0x%08x\n";
 static const char t23_pf_134[] __attribute__((section(".rodata.t23_pf"))) = "Failed to allocate vic device\n";
-static uintptr_t isp_day_night_switch_drop_frame_cnt;
-static uintptr_t isp_err3;
+static uintptr_t isp_day_night_switch_drop_frame_cnt T23VFP;	/* bytes 0..2: per channel (vendor: 3 bytes) */
+static uintptr_t isp_err3 T23VFP;
 static unsigned char g_ispcore[16];
 static unsigned char ispcore_global[16384];
 typedef int32_t (*isp_callback_t)(void *dev, int32_t arg);
@@ -3667,10 +3684,10 @@ static uint32_t defog_ev_now;
  * wmean_new (0x400); .bss 0x1f278 tisp_ae_hist_last (1052 B); .data
  * 0x34bdc isp_output_fmt (10 x 44 B).
  */
-static uint8_t frame_vb_measure;
-static uint32_t tv_frame_start_next[2];
-static uint32_t tv_frame_start[2];
-static uint32_t csc_switch;
+static uint8_t frame_vb_measure T23VFP;
+static uint32_t tv_frame_start_next[2] T23VFP;
+static uint32_t tv_frame_start[2] T23VFP;
+static uint32_t csc_switch T23VFP;
 static uint32_t isp_breakfrm;
 static uint32_t isp_overflow;
 static uint32_t isp_err;
@@ -3678,11 +3695,11 @@ static uint32_t isp_ip_frm_done;
 static uint32_t isp_ch2_frm_done;
 static uint32_t isp_ch1_frm_done;
 static uint32_t isp_ch0_frm_done;
-static uint32_t first_into = 1U;
+static uint32_t first_into T23VFP = 1U;
 static uint32_t ccm_ev = 0x64000U;
 static uint32_t wmean_new = 0x400U;
 static unsigned char __attribute__((aligned(4))) tisp_ae_hist_last[1052];
-static const unsigned char __attribute__((aligned(4))) isp_output_fmt[440] = {
+static const unsigned char __attribute__((aligned(4), section(".rodata.t23vfp"))) isp_output_fmt[440] = {
     0x59, 0x55, 0x56, 0x20, 0x34, 0x3a, 0x32, 0x3a, 0x30, 0x20, 0x73, 0x65, 0x6d, 0x69, 0x20, 0x70,
     0x6c, 0x61, 0x6e, 0x61, 0x72, 0x2c, 0x20, 0x59, 0x2f, 0x43, 0x62, 0x43, 0x72, 0x00, 0x00, 0x00,
     0x4e, 0x56, 0x31, 0x32, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x59, 0x55, 0x56, 0x20,
@@ -8215,7 +8232,7 @@ static unsigned char __attribute__((aligned(4))) fs_subdev_ops[20] = {
 static unsigned char __attribute__((aligned(4))) fs_internal_ops[8] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 };
-static unsigned char __attribute__((aligned(4))) fs_channel_ops[108] = {
+static unsigned char __attribute__((aligned(4))) fs_channel_ops[108] T23VFP = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
@@ -8492,12 +8509,12 @@ static uintptr_t isp_frm_start;
 static uintptr_t isp_frm_done;
 static uintptr_t ivdc_fmt_cnt;
 static int32_t g_banks;
-static uintptr_t isp_ch0_pre_dequeue_drop;
-static uintptr_t isp_ch0_pre_dequeue_intc_ahead_cnt;
-static uintptr_t isp_ch0_pdq_cnt;
-static uintptr_t isp_ch0_pdq_intc_cnt;
-static uintptr_t isp_ch0_pre_dequeue_intc_ahead;
-static uintptr_t isp_ch0_pre_dequeue_flag;
+static uintptr_t isp_ch0_pre_dequeue_drop T23VFP;
+static uintptr_t isp_ch0_pre_dequeue_intc_ahead_cnt;	/* vendor: 1 byte (byte 0 used) */
+static uintptr_t isp_ch0_pdq_cnt T23VFP;
+static uintptr_t isp_ch0_pdq_intc_cnt T23VFP;
+static uintptr_t isp_ch0_pre_dequeue_intc_ahead;	/* vendor: 1 byte (byte 0 used) */
+static uintptr_t isp_ch0_pre_dequeue_flag T23VFP;	/* vendor: 1 byte (byte 0 used) */
 static unsigned char ch0_pre_dequeue_vb[104];
 static unsigned char g_banks_sum[16];
 typedef int32_t (*tisp_event_callback_t)(uint32_t channel,
@@ -9146,7 +9163,7 @@ void private_set_current_state(unsigned int state);
 int private_schedule_hrtimeout(ktime_t *expires, const enum hrtimer_mode mode);
 bool private_schedule_work(struct work_struct *work);
 void private_do_gettimeofday(struct timeval *tv);
-static void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
+void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
 int64_t private_get_driver_interface(uintptr_t a0);
 static int32_t tx_isp_release_device(void);
 struct list_head *pop_buffer_fifo(struct list_head *fifo_head);
@@ -9567,8 +9584,7 @@ void __vb2_queue_cancel(uintptr_t a0);
 struct t23_vb2_streamoff_channel;
 int32_t __frame_channel_vb2_streamoff(struct t23_vb2_streamoff_channel *chan,
                                       int32_t stream_type, int32_t unused);
-struct t23_vb2_queue_view;
-int32_t __vb2_queue_free(struct t23_vb2_queue_view *queue, uint32_t count);
+int32_t __vb2_queue_free(uintptr_t a0, uint32_t a1);
 int fs_slake_module(struct tx_isp_subdev *sd);
 static int32_t frame_channel_release(struct inode *inode, struct file *file);
 static int dump_isp_framesource_open(struct inode *inode, struct file *file);
@@ -9581,6 +9597,15 @@ static int32_t frame_channel_vidioc_set_fmt(uintptr_t a0, uint32_t a1);
 static int32_t frame_channel_vidioc_get_fmt(struct t23_frame_channel_abi *chan,
                                             void __user *arg);
 static long frame_channel_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg);
+/* openimp #1173 stage 3 fast start (tx_isp_t23_fast_start.inc) */
+static int t23_fast_start;
+static int frame_channel_nrvbs;
+static int t23_fs_ignore(int slot, uintptr_t chan, int limit);
+static int t23_fs_sstream_skip(void);
+static void t23_fs_start(void);
+static void t23_fs_stop(void);
+static void t23_fs_after_release(struct file *file);
+static void t23_fs_wait_prime(struct file *file);
 static int32_t check_state(void *arg1);
 static void tx_isp_frame_chan_deinit(struct tx_isp_frame_channel *chan);
 static int tx_isp_fs_probe(struct platform_device *pdev);
@@ -9728,6 +9753,11 @@ void private_module_put(struct module *module) { if (module) module_put(module);
 void private_init_completion(struct completion *x) { if (x) init_completion(x); }
 void private_complete(struct completion *x) { if (x) complete(x); }
 static int private_misc_deregister(struct miscdevice *mdev) { return misc_deregister(mdev); }
+__attribute__((__noipa__)) void private_wake_up_all(wait_queue_head_t *q) { wake_up_all(q); }
+__attribute__((__noipa__)) void private_wake_up(wait_queue_head_t *q) { wake_up(q); }
+__attribute__((__noipa__)) void private_init_waitqueue_head(wait_queue_head_t *q) { init_waitqueue_head(q); }
+/* openimp #1173: noipa = the vendor-path oracle traps these by name in the module object too */
+__attribute__((__noipa__)) int private_misc_register(struct miscdevice *mdev) { return misc_register(mdev); }
 static loff_t private_seq_lseek(struct file *file, loff_t offset, int whence) { return seq_lseek(file, offset, whence); }
 static int private_single_release(struct inode *inode, struct file *file) { return single_release(inode, file); }
 static int private_single_open_size(struct file *file, int (*show)(struct seq_file *, void *), void *data, size_t size) { return single_open_size(file, show, data, size); }
@@ -16710,7 +16740,11 @@ static void regtrace_t23_txisp_last_close(void);
 static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
 {
     (void)inode;
+    t23_fs_wait_prime(file);    /* fast start: a user open waits for the kernel prime (#1173) */
     if (atomic_inc_return(&regtrace_tx_isp_open_count) == 1) {
+        /* openimp #1173 frame_path=1: vendor tx_isp_open activates the frame source */
+        if (t23_frame_path && t23_vfp_fs_sd)
+            fs_activate_module((void *)t23_vfp_fs_sd);
         memset(regtrace_tx_isp_private, 0, sizeof(regtrace_tx_isp_private));
         /* new IMP session: OEM tisp_init BCSH defaults (kept across streams) */
         regtrace_t23_bcsh_user_defaults();
@@ -16738,6 +16772,9 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
     if (file)
         file->private_data = NULL;
     if (atomic_dec_and_test(&regtrace_tx_isp_open_count)) {
+        /* openimp #1173 frame_path=1: vendor tx_isp_release slakes the frame source */
+        if (t23_frame_path && t23_vfp_fs_sd)
+            fs_slake_module((struct tx_isp_subdev *)t23_vfp_fs_sd);
         regtrace_t23_txisp_last_close();
         /* stock IMP_ISP_DisableSensor closes them; a killed library user does not */
         t23_algo_release();
@@ -16751,6 +16788,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
     }
     printk(KERN_INFO "t23: release /dev/tx-isp pid=%d comm=%s\n",
            current->pid, current->comm);
+    t23_fs_after_release(file);    /* fast start: the last user left, close the kernel session too */
     return 0;
 }
 
@@ -17092,6 +17130,7 @@ static int t23_algo_ioctl(unsigned int cmd, unsigned long arg, long *ret)
 	return 0;
 }
 
+static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg);
 static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
                                         unsigned long arg);
 
@@ -17155,6 +17194,10 @@ static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
         return ret;
     }
 
+    /* openimp #1173 fast start: vendor tx_isp_video_s_stream skips its 2nd call (ZRT 0x13cb4) */
+    if ((cmd == REGTRACE_T23_VIDIOC_STREAMON || cmd == REGTRACE_T23_VIDIOC_STREAMOFF) &&
+        t23_fs_sstream_skip())
+        return 0;
     if (cmd == REGTRACE_T23_VIDIOC_STREAMON) {
         ret = regtrace_t23_txisp_stream(1, "tx-isp-streamon");
         if (ret)
@@ -17177,6 +17220,12 @@ static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
     if (cmd == 0x8038564fU || cmd == 0xc0385650U)
         return regtrace_t23_sensor_register_ioctl(cmd, arg);
 
+    if (t23_frame_path && cmd >= 0x800456d0U && cmd <= 0x800456d3U) {
+        ret = t23_vfp_link_ioctl(cmd, arg);
+        printk(KERN_INFO "t23: tx-isp link ioctl cmd=0x%x ret=%ld (frame_path=1) pid=%d comm=%s\n",
+               cmd, ret, current->pid, current->comm);
+        return ret;
+    }
     if (isp_bypass_graph && cmd >= 0x800456d0U && cmd <= 0x800456d3U) {
         ret = t23_bypass_link_ioctl(cmd, arg);
         printk(KERN_INFO "t23: tx-isp link ioctl cmd=0x%x ret=%ld pid=%d comm=%s\n",
@@ -18959,6 +19008,80 @@ static void t23_bypass_reset(void)
     t23_bypass_graph_off_locked("bypass-reset");
     t23_bp_flag = false;
     mutex_unlock(&regtrace_framechan_stream_lock);
+}
+
+/*
+ * openimp #1173 frame_path=1: CREATE_LINKS / DESTROY_LINKS.  The vendor ioctl (0x800456d0 ->
+ * tx_isp_video_link_setup) walks configs[config] (entry 0x14 bytes: +0 source subdev name, +4 pad type,
+ * +5 pad index, +8 sink name, +0xc type, +0xd index, +0x10 flags) and links each source pad to its sink pad.
+ * Configs 0 and 1 hold only "isp-m0" -> "isp-fs" entries (pad type 2 = the pad array at +0xc8/+0xcc on
+ * both subdevs), so they are linked directly with the common link helper (open glue, not a lift; the
+ * regtrace module keeps no vendor graph for find_subdev_link_pad).  Config 2 (IVDC) needs direct_mode,
+ * which frame_path=1 does not support.  ENABLE/DISABLE (vendor tx_isp_video_link_stream -> s_stream of
+ * every subdev) stay no-ops: the regtrace tx-isp STREAMON/STREAMOFF runs the input.
+ */
+static int t23_vfp_links_config = -1;
+
+static uintptr_t t23_vfp_pad(uintptr_t sd, uint32_t idx)
+{
+    if (!sd || idx >= *(uint16_t *)(sd + 0xc8))
+        return 0;
+    return *(uint32_t *)(sd + 0xcc) + idx * 0x24;
+}
+
+static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg)
+{
+    uintptr_t core = (uintptr_t)regtrace_t23_core_sd, tab, e, src, snk;
+    int config = -1, i, n, pass;
+    long ret = 0;
+
+    if (cmd != 0x800456d0U && cmd != 0x800456d1U)
+        return 0;
+    if (cmd == 0x800456d0U && get_user(config, (int __user *)arg))
+        return -EFAULT;
+    mutex_lock(&regtrace_framechan_stream_lock);
+    if (cmd == 0x800456d1U)
+        config = t23_vfp_links_config;
+    if (config < 0 || config > 1) {
+        ret = cmd == 0x800456d1U ? 0 : -EINVAL;
+        goto out;
+    }
+    /* vendor tx_isp_video_link_setup (ZRT 0x1385c): the active config again returns 0 */
+    if (cmd == 0x800456d0U && config == t23_vfp_links_config)
+        goto out;
+    tab = *(uint32_t *)(configs + config * 8);
+    n = *(int32_t *)(configs + config * 8 + 4);
+    /* pass 0 checks every pad (exists, not streaming), pass 1 links / unlinks */
+    for (pass = 0; pass < 2 && !ret; pass++) {
+        for (i = 0; i < n; i++) {
+            e = tab + i * 0x14;
+            src = t23_vfp_pad(core, *(uint8_t *)(e + 5));
+            snk = t23_vfp_pad(t23_vfp_fs_sd, *(uint8_t *)(e + 0xd));
+            if (!src || !snk) {
+                ret = -EINVAL;
+                break;
+            }
+            if (pass == 0) {
+                if (*(uint8_t *)(src + TX_ISP_ABI_PAD_STATE_OFFSET) == TX_ISP_ABI_PADSTATE_STREAM ||
+                    *(uint8_t *)(snk + TX_ISP_ABI_PAD_STATE_OFFSET) == TX_ISP_ABI_PADSTATE_STREAM)
+                    ret = -EBUSY;
+                continue;
+            }
+            if (cmd == 0x800456d0U) {
+                tx_isp_subdev_connect_link_pair((void *)src, (void *)snk, *(uint32_t *)(e + 0x10));
+            } else {
+                tx_isp_subdev_init_link_record((void *)src);
+                tx_isp_subdev_init_link_record((void *)snk);
+                *(uint8_t *)(src + TX_ISP_ABI_PAD_STATE_OFFSET) = TX_ISP_ABI_PADSTATE_FREE;
+                *(uint8_t *)(snk + TX_ISP_ABI_PAD_STATE_OFFSET) = TX_ISP_ABI_PADSTATE_FREE;
+            }
+        }
+    }
+    if (!ret)
+        t23_vfp_links_config = cmd == 0x800456d0U ? config : -1;
+out:
+    mutex_unlock(&regtrace_framechan_stream_lock);
+    return ret;
 }
 
 /*
@@ -21125,8 +21248,9 @@ int32_t tisp_msca_Shd_ctrl(char arg1);
 static int32_t tisp_s_hldc_attr(int32_t channel, int16_t *attr);
 static int32_t tisp_g_hldc_attr(int32_t channel, int16_t *attr);
 int32_t ispcore_sensor_ops_release_all_sensor(void *core_data);
-int32_t ispcore_sensor_ops_ioctl(void *arg1);
-char* ispcore_irq_fs_work(void);
+int32_t ispcore_sensor_ops_ioctl(uintptr_t sd, uint32_t cmd, uintptr_t arg);
+static int32_t ispcore_sensor_ops_ioctl_off(uintptr_t sd, uint32_t cmd, uintptr_t arg);
+void ispcore_irq_fs_work(void);
 static void t23_fs_work_timed(struct work_struct *work)
 {
     u64 start = tx_ls_work_begin();
@@ -21562,7 +21686,7 @@ struct t23_core_channel {
 /* One legacy pad slot of the shared outpad array (0x24 bytes). */
 struct t23_subdev_pad_slot {
     uint8_t reserved_000[0x1c];
-    uint32_t state;                             /* 0x1c */
+    uint32_t event;                             /* 0x1c: pad event handler (vendor) */
     void *channel;                              /* 0x20 */
 };
 
@@ -21623,7 +21747,10 @@ static int regtrace_t23_probe_core_safe(struct platform_device *pdev)
             channel->min_height = 128;
             private_spin_lock_init((spinlock_t *)channel->mlock);
             if (pad) {
-                pad->state = 0;
+                /* vendor tx_isp_core_probe 0x6b3b0: pad +0x1c = ispcore_pad_event_handle;
+                 * the regtrace path keeps it NULL (its frame channels never send pad events) */
+                pad->event = t23_frame_path ?
+                    (uint32_t)(uintptr_t)ispcore_pad_event_handle : 0;
                 pad->channel = channel;
             }
         }
@@ -22078,6 +22205,14 @@ static int regtrace_tx_isp_core_remove(struct platform_device *pdev)
 
 static int regtrace_tx_isp_fs_probe(struct platform_device *pdev)
 {
+    /* openimp #1173 frame_path=1: the vendor frame source (framechanN with the vendor fops) */
+    if (t23_frame_path) {
+        int ret = tx_isp_fs_probe(pdev);
+
+        if (ret == 0)
+            t23_vfp_fs_sd = (uintptr_t)private_platform_get_drvdata(pdev);
+        return ret;
+    }
     if (regtrace_use_recovered_child_probes)
         return regtrace_t23_probe_fs_safe(pdev);
     return regtrace_child_probe_stub(pdev);
@@ -22085,6 +22220,11 @@ static int regtrace_tx_isp_fs_probe(struct platform_device *pdev)
 
 static int regtrace_tx_isp_fs_remove(struct platform_device *pdev)
 {
+    if (t23_frame_path) {
+        t23_vfp_fs_sd = 0;
+        t23_vfp_links_config = -1;
+        return tx_isp_fs_remove(pdev);
+    }
     if (regtrace_use_recovered_child_probes)
         return regtrace_t23_remove_fs_safe(pdev);
     return regtrace_child_remove_stub(pdev);
@@ -22862,7 +23002,8 @@ static void __init regtrace_patch_relocated_data(void)
     *(const void **)((char *)ispcore_subdev_video_ops + 0x8) = (const void *)&ispcore_link_setup;
     *(const void **)((char *)ispcore_sensor_ops + 0x0) = (const void *)&ispcore_sensor_ops_release_all_sensor;
     *(const void **)((char *)ispcore_sensor_ops + 0x4) = (const void *)&ispcore_sync_sensor_attr;
-    *(const void **)((char *)ispcore_sensor_ops + 0x8) = (const void *)&ispcore_sensor_ops_ioctl;
+    *(const void **)((char *)ispcore_sensor_ops + 0x8) = t23_frame_path ?
+        (const void *)&ispcore_sensor_ops_ioctl : (const void *)&ispcore_sensor_ops_ioctl_off;
     *(const void **)((char *)ispcore_subdev_core_ops + 0x4) = (const void *)&ispcore_core_ops_init;
     *(const void **)((char *)ispcore_subdev_core_ops + 0x1c) = (const void *)&ispcore_core_ops_ioctl;
     /*
@@ -23040,7 +23181,7 @@ void private_do_gettimeofday(struct timeval *tv)
 }
 
 
-static void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir)
+noinline void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir)
 {
     dma_sync_single_for_device(dev, addr, size, dir);
 }
@@ -34044,6 +34185,7 @@ static int32_t regtrace_t23_irq_none(const char *name, int32_t irq)
 static unsigned int regtrace_t23_vic_err_restarts;
 
 static int32_t isp_irq_handle_body(int32_t irq, void *dev_id);
+int32_t ispcore_interrupt_service_routine(uintptr_t sd);
 
 /* Hard ISR with crumbs: irq_in stays set if the CPU stops inside. */
 int32_t isp_irq_handle(int32_t irq, void *dev_id)
@@ -34148,6 +34290,41 @@ static int32_t isp_irq_handle_body(int32_t irq, void *dev_id)
         if (!regtrace_t23_valid_ptr((uintptr_t)base))
             return IRQ_NONE;
 
+        if (t23_frame_path) {
+            /*
+             * openimp #1173 frame_path=1: the vendor core ISR reads and acks the status
+             * itself and delivers the frames (FIFO -> 0x3000006 -> frame_chan_event).  The
+             * 3A hooks below keep running from the status read here (the device-proven
+             * equivalents of the vendor irq_func_cb callbacks, which stay empty with
+             * frame_path=1: see system_irq_func_set).  A bit set between this read and the
+             * vendor's own read is acked without reaching the hooks (one frame of
+             * statistics at most).
+             */
+            int32_t vret;
+
+            status0 = readl(base + 0xb4);
+            vret = ispcore_interrupt_service_routine((uintptr_t)sd);
+            tx_ls_isr(&status0, 1);
+            regtrace_t23_core_irq_count++;
+            if (regtrace_t23_log_irq_count(regtrace_t23_core_irq_count))
+                printk(KERN_INFO "t23: core irq=%d count=%u status=0x%x vendor isr=%d (frame_path=1)\n",
+                       irq, regtrace_t23_core_irq_count, status0, vret);
+            if (status0 & 1U)
+                t23x_frame_done_wakeup();
+            if ((status0 & 1U) && ACCESS_ONCE(regtrace_t23_core_started))
+                t23_osd_commit();
+            regtrace_t23_source_ae_stats_irq(status0, regtrace_t23_core_irq_count);
+            regtrace_t23_source_awb_stats_irq(status0, regtrace_t23_core_irq_count);
+            t23_adrlift_irq(status0);
+            t23_af_irq(status0);
+            if (ACCESS_ONCE(regtrace_t23_bayer_pending) != UINT_MAX) {
+                system_reg_write(0x8U, ACCESS_ONCE(regtrace_t23_bayer_pending));
+                ACCESS_ONCE(regtrace_t23_bayer_pending) = UINT_MAX;
+            }
+            if (!status0)
+                return regtrace_t23_irq_none("core", irq);
+            return IRQ_HANDLED;
+        }
         status0 = readl(base + 0xb4);
         tx_ls_isr(&status0, 1);
         if (status0) {
@@ -36281,60 +36458,90 @@ ivdc_pad_event_handle0x698:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d580 origin=model_output original=fs_activate_module */
+
+/* openimp #1173: word access to the vendor frame-channel / vb2 records by byte offset */
+#define FC32(c, o)	(*(uint32_t *)((char *)(c) + (o)))
+#define FCS32(c, o)	(*(int32_t *)((char *)(c) + (o)))
+#define FC8(c, o)	(*(uint8_t *)((char *)(c) + (o)))
+#define FCP(c, o)	((void *)((char *)(c) + (o)))
+#define FC_BAD(p)	((p) == 0 || (uint32_t)(p) > 0xfffff000u)
+
+/*
+ * openimp #1173: vendor fs_activate_module(sd) (tx-isp-t23.ko 7695c89c, nm 0xd340, 43 insns), fresh lift (was a
+ * stub).  Frame source in state 1 (+0xe4): every channel record (+0xdc, 0x2ec bytes, +0xe0 count) in state 1
+ * (+0x2d0) goes to 2; a channel in any other state stops it with -1 (the records already moved stay at 2).
+ * Then the frame source is state 2.  NULL / error pointer: -22.  Called at the first /dev/tx-isp open with
+ * frame_path=1 (vendor tx_isp_open activates every subdev).
+ */
 int32_t fs_activate_module(void *arg1)
 {
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
+	uintptr_t sd = (uintptr_t)arg1, ch;
+	int32_t i;
+
+	if (FC_BAD(sd))
+		return -22;
+	if (FC32(sd, 0xe4) != 1)
+		return 0;
+	for (i = 0; i < FCS32(sd, 0xe0); i++) {
+		ch = FC32(sd, 0xdc) + i * 0x2ec;
+		if (FC32(ch, 0x2d0) != 1) {
+			isp_printf(2, LC84, i);
+			return -1;
+		}
+		FC32(ch, 0x2d0) = 2;
+	}
+	FC32(sd, 0xe4) = 2;
+	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d62c origin=fragment_seed original=__enqueue_in_driver */
 /*
- * Frame-source buffer submitted through the queue.  The v4l2_buffer prefix
- * is followed by the owning channel, the two buffer-state words and the
- * internal buffer record that is passed as the remote-event payload.
+ * openimp #1173: vendor __enqueue_in_driver (tx-isp-t23.ko 7695c89c, nm 0xd3ec, 32 insns), fresh lift.
+ * vb +0x44 queue (chan + 0x24), +0x48 state, +0x4c byte state, +0x68 the driver's buffer descriptor;
+ * queue +0x298 (chan +0x2bc) pad, +0x29c (chan +0x2c0) channel index.  Returns the event result (the
+ * old lift returned 0).  Only the vendor frame path (frame_channel_unlocked_ioctl) calls it.
  */
-struct t23_enqueue_channel {
-    u8 vbq[0x298];
-    void *pad;              /* +0x298: remote sub-device handling the event */
-    u32 index;              /* +0x29c: frame-channel index for the error log */
-};
-
-struct t23_enqueue_buffer {
-    u8 v4l2_buf[0x44];
-    struct t23_enqueue_channel *queue;  /* +0x44: owning frame channel */
-    u32 state;                          /* +0x48: buffer state */
-    u8 slot_state;                      /* +0x4c: secondary state */
-    u8 padding[0x1b];
-    u8 buffer[];                        /* +0x68: event payload */
-};
-
-int32_t __enqueue_in_driver(uintptr_t a0)
+int32_t __enqueue_in_driver(uintptr_t vb)
 {
-    struct t23_enqueue_buffer *vb = (struct t23_enqueue_buffer *)a0;
-    struct t23_enqueue_channel *chan = vb->queue;
-    int32_t ret;
+	uintptr_t q = FC32(vb, 0x44);
+	int32_t ret;
 
-    vb->state = TX_ISP_FRAME_SLOT_ACTIVE;
-    vb->slot_state = TX_ISP_FRAME_SLOT_ACTIVE;
-
-    ret = tx_isp_send_event_to_remote(chan->pad,
-                                      TX_ISP_FRAME_EVENT_QUEUE_BUFFER,
-                                      vb->buffer);
-    if (ret == 0)
-        return 0;
-    if (ret == -ENOIOCTLCMD)
-        return 0;
-
-    isp_printf(2, "Failed to qbuf to driver; chan%d!\n", chan->index);
-    return 0;
+	FC32(vb, 0x48) = 3;		/* VB2_BUF_STATE_ACTIVE */
+	FC8(vb, 0x4c) = 3;
+	ret = tx_isp_send_event_to_remote((void *)FC32(q, 0x298), 0x3000005, (void *)(vb + 0x68));
+	if (ret != 0 && ret != -515)
+		isp_printf(2, "Failed to qbuf to driver; chan%d!\n", FC32(q, 0x29c));
+	return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d6ac origin=fragment_seed original=__vb2_queue_cancel */
-void __vb2_queue_cancel(uintptr_t a0)
+/*
+ * openimp #1173: vendor __vb2_queue_cancel(q) (tx-isp-t23.ko 7695c89c, nm 0xd46c, 67 insns), fresh lift
+ * (was a compile stub).  q = chan + 0x24: a streaming queue tells the pad (q +0x298) event 0x3000004, the
+ * streaming bit (byte q +0x20c) is cleared, queued (q +0x1ec) and done (q +0x1f8) lists are emptied, the
+ * queued (q +0x1dc) and done (q +0x200) counts zeroed, the pad gets 0x3000008, done waiters (q +0x204)
+ * are woken and every buffer record's state (+0x48) becomes 0 (DEQUEUED).
+ */
+void __vb2_queue_cancel(uintptr_t q)
 {
-    /* one-off compile triage stub for malformed recovered body */
-    return;
+	unsigned long flags = 0;
+	uint32_t i;
+
+	if (FC_BAD(q))
+		return;
+	if (FC32(q, 0x20c) & 1)
+		tx_isp_send_event_to_remote((void *)FC32(q, 0x298), 0x3000004, NULL);
+	FC8(q, 0x20c) &= 0xfe;
+	FC32(q, 0x1ec) = q + 0x1ec;
+	FC32(q, 0x1f0) = q + 0x1ec;
+	__private_spin_lock_irqsave((void *)(q + 0x200), &flags);
+	FC32(q, 0x1f8) = q + 0x1f8;
+	FC32(q, 0x1fc) = q + 0x1f8;
+	FC32(q, 0x1f4) = 0;
+	FC32(q, 0x200) = 0;
+	private_spin_unlock_irqrestore((void *)(q + 0x200), flags);
+	tx_isp_send_event_to_remote((void *)FC32(q, 0x298), 0x3000008, NULL);
+	private_wake_up_all((wait_queue_head_t *)(q + 0x204));
+	for (i = 0; i < FC32(q, 0x1e8); i++)
+		FC32(FC32(q, 0xe8 + 4 * i), 0x48) = 0;
 }
 
 /*
@@ -36362,138 +36569,63 @@ struct t23_vb2_streamoff_channel {
     int state;                  /* enum t23_module_state */
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d7b8 origin=model_output original=__frame_channel_vb2_streamoff */
+/*
+ * openimp #1173: vendor __frame_channel_vb2_streamoff(chan, type) (tx-isp-t23.ko 7695c89c, nm 0xd578,
+ * 80 insns), fresh lift.  The vendor waits at most 21 x 10 ms for the done count (+0x224) to reach
+ * num_buffers (+0x20c), printing once; the old lift waited forever and read the lifted-code word
+ * direct_mode instead of the module parameter.  Third argument unused (old prototype kept).
+ */
 int32_t __frame_channel_vb2_streamoff(struct t23_vb2_streamoff_channel *chan,
                                       int32_t stream_type, int32_t unused)
 {
-    uint32_t *wait_ticks;
+	uintptr_t c = (uintptr_t)chan;
+	int i;
 
-    (void)unused;
-
-    if (chan->queue.type != stream_type) {
-        isp_printf(2, "streamon: invalid stream type\n");
-        return -EINVAL;
-    }
-
-    if ((chan->stream_flags & 1) == 0) {
-        isp_printf(1, "streamoff: not streaming\n");
-        return -EINVAL;
-    }
-
-    wait_ticks = NULL;
-
-    while (chan->done_count < chan->num_buffers) {
-        private_msleep(10);
-
-        if (wait_ticks != NULL) {
-            wait_ticks = wait_ticks + 1;
-        } else {
-            /* #1131: OEM 0xd86c printk($LC4, q->num_buffers, q->done_count) */
-            printk(t23_jr_wait_stop, chan->num_buffers, chan->done_count);
-            wait_ticks = wait_ticks + 1;
-        }
-    }
-
-    printk(t23_jr_streamoff_stop); /* #1131: OEM 0xd88c printk($LC5) */
-
-    if (chan->index == 0 && direct_mode != 0)
-        g_banks = 0;
-
-    __vb2_queue_cancel((uintptr_t)&chan->vbq); /* #1131: OEM 0xd8bc __vb2_queue_cancel */
-    chan->state = 3;
-
-    return 0;
+	(void)unused;
+	if (FC32(c, 0x24) != (uint32_t)stream_type) {
+		isp_printf(2, "streamon: invalid stream type\n");
+		return -EINVAL;
+	}
+	if (!(FC32(c, 0x230) & 1)) {
+		isp_printf(1, "streamoff: not streaming\n");
+		return -EINVAL;
+	}
+	for (i = 0; i != 21 && FC32(c, 0x224) < FC32(c, 0x20c); i++) {
+		private_msleep(10);
+		if (i == 0)
+			printk(t23_jr_wait_stop, FC32(c, 0x20c), FC32(c, 0x224));	/* #1131: OEM 0xd62c */
+	}
+	printk(t23_jr_streamoff_stop);	/* #1131: OEM 0xd64c */
+	if (FC32(c, 0x2c0) == 0 && t23_ivdc_direct_mode != 0)
+		g_banks = 0;
+	__vb2_queue_cancel(c + 0x24);
+	FC32(c, 0x2d0) = 3;
+	return 0;
 }
 
 /*
- * VB2 queue layout as __vb2_queue_free() sees it.  The recovered body keeps
- * the queue base in a uint32_t *, so its slot index, its list-head self
- * pointers and its done-lock pointer are all scaled by four: the words
- * written at queued_list/done_list hold the addresses of the queued_lift/
- * done_lift aliases, and the done lock is taken at done_lock_lift.  The
- * aliases keep the recovered addressing visible instead of hiding it in
- * scaled casts (the vendor body uses the list fields themselves).
+ * openimp #1173: vendor __vb2_queue_free(q, n) (tx-isp-t23.ko 7695c89c, nm 0xd6b8, 59 insns), readable.
+ * q = chan + 0x24: frees the last n buffer records (q +0xe8 = chan +0x10c bufs[], q +0x1e8 = chan +0x20c
+ * num_buffers, re-read every pass like the vendor), empties the queued list (q +0x1ec) and, under the
+ * done lock (q +0x200), the done list (q +0x1f8), then tells the pad (q +0x298) event 0x3000008.
  */
-struct t23_vb2_queue_view {
-    u8 reserved_000[0xe8];
-    void *bufs[64];                 /* +0xe8: descriptor slots */
-    u32 num_buffers;                /* +0x1e8 */
-    struct list_head queued_list;   /* +0x1ec */
-    u32 queued_count;               /* +0x1f4 */
-    struct list_head done_list;     /* +0x1f8 */
-    u32 done_lock;                  /* +0x200 */
-    u32 done_count;                 /* +0x204 */
-    u8 done_wq[0x90];               /* +0x208: wait queue and streaming bits */
-    void *remote;                   /* +0x298: owning channel's pad */
-    u8 reserved_29c[0x7b0 - 0x29c];
-    struct list_head queued_lift;   /* +0x7b0: lift-scaled queued head */
-    u8 reserved_7b8[0x7e0 - 0x7b8];
-    struct list_head done_lift;     /* +0x7e0: lift-scaled done head */
-    u8 reserved_7e8[0x800 - 0x7e8];
-    u32 done_lock_lift;             /* +0x800: lift-scaled done lock */
-};
-
-/*
- * Recovered slot walk of __vb2_queue_free().  The queue base is a uint32_t *
- * in the lifted body, so one index unit is a 32-bit word: the walk starts
- * at num_buffers - LIFT_SCALE * count, advances four words per iteration
- * and frees the descriptor three slots above the stepped pointer.
- */
-#define T23_VB2_QUEUE_LIFT_SCALE  sizeof(uint32_t)
-#define T23_VB2_QUEUE_SLOT_STEP   (T23_VB2_QUEUE_LIFT_SCALE * sizeof(void *))
-#define T23_VB2_QUEUE_FREED_WORD  (offsetof(struct t23_vb2_queue_view, bufs) + \
-                                   3 * sizeof(void *) - T23_VB2_QUEUE_SLOT_STEP)
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d8f8 origin=fragment_seed original=__vb2_queue_free */
-int32_t __vb2_queue_free(struct t23_vb2_queue_view *queue, uint32_t count)
+int32_t __vb2_queue_free(uintptr_t q, uint32_t n)
 {
-    unsigned long flags = 0;
-    uint32_t index;
-    uint8_t *slot;
-    int more;
+	unsigned long flags = 0;
+	uint32_t i;
 
-    BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, bufs) != 0xe8);
-    BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, num_buffers) != 0x1e8);
-    BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, queued_list) != 0x1ec);
-    BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, done_list) != 0x1f8);
-    BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, done_lock) != 0x200);
-    BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, remote) != 0x298);
-    BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, queued_lift) != 0x7b0);
-    BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, done_lift) != 0x7e0);
-    BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, done_lock_lift) != 0x800);
-
-    /*
-     * The recovered slot index is word-scaled: the walk starts at
-     * num_buffers - LIFT_SCALE * count, advances four words per iteration
-     * and frees the descriptor three slots above the stepped pointer.
-     * This is the lift's form of the vendor one-slot walk over
-     * bufs[num_buffers - count]; keep it exactly.
-     */
-    index = queue->num_buffers - T23_VB2_QUEUE_LIFT_SCALE * count;
-    slot = (uint8_t *)((uintptr_t)queue + T23_VB2_QUEUE_LIFT_SCALE * index);
-    for (;;) {
-        more = index < queue->num_buffers;
-        slot += T23_VB2_QUEUE_SLOT_STEP;
-        if (!more)
-            break;
-        private_kfree(*(void **)(slot + T23_VB2_QUEUE_FREED_WORD));
-        index += T23_VB2_QUEUE_LIFT_SCALE;
-        *(void **)(slot + T23_VB2_QUEUE_FREED_WORD) = NULL;
-    }
-
-    queue->num_buffers -= count;
-
-    queue->queued_list.next = &queue->queued_lift;
-    queue->queued_list.prev = &queue->queued_lift;
-
-    __private_spin_lock_irqsave((spinlock_t *)&queue->done_lock_lift, &flags);
-    queue->done_list.next = &queue->done_lift;
-    queue->done_list.prev = &queue->done_lift;
-    private_spin_unlock_irqrestore((spinlock_t *)&queue->done_lock_lift, flags);
-
-    tx_isp_send_event_to_remote(queue->remote, 0x3000008, NULL);
-
-    return 0;
+	for (i = FC32(q, 0x1e8) - n; i < FC32(q, 0x1e8); i++) {
+		private_kfree((void *)FC32(q, 0xe8 + 4 * i));
+		FC32(q, 0xe8 + 4 * i) = 0;
+	}
+	FC32(q, 0x1e8) -= n;
+	FC32(q, 0x1ec) = q + 0x1ec;
+	FC32(q, 0x1f0) = q + 0x1ec;
+	__private_spin_lock_irqsave((void *)(q + 0x200), &flags);
+	FC32(q, 0x1f8) = q + 0x1f8;
+	FC32(q, 0x1fc) = q + 0x1f8;
+	private_spin_unlock_irqrestore((void *)(q + 0x200), flags);
+	return tx_isp_send_event_to_remote((void *)FC32(q, 0x298), 0x3000008, NULL);
 }
 
 /* Frame-source channel stride and the two words the slake path touches. */
@@ -36539,55 +36671,32 @@ typedef void (*t23_fs_streamoff_fn)(uintptr_t channel, uint32_t streamoff);
                                       T23_FS_CHANNEL_STREAMOFF_OFFSET))
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d9e4 origin=fragment_seed original=fs_slake_module */
-int fs_slake_module(struct tx_isp_subdev *sd)
+/*
+ * openimp #1173: vendor fs_slake_module(sd) (tx-isp-t23.ko 7695c89c, nm 0xd7a4, 62 insns), fresh lift (the old
+ * body called the queue record as a function).  Frame source not in state 1: every channel record streaming
+ * (state 4) is stopped (__frame_channel_vb2_streamoff(chan, queue type +0x24), __vb2_queue_free(chan + 0x24,
+ * buffer count +0x20c)); every channel and the frame source go to state 1.  NULL / error pointer: -22.
+ * Called at the last /dev/tx-isp close with frame_path=1 (vendor tx_isp_release slakes every subdev).
+ */
+int fs_slake_module(struct tx_isp_subdev *arg1)
 {
-    int32_t result = -EINVAL;
+	uintptr_t sd = (uintptr_t)arg1, ch;
+	int32_t i;
 
-    BUILD_BUG_ON(offsetof(struct t23_fs_slake_view, channels) !=
-                 T23_FS_CHANNELS_OFFSET);
-    BUILD_BUG_ON(offsetof(struct t23_fs_slake_view, channel_count) !=
-                 T23_FS_CHANNEL_COUNT_OFFSET);
-    BUILD_BUG_ON(offsetof(struct t23_fs_slake_view, initialized) !=
-                 T23_FS_INITIALIZED_OFFSET);
-    BUILD_BUG_ON(offsetof(struct t23_fs_slake_channel, state) !=
-                 T23_FS_CHANNEL_STATE_OFFSET);
-    BUILD_BUG_ON(sizeof(struct t23_fs_slake_channel) != T23_FS_CHANNEL_STRIDE);
-
-    if (sd == NULL)
-        return result;
-
-    if ((uintptr_t)sd >= (uintptr_t)0xfffff001)
-        return result;
-
-    result = 0;
-
-    if (*(uint32_t *)((char *)sd + T23_FS_INITIALIZED_OFFSET) != 1) {
-        uint32_t *index = 0;
-        uint32_t count =
-            *(uint32_t *)((char *)sd + T23_FS_CHANNEL_COUNT_OFFSET);
-        uintptr_t channels =
-            *(uint32_t *)((char *)sd + T23_FS_CHANNELS_OFFSET);
-
-        while (index < count) {
-            uintptr_t channel =
-                (uintptr_t)index * T23_FS_CHANNEL_STRIDE + channels;
-
-            if (T23_FS_CHANNEL_STATE(channel) != 4) {
-                T23_FS_CHANNEL_STATE(channel) = 1;
-            } else {
-                T23_FS_CHANNEL_STREAMOFF_FN(channel)(
-                    channel, T23_FS_CHANNEL_STREAMOFF_WORD(channel));
-                T23_FS_CHANNEL_STATE(channel) = 1;
-            }
-
-            index = (uint32_t *)((uintptr_t)index + 1);
-        }
-
-        *(uint32_t *)((char *)sd + T23_FS_INITIALIZED_OFFSET) = 1;
-        return 0;
-    }
-
-    return result;
+	if (FC_BAD(sd))
+		return -22;
+	if (FC32(sd, 0xe4) == 1)
+		return 0;
+	for (i = 0; i < FCS32(sd, 0xe0); i++) {
+		ch = FC32(sd, 0xdc) + i * 0x2ec;
+		if (FC32(ch, 0x2d0) == 4) {
+			__frame_channel_vb2_streamoff((struct t23_vb2_streamoff_channel *)ch, FC32(ch, 0x24), 0);
+			__vb2_queue_free(ch + 0x24, FC32(ch, 0x20c));
+		}
+		FC32(ch, 0x2d0) = 1;
+	}
+	FC32(sd, 0xe4) = 1;
+	return 0;
 }
 
 /* enum tx_isp_module_state values relevant to the frame channel */
@@ -36668,29 +36777,23 @@ struct t23_frame_channel_abi {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000dadc origin=fragment_seed original=frame_channel_release */
+/*
+ * openimp #1173: vendor frame_channel_release (tx-isp-t23.ko 7695c89c, nm 0xd89c, 30 insns), fresh lift.
+ * A bad channel is -EINVAL (old lift: 0); a running channel (state 4) is streamed off and its buffers
+ * freed from the embedded queue at +0x24 (old lift: chan + 144), then it is back to ACTIVATE.
+ */
 static int32_t frame_channel_release(struct inode *inode, struct file *file)
 {
-	struct t23_frame_channel_abi *chan = file->private_data;
+	uintptr_t chan = (uintptr_t)file->private_data;
 
 	(void)inode;
-
-	if (chan == NULL || (uint32_t)(uintptr_t)chan >= 0xfffff001u)
+	if (FC_BAD(chan))
+		return -EINVAL;
+	if (FC32(chan, 0x2d0) != T23_MODULE_RUNNING)
 		return 0;
-
-	if (chan->state != T23_MODULE_RUNNING)
-		return 0;
-
-	__frame_channel_vb2_streamoff(chan, chan->queue.type, 0);
-	/*
-	 * The recovered release (and the OEM object it came from) hands
-	 * __vb2_queue_free() an interior word index of the channel record,
-	 * not the embedded vbq base that frame_channel_open() passes.  Keep
-	 * the exact operand; changing it to &chan->vbq would change the
-	 * machine code.
-	 */
-	__vb2_queue_free((uintptr_t)((uintptr_t *)chan + 36), chan->num_buffers);
-	chan->state = T23_MODULE_ACTIVATE;
-
+	__frame_channel_vb2_streamoff((struct t23_vb2_streamoff_channel *)chan, FC32(chan, 0x24), 0);
+	__vb2_queue_free(chan + 0x24, FC32(chan, 0x20c));
+	FC32(chan, 0x2d0) = T23_MODULE_ACTIVATE;
 	return 0;
 }
 
@@ -37182,7 +37285,7 @@ int32_t __fill_v4l2_buffer(void *src, void *dst)
     struct t23_frame_queue *queue = buf->queue;
     uint32_t flags;
     int32_t result;
-    int32_t state;
+    uint32_t state;     /* openimp #1173: the vendor tests the state unsigned (sltiu at 0xde04) */
 
     BUILD_BUG_ON(offsetof(struct t23_frame_buffer, flags) != 0x0c);
     BUILD_BUG_ON(offsetof(struct t23_frame_buffer, reserved2) != 0x3c);
@@ -37227,630 +37330,246 @@ int32_t __fill_v4l2_buffer(void *src, void *dst)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000e0a8 origin=fragment_seed original=frame_chan_event */
+/*
+ * openimp #1173: vendor frame_chan_event(pad, event, buf) (tx-isp-t23.ko 7695c89c, nm 0xde68, 453 insns),
+ * fresh lift (was machine code).  Event 0x3000006 = "buffer done" from the MSCA channel; buf +0x08 the
+ * written address, +0x14 0 = DMA-done interrupt / 1 = pre-dequeue event, +0x18 the line count (low 16 bits).
+ * pad +0 the sd (sd +0xdc: channel records, 0x2ec bytes each), pad +4 (byte) the slot.  Channel record:
+ * +0x210 queued list (vb +0x58 node), +0x218 queued count, +0x21c done list (vb +0x60 node), +0x224 done
+ * count, +0x228 done waitqueue, +0x238 pre-dequeue pending, +0x244 max lines, +0x2c0 channel index,
+ * +0x2c4 lock, +0x2d4 completion, +0x2e4 error count.  vb: +0x14/+0x18 time stamp (s / us), +0x2c, +0x34
+ * buffer address, +0x40 flags (pre-dequeue: lines << 16 | 1), +0x48 state, +0x4c byte state (0x65 matched,
+ * 0x66 done), +0x54 done counter.  Buffers queued ahead of the matched one are completed too (the vendor
+ * prints the skip); while a channel's day/night drop counter runs, the head buffer goes back to the driver.
+ */
+#define FCE_VB(node)	((node) - 0x58)
+#define FCB(g)		(*(uint8_t *)&(g))	/* the vendor's 1-byte flag in our word */
+
 static int32_t frame_chan_event(uintptr_t a0, uint32_t a1, uintptr_t a2)
 {
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t *local_38 = 0;
-    uint32_t local_3c = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uintptr_t *s5 = 0;
-    uintptr_t *s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    v0 = -22;
-    if (a0 == 0) { goto frame_chan_event0x70c; }
-
-    v1 = a0 < -4095;
-
-    /* asm: e0b4:	54600003 	bnezl	v1,e0c4 <frame_chan_event+0x1c> */
-
-    v0 = 50331648;
-
-    /* asm: e0c0:	00000000 	nop */
-
-    v0 = v0 + 6;
-
-    int _bc_a1_7 = a1 == v0;
-    v0 = 0;
-    if (_bc_a1_7) { goto frame_chan_event0x30; }
-
-    return (int32_t)v0;
-
-    /* asm: e0d4:	00000000 	nop */
-
-frame_chan_event0x30:
-
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    s1 = a2;
-    v0 = *(uint32_t *)((char *)v0 + 220);
-    s0 = *(uint8_t *)((char *)a0 + 4);
-
-    local_30 = 0;
-    if (a2 != 0) { goto frame_chan_event0xb0; }
-
-    { __asm__ volatile("" : : "r"(&LC35)); v0 = (uintptr_t *)isp_printf(1, t23_pf_63, t23_pf_62, 85); }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)dump_msca_regs)(a0);
-
-    goto frame_chan_event0x6e0;
-
-frame_chan_event0xb0:
-    s0 = ((uintptr_t)s0 * 748) + (uintptr_t)v0;
-    s7 = s0 + 708;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s0 + 708, &local_30);
-
-    v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
-
-    /* asm: e184:	50400077 	beqzl	v0,e364 <frame_chan_event+0x2bc> */
-
-    s3 = *(uint32_t *)((char *)s0 + 528);
-    v0 = *(uint32_t *)((char *)s0 + 704);
-
-    /* asm: e190:	54400074 	bnezl	v0,e364 <frame_chan_event+0x2bc> */
-
-    s3 = *(uint32_t *)((char *)s0 + 528);
-    v0 = *(uint32_t *)((char *)s1 + 20);
-
-    int _bc_v0_22 = v0 == 0;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
-    if (_bc_v0_22) { goto frame_chan_event0x214; }
-
-    v0 = *(uint32_t *)((char *)s0 + 528);
-    s3 = s0 + 528;
-
-    /* asm: e1ac:	56620006 	bnel	s3,v0,e1c8 <frame_chan_event+0x120> */
-
-    v1 = *(uint32_t *)((char *)v0 + -36);
-    v1 = (uintptr_t)&ivdc_threshold_line;
-
-frame_chan_event0x110:
-    v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_drop));
-    v0 = v0 + 1;
-
-    *(uint32_t *)((char *)v1 + 1012) = v0;
-    goto frame_chan_event0x6c8;
-
-    v0 = 2684354560;
-    v0 = (uintptr_t)v0 | v1;
-
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = 305397760;
-    v0 = v0 + 22136;
-
-    int _bc_v1_30 = v1 == v0;
-    v1 = (uintptr_t)&ivdc_threshold_line;
-    if (_bc_v1_30) { goto frame_chan_event0x110; }
-
-    v0 = *(uint32_t *)((char *)s1 + 24);
-    v1 = *(uint32_t *)((char *)s0 + 580);
-    s2 = (uintptr_t)v0 & 65535;
-
-    s5 = (uintptr_t *)&ivdc_threshold_line;
-    if (v1 == s2) { goto frame_chan_event0x15c; }
-
-    v0 = (uintptr_t)v0 & 65535;
-
-    /* asm: e1fc:	5440000c 	bnezl	v0,e230 <frame_chan_event+0x188> */
-
-    s6 = *(uint32_t *)((char *)s0 + 528);
-
-frame_chan_event0x15c:
-    v1 = *(uint8_t *)((char *)((char *)&isp_ch0_pre_dequeue_intc_ahead));
-    v0 = 1;
-
-    a1 = (uint32_t *)&LC36;
-    if (v1 == v0) { goto frame_chan_event0x184; }
-
-    { __asm__ volatile("" : : "r"(&LC36)); v0 = (uintptr_t *)isp_printf(1, t23_pf_61, s2); }
-
-frame_chan_event0x184:
-    s6 = *(uint32_t *)((char *)s0 + 528);
-    v1 = 1;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
-    *(uint8_t *)((char *)((char *)&isp_ch0_pre_dequeue_flag)) = v1;
-
-    *(uint8_t *)((char *)s5 + 1010) = 0;
-    if (s3 != s6) { goto frame_chan_event0x1bc; }
-
-    { __asm__ volatile("" : : "r"(&LC37)); v0 = (uintptr_t *)isp_printf(2, t23_pf_60); }
-
-    v0 = (uintptr_t *)&private_spin_unlock_irqrestore;
-    goto frame_chan_event0x6cc;
-
-frame_chan_event0x1bc:
-    s3 = s6 - 88;
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&ivdc_threshold_line, (void *)(uintptr_t)(s6 - 88), 104);
-
-    v0 = (uintptr_t)s2 << 16;
-    v0 = (uintptr_t)v0 | 1;
-    s5 = s5 + 1016;
-
-    *(uint32_t *)((char *)s6 + -24) = v0;
-    v1 = (uintptr_t)&ivdc_threshold_line;
-    *(uint32_t *)((char *)s5 + 64) = v0;
-    v0 = (uintptr_t *)&isp_ch0_pre_dequeue_valid_lines;
-    *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_valid_lines)) = s2;
-    v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pdq_cnt));
-    *(uint8_t *)((char *)s0 + 568) = 0;
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)((char *)&isp_ch0_pdq_cnt)) = v0;
-
-    s2 = 0;
-    goto frame_chan_event0x394;
-
-frame_chan_event0x214:
-    a2 = *(uint32_t *)((char *)((char *)&ch0_pre_dequeue_vb + 0x34));
-    a3 = *(uint32_t *)((char *)s1 + 8);
-
-    a1 = (uint32_t *)&LC38;
-    if (a2 == a3) { goto frame_chan_event0x238; }
-
-    { __asm__ volatile("" : : "r"(&LC38)); v0 = (uintptr_t *)isp_printf(1, t23_pf_59, a2, a3); }
-
-frame_chan_event0x238:
-    v0 = (uintptr_t *)&ivdc_threshold_line;
-
-    a0 = *(uint8_t *)((char *)((char *)&isp_ch0_pre_dequeue_intc_ahead));
-    v1 = 1;
-
-    s1 = v0;
-    if (a0 != v1) { goto frame_chan_event0x264; }
-
-    { __asm__ volatile("" : : "r"(&LC39)); v0 = (uintptr_t *)isp_printf(2, t23_pf_58); }
-
-frame_chan_event0x264:
-    v0 = (uintptr_t *)&ivdc_threshold_line;
-
-    v1 = *(uint8_t *)((char *)((char *)&isp_ch0_pre_dequeue_flag));
-    s0 = 1;
-
-    a1 = (uint32_t *)&LC40;
-    if (v1 != s0) { goto frame_chan_event0x280; }
-
-    *(uint8_t *)((char *)v0 + 1008) = 0;
-    goto frame_chan_event0x6c8;
-
-frame_chan_event0x280:
-    { __asm__ volatile("" : : "r"(&LC40)); v0 = (uintptr_t *)isp_printf(1, t23_pf_57); }
-
-    v1 = (uintptr_t)&ivdc_threshold_line;
-
-    v0 = *(uint8_t *)((char *)((char *)&isp_ch0_pre_dequeue_intc_ahead_cnt));
-    *(uint8_t *)((char *)((char *)&isp_ch0_pre_dequeue_intc_ahead)) = s0;
-    v0 = v0 + 1;
-    *(uint8_t *)((char *)((char *)&isp_ch0_pre_dequeue_intc_ahead_cnt)) = v0;
-    v1 = (uintptr_t)&ivdc_threshold_line;
-    v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pdq_intc_cnt));
-    v0 = v0 + 1;
-
-    *(uint32_t *)((char *)v1 + 1000) = v0;
-    goto frame_chan_event0x6c8;
-
-    s2 = 0;
-    s3 = s3 - 88;
-    s6 = s0 + 528;
-
-frame_chan_event0x2c8:
-    v0 = s3 + 88;
-
-    if (s6 == v0) { goto frame_chan_event0x308; }
-
-    v1 = *(uint32_t *)((char *)s3 + 52);
-    v0 = *(uint32_t *)((char *)s1 + 8);
-
-    /* asm: e384:	54620006 	bnel	v1,v0,e3a0 <frame_chan_event+0x2f8> */
-
-    s3 = *(uint32_t *)((char *)s3 + 88);
-    v0 = 101;
-
-    *(uint8_t *)((char *)s3 + 76) = v0;
-    if (s2 == 0) { goto frame_chan_event0x394; }
-
-    a2 = *(uint32_t *)((char *)(s0) + 704);
-    goto frame_chan_event0x314;
-
-    s2 = s2 + 1;
-    s2 = (uintptr_t)s2 & 255;
-
-    s3 = s3 - 88;
-    goto frame_chan_event0x2c8;
-
-frame_chan_event0x308:
-    s3 = 0;
-    if (s2 == 0) { goto frame_chan_event0x65c; }
-
-    a2 = *(uint32_t *)((char *)s0 + 704);
-
-frame_chan_event0x314:
-    { __asm__ volatile("" : : "r"(&LC41)); v0 = (uintptr_t *)isp_printf(1, t23_pf_56, a2, s2); }
-
-    s5 = *(uint32_t *)((char *)s0 + 528);
-    v1 = (uintptr_t)&LC42;
-    s5 = s5 - 88;
-
-frame_chan_event0x340:
-    v0 = s5 + 88;
-
-    a1 = v1;
-    if (s6 == v0) { goto frame_chan_event0x36c; }
-
-    local_38 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(1);
-
-    s5 = *(uint32_t *)((char *)s5 + 88);
-    v1 = local_38;
-
-    s5 = s5 - 88;
-    goto frame_chan_event0x340;
-
-frame_chan_event0x36c:
-    { __asm__ volatile("" : : "r"(&LC43)); v0 = (uintptr_t *)isp_printf(1, t23_pf_55, *(uint32_t *)((char *)(s1) + 8), *(uint32_t *)((char *)(s1) + 24)); }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)dump_msca_regs)(a0);
-
-frame_chan_event0x394:
-    s5 = 0;
-    if (s3 == 0) { goto frame_chan_event0x65c; }
-
-    s3 = 0;
-    s5 = s5 + 2640;
-    s8 = (uintptr_t)&isp_printf;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)(s0) + 528)) + -12) = 102;
-    local_3c = (*(uint32_t *)((char *)(s0) + 528)) - 88;
-    local_38 = *(uint32_t *)((char *)(s0) + 528);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(&local_28, &private_getrawmonotonic);
-
-    v0 = local_38;
-    a1 = 1000;
-    a0 = *(uint32_t *)((char *)v0 + -4);
-    v1 = local_3c;
-    a0 = a0 + 1;
-    *(uint32_t *)((char *)v0 + -4) = a0;
-    a0 = local_28;
-    *(uint32_t *)((char *)v0 + -68) = a0;
-    a0 = local_2c;
-    *(uint32_t *)((char *)v0 + -44) = 0;
-
-    /* asm: e4c0:	0085001a 	div	zero,a0,a1 */
-
-    a1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint32_t *)((char *)v0 + -64) = a0;
-    a0 = *(uint32_t *)((char *)v0 + 4);
-    *(uint32_t *)((char *)a1 + 4) = a0;
-    *(uint32_t *)((char *)a0 + 0) = a1;
-    a0 = 1048576;
-    a0 = a0 + 256;
-    *(uint32_t *)((char *)v0 + 0) = a0;
-    a0 = 2097152;
-    a0 = a0 + 512;
-    *(uint32_t *)((char *)v0 + 4) = a0;
-    a0 = *(uint32_t *)((char *)s0 + 536);
-    a0 = a0 - 1;
-    *(uint32_t *)((char *)s0 + 536) = a0;
-    a0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
-
-    /* asm: e504:	50800005 	beqzl	a0,e51c <frame_chan_event+0x474> */
-
-    a0 = *(uint32_t *)((char *)v0 + -24);
-    a0 = *(uint32_t *)((char *)s0 + 704);
-
-    if (a0 == 0) { goto frame_chan_event0x484; }
-
-    a0 = *(uint32_t *)((char *)v0 + -24);
-    a1 = 4294901760;
-    a0 = a0 & a1;
-    *(uint32_t *)((char *)v0 + -24) = a0;
-    a0 = *(uint32_t *)((char *)s0 + 704);
-
-frame_chan_event0x484:
-    /* asm: e52c:	54800008 	bnezl	a0,e550 <frame_chan_event+0x4a8> */
-
-    a0 = *(uint32_t *)((char *)s0 + 704);
-    a0 = (uintptr_t *)&direct_mode;
-    a0 = *(uint32_t *)((char *)((char *)&direct_mode));
-
-    /* asm: e53c:	50800004 	beqzl	a0,e550 <frame_chan_event+0x4a8> */
-
-    a0 = *(uint32_t *)((char *)s0 + 704);
-    a0 = 3;
-    *(uint32_t *)((char *)v0 + -24) = a0;
-    a0 = *(uint32_t *)((char *)s0 + 704);
-
-    a2 = 1;
-    if (a0 != 0) { goto frame_chan_event0x4f4; }
-
-    a1 = (uint32_t *)&isp_day_night_switch_drop_frame_cnt;
-
-    a0 = *(uint8_t *)((char *)((char *)&isp_day_night_switch_drop_frame_cnt));
-
-    /* asm: e560:	50800038 	beqzl	a0,e644 <frame_chan_event+0x59c> */
-
-    v1 = 4;
-    a0 = a0 - 1;
-
-    *(uint8_t *)((char *)((char *)&isp_day_night_switch_drop_frame_cnt)) = a0;
-    a0 = (uintptr_t *)&ivdc_threshold_line;
-    a0 = a0 + 1016;
-
-    a1 = s0 + 528;
-    if (v1 == a0) { goto frame_chan_event0x6c8; }
-
-    a0 = *(uint32_t *)((char *)s0 + 532);
-    *(uint32_t *)((char *)s0 + 532) = v0;
-    *(uint32_t *)((char *)v0 + 4) = a0;
-    *(uint32_t *)((char *)v0 + 0) = a1;
-    *(uint32_t *)((char *)a0 + 0) = v0;
-
-    a0 = 1;
-    goto frame_chan_event0x52c;
-
-frame_chan_event0x4f4:
-    a1 = (uint32_t *)&isp_day_night_switch_drop_frame_cnt;
-    if (a0 != a2) { goto frame_chan_event0x554; }
-
-    a2 = *(uint8_t *)((char *)a1 + 1);
-    v1 = 4;
-    a2 = a2 - 1;
-    *(uint8_t *)((char *)a1 + 1) = a2;
-    a1 = *(uint32_t *)((char *)s0 + 532);
-    a2 = s0 + 528;
-    *(uint32_t *)((char *)s0 + 532) = v0;
-    *(uint32_t *)((char *)v0 + 0) = a2;
-    *(uint32_t *)((char *)v0 + 4) = a1;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-frame_chan_event0x52c:
-    *(uint32_t *)((char *)v0 + -16) = a0;
-
-frame_chan_event0x530:
-    *(uint32_t *)((char *)s0 + 536) = ((*(uint32_t *)((char *)(s0) + 536)) + 1);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__enqueue_in_driver)(v1);
-
-    v0 = (uintptr_t *)&private_spin_unlock_irqrestore;
-    goto frame_chan_event0x6cc;
-
-frame_chan_event0x554:
-    a1 = 2;
-
-    /* asm: e600:	54850010 	bnel	a0,a1,e644 <frame_chan_event+0x59c> */
-
-    v1 = 4;
-    a0 = (uintptr_t *)&isp_day_night_switch_drop_frame_cnt;
-
-    a1 = *(uint8_t *)((char *)a0 + 2);
-
-    /* asm: e614:	50a0000b 	beqzl	a1,e644 <frame_chan_event+0x59c> */
-
-    v1 = 4;
-    a1 = a1 - 1;
-
-    *(uint8_t *)((char *)a0 + 2) = a1;
-    a0 = *(uint32_t *)((char *)s0 + 532);
-    a1 = s0 + 528;
-    *(uint32_t *)((char *)s0 + 532) = v0;
-    *(uint32_t *)((char *)v0 + 0) = a1;
-    *(uint32_t *)((char *)v0 + 4) = a0;
-    *(uint32_t *)((char *)a0 + 0) = v0;
-
-    *(uint32_t *)((char *)v0 + -16) = a2;
-    goto frame_chan_event0x530;
-
-    *(uint32_t *)((char *)v0 + -16) = v1;
-    *(uint32_t *)((char *)s0 + 544) = (v0 + 8);
-    *(uint32_t *)((char *)v0 + 8) = (s0 + 540);
-    *(uint32_t *)((char *)v0 + 12) = (*(uint32_t *)((char *)(s0) + 544));
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 544)) + 0) = (v0 + 8);
-    *(uint32_t *)((char *)s0 + 548) = ((*(uint32_t *)((char *)(s0) + 548)) + 1);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_wake_up)(s0 + 552, s0 + 540);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_complete)(s0 + 724);
-
-    s3 = s3 + 1;
-    goto frame_chan_event0x644;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, s6, s5, 280);
-
-    s3 = s3 + 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)dump_msca_regs)(a0);
-
-    v0 = *(uint32_t *)((char *)s0 + 740);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 740) = v0;
-
-frame_chan_event0x644:
-    s3 = (uintptr_t)s3 & 255;
-    v0 = s2 < s3;
-
-    /* asm: e6f4:	5040ff59 	beqzl	v0,e45c <frame_chan_event+0x3b4> */
-
-    v0 = *(uint32_t *)((char *)s0 + 528);
-
-    v0 = *(uint32_t *)((char *)(s0) + 704);
-    goto frame_chan_event0x6b0;
-
-frame_chan_event0x65c:
-    ;
-    { __asm__ volatile("" : : "r"(&LC45)); v0 = (uintptr_t *)isp_printf(1, t23_pf_54, *(uint32_t *)((char *)((uintptr_t)s1) + 8), *(uint32_t *)((char *)(((*(uint32_t *)((char *)((uintptr_t)s0) + 704)) << 2) + &ivdc_threshold_line) + 0), s2, *(uint32_t *)((char *)(s1) + 24)); }
-
-    v1 = (uintptr_t)&isp_err3;
-    v0 = *(uint32_t *)((char *)((char *)&isp_err3));
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)((char *)&isp_err3)) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 704);
-
-frame_chan_event0x6b0:
-    v1 = (uintptr_t)v0 << 2;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
-    v0 = v0 + 1120;
-    v0 = v1 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)s1 + 8);
-    *(uint32_t *)((char *)v0 + 0) = v1;
-
-frame_chan_event0x6c8:
-    v0 = (uintptr_t *)&private_spin_unlock_irqrestore;
-
-frame_chan_event0x6cc:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_spin_unlock_irqrestore)(s7, local_30);
-
-    return (int32_t)v0;
-
-frame_chan_event0x6e0:
-
-    v0 = 0;
-
-frame_chan_event0x70c:
-
-    /* asm: e7b8:	00000000 	nop */
-
-    return 0;
-}
-
-static int frame_channel_open(struct inode *inode, struct file *file)
-{
-	uintptr_t chan_addr = (uintptr_t)file->private_data;
-	struct t23_frame_channel_abi *chan;
-
-	if (chan_addr == 0 || (uint32_t)chan_addr >= 0xfffff001u)
-		return -EINVAL;
-	chan = (struct t23_frame_channel_abi *)chan_addr;
-
-	if (chan->state < T23_MODULE_ACTIVATE) {
-		isp_printf(2, "Frame channel%d is slake now, Please activate it firstly!\n",
-			   chan->index);
-		return -EPERM;
+	unsigned long flags;
+	uintptr_t ch, head, node, vb = 0;
+	struct timespec ts;
+	uint8_t idx = 0, loop;
+	uint32_t lines, slot;
+
+	if (FC_BAD(a0))
+		return -22;
+	if (a1 != 0x3000006)
+		return 0;
+	flags = 0;
+	if (a2 == 0) {
+		isp_printf(1, t23_pf_63, t23_pf_62, 85);
+		dump_msca_regs();
+		return 0;
+	}
+	ch = FC32(FC32(a0, 0), 0xdc) + FC8(a0, 4) * 0x2ec;
+	head = ch + 0x210;
+	__private_spin_lock_irqsave(FCP(ch, 0x2c4), &flags);
+
+	if (isp_ch0_pre_dequeue_time != 0 && FC32(ch, 0x2c0) == 0) {
+		/* channel 0 with pre-dequeue: the first queued buffer is handed out early */
+		if (FC32(a2, 0x14) == 0) {
+			/* DMA-done interrupt */
+			if (FC32(ch0_pre_dequeue_vb, 0x34) != FC32(a2, 8))
+				isp_printf(1, t23_pf_59,
+					   FC32(ch0_pre_dequeue_vb, 0x34), FC32(a2, 8));
+			if (FCB(isp_ch0_pre_dequeue_intc_ahead) == 1)
+				isp_printf(2, t23_pf_58);
+			if (FCB(isp_ch0_pre_dequeue_flag) == 1) {
+				FCB(isp_ch0_pre_dequeue_flag) = 0;
+			} else {
+				isp_printf(1, t23_pf_57);
+				FCB(isp_ch0_pre_dequeue_intc_ahead_cnt)++;
+				FCB(isp_ch0_pre_dequeue_intc_ahead) = 1;
+				isp_ch0_pdq_intc_cnt++;
+			}
+			goto out;
+		}
+		node = FC32(ch, 0x210);
+		if (node == head || *(volatile uint32_t *)(FC32(FCE_VB(node), 0x34) | 0xa0000000u) == 0x12345678) {
+			isp_ch0_pre_dequeue_drop++;
+			goto out;
+		}
+		lines = FC32(a2, 0x18) & 0xffff;
+		if ((FC32(ch, 0x244) == lines || lines == 0) && FCB(isp_ch0_pre_dequeue_intc_ahead) != 1)
+			isp_printf(1, "WARNING: predequeue event hanppened after that max/0 lines, but before dmadone interrupt, lines = %d\n",
+				   lines);
+		node = FC32(ch, 0x210);
+		FCB(isp_ch0_pre_dequeue_flag) = 1;
+		FCB(isp_ch0_pre_dequeue_intc_ahead) = 0;
+		if (node == head) {
+			isp_printf(2, "ERROR: queue list shouldn't be empty here\n");
+			goto out;
+		}
+		vb = FCE_VB(node);
+		memcpy(ch0_pre_dequeue_vb, (void *)vb, 0x68);
+		FC32(vb, 0x40) = lines << 16 | 1;
+		FC32(ch0_pre_dequeue_vb, 0x40) = lines << 16 | 1;
+		isp_ch0_pre_dequeue_valid_lines = lines;
+		FC8(ch, 0x238) = 0;
+		isp_ch0_pdq_cnt++;
+		idx = 0;
+	} else {
+		/* find the written buffer in the queued list; idx = how many are queued ahead of it */
+		for (node = FC32(ch, 0x210); node != head; node = FC32(node, 0)) {
+			if (FC32(FCE_VB(node), 0x34) == FC32(a2, 8)) {
+				vb = FCE_VB(node);
+				FC8(vb, 0x4c) = 0x65;
+				break;
+			}
+			idx++;
+		}
+		if (idx != 0) {
+			isp_printf(1, "mscaler: index = %d, buffer idx = %d\n", FC32(ch, 0x2c0), idx);
+			for (node = FC32(ch, 0x210); node != head; node = FC32(node, 0))
+				isp_printf(1, "buflist:0x%08lx\n", FC32(FCE_VB(node), 0x34));
+			isp_printf(1, "buf get:0x%08x isp_index = %d\n", FC32(a2, 8), FC32(a2, 0x18));
+			dump_msca_regs();
+		}
 	}
 
-	memset(&chan->fmt, 0, sizeof(chan->fmt));
-	chan->out_frames = 0;
-	chan->losed_frames = 0;
-	private_init_completion((struct completion *)chan->completion);
-	__vb2_queue_free((uintptr_t)&chan->vbq, chan->num_buffers);
-	chan->state = T23_MODULE_INIT;
+	if (vb == 0) {
+		slot = FC32(ch, 0x2c0);
+		isp_printf(1, "vb is null, buf get:0x%08x lastaddr = 0x%08x idx=%d isp_index = %d\n",
+			   FC32(a2, 8), lastaddr[slot], idx, FC32(a2, 0x18));
+		isp_err3++;
+		lastaddr[FC32(ch, 0x2c0)] = FC32(a2, 8);
+		goto out;
+	}
 
+	/* complete the head buffer idx + 1 times */
+	for (loop = 0; loop <= idx; loop++) {
+		node = FC32(ch, 0x210);
+		vb = FCE_VB(node);
+		if (vb == 0 || FC32(vb, 0x48) != 3) {
+			isp_printf(1, "error: %s, %d ch = %d, vb = %p, buf = 0x%lx, state = %d, loop = %d, idx = %d\n",
+				   "frame_channel_buffer_done", 280, FC32(ch, 0x2c0), (void *)vb,
+				   FC32(node, -0x24), FC32(node, -0x10), loop, idx);
+			dump_msca_regs();
+			FC32(ch, 0x2e4)++;
+			continue;
+		}
+		FC8(vb, 0x4c) = 0x66;
+		private_getrawmonotonic(&ts);
+		FC32(vb, 0x54)++;
+		FC32(vb, 0x14) = ts.tv_sec;
+		FC32(vb, 0x2c) = 0;
+		FC32(vb, 0x18) = ts.tv_nsec / 1000;
+		/* list_del(node) */
+		FC32(FC32(node, 0), 4) = FC32(node, 4);
+		FC32(FC32(node, 4), 0) = FC32(node, 0);
+		FC32(node, 0) = 0x100100;
+		FC32(node, 4) = 0x200200;
+		FC32(ch, 0x218)--;
+		if (isp_ch0_pre_dequeue_time == 0 || FC32(ch, 0x2c0) != 0)
+			FC32(vb, 0x40) &= 0xffff0000;
+		if (FC32(ch, 0x2c0) == 0 && t23_ivdc_direct_mode != 0)
+			FC32(vb, 0x40) = 3;
+		slot = FC32(ch, 0x2c0);
+		if (slot < 3 && ((uint8_t *)&isp_day_night_switch_drop_frame_cnt)[slot] != 0) {
+			/* day/night switch: drop the frame, requeue the buffer */
+			((uint8_t *)&isp_day_night_switch_drop_frame_cnt)[slot]--;
+			if (slot == 0 && vb == (uintptr_t)ch0_pre_dequeue_vb)
+				goto out;
+			FC32(node, 4) = FC32(ch, 0x214);	/* list_add_tail(node, queued) */
+			FC32(node, 0) = head;
+			FC32(FC32(ch, 0x214), 0) = node;
+			FC32(ch, 0x214) = node;
+			FC32(vb, 0x48) = 1;
+			FC32(ch, 0x218)++;
+			__enqueue_in_driver(vb);
+			goto out;
+		}
+		FC32(vb, 0x48) = 4;			/* DONE */
+		FC32(node, 8) = ch + 0x21c;		/* list_add_tail(node + 8, done) */
+		FC32(node, 12) = FC32(ch, 0x220);
+		FC32(FC32(ch, 0x220), 0) = node + 8;
+		FC32(ch, 0x220) = node + 8;
+		FC32(ch, 0x224)++;
+		private_wake_up((wait_queue_head_t *)FCP(ch, 0x228));
+		private_complete((struct completion *)FCP(ch, 0x2d4));
+	}
+	lastaddr[FC32(ch, 0x2c0)] = FC32(a2, 8);
+out:
+	private_spin_unlock_irqrestore(FCP(ch, 0x2c4), flags);
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000e8a0 origin=fragment_seed original=frame_channel_vidioc_set_fmt */
-static int32_t frame_channel_vidioc_set_fmt(uintptr_t a0, uint32_t a1)
+/*
+ * openimp #1173: vendor frame_channel_open (tx-isp-t23.ko 7695c89c, nm 0xe57c, 57 insns), fresh lift:
+ * the state test runs under the channel mutex (+0x2c4) and a slaked channel returns -1 like the vendor.
+ */
+static int frame_channel_open(struct inode *inode, struct file *file)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_2c = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+	uintptr_t chan = (uintptr_t)file->private_data;
 
-    v0 = -22;
-    if (a0 == 0) { goto frame_channel_vidioc_set_fmt0x188; }
+	(void)inode;
+	if (FC_BAD(chan))
+		return -EINVAL;
+	if (t23_fs_ignore(0, chan, 1))		/* ZRT 0xe388: primed channel, first user open */
+		return 0;
+	private_mutex_lock((struct mutex *)(chan + 0x2c4));
+	if (FCS32(chan, 0x2d0) < T23_MODULE_ACTIVATE) {
+		private_mutex_unlock((struct mutex *)(chan + 0x2c4));
+		isp_printf(2, "Frame channel%d is slake now, Please activate it firstly!\n", FC32(chan, 0x2c0));
+		return -1;
+	}
+	private_mutex_unlock((struct mutex *)(chan + 0x2c4));
+	memset((void *)(chan + 0x23c), 0, 0x70);
+	FC32(chan, 0x2e0) = 0;
+	FC32(chan, 0x2e4) = 0;
+	private_init_completion((struct completion *)(chan + 0x2d4));
+	__vb2_queue_free(chan + 0x24, FC32(chan, 0x20c));
+	FC32(chan, 0x2d0) = T23_MODULE_INIT;
+	return 0;
+}
 
-    v1 = a0 < -4095;
+/*
+ * openimp #1173: vendor frame_channel_vidioc_set_fmt(chan, arg) (tx-isp-t23.ko 7695c89c, nm 0xe660,
+ * 100 insns), fresh lift (the old lift was a machine-like fragment that faulted).  The 112-byte
+ * frame_image_format from user space must be VIDEO_CAPTURE (1), field 0 is taken as INTERLACED (4) and
+ * any other field than 4 or colorspace than SRGB (8) is -EINVAL; the pad (+0x2bc) gets event 0x3000002
+ * (-ENOIOCTLCMD counts as success), the format goes back to user space and is cached at +0x23c.
+ */
+static int32_t frame_channel_vidioc_set_fmt(uintptr_t chan, uint32_t arg)
+{
+	uint32_t f[28];		/* struct frame_image_format, 112 bytes */
+	int32_t ret;
 
-    /* asm: e8ac:	54600003 	bnezl	v1,e8bc <frame_channel_vidioc_set_fmt+0x1c> */
-
-    s1 = a0;
-    s2 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_copy_from_user)(&local_10);
-
-    v1 = local_10;
-    if (v0 == 0) { goto frame_channel_vidioc_set_fmt0x5c; }
-
-    a1 = (uint32_t *)&LC47;
-
-    a1 = (uint32_t *)&LC47;
-    goto frame_channel_vidioc_set_fmt0x144;
-
-frame_channel_vidioc_set_fmt0x5c:
-    v0 = 1;
-
-    /* asm: e900:	50620004 	beql	v1,v0,e914 <frame_channel_vidioc_set_fmt+0x74> */
-
-    v0 = local_20;
-    a1 = (uint32_t *)&LC48;
-
-    a1 = (uint32_t *)&LC48;
-    goto frame_channel_vidioc_set_fmt0x98;
-
-    v1 = 4;
-    if (v0 != 0) { goto frame_channel_vidioc_set_fmt0x88; }
-
-    v0 = 4;
-
-    local_20 = v0;
-    goto frame_channel_vidioc_set_fmt0xb0;
-
-frame_channel_vidioc_set_fmt0x88:
-    int _bc_v0_16 = v0 == v1;
-    v1 = local_2c;
-    if (_bc_v0_16) { goto frame_channel_vidioc_set_fmt0xb4; }
-
-    a1 = (uint32_t *)&LC49;
-
-frame_channel_vidioc_set_fmt0x98:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
-
-    v0 = -22;
-    goto frame_channel_vidioc_set_fmt0x174;
-
-frame_channel_vidioc_set_fmt0xb0:
-    v1 = local_2c;
-
-frame_channel_vidioc_set_fmt0xb4:
-    v0 = 8;
-
-    /* asm: e958:	50620004 	beql	v1,v0,e96c <frame_channel_vidioc_set_fmt+0xcc> */
-
-    a1 = 50331648;
-    a1 = (uint32_t *)&LC50;
-
-    a1 = (uint32_t *)&LC50;
-    goto frame_channel_vidioc_set_fmt0x98;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(s1) + 700), a1 + 2, &local_10);
-
-    s0 = v0;
-    if (v0 == 0) { goto frame_channel_vidioc_set_fmt0x11c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(2, &LC51, *(uint32_t *)((char *)(s1) + 704));
-
-    v0 = s0;
-    goto frame_channel_vidioc_set_fmt0x174;
-
-frame_channel_vidioc_set_fmt0x11c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)private_copy_to_user)(s2, &local_10, 112);
-
-    v0 = (uintptr_t *)&memcpy;
-    a1 = (uint32_t *)&LC52;
-
-frame_channel_vidioc_set_fmt0x144:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(2);
-
-    v0 = -12;
-    goto frame_channel_vidioc_set_fmt0x174;
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(s1 + 572), (void *)(uintptr_t)&local_10, 112);
-
-    v0 = 0;
-
-frame_channel_vidioc_set_fmt0x174:
-    return (int32_t)v0;
-
-frame_channel_vidioc_set_fmt0x188:
-
-    /* asm: ea2c:	00000000 	nop */
-
-    return 0;
+	if (FC_BAD(chan))
+		return -EINVAL;
+	if (t23_fs_ignore(1, chan, 1))		/* ZRT 0xf674 */
+		return 0;
+	if (private_copy_from_user(f, (const void __user *)(uintptr_t)arg, 0x70)) {
+		isp_printf(2, "Failed to copy from user\n");
+		return -ENOMEM;
+	}
+	if (f[0] != 1) {
+		isp_printf(2, "The frame type is invalid!\n");
+		return -EINVAL;
+	}
+	if (f[4] == 0)
+		f[4] = 4;
+	else if (f[4] != 4) {
+		isp_printf(2, "The field is invalid!\n");
+		return -EINVAL;
+	}
+	if (f[7] != 8) {
+		isp_printf(2, "The colorspace is invalid!\n");
+		return -EINVAL;
+	}
+	ret = tx_isp_send_event_to_remote((void *)FC32(chan, 0x2bc), 0x3000002, f);
+	if (ret != 0 && ret != -515) {
+		isp_printf(2, "Failed to set fmt to frame chan%d!\n", FC32(chan, 0x2c0));
+		return ret;
+	}
+	if (private_copy_to_user((void __user *)(uintptr_t)arg, f, 0x70)) {
+		isp_printf(2, "Failed to copy to user\n");
+		return -ENOMEM;
+	}
+	memcpy((void *)(chan + 0x23c), f, 0x70);
+	return 0;
 }
 
 /*
@@ -37914,14 +37633,461 @@ static int32_t frame_channel_vidioc_get_fmt(struct t23_frame_channel_abi *chan,
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000eb44 origin=fragment_seed original=frame_channel_unlocked_ioctl */
+/* openimp #1173: vendor frame_channel_unlocked_ioctl (vendor nm 0xe904), frame_path=1 only */
+/*
+ * openimp #1173: vendor T23 frame_channel_unlocked_ioctl (tx-isp-t23.ko 7695c89c, nm 0xe904, 899 insns),
+ * lifted from the vendor machine code.  Used only by the vendor frame path (frame_path=1); the default
+ * /dev/framechanN fops stay on the regtrace path.  Included once from tx_isp_t23_core.c in place of the
+ * old stub.  Offsets are those of the vendor struct tx_isp_frame_channel (see struct t23_frame_channel_abi):
+ *   +0x24 vb2 queue (type), +0x28 queue mutex, +0x34 buffer struct size, +0x3c memory, +0x40/+0x44 cached
+ *   format, +0x58 plane size, +0x10c bufs[], +0x20c num_buffers, +0x210 queued list, +0x218 queued count,
+ *   +0x21c done list, +0x224 done lock/count, +0x228 done wait queue, +0x230 streaming bit,
+ *   +0x238 ch0 pre-dequeue flag, +0x23c frame format, +0x2bc pad, +0x2c0 index, +0x2c4 slock,
+ *   +0x2d0 state, +0x2d4 completion.
+ * Buffer record (fs_vb2_buffer): +0x00 index, +0x04 type, +0x0c flags, +0x10..+0x18 field/timestamp,
+ *   +0x30 memory, +0x34 userptr, +0x38 length, +0x44 queue, +0x48 state, +0x4c byte state,
+ *   +0x58 queued entry, +0x60 done entry, +0x68 list head, +0x70 address.
+ */
+
+/* the vendor wrappers of the kernel wait primitives (tx-isp-t23.ko private_* exports) */
+/*
+ * The asm barrier hides the 0 / -ERESTARTSYS return range of the kernel macros from GCC's IPA: the callers
+ * keep the vendor's "other error" branches (the vendor calls these through its exported wrappers).
+ */
+noinline int private_wait_for_completion_interruptible(struct completion *x)
+{
+	int r = wait_for_completion_interruptible(x);
+
+	asm volatile("" : "+r" (r));
+	return r;
+}
+
+noinline int private_wait_event_interruptible(wait_queue_head_t *q, int (*state)(void *), void *data)
+{
+	int r = wait_event_interruptible(*q, state(data));
+
+	asm volatile("" : "+r" (r));
+	return r;
+}
+
+/* vendor list_add_tail(entry, head) with the queued count, as inlined at 0xefe8 / 0xf4f8 */
+static __always_inline void t23_vfc_queued_add_tail(uintptr_t chan, uintptr_t vb)
+{
+	uint32_t *prev = (uint32_t *)FC32(chan, 0x214);
+
+	FC32(chan, 0x214) = (uint32_t)(vb + 0x58);
+	FC32(vb, 0x58) = (uint32_t)(chan + 0x210);
+	FC32(vb, 0x5c) = (uint32_t)(uintptr_t)prev;
+	*prev = (uint32_t)(vb + 0x58);
+}
+
+static __always_inline long t23_vfc_reqbufs(uintptr_t chan, unsigned long arg)
+{
+	uint32_t req[5];	/* struct v4l2_requestbuffers: count, type, memory, reserved[2] */
+	uintptr_t q = chan + 0x24;
+	uint32_t n, i;
+	uint32_t got;
+	long ret;
+	const char *msg;
+
+	if (t23_fs_ignore(2, chan, 1))		/* ZRT frame_channel_reqbufs */
+		return 0;
+	if (FC_BAD(arg))
+		goto bad_param;
+	if (private_copy_from_user(req, (const void __user *)arg, 0x14))
+		goto copy_from;
+	if (FC32(chan, 0x230) & 1) {
+		isp_printf(2, "reqbufs: streaming active\n");
+		return -EBUSY;
+	}
+	if (req[0] == 0 || FC32(chan, 0x20c) != 0 || FC32(chan, 0x3c) != req[2]) {
+		__vb2_queue_free(q, FC32(chan, 0x20c));
+		if (req[0] == 0)
+			return 0;
+	}
+	if (FC32(chan, 0x3c) != req[2]) {
+		isp_printf(2, "reqbufs: the memory type isn't userptr!\n");
+		return -EINVAL;
+	}
+	n = req[0] < 0x41 ? req[0] : 0x40;
+	if (isp_ch0_pre_dequeue_time >= 1 && FC32(chan, 0x2c0) == 0 && n >= 2) {
+		isp_printf(2, "error: one buffer schedule only support nrvbs = 1, chan index:%d, num_buffers:%d\n",
+			   0, n);
+		return -EINVAL;
+	}
+	for (i = 0; i != n; i++) {
+		uint32_t *vb = private_kmalloc(FC32(chan, 0x34), 0xd0);
+
+		if (!vb) {
+			isp_printf(2, "Memory alloc for buffer struct failed\n");
+			break;
+		}
+		memset(vb, 0, FC32(chan, 0x34));
+		vb[0x12] = 0;
+		vb[0x11] = (uint32_t)q;
+		vb[0] = FC32(chan, 0x20c) + i;
+		vb[1] = FC32(chan, 0x24);
+		vb[0xc] = FC32(chan, 0x3c);
+		FC32(chan, 0x10c + (FC32(chan, 0x20c) + i) * 4) = (uint32_t)(uintptr_t)vb;
+	}
+	got = i;
+	isp_printf(0, "Allocated %d buffers!\n", got);
+	if (got == 0) {
+		isp_printf(2, "Memory allocation failed\n");
+		return -ENOMEM;
+	}
+	if (FC32(chan, 0x2c0) == 0 && t23_ivdc_direct_mode != 0)
+		*(uint32_t *)g_banks_sum = got;
+	if (got < n) {
+		__vb2_queue_free(q, got);
+		isp_printf(2, "Can't allocation %d buffers!\n", n);
+		return -ENOMEM;
+	}
+	FC32(chan, 0x20c) = got;
+	req[0] = got;
+	ret = tx_isp_send_event_to_remote((void *)FC32(chan, 0x2bc), 0x3000009, &got);
+	if (ret == 0 || ret == -ENOIOCTLCMD) {
+		ret = tx_isp_send_event_to_remote((void *)FC32(chan, 0x2bc), 0x3000007, &got);
+		if (ret == 0 || ret == -ENOIOCTLCMD) {
+			if (private_copy_to_user((void __user *)arg, req, 0x14)) {
+				isp_printf(2, "Failed to copy to user\n");
+				return -ENOMEM;
+			}
+			if (chan + 0x23c > 0xfffff000u)
+				return 0;
+			if (chan + 0x40 < 0xfffff001u) {
+				FC32(chan, 0x40) = FC32(chan, 0x23c);
+				memcpy(FCP(chan, 0x44), FCP(chan, 0x240), 0x30);
+			}
+			return 0;
+		}
+		msg = "requested buffer Failed\n";
+	} else {
+		msg = "streamon: driver refused to start streaming\n";
+	}
+	isp_printf(2, msg);
+	return ret;
+bad_param:
+	isp_printf(2, "The parameter from user is invalid!\n");
+	return -EINVAL;
+copy_from:
+	isp_printf(2, "Failed to copy from user\n");
+	return -ENOMEM;
+}
+
+static __always_inline long t23_vfc_qbuf(uintptr_t chan, unsigned long arg)
+{
+	uint32_t b[0x11];	/* struct v4l2_buffer (0x44 bytes) */
+	unsigned long flags = 0;
+	uintptr_t vb;
+	uint32_t n;
+	int32_t index;
+
+	if (t23_fs_ignore(4, chan, frame_channel_nrvbs))	/* ZRT frame_channel_vb2_qbuf */
+		return 0;
+	if (FC32(chan, 0x2c0) == 0 && t23_ivdc_direct_mode != 0) {
+		g_banks++;
+		if (*(int32_t *)g_banks_sum < g_banks)
+			return 0;
+	}
+	if (FC_BAD(arg)) {
+		isp_printf(2, "The parameter from user is invalid!\n");
+		return -EINVAL;
+	}
+	if (private_copy_from_user(b, (const void __user *)arg, 0x44)) {
+		isp_printf(2, "Failed to copy from user\n");
+		return -ENOMEM;
+	}
+	if (b[1] != FC32(chan, 0x24)) {
+		isp_printf(2, "qbuf: invalid buffer type\n");
+		return -EINVAL;
+	}
+	n = FC32(chan, 0x20c);
+	if (n <= b[0]) {
+		isp_printf(2, "qbuf: buffer index(%d) out of range(%d) \n", b[0], n);
+		return -EINVAL;
+	}
+	vb = FC32(chan, 0x10c + b[0] * 4);
+	if (!vb) {
+		isp_printf(2, "qbuf: buffer is NULL\n");
+		return -EINVAL;
+	}
+	FC8(vb, 0x4c) = 1;
+	if (b[0xc] != FC32(chan, 0x3c)) {
+		isp_printf(2, "qbuf: invalid memory type\n");
+		return -EINVAL;
+	}
+	if (b[0xe] != FC32(chan, 0x58)) {
+		isp_printf(2, "qbuf: invalid memory size, length = %d sizeimage = %d\n", b[0xe], FC32(chan, 0x58));
+		return -EINVAL;
+	}
+	if (FC32(vb, 0x48) != 0) {
+		isp_printf(2, "qbuf: buffer already in use\n");
+		return -EINVAL;
+	}
+	index = FCS32(chan, 0x2c0);
+	FC32(vb, 0x34) = b[0xd];
+	FC32(vb, 0x38) = b[0xe];
+	FC32(vb, 0x10) = b[4];
+	FC32(vb, 0x14) = b[5];
+	FC32(vb, 0x18) = b[6];
+	FC32(vb, 0xc) = b[3] & 0xffff1bb8u;
+	if ((int32_t)b[0xd] >= 0 || t23_ivdc_direct_mode == 0)
+		private_dma_sync_single_for_device(NULL, b[0xd], b[0xe], (enum dma_data_direction)2);
+	if (isp_ch0_pre_dequeue_time != 0 && index == 0 && t23_ivdc_direct_mode == 0)
+		*(volatile uint32_t *)(uintptr_t)(b[0xd] | 0xa0000000u) = 0x12345678;
+	FC32(vb, 0x68) = (uint32_t)(vb + 0x68);
+	FC32(vb, 0x6c) = (uint32_t)(vb + 0x68);
+	FC32(vb, 0x70) = b[0xd];
+	FC32(vb, 0x48) = 2;
+	FC8(vb, 0x4c) = 2;
+	private_mutex_lock(FCP(chan, 0x28));
+	__private_spin_lock_irqsave(FCP(chan, 0x2c4), &flags);
+	t23_vfc_queued_add_tail(chan, vb);
+	FC32(vb, 0x48) = 1;
+	FC32(chan, 0x218)++;
+	private_spin_unlock_irqrestore(FCP(chan, 0x2c4), flags);
+	if (FC32(chan, 0x230) & 1)
+		__enqueue_in_driver(vb);
+	FC8(vb, 0x4c) = 0x1e;
+	__fill_v4l2_buffer((void *)vb, b);
+	private_mutex_unlock(FCP(chan, 0x28));
+	if (private_copy_to_user((void __user *)arg, b, 0x44) == 0)
+		return 0;
+	isp_printf(2, "Failed to copy to user\n");
+	return -ENOMEM;
+}
+
+static __always_inline long t23_vfc_dqbuf(uintptr_t chan, unsigned long arg)
+{
+	uint32_t b[0x11];
+	unsigned long dflags, qflags = 0;
+	uint32_t *vb = NULL;
+	long err = 0;
+	uint32_t streaming;
+	int found;
+
+	if (FC_BAD(arg)) {
+		isp_printf(2, "The parameter from user is invalid!\n");
+		return -EINVAL;
+	}
+	if (private_copy_from_user(b, (const void __user *)arg, 0x44)) {
+		isp_printf(2, "Failed to copy from user\n");
+		return -ENOMEM;
+	}
+	if (b[1] != FC32(chan, 0x24)) {
+		isp_printf(2, "dqbuf: invalid buffer type\n");
+		return -EINVAL;
+	}
+	dflags = 0;
+	streaming = FC32(chan, 0x230);
+	for (;;) {
+		if (!(streaming & 1)) {
+			isp_printf(2, "Streaming off, will not wait for buffers,chan index %d\n", FC32(chan, 0x2c0));
+			return -EINVAL;
+		}
+		__private_spin_lock_irqsave(FCP(chan, 0x224), &dflags);
+		if (FC32(chan, 0x2c0) == 0 && isp_ch0_pre_dequeue_interrupt_process != 0 &&
+		    FC8(chan, 0x238) != 0 && *(uint16_t *)(ch0_pre_dequeue_vb + 64) == 2) {
+			FC8(chan, 0x238) = 0;
+			vb = (uint32_t *)ch0_pre_dequeue_vb;
+			found = 1;
+		} else {
+			uint32_t *node = (uint32_t *)FC32(chan, 0x21c);
+
+			if ((uintptr_t)node != chan + 0x21c) {
+				uint32_t *next = (uint32_t *)node[0];
+				uint32_t *prev = (uint32_t *)node[1];
+
+				next[1] = (uint32_t)(uintptr_t)prev;
+				*prev = (uint32_t)(uintptr_t)next;
+				node[0] = 0x100100;
+				node[1] = 0x200200;
+				FC32(chan, 0x224)--;
+				vb = (uint32_t *)((char *)node - 0x60);
+				found = 1;
+			} else {
+				found = 0;
+			}
+		}
+		private_spin_unlock_irqrestore(FCP(chan, 0x224), dflags);
+		if (found)
+			break;
+		err = private_wait_event_interruptible(FCP(chan, 0x228), check_state, FCP(chan, 0x24));
+		if (err != -ERESTARTSYS && err != 0) {
+			isp_printf(2, "Sleep was interrupted\n");
+			break;
+		}
+		streaming = FC32(chan, 0x230);
+	}
+	if (err < 0)
+		return err;
+	__fill_v4l2_buffer(vb, b);
+	vb[0x12] = 0;
+	__private_spin_lock_irqsave(FCP(chan, 0x2c4), &qflags);
+	if (FC32(chan, 0x2c0) == 0 && t23_ivdc_direct_mode != 0) {
+		vb[0x12] = 3;
+		t23_vfc_queued_add_tail(chan, (uintptr_t)vb);
+		FC32(chan, 0x218)++;
+	}
+	private_spin_unlock_irqrestore(FCP(chan, 0x2c4), qflags);
+	if (private_copy_to_user((void __user *)arg, b, 0x44) == 0)
+		return 0;
+	isp_printf(2, "Failed to copy to user\n");
+	return -ENOMEM;
+}
+
+static __always_inline long t23_vfc_streamon(uintptr_t chan, unsigned long arg)
+{
+	unsigned long flags = 0;
+	uint32_t type;
+	uint32_t *node;
+	long ret;
+
+	if (t23_fs_ignore(5, chan, 1))		/* ZRT frame_channel_vb2_streamon */
+		return 0;
+	if (FC32(chan, 0x2d0) != 3) {
+		isp_printf(2, "The state of frame channel%d is invalid(%d)!\n", FC32(chan, 0x2c0), FC32(chan, 0x2d0));
+		return -1;
+	}
+	if (FC_BAD(arg)) {
+		isp_printf(2, "The parameter from user is invalid!\n");
+		return -EINVAL;
+	}
+	if (private_copy_from_user(&type, (const void __user *)arg, 4)) {
+		isp_printf(2, "Failed to copy from user\n");
+		return -ENOMEM;
+	}
+	if (FC32(chan, 0x24) != type) {
+		isp_printf(2, "streamon: invalid stream type\n");
+		return -EINVAL;
+	}
+	if (FC32(chan, 0x230) & 1) {
+		isp_printf(2, "streamon: already streaming\n");
+		return -EBUSY;
+	}
+	__private_spin_lock_irqsave(FCP(chan, 0x2c4), &flags);
+	for (node = (uint32_t *)FC32(chan, 0x210); (uintptr_t)node != chan + 0x210;
+	     node = (uint32_t *)node[0])
+		__enqueue_in_driver((uintptr_t)node - 0x58);
+	private_spin_unlock_irqrestore(FCP(chan, 0x2c4), flags);
+	FC8(chan, 0x230) |= 1;
+	ret = tx_isp_send_event_to_remote((void *)FC32(chan, 0x2bc), 0x3000003, NULL);
+	if (ret == 0 || ret == -ENOIOCTLCMD) {
+		FC32(chan, 0x2d0) = 4;
+		isp_printf(0, "Streamon successful\n");
+		return 0;
+	}
+	isp_printf(2, "streamon: driver refused to start streaming\n");
+	__vb2_queue_cancel(chan + 0x24);
+	FC8(chan, 0x230) &= 0xfe;
+	return ret;
+}
+
 static long frame_channel_unlocked_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 {
-    (void)filp;
-    (void)cmd;
-    (void)arg;
-    return 0;
+	uintptr_t chan = (uintptr_t)filp->private_data;
+	uint32_t word;
+	long ret;
+
+	if (FC_BAD(chan)) {
+		/* the vendor still dispatches the two format calls and LISTEN with a NULL channel */
+		switch (cmd) {
+		case 0x407056c4:
+			return frame_channel_vidioc_get_fmt(NULL, (void __user *)arg);
+		case 0xc07056c3:
+			return frame_channel_vidioc_set_fmt(0, arg);
+		case 0x400456bf:
+			chan = 0;
+			goto listen;
+		case 0x800456c5: case 0x80045612: case 0x80045613:
+		case 0xc0145608: case 0xc0445609: case 0xc044560f: case 0xc0445611:
+			return -EINVAL;
+		default:
+			return -ENOIOCTLCMD;
+		}
+	}
+	switch (cmd) {
+	case 0x407056c4:	/* VIDIOC_GET_FRAME_FORMAT */
+		return frame_channel_vidioc_get_fmt((struct t23_frame_channel_abi *)chan, (void __user *)arg);
+	case 0xc07056c3:	/* VIDIOC_SET_FRAME_FORMAT */
+		return frame_channel_vidioc_set_fmt(chan, arg);
+	case 0xc0145608:	/* VIDIOC_REQBUFS */
+		return t23_vfc_reqbufs(chan, arg);
+	case 0xc0445609: {	/* VIDIOC_QUERYBUF */
+		uint32_t b[0x11];
+
+		if (FC_BAD(arg)) {
+			isp_printf(2, "The parameter from user is invalid!\n");
+			return -EINVAL;
+		}
+		if (private_copy_from_user(b, (const void __user *)arg, 0x44)) {
+			isp_printf(2, "Failed to copy from user\n");
+			return -ENOMEM;
+		}
+		if (b[1] != FC32(chan, 0x24)) {
+			isp_printf(2, "dqbuf: invalid buffer type\n");
+			return -EINVAL;
+		}
+		if (FC32(chan, 0x20c) <= b[0]) {
+			isp_printf(2, "querybuf: buffer index out of range\n");
+			return -EINVAL;
+		}
+		__fill_v4l2_buffer((void *)FC32(chan, 0x10c + b[0] * 4), b);
+		if (private_copy_to_user((void __user *)arg, b, 0x44) == 0)
+			return 0;
+		isp_printf(2, "Failed to copy to user\n");
+		return -ENOMEM;
+	}
+	case 0xc044560f:	/* VIDIOC_QBUF */
+		return t23_vfc_qbuf(chan, arg);
+	case 0xc0445611:	/* VIDIOC_DQBUF */
+		return t23_vfc_dqbuf(chan, arg);
+	case 0x80045612:	/* VIDIOC_STREAMON */
+		return t23_vfc_streamon(chan, arg);
+	case 0x80045613:	/* VIDIOC_STREAMOFF */
+		if (FC_BAD(arg)) {
+			isp_printf(2, "The parameter from user is invalid!\n");
+			return -EINVAL;
+		}
+		if (private_copy_from_user(&word, (const void __user *)arg, 4)) {
+			isp_printf(2, "Failed to copy from user\n");
+			return -ENOMEM;
+		}
+		return __frame_channel_vb2_streamoff((struct t23_vb2_streamoff_channel *)chan, word, 0);
+	case 0x800456c5:	/* VIDIOC_DEFAULT_CMD_SET_BANKS */
+		if (t23_fs_ignore(3, chan, 1))	/* ZRT frame_channel_set_channel_banks */
+			return 0;
+		word = 0;
+		if (FC_BAD(arg)) {
+			isp_printf(2, "The parameter from user is invalid!\n");
+			return -EINVAL;
+		}
+		if (private_copy_from_user(&word, (const void __user *)arg, 4)) {
+			isp_printf(2, "Failed to copy from user\n");
+			return -ENOMEM;
+		}
+		ret = tx_isp_send_event_to_remote((void *)FC32(chan, 0x2bc), 0x3000009, &word);
+		if (ret == 0 || ret == -ENOIOCTLCMD)
+			return 0;
+		isp_printf(2, "streamon: driver refused to start streaming\n");
+		return ret;
+	case 0x400456bf:	/* VIDIOC_DEFAULT_CMD_LISTEN_BUF */
+		goto listen;
+	default:
+		return -ENOIOCTLCMD;
+	}
+listen:
+	word = 0;
+	ret = private_wait_for_completion_interruptible(FCP(chan, 0x2d4));
+	word = ret < 0 ? (uint32_t)ret : FC32(chan, 0x2d4) + 1;
+	if (private_copy_to_user((void __user *)arg, &word, 4) == 0)
+		return ret;
+	isp_printf(2, "Failed to copy to user\n");
+	return -ENOMEM;
 }
+
+#include "tx_isp_t23_fast_start.inc"
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f950 origin=model_output original=check_state */
 static int32_t check_state(void *arg1)
@@ -37929,220 +38095,118 @@ static int32_t check_state(void *arg1)
 	return tx_isp_t23_subdev_state_ready(arg1);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000f97c origin=fragment_seed original=tx_isp_frame_chan_deinit */
+/*
+ * openimp #1173: vendor tx_isp_frame_chan_deinit(chan) (tx-isp-t23.ko 7695c89c, nm 0xf73c, 29 insns), fresh
+ * lift (was a stub): deregister /dev/framechanN, cancel and free the vb2 queue (chan +0x24, +0x20c buffers),
+ * state (+0x2d0) back to 1.
+ */
 static void tx_isp_frame_chan_deinit(struct tx_isp_frame_channel *chan)
 {
-    /* one-off compile triage stub for malformed recovered body */
-    return;
+	uintptr_t c = (uintptr_t)chan;
+
+	if (FC_BAD(c))
+		return;
+	private_misc_deregister((struct miscdevice *)c);
+	__vb2_queue_cancel(c + 0x24);
+	__vb2_queue_free(c + 0x24, FC32(c, 0x20c));
+	FC32(c, 0x2d0) = 1;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000f9f0 origin=fragment_seed original=tx_isp_fs_probe */
+static struct lock_class_key t23_vfp_q_key T23VFP, t23_vfp_chan_key T23VFP;
+
+/*
+ * openimp #1173: vendor tx_isp_fs_probe(pdev) (tx-isp-t23.ko 7695c89c, nm 0xf7b0, 233 insns), fresh lift
+ * (was machine code).  Frame-source subdev (0xe8 bytes): +0xc8 (u16) number of output pads, +0xcc the pads
+ * (0x24 bytes each: +4 index, +5 enabled, +0x1c event callback), +0xd4 self, +0xdc channel records (0x2ec
+ * bytes each), +0xe0 count, +0xe4 state, +0x34 the proc fops.  Every enabled pad gets /dev/framechanN
+ * (miscdevice at the record start, name at +0x2ac), its vb2 queue (+0x24: type 2, io modes 0x84, mem 0x2000,
+ * queued list +0x210, done list +0x21c, done lock +0x224, done waitqueue +0x228), the channel lock (+0x2c4),
+ * the completion (+0x2d4), state 1 (+0x2d0) and frame_chan_event as the pad's event callback.
+ * Vendor: the same address (+0x2c4) is initialised as spin lock and as mutex; the error unwind skips
+ * record 0.  Ours stops the unwind at a failure on record 0 (the vendor counts down from -1 there).
+ */
 static int tx_isp_fs_probe(struct platform_device *pdev)
 {
-    uintptr_t a0 = (uintptr_t)pdev;
+	uintptr_t fs, chan, pad;
+	int32_t i, ret;
 
-    uint32_t *local_10 = 0;
-    uint32_t *local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *s5 = 0;
-    uintptr_t *s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uint32_t *t0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+	fs = (uintptr_t)private_kmalloc(0xe8, 0xd0);
+	if (fs == 0) {
+		isp_printf(2, t23_pf_53);
+		return -12;
+	}
+	memset((void *)fs, 0, 0xe8);
+	if (tx_isp_subdev_init(pdev, (void *)fs, fs_subdev_ops) != 0) {
+		uint8_t *pd = *(uint8_t **)((char *)pdev + 0x58);
 
-    s5 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_kmalloc)(232, 208);
+		isp_printf(2, t23_pf_52, pd[2], pd[3]);
+		ret = -12;
+		goto free_fs;
+	}
+	FC32(fs, 0xe0) = *(uint16_t *)((char *)fs + 0xc8);
+	if (FC32(fs, 0xe0) != 0) {
+		FC32(fs, 0xdc) = (uintptr_t)private_kmalloc(FC32(fs, 0xe0) * 0x2ec, 0xd0);
+		memset((void *)FC32(fs, 0xdc), 0, FC32(fs, 0xe0) * 0x2ec);
+		for (i = 0; i < FCS32(fs, 0xe0); i++) {
+			chan = FC32(fs, 0xdc) + i * 0x2ec;
+			pad = FC32(fs, 0xcc) + i * 0x24;
+			if (FC_BAD(chan) || FC_BAD(pad)) {
+				ret = -22;
+				goto unwind;
+			}
+			FC32(chan, 0x2bc) = pad;
+			FC32(chan, 0x2c0) = FC8(pad, 4);
+			if (FC8(pad, 5) == 0) {
+				FC32(chan, 0x2d0) = 0;
+				continue;
+			}
+			sprintf((char *)chan + 0x2ac, "framechan%d", FC8(pad, 4));
+			FC32(chan, 0) = 255;				/* MISC_DYNAMIC_MINOR */
+			FC32(chan, 8) = (uintptr_t)fs_channel_ops;	/* fops */
+			FC32(chan, 4) = chan + 0x2ac;			/* name */
+			if (private_misc_register((struct miscdevice *)chan) < 0) {
+				isp_printf(2, "Failed to register framechan%d!\n", FC32(chan, 0x2c0));
+				ret = -2;
+				goto unwind;
+			}
+			if (FC_BAD(chan + 0x24)) {
+				private_misc_deregister((struct miscdevice *)chan);
+				ret = -22;
+				goto unwind;
+			}
+			memset((void *)(chan + 0x24), 0, 0x218);
+			FC32(chan, 0x3c) = 2;		/* queue type */
+			FC32(chan, 0x34) = 0x84;	/* io modes */
+			FC32(chan, 0x38) = 0x2000;
+			FC32(chan, 0x210) = chan + 0x210;
+			FC32(chan, 0x214) = chan + 0x210;
+			FC32(chan, 0x21c) = chan + 0x21c;
+			FC32(chan, 0x220) = chan + 0x21c;
+			FC32(chan, 0x24) = 1;
+			private_spin_lock_init((spinlock_t *)(chan + 0x224));
+			private_raw_mutex_init((struct mutex *)(chan + 0x28), "&q->mlock", &t23_vfp_q_key);
+			FC32(chan, 0x218) = 0;
+			FC32(chan, 0x224) = 0;
+			private_init_waitqueue_head((wait_queue_head_t *)(chan + 0x228));
+			private_spin_lock_init((spinlock_t *)(chan + 0x2c4));
+			private_raw_mutex_init((struct mutex *)(chan + 0x2c4), "&chan->mlock", &t23_vfp_chan_key);
+			private_init_completion((struct completion *)(chan + 0x2d4));
+			FC32(pad, 0x1c) = (uintptr_t)frame_chan_event;
+			FC32(chan, 0x2d0) = 1;
+		}
+	}
+	FC32(fs, 0xe4) = 1;
+	private_platform_set_drvdata(pdev, (void *)fs);
+	FC32(fs, 0x34) = (uintptr_t)&isp_framesource_fops;
+	FC32(fs, 0xd4) = fs;
+	return 0;
 
-    s3 = (uintptr_t *)&memset;
-    if (v0 != 0) { goto tx_isp_fs_probe0x6c; }
-
-    { __asm__ volatile("" : : "r"(&LC76)); v0 = (uintptr_t *)isp_printf(2, t23_pf_53); }
-
-    v0 = -12;
-    goto tx_isp_fs_probe0x374;
-
-tx_isp_fs_probe0x6c:
-    s1 = v0;
-    v0 = (uintptr_t *)memset((void *)(uint32_t *)v0, 0, 232);
-
-    s2 = *(uint32_t *)((char *)(s5) + 88);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tx_isp_subdev_init)(s5, s1, &sclk_name);
-
-    { __asm__ volatile("" : : "r"(&LC77)); v0 = (uintptr_t *)isp_printf(2, t23_pf_52, *(uint8_t *)((char *)(s2) + 2), *(uint8_t *)((char *)(s2) + 3)); }
-
-    s0 = -12;
-    goto tx_isp_fs_probe0x1cc;
-
-    int _bc_a0_9 = a0 != 0;
-    *(uint32_t *)((char *)s1 + 224) = a0;
-    if (_bc_a0_9) { goto tx_isp_fs_probe0x110; }
-
-tx_isp_fs_probe0xdc:
-    *(uint32_t *)((char *)s1 + 228) = 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_platform_set_drvdata)(s5, s1);
-
-    v0 = 0xda4;
-
-    *(uint32_t *)((char *)s1 + 52) = v0;
-    *(uint32_t *)((char *)s1 + 212) = s1;
-
-    v0 = 0;
-    goto tx_isp_fs_probe0x374;
-
-tx_isp_fs_probe0x110:
-    s2 = 748;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(a0 * 748, 208);
-
-    *(uint32_t *)((char *)s1 + 220) = v0;
-    v0 = (uintptr_t *)memset((uintptr_t)v0, 0, (uintptr_t)s2 * (*(uint32_t *)((char *)((uintptr_t)s1) + 224)));
-
-    s7 = (uintptr_t)&slock_af_hist;
-    v0 = s6 + 3628;
-    s2 = 0;
-    s8 = (uintptr_t)&LC78;
-
-    local_10 = v0;
-    s7 = s7 - 8024;
-
-tx_isp_fs_probe0x154:
-    v0 = *(uint32_t *)((char *)s1 + 224);
-    v0 = s2 < v0;
-
-    s4 = 748;
-    if (v0 == 0) { goto tx_isp_fs_probe0xdc; }
-
-    s4 = (uintptr_t)s2 * (uintptr_t)s4;
-    v1 = 36;
-    a0 = (uintptr_t)s2 * v1;
-
-    s0 = *(uint32_t *)((char *)s1 + 220);
-    v0 = *(uint32_t *)((char *)s1 + 204);
-    s0 = (uintptr_t)s0 + (uintptr_t)s4;
-
-    s6 = a0 + (uintptr_t)v0;
-    if (s0 == 0) { goto tx_isp_fs_probe0x1a0; }
-
-    v0 = s0 < -4095;
-
-    /* asm: fb78:	50400006 	beqzl	v0,fb94 <tx_isp_fs_probe+0x1a4> */
-
-    s0 = -22;
-
-    v0 = s6 < -4095;
-    if (s6 == 0) { goto tx_isp_fs_probe0x1a0; }
-
-    /* asm: fb88:	54400012 	bnezl	v0,fbd4 <tx_isp_fs_probe+0x1e4> */
-
-    a2 = *(uint8_t *)((char *)s6 + 4);
-
-tx_isp_fs_probe0x1a0:
-    s0 = -22;
-
-tx_isp_fs_probe0x1a4:
-    s3 = (uintptr_t *)&slock_af_hist;
-    s2 = s2 - 1;
-
-tx_isp_fs_probe0x1ac:
-    s4 = s4 - 748;
-    if (s2 == 0) { goto tx_isp_fs_probe0x1cc; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_frame_chan_deinit)((*(uint32_t *)((char *)((uintptr_t)s1) + 220)) + (uintptr_t)s4);
-
-    s2 = s2 - 1;
-    goto tx_isp_fs_probe0x1ac;
-
-tx_isp_fs_probe0x1cc:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s1);
-
-    v0 = s0;
-    goto tx_isp_fs_probe0x374;
-
-    *(uint32_t *)((char *)s0 + 700) = s6;
-    *(uint32_t *)((char *)s0 + 704) = a2;
-    v0 = *(uint8_t *)((char *)s6 + 5);
-
-    a3 = s0 + 684;
-    if (v0 != 0) { goto tx_isp_fs_probe0x200; }
-
-    *(uint32_t *)((char *)s0 + 720) = 0;
-    goto tx_isp_fs_probe0x36c;
-
-tx_isp_fs_probe0x200:
-    local_14 = a3;
-    v0 = (uintptr_t *)sprintf((const char *)(uint32_t *)a3, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC78); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }));
-
-    *(uint32_t *)((char *)s0 + 0) = 255;
-    *(uint32_t *)((char *)s0 + 8) = local_10;
-    *(uint32_t *)((char *)s0 + 4) = local_14;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_misc_register)(s0);
-
-    { __asm__ volatile("" : : "r"(&LC79)); v0 = (uintptr_t *)isp_printf(2, t23_pf_51, *(uint32_t *)((char *)(s0) + 704)); }
-
-    s0 = -2;
-    goto tx_isp_fs_probe0x1a4;
-
-    v0 = a0 < -4095;
-
-    a2 = 536;
-    if (v0 != 0) { goto tx_isp_fs_probe0x290; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_misc_deregister)(s0);
-
-    s0 = -22;
-    goto tx_isp_fs_probe0x1a4;
-
-tx_isp_fs_probe0x290:
-    v0 = (uintptr_t *)memset((void *)(uint32_t *)a0, 0, a2);
-
-    *(uint32_t *)((char *)s0 + 60) = 2;
-    *(uint32_t *)((char *)s0 + 52) = 132;
-    *(uint32_t *)((char *)s0 + 56) = 8192;
-    *(uint32_t *)((char *)s0 + 528) = (s0 + 528);
-    *(uint32_t *)((char *)s0 + 532) = (s0 + 528);
-    *(uint32_t *)((char *)s0 + 540) = (s0 + 540);
-    *(uint32_t *)((char *)s0 + 544) = (s0 + 540);
-    *(uint32_t *)((char *)s0 + 36) = 1;
-    local_1c = 1;
-    local_18 = (uint32_t *)&private_spin_lock_init;
-    s4 = (uintptr_t *)&private_raw_mutex_init;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_lock_init)(s0 + 548);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_raw_mutex_init)(s0 + 40, &LC80, 0);
-
-    *(uint32_t *)((char *)s0 + 536) = 0;
-    *(uint32_t *)((char *)s0 + 548) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_init_waitqueue_head)(s0 + 552, &private_init_waitqueue_head);
-
-    t0 = s0 + 708;
-    local_14 = t0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_lock_init)(s0 + 708);
-
-    t0 = local_14;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)private_raw_mutex_init)(local_14, &LC81, 0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_init_completion)(s0 + 724);
-
-    a3 = local_1c;
-    *(uint32_t *)((char *)s6 + 28) = s7;
-    *(uint32_t *)((char *)s0 + 720) = a3;
-
-tx_isp_fs_probe0x36c:
-    s2 = s2 + 1;
-    goto tx_isp_fs_probe0x154;
-
-tx_isp_fs_probe0x374:
-
-    return 0;
+unwind:
+	while (--i > 0)
+		tx_isp_frame_chan_deinit((struct tx_isp_frame_channel *)(FC32(fs, 0xdc) + i * 0x2ec));
+free_fs:
+	private_kfree((void *)fs);
+	return ret;
 }
 
 /*
@@ -83944,11 +84008,44 @@ int32_t ispcore_sensor_ops_release_all_sensor(void *core_data)
 	return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000068240 origin=model_output original=ispcore_sensor_ops_ioctl */
-int32_t ispcore_sensor_ops_ioctl(void *arg1)
+/*
+ * openimp #1173: vendor ispcore_sensor_ops_ioctl(sd, cmd, arg) (tx-isp-t23.ko 7695c89c, nm 0x68000, 46 insns),
+ * fresh lift.  Hands cmd to the sensor ioctl (+0xc4 ops, +0xc sensor ops, +8 ioctl) of every module in the
+ * sixteen slots sd +0x38..+0x74: an empty slot is skipped, a module without sensor ops / ioctl counts as
+ * -515 (ENOIOCTLCMD); 0 and -515 go on to the next slot, any other result is returned at once.  Returns 0
+ * when the last result was -515, else the last result.  noipa: the oracle traps the call in its callers.
+ * Ops table: only with frame_path=1 (the default path keeps ispcore_sensor_ops_ioctl_off, return 0).
+ */
+__attribute__((__noipa__)) int32_t ispcore_sensor_ops_ioctl(uintptr_t sd, uint32_t cmd, uintptr_t arg)
 {
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
+	uintptr_t s, ops;
+	uint32_t off;
+	int32_t ret = 0, (*fn)(uintptr_t, uint32_t, uintptr_t);
+
+	for (off = 0x38; off != 0x78; off += 4) {
+		s = *(uint32_t *)(sd + off);
+		if (s == 0)
+			continue;
+		ops = *(uint32_t *)(*(uint32_t *)(s + 0xc4) + 0xc);
+		fn = ops ? (void *)(uintptr_t)*(uint32_t *)(ops + 8) : NULL;
+		if (fn == NULL) {
+			ret = -515;
+			continue;
+		}
+		ret = fn(s, cmd, arg);
+		if (ret != 0 && ret != -515)
+			return ret;
+	}
+	return ret == -515 ? 0 : ret;
+}
+
+/* the default (regtrace) path: core sensor ops ioctl as before #1173 (return 0) */
+static int32_t ispcore_sensor_ops_ioctl_off(uintptr_t sd, uint32_t cmd, uintptr_t arg)
+{
+	(void)sd;
+	(void)cmd;
+	(void)arg;
+	return 0;
 }
 
 /*
@@ -83969,16 +84066,38 @@ struct t23_isp_core {
     uintptr_t channels;                 /* +0x154 */
 };
 
-/* OEM ispcore_irq_fs_work: early frame-sync work item.  The lift's loop and
- * jump-table dispatch emit no code in the object (the only callee they reach,
- * ispcore_sensor_ops_ioctl(), is the local stub returning 0), so GCC reduces
- * the body to the core's self marker at +0xd4: while it is zero the work
- * returns the address of the ispcore_sd slot, otherwise NULL. */
-char* ispcore_irq_fs_work(void)
+/*
+ * openimp #1173: vendor ispcore_irq_fs_work() (tx-isp-t23.ko 7695c89c, nm 0x680b8, 79 insns), fresh lift
+ * (the old body was the GCC reduction of the stubbed callee).  fs_work, queued by the vendor core ISR at the
+ * frame start (status 0x1000, frame_path=1 only): the seven pending sensor requests at core +0x184 (pairs:
+ * pending, value; slot 5 = day/night is left to the irq thread) go to ispcore_sensor_ops_ioctl(ispcore_sd)
+ * while the sensor (core +0x120) has +0xf4 == 1: 0 0x2000007, 1 0x2000008, 2 0x2000009, 3 0x2000005,
+ * 4 0x2000006, 6 0x2000016 (jump table .rodata+0x17a0); a sent request is cleared.
+ */
+void ispcore_irq_fs_work(void)
 {
-    struct t23_isp_core *core = (struct t23_isp_core *)(uintptr_t)ispcore_sd;
+	uintptr_t core = FC32(ispcore_sd, 0xd4), req;
+	uint32_t val = 0, c = 0, i;
 
-    return core->self ? NULL : (char *)&ispcore_sd;
+	if (core == 0)
+		return;
+	for (i = 0, req = core + 0x184; i < 7; i++, req += 8) {
+		if (FC32(req, 0) == 0 || i == 5)
+			continue;
+		switch (i) {
+		case 0: c = 0x2000007; break;
+		case 1: c = 0x2000008; break;
+		case 2: c = 0x2000009; break;
+		case 3: c = 0x2000005; break;
+		case 4: c = 0x2000006; break;
+		default: c = 0x2000016; break;
+		}
+		val = FC32(req, 4);
+		if (FC32(FC32(core, 0x120), 0xf4) != 1)
+			continue;
+		ispcore_sensor_ops_ioctl(ispcore_sd, c, (uintptr_t)&val);
+		FC32(req, 0) = 0;
+	}
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068434 origin=fragment_seed original=ispcore_link_setup */
@@ -84074,117 +84193,48 @@ static int32_t isp_fw_process(void)
 }
 
 /*
- * Frame-channel channel record cleared by STREAMOFF.  Its prefix is the t21
- * channel ABI: the 112-byte format block, channel id, state word, remote pad
- * and the state spinlock at +0x9c.
+ * openimp #1173: vendor ispcore_frame_channel_streamoff(pad) (tx-isp-t23.ko 7695c89c, nm 0x685bc, 73 insns),
+ * fresh lift.  The pad's owner sub-device (+0x00) holds the core at +0xd4; the pad's channel data is a
+ * pointer at +0x20 and its state byte is +0x07 (the old lift had the channel embedded at +0x20 and the
+ * state at +0x1c).  A core in mode 1 (+0x160) hands the stop to its callback (+0x1d0, arg +0x1d4); else a
+ * streaming pad (4) whose channel (+0x74, under the lock at +0x9c) streams too is stopped: channel and pad
+ * state 3, the 112-byte format cleared, the frame counters (+0xa0 / +0xb0 of the block at core +0x120) and
+ * core +0x180 zeroed.  Dead in the default path (vendor frame path only).
  */
-struct t23_streamoff_channel {
-	struct t23_frame_image_format format;
-	uint32_t channel_id;		/* +0x70 */
-	uint32_t state;			/* +0x74: 4 = streaming, 3 = stopped */
-	void *remote_pad;		/* +0x78 */
-	void *format_descriptor;	/* +0x7c */
-	uint8_t reserved_080[0x9c - 0x80];
-	spinlock_t state_lock;		/* +0x9c */
-};
-
-/* Frame-channel pad that the STREAMOFF event receives. */
-struct t23_streamoff_pad {
-	void *owner;			/* +0x00: owner sub-device */
-	uint8_t reserved_004[0x1c - 0x04];
-	uint8_t state;			/* +0x1c */
-	uint8_t reserved_01d[0x20 - 0x1d];
-	struct t23_streamoff_channel channel;	/* +0x20 */
-};
-
-/* Counter block whose two counters STREAMOFF clears. */
-struct t23_streamoff_counters {
-	uint8_t reserved_000[0xa0];
-	uint32_t out_frames;		/* +0xa0 */
-	uint8_t reserved_a4[0xb0 - 0xa4];
-	uint32_t losed_frames;		/* +0xb0 */
-};
-
-/* Owner prefix used by the stop path: the core handle is loaded through a
- * uintptr_t index (word 0xd4, i.e. byte offset 0x350). */
-struct t23_streamoff_core;
-
-struct t23_streamoff_owner {
-	uint8_t reserved_000[0x350];
-	struct t23_streamoff_core *core;
-};
-
-struct t23_streamoff_core {
-	uint8_t reserved_000[0x160];
-	int32_t stop_mode;		/* +0x160: 1 = call the stop callback */
-	uint8_t reserved_164[0x180 - 0x164];
-	uint32_t exception_gate;	/* +0x180 */
-	uint8_t reserved_184[0x1d0 - 0x184];
-	int32_t (*stop_cb)(void *priv, int32_t event);	/* +0x1d0 */
-	void *stop_cb_priv;		/* +0x1d4 */
-	uint8_t reserved_1d8[0x480 - 0x1d8];
-	struct t23_streamoff_counters *counters;	/* +0x480 */
-};
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000687fc origin=model_output original=ispcore_frame_channel_streamoff */
 static int32_t ispcore_frame_channel_streamoff(int32_t *pad_data)
 {
-	struct t23_streamoff_pad *pad =
-		(struct t23_streamoff_pad *)(void *)pad_data;
-	struct t23_streamoff_channel *channel = &pad->channel;
-	struct t23_streamoff_owner *owner;
-	struct t23_streamoff_core *core = NULL;
-	struct t23_streamoff_counters *counters;
+	uintptr_t pad = (uintptr_t)pad_data;
+	uintptr_t sd = FC32(pad, 0);
+	uintptr_t core = 0, ch, cnt;
 	unsigned long flags = 0;
-	uint32_t pad_state;
+	uint32_t mode;
 
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_pad, state) != 0x1c);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_pad, channel) != 0x20);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_channel, state) != 0x74);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_channel, state_lock) != 0x9c);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_owner, core) != 0x350);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_core, stop_mode) != 0x160);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_core, exception_gate) != 0x180);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_core, stop_cb) != 0x1d0);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_core, stop_cb_priv) != 0x1d4);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_core, counters) != 0x480);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_counters, out_frames) != 0xa0);
-	BUILD_BUG_ON(offsetof(struct t23_streamoff_counters, losed_frames) != 0xb0);
-	BUILD_BUG_ON(sizeof(struct t23_frame_image_format) != 0x70);
+	if (sd != 0 && sd < 0xfffff001u)
+		core = FC32(sd, 0xd4);
+	mode = FC32(core, 0x160);	/* vendor load order: a NULL core faults here first */
+	ch = FC32(pad, 0x20);
+	cnt = FC32(core, 0x120);
+	if (mode == 1) {
+		int32_t (*stop)(uint32_t, uint32_t) = (void *)FC32(core, 0x1d0);
 
-	owner = (struct t23_streamoff_owner *)(void *)pad->owner;
-	if (owner != NULL && (uintptr_t)owner < 0xfffff001UL)
-		core = owner->core;
-
-	counters = core->counters;
-
-	if (core->stop_mode == 1) {
-		if (core->stop_cb != NULL)
-			core->stop_cb(core->stop_cb_priv, 0);
+		if (stop)
+			stop(FC32(core, 0x1d4), 0);
 		return 0;
 	}
-
-	pad_state = pad->state;
-
-	if (pad_state == 4) {
-		__private_spin_lock_irqsave(&channel->state_lock, &flags);
-
-		if (channel->state == pad_state) {
-			private_spin_unlock_irqrestore(&channel->state_lock,
-						       flags);
-			channel->state = 3;
-			pad->state = 3;
-			memset(&channel->format, 0,
-			       sizeof(channel->format));
-			counters->out_frames = 0;
-			counters->losed_frames = 0;
-			core->exception_gate = 0;
-		} else {
-			private_spin_unlock_irqrestore(&channel->state_lock,
-						       flags);
-		}
+	if (FC8(pad, 7) != 4)
+		return 0;
+	__private_spin_lock_irqsave((void *)(ch + 0x9c), &flags);
+	if (FC32(ch, 0x74) != 4) {
+		private_spin_unlock_irqrestore((void *)(ch + 0x9c), flags);
+		return 0;
 	}
-
+	private_spin_unlock_irqrestore((void *)(ch + 0x9c), flags);
+	FC32(ch, 0x74) = 3;
+	FC8(pad, 7) = 3;
+	memset((void *)ch, 0, 0x70);
+	FC32(cnt, 0xa0) = 0;
+	FC32(cnt, 0xb0) = 0;
+	FC32(core, 0x180) = 0;
 	return 0;
 }
 
@@ -84490,121 +84540,72 @@ valid_core:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000068ce0 origin=fragment_seed original=ispcore_irq_thread_handle */
+/*
+ * openimp #1173: vendor ispcore_irq_thread_handle(sd) (tx-isp-t23.ko 7695c89c, nm 0x68aa0, 164 insns), fresh
+ * lift (was machine code).  After a frame: MSCA shadow update (core byte +0x22c set by the ISR), the sensor's
+ * 0x2000015 event, then the seven pending sensor requests at core +0x184 (pairs: pending, value) go to
+ * ispcore_sensor_ops_ioctl unless the sensor (core +0x120, +0xf4) is busy: 0 0x2000007, 1 0x2000008,
+ * 2 0x2000009, 3 0x2000005, 4 0x2000006, 6 0x2000016; slot 5 (== 2: day/night switch) drops three frames on
+ * every channel, tells the sensor 0x2000010 and applies a pending flip (+0x174 / +0x178).
+ */
 int32_t ispcore_irq_thread_handle(uintptr_t a0)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t *a1 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uint32_t *s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+	uintptr_t core = 0, ops, req;
+	int32_t (*fn)(uintptr_t, uint32_t, uintptr_t);
+	uint32_t val = 0, c = 0, i;
+	struct { uint32_t on; uint8_t mask; uint8_t pad[3]; uint32_t rsv; } drop;
 
-    s2 = a0;
-
-    s1 = 0;
-    if (a0 == 0) { goto ispcore_irq_thread_handle0x44; }
-
-    v0 = a0 < -4095;
-
-    /* asm: 68d1c:	54400001 	bnezl	v0,68d24 <ispcore_irq_thread_handle+0x44> */
-
-    s1 = *(uint32_t *)((char *)a0 + 212);
-
-ispcore_irq_thread_handle0x44:
-    v0 = *(uint8_t *)((char *)s1 + 556);
-
-    local_1c = 0;
-    if (v0 == 0) { goto ispcore_irq_thread_handle0x60; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_msca_Shd_ctrl)(0);
-
-ispcore_irq_thread_handle0x60:
-    if (s2 == 0) { goto ispcore_irq_thread_handle0x94; }
-
-    v0 = *(uint32_t *)((char *)s2 + 196);
-    v0 = *(uint32_t *)((char *)v0 + 12);
-
-    if (v0 == 0) { goto ispcore_irq_thread_handle0x94; }
-
-    v0 = *(uint32_t *)((char *)v0 + 8);
-
-    a1 = 33554432;
-    if (v0 == 0) { goto ispcore_irq_thread_handle0x94; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s2, a1 + 21, (uintptr_t)&local_1c); /* #1131: OEM 0x68d6c jalr v0 = sd->ops->sensor->ioctl */
-
-ispcore_irq_thread_handle0x94:
-    s5 = 0;
-    if (s1 == 0) { goto ispcore_irq_thread_handle0x258; }
-
-    v0 = s5 + 6380;
-    s4 = s1 + 388;
-    s3 = 0;
-    s0 = 0;
-    s6 = (uintptr_t *)&slock_af_hist;
-
-    local_20 = v0;
-    s7 = (uintptr_t)&tisp_set_frame_drop;
-    s8 = (uintptr_t)&tisp_s_mscaler_hvflip_mask;
-    v1 = *(uint32_t *)((char *)s4 + 0);
-
-    /* asm: 68da0:	50600060 	beqzl	v1,68f24 <ispcore_irq_thread_handle+0x244> */
-
-    s3 = s3 + 1;
-    v0 = s3 - 1;
-    a0 = v0 < 6;
-
-    int _bc_a0_20 = a0 == 0;
-    a0 = local_20;
-    if (_bc_a0_20) { goto ispcore_irq_thread_handle0xec; }
-
-    v0 = (uintptr_t)v0 << 2;
-    v0 = a0 + (uintptr_t)v0;
-
-    v0 = *(uint32_t *)((char *)&ivdc_threshold_line);
-
-    /* asm: 68dc4:	00400008 	jr	v0 */
-    /* asm: 68dc8:	00000000 	nop */
-
-ispcore_irq_thread_handle0xec:
-    s0 = 33554432;
-
-    s0 = s0 + 7;
-    goto ispcore_irq_thread_handle0x204;
-
-    s0 = 33554432;
-
-    s0 = s0 + 9;
-    goto ispcore_irq_thread_handle0x204;
-
-    s0 = 33554432;
-
-    s0 = s0 + 5;
-    goto ispcore_irq_thread_handle0x204;
-
-    s0 = 33554432;
-
-    s0 = s0 + 6;
-    goto ispcore_irq_thread_handle0x204;
-
-    local_10 = 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_set_frame_drop)(0, 0, &local_10);
-
-ispcore_irq_thread_handle0x204:
-    ;
-ispcore_irq_thread_handle0x258:
-    ;
-    return 0;
+	if (!FC_BAD(a0))
+		core = FC32(a0, 0xd4);
+	if (FC8(core, 0x22c) != 0)
+		tisp_msca_Shd_ctrl(0);
+	if (a0 != 0 && (ops = FC32(FC32(a0, 0xc4), 0xc)) != 0 && (fn = (void *)FC32(ops, 8)) != NULL)
+		fn(a0, 0x2000015, (uintptr_t)&val);
+	if (core == 0) {
+		FC8(core, 0x22c) = 0;		/* vendor: faults on a NULL core */
+		return 0;
+	}
+	for (i = 0, req = core + 0x184; i < 7; i++, req += 8) {
+		if (FC32(req, 0) == 0)
+			continue;
+		if (i == 5) {
+			if (FC32(req, 0) == 2) {
+				drop.on = 1;
+				drop.mask = 31;
+				drop.rsv = 0;
+				tisp_set_frame_drop(0, 0, (const struct tisp_frame_drop_user *)&drop);
+				tisp_set_frame_drop(0, 1, (const struct tisp_frame_drop_user *)&drop);
+				tisp_set_frame_drop(0, 2, (const struct tisp_frame_drop_user *)&drop);
+				if (a0 != 0 && (ops = FC32(FC32(a0, 0xc4), 0xc)) != 0 &&
+				    (fn = (void *)FC32(ops, 8)) != NULL)
+					fn(a0, 0x2000010, core + 0x1b0);
+				FC32(core, 0x1ac) = 0;
+				if (FC32(core, 0x178) == 1) {
+					((int (*)(uint32_t, uint32_t))tisp_s_mscaler_hvflip_mask)(0, FC32(core, 0x174) & 1);
+					tisp_hv_flip_enable(0, FC32(core, 0x174) & 1);
+					FC32(core, 0x178) = 0;
+				}
+				FC32(core, 0x170) = 3;
+			}
+			val = FC32(req, 4);
+			continue;
+		}
+		switch (i) {
+		case 0: c = 0x2000007; break;
+		case 1: c = 0x2000008; break;
+		case 2: c = 0x2000009; break;
+		case 3: c = 0x2000005; break;
+		case 4: c = 0x2000006; break;
+		default: c = 0x2000016; break;
+		}
+		val = FC32(req, 4);
+		if (FC32(FC32(core, 0x120), 0xf4) != 0)
+			continue;
+		ispcore_sensor_ops_ioctl(a0, c, (uintptr_t)&val);
+		FC32(req, 0) = 0;
+	}
+	FC8(core, 0x22c) = 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068e08 origin=fragment_seed original=sub_68e08 */
@@ -85520,653 +85521,253 @@ static int isp_core_debug_show(struct seq_file *m)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000069b70 origin=fragment_seed original=ispcore_pad_event_handle */
+/*
+ * openimp #1173: vendor tisp_channel_start(ch) (tx-isp-t23.ko 7695c89c, nm 0x16564, 24 insns) for the vendor
+ * frame path (ispcore_pad_event_handle streamon).  The live tisp_channel_start() of the default regtrace
+ * path additionally restarts the OSD on channel 0 and stays unchanged.
+ */
+static int32_t t23_vfp_channel_start(int32_t ch)
+{
+	*(uint8_t *)(mscaler + ch * 608 + 12) = 1;
+	*(uint8_t *)(msca + ch * 56) = 1;
+	tisp_msca_chx_cfg_load(0, (uint8_t)(ch & 0xff), (uint8_t *)(msca + ch * 56));
+	return 0;
+}
+/*
+ * openimp #1173: vendor ispcore_pad_event_handle(pad, event, data) (tx-isp-t23.ko 7695c89c, nm 0x69930,
+ * 548 insns), fresh lift (was machine code).  The core's output pads: pad +0 sd, +4 (byte) channel, +5 enabled,
+ * +7 state (3 linked, 4 streaming), +0x14 flags (bit 5: no frame channel), +0x20 the channel format record
+ * (0x70 bytes of v4l2-like format: +4 width, +8 height, +0xc fourcc, ...; +0x70 MSCA channel, +0x74 state,
+ * +0x7c core, +0x9c lock, +0xbc line bytes, +0xc3 banks).  sd +0x38..+0x74 the linked subdevs, +0xb8 the
+ * register base, +0xd4 the core (+0x160 == 1: frame source bypass, events go to the callbacks at +0x1c4
+ * qbuf, +0x1c8 dqbuf, +0x1cc, +0x1d0 streamon, +0x1d4 their cookie, +0x1d8 the pad).
+ * Events: 0x3000001 get_fmt, 2 set_fmt, 3 streamon, 4 streamoff, 5 qbuf (NV12 only: Y and UV address into
+ * the MSCA channel's FIFO registers 0xd130 / 0xd150 + 0x100 * channel), 7 set banks, 8 sync.
+ * Deviation (vendor bug): qbuf of a non-NV12 channel returns -1 with the channel lock still held (irqs off);
+ * ours releases the lock first.
+ */
 static int32_t ispcore_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
 {
-    uint32_t local_20 = 0;
-    uint32_t local_70 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t gp = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t *t0 = 0;
-    uint32_t t1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    v1 = *(uint8_t *)((char *)a0 + 5);
-
-    v0 = 0;
-    if (v1 == 0) { goto ispcore_pad_event_handle0x880; }
-
-    v0 = 0xfcffffff;
-
-    a1 = a1 << 2;
-    if (v0 == 0) { goto ispcore_pad_event_handle0x888; }
-
-    v0 = ((char *)&jump_table_6de04);
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    local_70 = s6;
-    s0 = a2;
-
-    switch (a1) {
-        case TX_ISP_FRAME_EVENT_GET_FORMAT: return -ENOSYS; /* inline case at 0x69bd4 */
-        case TX_ISP_FRAME_EVENT_SET_FORMAT: return -ENOSYS; /* inline case at 0x69c50 */
-        case TX_ISP_FRAME_EVENT_STREAM_ON: return -ENOSYS; /* inline case at 0x69cf8 */
-        case TX_ISP_FRAME_EVENT_STREAM_OFF: return -ENOSYS; /* inline case at 0x69dd8 */
-        case TX_ISP_FRAME_EVENT_QUEUE_BUFFER: return -ENOSYS; /* inline case at 0x69df0 */
-        case TX_ISP_FRAME_EVENT_BUFFER_DONE: return -ENOSYS; /* inline case at 0x69cf0 */
-        case 0x3000007: return -ENOSYS; /* inline case at 0x69fbc */
-        case 0x3000008: return -ENOSYS; /* inline case at 0x6a014 */
-        default: return -1;
-    }
-
-    a1 = *(uint32_t *)((char *)a0 + 32);
-
-    v0 = 0;
-    if (a2 == 0) { goto ispcore_pad_event_handle0x85c; }
-
-    if (a1 == 0) { goto ispcore_pad_event_handle0x860; }
-
-    v0 = *(uint32_t *)((char *)a1 + 124);
-    v1 = *(uint32_t *)((char *)v0 + 352);
-    v0 = 1;
-
-    /* asm: 69bf4:	54620010 	bnel	v1,v0,69c38 <ispcore_pad_event_handle+0xc8> */
-
-    v0 = (uintptr_t *)&memcpy;
-
-    v0 = *(uint32_t *)((char *)a1 + 4);
-    *(uint32_t *)((char *)a2 + 4) = v0;
-    v0 = *(uint32_t *)((char *)a1 + 8);
-    *(uint32_t *)((char *)a2 + 8) = v0;
-    v0 = 842072064;
-    v0 = v0 + 18258;
-    *(uint32_t *)((char *)a2 + 12) = v0;
-    v0 = *(uint32_t *)((char *)a1 + 4);
-    v1 = *(uint32_t *)((char *)a1 + 8);
-    *(uint8_t *)((char *)a2 + 52) = 0;
-    v0 = (uintptr_t)v0 * v1;
-    *(uint8_t *)((char *)a2 + 72) = 0;
-    v0 = (uintptr_t)v0 << 1;
-
-    *(uint32_t *)((char *)a2 + 24) = v0;
-    goto ispcore_pad_event_handle0x180;
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)s0, (void *)(uintptr_t)a1, 112);
-
-    v0 = 0;
-    goto ispcore_pad_event_handle0x85c;
-
-    v0 = -22;
-    if (a0 == 0) { goto ispcore_pad_event_handle0x85c; }
-
-    v1 = a0 < -4095;
-
-    if (v1 == 0) { goto ispcore_pad_event_handle0x860; }
-
-    v1 = *(uint32_t *)((char *)a0 + 0);
-
-    a0 = v1 < -4095;
-    if (v1 == 0) { goto ispcore_pad_event_handle0x860; }
-
-    s6 = local_70;
-    if (a0 == 0) { goto ispcore_pad_event_handle0x864; }
-
-    s3 = *(uint32_t *)((char *)v1 + 212);
-
-    a0 = s3 < -4095;
-    if (s3 == 0) { goto ispcore_pad_event_handle0x860; }
-
-    s2 = v1 + 56;
-    if (a0 == 0) { goto ispcore_pad_event_handle0x860; }
-
-    a0 = *(uint32_t *)((char *)s3 + 352);
-    v0 = 1;
-    s5 = *(uint32_t *)((char *)((char *)&gpio_info + 0x10));
-
-    s4 = v1 + 120;
-    if (a0 != v0) { goto ispcore_pad_event_handle0x564; }
-
-    s5 = s3 + 452;
-    v0 = (uintptr_t *)memset((void *)(uint32_t *)(s3 + 452), 0, 24);
-
-    v0 = 0x0;
-
-    *(uint32_t *)((char *)s3 + 472) = s1;
-    *(uint32_t *)((char *)s3 + 456) = v0;
-    s0 = s0 + 10;
-    s1 = -515;
-    a0 = *(uint32_t *)((char *)s2 + 0);
-
-    /* asm: 69cdc:	548000ef 	bnezl	a0,6a09c <ispcore_pad_event_handle+0x52c> */
-
-    v0 = *(uint32_t *)((char *)a0 + 196);
-
-ispcore_pad_event_handle0x174:
-    s2 = s2 + 4;
-
-ispcore_pad_event_handle0x178:
-    /* asm: 69ce8:	5692fffc 	bnel	s4,s2,69cdc <ispcore_pad_event_handle+0x16c> */
-
-    a0 = *(uint32_t *)((char *)s2 + 0);
-
-ispcore_pad_event_handle0x180:
-    v0 = 0;
-    goto ispcore_pad_event_handle0x85c;
-
-    v0 = 0;
-    if (a0 == 0) { goto ispcore_pad_event_handle0x1a8; }
-
-    v1 = a0 < -4095;
-
-    /* asm: 69d04:	50600005 	beqzl	v1,69d1c <ispcore_pad_event_handle+0x1ac> */
-
-    local_20 = 0;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-
-    a0 = v1 < -4095;
-    if (v1 != 0) { goto ispcore_pad_event_handle0x6b4; }
-
-ispcore_pad_event_handle0x1a8:
-    local_20 = 0;
-
-ispcore_pad_event_handle0x1ac:
-    a0 = *(uint32_t *)((char *)v0 + 352);
-    v1 = 1;
-
-    s2 = *(uint32_t *)((char *)(s1) + 32);
-    if (a0 != v1) { goto ispcore_pad_event_handle0x1d0; }
-
-    v1 = *(uint32_t *)((char *)v0 + 464);
-
-    a1 = 1;
-    if (v1 != 0) { goto ispcore_pad_event_handle0x4e4; }
-
-    v0 = 0;
-    goto ispcore_pad_event_handle0x85c;
-
-ispcore_pad_event_handle0x1d0:
-    v1 = *(uint8_t *)((char *)s1 + 7);
-    v0 = 3;
-
-    int _bc_v1_49 = v1 != v0;
-    v0 = 0;
-    if (_bc_v1_49) { goto ispcore_pad_event_handle0x85c; }
-
-    s3 = s2 + 156;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s2 + 156, &local_20);
-
-    v0 = *(uint32_t *)((char *)s2 + 116);
-    s0 = 4;
-
-    int _bc_v0_52 = v0 != s0;
-    v0 = (uintptr_t *)&tisp_channel_start;
-    if (_bc_v0_52) { goto ispcore_pad_event_handle0x250; }
-
-    arch_local_irq_restore(local_20);
-
-    *(uint32_t *)((char *)((char *)&gpio_info + 0x4)) = ((*(uint32_t *)((char *)(gp) + 20)) - 1);
-    preempt_schedule();
-
-    v0 = 0;
-    goto ispcore_pad_event_handle0x85c;
-
-ispcore_pad_event_handle0x250:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_channel_start)(*(uint8_t *)((char *)(s1) + 4));
-
-    *(uint32_t *)((char *)s2 + 116) = s0;
-
-    *(uint8_t *)((char *)s1 + 7) = s0;
-    goto ispcore_pad_event_handle0x40c;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_frame_channel_streamoff)(a0);
-
-    goto ispcore_pad_event_handle0x860;
-
-    v0 = a0 < -4095;
-    if (a0 == 0) { goto ispcore_pad_event_handle0x290; }
-
-    /* asm: 69df8:	5440010e 	bnezl	v0,6a234 <ispcore_pad_event_handle+0x6c4> */
-
-    s2 = *(uint32_t *)((char *)a0 + 0);
-
-ispcore_pad_event_handle0x290:
-    s2 = 0;
-    v1 = 0;
-
-ispcore_pad_event_handle0x298:
-    local_20 = 0;
-
-ispcore_pad_event_handle0x29c:
-    a0 = *(uint32_t *)((char *)v1 + 352);
-    v0 = 1;
-
-    /* asm: 69e14:	54820009 	bnel	a0,v0,69e3c <ispcore_pad_event_handle+0x2cc> */
-
-    v1 = *(uint32_t *)((char *)s1 + 20);
-    a2 = *(uint32_t *)((char *)v1 + 452);
-
-    v0 = 0;
-    if (a2 == 0) { goto ispcore_pad_event_handle0x85c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(*(uint32_t *)((char *)(v1) + 468), s0);
-
-    v0 = 0;
-    goto ispcore_pad_event_handle0x85c;
-
-    v1 = v1 & 32;
-
-    v0 = 0;
-    if (v1 != 0) { goto ispcore_pad_event_handle0x85c; }
-
-    s1 = *(uint32_t *)((char *)(s1) + 32);
-    if (s0 == 0) { goto ispcore_pad_event_handle0x418; }
-
-    s3 = s1 + 156;
-    if (s1 == 0) { goto ispcore_pad_event_handle0x418; }
-
-    *(uint8_t *)((char *)s0 + -28) = 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)__private_spin_lock_irqsave)(s3, &local_20);
-
-    v0 = 842072064;
-
-    v1 = *(uint32_t *)((char *)s1 + 12);
-    v0 = v0 + 22094;
-
-    int _bc_v1_79 = v1 != v0;
-    v1 = -16;
-    if (_bc_v1_79) { goto ispcore_pad_event_handle0x358; }
-
-    v0 = *(uint32_t *)((char *)s1 + 8);
-    v0 = v0 + 15;
-    v0 = (uintptr_t)v0 & v1;
-    v1 = *(uint32_t *)((char *)s1 + 4);
-    v0 = (uintptr_t)v0 * v1;
-    v1 = 5;
-    *(uint8_t *)((char *)s0 + -28) = v1;
-    v1 = *(uint32_t *)((char *)s0 + -24);
-    v1 = v1 + 1;
-    *(uint32_t *)((char *)s0 + -24) = v1;
-    v1 = (uintptr_t)&direct_mode;
-    v1 = *(uint32_t *)((char *)((char *)&direct_mode));
-
-    /* asm: 69eb8:	5460000e 	bnezl	v1,69ef4 <ispcore_pad_event_handle+0x384> */
-
-    v1 = *(uint32_t *)((char *)s1 + 112);
-
-    a0 = *(uint32_t *)((char *)(s0) + 8);
-    goto ispcore_pad_event_handle0x3c8;
-
-ispcore_pad_event_handle0x358:
-    { __asm__ volatile("" : : "r"(&LC79)); v0 = (uintptr_t *)isp_printf(2, t23_pf_12, t23_pf_10, 828); }
-
-    v0 = -1;
-    goto ispcore_pad_event_handle0x85c;
-
-    /* asm: 69ef4:	54600010 	bnezl	v1,69f38 <ispcore_pad_event_handle+0x3c8> */
-
-    a0 = *(uint32_t *)((char *)s0 + 8);
-    v0 = *(uint32_t *)((char *)s2 + 184);
-    v1 = 65536;
-    v0 = v0 + v1;
-    v1 = 2147483648;
-    *(uint32_t *)((char *)v0 + -11984) = v1;
-    v0 = *(uint32_t *)((char *)s1 + 112);
-    v1 = 53584;
-    v0 = (uintptr_t)v0 << 8;
-    v0 = v0 + v1;
-    v1 = *(uint32_t *)((char *)s2 + 184);
-    v0 = v1 + (uintptr_t)v0;
-    v1 = 2164260864;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-
-    a1 = local_20;
-    goto ispcore_pad_event_handle0x410;
-
-ispcore_pad_event_handle0x3c8:
-    v1 = 53552;
-    v0 = v0 + a0;
-
-    *(uint32_t *)((char *)s0 + 12) = v0;
-    v0 = *(uint32_t *)((char *)s1 + 112);
-    v0 = (uintptr_t)v0 << 8;
-    v0 = v0 + v1;
-    v1 = *(uint32_t *)((char *)s2 + 184);
-    v0 = v1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 0) = a0;
-    v0 = *(uint32_t *)((char *)s1 + 112);
-    v1 = 53584;
-    v0 = (uintptr_t)v0 << 8;
-    v0 = v0 + v1;
-    v1 = *(uint32_t *)((char *)s2 + 184);
-    a0 = *(uint32_t *)((char *)s0 + 12);
-    v0 = v1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 0) = a0;
-
-ispcore_pad_event_handle0x40c:
-    a1 = local_20;
-
-ispcore_pad_event_handle0x410:
-    a0 = s3;
-    goto ispcore_pad_event_handle0x48c;
-
-ispcore_pad_event_handle0x418:
-    { __asm__ volatile("" : : "r"(&LC80)); v0 = (uintptr_t *)isp_printf(2, t23_pf_11, t23_pf_10, 852, (void *)s0, (void *)s1); }
-
-    v0 = 0;
-    goto ispcore_pad_event_handle0x85c;
-
-    v0 = *(uint32_t *)((char *)a0 + 20);
-    v0 = (uintptr_t)v0 & 32;
-
-    local_20 = 0;
-    if (v0 != 0) { goto ispcore_pad_event_handle0x180; }
-
-    s1 = *(uint32_t *)((char *)a0 + 32);
-
-    s2 = s1 + 156;
-    if (s1 == 0) { goto ispcore_pad_event_handle0x180; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)__private_spin_lock_irqsave)(s2, &local_20);
-
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    a0 = s2;
-    *(uint8_t *)((char *)s1 + 195) = v0;
-    a1 = local_20;
-
-ispcore_pad_event_handle0x48c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(a0);
-
-    v0 = 0;
-    goto ispcore_pad_event_handle0x85c;
-
-    v0 = 0;
-    if (a0 == 0) { goto ispcore_pad_event_handle0x4c4; }
-
-    v1 = a0 < -4095;
-
-    /* asm: 6a020:	50600005 	beqzl	v1,6a038 <ispcore_pad_event_handle+0x4c8> */
-
-    local_20 = 0;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-
-    a0 = v1 < -4095;
-    if (v1 != 0) { goto ispcore_pad_event_handle0x6e0; }
-
-ispcore_pad_event_handle0x4c4:
-    local_20 = 0;
-
-ispcore_pad_event_handle0x4c8:
-    a0 = *(uint32_t *)((char *)v0 + 352);
-    v1 = 1;
-
-    /* asm: 6a040:	54830008 	bnel	a0,v1,6a064 <ispcore_pad_event_handle+0x4f4> */
-
-    v0 = *(uint32_t *)((char *)s1 + 20);
-    v1 = *(uint32_t *)((char *)v0 + 460);
-
-    a1 = s0;
-    if (v1 == 0) { goto ispcore_pad_event_handle0x180; }
-
-ispcore_pad_event_handle0x4e4:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(*(uint32_t *)((char *)(v0) + 468));
-
-    v0 = 0;
-    goto ispcore_pad_event_handle0x85c;
-
-    v0 = (uintptr_t)v0 & 32;
-
-    /* asm: 6a068:	544000d8 	bnezl	v0,6a3cc <ispcore_pad_event_handle+0x85c> */
-
-    v0 = 0;
-
-    s0 = *(uint32_t *)((char *)s1 + 32);
-
-    int _bc_s0_119 = s0 == 0;
-    s0 = s0 + 156;
-    if (_bc_s0_119) { goto ispcore_pad_event_handle0x180; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)__private_spin_lock_irqsave)(s0, &local_20);
-
-    a1 = local_20;
-
-    a0 = s0;
-    goto ispcore_pad_event_handle0x48c;
-
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    /* asm: 6a0a0:	5040ff11 	beqzl	v0,69ce8 <ispcore_pad_event_handle+0x178> */
-
-    s2 = s2 + 4;
-
-    v0 = *(uint32_t *)((char *)v0 + 28);
-
-    a2 = s5;
-    if (v0 == 0) { goto ispcore_pad_event_handle0x174; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
-
-    s2 = s2 + 4;
-    if (v0 == 0) { goto ispcore_pad_event_handle0x178; }
-
-    int _bc_v0_130 = v0 == s1;
-    v0 = 0;
-    if (_bc_v0_130) { goto ispcore_pad_event_handle0x178; }
-
-    goto ispcore_pad_event_handle0x85c;
-
-ispcore_pad_event_handle0x564:
-    s3 = 0x300000a;
-
-    a0 = *(uint32_t *)((char *)s2 + 0);
-
-    /* asm: 6a0e4:	54800006 	bnezl	a0,6a100 <ispcore_pad_event_handle+0x590> */
-
-    v0 = *(uint32_t *)((char *)a0 + 196);
-
-ispcore_pad_event_handle0x57c:
-    s2 = s2 + 4;
-
-ispcore_pad_event_handle0x580:
-    /* asm: 6a0f0:	5692fffc 	bnel	s4,s2,6a0e4 <ispcore_pad_event_handle+0x574> */
-
-    a0 = *(uint32_t *)((char *)s2 + 0);
-
-    v0 = *(uint32_t *)((char *)(s5) + 8);
-    goto ispcore_pad_event_handle0x5c4;
-
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    /* asm: 6a104:	5040fffa 	beqzl	v0,6a0f0 <ispcore_pad_event_handle+0x580> */
-
-    s2 = s2 + 4;
-
-    v0 = *(uint32_t *)((char *)v0 + 28);
-
-    a2 = 0;
-    if (v0 == 0) { goto ispcore_pad_event_handle0x57c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
-
-    s2 = s2 + 4;
-    if (v0 == 0) { goto ispcore_pad_event_handle0x580; }
-
-    if (v0 == s6) { goto ispcore_pad_event_handle0x580; }
-
-    v0 = *(uint32_t *)((char *)s5 + 8);
-
-ispcore_pad_event_handle0x5c4:
-    s3 = 0;
-    { __asm__ volatile("" : : "r"(&LC74)); v0 = (uintptr_t *)isp_printf(0, t23_pf_9, t23_pf_2, 1096, *(uint32_t *)((char *)(s5) + 4), *(uint32_t *)((char *)(s5) + 8)); }
-
-    { __asm__ volatile("" : : "r"(&LC75)); v0 = (uintptr_t *)isp_printf(0, t23_pf_8, *(uint8_t *)((char *)(s0) + 72), *(uint32_t *)((char *)(s0) + 76), *(uint32_t *)((char *)(s0) + 80)); }
-
-    { __asm__ volatile("" : : "r"(&LC76)); v0 = (uintptr_t *)isp_printf(0, t23_pf_7, *(uint8_t *)((char *)(s0) + 52), *(uint32_t *)((char *)(s0) + 56), *(uint32_t *)((char *)(s0) + 60), *(uint32_t *)((char *)(s0) + 64), *(uint32_t *)((char *)(s0) + 68)); }
-
-    { __asm__ volatile("" : : "r"(&LC77)); v0 = (uintptr_t *)isp_printf(0, t23_pf_6, *(uint8_t *)((char *)(s0) + 92), *(uint32_t *)((char *)(s0) + 96), *(uint32_t *)((char *)(s0) + 100), *(uint32_t *)((char *)(s0) + 104), *(uint32_t *)((char *)(s0) + 108)); }
-
-    v0 = *(uint32_t *)((char *)s5 + 124);
-    a3 = 44;
-    a1 = *(uint32_t *)((char *)v0 + 332);
-    a2 = *(uint32_t *)((char *)v0 + 336);
-    v0 = (uintptr_t *)&sclk_name;
-    v0 = v0 + 19420;
-
-ispcore_pad_event_handle0x68c:
-    a0 = a2 < a1;
-
-    v1 = *(uint32_t *)((char *)(s0) + 12);
-    if (a0 != 0) { goto ispcore_pad_event_handle0x6f0; }
-
-    t0 = a1 * (uintptr_t)a3;
-    a0 = (uintptr_t)t0 + (uintptr_t)v0;
-
-    t1 = *(uint32_t *)((char *)a0 + 32);
-
-    t0 = v0;
-    if (v1 == t1) { goto ispcore_pad_event_handle0x7e8; }
-
-    a1 = a1 + 1;
-    goto ispcore_pad_event_handle0x68c;
-
-ispcore_pad_event_handle0x6b4:
-    /* asm: 6a224:	5480febc 	bnezl	a0,69d18 <ispcore_pad_event_handle+0x1a8> */
-
-    v0 = *(uint32_t *)((char *)v1 + 212);
-
-    local_20 = 0;
-    goto ispcore_pad_event_handle0x1ac;
-
-    v1 = 0;
-    if (s2 == 0) { goto ispcore_pad_event_handle0x298; }
-
-    v0 = s2 < -4095;
-
-    /* asm: 6a240:	5440fef1 	bnezl	v0,69e08 <ispcore_pad_event_handle+0x298> */
-
-    v1 = *(uint32_t *)((char *)s2 + 212);
-
-    local_20 = 0;
-    goto ispcore_pad_event_handle0x29c;
-
-ispcore_pad_event_handle0x6e0:
-    /* asm: 6a250:	5480ff78 	bnezl	a0,6a034 <ispcore_pad_event_handle+0x4c4> */
-
-    v0 = *(uint32_t *)((char *)v1 + 212);
-
-    local_20 = 0;
-    goto ispcore_pad_event_handle0x4c8;
-
-ispcore_pad_event_handle0x6f0:
-    ;
-    { __asm__ volatile("" : : "r"(&LC81)); v0 = (uintptr_t *)isp_printf(2, t23_pf_5, t23_pf_4, 1000, *(uint32_t *)((char *)(s0) + 12)); }
-
-ispcore_pad_event_handle0x710:
-    v0 = (uintptr_t *)memset((void *)(uint32_t *)&local_20, 0, 52);
-
-    v0 = *(uint8_t *)((char *)s0 + 92);
-    a0 = *(uint8_t *)((char *)s1 + 4);
-    v0 = *(uint32_t *)((char *)s0 + 100);
-    v0 = *(uint32_t *)((char *)s0 + 96);
-    v0 = *(uint32_t *)((char *)s0 + 104);
-    v0 = *(uint32_t *)((char *)s0 + 108);
-    v0 = *(uint8_t *)((char *)s0 + 72);
-    local_20 = v0;
-    v0 = *(uint32_t *)((char *)s0 + 76);
-    v0 = *(uint32_t *)((char *)s0 + 80);
-    v0 = *(uint8_t *)((char *)s0 + 52);
-    v0 = *(uint32_t *)((char *)s0 + 60);
-    v0 = *(uint32_t *)((char *)s0 + 56);
-    v0 = *(uint32_t *)((char *)s0 + 64);
-    v0 = *(uint32_t *)((char *)s0 + 68);
-    v0 = (uintptr_t *)&tisp_channel_main_attr_set;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_channel_main_attr_set)(a0);
-
-    a2 = 112;
-    if (v0 != 0) { goto ispcore_pad_event_handle0x7c8; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)s5, (void *)(uintptr_t)s0, a2);
-
-    v0 = 0;
-    goto ispcore_pad_event_handle0x85c;
-
-ispcore_pad_event_handle0x7c8:
-    { __asm__ volatile("" : : "r"(&LC78)); v0 = (uintptr_t *)isp_printf(2, t23_pf_3, t23_pf_2, 1127); }
-
-    v0 = 0;
-    goto ispcore_pad_event_handle0x85c;
-
-ispcore_pad_event_handle0x7e8:
-    v0 = *(uint32_t *)((char *)a0 + 36);
-    a3 = *(uint32_t *)((char *)s0 + 4);
-    a2 = 825360384;
-    v0 = (uintptr_t)a3 * (uintptr_t)v0;
-    a2 = a2 + 22094;
-    a0 = (uintptr_t)v0 >> 3;
-    *(uint32_t *)((char *)s0 + 20) = a0;
-
-    v0 = *(uint32_t *)((char *)(s0) + 8);
-    if (v1 != a2) { goto ispcore_pad_event_handle0x820; }
-
-    v1 = v0 + 15;
-
-ispcore_pad_event_handle0x810:
-    v0 = -16;
-    v1 = v1 & (uintptr_t)v0;
-
-    v0 = v1 * a0;
-    goto ispcore_pad_event_handle0x834;
-
-ispcore_pad_event_handle0x820:
-    a2 = 0x3231564e;
-
-    int _bc_v1_186 = v1 == a2;
-    v1 = v0 + 15;
-    if (_bc_v1_186) { goto ispcore_pad_event_handle0x810; }
-
-    v0 = (uintptr_t)v0 * a0;
-
-ispcore_pad_event_handle0x834:
-    v1 = 44;
-
-    *(uint32_t *)((char *)s0 + 24) = v0;
-    v0 = a1 * v1;
-    a1 = (uintptr_t)v0 + (uintptr_t)t0;
-    v0 = *(uint32_t *)((char *)a1 + 36);
-    v0 = (uintptr_t)v0 >> 3;
-    v0 = (uintptr_t)v0 * (uintptr_t)a3;
-    *(uint32_t *)((char *)s5 + 188) = v0;
-
-    *(uint32_t *)((char *)s0 + 32) = a1;
-    goto ispcore_pad_event_handle0x710;
-
-ispcore_pad_event_handle0x85c:
-    return (int32_t)v0;
-
-ispcore_pad_event_handle0x860:
-    return (int32_t)v0;
-
-ispcore_pad_event_handle0x864:
-    return (int32_t)v0;
-
-ispcore_pad_event_handle0x880:
-    return (int32_t)v0;
-
-    /* asm: 6a3f4:	00000000 	nop */
-
-ispcore_pad_event_handle0x888:
-
-    v0 = 0;
-
-    return 0;
+	uintptr_t sd = 0, core = 0, chan, ent, sub;
+	unsigned long flags;
+	uint32_t i, last, w, h;
+	int32_t (*fn)(uintptr_t, uint32_t, uintptr_t);
+	int32_t ret;
+	uint32_t attr[13];
+
+	if (FC8(a0, 5) == 0)
+		return 0;
+	switch (a1) {
+	case 0x3000001:		/* get_fmt */
+		chan = FC32(a0, 0x20);
+		if (a2 == 0 || chan == 0)
+			return 0;
+		if (FC32(FC32(chan, 0x7c), 0x160) != 1) {
+			memcpy((void *)a2, (void *)chan, 0x70);
+			return 0;
+		}
+		FC32(a2, 4) = FC32(chan, 4);
+		FC32(a2, 8) = FC32(chan, 8);
+		FC32(a2, 0xc) = 0x32314752;		/* RG12 */
+		FC8(a2, 0x34) = 0;
+		FC8(a2, 0x48) = 0;
+		FC32(a2, 0x18) = FC32(chan, 4) * FC32(chan, 8) * 2;
+		return 0;
+
+	case 0x3000002:		/* set_fmt */
+		if (FC_BAD(a0))
+			return -22;
+		sd = FC32(a0, 0);
+		if (FC_BAD(sd))
+			return -22;
+		core = FC32(sd, 0xd4);
+		if (FC_BAD(core))
+			return -22;
+		chan = FC32(a0, 0x20);
+		if (FC32(core, 0x160) == 1) {
+			memset((void *)(core + 0x1c4), 0, 0x18);
+			FC32(core, 0x1d8) = a0;
+			FC32(core, 0x1c8) = (uintptr_t)ispcore_frame_channel_dqbuf;
+			for (sub = sd + 0x38; sub != sd + 0x78; sub += 4) {
+				uintptr_t s = FC32(sub, 0);
+
+				if (s == 0 || FC32(FC32(s, 0xc4), 0) == 0)
+					continue;
+				fn = (void *)FC32(FC32(FC32(s, 0xc4), 0), 0x1c);
+				if (fn == NULL)
+					continue;
+				ret = fn(s, 0x300000a, core + 0x1c4);
+				if (ret != 0 && ret != -515)
+					return 0;
+			}
+			return 0;
+		}
+		for (sub = sd + 0x38; sub != sd + 0x78; sub += 4) {
+			uintptr_t s = FC32(sub, 0);
+
+			if (s == 0 || FC32(FC32(s, 0xc4), 0) == 0)
+				continue;
+			fn = (void *)FC32(FC32(FC32(s, 0xc4), 0), 0x1c);
+			if (fn == NULL)
+				continue;
+			ret = fn(s, 0x300000a, 0);
+			if (ret != 0 && ret != -515)
+				break;
+		}
+		isp_printf(0, t23_pf_9, t23_pf_2, 1096, FC32(chan, 4), FC32(chan, 8));
+		isp_printf(0, "##  scaler_enable = %d, scaler_out_width = %d, scaler_out_height = %d\n",
+			   FC8(a2, 0x48), FC32(a2, 0x4c), FC32(a2, 0x50));
+		isp_printf(0, LC76,
+			   FC8(a2, 0x34), FC32(a2, 0x38), FC32(a2, 0x3c), FC32(a2, 0x40), FC32(a2, 0x44));
+		isp_printf(0, LC77,
+			   FC8(a2, 0x5c), FC32(a2, 0x60), FC32(a2, 0x64), FC32(a2, 0x68), FC32(a2, 0x6c));
+		/* find the fourcc in the core's output format range */
+		i = FC32(FC32(chan, 0x7c), 0x14c);
+		last = FC32(FC32(chan, 0x7c), 0x150);
+		for (;; i++) {
+			if (last < i) {
+				isp_printf(2, "%s[%d] unfound the pixelformat = %d\n", "ispcore_frame_channel_s_fmt", 1000,
+					   FC32(a2, 0xc));
+				break;
+			}
+			ent = (uintptr_t)isp_output_fmt + i * 0x2c;
+			if (FC32(a2, 0xc) == FC32(ent, 0x20)) {
+				w = FC32(a2, 4) * FC32(ent, 0x24) >> 3;	/* bytes per line */
+				FC32(a2, 0x14) = w;
+				h = FC32(a2, 8);
+				if (FC32(a2, 0xc) == 0x3132564e || FC32(a2, 0xc) == 0x3231564e)
+					h = (h + 15) & ~15u;		/* NV21 / NV12 */
+				FC32(a2, 0x18) = h * w;
+				FC32(chan, 0xbc) = (FC32(ent, 0x24) >> 3) * FC32(a2, 4);
+				FC32(a2, 0x20) = ent;
+				break;
+			}
+		}
+		memset(attr, 0, sizeof(attr));
+		attr[0] = FC8(a2, 0x48);	/* scaler: enable, width, height */
+		attr[1] = FC32(a2, 0x4c);
+		attr[2] = FC32(a2, 0x50);
+		attr[3] = FC8(a2, 0x34);	/* crop: enable, left, top, width, height */
+		attr[4] = FC32(a2, 0x3c);
+		attr[5] = FC32(a2, 0x38);
+		attr[6] = FC32(a2, 0x40);
+		attr[7] = FC32(a2, 0x44);
+		attr[8] = FC8(a2, 0x5c);	/* fcrop: enable, left, top, width, height */
+		attr[9] = FC32(a2, 0x64);
+		attr[10] = FC32(a2, 0x60);
+		attr[11] = FC32(a2, 0x68);
+		attr[12] = FC32(a2, 0x6c);
+		if ((int32_t)tisp_channel_main_attr_set(FC8(a0, 4), (uintptr_t)attr) == 0) {
+			memcpy((void *)chan, (void *)a2, 0x70);
+			return 0;
+		}
+		isp_printf(2, "%s:%d:tiziano set channel attr is error!!!\n", "ispcore_frame_channel_set_fmt", 1127);
+		return 0;
+
+	case 0x3000003:		/* streamon */
+		if (!FC_BAD(a0) && !FC_BAD(FC32(a0, 0)))
+			core = FC32(FC32(a0, 0), 0xd4);
+		flags = 0;
+		chan = FC32(a0, 0x20);
+		if (FC32(core, 0x160) == 1) {
+			fn = (void *)FC32(core, 0x1d0);
+			if (fn != NULL)
+				fn(FC32(core, 0x1d4), 1, 0);
+			return 0;
+		}
+		if (FC8(a0, 7) != 3)
+			return 0;
+		__private_spin_lock_irqsave(FCP(chan, 0x9c), &flags);
+		if (FC32(chan, 0x74) == 4) {
+			spin_unlock_irqrestore((spinlock_t *)FCP(chan, 0x9c), flags);
+			return 0;
+		}
+		t23_vfp_channel_start(FC8(a0, 4));
+		FC32(chan, 0x74) = 4;
+		FC8(a0, 7) = 4;
+		private_spin_unlock_irqrestore(FCP(chan, 0x9c), flags);
+		return 0;
+
+	case 0x3000004:		/* streamoff */
+		return ispcore_frame_channel_streamoff((int32_t *)a0);
+
+	case 0x3000005:		/* qbuf: a2 = the buffer's driver descriptor (vb + 0x68) */
+		if (!FC_BAD(a0)) {
+			sd = FC32(a0, 0);
+			if (!FC_BAD(sd))
+				core = FC32(sd, 0xd4);
+		}
+		flags = 0;
+		if (FC32(core, 0x160) == 1) {
+			fn = (void *)FC32(core, 0x1c4);
+			if (fn != NULL)
+				fn(FC32(core, 0x1d4), a2, 0);
+			return 0;
+		}
+		if (FC32(a0, 0x14) & 0x20)
+			return 0;
+		chan = FC32(a0, 0x20);
+		if (a2 == 0 || chan == 0) {
+			isp_printf(2, "error: %s,%d, buf = %p, chan = %p\n", "ispcore_frame_channel_qbuf", 852,
+				   (void *)a2, (void *)chan);
+			return 0;
+		}
+		FC8(a2, -0x1c) = 4;
+		__private_spin_lock_irqsave(FCP(chan, 0x9c), &flags);
+		if (FC32(chan, 0xc) != 0x3231564e) {
+			isp_printf(2, "error: %s, %d, not support this format\n", "ispcore_frame_channel_qbuf", 828);
+			private_spin_unlock_irqrestore(FCP(chan, 0x9c), flags);
+			return -1;
+		}
+		w = ((FC32(chan, 8) + 15) & ~15u) * FC32(chan, 4);	/* UV plane offset */
+		FC8(a2, -0x1c) = 5;
+		FC32(a2, -0x18)++;
+		if (t23_ivdc_direct_mode != 0 && FC32(chan, 0x70) == 0) {
+			/* direct mode channel 0: the IVDC feeds the encoder, no DMA addresses */
+			FC32(FC32(sd, 0xb8), 0xd130) = 0x80000000;
+			FC32(FC32(sd, 0xb8), FC32(chan, 0x70) * 0x100 + 0xd150) = 0x81000000;
+		} else {
+			FC32(a2, 0xc) = w + FC32(a2, 8);
+			FC32(FC32(sd, 0xb8), FC32(chan, 0x70) * 0x100 + 0xd130) = FC32(a2, 8);
+			FC32(FC32(sd, 0xb8), FC32(chan, 0x70) * 0x100 + 0xd150) = FC32(a2, 0xc);
+		}
+		private_spin_unlock_irqrestore(FCP(chan, 0x9c), flags);
+		return 0;
+
+	case 0x3000007:		/* set banks */
+		flags = 0;
+		if (FC32(a0, 0x14) & 0x20)
+			return 0;
+		chan = FC32(a0, 0x20);
+		if (chan == 0)
+			return 0;
+		__private_spin_lock_irqsave(FCP(chan, 0x9c), &flags);
+		FC8(chan, 0xc3) = FC32(a2, 0);
+		private_spin_unlock_irqrestore(FCP(chan, 0x9c), flags);
+		return 0;
+
+	case 0x3000008:
+		if (!FC_BAD(a0) && !FC_BAD(FC32(a0, 0)))
+			core = FC32(FC32(a0, 0), 0xd4);
+		flags = 0;
+		if (FC32(core, 0x160) == 1) {
+			fn = (void *)FC32(core, 0x1cc);
+			if (fn != NULL)
+				fn(FC32(core, 0x1d4), a2, 0);
+			return 0;
+		}
+		if (FC32(a0, 0x14) & 0x20)
+			return 0;
+		chan = FC32(a0, 0x20);
+		if (chan == 0)
+			return 0;
+		__private_spin_lock_irqsave(FCP(chan, 0x9c), &flags);
+		private_spin_unlock_irqrestore(FCP(chan, 0x9c), flags);
+		return 0;
+
+	default:		/* 0x3000006 and others */
+		return 0;
+	}
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a400 origin=model_output original=ispcore_activate_module */
@@ -86726,6 +86327,10 @@ int32_t system_irq_func_set(int32_t arg1, int32_t arg2, int32_t arg3)
     /* 32 slots (one per core status bit); stock does not check the index */
     if ((uint32_t)arg2 >= sizeof(irq_func_cb) / sizeof(void *))
         return -EINVAL;
+    /* openimp #1173 frame_path=1 (deviation, marked): the 3A callbacks run from the regtrace hooks
+     * in isp_irq_handle_body; registering them here too would run them twice per interrupt */
+    if (t23_frame_path)
+        return 0;
     ((void **)p)[arg2] = arg3;
     return 0;
 }
@@ -86777,522 +86382,189 @@ mbus_to_bayer_write0x8c:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006b7e4 origin=fragment_seed original=ispcore_interrupt_service_routine */
-int32_t ispcore_interrupt_service_routine(uintptr_t a0)
+/*
+ * openimp #1173: vendor ispcore_interrupt_service_routine(sd) (tx-isp-t23.ko 7695c89c, nm 0x6b5a4, 471 insns),
+ * fresh lift (was machine code; the default regtrace path has its own ISR).  sd +0xb8 the register base
+ * (+0xb4 status, +0xb8 clear), +0xd4 the core: +0x154 frame-source sd (+0x70 ch0 MSCA channel, +0x78 /
+ * +0x13c / +0x200 the channel 0/1/2 pads), +0x160 bypass, +0x170 frame-drop countdown, +0x17c day/night
+ * request (1 switch, 2/3 CSC), +0x180 exception enable, +0x1ac, +0x1c0 tuning (+0x40a4 mode, +0x40d0 event),
+ * +0x1dc..+0x1e4 IVDC frame skip (enable, period, position, mask, skipped).  Status bits: 0x3f8 errors,
+ * 0x100 break frame, 0x200 overflow, 0x1000 frame start (IVDC), 0x2000 ISP frame done, 1/2/4 channel
+ * 0/1/2 DMA done: every done entry of the channel's address FIFO (0xd13c + 0x100 * ch, bit 0 = empty)
+ * becomes a 0x3000006 event (+8 Y address, +0xc UV address, +0x10 bank, +0x14 0).  Then the per-bit
+ * irq_func_cb callbacks; returns 1 (IRQ_HANDLED) or the last other callback result.
+ * The event record is zeroed first (vendor: uninitialised stack words in the IVDC events).
+ */
+#define ISR_REGS(sd)	FC32(sd, 0xb8)
+
+int32_t ispcore_interrupt_service_routine(uintptr_t sd)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *a1 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t *s5 = 0;
-    uintptr_t *s6 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    v0 = *(uint32_t *)((char *)a0 + 184);
-    s0 = *(uint32_t *)((char *)a0 + 212);
-    s1 = *(uint32_t *)((char *)v0 + 180);
-    *(uint32_t *)((char *)v0 + 184) = s1;
-    v0 = (uintptr_t)s1 & 1016;
-
-    /* asm: 6b81c:	50400006 	beqzl	v0,6b838 <ispcore_interrupt_service_routine+0x54> */
-
-    a1 = *(uint32_t *)((char *)s0 + 352);
-    v1 = (uintptr_t)&ivdc_threshold_line;
-    v0 = *(uint32_t *)((char *)&isp_err);
-    v0 = (uintptr_t *)((uintptr_t)v0 + 1);
-    *(uint32_t *)((char *)&isp_err) = v0;
-    a1 = *(uint32_t *)((char *)s0 + 352);
-    v1 = 1;
-
-    v0 = 1;
-    if (a1 == v1) { goto ispcore_interrupt_service_routine0x734; }
-
-    s3 = (uintptr_t)s1 & 4096;
-
-    s2 = a0;
-    if (s3 == 0) { goto ispcore_interrupt_service_routine0x80; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_schedule_work)(&fs_work);
-
-ispcore_interrupt_service_routine0x80:
-    v0 = (uintptr_t)s1 & 512;
-
-    int _bc_v0_9 = v0 == 0;
-    v0 = (uintptr_t)s1 & 256;
-    if (_bc_v0_9) { goto ispcore_interrupt_service_routine0xbc; }
-
-    v0 = *(uint32_t *)((char *)s0 + 384);
-
-    v1 = (uintptr_t)&ivdc_threshold_line;
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0xac; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)exception_handle)(a0);
-
-    v1 = (uintptr_t)&ivdc_threshold_line;
-
-ispcore_interrupt_service_routine0xac:
-    v0 = *(uint32_t *)((char *)&isp_overflow);
-    v0 = (uintptr_t *)((uintptr_t)v0 + 1);
-    *(uint32_t *)((char *)&isp_overflow) = v0;
-    v0 = (uintptr_t)s1 & 256;
-
-ispcore_interrupt_service_routine0xbc:
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0xf0; }
-
-    v0 = *(uint32_t *)((char *)s0 + 384);
-
-    v1 = (uintptr_t)&ivdc_threshold_line;
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0xe4; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)exception_handle)(a0);
-
-    v1 = (uintptr_t)&ivdc_threshold_line;
-
-ispcore_interrupt_service_routine0xe4:
-    v0 = *(uint32_t *)((char *)&isp_breakfrm);
-    v0 = (uintptr_t *)((uintptr_t)v0 + 1);
-    *(uint32_t *)((char *)&isp_breakfrm) = v0;
-
-ispcore_interrupt_service_routine0xf0:
-    v0 = (uintptr_t)s1 & 8192;
-    if (s3 == 0) { goto ispcore_interrupt_service_routine0x21c; }
-
-    v0 = (uintptr_t *)&direct_mode;
-
-    v0 = *(uint32_t *)((char *)((char *)&direct_mode));
-
-    int _bc_v0_24 = v0 == 0;
-    v0 = (uintptr_t)s1 & 8192;
-    if (_bc_v0_24) { goto ispcore_interrupt_service_routine0x21c; }
-
-    v0 = (uintptr_t *)&ivdc_vb_type;
-
-    v0 = *(uint8_t *)((char *)((char *)&ivdc_vb_type));
-
-    int _bc_v0_27 = v0 != 0;
-    v0 = (uintptr_t)s1 & 8192;
-    if (_bc_v0_27) { goto ispcore_interrupt_service_routine0x21c; }
-
-    v0 = *(uint8_t *)((char *)s0 + 476);
-    s4 = 1;
-
-    v1 = 2147483648;
-    if (v0 != s4) { goto ispcore_interrupt_service_routine0x16c; }
-
-    v0 = *(uint8_t *)((char *)s0 + 478);
-    v1 = *(uint8_t *)((char *)s0 + 477);
-    v0 = (uintptr_t *)((uintptr_t)v0 + 1);
-    v0 = (uintptr_t)v0 & 255;
-    v1 = v1 + 1;
-    *(uint8_t *)((char *)s0 + 478) = v0;
-    v0 = v0 < v1;
-
-    /* asm: 6b928:	50400001 	beqzl	v0,6b930 <ispcore_interrupt_service_routine+0x14c> */
-    /*
-     * beqzl: the delay slot (sb zero,478(s0) @0x6b92c) runs only when v0 == 0, i.e.
-     * counter >= period + 1: the counter wraps.  Vendor ko_all.c:54209-54216
-     * (++ctr; if (period + 1 <= ctr) ctr = 0).  The lift stored 0 unconditionally,
-     * so the frame-drop mask only ever tested bit 0 (openimp-tx #5).
-     */
-    if (!v0)
-        *(uint8_t *)((char *)s0 + 478) = 0;
-
-    v0 = *(uint8_t *)((char *)s0 + 478);
-    s4 = 1;
-    v1 = *(uint32_t *)((char *)s0 + 480);
-    v0 = (uintptr_t)s4 << (uintptr_t)v0;
-    v0 = (uintptr_t)v0 & v1;
-
-    int _bc_v0_33 = v0 == 0;
-    v0 = (uintptr_t)s1 & 8192;
-    if (_bc_v0_33) { goto ispcore_interrupt_service_routine0x21c; }
-
-    v1 = 2147483648;
-
-ispcore_interrupt_service_routine0x16c:
-    ;
-    local_1c = 2164260864;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 340)) + 120), 50331648 + 6, &local_10);
-
-    v0 = *(uint8_t *)((char *)&frame_vb_measure);
-
-    v1 = *(uint8_t *)((char *)&frame_vb_measure);
-    if (v0 != s4) { goto ispcore_interrupt_service_routine0x1c8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&tv_frame_start);
-
-    v0 = 2;
-
-    *(uint8_t *)((char *)&frame_vb_measure) = v0;
-    v1 = *(uint8_t *)((char *)&frame_vb_measure);
-
-ispcore_interrupt_service_routine0x1c8:
-    v0 = 3;
-
-    int _bc_v1_42 = v1 != v0;
-    v0 = (uintptr_t *)&isp_ch0_pre_dequeue_time;
-    if (_bc_v1_42) { goto ispcore_interrupt_service_routine0x1f8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&tv_frame_start_next);
-
-    v1 = 4;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
-
-    *(uint8_t *)((char *)&frame_vb_measure) = v1;
-    v0 = (uintptr_t *)&isp_ch0_pre_dequeue_time;
-
-ispcore_interrupt_service_routine0x1f8:
-    v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
-
-    int _bc_v0_47 = v0 == 0;
-    v0 = (uintptr_t)s1 & 8192;
-    if (_bc_v0_47) { goto ispcore_interrupt_service_routine0x21c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_schedule_work)(&pre_frame_dequeue);
-
-    v0 = (uintptr_t)s1 & 8192;
-
-ispcore_interrupt_service_routine0x21c:
-    int _bc_v0_50 = v0 == 0;
-    v0 = (uintptr_t)s1 & 1;
-    if (_bc_v0_50) { goto ispcore_interrupt_service_routine0x338; }
-
-    v0 = (uintptr_t *)&direct_mode;
-
-    v0 = *(uint32_t *)((char *)((char *)&direct_mode));
-
-    v1 = (uintptr_t)&ivdc_threshold_line;
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0x2ac; }
-
-    v0 = (uintptr_t *)&ivdc_vb_type;
-
-    v1 = *(uint8_t *)((char *)((char *)&ivdc_vb_type));
-    v0 = 1;
-
-    /* asm: 6ba24:	5462001a 	bnel	v1,v0,6ba90 <ispcore_interrupt_service_routine+0x2ac> */
-
-    v1 = (uintptr_t)&ivdc_threshold_line;
-
-    v0 = *(uint8_t *)((char *)s0 + 476);
-
-    int _bc_v0_59 = v0 != v1;
-    v1 = 2147483648;
-    if (_bc_v0_59) { goto ispcore_interrupt_service_routine0x27c; }
-
-    v1 = *(uint8_t *)((char *)s0 + 478);
-    v0 = (uintptr_t)v0 << v1;
-    v1 = *(uint32_t *)((char *)s0 + 480);
-    v0 = (uintptr_t)v0 & v1;
-
-    v1 = 2147483648;
-    if (v0 != 0) { goto ispcore_interrupt_service_routine0x27c; }
-
-    v0 = *(uint32_t *)((char *)s0 + 484);
-    v0 = (uintptr_t *)((uintptr_t)v0 + 1);
-
-    *(uint32_t *)((char *)s0 + 484) = v0;
-    goto ispcore_interrupt_service_routine0x2a8;
-
-ispcore_interrupt_service_routine0x27c:
-    ;
-    local_1c = 2164260864;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 340)) + 120), 50331648 + 6, &local_10);
-
-ispcore_interrupt_service_routine0x2a8:
-    v1 = (uintptr_t)&ivdc_threshold_line;
-
-ispcore_interrupt_service_routine0x2ac:
-    *(uint32_t *)((char *)&isp_ip_frm_done) = ((*(uint32_t *)((char *)&isp_ip_frm_done)) + 1);
-    local_10 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_set_frame_drop)(0, 0, &local_10);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_set_frame_drop)(0, 1, &local_10);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)tisp_set_frame_drop)(0, 2, &local_10);
-
-    *(uint32_t *)((char *)s0 + 368) = 0;
-    v0 = *(uint32_t *)((char *)s0 + 368);
-
-    /* asm: 6baf0:	50400004 	beqzl	v0,6bb04 <ispcore_interrupt_service_routine+0x320> */
-
-    v1 = *(uint32_t *)((char *)s0 + 428);
-    v0 = (uintptr_t *)((uintptr_t)v0 - 1);
-    *(uint32_t *)((char *)s0 + 368) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 428);
-    v0 = 1;
-
-    int _bc_v1_72 = v1 != v0;
-    v0 = (uintptr_t)s1 & 1;
-    if (_bc_v1_72) { goto ispcore_interrupt_service_routine0x338; }
-
-    v0 = 2;
-
-    *(uint32_t *)((char *)s0 + 428) = v0;
-    v0 = (uintptr_t)s1 & 1;
-
-ispcore_interrupt_service_routine0x338:
-    int _bc_v0_75 = v0 == 0;
-    v0 = (uintptr_t)s1 & 2;
-    if (_bc_v0_75) { goto ispcore_interrupt_service_routine0x58c; }
-
-    v1 = (uintptr_t)&ivdc_threshold_line;
-
-    v0 = *(uint32_t *)((char *)&isp_ch0_frm_done);
-    s4 = 50331648;
-    v0 = (uintptr_t *)((uintptr_t)v0 + 1);
-    s3 = *(uint32_t *)((char *)s0 + 340);
-    *(uint32_t *)((char *)&isp_ch0_frm_done) = v0;
-    s5 = (uintptr_t *)&direct_mode;
-    s4 = s4 + 6;
-    s6 = (uintptr_t *)&tx_isp_send_event_to_remote;
-    a0 = *(uint32_t *)((char *)s2 + 184);
-
-ispcore_interrupt_service_routine0x368:
-    v0 = 65536;
-    v0 = a0 + (uintptr_t)v0;
-
-    v1 = *(uint32_t *)((char *)v0 + -11972);
-    v1 = v1 & 1;
-
-    /* asm: 6bb5c:	54600024 	bnezl	v1,6bbf0 <ispcore_interrupt_service_routine+0x40c> */
-
-    a0 = *(uint32_t *)((char *)s0 + 448);
-    a1 = *(uint32_t *)((char *)v0 + -11976);
-    v0 = *(uint32_t *)((char *)v0 + -11944);
-    v1 = (uintptr_t)v0 & 7;
-    v1 = -8;
-    v0 = (uintptr_t)v0 & v1;
-    local_1c = v0;
-    v0 = *(uint32_t *)((char *)((char *)&direct_mode));
-    a1 = (uintptr_t)a1 & v1;
-
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0x3f0; }
-
-    v1 = *(uint32_t *)((char *)s3 + 112);
-    v0 = 53552;
-    v1 = v1 << 8;
-    v0 = v1 + (uintptr_t)v0;
-    v0 = a0 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 0) = a1;
-    v0 = *(uint32_t *)((char *)s3 + 112);
-    v1 = 53584;
-    v0 = (uintptr_t)v0 << 8;
-    v0 = v0 + v1;
-    v1 = *(uint32_t *)((char *)s2 + 184);
-    v0 = v1 + (uintptr_t)v0;
-    v1 = local_1c;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-
-    a0 = *(uint32_t *)((char *)(s2) + 184);
-    goto ispcore_interrupt_service_routine0x368;
-
-ispcore_interrupt_service_routine0x3f0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(s3) + 120), s4, &local_10);
-
-    a0 = *(uint32_t *)((char *)(s2) + 184);
-    goto ispcore_interrupt_service_routine0x368;
-
-    if (a0 == 0) { goto ispcore_interrupt_service_routine0x424; }
-
-    /* #1131: OEM 0x6bbfc: (*(a0 + 16592))(a0, 0x4000002, 0) */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)*(uint32_t *)((char *)a0 + 16592))(a0, 0x4000002, 0);
-ispcore_interrupt_service_routine0x424:
-    *(uint32_t *)((char *)&csc_switch) = 0;
-    /* OEM: day clip only while the tuning mode is day (lost condition) */
-    if (!regtrace_t23_dn_night)
-        system_reg_write(0x6030U, 0xff00ff00U);
-
-    *(uint32_t *)((char *)&csc_switch) = 0;
-    v1 = *(uint32_t *)((char *)s0 + 380);
-    v0 = 1;
-
-    int _bc_v1_91 = v1 != v0;
-    v0 = 2;
-    if (_bc_v1_91) { goto ispcore_interrupt_service_routine0x4ec; }
-
-    *(uint8_t *)((char *)((char *)&isp_day_night_switch_drop_frame_cnt)) = (*(uint8_t *)((char *)((char *)&isp_day_night_switch_drop_frame_num)));
-    *(uint8_t *)((char *)((char *)&isp_day_night_switch_drop_frame_cnt + 0x1)) = (*(uint8_t *)((char *)((char *)&isp_day_night_switch_drop_frame_num)));
-    *(uint8_t *)((char *)((char *)&isp_day_night_switch_drop_frame_cnt + 0x2)) = (*(uint8_t *)((char *)((char *)&isp_day_night_switch_drop_frame_num)));
-    *(uint8_t *)((char *)((char *)&isp_day_night_switch_drop_frame_cnt_pdq_interrupt)) = (*(uint8_t *)((char *)((char *)&isp_day_night_switch_drop_frame_num)));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24624, 4278190080 | 32896);
-
-    a0 = *(uint32_t *)((char *)s0 + 448);
-
-    if (a0 == 0) { goto ispcore_interrupt_service_routine0x4dc; }
-
-    /* #1131: OEM 0x6bcb4: (*(a0 + 16592))(a0, 0x4000003, 0) */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)*(uint32_t *)((char *)a0 + 16592))(a0, 0x4000003, 0);
-ispcore_interrupt_service_routine0x4dc:
-    v0 = 1;
-
-    *(uint32_t *)((char *)s0 + 380) = 0;
-
-    *(uint32_t *)((char *)&csc_switch) = v0;
-    goto ispcore_interrupt_service_routine0x524;
-
-ispcore_interrupt_service_routine0x4ec:
-    int _bc_v1_99 = v1 != v0;
-    v0 = 3;
-    if (_bc_v1_99) { goto ispcore_interrupt_service_routine0x500; }
-
-    a1 = 4278190080;
-
-    a1 = (uintptr_t)a1 | 65280;
-    goto ispcore_interrupt_service_routine0x510;
-
-ispcore_interrupt_service_routine0x500:
-    v0 = *(uint32_t *)((char *)s0 + 308);
-    /* OEM bnel v1,3: only state 3 (night) writes; others skip the write */
-    if (v1 != 3)
-        goto ispcore_interrupt_service_routine0x524;
-    a1 = 4278190080;
-    a1 = (uintptr_t)a1 | 32896;
-
-ispcore_interrupt_service_routine0x510:
-    /* the recovered call lost its value argument (day 0xff00ff00 / night 0xff008080) */
-    system_reg_write(0x6030U, (uint32_t)a1);
-
-    *(uint32_t *)((char *)s0 + 380) = 0;
-
-ispcore_interrupt_service_routine0x524:
-    v0 = *(uint32_t *)((char *)s0 + 308);
-    v1 = 1;
-
-    s3 = (uintptr_t *)&sclk_name;
-    if (v0 != v1) { goto ispcore_interrupt_service_routine0x558; }
-
-    v1 = *(uint32_t *)((char *)s0 + 284);
-
-    int _bc_v1_108 = v1 != v0;
-    v1 = *(uint32_t *)((char *)((char *)&first_into));
-    if (_bc_v1_108) { goto ispcore_interrupt_service_routine0x55c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)mbus_to_bayer_write)(*(uint32_t *)((char *)(s0) + 244));
-
-    *(uint32_t *)((char *)s0 + 284) = 0;
-    s3 = (uintptr_t *)&sclk_name;
-
-ispcore_interrupt_service_routine0x558:
-    v1 = *(uint32_t *)((char *)((char *)&first_into));
-
-ispcore_interrupt_service_routine0x55c:
-    v0 = 1;
-
-    int _bc_v1_113 = v1 != v0;
-    v0 = 1;
-    if (_bc_v1_113) { goto ispcore_interrupt_service_routine0x584; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_top_sel)(0, 1);
-
-    *(uint32_t *)((char *)((char *)&first_into)) = 0;
-    v0 = 1;
-
-ispcore_interrupt_service_routine0x584:
-    *(uint8_t *)((char *)s0 + 556) = v0;
-    v0 = (uintptr_t)s1 & 2;
-
-ispcore_interrupt_service_routine0x58c:
-    int _bc_v0_117 = v0 == 0;
-    v0 = (uintptr_t)s1 & 4;
-    if (_bc_v0_117) { goto ispcore_interrupt_service_routine0x65c; }
-
-    v1 = (uintptr_t)&ivdc_threshold_line;
-
-    v0 = *(uint32_t *)((char *)&isp_ch1_frm_done);
-    s3 = (uintptr_t *)&ch1_buf;
-    v0 = (uintptr_t *)((uintptr_t)v0 + 1);
-    s4 = (uintptr_t *)&ch1_frame_dequeue_delay;
-    s5 = *(uint32_t *)((char *)s0 + 340);
-    *(uint32_t *)((char *)&isp_ch1_frm_done) = v0;
-    s6 = (uintptr_t *)&isp_ch1_dequeue_delay_time;
-    v0 = *(uint32_t *)((char *)s2 + 184);
-
-ispcore_interrupt_service_routine0x5c0:
-    v1 = 65536;
-    v0 = v0 + v1;
-
-    v1 = *(uint32_t *)((char *)v0 + -11716);
-    v1 = v1 & 1;
-
-    /* asm: 6bdb4:	54600022 	bnezl	v1,6be40 <ispcore_interrupt_service_routine+0x65c> */
-
-    v0 = (uintptr_t)s1 & 4;
-
-    v1 = *(uint32_t *)((char *)v0 + -11720);
-    v0 = *(uint32_t *)((char *)v0 + -11688);
-    a0 = (uintptr_t)v0 & 7;
-    a0 = -8;
-    v0 = (uintptr_t)v0 & a0;
-    local_1c = v0;
-    v0 = *(uint32_t *)((char *)((char *)&isp_ch1_dequeue_delay_time));
-    v1 = v1 & a0;
-
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0x638; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uint32_t *)s3, (void *)(uintptr_t)&local_10, 28);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_schedule_work)(s4);
-
-    v0 = *(uint32_t *)((char *)(s2) + 184);
-    goto ispcore_interrupt_service_routine0x5c0;
-
-ispcore_interrupt_service_routine0x638:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(s5) + 316), 50331648 + 6, &local_10);
-
-    v0 = *(uint32_t *)((char *)(s2) + 184);
-    goto ispcore_interrupt_service_routine0x5c0;
-
-ispcore_interrupt_service_routine0x65c:
-    /* asm: 6be40:	50400021 	beqzl	v0,6bec8 <ispcore_interrupt_service_routine+0x6e4> */
-
-    s2 = (uintptr_t *)&irq_func_cb;
-    v1 = (uintptr_t)&ivdc_threshold_line;
-
-    v0 = *(uint32_t *)((char *)&isp_ch2_frm_done);
-    s4 = *(uint32_t *)((char *)s0 + 340);
-    v0 = (uintptr_t *)((uintptr_t)v0 + 1);
-    s0 = 50331648;
-    *(uint32_t *)((char *)&isp_ch2_frm_done) = v0;
-    s3 = 65536;
-    s0 = s0 + 6;
-    s5 = (uintptr_t *)&tx_isp_send_event_to_remote;
-    v0 = *(uint32_t *)((char *)s2 + 184);
-
-ispcore_interrupt_service_routine0x68c:
-    ;
-    local_1c = (*(uint32_t *)((char *)((uintptr_t)v0 + (uintptr_t)s3) + -11432)) & (-8);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(s4) + 512), s0, &local_10);
-
-    v0 = *(uint32_t *)((char *)(s2) + 184);
-    goto ispcore_interrupt_service_routine0x68c;
-
-    s3 = 0;
-    s0 = 1;
-    s5 = 1;
-    s4 = 32;
-
-ispcore_interrupt_service_routine0x6f8:
-    s3 = s3 + 1;
-    s3 = s3 + 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0);
-
-    v1 = (uintptr_t)v0 ^ 1;
-    if (v1 != 0) { s0 = v0; }
-    s3 = s3 + 1;
-
-    s2 = s2 + 4;
-    if (s3 != s4) { goto ispcore_interrupt_service_routine0x6f8; }
-
-    v0 = s0;
-
-ispcore_interrupt_service_routine0x734:
-
-    return 0;
+	uintptr_t core = FC32(sd, 0xd4), fsd, tun, r;
+	uint32_t st, ev[7] = { 0 }, i, uv;
+	int32_t ret, rr, (*cb)(uint32_t);
+
+	st = FC32(ISR_REGS(sd), 0xb4);
+	FC32(ISR_REGS(sd), 0xb8) = st;
+	if (st & 0x3f8)
+		isp_err++;
+	if (FC32(core, 0x160) == 1)
+		return 1;
+	if (st & 0x1000)
+		private_schedule_work((struct work_struct *)fs_work);
+	if (st & 0x200) {
+		if (FC32(core, 0x180) != 0)
+			exception_handle();
+		isp_overflow++;
+	}
+	if (st & 0x100) {
+		if (FC32(core, 0x180) != 0)
+			exception_handle();
+		isp_breakfrm++;
+	}
+	if ((st & 0x1000) && t23_ivdc_direct_mode != 0 && (uint8_t)ivdc_vb_type == 0) {
+		int send = 1;
+
+		if (FC8(core, 0x1dc) == 1) {
+			FC8(core, 0x1de) = FC8(core, 0x1de) + 1;
+			if (!((int32_t)FC8(core, 0x1de) < (int32_t)FC8(core, 0x1dd) + 1))
+				FC8(core, 0x1de) = 0;
+			send = ((1u << (FC8(core, 0x1de) & 31)) & FC32(core, 0x1e0)) != 0;
+		}
+		if (send) {
+			ev[2] = 0x80000000;
+			ev[3] = 0x81000000;
+			tx_isp_send_event_to_remote((void *)FC32(FC32(core, 0x154), 0x78), 0x3000006, ev);
+			if (frame_vb_measure == 1) {
+				private_do_gettimeofday((struct timeval *)tv_frame_start);
+				frame_vb_measure = 2;
+			}
+			if (frame_vb_measure == 3) {
+				private_do_gettimeofday((struct timeval *)tv_frame_start_next);
+				frame_vb_measure = 4;
+			}
+			if (isp_ch0_pre_dequeue_time != 0)
+				private_schedule_work((struct work_struct *)pre_frame_dequeue);
+		}
+	}
+	if (st & 0x2000) {
+		if (t23_ivdc_direct_mode != 0 && (uint8_t)ivdc_vb_type == 1) {
+			if (FC8(core, 0x1dc) == 1 && ((1u << (FC8(core, 0x1de) & 31)) & FC32(core, 0x1e0)) == 0) {
+				FC32(core, 0x1e4)++;
+			} else {
+				ev[2] = 0x80000000;
+				ev[3] = 0x81000000;
+				tx_isp_send_event_to_remote((void *)FC32(FC32(core, 0x154), 0x78), 0x3000006, ev);
+			}
+		}
+		isp_ip_frm_done++;
+		if (FC32(core, 0x170) == 1) {
+			ev[0] = 0;
+			tisp_set_frame_drop(0, 0, (const struct tisp_frame_drop_user *)ev);
+			tisp_set_frame_drop(0, 1, (const struct tisp_frame_drop_user *)ev);
+			tisp_set_frame_drop(0, 2, (const struct tisp_frame_drop_user *)ev);
+			FC32(core, 0x170) = 0;
+		}
+		if (FC32(core, 0x170) != 0)
+			FC32(core, 0x170)--;
+		if (FC32(core, 0x1ac) == 1)
+			FC32(core, 0x1ac) = 2;
+	}
+	if (st & 1) {
+		isp_ch0_frm_done++;
+		fsd = FC32(core, 0x154);
+		for (r = ISR_REGS(sd); !(FC32(r, 0xd13c) & 1); r = ISR_REGS(sd)) {
+			ev[5] = 0;
+			uv = FC32(r, 0xd158);		/* FIFO pop: read once */
+			ev[4] = uv & 7;
+			ev[3] = uv & ~7u;
+			ev[2] = FC32(r, 0xd138) & ~7u;
+			if (t23_ivdc_direct_mode != 0) {
+				FC32(r, FC32(fsd, 0x70) * 0x100 + 0xd130) = ev[2];
+				FC32(ISR_REGS(sd), FC32(fsd, 0x70) * 0x100 + 0xd150) = ev[3];
+			} else {
+				tx_isp_send_event_to_remote((void *)FC32(fsd, 0x78), 0x3000006, ev);
+			}
+		}
+		tun = FC32(core, 0x1c0);
+		if (tun != 0)
+			((int32_t (*)(uintptr_t, uint32_t, uint32_t))FC32(tun, 0x40d0))(tun, 0x4000002, 0);
+		if (csc_switch == 1) {
+			if (FC32(FC32(core, 0x1c0), 0x40a4) == 0)
+				system_reg_write(0x6030, 0xff00ff00);
+			csc_switch = 0;
+		}
+		switch (FC32(core, 0x17c)) {
+		case 1:		/* day/night switch: drop frames on every channel, CSC by mode */
+			((uint8_t *)&isp_day_night_switch_drop_frame_cnt)[0] = isp_day_night_switch_drop_frame_num;
+			((uint8_t *)&isp_day_night_switch_drop_frame_cnt)[1] = isp_day_night_switch_drop_frame_num;
+			((uint8_t *)&isp_day_night_switch_drop_frame_cnt)[2] = isp_day_night_switch_drop_frame_num;
+			*(uint8_t *)&isp_day_night_switch_drop_frame_cnt_pdq_interrupt = isp_day_night_switch_drop_frame_num;
+			if (FC32(FC32(core, 0x1c0), 0x40a4) == 1)
+				system_reg_write(0x6030, 0xff008080);
+			tun = FC32(core, 0x1c0);
+			if (tun != 0)
+				((int32_t (*)(uintptr_t, uint32_t, uint32_t))FC32(tun, 0x40d0))(tun, 0x4000003, 0);
+			FC32(core, 0x17c) = 0;
+			csc_switch = 1;
+			break;
+		case 2:
+			system_reg_write(0x6030, 0xff00ff00);
+			FC32(core, 0x17c) = 0;
+			break;
+		case 3:
+			system_reg_write(0x6030, 0xff008080);
+			FC32(core, 0x17c) = 0;
+			break;
+		}
+		if (FC32(core, 0x134) == 1 && FC32(core, 0x11c) == 1) {
+			mbus_to_bayer_write(FC32(core, 0xf4));
+			FC32(core, 0x11c) = 0;
+		}
+		if (first_into == 1) {
+			((int32_t (*)(uint32_t, uint32_t))tisp_top_sel)(0, 1);
+			first_into = 0;
+		}
+		FC8(core, 0x22c) = 1;
+	}
+	if (st & 2) {
+		isp_ch1_frm_done++;
+		fsd = FC32(core, 0x154);
+		for (r = ISR_REGS(sd); !(FC32(r, 0xd23c) & 1); r = ISR_REGS(sd)) {
+			ev[5] = 0;
+			uv = FC32(r, 0xd258);		/* FIFO pop: read once */
+			ev[4] = uv & 7;
+			ev[3] = uv & ~7u;
+			ev[2] = FC32(r, 0xd238) & ~7u;
+			if (isp_ch1_dequeue_delay_time != 0) {
+				memcpy(ch1_buf, ev, 0x1c);
+				private_schedule_work((struct work_struct *)ch1_frame_dequeue_delay);
+			} else {
+				tx_isp_send_event_to_remote((void *)FC32(fsd, 0x13c), 0x3000006, ev);
+			}
+		}
+	}
+	if (st & 4) {
+		fsd = FC32(core, 0x154);
+		isp_ch2_frm_done++;
+		for (r = ISR_REGS(sd); !(FC32(r, 0xd33c) & 1); r = ISR_REGS(sd)) {
+			ev[5] = 0;
+			uv = FC32(r, 0xd358);		/* FIFO pop: read once */
+			ev[4] = uv & 7;
+			ev[2] = FC32(r, 0xd338) & ~7u;
+			ev[3] = uv & ~7u;
+			tx_isp_send_event_to_remote((void *)FC32(fsd, 0x200), 0x3000006, ev);
+		}
+	}
+	ret = 1;
+	for (i = 0; i < 32; i++) {
+		cb = (void *)FC32(irq_func_cb, i * 4);
+		if (!((1u << i) & st) || cb == NULL)
+			continue;
+		rr = cb(0);
+		if (rr != 1)
+			ret = rr;
+	}
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006bf40 origin=fragment_seed original=init_module */
@@ -87302,6 +86574,21 @@ int32_t __init init_module(void)
 
     /* module parameters as loaded (own storage, #770) */
     t23_ivdc_direct_mode = t23_param_direct_mode;
+    if (t23_fast_start && t23_ivdc_direct_mode) {
+        printk(KERN_WARNING "t23: fast_start=1 is not available with direct_mode=1, ignored (#1173)\n");
+        t23_fast_start = 0;
+    }
+    if (t23_fast_start)
+        t23_frame_path = 1;    /* the kernel prime runs on the vendor frame channel */
+    if (t23_frame_path && t23_ivdc_direct_mode) {
+        printk(KERN_WARNING "t23: frame_path=1 is not available with direct_mode=1, using frame_path=0 (#1173)\n");
+        t23_frame_path = 0;
+    }
+    if (t23_frame_path) {
+        /* beyond vendor (vendor fs_channel_ops has no owner): an open framechan pins the module */
+        *(struct module **)(void *)fs_channel_ops = THIS_MODULE;
+        printk(KERN_INFO "t23: frame_path=1: vendor frame channel, pad events and core ISR (#1173)\n");
+    }
     t23_ivdc_mem_line = t23_param_ivdc_mem_line;
     t23_ivdc_threshold_line = t23_param_ivdc_threshold_line;
     t23_ivdc_mem_paddr = 0;
@@ -87336,7 +86623,7 @@ int32_t __init init_module(void)
         ret = regtrace_register_isp_m0_miscdev();
     if (ret == 0)
         ret = regtrace_register_misc_ivdc();
-    if (ret == 0)
+    if (ret == 0 && !t23_frame_path)    /* frame_path=1: tx_isp_fs_probe registered them */
         ret = regtrace_register_framechans();
     if (ret != 0) {
         regtrace_unregister_framechans();
@@ -87353,6 +86640,8 @@ int32_t __init init_module(void)
      * "snapraw" command and freed after it; a fragmented reload must not
      * fail here for a debug feature.
      */
+    if (!ret && t23_fast_start)
+        t23_fs_start();
     if (!ret)
         regtrace_t23_text_check("module-init", 0);
     return ret;
@@ -87364,6 +86653,7 @@ int32_t __init init_module(void)
 void cleanup_module(void)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
+    t23_fs_stop();    /* fast_start: kernel channel 0 + tx-isp session first */
     vfree(regtrace_t23_text_snap);
     regtrace_t23_text_snap = NULL;
     /* No file is open (fops hold a module reference): nodes go first. */
@@ -88505,3 +87795,17 @@ static long regtrace_t23_tuning_cid(bool get, uint32_t id, uint32_t *value)
         return regtrace_t23_tuning_ext(get, id, value);
     }
 }
+
+/*
+ * openimp #1173: vendor frame data path (frame_path=1), built next to the
+ * regtrace path.  Keep table so the dormant vendor functions stay in the
+ * object until the vendor fops / ISR hook reference them directly.
+ */
+static void *const t23_vendor_frame_path_keep[] __used = {
+    (void *)frame_chan_event, (void *)frame_channel_vidioc_set_fmt,
+    (void *)tx_isp_fs_probe, (void *)ispcore_frame_channel_dqbuf,
+    (void *)ispcore_frame_channel_streamoff, (void *)ispcore_pad_event_handle,
+    (void *)tisp_channel_main_fifo_clear, (void *)tisp_channel_main_stop,
+    (void *)frame_channel_open, (void *)frame_channel_release,
+    (void *)frame_channel_unlocked_ioctl,
+};

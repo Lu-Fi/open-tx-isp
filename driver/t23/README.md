@@ -1030,3 +1030,26 @@ DQBUF returns the done buffer's time stamp in `v4l2_buffer.timestamp` (words 5/6
 entry is stamped when it is pushed (MSCA completion, direct-mode frame start); without a done ring the hand-out is
 stamped. Before, words 5/6 stayed 0. OpenIMP stamps frames in user space and does not use it. Guard:
 `tests/check_t23_frame_ts.sh`.
+
+## Vendor frame path and kernel fast start (openimp #1173)
+
+- `frame_path=1` (read-only, default 0): the lifted vendor frame channel (`/dev/framechanN` from vendor
+  `tx_isp_fs_probe`, vendor `frame_channel_open/release/unlocked_ioctl`, core pad events, vendor core ISR).
+  `frame_path=0` keeps the regtrace frame channels.  Not with `direct_mode=1`.
+- `fast_start=1` (read-only, default 0, implies `frame_path=1`): the vendor Zeratul SDK kernel prime of frame
+  channel 0 (`tx-isp-fast.c`, `Zeratul_Platform 1`, `K_MODE 1`, `TX_ISP_NRVBS 2`).  A kthread started at module
+  init waits for the sensor subdev (<= 10 s), then runs the vendor order through the driver's own handlers with
+  `KERNEL_DS` (= K_MODE): register sensor, NCU get/set_buf at `ALIGN(rmem base)`, tx-isp s_stream, link setup
+  and stream, then channel 0 open / set_fmt (NV12) / reqbufs / set_channel_banks / `nrvbs` x QBUF at
+  `NCU + ALIGN(NCU size) + i * w * align16(h) * 3/2` / streamon.  The kernel keeps its tx-isp session open, so a
+  streamer opening later is the second opener and does not re-initialise the running ISP.
+- Adoption like the vendor: `zbuffer_user_mask` and `zeratul_ignore_first_time` (lifted from
+  `libt23-firmware.o`, oracle `tests/t23_zrt_oracle.sh`) make the first user open / set_fmt / reqbufs /
+  set_channel_banks / `nrvbs` QBUFs / streamon of channel 0 return 0 without touching the running queue; the
+  second tx-isp s_stream is skipped and a link setup with the active config returns 0 (vendor).
+- Size: `init_vw` / `init_vh` / `nrvbs` module parameters, else the vendor cmdline words `init_vw=` `init_vh=`
+  `nrvbs=`, else the sensor size and 2 buffers (the vendor default 1920x1080 assumes a 1080p sensor).  They must
+  match the streamer's channel 0 (the first set_fmt is ignored like in the vendor).
+- `fs_chn0_paddr` / `fs_ncu_size` (read-only) report the primed layout; OpenIMP (T23) reserves the rmem head and
+  adopts the primed buffers as its channel 0 pool (RVBMPool0).
+- dmesg (KERN_NOTICE): `fast_start: ch0 WxH xN primed at ... , T ms after load` and `first ch0 frame T ms after load`.
