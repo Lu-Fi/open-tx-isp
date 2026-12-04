@@ -118146,6 +118146,64 @@ int32_t tisp_msca_state(void)
     return 0;
 }
 
+/* One 24-byte MSCA draw-block slot: type, enable, geometry, packed colour
+ * (blue/green/red bytes), line width, alpha and the type-1 extend word. */
+union t41_draw_block_color {
+    uint32_t packed;
+    struct {
+        uint8_t blue, green, red, reserved;
+    } bytes;
+    struct {
+        uint16_t low, high;
+    } words;
+};
+
+struct t41_draw_block_slot {
+    uint8_t type;                       /* +0x00 */
+    uint8_t pad0[3];
+    uint8_t enable;                     /* +0x04 */
+    uint8_t pad1;
+    uint16_t x;                         /* +0x06 */
+    uint16_t y;                         /* +0x08 */
+    uint16_t width;                     /* +0x0a */
+    uint16_t height;                    /* +0x0c */
+    uint8_t pad2[2];
+    union t41_draw_block_color color;   /* +0x10 */
+    uint8_t line;                       /* +0x14 */
+    uint8_t alpha;                      /* +0x15 */
+    uint16_t extend;                    /* +0x16 */
+};
+
+/* The stock draw-block table follows the first 2032 bytes of the mscaler
+ * block; one 24-byte unit is viewed at mscaler_base + 24 * unit. */
+struct t41_draw_block_view {
+    uint8_t reserved[2032];
+    struct t41_draw_block_slot slot;
+};
+
+/* IMPISPDrawBlockAttr, the 32-byte request of control 0x080000a0. */
+struct t41_draw_block_req {
+    uint8_t index;                      /* +0x00 */
+    uint8_t pad0[3];
+    uint32_t type;                      /* +0x04 */
+    uint32_t color_type;                /* +0x08 */
+    uint8_t enable;                     /* +0x0c */
+    uint8_t pad1;
+    uint16_t left;                      /* +0x0e */
+    uint16_t top;                       /* +0x10 */
+    uint16_t width;                     /* +0x12 */
+    uint16_t height;                    /* +0x14 */
+    uint8_t red;                        /* +0x16 */
+    uint8_t green;                      /* +0x17 */
+    uint8_t blue;                       /* +0x18 */
+    uint8_t color_y;                    /* +0x19 */
+    uint8_t color_u;                    /* +0x1a */
+    uint8_t color_v;                    /* +0x1b */
+    uint8_t line;                       /* +0x1c */
+    uint8_t alpha;                      /* +0x1d */
+    uint16_t extend;                    /* +0x1e */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006d600 origin=fragment_seed original=tisp_g_draw_block_attr */
 int32_t tisp_g_draw_block_attr(uint32_t a0, uintptr_t a1)
 {
