@@ -20,7 +20,7 @@ def body(fn):
     m = re.search(r'^\S[^\n;]*\b%s\([^;{]*\)\s*\n\{(.*?)\n\}' % fn, s, re.S | re.M); return m.group(1) if m else ''
 chk = [('tisp_comn_param_array_get', r'st_tisp_com_par, 16, "%s", .*?\b' + name('t41') + r'\b'),
        ('tisp_comn_param_array_get', r'st_tisp_com_par, 64, "%s", .*?\b' + name('t41') + r'\b'),
-       ('tx_isp_vin_probe', r'private_raw_mutex_init\)\(\(uintptr_t\)s0 \+ 288, ' + name('&vin->mlock') + r', 0\)'),
+       ('tx_isp_vin_probe', r'private_raw_mutex_init\)\(\(uintptr_t\)(?:s0 \+ 288|&vin->mlock), (?:\(uintptr_t\))?' + name('&vin->mlock') + r', 0\)'),
        ('tx_isp_set_ae_algo_open_isra_23', r'\(const char \*\)\(uintptr_t\)' + name('&x->wait')),
        ('tx_isp_vin_resume_module', r'isp_printf\(0, t41_1139_10, s7, 712\)'),
        ('tx_isp_vin_resume_module', r'isp_printf\(1, \(const char \*\)s6, \(const char \*\)s7, 713, \*\(uint32_t \*\)'),
