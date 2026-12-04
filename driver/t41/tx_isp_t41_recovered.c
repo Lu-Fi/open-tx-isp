@@ -5503,7 +5503,9 @@ uint32_t aisp_core_tunning_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2
 int64_t isp_core_tunning_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2);
 int32_t isp_frame_done_wakeup(uint32_t a0);
 int32_t isp_module_frame_done_wakeup(int32_t arg1);
-int64_t isp_core_tuning_event(uintptr_t a0, uint32_t a1, uintptr_t a2);
+struct t41_tuning_data;
+int64_t isp_core_tuning_event(struct t41_tuning_data *tuning, uint32_t event,
+                              uintptr_t event_arg);
 int32_t isp_core_create_aisp(uintptr_t a0);
 int32_t isp_core_delete_aisp(uintptr_t a0);
 int32_t* isp_core_tuning_init(uint32_t a0);
@@ -6011,7 +6013,7 @@ int32_t tisp_awb_gain_reg(uintptr_t a0, uintptr_t a1);
 int64_t tisp_awb_set_gain(uint32_t a0);
 int32_t tisp_awb_init(uint32_t a0, uintptr_t a1);
 int64_t tisp_awb_get_statistics(uintptr_t a0, uint32_t a1);
-int32_t tisp_awb_main_interrupt_static(uint32_t a0);
+int32_t tisp_awb_main_interrupt_static(uint32_t channel);
 int64_t tisp_awb_long_par_update(uint32_t a0, uintptr_t a1);
 int32_t tisp_awb_sat_weight(int32_t arg1, void* arg2, void* arg3, void* arg4, void* arg5, void* arg6, int32_t* arg7);
 int64_t tisp_awb_long_alogrithm(uintptr_t a0, uint32_t a1);
@@ -6657,7 +6659,7 @@ int32_t tisp_set_hue(uint32_t a0, uint32_t a1);
 int32_t tisp_set_csc_attr(uint32_t channel, uintptr_t csc_attr);
 int32_t tisp_get_csc_attr(void);
 int64_t tisp_g_ccm_attr(uint32_t a0, uint32_t a1);
-int64_t tisp_s_ccm_attr(uint32_t a0, uintptr_t a1);
+int64_t tisp_s_ccm_attr(uint32_t channel, uintptr_t ccm_attr);
 int32_t tisp_s_Gamma(uint32_t channel, uintptr_t unused);
 int32_t tisp_g_Gamma(uint32_t channel, uint32_t unused);
 int32_t tisp_s_wdr_en(uint32_t a0, uint32_t a1, uint32_t a2);
@@ -6728,7 +6730,7 @@ int32_t tisp_g_face_ae_weiget(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_face_ae_luma(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_ev_list(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_at_list(uint32_t a0, uintptr_t a1);
-int32_t tisp_s_ae_converge_step(uint32_t a0, uintptr_t a1);
+int32_t tisp_s_ae_converge_step(uint32_t channel, uintptr_t parameters);
 int32_t tisp_g_ae_converge_step(uint32_t channel, int16_t *out);
 int32_t tisp_s_awb_converge_step(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_awb_converge_step(uint32_t a0, uintptr_t a1);
@@ -13115,71 +13117,91 @@ tx_isp_vin_suspend_module0x12c:
     return 0;
 }
 
+/*
+ * Partial view of the T41 VIN object.  The embedded subdevice prefix keeps
+ * the char-device fops at +0x38 and the VIN back-pointer (hostdata) at
+ * +0x110; the private bookkeeping follows it.
+ */
+struct t41_vin_runtime;
+
+struct t41_vin_subdev {
+    uint8_t reserved_000[0x38];
+    const struct file_operations *fops;     /* +0x38 */
+    uint8_t reserved_03c[0xd4];
+    struct t41_vin_runtime *host;           /* +0x110 */
+};
+
+struct t41_vin_runtime {
+    struct t41_vin_subdev sd;
+    struct list_head sensors;               /* +0x114: registered sensors */
+    void *active;                           /* +0x11c: selected sensor */
+    struct mutex mlock;                     /* +0x120: guards the list */
+    int state;                              /* +0x130: TX_ISP_MODULE_* */
+    unsigned int refcnt;                    /* +0x134 */
+    unsigned int input_mode;                /* +0x138 */
+    uint8_t reserved_13c[0x14];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005c14 origin=fragment_seed original=tx_isp_vin_probe */
 int tx_isp_vin_probe(struct platform_device *pdev)
 {
-    uintptr_t a0 = (uintptr_t)pdev;
-
-    uint32_t *local_10 = 0;
-    uint32_t *local_20 = 0;
+    uintptr_t *pdev_saved = NULL;
+    struct t41_vin_runtime *vin = NULL;
+    uint32_t *lut_sink = NULL;
+    uint32_t *subdev_ret = NULL;
     uint32_t a2 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t *v0 = NULL;
+    uint32_t *v1 = NULL;
 
-    s1 = a0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(336, 37748736 + 192);
+    pdev_saved = (uintptr_t *)pdev;
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(sizeof(*vin), GFP_KERNEL);
 
     a2 = (uintptr_t)&__pow2_lut;
-    if (v0 != 0) { goto tx_isp_vin_probe0x80; }
+    if (v0 != 0) { goto allocated; }
 
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC6)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_18, t41_1139_17, 888, t41_1139_17, 888); });
+    lut_sink = (uint32_t *)&__pow2_lut;
+    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC6)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_18, t41_1139_17, 888, t41_1139_17, 888); });
 
-    v0 = -12;
+    v0 = (uintptr_t *)-12;
+    goto done;
 
-tx_isp_vin_probe0x68:
-    return (int)v0;
+allocated:
+    vin = (struct t41_vin_runtime *)v0;
+    v0 = (uintptr_t *)memset((void *)(uintptr_t)v0, 0, sizeof(*vin));
 
-tx_isp_vin_probe0x80:
-    s0 = v0;
-    v0 = (unsigned int *)memset((void *)(uintptr_t)v0, 0, 336);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_raw_mutex_init)((uintptr_t)&vin->mlock, (uintptr_t)t41_1144_24, 0);
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_raw_mutex_init)((uintptr_t)s0 + 288, t41_1144_24, 0);
-
-    *(uint32_t *)((char *)s0 + 276) = (uintptr_t)s0 + 276;
-    *(uint32_t *)((char *)s0 + 280) = (uintptr_t)s0 + 276;
-    *(uint32_t *)((char *)s0 + 308) = 0;
-    *(uint32_t *)((char *)s0 + 284) = 0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_subdev_init)(s1, s0, &vin_subdev_ops);
+    vin->sensors.next = &vin->sensors;
+    vin->sensors.prev = &vin->sensors;
+    vin->refcnt = 0;
+    vin->active = NULL;
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_subdev_init)((uintptr_t)pdev_saved, (uintptr_t)vin, (uintptr_t)&vin_subdev_ops);
 
     a2 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto tx_isp_vin_probe0x14c; }
+    if (v0 == 0) { goto initialised; }
 
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC8)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_278, t41_1139_17, 910, t41_1139_17, 910, *(uint8_t *)(*(uintptr_t *)((char *)s1 + 92) + 2), *(uint8_t *)(*(uintptr_t *)((char *)s1 + 92) + 3)); });
+    lut_sink = (uint32_t *)&__pow2_lut;
+    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC8)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_278, t41_1139_17, 910, t41_1139_17, 910, *(uint8_t *)(*(uintptr_t *)((char *)pdev_saved + 92) + 2), *(uint8_t *)(*(uintptr_t *)((char *)pdev_saved + 92) + 3)); });
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s0);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)((uintptr_t)vin);
 
-    v0 = -12;
-    goto tx_isp_vin_probe0x68;
+    v0 = (uintptr_t *)-12;
+    goto done;
 
-tx_isp_vin_probe0x14c:
-    *(uint32_t *)((char *)s0 + 272) = s0;
-    local_20 = v0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_platform_set_drvdata)(s1, s0);
+initialised:
+    vin->sd.host = vin;
+    subdev_ret = (uint32_t *)v0;
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_platform_set_drvdata)((uintptr_t)pdev_saved, (uintptr_t)vin);
 
-    v1 = ((char *)&video_input_cmd_fops);
-
-    *(uint32_t *)((char *)s0 + 56) = v1;
+    v1 = (uint32_t *)&video_input_cmd_fops;
+    vin->sd.fops = (const struct file_operations *)v1;
     v1 = 1;
-    *(uint32_t *)((char *)s0 + 304) = v1;
+    vin->state = (int)v1;
 
-    v0 = local_20;
-    goto tx_isp_vin_probe0x68;
+    v0 = (uintptr_t *)subdev_ret;
 
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+done:
+    return (int)v0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005d98 origin=fragment_seed original=video_input_cmd_open */
@@ -13698,18 +13720,9 @@ subdev_sensor_ops_release_all_sensor0x148:
 }
 
 /*
- * Partial view of the T41 VIN device.  The VIN callbacks receive the embedded
- * subdev pointer, so the bookkeeping fields follow the subdev prefix.
+ * The VIN callbacks receive the embedded subdev pointer; the runtime layout
+ * is declared above tx_isp_vin_probe() because the probe builds the object.
  */
-struct t41_vin_runtime {
-	uint8_t reserved[0x114];
-	struct list_head sensors;	/* registered sensors */
-	void *active;			/* selected sensor */
-	struct mutex mlock;		/* guards the sensor list */
-	int state;			/* TX_ISP_MODULE_* */
-	unsigned int refcnt;
-	unsigned int input_mode;	/* 1: index inputs by sensor interface */
-};
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000064fc origin=fragment_seed original=tx_isp_vin_slake_subdev */
 int tx_isp_vin_slake_subdev(struct tx_isp_subdev *sd)
@@ -15392,74 +15405,81 @@ int32_t dump_csi_reg(struct t41_csi_subdev *sd)
     return 0;
 }
 
+/*
+ * CSI error latches behind the subdevice's +0xe8 register window.
+ */
+struct t41_csi_error_regs {
+    uint8_t reserved_000[0x20];
+    uint32_t err1;                      /* +0x20 */
+    uint32_t err2;                      /* +0x24 */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008228 origin=fragment_seed original=check_csi_error */
 #line 16387
 void check_csi_error(void)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t *a0 = 0;
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t *v0 = 0;
-
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
+    uint32_t *unused_10 = 0;
+    uint32_t unused_14 = 0;
+    uint32_t *unused_18 = 0;
+    uint32_t unused_1c = 0;
+    uint32_t *unused_20 = 0;
+    uint32_t unused_24 = 0;
+    uint32_t *arg0 = 0;
+    uint32_t arg1 = 0;
+    uint32_t err1 = 0;
+    uint32_t unused_ra = 0;
+    uint32_t *printf_fn = 0;
+    uint32_t *fmt2 = 0;
+    uint32_t *dump_fn = 0;
+    uint32_t fmt1 = 0;
+    uintptr_t *err2 = 0;
+    uintptr_t *tmp = 0;
+    struct t41_csi_subdev *csi;
 
     /* fragment 1: CallSetup */
-    s2 = (unsigned int *)&dump_csi_reg;
-    s0 = (unsigned int *)&isp_printf;
-    __asm__ volatile("" : : "r"(&LC34)); s1 = (uint32_t *)t41_1139_270;
-    local_24 = ra;
-    local_20 = s4;
-    local_1c = s3;
-    s2 = s2;
-    s0 = s0;
-    s1 = s1;
-    s3 = (uintptr_t)t41_1139_269;
+    dump_fn = (unsigned int *)&dump_csi_reg;
+    printf_fn = (unsigned int *)&isp_printf;
+    __asm__ volatile("" : : "r"(&LC34)); fmt2 = (uint32_t *)t41_1139_270;
+    unused_24 = unused_ra;
+    unused_20 = err2;
+    unused_1c = fmt1;
+    dump_fn = dump_fn;
+    printf_fn = printf_fn;
+    fmt2 = fmt2;
+    fmt1 = (uintptr_t)t41_1139_269;
 
-check_csi_error0x38:
+csi_error_loop:
     /* fragment 2: CallSetup */
-    s3 = s3;
+    fmt1 = fmt1;
 
-check_csi_error0x3c:
+csi_error_dump:
     /* fragment 3: CallSetup */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)dump_csi_reg)(*(uint32_t *)((char *)((char *)&dump_csd))); /* jalr target resolved by relocation */
+    tmp = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)dump_csi_reg)((uintptr_t)dump_csd); /* jalr target resolved by relocation */
 
     /* fragment 4: MemoryAccess */
-    v0 = *(uint32_t *)((char *)((char *)&dump_csd));
-    v0 = *(uint32_t *)((char *)v0 + 232);
-    a2 = *(uint32_t *)((char *)v0 + 32);
-    s4 = *(uint32_t *)((char *)v0 + 36);
+    csi = (struct t41_csi_subdev *)(uintptr_t)dump_csd;
+    tmp = (uintptr_t *)csi->regs;
+    err1 = ((struct t41_csi_error_regs *)tmp)->err1;
+    err2 = (uintptr_t *)((struct t41_csi_error_regs *)tmp)->err2;
 
     /* fragment 5: Branch */
-    a1 = s3;
-    if (a2 == 0) { goto check_csi_error0x68; }
+    arg1 = fmt1;
+    if (err1 == 0) { goto csi_error_second; }
 
     /* fragment 6: CallSetup */
-    v0 = (unsigned int *)isp_printf(0, (const char *)s3, a2); /* jalr target resolved by relocation */
+    tmp = (unsigned int *)isp_printf(0, (const char *)fmt1, err1); /* jalr target resolved by relocation */
 
-check_csi_error0x68:
+csi_error_second:
     /* fragment 7: Branch */
-    a2 = s4;
-    if (s4 == 0) { goto check_csi_error0x3c; }
+    err1 = err2;
+    if (err2 == 0) { goto csi_error_dump; }
 
     /* fragment 8: CallSetup */
-    v0 = (unsigned int *)isp_printf(0, (const char *)s1, s4); /* jalr target resolved by relocation */
+    tmp = (unsigned int *)isp_printf(0, (const char *)fmt2, err2); /* jalr target resolved by relocation */
 
     /* fragment 9: Branch */
-    s3 = (uintptr_t)t41_1139_269;
-    goto check_csi_error0x38;
+    fmt1 = (uintptr_t)t41_1139_269;
+    goto csi_error_loop;
 
 }
 
@@ -21931,27 +21951,77 @@ int32_t isp_module_frame_done_wakeup(int32_t arg1) {
    __wake_up(&frame_done_wq_mdns, 3, 1, 0);
 }
 
+/*
+ * Partial view of the tuning object allocated by isp_core_tuning_init().
+ * The OEM keeps one 124-byte record per channel, followed by the shared
+ * channel-1 AISP queue index and the module state.  Only the fields the
+ * tuning event dispatcher touches are named; everything else is padding.
+ */
+struct t41_tuning_qbuf {
+    uint32_t seq;
+    uint32_t jif_id;
+    uint32_t addr;
+};
+
+struct t41_tuning_channel {
+    uint32_t reserved_000[6];
+    uint32_t running_mode;                 /* day/night mode of this channel */
+    uint32_t reserved_028[6];
+    struct t41_tuning_qbuf aisp_qbuf[5];   /* channel-1 AISP buffer queue */
+    uint8_t reserved_112[12];
+};
+
+struct t41_tuning_data {
+    struct t41_tuning_channel channel;
+    uint32_t aisp_qbuf_next;
+    uint8_t reserved_128[20];              /* spinlock and mutex */
+    uint32_t state;                        /* module state: 1 slave, 2 active */
+    uint8_t reserved_14c[48];              /* fops, event callback, miscdev */
+    void *buffer;                          /* 1024-byte AISP work buffer */
+};
+
+/* Argument block of the core frame-done and day/night events. */
+struct t41_tuning_event_arg {
+    uint32_t source;
+    uint32_t channel;
+};
+
+enum t41_tuning_event {
+    T41_TUNING_EVENT_ACTIVATE_MODULE        = 0x04000000,
+    T41_TUNING_EVENT_SLAVE_MODULE           = 0x04000001,
+    T41_TUNING_EVENT_CORE_FRAME_DONE        = 0x04000002,
+    T41_TUNING_EVENT_CORE_DAY_NIGHT         = 0x04000003,
+    T41_TUNING_EVENT_CORE_CH1_QBUF_FOR_AISP = 0x04000004,
+    T41_TUNING_EVENT_CORE_MODULE_FRAME_DONE = 0x04000005,
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c990 origin=fragment_seed original=isp_core_tuning_event */
-int64_t isp_core_tuning_event(uintptr_t a0, uint32_t a1, uintptr_t a2)
+int64_t isp_core_tuning_event(struct t41_tuning_data *tuning, uint32_t event,
+                              uintptr_t event_arg)
 {
-    char *tuning = (char *)a0;
-    uint32_t vinum;
+    uint32_t channel;
     uint32_t index;
-    char *slot;
+    struct t41_tuning_channel *ch;
+    char *qbuf;
+    struct t41_tuning_event_arg *arg;
     void *buffer;
 
     if (!tuning)
         return -EINVAL;
 
-    switch (a1) {
-    case 0x04000000: /* TX_ISP_EVENT_ACTIVATE_MODULE */
-        *(uint32_t *)(tuning + 148) = 2;
-        memset(tuning + 28, 0, 100);
+    switch (event) {
+    case T41_TUNING_EVENT_ACTIVATE_MODULE:
+        tuning->state = 2;
+        memset(&tuning->channel.reserved_028, 0,
+               sizeof(tuning->channel.reserved_028) +
+               sizeof(tuning->channel.aisp_qbuf) +
+               sizeof(tuning->channel.reserved_112) +
+               sizeof(tuning->aisp_qbuf_next));
 
-        buffer = *(void **)(tuning + 200);
+        buffer = tuning->buffer;
         if (!buffer) {
             buffer = private_kmalloc(1024, GFP_KERNEL);
-            *(void **)(tuning + 200) = buffer;
+            tuning->buffer = buffer;
         }
         if (!buffer) {
             isp_printf(2,
@@ -21968,34 +22038,41 @@ int64_t isp_core_tuning_event(uintptr_t a0, uint32_t a1, uintptr_t a2)
         }
         return 0;
 
-    case 0x04000001: /* TX_ISP_EVENT_SLAVE_MODULE */
-        *(uint32_t *)(tuning + 148) = 1;
+    case T41_TUNING_EVENT_SLAVE_MODULE:
+        tuning->state = 1;
         return 0;
 
-    case 0x04000002: /* TX_ISP_EVENT_CORE_FRAME_DONE */
-        return isp_frame_done_wakeup(a2);
+    case T41_TUNING_EVENT_CORE_FRAME_DONE:
+        return isp_frame_done_wakeup((uint32_t)event_arg);
 
-    case 0x04000003: /* TX_ISP_EVENT_CORE_DAY_NIGHT */
-        if (!a2)
+    case T41_TUNING_EVENT_CORE_DAY_NIGHT:
+        if (!event_arg)
             return -EINVAL;
-        vinum = *(uint32_t *)(a2 + 4);
-        slot = tuning + vinum * 124;
-        tisp_day_or_night_s_ctrl(vinum, *(uint32_t *)(slot + 24));
+        arg = (struct t41_tuning_event_arg *)event_arg;
+        channel = arg->channel;
+        ch = (struct t41_tuning_channel *)((char *)tuning +
+                                           channel * sizeof(*ch));
+        tisp_day_or_night_s_ctrl(channel, ch->running_mode);
         return 0;
 
-    case 0x04000004: /* TX_ISP_EVENT_CORE_CH1_QBUF_FOR_AISP */
-        if (!a2)
+    case T41_TUNING_EVENT_CORE_CH1_QBUF_FOR_AISP:
+        if (!event_arg)
             return -EINVAL;
-        index = *(uint32_t *)(tuning + 124);
-        slot = tuning + 52 + index * 12;
-        *(uint32_t *)(slot + 0) = *(uint32_t *)(a2 + 0);
-        *(uint32_t *)(slot + 4) = *(uint32_t *)(a2 + 4);
-        *(uint32_t *)(slot + 8) = *(uint32_t *)(a2 + 8);
-        *(uint32_t *)(tuning + 124) = (index + 1) % 5;
+        index = tuning->aisp_qbuf_next;
+        qbuf = (char *)tuning + offsetof(struct t41_tuning_data,
+                                         channel.aisp_qbuf) +
+               index * sizeof(struct t41_tuning_qbuf);
+        *(uint32_t *)(qbuf + offsetof(struct t41_tuning_qbuf, seq)) =
+            *(uint32_t *)(event_arg + offsetof(struct t41_tuning_qbuf, seq));
+        *(uint32_t *)(qbuf + offsetof(struct t41_tuning_qbuf, jif_id)) =
+            *(uint32_t *)(event_arg + offsetof(struct t41_tuning_qbuf, jif_id));
+        *(uint32_t *)(qbuf + offsetof(struct t41_tuning_qbuf, addr)) =
+            *(uint32_t *)(event_arg + offsetof(struct t41_tuning_qbuf, addr));
+        tuning->aisp_qbuf_next = (index + 1) % 5;
         return 0;
 
-    case 0x04000005: /* TX_ISP_EVENT_CORE_MODULE_FRAME_DONE */
-        return isp_module_frame_done_wakeup((int32_t)a2);
+    case T41_TUNING_EVENT_CORE_MODULE_FRAME_DONE:
+        return isp_module_frame_done_wakeup((int32_t)event_arg);
 
     default:
         return 0;
@@ -59754,68 +59831,42 @@ tisp_awb_get_statistics0x4c0:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030038 origin=fragment_seed original=tisp_awb_main_interrupt_static */
-int32_t tisp_awb_main_interrupt_static(uint32_t a0)
+/*
+ * tisp_awb_main_interrupt_static - AWB statistics interrupt for one channel.
+ *
+ * Reads the statistics bank selector, hands the DMA window to
+ * tisp_awb_get_statistics(), pushes a zeroed event and bumps the AWB frame
+ * counter with the -1 -> 0 wrap.  The recovered object scales the DMA base
+ * itself by the bank: the lift's separately computed bank size was
+ * overwritten before use, and that is the form the object contains.
+ */
+int32_t tisp_awb_main_interrupt_static(uint32_t channel)
 {
-    uint32_t *local_10 = 0;
-    uint32_t a2 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t ev = 0;
+    uint32_t *info = (uint32_t *)(uintptr_t)awb_info[channel];
+    uint8_t *state = (uint8_t *)(uintptr_t)info[1];
+    uint32_t window = 0x10000U;
+    uint32_t *dma;
+    uint8_t *state_window;
+    uint32_t *ctr;
+    uint32_t bank;
+    uint32_t addr;
 
-    v0 = ((char *)&awb_info);
+    bank = (uint32_t)system_reg_read(window | 32848U);
+    dma = (uint32_t *)(uintptr_t)info[5];
+    addr = (uint32_t)dma + bank * ((uint32_t)dma << 12);
 
-    s2 = a0 << 2;
-    s2 = (uintptr_t)s2 + (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)s2 + 0);
-    s0 = -6;
-    s3 = 65536;
-    s1 = *(uint32_t *)((char *)v0 + 4);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    s4 = a0;
-    a0 = s3 | 32848;
-    a2 = *(uint8_t *)((char *)v0 + 3274);
-    v0 = (unsigned int *)&system_reg_read;
-    a2 = a2 * (uintptr_t)s0;
-    a2 = a2 + 8;
+    tisp_awb_get_statistics(addr, channel);
+    tisp_event_push(0, (uintptr_t)&ev);
 
-    s0 = a2 & 255;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(a0);
+    /* Frame counter word in the second AWB state window. */
+    state_window = state + window;
+    ctr = (uint32_t *)(state_window - 14852);
+    *ctr += 1;
+    if (*ctr == 0xffffffffU)
+        *ctr = 0;
 
-    s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 0)) + 20);
-    s0 = (((uintptr_t)s0 << 12) * (uintptr_t)v0) + (uintptr_t)s0;
-    /* Review H1: arguments unrecovered (size = address << 12); the old
-     * private_dma_cache_sync() ignored them, so keep the no-op. */
-    v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_awb_get_statistics)(s0, s4);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_event_push)(0, &local_10);
-
-    v0 = (uintptr_t)s1 + s3;
-
-    v1 = *(uint32_t *)((char *)v0 + -14852);
-    a0 = -1;
-    v1 = (uintptr_t)v1 + 1;
-
-    if (v1 == a0) { goto tisp_awb_main_interrupt_static0x100; }
-
-    *(uint32_t *)((char *)v0 + -14852) = v1;
-
-tisp_awb_main_interrupt_static0xdc:
-
-    v0 = 1;
-
-    return (int32_t)v0;
-
-tisp_awb_main_interrupt_static0x100:
-    *(uint32_t *)((char *)v0 + -14852) = 0;
-    goto tisp_awb_main_interrupt_static0xdc;
-
-    return 0;
+    return 1;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030140 origin=fragment_seed original=tisp_awb_long_par_update */
@@ -104822,54 +104873,64 @@ int32_t tisp_hldc_param_array_set(uint32_t channel, const void *in_buf)
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005edb0 origin=fragment_seed original=tisp_hldc_strength_adjust_k */
 #undef uintptr_t
-int16_t tisp_hldc_strength_adjust_k(int32_t arg1, int16_t *arg2, int16_t *arg3)
+/*
+ * Interpolate the HLDC strength between two 9-entry coefficient tables
+ * (K1 from g_abs_77b80, K2 from g_abs_77b94).  The OEM keeps the tables
+ * adjacent on the stack with one alignment slot between them, so the K1
+ * entries sit a fixed distance past the K2 base.
+ *
+ * Each product is kept as a full 64-bit high:low pair even though only the
+ * low word feeds the interpolation: that paired form is what makes GCC emit
+ * the OEM mult/madd sequence (a plain 32-bit sum compiles to separate mul
+ * instructions and is not bit-exact).
+ */
+enum { HLDC_K1_TABLE_OFFSET = 10 };
+
+int16_t tisp_hldc_strength_adjust_k(int32_t strength, int16_t *k1_out,
+				    int16_t *k2_out)
 {
-	int16_t var_2c[9];
-	int16_t var_40[9];
-	uint32_t a1_val;
-	int16_t *ptr_a3;
-	int16_t *ptr_a1;
-	int32_t a0_val;
-	uint32_t v1_val;
-	int32_t lo_1;
-	int32_t hi_1;
-	int32_t lo_2;
-	int32_t hi_2;
-	int32_t lo_3;
-	int32_t hi_3;
+	int16_t k1_table[9];
+	int16_t k2_table[9];
+	uint32_t index;
+	int16_t *next;
+	int16_t *cur;
+	int32_t fraction;
+	uint32_t loaded;
+	int32_t k1_low;
+	int32_t k1_high;
+	int32_t k2_low;
+	int32_t k2_high;
 	int16_t result;
-	uint32_t tmp_v0;
+	uint32_t inverse;
 
-	memcpy(var_2c, (const void *)((char *)&g_abs_77b80), 18);
-	memcpy(var_40, (const void *)((char *)&g_abs_77b94), 18);
+	memcpy(k1_table, (const void *)((char *)&g_abs_77b80), 18);
+	memcpy(k2_table, (const void *)((char *)&g_abs_77b94), 18);
 
-	a1_val = (uint32_t)arg1 >> 5;
-	ptr_a3 = &var_40[a1_val + 1];
-	ptr_a1 = &var_40[a1_val];
-	a0_val = arg1 & 0x1f;
+	index = (uint32_t)strength >> 5;
+	next = &k2_table[index + 1];
+	cur = &k2_table[index];
+	fraction = strength & 0x1f;
 
-	v1_val = (uint32_t)ptr_a3[10];
-	hi_1 = (int32_t)(((uint64_t)v1_val * (uint64_t)a0_val) >> 32);
-	lo_1 = (int32_t)((uint64_t)v1_val * (uint64_t)a0_val);
+	loaded = (uint32_t)next[HLDC_K1_TABLE_OFFSET];
+	k1_high = (int32_t)(((uint64_t)loaded * (uint64_t)fraction) >> 32);
+	k1_low = (int32_t)((uint64_t)loaded * (uint64_t)fraction);
 
-	tmp_v0 = 32 - a0_val;
+	inverse = 32 - fraction;
 
-	hi_2 = (int32_t)(((uint64_t)(uint32_t)ptr_a3[0] * (uint64_t)a0_val) >> 32);
-	lo_2 = (int32_t)((uint64_t)(uint32_t)ptr_a3[0] * (uint64_t)a0_val);
+	k2_high = (int32_t)(((uint64_t)(uint32_t)next[0] * (uint64_t)fraction) >> 32);
+	k2_low = (int32_t)((uint64_t)(uint32_t)next[0] * (uint64_t)fraction);
 
-	hi_1 = hi_1 + (int32_t)(((uint64_t)(uint32_t)ptr_a1[10] * (uint64_t)tmp_v0) >> 32);
-	lo_1 = lo_1 + (int32_t)((uint64_t)(uint32_t)ptr_a1[10] * (uint64_t)tmp_v0);
+	k1_high = k1_high + (int32_t)(((uint64_t)(uint32_t)cur[HLDC_K1_TABLE_OFFSET] * (uint64_t)inverse) >> 32);
+	k1_low = k1_low + (int32_t)((uint64_t)(uint32_t)cur[HLDC_K1_TABLE_OFFSET] * (uint64_t)inverse);
 
-	result = (int16_t)((lo_1 + 16) >> 5);
-	*arg2 = result;
+	result = (int16_t)((k1_low + 16) >> 5);
+	*k1_out = result;
 
-	hi_3 = hi_2;
-	lo_3 = lo_2;
-	hi_3 = hi_3 + (int32_t)(((uint64_t)(uint32_t)ptr_a1[0] * (uint64_t)tmp_v0) >> 32);
-	lo_3 = lo_3 + (int32_t)((uint64_t)(uint32_t)ptr_a1[0] * (uint64_t)tmp_v0);
+	k2_high = k2_high + (int32_t)(((uint64_t)(uint32_t)cur[0] * (uint64_t)inverse) >> 32);
+	k2_low = k2_low + (int32_t)((uint64_t)(uint32_t)cur[0] * (uint64_t)inverse);
 
-	result = (int16_t)((lo_3 + 16) >> 5);
-	*arg3 = result;
+	result = (int16_t)((k2_low + 16) >> 5);
+	*k2_out = result;
 
 	return result;
 }
@@ -104921,55 +104982,15 @@ int64_t tisp_hldc_quadratic_func(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005ef14 origin=fragment_seed original=tisp_hldc_para_validity_judge */
-int32_t tisp_hldc_para_validity_judge(uint32_t a0, uint32_t a1)
+/*
+ * The T41 build of this helper is a constant success stub: the OEM binary
+ * keeps only the return, so the k1/k2 checks seen on other SoCs are dead
+ * here.  Keep the parameters (call ABI) but do not carry dead arithmetic.
+ */
+int32_t tisp_hldc_para_validity_judge(uint32_t k1, uint32_t k2)
 {
-    uint32_t a2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v1 = -20480;
-    v0 = a0 << 3;
-    v0 = v0 + a0;
-    a2 = a0 < 512;
-
-    /* asm: 5ef28:	70440000 	madd	v0,a0 */
-
-    v0 = -1;
-
-    if (a2 == 0) { goto tisp_hldc_para_validity_judge0x80; }
-
-    a2 = a1 < 512;
-
-    if (a2 == 0) { goto tisp_hldc_para_validity_judge0x80; }
-
-    v0 = 1;
-    if (v1 <= 0) { goto tisp_hldc_para_validity_judge0x80; }
-
-    v0 = 10;
-    v0 = a1 * (uintptr_t)v0;
-    v1 = a0 << 1;
-    v1 = v1 + a0;
-    v1 = v0 < v1;
-
-    v0 = -1;
-    if (v1 == 0) { goto tisp_hldc_para_validity_judge0x80; }
-
-    v0 = a1 << 2;
-    v0 = v0 + a1;
-    a1 = a0 << 2;
-    a0 = a0 - a1;
-    v0 = v0 + a0;
-    v0 = v0 + 1024;
-    v0 = v0 < 1;
-    a0 = -1;
-    v1 = 1;
-    if (v0 != 0) { v1 = a0; }
-    v0 = v1;
-
-tisp_hldc_para_validity_judge0x80:
-
-    /* asm: 5ef98:	00000000 	nop */
-
+    (void)k1;
+    (void)k2;
     return 0;
 }
 
@@ -108628,8 +108649,21 @@ int32_t tisp_msca_addr_fifo_write(uint32_t a0, uint32_t a1, uint32_t a2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000063098 origin=fragment_seed original=tisp_msca_addr_fifo_read */
-int32_t tisp_msca_addr_fifo_read(uint32_t a0, uintptr_t a1, uintptr_t a2)
+/*
+ * Pop one Y/UV address pair from a channel's MSCA completion FIFO.  The
+ * address words carry the completed frame addresses with the low three bits
+ * cleared; the channel selects the register bank base.
+ */
+int32_t tisp_msca_addr_fifo_read(uint32_t channel, uintptr_t y_addr_out,
+                                 uintptr_t uv_addr_out)
 {
+    enum {
+        T41_MSCA_BASE = 0x0f0000,
+        T41_MSCA_CH_Y_ADDR_FIFO_CTRL = 0x170,
+        T41_MSCA_CH_Y_ADDR_FIFO_STATUS = 0x174,
+        T41_MSCA_CH_UV_ADDR_FIFO_CTRL = 0x188,
+        T41_MSCA_CH_UV_ADDR_FIFO_STATUS = 0x18c,
+    };
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     static unsigned int trace_count;
     uint32_t channel_base;
@@ -108640,66 +108674,48 @@ int32_t tisp_msca_addr_fifo_read(uint32_t a0, uintptr_t a1, uintptr_t a2)
     uint32_t y_raw;
     uint32_t uv_raw;
 
-    if (a0 >= 3 || !t41_kernel_data_ptr((void *)a1) ||
-        !t41_kernel_data_ptr((void *)a2))
+    if (channel >= 3 || !t41_kernel_data_ptr((void *)y_addr_out) ||
+        !t41_kernel_data_ptr((void *)uv_addr_out))
         return -EINVAL;
 
-    channel_base = a0 << 8;
-    y_ctrl_before = system_reg_read(channel_base + 0x0f0170U);
-    uv_ctrl_before = system_reg_read(channel_base + 0x0f0188U);
+    channel_base = channel << 8;
+    y_ctrl_before = system_reg_read(
+        channel_base + (T41_MSCA_BASE + T41_MSCA_CH_Y_ADDR_FIFO_CTRL));
+    uv_ctrl_before = system_reg_read(
+        channel_base + (T41_MSCA_BASE + T41_MSCA_CH_UV_ADDR_FIFO_CTRL));
 
     /* Keep the two destructive completion reads in the exact OEM order.
      * The surrounding control reads are telemetry only: recent runs consume
      * a valid Y address while UV returns zero, then stop after about one FIFO
      * worth of frames.  This distinguishes an empty/not-ready UV completion
      * FIFO from a recovered ABI or address-mask error. */
-    y_raw = system_reg_read(channel_base + 0x0f0174U);
-    uv_raw = system_reg_read(channel_base + 0x0f018cU);
-    *(uint32_t *)a1 = y_raw & ~7U;
-    *(uint32_t *)a2 = uv_raw & ~7U;
+    y_raw = system_reg_read(
+        channel_base + (T41_MSCA_BASE + T41_MSCA_CH_Y_ADDR_FIFO_STATUS));
+    uv_raw = system_reg_read(
+        channel_base + (T41_MSCA_BASE + T41_MSCA_CH_UV_ADDR_FIFO_STATUS));
+    *(uint32_t *)y_addr_out = y_raw & ~7U;
+    *(uint32_t *)uv_addr_out = uv_raw & ~7U;
 
-    y_ctrl_after = system_reg_read(channel_base + 0x0f0170U);
-    uv_ctrl_after = system_reg_read(channel_base + 0x0f0188U);
+    y_ctrl_after = system_reg_read(
+        channel_base + (T41_MSCA_BASE + T41_MSCA_CH_Y_ADDR_FIFO_CTRL));
+    uv_ctrl_after = system_reg_read(
+        channel_base + (T41_MSCA_BASE + T41_MSCA_CH_UV_ADDR_FIFO_CTRL));
     if (trace_count < 40)
         t41_note(
                "t41: MSCA FIFO read channel=%u "
                "ctrl=%#x/%#x raw=%#x/%#x after=%#x/%#x\n",
-               a0, y_ctrl_before, uv_ctrl_before, y_raw, uv_raw,
+               channel, y_ctrl_before, uv_ctrl_before, y_raw, uv_raw,
                y_ctrl_after, uv_ctrl_after);
     trace_count++;
     return 0;
 #else
-    uint32_t local_14 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t *local_28 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t channel_base;
 
-    s2 = 983040;
-    s3 = a0 << 8;
-    s5 = a1;
-    s4 = a2;
-    s0 = -8;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((a0 << 8) + (983040 + 372));
-
-    *(uint32_t *)((char *)s5 + 0) = ((uintptr_t)v0 & (uintptr_t)s0);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s3 + (s2 + 396));
-
-    v0 = (uintptr_t)v0 & (uintptr_t)s0;
-
-    *(uint32_t *)((char *)s4 + 0) = v0;
-    s5 = local_28;
-    s4 = local_24;
-    s3 = local_20;
-    s2 = local_1c;
-    s0 = local_14;
-
+    channel_base = channel << 8;
+    *(uint32_t *)y_addr_out = system_reg_read(
+        channel_base + (T41_MSCA_BASE + T41_MSCA_CH_Y_ADDR_FIFO_STATUS)) & ~7U;
+    *(uint32_t *)uv_addr_out = system_reg_read(
+        channel_base + (T41_MSCA_BASE + T41_MSCA_CH_UV_ADDR_FIFO_STATUS)) & ~7U;
     return 0;
 #endif
 }
@@ -117583,68 +117599,43 @@ bit15_clear:
     goto attr_ok;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006c6dc origin=fragment_seed original=tisp_s_ccm_attr */
-int64_t tisp_s_ccm_attr(uint32_t a0, uintptr_t a1)
+/*
+ * tisp_s_ccm_attr - set the CCM attribute for a channel.
+ *
+ * The routing word is the same top-bypass entry as in tisp_g_ccm_attr():
+ * bit 15 picks the CCM setter, bit 9 the BCSH setter, and only a mismatch
+ * between the two bits is reported as success.  The lift lost the top-bypass
+ * base, so the word is still indexed from the channel alone; the emitted
+ * load is kept as is.  In the kernel build the CCM/BCSH setters are
+ * side-effect-free stubs, so their calls compile out.
+ */
+int64_t tisp_s_ccm_attr(uint32_t channel, uintptr_t ccm_attr)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    const uint32_t *top_bypass = (const uint32_t *)(uintptr_t)0;
+    uint32_t route = top_bypass[channel];
+    uint32_t route9 = route & 0x200;
+    uint32_t route15 = route & 0x8000;
+    /* Pointer-sized so the 32-bit status keeps the stock sign extension. */
+    uintptr_t *result;
 
-    v1 = 0x0;
+    if (route15 == 0) {
+        if (route9 == 0) {
+            tisp_ccm_api_set(channel, ccm_attr);
+            tisp_bcsh_api_set_ccm(channel, ccm_attr);
+            result = (uintptr_t *)-1;
+        } else {
+            tisp_bcsh_api_set_ccm(channel, ccm_attr);
+            result = 0;
+        }
+    } else if (route9 == 0) {
+        tisp_ccm_api_set(channel, ccm_attr);
+        result = 0;
+    } else {
+        tisp_ccm_api_set(channel, ccm_attr);
+        result = (uintptr_t *)-1;
+    }
 
-    v0 = a0 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = *(uint8_t *)((char *)a1 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    local_10 = v1;
-    v1 = *(uint8_t *)((char *)a1 + 1);
-    v1 = 65536;
-    v1 = (uintptr_t)v0 & 512;
-    v0 = (uintptr_t)v0 & 32768;
-
-    if (v0 == 0) { goto tisp_s_ccm_attr0xa4; }
-
-    v0 = (unsigned int *)&tisp_ccm_api_set;
-
-    v0 = (unsigned int *)&tisp_ccm_api_set;
-    if (v1 == 0) { goto tisp_s_ccm_attr0x84; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_api_set)(a0);
-
-    v0 = -1;
-    goto tisp_s_ccm_attr0x90;
-
-tisp_s_ccm_attr0x84:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_api_set)(a0);
-
-    v0 = 0;
-
-tisp_s_ccm_attr0x90:
-    return (int64_t)v0;
-
-tisp_s_ccm_attr0xa4:
-    s0 = (unsigned int *)&tisp_bcsh_api_set_ccm;
-
-    s0 = (unsigned int *)&tisp_bcsh_api_set_ccm;
-    if (v1 == 0) { goto tisp_s_ccm_attr0xc0; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_api_set_ccm)(a0);
-
-    v0 = 0;
-    goto tisp_s_ccm_attr0x90;
-
-tisp_s_ccm_attr0xc0:
-    s1 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_api_set)(a0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_api_set_ccm)(s1, &local_10);
-
-    v0 = -1;
-    goto tisp_s_ccm_attr0x90;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return (int64_t)result;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c7c0 origin=fragment_seed original=tisp_s_Gamma */
@@ -120087,21 +120078,16 @@ int32_t tisp_g_at_list(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e6d8 origin=fragment_seed original=tisp_s_ae_converge_step */
-int32_t tisp_s_ae_converge_step(uint32_t a0, uintptr_t a1)
+/*
+ * AE convergence-step setter trampoline.  The OEM body forwards
+ * (channel, parameters) to tisp_ae_set_converge_step; the recovered
+ * baseline compiles to an empty stub, so the parameter block is left
+ * untouched and the call reports success.
+ */
+int32_t tisp_s_ae_converge_step(uint32_t channel, uintptr_t parameters)
 {
-    uint32_t *t9 = 0;
-
-    t9 = (uint32_t *)&tisp_ae_set_converge_step;
-    if (a1 == 0) { goto tisp_s_ae_converge_step0x14; }
-
-    /* asm: 6e6e4:	03200408 	jr.hb	t9 */
-
-    /* asm: 6e6e8:	00000000 	nop */
-
-tisp_s_ae_converge_step0x14:
-
-    ;
-
+    (void)channel;
+    (void)parameters;
     return 0;
 }
 
