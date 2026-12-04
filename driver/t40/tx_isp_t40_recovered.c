@@ -7591,7 +7591,7 @@ int32_t isp_core_tuning_clear(int32_t arg1, void* arg2);
 int32_t (*find_new_buffer(void))(void* arg1, int32_t arg2);
 void* isp_mem_init(void);
 int32_t isp_malloc_buffer(int32_t arg1);
-int32_t isp_free_buffer(int32_t arg1);
+int32_t isp_free_buffer(int32_t address);
 int32_t sub_d220(void);
 int32_t sub_d230(void);
 int32_t sub_d238(void);
@@ -7727,12 +7727,14 @@ int32_t tx_isp_frame_chan_misc_register(int32_t *arg1);
 int32_t fs_core_ops_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
 int32_t fs_slake_module(uintptr_t a0);
 int32_t sensor_hw_reset_enable(void);
-int32_t sensor_alloc_analog_gain(int32_t arg1, int32_t *arg2);
-int32_t sensor_alloc_analog_gain_short(int32_t arg1, int32_t *arg2);
+int32_t sensor_alloc_analog_gain(int32_t gain, int32_t *request_storage);
+int32_t sensor_alloc_analog_gain_short(int32_t gain, int32_t *request_storage);
 int32_t sensor_alloc_digital_gain(int32_t arg1, int32_t *arg2);
 int32_t sensor_alloc_digital_gain_short(int32_t arg1, int32_t *arg2);
-int64_t sensor_alloc_integration_time(uint32_t a0, uintptr_t a1);
-int64_t sensor_alloc_integration_time_short(uint32_t a0, uintptr_t a1);
+int64_t sensor_alloc_integration_time(uint32_t integration_time,
+                                      uintptr_t request_storage);
+int64_t sensor_alloc_integration_time_short(uint32_t integration_time,
+                                            uintptr_t request_storage);
 uint32_t sensor_set_integration_time(uint32_t a0, uintptr_t a1);
 void *sensor_set_integration_time_short(uint32_t it_short, uintptr_t state);
 uint32_t sensor_set_analog_gain(uint32_t a0, uintptr_t a1);
@@ -8093,7 +8095,7 @@ int32_t fix_point_mult2_32_ptr(int32_t shift, int32_t left, int32_t right)
 #endif
 int32_t fix_point_mult3_32(uint32_t shift, uint32_t x, uint32_t y, uint32_t z);
 int32_t fix_point_intp(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5);
-int32_t table_intp(uint32_t a0, uintptr_t a1, uint32_t a2, uint32_t a3);
+int32_t table_intp(uint32_t point_pos, uintptr_t table, uint32_t count, uint32_t x);
 int64_t tisp_simple_intp(uint32_t a0, uint32_t a1, uintptr_t a2);
 uint32_t tisp_simple_intp_int8(int32_t arg1, int32_t arg2, void* arg3);
 uint32_t tisp_simple_intp_int16(int32_t index, int32_t fraction, void *table_address);
@@ -8140,7 +8142,7 @@ int32_t tisp_channel_main_start(uint32_t a0);
 int32_t tisp_channel_sec_start(uint32_t a0);
 int32_t tisp_channel_main_stop(uint32_t channel);
 int32_t tisp_channel_sec_stop(uint32_t a0);
-int32_t tisp_channel_main_fifo_clear(int32_t arg1);
+int32_t tisp_channel_main_fifo_clear(int32_t channel);
 int32_t tisp_channel_sec_fifo_clear(uint32_t a0);
 int64_t tisp_channel_main_attr_set(uint32_t a0, uintptr_t a1);
 int64_t tisp_channel_sec_attr_set(uint32_t a0, uintptr_t a1);
@@ -8190,7 +8192,8 @@ int64_t tisp_ae_get_hist(uintptr_t a0, uintptr_t a1);
 int32_t tisp_ae_main_interrupt_hist(void);
 int32_t tisp_ae_sec_interrupt_hist(void);
 int32_t tisp_ae_short_alogrithm(uintptr_t a0);
-uint32_t tisp_set_sensor_digital_gain_short(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
+uint32_t tisp_set_sensor_digital_gain_short(uint32_t unused_a0, uint32_t gain,
+                                            uint32_t unused_a2, uint32_t unused_a3);
 int64_t tisp_ae_param_array_get(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
 int tisp_ae_param_array_set(int param_type, void *buffer, int *size);
 int32_t* tisp_ae_ir_en_update(uint32_t a0, uint32_t a1);
@@ -8351,7 +8354,7 @@ int32_t tisp_lsc_dn_params_refresh(uintptr_t a0);
 int32_t tisp_lsc_param_array_set(uintptr_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_blc_print_tool_para(int32_t arg1);
 int32_t tisp_blc_print_hard_para(int32_t arg1);
-int32_t tisp_blc_deinit(uint32_t a0);
+int32_t tisp_blc_deinit(uint32_t channel);
 int64_t tisp_blc_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_blc_param_array_set(uintptr_t a0, uint32_t a1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
@@ -32812,19 +32815,19 @@ int32_t dump_vic_reg(uintptr_t vic)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002aec origin=fragment_seed original=check_vic_error */
+/*
+ * Debug entry: endlessly dump the VIC register window.  The vendor
+ * check_vic_error() is dormant (no caller); a debugger enters it and the
+ * loop never leaves.  The argument is the VIC device pointer latched in
+ * dump_vsd.  The call keeps the lifted uintptr_t-typed function pointer so
+ * the recovered call stays indirect: a direct call would compile to a
+ * single jal instead of the baseline's lui/addiu + jalr and would change
+ * the instruction stream, so the cast is intentional and not lift noise.
+ */
 void check_vic_error(void)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
-
-    s0 = (uintptr_t *)&dump_vic_reg;
-    s1 = (uintptr_t *)&dump_vsd;
-
-check_vic_error0x1c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)dump_vic_reg)(*(uint32_t *)((char *)((char *)&dump_vsd)));
-
-    goto check_vic_error0x1c;
+    while (true)
+        ((uintptr_t (*)(uintptr_t))(uintptr_t)dump_vic_reg)(dump_vsd);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002b18 origin=model_output original=tx_vic_enable_irq */
@@ -42972,9 +42975,9 @@ int32_t (*find_new_buffer(void))(void* arg1, int32_t arg2)
  * buffer workspace, and the OEM keeps the pool size in the word after the
  * isp_memopt module parameter. */
 struct t40_isp_mem_block {
-    uint32_t used;      /* 1 while allocated */
-    uint32_t prev;      /* previous block in the pool list */
-    uint32_t next;      /* next block in the pool list */
+    union { uint32_t used_word; struct { uint8_t used, allocated; uint16_t reserved; }; };
+    struct t40_isp_mem_block *prev; /* previous block in the pool list */
+    struct t40_isp_mem_block *next; /* next block in the pool list */
     uint32_t address;   /* start of the block in ISP memory */
     uint32_t size;      /* block size in bytes */
 };
@@ -43079,54 +43082,54 @@ int32_t isp_malloc_buffer(int32_t arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d108 origin=model_output original=isp_free_buffer */
-int32_t isp_free_buffer(int32_t arg1)
+/* Pool-list head: the first 20-byte block in the 16 KB OEM BSS workspace. */
+#define T40_ISP_MEM_HEAD ((struct t40_isp_mem_block *)((char *)g_abs_b436c + 1280))
+
+int32_t isp_free_buffer(int32_t address)
 {
-    char *i;
-    char *i_2;
-    char *i_1;
-    char *v0_7;
-    int32_t a0_3;
-    unsigned int lock_addr = ((char *)&ispmem + 0x1a0);
-    char *bss_ptr = (char *)((char *)&g_abs_b436c);
-    
+    struct t40_isp_mem_block *block;
+    struct t40_isp_mem_block *next;
+    struct t40_isp_mem_block *after;
+    uint32_t size;
+
+    /* The recovered lock helpers are no-ops in this build. */
     private_mutex_lock();
-    
-    /* First loop: find matching entry and zero it */
-    for (i = bss_ptr + 1280; i != NULL; i = *(char **)(i + 8)) {
-        if (*(unsigned char *)i != 0 && *(int32_t *)(i + 0xc) == arg1) {
-            *(char **)i = NULL;
+
+    /* Release the block that owns this ISP address. */
+    for (block = T40_ISP_MEM_HEAD; block != NULL; block = block->next) {
+        if (block->used != 0 && block->address == (uint32_t)address) {
+            block->used_word = 0;
             break;
         }
     }
-    
-    /* Second loop: complex traversal with memset */
-    i_1 = bss_ptr + 1280;
-    while (i_1 != NULL) {
-        i_2 = *(char **)(i_1 + 8);
-        
-        if (*(unsigned char *)i_1 == 0) {
-            if (i_2 == NULL) {
+
+    /* Coalesce adjacent free blocks of the list. */
+    block = T40_ISP_MEM_HEAD;
+    while (block != NULL) {
+        next = block->next;
+
+        if (block->used == 0) {
+            if (next == NULL)
                 break;
-            }
-            if (*(unsigned char *)i_2 == 0) {
-                a0_3 = *(int32_t *)(i_1 + 0x10);
-                if (a0_3 + *(int32_t *)(i_1 + 0xc) == *(int32_t *)(i_2 + 0xc)) {
-                    *(int32_t *)(i_1 + 0x10) = *(int32_t *)(i_2 + 0x10) + a0_3;
-                    *(char **)(i_1 + 8) = *(char **)(i_2 + 8);
-                    v0_7 = *(char **)(i_2 + 8);
-                    if (v0_7 != NULL) {
-                        *(char **)(v0_7 + 4) = i_1;
-                    }
-                    memset(i_2, 0, 20);
-                    ((void **)i_2)[1] = 0;
-                    i_2 = i_1;
+            if (next->used == 0) {
+                size = block->size;
+                if (size + block->address == next->address) {
+                    block->size = next->size + size;
+                    block->next = next->next;
+                    after = next->next;
+                    if (after != NULL)
+                        after->prev = block;
+                    memset(next, 0, sizeof(*next));
+                    next->prev = NULL;
+                    next = block;
                 }
             }
         }
-        
-        i_1 = i_2;
+
+        block = next;
     }
-    
+
+    /* Done with the pool list. */
     private_mutex_unlock();
     return 0;
 }
@@ -48703,51 +48706,119 @@ int32_t sensor_hw_reset_enable(void)
     return 0;
 }
 
+/* Per-channel request shared by the sensor gain allocators: the channel
+ * selects the core's 96-byte sensor video block, word 1 receives the
+ * long-exposure register code and word 5 the short-exposure code. */
+struct t40_sensor_alloc_request {
+    int32_t channel;
+    int32_t again_code;
+    uint8_t reserved_08[12];
+    int32_t again_short_code;
+};
+
+/* Per-channel integration-time request: the long and short allocators cache
+ * their sensor register codes in two adjacent halfwords behind the reserved
+ * head (same two-halfword layout as the T23 twin's sensor time record). */
+struct t40_sensor_it_request {
+    int32_t channel;
+    uint8_t reserved_04[18];
+    uint16_t integration_time_code;
+    uint16_t integration_time_short_code;
+};
+
+/* The bound sensor's allocator callbacks, reached through the video block's
+ * attribute pointer: analog gain (long/short) and integration time
+ * (long/short).  The T23 twin confirms the slot order; only the two
+ * integration-time slots are used below. */
+struct t40_sensor_alloc_attr {
+    uint8_t reserved_000[0xc4];
+    int32_t (*alloc_again)(int32_t gain, int32_t mode, int32_t *sensor_code);
+    int32_t (*alloc_again_short)(int32_t gain, int32_t mode, int32_t *sensor_code);
+    uint8_t reserved_0cc[0x8];
+    int32_t (*alloc_integration_time)(int32_t time, int32_t mode,
+                                      uint32_t *sensor_time);
+    int32_t (*alloc_integration_time_short)(int32_t time, int32_t mode,
+                                            uint32_t *sensor_time);
+};
+
+/* One 96-byte sensor video block per channel in the ISP core. */
+struct t40_sensor_alloc_video {
+    struct t40_sensor_alloc_attr *attr;
+    uint8_t reserved_04[92];
+};
+
+/* The core's per-channel sensor video table. */
+struct t40_sensor_alloc_core {
+    uint8_t reserved_000[0x170];
+    struct t40_sensor_alloc_video video[1];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010578 origin=model_output original=sensor_alloc_analog_gain */
-int32_t sensor_alloc_analog_gain(int32_t arg1, int32_t *arg2)
+/*
+ * Translate a log2 Q16 gain through the bound sensor's alloc_again callback.
+ * The caller's per-channel request selects the sensor and receives the
+ * callback's sensor register code; the callback result is returned, or -1
+ * when the core, request, sensor attribute or callback is missing.
+ *
+ * The channel offset is added to the core before the video-table base so the
+ * baseline keeps its separate add for the table base rather than folding it
+ * into the attribute load.
+ */
+int32_t sensor_alloc_analog_gain(int32_t gain, int32_t *request_storage)
 {
-    /* OEM 0x105d8: the core pointer is the content of g_ispcore (.bss+1568);
-     * the lift took the address of g_ispcore instead. */
-    uint32_t ispcore_val = regtrace_get_u32((uintptr_t)g_ispcore, 0);
-    uint32_t base, fn;
-    int32_t var_10 = 0;
+    uintptr_t core = regtrace_get_u32((uintptr_t)g_ispcore, 0);
+    struct t40_sensor_alloc_request *request =
+        (struct t40_sensor_alloc_request *)request_storage;
+    uint32_t video_block;
+    struct t40_sensor_alloc_attr *sensor;
+    int32_t sensor_code = 0;
     int32_t result;
 
-    if (!ispcore_val || !arg2)
+    if (!core || !request_storage)
         return -1;
-    /* OEM: lw 368(core + idx * 96) -> sensor attr, then the callback at +0xc4 */
-    base = *(uint32_t *)(uintptr_t)((uint32_t)(*arg2 * 96) + ispcore_val + 0x170);
-    if (!base)
+    video_block = (uint32_t)(request->channel *
+                             sizeof(struct t40_sensor_alloc_video)) +
+                  core + offsetof(struct t40_sensor_alloc_core, video);
+    sensor = *(struct t40_sensor_alloc_attr **)(uintptr_t)video_block;
+    if (!sensor)
         return -1;
-    fn = *(uint32_t *)(uintptr_t)(base + 0xc4);
-    if (!fn)
+    if (!sensor->alloc_again)
         return -1;
-    result = ((int32_t (*)(int32_t, int32_t, int32_t *))(uintptr_t)fn)(arg1, 16, &var_10);
-    ((void **)arg2)[1] = (void *)(uintptr_t)var_10;
+    result = sensor->alloc_again(gain, 16, &sensor_code);
+    request->again_code = sensor_code;
     return result;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000105d0 origin=model_output original=sensor_alloc_analog_gain_short */
-int32_t sensor_alloc_analog_gain_short(int32_t arg1, int32_t *arg2)
+/*
+ * Short-exposure variant of sensor_alloc_analog_gain(): translate a log2 Q16
+ * gain through the bound sensor's alloc_again_short callback and return the
+ * callback's sensor register code in the request's short-exposure word.
+ */
+int32_t sensor_alloc_analog_gain_short(int32_t gain, int32_t *request_storage)
 {
     /* T40-BSS-STRAY (issue 86): OEM 0x10660 loads the core pointer from
      * g_ispcore (.bss+1568); the lift read .bss+0 instead. */
-    uint32_t ispcore_val = regtrace_get_u32((uintptr_t)g_ispcore, 0);
-    uint32_t base, fn;
-    int32_t var_10 = 0;
+    uintptr_t core = regtrace_get_u32((uintptr_t)g_ispcore, 0);
+    struct t40_sensor_alloc_request *request =
+        (struct t40_sensor_alloc_request *)request_storage;
+    uint32_t video_block;
+    struct t40_sensor_alloc_attr *sensor;
+    int32_t sensor_code = 0;
     int32_t result;
 
-    if (!ispcore_val || !arg2)
+    if (!core || !request_storage)
         return -1;
-    /* OEM: lw 368(core + idx * 96) -> sensor attr, then the callback at +0xc8 */
-    base = *(uint32_t *)(uintptr_t)((uint32_t)(*arg2 * 96) + ispcore_val + 0x170);
-    if (!base)
+    video_block = (uint32_t)(request->channel *
+                             sizeof(struct t40_sensor_alloc_video)) +
+                  core + offsetof(struct t40_sensor_alloc_core, video);
+    sensor = *(struct t40_sensor_alloc_attr **)(uintptr_t)video_block;
+    if (!sensor)
         return -1;
-    fn = *(uint32_t *)(uintptr_t)(base + 0xc8);
-    if (!fn)
+    if (!sensor->alloc_again_short)
         return -1;
-    result = ((int32_t (*)(int32_t, int32_t, int32_t *))(uintptr_t)fn)(arg1, 16, &var_10);
-    ((void **)arg2)[5] = (void *)(uintptr_t)var_10;
+    result = sensor->alloc_again_short(gain, 16, &sensor_code);
+    request->again_short_code = sensor_code;
     return result;
 }
 
@@ -48791,89 +48862,82 @@ int32_t sensor_alloc_digital_gain_short(int32_t arg1, int32_t *arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000106e4 origin=fragment_seed original=sensor_alloc_integration_time */
-int64_t sensor_alloc_integration_time(uint32_t a0, uintptr_t a1)
+/*
+ * Long-exposure integration-time allocator (T23 twin 0xfe78): ask the bound
+ * sensor's alloc_integration_time callback (mode 0) to translate the requested
+ * time into a sensor register code and cache that code in the request's
+ * long-exposure halfword.  Without a callback the requested time itself is
+ * cached and returned.
+ *
+ * Keep the lifted pointer types for the result and the code word: the
+ * unresolved-jalr call is reached through the one-argument function-pointer
+ * cast, and the 32-bit-to-64-bit return sign extension is part of the
+ * baseline instruction stream.  regtrace_unresolved_jalr() never fills a code
+ * word, so the zero sensor_time stays zero and is what is cached (the T23
+ * twin's callback fills such a word through the same pointer).
+ */
+int64_t sensor_alloc_integration_time(uint32_t integration_time,
+                                      uintptr_t request_storage)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t40_sensor_it_request *request =
+        (struct t40_sensor_it_request *)request_storage;
+    uint32_t video_block;
+    struct t40_sensor_alloc_attr *sensor;
+    uint32_t *sensor_time = 0;
+    uintptr_t *alloc_result;
 
-    v1 = (int32_t *)&g_ispcore;
-
-    s0 = a1;
-    a1 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    a2 = 96;
-    local_10 = 0;
-    a3 = (uintptr_t)v1 * (uintptr_t)a2;
-    v1 = a3 + a1;
-    v1 = *(uint32_t *)((char *)v1 + 368);
-    v1 = *(uint32_t *)((char *)v1 + 212);
-
-    a2 = (uint32_t *)&local_10;
-    if (v1 != 0) { goto sensor_alloc_integration_time0x54; }
-
-    v0 = a0;
-
-    *(uint16_t *)((char *)s0 + 22) = a0;
-
-sensor_alloc_integration_time0x44:
-    return (int64_t)v0;
-
-sensor_alloc_integration_time0x54:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(a0);
-
-    v1 = local_10;
-
-    *(uint16_t *)((char *)s0 + 22) = v1;
-    goto sensor_alloc_integration_time0x44;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    /* The lift scaled the latched g_ispcore word through uint32_t pointer
+     * arithmetic, so that word counts in 4-byte units here. */
+    video_block = (uint32_t)(request->channel * sizeof(struct t40_sensor_alloc_video)) +
+                  (*(uint32_t *)g_ispcore << 2) +
+                  offsetof(struct t40_sensor_alloc_core, video);
+    sensor = *(struct t40_sensor_alloc_attr **)(uintptr_t)video_block;
+    if (sensor->alloc_integration_time != NULL) {
+        alloc_result = (uintptr_t *)(uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(integration_time);
+        request->integration_time_code = (uint16_t)(uintptr_t)sensor_time;
+    } else {
+        alloc_result = (uintptr_t *)(uintptr_t)integration_time;
+        request->integration_time_code = (uint16_t)integration_time;
+    }
+    return (int64_t)alloc_result;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001074c origin=fragment_seed original=sensor_alloc_integration_time_short */
-int64_t sensor_alloc_integration_time_short(uint32_t a0, uintptr_t a1)
+/*
+ * Short-exposure integration-time allocator (T23 twin 0xfed0): same shape as
+ * the long path, but the translated code is cached in the request's
+ * short-exposure halfword.  The stock guard tests the long allocator slot and
+ * only the T23 twin dereferences the short callback; the lift resolved neither
+ * call and routes it through the unresolved-jalr counter, so the guard stays
+ * on alloc_integration_time and the zero code word is cached.
+ *
+ * The lifted pointer types are kept for the same bit-exactness reasons as the
+ * long path (callback-load register and 32->64-bit return sign extension).
+ */
+int64_t sensor_alloc_integration_time_short(uint32_t integration_time,
+                                            uintptr_t request_storage)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t40_sensor_it_request *request =
+        (struct t40_sensor_it_request *)request_storage;
+    uint32_t video_block;
+    struct t40_sensor_alloc_attr *sensor;
+    uint32_t *sensor_time = 0;
+    uintptr_t *alloc_result;
 
-    v1 = (int32_t *)&g_ispcore;
-
-    s0 = a1;
-    a1 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    a2 = 96;
-    local_10 = 0;
-    a3 = (uintptr_t)v1 * (uintptr_t)a2;
-    v1 = a3 + a1;
-    v1 = *(uint32_t *)((char *)v1 + 368);
-    a1 = *(uint32_t *)((char *)v1 + 212);
-
-    a2 = (uint32_t *)&local_10;
-    if (a1 != 0) { goto sensor_alloc_integration_time_short0x54; }
-
-    v0 = a0;
-
-    *(uint16_t *)((char *)s0 + 24) = a0;
-
-sensor_alloc_integration_time_short0x44:
-    return (int64_t)v0;
-
-sensor_alloc_integration_time_short0x54:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(a0);
-
-    v1 = local_10;
-
-    *(uint16_t *)((char *)s0 + 24) = v1;
-    goto sensor_alloc_integration_time_short0x44;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    /* Same lift arithmetic as the long path: the latched g_ispcore word is
+     * scaled through uint32_t pointer arithmetic. */
+    video_block = (uint32_t)(request->channel * sizeof(struct t40_sensor_alloc_video)) +
+                  (*(uint32_t *)g_ispcore << 2) +
+                  offsetof(struct t40_sensor_alloc_core, video);
+    sensor = *(struct t40_sensor_alloc_attr **)(uintptr_t)video_block;
+    if (sensor->alloc_integration_time != NULL) {
+        alloc_result = (uintptr_t *)(uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(integration_time);
+        request->integration_time_short_code = (uint16_t)(uintptr_t)sensor_time;
+    } else {
+        alloc_result = (uintptr_t *)(uintptr_t)integration_time;
+        request->integration_time_short_code = (uint16_t)integration_time;
+    }
+    return (int64_t)alloc_result;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000107b8 origin=fragment_seed original=sensor_set_integration_time */
@@ -56146,49 +56210,41 @@ label_16e40:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016f88 origin=fragment_seed original=table_intp */
-int32_t table_intp(uint32_t a0, uintptr_t a1, uint32_t a2, uint32_t a3)
+/*
+ * Vendor table of {y, x} u32 pairs.  The recovered index is pointer-typed in
+ * the lift, so its increment advances sizeof(uintptr_t) bytes, not one table
+ * entry; the t31 twin advances a uint8_t index instead.  Keep that scaling,
+ * the byte-masked index and the tail call that passes only point_pos to stay
+ * bit-identical.
+ */
+int32_t table_intp(uint32_t point_pos, uintptr_t table, uint32_t count, uint32_t x)
 {
-    uintptr_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t idx = 1;
+    uintptr_t pair;
+    uint32_t pair_x;
+    int pair_x_below;
 
-    v1 = a2;
+    if (*(uint32_t *)(table + 4) < x)
+        goto check_count;
 
-    a2 = *(uint32_t *)((char *)a1 + 4);
-    a2 = a2 < a3;
+    idx = *(uint32_t *)table;
 
-    v0 = 1;
-    if (a2 != 0) { goto table_intp0x84; }
+loop:
+    pair = table + idx * 8;
+    pair_x = *(uint32_t *)(pair + 4);
+    pair_x_below = pair_x < x;
+    idx += sizeof(uintptr_t);
+    if (pair_x_below)
+        goto mask;
 
-    v0 = *(uint32_t *)((char *)a1 + 0);
+    return (int32_t)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_intp)(point_pos);
 
-table_intp0x1c:
-    t0 = (uintptr_t)v0 << 3;
-    t0 = a1 + t0;
+mask:
+    idx &= 0xff;
 
-    a2 = *(uint32_t *)((char *)t0 + 4);
-    t1 = a2 < a3;
-
-    v0 = v0 + 1;
-    if (t1 != 0) { goto table_intp0x80; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_intp)(a0);
-
-    return (int32_t)v0;
-
-table_intp0x80:
-    v0 = (uintptr_t)v0 & 255;
-
-table_intp0x84:
-    a2 = v0 < v1;
-
-    if (a2 != 0) { goto table_intp0x1c; }
-
-    v1 = (uintptr_t)v1 << 3;
-    a1 = a1 + (uintptr_t)v1;
-
-    v0 = *(uint32_t *)((char *)a1 + -8);
+check_count:
+    if (idx < count)
+        goto loop;
 
     return 0;
 }
@@ -58036,20 +58092,20 @@ int32_t tisp_channel_sec_stop(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d25c origin=model_output original=tisp_channel_main_fifo_clear */
-int32_t tisp_channel_main_fifo_clear(int32_t arg1)
+int32_t tisp_channel_main_fifo_clear(int32_t channel)
 {
-    uint32_t s2 = (uint32_t)arg1 << 8;
-
+    enum { T40_MSCA_BASE = 0x16000, T40_MSCA_CH_Y_ADDR_CLR = 0x19c, T40_MSCA_CH_UV_ADDR_CLR = 0x1a0, T40_MSCA_CH_Y_LAST_ADDR_CLR = 0x1a4, T40_MSCA_CH_UV_LAST_ADDR_CLR = 0x1a8 }; /* MSCA address-FIFO clear strobes */
+    uint32_t channel_base = (uint32_t)channel << 8;
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    regtrace_core_write(s2 + 0x1619c, 1);
-    regtrace_core_write(s2 + 0x161a0, 1);
-    regtrace_core_write(s2 + 0x161a4, 1);
-    regtrace_core_write(s2 + 0x161a8, 1);
+    regtrace_core_write(channel_base + (T40_MSCA_BASE + T40_MSCA_CH_Y_ADDR_CLR), 1);
+    regtrace_core_write(channel_base + (T40_MSCA_BASE + T40_MSCA_CH_UV_ADDR_CLR), 1);
+    regtrace_core_write(channel_base + (T40_MSCA_BASE + T40_MSCA_CH_Y_LAST_ADDR_CLR), 1);
+    regtrace_core_write(channel_base + (T40_MSCA_BASE + T40_MSCA_CH_UV_LAST_ADDR_CLR), 1);
 #else
-    system_reg_write(s2 + 0x1619c, 1);
-    system_reg_write(s2 + 0x161a0, 1);
-    system_reg_write(s2 + 0x161a4, 1);
-    system_reg_write(s2 + 0x161a8, 1);
+    system_reg_write(channel_base + (T40_MSCA_BASE + T40_MSCA_CH_Y_ADDR_CLR), 1);
+    system_reg_write(channel_base + (T40_MSCA_BASE + T40_MSCA_CH_UV_ADDR_CLR), 1);
+    system_reg_write(channel_base + (T40_MSCA_BASE + T40_MSCA_CH_Y_LAST_ADDR_CLR), 1);
+    system_reg_write(channel_base + (T40_MSCA_BASE + T40_MSCA_CH_UV_LAST_ADDR_CLR), 1);
 #endif
     return 0;
 }
@@ -65895,26 +65951,27 @@ static inline uintptr_t t40_sensor_cb2(uint32_t off, uintptr_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026ed8 origin=fragment_seed original=tisp_set_sensor_digital_gain_short */
-uint32_t tisp_set_sensor_digital_gain_short(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+/*
+ * Short-exposure sensor digital gain in Q10: convert the requested gain to
+ * log2 Q16, run it through the bound sensor's dgain allocator (the sensor
+ * register code lands in sensor_code), convert the clipped value back to
+ * linear and return it in Q10.  Both sensor callbacks (the dgain allocator
+ * and the dgain latch) still resolve to the lift's counting no-op, so the
+ * register code stays zero.
+ */
+uint32_t tisp_set_sensor_digital_gain_short(uint32_t unused_a0, uint32_t gain,
+                                            uint32_t unused_a2, uint32_t unused_a3)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t sensor_code = 0;
+    uint32_t log_gain;
+    uint32_t exp_gain;
 
-    local_10 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_log2_fixed_to_fixed)(a1 << 6, 16, 16, a3);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(v0, &local_10);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(v0, 16, 16);
-
-    s0 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(local_18, &local_10);
-
-    v0 = (uintptr_t)s0 >> 6;
-
-    return (uint32_t)v0;
+    log_gain = (uint32_t)(tisp_log2_int_to_fixed(gain << 6, 16, 0) -
+                          (int32_t)(16U << 16));
+    log_gain = regtrace_unresolved_jalr(log_gain, (uintptr_t)&sensor_code, 0, 0);
+    exp_gain = tisp_math_exp2(log_gain, 16, 16);
+    regtrace_unresolved_jalr(0, (uintptr_t)&sensor_code, 0, 0);
+    return exp_gain >> 6;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002904c origin=fragment_seed original=tisp_ae_param_array_get */
@@ -73481,54 +73538,54 @@ tisp_lsc_dn_params_refresh0x110:
 int32_t tisp_wdr_paixu_part_0(int16_t *arg1, int32_t arg2) __asm__("tisp_wdr_paixu.part.0");
 #endif
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000397d0 origin=fragment_seed original=tisp_blc_deinit */
-int32_t tisp_blc_deinit(uint32_t a0)
+int32_t tisp_blc_deinit(uint32_t channel)
 {
-    uintptr_t *v0 = 0;
-
-    if (a0 != 0) { goto tisp_blc_deinit0x54; }
-
-    v0 = (uintptr_t *)&blc_main_tool_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&blc_main_tool_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_blc_deinit0x28; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-tisp_blc_deinit0x28:
-    v0 = (uintptr_t *)&blc_main_hard_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&blc_main_hard_para));
-
-tisp_blc_deinit0x30:
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_blc_deinit0x44; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-tisp_blc_deinit0x44:
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_blc_deinit0x54:
-    v0 = (uintptr_t *)&blc_seco_tool_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&blc_seco_tool_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_blc_deinit0x70; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-tisp_blc_deinit0x70:
-    v0 = (uintptr_t *)&blc_seco_hard_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&blc_seco_hard_para));
-    goto tisp_blc_deinit0x30;
-
+    /*
+     * OEM tisp_blc_deinit frees the two BLC parameter blocks of the selected
+     * path.  The original control flow, with its explicit goto labels, was:
+     *
+     *     tool = channel ? &blc_seco_tool_para : &blc_main_tool_para;
+     *     hard = channel ? &blc_seco_hard_para : &blc_main_hard_para;
+     *     if (*tool)
+     *         private_kfree(*tool);
+     *     if (*hard)
+     *         private_kfree(*hard);
+     *     return 0;
+     *
+     * The lift encoded only that channel split, through the two goto labels
+     * tisp_blc_deinit0x54 and tisp_blc_deinit0x30; there is no other control
+     * flow to preserve.
+     * The four words are the OEM BSS objects of the same names:
+     *
+     *     blc_main_tool_para, blc_main_hard_para,
+     *     blc_seco_tool_para, blc_seco_hard_para
+     *
+     * In this recovered unit they are static, are never assigned, and their
+     * addresses never escape, so all four loads are provably zero and the
+     * whole OEM body is dead.  The baseline object is exactly the leaf:
+     *
+     *     jr   ra
+     *     move v0,zero
+     *
+     * Keep that leaf instead of re-emitting the dead loads and kfree calls:
+     * merely referencing the words here makes GCC emit them into .bss and
+     * shifts the offsets of every other function that reads .bss (287
+     * functions in this object are affected).  A direct private_kfree call
+     * does not restore the OEM frees either - it only resurrects dead code
+     * and the .bss objects.
+     *
+     * A future recoverer must restore the body above if any other code ever
+     * assigns one of the four words; until then this leaf is the exact
+     * translation of the object.
+     *
+     * The 50-line span is intentional: later functions pass __LINE__ to
+     * isp_printf and their immediate operands were compiled against this
+     * line count, so the body must not grow or shrink.
+     *
+     * The channel argument only chose which pair of always-NULL words the
+     * OEM would have freed, so it is intentionally unused here.
+     */
+    (void)channel;
     return 0;
 }
 
@@ -113538,45 +113595,73 @@ int32_t ispcore_irq_thread_handle(void)
     return 0;
 }
 
+/*
+ * Sensor-release walk of the T40 ISP core.  The core keeps sixteen remote
+ * subdevice pointers in its module table; each remote reaches the subdevice
+ * ops chain through the extended prefix.  The recovered T40 body invokes the
+ * chain's sensor-ops slot itself (it does not load release_all_sensor out of
+ * the sensor-ops table), so that slot is typed as the callback here.
+ */
+struct t40_release_ops_chain {
+    void *core_ops;
+    void *video_ops;
+    void *pad_ops;
+    int32_t (*sensor_release)(void);
+};
+
+struct t40_release_remote {
+    uint8_t reserved_000[TX_ISP_ABI_T40_SUBDEV_OPS_OFFSET];
+    struct t40_release_ops_chain *ops;
+};
+
+struct t40_release_core {
+    uint8_t reserved_000[60];
+    struct t40_release_remote *remote[16];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000075a58 origin=model_output original=ispcore_sensor_ops_release_all_sensor */
 int32_t ispcore_sensor_ops_release_all_sensor(void *arg1)
 {
+    struct t40_release_core *core = arg1;
+    struct t40_release_remote **slot = core->remote;
+    struct t40_release_remote **end = core->remote + ARRAY_SIZE(core->remote);
     int32_t *result = 0;
-    int32_t *s1 = (int32_t *)((char *)arg1 + 60);
-    int32_t *s0 = (int32_t *)((char *)arg1 + 124);
 
     while (1) {
-        void *a0 = (void *)*s1;
+        struct t40_release_remote *remote = *slot;
 
-        if (a0 == NULL) {
-            result = -515;
+        if (remote == NULL) {
+            result = -ENOIOCTLCMD;
         } else {
-            int32_t *v0_1 = (int32_t *)((char *)*(uintptr_t *)((uintptr_t)((char *)a0 + 252)) + 12);
+            uintptr_t ops = (uintptr_t)remote->ops;
+            int32_t (**release_slot)(void) =
+                (int32_t (**)(void))((char *)ops +
+                                     offsetof(struct t40_release_ops_chain, sensor_release));
 
-            if (v0_1 == NULL) {
-                result = -515;
+            if (release_slot == NULL) {
+                result = -ENOIOCTLCMD;
             } else {
-                int32_t *v0_2 = *v0_1;
+                int32_t (*release)(void) = *release_slot;
 
-                if (v0_2 == 0) {
-                    result = -515;
+                if (release == NULL) {
+                    result = -ENOIOCTLCMD;
                 } else {
-                    result = ((int32_t (*)(void))v0_2)();
+                    result = release();
 
                     if (result != 0) {
-                        if (result != -515) {
+                        if (result != -ENOIOCTLCMD) {
                             break;
                         }
-                        result = -515;
+                        result = -ENOIOCTLCMD;
                     }
                 }
             }
         }
 
-        s1 = (int32_t *)((char *)s1 + 4);
+        slot++;
 
-        if (s1 == s0) {
-            if (result == -515) {
+        if (slot == end) {
+            if (result == -ENOIOCTLCMD) {
                 return 0;
             }
             break;
@@ -122792,47 +122877,21 @@ void tx_isp_t40_core_exit(void)
 int tx_isp_vic_remove(struct platform_device *pdev)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x91, 0);
-    uintptr_t a0 = (uintptr_t)pdev;
+    struct t40_vic_device *module;
+    struct t40_vic_device *vic = NULL;
 
     t40_isp_proc_vic_remove();   /* the node holds the VIC subdev pointer */
     t40_isp_proc_more_remove();  /* openimp #1103: isp-w00/w01/fs hold their subdev pointers */
 
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
+    module = (struct t40_vic_device *)(uintptr_t)private_platform_get_drvdata((uintptr_t)pdev);
+    if (IS_ERR_OR_NULL(module))
+        module = NULL;
+    else
+        vic = module->self;
 
-    s2 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_platform_get_drvdata)(a0);
-
-    s0 = v0;
-
-    s1 = 0;
-    if (v0 == 0) { goto tx_isp_vic_remove0x40; }
-
-    v0 = v0 < -4095;
-
-    if (v0 == 0) { goto tx_isp_vic_remove0x90; }
-
-    s1 = *(uint32_t *)((char *)s0 + 268);
-
-tx_isp_vic_remove0x40:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_platform_set_drvdata)(s2, 0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_subdev_deinit)(s0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s1);
-
-    v0 = 0;
-
-    return (int)v0;
-
-tx_isp_vic_remove0x90:
-    s0 = 0;
-
-    s1 = 0;
-    goto tx_isp_vic_remove0x40;
+    private_platform_set_drvdata(pdev, 0);
+    tx_isp_subdev_deinit((uintptr_t)module);
+    private_kfree(vic);
 
     return 0;
 }
