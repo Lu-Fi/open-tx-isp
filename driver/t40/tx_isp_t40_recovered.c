@@ -37308,13 +37308,12 @@ tx_isp_vin_probe0x170:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000006c24 origin=model_output original=video_input_cmd_open */
+/* OEM video_input_cmd_open: PDE_DATA() then tail call into private_single_open_size() (size 0x200); the live
+ * /proc open handler is t40_video_input_cmd_open(). */
 int32_t video_input_cmd_open(int32_t arg1, int32_t arg2)
 {
-    /* Call PDE_DATA with appropriate argument (likely inode pointer) */
     void *pde_data = PDE_DATA(NULL);
-    
-    /* Tailcall to private_single_open_size(arg2, video_input_cmd_show, PDE_DATA(), 0x200) */
+
     return private_single_open_size();
 }
 
@@ -38878,12 +38877,11 @@ int tx_isp_csi_probe(struct platform_device *pdev)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000008360 origin=model_output original=dump_isp_csi_open */
+/* OEM dump_isp_csi_open: tail call into private_single_open_size(); the live /proc open handler is
+ * t40_dump_isp_csi_open() below. */
 int32_t dump_isp_csi_open(int32_t arg1, int32_t arg2)
 {
     return private_single_open_size();
-isp_csi_show_label:
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000083a8 origin=model_output original=isp_csi_show */
@@ -40728,7 +40726,7 @@ int32_t tx_isp_ae_s_explist_isra_28(uint32_t a0, uint32_t a1) __asm__("tx_isp_ae
 int32_t tx_isp_ae_s_explist_isra_28(uint32_t a0, uint32_t a1)
 {
     /* OEM 0xaa70: copy_from_user(sp+24, user, 324); tisp_s_ae_explist(ch, sp+24).
-     * The lift copied into a lone 4-byte local (size dropped) -> frame smash. */
+     * The whole 324-byte list lives in a local buffer. */
     uint32_t buf[81];
     int32_t ret;
 
@@ -41465,10 +41463,8 @@ int32_t tx_isp_ae_g_explist_isra_56(uint32_t a0, uintptr_t a1) __asm__("tx_isp_a
 int32_t tx_isp_ae_g_explist_isra_56(uint32_t a0, uintptr_t a1)
 {
     /* OEM 0xb5f0: tisp_g_ae_explist(ch, sp+24); copy_to_user(user, sp+24, 324).
-     * The lift called tisp_g_ae_explist with ONE arg (a1 = whatever was in the
-     * register = the user pointer) -> kernel wrote straight into user memory,
-     * and then dereferenced the user pointer in kernel -> Oops on GetAeExpList.
-     * a1 here is the user pointer itself (caller passes arg3[1]). */
+     * The list is built in the kernel buffer and only then copied out; a1 is the user pointer itself
+     * (the caller passes arg3[1]). */
     uint32_t buf[81];   /* 324 bytes: mode + 16 * 5 words */
     int32_t ret;
 
@@ -46804,17 +46800,12 @@ int32_t tx_isp_frame_chan_deinit(struct t40_frame_channel_abi *channel)
     return 1;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000dda4 origin=model_output original=dump_isp_framesource_open */
+/* OEM dump_isp_framesource_open: PDE_DATA() then tail call into private_single_open_size() (size 0x800); the live
+ * /proc open handler is t40_dump_isp_framesource_open(). */
 int32_t dump_isp_framesource_open(int32_t arg1, int32_t arg2)
 {
-    int32_t *result;
-    
-    /* Call PDE_DATA() indirectly */
-   result = PDE_DATA(NULL);
-    
-    /* Tail call to private_single_open_size with arguments:
-     * arg2, isp_framesource_show, PDE_DATA() result, 0x800 (2048)
-     */
+    int32_t *pde_data = PDE_DATA(NULL);
+
     return private_single_open_size();
 }
 
@@ -48847,23 +48838,10 @@ int32_t sensor_alloc_analog_gain_short(int32_t gain, int32_t *request_storage)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010628 origin=model_output original=sensor_alloc_digital_gain */
+/* OEM sensor_alloc_digital_gain: stub, returns 0 (the digital gain is allocated by the plain-C 3A path). */
 int32_t sensor_alloc_digital_gain(int32_t arg1, int32_t *arg2)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
     return 0;
-#else
-
-    int32_t var_10 = 0;
-    int32_t *a2 = *arg2 * 96;
-    int32_t offset = a2 + g_ispcore + 0x170;
-    uint32_t *ptr = (uint32_t *)(offset + 0xcc);
-    int32_t (*func)(int32_t, int32_t, int32_t *) = (int32_t (*)(int32_t, int32_t, int32_t *))*ptr;
-    int32_t result = func(arg1, 16, &var_10);
-    *(uint16_t *)(arg2 + 0x1a / sizeof(int32_t)) = (uint16_t)var_10;
-    return result;
-
-#endif
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010680 origin=model_output original=sensor_alloc_digital_gain_short */
@@ -102721,10 +102699,6 @@ int32_t tisp_mdns_reg_trig(uint32_t a0)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005fb08 origin=fragment_seed original=tiziano_mdns_params_refresh */
 int32_t tiziano_mdns_params_refresh(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
