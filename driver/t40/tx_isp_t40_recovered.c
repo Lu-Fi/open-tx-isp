@@ -8838,7 +8838,7 @@ int32_t tisp_ae_face_set(uint32_t a0, uintptr_t a1);
 int32_t tisp_awb_face_get(void);
 int32_t tisp_awb_face_set(void);
 uint32_t tisp_switch_bin(uint32_t a0, uintptr_t a1);
-int64_t tisp_get_antiflicker_step(uint32_t a0);
+int64_t tisp_get_antiflicker_step(uint32_t vinum, int32_t table_out, int16_t *step_out);
 int32_t tisp_get_ae_tgain(uint32_t a0, uintptr_t a1);
 int tisp_ae_algo_deinit(int sec);
 int tisp_awb_algo_deinit(int sec);
@@ -113037,53 +113037,53 @@ uint32_t tisp_switch_bin(uint32_t a0, uintptr_t a1)
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000752a4 origin=fragment_seed original=tisp_get_antiflicker_step */
-int64_t tisp_get_antiflicker_step(uint32_t a0)
+/* OEM tisp_get_antiflicker_step (tx-isp-t40.ko 0x85cc4): hand the table / step pointers to the getter of the
+ * vinum and return 0 whatever the getter returns; other vinums print and return 0 (line 0x784 = 1924).
+ * #1184: the lift had one parameter, called the getter with two never-set locals (0, NULL) and returned
+ * its -1, so isp_info_show never printed the antiflicker step/table. */
+int64_t tisp_get_antiflicker_step(uint32_t vinum, int32_t table_out, int16_t *step_out)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *a1 = 0;
-    uint32_t *a2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = a0;
-    a0 = a1;
-
-    a1 = a2;
-    if (v0 != 0) { goto tisp_get_antiflicker_step0x38; }
-
-    v0 = (uintptr_t *)&tisp_ae_main_get_antiflicker_step;
-
-tisp_get_antiflicker_step0x20:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(a0, (uintptr_t)a1); /* #193: OEM 0x85cc4 `(*pcVar1)(param_2, param_3)`: the lift dropped the second argument and bound the call to the main getter (the vinum 1 leg selected tisp_ae_sec_get_antiflicker_step in v0 and never used it) */
-
-    return (int64_t)v0;
-
-tisp_get_antiflicker_step0x2c:
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_get_antiflicker_step0x38:
-    v1 = 1;
-
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (v0 != v1) { goto tisp_get_antiflicker_step0x50; }
-
-    v0 = (uintptr_t *)&tisp_ae_sec_get_antiflicker_step;
-
-    v0 = (uintptr_t *)&tisp_ae_sec_get_antiflicker_step;
-    goto tisp_get_antiflicker_step0x20;
-
-tisp_get_antiflicker_step0x50:
-    ;
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC16))); isp_printf(2, t40_1146_186, t40_1146_187, 1924, t40_1146_187, 1924); });
-
-    goto tisp_get_antiflicker_step0x2c;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (vinum == 0) {
+        tisp_ae_main_get_antiflicker_step(table_out, step_out);
+    } else if (vinum == 1) {
+        tisp_ae_sec_get_antiflicker_step(table_out, step_out);
+    } else {
+        /* keeps LC16 / __param_str_isp_dual_buf referenced (module data layout of the bit-exact baseline) */
+        __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC16)));
+        isp_printf(2, t40_1146_186, t40_1146_187, 1924, t40_1146_187, 1924);
+    }
+    return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000075328 origin=fragment_seed original=tisp_get_ae_tgain */
 int32_t tisp_get_ae_tgain(uint32_t a0, uintptr_t a1)

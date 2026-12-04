@@ -11,6 +11,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tx_isp_sensor_register_info` layouts) instead of raw offsets; `tisp_simple_intp_int8` rewritten with named locals;
   `ispcore_sensor_ops_ioctl`, `tisp_set_csc_version`, `isp_core_tunning_unlocked_ioctl` (`file->private_data`),
   `tisp_s_sdns_ratio` get named parameters. Machine code unchanged: `check-soc.sh t40` 1686 SAME.
+- T40 fix (openimp #1184): `tisp_get_antiflicker_step` takes (vinum, table, step) and hands both pointers to the
+  main/sec getter, returning 0 like the vendor (tx-isp-t40.ko 0x85cc4). The lift had one parameter, called the getter
+  with (0, NULL) and returned its -1, so the isp info proc dump never printed the antiflicker step/table. Not
+  device-tested (host tests green; only the proc dump path calls it). T40 bit-exact baseline rebuilt after this fix.
 
 ## 2026-12-04: T41 de-lift, Sonnet pass over the DeepSeek SKIP list (openimp #539)
 
