@@ -6,6 +6,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-04: T41 de-lift, Sonnet pass over the DeepSeek SKIP list (openimp #539)
 
+- Round 4: `tisp_gsm_api_get` (plain `raw_spin_lock_irqsave` pair instead of wrapper casts), `ispcore_s_wdr_en`, `tisp_bcsh_fra_down_interrupt` rewritten without register-style locals/gotos; `check-soc.sh t41` all SAME (1827).
+
 - `driver/t41/tx_isp_t41_recovered.c`: 16 functions (`tisp_*_param_array_get/set` for BLC/AF/CDNS/YSP/TMO/TOP, `tisp_ccm_api_get/set`,
   `tisp_bcsh_api_get_offset_rgb`, `api_ae_get_y_zone`, `tisp_ccm_wdr_en`, `tisp_awb_tgain_update`, `tisp_wdr_short_tgain_update`, ...) now use
   named parameters and context-table accessors instead of register-style locals; two (`tisp_sdns_param_array_get`, `tisp_ccm_param_array_set`)

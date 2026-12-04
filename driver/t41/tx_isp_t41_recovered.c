@@ -102042,41 +102042,13 @@ int32_t tisp_bcsh_write_reg(uint32_t a0)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005cc28 origin=fragment_seed original=tisp_bcsh_fra_down_interrupt */
 int32_t tisp_bcsh_fra_down_interrupt(uint32_t a0)
 {
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    /* Frame-done hook: apply the pending BCSH update (flag at +335 of the channel block), then clear the flag. */
+    uint32_t *info = (uint32_t *)&bcsh_info;
+    uint32_t slot = a0 << 2;
 
-    s0 = (unsigned int *)&bcsh_info;
-
-    local_18 = s1;
-    s1 = a0 << 2;
-    local_1c = ra;
-    v0 = (uintptr_t)s1 + (uintptr_t)s0;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint8_t *)((char *)v0 + 335);
-    v0 = 1;
-
-    int _bc_v1_3 = v1 != v0;
-    v0 = (unsigned int *)&tisp_bcsh_write_reg;
-    if (_bc_v1_3) { goto tisp_bcsh_fra_down_interrupt0x40; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_write_reg)(a0);
-
-tisp_bcsh_fra_down_interrupt0x40:
-    s0 = (uintptr_t)s0 + (uintptr_t)s1;
-
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    *(uint8_t *)((char *)v0 + 335) = 0;
-    ra = local_1c;
-    s1 = local_18;
-    s0 = local_14;
-    v0 = 1;
-
+    if (*(uint8_t *)(uintptr_t)(*(uint32_t *)((uintptr_t)info + slot) + 335) == 1)
+        tisp_bcsh_write_reg(a0);
+    *(uint8_t *)(uintptr_t)(*(uint32_t *)((uintptr_t)info + slot) + 335) = 0;
     return 0;
 }
 
@@ -112254,20 +112226,13 @@ int32_t tisp_gsm_api_set(uint32_t a0, uint32_t a1)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066cf4 origin=fragment_seed original=tisp_gsm_api_get */
 int32_t tisp_gsm_api_get(uint32_t a0, uint32_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    /* Copy the 1052-byte AE histogram snapshot out under the api_get lock (stock 0x66d7c, .data 18828, #1167). */
+    raw_spinlock_t *lock = (raw_spinlock_t *)&gsm_spin_luck_api_get;
+    unsigned long flags;
 
-    s1 = a1;
-    local_10 = 0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(&gsm_spin_luck_api_get, &local_10);
-
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)s1, (void *)(uintptr_t)&gsm_ae_hist, 1052);   /* stock 0x66d7c: .data 18828 (#1167) */
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(&gsm_spin_luck_api_get, local_10);
-
-    v0 = 0;
-
+    raw_spin_lock_irqsave(lock, flags);
+    memcpy((void *)(uintptr_t)a1, &gsm_ae_hist, 1052);
+    raw_spin_unlock_irqrestore(lock, flags);
     return 0;
 }
 
@@ -127224,32 +127189,21 @@ tx_isp_core_probe0x154:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000073e94 origin=fragment_seed original=ispcore_s_wdr_en */
 int32_t ispcore_s_wdr_en(uintptr_t a0, uintptr_t a1)
 {
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    /* a0 = ISP core subdev (valid kernel pointer), a1 = {enable, vinum} argument pair. */
+    uint32_t enable;
+    uint32_t vinum;
+    uint32_t core_base = 0;
+    uint32_t bayer;
 
-    v0 = 0;
-
-    if (a0 == 0) { goto ispcore_s_wdr_en0x28; }
-
-    v1 = a0 < -4095;
-
-    if (v1 == 0) { goto ispcore_s_wdr_en0x28; }
-
-    v0 = *(uint32_t *)((char *)a0 + 268);
-
-ispcore_s_wdr_en0x28:
-    s0 = *(uint32_t *)((char *)(a1) + 4);
-    s1 = *(uint32_t *)((char *)(a1) + 0);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_mbus_to_bayer_isra_1)((((uintptr_t)s0 * 96) + (uintptr_t)v0) + 316);
-
-    a1 = s1;
-    a0 = s0;
+    if (a0 != 0 && a0 < (uintptr_t)-4095)
+        core_base = *(uint32_t *)(a0 + 268);
+    vinum = *(uint32_t *)(a1 + 4);
+    enable = *(uint32_t *)a1;
+    /* one-argument call of the 3-argument ISRA clone is needed for SAME */
+    bayer = ((uint32_t (*)(uintptr_t))(uintptr_t)isp_mbus_to_bayer_isra_1)((uintptr_t)(vinum * 96 + core_base + 316));
 
     /* #1137: stock 0x73f20..0x73f44 tail-calls tisp_s_wdr_en(arg[1] vinum, arg[0] enable, bayer) (jr.hb t9) */
-    return tisp_s_wdr_en((uint32_t)(uintptr_t)a0, (uint32_t)(uintptr_t)a1, (uint32_t)(uintptr_t)v0);
+    return tisp_s_wdr_en(vinum, enable, bayer);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000073f08 origin=fragment_seed original=ispcore_core_ops_ioctl */
