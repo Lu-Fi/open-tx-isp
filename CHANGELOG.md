@@ -29,6 +29,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   vendor firmware (the lift lost the branch-delay-slot masks, so a bypassed MDNS/YSP/YDNS/SDNS block also skipped
   the following YSP/CDNS/SDNS/LCE gain refreshes at stream-on and bypass changes), and passes the total gain to the
   GIB update when BLC is bypassed (was 0). Rewritten as readable C; only this function's machine code changes.
+- Fix (openimp #1187, vendor-equal): `tisp_params_copy` loads the next module-mask bit before each branch for bits
+  17..25 like the vendor branch delay slots; before, one clear bit in 17..24 skipped the copy of every following
+  parameter block on day/night, WDR and bank switches.
 
 - T40 de-lift (Opus) batch 4: six functions whose kernel-tree port (`REGTRACE_KERNEL_TREE_BUILD`, always set by
   Kbuild) returns on every path keep only that port; the unreachable goto-lifted tails after `#endif` are removed:

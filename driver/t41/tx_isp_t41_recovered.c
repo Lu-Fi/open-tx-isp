@@ -42628,6 +42628,7 @@ tisp_params_copy0x89c:
 
 tisp_params_copy0x8a0:
     int _bc_v0_133 = v0 == 0;
+    v0 = (s3 >> 18) & 0x1;   /* stock branch delay slot: next mask (openimp #1187) */
     if (_bc_v0_133) { goto tisp_params_copy0x92c; }
 
     v0 = 1;
@@ -42651,6 +42652,7 @@ tisp_params_copy0x928:
 
 tisp_params_copy0x92c:
     int _bc_v0_141 = v0 == 0;
+    v0 = (s3 >> 19) & 0x1;   /* stock branch delay slot: next mask (openimp #1187) */
     if (_bc_v0_141) { goto tisp_params_copy0x9b8; }
 
     v0 = 1;
@@ -42674,6 +42676,7 @@ tisp_params_copy0x9b4:
 
 tisp_params_copy0x9b8:
     int _bc_v0_149 = v0 == 0;
+    v0 = (s3 >> 20) & 0x1;   /* stock branch delay slot: next mask (openimp #1187) */
     if (_bc_v0_149) { goto tisp_params_copy0xa44; }
 
     v0 = 1;
@@ -42697,6 +42700,7 @@ tisp_params_copy0xa40:
 
 tisp_params_copy0xa44:
     int _bc_v0_157 = v0 == 0;
+    v0 = (s3 >> 21) & 0x1;   /* stock branch delay slot: next mask (openimp #1187) */
     if (_bc_v0_157) { goto tisp_params_copy0xad0; }
 
     v0 = 1;
@@ -42720,6 +42724,7 @@ tisp_params_copy0xacc:
 
 tisp_params_copy0xad0:
     int _bc_v0_165 = v0 == 0;
+    v0 = (s3 >> 22) & 0x1;   /* stock branch delay slot: next mask (openimp #1187) */
     if (_bc_v0_165) { goto tisp_params_copy0xb5c; }
 
     v0 = 1;
@@ -42743,6 +42748,7 @@ tisp_params_copy0xb58:
 
 tisp_params_copy0xb5c:
     int _bc_v0_173 = v0 == 0;
+    v0 = (s3 >> 23) & 0x1;   /* stock branch delay slot: next mask (openimp #1187) */
     if (_bc_v0_173) { goto tisp_params_copy0xbe8; }
 
     v0 = 1;
@@ -42766,6 +42772,7 @@ tisp_params_copy0xbe4:
 
 tisp_params_copy0xbe8:
     int _bc_v0_181 = v0 == 0;
+    v0 = (s3 >> 24) & 0x1;   /* stock branch delay slot: next mask (openimp #1187) */
     if (_bc_v0_181) { goto tisp_params_copy0xc74; }
 
     v0 = 1;
@@ -42787,6 +42794,7 @@ tisp_params_copy0xc70:
 
 tisp_params_copy0xc74:
     int _bc_v0_188 = v0 == 0;
+    v0 = (s3 >> 25) & 0x1;   /* stock branch delay slot: next mask (openimp #1187) */
     if (_bc_v0_188) { goto tisp_params_copy0xd00; }
 
     v0 = 1;
