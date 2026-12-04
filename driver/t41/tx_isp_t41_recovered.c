@@ -58186,38 +58186,24 @@ int32_t tisp_af_api_get_weight(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e630 origin=fragment_seed original=tisp_af_api_get_metric */
-int32_t tisp_af_api_get_metric(uint32_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3)
+int32_t tisp_af_api_get_metric(uint32_t channel, uintptr_t out_a, uintptr_t out_b, uintptr_t out_c)
 {
-    uint32_t t0 = 0;
-    uintptr_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t *par_off = 0;
+    uintptr_t *af_ctx = 0;
+    uintptr_t *shift_ptr = 0;
+    uint32_t shift = 0;
 
-    t0 = 24;
-    t2 = a0 * t0;
-    v1 = (unsigned int *)&af_info;
-    v0 = a0 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = (unsigned int *)&af_par_attr;
-    t1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = (uintptr_t)t2 + (uintptr_t)v1;
-    t0 = *(uint8_t *)((char *)a0 + 9);
-    v1 = *(uint32_t *)((char *)t1 + 64);
-    v1 = (uintptr_t)v1 >> t0;
-    *(uint32_t *)((char *)a1 + 0) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint8_t *)((char *)a0 + 9);
-    v1 = *(uint32_t *)((char *)v1 + 60);
-    v1 = (uintptr_t)v1 >> a0;
-    *(uint32_t *)((char *)a2 + 0) = v1;
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    v0 = *(uint32_t *)((char *)v0 + 5400);
-    *(uint8_t *)((char *)a3 + 0) = v0;
-
-    v0 = 0;
+    /* Two AF statistics words (context block +64 and +60) are returned
+     * shifted right by the channel's af_par_attr shift byte; the third output
+     * is a byte from the second block of the context. */
+    par_off = channel * 24;
+    af_ctx = (uintptr_t *)(*(uint32_t *)((char *)((channel << 2) + (uintptr_t)&af_info) + 0));
+    shift_ptr = (uintptr_t *)((uintptr_t)par_off + (uintptr_t)&af_par_attr + 9);
+    shift = *(uint8_t *)((char *)shift_ptr + 0);
+    *(uint32_t *)((char *)out_a + 0) = *(uint32_t *)((char *)(*(uint32_t *)((char *)af_ctx + 0)) + 64) >> shift;
+    shift = *(uint8_t *)((char *)shift_ptr + 0);
+    *(uint32_t *)((char *)out_b + 0) = *(uint32_t *)((char *)(*(uint32_t *)((char *)af_ctx + 0)) + 60) >> shift;
+    *(uint8_t *)((char *)out_c + 0) = *(uint32_t *)((char *)(*(uint32_t *)((char *)af_ctx + 4)) + 5400);
 
     return 0;
 }
@@ -64446,27 +64432,22 @@ int32_t tisp_lsc_fra_down_interrupt(void)
 #else
     uint32_t local_14 = 0;
     uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    uintptr_t *lsc = 0;
+    uintptr_t *ret = 0;
 
-
-    v0 = *(uint32_t *)((char *)((char *)&lsc_info));
+    /* Deferred LUT upload: when the update flag is set, write the LSC registers
+     * and the LUT once, then clear the flag. */
+    lsc = *(uint32_t *)((char *)((char *)&lsc_info));
     local_14 = ra;
-    v0 = *(uint8_t *)((char *)v0 + 27691);
+    if (*(uint8_t *)((char *)lsc + 27691) != 0) {
+        ret = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_write_reg)(0, 2);
+        ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_real_write_lut)(0);
+        lsc = *(uint32_t *)((char *)((char *)&lsc_info));
+        *(uint8_t *)((char *)lsc + 27691) = 0;
+        ra = local_14;
+    }
 
-    if (v0 == 0) { goto tisp_lsc_fra_down_interrupt0x50; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_write_reg)(0, 2);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_real_write_lut)(0);
-
-    v0 = *(uint32_t *)((char *)((char *)&lsc_info));
-    *(uint8_t *)((char *)v0 + 27691) = 0;
-    ra = local_14;
-
-tisp_lsc_fra_down_interrupt0x50:
-
-    v0 = 1;
+    ret = 1;
 
     return 0;
 #endif
@@ -65551,23 +65532,21 @@ int64_t tisp_lsc_ct_interp(uint32_t channel, uint32_t ct, uint32_t force)
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003530c origin=fragment_seed original=tisp_lsc_ct_update */
 #if 0
-int32_t tisp_lsc_ct_update(uint32_t a0, uint32_t a1, uint32_t a2)
+int32_t tisp_lsc_ct_update(uint32_t channel, uint32_t unused1, uint32_t unused2)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *chan = 0;
+    uintptr_t *ret = 0;
 
-    s0 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_ct_interp)(a0);
+    chan = channel;
+    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_ct_interp)(channel);
 
-    if (v0 != 0) { goto tisp_lsc_ct_update0x40; }
+    if (ret == 0) {
+        ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_prepare_write_lut)(chan);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_prepare_write_lut)(s0);
+        return (int32_t)ret;
+    }
 
-    return (int32_t)v0;
-
-tisp_lsc_ct_update0x40:
-
-    v0 = 0;
+    ret = 0;
 
     return 0;
 }
@@ -65676,23 +65655,20 @@ int32_t tisp_lsc_gain_interp(uint32_t channel, uint32_t gain,
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000035428 origin=fragment_seed original=tisp_lsc_gain_update */
 #if 0
-int32_t tisp_lsc_gain_update(uint32_t a0, uint32_t a1, uint32_t a2)
+int32_t tisp_lsc_gain_update(uint32_t channel, uint32_t unused1, uint32_t unused2)
 {
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *interp_ret = 0;
+    uint32_t *chan = 0;
+    uintptr_t *ret = 0;
 
-    s1 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_gain_interp)(a0);
+    chan = channel;
+    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_gain_interp)(channel);
 
-    s0 = v0;
-    if (v0 != 0) { goto tisp_lsc_gain_update0x44; }
+    interp_ret = ret;
+    if (ret == 0)
+        ret = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_write_reg)(chan, 1);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_write_reg)(s1, 1);
-
-tisp_lsc_gain_update0x44:
-
-    v0 = s0;
+    ret = interp_ret;
 
     return 0;
 }
@@ -86306,34 +86282,34 @@ int32_t tisp_adr_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, ui
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004c7d8 origin=fragment_seed original=tisp_adr_tgain_update */
-int32_t tisp_adr_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t tisp_adr_tgain_update(uint32_t channel, uint32_t unused1, uint32_t tgain_lo, uint32_t tgain_hi)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     /* ADR's OEM total-gain callback only clears an unused flag. */
-    (void)a1; (void)a2; (void)a3;
-    return a0 ? -EINVAL : 0;
+    (void)unused1; (void)tgain_lo; (void)tgain_hi;
+    return channel ? -EINVAL : 0;
 #else
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
     v1 = (unsigned int *)&adr_tgain_changed;
-    v0 = a0 << 1;
+    v0 = channel << 1;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     v1 = 1;
 
     *(uint16_t *)((char *)v0 + 0) = v1;
     v0 = (unsigned int *)&adr_tgain_top;
-    a0 = a0 << 2;
-    v1 = a2 >> 16;
-    a3 = a3 << 16;
-    v0 = a0 + (uintptr_t)v0;
-    v1 = a3 | (uintptr_t)v1;
+    channel = channel << 2;
+    v1 = tgain_lo >> 16;
+    tgain_hi = tgain_hi << 16;
+    v0 = channel + (uintptr_t)v0;
+    v1 = tgain_hi | (uintptr_t)v1;
     *(uint32_t *)((char *)v0 + 0) = v1;
     v0 = (unsigned int *)&adr_tg_f_top;
-    a0 = a0 + (uintptr_t)v0;
-    a2 = a2 & 65535;
+    channel = channel + (uintptr_t)v0;
+    tgain_lo = tgain_lo & 65535;
 
-    *(uint32_t *)((char *)a0 + 0) = a2;
+    *(uint32_t *)((char *)channel + 0) = tgain_lo;
 
     return 0;
 #endif
@@ -103950,26 +103926,20 @@ int32_t tisp_bcsh_param_array_set(uint32_t channel, uint32_t in_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e484 origin=fragment_seed original=tisp_bcsh_api_set_brightness */
-int32_t tisp_bcsh_api_set_brightness(uint32_t a0, uintptr_t a1)
+int32_t tisp_bcsh_api_set_brightness(uint32_t channel, uintptr_t value)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     return -EOPNOTSUPP;
 #endif
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint8_t **slot = (uint8_t **)(uintptr_t)(channel << 2);
 
-    s0 = a0 << 2;
-    s0 = s0 + (uintptr_t)&bcsh_info;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 329) = (*(uint8_t *)((char *)(a1) + 0));
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(a0);
-
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v1 = 1;
-    *(uint8_t *)((char *)v0 + 335) = v1;
-    s0 = local_10;
-    v0 = 0;
+    /* Store the new brightness byte in the channel's BCSH context, convert the
+     * parameters to hardware values (tisp_bcsh_aitp_to_hard) and set the byte at
+     * +335 of the context to 1. */
+    slot = (uint8_t **)((uintptr_t)slot + (uintptr_t)&bcsh_info);
+    (*slot)[329] = *(uint8_t *)value;
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(channel);
+    (*slot)[335] = 1;
 
     return 0;
 }
@@ -103991,26 +103961,20 @@ int32_t tisp_bcsh_api_get_brightness(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e500 origin=fragment_seed original=tisp_bcsh_api_set_contrast */
-int32_t tisp_bcsh_api_set_contrast(uint32_t a0, uintptr_t a1)
+int32_t tisp_bcsh_api_set_contrast(uint32_t channel, uintptr_t value)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     return -EOPNOTSUPP;
 #endif
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint8_t **slot = (uint8_t **)(uintptr_t)(channel << 2);
 
-    s0 = a0 << 2;
-    s0 = s0 + (uintptr_t)&bcsh_info;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 330) = (*(uint8_t *)((char *)(a1) + 0));
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(a0);
-
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v1 = 1;
-    *(uint8_t *)((char *)v0 + 335) = v1;
-    s0 = local_10;
-    v0 = 0;
+    /* Store the new contrast byte in the channel's BCSH context, convert the
+     * parameters to hardware values (tisp_bcsh_aitp_to_hard) and set the byte at
+     * +335 of the context to 1. */
+    slot = (uint8_t **)((uintptr_t)slot + (uintptr_t)&bcsh_info);
+    (*slot)[330] = *(uint8_t *)value;
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(channel);
+    (*slot)[335] = 1;
 
     return 0;
 }
@@ -104032,26 +103996,20 @@ int32_t tisp_bcsh_api_get_contrast(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e57c origin=fragment_seed original=tisp_bcsh_api_set_saturation */
-int32_t tisp_bcsh_api_set_saturation(uint32_t a0, uintptr_t a1)
+int32_t tisp_bcsh_api_set_saturation(uint32_t channel, uintptr_t value)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     return -EOPNOTSUPP;
 #endif
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint8_t **slot = (uint8_t **)(uintptr_t)(channel << 2);
 
-    s0 = a0 << 2;
-    s0 = s0 + (uintptr_t)&bcsh_info;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 331) = (*(uint8_t *)((char *)(a1) + 0));
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(a0);
-
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v1 = 1;
-    *(uint8_t *)((char *)v0 + 335) = v1;
-    s0 = local_10;
-    v0 = 0;
+    /* Store the new saturation byte in the channel's BCSH context, convert the
+     * parameters to hardware values (tisp_bcsh_aitp_to_hard) and set the byte at
+     * +335 of the context to 1. */
+    slot = (uint8_t **)((uintptr_t)slot + (uintptr_t)&bcsh_info);
+    (*slot)[331] = *(uint8_t *)value;
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(channel);
+    (*slot)[335] = 1;
 
     return 0;
 }
@@ -104073,26 +104031,20 @@ int32_t tisp_bcsh_api_get_saturation(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e5f8 origin=fragment_seed original=tisp_bcsh_api_set_hue */
-int32_t tisp_bcsh_api_set_hue(uint32_t a0, uintptr_t a1)
+int32_t tisp_bcsh_api_set_hue(uint32_t channel, uintptr_t value)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     return -EOPNOTSUPP;
 #endif
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint8_t **slot = (uint8_t **)(uintptr_t)(channel << 2);
 
-    s0 = a0 << 2;
-    s0 = s0 + (uintptr_t)&bcsh_info;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 332) = (*(uint8_t *)((char *)(a1) + 0));
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(a0);
-
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v1 = 1;
-    *(uint8_t *)((char *)v0 + 335) = v1;
-    s0 = local_10;
-    v0 = 0;
+    /* Store the new hue byte in the channel's BCSH context, convert the
+     * parameters to hardware values (tisp_bcsh_aitp_to_hard) and set the byte at
+     * +335 of the context to 1. */
+    slot = (uint8_t **)((uintptr_t)slot + (uintptr_t)&bcsh_info);
+    (*slot)[332] = *(uint8_t *)value;
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(channel);
+    (*slot)[335] = 1;
 
     return 0;
 }
@@ -104114,79 +104066,79 @@ int32_t tisp_bcsh_api_get_hue(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e674 origin=fragment_seed original=tisp_bcsh_refresh_by_csc */
-int32_t tisp_bcsh_refresh_by_csc(uint32_t a0)
+int32_t tisp_bcsh_refresh_by_csc(uint32_t channel)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    if (a0 != 0)
+    if (channel != 0)
         return -EINVAL;
     return t41_apply_calibrated_bcsh(READ_ONCE(t41_bcsh_color_model));
 #endif
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *saved_s0 = 0;
+    uint32_t saved_s1 = 0;
+    uint32_t *saved_s2 = 0;
+    uintptr_t *bcsh_slot = 0;
+    uint32_t *chan = 0;
+    uint32_t *one = 0;
+    uintptr_t *ret = 0;
 
-    s0 = a0 << 2;
-    s0 = s0 + (uintptr_t)&bcsh_info;
-    s1 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_csc_api_get)(a0);
+    bcsh_slot = channel << 2;
+    bcsh_slot = bcsh_slot + (uintptr_t)&bcsh_info;
+    chan = channel;
+    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_csc_api_get)(channel);
 
-    s2 = 1;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ev)(s1);
+    one = 1;
+    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ev)(chan);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ct)(s1);
+    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ct)(chan);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(s1);
+    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(chan);
 
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    *(uint8_t *)((char *)v0 + 335) = s2;
-    s2 = local_20;
-    s1 = local_1c;
-    s0 = local_18;
-    v0 = 0;
+    ret = *(uint32_t *)((char *)bcsh_slot + 0);
+    *(uint8_t *)((char *)ret + 335) = one;
+    one = saved_s2;
+    chan = saved_s1;
+    bcsh_slot = saved_s0;
+    ret = 0;
 
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e724 origin=fragment_seed original=tisp_bcsh_api_set_ccm */
-int32_t tisp_bcsh_api_set_ccm(uint32_t a0, uintptr_t a1)
+int32_t tisp_bcsh_api_set_ccm(uint32_t channel, uintptr_t in_buf)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     return -EOPNOTSUPP;
 #endif
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *t8 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *saved_s0 = 0;
+    uint32_t saved_s1 = 0;
+    uint32_t *saved_s2 = 0;
+    uintptr_t *bcsh_slot = 0;
+    uint32_t *chan = 0;
+    uintptr_t *flag = 0;
+    uintptr_t *ctx = 0;
+    uintptr_t *ret = 0;
 
-    s0 = a0 << 2;
-    s0 = s0 + (uintptr_t)&bcsh_info;
-    s1 = a0;
-    s2 = a1;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(s0) + 0)) + 172), (void *)(uintptr_t)a1, 40);
+    bcsh_slot = channel << 2;
+    bcsh_slot = bcsh_slot + (uintptr_t)&bcsh_info;
+    chan = channel;
+    flag = in_buf;
+    ret = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(bcsh_slot) + 0)) + 172), (void *)(uintptr_t)in_buf, 40);
 
-    t8 = *(uint32_t *)((char *)(s0) + 0);
-    s2 = 1;
-    *(uint8_t *)((uintptr_t)t8 + 333) = (*(uint8_t *)((char *)((uintptr_t)s2) + 0) ^ 1 < 1);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ev)(s1);
+    ctx = *(uint32_t *)((char *)(bcsh_slot) + 0);
+    flag = 1;
+    *(uint8_t *)((uintptr_t)ctx + 333) = (*(uint8_t *)((char *)((uintptr_t)flag) + 0) ^ 1 < 1);
+    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ev)(chan);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ct)(s1);
+    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ct)(chan);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(s1);
+    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(chan);
 
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    *(uint8_t *)((char *)v0 + 335) = s2;
-    s2 = local_20;
-    s1 = local_1c;
-    s0 = local_18;
-    v0 = 0;
+    ret = *(uint32_t *)((char *)bcsh_slot + 0);
+    *(uint8_t *)((char *)ret + 335) = flag;
+    flag = saved_s2;
+    chan = saved_s1;
+    bcsh_slot = saved_s0;
+    ret = 0;
 
     return 0;
 }
@@ -104206,41 +104158,41 @@ int32_t tisp_bcsh_api_get_ccm(int32_t arg1, int32_t arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e834 origin=fragment_seed original=tisp_bcsh_api_set_offset_rgb */
-int32_t tisp_bcsh_api_set_offset_rgb(uint32_t a0, uintptr_t a1)
+int32_t tisp_bcsh_api_set_offset_rgb(uint32_t channel, uintptr_t in_buf)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     return -EOPNOTSUPP;
 #endif
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t saved_s0 = 0;
+    uint32_t *saved_s1 = 0;
+    uint32_t saved_s2 = 0;
+    uint32_t *saved_s3 = 0;
+    uintptr_t *bcsh_slot = 0;
+    uintptr_t *offsets = 0;
+    uint32_t *one = 0;
+    uint32_t chan = 0;
+    uintptr_t *ret = 0;
 
-    s0 = a0 << 2;
-    s0 = s0 + (uintptr_t)&bcsh_info;
-    s3 = a0;
-    s1 = a1;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(s0) + 0)) + 304), (void *)(uintptr_t)a1, 6);
+    bcsh_slot = channel << 2;
+    bcsh_slot = bcsh_slot + (uintptr_t)&bcsh_info;
+    chan = channel;
+    offsets = in_buf;
+    ret = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(bcsh_slot) + 0)) + 304), (void *)(uintptr_t)in_buf, 6);
 
-    s2 = 1;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 334) = s2;
-    *(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 0)) + 280) = (*(uint16_t *)((char *)(s1) + 0));
-    *(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 0)) + 282) = (*(uint16_t *)((char *)(s1) + 2));
-    *(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 0)) + 284) = (*(uint16_t *)((char *)(s1) + 4));
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(s3);
+    one = 1;
+    *(uint8_t *)((char *)(*(uint32_t *)((char *)(bcsh_slot) + 0)) + 334) = one;
+    *(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(bcsh_slot) + 0)) + 0)) + 280) = (*(uint16_t *)((char *)(offsets) + 0));
+    *(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(bcsh_slot) + 0)) + 0)) + 282) = (*(uint16_t *)((char *)(offsets) + 2));
+    *(uint16_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(bcsh_slot) + 0)) + 0)) + 284) = (*(uint16_t *)((char *)(offsets) + 4));
+    ret = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(chan);
 
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    *(uint8_t *)((char *)v0 + 335) = s2;
-    s3 = local_20;
-    s2 = local_1c;
-    s1 = local_18;
-    s0 = local_14;
-    v0 = 0;
+    ret = *(uint32_t *)((char *)bcsh_slot + 0);
+    *(uint8_t *)((char *)ret + 335) = one;
+    chan = saved_s3;
+    one = saved_s2;
+    offsets = saved_s1;
+    bcsh_slot = saved_s0;
+    ret = 0;
 
     return 0;
 }

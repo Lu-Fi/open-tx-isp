@@ -10,6 +10,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `tisp_bcsh_api_get_offset_rgb`, `api_ae_get_y_zone`, `tisp_ccm_wdr_en`, `tisp_awb_tgain_update`, `tisp_wdr_short_tgain_update`, ...) now use
   named parameters and context-table accessors instead of register-style locals; two (`tisp_sdns_param_array_get`, `tisp_ccm_param_array_set`)
   were already readable. Machine code unchanged: `check-soc.sh t41` all SAME.
+- Round 2: 12 more (`tisp_bcsh_api_set_brightness/contrast/saturation/hue/ccm/offset_rgb`, `tisp_bcsh_refresh_by_csc`, `tisp_lsc_ct_update`,
+  `tisp_lsc_gain_update`, `tisp_lsc_fra_down_interrupt`, `tisp_adr_tgain_update`, `tisp_af_api_get_metric`), again all SAME.
 
 ## 2026-12-04: T23 channel 1 maximum size 1920x1080 like the vendor (openimp #1174)
 
