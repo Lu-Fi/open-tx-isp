@@ -304,9 +304,28 @@ static void test_t41_controls(void)
 	assert(tx_isp_tuning_t41_ae_expr_parse(expr, sizeof(expr), &limits) == -EINVAL);
 	store_u32(expr, 4, 0);
 	store_u32(expr, 16, 1);	/* manual sensor dgain */
+	store_u32(expr, 32, 2048);
 	assert(tx_isp_tuning_t41_ae_expr_parse(expr, sizeof(expr), &limits) == -EOPNOTSUPP);
+	store_u32(expr, 32, 1024);	/* #1176: unity is accepted (no-op) */
+	assert(tx_isp_tuning_t41_ae_expr_parse(expr, sizeof(expr), &limits) == 0);
 	store_u32(expr, 16, 0);
 	store_u32(expr, 20, 1);	/* manual ISP dgain */
+	store_u32(expr, 36, 1500);
+	assert(tx_isp_tuning_t41_ae_expr_parse(expr, sizeof(expr), &limits) == -EOPNOTSUPP);
+	store_u32(expr, 36, 1024);
+	assert(tx_isp_tuning_t41_ae_expr_parse(expr, sizeof(expr), &limits) == 0);
+	/* #1176: the vendor-style manual request (all five modes, DGain =
+	 * IspDGain = 1024) reaches the integration time and analog gain */
+	store_u32(expr, 4, 1); store_u32(expr, 8, 1); store_u32(expr, 12, 1);
+	store_u32(expr, 16, 1); store_u32(expr, 24, 1075); store_u32(expr, 28, 1024);
+	store_u32(expr, 32, 1024);
+	assert(tx_isp_tuning_t41_ae_expr_parse(expr, sizeof(expr), &limits) == 0);
+	assert(limits.freeze == 1 && limits.it_manual && limits.it_value == 1075 &&
+	       limits.again_manual && limits.again_value == 1024);
+	store_u32(expr, 4, 0); store_u32(expr, 8, 0); store_u32(expr, 12, 0);
+	store_u32(expr, 16, 0); store_u32(expr, 20, 0);
+	store_u32(expr, 20, 1);
+	store_u32(expr, 36, 1500);
 	assert(tx_isp_tuning_t41_ae_expr_parse(expr, sizeof(expr), &limits) == -EOPNOTSUPP);
 	store_u32(expr, 20, 0);
 	store_u32(expr, 64, 1);	/* sensor dgain cap: accepted, reported */
