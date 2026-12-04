@@ -12665,11 +12665,31 @@ static unsigned char *regtrace_t23_resolve_sensor_attr(unsigned char *dev,
     return (unsigned char *)attr;
 }
 
+/*
+ * CSI sub-device words shared by the core init/off path and the stream
+ * helpers: the cached sensor bus type, the mapped host and MIPI wrapper
+ * register bases, the full sensor-attribute pointer and the state word
+ * (2 = off, 3 = configured/active, 4 = streaming).
+ */
+struct t23_subdev_stream_view {
+	uint8_t reserved_000[0x14];
+	uint32_t dbus_type;
+	uint8_t reserved_018[0xb8 - 0x18];
+	void __iomem *base;
+	uint8_t reserved_bc[0x110 - 0xbc];
+	uint32_t sensor_attr_ptr;
+	uint8_t reserved_114[0x12c - 0x114];
+	uint32_t state;
+	uint8_t reserved_130[0x140 - 0x130];
+	void __iomem *wrap;
+};
+
 static int regtrace_t23_csi_core_ops_init_repaired(struct tx_isp_subdev *sd,
                                                    int enable,
                                                    const char *reason)
 {
-    unsigned char *csi = regtrace_t23_subdev_self(sd);
+    struct t23_subdev_stream_view *csi =
+        (struct t23_subdev_stream_view *)(void *)regtrace_t23_subdev_self(sd);
     unsigned char *attr;
     void __iomem *base;
     void __iomem *wrap;
@@ -12683,22 +12703,25 @@ static int regtrace_t23_csi_core_ops_init_repaired(struct tx_isp_subdev *sd,
     if (!regtrace_t23_valid_ptr((uintptr_t)csi))
         return -EINVAL;
 
-    state = *(uint32_t *)(csi + 0x12c);
+    state = csi->state;
     if (state < 2)
         return 0;
 
-    base = (void __iomem *)(uintptr_t)*(uint32_t *)(csi + 184);
-    wrap = (void __iomem *)(uintptr_t)*(uint32_t *)(csi + 320);
+    base = csi->base;
+    wrap = csi->wrap;
     if (!base || !wrap)
         return -ENODEV;
 
     if (!enable) {
-        writel(readl(base + 0x08) & ~1U, base + 0x08);
-        writel(readl(base + 0x0c) & ~1U, base + 0x0c);
-        writel(readl(base + 0x10) & ~1U, base + 0x10);
+        writel(readl(base + REGTRACE_T23_CSI_PHY_SHUTDOWNZ) & ~1U,
+               base + REGTRACE_T23_CSI_PHY_SHUTDOWNZ);
+        writel(readl(base + REGTRACE_T23_CSI_DPHY_RSTZ) & ~1U,
+               base + REGTRACE_T23_CSI_DPHY_RSTZ);
+        writel(readl(base + REGTRACE_T23_CSI_RESETN) & ~1U,
+               base + REGTRACE_T23_CSI_RESETN);
         wmb();
         regtrace_t23_csi_initialized = false;
-        *(uint32_t *)(csi + 0x12c) = 2;
+        csi->state = 2;
         printk(KERN_INFO "t23: CSI core off base=%p wrap=%p reason=%s\n",
                base, wrap, reason ? reason : "?");
         return 0;
@@ -12707,16 +12730,16 @@ static int regtrace_t23_csi_core_ops_init_repaired(struct tx_isp_subdev *sd,
     if (regtrace_t23_csi_initialized)
         return 0;
 
-    attr = regtrace_t23_resolve_sensor_attr(csi, reason);
+    attr = regtrace_t23_resolve_sensor_attr((unsigned char *)csi, reason);
     if (!attr)
         return -ENODEV;
     dbus = regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_DBUS_TYPE);
-    *(uint32_t *)(csi + 0x14) = dbus;
-    *(uint32_t *)(csi + 0x110) = (uint32_t)(uintptr_t)attr;
+    csi->dbus_type = dbus;
+    csi->sensor_attr_ptr = (uint32_t)(uintptr_t)attr;
     if (dbus != REGTRACE_TX_SENSOR_DATA_INTERFACE_MIPI) {
         printk(KERN_WARNING "t23: CSI core unsupported dbus=%u reason=%s\n",
                dbus, reason ? reason : "?");
-        *(uint32_t *)(csi + 0x12c) = 3;
+        csi->state = 3;
         return 0;
     }
 
@@ -12726,18 +12749,21 @@ static int regtrace_t23_csi_core_ops_init_repaired(struct tx_isp_subdev *sd,
     if (lanes > 4)
         lanes = 4;
 
-    writel((lanes - 1U) & 0x3U, base + 0x04);
-    writel(readl(base + 0x08) & ~1U, base + 0x08);
-    writel(0, base + 0x0c);
+    writel((lanes - 1U) & 0x3U, base + REGTRACE_T23_CSI_N_LANES);
+    writel(readl(base + REGTRACE_T23_CSI_PHY_SHUTDOWNZ) & ~1U,
+           base + REGTRACE_T23_CSI_PHY_SHUTDOWNZ);
+    writel(0, base + REGTRACE_T23_CSI_DPHY_RSTZ);
     wmb();
     private_msleep(1);
-    writel(readl(base + 0x10) & ~1U, base + 0x10);
+    writel(readl(base + REGTRACE_T23_CSI_RESETN) & ~1U,
+           base + REGTRACE_T23_CSI_RESETN);
     wmb();
     private_msleep(1);
-    writel(REGTRACE_TX_SENSOR_DATA_INTERFACE_MIPI, base + 0x0c);
+    writel(REGTRACE_TX_SENSOR_DATA_INTERFACE_MIPI,
+           base + REGTRACE_T23_CSI_DPHY_RSTZ);
     wmb();
     private_msleep(1);
-    writel(3, base + 0x100);
+    writel(3, base + REGTRACE_T23_CSI_LINE_WORDS);
 
     if (!regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_SETTLE_ADAPT)) {
         rate = regtrace_t23_csi_rate_override ?
@@ -12745,13 +12771,13 @@ static int regtrace_t23_csi_core_ops_init_repaired(struct tx_isp_subdev *sd,
             regtrace_t23_csi_rate_sel(
                 regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_CLK));
         rate &= 0xfU;
-        rate_reg = (readl(wrap + 0x160) & 0xfffffff0U) | rate;
-        writel(rate_reg, wrap + 0x160);
-        writel(rate_reg, wrap + 0x1e0);
-        writel(rate_reg, wrap + 0x260);
+        rate_reg = (readl(wrap + REGTRACE_T23_CSI_WRAP_RATE0) & 0xfffffff0U) | rate;
+        writel(rate_reg, wrap + REGTRACE_T23_CSI_WRAP_RATE0);
+        writel(rate_reg, wrap + REGTRACE_T23_CSI_WRAP_RATE1);
+        writel(rate_reg, wrap + REGTRACE_T23_CSI_WRAP_RATE2);
     } else {
         rate = 0xffffffffU;
-        rate_reg = readl(wrap + 0x160);
+        rate_reg = readl(wrap + REGTRACE_T23_CSI_WRAP_RATE0);
     }
 
     vic_base = regtrace_t23_vic_sd ?
@@ -12762,31 +12788,25 @@ static int regtrace_t23_csi_core_ops_init_repaired(struct tx_isp_subdev *sd,
         wmb();
     }
 
-    writel(0x7d, wrap + 0x00);
-    writel(0x3f, wrap + 0x128);
-    writel(1, base + 0x10);
+    writel(0x7d, wrap + REGTRACE_T23_CSI_WRAP_TIMING);
+    writel(0x3f, wrap + REGTRACE_T23_CSI_WRAP_LANES);
+    writel(1, base + REGTRACE_T23_CSI_RESETN);
     wmb();
     private_msleep(10);
 
     regtrace_t23_csi_initialized = true;
-    *(uint32_t *)(csi + 0x12c) = 3;
+    csi->state = 3;
     printk(KERN_WARNING "t23: CSI core on base=%p wrap=%p lanes=%u rate=0x%x reg04=0x%x reg0c=0x%x reg10=0x%x wrap00=0x%x wrap128=0x%x r160=0x%x reason=%s\n",
-           base, wrap, lanes, rate, readl(base + 0x04), readl(base + 0x0c),
-           readl(base + 0x10), readl(wrap + 0x00), readl(wrap + 0x128),
-           readl(wrap + 0x160), reason ? reason : "?");
+           base, wrap, lanes, rate,
+           readl(base + REGTRACE_T23_CSI_N_LANES),
+           readl(base + REGTRACE_T23_CSI_DPHY_RSTZ),
+           readl(base + REGTRACE_T23_CSI_RESETN),
+           readl(wrap + REGTRACE_T23_CSI_WRAP_TIMING),
+           readl(wrap + REGTRACE_T23_CSI_WRAP_LANES),
+           readl(wrap + REGTRACE_T23_CSI_WRAP_RATE0),
+           reason ? reason : "?");
     return 0;
 }
-
-/*
- * Legacy sub-device words shared by the stream paths: the CSI cached sensor
- * bus type and the stream state (3 = configured/active, 4 = streaming).
- */
-struct t23_subdev_stream_view {
-	uint8_t reserved_000[0x14];
-	uint32_t dbus_type;
-	uint8_t reserved_018[0x12c - 0x18];
-	uint32_t state;
-};
 
 static int regtrace_t23_csi_video_s_stream_repaired(void *sd,
                                                     int enable,
