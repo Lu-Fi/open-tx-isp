@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-04: T40 de-lift, Opus pass over the remaining SKIP list (openimp #539)
+
+- `driver/t40/tx_isp_t40_recovered.c`: `csi_sensor_ops_sync_sensor_attr` and `ispcore_sync_sensor_attr` use the new
+  `driver/t40/tx_isp_t40_video_in.h` views (SDK 1.3.1 `tx_isp_video_in` / `tx_isp_sensor_attribute` /
+  `tx_isp_sensor_register_info` layouts) instead of raw offsets; `tisp_simple_intp_int8` rewritten with named locals;
+  `ispcore_sensor_ops_ioctl`, `tisp_set_csc_version`, `isp_core_tunning_unlocked_ioctl` (`file->private_data`),
+  `tisp_s_sdns_ratio` get named parameters. Machine code unchanged: `check-soc.sh t40` 1686 SAME.
+
 ## 2026-12-04: T41 de-lift, Sonnet pass over the DeepSeek SKIP list (openimp #539)
 
 - Round 4: `tisp_gsm_api_get` (plain `raw_spin_lock_irqsave` pair instead of wrapper casts) and `tisp_bcsh_fra_down_interrupt` rewritten without register-style locals/gotos; `check-soc.sh t41` all SAME (1827).
