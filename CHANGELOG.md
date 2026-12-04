@@ -15,6 +15,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   tails behind the hand-written bodies of `tx_isp_unlocked_ioctl` (about 2200 lines of the disabled recovered
   dispatcher), `isp_frame_done_wait` and `isp_frame_done_wakeup` removed, parameters named. Bit-exact, no
   behaviour change.
+## 2026-12-05: T40 de-lift, Opus pass 4 (openimp #539)
+
+- T40 fix (openimp #1185, uncalled function): `private_reset_tx_isp_module` polled CPM word 0xb0000310 for 125
+  rounds (typed-pointer scaling of the lift: `s2 + 196` and `s0 - 1` on `uintptr_t *`) instead of 0xb00000c4 for 500
+  rounds like the OEM (tx-isp-t40.ko 0x25be0: set bit 21, poll bit 20 every 2 ms, clear bits 21/22). Rewritten
+  readable and vendor-equal; neither the OEM nor our driver calls it, so no runtime change. Three
+  `lifted_ptr_scale_baseline.txt` entries are gone with it.
 
 ## 2026-12-04: T40 de-lift, Opus pass over the remaining SKIP list (openimp #539)
 

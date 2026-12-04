@@ -54187,68 +54187,68 @@ int32_t tx_isp_resume(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000151c0 origin=fragment_seed original=private_reset_tx_isp_module */
-int32_t private_reset_tx_isp_module(uint32_t a0)
+/* OEM private_reset_tx_isp_module (0x25be0; T31 twin: driver/t31/tx_isp_module.c) */
+int32_t private_reset_tx_isp_module(uint32_t arg)
 {
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* CPM register at KSEG1 0xb00000c4, accessed like the OEM (T31 twin: SRBC) */
+    uint32_t *cpm_srbc = (uint32_t *)0xb00000c4;
+    int32_t timeout = 500;
 
-    if (a0 != 0) { goto private_reset_tx_isp_module0xc0; }
+    if (arg != 0)
+        return 0;
 
-    v1 = 2952790016;
+    *cpm_srbc |= 0x200000;
+    do {
+        if (*cpm_srbc & 0x100000) {
+            /* OEM 0x25be0: clears bits 21 and 22 in one store (#1185) */
+            *cpm_srbc &= 0xff9fffff;
+            return 0;
+        }
 
-    v0 = *(uint32_t *)((char *)v1 + 196);
-    a0 = 2097152;
-    s1 = (uintptr_t *)&private_msleep;
-    v0 = (uintptr_t)v0 | a0;
-    *(uint32_t *)((char *)v1 + 196) = v0;
-    s0 = 500;
-    s2 = 2952790016;
-    s3 = 1048576;
+        timeout--;
+        private_msleep(2);
+    } while (timeout != 0);
 
-private_reset_tx_isp_module0x48:
-    v0 = *(uint32_t *)((char *)s2 + 196);
-    v0 = (uintptr_t)v0 & (uintptr_t)s3;
-
-    v1 = s2 + 196;
-    if (v0 == 0) { goto private_reset_tx_isp_module0x90; }
-
-    v0 = *(uint32_t *)((char *)v1 + 0);
-    a0 = 4292804608;
-    a0 = a0 | 65535;
-    v0 = (uintptr_t)v0 & a0;
-    a0 = 4194304;
-    v0 = (uintptr_t)v0 | a0;
-    *(uint32_t *)((char *)v1 + 0) = v0;
-    v0 = *(uint32_t *)((char *)v1 + 0);
-    a0 = 4290707456;
-    a0 = a0 | 65535;
-    v0 = (uintptr_t)v0 & a0;
-    *(uint32_t *)((char *)v1 + 0) = v0;
-
-    v0 = 0;
-    goto private_reset_tx_isp_module0xa4;
-
-private_reset_tx_isp_module0x90:
-    s0 = s0 - 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(2);
-
-    v0 = -1;
-    if (s0 != 0) { goto private_reset_tx_isp_module0x48; }
-
-private_reset_tx_isp_module0xa4:
-    return (int32_t)v0;
-
-private_reset_tx_isp_module0xc0:
-
-    v0 = 0;
-
-    return 0;
+    return -1;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000015288 origin=fragment_seed original=tx_isp_reg_set */
 int64_t tx_isp_reg_set(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)

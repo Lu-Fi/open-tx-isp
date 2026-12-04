@@ -350,9 +350,6 @@ t40 printf_func_short step 4 unreach
 t40 private_i2c_new_device tailcall 1 dead #189 T40: no symbol in the linked module (t40_func_cov.txt); sensor I2C clients come from the hand-written sensor layer
 t40 private_i2c_register_driver tailcall 1 unreach
 t40 private_i2c_unregister_device tailcall 1 dead #189 T40: no symbol in the linked module (t40_func_cov.txt); sensor I2C clients come from the hand-written sensor layer
-t40 private_reset_tx_isp_module loop 1 unreach
-t40 private_reset_tx_isp_module off 1 unreach
-t40 private_reset_tx_isp_module step 1 unreach
 t40 regtrace_t40_tuning_copy_ae_stats var 1 ok #189 T40 triage 2: hand-written; the typed pointers are real u32 arrays indexed in elements
 t40 sensor_alloc_integration_time var 1 unreach
 t40 sensor_alloc_integration_time_short var 1 unreach
