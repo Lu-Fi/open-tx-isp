@@ -30,6 +30,14 @@ the translated vendor AE (t41_vendor_ae=1)` at load and runs the vendor AE.
 Writing `t41_safe_ae_controller=0` at runtime with `t41_vendor_ae=0` pauses the
 safe controller (as before); it never selects the removed chain.
 
+Vendor AE controls (2026-12-04, openimp #1177/#1178): `IMP_ISP_Tuning_SetAeExprInfo`
+reaches the vendor AE through the stock path (`tisp_s_ae_exprinfo_attr` ->
+`api_ae_set_exprinfo_attr`, rewritten from stock 0x2afd8), so manual IT/gain and the
+min/max caps act like the vendor's. The vendor AE also runs the stock EV gates of
+`tisp_ccm_ev_update` / `tisp_bcsh_ev_update` per frame (EV event 6 itself stays
+dropped, `t41_vae_events`): CCM saturation and the BCSH knees follow the AE EV;
+`t41_vae_colour_ev=0` turns this off for A/B.
+
 This directory contains the recovered T41 TX-ISP driver baseline for the Wyze
 Cam v4 T41NQ/OS04D10 Linux 4.4.94 target. It was generated from the OEM
 `tx-isp-t41.ko` whose SHA-256 is

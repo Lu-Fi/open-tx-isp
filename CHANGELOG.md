@@ -7,6 +7,27 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-04: T23 channel 1 maximum size 1920x1080 like the vendor (openimp #1174)
 
 - `driver/t23/tx_isp_t23_core.c` (probe): channel 1 `max_width` 2048 -> 1920 (height stays 1080). Vendor `tx_isp_core_probe` in tx-isp-t23.ko 7695c89c (ISVP T23 1.3.0): channel index 1 stores 1920 at +128 (0x6b350) and 1080 at +132 (0x6b358); channel 0 2624x2048 (0x6b344, 0x6b370) is unchanged. Device (Jooan A6M T23, runtime insmod from /tmp, stock ko restored): ch0 1280x720 and ch1 640x360 stream, 0 decode errors, picture ok (YAVG 59.5).
+## 2026-12-04: T41 manual exposure under the vendor AE; CCM/BCSH follow the AE EV (openimp #1177, #1178)
+
+- #1177: under the default vendor AE (`t41_vendor_ae=1`) an `IMP_ISP_Tuning_SetAeExprInfo` manual point was accepted but
+  only stored for the safe AE, so the exposure stayed at the auto point (light box: read back IT 1075, isp-m0 IT 1792).
+  Stock tx-isp-t41.ko (md5 10534b89): `tx_isp_ae_expoinfo_s_attr` 0x8770 copies 232 bytes, calls
+  `tisp_s_ae_exprinfo_attr` 0x6da00 -> `api_ae_set_exprinfo_attr` 0x2afd8 (AE state +0x2609.. flags, +0x21a0.. values,
+  bank min/max caps, `ae_cache[ch]+0x501` trigger) and sleeps 30 ms. The handler now takes that path with a live AE; the
+  lifted wrapper passes the attr pointer again and `api_ae_set_exprinfo_attr` is rewritten from stock 0x2afd8..0x2b5dc
+  (the lift had lost every us->lines `divu`).
+- #1178: stock `tisp_ae_long_ev_alloc` 0x27950 stores the realized EV at AE state +7472 and pushes event 6;
+  `tisp_long_ev_update` 0x1dc14 runs `tisp_ccm_ev_update` 0x65de0 / `tisp_bcsh_ev_update` 0x5def8 (ev = u64 >> 10,
+  gates |dEV| >= 16 in `tisp_ccm_interp_by_ev` 0x65834, > 16 in `tisp_bcsh_interp_by_ev` 0x5cccc). Event 6 is dropped in
+  this tree, so the vendor AE now runs these two gates per frame on the driver's CCM/BCSH writers (module param
+  `t41_vae_colour_ev`, default 1). With the sc5336 bin the CCM saturation is flat over EV (180 at every knot); the BCSH
+  chroma knees (0x1106c/0x11070) and the luma thresholds (0x11058/0x1105c) follow EV.
+- Device (T41 Cinnado sc5336, light box, chain p1,colour at 5000 K and 3000 K, both stacks, `COLOUR_PROBE=1`): manual
+  point IT 1075 x gain 1 reached (isp-m0 IT 1075, no NOT_REACHED); BCSH at the low point equal to the vendor
+  (0x11058 401, 0x1105c 03ff0001, 0x1106c/0x11070 06400640), CCM follows the AWB CT like the vendor (CT 4748 vs 4768);
+  3000 K IT 1322 reached, CCM and BCSH registers equal to the vendor at both points. p1_lowexp dE00 (unclipped) vendor /
+  open 7.41 / 7.40 at 5000 K, 8.34 / 8.43 at 3000 K: valid and equal (was invalid, manual point not reached). Combined
+  gate 5000 K 12 better / 94 equal / 2 accepted / 0 worse, 3000 K 10 / 95 / 2 / 0.
 
 ## 2026-12-04: T41 AeExprInfo manual request with unity digital gain accepted (openimp #1176, #1177)
 
