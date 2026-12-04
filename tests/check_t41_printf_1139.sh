@@ -81,7 +81,8 @@ echo "check_t41_printf_1139: ok (#1139 no level-only, __pow2_lut or global-LC is
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 n=0
-for sub in 's/isp_printf(0, (const char \*)a1)/((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0)/' \
+# mutation 1 (#1169): the lifted isp_vic_cmd_set / proc_ivdc_writel sites are compiled out, use the readable w02 handler
+for sub in 's/isp_printf(0, t41w_dirset, t41_vic_dir_buf)/((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(0)/' \
 	's/isp_printf(1, (const char \*)a1, \*(uint32_t \*)((char \*)s4 + 52))/isp_printf(1, (const char *)a1, \&__pow2_lut)/' \
 	's/612, ret);/612, \&LC2);/'; do
 	n=$((n+1)); sed "0,/$(echo "$sub" | cut -d/ -f2)/s/$(echo "$sub" | cut -d/ -f2)/$(echo "$sub" | cut -d/ -f3)/" "$f" > "$tmp/t.c"

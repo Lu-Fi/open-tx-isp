@@ -28,6 +28,21 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   3000 K IT 1322 reached, CCM and BCSH registers equal to the vendor at both points. p1_lowexp dE00 (unclipped) vendor /
   open 7.41 / 7.40 at 5000 K, 8.34 / 8.43 at 3000 K: valid and equal (was invalid, manual point not reached). Combined
   gate 5000 K 12 better / 94 equal / 2 accepted / 0 worse, 3000 K 10 / 95 / 2 / 0.
+## 2026-12-04: T41 .data/.rodata anchor accesses named (openimp #1169)
+
+- The T41 lift used the first stock `.data` / `.rodata` symbols (`sclk_name`, 12 B; `__pow2_lut`) for the section base,
+  often with the stock section offset added (class of #1167). Every compiled site now names the stock object
+  (tx-isp-t41.ko 4bf4e6fb): `ae_cache` (14 reads), `configs`, `ta_custom_again_short`, `af_par_attr` (also a x12
+  scaling bug on the channel index), `CSC_*`, `isp_output_fmt`, `tisp_ae_hist_last`, `gsm_ae_hist`+1044, `CSCCR_API_INFO`.
+  Eleven anonymous stock `.rodata` initialisers copied into stack arrays (WDR fusion, LCE, ADR, BCSH, MSCA, TMO) are
+  named const arrays with the stock bytes; before, they copied bytes from `__pow2_lut`.
+- `tisp_g_module_attr` / `tisp_s_module_attr` lost their 26-entry `.rodata` jump table (only 5 cases lifted, always case
+  0); rewritten from the stock (offset/size per tparamsP block, stock prints and return value).
+- Dead lifted bodies compiled out: `isp_vic_cmd_set` / `proc_ivdc_writel` (unreferenced since #1103; they wrote 64 B
+  into the 12-B `sclk_name`), `tisp_ae_ev_alloc_calc`, the unreachable tail of `tisp_csc_api_get`.
+- Guard: `tests/t41_anchor_1167_check.py` also fails on any compiled `&sclk_name` / `&__pow2_lut` use other than a plain
+  assignment or the #1139 keep-alive operand (4 new mutations). Object compare vs next: 11 REAL (named above), 591
+  relocation-only. Host + QEMU T41; device proof owed (T41 cams busy/offline).
 
 ## 2026-12-04: T41 AeExprInfo manual request with unity digital gain accepted (openimp #1176, #1177)
 
