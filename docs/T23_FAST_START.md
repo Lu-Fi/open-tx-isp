@@ -15,8 +15,12 @@ channel and only attaches to it, so the first picture is ready earlier.
   bit-exact; it cannot be combined with `direct_mode=1` (IVDC direct mode).
 - Measured on a T23 test camera (sc1a4t, runtime `insmod`, same sequence with and without the parameter): channel 0
   primed 200-250 ms after the module load, first channel 0 frame 330 ms after load (before any application), first
-  application snapshot 459-470 ms after the module load against 579-589 ms with `fast_start=0`. Boot-to-first-frame
-  from a flashed image has not been measured yet and will follow here.
+  application snapshot 459-470 ms after the module load against 579-589 ms with `fast_start=0`. Flashed image, cold
+  boot (same test camera, `BR2_ISP_PARAMS="fast_start=1"`, stock boot order): the ISP module loads at kernel time
+  7.73 s, channel 0 is primed at 8.09 s (260 ms after load) and the first channel 0 frame arrives at 8.19 s (360 ms
+  after load), 0 oops. The streamer only starts ~6 s later in the stock init order, so for a real power-on gain the
+  ISP/sensor modules and the streamer have to be started early in the boot scripts; the first frame is also dark
+  until AE settles (no AE start point yet).
 
 ## How to enable
 
