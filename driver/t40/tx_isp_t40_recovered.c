@@ -30190,7 +30190,7 @@ int32_t private_wake_up(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000006d0 origin=model_output original=private_init_waitqueue_head */
+/* OEM private_init_waitqueue_head */
 int32_t private_init_waitqueue_head(void)
 {
     register void *a2 asm("a2");
@@ -39041,7 +39041,7 @@ csi_core_ops_init0x124:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000008638 origin=fragment_seed original=csi_sensor_ops_sync_sensor_attr */
+/* OEM csi_sensor_ops_sync_sensor_attr */
 /* T40-ZEROBASE (#161): hand translation of OEM csi_sensor_ops_sync_sensor_attr (tx-isp-t40.ko 0x19058).  The lift
  * copied the 96-byte attr into a 4-byte stack scalar (stack smash), read the copy's pointer field from a stale local
  * (NULL: "lhu 84(zero)") and scaled the memset offsets (uint32_t * + 372/468 = 1488/1872 bytes).  OEM: attr == NULL
@@ -41248,38 +41248,20 @@ int32_t tx_isp_ae_scence_g_attr_isra_44(uint32_t a0, uintptr_t a1)
 {
     uint32_t *local_10 = 0;
     uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    int32_t ret;
 
-    s1 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ae_scence_attr)(a0);
-
-    if (v0 == 0) { goto tx_isp_ae_scence_g_attr_isra_440x6c; }
-
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_41, 925); }
-
-tx_isp_ae_scence_g_attr_isra_440x54:
-    return (int32_t)v0;
-
-tx_isp_ae_scence_g_attr_isra_440x58:
-    v0 = s0;
-
-    return (int32_t)v0;
-
-tx_isp_ae_scence_g_attr_isra_440x6c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), &local_18);
-
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_ae_scence_g_attr_isra_440x54; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_41, 931, t40_pf_41, 931); }
-
-    goto tx_isp_ae_scence_g_attr_isra_440x58;
-
-    return 0;
+    ret = ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ae_scence_attr)(a0);
+    if (ret == 0) {
+        ret = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)a1, (uintptr_t)&local_18);
+        if (ret != 0) {
+            local_10 = (uint32_t *)&__param_str_isp_dual_buf;
+            __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf));
+            isp_printf(2, t40_pf_26, t40_pf_41, 931, t40_pf_41, 931);
+        }
+        return ret;
+    }
+    __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf));
+    return isp_printf(1, t40_pf_33, t40_pf_41, 925);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a90c origin=fragment_seed original=tx_isp_ae_expoinfo_g_attr.isra.45 */
@@ -41290,38 +41272,20 @@ int32_t tx_isp_ae_expoinfo_g_attr_isra_45(uint32_t a0, uintptr_t a1)
 {
     uint32_t *local_10 = 0;
     uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    int32_t ret;
 
-    s1 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ae_exprinfo_attr)(a0);
-
-    if (v0 == 0) { goto tx_isp_ae_expoinfo_g_attr_isra_450x6c; }
-
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_42, 959); }
-
-tx_isp_ae_expoinfo_g_attr_isra_450x54:
-    return (int32_t)v0;
-
-tx_isp_ae_expoinfo_g_attr_isra_450x58:
-    v0 = s0;
-
-    return (int32_t)v0;
-
-tx_isp_ae_expoinfo_g_attr_isra_450x6c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), &local_18);
-
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_ae_expoinfo_g_attr_isra_450x54; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_42, 965, t40_pf_42, 965); }
-
-    goto tx_isp_ae_expoinfo_g_attr_isra_450x58;
-
-    return 0;
+    ret = ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ae_exprinfo_attr)(a0);
+    if (ret == 0) {
+        ret = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)a1, (uintptr_t)&local_18);
+        if (ret != 0) {
+            local_10 = (uint32_t *)&__param_str_isp_dual_buf;
+            __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf));
+            isp_printf(2, t40_pf_26, t40_pf_42, 965, t40_pf_42, 965);
+        }
+        return ret;
+    }
+    __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf));
+    return isp_printf(1, t40_pf_33, t40_pf_42, 959);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a9cc origin=fragment_seed original=tx_isp_ae_weight_g_attr.isra.48 */
@@ -41478,7 +41442,7 @@ int32_t tx_isp_ae_g_explist_isra_56(uint32_t a0, uintptr_t a1)
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000ac7c origin=fragment_seed original=isp_frame_done_wait */
+/* OEM isp_frame_done_wait */
 /*
  * T40-AGG52-FD: hand translation of OEM isp_frame_done_wait (SDK 1.3.1 0xa1ec), the
  * tx_isp_core_ops_g_ctrl 0x8000091 (IMP_ISP_Tuning_WaitFrameDone) and day/night s_ctrl wait.
@@ -46643,33 +46607,24 @@ int32_t fs_activate_module(struct t40_fs_activate_device *fs)
     return -1;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000da94 origin=fragment_seed original=__enqueue_in_driver */
+/* OEM __enqueue_in_driver: mark the buffer queued (state 3) and send event 0x3000005 to the remote pad;
+ * -515 (-ERESTARTNOINTR) is not logged. */
 int32_t __enqueue_in_driver(uintptr_t a0)
 {
     uint32_t *a2 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uintptr_t node = *(uint32_t *)((char *)a0 + 68);
+    int32_t ret;
 
-    s1 = *(uint32_t *)((char *)(a0) + 68);
     *(uint32_t *)((char *)a0 + 72) = 3;
     *(uint8_t *)((char *)a0 + 76) = 3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(s1) + 668), 50331648 + 5, a0 + 104);
-
-    s0 = v0;
-    if (v0 == 0) { goto __enqueue_in_driver0x78; }
-
-    v0 = -515;
-
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (s0 == v0) { goto __enqueue_in_driver0x78; }
-
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_48, t40_pf_49, 633, *(uint32_t *)((char *)(s1) + 672)); }
-
-__enqueue_in_driver0x78:
-
-    v0 = s0;
-
+    ret = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)(node + 668), 50331648 + 5, a0 + 104);
+    if (ret != 0) {
+        a2 = (uint32_t *)&__param_str_isp_dual_buf;
+        if (ret != -515) {
+            __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf));
+            isp_printf(2, t40_pf_48, t40_pf_49, 633, *(uint32_t *)(node + 672));
+        }
+    }
     return 0;
 }
 
@@ -55846,12 +55801,12 @@ int32_t fix_point_div_32(int32_t arg1, int32_t arg2, int32_t arg3)
     return (int32_t)(fractional | (quotient << precision));
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000016548 origin=model_output original=tisp_math_exp2 */
+/* OEM tisp_math_exp2 */
 uint32_t tisp_math_exp2(int32_t arg1, int32_t arg2, int32_t arg3)
 {
     /* Hand translation of OEM 0x16f68..0x17028.  x = arg1 in Q(arg2), result in Q(arg3): 2^x.
-     * LUT = round(2^(i/32) * 2^30), i = 0..32, verified against the OEM .rodata (+4600).  The lift took
-     * our module's .rodata section base as the table (inline asm) -> garbage gains (MT33: again 12, dgain 0). */
+     * LUT = round(2^(i/32) * 2^30), i = 0..32, verified against the OEM .rodata (+4600). The table is a
+     * local static const array, not an address into this module's .rodata (that gave garbage gains: again 12, dgain 0). */
     static const uint32_t lut[33] = {
         0x40000000, 0x4166c34c, 0x42d561b4, 0x444c0740, 0x45cae0f2, 0x47521cc6, 0x48e1e9ba, 0x4a7a77d4,
         0x4c1bf829, 0x4dc69cdd, 0x4f7a9930, 0x51382182, 0x52ff6b55, 0x54d0ad5a, 0x56ac1f75, 0x5891fac1,
@@ -56687,29 +56642,29 @@ int32_t tisp_set_ae_minmax(void* arg1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017b3c origin=model_output original=tisp_reg_map_get */
-int32_t tisp_reg_map_get(int32_t arg1, int32_t arg2, int32_t *arg3)
+/* OEM tisp_reg_map_get */
+int32_t tisp_reg_map_get(int32_t reg_phys, int32_t reply, int32_t *reply_len)
 {
     int32_t reg_value;
-    int32_t local_arg1;
+    int32_t reg_addr;
     char stack_buf[40];
     
-    local_arg1 = arg1;
+    reg_addr = reg_phys;
     /* T40-REG-MAP (#139): the node passes the PHYSICAL register address; 0xecd00000 + phys (mod 2^32) is the
      * offset in the ISP window (OEM: unchecked).  A value outside the window read through the ISP base into
      * unrelated memory/MMIO (the sweep id 0x18 with address 0): refused. */
-    if ((uint32_t)(0xecd00000u + (uint32_t)arg1) >= 0x100000u) {
-        *arg3 = 0;
+    if ((uint32_t)(0xecd00000u + (uint32_t)reg_phys) >= 0x100000u) {
+        *reply_len = 0;
         return -EINVAL;
     }
-    reg_value = system_reg_read(0xecd00000 + arg1);
+    reg_value = system_reg_read(0xecd00000 + reg_phys);
     
     isp_printf(0, "regValue is 0x%x\n", reg_value);
     
-    memcpy((void *)(arg2 + 0x10), &local_arg1, 4);
-    memcpy((void *)(arg2 + 0x14), &reg_value, 4);
+    memcpy((void *)(reply + 0x10), &reg_addr, 4);
+    memcpy((void *)(reply + 0x14), &reg_value, 4);
     
-    *arg3 = 8;
+    *reply_len = 8;
     
     return 0;
 }
@@ -66147,7 +66102,7 @@ int32_t tisp_ae_long_deflicker_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint3
 }
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002954c origin=fragment_seed original=tisp_ae_wdr_en */
+/* OEM tisp_ae_wdr_en */
 /* #agg54: hand translation of OEM tisp_ae_wdr_en (SDK 1.3.1 0x28abc..0x28ca4).  The lift used
  * isp_memopt + 4*N for pstSec/MainAeOri and ae_wdr_en, dropped the second argument of
  * params_transmit/params_refresh, copied the scratch with a pointer-typed counter and fell through
@@ -66494,43 +66449,21 @@ int32_t tisp_ae_main_manual_get(uint32_t a0)
 /* tisp_ae_main_min_max_set / tisp_ae_sec_min_max_set: plain C in tx_isp_t40_ae_leaf.h (#204, Unicorn oracle tests/t40_ae_leaf_host.sh). */
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000029edc origin=fragment_seed original=tisp_ae_main_s_max_again */
+/* OEM tisp_ae_main_s_max_again: reject a max again above the sensor limit (word at +0x28 of the sensor control
+ * block, shifted left 11), else store exp2 (Q5 -> Q10) in the main AE control block and clear the byte at
+ * the pointer in the AE context. */
 int64_t tisp_ae_main_s_max_again(uint32_t a0)
 {
-    uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
-    uint32_t *a1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t limit = *(uint32_t *)((char *)&sensor_ctrl_main + 0x28) << 11;
 
-    v0 = (uintptr_t *)&sensor_ctrl_main;
-
-    v0 = *(uint32_t *)((char *)((char *)&sensor_ctrl_main + 0x28));
-    v0 = (uintptr_t)v0 << 11;
-    a1 = v0 < a0;
-
-    if (a1 == 0) { goto tisp_ae_main_s_max_again0x58; }
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31))); isp_printf(2, t40_1146_173, t40_1146_174, 6118, (uintptr_t)a0, (uintptr_t)v0); });
-
-    v0 = -1;
-
-tisp_ae_main_s_max_again0x4c:
-    return (int64_t)v0;
-
-tisp_ae_main_s_max_again0x58:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(a0, 5, 10);
-
-    v1 = (int32_t *)&tisp_ae_main_ctrls;
-
-    *(uint32_t *)((char *)((char *)&tisp_ae_main_ctrls + 0x14)) = v0;
-    v0 = (uintptr_t *)&isp_memopt;
-    v0 = *(uint32_t *)((char *)((char *)&pstMainAeOri + 0xac));
-    *(uint8_t *)((char *)v0 + 0) = 0;
-
-    v0 = 0;
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_main_s_max_again", "0x4c"); else { __lg--; goto tisp_ae_main_s_max_again0x4c; } }
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (!(limit < a0)) {
+        *(uint32_t *)((char *)&tisp_ae_main_ctrls + 0x14) = tisp_math_exp2(a0, 5, 10);
+        *(uint8_t *)(uintptr_t)*(uint32_t *)((char *)&pstMainAeOri + 0xac) = 0;
+        return (int64_t)(uint32_t)&tisp_ae_main_ctrls << 32;
+    }
+    __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31)));
+    isp_printf(2, t40_1146_173, t40_1146_174, 6118, (uintptr_t)a0, (uintptr_t)limit);
+    return -1;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029f64 origin=fragment_seed original=tisp_ae_main_s_max_isp_dgain */
@@ -66831,43 +66764,21 @@ int32_t tisp_ae_sec_manual_get(uint32_t a0)
 }
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002b01c origin=fragment_seed original=tisp_ae_sec_s_max_again */
+/* OEM tisp_ae_sec_s_max_again: reject a max again above the sensor limit (word at +0x94 of the sensor control
+ * block, shifted left 11), else store exp2 (Q5 -> Q10) in the sec AE control block and clear the byte at
+ * the pointer in the AE context. */
 int64_t tisp_ae_sec_s_max_again(uint32_t a0)
 {
-    uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
-    uint32_t *a1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t limit = *(uint32_t *)((char *)&sensor_ctrl_main + 0x94) << 11;
 
-    v0 = (uintptr_t *)&sensor_ctrl_main;
-
-    v0 = *(uint32_t *)((char *)((char *)&sensor_ctrl_main + 0x94));
-    v0 = (uintptr_t)v0 << 11;
-    a1 = v0 < a0;
-
-    if (a1 == 0) { goto tisp_ae_sec_s_max_again0x58; }
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31))); isp_printf(2, t40_1146_173, t40_1146_179, 6494, (uintptr_t)a0, (uintptr_t)v0); });
-
-    v0 = -1;
-
-tisp_ae_sec_s_max_again0x4c:
-    return (int64_t)v0;
-
-tisp_ae_sec_s_max_again0x58:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(a0, 5, 10);
-
-    v1 = (int32_t *)&tisp_ae_sec_ctrls;
-
-    *(uint32_t *)((char *)((char *)&tisp_ae_sec_ctrls + 0x14)) = v0;
-    v0 = (uintptr_t *)&isp_memopt;
-    v0 = *(uint32_t *)((char *)((char *)&pstSecAeOri + 0xac));
-    *(uint8_t *)((char *)v0 + 0) = 0;
-
-    v0 = 0;
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_sec_s_max_again", "0x4c"); else { __lg--; goto tisp_ae_sec_s_max_again0x4c; } }
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (!(limit < a0)) {
+        *(uint32_t *)((char *)&tisp_ae_sec_ctrls + 0x14) = tisp_math_exp2(a0, 5, 10);
+        *(uint8_t *)(uintptr_t)*(uint32_t *)((char *)&pstSecAeOri + 0xac) = 0;
+        return (int64_t)(uint32_t)&tisp_ae_sec_ctrls << 32;
+    }
+    __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31)));
+    isp_printf(2, t40_1146_173, t40_1146_179, 6494, (uintptr_t)a0, (uintptr_t)limit);
+    return -1;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002b0a4 origin=model_output original=tisp_ae_sec_s_max_isp_dgain */
@@ -72157,7 +72068,7 @@ int32_t tisp_awb_sec_ev_update(uint32_t a0)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000034dd8 origin=model_output original=tisp_awb_algo_init */
+/* OEM tisp_awb_algo_init */
 /* T40-AWB-ALGO-INIT (#139): hand translation of OEM tisp_awb_algo_init (libt40-firmware 0x34348), the
  * registration step of the custom AWB algorithm (tx_isp_unlocked_ioctl, request 0x800456xx family).
  *   awb_algo_enable[vinum] := enable;  if (enable == 1) pack five words from the AWB outer buffer
@@ -103284,7 +103195,7 @@ int32_t tisp_ydns_reg_trig(int32_t arg1)
     return system_reg_write(((arg1 + 0x100) << 8) + 4, 1);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000060674 origin=fragment_seed original=tisp_ydns_intp */
+/* OEM tisp_ydns_intp */
 int32_t tisp_ydns_intp(uint32_t a0, uint32_t a1)
 {
     /*
@@ -113287,7 +113198,7 @@ int32_t tisp_get_wdr_output_mode(int32_t arg1, uint32_t *arg2)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000754e4 origin=hand original=tisp_set_frame_drop */
+/* OEM tisp_set_frame_drop */
 /*
  * T40-FRAME-DROP: hand translation of the OEM tisp_set_frame_drop (libt40-firmware 0x74a54).
  * a0 = vinum byte, a1 = MSCA channel 0..2, a2 = { u32 enable; u8 lsize; u32 fmark }.
@@ -113322,33 +113233,33 @@ int64_t tisp_set_frame_drop(uint32_t a0, uint32_t a1, uintptr_t a2)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000755a8 origin=model_output original=tisp_get_frame_drop */
-int32_t tisp_get_frame_drop(int32_t arg1, int32_t arg2, int32_t *arg3)
+/* OEM tisp_get_frame_drop */
+int32_t tisp_get_frame_drop(int32_t channel, int32_t index, int32_t *out)
 {
-    int32_t shifted = arg2 << 8;
-    int32_t addr1;
-    int32_t addr2;
-    int32_t val1;
-    int32_t val2;
+    int32_t shifted = index << 8;
+    int32_t lsize_reg;
+    int32_t mark_reg;
+    int32_t lsize;
+    int32_t mark;
     int32_t *base;
 
-    if (arg1 == 0) {
-        addr1 = shifted + 0x16130;
+    if (channel == 0) {
+        lsize_reg = shifted + 0x16130;
         base = 0x16134;
     } else {
-        addr1 = shifted + 0x17130;
+        lsize_reg = shifted + 0x17130;
         base = 0x17134;
     }
 
-    addr2 = shifted + (uintptr_t)base;
+    mark_reg = shifted + (uintptr_t)base;
 
-    val1 = system_reg_read(addr1);
-    val2 = system_reg_read(addr2);
+    lsize = system_reg_read(lsize_reg);
+    mark = system_reg_read(mark_reg);
 
     /* T40-FRAME-DROP (#139): OEM 0x74b18 stores enable word, lsize BYTE at +4, fmark word at +8 */
-    ((void **)arg3)[0] = 1;
-    *((uint8_t *)arg3 + 4) = (uint8_t)val1;
-    ((void **)arg3)[2] = val2;
+    ((void **)out)[0] = 1;
+    *((uint8_t *)out + 4) = (uint8_t)lsize;
+    ((void **)out)[2] = mark;
 
     return 0;
 }

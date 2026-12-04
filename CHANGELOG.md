@@ -13,6 +13,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Round 2: 12 more (`tisp_bcsh_api_set_brightness/contrast/saturation/hue/ccm/offset_rgb`, `tisp_bcsh_refresh_by_csc`, `tisp_lsc_ct_update`,
   `tisp_lsc_gain_update`, `tisp_lsc_fra_down_interrupt`, `tisp_adr_tgain_update`, `tisp_af_api_get_metric`), again all SAME.
 - Round 3: `tisp_hldc_write_reg` (register window writes as a named sequence), `tisp_gib_api_set_blc`, `tisp_af_api_set_attr` (named variables), all SAME.
+## 2026-12-04: T40 de-lift, Sonnet pass over the DeepSeek SKIP list (openimp #539)
+
+- `driver/t40/tx_isp_t40_recovered.c`: 20 functions the first pass gave up on are readable or confirmed readable: structured control flow instead of goto chains in `tx_isp_ae_scence_g_attr`, `tx_isp_ae_expoinfo_g_attr`, `__enqueue_in_driver`, `tisp_ae_main_s_max_again`, `tisp_ae_sec_s_max_again`; named parameters in `tisp_get_frame_drop` and `tisp_reg_map_get`; lifter markers and dead locals removed from the stub `/proc` open handlers, `sensor_alloc_digital_gain`, `tiziano_mdns_params_refresh` and others.
+- Bit-exact: `check-soc.sh t40` reports 1686 SAME (no DIFF, no ONLY). `check_t40_printf_1146.sh` follows the rename `v0` -> `limit` in `tisp_ae_main_s_max_again` (same call, same arguments).
 
 ## 2026-12-04: T23 channel 1 maximum size 1920x1080 like the vendor (openimp #1174)
 
