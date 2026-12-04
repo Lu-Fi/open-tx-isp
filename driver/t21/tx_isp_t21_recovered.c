@@ -7032,12 +7032,14 @@ static struct file_operations tx_isp_fops = {
 };
 /* Stock also has read/llseek/write; only open is wired here, so at least
  * free the seq_file it allocates. */
-/* stock .data+0x6c8: seq_lseek, seq_read, write = video_input_cmd_set (not
- * recovered yet), open, single_release; without .read isp-w00 gave EIO (#1103) */
+/* stock .data+0x6c8: seq_lseek, seq_read, write = video_input_cmd_set, open,
+ * single_release; without .read isp-w00 gave EIO (#1103) */
+ssize_t t21_video_input_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos);
 static struct file_operations video_input_cmd_fops = {
     .owner = THIS_MODULE,
     .llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
     .read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
+    .write = t21_video_input_cmd_set,
     .open = (int (*)(struct inode *, struct file *))video_input_cmd_open,
     .release = (int (*)(struct inode *, struct file *))single_release,
 };
@@ -8781,6 +8783,81 @@ int video_input_cmd_show(struct seq_file *m, void *arg1)
         return private_seq_printf(m, "sensor doesn't work, please enable sensor\n");
 
     return private_seq_printf(m, "%s\n", (char *)video_input_cmd_buf);
+}
+
+/*
+ * /proc/jz/isp/isp-w00 write (openimp #1103).  Stock libt21-firmware 1.0.33
+ * video_input_cmd_set .text 0x1f74..0x25b4: seq = file->private_data, the vin
+ * subdev seq->private, its private (+0xd8) the vin device, +0xe4 the active
+ * sensor.  "r sen_reg <reg>" reads through the sensor core ops g_register
+ * (sensor +0xc4 -> core +12), "w sen_reg <reg> <val>" writes through
+ * s_register (+16); the dbg record carries the name pointer sensor +140.  The
+ * result text goes to video_input_cmd_buf (.bss+8064, shown by the read).
+ * Other text: "null".  No sensor: the stock line and the seq_printf result.
+ * Differences to stock: the input is always a zeroed kmalloc copy (stock
+ * copies short writes into video_input_cmd_buf itself without a terminator),
+ * dbg.val is zeroed before g_register, and "mscaler" (crop/scaler of a
+ * channel through main/second_channel_pad, not recovered on T21) returns
+ * -EOPNOTSUPP.
+ */
+ssize_t t21_video_input_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
+{
+	static const char fn[] = "video_input_cmd_set";
+	struct seq_file *m = file->private_data;
+	void *sd = m ? m->private : NULL, *vin = NULL, *sns = NULL, *core = NULL;
+	struct t21_dbg_register dbg;
+	struct t21_subdev_core_ops_view *ops;
+	unsigned int reg, val;
+	char *buf, *end = NULL;
+	ssize_t ret = count;
+
+	(void)ppos;
+	if (sd && (uintptr_t)sd < 0xfffff001u)
+		vin = *(void **)((char *)sd + 0xd8);			/* 0x1fa4..0x1fc4 */
+	if (vin && (uintptr_t)vin < 0xfffff001u)
+		sns = *(void **)((char *)vin + 0xe4);			/* 0x1fcc */
+	if (!m || !sns)
+		return m ? private_seq_printf(m, "don't have active sensor, please set sensor firstly!\n") : -EINVAL;
+	buf = private_kmalloc(count + 1, GFP_KERNEL);			/* 0x1fe4..0x2014 */
+	if (!buf)
+		return -ENOMEM;
+	memset(buf, 0, count + 1);
+	if (private_copy_from_user(buf, ubuf, count)) {			/* 0x2018..0x2050 */
+		private_kfree(buf);
+		return -EFAULT;
+	}
+	ops = *(void **)((char *)sns + 0xc4);
+	if (ops && (uintptr_t)ops < 0xfffff001u)
+		core = *(void **)ops;
+	memset(&dbg, 0, sizeof(dbg));
+	dbg.name = (char *)sns + 140;
+	if (!strncmp(buf, "r sen_reg", 9)) {				/* 0x2054..0x2094 */
+		int (*g)(void *, void *) = core ? ((struct t21_subdev_core_ops_view *)core)->g_register : NULL;
+
+		reg = simple_strtoull(buf + 10, NULL, 0);
+		dbg.reg = reg;
+		if (!g || g(sns, &dbg))					/* 0x20c4..0x2110 */
+			isp_printf(2, "##### err %s.%d\n", fn, 629);
+		val = (unsigned int)dbg.val;
+		private_seq_printf(m, "isp: sensor reg read 0x%x(0x%x)\n", reg, val);	/* 0x2114..0x2134 */
+		sprintf((char *)video_input_cmd_buf, "0x%x\n", val);	/* 0x2138..0x2154 */
+	} else if (!strncmp(buf, "w sen_reg", 9)) {			/* 0x215c..0x2194 */
+		int (*w)(void *, const void *) = core ? ((struct t21_subdev_core_ops_view *)core)->s_register : NULL;
+
+		reg = simple_strtoull(buf + 10, &end, 0);
+		val = simple_strtoull(end + 1, NULL, 0);
+		private_seq_printf(m, "isp: sensor reg write 0x%x(0x%x)\n", reg, val);	/* 0x21dc..0x21f0 */
+		dbg.reg = reg;
+		dbg.val = val;
+		sprintf((char *)video_input_cmd_buf, "%s\n",		/* 0x2220..0x2260 */
+			w && !w(sns, &dbg) ? "ok" : "failed");
+	} else if (!strncmp(buf, "mscaler", 7)) {			/* 0x226c..0x24e4 */
+		ret = -EOPNOTSUPP;
+	} else {
+		sprintf((char *)video_input_cmd_buf, "null");		/* 0x24e8..0x2504 */
+	}
+	private_kfree(buf);
+	return ret;
 }
 
 /* Sensor modules registered since the first open of /dev/tx-isp. */

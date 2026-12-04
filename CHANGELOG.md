@@ -44,6 +44,17 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   assignment or the #1139 keep-alive operand (4 new mutations). Object compare vs next: 11 REAL (named above), 591
   relocation-only. Host + QEMU T41; device proof owed (T41 cams busy/offline).
 
+## 2026-12-04: T21 /proc/jz/isp/isp-w00 write handler (openimp #1103)
+
+- `video_input_cmd_fops` had no `.write`, so `echo ... > /proc/jz/isp/isp-w00` failed on T21. New
+  `t21_video_input_cmd_set` from the stock libt21-firmware 1.0.33 `video_input_cmd_set` (.text 0x1f74): `r sen_reg <reg>`
+  / `w sen_reg <reg> <val>` through the active sensor's core ops g_register / s_register (vin +0xe4, sensor +0xc4), the
+  stock texts and line 629, result in the isp-w00 text ("0x%x", "ok"/"failed", else "null"). Differences: the input is a
+  zeroed kmalloc copy (stock copies short writes into the display buffer unterminated); `mscaler` (channel crop/scaler
+  through `main/second_channel_pad`, not recovered on T21) returns -EOPNOTSUPP. Guard `tests/check_t21_procfs_1103.sh`.
+  check-soc t21 (`$LC`/CSWTCH-normalised): 638 SAME + 1 new. QEMU T21 (jxf23): `r sen_reg 0x0a/0x0b` = 0x0f/0x23 (sensor
+  id), write `ok`, other text `null`, 100 reads, 0 oops. T21 device proof owed (.24 in soak).
+
 ## 2026-12-04: T41 AeExprInfo manual request with unity digital gain accepted (openimp #1176, #1177)
 
 - `tx_isp_tuning_t41_ae_expr_parse` refused the usual vendor-style manual exposure request (all five manual modes,
