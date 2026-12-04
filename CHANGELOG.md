@@ -17,6 +17,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   behaviour change.
 ## 2026-12-05: T40 de-lift, Opus pass 4 (openimp #539)
 
+- T40 de-lift (Opus) batch 4: six functions whose kernel-tree port (`REGTRACE_KERNEL_TREE_BUILD`, always set by
+  Kbuild) returns on every path keep only that port; the unreachable goto-lifted tails after `#endif` are removed:
+  `tx_isp_t40_core_init` (its tail was a stale copy of `tx_isp_module_init`, kept as the `#else` branch's message),
+  `tx_isp_module_init` (new `t40_module_header_view`), `vic_core_ops_init`, `tx_isp_vic_index_cal`,
+  `isp_subdev_init_clks`, `tx_isp_subdev_init` (a `#line` keeps the later `__LINE__` constants). check-soc t40 1686
+  SAME; two `t40_callarg_baseline.txt` entries of the removed tails are gone.
 - T40 fix (openimp #1185, uncalled function): `private_reset_tx_isp_module` polled CPM word 0xb0000310 for 125
   rounds (typed-pointer scaling of the lift: `s2 + 196` and `s0 - 1` on `uintptr_t *`) instead of 0xb00000c4 for 500
   rounds like the OEM (tx-isp-t40.ko 0x25be0: set bit 21, poll bit 20 every 2 ms, clear bits 21/22). Rewritten

@@ -30635,232 +30635,37 @@ int32_t* pop_buffer_fifo(uintptr_t a0)
     return (int32_t *)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000ad8 origin=fragment_seed original=tx_isp_vic_index_cal */
+/* OEM tx_isp_vic_index_cal (kernel-tree port; the unreachable lifted body was removed, #539) */
 int64_t tx_isp_vic_index_cal(uintptr_t a0, uint32_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    static unsigned int log_count;
+    uint32_t idx = a1;
+    uint32_t vic_idx = idx;
 
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-        static unsigned int log_count;
-        uint32_t idx = a1;
-        uint32_t vic_idx = idx;
-
-        if (idx >= 3) {
-            printk(KERN_WARNING
-                   "tx_isp_t40_recovered: vic index %u out of range, forcing 0\n",
-                   idx);
-            vic_idx = 0;
-        }
-
-        if (a0) {
-            *(uint32_t *)((char *)a0 + REGTRACE_VIC_INDEX_OFFSET +
-                          (vic_idx * sizeof(uint32_t))) = idx;
-            *(uint32_t *)((char *)a0 + REGTRACE_VIC_MAPPED_INDEX_OFFSET +
-                          (vic_idx * sizeof(uint32_t))) = vic_idx;
-        }
-
-        if (log_count < 8) {
-            printk(KERN_INFO
-                   "tx_isp_t40_recovered: vic index map requested=%u mapped=%u vic=%p\n",
-                   idx, vic_idx, (void *)a0);
-        } else if (log_count == 8) {
-            printk(KERN_INFO
-                   "tx_isp_t40_recovered: vic index map logging suppressed\n");
-        }
-        log_count++;
-        return vic_idx;
+    if (idx >= 3) {
+        printk(KERN_WARNING
+               "tx_isp_t40_recovered: vic index %u out of range, forcing 0\n",
+               idx);
+        vic_idx = 0;
     }
-#endif
 
-    v0 = 0;
-    a2 = 23;
+    if (a0) {
+        *(uint32_t *)((char *)a0 + REGTRACE_VIC_INDEX_OFFSET +
+                      (vic_idx * sizeof(uint32_t))) = idx;
+        *(uint32_t *)((char *)a0 + REGTRACE_VIC_MAPPED_INDEX_OFFSET +
+                      (vic_idx * sizeof(uint32_t))) = vic_idx;
+    }
 
-    local_30 = s2;
-    local_2c = s1;
-    local_28 = s0;
-    s2 = a0;
-    s1 = a1;
-    local_34 = ra;
-    local_18 = 0;
-    s0 = 0;
-    a0 = 1;
-    a1 = 12;
-    v1 = (uintptr_t)s2 + (uintptr_t)v0;
-
-tx_isp_vic_index_cal0x40:
-    a3 = *(uint32_t *)((char *)v1 + 564);
-
-    int _bc_a3_4 = a3 != a0;
-    a3 = (uintptr_t)v0 * (uintptr_t)a2;
-    if (_bc_a3_4) { goto tx_isp_vic_index_cal0x78; }
-
-    v1 = (uintptr_t)a3 + (uintptr_t)v1;
-
-    v1 = *(uint32_t *)((char *)v1 + 328);
-
-    if (v1 == 0) { goto tx_isp_vic_index_cal0x78; }
-
-    a3 = *(uint32_t *)((char *)v1 + 20);
-
-    if (a3 != a0) { goto tx_isp_vic_index_cal0x78; }
-
-    v1 = *(uint8_t *)((char *)v1 + 40);
-
-    if (v1 != a0) { goto tx_isp_vic_index_cal0x78; }
-
-    s0 = s0 + 1;
-
-tx_isp_vic_index_cal0x78:
-    v0 = v0 + 4;
-
-    v1 = (uintptr_t)s2 + (uintptr_t)v0;
-    if (v0 != a1) { goto tx_isp_vic_index_cal0x40; }
-
-    v0 = s0 < 2;
-
-    int _bc_v0_16 = v0 != 0;
-    v0 = 147;
-    if (_bc_v0_16) { goto tx_isp_vic_index_cal0xbc; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC0))); isp_printf(2, t40_1146_0, t40_1146_1, 147, t40_1146_1, 147); });
-
-tx_isp_vic_index_cal0xbc:
-    a0 = *(uint32_t *)((char *)s2 + 788);
-    v1 = 2;
-
-    v0 = 3;
-    if (a0 == v1) { goto tx_isp_vic_index_cal0xfc; }
-
-    int _bc_a0_20 = a0 == v0;
-    v0 = 1;
-    if (_bc_a0_20) { goto tx_isp_vic_index_cal0x194; }
-
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (a0 != v0) { goto tx_isp_vic_index_cal0x1e4; }
-
-    v0 = 0 < s0;
-    a0 = (uintptr_t)s1 ^ (uintptr_t)v0;
-    if (a0 == 0) { v1 = 0; }
-
-tx_isp_vic_index_cal0xe8:
-    a0 = (uintptr_t)v0 << 2;
-    a1 = (uint32_t *)&local_18;
-    a0 = a1 + a0;
-
-    *(uint32_t *)((char *)a0 + 0) = v1;
-    goto tx_isp_vic_index_cal0x134;
-
-tx_isp_vic_index_cal0xfc:
-    v0 = 96;
-    v1 = (uintptr_t)s1 * (uintptr_t)v0;
-    v0 = (uintptr_t)v1 + (uintptr_t)s2;
-
-    a1 = *(uint32_t *)((char *)v0 + 328);
-
-    v1 = *(uint32_t *)((char *)(a1) + 20);
-    if (s0 != 0) { goto tx_isp_vic_index_cal0x168; }
-
-    v0 = (uintptr_t)v1 ^ 1;
-    v0 = 0 < v0;
-    v1 = (uintptr_t)s1 ^ (uintptr_t)v0;
-    if (v1 == 0) { a0 = 0; }
-
-tx_isp_vic_index_cal0x124:
-    v1 = (uintptr_t)v0 << 2;
-    a1 = (uint32_t *)&local_18;
-    v1 = a1 + (uintptr_t)v1;
-
-    *(uint32_t *)((char *)v1 + 0) = a0;
-
-tx_isp_vic_index_cal0x134:
-    v1 = (uintptr_t)v0 << 2;
-    a1 = (uint32_t *)&local_18;
-    a0 = (uintptr_t)s2 + (uintptr_t)v1;
-    v1 = a1 + (uintptr_t)v1;
-
-    v1 = *(uint32_t *)((char *)v1 + 0);
-    *(uint32_t *)((char *)a0 + 588) = s1;
-    *(uint32_t *)((char *)a0 + 624) = v1;
-    ra = local_34;
-    s2 = local_30;
-    s1 = local_2c;
-    s0 = local_28;
-
-    return (int64_t)v0;
-
-tx_isp_vic_index_cal0x168:
-    a0 = 1;
-
-    v0 = 0;
-    if (v1 != a0) { goto tx_isp_vic_index_cal0x180; }
-
-    v0 = *(uint8_t *)((char *)a1 + 40);
-    v0 = (uintptr_t)v0 ^ 1;
-    v0 = v0 < 1;
-
-tx_isp_vic_index_cal0x180:
-    a0 = (uintptr_t)v0 ^ (uintptr_t)s1;
-    v1 = 2;
-    if (a0 == 0) { v1 = 0; }
-
-    a0 = v1;
-    goto tx_isp_vic_index_cal0x124;
-
-tx_isp_vic_index_cal0x194:
-    v0 = 96;
-    a0 = (uintptr_t)s1 * (uintptr_t)v0;
-    v0 = a0 + (uintptr_t)s2;
-
-    v0 = *(uint32_t *)((char *)v0 + 328);
-    a0 = 1;
-    a1 = *(uint32_t *)((char *)v0 + 20);
-
-    if (a1 != a0) { goto tx_isp_vic_index_cal0x1c0; }
-
-    v0 = *(uint8_t *)((char *)v0 + 40);
-
-    if (v0 == 0) { goto tx_isp_vic_index_cal0x1d8; }
-
-tx_isp_vic_index_cal0x1c0:
-    v1 = 2;
-
-    v0 = 2;
-    if (s1 == v1) { goto tx_isp_vic_index_cal0x134; }
-
-    v0 = s1;
-
-    v1 = 0;
-    goto tx_isp_vic_index_cal0xe8;
-
-tx_isp_vic_index_cal0x1d8:
-    v0 = 0;
-
-    goto tx_isp_vic_index_cal0xe8;
-
-tx_isp_vic_index_cal0x1e4:
-    ;
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_0, t40_pf_1, 187, t40_pf_1, 187); }
-
-    v0 = 0;
-    goto tx_isp_vic_index_cal0x134;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (log_count < 8) {
+        printk(KERN_INFO
+               "tx_isp_t40_recovered: vic index map requested=%u mapped=%u vic=%p\n",
+               idx, vic_idx, (void *)a0);
+    } else if (log_count == 8) {
+        printk(KERN_INFO
+               "tx_isp_t40_recovered: vic index map logging suppressed\n");
+    }
+    log_count++;
+    return vic_idx;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000cf0 origin=fragment_seed original=ispvic_frame_channel_qbuf */
@@ -32735,109 +32540,50 @@ tx_isp_vic_start0xe8c:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000029c4 origin=fragment_seed original=vic_core_ops_init */
+/* OEM vic_core_ops_init (kernel-tree port; the unreachable lifted body was removed, #539) */
 int32_t vic_core_ops_init(uintptr_t a0, uintptr_t a1)
 {
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t vic_dev;
+    uint32_t enable;
+    uint32_t idx;
 
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-        uintptr_t vic_dev;
-        uint32_t enable;
-        uint32_t idx;
+    if (!a0 || a0 >= 0xfffff001UL || !a1 || a1 >= 0xfffff001UL)
+        return -22;
 
-        if (!a0 || a0 >= 0xfffff001UL || !a1 || a1 >= 0xfffff001UL)
-            return -22;
+    vic_dev = regtrace_get_u32(a0, 268);
+    if (!vic_dev || vic_dev >= 0xfffff001UL)
+        return -22;
 
-        vic_dev = regtrace_get_u32(a0, 268);
-        if (!vic_dev || vic_dev >= 0xfffff001UL)
-            return -22;
+    enable = regtrace_get_u32(a1, 0);
+    idx = regtrace_get_u32(a1, 4);
+    if (idx >= 3) {
+        printk(KERN_WARNING
+               "tx_isp_t40_recovered: vic_core_ops_init invalid idx=%u, forcing 0\n",
+               idx);
+        idx = 0;
+    }
 
-        enable = regtrace_get_u32(a1, 0);
-        idx = regtrace_get_u32(a1, 4);
-        if (idx >= 3) {
-            printk(KERN_WARNING
-                   "tx_isp_t40_recovered: vic_core_ops_init invalid idx=%u, forcing 0\n",
-                   idx);
-            idx = 0;
-        }
+    if (enable == 0) {
+        uint32_t requested = regtrace_get_u32(vic_dev,
+            REGTRACE_VIC_INDEX_OFFSET + (idx * sizeof(uint32_t)));
+        uint32_t current_state;
 
-        if (enable == 0) {
-            uint32_t requested = regtrace_get_u32(vic_dev,
-                REGTRACE_VIC_INDEX_OFFSET + (idx * sizeof(uint32_t)));
-            uint32_t current_state;
+        if (requested >= 3)
+            requested = idx;
 
-            if (requested >= 3)
-                requested = idx;
-
-            current_state = regtrace_get_u32(vic_dev,
-                REGTRACE_VIC_STATE_OFFSET + (requested * sizeof(uint32_t)));
-            if (current_state != 2)
-                regtrace_put_u32(vic_dev,
-                    REGTRACE_VIC_STATE_OFFSET + (idx * sizeof(uint32_t)), 2);
-
-            return 0;
-        }
-
-        if (regtrace_get_u32(vic_dev,
-                REGTRACE_VIC_STATE_OFFSET + (idx * sizeof(uint32_t))) != 3)
+        current_state = regtrace_get_u32(vic_dev,
+            REGTRACE_VIC_STATE_OFFSET + (requested * sizeof(uint32_t)));
+        if (current_state != 2)
             regtrace_put_u32(vic_dev,
-                REGTRACE_VIC_STATE_OFFSET + (idx * sizeof(uint32_t)), 3);
+                REGTRACE_VIC_STATE_OFFSET + (idx * sizeof(uint32_t)), 2);
 
         return 0;
     }
-#endif
 
-    v0 = a0 < -4095;
-    if (a0 == 0) { goto vic_core_ops_init0x50; }
-
-    if (v0 == 0) { goto vic_core_ops_init0x50; }
-
-    v1 = *(uint32_t *)((char *)a0 + 268);
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    a0 = *(uint32_t *)((char *)a1 + 4);
-
-    a0 = a0 << 2;
-    if (v0 != 0) { goto vic_core_ops_init0x8c; }
-
-    a0 = v1 + a0;
-
-    a1 = *(uint32_t *)((char *)a0 + 588);
-    a1 = a1 + 152;
-    a1 = a1 << 2;
-    v1 = v1 + a1;
-    a1 = *(uint32_t *)((char *)v1 + 4);
-    v1 = 2;
-
-    if (a1 == v1) { goto vic_core_ops_init0xa4; }
-
-    return (int32_t)v0;
-
-    *(uint32_t *)((char *)a0 + 612) = v1;
-
-vic_core_ops_init0x50:
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC9))); isp_printf(2, t40_1146_13, t40_1146_14, 1871); });
-
-    v0 = -22;
-
-    return (int32_t)v0;
-
-vic_core_ops_init0x8c:
-    v1 = v1 + a0;
-
-    a1 = *(uint32_t *)((char *)v1 + 612);
-    a0 = 3;
-
-    v0 = 0;
-    if (a1 == a0) { goto vic_core_ops_init0xa4; }
-
-    *(uint32_t *)((char *)v1 + 612) = a0;
-
-vic_core_ops_init0xa4:
-
-    /* asm: 2a6c:	00000000 	nop */
+    if (regtrace_get_u32(vic_dev,
+            REGTRACE_VIC_STATE_OFFSET + (idx * sizeof(uint32_t))) != 3)
+        regtrace_put_u32(vic_dev,
+            REGTRACE_VIC_STATE_OFFSET + (idx * sizeof(uint32_t)), 3);
 
     return 0;
 }
@@ -50160,259 +49906,76 @@ int64_t find_subdev_link_pad(uintptr_t graph, uintptr_t descriptor)
     return tx_isp_t40_resolve_link_pad(graph, descriptor, 0);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000011160 origin=fragment_seed original=isp_subdev_init_clks */
+/* OEM isp_subdev_init_clks (kernel-tree port; the unreachable lifted body was removed, #539) */
 #line 53252
 int64_t isp_subdev_init_clks(uintptr_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    unsigned char *sd = (unsigned char *)(uintptr_t)a0;
+    unsigned char *clk_info = (unsigned char *)(uintptr_t)a1;
+    unsigned int clk_num;
+    struct clk **clks;
+    struct device *dev;
+    unsigned int i;
+    int ret = 0;
 
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-        unsigned char *sd = (unsigned char *)(uintptr_t)a0;
-        unsigned char *clk_info = (unsigned char *)(uintptr_t)a1;
-        unsigned int clk_num;
-        struct clk **clks;
-        struct device *dev;
-        unsigned int i;
-        int ret = 0;
+    if (!sd)
+        return -EINVAL;
 
-        if (!sd)
-            return -EINVAL;
+    clk_num = *(uint32_t *)(sd + REGTRACE_TX_ISP_MODULE_CLK_NUM_OFFSET);
+    *(uint32_t *)(sd + REGTRACE_TX_ISP_MODULE_CLK_PTR_OFFSET) = 0;
+    if (!clk_num)
+        return 0;
+    if (!clk_info)
+        return -EINVAL;
 
-        clk_num = *(uint32_t *)(sd + REGTRACE_TX_ISP_MODULE_CLK_NUM_OFFSET);
-        *(uint32_t *)(sd + REGTRACE_TX_ISP_MODULE_CLK_PTR_OFFSET) = 0;
-        if (!clk_num)
-            return 0;
-        if (!clk_info)
-            return -EINVAL;
+    clks = private_kmalloc(clk_num * sizeof(*clks), GFP_KERNEL);
+    if (!clks)
+        return -ENOMEM;
+    memset(clks, 0, clk_num * sizeof(*clks));
 
-        clks = private_kmalloc(clk_num * sizeof(*clks), GFP_KERNEL);
-        if (!clks)
-            return -ENOMEM;
-        memset(clks, 0, clk_num * sizeof(*clks));
+    dev = *(struct device **)(sd + 4);
+    for (i = 0; i < clk_num; i++) {
+        const char *name = *(const char **)(clk_info + i * 8);
+        uint32_t rate = *(uint32_t *)(clk_info + i * 8 + 4);
 
-        dev = *(struct device **)(sd + 4);
-        for (i = 0; i < clk_num; i++) {
-            const char *name = *(const char **)(clk_info + i * 8);
-            uint32_t rate = *(uint32_t *)(clk_info + i * 8 + 4);
-
-            if (!name) {
-                ret = -EINVAL;
-                goto fail;
-            }
-
-            clks[i] = private_devm_clk_get(dev, name);
-            if (IS_ERR(clks[i])) {
-                ret = PTR_ERR(clks[i]);
-                printk(KERN_ERR "tx_isp_t40_recovered: clk get %s failed: %d\n",
-                       name, ret);
-                clks[i] = NULL;
-                goto fail;
-            }
-
-            if (rate != 0xffffU && rate != 0xffffffffU) {
-                ret = private_clk_set_rate(clks[i], rate);
-                if (ret) {
-                    printk(KERN_ERR "tx_isp_t40_recovered: clk set_rate %s=%u failed: %d\n",
-                           name, rate, ret);
-                    goto fail;
-                }
-            }
-
-            printk(KERN_INFO "tx_isp_t40_recovered: clk %s rate=%u clk=%p\n",
-                   name, rate, clks[i]);
+        if (!name) {
+            ret = -EINVAL;
+            goto fail;
         }
 
-        *(uint32_t *)(sd + REGTRACE_TX_ISP_MODULE_CLK_PTR_OFFSET) =
-            (uint32_t)(uintptr_t)clks;
-        return 0;
+        clks[i] = private_devm_clk_get(dev, name);
+        if (IS_ERR(clks[i])) {
+            ret = PTR_ERR(clks[i]);
+            printk(KERN_ERR "tx_isp_t40_recovered: clk get %s failed: %d\n",
+                   name, ret);
+            clks[i] = NULL;
+            goto fail;
+        }
+
+        if (rate != 0xffffU && rate != 0xffffffffU) {
+            ret = private_clk_set_rate(clks[i], rate);
+            if (ret) {
+                printk(KERN_ERR "tx_isp_t40_recovered: clk set_rate %s=%u failed: %d\n",
+                       name, rate, ret);
+                goto fail;
+            }
+        }
+
+        printk(KERN_INFO "tx_isp_t40_recovered: clk %s rate=%u clk=%p\n",
+               name, rate, clks[i]);
+    }
+
+    *(uint32_t *)(sd + REGTRACE_TX_ISP_MODULE_CLK_PTR_OFFSET) =
+        (uint32_t)(uintptr_t)clks;
+    return 0;
 
 fail:
-        while (i-- > 0) {
-            if (clks[i] && !IS_ERR(clks[i]))
-                devm_clk_put(dev, clks[i]);
-        }
-        private_kfree(clks);
-        return ret;
+    while (i-- > 0) {
+        if (clks[i] && !IS_ERR(clks[i]))
+            devm_clk_put(dev, clks[i]);
     }
-#endif
-
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
-
-    /* fragment 1: MemoryAccess */
-    s5 = *(uint32_t *)((char *)a0 + 248);
-
-    /* fragment 2: Branch */
-    s1 = a1;
-    if (s5 != 0) { goto isp_subdev_init_clks0x44; }
-
-    /* fragment 3: MemoryAccess */
-    *(uint32_t *)((char *)a0 + 244) = 0;
-
-isp_subdev_init_clks0x3c:
-    /* fragment 4: Branch */
-    s8 = 0;
-    goto isp_subdev_init_clks0xa0;
-
-isp_subdev_init_clks0x44:
-    /* fragment 5: CallSetup */
-    s0 = s5 << 2;
-    s3 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(s5 << 2, 37748736 + 192); /* jalr target resolved by relocation */
-
-    /* fragment 6: Branch */
-    s2 = v0;
-    if (v0 != 0) { goto isp_subdev_init_clks0xd4; }
-
-    /* fragment 7: CallSetup */
-    local_14 = 2443;
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC2))); isp_printf(2, t40_1146_88, t40_1146_89, 2443, t40_1146_89, (uintptr_t)local_14); }); /* jalr target resolved by relocation */
-
-    /* fragment 8: Arithmetic */
-    s8 = -12;
-
-isp_subdev_init_clks0xa0:
-    /* fragment 9: Epilogue */
-    /* function epilogue: restore registers and return */
-    return (int64_t)v0;
-
-isp_subdev_init_clks0xa4:
-    /* fragment 10: Arithmetic */
-    v0 = s8;
-
-    /* fragment 11: Epilogue */
-    /* function epilogue: restore registers and return */
-    return (int64_t)v0;
-
-isp_subdev_init_clks0xd4:
-    /* fragment 12: CallSetup */
-    s6 = (uintptr_t)&private_devm_clk_get;
-    s7 = (uintptr_t)&private_clk_set_rate;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)v0, 0, s0); /* jalr target resolved by relocation */
-
-    /* fragment 13: CallSetup */
-    s4 = s2;
-    s0 = 0;
-    s6 = s6;
-    s7 = s7;
-
-isp_subdev_init_clks0x104:
-    /* fragment 14: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_devm_clk_get)(*(uint32_t *)((char *)(s3) + 4), *(uint32_t *)((char *)(s1) + 0)); /* jalr target resolved by relocation */
-
-    /* fragment 15: Arithmetic */
-    v1 = v0 < -4095;
-
-    /* fragment 16: Branch */
-    *(uint32_t *)((char *)s4 + 0) = v0;
-    if (v1 != 0) { goto isp_subdev_init_clks0x174; }
-
-    /* fragment 17: CallSetup */
-    local_20 = v0;
-    local_1c = *(uint32_t *)((char *)(s1) + 0);
-    local_14 = 2451;
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC3))); isp_printf(2, t40_1146_90, t40_1146_89, 2451, t40_1146_89, (uintptr_t)local_14, (uintptr_t)s0, (uintptr_t)local_1c, (uintptr_t)local_20); }); /* jalr target resolved by relocation */
-
-    /* fragment 18: MemoryAccess */
-    s8 = *(uint32_t *)((char *)s4 + 0);
-    s0 = (uintptr_t)s0 << 2;
-
-isp_subdev_init_clks0x164:
-    /* fragment 19: Arithmetic */
-    s1 = (uintptr_t *)&private_devm_clk_put;
-    s0 = (uintptr_t)s2 + (uintptr_t)s0;
-
-    /* fragment 20: Branch */
-    s1 = (uintptr_t *)&private_devm_clk_put;
-    goto isp_subdev_init_clks0x204;
-
-isp_subdev_init_clks0x174:
-    /* fragment 21: MemoryAccess */
-    a1 = *(uint32_t *)((char *)s1 + 4);
-    v1 = 65535;
-
-    /* fragment 22: Branch */
-    if (a1 == v1) { goto isp_subdev_init_clks0x1dc; }
-
-    /* fragment 23: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_clk_set_rate)(v0); /* jalr target resolved by relocation */
-
-    /* fragment 24: Branch */
-    s8 = v0;
-    if (v0 == 0) { goto isp_subdev_init_clks0x1dc; }
-
-    /* fragment 25: CallSetup */
-    local_1c = *(uint32_t *)((char *)(s1) + 4);
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    local_18 = *(uint32_t *)((char *)(s1) + 0);
-    local_14 = 2458;
-    { __asm__ volatile("" : : "r"(&LC4), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_51, t40_pf_52, 2458, t40_pf_52, 2458, (const char *)(uintptr_t)local_18, (long)local_1c); } /* jalr target resolved by relocation */
-
-    /* fragment 26: Branch */
-    s0 = (uintptr_t)s0 << 2;
-    goto isp_subdev_init_clks0x164;
-
-isp_subdev_init_clks0x1dc:
-    /* fragment 27: Arithmetic */
-    s0 = s0 + 1;
-    s1 = s1 + 8;
-
-    /* fragment 28: Branch */
-    s4 = s4 + 4;
-    if (s0 != s5) { goto isp_subdev_init_clks0x104; }
-
-    /* fragment 29: Branch */
-    *(uint32_t *)((char *)s3 + 244) = s2;
-    goto isp_subdev_init_clks0x3c;
-
-isp_subdev_init_clks0x1f4:
-    /* fragment 30: CallSetup */
-    s0 = s0 - 4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_devm_clk_put)(*(uint32_t *)((char *)(s3) + 4), *(uint32_t *)((char *)(s0) + -4)); /* jalr target resolved by relocation */
-
-isp_subdev_init_clks0x204:
-    /* fragment 31: Branch */
-    v0 = (uintptr_t *)&private_kfree;
-    if (s2 != s0) { goto isp_subdev_init_clks0x1f4; }
-
-    /* fragment 32: CallSetup */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s2); /* jalr target resolved by relocation */
-
-    /* fragment 33: Branch */
-    goto isp_subdev_init_clks0xa4;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    private_kfree(clks);
+    return ret;
 }
 
 /* Clock bookkeeping inside the extended T40 sub-device (see
@@ -54440,83 +54003,83 @@ int32_t tx_isp_send_event_to_remote(void *arg1, uint32_t event, void *data)
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000015318 origin=fragment_seed original=tx_isp_module_init */
+/* Common module header at the start of a T40 subdev, as filled by OEM tx_isp_module_init. */
+struct t40_module_header_view {
+    uint32_t desc;              /* +0x00: first word of the platform data */
+    uint32_t parent;            /* +0x04: &pdev->dev */
+    uint32_t name;              /* +0x08: pdev->name (TX_ISP_ABI_SUBDEV_NAME_OFFSET) */
+    uint8_t reserved_0c[0x28];
+    uint32_t word_34;           /* +0x34: unknown word, cleared */
+    uint32_t word_38;           /* +0x38: unknown word, cleared */
+    uint8_t block_3c[0x40];     /* +0x3c: unknown 64 bytes, cleared */
+    uint32_t word_7c;           /* +0x7c: unknown word, cleared */
+    uint32_t notify;            /* +0x80: tx_isp_notify */
+};
+/* OEM tx_isp_module_init (0x25d38): fill the common module header of a subdev (kernel-tree port) */
 int32_t tx_isp_module_init(uintptr_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *a2 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    struct platform_device *pdev = (struct platform_device *)(uintptr_t)a0;
+    struct t40_module_header_view *module = (struct t40_module_header_view *)(uintptr_t)a1;
 
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-        struct platform_device *pdev = (struct platform_device *)(uintptr_t)a0;
-        unsigned char *module = (unsigned char *)(uintptr_t)a1;
-
-        if (!module) {
-            printk(KERN_ERR "tx_isp_t40_recovered: tx_isp_module_init missing module storage\n");
-            return -EINVAL;
-        }
-
-        if (pdev) {
-            if (pdev->dev.platform_data)
-                memcpy(module, pdev->dev.platform_data, 4);
-            *(uint32_t *)(module + 4) = (uintptr_t)&pdev->dev;
-            *(uint32_t *)(module + 8) = (uintptr_t)pdev->name;
-        }
-
-        *(uint32_t *)(module + 52) = 0;
-        *(uint32_t *)(module + 56) = 0;
-        memset(module + 60, 0, 64);
-        *(uint32_t *)(module + 124) = 0;
-        *(uint32_t *)(module + 128) = (uintptr_t)tx_isp_notify;
-        return 0;
+    if (!module) {
+        printk(KERN_ERR "tx_isp_t40_recovered: tx_isp_module_init missing module storage\n");
+        return -EINVAL;
     }
-#endif
 
-    if (a1 != 0) { goto tx_isp_module_init0x5c; }
+    if (pdev) {
+        if (pdev->dev.platform_data)
+            memcpy(&module->desc, pdev->dev.platform_data, 4);
+        module->parent = (uintptr_t)&pdev->dev;
+        module->name = (uintptr_t)pdev->name;
+    }
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31))); isp_printf(2, t40_1146_141, t40_1146_142, 2403, t40_1146_142, 2403); });
-
-    v0 = -22;
-
-tx_isp_module_init0x48:
-    return (int32_t)v0;
-
-tx_isp_module_init0x5c:
-    s1 = a0;
-
-    s0 = a1;
-    if (a0 == 0) { goto tx_isp_module_init0x84; }
-
-    a1 = *(uint32_t *)((char *)a0 + 92);
-
-    a2 = 4;
-    if (a1 == 0) { goto tx_isp_module_init0x84; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s0, (void *)(uintptr_t)a1, a2);
-
-tx_isp_module_init0x84:
-    *(uint32_t *)((char *)s0 + 124) = 0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)(s0 + 60), 0, 64);
-
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    s1 = s1 + 16;
-    *(uint32_t *)((char *)s0 + 52) = 0;
-    *(uint32_t *)((char *)s0 + 8) = v0;
-    v0 = 65536;
-    v0 = v0 + 3888;
-    *(uint32_t *)((char *)s0 + 128) = v0;
-    *(uint32_t *)((char *)s0 + 56) = 0;
-    *(uint32_t *)((char *)s0 + 4) = s1;
-
-    v0 = 0;
-    goto tx_isp_module_init0x48;
-
+    module->word_34 = 0;
+    module->word_38 = 0;
+    memset(module->block_3c, 0, sizeof(module->block_3c));
+    module->word_7c = 0;
+    module->notify = (uintptr_t)tx_isp_notify;
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000153e4 origin=model_output original=tx_isp_module_deinit */
 int32_t tx_isp_module_deinit(int32_t arg1)
@@ -54528,409 +54091,16 @@ int32_t tx_isp_module_deinit(int32_t arg1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000015408 origin=fragment_seed original=tx_isp_subdev_init */
+/* OEM tx_isp_subdev_init (kernel-tree port; the unreachable lifted body was removed, #539) */
 int64_t tx_isp_subdev_init(uintptr_t a0, uintptr_t a1, uint32_t a2)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *a3 = 0;
-    uint32_t at = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-#ifdef REGTRACE_KERNEL_TREE_BUILD
     if (regtrace_capture_sensor_subdev(a0, a1, a2)) {
         return 0;
     }
     return regtrace_subdev_init_internal(a0, a1, a2);
-#endif
-
-    if (a0 == 0) { goto tx_isp_subdev_init0x38; }
-
-    s0 = a1;
-    if (a1 != 0) { goto tx_isp_subdev_init0xa0; }
-
-tx_isp_subdev_init0x38:
-    ;
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31))); isp_printf(2, t40_1146_141, t40_1146_143, 2588, t40_1146_143, 2588); });
-
-    s3 = -22;
-
-tx_isp_subdev_init0x6c:
-    return (int64_t)v0;
-
-tx_isp_subdev_init0x70:
-    v0 = s3;
-
-    return (int64_t)v0;
-
-tx_isp_subdev_init0xa0:
-    *(uint32_t *)((char *)a1 + 252) = a2;
-    s4 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_module_init)(a0, a1);
-
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (v0 == 0) { goto tx_isp_subdev_init0xf8; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC32))); isp_printf(2, t40_1146_144, t40_1146_143, 2595, t40_1146_143, 2595, *(uint32_t *)((char *)s4 + 0)); });
-
-    s3 = -12;
-    goto tx_isp_subdev_init0x6c;
-
-tx_isp_subdev_init0xf8:
-    s1 = *(uint32_t *)((char *)s4 + 92);
-
-    s6 = s0 + 132;
-    if (s1 != 0) { goto tx_isp_subdev_init0x10c; }
-
-    s3 = 0;
-    goto tx_isp_subdev_init0x6c;
-
-tx_isp_subdev_init0x10c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_request_irq)(s4, s6);
-
-    s3 = v0;
-    if (v0 == 0) { goto tx_isp_subdev_init0x398; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC33))); isp_printf(2, t40_1146_145, t40_1146_143, 2607, t40_1146_143, 2607); });
-
-    v0 = (uintptr_t *)&tx_isp_module_deinit;
-
-tx_isp_subdev_init0x15c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_module_deinit)(s0);
-
-    goto tx_isp_subdev_init0x70;
-
-tx_isp_subdev_init0x170:
-    v0 = (uintptr_t *)private_platform_get_resource((struct platform_device *)(uintptr_t)s4,
-                                                    IORESOURCE_MEM, s8);
-
-    s2 = v0;
-    if (v0 == 0) { goto tx_isp_subdev_init0x2c0; }
-
-    v0 = *(uint32_t *)((char *)v0 + 8);
-    a0 = s7;
-    a1 = *(uint8_t *)((char *)v0 + 0);
-
-tx_isp_subdev_init0x190:
-    at = *(uint8_t *)((char *)a0 + 0);
-    v0 = v0 + 1;
-
-    a0 = a0 + 1;
-    if (at != a1) { goto tx_isp_subdev_init0x1ac; }
-
-    int _bc_a1_26 = a1 != 0;
-    a1 = *(uint8_t *)((char *)(v0) + 0);
-    if (_bc_a1_26) { goto tx_isp_subdev_init0x190; }
-
-    a1 = at;
-
-tx_isp_subdev_init0x1ac:
-    a1 = a1 - at;
-
-    if (a1 != 0) { goto tx_isp_subdev_init0x390; }
-
-    a1 = *(uint32_t *)((char *)s2 + 4);
-    a0 = *(uint32_t *)((char *)s2 + 0);
-    a2 = *(uint32_t *)((char *)s4 + 60);
-    a1 = a1 + 1;
-
-    a1 = a1 - a0;
-    if (a2 != 0) { goto tx_isp_subdev_init0x1d4; }
-
-    a2 = *(uint32_t *)((char *)s4 + 24);
-
-tx_isp_subdev_init0x1d4:
-    v0 = (uintptr_t *)private_request_mem_region(a0, a1, (const char *)(uintptr_t)a2);
-
-    s2 = v0;
-    if (v0 != 0) { goto tx_isp_subdev_init0x238; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC35))); isp_printf(2, t40_1146_146, t40_1146_143, 2618, t40_1146_143, 2618); });
-
-    s3 = -16;
-    v0 = (uintptr_t *)&tx_isp_free_irq;
-
-tx_isp_subdev_init0x224:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_free_irq)(s6);
-
-    v0 = (uintptr_t *)&tx_isp_module_deinit;
-    goto tx_isp_subdev_init0x15c;
-
-tx_isp_subdev_init0x238:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_ioremap)(*(uint32_t *)((char *)(v0) + 0), ((*(uint32_t *)((char *)(v0) + 4)) + 1) - (*(uint32_t *)((char *)(v0) + 0)));
-
-    a0 = s8 << 2;
-    a0 = s0 + a0;
-
-    int _bc_v0_41 = v0 != 0;
-    *(uint32_t *)((char *)a0 + 232) = v0;
-    if (_bc_v0_41) { goto tx_isp_subdev_init0x2bc; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC36))); isp_printf(2, t40_1146_147, t40_1146_143, 2625, t40_1146_143, 2625); });
-
-    s3 = -6;
-    a1 = *(uint32_t *)((char *)s2 + 4);
-
-tx_isp_subdev_init0x29c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_release_mem_region)(*(uint32_t *)((char *)(s2) + 0), (a1 + 1) - (*(uint32_t *)((char *)(s2) + 0)));
-
-    v0 = (uintptr_t *)&tx_isp_free_irq;
-    goto tx_isp_subdev_init0x224;
-
-tx_isp_subdev_init0x2bc:
-    *(uint32_t *)((char *)a0 + 220) = s2;
-
-tx_isp_subdev_init0x2c0:
-    s8 = s8 + 1;
-
-tx_isp_subdev_init0x2c4:
-    v0 = *(uint32_t *)((char *)s4 + 376);
-    v0 = s8 < v0;
-
-    a2 = s8;
-    if (v0 != 0) { goto tx_isp_subdev_init0x170; }
-
-    v0 = *(uint8_t *)((char *)s1 + 0);
-    v1 = 1;
-
-    int _bc_v0_51 = v0 != v1;
-    v1 = 2;
-    if (_bc_v0_51) { goto tx_isp_subdev_init0x634; }
-
-    *(uint32_t *)((char *)s0 + 248) = (*(uint8_t *)((char *)(s1) + 4));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_subdev_init_clks)(s0, *(uint32_t *)((char *)(s1) + 8));
-
-    s3 = v0;
-    a1 = 2;
-
-    v0 = 0;
-    if (s3 == 0) { goto tx_isp_subdev_init0x3e0; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC37))); isp_printf(2, t40_1146_148, t40_1146_149, 2506, t40_1146_149, 2506, *(uint32_t *)((char *)s0 + 8)); });
-
-tx_isp_subdev_init0x348:
-    ;
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC41))); isp_printf(2, t40_1146_150, t40_1146_143, 2644, t40_1146_143, 2644); });
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_iounmap)(s0 + 232);
-
-    a1 = *(uint32_t *)((char *)(s2) + 4);
-    goto tx_isp_subdev_init0x29c;
-
-tx_isp_subdev_init0x390:
-    s2 = 0;
-    goto tx_isp_subdev_init0x2c0;
-
-tx_isp_subdev_init0x398:
-    s5 = (uintptr_t)&private_platform_get_resource;
-    s7 = (uintptr_t)&LC34;
-    v0 = (uintptr_t *)&private_request_mem_region;
-    s8 = 0;
-    s2 = 0;
-
-    goto tx_isp_subdev_init0x2c4;
-
-tx_isp_subdev_init0x3bc:
-    v1 = *(uint32_t *)((char *)s1 + 16);
-    a2 = (uintptr_t)v0 << 1;
-    v1 = v1 + a2;
-    v1 = *(uint8_t *)((char *)v1 + 0);
-
-    if (v1 != a1) { goto tx_isp_subdev_init0x46c; }
-
-    a0 = a0 + 1;
-
-    *(uint16_t *)((char *)s0 + 256) = a0;
-
-tx_isp_subdev_init0x3dc:
-    v0 = v0 + 1;
-
-tx_isp_subdev_init0x3e0:
-    v1 = *(uint8_t *)((char *)s1 + 12);
-    v1 = v0 < v1;
-
-    a0 = *(uint16_t *)((char *)(s0) + 256);
-    if (v1 != 0) { goto tx_isp_subdev_init0x3bc; }
-
-    s4 = 0;
-    if (a0 == 0) { goto tx_isp_subdev_init0x4b8; }
-
-    s5 = 36;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(a0 * 36, 37748736 + 192);
-
-    s4 = v0;
-    if (v0 != 0) { goto tx_isp_subdev_init0x47c; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC38))); isp_printf(2, t40_1146_151, t40_1146_149, 2522, t40_1146_149, 2522, *(uint32_t *)((char *)s0 + 8)); });
-
-    v0 = 65536;
-
-tx_isp_subdev_init0x458:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_subdev_release_clks)(s0);
-
-    s3 = -12;
-    goto tx_isp_subdev_init0x348;
-
-tx_isp_subdev_init0x46c:
-    v1 = *(uint16_t *)((char *)s0 + 258);
-    v1 = v1 + 1;
-
-    *(uint16_t *)((char *)s0 + 258) = v1;
-    goto tx_isp_subdev_init0x3dc;
-
-tx_isp_subdev_init0x47c:
-    v0 = (uintptr_t *)memset((uintptr_t)v0, 0, (*(uint16_t *)((char *)((uintptr_t)s0) + 256)) * s5);
-
-    a0 = 0;
-    v1 = 0;
-    a3 = 2;
-    t0 = 36;
-
-tx_isp_subdev_init0x4a8:
-    v0 = *(uint8_t *)((char *)s1 + 12);
-    v0 = v1 < v0;
-
-    a2 = (uintptr_t)v1 << 1;
-    if (v0 != 0) { goto tx_isp_subdev_init0x538; }
-
-tx_isp_subdev_init0x4b8:
-    a0 = *(uint16_t *)((char *)s0 + 258);
-
-    s5 = 0;
-    if (a0 == 0) { goto tx_isp_subdev_init0x5d0; }
-
-    s7 = 36;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(a0 * 36, 37748736 + 192);
-
-    s5 = v0;
-    if (s4 != 0) { goto tx_isp_subdev_init0x590; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC39))); isp_printf(2, t40_1146_152, t40_1146_149, 2543, t40_1146_149, 2543, *(uint32_t *)((char *)s0 + 8)); });
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(0);
-
-    v0 = 65536;
-    goto tx_isp_subdev_init0x458;
-
-tx_isp_subdev_init0x538:
-    v0 = *(uint32_t *)((char *)s1 + 16);
-    v0 = v0 + a2;
-    v0 = *(uint8_t *)((char *)v0 + 0);
-
-    if (v0 != a3) { goto tx_isp_subdev_init0x588; }
-
-    a1 = a0 * t0;
-    v0 = a1 + (uintptr_t)s4;
-
-    *(uint8_t *)((char *)v0 + 4) = a0;
-    *(uint32_t *)((char *)v0 + 0) = s0;
-    a1 = *(uint32_t *)((char *)s1 + 16);
-    a0 = a0 + 1;
-    a1 = a1 + a2;
-    a1 = *(uint8_t *)((char *)a1 + 0);
-    *(uint8_t *)((char *)v0 + 5) = a1;
-    a1 = *(uint32_t *)((char *)s1 + 16);
-    a1 = a1 + a2;
-    a1 = *(uint8_t *)((char *)a1 + 1);
-    *(uint8_t *)((char *)v0 + 7) = a3;
-    *(uint32_t *)((char *)v0 + 20) = 0;
-    *(uint8_t *)((char *)v0 + 6) = a1;
-
-tx_isp_subdev_init0x588:
-    v1 = v1 + 1;
-    goto tx_isp_subdev_init0x4a8;
-
-tx_isp_subdev_init0x590:
-    v0 = (uintptr_t *)memset((uintptr_t)v0, 0, (*(uint16_t *)((char *)((uintptr_t)s0) + 258)) * s7);
-
-    a0 = 0;
-    v1 = 0;
-    a3 = 1;
-    t0 = 36;
-    t1 = 2;
-
-tx_isp_subdev_init0x5c0:
-    v0 = *(uint8_t *)((char *)s1 + 12);
-    v0 = v1 < v0;
-
-    a2 = (uintptr_t)v1 << 1;
-    if (v0 != 0) { goto tx_isp_subdev_init0x5dc; }
-
-tx_isp_subdev_init0x5d0:
-    *(uint32_t *)((char *)s0 + 260) = s4;
-
-    *(uint32_t *)((char *)s0 + 264) = s5;
-    goto tx_isp_subdev_init0x6c;
-
-tx_isp_subdev_init0x5dc:
-    v0 = *(uint32_t *)((char *)s1 + 16);
-    v0 = v0 + a2;
-    v0 = *(uint8_t *)((char *)v0 + 0);
-
-    if (v0 != a3) { goto tx_isp_subdev_init0x62c; }
-
-    a1 = a0 * t0;
-    v0 = a1 + s5;
-
-    *(uint8_t *)((char *)v0 + 4) = a0;
-    *(uint32_t *)((char *)v0 + 0) = s0;
-    a1 = *(uint32_t *)((char *)s1 + 16);
-    a0 = a0 + 1;
-    a1 = a1 + a2;
-    a1 = *(uint8_t *)((char *)a1 + 0);
-    *(uint8_t *)((char *)v0 + 5) = a1;
-    a1 = *(uint32_t *)((char *)s1 + 16);
-    a1 = a1 + a2;
-    a1 = *(uint8_t *)((char *)a1 + 1);
-    *(uint8_t *)((char *)v0 + 7) = t1;
-    *(uint32_t *)((char *)v0 + 20) = 0;
-    *(uint8_t *)((char *)v0 + 6) = a1;
-
-tx_isp_subdev_init0x62c:
-    v1 = v1 + 1;
-    goto tx_isp_subdev_init0x5c0;
-
-tx_isp_subdev_init0x634:
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (v0 != v1) { goto tx_isp_subdev_init0x668; }
-
-    *(uint32_t *)((char *)s0 + 248) = (*(uint8_t *)((char *)(s1) + 4));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_subdev_init_clks)(s0, *(uint32_t *)((char *)(s1) + 8));
-
-    s3 = v0;
-    if (v0 != 0) { goto tx_isp_subdev_init0x348; }
-
-    s3 = 0;
-    goto tx_isp_subdev_init0x6c;
-
-tx_isp_subdev_init0x668:
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC40))); isp_printf(0, t40_1146_153, t40_1146_143, 2641); });
-
-    goto tx_isp_subdev_init0x70;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+#line 58046
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000015a98 origin=fragment_seed original=tx_isp_subdev_deinit */
 int32_t tx_isp_subdev_deinit(uintptr_t a0)
 {
@@ -122735,56 +121905,15 @@ int32_t tx_isp_t40_core_init(void)
             return ret;
         return bootstrap_ret;
     }
+#else
+    /*
+     * Without the kernel-tree platform glue the lifted body only reaches the
+     * OEM tx_isp_module_init parameter check (OEM line 2403) with a NULL
+     * argument: print its message and fail.
+     */
+    isp_printf(2, t40_1146_141, t40_1146_142, 2403, t40_1146_142, 2403);
+    return -EINVAL;
 #endif
-    uint32_t *local_10 = 0;
-    uintptr_t *a0 = 0;
-    uint32_t *a1 = 0;
-    uint32_t *a2 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
-
-    if (a1 != 0) { goto tx_isp_module_init0x5c; }
-
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31))); isp_printf(2, t40_1146_141, t40_1146_142, 2403, t40_1146_142, 2403); });
-
-    v0 = -22;
-
-tx_isp_module_init0x48:
-    return (int32_t)v0;
-
-tx_isp_module_init0x5c:
-    s1 = a0;
-
-    s0 = a1;
-    if (a0 == 0) { goto tx_isp_module_init0x84; }
-
-    a1 = *(uint32_t *)((char *)a0 + 92);
-
-    a2 = 4;
-    if (a1 == 0) { goto tx_isp_module_init0x84; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s0, (void *)(uintptr_t)a1, a2);
-
-tx_isp_module_init0x84:
-    *(uint32_t *)((char *)s0 + 124) = 0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)(s0 + 60), 0, 64);
-
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    s1 = s1 + 16;
-    *(uint32_t *)((char *)s0 + 52) = 0;
-    *(uint32_t *)((char *)s0 + 8) = v0;
-    v0 = 65536;
-    v0 = v0 + 3888;
-    *(uint32_t *)((char *)s0 + 128) = v0;
-    *(uint32_t *)((char *)s0 + 56) = 0;
-    *(uint32_t *)((char *)s0 + 4) = s1;
-
-    v0 = 0;
-    goto tx_isp_module_init0x48;
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007c710 origin=fragment_seed original=cleanup_module */
