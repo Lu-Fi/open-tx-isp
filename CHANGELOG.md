@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-04: T41 AeExprInfo manual request with unity digital gain accepted (openimp #1176, #1177)
+
+- `tx_isp_tuning_t41_ae_expr_parse` refused the usual vendor-style manual exposure request (all five manual modes,
+  DGain = IspDGain = 1024) with -EOPNOTSUPP, so `IMP_ISP_Tuning_SetAeExprInfo` returned -1 on T41 and the light-box
+  low-exposure colour shot stayed at the auto exposure (#1176). Unity digital gain is a no-op and is accepted now; other
+  values stay -EOPNOTSUPP. Host test tx_isp_tuning_abi_test. Device (T41 Cinnado sc5336, safe AE `t41_vendor_ae=0`):
+  manual IT 300 / 1792 x4 reached and auto restored. Under the default vendor AE the manual point is accepted but not yet
+  applied (#1177).
+
 ## 2026-12-03: T41 AE compensation (SetAeScenceAttr) reaches the vendor AE (openimp #1172)
 
 - The tuning handler for IMPISPAEScenceAttr only stored AeTargetComp for the safe AE controller; the translated
