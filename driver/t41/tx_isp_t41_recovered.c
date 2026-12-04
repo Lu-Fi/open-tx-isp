@@ -4522,6 +4522,14 @@ static unsigned char __attribute__((aligned(4))) configs[48] = {
     0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 };
+/* #1169: stock tx-isp-t41.ko 4bf4e6fb .rodata+0x1c3c (8 B, all zero) and .data+0x3c80 (48 B); the lift reached them
+ * as &__pow2_lut + 7228 / &sclk_name + 15488. */
+static const uint32_t __attribute__((aligned(4))) ta_custom_again_short[2] = { 0, 0 };
+static unsigned char __attribute__((aligned(4))) af_par_attr[48] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x2a, 0x00, 0x16, 0x00, 0xc8, 0x00,
+    0x13, 0x00, 0x01, 0x03, 0x0f, 0x0f, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
 static unsigned char __attribute__((aligned(4))) ae_cache[12] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 };
@@ -31953,9 +31961,8 @@ int32_t tx_isp_video_link_destroy_isra_3(uintptr_t a0, uint32_t a1)
     v0 = 0;
     if (a1 <= 0) { goto tx_isp_video_link_destroy_isra_30xf4; }
 
-    a1 = (uintptr_t)&__pow2_lut;
+    a1 = (uintptr_t)&configs;
     v1 = (uintptr_t)v1 << 3;
-    a1 = a1 + 6096;
     a1 = a1 + (uintptr_t)v1;
 
     s6 = *(uint32_t *)((char *)a1 + 4);
@@ -50625,8 +50632,7 @@ int64_t tisp_ae_sensor_par_ctrls_update(uint32_t a0)
     v0 = *(uint32_t *)((char *)s1 + 0);
     v1 = *(uint32_t *)((char *)v0 + 4);
     *(uint32_t *)((char *)v1 + 7564) = a0;
-    v1 = (unsigned int *)&__pow2_lut;
-    v1 = v1 + 7236;
+    v1 = (unsigned int *)&ae_cache;
     v1 = (uintptr_t)v1 + (uintptr_t)s4;
     s0 = *(uint32_t *)((char *)v1 + 0);
     v1 = *(uint32_t *)((char *)v0 + 4);
@@ -51079,8 +51085,7 @@ int64_t tisp_ae_short_sensor_par_ctrls_update(uint32_t a0)
     v0 = *(uint32_t *)((char *)v1 + 4);
     *(uint32_t *)((char *)v0 + 7596) = a0;
     a0 = *(uint32_t *)((char *)v1 + 4);
-    v0 = (unsigned int *)&__pow2_lut;
-    v0 = v0 + 7236;
+    v0 = (unsigned int *)&ae_cache;
     v0 = t0 + (uintptr_t)v0;
     a0 = *(uint32_t *)((char *)a0 + 7568);
     v0 = *(uint32_t *)((char *)v0 + 0);
@@ -51620,8 +51625,7 @@ int64_t tisp_ae_ev_alloc_calc(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     v1 = local_24;
     a1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (unsigned int *)&__pow2_lut;
-    v0 = v0 + 7236;
+    v0 = (unsigned int *)&ae_cache;
     v0 = (uintptr_t)v1 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)v0 + 0);
     a0 = *(uint32_t *)((char *)a1 + 0);
@@ -52729,8 +52733,7 @@ int32_t tisp_ae_fps_calc_max_exp(uint32_t a0, uint32_t a1)
     v0 = *(uint32_t *)((char *)a2 + 0);
     s1 = *(uint32_t *)((char *)a0 + 52);
     s0 = *(uint16_t *)((char *)v0 + 1728);
-    v0 = (unsigned int *)&__pow2_lut;
-    v0 = v0 + 7236;
+    v0 = (unsigned int *)&ae_cache;
     v1 = (uintptr_t)v1 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)v1 + 0);
     s1 = a1 - (uintptr_t)s1;
@@ -52844,8 +52847,7 @@ int64_t tisp_ae_clac_deflicker_cfg(uint32_t a0)
     local_24 = s1;
     local_20 = s0;
     a1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (unsigned int *)&__pow2_lut;
-    v0 = v0 + 7236;
+    v0 = (unsigned int *)&ae_cache;
     v1 = *(uint32_t *)((char *)a1 + 0);
     a0 = a0 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)a0 + 0);
@@ -53730,8 +53732,7 @@ tisp_ae_init0x20c:
     v0 = (uintptr_t)s1 + (uintptr_t)s2;
 
     v1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (unsigned int *)&__pow2_lut;
-    v0 = v0 + 7236;
+    v0 = (unsigned int *)&ae_cache;
     a0 = *(uint32_t *)((char *)v1 + 12);
     v0 = (uintptr_t)v0 + (uintptr_t)s2;
     s4 = *(uint32_t *)((char *)v0 + 0);
@@ -54274,12 +54275,11 @@ int32_t tisp_ae_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    v0 = (unsigned int *)&__pow2_lut;
+    v0 = (unsigned int *)&ae_cache;
 
     local_14 = s1;
     s1 = (uint32_t *)&ae_info;
     local_24 = s5;
-    v0 = v0 + 7236;
     s5 = a0 << 2;
     local_2c = ra;
     local_28 = s6;
@@ -55290,8 +55290,7 @@ tisp_ae_api_set_comp0x10:
     v1 = 1;
     v0 = *(uint32_t *)((char *)v0 + 0);
     *(uint16_t *)((char *)v0 + 1992) = a1;
-    v0 = (unsigned int *)&__pow2_lut;
-    v0 = v0 + 7236;
+    v0 = (unsigned int *)&ae_cache;
     a0 = a0 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)a0 + 0);
 
@@ -55413,8 +55412,7 @@ uint32_t tisp_ae_api_get_scene_luma(uint32_t a0, uintptr_t a1)
     v0 = a0 + (uintptr_t)v0;
     s4 = a1;
     a1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (unsigned int *)&__pow2_lut;
-    v0 = v0 + 7236;
+    v0 = (unsigned int *)&ae_cache;
     a0 = a0 + (uintptr_t)v0;
     s2 = *(uint32_t *)((char *)a0 + 0);
     a0 = *(uint32_t *)((char *)a1 + 4);
@@ -55724,8 +55722,7 @@ int32_t tisp_ae_api_get_exp_list(uint32_t a0, uintptr_t a1, uintptr_t a2)
     v0 = a0 + (uintptr_t)v0;
 
     t0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (unsigned int *)&__pow2_lut;
-    v0 = v0 + 7236;
+    v0 = (unsigned int *)&ae_cache;
     a0 = a0 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)a0 + 0);
     v1 = 1;
@@ -55879,8 +55876,7 @@ int32_t tisp_ae_algo_init(uint32_t a0, uint32_t a1, uintptr_t a2)
     a1 = 1052;
     a0 = a0 * a1;
     v0 = *(uint32_t *)((char *)v0 + 500);
-    a1 = (uintptr_t)&sclk_name;
-    a1 = a1 + 7936;
+    a1 = (uintptr_t)&tisp_ae_hist_last;
     *(uint32_t *)((char *)a2 + 104) = v0;
     v0 = 3855;
     a2 = 4;
@@ -56253,10 +56249,9 @@ tisp_ae_algo_handle0x6b0:
     v0 = *(uint32_t *)((char *)v0 + 4);
     *(uint32_t *)((char *)v0 + 7512) = s8;
     *(uint32_t *)((char *)v0 + 7516) = 0;
-    v0 = (unsigned int *)&__pow2_lut;
+    v0 = (unsigned int *)&ta_custom_again_short;
 
 tisp_ae_algo_handle0x718:
-    v0 = v0 + 7228;
     v0 = (uintptr_t)v0 + (uintptr_t)s0;
 
     v0 = *(uint32_t *)((char *)v0 + 0);
@@ -56377,9 +56372,8 @@ int32_t tisp_ae_sepc_area(uint32_t a0, uintptr_t a1)
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
-    v0 = (unsigned int *)&__pow2_lut;
+    v0 = (unsigned int *)&ae_cache;
     a3 = a0 << 2;
-    v0 = v0 + 7236;
     v0 = (uintptr_t)a3 + (uintptr_t)v0;
 
     local_1c = s1;
@@ -58140,8 +58134,7 @@ int32_t tisp_af_api_get_metric(uint32_t a0, uintptr_t a1, uintptr_t a2, uintptr_
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
 
     v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = (unsigned int *)&sclk_name;
-    v1 = v1 + 15488;
+    v1 = (unsigned int *)&af_par_attr;
     t1 = *(uint32_t *)((char *)v0 + 0);
     a0 = (uintptr_t)t2 + (uintptr_t)v1;
     t0 = *(uint8_t *)((char *)a0 + 9);
@@ -58178,8 +58171,7 @@ int32_t tisp_af_api_get_attr(uint32_t a0, uintptr_t a1)
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
 
     v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = (unsigned int *)&sclk_name;
-    v1 = v1 + 15488;
+    v1 = (unsigned int *)&af_par_attr;
     a3 = *(uint32_t *)((char *)v0 + 0);
     a0 = t0 + (uintptr_t)v1;
     a2 = *(uint8_t *)((char *)a0 + 9);
@@ -112412,8 +112404,7 @@ int64_t tisp_set_csc_version(uint32_t a0)
     a0 = a0 + 11216;
     a0 = a0 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)a0 + 0);
-    s0 = (unsigned int *)&sclk_name;
-    s0 = s0 + 23432;
+    s0 = (unsigned int *)&CSC_BT601_LIMITED;
 
 tisp_set_csc_version0x60:
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53248, 31);
@@ -112811,8 +112802,7 @@ int32_t tisp_csc_api_get(uint32_t a0, uint32_t a1)
     v0 = v0 + 11244;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     v0 = *(uint32_t *)((char *)v0 + 0);
-    a1 = (uintptr_t)&sclk_name;
-    a1 = a1 + 23432;
+    a1 = (uintptr_t)&CSC_BT601_LIMITED;
 
 tisp_csc_api_get0x48:
     v0 = (unsigned int *)memcpy((void *)(uintptr_t)s0, (void *)(uintptr_t)a1, 92);
@@ -126481,9 +126471,8 @@ ispcore_core_ops_init0x47c:
 
 ispcore_core_ops_init0x4b0:
     a2 = *(uint32_t *)((char *)s0 + 424);
-    v0 = (unsigned int *)&sclk_name;
+    v0 = (unsigned int *)&isp_output_fmt;
     a0 = a2 * (uintptr_t)v1;
-    v0 = v0 + 24372;
     a1 = 0;
     t0 = 232;
     a2 = a0 + (uintptr_t)v0;
