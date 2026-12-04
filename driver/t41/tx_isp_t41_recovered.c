@@ -19004,6 +19004,7 @@ static int t41_tuning_ae_expr_set(unsigned int channel, uintptr_t user_ptr)
 {
     struct tx_isp_tuning_t41_ae_limits limits;
     u8 request[TX_ISP_TUNING_T41_AE_EXPR_BYTES];
+    int vendor_applied = 0;
     int ret;
 
     if (channel != 0 || !user_ptr)
@@ -19011,9 +19012,30 @@ static int t41_tuning_ae_expr_set(unsigned int channel, uintptr_t user_ptr)
     if (private_copy_from_user(request, (void __user *)user_ptr,
                                sizeof(request)))
         return -EFAULT;
+    /*
+     * #1177: the vendor AE (t41_vendor_ae, default) takes the request like
+     * the stock driver: tx_isp_ae_expoinfo_s_attr (0x8770) copies the 232
+     * bytes and calls tisp_s_ae_exprinfo_attr (0x6da00) ->
+     * api_ae_set_exprinfo_attr (0x2afd8) without any check, then sleeps
+     * 30 ms.  Only with a live AE (bank, state and ae_cache slot set up by
+     * the first AE frame); the open parse below keeps the safe-AE state and
+     * the Get report.
+     */
+    if (t41_vendor_ae > 0) {
+        u32 *info = (u32 *)(uintptr_t)ae_info[0];
+
+        if (t41_kernel_data_ptr(info) &&
+            t41_kernel_data_ptr((void *)(uintptr_t)info[0]) &&
+            t41_kernel_data_ptr((void *)(uintptr_t)info[1]) &&
+            t41_kernel_data_ptr(*(void **)(void *)ae_cache)) {
+            tisp_s_ae_exprinfo_attr(channel, (uintptr_t)request);
+            private_msleep(30);
+            vendor_applied = 1;
+        }
+    }
     ret = tx_isp_tuning_t41_ae_expr_parse(request, sizeof(request), &limits);
     if (ret)
-        return ret;
+        return vendor_applied ? 0 : ret;
     if (limits.unit) {
         if (limits.max_integration) {
             ret = t41_ae_us_to_lines(limits.max_integration,
@@ -54899,586 +54921,124 @@ api_ae_get_exprinfo_attr0x44c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002af98 origin=fragment_seed original=api_ae_set_exprinfo_attr */
+/*
+ * openimp #1177: rewritten from stock tx-isp-t41.ko (thingino vendor build,
+ * md5 10534b89) api_ae_set_exprinfo_attr 0x2afd8..0x2b5dc.  The lift lost
+ * every divu (us -> lines) and its caller tisp_s_ae_exprinfo_attr dropped
+ * the attr pointer, so a manual exposure never reached the vendor AE.
+ * attr = IMPISPAEExprInfo words as copied by tx_isp_ae_expoinfo_s_attr
+ * (0x8770, 232 bytes): [0] unit (1 = us), [1] AeMode, [2..5] IT/AG/DG/IspDG
+ * manual modes, [6..9] values, [10..17] min/max modes, [18..25] min/max
+ * values, [27..34] short-frame manual modes/values, [35..42] short min/max
+ * modes, [43..50] short min/max values.
+ * AE state (ae_info[ch][1]): +0x2609.. manual flags, +0x21a0.. manual
+ * values (tisp_ae_par_update_trig copies them into ae_cache when
+ * ae_cache[ch] +0x501 is set); AE bank (ae_info[ch][0]): +0x4da.. min/max
+ * flags, +0x1b8.. min/max values.
+ */
+static inline uint32_t t41_aee_us2l(uint32_t v, uint32_t unit, uint32_t us_per_line)
+{
+    /* stock divu has no zero trap (result undefined); never divide by 0 here */
+    if (!unit)
+        return v;
+    return us_per_line ? v / us_per_line : v;
+}
+
 int64_t api_ae_set_exprinfo_attr(uint32_t a0, uintptr_t a1)
 {
-    uintptr_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
-    uint32_t t0 = 0;
-    uintptr_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-    a2 = 160;
-    v0 = a0 * a2;
-    a3 = (uint32_t *)&tisp_par_info;
-    v1 = 983040;
-    v1 = v1 + 16960;
-
-    t2 = *(uint32_t *)((char *)a1 + 4);
-    a2 = (uintptr_t)v0 + (uintptr_t)a3;
-    t0 = *(uint32_t *)((char *)a2 + 48);
-    v0 = t0 & 65535;
-    v0 = (uintptr_t)v0 * (uintptr_t)v1;
-    v1 = *(uint16_t *)((char *)a2 + 74);
-    a2 = (uintptr_t)&ae_info;
-    v1 = (uintptr_t)v1 * t0;
-    t0 = a0 << 2;
-    a2 = t0 + a2;
-    v1 = (uintptr_t)v1 >> 16;
-
-    /* asm: 2afe0:	0043001b 	divu	zero,v0,v1 */
-
-    v0 = *(uint32_t *)((char *)a2 + 0);
-    a2 = 1;
-    t1 = *(uint32_t *)((char *)v0 + 4);
-
-    if (t2 != a2) { goto api_ae_set_exprinfo_attr0x340; }
-
-    *(uint8_t *)((char *)t1 + 9745) = t2;
-    t1 = *(uint32_t *)((char *)a1 + 0);
-
-    a2 = *(uint32_t *)((char *)(a1) + 24);
-    if (t1 == 0) { goto api_ae_set_exprinfo_attr0x78; }
-
-    /* asm: 2b008:	00c3001b 	divu	zero,a2,v1 */
-
-    /* asm: 2b00c:	00003012 	mflo	a2 */
-
-api_ae_set_exprinfo_attr0x78:
-    t1 = *(uint32_t *)((char *)v0 + 4);
-    *(uint32_t *)((char *)t1 + 8608) = a2;
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 28);
-    *(uint32_t *)((char *)a2 + 8612) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 32);
-    *(uint32_t *)((char *)a2 + 8616) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 36);
-    *(uint32_t *)((char *)a2 + 8620) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 0);
-
-    a2 = *(uint32_t *)((char *)(a1) + 124);
-    if (t1 == 0) { goto api_ae_set_exprinfo_attr0xb8; }
-
-    /* asm: 2b048:	00c3001b 	divu	zero,a2,v1 */
-
-    /* asm: 2b04c:	00003012 	mflo	a2 */
-
-api_ae_set_exprinfo_attr0xb8:
-    t1 = *(uint32_t *)((char *)v0 + 4);
-    *(uint32_t *)((char *)t1 + 8624) = a2;
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 128);
-    *(uint32_t *)((char *)a2 + 8628) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 132);
-    *(uint32_t *)((char *)a2 + 8632) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 136);
-    *(uint32_t *)((char *)a2 + 8636) = t1;
-
-api_ae_set_exprinfo_attr0xe4:
-    t1 = *(uint32_t *)((char *)a1 + 40);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x4a4; }
-
-    *(uint8_t *)((char *)a2 + 1242) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 0);
-
-    a2 = *(uint32_t *)((char *)(a1) + 72);
-    if (t1 == 0) { goto api_ae_set_exprinfo_attr0x10c; }
-
-    /* asm: 2b09c:	00c3001b 	divu	zero,a2,v1 */
-
-    /* asm: 2b0a0:	00003012 	mflo	a2 */
-
-api_ae_set_exprinfo_attr0x10c:
-    t1 = *(uint32_t *)((char *)v0 + 0);
-
-api_ae_set_exprinfo_attr0x110:
-    *(uint32_t *)((char *)t1 + 440) = a2;
-    t1 = *(uint32_t *)((char *)a1 + 44);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x4c0; }
-
-    *(uint8_t *)((char *)a2 + 1243) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    t1 = *(uint32_t *)((char *)a1 + 76);
-
-api_ae_set_exprinfo_attr0x130:
-    *(uint32_t *)((char *)a2 + 444) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 48);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x4d0; }
-
-    *(uint8_t *)((char *)a2 + 1244) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    t1 = *(uint32_t *)((char *)a1 + 80);
-
-api_ae_set_exprinfo_attr0x150:
-    *(uint32_t *)((char *)a2 + 448) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 52);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x4e0; }
-
-    *(uint8_t *)((char *)a2 + 1245) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    t1 = *(uint32_t *)((char *)a1 + 84);
-
-api_ae_set_exprinfo_attr0x170:
-    *(uint32_t *)((char *)a2 + 452) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 56);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x4f0; }
-
-    *(uint8_t *)((char *)a2 + 1246) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 0);
-
-    a2 = *(uint32_t *)((char *)(a1) + 88);
-    if (t1 == 0) { goto api_ae_set_exprinfo_attr0x19c; }
-
-    /* asm: 2b12c:	00c3001b 	divu	zero,a2,v1 */
-
-    /* asm: 2b130:	00003012 	mflo	a2 */
-
-api_ae_set_exprinfo_attr0x19c:
-    t1 = *(uint32_t *)((char *)v0 + 0);
-
-api_ae_set_exprinfo_attr0x1a0:
-    *(uint32_t *)((char *)t1 + 456) = a2;
-    t1 = *(uint32_t *)((char *)a1 + 60);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x50c; }
-
-    *(uint8_t *)((char *)a2 + 1247) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    t1 = *(uint32_t *)((char *)a1 + 92);
-    *(uint32_t *)((char *)a2 + 460) = t1;
-
-api_ae_set_exprinfo_attr0x1c4:
-    t1 = *(uint32_t *)((char *)a1 + 64);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x52c; }
-
-    *(uint8_t *)((char *)a2 + 1248) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    t1 = *(uint32_t *)((char *)a1 + 96);
-    *(uint32_t *)((char *)a2 + 464) = t1;
-
-api_ae_set_exprinfo_attr0x1e4:
-    t1 = *(uint32_t *)((char *)a1 + 68);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x54c; }
-
-    *(uint8_t *)((char *)a2 + 1249) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    t1 = *(uint32_t *)((char *)a1 + 100);
-    *(uint32_t *)((char *)a2 + 468) = t1;
-
-api_ae_set_exprinfo_attr0x204:
-    t1 = *(uint32_t *)((char *)a1 + 140);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x554; }
-
-    *(uint8_t *)((char *)a2 + 1250) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 0);
-
-    a2 = *(uint32_t *)((char *)(a1) + 172);
-    if (t1 == 0) { goto api_ae_set_exprinfo_attr0x22c; }
-
-    /* asm: 2b1bc:	00c3001b 	divu	zero,a2,v1 */
-
-    /* asm: 2b1c0:	00003012 	mflo	a2 */
-
-api_ae_set_exprinfo_attr0x22c:
-    t1 = *(uint32_t *)((char *)v0 + 0);
-
-api_ae_set_exprinfo_attr0x230:
-    *(uint32_t *)((char *)t1 + 472) = a2;
-    t2 = *(uint32_t *)((char *)a1 + 144);
-    t1 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t2 != t1) { goto api_ae_set_exprinfo_attr0x570; }
-
-    *(uint8_t *)((char *)a2 + 1251) = t2;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    t1 = *(uint32_t *)((char *)a1 + 176);
-
-api_ae_set_exprinfo_attr0x250:
-    *(uint32_t *)((char *)a2 + 476) = t1;
-    t2 = *(uint32_t *)((char *)a1 + 148);
-    t1 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t2 != t1) { goto api_ae_set_exprinfo_attr0x580; }
-
-    *(uint8_t *)((char *)a2 + 1252) = t2;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    t1 = *(uint32_t *)((char *)a1 + 180);
-
-api_ae_set_exprinfo_attr0x270:
-    *(uint32_t *)((char *)a2 + 480) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 152);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x590; }
-
-    *(uint8_t *)((char *)a2 + 1253) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    t1 = *(uint32_t *)((char *)a1 + 184);
-
-api_ae_set_exprinfo_attr0x290:
-    *(uint32_t *)((char *)a2 + 484) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 156);
-    t2 = 1;
-
-    a2 = *(uint32_t *)((char *)(v0) + 0);
-    if (t1 != t2) { goto api_ae_set_exprinfo_attr0x5a0; }
-
-    *(uint8_t *)((char *)a2 + 1254) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 0);
-
-    a2 = *(uint32_t *)((char *)(a1) + 188);
-    if (t1 == 0) { goto api_ae_set_exprinfo_attr0x2bc; }
-
-    /* asm: 2b24c:	00c3001b 	divu	zero,a2,v1 */
-
-    /* asm: 2b250:	00003012 	mflo	a2 */
-
-api_ae_set_exprinfo_attr0x2bc:
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint32_t *)((char *)v1 + 488) = a2;
-
-api_ae_set_exprinfo_attr0x2c4:
-    a2 = *(uint32_t *)((char *)a1 + 160);
-    t1 = 1;
-
-    v1 = *(uint32_t *)((char *)(v0) + 0);
-    if (a2 != t1) { goto api_ae_set_exprinfo_attr0x5c0; }
-
-    *(uint8_t *)((char *)v1 + 1255) = a2;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a2 = *(uint32_t *)((char *)a1 + 192);
-    *(uint32_t *)((char *)v1 + 492) = a2;
-
-api_ae_set_exprinfo_attr0x2e4:
-    a2 = *(uint32_t *)((char *)a1 + 164);
-    t1 = 1;
-
-    v1 = *(uint32_t *)((char *)(v0) + 0);
-    if (a2 != t1) { goto api_ae_set_exprinfo_attr0x5e0; }
-
-    *(uint8_t *)((char *)v1 + 1256) = a2;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint32_t *)((char *)a1 + 196);
-
-api_ae_set_exprinfo_attr0x300:
-    *(uint32_t *)((char *)v1 + 496) = a0;
-    a0 = *(uint32_t *)((char *)a1 + 168);
-    a2 = 1;
-
-    v1 = *(uint32_t *)((char *)(v0) + 0);
-    if (a0 != a2) { goto api_ae_set_exprinfo_attr0x5fc; }
-
-    *(uint8_t *)((char *)v1 + 1257) = a0;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint32_t *)((char *)a1 + 200);
-    *(uint32_t *)((char *)v0 + 500) = v1;
-
-api_ae_set_exprinfo_attr0x324:
-    v0 = ((char *)&ae_cache);
-
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = 1;
-
-    /* #189: delay slot of the OEM `jr ra`; the lift put the return in front of it and lost this statement */
-    *(uint8_t *)((char *)v0 + 1281) = v1;
-    return (int64_t)v0;
-
-api_ae_set_exprinfo_attr0x340:
-    *(uint8_t *)((char *)t1 + 9745) = 0;
-    t1 = *(uint32_t *)((char *)v0 + 4);
-    t2 = *(uint32_t *)((char *)a1 + 8);
-    *(uint8_t *)((char *)t1 + 9737) = t2;
-    t1 = *(uint32_t *)((char *)a1 + 8);
-
-    if (t1 != a2) { goto api_ae_set_exprinfo_attr0x378; }
-
-    t1 = *(uint32_t *)((char *)a1 + 0);
-
-    a2 = *(uint32_t *)((char *)(a1) + 24);
-    if (t1 == 0) { goto api_ae_set_exprinfo_attr0x370; }
-
-    /* asm: 2b300:	00c3001b 	divu	zero,a2,v1 */
-
-    /* asm: 2b304:	00003012 	mflo	a2 */
-
-api_ae_set_exprinfo_attr0x370:
-    t1 = *(uint32_t *)((char *)v0 + 4);
-    *(uint32_t *)((char *)t1 + 8608) = a2;
-
-api_ae_set_exprinfo_attr0x378:
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 12);
-    *(uint8_t *)((char *)a2 + 9738) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 12);
-    a2 = 1;
-
-    if (t1 != a2) { goto api_ae_set_exprinfo_attr0x3a0; }
-
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 28);
-    *(uint32_t *)((char *)a2 + 8612) = t1;
-
-api_ae_set_exprinfo_attr0x3a0:
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 20);
-    *(uint8_t *)((char *)a2 + 9740) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 20);
-    a2 = 1;
-
-    if (t1 != a2) { goto api_ae_set_exprinfo_attr0x3c8; }
-
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 36);
-    *(uint32_t *)((char *)a2 + 8620) = t1;
-
-api_ae_set_exprinfo_attr0x3c8:
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 16);
-    *(uint8_t *)((char *)a2 + 9739) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 16);
-    a2 = 1;
-
-    if (t1 != a2) { goto api_ae_set_exprinfo_attr0x3f0; }
-
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 32);
-    *(uint32_t *)((char *)a2 + 8616) = t1;
-
-api_ae_set_exprinfo_attr0x3f0:
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 108);
-    *(uint8_t *)((char *)a2 + 9741) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 108);
-    a2 = 1;
-
-    if (t1 != a2) { goto api_ae_set_exprinfo_attr0x428; }
-
-    t1 = *(uint32_t *)((char *)a1 + 0);
-
-    a2 = *(uint32_t *)((char *)(a1) + 124);
-    if (t1 == 0) { goto api_ae_set_exprinfo_attr0x420; }
-
-    /* asm: 2b3b0:	00c3001b 	divu	zero,a2,v1 */
-
-    /* asm: 2b3b4:	00003012 	mflo	a2 */
-
-api_ae_set_exprinfo_attr0x420:
-    t1 = *(uint32_t *)((char *)v0 + 4);
-    *(uint32_t *)((char *)t1 + 8624) = a2;
-
-api_ae_set_exprinfo_attr0x428:
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 112);
-    *(uint8_t *)((char *)a2 + 9742) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 112);
-    a2 = 1;
-
-    if (t1 != a2) { goto api_ae_set_exprinfo_attr0x450; }
-
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 128);
-    *(uint32_t *)((char *)a2 + 8628) = t1;
-
-api_ae_set_exprinfo_attr0x450:
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 120);
-    *(uint8_t *)((char *)a2 + 9744) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 120);
-    a2 = 1;
-
-    if (t1 != a2) { goto api_ae_set_exprinfo_attr0x478; }
-
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 136);
-    *(uint32_t *)((char *)a2 + 8636) = t1;
-
-api_ae_set_exprinfo_attr0x478:
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 116);
-    *(uint8_t *)((char *)a2 + 9743) = t1;
-    t1 = *(uint32_t *)((char *)a1 + 116);
-    a2 = 1;
-
-    if (t1 != a2) { goto api_ae_set_exprinfo_attr0xe4; }
-
-    a2 = *(uint32_t *)((char *)v0 + 4);
-    t1 = *(uint32_t *)((char *)a1 + 132);
-
-    *(uint32_t *)((char *)a2 + 8632) = t1;
-    goto api_ae_set_exprinfo_attr0xe4;
-
-api_ae_set_exprinfo_attr0x4a4:
-    *(uint8_t *)((char *)a2 + 1242) = 0;
-    a2 = 160;
-    t2 = a0 * a2;
-    t1 = *(uint32_t *)((char *)v0 + 0);
-    a2 = (uintptr_t)t2 + (uintptr_t)a3;
-
-    a2 = *(uint16_t *)((char *)(a2) + 60);
-    goto api_ae_set_exprinfo_attr0x110;
-
-api_ae_set_exprinfo_attr0x4c0:
-    *(uint8_t *)((char *)a2 + 1243) = 0;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-
-    t1 = 1024;
-    goto api_ae_set_exprinfo_attr0x130;
-
-api_ae_set_exprinfo_attr0x4d0:
-    *(uint8_t *)((char *)a2 + 1244) = 0;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-
-    t1 = 1024;
-    goto api_ae_set_exprinfo_attr0x150;
-
-api_ae_set_exprinfo_attr0x4e0:
-    *(uint8_t *)((char *)a2 + 1245) = 0;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-
-    t1 = 1024;
-    goto api_ae_set_exprinfo_attr0x170;
-
-api_ae_set_exprinfo_attr0x4f0:
-    *(uint8_t *)((char *)a2 + 1246) = 0;
-    a2 = 160;
-    t2 = a0 * a2;
-    t1 = *(uint32_t *)((char *)v0 + 0);
-    a2 = (uintptr_t)t2 + (uintptr_t)a3;
-
-    a2 = *(uint16_t *)((char *)(a2) + 76);
-    goto api_ae_set_exprinfo_attr0x1a0;
-
-api_ae_set_exprinfo_attr0x50c:
-    *(uint8_t *)((char *)a2 + 1247) = 0;
-    a2 = 160;
-    t2 = a0 * a2;
-    t1 = *(uint32_t *)((char *)v0 + 0);
-    a2 = (uintptr_t)t2 + (uintptr_t)a3;
-    a2 = *(uint32_t *)((char *)a2 + 32);
-
-    *(uint32_t *)((char *)t1 + 460) = a2;
-    goto api_ae_set_exprinfo_attr0x1c4;
-
-api_ae_set_exprinfo_attr0x52c:
-    *(uint8_t *)((char *)a2 + 1248) = 0;
-    a2 = 160;
-    t2 = a0 * a2;
-    t1 = *(uint32_t *)((char *)v0 + 0);
-    a2 = (uintptr_t)t2 + (uintptr_t)a3;
-    a2 = *(uint32_t *)((char *)a2 + 36);
-
-    *(uint32_t *)((char *)t1 + 464) = a2;
-    goto api_ae_set_exprinfo_attr0x1e4;
-
-api_ae_set_exprinfo_attr0x54c:
-    *(uint8_t *)((char *)a2 + 1249) = 0;
-    goto api_ae_set_exprinfo_attr0x204;
-
-api_ae_set_exprinfo_attr0x554:
-    *(uint8_t *)((char *)a2 + 1250) = 0;
-    a2 = 160;
-    t2 = a0 * a2;
-    t1 = *(uint32_t *)((char *)v0 + 0);
-    a2 = (uintptr_t)t2 + (uintptr_t)a3;
-
-    a2 = *(uint16_t *)((char *)(a2) + 86);
-    goto api_ae_set_exprinfo_attr0x230;
-
-api_ae_set_exprinfo_attr0x570:
-    *(uint8_t *)((char *)a2 + 1251) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-
-    t1 = 1024;
-    goto api_ae_set_exprinfo_attr0x250;
-
-api_ae_set_exprinfo_attr0x580:
-    *(uint8_t *)((char *)a2 + 1252) = t1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-
-    t1 = 1024;
-    goto api_ae_set_exprinfo_attr0x270;
-
-api_ae_set_exprinfo_attr0x590:
-    *(uint8_t *)((char *)a2 + 1253) = 0;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-
-    t1 = 1024;
-    goto api_ae_set_exprinfo_attr0x290;
-
-api_ae_set_exprinfo_attr0x5a0:
-    v1 = 160;
-    t1 = a0 * (uintptr_t)v1;
-
-    *(uint8_t *)((char *)a2 + 1254) = 0;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    v1 = (uintptr_t)t1 + (uintptr_t)a3;
-    v1 = *(uint16_t *)((char *)v1 + 88);
-
-    *(uint32_t *)((char *)a2 + 488) = v1;
-    goto api_ae_set_exprinfo_attr0x2c4;
-
-api_ae_set_exprinfo_attr0x5c0:
-    *(uint8_t *)((char *)v1 + 1255) = 0;
-    v1 = 160;
-    t1 = a0 * (uintptr_t)v1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    v1 = (uintptr_t)t1 + (uintptr_t)a3;
-    v1 = *(uint32_t *)((char *)v1 + 96);
-
-    *(uint32_t *)((char *)a2 + 492) = v1;
-    goto api_ae_set_exprinfo_attr0x2e4;
-
-api_ae_set_exprinfo_attr0x5e0:
-    a2 = 160;
-    t1 = a0 * a2;
-
-    *(uint8_t *)((char *)v1 + 1256) = 0;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = (uintptr_t)t1 + (uintptr_t)a3;
-
-    a0 = *(uint32_t *)((char *)(a0) + 36);
-    goto api_ae_set_exprinfo_attr0x300;
-
-api_ae_set_exprinfo_attr0x5fc:
-    *(uint8_t *)((char *)v1 + 1257) = 0;
-    goto api_ae_set_exprinfo_attr0x324;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    const uint32_t *at = (const uint32_t *)a1;
+    const unsigned char *par = tisp_par_info_storage + a0 * 160U;
+    uint32_t fps = *(const uint32_t *)(const void *)(par + 48);        /* 0x2aff8 */
+    uint32_t den = (*(const uint16_t *)(const void *)(par + 74) * fps) >> 16; /* 0x2b004..0x2b01c */
+    uint32_t upl = den ? ((fps & 0xffffU) * 1000000U) / den : 0;         /* 0x2b020 divu */
+    uint32_t *info = (uint32_t *)(uintptr_t)ae_info[a0];               /* .bss+15904 = ae_info */
+    unsigned char *st = (unsigned char *)(uintptr_t)info[1];
+    unsigned char *bk;
+    uint32_t u = at[0];
+
+#define AEE_W(p, off) (*(uint32_t *)(void *)((p) + (off)))
+    if (at[1] == 1) {                                                  /* AeMode manual */
+        st[9745] = 1;                                                  /* 0x2b038 */
+        AEE_W(st, 8608) = t41_aee_us2l(at[6], u, upl);
+        AEE_W(st, 8612) = at[7];
+        AEE_W(st, 8616) = at[8];
+        AEE_W(st, 8620) = at[9];
+        AEE_W(st, 8624) = t41_aee_us2l(at[31], u, upl);
+        AEE_W(st, 8628) = at[32];
+        AEE_W(st, 8632) = at[33];
+        AEE_W(st, 8636) = at[34];
+    } else {                                                           /* 0x2b318 */
+        st[9745] = 0;
+        st[9737] = (uint8_t)at[2];
+        if (at[2] == 1)
+            AEE_W(st, 8608) = t41_aee_us2l(at[6], u, upl);
+        st[9738] = (uint8_t)at[3];
+        if (at[3] == 1)
+            AEE_W(st, 8612) = at[7];
+        st[9740] = (uint8_t)at[5];
+        if (at[5] == 1)
+            AEE_W(st, 8620) = at[9];
+        st[9739] = (uint8_t)at[4];
+        if (at[4] == 1)
+            AEE_W(st, 8616) = at[8];
+        st[9741] = (uint8_t)at[27];
+        if (at[27] == 1)
+            AEE_W(st, 8624) = t41_aee_us2l(at[31], u, upl);
+        st[9742] = (uint8_t)at[28];
+        if (at[28] == 1)
+            AEE_W(st, 8628) = at[32];
+        st[9744] = (uint8_t)at[30];
+        if (at[30] == 1)
+            AEE_W(st, 8636) = at[34];
+        st[9743] = (uint8_t)at[29];                                    /* 0x2b458 */
+        if (at[29] == 1)
+            AEE_W(st, 8632) = at[33];
+    }
+    bk = (unsigned char *)(uintptr_t)info[0];
+    /* long frame min/max caps; auto = sensor limits from tisp_par_info */
+    bk[1242] = at[10] == 1;
+    AEE_W(bk, 440) = at[10] == 1 ? t41_aee_us2l(at[18], u, upl) :
+                     *(const uint16_t *)(const void *)(par + 60);     /* 0x2b494 */
+    bk[1243] = at[11] == 1;
+    AEE_W(bk, 444) = at[11] == 1 ? at[19] : 1024U;
+    bk[1244] = at[12] == 1;
+    AEE_W(bk, 448) = at[12] == 1 ? at[20] : 1024U;
+    bk[1245] = at[13] == 1;
+    AEE_W(bk, 452) = at[13] == 1 ? at[21] : 1024U;
+    bk[1246] = at[14] == 1;
+    AEE_W(bk, 456) = at[14] == 1 ? t41_aee_us2l(at[22], u, upl) :
+                     *(const uint16_t *)(const void *)(par + 76);     /* 0x2b4e0 */
+    bk[1247] = at[15] == 1;
+    AEE_W(bk, 460) = at[15] == 1 ? at[23] : AEE_W(par, 32);          /* 0x2b4f8 */
+    bk[1248] = at[16] == 1;
+    AEE_W(bk, 464) = at[16] == 1 ? at[24] : AEE_W(par, 36);          /* 0x2b518 */
+    bk[1249] = at[17] == 1;                                            /* auto: +468 kept */
+    if (at[17] == 1)
+        AEE_W(bk, 468) = at[25];
+    /* short frame min/max caps */
+    bk[1250] = at[35] == 1;
+    AEE_W(bk, 472) = at[35] == 1 ? t41_aee_us2l(at[43], u, upl) :
+                     *(const uint16_t *)(const void *)(par + 86);     /* 0x2b544 */
+    bk[1251] = 1;                    /* stock stores 1 in both branches (0x2b21c / 0x2b548) */
+    AEE_W(bk, 476) = at[36] == 1 ? at[44] : 1024U;
+    bk[1252] = 1;                    /* 0x2b23c / 0x2b558 */
+    AEE_W(bk, 480) = at[37] == 1 ? at[45] : 1024U;
+    bk[1253] = at[38] == 1;
+    AEE_W(bk, 484) = at[38] == 1 ? at[46] : 1024U;
+    bk[1254] = at[39] == 1;
+    AEE_W(bk, 488) = at[39] == 1 ? t41_aee_us2l(at[47], u, upl) :
+                     *(const uint16_t *)(const void *)(par + 88);     /* 0x2b58c */
+    bk[1255] = at[40] == 1;
+    AEE_W(bk, 492) = at[40] == 1 ? at[48] : AEE_W(par, 96);          /* 0x2b5ac */
+    bk[1256] = at[41] == 1;
+    AEE_W(bk, 496) = at[41] == 1 ? at[49] : AEE_W(par, 36);          /* 0x2b5d0 */
+    bk[1257] = at[42] == 1;                                            /* auto: +500 kept */
+    if (at[42] == 1)
+        AEE_W(bk, 500) = at[50];
+#undef AEE_W
+    /* 0x2b2fc: .rodata+7236 = ae_cache[ch]; trigger tisp_ae_par_update_trig */
+    *(uint8_t *)(*(unsigned char **)(void *)(ae_cache + a0 * 4) + 1281) = 1;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002b59c origin=model_output original=api_ae_get_tgain */
@@ -119169,7 +118729,8 @@ int32_t tisp_s_ae_exprinfo_attr(uint32_t a0, uintptr_t a1)
     uintptr_t *v0 = 0;
 
     *(uint32_t *)((char *)((*(uint32_t *)((char *)(uintptr_t)&tisp_tattr)) + (a0 << 2)) + 16) = (*(uint32_t *)((char *)(a1) + 0));
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)api_ae_set_exprinfo_attr)(a0);
+    /* #1177: stock 0x6da28 calls with a0 AND a1 (the attr pointer) unchanged */
+    v0 = (unsigned int *)(uintptr_t)api_ae_set_exprinfo_attr(a0, a1);
 
     v0 = 0;
 
