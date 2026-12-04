@@ -15,6 +15,15 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   main/sec getter, returning 0 like the vendor (tx-isp-t40.ko 0x85cc4). The lift had one parameter, called the getter
   with (0, NULL) and returned its -1, so the isp info proc dump never printed the antiflicker step/table. Not
   device-tested (host tests green; only the proc dump path calls it). T40 bit-exact baseline rebuilt after this fix.
+## 2026-12-04: DeepCode de-lift batches T23 / T40 / T41 and docs (openimp #539, #1173)
+
+- DeepCode / DeepSeek batches merged 2026-12-03 and 2026-12-04: T23 142 functions, T41 44, T40 33 turned into readable C
+  (named parameters, structured control flow, no register-style locals). Every batch is bit-exact: `check-soc.sh t23|t40|t41`
+  report only SAME (T40 1686, T41 1827..1830). Test-only follow-ups: the #1144 `vin_probe` guard accepts the de-lifted
+  `&vin->mlock` form, the #1129 printf-args mutation 6 also matches the de-lifted `ispcore_video_s_stream` call.
+- Driver comments no longer name userspace streamers or tools (de-lift review).
+- New user page `docs/T23_FAST_START.md` for the T23 `fast_start` / `frame_path` parameters (#1173); the technical text stays
+  in `driver/t23/README.md`.
 
 ## 2026-12-04: T41 de-lift, Sonnet pass over the DeepSeek SKIP list (openimp #539)
 

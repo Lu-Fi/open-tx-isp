@@ -79,6 +79,8 @@ Defaults of `tx-isp-t23.ko` in the release candidate. The switches are `0644` mo
 | `msca_flip_state` | read-only | Who flips each axis, as a bit mask: 1 sensor_h, 2 sensor_v, 4 isp_h, 8 isp_v. The sensor bits are set when the sensor accepted the flip event (sc2336p: register 0x3221), the ISP bits follow the MSCA mirror/flip word (0xd050). With image hflip and vflip both stages flip on T23 (`shvflip=1` only flips the lens-shading mesh), so an application that mirrors a crop window must apply both. Same parameter in `tx-isp-t31.ko` (bits for the sensor flip request of `apical_isp_hvflip_update` and the MSCA mask) |
 | `direct_mode` | 0 (read-only, load time) | 1 = IVDC direct mode: FrameSource channel 0 goes through the IVDC block to the encoder, as the vendor module (OpenIMP #767). Own parameter storage since #770: the lifted vendor code can no longer overwrite it. In direct mode HFLIP stays in the MSCA and VFLIP goes to the sensor (beyond vendor, #787) |
 | `ivdc_mem_line`, `ivdc_threshold_line` | 0 (read-only, load time) | IVDC ring height in lines and the lead threshold the frames carry; only used with `direct_mode=1` |
+| `frame_path` | 0 (read-only, load time) | 1 = the lifted vendor frame channel code (`/dev/framechanN`, pad events, core interrupt) instead of the default frame channels; not with `direct_mode=1` (openimp #1173) |
+| `fast_start` | 0 (read-only, load time) | 1 = kernel fast start: the vendor Zeratul prime of frame channel 0 right after the sensor module loads (implies `frame_path=1`, not with `direct_mode=1`); `init_vw` / `init_vh` / `nrvbs` give the channel size. Needs a matching OpenIMP `next`. User page: [docs/T23_FAST_START.md](docs/T23_FAST_START.md) |
 | `isp_memopt` | 0 (read-only, load time) | ISP memory optimisation flag of the vendor module (own storage, #770) |
 | `sensor_mount_flip` | 0 (read-only, load time) | Bit mask XORed into the sensor flip for sensor drivers that flip by themselves at init (thingino sc2336 / sc2336p with `shvflip=1`: use 3); keeps the orientation of the MSCA path, see #787 |
 | `ivdc_frames` | read-only | Channel 0 frames completed at the ISP frame start in direct mode (counter) |
@@ -151,6 +153,7 @@ driver cannot boot-loop the camera. thingino pins a release tag, not a commit SH
 ## Documentation
 
 - [OpenIMP wiki](https://github.com/Lu-Fi/openimp/wiki) (the whole open stack): module parameters, memory (rmem, ispmem, MMAP pool), troubleshooting, install and boot guard, release scheme; kernel-driver view: [open-tx-isp wiki](https://github.com/Lu-Fi/open-tx-isp/wiki).
+- [`docs/T23_FAST_START.md`](docs/T23_FAST_START.md): T23 kernel fast start (`fast_start=1`): what it does, how to enable, log lines, limits
 - [`docs/T31_ISP_ARCHITECTURE.md`](docs/T31_ISP_ARCHITECTURE.md): hardware and driver architecture
 - [`docs/ISP_SOC_ALGORITHM_VARIANCE.md`](docs/ISP_SOC_ALGORITHM_VARIANCE.md): algorithm differences between SoCs
 - [`docs/DRIVER_REUSE_PLAN.md`](docs/DRIVER_REUSE_PLAN.md), [`docs/SHARED_DRIVER_LIBRARY.md`](docs/SHARED_DRIVER_LIBRARY.md): shared code
