@@ -7403,7 +7403,7 @@ int64_t ispvic_frame_channel_s_stream(uintptr_t a0, uint32_t a1, uint32_t a2);
 int tx_isp_vic_probe(struct platform_device *pdev);
 int dump_isp_vic_frd_open(struct inode *inode, struct file *file);
 int isp_vic_frd_show(struct seq_file *m, void *unused);
-int32_t vic_sensor_ops_sync_sensor_attr(void *arg1, int32_t arg2);
+int32_t vic_sensor_ops_sync_sensor_attr(void *sd, int32_t attr_addr);
 int32_t tx_isp_vic_activate_subdev(uintptr_t a0);
 int64_t tx_isp_vic_start(uintptr_t a0, uint32_t a1);
 int32_t vic_core_ops_init(uintptr_t a0, uintptr_t a1);
@@ -7735,9 +7735,9 @@ int64_t sensor_alloc_integration_time(uint32_t integration_time,
                                       uintptr_t request_storage);
 int64_t sensor_alloc_integration_time_short(uint32_t integration_time,
                                             uintptr_t request_storage);
-uint32_t sensor_set_integration_time(uint32_t a0, uintptr_t a1);
+uint32_t sensor_set_integration_time(uint32_t it, uintptr_t state);
 void *sensor_set_integration_time_short(uint32_t it_short, uintptr_t state);
-uint32_t sensor_set_analog_gain(uint32_t a0, uintptr_t a1);
+uint32_t sensor_set_analog_gain(uint32_t gain, uintptr_t state);
 void *sensor_set_analog_gain_short(uint32_t gain, uintptr_t state);
 void *sensor_set_digital_gain(uint32_t gain, uintptr_t state);
 void* sensor_set_digital_gain_short(uint32_t a0, uintptr_t a1);
@@ -8105,7 +8105,7 @@ int32_t tisp_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, int32_t arg3, in
 int32_t tisp_log2_fixed_to_fixed_64(uint32_t value_low, uint32_t value_high, uint32_t in_precision, uint32_t out_precision);
 int32_t tisp_round_int64(int32_t arg1, int32_t arg2, int32_t arg3);
 unsigned int isp_tunning_poll(struct file *file, struct poll_table_struct *wait);
-int32_t isp_tunning_read(uintptr_t a0, uint32_t a1, uint32_t a2);
+int32_t isp_tunning_read(struct file *file, char __user *buf, size_t count);
 int32_t tisp_code_tuning_release(void);
 int32_t tisp_code_tuning_open(void);
 int32_t tisp_top_param_array_get(int32_t arg1, int32_t *arg2);
@@ -8880,7 +8880,7 @@ int64_t isp_mbus_to_bayer_isra_0(uintptr_t a0);
 int64_t isp_info_show_isra_4(uintptr_t a0) __asm__("isp_info_show.isra.4");
 #endif
 int64_t isp_info_show_isra_4(uintptr_t a0);
-int isp_core_debug_show(void *arg1);
+int isp_core_debug_show(struct seq_file *m);
 int64_t ispcore_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int32_t ispcore_activate_module(uintptr_t a0);
 int dump_msca_regs(void);
@@ -22328,7 +22328,7 @@ static ssize_t regtrace_tisp_read(struct file *file, char __user *buf, size_t co
     (void)ppos;
     printk(KERN_INFO "tx_isp_t40_recovered: tisp read count=%zu pid=%d comm=%s\n",
            count, current->pid, current->comm);
-    return isp_tunning_read((uintptr_t)file, (uint32_t)(uintptr_t)buf, (uint32_t)count);
+    return isp_tunning_read(file, buf, count);
 }
 
 static unsigned int regtrace_tisp_poll(struct file *file, poll_table *wait)
@@ -31298,6 +31298,11 @@ ispvic_frame_channel_s_stream0x310:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/* One 0x60-byte per-channel sensor-attribute copy in the VIC device. */
+struct t40_sensor_attr_slot {
+    uint8_t data[0x60];
+};
+
 /* VIC device allocated by tx_isp_vic_probe().  Only the slots the probe
  * seeds are named; the reserved runs preserve the OEM layout. */
 struct t40_vic_device {
@@ -31305,7 +31310,8 @@ struct t40_vic_device {
     void *proc_fops;                    /* +0x38: /proc file operations */
     uint8_t reserved_self[0x10c - 0x3c];
     struct t40_vic_device *self;        /* +0x10c: device self pointer */
-    uint8_t reserved_pre_state[0x234 - 0x110];
+    uint8_t reserved_sensor_attr[0x114 - 0x110];
+    struct t40_sensor_attr_slot sensor_attr[3]; /* +0x114: per-channel copies */
     uint32_t pre_state[3];              /* +0x234: channel mux pre-states */
     uint8_t reserved_run_state[0x24c - 0x240];
     uint32_t run_state[3];              /* +0x24c: channel mux run-states */
@@ -31421,11 +31427,27 @@ static void t40_isp_proc_vic_remove(void)
 
 
 
+/* Object the VIC subdev points at through its +0x48 slot; the OEM reads the
+ * per-channel index from its 16-bit field. */
+struct t40_vic_sync_source {
+    uint8_t reserved_054[0x54];
+    uint16_t channel;
+};
+
+/* T40 extended-subdev slots this VIC hook touches: +0x48 the source object
+ * above, +0x10c the VIC device. */
+struct t40_vic_sync_subdev {
+    uint8_t reserved_048[0x48];
+    struct t40_vic_sync_source *source;
+    uint8_t reserved_10c[0x10c - 0x4c];
+    struct t40_vic_device *dev;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001960 origin=model_output original=vic_sensor_ops_sync_sensor_attr */
 #line 31255
-int32_t vic_sensor_ops_sync_sensor_attr(void *arg1, int32_t arg2)
+int32_t vic_sensor_ops_sync_sensor_attr(void *sd, int32_t attr_addr)
 {
-    void *s0;
+    struct t40_vic_device *vic_dev;
     /*
      * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
      * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
@@ -31448,31 +31470,34 @@ int32_t vic_sensor_ops_sync_sensor_attr(void *arg1, int32_t arg2)
     void **const __p_38 = (void **)(void *)((char *)__frame + 0x38);
     int32_t *result;
 
-    if (arg1 == NULL || (uint32_t)arg1 >= 0xfffff001) {
+    if (sd == NULL || (uint32_t)sd >= 0xfffff001) {
         isp_printf(2, "[%s %d] The parameter is invalid!\n", "vic_sensor_ops_sync_sensor_attr", __LINE__);
         return 0xffffffea;
     }
 
-    s0 = *(void **)((char *)arg1 + 0x10c);
-    if (s0 == NULL || (uint32_t)s0 >= 0xfffff001) {
+    vic_dev = ((struct t40_vic_sync_subdev *)sd)->dev;
+    if (vic_dev == NULL || (uint32_t)(uintptr_t)vic_dev >= 0xfffff001) {
         isp_printf(2, "[%s %d] The parameter is invalid!\n", "vic_sensor_ops_sync_sensor_attr", __LINE__);
         return 0xffffffea;
     }
 
-    if (arg2 == 0) {
-        memset((char *)s0 + 0x114, 0, 0);
-        memset((char *)s0 + 0x174, 0, 0x60);
-        memset((char *)s0 + 0x1d4, 0, 0x60);
+    if (attr_addr == 0) {
+        /* The first slot clear is zero-length in the OEM code. */
+        memset(vic_dev->sensor_attr[0].data, 0, 0);
+        memset(vic_dev->sensor_attr[1].data, 0, 0x60);
+        memset(vic_dev->sensor_attr[2].data, 0, 0x60);
         return 0;
     }
 
-    (*__p_38) = *(void **)((char *)arg1 + 0x48);
-    (*__p_54) = *(uint16_t *)((char *)(*__p_38) + 0x54);
+    (*__p_38) = ((struct t40_vic_sync_subdev *)sd)->source;
+    (*__p_54) = ((struct t40_vic_sync_source *)(void *)(*__p_38))->channel;
     (*__p_70)[0] = (uint32_t)(*__p_54);
     
-    memcpy(__p_70, arg2, 0x60);
-    memcpy((uintptr_t)s0 + 0x114 + ((*__p_70)[0] * 0x60), arg2, 0x60);
-    *(int32_t *)((uintptr_t)s0 + (((*__p_54) + 0x8c) << 2) + 4) = 1;
+    /* The OEM carries the attribute pointer in the integer-typed argument;
+     * keeping that declared type reproduces the baseline's alias analysis. */
+    memcpy(__p_70, attr_addr, 0x60);
+    memcpy(vic_dev->sensor_attr[(*__p_70)[0]].data, attr_addr, 0x60);
+    vic_dev->pre_state[(*__p_54)] = 1;
     
     return 0;
 }
@@ -48940,76 +48965,25 @@ int64_t sensor_alloc_integration_time_short(uint32_t integration_time,
     return (int64_t)alloc_result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000107b8 origin=fragment_seed original=sensor_set_integration_time */
-uint32_t sensor_set_integration_time(uint32_t a0, uintptr_t a1)
-{
-    uint32_t *a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-    v1 = *(uint32_t *)((char *)a1 + 12);
-    a2 = 96;
-    v0 = (uintptr_t *)&g_ispcore;
-    a3 = (uintptr_t)v1 * (uintptr_t)a2;
-    v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    a2 = 4294901760;
-    v1 = (uintptr_t)a3 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)v1 + 368);
-    a3 = *(uint32_t *)((char *)v1 + 288);
-    a2 = (uintptr_t)a2 & (uintptr_t)a3;
-    a2 = a2 + a0;
-    *(uint32_t *)((char *)v1 + 288) = a2;
-    a2 = *(uint32_t *)((char *)v1 + 176);
-
-    int _bc_a0_1 = a0 == a2;
-    a2 = 72;
-    if (_bc_a0_1) { goto sensor_set_integration_time0x88; }
-
-    *(uint32_t *)((char *)v1 + 176) = a0;
-    a3 = *(uint32_t *)((char *)a1 + 12);
-    t0 = (uintptr_t)a3 * (uintptr_t)a2;
-    a3 = t0 + (uintptr_t)v0;
-    t0 = 1;
-    *(uint32_t *)((char *)a3 + 792) = t0;
-    a3 = *(uint32_t *)((char *)a1 + 12);
-    t1 = (uintptr_t)a3 * (uintptr_t)a2;
-    a3 = (uintptr_t)t1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a3 + 796) = a0;
-    a0 = *(uint32_t *)((char *)a1 + 12);
-    a3 = a0 * (uintptr_t)a2;
-    a0 = (uintptr_t)a3 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a0 + 816) = t0;
-    a0 = *(uint32_t *)((char *)a1 + 12);
-    v1 = *(uint32_t *)((char *)v1 + 288);
-    a1 = a0 * (uintptr_t)a2;
-    v0 = a1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 820) = v1;
-
-sensor_set_integration_time0x88:
-
-    /* asm: 10844:	00000000 	nop */
-
-    return (uint32_t)v0;
-}
-
 /*
- * The bound sensor attribute fields the sensor hooks update: the normal gain
- * words after the exposure limits, and the short-frame words (integration
- * time, gains) after the sensor-control callback table and the short
- * integration-time limits.
+ * The bound sensor attribute fields the sensor hooks update: the long
+ * integration time and the normal gain words after the exposure limits, and
+ * the short-frame words (integration time, gains) after the sensor-control
+ * callback table and the short integration-time limits.
  */
 struct t40_sensor_gain_attr {
     uint8_t reserved_000[160];
     uint32_t again;
     uint32_t dgain;
-    uint8_t reserved_0a8[104];
+    uint8_t reserved_0a8[8];
+    uint32_t integration_time;
+    uint8_t reserved_0b4[92];
     uint32_t integration_time_short;
     uint8_t reserved_114[4];
     uint32_t again_short;
-    uint8_t reserved_11c[20];
+    uint8_t reserved_11c[4];
+    uint32_t expo;          /* again << 16 | integration-time low word */
+    uint8_t reserved_124[12];
     uint32_t dgain_short;
 };
 
@@ -49018,6 +48992,15 @@ struct t40_sensor_gain_attr {
 struct t40_sensor_gain_video {
     struct t40_sensor_gain_attr *attr;
     uint8_t reserved_04[92];
+};
+
+/*
+ * The packed exposure update slot at the tail of each per-channel sensor
+ * write queue: the update flag and the again << 16 | integration-time word.
+ */
+struct t40_sensor_expo_slots {
+    uint32_t update;
+    uint32_t expo;
 };
 
 /*
@@ -49038,6 +49021,8 @@ struct t40_sensor_write_queue {
     uint32_t integration_time;
     uint32_t integration_time_short_update;
     uint32_t integration_time_short;
+    uint8_t reserved_328[8];
+    struct t40_sensor_expo_slots expo_slots;
 };
 
 /* The state object the sensor hooks receive: the index of the bound channel. */
@@ -49045,6 +49030,48 @@ struct t40_sensor_hook_state {
     uint8_t reserved_00[12];
     uint32_t channel;
 };
+
+/* WHOLE_DRIVER_CANDIDATE fn_00000000000107b8 origin=fragment_seed original=sensor_set_integration_time */
+uint32_t sensor_set_integration_time(uint32_t it, uintptr_t state)
+{
+    uintptr_t core = *(uint32_t *)((char *)&g_ispcore);
+    struct t40_sensor_gain_video *video =
+        (struct t40_sensor_gain_video *)(core + 368);
+    struct t40_sensor_hook_state *hook = (struct t40_sensor_hook_state *)state;
+    struct t40_sensor_gain_attr *attr = video[hook->channel].attr;
+    struct t40_sensor_write_queue *queue;
+    struct t40_sensor_expo_slots *expo_slots;
+
+    /* Pack the new integration time into the low word of expo (x4 scale). */
+    attr->expo = (attr->expo & 0xffff0000U) + (it << 2);
+
+    /* The OEM compares the stored word as an opaque pointer-sized token. */
+    void *stored_it = (void *)(uintptr_t)attr->integration_time;
+
+    if (stored_it == (void *)(uintptr_t)it)
+        return (uint32_t)core;   /* OEM returns the core object here */
+
+    attr->integration_time = it;
+
+    queue = (struct t40_sensor_write_queue *)
+        (core + (uintptr_t)hook->channel * 72);
+    queue->integration_time_update = 1;
+    queue = (struct t40_sensor_write_queue *)
+        (core + (uintptr_t)hook->channel * 72);
+    queue->integration_time = it;
+
+    expo_slots = (struct t40_sensor_expo_slots *)(core +
+        offsetof(struct t40_sensor_write_queue, expo_slots) +
+        (uintptr_t)hook->channel * 72);
+    expo_slots->update = 1;
+
+    queue = (struct t40_sensor_write_queue *)
+        (core + (uintptr_t)hook->channel * 72);
+    queue->expo_slots.expo = attr->expo;
+
+    return (uint32_t)(uintptr_t)queue;
+}
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010848 origin=fragment_seed original=sensor_set_integration_time_short */
 void *sensor_set_integration_time_short(uint32_t it_short, uintptr_t state)
@@ -49074,57 +49101,41 @@ void *sensor_set_integration_time_short(uint32_t it_short, uintptr_t state)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000108a0 origin=fragment_seed original=sensor_set_analog_gain */
-uint32_t sensor_set_analog_gain(uint32_t a0, uintptr_t a1)
+uint32_t sensor_set_analog_gain(uint32_t gain, uintptr_t state)
 {
-    uint32_t *a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t core = *(uint32_t *)((char *)&g_ispcore);
+    struct t40_sensor_gain_video *video =
+        (struct t40_sensor_gain_video *)(core + 368);
+    struct t40_sensor_gain_attr *attr = video[*(uint32_t *)state].attr;
+    struct t40_sensor_write_queue *queue;
+    struct t40_sensor_expo_slots *expo_slots;
+    void *stored_gain;
 
-    v1 = *(uint32_t *)((char *)a1 + 0);
-    a2 = 96;
-    v0 = (uintptr_t *)&g_ispcore;
-    a3 = (uintptr_t)v1 * (uintptr_t)a2;
-    v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v1 = (uintptr_t)a3 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)v1 + 368);
-    a3 = a0 << 16;
-    a2 = *(uint16_t *)((char *)v1 + 288);
-    a2 = (uintptr_t)a2 | (uintptr_t)a3;
-    *(uint32_t *)((char *)v1 + 288) = a2;
-    a2 = *(uint32_t *)((char *)v1 + 160);
+    /* Pack the new gain above the integration-time word. */
+    attr->expo = (uint32_t)((gain << 16) | (attr->expo & 0xffff));
 
-    int _bc_a2_1 = a2 == a0;
-    a2 = 72;
-    if (_bc_a2_1) { goto sensor_set_analog_gain0x84; }
+    /* The OEM compares the stored gain word as an opaque pointer-sized token. */
+    stored_gain = (void *)(uintptr_t)attr->again;
+    if (stored_gain == (void *)(uintptr_t)gain)
+        return (uint32_t)core;
 
-    *(uint32_t *)((char *)v1 + 160) = a0;
-    a3 = *(uint32_t *)((char *)a1 + 0);
-    t0 = (uintptr_t)a3 * (uintptr_t)a2;
-    a3 = t0 + (uintptr_t)v0;
-    t0 = 1;
-    *(uint32_t *)((char *)a3 + 768) = t0;
-    a3 = *(uint32_t *)((char *)a1 + 0);
-    t1 = (uintptr_t)a3 * (uintptr_t)a2;
-    a3 = (uintptr_t)t1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a3 + 772) = a0;
-    a0 = *(uint32_t *)((char *)a1 + 0);
-    a3 = a0 * (uintptr_t)a2;
-    a0 = (uintptr_t)a3 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a0 + 816) = t0;
-    a0 = *(uint32_t *)((char *)a1 + 0);
-    v1 = *(uint32_t *)((char *)v1 + 288);
-    a1 = a0 * (uintptr_t)a2;
-    v0 = a1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 820) = v1;
+    attr->again = gain;
 
-sensor_set_analog_gain0x84:
+    queue = (struct t40_sensor_write_queue *)
+        (core + (uintptr_t)*(uint32_t *)state * 72);
+    queue->again_update = 1;
+    queue = (struct t40_sensor_write_queue *)
+        (core + (uintptr_t)*(uint32_t *)state * 72);
+    queue->again = gain;
+    expo_slots = (struct t40_sensor_expo_slots *)(core +
+        offsetof(struct t40_sensor_write_queue, expo_slots) +
+        (uintptr_t)*(uint32_t *)state * 72);
+    expo_slots->update = 1;
+    queue = (struct t40_sensor_write_queue *)
+        (core + (uintptr_t)*(uint32_t *)state * 72);
+    queue->expo_slots.expo = attr->expo;
 
-    /* asm: 10928:	00000000 	nop */
-
-    return (uint32_t)v0;
+    return (uint32_t)(uintptr_t)queue;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001092c origin=fragment_seed original=sensor_set_analog_gain_short */
@@ -56536,56 +56547,24 @@ unsigned int isp_tunning_poll(struct file *file, struct poll_table_struct *wait)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000175d0 origin=fragment_seed original=isp_tunning_read */
-int32_t isp_tunning_read(uintptr_t a0, uint32_t a1, uint32_t a2)
+int32_t isp_tunning_read(struct file *file, char __user *buf, size_t count)
 {
-    uint32_t *a3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    void *copied;
 
-    v1 = *(uint32_t *)((char *)a0 + 32);
-    v1 = (uintptr_t)v1 & 128;
+    /* No pending poll value (or a non-blocking file): nothing to report. */
+    if ((file->f_flags & O_NONBLOCK) || !tispPollValue)
+        return 0;
 
-    v0 = -11;
-    if (v1 != 0) { goto isp_tunning_read0x80; }
+    /* The OEM read copies the whole requested length starting at the poll byte.
+     * The image keeps the copy result in a pointer-sized slot; any non-zero
+     * length is reported as -EFAULT. */
+    copied = (void *)__copy_user(buf, &tispPollValue, count);
+    if (count != 0)
+        copied = (void *)(uintptr_t)-EFAULT;
+    else
+        tispPollValue = 0;
 
-    v1 = (int32_t *)&tispPollValue;
-
-    a0 = *(uint8_t *)((char *)((char *)&tispPollValue));
-
-    a3 = a1 | a2;
-    if (a0 == 0) { goto isp_tunning_read0x80; }
-
-    a0 = a1 + a2;
-
-    a0 = a0 | (uintptr_t)a3;
-    a3 = 0;
-    v0 = a2;
-    a0 = a0 & (uintptr_t)a3;
-
-    a3 = a2;
-    if (a0 != 0) { goto isp_tunning_read0x60; }
-
-    v0 = (uintptr_t *)__copy_user((void *)(uintptr_t)a1, (void *)(uintptr_t)&tispPollValue, a2);
-
-    a3 = a2;
-
-isp_tunning_read0x60:
-    if (a3 != 0) { goto isp_tunning_read0x78; }
-
-    *(uint8_t *)((char *)((char *)&tispPollValue)) = 0;
-
-isp_tunning_read0x6c:
-    return (int32_t)v0;
-
-isp_tunning_read0x78:
-    v0 = -14;
-    goto isp_tunning_read0x6c;
-
-isp_tunning_read0x80:
-
-    /* asm: 17654:	00000000 	nop */
-
-    return 0;
+    return (int32_t)(uintptr_t)copied;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000017658 origin=model_output original=tisp_code_tuning_release */
@@ -115987,56 +115966,102 @@ isp_info_show_isra_40xee8:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/* The seq_file private word of the ISP debug files is the core device. */
+struct t40_isp_debug_seq {
+    uint8_t reserved_00[0x4c];
+    struct t40_isp_core_device *device;
+};
+
+/* The core device keeps a pointer to its embedded core object behind this area. */
+struct t40_isp_core_device {
+    uint8_t reserved_000[0x10c];
+    struct t40_isp_core_object *object;
+};
+
+/* Per-ISP running state; values below 4 mean the ISP is not streaming. */
+struct t40_isp_core_object {
+    uint8_t reserved_000[0x128];
+    int32_t state[2];
+};
+
+/* OEM vb-measure timestamps: two { seconds, microseconds } pairs per ISP,
+ * kept inside the AWB .data blob. */
+struct t40_frame_time {
+    int32_t sec;
+    int32_t usec;
+};
+
+struct t40_vb_timestamps {
+    struct t40_frame_time next[2];   /* tv_frame_start_next */
+    struct t40_frame_time start[2];  /* tv_frame_start */
+};
+
+struct t40_awb_vb_area {
+    uint8_t reserved_000[0x67e8];
+    struct t40_vb_timestamps timestamps;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000077ce4 origin=fragment_seed original=isp_core_debug_show */
-int isp_core_debug_show(void *arg1)
+int isp_core_debug_show(struct seq_file *m)
 {
-    void *v1;
-    void *s1 = NULL;
-    int *s1_1;
-    int *s0 = 0;
-    long var_28_1;
+    struct t40_isp_debug_seq *seq = (struct t40_isp_debug_seq *)m;
+    struct t40_isp_core_device *device;
+    struct t40_isp_core_object *core = NULL;
+    int32_t *state;
+    int32_t channel = 0;
+    long frame_interval;
     const char *fmt;
-    unsigned char type_val;
+    uint8_t debug_type;
 
     /* Read isp_core_debug_type as unsigned byte */
-    type_val = *(unsigned char *)&isp_core_debug_type;
+    debug_type = *(uint8_t *)&isp_core_debug_type;
 
-    if (type_val != 1) {
+    if (debug_type != 1) {
         /* Tail call to isp_info_show */
-        return isp_info_show_isra_4((uintptr_t)arg1);
+        return isp_info_show_isra_4((uintptr_t)m);
     }
 
-    v1 = *(void **)((char *)arg1 + 0x4c);
+    device = seq->device;
 
-    if (v1 != NULL && (unsigned int)v1 < 0xfffff001)
-        s1 = *(void **)((char *)v1 + 0x10c);
+    if (device != NULL && (unsigned int)(uintptr_t)device < 0xfffff001U)
+        core = device->object;
 
     /* Clear isp_core_debug_type */
     isp_core_debug_type = 0;
 
-    s1_1 = (int *)((char *)s1 + 0x128);
+    state = core->state;
 
-    while (1) {
-        if (data_a9960[(uintptr_t)s0] != 4) {
+    for (;;) {
+        /* Per-ISP vb-measure state; the recovered blob is zero, so this
+         * test is always true and only the error path is emitted. */
+        if (data_a9960[(uintptr_t)channel] != 4) {
             fmt = LC144;  /* "ISP[%d]==>>vb measure error\n" */
-            if (*s1_1 < 4)
+            if (*state < 4)
                 fmt = LC47;  /* "This ISP( %d ) Don't Wrok\n" */
-            private_seq_printf(arg1, fmt, s0);
+            private_seq_printf((int)(uintptr_t)m, (int)(uintptr_t)fmt, (int)channel);
         } else {
-            int idx = (uintptr_t)s0 << 3;
-            var_28_1 = *(int *)(((char *)&stMainAwbInterOri + 0x67f8) + idx) * 0xfff0bdc0L
-                      + *(int *)(((char *)&stMainAwbInterOri + 0x67e8) + idx) * 0xf4240L
-                      + *(int *)(((char *)&stMainAwbInterOri + 0x67ec) + idx)
-                      - *(int *)(((char *)&stMainAwbInterOri + 0x67fc) + idx);
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))private_seq_printf)((uintptr_t)(arg1), (uintptr_t)(LC143), (uintptr_t)(s0), (uintptr_t)(var_28_1));  /* "ISP[%d]==>>frame_interival:%ld, vb:%ld\n" */
+            int pair_offset = (uintptr_t)channel << 3;
+            /* OEM frame interval in microseconds: tv_frame_start_next's
+             * seconds are added and tv_frame_start's subtracted, then the
+             * next usec is added and the start usec subtracted. */
+            frame_interval =
+                *(int *)(((char *)&stMainAwbInterOri +
+                          offsetof(struct t40_awb_vb_area, timestamps.start[0].sec)) + pair_offset) * 0xfff0bdc0L
+                + *(int *)(((char *)&stMainAwbInterOri +
+                            offsetof(struct t40_awb_vb_area, timestamps.next[0].sec)) + pair_offset) * 0xf4240L
+                + *(int *)(((char *)&stMainAwbInterOri +
+                            offsetof(struct t40_awb_vb_area, timestamps.next[0].usec)) + pair_offset)
+                - *(int *)(((char *)&stMainAwbInterOri +
+                            offsetof(struct t40_awb_vb_area, timestamps.start[0].usec)) + pair_offset);
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))private_seq_printf)((uintptr_t)(m), (uintptr_t)(LC143), (uintptr_t)(channel), (uintptr_t)(frame_interval));  /* "ISP[%d]==>>frame_interival:%ld, vb:%ld\n" */
         }
 
-        s1_1++;
+        state++;
 
-        if (s0 != 0)
+        if (channel != 0)
             break;
 
-        s0 = 1;
+        channel = 1;
     }
 
     return 0;
