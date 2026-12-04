@@ -15,7 +15,10 @@ object (`r = r + 15960`).  Once the anchor is replaced by the real object, that 
 `r = r + N` with N in the stock .bss address range 12000..20999 right after such an assignment fails
 (the .data/.rodata anchors sclk_name / __pow2_lut are #1169 and excluded).
 --mutate: a new anchor access in a compiled function must fail, the same text inside `#if 0` must pass, and a
-double stock offset must fail."""
+double stock offset must fail.
+#1169 (data_anchor_sites): the .data / .rodata anchors &sclk_name / &__pow2_lut may only appear as a plain
+assignment (not followed by a stock section offset) or as the #1139 keep-alive operand; --mutate injects four
+such accesses (must fail) and a field access inside sclk_name (must pass)."""
 import os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -102,6 +105,43 @@ def double_offsets(text):
     return bad
 
 
+# openimp #1169: the same lift used the first stock .data / .rodata symbols (sclk_name, 12 B; __pow2_lut) for the
+# section base.  Allowed compiled uses: the #1139 keep-alive operand `"r"((uintptr_t)(&__pow2_lut))` and a plain
+# `r = (cast)&sclk_name;` / `r = (cast)&__pow2_lut;` that is not followed by `r = r + N` (N >= 12 for sclk_name,
+# i.e. past the object) before r is reassigned.  Anything else (anchor + N, anchor as memcpy/memset/printk
+# argument, anchor added to an index) fails: name the stock object (tx-isp-t41.ko 4bf4e6fb nm / section dump).
+DATA_ANCHORS = {'sclk_name': 12, '__pow2_lut': 132}
+KEEPALIVE = re.compile(r'"r"\(\(uintptr_t\)\(&__pow2_lut\)\)')
+
+
+def data_anchor_sites(text):
+    text = re.sub(r'/\*.*?\*/', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text, flags=re.S)
+    lines = [re.sub(r'//.*', '', l) for l in text.split('\n')]
+    asg = re.compile(r'^\s*(\w+)\s*=\s*\([^)]*\)\s*&(sclk_name|__pow2_lut);\s*$')
+    add = re.compile(r'^\s*(\w+)\s*=\s*(?:\([^)]*\))?\s*(\w+)\s*\+\s*(\d+)\s*;\s*$')
+    cur, bad = {}, []
+    for i, l in compiled_lines(lines):
+        if l and not l[0].isspace() and l[0] not in '{}#' and '(' in l and not l.rstrip().endswith(';'):
+            cur = {}
+        m = asg.match(l)
+        if m:
+            cur[m.group(1)] = m.group(2)
+            continue
+        m = add.match(l)
+        if m and m.group(1) == m.group(2) and m.group(1) in cur:
+            if int(m.group(3)) >= DATA_ANCHORS[cur[m.group(1)]]:
+                bad.append('line %d: %s = &%s, then + %s (stock section offset on the #1169 anchor)'
+                           % (i + 1, m.group(1), cur[m.group(1)], m.group(3)))
+            cur.pop(m.group(1), None)
+            continue
+        m = re.match(r'^\s*(\w+)\s*=', l)
+        if m:
+            cur.pop(m.group(1), None)
+        if re.search(r'&(sclk_name|__pow2_lut)\b', KEEPALIVE.sub('', l)):
+            bad.append('line %d: %s (#1169 anchor used other than a plain assignment)' % (i + 1, l.strip()[:100]))
+    return bad
+
+
 def load_baseline(path):
     b = {}
     for l in open(path):
@@ -114,7 +154,7 @@ def load_baseline(path):
 def check(text, base, quiet=False):
     got = scan(text)
     bad = ['%s: %d &ivdc_threshold_line uses, baseline %d' % (f, n, base.get(f, 0))
-           for f, n in sorted(got.items()) if n > base.get(f, 0)] + double_offsets(text)
+           for f, n in sorted(got.items()) if n > base.get(f, 0)] + double_offsets(text) + data_anchor_sites(text)
     if not quiet:
         for b in bad:
             print('FAIL t41_anchor_1167: ' + b)
@@ -165,6 +205,16 @@ def main():
     dbl = '    v0 = (unsigned int *)&af_info;\n    v0 = v0 + 15960;\n'
     if check(text[:m.end()] + dbl + text[m.end():], base, quiet=True)[0]:
         print('FAIL t41_anchor_1167: mutation (double stock offset after a named object) not caught')
+        return 1
+    for name, inj in (('.rodata anchor + stock offset', '    v0 = (unsigned int *)&__pow2_lut;\n    v0 = v0 + 7236;\n'),
+                      ('.data anchor + stock offset', '    v1 = (unsigned int *)&sclk_name;\n    v1 = v1 + 15488;\n'),
+                      ('.rodata anchor as memcpy source', '    memcpy((void *)a1, (void *)(uintptr_t)&__pow2_lut, 20);\n'),
+                      ('.data anchor as memcpy target', '    memcpy((void *)(uintptr_t)&sclk_name, (void *)a1, 92);\n')):
+        if check(text[:m.end()] + inj + text[m.end():], base, quiet=True)[0]:
+            print('FAIL t41_anchor_1167: mutation (#1169 %s) not caught' % name)
+            return 1
+    if not check(text[:m.end()] + '    v0 = (unsigned int *)&sclk_name;\n    v0 = v0 + 4;\n' + text[m.end():], base, quiet=True)[0]:
+        print('FAIL t41_anchor_1167: a field inside sclk_name (+4) was flagged')
         return 1
     print('t41_anchor_1167: mutations ok')
     return 0
