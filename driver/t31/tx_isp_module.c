@@ -6568,7 +6568,7 @@ static long tx_isp_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned 
         return ret;
     }
     case 0x40045626: {  // VIDIOC_GET_SENSOR_INFO - Simple success response (USERSPACE EXPECTS THIS!)
-        /* CRITICAL: Userspace (libimp/prudynt) expects this to return 1 for success
+        /* CRITICAL: Userspace (libimp) expects this to return 1 for success
          * The Binary Ninja implementation iterates through subdevs, but our sensor
          * subdev doesn't have the ioctl handler implemented yet, causing crashes.
          * Keep the simple stub until sensor ioctl handlers are fully implemented.

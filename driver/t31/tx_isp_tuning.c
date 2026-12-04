@@ -9122,7 +9122,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
 	             *   value == 1  -> bypass disabled
 	             *   value != 1  -> bypass enabled
 	             *
-	             * Prudynt commonly calls set_isp_bypass(1) during normal ISP
+	             * Userspace commonly calls set_isp_bypass(1) during normal ISP
 	             * streaming setup, which means "use full ISP pipeline" rather
 	             * than "enable raw bypass".
 	             */
@@ -17126,7 +17126,7 @@ int isp_m0_chardev_release(struct inode *inode, struct file *file)
     }
 
     /* OEM release only tears down the ioctl buffer.  Do not deinit the live
-     * tuning core here: prudynt closes this fd while streaming is still active,
+     * tuning core here: the streamer process closes this fd while streaming is still active,
      * and our non-OEM teardown was collapsing MSCA state mid-stream.
      */
     if (ourISPdev && ourISPdev->tuning_enabled == 3)

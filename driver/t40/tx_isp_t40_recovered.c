@@ -83027,7 +83027,7 @@ static int t40_writer_gamma_stop(unsigned int sensor)
 /*
  * T40-WRITER-FIX LSC opt-in context.
  *
- * Ported from the OEM module; oracle deepseek/work/eufy-oem/tx-isp-t40.ko,
+ * Ported from the OEM module; oracle: the OEM tx-isp-t40.ko,
  * tisp_lsc_* @ 0x36f50..0x389f0 (nm -W, .symtab complete).
  *
  * ---------------------------------------------------------------------------
