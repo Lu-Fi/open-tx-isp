@@ -5653,8 +5653,8 @@ int32_t ivdc_suspend_module(uintptr_t a0);
 int32_t ivdc_misc_open(void);
 int32_t ivdc_misc_release(void);
 int32_t ivdc_slake_module(uintptr_t arg1);
-int32_t ivdc_enable_irq(void *arg1);
-int32_t ivdc_disable_irq(void *arg1);
+int32_t ivdc_enable_irq(void *subdev);
+int32_t ivdc_disable_irq(void *subdev);
 int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3);
 int32_t fs_activate_module(uintptr_t fs_arg);
 int32_t __enqueue_in_driver(uintptr_t a0);
@@ -5827,7 +5827,7 @@ uint32_t fix_point_add_32(uint32_t a0, uint32_t a1, uint32_t a2);
 uint32_t fix_point_sub_32(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t fix_point_mult2_32(int32_t arg1, int32_t arg2, int32_t arg3);
 uint32_t fix_point_mult3_32(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
-int32_t fix_point_intp(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
+int32_t fix_point_intp(uint32_t point_pos, uint32_t x0, uint32_t x1, uint32_t y0, uint32_t y1);
 int32_t table_intp(uint32_t point_pos, uintptr_t table, uint32_t count, uint32_t x);
 int64_t tisp_simple_intp(uint32_t a0, uint32_t a1, uintptr_t a2);
 uint32_t tisp_simple_intp_int8(int32_t arg1, int32_t arg2, void *arg3);
@@ -5974,8 +5974,12 @@ int32_t tisp_ae_set_ev_list(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_ae_get_ev_list(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_set_at_list(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_ae_get_at_list(uint32_t a0, uintptr_t a1);
-int32_t tisp_ae_get_converge_step(uint32_t a0, uintptr_t a1);
-int32_t tisp_ae_set_converge_step(uint32_t a0, uintptr_t a1);
+struct t41_ae_bank;
+struct t41_ae_converge_steps;
+int32_t tisp_ae_get_converge_step(struct t41_ae_bank **bank_slot,
+                                  struct t41_ae_converge_steps *steps);
+int32_t tisp_ae_set_converge_step(struct t41_ae_bank **bank_slot,
+                                  const struct t41_ae_converge_steps *steps);
 int64_t tisp_ae_api_set_fps(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_api_get_fps(uint32_t a0, uintptr_t a1);
 int32_t tisp_af_pm_get_regsize(uint32_t a0, uintptr_t a1);
@@ -6519,7 +6523,7 @@ int32_t tisp_irsca_write_reg(uint32_t a0);
 int64_t tisp_irsca_para_calc(uint32_t a0);
 int32_t tisp_msca_init(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_msca_params_update(uint32_t a0);
-int32_t tisp_msca_param_array_set(uint32_t a0, uint32_t a1);
+int32_t tisp_msca_param_array_set(uint32_t dst_addr, uint32_t src_addr);
 int64_t tisp_set_scaler_level_control_set(uint32_t a0, uintptr_t a1);
 int tisp_irsca_remove(struct platform_device *pdev);
 int32_t tisp_msca_crop_api(uint32_t a0, uint32_t a1);
@@ -6673,7 +6677,9 @@ int64_t tisp_s_autozoom_control(uint32_t isp_params, const uint32_t *request);
 int32_t tisp_g_autozoom_control(uint32_t a0, uintptr_t a1);
 int64_t tisp_s_mscaler_mask_block_attr(uint32_t a0, uintptr_t a1);
 int tisp_g_mscaler_mask_block_attr(int arg1, char * arg2);
-int32_t tisp_s_osd_attr(uint32_t a0, uintptr_t a1);
+struct t41_osd_attr_request;
+int32_t tisp_s_osd_attr(uint32_t unused,
+                        const struct t41_osd_attr_request *request);
 int32_t tisp_g_osd_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_osd_block_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_osd_block_attr(int32_t arg1, char *arg2);
@@ -24907,49 +24913,74 @@ int32_t ivdc_slake_module(uintptr_t arg1)
 	return 0;
 }
 
+/*
+ * IRQ side of the IVDC sub-device: the irqdev block in the sub-device view
+ * holds the enable state and callbacks, sd->priv holds the register base and lock.
+ */
+struct t41_ivdc_irq_regs {
+	uint8_t pad_00[0x40];
+	uint32_t irq_mask;			/* +0x40 IVDC interrupt mask */
+};
+
+struct t41_ivdc_irq_priv {
+	uint8_t pad_000[0x110];
+	struct t41_ivdc_irq_regs *regs;		/* +0x110 register window */
+	uint8_t pad_114[0xa8];
+	spinlock_t lock;			/* +0x1bc */
+};
+
+struct t41_ivdc_irqdev {
+	uint8_t pad_00[0x18];
+	uint32_t enabled;			/* +0x18 IRQ unmasked */
+	uint8_t pad_1c[0x0c];
+	int32_t (*enable_irq)(struct t41_ivdc_irqdev *dev, unsigned long flags);	/* +0x28 */
+	int32_t (*disable_irq)(struct t41_ivdc_irqdev *dev, unsigned long flags);	/* +0x2c */
+};
+
+struct t41_ivdc_irq_sd {
+	uint8_t pad_00[0x84];
+	struct t41_ivdc_irqdev irqdev;		/* +0x84 */
+	uint8_t pad_b4[0x58];
+	struct t41_ivdc_irq_priv *priv;		/* +0x10c */
+};
+
+#define T41_IVDC_IRQ_MASK 0x244fc0ffU
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f100 origin=model_output original=ivdc_enable_irq */
-/* ivdc_enable_irq - enable IRQ handling for ivdc device */
-int32_t ivdc_enable_irq(void *arg1)
+/* ivdc_enable_irq - unmask the IVDC interrupt after the first stream-on. */
+int32_t ivdc_enable_irq(void *subdev)
 {
-    void *s2 = *(void **)(arg1 + 0x10c);
-    int32_t var_18 = 0;
-    
-    __private_spin_lock_irqsave(s2 + 0x1bc, &var_18);
-    
-    int32_t v0 = *(int32_t *)(arg1 + 0xac);
-    if (v0 != 0) {
-        if (*(int32_t *)(arg1 + 0x9c) == 0) {
-            /* function pointer call through v0 */
-            ((void (*)(int32_t, int32_t))v0)(arg1 + 0x84, 0);
-            *(int32_t *)(arg1 + 0x9c) = 1;
-            
-            void *v1 = (void *)(*(void **)((uintptr_t)s2 + 0x110));
-            *(int32_t *)(v1 + 0x40) = 0x244fc0ff;
-        }
+    struct t41_ivdc_irq_sd *sd = subdev;
+    struct t41_ivdc_irq_priv *priv = sd->priv;
+    unsigned long flags = 0;
+
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)&priv->lock,
+                                (uintptr_t)&flags);
+
+    if (sd->irqdev.enable_irq && sd->irqdev.enabled == 0) {
+        sd->irqdev.enable_irq(&sd->irqdev, 0);
+        sd->irqdev.enabled = 1;
+        priv->regs->irq_mask = T41_IVDC_IRQ_MASK;
     }
-    
-    /* Was argument-less: the callback above clobbered a0/a1. */
-    private_spin_unlock_irqrestore((char *)s2 + 0x1bc, (unsigned long)var_18);
-    
+
+    private_spin_unlock_irqrestore(&priv->lock, flags);
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f19c origin=model_output original=ivdc_disable_irq */
-int32_t ivdc_disable_irq(void *arg1) {
-    int32_t s1 = *(int32_t *)(arg1 + 0x10c) + 444;
-    int32_t var_18 = 0;
-    __private_spin_lock_irqsave(s1, &var_18);
-    
-    int32_t v0 = *(int32_t *)(arg1 + 0xb0);
-    
-    if (v0 != 0 && *(int32_t *)(arg1 + 0x9c) == 1) {
-        *(int32_t *)(arg1 + 0x9c) = 0;
-    }
-    
-    /* Was argument-less (stale a0/a1). */
-    return private_spin_unlock_irqrestore((void *)(uintptr_t)s1,
-                                          (unsigned long)var_18);
+int32_t ivdc_disable_irq(void *subdev)
+{
+    struct t41_ivdc_irq_sd *sd = subdev;
+    struct t41_ivdc_irq_priv *priv = sd->priv;
+    uint32_t lock_addr = (uint32_t)(uintptr_t)&priv->lock;
+    unsigned long flags = 0;
+
+    __private_spin_lock_irqsave(lock_addr, (uintptr_t)&flags);
+    if (sd->irqdev.disable_irq && sd->irqdev.enabled == 1)
+        sd->irqdev.enabled = 0;
+    return private_spin_unlock_irqrestore((void *)(uintptr_t)lock_addr, flags);
 }
+#line 24953
 
 /*
  * IVDC (direct ISP->encoder line buffer) pad, subdev and register window as seen by ivdc_pad_event_handle
@@ -37652,108 +37683,118 @@ int32_t fix_point_div_64(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uin
 #endif
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000017db4 origin=fragment_seed original=fix_point_intp */
-int32_t fix_point_intp(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000017db4 origin=fragment_seed original=fix_point_intp */
+/*
+ * Vendor fixed-point interpolation over the [x0,x1] -> [y0,y1] segment.  The
+ * stock long divide uses a zero dividend, so the quotient/remainder stay zero
+ * and the loop only shifts the fraction into acc; the vendor body still
+ * returns 0 (the t31 twin fix_point_intp keeps the same vendor-equal result).
+ * The lifted word pointers advance one uint32_t per step and the two error
+ * sites reuse scratch; both are kept to preserve the stock code generation
+ * (the same pointer-counter note applies to table_intp below).
+ */
+int32_t fix_point_intp(uint32_t point_pos, uint32_t x0, uint32_t x1, uint32_t y0, uint32_t y1)
 {
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t *v0 = 0;
-    uint32_t *v1 = 0;
-    uint32_t a0_tmp = 0;
-    uint32_t a2_tmp = 0;
-    uint32_t a3_tmp = 0;
-    uint32_t *i = 0;
+    uint32_t *acc = 0;
+    uint32_t *divisor = 0;
+    uint32_t *point_end = 0;
+    uint32_t x1_value = 0;
+    uint32_t *y0_value = 0;
+    uint32_t *scratch = 0;
+    uint32_t *carry = 0;
+    uint32_t dividend_lo = 0;
+    uint32_t dividend_hi = 0;
+    uint32_t shifted_hi = 0;
+    uint32_t *index = 0;
     uint32_t div_result = 0;
     uint32_t div_rem = 0;
 
     /* Prologue: save callee-saved regs */
-    v0 = a2 < a1; /* arg3 u< arg2 */
-    s2 = a0;
-    s1 = a1;
-    s3 = a2;
-    s4 = a3;
-    s0 = arg4;
+    scratch = x1 < x0; /* x1 u< x0 */
+    point_end = point_pos;
+    divisor = x0;
+    x1_value = x1;
+    y0_value = y0;
+    acc = y1;
 
-    if (v0 == 0) {
-        /* arg3 u>= arg2 */
-        if (s3 != s1) {
-            goto label_17e20;
+    if (scratch == 0) {
+        /* x1 u>= x0 */
+        if (x1_value != divisor) {
+            goto interpolate;
         }
-        /* arg3 == arg2 */
-        if (s4 != s0) {
-            v0 = 0x103;
+        /* x1 == x0 */
+        if (y0_value != acc) {
+            scratch = 0x103;
             ({ __asm__ volatile("" : : "r"("[%s %d] %s,%d: error\n"), "r"("fix_point_intp")); isp_printf(2, t41_pf_fpi, t41_pf_fpi_fn, 259, t41_pf_fpi_fn, 259); });	/* #1129: stock 0x17e48 / 0x17f30 */
             return 0;
         }
     } else {
-        /* arg3 u< arg2 */
-        v0 = 0xfe;
+        /* x1 u< x0 */
+        scratch = 0xfe;
         ({ __asm__ volatile("" : : "r"("[%s %d] %s,%d: error\n"), "r"("fix_point_intp")); isp_printf(2, t41_pf_fpi, t41_pf_fpi_fn, 254, t41_pf_fpi_fn, 254); });	/* #1129: stock 0x17e48 / 0x17f30 */
     }
 
-label_17e20:
-    s1 = s3 - (uintptr_t)s1; /* arg3 - arg2 */
+interpolate:
+    divisor = x1_value - (uintptr_t)divisor; /* x1 - x0 */
 
-    if (s4 != s0) {
-        /* arg4 != arg5 */
-        div_result = div64_u64(0, s1);
-        div64_u64_rem(0, s1, &div_rem);
+    if (y0_value != acc) {
+        /* y0 != y1 */
+        div_result = div64_u64(0, divisor);
+        div64_u64_rem(0, divisor, &div_rem);
         
-        /* mulu.dp.d(s1, div_result) -> hi:lo */
-        uint64_t mul_res = (uint64_t)(uintptr_t)s1 * (uint64_t)div_result;
+        /* mulu.dp.d(divisor, div_result) -> hi:lo */
+        uint64_t mul_res = (uint64_t)(uintptr_t)divisor * (uint64_t)div_result;
         uint32_t lo = (uint32_t)mul_res;
         uint32_t hi = (uint32_t)(mul_res >> 32);
         
-        a0_tmp = -lo;
-        a3_tmp = ((uintptr_t)v1 * (uintptr_t)s1) + hi;
-        a2_tmp = -a3_tmp;
-        v0 = 0 < a0_tmp;
-        a2_tmp = a2_tmp - (uintptr_t)v0;
-        v0 = 0;
+        dividend_lo = -lo;
+        shifted_hi = ((uintptr_t)carry * (uintptr_t)divisor) + hi;
+        dividend_hi = -shifted_hi;
+        scratch = 0 < dividend_lo;
+        dividend_hi = dividend_hi - (uintptr_t)scratch;
+        scratch = 0;
     } else {
-        a0_tmp = 0;
-        a2_tmp = 0;
-        v0 = 0;
+        dividend_lo = 0;
+        dividend_hi = 0;
+        scratch = 0;
         div_result = 0;
         div_rem = 0;
     }
 
-    i = 0;
-    while (i < s2) {
-        v1 = a0_tmp >> 31;
-        a3_tmp = a2_tmp << 1;
-        a3_tmp = (uintptr_t)v1 | a3_tmp;
-        a0_tmp = a0_tmp << 1;
-        a2_tmp = a3_tmp;
-        s0 = (uintptr_t)s0 << 1;
+    index = 0;
+    while (index < point_end) {
+        carry = dividend_lo >> 31;
+        shifted_hi = dividend_hi << 1;
+        shifted_hi = (uintptr_t)carry | shifted_hi;
+        dividend_lo = dividend_lo << 1;
+        dividend_hi = shifted_hi;
+        acc = (uintptr_t)acc << 1;
 
-        if (a3_tmp != 0 || s1 < a0_tmp) {
-            v1 = a0_tmp - (uintptr_t)s1;
-            v0 = a0_tmp < v1;
-            s0 = (uintptr_t)s0 | 1;
-            a0_tmp = v1;
-            a2_tmp = a3_tmp - (uintptr_t)v0;
-            i = i + 1;
+        if (shifted_hi != 0 || divisor < dividend_lo) {
+            carry = dividend_lo - (uintptr_t)divisor;
+            scratch = dividend_lo < carry;
+            acc = (uintptr_t)acc | 1;
+            dividend_lo = carry;
+            dividend_hi = shifted_hi - (uintptr_t)scratch;
+            index = index + 1;
         } else {
-            i = i + 1;
-            if (s1 == a0_tmp) {
-                s0 = ((uintptr_t)s0 | 1) << (((uintptr_t)s2 - 1 - ((uintptr_t)i - 1)) & 0x1f);
+            index = index + 1;
+            if (divisor == dividend_lo) {
+                acc = ((uintptr_t)acc | 1) << (((uintptr_t)point_end - 1 - ((uintptr_t)index - 1)) & 0x1f);
                 break;
             }
         }
     }
 
-    if (s4 != s0) {
-        v0 = 0x103;
+    if (y0_value != acc) {
+        scratch = 0x103;
         ({ __asm__ volatile("" : : "r"("[%s %d] %s,%d: error\n"), "r"("fix_point_intp")); isp_printf(2, t41_pf_fpi, t41_pf_fpi_fn, 259, t41_pf_fpi_fn, 259); });	/* #1129: stock 0x17e48 / 0x17f30 */
-        s0 = 0;
+        acc = 0;
     }
 
-    /* return div_result - (s0 | (div_result << div_rem)) */
+    /* return div_result - (acc | (div_result << div_rem)) */
     uint64_t shift_res = (uint64_t)div_result << div_rem;
-    v0 = div_result - (uint32_t)((uintptr_t)s0 | shift_res);
+    scratch = div_result - (uint32_t)((uintptr_t)acc | shift_res);
     
     return 0;
 }
@@ -57011,56 +57052,54 @@ tisp_ae_get_at_list0x1c:
     return 0;
 }
 
+/*
+ * AE convergence-step block used by IMPISPAeConvergeStep.  The AE bank slot
+ * points at a tune block whose first word is the AE parameter block; there
+ * the two convergence steps are 32-bit and the EV-step pair is 16-bit.
+ */
+struct t41_ae_tune {
+    uint8_t reserved_0000[0x664];
+    uint32_t converge_step;
+    uint32_t converge_step_hold;
+    uint8_t reserved_0668[0x75c - 0x66c];
+    uint16_t ev_step;
+    uint16_t ev_step_hold;
+};
+
+struct t41_ae_bank {
+    struct t41_ae_tune *tune;
+};
+
+struct t41_ae_converge_steps {
+    uint16_t step[4];
+};
+
+#line 69937
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ccc0 origin=fragment_seed original=tisp_ae_get_converge_step */
-int32_t tisp_ae_get_converge_step(uint32_t a0, uintptr_t a1)
+int32_t tisp_ae_get_converge_step(struct t41_ae_bank **bank_slot,
+                                  struct t41_ae_converge_steps *steps)
 {
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t41_ae_bank *bank = *bank_slot;
 
-    v0 = ((char *)&ae_info);
-
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint32_t *)((char *)v1 + 1636);
-    *(uint16_t *)((char *)a1 + 0) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint32_t *)((char *)v1 + 1640);
-    *(uint16_t *)((char *)a1 + 2) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint16_t *)((char *)v1 + 1884);
-    *(uint16_t *)((char *)a1 + 4) = v1;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = *(uint16_t *)((char *)v0 + 1886);
-    *(uint16_t *)((char *)a1 + 6) = v0;
-
-    v0 = 0;
+    steps->step[0] = bank->tune->converge_step;
+    steps->step[1] = bank->tune->converge_step_hold;
+    steps->step[2] = bank->tune->ev_step;
+    steps->step[3] = bank->tune->ev_step_hold;
 
     return 0;
 }
 
+#line 69964
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002cd0c origin=fragment_seed original=tisp_ae_set_converge_step */
-int32_t tisp_ae_set_converge_step(uint32_t a0, uintptr_t a1)
+int32_t tisp_ae_set_converge_step(struct t41_ae_bank **bank_slot,
+                                  const struct t41_ae_converge_steps *steps)
 {
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t41_ae_bank *bank = *bank_slot;
 
-    v0 = ((char *)&ae_info);
-
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    a0 = *(uint16_t *)((char *)a1 + 0);
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint32_t *)((char *)v1 + 1636) = a0;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint16_t *)((char *)a1 + 2);
-    *(uint32_t *)((char *)v1 + 1640) = a0;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint16_t *)((char *)a1 + 4);
-    *(uint16_t *)((char *)v1 + 1884) = a0;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint16_t *)((char *)a1 + 6);
-    *(uint16_t *)((char *)v0 + 1886) = v1;
-
-    v0 = 0;
+    bank->tune->converge_step = steps->step[0];
+    bank->tune->converge_step_hold = steps->step[1];
+    bank->tune->ev_step = steps->step[2];
+    bank->tune->ev_step_hold = steps->step[3];
 
     return 0;
 }
@@ -109187,18 +109226,18 @@ tisp_msca_params_update0x24c:
     return 0;
 }
 
+#define T41_MSCA_PARAM_BYTES 1976U	/* full MSCA parameter array (see _get) */
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006384c origin=fragment_seed original=tisp_msca_param_array_set */
-int32_t tisp_msca_param_array_set(uint32_t a0, uint32_t a1)
+/* Stage the 1976-byte array produced by tisp_msca_param_array_get, then reload. */
+int32_t tisp_msca_param_array_set(uint32_t dst_addr, uint32_t src_addr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    uintptr_t result = 0;
 
-    s0 = a0;
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)a0, (void *)(uintptr_t)a1, 1976);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_msca_params_update)(s0);
-
-    v0 = 0;
+    memcpy((void *)(uintptr_t)dst_addr, (const void *)(uintptr_t)src_addr,
+           T41_MSCA_PARAM_BYTES);
+    result = ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_msca_params_update)(dst_addr);
+    result = 0;
 
     return 0;
 }
@@ -118302,40 +118341,58 @@ int tisp_g_mscaler_mask_block_attr(int arg1, char * arg2) {
     return 0;
 }
 
+/*
+ * OSD attribute shadow behind tisp_s_osd_attr: eight per-picture enable
+ * bytes on a 16-byte stride, then the type/order/alpha bytes and the
+ * dirty mask covering all eight pictures.
+ */
+struct t41_osd_picture_shadow {
+    uint8_t enable;
+    uint8_t reserved[15];
+};
+
+struct t41_osd_attr_shadow {
+    uint8_t reserved_0000[0x9de];
+    struct t41_osd_picture_shadow picture[7];
+    uint8_t picture7_enable;
+    uint8_t reserved_a4f;
+    uint8_t type;
+    uint8_t order;
+    uint8_t alpha_disable;
+    uint8_t reserved_a53;
+    uint32_t dirty;
+};
+
+struct t41_osd_attr_request {
+    int32_t osd_type;
+    int32_t argb_type;
+    int32_t alpha_disable;
+};
+
+#line 148187
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006d020 origin=fragment_seed original=tisp_s_osd_attr */
-int32_t tisp_s_osd_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_s_osd_attr(uint32_t unused,
+                        const struct t41_osd_attr_request *request)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t41_osd_attr_shadow *shadow = (void *)0;
 
-    v0 = 0x0;
+    (void)unused;
 
-    a0 = *(uint8_t *)((char *)v0 + 2640);
-    v1 = *(uint32_t *)((char *)a1 + 0);
+    if (shadow->type != request->osd_type) {
+        shadow->picture[0].enable = 0;
+        shadow->picture[1].enable = 0;
+        shadow->picture[2].enable = 0;
+        shadow->picture[3].enable = 0;
+        shadow->picture[4].enable = 0;
+        shadow->picture[5].enable = 0;
+        shadow->picture[6].enable = 0;
+        shadow->picture7_enable = 0;
+        shadow->dirty = 0xff;
+    }
 
-    int _bc_a0_2 = a0 == v1;
-    v1 = 255;
-    if (_bc_a0_2) { goto tisp_s_osd_attr0x3c; }
-
-    *(uint8_t *)((char *)v0 + 2526) = 0;
-    *(uint8_t *)((char *)v0 + 2542) = 0;
-    *(uint8_t *)((char *)v0 + 2558) = 0;
-    *(uint8_t *)((char *)v0 + 2574) = 0;
-    *(uint8_t *)((char *)v0 + 2590) = 0;
-    *(uint8_t *)((char *)v0 + 2606) = 0;
-    *(uint8_t *)((char *)v0 + 2622) = 0;
-    *(uint8_t *)((char *)v0 + 2638) = 0;
-    *(uint32_t *)((char *)v0 + 2644) = v1;
-
-tisp_s_osd_attr0x3c:
-    v1 = *(uint32_t *)((char *)a1 + 0);
-    *(uint8_t *)((char *)v0 + 2640) = v1;
-    v1 = *(uint32_t *)((char *)a1 + 4);
-    *(uint8_t *)((char *)v0 + 2641) = v1;
-    v1 = *(uint32_t *)((char *)a1 + 8);
-    *(uint8_t *)((char *)v0 + 2642) = v1;
-
-    v0 = 0;
+    shadow->type = request->osd_type;
+    shadow->order = request->argb_type;
+    shadow->alpha_disable = request->alpha_disable;
 
     return 0;
 }
