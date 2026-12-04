@@ -29136,11 +29136,15 @@ int64_t sensor_alloc_integration_time_short(uint32_t a0, uintptr_t a1)
  * integration time.
  */
 struct t41_sensor_exposure_attr {
-    uint8_t reserved_000[176];
+    uint8_t reserved_000[160];
+    uint32_t again;                     /* +0x0a0 */
+    uint8_t reserved_0a4[0x0c];
     uint32_t integration_time;          /* +0x0b0 */
     uint8_t reserved_0b4[0x5c];
     uint32_t integration_time_short;    /* +0x110 */
-    uint8_t reserved_114[0x0c];
+    uint8_t reserved_114[4];
+    uint32_t again_short;               /* +0x118 */
+    uint8_t reserved_11c[4];
     uint32_t expo;                      /* +0x120 */
     uint32_t expo_short;                /* +0x124 */
 };
@@ -29168,7 +29172,12 @@ struct t41_sensor_hook_state {
  * each hold an update flag followed by the value delivered to the sensor.
  */
 struct t41_sensor_exposure_queue {
-    uint8_t reserved_000[500];
+    uint8_t reserved_000[476];
+    uint32_t again_update;                  /* +0x1dc */
+    uint32_t again;                         /* +0x1e0 */
+    uint32_t again_short_update;            /* +0x1e4 */
+    uint32_t again_short;                   /* +0x1e8 */
+    uint8_t reserved_1ec[8];
     uint32_t integration_time_update;       /* +0x1f4 */
     uint32_t integration_time;              /* +0x1f8 */
     uint32_t integration_time_short_update; /* +0x1fc */
@@ -29249,109 +29258,59 @@ uint32_t sensor_set_integration_time_short(uint32_t time, uintptr_t state)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012828 origin=fragment_seed original=sensor_set_analog_gain */
-uint32_t sensor_set_analog_gain(uint32_t a0, uintptr_t a1)
+uint32_t sensor_set_analog_gain(uint32_t gain, uintptr_t state)
 {
-    uint32_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t41_sensor_exposure_core *core =
+        (struct t41_sensor_exposure_core *)(uintptr_t)*(uint32_t *)((char *)&g_ispcore);
+    /* stock reads the channel from word 0 of the hook state (the integration-time hooks use +12) */
+    struct t41_sensor_exposure_attr *attr = core->video[*(uint32_t *)state].attr;
+    struct t41_sensor_exposure_queue *queue;
+    const void *old_gain;   /* pointer-typed copy keeps the stock compare operand order (bit-exact) */
 
-    v1 = *(uint32_t *)((char *)a1 + 0);
-    a2 = 96;
-    a3 = (uintptr_t)v1 * a2;
-    v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v1 = (uintptr_t)a3 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)v1 + 360);
-    a3 = a0 << 16;
-    a2 = *(uint16_t *)((char *)v1 + 288);
-    a2 = a2 | (uintptr_t)a3;
-    *(uint32_t *)((char *)v1 + 288) = a2;
-    a2 = *(uint32_t *)((char *)v1 + 160);
+    /* packed exposure word: high half = analog gain, low half = integration time */
+    attr->expo = (gain << 16) | *(uint16_t *)&attr->expo;
+    old_gain = (const void *)attr->again;
+    if (old_gain == (const void *)gain)
+        return (uint32_t)(uintptr_t)core;
 
-    int _bc_a2_1 = a2 == a0;
-    a2 = 80;
-    if (_bc_a2_1) { goto sensor_set_analog_gain0x84; }
-
-    *(uint32_t *)((char *)v1 + 160) = a0;
-    a3 = *(uint32_t *)((char *)a1 + 0);
-    t0 = (uintptr_t)a3 * a2;
-    a3 = t0 + (uintptr_t)v0;
-    t0 = 1;
-    *(uint32_t *)((char *)a3 + 476) = t0;
-    a3 = *(uint32_t *)((char *)a1 + 0);
-    t1 = (uintptr_t)a3 * a2;
-    a3 = (uintptr_t)t1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a3 + 480) = a0;
-    a0 = *(uint32_t *)((char *)a1 + 0);
-    a3 = a0 * a2;
-    a0 = (uintptr_t)a3 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a0 + 524) = t0;
-    a0 = *(uint32_t *)((char *)a1 + 0);
-    v1 = *(uint32_t *)((char *)v1 + 288);
-    a1 = a0 * a2;
-    v0 = a1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 528) = v1;
-
-sensor_set_analog_gain0x84:
-
-    /* asm: 128b0:	00000000 	nop */
-
-    return (uint32_t)v0;
+    attr->again = gain;
+    queue = (struct t41_sensor_exposure_queue *)((uintptr_t)core + *(uint32_t *)state * 80);
+    queue->again_update = 1;
+    queue = (struct t41_sensor_exposure_queue *)((uintptr_t)core + *(uint32_t *)state * 80);
+    queue->again = gain;
+    *(uint32_t *)((uintptr_t)core + offsetof(struct t41_sensor_exposure_queue, expo_update) +
+                  *(uint32_t *)state * 80) = 1;
+    queue = (struct t41_sensor_exposure_queue *)((uintptr_t)core + *(uint32_t *)state * 80);
+    queue->expo = attr->expo;
+    return (uint32_t)(uintptr_t)queue;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000128b4 origin=fragment_seed original=sensor_set_analog_gain_short */
-uint32_t sensor_set_analog_gain_short(uint32_t a0, uintptr_t a1)
+uint32_t sensor_set_analog_gain_short(uint32_t gain, uintptr_t state)
 {
-    uint32_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t41_sensor_exposure_core *core =
+        (struct t41_sensor_exposure_core *)(uintptr_t)*(uint32_t *)((char *)&g_ispcore);
+    /* stock reads the channel from word 0 of the hook state (the integration-time hooks use +12) */
+    struct t41_sensor_exposure_attr *attr = core->video[*(uint32_t *)state].attr;
+    struct t41_sensor_exposure_queue *queue;
+    const void *old_gain;   /* pointer-typed copy keeps the stock compare operand order (bit-exact) */
 
-    v1 = *(uint32_t *)((char *)a1 + 0);
-    a2 = 96;
-    a3 = (uintptr_t)v1 * a2;
-    v0 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v1 = (uintptr_t)a3 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)v1 + 360);
-    a3 = a0 << 16;
-    a2 = *(uint16_t *)((char *)v1 + 292);
-    a2 = a2 | (uintptr_t)a3;
-    *(uint32_t *)((char *)v1 + 292) = a2;
-    a2 = *(uint32_t *)((char *)v1 + 280);
+    /* packed exposure word: high half = analog gain, low half = integration time */
+    attr->expo_short = (gain << 16) | *(uint16_t *)&attr->expo_short;
+    old_gain = (const void *)attr->again_short;
+    if (old_gain == (const void *)gain)
+        return (uint32_t)(uintptr_t)core;
 
-    int _bc_a2_1 = a2 == a0;
-    a2 = 80;
-    if (_bc_a2_1) { goto sensor_set_analog_gain_short0x84; }
-
-    *(uint32_t *)((char *)v1 + 280) = a0;
-    a3 = *(uint32_t *)((char *)a1 + 0);
-    t0 = (uintptr_t)a3 * a2;
-    a3 = t0 + (uintptr_t)v0;
-    t0 = 1;
-    *(uint32_t *)((char *)a3 + 484) = t0;
-    a3 = *(uint32_t *)((char *)a1 + 0);
-    t1 = (uintptr_t)a3 * a2;
-    a3 = (uintptr_t)t1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a3 + 488) = a0;
-    a0 = *(uint32_t *)((char *)a1 + 0);
-    a3 = a0 * a2;
-    a0 = (uintptr_t)a3 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a0 + 532) = t0;
-    a0 = *(uint32_t *)((char *)a1 + 0);
-    v1 = *(uint32_t *)((char *)v1 + 292);
-    a1 = a0 * a2;
-    v0 = a1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 536) = v1;
-
-sensor_set_analog_gain_short0x84:
-
-    /* asm: 1293c:	00000000 	nop */
-
-    return (uint32_t)v0;
+    attr->again_short = gain;
+    queue = (struct t41_sensor_exposure_queue *)((uintptr_t)core + *(uint32_t *)state * 80);
+    queue->again_short_update = 1;
+    queue = (struct t41_sensor_exposure_queue *)((uintptr_t)core + *(uint32_t *)state * 80);
+    queue->again_short = gain;
+    *(uint32_t *)((uintptr_t)core + offsetof(struct t41_sensor_exposure_queue, expo_short_update) +
+                  *(uint32_t *)state * 80) = 1;
+    queue = (struct t41_sensor_exposure_queue *)((uintptr_t)core + *(uint32_t *)state * 80);
+    queue->expo_short = attr->expo_short;
+    return (uint32_t)(uintptr_t)queue;
 }
 
 /*
@@ -29364,6 +29323,8 @@ struct t41_sensor_gain_attr {
     uint8_t reserved_000[160];
     uint32_t again;
     uint32_t dgain;
+    uint8_t reserved_0a8[140];
+    uint32_t dgain_short;                   /* +0x134 */
 };
 
 struct t41_sensor_gain_video {
@@ -29386,6 +29347,9 @@ struct t41_sensor_write_queue {
     uint8_t reserved_000[492];
     uint32_t dgain_update;
     uint32_t dgain;
+    uint8_t reserved_1f4[40];
+    uint32_t dgain_short_update;            /* +0x21c */
+    uint32_t dgain_short;                   /* +0x220 */
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012940 origin=fragment_seed original=sensor_set_digital_gain */
@@ -29419,41 +29383,22 @@ void* sensor_set_digital_gain(uint32_t gain, uintptr_t state)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012998 origin=fragment_seed original=sensor_set_digital_gain_short */
-void* sensor_set_digital_gain_short(uint32_t a0, uintptr_t a1)
+void* sensor_set_digital_gain_short(uint32_t gain, uintptr_t state)
 {
-    uintptr_t a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t41_sensor_gain_core *core =
+        (struct t41_sensor_gain_core *)(uintptr_t)*(uint32_t *)((char *)&g_ispcore);
+    struct t41_sensor_gain_attr *attr = core->video[*(uint32_t *)state].attr;
+    struct t41_sensor_write_queue *queue;
 
+    if (attr->dgain_short == gain)
+        return attr;
 
-    v1 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    a2 = 96;
-    a3 = (uintptr_t)v0 * a2;
-    v0 = (uintptr_t)a3 + (uintptr_t)v1;
-    v0 = *(uint32_t *)((char *)v0 + 360);
-    a2 = *(uint32_t *)((char *)v0 + 308);
-
-    a3 = 80;
-    if (a2 == a0) { goto sensor_set_digital_gain_short0x50; }
-
-    *(uint32_t *)((char *)v0 + 308) = a0;
-    a2 = *(uint32_t *)((char *)a1 + 0);
-    v0 = a2 * (uintptr_t)a3;
-    a2 = (uintptr_t)v0 + (uintptr_t)v1;
-    v0 = 1;
-    *(uint32_t *)((char *)a2 + 540) = v0;
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    a1 = (uintptr_t)v0 * (uintptr_t)a3;
-    v0 = a1 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v0 + 544) = a0;
-
-sensor_set_digital_gain_short0x50:
-
-    /* asm: 129ec:	00000000 	nop */
-
-    return (void*)v0;
+    attr->dgain_short = gain;
+    *(uint32_t *)((uintptr_t)core + offsetof(struct t41_sensor_write_queue, dgain_short_update) +
+                  *(uint32_t *)state * 80) = 1;
+    queue = (struct t41_sensor_write_queue *)((uintptr_t)core + *(uint32_t *)state * 80);
+    queue->dgain_short = gain;
+    return queue;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000129f0 origin=fragment_seed original=sensor_get_normal_fps */
@@ -44571,229 +44516,85 @@ tisp_long_tgain_update0x23c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001db04 origin=fragment_seed original=tisp_short_tgain_update */
-int32_t tisp_short_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t tisp_short_tgain_update(uint32_t channel, uint32_t unused, uint32_t gain_lo, uint32_t gain_hi)
 {
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t bypass = ((uint32_t *)(void *)top_bypass_global)[channel];
 
-    v1 = (unsigned int *)&top_bypass_global;
-    v0 = a0 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
+    /* Only a changed short total gain (or a forced trigger) is passed on.
+     * The pointer-typed copies keep the stock compare operand order (bit-exact). */
+    if (*(uint8_t *)&force_triger == 0) {
+        const void *last_lo = (const void *)stgain_last[0], *last_hi = (const void *)stgain_last[1];
 
-    s3 = *(uint32_t *)((char *)v0 + 0);
-    v0 = *(uint8_t *)((char *)((char *)&force_triger));
-
-    int _bc_v0_2 = v0 != 0;
-    v0 = s3 & 8;
-    if (_bc_v0_2) { goto tisp_short_tgain_update0x58; }
-
-
-    v1 = *(uint32_t *)((char *)((char *)&stgain_last));
-
-    v0 = *(uint32_t *)((char *)((char *)&stgain_last + 0x4));
-    if (v1 != a2) { goto tisp_short_tgain_update0x54; }
-
-    if (v0 == a3) { goto tisp_short_tgain_update0xb4; }
-
-tisp_short_tgain_update0x54:
-    v0 = s3 & 8;
-
-tisp_short_tgain_update0x58:
-    int _bc_v0_8 = v0 != 0;
-    v0 = s3 & 1;
-    if (_bc_v0_8) { goto tisp_short_tgain_update0xb0; }
-
-    s0 = a3;
-    s1 = a2;
-
-    s2 = a0;
-    if (v0 != 0) { goto tisp_short_tgain_update0x80; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_blc_again_update)(a0, 1, a2);
-
-tisp_short_tgain_update0x80:
-    s3 = (s3 >> 23) & 0x1;
-
-    if (s3 != 0) { goto tisp_short_tgain_update0xa8; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_s_gain_update)(s2, 1, (uintptr_t)s1);
-
-
-tisp_short_tgain_update0xa8:
-    *(uint32_t *)((char *)((char *)&stgain_last)) = s1;
-    *(uint32_t *)((char *)((char *)&stgain_last + 0x4)) = s0;
-
-tisp_short_tgain_update0xb0:
-    return 0;   /* stock 0x1dc08: move v0,zero on every path (#1167) */
-
-tisp_short_tgain_update0xb4:
-
-    v0 = 0;
-
+        if (last_lo == (const void *)gain_lo && last_hi == (const void *)gain_hi)
+            return 0;
+    }
+    /* top bypass bit 3 (WDR) set: nothing to do, the last value is not updated */
+    if (bypass & 8)
+        return 0;   /* stock 0x1dc08: move v0,zero on every path (#1167) */
+    if ((bypass & 1) == 0)
+        tisp_blc_again_update(channel, 1, gain_lo);
+    if (((bypass >> 23) & 1) == 0)
+        tisp_dpc_s_gain_update(channel, 1, gain_lo);
+    stgain_last[0] = gain_lo;
+    stgain_last[1] = gain_hi;
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001dbd4 origin=fragment_seed original=tisp_long_ev_update */
-int32_t tisp_long_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t tisp_long_ev_update(uint32_t channel, uint32_t awb_arg, uint32_t ev_lo, uint32_t ev_hi)
 {
-    uint32_t local_24 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t bypass, wdr_bypass;
 
+    /* Only a changed (long) exposure value, or a forced trigger, is fanned out to the blocks.
+     * The pointer-typed copies keep the stock compare operand order (bit-exact). */
+    if (*(uint8_t *)&force_triger == 0) {
+        const void *last_lo = (const void *)ev_last[0], *last_hi = (const void *)ev_last[1];
 
-    v0 = *(uint8_t *)((char *)((char *)&force_triger));
-    local_24 = ra;
+        if (last_lo == (const void *)ev_lo && last_hi == (const void *)ev_hi)
+            return 0;
+    }
 
-    if (v0 != 0) { goto tisp_long_ev_update0x44; }
-
-    v0 = *(uint32_t *)((char *)((char *)&ev_last));
-
-    v1 = (unsigned int *)&top_bypass_global;
-    if (v0 != a2) { goto tisp_long_ev_update0x48; }
-
-    v0 = *(uint32_t *)((char *)((char *)&ev_last + 0x4));
-
-    if (v0 == a3) { goto tisp_long_ev_update0x170; }
-
-tisp_long_ev_update0x44:
-    v1 = (unsigned int *)&top_bypass_global;
-
-tisp_long_ev_update0x48:
-   s3 = *(uint32_t *)((char *)a0 + (uintptr_t)&top_bypass_global);
-    s0 = a3;
-    s1 = a2;
-    s2 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_awb_ev_update)(a0, a1, a2);
-
-    v0 = s3 & 1024;
-
-    int _bc_v0_10 = v0 != 0;
-    v0 = s3 & 512;
-    if (_bc_v0_10) { goto tisp_long_ev_update0x98; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_gamma_ev_update)(s2, 0, (uintptr_t)s1, (uintptr_t)s0);
-
-    v0 = s3 & 512;
-
-tisp_long_ev_update0x98:
-    int _bc_v0_13 = v0 != 0;
-    v0 = s3 & 128;
-    if (_bc_v0_13) { goto tisp_long_ev_update0xbc; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ccm_ev_update)(s2, 0, (uintptr_t)s1, (uintptr_t)s0);
-
-    v0 = s3 & 128;
-
-tisp_long_ev_update0xbc:
-    int _bc_v0_16 = v0 != 0;
-    v0 = s3 & 2048;
-    if (_bc_v0_16) { goto tisp_long_ev_update0xe0; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_adr_ev_update)(s2, 0, (uintptr_t)s1, (uintptr_t)s0);
-
-    v0 = s3 & 2048;
-
-tisp_long_ev_update0xe0:
-    int _bc_v0_19 = v0 != 0;
-    v0 = s3 & 32768;
-    if (_bc_v0_19) { goto tisp_long_ev_update0x104; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_defog_ev_update)(s2, 0, (uintptr_t)s1, (uintptr_t)s0);
-
-    v0 = s3 & 32768;
-
-tisp_long_ev_update0x104:
-    int _bc_v0_22 = v0 != 0;
-    v0 = s3 & 8;
-    if (_bc_v0_22) { goto tisp_long_ev_update0x128; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_ev_update)(s2, 0, (uintptr_t)s1, (uintptr_t)s0);
-
-    v0 = s3 & 8;
-
-tisp_long_ev_update0x128:
-    int _bc_v0_25 = v0 != 0;
-    v0 = (unsigned int *)&tisp_wdr_long_ev_update;
-    if (_bc_v0_25) { goto tisp_long_ev_update0x144; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_wdr_long_ev_update)(s2, 0, (uintptr_t)s1, (uintptr_t)s0);
-
-tisp_long_ev_update0x144:
-    s3 = (s3 >> 22) & 0x1;
-
-    v0 = (unsigned int *)&tisp_tmo_ev_update;
-    if (s3 != 0) { goto tisp_long_ev_update0x164; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_tmo_ev_update)(s2, 0, (uintptr_t)s1, (uintptr_t)s0);
-
-tisp_long_ev_update0x164:
-    *(uint32_t *)((char *)((char *)&ev_last)) = s1;
-    *(uint32_t *)((char *)((char *)&ev_last + 0x4)) = s0;
-    ra = local_24;
-
-tisp_long_ev_update0x170:
-
-    v0 = 0;
-
+    /* stock reads the top bypass word at byte offset `channel` (not channel * 4) */
+    bypass = *(uint32_t *)((char *)top_bypass_global + channel);
+    tisp_awb_ev_update(channel, awb_arg, ev_lo);
+    if ((bypass & 0x400) == 0)
+        tisp_gamma_ev_update(channel, 0, ev_lo, ev_hi);
+    if ((bypass & 0x200) == 0)
+        tisp_ccm_ev_update(channel, 0, ev_lo, ev_hi);
+    if ((bypass & 0x80) == 0)
+        tisp_adr_ev_update(channel, 0, ev_lo, ev_hi);
+    if ((bypass & 0x800) == 0)
+        tisp_defog_ev_update(channel, 0, ev_lo, ev_hi);
+    wdr_bypass = bypass & 0x8;
+    if ((bypass & 0x8000) == 0)
+        tisp_bcsh_ev_update(channel, 0, ev_lo, ev_hi);
+    if (wdr_bypass == 0)
+        tisp_wdr_long_ev_update(channel, 0, ev_lo, ev_hi);
+    if (((bypass >> 22) & 1) == 0)
+        tisp_tmo_ev_update(channel, 0, ev_lo, ev_hi);
+    ev_last[0] = ev_lo;
+    ev_last[1] = ev_hi;
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001dd64 origin=fragment_seed original=tisp_short_ev_update */
-int32_t tisp_short_ev_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t tisp_short_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, uint32_t ev_hi)
 {
-    uint32_t local_1c = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* stock 0x1dda4: top_bypass_global[channel] (bit 3 = WDR bypass); the lift read &ivdc_threshold_line (#1167) */
+    uint32_t bypass = ((uint32_t *)(void *)top_bypass_global)[channel];
 
-    v1 = 0x0;
+    /* Only a changed short exposure (or a forced trigger) reaches the WDR block.
+     * The pointer-typed copies keep the stock compare operand order (bit-exact). */
+    if (*(uint8_t *)&force_triger == 0) {
+        const void *last_lo = (const void *)sev_last[0], *last_hi = (const void *)sev_last[1];
 
-    v1 = *(uint8_t *)((char *)((char *)&force_triger));
-    local_1c = ra;
-    /* stock 0x1dda4: top_bypass_global[a0] (bit 3 = WDR bypass); the lift read &ivdc_threshold_line (#1167) */
-    v0 = (uintptr_t *)(uintptr_t)((uint32_t *)(void *)top_bypass_global)[a0];
-
-    if (v1 != 0) { goto tisp_short_ev_update0x4c; }
-
-    v1 = *(uint32_t *)((char *)((char *)&sev_last));
-
-    int _bc_v1_4 = v1 != a2;
-    v1 = *(uint32_t *)((char *)((char *)&sev_last + 0x4));
-    if (_bc_v1_4) { goto tisp_short_ev_update0x4c; }
-
-    if (v1 == a3) { goto tisp_short_ev_update0x78; }
-
-tisp_short_ev_update0x4c:
-    v0 = (uintptr_t)v0 & 8;
-    s0 = a3;
-
-    s1 = a2;
-    if (v0 != 0) { goto tisp_short_ev_update0x6c; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_wdr_short_ev_update)(a0, a1, a2, a3);
-
-tisp_short_ev_update0x6c:
-    *(uint32_t *)((char *)((char *)&sev_last)) = s1;
-    *(uint32_t *)((char *)((char *)&sev_last + 0x4)) = s0;
-    ra = local_1c;
-
-tisp_short_ev_update0x78:
-
-    v0 = 0;
-
+        if (last_lo == (const void *)ev_lo && last_hi == (const void *)ev_hi)
+            return 0;
+    }
+    if ((bypass & 8) == 0)
+        tisp_wdr_short_ev_update(channel, unused, ev_lo, ev_hi);
+    sev_last[0] = ev_lo;
+    sev_last[1] = ev_hi;
     return 0;
 }
 

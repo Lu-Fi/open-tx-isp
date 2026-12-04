@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-04: T41 de-lift, Opus pass over the remaining SKIP list (openimp #539)
+
+- `driver/t41/tx_isp_t41_recovered.c`: per-frame exposure fan-out `tisp_long_ev_update`, `tisp_short_ev_update`,
+  `tisp_short_tgain_update` and the sensor hooks `sensor_set_analog_gain`, `sensor_set_analog_gain_short`,
+  `sensor_set_digital_gain_short` rewritten as structured C with named bypass bits and the
+  `t41_sensor_exposure_*` / `t41_sensor_gain_*` views (new fields `again`, `again_short`, `again*_update`,
+  `dgain_short*`); bit-exact (check-soc t41 1827 SAME). No behaviour change.
+
 ## 2026-12-04: T40 de-lift, Opus pass over the remaining SKIP list (openimp #539)
 
 - `driver/t40/tx_isp_t40_recovered.c`: `csi_sensor_ops_sync_sensor_attr` and `ispcore_sync_sensor_attr` use the new
