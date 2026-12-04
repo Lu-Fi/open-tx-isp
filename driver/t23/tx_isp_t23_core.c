@@ -20359,7 +20359,9 @@ int32_t tisp_msca_api_set_osd(uint32_t a0, uintptr_t a1, uintptr_t a2);
 int32_t tisp_msca_api_set_mask(uint32_t a0, uintptr_t a1, uintptr_t a2);
 static int32_t tisp_msca_api_set_line(int32_t arg1, int16_t *arg2, void *arg3);
 int32_t tisp_msca_set_omi_api(uint32_t a0, uintptr_t a1);
-int32_t tisp_msca_api_set_mirr_flip(int32_t arg1, void *arg2);
+struct t23_msca_flip_scratch;
+int32_t tisp_msca_api_set_mirr_flip(int32_t msca,
+				    const struct t23_msca_flip_scratch *scratch);
 int32_t tisp_msca_api_get_fcrop(uint32_t a0, uintptr_t a1);
 int32_t tisp_msca_api_set_fcrop(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5);
 static int32_t tisp_msca_api_set_scaler_level_control(uint32_t a0, uintptr_t a1, uint32_t a2);
@@ -20888,7 +20890,7 @@ int32_t tiziano_mdns_init(uint32_t arg1, uint32_t arg2);
 int32_t tisp_api_mdns_y_filter_get(int32_t unused_pipe, uint32_t *enabled_out);
 int32_t tisp_api_mdns_y_filter_set(int32_t unused_pipe, const uint32_t *enabled_in);
 static int32_t tisp_api_mdns_share_mem(uint32_t *share_mem_out);
-static int32_t tisp_api_mdns_share_mem_en(uint32_t a0);
+static int32_t tisp_api_mdns_share_mem_en(uint32_t enable);
 static int32_t tisp_ipc_frame_done_interrupt_static(void);
 static int32_t tisp_top_init(int32_t arg1);
 static int32_t lib_tisp_debug_info(struct seq_file *m);
@@ -21053,7 +21055,8 @@ int32_t tisp_g_mscaler_mask_block_attr(uint32_t a0, uintptr_t a1);
 static int32_t tisp_s_osd_attr(int32_t unused, uint8_t *attr);
 int32_t tisp_g_osd_attr(int32_t arg0, uint32_t *arg2);
 static int32_t tisp_s_osd_block_attr(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_osd_block_attr(int32_t arg1, char *arg2);
+struct t23_osd_block_out;
+int32_t tisp_g_osd_block_attr(int32_t block, struct t23_osd_block_out *out);
 int32_t tisp_s_draw_block_attr(uint32_t a0, uintptr_t a1);
 static int32_t tisp_msca_state(void);
 static int32_t tisp_g_draw_block_attr(uint32_t a0, uintptr_t a1);
@@ -21380,38 +21383,71 @@ static void regtrace_t23_vic_quiesce_pdev(struct platform_device *pdev)
     iounmap(base);
 }
 
+/*
+ * VIC platform device (544 bytes): the recovered tx_isp_subdev/module prefix
+ * up to dev_priv, then the VIC state, lock and completion words.
+ */
+struct t23_vic_probe_device {
+	uint8_t pad_module[0x34];
+	const struct file_operations *debug_ops;	/* 0x34 */
+	uint8_t pad_irqdev[0x80 - 0x38];
+	uint32_t irq;					/* 0x80: tx_isp_irq_info.irq */
+	uint8_t pad_base[0xb8 - 0x84];
+	void __iomem *base;				/* 0xb8 */
+	uint8_t pad_dev_priv[0xd4 - 0xbc];
+	void *dev_priv;					/* 0xd4 */
+	uint8_t pad_state[0x12c - 0xd8];
+	int32_t state;					/* 0x12c: 1 = init */
+	uint8_t pad_lock[0x134 - 0x130];
+	uint8_t mlock[0x0c];				/* 0x134: spinlock + mutex */
+	uint8_t pad_complete[0x14c - 0x140];
+	struct completion frame_complete;		/* 0x14c */
+	struct mutex mlock2;				/* 0x158 */
+	uint8_t tail[544 - 0x158 - sizeof(struct mutex)];
+};
+
 static int regtrace_t23_probe_vic_safe(struct platform_device *pdev)
 {
-    unsigned char *vic = private_kmalloc(544, GFP_KERNEL);
+    struct t23_vic_probe_device *vic;
     int ret;
 
+    BUILD_BUG_ON(offsetof(struct t23_vic_probe_device, debug_ops) != 0x34);
+    BUILD_BUG_ON(offsetof(struct t23_vic_probe_device, irq) != 0x80);
+    BUILD_BUG_ON(offsetof(struct t23_vic_probe_device, base) != 0xb8);
+    BUILD_BUG_ON(offsetof(struct t23_vic_probe_device, dev_priv) != 0xd4);
+    BUILD_BUG_ON(offsetof(struct t23_vic_probe_device, state) != 0x12c);
+    BUILD_BUG_ON(offsetof(struct t23_vic_probe_device, mlock) != 0x134);
+    BUILD_BUG_ON(offsetof(struct t23_vic_probe_device, frame_complete) != 0x14c);
+    BUILD_BUG_ON(offsetof(struct t23_vic_probe_device, mlock2) != 0x158);
+    BUILD_BUG_ON(sizeof(struct t23_vic_probe_device) != 544);
+
+    vic = private_kmalloc(sizeof(*vic), GFP_KERNEL);
     if (!vic)
         return -ENOMEM;
-    memset(vic, 0, 544);
+    memset(vic, 0, sizeof(*vic));
     ret = tx_isp_subdev_init((uintptr_t)pdev, (uintptr_t)vic,
                              (uint32_t)(uintptr_t)&vic_subdev_ops);
     if (ret)
         goto fail;
     regtrace_t23_vic_quiesce_pdev(pdev);
-    ret = regtrace_t23_request_irq(pdev, vic);
+    ret = regtrace_t23_request_irq(pdev, (unsigned char *)vic);
     if (ret)
         goto fail;
-    ret = regtrace_t23_map_mem(pdev, vic, 0, 184, 0);
+    ret = regtrace_t23_map_mem(pdev, (unsigned char *)vic, 0, 184, 0);
     if (ret)
         goto fail;
-    *(uint32_t *)(vic + 52) = (uint32_t)(uintptr_t)&isp_vic_frd_fops;
-    *(uint32_t *)(vic + 212) = (uint32_t)(uintptr_t)vic;
-    *(uint32_t *)(vic + 300) = 1;
-    private_spin_lock_init((spinlock_t *)(vic + 308));
-    private_raw_mutex_init((struct mutex *)(vic + 308), "vic->mlock", 0);
-    private_raw_mutex_init((struct mutex *)(vic + 344), "vic->mlock2", 0);
-    private_init_completion((struct completion *)(vic + 332));
+    vic->debug_ops = &isp_vic_frd_fops;
+    vic->dev_priv = vic;
+    vic->state = 1;
+    private_spin_lock_init((spinlock_t *)vic->mlock);
+    private_raw_mutex_init((struct mutex *)vic->mlock, "vic->mlock", 0);
+    private_raw_mutex_init(&vic->mlock2, "vic->mlock2", 0);
+    private_init_completion(&vic->frame_complete);
     dump_vsd = (uintptr_t)vic;
-    test_addr = (uintptr_t)(vic + 128);
-    regtrace_t23_vic_sd = vic;
+    test_addr = (uintptr_t)&vic->irq;
+    regtrace_t23_vic_sd = (unsigned char *)vic;
     regtrace_t23_vic_dma_device = &pdev->dev;
-    printk(KERN_INFO "t23: safe probe vic sd=%p base=%p\n",
-           vic, (void *)(uintptr_t)*(uint32_t *)(vic + 184));
+    printk(KERN_INFO "t23: safe probe vic sd=%p base=%p\n", vic, vic->base);
     return 0;
 
 fail:
@@ -43853,41 +43889,59 @@ tisp_msca_set_omi_api0x120:
     return 0;
 }
 
+/*
+ * MSCA mirror/flip scratch record: three channel blocks, each with a
+ * horizontal and a vertical flip byte.  tisp_msca_api_set_mirr_flip() reads
+ * exactly these fields as 32-bit words; the flags are 0/1, so the overlapping
+ * word loads only alias the neighbouring flip byte.
+ */
+struct t23_msca_flip_scratch {
+	uint8_t reserved0[0x12];
+	uint8_t hflip0;
+	uint8_t vflip0;
+	uint8_t reserved1[0x25e];
+	uint8_t hflip1;
+	uint8_t vflip1;
+	uint8_t reserved2[0x25e];
+	uint8_t hflip2;
+	uint8_t vflip2;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001b22c origin=model_output original=tisp_msca_api_set_mirr_flip */
-int32_t tisp_msca_api_set_mirr_flip(int32_t arg1, void *arg2)
+int32_t tisp_msca_api_set_mirr_flip(int32_t msca,
+				    const struct t23_msca_flip_scratch *scratch)
 {
-	uint32_t t5 = zx_d((const uint8_t *)arg2 + 0x273);
-	uint32_t v1 = zx_d((const uint8_t *)arg2 + 0x4d3);
-	uint32_t t4 = zx_d((const uint8_t *)arg2 + 0x13);
-	uint32_t t3 = zx_d((const uint8_t *)arg2 + 0x4d2);
-	uint32_t v0 = zx_d((const uint8_t *)arg2 + 0x272);
-	uint32_t t2 = zx_d((const uint8_t *)arg2 + 0x12);
+	uint32_t vflip2 = zx_d(&scratch->vflip2);
+	uint32_t vflip1 = zx_d(&scratch->vflip1);
+	uint32_t vflip0 = zx_d(&scratch->vflip0);
+	uint32_t hflip2 = zx_d(&scratch->hflip2);
+	uint32_t hflip1 = zx_d(&scratch->hflip1);
+	uint32_t hflip0 = zx_d(&scratch->hflip0);
+	uint32_t flip_bits;
+	uint32_t reg_val;
+	uint32_t value;
 
-	/* Build the big OR value from shifted byte fields */
-	uint32_t a0 = (v1 << 0x1d) | (t5 << 0x1c) | (t4 << 0x1b) |
-		      (t3 << 0x1a) | (v0 << 0x19) | (t2 << 0x18) |
-		      (v1 << 0x15) | (t5 << 0x14) | (t4 << 0x13) |
-		      (t3 << 0x12);
+	(void)msca;
 
-	/* Combine with system_reg_read result masked */
-	uint32_t reg_val = system_reg_read(0xd050);
-	uint32_t s0 = (reg_val & 0xc00001ff) | a0 | (v0 << 0x11) | (t2 << 0x10);
+	/* bits 16..21 carry the channel flags, bits 24..29 repeat them */
+	flip_bits = (vflip2 << 0x1d) | (vflip1 << 0x1c) | (vflip0 << 0x1b) |
+		    (hflip2 << 0x1a) | (hflip1 << 0x19) | (hflip0 << 0x18) |
+		    (vflip2 << 0x15) | (vflip1 << 0x14) | (vflip0 << 0x13) |
+		    (hflip2 << 0x12);
 
-	/* Conditional: if dpc_s_con_par_array != 1, clear the low 5 bits */
-	uint32_t *a1 = s0 | 0x11;
-	if (dpc_s_con_par_array != 1)
-		a1 = s0;
+	reg_val = system_reg_read(0xd050);
+	value = (reg_val & 0xc00001ff) | flip_bits |
+		(hflip1 << 0x11) | (hflip0 << 0x10);
 
-	/* Write back; no update request for unchanged bits (see
+	/* write back; no update request for unchanged bits (see
 	 * msca_flip_skip_noop) */
-	if (regtrace_t23_msca_flip_skip_noop &&
-	    (uint32_t)(uintptr_t)a1 == reg_val) {
+	if (regtrace_t23_msca_flip_skip_noop && value == reg_val) {
 		t23_crumb(T23C_FLIP_SKIP, 1);
 		return 0;
 	}
-	t23_crumb_set(T23_CRUMB_W_D050, (u32)(uintptr_t)a1);
+	t23_crumb_set(T23_CRUMB_W_D050, value);
 	t23_crumb(T23C_FLIP_WRITE, 1);
-	system_reg_write(0xd050, a1);
+	system_reg_write(0xd050, value);
 	system_reg_write(0xd010, 1);
 
 	return 0;
@@ -80164,44 +80218,38 @@ static int32_t tisp_api_mdns_share_mem(uint32_t *share_mem_out)
     return 0;
 }
 
+/*
+ * MDNS top-level registers touched by the shared-buffer enable switch: the
+ * packed top control word (Y/UV filter and output-adjust modes), its
+ * auxiliary control word, the control/trigger word also written by
+ * tisp_mdns_reg_trigger(), and the top-control refresh strobe.
+ */
+#define T23_MDNS_CTRL		0x7804U
+#define T23_MDNS_TOP_CONTROL	0x7810U
+#define T23_MDNS_TOP_AUX	0x7814U
+#define T23_MDNS_TOP_REFRESH	0x7818U
+#define T23_MDNS_CTRL_RUN	0x111U
+#define T23_MDNS_TOP_ENABLE_MASK 0x11111111U
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064a54 origin=fragment_seed original=tisp_api_mdns_share_mem_en */
-static int32_t tisp_api_mdns_share_mem_en(uint32_t a0)
+static int32_t tisp_api_mdns_share_mem_en(uint32_t enable)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
+	enable &= 0xffU;
 
-    a0 = a0 & 255;
-    v0 = 1;
+	if (enable == 1U) {
+		system_reg_write(T23_MDNS_TOP_CONTROL,
+				 system_reg_read(T23_MDNS_TOP_CONTROL) &
+				 T23_MDNS_TOP_ENABLE_MASK);
+		system_reg_write(T23_MDNS_TOP_AUX, 0);
+		system_reg_write(T23_MDNS_CTRL,
+				 system_reg_read(T23_MDNS_CTRL) | 1U);
+	} else {
+		system_reg_write(T23_MDNS_CTRL, T23_MDNS_CTRL_RUN);
+		tisp_mdns_top_func_cfg(1);
+		system_reg_write(T23_MDNS_TOP_REFRESH, 1U);
+	}
 
-    s0 = (uintptr_t *)&system_reg_write;
-
-    s0 = (uintptr_t *)&system_reg_write;
-    if (a0 != v0) { goto tisp_api_mdns_share_mem_en0x68; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(30736);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(30736, (uintptr_t)v0 & (286326784 + 273));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)system_reg_write)(30740, 0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(30724);
-
-    a0 = 30724;
-    goto tisp_api_mdns_share_mem_en0x8c;
-
-tisp_api_mdns_share_mem_en0x68:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)system_reg_write)(30724, 273);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_top_func_cfg)(1);
-
-    a0 = 30744;
-
-tisp_api_mdns_share_mem_en0x8c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_write)(a0);
-
-    return tisp_mdns_reg_trigger();
-
-    return 0;
+	return tisp_mdns_reg_trigger();
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064b10 origin=fragment_seed original=tisp_ipc_frame_done_interrupt_static */
@@ -80777,23 +80825,6 @@ uint32_t tisp_switch_bin(uint32_t a0)
         ret = regtrace_t23_switch_bin_commit(day, night);
     return (uint32_t)ret;
 }
-
-/*
- * MSCA mirror/flip scratch record: three channel blocks, each with a
- * horizontal and a vertical flip byte.  tisp_msca_api_set_mirr_flip() reads
- * exactly these fields.
- */
-struct t23_msca_flip_scratch {
-	uint8_t reserved0[0x12];
-	uint8_t hflip0;
-	uint8_t vflip0;
-	uint8_t reserved1[0x25e];
-	uint8_t hflip1;
-	uint8_t vflip1;
-	uint8_t reserved2[0x25e];
-	uint8_t hflip2;
-	uint8_t vflip2;
-};
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000654b4 origin=model_output original=tisp_mirror_enable */
 /*
@@ -83360,40 +83391,93 @@ tisp_s_osd_block_attr0x290:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000067ccc origin=model_output original=tisp_g_osd_block_attr */
-int32_t tisp_g_osd_block_attr(int32_t arg1, char *arg2) {
-    (void)arg1;
-    memset(arg2, 0, 0x14);
+/*
+ * User block of GetOSDBlock (0x08000182), 20 bytes: index, enable, the
+ * geometry (x y w h), address and stride.  The stock getter reads the block
+ * index back from its just-cleared output block (the g_ctrl caller passes
+ * no index), so it always reports block 0.
+ */
+struct t23_osd_block_out {
+	uint8_t index;
+	uint8_t enable;
+	uint16_t x;
+	union {
+		struct {
+			uint16_t y;
+			uint16_t w;
+		} geo;
+		uint32_t word;
+	} yw;
+	uint16_t h;
+	int32_t addr;
+	uint16_t stride;
+	uint16_t reserved;
+};
 
-    uint8_t b = (uint8_t)arg2[0];
-    uint32_t base = (uint32_t)mscaler;
-    uint32_t addr = base + ((b + 0x88) << 4);
-    uint8_t v0 = ((uint8_t *)addr)[10];
+/* one mscaler OSD geometry slot: x y w h as u16 */
+struct t23_osd_geo {
+	uint16_t x;
+	uint16_t y;
+	uint16_t w;
+	uint16_t h;
+};
 
-    if (v0 != 1) {
-        ((void **)arg2)[1] = 0;
-        ((uint16_t *)(arg2 + 2))[0] = 0;
-        ((uint16_t *)(arg2 + 4))[0] = 0;
-        ((uint16_t *)(arg2 + 6))[0] = 0;
-        ((uint16_t *)(arg2 + 8))[0] = 0;
-        ((int32_t *)(arg2 + 12))[0] = 0;
-        ((uint16_t *)(arg2 + 16))[0] = 0;
-    } else {
-        ((void **)arg2)[1] = (char)v0;
+/* the geometry entry sits T23X_MSCA_MASK_OFF bytes into its OSD slot */
+struct t23_osd_geo_slot {
+	uint8_t reserved[T23X_MSCA_MASK_OFF];
+	struct t23_osd_geo geo;
+};
 
-        uint32_t off_base = base + ((b + 0x15) << 4);
-        ((uint16_t *)(arg2 + 2))[0] = ((uint16_t *)(off_base + 1836))[0];
-        ((uint16_t *)(arg2 + 4))[0] = ((uint16_t *)(off_base + 1838))[0];
-        ((uint16_t *)(arg2 + 6))[0] = ((uint16_t *)(off_base + 1840))[0];
-        ((uint16_t *)(arg2 + 8))[0] = ((uint16_t *)(off_base + 1842))[0];
+/* one mscaler OSD picture slot (the geometry lives in another slot) */
+struct t23_osd_dat {
+	uint32_t reserved;
+	uint32_t addr;
+	uint16_t stride;
+	uint8_t enable;
+	uint8_t reserved2;
+};
 
-        int32_t val = ((uintptr_t *)(uintptr_t)(addr))[1] - 0x80000000;
-        ((int32_t *)(arg2 + 12))[0] = val;
+/*
+ * GetOSDBlock (0x08000182).  The stock getter reads the block index back
+ * from its just-cleared output block (the g_ctrl caller passes no index),
+ * so it always reports block 0.
+ */
+int32_t tisp_g_osd_block_attr(int32_t block, struct t23_osd_block_out *out)
+{
+	const struct t23_osd_dat *pic;
+	const struct t23_osd_geo_slot *geom;
+	uint32_t mscaler_base;
+	uint8_t index;
 
-        ((uint16_t *)(arg2 + 16))[0] = ((uint16_t *)(addr + 8))[0];
-    }
-
-    return 0;
+	(void)block;
+	memset(out, 0, sizeof(*out));
+	index = out->index;
+	mscaler_base = (uint32_t)(uintptr_t)mscaler;
+	/* picture slots start at slot 136 of the 16-byte mscaler OSD table */
+	pic = (const struct t23_osd_dat *)(mscaler_base + ((index + 136U) << 4));
+	if (pic->enable != 1) {
+		out->yw.word = 0;
+		out->x = 0;
+		out->h = 0;
+		out->addr = 0;
+		out->stride = 0;
+	} else {
+		/*
+		 * The stock 32-bit enable store lands on the y/w pair; the
+		 * geometry loads below overwrite it.
+		 */
+		out->yw.word = 1;
+		/* geometry slots start at slot 21 of the same table */
+		geom = (const struct t23_osd_geo_slot *)
+			(mscaler_base + ((index + 21U) << 4));
+		out->x = geom->geo.x;
+		out->yw.geo.y = geom->geo.y;
+		out->yw.geo.w = geom->geo.w;
+		out->h = geom->geo.h;
+		out->addr = (int32_t)(pic->addr + 0x80000000U);
+		out->stride = pic->stride;
+	}
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067d94 origin=fragment_seed original=tisp_s_draw_block_attr */
