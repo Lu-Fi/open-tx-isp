@@ -41982,180 +41982,54 @@ int32_t tisp_long_again_update(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d8a8 origin=fragment_seed original=tisp_long_tgain_update */
-int32_t tisp_long_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+int32_t tisp_long_tgain_update(uint32_t channel, uint32_t unused, uint32_t gain_lo, uint32_t gain_hi)
 {
-    uint32_t local_24 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t bypass = ((uint32_t *)(void *)top_bypass_global)[channel];
 
-    v1 = (unsigned int *)&top_bypass_global;
-    v0 = a0 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
+    /* Only a changed long total gain (or a forced trigger) is fanned out to the blocks.
+     * The pointer-typed copies keep the stock compare operand order. */
+    if (*(uint8_t *)&force_triger == 0) {
+        const void *last_lo = (const void *)((uint32_t *)(void *)tgain_last)[0];
+        const void *last_hi = (const void *)((uint32_t *)(void *)tgain_last)[1];
 
-    local_24 = ra;
-    s2 = *(uint32_t *)((char *)v0 + 0);
-    v0 = *(uint8_t *)((char *)((char *)&force_triger));
+        if (last_lo == (const void *)gain_lo && last_hi == (const void *)gain_hi)
+            return 0;
+    }
 
-    s4 = (unsigned int *)&sclk_name;
-    if (v0 != 0) { goto tisp_long_tgain_update0x58; }
-
-    v0 = *(uint32_t *)((char *)((char *)&tgain_last));
-
-    int _bc_v0_4 = v0 != a2;
-    v0 = (uintptr_t)s2 & 1;
-    if (_bc_v0_4) { goto tisp_long_tgain_update0x5c; }
-
-    v0 = *(uint32_t *)((char *)((char *)&tgain_last + 0x4));
-
-    if (v0 == a3) { goto tisp_long_tgain_update0x21c; }
-
-tisp_long_tgain_update0x58:
-    v0 = (uintptr_t)s2 & 1;
-
-tisp_long_tgain_update0x5c:
-    s3 = a3;
-    s0 = a2;
-
-    s1 = a0;
-    if (v0 != 0) { goto tisp_long_tgain_update0x23c; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_blc_again_update)(a0, 0, a2);
-
-tisp_long_tgain_update0x7c:
-    v0 = (uintptr_t)s2 & 2;
-
-tisp_long_tgain_update0x80:
-    int _bc_v0_12 = v0 != 0;
-    v0 = (uintptr_t)s2 & 128;
-    if (_bc_v0_12) { goto tisp_long_tgain_update0xa4; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_gain_update)(s1, 0, (uintptr_t)s0);
-
-    v0 = (uintptr_t)s2 & 128;
-
-tisp_long_tgain_update0xa4:
-    int _bc_v0_15 = v0 != 0;
-    v0 = (uintptr_t)s2 & 256;
-    if (_bc_v0_15) { goto tisp_long_tgain_update0xc8; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_adr_tgain_update)(s1, 0, (uintptr_t)s0, (uintptr_t)s3);
-
-    v0 = (uintptr_t)s2 & 256;
-
-tisp_long_tgain_update0xc8:
-    int _bc_v0_18 = v0 != 0;
-    v0 = (uintptr_t)s2 & 8192;
-    if (_bc_v0_18) { goto tisp_long_tgain_update0xe8; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dmsc_refresh)(s1, s0);
-
-    v0 = (uintptr_t)s2 & 8192;
-
-tisp_long_tgain_update0xe8:
-    int _bc_v0_21 = v0 != 0;
-    if (_bc_v0_21) { goto tisp_long_tgain_update0x108; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_refresh)(s1, s0);
-
-    v0 = ((uintptr_t)s2 >> 17) & 0x1;
-
-tisp_long_tgain_update0x108:
-    int _bc_v0_24 = v0 != 0;
-    if (_bc_v0_24) { goto tisp_long_tgain_update0x128; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ysp_refresh)(s1, s0);
-
-    v0 = ((uintptr_t)s2 >> 19) & 0x1;
-
-tisp_long_tgain_update0x128:
-    int _bc_v0_27 = v0 != 0;
-    v0 = (uintptr_t)s2 & 16384;
-    if (_bc_v0_27) { goto tisp_long_tgain_update0x148; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_cdns_refresh)(s1, s0);
-
-    v0 = (uintptr_t)s2 & 16384;
-
-tisp_long_tgain_update0x148:
-    int _bc_v0_30 = v0 != 0;
-    if (_bc_v0_30) { goto tisp_long_tgain_update0x168; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ydns_refresh)(s1, s0);
-
-    v0 = ((uintptr_t)s2 >> 18) & 0x1;
-
-tisp_long_tgain_update0x168:
-    int _bc_v0_33 = v0 != 0;
-    if (_bc_v0_33) { goto tisp_long_tgain_update0x188; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sdns_refresh)(s1, s0);
-
-    v0 = ((uintptr_t)s2 >> 21) & 0x1;
-
-tisp_long_tgain_update0x188:
-    int _bc_v0_36 = v0 != 0;
-    v0 = (uintptr_t)s2 & 16;
-    if (_bc_v0_36) { goto tisp_long_tgain_update0x1ac; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lce_tgain_update)(s1, 0, (uintptr_t)s0, (uintptr_t)s3);
-
-    v0 = (uintptr_t)s2 & 16;
-
-tisp_long_tgain_update0x1ac:
-    int _bc_v0_39 = v0 != 0;
-    v0 = (uintptr_t)s2 & 68;
-    if (_bc_v0_39) { goto tisp_long_tgain_update0x1d0; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_l_gain_update)(s1, 0, (uintptr_t)s0);
-
-    v0 = (uintptr_t)s2 & 68;
-
-tisp_long_tgain_update0x1d0:
-    v1 = 68;
-
-    int _bc_v0_43 = v0 == v1;
-    v0 = (unsigned int *)&tisp_awb_tgain_update;
-    if (_bc_v0_43) { goto tisp_long_tgain_update0x1f0; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_awb_tgain_update)(s1, 0, (uintptr_t)s0);
-
-tisp_long_tgain_update0x1f0:
-    s2 = ((uintptr_t)s2 >> 22) & 0x1;
-
-    v0 = (unsigned int *)&tisp_tmo_gain_update;
-    if (s2 != 0) { goto tisp_long_tgain_update0x210; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_tmo_gain_update)(s1, 0, (uintptr_t)s0);
-
-tisp_long_tgain_update0x210:
-    *(uint32_t *)((char *)((char *)&tgain_last)) = s0;
-    *(uint32_t *)((char *)((char *)&tgain_last + 0x4)) = s3;
-    ra = local_24;
-
-tisp_long_tgain_update0x21c:
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_long_tgain_update0x23c:
-    v0 = (uintptr_t)s2 & 32;
-
-    int _bc_v0_53 = v0 != 0;
-    v0 = (unsigned int *)&tisp_gib_a_gain_update;
-    if (_bc_v0_53) { goto tisp_long_tgain_update0x7c; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_gib_a_gain_update)(a0, 0, 0);
-
-    v0 = (uintptr_t)s2 & 2;
-    goto tisp_long_tgain_update0x80;
-
+    /* Every block tests its own top bypass bit, as the stock code does with the next mask computed in the branch
+     * delay slot (libt41-firmware.a 1.2.5 tisp_long_tgain_update +0x7c..+0x1d0).  openimp #1186: the lift
+     * skipped ysp/cdns when mdns (bit 13) was bypassed, cdns when ysp (bit 17) was, and sdns/lce when ydns
+     * (bit 14) or sdns (bit 18) was; and it passed gain 0 to the GIB update (stock +0x23c keeps a2 = gain). */
+    if ((bypass & 0x1) == 0)
+        tisp_blc_again_update(channel, 0, gain_lo);
+    else if ((bypass & 0x20) == 0)
+        tisp_gib_a_gain_update(channel, gain_lo, 0);
+    if ((bypass & 0x2) == 0)
+        tisp_lsc_gain_update(channel, 0, gain_lo);
+    if ((bypass & 0x80) == 0)
+        tisp_adr_tgain_update(channel, 0, gain_lo, gain_hi);
+    if ((bypass & 0x100) == 0)
+        tisp_dmsc_refresh(channel, gain_lo);
+    if ((bypass & 0x2000) == 0)
+        tisp_mdns_refresh(channel, gain_lo);
+    if (((bypass >> 17) & 1) == 0)
+        tisp_ysp_refresh(channel, gain_lo);
+    if (((bypass >> 19) & 1) == 0)
+        tisp_cdns_refresh(channel, gain_lo);
+    if ((bypass & 0x4000) == 0)
+        tisp_ydns_refresh(channel, gain_lo);
+    if (((bypass >> 18) & 1) == 0)
+        tisp_sdns_refresh(channel, gain_lo);
+    if (((bypass >> 21) & 1) == 0)
+        tisp_lce_tgain_update(channel, 0, gain_lo, gain_hi);
+    if ((bypass & 0x10) == 0)
+        tisp_dpc_l_gain_update(channel, 0, gain_lo);
+    if ((bypass & 0x44) != 0x44)
+        tisp_awb_tgain_update(channel, 0, gain_lo);
+    if (((bypass >> 22) & 1) == 0)
+        tisp_tmo_gain_update(channel, 0, gain_lo);
+    ((uint32_t *)(void *)tgain_last)[0] = gain_lo;
+    ((uint32_t *)(void *)tgain_last)[1] = gain_hi;
     return 0;
 }
 

@@ -25,6 +25,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   dispatcher), `isp_frame_done_wait` and `isp_frame_done_wakeup` removed, parameters named. Bit-exact, no
   behaviour change.
 ## 2026-12-05: T40 de-lift, Opus pass 4 (openimp #539)
+- Fix (openimp #1186, vendor-equal): `tisp_long_tgain_update` now tests every top bypass bit on its own like the
+  vendor firmware (the lift lost the branch-delay-slot masks, so a bypassed MDNS/YSP/YDNS/SDNS block also skipped
+  the following YSP/CDNS/SDNS/LCE gain refreshes at stream-on and bypass changes), and passes the total gain to the
+  GIB update when BLC is bypassed (was 0). Rewritten as readable C; only this function's machine code changes.
 
 - T40 de-lift (Opus) batch 4: six functions whose kernel-tree port (`REGTRACE_KERNEL_TREE_BUILD`, always set by
   Kbuild) returns on every path keep only that port; the unreachable goto-lifted tails after `#endif` are removed:
