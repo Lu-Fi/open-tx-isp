@@ -12,6 +12,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   were already readable. Machine code unchanged: `check-soc.sh t41` all SAME.
 - Round 2: 12 more (`tisp_bcsh_api_set_brightness/contrast/saturation/hue/ccm/offset_rgb`, `tisp_bcsh_refresh_by_csc`, `tisp_lsc_ct_update`,
   `tisp_lsc_gain_update`, `tisp_lsc_fra_down_interrupt`, `tisp_adr_tgain_update`, `tisp_af_api_get_metric`), again all SAME.
+- Round 3: `tisp_hldc_write_reg` (register window writes as a named sequence), `tisp_gib_api_set_blc`, `tisp_af_api_set_attr` (named variables), all SAME.
 
 ## 2026-12-04: T23 channel 1 maximum size 1920x1080 like the vendor (openimp #1174)
 
