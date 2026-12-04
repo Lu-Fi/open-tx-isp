@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-04: T41 de-lift, Sonnet pass over the DeepSeek SKIP list (openimp #539)
+
+- `driver/t41/tx_isp_t41_recovered.c`: 16 functions (`tisp_*_param_array_get/set` for BLC/AF/CDNS/YSP/TMO/TOP, `tisp_ccm_api_get/set`,
+  `tisp_bcsh_api_get_offset_rgb`, `api_ae_get_y_zone`, `tisp_ccm_wdr_en`, `tisp_awb_tgain_update`, `tisp_wdr_short_tgain_update`, ...) now use
+  named parameters and context-table accessors instead of register-style locals; two (`tisp_sdns_param_array_get`, `tisp_ccm_param_array_set`)
+  were already readable. Machine code unchanged: `check-soc.sh t41` all SAME.
+
 ## 2026-12-04: T23 channel 1 maximum size 1920x1080 like the vendor (openimp #1174)
 
 - `driver/t23/tx_isp_t23_core.c` (probe): channel 1 `max_width` 2048 -> 1920 (height stays 1080). Vendor `tx_isp_core_probe` in tx-isp-t23.ko 7695c89c (ISVP T23 1.3.0): channel index 1 stores 1920 at +128 (0x6b350) and 1080 at +132 (0x6b358); channel 0 2624x2048 (0x6b344, 0x6b370) is unchanged. Device (Jooan A6M T23, runtime insmod from /tmp, stock ko restored): ch0 1280x720 and ch1 640x360 stream, 0 decode errors, picture ok (YAVG 59.5).
