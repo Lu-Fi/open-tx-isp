@@ -9558,7 +9558,7 @@ int32_t ivdc_slake_module(uintptr_t a0);
 struct t23_ivdc_subdev;
 int ivdc_activate_module(struct t23_ivdc_subdev *sd);
 static int32_t dump_ivdc_regs(uint32_t a0);
-static int32_t ivdc_enable_irq(uintptr_t a0);
+static int32_t ivdc_enable_irq(struct t23_ivdc_subdev *sd);
 static int32_t ivdc_disable_irq(struct t23_ivdc_subdev *sd);
 static int32_t ivdc_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int32_t fs_activate_module(void *arg1);
@@ -12714,18 +12714,19 @@ static int regtrace_t23_csi_sensor_ioctl_repaired(void *sd,
                                                   uint32_t cmd,
                                                   const char *reason)
 {
-    unsigned char *csi = regtrace_t23_subdev_self(sd);
+    struct t23_subdev_stream_view *csi =
+        (struct t23_subdev_stream_view *)(void *)regtrace_t23_subdev_self(sd);
     unsigned char *attr;
     uint32_t dbus;
 
     if (!regtrace_t23_valid_ptr((uintptr_t)csi))
         return 0;
 
-    attr = regtrace_t23_resolve_sensor_attr(csi, reason);
+    attr = regtrace_t23_resolve_sensor_attr((unsigned char *)csi, reason);
     if (!attr)
         return -ENODEV;
     dbus = regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_DBUS_TYPE);
-    *(uint32_t *)(csi + 0x14) = dbus;
+    csi->dbus_type = dbus;
 
     switch (cmd) {
     case 0x200000c:
@@ -12734,11 +12735,11 @@ static int regtrace_t23_csi_sensor_ioctl_repaired(void *sd,
         break;
     case 0x200000e:
         if (dbus == REGTRACE_TX_SENSOR_DATA_INTERFACE_MIPI)
-            *(uint32_t *)(csi + 0x12c) = 3;
+            csi->state = 3;
         break;
     case 0x200000f:
         if (dbus == REGTRACE_TX_SENSOR_DATA_INTERFACE_MIPI)
-            *(uint32_t *)(csi + 0x12c) = 4;
+            csi->state = 4;
         break;
     default:
         break;
@@ -20299,7 +20300,7 @@ static int32_t func_zone_ct_weight(uint32_t inv_ct, const uint32_t *cw, uint32_t
 				   uint32_t q, uint32_t zone_wght_q, uint32_t ramp_bg,
 				   uint32_t ramp_rg);
 static int32_t* Tiziano_Awb_Ct_Detect(uintptr_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3, uintptr_t arg4, uintptr_t arg5, uintptr_t arg6, uint32_t arg7, uint32_t arg8, uintptr_t arg9, uintptr_t arg10, uintptr_t arg11, uintptr_t arg12, uintptr_t arg13, uintptr_t arg14, uintptr_t arg15, uintptr_t arg16, uintptr_t arg17, uintptr_t arg18, uintptr_t arg19);
-static int32_t crc32(uint32_t a0, uint32_t a1);
+static int32_t crc32(const uint32_t *data, uint32_t word_count);
 static int32_t tisp_long_tgain_update(uint32_t unused0, uint32_t unused1,
                                       uint32_t gain_q16);
 static int32_t tisp_ct_update(int32_t arg1, int32_t arg2, uint32_t arg3);
@@ -35546,9 +35547,17 @@ struct t23_ivdc_irqdev {
                         unsigned long flags);                 /* +0x88 */
 };
 
+/* IVDC register block behind the private-state register-base pointer. */
+struct t23_ivdc_regs {
+    uint8_t reserved_000[0x40];
+    uint32_t irq_mask;                                       /* +0x40 */
+};
+
 /* IVDC private state reached through the sub-device dev_priv pointer. */
 struct t23_ivdc_priv {
-    uint8_t reserved_000[0x170];
+    uint8_t reserved_000[0xdc];
+    struct t23_ivdc_regs __iomem *regs;                      /* +0xdc: IVDC base */
+    uint8_t reserved_0e0[0x170 - 0xe0];
     uint32_t state;                                          /* +0x170: 2 = active */
     uint8_t reserved_174[0x8];
     spinlock_t lock;                                          /* +0x17c */
@@ -35610,37 +35619,24 @@ static int32_t dump_ivdc_regs(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000cdcc origin=fragment_seed original=ivdc_enable_irq */
-static int32_t ivdc_enable_irq(uintptr_t a0)
+static int32_t ivdc_enable_irq(struct t23_ivdc_subdev *sd)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+    struct t23_ivdc_priv *priv = sd->priv;
+    void (*enable_irq)(struct t23_ivdc_irqdev *dev,
+                       unsigned long flags);
+    unsigned long flags = 0;
 
-    s2 = *(uint32_t *)((char *)(a0) + 212);
-    s1 = s2 + 380;
-    s0 = a0;
-    s3 = a0 + 128;
-    local_10 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s2 + 380, &local_10);
+    BUILD_BUG_ON(offsetof(struct t23_ivdc_regs, irq_mask) != 0x40);
+    BUILD_BUG_ON(offsetof(struct t23_ivdc_priv, regs) != 0xdc);
+    BUILD_BUG_ON(offsetof(struct t23_ivdc_priv, lock) != 0x17c);
 
-    v0 = *(uint32_t *)((char *)s0 + 132);
-
-    if (v0 == 0) { goto ivdc_enable_irq0x68; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(s3);
-
-    v1 = *(uint32_t *)((char *)s2 + 220);
-    v0 = 609157120;
-    v0 = (uintptr_t)v0 | 49407;
-    *(uint32_t *)((char *)v1 + 64) = v0;
-
-ivdc_enable_irq0x68:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s1);
-
+    __private_spin_lock_irqsave(&priv->lock, &flags);
+    enable_irq = sd->irqdev.enable_irq;
+    if (enable_irq) {
+        enable_irq(&sd->irqdev, flags);
+        writel(T23_IVDC_IRQ_MASK, &priv->regs->irq_mask);
+    }
+    private_spin_unlock_irqrestore(&priv->lock, flags);
     return 0;
 }
 
@@ -40084,36 +40080,21 @@ no_valid_zones:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000160a0 origin=fragment_seed original=crc32 */
-static int32_t crc32(uint32_t a0, uint32_t a1)
+/*
+ * Word-wise CRC32 table lookup.  The recovered fragment loads its eight-entry
+ * lookup table from a fixed address and returns zero; both details are kept
+ * because the fragment's checksum paths are unreachable in this object.
+ */
+static int32_t crc32(const uint32_t *data, uint32_t word_count)
 {
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+    const uint32_t *table = (const uint32_t *)3704U;
+    uint32_t crc = 0;
+    uint32_t word;
 
-    a3 = 0;
-    v0 = 0;
-    a2 = 0;
-    a3 = a3 + 3704;
-
-crc320x10:
-    a0 = a0 + 4;
-    if (a2 == a1) { goto crc320x3c; }
-
-    v1 = *(uint32_t *)((char *)a0 + -4);
-    a2 = a2 + 1;
-    v0 = (uintptr_t)v0 ^ v1;
-    v1 = (uintptr_t)v0 & 7;
-    v1 = v1 << 2;
-    v1 = v1 + (uintptr_t)a3;
-    v1 = *(uint32_t *)((char *)v1 + 0);
-
-    v0 = (uintptr_t)v0 ^ v1;
-    goto crc320x10;
-
-crc320x3c:
-
-    /* asm: 160e0:	00000000 	nop */
+    for (word = 0; word < word_count; word++) {
+        crc ^= data[word];
+        crc ^= table[crc & 7U];
+    }
 
     return 0;
 }
@@ -73425,40 +73406,45 @@ static int32_t tisp_af_process_impl(void)
 	return 0;
 }
 
+/* tispinfo: byte offset of the AF statistics inside the selected bank. */
+struct t23_tisp_af_stats_view {
+    uint32_t reserved[24];
+    uint32_t stat_byte_offset;
+};
+
+/* Recovered AF statistics argument words in the parameter block: the first
+ * is passed by address, the second by value. */
+#define T23_AF_STAT_ARG0_OFFSET 0x2384cU
+#define T23_AF_STAT_ARG1_OFFSET 0x23854U
+
+/* AF statistics bank register and ring page size (the AF header is included
+ * further down, after the lifted functions). */
+#define T23_AF_BANK_REG 0xb8bcU
+#define T23_AF_RING_PAGE_BYTES 0x1000U
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004cba4 origin=model_output original=af_interrupt_static */
+/*
+ * AF statistics page of the bank selected by the AF bank register, synced and
+ * unpacked by tisp_af_get_statistics(), then processed by the AF backend.
+ * The fragment passed the tparams address as the cache-sync size and scaled
+ * the byte offset; stock syncs the full 4 KiB page.
+ */
 static int af_interrupt_static(void)
 {
-    uint32_t reg_val;
-    void *tispinfo_ptr;
-    void *base_addr;
-    void *stats_base;
-    int32_t *stats_ptr1;
-    int32_t stats_ptr2;
+    struct t23_tisp_af_stats_view *tisp_info = (void *)tispinfo;
+    char *stats;
+    int32_t *stat_arg0;
+    int32_t stat_arg1;
 
-    /* s0 = tispinfo */
-    tispinfo_ptr = tispinfo;
+    stats = (char *)(uintptr_t)(system_reg_read(T23_AF_BANK_REG) << 12);
+    stats += tisp_info->stat_byte_offset;
+    private_dma_cache_sync(NULL, stats, T23_AF_RING_PAGE_BYTES, 0);
 
-    /* reg_val = system_reg_read(0xb8bc) */
-    reg_val = system_reg_read(0xb8bc);
+    stat_arg0 = (int32_t *)(void *)((char *)&tparams + T23_AF_STAT_ARG0_OFFSET);
+    stat_arg1 = *(int32_t *)(void *)((char *)&tparams + T23_AF_STAT_ARG1_OFFSET);
+    tisp_af_get_statistics(stats, stat_arg0, stat_arg1, 0);
 
-    /* s1 = reg_val << 0xc */
-    base_addr = (void *)((uintptr_t)reg_val << 0xc);
-
-    /* private_dma_cache_sync(0, s1 + tispinfo[96], 0x1000, 0) */
-    stats_base = (void *)((uintptr_t)base_addr + *(uintptr_t *)((char *)tispinfo_ptr + 96));
-    private_dma_cache_sync(0, stats_base, ((char *)&tparams), 0);
-
-    /* tisp_af_get_statistics(s1 + tispinfo[96], data_9884c, data_98854) */
-    /* a0 = s1 + tispinfo[96] (already in stats_base) */
-    /* a1 = data_9884c */
-    /* a2 = data_98854 */
-    stats_ptr1 = (int32_t *)((char *)&tparams + 0x2384c);
-    stats_ptr2 = *(int32_t *)(((char *)&tparams + 0x23854));
-    tisp_af_get_statistics(stats_base, stats_ptr1, stats_ptr2, 0);
-
-    /* tisp_af_process_impl() */
     tisp_af_process_impl();
-
     return 1;
 }
 
@@ -82190,39 +82176,14 @@ static int32_t tisp_g_af_attr(uint32_t unused, uintptr_t out)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066b84 origin=fragment_seed original=tisp_s_af_attr */
-static int32_t tisp_s_af_attr(uint32_t a0, uint32_t a1)
+/*
+ * SetAfAttr trampoline: the 88-byte AF attribute arrives by value, with its
+ * first word in attr_word0.  The copy of the dead staging buffer in the
+ * recovered body was a lift artifact; pass the word straight to the backend.
+ */
+static int32_t tisp_s_af_attr(uint32_t unused, uint32_t attr_word0)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_78 = 0;
-    uintptr_t *a2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    v0 = 0;
-
-    a1 = (uint32_t *)&local_10;
-
-tisp_s_af_attr0x1c:
-    v1 = v0 < 76;
-
-    a2 = (uint32_t *)&local_78;
-    if (v1 == 0) { goto tisp_s_af_attr0x40; }
-
-    a2 = (uintptr_t)a2 + (uintptr_t)v0;
-
-    a2 = *(uint8_t *)((char *)a2 + 0);
-    v1 = a1 + (uintptr_t)v0;
-    *(uint8_t *)((char *)v1 + 0) = a2;
-
-    v0 = v0 + 1;
-    goto tisp_s_af_attr0x1c;
-
-tisp_s_af_attr0x40:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_set_attr)(a0);
-
-    v0 = 0;
-
-    return 0;
+    return tisp_af_set_attr(unused, attr_word0);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066bec origin=model_output original=tisp_s_wb_frz */
