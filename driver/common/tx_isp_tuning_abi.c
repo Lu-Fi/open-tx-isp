@@ -315,9 +315,13 @@ int tx_isp_tuning_t41_ae_expr_parse(const void *in, unsigned int in_bytes,
 	if (tx_isp_tuning_load_u32(bytes, T41_EXPR_UNIT) > 1)
 		return -EINVAL;
 	/* AeMode (freeze), IntegrationTimeMode, AGainManualMode are honoured;
-	 * manual sensor / ISP digital gain are not. */
+	 * manual sensor / ISP digital gain only at unity (1024, the ISP digital
+	 * gain stays unity here): the usual vendor-style manual request sets all
+	 * five modes with DGain = IspDGain = 1024 and was refused as a whole, so
+	 * no manual exposure reached the sensor (openimp #1176). */
 	for (i = 3; i < 5; i++)
-		if (tx_isp_tuning_load_u32(bytes, T41_EXPR_MODE + i * 4))
+		if (tx_isp_tuning_load_u32(bytes, T41_EXPR_MODE + i * 4) &&
+		    tx_isp_tuning_load_u32(bytes, T41_EXPR_AGAIN + (i - 2) * 4) != 1024U)
 			return -EOPNOTSUPP;
 	for (i = 0; i < 4; i++)
 		if (tx_isp_tuning_load_u32(bytes, T41_EXPR_MIN_MODES + i * 4))
