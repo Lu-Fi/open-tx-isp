@@ -127189,21 +127189,32 @@ tx_isp_core_probe0x154:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000073e94 origin=fragment_seed original=ispcore_s_wdr_en */
 int32_t ispcore_s_wdr_en(uintptr_t a0, uintptr_t a1)
 {
-    /* a0 = ISP core subdev (valid kernel pointer), a1 = {enable, vinum} argument pair. */
-    uint32_t enable;
-    uint32_t vinum;
-    uint32_t core_base = 0;
-    uint32_t bayer;
+    uint32_t *s0 = 0;
+    uint32_t *s1 = 0;
+    uint32_t *t9 = 0;
+    uintptr_t *v0 = 0;
+    uint32_t *v1 = 0;
 
-    if (a0 != 0 && a0 < (uintptr_t)-4095)
-        core_base = *(uint32_t *)(a0 + 268);
-    vinum = *(uint32_t *)(a1 + 4);
-    enable = *(uint32_t *)a1;
-    /* one-argument call of the 3-argument ISRA clone is needed for SAME */
-    bayer = ((uint32_t (*)(uintptr_t))(uintptr_t)isp_mbus_to_bayer_isra_1)((uintptr_t)(vinum * 96 + core_base + 316));
+    v0 = 0;
+
+    if (a0 == 0) { goto ispcore_s_wdr_en0x28; }
+
+    v1 = a0 < -4095;
+
+    if (v1 == 0) { goto ispcore_s_wdr_en0x28; }
+
+    v0 = *(uint32_t *)((char *)a0 + 268);
+
+ispcore_s_wdr_en0x28:
+    s0 = *(uint32_t *)((char *)(a1) + 4);
+    s1 = *(uint32_t *)((char *)(a1) + 0);
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_mbus_to_bayer_isra_1)((((uintptr_t)s0 * 96) + (uintptr_t)v0) + 316);
+
+    a1 = s1;
+    a0 = s0;
 
     /* #1137: stock 0x73f20..0x73f44 tail-calls tisp_s_wdr_en(arg[1] vinum, arg[0] enable, bayer) (jr.hb t9) */
-    return tisp_s_wdr_en(vinum, enable, bayer);
+    return tisp_s_wdr_en((uint32_t)(uintptr_t)a0, (uint32_t)(uintptr_t)a1, (uint32_t)(uintptr_t)v0);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000073f08 origin=fragment_seed original=ispcore_core_ops_ioctl */
