@@ -21615,8 +21615,8 @@ static int regtrace_t23_probe_core_safe(struct platform_device *pdev)
                 channel->max_width = 2624;
                 channel->max_height = 2048;
             } else if (i == 1) {
-                /* Recovered T23 channel-1 hardware limits. */
-                channel->max_width = 2048;
+                /* Vendor tx_isp_core_probe (tx-isp-t23.ko 7695c89c) 0x6b350/0x6b358: 1920x1080. */
+                channel->max_width = 1920;
                 channel->max_height = 1080;
             }
             channel->min_width = 128;
