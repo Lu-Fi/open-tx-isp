@@ -55467,21 +55467,19 @@ int32_t tisp_af_deinit(uint32_t a0)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002e4bc origin=fragment_seed original=tisp_af_param_array_get */
+/* OEM: tisp_af_param_array_get */
 int32_t tisp_af_param_array_get(uint32_t param_id, uint32_t out_buf,
                                 uint32_t *size_out)
 {
-    uintptr_t *entry;
-    uint32_t *dst;
+    /* entry[param_id] points at a pair of blob addresses (stored as 32-bit words). */
+    uint32_t **entry = (uint32_t **)((param_id << 2) + (uintptr_t)&af_info);
+    uint32_t *dst = (uint32_t *)(uintptr_t)out_buf;
 
-    /* Recovered table: entry[param_id] points at a pair of blob pointers. */
-    entry = (param_id << 2) + (uintptr_t)&af_info;
-    dst = out_buf;
-    memcpy(dst, (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(entry) + 0)) + 0)), 756);
+    memcpy(dst, (void *)(uintptr_t)(*entry)[0], 756);
+    /* The compiled code advances by 756 words (3024 bytes) here. */
+    memcpy(dst + 756, (void *)(uintptr_t)(*entry)[1], 6432);
 
-    memcpy(dst + 756, (void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(entry) + 0)) + 4)), 6432);
-
-    *(uint32_t *)((char *)size_out + 0) = 7188;
+    *size_out = 7188;
 
     return 0;
 }
@@ -64658,31 +64656,24 @@ int32_t tisp_blc_param_array_get(uint32_t channel, uint32_t out_buf, uintptr_t s
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000369a4 origin=fragment_seed original=tisp_blc_param_array_set */
-int32_t tisp_blc_param_array_set(uint32_t a0, uint32_t a1)
+/* OEM: tisp_blc_param_array_set */
+int32_t tisp_blc_param_array_set(uint32_t channel, uint32_t src)
 {
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t slot = *(uint32_t *)((uintptr_t)&blc_info + (channel << 2));
+    uint32_t dst = *(uint32_t *)(uintptr_t)slot;
 
-    s0 = a0;
-    s1 = (uint32_t *)&tisp_blc_ag_interp;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&blc_info) + 0)) + 0)), (void *)(uintptr_t)a1, 176);
+    memcpy((void *)(uintptr_t)dst, (void *)(uintptr_t)src, 176);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_ag_interp)(s0, 0);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_ag_interp)(channel, 0);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_ag_interp)(channel, 1);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_ag_interp)(s0, 1);
+    /* third argument is the function's own address, as in the compiled code */
+    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_blc_rgb2channel)(
+        channel, 0, (uintptr_t)tisp_blc_rgb2channel);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_blc_rgb2channel)(s0, 0, &tisp_blc_rgb2channel);
-
-    s1 = (uint32_t *)&tisp_blc_write_reg;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(s0, 1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(s0, 0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(s0, 1);
-
-    v0 = 0;
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(channel, 1);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(channel, 0);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(channel, 1);
 
     return 0;
 }
@@ -105695,31 +105686,42 @@ int32_t tisp_msca_addr_ir_fifo_write(uint32_t a0)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000631c8 origin=fragment_seed original=tisp_irsca_write_reg */
-int32_t tisp_irsca_write_reg(uint32_t a0)
+/*
+ * View of the words this function reads. The OEM code addresses them relative to
+ * address 0 (lw/lhu off(zero)) and relative to the previous call's return value.
+ */
+struct tisp_irsca_reg_view {
+	uint8_t  pad_0x00[0x60];
+	uint32_t word_0x60;	/* unknown word at +0x60 */
+	uint32_t word_0x64;	/* unknown word at +0x64 */
+	uint32_t word_0x68;	/* unknown word at +0x68 */
+	uint32_t word_0x6c;	/* unknown word at +0x6c */
+	uint8_t  pad_0x70[0xd0 - 0x70];
+	uint16_t half_0xd0;	/* unknown halfword at +0xd0 */
+	uint16_t half_0xd2;	/* unknown halfword at +0xd2 */
+	uint16_t half_0xd4;	/* unknown halfword at +0xd4 */
+};
+
+/* OEM: tisp_irsca_write_reg */
+/* unused: OEM first argument (a0), not read by the compiled code */
+int32_t tisp_irsca_write_reg(uint32_t unused)
 {
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+	/* Cast kept: the return value of system_reg_write is consumed below (needed for SAME). */
+	uintptr_t (*reg_write)(uintptr_t, uintptr_t) =
+		(uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write;
+	const struct tisp_irsca_reg_view *base = NULL;
+	uintptr_t ret;
 
-    v0 = v0 + 17612;
-    a0 = a0 << 2;
-    a0 = a0 + (uintptr_t)v0;
+	ret = reg_write(0x1f00c, ((base->word_0x64 << 12) & 0xfff000) |
+				 (base->word_0x60 & 0xfff));
+	ret = reg_write(0x1f010, ((const struct tisp_irsca_reg_view *)ret)->word_0x68);
+	ret = reg_write(0x1f014, ((const struct tisp_irsca_reg_view *)ret)->word_0x6c);
+	reg_write(0x1f018, ((base->half_0xd2 << 10) & 0x7fc00) |
+			   ((base->half_0xd4 << 20) & 0x1ff00000) |
+			   (base->half_0xd0 & 0x1ff));
+	reg_write(0x1f008, 1);
 
-    s2 = 65536;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(65536 | 61452, ((*(uint32_t *)((char *)((uintptr_t)v1) + 100)) << 12) & (16711680 | 61440) | (*(uint32_t *)((char *)((uintptr_t)v1) + 96) & 4095));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 | 61456, *(uint32_t *)((char *)((uintptr_t)v0) + 104));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 | 61460, *(uint32_t *)((char *)((uintptr_t)v0) + 108));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 | 61464, ((*(uint16_t *)((char *)((uintptr_t)v1) + 210)) << 10) & (458752 | 64512) | (((*(uint16_t *)((char *)((uintptr_t)v1) + 212)) << 20) & 535822336) | (*(uint16_t *)((char *)((uintptr_t)v1) + 208) & 511));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 | 61448, 1);
-
-    v0 = 0;
-
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000632c8 origin=fragment_seed original=tisp_irsca_para_calc */
@@ -107756,16 +107758,17 @@ int32_t tisp_clm_param_array_get(uint32_t channel, void *out_buf, uint32_t *size
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006521c origin=fragment_seed original=tisp_clm_param_array_set */
+/* OEM: tisp_clm_param_array_set */
 int32_t tisp_clm_param_array_set(uint32_t channel, void *in_buf)
 {
-    /* Per-channel CLM state pointer table.  The recovered fragment folds the
-     * channel into the BSS anchor before scaling, so keep its exact address. */
+    /* The reference code computes (channel + &clm_info) << 2 as the address of
+     * the per-channel state pointer, so keep that exact arithmetic. */
     uint32_t **channel_state = (uint32_t **)(uintptr_t)(channel << 2);
 
     channel_state += (uintptr_t)&clm_info;
-    /* clm[0] is the channel's CLM parameter block (9460 bytes). */
+    /* Word 0 of the channel state is the destination block for the 9460-byte copy. */
     memcpy((void *)(uintptr_t)(*channel_state)[0], in_buf, 9460);
+    /* Word 24 of the channel state is passed to tisp_clm_ct_interp as its second argument. */
     tisp_clm_ct_interp(channel, (*channel_state)[24], 1);
     tisp_clm_write_lut(channel);
 
@@ -125000,26 +125003,16 @@ ispcore_core_ops_ioctl0xf0:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000074178 origin=fragment_seed original=sub_74178 */
+/* OEM: sub_74178 */
 int32_t sub_74178(uintptr_t a0)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)(uintptr_t)ivdc_threshold_line;   /* ivdc_threshold_line itself, then ivdc_mem_line: the pair stock ivdc_pad_event_handle reads by symbol (#1167) */
-
-    a0 = 0;
-    if (v0 != 0) { goto ispcore_core_ops_ioctl0x204; }
-
-    v0 = *(uint32_t *)((char *)&ivdc_mem_line);
-    v0 = (unsigned int *)&tisp_sync_ivdc_state;
-
-    v0 = (unsigned int *)&tisp_sync_ivdc_state;
-    goto ispcore_core_ops_ioctl0xa0;
-
-ispcore_core_ops_ioctl0x204:
-    ;
-ispcore_core_ops_ioctl0xa0:
-    ;
+    /*
+     * Compiled behaviour is a plain "return 0". The lifted text only
+     * touched ivdc_threshold_line, ivdc_mem_line and tisp_sync_ivdc_state
+     * with dead loads/stores, so nothing is kept of it.
+     * ivdc_threshold_line itself, then ivdc_mem_line: the pair stock ivdc_pad_event_handle reads by symbol (#1167)
+     */
+    (void)a0;
     return 0;
 }
 
