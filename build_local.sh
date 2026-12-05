@@ -115,6 +115,10 @@ if [ "$GOAL" = modules ]; then
 			"$HERE/tests/check_ko_selfloops.sh" "${CROSS}objdump" "$ko" ||
 				{ echo "ko self-loop check FAILED"; exit 1; } ;;
 		esac
+		case "${SOC:-t31}" in t23|t41)   # openimp #1209
+			"$HERE/tests/check_ko_zerobase.sh" "${CROSS}objdump" "$ko" ||
+				{ echo "ko NULL-base access check FAILED"; exit 1; } ;;
+		esac
 		if [ "${SOC:-t31}" = t40 ]; then
 			"$HERE/tests/check_ko_zerobase.sh" "${CROSS}objdump" "$ko" ||
 				{ echo "ko NULL-base access check FAILED"; exit 1; }

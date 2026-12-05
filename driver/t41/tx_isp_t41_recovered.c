@@ -6597,7 +6597,7 @@ int32_t tisp_msca_ir_init(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_msca_addr_ir_fifo_read(uintptr_t a0);
 int32_t tisp_msca_addr_ir_fifo_write(uint32_t a0);
 int32_t tisp_irsca_write_reg(uint32_t a0);
-int64_t tisp_irsca_para_calc(uint32_t a0);
+int32_t tisp_irsca_para_calc(uint32_t a0);
 int32_t tisp_msca_init(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_msca_params_update(uint32_t a0);
 int32_t tisp_msca_param_array_set(uint32_t dst_addr, uint32_t src_addr);
@@ -55467,10 +55467,13 @@ int32_t tisp_af_param_array_get(uint32_t param_id, uint32_t out_buf,
 {
     /* entry[param_id] points at a pair of blob addresses (stored as 32-bit words). */
     uint32_t **entry = (uint32_t **)((param_id << 2) + (uintptr_t)&af_info);
-    uint32_t *dst = (uint32_t *)(uintptr_t)out_buf;
+    uint8_t *dst = (uint8_t *)(uintptr_t)out_buf;
 
     memcpy(dst, (void *)(uintptr_t)(*entry)[0], 756);
-    /* The compiled code advances by 756 words (3024 bytes) here. */
+    /* Lift fix (openimp #1208): the second block follows the first 756
+     * BYTES (stock 0x2e548 addiu a0,s2,756).  The lift advanced a uint32_t
+     * pointer by 756 words (+3024 bytes, 2268 bytes past the 7188-byte
+     * caller buffer). */
     memcpy(dst + 756, (void *)(uintptr_t)(*entry)[1], 6432);
 
     *size_out = 7188;
@@ -103899,101 +103902,58 @@ int32_t tisp_msca_set_mirr_flip(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000061e88 origin=fragment_seed original=tisp_msca_scaling_algorithm */
-int32_t tisp_msca_scaling_algorithm(uint32_t a0)
+/*
+ * Stock msca_info (.bss+0x44cc) is an 8-byte table: info pointer per MSCA
+ * channel.  Here it is one word: tisp_msca_init accepts channel 0 only, so
+ * slot 1 would always be NULL (openimp #1209).
+ */
+static inline const uint32_t *t41_msca_info(uint32_t ch)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t a1 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+	return ch == 0 ? (const uint32_t *)(uintptr_t)msca_info : NULL;
+}
 
-    v0 = (unsigned int *)&msca_info;
-    a0 = a0 << 2;
-    a0 = a0 + (uintptr_t)v0;
+/*
+ * OEM: tisp_msca_scaling_algorithm (stock tx-isp-t41.ko 0x61ec8).
+ * info = msca_info[ch], p = info word 0 (the MSCA parameter block):
+ *   0xf002c |= 7 | p[229..231] bit 0 << 12..14   (read-modify-write)
+ *   0xf0028  = p[223] | p[225] << 1 | p[227] << 2 | p[224] << 4 |
+ *              p[226] << 5 | p[228] << 6          (bit 0 of each)
+ *   0xf0008  = enable byte bit 0 of mscaHardPar[0..2] << 0..2 (tail call)
+ * Lift fix (openimp #1181): the lift read the bytes from msca_info + 229
+ * instead of the parameter block, wrote 0xf0028/0xf0008 without values
+ * and dropped the tail call.  0xf002c is staged (reads back the active
+ * word until the next frame latch, #1180): the read-modify-write starts
+ * from the last staged word like every other 0xf002c writer here, so a
+ * parameter update within one frame of a flip cannot revert the flip.
+ * Not reachable today (only caller tisp_msca_params_update <-
+ * tisp_msca_param_array_set, which the tuning ioctl does not dispatch).
+ */
+int32_t tisp_msca_scaling_algorithm(uint32_t ch)
+{
+	const uint32_t *info = t41_msca_info(ch);
+	uint8_t *const *hard = (uint8_t *const *)(void *)mscaHardPar_storage;
+	const uint8_t *p;
+	uint32_t algo;
 
-    local_1c = ra;
-    local_14 = s1;
-    local_18 = s2;
-    local_10 = s0;
-    s2 = *(uint32_t *)((char *)a0 + 0);
-    s1 = 983040;
-    a0 = s1 + 44;
-
-    s0 = *(uint8_t *)((char *)(v0) + 229);
-    s0 = (uintptr_t)s0 << 12;
-    s0 = (uintptr_t)s0 & 4096;
-    s0 = (uintptr_t)s0 | ((*(uint8_t *)((char *)((uintptr_t)v0) + 230)) << 13 & 8192);
-    s0 = (uintptr_t)s0 | 7;
-    s0 = (uintptr_t)s0 | ((*(uint8_t *)((char *)((uintptr_t)v0) + 231)) << 14 & 16384);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(a0);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 | 44, (uintptr_t)v0 | (uintptr_t)s0);
-
-    /* asm: 61f10:	8a430003 	lwl	v1,3(s2) */
-
-    a0 = s1 + 40;
-
-    /* asm: 61f18:	9a430000 	lwr	v1,0(s2) */
-
-    v0 = *(uint8_t *)((char *)((char *)&video_input_cmd_buf + 0x31));
-    a1 = *(uint8_t *)((char *)((char *)&video_input_cmd_buf + 0x33));
-    v0 = (uintptr_t)v0 << 1;
-    a1 = a1 << 2;
-    a1 = a1 & 4;
-    v0 = (uintptr_t)v0 & 2;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint8_t *)((char *)((char *)&video_input_cmd_buf + 0x2f));
-    a1 = a1 & 1;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint8_t *)((char *)((char *)&video_input_cmd_buf + 0x30));
-    a1 = a1 << 4;
-    a1 = a1 & 16;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint8_t *)((char *)((char *)&video_input_cmd_buf + 0x32));
-    a1 = a1 << 5;
-    a1 = a1 & 32;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint8_t *)((char *)((char *)&video_input_cmd_buf + 0x34));
-    a1 = a1 << 6;
-    a1 = a1 & 64;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_write)(a0);
-
-    v1 = ((char *)&mscaHardPar);
-
-    v0 = *(uint32_t *)((char *)a0 + 4);
-    a0 = *(uint32_t *)((char *)a0 + 8);
-    v1 = *(uint32_t *)((char *)((char *)&mscaHardPar));
-    v0 = *(uint8_t *)((char *)v0 + 0);
-    a1 = *(uint8_t *)((char *)a0 + 0);
-    ra = local_1c;
-    v0 = (uintptr_t)v0 << 1;
-    a1 = a1 << 2;
-    a1 = a1 & 4;
-    v0 = (uintptr_t)v0 & 2;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint8_t *)((char *)v1 + 0);
-    s2 = local_18;
-    t9 = s0;
-    a0 = s1 + 8;
-    s0 = local_10;
-    s1 = local_14;
-    a1 = a1 & 1;
-    a1 = (uintptr_t)v0 | a1;
-
-    /* asm: 61fcc:	03200408 	jr.hb	t9 */
-
-    /* asm: 61fd0:	27bd0020 	addiu	sp,sp,32 */
-
-    return 0;
+	if (!info)	/* stock dereferences it unchecked */
+		return -1;
+	p = (const uint8_t *)(uintptr_t)info[0];
+	algo = t41_msca_staged_base(&t41_msca_algo_staged,
+				    system_reg_read(0x0f002c)) | 7U |
+	       ((uint32_t)(p[229] & 1U) << 12) |
+	       ((uint32_t)(p[230] & 1U) << 13) |
+	       ((uint32_t)(p[231] & 1U) << 14);
+	system_reg_write(0x0f002c, algo);
+	t41_msca_staged_store(&t41_msca_algo_staged, algo);
+	system_reg_write(0x0f0028, (p[223] & 1U) |
+				   ((uint32_t)(p[225] & 1U) << 1) |
+				   ((uint32_t)(p[227] & 1U) << 2) |
+				   ((uint32_t)(p[224] & 1U) << 4) |
+				   ((uint32_t)(p[226] & 1U) << 5) |
+				   ((uint32_t)(p[228] & 1U) << 6));
+	return system_reg_write(0x0f0008, (hard[0][0] & 1U) |
+					  ((uint32_t)(hard[1][0] & 1U) << 1) |
+					  ((uint32_t)(hard[2][0] & 1U) << 2));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000061fd4 origin=fragment_seed original=tisp_msca_curve_calc */
@@ -105642,119 +105602,86 @@ int32_t tisp_msca_addr_ir_fifo_write(uint32_t a0)
 }
 
 /*
- * View of the words this function reads. The OEM code addresses them relative to
- * address 0 (lw/lhu off(zero)) and relative to the previous call's return value.
+ * IR scaler words of the MSCA parameter block.  msca_info[ch] points at the
+ * MSCA workspace; its word 0 is tparamsP[ch] + 0x17edc (tisp_msca_init).
  */
-struct tisp_irsca_reg_view {
+struct tisp_irsca_params {
 	uint8_t  pad_0x00[0x60];
-	uint32_t word_0x60;	/* unknown word at +0x60 */
-	uint32_t word_0x64;	/* unknown word at +0x64 */
-	uint32_t word_0x68;	/* unknown word at +0x68 */
-	uint32_t word_0x6c;	/* unknown word at +0x6c */
+	int32_t  in_w;		/* +0x60 */
+	int32_t  in_h;		/* +0x64 */
+	int32_t  step_h;	/* +0x68, written by tisp_irsca_para_calc */
+	int32_t  step_v;	/* +0x6c, written by tisp_irsca_para_calc */
 	uint8_t  pad_0x70[0xd0 - 0x70];
-	uint16_t half_0xd0;	/* unknown halfword at +0xd0 */
-	uint16_t half_0xd2;	/* unknown halfword at +0xd2 */
-	uint16_t half_0xd4;	/* unknown halfword at +0xd4 */
+	uint16_t half_0xd0;
+	uint16_t half_0xd2;
+	uint16_t half_0xd4;
 };
 
-/* OEM: tisp_irsca_write_reg */
-/* unused: OEM first argument (a0), not read by the compiled code */
-int32_t tisp_irsca_write_reg(uint32_t unused)
+static inline struct tisp_irsca_params *tisp_irsca_params_of(const uint32_t *info)
 {
-	/* Cast kept: the return value of system_reg_write is consumed below (needed for SAME). */
-	uintptr_t (*reg_write)(uintptr_t, uintptr_t) =
-		(uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write;
-	const struct tisp_irsca_reg_view *base = NULL;
-	uintptr_t ret;
+	return (struct tisp_irsca_params *)(uintptr_t)info[0];
+}
 
-	ret = reg_write(0x1f00c, ((base->word_0x64 << 12) & 0xfff000) |
-				 (base->word_0x60 & 0xfff));
-	ret = reg_write(0x1f010, ((const struct tisp_irsca_reg_view *)ret)->word_0x68);
-	ret = reg_write(0x1f014, ((const struct tisp_irsca_reg_view *)ret)->word_0x6c);
-	reg_write(0x1f018, ((base->half_0xd2 << 10) & 0x7fc00) |
-			   ((base->half_0xd4 << 20) & 0x1ff00000) |
-			   (base->half_0xd0 & 0x1ff));
-	reg_write(0x1f008, 1);
+/*
+ * OEM: tisp_irsca_write_reg (stock tx-isp-t41.ko 0x63208).
+ * Lift fix (openimp #1209): the lift lost the .bss anchor of msca_info
+ * (stock 0x63208 lui/addiu .bss+17612; sll a0,a0,2; lw s0,0(a0)) and read
+ * its parameters from address 0, the 0x1f010/0x1f014 values through the
+ * previous system_reg_write return value, and dropped the 19-bit masks.
+ * Not reachable today: tisp_msca_init (REGTRACE rewrite) and
+ * tisp_msca_params_update do not call it (openimp #1209 comment).
+ */
+int32_t tisp_irsca_write_reg(uint32_t ch)
+{
+	const uint32_t *info = t41_msca_info(ch);
+	const struct tisp_irsca_params *p;
 
+	if (!info)	/* stock dereferences it unchecked */
+		return -1;
+	p = tisp_irsca_params_of(info);
+	system_reg_write(0x1f00c, (((uint32_t)p->in_h << 12) & 0xfff000) |
+				  ((uint32_t)p->in_w & 0xfff));
+	system_reg_write(0x1f010, (uint32_t)p->step_h & 0x7ffff);
+	system_reg_write(0x1f014, (uint32_t)p->step_v & 0x7ffff);
+	system_reg_write(0x1f018, (((uint32_t)p->half_0xd2 << 10) & 0x7fc00) |
+				  (((uint32_t)p->half_0xd4 << 20) & 0x1ff00000) |
+				  (p->half_0xd0 & 0x1ff));
+	system_reg_write(0x1f008, 1);
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000632c8 origin=fragment_seed original=tisp_irsca_para_calc */
-int64_t tisp_irsca_para_calc(uint32_t a0)
+/* round(num << 14 / den) as the stock code computes it; a zero divisor is
+ * undefined in the stock code (MIPS div without trap), here 0 */
+static inline int32_t tisp_irsca_step(uint32_t out, int32_t den)
 {
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t t0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+	if (den == 0)
+		return 0;
+	return ((int32_t)(out << 14) + den / 2) / den;
+}
 
-    v0 = ((char *)&msca_info);
+/*
+ * OEM: tisp_irsca_para_calc (stock tx-isp-t41.ko 0x63308).
+ * Lift fix (openimp #1209, same lost .bss anchor): the lift read the info
+ * pointer from address `ch` and the inputs from &vic_err + 0x18/0x1c.
+ * Stock: info = msca_info[ch] (-1 when NULL); both inputs 0 -> both steps
+ * 0; else step = ((s_irsca_{width,height} << 14) + in / 2) / in.
+ */
+int32_t tisp_irsca_para_calc(uint32_t ch)
+{
+	const uint32_t *info = t41_msca_info(ch);
+	struct tisp_irsca_params *p;
+	int32_t h = 0, v = 0;
 
-    a0 = *(uint32_t *)((char *)a0 + 0);
-
-    v0 = -1;
-    if (a0 == 0) { goto tisp_irsca_para_calc0x90; }
-
-    /* asm: 632e4:	88870003 	lwl	a3,3(a0) */
-
-    /* asm: 632e8:	98870000 	lwr	a3,0(a0) */
-
-    v1 = *(uint32_t *)((char *)((char *)&vic_err + 0x18));
-
-    a2 = *(uint32_t *)((char *)((char *)&vic_err + 0x1c));
-    if (v1 != 0) { goto tisp_irsca_para_calc0x38; }
-
-    if (a2 == 0) { goto tisp_irsca_para_calc0x98; }
-
-tisp_irsca_para_calc0x38:
-    v0 = (unsigned int *)&sclk_name;
-
-    a1 = *(uint16_t *)((char *)((char *)&s_irsca_width));
-    v0 = 2;
-
-    /* asm: 6330c:	0062001a 	div	zero,v1,v0 */
-
-    a1 = a1 << 14;
-    a1 = a1 + t0;
-
-    /* asm: 6331c:	00a3001a 	div	zero,a1,v1 */
-
-    v1 = (unsigned int *)&sclk_name;
-
-    v1 = *(uint16_t *)((char *)((char *)&s_irsca_height));
-    v1 = (uintptr_t)v1 << 14;
-
-    /* asm: 63330:	00c2001a 	div	zero,a2,v0 */
-
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-
-    /* asm: 6333c:	0046001a 	div	zero,v0,a2 */
-
-    /* asm: 63340:	00001012 	mflo	v0 */
-
-tisp_irsca_para_calc0x7c:
-    *(uint32_t *)((char *)a3 + 104) = a1;
-
-    /* asm: 63348:	88830003 	lwl	v1,3(a0) */
-
-    /* asm: 6334c:	98830000 	lwr	v1,0(a0) */
-
-    *(uint32_t *)((char *)v1 + 108) = v0;
-    v0 = 0;
-
-tisp_irsca_para_calc0x90:
-    return (int64_t)v0;
-
-    /* asm: 6335c:	00000000 	nop */
-
-tisp_irsca_para_calc0x98:
-    v0 = 0;
-
-    a1 = 0;
-    goto tisp_irsca_para_calc0x7c;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+	if (!info)
+		return -1;
+	p = tisp_irsca_params_of(info);
+	if (p->in_w != 0 || p->in_h != 0) {
+		v = tisp_irsca_step(*(uint16_t *)(void *)&s_irsca_height, p->in_h);
+		h = tisp_irsca_step(*(uint16_t *)(void *)&s_irsca_width, p->in_w);
+	}
+	p->step_h = h;
+	tisp_irsca_params_of(info)->step_v = v;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006336c origin=fragment_seed original=tisp_msca_init */
