@@ -4,6 +4,23 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: T23 four zero-base lift bugs, MSCA flip device proof (openimp #1213 #1205 #1182)
+
+- #1213 T23 zero-base sites, vendor-exact with binary oracle (tests/t23_vfp_oracle/zb1213_*.spec, 300 cases each,
+  0 mismatches; the old lift fails all three it still links): `tisp_hv_flip_enable` keeps the vmalloc result (stock
+  0x65304), `isp_tlib_api_g_awb_zone_weight` passes destination and size and checks 900 (stock 0x66ef4),
+  `apical_isp_awb_zone_weight_g_attr` copies a 900-byte stack mesh and returns the copy result (stock 0x86d4),
+  `ispcore_sync_sensor_attr` stores the line time into attr +0xc0 and hands the stack sensor info to
+  `tiziano_sync_sensor_attr` (stock 0x68934; the lift stored through the frame-rate word and at address 0).
+  `tests/ko_zerobase_baseline_t23.txt` keeps only `apical_isp_core_ops_s_ctrl` (its zero-base sites are on the
+  HFLIP/VFLIP and custom-mode branches; both callers pass only the seven image controls). The .data order of the
+  core object changed (`_awb_wght`): rebuild the de-lift base.o with MKBASE=1.
+- #1205: documented (docs/T23_FAST_START.md): the `Streaming off, will not wait for buffers` stack dump is the
+  vendor's isp_printf level 2 (`dump_stack()` for level >= 2, print_level 1). Vendor SDK sample-Encoder-video on .30:
+  0 dumps with the vendor and with the open libimp (2 runs each); timpsd stop: 1 per stop.
+- #1182 device proof (.30, Jooan A6M sc1a4t, runtime ko): HV_FLIP set + restore back to back 10x (40-80 ms apart),
+  read-back 0, 0xd050 0x7, snapshot equal to the one before (MAD 0.6 vs 86.6 mirrored), 0 oops.
+
 ## 2026-12-05: T31 frame stamps on kernel 7 use the raw monotonic clock (openimp #888)
 
 - `fill_timeval_mono` (driver/t31/tx_isp_module.c) stamped done frames with `ktime_get_ts64` (CLOCK_MONOTONIC) on

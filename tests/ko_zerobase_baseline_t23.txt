@@ -1,4 +1,1 @@
 <apical_isp_core_ops_s_ctrl>:
-<ispcore_sync_sensor_attr>:
-<private_copy_to_user>:
-<tisp_hv_flip_enable>:

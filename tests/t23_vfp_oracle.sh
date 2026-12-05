@@ -7,6 +7,7 @@
 # Needs T23_VFP_KO (vendor tx-isp-t23.ko, md5 7695c89c...) and T23_VFP_OBJ (driver/t23/tx-isp-t23.o of a built module,
 # or the unit object), else SKIP.  Own variable names: T23_OEM_KO / T23_OBJ belong to t23_awb_lum_oracle (another ko).  Mutants of the lifts (tools/ko_emu/oracle_auto.py --hand) must die; see the
 # CHANGELOG entry for the last mutant run.
+# zb1213_*.spec (openimp #1213): the T23 zero-base fixes (hv_flip_enable, AWB zone weight getter + g_attr, ispcore_sync_sensor_attr).
 HERE=$(cd "$(dirname "$0")" && pwd); PY=$HERE/../tools/ko_emu/t33_binoracle.py
 KO=${T23_VFP_KO:-}; OBJ=${T23_VFP_OBJ:-$HERE/../driver/t23/tx-isp-t23.o}
 if [ ! -r "$KO" ] || [ ! -r "$OBJ" ] || ! python3 -c 'import unicorn, elftools' 2>/dev/null; then
