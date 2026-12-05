@@ -10,24 +10,25 @@
 <p align="center">
 
 [![license](https://img.shields.io/badge/license-GPLv3-blue)](#license)
-[![SoCs](https://img.shields.io/badge/SoC-T10%20%C2%B7%20T20%20%C2%B7%20T21%20%C2%B7%20T23%20%C2%B7%20T30%20%C2%B7%20T31%20%C2%B7%20T40%20%C2%B7%20T41-3e63dd)](#status)
+[![SoCs](https://img.shields.io/badge/SoC-T10%20%C2%B7%20T20%20%C2%B7%20T21%20%C2%B7%20T23%20%C2%B7%20T30%20%C2%B7%20T31%20%C2%B7%20T32%20%C2%B7%20T33%20%C2%B7%20T40%20%C2%B7%20T41-3e63dd)](#status)
 [![status](https://img.shields.io/badge/open%20stack-device%20tested-30a46c)](#status)
 [![branch aperto](https://img.shields.io/badge/branch-aperto-e5484d)](https://github.com/opensensor/open-tx-isp/tree/aperto)
 [![thingino](https://img.shields.io/badge/thingino-integrated-orange)](https://github.com/themactep/thingino-firmware)
 [![platform](https://img.shields.io/badge/platform-MIPS%20%C2%B7%20Linux%203.10%20%26%204.4-lightgrey)](#build)
-[![last commit](https://img.shields.io/github/last-commit/opensensor/open-tx-isp/aperto)](https://github.com/opensensor/open-tx-isp/commits/aperto)
+[![last commit (next)](https://img.shields.io/github/last-commit/Lu-Fi/open-tx-isp/next?label=last%20commit%20(next))](https://github.com/Lu-Fi/open-tx-isp/commits/next)
+[![latest tag](https://img.shields.io/github/v/tag/Lu-Fi/open-tx-isp?label=latest%20tag)](https://github.com/Lu-Fi/open-tx-isp/tags)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](https://github.com/opensensor/open-tx-isp/pulls)
 
 </p>
 
 Open reimplementation of Ingenic's closed TX-ISP kernel driver (`tx-isp-<soc>.ko`) for
-T10, T20, T21, T23, T30, T31, T40 and T41 (T32 and T33 are in development, not a release gate: QEMU-tested ports, T33 also runs on the T33L test module, see [Status](#status)). The goal is behavioural equivalence with the
+T10, T20, T21, T23, T30, T31, T40 and T41 (release gate RC3) as well as T32 and T33 (Release 1 gate since 2026-11-25: T32 PRJ007 module and T33L test module on the bench, see [Status](#status)). The goal is behavioural equivalence with the
 OEM driver: same ioctl and `libimp` ABI, same register sequencing, same image behaviour,
 with cleaner unload/reload, checked inputs and less memory.
 
 It works with Ingenic's unmodified `libimp.so` and with the open replacement
 [OpenIMP](https://github.com/opensensor/openimp). Open stack = open-tx-isp + OpenIMP + a camera application. The `aperto` branch carries the released open stack on top of the original `main` line; see
-[Branches and releases](#branches-and-releases).
+[Branches and releases](#branches-and-releases). Current development happens daily on [Lu-Fi `next`](https://github.com/Lu-Fi/open-tx-isp/tree/next); since RC3 it gained light-box gate runs per SoC, the T32/T33 drivers on real modules and the OIMP Plus image features (see [CHANGELOG.md](CHANGELOG.md)).
 
 This is a reverse-engineering and compatibility effort, not a greenfield pipeline: OEM binary
 analysis, `libimp` ABI work and recovery of tuning data.

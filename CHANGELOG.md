@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: README badges and intro refreshed
+
+SoC badge now lists T32 and T33, the last-commit badge follows Lu-Fi `next`, a latest-tag badge was added and the intro names current development on `next`. Platform badge verified (Linux 3.10 and 4.4).
+
 ## 2026-12-05: OIMP Plus `dn_vis` figure on T21 / T23 (openimp #1162)
 
 - `dn_vis` (oimp_dn_plus visible-light figure, default 0 = off, figure only; the decision stays in timps) on T21 and T23
