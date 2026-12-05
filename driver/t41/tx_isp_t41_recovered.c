@@ -5984,7 +5984,7 @@ int32_t tisp_top_deinit(uint32_t a0);
 int32_t tisp_top_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_out);
 int32_t tisp_top_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_top_dn_params_refresh(uint32_t a0);
-int32_t tisp_ae_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_ae_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_ae_pm_resume(void);
 int32_t tisp_ae_ai_interrupt_static(uint32_t a0);
 int32_t tisp_ae_pm_suspend(uint32_t a0, uintptr_t a1);
@@ -6057,7 +6057,7 @@ int32_t tisp_ae_set_converge_step(struct t41_ae_bank **bank_slot,
                                   const struct t41_ae_converge_steps *steps);
 int64_t tisp_ae_api_set_fps(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_api_get_fps(uint32_t a0, uintptr_t a1);
-int32_t tisp_af_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_af_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_af_pm_resume(void);
 int32_t tisp_af_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t* tisp_af_malloc_cfg(uint32_t a0);
@@ -6176,7 +6176,7 @@ int64_t tisp_lsc_mirror_flip(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 int32_t tisp_lsc_dn_params_refresh(uint32_t a0);
 int32_t tisp_lsc_param_array_set(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_get_lsc_error(uint32_t a0, uintptr_t a1);
-int32_t tisp_blc_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_blc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_blc_pm_resume(void);
 int32_t tisp_blc_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t tisp_blc_calc_self_gain(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
@@ -6333,7 +6333,7 @@ int32_t tisp_lce_deinit(uint32_t a0);
 int32_t tisp_lce_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_lce_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_lce_get_debug(void);
-int32_t tisp_defog_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_defog_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_defog_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t dfg_array_cmp(char *arg1, char *arg2, int32_t arg3);
 int32_t tisp_defog_max_filter(uint32_t a0, uint32_t a1);
@@ -6467,7 +6467,7 @@ int32_t tisp_ydns_deinit(uint32_t a0);
 int32_t tisp_ydns_dn_params_refresh(uint32_t a0);
 int32_t tisp_ydns_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_out);
 int32_t tisp_ydns_param_array_set(uint32_t channel, const void *in_buf);
-int32_t tisp_cdns_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_cdns_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_cdns_pm_resume(void);
 int32_t tisp_cdns_pm_suspend(uint32_t a0, uintptr_t a1);
 int64_t tisp_cdns_reg_cfg(uint32_t a0);
@@ -6517,11 +6517,11 @@ int32_t tisp_ysp_dn_params_refresh(uint32_t a0);
 int32_t tisp_ysp_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_ysp_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_ysp_sharpness_set(uint32_t a0, uint32_t a1);
-int32_t tisp_bcsh_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_bcsh_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_bcsh_pm_resume(void);
 int32_t tisp_bcsh_pm_suspend(uint32_t a0, uintptr_t a1);
 int64_t tisp_bcsh_set_write_reg_event(uint32_t a0);
-void* tisp_bcsh_cancel_write_reg_flag(uint32_t a0);
+struct t41_bcsh_param_slot *tisp_bcsh_cancel_write_reg_flag(uintptr_t entry);
 uint32_t tisp_bcsh_itp(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
 int tisp_bcsh_matrix_multi(void * arg1, int32_t * arg2, void * arg3, int arg4);
 int32_t tisp_bcsh_write_reg(uint32_t a0);
@@ -6550,7 +6550,7 @@ int32_t tisp_bcsh_api_set_hue(uint32_t a0, uintptr_t a1);
 int32_t tisp_bcsh_api_get_hue(uint32_t a0, uintptr_t a1);
 int32_t tisp_bcsh_refresh_by_csc(uint32_t a0);
 int32_t tisp_bcsh_api_set_ccm(uint32_t a0, uintptr_t a1);
-int32_t tisp_bcsh_api_get_ccm(int32_t arg1, int32_t arg2);
+int32_t tisp_bcsh_api_get_ccm(uint32_t channel, uint32_t *ccm_out);
 int32_t tisp_bcsh_api_set_offset_rgb(uint32_t a0, uintptr_t a1);
 int32_t tisp_bcsh_api_get_offset_rgb(uint32_t a0, uint32_t a1);
 int32_t tisp_hldc_pm_get_regsize(uint32_t a0, uintptr_t a1);
@@ -6614,7 +6614,7 @@ int32_t tisp_tstp_init(void);
 int32_t tisp_tstp_deinit(void);
 int32_t tisp_tstp_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_tstp_param_array_set(void);
-int32_t tisp_clm_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_clm_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_clm_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t tisp_clm_write_csc_para(uint32_t a0);
 int32_t tisp_clm_write_lut(uint32_t a0);
@@ -6628,7 +6628,7 @@ int32_t tisp_clm_deinit(uint32_t a0);
 int32_t tisp_clm_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_out);
 int32_t tisp_clm_param_array_set(uint32_t channel, void *in_buf);
 int32_t tisp_clm_refresh_by_csc(uint32_t a0);
-int32_t tisp_ccm_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_ccm_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_ccm_pm_resume(void);
 int32_t tisp_ccm_pm_suspend(uint32_t a0, uintptr_t a1);
 int64_t tisp_ccm_matrix_trans_by_sat(uint32_t a0);
@@ -6655,7 +6655,7 @@ int32_t tisp_gsm_interrupt_hist(void);
 int32_t tisp_gsm_init(uint32_t a0, uintptr_t a1);
 int32_t tisp_gsm_api_set(uint32_t a0, uint32_t a1);
 int32_t tisp_gsm_api_get(uint32_t a0, uint32_t a1);
-int32_t tisp_csc_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_csc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_csc_pm_resume(void);
 int32_t tisp_csc_pm_suspend(uint32_t a0, uintptr_t a1);
 int64_t tisp_set_csc_version(uint32_t a0);
@@ -46353,15 +46353,15 @@ int32_t tisp_top_dn_params_refresh(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021c50 origin=fragment_seed original=tisp_ae_pm_get_regsize */
-int32_t tisp_ae_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_ae_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = (uintptr_t)v0 + 30;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /*
+     * AE's contribution to the ISP suspend buffer size.  The OEM size
+     * callback adds 30 here; the register values themselves are saved
+     * by tisp_ae_pm_suspend().  Keep the OEM value: this leaf only
+     * accounts for the buffer, it does not touch the AE context.
+     */
+    *regsize += 30;
 
     return 0;
 }
@@ -54036,15 +54036,15 @@ int32_t tisp_ae_api_get_fps(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ce20 origin=fragment_seed original=tisp_af_pm_get_regsize */
-int32_t tisp_af_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_af_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = v0 + 72;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /*
+     * AF's contribution to the ISP suspend buffer size: 72 32-bit
+     * registers, i.e. 288 bytes, saved by tisp_af_pm_suspend().
+     * *regsize counts bytes, so 72 elements are 288 bytes; keep this
+     * OEM scaling.
+     */
+    *regsize += 72 * sizeof(*regsize);
 
     return 0;
 }
@@ -63694,15 +63694,15 @@ int32_t tisp_get_lsc_error(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000361b0 origin=fragment_seed original=tisp_blc_pm_get_regsize */
-int32_t tisp_blc_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_blc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = (uintptr_t)v0 + 14;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /*
+     * BLC contributes 14 registers to the ISP suspend buffer.
+     * The OEM code adds the raw 14 here (its cast does not scale by
+     * the register size); the values themselves are saved by
+     * tisp_blc_pm_suspend().
+     */
+    *regsize += 14;
 
     return 0;
 }
@@ -79162,15 +79162,16 @@ int32_t tisp_lce_get_debug(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000047300 origin=fragment_seed original=tisp_defog_pm_get_regsize */
-int32_t tisp_defog_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_defog_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = v0 + 199;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /*
+     * DEFOG contributes 199 32-bit registers to the ISP suspend buffer.
+     * *regsize counts bytes, and the lifted `v0 + 199` pointer
+     * arithmetic scaled by sizeof(uintptr_t), so the addend is
+     * 199 * sizeof(*regsize).  The register values themselves are saved
+     * by tisp_defog_pm_suspend().
+     */
+    *regsize += 199 * sizeof(*regsize);
 
     return 0;
 }
@@ -94339,15 +94340,15 @@ int32_t tisp_ydns_param_array_set(uint32_t channel, const void *in_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000057a90 origin=fragment_seed original=tisp_cdns_pm_get_regsize */
-int32_t tisp_cdns_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_cdns_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = v0 + 20;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /*
+     * CDNS contributes 20 32-bit registers to the ISP suspend buffer.
+     * *regsize counts bytes, so the addend is 20 * sizeof(*regsize).
+     * The register values themselves are saved by
+     * tisp_cdns_pm_suspend().
+     */
+    *regsize += 20 * sizeof(*regsize);
 
     return 0;
 }
@@ -98434,15 +98435,15 @@ tisp_ysp_sharpness_set0x268:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c5b0 origin=fragment_seed original=tisp_bcsh_pm_get_regsize */
-int32_t tisp_bcsh_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_bcsh_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = v0 + 29;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /*
+     * BCSH contributes 29 32-bit registers to the ISP suspend buffer.
+     * *regsize counts bytes, so the 29 words are 29 * sizeof(*regsize)
+     * bytes; the register values themselves are saved by
+     * tisp_bcsh_pm_suspend().
+     */
+    *regsize += 29 * sizeof(*regsize);
 
     return 0;
 }
@@ -98502,18 +98503,32 @@ int64_t tisp_bcsh_set_write_reg_event(uint32_t a0)
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/*
+ * BCSH channel context: the parameter-block pointer first, then the CSC
+ * image and the last applied EV, with the register-update flag at the end.
+ */
+struct t41_bcsh_param_slot {
+    uint8_t *params;
+    uint8_t reserved0[208];
+    uint8_t csc_params[92];
+    uint8_t reserved1[16];
+    uint32_t ev;
+    uint8_t reserved2[11];
+    uint8_t write_reg_pending;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c674 origin=fragment_seed original=tisp_bcsh_cancel_write_reg_flag */
-void* tisp_bcsh_cancel_write_reg_flag(uint32_t a0)
+struct t41_bcsh_param_slot *tisp_bcsh_cancel_write_reg_flag(uintptr_t entry)
 {
-    uintptr_t *v0 = 0;
+    /* `entry` is the channel's slot-table word; it points at the BCSH
+     * context.  Clearing the pending flag suppresses the register rewrite
+     * that the frame-down interrupt would otherwise start, so the context
+     * stays untouched until the next BCSH update arms it again. */
+    struct t41_bcsh_param_slot *slot = *(struct t41_bcsh_param_slot **)entry;
 
-    v0 = ((char *)&bcsh_info);
+    slot->write_reg_pending = 0;
 
-    v0 = *(uint32_t *)((char *)a0 + 0);
-
-    *(uint8_t *)((char *)v0 + 335) = 0;
-
-    return (void*)v0;
+    return slot;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c690 origin=fragment_seed original=tisp_bcsh_itp */
@@ -100516,20 +100531,6 @@ int32_t tisp_bcsh_param_array_get(uint32_t param_id, void *out_buf,
 #endif
 }
 
-/*
- * BCSH channel context: the parameter-block pointer first, then the CSC
- * image and the last applied EV, with the register-update flag at the end.
- */
-struct t41_bcsh_param_slot {
-    uint8_t *params;
-    uint8_t reserved0[208];
-    uint8_t csc_params[92];
-    uint8_t reserved1[16];
-    uint32_t ev;
-    uint8_t reserved2[11];
-    uint8_t write_reg_pending;
-};
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e3d0 origin=fragment_seed original=tisp_bcsh_param_array_set */
 int32_t tisp_bcsh_param_array_set(uint32_t channel, uint32_t in_buf)
 {
@@ -100793,16 +100794,16 @@ int32_t tisp_bcsh_api_set_ccm(uint32_t channel, uintptr_t in_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e7ec origin=model_output original=tisp_bcsh_api_get_ccm */
-int32_t tisp_bcsh_api_get_ccm(int32_t arg1, int32_t arg2)
+int32_t tisp_bcsh_api_get_ccm(uint32_t channel, uint32_t *ccm_out)
 {
-    /* Compute base: use _bss_anchor address as base (emits .bss relocations) */
-    char *base = (char *)&_bss_anchor + 0x4480;
-    /* Scale arg1 by 4 and add to base */
-    char *ptr = (void *)((uintptr_t)base + (arg1 << 2));
-    /* Dereference: src = *(char **)ptr */
-    char *src = *(char **)ptr;
-    /* memcpy(arg2, src + 0xac, 40) */
-    memcpy((void *)arg2, src + 0xac, 40);
+    struct t41_bcsh_ccm_view {
+        uint32_t opaque[43];   /* state ahead of the CCM attribute */
+        int32_t ccm[10];       /* 40-byte IMPISPCCMAttr wire record */
+    };
+    struct t41_bcsh_ccm_view **bcsh_slots =   /* per-channel BCSH contexts */
+        (struct t41_bcsh_ccm_view **)((char *)&_bss_anchor + 0x4480);
+    memcpy(ccm_out, bcsh_slots[channel]->ccm, sizeof(bcsh_slots[channel]->ccm));
+
     return 0;
 }
 
@@ -106073,15 +106074,15 @@ int32_t tisp_tstp_param_array_set(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000645d0 origin=fragment_seed original=tisp_clm_pm_get_regsize */
-int32_t tisp_clm_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_clm_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = v0 + 10;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /*
+     * CLM contributes 10 32-bit registers to the ISP suspend buffer.
+     * *regsize counts bytes, so the addend is 10 * sizeof(*regsize).
+     * The register values themselves are saved by
+     * tisp_clm_pm_suspend().
+     */
+    *regsize += 10 * sizeof(*regsize);
 
     return 0;
 }
@@ -106453,13 +106454,13 @@ tisp_clm_write_lut0xbc:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064c20 origin=fragment_seed original=tisp_clm_pm_resume */
 int32_t tisp_clm_pm_resume(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_write_lut)(0);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(65536 + 8192, 1);
-
-    v0 = 0;
+    /*
+     * Reload CLM's LUT for channel 0.  The lifted tail also re-enables
+     * the CLM block, but tisp_clm_write_lut() never returns (it spins
+     * after its final register write), so that write is dead in the
+     * object and the caller has no epilogue.
+     */
+    tisp_clm_write_lut(0);
 
     return 0;
 }
@@ -106984,15 +106985,15 @@ int32_t tisp_clm_refresh_by_csc(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065300 origin=fragment_seed original=tisp_ccm_pm_get_regsize */
-int32_t tisp_ccm_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_ccm_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = v0 + 8;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /*
+     * CCM contributes 8 32-bit registers to the ISP suspend buffer.
+     * *regsize counts bytes, so the 8 words are 8 * sizeof(*regsize)
+     * bytes; the register values themselves are saved by
+     * tisp_ccm_pm_suspend().
+     */
+    *regsize += 8 * sizeof(*regsize);
 
     return 0;
 }
@@ -108757,15 +108758,14 @@ int32_t tisp_gsm_api_get(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066d70 origin=fragment_seed original=tisp_csc_pm_get_regsize */
-int32_t tisp_csc_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_csc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = (uintptr_t)v0 + 10;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /*
+     * CSC contributes 10 bytes to the ISP suspend buffer.  The lifted
+     * addend is unscaled, unlike the other blocks, and the register
+     * values themselves are saved by tisp_csc_pm_suspend().
+     */
+    *regsize += 10;
 
     return 0;
 }
@@ -108773,13 +108773,13 @@ int32_t tisp_csc_pm_get_regsize(uint32_t a0, uintptr_t a1)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066d84 origin=fragment_seed original=tisp_csc_pm_resume */
 int32_t tisp_csc_pm_resume(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53252, 0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53248, -1);
-
-    v0 = 0;
+    /*
+     * Re-enable the CSC block after tisp_csc_pm_suspend() captured its
+     * registers: apply the shadow registers, then enable the block.
+     * Same tail as tisp_set_csc_version().
+     */
+    system_reg_write(0xd004, 0);
+    system_reg_write(0xd000, 0xffffffff);
 
     return 0;
 }
