@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: T40 day/night switch refreshes GIB like the vendor (openimp #1198, cross-SoC)
+
+- Stock `tisp_day_or_night_s_ctrl` (tx-isp-t40.ko 0x70fd8..0x70fec, 0x71298) runs `tisp_gib_dn_params_refresh(sensor)`
+  after the TOP write for a linear sensor: GIB tool block re-copied from the new bank (+0xd610, 872 bytes), black level
+  re-interpolated at the stored gain. The open bank switch skipped it whenever the stock GIB was active (the default),
+  so a night bank's GIB black level never applied. Now done in the same place (TOP < GIB < AWB); knob `t40_dn_gib`
+  (default 1), counter `t40_dn_gib_calls`; guard `tests/check_t40_dn_gib_1198.sh --mutate`.
+- Effect depends on the bin: GIB day/night sections differ in 15 of 31 SDK 1.3.1 T40 bins (gc4653/gc4663 56 bytes,
+  ov01a1s 161); identical in sc830ai (Eufy), so no picture change there. CSC-CR range: the T40 vendor module has no
+  CSC-CR range step (no `tisp_csccr_*`), nothing to add.
 ## 2026-12-05: T40 frame channel Disable/Enable inside one session no longer hangs (openimp #1207)
 
 - Cause: the T40 driver stopped core IRQ, VIC, CSI and the sensor with the last frame channel and restarted them

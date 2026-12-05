@@ -21437,6 +21437,11 @@ static void regtrace_t40_dmsc_day_shadow_switch(bool lit_on)
 /* #332: 1 (default) = vendor order at a bank switch (TOP first, AWB refresh on the new word); 0 = pre-#332 order */
 static bool t40_dn_top_first T40C2 = true;
 module_param(t40_dn_top_first, bool, 0644);
+/* #1198: 1 (default) = GIB refresh from the new bank at a day/night switch like stock; 0 = old behaviour (A/B) */
+static bool t40_dn_gib = true;
+module_param(t40_dn_gib, bool, 0644);
+static uint t40_dn_gib_calls;
+module_param(t40_dn_gib_calls, uint, 0444);
 
 static int regtrace_t40_refresh_daynight_pipeline(void)
 {
@@ -21486,6 +21491,20 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
     if (READ_ONCE(t40_dn_top_first)) {
         regtrace_tisp_main_init_top40_value = regtrace_t40_quality_top40_final;   /* watchdog shadow first */
         REGTRACE_T40_DN_STEP(system_reg_write(0x40U, regtrace_t40_quality_top40_final));
+    }
+    /*
+     * openimp #1198 (cross-SoC of the T41 fix): OEM tisp_day_or_night_s_ctrl (vendor tx-isp-t40.ko 0x70fd8..0x70fec,
+     * 0x71298) runs tisp_gib_dn_params_refresh(sensor) right after the TOP write when the sensor is linear
+     * (tisp_par_info[sensor].+116 != 1; WDR runs tisp_wdr/blc_dn_params_refresh instead): the GIB tool block is
+     * re-copied from the new bank (+0xd610, 872 bytes) and the black level re-interpolated at the stored gain.
+     * With the stock GIB active (t40_gib_oem_active, the default) the open switch skipped it, so a night bank's
+     * GIB black level never applied.
+     */
+    if (READ_ONCE(t40_dn_gib) && t40_gib_oem_active && regtrace_tisp_main_init_last_wdr != 1U) {
+        REGTRACE_T40_DN_STEP(tisp_gib_dn_params_refresh(0));
+        t40_dn_gib_calls++;
+    }
+    if (READ_ONCE(t40_dn_top_first)) {
         if ((regtrace_t40_quality_top40_final & 0x44U) != 0x44U)
             (void)tisp_awb_dn_params_refresh(0);
     } else if (((uint32_t)system_reg_read(0x40U) & 0x44U) != 0x44U) {
