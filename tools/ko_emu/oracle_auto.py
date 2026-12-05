@@ -110,7 +110,7 @@ def main():
             if rc == 0:
                 shutil.move(tmp + '.o', tmp); done.append((fn, out.strip()))
         orig = text; mo = '%s/w/%s/%s.base.o' % (mt, a.soc, a.unit); lines_now = open(tmp, errors='replace').read().split('\n')
-        for attempt in range(6):        # a mutant that does not compile is reverted line by line (errors name the lines)
+        for attempt in range(16):       # a mutant that does not compile is reverted line by line (errors name the lines)
             open(msrc, 'w').write('\n'.join(lines_now))
             env = dict(os.environ, FILE=a.unit, WT=mt, WORK=mt + '/w', MKBASE='1', CPUS=a.cpus)
             if os.path.exists(mo):
@@ -119,7 +119,12 @@ def main():
             if os.path.exists(mo):
                 break
             bad = {int(x) for x in re.findall(r'%s\.c:(\d+):\d+: error' % re.escape(a.unit), out)}
-            if not bad:
+            mutated = {int(d.split(':')[0]) for _fn, d in done}
+            if not bad & mutated and done:
+                # the error does not name a mutated line (a BUILD_BUG_ON / static_assert elsewhere fails because a
+                # mutant changed a constant it checks, T21 2026-12-05: 3 of 4 rounds lost): revert half the mutants
+                bad = set(sorted(mutated)[:max(1, len(mutated) // 2)])
+            elif not bad:
                 break
             for ln in bad:
                 lines_now[ln - 1] = orig[ln - 1]
