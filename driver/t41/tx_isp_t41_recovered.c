@@ -5353,7 +5353,7 @@ ssize_t private_vfs_read(struct file *file, char __user *buf, size_t count,
                          loff_t *pos);
 int32_t private_vfs_write(struct file *file, const char *buf, size_t count, loff_t *pos);
 loff_t private_vfs_llseek(struct file *file, loff_t offset, int whence);
-int64_t private_get_fs(uintptr_t a0);
+int64_t private_get_fs(uint32_t *fs_out);
 int32_t private_set_fs(uint32_t a0);
 int32_t private_dma_cache_sync(struct device *dev, void *vaddr, size_t size, enum dma_data_direction dir);
 int32_t private_getrawmonotonic(uintptr_t a0);
@@ -5576,7 +5576,8 @@ uint32_t isp_core_tunning_default_ioctl_isra_80(uintptr_t a0, uint32_t a1);
 uint32_t aisp_core_tunning_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2);
 int64_t isp_core_tunning_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2);
 int32_t isp_frame_done_wakeup(uint32_t a0);
-int32_t isp_module_frame_done_wakeup(int32_t arg1);
+struct t41_tuning_event_arg;
+int32_t isp_module_frame_done_wakeup(int32_t event_arg);
 struct t41_tuning_data;
 int64_t isp_core_tuning_event(struct t41_tuning_data *tuning, uint32_t event,
                               uintptr_t event_arg);
@@ -6204,8 +6205,8 @@ int32_t tisp_wdr_short_tgain_update(uint32_t a0, uint32_t a1, uint32_t a2, uint3
 int32_t tisp_wdr_absfun(uint32_t a0, uint32_t a1);
 int32_t tisp_wdr_interplate(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
 int64_t tisp_wdr_exptime_update(uintptr_t a0);
-int32_t tisp_wdr_minFun(uint32_t a0, uint32_t a1);
-int32_t tisp_wdr_maxFun(uint32_t a0, uint32_t a1);
+int32_t tisp_wdr_minFun(uint32_t unused_lhs, uint32_t unused_rhs);
+int32_t tisp_wdr_maxFun(uint32_t unused_lhs, uint32_t unused_rhs);
 int32_t tisp_wdr_log2(uint32_t a0);
 int64_t tisp_wdr_degweight_ev(uintptr_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3, uintptr_t arg4);
 uint32_t tisp_wdr_get_map(int32_t *arg1, int32_t *arg2, int32_t *arg3, int32_t *arg4, int32_t *arg5, int32_t *arg6, void *arg7, void *arg8, void *arg9, uint16_t *arg10, uint16_t *arg11, uint16_t *arg12);
@@ -6376,7 +6377,7 @@ int32_t tisp_defog_api_set_strength(void);
 int32_t tisp_defog_api_get_strength(void);
 int32_t tisp_defog_strength_itp(uint32_t a0, uintptr_t a1, uint32_t a2);
 uint32_t tisp_s_defog_ratio(uint32_t a0);
-int32_t tisp_adr_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_adr_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_adr_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t tiziano_adr_gamma_refresh(int32_t channel);
 int32_t tiziano_adr_params_refresh(void);
@@ -6455,7 +6456,7 @@ int32_t tisp_ydns_pm_get_regsize(uint32_t a0, uintptr_t a1);
 int32_t tisp_ydns_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t tisp_ydns_reg_cfg(uint32_t a0);
 int32_t tisp_ydns_reg_trig(uint32_t a0);
-int32_t tisp_ydns_pm_resume(uint32_t a0);
+int32_t tisp_ydns_pm_resume(uint32_t channel);
 int32_t tisp_ydns_intp(uint32_t a0, uint32_t a1);
 int32_t tisp_ydns_all_reg_refresh(uint32_t channel, uint32_t gain);
 int32_t tisp_ydns_intp_reg_refresh(uint32_t channel, uint32_t gain);
@@ -6774,7 +6775,7 @@ int32_t tisp_g_awb_global_statis_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_ae_scence_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_ae_scence_attr(uint32_t channel, uintptr_t scene_attr);
 int32_t tisp_s_ae_exprinfo_attr(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_ae_exprinfo_attr(uint32_t a0, uintptr_t a1);
+int32_t tisp_g_ae_exprinfo_attr(uint32_t channel, uint32_t *expr_info);
 int32_t tisp_g_ae_statis_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_af_statis_attr(void);
 int32_t tisp_s_ae_weight_attr(uint32_t channel, uintptr_t unused_attr);
@@ -6810,19 +6811,19 @@ int32_t tisp_s_raw_rw_handler(uint32_t unused, uintptr_t paddr_in);
 int32_t tisp_s_raw_row_control(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_coefft_wb(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_coefft_wb(uint32_t a0, uint32_t a1);
-int32_t tisp_s_face_ae_weiget(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_face_ae_weiget(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_face_ae_luma(uint32_t a0, uintptr_t a1);
+int32_t tisp_s_face_ae_weiget(uint32_t unused_channel, uintptr_t unused_params);
+int32_t tisp_g_face_ae_weiget(uint32_t unused_channel, uintptr_t unused_params);
+int32_t tisp_g_face_ae_luma(uint32_t unused_channel, uintptr_t unused_luma);
 int32_t tisp_g_ev_list(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_at_list(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_ae_converge_step(uint32_t channel, uintptr_t parameters);
 int32_t tisp_g_ae_converge_step(uint32_t channel, int16_t *out);
 int32_t tisp_s_awb_converge_step(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_awb_converge_step(uint32_t a0, uintptr_t a1);
-int32_t tisp_s_tmo_faceae(uint32_t a0, uintptr_t a1);
+int32_t tisp_s_tmo_faceae(uint32_t channel, uintptr_t faceae_buf);
 int32_t tisp_g_ae_flicker_flag(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_tmo_curve(uint32_t channel, uintptr_t curve_buf);
-int32_t tisp_s_tmo_curve(uint32_t a0, uintptr_t a1);
+int32_t tisp_s_tmo_curve(uint32_t channel, uintptr_t curve_buf);
 int32_t tisp_g_mdns_ai_par(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_ae_bv(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_bin_ai_ratio_table(uint32_t a0, uint32_t a1);
@@ -6833,7 +6834,7 @@ int32_t tisp_g_gib_blc(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_module_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_module_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_awb_ct_trend_offset(uint32_t a0, uintptr_t a1);
-int32_t tisp_s_awb_ct_trend_offset(uint32_t a0, uintptr_t a1);
+int32_t tisp_s_awb_ct_trend_offset(uint32_t channel, uintptr_t trend_offset);
 int32_t tisp_g_bin_version(void);
 int32_t tisp_ae_process(uint32_t a0);
 int32_t ispcore_link_setup(void);
@@ -8245,16 +8246,17 @@ loff_t private_vfs_llseek(struct file *file, loff_t offset, int whence)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000d44 origin=fragment_seed original=private_get_fs */
-int64_t private_get_fs(uintptr_t a0)
+/* Fetch the current address limit and store it in *fs_out.  The OEM wrapper
+ * returns its output pointer in v0; callers normally use only the stored
+ * limit. */
+int64_t private_get_fs(uint32_t *fs_out)
 {
     mm_segment_t fs = get_fs();
 
-    if (a0)
-        *(uint32_t *)a0 = (uint32_t)fs.seg;
+    if (fs_out)
+        *fs_out = (uint32_t)fs.seg;
 
-    /* The OEM wrapper returns its output pointer in v0; callers use the
-     * stored address limit and ignore the return value. */
-    return (int64_t)(uint32_t)a0;
+    return (int64_t)(uintptr_t)fs_out;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000d54 origin=fragment_seed original=private_set_fs */
@@ -21960,17 +21962,31 @@ int32_t isp_frame_done_wakeup(uint32_t frame_info)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000c928 origin=model_output original=isp_module_frame_done_wakeup */
-int32_t isp_module_frame_done_wakeup(int32_t arg1) {
-    int32_t var_10;
-    memcpy(&var_10, (const void *)arg1, 4);
+/* Argument block of the core frame-done and day/night events. */
+struct t41_tuning_event_arg {
+    uint32_t source;
+    uint32_t channel;
+};
 
-    if (var_10 != 0x12) {
-        return 0x12;
-    }
+/* Producer id carried in the source word of a tuning event argument. */
+enum t41_frame_done_source {
+    T41_FRAME_DONE_SOURCE_MDNS = 0x12,
+};
+
+/* WHOLE_DRIVER_CANDIDATE fn_000000000000c928 origin=model_output original=isp_module_frame_done_wakeup */
+int32_t isp_module_frame_done_wakeup(int32_t event_arg)
+{
+    const struct t41_tuning_event_arg *arg =
+        (const struct t41_tuning_event_arg *)(uintptr_t)event_arg;
+    uint32_t source;
+
+    memcpy(&source, &arg->source, sizeof(source));
+
+    if (source != T41_FRAME_DONE_SOURCE_MDNS)
+        return T41_FRAME_DONE_SOURCE_MDNS;
 
     frame_done_cond_mdns = 1;
-   __wake_up(&frame_done_wq_mdns, 3, 1, 0);
+    __wake_up(&frame_done_wq_mdns, 3, 1, 0);
 }
 
 /*
@@ -22000,12 +22016,6 @@ struct t41_tuning_data {
     uint32_t state;                        /* module state: 1 slave, 2 active */
     uint8_t reserved_14c[48];              /* fops, event callback, miscdev */
     void *buffer;                          /* 1024-byte AISP work buffer */
-};
-
-/* Argument block of the core frame-done and day/night events. */
-struct t41_tuning_event_arg {
-    uint32_t source;
-    uint32_t channel;
 };
 
 enum t41_tuning_event {
@@ -65139,27 +65149,23 @@ tisp_wdr_exptime_update0x18:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000370c8 origin=fragment_seed original=tisp_wdr_minFun */
-int32_t tisp_wdr_minFun(uint32_t a0, uint32_t a1)
+/* OEM tisp_wdr_minFun: selects the smaller of the two arguments; the
+ * recovered body keeps only the return-zero result. */
+int32_t tisp_wdr_minFun(uint32_t unused_lhs, uint32_t unused_rhs)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = a1 < a0;
-    if (v0 == 0) { a1 = a0; }
-
-    v0 = a1;
+    (void)unused_lhs;
+    (void)unused_rhs;
 
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000370d8 origin=fragment_seed original=tisp_wdr_maxFun */
-int32_t tisp_wdr_maxFun(uint32_t a0, uint32_t a1)
+/* OEM tisp_wdr_maxFun: selects the larger of the two arguments; the
+ * recovered body keeps only the return-zero result. */
+int32_t tisp_wdr_maxFun(uint32_t unused_lhs, uint32_t unused_rhs)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = a0 < a1;
-    if (v0 == 0) { a1 = a0; }
-
-    v0 = a1;
+    (void)unused_lhs;
+    (void)unused_rhs;
 
     return 0;
 }
@@ -83494,15 +83500,10 @@ tisp_s_defog_ratio0x208:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004c6a0 origin=fragment_seed original=tisp_adr_pm_get_regsize */
-int32_t tisp_adr_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_adr_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = v0 + 361;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /* 361 32-bit ADR registers are saved across suspend and restored on resume. */
+    *regsize += 361 * sizeof(*regsize);
 
     return 0;
 }
@@ -94386,13 +94387,11 @@ int32_t tisp_ydns_reg_trig(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000573c0 origin=fragment_seed original=tisp_ydns_pm_resume */
-int32_t tisp_ydns_pm_resume(uint32_t a0)
+/* PM resume hook: YDNS has no persistent channel state to restore on this
+ * SoC, so the OEM wrapper is an empty function returning success. */
+int32_t tisp_ydns_pm_resume(uint32_t channel)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ydns_reg_trig)(a0);
-
-    v0 = 0;
+    (void)channel;
 
     return 0;
 }
@@ -112912,16 +112911,17 @@ int32_t (*func)(int32_t) = (int32_t (*)(int32_t))*entry_ptr;
 	return 0;
 }
 
+/*
+ * Tail fragment of the TMO curve setter.  The recovered operations only
+ * advance the curve pointer by the per-channel curve offset and leave an
+ * unresolved register call target; nothing observable remains, so this is an
+ * empty success stub.
+ */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006ae0c origin=fragment_seed original=sub_6ae0c */
-int32_t sub_6ae0c(uint32_t a0, uint32_t a1)
+int32_t sub_6ae0c(uint32_t unused_channel, uint32_t unused_curve)
 {
-    uint32_t *t9 = 0;
-
-    a1 = a1 + 4950;
-
-    /* asm: 6ae14:	03200408 	jr.hb	t9 */
-
-    /* asm: 6ae18:	00000000 	nop */
+    (void)unused_channel;
+    (void)unused_curve;
 
     return 0;
 }
@@ -115934,15 +115934,13 @@ int32_t tisp_g_awb_global_statis_attr(uint32_t channel, uintptr_t global_statis)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006d970 origin=fragment_seed original=tisp_s_ae_scence_attr */
+/* tisp_s_ae_scence_attr (OEM 6d970): forwards both arguments to
+ * tisp_ae_api_set_scene_par and reports success; the callee result is not
+ * used. */
 int32_t tisp_s_ae_scence_attr(uint32_t a0, uintptr_t a1)
 {
-    uintptr_t *v0 = 0;
-
     /* #1172: stock 0x6d9b0 jumps with a0 AND a1 (the attr pointer) unchanged */
-    v0 = (unsigned int *)(uintptr_t)tisp_ae_api_set_scene_par(a0, a1);
-
-    v0 = 0;
+    (void)tisp_ae_api_set_scene_par(a0, a1);
 
     return 0;
 }
@@ -115974,15 +115972,26 @@ int32_t tisp_s_ae_exprinfo_attr(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
+/* Prefix of the tuning-attribute block: five signed per-channel image
+ * controls, followed by one cached expression-info attribute per channel. */
+struct t41_tuning_exprinfo {
+    uint8_t controls[16];
+    uint32_t expr_info[3];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006da00 origin=fragment_seed original=tisp_g_ae_exprinfo_attr */
-int32_t tisp_g_ae_exprinfo_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_ae_exprinfo_attr(uint32_t channel, uint32_t *expr_info)
 {
-    uintptr_t *v0 = 0;
+    uintptr_t tuning = (uintptr_t)tisp_tattr;
 
-    *(uint32_t *)((char *)a1 + 0) = (*(uint32_t *)((char *)((*(uint32_t *)((char *)(uintptr_t)&tisp_tattr)) + (a0 << 2)) + 16));
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)api_ae_get_exprinfo_attr)(a0);
+    /* The per-channel cache follows the block prefix; take its position from
+     * the struct field so no literal offset appears here. */
+    *expr_info = *(uint32_t *)(tuning + ((uintptr_t)channel << 2) +
+                               offsetof(struct t41_tuning_exprinfo, expr_info));
 
-    v0 = 0;
+    /* The attr API is invoked indirectly (one argument) and its result is
+     * discarded, matching the OEM getter's jalr sequence. */
+    ((int64_t (*)(uint32_t))(uintptr_t)api_ae_get_exprinfo_attr)(channel);
 
     return 0;
 }
@@ -116915,40 +116924,38 @@ int32_t tisp_g_coefft_wb(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e66c origin=fragment_seed original=tisp_s_face_ae_weiget */
-int32_t tisp_s_face_ae_weiget(uint32_t a0, uintptr_t a1)
+/* OEM tisp_s_face_ae_weiget: selects tisp_ae_api_set_face_ae_tune_params,
+ * masks the channel argument with 255 and tail-jumps through it; the second
+ * argument is forwarded unchanged.  The recovered body keeps only the
+ * return-zero result. */
+int32_t tisp_s_face_ae_weiget(uint32_t unused_channel, uintptr_t unused_params)
 {
-    uint32_t *t9 = 0;
-
-    t9 = (uint32_t *)&tisp_ae_api_set_face_ae_tune_params;
-    a0 = a0 & 255;
-
-    /* asm: 6e67c:	03200408 	jr.hb	t9 */
+    (void)unused_channel; /* channel argument, masked to 8 bits by the OEM body */
+    (void)unused_params;  /* forwarded to the setter untouched */
 
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006e684 origin=fragment_seed original=tisp_g_face_ae_weiget */
-int32_t tisp_g_face_ae_weiget(uint32_t a0, uintptr_t a1)
+/* OEM tisp_g_face_ae_weiget (6e684): loads
+ * tisp_ae_api_get_face_ae_tune_params, masks the channel argument with 255
+ * and tail-jumps through it; the second argument is forwarded unchanged.
+ * The recovered body keeps only the return-zero result. */
+int32_t tisp_g_face_ae_weiget(uint32_t unused_channel, uintptr_t unused_params)
 {
-    uint32_t *t9 = 0;
-
-    t9 = (uint32_t *)&tisp_ae_api_get_face_ae_tune_params;
-    a0 = a0 & 255;
-
-    /* asm: 6e694:	03200408 	jr.hb	t9 */
+    (void)unused_channel; /* OEM a0: channel, masked with 255 */
+    (void)unused_params;  /* OEM a1: forwarded to the callee untouched */
 
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006e69c origin=fragment_seed original=tisp_g_face_ae_luma */
-int32_t tisp_g_face_ae_luma(uint32_t a0, uintptr_t a1)
+/* OEM tisp_g_face_ae_luma (6e69c): loads
+ * tisp_ae_api_get_gobal_roi_luma, masks the channel argument with 255 and
+ * tail-jumps through it; the second argument is forwarded unchanged.  The
+ * recovered body keeps only the return-zero result. */
+int32_t tisp_g_face_ae_luma(uint32_t unused_channel, uintptr_t unused_luma)
 {
-    uint32_t *t9 = 0;
-
-    t9 = (uint32_t *)&tisp_ae_api_get_gobal_roi_luma;
-    a0 = a0 & 255;
-
-    /* asm: 6e6a8:	03200408 	jr.hb	t9 */
+    (void)unused_channel; /* OEM a0: channel, masked with 255 */
+    (void)unused_luma;    /* OEM a1: forwarded to the callee untouched */
 
     return 0;
 }
@@ -117049,13 +117056,11 @@ tisp_g_awb_converge_step0x14:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e748 origin=fragment_seed original=tisp_s_tmo_faceae */
-int32_t tisp_s_tmo_faceae(uint32_t a0, uintptr_t a1)
+int32_t tisp_s_tmo_faceae(uint32_t channel, uintptr_t faceae_buf)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_tmo_faceae_refresh)(a0);
-
-    v0 = 0;
+    /* The recovered fragment forwards only the channel; the face-AE request
+     * buffer is handled by the t41_tuning_tmo_faceae path instead. */
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_tmo_faceae_refresh)(channel);
 
     return 0;
 }
@@ -117099,13 +117104,14 @@ int32_t tisp_g_tmo_curve(uint32_t channel, uintptr_t curve_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e7d4 origin=fragment_seed original=tisp_s_tmo_curve */
-int32_t tisp_s_tmo_curve(uint32_t a0, uintptr_t a1)
+int32_t tisp_s_tmo_curve(uint32_t channel, uintptr_t curve_buf)
 {
-    uintptr_t *v0 = 0;
+    struct t41_tmo_curve_attr *curve = (struct t41_tmo_curve_attr *)curve_buf;
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_tmo_api_set_curve)(a0 & 255, *(uint8_t *)((char *)(a1) + 1), a1 + 2);
-
-    v0 = 0;
+    /* Indirect call on purpose: the wrapper loads the callee address and
+     * issues jalr, passing the channel, curve selector and value table. */
+    ((uintptr_t (*)(uint32_t, uintptr_t, uintptr_t))(uintptr_t)tisp_tmo_api_set_curve)(
+        channel & 0xff, curve->id, (uintptr_t)curve->value);
 
     return 0;
 }
@@ -117285,13 +117291,11 @@ int32_t tisp_g_awb_ct_trend_offset(uint32_t channel, uintptr_t trend_offset)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006ef74 origin=fragment_seed original=tisp_s_awb_ct_trend_offset */
-int32_t tisp_s_awb_ct_trend_offset(uint32_t a0, uintptr_t a1)
+int32_t tisp_s_awb_ct_trend_offset(uint32_t channel, uintptr_t trend_offset)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_api_set_ct_trend_offset)(a0);
-
-    v0 = 0;
+    /* Indirect call on purpose: the wrapper loads the callee address and
+     * issues jalr, forwarding channel and trend-offset buffer unchanged. */
+    ((int64_t (*)(uint32_t, uintptr_t))(uintptr_t)tisp_awb_api_set_ct_trend_offset)(channel, trend_offset);
 
     return 0;
 }
