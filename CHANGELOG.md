@@ -4,6 +4,32 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: T40 isp-w02 write (snapraw/mode/dir/help), VIC MDMA, completion offset, ISP memory pool (openimp #1103 #1232 #1233)
+
+- #1103 T40 `/proc/jz/isp/isp-w02` gets the stock `.write` (`isp_vic_cmd_set`, Eufy tx-isp-t40.ko md5 e64d88e9 .text
+  0x3c00): `snapraw <vinum> [num]` captures RAW16 (NV12 for NV12 sensors) frames through the VIC MDMA into
+  `<dir>/snap<i>.raw`, `mode 0|1|2` picks kmalloc / ISP pool / the live MDNS buffer (module-control bit 13 set for the
+  capture, default 2), `dir <path>` (default /tmp), `help` with the stock text; WDR sensors get the stock 0x1ac
+  0x4440/0x4441/0x4410 sequence. Differences (hang/crash/leak only): the MDMA wait is bounded at 50 x 20 jiffies and
+  a timeout writes no file (stock waits 20 jiffies once and writes the buffer even when the DMA has not finished),
+  MDNS bypass restored on every path, no-node / width / busy / missing-sensor paths return an error (stock returns 0,
+  so a shell `echo` retries forever), vinum 3 rejected (no sensor slot), allocation failures, a zero MDNS address and
+  fps without denominator checked, command copy always a zeroed kmalloc, `dir` without a name ignored.
+- #1103 the open VIC IRQ handler dispatches MDMA done (status 0x1e4 bit 0/1) to `vic_mdma_irq_function0` like the
+  vendor ISR (0x5cfc..0x5d48), only while a capture runs; the completion is re-armed per capture. Device (T40
+  sc830ai, runtime ko): `snapraw 0` delivers one 3840x2160 RAW16 frame (16588800 bytes, real image data), help /
+  mode / dir / errors as stock, stream and snapshot unaffected, 0 oops, installed ko reloaded.
+- #1103 `vic_mdma_enable` (stock 0x3934) as readable C: the lift read the 3 stack arguments (frames, DMA address,
+  format) from zeroed locals and scaled the slot offset by 4, so the first capture oopsed (QEMU T40).
+- #1232 T40 VIC MDMA completion initialised at +0x2a0 like the vendor probe (was +0x288; the MDMA IRQ and the capture
+  use +0x2a0), with a static layout assert.
+- #1233 T40 ISP memory pool like stock (find_new_buffer 0xd8c0, isp_mem_init 0xd954, isp_malloc_buffer 0xd9f4,
+  isp_free_buffer 0xdb28): base/size from the kernel exports `ispmem_base`/`ispmem_size` (`ispmem=` boot argument),
+  own storage, pool built on first use. The lift walked `private_clk_enable` code as the block list. Without
+  `ispmem=` (all our T40 cams) `mode 1` returns -ENOMEM like the stock pool returns 0.
+- Guard `tests/check_t40_procfs_1103.sh --mutate` (15 mutations, all stock strings). check-soc t40 (`$LC`-normalised):
+  only the touched functions differ plus string-offset-only changes; the lift .bss anchors keep their place.
+
 ## 2026-12-05: T21 isp-w02 write (snapraw/saveraw), isp-w00 mscaler, stock ispmem allocator (openimp #1103 #1230)
 
 - #1103 T21 `/proc/jz/isp/isp-w02` gets the stock `.write` (`isp_vic_cmd_set`, libt21-firmware 1.0.33 .text 0xb40):

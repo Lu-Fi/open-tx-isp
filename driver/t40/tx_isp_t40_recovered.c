@@ -7589,8 +7589,8 @@ int32_t isp_core_tuning_event(struct t40_tuning_ctx *tuning, uint32_t event, uin
 int32_t* isp_core_tuning_init(uint32_t dev);
 void isp_core_tuning_deinit(int32_t arg1);
 int32_t isp_core_tuning_clear(int32_t arg1, void* arg2);
-int32_t (*find_new_buffer(void))(void* arg1, int32_t arg2);
-void* isp_mem_init(void);
+void *find_new_buffer(void);
+void *isp_mem_init(void);
 int32_t isp_malloc_buffer(int32_t size);
 int32_t isp_free_buffer(int32_t address);
 int32_t sub_d220(void);
@@ -13860,13 +13860,16 @@ static void *regtrace_vic_subdev;
 static void *regtrace_core_subdev;
 /* /proc/jz/isp + isp-m0 created by the core subdev init; removed again in the core remove
  * (a stale entry kept the unloaded module's fops and blocked the mkdir on the next load) */
+static uint32_t t40_snap_vinum __attribute__((section(".data.t40_1233")));   /* openimp #1103: vinum of the running isp-w02 snapraw */
 static struct proc_dir_entry *t40_isp_proc_dir_rm T40C2;   /* own section: keeps the lifted .bss layout */
 static struct proc_dir_entry *t40_isp_proc_m0 T40C2;
 static struct proc_dir_entry *t40_isp_proc_vic T40C2;
 /* (the OEM subdev->proc_fops slot, vic +0x38, keeps pointing at the empty .bss isp_vic_frd_fops: touching that object moved the .bss layout) */
+noinline ssize_t t40_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos);
 static struct file_operations t40_isp_vic_frd_fops T40C2 = {
     .owner = THIS_MODULE,
     .open = dump_isp_vic_frd_open,
+    .write = t40_isp_vic_cmd_set,   /* openimp #1103: OEM .write isp_vic_cmd_set (0x3c00) */
     .llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
     .read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
     .release = (int (*)(struct inode *, struct file *))single_release,
@@ -31224,15 +31227,19 @@ struct t40_vic_device {
     uint32_t run_state[REGTRACE_MAX_IRQS_PER_DEVICE]; /* +0x24c: run-states */
     uint8_t reserved_lock[0x268 - 0x25c];
     uint32_t lock;                      /* +0x268: spinlock word */
-    uint8_t reserved_completion[0x288 - 0x26c];
-    uint32_t completion;                /* +0x288: frame completion */
-    uint8_t reserved_dual_ctrl[0x2fc - 0x28c];
+    uint8_t reserved_completion[0x2a0 - 0x26c];
+    struct completion completion;       /* +0x2a0: VIC MDMA completion (OEM probe 0x1f24 init_completion(+672); the
+                                         * MDMA IRQ and isp_vic_cmd_set use +0x2a0; was +0x288, openimp #1232) */
+    uint8_t reserved_dual_ctrl[0x2fc - 0x2a0 - sizeof(struct completion)];
     uint32_t dual_ctrl_mirror;          /* +0x2fc: dual-control mirror */
     uint32_t mdma_ctrl;                 /* +0x300 */
     uint8_t reserved_mdma_stride[0x310 - 0x304];
     uint32_t mdma_stride_y;             /* +0x310 */
     uint8_t reserved_tail[0x800 - 0x314];
 };
+_Static_assert(offsetof(struct t40_vic_device, completion) == 0x2a0 &&
+               offsetof(struct t40_vic_device, dual_ctrl_mirror) == 0x2fc &&
+               offsetof(struct t40_vic_device, mdma_ctrl) == 0x300, "t40_vic_device layout (OEM)");
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000138c origin=fragment_seed original=tx_isp_vic_probe */
 #line 31157
@@ -32920,248 +32927,61 @@ int32_t tx_isp_vic_slake_subdev(void *subdev)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002f14 origin=fragment_seed original=vic_mdma_enable */
+/* openimp #1103: OEM vic_mdma_enable (vendor tx-isp-t40.ko md5 e64d88e9 .text 0x3934..0x3c00) as readable C.  Programs the
+ * VIC MDMA of vinum a1 for arg4 frames at DMA address arg5: a0 = VIC device (+vinum * 0x60 +0x114 width, +0x118
+ * height, +0xe8 register base), a3 = WDR (second channel), arg6 = format (7 = NV12: plane w * h, line w; else RAW16:
+ * plane w * h * 2, line w * 2).  Registers at base + (tx_isp_vic_index_cal() << 16): 0x308 = 1, 0x304 = w << 16 | h,
+ * 0x310/0x314 line, 0x318.. the five ring addresses of channel 0 (WDR: every second plane), 0x340.. channel 1 (odd
+ * planes), 0x32c.. the NV12 UV addresses, 0x300 = enable | frames << 16 (8+ frames: 8) | 0x20 | format.  The lift read
+ * the three stack arguments from zeroed locals (format 0, 0 frames, DMA address 0) and scaled the slot offset by 4
+ * (uintptr_t * arithmetic): the first call oopsed on vic + vinum * 0x60 * 4 + 0x114. */
 int64_t vic_mdma_enable(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6)
 {
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t local_50 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t t0 = 0;
-    uintptr_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uintptr_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uint32_t *t5 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t vic = a0, slot = a0 + a1 * 0x60;
+    uint32_t w = *(uint32_t *)(slot + 0x114), h = *(uint32_t *)(slot + 0x118);
+    uint32_t fmt = (uint8_t)arg6, num = arg4, pa = arg5;
+    uint32_t line = fmt == 7 ? w : w << 1;
+    uint32_t p = line * h;                                  /* one plane */
+    volatile uint32_t *r;
 
-    v0 = 96;
-    v1 = a1 * (uintptr_t)v0;
-
-    local_30 = s7;
-    local_2c = s6;
-    local_28 = s5;
-    local_24 = s4;
-    local_1c = s2;
-    local_18 = s1;
-    local_14 = s0;
-    local_34 = ra;
-    local_20 = s3;
-    s5 = local_50;
-    s0 = a0;
-    s4 = a1;
-    s7 = a3;
-    s2 = local_48;
-    s6 = local_4c;
-    v0 = v1 + a0;
-    s3 = *(uint32_t *)((char *)v0 + 276);
-    v0 = *(uint32_t *)((char *)v0 + 280);
-    v1 = 7;
-
-    s1 = (uintptr_t)s3 * (uintptr_t)v0;
-    if (s5 == v1) { goto vic_mdma_enable0x68; }
-
-    s3 = (uintptr_t)s3 << 1;
-    s1 = (uintptr_t)v0 * (uintptr_t)s3;
-
-vic_mdma_enable0x68:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_vic_index_cal)(s0, s4);
-
-    v1 = 4;
-    a0 = (uint32_t *)&vic_mdma_ch0_set_buff_index;
-
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch0_set_buff_index)) = v1;
-    a0 = (uint32_t *)&vic_mdma_ch1_set_buff_index;
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch1_set_buff_index)) = v1;
-    v1 = (int32_t *)&vic_mdma_bypass_onoff;
-    a0 = 1;
-    *(uint32_t *)((char *)((char *)&vic_mdma_bypass_onoff)) = a0;
-    v1 = (int32_t *)&vic_mdma_ch0_sub_get_num;
-
-    *(uint32_t *)((char *)v1 + 0) = s2;
-    if (s7 == 0) { goto vic_mdma_enable0xb0; }
-
-    v1 = (int32_t *)&vic_mdma_ch1_sub_get_num;
-
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch1_sub_get_num)) = s2;
-
-vic_mdma_enable0xb0:
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 << 16;
-    a0 = v0 + 776;
-    v1 = v1 + a0;
-    a0 = 1;
-    *(uint32_t *)((char *)v1 + 0) = a0;
-    v1 = 96;
-    a0 = (uintptr_t)s4 * (uintptr_t)v1;
-    a1 = v0 + 772;
-    t3 = v0 + 792;
-    t1 = v0 + 796;
-    a2 = (uintptr_t)s1 << 1;
-    a3 = v0 + 800;
-    t5 = v0 + 804;
-    t4 = v0 + 808;
-    s4 = a0 + (uintptr_t)s0;
-    a0 = *(uint32_t *)((char *)s4 + 276);
-    v1 = *(uint32_t *)((char *)s4 + 280);
-    a0 = a0 << 16;
-    a0 = a0 | (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v1 = v1 + a1;
-    *(uint32_t *)((char *)v1 + 0) = a0;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = v0 + 784;
-    a1 = s1 + s6;
-    v1 = v1 + a0;
-    *(uint32_t *)((char *)v1 + 0) = s3;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = v0 + 788;
-
-    t2 = s1 + a1;
-    v1 = v1 + a0;
-
-    *(uint32_t *)((char *)v1 + 0) = s3;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = (uintptr_t)s1 + (uintptr_t)t2;
-    t0 = (uintptr_t)s1 + (uintptr_t)v1;
-    a0 = a0 + (uintptr_t)t3;
-    *(uint32_t *)((char *)a0 + 0) = s6;
-    t3 = *(uint32_t *)((char *)s0 + 232);
-
-    t3 = (uintptr_t)t3 + (uintptr_t)t1;
-    if (s7 == 0) { goto vic_mdma_enable0x28c; }
-
-    *(uint32_t *)((char *)t3 + 0) = t2;
-    t1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = a2 + t0;
-    t1 = t1 + a3;
-    *(uint32_t *)((char *)t1 + 0) = t0;
-    a3 = *(uint32_t *)((char *)s0 + 232);
-    a3 = a3 + (uintptr_t)t5;
-    *(uint32_t *)((char *)a3 + 0) = a0;
-    a3 = *(uint32_t *)((char *)s0 + 232);
-    a0 = a0 + a2;
-    a3 = a3 + (uintptr_t)t4;
-    *(uint32_t *)((char *)a3 + 0) = a0;
-    a3 = *(uint32_t *)((char *)s0 + 232);
-
-vic_mdma_enable0x188:
-    a0 = v0 + 832;
-    s1 = s1 + t0;
-    a0 = a3 + a0;
-
-    *(uint32_t *)((char *)a0 + 0) = a1;
-    a3 = *(uint32_t *)((char *)s0 + 232);
-    a0 = v0 + 836;
-    a0 = a3 + a0;
-    *(uint32_t *)((char *)a0 + 0) = v1;
-    a3 = *(uint32_t *)((char *)s0 + 232);
-    a0 = v0 + 840;
-    a0 = a3 + a0;
-    *(uint32_t *)((char *)a0 + 0) = s1;
-    t0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = v0 + 844;
-    a3 = s1 + a2;
-    a0 = t0 + a0;
-    *(uint32_t *)((char *)a0 + 0) = a3;
-    t0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = v0 + 848;
-    a2 = a3 + a2;
-    a0 = t0 + a0;
-    *(uint32_t *)((char *)a0 + 0) = a2;
-    a0 = 7;
-
-    int _bc_s5_17 = s5 != a0;
-    a0 = v0 + 812;
-    if (_bc_s5_17) { goto vic_mdma_enable0x238; }
-
-    t0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = t0 + a0;
-    *(uint32_t *)((char *)a0 + 0) = a1;
-    a1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = v0 + 816;
-    a0 = a1 + a0;
-    *(uint32_t *)((char *)a0 + 0) = v1;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = v0 + 820;
-    v1 = a0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v1 + 0) = s1;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = v0 + 824;
-    v1 = a0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v1 + 0) = a3;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = v0 + 828;
-    v1 = a0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v1 + 0) = a2;
-
-vic_mdma_enable0x238:
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v0 = v0 + 768;
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    v1 = s2 < 8;
-
-    a0 = 2147483648;
-    if (v1 != 0) { goto vic_mdma_enable0x2bc; }
-
-    v1 = 0x80080020;
-
-vic_mdma_enable0x258:
-    v1 = (uintptr_t)v1 | s5;
-
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    ra = local_34;
-    s7 = local_30;
-    s6 = local_2c;
-    s5 = local_28;
-    s4 = local_24;
-    s3 = local_20;
-    s2 = local_1c;
-    s1 = local_18;
-    s0 = local_14;
-
-    return (int64_t)v0;
-
-vic_mdma_enable0x28c:
-    *(uint32_t *)((char *)t3 + 0) = a1;
-    t1 = *(uint32_t *)((char *)s0 + 232);
-    t1 = t1 + a3;
-    *(uint32_t *)((char *)t1 + 0) = t2;
-    a3 = *(uint32_t *)((char *)s0 + 232);
-    a3 = a3 + (uintptr_t)t5;
-    *(uint32_t *)((char *)a3 + 0) = v1;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = a0 + (uintptr_t)t4;
-    *(uint32_t *)((char *)a0 + 0) = t0;
-
-    a3 = *(uint32_t *)((char *)(s0) + 232);
-    goto vic_mdma_enable0x188;
-
-vic_mdma_enable0x2bc:
-    v1 = (uintptr_t)s2 << 16;
-    a0 = a0 + 32;
-
-    v1 = (uintptr_t)v1 | a0;
-    goto vic_mdma_enable0x258;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    (void)a2;
+    r = (volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) + ((uint32_t)tx_isp_vic_index_cal(vic, a1) << 16));
+    vic_mdma_ch0_set_buff_index = 4;
+    vic_mdma_ch1_set_buff_index = 4;
+    vic_mdma_bypass_onoff = 1;
+    vic_mdma_ch0_sub_get_num = num;
+    if (a3)
+        vic_mdma_ch1_sub_get_num = num;
+    r[0x308 / 4] = 1;
+    r[0x304 / 4] = *(uint32_t *)(slot + 0x114) << 16 | *(uint32_t *)(slot + 0x118);
+    r[0x310 / 4] = line;
+    r[0x314 / 4] = line;
+    r[0x318 / 4] = pa;
+    if (a3) {                                               /* WDR: ch0 even planes, ch1 odd planes */
+        r[0x31c / 4] = pa + 2 * p;
+        r[0x320 / 4] = pa + 4 * p;
+        r[0x324 / 4] = pa + 6 * p;
+        r[0x328 / 4] = pa + 8 * p;
+    } else {
+        r[0x31c / 4] = pa + p;
+        r[0x320 / 4] = pa + 2 * p;
+        r[0x324 / 4] = pa + 3 * p;
+        r[0x328 / 4] = pa + 4 * p;
+    }
+    r[0x340 / 4] = pa + p;
+    r[0x344 / 4] = pa + 3 * p;
+    r[0x348 / 4] = pa + 5 * p;
+    r[0x34c / 4] = pa + 7 * p;
+    r[0x350 / 4] = pa + 9 * p;
+    if (fmt == 7) {
+        r[0x32c / 4] = pa + p;
+        r[0x330 / 4] = pa + 3 * p;
+        r[0x334 / 4] = pa + 5 * p;
+        r[0x338 / 4] = pa + 7 * p;
+        r[0x33c / 4] = pa + 9 * p;
+    }
+    r[0x300 / 4] = (num < 8 ? num << 16 | 0x80000020U : 0x80080020U) | fmt;
+    return (int64_t)(uintptr_t)&r[0x300 / 4];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000031e0 origin=fragment_seed original=isp_vic_cmd_set */
@@ -42993,216 +42813,143 @@ int32_t isp_core_tuning_clear(int32_t channel, void *tuning) {
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000cea0 origin=model_output original=find_new_buffer */
-int32_t (*find_new_buffer(void))(void* arg1, int32_t arg2)
+/*
+ * openimp #1233: ISP memory pool like the OEM (vendor tx-isp-t40.ko md5 e64d88e9 find_new_buffer 0xd8c0, isp_mem_init
+ * 0xd954, isp_malloc_buffer 0xd9f4, isp_free_buffer 0xdb28; same shape as T21 #1230).  OEM object ispmem (.bss 0x5f0,
+ * 0x1ac bytes): +0 base, +4 size (private_get_isp_priv_mem = the kernel exports ispmem_base / ispmem_size, set by the
+ * "ispmem=" boot argument), +12 twenty 20-byte nodes (+13 = slot byte of node i), +0x19c the list head, +0x1a0 the
+ * mutex.  The lift walked &private_clk_enable (code) as the pool head, read module statics that are never set instead of
+ * the kernel exports, and nothing called isp_mem_init.  Own storage (the lifted 16-byte ispmem anchor keeps its layout
+ * role); isp_mem_init runs on first use (the OEM calls it from tx_isp_probe 0x16cc8, before any user).
+ */
+struct t40_ispmem_node {
+    uint8_t used;
+    uint8_t slot;
+    uint8_t pad[2];
+    struct t40_ispmem_node *prev;
+    struct t40_ispmem_node *next;
+    uint32_t addr;
+    uint32_t size;
+};
+static struct {
+    uint32_t base, size, pad;
+    struct t40_ispmem_node node[20];
+    struct t40_ispmem_node *head;
+    int ready;
+} t40_ispmem __attribute__((section(".data.t40_1233")));
+static struct mutex t40_ispmem_lock __attribute__((section(".data.t40_1233"))) = __MUTEX_INITIALIZER(t40_ispmem_lock);
+
+static uint32_t t40_kernel_u32(const char *sym)
 {
-    int32_t *v1;
-    int32_t *v0 = 0;
-    int32_t *s1;
-    uint8_t a1_val;
+    const uint32_t *p = __symbol_get(sym);   /* vmlinux export: no module reference to drop */
 
-    /* Use a static pointer to avoid multiple relocations */
-    static int32_t *base_ptr = (int32_t *)(ispmem + 864);
-    v1 = base_ptr;
-
-    while (1) {
-        a1_val = *(uint8_t *)((char *)v1 + 13);
-        v0 = v0 + 1;
-        if (a1_val == 0) {
-            break;
-        }
-        v1 = (int32_t *)((char *)v1 + 20);
-        if (v0 == 20) {
-            return NULL;
-        }
-    }
-
-    s1 = (int32_t *)((char *)v1 + 12);
-    memset((void *)s1, a1_val, 20);
-    *(uint8_t *)((char *)s1 + 13) = 1;
-    return (int32_t (*)(void* arg1, int32_t arg2))s1;
+    return p ? *p : 0;
 }
 
-/* Header of one ISP memory-pool block (the pool array used by
- * find_new_buffer()).  The head pointer lives in the global video command
- * buffer workspace, and the OEM keeps the pool size in the word after the
- * isp_memopt module parameter. */
-struct t40_isp_mem_block {
-    union { uint32_t used_word; struct { uint8_t used, allocated; uint16_t reserved; }; };
-    struct t40_isp_mem_block *prev; /* previous block in the pool list */
-    struct t40_isp_mem_block *next; /* next block in the pool list */
-    uint32_t address;   /* start of the block in ISP memory */
-    uint32_t size;      /* block size in bytes */
-};
+/* WHOLE_DRIVER_CANDIDATE fn_000000000000cea0 origin=model_output original=find_new_buffer */
+void *find_new_buffer(void)
+{
+    struct t40_ispmem_node *n = t40_ispmem.node;
+    int i;
 
-struct t40_isp_mem_pool {
-    uint8_t reserved[0x1c];
-    struct t40_isp_mem_block *head;
-};
+    BUILD_BUG_ON(sizeof(struct t40_ispmem_node) != 20);
+    for (i = 0; i < 20; i++, n++) {
+        if (!n->slot) {
+            memset(n, 0, sizeof(*n));
+            n->slot = 1;
+            return n;
+        }
+    }
+    return NULL;
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000cf34 origin=fragment_seed original=isp_mem_init */
-void* isp_mem_init(void)
+void *isp_mem_init(void)
 {
-    struct t40_isp_mem_pool *pool = (struct t40_isp_mem_pool *)video_input_cmd_buf;
-    struct t40_isp_mem_block *block;
-    uint32_t ispmem_word;
+    struct t40_ispmem_node *n;
 
-    /* OEM hooks: get_isp_priv_mem() republishes the (zero) ISP base/size
-     * pair at isp_memopt, raw_mutex_init() is a no-op stub. */
-    block = (struct t40_isp_mem_block *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_get_isp_priv_mem)((uintptr_t)&isp_memopt, (uintptr_t)&isp_memopt);
-
-    block = (struct t40_isp_mem_block *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_raw_mutex_init)((uintptr_t)&isp_memopt, (uintptr_t)&LC0, 0);
-
-    block = (struct t40_isp_mem_block *)((uintptr_t (*)(uintptr_t))(uintptr_t)find_new_buffer)(0);
-
-    pool->head = block;
-
-    *(uint8_t *)&isp_memopt = 0;
-    block = pool->head;
-    ispmem_word = *(uint32_t *)((char *)&ispmem);
-    block->prev = 0;
-    block = pool->head;
-    block->next = 0;
-    block = pool->head;
-    block->address = ispmem_word;
-    block = pool->head;
-    block->size = *(uint32_t *)((char *)&isp_memopt + 4);
-
-    return (void *)block;
+    memset(t40_ispmem.node, 0, sizeof(t40_ispmem.node));
+    t40_ispmem.base = t40_kernel_u32("ispmem_base");
+    t40_ispmem.size = t40_kernel_u32("ispmem_size");
+    n = find_new_buffer();
+    t40_ispmem.head = n;
+    n->used = 0;
+    n->prev = NULL;
+    n->next = NULL;
+    n->addr = t40_ispmem.base;
+    n->size = t40_ispmem.size;
+    t40_ispmem.ready = 1;
+    return n;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000cfd4 origin=fragment_seed original=isp_malloc_buffer */
+/* first fit, page aligned, split off the rest (OEM 0xd9f4) */
 int32_t isp_malloc_buffer(int32_t size)
 {
-    void *ispmem_cursor = (void *)ispmem;
-    /* Lift alias: the OEM ISP pool-list head resolves to this symbol. */
-    void *pool_head = (void *)&private_clk_enable86c;
-    void *block;
-    int32_t rounded;
-    int32_t *block_size;
-    int32_t (*new_block)(void *arg1, int32_t arg2);
-    int32_t *old_size;
-    void *next;
+    struct t40_ispmem_node *n, *r;
+    uint32_t sz;
 
-    if (ispmem_cursor != 0) {
-        if (size == 0)
-            return 0;
-
-        rounded = (size + 0xfff) & 0xfffff000;
-        private_mutex_lock();
-
-        block = pool_head;
-        while (block != 0) {
-            if (*(int32_t *)((char *)block +
-                             offsetof(struct t40_isp_mem_block, used_word)) == 0) {
-                /* The OEM carries the size word in an int32_t pointer, so the
-                 * split below subtracts four bytes per rounded byte. */
-                block_size = *(int32_t *)((char *)block +
-                                          offsetof(struct t40_isp_mem_block, size));
-
-                if (block_size >= rounded) {
-                    if (rounded < block_size) {
-                        new_block = find_new_buffer();
-
-                        if (new_block == 0) {
-                            private_mutex_unlock();
-                            return 0;
-                        }
-
-                        *(int32_t *)((char *)new_block +
-                                     offsetof(struct t40_isp_mem_block, address)) =
-                            *(int32_t *)((char *)block +
-                                         offsetof(struct t40_isp_mem_block, address)) + rounded;
-                        old_size = *(int32_t *)((char *)block +
-                                                offsetof(struct t40_isp_mem_block, size));
-                        *(int32_t *)((char *)new_block +
-                                     offsetof(struct t40_isp_mem_block, prev)) = (int32_t)block;
-                        *(int32_t *)((char *)new_block +
-                                     offsetof(struct t40_isp_mem_block, size)) = old_size - rounded;
-                        next = *(void **)((char *)block +
-                                          offsetof(struct t40_isp_mem_block, next));
-
-                        if (next != 0)
-                            *(int32_t *)((char *)next +
-                                         offsetof(struct t40_isp_mem_block, prev)) = (int32_t)new_block;
-
-                        *(int32_t *)((char *)new_block +
-                                     offsetof(struct t40_isp_mem_block, next)) = (int32_t)next;
-                        *(int32_t *)((char *)block +
-                                     offsetof(struct t40_isp_mem_block, next)) = (int32_t)new_block;
-                    }
-
-                    *(int32_t *)((char *)block +
-                                 offsetof(struct t40_isp_mem_block, size)) = rounded;
-                    *(int32_t *)((char *)block +
-                                 offsetof(struct t40_isp_mem_block, used_word)) = 1;
-                    break;
-                }
-            }
-            block = *(void **)((char *)block +
-                               offsetof(struct t40_isp_mem_block, next));
-        }
-
-        private_mutex_unlock();
-
-        if (block != 0)
-            return *(int32_t *)((char *)block +
-                                offsetof(struct t40_isp_mem_block, address));
+    /* layout: the lifted body referenced the .bss anchors ispmem / g_abs_b436c here; without a reference gcc drops or
+     * re-orders them and the recovered .bss layout moves (anchor-relative strays) */
+    __asm__ volatile("" : : "r"(ispmem), "r"(g_abs_b436c));
+    mutex_lock(&t40_ispmem_lock);
+    if (!t40_ispmem.ready)
+        isp_mem_init();
+    if (!t40_ispmem.base || !size) {
+        mutex_unlock(&t40_ispmem_lock);
+        return 0;
     }
-
-    return 0;
+    sz = ((uint32_t)size + 4095) & ~4095u;
+    for (n = t40_ispmem.head; n; n = n->next) {
+        if (n->used || n->size < sz)
+            continue;
+        if (sz < n->size) {
+            r = find_new_buffer();
+            if (!r) {
+                mutex_unlock(&t40_ispmem_lock);
+                return 0;
+            }
+            r->addr = n->addr + sz;
+            r->prev = n;
+            r->size = n->size - sz;
+            if (n->next)
+                n->next->prev = r;
+            r->next = n->next;
+            n->next = r;
+            n->size = sz;
+        }
+        n->used = 1;
+        break;
+    }
+    mutex_unlock(&t40_ispmem_lock);
+    return n ? n->addr : 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d108 origin=model_output original=isp_free_buffer */
-/* Pool-list head: the first 20-byte block in the 16 KB OEM BSS workspace. */
-#define T40_ISP_MEM_HEAD ((struct t40_isp_mem_block *)((char *)g_abs_b436c + 1280))
-
+/* mark the block free, then merge free neighbours (OEM 0xdb28) */
 int32_t isp_free_buffer(int32_t address)
 {
-    struct t40_isp_mem_block *block;
-    struct t40_isp_mem_block *next;
-    struct t40_isp_mem_block *after;
-    uint32_t size;
+    struct t40_ispmem_node *n, *nx;
 
-    /* The recovered lock helpers are no-ops in this build. */
-    private_mutex_lock();
-
-    /* Release the block that owns this ISP address. */
-    for (block = T40_ISP_MEM_HEAD; block != NULL; block = block->next) {
-        if (block->used != 0 && block->address == (uint32_t)address) {
-            block->used_word = 0;
+    mutex_lock(&t40_ispmem_lock);
+    for (n = t40_ispmem.ready ? t40_ispmem.head : NULL; n; n = n->next) {
+        if (n->used && n->addr == (uint32_t)address) {
+            n->used = 0;
             break;
         }
     }
-
-    /* Coalesce adjacent free blocks of the list. */
-    block = T40_ISP_MEM_HEAD;
-    while (block != NULL) {
-        next = block->next;
-
-        if (block->used == 0) {
-            if (next == NULL)
-                break;
-            if (next->used == 0) {
-                size = block->size;
-                if (size + block->address == next->address) {
-                    block->size = next->size + size;
-                    block->next = next->next;
-                    after = next->next;
-                    if (after != NULL)
-                        after->prev = block;
-                    memset(next, 0, sizeof(*next));
-                    next->prev = NULL;
-                    next = block;
-                }
-            }
+    n = t40_ispmem.ready ? t40_ispmem.head : NULL;
+    while (n) {
+        nx = n->next;
+        if (n->used || !nx || nx->used || n->addr + n->size != nx->addr) {
+            n = nx;
+            continue;
         }
-
-        block = next;
+        n->size += nx->size;
+        n->next = nx->next;
+        if (nx->next)
+            nx->next->prev = n;
+        memset(nx, 0, sizeof(*nx));   /* frees the slot too */
     }
-
-    /* Done with the pool list. */
-    private_mutex_unlock();
+    mutex_unlock(&t40_ispmem_lock);
     return 0;
 }
 
@@ -45487,6 +45234,17 @@ static int32_t regtrace_vic_irq_ack_filter(int32_t irq, void *dev_id)
     }
     if (pending1 & 0x2)
         regtrace_vic_irq_mdma1_count++;
+    /* openimp #1103: vendor isp_vic_interrupt_service_routine 0x5cfc..0x5d48: MDMA done (status 0x1e4 bit 0 / 1) ->
+     * vic_mdma_irq_function0(vic, selector, 0 / 1), which re-arms the snap ring and completes vic +0x2a0 after the
+     * last frame.  Only while an isp-w02 snapraw runs (vic_mdma_bypass_onoff): the frame channels of this driver do
+     * not use the VIC MDMA channel table (+0x32c), so the vendor's channel branch has nothing to do here.  Selector =
+     * the vinum of the capture (vendor vic +0x24c, which this driver uses for the stream state). */
+    if ((pending1 & 0x3U) && READ_ONCE(vic_mdma_bypass_onoff)) {
+        if (pending1 & 0x1)
+            vic_mdma_irq_function0((void *)vic_dev, (int)t40_snap_vinum, 0);
+        if (pending1 & 0x2)
+            vic_mdma_irq_function0((void *)vic_dev, (int)t40_snap_vinum, 1);
+    }
     if ((pending0 & ~0x11U) || (pending1 & ~0x3U))
         regtrace_vic_irq_other_count++;
     if (pending1 & 0x3U)
@@ -47493,6 +47251,214 @@ noinline ssize_t t40_isp_csi_cmd_set(struct file *file, const char __user *ubuf,
     if (!small)
         kfree(buf);
     return count;
+}
+
+/* openimp #1103: OEM isp_vic_cmd_set (vendor tx-isp-t40.ko md5 e64d88e9 .text 0x3c00..0x467c, the .write of
+ * isp_vic_frd_fops .data 0xb9c = /proc/jz/isp/isp-w02).  seq->private = the VIC subdev, +0x10c the VIC device:
+ * per vinum slot (+vinum * 0x60) +0x114 width, +0x118 height, +0x148 sensor attr (+0x78 == 1 two-frame WDR, +0x80 == 7
+ * NV12, +0x94 WDR flag of the MDMA), +0x158 fps (num << 16 | den); VIC +0xe8 register base, +0x298 snap paddr (busy),
+ * +0x29c snap vaddr, +0x2a0 the MDMA completion (vendor probe 0x1f24).
+ *   "snapraw <vinum> [num]"  num RAW16 (or NV12) frames through VIC MDMA into <dir>/snap<i>.raw|nv12;
+ *   "mode <0|1|2>"           buffer: kmalloc / isp_malloc_buffer / the live MDNS buffer (reg (vinum + 0x1e) * 0x800 +
+ *                            0x40) with module-control bit 13 (MDNS bypass) set for the capture, default 2 (.data 0xc08);
+ *   "dir <path>"             output directory (.data 0xc0c, "/tmp");  "help"  prints the usage.
+ * Differences to the OEM (hang / crash / leak only):
+ *  - the MDMA wait is bounded at 50 x 20 jiffies (OEM: one wait_for_completion_timeout(20), then the file is written
+ *    even when the MDMA has not finished; the "< 0" retry loop never runs); a timeout prints the OEM "snapraw timeout!",
+ *    writes no file and clears vic_mdma_bypass_onoff;
+ *  - module-control bit 13 (and the WDR 0x1ac value 0x4410) is restored on every path once set (OEM: not after a
+ *    timeout -> MDNS stays bypassed);
+ *  - no VIC node / width > 3840 / node busy return -ENODEV / -EINVAL / -EBUSY (OEM returns 0, a shell echo retries
+ *    forever); vinum > 2 is "wrong" (the OEM accepts 3, its slot +0x234.. is no sensor slot); a slot without sensor
+ *    attr or size -> -ENODEV (OEM: NULL read);
+ *  - buffer allocation failures, a zero MDNS address and fps without denominator are checked (OEM: memset of KSEG0
+ *    0x80000000 / division by 0);
+ *  - the command copy is always a zeroed kmalloc (OEM: a static unterminated 33-byte buffer for short writes, leaked
+ *    kmalloc copy on the error returns); "dir" without a name is ignored (OEM memcpy(count - 5));
+ *  - only the buffer of this capture is released (OEM: every command frees a running capture's buffer);
+ *  - the completion is re-armed before each capture (a late IRQ of a timed-out capture would end the next at once);
+ *  - the open VIC IRQ handler (regtrace_vic_irq_ack_filter) dispatches MDMA done to vic_mdma_irq_function0 like the
+ *    vendor ISR, but only while a capture runs. */
+noinline ssize_t t40_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
+{
+    static const char fn[] = "isp_vic_cmd_set";
+    struct seq_file *m = file->private_data;
+    uintptr_t sd = (uintptr_t)m->private, vic = 0, slot, attr, regs;
+    uint32_t *mode = (uint32_t *)snapraw_mode;
+    uint32_t vinum, num, w, h, isize, bsize, pa = 0, va = 0, ctl = 0, fps, ms, i, off;
+    int own = 0;                                          /* 1 kmalloc (mode 0), 2 isp_malloc_buffer (mode 1) */
+    int loops, wdr2, nv12, bypass = 0, idx, tries;
+    ssize_t ret = count;
+    char *buf, *end = NULL, name[64];
+
+    if (sd && sd < 0xfffff001U)
+        vic = *(uintptr_t *)(sd + 0x10c);
+    if (!vic || vic >= 0xfffff001U) {
+        seq_printf(m, "Can't ops the node!\n");
+        return -ENODEV;
+    }
+    buf = kzalloc(count + 10, GFP_KERNEL);
+    if (!buf)
+        return -ENOMEM;
+    if (copy_from_user(buf, ubuf, count)) {
+        ret = -EFAULT;
+        goto out;
+    }
+    if (!strncmp(buf, "snapraw", 7)) {
+        vinum = simple_strtoull(buf + 8, &end, 0);
+        num = end && *end ? simple_strtoull(end + 1, NULL, 0) : 0;
+        if (num < 2 || count == 8)
+            num = 1;
+        if (vinum > 2) {
+            isp_printf(2, "[%s %d] [ %s:%d ] vinum %d is wrong!!!\n", fn, 2313, fn, 2313, vinum);
+            ret = -1;
+            goto out;
+        }
+        slot = vic + vinum * 0x60;
+        attr = *(uintptr_t *)(slot + 0x148);
+        w = *(uint32_t *)(slot + 0x114);
+        h = *(uint32_t *)(slot + 0x118);
+        if (!attr || attr >= 0xfffff001U || !w || !h) {
+            seq_printf(m, "Can't ops the node!\n");
+            ret = -ENODEV;
+            goto out;
+        }
+        nv12 = *(uint32_t *)(attr + 0x80) == 7;
+        isize = (nv12 ? w * 3 >> 1 : w * 2) * h;
+        bsize = num * isize;
+        isp_printf(0, "vinum is %d, width is %d, height is %d, imagesize is %d\n, snap num is %d, buf size is %d\n",
+                   vinum, w, h, isize, num, bsize);
+        if (w > 0xf00) {
+            seq_printf(m, "Can't output the width(%d)!\n", w);
+            ret = -EINVAL;
+            goto out;
+        }
+        if (*(uint32_t *)(vic + 0x298)) {
+            seq_printf(m, "The node is busy!\n");
+            ret = -EBUSY;
+            goto out;
+        }
+        if (*mode == 0) {
+            va = (uint32_t)(uintptr_t)kmalloc(bsize, GFP_KERNEL);
+            pa = va ? va - 0x80000000U : 0;
+            own = 1;
+            isp_printf(0, "Enter mode 0!!!\n");
+        } else if (*mode == 1) {
+            pa = isp_malloc_buffer(bsize);
+            va = pa ? pa + 0x80000000U : 0;
+            own = 2;
+            isp_printf(0, "Enter mode 1!!!\n");
+        } else if (*mode == 2) {
+            pa = system_reg_read((vinum + 0x1e) * 0x800 + 0x40);
+            va = pa ? pa + 0x80000000U : 0;
+            isp_printf(0, "Enter mode 2!!!\n");
+            tisp_g_module_control(vinum, (int32_t *)&ctl);
+            ctl |= 1U << 13;                                  /* MDNS bypass while its buffer holds the snap */
+            tisp_s_module_control(vinum, ctl);
+            bypass = 1;
+            fps = *(uint32_t *)(slot + 0x158);
+            ms = (fps >> 16) ? (fps & 0xffff) * 1000 / (fps >> 16) + 1 : 1;   /* one frame time + 1 ms */
+            while (ms--)
+                udelay(1000);
+            num = 1;
+            bsize = isize;
+        } else {
+            seq_printf(m, "snapraw mode error!\n");
+            ret = -1;
+            goto out;
+        }
+        if (!pa) {
+            ret = -ENOMEM;
+            goto restore;
+        }
+        *(uint32_t *)(vic + 0x298) = pa;
+        *(uint32_t *)(vic + 0x29c) = va;
+        memset((void *)(uintptr_t)va, 0, bsize);
+        dma_sync_single_for_device(NULL, pa, bsize, DMA_FROM_DEVICE);
+        idx = (int)tx_isp_vic_index_cal(vic, vinum);
+        isp_printf(0, "func is %s,line is %d,snap paddr is 0x%x,imagesize is %d,width is %d,hegiht is %d,size is %d, addr is 0x%x,0x%x\n",
+                   fn, 2365, pa, isize, w, h, bsize, pa, va);
+        regs = *(uintptr_t *)(vic + 0xe8);
+        wdr2 = *(uint32_t *)(attr + 0x78) == 1;
+        for (loops = wdr2 ? 2 : 1; loops; loops--) {
+            if (wdr2)
+                *(volatile uint32_t *)(regs + idx * 0x10000 + 0x1ac) = loops == 1 ? 0x4441 : 0x4440;
+            WRITE_ONCE(t40_snap_vinum, vinum);
+            reinit_completion((struct completion *)(vic + 0x2a0));   /* a late IRQ of an earlier timed-out capture */
+            vic_mdma_enable(vic, vinum, 0, !nv12 && *(uint32_t *)(attr + 0x94) != 0, num, pa, nv12 ? 7 : 0);
+            for (tries = 0; tries < 50; tries++)
+                if (wait_for_completion_timeout((struct completion *)(vic + 0x2a0), 20))
+                    break;
+            vic_mdma_bypass_onoff = 0;
+            if (tries == 50) {
+                seq_printf(m, "snapraw timeout!\n");
+                break;
+            }
+            for (i = 0, off = 0; i != num; i++, off += isize) {
+                struct file *fp;
+                mm_segment_t old;
+
+                snprintf(name, sizeof(name), "%s/snap%d.%s", t40_vic_dir_buf, nv12 ? i : loops - 1 + i * 2,
+                         nv12 ? "nv12" : "raw");
+                fp = private_filp_open(name, 0x301, 0x1f6);
+                if (IS_ERR_OR_NULL(fp))
+                    continue;
+                old = get_fs();
+                set_fs(KERNEL_DS);
+                vfs_write(fp, (const char __user *)(uintptr_t)(va + off), isize, &fp->f_pos);
+                private_filp_close(fp, NULL);
+                set_fs(old);
+            }
+        }
+restore:
+        if (bypass) {
+            if (*(uint32_t *)(attr + 0x78) == 1)
+                *(volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) +
+                                       (int)tx_isp_vic_index_cal(vic, vinum) * 0x10000 + 0x1ac) = 0x4410;
+            tisp_g_module_control(vinum, (int32_t *)&ctl);
+            ctl &= ~(1U << 13);
+            tisp_s_module_control(vinum, ctl);
+        }
+        if (pa && own == 1)
+            kfree((void *)(uintptr_t)va);
+        else if (pa && own == 2)
+            isp_free_buffer(pa);
+        *(uint32_t *)(vic + 0x298) = 0;
+        *(uint32_t *)(vic + 0x29c) = 0;
+    } else if (!strncmp(buf, "mode", 4)) {
+        *mode = simple_strtoull(buf + 5, &end, 0);
+        if (*mode > 2) {
+            isp_printf(1, "Can not support this snapraw mode!!!");
+            ret = -1;
+            goto out;
+        }
+        isp_printf(0, "snapraw mode set to %d\n", *mode);
+    } else if (!strncmp(buf, "dir", 3)) {
+        if (count > 0x43) {
+            isp_printf(1, "The directory name cannot exceed %d characters !!!\n", 64);
+            ret = -1;
+            goto out;
+        }
+        if (count > 5) {
+            memset(t40_vic_dir_buf, 0, sizeof(t40_vic_dir_buf));
+            memcpy(t40_vic_dir_buf, buf + 4, count - 5);     /* drops the trailing newline */
+        }
+        isp_printf(0, "snapraw dir set to [%s]\n", t40_vic_dir_buf);
+    } else if (!strncmp(buf, "help", 4)) {
+        isp_printf(1, "\n\n");
+        isp_printf(1, "help:\n");
+        isp_printf(1, "\t cmd:\n");
+        isp_printf(1, "\t\t snapraw\n");
+        isp_printf(1, "\t\t\t use cmd \" snapraw\"\n");
+        isp_printf(1, "\t\t\t please use this cmd: \n\t\"echo snapraw sensornum savenum > /proc/jz/isp/isp-w02\"\n");
+        isp_printf(1, "\t\t\t \"snapraw\"  is cmd; \n");
+        isp_printf(1, "\t\t\t \"sensornum\" is the num of sensor.\n ");
+        isp_printf(1, "\t\t\t \"savenum\" is the num of you save raw picture.\n ");
+        isp_printf(1, "\n\n");
+    }
+out:
+    kfree(buf);
+    return ret;
 }
 
 static void t40_isp_proc_more_create(void)
