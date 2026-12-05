@@ -17202,6 +17202,7 @@ static int t23_algo_ioctl(unsigned int cmd, unsigned long arg, long *ret)
 }
 
 static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg);
+static void t23_fs_user_unlink(void);
 static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
                                         unsigned long arg);
 
@@ -19113,6 +19114,30 @@ static uintptr_t t23_vfp_pad(uintptr_t sd, uint32_t idx)
 #define T23_VFP_LINK_SNK_PAD_INDEX     0xd
 #define T23_VFP_LINK_ENTRY_FLAGS       0x10
 
+/* any pad of the active link config in stream state (channel 0 streaming through the link) */
+static bool t23_vfp_links_streaming(void)
+{
+    uintptr_t core = (uintptr_t)regtrace_t23_core_sd, tab, e, src, snk;
+    int i, n, config;
+    bool busy = false;
+
+    mutex_lock(&regtrace_framechan_stream_lock);
+    config = t23_vfp_links_config;
+    if (config >= 0 && config <= 1) {
+        tab = *(uint32_t *)(configs + config * T23_VFP_LINK_TABLE_STRIDE);
+        n = *(int32_t *)(configs + config * T23_VFP_LINK_TABLE_STRIDE + T23_VFP_LINK_TABLE_LENGTH);
+        for (i = 0; i < n && !busy; i++) {
+            e = tab + i * T23_VFP_LINK_ENTRY_SIZE;
+            src = t23_vfp_pad(core, *(uint8_t *)(e + T23_VFP_LINK_SRC_PAD_INDEX));
+            snk = t23_vfp_pad(t23_vfp_fs_sd, *(uint8_t *)(e + T23_VFP_LINK_SNK_PAD_INDEX));
+            busy = (src && *(uint8_t *)(src + TX_ISP_ABI_PAD_STATE_OFFSET) == TX_ISP_ABI_PADSTATE_STREAM) ||
+                   (snk && *(uint8_t *)(snk + TX_ISP_ABI_PAD_STATE_OFFSET) == TX_ISP_ABI_PADSTATE_STREAM);
+        }
+    }
+    mutex_unlock(&regtrace_framechan_stream_lock);
+    return busy;
+}
+
 static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg)
 {
     uintptr_t core = (uintptr_t)regtrace_t23_core_sd, tab, e, src, snk;
@@ -19123,6 +19148,15 @@ static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg)
         return 0;
     if (cmd == 0x800456d0U && get_user(config, (int __user *)arg))
         return -EFAULT;
+    /*
+     * openimp #1206 (glue, fast_start=1): a user session destroys the links while channel 0 still streams for
+     * the kernel prime (a session without FrameSource: its DisableSensor).  The vendor would unlink the
+     * streaming pads and leave the kernel channel running without a link; the next session then got no
+     * frames.  Stop the prime first (kernel channel 0 off, kernel session closed, as on a sensor removal),
+     * so the pads are free and the next session starts on an un-primed ISP.
+     */
+    if (cmd == 0x800456d1U && t23_vfp_links_streaming())
+        t23_fs_user_unlink();
     mutex_lock(&regtrace_framechan_stream_lock);
     if (cmd == 0x800456d1U)
         config = t23_vfp_links_config;
@@ -19136,17 +19170,28 @@ static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg)
     tab = *(uint32_t *)(configs + config * T23_VFP_LINK_TABLE_STRIDE);
     n = *(int32_t *)(configs + config * T23_VFP_LINK_TABLE_STRIDE +
                      T23_VFP_LINK_TABLE_LENGTH);
-    /* pass 0 checks every pad (exists, not streaming), pass 1 links / unlinks */
+    /*
+     * pass 0 checks every pad (exists, not streaming), pass 1 links / unlinks.
+     * openimp #1206: DESTROY has no checks, like the vendor tx_isp_video_link_destroy
+     * (tx-isp-t23.ko 7695c89c 0x20ab4 = ZRT libt23-firmware.o 0x13178): a pair without both pads is
+     * skipped, a streaming pad is unlinked too (subdev_video_destroy_link 0x20a58 clears the link record
+     * and sets the pad state to 2 without looking at it) and the ioctl returns 0.  The busy check made
+     * IMP_ISP_DisableSensor fail (-EBUSY) in a session on a fast_start-primed channel 0.
+     */
     for (pass = 0; pass < 2 && !ret; pass++) {
         for (i = 0; i < n; i++) {
             e = tab + i * T23_VFP_LINK_ENTRY_SIZE;
             src = t23_vfp_pad(core, *(uint8_t *)(e + T23_VFP_LINK_SRC_PAD_INDEX));
             snk = t23_vfp_pad(t23_vfp_fs_sd, *(uint8_t *)(e + T23_VFP_LINK_SNK_PAD_INDEX));
             if (!src || !snk) {
+                if (cmd == 0x800456d1U)
+                    continue;
                 ret = -EINVAL;
                 break;
             }
             if (pass == 0) {
+                if (cmd == 0x800456d1U)
+                    continue;
                 if (*(uint8_t *)(src + TX_ISP_ABI_PAD_STATE_OFFSET) == TX_ISP_ABI_PADSTATE_STREAM ||
                     *(uint8_t *)(snk + TX_ISP_ABI_PAD_STATE_OFFSET) == TX_ISP_ABI_PADSTATE_STREAM)
                     ret = -EBUSY;

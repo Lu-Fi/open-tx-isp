@@ -205,6 +205,24 @@ static void t23_fs_sensor_going(void)
 	mutex_unlock(&t23_fs_lock);
 }
 
+/*
+ * openimp #1206: DESTROY_LINKS of a user session while the kernel prime still streams channel 0 (a session
+ * without FrameSource, e.g. Open/AddSensor/EnableSensor/DisableSensor): stop channel 0 and close the kernel
+ * session like on a sensor removal, so the user's DisableSensor unlinks free pads and stops the sensor, and
+ * the next session starts on an un-primed ISP.  Not in K_MODE (the prime's own calls).
+ */
+static void t23_fs_user_unlink(void)
+{
+	if (!t23_fast_start || t23_fs_kmode)
+		return;
+	mutex_lock(&t23_fs_lock);
+	if (t23_fs_primed && t23_fs_isp_open) {
+		printk(KERN_NOTICE "t23: fast_start: links destroyed while the kernel channel 0 streams, kernel channel 0 stopped\n");
+		t23_fs_close_locked();
+	}
+	mutex_unlock(&t23_fs_lock);
+}
+
 static void t23_fs_cmdline(void)
 {
 	struct file *file;
