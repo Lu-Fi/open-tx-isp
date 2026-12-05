@@ -14514,37 +14514,58 @@ tx_isp_csi_suspend_module0x60:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000007068 origin=fragment_seed original=tx_isp_csi_probe */
+/* Layout view of the 0x1a8-byte object allocated by tx_isp_csi_probe (offsets from the OEM stores). */
+struct t41_csi_probe_dev {
+    uint8_t unknown_000[0x38];
+    const struct file_operations *csi_fops;   /* +0x38: &isp_csi_fops */
+    uint8_t unknown_03c[0x10c - 0x3c];
+    void *self_10c;                           /* +0x10c: set to the object itself */
+    uint8_t unknown_110[0x150 - 0x110];
+    void *self_150;                           /* +0x150: set to the object itself */
+    uint8_t unknown_154[0x174 - 0x154];
+    int32_t word_174;                         /* +0x174: set to 1 at end of probe */
+    uint8_t mlock[0x188 - 0x178];             /* +0x178: mutex "csi_mlock" */
+    int32_t lock;                             /* +0x188: spin lock word */
+    void *phy_res;                            /* +0x18c: "mipi-phy" mem region */
+    void __iomem *phy_regs;                   /* +0x190: ioremap of that region */
+    uint8_t unknown_194[0x1a8 - 0x194];
+};
+typedef char t41_csi_probe_dev_size_check[(sizeof(struct t41_csi_probe_dev) == 0x1a8) ? 1 : -1];
+
+/* Start/end words of the region returned by private_request_mem_region. */
+struct t41_csi_mem_res {
+    uintptr_t start;
+    uintptr_t end;
+};
+
+/* OEM: tx_isp_csi_probe */
 int tx_isp_csi_probe(struct platform_device *pdev)
 {
     struct platform_device *arg1 = pdev;
+    struct t41_csi_probe_dev *v0;   /* the CSI object */
+    int *s1;                        /* return code; pointer type kept, int type changes register allocation */
+    const uint8_t *s2;              /* unknown word at pdev+0x5c, bytes 2/3 printed as module id */
+    struct platform_device *s3 = arg1;
 
-    void *v0;
-    int *s1;
-    void *s2;
-    void *s3;
-
-    s3 = arg1;
     v0 = private_kmalloc(0x1a8, 0x24000c0);
-
-    if (v0 == 0) {
+    if (v0 == NULL) {
         ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] Failed to allocate csi device\n")), "r"((uintptr_t)("tx_isp_csi_probe"))); isp_printf(2, t41_pf_44, t41_pf_43, 658); });
         return -12;
     }
 
     memset(v0, 0, 424);
-    s2 = *(void **)((char *)s3 + 92);
-    s1 = tx_isp_subdev_init((uint32_t *)s3, (uintptr_t)v0,
-                            &csi_subdev_ops);
+    s2 = *(const uint8_t **)((char *)s3 + 92);
+    s1 = tx_isp_subdev_init(s3, v0, &csi_subdev_ops);
 
     if (s1 == 0) {
         void *req = private_request_mem_region(0x10022000, 4096, "mipi-phy");
 
-        if (req != 0) {
-            uintptr_t base = *(uintptr_t *)req;
-            uintptr_t size = (*(uintptr_t *)(req + 4) + 1) - base;
-            void *mapped = private_ioremap((phys_addr_t)base, size);
-            *(void **)((char *)v0 + 0x190) = mapped;
+        if (req != NULL) {
+            const struct t41_csi_mem_res *res = req;
+            uintptr_t base = res->start;
+            uintptr_t size = (res->end + 1) - base;
+
+            v0->phy_regs = private_ioremap((phys_addr_t)base, size);
             /* openimp #1103: stock isp_csi_fops (libt41-firmware 1.2.5 .data 0x11cc) = seq trio on dump_isp_csi_open;
              * filled here so the object stays in .bss (layout) */
             isp_csi_fops.owner = THIS_MODULE;
@@ -14553,30 +14574,28 @@ int tx_isp_csi_probe(struct platform_device *pdev)
             isp_csi_fops.read = seq_read;
             isp_csi_fops.release = single_release;
             isp_csi_fops.write = t41_isp_csi_cmd_set;   /* openimp #1103: stock .write = isp_csi_cmd_set */
-            *(void **)((char *)v0 + 0x38) = &isp_csi_fops;
-            *(void **)((char *)v0 + 0x18c) = req;
-            private_spin_lock_init((char *)v0 + 0x188);
-            private_raw_mutex_init((char *)v0 + 0x178, "csi_mlock", NULL);
-            private_platform_set_drvdata(arg1, v0);
-            *(int32_t *)((char *)v0 + 0x174) = 1;
-            *(void **)((char *)v0 + 0x10c) = v0;
-            *(void **)((char *)v0 + 0x150) = v0;
-            goto done;
+            v0->csi_fops = &isp_csi_fops;
+            v0->phy_res = req;
+            private_spin_lock_init(&v0->lock);
+            private_raw_mutex_init((struct mutex *)v0->mlock, "csi_mlock", NULL);
+            private_platform_set_drvdata((uintptr_t)arg1, (uint32_t)(uintptr_t)v0);
+            v0->word_174 = 1;
+            v0->self_10c = v0;
+            v0->self_150 = v0;
         } else {
             ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] Not enough memory for resources\n")), "r"((uintptr_t)("tx_isp_csi_probe"))); isp_printf(2, t41_pf_45, t41_pf_43, 676, t41_pf_43, 676); });
-            tx_isp_subdev_deinit(v0);
+            tx_isp_subdev_deinit((struct tx_isp_subdev *)v0);
             s1 = -16;
             private_kfree(v0);
         }
     } else {
-        uint8_t b3 = *(uint8_t *)((char *)s2 + 3);
-        uint8_t b2 = *(uint8_t *)((char *)s2 + 2);
+        uint8_t b3 = s2[3];
+        uint8_t b2 = s2[2];
         ({ __asm__ volatile("" : : "r"("[%s %d] Failed to init isp module(%d.%d)\n"), "r"("tx_isp_csi_probe")); isp_printf(2, t41_pf_cp, t41_pf_fn_csi, 668, b2, b3); });	/* #1129: stock args (func, line, ...; module id byte 2 . byte 3) */
         s1 = -12;
         private_kfree(v0);
     }
 
-done:
     return s1;
 }
 
@@ -29609,77 +29628,136 @@ int32_t sensor_hw_reset_disable(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000012c44 origin=fragment_seed original=sensor_init */
-int32_t sensor_init(uintptr_t a0, uint32_t a1)
+/* Source record reached through the core slot; only offsets read by sensor_init are named. */
+struct t41_sensor_init_attr_view {
+	uint8_t unk_000[0x98];
+	uint32_t word_098;
+	uint32_t word_09c;
+	uint8_t unk_0a0[0x08];
+	uint16_t half_0a8;
+	uint8_t unk_0aa[0x0e];
+	uint16_t half_0b8;
+	uint16_t half_0ba;
+	uint16_t half_0bc;
+	uint16_t half_0be;
+	uint8_t unk_0c0[0x4c];
+	uint16_t half_10c;
+	uint16_t half_10e;
+	uint8_t unk_110[0x04];
+	uint32_t word_114;
+	uint8_t unk_118[0x18];
+	uint32_t word_130;
+	uint8_t unk_134[0x04];
+	uint16_t half_138;
+	uint16_t half_13a;
+};
+
+/* One 0x6c-byte per-index entry of the sensor control block. */
+struct t41_sensor_init_entry_view {
+	uint8_t unk_00[0x28];
+	uint32_t word_28;
+	uint32_t word_2c;
+	uint32_t word_30;
+	uint32_t word_34;
+	uint8_t unk_38[0x0a];
+	uint8_t byte_42;
+	uint8_t byte_43;
+	uint8_t byte_44;
+	uint8_t unk_45[0x13];
+	uint32_t word_58;
+	uint32_t word_5c;
+	uint32_t word_60;
+	uint32_t word_64;
+	uint8_t byte_68;
+	uint8_t byte_69;
+	uint8_t unk_6a[0x02];
+};
+
+/* Sensor control block: three entries, then the callback tail at +0x144. */
+struct t41_sensor_init_ctrl_view {
+	struct t41_sensor_init_entry_view entry[3];
+	void *hw_reset_disable;
+	void *hw_reset_enable;
+	void *alloc_analog_gain;
+	void *alloc_analog_gain_short;
+	void *alloc_digital_gain;
+	void *alloc_digital_gain_short;
+	void *alloc_integration_time;
+	void *alloc_integration_time_short;
+	void *set_integration_time;
+	void *set_integration_time_short;
+	void *start_changes;
+	void *end_changes;
+	void *set_analog_gain;
+	void *set_analog_gain_short;
+	void *set_digital_gain;
+	void *set_digital_gain_short;
+	void *get_normal_fps;
+	void *read_black_pedestal;
+	void *set_mode;
+	void *set_wdr_mode;
+	void *fps_control;
+	void *get_id;
+	void *disable_isp;
+	void *get_lines_per_second;
+	void *set_fps;
+};
+
+/* OEM: sensor_init */
+int32_t sensor_init(uintptr_t sensor_ctrl, uint32_t index)
 {
-    uint32_t a2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+	struct t41_sensor_init_ctrl_view *ctrl = (struct t41_sensor_init_ctrl_view *)sensor_ctrl;
+	const unsigned char *core = *(unsigned char **)g_ispcore;
+	const struct t41_sensor_init_attr_view *attr;
+	struct t41_sensor_init_entry_view *entry;
 
+	/* Unknown word at +0x168 of the 0x60-byte core slot selected by index. */
+	attr = *(const struct t41_sensor_init_attr_view **)(core + index * 0x60 + 0x168);
+	entry = &ctrl->entry[index];
 
-    v1 = *(uint32_t *)((char *)((char *)&g_ispcore));
-    v0 = 96;
-    a2 = a1 * (uintptr_t)v0;
-    v0 = a2 + (uintptr_t)v1;
-    v1 = 108;
-    a2 = a1 * (uintptr_t)v1;
-    v0 = *(uint32_t *)((char *)v0 + 360);
-    v1 = *(uint32_t *)((char *)v0 + 152);
-    a1 = a2 + a0;
-    *(uint32_t *)((char *)a1 + 40) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 156);
-    *(uint32_t *)((char *)a1 + 44) = v1;
-    v1 = *(uint16_t *)((char *)v0 + 186);
-    *(uint8_t *)((char *)a1 + 66) = v1;
-    v1 = *(uint16_t *)((char *)v0 + 188);
-    *(uint8_t *)((char *)a1 + 67) = v1;
-    v1 = *(uint16_t *)((char *)v0 + 190);
-    *(uint8_t *)((char *)a1 + 68) = v1;
-    v1 = *(uint16_t *)((char *)v0 + 312);
-    *(uint8_t *)((char *)a1 + 104) = v1;
-    v1 = *(uint16_t *)((char *)v0 + 314);
-    *(uint8_t *)((char *)a1 + 105) = v1;
-    v1 = *(uint16_t *)((char *)v0 + 168);
-    *(uint32_t *)((char *)a1 + 48) = v1;
-    v1 = *(uint16_t *)((char *)v0 + 184);
-    *(uint32_t *)((char *)a1 + 52) = v1;
-    v1 = *(uint16_t *)((char *)v0 + 268);
-    *(uint32_t *)((char *)a1 + 88) = v1;
-    v1 = *(uint16_t *)((char *)v0 + 270);
-    *(uint32_t *)((char *)a1 + 92) = v1;
+	entry->word_28 = attr->word_098;
+	entry->word_2c = attr->word_09c;
+	entry->byte_42 = attr->half_0ba;
+	entry->byte_43 = attr->half_0bc;
+	entry->byte_44 = attr->half_0be;
+	entry->byte_68 = attr->half_138;
+	entry->byte_69 = attr->half_13a;
+	entry->word_30 = attr->half_0a8;
+	entry->word_34 = attr->half_0b8;
+	entry->word_58 = attr->half_10c;
+	entry->word_5c = attr->half_10e;
+	entry->word_60 = attr->word_114;
+	entry->word_64 = attr->word_130;
 
-    v1 = *(uint32_t *)((char *)v0 + 276);
-    *(uint32_t *)((char *)a1 + 96) = v1;
-    v0 = *(uint32_t *)((char *)v0 + 304);
-    *(uint32_t *)((char *)a1 + 100) = v0;
-    /* OEM stores relocatable text symbols in the shared callback tail. */
-    *(void **)(a0 + 324) = sensor_hw_reset_disable;
-    *(void **)(a0 + 328) = sensor_hw_reset_enable;
-    *(void **)(a0 + 332) = sensor_alloc_analog_gain;
-    *(void **)(a0 + 336) = sensor_alloc_analog_gain_short;
-    *(void **)(a0 + 340) = sensor_alloc_digital_gain;
-    *(void **)(a0 + 344) = sensor_alloc_digital_gain_short;
-    *(void **)(a0 + 348) = sensor_alloc_integration_time;
-    *(void **)(a0 + 352) = sensor_alloc_integration_time_short;
-    *(void **)(a0 + 356) = sensor_set_integration_time;
-    *(void **)(a0 + 360) = sensor_set_integration_time_short;
-    *(void **)(a0 + 364) = sensor_start_changes;
-    *(void **)(a0 + 368) = sensor_end_changes;
-    *(void **)(a0 + 372) = sensor_set_analog_gain;
-    *(void **)(a0 + 376) = sensor_set_analog_gain_short;
-    *(void **)(a0 + 380) = sensor_set_digital_gain;
-    *(void **)(a0 + 384) = sensor_set_digital_gain_short;
-    *(void **)(a0 + 388) = sensor_get_normal_fps;
-    *(void **)(a0 + 392) = sensor_read_black_pedestal;
-    *(void **)(a0 + 396) = sensor_set_mode;
-    *(void **)(a0 + 400) = sensor_set_wdr_mode;
-    *(void **)(a0 + 404) = sensor_fps_control;
-    *(void **)(a0 + 408) = sensor_get_id;
-    *(void **)(a0 + 412) = sensor_disable_isp;
-    *(void **)(a0 + 416) = sensor_get_lines_per_second;
-    *(void **)(a0 + 420) = sensor_set_fps;
+	/* OEM stores relocatable text symbols in the shared callback tail. */
+	ctrl->hw_reset_disable = sensor_hw_reset_disable;
+	ctrl->hw_reset_enable = sensor_hw_reset_enable;
+	ctrl->alloc_analog_gain = sensor_alloc_analog_gain;
+	ctrl->alloc_analog_gain_short = sensor_alloc_analog_gain_short;
+	ctrl->alloc_digital_gain = sensor_alloc_digital_gain;
+	ctrl->alloc_digital_gain_short = sensor_alloc_digital_gain_short;
+	ctrl->alloc_integration_time = sensor_alloc_integration_time;
+	ctrl->alloc_integration_time_short = sensor_alloc_integration_time_short;
+	ctrl->set_integration_time = sensor_set_integration_time;
+	ctrl->set_integration_time_short = sensor_set_integration_time_short;
+	ctrl->start_changes = sensor_start_changes;
+	ctrl->end_changes = sensor_end_changes;
+	ctrl->set_analog_gain = sensor_set_analog_gain;
+	ctrl->set_analog_gain_short = sensor_set_analog_gain_short;
+	ctrl->set_digital_gain = sensor_set_digital_gain;
+	ctrl->set_digital_gain_short = sensor_set_digital_gain_short;
+	ctrl->get_normal_fps = sensor_get_normal_fps;
+	ctrl->read_black_pedestal = sensor_read_black_pedestal;
+	ctrl->set_mode = sensor_set_mode;
+	ctrl->set_wdr_mode = sensor_set_wdr_mode;
+	ctrl->fps_control = sensor_fps_control;
+	ctrl->get_id = sensor_get_id;
+	ctrl->disable_isp = sensor_disable_isp;
+	ctrl->get_lines_per_second = sensor_get_lines_per_second;
+	ctrl->set_fps = sensor_set_fps;
 
-    return (int32_t)(uintptr_t)sensor_set_fps;
+	/* v0 still holds the last stored callback address on return in the OEM code. */
+	return (int32_t)(uintptr_t)sensor_set_fps;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012e00 origin=fragment_seed original=sensor_early_init */
@@ -83005,75 +83083,64 @@ int32_t tisp_defog_param_array_get(uint32_t ch, void *out_buf, uint32_t *size_ou
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004c1bc origin=fragment_seed original=tisp_defog_param_array_set */
-int32_t tisp_defog_param_array_set(uint32_t a0, uint32_t a1)
+struct defog_info_view {
+    uint8_t unk_00[12];
+    uint8_t *params;     /* +0x0c: destination of the 728-byte parameter copy */
+    uint8_t *aux;        /* +0x10: memset target base (+3178) */
+    uint32_t unk_14;
+    uint32_t word_18;    /* +0x18 */
+    uint32_t word_1c;    /* +0x1c */
+    uint32_t word_20;    /* +0x20 */
+    uint8_t unk_24[8];
+    uint8_t byte_2c;     /* +0x2c: compared with params[461] */
+};
+
+/* OEM: tisp_defog_param_array_set */
+int32_t tisp_defog_param_array_set(uint32_t index, uint32_t param_buf)
 {
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t *index_ofs = (uint32_t *)(index << 2);
+    /* LIFT-BUG: uint32_t pointer + address scales the address of defog_info by 4; kept bit-exact. */
+    struct defog_info_view **slot =
+        (struct defog_info_view **)(index_ofs + (uintptr_t)&defog_info);
+    uint8_t *params = (*slot)->params;
+    uint8_t *aux = (*slot)->aux;
 
-    s6 = a0 << 2;
-    s4 = s6 + (uintptr_t)&defog_info;
-    s3 = a0;
-    s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 12);
-    s5 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 16);
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)s0, (void *)(uintptr_t)a1, 728);
+    memcpy(params, (const void *)(uintptr_t)param_buf, 728);
 
-    v0 = *(uint32_t *)((char *)s4 + 0);
-    s1 = (uint32_t *)&isp_printf;
-    v1 = *(uint8_t *)((char *)v0 + 44);
-    v0 = *(uint8_t *)((char *)s0 + 461);
+    if ((*slot)->byte_2c != params[461]) {
+        __asm__ volatile("" : : "r"((uintptr_t)(&LC3)));
+        isp_printf(0, t41_pf_150);
 
-    s1 = (uint32_t *)&isp_printf;
-    if (v1 == v0) { goto tisp_defog_param_array_set0x100; }
+        isp_printf(0,
+                   (__extension__ ({ __asm__ volatile("" : : "r"(&LC4)); t41_1139_112; })),
+                   (*slot)->byte_2c, params[461]);
 
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC3))); isp_printf(0, t41_pf_150); });
+        (*slot)->byte_2c = params[461];
+        /* signature mismatch with the 10-argument prototype: call kept through a cast */
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)defog_count_weight35abc)(
+            (*slot)->word_1c, (*slot)->word_20, params[461], (uintptr_t)(params + 16));
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, (__extension__ ({ __asm__ volatile("" : : "r"(&LC4)); (uintptr_t)t41_1139_112; })), *(uint8_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 44), *(uint8_t *)((char *)(s0) + 461));
+        tisp_defog_write_reg_para1(index);
+    }
 
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 44) = (*(uint8_t *)((char *)(s0) + 461));
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)defog_count_weight35abc)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 28), *(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 0)) + 32), *(uint8_t *)((char *)(s0) + 461), s0 + 4);
+    if (params[622] != 0) {
+        isp_printf(0, (__extension__ ({ __asm__ volatile("" : : "r"(&LC6)); t41_1139_110; })));
+    } else {
+        isp_printf(0, (__extension__ ({ __asm__ volatile("" : : "r"(&LC5)); t41_1139_111; })));
+        /* LIFT-BUG: reads through the absolute address (index << 2) instead of defog_info[index] */
+        *(uint32_t *)params =
+            ((struct defog_info_view *)(uintptr_t)*(uint32_t *)index_ofs)->word_18;
+    }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_write_reg_para1)(s3);
+    /* signature mismatch with the 8-argument prototype: call kept through a cast */
+    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_defog_interp_trans_k)(
+        *(uint32_t *)params, (uintptr_t)(params + 2576), (uintptr_t)(params + 2720),
+        (uintptr_t)(params + 2756));
 
-tisp_defog_param_array_set0x100:
-    v0 = *(uint8_t *)((char *)s0 + 622);
+    memset(aux + 3178, 0, 256);
 
-    if (v0 != 0) { goto tisp_defog_param_array_set0x1cc; }
-
-    s2 = (uintptr_t)s2 + (uintptr_t)s6;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, (__extension__ ({ __asm__ volatile("" : : "r"(&LC5)); (uintptr_t)t41_1139_111; })));
-
-    v0 = *(uint32_t *)((char *)s2 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 24);
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    v0 = s0 + 180;
-
-tisp_defog_param_array_set0x130:
-    ;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_defog_interp_trans_k)(*(uint32_t *)((char *)(s0) + 0), s0 + 644, s0 + 680, s0 + 689);
-
-    v0 = (uintptr_t)memset((void *)(uintptr_t)(s5 + 3178), 0, 256);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_update_reg_para2)(s3);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_write_reg_para2)(s3);
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_defog_param_array_set0x1cc:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, (__extension__ ({ __asm__ volatile("" : : "r"(&LC6)); (uintptr_t)t41_1139_110; })));
-
-    v0 = s0 + 180;
-    goto tisp_defog_param_array_set0x130;
+    tisp_defog_update_reg_para2(index);
+    tisp_defog_write_reg_para2(index);
 
     return 0;
 }
@@ -94280,79 +94347,36 @@ int32_t tisp_ydns_intp_reg_refresh(uint32_t channel, uint32_t gain)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000057660 origin=fragment_seed original=tisp_ydns_par_refresh */
-int32_t tisp_ydns_par_refresh(uint32_t a0, uint32_t a1)
+/* Layout seen by tisp_ydns_par_refresh: words at +0 and +4 are unknown. */
+struct t41_ydns_info_view {
+    uint32_t unknown0;
+    uint32_t unknown4;
+    uint32_t last_gain;   /* +8: value of the last successful refresh, ~0 if none */
+    uint32_t min_delta;   /* +12: smaller changes are ignored */
+};
+
+/* OEM: tisp_ydns_par_refresh */
+int32_t tisp_ydns_par_refresh(uint32_t channel, uint32_t gain)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-    uint32_t *info = t41_ydns_info_checked(a0);
+    struct t41_ydns_info_view *info =
+        (struct t41_ydns_info_view *)t41_ydns_info_checked(channel);
     uint32_t previous, delta;
     int ret;
+
     if (!info)
         return -ENODEV;
-    if (a1 > (16U << 16))
+    if (gain > (16U << 16))
         return -EINVAL;
-    previous = info[2];
-    delta = previous > a1 ? previous - a1 : a1 - previous;
-    if (previous != ~0U && delta < info[3])
+
+    previous = info->last_gain;
+    delta = previous > gain ? previous - gain : gain - previous;
+    if (previous != ~0U && delta < info->min_delta)
         return 0;
-    ret = t41_ydns_refresh_checked(a0, a1);
+
+    ret = t41_ydns_refresh_checked(channel, gain);
     if (!ret)
-        info[2] = a1;
+        info->last_gain = gain;
     return ret;
-    }
-#endif
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-    a2 = ((char *)&ydns_info);
-
-    v1 = *(uint32_t *)((char *)&ydns_info);
-    t0 = -1;
-    a3 = a0;
-    a2 = *(uint32_t *)((char *)v1 + 8);
-
-    v0 = a1;
-    if (a2 != t0) { goto tisp_ydns_par_refresh0x3c; }
-
-    *(uint32_t *)((char *)v1 + 8) = a1;
-
-tisp_ydns_par_refresh0x2c:
-    t9 = 0x0;
-
-    /* asm: 57694:	03200408 	jr.hb	t9 */
-
-    /* asm: 57698:	00000000 	nop */
-
-tisp_ydns_par_refresh0x3c:
-    a1 = a1 < a2;
-
-    t0 = a2 - (uintptr_t)v0;
-    if (a1 != 0) { goto tisp_ydns_par_refresh0x4c; }
-
-    t0 = v0 - a2;
-
-tisp_ydns_par_refresh0x4c:
-    a0 = *(uint32_t *)((char *)v1 + 12);
-    a0 = t0 < a0;
-
-    a1 = v0;
-    if (a0 != 0) { goto tisp_ydns_par_refresh0x68; }
-
-    *(uint32_t *)((char *)v1 + 8) = v0;
-
-    a0 = a3;
-    goto tisp_ydns_par_refresh0x2c;
-
-tisp_ydns_par_refresh0x68:
-
-    /* asm: 576cc:	00000000 	nop */
-
-    return 0;
 }
 
 #ifdef REGTRACE_KERNEL_TREE_BUILD
@@ -95047,81 +95071,21 @@ int32_t tisp_cdns_intp_reg_refresh(uint32_t a0, uint32_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000058154 origin=fragment_seed original=tisp_cdns_par_refresh */
-int64_t tisp_cdns_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
+/* OEM: tisp_cdns_par_refresh */
+int64_t tisp_cdns_par_refresh(uint32_t index, uint32_t value, uint32_t threshold)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-    uint32_t *info = t41_cdns_info_checked(a0);
+    uint32_t *info = t41_cdns_info_checked(index);
+    uint32_t last_value;
     uint32_t delta;
-    if (!info || a1 > (16U << 16))
+
+    if (!info || value > (16U << 16))
         return -EINVAL;
-    delta = a1 >= info[2] ? a1 - info[2] : info[2] - a1;
-    if (info[2] != ~0U && delta < a2)
+
+    last_value = info[2];
+    delta = value >= last_value ? value - last_value : last_value - value;
+    if (last_value != ~0U && delta < threshold)
         return 0;
-    return t41_cdns_refresh_checked(a0, a1);
-    }
-#endif
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    s1 = (uint32_t *)&cdns_info;
-
-    local_18 = s2;
-    s2 = a0 << 2;
-    local_1c = ra;
-    local_10 = s0;
-    v0 = (uintptr_t)s2 + (uintptr_t)s1;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    s0 = *(uint32_t *)((char *)v0 + 8);
-    v0 = -1;
-
-    v1 = a1 < s0;
-    if (s0 != v0) { goto tisp_cdns_par_refresh0x6c; }
-
-    v0 = (unsigned int *)&tisp_cdns_all_reg_refresh;
-
-tisp_cdns_par_refresh0x40:
-    s0 = a1;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_cdns_all_reg_refresh)(a0, a1);
-
-tisp_cdns_par_refresh0x48:
-    s1 = (uintptr_t)s1 + (uintptr_t)s2;
-
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    *(uint32_t *)((char *)v0 + 8) = s0;
-    ra = local_1c;
-    s2 = local_18;
-    s1 = local_14;
-    s0 = local_10;
-
-    return (int64_t)v0;
-
-tisp_cdns_par_refresh0x6c:
-    v0 = s0 - a1;
-    if (v1 != 0) { goto tisp_cdns_par_refresh0x78; }
-
-    v0 = a1 - (uintptr_t)s0;
-
-tisp_cdns_par_refresh0x78:
-    v0 = v0 < a2;
-
-    int _bc_v0_12 = v0 != 0;
-    v0 = (unsigned int *)&tisp_cdns_all_reg_refresh;
-    if (_bc_v0_12) { goto tisp_cdns_par_refresh0x48; }
-
-    v0 = (unsigned int *)&tisp_cdns_all_reg_refresh;
-    goto tisp_cdns_par_refresh0x40;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return t41_cdns_refresh_checked(index, value);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000581e0 origin=fragment_seed original=tisp_cdns_refresh */
