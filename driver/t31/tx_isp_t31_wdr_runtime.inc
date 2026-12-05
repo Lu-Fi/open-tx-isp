@@ -78,7 +78,9 @@ static void wdr_write(void *context, u32 reg, u32 value)
 static int t31_wdr_param_get(int id, void *buf, int *size)
 {
 	const struct t31_wdr_param *p;
-	if (((u32)id - 0x3ff) >= ARRAY_SIZE(wdr_parameters) || !buf || !size)
+	if (((u32)id - 0x3ff) >= ARRAY_SIZE(wdr_parameters))
+		return -1;	/* vendor: invalid id -> -1 (openimp #1201) */
+	if (!buf || !size)
 		return -EINVAL;
 	p = &wdr_parameters[id - 0x3ff];
 	mutex_lock(&wdr_control_lock);
@@ -92,7 +94,9 @@ static int t31_wdr_param_set(int id, const void *buf, int *size)
 {
 	const struct t31_wdr_param *p;
 	int ret = 0;
-	if (((u32)id - 0x3ff) >= ARRAY_SIZE(wdr_parameters) || !buf || !size)
+	if (((u32)id - 0x3ff) >= ARRAY_SIZE(wdr_parameters))
+		return -1;	/* vendor: invalid id -> -1 (openimp #1201) */
+	if (!buf || !size)
 		return -EINVAL;
 	p = &wdr_parameters[id - 0x3ff];
 	mutex_lock(&wdr_control_lock);

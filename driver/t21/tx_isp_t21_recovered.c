@@ -27057,7 +27057,7 @@ int32_t tisp_dpc_param_array_get(int32_t param_id, int32_t *dst, int32_t *size_o
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000024c44 origin=model_output original=tisp_dpc_param_array_set */
 int32_t tisp_dpc_param_array_set(int32_t param_id, int32_t src)
 {
-	if (param_id - 0x90 >= 0x21) {
+	if ((uint32_t)(param_id - 0x90) >= 0x21) {	/* unsigned like the vendor (openimp #1201) */
 		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: dpc not support param id %d\n"), (uintptr_t)("tisp_dpc_param_array_set"), (uintptr_t)(1221), (uintptr_t)(param_id));
 		return -1;
 	}

@@ -10781,7 +10781,7 @@ int tisp_gb_param_array_get(int param_id, void *out_buf, int *size_buf)
     /* Binary Ninja: if (arg1 - 0x3f5 u>= 0xa) return error */
     void *source_ptr;
     int data_size;
-    if ((param_id - 0x3f5) >= 0xa) {
+    if ((u32)(param_id - 0x3f5) >= 0xa) {
         pr_err("tisp_gb_param_array_get: Invalid parameter ID 0x%x\n", param_id);
         return -1;
     }
@@ -10853,7 +10853,7 @@ int tisp_gb_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
     void *dest_ptr;
     int data_size;
-    if ((param_id - 0x3f5) >= 0xa) {
+    if ((u32)(param_id - 0x3f5) >= 0xa) {
         pr_err("tisp_gb_param_array_set: Invalid parameter ID 0x%x\n", param_id);
         return -1;
     }
@@ -10907,7 +10907,7 @@ int tisp_lsc_param_array_get(int param_id, void *out_buf, int *size_buf)
     /* Binary Ninja: if (arg1 - 0x54 u>= 0xb) return error */
     void *source_ptr;
     int data_size;
-    if ((param_id - 0x54) >= 0xb) {
+    if ((u32)(param_id - 0x54) >= 0xb) {
         pr_err("tisp_lsc_param_array_get: Invalid parameter ID 0x%x\n", param_id);
         return -1;
     }
@@ -10999,7 +10999,7 @@ int tisp_dpc_param_array_get(int param_id, void *out_buf, int *size_buf)
     /* Binary Ninja: if (arg1 - 0xe6 u>= 0x1f) return error */
     void *source_ptr;
     int data_size;
-    if ((param_id - 0xe6) >= 0x1f) {
+    if ((u32)(param_id - 0xe6) >= 0x1f) {
         pr_err("tisp_dpc_param_array_get: Invalid parameter ID 0x%x\n", param_id);
         return -1;
     }
@@ -11157,7 +11157,7 @@ int tisp_dpc_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
     void *dest_ptr;
     int data_size;
-    if ((param_id - 0xe6) >= 0x1f) {
+    if ((u32)(param_id - 0xe6) >= 0x1f) {
         pr_err("tisp_dpc_param_array_set: Invalid parameter ID 0x%x\n", param_id);
         return -1;
     }
@@ -11225,7 +11225,7 @@ int tisp_rdns_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
     void *src;
     int len;
-    if ((param_id - 0x432) >= 0x15) {
+    if ((u32)(param_id - 0x432) >= 0x15) {
         pr_err("tisp_rdns_param_array_get: Invalid parameter ID 0x%x\n", param_id);
         return -1;
     }
@@ -11269,7 +11269,7 @@ int tisp_rdns_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
     void *dst;
     int len;
-    if ((param_id - 0x432) >= 0x15) {
+    if ((u32)(param_id - 0x432) >= 0x15) {
         pr_err("tisp_rdns_param_array_set: Invalid parameter ID 0x%x\n", param_id);
         return -1;
     }
@@ -11314,7 +11314,7 @@ int tisp_adr_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
     void *src;
     int len;
-    if ((param_id - 0x380) >= 0x2c) {
+    if ((u32)(param_id - 0x380) >= 0x2c) {
         pr_err("tisp_adr_param_array_get: Invalid parameter ID 0x%x\n", param_id);
         return -1;
     }
@@ -11383,7 +11383,7 @@ int tisp_adr_param_array_set(int param_id, void *in_buf, int *size_buf)
     void *dst;
     int len;
     int reinit;
-    if ((param_id - 0x380) >= 0x2c) {
+    if ((u32)(param_id - 0x380) >= 0x2c) {
         pr_err("tisp_adr_param_array_set: Invalid parameter ID 0x%x\n", param_id);
         return -1;
     }
@@ -11501,7 +11501,7 @@ int tisp_ccm_param_array_get(int param_id, void *out_buf, int *size_buf)
         pr_err("tisp_ccm_param_array_get: NULL buffer pointers\n");
         return -EINVAL;
     }
-    if ((param_id - 0xa9) >= 0xc) {
+    if ((u32)(param_id - 0xa9) >= 0xc) {
         pr_err("tisp_ccm_param_array_get: Unsupported ID 0x%x\n", param_id);
         return -1;
     }
@@ -11541,7 +11541,7 @@ int tisp_ccm_param_array_set(int param_id, void *in_buf, int *size_buf)
         pr_err("tisp_ccm_param_array_set: NULL buffer pointers\n");
         return -EINVAL;
     }
-    if ((param_id - 0xa9) >= 0xc) {
+    if ((u32)(param_id - 0xa9) >= 0xc) {
         pr_err("tisp_ccm_param_array_set: Unsupported ID 0x%x\n", param_id);
         return -1;
     }
@@ -12662,6 +12662,7 @@ int tisp_defog_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
     const void *src;
     int len;
+    if ((u32)(param_id - 0x35a) >= 38) return -1;  /* vendor id range, -1 like tx-isp-t31.ko (openimp #1201) */
     if (!out_buf || !size_buf) return -EINVAL;
     src = NULL; len = 0;
 
@@ -12733,6 +12734,7 @@ static int tisp_defog_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
     void *dst;
     int len;
+    if ((u32)(param_id - 0x35a) >= 38) return -1;  /* vendor id range, -1 like tx-isp-t31.ko (openimp #1201) */
     if (!in_buf || !size_buf) return -EINVAL;
     dst = NULL; len = 0;
 
@@ -12835,6 +12837,7 @@ int tisp_mdns_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
     const void *src;
     int len;
+    if ((u32)(param_id - 0x180) >= 471) return -1;  /* vendor id range, -1 like tx-isp-t31.ko (openimp #1201) */
     if (!out_buf || !size_buf) return -EINVAL;
     src = NULL; len = 0;
 
@@ -12880,6 +12883,7 @@ int tisp_mdns_param_array_get(int param_id, void *out_buf, int *size_buf)
 
 int tisp_mdns_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
+    if ((u32)(param_id - 0x180) >= 471) return -1;  /* vendor id range, -1 like tx-isp-t31.ko (openimp #1201) */
     if (!in_buf || !size_buf) return -EINVAL;
     switch (param_id) {
     case 0x180: memcpy(&mdns_y_filter_en_array, in_buf, 4); *size_buf = 4; return 0;
@@ -13778,6 +13782,7 @@ int tisp_sdns_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
     const void *src;
     int len;
+    if ((u32)(param_id - 0x105) >= 123) return -1;  /* vendor id range, -1 like tx-isp-t31.ko (openimp #1201) */
     if (!out_buf || !size_buf) return -EINVAL;
     src = NULL; len = 0;
 
@@ -13827,6 +13832,7 @@ static int tisp_sdns_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
     void *dst;
     int len;
+    if ((u32)(param_id - 0x105) >= 123) return -1;  /* vendor id range, -1 like tx-isp-t31.ko (openimp #1201) */
     if (!in_buf || !size_buf) return -EINVAL;
     dst = NULL; len = 0;
 
@@ -14441,13 +14447,13 @@ int tisp_awb_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
     void *src;
     int sz;
+    /* vendor (tx-isp-t31.ko): unsigned id range check first, -1 for an invalid id (openimp #1201) */
+    if ((u32)(param_id - 0x23) >= 0x19) {
+        pr_warn("tisp_awb_param_array_get: invalid ID=0x%x\n", param_id);
+        return -1;
+    }
     if (!out_buf || !size_buf) {
         pr_err("tisp_awb_param_array_get: NULL buffer pointers\n");
-        return -EINVAL;
-    }
-
-    if (param_id < 0x23 || param_id > 0x3b) {
-        pr_warn("tisp_awb_param_array_get: invalid ID=0x%x\n", param_id);
         return -EINVAL;
     }
 
@@ -14491,13 +14497,13 @@ int tisp_awb_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
     void *dst;
     int sz;
+    /* vendor (tx-isp-t31.ko): unsigned id range check first, -1 for an invalid id (openimp #1201) */
+    if ((u32)(param_id - 0x23) >= 0x19) {
+        pr_warn("tisp_awb_param_array_set: invalid ID=0x%x\n", param_id);
+        return -1;
+    }
     if (!in_buf || !size_buf) {
         pr_err("tisp_awb_param_array_set: NULL buffer pointers\n");
-        return -EINVAL;
-    }
-
-    if (param_id < 0x23 || param_id > 0x3b) {
-        pr_warn("tisp_awb_param_array_set: invalid ID=0x%x\n", param_id);
         return -EINVAL;
     }
 
@@ -15238,7 +15244,7 @@ int tisp_lsc_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
     void *dest_ptr;
     int data_size;
-    if ((param_id - 0x54) >= 0xb) {
+    if ((u32)(param_id - 0x54) >= 0xb) {
         pr_err("tisp_lsc_param_array_set: Invalid parameter ID 0x%x\n", param_id);
         return -1;
     }
@@ -29564,47 +29570,47 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
         /* GET: dispatch by param_id range to param_array_get */
         if (param_id == 0)
             handler = (param_fn_t)tisp_ae_param_array_get;
-        else if (param_id - 1 < 0x22)
+        else if ((u32)(param_id - 1) < 0x22)
             handler = (param_fn_t)tisp_ae_param_array_get;
-        else if (param_id - 0x23 < 0x19)
+        else if ((u32)(param_id - 0x23) < 0x19)
             handler = (param_fn_t)tisp_awb_param_array_get;
-        else if (param_id - 0x3c < 2)
+        else if ((u32)(param_id - 0x3c) < 2)
             handler = (param_fn_t)tisp_gamma_param_array_get;
-        else if (param_id - 0x3e < 0x16)
+        else if ((u32)(param_id - 0x3e) < 0x16)
             handler = (param_fn_t)tisp_gib_param_array_get;
-        else if (param_id - 0x54 < 0xb)
+        else if ((u32)(param_id - 0x54) < 0xb)
             handler = (param_fn_t)tisp_lsc_param_array_get;
-        else if (param_id - 0x5f < 0x4a)
+        else if ((u32)(param_id - 0x5f) < 0x4a)
             handler = (param_fn_t)tisp_dmsc_param_array_get;
-        else if (param_id - 0xa9 < 0xc)
+        else if ((u32)(param_id - 0xa9) < 0xc)
             handler = (param_fn_t)tisp_ccm_param_array_get;
-        else if (param_id - 0xb5 < 0x31)
+        else if ((u32)(param_id - 0xb5) < 0x31)
             handler = (param_fn_t)tisp_sharpen_param_array_get;
-        else if (param_id - 0xe6 < 0x1f)
+        else if ((u32)(param_id - 0xe6) < 0x1f)
             handler = (param_fn_t)tisp_dpc_param_array_get;
-        else if (param_id - 0x105 < 0x7b)
+        else if ((u32)(param_id - 0x105) < 0x7b)
             handler = (param_fn_t)tisp_sdns_param_array_get;
-        else if (param_id - 0x180 < 0x1d7)
+        else if ((u32)(param_id - 0x180) < 0x1d7)
             handler = (param_fn_t)tisp_mdns_param_array_get;
-        else if (param_id - 0x357 < 3)
+        else if ((u32)(param_id - 0x357) < 3)
             handler = (param_fn_t)tisp_clm_param_array_get;
-        else if (param_id - 0x35a < 0x26)
+        else if ((u32)(param_id - 0x35a) < 0x26)
             handler = (param_fn_t)tisp_defog_param_array_get;
-        else if (param_id - 0x380 < 0x2c)
+        else if ((u32)(param_id - 0x380) < 0x2c)
             handler = (param_fn_t)tisp_adr_param_array_get;
         else if (param_id == 0x3ac)
             handler = (param_fn_t)tisp_hldc_param_array_get;
-        else if (param_id - 0x3ad < 0x13)
+        else if ((u32)(param_id - 0x3ad) < 0x13)
             handler = (param_fn_t)tisp_af_param_array_get;
-        else if (param_id - 0x3c0 < 0x26)
+        else if ((u32)(param_id - 0x3c0) < 0x26)
             handler = (param_fn_t)tisp_bcsh_param_array_get;
-        else if (param_id - 0x3e6 < 0xf)
+        else if ((u32)(param_id - 0x3e6) < 0xf)
             handler = (param_fn_t)tisp_ydns_param_array_get;
-        else if (param_id - 0x3f5 < 0xa)
+        else if ((u32)(param_id - 0x3f5) < 0xa)
             handler = (param_fn_t)tisp_gb_param_array_get;
-        else if (param_id - 0x3ff < 0x33)
+        else if ((u32)(param_id - 0x3ff) < 0x33)
             handler = (param_fn_t)tisp_wdr_param_array_get;
-        else if (param_id - 0x432 < 0x15)
+        else if ((u32)(param_id - 0x432) < 0x15)
             handler = (param_fn_t)tisp_rdns_param_array_get;
 
         if (!handler) {
@@ -29625,47 +29631,47 @@ static void tisp_param_operate_process_locked(const void *data, size_t len)
         /* SET: dispatch by param_id range to param_array_set */
         if (param_id == 0)
             handler = (param_fn_t)tisp_ae_param_array_set;
-        else if (param_id - 1 < 0x22)
+        else if ((u32)(param_id - 1) < 0x22)
             handler = (param_fn_t)tisp_ae_param_array_set;
-        else if (param_id - 0x23 < 0x19)
+        else if ((u32)(param_id - 0x23) < 0x19)
             handler = (param_fn_t)tisp_awb_param_array_set;
-        else if (param_id - 0x3c < 2)
+        else if ((u32)(param_id - 0x3c) < 2)
             handler = (param_fn_t)tisp_gamma_param_array_set;
-        else if (param_id - 0x3e < 0x16)
+        else if ((u32)(param_id - 0x3e) < 0x16)
             handler = (param_fn_t)tisp_gib_param_array_set;
-        else if (param_id - 0x54 < 0xb)
+        else if ((u32)(param_id - 0x54) < 0xb)
             handler = (param_fn_t)tisp_lsc_param_array_set;
-        else if (param_id - 0x5f < 0x4a)
+        else if ((u32)(param_id - 0x5f) < 0x4a)
             handler = (param_fn_t)tisp_dmsc_param_array_set;
-        else if (param_id - 0xa9 < 0xc)
+        else if ((u32)(param_id - 0xa9) < 0xc)
             handler = (param_fn_t)tisp_ccm_param_array_set;
-        else if (param_id - 0xb5 < 0x31)
+        else if ((u32)(param_id - 0xb5) < 0x31)
             handler = (param_fn_t)tisp_sharpen_param_array_set;
-        else if (param_id - 0xe6 < 0x1f)
+        else if ((u32)(param_id - 0xe6) < 0x1f)
             handler = (param_fn_t)tisp_dpc_param_array_set;
-        else if (param_id - 0x105 < 0x7b)
+        else if ((u32)(param_id - 0x105) < 0x7b)
             handler = (param_fn_t)tisp_sdns_param_array_set;
-        else if (param_id - 0x180 < 0x1d7)
+        else if ((u32)(param_id - 0x180) < 0x1d7)
             handler = (param_fn_t)tisp_mdns_param_array_set;
-        else if (param_id - 0x357 < 3)
+        else if ((u32)(param_id - 0x357) < 3)
             handler = (param_fn_t)tisp_clm_param_array_set;
-        else if (param_id - 0x35a < 0x26)
+        else if ((u32)(param_id - 0x35a) < 0x26)
             handler = (param_fn_t)tisp_defog_param_array_set;
-        else if (param_id - 0x380 < 0x2c)
+        else if ((u32)(param_id - 0x380) < 0x2c)
             handler = (param_fn_t)tisp_adr_param_array_set;
         else if (param_id == 0x3ac)
             handler = (param_fn_t)tisp_hldc_param_array_set;
-        else if (param_id - 0x3ad < 0x13)
+        else if ((u32)(param_id - 0x3ad) < 0x13)
             handler = (param_fn_t)tisp_af_param_array_set;
-        else if (param_id - 0x3c0 < 0x26)
+        else if ((u32)(param_id - 0x3c0) < 0x26)
             handler = (param_fn_t)tisp_bcsh_param_array_set;
-        else if (param_id - 0x3e6 < 0xf)
+        else if ((u32)(param_id - 0x3e6) < 0xf)
             handler = (param_fn_t)tisp_ydns_param_array_set;
-        else if (param_id - 0x3f5 < 0xa)
+        else if ((u32)(param_id - 0x3f5) < 0xa)
             handler = (param_fn_t)tisp_gb_param_array_set;
-        else if (param_id - 0x3ff < 0x33)
+        else if ((u32)(param_id - 0x3ff) < 0x33)
             handler = (param_fn_t)tisp_wdr_param_array_set;
-        else if (param_id - 0x432 < 0x15)
+        else if ((u32)(param_id - 0x432) < 0x15)
             handler = (param_fn_t)tisp_rdns_param_array_set;
 
         if (!handler) {
@@ -35049,7 +35055,7 @@ int tisp_gib_param_array_get(int param_id, void *out_buf, int *size_buf)
 	const void *src = NULL;
 	int len = 0;
 
-	if ((param_id - 0x3e) >= 0x16) {
+	if ((u32)(param_id - 0x3e) >= 0x16) {
 		pr_err("%s,%d: gib not support param id %d\n",
 		       __func__, __LINE__, param_id);
 		return -1;
@@ -35089,7 +35095,7 @@ int tisp_gib_param_array_set(int param_id, void *in_buf, int *size_buf)
 {
     void *dst;
     int len;
-    if ((param_id - 0x3e) >= 0x16) { pr_err("tisp_gib_param_array_set: Invalid parameter ID 0x%x\n", param_id); return -1; }
+    if ((u32)(param_id - 0x3e) >= 0x16) { pr_err("tisp_gib_param_array_set: Invalid parameter ID 0x%x\n", param_id); return -1; }
     if (!in_buf || !size_buf) { pr_err("tisp_gib_param_array_set: NULL buffer pointers\n"); return -EINVAL; }
     dst = NULL; len = 0;
     switch (param_id) {

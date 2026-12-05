@@ -349,8 +349,10 @@ static void test_parameter_bank(void)
 		for (j = 0; j < (u32)size / 4; ++j)
 			assert(out[j] == (i == 50 && j == 2 ? saved : bank[wdr_parameters[i].offset / 4 + j]));
 	}
-	assert(t31_wdr_param_get(0x3fe, out, &size) == -EINVAL);
-	assert(t31_wdr_param_set(0x432, out, &size) == -EINVAL);
+	assert(t31_wdr_param_get(0x3fe, out, &size) == -1);	/* vendor: invalid id -> -1 (openimp #1201) */
+	assert(t31_wdr_param_set(0x432, out, &size) == -1);
+	assert(t31_wdr_param_get(0, out, &size) == -1);	/* below the base: unsigned check */
+	assert(t31_wdr_param_set((int)0x80000000, out, &size) == -1);
 	assert(t31_wdr_param_get(0x3ff, NULL, &size) == -EINVAL);
 	assert(t31_wdr_param_set(0x3ff, out, NULL) == -EINVAL);
 	test_set_bank(NULL);
