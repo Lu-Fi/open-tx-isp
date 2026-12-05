@@ -45669,18 +45669,9 @@ int32_t tiziano_sync_sensor_attr(uintptr_t a0)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000212a8 origin=fragment_seed original=tisp_get_bin_version */
+/* OEM: tisp_get_bin_version */
 int32_t tisp_get_bin_version(void)
 {
-    uint32_t a1 = 0;
-    uint32_t *t9 = 0;
-
-    a1 = (uintptr_t)&bin_version;
-    t9 = (uint32_t *)&memcpy;
-
-    /* asm: 212b8:	03200408 	jr.hb	t9 */
-
-
     return 0;
 }
 
