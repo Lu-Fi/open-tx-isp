@@ -48,6 +48,15 @@ Kernel log (`dmesg`):
 - `t23: fast_start: first ch0 frame N ms after load`: the first frame arrived, before any application.
 - `t23: fast_start: no sensor after 10 s, not primed` / `no rmem= on the cmdline` / `no frame channel 0` /
   `... failed (-N)`: the prime did not run; the module then behaves as with `fast_start=0`.
+- `t23: fast_start: NCU 0x... + ch0 WxH xN end at 0x..., past rmem end 0x..., not primed` / `ch0 WxH xN out of
+  range, not primed`: the requested channel 0 does not fit into `rmem=` (or width/height are outside 1..4096,
+  `nrvbs` outside 1..8); nothing is written into memory, the module behaves as with `fast_start=0`.
+- `t23: fast_start: prime failed (-N), kernel session closed`: a step failed after the ISP was opened; the kernel
+  closed its session again, so the streamer starts on a clean ISP.
+- `t23: fast_start: /dev/tx-isp already in use, not primed`: an application opened the ISP first (it waited 12 s
+  and gave up); the prime is skipped.
+- `t23: fast_start: sensor going, kernel channel 0 stopped`: the sensor module was removed while only the kernel
+  prime was running.
 
 OpenIMP (application log):
 
@@ -69,7 +78,12 @@ OpenIMP (application log):
   releases its lock, a failed probe of `framechan0` does not unwind index -1, the interrupt event record is
   zero-initialised) plus a module owner on the channel file ops; listed in OpenIMP
   [docs/OPENIMP_BEYOND_VENDOR.md](https://github.com/Lu-Fi/openimp/blob/next/docs/OPENIMP_BEYOND_VENDOR.md) section 6.28.
-- After the last user session closes the kernel session is closed too; the modules unload as before.
+- After the last user session closes the kernel session is closed too and `fs_chn0_paddr` / `fs_ncu_size` read 0,
+  so a later streamer uses its own buffers; the modules unload as before.
+- Without any streamer, `rmmod sensor_...` works too: the kernel prime holds no sensor module reference; the sensor
+  removal stops channel 0 and closes the kernel session first (openimp #1199).
+- A stop and start of the sensor inside one application session (for example a mode change) works like the
+  vendor: only the first tx-isp stream-on after a prime that really started the stream is skipped.
 
 ## Related parameter: `frame_path`
 

@@ -1053,3 +1053,13 @@ stamped. Before, words 5/6 stayed 0. OpenIMP stamps frames in user space and doe
 - `fs_chn0_paddr` / `fs_ncu_size` (read-only) report the primed layout; OpenIMP (T23) reserves the rmem head and
   adopts the primed buffers as its channel 0 pool (RVBMPool0).
 - dmesg (KERN_NOTICE): `fast_start: ch0 WxH xN primed at ... , T ms after load` and `first ch0 frame T ms after load`.
+- Guards (openimp #1199, glue only; the vendor has no sensor module, no session count and no checks here):
+  - the skipped 2nd tx-isp s_stream is armed only when the prime really ran its own s_stream (no skip after
+    "no sensor" / "no rmem=" / a failed step), and disarmed when the kernel session closes;
+  - the prime session holds no sensor module pin: `rmmod sensor` without any streamer stops the kernel channel 0
+    and closes the kernel session from the sensor's removal (`driver_removing` / `tx_isp_subdev_deinit`);
+  - width/height 1..4096, `nrvbs` 1..8, and NCU + `nrvbs` buffers must end inside `rmem=`, else not primed;
+  - a prime that fails after the open closes its session (channel 0 first); the last user close and module exit
+    clear `fs_chn0_paddr` / `fs_ncu_size`; module exit cancels the core ISR `fs_work`;
+  - user opens of `/dev/tx-isp` and `/dev/framechan*` wait for the prime from module load on (12 s bound); a user
+    that times out stops the prime, and the prime never starts under an open user session.

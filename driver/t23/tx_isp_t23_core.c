@@ -9606,6 +9606,8 @@ static void t23_fs_start(void);
 static void t23_fs_stop(void);
 static void t23_fs_after_release(struct file *file);
 static void t23_fs_wait_prime(struct file *file);
+static int t23_fs_kfile(struct file *file);
+static void t23_fs_sensor_going(void);
 static int32_t check_state(void *arg1);
 static void tx_isp_frame_chan_deinit(struct tx_isp_frame_channel *chan);
 static int tx_isp_fs_probe(struct platform_device *pdev);
@@ -10119,6 +10121,8 @@ void tx_isp_t23_sinfo_sensor_unbound(void *subdev, struct module *owner);
 
 int32_t tx_isp_subdev_deinit(struct tx_isp_subdev *sd)
 {
+    if (sd && regtrace_t23_sensor_sd == sd)
+        t23_fs_sensor_going();    /* fast start: sensor remove() without driver_del (#1199 M2) */
     if (sd)
         *(uint32_t *)((char *)sd + REGTRACE_TX_ISP_SUBDEV_OPS_OFFSET) = 0;
     /* A sensor's remove() frees the subdev right after this call. */
@@ -10145,6 +10149,7 @@ void tx_isp_t23_sinfo_driver_added(struct i2c_driver *drv,
 
 void tx_isp_t23_sinfo_driver_removing(struct i2c_driver *drv)
 {
+    t23_fs_sensor_going();    /* fast start: stop the kernel prime while the sensor is alive (#1199 M2) */
     regtrace_t23_release_sensor_client(drv, "sinfo-driver-del");
 }
 
@@ -16817,7 +16822,8 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
         if (regtrace_t23_sensor_session_reinit && regtrace_t23_source_ae_oem)
             regtrace_t23_sensor_session_pending = true;
     }
-    regtrace_t23_pin_sensor_owner();
+    if (!t23_fs_kfile(file))    /* the fast-start prime session does not pin the sensor (#1199 M2) */
+        regtrace_t23_pin_sensor_owner();
     if (file)
         file->private_data = regtrace_tx_isp_private;
     printk(KERN_INFO "t23: open /dev/tx-isp pid=%d comm=%s\n",
@@ -37435,6 +37441,7 @@ static int frame_channel_open(struct inode *inode, struct file *file)
 	(void)inode;
 	if (FC_BAD(chan))
 		return -EINVAL;
+	t23_fs_wait_prime(file);		/* fast start: a user open waits for the kernel prime (#1199 L4) */
 	if (t23_fs_ignore(0, chan, 1))		/* ZRT 0xe388: primed channel, first user open */
 		return 0;
 	private_mutex_lock((struct mutex *)(chan + 0x2c4));
@@ -86376,6 +86383,8 @@ void cleanup_module(void)
     regtrace_t23_core_dma_disable("module-exit");
     cancel_work_sync(&regtrace_t23_source_ae_hlil_work_item);
     cancel_work_sync(&regtrace_t23_source_awb_hlil_work_item);
+    if (t23_frame_path)    /* vendor core ISR fs_work (frame_path=1, #1199 L1) */
+        cancel_work_sync((struct work_struct *)fs_work);
     t23_aelift_sync();
     t23_adrlift_sync();
     /* Needs the VIC DMA device, which goes with the platforms. */
@@ -86385,6 +86394,8 @@ void cleanup_module(void)
     regtrace_unregister_real_platforms();
     cancel_work_sync(&regtrace_t23_source_ae_hlil_work_item);
     cancel_work_sync(&regtrace_t23_source_awb_hlil_work_item);
+    if (t23_frame_path)    /* the interrupts are gone: no requeue after this one */
+        cancel_work_sync((struct work_struct *)fs_work);
     t23_aelift_sync();
     t23_adrlift_sync();
     /* LSC flip row buffer (tisp_lsc_deinit() only runs on core deinit). */

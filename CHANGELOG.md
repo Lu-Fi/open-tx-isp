@@ -7,6 +7,26 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-05: README badges and intro refreshed
 
 SoC badge now lists T32 and T33, the last-commit badge follows Lu-Fi `next`, a latest-tag badge was added and the intro names current development on `next`. Platform badge verified (Linux 3.10 and 4.4).
+## 2026-12-05: T23 fast start review fixes (openimp #1199)
+
+Glue only (`driver/t23/tx_isp_t23_fast_start.inc`, 4 call sites in `tx_isp_t23_core.c`); the lifted vendor functions
+are unchanged (`t23_zrt_oracle` OK 2, `t23_vfp_oracle` OK 21). `fast_start=0` / `frame_path=0` paths unchanged.
+
+- M1: the skipped 2nd tx-isp s_stream (vendor ZRT counter) is armed only after the prime's own s_stream succeeded and
+  disarmed when the kernel session closes; a not-primed module no longer swallows the user's first STREAMOFF.
+- M2: the prime session holds no sensor module pin; `rmmod sensor` without a streamer stops the kernel channel 0 and
+  closes the kernel session from the sensor removal (`driver_removing` / `tx_isp_subdev_deinit`).
+- M3 (beyond vendor, safety): width/height 1..4096, `nrvbs` 1..8, and NCU + `nrvbs` buffers must end inside `rmem=`
+  before `set_buf`, else "not primed" (no DMA outside rmem).
+- L1 `cancel_work_sync(fs_work)` at module exit (frame_path=1); L2 `fs_chn0_paddr` / `fs_ncu_size` read 0 after the
+  kernel session closed; L3 a prime failing after the open closes its session (channel 0 first); L4 user opens of
+  `/dev/tx-isp` and `/dev/framechan*` wait for the prime from module load on, a timed-out user stops the prime and the
+  prime never starts under an open user session.
+- QEMU T23 (sc2336) and device (Jooan A6M .30, sc1a4t, runtime ko, installed OpenIMP libimp): fast_start=1 adopt +
+  snapshots 200, first snapshot 549 ms after load; M1 one session Enable/Disable/Enable/Disable on a not-primed module:
+  2 streamon / 2 streamoff executed (origin/next: 1 / 1); M2 `rmmod sensor` rc 0 with only the prime; M3 2560x1920x4
+  and 5000x1080 refused without DMA, streamer then normal; 5 reload cycles adopt + snapshot 200; `fast_start=0` same
+  dmesg message set and snapshots as origin/next; 0 oops. Pre-existing findings filed: openimp #1205, #1206.
 
 ## 2026-12-05: OIMP Plus `dn_vis` figure on T21 / T23 (openimp #1162)
 

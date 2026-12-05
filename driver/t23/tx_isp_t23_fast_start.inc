@@ -33,6 +33,8 @@
  */
 #define T23_FS_NRVBS		2	/* TX_ISP_NRVBS */
 #define T23_FS_ALIGN(x)		(((x) + 0xfffU) & ~0xfffU)	/* ALIGN_ADDR / ALIGN_SIZE, 4 KiB */
+#define T23_FS_MAX_DIM		4096	/* beyond vendor sanity bound (#1199 M3) */
+#define T23_FS_MAX_NRVBS	8
 
 static int t23_fast_start;
 module_param_named(fast_start, t23_fast_start, int, 0444);
@@ -63,7 +65,9 @@ int fs1_zbuffer_type, fs2_zbuffer_type;
 
 static int t23_fs_primed;		/* ch0 queue owned by the kernel prime: ignore-first-time active */
 static int t23_fs_kmode;		/* K_MODE: the kernel prime is calling the handlers */
-static int t23_fs_sstream_cnt;		/* vendor tx_isp_video_s_stream .bss+1968 */
+static int t23_fs_sstream_armed;	/* vendor tx_isp_video_s_stream .bss+1968: the prime did s_stream (#1199 M1) */
+static int t23_fs_abandon;		/* a user open gave up waiting: the prime must not start any more (#1199 L4) */
+static DEFINE_MUTEX(t23_fs_lock);	/* prime steps vs. teardown (sensor going, last user close, exit) */
 static int t23_fs_cnt[6][3];		/* per handler and channel (vendor .bss 1024.. counters) */
 static struct task_struct *t23_fs_task;
 static DECLARE_COMPLETION(t23_fs_done);	/* the prime thread finished (primed or given up) */
@@ -143,12 +147,62 @@ static int t23_fs_ignore(int slot, uintptr_t chan, int limit)
 	return zeratul_ignore_first_time(&t23_fs_cnt[slot][idx], idx, t23_fs_kmode, limit);
 }
 
-/* glue: vendor tx_isp_video_s_stream counter - the 2nd call (first from user space) is skipped */
+/*
+ * glue: vendor tx_isp_video_s_stream counter - the 2nd call (the first from user space) is skipped.  The
+ * vendor's 1st call is always the prime's own s_stream (built-in sensor, synchronous probe); ours may not
+ * run (no sensor, no rmem=, failed step), so only a prime that really streamed arms the skip, and closing
+ * the kernel session disarms it (#1199 M1).
+ */
 static int t23_fs_sstream_skip(void)
 {
-	if (!t23_fast_start)
+	if (!t23_fast_start || t23_fs_kmode || !t23_fs_sstream_armed)
 		return 0;
-	return ++t23_fs_sstream_cnt == 2;
+	t23_fs_sstream_armed = 0;
+	return 1;
+}
+
+/* the kernel prime's own files: no sensor pin, no prime wait */
+static int t23_fs_kfile(struct file *file)
+{
+	return file && (file == &t23_fs_kf_isp || file == &t23_fs_kf_ch0);
+}
+
+/*
+ * Close what the prime opened (caller holds t23_fs_lock, not K_MODE): channel 0 first, then the kernel
+ * tx-isp session (its last close runs the normal teardown).  The reported layout is cleared so a later
+ * library does not reserve the old fast-start head (#1199 L2).
+ */
+static void t23_fs_close_locked(void)
+{
+	t23_fs_primed = 0;
+	t23_fs_sstream_armed = 0;
+	t23_fs_chn0_paddr = 0;
+	t23_fs_ncu_size = 0;
+	if (t23_fs_ch0_open)
+		frame_channel_release(NULL, &t23_fs_kf_ch0);
+	t23_fs_ch0_open = 0;
+	if (t23_fs_isp_open) {
+		t23_fs_isp_open = 0;
+		regtrace_tx_isp_release(NULL, &t23_fs_kf_isp);
+	}
+}
+
+/*
+ * The sensor module is going (i2c driver removal / subdev deinit, sensor still alive).  The prime session
+ * holds no sensor pin (#1199 M2), so "rmmod sensor" without any streamer reaches here: stop the kernel
+ * channel 0 and close the kernel session while the sensor can still be streamed off.  A user session pins
+ * the sensor, so this only runs with the kernel session alone.
+ */
+static void t23_fs_sensor_going(void)
+{
+	if (!t23_fast_start)
+		return;
+	mutex_lock(&t23_fs_lock);
+	if (t23_fs_isp_open && atomic_read(&regtrace_tx_isp_open_count) == 1) {
+		printk(KERN_NOTICE "t23: fast_start: sensor going, kernel channel 0 stopped\n");
+		t23_fs_close_locked();
+	}
+	mutex_unlock(&t23_fs_lock);
 }
 
 static void t23_fs_cmdline(void)
@@ -197,6 +251,7 @@ static int t23_fs_thread(void *unused)
 {
 	struct regtrace_isp_buf_info ncu = { 0 };
 	uint32_t f[28], req[5], b[0x11], w, h, code, size, addr, i;
+	u64 need, rend;
 	int32_t word, link = 0;
 	uintptr_t chan;
 	unsigned long t0 = jiffies;
@@ -225,7 +280,22 @@ static int t23_fs_thread(void *unused)
 		printk(KERN_ERR "t23: fast_start: no rmem= on the cmdline, not primed\n");
 		goto done;
 	}
+	/* beyond vendor (#1199 M3): sizes the ISP will DMA with; the rmem end is checked after get_buf */
+	if (frame_channel_width < 1 || frame_channel_width > T23_FS_MAX_DIM ||
+	    frame_channel_height < 1 || frame_channel_height > T23_FS_MAX_DIM ||
+	    frame_channel_nrvbs < 1 || frame_channel_nrvbs > T23_FS_MAX_NRVBS) {
+		printk(KERN_ERR "t23: fast_start: ch0 %dx%d x%d out of range, not primed\n",
+		       frame_channel_width, frame_channel_height, frame_channel_nrvbs);
+		goto done;
+	}
 
+	mutex_lock(&t23_fs_lock);
+	/* a user session that gave up waiting (or opened anyway) owns the ISP: never prime under it (#1199 L4) */
+	if (t23_fs_abandon || atomic_read(&regtrace_tx_isp_open_count)) {
+		mutex_unlock(&t23_fs_lock);
+		printk(KERN_ERR "t23: fast_start: /dev/tx-isp already in use, not primed\n");
+		goto done;
+	}
 	old_fs = get_fs();
 	set_fs(KERNEL_DS);		/* K_MODE */
 	t23_fs_kmode = 1;
@@ -235,8 +305,20 @@ static int t23_fs_thread(void *unused)
 	T23_FS_STEP("register sensor", t23_fs_isp_ioctl(REGTRACE_T23_REGISTER_SENSOR, f));
 	T23_FS_STEP("get_buf", t23_fs_isp_ioctl(REGTRACE_TX_ISP_GET_BUF, &ncu));
 	ncu.paddr = T23_FS_ALIGN(tx_isp_rmem_window.base);
+	size = frame_channel_width * ((frame_channel_height + 0xf) & ~0xfU) * 3 / 2;
+	/* beyond vendor (#1199 M3): NCU + all ch0 buffers must end inside rmem before the ISP DMAs there */
+	need = (u64)ncu.paddr + T23_FS_ALIGN(ncu.size) + (u64)size * frame_channel_nrvbs;
+	rend = (u64)tx_isp_rmem_window.base + tx_isp_rmem_window.size;
+	if (need > rend) {
+		ret = -ENOMEM;
+		printk(KERN_ERR "t23: fast_start: NCU 0x%x + ch0 %dx%d x%d end at 0x%llx, past rmem end 0x%llx, not primed\n",
+		       ncu.size, frame_channel_width, frame_channel_height, frame_channel_nrvbs,
+		       (unsigned long long)need, (unsigned long long)rend);
+		goto out;
+	}
 	T23_FS_STEP("set_buf", t23_fs_isp_ioctl(REGTRACE_TX_ISP_SET_BUF, &ncu));
 	T23_FS_STEP("s_stream", t23_fs_isp_ioctl(REGTRACE_T23_VIDIOC_STREAMON, NULL));
+	t23_fs_sstream_armed = 1;		/* the next (first user) s_stream call is the vendor's skipped one */
 	T23_FS_STEP("link_setup", t23_fs_isp_ioctl(0x800456d0U, &link));
 	T23_FS_STEP("link_stream", t23_fs_isp_ioctl(0x800456d2U, NULL));
 
@@ -269,7 +351,6 @@ static int t23_fs_thread(void *unused)
 	T23_FS_STEP("reqbufs", t23_fs_ch0_ioctl(0xc0145608U, req));
 	word = frame_channel_nrvbs;
 	T23_FS_STEP("set_channel_banks", t23_fs_ch0_ioctl(0x800456c5U, &word));
-	size = frame_channel_width * ((frame_channel_height + 0xf) & ~0xfU) * 3 / 2;
 	for (i = 0; i < (uint32_t)frame_channel_nrvbs; i++) {
 		memset(b, 0, sizeof(b));
 		b[0] = i;			/* index */
@@ -290,6 +371,12 @@ static int t23_fs_thread(void *unused)
 out:
 	t23_fs_kmode = 0;
 	set_fs(old_fs);
+	if (!t23_fs_primed) {
+		/* a failed prime closes its session: no half-set-up ISP for the user (#1199 L3), sensor free (M2) */
+		t23_fs_close_locked();
+		printk(KERN_ERR "t23: fast_start: prime failed (%ld), kernel session closed\n", ret);
+	}
+	mutex_unlock(&t23_fs_lock);
 	complete_all(&t23_fs_done);
 	if (t23_fs_primed) {
 		/* first done frame of the primed queue (frame_chan_event counts +0x224) */
@@ -314,6 +401,7 @@ static void t23_fs_start(void)
 	t = kthread_run(t23_fs_thread, NULL, "t23_fast_start");
 	if (IS_ERR(t)) {
 		printk(KERN_ERR "t23: fast_start: kthread failed (%ld)\n", PTR_ERR(t));
+		complete_all(&t23_fs_done);	/* nothing to wait for */
 		return;
 	}
 	t23_fs_task = t;
@@ -327,24 +415,38 @@ static void t23_fs_start(void)
  */
 static void t23_fs_after_release(struct file *file)
 {
-	if (!t23_fs_isp_open || file == &t23_fs_kf_isp ||
+	if (!t23_fs_isp_open || t23_fs_kfile(file) ||
 	    atomic_read(&regtrace_tx_isp_open_count) != 1)
 		return;
-	t23_fs_isp_open = 0;
-	t23_fs_primed = 0;
-	regtrace_tx_isp_release(NULL, &t23_fs_kf_isp);
+	mutex_lock(&t23_fs_lock);
+	if (t23_fs_isp_open && atomic_read(&regtrace_tx_isp_open_count) == 1) {
+		/* channel 0 stays with the user's last close; the kernel ch0 file goes at module exit */
+		t23_fs_primed = 0;
+		t23_fs_sstream_armed = 0;
+		t23_fs_chn0_paddr = 0;		/* #1199 L2: a later library must not reserve the old head */
+		t23_fs_ncu_size = 0;
+		t23_fs_isp_open = 0;
+		regtrace_tx_isp_release(NULL, &t23_fs_kf_isp);
+	}
+	mutex_unlock(&t23_fs_lock);
 }
 
 /*
  * glue: the vendor runs the prime inside probe, before /dev/tx-isp exists.  Ours runs in a thread after the
  * sensor module loaded, so a streamer started right away would race it (its first library allocation would
- * miss the reported layout).  A user open waits for the prime (bounded by the thread's 10 s sensor wait).
+ * miss the reported layout).  A user open of /dev/tx-isp or /dev/framechan* waits for the prime (bounded by
+ * the thread's 10 s sensor wait).  The completion exists from module load, so an open between the device
+ * registration and the thread start waits too (#1199 L4); a user that times out stops the prime for good.
  */
 static void t23_fs_wait_prime(struct file *file)
 {
-	if (!t23_fast_start || !t23_fs_task || file == &t23_fs_kf_isp)
+	if (!t23_fast_start || t23_fs_kfile(file))
 		return;
-	wait_for_completion_timeout(&t23_fs_done, 12 * HZ);
+	if (wait_for_completion_timeout(&t23_fs_done, 12 * HZ))
+		return;
+	mutex_lock(&t23_fs_lock);
+	t23_fs_abandon = 1;
+	mutex_unlock(&t23_fs_lock);
 }
 
 /* module exit: stop the prime thread, stop channel 0 if still the kernel's, close the kernel session */
@@ -354,10 +456,7 @@ static void t23_fs_stop(void)
 		return;
 	kthread_stop(t23_fs_task);
 	t23_fs_task = NULL;
-	t23_fs_primed = 0;
-	if (t23_fs_ch0_open)
-		frame_channel_release(NULL, &t23_fs_kf_ch0);
-	if (t23_fs_isp_open)
-		regtrace_tx_isp_release(NULL, &t23_fs_kf_isp);
-	t23_fs_ch0_open = t23_fs_isp_open = 0;
+	mutex_lock(&t23_fs_lock);
+	t23_fs_close_locked();
+	mutex_unlock(&t23_fs_lock);
 }
