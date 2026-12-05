@@ -49,6 +49,11 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
   REGWIN                        (line) the ISP register window: system_isp_read/write_8/16/32 (vendor module functions / our
                                 undefined imports) act on one byte bank with deterministic random initial content per (case,
                                 offset); every access is recorded like a CALLS entry (R4 off / W4 off val) and compared
+  GBANK VSYM OSYM SIZE          (line) the vendor's table VSYM (array of SIZE bytes) is what our pointer OSYM points to
+                                (vendor tparams array vs our tparams_day bank pointer): same random content per case,
+                                compared after the call like a GLOBAL
+  SETO OSYM VALUE               (line) an ours-only global word (no vendor counterpart, e.g. a 'bin loaded' guard)
+                                set to VALUE before every call of ours
   NOP NAME ...                  (line) vendor module functions (spin lock wrappers around a block state) that return 0
                                 without running or being recorded; ours does not call them (an undefined import of ours with
                                 the same name, e.g. isp_printf, returns 0 unrecorded too)
@@ -155,6 +160,8 @@ EDGE32 = [0, 1, 2, 3, 0x7fffffff, 0x80000000, 0xffffffff, 0xfffffffe, 0x100, 0x1
 
 
 calls = {}   # CALLS: name -> (return values, nargs, derefs)
+gbank = []  # GBANK: (vendor array symbol, our pointer symbol, size): the vendor's table == what our pointer points to
+seto = {}   # SETO: ours-only state words set before every call of ours (name -> u32)
 nops = set()  # NOP: module functions (spin lock wrappers) that return 0 unrecorded on the vendor side
 caseno = [0]
 calllog = []
@@ -205,7 +212,7 @@ def _derefrec(e, p, x):
 
 def parse(path):
     fns, gl, vec = [], [], {}
-    calls.clear(); nops.clear()
+    calls.clear(); nops.clear(); seto.clear(); del gbank[:]
     for ln in open(path):
         t = ln.split('#', 1)[0].split()
         if not t:
@@ -239,6 +246,10 @@ def parse(path):
             kmaps['l'].append((int(t[1], 0), int(t[2], 0), [(int(x.split('=')[0], 0), [int(v, 0) for v in x.split('=')[1].split(',')]) for x in t[3:]]))
         elif t[0] == 'NOP':
             nops.update(t[1:])
+        elif t[0] == 'GBANK':       # GBANK VSYM OSYM SIZE: vendor array VSYM (SIZE bytes) holds what our pointer OSYM points to
+            gbank.append((t[1], t[2], int(t[3], 0)))
+        elif t[0] == 'SETO':        # SETO OSYM VALUE: an ours-only global (e.g. tuning_bin_loaded) holds VALUE before every call
+            seto[t[1]] = int(t[2], 0)
         elif t[0] == 'VEC':
             vec.setdefault(t[1], []).append([int(x, 0) for x in t[2:]])
         else:
@@ -768,13 +779,26 @@ def main():
                     del gb[sz:]
                 gi.append(bytes(gb))
             if bcov: bcov.arm()
+            gbd = [bytes(rnd.getrandbits(8) for _ in range(bn)) for _bv, _bo, bn in gbank]
+            for (bv, _bo, _bn), bd in zip(gbank, gbd): oem.uc.mem_write(oem.symaddr[bv], bd)
             ro = run_one(oem, vfn, args, gi, [(v, sz) for v, _, sz, _w in gl], gpv, vendor=True)
             if bcov: bcov.disarm()
+            gbv = []
+            for bi, (bv, bo, bn) in enumerate(gbank):
+                bd = gbd[bi]; oa = 0x58000000 + bi * 0x100000
+                if not getattr(our, 'gbank_mapped', None):
+                    our.uc.mem_map(0x58000000, 0x100000 * max(1, len(gbank))); our.gbank_mapped = True
+                our.uc.mem_write(oa, bd); our.uc.mem_write(our.symaddr[bo], struct.pack('<I', oa)); gbv.append((bv, oa, bn, bd))
+            for sn, sv in seto.items():
+                if sn in our.symaddr: our.uc.mem_write(our.symaddr[sn], struct.pack('<I', sv & M32))
             ru = run_one(our, ofn, args, gi, [(o, sz) for _, o, sz, _w in gl], gpo)
             total += 1; st['cases'] += 1; st['rets'].add(ret_of(ret, ro[0], ro[1]))
             st['with_calls'] += bool(ro[5])
             pin = [v + bytes(16) for k, v in args if k == 'p']
             st['modified'] += any(ro[3][k] != gi[k] for k in range(len(gi))) or any(b != x for b, x in zip(ro[2], pin))
+            if gbank and not (ro[4] or ru[4]):
+                gb_after = [(oem.read(oem.symaddr[bv], bn), our.read(oa, bn)) for bv, oa, bn, _bd in gbv]
+                ro = ro[:3] + (list(ro[3]) + [x for x, _ in gb_after],) + ro[4:]; ru = ru[:3] + (list(ru[3]) + [y for _, y in gb_after],) + ru[4:]
             if a.faultequal and ro[4] and ro[4] == ru[4]:
                 faults[0] += 1
                 if os.environ.get('ORACLE_SHOW_FAULTS'):    # which cases end in the same fault on both sides (harness gaps)
@@ -799,7 +823,7 @@ def main():
             elif len(ro[3]) != len(ru[3]) or not all(same_bytes(rng_v, rng_u, x, y) for x, y in zip(ro[3], ru[3])):
                 kind = 'global'; i = next(k for k in range(len(ro[3])) if not same_bytes(rng_v, rng_u, ro[3][k], ru[3][k]))
                 j = next((k for k in range(min(len(ro[3][i]), len(ru[3][i]))) if ro[3][i][k] != ru[3][i][k]), 0)
-                diff = 'global %s differs at +%#x vendor %s ours %s' % (gl[i][0], j, ro[3][i][j & ~3:(j & ~3) + 4].hex(), ru[3][i][j & ~3:(j & ~3) + 4].hex())
+                diff = 'global %s differs at +%#x vendor %s ours %s' % (gl[i][0] if i < len(gl) else gbank[i - len(gl)][0], j, ro[3][i][j & ~3:(j & ~3) + 4].hex(), ru[3][i][j & ~3:(j & ~3) + 4].hex())
             else:
                 continue
             nf += 1; bad += 1; st['kinds'][kind] = st['kinds'].get(kind, 0) + 1

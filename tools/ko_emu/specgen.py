@@ -121,6 +121,25 @@ def _alias():
 ALIAS = _alias()
 
 
+def _globals_tsv():
+    """tools/ko_emu/specgen_globals.tsv: <our name> TAB ptr|size TAB <bytes>.  ptr: a pointer global whose pointee the
+    function reads (the tuning bank pointer): GLOBAL .. 4 p:0:<bytes> (the pointer gets <bytes> random bytes, same on both
+    sides).  bank VSYM:SIZE: our pointer global points to what the vendor keeps in its array VSYM (GBANK).  set: an ours-only guard word (no vendor symbol) set to <bytes> before every call (SETO).  size: a big table global compared/seeded with <bytes> instead of the 4096-byte cap."""
+    out = {}
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'specgen_globals.tsv')
+    if os.path.exists(p):
+        for ln in open(p):
+            c = ln.split('#')[0].split()
+            if len(c) == 3 and c[1] in ('ptr', 'size', 'set'):
+                out[c[0]] = (c[1], int(c[2], 0))
+            elif len(c) == 3 and c[1] == 'bank':      # bank: our pointer == the vendor array VSYM:SIZE (GBANK)
+                v, _, n = c[2].partition(':'); out[c[0]] = ('bank', (v, int(n, 0)))
+    return out
+
+
+GLOBALS = _globals_tsv()
+
+
 def _ret_none():
     """tools/ko_emu/specgen_ret_none.txt: functions that are `void` in the vendor module (the disassembly leaves $v0 as it
     was: the return value is stale register content) while ours returns int 0: the return value is not compared"""
@@ -156,9 +175,17 @@ def local_statics(oe, func):
     if rs is None:
         return []
     ts = oe.get_section(rs['sh_info']); data = ts.data(); st = oe.get_section_by_name('.symtab'); syms = list(st.iter_symbols())
-    rel = {}
+    rel = {}; lohi = {}; pend = {}
     for r in rs.iter_relocations():
         rel.setdefault(r['r_offset'], []).append(r)
+        # HI16/LO16 pairing in RELOCATION TABLE order (gas moves each HI16 right before its LO16): two statics of one
+        # section loaded back to back (HI16 .bss, HI16 .bss, LO16, LO16) paired by instruction order took the second
+        # high part for both (T21 tiziano_*_params_refresh read tparams+0x8c18, oracle triage 2026-12-05)
+        if r['r_info_type'] == 5:
+            pend.setdefault(r['r_info_sym'], []).append(r['r_offset'])
+        elif r['r_info_type'] == 6 and pend.get(r['r_info_sym']):
+            h = pend.pop(r['r_info_sym'])[-1]
+            lohi[r['r_offset']] = struct.unpack_from('<I', data, h)[0] & 0xffff
     objs = [c for c in syms if c['st_info']['type'] == 'STT_OBJECT']
     out = []
 
@@ -180,7 +207,7 @@ def local_statics(oe, func):
             if t == 5:
                 hi[r['r_info_sym']] = imm
             elif t == 6:
-                o = (hi.get(r['r_info_sym'], 0) << 16) + simm
+                o = (lohi.get(off, hi.get(r['r_info_sym'], 0)) << 16) + simm
                 done = True
                 if op == 0x09:               # addiu rt, rs, %lo: rt now holds section + o (a base register until a displaced use)
                     before = len(out); add(s['st_shndx'], o); weak[rt] = out[before:]
@@ -266,7 +293,17 @@ def gen(a):
             glob.append((vn, n, min(sz, 4096))); continue
         if (sc['sh_flags'] & 1) and vn in ksym and sz and ksym[vn]['st_size'] and not any(g_[1] == n for g_ in glob):
             glob.append((vn, n, min(sz, ksym[vn]['st_size'], 4096)))
+    vrefs = vendor_objrefs(ke, ksym[a.func]); ourrefs = {s.name for s in rl} | {n for n, _sz, _sec in local_statics(oe, a.func)}
+    banks = sorted((n, GLOBALS[n][1][0], GLOBALS[n][1][1]) for n in ourrefs if n in GLOBALS and GLOBALS[n][0] == 'bank'
+                   and GLOBALS[n][1][0] in vrefs and GLOBALS[n][1][0] in ksym)
+    glob = [g_ for g_ in glob if not any(g_[1] == b[0] or g_[0] == b[1] for b in banks)]
+    seto = sorted({s.name for s in rl if s.name in GLOBALS and GLOBALS[s.name][0] == 'set'} |
+                  {n for n, _sz, _sec in local_statics(oe, a.func) if n in GLOBALS and GLOBALS[n][0] == 'set'})
     out = ['%s %s %s %s' % (a.func, a.func, rk, ' '.join(ak))]
+    for n in seto:
+        out.append('SETO %s %d' % (n, GLOBALS[n][1]))
+    for n, v, sz in banks:
+        out.append('GBANK %s %s %d' % (v, n, min(sz, ksym[v]['st_size'])))
     if regwin:
         out.append('REGWIN')
     if nops:
@@ -274,6 +311,11 @@ def gen(a):
     if calls:
         out.append('CALLS ' + ' '.join(('%s:0' % c) if QUIET.match(c) else ('%s:%d' % (c, callee_arity(a.src, c))) for c in calls))
     for vn, n, sz in glob:
+        g = GLOBALS.get(n)
+        if g and g[0] in ('ptr', 'bank') and sz == 4:    # a bank pointer whose vendor side reads the pointer too
+            out.append('GLOBAL %s %s 4 p:0:%d' % (vn, n, g[1] if g[0] == 'ptr' else g[1][1])); continue
+        if g and g[0] == 'size' and vn in ksym and n in osym:
+            sz = min(g[1], ksym[vn]['st_size'], osym[n]['st_size'])
         out.append('GLOBAL %s %s %d' % (vn, n, sz))
     open(a.out, 'w').write('\n'.join(out) + '\n'); return 0
 
@@ -288,6 +330,20 @@ def vendor_callees(ke, fs):
         if lo <= r['r_offset'] < hi and r['r_info_type'] in (4, 5, 6):
             s = st.get_symbol(r['r_info_sym'])
             if s.name and not s.name.startswith('$') and (s['st_info']['type'] == 'STT_FUNC' or s['st_shndx'] == 'SHN_UNDEF' and s['st_info']['type'] == 'STT_NOTYPE'):
+                out.add(s.name)
+    return out
+
+
+def vendor_objrefs(ke, fs):
+    """names of the data objects the vendor function references (HI16/LO16 relocations against named symbols)"""
+    sh = ke.get_section(fs['st_shndx']); rs = ke.get_section_by_name('.rel' + sh.name)
+    st = ke.get_section_by_name('.symtab'); lo = fs['st_value']; hi = lo + fs['st_size']; out = set()
+    if rs is None:
+        return out
+    for r in rs.iter_relocations():
+        if lo <= r['r_offset'] < hi and r['r_info_type'] in (5, 6):
+            s = st.get_symbol(r['r_info_sym'])
+            if s.name and s['st_info']['type'] == 'STT_OBJECT':
                 out.add(s.name)
     return out
 
