@@ -51899,43 +51899,27 @@ int32_t api_ae_get_y_zone(uint32_t channel, uint32_t out_buf)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002a964 origin=fragment_seed original=api_ae_get_weight */
-int32_t api_ae_get_weight(uint32_t a0, uintptr_t a1)
+struct api_ae_get_weight_out_view {
+	uint32_t unknown_00;		/* byte 0 of the per-index cache pair */
+	uint32_t unknown_04;		/* byte 1 of the per-index cache pair */
+	uint32_t unknown_08[6];
+	uint8_t weight[225];		/* +0x20 */
+};
+
+/* OEM: api_ae_get_weight */
+int32_t api_ae_get_weight(uint32_t index, uintptr_t out_addr)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+	struct api_ae_get_weight_out_view *out =
+		(struct api_ae_get_weight_out_view *)out_addr;
+	uintptr_t cache_addr = (index << 1) + (uintptr_t)&tisp_ae_api_cache;
+	uintptr_t slot_addr = (index << 2) + (uintptr_t)&ae_info;
 
-    v1 = (unsigned int *)&tisp_ae_api_cache;
-    v0 = a0 << 1;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-
-    s0 = (a0 << 2) + (uintptr_t)&ae_info;
-    *(uint32_t *)((char *)a1 + 4) = (*(uint8_t *)((char *)(v0) + 1));
-    *(uint32_t *)((char *)a1 + 0) = (*(uint8_t *)((char *)(v0) + 0));
-    s2 = a1;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(s2 + 8), (void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 0)) + 1262), 225);
-
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    s0 = local_10;
-    a1 = *(uint32_t *)((char *)v0 + 0);
-    t9 = s1;
-    a0 = s2 + 233;
-    s1 = local_14;
-    s2 = local_18;
-    a1 = a1 + 2094;
-
-    /* asm: 2a9f4:	03200408 	jr.hb	t9 */
-
-    /* asm: 2a9f8:	27bd0020 	addiu	sp,sp,32 */
-
-    return 0;
+	out->unknown_04 = *(uint8_t *)(cache_addr + 1);
+	out->unknown_00 = *(uint8_t *)(cache_addr + 0);
+	memcpy(out->weight,
+	       (void *)(uintptr_t)(*(uint32_t *)(uintptr_t)*(uint32_t *)slot_addr + 1262),
+	       225);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a9fc origin=fragment_seed original=api_ae_set_weight */
@@ -100831,43 +100815,15 @@ int32_t tisp_bcsh_ct_update(uint32_t channel, uint32_t x, uint32_t ct, uint32_t 
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005dfcc origin=fragment_seed original=tisp_bcsh_wdr_en */
+/* OEM: tisp_bcsh_wdr_en */
 int32_t tisp_bcsh_wdr_en(uint32_t a0, uint32_t a1)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
     /* #189: the lifted body indexed `ivdc_threshold_line` as if it were the bcsh_info slot table (bcsh_info is one scalar here)
      * and stored `1` at (*slot + 335) = address 335 (kernel oops), and called the BCSH interpolators without their
      * (ev/ct, flag) arguments.  Only a WDR-sensor tisp_init reaches it; keep the neutral BCSH state like
      * tisp_bcsh_dn_params_refresh does until the bcsh_info slot table exists as a real object. */
     (void)a0;
     (void)a1;
-    return 0;
-#endif
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-
-    s0 = a0 << 2;
-    s0 = (uintptr_t)s0 + (uintptr_t)&bcsh_info;
-    s1 = 1;
-    s2 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ev)(a0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_interp_by_ct)(s2);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_aitp_to_hard)(s2);
-
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    *(uint8_t *)((char *)v0 + 335) = s1;
-    s2 = local_20;
-    s1 = local_1c;
-    s0 = local_18;
-    v0 = 0;
-
     return 0;
 }
 
@@ -112446,40 +112402,29 @@ int32_t tisp_tmo_default_reg_refresh(uint32_t a0)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006a2e8 origin=fragment_seed original=tisp_tmo_get_data */
-uint32_t tisp_tmo_get_data(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_tmo_get_data */
+uint32_t tisp_tmo_get_data(uint32_t unused, uintptr_t a1)
 {
-    uintptr_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* unused: first OEM argument, overwritten before use in the lifted code */
+    uint32_t *y_sum = *(uint32_t **)&statYSum;
+    uint32_t *y_num = *(uint32_t **)&statYNum;
+    const uint16_t *src = (const uint16_t *)a1;
+    uint32_t pos = 0;
 
+    (void)unused;
 
-    t1 = *(uint32_t *)((char *)((char *)&statYSum));
-    a3 = *(uint32_t *)((char *)((char *)&statYNum));
-    a0 = 7500;
-    v0 = 0;
+    /*
+     * Compiled behaviour: pos advances by 8 (masked to 16 bit) and can never
+     * equal 7500, so the reference build has no loop exit (b 14).
+     */
+    do {
+        y_sum[pos >> 1] = src[0];
+        y_num[pos >> 1] = src[1];
+        src += 2;
+        pos = (pos + 8) & 0xffff;
+    } while (pos != 7500);
 
-tisp_tmo_get_data0x18:
-    t0 = *(uint16_t *)((char *)a1 + 0);
-    v1 = (uintptr_t)v0 >> 1;
-    v1 = (uintptr_t)v1 << 2;
-    a2 = (uintptr_t)t1 + (uintptr_t)v1;
-    *(uint32_t *)((char *)a2 + 0) = t0;
-    a2 = *(uint16_t *)((char *)a1 + 2);
-    v0 = v0 + 2;
-    v1 = (uintptr_t)a3 + (uintptr_t)v1;
-    v0 = (uintptr_t)v0 & 65535;
-    *(uint32_t *)((char *)v1 + 0) = a2;
-
-    a1 = a1 + 4;
-    if (v0 != a0) { goto tisp_tmo_get_data0x18; }
-
-    /* asm: 6a334:	00000000 	nop */
-
-    return (uint32_t)v0;
+    return pos;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a338 origin=fragment_seed original=tisp_tmo_interrupt_static */
@@ -115042,31 +114987,27 @@ int64_t tisp_s_autozoom_control(uint32_t isp_params, const uint32_t *request)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006ce18 origin=fragment_seed original=tisp_g_autozoom_control */
-int32_t tisp_g_autozoom_control(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_g_autozoom_control */
+int32_t tisp_g_autozoom_control(uint32_t unused, uintptr_t out)
 {
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* unused: OEM first argument, overwritten before any use */
+    const uint8_t *src = (const uint8_t *)&msca;
+    uint32_t *dst = (uint32_t *)(out + 12);
+    uint32_t *end = (uint32_t *)(out + 24);
+    uint32_t val;
 
-    v0 = (unsigned int *)&msca;
-    v1 = a1 + 12;
-    a1 = a1 + 24;
-
-tisp_g_autozoom_control0x10:
-    a0 = *(uint16_t *)((char *)v0 + 10);
-    v1 = v1 + 4;
-    v0 = v0 + 26;
-    *(uint32_t *)((char *)v1 + -4) = a0;
-    a0 = *(uint16_t *)((char *)v0 + -14);
-    *(uint32_t *)((char *)v1 + 8) = a0;
-    a0 = *(uint16_t *)((char *)v0 + -12);
-    *(uint32_t *)((char *)v1 + 20) = a0;
-    a0 = *(uint16_t *)((char *)v0 + -10);
-
-    *(uint32_t *)((char *)v1 + 32) = a0;
-    if (v1 != a1) { goto tisp_g_autozoom_control0x10; }
-
-    v0 = 0;
+    do {
+        val = *(const uint16_t *)(src + 10);
+        dst += 4;
+        src += 104;
+        dst[-1] = val;
+        val = *(const uint16_t *)(src - 14);
+        dst[2] = val;
+        val = *(const uint16_t *)(src - 12);
+        dst[5] = val;
+        val = *(const uint16_t *)(src - 10);
+        dst[8] = val;
+    } while (dst != end);
 
     return 0;
 }
