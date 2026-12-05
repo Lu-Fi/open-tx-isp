@@ -16760,7 +16760,7 @@ int32_t JZ_Isp_Awb(void)
 {
 	u32 ev, eff;
 	int32_t ret;
-
+	if (unlikely(ACCESS_ONCE(dn_vis))) tx_isp_dn_vis_mod_frame((const unsigned int *)awb_array_r, (const unsigned int *)awb_array_g, (const unsigned int *)awb_array_b, (const unsigned int *)awb_array_p, *(const unsigned int *)_pixel_cnt_th, 225);	/* #1162 oimp_dn_plus observer (read-only, also while the IR freeze holds the gains), default off */
 	if (awb_ir_freeze && day_night == 1 && !t21_awb_user_wb())
 		return 0;
 	ev = awb_ev;

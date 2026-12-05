@@ -14,6 +14,7 @@
 #include "../common/tx_isp_awb_t1x.h"
 /* item A (awb_gw_fallback): the T31 adapter fits the tiziano-1 Tiziano_Awb_Ct_Detect of oem-t21.ko as it is */
 #include "../t31/tx_isp_t31_awb_gwfb.h"
+#include "../common/tx_isp_dn_vis_mod.h"	/* #1162 oimp_dn_plus figure */
 
 extern unsigned int awb_ev_blend, awb_sat_weight;
 extern struct tx_isp_awb_t1x_state t21_awb_t1x_state;

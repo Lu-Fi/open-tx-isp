@@ -50,3 +50,6 @@ uint64_t t21_awb_ctdet_post(uint64_t ret, uint32_t a0, uint32_t a1, uint32_t sp)
 	t31_awb_gwfb_apply(ACCESS_ONCE(awb_gw_fallback), &in, status, rgbg, ct, &t21_awb_gwfb_stats, &t21_awb_gwfb_ws);
 	return ret;
 }
+
+/* #1162 oimp_dn_plus: visible-light figure from the AWB zone sums (driver/common/tx_isp_dn_vis_mod.h), default off */
+TX_ISP_DN_VIS_MODULE("T21")

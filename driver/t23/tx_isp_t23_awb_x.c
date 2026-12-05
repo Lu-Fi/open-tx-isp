@@ -28,3 +28,6 @@ module_param_named(awb_gwfb_used, t23_awb_gwfb_stats.used, uint, 0444);
 module_param_named(awb_gwfb_gw_fail, t23_awb_gwfb_stats.gw_fail, uint, 0444);
 module_param_named(awb_gwfb_shifted, t23_awb_gwfb_stats.shifted, uint, 0444);
 module_param_named(awb_gwfb_held, t23_awb_gwfb_stats.held, uint, 0444);
+
+/* #1162 oimp_dn_plus: visible-light figure from the AWB zone sums (driver/common/tx_isp_dn_vis_mod.h), default off */
+TX_ISP_DN_VIS_MODULE("T23")

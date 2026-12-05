@@ -171,6 +171,10 @@ counts frames without a valid zone (the figure is then an earlier frame's), and 
 offset, rg, bg, zones, frames and empty of one frame (sequence-counter copy) for the planned OpenIMP getter; zones 0
 there means "no information in this frame" (review 2 D1 / D2).
 
+**`dn_vis` on T21 / T23** (2026-12-05, openimp #1162; default 0 = off, figure only). The T31 observer
+(`driver/common/tx_isp_dn_vis.h`) on the T21 / T23 AWB zone sums, same sysfs names and defaults as T31
+(`driver/common/tx_isp_dn_vis_mod.h`); on T21 it also runs while `awb_ir_freeze` holds the gains at night.
+
 **`awb_gw_fallback` on T21 / T23** (2026-12-05, openimp #1133; default 0 = vendor, host-tested, device sanity only). The
 vendor tail is the T31 one (T23 tx-isp-t23.ko `Tiziano_awb_fpga` @0x2eb6c; T21 oem-t21.ko lifted `Tiziano_Awb_Ct_Detect`
 failure tail: status 1, R/G = B/G = 0x100, 5000 K): a frame without a weighted zone jumps to the static calibration

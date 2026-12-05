@@ -1037,7 +1037,7 @@ static void regtrace_t23_source_awb_hlil_work_body(struct work_struct *work)
     memset(&result, 0, sizeof(result));
     ret = regtrace_t23_awb_hlil_calculate(
         &regtrace_t23_awb_hlil_snapshot_data, &result);
-    regtrace_t23_source_awb_hlil_runs++;
+    regtrace_t23_source_awb_hlil_runs++; if (unlikely(ACCESS_ONCE(dn_vis))) tx_isp_dn_vis_mod_frame(regtrace_t23_awb_hlil_snapshot_data.r, regtrace_t23_awb_hlil_snapshot_data.g, regtrace_t23_awb_hlil_snapshot_data.b, regtrace_t23_awb_hlil_snapshot_data.pixels, REGTRACE_T23_AWB_HLIL_PIXEL_THRESHOLD, REGTRACE_T23_AWB_HLIL_ZONES);	/* #1162 oimp_dn_plus observer (read-only), default off */
     /* stock JZ_Isp_Awb: the low-light ModeFlag switch after
      * Tiziano_awb_fpga, whatever the fpga result (#1013) */
     t23x_awb_lowlight_switch(regtrace_t23_ae_ev_q10());

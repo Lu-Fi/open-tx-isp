@@ -15,6 +15,7 @@
 #define TX_ISP_T23_AWB_X_H
 #include "../common/tx_isp_awb_prior.h"
 #include "../common/tx_isp_awb_satw.h"
+#include "../common/tx_isp_dn_vis_mod.h"	/* #1162 oimp_dn_plus figure */
 #include "../t31/tx_isp_t31_awb_gwfb.h"	/* item A: the T31 adapter fits the tiziano-1 detector inputs */
 
 struct t23_awb_x_state {

@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: OIMP Plus `dn_vis` figure on T21 / T23 (openimp #1162)
+
+- `dn_vis` (oimp_dn_plus visible-light figure, default 0 = off, figure only; the decision stays in timps) on T21 and T23
+  with the T31 sysfs names and defaults (`driver/common/tx_isp_dn_vis_mod.h`). T21: AWB zone sums before the IR-freeze
+  return of our `JZ_Isp_Awb` wrapper; T23: snapshot zone sums after `regtrace_t23_awb_hlil_calculate`. Host
+  `dn_vis_mod_host` (= core, T31 defaults), `check_dn_vis_t2x`. Device: T23 Jooan runtime ko (IR night: figure 11,
+  165 zones, 0 oops, stock restored).
+
 ## 2026-12-05: OIMP Plus `awb_gw_fallback` on T21 / T23 (openimp #1133)
 
 - `awb_gw_fallback` (1 gray world / 2 hold last / 3 gray world, else hold; default 0 = vendor static point) on T21 and
