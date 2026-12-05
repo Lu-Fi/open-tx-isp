@@ -8395,7 +8395,7 @@ int32_t tisp_wdr_seco_deinit(void);
 int32_t tisp_wdr_seco_process(void);
 int32_t tisp_wdr_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_wdr_param_array_set_intel(uint32_t a0, uint32_t a1);
-int32_t tisp_wdr_param_array_set(uint32_t a0, uint32_t a1);
+int32_t tisp_wdr_param_array_set(uint32_t vinum, uint32_t src);
 int32_t tisp_wdr_process_init(void);
 int32_t tisp_wdr_main_init(uint32_t a0, uint32_t a1);
 int32_t tisp_wdr_seco_init(uint32_t a0, uint32_t a1);
@@ -8817,10 +8817,10 @@ int32_t tisp_s_draw_attr(int32_t arg1, int32_t* arg2);
 int32_t tisp_msca_state(void);
 int64_t tisp_g_draw_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_msca_Shd_ctrl(uint32_t a0, uint32_t a1);
-int32_t tisp_s_af_weight_attr(uint32_t a0, uint32_t a1);
+int32_t tisp_s_af_weight_attr(uint32_t vinum, uint32_t weight_buf);
 int32_t tisp_g_af_weight_attr(uint32_t a0, void *a1);
-int32_t tisp_s_awb_weight_attr(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_awb_weight_attr(uint32_t a0, uintptr_t a1);
+int32_t tisp_s_awb_weight_attr(uint32_t vinum, uintptr_t weight_buf);
+int32_t tisp_g_awb_weight_attr(uint32_t vinum, uintptr_t weight_buf);
 int32_t tisp_s_awb_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_awb_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_awb_statis_attr(uint32_t vinum, uintptr_t buf);
@@ -30481,13 +30481,9 @@ int private_vfs_write(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000084c origin=fragment_seed original=private_vfs_llseek */
 int32_t private_vfs_llseek(void)
 {
-    int32_t *a0 = 0;
-    int32_t *a1 = 0;
-    int32_t *a2 = 0;
-
-    return vfs_llseek((void *)(uintptr_t)a0, a1, a2);
-
-    return 0;
+    /* OEM llseek wrapper: vfs_llseek() is always called with no file,
+     * a zero offset and a zero whence. */
+    return (int32_t)vfs_llseek(NULL, 0, 0);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000085c origin=fragment_seed original=private_get_fs */
@@ -30596,14 +30592,8 @@ int private_kthread_stop(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000934 origin=fragment_seed original=private_seq_read */
 int32_t private_seq_read(void)
 {
-    int32_t *a0 = 0;
-    int32_t *a1 = 0;
-    int32_t *a2 = 0;
-    int32_t *a3 = 0;
-
-    return seq_read((void *)(uintptr_t)a0, (const char *)(uintptr_t)a1, a2, (void *)(uintptr_t)a3);
-
-    return 0;
+    /* OEM stub: reads through seq_read() with an empty file, buffer and position. */
+    return (int32_t)seq_read(NULL, NULL, 0, NULL);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000944 origin=fragment_seed original=private_seq_lseek */
@@ -43890,13 +43880,6 @@ int32_t sub_d4a8(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d4b0 origin=fragment_seed original=sub_d4b0 */
 int32_t sub_d4b0(void)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = 0;
-
-    v1 = 0;
-
     return 0;
 }
 
@@ -43969,13 +43952,6 @@ int32_t sub_d4f4(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d4fc origin=fragment_seed original=sub_d4fc */
 int32_t sub_d4fc(void)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = 0;
-
-    v1 = 0;
-
     return 0;
 }
 
@@ -44026,13 +44002,6 @@ int32_t sub_d528(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d534 origin=fragment_seed original=sub_d534 */
 int32_t sub_d534(void)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = 0;
-
-    v1 = 0;
-
     return 0;
 }
 
@@ -54792,13 +54761,7 @@ int32_t sub_16390(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016398 origin=fragment_seed original=sub_16398 */
 int32_t sub_16398(void)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = 0;
-
-    v1 = 0;
-
+    /* Empty OEM stub: no operation, returns 0. */
     return 0;
 }
 
@@ -54916,13 +54879,6 @@ int32_t sub_16438(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016440 origin=fragment_seed original=sub_16440 */
 int32_t sub_16440(void)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = 0;
-
-    v1 = 0;
-
     return 0;
 }
 
@@ -54973,13 +54929,6 @@ int32_t sub_1646c(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016478 origin=fragment_seed original=sub_16478 */
 int32_t sub_16478(void)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = 0;
-
-    v1 = 0;
-
     return 0;
 }
 
@@ -80121,13 +80070,13 @@ tisp_wdr_param_array_set_intel0x628:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042e08 origin=fragment_seed original=tisp_wdr_param_array_set */
-int32_t tisp_wdr_param_array_set(uint32_t a0, uint32_t a1)
+int32_t tisp_wdr_param_array_set(uint32_t vinum, uint32_t src)
 {
-    uintptr_t *v0 = 0;
+    uintptr_t *result;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_wdr_param_array_set_intel)(a0, (uintptr_t)a1);
-
-    v0 = 0;
+    /* OEM wrapper: forward the vendor parameter block and discard the result. */
+    result = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_wdr_param_array_set_intel)(vinum, (uintptr_t)src);
+    result = 0;
 
     return 0;
 }
@@ -109586,13 +109535,7 @@ void tisp_disable_tuning(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007180c origin=fragment_seed original=tisp_get_tuning */
 uint32_t tisp_get_tuning(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&tisp_tattr;
-
-    v0 = *(uint32_t *)((char *)((char *)&tisp_tattr));
-
-    return (uint32_t)v0;
+    return tisp_tattr;
 }
 
 
@@ -111082,13 +111025,10 @@ int32_t tisp_msca_Shd_ctrl(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000741e0 origin=fragment_seed original=tisp_s_af_weight_attr */
-int32_t tisp_s_af_weight_attr(uint32_t a0, uint32_t a1)
+int32_t tisp_s_af_weight_attr(uint32_t vinum, uint32_t weight_buf)
 {
-    uintptr_t *v0 = 0;
-
-    (void)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_af_set_weight)((uintptr_t)a0, (uintptr_t)a1); /* T40: OEM passes a1 through */
-
-    v0 = 0;
+    /* T40: OEM passes the 225-byte weight buffer straight through. */
+    (void)tisp_af_set_weight(vinum, weight_buf);
 
     return 0;
 }
@@ -111104,27 +111044,25 @@ int32_t tisp_g_af_weight_attr(uint32_t a0, void *a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074230 origin=fragment_seed original=tisp_s_awb_weight_attr */
-int32_t tisp_s_awb_weight_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_s_awb_weight_attr(uint32_t vinum, uintptr_t weight_buf)
 {
-    uintptr_t *v0 = 0;
-
-    (void)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_awb_set_weight)((uintptr_t)a0, (uintptr_t)a1); /* T40: OEM passes a1 through */
-
-    v0 = 0;
+    /* T40: OEM passes the 225-byte weight buffer straight through. */
+    (void)tisp_awb_set_weight((int32_t)vinum, (void *)weight_buf);
 
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074258 origin=fragment_seed original=tisp_g_awb_weight_attr */
-int32_t tisp_g_awb_weight_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_awb_weight_attr(uint32_t vinum, uintptr_t weight_buf)
 {
-    /* T40-AWB-WEIGHT: OEM 0x73ec4/0x3487c: copy 225 B from *(pst{Main,Sec}AwbOri + 140).
+    /* T40-AWB-WEIGHT: OEM 0x73ec4/0x3487c: copy 225 B of the AWB spatial
+     * weight table from context slot 35 (pst{Main,Sec}AwbOri[35]).
      * The lift called tisp_awb_get_weight without the buffer (GetAwbWeight returned garbage). */
-    const uint8_t *ori = a0 ? (const uint8_t *)&pstSecAwbOri : (const uint8_t *)&pstMainAwbOri;
-    const void *src = (const void *)(uintptr_t)*(const uint32_t *)(ori + 140);
-    if (a0 > 1 || !a1) return -EINVAL;
+    const uint32_t *ctx = vinum ? pstSecAwbOri : pstMainAwbOri;
+    const void *src = (const void *)(uintptr_t)ctx[35];
+    if (vinum > 1 || !weight_buf) return -EINVAL;
     if (!regtrace_is_kernel_ptr((void *)src)) return -EAGAIN;
-    memcpy((void *)a1, src, 225);
+    memcpy((void *)weight_buf, src, 225);
     return 0;
 }
 
@@ -111496,14 +111434,10 @@ int32_t tisp_ae_face_get(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000751ec origin=fragment_seed original=tisp_ae_face_set */
-int32_t tisp_ae_face_set(uint32_t a0, uintptr_t a1)
+int32_t tisp_ae_face_set(uint32_t channel, uintptr_t face_attr)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_sepc_area)(a0, (uintptr_t)a1);
-
-    v0 = 0;
-
+    /* Forward the face AE attribute block; the area setter's result is unused. */
+    tisp_ae_sepc_area(channel, face_attr);
     return 0;
 }
 
