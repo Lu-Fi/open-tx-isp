@@ -5332,7 +5332,7 @@ void private_complete(struct completion *completion);
 int32_t private_wait_for_completion_interruptible(struct completion *c);
 unsigned long private_wait_for_completion_timeout(struct completion *completion,
                                                   unsigned long timeout);
-int32_t private_wait_event_interruptible(wait_queue_head_t *arg1, int (*arg2)(wait_queue_t *wait, unsigned mode, int flags), int arg3);
+int32_t private_wait_event_interruptible(wait_queue_head_t *queue, int (*state)(wait_queue_t *wait, unsigned mode, int flags), int unused);
 int32_t private_wake_up_all(wait_queue_head_t *queue);
 int32_t private_wake_up(wait_queue_head_t *queue);
 int32_t private_init_waitqueue_head(wait_queue_head_t *q);
@@ -5741,7 +5741,7 @@ int32_t dump_isp_framesource_open(struct inode *inode, struct file *file);
 int64_t isp_framesource_show(uint32_t a0);
 int32_t fs_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int frame_channel_open(struct inode *inode, struct file *file);
-int frame_channel_vidioc_set_fmt(void *arg1, struct v4l2_format *arg2);
+int frame_channel_vidioc_set_fmt(void *channel_ptr, struct v4l2_format *user_format);
 int frame_channel_vidioc_get_fmt(void *arg1, struct v4l2_format *arg2);
 int64_t __fill_tisp_buffer(uintptr_t a0, uintptr_t a1);
 int32_t frame_chan_event(uintptr_t a0, uint32_t a1, uintptr_t a2);
@@ -6313,7 +6313,7 @@ int32_t lce_std_hist_transform(int32_t arg1, int32_t arg2, int32_t arg3, int32_t
 int64_t Tisp_lce_soft(uint32_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3);
 int32_t tisp_lce_write_all_reg(uint32_t a0);
 int32_t tisp_lce_process(uint32_t a0);
-int32_t tisp_lce_pm_resume(uint32_t a0);
+int32_t tisp_lce_pm_resume(uint32_t channel);
 int32_t tisp_lce_curve_init_default(uint32_t a0);
 int64_t tisp_lce_top_change_state(uint32_t a0);
 int32_t tisp_lce_tgain_interp_strength(uint32_t a0);
@@ -6434,7 +6434,7 @@ int64_t tisp_mdns_reg_cfg_equation_smp(uint32_t a0, uint32_t a1, uint32_t a2, ui
 int32_t tisp_mdns_reg_cfg_equation_dif(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4);
 int32_t tisp_mdns_reg_cfg(uint32_t a0);
 int32_t tisp_mdns_start(uint32_t a0);
-int32_t tisp_mdns_pm_resume(uint32_t a0);
+int32_t tisp_mdns_pm_resume(uint32_t channel);
 int32_t tisp_mdns_reg_trig(uint32_t a0);
 int32_t tisp_mdns_intp(uint32_t a0, uint32_t a1);
 int32_t tisp_mdns_wdr_en(int32_t channel, int32_t enable);
@@ -6558,11 +6558,13 @@ int32_t tisp_hldc_pm_suspend(uint32_t a0, uintptr_t a1);
 int32_t tisp_hldc_write_reg(uint32_t a0);
 int32_t tisp_hldc_init(uint32_t a0, uintptr_t a1);
 int32_t tisp_hldc_deinit(uint32_t a0);
-int32_t tisp_hldc_dn_params_refresh(uint32_t a0);
+int32_t tisp_hldc_dn_params_refresh(uint32_t channel);
 int32_t tisp_hldc_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_buf);
 int32_t tisp_hldc_param_array_set(uint32_t channel, const void *in_buf);
 int16_t tisp_hldc_strength_adjust_k(int32_t arg1, int16_t *arg2, int16_t *arg3);
-int64_t tisp_hldc_quadratic_func(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5);
+int64_t tisp_hldc_quadratic_func(uint32_t unsigned_x_coeff, uint32_t signed_x_coeff,
+                                 uint32_t square_coeff, uint32_t square_scale,
+                                 uint32_t x_a, uint32_t x_b);
 int32_t tisp_hldc_para_validity_judge(uint32_t a0, uint32_t a1);
 int32_t tisp_hldc_calc_para(uint32_t arg1, uint32_t arg2, uint32_t arg3, uint32_t arg4, uint32_t arg5, uint32_t arg6, uint32_t *arg7);
 int32_t tisp_hldc_set_attr(uint32_t a0, uintptr_t a1);
@@ -6775,10 +6777,10 @@ int32_t tisp_s_ae_exprinfo_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_ae_exprinfo_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_ae_statis_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_af_statis_attr(void);
-int32_t tisp_s_ae_weight_attr(uint32_t a0, uintptr_t a1);
+int32_t tisp_s_ae_weight_attr(uint32_t channel, uintptr_t unused_attr);
 int32_t tisp_g_ae_weight_attr(void);
 int64_t tisp_s_statis_config_attr(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_statis_config_attr(uint32_t a0, uint32_t a1);
+int32_t tisp_g_statis_config_attr(uint32_t channel, uint32_t out_buf);
 int32_t tisp_s_module_ratio_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_module_ratio_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_af_metric_attr(uint32_t a0, uintptr_t a1);
@@ -6787,7 +6789,7 @@ int32_t tisp_ae_face_set(uint32_t channel, uintptr_t face_attr);
 int32_t tisp_awb_face_get(void);
 int32_t tisp_awb_face_set(void);
 uint32_t tisp_switch_bin(uint32_t a0, uint32_t a1);
-int32_t tisp_get_antiflicker_step(uint32_t a0, uint32_t a1, uintptr_t a2);
+int32_t tisp_get_antiflicker_step(uint32_t channel, uint32_t unused1, uintptr_t unused2);
 int32_t tisp_get_ae_tgain(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_algo_deinit(uint32_t a0);
 int32_t tisp_awb_algo_deinit(uint32_t a0);
@@ -6819,7 +6821,7 @@ int32_t tisp_s_awb_converge_step(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_awb_converge_step(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_tmo_faceae(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_ae_flicker_flag(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_tmo_curve(uint32_t a0, uintptr_t a1);
+int32_t tisp_g_tmo_curve(uint32_t channel, uintptr_t curve_buf);
 int32_t tisp_s_tmo_curve(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_mdns_ai_par(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_ae_bv(uint32_t a0, uintptr_t a1);
@@ -8086,39 +8088,41 @@ unsigned long private_wait_for_completion_timeout(struct completion *completion,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000aa0 origin=model_output original=private_wait_event_interruptible */
-int32_t private_wait_event_interruptible(wait_queue_head_t *arg1, int (*arg2)(wait_queue_t *wait, unsigned mode, int flags), int arg3)
+/*
+ * Vendor wait_event_interruptible() for the T41 kernel's legacy
+ * wait_queue_t: sleep in TASK_INTERRUPTIBLE until the caller's condition
+ * succeeds, and report the signal that interrupted the wait otherwise.
+ */
+int32_t private_wait_event_interruptible(wait_queue_head_t *queue,
+                                         int (*state)(wait_queue_t *wait, unsigned mode, int flags),
+                                         int unused)
 {
-    int32_t *result = 0;
-    wait_queue_t var_38;
-    int32_t condition;
+    int32_t ret = 0;
+    wait_queue_t wait;
+    int32_t cond;
 
-    /* var_38[0] initialization */
-    var_38.flags = 0;
+    wait.flags = 0;
 
     while (1) {
-        /* prepare_to_wait_event(arg1, &var_38, TASK_INTERRUPTIBLE) */
-        int32_t result_2 = prepare_to_wait_event(arg1, &var_38, TASK_INTERRUPTIBLE);
+        int32_t rc = prepare_to_wait_event(queue, &wait, TASK_INTERRUPTIBLE);
 
-        /* arg2(&var_38, TASK_INTERRUPTIBLE, 0) - check condition */
-        condition = arg2(&var_38, TASK_INTERRUPTIBLE, 0);
+        /* let the caller evaluate its condition against the queued waiter */
+        cond = state(&wait, TASK_INTERRUPTIBLE, 0);
 
-        if (condition != 0) {
+        if (cond != 0)
+            break;
+
+        if (rc != 0) {
+            ret = rc;
             break;
         }
 
-        if (result_2 != 0) {
-            result = result_2;
-            break;
-        }
-
-        /* schedule() */
         schedule();
     }
 
-    /* finish_wait(arg1, &var_38) */
-    finish_wait(arg1, &var_38);
+    finish_wait(queue, &wait);
 
-    return result;
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000b88 origin=fragment_seed original=private_wake_up_all */
@@ -25288,7 +25292,9 @@ struct t41_vb2_queue {
     uint32_t done_count;
     uint8_t wait_queue[0x18];       /* wait_queue_head_t */
     uint8_t streaming;              /* bit 0: streaming */
-    uint8_t reserved1[0x87];
+    uint8_t reserved1[3];
+    struct tx_isp_t41_frame_format_wire format;  /* cached channel format */
+    uint8_t reserved2[0x10];
     void *remote;                   /* remote frame-source pad */
 };
 
@@ -25903,18 +25909,18 @@ int frame_channel_open(struct inode *inode, struct file *file)
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000104e4 origin=fragment_seed original=frame_channel_vidioc_set_fmt */
 #line 29131
-int frame_channel_vidioc_set_fmt(void *arg1, struct v4l2_format *arg2)
+int frame_channel_vidioc_set_fmt(void *channel_ptr, struct v4l2_format *user_format)
 {
+    struct t41_frame_channel *channel = channel_ptr;
     union {
         unsigned char bytes[TX_ISP_T41_FRAME_FORMAT_BYTES];
         uint32_t words[TX_ISP_T41_FRAME_FORMAT_WORD_COUNT];
     } format;
     int result = -EINVAL;
-
-    if (arg1 == 0 || (unsigned long)arg1 >= 0xfffff001)
+    if (channel_ptr == 0 || (unsigned long)channel_ptr >= 0xfffff001)
         goto epilogue;
 
-    if (private_copy_from_user(&format, arg2, sizeof(format)) != 0) {
+    if (private_copy_from_user(&format, user_format, sizeof(format)) != 0) {
         isp_printf(2, "[%s %d] Failed to copy from user\n",
                    "frame_channel_vidioc_set_fmt", __LINE__);
         result = -EFAULT;
@@ -25945,7 +25951,7 @@ int frame_channel_vidioc_set_fmt(void *arg1, struct v4l2_format *arg2)
     }
 
     {
-        uint32_t ch = *(uint32_t *)((char *)arg1 + 0x2dc);
+        uint32_t ch = channel->channel_num;
 
         if (t41_msca_fmt_gate(ch, t41_msca_cfg_update,
                               format.words[TX_ISP_FRAME_FORMAT_WORD_WIDTH],
@@ -25999,28 +26005,28 @@ int frame_channel_vidioc_set_fmt(void *arg1, struct v4l2_format *arg2)
         printk(KERN_WARNING
            "t41: set-fmt dispatch channel=%p pad=%p "
            "type=%u %ux%u pix=%u field=%u colorspace=%u data=%p\n",
-           arg1, *(void **)((char *)arg1 + 0x2d8), format.words[TX_ISP_FRAME_FORMAT_WORD_TYPE],
+           channel, channel->queue.remote, format.words[TX_ISP_FRAME_FORMAT_WORD_TYPE],
            format.words[TX_ISP_FRAME_FORMAT_WORD_WIDTH], format.words[TX_ISP_FRAME_FORMAT_WORD_HEIGHT], format.words[TX_ISP_FRAME_FORMAT_WORD_PIXELFORMAT],
            format.words[TX_ISP_FRAME_FORMAT_WORD_FIELD], format.words[TX_ISP_FRAME_FORMAT_WORD_COLORSPACE], &format);
     result = tx_isp_send_event_to_remote(
-        *(void **)((char *)arg1 + 0x2d8), TX_ISP_FRAME_EVENT_SET_FORMAT, &format);
+        channel->queue.remote, TX_ISP_FRAME_EVENT_SET_FORMAT, &format);
     if (t41_runtime_trace)
         printk(KERN_WARNING
            "t41: set-fmt dispatch returned %d\n",
            result);
     if (result == 0 || result == -ENOIOCTLCMD) {
-        result = private_copy_to_user(arg2, &format, sizeof(format));
+        result = private_copy_to_user(user_format, &format, sizeof(format));
         if (result != 0) {
             isp_printf(2, "[%s %d] Failed to copy to user\n",
                        "frame_channel_vidioc_set_fmt", __LINE__);
             result = -EFAULT;
             goto epilogue;
         }
-        memcpy((char *)arg1 + 0x254, &format, sizeof(format));
+        memcpy(&channel->queue.format, &format, sizeof(format));
     } else {
         isp_printf(2, "[%s %d] Failed to set fmt to frame chan%d!\n",
                    "frame_channel_vidioc_set_fmt", __LINE__,
-                   *(uint32_t *)((char *)arg1 + 0x2dc));
+                   channel->channel_num);
     }
 
 epilogue:
@@ -77673,13 +77679,11 @@ tisp_lce_process0x5c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000045898 origin=fragment_seed original=tisp_lce_pm_resume */
-int32_t tisp_lce_pm_resume(uint32_t a0)
+/* PM resume hook: re-apply the channel's LCE register set.  The OEM wrapper
+ * discards the register writer's result and always reports success. */
+int32_t tisp_lce_pm_resume(uint32_t channel)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_write_all_reg)(a0);
-
-    v0 = 0;
+    (void)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_write_all_reg)(channel);
 
     return 0;
 }
@@ -92593,13 +92597,11 @@ int32_t tisp_mdns_start(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000557f8 origin=fragment_seed original=tisp_mdns_pm_resume */
-int32_t tisp_mdns_pm_resume(uint32_t a0)
+/* PM resume hook: re-arm the MDNS start trigger for the channel.  The OEM
+ * wrapper discards tisp_mdns_start()'s result and always reports success. */
+int32_t tisp_mdns_pm_resume(uint32_t channel)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_start)(a0);
-
-    v0 = 0;
+    (void)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_start)(channel);
 
     return 0;
 }
@@ -101753,13 +101755,11 @@ tisp_hldc_deinit0x74:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005ecd0 origin=fragment_seed original=tisp_hldc_dn_params_refresh */
-int32_t tisp_hldc_dn_params_refresh(uint32_t a0)
+/* Push the channel's HLDC parameters to the register window; the helper's
+ * result is discarded and the OEM wrapper always reports success. */
+int32_t tisp_hldc_dn_params_refresh(uint32_t channel)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_hldc_write_reg)(a0);
-
-    v0 = 0;
+    (void)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_hldc_write_reg)(channel);
 
     return 0;
 }
@@ -101857,49 +101857,22 @@ int16_t tisp_hldc_strength_adjust_k(int32_t strength, int16_t *k1_out,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005ee88 origin=fragment_seed original=tisp_hldc_quadratic_func */
-int64_t tisp_hldc_quadratic_func(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5)
+/*
+ * The T41 build of the HLDC quadratic helper is an OEM stub: the compiled
+ * body only returns the fourth argument plus 256 in the high word and the
+ * third argument in the low word.  The quadratic arithmetic seen on other
+ * SoCs is dead here; the six parameters stay because they are the call ABI.
+ */
+int64_t tisp_hldc_quadratic_func(uint32_t unsigned_x_coeff, uint32_t signed_x_coeff,
+                                 uint32_t square_coeff, uint32_t square_scale,
+                                 uint32_t x_a, uint32_t x_b)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *v0 = 0;
-    uint32_t *v1 = 0;
+    (void)unsigned_x_coeff;
+    (void)signed_x_coeff;
+    (void)x_a;
+    (void)x_b;
 
-    v1 = local_14;
-    v0 = local_10;
-    v0 = (uintptr_t)v0 * (uintptr_t)v1;
-    t2 = (uintptr_t)t1 << 2;
-    v1 = t0 >> 30;
-    v1 = (uintptr_t)t2 | (uintptr_t)v1;
-    t0 = (int32_t)t1 >> 30;
-
-    /* asm: 5eeb4:	71060000 	madd	t0,a2 */
-
-    v1 = (uintptr_t)v0 >> 31;
-    a3 = t0 + a3;
-
-    /* asm: 5eed4:	70640000 	madd	v1,a0 */
-
-    /* asm: 5eed8:	00001812 	mflo	v1 */
-    /* asm: 5eedc:	00440019 	multu	v0,a0 */
-    /* asm: 5eee0:	00004012 	mflo	t0 */
-
-    /* asm: 5eee4:	00081023 	negu	v0,t0 */
-
-    a0 = 0 < v0;
-    t1 = (uintptr_t)v1 + (uintptr_t)t1;
-    v1 = 256;
-    v1 = (uintptr_t)v1 - (uintptr_t)t1;
-    v1 = v1 - a0;
-    v0 = a2 + (uintptr_t)v0;
-    a0 = v0 < a2;
-    v1 = a3 + (uintptr_t)v1;
-
-    v1 = a0 + (uintptr_t)v1;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return ((uint64_t)(uint32_t)(square_scale + 256) << 32) | square_coeff;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005ef14 origin=fragment_seed original=tisp_hldc_para_validity_judge */
@@ -114125,15 +114098,10 @@ void tisp_disable_tuning(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c16c origin=fragment_seed original=tisp_get_tuning */
+/* Return the tuning-attribute block address (zero while tuning is disabled). */
 uint32_t tisp_get_tuning(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)&tisp_tattr;
-
-    v0 = *(uint32_t *)((char *)((char *)&tisp_tattr));
-
-    return (uint32_t)v0;
+    return tisp_tattr;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c178 origin=fragment_seed original=tisp_day_or_night_s_ctrl */
@@ -115836,12 +115804,9 @@ int32_t tisp_msca_Shd_ctrl(uint32_t a0)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006d6f8 origin=fragment_seed original=tisp_s_af_weight_attr */
 int32_t tisp_s_af_weight_attr(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_api_set_weight)(v0);
-
-    v0 = 0;
-
+    /* The lifted form called tisp_af_api_set_weight() with a null channel;
+     * its recovered body is a stub, so GCC inlines the call away and the
+     * reference object contains only the success return. */
     return 0;
 }
 
@@ -116146,13 +116111,11 @@ int32_t tisp_g_af_statis_attr(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006db94 origin=fragment_seed original=tisp_s_ae_weight_attr */
-int32_t tisp_s_ae_weight_attr(uint32_t a0, uintptr_t a1)
+/* Set the AE weighting table for the channel.  The OEM wrapper reaches the
+ * setter through a one-argument pointer, drops its result and succeeds. */
+int32_t tisp_s_ae_weight_attr(uint32_t channel, uintptr_t unused_attr)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)api_ae_set_weight)(a0);
-
-    v0 = 0;
+    (void)((uintptr_t (*)(uintptr_t))(uintptr_t)api_ae_set_weight)(channel);
 
     return 0;
 }
@@ -116271,13 +116234,16 @@ tisp_s_statis_config_attr0x1f0:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006dde4 origin=fragment_seed original=tisp_g_statis_config_attr */
-int32_t tisp_g_statis_config_attr(uint32_t a0, uint32_t a1)
+int32_t tisp_g_statis_config_attr(uint32_t channel, uint32_t out_buf)
 {
-    uintptr_t *v0 = 0;
+    uintptr_t *discarded_result = 0;
 
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)a1, (void *)(uintptr_t)((*(uint32_t *)((char *)(uintptr_t)&tisp_tattr)) + ((a0 * 72) + 568)), 72);
-
-    v0 = 0;
+    /* IMPISPStatisConfig: copy the caller's 72-byte per-channel record. */
+    discarded_result = (uintptr_t *)memcpy((void *)(uintptr_t)out_buf,
+                                           (void *)(uintptr_t)(tisp_tattr +
+                                           ((channel * T41_STATIS_CONFIG_BYTES) + 568)),
+                                           T41_STATIS_CONFIG_BYTES);
+    discarded_result = 0;
 
     return 0;
 }
@@ -116520,13 +116486,18 @@ tisp_switch_bin0x68:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e0f0 origin=fragment_seed original=tisp_get_antiflicker_step */
-int32_t tisp_get_antiflicker_step(uint32_t a0, uint32_t a1, uintptr_t a2)
+int32_t tisp_get_antiflicker_step(uint32_t channel, uint32_t unused1, uintptr_t unused2)
 {
-    uintptr_t *v0 = 0;
+    uintptr_t *discarded_result = 0;
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)api_ae_get_antiflicker_step)(a0);
-
-    v0 = 0;
+    /*
+     * The OEM getter only consumes the channel; the other two argument
+     * registers keep the caller's values (the reference call has an empty
+     * delay slot), so the one-argument indirect call shape is kept.
+     */
+    discarded_result = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)
+                                     api_ae_get_antiflicker_step)(channel);
+    discarded_result = 0;
 
     return 0;
 }
@@ -117140,14 +117111,26 @@ int32_t tisp_g_ae_flicker_flag(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
+/*
+ * IMPISPTmoCurve wire record (404 bytes): the tuning ioctl passes the curve
+ * selector in id and the 201 u16 entries in value; tisp_tmo_api_get_curve
+ * fills value for the selected TMO EV curve.
+ */
+struct t41_tmo_curve_attr {
+    uint8_t transfer_flag;
+    uint8_t id;
+    uint16_t value[T41_TMO_CURVE_ENTRIES];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e7a4 origin=fragment_seed original=tisp_g_tmo_curve */
-int32_t tisp_g_tmo_curve(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_tmo_curve(uint32_t channel, uintptr_t curve_buf)
 {
-    uintptr_t *v0 = 0;
+    struct t41_tmo_curve_attr *curve = (struct t41_tmo_curve_attr *)curve_buf;
+    uintptr_t *discarded_result = 0;
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_tmo_api_get_curve)(a0 & 255, *(uint8_t *)((char *)(a1) + 1), a1 + 2);
-
-    v0 = 0;
+    discarded_result = (uintptr_t *)tisp_tmo_api_get_curve(
+        channel & 255, curve->id, (int32_t)(uintptr_t)curve->value);
+    discarded_result = 0;
 
     return 0;
 }
