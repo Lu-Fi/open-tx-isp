@@ -4,6 +4,18 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: T41 lift bugs in AF/MSCA/IR-scaler helpers (openimp #1208 #1209 #1181)
+
+- `tisp_af_param_array_get` (#1208): the AF block goes to out + 756 bytes (stock 0x2e548); the lift wrote it at
+  +3024, 2268 bytes past the 7188-byte buffer.
+- `tisp_irsca_write_reg` / `tisp_irsca_para_calc` (#1209): parameters from msca_info[ch] (stock .bss+0x44cc) instead
+  of address 0 / address ch; a zero divisor (undefined in stock) gives step 0.
+- `tisp_msca_scaling_algorithm` (#1181): readable (parameter bytes 223..231 of the MSCA block, 0xf0028, 0xf0008 tail
+  call); the 0xf002c read-modify-write starts from the staged word (#1180) so a parameter update cannot revert a flip.
+- Proof: binary oracle (vendor vs ours, Unicorn, hand specs) PROVEN with mutants; none of the four is linked into
+  the module today (no caller). The missing IR scaler programming in tisp_msca_init is openimp #1214.
+- Guard: tests/check_ko_zerobase.sh runs for T23/T41 too (build_local.sh, per-SoC baselines, openimp #1213).
+
 ## 2026-12-05: T40 day/night switch refreshes GIB like the vendor (openimp #1198, cross-SoC)
 
 - Stock `tisp_day_or_night_s_ctrl` (tx-isp-t40.ko 0x70fd8..0x70fec, 0x71298) runs `tisp_gib_dn_params_refresh(sensor)`
