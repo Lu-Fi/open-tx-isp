@@ -24423,15 +24423,18 @@ ivdc_core_interrupt_service_routine0xe8:
 
 ivdc_core_interrupt_service_routine0x104:
     int _bc_v0_25 = v0 == 0;
+    v0 = ((uintptr_t)s0 >> 16) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
     if (_bc_v0_25) { goto ivdc_core_interrupt_service_routine0x120; }
 
 
     v0 = *(uint32_t *)((char *)((char *)&ivdc_ddr_y_overflow));
     v0 = (uintptr_t)v0 + 1;
     *(uint32_t *)((char *)((char *)&ivdc_ddr_y_overflow)) = v0;
+    v0 = ((uintptr_t)s0 >> 16) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
 
 ivdc_core_interrupt_service_routine0x120:
     int _bc_v0_28 = v0 == 0;
+    v0 = ((uintptr_t)s0 >> 17) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
     if (_bc_v0_28) { goto ivdc_core_interrupt_service_routine0x180; }
 
 
@@ -24461,12 +24464,14 @@ ivdc_core_interrupt_service_routine0x17c:
 
 ivdc_core_interrupt_service_routine0x180:
     int _bc_v0_38 = v0 == 0;
+    v0 = ((uintptr_t)s0 >> 18) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
     if (_bc_v0_38) { goto ivdc_core_interrupt_service_routine0x19c; }
 
 
     v0 = *(uint32_t *)((char *)((char *)&isp_frm_start));
     v0 = (uintptr_t)v0 + 1;
     *(uint32_t *)((char *)((char *)&isp_frm_start)) = v0;
+    v0 = ((uintptr_t)s0 >> 18) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
 
 ivdc_core_interrupt_service_routine0x19c:
     int _bc_v0_41 = v0 == 0;
@@ -24481,12 +24486,14 @@ ivdc_core_interrupt_service_routine0x19c:
 
 ivdc_core_interrupt_service_routine0x1b8:
     int _bc_v0_44 = v0 == 0;
+    v0 = ((uintptr_t)s0 >> 19) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
     if (_bc_v0_44) { goto ivdc_core_interrupt_service_routine0x1d4; }
 
 
     v0 = *(uint32_t *)((char *)((char *)&vpu0_half_end));
     v0 = (uintptr_t)v0 + 1;
     *(uint32_t *)((char *)((char *)&vpu0_half_end)) = v0;
+    v0 = ((uintptr_t)s0 >> 19) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
 
 ivdc_core_interrupt_service_routine0x1d4:
     int _bc_v0_47 = v0 == 0;
@@ -24501,12 +24508,14 @@ ivdc_core_interrupt_service_routine0x1d4:
 
 ivdc_core_interrupt_service_routine0x1f0:
     int _bc_v0_50 = v0 == 0;
+    v0 = ((uintptr_t)s0 >> 26) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
     if (_bc_v0_50) { goto ivdc_core_interrupt_service_routine0x20c; }
 
 
     v0 = *(uint32_t *)((char *)((char *)&vpu1_half_end));
     v0 = (uintptr_t)v0 + 1;
     *(uint32_t *)((char *)((char *)&vpu1_half_end)) = v0;
+    v0 = ((uintptr_t)s0 >> 26) & 0x1;   /* stock branch delay slot / reload: next status bit (openimp #1190) */
 
 ivdc_core_interrupt_service_routine0x20c:
     int _bc_v0_53 = v0 == 0;

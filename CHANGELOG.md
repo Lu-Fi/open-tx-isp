@@ -32,6 +32,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Fix (openimp #1187, vendor-equal): `tisp_params_copy` loads the next module-mask bit before each branch for bits
   17..25 like the vendor branch delay slots; before, one clear bit in 17..24 skipped the copy of every following
   parameter block on day/night, WDR and bank switches.
+- Fix (openimp #1190, vendor-equal): the IVDC ISR (`ivdc_core_interrupt_service_routine`) loads the next status bit
+  on both paths of the bit-0/16/17/14/15 blocks like the vendor (delay slot + reload). Before, the frame-done block
+  (isp_frm_done, `ivdc_stream_state = 2` and event 0x01000007) followed the DDR-Y-overflow bit instead of bit 16,
+  and the frame-start / VPU end counters followed the previous block.
 
 - T40 de-lift (Opus) batch 4: six functions whose kernel-tree port (`REGTRACE_KERNEL_TREE_BUILD`, always set by
   Kbuild) returns on every path keep only that port; the unreachable goto-lifted tails after `#endif` are removed:
