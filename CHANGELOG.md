@@ -142,6 +142,21 @@ are unchanged (`t23_zrt_oracle` OK 2, `t23_vfp_oracle` OK 21). `fast_start=0` / 
   (IT 250, 1x) the open picture had black +14.6 Y and highlights x0.93 against the vendor.
 - Device (Cinnado T41NQ .34, light box, runtime ko, phase t40n both stacks): #332 matched-night shadow ratio
   1.276 -> 1.000, frame mean +12.1 -> -0.0, p10 22 -> 8 (vendor 8); night default AE Y 82.1 vs vendor 81.8.
+## 2026-12-05: binary oracle harness for every SoC driver (openimp #539)
+
+- The nightly vendor-binary oracle (Lu-Fi automation) now covers all ten SoC drivers: T10/T20 generated + hand blocks,
+  T21, T23, T30, T31, T32, T33, T40, T41 per-function auto mode (`tools/ko_emu/oracle_auto.py`), T32/T33 against the
+  stock modules. First runs (host only): T23 PROVEN 27, T30 59, T40 11, T41 0 (110 WEAK: trivial wrappers without a
+  mutation site), T32 0 (625 of 637 own helpers without a vendor symbol), T33 hand blocks 174 of 192 pass.
+- Harness fixes from the triage of the 140 "real difference" rows (address / ABI artefacts): symbol-aware compare of
+  return values, call arguments, globals and pointer blocks (`symtok`: same offset of the same-named object or the same
+  string; stack addresses; names through `specgen_alias.tsv`); CALLS argument count from the callee prototype;
+  `specgen_globals.tsv` (`ptr` / `size` / `set` = spec `SETO` / `bank` = spec `GBANK`) for tuning-bank pointers, tables
+  past the 4096-byte cap and ours-only guard words; HI16/LO16 pairing by relocation order in specgen (T21
+  `tiziano_*_params_refresh` resolved `tparams+0x8c18` to the wrong static); a mutant round that fails on a
+  BUILD_BUG_ON elsewhere reverts mutants by halves instead of losing the round (T21 had lost 3 of 4 rounds).
+  Real differences went to openimp #1201 (T31 signed param id range check), #1202 (T31 sensor_set_mode stub), #1203
+  (T31 undocumented beyond-vendor items), #1204 (T21 tparams defaults 0x4000..0x663f). `make -C tests check` 707/0.
 
 ## 2026-12-05: OIMP Plus `dn_vis` figure on T21 / T23 (openimp #1162)
 
