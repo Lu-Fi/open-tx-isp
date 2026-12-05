@@ -36,6 +36,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   on both paths of the bit-0/16/17/14/15 blocks like the vendor (delay slot + reload). Before, the frame-done block
   (isp_frm_done, `ivdc_stream_state = 2` and event 0x01000007) followed the DDR-Y-overflow bit instead of bit 16,
   and the frame-start / VPU end counters followed the previous block.
+- `tests/lifted_delay_slot_check.py` (make check): guard for this bug class in the compiled lifted code of
+  T21/T23/T30/T31/T40/T41 (a goto that carries `v0` unchanged into a block that tests `v0` again); baseline T40
+  `tiziano_load_custom` (openimp #1191), `--mutate` self-test.
 
 - T40 de-lift (Opus) batch 4: six functions whose kernel-tree port (`REGTRACE_KERNEL_TREE_BUILD`, always set by
   Kbuild) returns on every path keep only that port; the unreachable goto-lifted tails after `#endif` are removed:
