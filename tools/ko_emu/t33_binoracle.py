@@ -504,14 +504,27 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
     return r.v0, r.v1, bufs, gls, stop, list(calllog)
 
 
-def data_ranges(emu):
-    """(sorted (addr, size, name) of the named data symbols (STT_OBJECT, size > 0), string-section ranges, emu) of one
-    loaded object, for symtok."""
+def _sym_alias():
+    """specgen_alias.tsv (<our name> TAB <vendor symbol[+off]>): the same object under another name, for symtok."""
+    out = {}
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'specgen_alias.tsv')
+    if os.path.exists(p):
+        for ln in open(p):
+            c = ln.split('#')[0].split()
+            if len(c) == 2:
+                b, _, o = c[1].partition('+'); out[c[0]] = (b, int(o, 0) if o else 0)
+    return out
+
+
+def data_ranges(emu, alias=None):
+    """(sorted (addr, size, name, extra offset) of the named data symbols (STT_OBJECT, size > 0), string-section ranges,
+    emu) of one loaded object, for symtok.  alias (ours): our name -> (vendor name, offset inside the vendor object)."""
     st = emu.elf.get_section_by_name('.symtab'); out = []; strs = []
     for sym in st.iter_symbols():
         sh = sym['st_shndx']
         if sym.name and sym['st_info']['type'] == 'STT_OBJECT' and sym['st_size'] and isinstance(sh, int) and sh in emu.secbase:
-            out.append((emu.secbase[sh] + sym['st_value'], sym['st_size'], sym.name))
+            nm, xo = (alias or {}).get(sym.name, (sym.name, 0))
+            out.append((emu.secbase[sh] + sym['st_value'], sym['st_size'], nm, xo))
     for i, s in enumerate(emu.elf.iter_sections()):
         if i in emu.secbase and s.name.startswith('.rodata.str'):
             strs.append((emu.secbase[i], s['sh_size']))
@@ -530,9 +543,9 @@ def symtok(rng, v):
         if lo <= v < lo + n:
             b = bytes(emu.uc.mem_read(v, min(256, lo + n - v)))
             return ('str', b.split(b'\0')[0])
-    i = bisect.bisect_right(syms, (v, 1 << 40, '')) - 1
+    i = bisect.bisect_right(syms, (v, 1 << 40, '', 0)) - 1
     if i >= 0 and syms[i][0] <= v < syms[i][0] + syms[i][1]:
-        return (syms[i][2].split('.')[0], v - syms[i][0])        # gcc renames file statics name.NNNN: compare the base name
+        return (syms[i][2].split('.')[0], v - syms[i][0] + syms[i][3])        # gcc renames file statics name.NNNN: compare the base name
     return None
 
 
@@ -540,6 +553,18 @@ def same_val(rv, ru, a, b):
     if a == b: return True
     if os.environ.get('ORACLE_NO_SYMTOK') or not (isinstance(a, int) and isinstance(b, int)): return False
     ta = symtok(rv, a); return ta is not None and ta == symtok(ru, b)
+
+
+def same_bytes(rv, ru, a, b):
+    """Byte blocks (globals / pointer arguments after the call) equal, or every differing aligned word holds a pointer to
+    the same offset of the same-named object / the same string on both sides (symtok; e.g. a *_now table pointer)."""
+    if a == b: return True
+    if os.environ.get('ORACLE_NO_SYMTOK') or len(a) != len(b): return False
+    for o in range(0, len(a), 4):
+        x, y = a[o:o + 4], b[o:o + 4]
+        if x == y: continue
+        if len(x) < 4 or not same_val(rv, ru, struct.unpack('<I', x)[0], struct.unpack('<I', y)[0]): return False
+    return True
 
 
 def same_calls(rv, ru, cv, cu):
@@ -610,7 +635,7 @@ def main():
     fns, gl, vec = parse(a.spec)
     try:
         oem = KoEmu(a.oem, hle=KERNEL_HLE, max_insns=a.max_insns); our = KoEmu(a.our, hle=KERNEL_HLE, max_insns=a.max_insns)
-        rng_v, rng_u = data_ranges(oem), data_ranges(our)
+        rng_v, rng_u = data_ranges(oem), data_ranges(our, _sym_alias())
     except Exception as ex:  # noqa: BLE001
         print('t33_binoracle: setup error: %s' % ex); return 2
     from unicorn.mips_const import UC_MIPS_REG_A0 as A0
@@ -762,8 +787,8 @@ def main():
                     diff += ' (case %d; calls vendor %s .. %s ours %s .. %s)' % (case, ro[5][:4], [c[0] for c in ro[5]][-6:], ru[5][:4], [c[0] for c in ru[5]][-6:])
             elif ret_of(ret, ro[0], ro[1]) != ret_of(ret, ru[0], ru[1]) and not (ret == 'v0' and same_val(rng_v, rng_u, ro[0], ru[0])):
                 kind = 'ret'; diff = 'return vendor %s ours %s' % (ret_of(ret, ro[0], ro[1]), ret_of(ret, ru[0], ru[1]))
-            elif ro[2] != ru[2]:
-                kind = 'ptr'; i = next(k for k in range(len(ro[2])) if ro[2][k] != ru[2][k])
+            elif len(ro[2]) != len(ru[2]) or not all(same_bytes(rng_v, rng_u, x, y) for x, y in zip(ro[2], ru[2])):
+                kind = 'ptr'; i = next(k for k in range(len(ro[2])) if not same_bytes(rng_v, rng_u, ro[2][k], ru[2][k]))
                 j = next(k for k in range(len(ro[2][i])) if ro[2][i][k] != ru[2][i][k])
                 diff = 'pointer arg %d byte +%#x vendor %02x ours %02x' % (i, j, ro[2][i][j], ru[2][i][j])
                 if os.environ.get('ORACLE_SHOW_FAULTS'):
@@ -771,9 +796,10 @@ def main():
             elif not same_calls(rng_v, rng_u, ro[5], ru[5]):
                 kind = 'calls'; diff = 'calls vendor %s ours %s' % (['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ro[5]],
                                                     ['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ru[5]])
-            elif ro[3] != ru[3]:
-                kind = 'global'; i = next(k for k in range(len(ro[3])) if ro[3][k] != ru[3][k])
-                diff = 'global %s differs' % gl[i][0]
+            elif len(ro[3]) != len(ru[3]) or not all(same_bytes(rng_v, rng_u, x, y) for x, y in zip(ro[3], ru[3])):
+                kind = 'global'; i = next(k for k in range(len(ro[3])) if not same_bytes(rng_v, rng_u, ro[3][k], ru[3][k]))
+                j = next((k for k in range(min(len(ro[3][i]), len(ru[3][i]))) if ro[3][i][k] != ru[3][i][k]), 0)
+                diff = 'global %s differs at +%#x vendor %s ours %s' % (gl[i][0], j, ro[3][i][j & ~3:(j & ~3) + 4].hex(), ru[3][i][j & ~3:(j & ~3) + 4].hex())
             else:
                 continue
             nf += 1; bad += 1; st['kinds'][kind] = st['kinds'].get(kind, 0) + 1
