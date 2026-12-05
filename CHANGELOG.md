@@ -20,6 +20,27 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   open page by decision: the open T40 runs the soft AE (`vendor_ae=0`), the vendor page would publish vendor-AE
   values to timps' day/night (driver/t40/README.md). Eufy T40XP runtime ko: `Antiflicker : normal freq: 50`, `nodes:
   5: step : 450. 900. 1350. 1800. 2250.`, snapshot 200, 0 oops. Guard `tests/check_t40_isp_info_1218.sh`.
+## 2026-12-05: binary-oracle fixes T31/T21: unsigned param ids, sensor_set_mode, T21 tparams defaults, 9 T21 deviations (openimp #1201 #1202 #1204 #1222)
+
+Host-proven with the binary oracle against the vendor kos (not device-tested yet; device checks owed are listed in
+the issues).
+- #1201 (security) T31 `tisp_*_param_array_get/_set` compared `(param_id - BASE) >= N` signed: ids below BASE indexed
+  the tables with a negative offset (out-of-bounds kernel read/write from the netlink tuning path). Now unsigned like
+  tx-isp-t31.ko (e.g. `tisp_rdns_param_array_get` 0x596dc `sltiu`), 14 sites + the 40 compares of the
+  `tisp_param_operate_process` dispatcher; defog/mdns/sdns check the vendor id range first; awb/wdr return -1 for an
+  invalid id like the vendor (-EINVAL kept for NULL buffers). T21 `tisp_dpc_param_array_set` had the same signed
+  check. Oracle (out-of-range ids): 20/24 mismatches (2 faults) before, 24/24 equal after.
+- #1202 T31 `sensor_set_mode` was a stub; ported from tx-isp-t31.ko 0xcd04 (notify 0x200000d with arg 1, fills
+  the caller's sensor control state). No caller in the tuning code (vendor neither), behaviour unchanged.
+- #1204 T21 `tparams`/`tparams_day`/`tparams_night`: built-in defaults 0x4000..0x663f (5481 non-zero bytes) and the
+  153 directory pointers per object there were missing (zero/NULL); now from the vendor .data (generator
+  `tools/gen_t21_tparams_1204.py`, digest guard `tests/oracle_fix_1205_check.py`, +9.8 KB init data).
+- #1222 T21: `tiziano_gib_deir_ir_interpolation` read the four u32 IR thresholds as bytes (every IR value > 0
+  selected the high-IR set) and reprogrammed repeated zones; `tisp_dpc/dmsc/sdns/mdns_intp` first EV shift logical
+  (vendor `sra`); `tisp_ae_get_luma` signed area division; `tisp_dmsc_fc_par_cfg` signed 0x1118 clamp. All 8 rows
+  mismatch before, equal after. Oracle harness: KEEPV1 for unit-local callees (gcc -fipa-ra keeps `$v1` across the
+  call: 5 false rows) and vendor duplicate local names (`_ev`, 1 false row). The rest is classified in
+  oracle-triage-known.tsv. New: #1225 (T23 tparams defaults, cross-SoC of #1204), #1226 (T31 ctrl +0x30 source).
 
 ## 2026-12-05: T23 fast_start session without FrameSource, four lift bugs, MSCA flip proof (openimp #1206 #1213 #1205 #1182)
 
