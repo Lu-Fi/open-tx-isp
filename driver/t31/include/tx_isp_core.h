@@ -66,7 +66,7 @@ struct tisp_sensor_ctrl_state {
 	int (*set_dgain)(int);                  /* 0x90 */
 	int (*get_normal_fps)(void);            /* 0x94 */
 	int (*read_black_pedestal)(void);       /* 0x98 */
-	int (*set_mode)(int);                   /* 0x9c */
+	int (*set_mode)(int, struct tisp_sensor_ctrl_state *); /* 0x9c */
 	int (*set_wdr_mode)(int);               /* 0xa0 */
 	int (*fps_control)(int, struct tisp_sensor_ctrl_state *); /* 0xa4 */
 	int (*get_id)(void);                    /* 0xa8 */

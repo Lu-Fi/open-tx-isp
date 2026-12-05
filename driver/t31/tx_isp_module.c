@@ -2315,7 +2315,8 @@ static int sensor_set_analog_gain_short(int gain);
 static int sensor_set_digital_gain(int gain);
 static int sensor_get_normal_fps(void);
 static int sensor_read_black_pedestal(void);
-static int sensor_set_mode(int mode);
+static int sensor_set_mode(int mode, struct tisp_sensor_ctrl_state *ctrl);
+int tx_isp_notify(struct tx_isp_module *module, unsigned int notification, void *data);
 static int sensor_set_wdr_mode(int mode);
 int sensor_fps_control(int fps);
 static int sensor_fps_control_state(int fps,
@@ -2557,17 +2558,43 @@ static int sensor_read_black_pedestal(void) {
     return 0;
 }
 
-static int sensor_set_mode(int mode) {
-    /* Binary Ninja: Complex function that calls ISP IOCTL and copies sensor parameters */
+/*
+ * sensor_set_mode - vendor tx-isp-t31.ko .text 0xcd04 (openimp #1202).
+ * Sends TX_ISP_EVENT_SENSOR_RESIZE (0x200000d) with a 1-byte argument of 1
+ * through the core module notify, then fills the caller's sensor control
+ * state from the current sensor input (the same attr fields as
+ * sensor_fps_control_state) and stores the mode byte at +0.
+ * Error path like the vendor: print and return 0 without filling.
+ * The T31 tuning code never calls sensor_ctrl.set_mode (vendor neither:
+ * only sensor_init stores the pointer), so this is the vendor slot content.
+ */
+static int sensor_set_mode(int mode, struct tisp_sensor_ctrl_state *ctrl)
+{
+    struct tx_isp_video_in *video;
+    struct tx_isp_sensor_attribute *attr;
+    u8 arg = 1;
 
-    if (!ourISPdev || !ourISPdev->sensor) {
-        pr_debug("sensor_set_mode: No ISP device available\n");
-        return -1;
+    if (!ourISPdev || !ourISPdev->sensor ||
+        tx_isp_notify(NULL, TX_ISP_EVENT_SENSOR_RESIZE, &arg) != 0) {
+        pr_err("sensor_set_mode: sensor resize notify failed (arg %u)\n", arg);
+        return 0;
     }
 
-    /* This would set sensor mode and copy parameters to output structure */
-    pr_debug("sensor_set_mode: mode=%d\n", mode);
-    return mode; /* Return the mode value */
+    video = &ourISPdev->sensor->video;
+    attr = video->attr ? video->attr : &ourISPdev->sensor->attr;
+    *(u16 *)&ctrl->runtime[6] = (u16)video->mbus.width;
+    *(u16 *)&ctrl->runtime[8] = (u16)video->mbus.height;
+    *(u16 *)&ctrl->runtime[2] = (u16)attr->total_width;
+    *(u16 *)&ctrl->runtime[4] = (u16)attr->total_height;
+    ctrl->min_integration_time = attr->min_integration_time;
+    ctrl->max_integration_time = attr->max_integration_time;
+    ctrl->min_integration_time_short = attr->min_integration_time_short;
+    ctrl->max_integration_time_short = attr->max_integration_time_short;
+    /* vendor: +0x30 is loaded from attr +180 (max_integration_time), not the native field */
+    ctrl->max_integration_time_native = attr->max_integration_time;
+    ctrl->runtime[0] = (u8)mode;
+    ctrl->integration_time_limit = attr->integration_time_limit;
+    return 0;
 }
 
 static int sensor_set_wdr_mode(int mode) {
