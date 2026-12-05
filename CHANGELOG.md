@@ -13,6 +13,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Proof: 3.10 tx-isp-t31.ko byte-identical before/after (md5 b335900e); preprocessor output of the helper identical
   for 3.10.14 and 4.4.94, changed only for 7.3.6; kernel-7 compile against a 7.3.6 tree. Device check on a kernel-7
   T31 (frame time vs IMP_System_GetTimeStamp) is still open. Guard: tests/check_t31_raw_stamp_888.sh (+ --mutate).
+## 2026-12-05: T40 flip ends with the session, T41 tisp_suspend_all save list (openimp #1210 #1213)
+
+- T40 (#1210): an ISP H/V flip set in one session no longer applies in the next one. Vendor 1.3.1 tisp_main_init ->
+  Tzn_Msca_init_cfg (0x6bef4) memsets the MSCA state at every new session; the open driver kept the flip in the
+  0x1602c shadow value. The flip bits are now cleared at the last close of /dev/tx-isp (a flip set before stream on
+  still applies). Eufy T40XP A/B: vendor and open both start the next session unflipped; timps hflip=1 still flips;
+  guard `tests/check_t40_flip_session_1210.sh`.
+- T41 (#1213): `tisp_suspend_all` readable and vendor-equal (stock 0x1f520): the save list goes to `reg_list`
+  (the lift stored it at address 5580 = loop count + 5552), vmalloc size (n + 123) * 8 (the lift added 123 twice),
+  each register read at the address it records (the lift read 4 bytes further), the callback sum returned on all
+  paths. Unicorn oracle vs the vendor module 200/0 (before: 200/200, one mutant killed); guard
+  `tests/check_t41_suspend_all_1213.sh`. Not device-tested (system suspend path only).
 
 ## 2026-12-05: T41 lift bugs in AF/MSCA/IR-scaler helpers (openimp #1208 #1209 #1181)
 

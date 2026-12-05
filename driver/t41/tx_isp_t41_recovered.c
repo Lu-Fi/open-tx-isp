@@ -43530,143 +43530,60 @@ int32_t tisp_slake_all(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001f520 origin=fragment_seed original=tisp_suspend_all */
+/*
+ * openimp #1213: readable, vendor-equal (vendor tx-isp-t41.ko tisp_suspend_all 0x1f520..0x1f780).
+ * 28 tpm_cb entries of 3 words {size, save, restore}: the size callbacks add their register count
+ * to size, 123 is added for the core registers saved here, the save list (size * 8 bytes, pairs
+ * {address, value}) goes to reg_list (vendor 0x1f618 `sw v0,5552(s5)` = .bss reg_list; the lift
+ * stored it at address 28 + 5552 because s5 still held the loop count). Then the save callbacks
+ * fill the list through the cursor, followed by core 0x1000, 0x1008..0x115c and 0x0..0x8c.
+ * The lift also added 123 twice to the vmalloc size, read each register 4 bytes past the address
+ * it stored, and returned the pointer/difference instead of the callback sum on two paths.
+ * Returns the sum of the callback results (-14 per missing callback), minus 1 if vmalloc fails.
+ */
 int64_t tisp_suspend_all(uint32_t a0)
 {
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t a1 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t *s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+	uint32_t *tcb = (uint32_t *)(void *)tpm_cb_storage;
+	uint32_t size = 0;
+	uint32_t *cur;
+	uint32_t addr;
+	int32_t ret = 0;
+	int i;
 
-    a1 = (uintptr_t)t41_1144_7;
+	/* #1131: stock tx-isp-t41.ko 0x1f564..0x1f5b4 isp_printf(0, $LC3-era string, "tisp_suspend_all", 659) */
+	__asm__ volatile("" : : "r"((uintptr_t)(&LC3)));
+	isp_printf(0, t41_pf_42, t41_pf_209, 659);
 
-    s4 = (unsigned int *)&__pow2_lut;
-    s3 = (uintptr_t)&isp_printf;
-    s1 = (uint32_t *)&tpm_cb;
-    s2 = a0;
-    a0 = 0;
-    local_1c = 0;
+	for (i = 0; i < 28; i++) {
+		int32_t (*fn)(uint32_t, uint32_t *) = (int32_t (*)(uint32_t, uint32_t *))(uintptr_t)tcb[i * 3];
 
-    s0 = 0;
-    /* #1131: unresolved jalr s3 = isp_printf with the stock arguments (tx-isp-t41.ko 0x1f564..0x1f5b4: a1 $LC3, a2 .rodata+6856, a3 659) */
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC3))); isp_printf(0, t41_pf_42, t41_pf_209, 659); });
+		ret += fn ? fn(a0, &size) : -14;
+	}
+	size += 123;
+	cur = private_vmalloc(size << 3);
+	reg_list = (uint32_t)(uintptr_t)cur;
+	if (!cur)
+		return ret - 1;
+	memset(cur, 0, size << 3);
+	for (i = 0; i < 28; i++) {
+		int32_t (*fn)(uint32_t, uint32_t **) = (int32_t (*)(uint32_t, uint32_t **))(uintptr_t)tcb[i * 3 + 1];
 
-    s5 = 0;
-    s6 = s1;
-    s7 = 28;
-
-tisp_suspend_all0x6c:
-    v1 = *(uint32_t *)((char *)s1 + 0);
-
-    v0 = -14;
-    if (v1 == 0) { goto tisp_suspend_all0x84; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v1)   /* openimp #1114: stock 0x1d3ec/0x1d49c jalr v1 */(s2, &local_1c);
-
-tisp_suspend_all0x84:
-    s5 = s5 + 1;
-    s0 = (uintptr_t)s0 + (uintptr_t)v0;
-
-    s1 = (uintptr_t)s1 + 12;
-    if (s5 != s7) { goto tisp_suspend_all0x6c; }
-
-    local_1c = local_1c + 123;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)((local_1c + 123) << 3);
-
-    int _bc_v0_11 = v0 != 0;
-    *(uint32_t *)((char *)s5 + 5552) = v0;
-    if (_bc_v0_11) { goto tisp_suspend_all0xf0; }
-
-    s0 = (uintptr_t)s0 - 1;
-
-tisp_suspend_all0xc0:
-    return (int64_t)v0;
-
-tisp_suspend_all0xc4:
-    v0 = s0;
-
-    return (int64_t)v0;
-
-tisp_suspend_all0xf0:
-    local_18 = v0;
-    v0 = (uintptr_t)memset((uintptr_t)v0, 0, local_1c << 3);
-
-    s1 = 0;
-    s7 = 336;
-
-tisp_suspend_all0x118:
-    v0 = (uintptr_t)s6 + (uintptr_t)s1;
-
-    v1 = *(uint32_t *)((char *)v0 + 4);
-
-    v0 = -14;
-    if (v1 == 0) { goto tisp_suspend_all0x134; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v1)   /* openimp #1114: stock 0x1d3ec/0x1d49c jalr v1 */(s2, &local_18);
-
-tisp_suspend_all0x134:
-    s1 = s1 + 12;
-
-    s0 = (uintptr_t)s0 + (uintptr_t)v0;
-    if (s1 != s7) { goto tisp_suspend_all0x118; }
-
-    local_18 = local_18 + 4;
-    *(uint32_t *)((char *)local_18 + 0) = 4096;
-    s1 = local_18;
-    s7 = 4448;
-    local_18 = s1 + 4;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(4096);
-
-    *(uint32_t *)((char *)s1 + 0) = v0;
-    s1 = 4104;
-
-tisp_suspend_all0x17c:
-    local_18 = local_18 + 4;
-    *(uint32_t *)((char *)local_18 + 0) = s1;
-    s6 = local_18;
-    s1 = s1 + 4;
-    local_18 = s6 + 4;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s1);
-
-    *(uint32_t *)((char *)s6 + 0) = v0;
-    if (s1 != s7) { goto tisp_suspend_all0x17c; }
-
-    s1 = 0;
-    s7 = 144;
-
-tisp_suspend_all0x1b4:
-    local_18 = local_18 + 4;
-    *(uint32_t *)((char *)local_18 + 0) = s1;
-    s6 = local_18;
-    s1 = s1 + 4;
-    local_18 = s6 + 4;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s1);
-
-    *(uint32_t *)((char *)s6 + 0) = v0;
-    if (s1 != s7) { goto tisp_suspend_all0x1b4; }
-
-    v1 = *(uint32_t *)((char *)((char *)&reg_list));
-    v0 = local_18;
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    v1 = local_1c;
-    v1 = (uintptr_t)v1 << 3;
-
-    a1 = (uintptr_t)t41_1144_6;
-    if (v0 == v1) { goto tisp_suspend_all0xc0; }
-
-    v0 = (unsigned int *)(uintptr_t)isp_printf(2, t41_pf_211, t41_pf_209, 697, (uint32_t)(uintptr_t)v0, (uint32_t)(uintptr_t)v1);
-
-    goto tisp_suspend_all0xc4;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+		ret += fn ? fn(a0, &cur) : -14;
+	}
+	*cur++ = 0x1000;
+	*cur++ = system_reg_read(0x1000);
+	for (addr = 0x1008; addr != 0x1160; addr += 4) {
+		*cur++ = addr;
+		*cur++ = system_reg_read(addr);
+	}
+	for (addr = 0; addr != 0x90; addr += 4) {
+		*cur++ = addr;
+		*cur++ = system_reg_read(addr);
+	}
+	if ((uint32_t)((uintptr_t)cur - reg_list) != size << 3)
+		isp_printf(2, t41_pf_211, t41_pf_209, 697,
+			   (uint32_t)((uintptr_t)cur - reg_list), size << 3);
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001f744 origin=fragment_seed original=tisp_resume_all */

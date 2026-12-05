@@ -20619,6 +20619,17 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
     if (atomic_dec_return(&regtrace_tx_isp_open_count) <= 0) {
         atomic_set(&regtrace_tx_isp_open_count, 0);
         regtrace_t40_pipe_session_end();   /* #1207: stop a parked pipeline before the core reset */
+        /*
+         * openimp #1210: an ISP H/V flip ends with the session.  Vendor tx-isp-t40.ko 1.3.1
+         * tisp_main_init (0x1e2f8, once per core init of the next session) calls Tzn_Msca_init_cfg
+         * (0x6bef4), which memsets the 1860-byte mscaler_s0 state (hv_flip 0), so the next
+         * Tzn_Msca_cfg_load writes an unflipped 0x1602c.  The open path keeps the flip in the
+         * 0x1602c shadow value (tisp_hv_flip_enable) and its TISP bootstrap runs at the first ch0
+         * stream on, after an application's SetHVFLIP, so the flip bits (0..2 H, 4..6 V) are
+         * cleared here at the last close instead.  Device A/B (Eufy T40XP): vendor and open both
+         * start the next session unflipped; a flip set before stream on still applies.
+         */
+        regtrace_t40_msca_cfg_1602c_value &= ~0x77U;
         if (regtrace_t40_release_reset &&
             (regtrace_msca_ch_en == 0 || regtrace_msca_ch_en == ~0U))
             regtrace_t40_core_slake_reset();
