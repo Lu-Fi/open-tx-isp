@@ -310,14 +310,57 @@ def gen(a):
         out.append('NOP ' + ' '.join(nops))
     if calls:
         out.append('CALLS ' + ' '.join(('%s:0' % c) if QUIET.match(c) else ('%s:%d' % (c, callee_arity(a.src, c))) for c in calls))
+        # gcc -fipa-ra keeps values in $v1 across calls into functions of the same unit (system_reg_write_ae,
+        # openimp #1222): let 32-bit stubs leave $v1 alone when a callee is defined in our object
+        if any(c in osym and osym[c]['st_shndx'] != 'SHN_UNDEF' for c in calls):
+            out.append('KEEPV1')
     for vn, n, sz in glob:
         g = GLOBALS.get(n)
         if g and g[0] in ('ptr', 'bank') and sz == 4:    # a bank pointer whose vendor side reads the pointer too
             out.append('GLOBAL %s %s 4 p:0:%d' % (vn, n, g[1] if g[0] == 'ptr' else g[1][1])); continue
         if g and g[0] == 'size' and vn in ksym and n in osym:
             sz = min(g[1], ksym[vn]['st_size'], osym[n]['st_size'])
+        vn = vendor_dup_alias(ke, ksym[a.func], vn) or vn
         out.append('GLOBAL %s %s %d' % (vn, n, sz))
     open(a.out, 'w').write('\n'.join(out) + '\n'); return 0
+
+
+def vendor_dup_alias(ke, fs, name):
+    """A vendor local data name that exists more than once (static _ev in two units of tx-isp-t21.ko, openimp
+    #1222): return 'UNIQUE+0xOFF' for the instance the vendor function addresses through section-relative
+    HI16/LO16 pairs, None when the name is unique or no instance is addressed."""
+    import struct
+    st = ke.get_section_by_name('.symtab'); syms = [x for x in st.iter_symbols() if x.name]
+    inst = [x for x in syms if x.name == name and x['st_info']['type'] == 'STT_OBJECT']
+    if len(inst) < 2:
+        return None
+    sh = ke.get_section(fs['st_shndx']); rs = ke.get_section_by_name('.rel' + sh.name); code = sh.data()
+    if rs is None:
+        return None
+    lo, hi = fs['st_value'], fs['st_value'] + fs['st_size']; last_hi = {}; targets = set()
+    for r in sorted(rs.iter_relocations(), key=lambda r: r['r_offset']):
+        if not lo <= r['r_offset'] < hi or r['r_info_type'] not in (5, 6):
+            continue
+        sy = st.get_symbol(r['r_info_sym'])
+        if sy['st_info']['type'] != 'STT_SECTION':
+            continue
+        imm = struct.unpack_from('<I', code, r['r_offset'])[0] & 0xffff
+        if r['r_info_type'] == 5:
+            last_hi[sy['st_shndx']] = imm
+        elif sy['st_shndx'] in last_hi:
+            targets.add((sy['st_shndx'], ((last_hi[sy['st_shndx']] << 16) + (imm - 0x10000 if imm & 0x8000 else imm)) & 0xffffffff))
+    hit = [x for x in inst if any(sec == x['st_shndx'] and x['st_value'] <= t < x['st_value'] + max(x['st_size'], 1) for sec, t in targets)]
+    if len(hit) != 1:
+        return None
+    x = hit[0]; names = {}
+    for y in syms:
+        names[y.name] = names.get(y.name, 0) + 1
+    base = [y for y in syms if names[y.name] == 1 and y['st_shndx'] == x['st_shndx'] and y['st_info']['type'] == 'STT_OBJECT'
+            and y['st_value'] <= x['st_value']]
+    if not base:
+        return None
+    b = max(base, key=lambda y: y['st_value'])
+    return '%s+0x%x' % (b.name, x['st_value'] - b['st_value'])
 
 
 def vendor_callees(ke, fs):
