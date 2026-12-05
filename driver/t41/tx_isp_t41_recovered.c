@@ -43253,47 +43253,21 @@ tisp_params_copy0x1150:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001f05c origin=fragment_seed original=tisp_bypass_update */
+/* OEM: tisp_bypass_update */
 int32_t tisp_bypass_update(uint32_t a0, uint32_t a1)
 {
-    uint32_t *local_20 = 0;
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
+    const uint32_t *tgain = (const uint32_t *)&tgain_last;
+    uint32_t ct_ret;
 
-    v0 = 1;
+    *(uint8_t *)&force_triger = 1;
 
-    *(uint8_t *)((char *)((char *)&force_triger)) = v0;
-    a2 = *(uint32_t *)((char *)((char *)&ev_last));
-    a3 = *(uint32_t *)((char *)((char *)&ev_last + 0x4));
-    s2 = 0;
-    v0 = (unsigned int *)&tisp_long_ev_update;
-    local_20 = s2;
-    __builtin_memset(&local_20, 0, 0x18);
-    s0 = tisp_long_ev_update(a0, a1, a2, a3);
+    tisp_long_ev_update(a0, a1, ev_last[0], ev_last[1]);
+    tisp_long_tgain_update(a0, 0, tgain[0], tgain[1]);
+    ct_ret = tisp_ct_update(a0, 0, 0, 0);
+    tisp_short_ev_update(a0, ct_ret, sev_last[0], sev_last[1]);
+    tisp_short_tgain_update(a0, 0, stgain_last[0], stgain_last[1]);
 
-    a2 = *(uint32_t *)((char *)((char *)&tgain_last));
-    a3 = *(uint32_t *)((char *)((char *)&tgain_last + 0x4));
-    __builtin_memset(&local_20, 0, 0x18);
-    s0 = tisp_long_tgain_update(a0, s0, a2, a3);
-
-    __builtin_memset(&local_20, 0, 0x18);
-    s0 = tisp_ct_update(a0, s0, 0, 0);
-
-    a2 = *(uint32_t *)((char *)((char *)&sev_last));
-    a3 = *(uint32_t *)((char *)((char *)&sev_last + 0x4));
-    __builtin_memset(&local_20, 0, 0x18);
-    s0 = tisp_short_ev_update(a0, s0, a2, a3);
-
-    a2 = *(uint32_t *)((char *)((char *)&stgain_last));
-    a3 = *(uint32_t *)((char *)((char *)&stgain_last + 0x4));
-    __builtin_memset(&local_20, 0, 0x18);
-    tisp_short_tgain_update(a0, s0, a2, a3);
-
-    *(uint8_t *)((char *)((char *)&force_triger)) = 0;
+    *(uint8_t *)&force_triger = 0;
 
     return 0;
 }
@@ -90289,47 +90263,55 @@ Tiziano_adr_fpga0x11bc:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000053418 origin=fragment_seed original=tiziano_adr_algorithm */
-int32_t tiziano_adr_algorithm(uint32_t a0)
+/* Halfword view of the block at byte offset 1376 of the per-channel ADR parameter block. */
+struct t41_adr_seg_view {
+    uint16_t seg[6];        /* +0x00..+0x0a */
+    uint16_t unknown_1388;  /* not accessed here */
+    uint16_t sum01;         /* seg[0] + seg[1] */
+    uint16_t sum23;         /* seg[2] + seg[3] */
+    uint16_t seg4_copy;     /* copy of seg[4] */
+    uint16_t seg5_copy;     /* copy of seg[5] */
+};
+
+/* OEM: tiziano_adr_algorithm */
+int32_t tiziano_adr_algorithm(uint32_t channel)
 {
-    uint32_t *local_18 = 0;
-    uint32_t *local_28 = 0;
-    uint32_t a1 = 0;
-    uint32_t a2 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t *rodata_buf = 0;
+    uint32_t *interp_out = 0;
+    uint32_t loop_end = 0;
+    uintptr_t *params = 0;
+    const uint16_t *pair;
+    uint16_t *dst;
+    struct t41_adr_seg_view *view;
 
-    if (a0 >= ARRAY_SIZE(adr_info) || !adr_info[a0])
+    if (channel >= ARRAY_SIZE(adr_info) || !adr_info[channel])
         return -EINVAL;
-    s0 = *(uint32_t *)(uintptr_t)adr_info[a0];
-    s1 = a0;
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)&local_18, (void *)(uintptr_t)t41_ro_adr_algorithm_10252, 14);	/* #1169: stock .rodata+10252 */
+    params = (uintptr_t *)*(uint32_t *)(uintptr_t)adr_info[channel];
+    memcpy((void *)(uintptr_t)&rodata_buf, (void *)(uintptr_t)t41_ro_adr_algorithm_10252, 14);	/* #1169: stock .rodata+10252 */
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)func_interp1_short)(s0 + 1894, &adr_top_gam_x, &local_18, &local_28);
+    /* Cast kept: the prototype declares 6 arguments, the OEM call passes 4. */
+    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)func_interp1_short)(
+        (uintptr_t)(params + 1894), (uintptr_t)&adr_top_gam_x, (uintptr_t)&rodata_buf, (uintptr_t)&interp_out);
 
-    v0 = (unsigned int *)&local_28;
-    v1 = s0 + 1376;
-    a1 = s0 + 1388;
+    /* Pointer arithmetic on uintptr_t * (word scaled): destination starts at byte 5504. */
+    pair = (const uint16_t *)&interp_out;
+    dst = (uint16_t *)(params + 1376);
+    loop_end = (uint32_t)(params + 1388);
+    do {
+        uint32_t hi = pair[1];
+        uint32_t lo = pair[0];
 
-tiziano_adr_algorithm0x84:
-    a0 = *(uint16_t *)((char *)v0 + 2);
-    a2 = *(uint16_t *)((char *)v0 + 0);
-    v1 = v1 + 2;
-    v0 = v0 + 2;
-    a0 = a0 - a2;
+        dst += 4;
+        pair += 4;
+        dst[-1] = hi - lo;
+    } while (dst != (uint16_t *)loop_end);
 
-    *(uint16_t *)((char *)v1 + -2) = a0;
-    if (v1 != a1) { goto tiziano_adr_algorithm0x84; }
-
-    *(uint16_t *)((char *)s0 + 1394) = (*(uint16_t *)((char *)(s0) + 1384));
-    *(uint16_t *)((char *)s0 + 1396) = (*(uint16_t *)((char *)(s0) + 1386));
-    *(uint16_t *)((char *)s0 + 1390) = ((*(uint16_t *)((char *)(s0) + 1376)) + (*(uint16_t *)((char *)(s0) + 1378)));
-    *(uint16_t *)((char *)s0 + 1392) = ((*(uint16_t *)((char *)(s0) + 1380)) + (*(uint16_t *)((char *)(s0) + 1382)));
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)Tiziano_adr_fpga)(s1);
-
-    v0 = 0;
+    view = (struct t41_adr_seg_view *)((char *)params + 1376);
+    view->seg4_copy = view->seg[4];
+    view->seg5_copy = view->seg[5];
+    view->sum01 = view->seg[0] + view->seg[1];
+    view->sum23 = view->seg[2] + view->seg[3];
+    Tiziano_adr_fpga(channel);
 
     return 0;
 }
@@ -94183,49 +94165,27 @@ int tisp_mdns_addr_free(uint32_t a0)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000057124 origin=fragment_seed original=tisp_mdns_api_ai_par_push */
-uint32_t tisp_mdns_api_ai_par_push(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_mdns_api_ai_par_push */
+uint32_t tisp_mdns_api_ai_par_push(uint32_t idx, uintptr_t out_addr)
 {
-    uint32_t local_14 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t *out = (uint32_t *)out_addr;
+    uint32_t reg_base = (idx + 30) << 11;
+    uintptr_t *slot = (uintptr_t *)((char *)&mdns_info + (idx << 2));
+    uintptr_t *obj = (uintptr_t *)*slot;
+    uint8_t *inner = (uint8_t *)*obj;
+    uint32_t val;
 
-    v1 = (unsigned int *)&mdns_info;
-    v0 = a0 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
+    out[6] = inner[4];
+    out[7] = (uint32_t)system_reg_read(reg_base + 260) & 0xff;
+    out[8] = (uint32_t)system_reg_read(reg_base + 1040);
+    val = (uint32_t)system_reg_read(reg_base + 1056);
+    out[9] = val & 0xffff;
+    val = (uint32_t)system_reg_read(reg_base + 1056);
+    out[10] = val >> 16;
+    val = (uint32_t)system_reg_read(reg_base + 1024) & 0xff;
+    out[11] = val;
 
-    s0 = (a0 + 30) << 11;
-    s3 = s0 + 260;
-    *(uint32_t *)((char *)a1 + 24) = (*(uint8_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(v0) + 0)) + 0)) + 4));
-    s2 = a1;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(((a0 + 30) << 11) + 260);
-
-    *(uint32_t *)((uintptr_t)s2 + 28) = ((uintptr_t)v0 & 255);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s3);
-
-    s3 = s0 + 264;
-    *(uint32_t *)((char *)s2 + 32) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s0 + 264);
-
-    *(uint32_t *)((uintptr_t)s2 + 36) = ((uintptr_t)v0 & 65535);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s3);
-
-    *(uint32_t *)((uintptr_t)s2 + 40) = ((uintptr_t)v0 >> 16);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s0 + 256);
-
-    v0 = (uintptr_t)v0 & 255;
-
-    *(uint32_t *)((char *)s2 + 44) = v0;
-    s3 = local_20;
-    s2 = local_1c;
-    s0 = local_14;
-
-    return (uint32_t)v0;
+    return val;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000571f0 origin=fragment_seed original=tisp_ydns_pm_get_regsize */
@@ -94326,51 +94286,10 @@ static int t41_ydns_refresh_checked(uint32_t channel, uint32_t gain)
     return ret;
 }
 
-int32_t tisp_ydns_reg_cfg(uint32_t a0)
+/* OEM: tisp_ydns_reg_cfg */
+int32_t tisp_ydns_reg_cfg(uint32_t channel)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-    return t41_ydns_write_checked(a0);
-    }
-#endif
-    uint32_t a1 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-
-    s1 = (a0 + 256) << 8;
-    s3 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ydns_info) + 0)) + 0);
-    s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((a0 << 2) + (uintptr_t)&ydns_info) + 0)) + 4);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((a0 + 256) << 8) + 8, *(uint8_t *)((char *)(s3) + 0));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 16, ((*(uint8_t *)((char *)(s3) + 2)) << 4 & 16) | (*(uint8_t *)((char *)(s3) + 1) & 1));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 32, ((*(uint8_t *)((char *)((uintptr_t)s0) + 1)) << 8 & 768) | ((*(uint8_t *)((char *)((uintptr_t)s0) + 2)) << 12 & 12288) | (*(uint8_t *)((char *)((uintptr_t)s0) + 0)));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 36, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 40, a1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 64, ((*(uint8_t *)((char *)((uintptr_t)s0) + 12)) << 8) | ((*(uint8_t *)((char *)((uintptr_t)s0) + 13)) << 16) | (*(uint8_t *)((char *)((uintptr_t)s0) + 11)));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 68, a1);
-
-    /* asm: 57378:	8a050015 	lwl	a1,21(s0) */
-
-    /* asm: 57384:	9a050012 	lwr	a1,18(s0) */
-
-    t9 = s2;
-
-    a0 = s1 + 72;
-
-    /* asm: 5739c:	03200408 	jr.hb	t9 */
-
-    /* asm: 573a0:	27bd0028 	addiu	sp,sp,40 */
-
-    return 0;
+    return t41_ydns_write_checked(channel);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000573a4 origin=fragment_seed original=tisp_ydns_reg_trig */
@@ -106200,51 +106119,19 @@ int tisp_irsca_remove(struct platform_device *pdev)
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000063b2c origin=fragment_seed original=tisp_msca_crop_api */
-int32_t tisp_msca_crop_api(uint32_t a0, uint32_t a1)
+/* OEM: tisp_msca_crop_api */
+int32_t tisp_msca_crop_api(uint32_t isp_dev, uint32_t cfg_base)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    /* the 26-byte msca descriptor of output 4 */
+    uintptr_t cfg = cfg_base + 4 * 26;
 
-    s5 = (uintptr_t)&tisp_msca_para_calc;
-    s4 = (unsigned int *)&tisp_msca_curve_calc;
-    s1 = (uint32_t *)&tisp_msca_init_chx_cfg;
+    tisp_msca_para_calc(isp_dev, 4, cfg);
+    /* the stock call passes only the device; the prototype has more parameters */
+    ((int32_t (*)(uint32_t))(void *)tisp_msca_curve_calc)(isp_dev);
+    tisp_msca_init_chx_cfg(isp_dev, 0, cfg);
 
-    v1 = 26;
-    s2 = a0;
-    s8 = a1;
-    s0 = 0;
-    s7 = 3;
-
-tisp_msca_crop_api0x58:
-    s3 = (uintptr_t)s0 & 255;
-    local_10 = v1;
-    s0 = s0 + 1;
-    s6 = ((uintptr_t)s0 * (uintptr_t)v1) + s8;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_msca_para_calc)((uintptr_t)s2, (uintptr_t)s0 & 255, (uintptr_t)s6);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_msca_curve_calc)(s2);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_msca_init_chx_cfg)(s2, s3, s6);
-
-    v1 = local_10;
-    if (s0 != s7) { goto tisp_msca_crop_api0x58; }
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(983040 + 16, 1);
-
-    v1 = 1;
-
-    *(uint8_t *)((char *)((char *)&chx_shd_flags)) = v1;
+    system_reg_write(0xf0010, 1);
+    *(uint8_t *)&chx_shd_flags = 1;
 
     return 0;
 }
