@@ -563,6 +563,9 @@ def symtok(rng, v):
 def same_val(rv, ru, a, b):
     if a == b: return True
     if os.environ.get('ORACLE_NO_SYMTOK') or not (isinstance(a, int) and isinstance(b, int)): return False
+    from ko_emu import STACK_TOP, STACK_SZ
+    if STACK_TOP - STACK_SZ <= a < STACK_TOP and STACK_TOP - STACK_SZ <= b < STACK_TOP:
+        return True     # both point into the caller's own stack frame (a local passed by address; frame layouts differ)
     ta = symtok(rv, a); return ta is not None and ta == symtok(ru, b)
 
 
