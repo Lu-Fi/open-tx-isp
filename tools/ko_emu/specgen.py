@@ -42,6 +42,24 @@ def parse_proto(src, func, line):
     return ret, al
 
 
+_ARITY = {}
+
+
+def callee_arity(src, name):
+    """Number of arguments (max 4) of callee NAME from its prototype/definition in our unit, else 2.  Comparing more
+    argument registers than the callee takes compares leftover register garbage (triage 2026-12-05:
+    tisp_s_mdns_ratio(int) was recorded with 2 arguments, $a1 held a different stale pointer on each side)."""
+    if src not in _ARITY:
+        _ARITY[src] = open(src, errors='replace').read()
+    m = re.search(r'(?m)^[A-Za-z_][\w \t\*]*?\b%s\s*\(([^()]*)\)\s*[;{]' % re.escape(name), _ARITY[src])
+    if not m:
+        return 2
+    a = m.group(1).strip()
+    if '...' in a:
+        return 2
+    return 0 if a in ('', 'void') else min(4, a.count(',') + 1)
+
+
 def kind_ret(r):
     r = re.sub(r'\b(static|inline|__attribute__\(\(.*?\)\)|noinline|notrace)\b', '', r).strip()
     if r.endswith('void') and '*' not in r:
@@ -254,7 +272,7 @@ def gen(a):
     if nops:
         out.append('NOP ' + ' '.join(nops))
     if calls:
-        out.append('CALLS ' + ' '.join(('%s:0' % c) if QUIET.match(c) else ('%s:2' % c) for c in calls))
+        out.append('CALLS ' + ' '.join(('%s:0' % c) if QUIET.match(c) else ('%s:%d' % (c, callee_arity(a.src, c))) for c in calls))
     for vn, n, sz in glob:
         out.append('GLOBAL %s %s %d' % (vn, n, sz))
     open(a.out, 'w').write('\n'.join(out) + '\n'); return 0

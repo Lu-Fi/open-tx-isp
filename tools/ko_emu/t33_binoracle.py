@@ -504,6 +504,50 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
     return r.v0, r.v1, bufs, gls, stop, list(calllog)
 
 
+def data_ranges(emu):
+    """(sorted (addr, size, name) of the named data symbols (STT_OBJECT, size > 0), string-section ranges, emu) of one
+    loaded object, for symtok."""
+    st = emu.elf.get_section_by_name('.symtab'); out = []; strs = []
+    for sym in st.iter_symbols():
+        sh = sym['st_shndx']
+        if sym.name and sym['st_info']['type'] == 'STT_OBJECT' and sym['st_size'] and isinstance(sh, int) and sh in emu.secbase:
+            out.append((emu.secbase[sh] + sym['st_value'], sym['st_size'], sym.name))
+    for i, s in enumerate(emu.elf.iter_sections()):
+        if i in emu.secbase and s.name.startswith('.rodata.str'):
+            strs.append((emu.secbase[i], s['sh_size']))
+    return sorted(out), strs, emu
+
+
+def symtok(rng, v):
+    """symtok: an address inside a named data symbol -> (name, offset); inside a merged string section -> the string;
+    else None.  Two values compare equal when both sides point at the same offset of the same-named object (or at the
+    same string) although the two objects place it at different addresses (a global's address passed to a callee or
+    returned; triage 2026-12-05: 'calls f(0x80,0x100a0000) vs f(0x80,0x1000c368)', __init_waitqueue_head name strings)."""
+    import bisect
+    if not isinstance(v, int) or not rng: return None
+    syms, strs, emu = rng
+    for lo, n in strs:
+        if lo <= v < lo + n:
+            b = bytes(emu.uc.mem_read(v, min(256, lo + n - v)))
+            return ('str', b.split(b'\0')[0])
+    i = bisect.bisect_right(syms, (v, 1 << 40, '')) - 1
+    if i >= 0 and syms[i][0] <= v < syms[i][0] + syms[i][1]:
+        return (syms[i][2].split('.')[0], v - syms[i][0])        # gcc renames file statics name.NNNN: compare the base name
+    return None
+
+
+def same_val(rv, ru, a, b):
+    if a == b: return True
+    if os.environ.get('ORACLE_NO_SYMTOK') or not (isinstance(a, int) and isinstance(b, int)): return False
+    ta = symtok(rv, a); return ta is not None and ta == symtok(ru, b)
+
+
+def same_calls(rv, ru, cv, cu):
+    if cv == cu: return True
+    if len(cv) != len(cu): return False
+    return all(x[0] == y[0] and len(x) == len(y) and all(same_val(rv, ru, p, q) for p, q in zip(x[1:], y[1:])) for x, y in zip(cv, cu))
+
+
 def ret_of(ret, v0, v1):
     return {'v0': v0, 'u8': v0 & 0xff, 'u16': v0 & 0xffff, 's16': v0 & 0xffff, 'v0v1': (v0, v1), 'none': None}[ret]
 
@@ -566,6 +610,7 @@ def main():
     fns, gl, vec = parse(a.spec)
     try:
         oem = KoEmu(a.oem, hle=KERNEL_HLE, max_insns=a.max_insns); our = KoEmu(a.our, hle=KERNEL_HLE, max_insns=a.max_insns)
+        rng_v, rng_u = data_ranges(oem), data_ranges(our)
     except Exception as ex:  # noqa: BLE001
         print('t33_binoracle: setup error: %s' % ex); return 2
     from unicorn.mips_const import UC_MIPS_REG_A0 as A0
@@ -715,7 +760,7 @@ def main():
                 diff = 'stopped: vendor %s, ours %s' % (ro[4], ru[4])
                 if os.environ.get('ORACLE_SHOW_FAULTS'):
                     diff += ' (case %d; calls vendor %s .. %s ours %s .. %s)' % (case, ro[5][:4], [c[0] for c in ro[5]][-6:], ru[5][:4], [c[0] for c in ru[5]][-6:])
-            elif ret_of(ret, ro[0], ro[1]) != ret_of(ret, ru[0], ru[1]):
+            elif ret_of(ret, ro[0], ro[1]) != ret_of(ret, ru[0], ru[1]) and not (ret == 'v0' and same_val(rng_v, rng_u, ro[0], ru[0])):
                 kind = 'ret'; diff = 'return vendor %s ours %s' % (ret_of(ret, ro[0], ro[1]), ret_of(ret, ru[0], ru[1]))
             elif ro[2] != ru[2]:
                 kind = 'ptr'; i = next(k for k in range(len(ro[2])) if ro[2][k] != ru[2][k])
@@ -723,7 +768,7 @@ def main():
                 diff = 'pointer arg %d byte +%#x vendor %02x ours %02x' % (i, j, ro[2][i][j], ru[2][i][j])
                 if os.environ.get('ORACLE_SHOW_FAULTS'):
                     diff += ' (case %d, %d B block)' % (case, len(ro[2][i]))
-            elif ro[5] != ru[5]:
+            elif not same_calls(rng_v, rng_u, ro[5], ru[5]):
                 kind = 'calls'; diff = 'calls vendor %s ours %s' % (['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ro[5]],
                                                     ['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ru[5]])
             elif ro[3] != ru[3]:
