@@ -27,6 +27,16 @@ are unchanged (`t23_zrt_oracle` OK 2, `t23_vfp_oracle` OK 21). `fast_start=0` / 
   2 streamon / 2 streamoff executed (origin/next: 1 / 1); M2 `rmmod sensor` rc 0 with only the prime; M3 2560x1920x4
   and 5000x1080 refused without DMA, streamer then normal; 5 reload cycles adopt + snapshot 200; `fast_start=0` same
   dmesg message set and snapshots as origin/next; 0 oops. Pre-existing findings filed: openimp #1205, #1206.
+## 2026-12-05: T41 night picture range like the vendor (openimp #1198)
+
+- The day/night parameter-bank switch (`t41_dn_bank` work item) now does the two steps of stock
+  `tisp_day_or_night_event` it lacked: the GIB refresh of the new bank (`tisp_gib_dn_params_refresh(ch, night)`,
+  step 19) and the CSC-CR output range chosen by bytes 34/35 of the bank (stretch / compress / default / off, step 18;
+  shared with the init as `t41_csccr_select_bank`, read-only param `csccr_mode`). Default `t41_dn_bank` 0xfffff.
+  Before, the sc5336 night bank's range stretch (Y x1.164 - 16) never applied: at the same night exposure
+  (IT 250, 1x) the open picture had black +14.6 Y and highlights x0.93 against the vendor.
+- Device (Cinnado T41NQ .34, light box, runtime ko, phase t40n both stacks): #332 matched-night shadow ratio
+  1.276 -> 1.000, frame mean +12.1 -> -0.0, p10 22 -> 8 (vendor 8); night default AE Y 82.1 vs vendor 81.8.
 
 ## 2026-12-05: OIMP Plus `dn_vis` figure on T21 / T23 (openimp #1162)
 
