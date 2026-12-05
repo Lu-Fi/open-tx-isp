@@ -900,6 +900,18 @@ module_param(awb_hold_last, uint, 0644);
 MODULE_PARM_DESC(awb_hold_last, "oimp_awb_plus: AWB update without weighted zone: 0 = vendor calibrated fallback point (default), 1 = hold the last good point (beyond vendor)");
 static struct tx_isp_awb_hold t20_awb_hold;
 module_param_named(awb_hold_held, t20_awb_hold.held, uint, 0444);
+/* oimp_awb_plus gray-world fallback and saturation weight on the Apical AWB (openimp #1133 C2 / C, default 0 = stock;
+ * driver/common/tx_isp_awb_apical.h) */
+#include "../common/tx_isp_awb_apical.h"
+static unsigned int awb_gw_fallback;
+module_param(awb_gw_fallback, uint, 0644);
+MODULE_PARM_DESC(awb_gw_fallback, "oimp_awb_plus: AWB update without weighted zone: 0 = vendor calibrated point (default), 1 = gray world, 2 = hold the last good point, 3 = gray world, else hold (beyond vendor)");
+static unsigned int awb_sat_weight;
+module_param(awb_sat_weight, uint, 0644);
+MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: saturated zones weigh less: 0 = vendor (default), 1 = min/max, 2 = min/mean (beyond vendor)");
+static struct tx_isp_awb_apical_gw t20_awb_gw;
+module_param_named(awb_gwfb_used, t20_awb_gw.used, uint, 0444);
+module_param_named(awb_gwfb_gw_fail, t20_awb_gw.failed, uint, 0444);
 /* CCM light source in use (ccm ctx +92: 1 = A, 2 = D40, 3 = D50, 0 = identity at high gain), openimp #246 */
 static unsigned int t20_ccm_last_light_source = 3;
 module_param(t20_ccm_last_light_source, uint, 0444);
@@ -16811,6 +16823,25 @@ static int32_t set_integrator_ae(void *ae, int32_t unused, int32_t integrator_a,
 	return 0;
 }
 
+/*
+ * oimp_ae_plus (openimp #1188, OIMP Plus, beyond vendor, default 0 = vendor): ae_speed on the Apical AE,
+ * driver/common/tx_isp_ae_speed_apical.h.  T10 builds this file too (driver/t10/tx_isp_t10_firmware.c).
+ */
+#include "../common/tx_isp_ae_speed_apical.h"
+static int t20_ae_speed;
+module_param_named(ae_speed, t20_ae_speed, int, 0644);
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed: 0 = vendor (default), 1 = clipped pictures fall faster, 2 = fast, 3 = custom (ae_speed_dn / ae_speed_boost); beyond vendor");
+static unsigned int t20_ae_speed_custom[2];
+module_param_named(ae_speed_dn, t20_ae_speed_custom[0], uint, 0644);
+MODULE_PARM_DESC(ae_speed_dn, "oimp_ae_plus set 3: fall step gain Q8 (256 = vendor, 256..2048, 0 = 256)");
+module_param_named(ae_speed_boost, t20_ae_speed_custom[1], uint, 0644);
+MODULE_PARM_DESC(ae_speed_boost, "oimp_ae_plus set 3: extra fall gain Q8 at a fully clipped picture (x top-bin share^2, <= 4096, 0 = 512)");
+static struct tx_isp_ae_apical t20_ae_apical;
+module_param_named(ae_speed_runs, t20_ae_apical.runs, uint, 0444);
+module_param_named(ae_speed_boosted, t20_ae_apical.boosted, uint, 0444);
+module_param_named(ae_speed_clamped, t20_ae_apical.clamped, uint, 0444);
+module_param_named(ae_speed_k, t20_ae_apical.k, int, 0444);
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002bc0c origin=model_output original=ae_calculate_exposure */
 int32_t ae_calculate_exposure(int32_t *ae_fsm)
 {
@@ -16832,6 +16863,9 @@ int32_t ae_calculate_exposure(int32_t *ae_fsm)
 		int32_t corr_lo = ae->integrator_a;
 		int32_t corr_hi = ae->integrator_b;
 		int32_t lut_sign;
+		/* openimp #1188 oimp_ae_plus: fall-only step boost, ae_speed 0 = vendor step */
+		int32_t ae_step = tx_isp_ae_apical_step(t20_ae_speed, t20_ae_speed_custom[0], t20_ae_speed_custom[1],
+			ae->target_log2, ae->hist, ae->hist_total, pi_coeff, &t20_ae_apical);
 
 		lut_sign = pi_coeff >> 31;
 
@@ -16840,7 +16874,7 @@ int32_t ae_calculate_exposure(int32_t *ae_fsm)
 			uint64_t prod = (uint64_t)(uint32_t)pi_coeff * (uint64_t)(uint32_t)gain_sum;
 			int32_t prod_lo = (int32_t)prod;
 			int32_t prod_hi = (int32_t)(prod >> 32);
-			int32_t target_log2 = ae->target_log2;
+			int32_t target_log2 = ae_step;
 			int32_t hi_adj = lut_sign * gain_sum + prod_hi;
 			int32_t sum_lo = target_log2 + (int32_t)ae->exposure_correction_lo;
 			int32_t sum_hi = ((uint32_t)sum_lo < (uint32_t)target_log2 ? 1 : 0) + (target_log2 >> 31) + (int32_t)ae->exposure_correction_hi;
@@ -16875,7 +16909,7 @@ int32_t ae_calculate_exposure(int32_t *ae_fsm)
 		 * tbl146[0] (s2/s5) as divisor.  The recovery divided the low
 		 * word by the high word (0 -> division by zero, exposure 0:
 		 * OEM AE stuck at minimum exposure). */
-		int32_t target_log2_2 = ae->target_log2;
+		int32_t target_log2_2 = ae_step;
 		int32_t total_lo = target_log2_2 + ae_fsm[6];
 		int32_t total_hi = ((uint32_t)total_lo < (uint32_t)target_log2_2 ? 1 : 0) + (target_log2_2 >> 31) + ae_fsm[7];
 		int64_t numerator = (int64_t)(((uint64_t)(uint32_t)total_hi << 32) | (uint32_t)total_lo);
@@ -17748,6 +17782,7 @@ static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm, const u32 *zone_stats
 	 * before reading 225 two-word zones.  The recovered C lost that term;
 	 * 0x740 is configuration space, while live AWB zones begin at 0x8740.
 	 */
+	tx_isp_awb_apical_gw_begin(&t20_awb_gw);
 	for (zone = 0; zone < 225; zone++) {
 		u32 packed = zone_stats ? zone_stats[zone * 2] :
 			APICAL_READ_32(0x8740 + zone * 8);
@@ -17775,6 +17810,9 @@ static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm, const u32 *zone_stats
 			continue;
 		mesh_rg = 0xffffU / scaled_rg;
 		mesh_bg = 0xffffU / scaled_bg;
+		if (awb_gw_fallback & 1)	/* #1133 C2, default off */
+			tx_isp_awb_apical_gw_zone(&t20_awb_gw, mesh_rg, mesh_bg,
+				mesh_rg >= low_rg && mesh_rg <= high_rg && mesh_bg >= low_bg && mesh_bg <= high_bg);
 		if (mesh_rg < low_rg || mesh_rg > high_rg ||
 		    mesh_bg < low_bg || mesh_bg > high_bg)
 			continue;
@@ -17792,6 +17830,7 @@ static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm, const u32 *zone_stats
 		}
 		if (mesh_weight < 0x3c)
 			continue;
+		mesh_weight = tx_isp_awb_apical_satw(awb_sat_weight, mesh_weight, mesh_rg, mesh_bg);	/* #1133 C, default off */
 		/* OEM uses population as a validity gate, not an averaging weight. */
 		weighted_rg += (u64)mesh_weight * mesh_rg;
 		weighted_bg += (u64)mesh_weight * mesh_bg;
@@ -17840,7 +17879,13 @@ static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm, const u32 *zone_stats
 		average_bg = div64_u64(weighted_bg + total_weight / 2,
 				       total_weight);
 	}
-	tx_isp_awb_hold_point(awb_hold_last, no_zone, &average_rg, &average_bg, &t20_awb_hold);	/* #1133 A' */
+	{
+		/* #1133 C2: gray world first (awb_gw_fallback bit 0), else the hold point (bit 1 or awb_hold_last) */
+		bool gw_ok = no_zone && tx_isp_awb_apical_gw_point(awb_gw_fallback, &t20_awb_gw, &average_rg, &average_bg);
+
+		tx_isp_awb_hold_point(awb_hold_last || (awb_gw_fallback & 2), no_zone && !gw_ok, &average_rg, &average_bg,
+				      &t20_awb_hold);	/* #1133 A' */
+	}
 	/* #358: as OEM (CT from the fifo-smoothed point, get_point()), the
 	 * fallback point takes its CT after the filter below: per update it
 	 * flips with the zone mean around table 224[row] (2865 K / 5000 K on

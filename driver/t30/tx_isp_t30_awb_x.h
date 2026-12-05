@@ -12,4 +12,12 @@
 
 extern unsigned int awb_hold_last;
 extern struct tx_isp_awb_hold t30_awb_hold;
+/* oimp_awb_plus gray-world fallback (C2) and saturation weight (C) on the Apical AWB: common/tx_isp_awb_apical.h */
+#include "../common/tx_isp_awb_apical.h"
+extern unsigned int awb_gw_fallback, awb_sat_weight;
+extern struct tx_isp_awb_apical_gw t30_awb_gw;
+
+/* oimp_ae_plus (openimp #1188): ae_speed on the Apical AE, driver/common/tx_isp_ae_speed_apical.h; the step
+ * ae_calculate_exposure feeds into its accumulator (returns step unchanged with ae_speed 0 = vendor) */
+int t30_ae_speed_step(int step, const unsigned int *hist, unsigned int total, int k);
 #endif

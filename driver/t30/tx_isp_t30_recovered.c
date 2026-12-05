@@ -38412,6 +38412,8 @@ int32_t ae_calculate_exposure(uintptr_t a0)
 			       (uint32_t)*(int32_t *)(ctx + 740);
 		int64_t *acc = (int64_t *)&ae[6];
 		int64_t *pending = (int64_t *)&ae[8];
+		/* openimp #1188 oimp_ae_plus: fall-only step boost (tx_isp_t30_ae_x.c), ae_speed 0 = vendor step */
+		int32_t step = t30_ae_speed_step(ae[4], (const uint32_t *)&ae[0x30 / 4], (uint32_t)ae[0x430 / 4], k);
 
 		sum += (uint32_t)log2_fixed_to_fixed((uint32_t)APICAL_READ_32(0x40114) >> 16, 0, 16);
 		if (*pending) {
@@ -38420,13 +38422,13 @@ int32_t ae_calculate_exposure(uintptr_t a0)
 		} else {
 			/* multu k,sum + (k >> 31) * sum: s64 k times the unsigned 32-bit sum */
 			int64_t limit = (int64_t)((uint64_t)(int64_t)k * (uint64_t)sum);
-			int64_t cand = *acc + (int64_t)ae[4];
+			int64_t cand = *acc + (int64_t)step;
 
 			*acc = cand > limit ? limit : cand;
 		}
 		if (*acc < 0)
 			*acc = 0;
-		exposure = (int32_t)div64_s64((int64_t)ae[4] + *acc, (int64_t)k);
+		exposure = (int32_t)div64_s64((int64_t)step + *acc, (int64_t)k);
 		if (exposure < 0)
 			exposure = 0;
 		T30_STAB32(16) = math_exp2(exposure, 16, 6);
@@ -39482,6 +39484,7 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *arg1)
 	uint16_t wb_bg[226], wb_rg[226];
 	uint8_t inbox[228], w_a[228], w_b[228], known0[228], valid[228];
 	uint32_t n, i, j, cols, rows, ct, sum, avg_a, avg_b, cnt, r, b;
+	int gw_ok = 0;	/* #1133 C2 */
 	uint32_t min_x, min_y, max_x, max_y;
 	int32_t share_a, share_b, temp;
 	uint16_t *mesh, pt[4];
@@ -39735,6 +39738,9 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *arg1)
 	}
 
 	/* weighted average point */
+	if (awb_sat_weight)	/* #1133 C, default off */
+		for (i = 0; (i & 0xffff) < n; i++)
+			w[i] = tx_isp_awb_apical_satw(awb_sat_weight, w[i], ZX(i), ZY(i));
 	sum = 0;
 	for (i = 0; (i & 0xffff) < n; i++)
 		sum += w[i];
@@ -39752,6 +39758,12 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *arg1)
 			r = 0x100;
 			b = 0x100;
 		}
+		if (awb_gw_fallback & 1) {	/* #1133 C2, default off: gray world over every zone with a ratio */
+			tx_isp_awb_apical_gw_begin(&t30_awb_gw);
+			for (i = 0; (i & 0xffff) < n; i++)
+				tx_isp_awb_apical_gw_zone(&t30_awb_gw, ZX(i), ZY(i), valid[i]);
+			gw_ok = tx_isp_awb_apical_gw_point(awb_gw_fallback, &t30_awb_gw, &r, &b);
+		}
 	} else {
 		r = 0;
 		b = 0;
@@ -39763,7 +39775,7 @@ int32_t awb_calc_avg_weighted_gr_gb_mesh(int32_t *arg1)
 		r /= sum;
 		arg1[0xf] = b;
 		arg1[0xe] = r;
-	} tx_isp_awb_hold_point(awb_hold_last, sum == 0, &r, &b, &t30_awb_hold);	/* #1133 A', default off */
+	} tx_isp_awb_hold_point(awb_hold_last || (awb_gw_fallback & 2), sum == 0 && !gw_ok, &r, &b, &t30_awb_hold);	/* #1133 A' / C2, default off */
 	if (hot && t30_lut16(0xe6, 2) != 0) {
 		r = (t30_lut16(0xe6, 0) * r) / t30_lut16(0xe6, 2);
 		b = (t30_lut16(0xe6, 1) * b) / t30_lut16(0xe6, 2);

@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: OIMP Plus on T10 / T20 / T30 (openimp #1188, #1133)
+
+- `ae_speed` (oimp_ae_plus) on the Apical AE of T10 / T20 / T30: fall-only step boost scaled by the clipped share, one stop
+  per run at most, sets 0-3, default 0 = vendor (`driver/common/tx_isp_ae_speed_apical.h`, hooks in `ae_calculate_exposure`;
+  host test `ae_speed_apical_host`; T30 `t30_ae_balanced_check` 464/464 vendor-equal with the switch off).
+- `awb_gw_fallback` (gray world / hold / both) and `awb_sat_weight` (T32 saturation factor) on the Apical AWB of T10 / T20 /
+  T30, default 0 = vendor (`driver/common/tx_isp_awb_apical.h`, hooks in `awb_calc_avg_weighted_gr_gb_mesh`; host test
+  `awb_apical_host`).
+
 ## 2026-12-04: T41 de-lift, Opus pass over the remaining SKIP list (openimp #539)
 
 - `driver/t41/tx_isp_t41_recovered.c`: per-frame exposure fan-out `tisp_long_ev_update`, `tisp_short_ev_update`,

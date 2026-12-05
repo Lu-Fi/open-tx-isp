@@ -94,6 +94,8 @@ void *ae_calculate_target(int32_t *arg1);
 uint32_t ae_calculate_exposure_ratio(int32_t *arg1);
 int32_t ae_calculate_exposure(uintptr_t a0);
 uint32_t ae_read_full_histogram_data(uintptr_t a0);
+/* oimp_ae_plus hook (#1188) with ae_speed 0 = vendor: the step passes unchanged */
+static int t30_ae_speed_step(int step, const unsigned int *h, unsigned int n, int k) { (void)h; (void)n; (void)k; return step; }
 #include "ae.c"
 static uint32_t xorshift(uint32_t s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
 int main(void)
