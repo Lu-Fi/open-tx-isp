@@ -21799,10 +21799,12 @@ uint32_t tiziano_gib_deir_ir_interpolation(uint32_t ir_value)
 	uint32_t next_zone;
 	uint32_t zone;
 
-	ir_low = gib_ir_point[0];
-	ir_high = gib_ir_point[3];
-	ir_mid_low = gib_ir_point[1];
-	ir_mid_high = gib_ir_point[2];
+	/* gib_ir_point holds four u32 thresholds (vendor .text 0x16e04: lw 0/4/8/12);
+	 * it was indexed as bytes (openimp #1222) */
+	ir_low = ((const uint32_t *)gib_ir_point)[0];
+	ir_high = ((const uint32_t *)gib_ir_point)[3];
+	ir_mid_low = ((const uint32_t *)gib_ir_point)[1];
+	ir_mid_high = ((const uint32_t *)gib_ir_point)[2];
 
 	if (ir_high < ir_value) {
 		deir_flag = 0;
@@ -21820,18 +21822,15 @@ uint32_t tiziano_gib_deir_ir_interpolation(uint32_t ir_value)
 
 	zone = deir_flag;
 
-	/* Remember the last programmed zone.  Repeating zones 2 and 4 still
-	 * fall through to the register programming below, as in the object. */
-	if (zone != 0) {
-		if (zone != 2) {
-			if (zone != 4 || deir_flag_last != zone)
-				deir_flag_last = zone;
-		} else if (deir_flag_last != zone) {
-			deir_flag_last = zone;
-		}
-	} else if (deir_flag_last != 0) {
-		deir_flag_last = zone;
+	/* Remember the last programmed zone.  Vendor tx-isp-t21.ko .text
+	 * 0x16e64..0x16ea8: a repeated zone 0, 2 or 4 returns the zone without
+	 * reprogramming; zones 1 and 3 (interpolated) always reprogram
+	 * (openimp #1222). */
+	if (zone == 0 || zone == 2 || zone == 4) {
+		if (deir_flag_last == zone)
+			return zone;
 	}
+	deir_flag_last = zone;
 
 	if (zone < 5) {
 		switch (zone) {
@@ -22792,7 +22791,7 @@ int32_t tisp_dmsc_fc_par_cfg(void)
 	val = par[4] + t1_thres;
 	system_reg_write(0x1114, ((val + par[5]) << 16) | val);
 	val = par[4] + par[5] + t1_thres + par[6];
-	if (val < 0x1000)
+	if ((int32_t)val < 0x1000)	/* vendor: slti (signed), openimp #1222 */
 		system_reg_write(0x1118, val);
 	else
 		system_reg_write(0x1118, 0xfff);
@@ -22806,7 +22805,7 @@ int32_t tisp_dmsc_intp(uint32_t gain)
     uint32_t gain_int = (int32_t)gain >> 16;
     uint32_t gain_frac = gain & 0xffff;
 
-    dmsc_hv_thres_1_intp = tisp_simple_intp(gain >> 16, gain & 0xffff, &dmsc_hv_thres_1_array);
+    dmsc_hv_thres_1_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_hv_thres_1_array);
     dmsc_hv_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_hv_stren_array);
     dmsc_aa_thres_1_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_aa_thres_1_array);
     dmsc_aa_stren_intp = tisp_simple_intp(gain_int, gain_frac, &dmsc_aa_stren_array);
@@ -24221,7 +24220,7 @@ int32_t tisp_sdns_intp(uint32_t gain)
     uint32_t gain_int = (int32_t)gain >> 16;
     uint32_t gain_frac = gain & 0xffff;
 
-    sdns_y_dtl_thres_intp = tisp_simple_intp(gain >> 16, gain & 0xffff, &sdns_y_dtl_thres_array);
+    sdns_y_dtl_thres_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dtl_thres_array);
     sdns_y_fus_slope_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_fus_slope_array);
     sdns_y_lum_divop_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_lum_divop_array);
     sdns_y_dtl_segop_intp = tisp_simple_intp(gain_int, gain_frac, &sdns_y_dtl_segop_array);
@@ -26466,7 +26465,7 @@ int32_t tisp_mdns_intp(uint32_t gain)
     uint32_t gain_int = (int32_t)gain >> 16;
     uint32_t gain_frac = gain & 0xffff;
 
-    mdns_sta_size_intp = tisp_simple_intp(gain >> 16, gain & 0xffff, &mdns_sta_size_array);
+    mdns_sta_size_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_sta_size_array);
     mdns_pbt_size_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_pbt_size_array);
     mdns_y_sad_thres_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sad_thres_array);
     mdns_y_sta_thres_intp = tisp_simple_intp(gain_int, gain_frac, &mdns_y_sta_thres_array);
@@ -27796,7 +27795,7 @@ int32_t tisp_dpc_intp(uint32_t gain)
     uint32_t gain_int = (int32_t)gain >> 16;
     uint32_t gain_frac = gain & 0xffff;
 
-    dpc_s_text_thres_intp = tisp_simple_intp(gain >> 16, gain & 0xffff, &dpc_s_text_thres_array);
+    dpc_s_text_thres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_s_text_thres_array);
     dpc_d_m1_level_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m1_level_array);
     dpc_d_m1_l0_fthres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m1_l0_fthres_array);
     dpc_d_m1_l0_dthres_intp = tisp_simple_intp(gain_int, gain_frac, &dpc_d_m1_l0_dthres_array);
@@ -30352,7 +30351,8 @@ uint8_t tisp_ae_get_luma(uint8_t *luma_out)
 		sum += i * hist_val;
 	}
 
-	denom = (sensor->height * sensor->width) / 4;
+	/* vendor .text 0x2d714: signed 'div' of height * width by 4 (openimp #1222) */
+	denom = (uint32_t)((int32_t)(sensor->height * sensor->width) / 4);
 	result = denom ? (uint8_t)(sum / denom) : 0;
 	*luma_out = result;
 	return result;
