@@ -112518,10 +112518,52 @@ ispcore_frame_channel_streamoff0x1d0:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/*
+ * Antiflicker rows of the vendor ISP INFO page (openimp #1218), the block of OEM isp_info_show.isra.4
+ * (tx-isp-t40.ko 1.3.1 0x77260..0x7764c): tisp_g_antiflick(ch, {mode, freq byte at +4}); mode 0 ->
+ * "disable" freq 0, 2 -> "auto", else "normal" (freq byte); then a 240-byte zeroed table,
+ * tisp_get_antiflicker_step(ch, table, &step) == 0 -> "Antiflicker nodes: %d: step : " (step + 1),
+ * "%d. " per u16 entry 0..step, "\n"; table freed.  The vendor memsets the kmalloc result before its
+ * NULL check; here the allocation is checked first.
+ */
+static void t40_isp_info_antiflicker_show(struct seq_file *m, uint32_t ch)
+{
+    int32_t af[2] = { 0, 0 };
+    const char *mode;
+    uint32_t freq = 0;
+    uint16_t *table;
+    int16_t step = 0;
+
+    tisp_g_antiflick((int32_t)ch, af);
+    if (af[0] == 0) {
+        mode = "disable";
+    } else {
+        mode = af[0] == 2 ? "auto" : "normal";
+        freq = *((uint8_t *)af + 4);
+    }
+    seq_printf(m, "Antiflicker : %s freq: %d\n", mode, freq);
+    table = kzalloc(240, GFP_KERNEL);
+    if (!table)
+        return;
+    if (tisp_get_antiflicker_step(ch, (int32_t)(uintptr_t)table, &step) == 0) {
+        int i;
+
+        seq_printf(m, "Antiflicker nodes: %d: step : ", (uint16_t)step + 1);
+        for (i = 0; i <= (uint16_t)step && i < 120; ++i)
+            seq_printf(m, "%d. ", table[i]);
+        seq_printf(m, "\n");
+    }
+    kfree(table);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000076354 origin=reference_derived original=dump_isp_info_open */
 /* RC2: /proc/jz/isp/isp-m0 content (what timps' day/night parser reads).  Values come from the
  * vendor AE state when the vendor chain has written the sensor at least once, else from the
  * hand-written soft AE. */
+/* Deliberate replacement of the vendor page (openimp #1218): the open T40 runs the soft AE by default
+ * (vendor_ae=0), so the vendor isp_info_show (tisp_g_ae_exprinfo_attr of the vendor AE) would publish AE
+ * values that do not drive the sensor - timps' day/night reads AeIntegrationTime/TotalGainDb from here.
+ * Vendor rows that are true on the open stack are printed in the vendor format (antiflicker). */
 static int t40_isp_status_show(struct seq_file *m, void *unused)
 {
     uint32_t w = 0, h = 0, it, again_log2, again_x1024, min_it, max_it, rep_ag, isp_dgain;
@@ -112549,6 +112591,7 @@ static int t40_isp_status_show(struct seq_file *m, void *unused)
     seq_printf(m, "SENSOR OUTPUT HEIGHT : %u\n", h);
     seq_printf(m, "ISP Runing Mode : %s\n", READ_ONCE(regtrace_running_mode) ? "night" : "day");
     seq_printf(m, "SENSOR Integration Time : %u\n", it);
+    t40_isp_info_antiflicker_show(m, 0);
     seq_printf(m, "********* Ae Expr Info *********\n");
     seq_printf(m, "AeIntegrationTime : %u\n", it);
     seq_printf(m, "AeAGain : %u\n", again_x1024);

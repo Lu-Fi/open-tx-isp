@@ -1052,3 +1052,18 @@ never crashed. Guard: `tests/check_t40_frame_ts.sh`.
 writes the step words of the parsed AE bank (`spd[0]/[4]/[2]`, `mp48[7]/[8]/[2]`, vendor `tisp_ae_long_tune2`
 @0x35b58) before every `t40_aet_tune2`; shared core `driver/common/tx_isp_ae_speed.h`. Device: fall settle 2.01/1.10 s
 (vendor words) -> 0.87 s (set 1) -> 0.62/0.69 s (set 2), 2026-12-01.
+
+## `/proc/jz/isp/isp-m0` on the open driver (openimp #1218)
+
+The vendor node (`dump_isp_info_open` -> `isp_core_debug_show` -> `isp_info_show.isra.4`, tx-isp-t40.ko
+1.3.1 0x76e84) prints the full ISP INFO block with the AE values of the vendor AE
+(`tisp_g_ae_exprinfo_attr`). The open T40 runs the soft AE by default (`vendor_ae=0` in the page), so
+those values would not be the ones that drive the sensor, and timps' day/night reads
+`ISP Runing Mode`, `AeIntegrationTime`, `AeMaxIntegrationTime` and `TotalGainDb` from this node.
+Decision: keep the short page `t40_isp_status_show` (values of the AE that really runs) as the
+deliberate replacement, and print the vendor rows that are true on the open stack in the vendor
+format: `Antiflicker : %s freq: %d` and `Antiflicker nodes: %d: step : ` + `%d. ` per node
+(`t40_isp_info_antiflicker_show`, vendor block 0x77260..0x7764c via `tisp_g_antiflick` and
+`tisp_get_antiflicker_step`). Device 2026-12-05 Eufy T40XP, runtime ko: `Antiflicker : normal freq: 50`,
+`Antiflicker nodes: 5: step : 450. 900. 1350. 1800. 2250.` (the mains-locked ladder of #494).
+Guard: `tests/check_t40_isp_info_1218.sh`.

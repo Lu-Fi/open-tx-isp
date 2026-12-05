@@ -14,6 +14,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   the channel (the lift copied to address `ch`). Binary oracle tests/t41/oracle_specs_1214 (300 cases each,
   0 mismatches; next before the fix fails all three; mutants killed), guard `tests/check_t41_msca_irsca_1214.sh`.
   Code-only; device proof (IR-cut night, 0x1f00c..0x1f018 = vendor values) owed for the next T41 image.
+- #1218 T40 `/proc/jz/isp/isp-m0` prints the vendor antiflicker rows in the vendor format (`Antiflicker : %s freq:
+  %d`, `Antiflicker nodes: %d: step : ` + `%d. ` per node; vendor isp_info_show 0x77260..0x7764c via
+  `tisp_g_antiflick` + `tisp_get_antiflicker_step`), so the #1184 fix is linked. The rest of the page stays the short
+  open page by decision: the open T40 runs the soft AE (`vendor_ae=0`), the vendor page would publish vendor-AE
+  values to timps' day/night (driver/t40/README.md). Eufy T40XP runtime ko: `Antiflicker : normal freq: 50`, `nodes:
+  5: step : 450. 900. 1350. 1800. 2250.`, snapshot 200, 0 oops. Guard `tests/check_t40_isp_info_1218.sh`.
 
 ## 2026-12-05: T23 fast_start session without FrameSource, four lift bugs, MSCA flip proof (openimp #1206 #1213 #1205 #1182)
 
