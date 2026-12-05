@@ -6065,13 +6065,13 @@ int64_t tisp_af_set_hardware_param(uint32_t a0);
 int32_t tisp_af_get_statistics(uint32_t a0, uintptr_t a1);
 int32_t tisp_af_interrupt_static(uint32_t a0);
 int64_t tisp_af_alogrithm(uint32_t a0);
-int32_t tisp_af_calc_process(uint32_t a0);
+int32_t tisp_af_calc_process(uint32_t channel);
 int32_t tisp_af_init(uint32_t a0, uintptr_t a1);
 int32_t tisp_af_deinit(uint32_t a0);
 int32_t tisp_af_param_array_get(uint32_t param_id, uint32_t out_buf,
                                 uint32_t *size_out);
 int32_t tisp_af_param_array_set(uint32_t a0, uint32_t a1);
-int32_t tisp_af_api_set_weight(int32_t arg1);
+int32_t tisp_af_api_set_weight(uint32_t channel);
 int32_t tisp_af_api_get_weight(uint32_t a0);
 int32_t tisp_af_api_get_metric(uint32_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3);
 int32_t tisp_af_api_get_attr(uint32_t a0, uintptr_t a1);
@@ -6268,7 +6268,7 @@ int64_t tisp_dmsc_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_dmsc_refresh(uint32_t channel, uint32_t gain);
 int32_t tisp_dmsc_init(uint32_t a0);
 int32_t tisp_dmsc_deinit(int32_t arg1);
-int32_t tisp_dmsc_dn_params_refresh(uint32_t a0);
+int32_t tisp_dmsc_dn_params_refresh(uint32_t channel);
 int32_t tisp_dmsc_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_buf);
 int64_t tisp_dmsc_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_dmsc_sharpness_set(uint32_t channel, uint32_t sharpness);
@@ -6725,7 +6725,7 @@ int32_t tisp_day_or_night_event(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t 
 int32_t tisp_enable_tuning(void);
 void tisp_disable_tuning(void);
 uint32_t tisp_get_tuning(void);
-int32_t tisp_day_or_night_s_ctrl(uint32_t a0, uint32_t a1);
+int32_t tisp_day_or_night_s_ctrl(uint32_t channel, uint32_t mode);
 int32_t tisp_day_or_night_g_ctrl(uint32_t channel);
 int32_t tisp_s_module_control(uint32_t a0, uint32_t a1);
 int32_t tisp_g_module_control(int32_t arg1, int32_t *arg2);
@@ -6770,7 +6770,7 @@ int32_t tisp_g_awb_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_awb_statis_attr(void);
 int32_t tisp_g_awb_global_statis_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_ae_scence_attr(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_ae_scence_attr(uint32_t a0, uintptr_t a1);
+int32_t tisp_g_ae_scence_attr(uint32_t channel, uintptr_t scene_attr);
 int32_t tisp_s_ae_exprinfo_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_ae_exprinfo_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_ae_statis_attr(uint32_t a0, uintptr_t a1);
@@ -6783,7 +6783,7 @@ int32_t tisp_s_module_ratio_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_module_ratio_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_af_metric_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_face_get(uint32_t a0, uintptr_t a1);
-int32_t tisp_ae_face_set(uint32_t a0, uintptr_t a1);
+int32_t tisp_ae_face_set(uint32_t channel, uintptr_t face_attr);
 int32_t tisp_awb_face_get(void);
 int32_t tisp_awb_face_set(void);
 uint32_t tisp_switch_bin(uint32_t a0, uint32_t a1);
@@ -55317,13 +55317,10 @@ tisp_af_alogrithm0x3d8:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e150 origin=fragment_seed original=tisp_af_calc_process */
-int32_t tisp_af_calc_process(uint32_t a0)
+/* AF statistics callback: run the channel's AF algorithm; its result is unused. */
+int32_t tisp_af_calc_process(uint32_t channel)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_alogrithm)(a0 & 255);
-
-    v0 = 0;
+    tisp_af_alogrithm(channel & 0xff);
 
     return 0;
 }
@@ -55488,13 +55485,12 @@ int32_t tisp_af_param_array_set(uint32_t channel, uint32_t in_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e5d0 origin=model_output original=tisp_af_api_set_weight */
-int32_t tisp_af_api_set_weight(int32_t arg1) {
-    /* Compute pointer into .bss: base + arg1*4 */
-    void **ptr = (void **)((char *)tisp_af_base() + (arg1 << 2));
-    /* Dereference to get source pointer */
-    void *src = *(void **)ptr;
-    /* Call memcpy(src, ?, 225) - destination is in a1 from caller */
-    /* The delay slot adds 531 to a0 after return */
+/*
+ * The recovered baseline is a stub: the lift computed af_info[channel] but
+ * never copied the 225-byte weight table, and GCC removed that dead work.
+ */
+int32_t tisp_af_api_set_weight(uint32_t channel)
+{
     return 0;
 }
 
@@ -73697,13 +73693,14 @@ int32_t tisp_dmsc_deinit(int32_t arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000424f4 origin=fragment_seed original=tisp_dmsc_dn_params_refresh */
-int32_t tisp_dmsc_dn_params_refresh(uint32_t a0)
+/*
+ * Down-parameter refresh wrapper.  The OEM entry takes only the channel: the
+ * gain the refresh needs already sits in the second argument register and is
+ * deliberately forwarded untouched, hence the one-argument call type.
+ */
+int32_t tisp_dmsc_dn_params_refresh(uint32_t channel)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dmsc_all_reg_refresh)(a0);
-
-    v0 = 0;
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_dmsc_all_reg_refresh)(channel);
 
     return 0;
 }
@@ -114140,15 +114137,18 @@ uint32_t tisp_get_tuning(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c178 origin=fragment_seed original=tisp_day_or_night_s_ctrl */
-int32_t tisp_day_or_night_s_ctrl(uint32_t a0, uint32_t a1)
+/* Event ID 18 reports a day/night mode change through the channel queue. */
+#define T41_TISP_EVENT_DAY_NIGHT 18U
+
+int32_t tisp_day_or_night_s_ctrl(uint32_t channel, uint32_t mode)
 {
-    uint32_t event[12] = { 0 };
+    struct t41_tisp_event_record event = { 0 };
     int64_t ret;
 
-    event[2] = 18;
-    event[4] = a1;
-    event[5] = 0;
-    ret = tisp_event_push(a0, (uintptr_t)event);
+    event.event_id = T41_TISP_EVENT_DAY_NIGHT;
+    event.args[0] = mode;
+    event.args[1] = 0;
+    ret = tisp_event_push(channel, (uintptr_t)&event);
     return (int32_t)ret;
 }
 
@@ -115848,12 +115848,10 @@ int32_t tisp_s_af_weight_attr(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006d720 origin=fragment_seed original=tisp_g_af_weight_attr */
 int32_t tisp_g_af_weight_attr(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_api_get_weight)(v0);
-
-    v0 = 0;
-
+    /* No channel handle is available in this wrapper: the stock code passes
+     * a null channel to tisp_af_api_get_weight(), whose lifted body
+     * dereferences it immediately.  The call is therefore unreachable and
+     * the reference code contains only the zero return. */
     return 0;
 }
 
@@ -115997,13 +115995,13 @@ int32_t tisp_g_awb_statis_attr(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006d948 origin=fragment_seed original=tisp_g_awb_global_statis_attr */
-int32_t tisp_g_awb_global_statis_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_awb_global_statis_attr(uint32_t channel, uintptr_t global_statis)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_get_global_statis)(a0);
-
-    v0 = 0;
+    /* The OEM getter copies the per-channel AWB global statistics into the
+     * caller's buffer; its status is not used here.  The indirect call only
+     * forwards the channel so the buffer argument stays in its register,
+     * matching the reference jalr sequence. */
+    ((int32_t (*)(uint32_t))(uintptr_t)tisp_awb_get_global_statis)(channel);
 
     return 0;
 }
@@ -116022,13 +116020,14 @@ int32_t tisp_s_ae_scence_attr(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006d998 origin=fragment_seed original=tisp_g_ae_scence_attr */
-int32_t tisp_g_ae_scence_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_ae_scence_attr(uint32_t channel, uintptr_t scene_attr)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_api_get_scene_par)(a0);
-
-    v0 = 0;
+    /*
+     * The OEM getter forwards the attribute block in the second argument
+     * register untouched.  Keep the one-argument call type so inlined copies
+     * keep the caller's value instead of materialising a different pointer.
+     */
+    ((int64_t (*)(uint32_t))(uintptr_t)tisp_ae_api_get_scene_par)(channel);
 
     return 0;
 }
@@ -116140,12 +116139,9 @@ tisp_g_ae_statis_attr0x120:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006db6c origin=fragment_seed original=tisp_g_af_statis_attr */
 int32_t tisp_g_af_statis_attr(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_api_get_statis_info)(v0);
-
-    v0 = 0;
-
+    /* The stock wrapper hands tisp_af_api_get_statis_info() a null
+     * statistics handle; the callee reads through that pointer at once,
+     * so the call never reaches the unit and only success is reported. */
     return 0;
 }
 
@@ -116164,11 +116160,11 @@ int32_t tisp_s_ae_weight_attr(uint32_t a0, uintptr_t a1)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006dbbc origin=fragment_seed original=tisp_g_ae_weight_attr */
 int32_t tisp_g_ae_weight_attr(void)
 {
-    uintptr_t *v0 = 0;
+    /* No zone handle is available here, so the weight lookup runs with a
+     * null index and the reply is discarded. */
+    uintptr_t reply = 0;
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)api_ae_get_weight)(v0);
-
-    v0 = 0;
+    reply = ((uintptr_t (*)(uintptr_t))(uintptr_t)api_ae_get_weight)(reply);
 
     return 0;
 }
@@ -116445,13 +116441,14 @@ int32_t tisp_g_module_ratio_attr(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006dfe4 origin=fragment_seed original=tisp_g_af_metric_attr */
-int32_t tisp_g_af_metric_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_af_metric_attr(uint32_t channel, uintptr_t metric_buf)
 {
-    uintptr_t *v0 = 0;
+    /* Only the channel is forwarded to the metric getter; the reply
+     * buffer is left untouched. */
+    uintptr_t reply = 0;
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_api_get_metric)(a0);
-
-    v0 = 0;
+    (void)metric_buf;
+    reply = ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_api_get_metric)(channel);
 
     return 0;
 }
@@ -116470,14 +116467,9 @@ int32_t tisp_ae_face_get(uint32_t ae_handle, uintptr_t out_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e038 origin=fragment_seed original=tisp_ae_face_set */
-int32_t tisp_ae_face_set(uint32_t a0, uintptr_t a1)
+int32_t tisp_ae_face_set(uint32_t channel, uintptr_t face_attr)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_sepc_area)(a0);
-
-    v0 = 0;
-
+    tisp_ae_sepc_area(channel, face_attr);
     return 0;
 }
 
@@ -117173,13 +117165,11 @@ int32_t tisp_s_tmo_curve(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e804 origin=fragment_seed original=tisp_g_mdns_ai_par */
-int32_t tisp_g_mdns_ai_par(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_mdns_ai_par(uint32_t channel, uintptr_t ai_par)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_api_ai_par_push)(a0 & 255);
-
-    v0 = 0;
+    /* The reference wrapper forwards only the masked channel; the second
+     * argument slot stays untouched (the inlined caller already set it). */
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_api_ai_par_push)(channel & 255);
 
     return 0;
 }
@@ -117337,13 +117327,13 @@ int32_t tisp_s_module_attr(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006ef4c origin=fragment_seed original=tisp_g_awb_ct_trend_offset */
-int32_t tisp_g_awb_ct_trend_offset(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_awb_ct_trend_offset(uint32_t channel, uintptr_t trend_offset)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_api_get_ct_trend_offset)(a0);
-
-    v0 = 0;
+    /* The OEM getter fills the caller's trend-offset buffer and reports the
+     * current colour-temperature pair; its status is not used here.  The
+     * indirect call only forwards the channel so the buffer argument stays in
+     * its register, matching the reference jalr sequence. */
+    ((int16_t (*)(uint32_t))(uintptr_t)tisp_awb_api_get_ct_trend_offset)(channel);
 
     return 0;
 }
@@ -117363,12 +117353,9 @@ int32_t tisp_s_awb_ct_trend_offset(uint32_t a0, uintptr_t a1)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006ef9c origin=fragment_seed original=tisp_g_bin_version */
 int32_t tisp_g_bin_version(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_get_bin_version)(v0);
-
-    v0 = 0;
-
+    /* The OEM version getter above only loads the version pointer into a
+     * local and returns 0, so gcc inlines it away; the wrapper's reference
+     * body is a plain zero return. */
     return 0;
 }
 
