@@ -2022,12 +2022,12 @@ static inline u32 frame_channel_format_sizeimage(u32 pixfmt, u32 width, u32 heig
     }
 }
 
-/* Monotonic timestamp helper: fill timeval from CLOCK_MONOTONIC with kernel-version fallback */
+/* Frame done stamp: >= 4.20 CLOCK_MONOTONIC_RAW like vendor frame_chan_event + OpenIMP P0 (openimp #888); one line: __LINE__ users stay put */
 static inline void fill_timeval_mono(struct timeval *tv)
 {
 #if defined(ktime_get_ts64) || (LINUX_VERSION_CODE >= KERNEL_VERSION(4,20,0))
     struct timespec64 ts;
-    ktime_get_ts64(&ts);
+    ktime_get_raw_ts64(&ts);
     tv->tv_sec = ts.tv_sec;
     tv->tv_usec = ts.tv_nsec / 1000;
 #elif (LINUX_VERSION_CODE >= KERNEL_VERSION(3,17,0))
