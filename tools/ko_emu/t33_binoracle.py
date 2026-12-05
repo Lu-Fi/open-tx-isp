@@ -815,11 +815,15 @@ def main():
             elif ret_of(ret, ro[0], ro[1]) != ret_of(ret, ru[0], ru[1]) and not (ret == 'v0' and same_val(rng_v, rng_u, ro[0], ru[0])):
                 kind = 'ret'; diff = 'return vendor %s ours %s' % (ret_of(ret, ro[0], ro[1]), ret_of(ret, ru[0], ru[1]))
             elif len(ro[2]) != len(ru[2]) or not all(same_bytes(rng_v, rng_u, x, y) for x, y in zip(ro[2], ru[2])):
-                kind = 'ptr'; i = next(k for k in range(len(ro[2])) if not same_bytes(rng_v, rng_u, ro[2][k], ru[2][k]))
-                j = next(k for k in range(len(ro[2][i])) if ro[2][i][k] != ru[2][i][k])
-                diff = 'pointer arg %d byte +%#x vendor %02x ours %02x' % (i, j, ro[2][i][j], ru[2][i][j])
+                kind = 'ptr'
+                if len(ro[2]) != len(ru[2]):    # e.g. one side allocated fewer =alloc blocks (early return)
+                    diff = 'pointer/alloc block count vendor %d ours %d' % (len(ro[2]), len(ru[2]))
+                else:
+                    i = next(k for k in range(len(ro[2])) if not same_bytes(rng_v, rng_u, ro[2][k], ru[2][k]))
+                    j = next((k for k in range(min(len(ro[2][i]), len(ru[2][i]))) if ro[2][i][k] != ru[2][i][k]), 0)
+                    diff = 'pointer arg %d byte +%#x vendor %02x ours %02x (sizes %d/%d)' % (i, j, ro[2][i][j], ru[2][i][j], len(ro[2][i]), len(ru[2][i]))
                 if os.environ.get('ORACLE_SHOW_FAULTS'):
-                    diff += ' (case %d, %d B block)' % (case, len(ro[2][i]))
+                    diff += ' (case %d)' % case
             elif not same_calls(rng_v, rng_u, ro[5], ru[5]):
                 kind = 'calls'; diff = 'calls vendor %s ours %s' % (['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ro[5]],
                                                     ['%s(%s)' % (c[0], ','.join(('%#x' % x) if isinstance(x, int) else x for x in c[1:])) for c in ru[5]])

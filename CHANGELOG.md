@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: T41 IR scaler programmed at msca init, T40 vendor ISP info page (openimp #1214 #1218)
+
+- #1214 T41 `tisp_msca_init` now calls `tisp_irsca_para_calc(ch)` + `tisp_irsca_write_reg(ch)` after the workspace
+  words and before 0xf0080 = 0 (vendor tx-isp-t41.ko a7149dfe 0x63514 / 0x63528) and clears `chx_shd_flags`
+  (0x63420): the IR scaler registers 0x1f008..0x1f018 kept their reset values before. `tisp_msca_params_update`
+  (0x635dc) and `tisp_msca_param_array_set` (0x6388c) de-lifted: lost msca_info anchor, the para_calc hard-par
+  pointer and the `tisp_irsca_write_reg` tail call restored; array_set copies into msca_info[ch] word 0 and passes
+  the channel (the lift copied to address `ch`). Binary oracle tests/t41/oracle_specs_1214 (300 cases each,
+  0 mismatches; next before the fix fails all three; mutants killed), guard `tests/check_t41_msca_irsca_1214.sh`.
+  Code-only; device proof (IR-cut night, 0x1f00c..0x1f018 = vendor values) owed for the next T41 image.
+
 ## 2026-12-05: T23 fast_start session without FrameSource, four lift bugs, MSCA flip proof (openimp #1206 #1213 #1205 #1182)
 
 - #1206 `IMP_ISP_DisableSensor` / `DelSensor` / `Close` returned -1 in a session without FrameSource on a

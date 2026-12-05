@@ -104967,8 +104967,8 @@ static inline struct tisp_irsca_params *tisp_irsca_params_of(const uint32_t *inf
  * (stock 0x63208 lui/addiu .bss+17612; sll a0,a0,2; lw s0,0(a0)) and read
  * its parameters from address 0, the 0x1f010/0x1f014 values through the
  * previous system_reg_write return value, and dropped the 19-bit masks.
- * Not reachable today: tisp_msca_init (REGTRACE rewrite) and
- * tisp_msca_params_update do not call it (openimp #1209 comment).
+ * Called from tisp_msca_init and the tisp_msca_params_update tail like
+ * stock (openimp #1214).
  */
 int32_t tisp_irsca_write_reg(uint32_t ch)
 {
@@ -105079,6 +105079,16 @@ int32_t tisp_msca_init(uint32_t a0, uint32_t a1, uint32_t a2)
     *(void **)((char *)workspace + 0) = (char *)params + 0x17edc;
     *(void **)((char *)workspace + 4) = (char *)params + 0x17fc4;
     *(void **)(void *)&msca_info = workspace;
+    /* stock 0x63420: sb zero, chx_shd_flags (.bss+17584) */
+    *(uint8_t *)&chx_shd_flags = 0;
+
+    /*
+     * Stock 0x63514 / 0x63528 (openimp #1214): IR scaler steps from the
+     * tuning words at params + 0x17edc + 0x60/0x64 and the sensor size,
+     * then 0x1f00c..0x1f018 + 0x1f008 = 1, before 0xf0080 = 0.
+     */
+    tisp_irsca_para_calc(a0);
+    tisp_irsca_write_reg(a0);
 
     system_reg_write(0x0f0080, 0);
     system_reg_write(0x0f0084,
@@ -105227,113 +105237,68 @@ int32_t tisp_msca_init(uint32_t a0, uint32_t a1, uint32_t a2)
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006359c origin=fragment_seed original=tisp_msca_params_update */
-int32_t tisp_msca_params_update(uint32_t a0)
+/*
+ * OEM: tisp_msca_params_update (stock tx-isp-t41.ko 0x635dc), openimp #1214.
+ * Lift fix: the lift lost the msca_info .bss anchor (`v1 = v1 + 17612` on an
+ * uninitialised v1), read the per-channel words through the para_calc return
+ * value and dropped the tail call `jr.hb t9 = tisp_irsca_write_reg(ch)`.
+ * Stock: for each output channel i = 0..2 whose mscaHardPar[i] enable byte is
+ * 1: tisp_msca_para_calc(ch, i, mscaHardPar[i]); 0xf0704 + 8i = (w[8i+1] << 16 & 0x3ff0000) |
+ * (w[8i] & 0x3ff); 0xf0708 + 8i = byte(w + 32i + 8) | w[8i+5] << 28 |
+ * (w[8i+3] << 8 & 0xffff) | (w[8i+4] << 16 & 0x1ff0000);
+ * tisp_msca_curve_calc(ch, i).  Then chx_shd_flags = 1,
+ * tisp_msca_scaling_algorithm(ch), 0xf0010 = 1, tisp_irsca_para_calc(ch),
+ * tail tisp_irsca_write_reg(ch).  w = word 0 of msca_info[ch] (the MSCA
+ * parameter block, params + 0x17edc), re-read after each call like stock.
+ * Reached only through tisp_msca_param_array_set (tuning ioctl not wired).
+ */
+int32_t tisp_msca_params_update(uint32_t ch)
 {
-    uintptr_t a2 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+	const uint32_t *info = t41_msca_info(ch);
+	const uint8_t *const *hard = (const uint8_t *const *)(void *)mscaHardPar_storage;
+	unsigned int i;
 
-    s3 = (uintptr_t)&mscaHardPar;
+	if (!info)	/* stock dereferences msca_info[ch] unchecked */
+		return -1;
+	for (i = 0; i < 3; ++i) {
+		const uint32_t *w;
+		uint32_t reg = 0xf0704 + i * 8;
 
-    a2 = *(uint32_t *)((char *)((char *)&mscaHardPar));
-    v1 = v1 + 17612;
-    v0 = a0 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = *(uint8_t *)((char *)a2 + 0);
-    s2 = (unsigned int *)&system_reg_write;
-    v0 = 1;
-    s1 = a0;
-
-    s2 = (unsigned int *)&system_reg_write;
-    if (v1 != v0) { goto tisp_msca_params_update0xe8; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_msca_para_calc)(a0);
-
-    s4 = 983040;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(983040 + 1796, (((*(uint32_t *)((char *)((uintptr_t)v1) + 4)) << 16) & 67043328) | (*(uint32_t *)((char *)((uintptr_t)v1) + 0) & 1023));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s4 + 1800, (*(uint8_t *)((char *)((uintptr_t)v0) + 8)) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 20)) << 28) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 12)) << 8 & 65535) | (((*(uint32_t *)((char *)((uintptr_t)v0) + 16)) << 16) & 33488896));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_msca_curve_calc)(s1, 0);
-
-tisp_msca_params_update0xe8:
-
-    a2 = *(uint32_t *)((char *)s3 + 4);
-    v0 = 1;
-    v1 = *(uint8_t *)((char *)a2 + 0);
-
-    int _bc_v1_10 = v1 != v0;
-    v0 = (unsigned int *)&tisp_msca_para_calc;
-    if (_bc_v1_10) { goto tisp_msca_params_update0x198; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_msca_para_calc)(s1, 1);
-
-    s4 = 983040;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(983040 + 1804, (((*(uint32_t *)((char *)((uintptr_t)v1) + 36)) << 16) & 67043328) | (*(uint32_t *)((char *)((uintptr_t)v1) + 32) & 1023));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s4 + 1808, (*(uint8_t *)((char *)((uintptr_t)v0) + 40)) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 52)) << 28) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 44)) << 8 & 65535) | (((*(uint32_t *)((char *)((uintptr_t)v0) + 48)) << 16) & 33488896));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_msca_curve_calc)(s1, 1);
-
-tisp_msca_params_update0x198:
-    a2 = *(uint32_t *)((char *)s3 + 8);
-    v0 = 1;
-    v1 = *(uint8_t *)((char *)a2 + 0);
-
-    int _bc_v1_16 = v1 != v0;
-    v1 = 1;
-    if (_bc_v1_16) { goto tisp_msca_params_update0x24c; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_msca_para_calc)(s1, 2);
-
-    s3 = 983040;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(983040 + 1812, (((*(uint32_t *)((char *)((uintptr_t)v1) + 68)) << 16) & 67043328) | (*(uint32_t *)((char *)((uintptr_t)v1) + 64) & 1023));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s3 + 1816, (*(uint8_t *)((char *)((uintptr_t)v0) + 72)) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 84)) << 28) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 76)) << 8 & 65535) | (((*(uint32_t *)((char *)((uintptr_t)v0) + 80)) << 16) & 33488896));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_msca_curve_calc)(s1, 2);
-
-    v1 = 1;
-
-tisp_msca_params_update0x24c:
-    *(uint8_t *)((char *)((char *)&chx_shd_flags)) = v1;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_msca_scaling_algorithm)(s1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(983040 + 16, 1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_irsca_para_calc)(s1);
-
-    a0 = s1;
-
-    t9 = 0x0;
-
-    /* asm: 63844:	03200408 	jr.hb	t9 */
-
-    /* asm: 63848:	27bd0028 	addiu	sp,sp,40 */
-
-    return 0;
+		if (hard[i][0] != 1)
+			continue;
+		tisp_msca_para_calc(ch, i, (uintptr_t)hard[i]);
+		w = (const uint32_t *)(uintptr_t)info[0] + i * 8;
+		system_reg_write(reg, ((w[1] << 16) & 0x3ff0000) | (w[0] & 0x3ff));
+		w = (const uint32_t *)(uintptr_t)info[0] + i * 8;
+		system_reg_write(reg + 4, *(const uint8_t *)&w[2] | (w[5] << 28) |
+					  ((w[3] << 8) & 0xffff) |
+					  ((w[4] << 16) & 0x1ff0000));
+		tisp_msca_curve_calc(ch, i, 0, 0);
+	}
+	*(uint8_t *)&chx_shd_flags = 1;
+	tisp_msca_scaling_algorithm(ch);
+	system_reg_write(0xf0010, 1);
+	tisp_irsca_para_calc(ch);
+	return tisp_irsca_write_reg(ch);
 }
 
 #define T41_MSCA_PARAM_BYTES 1976U	/* full MSCA parameter array (see _get) */
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006384c origin=fragment_seed original=tisp_msca_param_array_set */
-/* Stage the 1976-byte array produced by tisp_msca_param_array_get, then reload. */
-int32_t tisp_msca_param_array_set(uint32_t dst_addr, uint32_t src_addr)
+/*
+ * OEM: tisp_msca_param_array_set (stock tx-isp-t41.ko 0x6388c), openimp #1214.
+ * Stock: memcpy(word 0 of msca_info[ch], src, 1976); tisp_msca_params_update(ch);
+ * return 0.  The lift copied to address `ch` and passed the pointer as channel.
+ */
+int32_t tisp_msca_param_array_set(uint32_t ch, uint32_t src_addr)
 {
-    uintptr_t result = 0;
+	const uint32_t *info = t41_msca_info(ch);
 
-    memcpy((void *)(uintptr_t)dst_addr, (const void *)(uintptr_t)src_addr,
-           T41_MSCA_PARAM_BYTES);
-    result = ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_msca_params_update)(dst_addr);
-    result = 0;
-
-    return 0;
+	if (!info)
+		return 0;
+	memcpy((void *)(uintptr_t)info[0], (const void *)(uintptr_t)src_addr,
+	       T41_MSCA_PARAM_BYTES);
+	tisp_msca_params_update(ch);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000638ac origin=fragment_seed original=tisp_set_scaler_level_control_set */
