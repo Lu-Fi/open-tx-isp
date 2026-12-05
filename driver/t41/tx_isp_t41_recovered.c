@@ -27233,7 +27233,17 @@ int t41_frame_channel_qbuf_clean(void *channel, void __user *user_buf)
      * the ISP writes the frame there and the sync below invalidates that
      * range. Accept only rmem (tx_isp_guard.h), as on T20/T21/T23/T31.
      */
-    if (tx_isp_qbuf_phys_check(vbuf[TX_ISP_FRAME_WORD_DMA],
+    /*
+     * openimp #1221: in IVDC direct mode the frame channel 0 buffers have no
+     * memory; libimp queues the IVDC source address 0x80000000 (vendor
+     * libimp T41 1.2.5 VBMCreatePool / release_Frame: frame +0x20), which
+     * the stock driver takes as is.  It is not rmem, so the guard must let
+     * exactly that address through on that channel, as the T23 driver does
+     * for its IVDC channel.
+     */
+    if (!(direct_mode && *(uint32_t *)((char *)channel + 0x2dc) == 0 &&
+          vbuf[TX_ISP_FRAME_WORD_DMA] == 0x80000000U) &&
+        tx_isp_qbuf_phys_check(vbuf[TX_ISP_FRAME_WORD_DMA],
                                vbuf[TX_ISP_FRAME_WORD_LENGTH]) &&
         tx_isp_qbuf_reject("tx_isp_t41_recovered",
                            (int)*(uint32_t *)((char *)channel + 0x2dc),

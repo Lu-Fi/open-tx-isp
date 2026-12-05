@@ -36,6 +36,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `ispmem_size` (set by `ispmem=`, SDK 1.2.5 tx-isp-funcs.c:866-871); the lift read two module statics nothing
   set, so the pool was always empty. Now read through `__symbol_get` like T40 (#1233); no export gives 0 as before.
   Guard tests/check_t41_ispmem_1235.sh (with mutation). Host/QEMU only; T41 device check owed.
+## 2026-12-05: T41 QBUF guard lets the IVDC source through in direct mode (openimp #1221)
+
+- With `direct_mode=1` the frame channel 0 buffers have no memory and libimp queues the IVDC source
+  0x80000000 (vendor libimp T41 1.2.5 VBMCreatePool / release_Frame: frame +0x20); the beyond-vendor rmem QBUF
+  guard rejected it with -EINVAL, so FrameSource EnableChn failed. The guard now accepts exactly that address on
+  channel 0 in direct mode (as the T23 driver does for its IVDC channel); everything else is checked as before.
+  QEMU only (T41 4.4 image, OpenIMP claude/t41-ivdc): QBUF 0x80000000 accepted, 0 oops; frames over IVDC still
+  wait for #1237.
 
 ## 2026-12-05: T21 isp-w02 write (snapraw/saveraw), isp-w00 mscaler, stock ispmem allocator (openimp #1103 #1230)
 
