@@ -4,6 +4,22 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: binary oracle harness for every SoC driver (openimp #539)
+
+- The nightly vendor-binary oracle (Lu-Fi automation) now covers all ten SoC drivers: T10/T20 generated + hand blocks,
+  T21, T23, T30, T31, T32, T33, T40, T41 per-function auto mode (`tools/ko_emu/oracle_auto.py`), T32/T33 against the
+  stock modules. First runs (host only): T23 PROVEN 27, T30 59, T40 11, T41 0 (110 WEAK: trivial wrappers without a
+  mutation site), T32 0 (625 of 637 own helpers without a vendor symbol), T33 hand blocks 174 of 192 pass.
+- Harness fixes from the triage of the 140 "real difference" rows (address / ABI artefacts): symbol-aware compare of
+  return values, call arguments, globals and pointer blocks (`symtok`: same offset of the same-named object or the same
+  string; stack addresses; names through `specgen_alias.tsv`); CALLS argument count from the callee prototype;
+  `specgen_globals.tsv` (`ptr` / `size` / `set` = spec `SETO` / `bank` = spec `GBANK`) for tuning-bank pointers, tables
+  past the 4096-byte cap and ours-only guard words; HI16/LO16 pairing by relocation order in specgen (T21
+  `tiziano_*_params_refresh` resolved `tparams+0x8c18` to the wrong static); a mutant round that fails on a
+  BUILD_BUG_ON elsewhere reverts mutants by halves instead of losing the round (T21 had lost 3 of 4 rounds).
+  Real differences went to openimp #1201 (T31 signed param id range check), #1202 (T31 sensor_set_mode stub), #1203
+  (T31 undocumented beyond-vendor items), #1204 (T21 tparams defaults 0x4000..0x663f). `make -C tests check` 707/0.
+
 ## 2026-12-05: OIMP Plus `dn_vis` figure on T21 / T23 (openimp #1162)
 
 - `dn_vis` (oimp_dn_plus visible-light figure, default 0 = off, figure only; the decision stays in timps) on T21 and T23
