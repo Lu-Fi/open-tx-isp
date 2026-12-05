@@ -17,9 +17,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard: tests/check_ko_zerobase.sh runs for T23/T41 too (build_local.sh, per-SoC baselines, openimp #1213).
 ## 2026-12-05: T40 lift bugs: custom tuning mask chain, video link_stream callee, uncalled functions (openimp #1191 #1192 #1185)
 
-- `tiziano_load_custom` (#1191): from mask bit 16 on, stock loads the next bit in the branch delay slot
-  (tx-isp-t40.ko 0x1d920..0x1da40 `beqz v0,next; ext v0,s1,N,1`); the lift lost the 7 loads, so one clear bit
-  skipped every following custom tuning block. Guard baseline (tests/lifted_delay_slot_check.py) now empty.
+- `tiziano_load_custom` (#1191): readable (24-entry block table, stock 0x1d66c). The lift lost the 7 delay-slot
+  loads of mask bits 17..23 (stock `beqz v0,next; ext v0,s1,N,1`: one clear bit from 16 on skipped every following
+  block), tested bit 31 on an unsigned value and stepped uint32_t pointers (every offset and step x4). Not linked
+  today (caller tiziano_save_to_local unused). Guard baseline (tests/lifted_delay_slot_check.py) now empty.
+- Proof: binary oracle vs tx-isp-t40.ko (tests/t40/oracle_specs_1205): tiziano_load_custom 200/0 (next before: mismatch),
+  tx_isp_video_link_stream 200/0 (before: 200 mismatches); one mutant each killed.
 - `tx_isp_video_link_stream` (#1192): readable, calls `sd->ops->video->link_stream(sd, &arg)` like stock 0x1186c
   (rollback with the inverted enable on slots i..1) instead of the lost-callee shim. No stock or open in-module subdev
   has a link_stream op, so nothing is called on today's sensors (same as stock); the #154 core-slot skip stays.

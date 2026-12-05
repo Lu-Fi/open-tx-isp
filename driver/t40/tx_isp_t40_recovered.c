@@ -57591,264 +57591,40 @@ tisp_channel_sec_attr_set0x124:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d5dc origin=fragment_seed original=tiziano_load_custom */
+/*
+ * OEM tiziano_load_custom (tx-isp-t40.ko 0x1d66c): copy the custom tuning blocks selected by the mask (a0) from
+ * the packed source (a2) into the tuning parameters (a1), in this fixed order, each block right after the previous
+ * one in the source; returns the source pointer after the last copied block (stock `move v0,s0`).
+ * Lift fix (openimp #1191): the lift lost the delay-slot loads of mask bits 17..23 (one clear bit from 16 on skipped
+ * every following block), tested bit 31 on an unsigned value (block never copied) and stepped uint32_t pointers
+ * (every offset and source step x4).  Only caller tiziano_save_to_local is not linked into the module today.
+ */
+static const struct {
+    uint8_t bit;
+    uint32_t off;
+    uint32_t size;
+} t40_custom_blocks[] __attribute__((section(".rodata.t40_1191"))) = {   /* own section: .rodata layout unchanged */
+    { 31, 0, 128 },        { 0, 9040, 252 },        { 1, 13036, 41764 },     { 2, 4288, 4752 },
+    { 3, 9292, 2668 },     { 4, 11960, 1074 },      { 5, 0xd610, 872 },      { 7, 0xd978, 5108 },
+    { 8, 0xed6c, 6074 },   { 9, 0x10528, 452 },     { 10, 0x106ec, 620 },    { 11, 0x10958, 812 },
+    { 13, 0x1105c, 2398 }, { 14, 0x119ba, 465 },    { 15, 0x11e38, 1396 },   { 16, 0x123ac, 18924 },
+    { 17, 0x16d98, 3432 }, { 18, 0x17b00, 2900 },   { 19, 0x11b8b, 683 },    { 20, 0x18654, 32 },
+    { 21, 0x10c84, 984 },  { 22, 0x18bc0, 1076 },   { 23, 128, 4160 },       { 24, 0x18674, 1356 },
+};
+
 void* tiziano_load_custom(uint32_t a0, uint32_t a1, uintptr_t a2)
 {
-    /* Lift fix (openimp #1191): from mask bit 16 on, stock loads the next bit in the branch delay slot
-     * (tx-isp-t40.ko 0x1d920..0x1da40 `beqz v0,next; ext v0,s1,N,1`); the lift lost those loads, so one clear
-     * bit skipped every following custom tuning block. */
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-
-    s1 = a0;
-    s2 = a1;
-
-    s0 = a2;
-    if (a0 >= 0) { goto tiziano_load_custom0x40; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s2, (void *)(uintptr_t)s0, 128);
-
-    s0 = s0 + 128;
-
-tiziano_load_custom0x40:
-    v0 = (uintptr_t)s1 & 1;
-
-    int _bc_v0_6 = v0 == 0;
-    v0 = (uintptr_t)s1 & 2;
-    if (_bc_v0_6) { goto tiziano_load_custom0x6c; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + 9040), (void *)(uintptr_t)s0, 252);
-
-    s0 = s0 + 252;
-    v0 = (uintptr_t)s1 & 2;
-
-tiziano_load_custom0x6c:
-    int _bc_v0_9 = v0 == 0;
-    v0 = (uintptr_t)s1 & 4;
-    if (_bc_v0_9) { goto tiziano_load_custom0x98; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + 13036), (void *)(uintptr_t)s0, 41764);
-
-    v0 = 41764;
-    s0 = (uintptr_t)s0 + (uintptr_t)v0;
-    v0 = (uintptr_t)s1 & 4;
-
-tiziano_load_custom0x98:
-    int _bc_v0_12 = v0 == 0;
-    v0 = (uintptr_t)s1 & 8;
-    if (_bc_v0_12) { goto tiziano_load_custom0xc0; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + 4288), (void *)(uintptr_t)s0, 4752);
-
-    s0 = s0 + 4752;
-    v0 = (uintptr_t)s1 & 8;
-
-tiziano_load_custom0xc0:
-    int _bc_v0_15 = v0 == 0;
-    v0 = (uintptr_t)s1 & 16;
-    if (_bc_v0_15) { goto tiziano_load_custom0xe8; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + 9292), (void *)(uintptr_t)s0, 2668);
-
-    s0 = s0 + 2668;
-    v0 = (uintptr_t)s1 & 16;
-
-tiziano_load_custom0xe8:
-    int _bc_v0_18 = v0 == 0;
-    v0 = (uintptr_t)s1 & 32;
-    if (_bc_v0_18) { goto tiziano_load_custom0x110; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + 11960), (void *)(uintptr_t)s0, 1074);
-
-    s0 = s0 + 1074;
-    v0 = (uintptr_t)s1 & 32;
-
-tiziano_load_custom0x110:
-    int _bc_v0_21 = v0 == 0;
-    v0 = (uintptr_t)s1 & 128;
-    if (_bc_v0_21) { goto tiziano_load_custom0x13c; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + 54800), (void *)(uintptr_t)s0, 872);
-
-    s0 = s0 + 872;
-    v0 = (uintptr_t)s1 & 128;
-
-tiziano_load_custom0x13c:
-    int _bc_v0_24 = v0 == 0;
-    v0 = (uintptr_t)s1 & 256;
-    if (_bc_v0_24) { goto tiziano_load_custom0x168; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + 55672), (void *)(uintptr_t)s0, 5108);
-
-    s0 = s0 + 5108;
-    v0 = (uintptr_t)s1 & 256;
-
-tiziano_load_custom0x168:
-    int _bc_v0_27 = v0 == 0;
-    v0 = (uintptr_t)s1 & 512;
-    if (_bc_v0_27) { goto tiziano_load_custom0x194; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + 60780), (void *)(uintptr_t)s0, 6074);
-
-    s0 = s0 + 6074;
-    v0 = (uintptr_t)s1 & 512;
-
-tiziano_load_custom0x194:
-    int _bc_v0_30 = v0 == 0;
-    v0 = (uintptr_t)s1 & 1024;
-    if (_bc_v0_30) { goto tiziano_load_custom0x1c4; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 1320)), (void *)(uintptr_t)s0, 452);
-
-    s0 = s0 + 452;
-    v0 = (uintptr_t)s1 & 1024;
-
-tiziano_load_custom0x1c4:
-    int _bc_v0_33 = v0 == 0;
-    v0 = (uintptr_t)s1 & 2048;
-    if (_bc_v0_33) { goto tiziano_load_custom0x1f4; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 1772)), (void *)(uintptr_t)s0, 620);
-
-    s0 = s0 + 620;
-    v0 = (uintptr_t)s1 & 2048;
-
-tiziano_load_custom0x1f4:
-    int _bc_v0_36 = v0 == 0;
-    v0 = (uintptr_t)s1 & 8192;
-    if (_bc_v0_36) { goto tiziano_load_custom0x224; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 2392)), (void *)(uintptr_t)s0, 812);
-
-    s0 = s0 + 812;
-    v0 = (uintptr_t)s1 & 8192;
-
-tiziano_load_custom0x224:
-    int _bc_v0_39 = v0 == 0;
-    v0 = (uintptr_t)s1 & 16384;
-    if (_bc_v0_39) { goto tiziano_load_custom0x254; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 4188)), (void *)(uintptr_t)s0, 2398);
-
-    s0 = s0 + 2398;
-    v0 = (uintptr_t)s1 & 16384;
-
-tiziano_load_custom0x254:
-    int _bc_v0_42 = v0 == 0;
-    v0 = (uintptr_t)s1 & 32768;
-    if (_bc_v0_42) { goto tiziano_load_custom0x284; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 6586)), (void *)(uintptr_t)s0, 465);
-
-    s0 = s0 + 465;
-    v0 = (uintptr_t)s1 & 32768;
-
-tiziano_load_custom0x284:
-    a0 = 65536;
-    if (v0 == 0) { goto tiziano_load_custom0x2ac; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (a0 + 7736)), (void *)(uintptr_t)s0, 1396);
-
-    s0 = s0 + 1396;
-
-tiziano_load_custom0x2ac:
-    a0 = 65536;
-    v0 = (uintptr_t)s1 & a0;
-
-    int _bc_v0_49 = v0 == 0;
-    v0 = ((uintptr_t)s1 >> 17) & 0x1;  /* stock delay slot (openimp #1191) */
-    if (_bc_v0_49) { goto tiziano_load_custom0x2e0; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (a0 + 9132)), (void *)(uintptr_t)s0, 18924);
-
-    s0 = s0 + 18924;
-    v0 = ((uintptr_t)s1 >> 17) & 0x1;
-
-tiziano_load_custom0x2e0:
-    int _bc_v0_52 = v0 == 0;
-    v0 = ((uintptr_t)s1 >> 18) & 0x1;  /* stock delay slot (openimp #1191) */
-    if (_bc_v0_52) { goto tiziano_load_custom0x310; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 28056)), (void *)(uintptr_t)s0, 3432);
-
-    s0 = s0 + 3432;
-    v0 = ((uintptr_t)s1 >> 18) & 0x1;
-
-tiziano_load_custom0x310:
-    int _bc_v0_55 = v0 == 0;
-    v0 = ((uintptr_t)s1 >> 19) & 0x1;  /* stock delay slot (openimp #1191) */
-    if (_bc_v0_55) { goto tiziano_load_custom0x340; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 31488)), (void *)(uintptr_t)s0, 2900);
-
-    s0 = s0 + 2900;
-    v0 = ((uintptr_t)s1 >> 19) & 0x1;
-
-tiziano_load_custom0x340:
-    int _bc_v0_58 = v0 == 0;
-    v0 = ((uintptr_t)s1 >> 20) & 0x1;  /* stock delay slot (openimp #1191) */
-    if (_bc_v0_58) { goto tiziano_load_custom0x370; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 7051)), (void *)(uintptr_t)s0, 683);
-
-    s0 = s0 + 683;
-    v0 = ((uintptr_t)s1 >> 20) & 0x1;
-
-tiziano_load_custom0x370:
-    int _bc_v0_61 = v0 == 0;
-    v0 = ((uintptr_t)s1 >> 21) & 0x1;  /* stock delay slot (openimp #1191) */
-    if (_bc_v0_61) { goto tiziano_load_custom0x3a0; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((uintptr_t)s2 + (65536 | 34388)), (uintptr_t)s0, 32);
-
-    s0 = s0 + 32;
-    v0 = ((uintptr_t)s1 >> 21) & 0x1;
-
-tiziano_load_custom0x3a0:
-    int _bc_v0_64 = v0 == 0;
-    v0 = ((uintptr_t)s1 >> 22) & 0x1;  /* stock delay slot (openimp #1191) */
-    if (_bc_v0_64) { goto tiziano_load_custom0x3d0; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 3204)), (void *)(uintptr_t)s0, 984);
-
-    s0 = s0 + 984;
-    v0 = ((uintptr_t)s1 >> 22) & 0x1;
-
-tiziano_load_custom0x3d0:
-    int _bc_v0_67 = v0 == 0;
-    v0 = ((uintptr_t)s1 >> 23) & 0x1;  /* stock delay slot (openimp #1191) */
-    if (_bc_v0_67) { goto tiziano_load_custom0x400; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((uintptr_t)s2 + (65536 | 35776)), (uintptr_t)s0, 1076);
-
-    s0 = s0 + 1076;
-    v0 = ((uintptr_t)s1 >> 23) & 0x1;
-
-tiziano_load_custom0x400:
-    int _bc_v0_70 = v0 == 0;
-    v0 = (uintptr_t *)&memcpy;
-    if (_bc_v0_70) { goto tiziano_load_custom0x420; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + 128), (void *)(uintptr_t)s0, 4160);
-
-    s0 = s0 + 4160;
-
-tiziano_load_custom0x420:
-    s1 = ((uintptr_t)s1 >> 24) & 0x1;
-
-    if (s1 == 0) { goto tiziano_load_custom0x454; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((uintptr_t)s2 + (65536 | 34420)), (uintptr_t)s0, 1356);
-
-    s0 = s0 + 1356;
-
-    return (void*)v0;
-
-tiziano_load_custom0x454:
-    v0 = s0;
-
-    return (void*)v0;
+    uint8_t *dst = (uint8_t *)(uintptr_t)a1;
+    const uint8_t *src = (const uint8_t *)a2;
+    unsigned int i;
+
+    for (i = 0; i < ARRAY_SIZE(t40_custom_blocks); i++) {
+        if (!((a0 >> t40_custom_blocks[i].bit) & 1U))
+            continue;
+        memcpy(dst + t40_custom_blocks[i].off, src, t40_custom_blocks[i].size);
+        src += t40_custom_blocks[i].size;
+    }
+    return (void *)src;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001da48 origin=fragment_seed original=tiziano_save_to_local */
