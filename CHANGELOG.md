@@ -30,6 +30,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `tests/check_t40_procfs_1103.sh --mutate` (15 mutations, all stock strings). check-soc t40 (`$LC`-normalised):
   only the touched functions differ plus string-offset-only changes; the lift .bss anchors keep their place.
 
+## 2026-12-05: T41 ISP memory pool from the kernel ispmem_base / ispmem_size (openimp #1235)
+
+- `private_get_isp_priv_mem` (stock tx-isp-t41.ko 4bf4e6fb 0x10f1c) loads the kernel exports `ispmem_base` /
+  `ispmem_size` (set by `ispmem=`, SDK 1.2.5 tx-isp-funcs.c:866-871); the lift read two module statics nothing
+  set, so the pool was always empty. Now read through `__symbol_get` like T40 (#1233); no export gives 0 as before.
+  Guard tests/check_t41_ispmem_1235.sh (with mutation). Host/QEMU only; T41 device check owed.
+
 ## 2026-12-05: T21 isp-w02 write (snapraw/saveraw), isp-w00 mscaler, stock ispmem allocator (openimp #1103 #1230)
 
 - #1103 T21 `/proc/jz/isp/isp-w02` gets the stock `.write` (`isp_vic_cmd_set`, libt21-firmware 1.0.33 .text 0xb40):

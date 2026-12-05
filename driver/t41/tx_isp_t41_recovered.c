@@ -2323,8 +2323,6 @@ static struct platform_device regtrace_private_i2c_new_device_platform_device = 
 static struct platform_device regtrace_private_i2c_new_device_platform_device;
 #endif
 static const char LC2[] = "savenv12";
-static uint32_t ispmem_base;
-static uint32_t ispmem_size;
 #ifdef REGTRACE_KERNEL_TREE_BUILD
 static void private_dma_sync_single_for_device_platform_release(struct device *dev) { (void)dev; }
 static u64 private_dma_sync_single_for_device_dma_mask = ~(u64)0;
@@ -8421,15 +8419,24 @@ unsigned long long private_simple_strtoull(const char *cp, char **endp,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000ed4 origin=fragment_seed original=private_get_isp_priv_mem */
+/*
+ * openimp #1235: stock tx-isp-t41.ko (md5 4bf4e6fb) 0x10f1c loads the
+ * kernel exports ispmem_base / ispmem_size (set by the ispmem= boot
+ * argument; SDK 1.2.5 tx-isp-funcs.c:866-871).  The lift read two module
+ * statics nothing set, so the ISP pool was always empty.  Read the exports
+ * like T40 (#1233); a kernel without them gives 0 (no pool), as before.
+ */
+static uint32_t t41_kernel_u32(const char *sym)
+{
+    const uint32_t *p = __symbol_get(sym);   /* vmlinux export: no module reference to drop */
+
+    return p ? *p : 0;
+}
+
 int32_t private_get_isp_priv_mem(uint32_t *arg1, uint32_t *arg2)
 {
-    uint32_t *v0;
-
-    v0 = ispmem_base;
-    *arg1 = v0;
-    v0 = ispmem_size;
-    *arg2 = v0;
-
+    *arg1 = t41_kernel_u32("ispmem_base");
+    *arg2 = t41_kernel_u32("ispmem_size");
     return 0;
 }
 
