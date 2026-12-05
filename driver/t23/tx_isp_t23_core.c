@@ -24737,9 +24737,9 @@ static int32_t tisp_bcsh_param_array_set(uint32_t unused_pipe, const void *param
 static int tisp_bcsh_set_mjpeg_contrast(uint32_t unused_pipe, uint32_t mode,
                                         uint32_t y_range_low,
                                         uint32_t y_range_high);
-int32_t tisp_bcsh_contrast(uint32_t a0, uint32_t a1);
-int32_t tisp_bcsh_saturation(uint32_t a0, uint32_t a1);
-int32_t tisp_bcsh_brightness(uint32_t a0, uint32_t a1);
+int32_t tisp_bcsh_contrast(uint32_t unused_pipe, uint32_t value);
+int32_t tisp_bcsh_saturation(uint32_t unused_pipe, uint32_t value);
+int32_t tisp_bcsh_brightness(uint32_t unused_pipe, uint32_t value);
 int32_t tisp_bcsh_s_hue(int32_t unused, char hue);
 uint8_t tisp_bcsh_g_hue(uint32_t a0, uintptr_t a1);
 static uint32_t tisp_bcsh_g_brightness(void);
@@ -24779,7 +24779,7 @@ static int32_t tisp_ydns_gain_update(uint32_t arg1);
 int32_t tiziano_ydns_params_refresh(void);
 int32_t tiziano_ydns_dn_params_refresh(void);
 int32_t tiziano_ydns_init(void);
-static int32_t tisp_ydns_refresh(uint32_t arg1);
+static int32_t tisp_ydns_refresh(uint32_t gain_q16);
 static int32_t tisp_ydns_param_array_get(uint32_t unused, void *out_buf,
                                          uint32_t *out_size);
 static int32_t tisp_ydns_param_array_set(uint32_t param_id, uint32_t in_buf);
@@ -24943,7 +24943,7 @@ static int32_t tisp_set_sensor_integration_time_short(uint32_t a0);
 static uint32_t tisp_set_sensor_analog_gain(int32_t gain_q6);
 static uint32_t tisp_set_sensor_analog_gain_short(uint32_t arg1);
 static uint32_t tisp_set_sensor_digital_gain_short(uint32_t arg1);
-static uint32_t tisp_set_sensor_digital_gain(int32_t arg1);
+static uint32_t tisp_set_sensor_digital_gain(int32_t gain);
 static int32_t JZ_Isp_Ae_Reg2par(int32_t *arg1, int32_t *arg2);
 static int32_t JZ_Isp_Ae_Dg2reg(int32_t precision, int32_t *regs, int32_t dg_val, int32_t *gain_pair);
 static int32_t printf_func0(uint32_t a0, uint32_t a1);
@@ -24983,7 +24983,7 @@ static int32_t tiziano_ae_s_max_isp_dgain(uint32_t a0, uint32_t a1);
 static int tisp_ae_s_at_list(uint32_t *in);
 int tisp_ae_g_at_list(int unused, int *out);
 static int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t param2, uint32_t param3, uint32_t param4, uint32_t *lut_array, uint32_t *nodes_count);
-static int32_t tiziano_deflicker_expt_tune(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4);
+static int32_t tiziano_deflicker_expt_tune(int32_t flicker_t, int32_t packed_fps, int32_t frame_height, int32_t frame_width);
 static int32_t system_reg_write_ae(int32_t ae_id, int32_t reg, int32_t value);
 static int tisp_ae1_process_impl(void);
 static int32_t tiziano_ae_set_hardware_param(uint32_t ae_index,
@@ -25114,14 +25114,14 @@ int32_t tisp_hv_flip_enable(int32_t msca, unsigned char mask);
 static int tisp_hv_flip_get(void);
 static int32_t tisp_flip_enable(void);
 uint32_t tisp_set_fps(uint32_t a0, uint32_t a1);
-static int32_t tisp_set_brightness(int32_t arg1, uint8_t arg2);
+static int32_t tisp_set_brightness(int32_t unused0, uint8_t value);
 static int32_t tisp_set_ae_comp(uint32_t a0, uint32_t a1);
 static char tisp_get_ae_comp(int32_t unused0, char *comp_out);
 static int32_t tisp_get_ae_luma(uint32_t unused, uint8_t *luma_out);
 int32_t tisp_set_sharpness(uint32_t unused, uint32_t value);
-int32_t tisp_set_saturation(int32_t arg1, uint8_t arg2);
-int32_t tisp_set_contrast(int32_t arg1, uint8_t arg2);
-static int32_t tisp_set_bcsh_hue(int32_t arg1, char arg2);
+int32_t tisp_set_saturation(int32_t unused0, uint8_t value);
+int32_t tisp_set_contrast(int32_t unused0, uint8_t value);
+static int32_t tisp_set_bcsh_hue(int32_t unused0, char value);
 static uint32_t tisp_get_brightness(void);
 static uint32_t tisp_get_sharpness(void);
 static uint32_t tisp_get_saturation(void);
@@ -25202,8 +25202,8 @@ static int32_t tisp_mscaler_mask_setreg(int32_t arg1, int32_t arg2, int32_t arg3
 static int tisp_s_mscaler_mask_attr(void);
 static int32_t tisp_g_mscaler_mask_attr(void);
 static int tisp_s_mscaler_hvflip_mask(void);
-static int32_t tisp_s_ev_start(int32_t arg1, uint32_t arg2);
-static int32_t tisp_s_awb_start(int32_t arg1, int32_t arg2, int32_t arg3);
+static int32_t tisp_s_ev_start(int32_t unused0, uint32_t value);
+static int32_t tisp_s_awb_start(int32_t unused0, int32_t gain0, int32_t gain1);
 static int32_t tisp_g_awb_start(int unused0, int32_t *mf_gains);
 static int32_t tisp_s_awb_algo(uint32_t unused_ctx, uint32_t mode);
 static int32_t isp_tlib_api_s_awb_zone_weight(uint32_t a0, uint32_t a1);
@@ -25227,7 +25227,7 @@ static void * tisp_ae_algo_deinit(void);
 static int32_t tisp_awb_algo_deinit(void);
 static int32_t tisp_set_wdr_output_mode(void);
 static int32_t tisp_get_wdr_output_mode(void);
-static int32_t tisp_set_bcsh_fixed_contrast(int32_t arg1, char *arg2);
+static int32_t tisp_set_bcsh_fixed_contrast(int32_t unused_pipe, char *cfg);
 
 /* IMPISPFrameDrop record: the 12-byte user layout shared with the T31 twin. */
 struct tisp_frame_drop_user {
@@ -25253,7 +25253,7 @@ int64_t tisp_set_frame_drop(uint32_t unused, uint32_t channel,
 			    const struct tisp_frame_drop_user *drop);
 static int32_t tisp_get_frame_drop(uint32_t unused, uint32_t channel,
 				   struct tisp_frame_drop_user *drop);
-static int32_t tisp_s_rgb_coefft(int32_t arg1, int16_t *arg2);
+static int32_t tisp_s_rgb_coefft(int32_t unused, int16_t *coeff);
 static int tisp_g_rgb_coefft(int32_t *out);
 int32_t tisp_lsc_hvflip(uint32_t unused, uint32_t width, uint32_t height,
                         uint32_t flip, uint32_t mirror);
@@ -59118,26 +59118,26 @@ static int tisp_bcsh_set_mjpeg_contrast(uint32_t unused_pipe, uint32_t mode,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027ba8 origin=fragment_seed original=tisp_bcsh_contrast */
-int32_t tisp_bcsh_contrast(uint32_t a0, uint32_t a1)
+int32_t tisp_bcsh_contrast(uint32_t unused_pipe, uint32_t value)
 {
-    (void)a0;
-    bcsh_contrast = (uint8_t)a1;
+    (void)unused_pipe;
+    bcsh_contrast = (uint8_t)value;
     return regtrace_t23_source_bcsh_runtime ? tiziano_bcsh_update() : 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027bd8 origin=fragment_seed original=tisp_bcsh_saturation */
-int32_t tisp_bcsh_saturation(uint32_t a0, uint32_t a1)
+int32_t tisp_bcsh_saturation(uint32_t unused_pipe, uint32_t value)
 {
-    (void)a0;
-    bcsh_saturation = (uint8_t)a1;
+    (void)unused_pipe;
+    bcsh_saturation = (uint8_t)value;
     return regtrace_t23_source_bcsh_runtime ? tiziano_bcsh_update() : 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000027c08 origin=fragment_seed original=tisp_bcsh_brightness */
-int32_t tisp_bcsh_brightness(uint32_t a0, uint32_t a1)
+int32_t tisp_bcsh_brightness(uint32_t unused_pipe, uint32_t value)
 {
-    (void)a0;
-    bcsh_brightness = (uint8_t)a1;
+    (void)unused_pipe;
+    bcsh_brightness = (uint8_t)value;
     return regtrace_t23_source_bcsh_runtime ? tiziano_bcsh_update() : 0;
 }
 
@@ -60083,9 +60083,9 @@ int32_t tiziano_ydns_init(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029fd0 origin=model_output original=tisp_ydns_refresh */
-static int32_t tisp_ydns_refresh(uint32_t arg1)
+static int32_t tisp_ydns_refresh(uint32_t gain_q16)
 {
-    return tisp_ydns_par_refresh(arg1);
+    return tisp_ydns_par_refresh(gain_q16);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029ff8 origin=fragment_seed original=tisp_ydns_param_array_get */
@@ -70768,9 +70768,9 @@ static uint32_t tisp_set_sensor_digital_gain_short(uint32_t gain)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044250 origin=model_output original=tisp_set_sensor_digital_gain */
-static uint32_t tisp_set_sensor_digital_gain(int32_t arg1)
+static uint32_t tisp_set_sensor_digital_gain(int32_t gain)
 {
-    return tisp_set_sensor_digital_gain_short((uint32_t)arg1);
+    return tisp_set_sensor_digital_gain_short((uint32_t)gain);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044260 origin=model_output original=JZ_Isp_Ae_Reg2par */
@@ -75801,10 +75801,14 @@ static int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t packed_fps,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000048eac origin=model_output original=tiziano_deflicker_expt_tune */
-static int32_t tiziano_deflicker_expt_tune(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4)
+/* OEM anti-flicker entry point: hands the shared LUT and node-count storage to
+ * the table builder above; same arguments as tiziano_deflicker_expt(). */
+static int32_t tiziano_deflicker_expt_tune(int32_t flicker_t, int32_t packed_fps,
+					   int32_t frame_height, int32_t frame_width)
 {
 	/* Pass addresses of _deflick_lut and _nodes_num as pointer args */
-	return tiziano_deflicker_expt(arg1, arg2, arg3, arg4, &_deflick_lut, &_nodes_num);
+	return tiziano_deflicker_expt(flicker_t, packed_fps, frame_height, frame_width,
+				      &_deflick_lut, &_nodes_num);
 }
 
 /*
@@ -86050,8 +86054,10 @@ uint32_t tisp_set_fps(uint32_t a0, uint32_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065770 origin=model_output original=tisp_set_brightness */
-static int32_t tisp_set_brightness(int32_t arg1, uint8_t arg2) {
-    return tisp_bcsh_brightness(arg1, arg2);
+/* Brightness setter trampoline: the stock handler passes a context word
+ * (ignored) plus the 0..255 brightness value. */
+static int32_t tisp_set_brightness(int32_t unused0, uint8_t value) {
+    return tisp_bcsh_brightness(unused0, value);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065780 origin=fragment_seed original=tisp_set_ae_comp */
@@ -86091,21 +86097,36 @@ int32_t tisp_set_sharpness(uint32_t unused, uint32_t value)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657c0 origin=model_output original=tisp_set_saturation */
-int32_t tisp_set_saturation(int32_t arg1, uint8_t arg2)
+/*
+ * Saturation set-control trampoline.  The shared OEM tail-call path supplies
+ * the context word (0 at every call site) and the 0..255 saturation byte;
+ * the BCSH helper keeps only the low byte.
+ */
+int32_t tisp_set_saturation(int32_t unused0, uint8_t value)
 {
-    return tisp_bcsh_saturation(arg1, arg2 & 0xff);
+    return tisp_bcsh_saturation(unused0, value & 0xff);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657d0 origin=model_output original=tisp_set_contrast */
-int32_t tisp_set_contrast(int32_t arg1, uint8_t arg2)
+/*
+ * Contrast set-control trampoline.  The shared OEM tail-call path supplies
+ * the context word (0 at every call site) and the 0..255 contrast byte;
+ * the BCSH helper keeps only the low byte.
+ */
+int32_t tisp_set_contrast(int32_t unused0, uint8_t value)
 {
-    return tisp_bcsh_contrast(arg1, arg2 & 0xff);
+    return tisp_bcsh_contrast(unused0, value & 0xff);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657e0 origin=model_output original=tisp_set_bcsh_hue */
-static int32_t tisp_set_bcsh_hue(int32_t arg1, char arg2)
+/*
+ * Hue set-control trampoline.  The shared OEM tail-call path supplies the
+ * context word (0 at every call site) and the 0..255 hue byte; the BCSH
+ * helper keeps only the low byte.
+ */
+static int32_t tisp_set_bcsh_hue(int32_t unused0, char value)
 {
-	return tisp_bcsh_s_hue(arg1, arg2 & 0xff);
+	return tisp_bcsh_s_hue(unused0, value & 0xff);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657f0 origin=model_output original=tisp_get_brightness */
@@ -87283,15 +87304,19 @@ static int tisp_s_mscaler_hvflip_mask(void) {
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067038 origin=model_output original=tisp_s_ev_start */
-static int32_t tisp_s_ev_start(int32_t arg1, uint32_t arg2)
+/* AE exposure-start trampoline: the stock handler passes a context word
+ * (ignored) plus the strict-start value the callee programs. */
+static int32_t tisp_s_ev_start(int32_t unused0, uint32_t value)
 {
-	return tiziano_ae_s_ev_start(arg1, arg2);
+	return tiziano_ae_s_ev_start(unused0, value);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067048 origin=model_output original=tisp_s_awb_start */
-static int32_t tisp_s_awb_start(int32_t arg1, int32_t arg2, int32_t arg3)
+/* AWB start trampoline: the stock handler passes a context word (ignored)
+ * plus the manual-frame RG/BG gain pair. */
+static int32_t tisp_s_awb_start(int32_t unused0, int32_t gain0, int32_t gain1)
 {
-    return tiziano_s_awb_start(arg1, arg2, arg3);
+    return tiziano_s_awb_start(unused0, gain0, gain1);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006705c origin=model_output original=tisp_g_awb_start */
@@ -87671,9 +87696,11 @@ static int32_t tisp_get_wdr_output_mode(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006766c origin=model_output original=tisp_set_bcsh_fixed_contrast */
-static int32_t tisp_set_bcsh_fixed_contrast(int32_t arg1, char *arg2)
+/* cfg is the 3-byte {mode, y_range_low, y_range_high} contrast tuple the
+ * s_ctrl caller copies out of the user request. */
+static int32_t tisp_set_bcsh_fixed_contrast(int32_t unused_pipe, char *cfg)
 {
-	tisp_bcsh_set_mjpeg_contrast(arg1, (uint8_t)arg2[0], (uint8_t)arg2[1], (uint8_t)arg2[2]);
+	tisp_bcsh_set_mjpeg_contrast(unused_pipe, (uint8_t)cfg[0], (uint8_t)cfg[1], (uint8_t)cfg[2]);
 	return 0;
 }
 
@@ -87739,9 +87766,9 @@ static int32_t tisp_get_frame_drop(uint32_t unused, uint32_t channel,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000677ac origin=model_output original=tisp_s_rgb_coefft */
-static int32_t tisp_s_rgb_coefft(int32_t arg1, int16_t *arg2)
+static int32_t tisp_s_rgb_coefft(int32_t unused, int16_t *coeff)
 {
-    return tisp_bcsh_s_rgb_coefft(arg1, arg2);
+    return tisp_bcsh_s_rgb_coefft(unused, coeff);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000677bc origin=reference_derived original=tisp_g_rgb_coefft */
