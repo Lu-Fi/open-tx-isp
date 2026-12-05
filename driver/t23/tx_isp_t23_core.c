@@ -10413,7 +10413,9 @@ int32_t tiziano_set_parameter_clm(void);
  * /sys/module/tx_isp_t23/parameters/ as debug escape hatches.
  *
  * msca_flip_skip_noop=1: request the MSCA register update (0xd010 = 1) for
- * a mirror/flip write only when the 0xd050 flip word changes.  timps
+ * a mirror/flip write only when the 0xd050 flip word changes against the
+ * last STAGED word (not the read-back, which is the active word until the
+ * next frame latch: openimp #1182).  timps
  * re-sends HVFLIP on every channel 0 enable edge.
  */
 static bool regtrace_t23_msca_flip_skip_noop = true;
@@ -19766,6 +19768,33 @@ static void regtrace_t23_scratch_settle(const char *reason)
 }
 
 /*
+ * openimp #1182: 0xd050 (mirror/flip + mode word) is staged like the T41
+ * 0xf002c (#1180): a write only takes effect at the next frame latch and
+ * the register reads back the ACTIVE word until then (.30: write
+ * 0x07070007, read 0x7 until the latch).  Every read-modify-write and the
+ * msca_flip_skip_noop compare therefore start from the last value written
+ * here; the ISP block reset at session start drops it (the reset clears
+ * 0xd050: the read-back is valid again), as does tisp_msca_init (stock init).
+ */
+/* own section: keeps the .bss layout of the lifted objects (bit-exact baseline) */
+static uint32_t t23_msca_d050_staged __attribute__((section(".bss.t23_1182")));
+static bool t23_msca_d050_staged_valid __attribute__((section(".bss.t23_1182")));
+
+static uint32_t t23_msca_d050_base(void)
+{
+    uint32_t hw = system_reg_read(0xd050U);	/* stock reads it in every path */
+
+    return t23_msca_d050_staged_valid ? t23_msca_d050_staged : hw;
+}
+
+static void t23_msca_d050_write(uint32_t value)
+{
+    system_reg_write(0xd050U, value);
+    t23_msca_d050_staged = value;
+    t23_msca_d050_staged_valid = true;
+}
+
+/*
  * #800: vendor private_reset_tx_isp_module(0) (tx-isp-t23.ko 1.3.0 0x11f34),
  * called by ispcore_core_ops_init (0x6a84c) before tisp_init on every core
  * enable: CPM 0xb00000c4 (SRBC) |= 0x200000 (stop the ISP bus master), wait
@@ -19851,6 +19880,7 @@ static bool regtrace_t23_isp_block_reset_run(const char *reason)
            sizeof(regtrace_t23_msca_live_valid));
     regtrace_t23_msca_parked = 0;
     regtrace_t23_scratch_pending = 0;
+    t23_msca_d050_staged_valid = false;	/* the reset cleared 0xd050 (#1182) */
     spin_unlock_irqrestore(&regtrace_t23_msca_lock, flags);
     regtrace_t23_isp_block_resets[0]++;
     t23_crumb(T23C_ISP_RESET, d040);
@@ -43115,7 +43145,7 @@ static int32_t tisp_msca_scaling_algorithm(void)
                 ((uv_type[1] & 1U) << 25) |
                 ((uv_type[2] & 1U) << 14) |
                 0x7U | 0x11U;
-    system_reg_write(0xd050U, system_reg_read(0xd050U) | mode_bits);
+    t23_msca_d050_write(t23_msca_d050_base() | mode_bits);
 
     system_reg_write(0xd04cU,
                      ((msca_ch_ctl_mode[0] & 1U) << 0) |
@@ -43384,7 +43414,7 @@ static void regtrace_t23_msca_commit_global_window(void)
     system_reg_write(0xd094U,
                      (((max_right - min_left) & 0x1fffU) << 16) |
                      ((max_bottom - min_top) & 0x0fffU));
-    system_reg_write(0xd050U, system_reg_read(0xd050U) | 0x7U);
+    t23_msca_d050_write(t23_msca_d050_base() | 0x7U);
     system_reg_write(0xd04cU, 0);
     t23_crumb(T23C_CFG_COMMIT, 0);
     system_reg_write(0xd010U, 1);
@@ -43494,6 +43524,8 @@ static int32_t tisp_msca_init(uint32_t a0, uint32_t a1, uint32_t a2)
     uint32_t *par = (uint32_t *)mscaHardPar;
     uint32_t *tmp = (uint32_t *)mscaHardParTmp;
     int i;
+
+    t23_msca_d050_staged_valid = false;	/* fresh MSCA: read-back valid (#1182) */
 
     /*
      * openimp #6: stock tisp_msca_init (0x19e9c): s_msca_width/height (.data
@@ -44014,7 +44046,7 @@ int32_t tisp_msca_api_set_mirr_flip(int32_t msca,
 		    (vflip2 << 0x15) | (vflip1 << 0x14) | (vflip0 << 0x13) |
 		    (hflip2 << 0x12);
 
-	reg_val = system_reg_read(0xd050);
+	reg_val = t23_msca_d050_base();	/* staged word, #1182 */
 	value = (reg_val & 0xc00001ff) | flip_bits |
 		(hflip1 << 0x11) | (hflip0 << 0x10);
 
@@ -44026,7 +44058,7 @@ int32_t tisp_msca_api_set_mirr_flip(int32_t msca,
 	}
 	t23_crumb_set(T23_CRUMB_W_D050, value);
 	t23_crumb(T23C_FLIP_WRITE, 1);
-	system_reg_write(0xd050, value);
+	t23_msca_d050_write(value);
 	system_reg_write(0xd010, 1);
 
 	return 0;
@@ -86794,10 +86826,11 @@ static void regtrace_t23_defog_strength_apply(void)
  * MSCA update request 0xd010 (bit 0 stays set until the request is taken at
  * a frame start).  The MSCA takes the register words as they are when the
  * request is written: a second request while one is still pending is lost
- * although 0xd050 reads back the new word (#787, Tapo C500 dm0: timps
+ * (#787, Tapo C500 dm0: timps
  * SetISPHflip(1) + SetISPVflip(1) right after the channel 0 enable left the
  * picture mirrored only, d050 = 0x3f3f0007; one more 0xd010 = 1 applied the
- * flip).  Wait for the pending request to be taken, at most ~3 frames; in
+ * flip; 0xd050 itself reads back the ACTIVE word until the latch, #1180 /
+ * #1182).  Wait for the pending request to be taken, at most ~3 frames; in
  * process context only (tuning ioctl).  The OEM writes immediately; its
  * HV_FLIP path defers the write to the IRQ thread instead.
  */
@@ -86827,7 +86860,8 @@ static void regtrace_t23_isp_flip_apply(uint32_t mode)
     uint32_t f = (mode >> 1) & 1U;
     uint32_t bits = (m * 7U) << 16 | (f * 7U) << 19 |
                     (m * 7U) << 24 | (f * 7U) << 27;
-    uint32_t value = (system_reg_read(0xd050U) & 0xc00001ffU) | bits;
+    uint32_t base = t23_msca_d050_base();	/* staged word, #1182 */
+    uint32_t value = (base & 0xc00001ffU) | bits;
 
     if (regtrace_t23_get_le32(dpc_s_con_par_array) == 1U)
         value |= 0x11U;
@@ -86837,15 +86871,14 @@ static void regtrace_t23_isp_flip_apply(uint32_t mode)
      * request right after an output (re)start with unchanged bits is the
      * T41 restart-hang trigger and does nothing here.
      */
-    if (regtrace_t23_msca_flip_skip_noop &&
-        value == system_reg_read(0xd050U)) {
+    if (regtrace_t23_msca_flip_skip_noop && value == base) {
         t23_crumb(T23C_FLIP_SKIP, mode & 3U);
         return;
     }
     regtrace_t23_msca_update_wait();
     t23_crumb_set(T23_CRUMB_W_D050, value);
     t23_crumb(T23C_FLIP_WRITE, mode & 3U);
-    system_reg_write(0xd050U, value);
+    t23_msca_d050_write(value);
     system_reg_write(0xd010U, 1U);
     /*
      * #811: send the shown ISP OSD pictures and masks again once this
