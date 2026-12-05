@@ -15,6 +15,7 @@
 #define TX_ISP_T23_AWB_X_H
 #include "../common/tx_isp_awb_prior.h"
 #include "../common/tx_isp_awb_satw.h"
+#include "../t31/tx_isp_t31_awb_gwfb.h"	/* item A: the T31 adapter fits the tiziano-1 detector inputs */
 
 struct t23_awb_x_state {
 	unsigned int mesh[225];		/* blended mesh of this frame */
@@ -75,4 +76,34 @@ static inline void t23_awb_satw_hook(unsigned int c, const unsigned int *ratio, 
 			pw[i] = tx_isp_awb_satw_scale(q, pw[i], x->sat[i], max_sat);
 	x->satw_frames++;
 }
+/*
+ * Item A (awb_gw_fallback, BEYOND VENDOR, default 0 = vendor; same switch as T31 / T21).  Vendor T23
+ * (tx-isp-t23.ko Tiziano_awb_fpga @0x2eb6c, Tiziano_Awb_Ct_Detect status 1 -> _awb_mf_para[2..5] = 0x100) =
+ * our no_usable_zone exit of regtrace_t23_awb_hlil_calculate (rg = bg = 0 -> unity MF over wb_static, kept out
+ * of the history).  T23_AWB_GWFB_OK refreshes the hold ring on every good detection; T23_AWB_GWFB_FAIL replaces
+ * the no-zone result by the gray-world point (1, 3) or the hold point (2, 3), which then takes the normal path.
+ * Inputs: the zone ratios after the pixel threshold (Q q axis units, 0 = zone cleared), pixel weights (0 =
+ * cleared), the bin's rg / bg knots, CT mesh, zone weights (_awb_wght) and distance LUT (_ls_w_lut).
+ */
+extern unsigned int awb_gw_fallback;
+extern struct t31_awb_gwfb_stat t23_awb_gwfb_stats;
+extern struct t31_awb_gwfb_ws t23_awb_gwfb_ws;
+#define T23_AWB_GWFB_OK(res) do {								\
+		unsigned int st_ = 0, o_[2], ct_ = (res)->ct;					\
+		o_[0] = (res)->rg;								\
+		o_[1] = (res)->bg;								\
+		t31_awb_gwfb_apply(0, NULL, &st_, o_, &ct_, NULL, &t23_awb_gwfb_ws);		\
+	} while (0)
+#define T23_AWB_GWFB_FAIL(res, ratio, pixw, rgp, bgp, ctm, wght, lut, q) do {			\
+		unsigned int st_ = 1, o_[2] = { 0, 0 }, ct_ = 5000U;				\
+		const struct t31_awb_gwfb_in gin_ = { (ratio), (pixw), (rgp), (bgp), (ctm),	\
+						      (wght), (lut), (q), 1 };			\
+		if (t31_awb_gwfb_apply(ACCESS_ONCE(awb_gw_fallback), &gin_, &st_, o_, &ct_,	\
+				       &t23_awb_gwfb_stats, &t23_awb_gwfb_ws) == 1 && !st_) {	\
+			(res)->rg = o_[0];							\
+			(res)->bg = o_[1];							\
+			(res)->ct = ct_;							\
+		}										\
+	} while (0)
+
 #endif

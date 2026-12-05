@@ -12,6 +12,8 @@
 #ifndef TX_ISP_T21_AWB_X_H
 #define TX_ISP_T21_AWB_X_H
 #include "../common/tx_isp_awb_t1x.h"
+/* item A (awb_gw_fallback): the T31 adapter fits the tiziano-1 Tiziano_Awb_Ct_Detect of oem-t21.ko as it is */
+#include "../t31/tx_isp_t31_awb_gwfb.h"
 
 extern unsigned int awb_ev_blend, awb_sat_weight;
 extern struct tx_isp_awb_t1x_state t21_awb_t1x_state;
@@ -33,5 +35,18 @@ extern struct tx_isp_awb_t1x_state t21_awb_t1x_state;
 		stock_call;									\
 		tx_isp_awb_t1x_post(&t1x_, &t21_awb_t1x_state);				\
 	} while (0)
+
+/*
+ * Item A (awb_gw_fallback, BEYOND VENDOR, default 0 = vendor): the lifted Tiziano_awb_fpga calls the lifted
+ * Tiziano_Awb_Ct_Detect directly (tx_isp_t21_adr_oem.inc, one line); that call goes through
+ * t21_awb_ctdet_post(ret, a0, a1, sp), which reads the stack arguments (o32: argument n >= 5 at sp + 4 (n - 1))
+ * and runs t31_awb_gwfb_apply on them.  oem-t21.ko Tiziano_Awb_Ct_Detect (lifted L_Tiziano_Awb_Ct_Detect, failure
+ * tail L_11ba0): *(arg19) = 1, *(arg15) = 5000, arg18[0..1] = 0x100; success L_1298c: arg18 = rounded R/G, B/G,
+ * *(arg19) = 0.  Arguments as in T31: a0 zone R/G + B/G, a1 zone pixel counts, 10 rg_pos, 11 bg_pos, 12 CT mesh,
+ * 13 zone weights, 16 distance LUT, 17 &_AwbPointPos (tests/check_awb_gwfb_t21_t23.sh pins the offsets).
+ */
+uint64_t t21_awb_ctdet_post(uint64_t ret, uint32_t a0, uint32_t a1, uint32_t sp);
+extern struct t31_awb_gwfb_stat t21_awb_gwfb_stats;
+extern struct t31_awb_gwfb_ws t21_awb_gwfb_ws;
 
 #endif

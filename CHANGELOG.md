@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: OIMP Plus `awb_gw_fallback` on T21 / T23 (openimp #1133)
+
+- `awb_gw_fallback` (1 gray world / 2 hold last / 3 gray world, else hold; default 0 = vendor static point) on T21 and
+  T23 with the T31 adapter (`driver/t31/tx_isp_t31_awb_gwfb.h`, same tiziano-1 detector inputs). T21: the lifted
+  `Tiziano_awb_fpga` calls `Tiziano_Awb_Ct_Detect` through `t21_awb_ctdet_post()` (reads the o32 stack arguments
+  18 / 19 / 15 = R/G-B/G out, status, CT). T23: hooks in the `no_usable_zone` exit and the success exit of
+  `regtrace_t23_awb_hlil_calculate`. Both drop the hold point on a bank reload; counters `awb_gwfb_*`.
+  Host: `awb_gwfb_t2x_host` (T23 macros = adapter, switch 0 = vendor result), `check_awb_gwfb_t21_t23` (lifted offsets pinned).
+
 ## 2026-12-05: OIMP Plus on T10 / T20 / T30 (openimp #1188, #1133)
 
 - `ae_speed` (oimp_ae_plus) on the Apical AE of T10 / T20 / T30: fall-only step boost scaled by the clipped share, one stop

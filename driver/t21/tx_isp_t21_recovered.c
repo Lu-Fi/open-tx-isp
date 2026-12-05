@@ -16859,7 +16859,7 @@ int32_t tiziano_awb_params_refresh(void)
     memcpy(&_awb_wght, tp->awb.awb_wght, sizeof(_awb_wght));
     memcpy(&_rgbg_weight_ot, tp->awb.rgbg_weight_ot,
            sizeof(_rgbg_weight_ot));
-    memcpy(&_ls_w_lut, tp->awb.ls_w_lut, sizeof(_ls_w_lut));
+    memcpy(&_ls_w_lut, tp->awb.ls_w_lut, sizeof(_ls_w_lut)); t31_awb_gwfb_invalidate(&t21_awb_gwfb_ws);	/* #1133 A: new bank, no stale hold point */
 
     if (awb_dn_refresh_flag == 0) {
         memcpy(&_awb_mf_para, tp->awb.awb_mf_para, sizeof(_awb_mf_para));

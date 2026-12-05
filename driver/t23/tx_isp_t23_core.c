@@ -13700,7 +13700,7 @@ static int regtrace_t23_source_awb_hlil_load_tuning(void)
     REGTRACE_T23_AWB_READ(REGTRACE_T23_AWB_OUTDOOR_MESH_OFFSET,
                          regtrace_t23_awb_hlil_outdoor_ct_weight_mesh);
     REGTRACE_T23_AWB_READ(REGTRACE_T23_AWB_LIGHT_LUT_OFFSET,
-                         regtrace_t23_awb_hlil_light_source_weight_lut);
+                         regtrace_t23_awb_hlil_light_source_weight_lut); t31_awb_gwfb_invalidate(&t23_awb_gwfb_ws);	/* #1133 A: new bank, no stale hold point */
 #undef REGTRACE_T23_AWB_READ
 
     ret = regtrace_t23_awb_profile_bias_decode(

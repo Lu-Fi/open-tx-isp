@@ -150,7 +150,7 @@ static uint64_t L_tisp_g_aezone_weight(uint32_t, uint32_t, uint32_t, uint32_t, u
 static uint64_t L_tisp_ae_get_hist_custome(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 static uint64_t L_tisp_g_af_weight(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 static uint64_t L_fix_point_div(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
-static uint64_t L_Tiziano_Awb_Ct_Detect(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+static uint64_t L_Tiziano_Awb_Ct_Detect(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t); uint64_t t21_awb_ctdet_post(uint64_t, uint32_t, uint32_t, uint32_t);	/* #1133 A */
 static uint64_t L_JZ_Isp_Awb_Awbg2reg(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 static uint64_t L_jz_isp_ccm_parameter_convert(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
 static uint64_t L_tiziano_ct_ccm_interpolation(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
@@ -8557,7 +8557,7 @@ L_fae4:
 	r_v0 = (uint32_t)(0x2010000u);
 	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&L_Tiziano_Awb_Ct_Detect + 0))) + 0u)));
 	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)10960));
-	{ uint64_t q_ = L_Tiziano_Awb_Ct_Detect(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
+	{ uint64_t q_ = t21_awb_ctdet_post(L_Tiziano_Awb_Ct_Detect(r_a0, r_a1, r_a2, r_a3, sp_base), r_a0, r_a1, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }	/* #1133 A, default off */
 	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s5 + (uint32_t)7476));
 	r_v0 = (uint32_t)(0x19000000u);
 	{ int c_ = (r_v1 != 0u);

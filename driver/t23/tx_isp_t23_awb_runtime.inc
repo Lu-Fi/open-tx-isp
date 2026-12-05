@@ -819,7 +819,7 @@ static int regtrace_t23_awb_hlil_calculate(
 
     result->rg = t23_awb_x.ref[0] = (average_rg_q + rounding) >> q;	/* #1133 C: white reference */
     result->bg = t23_awb_x.ref[1] = (average_bg_q + rounding) >> q;
-    result->active_zones = active_zones;
+    result->active_zones = active_zones; T23_AWB_GWFB_OK(result);	/* #1133 A: hold ring */
     {
         uint32_t inverse_ct_q = regtrace_t23_awb_hlil_mesh_q(
             regtrace_t23_awb_hlil_color_temperature_mesh,
@@ -845,7 +845,7 @@ no_usable_zone:
     result->rg = 0;
     result->bg = 0;
     result->ct = 5000U;
-    result->active_zones = active_zones;
+    result->active_zones = active_zones; if (REGTRACE_T23_AWB_HLIL_ZONES == T31_AWB_GWFB_ZONES) T23_AWB_GWFB_FAIL(result, regtrace_t23_awb_hlil_ratio, regtrace_t23_awb_hlil_pixel_weight, regtrace_t23_awb_hlil_rg_positions, regtrace_t23_awb_hlil_bg_positions, regtrace_t23_awb_hlil_color_temperature_mesh, regtrace_t23_awb_hlil_zone_weight_mesh, regtrace_t23_awb_hlil_light_source_weight_lut, q);	/* #1133 A, default off */
     return 0;
 }
 

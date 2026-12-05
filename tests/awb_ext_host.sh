@@ -15,7 +15,7 @@ run() {  # $1 = driver root, $2 = tag
 run "$(pwd)/../driver" real; rc=$?; cat "$W/real/out"
 [ $rc = 0 ] || { echo "awb_ext_host: FAIL (rc=$rc)"; exit 1; }
 mut() {  # $1 = name, $2 = file below driver/, $3 = sed expression
-	mkdir -p "$W/m$1" && cp -a ../driver/common ../driver/t23 ../driver/t32 ../driver/t41 ../driver/include "$W/m$1/" 2>/dev/null
+	mkdir -p "$W/m$1" && cp -a ../driver/common ../driver/t23 ../driver/t31 ../driver/t32 ../driver/t41 ../driver/include "$W/m$1/" 2>/dev/null
 	sed -i "$3" "$W/m$1/$2"
 	cmp -s "../driver/$2" "$W/m$1/$2" && { echo "awb_ext_host: mutation $1 did not apply"; return 1; }
 	run "$W/m$1" "r$1"; r=$?
