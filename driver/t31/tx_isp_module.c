@@ -2349,8 +2349,8 @@ int sensor_init(struct tisp_sensor_ctrl_state *sensor_ctrl)
     sensor_ctrl->max_dgain = attr->max_dgain;
     sensor_ctrl->min_integration_time = attr->min_integration_time;
     sensor_ctrl->max_integration_time = attr->max_integration_time;
-    sensor_ctrl->max_integration_time_native = attr->max_integration_time_native;
-    sensor_ctrl->integration_time_limit = attr->integration_time_limit;
+    /* vendor sensor_init (.text 0xce0c) leaves +0x30/+0x34 alone; they are
+     * filled by sensor_fps_control / sensor_set_mode (openimp #1226) */
     sensor_ctrl->integration_time_apply_delay = attr->integration_time_apply_delay;
     sensor_ctrl->again_apply_delay = attr->again_apply_delay;
     sensor_ctrl->dgain_apply_delay = attr->dgain_apply_delay;
@@ -2713,7 +2713,10 @@ static int sensor_fps_control_state(int fps,
     *(u16 *)&ctrl->runtime[4] = (u16)attr->total_height;
     ctrl->min_integration_time = attr->min_integration_time;
     ctrl->max_integration_time = attr->max_integration_time;
-    ctrl->max_integration_time_native = attr->max_integration_time_native;
+    /* vendor sensor_fps_control (.text 0xcca0): +0x30 from attr +180
+     * (max_integration_time, lhu 180 twice), +0x34 from attr +170
+     * (openimp #1226) */
+    ctrl->max_integration_time_native = attr->max_integration_time;
     ctrl->integration_time_limit = attr->integration_time_limit;
     ctrl->min_integration_time_short = attr->min_integration_time_short;
     ctrl->max_integration_time_short = attr->max_integration_time_short;

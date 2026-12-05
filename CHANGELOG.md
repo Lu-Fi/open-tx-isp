@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: T23 tparams built-in defaults, T31 sensor control +0x30 like the vendor (openimp #1225 #1226)
+
+- #1225 T23 `tparams` (0x28944 bytes): built-in defaults 0x4000..0x130ff (35707 non-zero bytes) and the 949
+  relocated directory pointers in that range as in the vendor tx-isp-t23.ko .data; we filled only the first 0x4000
+  bytes, so the rest of the directory pointed to NULL. The IQ bank still replaces 0x13100..0x28943.
+  `tparams_prefix_init` grows to 0x13100 bytes of init data (freed after init), `regtrace_patch_relocated_data`
+  patches 1205 pointers. Generated and checked by `tools/gen_t23_tparams_1225.py` (same method as #1204 on T21);
+  all other T23 functions compile identically (check-soc t23 910 SAME, only `.init.text` grows).
+- #1226 T31 `sensor_fps_control_state` fills ctrl +0x30 from `attr->max_integration_time` like the vendor
+  `sensor_fps_control` (.text 0xcca0, `lhu 180` for +0x2c and +0x30); `sensor_init` no longer pre-fills +0x30/+0x34
+  (vendor .text 0xce0c writes neither). No T31 reader of +0x30 exists, so no runtime change; T21/T23/T30/T40/T41
+  `sensor_fps_control` already match their vendor kos.
+- Guard: `tests/oracle_fix_1205b_check.py --mutate` (vendor digests of the T23 bytes + pointer patches, T31 sources;
+  4 mutations) in `make -C tests check`.
+
 ## 2026-12-05: T41 IR scaler programmed at msca init, T40 vendor ISP info page (openimp #1214 #1218)
 
 - #1214 T41 `tisp_msca_init` now calls `tisp_irsca_para_calc(ch)` + `tisp_irsca_write_reg(ch)` after the workspace
