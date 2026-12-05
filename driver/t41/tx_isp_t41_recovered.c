@@ -21719,6 +21719,39 @@ static void t41_dn_apply_top(uint32_t mode)
 }
 
 /*
+ * CSC-CR output range of the active parameter bank (bytes 34/35 of the
+ * tparamsP image): stock tisp_init and tisp_day_or_night_event (0x1bc..0x1dc,
+ * 0x464/0x478) pick range stretch / compress / default / off from them.
+ * Shared by the init and the day/night bank switch (#1198: the switch never
+ * re-selected it, so the night bank's range stretch of the sc5336 T41 bin was
+ * never applied and night pictures kept a 16..235-like range: black +14.6 Y,
+ * highlights x0.93 against the vendor at the same exposure).
+ */
+static unsigned int t41_csccr_mode_last __attribute__((section(".data"))) = ~0U;
+module_param_named(csccr_mode, t41_csccr_mode_last, uint, 0444);
+static void t41_csccr_select_bank(const unsigned char *params)
+{
+    if (!t41_kernel_data_ptr((void *)params))
+        return;
+    if (!params[35]) {
+        if (params[34]) {
+            tisp_csccr_range_stretch_mode();
+            t41_csccr_mode_last = 1;
+        } else {
+            tisp_csccr_range_compress_mode();
+            t41_csccr_mode_last = 2;
+        }
+    } else if (!params[34]) {
+        tisp_csccr_default_mode();
+        t41_csccr_mode_last = 0;
+    } else {
+        system_reg_write(0xf08ec, 0);
+        system_reg_write(0xf0010, 1);
+        t41_csccr_mode_last = 3;
+    }
+}
+
+/*
  * Parameter-bank switch of tisp_day_or_night_event (event 18).  Stock copies
  * the selected bank (day/night) into the live tparamsP image, keeps the three
  * runtime bytes at +0x7fb2..+0x7fb4 and then runs every module's
@@ -21727,9 +21760,9 @@ static void t41_dn_apply_top(uint32_t mode)
  * module paths: CCM/BCSH/gamma/NR/YSP/LSC/ADR/DMSC/DPC/LCE/TMO re-read their
  * tables from the new bank.  Bit n of t41_dn_bank enables step n.
  */
-static int t41_dn_bank = 0x3ffff;
+static int t41_dn_bank = 0xfffff;
 module_param(t41_dn_bank, int, 0644);
-MODULE_PARM_DESC(t41_dn_bank, "night/day parameter bank switch steps (bit0 copy, 1 awb, 2 lsc, 3 adr, 4 dmsc, 5 gamma, 6 ccm, 7 bcsh, 8 clm, 9 ysp, 10 mdns, 11 ydns, 12 cdns, 13 sdns, 14 lce, 15 dpc, 16 tmo, 17 blc); 0 = off");
+MODULE_PARM_DESC(t41_dn_bank, "night/day parameter bank switch steps (bit0 copy, 1 awb, 2 lsc, 3 adr, 4 dmsc, 5 gamma, 6 ccm, 7 bcsh, 8 clm, 9 ysp, 10 mdns, 11 ydns, 12 cdns, 13 sdns, 14 lce, 15 dpc, 16 tmo, 17 blc, 18 csc-cr range, 19 gib); 0 = off");
 static unsigned int t41_clm;
 static void t41_clm_frame(unsigned int ct);
 static unsigned int t41_dn_bank_mode;
@@ -21806,6 +21839,11 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 	T41_DN_STEP(14, tisp_lce_dn_params_refresh(0));
 	T41_DN_STEP(15, tisp_dpc_dn_params_refresh(0, mode));
 	T41_DN_STEP(17, tisp_blc_dn_params_refresh(0));
+	/* #1198: stock event order: GIB black level of the new bank (night
+	 * clears the GIB day/night byte), then the bank's CSC-CR range */
+	T41_DN_STEP(19, tisp_gib_dn_params_refresh(0, mode));
+	if (m & BIT(18))
+		t41_csccr_select_bank((const unsigned char *)(uintptr_t)tparamsP);
 	mutex_unlock(&t41_tmo_map_lock);
 	T41_DN_STEP(16, t41_tmo_refresh(0, NULL));
 #undef T41_DN_STEP
@@ -45287,17 +45325,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     t41_note(
            "t41: tisp-core sensor-init exit\n");
 
-    if (!params[35]) {
-        if (params[34])
-            tisp_csccr_range_stretch_mode();
-        else
-            tisp_csccr_range_compress_mode();
-    } else if (!params[34]) {
-        tisp_csccr_default_mode();
-    } else {
-        system_reg_write(0xf08ec, 0);
-        system_reg_write(0xf0010, 1);
-    }
+    t41_csccr_select_bank(params);
 
     if (*(uint16_t *)(cfg + 10) == 3)
         tisp_csc_yuv_dmo();
