@@ -373,34 +373,180 @@ static void t23_aelift_put(unsigned int off, const void *fn)
 	*(uint32_t *)(void *)(oem_sensor_ctrl + off) = (uint32_t)(uintptr_t)fn;
 }
 
+/*
+ * The 0xb4-byte sensor-control block filled by stock sensor_init() and the
+ * sensor-attribute fields it copies.  Same layout as the T31
+ * `struct tisp_sensor_ctrl_state` / `struct tx_isp_sensor_attribute`.
+ * The attribute is a packed wire copy: the 32-bit fields stay on
+ * regtrace_t23_get_le32(), the apply delays are read as bytes.
+ */
+struct t23_aelift_sensor_ctrl {
+	uint8_t reserved_000[0x20];
+	uint32_t max_again;                     /* 0x20 */
+	uint32_t max_dgain;                     /* 0x24 */
+	uint32_t min_integration_time;          /* 0x28 */
+	uint32_t max_integration_time;          /* 0x2c */
+	uint8_t reserved_030[0x0a];
+	uint8_t integration_time_apply_delay;   /* 0x3a */
+	uint8_t again_apply_delay;              /* 0x3b */
+	uint8_t dgain_apply_delay;              /* 0x3c */
+	uint8_t reserved_03d[0x13];
+	uint32_t min_integration_time_short;    /* 0x50 */
+	uint32_t max_integration_time_short;    /* 0x54 */
+	uint32_t max_again_short;               /* 0x58 */
+	uint32_t hw_reset_disable;              /* 0x5c */
+	uint32_t hw_reset_enable;               /* 0x60 */
+	uint32_t alloc_again;                   /* 0x64 */
+	uint32_t alloc_again_short;             /* 0x68 */
+	uint32_t alloc_dgain;                   /* 0x6c */
+	uint32_t alloc_integration_time;        /* 0x70 */
+	uint32_t alloc_integration_time_short;  /* 0x74 */
+	uint32_t set_integration_time;          /* 0x78 */
+	uint32_t set_integration_time_short;    /* 0x7c */
+	uint32_t start_changes;                 /* 0x80 */
+	uint32_t end_changes;                   /* 0x84 */
+	uint32_t set_again;                     /* 0x88 */
+	uint32_t set_again_short;               /* 0x8c */
+	uint32_t set_dgain;                     /* 0x90 */
+	uint32_t get_normal_fps;                /* 0x94 */
+	uint32_t read_black_pedestal;           /* 0x98 */
+	uint32_t set_mode;                      /* 0x9c */
+	uint32_t set_wdr_mode;                  /* 0xa0 */
+	uint32_t fps_control;                   /* 0xa4 */
+	uint32_t get_id;                        /* 0xa8 */
+	uint32_t disable_isp;                   /* 0xac */
+	uint32_t get_lines_per_second;          /* 0xb0 */
+};
+
+struct t23_aelift_sensor_attr {
+	uint8_t reserved_000[0x98];
+	uint8_t max_again[4];                   /* 0x98 */
+	uint8_t max_dgain[4];                   /* 0x9c */
+	uint32_t again;                         /* 0xa0 */
+	uint32_t dgain;                         /* 0xa4 */
+	uint16_t min_integration_time;          /* 0xa8 */
+	uint16_t min_integration_time_native;   /* 0xaa */
+	uint16_t max_integration_time_native;   /* 0xac */
+	uint16_t integration_time_limit;        /* 0xae */
+	uint32_t integration_time;              /* 0xb0 */
+	uint16_t total_width;                   /* 0xb4 */
+	uint16_t total_height;                  /* 0xb6 */
+	uint16_t max_integration_time;          /* 0xb8 */
+	uint16_t integration_time_apply_delay;  /* 0xba */
+	uint16_t again_apply_delay;             /* 0xbc */
+	uint16_t dgain_apply_delay;             /* 0xbe */
+	uint16_t one_line_expr_in_us;           /* 0xc0 */
+	uint8_t reserved_0c2[2];
+	uint8_t sensor_ctrl[6 * 4];             /* 0xc4: six alloc callbacks */
+	uint16_t min_integration_time_short;    /* 0xdc */
+	uint16_t max_integration_time_short;    /* 0xde */
+	uint32_t integration_time_short;        /* 0xe0 */
+	uint32_t max_again_short;               /* 0xe4 */
+	uint32_t again_short;                   /* 0xe8 */
+};
+
 /* stock sensor_init(&sensor_ctrl) */
 static int t23_aelift_sensor_init(void)
 {
 	unsigned char *attr = t23_aelift_attr();
-	unsigned char *sc = oem_sensor_ctrl;
+	struct t23_aelift_sensor_ctrl *sc =
+		(struct t23_aelift_sensor_ctrl *)(void *)oem_sensor_ctrl;
+	const struct t23_aelift_sensor_attr *sa =
+		(const struct t23_aelift_sensor_attr *)(const void *)attr;
 	unsigned int off;
 
 	if (!attr)
 		return -ENODEV;
-	*(uint32_t *)(void *)(sc + 0x20) = regtrace_t23_get_le32(attr + 152);
-	*(uint32_t *)(void *)(sc + 0x24) = regtrace_t23_get_le32(attr + 156);
-	sc[0x3a] = attr[186];
-	sc[0x3b] = attr[188];
-	sc[0x3c] = attr[190];
-	*(uint32_t *)(void *)(sc + 0x28) = *(uint16_t *)(void *)(attr + 168);
-	*(uint32_t *)(void *)(sc + 0x2c) = *(uint16_t *)(void *)(attr + 184);
-	*(uint32_t *)(void *)(sc + 0x50) = *(uint16_t *)(void *)(attr + 220);
-	*(uint32_t *)(void *)(sc + 0x54) = *(uint16_t *)(void *)(attr + 222);
-	*(uint32_t *)(void *)(sc + 0x58) = regtrace_t23_get_le32(attr + 228);
-	for (off = 0x5c; off <= 0xb0; off += 4)
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_ctrl, max_again) != 0x20);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_ctrl,
+			      integration_time_apply_delay) != 0x3a);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_ctrl,
+			      min_integration_time_short) != 0x50);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_ctrl,
+			      max_again_short) != 0x58);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_ctrl,
+			      hw_reset_disable) != 0x5c);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_ctrl,
+			      get_lines_per_second) != 0xb0);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_attr, max_again) != 0x98);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_attr,
+			      min_integration_time) != 0xa8);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_attr,
+			      max_integration_time) != 0xb8);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_attr,
+			      integration_time_apply_delay) != 0xba);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_attr,
+			      min_integration_time_short) != 0xdc);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_attr,
+			      max_again_short) != 0xe4);
+
+	sc->max_again = regtrace_t23_get_le32(
+		attr + offsetof(struct t23_aelift_sensor_attr, max_again));
+	sc->max_dgain = regtrace_t23_get_le32(
+		attr + offsetof(struct t23_aelift_sensor_attr, max_dgain));
+	sc->integration_time_apply_delay = attr[offsetof(
+		struct t23_aelift_sensor_attr, integration_time_apply_delay)];
+	sc->again_apply_delay = attr[offsetof(
+		struct t23_aelift_sensor_attr, again_apply_delay)];
+	sc->dgain_apply_delay = attr[offsetof(
+		struct t23_aelift_sensor_attr, dgain_apply_delay)];
+	sc->min_integration_time = sa->min_integration_time;
+	sc->max_integration_time = sa->max_integration_time;
+	sc->min_integration_time_short = sa->min_integration_time_short;
+	sc->max_integration_time_short = sa->max_integration_time_short;
+	sc->max_again_short = regtrace_t23_get_le32(
+		attr + offsetof(struct t23_aelift_sensor_attr, max_again_short));
+	for (off = offsetof(struct t23_aelift_sensor_ctrl, hw_reset_disable);
+	     off <= offsetof(struct t23_aelift_sensor_ctrl,
+			     get_lines_per_second); off += 4)
 		t23_aelift_put(off, t23_aelift_nop);
-	t23_aelift_put(0x64, t23_aelift_alloc_again);
-	t23_aelift_put(0x6c, t23_aelift_alloc_dgain);
-	t23_aelift_put(0x70, t23_aelift_alloc_it);
-	t23_aelift_put(0x78, t23_aelift_set_it);
-	t23_aelift_put(0x88, t23_aelift_set_again);
+	t23_aelift_put(offsetof(struct t23_aelift_sensor_ctrl, alloc_again),
+		       t23_aelift_alloc_again);
+	t23_aelift_put(offsetof(struct t23_aelift_sensor_ctrl, alloc_dgain),
+		       t23_aelift_alloc_dgain);
+	t23_aelift_put(offsetof(struct t23_aelift_sensor_ctrl,
+				alloc_integration_time), t23_aelift_alloc_it);
+	t23_aelift_put(offsetof(struct t23_aelift_sensor_ctrl,
+				set_integration_time), t23_aelift_set_it);
+	t23_aelift_put(offsetof(struct t23_aelift_sensor_ctrl, set_again),
+		       t23_aelift_set_again);
 	return 0;
 }
+
+/*
+ * The 156-byte tisp_init argument built by stock ispcore_core_ops_init and
+ * copied into sensor_info by tisp_init; the AE reads the sensor fields
+ * (deflicker: fps, total_width/total_height; ae_init: min_integration_time).
+ */
+struct t23_aelift_sensor_init_arg {
+	uint32_t width;                         /* 0x00 */
+	uint32_t height;                        /* 0x04 */
+	uint8_t reserved_008[0x18];
+	uint32_t max_again;                     /* 0x20 */
+	uint32_t max_dgain;                     /* 0x24 */
+	uint32_t again;                         /* 0x28 */
+	uint32_t dgain;                         /* 0x2c */
+	uint32_t fps;                           /* 0x30 */
+	uint8_t reserved_034[0x08];
+	uint16_t min_integration_time;          /* 0x3c */
+	uint16_t min_integration_time_native;   /* 0x3e */
+	uint16_t max_integration_time_native;   /* 0x40 */
+	uint16_t integration_time_limit;        /* 0x42 */
+	uint32_t integration_time;              /* 0x44 */
+	uint16_t total_width;                   /* 0x48 */
+	uint16_t total_height;                  /* 0x4a */
+	uint16_t max_integration_time;          /* 0x4c */
+	uint16_t integration_time_apply_delay;  /* 0x4e */
+	uint16_t again_apply_delay;             /* 0x50 */
+	uint16_t dgain_apply_delay;             /* 0x52 */
+	uint16_t one_line_expr_in_us;           /* 0x54 */
+	uint16_t min_integration_time_short;    /* 0x56 */
+	uint16_t max_integration_time_short;    /* 0x58 */
+	uint32_t integration_time_short;        /* 0x5c */
+	uint32_t max_again_short;               /* 0x60 */
+	uint32_t again_short;                   /* 0x64 */
+	uint8_t reserved_068[0x34];             /* up to the 156-byte size */
+};
 
 /*
  * Stock ispcore_core_ops_init builds the 156-byte tisp_init argument that
@@ -410,32 +556,96 @@ static int t23_aelift_sensor_init(void)
 static void t23_aelift_fill_sensor_info(unsigned char *attr, uint32_t width,
 					uint32_t height, uint32_t fps)
 {
-	unsigned char *si = oem_sensor_info;
+	struct t23_aelift_sensor_init_arg *si =
+		(struct t23_aelift_sensor_init_arg *)(void *)oem_sensor_info;
+	const struct t23_aelift_sensor_attr *sa =
+		(const struct t23_aelift_sensor_attr *)(const void *)attr;
 	static const unsigned short u16map[][2] = {
-		{ 0x3c, 168 }, { 0x3e, 170 }, { 0x40, 172 }, { 0x42, 174 },
-		{ 0x48, 180 }, { 0x4a, 182 }, { 0x4c, 184 }, { 0x4e, 186 },
-		{ 0x50, 188 }, { 0x52, 190 }, { 0x56, 220 }, { 0x58, 222 },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   min_integration_time),
+		  offsetof(struct t23_aelift_sensor_attr, min_integration_time) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   min_integration_time_native),
+		  offsetof(struct t23_aelift_sensor_attr,
+			   min_integration_time_native) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   max_integration_time_native),
+		  offsetof(struct t23_aelift_sensor_attr,
+			   max_integration_time_native) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   integration_time_limit),
+		  offsetof(struct t23_aelift_sensor_attr,
+			   integration_time_limit) },
+		{ offsetof(struct t23_aelift_sensor_init_arg, total_width),
+		  offsetof(struct t23_aelift_sensor_attr, total_width) },
+		{ offsetof(struct t23_aelift_sensor_init_arg, total_height),
+		  offsetof(struct t23_aelift_sensor_attr, total_height) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   max_integration_time),
+		  offsetof(struct t23_aelift_sensor_attr,
+			   max_integration_time) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   integration_time_apply_delay),
+		  offsetof(struct t23_aelift_sensor_attr,
+			   integration_time_apply_delay) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   again_apply_delay),
+		  offsetof(struct t23_aelift_sensor_attr, again_apply_delay) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   dgain_apply_delay),
+		  offsetof(struct t23_aelift_sensor_attr, dgain_apply_delay) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   min_integration_time_short),
+		  offsetof(struct t23_aelift_sensor_attr,
+			   min_integration_time_short) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   max_integration_time_short),
+		  offsetof(struct t23_aelift_sensor_attr,
+			   max_integration_time_short) },
 	};
 	static const unsigned short u32map[][2] = {
-		{ 0x20, 152 }, { 0x24, 156 }, { 0x28, 160 }, { 0x2c, 164 },
-		{ 0x44, 176 }, { 0x5c, 224 }, { 0x60, 228 }, { 0x64, 232 },
+		{ offsetof(struct t23_aelift_sensor_init_arg, max_again),
+		  offsetof(struct t23_aelift_sensor_attr, max_again) },
+		{ offsetof(struct t23_aelift_sensor_init_arg, max_dgain),
+		  offsetof(struct t23_aelift_sensor_attr, max_dgain) },
+		{ offsetof(struct t23_aelift_sensor_init_arg, again),
+		  offsetof(struct t23_aelift_sensor_attr, again) },
+		{ offsetof(struct t23_aelift_sensor_init_arg, dgain),
+		  offsetof(struct t23_aelift_sensor_attr, dgain) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   integration_time),
+		  offsetof(struct t23_aelift_sensor_attr, integration_time) },
+		{ offsetof(struct t23_aelift_sensor_init_arg,
+			   integration_time_short),
+		  offsetof(struct t23_aelift_sensor_attr,
+			   integration_time_short) },
+		{ offsetof(struct t23_aelift_sensor_init_arg, max_again_short),
+		  offsetof(struct t23_aelift_sensor_attr, max_again_short) },
+		{ offsetof(struct t23_aelift_sensor_init_arg, again_short),
+		  offsetof(struct t23_aelift_sensor_attr, again_short) },
 	};
 	unsigned int i;
-	uint32_t vts = *(uint16_t *)(void *)(attr + 182);
+	uint32_t vts = sa->total_height;
 
-	memset(si, 0, 156);
-	*(uint32_t *)(void *)(si + 0x00) = width;
-	*(uint32_t *)(void *)(si + 0x04) = height;
-	*(uint32_t *)(void *)(si + 0x30) = fps;
+	BUILD_BUG_ON(sizeof(*si) != 156);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_init_arg, fps) != 0x30);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_init_arg,
+			      one_line_expr_in_us) != 0x54);
+	BUILD_BUG_ON(offsetof(struct t23_aelift_sensor_attr, total_height) != 0xb6);
+
+	memset(si, 0, sizeof(*si));
+	si->width = width;
+	si->height = height;
+	si->fps = fps;
 	for (i = 0; i < ARRAY_SIZE(u16map); i++)
-		*(uint16_t *)(void *)(si + u16map[i][0]) =
+		*(uint16_t *)(void *)((uint8_t *)si + u16map[i][0]) =
 			*(uint16_t *)(void *)(attr + u16map[i][1]);
 	for (i = 0; i < ARRAY_SIZE(u32map); i++)
-		*(uint32_t *)(void *)(si + u32map[i][0]) =
+		*(uint32_t *)(void *)((uint8_t *)si + u32map[i][0]) =
 			regtrace_t23_get_le32(attr + u32map[i][1]);
 	/* stock: line time, 1000000 * (fps & 0xffff) / (fps >> 16) / vts (u16) */
 	if ((fps >> 16) && vts)
-		*(uint16_t *)(void *)(si + 0x54) = (uint16_t)
+		si->one_line_expr_in_us = (uint16_t)
 			(((fps & 0xffffU) * 1000000U / (fps >> 16)) / vts);
 }
 

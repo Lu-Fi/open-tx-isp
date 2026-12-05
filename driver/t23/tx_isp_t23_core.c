@@ -10281,8 +10281,12 @@ static int regtrace_t23_sensor_registered;
 #define REGTRACE_T23_ATTR_MIPI_HCROP_DIFF 0x44U
 #define REGTRACE_T23_ATTR_MIPI_VCOMP 0x48U
 #define REGTRACE_T23_ATTR_MIPI_HCOMP 0x4cU
+#define REGTRACE_T23_ATTR_MIPI_LINE_SYNC_MODE 0x60U
+#define REGTRACE_T23_ATTR_MIPI_WORK_START 0x64U
 #define REGTRACE_T23_ATTR_MIPI_DATA_TYPE_EN 0x68U
 #define REGTRACE_T23_ATTR_MIPI_DATA_TYPE_VALUE 0x6cU
+#define REGTRACE_T23_ATTR_MIPI_DEL_START 0x70U
+#define REGTRACE_T23_ATTR_MIPI_FID_MODE 0x74U
 #define REGTRACE_T23_ATTR_MIPI_FRAME_MODE 0x78U
 #define REGTRACE_T23_ATTR_MIPI_SENSOR_MODE 0x7cU
 #define REGTRACE_T23_ATTR_MIPI_CSI_FMT 0x80U
@@ -12875,6 +12879,8 @@ static int regtrace_t23_csi_sensor_ioctl_repaired(void *sd,
 static int regtrace_t23_vic_start_repaired(unsigned char *vic,
                                            const char *reason)
 {
+    struct t23_subdev_stream_view *vic_sd =
+        (struct t23_subdev_stream_view *)(void *)vic;
     unsigned char *attr;
     void __iomem *base;
     uint32_t dbus;
@@ -12883,12 +12889,12 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
     uint32_t image_width;
     uint32_t csi_fmt;
     uint32_t bits_per_pixel;
-    uint32_t reg_1a4;
+    uint32_t mode_control;
     uint32_t frame_mode;
     uint32_t frame_mode_reg;
     uint32_t sensor_mode;
-    uint32_t reg_10c;
-    uint32_t unlock_1a0;
+    uint32_t format_control;
+    uint32_t unlock_value;
     int ret;
 
     if (!regtrace_t23_valid_ptr((uintptr_t)vic))
@@ -12911,12 +12917,12 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
         return -EINVAL;
     }
 
-    base = (void __iomem *)(uintptr_t)*(uint32_t *)(vic + 184);
+    base = vic_sd->base;
     if (!base)
         return -ENODEV;
 
-    width = *(uint32_t *)(vic + 0xdc);
-    height = *(uint32_t *)(vic + 0xe0);
+    width = *(uint32_t *)(vic + REGTRACE_T23_VIC_WIDTH_OFFSET);
+    height = *(uint32_t *)(vic + REGTRACE_T23_VIC_HEIGHT_OFFSET);
     if (!width)
         width = regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_IMAGE_WIDTH);
     if (!height)
@@ -12938,9 +12944,9 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
 
     if (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_MODE) == 1) {
         writel(0x20000, base + 0x10);
-        reg_1a4 = 0x100010;
+        mode_control = 0x100010;
     } else {
-        reg_1a4 = 0x000a000a;
+        mode_control = 0x000a000a;
     }
 
     frame_mode = regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_FRAME_MODE);
@@ -12956,25 +12962,25 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
         regtrace_t23_csi_core_ops_init_repaired(
             (struct tx_isp_subdev *)regtrace_t23_csi_sd, 1, reason);
 
-    writel(reg_1a4, base + 0x1a4);
+    writel(mode_control, base + 0x1a4);
     writel(((bits_per_pixel * image_width) + 0x1fU) >> 5, base + 0x100);
     writel(2, base + 0x0c);
     writel(csi_fmt, base + 0x14);
     writel((width << 16) | height, base + 0x04);
 
-    reg_10c =
+    format_control =
         (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_HCROP_DIFF) << 25) |
         (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_VCOMP) << 24) |
         (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_HCOMP) << 23) |
-        (regtrace_t23_get_le32(attr + 0x60) << 22) |
-        (regtrace_t23_get_le32(attr + 0x64) << 20) |
+        (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_LINE_SYNC_MODE) << 22) |
+        (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_WORK_START) << 20) |
         (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_DATA_TYPE_EN) << 18) |
         (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_DATA_TYPE_VALUE) << 12) |
-        (regtrace_t23_get_le32(attr + 0x70) << 8) |
+        (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_DEL_START) << 8) |
         (frame_mode << 4) |
-        (regtrace_t23_get_le32(attr + 0x74) << 2) |
+        (regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_FID_MODE) << 2) |
         sensor_mode;
-    writel(reg_10c, base + 0x10c);
+    writel(format_control, base + 0x10c);
     writel((image_width << 16) |
            regtrace_t23_get_le32(attr + REGTRACE_T23_ATTR_MIPI_HCROP_DIFF),
            base + 0x110);
@@ -12995,8 +13001,8 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
 
     writel(2, base + 0x0);
     writel(4, base + 0x0);
-    unlock_1a0 = (frame_mode << 4) | sensor_mode;
-    writel(unlock_1a0, base + 0x1a0);
+    unlock_value = (frame_mode << 4) | sensor_mode;
+    writel(unlock_value, base + 0x1a0);
     wmb();
 
     ret = regtrace_t23_wait_vic_idle(base, reason);
@@ -13010,7 +13016,7 @@ static int regtrace_t23_vic_start_repaired(unsigned char *vic,
     wmb();
 
     regtrace_t23_program_vic_irq_regs(base, reason);
-    *(uint32_t *)(vic + 0x12c) = 4;
+    vic_sd->state = 4;
     vic_start_ok = 1;
     regtrace_t23_vic_streaming = true;
     printk(KERN_WARNING "t23: VIC source start ret=%d reg0=0x%x size=0x%x fmt=0x%x reg100=0x%x reg10c=0x%x reg110=0x%x reg1a4=0x%x reason=%s\n",
@@ -19086,6 +19092,19 @@ static uintptr_t t23_vfp_pad(uintptr_t sd, uint32_t idx)
     return *(uint32_t *)(sd + 0xcc) + idx * 0x24;
 }
 
+/*
+ * Layout of the static video-link config tables used below (openimp #1173):
+ * a table descriptor is the entry-array pointer followed by its length, and
+ * each 0x14-byte entry names the source and sink sub-device pads and the
+ * link flags handed to tx_isp_subdev_connect_link_pair().
+ */
+#define T23_VFP_LINK_TABLE_STRIDE      8
+#define T23_VFP_LINK_TABLE_LENGTH      4
+#define T23_VFP_LINK_ENTRY_SIZE        0x14
+#define T23_VFP_LINK_SRC_PAD_INDEX     5
+#define T23_VFP_LINK_SNK_PAD_INDEX     0xd
+#define T23_VFP_LINK_ENTRY_FLAGS       0x10
+
 static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg)
 {
     uintptr_t core = (uintptr_t)regtrace_t23_core_sd, tab, e, src, snk;
@@ -19106,14 +19125,15 @@ static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg)
     /* vendor tx_isp_video_link_setup (ZRT 0x1385c): the active config again returns 0 */
     if (cmd == 0x800456d0U && config == t23_vfp_links_config)
         goto out;
-    tab = *(uint32_t *)(configs + config * 8);
-    n = *(int32_t *)(configs + config * 8 + 4);
+    tab = *(uint32_t *)(configs + config * T23_VFP_LINK_TABLE_STRIDE);
+    n = *(int32_t *)(configs + config * T23_VFP_LINK_TABLE_STRIDE +
+                     T23_VFP_LINK_TABLE_LENGTH);
     /* pass 0 checks every pad (exists, not streaming), pass 1 links / unlinks */
     for (pass = 0; pass < 2 && !ret; pass++) {
         for (i = 0; i < n; i++) {
-            e = tab + i * 0x14;
-            src = t23_vfp_pad(core, *(uint8_t *)(e + 5));
-            snk = t23_vfp_pad(t23_vfp_fs_sd, *(uint8_t *)(e + 0xd));
+            e = tab + i * T23_VFP_LINK_ENTRY_SIZE;
+            src = t23_vfp_pad(core, *(uint8_t *)(e + T23_VFP_LINK_SRC_PAD_INDEX));
+            snk = t23_vfp_pad(t23_vfp_fs_sd, *(uint8_t *)(e + T23_VFP_LINK_SNK_PAD_INDEX));
             if (!src || !snk) {
                 ret = -EINVAL;
                 break;
@@ -19125,7 +19145,7 @@ static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg)
                 continue;
             }
             if (cmd == 0x800456d0U) {
-                tx_isp_subdev_connect_link_pair((void *)src, (void *)snk, *(uint32_t *)(e + 0x10));
+                tx_isp_subdev_connect_link_pair((void *)src, (void *)snk, *(uint32_t *)(e + T23_VFP_LINK_ENTRY_FLAGS));
             } else {
                 tx_isp_subdev_init_link_record((void *)src);
                 tx_isp_subdev_init_link_record((void *)snk);
@@ -73054,131 +73074,57 @@ static int32_t tisp_api_ae_zone_weight_get(uint32_t a0, uint32_t a1, uintptr_t a
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004c580 origin=fragment_seed original=tisp_af_get_statistics */
-static int32_t tisp_af_get_statistics(void *arg1, int32_t *arg2, int32_t arg3, char arg4)
+/*
+ * Unpack one AF statistics page: grid_size x grid_size zones of four 32-bit
+ * words each.  The six result arrays keep the stock 15-word row stride.  The
+ * fragment also carried two unused arguments (the stock unpacker takes the
+ * grid dimensions from the AF parameters).
+ */
+static int32_t tisp_af_get_statistics(void *stats_page, int32_t *reserved,
+                                      int32_t grid_size, char flags)
 {
-    uint32_t *t0 = 0;
-    uint32_t t1 = 0;
-    uint32_t t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t t4 = (uint32_t)&af_array_fird0;
-    uint32_t t5 = 0xffff;
-    uint32_t t6 = (uint32_t)&af_array_fird1;
-    uint32_t t7 = (uint32_t)&af_array_iird0;
-    uint32_t t8 = (uint32_t)&af_array_iird1;
-    uint32_t t9 = ((char *)&ccm_parameter_itp);
-    uint32_t s0 = (uint32_t)&af_array_y_sum;
-    uint32_t s1 = (uint32_t)&af_array_high_luma_cnt;
-    uint32_t *s2 = 0x3fff1000;
-    uint32_t *s3 = arg3 << 4;
-    uint32_t *s4 = 0;
-    uint32_t *s5 = 0;
-    uint32_t *v0 = 0;
-    uint32_t v1 = 0;
-    uint32_t *a3 = 0;
+    const uint8_t *page = (const uint8_t *)stats_page;
+    const uint32_t *status = (const uint32_t *)stats_page;
+    uint32_t *const fird0 = (uint32_t *)(void *)af_array_fird0;
+    uint32_t *const fird1 = (uint32_t *)(void *)af_array_fird1;
+    uint32_t *const iird0 = (uint32_t *)(void *)af_array_iird0;
+    uint32_t *const iird1 = (uint32_t *)(void *)af_array_iird1;
+    uint32_t *const y_sum = (uint32_t *)(void *)af_array_y_sum;
+    uint32_t *const high_luma = (uint32_t *)(void *)af_array_high_luma_cnt;
+    uint32_t zones = (uint32_t)grid_size;
+    uint32_t row, col;
+    uint32_t frame;
 
-    t4 = t4 | 0;
-    t5 = t5 | 0xffff;
-    t6 = t6 | 0;
-    t7 = t7 | 0;
-    t8 = t8 | 0;
-    t9 = t9 | (uintptr_t)&ccm_parameter_itp;
-    s0 = s0 | 0;
-    s1 = s1 | 0;
-    s2 = s2 + 4096;
+    (void)reserved;
+    (void)flags;
 
-loop_outer:
-    v0 = (uintptr_t *)arg1;
-    if (t1 == arg3) {
-        goto end_block;
+    for (row = 0; row < zones; row++) {
+        const uint32_t *zone = (const uint32_t *)(page + row * zones * 16U);
+
+        for (col = 0; col < zones; col++) {
+            uint32_t index = row * 15U + col;
+            uint32_t w0 = zone[0];
+            uint32_t w1 = zone[1];
+            uint32_t w2 = zone[2];
+            uint32_t w3 = zone[3];
+
+            fird0[index] = w0 & 0x3fffffU;
+            fird1[index] = ((w1 & 0xfffU) << 10) | (w0 >> 22);
+            iird0[index] = ((w2 & 3U) << 20) | (w1 >> 12);
+            iird1[index] = (w2 & 0xfffffcU) >> 2;
+            y_sum[index] = ((w3 & 0x7fffU) << 8) | (w2 >> 24);
+            high_luma[index] = (w3 & 0x3fff1000U) >> 15;
+            zone += 4;
+        }
     }
 
-    t0 = 0;
+    frame = (page[63] & 0xc0U) |
+            ((status[11] >> 30) << 4) |
+            (status[3] >> 30) |
+            ((status[7] >> 30) << 2);
+    *(uint8_t *)&frame_num = (uint8_t)frame;
 
-loop_inner:
-    v1 = (uintptr_t)t3 + (uintptr_t)t0;
-    if ((arg3 << 2) == (uintptr_t)t0) {
-        goto end_inner;
-    }
-
-    a3 = *(uint32_t *)((char *)v0 + 0);
-    s4 = t4 + v1;
-    a3 = (uintptr_t)a3 & t5;
-    *(uint32_t *)((char *)s4 + 0) = a3;
-
-    a3 = *(uint32_t *)((char *)v0 + 4);
-    s5 = t6 + v1;
-    a3 = (uintptr_t)a3 & 0xfff;
-    s4 = (uintptr_t)a3 << 10;
-
-    a3 = *(uint32_t *)((char *)v0 + 0);
-    t0 = t0 + 4;
-    a3 = (uintptr_t)a3 >> 22;
-    a3 = (uintptr_t)s4 | (uintptr_t)a3;
-    *(uint32_t *)((char *)s5 + 0) = a3;
-
-    a3 = *(uint32_t *)((char *)v0 + 8);
-    s5 = t7 + v1;
-    a3 = (uintptr_t)a3 & 3;
-    s4 = (uintptr_t)a3 << 20;
-
-    a3 = *(uint32_t *)((char *)v0 + 4);
-    v0 = v0 + 16;
-    a3 = (uintptr_t)a3 >> 12;
-    a3 = (uintptr_t)s4 | (uintptr_t)a3;
-    *(uint32_t *)((char *)s5 + 0) = a3;
-
-    a3 = *(uint32_t *)((char *)v0 + -8);
-    s4 = t8 + v1;
-    a3 = (uintptr_t)a3 & t9;
-    a3 = (uintptr_t)a3 >> 2;
-    *(uint32_t *)((char *)s4 + 0) = a3;
-
-    a3 = *(uint32_t *)((char *)v0 + -4);
-    s5 = *(uint8_t *)((char *)v0 + -5);
-    a3 = (uintptr_t)a3 & 0x7fff;
-    a3 = (uintptr_t)a3 << 8;
-    s4 = s0 + v1;
-    a3 = (uintptr_t)a3 | (uintptr_t)s5;
-    *(uint32_t *)((char *)s4 + 0) = a3;
-
-    a3 = *(uint32_t *)((char *)v0 + -4);
-    v1 = s1 + v1;
-    a3 = (uintptr_t)a3 & (uintptr_t)s2;
-    a3 = (uintptr_t)a3 >> 15;
-    *(uint32_t *)((char *)v1 + 0) = a3;
-
-    goto loop_inner;
-
-end_inner:
-    t1 = t1 + 1;
-    t2 = (uint32_t)arg1;
-    t2 = t2 + (uintptr_t)s3;
-    t3 = t3 + 60;
-    goto loop_outer;
-
-end_block:
-    v1 = *(uint32_t *)((char *)arg1 + 44);
-    v1 = v1 >> 30;
-    v1 = v1 << 4;
-
-    a3 = *(uint8_t *)((char *)arg1 + 63);
-    a3 = (uintptr_t)a3 & 0xc0;
-
-    v0 = *(uint32_t *)((char *)arg1 + 12);
-    v0 = (uintptr_t)v0 >> 30;
-
-    a3 = (uintptr_t)a3 | v1;
-    a3 = (uintptr_t)a3 | (uintptr_t)v0;
-
-    v0 = *(uint32_t *)((char *)arg1 + 28);
-    v0 = (uintptr_t)v0 >> 30;
-    v0 = (uintptr_t)v0 << 2;
-
-    v1 = (uintptr_t)a3 | (uintptr_t)v0;
-
-    *(uint8_t *)&frame_num = (uint8_t)v1;
-
-    return (int32_t)v1;
+    return (int32_t)frame;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004c718 origin=fragment_seed original=Tiziano_af_fpga */
@@ -73703,14 +73649,34 @@ void tiziano_af_set_hardware_param(void)
 }
 
 /*
+ * One packed Ldg coefficient block of the 88-byte IMPISPAFAttr: the eight
+ * parameter words are stored as bytes 0, 1, 4, 5, 6, 10 and 16-bit words
+ * 2 and 8 (the same packing tisp_af_set_attr_refresh() unpacks).
+ */
+struct t23_af_ldg_attr {
+	uint8_t w0;
+	uint8_t w1;
+	uint16_t w2;
+	uint8_t w4;
+	uint8_t w5;
+	uint8_t w6;
+	uint8_t pad7;
+	uint16_t w8;
+	uint8_t w10;
+	uint8_t pad11;
+};
+
+/*
  * The stock 88-byte IMPISPAFAttr (the buffer the SetAfAttr handler spreads
- * over the AF parameter tables).  Only the fields tiziano_af_init fills are
- * named; the leading metric words and the trailing threshold/Ldg bytes are
- * filled by tisp_af_get_attr().
+ * over the AF parameter tables and GetAfAttr rebuilds from them).  The pad
+ * bytes are left alone, as in stock.
  */
 #define T23_AF_ATTR_BYTES 88U
 struct t23_af_attr_view {
-	uint8_t reserved[16];
+	uint32_t fv2;		/* focus value 2, fractional bits in shift */
+	uint32_t fv_alt;	/* OEM AFParam_Fv_Alt */
+	uint32_t fv0;
+	uint32_t fv1;
 	uint8_t enable;		/* regtrace_t23_af_enable source */
 	uint8_t shift;		/* focus-value fractional bits */
 	uint16_t tilt_hi;
@@ -73722,7 +73688,11 @@ struct t23_af_attr_view {
 	uint8_t zone_mode;
 	uint8_t zone_cols;
 	uint8_t zone_step;
-	uint8_t reserved_tail[56];
+	uint8_t frame_num;
+	uint8_t thres[4];	/* stAFParam_ThresEnable words 5..8 */
+	uint8_t pad37;
+	struct t23_af_ldg_attr ldg[4];	/* FIR0/FIR1/IIR0/IIR1 Ldg */
+	uint8_t pad_tail[2];
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004da80 origin=fragment_seed original=tiziano_af_init */
@@ -73782,156 +73752,93 @@ static int tisp_af_get_metric(uint32_t *out_metric)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004dbb0 origin=fragment_seed original=tisp_af_get_attr */
-static int32_t tisp_af_get_attr(uint32_t a0, uintptr_t a1)
+/*
+ * One 32-bit stAFParam_* table word (the recovered tables are byte arrays).
+ */
+static inline uint32_t t23_af_table_word(const unsigned char *table,
+					 unsigned int index)
 {
-    uintptr_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+	return regtrace_t23_get_le32(table + 4 * index);
+}
 
-    a2 = (uint32_t *)&ivdc_threshold_line;
-    v1 = (uintptr_t)&ivdc_threshold_line;
-    v1 = v1 + 5932;
-    a0 = a2 + 4104;
+/*
+ * The AF run state inside the shared 900-byte AF/AWB statistics buffer:
+ * fv[] holds the three accumulated focus values and fv_alt the OEM
+ * AFParam_Fv_Alt written by Tiziano_af_fpga.
+ */
+struct t23_af_work_view {
+	uint8_t reserved[0x7c];
+	uint32_t fv[3];
+	uint32_t reserved_after_fv;
+	uint32_t fv_alt;
+};
 
-    a3 = *(uint8_t *)((char *)v1 + 17);
-    v0 = *(uint32_t *)((char *)a0 + 8);
-    v0 = (uintptr_t)v0 >> (uintptr_t)a3;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
-    a3 = *(uint8_t *)((char *)v1 + 17);
-    v0 = *(uint32_t *)((char *)((char *)&rgbg_wght + 0x8c));
-    v0 = (uintptr_t)v0 >> (uintptr_t)a3;
-    *(uint32_t *)((char *)a1 + 4) = v0;
-    a3 = *(uint8_t *)((char *)v1 + 17);
-    v0 = *(uint32_t *)((char *)((char *)&rgbg_wght + 0x7c));
-    v0 = (uintptr_t)v0 >> (uintptr_t)a3;
-    *(uint32_t *)((char *)a1 + 8) = v0;
-    a2 = *(uint8_t *)((char *)v1 + 17);
-    v0 = *(uint32_t *)((char *)a0 + 4);
-    v0 = (uintptr_t)v0 >> (uintptr_t)a2;
-    *(uint32_t *)((char *)a1 + 12) = v0;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
-    v0 = *(uint8_t *)((char *)((char *)&rgbg_wght + 0x88));
-    *(uint8_t *)((char *)a1 + 16) = v0;
-    v0 = (uintptr_t *)&sclk_name;
-    v0 = v0 + 18452;
-    a0 = *(uint32_t *)((char *)v0 + 20);
-    v1 = *(uint8_t *)((char *)v1 + 17);
-    *(uint8_t *)((char *)a1 + 33) = a0;
-    a0 = *(uint32_t *)((char *)v0 + 24);
-    *(uint8_t *)((char *)a1 + 34) = a0;
-    a0 = *(uint32_t *)((char *)v0 + 28);
-    *(uint8_t *)((char *)a1 + 35) = a0;
-    a0 = *(uint32_t *)((char *)v0 + 32);
+/* WHOLE_DRIVER_CANDIDATE fn_000000000004dbb0 origin=fragment_seed original=tisp_af_get_attr */
+/*
+ * GetAfAttr: rebuild the 88-byte IMPISPAFAttr from the AF run state and the
+ * stAFParam_* tables, the inverse of tisp_af_set_attr_refresh().  The focus
+ * values are shifted right by the attribute's fractional-bit count.
+ *
+ * The recovered body read the tables through the &ivdc_threshold_line and
+ * &sclk_name section placeholders (and tparams with a lost relocation), so
+ * it is rewritten against the named AF tables.  It has no caller in the
+ * recovered driver, hence no .text section is emitted for it.
+ */
+static int32_t tisp_af_get_attr(uint32_t unused, uintptr_t out_addr)
+{
+	const unsigned char *const ldg_table[4] = {
+		data_987e0, data_9879c, data_98744, data_986ec,
+	};
+	const struct t23_af_work_view *const state =
+		(const struct t23_af_work_view *)rgbg_wght;
+	const uint8_t *const tilt = data_986c0;
+	const uint8_t *const threshold = data_98814;
+	const uint8_t *const zone = data_98848;
+	struct t23_af_attr_view *attr = (struct t23_af_attr_view *)out_addr;
+	uint8_t shift = af_attr[17];
+	uint32_t frac = shift & 0x1fU;
+	unsigned int i;
 
-    *(uint8_t *)((char *)a1 + 17) = v1;
-    *(uint8_t *)((char *)a1 + 36) = a0;
-    a0 = (uintptr_t *)&sclk_name;
-    v1 = a0 + 18112;
-    a2 = *(uint32_t *)((char *)v1 + 8);
-    *(uint16_t *)((char *)a1 + 18) = a2;
-    a2 = *(uint32_t *)((char *)v1 + 12);
-    *(uint16_t *)((char *)a1 + 20) = a2;
-    v0 = *(uint32_t *)((char *)v0 + 16);
-    *(uint16_t *)((char *)a1 + 22) = v0;
-    v0 = *(uint32_t *)((char *)((char *)&tparams + 0x36c0));
-    *(uint16_t *)((char *)a1 + 24) = v0;
-    v0 = *(uint32_t *)((char *)v1 + 4);
-    v1 = (uintptr_t)&sclk_name;
-    *(uint16_t *)((char *)a1 + 26) = v0;
-    v0 = v1 + 18504;
-    a0 = *(uint32_t *)((char *)v0 + 8);
-    *(uint8_t *)((char *)a1 + 28) = a0;
-    v1 = *(uint32_t *)((char *)((char *)&tparams + 0x3848));
-    *(uint8_t *)((char *)a1 + 29) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 12);
-    *(uint8_t *)((char *)a1 + 30) = v1;
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    *(uint8_t *)((char *)a1 + 31) = v0;
-    v0 = (uintptr_t *)&frame_num;
-    v0 = *(uint8_t *)((char *)((char *)&frame_num));
-    *(uint8_t *)((char *)a1 + 32) = v0;
-    v0 = (uintptr_t *)&sclk_name;
-    v1 = *(uint32_t *)((char *)((char *)&tparams + 0x37e0));
-    v0 = v0 + 18400;
+	BUILD_BUG_ON(sizeof(struct t23_af_ldg_attr) != 12);
+	BUILD_BUG_ON(sizeof(struct t23_af_attr_view) != T23_AF_ATTR_BYTES);
+	BUILD_BUG_ON(offsetof(struct t23_af_attr_view, ldg) != 38);
+	BUILD_BUG_ON(offsetof(struct t23_af_work_view, fv) != 0x7c);
+	BUILD_BUG_ON(offsetof(struct t23_af_work_view, fv_alt) != 0x8c);
 
-    *(uint8_t *)((char *)a1 + 38) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    *(uint8_t *)((char *)a1 + 39) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 8);
-    *(uint16_t *)((char *)a1 + 40) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 12);
-    *(uint8_t *)((char *)a1 + 42) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 16);
-    *(uint8_t *)((char *)a1 + 43) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 20);
-    *(uint8_t *)((char *)a1 + 44) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 24);
-    *(uint16_t *)((char *)a1 + 46) = v1;
-    v0 = *(uint32_t *)((char *)v0 + 28);
-    *(uint8_t *)((char *)a1 + 48) = v0;
-    v0 = (uintptr_t *)&sclk_name;
-    v1 = *(uint32_t *)((char *)((char *)&tparams + 0x379c));
-    v0 = v0 + 18332;
-    *(uint8_t *)((char *)a1 + 50) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    *(uint8_t *)((char *)a1 + 51) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 8);
-    *(uint16_t *)((char *)a1 + 52) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 12);
-    *(uint8_t *)((char *)a1 + 54) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 16);
-    *(uint8_t *)((char *)a1 + 55) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 20);
-    *(uint8_t *)((char *)a1 + 56) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 24);
+	(void)unused;
+	attr->fv2 = state->fv[2] >> frac;
+	attr->fv_alt = state->fv_alt >> frac;
+	attr->fv0 = state->fv[0] >> frac;
+	attr->fv1 = state->fv[1] >> frac;
+	attr->enable = regtrace_t23_af_enable;
+	attr->shift = shift;
+	attr->tilt_hi = (uint16_t)t23_af_table_word(tilt, 2);
+	attr->tilt_lo = (uint16_t)t23_af_table_word(tilt, 3);
+	attr->threshold = (uint16_t)t23_af_table_word(threshold, 4);
+	attr->tilt_base = (uint16_t)t23_af_table_word(tilt, 0);
+	attr->tilt_step = (uint16_t)t23_af_table_word(tilt, 1);
+	attr->zone_rows = (uint8_t)t23_af_table_word(zone, 2);
+	attr->zone_mode = (uint8_t)t23_af_table_word(zone, 0);
+	attr->zone_cols = (uint8_t)t23_af_table_word(zone, 3);
+	attr->zone_step = (uint8_t)t23_af_table_word(zone, 1);
+	attr->frame_num = (uint8_t)frame_num;
+	for (i = 0; i < ARRAY_SIZE(attr->thres); i++)
+		attr->thres[i] = (uint8_t)t23_af_table_word(threshold, 5 + i);
+	for (i = 0; i < ARRAY_SIZE(ldg_table); i++) {
+		const unsigned char *t = ldg_table[i];
+		struct t23_af_ldg_attr *l = &attr->ldg[i];
 
-    *(uint16_t *)((char *)a1 + 58) = v1;
-    v0 = *(uint32_t *)((char *)v0 + 28);
-    *(uint8_t *)((char *)a1 + 60) = v0;
-    v0 = (uintptr_t *)&sclk_name;
-    v1 = *(uint32_t *)((char *)((char *)&tparams + 0x3744));
-    v0 = v0 + 18244;
-    *(uint8_t *)((char *)a1 + 62) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    *(uint8_t *)((char *)a1 + 63) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 8);
-    *(uint16_t *)((char *)a1 + 64) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 12);
-    *(uint8_t *)((char *)a1 + 66) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 16);
-    *(uint8_t *)((char *)a1 + 67) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 20);
-    *(uint8_t *)((char *)a1 + 68) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 24);
-    v0 = *(uint32_t *)((char *)v0 + 28);
-    *(uint16_t *)((char *)a1 + 70) = v1;
-    *(uint8_t *)((char *)a1 + 72) = v0;
-    v0 = (uintptr_t *)&sclk_name;
-    v1 = *(uint32_t *)((char *)((char *)&tparams + 0x36ec));
-    v0 = v0 + 18156;
-    *(uint8_t *)((char *)a1 + 74) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    *(uint8_t *)((char *)a1 + 75) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 8);
-    *(uint16_t *)((char *)a1 + 76) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 12);
+		l->w0 = (uint8_t)t23_af_table_word(t, 0);
+		l->w1 = (uint8_t)t23_af_table_word(t, 1);
+		l->w2 = (uint16_t)t23_af_table_word(t, 2);
+		l->w4 = (uint8_t)t23_af_table_word(t, 3);
+		l->w5 = (uint8_t)t23_af_table_word(t, 4);
+		l->w6 = (uint8_t)t23_af_table_word(t, 5);
+		l->w8 = (uint16_t)t23_af_table_word(t, 6);
+		l->w10 = (uint8_t)t23_af_table_word(t, 7);
+	}
 
-    *(uint8_t *)((char *)a1 + 78) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 16);
-    *(uint8_t *)((char *)a1 + 79) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 20);
-    *(uint8_t *)((char *)a1 + 80) = v1;
-    v1 = *(uint32_t *)((char *)v0 + 24);
-    v0 = *(uint32_t *)((char *)v0 + 28);
-    *(uint16_t *)((char *)a1 + 82) = v1;
-    *(uint8_t *)((char *)a1 + 84) = v0;
-
-    v0 = 0;
-
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004ddcc origin=model_output original=tisp_af_set_attr_refresh */
@@ -74248,129 +74155,6 @@ static int32_t tisp_csccr_write_reg(void)
     return system_reg_write(0xc010U, 0xffffffffU);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004e6c8 origin=fragment_seed original=tisp_csccr_update_para */
-static int64_t tisp_csccr_update_para(void)
-{
-    uint32_t *a0 = 0;
-    uint32_t *a1 = 0;
-    uintptr_t *a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t *t0 = 0;
-    uint32_t t1 = 0;
-    uint32_t t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uint32_t t5 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
-
-    a2 = (uint32_t *)&csccr_para_test;
-
-    v0 = *(uint32_t *)((char *)((char *)&csccr_para_test));
-    v1 = 1;
-    a0 = *(uint8_t *)((char *)v0 + 9);
-
-    a3 = a2;
-    if (a0 == v1) { goto tisp_csccr_update_para0x2c; }
-
-    v1 = *(uint8_t *)((char *)(v0) + 10);
-    if (a0 != 0) { goto tisp_csccr_update_para0x114; }
-
-    v1 = v1 < 2;
-
-    /* asm: 4e6ec:	5060003c 	beqzl	v1,4e7e0 <tisp_csccr_update_para+0x118> */
-
-    v0 = a3;
-
-tisp_csccr_update_para0x2c:
-    t4 = *(uint8_t *)((char *)v0 + 1);
-    v1 = *(uint8_t *)((char *)v0 + 2);
-    t3 = *(uint8_t *)((char *)v0 + 3);
-    a1 = *(uint8_t *)((char *)v0 + 4);
-    t5 = *(uint8_t *)((char *)v0 + 5);
-    a0 = *(uint8_t *)((char *)v0 + 6);
-    t1 = *(uint8_t *)((char *)v0 + 7);
-    t0 = *(uint8_t *)((char *)v0 + 8);
-
-tisp_csccr_update_para0x4c:
-    a2 = a1 < t3;
-    v0 = v1 < t4;
-    v0 = (uintptr_t)v0 | (uintptr_t)a2;
-    a2 = a0 < t5;
-    v0 = (uintptr_t)a2 | (uintptr_t)v0;
-
-    if (v0 != 0) { goto tisp_csccr_update_para0x10c; }
-
-    v0 = t0 < t1;
-
-    a2 = 2;
-    if (v0 != 0) { goto tisp_csccr_update_para0x10c; }
-
-    v0 = v1 - (uintptr_t)t4;
-
-    /* asm: 4e740:	0046001a 	div	zero,v0,a2 */
-
-    t2 = (uintptr_t)a1 - (uintptr_t)t3;
-    a1 = t2 << 10;
-    v1 = a1 + v1;
-
-    /* asm: 4e754:	0062001a 	div	zero,v1,v0 */
-
-    v1 = a0 - t5;
-    a1 = t0 - t1;
-    a1 = (uintptr_t)a1 << 10;
-    t1 = t1 - 128;
-    t0 = t0 - 128;
-
-    /* asm: 4e770:	0066001a 	div	zero,v1,a2 */
-
-    a0 = (uintptr_t)a1 + (uintptr_t)a2;
-
-    /* asm: 4e77c:	0083001a 	div	zero,a0,v1 */
-
-    a2 = a3;
-
-    a3 = *(uint32_t *)((char *)a2 + 4);
-    a1 = 2047;
-    v1 = v0 < 2048;
-    *(uint16_t *)((char *)a3 + 0) = v0;
-    v0 = *(uint32_t *)((char *)a2 + 4);
-    *(uint16_t *)((char *)v0 + 2) = t4;
-    v0 = *(uint32_t *)((char *)a2 + 4);
-    *(uint16_t *)((char *)v0 + 4) = t2;
-    v0 = *(uint32_t *)((char *)a2 + 4);
-    *(uint16_t *)((char *)v0 + 6) = t3;
-    v0 = *(uint32_t *)((char *)a2 + 4);
-    *(uint16_t *)((char *)v0 + 10) = t1;
-    *(uint16_t *)((char *)v0 + 12) = t0;
-    v1 = a0 < 2048;
-    *(uint16_t *)((char *)v0 + 8) = a0;
-
-    v0 = 0;
-
-tisp_csccr_update_para0x10c:
-
-    v0 = -1;
-
-tisp_csccr_update_para0x114:
-    v0 = a3;
-
-    v0 = *(uint32_t *)((char *)v0 + 8);
-    t4 = *(uint8_t *)((char *)v0 + 4);
-    v1 = *(uint8_t *)((char *)v0 + 5);
-    t3 = *(uint8_t *)((char *)v0 + 6);
-    a1 = *(uint8_t *)((char *)v0 + 7);
-    t5 = *(uint8_t *)((char *)v0 + 8);
-    a0 = *(uint8_t *)((char *)v0 + 9);
-    t1 = *(uint8_t *)((char *)v0 + 10);
-
-    t0 = *(uint8_t *)((char *)(v0) + 11);
-    goto tisp_csccr_update_para0x4c;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004e808 origin=fragment_seed original=tisp_csccr_sync_api_para */
 /*
  * CSCCR parameter blocks: tiziano_csccr_init() fills this table with the
  * working parameters (bp), the coefficient block (cp) and the API copy (ap).
@@ -74386,6 +74170,72 @@ struct t23_csccr_blocks {
     uint32_t reserved;
 };
 
+/* derived coefficient block (cp), in the CSCCR register layout of T32 */
+struct t23_csccr_coeff {
+    uint16_t y_gain;
+    uint16_t y_in_min;
+    uint16_t y_out_range;
+    uint16_t y_out_min;
+    uint16_t c_gain;
+    uint16_t c_out_min;
+    uint16_t c_out_max;
+};
+
+/* WHOLE_DRIVER_CANDIDATE fn_000000000004e6c8 origin=fragment_seed original=tisp_csccr_update_para */
+/*
+ * Derive the coefficient block from the eight range bytes of the parameter
+ * block.  bp[9] selects the source: 1 is the working block, any other
+ * non-zero value the API block; when it is zero the working block is only
+ * used while bp[10] < 2.  A reversed range fails with -1.  A zero input
+ * range divides by zero (the divider returns -1) and the signed clamp keeps
+ * that value, like the T32 twin.
+ */
+static int64_t tisp_csccr_update_para(void)
+{
+    struct t23_csccr_blocks *const blocks =
+        (struct t23_csccr_blocks *)(void *)csccr_para_test;
+    struct t23_csccr_coeff *const coeff =
+        (struct t23_csccr_coeff *)(void *)blocks->cp;
+    const uint8_t *ranges;
+    uint32_t y_in, y_out, c_in, c_out;
+    uint32_t y_gain, c_gain;
+
+    if (blocks->bp[9] == 1)
+        ranges = blocks->bp + 1;
+    else if (blocks->bp[9] != 0)
+        ranges = blocks->ap + 4;
+    else if (blocks->bp[10] < 2)
+        ranges = blocks->bp + 1;
+    else
+        return -1;
+
+    if (ranges[1] < ranges[0] || ranges[3] < ranges[2] ||
+        ranges[5] < ranges[4] || ranges[7] < ranges[6])
+        return -1;
+
+    y_in = ranges[1] - ranges[0];
+    y_out = ranges[3] - ranges[2];
+    c_in = ranges[5] - ranges[4];
+    c_out = ranges[7] - ranges[6];
+    y_gain = y_in ? (y_out * 0x400U + y_in / 2U) / y_in : 0xffffffffU;
+    c_gain = c_in ? (c_out * 0x400U + c_in / 2U) / c_in : 0xffffffffU;
+    if ((int32_t)y_gain > 0x7ff)
+        y_gain = 0x7ff;
+    if ((int32_t)c_gain > 0x7ff)
+        c_gain = 0x7ff;
+
+    coeff->y_gain = (uint16_t)y_gain;
+    coeff->y_in_min = ranges[0];
+    coeff->y_out_range = (uint16_t)y_out;
+    coeff->y_out_min = ranges[2];
+    coeff->c_gain = (uint16_t)c_gain;
+    coeff->c_out_min = (uint16_t)(ranges[6] - 0x80);
+    coeff->c_out_max = (uint16_t)(ranges[7] - 0x80);
+
+    return 0;
+}
+
+/* WHOLE_DRIVER_CANDIDATE fn_000000000004e808 origin=fragment_seed original=tisp_csccr_sync_api_para */
 static int32_t tisp_csccr_sync_api_para(uint32_t direction)
 {
     struct t23_csccr_blocks *const blocks =
