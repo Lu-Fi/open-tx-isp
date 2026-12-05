@@ -19774,7 +19774,9 @@ static void regtrace_t23_scratch_settle(const char *reason)
  * 0x07070007, read 0x7 until the latch).  Every read-modify-write and the
  * msca_flip_skip_noop compare therefore start from the last value written
  * here; the ISP block reset at session start drops it (the reset clears
- * 0xd050: the read-back is valid again), as does tisp_msca_init (stock init).
+ * 0xd050: the read-back is valid again).  The lifted tisp_msca_init is not
+ * linked (its caller tisp_init is unused) and is cut out standalone by
+ * tests/check_crosssdk_x1x4.sh, so it does not touch the staged word.
  */
 /* own section: keeps the .bss layout of the lifted objects (bit-exact baseline) */
 static uint32_t t23_msca_d050_staged __attribute__((section(".bss.t23_1182")));
@@ -43524,8 +43526,6 @@ static int32_t tisp_msca_init(uint32_t a0, uint32_t a1, uint32_t a2)
     uint32_t *par = (uint32_t *)mscaHardPar;
     uint32_t *tmp = (uint32_t *)mscaHardParTmp;
     int i;
-
-    t23_msca_d050_staged_valid = false;	/* fresh MSCA: read-back valid (#1182) */
 
     /*
      * openimp #6: stock tisp_msca_init (0x19e9c): s_msca_width/height (.data

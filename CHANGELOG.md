@@ -37,7 +37,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 0xd050 reads back the ACTIVE word until the next frame latch (#1180). `msca_flip_skip_noop` compared the request
   against that read-back, so a flip set and restored within one frame skipped the restore (picture stayed flipped).
   All 0xd050 writers now go through t23_msca_d050_write and every read-modify-write / skip compare starts from the
-  last written word; the ISP block reset at session start (and tisp_msca_init) drops it. #787 comment corrected.
+  last written word; the ISP block reset at session start drops it. #787 comment corrected.
 - Host test tests/t23_msca_staged_1182_host.sh (latching register model, read-back-compare mutant must fail).
 - Device check pending (.30: flip set + restore within one frame).
 
