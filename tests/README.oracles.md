@@ -224,6 +224,22 @@ compiler, test dir, generator) and the triage into cosmetic / spec gap / real di
 not part of this repository); a function counts as vendor-proven only with a non-empty compare, >= 1 dead mutant and the
 verdict PROVEN. A mutation never lands in `BUILD_BUG_ON` / `static_assert` lines or `case` labels (they only fail to build).
 
+Since 2026-12-05 every SoC driver runs this way (T10/T20 generated + hand blocks; T21, T23, T30, T31, T32, T33, T40, T41
+auto; vendor modules: SDK-built tx-isp-<soc>.ko, T32/T33 the stock modules). Harness rules that remove address and ABI
+artefacts (triage 2026-12-05):
+- symtok: a return value, call argument, global word or pointer-argument word that points to the same offset of the
+  same-named data object (names mapped through `specgen_alias.tsv`) or to the same string compares equal although the
+  two objects place it elsewhere; two pointers into the caller's own stack frame compare equal.
+  `ORACLE_NO_SYMTOK=1` restores the raw compare.
+- CALLS records as many argument registers as the callee's prototype in our unit has (max 4; else 2).
+- `tools/ko_emu/specgen_globals.tsv`: `ptr` (a pointer global gets a random pointee of N bytes), `size` (seed/compare a
+  table past the 4096-byte cap), `set` (an ours-only guard word, spec line `SETO`), `bank VSYM:N` (the vendor array VSYM
+  holds what our pointer points to, spec line `GBANK`: T31 vendor `tparams` vs our `tparams_day`).
+- specgen pairs HI16/LO16 relocations in relocation-table order (two statics of one section loaded back to back were
+  resolved to the wrong symbol).
+Hand decisions for oracle rows (tool artefact / spec gap / cosmetic / real difference + issue) live in the Lu-Fi triage
+file (`[soc:]function`); a "real difference" row always names its issue.
+
 ## Lessons (hand state specs, openimp #1173)
 - A byte field inside a spec word is little-endian: pad +5 "enabled" in the word at +4 is `0x0100`, not `0x01000000`.
   The T23 ispcore_pad_event_handle spec first packed it at the wrong end (every case took the "pad disabled" exit:
