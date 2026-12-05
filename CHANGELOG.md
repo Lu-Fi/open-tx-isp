@@ -4,6 +4,20 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: T40 frame channel Disable/Enable inside one session no longer hangs (openimp #1207)
+
+- Cause: the T40 driver stopped core IRQ, VIC, CSI and the sensor with the last frame channel and restarted them
+  with the next channel without the core reset of a new session; the first stream on after an all-channels-off
+  phase (streamer idle with `fs_keepalive=0`) froze the SoC until the watchdog reset. Every ch0 stream on also
+  re-ran the whole TISP bootstrap (`tisp_main_init`) under the running 3A. The vendor (1.3.1
+  `ispcore_frame_channel_streamoff` 0x86b90, `ispcore_pad_event_handle` 0x88888) only stops/starts the channel and
+  runs `tisp_main_init` once per core init.
+- Fix (vendor-equal, `t40_pipe_park=1` default): the last channel off parks the pipeline (sensor, CSI, VIC, core keep
+  running), the next stream on takes it over, the last close of `/dev/tx-isp` stops it before the core reset; the TISP
+  bootstrap runs once per session. Host test `t40_pipe_park_1207_host`.
+- Device (Eufy T40XP sc830ai, runtime ko): see openimp #1207 for the edge counts, the streamer `fs_keepalive=0` run
+  and the vendor A/B.
+
 ## 2026-12-05: README badges and intro refreshed
 
 SoC badge now lists T32 and T33, the last-commit badge follows Lu-Fi `next`, a latest-tag badge was added and the intro names current development on `next`. Platform badge verified (Linux 3.10 and 4.4).

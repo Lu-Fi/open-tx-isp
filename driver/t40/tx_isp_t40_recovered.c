@@ -20563,6 +20563,7 @@ static long regtrace_tx_isp_sensor_register_ioctl(unsigned long arg)
  * bounded (OEM polls forever).
  */
 static void regtrace_t40_msca_snap(uint32_t tag);
+static void regtrace_t40_pipe_session_end(void);
 static atomic_t regtrace_tx_isp_open_count = ATOMIC_INIT(0);
 static bool regtrace_t40_release_reset = true;
 static uint regtrace_t40_release_reset_count;
@@ -20617,6 +20618,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
     }
     if (atomic_dec_return(&regtrace_tx_isp_open_count) <= 0) {
         atomic_set(&regtrace_tx_isp_open_count, 0);
+        regtrace_t40_pipe_session_end();   /* #1207: stop a parked pipeline before the core reset */
         if (regtrace_t40_release_reset &&
             (regtrace_msca_ch_en == 0 || regtrace_msca_ch_en == ~0U))
             regtrace_t40_core_slake_reset();
@@ -25194,6 +25196,91 @@ static void regtrace_t40_msca_snap(uint32_t tag)
     wmb();
 }
 
+/*
+ * #1207: frame channel stream off/on inside one /dev/tx-isp session, vendor-equal.
+ * Vendor (tx-isp-t40.ko 1.3.1): event 0x3000004 -> ispcore_frame_channel_streamoff (0x86b90) only
+ * stops the channel (tisp_channel_main_stop/sec_stop, channel state 4 -> 3); event 0x3000003
+ * (ispcore_pad_event_handle 0x88888) only runs tisp_channel_main_start + frame sync.  Sensor, CSI,
+ * VIC and the ISP core keep running until the session ends, and tisp_main_init runs once per core
+ * init (ispcore_core_ops_init 0x8aad8, state 2 -> 3), never at a channel stream on.
+ * The open driver stopped core IRQ, VIC, CSI and the sensor with the LAST channel of a vinum and
+ * restarted them with the next channel without the core reset of a new session: the next stream on
+ * after an all-channels-off phase (streamer idle with fs_keepalive=0) froze the SoC (watchdog
+ * reset).  It also re-ran the whole TISP bootstrap (tisp_main_init, tiziano init, buffer re-alloc
+ * with the previous epoch freed under the running 3A) at every ch0 stream on.
+ * t40_pipe_park=1 (default): the last channel off "parks" the vinum pipeline - one phantom
+ * reference keeps core IRQ, VIC (and with it the sensor) and CSI running, the next channel stream
+ * on takes it over; the parked pipeline is stopped at the last close of /dev/tx-isp (before the
+ * core slake reset), and the TISP bootstrap runs once per session.  0 = old behaviour.
+ */
+static bool regtrace_t40_pipe_park = true;
+module_param_named(t40_pipe_park, regtrace_t40_pipe_park, bool, 0644);
+MODULE_PARM_DESC(t40_pipe_park, "1 (default): keep sensor/CSI/VIC/core running when the last frame channel stops (vendor-equal, #1207); 0: stop them with the last channel");
+static bool regtrace_t40_pipe_parked[2];
+static bool regtrace_t40_tisp_booted;
+static uint regtrace_t40_pipe_park_count, regtrace_t40_pipe_unpark_count;
+static uint regtrace_t40_tisp_boot_skip_count;
+module_param_named(t40_pipe_park_count, regtrace_t40_pipe_park_count, uint, 0444);
+module_param_named(t40_pipe_unpark_count, regtrace_t40_pipe_unpark_count, uint, 0444);
+module_param_named(t40_tisp_boot_skip_count, regtrace_t40_tisp_boot_skip_count, uint, 0444);
+
+/* last streaming channel of its vinum going off: keep one phantom reference on core IRQ, VIC and CSI */
+static void regtrace_t40_pipe_park_ref(int channel)
+{
+    int vinum = regtrace_channel_vinum(channel);
+
+    if (!regtrace_t40_pipe_park || vinum < 0 || vinum >= 2 ||
+        regtrace_t40_pipe_parked[vinum] || regtrace_vinum_vic_refcnt[vinum] != 1)
+        return;
+    regtrace_core_irq_stream_refcnt[vinum]++;
+    regtrace_vinum_vic_refcnt[vinum]++;
+    regtrace_vinum_csi_refcnt[vinum]++;
+    regtrace_t40_pipe_parked[vinum] = true;
+    regtrace_t40_pipe_park_count++;
+    regtrace_fr_mark(0xe8U, (uint32_t)channel);
+}
+
+/* first channel stream on of a parked vinum (after its enable calls took a reference): drop the phantom */
+static void regtrace_t40_pipe_unpark_ref(int channel)
+{
+    int vinum = regtrace_channel_vinum(channel);
+
+    if (vinum < 0 || vinum >= 2 || !regtrace_t40_pipe_parked[vinum])
+        return;
+    if (regtrace_core_irq_stream_refcnt[vinum] > 1)
+        regtrace_core_irq_stream_refcnt[vinum]--;
+    if (regtrace_vinum_vic_refcnt[vinum] > 1)
+        regtrace_vinum_vic_refcnt[vinum]--;
+    if (regtrace_vinum_csi_refcnt[vinum] > 1)
+        regtrace_vinum_csi_refcnt[vinum]--;
+    regtrace_t40_pipe_parked[vinum] = false;
+    regtrace_t40_pipe_unpark_count++;
+    regtrace_fr_mark(0xe9U, (uint32_t)channel);
+}
+
+/* session end (last close of /dev/tx-isp): stop a parked pipeline like the old last-channel stream off */
+static void regtrace_t40_pipe_session_end(void)
+{
+    int vinum;
+
+    for (vinum = 0; vinum < 2; vinum++) {
+        int channel = vinum * 3;   /* frame channels 0..2 = vinum 0, 3..5 = vinum 1 */
+
+        if (!regtrace_t40_pipe_parked[vinum])
+            continue;
+        regtrace_t40_pipe_parked[vinum] = false;
+        regtrace_fr_mark(0xeaU, (uint32_t)vinum);
+        regtrace_core_irq_stream(channel, 0);
+        regtrace_core_first_frame_regs(0);
+        regtrace_framechan_call_vic_stream(channel, 0);
+        regtrace_framechan_call_csi_stream(channel, 0);
+        printk(KERN_INFO "tx_isp_t40_recovered: parked pipeline stopped vinum=%d irq=%d vic=%d csi=%d\n",
+               vinum, regtrace_core_irq_stream_refcnt[vinum],
+               regtrace_vinum_vic_refcnt[vinum], regtrace_vinum_csi_refcnt[vinum]);
+    }
+    regtrace_t40_tisp_booted = false;
+}
+
 static int regtrace_core_event_stream(void *pad_arg, int enable)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x06, (uint32_t)enable);
@@ -25210,9 +25297,16 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
 
     if (enable) {
         regtrace_seed_sensor_attr_from_subdev(regtrace_channel_vinum(channel));
-        subret = regtrace_core_event_tisp_bootstrap(channel, tisp_id);
-        if (subret < 0 && !ret)
-            ret = subret;
+        if (regtrace_t40_pipe_park && channel == 0 && regtrace_t40_tisp_booted) {
+            /* #1207: vendor runs tisp_main_init once per core init, not per channel stream on */
+            regtrace_t40_tisp_boot_skip_count++;
+        } else {
+            subret = regtrace_core_event_tisp_bootstrap(channel, tisp_id);
+            if (subret < 0 && !ret)
+                ret = subret;
+            if (channel == 0 && subret >= 0)
+                regtrace_t40_tisp_booted = true;
+        }
 
         regtrace_core_event_state4_streaming(channel,
                                              "streamon-before-children");
@@ -25322,6 +25416,7 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
             printk(KERN_INFO "tx_isp_t40_recovered: MSCA work handshake armed: work_en cleared, re-enable after %u frame-dones\n",
                    regtrace_t40_msca_work_handshake);
         }
+        regtrace_t40_pipe_unpark_ref(channel);
         if (regtrace_is_kernel_ptr(channel_data))
             *(uint32_t *)(channel_data + REGTRACE_CORE_CH_STATE_OFFSET) =
                 ret < 0 ? REGTRACE_FRAMECHAN_STATE_READY :
@@ -25330,6 +25425,7 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
             pad[7] = ret < 0 ? REGTRACE_FRAMECHAN_STATE_READY :
                 REGTRACE_FRAMECHAN_STATE_STREAMING;
     } else {
+        regtrace_t40_pipe_park_ref(channel);
         regtrace_core_irq_stream(channel, 0);
         regtrace_fr_mark(0x20, channel);
         regtrace_core_first_frame_regs(0);

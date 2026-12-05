@@ -758,6 +758,26 @@ vendor (`audit/ab-t41/COMPARE.md`, open184d).
 The driver now remembers per channel which file started the stream (`regtrace_framechan_stream_owner`) and which file owns the buffer set (`regtrace_framechan_buf_owner`, REQBUFS with count > 0). Closing that file issues STREAMOFF through the normal ioctl path and frees the repaired buffers (= REQBUFS 0). A failed streamoff still clears the stale flag (buffers kept, the next REQBUFS frees them). Closing any other fd on the channel does not stop a running stream (the OEM stops on any close).
 Device test on the Eufy: kill -9 / SIGSEGV of the streamer, restart: video back (snapshot 200), no -EBUSY; stock ko without the fix: snapshot 503.
 
+## Frame channel stream off/on inside one session (2026-12-05, openimp #1207)
+
+The vendor stops only the frame channel at `IMP_FrameSource_DisableChn` (`ispcore_frame_channel_streamoff`,
+tx-isp-t40.ko 1.3.1 0x86b90: `tisp_channel_main_stop`, channel state 4 -> 3) and starts only the channel at
+`EnableChn` (`ispcore_pad_event_handle` 0x88888, event 0x3000003: `tisp_channel_main_start` + frame sync).
+Sensor, CSI, VIC and the ISP core run from the sensor enable to the end of the session, and `tisp_main_init`
+runs once per core init (`ispcore_core_ops_init` 0x8aad8). The open driver stopped core IRQ, VIC, CSI and the
+sensor with the last frame channel and restarted them with the next one without the core reset that a new
+session gets at the last close: the first stream on after an all-channels-off phase froze the SoC (watchdog
+reset; streamer idle with `fs_keepalive=0`, or any app that disables all channels and enables one again). It also
+re-ran the whole TISP bootstrap (`tisp_main_init`, tiziano init, buffer re-allocation with the previous epoch freed
+under the running 3A) at every ch0 stream on.
+
+`t40_pipe_park=1` (default): the last channel off keeps one phantom reference on core IRQ, VIC (with the sensor)
+and CSI, the next channel stream on takes it over, the last close of `/dev/tx-isp` stops the parked pipeline
+before the core slake reset; the TISP bootstrap runs once per session (counters `t40_pipe_park_count`,
+`t40_pipe_unpark_count`, `t40_tisp_boot_skip_count`). `t40_pipe_park=0` restores the old behaviour.
+Host test `tests/t40_pipe_park_1207_host.sh`. The ch1-first restart, the ch0-first restart and ch0 edges with ch1
+streaming were device-tested on the Eufy; the vendor stack runs the same sequence without a stop of the sensor.
+
 ## Eufy sc830ai: night black level (2026-10-24, `claude/t40-quality4`)
 
 The OEM `tisp_main_long_tgain_update` hands GIB (`tisp_gib_a_gian_update`) the total gain: the vendor's TotalGainDb
