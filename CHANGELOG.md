@@ -4,6 +4,29 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: T23 fast_start session without FrameSource, four lift bugs, MSCA flip proof (openimp #1206 #1213 #1205 #1182)
+
+- #1206 `IMP_ISP_DisableSensor` / `DelSensor` / `Close` returned -1 in a session without FrameSource on a
+  `fast_start=1` primed ISP: `DESTROY_LINKS` (frame_path=1 `t23_vfp_link_ioctl`) refused with -EBUSY while channel 0
+  streamed for the kernel. Now like the vendor `tx_isp_video_link_destroy` (tx-isp-t23.ko 7695c89c 0x20ab4 = ZRT
+  0x13178: no checks, pairs without pads skipped, returns 0), and (glue) a user `DESTROY_LINKS` on streaming pads
+  stops the kernel prime first (kernel channel 0 off, kernel session closed), else the next session got no frames
+  (QEMU: timps watchdog reboot). .30 sc1a4t: M1 0/0/0/0/0/0/0/0, next timpsd session snapshots 200, 0 oops.
+- #1213 T23 zero-base sites, vendor-exact with binary oracle (tests/t23_vfp_oracle/zb1213_*.spec, 300 cases each,
+  0 mismatches; the old lift fails all three it still links): `tisp_hv_flip_enable` keeps the vmalloc result (stock
+  0x65304), `isp_tlib_api_g_awb_zone_weight` passes destination and size and checks 900 (stock 0x66ef4),
+  `apical_isp_awb_zone_weight_g_attr` copies a 900-byte stack mesh and returns the copy result (stock 0x86d4),
+  `ispcore_sync_sensor_attr` stores the line time into attr +0xc0 and hands the stack sensor info to
+  `tiziano_sync_sensor_attr` (stock 0x68934; the lift stored through the frame-rate word and at address 0).
+  `tests/ko_zerobase_baseline_t23.txt` keeps only `apical_isp_core_ops_s_ctrl` (its zero-base sites are on the
+  HFLIP/VFLIP and custom-mode branches; both callers pass only the seven image controls). The .data order of the
+  core object changed (`_awb_wght`): rebuild the de-lift base.o with MKBASE=1.
+- #1205: documented (docs/T23_FAST_START.md): the `Streaming off, will not wait for buffers` stack dump is the
+  vendor's isp_printf level 2 (`dump_stack()` for level >= 2, print_level 1). Vendor SDK sample-Encoder-video on .30:
+  0 dumps with the vendor and with the open libimp (2 runs each); timpsd stop: 1 per stop.
+- #1182 device proof (.30): HV_FLIP set + restore back to back 10x (40-80 ms apart), read-back 0, 0xd050 0x7,
+  snapshot equal to the one before (MAD 0.6 vs 86.6 mirrored), 0 oops.
+
 ## 2026-12-05: T41 lift bugs in AF/MSCA/IR-scaler helpers (openimp #1208 #1209 #1181)
 
 - `tisp_af_param_array_get` (#1208): the AF block goes to out + 756 bytes (stock 0x2e548); the lift wrote it at

@@ -57,6 +57,15 @@ Kernel log (`dmesg`):
   and gave up); the prime is skipped.
 - `t23: fast_start: sensor going, kernel channel 0 stopped`: the sensor module was removed while only the kernel
   prime was running.
+- `t23: fast_start: links destroyed while the kernel channel 0 streams, kernel channel 0 stopped`: an application
+  session that never used channel 0 (no FrameSource, e.g. only Open / AddSensor / EnableSensor / DisableSensor) ran
+  `IMP_ISP_DisableSensor` on the primed ISP. The kernel channel is stopped and the kernel session closed first, so the
+  call returns 0, the sensor stops and the next streamer starts on an un-primed ISP (openimp #1206).
+- `Streaming off, will not wait for buffers,chan index 0` followed by a stack dump (`Call Trace`), when a streamer
+  stops: a frame dequeue arrived after the stream-off. Not a fault. The message and the dump are the vendor's
+  (vendor `frame_channel_unlocked_ioctl` calls `isp_printf(2, ...)`, and the vendor `isp_printf` calls `dump_stack()`
+  for every level >= 2 with the default `print_level` 1). The vendor SDK encoder sample stops without it on both the
+  vendor and the open library; timpsd's stop shows one per stop (openimp #1205).
 
 OpenIMP (application log):
 

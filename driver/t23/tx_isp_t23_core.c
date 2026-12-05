@@ -17202,6 +17202,7 @@ static int t23_algo_ioctl(unsigned int cmd, unsigned long arg, long *ret)
 }
 
 static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg);
+static void t23_fs_user_unlink(void);
 static long regtrace_tx_isp_ioctl_body(struct file *file, unsigned int cmd,
                                         unsigned long arg);
 
@@ -19113,6 +19114,30 @@ static uintptr_t t23_vfp_pad(uintptr_t sd, uint32_t idx)
 #define T23_VFP_LINK_SNK_PAD_INDEX     0xd
 #define T23_VFP_LINK_ENTRY_FLAGS       0x10
 
+/* any pad of the active link config in stream state (channel 0 streaming through the link) */
+static bool t23_vfp_links_streaming(void)
+{
+    uintptr_t core = (uintptr_t)regtrace_t23_core_sd, tab, e, src, snk;
+    int i, n, config;
+    bool busy = false;
+
+    mutex_lock(&regtrace_framechan_stream_lock);
+    config = t23_vfp_links_config;
+    if (config >= 0 && config <= 1) {
+        tab = *(uint32_t *)(configs + config * T23_VFP_LINK_TABLE_STRIDE);
+        n = *(int32_t *)(configs + config * T23_VFP_LINK_TABLE_STRIDE + T23_VFP_LINK_TABLE_LENGTH);
+        for (i = 0; i < n && !busy; i++) {
+            e = tab + i * T23_VFP_LINK_ENTRY_SIZE;
+            src = t23_vfp_pad(core, *(uint8_t *)(e + T23_VFP_LINK_SRC_PAD_INDEX));
+            snk = t23_vfp_pad(t23_vfp_fs_sd, *(uint8_t *)(e + T23_VFP_LINK_SNK_PAD_INDEX));
+            busy = (src && *(uint8_t *)(src + TX_ISP_ABI_PAD_STATE_OFFSET) == TX_ISP_ABI_PADSTATE_STREAM) ||
+                   (snk && *(uint8_t *)(snk + TX_ISP_ABI_PAD_STATE_OFFSET) == TX_ISP_ABI_PADSTATE_STREAM);
+        }
+    }
+    mutex_unlock(&regtrace_framechan_stream_lock);
+    return busy;
+}
+
 static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg)
 {
     uintptr_t core = (uintptr_t)regtrace_t23_core_sd, tab, e, src, snk;
@@ -19123,6 +19148,15 @@ static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg)
         return 0;
     if (cmd == 0x800456d0U && get_user(config, (int __user *)arg))
         return -EFAULT;
+    /*
+     * openimp #1206 (glue, fast_start=1): a user session destroys the links while channel 0 still streams for
+     * the kernel prime (a session without FrameSource: its DisableSensor).  The vendor would unlink the
+     * streaming pads and leave the kernel channel running without a link; the next session then got no
+     * frames.  Stop the prime first (kernel channel 0 off, kernel session closed, as on a sensor removal),
+     * so the pads are free and the next session starts on an un-primed ISP.
+     */
+    if (cmd == 0x800456d1U && t23_vfp_links_streaming())
+        t23_fs_user_unlink();
     mutex_lock(&regtrace_framechan_stream_lock);
     if (cmd == 0x800456d1U)
         config = t23_vfp_links_config;
@@ -19136,17 +19170,28 @@ static long t23_vfp_link_ioctl(unsigned int cmd, unsigned long arg)
     tab = *(uint32_t *)(configs + config * T23_VFP_LINK_TABLE_STRIDE);
     n = *(int32_t *)(configs + config * T23_VFP_LINK_TABLE_STRIDE +
                      T23_VFP_LINK_TABLE_LENGTH);
-    /* pass 0 checks every pad (exists, not streaming), pass 1 links / unlinks */
+    /*
+     * pass 0 checks every pad (exists, not streaming), pass 1 links / unlinks.
+     * openimp #1206: DESTROY has no checks, like the vendor tx_isp_video_link_destroy
+     * (tx-isp-t23.ko 7695c89c 0x20ab4 = ZRT libt23-firmware.o 0x13178): a pair without both pads is
+     * skipped, a streaming pad is unlinked too (subdev_video_destroy_link 0x20a58 clears the link record
+     * and sets the pad state to 2 without looking at it) and the ioctl returns 0.  The busy check made
+     * IMP_ISP_DisableSensor fail (-EBUSY) in a session on a fast_start-primed channel 0.
+     */
     for (pass = 0; pass < 2 && !ret; pass++) {
         for (i = 0; i < n; i++) {
             e = tab + i * T23_VFP_LINK_ENTRY_SIZE;
             src = t23_vfp_pad(core, *(uint8_t *)(e + T23_VFP_LINK_SRC_PAD_INDEX));
             snk = t23_vfp_pad(t23_vfp_fs_sd, *(uint8_t *)(e + T23_VFP_LINK_SNK_PAD_INDEX));
             if (!src || !snk) {
+                if (cmd == 0x800456d1U)
+                    continue;
                 ret = -EINVAL;
                 break;
             }
             if (pass == 0) {
+                if (cmd == 0x800456d1U)
+                    continue;
                 if (*(uint8_t *)(src + TX_ISP_ABI_PAD_STATE_OFFSET) == TX_ISP_ABI_PADSTATE_STREAM ||
                     *(uint8_t *)(snk + TX_ISP_ABI_PAD_STATE_OFFSET) == TX_ISP_ABI_PADSTATE_STREAM)
                     ret = -EBUSY;
@@ -30832,10 +30877,12 @@ static int32_t tiziano_isp_ae_manual_attr_g_ctrl_isra_106(uintptr_t a0)
 }
 
 /*
- * OEM AWB zone-weight getter: ask the toolbox for the 225-word (900-byte)
- * weight mesh and copy it to the user address stored in the caller's word.
- * The lift left the mesh slot as a single word; keep that layout so the
- * emitted code stays identical.
+ * OEM AWB zone-weight getter, vendor apical_isp_awb_zone_weight_g_attr.isra.115
+ * (tx-isp-t23.ko 7695c89c 0x86d4): the toolbox fills a 900-byte mesh on the
+ * stack (a failure is only logged), the mesh goes to the user address stored
+ * in the caller's word, and the copy result is returned.  openimp #1213: the
+ * lift kept a single word for the mesh (900-byte copy out of a 4-byte local),
+ * logged unconditionally and returned 0.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008914 origin=fragment_seed original=apical_isp_awb_zone_weight_g_attr.isra.115 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
@@ -30843,21 +30890,20 @@ static int32_t apical_isp_awb_zone_weight_g_attr_isra_115(int32_t *user_arg) __a
 #endif
 static int32_t apical_isp_awb_zone_weight_g_attr_isra_115(int32_t *user_arg)
 {
-    uint32_t zone_weight = 0;
+    uint32_t zone_weight[sizeof(_awb_wght) / 4];
     long copy_ret;
 
-    isp_tlib_api_g_awb_zone_weight(0, (uint32_t)(uintptr_t)&zone_weight);
-
-    { __asm__ volatile("" : : "r"(&LC33)); isp_printf(1, t23_pf_82, t23_pf_80, 2457); }
+    if (isp_tlib_api_g_awb_zone_weight(0, (uint32_t)(uintptr_t)zone_weight) != 0)
+        { __asm__ volatile("" : : "r"(&LC33)); isp_printf(1, t23_pf_82, t23_pf_80, 2457); }
 
     copy_ret = private_copy_to_user(
-        (void __user *)(uintptr_t)*(uint32_t *)user_arg, &zone_weight,
-        sizeof(_awb_wght));
+        (void __user *)(uintptr_t)*(uint32_t *)user_arg, zone_weight,
+        sizeof(zone_weight));
 
     if (copy_ret != 0)
         { __asm__ volatile("" : : "r"(&LC3)); isp_printf(2, t23_pf_81, t23_pf_80, 2460); }
 
-    return 0;
+    return copy_ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000089bc origin=fragment_seed original=isp_frame_done_wait */
@@ -49171,7 +49217,7 @@ static int tisp_api_awb_zone_weight_set(const void *src)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020794 origin=model_output original=tisp_api_awb_zone_weight_get */
-static int32_t tisp_api_awb_zone_weight_get(int32_t arg1, int32_t *arg2, int32_t *arg3)
+static __attribute__((noipa)) int32_t tisp_api_awb_zone_weight_get(int32_t arg1, int32_t *arg2, int32_t *arg3)
 {
 	memcpy(arg2, _awb_wght, 0x384);
 	*arg3 = 0x384;
@@ -80703,8 +80749,11 @@ static int32_t tisp_mirror_enable(int32_t msca, char mirror)
  * @mask: bit 0 selects horizontal mirror, bit 1 selects vertical flip; each
  *        selected flag is written for all three MSCA channels.
  *
- * The stock allocation result is lost in the lifted code: the scratch
- * pointer stays NULL and the flags are written through it.
+ * Vendor tisp_hv_flip_enable (tx-isp-t23.ko 7695c89c 0x65304): the flags go
+ * into the 0x90c-byte vmalloc scratch, which is handed to the MSCA setter and
+ * freed.  Like the vendor, the allocation is not checked before the stores
+ * (openimp #1213: the lift had dropped the allocation result and stored
+ * through NULL).
  */
 int32_t tisp_hv_flip_enable(int32_t msca, unsigned char mask)
 {
@@ -80712,9 +80761,7 @@ int32_t tisp_hv_flip_enable(int32_t msca, unsigned char mask)
 	char hflip;
 	char vflip;
 
-	/* 0x90c-byte scratch, as allocated by stock (result unused here) */
-	private_vmalloc(0x90c);
-	scratch = NULL;
+	scratch = private_vmalloc(0x90c);
 
 	hflip = mask & 1;
 	vflip = (mask >> 1) & 1;
@@ -82480,25 +82527,27 @@ static int32_t isp_tlib_api_s_awb_zone_weight(uint32_t channel,
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067134 origin=fragment_seed original=isp_tlib_api_g_awb_zone_weight */
 /*
- * GetAwbZoneWeight.  The recovered wrapper passes only the channel to the
- * toolbox getter, leaving its destination and size arguments off the call,
- * so the copied-size slot stays zero and the failure is logged.  Keep that
- * call shape and the zero return for the lifted object.
+ * GetAwbZoneWeight toolbox wrapper, vendor isp_tlib_api_g_awb_zone_weight
+ * (tx-isp-t23.ko 7695c89c 0x66ef4): no destination -1; the getter copies the
+ * 225-word mesh to it and reports the size in a local; a size other than
+ * 900 is logged and -1.  openimp #1213: the lift had dropped the
+ * destination and size arguments, so the inlined getter copied the mesh to
+ * address 0 and stored the size at address 0.
  */
-static int32_t isp_tlib_api_g_awb_zone_weight(uint32_t channel, uint32_t out_buf)
+static __attribute__((noipa)) int32_t isp_tlib_api_g_awb_zone_weight(uint32_t channel, uint32_t out_buf)
 {
-    uint32_t copied_size = 0;
+    int32_t copied_size = 0;
 
     if (out_buf == 0)
+        return -1;
+
+    tisp_api_awb_zone_weight_get(channel & 0xffU, (int32_t *)(uintptr_t)out_buf,
+                                 &copied_size);
+
+    if (copied_size == sizeof(_awb_wght))
         return 0;
-
-    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_api_awb_zone_weight_get)(
-        channel & 0xffU);
-
-    if (copied_size != sizeof(_awb_wght))
-        { __asm__ volatile("" : : "r"(&LC13)); isp_printf(2, t23_pf_19, t23_pf_18, 1855); }
-
-    return 0;
+    { __asm__ volatile("" : : "r"(&LC13)); isp_printf(2, t23_pf_19, t23_pf_18, 1855); }
+    return -1;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000671a0 origin=model_output original=tisp_deinit_free */
@@ -84156,40 +84205,67 @@ struct t23_sync_line_time_view {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068b74 origin=fragment_seed original=ispcore_sync_sensor_attr */
+/*
+ * openimp #1213: the sensor info block vendor ispcore_sync_sensor_attr builds on its stack (sp+16, 0xa0
+ * bytes) for tiziano_sync_sensor_attr; only the words below are written, the consumer reads +0x20, +0x24
+ * and +0x60 (the rest of the vendor block is uninitialised stack).
+ */
+struct t23_sync_sensor_info {
+    uint32_t vi_max_width;                  /* 0x00 core video_in +0x38 */
+    uint32_t vi_max_height;                 /* 0x04 core video_in +0x3c */
+    uint8_t reserved_008[0x20 - 0x08];
+    uint32_t max_again;                     /* 0x20 attr +0x98 */
+    uint32_t max_dgain;                     /* 0x24 attr +0x9c */
+    uint8_t reserved_028[0x30 - 0x28];
+    uint32_t fps;                           /* 0x30 core video_in +0x40 */
+    uint8_t reserved_034[0x3c - 0x34];
+    uint16_t min_integration_time;          /* 0x3c attr +0xa8 */
+    uint16_t min_integration_time_native;   /* 0x3e attr +0xaa */
+    uint16_t max_integration_time_native;   /* 0x40 attr +0xac */
+    uint16_t integration_time_limit;        /* 0x42 attr +0xae */
+    uint8_t reserved_044[0x48 - 0x44];
+    uint16_t total_width;                   /* 0x48 attr +0xb4 */
+    uint16_t total_height;                  /* 0x4a attr +0xb6 */
+    uint16_t max_integration_time;          /* 0x4c attr +0xb8 */
+    uint16_t integration_time_apply_delay;  /* 0x4e attr +0xba */
+    uint16_t again_apply_delay;             /* 0x50 attr +0xbc */
+    uint16_t dgain_apply_delay;             /* 0x52 attr +0xbe */
+    uint16_t one_line_expr_in_us;           /* 0x54 attr +0xc0 (after the update) */
+    uint16_t min_integration_time_short;    /* 0x56 attr +0xdc */
+    uint16_t max_integration_time_short;    /* 0x58 attr +0xde */
+    uint8_t reserved_05a[0x60 - 0x5a];
+    uint32_t max_again_short;               /* 0x60 attr +0xe4 */
+    uint8_t reserved_064[0xa0 - 0x64];
+};
+
+/*
+ * Vendor ispcore_sync_sensor_attr (tx-isp-t23.ko 7695c89c 0x68934): copy the sensor attribute block into
+ * the core (or clear it), derive the line time from the packed frame rate and the sensor total height
+ * into attr->one_line_expr_in_us (16-bit store), then hand the stack sensor info block to
+ * tiziano_sync_sensor_attr.  openimp #1213: the lift stored the line time through the frame-rate word's
+ * high half as an address, the short integration ceiling at address 0, and passed &max_width.
+ */
 int ispcore_sync_sensor_attr(struct tx_isp_subdev *sd, struct tx_isp_sensor_attribute *attr)
 {
     struct t23_sync_subdev_view *subdev = (struct t23_sync_subdev_view *)(void *)sd;
     struct t23_sync_core_view *core;
-    struct t23_sensor_fps_attr *sensor_attr;
-    uint32_t max_width;
+    struct t23_sensor_fps_attr *a;
+    struct t23_sync_sensor_info info;
     uint32_t fps;
-    uint32_t fps_high;
-    uint32_t line_time;
-    uint16_t total_height;
 
-    if (sd == 0) {
-        goto err_invalid;
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, total_height) != 0xb6);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, one_line_expr_in_us) != 0xc0);
+    BUILD_BUG_ON(offsetof(struct t23_sensor_fps_attr, max_again_short) != 0xe4);
+    BUILD_BUG_ON(offsetof(struct t23_sync_sensor_info, max_again_short) != 0x60);
+    BUILD_BUG_ON(offsetof(struct t23_sync_sensor_info, max_integration_time_short) != 0x58);
+    BUILD_BUG_ON(offsetof(struct t23_sync_core_view, video_in.video.fps) != 0x12c);
+
+    if (sd == 0 || (uintptr_t)sd >= 0xfffff001UL ||
+        (core = subdev->dev_priv) == 0 || (uintptr_t)core >= 0xfffff001UL) {
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("The parameter is invalid!\n"), (uintptr_t)(attr));
+        return -22;
     }
 
-    if ((uintptr_t)sd >= 0xfffff001UL) {
-        goto err_invalid;
-    }
-
-    core = subdev->dev_priv;
-
-    if (core == 0) {
-        goto err_invalid;
-    }
-
-    if ((uintptr_t)core < 0xfffff001UL) {
-        goto valid_core;
-    }
-
-err_invalid:
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("The parameter is invalid!\n"), (uintptr_t)(attr));
-    return -22;
-
-valid_core:
     if (attr == 0) {
         memset(core->video_in.raw, 0, sizeof(core->video_in.raw));
         return 0;
@@ -84198,40 +84274,32 @@ valid_core:
     memcpy(core->video_in.raw, (const void *)attr, sizeof(core->video_in.raw));
 
     fps = core->video_in.video.fps;
-    max_width = core->video_in.video.vi_max_width;
-    sensor_attr = core->video_in.video.attr;
+    a = core->video_in.video.attr;
+    info.vi_max_width = core->video_in.video.vi_max_width;
+    info.vi_max_height = core->video_in.video.vi_max_height;
+    info.fps = fps;
+    info.max_again = a->max_again;
+    info.max_dgain = a->max_dgain;
+    info.min_integration_time = a->min_integration_time;
+    info.min_integration_time_native = a->min_integration_time_native;
+    info.max_integration_time_native = a->max_integration_time_native;
+    info.integration_time_limit = a->integration_time_limit;
+    info.total_width = a->total_width;
+    info.total_height = a->total_height;
+    info.max_integration_time = a->max_integration_time;
+    info.integration_time_apply_delay = a->integration_time_apply_delay;
+    info.again_apply_delay = a->again_apply_delay;
+    info.dgain_apply_delay = a->dgain_apply_delay;
+    /* vendor: divu without a zero check (fps high half, total height) */
+    *(uint16_t *)&a->one_line_expr_in_us =
+        (uint16_t)((fps & 0xffffU) * 1000000U / (fps >> 16) / a->total_height);
+    a = core->video_in.video.attr;	/* vendor reloads it */
+    info.one_line_expr_in_us = *(uint16_t *)&a->one_line_expr_in_us;
+    info.min_integration_time_short = a->min_integration_time_short;
+    info.max_integration_time_short = a->max_integration_time_short;
+    info.max_again_short = a->max_again_short;
 
-    total_height = sensor_attr->total_height;
-
-    line_time = fps & 0xffff;
-    fps_high = fps >> 16;
-    line_time = line_time * 1000000U;
-    line_time = line_time / fps_high;
-    line_time = line_time / total_height;
-    /*
-     * The recovered sync derives the line time from the packed frame rate
-     * and the total height, then writes the 16-bit result through the
-     * address it builds from the frame-rate word's high half.  Keep that
-     * store and its pointer arithmetic unchanged.
-     */
-    ((struct t23_sync_line_time_view *)(uintptr_t)fps_high)->one_line_expr_in_us =
-        (uint16_t)line_time;
-
-    /*
-     * The recovered sync also mirrors the short-frame integration-time
-     * ceiling, but the destination word lost its base and becomes a null
-     * half-word store.  It is kept because it is part of the baseline
-     * machine code.
-     */
-    *(uint16_t *)(uintptr_t)0 =
-        core->video_in.video.attr->max_integration_time_short;
-
-    /*
-     * Only the address of this word is consumed by the inlined sync helper,
-     * which expects the sensor-info blob base.  The value itself keeps the
-     * recovered stack slot alive.
-     */
-    tiziano_sync_sensor_attr(&max_width);
+    tiziano_sync_sensor_attr((uintptr_t)&info);
 
     return 0;
 }
