@@ -7348,7 +7348,7 @@ int32_t private_gpio_direction_input(void);
 int32_t private_gpio_set_debounce(uint32_t a0, uint32_t a1);
 unsigned long long private_sched_clock(void);
 int32_t private_try_module_get(void);
-int32_t private_request_module(int32_t wait, int32_t fmt, int32_t unused);
+int32_t private_request_module(int32_t wait, const char *fmt, ...);
 int32_t private_module_put(void);
 int32_t private_init_completion(uintptr_t a0);
 int32_t private_complete(uintptr_t a0);
@@ -30188,17 +30188,21 @@ int32_t private_try_module_get(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000508 origin=model_output original=private_request_module */
-/* Vendor __request_module thunk from the seed: wait is hard-coded true and the
- * "module_request" placeholder is the lifted format; `fmt` is forwarded by
- * address as the sole vararg.  The first and third arguments are not used by
- * the recovered body; the address-taken locals keep the seed's stack layout. */
-int32_t private_request_module(int32_t wait, int32_t fmt, int32_t unused)
+/* SDK 1.3.1 tx-isp-funcs.c private_request_module: __request_module(true, "%pV", fmt + varargs).
+ * openimp #1185: the lift requested the literal module "module_request".  Only caller:
+ * isp_i2c_new_subdev_board (no caller in the OEM or here). */
+int32_t private_request_module(int32_t wait, const char *fmt, ...)
 {
-    int32_t fmt_slot = fmt;
-    int32_t *fmt_slot_ptr = &fmt_slot;
-    int32_t **fmt_slot_ptr_ptr = &fmt_slot_ptr;
+    struct va_format vaf;
+    va_list args;
+    int32_t ret;
 
-    return __request_module(1, "module_request", &fmt_slot);
+    va_start(args, fmt);
+    vaf.fmt = fmt;
+    vaf.va = &args;
+    ret = __request_module(true, "%pV", &vaf);
+    va_end(args);
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000554 origin=model_output original=private_module_put */
@@ -37868,8 +37872,8 @@ tx_isp_vin_slake_subdev0x140:
 
 /* OEM isp_i2c_new_subdev_board: v4l2_i2c_new_subdev_board pattern - instantiate the sensor i2c client from the
  * board info, pin its driver module while reading the subdev from the client data, drop the client again when
- * there is no driver or no subdev.  Returns the subdev pointer or 0.  No caller in this driver; the lift lost the
- * request_module format arguments (only the wait flag 1 is passed). */
+ * there is no driver or no subdev.  Returns the subdev pointer or 0.  No caller in this driver; the lift had lost the
+ * request_module format argument (openimp #1185, fixed). */
 int32_t isp_i2c_new_subdev_board(uint32_t adapter, uintptr_t board, uint32_t unused)
 {
     struct i2c_board_info *info = (struct i2c_board_info *)board;
@@ -37877,7 +37881,8 @@ int32_t isp_i2c_new_subdev_board(uint32_t adapter, uintptr_t board, uint32_t unu
     struct device_driver *drv;
     int32_t sd;
 
-    ((uintptr_t (*)(uintptr_t))(uintptr_t)private_request_module)(1);
+    /* OEM 0x7638: request_module(1, board, a2) - the board info starts with the type (module) name */
+    private_request_module(1, info->type);
     if (info->addr == 0) {
         __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC26)));
         isp_printf(1, t40_1146_34, t40_1146_35, 36);
@@ -39836,8 +39841,8 @@ invalid:
 }
 
 /* OEM dump_csi_reg (tx-isp-t40.ko 0x19e88): print the CSI controller registers +0x00..+0x34 of regs[0] (csi+0xe8),
- * re-reading the base pointer for every line.  The OEM prints PHY_TST_CTRL1 (+0x34) last as a tail call; this
- * lift lost that line.  Only check_csi_error (no callers in OEM or here) uses this function. */
+ * re-reading the base pointer for every line.  The OEM prints PHY_TST_CTRL1 (+0x34) last as a tail call (the
+ * lift had lost that line, restored openimp #1185).  Only check_csi_error (no callers in OEM or here) uses this function. */
 struct t40_csi_dump_view {
     uint8_t reserved_000[0xe8];
     const uint32_t *regs;       /* +0xe8: CSI controller register block (struct t40_csi_device regs[0]) */
@@ -39874,6 +39879,12 @@ int32_t dump_csi_reg(uintptr_t csi_dev)
     isp_printf(0, t40_1146_62, csi->regs[11]);
     __asm__ volatile("" : : "r"((uintptr_t)(&LC28)));
     isp_printf(0, t40_1146_63, csi->regs[12]);
+    /* openimp #1185: OEM 0x9674 tail call, PHY_TST_CTRL1 (+0x34); own section keeps the .rodata.t40_1146 layout */
+    {
+        static const char phy_tst_ctrl1[] __attribute__((section(".rodata.t40_1185"))) =
+            "**********PHY_TST_CTRL1 = %08x\n";
+        isp_printf(0, phy_tst_ctrl1, csi->regs[13]);
+    }
     return 0;
 }
 
@@ -49467,8 +49478,8 @@ sensor_set_fps0x48:
 
 /* OEM sensor_set_mode (tx-isp-t40.ko 0x21598, sensor ctrl hook +0x18c set in sensor_init): ask the core
  * (core+0x80 callback, cmd 0x200000d, mode word 1) and on success copy the channel's frame size and integration
- * limits into the AE state; else print "Failed to set sensor mode=1".  The lift lost the core callback: it is the
- * counting regtrace_unresolved_jalr(core) here (returns 0, #193 lost-callee class).  The OEM is void; this lift
+ * limits into the AE state; else print "Failed to set sensor mode=1".  The lift had lost the core callback (it called
+ * the counting regtrace_unresolved_jalr(core), #193 lost-callee class; fixed openimp #1185).  The OEM is void; this lift
  * returns the last copied word (integration_time_limit) or the isp_printf result. */
 struct t40_sensor_mode_state {
     uint8_t mode;                       /* +0x00 */
@@ -49499,6 +49510,7 @@ uint32_t sensor_set_mode(uint32_t mode, uintptr_t state_addr)
     const struct t40_sensor_attr_timing *tm;
     struct t40_sensor_attribute_view *attr;
     uintptr_t core = *(uint32_t *)&g_ispcore;
+    uint8_t req = 1;    /* OEM sp+16: mode request byte, handed to the core by address and printed on failure */
     uint32_t limit;
 
     if (core == 0 || ((struct t40_core_mode_cb_view *)core)->set_mode_cb == 0)
@@ -49506,7 +49518,9 @@ uint32_t sensor_set_mode(uint32_t mode, uintptr_t state_addr)
     st = (struct t40_sensor_mode_state *)state_addr;
     video = ((struct t40_core_video_slots *)(st->channel * sizeof(*video) + core))->video;   /* video[channel] */
     attr = video->attr;
-    if (((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(core) != 0)
+    /* openimp #1185: OEM 0x10c90 jalr core+0x80 (core, 0x200000d, &req); the lift called the lost-callee shim */
+    if (((int (*)(uintptr_t, uint32_t, uint8_t *))(uintptr_t)((struct t40_core_mode_cb_view *)core)->set_mode_cb)
+            (core, 0x200000d, &req) != 0)
         goto fail;
     tm = &attr->timing;
     st->width = video->width;
@@ -49524,7 +49538,7 @@ uint32_t sensor_set_mode(uint32_t mode, uintptr_t state_addr)
     return limit;
 fail:
     __asm__ volatile("" : : "r"((uintptr_t)(&LC0)));
-    return isp_printf(1, t40_1146_87, 1);
+    return isp_printf(1, t40_1146_87, req);
 }
 
 
@@ -50502,109 +50516,61 @@ int32_t tx_isp_video_s_stream(void *arg1, int32_t arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000117dc origin=fragment_seed original=tx_isp_video_link_stream */
+/* sd->ops (+252) -> video ops (+4) -> link_stream (+4), SDK tx-isp-device.h struct tx_isp_subdev_video_ops */
+static inline int (*t40_link_stream_op(uintptr_t sd))(uintptr_t, uintptr_t)
+{
+    uintptr_t ops = *(uint32_t *)((char *)sd + 252);
+    uintptr_t video = *(uint32_t *)((char *)ops + 4);
+
+    if (!video)
+        return NULL;
+    return (int (*)(uintptr_t, uintptr_t))(uintptr_t)*(uint32_t *)((char *)video + 4);
+}
+
+/*
+ * OEM: tx_isp_video_link_stream (stock tx-isp-t40.ko 0x1186c).
+ * copy_from_user 8 bytes (enable, vinum) to sp+24; slots 0..15 at isp+60: call each
+ * link_stream op with (sd, &arg); 0 and -515 (ENOIOCTLCMD) go on; any other error inverts
+ * the enable word and calls the op again on slots i..1 (stock stops at slot 0), then
+ * returns that error.  copy failure: isp_printf (line 547), -14.
+ * Lift fix (openimp #1192): the call was the lost-callee shim regtrace_unresolved_jalr(sd)
+ * (no argument, returns 0).  No stock or open in-module subdev has a link_stream op
+ * (stock .data csi/vic/vin/ispcore video ops +4 = 0), so the loop calls nothing on today's
+ * sensors - same as stock.  #154: the ISP core slot stays skipped (regtrace drives it).
+ */
 int32_t tx_isp_video_link_stream(uintptr_t a0, uint32_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *a2 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t arg[2] = { 0, 0 };   /* stock sp+24: enable, vinum */
+    int (*op)(uintptr_t, uintptr_t);
+    uintptr_t sd;
+    int i, ret = 0;
 
-    s2 = a0;
-    { /* #agg51: OEM 0x10d54..0x10d80 copy_from_user(sp+24, a1, 8); the lift passed only the destination
-       * (the callee took a stale a1/a2 as source/length) and local_18 is 4 bytes. */
-      uint32_t __ls_en[2] = { 0, 0 };
-      v0 = (uintptr_t *)(uintptr_t)private_copy_from_user((int32_t)(uintptr_t)__ls_en, (int32_t)a1, 8);
-      local_18 = (uint32_t *)(uintptr_t)__ls_en[0]; }
-
-    s3 = (uintptr_t *)((uintptr_t)s2 + 60);  /* #agg51: byte add (OEM 0x10d88 addiu s3,s2,60) */
-    if (v0 != 0) { goto tx_isp_video_link_stream0x6c; }
-
-    s0 = 0;
-    s4 = -515;
-    s5 = 16;
-
-tx_isp_video_link_stream0x4c:
-    a0 = *(uint32_t *)((char *)s3 + 0);
-
-    if (a0 != 0 && !regtrace_slot_is_core((const void *)(uintptr_t)a0)) { goto tx_isp_video_link_stream0xc8; }   /* #154: core streams via regtrace */
-
-tx_isp_video_link_stream0x58:
-    s0 = (uintptr_t *)((uintptr_t)s0 + 1);   /* #agg51: loop index (OEM 0x10da4 addiu s0,s0,1), not a typed-pointer step */
-
-    s3 = (uintptr_t *)((uintptr_t)s3 + 4);   /* #agg51: byte add (OEM 0x10dac) */
-    if (s0 != s5) { goto tx_isp_video_link_stream0x4c; }
-
-    s1 = 0;
-    goto tx_isp_video_link_stream0xa0;
-
-tx_isp_video_link_stream0x6c:
-    ;
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_93, 547, t40_1146_93, 547); });
-
-    s1 = -14;
-
-tx_isp_video_link_stream0xa0:
-    return (int32_t)(uintptr_t)s1;  /* #agg51: OEM 0x10df0 move v0,s1 (0 or -14), not the stale v0 */
-
-tx_isp_video_link_stream0xa4:
-    v0 = s1;
-
-    return (int32_t)v0;
-
-tx_isp_video_link_stream0xc8:
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 4);
-
-    if (v0 == 0) { goto tx_isp_video_link_stream0x58; }
-
-    v0 = *(uint32_t *)((char *)v0 + 4);
-
-    if (v0 == 0) { goto tx_isp_video_link_stream0x58; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(a0);
-
-    s1 = v0;
-    if (v0 == 0) { goto tx_isp_video_link_stream0x58; }
-
-    int _bc_v0_20 = v0 == s4;
-    v0 = local_18;
-    if (_bc_v0_20) { goto tx_isp_video_link_stream0x58; }
-
-    s0 = (uintptr_t)s0 << 2;
-    s0 = (uintptr_t)s2 + (uintptr_t)s0;
-    v0 = v0 < 1;
-
-    local_18 = v0;
-
-tx_isp_video_link_stream0x10c:
-    if (s2 == s0) { goto tx_isp_video_link_stream0xa4; }
-
-    a0 = *(uint32_t *)((char *)s0 + 60);
-
-    if (a0 == 0 || regtrace_slot_is_core((const void *)(uintptr_t)a0)) { goto tx_isp_video_link_stream0x144; }
-
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 4);
-
-    if (v0 == 0) { goto tx_isp_video_link_stream0x144; }
-
-    v0 = *(uint32_t *)((char *)v0 + 4);
-
-    if (v0 == 0) { goto tx_isp_video_link_stream0x144; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(a0);
-
-tx_isp_video_link_stream0x144:
-    s0 = (uintptr_t *)((uintptr_t)s0 - 4);   /* #agg51: byte step back (OEM 0x10e94) */
-    goto tx_isp_video_link_stream0x10c;
-
+    if (private_copy_from_user((int32_t)(uintptr_t)arg, (int32_t)a1, 8) != 0) {
+        __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5)));
+        isp_printf(2, t40_1146_91, t40_1146_93, 547, t40_1146_93, 547);
+        return -14;
+    }
+    for (i = 0; i < 16; i++) {
+        sd = *(uint32_t *)((char *)a0 + 60 + i * 4);
+        if (!sd || regtrace_slot_is_core((const void *)sd))
+            continue;
+        op = t40_link_stream_op(sd);
+        if (!op)
+            continue;
+        ret = op(sd, (uintptr_t)arg);
+        if (ret == 0 || ret == -515)
+            continue;
+        arg[0] = arg[0] == 0;
+        for (; i > 0; i--) {
+            sd = *(uint32_t *)((char *)a0 + 60 + i * 4);
+            if (!sd || regtrace_slot_is_core((const void *)sd))
+                continue;
+            op = t40_link_stream_op(sd);
+            if (op)
+                op(sd, (uintptr_t)arg);
+        }
+        return ret;
+    }
     return 0;
 }
 
@@ -57627,6 +57593,9 @@ tisp_channel_sec_attr_set0x124:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d5dc origin=fragment_seed original=tiziano_load_custom */
 void* tiziano_load_custom(uint32_t a0, uint32_t a1, uintptr_t a2)
 {
+    /* Lift fix (openimp #1191): from mask bit 16 on, stock loads the next bit in the branch delay slot
+     * (tx-isp-t40.ko 0x1d920..0x1da40 `beqz v0,next; ext v0,s1,N,1`); the lift lost those loads, so one clear
+     * bit skipped every following custom tuning block. */
     uint32_t *s0 = 0;
     uint32_t *s1 = 0;
     uint32_t *s2 = 0;
@@ -57788,6 +57757,7 @@ tiziano_load_custom0x2ac:
     v0 = (uintptr_t)s1 & a0;
 
     int _bc_v0_49 = v0 == 0;
+    v0 = ((uintptr_t)s1 >> 17) & 0x1;  /* stock delay slot (openimp #1191) */
     if (_bc_v0_49) { goto tiziano_load_custom0x2e0; }
 
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (a0 + 9132)), (void *)(uintptr_t)s0, 18924);
@@ -57797,6 +57767,7 @@ tiziano_load_custom0x2ac:
 
 tiziano_load_custom0x2e0:
     int _bc_v0_52 = v0 == 0;
+    v0 = ((uintptr_t)s1 >> 18) & 0x1;  /* stock delay slot (openimp #1191) */
     if (_bc_v0_52) { goto tiziano_load_custom0x310; }
 
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 28056)), (void *)(uintptr_t)s0, 3432);
@@ -57806,6 +57777,7 @@ tiziano_load_custom0x2e0:
 
 tiziano_load_custom0x310:
     int _bc_v0_55 = v0 == 0;
+    v0 = ((uintptr_t)s1 >> 19) & 0x1;  /* stock delay slot (openimp #1191) */
     if (_bc_v0_55) { goto tiziano_load_custom0x340; }
 
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 31488)), (void *)(uintptr_t)s0, 2900);
@@ -57815,6 +57787,7 @@ tiziano_load_custom0x310:
 
 tiziano_load_custom0x340:
     int _bc_v0_58 = v0 == 0;
+    v0 = ((uintptr_t)s1 >> 20) & 0x1;  /* stock delay slot (openimp #1191) */
     if (_bc_v0_58) { goto tiziano_load_custom0x370; }
 
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 7051)), (void *)(uintptr_t)s0, 683);
@@ -57824,6 +57797,7 @@ tiziano_load_custom0x340:
 
 tiziano_load_custom0x370:
     int _bc_v0_61 = v0 == 0;
+    v0 = ((uintptr_t)s1 >> 21) & 0x1;  /* stock delay slot (openimp #1191) */
     if (_bc_v0_61) { goto tiziano_load_custom0x3a0; }
 
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((uintptr_t)s2 + (65536 | 34388)), (uintptr_t)s0, 32);
@@ -57833,6 +57807,7 @@ tiziano_load_custom0x370:
 
 tiziano_load_custom0x3a0:
     int _bc_v0_64 = v0 == 0;
+    v0 = ((uintptr_t)s1 >> 22) & 0x1;  /* stock delay slot (openimp #1191) */
     if (_bc_v0_64) { goto tiziano_load_custom0x3d0; }
 
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s2 + (65536 + 3204)), (void *)(uintptr_t)s0, 984);
@@ -57842,6 +57817,7 @@ tiziano_load_custom0x3a0:
 
 tiziano_load_custom0x3d0:
     int _bc_v0_67 = v0 == 0;
+    v0 = ((uintptr_t)s1 >> 23) & 0x1;  /* stock delay slot (openimp #1191) */
     if (_bc_v0_67) { goto tiziano_load_custom0x400; }
 
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((uintptr_t)s2 + (65536 | 35776)), (uintptr_t)s0, 1076);
@@ -83468,7 +83444,7 @@ struct t40_gamma_ctx_view {
     uint8_t *api_lut;           /* +0x0c: API gamma table (curve at +4) */
     struct t40_gamma_api_attr *api_attr;    /* +0x10 */
 };
-#define T40_GAMMA_DN_BIN_OFF 0x11bb0U   /* lift value: OEM +0x106ec (gamma section), the lift scaled 1772 by 4 */
+#define T40_GAMMA_DN_BIN_OFF 0x106ecU   /* OEM 0x48b74 lui v0,0x1; addiu v0,v0,1772 (gamma section); the lift had 0x11bb0 (1772 scaled by 4), openimp #1185 */
 int32_t tisp_gamma_dn_params_refresh(uint32_t vinum)
 {
     struct t40_gamma_ctx_view **ctx;    /* slot in the gamma ctx table, re-read after every copy like the OEM */
@@ -112116,63 +112092,36 @@ int tisp_awb_algo_deinit(int sec)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000075358 origin=fragment_seed original=tisp_set_wdr_output_mode */
+/*
+ * OEM tisp_set_wdr_output_mode (tx-isp-t40.ko 0x753e8): read the WDR parameter array of the vinum into a
+ * 10664-byte buffer (size word 2668 handed by address), set byte [1312 + vinum] to the requested mode
+ * (1/2 as given, 0 -> 3, other: "The change mode is not supported." and the array is written back
+ * unchanged), write the array back, return 0.
+ * openimp #1185: the lift called tisp_wdr_param_array_get with one argument, stored the size word into
+ * vic_mdma_bypass_onoff and wrote into a 4-byte local (stack smash).  The OEM buffer lives on the stack
+ * (10.4 KiB, more than the 8 KiB kernel stack); here it is heap memory (-ENOMEM if that fails).
+ * Not reachable today: the only caller was replaced by T40-WDR-OUTMODE-SHADOW.
+ */
 int64_t tisp_set_wdr_output_mode(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t size = 2668;
+    uint32_t mode = *(const uint32_t *)a1;
+    uint8_t *buf = private_kmalloc(10664, GFP_KERNEL);
 
-    *(uint32_t *)((char *)&vic_mdma_bypass_onoff) = 2668;
-    s0 = (uintptr_t *)&local_10;
-    s2 = a1;
-    s1 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_param_array_get)(a0);
-
-    v0 = *(uint32_t *)((char *)s2 + 0);
-    v1 = 1;
-
-    int _bc_v0_3 = v0 == v1;
-    v1 = (uintptr_t)s0 + (uintptr_t)s1;
-    if (_bc_v0_3) { goto tisp_set_wdr_output_mode0xcc; }
-
-    v1 = 2;
-    if (v0 == 0) { goto tisp_set_wdr_output_mode0x88; }
-
-    int _bc_v0_5 = v0 == v1;
-    v1 = (uintptr_t)s0 + (uintptr_t)s1;
-    if (_bc_v0_5) { goto tisp_set_wdr_output_mode0xcc; }
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC17))); isp_printf(1, t40_1146_188); });
-
-    v0 = (uintptr_t *)&tisp_wdr_param_array_set;
-    goto tisp_set_wdr_output_mode0x98;
-
-tisp_set_wdr_output_mode0x88:
-    v0 = (uintptr_t)s0 + (uintptr_t)s1;
-    v1 = 3;
-    *(uint8_t *)((char *)v0 + 1312) = v1;
-
-tisp_set_wdr_output_mode0x94:
-    v0 = (uintptr_t *)&tisp_wdr_param_array_set;
-
-tisp_set_wdr_output_mode0x98:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_wdr_param_array_set)(s1, s0);
-
-    /* asm: 75400:	03c0e825 	move	sp,s8 */
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_set_wdr_output_mode0xcc:
-    *(uint8_t *)((char *)v1 + 1312) = v0;
-    goto tisp_set_wdr_output_mode0x94;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (!buf)
+        return -ENOMEM;
+    tisp_wdr_param_array_get(a0, (uint32_t)(uintptr_t)buf, (uintptr_t)&size);
+    if (mode == 1 || mode == 2) {
+        buf[1312 + a0] = mode;
+    } else if (mode == 0) {
+        buf[1312 + a0] = 3;
+    } else {
+        __asm__ volatile("" : : "r"((uintptr_t)(&LC17)));
+        isp_printf(1, t40_1146_188);
+    }
+    tisp_wdr_param_array_set(a0, (uint32_t)(uintptr_t)buf);
+    private_kfree(buf);
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007542c origin=model_output original=tisp_get_wdr_output_mode */

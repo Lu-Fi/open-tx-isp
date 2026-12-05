@@ -15,6 +15,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Proof: binary oracle (vendor vs ours, Unicorn, hand specs) PROVEN with mutants; none of the four is linked into
   the module today (no caller). The missing IR scaler programming in tisp_msca_init is openimp #1214.
 - Guard: tests/check_ko_zerobase.sh runs for T23/T41 too (build_local.sh, per-SoC baselines, openimp #1213).
+## 2026-12-05: T40 lift bugs: custom tuning mask chain, video link_stream callee, uncalled functions (openimp #1191 #1192 #1185)
+
+- `tiziano_load_custom` (#1191): from mask bit 16 on, stock loads the next bit in the branch delay slot
+  (tx-isp-t40.ko 0x1d920..0x1da40 `beqz v0,next; ext v0,s1,N,1`); the lift lost the 7 loads, so one clear bit
+  skipped every following custom tuning block. Guard baseline (tests/lifted_delay_slot_check.py) now empty.
+- `tx_isp_video_link_stream` (#1192): readable, calls `sd->ops->video->link_stream(sd, &arg)` like stock 0x1186c
+  (rollback with the inverted enable on slots i..1) instead of the lost-callee shim. No stock or open in-module subdev
+  has a link_stream op, so nothing is called on today's sensors (same as stock); the #154 core-slot skip stays.
+- #1185 (all without a caller today): `tisp_gamma_dn_params_refresh` bin offset 0x106ec (stock 0x48b74; the lift had
+  1772 scaled by 4), `sensor_set_mode` calls the core +0x80 callback (core, 0x200000d, &req) (stock 0x10c90),
+  `dump_csi_reg` prints PHY_TST_CTRL1 again, `private_request_module` = SDK `__request_module(true, "%pV", ..)`
+  with the board type (the lift requested "module_request"), `tisp_set_wdr_output_mode` readable with a heap buffer
+  (stock 10.4 KiB on the stack). Bit-exact check: only these 7 functions changed (+ $LC/CSWTCH label renumbering).
+- Not device-tested (next T40 image).
 
 ## 2026-12-05: T40 day/night switch refreshes GIB like the vendor (openimp #1198, cross-SoC)
 

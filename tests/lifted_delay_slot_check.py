@@ -16,7 +16,7 @@ from t41_anchor_1167_check import compiled_lines
 
 FILES = ['t21/tx_isp_t21_recovered.c', 't23/tx_isp_t23_core.c', 't30/tx_isp_t30_recovered.c',
          't31/tx_isp_tuning.c', 't40/tx_isp_t40_recovered.c', 't41/tx_isp_t41_recovered.c']
-BASELINE = {('t40/tx_isp_t40_recovered.c', 'tiziano_load_custom'): 7}   # openimp #1191 (T40, open)
+BASELINE = {}   # openimp #1191 (T40 tiziano_load_custom, 7 sites) fixed 2026-12-05
 
 
 def scan(text):
