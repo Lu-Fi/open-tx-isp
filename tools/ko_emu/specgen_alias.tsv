@@ -3,3 +3,5 @@ bcsh_attr_blob	awb_array_r+292	# tisp_bcsh_get_attr: the vendor keeps the BCSH a
 _awb_cluster_head	_awb_cluster+0	# vendor keeps head+tail in one 40-byte table
 _awb_cluster_tail	_awb_cluster+12
 tisp_csc_user_preset	csc_manual	# vendor tisp_set_user_csc stores the 60-byte user preset in csc_manual
+tiziano_MMatrix	MMatrix	# T31 BCSH RGB->YUV matrix (tiziano_bcsh_Toffset_RGB2YUV argument), oracle triage 2026-12-05
+tiziano_gamma_lut_linear	tiziano_gamma_lut	# T31 linear gamma LUT (gamma_lut_now target), oracle triage 2026-12-05
