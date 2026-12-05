@@ -36,6 +36,21 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `ispmem_size` (set by `ispmem=`, SDK 1.2.5 tx-isp-funcs.c:866-871); the lift read two module statics nothing
   set, so the pool was always empty. Now read through `__symbol_get` like T40 (#1233); no export gives 0 as before.
   Guard tests/check_t41_ispmem_1235.sh (with mutation). Host/QEMU only; T41 device check owed.
+## 2026-12-06: T41 IVDC direct mode frames like the stock driver (openimp #1237)
+
+- Four lift errors kept frame channel 0 from delivering frames with `direct_mode=1` (stock tx-isp-t41.ko 4bf4e6fb,
+  Ghidra): `ispcore_frame_channel_reqbufs` (0x7f598) stored the buffer count only when bit 5 was set (stock: clear),
+  so the direct-mode streamon primed no 0x80000000 into the MSCA channel 0 FIFO; the ISR (0x74494) never completed
+  channel 0 in direct mode (stock: BUFFER_DONE with 0x80000000/0x81000000 on status bit 13 or 20 by
+  `ivdc_vb_type`, FIFO refill instead of the done read on bit 0); the clean QBUF lacked the stock `g_banks`
+  count (after the REQBUFS count a channel 0 QBUF only counts, the DQBUF already re-pended the buffer; the first
+  release ran the late-link replay and the stream stopped after two frames) and synced the IVDC address (stock
+  skips a negative address in direct mode); the streamoff did not reset `g_banks` (clean path) / tested
+  `queue.remote` instead of the channel number (lifted path), so a second session got no frames.
+- Guard tests/check_t41_ivdc_1237.sh (with mutation). QEMU T41 4.4 (gc5603, build-557) + OpenIMP claude/t41-ivdc:
+  three sessions in a row 37/40 pictures over IVDC each (3 vendor start skips), pictures decode and match the
+  memory-mode scene, direct_mode=0 unchanged (20/20), 0 oops. Device proof owed (T41 .34 after the gate).
+
 ## 2026-12-05: T41 QBUF guard lets the IVDC source through in direct mode (openimp #1221)
 
 - With `direct_mode=1` the frame channel 0 buffers have no memory and libimp queues the IVDC source

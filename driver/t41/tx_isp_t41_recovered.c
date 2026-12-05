@@ -26909,7 +26909,9 @@ type_ok:
 	goto done;
 
 streaming:
-	value = (uintptr_t *)T41_CHANNEL_FIELD(saved_channel, queue.remote);
+	/* openimp #1237: stock 0x211e4 tests the channel number (+0x2dc), not
+	 * queue.remote (+0x2d8): g_banks is reset for frame channel 0 */
+	value = (uintptr_t *)T41_CHANNEL_FIELD(saved_channel, channel_num);
 
 	channel_addr = (uintptr_t)((char *)channel_addr + __builtin_offsetof(struct t41_frame_channel, queue));
 	if (value != 0)
@@ -26942,6 +26944,10 @@ int tx_isp_t41_frame_channel_streamoff(void *channel)
 	if (ret == -ENOIOCTLCMD)
 		ret = 0;
 	*(u8 *)((char *)channel + 0x250) &= ~1U;
+	/* openimp #1237, stock __frame_channel_vb2_streamoff 0x211e4: the
+	 * direct-mode QBUF count restarts with the next REQBUFS */
+	if (*(uint32_t *)((char *)channel + 0x2dc) == 0 && direct_mode)
+		g_banks = 0;
 	__vb2_queue_cancel((char *)channel + 0x2c);
 	*(u32 *)((char *)channel + 0x2f4) = 3;
 	wake_up_interruptible((wait_queue_head_t *)((char *)channel + 0x238));
@@ -27131,6 +27137,24 @@ int t41_frame_channel_qbuf_clean(void *channel, void __user *user_buf)
     if (private_copy_from_user(vbuf, user_buf, sizeof(vbuf)))
         return -EFAULT;
     index = vbuf[TX_ISP_FRAME_WORD_INDEX];
+    /*
+     * openimp #1237: stock frame_channel_unlocked_ioctl QBUF (vendor41l
+     * 0x1f71c.., Ghidra): on frame channel 0 in direct mode every QBUF after
+     * the REQBUFS count (g_banks > g_banks_sum) only counts the buffer
+     * (+0x50) and returns 0: the DQBUF of a direct-mode buffer has already
+     * put it back on the pending list (state 3).  Without this the first
+     * user-space release ran the late-link replay and the channel stopped
+     * after two frames.
+     */
+    if (*(uint32_t *)((char *)channel + 0x2dc) == 0 && direct_mode &&
+        ++g_banks > g_banks_sum) {
+        if (index < *(uint32_t *)((char *)channel + 0x218)) {
+            buffer = *(char **)((char *)channel + 0x118 + index * sizeof(void *));
+            if (t41_kernel_data_ptr(buffer))
+                (*(uint32_t *)(buffer + 0x50))++;
+        }
+        return 0;
+    }
     if (t41_runtime_trace)
         printk(KERN_WARNING
                "t41: qbuf inspect channel=%u index=%u/%u "
@@ -27263,8 +27287,10 @@ int t41_frame_channel_qbuf_clean(void *channel, void __user *user_buf)
     *(uint32_t *)(buffer + 0x48) = 2;
     *(uint32_t *)(buffer + 0x4c) = 2;
 
-    private_dma_sync_single_for_device(NULL, vbuf[TX_ISP_FRAME_WORD_DMA],
-                                       vbuf[TX_ISP_FRAME_WORD_LENGTH], DMA_FROM_DEVICE);
+    /* stock: no sync of an IVDC address (negative) in direct mode */
+    if ((int32_t)vbuf[TX_ISP_FRAME_WORD_DMA] >= 0 || !direct_mode)
+        private_dma_sync_single_for_device(NULL, vbuf[TX_ISP_FRAME_WORD_DMA],
+                                           vbuf[TX_ISP_FRAME_WORD_LENGTH], DMA_FROM_DEVICE);
     private_mutex_lock((char *)channel + 0x30);
     __private_spin_lock_irqsave((uintptr_t)((char *)channel + 0x2e0),
                                 (uintptr_t)&flags);
@@ -115127,7 +115153,10 @@ int32_t ispcore_frame_channel_reqbufs(void* arg1, int32_t* arg2)
     int32_t flag = *(int32_t*)((char*)arg1 + 0x14) & 0x20;
     int32_t lock_var = 0;
 
-    if (flag) {
+    /* openimp #1237: stock 0x7f598 stores the count when bit 5 is CLEAR
+     * (the lift tested it set, so +0xd3 stayed 0 and the direct-mode
+     * streamon primed no IVDC address into the MSCA channel 0 FIFO). */
+    if (!flag) {
         void* s0 = *(void**)((char*)arg1 + 0x20);
 
         if (s0) {
@@ -122456,6 +122485,30 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
             time_after(jiffies, READ_ONCE(t41_dn_last_frame0) + HZ / 4) &&
             t41_kernel_data_ptr(*(char **)(subdev + 0x10c)))
             t41_apply_pending_day_night(*(char **)(subdev + 0x10c));
+        /*
+         * openimp #1237: IVDC direct mode, stock ISR 0x74494 (Ghidra
+         * vendor41l): frame channel 0 is completed with the IVDC source
+         * (0x80000000 / 0x81000000) on status bit 13 when ivdc_vb_type is 1,
+         * else on the frame start (bit 20); its MSCA done FIFO is not read.
+         */
+        if (direct_mode &&
+            (((status0 & BIT(13)) && (ivdc_vb_type & 0xff) == 1) ||
+             ((status0 & BIT(20)) && (ivdc_vb_type & 0xff) == 0))) {
+            uint32_t event_data[8] = { 0 };
+            char *dcore = *(char **)(subdev + 0x10c);
+            char *dch = t41_kernel_data_ptr(dcore) ?
+                *(char **)(dcore + 0x1ac) : NULL;
+            void *dremote = t41_kernel_data_ptr(dch) ?
+                *(void **)(dch + 0x84) : NULL;
+
+            event_data[2] = 0x80000000U;
+            event_data[3] = 0x81000000U;
+            tisp_ae_get_fps(0, (uintptr_t)&event_data[6]);
+            event_data[7] = READ_ONCE(isp_ch0_frm_done);
+            if (t41_kernel_data_ptr(dremote))
+                tx_isp_send_event_to_remote(dremote,
+                    TX_ISP_FRAME_EVENT_BUFFER_DONE, event_data);
+        }
         if (status0 & 0x1) {
             t41_heapwatch_mark("isr:frame0");
             uint32_t event_data[8] = { 0 };
@@ -122474,6 +122527,16 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
             if (t41_kernel_data_ptr(channels))
                 remote = *(void **)(channels + 0x84);
 
+            if (direct_mode) {
+                /* stock: refill the IVDC address, no done read / event
+                 * (#1237; channel 0 completes on bit 13 / 20 above) */
+                ++isp_ch0_frm_done;
+                if (t41_kernel_data_ptr(channels))
+                    tisp_msca_addr_fifo_write(
+                        *(uint8_t *)(channels + 0x78),
+                        0x80000000U, 0x81000000U);
+                event_ret = 0;
+            } else {
             tisp_msca_addr_fifo_read(0, (uintptr_t)&y_dma,
                          (uintptr_t)&uv_dma);
             event_data[2] = y_dma;
@@ -122484,6 +122547,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
             if (t41_kernel_data_ptr(remote))
                 event_ret = tx_isp_send_event_to_remote(
                     remote, TX_ISP_FRAME_EVENT_BUFFER_DONE, event_data);
+            }
 
             /* Exact H20250310a signals CORE_FRAME_DONE after returning the
              * MSCA buffer and before queueing main_fd_work.  This advances
