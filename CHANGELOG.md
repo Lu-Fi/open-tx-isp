@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: T31 frame stamps on kernel 7 use the raw monotonic clock (openimp #888)
+
+- `fill_timeval_mono` (driver/t31/tx_isp_module.c) stamped done frames with `ktime_get_ts64` (CLOCK_MONOTONIC) on
+  kernels >= 4.20. The vendor `frame_chan_event` uses `private_getrawmonotonic` and OpenIMP P0 normalises the DQBUF
+  stamp against CLOCK_MONOTONIC_RAW, so on kernel 7 the two clocks drifted apart by the NTP slew. Now
+  `ktime_get_raw_ts64` there. The 3.10 branch was already raw; the 3.17..4.19 branch is unchanged.
+- Proof: 3.10 tx-isp-t31.ko byte-identical before/after (md5 b335900e); preprocessor output of the helper identical
+  for 3.10.14 and 4.4.94, changed only for 7.3.6; kernel-7 compile against a 7.3.6 tree. Device check on a kernel-7
+  T31 (frame time vs IMP_System_GetTimeStamp) is still open. Guard: tests/check_t31_raw_stamp_888.sh (+ --mutate).
+
 ## 2026-12-05: T41 lift bugs in AF/MSCA/IR-scaler helpers (openimp #1208 #1209 #1181)
 
 - `tisp_af_param_array_get` (#1208): the AF block goes to out + 756 bytes (stock 0x2e548); the lift wrote it at
