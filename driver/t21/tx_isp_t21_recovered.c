@@ -753,8 +753,11 @@ static const char LC33[] = "ISP Runing Mode : %s\n";
 static const char LC34[] = "SENSOR Integration Time : %d lines\n";
 static const char LC35[] = "SENSOR analog gain : %d\n";
 static const char LC36[] = "MAX SENSOR analog gain : %d\n";
-static uintptr_t msca_ch_buf_addr;
-static uintptr_t msca_ch_nrvbs;
+static uintptr_t msca_ch_buf_addr __attribute__((section(".bss.t21_1103w")));	/* own section: keeps the recovered .bss layout */
+static uintptr_t msca_ch_nrvbs __attribute__((section(".bss.t21_1103w")));
+static u32 t21_fmt_calls __attribute__((section(".bss.t21_1103w")));	/* stock .bss+8664 */
+static void *t21_main_channel_pad __attribute__((section(".bss.t21_1103w")));	/* stock main_channel_pad */
+static void *t21_second_channel_pad __attribute__((section(".bss.t21_1103w")));	/* stock second_channel_pad */
 static void *tx_vic_base;
 static inline int32_t vic_core_ops_ioctl_dispatch(void *dev, int32_t cmd, int32_t *arg)
 {
@@ -8395,6 +8398,27 @@ void private_sock_release(struct socket *sock)
 
 
 
+/* file + cache wrappers of the stock firmware (isp-w02 snapraw, openimp #1103) */
+struct file *private_filp_open(const char *filename, int flags, umode_t mode)
+{
+    return filp_open(filename, flags, mode);
+}
+
+int private_filp_close(struct file *filp, fl_owner_t id)
+{
+    return filp_close(filp, id);
+}
+
+ssize_t private_vfs_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
+{
+    return vfs_write(file, buf, count, pos);
+}
+
+void private_dma_cache_sync(struct device *dev, void *vaddr, size_t size, enum dma_data_direction direction)
+{
+    dma_cache_sync(dev, vaddr, size, direction);
+}
+
 mm_segment_t private_get_fs(void)
 {
     return get_fs();
@@ -9870,10 +9894,62 @@ int video_input_cmd_show(struct seq_file *m, void *arg1)
  * Other text: "null".  No sensor: the stock line and the seq_printf result.
  * Differences to stock: the input is always a zeroed kmalloc copy (stock
  * copies short writes into video_input_cmd_buf itself without a terminator),
- * dbg.val is zeroed before g_register, and "mscaler" (crop/scaler of a
- * channel through main/second_channel_pad, not recovered on T21) returns
- * -EOPNOTSUPP.
+ * dbg.val is zeroed before g_register; "mscaler" see t21_vin_mscaler.
  */
+/*
+ * isp-w00 "mscaler <ch>+<crop_en>+<top>+<left>+<crop_w>+<crop_h>+<scaler_en>+<sw>+<sh>"
+ * (stock video_input_cmd_set 0x226c..0x24e4): channel 0 -> main_channel_pad,
+ * else second_channel_pad; pad owner +0xd4 = core (+0x124/+0x128 sensor
+ * size); tisp_channel_stop_save, tisp_channel_attr_set_crop_scaler(pad
+ * index, {scaler_en, sw|sensor w, sh|sensor h, crop_en, left, top, cw, ch}
+ * with crop off -> {.., 0, 0, sw, sh}), tisp_channel_start_restore.
+ * Differences to stock: at most 8 '+' fields are taken (stock writes one
+ * stack slot per '+' without a bound), the string is the already copied
+ * command (stock copies the user buffer again from +8, count bytes), and a
+ * channel that was never configured returns -ENODEV (stock reads NULL+0x124).
+ */
+static ssize_t t21_vin_mscaler(char *s, ssize_t ret)
+{
+	char *f[8], *p = s;
+	u32 n[9] = { 0 }, a[8], i, k = 0;
+	char *pad, *owner, *core = NULL;
+
+	while (k < 8 && (p = strstr(p, "+")) != NULL) {
+		*p++ = 0;
+		f[k++] = p;
+	}
+	n[0] = simple_strtoul(s, NULL, 0);
+	for (i = 0; i < k; i++)
+		n[i + 1] = simple_strtoul(f[i], NULL, 0);
+	pad = n[0] ? t21_second_channel_pad : t21_main_channel_pad;
+	if (pad && (uintptr_t)pad < 0xfffff001u) {
+		owner = *(char **)pad;
+		if (owner && (uintptr_t)owner < 0xfffff001u)
+			core = *(char **)(owner + 0xd4);
+	}
+	if (!core || (uintptr_t)core >= 0xfffff001u)
+		return -ENODEV;
+	tisp_channel_stop_save();
+	a[0] = n[6];
+	a[1] = n[6] ? n[7] : *(u32 *)(core + 0x124);
+	a[2] = n[6] ? n[8] : *(u32 *)(core + 0x128);
+	a[3] = n[1];
+	if (n[1] == 1) {
+		a[4] = n[3];
+		a[5] = n[2];
+		a[6] = n[4];
+		a[7] = n[5];
+	} else {
+		a[4] = 0;
+		a[5] = 0;
+		a[6] = a[1];
+		a[7] = a[2];
+	}
+	tisp_channel_attr_set_crop_scaler(*(u8 *)(pad + 4), a);
+	tisp_channel_start_restore();
+	return ret;
+}
+
 ssize_t t21_video_input_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
 {
 	static const char fn[] = "video_input_cmd_set";
@@ -9926,7 +10002,7 @@ ssize_t t21_video_input_cmd_set(struct file *file, const char __user *ubuf, size
 		sprintf((char *)video_input_cmd_buf, "%s\n",		/* 0x2220..0x2260 */
 			w && !w(sns, &dbg) ? "ok" : "failed");
 	} else if (!strncmp(buf, "mscaler", 7)) {			/* 0x226c..0x24e4 */
-		ret = -EOPNOTSUPP;
+		ret = t21_vin_mscaler(count > 8 ? buf + 8 : buf + count, ret);
 	} else {
 		sprintf((char *)video_input_cmd_buf, "null");		/* 0x24e8..0x2504 */
 	}
@@ -11309,108 +11385,129 @@ void private_get_isp_priv_mem(unsigned int *phyaddr, unsigned int *size)
 }
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000006d20 origin=model_output original=find_new_buffer */
+/*
+ * ispmem allocator (openimp #1103 / #1230): stock libt21-firmware 1.0.33
+ * find_new_buffer .text 0x5da0, isp_mem_init 0x5e1c, isp_malloc_buffer
+ * 0x5ed4, isp_free_buffer 0x6000.  ispmem +0 base paddr, +4 size, +12 a
+ * table of 20 20-byte nodes (+0 used, +1 slot taken, +4 prev, +8 next,
+ * +12 paddr, +16 size), +412 the first node, +416 the mutex.  Our node
+ * table is buffer_table (20 x 20 bytes).  The recovery memset the 20 bytes
+ * before each new node (the previous node's next/paddr/size), walked the
+ * list as a struct list_head (next at +0 = the used byte) and had no
+ * isp_malloc_buffer at all.
+ */
+struct t21_ispmem_node {
+	u8 used;
+	u8 slot;
+	u8 pad[2];
+	struct t21_ispmem_node *prev;
+	struct t21_ispmem_node *next;
+	u32 addr;
+	u32 size;
+};
+
+#define T21_ISPMEM_HEAD (*(struct t21_ispmem_node **)((char *)ispmem + 0x19c))
+#define T21_ISPMEM_LOCK ((struct mutex *)((char *)ispmem + 0x1a0))
+
 void *find_new_buffer(void)
 {
-    int i;
-    struct buffer_entry *entry;
+	struct t21_ispmem_node *n = (struct t21_ispmem_node *)buffer_table;
+	int i;
 
-    for (i = 0; i < 20; i++) {
-        if (!buffer_table[i].used)
-            break;
-    }
-
-    if (i == 20)
-        return NULL;
-
-    entry = &buffer_table[i];
-    memset(entry, 0, sizeof(*entry));
-    entry->used = 1;
-    return entry->data + 12;
+	BUILD_BUG_ON(sizeof(struct t21_ispmem_node) != 20);
+	BUILD_BUG_ON(sizeof(buffer_table) != 20 * sizeof(struct t21_ispmem_node));
+	for (i = 0; i < 20; i++, n++) {
+		if (!n->slot) {
+			memset(n, 0, sizeof(*n));
+			n->slot = 1;
+			return n;
+		}
+	}
+	return NULL;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006d9c origin=model_output original=isp_mem_init */
 void *isp_mem_init(void)
 {
-    void *buf;
+	struct t21_ispmem_node *n;
 
 	memset(ispmem, 0, 0x1ac);
 	private_get_isp_priv_mem((unsigned int *)ispmem,
 				 (unsigned int *)((char *)ispmem + 4));
-	private_raw_mutex_init((struct mutex *)((char *)ispmem + 0x1a0),
-			       "&ispmem.mlock", 0);
-	buf = find_new_buffer();
-	*(void **)((char *)ispmem + 0x19c) = buf;
-	isp_free_list = (uintptr_t)buf;
-    *(unsigned char *)buf = 0;
-    *(unsigned int *)((char *)buf + 4) = 0;
-    *(unsigned int *)((char *)buf + 8) = 0;
-    *(unsigned int *)((char *)buf + 0xc) = *(unsigned int *)ispmem;
-    *(unsigned int *)((char *)buf + 0x10) =
-	*(unsigned int *)((char *)ispmem + 4);
-    return buf;
+	private_raw_mutex_init(T21_ISPMEM_LOCK, "&ispmem.mlock", 0);
+	n = find_new_buffer();
+	T21_ISPMEM_HEAD = n;
+	isp_free_list = (uintptr_t)n;
+	n->used = 0;
+	n->prev = NULL;
+	n->next = NULL;
+	n->addr = *(unsigned int *)ispmem;
+	n->size = *(unsigned int *)((char *)ispmem + 4);
+	return n;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000006f80 origin=model_output original=isp_free_buffer */
+/* first fit, page aligned, split off the rest (stock 0x5ed4) */
+int32_t isp_malloc_buffer(int32_t size)
+{
+	struct t21_ispmem_node *n, *r;
+	u32 sz;
+
+	if (!*(unsigned int *)ispmem || !size)
+		return 0;
+	sz = ((u32)size + 4095) & ~4095u;
+	private_mutex_lock(T21_ISPMEM_LOCK);
+	for (n = T21_ISPMEM_HEAD; n; n = n->next) {
+		if (n->used || n->size < sz)
+			continue;
+		if (sz < n->size) {
+			r = find_new_buffer();
+			if (!r) {
+				private_mutex_unlock(T21_ISPMEM_LOCK);
+				return 0;
+			}
+			r->addr = n->addr + sz;
+			r->prev = n;
+			r->size = n->size - sz;
+			if (n->next)
+				n->next->prev = r;
+			r->next = n->next;
+			n->next = r;
+			n->size = sz;
+		}
+		n->used = 1;
+		break;
+	}
+	private_mutex_unlock(T21_ISPMEM_LOCK);
+	return n ? n->addr : 0;
+}
+
+/* mark the block free, then merge free neighbours (stock 0x6000) */
 int isp_free_buffer(int arg1)
 {
-    struct mutex *lock = (struct mutex *)((char *)&ispmem + 0x1a0);
-    struct list_head *head = (struct list_head *)((char *)&ispmem + 0x19c);
-    struct list_head *node;
-    struct list_head *prev;
-    struct list_head *next;
-    int ret;
+	struct t21_ispmem_node *n, *nx;
 
-    private_mutex_lock(lock);
-
-    node = head->next;
-    while (node != head) {
-        if (*(unsigned char *)node == 0) {
-            if (*(int *)((char *)node + 0xc) == arg1) {
-                *(unsigned char *)node = 0;
-                break;
-            }
-        }
-        node = node->next;
-    }
-
-    prev = head;
-    node = head->next;
-    while (node != head) {
-        next = node->next;
-        if (*(unsigned char *)node != 0) {
-            prev = node;
-            node = next;
-            continue;
-        }
-        if (next == head) {
-            prev = next;
-            node = next;
-            continue;
-        }
-        if (*(unsigned char *)next != 0) {
-            prev = node;
-            node = next;
-            continue;
-        }
-        if (*(int *)((char *)prev + 0x10) + *(int *)((char *)prev + 0xc) != *(int *)((char *)next + 0xc)) {
-            prev = node;
-            node = next;
-            continue;
-        }
-        *(int *)((char *)prev + 0x10) = *(int *)((char *)next + 0x10) + *(int *)((char *)prev + 0x10);
-        prev->next = next->next;
-        if (next->next != head) {
-            *(struct list_head **)((char *)next->next + 4) = prev;
-        }
-        memset(next, 0, 0x14);
-        *(unsigned char *)((char *)next + 1) = 0;
-        node = next;
-    }
-
-    private_mutex_unlock(lock);
-    ret = 0;
-    return ret;
+	private_mutex_lock(T21_ISPMEM_LOCK);
+	for (n = T21_ISPMEM_HEAD; n; n = n->next) {
+		if (n->used && n->addr == (u32)arg1) {
+			n->used = 0;
+			break;
+		}
+	}
+	n = T21_ISPMEM_HEAD;
+	while (n) {
+		nx = n->next;
+		if (n->used || !nx || nx->used || n->addr + n->size != nx->addr) {
+			n = nx;
+			continue;
+		}
+		n->size += nx->size;
+		n->next = nx->next;
+		if (nx->next)
+			nx->next->prev = n;
+		memset(nx, 0, sizeof(*nx));		/* frees the slot (+1) too */
+	}
+	private_mutex_unlock(T21_ISPMEM_LOCK);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000070c0 origin=fragment_seed original=isp_irq_handle */
@@ -11847,7 +11944,7 @@ static struct file_operations isp_framesource_fops = {
  * status-8 count (.bss+8016 = async_vf), then "frame id: %d, status is 0x%x \n"
  * for each logged error (at most 1000).  Returns the sum of the seq_printf
  * results like stock.  The write side (isp_vic_cmd_set, raw snapshot
- * commands) is not ported yet: no .write, as before.
+ * commands) is t21_isp_vic_cmd_set below.
  */
 int isp_vic_frd_show(struct seq_file *m, void *v)
 {
@@ -11879,8 +11976,159 @@ int dump_isp_vic_frd_open(struct inode *inode, struct file *file)
 					PDE_DATA(inode), 1024);
 }
 
+/*
+ * /proc/jz/isp/isp-w02 write (openimp #1103).  Stock libt21-firmware 1.0.33
+ * isp_vic_cmd_set .text 0xb40..0x1210: seq = file->private_data, the VIC
+ * subdev seq->private, its private (+0xd4) the VIC device (+0xb8 register
+ * base, +0xdc width, +0xe0 height, +0x13c snap paddr, +0x140 snap vaddr,
+ * +0x144 the MDMA completion the VIC ISR signals on status 0x80).
+ * "snapraw": one RAW16 frame through VIC MDMA into an isp_malloc_buffer,
+ * written to /tmp/snap.raw.  "saveraw": the same into channel 0's first
+ * frame buffer (msca_ch_buf_addr, msca_ch_nrvbs >= 2 required) with ISP
+ * 0x2304 cleared for ~10 ms around the capture.  "help" prints the usage.
+ * Differences to stock (crash/hang/leak fixes only): the MDMA wait is
+ * bounded (100 x 100 ms; stock waits uninterruptibly until a signal), the
+ * completion is re-armed before each capture, filp_open errors are checked,
+ * the DMA area is synced for the CPU before the write, saveraw restores
+ * 0x2304 on every path and never hands the frame buffer to
+ * isp_free_buffer, and the command copy is freed on every return path.
+ */
+static char t21_vic_cmd_buf[33] __attribute__((section(".bss.t21_1103w")));	/* stock .bss+8020 (writes < 33 bytes) */
+
+static void t21w_save_file(const char *name, const void *vaddr, size_t n)
+{
+	struct file *fp = private_filp_open(name, 0x301, 0x1f6);	/* O_WRONLY|O_CREAT|O_TRUNC, 0766 */
+	mm_segment_t old;
+
+	if (IS_ERR_OR_NULL(fp))
+		return;
+	old = private_get_fs();
+	private_set_fs(KERNEL_DS);
+	private_vfs_write(fp, vaddr, n, &fp->f_pos);
+	private_filp_close(fp, NULL);
+	private_set_fs(old);
+}
+
+/* program the VIC MDMA (stock 0xcfc..0xd54 / 0xe88..0xedc) and wait for it */
+static int t21w_vic_mdma(char *vic, u32 w, u32 h, u32 bpl, u32 paddr)
+{
+	volatile u32 *reg = *(u32 **)(vic + 0xb8);
+	struct completion *done = (struct completion *)(vic + 0x144);
+	int i;
+
+	done->done = 0;			/* reinit_completion (not exported on 3.10) */
+	reg[0x208 / 4] = 1;
+	reg[0x204 / 4] = (w << 16) | h;
+	reg[0x214 / 4] = bpl;
+	reg[0x218 / 4] = paddr;
+	reg[0x200 / 4] = 0x80000000;
+	for (i = 0; i < 100; i++) {
+		long r = wait_for_completion_interruptible_timeout(done, HZ / 10);
+
+		if (r > 0)
+			return 0;
+		if (r < 0)
+			break;
+	}
+	reg[0x200 / 4] = 0;
+	return -ETIMEDOUT;
+}
+
+ssize_t t21_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
+{
+	struct seq_file *m = file->private_data;
+	void *sd = m ? m->private : NULL;
+	char *vic = NULL, *buf;
+	int small = count < 33, saveraw;
+	ssize_t ret = count;
+	u32 w, h, bpl, size, paddr, r2304 = 0;
+
+	(void)ppos;
+	if (sd && (uintptr_t)sd < 0xfffff001u)
+		vic = *(char **)((char *)sd + 0xd4);			/* 0xb64..0xb84 */
+	isp_printf(0, "count is %d\n", count);
+	if (!vic || (uintptr_t)vic >= 0xfffff001u)
+		return private_seq_printf(m, "Can't ops the node!\n");	/* 0x1044 */
+	buf = small ? t21_vic_cmd_buf : private_kmalloc(count + 1, GFP_KERNEL);
+	if (!buf)
+		return -ENOMEM;
+	memset(buf, 0, small ? sizeof(t21_vic_cmd_buf) : count + 1);
+	if (private_copy_from_user(buf, ubuf, count)) {
+		ret = -EFAULT;
+		goto out;
+	}
+	saveraw = !strncmp(buf, "saveraw", 7);
+	if (strncmp(buf, "snapraw", 7) && !saveraw) {
+		if (!strncmp(buf, "help", 4)) {				/* 0xf20.. */
+			isp_printf(1, "\n\n");
+			isp_printf(1, "help:\n");
+			isp_printf(1, "\t cmd:\n");
+			isp_printf(1, "\t  1. snapraw\n");
+			isp_printf(1, "\t\t\t use cmd \" snapraw\" you should set ispmem first!!!!!\n");
+			isp_printf(1, "\t\t\t please use this cmd: \n\t\"echo snapraw > /proc/jz/isp/isp-w02\"\n");
+			isp_printf(1, "\n");
+			isp_printf(1, "\t  2. saveraw\n");
+			isp_printf(1, "\t\t\t please use this cmd: \n\t\"echo saveraw > /proc/jz/isp/isp-w02\"\n");
+			isp_printf(1, "\n\n");
+		}
+		goto out;
+	}
+	if (saveraw) {							/* 0xdb4.. */
+		if (msca_ch_nrvbs < 2) {
+			isp_printf(1, "nrvbs < 2, channel0 framesource memory no enough!!!!!!!!!\n");
+			ret = -1;
+			goto out;
+		}
+		r2304 = *(volatile u32 *)0xb3302304;
+		*(volatile u32 *)0xb3302304 = 0;
+		mdelay(10);						/* stock: 10 x udelay(1000) */
+	}
+	w = *(u32 *)(vic + 0xdc);
+	h = *(u32 *)(vic + 0xe0);
+	bpl = w << 1;
+	size = bpl * h;
+	isp_printf(1, "width is %d, height is %d, imagesize is %d\n", w, h, size);
+	if (w > 2688) {
+		ret = private_seq_printf(m, "Can't output the width(%d)!\n", w);
+		goto restore;
+	}
+	if (*(u32 *)(vic + 0x13c)) {
+		ret = private_seq_printf(m, "The node is busy!\n");
+		goto restore;
+	}
+	if (saveraw) {
+		paddr = msca_ch_buf_addr;
+	} else {
+		isp_printf(0, "%d:%s:#####\n", 588, "isp_vic_cmd_set");
+		paddr = isp_malloc_buffer(size);
+		isp_printf(0, "%d:%s:#####\n", 590, "isp_vic_cmd_set");
+	}
+	*(u32 *)(vic + 0x13c) = paddr;
+	if (!paddr)
+		goto restore;
+	*(u32 *)(vic + 0x140) = paddr + 0x80000000;			/* KSEG0, as stock */
+	if (t21w_vic_mdma(vic, w, h, bpl, paddr)) {
+		private_seq_printf(m, "snapraw timeout!\n");
+	} else {
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)(paddr + 0x80000000), size, DMA_FROM_DEVICE);
+		t21w_save_file("/tmp/snap.raw", (void *)(uintptr_t)*(u32 *)(vic + 0x140), size);
+	}
+	if (!saveraw)
+		isp_free_buffer(paddr);
+	*(u32 *)(vic + 0x13c) = 0;
+	*(u32 *)(vic + 0x140) = 0;
+restore:
+	if (saveraw)
+		*(volatile u32 *)0xb3302304 = r2304;
+out:
+	if (!small)
+		private_kfree(buf);
+	return ret;
+}
+
 static struct file_operations isp_vic_frd_fops = {
 	.owner = THIS_MODULE,
+	.write = t21_isp_vic_cmd_set,
 	.llseek = (loff_t (*)(struct file *, loff_t, int))seq_lseek,
 	.read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
 	.open = dump_isp_vic_frd_open,
@@ -12488,6 +12736,7 @@ static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
 		if (private_copy_to_user(argp, &rb, sizeof(rb)))
 			return -EFAULT;
 		memcpy(&ch->active_format, &ch->format, 0x24);
+		msca_ch_nrvbs = ch->num_buffers;	/* stock 0x7ea0: isp-w02 saveraw (openimp #1103) */
 		return 0;
 	}
 	case 0xc0445609: {
@@ -12536,6 +12785,8 @@ static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
 		}
 
 		buffer->marker = 1;
+		if (!buffer->index && !ch->index)	/* stock 0x7fb8..0x7fd4: isp-w02 saveraw target (openimp #1103) */
+			msca_ch_buf_addr = buffer->dma_addr;
 		buffer->dma_addr = user.userptr;
 		buffer->length = user.length;
 		buffer->field = user.field;
@@ -12683,6 +12934,13 @@ static long frame_channel_unlocked_ioctl(struct file *file, unsigned int cmd,
 	case 0xc04c56c3: {
 		struct t21_frame_format_view format;
 
+		/* stock 0x79e8..0x7a30 (openimp #1103): the first S_FMT call names
+		 * the main channel, the second one the second channel (isp-w00
+		 * "mscaler" picks their pads). */
+		if (++t21_fmt_calls == 1)
+			t21_main_channel_pad = ch->remote_pad;
+		else if (t21_fmt_calls == 2)
+			t21_second_channel_pad = ch->remote_pad;
 		if (!t21_isp_valid_ptr(argp) ||
 		    private_copy_from_user(&format, argp, sizeof(format)))
 			return -EFAULT;

@@ -4,6 +4,24 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-05: T21 isp-w02 write (snapraw/saveraw), isp-w00 mscaler, stock ispmem allocator (openimp #1103 #1230)
+
+- #1103 T21 `/proc/jz/isp/isp-w02` gets the stock `.write` (`isp_vic_cmd_set`, libt21-firmware 1.0.33 .text 0xb40):
+  `snapraw` grabs one RAW16 frame through the VIC MDMA (VIC regs 0x200/0x204/0x208/0x214/0x218, completion at
+  VIC +0x144 from the ISR) into an `isp_malloc_buffer` block and writes /tmp/snap.raw; `saveraw` does the same into
+  channel 0's first frame buffer with ISP 0x2304 cleared around the capture (needs >= 2 buffers); `help` prints the
+  stock text. `msca_ch_nrvbs` / `msca_ch_buf_addr` are set in REQBUFS / QBUF like stock (0x7ea0, 0x7fb8).
+  Differences (hang/crash fixes only): bounded MDMA wait (100 x 100 ms; stock blocks until a signal), completion
+  re-armed per capture, filp_open errors checked, DMA area synced for the CPU, 0x2304 restored on every path, the
+  frame buffer is never passed to isp_free_buffer, the command copy is always freed.
+- #1103 T21 isp-w00 `mscaler <ch>+<crop_en>+..+<sh>` (stock video_input_cmd_set 0x226c): main/second channel pad
+  from the first/second S_FMT call (stock 0x79e8), tisp_channel_stop_save, tisp_channel_attr_set_crop_scaler,
+  tisp_channel_start_restore; at most 8 '+' fields (stock has no bound), unconfigured channel -> -ENODEV.
+- #1230 T21 ispmem allocator like stock: `isp_malloc_buffer` (0x5ed4, was missing), `isp_free_buffer` (0x6000, walked
+  the 20-byte nodes as a list_head), `find_new_buffer` (0x5da0, cleared the 20 bytes before the new node).
+- New statics live in `.bss.t21_1103w`, so the recovered .bss layout is unchanged (check-soc t21 `$LC`-normalised:
+  only the touched functions differ). Guard `tests/check_t21_procfs_1103.sh --mutate` (8 mutations).
+
 ## 2026-12-05: T23 tparams built-in defaults, T31 sensor control +0x30 like the vendor (openimp #1225 #1226)
 
 - #1225 T23 `tparams` (0x28944 bytes): built-in defaults 0x4000..0x130ff (35707 non-zero bytes) and the 949
