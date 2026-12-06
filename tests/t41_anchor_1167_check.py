@@ -191,7 +191,7 @@ def main():
     if not mutate:
         return 0
     # mutation 1: a new anchor access in a compiled function (tisp_bcsh_api_get_hue, a plain bcsh_info reader)
-    m = re.search(r'int32_t tisp_bcsh_api_get_hue\(uint32_t a0, uintptr_t a1\)\n\{\n', text)
+    m = re.search(r'int32_t tisp_bcsh_api_get_hue\([^)]*\)\n\{\n', text)
     if not m:
         print('FAIL t41_anchor_1167: mutation anchor tisp_bcsh_api_get_hue not found')
         return 1
