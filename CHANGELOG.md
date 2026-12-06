@@ -4,6 +4,17 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-06: T41 isp-m0 prints AeDGain / AeIspDGain like the vendor (openimp #1243)
+
+- `/proc/jz/isp/isp-m0` (t41_isp_status_show) now prints the stock rows `AeDGain : %d` and `AeIspDGain : %d`
+  right after `AeAGain` (vendor tx-isp-t41.ko md5 10534b89 isp_info_show, format strings .rodata 0x7ea14 /
+  0x7ea24, values IMPISPAEExprInfo +32/+36). The open AE drives integration time and sensor analog gain only,
+  so both rows read 1024 (unity).
+- GetAeExprInfo (TX_ISP_TUNING_T41_AE_EXPR_INFO pack) reported AeDGain (+32) as 0; it now reports 1024, so a
+  Get-modify-Set with DGain manual no longer trips the parser's DGain == 1024 check.
+- Guards: `tests/check_t41_isp_info_1243.sh --mutate` (row order + unity value), ABI test asserts +32/+36 = 1024.
+  Host-tested (compile + tests); device read on T41 pending (no free T41 test cam on 2026-12-06).
+
 ## 2026-12-06: zero-base sites of #1213 documented as not reachable (openimp #1213)
 
 - The last two functions with $zero-relative accesses, T41 `Tiziano_wdr_fusion_fpga` (returns before them unless

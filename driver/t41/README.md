@@ -1293,3 +1293,10 @@ plus the `.bss` LO16 addends): per-channel `*_info` pointers, `st_vic_save_par` 
 `gsm_spin_luck_api_get`, `diff_fix_y` (new stock-size objects in `.bss.t41_1167`), and the #1103 text buffers for
 the command buffers. `tests/t41_anchor_1167_check.py` (make check) fails on any `&ivdc_threshold_line` in compiled
 code; the baseline is empty. The remaining text matches are comments and bodies that are not compiled.
+
+## /proc/jz/isp/isp-m0 Ae rows (openimp #1243)
+
+The page prints the stock `********* Ae Expr Info *********` rows in the vendor order AeIntegrationTime,
+AeAGain, AeDGain, AeIspDGain, AeMin/MaxIntegrationTime. AeDGain and AeIspDGain are 1024 (unity): the open AE
+drives integration time and sensor analog gain only. GetAeExprInfo returns the same unity values (+32/+36).
+Guard: `tests/check_t41_isp_info_1243.sh --mutate`.

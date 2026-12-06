@@ -172,7 +172,14 @@ int tx_isp_tuning_t41_ae_expr_pack(
 		values->integration_time);
 	tx_isp_tuning_store_u32(bytes, TX_ISP_TUNING_T41_AE_EXPR_AGAIN,
 		values->analog_gain_x1024);
-	/* Unity ISP digital gain and the stock OS04D10 constraint envelope. */
+	/* Unity sensor (AeDGain, +32) and ISP (AeIspDGain, +36) digital gain:
+	 * the open T41 AE drives integration time and sensor analog gain only.
+	 * Stock isp_info_show prints the IMPISPAEExprInfo words +24/+28/+32/+36
+	 * as AeIntegrationTime/AeAGain/AeDGain/AeIspDGain (openimp #1243); +32
+	 * was left 0 before, so a Get-modify-Set with DGain manual tripped the
+	 * DGain == 1024 check of the parser.  Then the stock OS04D10
+	 * constraint envelope. */
+	tx_isp_tuning_store_u32(bytes, 32, 1024);
 	tx_isp_tuning_store_u32(bytes, 36, 1024);
 	tx_isp_tuning_store_u32(bytes, 68, 1);
 	tx_isp_tuning_store_u32(bytes, 72, values->min_integration_time);

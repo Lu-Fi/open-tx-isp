@@ -115473,6 +115473,7 @@ int32_t ispcore_frame_channel_qbuf(uintptr_t a0, uintptr_t a1)
  * strings).  Only fields the open driver owns are printed; the last line
  * keeps the previous open-tx-isp AE summary for existing scripts.
  */
+#define T41_ISP_INFO_UNITY_DGAIN 1024
 static int t41_isp_status_show(struct seq_file *m, void *unused)
 {
     static const char *const flicker_mode[] = { "disable", "auto", "manual" };
@@ -115528,6 +115529,13 @@ static int t41_isp_status_show(struct seq_file *m, void *unused)
     seq_printf(m, "********* Ae Expr Info *********\n");
     seq_printf(m, "AeIntegrationTime : %d\n", ae->integration);
     seq_printf(m, "AeAGain : %d\n", ae->again);
+    /* openimp #1243: stock isp_info_show rows (tx-isp-t41.ko md5 10534b89,
+     * "AeDGain : %d" .rodata 0x7ea14, "AeIspDGain : %d" 0x7ea24, printed
+     * from IMPISPAEExprInfo +32/+36 right after AeAGain).  The open AE drives
+     * integration time and sensor analog gain only, so both digital gains
+     * are unity, the same values GetAeExprInfo returns. */
+    seq_printf(m, "AeDGain : %d\n", T41_ISP_INFO_UNITY_DGAIN);
+    seq_printf(m, "AeIspDGain : %d\n", T41_ISP_INFO_UNITY_DGAIN);
     seq_printf(m, "AeMinIntegrationTime : %d\n", ae->min_integration);
     seq_printf(m, "AeMaxIntegrationTime : %d\n", ae->max_integration);
     seq_printf(m, "AeMaxAGain : %d\n", tx_isp_exp2_u32(

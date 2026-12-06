@@ -200,6 +200,11 @@ static void test_response_packers(void)
 	memcpy(&exposure, t41_expr + TX_ISP_TUNING_T41_AE_EXPR_EXPOSURE,
 	       sizeof(exposure));
 	assert(exposure == 506);
+	/* openimp #1243: AeDGain (+32) and AeIspDGain (+36) report unity */
+	memcpy(&value, t41_expr + 32, sizeof(value));
+	assert(value == 1024);
+	memcpy(&value, t41_expr + 36, sizeof(value));
+	assert(value == 1024);
 
 	histogram[40] = 10;
 	histogram[80] = 10;
