@@ -145,7 +145,8 @@ exact 30-symbol OEM export surface.
 
 - AE fall speed switch (openimp #1104, beyond vendor, default off):
   `/sys/module/tx_isp_t21/parameters/ae_speed` (0 = bin, 1 = T40-equal, 2 = fast,
-  3 = custom `ae_speed_dn/_dnk/_min/_boost/_hist`). `tisp_ae_process` writes the set
+  3 = custom `ae_speed_dn/_dnk/_min/_boost/_hist`, 4 = runs as 1:
+  the latency-compensated law is T31 only, openimp #1231). `tisp_ae_process` writes the set
   into the T21 bank words before every stock AE run (`tx_isp_ae_speed_apply_t21`:
   boost `_exp_parameter[8]`, history `ae_switch_night_mode[0]`; `_exp_parameter[2]`
   is the integration-time limit on T21 and is never touched).

@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-06: ae_speed=4 text and range on the SoCs without the T31 law (openimp #1231)
+
+- #1231 `ae_speed=4` runs as set 1 on T21 / T23 / T40 / T41 (the common `tx_isp_ae_speed_apply_words` takes 1..4,
+  preset 4 = the set-1 words, `tx_isp_ae_speed_limited(4)` = the #1155 clamp / #1156 guard; the latency-compensated
+  law of #1158 is wired only in the T31 `ae0_tune2`) and as 0 (vendor) on T10 / T20 / T30 (`tx_isp_ae_apical_step`
+  returns the stock step for mode > 3). The module parameter texts of all seven drivers, the driver READMEs and
+  docs/BEYOND_VENDOR.md now say so (they listed 0..3 only). No code path changed. Host test
+  `tests/ae_speed_set4_1231_host` (set-4 words/state = set 1 in both bank layouts, clamp class, floor, cap; out-of-range
+  modes = vendor; Apical 4 = stock step; every parameter text names its set-4 behaviour), in `make check`.
+
 ## 2026-12-05: T40 isp-w02 write (snapraw/mode/dir/help), VIC MDMA, completion offset, ISP memory pool (openimp #1103 #1232 #1233)
 
 - #1103 T40 `/proc/jz/isp/isp-w02` gets the stock `.write` (`isp_vic_cmd_set`, Eufy tx-isp-t40.ko md5 e64d88e9 .text

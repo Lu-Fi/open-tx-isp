@@ -646,7 +646,7 @@ static int t40_ae_speed_run T40AES;	/* ae_speed of the current AE run (openimp #
  * already kept >= 0.5 by the T40 law itself (vendor tisp_ae_long_tune2) */
 #define T40_AET_UP_BOOST(s, af) tx_isp_ae_speed_up_boost_set2(&t40_ae_speed_st, t40_ae_speed_run, (af) == 0 ? 3 : 4, (s))
 module_param_named(ae_speed, t40_ae_speed_mode, int, 0644);
-MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist)");
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = fast, 3 = custom (ae_speed_dn/_dnk/_min/_boost/_hist), 4 = runs as 1 here (the latency-compensated law #1158 is T31 only), other values = 0");
 module_param_named(ae_speed_dn, t40_ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10 (bin 0x9a), 0 = bin");
 module_param_named(ae_speed_dnk, t40_ae_speed_custom[1], uint, 0644);

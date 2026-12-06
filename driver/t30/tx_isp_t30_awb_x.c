@@ -25,7 +25,7 @@ module_param_named(awb_gwfb_gw_fail, t30_awb_gw.failed, uint, 0444);
 #include "../common/tx_isp_ae_speed_apical.h"
 static int t30_ae_speed;
 module_param_named(ae_speed, t30_ae_speed, int, 0644);
-MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed: 0 = vendor (default), 1 = clipped pictures fall faster, 2 = fast, 3 = custom (ae_speed_dn / ae_speed_boost); beyond vendor");
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed: 0 = vendor (default), 1 = clipped pictures fall faster, 2 = fast, 3 = custom (ae_speed_dn / ae_speed_boost), other values (also 4) = 0; beyond vendor");
 static unsigned int t30_ae_speed_custom[2];
 module_param_named(ae_speed_dn, t30_ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "oimp_ae_plus set 3: fall step gain Q8 (256 = vendor, 256..2048, 0 = 256)");

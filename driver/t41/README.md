@@ -1239,7 +1239,7 @@ With the vendor AE running (`t41_vendor_ae=1`, the default) the AE tuning calls 
 
 ## AE fall speed switch (openimp #1104, beyond vendor, default off)
 
-`ae_speed` (0644; 0 = bin values = vendor, 1 = T40-equal set, 2 = fast, 3 = custom `ae_speed_dn/_dnk/_min/_boost`)
+`ae_speed` (0644; 0 = bin values = vendor, 1 = T40-equal set, 2 = fast, 3 = custom `ae_speed_dn/_dnk/_min/_boost`, 4 = runs as 1 - the latency-compensated law is T31 only, openimp #1231)
 writes the live tisp bank words `+0x75c` / `+0x764` / `+0x760` (u16) and `+0x664` / `+0x668` (u32) before every
 translated vendor AE pass (vendor `tisp_ae_tune` @0x344f4). T41 has no luma history word and caps the step factor at
 0.75..1.25. Shared core `driver/common/tx_isp_ae_speed.h`. Device settle proof owed (daylight).
