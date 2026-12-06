@@ -7350,7 +7350,7 @@ unsigned long long private_sched_clock(void);
 int32_t private_try_module_get(void);
 int32_t private_request_module(int32_t wait, const char *fmt, ...);
 int32_t private_module_put(void);
-int32_t private_init_completion(uintptr_t a0);
+int32_t private_init_completion(struct completion *completion);
 int32_t private_complete(uintptr_t a0);
 int private_wait_for_completion_interruptible(uintptr_t a0);
 int32_t private_wait_for_completion_timeout(uintptr_t a0, unsigned long timeout);
@@ -8104,7 +8104,7 @@ int32_t tisp_log2_int_to_fixed(uint32_t value, int32_t precision, int32_t output
 int32_t tisp_log2_fixed_to_fixed(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, int32_t arg3, int32_t arg4);
 int32_t tisp_log2_fixed_to_fixed_64(uint32_t value_low, uint32_t value_high, uint32_t in_precision, uint32_t out_precision);
-int32_t tisp_round_int64(int32_t arg1, int32_t arg2, int32_t arg3);
+int32_t tisp_round_int64(int32_t value_low, int32_t value_high, int32_t precision);
 unsigned int isp_tunning_poll(struct file *file, struct poll_table_struct *wait);
 int32_t isp_tunning_read(struct file *file, char __user *buf, size_t count);
 int32_t tisp_code_tuning_release(void);
@@ -8200,7 +8200,7 @@ int tisp_ae_param_array_set(int param_type, void *buffer, int *size);
 int32_t* tisp_ae_ir_en_update(uint32_t a0, uint32_t a1);
 int32_t tisp_ae_sepc_area(uint32_t a0, uintptr_t a1);
 int64_t tisp_ae_main_mean_update(uintptr_t a0, uintptr_t a1);
-int32_t tisp_ae_long_deflicker_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
+int32_t tisp_ae_long_deflicker_tune(uint32_t channel, uint32_t value0, uint32_t value1, uint32_t value2, uint32_t value3);
 int32_t tisp_ae_s_comp(uint32_t a0, uint32_t a1);
 int32_t tisp_ae_wdr_en(uint32_t a0, uint32_t a1);
 int32_t tisp_ae_dn_params_refresh(uint32_t a0);
@@ -8242,7 +8242,7 @@ int32_t tisp_ae_algo_deinit_internal(int32_t arg1);
 uint32_t tisp_ae_get_state(uint32_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3);
 int32_t tisp_ae_api_set_step(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_api_get_step(int32_t arg1, int16_t* arg2);
-int32_t tisp_ae_api_get_flicker_flag(uint32_t a0, uintptr_t a1);
+int32_t tisp_ae_api_get_flicker_flag(uintptr_t cache_slot, uintptr_t out);
 int32_t tisp_af_params_transmit(int32_t *arg1, int32_t arg2, void *arg3);
 int32_t tisp_af_main_deinit(void);
 int32_t tisp_af_sec_deinit(void);
@@ -8444,9 +8444,9 @@ int gamma_remove(struct platform_device *pdev);
 int32_t tisp_gamma_set_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_gamma_get_attr(int32_t arg1, int32_t arg2);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-uint8_t lce_compress_data_part_1(int16_t *arg1, int32_t arg2) __asm__("lce_compress_data.part.1");
+uint8_t lce_compress_data_part_1(const int16_t *src, uint8_t *dst) __asm__("lce_compress_data.part.1");
 #endif
-uint8_t lce_compress_data_part_1(int16_t *arg1, int32_t arg2);
+uint8_t lce_compress_data_part_1(const int16_t *src, uint8_t *dst);
 uint32_t get_distance_1dim(int32_t *arg1, int32_t *arg2, int32_t arg3);
 int64_t lce_hist_filter_and_judge(uintptr_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3);
 uint32_t lce_head_tail_search(int32_t *arg1, int32_t arg2, int32_t arg3, uint32_t *arg4);
@@ -30137,19 +30137,12 @@ int32_t private_i2c_unregister_device(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000484 origin=fragment_seed original=private_gpio_direction_input */
+/* The lift dropped the GPIO-number parameter: the baseline body passes zero to
+ * gpio_to_desc() (the OEM wrapper forwarded its argument).  Keep the zero so
+ * the thunk stays bit-exact. */
 int32_t private_gpio_direction_input(void)
 {
-    uint32_t *a0 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)gpio_to_desc(a0);
-
-    t9 = (uintptr_t)&gpiod_direction_input;
-
-    return gpiod_direction_input((void *)(uintptr_t)v0);
-
-    return 0;
+    return gpiod_direction_input(gpio_to_desc(0));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000004b4 origin=fragment_seed original=private_gpio_set_debounce */
@@ -30210,21 +30203,12 @@ int32_t private_module_put(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000564 origin=fragment_seed original=private_init_completion */
-int32_t private_init_completion(uintptr_t a0)
+int32_t private_init_completion(struct completion *completion)
 {
-    uint32_t *a1 = 0;
-    uint32_t *a2 = 0;
-    uint32_t t9 = 0;
+    completion->done = 0;
 
-    a2 = 0;
-
-    *(uint32_t *)((char *)a0 + 0) = 0;
-    a1 = (uint32_t *)&LC1;
-    t9 = (uintptr_t)&__init_waitqueue_head;
-
-    return ((int32_t (*)())__init_waitqueue_head)((void *)(uintptr_t)(a0 + 4), (const char *)(uintptr_t)a1, (void *)(uintptr_t)a2);
-
-    return 0;
+    return ((int32_t (*)(wait_queue_head_t *, const char *, struct lock_class_key *))__init_waitqueue_head)(
+        &completion->wait, LC1, NULL);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000588 origin=model_output original=private_complete */
@@ -31267,7 +31251,7 @@ int tx_isp_vic_probe(struct platform_device *pdev)
     private_spin_lock_init((int32_t *)&vic_dev->lock);
     private_raw_mutex_init();
     private_raw_mutex_init();
-    private_init_completion((uintptr_t)&vic_dev->completion);
+    private_init_completion(&vic_dev->completion);
     vic_dev->run_state[0] = 1;
     vic_dev->run_state[1] = 1;
     vic_dev->run_state[2] = 1;
@@ -47522,7 +47506,7 @@ struct t40_frame_channel {
     uint32_t index;                     /* frame-channel index */
     uint8_t reserved3[0x14];            /* remainder up to state */
     int32_t state;                      /* +0x2e4: 1 = inactive, 3 = ready */
-    uint8_t completion[0x10];           /* +0x2e8 */
+    struct completion completion;       /* payload wait object, armed per open */
     uint32_t last_out_seq;              /* +0x2f8 */
     uint32_t error_count;               /* +0x2fc */
 };
@@ -47550,7 +47534,7 @@ int32_t frame_channel_open(struct inode *inode, struct file *file)
     memset(channel->format, 0, sizeof(channel->format));
     channel->last_out_seq = 0;
     channel->error_count = 0;
-    private_init_completion(channel->completion);
+    private_init_completion(&channel->completion);
     __vb2_queue_free(channel->vb2_queue, channel->buffer_count);
     channel->state = 3;
     return 0;
@@ -48319,7 +48303,7 @@ int tx_isp_fs_probe(struct platform_device *pdev)
                         private_init_waitqueue_head();
                         private_spin_lock_init((spinlock_t *)((char *)s0_1 + 0x2d0));
                         private_raw_mutex_init();
-                        private_init_completion(s0_1->completion);
+                        private_init_completion(&s0_1->completion);
                         s2_1->event = (uintptr_t)frame_chan_event;
                         s0_1->state = 1;
                         fp_1 += 1;
@@ -55616,11 +55600,13 @@ int32_t tisp_log2_fixed_to_fixed_64(uint32_t value_low, uint32_t value_high,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000174ec origin=model_output original=tisp_round_int64 */
-int32_t tisp_round_int64(int32_t arg1, int32_t arg2, int32_t arg3)
+/* MIPS O32 word view of the SDK tisp_round_int64(s64 value, s32 precision) ABI:
+ * value = ((u64)value_high << 32) | (u32)value_low. */
+int32_t tisp_round_int64(int32_t value_low, int32_t value_high, int32_t precision)
 {
-    uint64_t bits = ((uint64_t)(uint32_t)arg2 << 32) | (uint32_t)arg1;
+    uint64_t bits = ((uint64_t)(uint32_t)value_high << 32) | (uint32_t)value_low;
     int64_t value = (int64_t)bits;
-    uint32_t shift = (uint32_t)arg3;
+    uint32_t shift = (uint32_t)precision;
 
     if ((uint32_t)(shift - 1U) < 62U) {
         int64_t rounded;
@@ -55629,7 +55615,7 @@ int32_t tisp_round_int64(int32_t arg1, int32_t arg2, int32_t arg3)
         return (int32_t)rounded;
     }
 
-    return arg1;
+    return value_low;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000017580 origin=model_output original=isp_tunning_poll */
@@ -64941,21 +64927,24 @@ tisp_ae_main_mean_update0x90:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029464 origin=fragment_seed original=tisp_ae_long_deflicker_tune */
-int32_t tisp_ae_long_deflicker_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
+int32_t tisp_ae_long_deflicker_tune(uint32_t channel, uint32_t value0, uint32_t value1,
+                                    uint32_t value2, uint32_t value3)
 {
     /* Hand translation of OEM 0x29e84..0x29ed0: p = *(u32 **)(ctx+316); p[0..3] = freq, par44, par70, par68;
      * tail call tisp_deflicker_expt(ch & 0xff, ctx).  The lift dropped the jr.hb tail call and wrote through a
-     * NULL ctx+316 (AF1: Oops in deflicker_tune+0xa8 from tisp_s_antiflick). */
-    char *ctx = (char *)(a0 ? (void *)&pstSecAeOri : (void *)&pstMainAeOri);
+     * NULL ctx+316 (AF1: Oops in deflicker_tune+0xa8 from tisp_s_antiflick).  The four words are
+     * caller-supplied: freq/par44/par70/par68 from tisp_s_antiflick, and the fps flag byte plus two
+     * sensor-control words from tisp_set_fps, hence the neutral valueN names. */
+    char *ctx = (char *)(channel ? (void *)&pstSecAeOri : (void *)&pstMainAeOri);
     uint32_t *p = *(uint32_t **)(ctx + 316);
     if (!regtrace_is_kernel_ptr(p)) {
         static unsigned int n;
         if (n++ < 3)
-            printk(KERN_INFO "tx_isp_t40_recovered: deflicker_tune ch=%u: ctx+316=%p not initialised\n", a0, p);
+            printk(KERN_INFO "tx_isp_t40_recovered: deflicker_tune ch=%u: ctx+316=%p not initialised\n", channel, p);
         return 0;
     }
-    p[0] = a1; p[1] = a2; p[2] = a3; p[3] = arg4;
-    return (int32_t)tisp_deflicker_expt(a0 & 0xffU, (uintptr_t)ctx);
+    p[0] = value0; p[1] = value1; p[2] = value2; p[3] = value3;
+    return (int32_t)tisp_deflicker_expt(channel & 0xffU, (uintptr_t)ctx);
 }
 
 
@@ -66278,18 +66267,20 @@ int32_t tisp_ae_api_get_step(int32_t arg1, int16_t* arg2)
     return 0;
 }
 
+/* Vendor AE cache block (ae_cache[ch]): the per-frame flicker flag the AE
+ * leaves for the GetAEFlickerFlag control. */
+struct t40_ae_cache_block {
+    uint8_t reserved_000[0x50c];
+    uint32_t flicker_flag;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002cf4c origin=fragment_seed original=tisp_ae_api_get_flicker_flag */
-int32_t tisp_ae_api_get_flicker_flag(uint32_t a0, uintptr_t a1)
+int32_t tisp_ae_api_get_flicker_flag(uintptr_t cache_slot, uintptr_t out)
 {
-    uintptr_t *v0 = 0;
+    const struct t40_ae_cache_block *cache =
+        *(const struct t40_ae_cache_block **)cache_slot;
 
-    v0 = ((char *)&LC29);
-
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    v0 = *(uint32_t *)((char *)v0 + 1292);
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    *(uint32_t *)out = cache->flicker_flag;
 
     return 0;
 }
@@ -72367,20 +72358,29 @@ int32_t tisp_wdr_interplate(int32_t arg1, int32_t arg2, int32_t arg3, int32_t ar
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d60 origin=model_output original=tisp_wdr_exptime_update */
+/* WDR exposure history: the new exposure is copied over the previous one and
+ * the absolute difference (unsigned ordering) is returned. */
+struct t40_wdr_exptime_history {
+    uint32_t reserved_00;
+    uint32_t new_exptime;
+    uint32_t reserved_08[5];
+    uint32_t old_exptime;
+};
+
 int32_t tisp_wdr_exptime_update(void *arg1)
 {
-    int32_t v1 = *(int32_t *)((char *)arg1 + 4);
-    int32_t a1 = *(int32_t *)((char *)arg1 + 28);
-    int32_t *result;
+    int32_t new_exptime = ((struct t40_wdr_exptime_history *)arg1)->new_exptime;
+    int32_t old_exptime = ((struct t40_wdr_exptime_history *)arg1)->old_exptime;
+    int32_t difference;
 
-    if ((uint32_t)a1 < (uint32_t)v1) {
-        result = v1 - a1;
+    if ((uint32_t)old_exptime < (uint32_t)new_exptime) {
+        difference = new_exptime - old_exptime;
     } else {
-        result = a1 - v1;
+        difference = old_exptime - new_exptime;
     }
 
-    *(int32_t *)((char *)arg1 + 28) = v1;
-    return result;
+    ((struct t40_wdr_exptime_history *)arg1)->old_exptime = new_exptime;
+    return difference;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d80 origin=fragment_seed original=tisp_wdr_minFun */
@@ -83134,22 +83134,19 @@ int32_t tisp_gamma_get_attr(int32_t arg1, int32_t arg2)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000049370 origin=model_output original=lce_compress_data.part.1 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-uint8_t lce_compress_data_part_1(int16_t *arg1, int32_t arg2) __asm__("lce_compress_data.part.1");
+uint8_t lce_compress_data_part_1(const int16_t *src, uint8_t *dst) __asm__("lce_compress_data.part.1");
 #endif
-uint8_t lce_compress_data_part_1(int16_t *arg1, int32_t arg2)
+uint8_t lce_compress_data_part_1(const int16_t *src, uint8_t *dst)
 {
-    uint8_t *result;
-    int16_t *end = arg1 + 32;
-    
-    do {
-        uint32_t val = (uint32_t)*arg1;
-        arg1++;
-        arg2++;
-        result = (int32_t *)(val >> 2);
-        *(uint8_t *)(arg2 - 1) = result;
-    } while (arg1 != end);
-    
-    return result;
+    uint8_t value;
+    int32_t i;
+
+    for (i = 0; i < 32; i++) {
+        value = (uint8_t)((uint32_t)src[i] >> 2);
+        dst[i] = value;
+    }
+
+    return value;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000049394 origin=model_output original=get_distance_1dim */
@@ -101048,33 +101045,29 @@ tisp_s_drc_ratio0x578:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e7e4 origin=fragment_seed original=tisp_mdns_start */
-int32_t tisp_mdns_start(uint32_t a0)
+/*
+ * OEM body: tail-call system_reg_write() with the channel-strided MDNS start
+ * word and return 0.  The lift lost the tail jump, so the compiled object is
+ * only the success return: this entry point never touches the start word.
+ * Keep that empty stub bit-identical.
+ */
+int32_t tisp_mdns_start(uint32_t channel)
 {
-    uint32_t t9 = 0;
-
-    a0 = a0 + 30;
-    a0 = a0 << 11;
-    t9 = (uintptr_t)&system_reg_write;
-
-    /* asm: 5e7f8:	03200408 	jr.hb	t9 */
-
-    a0 = a0 + 8;
+    (void)channel;
 
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e800 origin=fragment_seed original=tisp_mdns_reg_trig */
-int32_t tisp_mdns_reg_trig(uint32_t a0)
+/*
+ * OEM body: tail-call system_reg_write(per-channel MDNS trigger word, 1) and
+ * return 0 (see the tisp_s_module_control tail note).  The lift lost the tail
+ * jump, so the compiled object is only the success return: this entry point
+ * never touches the trigger register.  Keep that empty stub bit-identical.
+ */
+int32_t tisp_mdns_reg_trig(uint32_t channel)
 {
-    uint32_t t9 = 0;
-
-    a0 = a0 + 30;
-    a0 = a0 << 11;
-    t9 = (uintptr_t)&system_reg_write;
-
-    /* asm: 5e814:	03200408 	jr.hb	t9 */
-
-    a0 = a0 + 4;
+    (void)channel;
 
     return 0;
 }
