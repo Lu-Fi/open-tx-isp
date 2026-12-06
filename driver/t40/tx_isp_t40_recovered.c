@@ -8512,7 +8512,7 @@ int32_t tisp_defog_wdr_en(uint32_t a0, uint32_t a1);
 int32_t tisp_defog_param_array_get(int32_t vinum, int32_t out_buf, int32_t *size_buf);
 int32_t tisp_defog_param_array_set(uintptr_t a0, uint32_t a1);
 int32_t tisp_defog_strength_itp(int32_t arg1, char* arg2, int32_t arg3);
-int32_t tisp_g_defog_str_internal(uint32_t a0, uintptr_t a1);
+int32_t tisp_g_defog_str_internal(uint32_t sensor, uint8_t *strength);
 int32_t tisp_s_defog_str_internal(uint32_t a0, uintptr_t a1);
 int64_t tisp_s_defog_ratio(uint32_t a0);
 uint32_t tisp_defog_dn_params_refresh(uintptr_t a0, uint32_t a1, uint32_t a2);
@@ -8668,7 +8668,7 @@ int32_t tisp_bcsh_Toffset_RGB2YUV(uintptr_t a0, uintptr_t a1, uintptr_t a2);
 int64_t tisp_bcsh_ev_update_TransitParam(uintptr_t a0, uintptr_t a1);
 int32_t tisp_bcsh_ev_set_parameter(uintptr_t a0, uint32_t a1);
 int32_t tisp_bcsh_ev_update(uintptr_t a0, uintptr_t a1);
-int32_t tisp_bcsh_reg2para(int32_t *arg1, int32_t *arg2);
+int32_t tisp_bcsh_reg2para(int32_t *para, int32_t *reg);
 int32_t tisp_bcsh_Tccm_Comp2Orig(uintptr_t a0);
 void * tisp_bcsh_ct_interpolation(void *arg1);
 int64_t tisp_bcsh_Tccm_RGBYUV(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uint32_t arg4);
@@ -8751,7 +8751,7 @@ int32_t tisp_clm_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_ccm_main_deinit(void);
 int32_t tisp_ccm_sec_deinit(void);
 int32_t tisp_ccm_params_refresh(void *arg1, void *arg2, int32_t arg3);
-int32_t tisp_ccm_reg2par(int32_t *arg1, int32_t *arg2);
+int32_t tisp_ccm_reg2par(int32_t *para, int32_t *reg);
 int32_t tisp_ccm_parameter_convert(uintptr_t a0);
 uint32_t tisp_ct_ccm_interpolation(void *arg1);
 int32_t tisp_ccm_para2reg(int32_t *arg1, int32_t *arg2);
@@ -43145,23 +43145,16 @@ int32_t sub_d2d0(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d2dc origin=fragment_seed original=sub_d2dc */
-int32_t* sub_d2dc(uintptr_t a0)
+/* OEM 0xd2dc: zero the 32-bit word at out and return out.  The stack temporary
+ * and the memset call are part of the OEM code shape, not a red herring: the
+ * store must survive the opaque memset so GCC schedules it into the delay slot. */
+int32_t *sub_d2dc(uintptr_t out)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t value = 0;
 
-    s0 = a0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)&local_10, 0, 4);
-
-    v0 = local_10;
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    v0 = s0;
-    s0 = local_18;
-
-    return (int32_t*)v0;
+    memset(&value, 0, sizeof(value));
+    *(uint32_t *)out = value;
+    return (int32_t *)out;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d320 origin=fragment_seed original=sub_d320 */
@@ -49757,18 +49750,23 @@ static void *regtrace_sensor_ctrl_set_fps(uint32_t fps, uintptr_t state)
 
 static uint32_t regtrace_sensor_ctrl_set_mode(uint32_t mode, uintptr_t state)
 {
+    struct t40_sensor_mode_state *st;
+
     if (regtrace_is_kernel_addr((void *)state)) {
-        *(uint8_t *)(state + 0) = (uint8_t)mode;
-        *(uint16_t *)(state + 2) = 3000;
-        *(uint16_t *)(state + 4) = 1920;
-        *(uint16_t *)(state + 6) = 2560;
-        *(uint16_t *)(state + 8) = 1440;
-        *(uint32_t *)(state + 48) = 1;
-        *(uint32_t *)(state + 52) = 1919;
-        *(uint32_t *)(state + 56) = 1919;
-        *(uint32_t *)(state + 60) = 1919;
-        *(uint32_t *)(state + 88) = 1;
-        *(uint32_t *)(state + 92) = 0;
+        st = (struct t40_sensor_mode_state *)state;
+        st->mode = (uint8_t)mode;
+        st->total_width = 3000;
+        st->total_height = 1920;
+        /* Keep the width halfword store separate: GCC would otherwise fuse the
+         * two aligned halfwords at total_height/width into one 32-bit store. */
+        *(volatile uint16_t *)&st->width = 2560;
+        st->height = 1440;
+        st->min_integration_time = 1;
+        st->max_integration_time = 1919;
+        st->max_integration_time_native = 1919;
+        st->integration_time_limit = 1919;
+        st->min_integration_time_short = 1;
+        st->max_integration_time_short = 0;
     }
     return 0;
 }
@@ -54723,23 +54721,10 @@ int32_t sub_16398(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000163a4 origin=fragment_seed original=sub_163a4 */
-int32_t* sub_163a4(uintptr_t a0)
+/* OEM 0x163a4: the out-of-line twin of sub_d2dc; GCC folds it into a tail call. */
+int32_t *sub_163a4(uintptr_t out)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    s0 = a0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)&local_10, 0, 4);
-
-    v0 = local_10;
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    v0 = s0;
-    s0 = local_18;
-
-    return (int32_t*)v0;
+    return sub_d2dc(out);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000163e8 origin=fragment_seed original=sub_163e8 */
@@ -59824,6 +59809,19 @@ struct t40_ae_ctrls_sync_view {
 	uint32_t w84;				/* +0x84 = par h52 */
 };
 
+/* AE control word written by the max-ISP-dgain setter; the T21 sibling names
+ * the same +0x20 word max_isp_dgain and T31 writes tisp_ae_ctrls[8]. */
+struct t40_ae_ctrls_dgain_view {
+	uint8_t reserved_000[0x20];
+	uint32_t max_isp_dgain;
+};
+
+/* AE context word at +0xac: pointer to the channel's reload/converging byte. */
+struct t40_ae_ori_ctx_view {
+	uint8_t reserved_000[0xac];
+	uint8_t *converge_flag;
+};
+
 
 /* OEM tiziano_sync_sensor_attr: copy the sensor parameters into tisp_par_info[ch], the channel's AE control
  * words and sensor_ctrl_main[ch], then re-trigger the AE sensor setup. */
@@ -64419,21 +64417,19 @@ int32_t tisp_ae_main_interrupt_static(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000242a4 origin=fragment_seed original=tisp_ae_sec_interrupt_static */
+/* Secondary AE static-frame ISR.  The lift lost the bank/buffer derivation: it reads
+ * the sec AE bank register but discards the value, and tispSecdInfo's statistics DMA
+ * slot is never populated in this unit, so both the cache sync and the statistics
+ * call use a NULL buffer.  Keep that call sequence (machine-code proof). */
 int32_t tisp_ae_sec_interrupt_static(void)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t stats_addr = ((struct t40_tisp_info *)tispSecdInfo)->dma[0].virt;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 | 37456);
-
-    s0 = (uintptr_t)s0 << 12;
-    s0 = s0 + (*(uint32_t *)((char *)((char *)&tispSecdInfo + 0xc)));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, s0, 4096, 0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_get_statistics)(s0, &isp_memopt);
-
-    v0 = 1;
-
+    system_reg_read(0x19250);                       /* sec AE bank register */
+    /* private_dma_cache_sync() is declared (void) but consumes a0-a3. */
+    ((int32_t (*)(uintptr_t, void *, size_t, int))(uintptr_t)private_dma_cache_sync)
+        (0, (void *)(uintptr_t)stats_addr, 4096, 0);
+    tisp_ae_get_statistics(stats_addr, (uintptr_t)&isp_memopt);
     return 0;
 }
 
@@ -65313,20 +65309,20 @@ int64_t tisp_ae_main_s_max_again(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029f64 origin=fragment_seed original=tisp_ae_main_s_max_isp_dgain */
-int32_t tisp_ae_main_s_max_isp_dgain(uint32_t a0)
+/* OEM 0x29f64: set the main channel's maximum ISP digital gain.
+ * The request is Q5 log2 (32 per doubling); the AE control block stores
+ * the linear Q10 value (1024 = 1x), matching T31 tisp_ae_ctrls[8].
+ * The T21 sibling keeps the same word as max_isp_dgain.
+ * Clearing the converge flag makes the next AE pass re-evaluate the cap. */
+int32_t tisp_ae_main_s_max_isp_dgain(uint32_t log2_gain)
 {
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t40_ae_ctrls_dgain_view *ctrls;
+    struct t40_ae_ori_ctx_view *ctx;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(a0, 5, 10);
-
-    v1 = (int32_t *)&tisp_ae_main_ctrls;
-
-    *(uint32_t *)((char *)((char *)&tisp_ae_main_ctrls + 0x20)) = v0;
-    v0 = (uintptr_t *)&isp_memopt;
-    v0 = *(uint32_t *)((char *)((char *)&pstMainAeOri + 0xac));
-    *(uint8_t *)((char *)v0 + 0) = 0;
-    v0 = 0;
+    ctrls = (struct t40_ae_ctrls_dgain_view *)&tisp_ae_main_ctrls;
+    ctrls->max_isp_dgain = tisp_math_exp2(log2_gain, 5, 10);
+    ctx = (struct t40_ae_ori_ctx_view *)&pstMainAeOri;
+    *ctx->converge_flag = 0;
 
     return 0;
 }
@@ -92108,21 +92104,16 @@ int32_t tisp_defog_strength_itp(int32_t arg1, char* arg2, int32_t arg3)
     }
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000052ad8 origin=fragment_seed original=tisp_g_defog_str_internal */
-int32_t tisp_g_defog_str_internal(uint32_t a0, uintptr_t a1)
+/* OEM per-sensor defog strength: one byte per sensor, reached through the clock-name
+ * table anchor because the lift kept the OEM .data layout (16368 uintptr_t-sized slots). */
+#define T40_DEFOG_STR_ATTR_SLOTS 16368
+
+int32_t tisp_g_defog_str_internal(uint32_t sensor, uint8_t *strength)
 {
-    uintptr_t *v0 = 0;
+    const uintptr_t *defog_strength_attr = (const uintptr_t *)&sclk_name;
 
-    a0 = a0 ^ 1;
-    v0 = (uintptr_t *)&sclk_name;
-    v0 = v0 - 16368;
-    a0 = a0 < 1;
-    a0 = a0 + (uintptr_t)v0;
-
-    v0 = *(uint8_t *)((char *)a0 + 0);
-
-    *(uint8_t *)((char *)a1 + 0) = v0;
-
+    defog_strength_attr -= T40_DEFOG_STR_ATTR_SLOTS;
+    *strength = *(const uint8_t *)((uintptr_t)defog_strength_attr + (sensor == 1));
     return 0;
 }
 
@@ -105517,20 +105508,24 @@ tisp_bcsh_ev_update0x7e0:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000069a94 origin=model_output original=tisp_bcsh_reg2para */
-int32_t tisp_bcsh_reg2para(int32_t *arg1, int32_t *arg2)
+/* BCSH matrix register -> parameter conversion: one 9-word matrix, packed 14-bit
+ * register form.  Values in 0x2000..0x3fff are negative (subtract 0x4000); the
+ * converted last word is also the return value, like the OEM v0.  The pointer
+ * temporary is what makes GCC emit the OEM movn form (an int local emits movz). */
+int32_t tisp_bcsh_reg2para(int32_t *para, int32_t *reg)
 {
     int32_t *result;
-    int32_t *v1 = arg2 + 9;
+    int32_t *end = reg + 9;
 
     do {
-        result = *arg2;
+        result = *reg;
         if ((uint32_t)result >= 8192) {
             result = (void *)(uintptr_t)((uintptr_t)result - (16384));
         }
-        *arg1 = result;
-        arg1++;
-        arg2++;
-    } while (arg2 != v1);
+        *para = result;
+        para++;
+        reg++;
+    } while (reg != end);
 
     return result;
 }
@@ -106717,21 +106712,16 @@ int32_t tisp_s_hldc_attr(uint32_t a0, uintptr_t a1)
 
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006b6e4 origin=fragment_seed original=tisp_hldc_sec_init */
+/* OEM 0x6b6e4: allocate the second-sensor HLDC parameter record and load it
+ * from the tuning bin.  The allocation is deliberately unchecked, as in the OEM. */
 int32_t tisp_hldc_sec_init(void)
 {
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t status;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(32, 37748736 + 192);
-
-    *(uint32_t *)((char *)((char *)&sec_hldc_para)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tiziano_hldc_params_refresh)(1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_hldc_par_refresh)(1, 1);
-
-    v0 = 0;
-
+    sec_hldc_para = (uintptr_t)private_kmalloc(32, GFP_KERNEL);
+    tiziano_hldc_params_refresh(1);
+    status = (uintptr_t)tisp_hldc_par_refresh(1, 1);
+    (void)status;
     return 0;
 }
 
@@ -108090,20 +108080,18 @@ int32_t tisp_tstp_mark2_func(int32_t arg1, int32_t arg2, int16_t arg3, int16_t a
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006de3c origin=fragment_seed original=tisp_tstp_main_init */
+/* OEM 0x6de3c: allocate the 154-byte main TSTP parameter block, clear it and
+ * load the main-sensor TSTP register set (tisp_tstp_reg_cfg(0)).  The size
+ * argument goes through the one-argument pointer because the recovered
+ * private_vmalloc prototype is the loose decompiler "void" form. */
 int32_t tisp_tstp_main_init(void)
 {
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t block;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(154);
-
-    *(uint32_t *)((char *)((char *)&main_tstp)) = v0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)v0, 0, 154);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_tstp_reg_cfg)(0);
-
-    v0 = 0;
-
+    block = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(154);
+    main_tstp = block;
+    memset((void *)block, 0, 154);
+    ((void (*)(uintptr_t))(uintptr_t)tisp_tstp_reg_cfg)(0);
     return 0;
 }
 
@@ -108130,20 +108118,17 @@ void tisp_tstp_sec_deinit(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006df0c origin=fragment_seed original=tisp_tstp_sec_init */
+/* OEM 0x6df0c: second-sensor twin of tisp_tstp_main_init.  Allocate the
+ * 154-byte sec_tstp parameter block, clear it and load the second-sensor TSTP
+ * register set (tisp_tstp_reg_cfg(1)). */
 int32_t tisp_tstp_sec_init(void)
 {
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t block;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(154);
-
-    *(uint32_t *)((char *)((char *)&sec_tstp)) = v0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)v0, 0, 154);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_tstp_reg_cfg)(1);
-
-    v0 = 0;
-
+    block = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(154);
+    sec_tstp = block;
+    memset((void *)block, 0, 154);
+    ((void (*)(uintptr_t))(uintptr_t)tisp_tstp_reg_cfg)(1);
     return 0;
 }
 
@@ -108358,21 +108343,25 @@ int32_t tisp_ccm_params_refresh(void *arg1, void *arg2, int32_t arg3)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006f914 origin=model_output original=tisp_ccm_reg2par */
-int32_t tisp_ccm_reg2par(int32_t *arg1, int32_t *arg2)
+/* CCM matrices use the same 9-word packed 14-bit register form as BCSH.  The
+ * conversion is duplicated here exactly like the OEM's second copy: GCC then
+ * merges the two identical bodies into the OEM tail call to tisp_bcsh_reg2para
+ * (delegating in C instead changes the callers' inlining). */
+int32_t tisp_ccm_reg2par(int32_t *para, int32_t *reg)
 {
     int32_t *result;
-    int32_t *end_arg2 = &arg2[9];
-    
+    int32_t *end = reg + 9;
+
     do {
-        result = *arg2;
+        result = *reg;
         if ((uint32_t)result >= 8192) {
             result = (void *)(uintptr_t)((uintptr_t)result - (16384));
         }
-        *arg1 = result;
-        arg1++;
-        arg2++;
-    } while (arg2 != end_arg2);
-    
+        *para = result;
+        para++;
+        reg++;
+    } while (reg != end);
+
     return result;
 }
 
