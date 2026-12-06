@@ -4,6 +4,22 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-06: kernel-7 V4L2 sensor bridges take the exposure limit and applied VBLANK from the sensor driver (openimp #1099)
+
+- T31 (`driver/t31/tx_isp_v4l2_sensor.c`) and T41 (`driver/t41/tx_isp_t41_v4l2_sensor.c`) mainline bridges: the AE
+  integration limit (`max_integration_time`, `_native`, `integration_time_limit`) is now the sensor driver's own
+  `V4L2_CID_EXPOSURE` maximum instead of VTS minus a bridge-wide 4 (T31) / 8 (T41) lines (15 of 28 in-tree drivers
+  clamp at a different offset, so the AE planned lines the driver refused and made up the rest with gain).
+- `set_fps` rounds the VTS (30 fps at 1080p was one line short), returns -ERANGE when the blanking is outside the
+  driver's VBLANK range, and publishes the VBLANK the driver applied (`v4l2_ctrl_g_ctrl`) instead of the requested one.
+  T41 keeps the 0x3fff VTS cap (attribute `total_height` is a u16).
+- Adopted from Paul Philippov's thingino-firmware `feature/kernel-7` patches 0046 / 0047 / 0049 (0047 rebased onto
+  0046; the leftover offset define dropped); the firmware can drop these three patches once its open-tx-isp pin
+  contains this change. Kernel 3.10 / 4.4 builds do not compile the bridges (unchanged).
+- Guard: `tests/check_v4l2_exp_limit_1099.sh` (+ `--mutate`, 4 mutants). Host-tested: both bridge objects compile
+  without warnings against the kernel 7.3.6 tree, T31 ko links; device proof (AE at max exposure in the dark,
+  SetSensorFPS 25/15 on a kernel-7 T31 and T41) pending.
+
 ## 2026-12-06: T41 isp-m0 prints AeDGain / AeIspDGain like the vendor (openimp #1243)
 
 - `/proc/jz/isp/isp-m0` (t41_isp_status_show) now prints the stock rows `AeDGain : %d` and `AeIspDGain : %d`

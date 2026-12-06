@@ -34,7 +34,6 @@
 #define TX_V4L2_CHIP_ID		0xcb3a
 #define TX_V4L2_MAX_GAIN	327680
 #define TX_V4L2_MIN_EXPOSURE	2
-#define TX_V4L2_EXPOSURE_OFFSET	4
 
 struct tx_isp_v4l2_sensor {
 	struct tx_isp_sensor sensor;
@@ -137,6 +136,30 @@ static struct tx_isp_v4l2_sensor *sd_to_v4l2_sensor(struct tx_isp_subdev *sd)
 	return container_of(sensor, struct tx_isp_v4l2_sensor, sensor);
 }
 
+/*
+ * The sensor driver owns the exposure/VTS relationship: it clamps
+ * V4L2_CID_EXPOSURE to VTS minus a sensor-specific number of lines and
+ * refreshes that range whenever VBLANK changes. Use that clamp instead of a
+ * bridge-wide constant, or the AE is told it can integrate more lines than
+ * the hardware will accept and covers the shortfall with gain.
+ */
+static void tx_v4l2_sensor_sync_limits(struct tx_isp_v4l2_sensor *s)
+{
+	struct tx_isp_sensor_attribute *attr = &s->sensor.attr;
+	s32 max = s->exposure->maximum;
+
+	if (max <= 0 || max >= (s32)s->vts) {
+		dev_warn(&s->client->dev,
+			 "exposure max %d is not below vts %u\n", max, s->vts);
+		max = s->vts - 1;
+	}
+
+	attr->total_height = s->vts;
+	attr->max_integration_time_native = max;
+	attr->integration_time_limit = max;
+	attr->max_integration_time = max;
+}
+
 static int tx_v4l2_sensor_update(struct tx_isp_v4l2_sensor *s)
 {
 	struct tx_isp_sensor_attribute *attr = &s->sensor.attr;
@@ -178,14 +201,11 @@ static int tx_v4l2_sensor_update(struct tx_isp_v4l2_sensor *s)
 		return -EINVAL;
 
 	attr->total_width = s->hts;
-	attr->total_height = s->vts;
 	attr->mipi.clk = DIV_ROUND_CLOSEST_ULL(s->link_freq_hz * 2, 1000000);
 	attr->mipi.lans = s->lanes;
 	attr->mipi.image_twidth = s->width;
 	attr->mipi.image_theight = s->height;
-	attr->max_integration_time_native = s->vts - TX_V4L2_EXPOSURE_OFFSET;
-	attr->integration_time_limit = s->vts - TX_V4L2_EXPOSURE_OFFSET;
-	attr->max_integration_time = s->vts - TX_V4L2_EXPOSURE_OFFSET;
+	tx_v4l2_sensor_sync_limits(s);
 	attr->one_line_expr_in_us =
 		DIV_ROUND_CLOSEST_ULL((u64)s->hts * 1000000, s->pixel_rate_hz);
 
@@ -282,30 +302,39 @@ static int tx_v4l2_sensor_set_fps(struct tx_isp_subdev *sd, int fps)
 {
 	struct tx_isp_v4l2_sensor *s = sd_to_v4l2_sensor(sd);
 	struct tx_isp_sensor *sensor;
-	struct tx_isp_sensor_attribute *attr;
 	u32 num = (u32)fps >> 16;
 	u32 den = (u32)fps & 0xffff;
+	u32 vblank;
 	u64 vts;
 	int ret;
 
 	if (!s || !num || !den)
 		return -EINVAL;
 
-	vts = div_u64((u64)s->pixel_rate_hz * den, (u64)s->hts * num);
-	if (vts <= s->height)
-		return -EINVAL;
+	/* Round: truncating 30 fps at 1080p lands a line short. */
+	vts = DIV_ROUND_CLOSEST_ULL((u64)s->pixel_rate_hz * den,
+				    (u64)s->hts * num);
+	if (vts <= s->height || vts - s->height > (u64)s->vblank->maximum)
+		return -ERANGE;
 
-	ret = v4l2_ctrl_s_ctrl(s->vblank, vts - s->height);
+	ret = v4l2_ctrl_s_ctrl(s->vblank, (s32)(vts - s->height));
 	if (ret)
 		return ret;
 
-	s->vts = vts;
+	/*
+	 * The driver may clamp the blanking to the mode's range. Believe the
+	 * applied value: the frame period and the exposure limit both follow
+	 * from it, and a requested value the hardware did not take would leave
+	 * the ISP describing a frame the sensor is not sending.
+	 */
+	vblank = v4l2_ctrl_g_ctrl(s->vblank);
+	s->vts = s->height + vblank;
+	dev_dbg(&s->client->dev,
+		"tx-isp-v4l2: fps %u/%u requested vts %llu, applied vts %u\n",
+		num, den, vts, s->vts);
+
 	sensor = &s->sensor;
-	attr = &sensor->attr;
-	attr->total_height = s->vts;
-	attr->max_integration_time_native = s->vts - TX_V4L2_EXPOSURE_OFFSET;
-	attr->integration_time_limit = s->vts - TX_V4L2_EXPOSURE_OFFSET;
-	attr->max_integration_time = s->vts - TX_V4L2_EXPOSURE_OFFSET;
+	tx_v4l2_sensor_sync_limits(s);
 
 	return tx_isp_call_subdev_notify(sd, TX_ISP_EVENT_SYNC_SENSOR_ATTR,
 					 &sensor->video);
