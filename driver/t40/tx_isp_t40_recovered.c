@@ -7378,7 +7378,7 @@ int32_t private_set_fs(int32_t arg1);
 int32_t private_dma_cache_sync(void);
 int32_t private_getrawmonotonic(int32_t *arg1);
 int32_t private_kthread_should_stop(void);
-int32_t private_kthread_run(uint32_t a0, uint32_t a1, uint32_t a2);
+int32_t private_kthread_run(int (*threadfn)(void *data), void *data, const char *name);
 int private_kthread_stop(void);
 int32_t private_seq_read(void);
 int32_t private_seq_lseek(void);
@@ -8488,7 +8488,7 @@ int32_t* tisp_defog_get_data_part_0(uintptr_t a0) __asm__("tisp_defog_get_data.p
 #endif
 int32_t* tisp_defog_get_data_part_0(uintptr_t a0);
 int32_t tisp_defog_main_interrupt_static(void);
-int32_t dfg_array_cmp(char* arg1, char* arg2, int32_t arg3);
+int32_t dfg_array_cmp(char *first, char *second, int32_t limit);
 int32_t tisp_defog_max_filter(uint32_t a0, uint32_t a1);
 int32_t tisp_defog_img_filter9(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int64_t tisp_defog_img_filter25(uintptr_t a0, uint32_t a1, uintptr_t a2);
@@ -8663,7 +8663,7 @@ int32_t tisp_bcsh_main_deinit(void);
 int32_t tisp_bcsh_sec_deinit(void);
 int32_t tisp_bcsh_params_refresh(void *arg1, void *arg2, int32_t arg3);
 uint32_t tisp_bcsh_StrenCal(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
-int64_t tisp_bcsh_Toffset_RGBYUV(uintptr_t a0, uintptr_t a1, uintptr_t a2);
+int64_t tisp_bcsh_Toffset_RGBYUV(uintptr_t out_addr, uintptr_t matrix_addr, uintptr_t rgb_addr);
 int32_t tisp_bcsh_Toffset_RGB2YUV(uintptr_t a0, uintptr_t a1, uintptr_t a2);
 int64_t tisp_bcsh_ev_update_TransitParam(uintptr_t a0, uintptr_t a1);
 int32_t tisp_bcsh_ev_set_parameter(uintptr_t a0, uint32_t a1);
@@ -30525,25 +30525,21 @@ int32_t private_kthread_should_stop(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000008d4 origin=fragment_seed original=private_kthread_run */
-int32_t private_kthread_run(uint32_t a0, uint32_t a1, uint32_t a2)
+/*
+ * OEM wrapper around kthread_create_on_node(): start the freshly created
+ * thread and report success.  The OEM ignores a creation failure here, so the
+ * return value is always 0.
+ *
+ * The test is !IS_ERR(task) spelt without the unlikely() hint: kthread
+ * creation failures are not cold on this path and the hint changes the OEM
+ * branch layout (one instruction shorter, 1 DIFF).
+ */
+int32_t private_kthread_run(int (*threadfn)(void *data), void *data, const char *name)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *v0 = 0;
+    struct task_struct *task = kthread_create_on_node(threadfn, data, -1, name);
 
-    v0 = (uintptr_t *)kthread_create_on_node((void *)(uintptr_t)a0, (void *)(uintptr_t)a1, -1, (const char *)(uintptr_t)a2);
-
-    a0 = v0;
-    v0 = v0 < -4095;
-
-    if (v0 == 0) { goto private_kthread_run0x44; }
-
-    local_10 = a0;
-    v0 = (uintptr_t *)wake_up_process((void *)(uintptr_t)a0);
-
-    a0 = local_10;
-
-private_kthread_run0x44:
-    v0 = a0;
+    if ((unsigned long)task < (unsigned long)-MAX_ERRNO)
+        wake_up_process(task);
 
     return 0;
 }
@@ -49726,26 +49722,33 @@ static uint32_t regtrace_sensor_ctrl_get_id(uintptr_t state)
     return regtrace_is_kernel_ptr((void *)attr) ? regtrace_get_u16(attr, 4) : 0;
 }
 
+/* Sensor fps_control hook: copy the bound sensor frame size and integration
+ * limits into the AE state block, then report the packed fps.  The fps
+ * argument is unused by the OEM (the new rate is programmed by set_fps). */
 static int64_t regtrace_sensor_ctrl_fps_control(uint32_t fps, uintptr_t state)
 {
+    struct t40_sensor_mode_state *st = (struct t40_sensor_mode_state *)state;
+    struct t40_core_video_slots *core_slots;
+    struct t40_sensor_attribute_view *attr;
     uint32_t ch;
     uintptr_t core = t40_sctrl_core(state, &ch);
-    uintptr_t attr;
 
     (void)fps;
     if (!core)
         return 0;
-    attr = regtrace_get_u32(core, 368 + ch * 96);
-    if (!regtrace_is_kernel_ptr((void *)attr))
+    core_slots = (struct t40_core_video_slots *)core;
+    attr = core_slots->video[ch].attr;
+    if (!regtrace_is_kernel_ptr(attr))
         return 0;
-    *(uint16_t *)(state + 2) = regtrace_get_u16(attr, 180);    /* total width */
-    *(uint16_t *)(state + 4) = regtrace_get_u16(attr, 182);    /* total height */
-    *(uint32_t *)(state + 48) = regtrace_get_u16(attr, 168);   /* min integration time */
-    *(uint32_t *)(state + 52) = regtrace_get_u16(attr, 184);   /* max integration time */
-    *(uint32_t *)(state + 88) = regtrace_get_u16(attr, 268);
-    *(uint32_t *)(state + 92) = regtrace_get_u16(attr, 270);
-    *(uint32_t *)(state + 56) = regtrace_get_u16(attr, 184);
-    *(uint32_t *)(state + 60) = regtrace_get_u16(attr, 174);   /* integration time limit */
+    /* the sensor's frame geometry and integration-time limits feed the AE state */
+    st->total_width = attr->timing.total_width;
+    st->total_height = attr->timing.total_height;
+    st->min_integration_time = attr->timing.min_integration_time;
+    st->max_integration_time = attr->timing.max_integration_time;
+    st->min_integration_time_short = attr->min_integration_time_short;
+    st->max_integration_time_short = attr->max_integration_time_short;
+    st->max_integration_time_native = attr->timing.max_integration_time;
+    st->integration_time_limit = attr->timing.integration_time_limit;
     return t40_core_fps(core, ch);
 }
 
@@ -66383,24 +66386,7 @@ int32_t tisp_af_params_transmit(int32_t *arg1, int32_t arg2, void *arg3)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002d174 origin=fragment_seed original=tisp_af_main_deinit */
 int32_t tisp_af_main_deinit(void)
 {
-    uint32_t *a0 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    s0 = (uintptr_t *)&stMainAfOuter;
-
-    a0 = *(uint32_t *)((char *)((char *)&stMainAfOuter));
-
-    if (a0 == 0) { goto tisp_af_main_deinit0x2c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)((char *)&stMainAfOuter)) = 0;
-
-tisp_af_main_deinit0x2c:
-
-    v0 = 0;
-
+    T40_VFREE_WORD(stMainAfOuter);
     return 0;
 }
 
@@ -70268,27 +70254,49 @@ int64_t tisp_awb_get_attr(uint32_t a0, uintptr_t a1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003428c origin=model_output original=tisp_awb_get_mode */
-int32_t tisp_awb_get_mode(int32_t arg1, int32_t arg2)
-{
-    /* T40-BSS-STRAY (issue 86): OEM 0x3431c.  pst{Main,Sec}AwbOri + 480/488/
-     * 492/496 point to the mode byte and three u16 pairs; they are widened
-     * into tisp_wb_attr_{main,sec} (7 words) and copied out.  The lift read
-     * and wrote fixed .bss offsets of the OEM layout. */
-    uint8_t *ori = arg1 ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
-    uint32_t *attr = arg1 ? tisp_wb_attr_sec : tisp_wb_attr_main;
-    const uint8_t *mode = (const uint8_t *)(uintptr_t)*(uint32_t *)(ori + 480);
-    const uint16_t *a = (const uint16_t *)(uintptr_t)*(uint32_t *)(ori + 488);
-    const uint16_t *b = (const uint16_t *)(uintptr_t)*(uint32_t *)(ori + 492);
-    const uint16_t *c = (const uint16_t *)(uintptr_t)*(uint32_t *)(ori + 496);
+/* AWB context (pst{Main,Sec}AwbOri pointer table): word 120 points at the mode
+ * byte, words 122..124 at the three u16 pairs tisp_awb_get_mode widens. */
+struct t40_awb_mode_ptrs {
+    uint32_t reserved[120];     /* words 0..119 */
+    uint32_t mode;              /* word 120: mode byte */
+    uint32_t override_ct;       /* word 121: override CT word (not read here) */
+    uint32_t gains;             /* word 122: two u16 gains */
+    uint32_t pair_b;            /* word 123: two u16 values */
+    uint32_t pair_c;            /* word 124: two u16 values */
+};
 
-    if (!arg2 || !regtrace_is_kernel_ptr(mode) || !regtrace_is_kernel_ptr(a) ||
-        !regtrace_is_kernel_ptr(b) || !regtrace_is_kernel_ptr(c))
+/* IMPISPAwbAttr as the driver keeps it: mode plus three u16 pairs, each pair
+ * widened to 32-bit words so the block is 7 words / 28 bytes. */
+struct t40_awb_mode_attr {
+    uint32_t mode;
+    uint32_t gains[2];
+    uint32_t pair_b[2];
+    uint32_t pair_c[2];
+};
+
+int32_t tisp_awb_get_mode(int32_t channel, int32_t attr_out)
+{
+    /* T40-BSS-STRAY (issue 86): OEM 0x3431c.  The pointer table holds the
+     * mode byte and three u16 pairs; they are widened into
+     * tisp_wb_attr_{main,sec} (7 words) and copied out.  The lift read and
+     * wrote fixed .bss offsets of the OEM layout. */
+    const struct t40_awb_mode_ptrs *ori =
+        (const struct t40_awb_mode_ptrs *)(channel ? pstSecAwbOri : pstMainAwbOri);
+    struct t40_awb_mode_attr *attr =
+        (struct t40_awb_mode_attr *)(channel ? tisp_wb_attr_sec : tisp_wb_attr_main);
+    const uint8_t *mode = (const uint8_t *)(uintptr_t)ori->mode;
+    const uint16_t *gains = (const uint16_t *)(uintptr_t)ori->gains;
+    const uint16_t *pair_b = (const uint16_t *)(uintptr_t)ori->pair_b;
+    const uint16_t *pair_c = (const uint16_t *)(uintptr_t)ori->pair_c;
+
+    if (!attr_out || !regtrace_is_kernel_ptr(mode) || !regtrace_is_kernel_ptr(gains) ||
+        !regtrace_is_kernel_ptr(pair_b) || !regtrace_is_kernel_ptr(pair_c))
         return -1;
-    attr[0] = *mode;
-    attr[1] = a[0]; attr[2] = a[1];
-    attr[3] = b[0]; attr[4] = b[1];
-    attr[5] = c[0]; attr[6] = c[1];
-    memcpy((void *)(uintptr_t)arg2, attr, 28);
+    attr->mode = *mode;
+    attr->gains[0] = gains[0]; attr->gains[1] = gains[1];
+    attr->pair_b[0] = pair_b[0]; attr->pair_b[1] = pair_b[1];
+    attr->pair_c[0] = pair_c[0]; attr->pair_c[1] = pair_c[1];
+    memcpy((void *)(uintptr_t)attr_out, attr, sizeof(*attr));
     return 0;
 }
 
@@ -79356,26 +79364,26 @@ int32_t tisp_wdr_get_data(int32_t *arg1, int32_t arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000041ee4 origin=fragment_seed original=tisp_wdr_main_interrupt_static */
+/*
+ * WDR main-frame interrupt: drop the dcache lines of the WDR main statistics
+ * buffer selected by the WDR bank register, then queue event 15 (main-frame
+ * done) with no payload.  The lift's tisp_wdr_get_data() call sits on a
+ * constant-returning stub under REGTRACE_KERNEL_TREE_BUILD and therefore does
+ * not survive into the machine code.
+ */
 int32_t tisp_wdr_main_interrupt_static(void)
 {
-    /* OEM event ABI: 12 words, id at +8, eight payload words at +16. */
-    uint32_t event_10[12] = { 0 };
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    struct t40_tisp_info *info = (struct t40_tisp_info *)tispinfo;
+    struct tisp_event_record event = { 0 };
+    uint32_t bank = (uint32_t)system_reg_read(0x6030);
+    void *wdr_buf = (void *)(uintptr_t)(info->dma[6].virt + bank * 6144);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(24624);
+    ((int32_t (*)(uintptr_t, void *, size_t, int))(uintptr_t)private_dma_cache_sync)(
+        0, wdr_buf, 6144, 0);
+    (void)tisp_wdr_get_data((int32_t *)wdr_buf, 0);
 
-    s0 = 6144;
-    s0 = (uintptr_t)v0 * (uintptr_t)s0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, ((uintptr_t)v0 * 6144) + (*(uint32_t *)((char *)((char *)&tispinfo + 0x54))), 6144, 0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_wdr_get_data)(s0 + (*(uint32_t *)((char *)(s1) + 84)), 0);
-
-    event_10[2] = 15;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_event_push)(0, (uintptr_t)event_10);
-
-    v0 = 1;
+    event.event_id = 15;
+    tisp_event_push(0, (uintptr_t)&event);
 
     return 0;
 }
@@ -83886,27 +83894,37 @@ lce_hist_method0x398:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000049af4 origin=model_output original=lce_pdf_to_cdf */
-int32_t lce_pdf_to_cdf(int32_t *arg1, uint16_t *arg2)
+/*
+ * Convert the 32-bin histogram PDF at `pdf` into a 10-bit CDF at `cdf`:
+ * accumulate every bin into a running sum, saturate that sum at 20 bits
+ * (0xfffff) and store its upper ten bits for the current bin.
+ *
+ * `cdf_sum` is the OEM's pointer-sized scratch word, not a dereferenced
+ * pointer: only the pointer spelling reproduces the OEM code, where the
+ * accumulator lives in a different register than the freshly loaded bin and is
+ * copied back at the end of every iteration.
+ */
+int32_t lce_pdf_to_cdf(int32_t *pdf, uint16_t *cdf)
 {
-    int32_t *result = 0;
-    int32_t limit = (int32_t)arg2 + 64; // arg2 + 0x20 * sizeof(uint16_t)
+    int32_t *cdf_sum = 0;
+    const uint16_t *cdf_end = cdf + 32;
 
     do {
-        uint16_t a2_2 = (uint16_t)((uintptr_t)result >> 10);
+        uint16_t bin_value = (uint16_t)((uintptr_t)cdf_sum >> 10);
 
-        if (((uintptr_t)result >> 20) != 0) {
-            result = 0xfffff;
-            a2_2 = 0x3ff;
+        if (((uintptr_t)cdf_sum >> 20) != 0) {
+            cdf_sum = (int32_t *)0xfffff;
+            bin_value = 0x3ff;
         }
 
-        *arg2 = a2_2;
-        int32_t a2_3 = *arg1;
-        arg2++;
-        arg1++;
-        result = (void *)(uintptr_t)((uintptr_t)result + (a2_3));
-    } while ((int32_t)arg2 != limit);
+        *cdf = bin_value;
+        int32_t bin = *pdf;
+        cdf++;
+        pdf++;
+        cdf_sum = (int32_t *)((uintptr_t)cdf_sum + (uintptr_t)bin);
+    } while (cdf != cdf_end);
 
-    return result;
+    return (int32_t)cdf_sum;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000049b34 origin=fragment_seed original=lce_self_light_correct */
@@ -88069,28 +88087,20 @@ tisp_defog_main_interrupt_static0x144:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004dc24 origin=model_output original=dfg_array_cmp */
-int32_t dfg_array_cmp(char* arg1, char* arg2, int32_t arg3)
+/*
+ * The seed is degenerate: the length-limit arm and the byte-mismatch arm both
+ * return 1, so the whole body folds to a constant-1 leaf and this helper never
+ * reports equal input.  The readable t41 twin (and the OEM dump of
+ * dfg_array_cmp) scans while the bytes are equal and returns 0 at the first
+ * difference, 1 once limit bytes matched; porting that is a lift fix, not a
+ * de-lift, and would change this unit's machine code.  Keep the constant 1.
+ */
+int32_t dfg_array_cmp(char *first, char *second, int32_t limit)
 {
-    char* v0 = arg1;
-    
-    while (1) {
-        int32_t offset = v0 - arg1;
-        if (offset >= arg3) {
-            return 1;
-        }
-        
-        char a3_1 = *v0;
-        char *v1_3 = *arg2;
-        
-        if (a3_1 != v1_3) {
-            return 1;
-        }
-        
-        v0 = v0 + 1;
-        arg2 = arg2 + 1;
-    }
-    
-    return 0;
+    (void)first;
+    (void)second;
+    (void)limit;
+    return 1;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004dc5c origin=fragment_seed original=tisp_defog_max_filter */
@@ -103521,24 +103531,7 @@ uint32_t tisp_bcsh_StrenCal_part_0(int32_t arg1, int32_t arg2, int32_t arg3, int
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067c00 origin=fragment_seed original=tisp_bcsh_main_deinit */
 int32_t tisp_bcsh_main_deinit(void)
 {
-    uint32_t *a0 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    s0 = (uintptr_t *)&stMainBcshOuter;
-
-    a0 = *(uint32_t *)((char *)((char *)&stMainBcshOuter));
-
-    if (a0 == 0) { goto tisp_bcsh_main_deinit0x2c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)((char *)&stMainBcshOuter)) = 0;
-
-tisp_bcsh_main_deinit0x2c:
-
-    v0 = 0;
-
+    T40_VFREE_WORD(stMainBcshOuter);
     return 0;
 }
 
@@ -103688,17 +103681,17 @@ uint32_t tisp_bcsh_StrenCal(int32_t arg1, int32_t arg2, int32_t arg3, int32_t ar
     }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068360 origin=fragment_seed original=tisp_bcsh_Toffset_RGBYUV */
-int64_t tisp_bcsh_Toffset_RGBYUV(uintptr_t a0, uintptr_t a1, uintptr_t a2)
+int64_t tisp_bcsh_Toffset_RGBYUV(uintptr_t out_addr, uintptr_t matrix_addr, uintptr_t rgb_addr)
 {
-    /* Hand translation of OEM tisp_bcsh_Toffset_RGBYUV (Eufy ko 0x68520, 624 bytes): out[3] = M[3x3] x v[3] in sign/magnitude
-     * form, out = sign * (|acc| >> 6).  OEM converts 9 entries of both arrays; only v[0..2] are used.  The fragment lift
+    /* Hand translation of OEM tisp_bcsh_Toffset_RGBYUV (Eufy ko 0x68520, 624 bytes): out[3] = matrix[3x3] x rgb[3] in sign/magnitude
+     * form, out = sign * (|acc| >> 6).  OEM converts 9 entries of both arrays; only rgb[0..2] are used.  The fragment lift
      * crashed with an unaligned store to address 1 (MT87, bcsh_main_init -> ev_update -> TransitParam -> RGB2YUV). */
-    int32_t *out = (int32_t *)a0, *m = (int32_t *)a1, *v = (int32_t *)a2;
+    int32_t *out = (int32_t *)out_addr, *matrix = (int32_t *)matrix_addr, *rgb = (int32_t *)rgb_addr;
     int32_t msgn[9], vsgn[9]; uint32_t mmag[9], vmag[9];
     int i, r;
     for (i = 0; i < 9; i++) {
-        msgn[i] = (m[i] < 0) ? -1 : 1; mmag[i] = (uint32_t)((m[i] < 0) ? -m[i] : m[i]);
-        vsgn[i] = (v[i] < 0) ? -1 : 1; vmag[i] = (uint32_t)((v[i] < 0) ? -v[i] : v[i]);
+        msgn[i] = (matrix[i] < 0) ? -1 : 1; mmag[i] = (uint32_t)((matrix[i] < 0) ? -matrix[i] : matrix[i]);
+        vsgn[i] = (rgb[i] < 0) ? -1 : 1; vmag[i] = (uint32_t)((rgb[i] < 0) ? -rgb[i] : rgb[i]);
     }
     for (r = 0; r < 3; r++) {
         uint32_t acc = 0; int k;
@@ -108290,24 +108283,7 @@ int32_t tisp_clm_deinit(uint32_t a0)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006f684 origin=fragment_seed original=tisp_ccm_main_deinit */
 int32_t tisp_ccm_main_deinit(void)
 {
-    uint32_t *a0 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    s0 = (uintptr_t *)&stMainCcmOuter;
-
-    a0 = *(uint32_t *)((char *)((char *)&stMainCcmOuter));
-
-    if (a0 == 0) { goto tisp_ccm_main_deinit0x2c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)((char *)&stMainCcmOuter)) = 0;
-
-tisp_ccm_main_deinit0x2c:
-
-    v0 = 0;
-
+    T40_VFREE_WORD(stMainCcmOuter);
     return 0;
 }
 
@@ -108456,27 +108432,43 @@ int32_t tisp_ccm_para2reg(int32_t *arg1, int32_t *arg2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006fc18 origin=fragment_seed original=tisp_ccm_lut_parameter */
-int64_t tisp_ccm_lut_parameter(uintptr_t a0, uintptr_t a1, uint32_t a2)
+/* CCM context (pst{Main,Sec}CcmOri pointer table): word 0 is the outer
+ * threshold/strength block, word 2 points at the manual-mode flag byte. */
+struct t40_ccm_lut_ctx {
+    uint32_t outer;             /* +0: outer block below */
+    uint32_t unused;            /* +4 */
+    uint32_t manual;            /* +8: pointer to the manual-mode flag byte */
+};
+
+/* Outer CCM block: u16 ct low/high and strength, then four dither bytes. */
+struct t40_ccm_outer {
+    uint16_t low;
+    uint16_t high;
+    uint16_t strength;
+    uint8_t dither[4];
+};
+
+int64_t tisp_ccm_lut_parameter(uintptr_t ctx_addr, uintptr_t matrix_addr, uint32_t sec)
 {
-    /* Hand translation of OEM tisp_ccm_lut_parameter (Eufy ko 0x6f8b8).  a2 = channel: main regs 0xb000.., sec 0xb040.. */
-    char *ctx = (char *)a0;
-    uint32_t *r = (uint32_t *)a1;
-    uint32_t rb000 = a2 ? 0xb040U : 0xb000U, rb004 = a2 ? 0xb044U : 0xb004U, rb018 = a2 ? 0xb058U : 0xb018U;
-    uint32_t rb01c = a2 ? 0xb05cU : 0xb01cU, rb020 = a2 ? 0xb060U : 0xb020U;
-    uint16_t *o = *(uint16_t **)ctx;      /* outer: +0 ct-ccm thresholds/strength (u16) */
+    /* Hand translation of OEM tisp_ccm_lut_parameter (Eufy ko 0x6f8b8).  sec = channel: main regs 0xb000.., sec 0xb040.. */
+    const struct t40_ccm_lut_ctx *ctx = (const struct t40_ccm_lut_ctx *)ctx_addr;
+    uint32_t *m = (uint32_t *)matrix_addr;
+    uint32_t ctrl = sec ? 0xb040U : 0xb000U, mat = sec ? 0xb044U : 0xb004U, sh = sec ? 0xb058U : 0xb018U;
+    uint32_t w1 = sec ? 0xb05cU : 0xb01cU, w2 = sec ? 0xb060U : 0xb020U;
+    const struct t40_ccm_outer *outer = (const struct t40_ccm_outer *)(uintptr_t)ctx->outer;
     uint32_t th1, th2, step, w;
     int i;
     for (i = 0; i < 10; i += 2)
-        system_reg_write(rb004 + (uint32_t)i * 2U, (i != 8) ? ((r[i + 1] << 16) | r[i]) : r[8]);
-    if (**(uint8_t **)(ctx + 8) != 1) { system_reg_write(rb000, 1); return 0; }
-    system_reg_write(rb018, ((uint32_t)o[1] << 16) | ((uint32_t)o[0] << 12) | o[2]);
-    th1 = o[1]; th2 = o[2];
+        system_reg_write(mat + (uint32_t)i * 2U, (i != 8) ? ((m[i + 1] << 16) | m[i]) : m[8]);
+    if (*(const uint8_t *)(uintptr_t)ctx->manual != 1) { system_reg_write(ctrl, 1U); return 0; }
+    system_reg_write(sh, ((uint32_t)outer->high << 16) | ((uint32_t)outer->low << 12) | outer->strength);
+    th1 = outer->high; th2 = outer->strength;
     if (th1 == th2) step = 1;
-    else { uint32_t d = (th2 < th1) ? th1 - th2 : th2 - th1; step = (uint32_t)(32 / (int32_t)d); }
-    system_reg_write(rb01c, step);
-    memcpy(&w, (char *)o + 6, 4);     /* lwl/lwr: unaligned u32 at outer+6 */
-    system_reg_write(rb020, w);
-    system_reg_write(rb000, 1);
+    else { uint32_t diff = (th2 < th1) ? th1 - th2 : th2 - th1; step = (uint32_t)(32 / (int32_t)diff); }
+    system_reg_write(w1, step);
+    memcpy(&w, outer->dither, 4);     /* lwl/lwr: unaligned u32 at outer+6 */
+    system_reg_write(w2, w);
+    system_reg_write(ctrl, 1U);
     return 0;
 }
 
@@ -110880,26 +110872,46 @@ int tisp_s_osd_single_pic(int arg1, int arg2, int arg3, int arg4, const char *ar
     return 0;
 }
 
-int32_t tisp_g_osd_single_pic(int32_t arg1, int32_t arg2, int32_t arg3, uint8_t *arg4)
-{
-    char *st = t40_osd_state(arg1);
-    char *ent = st + ((arg3 + 0x1e) << 4) + arg2 * 0x268;
-    char *geo = st + (arg3 << 4) + arg2 * 0x268;
+/* IMPISPOSDPicAttr as tisp_g_osd_single_pic reports it (24 bytes). */
+struct t40_osd_pic_attr {
+    uint8_t enable;         /* +0 */
+    uint8_t reserved0;      /* +1 */
+    uint16_t left;          /* +2 */
+    uint16_t top;           /* +4 */
+    uint16_t width;         /* +6 */
+    uint16_t height;        /* +8 */
+    uint32_t image;         /* +12, KSEG0 virtual */
+    uint32_t type;          /* +16 */
+    uint16_t stride;        /* +20 */
+    uint8_t reserved1[2];   /* +22 */
+};
 
-    memset(arg4, 0, 24);
-    if (arg2 < 0 || arg2 > 1 || arg3 < 0 || arg3 > 7)
+int32_t tisp_g_osd_single_pic(int32_t sel, int32_t ch, int32_t pic, uint8_t *attr_buf)
+{
+    struct t40_osd_pic_attr *attr = (struct t40_osd_pic_attr *)attr_buf;
+    char *st = t40_osd_state(sel);
+    /* mscaler state: per channel 0x268 bytes, 8 picture slots of 16 bytes
+     * starting at +0x1e4: u16 left@0, top@2, width@4, height@6, u32 image@8,
+     * u16 stride@12, u8 enable@14, u8 shown@15.  ent is the raw slot word
+     * before the geometry (image@+0xc, stride@+0x10, enable@+0x12,
+     * shown@+0x13); geo is the channel base the geometry is read from. */
+    char *ent = st + ((pic + 0x1e) << 4) + ch * 0x268;
+    char *geo = st + (pic << 4) + ch * 0x268;
+
+    memset(attr, 0, 24);
+    if (ch < 0 || ch > 1 || pic < 0 || pic > 7)
         return -1;
     if (*(uint8_t *)(ent + 0x12) != 1) {
         *(uint8_t *)(ent + 0x13) = 0;
         return 0;
     }
-    arg4[0] = 1;
-    *(uint16_t *)(arg4 + 2) = *(uint16_t *)(geo + 0x1e4);
-    *(uint16_t *)(arg4 + 4) = *(uint16_t *)(geo + 0x1e6);
-    *(uint16_t *)(arg4 + 6) = *(uint16_t *)(geo + 0x1e8);
-    *(uint16_t *)(arg4 + 8) = *(uint16_t *)(geo + 0x1ea);
-    *(uint32_t *)(arg4 + 12) = *(uint32_t *)(ent + 0xc) + 0x80000000u;
-    *(uint16_t *)(arg4 + 20) = *(uint16_t *)(ent + 0x10);
+    attr->enable = 1;
+    attr->left = *(uint16_t *)(geo + 0x1e4);
+    attr->top = *(uint16_t *)(geo + 0x1e6);
+    attr->width = *(uint16_t *)(geo + 0x1e8);
+    attr->height = *(uint16_t *)(geo + 0x1ea);
+    attr->image = *(uint32_t *)(ent + 0xc) + 0x80000000u;
+    attr->stride = *(uint16_t *)(ent + 0x10);
     *(uint8_t *)(ent + 0x13) = 1;
     return 0;
 }
