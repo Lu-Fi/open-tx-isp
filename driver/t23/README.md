@@ -1020,6 +1020,17 @@ Expected artifact:
 
 - `driver/t23/tx-isp-t23.ko`
 
+## Zero-base guard (openimp #1209 / #1213)
+
+`tests/check_ko_zerobase.sh` fails the build on any load/store relative to
+`$zero` in a linked function except `tests/ko_zerobase_baseline_t23.txt`.
+The one entry left, `apical_isp_core_ops_s_ctrl`, is not reachable with our
+callers: its sites (`sw v0,380(zero)` x2 after `tisp_cust_mode_s_ctrl`, the
+HFLIP/VFLIP `lwl/lwr` branch) need the core pointer `*(*(a0)+0xd4)`, both
+callers pass a0 = 0 and only the seven image controls of
+`regtrace_isp_m0_is_image_control()`, which never reach them. A vendor-exact
+body needs a de-lift with a real core argument.
+
 ## Module parameter `isp_bypass_graph`
 
 `isp_bypass_graph=1` enables the vendor ISP bypass graph (OEM `IMP_ISP_Tuning_SetISPBypass(DISABLE)`: link config 1, frame channel 0 delivers the sensor's raw frame from the VIC MDMA as `RG12`, 1280x720 = 1843200 bytes on the sc1a4t board; the frames do not go through the ISP pipeline or the MSCA). Default `0`: the link ioctls stay stubs and `ISP_PROCESS` accepts only 1, nothing else changes. Use order (as the OEM sample): create the channel, SetISPBypass(DISABLE), set the RAW format, enable the channel; after SetISPBypass(ENABLE) the raw channel delivers no more frames and has to be recreated (OEM behaviour). Only frame channel 0, only the sensor size. Read-only counters: `bypass_frames` (frames completed), `bypass_lost` (frame-done interrupts without a buffer owner). Bookkeeping of the five VIC banks: `tx_isp_t23_bypass.h` (host test `tests/tx_isp_t23_bypass_test.c`). Device-tested on the T23 (Jooan A6M, sc1a4t); nothing consumes it yet.

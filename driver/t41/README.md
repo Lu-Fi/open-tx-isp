@@ -1185,6 +1185,10 @@ ISP-device ioctls (all follow the 1.2.5 `tx_isp_unlocked_ioctl`,
   cause is still open. GCC reorders the recovered statics after most code
   changes, so anchor-relative recovered accesses hit different neighbours
   in every build. WDR fusion is refused unless `t41_wdr_fusion_unsafe=1`.
+  `Tiziano_wdr_fusion_fpga` is the one T41 function left with zero-base
+  accesses (tests/ko_zerobase_baseline_t41.txt): not reachable with the
+  default parameter, and only on WDR sensor modes (none on our T41
+  cameras); open item, a full de-lift (openimp #1213).
 - **Device run 2026-10-12 (reload-fix module, 50 reload cycles, heap_watch=1
   heap_decoys=32).** No oops, no open framechan fds before any rmmod, snapshot
   200 after every cycle, `proc_watch_hits` and `heap_watch_hits` stayed 0. In 10

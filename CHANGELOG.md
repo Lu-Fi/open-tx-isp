@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-06: zero-base sites of #1213 documented as not reachable (openimp #1213)
+
+- The last two functions with $zero-relative accesses, T41 `Tiziano_wdr_fusion_fpga` (returns before them unless
+  the insmod-only `t41_wdr_fusion_unsafe=1`; WDR sensor modes only) and T23 `apical_isp_core_ops_s_ctrl` (sites need
+  the core pointer from a0, the callers pass 0 and only the seven image controls), carry a comment saying why they
+  cannot run, also in driver/t41/README.md and driver/t23/README.md. No code path changed; both stay in
+  tests/ko_zerobase_baseline_{t41,t23}.txt, any new zero-base site still fails the build.
+
 ## 2026-12-06: ae_speed=4 text and range on the SoCs without the T31 law (openimp #1231)
 
 - #1231 `ae_speed=4` runs as set 1 on T21 / T23 / T40 / T41 (the common `tx_isp_ae_speed_apply_words` takes 1..4,

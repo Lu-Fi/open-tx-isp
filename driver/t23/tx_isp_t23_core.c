@@ -33474,6 +33474,19 @@ static const char t23_jr_s33[] __attribute__((section(".rodata.t23_pf"))) = "tx_
 static const char t23_jr_s34[] __attribute__((section(".rodata.t23_pf"))) = "Ratio value overflow!!!\n";
 static const char t23_jr_s35[] __attribute__((section(".rodata.t23_pf"))) = "[ %s:%d ] copy error!!!\n";
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006854 origin=fragment_seed original=apical_isp_core_ops_s_ctrl */
+/*
+ * Zero-base sites not reachable, guarded (openimp #1213): `sw v0,380(zero)`
+ * x2 (vendor core +0x17c after tisp_cust_mode_s_ctrl, stock 0x76a0..0x76f4)
+ * and the HFLIP/VFLIP (0x980914/0x980915) `lwl/lwr 3..6(zero)` branch read
+ * the core as *(*(a0)+0xd4), and our callers pass a0 = 0.  Both callers
+ * (the isp-m0 SET_CONTROL ioctl and the ext-control path above) call this
+ * only for the seven image controls of regtrace_isp_m0_is_image_control()
+ * (brightness, contrast, saturation, sharpness, hue, highlight depress,
+ * backlight compensation), none of which reaches those branches (Unicorn
+ * run of all seven, #1213); flip has its own route.  The sites stay in
+ * tests/ko_zerobase_baseline_t23.txt; any new one fails the build.  A
+ * vendor-exact body needs a real core argument (whole s_ctrl de-lift).
+ */
 int32_t apical_isp_core_ops_s_ctrl(uintptr_t a0, uintptr_t a1, uint32_t a2)
 {
     uint32_t awb_cluster_buf[10];

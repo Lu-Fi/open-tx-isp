@@ -65794,6 +65794,18 @@ tisp_wdr_paixu0x74:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037be0 origin=fragment_seed original=Tiziano_wdr_fusion_fpga */
+/*
+ * Not reachable, guarded (openimp #1213): this raw lift still loads and
+ * stores relative to $zero (25 sites, e.g. `lhu v0,1744(zero)`, listed in
+ * tests/ko_zerobase_baseline_t41.txt).  It returns before any of them
+ * unless the insmod-only parameter t41_wdr_fusion_unsafe=1 (default 0,
+ * perm 0444, set by no thingino config) is given, and its only caller,
+ * tisp_wdr_process, runs for WDR sensor modes only, which no T41 camera of
+ * ours uses (gc5603, sc5336 linear).  Effect: no WDR fusion on a WDR mode
+ * (vendor a7149dfe 0x37c20 has it); a vendor-exact body needs a de-lift of
+ * the whole 0x2254-byte function.  Any new zero-base site still fails
+ * the build (tests/check_ko_zerobase.sh).
+ */
 int64_t Tiziano_wdr_fusion_fpga(uint32_t a0)
 {
     if (!t41_wdr_fusion_unsafe)
