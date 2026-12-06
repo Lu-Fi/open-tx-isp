@@ -8174,7 +8174,7 @@ int64_t printf_func_short(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_ae_ai_main_interrupt_static(void);
 int32_t tisp_ae_ai_sec_interrupt_static(void);
 int32_t tisp_ae_sensor_inform(uint32_t a0, uintptr_t a1, uintptr_t a2);
-int32_t tisp_ae_fps_calc_max_exp(int32_t arg1, int32_t* arg2, int32_t arg3);
+int32_t tisp_ae_fps_calc_max_exp(int32_t channel, int32_t *ae_ctx, int32_t fps);
 int64_t tisp_ae_par_calc(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_init_par_calc(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_main_deinit(void);
@@ -8724,7 +8724,7 @@ int32_t Tzn_Msca_Shd_osd(int32_t arg1, void* arg2);
 int32_t Tzn_Msca_Shd_line_chx(int32_t arg1, int32_t arg2, int32_t arg3);
 int64_t Tzn_Msca_addr_fifo_write(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 uint32_t Tzn_Msca_addr_fifo_read(uint32_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3);
-int32_t Tzn_Msca_addr_fifo_have_read(int32_t arg1, int32_t arg2);
+int32_t Tzn_Msca_addr_fifo_have_read(int32_t group, int32_t channel);
 int32_t tisp_tstp_reg_cfg(uint32_t a0);
 int64_t tisp_tstp_mark1_func(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uintptr_t arg4, uint32_t arg5, uintptr_t arg6);
 int32_t tisp_tstp_mark2_func(int32_t arg1, int32_t arg2, int16_t arg3, int16_t arg4, int16_t arg5, int16_t arg6, int16_t arg7);
@@ -8801,7 +8801,7 @@ int32_t tisp_g_Gamma(uint32_t a0, uint32_t a1);
 int tisp_s_wdr_en(char *arg1, int arg2, int arg3);
 int32_t tisp_g_wdr_en(uint32_t *wdr_en);
 int32_t tisp_set_bcsh_hue(uint32_t channel, uint32_t value);
-int32_t tisp_g_antiflick(int32_t arg1, int32_t *arg2);
+int32_t tisp_g_antiflick(int32_t channel, int32_t *attr_out);
 int64_t tisp_enable_tuning(void);
 int64_t tisp_s_antiflick(uint32_t a0, uintptr_t a1, uint32_t a2);
 int64_t tisp_s_autozoom_control(uint32_t use_s1, const uint32_t *req);
@@ -13748,6 +13748,7 @@ static void regtrace_isp_block_init_retry(const char *where)
 #define REGTRACE_T40_MSCA_UV_FIFO_WRITE_REG 0x16184U
 #define REGTRACE_T40_MSCA_UV_FIFO_CTRL_REG 0x16188U
 #define REGTRACE_T40_MSCA_UV_FIFO_READ_REG 0x1618cU
+#define REGTRACE_T40_MSCA_Y_FIFO_STATUS_REG 0x1617cU
 #define REGTRACE_T40_MSCA_CH_BANK_STRIDE 0x100U
 #define REGTRACE_T40_MSCA_SHADOW_CMD_REG 0x50320U
 #define REGTRACE_T40_MSCA_SHADOW_FIFO_REG 0x50324U
@@ -47979,36 +47980,52 @@ frame_channel_reqbufs0x3c4:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/* Driver buffer prefix after the user wire format, plus queue and state. */
+struct t40_frame_buffer_prefix {
+    struct tx_isp_frame_buffer_wire wire;
+    uint32_t queue;
+    uint32_t state;
+};
+
+/* The queue's timestamp-type word, which the OEM folds into the user flags. */
+struct t40_frame_queue_prefix {
+    uint32_t type;
+    uint8_t reserved[0x10];
+    uint32_t buffer_size;
+    uint32_t timestamp_type;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000eaa4 origin=model_output original=__fill_tisp_buffer */
 /*
- * OEM 0xe014: copy the driver buffer object (52 bytes + 0x3c/0x40) into the
- * 68-byte user struct and derive the user flags from the queue word at
- * queue+0x18 and the buffer state (1/3 queued -> 0x2, 4 done -> 0x4,
- * 5 error -> 0x44).  The earlier lift took &buf+0x44 instead of the queue
- * pointer stored there and ORed the list node at buf+0x5c into the flags.
+ * OEM 0xe014: copy the driver buffer's wire prefix and its two reserved
+ * words into the 68-byte user buffer, then rebuild the user flags from the
+ * queue timestamp type and the buffer state (1/3 queued, 4 done,
+ * 5 error -> ERROR|DONE).  The earlier lift used the address of the queue
+ * field instead of the pointer stored in it and ORed the queued-list link
+ * into the flags.
  */
 int32_t __fill_tisp_buffer(void *arg1, void *arg2)
 {
-    unsigned char *buf = arg1;
-    uint32_t *user = arg2;
-    uintptr_t queue = *(uint32_t *)(buf + 0x44);
-    uint32_t state = *(uint32_t *)(buf + 0x48);
+    struct t40_frame_buffer_prefix *buf = arg1;
+    struct tx_isp_frame_buffer_wire *user = arg2;
+    struct t40_frame_queue_prefix *queue = (void *)(uintptr_t)buf->queue;
+    uint32_t state = buf->state;
     uint32_t flags;
 
-    memcpy(user, buf, 0x34);
-    user[0x3c / 4] = *(uint32_t *)(buf + 0x3c);
-    user[0x40 / 4] = *(uint32_t *)(buf + 0x40);
+    memcpy(user, buf, TX_ISP_FRAME_BUFFER_PREFIX_BYTES);
+    user->reserved2 = buf->wire.reserved2;
+    user->reserved = buf->wire.reserved;
 
-    flags = user[3] & 0xffff1bb8U;
-    if (regtrace_is_kernel_ptr((void *)queue))
-        flags |= *(uint32_t *)(queue + 0x18);
+    flags = user->flags & TX_ISP_FRAME_FLAG_RETAIN_MASK;
+    if (regtrace_is_kernel_ptr(queue))
+        flags |= queue->timestamp_type;
     if (state == 1 || state == 3)
-        flags |= 0x2;
+        flags |= TX_ISP_FRAME_FLAG_QUEUED;
     else if (state == 4)
-        flags |= 0x4;
+        flags |= TX_ISP_FRAME_FLAG_DONE;
     else if (state == 5)
-        flags |= 0x44;
-    user[3] = flags;
+        flags |= TX_ISP_FRAME_FLAG_ERROR | TX_ISP_FRAME_FLAG_DONE;
+    user->flags = flags;
     return (int32_t)flags;
 }
 
@@ -61741,29 +61758,70 @@ tisp_ae_sensor_inform0x200:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000021868 origin=model_output original=tisp_ae_fps_calc_max_exp */
-int32_t tisp_ae_fps_calc_max_exp(int32_t arg1, int32_t* arg2, int32_t arg3)
-{
-    uint32_t shift;
+/* AE parameter block reached through AE context word +0x004: the Q-format
+ * shift the AE math applies (+0x00) and the WDR output mode the tuning
+ * controls read and write (+0x06). */
+struct t40_ae_param_view {
+    uint16_t shift;                 /* +0x00: fixed-point shift of the AE math */
+    uint8_t reserved_02[0x04];
+    uint16_t mode;                  /* +0x06: WDR output mode */
+};
+
+/* Per-channel sensor timing block reached through AE context word +0x13c:
+ * the tisp_par_info words tisp_ae_sensor_inform copies there (w2c/h46/h44). */
+struct t40_ae_timing_view {
+    uint32_t unknown_00;            /* +0x00 */
+    uint32_t fps;                   /* +0x04 = tisp_par_info w2c */
+    uint32_t total_height;          /* +0x08 = tisp_par_info h46 */
+    uint32_t total_width;           /* +0x0c = tisp_par_info h44 */
+};
+
+/* AE limit block reached through AE context word +0x000; this function
+ * subtracts word 0 from the line count. */
+struct t40_ae_limit_view {
+    uint32_t unknown_00;            /* +0x00 */
+};
+
+/* AE context the parameter builders pass around (pst{Main,Sec}AeOri). */
+struct t40_ae_ctx_view {
+    const struct t40_ae_limit_view *limit;   /* +0x000 */
+    const struct t40_ae_param_view *param;   /* +0x004 */
+    uint8_t reserved_008[0x134];
+    const struct t40_ae_timing_view *timing; /* +0x13c */
+};
+
+/* Frame-rate word of the per-channel AE cache, which the outer block
+ * mirrors (cache +0x500 -> outer +0x324). */
+struct t40_ae_cache_view {
+    uint8_t reserved_000[0x500];
     uint32_t fps;
+};
+
+/* OEM 0x21868 (tisp_ae_fps_calc_max_exp): longest integration time in lines
+ * at the requested frame rate. */
+int32_t tisp_ae_fps_calc_max_exp(int32_t channel, int32_t *ae_ctx, int32_t fps)
+{
+    const struct t40_ae_ctx_view *ctx = (const struct t40_ae_ctx_view *)ae_ctx;
+    uint32_t shift;
+    uint32_t total_height;
     uint32_t base_exp;
     uint32_t result;
     uintptr_t cache;
 
-    shift = *(uint16_t *)((char *)(*(uint32_t *)((char *)arg2 + 4)) + 0);
-    fps = *(uint32_t *)((char *)(*(uint32_t *)((char *)arg2 + 316)) + 8);
-    base_exp = *(uint32_t *)((char *)(*(uint32_t *)((char *)arg2 + 0)) + 0);
-    cache = regtrace_ae_cache_for_channel((uint32_t)arg1);
+    shift = ctx->param->shift;
+    total_height = ctx->timing->total_height;
+    base_exp = ctx->limit->unknown_00;
+    cache = regtrace_ae_cache_for_channel((uint32_t)channel);
     if (!regtrace_is_kernel_ptr((void *)cache))
         return 0;
 
     result = fix_point_div_32(shift,
                               fix_point_mult2_32(shift,
-                                                  fps << (shift & 0x1f),
-                                                  *(uint32_t *)(cache + 0x500)),
-                              arg3) >> (shift & 0x1f);
-    if (result >= fps - base_exp)
-        return result - (fps - base_exp);
+                                                 total_height << (shift & 0x1f),
+                                                 ((const struct t40_ae_cache_view *)(uintptr_t)cache)->fps),
+                              fps) >> (shift & 0x1f);
+    if (result >= total_height - base_exp)
+        return result - (total_height - base_exp);
 
     return 0;
 }
@@ -64775,11 +64833,6 @@ struct t40_ae_outer_view {
     uint32_t fps;
 };
 
-struct t40_ae_cache_view {
-    uint8_t reserved_000[0x500];
-    uint32_t fps;
-};
-
 struct t40_ae_showpar_view {
     uint32_t buffer[2];         /* [0] main, [1] secondary channel */
 };
@@ -64842,29 +64895,21 @@ int tisp_ae_param_array_set(int param_type, void *buffer, int *size)
     return 0;
 }
 
+/* AE context word at +0x118: pointer to the word the AE IR-enable update writes. */
+struct t40_ae_ir_view {
+    uint8_t reserved_000[0x118];
+    uint32_t *ir_enable;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029254 origin=fragment_seed original=tisp_ae_ir_en_update */
 int32_t* tisp_ae_ir_en_update(uint32_t a0, uint32_t a1)
 {
-    uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
-    uint32_t ra = 0;
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&isp_memopt;
-    if (a0 != 0) { goto tisp_ae_ir_en_update0x1c; }
-
-    v0 = ((char *)&pstMainAeOri);
-
-tisp_ae_ir_en_update0x10:
-    v0 = *(uint32_t *)((char *)v0 + 280);
+    struct t40_ae_ir_view *ctx =
+        (struct t40_ae_ir_view *)(a0 == 0 ? pstMainAeOri_storage : pstSecAeOri_storage);
+    uint32_t *v0 = ctx->ir_enable;
 
     /* #189: delay slot of the OEM `jr ra`; the lift put the return in front of it and lost this statement */
-    *(uint32_t *)((char *)v0 + 0) = a1;
-    return (int32_t*)v0;
-
-tisp_ae_ir_en_update0x1c:
-    v0 = (uintptr_t *)((char *)&pstSecAeOri);
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_ir_en_update", "0x10"); else { __lg--; goto tisp_ae_ir_en_update0x10; } }
-
+    *v0 = a1;
     return (int32_t*)v0;
 }
 
@@ -83160,29 +83205,19 @@ uint8_t lce_compress_data_part_1(const int16_t *src, uint8_t *dst)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000049394 origin=model_output original=get_distance_1dim */
-uint32_t get_distance_1dim(int32_t *arg1, int32_t *arg2, int32_t arg3)
+uint32_t get_distance_1dim(int32_t *left_hist, int32_t *right_hist, int32_t bin_count)
 {
-    uint32_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t distance = 0;
+    int32_t i;
 
-    while ((int32_t)v1 < arg3) {
-        int32_t t0 = arg1[0];
-        int32_t a3_val = arg2[0];
-        int32_t *t1;
+    for (i = 0; i < bin_count; i++) {
+        uint32_t left = (uint32_t)left_hist[i];
+        uint32_t right = (uint32_t)right_hist[i];
 
-        if ((uint32_t)a3_val < (uint32_t)t0) {
-            t1 = t0 - a3_val;
-        } else {
-            t1 = a3_val - t0;
-        }
-
-        v0 = (void *)(uintptr_t)((uintptr_t)v0 + ((uint32_t)t1));
-        v1 = (void *)(uintptr_t)((uintptr_t)v1 + (1));
-        arg1 += 1;
-        arg2 += 1;
+        distance += left > right ? left - right : right - left;
     }
 
-    return (uintptr_t)v0 >> 9;
+    return distance >> 9;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000493dc origin=fragment_seed original=lce_hist_filter_and_judge */
@@ -107829,27 +107864,26 @@ Tzn_Msca_addr_fifo_read0xfc:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006d6e4 origin=model_output original=Tzn_Msca_addr_fifo_have_read */
-int32_t Tzn_Msca_addr_fifo_have_read(int32_t arg1, int32_t arg2)
+int32_t Tzn_Msca_addr_fifo_have_read(int32_t group, int32_t channel)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     uint32_t status = 0;
-    uint32_t group = (uint32_t)arg1;
-    uint32_t channel = (uint32_t)arg2;
     uint32_t bank;
 
-    if (group > 1 || channel >= 3)
+    if ((uint32_t)group > 1 || (uint32_t)channel >= 3)
         return 0;
 
-    bank = (group << 12) + channel * REGTRACE_T40_MSCA_CH_BANK_STRIDE;
-    if (regtrace_core_read(0x1617cU + bank, &status))
+    bank = ((uint32_t)group << 12) + (uint32_t)channel * REGTRACE_T40_MSCA_CH_BANK_STRIDE;
+    if (regtrace_core_read(REGTRACE_T40_MSCA_Y_FIFO_STATUS_REG + bank, &status))
         status = 0;
     regtrace_tzn_fifo_have_read_count++;
-    regtrace_tzn_fifo_last_group = group;
-    regtrace_tzn_fifo_last_channel = channel;
+    regtrace_tzn_fifo_last_group = (uint32_t)group;
+    regtrace_tzn_fifo_last_channel = (uint32_t)channel;
     regtrace_tzn_fifo_last_have_read = (status >> 8) & 0xf;
     return regtrace_tzn_fifo_last_have_read ? 1 : 0;
 #else
-    uint32_t addr = ((uint32_t)arg2 << 8) + 0x1617c + ((uint32_t)arg1 << 12);
+    uint32_t addr = ((uint32_t)channel << 8) + REGTRACE_T40_MSCA_Y_FIFO_STATUS_REG +
+                    ((uint32_t)group << 12);
     uint32_t result = system_reg_read(addr);
     uint32_t extracted = (result >> 8) & 0xf;
     return extracted != 0 ? 1 : 0;
@@ -110340,29 +110374,47 @@ int32_t tisp_set_bcsh_hue(uint32_t channel, uint32_t value)
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000072b64 origin=model_output original=tisp_g_antiflick */
-int32_t tisp_g_antiflick(int32_t arg1, int32_t *arg2)
-{
-    /* Hand translation of OEM 0x73584: flags = *(u16 **)(p+312); if (!flags) return 0 (attr untouched);
-     * en == 0 -> mode 0, freq 0; else mode = flags[1] ? 1 : 2, freq = (u8)(*(u32 **)(p+316))[0].
-     * The lift used p+312 itself as the flag array and stored the p+316 pointer as the frequency. */
-    uint8_t *p = (uint8_t *)tisp_ae_param_now_get(arg1);
-    uint16_t *flags;
-    uint32_t *fq;
+/* Pointer-table tail of an AE context (pst{Main,Sec}AeOri) carrying the
+ * antiflicker parameters filled by the AE parameter transmit path. */
+struct t40_ae_antiflick_par {
+    uint32_t reserved[78];          /* AE parameter words */
+    const uint16_t *flags;          /* {enable, is_50hz} */
+    const uint32_t *freq;           /* {frequency, ...} */
+};
 
-    if (!regtrace_is_kernel_ptr_any(p) || !regtrace_is_kernel_ptr_any(arg2))
+/* Antiflicker attribute returned through the control call. */
+struct t40_antiflick_attr {
+    uint32_t mode;                  /* 0 = off, 1 = 50 Hz, 2 = 60 Hz/auto */
+    uint8_t freq;                   /* current frequency in Hz */
+    uint8_t reserved[3];
+};
+
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000072b64 origin=model_output original=tisp_g_antiflick */
+int32_t tisp_g_antiflick(int32_t channel, int32_t *attr_out)
+{
+    /* OEM 0x73584: the AE context's flag pointer is NULL -> attr untouched; a disabled
+     * flag word yields mode 0/freq 0, otherwise mode 1 (50 Hz) / 2 (60 Hz) and the
+     * first word of the frequency block as byte.  The lift used the context words
+     * themselves as the flag array and stored the frequency pointer. */
+    struct t40_ae_antiflick_par *par =
+        (struct t40_ae_antiflick_par *)(void *)tisp_ae_param_now_get(channel);
+    struct t40_antiflick_attr *attr = (struct t40_antiflick_attr *)(void *)attr_out;
+    const uint16_t *flags;
+    const uint32_t *freq;
+
+    if (!regtrace_is_kernel_ptr_any(par) || !regtrace_is_kernel_ptr_any(attr_out))
         return 0;
-    flags = *(uint16_t **)(p + 312);
-    fq = *(uint32_t **)(p + 316);
+    flags = par->flags;
+    freq = par->freq;
     if (!regtrace_is_kernel_ptr_any(flags))
         return 0;
     if (flags[0] == 0) {
-        arg2[0] = 0;
-        *((uint8_t *)arg2 + 4) = 0;
+        attr->mode = 0;
+        attr->freq = 0;
         return 0;
     }
-    arg2[0] = flags[1] ? 1 : 2;
-    *((uint8_t *)arg2 + 4) = regtrace_is_kernel_ptr_any(fq) ? (uint8_t)fq[0] : 0;
+    attr->mode = flags[1] ? 1 : 2;
+    attr->freq = regtrace_is_kernel_ptr_any(freq) ? (uint8_t)freq[0] : 0;
     return 0;
 }
 
@@ -111600,30 +111652,35 @@ int64_t tisp_set_wdr_output_mode(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007542c origin=model_output original=tisp_get_wdr_output_mode */
-int32_t tisp_get_wdr_output_mode(int32_t arg1, uint32_t *arg2)
-{
-    int32_t var_20 = 2668;
-    char var_29d8[10664];
-    int32_t *result;
-    uint32_t *v0;
-    int32_t *a2_local;
+/* WDR parameter block tisp_wdr_param_array_get fills: only the per-channel
+ * output-mode byte after the 1312-byte data area is used here. */
+struct t40_wdr_param_block {
+    uint8_t data[1312];
+    int8_t output_mode[2];          /* +0x520: 0/1/2 accepted, 3 = linear */
+    uint8_t rest[10664 - 1314];
+};
 
-    result = tisp_wdr_param_array_get(arg1, &var_29d8, &var_20);
-    a2_local = &result;
-    
-    v0 = (uintptr_t *)var_29d8[arg1 + 1312];
-    
-    if (v0 == 2) {
-        *arg2 = v0;
-    } else if (v0 == 3) {
-        *arg2 = 0;
-    } else if (v0 != 1) {
-        isp_printf(1, "The change mode is not supported.\n", a2_local);
+/* OEM 0x7542c (tisp_get_wdr_output_mode): report the stored WDR output mode;
+ * an unsupported word is only logged and leaves the output alone. */
+int32_t tisp_get_wdr_output_mode(int32_t channel, uint32_t *mode_out)
+{
+    int32_t size = 2668;            /* output-only, the getter overwrites it */
+    struct t40_wdr_param_block block;
+    int32_t status;
+    int8_t mode;
+
+    status = tisp_wdr_param_array_get(channel, &block, &size);
+    mode = block.output_mode[channel];
+
+    if (mode == 2) {
+        *mode_out = mode;
+    } else if (mode == 3) {
+        *mode_out = 0;
+    } else if (mode != 1) {
+        isp_printf(1, "The change mode is not supported.\n", &status);
     } else {
-        *arg2 = v0;
+        *mode_out = mode;
     }
-    
     return 0;
 }
 
@@ -112282,31 +112339,18 @@ send:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000760c8 origin=fragment_seed original=isp_fw_process1 */
+/*
+ * Firmware event kthread body for the second channel: pump channel 1 until
+ * the thread is asked to stop (counterpart of isp_fw_process() below).
+ */
 int32_t isp_fw_process1(void)
 {
-    uint32_t *a0 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    for (;;) {
+        if (private_kthread_should_stop() != 0)
+            return 0;
 
-    s1 = (uintptr_t *)&tisp_fw_process;
-    s0 = (uintptr_t *)&private_kthread_should_stop;
-
-isp_fw_process10x20:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kthread_should_stop)(a0);
-
-    if (v0 == 0) { goto isp_fw_process10x44; }
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-isp_fw_process10x44:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_fw_process)(1);
-
-    goto isp_fw_process10x20;
-
-    return 0;
+        tisp_fw_process(1);
+    }
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007611c origin=fragment_seed original=isp_fw_process */
