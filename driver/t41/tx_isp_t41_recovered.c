@@ -5320,7 +5320,7 @@ int private_i2c_register_driver(struct module *owner,
 struct i2c_client * private_i2c_new_device(struct i2c_adapter *adap, struct i2c_board_info const *info);
 void private_i2c_unregister_device(struct i2c_client *client);
 int private_gpio_direction_input(unsigned int gpio);
-int32_t private_gpio_set_debounce(uint32_t a0, uint32_t a1);
+int32_t private_gpio_set_debounce(uint32_t gpio, uint32_t debounce);
 unsigned long long private_sched_clock(void);
 bool private_try_module_get(struct module *module);
 int private_request_module(bool wait, const char *fmt, ...);
@@ -6038,7 +6038,7 @@ int32_t tisp_ae_api_get_exp_list(uint32_t a0, uintptr_t a1, uintptr_t a2);
 int32_t tisp_ae_api_get_flicker_flag(uintptr_t cache_slot, uintptr_t out);
 int32_t tisp_ae_algo_init(uint32_t a0, uint32_t a1, uintptr_t a2);
 void* tisp_ae_algo_handle(uint32_t a0, uintptr_t a1);
-int32_t tisp_ae_algo_deinit_internal(uint32_t a0);
+int32_t tisp_ae_algo_deinit_internal(uint32_t *slot);
 int32_t tisp_ae_api_get_faceae(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_sepc_area(uint32_t a0, uintptr_t a1);
 int32_t tisp_ae_api_get_gobal_roi_luma(int32_t arg1, int32_t *arg2, int32_t *arg3);
@@ -6055,7 +6055,7 @@ int32_t tisp_ae_get_converge_step(struct t41_ae_bank **bank_slot,
 int32_t tisp_ae_set_converge_step(struct t41_ae_bank **bank_slot,
                                   const struct t41_ae_converge_steps *steps);
 int64_t tisp_ae_api_set_fps(uint32_t a0, uintptr_t a1);
-int32_t tisp_ae_api_get_fps(uint32_t a0, uintptr_t a1);
+int32_t tisp_ae_api_get_fps(uint32_t channel, uint32_t *fps);
 int32_t tisp_af_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_af_pm_resume(void);
 int32_t tisp_af_pm_suspend(uint32_t a0, uintptr_t a1);
@@ -6076,7 +6076,7 @@ int32_t tisp_af_api_get_weight(uint32_t a0);
 int32_t tisp_af_api_get_metric(uint32_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3);
 int32_t tisp_af_api_get_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_af_api_set_attr(uint32_t a0, uint32_t a1);
-int32_t tisp_af_api_get_statis_info(uint32_t a0);
+int32_t tisp_af_api_get_statis_info(uint32_t unused_channel);
 int32_t tisp_awb_pm_get_regsize(uint32_t channel, uint32_t *regsize);
 int32_t tisp_awb_pm_resume(void);
 int32_t tisp_awb_pm_suspend(uint32_t a0, uintptr_t a1);
@@ -6147,7 +6147,7 @@ int32_t tisp_gib_param_array_set(uint32_t channel, const void *in_buf);
 int32_t tisp_gib_ae_write_dgain(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
 int32_t tisp_gib_api_set_blc(uint32_t a0, uintptr_t a1);
 int32_t tisp_gib_api_get_blc(uint32_t a0, uintptr_t a1);
-int32_t tisp_lsc_pm_get_regsize(uint32_t a0, uintptr_t a1);
+int32_t tisp_lsc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_lsc_pm_suspend(uint32_t a0, uintptr_t a1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t lsc_exchange_data_constprop_1(uintptr_t base, uint32_t index_a, uint32_t index_b) __asm__("lsc_exchange_data.constprop.1");
@@ -6174,7 +6174,7 @@ int32_t lsc_exchange_data(uintptr_t base, uint32_t index_a, uint32_t index_b);
 int64_t tisp_lsc_mirror_flip(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t tisp_lsc_dn_params_refresh(uint32_t a0);
 int32_t tisp_lsc_param_array_set(uint32_t a0, uint32_t a1, uint32_t a2);
-int32_t tisp_get_lsc_error(uint32_t a0, uintptr_t a1);
+int32_t tisp_get_lsc_error(uint32_t channel, uint8_t *error);
 int32_t tisp_blc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_blc_pm_resume(void);
 int32_t tisp_blc_pm_suspend(uint32_t a0, uintptr_t a1);
@@ -6297,9 +6297,9 @@ int32_t tisp_lce_clr_ram_part_0(void) __asm__("tisp_lce_clr_ram.part.0");
 #endif
 int32_t tisp_lce_clr_ram_part_0(void);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-uint8_t lce_compress_data_part_1(uintptr_t a0, uint32_t a1) __asm__("lce_compress_data.part.1");
+uint8_t lce_compress_data_part_1(uintptr_t src_addr, uint8_t *dst) __asm__("lce_compress_data.part.1");
 #endif
-uint8_t lce_compress_data_part_1(uintptr_t a0, uint32_t a1);
+uint8_t lce_compress_data_part_1(uintptr_t src_addr, uint8_t *dst);
 int64_t get_distance_1dim(uintptr_t a0, uintptr_t a1, uint32_t a2);
 int64_t lce_hist_filter_and_judge(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 uint32_t lce_head_tail_search(int32_t *arg1, int32_t arg2, int32_t arg3, uint32_t *arg4);
@@ -6334,7 +6334,7 @@ int32_t tisp_lce_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_lce_get_debug(void);
 int32_t tisp_defog_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_defog_pm_suspend(uint32_t a0, uintptr_t a1);
-int32_t dfg_array_cmp(char *arg1, char *arg2, int32_t arg3);
+int32_t dfg_array_cmp(char *first, char *second, int32_t limit);
 int32_t tisp_defog_max_filter(uint32_t a0, uint32_t a1);
 int32_t tisp_defog_img_filter9(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int64_t tisp_defog_img_filter25(uintptr_t a0, uint32_t a1, uintptr_t a2);
@@ -6475,7 +6475,7 @@ int32_t tisp_cdns_intp(uint32_t a0, uint32_t a1);
 int32_t tisp_cdns_all_reg_refresh(uint32_t a0, uint32_t a1);
 int32_t tisp_cdns_intp_reg_refresh(uint32_t channel, uint32_t gain);
 int64_t tisp_cdns_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2);
-int32_t tisp_cdns_refresh(uint32_t a0, uint32_t a1);
+int32_t tisp_cdns_refresh(uint32_t channel, uint32_t gain);
 int32_t tisp_cdns_init(uint32_t a0);
 int32_t tisp_cdns_deinit(uint32_t a0);
 int32_t tisp_cdns_dn_params_refresh(uint32_t a0);
@@ -6685,7 +6685,7 @@ int32_t tisp_tmo_fpga(uint32_t a0);
 int32_t sub_69320(uint32_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3, uintptr_t arg4, uint32_t arg5, uint32_t arg6, uint32_t arg7, uint32_t arg8, uint32_t arg9, uint32_t arg10, uintptr_t arg11, uint32_t arg12, uint32_t arg13);
 int32_t tisp_tmo_ram_reg_refresh(uint32_t a0);
 int32_t tisp_tmo_process(uint32_t a0);
-int32_t tisp_tmo_pm_resume(uint32_t a0);
+int32_t tisp_tmo_pm_resume(uint32_t channel);
 int32_t tisp_tmo_faceae_reg_refresh(uint32_t a0);
 int32_t tisp_tmo_default_reg_refresh(uint32_t a0);
 uint32_t tisp_tmo_get_data(uint32_t a0, uintptr_t a1);
@@ -6739,7 +6739,7 @@ int32_t tisp_set_brightness(uint32_t channel, uint32_t value);
 int32_t tisp_set_sharpness(uint32_t channel, uint32_t value);
 int32_t tisp_set_saturation(uint32_t channel, uint32_t value);
 int32_t tisp_set_contrast(uint32_t channel, uint32_t value);
-int32_t tisp_set_hue(uint32_t a0, uint32_t a1);
+int32_t tisp_set_hue(uint32_t channel, uint32_t value);
 int32_t tisp_set_csc_attr(uint32_t channel, uintptr_t csc_attr);
 int32_t tisp_get_csc_attr(void);
 int64_t tisp_g_ccm_attr(uint32_t a0, uint32_t a1);
@@ -6757,7 +6757,7 @@ int tisp_g_mscaler_mask_block_attr(int arg1, char * arg2);
 struct t41_osd_attr_request;
 int32_t tisp_s_osd_attr(uint32_t unused,
                         const struct t41_osd_attr_request *request);
-int32_t tisp_g_osd_attr(uint32_t a0, uintptr_t a1);
+int32_t tisp_g_osd_attr(uint32_t unused, struct t41_osd_attr_request *request);
 int32_t tisp_s_osd_block_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_g_osd_block_attr(int32_t arg1, char *arg2);
 int32_t tisp_s_draw_block_attr(uint32_t a0, uintptr_t a1);
@@ -8006,23 +8006,11 @@ int private_gpio_direction_input(unsigned int gpio)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000099c origin=fragment_seed original=private_gpio_set_debounce */
-int32_t private_gpio_set_debounce(uint32_t a0, uint32_t a1)
+int32_t private_gpio_set_debounce(uint32_t gpio, uint32_t debounce)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *t9 = 0;
-    uint32_t *v0 = 0;
+    struct gpio_desc *desc = gpio_to_desc(gpio);
 
-    local_10 = a1;
-    v0 = (unsigned int *)gpio_to_desc(a0);
-
-    t9 = (uint32_t *)&gpiod_set_debounce;
-
-    a1 = local_10;
-    a0 = v0;
-
-    return gpiod_set_debounce((void *)(uintptr_t)a0, a1);
-
-    return 0;
+    return gpiod_set_debounce(desc, debounce);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000009d0 origin=fragment_seed original=private_sched_clock */
@@ -53390,24 +53378,14 @@ tisp_ae_algo_handle0x7d4:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002c894 origin=fragment_seed original=tisp_ae_algo_deinit_internal */
-int32_t tisp_ae_algo_deinit_internal(uint32_t a0)
+/*
+ * The OEM deinit clears a custom-algorithm slot once it has reached state 1.
+ * The recovered baseline takes the slot address directly and reports 0.
+ */
+int32_t tisp_ae_algo_deinit_internal(uint32_t *slot)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = ((char *)&ta_custom_en);
-
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    v0 = 1;
-
-    if (v1 != v0) { goto tisp_ae_algo_deinit_internal0x24; }
-
-    *(uint32_t *)((char *)a0 + 0) = 0;
-
-tisp_ae_algo_deinit_internal0x24:
-
-    /* asm: 2c8bc:	00000000 	nop */
-
+    if (*slot == 1)
+        *slot = 0;
     return 0;
 }
 
@@ -53853,22 +53831,22 @@ tisp_ae_api_set_fps0x6c:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/* One channel's 160-byte tisp_par_info[] slot, as far as the frame-rate word. */
+struct t41_channel_par_fps {
+    uint8_t pad_00[0x30];
+    uint32_t fps;           /* frame rate latched by tisp_ae_api_set_fps() */
+    uint8_t pad_34[0xa0 - 0x34];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002cdfc origin=fragment_seed original=tisp_ae_api_get_fps */
-int32_t tisp_ae_api_get_fps(uint32_t a0, uintptr_t a1)
+int32_t tisp_ae_api_get_fps(uint32_t channel, uint32_t *fps)
 {
-    uint32_t a2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t slot = (uintptr_t)(void *)tisp_par_info_storage +
+                     channel * sizeof(struct t41_channel_par_fps);
+    const uint32_t *fps_word = (const uint32_t *)(const void *)
+        (slot + offsetof(struct t41_channel_par_fps, fps));
 
-    v0 = 160;
-    a2 = a0 * (uintptr_t)v0;
-    v1 = (unsigned int *)&tisp_par_info;
-    a0 = a2 + (uintptr_t)v1;
-
-    v0 = *(uint32_t *)((char *)a0 + 48);
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    *fps = *fps_word;
 
     return 0;
 }
@@ -55082,24 +55060,13 @@ int32_t tisp_af_api_set_attr(uint32_t channel_and_tmp, uint32_t in_attr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002e84c origin=fragment_seed original=tisp_af_api_get_statis_info */
-int32_t tisp_af_api_get_statis_info(uint32_t a0)
+/*
+ * The stock getter copies the 5400-byte AF statistics block through the
+ * channel's buffer info as a tail call.  The recovered baseline carries no
+ * copy, so GCC drops the dead loads and only the success status remains.
+ */
+int32_t tisp_af_api_get_statis_info(uint32_t unused_channel)
 {
-    uint32_t a1 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = ((char *)&af_info);
-
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    v1 = a1;
-    t9 = (uint32_t *)&memcpy;
-    a1 = *(uint32_t *)((char *)v0 + 4);
-
-    /* asm: 2e874:	03200408 	jr.hb	t9 */
-
-    a0 = v1;
-
     return 0;
 }
 
@@ -60658,21 +60625,21 @@ tisp_gib_api_get_blc0x50:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000033db0 origin=fragment_seed original=tisp_lsc_pm_get_regsize */
-int32_t tisp_lsc_pm_get_regsize(uint32_t a0, uintptr_t a1)
+int32_t tisp_lsc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    uint32_t *size = (void *)a1;
-    if (a0 || !t41_kernel_data_ptr(size)) return -EINVAL;
-    *size += 64;
+    /*
+     * LSC's contribution to the ISP suspend buffer: 64 bytes.
+     */
+    if (unused_channel || !t41_kernel_data_ptr(regsize)) return -EINVAL;
+    *regsize += 64;
     return 0;
 #else
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    v0 = v0 + 64;
-    *(uint32_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    /*
+     * Bare build without the kernel-tree guard: the OEM callback adds
+     * the same 64 bytes to the size counter.
+     */
+    *regsize += 64;
 
     return 0;
 #endif
@@ -62865,21 +62832,23 @@ tisp_lsc_param_array_set0x194:
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000036180 origin=fragment_seed original=tisp_get_lsc_error */
-int32_t tisp_get_lsc_error(uint32_t a0, uintptr_t a1)
+/* OEM tisp_get_lsc_error: copy the channel's LSC diagnostic byte out. */
+int32_t tisp_get_lsc_error(uint32_t channel, uint8_t *error)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    return t41_native_lsc_diagnostic(a0, (void *)a1);
+    return t41_native_lsc_diagnostic(channel, error);
 #else
-    uintptr_t *v0 = 0;
+    /*
+     * Legacy fallback, kept from the OEM pointer signature: the first
+     * argument is the context-table slot, whose word points at the
+     * per-channel LSC context.  The diagnostic byte sits at 0x6c35 in
+     * the 0x6c38-byte context; the REGTRACE build above reaches the
+     * same byte through the live runtime object.
+     */
+    const uint8_t *info = (const uint8_t *)(uintptr_t)
+        *(const uint32_t *)(const void *)(uintptr_t)channel;
 
-    v0 = ((char *)&lsc_info);
-
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    v0 = *(uint8_t *)((char *)v0 + 27701);
-    *(uint8_t *)((char *)a1 + 0) = v0;
-
-    v0 = 0;
+    *error = info[0x6c35];
 
     return 0;
 #endif
@@ -73666,27 +73635,27 @@ tisp_lce_clr_ram_part_00x38:
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043490 origin=fragment_seed original=lce_compress_data.part.1 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-uint8_t lce_compress_data_part_1(uintptr_t a0, uint32_t a1) __asm__("lce_compress_data.part.1");
+uint8_t lce_compress_data_part_1(uintptr_t src_addr, uint8_t *dst) __asm__("lce_compress_data.part.1");
 #endif
-uint8_t lce_compress_data_part_1(uintptr_t a0, uint32_t a1)
+uint8_t lce_compress_data_part_1(uintptr_t src_addr, uint8_t *dst)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t end = src_addr + 64;
+    uint8_t value = 0;
 
-    v1 = a0 + 64;
+    /*
+     * The LCE packet keeps the low half of every other 32-bit source
+     * word: 16 samples at a 4-byte stride, with the low two bits
+     * dropped and the remaining 8 bits packed as one byte per sample.
+     * The source address stays an integer because that is how the OEM
+     * walks the register block; 64 bytes in, 16 packed bytes out.
+     */
+    do {
+        value = (uint8_t)(*(const uint16_t *)src_addr >> 2);
+        src_addr += 4;
+        *dst++ = value;
+    } while (src_addr != end);
 
-lce_compress_data_part_10x4:
-    v0 = *(uint16_t *)((char *)a0 + 0);
-    a0 = a0 + 4;
-    a1 = a1 + 1;
-    v0 = (uintptr_t)v0 >> 2;
-
-    *(uint8_t *)((char *)a1 + -1) = v0;
-    if (a0 != v1) { goto lce_compress_data_part_10x4; }
-
-    /* asm: 434b0:	00000000 	nop */
-
-    return (uint8_t)v0;
+    return value;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000434b4 origin=fragment_seed original=get_distance_1dim */
@@ -78262,23 +78231,29 @@ tisp_defog_pm_suspend0x68:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000473d0 origin=model_output original=dfg_array_cmp */
-int32_t dfg_array_cmp(char *arg1, char *arg2, int32_t arg3)
+/* dfg_array_cmp - scan two byte buffers until they differ.
+ *
+ * Returns 1 when the cursors start out `limit` bytes apart (nothing gets
+ * compared), otherwise 0 at the first differing sign-extended byte.  The
+ * distance is checked once, before the scan; the scan loop itself stops
+ * only on a byte difference.
+ */
+int32_t dfg_array_cmp(char *first, char *second, int32_t limit)
 {
-    char *v0 = arg1;
-    int32_t a3_val, v1_val;
-    
-    /* Check if arg1 - arg2 >= arg3 (length mismatch) */
-    if ((v0 - arg2) >= arg3)
+    char *scan = first;
+    int32_t scan_byte, other_byte;
+
+    if ((scan - second) >= limit)
         return 1;
-    
+
     do {
-        /* Sign-extend byte comparison */
-        a3_val = (int8_t)*v0;
-        v1_val = (int8_t)*arg2;
-        v0++;
-        arg2++;
-    } while (a3_val == v1_val);
-    
+        /* Sign-extended byte comparison (lb); both cursors advance. */
+        scan_byte = (int8_t)*scan;
+        other_byte = (int8_t)*second;
+        scan++;
+        second++;
+    } while (scan_byte == other_byte);
+
     return 0;
 }
 
@@ -92499,21 +92474,21 @@ int64_t tisp_cdns_par_refresh(uint32_t index, uint32_t value, uint32_t threshold
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000581e0 origin=fragment_seed original=tisp_cdns_refresh */
-int32_t tisp_cdns_refresh(uint32_t a0, uint32_t a1)
+int32_t tisp_cdns_refresh(uint32_t channel, uint32_t gain)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    return tisp_cdns_par_refresh(a0, a1, *(uint32_t *)(void *)gain_thres);
+    /* The gain_thres blob's first word is the CDNS EV deadband. */
+    return tisp_cdns_par_refresh(channel, gain,
+                                *(const uint32_t *)(const void *)gain_thres);
 #else
-    uint32_t a2 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-
-    v0 = (unsigned int *)&sclk_name;
-    t9 = (uint32_t *)&tisp_cdns_par_refresh;
-
-    /* asm: 581ec:	03200408 	jr.hb	t9 */
-
-    a2 = *(uint32_t *)((char *)((char *)&gain_thres));
+    /*
+     * Bare OEM build: this thunk tail-jumps into tisp_cdns_par_refresh
+     * with the same channel/gain and the first gain_thres word as the
+     * third (threshold) argument.  The lifted fragment retained only
+     * the return value.
+     */
+    (void)channel;
+    (void)gain;
 
     return 0;
 #endif
@@ -106993,22 +106968,16 @@ int32_t tisp_tmo_process(uint32_t a0)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000698ac origin=fragment_seed original=tisp_tmo_pm_resume */
-int32_t tisp_tmo_pm_resume(uint32_t a0)
+/* OEM tisp_tmo_pm_resume: reload the TMO RAM, then flip the statistics
+ * bank and commit the curve.  The two control words share the upper
+ * half kept in reg_base. */
+int32_t tisp_tmo_pm_resume(uint32_t channel)
 {
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t reg_base = 0x10000;
 
-    s1 = 65536;
-    s0 = (unsigned int *)&system_reg_write;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_tmo_ram_reg_refresh)(a0);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 | 57392, 1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 | 57396, 1);
-
-    v0 = 0;
+    tisp_tmo_ram_reg_refresh(channel);
+    system_reg_write(reg_base | 0xe030, 1);
+    system_reg_write(reg_base | 0xe034, 1);
 
     return 0;
 }
@@ -109110,21 +109079,21 @@ int32_t tisp_set_contrast(uint32_t channel, uint32_t value)
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006c5b4 origin=fragment_seed original=tisp_set_hue */
-int32_t tisp_set_hue(uint32_t a0, uint32_t a1)
+/* OEM tisp_set_hue: store the hue byte and refresh the BCSH hue stage. */
+int32_t tisp_set_hue(uint32_t channel, uint32_t value)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     uint8_t *attrs = (uint8_t *)(uintptr_t)tisp_tattr;
 
-    if (a0 != 0 || !t41_kernel_data_ptr(attrs))
+    if (channel != 0 || !t41_kernel_data_ptr(attrs))
         return -EINVAL;
-    attrs[a0 + 12U] = a1 & 0xffU;
-    return t41_bcsh_api_set(3, a1);
+    attrs[channel + 12U] = value & 0xffU;  /* hue byte */
+    return t41_bcsh_api_set(3, value);
 #else
-    uintptr_t *v0 = 0;
+    /* Legacy fallback: keep the one-argument BCSH hue refresh. */
 
-    *(uint8_t *)((char *)((*(uint32_t *)((char *)((char *)&tisp_tattr))) + a0) + 12) = a1;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_api_set_hue)(a0);
+    *(uint8_t *)((char *)((*(uint32_t *)((char *)((char *)&tisp_tattr))) + channel) + 12) = value;
+    (void)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_api_set_hue)(channel);
 
     return 0;
 #endif
@@ -109946,21 +109915,15 @@ int32_t tisp_s_osd_attr(uint32_t unused,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006d07c origin=fragment_seed original=tisp_g_osd_attr */
-int32_t tisp_g_osd_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_osd_attr(uint32_t unused, struct t41_osd_attr_request *request)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t41_osd_attr_shadow *shadow = (void *)0;
 
-    v0 = 0x0;
+    (void)unused;
 
-    v1 = *(uint8_t *)((char *)v0 + 2640);
-    *(uint32_t *)((char *)a1 + 0) = v1;
-    v1 = *(uint8_t *)((char *)v0 + 2641);
-    *(uint32_t *)((char *)a1 + 4) = v1;
-    v0 = *(uint8_t *)((char *)v0 + 2642);
-    *(uint32_t *)((char *)a1 + 8) = v0;
-
-    v0 = 0;
+    request->osd_type = shadow->type;
+    request->argb_type = shadow->order;
+    request->alpha_disable = shadow->alpha_disable;
 
     return 0;
 }
