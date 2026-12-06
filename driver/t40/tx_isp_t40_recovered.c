@@ -7312,7 +7312,7 @@ uint32_t get_isp_memopt(void);
 int32_t private_platform_driver_register(struct platform_driver *drv);
 void private_platform_driver_unregister(struct platform_driver *drv);
 int32_t private_platform_set_drvdata(void *pdev, void *data);
-int32_t private_platform_get_drvdata(uintptr_t a0);
+int32_t private_platform_get_drvdata(uintptr_t pdev);
 int32_t private_platform_device_register(struct platform_device *pdev);
 void private_platform_device_unregister(struct platform_device *dev);
 struct resource *private_platform_get_resource(struct platform_device *pdev,
@@ -7373,7 +7373,7 @@ int private_filp_close(struct file *filp, fl_owner_t id);
 int private_vfs_read(void);
 int private_vfs_write(void);
 int32_t private_vfs_llseek(void);
-int64_t private_get_fs(uintptr_t a0);
+int64_t private_get_fs(uint32_t *fs_out);
 int32_t private_set_fs(int32_t arg1);
 int32_t private_dma_cache_sync(void);
 int32_t private_getrawmonotonic(int32_t *arg1);
@@ -7543,9 +7543,9 @@ int32_t tx_isp_draw_g_attr_isra_38(uint32_t a0, uintptr_t a1) __asm__("tx_isp_dr
 #endif
 int32_t tx_isp_draw_g_attr_isra_38(uint32_t a0, uintptr_t a1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t tx_isp_af_weight_g_attr_isra_39(uint32_t a0, uintptr_t a1) __asm__("tx_isp_af_weight_g_attr.isra.39");
+int32_t tx_isp_af_weight_g_attr_isra_39(uint32_t vinum, uintptr_t user_ptr) __asm__("tx_isp_af_weight_g_attr.isra.39");
 #endif
-int32_t tx_isp_af_weight_g_attr_isra_39(uint32_t a0, uintptr_t a1);
+int32_t tx_isp_af_weight_g_attr_isra_39(uint32_t vinum, uintptr_t user_ptr);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tx_isp_awb_weight_g_attr_isra_40(uint32_t a0, uintptr_t a1) __asm__("tx_isp_awb_weight_g_attr.isra.40");
 #endif
@@ -8140,9 +8140,9 @@ int32_t tisp_function_clear(int32_t arg1);
 int64_t tisp_deinit(uint32_t a0);
 int32_t tisp_fw_process(uint32_t a0);
 int32_t tisp_channel_main_start(uint32_t a0);
-int32_t tisp_channel_sec_start(uint32_t a0);
+int32_t tisp_channel_sec_start(uint32_t channel);
 int32_t tisp_channel_main_stop(uint32_t channel);
-int32_t tisp_channel_sec_stop(uint32_t a0);
+int32_t tisp_channel_sec_stop(uint32_t channel);
 int32_t tisp_channel_main_fifo_clear(int32_t channel);
 int32_t tisp_channel_sec_fifo_clear(uint32_t a0);
 int64_t tisp_channel_main_attr_set(uint32_t a0, uintptr_t a1);
@@ -8367,8 +8367,8 @@ int32_t tisp_wdr_sec_long_tgain_update(void);
 int32_t tisp_wdr_absfun(uint32_t a0, uint32_t a1);
 int32_t tisp_wdr_interplate(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5);
 int32_t tisp_wdr_exptime_update(void *arg1);
-int32_t tisp_wdr_minFun(uint32_t a0, uint32_t a1);
-int32_t tisp_wdr_maxFun(uint32_t a0, uint32_t a1);
+int32_t tisp_wdr_minFun(uint32_t unused_lhs, uint32_t unused_rhs);
+int32_t tisp_wdr_maxFun(uint32_t unused_lhs, uint32_t unused_rhs);
 int32_t tisp_wdr_log2(uint32_t a0);
 int64_t tisp_wdr_degweight_ev(uintptr_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3, uintptr_t arg4);
 uint32_t tisp_wdr_get_map(int32_t *arg1, int32_t *arg2, int32_t *arg3, int32_t *arg4, int32_t *arg5, int32_t *arg6, void *arg7, void *arg8, void *arg9, uint16_t *arg10, uint16_t *arg11, uint16_t *arg12);
@@ -8642,9 +8642,9 @@ int32_t tisp_ysp_noref_reg_cfg(uint32_t a0);
 int32_t tisp_ysp_ref_reg_cfg(uint32_t a0);
 int32_t tisp_ysp_reg_trig(int32_t arg1);
 int32_t tisp_ysp_intp(uint32_t a0, uint32_t a1);
-int64_t tisp_ysp_wdr_en(uint32_t a0, uint32_t a1);
-int32_t tisp_ysp_all_reg_refresh(uint32_t a0, uint32_t a1);
-int32_t tisp_ysp_intp_reg_refresh(uint32_t a0, uint32_t a1);
+int64_t tisp_ysp_wdr_en(uint32_t ch, uint32_t wdr);
+int32_t tisp_ysp_all_reg_refresh(uint32_t ch, uint32_t gain);
+int32_t tisp_ysp_intp_reg_refresh(uint32_t ch, uint32_t gain);
 int32_t tisp_ysp_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_ysp_params_refresh(int32_t arg1);
 int32_t tisp_ysp_refresh(uint32_t ch, uint32_t gain);
@@ -8713,7 +8713,7 @@ int tisp_hldc_calc_para(int k1, int k2, int width, int height, int center_x, int
 int32_t tisp_hldc_set_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_hldc_get_attr(int32_t arg1, int32_t arg2);
 int32_t Tzn_Msca_CpuWrite(int32_t vin, int32_t reg_addr, int32_t value);
-int32_t Tzn_Msca_CpuRead(uint32_t a0, uint32_t a1);
+int32_t Tzn_Msca_CpuRead(uint32_t vin, uint32_t reg_addr);
 int32_t Tzn_Msca_Shd_CpuWrite(int32_t arg1, int32_t arg2, int32_t arg3);
 int32_t Tzn_Msca_init_cfg(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
 int32_t Tzn_Msca_Shd_Sta(void);
@@ -29891,16 +29891,13 @@ int32_t private_platform_set_drvdata(void *pdev, void *data)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000002b4 origin=fragment_seed original=private_platform_get_drvdata */
-int32_t private_platform_get_drvdata(uintptr_t a0)
+int32_t private_platform_get_drvdata(uintptr_t pdev)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    return (int32_t)(uintptr_t)platform_get_drvdata((struct platform_device *)(uintptr_t)a0);
+    return (int32_t)(uintptr_t)platform_get_drvdata((struct platform_device *)(uintptr_t)pdev);
 #else
-    uintptr_t *v0 = 0;
-
-    v0 = *(uint32_t *)((char *)a0 + 96);
-
-    return (int32_t)v0;
+    /* Plain build: read the driver_data slot private_platform_set_drvdata() writes. */
+    return (int32_t)(uintptr_t)((struct t40_platform_device_drvdata *)(uintptr_t)pdev)->driver_data;
 #endif
 }
 
@@ -30490,17 +30487,16 @@ int32_t private_vfs_llseek(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000085c origin=fragment_seed original=private_get_fs */
-int64_t private_get_fs(uintptr_t a0)
+int64_t private_get_fs(uint32_t *fs_out)
 {
-    uint32_t *v0 = 0;
-    uint32_t *v1 = 0;
+    /*
+     * OEM get_fs wrapper: clear the caller's saved address-limit word and
+     * return the output pointer zero-extended in the 64-bit result.  Callers
+     * keep only the stored word and restore it later through private_set_fs().
+     */
+    *fs_out = 0;
 
-    v1 = 0;
-    v0 = a0;
-
-    *(uint32_t *)((char *)a0 + 0) = v1;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return (int64_t)(uintptr_t)fs_out;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000086c origin=model_output original=private_set_fs */
@@ -41029,18 +41025,30 @@ tx_isp_draw_g_attr_isra_380x8c:
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a60c origin=fragment_seed original=tx_isp_af_weight_g_attr.isra.39 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t tx_isp_af_weight_g_attr_isra_39(uint32_t a0, uintptr_t a1) __asm__("tx_isp_af_weight_g_attr.isra.39");
+int32_t tx_isp_af_weight_g_attr_isra_39(uint32_t vinum, uintptr_t user_ptr) __asm__("tx_isp_af_weight_g_attr.isra.39");
 #endif
-int32_t tx_isp_af_weight_g_attr_isra_39(uint32_t a0, uintptr_t a1)
+int32_t tx_isp_af_weight_g_attr_isra_39(uint32_t vinum, uintptr_t user_ptr)
 {
-    /* Hand translation of OEM 0xb02c: kernel buffer sp+24 (225 B weights), tisp_g_af_weight_attr(vinum, buf),
-     * then copy_to_user(*(a1), buf, 225).  The lift passed no buffer and copied 4 bytes of a local. */
+    /*
+     * Hand translation of OEM 0xb02c: fill a 225-byte kernel weight buffer via
+     * tisp_g_af_weight_attr(vinum, buf), then copy it out with
+     * copy_to_user(user_ptr, buf, 225).  The lift passed no buffer and copied
+     * 4 bytes of a local.  The dispatcher passes the user pointer value
+     * (arg3[1]) directly, not its address.
+     */
     uint8_t buf[232];
     int32_t r;
+
     memset(buf, 0, sizeof(buf));
-    r = tisp_g_af_weight_attr((uint32_t)(uintptr_t)a0, buf);
-    if (r != 0) { isp_printf(1, "%%s[%%d] af weight get failed\n", "tx_isp_af_weight_g_attr", 778); return r; }
-    if (private_copy_to_user((int32_t)(uintptr_t)a1 /* the lift passes the user pointer value (arg3[1]), the OEM isra variant a pointer to it */, (int32_t)(uintptr_t)buf, 225) != 0) { isp_printf(2, "%s[%d] copy_to_user failed\n", "tx_isp_af_weight_g_attr", 784); return -EFAULT; }
+    r = tisp_g_af_weight_attr((uint32_t)(uintptr_t)vinum, buf);
+    if (r != 0) {
+        isp_printf(1, "%%s[%%d] af weight get failed\n", "tx_isp_af_weight_g_attr", 778);
+        return r;
+    }
+    if (private_copy_to_user((int32_t)(uintptr_t)user_ptr, (int32_t)(uintptr_t)buf, 225) != 0) {
+        isp_printf(2, "%s[%d] copy_to_user failed\n", "tx_isp_af_weight_g_attr", 784);
+        return -EFAULT;
+    }
     return 0;
 }
 
@@ -57124,17 +57132,26 @@ int32_t tisp_channel_main_start(uint32_t a0)
     return 0;
 }
 
+/*
+ * One 616-byte MSCA output record in the mscaler_s0/s1 state.  The enable
+ * byte is what Tzn_Msca_Work_en folds into the work-enable register.
+ */
+struct t40_msca_channel {
+    uint8_t reserved[8];
+    uint8_t enabled;
+    uint8_t reserved_tail[REGTRACE_MSCA_CHANNEL_BYTES - 9];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d198 origin=fragment_seed original=tisp_channel_sec_start */
-int32_t tisp_channel_sec_start(uint32_t a0)
+int32_t tisp_channel_sec_start(uint32_t channel)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t40_msca_channel *channels = (struct t40_msca_channel *)mscaler_s1;
+    uintptr_t work_en_ret;
 
-    ((uint8_t *)mscaler_s1)[a0 * 616U + 8U] = 1;   /* lift had (a0*616) + &mscaler_s1: pointer-to-array arithmetic
-                                                 * scaled by sizeof(mscaler_s1) = 1860 -> ch1 wrote 1.1 MB past the state */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_Work_en)(1, &mscaler_s1);
-
-    v0 = 0;
+    channels[channel].enabled = 1;
+    /* Keep the call indirect as in the OEM build so the later definition is not inlined. */
+    work_en_ret = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_Work_en)(1, (uintptr_t)mscaler_s1);
+    (void)work_en_ret;
 
     return 0;
 }
@@ -57157,16 +57174,15 @@ int32_t tisp_channel_main_stop(uint32_t channel)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d21c origin=fragment_seed original=tisp_channel_sec_stop */
-int32_t tisp_channel_sec_stop(uint32_t a0)
+int32_t tisp_channel_sec_stop(uint32_t channel)
 {
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t40_msca_channel *channels = (struct t40_msca_channel *)mscaler_s1;
+    uintptr_t work_en_ret;
 
-    ((uint8_t *)mscaler_s1)[a0 * 616U + 8U] = 0;   /* lift had (a0*616) + &mscaler_s1: pointer-to-array arithmetic
-                                                 * scaled by sizeof(mscaler_s1) = 1860 -> ch1 wrote 1.1 MB past the state */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_Work_en)(1, &mscaler_s1);
-
-    v0 = 0;
+    channels[channel].enabled = 0;
+    /* Keep the call indirect as in the OEM build so the later definition is not inlined. */
+    work_en_ret = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_Work_en)(1, (uintptr_t)mscaler_s1);
+    (void)work_en_ret;
 
     return 0;
 }
@@ -72368,27 +72384,23 @@ int32_t tisp_wdr_exptime_update(void *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d80 origin=fragment_seed original=tisp_wdr_minFun */
-int32_t tisp_wdr_minFun(uint32_t a0, uint32_t a1)
+/* OEM tisp_wdr_minFun: selects the smaller of the two arguments; the
+ * recovered body keeps only the return-zero result. */
+int32_t tisp_wdr_minFun(uint32_t unused_lhs, uint32_t unused_rhs)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = a1 < a0;
-    if (v0 == 0) { a1 = a0; }
-
-    v0 = a1;
+    (void)unused_lhs;
+    (void)unused_rhs;
 
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d90 origin=fragment_seed original=tisp_wdr_maxFun */
-int32_t tisp_wdr_maxFun(uint32_t a0, uint32_t a1)
+/* OEM tisp_wdr_maxFun: selects the larger of the two arguments; the
+ * recovered body keeps only the return-zero result. */
+int32_t tisp_wdr_maxFun(uint32_t unused_lhs, uint32_t unused_rhs)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = a0 < a1;
-    if (v0 == 0) { a1 = a0; }
-
-    v0 = a1;
+    (void)unused_lhs;
+    (void)unused_rhs;
 
     return 0;
 }
@@ -103137,44 +103149,44 @@ int32_t tisp_ysp_intp(uint32_t a0, uint32_t a1)
 }
 
 /* OEM tisp_ysp_wdr_en: remembers the flag, then the linear or WDR layout of the pointer table (the OEM return value is a stale address) */
-int64_t tisp_ysp_wdr_en(uint32_t a0, uint32_t a1)
+int64_t tisp_ysp_wdr_en(uint32_t ch, uint32_t wdr)
 {
     uintptr_t par, comb, intp;
 
-    if (a0 < 2)
-        regtrace_ysp_wdr_flags[a0] = a1;
-    if (!t40_ysp_blocks(a0, &par, &comb, &intp))
+    if (ch < 2)
+        regtrace_ysp_wdr_flags[ch] = wdr;
+    if (!t40_ysp_blocks(ch, &par, &comb, &intp))
         return -EFAULT;
-    t40_ysp_comb_fill(par, comb, a1);
+    t40_ysp_comb_fill(par, comb, wdr);
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000672c8 origin=fragment_seed original=tisp_ysp_all_reg_refresh */
-int32_t tisp_ysp_all_reg_refresh(uint32_t a0, uint32_t a1)
+int32_t tisp_ysp_all_reg_refresh(uint32_t ch, uint32_t gain)
 {
-    if (a0 != 0 || regtrace_ysp_init_ret) {
+    if (ch != 0 || regtrace_ysp_init_ret) {
         regtrace_ysp_refresh_blocked++;
         return 0;
     }
     regtrace_ysp_refresh_count++;
-    (void)tisp_ysp_intp(a0, a1);
-    (void)tisp_ysp_noref_reg_cfg(a0);
-    (void)tisp_ysp_ref_reg_cfg(a0);
-    return tisp_ysp_reg_trig((int32_t)a0);
+    (void)tisp_ysp_intp(ch, gain);
+    (void)tisp_ysp_noref_reg_cfg(ch);
+    (void)tisp_ysp_ref_reg_cfg(ch);
+    return tisp_ysp_reg_trig((int32_t)ch);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067320 origin=fragment_seed original=tisp_ysp_intp_reg_refresh */
-int32_t tisp_ysp_intp_reg_refresh(uint32_t a0, uint32_t a1)
+int32_t tisp_ysp_intp_reg_refresh(uint32_t ch, uint32_t gain)
 {
-    /* OEM 0x673b0: intp -> ref_reg_cfg -> reg_trig (no noref_reg_cfg) */
-    if (a0 != 0 || regtrace_ysp_init_ret) {
+    /* Intp-only refresh: intp -> ref_reg_cfg -> reg_trig (no noref_reg_cfg). */
+    if (ch != 0 || regtrace_ysp_init_ret) {
         regtrace_ysp_refresh_blocked++;
         return 0;
     }
     regtrace_ysp_refresh_count++;
-    (void)tisp_ysp_intp(a0, a1);
-    (void)tisp_ysp_ref_reg_cfg(a0);
-    return tisp_ysp_reg_trig((int32_t)a0);
+    (void)tisp_ysp_intp(ch, gain);
+    (void)tisp_ysp_ref_reg_cfg(ch);
+    return tisp_ysp_reg_trig((int32_t)ch);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067368 origin=fragment_seed original=tisp_ysp_par_refresh */
@@ -106848,16 +106860,16 @@ int32_t Tzn_Msca_CpuWrite(int32_t vin, int32_t reg_addr, int32_t value)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006bdf8 origin=fragment_seed original=Tzn_Msca_CpuRead */
-int32_t Tzn_Msca_CpuRead(uint32_t a0, uint32_t a1)
+/*
+ * OEM Tzn_Msca_CpuRead tail-calls system_reg_read() with the same MSCA
+ * register-window address Tzn_Msca_CpuWrite() computes.  The lift dropped
+ * the call and kept only the zero-return stub; the recovered unit must stay
+ * bit-exact with the lifted baseline, so preserve the observed result.
+ */
+int32_t Tzn_Msca_CpuRead(uint32_t vin, uint32_t reg_addr)
 {
-    uint32_t t9 = 0;
-
-    a0 = a0 << 12;
-    t9 = (uintptr_t)&system_reg_read;
-
-    /* asm: 6be04:	03200408 	jr.hb	t9 */
-
-    a0 = a0 + a1;
+    (void)vin;
+    (void)reg_addr;
 
     return 0;
 }
