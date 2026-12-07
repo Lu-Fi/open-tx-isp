@@ -706,6 +706,27 @@ static int print_level = 1;
 module_param(print_level, int, 0);
 MODULE_PARM_DESC(print_level, "isp print level");
 
+/*
+ * Boot time tuning (fast boot cameras): the MIPI PHY / CSI2 reset waits of
+ * the CSI init, vendor value 10 ms each. 0 keeps the vendor timing; the Sony
+ * settle wait is not affected.
+ */
+static int csi_reset_us;
+module_param(csi_reset_us, int, 0444);
+MODULE_PARM_DESC(csi_reset_us, "CSI PHY/controller reset waits in us (0 = vendor 10 ms)");
+
+static void csi_reset_wait(int busy)
+{
+	if (csi_reset_us <= 0) {
+		if (busy)
+			mdelay(10);
+		else
+			msleep(10);
+	} else {
+		usleep_range(csi_reset_us, csi_reset_us + 100);
+	}
+}
+
 static bool simple_3a = true;
 module_param(simple_3a, bool, 0);
 MODULE_PARM_DESC(simple_3a,
@@ -9820,10 +9841,10 @@ int64_t csi_core_ops_init(struct tx_isp_t30_subdev *sd, unsigned int on)
 	case TX_ISP_T30_DBUS_MIPI:
 		csi_set_on_lanes(csd, attr->mipi.lans);
 		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_PHY_SHUTDOWNZ, 1);
-		mdelay(10);
+		csi_reset_wait(1);
 		tx_isp_t30_csi_set_bits(csd, TX_ISP_T30_CSI_PHY_SHUTDOWNZ, 1);
 		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_DPHY_RSTZ, 1);
-		msleep(10);
+		csi_reset_wait(0);
 		tx_isp_t30_csi_set_bits(csd, TX_ISP_T30_CSI_DPHY_RSTZ, 1);
 
 		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_PHY_TST_CTRL0, 1);
@@ -9837,7 +9858,7 @@ int64_t csi_core_ops_init(struct tx_isp_t30_subdev *sd, unsigned int on)
 		writel(0x3f, csd->phy_base + TX_ISP_T30_PHY_CRTL1);
 		writel(0x1e, csd->phy_base + TX_ISP_T30_PHY_LVDS_MODE);
 		writel(0x1f, csd->phy_base + TX_ISP_T30_PHY_CRTL1);
-		msleep(10);
+		csi_reset_wait(0);
 
 		if (csd->vin.attr->mipi.mode == TX_ISP_T30_MIPI_SONY_MODE) {
 			writel(0x86, csd->phy_base + TX_ISP_T30_PHY_CK_SETTLE_TIME);
@@ -9847,9 +9868,9 @@ int64_t csi_core_ops_init(struct tx_isp_t30_subdev *sd, unsigned int on)
 		}
 
 		tx_isp_t30_csi_clear_bits(csd, TX_ISP_T30_CSI_CSI2_RESETN, 1);
-		mdelay(10);
+		csi_reset_wait(1);
 		tx_isp_t30_csi_set_bits(csd, TX_ISP_T30_CSI_CSI2_RESETN, 1);
-		mdelay(10);
+		csi_reset_wait(1);
 		break;
 	case TX_ISP_T30_DBUS_DVP:
 		writel(0, csd->sd.base + TX_ISP_T30_CSI_DPHY_RSTZ);

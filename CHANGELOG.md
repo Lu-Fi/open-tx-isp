@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-07: T30 CSI reset waits as a module parameter `csi_reset_us` (beyond vendor, default = vendor)
+
+- `csi_core_ops_init` (driver/t30/tx_isp_t30_recovered.c) waits 10 ms after each of the five MIPI PHY / D-PHY / CSI2 reset steps, like the vendor (SDK `common/isp/t30/videoin/tx-isp-csi.c:133,136,151,161,163`: `mdelay(10)` / `msleep(10)`). New parameter `csi_reset_us` (0444, default 0 = the vendor waits) replaces these five waits with `usleep_range(csi_reset_us, +100)`; the Sony settle wait is unchanged. Moved from the thingino-firmware fork patch `package/open-tx-isp/0001-t30-csi-reset-waits-module-parameter.patch`, used by the ABUS T30 fast-boot profile (`csi_reset_us=1000`). Host build + `make -C tests check`; no new device run for this port.
+
 ## 2026-12-07: T41 ae_speed default 1 (oimp_ae_plus, openimp #1127)
 
 - Beyond vendor, user OK 2026-12-07 after the #1259 box run on .34: ae_speed=1 rises in 1.16 s vs vendor 2.12 s (set 0: 1.99 s), rise peak 1.00x, fall <= 0.02 s, 0 oops. `ae_speed=0` keeps the vendor bin values.
