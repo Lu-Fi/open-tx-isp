@@ -25064,8 +25064,16 @@ int32_t ivdc_disable_irq(void *subdev)
     unsigned long flags = 0;
 
     __private_spin_lock_irqsave(lock_addr, (uintptr_t)&flags);
-    if (sd->irqdev.disable_irq && sd->irqdev.enabled == 1)
+    /*
+     * openimp #1257: stock 1.2.5 ivdc_disable_irq 0xd140..0xd160 calls
+     * irqdev.disable_irq(&irqdev, 0) (sd + 0xb0, a0 = sd + 0x84) before it
+     * clears +0x9c.  The model-output lift only cleared the flag, so IRQ 21
+     * stayed enabled and the next stream-on warned "Unbalanced enable".
+     */
+    if (sd->irqdev.disable_irq && sd->irqdev.enabled == 1) {
+        sd->irqdev.disable_irq(&sd->irqdev, 0);
         sd->irqdev.enabled = 0;
+    }
     return private_spin_unlock_irqrestore((void *)(uintptr_t)lock_addr, flags);
 }
 #line 24953
