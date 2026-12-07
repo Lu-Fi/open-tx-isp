@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-07: test-only, T41 #1167 anchor guard follows the de-lifted tisp_bcsh_api_get_hue (openimp #1167)
+
+- `tests/t41_anchor_1167_check.py` mutation anchor now matches `tisp_bcsh_api_get_hue` with any parameter list (the de-lift
+  renamed the parameters and the hard-coded old signature broke `make check`). Host test only, no driver change, no device run.
+
 ## 2026-12-06: kernel-7 V4L2 sensor bridges take the exposure limit and applied VBLANK from the sensor driver (openimp #1099)
 
 - T31 (`driver/t31/tx_isp_v4l2_sensor.c`) and T41 (`driver/t41/tx_isp_t41_v4l2_sensor.c`) mainline bridges: the AE
