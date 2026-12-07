@@ -39821,16 +39821,16 @@ static int32_t ivdc_misc_read(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000b574 origin=fragment_seed original=tx_isp_ivdc_probe */
-static int tx_isp_ivdc_probe(struct platform_device *pdev)
+/* OEM: tx_isp_ivdc_probe */
+static int tx_isp_ivdc_probe(struct platform_device *unused /* OEM platform_device argument, not read */)
 {
-    (void)pdev;
+    (void)unused;
 
     /*
-     * The live prefix of the recovered fragment allocates the 440-byte IVDC
-     * block, prints the allocation-failure banner unconditionally, and
-     * returns success.  Everything after the unconditional branch is
-     * fragment_seed dead code, so it is deliberately not reproduced here.
+     * Only the live prefix of the OEM function is reproduced: a 440-byte
+     * allocation whose result is not used, an unconditional banner print,
+     * and a return of 0.  The code after the unconditional branch in the
+     * lifted text is unreachable and omitted.
      */
     (void)private_kmalloc(440, GFP_KERNEL);
     isp_printf(2, t23_pf_78);
