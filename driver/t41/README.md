@@ -30,6 +30,15 @@ the translated vendor AE (t41_vendor_ae=1)` at load and runs the vendor AE.
 Writing `t41_safe_ae_controller=0` at runtime with `t41_vendor_ae=0` pauses the
 safe controller (as before); it never selects the removed chain.
 
+Anti-flicker with the vendor AE (2026-12-07, openimp #1259): `SetAntiFlickerAttr`
+is the stock request (tisp_ae_api_set_antiflick, stock 0x2b798): AE bank
++1952/+1954/+1652, `tisp_ae_clac_deflicker_cfg`, ae_cache +1281. The AE frame
+worker applies it at its next frame; Get reads the bank words back. Before this
+the request only reached the safe controller, the vendor AE ran without the
+10 ms floor and every AE comp change (stock start-EV re-seed) dipped to a few
+lines. The replay oracle for the AE step is `tools/ko_emu/oracle_t41_ae_tune.py`
+(records from a `-DT41_AE_TUNE_DUMP` build).
+
 Vendor AE controls (2026-12-04, openimp #1177/#1178): `IMP_ISP_Tuning_SetAeExprInfo`
 reaches the vendor AE through the stock path (`tisp_s_ae_exprinfo_attr` ->
 `api_ae_set_exprinfo_attr`, rewritten from stock 0x2afd8), so manual IT/gain and the
