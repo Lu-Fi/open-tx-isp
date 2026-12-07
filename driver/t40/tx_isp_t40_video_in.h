@@ -56,7 +56,8 @@ struct t40_sensor_attribute_view {
 struct t40_video_in_view {
 	uint32_t width;			/* +0x00: struct tisp_mbus_framefmt width */
 	uint32_t height;		/* +0x04: mbus height */
-	uint8_t mbus_rest[0x28];	/* rest of the mbus format */
+	uint32_t mbus_code;		/* +0x08: tisp_mbus_framefmt code */
+	uint8_t mbus_rest[0x24];	/* rest of the mbus format */
 	uint32_t mbus_change;		/* +0x30 */
 	struct t40_sensor_attribute_view *attr;		/* +0x34 */
 	struct t40_sensor_register_info_view *info;	/* +0x38 */
