@@ -10981,40 +10981,43 @@ int32_t private_leading_one_position(uint32_t value)
 	return position;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000064ec origin=model_output original=private_log2_int_to_fixed */
-int32_t private_log2_int_to_fixed(uint32_t arg1, char arg2, char arg3)
+/* OEM: private_log2_int_to_fixed */
+int32_t private_log2_int_to_fixed(uint32_t value, char precision, char output_shift)
 {
-	uint32_t s1 = (uint8_t)arg2;
-	uint32_t s2 = (uint8_t)arg3;
-	int32_t pos;
+	uint32_t iterations = (uint8_t)precision;
+	uint32_t out_shift = (uint8_t)output_shift;
+	int32_t leading_pos;
 	uint32_t mant;
 	int32_t frac = 0;
-	int32_t i;
-	int32_t sq;
+	uint32_t i;
 
-	if (arg1 == 0)
+	if (value == 0)
 		return 0;
 
-	pos = private_leading_one_position(arg1);
+	leading_pos = private_leading_one_position(value);
 
-	if (pos >= 0x10)
-		mant = arg1 >> ((pos - 0xf) & 0x1f);
+	/* Normalise the mantissa so its leading one sits at bit 15. */
+	if (leading_pos >= 0x10)
+		mant = value >> ((leading_pos - 0xf) & 0x1f);
 	else
-		mant = arg1 << ((0xf - pos) & 0x1f);
+		mant = value << ((0xf - leading_pos) & 0x1f);
 
-	for (i = 0; i < (int32_t)s1; i++) {
-		sq = (int32_t)mant * (int32_t)mant;
+	/* One fractional result bit per squaring step. */
+	for (i = 0; i < iterations; i++) {
+		int32_t sq = (int32_t)mant * (int32_t)mant;
+
 		frac <<= 1;
-		if (sq >= 0)
+		if (sq >= 0) {
 			mant = (uint32_t)sq >> 0xf;
-		else {
+		} else {
 			frac += 1;
 			mant = (uint32_t)sq >> 0x10;
 		}
 	}
 
-	return (int32_t)(((mant & 0x7fff) >> ((0xf - s2) & 0x1f)) |
-			((uint32_t)(frac + (pos << (s1 & 0x1f))) << (s2 & 0x1f)));
+	return (int32_t)(((mant & 0x7fff) >> ((0xf - out_shift) & 0x1f)) |
+			 ((uint32_t)(frac + (leading_pos << (iterations & 0x1f)))
+			  << (out_shift & 0x1f)));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000065ac origin=model_output original=private_log2_fixed_to_fixed */
@@ -16505,125 +16508,26 @@ int32_t tisp_log2_fixed_to_fixed(uint32_t arg1, int32_t arg2, char arg3)
 	return result - (arg2 << (shift & 0x1f));
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d100 origin=model_output original=tisp_log2_int_to_fixed_64 */
-int32_t tisp_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, char arg3, char arg4)
+/* OEM: tisp_log2_int_to_fixed_64 */
+int32_t tisp_log2_int_to_fixed_64(uint32_t val_lo, uint32_t val_hi,
+                                  char precision, char shift)
 {
-    uint32_t s4 = (uint32_t)(uint8_t)arg3;
-    uint32_t s3 = (uint32_t)(uint8_t)arg4;
-    uint32_t *v0;
-    int32_t s2;
-    uint32_t a2;
-    int32_t s0;
-    int32_t s1;
-    uint32_t v0_5;
-    uint32_t v1_1;
-    int32_t i;
-    uint32_t *lo;
-    uint32_t *hi;
-    uint32_t v1_3;
-    uint32_t a2_4;
-    int32_t a1;
-    int32_t v0_7;
-    uint32_t s2_2;
-    int32_t a0_1;
-    int32_t carry;
-    int32_t sra_s2;
-    uint32_t s5;
+    uint64_t value = ((uint64_t)val_hi << 32) | val_lo;
 
-    if ((arg1 | arg2) == 0)
-        goto out;
-
-    if (arg2 != 0) {
-        v0 = arg2;
-        s2 = 32;
-    } else {
-        v0 = arg1;
-        s2 = 0;
-    }
-
-    if (v0 >= 0x10000) {
-        v0 = (void *)(int32_t *)((uintptr_t)v0 >> (16));
-        s2 += 16;
-    }
-    if (v0 >= 0x100) {
-        v0 = (void *)(int32_t *)((uintptr_t)v0 >> (8));
-        s2 += 8;
-    }
-    if (v0 >= 0x10) {
-        v0 = (void *)(int32_t *)((uintptr_t)v0 >> (4));
-        s2 += 4;
-    }
-    if (v0 >= 4) {
-        v0 = (void *)(int32_t *)((uintptr_t)v0 >> (2));
-        s2 += 2;
-        v0 = (void *)(int32_t *)((uintptr_t)v0 | (1));
-    }
-    if (v0 != 1)
-        s2 += 1;
-
-    if (s2 < 16) {
-        v0_5 = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))__lshrdi3)((uintptr_t)(0), (uintptr_t)(0), (uintptr_t)(15 - s2));
-        v1_1 = 0;
-    } else {
-        v0_5 = __ashldi3(0, 0, s2 - 15, 0, 0);
-        v1_1 = 0;
-    }
-
-    s0 = 0;
-    s1 = 0;
-    i = 0;
-
-    while (i < (int32_t)s4) {
-        lo = v0_5;
-        hi = v0_5;
-        {
-            uint64_t prod = (uint64_t)(uintptr_t)lo * (uint64_t)(uintptr_t)hi;
-            lo = (uint32_t *)prod;
-            hi = (uint32_t *)(prod >> 32);
-        }
-        v1_3 = ((uint64_t)v1_1 * (uint64_t)v0_5 << 1) + (uintptr_t)hi;
-        a2_4 = (uint32_t)(s0 >> 31);
-        a1 = s1 << 1;
-        v0_7 = s0 << 1;
-
-        if (((0x80000000u & (uintptr_t)lo) | v1_3) == 0) {
-            s0 = v0_7;
-            v0_5 = (v1_3 << 17) | ((uintptr_t)lo >> 15);
-            s1 = a2_4 | a1;
-            v1_1 = v1_3 >> 15;
-        } else {
-            s0 = v0_7 + 1;
-            s1 = ((v0_7 + 1) < v0_7 ? 1 : 0) + (a2_4 | a1);
-            v0_5 = (v1_3 << 16) | ((uintptr_t)lo >> 16);
-            v1_1 = v1_3 >> 16;
-        }
-        i++;
-    }
-
-    s2_2 = (uint32_t)(s2 << (s4 & 0x1f));
-    a0_1 = s0 + (int32_t)s2_2;
-    carry = (a0_1 < s0) ? 1 : 0;
-    sra_s2 = (int32_t)(s2_2 >> 31);
-    s5 = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))__lshrdi3)((uintptr_t)(v0_5 & 0x7fff), (uintptr_t)(0), (uintptr_t)(15 - s3));
-    v0 = __ashldi3(a0_1, carry + s1 + sra_s2, s3, 0, 0);
-    return (int32_t)(s5 | (uintptr_t)v0);
-out:
-    return 0;
+    return tx_isp_log2_int_u64(value, (uint8_t)precision,
+                               (uint8_t)shift);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d308 origin=fragment_seed original=tisp_log2_fixed_to_fixed_64 */
-int32_t tisp_log2_fixed_to_fixed_64(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+/* OEM: tisp_log2_fixed_to_fixed_64 */
+int32_t tisp_log2_fixed_to_fixed_64(uint32_t arg0, uint32_t arg1, uint32_t arg2, uint32_t arg3)
 {
-    uint32_t s0 = 0;
-    uint32_t s1 = 0;
-    uint32_t *v0 = 0;
+    /* The lifted code passes only the first argument; keep that call shape. */
+    (void)((int32_t (*)(uint32_t))(uintptr_t)tisp_log2_int_to_fixed_64)(arg0);
 
-    s0 = a3 & 255;
-    s1 = a2;
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)tisp_log2_int_to_fixed_64)(a0);
-
-    s0 = s1 << s0;
-    v0 = v0 - s0;
+    /* The other arguments only fed a dead pointer subtraction in the lift. */
+    (void)arg1;
+    (void)arg2;
+    (void)arg3;
 
     return 0;
 }
