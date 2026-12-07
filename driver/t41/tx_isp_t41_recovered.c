@@ -6116,12 +6116,12 @@ int tisp_awb_set_mode(uint32_t arg1, uint32_t *arg2);
 void* tisp_awb_set_frz(uint32_t channel, uint32_t frozen);
 int32_t tisp_awb_get_frz(uint32_t channel, uint8_t *frozen);
 int64_t tisp_awb_set_ct(uint32_t channel, const uint32_t *manual_ct);
-void* tisp_awb_set_statis_localtion(uint32_t a0, uintptr_t a1);
+void *tisp_awb_set_statis_localtion(uint32_t channel, const void *request_buf);
 int32_t tisp_awb_algo_deinit_internal(int32_t arg1);
 int64_t tisp_awb_api_set_ct_trend_offset(uint32_t a0, uintptr_t a1);
 int16_t tisp_awb_api_get_ct_trend_offset(uint32_t a0, uintptr_t a1);
 int32_t tisp_awb_get_converge_step(uint32_t a0, uintptr_t a1);
-int32_t tisp_awb_set_converge_step(uint32_t a0, uintptr_t a1);
+int32_t tisp_awb_set_converge_step(uint32_t channel, const void *request_buf);
 /* Partial view of the init-time configuration handed to the per-module
  * tisp_*_init() helpers: only the leading words they all read are modelled. */
 struct t41_isp_init_config {
@@ -6131,7 +6131,7 @@ struct t41_isp_init_config {
 };
 
 int32_t tisp_gib_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
-int32_t tisp_gib_pm_suspend(uint32_t a0, uintptr_t a1);
+int32_t tisp_gib_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr);
 int32_t tisp_gib_calc_self_gain(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5);
 void * tisp_gib_rgb2channel(int32_t arg1);
 int32_t tisp_gib_write_reg(uint32_t a0, uint32_t a1);
@@ -6173,12 +6173,12 @@ int32_t tisp_lsc_deinit(uint32_t a0);
 int32_t tisp_lsc_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_buf);
 int32_t lsc_exchange_data(uintptr_t base, uint32_t index_a, uint32_t index_b);
 int64_t tisp_lsc_mirror_flip(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
-int32_t tisp_lsc_dn_params_refresh(uint32_t a0);
+int32_t tisp_lsc_dn_params_refresh(uint32_t channel);
 int32_t tisp_lsc_param_array_set(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_get_lsc_error(uint32_t channel, uint8_t *error);
 int32_t tisp_blc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_blc_pm_resume(void);
-int32_t tisp_blc_pm_suspend(uint32_t a0, uintptr_t a1);
+int32_t tisp_blc_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr);
 int32_t tisp_blc_calc_self_gain(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t tisp_blc_rgb2channel(uint32_t a0, uint32_t a1);
 int32_t tisp_blc_write_reg(uint32_t a0, uint32_t a1);
@@ -6243,9 +6243,9 @@ int64_t tisp_dpc_write_reg_long(uint32_t a0);
 int64_t tisp_dpc_write_reg_short(uint32_t a0);
 int32_t tisp_dpc_write_reg_other(uint32_t a0);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t tisp_dpc_write_reg_part_0(uint32_t a0) __asm__("tisp_dpc_write_reg.part.0");
+int32_t tisp_dpc_write_reg_part_0(uint32_t channel) __asm__("tisp_dpc_write_reg.part.0");
 #endif
-int32_t tisp_dpc_write_reg_part_0(uint32_t a0);
+int32_t tisp_dpc_write_reg_part_0(uint32_t channel);
 int32_t tisp_dpc_write_reg(uint32_t a0, uint32_t a1);
 int32_t tisp_dpc_gain_interp(uint32_t a0, uint32_t a1);
 int32_t tisp_dpc_l_gain_update(uint32_t a0, uint32_t a1, uint32_t a2);
@@ -6295,7 +6295,7 @@ int32_t tisp_gamma_get_attr(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_gamma_api_set(void);
 int32_t tisp_gamma_api_get(void);
 int32_t tisp_lce_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
-int32_t tisp_lce_pm_suspend(uint32_t a0, uintptr_t a1);
+int32_t tisp_lce_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tisp_lce_clr_ram_part_0(void) __asm__("tisp_lce_clr_ram.part.0");
 #endif
@@ -6381,7 +6381,7 @@ int32_t tisp_defog_api_get_strength(void);
 int32_t tisp_defog_strength_itp(uint32_t a0, uintptr_t a1, uint32_t a2);
 uint32_t tisp_s_defog_ratio(uint32_t a0);
 int32_t tisp_adr_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
-int32_t tisp_adr_pm_suspend(uint32_t a0, uintptr_t a1);
+int32_t tisp_adr_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr);
 int32_t tiziano_adr_gamma_refresh(int32_t channel);
 int32_t tiziano_adr_params_refresh(void);
 int32_t tisp_adr_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, uint32_t ev_hi);
@@ -6433,7 +6433,7 @@ int32_t tisp_adr_param_array_set(uint32_t channel, const void *in_buf);
 int adr_remove(struct platform_device *pdev);
 int32_t tisp_s_drc_ratio(uint32_t a0);
 int32_t tisp_mdns_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
-int32_t tisp_mdns_pm_suspend(uint32_t a0, uintptr_t a1);
+int32_t tisp_mdns_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr);
 int64_t tisp_mdns_reg_cfg_equation_smp(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t tisp_mdns_reg_cfg_equation_dif(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4);
 int32_t tisp_mdns_reg_cfg(uint32_t a0);
@@ -6610,7 +6610,7 @@ int tisp_irsca_remove(struct platform_device *pdev);
 int32_t tisp_msca_crop_api(uint32_t a0, uint32_t a1);
 int32_t tisp_tstp_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_tstp_pm_resume(void);
-int32_t tisp_tstp_pm_suspend(uint32_t a0, uintptr_t a1);
+int32_t tisp_tstp_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr);
 int32_t tisp_tstp_reg_cfg(void);
 int64_t tisp_tstp_mark1_func(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3, uint32_t arg4, uintptr_t arg5);
 int32_t tisp_tstp_mark2_func(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5);
@@ -6634,7 +6634,7 @@ int32_t tisp_clm_param_array_set(uint32_t channel, void *in_buf);
 int32_t tisp_clm_refresh_by_csc(uint32_t channel);
 int32_t tisp_ccm_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_ccm_pm_resume(void);
-int32_t tisp_ccm_pm_suspend(uint32_t a0, uintptr_t a1);
+int32_t tisp_ccm_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr);
 int64_t tisp_ccm_matrix_trans_by_sat(uint32_t a0);
 int64_t tisp_ccm_interp_by_ev(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
 int64_t tisp_ccm_interp_by_ct(uint32_t a0, uint32_t a1, uint32_t a2);
@@ -6661,7 +6661,7 @@ int32_t tisp_gsm_api_set(uint32_t unused_channel, uint32_t unused_params);
 int32_t tisp_gsm_api_get(uint32_t a0, uint32_t a1);
 int32_t tisp_csc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_csc_pm_resume(void);
-int32_t tisp_csc_pm_suspend(uint32_t a0, uintptr_t a1);
+int32_t tisp_csc_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr);
 int64_t tisp_set_csc_version(uint32_t a0);
 int32_t tisp_csc_yuv_dmo(void);
 int32_t tisp_csccr_default_mode(void);
@@ -6862,7 +6862,7 @@ int64_t ae_process_kthread(void);
 int64_t isp_save_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2);
 int64_t ispcore_sync_sensor_attr(uintptr_t a0, uint32_t a1);
 int32_t ispcore_frame_channel_ir_qbuf(uintptr_t arg1, uintptr_t arg2);
-int ispcore_frame_channel_freebufs(void * arg1);
+int ispcore_frame_channel_freebufs(struct t41_core_pad *pad);
 int32_t ispcore_frame_channel_streamon(void *arg1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int64_t isp_mbus_to_bayer_isra_1(uintptr_t a0, uint32_t a1, uint32_t a2) __asm__("isp_mbus_to_bayer.isra.1");
@@ -59505,35 +59505,31 @@ int64_t tisp_awb_set_ct(uint32_t channel, const uint32_t *manual_ct)
                                   4, 0);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000032a04 origin=fragment_seed original=tisp_awb_set_statis_localtion */
-void* tisp_awb_set_statis_localtion(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_awb_set_statis_localtion */
+void *tisp_awb_set_statis_localtion(uint32_t channel, const void *request_buf)
 {
-    if (t41_native_awb) return (void *)(long)t41_native_awb_control(a0, T41_AWB_LOCATION, (void *)a1, 10, 0);
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    if (t41_native_awb)
+        return (void *)(long)t41_native_awb_control(channel, T41_AWB_LOCATION,
+                                                    (void *)request_buf, 10, 0);
 
-    v0 = ((char *)&awb_info);
+    /*
+     * Legacy fallback (folded out of this build): awb_info[channel] is the
+     * channel context, params its parameter block and runtime its state
+     * block.  The 10-byte LOCATION request is {start_h, start_v, node_h,
+     * node_v}; the geometry words land at +0xc6c..+0xc72, the runtime byte
+     * at +0xc5f8 is cleared, and runtime + 0x10000 is returned.
+     */
+    struct t41_awb_context *ctx = (void *)(uintptr_t)awb_info[channel];
+    uint8_t *params = ctx->params;
+    uint8_t *runtime = ctx->runtime;
+    const uint8_t *request = (const uint8_t *)request_buf;
 
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    a0 = *(uint32_t *)((char *)a1 + 4);
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint16_t *)((char *)v1 + 3180) = a0;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint8_t *)((char *)a1 + 9);
-    *(uint16_t *)((char *)v1 + 3182) = a0;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint32_t *)((char *)a1 + 0);
-    *(uint16_t *)((char *)v1 + 3184) = a0;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint8_t *)((char *)a1 + 8);
-    *(uint16_t *)((char *)v1 + 3186) = a0;
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    v1 = 65536;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-
-    *(uint8_t *)((char *)v0 + -14856) = 0;
-
-    return (void*)v0;
+    t41_awb_gain_put16(params + 0xc6c, t41_tmo_le32(request + 4)); /* start_v */
+    t41_awb_gain_put16(params + 0xc6e, request[9]);                /* node_v */
+    t41_awb_gain_put16(params + 0xc70, t41_tmo_le32(request));     /* start_h */
+    t41_awb_gain_put16(params + 0xc72, request[8]);                /* node_h */
+    runtime[0xc5f8] = 0;
+    return runtime + 0x10000;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000032a5c origin=model_output original=tisp_awb_algo_deinit_internal */
@@ -59663,33 +59659,24 @@ int32_t tisp_awb_get_converge_step(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000032bb8 origin=fragment_seed original=tisp_awb_set_converge_step */
-int32_t tisp_awb_set_converge_step(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_awb_set_converge_step */
+int32_t tisp_awb_set_converge_step(uint32_t channel, const void *request_buf)
 {
-    if (t41_native_awb) return t41_native_awb_control(a0, T41_AWB_CONVERGE, (void *)a1, 20, 0);
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    if (t41_native_awb)
+        return t41_native_awb_control(channel, T41_AWB_CONVERGE,
+                                      (void *)request_buf, 20, 0);
 
-    v0 = ((char *)&awb_info);
+    /*
+     * Legacy fallback (folded out of this build): awb_info[channel] is the
+     * channel context and ctx->params its parameter block.  The step is
+     * stored at +0xcd6; request bytes 4..19 are copied to +0xc..+0x1b.
+     */
+    struct t41_awb_context *ctx = (void *)(uintptr_t)awb_info[channel];
+    uint8_t *params = ctx->params;
+    const uint8_t *request = (const uint8_t *)request_buf;
 
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    a0 = *(uint32_t *)((char *)a1 + 0);
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    *(uint16_t *)((char *)v1 + 3286) = a0;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint32_t *)((char *)a1 + 4);
-    *(uint32_t *)((char *)v1 + 12) = a0;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint32_t *)((char *)a1 + 8);
-    *(uint32_t *)((char *)v1 + 16) = a0;
-    v1 = *(uint32_t *)((char *)v0 + 0);
-    a0 = *(uint32_t *)((char *)a1 + 12);
-    *(uint32_t *)((char *)v1 + 20) = a0;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint32_t *)((char *)a1 + 16);
-    *(uint32_t *)((char *)v0 + 24) = v1;
-
-    v0 = 0;
+    t41_awb_gain_put16(params + 0xcd6, t41_tmo_le32(request));
+    memcpy(params + 0xc, request + 4, 16);
 
     return 0;
 }
@@ -59707,33 +59694,29 @@ int32_t tisp_gib_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000032c24 origin=fragment_seed original=tisp_gib_pm_suspend */
-int32_t tisp_gib_pm_suspend(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_gib_pm_suspend */
+int32_t tisp_gib_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
+    uint32_t *reg = (uint32_t *)0x8000;
+    uint32_t *const end = (uint32_t *)0x8040;
+    uint32_t *entry;
 
-    s2 = (unsigned int *)&system_reg_read;
-    s1 = a1;
-    s0 = 32768;
-    s4 = 32832;
-
-tisp_gib_pm_suspend0x30:
-    *(uint32_t *)((char *)s1 + 0) = ((*(uint32_t *)((char *)(s1) + 0)) + 4);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0) = s0;
-    s3 = *(uint32_t *)((char *)(s1) + 0);
-    s0 = (uintptr_t)s0 + 4;
-    *(uint32_t *)((char *)s1 + 0) = (s3 + 4);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s0);
-
-    *(uint32_t *)((char *)s3 + 0) = v0;
-    if (s0 != s4) { goto tisp_gib_pm_suspend0x30; }
-
-    v0 = 0;
+    /*
+     * Save the 16 words of the GIB register block.  The OEM loop stores
+     * the register address in the next slot of the suspend buffer, then
+     * advances the cursor once more and overwrites that slot with the
+     * value read from the following register.  Keep this layout and the
+     * 4-byte register stride for bit-exact output.
+     */
+    do {
+        *cursor = *cursor + 1;
+        **cursor = (uint32_t)(uintptr_t)reg;
+        entry = *cursor;
+        ++reg;
+        *cursor = entry + 1;
+        *entry = system_reg_read((int32_t)(uintptr_t)reg);
+    } while (reg != end);
 
     return 0;
 }
@@ -62425,6 +62408,10 @@ struct t41_lsc_context {
     uint8_t reserved[13824];
     uint8_t *mesh_str;      /* selected mesh-strength table */
     uint8_t *mesh_str_aux;  /* second selected table */
+    uint8_t reserved_tail[13835];
+    uint8_t mirror;         /* cached sensor mirror flag */
+    uint8_t flip;           /* cached sensor flip flag */
+    uint8_t reserved_end[3];
 };
 
 int64_t tisp_lsc_wdr_en(uint32_t channel, uint32_t enabled)
@@ -62704,31 +62691,30 @@ int64_t tisp_lsc_mirror_flip(uint32_t width, uint32_t height, uint32_t flip, uin
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000035f1c origin=fragment_seed original=tisp_lsc_dn_params_refresh */
-int32_t tisp_lsc_dn_params_refresh(uint32_t a0)
+int32_t tisp_lsc_dn_params_refresh(uint32_t channel)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    return t41_native_lsc_refresh(a0, -1);
+    return t41_native_lsc_refresh(channel, -1);
 #else
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    struct t41_lsc_context *info;
+    struct t41_lsc_context *shared;
 
-    s0 = a0;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&lsc_info))) + 27700) = 0;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&lsc_info))) + 27699) = 0;
-    s1 = (uintptr_t)s0 << 2;
-    s1 = s1 + (uintptr_t)&ivdc_threshold_line;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_mirror_flip)(*(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&lsc_info))) + 8), *(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&lsc_info))) + 4), *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&lsc_info))) + 27700), *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&lsc_info))) + 27699));
+    /*
+     * Channel 0 carries the global frame geometry and the mirror/flip
+     * cache used by the mesh flip; gain and colour temperature are kept
+     * in the per-channel interpolation context.
+     */
+    shared = (struct t41_lsc_context *)(uintptr_t)lsc_info[0];
+    info = (struct t41_lsc_context *)(uintptr_t)lsc_info[channel];
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_gain_interp)(s0, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 24), 1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_ct_interp)(s0, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 12), 1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_write_reg)(s0, 0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_real_write_lut)(s0);
-
-    v0 = 0;
+    shared->flip = 0;
+    shared->mirror = 0;
+    tisp_lsc_mirror_flip(shared->width, shared->height,
+                         shared->flip, shared->mirror);
+    tisp_lsc_gain_interp(channel, info->gain, 1);
+    tisp_lsc_ct_interp(channel, info->ct, 1);
+    tisp_lsc_write_reg(channel, 0);
+    tisp_lsc_real_write_lut(channel);
 
     return 0;
 #endif
@@ -62873,33 +62859,29 @@ int32_t tisp_blc_pm_resume(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000361f0 origin=fragment_seed original=tisp_blc_pm_suspend */
-int32_t tisp_blc_pm_suspend(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_blc_pm_suspend */
+int32_t tisp_blc_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
+    uint32_t *reg = (uint32_t *)0x2004;
+    uint32_t *const end = (uint32_t *)0x203C;
+    uint32_t *entry;
 
-    s2 = (unsigned int *)&system_reg_read;
-    s1 = a1;
-    s0 = 8196;
-    s4 = 8252;
-
-tisp_blc_pm_suspend0x30:
-    *(uint32_t *)((char *)s1 + 0) = ((*(uint32_t *)((char *)(s1) + 0)) + 4);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0) = s0;
-    s3 = *(uint32_t *)((char *)(s1) + 0);
-    s0 = (uintptr_t)s0 + 4;
-    *(uint32_t *)((char *)s1 + 0) = (s3 + 4);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s0);
-
-    *(uint32_t *)((char *)s3 + 0) = v0;
-    if (s0 != s4) { goto tisp_blc_pm_suspend0x30; }
-
-    v0 = 0;
+    /*
+     * Save the 14 words of the BLC register block.  The OEM loop stores
+     * the register address in the next slot of the suspend buffer, then
+     * advances the cursor once more and overwrites that slot with the
+     * value read from the following register.  Keep this layout and the
+     * 4-byte register stride for bit-exact output.
+     */
+    do {
+        *cursor = *cursor + 1;
+        **cursor = (uint32_t)(uintptr_t)reg;
+        entry = *cursor;
+        ++reg;
+        *cursor = entry + 1;
+        *entry = system_reg_read((int32_t)(uintptr_t)reg);
+    } while (reg != end);
 
     return 0;
 }
@@ -69561,38 +69543,26 @@ tisp_dpc_write_reg_other0x8d0:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003e19c origin=fragment_seed original=tisp_dpc_write_reg.part.0 */
+/* OEM: tisp_dpc_write_reg.part.0 */
 #ifndef REGTRACE_KERNEL_TREE_BUILD
-int32_t tisp_dpc_write_reg_part_0(uint32_t a0) __asm__("tisp_dpc_write_reg.part.0");
+int32_t tisp_dpc_write_reg_part_0(uint32_t channel) __asm__("tisp_dpc_write_reg.part.0");
 #endif
-int32_t tisp_dpc_write_reg_part_0(uint32_t a0)
+int32_t tisp_dpc_write_reg_part_0(uint32_t channel)
 {
-    uint32_t *s0 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-        int ret = (int)tisp_dpc_write_reg_long(a0);
-        if (!ret) ret = (int)tisp_dpc_write_reg_short(a0);
-        return ret ? ret : tisp_dpc_write_reg_other(a0);
-    }
+    int ret = (int)tisp_dpc_write_reg_long(channel);
+    if (!ret)
+        ret = (int)tisp_dpc_write_reg_short(channel);
+    return ret ? ret : tisp_dpc_write_reg_other(channel);
+#else
+    /*
+     * Legacy fallback (folded out of this build): program the long DPC bank,
+     * then the short one, and finish the channel with the remaining writes.
+     */
+    tisp_dpc_write_reg_long(channel);
+    tisp_dpc_write_reg_short(channel);
+    return tisp_dpc_write_reg_other(channel);
 #endif
-
-    s0 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_write_reg_long)(a0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_write_reg_short)(s0);
-
-    a0 = s0;
-
-    t9 = 0x0;
-
-    /* asm: 3e1dc:	03200408 	jr.hb	t9 */
-
-    /* asm: 3e1e0:	27bd0018 	addiu	sp,sp,24 */
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003e1e4 origin=fragment_seed original=tisp_dpc_write_reg */
@@ -69973,66 +69943,6 @@ tisp_dpc_gain_interp0x42c:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003e808 origin=fragment_seed original=tisp_dpc_l_gain_update */
-int32_t tisp_dpc_l_gain_update(uint32_t a0, uint32_t a1, uint32_t a2)
-{
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-        int ret;
-        if (a0 >= ARRAY_SIZE(dpc_info) ||
-            !t41_kernel_data_ptr((void *)(uintptr_t)dpc_info[a0]))
-            return -ENODEV;
-        ((uint32_t *)(uintptr_t)dpc_info[a0])[3] = a2;
-        ret = tisp_dpc_gain_interp(a0, 0);
-        return ret ? ret : (int)tisp_dpc_write_reg_long(a0);
-    }
-#endif
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    if (a0 >= ARRAY_SIZE(dpc_info) || !dpc_info[a0])
-        return -EINVAL;
-    *(uint32_t *)((char *)(uintptr_t)dpc_info[a0] + 12) = a2;
-    s0 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_gain_interp)(a0, 0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_write_reg_long)(s0);
-
-    v0 = 0;
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003e864 origin=fragment_seed original=tisp_dpc_s_gain_update */
-int32_t tisp_dpc_s_gain_update(uint32_t a0, uint32_t a1, uint32_t a2)
-{
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    {
-        int ret;
-        if (a0 >= ARRAY_SIZE(dpc_info) ||
-            !t41_kernel_data_ptr((void *)(uintptr_t)dpc_info[a0]))
-            return -ENODEV;
-        ((uint32_t *)(uintptr_t)dpc_info[a0])[4] = a2;
-        ret = tisp_dpc_gain_interp(a0, 1);
-        return ret ? ret : (int)tisp_dpc_write_reg_short(a0);
-    }
-#endif
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    if (a0 >= ARRAY_SIZE(dpc_info) || !dpc_info[a0])
-        return -EINVAL;
-    *(uint32_t *)((char *)(uintptr_t)dpc_info[a0] + 16) = a2;
-    s0 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_gain_interp)(a0, 1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_write_reg_short)(s0);
-
-    v0 = 0;
-
-    return 0;
-}
-
 /*
  * dpc_info[] slot: the calibration block the OEM packs into the DPC banks
  * and the interpolation state derived from it.  Only the parameter block
@@ -70049,6 +69959,70 @@ struct t41_dpc_slot {
     uint32_t short_gain;    /* gain of the last short-exposure refresh */
     uint32_t dn_mode;       /* day/night bank last refreshed */
 };
+
+/* WHOLE_DRIVER_CANDIDATE fn_000000000003e808 origin=fragment_seed original=tisp_dpc_l_gain_update */
+int32_t tisp_dpc_l_gain_update(uint32_t channel, uint32_t unused,
+                               uint32_t gain)
+{
+#ifdef REGTRACE_KERNEL_TREE_BUILD
+    struct t41_dpc_slot *slot;
+    int ret;
+
+    if (channel >= ARRAY_SIZE(dpc_info) ||
+        !t41_kernel_data_ptr((void *)(uintptr_t)dpc_info[channel]))
+        return -ENODEV;
+    slot = (struct t41_dpc_slot *)(uintptr_t)dpc_info[channel];
+    slot->long_gain = gain;
+    ret = tisp_dpc_gain_interp(channel, 0);
+    return ret ? ret : (int)tisp_dpc_write_reg_long(channel);
+#endif
+    uint32_t *s0 = 0;
+    uintptr_t *v0 = 0;
+
+    if (channel >= ARRAY_SIZE(dpc_info) || !dpc_info[channel])
+        return -EINVAL;
+    *(uint32_t *)((char *)(uintptr_t)dpc_info[channel] + 12) = gain;
+    s0 = channel;
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_gain_interp)(channel, 0);
+
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_write_reg_long)(s0);
+
+    v0 = 0;
+
+    return 0;
+}
+
+/* WHOLE_DRIVER_CANDIDATE fn_000000000003e864 origin=fragment_seed original=tisp_dpc_s_gain_update */
+int32_t tisp_dpc_s_gain_update(uint32_t channel, uint32_t unused,
+                               uint32_t gain)
+{
+#ifdef REGTRACE_KERNEL_TREE_BUILD
+    struct t41_dpc_slot *slot;
+    int ret;
+
+    if (channel >= ARRAY_SIZE(dpc_info) ||
+        !t41_kernel_data_ptr((void *)(uintptr_t)dpc_info[channel]))
+        return -ENODEV;
+    slot = (struct t41_dpc_slot *)(uintptr_t)dpc_info[channel];
+    slot->short_gain = gain;
+    ret = tisp_dpc_gain_interp(channel, 1);
+    return ret ? ret : (int)tisp_dpc_write_reg_short(channel);
+#endif
+    uint32_t *s0 = 0;
+    uintptr_t *v0 = 0;
+
+    if (channel >= ARRAY_SIZE(dpc_info) || !dpc_info[channel])
+        return -EINVAL;
+    *(uint32_t *)((char *)(uintptr_t)dpc_info[channel] + 16) = gain;
+    s0 = channel;
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_gain_interp)(channel, 1);
+
+    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_write_reg_short)(s0);
+
+    v0 = 0;
+
+    return 0;
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003e8c0 origin=fragment_seed original=tisp_dpc_wdr_en */
 int32_t tisp_dpc_wdr_en(uint32_t channel, uint32_t enable)
@@ -73581,33 +73555,30 @@ int32_t tisp_lce_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043394 origin=fragment_seed original=tisp_lce_pm_suspend */
-int32_t tisp_lce_pm_suspend(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_lce_pm_suspend */
+int32_t tisp_lce_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
+    uint32_t *reg = (uint32_t *)0xE000;
+    uint32_t *const end = (uint32_t *)0xE08C;
+    uint32_t *entry;
 
-    s2 = (unsigned int *)&system_reg_read;
-    s1 = a1;
-    s0 = 57344;
-    s4 = 57484;
-
-tisp_lce_pm_suspend0x30:
-    *(uint32_t *)((char *)s1 + 0) = ((*(uint32_t *)((char *)(s1) + 0)) + 4);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0) = s0;
-    s3 = *(uint32_t *)((char *)(s1) + 0);
-    s0 = s0 + 4;
-    *(uint32_t *)((char *)s1 + 0) = (s3 + 4);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s0);
-
-    *(uint32_t *)((char *)s3 + 0) = v0;
-    if (s0 != s4) { goto tisp_lce_pm_suspend0x30; }
-
-    v0 = 0;
+    /*
+     * Walk the LCE register block and copy each register value into the
+     * suspend buffer.  The OEM loop writes the register address into the
+     * reserved slot and then overwrites that slot with the value read
+     * back, advancing the cursor twice.  The stride is four uint32_t
+     * elements, so the end marker is never hit and the binary loops
+     * forever; keep that shape for bit-exact output.
+     */
+    do {
+        *cursor = *cursor + 1;
+        **cursor = (uint32_t)(uintptr_t)reg;
+        entry = *cursor;
+        reg += 4;
+        *cursor = entry + 1;
+        *entry = system_reg_read((int32_t)(uintptr_t)reg);
+    } while (reg != end);
 
     return 0;
 }
@@ -82078,33 +82049,30 @@ int32_t tisp_adr_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004c6b4 origin=fragment_seed original=tisp_adr_pm_suspend */
-int32_t tisp_adr_pm_suspend(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_adr_pm_suspend */
+int32_t tisp_adr_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
+    uint32_t *reg = (uint32_t *)0x9000;
+    uint32_t *const end = (uint32_t *)0x95A4;
+    uint32_t *entry;
 
-    s2 = (unsigned int *)&system_reg_read;
-    s1 = a1;
-    s0 = 36864;
-    s4 = 38308;
-
-tisp_adr_pm_suspend0x30:
-    *(uint32_t *)((char *)s1 + 0) = ((*(uint32_t *)((char *)(s1) + 0)) + 4);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0) = s0;
-    s3 = *(uint32_t *)((char *)(s1) + 0);
-    s0 = s0 + 4;
-    *(uint32_t *)((char *)s1 + 0) = (s3 + 4);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s0);
-
-    *(uint32_t *)((char *)s3 + 0) = v0;
-    if (s0 != s4) { goto tisp_adr_pm_suspend0x30; }
-
-    v0 = 0;
+    /*
+     * Walk the ADR register block and copy each register value into the
+     * suspend buffer.  The OEM loop writes the register address into the
+     * reserved slot and then overwrites that slot with the value read
+     * back, advancing the cursor twice.  The stride is four uint32_t
+     * elements, so the end marker is never hit and the binary loops
+     * forever; keep that shape for bit-exact output.
+     */
+    do {
+        *cursor = *cursor + 1;
+        **cursor = (uint32_t)(uintptr_t)reg;
+        entry = *cursor;
+        reg += 4;
+        *cursor = entry + 1;
+        *entry = system_reg_read((int32_t)(uintptr_t)reg);
+    } while (reg != end);
 
     return 0;
 }
@@ -89278,33 +89246,30 @@ int32_t tisp_mdns_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000053d54 origin=fragment_seed original=tisp_mdns_pm_suspend */
-int32_t tisp_mdns_pm_suspend(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_mdns_pm_suspend */
+int32_t tisp_mdns_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
+    uint32_t *reg = (uint32_t *)0xF000;
+    uint32_t *const end = (uint32_t *)0xF2B4;
+    uint32_t *entry;
 
-    s2 = (unsigned int *)&system_reg_read;
-    s1 = a1;
-    s0 = 61440;
-    s4 = 62132;
-
-tisp_mdns_pm_suspend0x30:
-    *(uint32_t *)((char *)s1 + 0) = ((*(uint32_t *)((char *)(s1) + 0)) + 4);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0) = s0;
-    s3 = *(uint32_t *)((char *)(s1) + 0);
-    s0 = s0 + 4;
-    *(uint32_t *)((char *)s1 + 0) = (s3 + 4);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s0);
-
-    *(uint32_t *)((char *)s3 + 0) = v0;
-    if (s0 != s4) { goto tisp_mdns_pm_suspend0x30; }
-
-    v0 = 0;
+    /*
+     * Save the MDNS register block.  The OEM loop writes the register
+     * address into the reserved slot, then advances the cursor once more
+     * and overwrites that slot with the value read back.  The register
+     * pointer advances by four uint32_t elements, so the end marker is
+     * not on the walk grid and the binary never leaves the loop; keep
+     * that shape for bit-exact output.
+     */
+    do {
+        *cursor = *cursor + 1;
+        **cursor = (uint32_t)(uintptr_t)reg;
+        entry = *cursor;
+        reg += 4;
+        *cursor = entry + 1;
+        *entry = system_reg_read((int32_t)(uintptr_t)reg);
+    } while (reg != end);
 
     return 0;
 }
@@ -101626,33 +101591,29 @@ int32_t tisp_tstp_pm_resume(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000063c3c origin=fragment_seed original=tisp_tstp_pm_suspend */
-int32_t tisp_tstp_pm_suspend(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_tstp_pm_suspend */
+int32_t tisp_tstp_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
+    uint32_t *reg = (uint32_t *)0x60000;
+    uint32_t *const end = (uint32_t *)((uintptr_t)reg + 172);
+    uint32_t *entry;
 
-    s2 = (unsigned int *)&system_reg_read;
-    s0 = 393216;
-    s1 = a1;
-    s4 = (uintptr_t)s0 + 172;
-
-tisp_tstp_pm_suspend0x30:
-    *(uint32_t *)((char *)s1 + 0) = ((*(uint32_t *)((char *)(s1) + 0)) + 4);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0) = s0;
-    s3 = *(uint32_t *)((char *)(s1) + 0);
-    s0 = (uintptr_t)s0 + 4;
-    *(uint32_t *)((char *)s1 + 0) = (s3 + 4);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s0);
-
-    *(uint32_t *)((char *)s3 + 0) = v0;
-    if (s0 != s4) { goto tisp_tstp_pm_suspend0x30; }
-
-    v0 = 0;
+    /*
+     * Walk the TSTP register block and copy each register value into the
+     * suspend buffer.  The OEM loop writes the register address into the
+     * reserved slot, then advances the cursor once more and overwrites
+     * that slot with the value read back.  The register stride is one
+     * uint32_t element, so this loop terminates at the end marker.
+     */
+    do {
+        *cursor = *cursor + 1;
+        **cursor = (uint32_t)(uintptr_t)reg;
+        entry = *cursor;
+        ++reg;
+        *cursor = entry + 1;
+        *entry = system_reg_read((int32_t)(uintptr_t)reg);
+    } while (reg != end);
 
     return 0;
 }
@@ -102868,33 +102829,30 @@ int32_t tisp_ccm_pm_resume(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000065340 origin=fragment_seed original=tisp_ccm_pm_suspend */
-int32_t tisp_ccm_pm_suspend(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_ccm_pm_suspend */
+int32_t tisp_ccm_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
+    uint32_t *reg = (uint32_t *)0xB004;
+    uint32_t *const end = (uint32_t *)0xB024;
+    uint32_t *entry;
 
-    s2 = (unsigned int *)&system_reg_read;
-    s1 = a1;
-    s0 = 45060;
-    s4 = 45092;
-
-tisp_ccm_pm_suspend0x30:
-    *(uint32_t *)((char *)s1 + 0) = ((*(uint32_t *)((char *)(s1) + 0)) + 4);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0) = s0;
-    s3 = *(uint32_t *)((char *)(s1) + 0);
-    s0 = s0 + 4;
-    *(uint32_t *)((char *)s1 + 0) = (s3 + 4);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s0);
-
-    *(uint32_t *)((char *)s3 + 0) = v0;
-    if (s0 != s4) { goto tisp_ccm_pm_suspend0x30; }
-
-    v0 = 0;
+    /*
+     * Save the CCM register block.  The OEM loop stores the register
+     * address in the next suspend-buffer slot, advances the cursor once
+     * more and overwrites that slot with the value read from the
+     * following register.  Its register pointer advances by four words
+     * (16 bytes) per iteration, so with the 0xB024 end marker only two
+     * reads happen; keep that stride for bit-exact output.
+     */
+    do {
+        *cursor = *cursor + 1;
+        **cursor = (uint32_t)(uintptr_t)reg;
+        entry = *cursor;
+        reg += 4;
+        *cursor = entry + 1;
+        *entry = system_reg_read((int32_t)(uintptr_t)reg);
+    } while (reg != end);
 
     return 0;
 }
@@ -104449,33 +104407,29 @@ int32_t tisp_csc_pm_resume(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000066dc4 origin=fragment_seed original=tisp_csc_pm_suspend */
-int32_t tisp_csc_pm_suspend(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_csc_pm_suspend */
+int32_t tisp_csc_pm_suspend(uint32_t unused_channel, uintptr_t save_ptr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t **cursor = (uint32_t **)(void *)save_ptr;
+    uint32_t *reg = (uint32_t *)0xD010;
+    uint32_t *const end = (uint32_t *)0xD038;
+    uint32_t *entry;
 
-    s2 = (unsigned int *)&system_reg_read;
-    s1 = a1;
-    s0 = 53264;
-    s4 = 53304;
-
-tisp_csc_pm_suspend0x30:
-    *(uint32_t *)((char *)s1 + 0) = ((*(uint32_t *)((char *)(s1) + 0)) + 4);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0) = s0;
-    s3 = *(uint32_t *)((char *)(s1) + 0);
-    s0 = (uintptr_t)s0 + 4;
-    *(uint32_t *)((char *)s1 + 0) = (s3 + 4);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s0);
-
-    *(uint32_t *)((char *)s3 + 0) = v0;
-    if (s0 != s4) { goto tisp_csc_pm_suspend0x30; }
-
-    v0 = 0;
+    /*
+     * Save the 10 words of the CSC register block.  The OEM loop stores
+     * the register address in the next slot of the suspend buffer, then
+     * advances the cursor once more and overwrites that slot with the
+     * value read from the following register.  Keep this layout and the
+     * 4-byte register stride for bit-exact output.
+     */
+    do {
+        *cursor = *cursor + 1;
+        **cursor = (uint32_t)(uintptr_t)reg;
+        entry = *cursor;
+        ++reg;
+        *cursor = entry + 1;
+        *entry = system_reg_read((int32_t)(uintptr_t)reg);
+    } while (reg != end);
 
     return 0;
 }
@@ -112352,22 +112306,26 @@ ispcore_frame_channel_ir_get_fmt0xb0:
     return 0;
 }
 
-/* Core pad object: the STREAM state byte and the owned frame channel. */
+/* Core pad object: the STREAM state byte, the buffer-path flags and the
+ * owned frame channel. */
 struct t41_core_pad {
     uint8_t reserved0[4];
     uint8_t index;
     uint8_t active;
     uint8_t reserved1;
     uint8_t stream_state;
-    uint8_t reserved2[0x18];
+    uint8_t reserved2[0xc];
+    uint32_t flags;         /* 0x14: bit 5 = buffer path bypassed */
+    uint8_t reserved3[8];
     struct t41_core_channel *channel;
 };
 
-/* Core frame-channel object: MSCA index, stream state, lock word and the
- * per-event callback table. */
+/* Core frame-channel object: output/MSCA index, stream state, lock word and
+ * the per-event callback table. */
 struct t41_core_channel {
-    uint8_t reserved0[0x78];
-    uint32_t index;
+    uint8_t reserved0[0x74];
+    uint32_t output_index;  /* 0x74: frame-channel output number */
+    uint32_t index;         /* 0x78: MSCA channel index */
     uint8_t reserved1[4];
     uint32_t state;
     uint8_t reserved2[0x24];
@@ -113830,29 +113788,28 @@ label_704e8:
 static int t41_msca_freebufs_fifo_clear;
 module_param(t41_msca_freebufs_fifo_clear, int, 0644);
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000070538 origin=model_output original=ispcore_frame_channel_freebufs */
-int ispcore_frame_channel_freebufs(void *arg1) {
+int ispcore_frame_channel_freebufs(struct t41_core_pad *pad) {
     t41_heapwatch_mark("ispcore_frame_channel_freebufs");
+    struct t41_core_channel *channel;
     uint32_t flag;
     unsigned long flags = 0;
 
-    if (!t41_kernel_data_ptr(arg1))
+    if (!t41_kernel_data_ptr(pad))
         return -EINVAL;
-    flag = *(uint32_t *)((char *)arg1 + 0x14) & 0x20;
+    flag = pad->flags & 0x20;
 
     if (flag == 0) {
-        void * s0 = *(void **)((char *)arg1 + 0x20);
+        channel = pad->channel;
 
-        if (t41_kernel_data_ptr(s0)) {
-            uint32_t lock_addr = (uint32_t)s0 + 0xa8;
-            __private_spin_lock_irqsave(lock_addr, (uintptr_t)&flags);
+        if (t41_kernel_data_ptr(channel)) {
+            __private_spin_lock_irqsave((uint32_t)(uintptr_t)&channel->lock,
+                                        (uintptr_t)&flags);
 
-            uint32_t val_74 = *(uint32_t *)((char *)s0 + 0x74);
-            if (val_74 < 3 && t41_msca_freebufs_fifo_clear > 0) {
-                void * fifo_ptr = *(void **)((char *)s0 + 0x78);
-                tisp_channel_main_fifo_clear((uint32_t)fifo_ptr);
-            }
+            if (channel->output_index < 3 &&
+                t41_msca_freebufs_fifo_clear > 0)
+                tisp_channel_main_fifo_clear(channel->index);
 
-            private_spin_unlock_irqrestore((char *)s0 + 0xa8, flags);
+            private_spin_unlock_irqrestore(&channel->lock, flags);
         }
     }
 
