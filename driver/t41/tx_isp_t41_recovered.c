@@ -102511,33 +102511,13 @@ int32_t tisp_clm_ct_update(uint32_t context, uint32_t ct, uint32_t force)
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000064f64 origin=fragment_seed original=tisp_clm_dn_params_refresh */
-int32_t tisp_clm_dn_params_refresh(uint32_t a0)
+/* OEM: tisp_clm_dn_params_refresh */
+int32_t tisp_clm_dn_params_refresh(uint32_t unused)
 {
-#ifdef REGTRACE_KERNEL_TREE_BUILD
-    /* Keep the neutral CLM state; the recovered writer is not yet safe. */
-    (void)a0;
+    /* Keep the neutral CLM state; the recovered writer is not yet safe.
+     * "unused" is the OEM argument that the compiled path ignores. */
+    (void)unused;
     return 0;
-#else
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
-
-    s1 = a0 << 2;
-    s1 = s1 + (uintptr_t)&ivdc_threshold_line;
-    s0 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_csc_api_get)(a0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_write_csc_para)(s0);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_clm_ct_interp)(s0, *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 96), 1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_write_lut)(s0);
-
-    v0 = 0;
-
-    return 0;
-#endif
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064ff0 origin=fragment_seed original=tisp_clm_init */
