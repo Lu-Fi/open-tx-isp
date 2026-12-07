@@ -17229,20 +17229,33 @@ void *find_new_buffer(void)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000011d50 origin=model_output original=isp_mem_init */
+/* Layout of the node the lifted code stores through (fields at +0x0, +0x4, +0x8, +0xc, +0x10). */
+struct isp_mem_node_view {
+    uint8_t flag;
+    uint32_t word4;
+    uint32_t word8;
+    uint32_t word12;
+    uint32_t word16;
+};
+
+/* OEM: isp_mem_init */
 void isp_mem_init(void)
 {
+    struct isp_mem_node_view *node = (struct isp_mem_node_view *)0;
+
     memset(ispmem, 0, 0x1ac);
-    private_get_isp_priv_mem(&ispmem[0], &ispmem_data[0]);
-    __mutex_init(&ispmem_mlock[0], ispmem_mlock_name, (struct lock_class_key *)0);
+    private_get_isp_priv_mem((unsigned int *)&ispmem[0],
+                             (unsigned int *)&ispmem_data[0]);
+    __mutex_init((struct mutex *)&ispmem_mlock[0], ispmem_mlock_name,
+                 (struct lock_class_key *)0);
     find_new_buffer();
-    void *buf = 0;
-    ((void **)ispmem_buf)[0] = (uint32_t)buf;
-    *(uint8_t *)buf = 0;
-    *(uint32_t *)((char *)buf + 4) = 0;
-    *(uint32_t *)((char *)buf + 8) = 0;
-    *(uint32_t *)((char *)buf + 12) = ispmem[0];
-    *(uint32_t *)((char *)buf + 16) = ispmem_data[0];
+
+    ((void **)ispmem_buf)[0] = (void *)(uint32_t)node;
+    node->flag = 0;
+    node->word4 = 0;
+    node->word8 = 0;
+    node->word12 = ispmem[0];
+    node->word16 = ispmem_data[0];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000011e08 origin=model_output original=isp_malloc_buffer */
@@ -25427,22 +25440,14 @@ int32_t sinfo_open(int32_t arg1, int32_t arg2)
     return single_open(arg2, sinfo_show, PDE_DATA(arg1));
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001b8c4 origin=fragment_seed original=sinfo_count_open */
+/* OEM: sinfo_count_open */
 int32_t sinfo_count_open(void)
 {
-    uint32_t a0 = 0;
-    uint32_t *a1 = 0;
-    uint32_t a2 = 0;
-    uint32_t t9 = 0;
+    /* LIFT-BUG: the file argument and the show-callback relocation were lost in the lift */
+    int (*show)(struct seq_file *, void *) =
+        (int (*)(struct seq_file *, void *))(uintptr_t)(131072 - 18208);
 
-    a0 = a1;
-    t9 = (uintptr_t)&single_open;
-    a1 = 131072;
-    a2 = 0;
-
-    return single_open((void *)(uintptr_t)a0, (void *)(uintptr_t)(a1 - 18208), (void *)(uintptr_t)a2);
-
-    return 0;
+    return single_open(NULL, show, NULL);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001b8e0 origin=model_output original=sinfo_count_show */
@@ -25839,63 +25844,37 @@ out:
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001c054 origin=fragment_seed original=tx_isp_sinfo_init */
+/* OEM: tx_isp_sinfo_init */
 int32_t tx_isp_sinfo_init(void)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+    struct proc_dir_entry *dir;
 
-    v0 = (uintptr_t *)proc_mkdir((const char *)(int32_t *)&LC8, (void *)(uintptr_t)0);
+    dir = proc_mkdir((const char *)&LC8, NULL);
+    *(uint32_t *)((char *)&vic_cmd_buf + 15888) = (uint32_t)(uintptr_t)dir;
+    if (dir == NULL)
+        return printk("%s", (const char *)&LC9);
 
-    v1 = (uintptr_t)&vic_cmd_buf;
-
-    int _bc_v0_3 = v0 != 0;
-    *(uint32_t *)((char *)v1 + 15888) = v0;
-    if (_bc_v0_3) { goto tx_isp_sinfo_init0x50; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC9); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
-
-    return (int32_t)v0;
-
-tx_isp_sinfo_init0x44:
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tx_isp_sinfo_init0x50:
-    local_10 = 0;
-    v0 = (uintptr_t *)proc_create_data((const char *)(uintptr_t)&LC10, 292, (void *)(uintptr_t)v0, (void *)(uintptr_t)(0 + 2944), local_10);
-
-    goto tx_isp_sinfo_init0x44;
-
+    proc_create_data((const char *)&LC10, 292, dir,
+                     (const struct file_operations *)(uintptr_t)2944, NULL);
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001c0d4 origin=fragment_seed original=tx_isp_sinfo_exit */
+/* OEM: tx_isp_sinfo_exit */
 void* tx_isp_sinfo_exit(void)
 {
-    uintptr_t *v0 = 0;
+    void *ret;
 
     mutex_lock((void *)(uintptr_t)&tx_isp_platform_device);
-
-    v0 = (uintptr_t *)memset((void *)(int32_t *)&vic_cmd_buf, 0, 640);
-
+    memset((void *)(int32_t *)&vic_cmd_buf, 0, 640);
     mutex_unlock((void *)(uintptr_t)&tx_isp_platform_device);
 
-    v0 = *(uint32_t *)((char *)((char *)&sinfo_root));
+    ret = (void *)&remove_proc_subtree;
+    if (sinfo_root != 0) {
+        ret = (void *)(uintptr_t)remove_proc_subtree((const char *)(int32_t *)&LC8, (void *)(uintptr_t)0);
+        sinfo_root = 0;
+    }
 
-    int _bc_v0_5 = v0 == 0;
-    v0 = (uintptr_t *)&remove_proc_subtree;
-    if (_bc_v0_5) { goto tx_isp_sinfo_exit0x74; }
-
-    v0 = (uintptr_t *)remove_proc_subtree((const char *)(int32_t *)&LC8, (void *)(uintptr_t)0);
-
-    *(uint32_t *)((char *)((char *)&sinfo_root)) = 0;
-
-tx_isp_sinfo_exit0x74:
-
-    return (void*)v0;
+    return ret;
 }
 #endif /* !TX_ISP_T30_SHARED_SINFO */
 
@@ -31091,34 +31070,34 @@ int32_t saturation_strength(void *ctx, int32_t value, char direction, int32_t *r
     return 2;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000244e8 origin=model_output original=antifog_mode */
-int32_t antifog_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
+/* OEM: antifog_mode */
+int32_t antifog_mode(void *ctx, int32_t value, char direction, int32_t *result)
 {
-    uint8_t mode = (uint8_t)arg3;
-    uint8_t *cur;
+    uint8_t is_get = (uint8_t)direction;
+    uint8_t antifog_on;
 
-    *arg4 = 0;
+    *result = 0;
 
-    if (mode != 0) {
-        if (mode != 1)
+    if (is_get != 0) {
+        if (is_get != 1)
             return 1;
 
-        cur = *(uint8_t *)((char *)arg1 + 0x1526);
-        *arg4 = (cur != mode) ? 0x2d : 0x2e;
+        antifog_on = *(uint8_t *)((char *)ctx + 0x1526);
+        *result = (antifog_on != is_get) ? 0x2d : 0x2e;
         return 0;
     }
 
-    if (arg2 == 0x2d) {
+    if (value == 0x2d) {
         *(uint8_t *)((char *)&stab + 0x29) = *(uint8_t *)_GET_UCHAR_PTR(0x5b);
         *(uint8_t *)((char *)&stab + 0x9) = 0;
-        *(uint8_t *)((char *)arg1 + 0x1526) = 0;
-    } else if (arg2 != 0x2e) {
-        *arg4 = 1;
+        *(uint8_t *)((char *)ctx + 0x1526) = 0;
+    } else if (value != 0x2e) {
+        *result = 1;
         return 5;
     } else {
         *(uint8_t *)((char *)&stab + 0x9) = 1;
         *(uint8_t *)((char *)&stab + 0x29) = 0xff;
-        *(uint8_t *)((char *)arg1 + 0x1526) = 1;
+        *(uint8_t *)((char *)ctx + 0x1526) = 1;
     }
 
     return 0;
