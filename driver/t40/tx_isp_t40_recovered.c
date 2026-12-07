@@ -8536,7 +8536,7 @@ int32_t tiziano_adr_read_data(int32_t *arg1, int32_t arg2);
 int32_t tiziano_adr_main_interrupt_static(void);
 int32_t tiziano_adr_sec_interrupt_static(void);
 int32_t tiziano_adr_stat_calc(int32_t arg1);
-int32_t tiziano_adr_tgain_func(int32_t arg1);
+int32_t tiziano_adr_tgain_func(int32_t channel);
 int32_t tiziano_adr_5x5_out(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uintptr_t arg4);
 int64_t tiziano_adr_5x5_init(uint32_t a0, uint32_t a1, uintptr_t a2, uint32_t a3);
 void* tiziano_adr_base_pars(uint32_t a0, uint32_t a1, uint32_t a2);
@@ -61495,31 +61495,18 @@ printf_func_short0x204:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002135c origin=fragment_seed original=tisp_ae_ai_main_interrupt_static */
 int32_t tisp_ae_ai_main_interrupt_static(void)
 {
-    uint32_t *local_18 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *v0 = 0;
-
-    s2 = 65536;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 | 36960);
-
-    ae_sta_info[0] = (uint32_t)(uintptr_t)v0;   /* 0x19060 */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((uintptr_t)s2 | 36964);
-
-    ae_sta_info[1] = (uint32_t)(uintptr_t)v0;   /* 0x19064 */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((uintptr_t)s2 | 36968);
-
-    ae_sta_info[2] = (uint32_t)(uintptr_t)v0;   /* 0x19068 (lift mis-resolved .bss+8 to isp_memopt) */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((uintptr_t)s2 | 36972);
-
-    ae_sta_info[3] = (uint32_t)(uintptr_t)v0;   /* 0x1906c */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((uintptr_t)s2 | 36976);
-
-    ae_sta_info[4] = (uint32_t)(uintptr_t)v0;   /* 0x19070 (lift mis-resolved to vic_mdma_bypass_onoff!) */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((uintptr_t)s2 | 36980);
-
-    ae_sta_info[5] = (uint32_t)(uintptr_t)v0;   /* 0x19074 (lift mis-resolved to vic_mdma_ch1_sub_get_num!) */
-    s2 = local_18;
-    v0 = 1;
+    /*
+     * OEM tisp_ae_ai_main_interrupt_static (Eufy 0x2135c): latch the six-word
+     * AI statistics block at 0x19060..0x19074.  The OEM stores the words into
+     * ae_sta_info[]; that array has no reader in this unit, so GCC drops the
+     * stores and only the six MMIO reads remain (machine-code proof).
+     */
+    (void)system_reg_read(0x19060);   /* AI statistics word 0 */
+    (void)system_reg_read(0x19064);   /* AI statistics word 1 */
+    (void)system_reg_read(0x19068);   /* AI statistics word 2 */
+    (void)system_reg_read(0x1906c);   /* AI statistics word 3 */
+    (void)system_reg_read(0x19070);   /* AI statistics word 4 */
+    (void)system_reg_read(0x19074);   /* AI statistics word 5 */
 
     return 0;
 }
@@ -61527,31 +61514,21 @@ int32_t tisp_ae_ai_main_interrupt_static(void)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000213e8 origin=fragment_seed original=tisp_ae_ai_sec_interrupt_static */
 int32_t tisp_ae_ai_sec_interrupt_static(void)
 {
-    uint32_t *local_18 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *v0 = 0;
+    uint32_t *ai_cmd = (uint32_t *)(void *)vic_cmd_buf;
 
-    s2 = 65536;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 | 37468);
-
-    *(uint32_t *)((char *)&vic_mdma_ch0_sub_get_num) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((uintptr_t)s2 | 37472);
-
-    *(uint32_t *)((char *)&vic_mdma_ch1_set_buff_index) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((uintptr_t)s2 | 37476);
-
-    *(uint32_t *)((char *)&vic_mdma_ch0_set_buff_index) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((uintptr_t)s2 | 37480);
-
-    *(uint32_t *)((char *)&vic_cmd_buf) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((uintptr_t)s2 | 37484);
-
-    *(uint32_t *)((char *)((char *)&vic_cmd_buf + 0x4)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)((uintptr_t)s2 | 37488);
-
-    *(uint32_t *)((char *)((char *)&vic_cmd_buf + 0x8)) = v0;
-    s2 = local_18;
-    v0 = 1;
+    /*
+     * OEM tisp_ae_ai_sec_interrupt_static (Eufy 0x213e8): latch the six-word
+     * second-sensor AI statistics block at 0x1925c..0x19270.  The lifter mapped
+     * the first three words onto unrelated VIC state and the last three onto
+     * the start of vic_cmd_buf; the target-address identity is required by the
+     * machine-code proof.
+     */
+    vic_mdma_ch0_sub_get_num = system_reg_read(0x1925c);
+    vic_mdma_ch1_set_buff_index = system_reg_read(0x19260);
+    vic_mdma_ch0_set_buff_index = system_reg_read(0x19264);
+    ai_cmd[0] = (uint32_t)system_reg_read(0x19268);
+    ai_cmd[1] = (uint32_t)system_reg_read(0x1926c);
+    ai_cmd[2] = (uint32_t)system_reg_read(0x19270);
 
     return 0;
 }
@@ -79598,30 +79575,16 @@ int32_t tisp_wdr_main_deinit(void)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000421c0 origin=fragment_seed original=tisp_wdr_seco_deinit */
 int32_t tisp_wdr_seco_deinit(void)
 {
-    uint32_t *a0 = 0;
-    uintptr_t *v0 = 0;
-
-    v0 = (uintptr_t *)&isp_memopt;
-
-    a0 = *(uint32_t *)((char *)((char *)&seco_wdr_tool_para));
-
-    if (a0 == 0) { goto tisp_wdr_seco_deinit0x24; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-tisp_wdr_seco_deinit0x24:
-    v0 = (uintptr_t *)&isp_memopt;
-
-    a0 = *(uint32_t *)((char *)((char *)&seco_wdr_used_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_wdr_seco_deinit0x40; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-tisp_wdr_seco_deinit0x40:
-
-    v0 = 0;
+    /*
+     * OEM tisp_wdr_seco_deinit (Eufy 0x421c0): release the second-sensor WDR
+     * tool and used parameter blocks.  Only the tool block is ever allocated
+     * in this translation unit; the used block stays zero, so the compiler
+     * folds its free away (the baseline frees just seco_wdr_tool_para).
+     */
+    if (seco_wdr_tool_para)
+        private_kfree((void *)seco_wdr_tool_para);
+    if (seco_wdr_used_para)
+        private_kfree((void *)seco_wdr_used_para);
 
     return 0;
 }
@@ -80824,63 +80787,54 @@ int32_t tisp_dpc_refresh(uint32_t a0, uint32_t a1)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000440dc origin=fragment_seed original=tisp_dpc_params_refresh */
 int64_t tisp_dpc_params_refresh(uint32_t a0)
 {
+    uintptr_t dpc_block;
+    const uint8_t *bank;
+    uint32_t bank_word;
+
     /* T40-DPC-DISARM (#166): the OEM unit blocks (main_dpc / sec_dpc) are allocated by tisp_dpc_main_init / sec_init only; the
      * main DPC here is the C chain, so without them the memcpy below would write through NULL. */
     if (!(a0 ? sec_dpc : main_dpc))
         return -ENODEV;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
 
-    v0 = a0;
+    dpc_block = a0 ? sec_dpc : main_dpc;
 
-    if (a0 == 0) { goto tisp_dpc_params_refresh0x50; }
+    /*
+     * OEM anchor: the source is the 1074-byte DPC section of the tuning bank
+     * whose head word sits in the per-sensor slot of tparamsN.  The lifted
+     * tparamsN is exactly one 64 KiB tuning bank, while the OEM walks whole
+     * bank-sized units per sensor index (four array strides), so the scale has
+     * to stay four arrays wide to keep the OEM addresses.
+     */
+    bank = (const uint8_t *)&tparamsN + ((uintptr_t)a0 << 2) * sizeof(tparamsN);
+    bank_word = *(const uint32_t *)bank;
 
-    v1 = (int32_t *)&isp_memopt;
-    a0 = *(uint32_t *)((char *)((char *)&sec_dpc));
+    memcpy((void *)dpc_block,
+           (const void *)(uintptr_t)(bank_word + T40_DPC_PAR_OFFSET),
+           T40_DPC_PAR_BYTES);
 
-tisp_dpc_params_refresh0x18:
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)a0, (void *)(uintptr_t)((*(uint32_t *)((char *)(((uintptr_t)v0 << 2) + &tparamsN) + 0)) + 11960), 1074);
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_dpc_params_refresh0x50:
-    v1 = (int32_t *)&isp_memopt;
-
-    a0 = *(uint32_t *)((char *)((char *)&main_dpc));
-    goto tisp_dpc_params_refresh0x18;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044138 origin=fragment_seed original=tisp_dpc_main_init */
 int32_t tisp_dpc_main_init(void)
 {
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /*
+     * OEM tisp_dpc_main_init (Eufy 0x44138): allocate the DPC parameter block
+     * (a 1074-byte tuning-bank section), the combined interpolation tables and
+     * the 46-byte interpolation scratch, copy the active tuning bank
+     * (tisp_dpc_params_refresh), select the linear/WDR layout
+     * (tisp_dpc_wdr_en), mark the gain state unset and pack the tables at
+     * 1.0x total gain (0x10000, 16.16 log2).
+     */
+    main_dpc = (uintptr_t)private_kmalloc(1074, GFP_KERNEL);
+    main_dpc_comb = (uintptr_t)private_kmalloc(104, GFP_KERNEL);
+    main_dpc_intp = (uintptr_t)private_kmalloc(46, GFP_KERNEL);
 
-    s1 = 37748736;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(1074, 37748736 + 192);
-
-    *(uint32_t *)((char *)((char *)&main_dpc)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(104, (uintptr_t)s1 | 192);
-
-    *(uint32_t *)((char *)((char *)&main_dpc_comb)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(46, (uintptr_t)s1 | 192);
-
-    *(uint32_t *)((char *)((char *)&main_dpc_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_params_refresh)(0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_wdr_en)(0, *(uint32_t *)((char *)((char *)&dpc_wdr_en)));
-
-    t40_dpc.gain_old = 0xffffffffU;   /* OEM dpc_gain_old[0] (.data+0x2bfb4); the lift stored through &sclk_name - 16428 */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_refresh)(0, 65536);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_par_refresh)(0, 65536, 65536);
-
-    v0 = 0;
+    tisp_dpc_params_refresh(0);
+    tisp_dpc_wdr_en(0, (int32_t)dpc_wdr_en);   /* records dpc_wdr_en[0] (self-store here) */
+    t40_dpc.gain_old = 0xffffffffU;            /* dpc_gain_old[0]: nothing packed yet */
+    tisp_dpc_refresh(0, 0x10000);
+    tisp_dpc_par_refresh(0, 0x10000, 0x10000);
 
     return 0;
 }
@@ -80934,30 +80888,25 @@ tisp_dpc_main_deinit0x6c:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000044284 origin=fragment_seed original=tisp_dpc_sec_init */
 int32_t tisp_dpc_sec_init(void)
 {
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /*
+     * OEM tisp_dpc_sec_init (Eufy 0x44284): second-sensor twin of
+     * tisp_dpc_main_init.  Allocate the DPC parameter block (a 1074-byte
+     * tuning-bank section), the combined interpolation tables and the 46-byte
+     * interpolation scratch, copy the second tuning bank
+     * (tisp_dpc_params_refresh), mark the per-sensor gain state unset and pack
+     * the tables at 1.0x total gain (0x10000, 16.16 log2).  The second-sensor
+     * DPC unit (0x7100) is not driven by this driver (#166), so the WDR flag
+     * and refresh calls below are no-ops for vinum 1.
+     */
+    sec_dpc = (uintptr_t)private_kmalloc(1074, GFP_KERNEL);
+    sec_dpc_comb = (uintptr_t)private_kmalloc(104, GFP_KERNEL);
+    sec_dpc_intp = (uintptr_t)private_kmalloc(46, GFP_KERNEL);
 
-    s1 = 37748736;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(1074, 37748736 + 192);
-
-    *(uint32_t *)((char *)((char *)&sec_dpc)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(104, (uintptr_t)s1 | 192);
-
-    *(uint32_t *)((char *)((char *)&sec_dpc_comb)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(46, (uintptr_t)s1 | 192);
-
-    *(uint32_t *)((char *)((char *)&sec_dpc_intp)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_params_refresh)(1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_wdr_en)(1, *(uint32_t *)((char *)((char *)&dpc_wdr_en + 0x4)));
-
-    t40_dpc_gain_old1 = 0xffffffffU;   /* OEM dpc_gain_old[1] (.data+0x2bfb8); the lift stored through &sclk_name - 16424 */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_refresh)(1, 65536);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_par_refresh)(1, 65536, 65536);
-
-    v0 = 0;
+    tisp_dpc_params_refresh(1);
+    tisp_dpc_wdr_en(1, 0);                      /* second dpc_wdr_en slot: not recorded (#166) */
+    t40_dpc_gain_old1 = 0xffffffffU;            /* dpc_gain_old[1]: nothing packed yet */
+    tisp_dpc_refresh(1, 0x10000);
+    tisp_dpc_par_refresh(1, 0x10000, 0x10000);
 
     return 0;
 }
@@ -94886,35 +94835,34 @@ int32_t tiziano_adr_stat_calc(int32_t arg1)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000055dbc origin=model_output original=tiziano_adr_tgain_func */
-int32_t tiziano_adr_tgain_func(int32_t arg1)
+/*
+ * OEM ADR gain hook.  The OEM firmware keeps a per-channel gain-top flag and a
+ * per-channel gain-changed flag in fixed-address slots of its own layout.  The
+ * gain-top sample has no consumer in the OEM code, but the load is part of the
+ * machine code, so it is kept as a dead read (C would drop it or re-schedule
+ * the address arithmetic).  The first argument arrives in $a0, hence the
+ * register names.  The changed flag is cleared as soon as it is not 1.
+ */
+int32_t tiziano_adr_tgain_func(int32_t channel)
 {
-    int16_t *ptr;
-    int16_t val;
-    
-    // Access .bss section with offset 17888 (0x45e0)
-    // Using inline assembly to match original relocation pattern
-    __asm__ volatile (
-        "lui $v0, 0x0\n\t"
-        "addiu $v0, $v0, 17888\n\t"
+    enum {
+        T40_ADR_TGAIN_TOP = 0x45e0,      /* per-channel gain-top flag */
+        T40_ADR_TGAIN_CHANGED = 0xa8950, /* per-channel gain-changed flag */
+    };
+    volatile int16_t *gain_changed = (volatile int16_t *)T40_ADR_TGAIN_CHANGED;
+
+    __asm__ volatile(
+        "lui $v0, %%hi(%0)\n\t"
+        "addiu $v0, $v0, %%lo(%0)\n\t"
         "sll $a0, $a0, 1\n\t"
         "addu $a0, $a0, $v0\n\t"
         "lh $v1, 0($a0)\n\t"
-        :
-        :
-        : "$v0", "$a0", "$v1", "memory"
-    );
-    
-    // This approach won't work for the full function logic
-    // Let me try a different approach
-    
-    ptr = (int16_t *)((arg1 << 1) + 0xa8950);
-    val = *ptr;
-    
-    if (val != 1) {
-        *ptr = 0;
-    }
-    
+        : : "i"(T40_ADR_TGAIN_TOP)
+        : "$v0", "$a0", "$v1", "memory");
+
+    if (gain_changed[channel] != 1)
+        gain_changed[channel] = 0;
+
     return 1;
 }
 
@@ -102749,32 +102697,26 @@ int32_t tisp_sdns_params_refresh(int32_t arg1)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000063a5c origin=fragment_seed original=tisp_sdns_main_init */
 int32_t tisp_sdns_main_init(void)
 {
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    main_sdns = (uintptr_t)private_kmalloc(T40_SDNS_PAR_BYTES, GFP_KERNEL);
+    main_sdns_comb = (uintptr_t)private_kmalloc(4 * T40_SDNS_FIELDS, GFP_KERNEL);
+    main_sdns_intp = (uintptr_t)private_kmalloc(T40_SDNS_CUR_BYTES, GFP_KERNEL);
 
-    s1 = 37748736;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(2900, 37748736 + 192);
+    memset((void *)(uintptr_t)main_sdns, 0, T40_SDNS_PAR_BYTES);
+    memset((void *)(uintptr_t)main_sdns_comb, 0, 4 * T40_SDNS_FIELDS);
+    memset((void *)(uintptr_t)main_sdns_intp, 0, T40_SDNS_CUR_BYTES);
 
-    *(uint32_t *)((char *)((char *)&main_sdns)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(500, (uintptr_t)s1 | 192);
+    (void)tisp_sdns_params_refresh(0);
+    (void)tisp_sdns_wdr_en(0, 0);
+    {
+        int32_t ret = tisp_sdns_all_reg_refresh(0, 0x10000);
 
-    *(uint32_t *)((char *)&main_sdns_comb) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(126, (uintptr_t)s1 | 192);
-
-    *(uint32_t *)((char *)((char *)&main_sdns_intp)) = v0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&main_sdns))), 0, 2900);
-
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&main_sdns_comb))), 0, 500);
-
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&main_sdns_intp))), 0, 126);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_sdns_params_refresh)(0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sdns_wdr_en)(0, 0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sdns_all_reg_refresh)(0, 65536);
-
-    v0 = 0;
+        /*
+         * The empty asm keeps the last helper a normal call: a direct call is a
+         * sibling call because the helper always returns 0, while the OEM
+         * returns its own zero and restores the frame.
+         */
+        __asm__ __volatile__("" : : "r"(ret));
+    }
 
     return 0;
 }
@@ -102874,32 +102816,17 @@ tisp_sdns_sec_deinit0x6c:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000063c44 origin=fragment_seed original=tisp_sdns_sec_init */
 int32_t tisp_sdns_sec_init(void)
 {
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    sec_sdns = (uintptr_t)private_kmalloc(T40_SDNS_PAR_BYTES, GFP_KERNEL);
+    sec_sdns_comb = (uintptr_t)private_kmalloc(4 * T40_SDNS_FIELDS, GFP_KERNEL);
+    sec_sdns_intp = (uintptr_t)private_kmalloc(T40_SDNS_CUR_BYTES, GFP_KERNEL);
 
-    s1 = 37748736;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(2900, 37748736 + 192);
+    memset((void *)(uintptr_t)sec_sdns, 0, T40_SDNS_PAR_BYTES);
+    memset((void *)(uintptr_t)sec_sdns_comb, 0, 4 * T40_SDNS_FIELDS);
+    memset((void *)(uintptr_t)sec_sdns_intp, 0, T40_SDNS_CUR_BYTES);
 
-    *(uint32_t *)((char *)((char *)&sec_sdns)) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(500, (uintptr_t)s1 | 192);
-
-    *(uint32_t *)((char *)&sec_sdns_comb) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(126, (uintptr_t)s1 | 192);
-
-    *(uint32_t *)((char *)((char *)&sec_sdns_intp)) = v0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&sec_sdns))), 0, 2900);
-
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&sec_sdns_comb))), 0, 500);
-
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&sec_sdns_intp))), 0, 126);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_sdns_params_refresh)(1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sdns_wdr_en)(1, 0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sdns_all_reg_refresh)(1, 65536);
-
-    v0 = 0;
+    (void)tisp_sdns_params_refresh(1);
+    (void)tisp_sdns_wdr_en(1, 0);
+    (void)tisp_sdns_all_reg_refresh(1, 0x10000);
 
     return 0;
 }
@@ -102987,31 +102914,31 @@ int64_t tisp_s_sdns_ratio(uint32_t vinum)
 int32_t tisp_sdns_dn_params_refresh(uint32_t a0)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
+    /*
+     * The kernel-tree build runs the down-time path through the plain-C
+     * SDNS chain, so this lifted entry point has no work here.
+     */
     return 0;
 #else
 
-    uintptr_t *a3 = 0;
-    uint32_t *s0 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-
-    s0 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_sdns_params_refresh)(a0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sdns_wdr_en)((uintptr_t)s0, t40_sdns_wdr_en[(uintptr_t)s0 ? 1 : 0]); /* #140: OEM sdns_wdr_en[vinum] (.bss+18184), the lift read &isp_memopt + vinum * 4 */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sdns_all_reg_refresh)(s0, (uintptr_t)s0 ? t40_sdns_sec_gain_old : t40_sdns.ev_old); /* #140: OEM sdns_gain_old[vinum] (.data+0x2c8e0), the lift read &sclk_name + a3 (a3 never set) */
-
-    a0 = s0;
-
-    t9 = 0x0;
-
-    /* asm: 6492c:	03200408 	jr.hb	t9 */
-
-    /* asm: 64930:	27bd0018 	addiu	sp,sp,24 */
-
+    /*
+     * OEM tisp_sdns_dn_params_refresh (Eufy 0x648b8): copy the selected
+     * sensor's SDNS tuning bank, select the linear/WDR register layout
+     * and repack the interpolation tables at the remembered gain.
+     * #140 anchors: the lifter read the WDR flag from &isp_memopt +
+     * vinum * 4 and the gain from &sclk_name + a3 (a3 never set).  The
+     * real slots are sdns_wdr_en[vinum] in .bss and sdns_gain_old[vinum]
+     * in .data; t40_sdns carries the main-sensor gain (ev_old) and
+     * t40_sdns_sec_gain_old the second-sensor gain.
+     * The OEM tail is a jump to tisp_sdns_all_reg_refresh, so it is a
+     * normal call followed by the zero return.
+     */
+    tisp_sdns_params_refresh(a0);
+    /* OEM sdns_wdr_en[vinum] */
+    tisp_sdns_wdr_en(a0, t40_sdns_wdr_en[a0 ? 1 : 0]);
+    /* OEM sdns_gain_old[vinum] */
+    tisp_sdns_all_reg_refresh(a0, a0 ? t40_sdns_sec_gain_old : t40_sdns.ev_old);
     return 0;
-
 #endif
 }
 
@@ -111130,35 +111057,36 @@ int32_t tisp_g_af_statis_attr(uint32_t a0, uintptr_t a1)
     return t40_af_statis_get(a0, (void *)a1);
 }
 
+/* First two words of IMPISPAEWeightAttr: the zone and ROI metering enable flags. */
+struct t40_ae_weight_head {
+    uint32_t enable;
+    uint32_t roi_enable;
+};
+
+/* Offset of the per-channel weight attribute copies in tisp_tattr. */
+#define T40_AE_WEIGHT_CACHE_OFF 1692U
+
+/* The cached weight attributes: two IMPISPAEWeightAttr-sized channel slots. */
+struct t40_ae_weight_cache {
+    uint8_t reserved[T40_AE_WEIGHT_CACHE_OFF];
+    struct {
+        struct t40_ae_weight_head head;
+        uint8_t rest[T40_AE_WEIGHT_BYTES - sizeof(struct t40_ae_weight_head)];
+    } channel[2];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074c24 origin=fragment_seed original=tisp_s_ae_weight_attr */
-int32_t tisp_s_ae_weight_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_s_ae_weight_attr(uint32_t vinum, uintptr_t weight_buf)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t40_ae_weight_cache *cache =
+        (struct t40_ae_weight_cache *)(void *)(uintptr_t)tisp_tattr;
+    const struct t40_ae_weight_head *attr =
+        (const struct t40_ae_weight_head *)(const void *)weight_buf;
 
-    s2 = *(uint32_t *)((char *)((char *)&tisp_tattr));
-    s0 = a0;
-    s1 = a1;
-    (void)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_set_weight)((uintptr_t)a0, (uintptr_t)a1); /* T40: OEM passes a1 through */
+    (void)tisp_ae_set_weight((int32_t)vinum, (int32_t *)weight_buf);
 
-    a0 = 460;
-    v1 = (uintptr_t)s0 * a0;
-
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    a0 = (uintptr_t)v1 + (uintptr_t)s2;
-    *(uint32_t *)((char *)a0 + 1692) = v0;
-    v0 = *(uint32_t *)((char *)s1 + 4);
-    *(uint32_t *)((char *)a0 + 1696) = v0;
-    s2 = local_18;
-    s1 = local_14;
-    s0 = local_10;
-    v0 = 0;
+    cache->channel[vinum].head.enable = attr->enable;
+    cache->channel[vinum].head.roi_enable = attr->roi_enable;
 
     return 0;
 }
