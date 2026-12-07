@@ -19067,42 +19067,107 @@ static int t41_tuning_ae_expr_set(unsigned int channel, uintptr_t user_ptr)
     return 0;
 }
 
+/*
+ * #1172: the vendor AE (t41_vendor_ae, default) gets the scene attr like the
+ * stock driver: tx_isp_core_ops_s_ctrl 0xa5bc passes the copied structure to
+ * tisp_s_ae_scence_attr (0x6d9b0) -> tisp_ae_api_set_scene_par(channel,
+ * attr).  Only with a live AE (bank, state and ae_cache slot set up by the
+ * first AE frame).
+ */
+static u32 *t41_vae_scene_info(void)
+{
+    u32 *info = (u32 *)(uintptr_t)ae_info[0];
+
+    if (t41_vendor_ae > 0 && t41_kernel_data_ptr(info) &&
+        t41_kernel_data_ptr((void *)(uintptr_t)info[0]) &&
+        t41_kernel_data_ptr((void *)(uintptr_t)info[1]) &&
+        t41_kernel_data_ptr(*(void **)(void *)ae_cache))
+        return info;
+    return NULL;
+}
+
+/*
+ * openimp #1259: Get reports the vendor AE's scene words like stock
+ * tisp_ae_api_get_scene_par (md5 10534b89 0x2bc2c).  Callers (timps
+ * ae_compensation) do Get -> change AeTargetComp -> Set; an AE start mode
+ * other than DISABLE (1) makes set_scene_par (0x2b904) load start EV
+ * attr[7] and push event 6, i.e. restart the AE from EV 0 on every comp
+ * change (it 2 lines, then an 18-32x AGain overshoot on the way back).
+ *   bank +1676 == 0: HLC = BLC = 1 (0x2bc60..0x2bc70)
+ *   bank +1676 == 1: HLC = 1 if +1974 == 1 else 3, strength +1974 - 1;
+ *                    BLC = 1 if +1972 == 1 else 3, strength +1972 - 1
+ *   bank +1676 == 2: HLC = BLC = 2;  other values leave them untouched
+ *   comp = bank +1992, comp mode = 3 if +1988 else 1 (0x2bc88..0x2bca0)
+ *   start = 3 + bank +360 if state +8566 == 1 else 1 (0x2bcac / 0x2bda8)
+ *   stable / target / mean = state +8568 != 0 / +8570 / +8572 (0x2bccc..)
+ * The luma words stay the driver's own (stock: tisp_ae_api_get_luma).
+ */
+static inline void t41_sc_st32(u8 *out, unsigned int off, u32 v)
+{
+    memcpy(out + off, &v, 4);
+}
+
+static void t41_vae_scene_get(const u32 *info, u8 *out)
+{
+    const u8 *bank = (const u8 *)(uintptr_t)info[0];
+    const u8 *st = (const u8 *)(uintptr_t)info[1];
+    u32 m = *(const u32 *)(bank + 1676);
+    u16 h = *(const u16 *)(bank + 1974), b = *(const u16 *)(bank + 1972);
+
+    if (m == 0) {
+        t41_sc_st32(out, 0, 1);
+        out[4] = 0;
+        t41_sc_st32(out, 8, 1);
+        out[12] = 0;
+    } else if (m == 1) {
+        t41_sc_st32(out, 0, h == 1 ? 1 : 3);
+        if (h != 1)
+            out[4] = (u8)(h - 1);
+        t41_sc_st32(out, 8, b == 1 ? 1 : 3);
+        if (b != 1)
+            out[12] = (u8)(b - 1);
+    } else if (m == 2) {
+        t41_sc_st32(out, 0, 2);
+        t41_sc_st32(out, 8, 2);
+    }
+    t41_sc_st32(out, 20, *(const u16 *)(bank + 1992));
+    t41_sc_st32(out, 16, *(const u16 *)(bank + 1988) ? 3 : 1);
+    if (*(const u16 *)(st + 8566) == 1) {
+        t41_sc_st32(out, 24, 3);
+        t41_sc_st32(out, 28, *(const u32 *)(bank + 360));
+    } else {
+        t41_sc_st32(out, 24, 1);
+    }
+    out[40] = *(const u16 *)(st + 8568) != 0;
+    t41_sc_st32(out, 44, *(const u16 *)(st + 8570));
+    t41_sc_st32(out, 48, *(const u16 *)(st + 8572));
+}
+
 static int t41_tuning_ae_scence(unsigned int channel, unsigned int is_get,
                                 uintptr_t user_ptr)
 {
     struct tx_isp_tuning_t41_ae_scence values;
     u8 buffer[TX_ISP_TUNING_T41_AE_SCENCE_BYTES];
     u32 comp_en, comp, mean, target;
+    u32 *vinfo;
     int ret;
 
     if (channel != 0 || !user_ptr)
         return -EINVAL;
+    vinfo = t41_vae_scene_info();
     if (!is_get) {
         if (private_copy_from_user(buffer, (void __user *)user_ptr,
                                    sizeof(buffer)))
             return -EFAULT;
-        ret = tx_isp_tuning_t41_ae_scence_parse(buffer, sizeof(buffer),
-                                                &comp_en, &comp);
+        ret = tx_isp_tuning_t41_ae_scence_parse_ex(buffer, sizeof(buffer),
+                                                   vinfo != NULL,
+                                                   &comp_en, &comp);
         if (ret)
             return ret;
         WRITE_ONCE(t41_ae_comp_en, comp_en);
         WRITE_ONCE(t41_ae_comp, comp);
-        /*
-         * #1172: the vendor AE (t41_vendor_ae, default) gets the scene attr
-         * like the stock driver: tx_isp_core_ops_s_ctrl 0xa5bc passes the
-         * copied structure to tisp_s_ae_scence_attr (0x6d9b0) ->
-         * tisp_ae_api_set_scene_par(channel, attr).  Only with a live AE
-         * (bank, state and ae_cache slot set up by the first AE frame).
-         */
-        if (t41_vendor_ae > 0) {
-            u32 *info = (u32 *)(uintptr_t)ae_info[0];
-
-            if (t41_kernel_data_ptr(info) &&
-                t41_kernel_data_ptr((void *)(uintptr_t)info[0]) &&
-                t41_kernel_data_ptr((void *)(uintptr_t)info[1]) &&
-                t41_kernel_data_ptr(*(void **)(void *)ae_cache))
-                tisp_s_ae_scence_attr(channel, (uintptr_t)buffer);
-        }
+        if (vinfo)
+            tisp_s_ae_scence_attr(channel, (uintptr_t)buffer);
         printk(KERN_WARNING
                "t41: AE target comp=%u en=%u\n",
                comp, comp_en);
@@ -19123,6 +19188,8 @@ static int t41_tuning_ae_scence(unsigned int channel, unsigned int is_get,
     ret = tx_isp_tuning_t41_ae_scence_pack(buffer, sizeof(buffer), &values);
     if (ret)
         return ret;
+    if (vinfo)
+        t41_vae_scene_get(vinfo, buffer);	/* openimp #1259 */
     return private_copy_to_user((void __user *)user_ptr, buffer,
                                 sizeof(buffer)) ? -EFAULT : 0;
 }
@@ -93039,48 +93106,22 @@ struct t41_bcsh_param_slot *tisp_bcsh_cancel_write_reg_flag(uintptr_t entry)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c690 origin=fragment_seed original=tisp_bcsh_itp */
 uint32_t tisp_bcsh_itp(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
 {
-    uint32_t *local_10 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    /*
+     * openimp #1259: rewritten from stock tx-isp-t41.ko (md5 10534b89)
+     * 0x5c6d0.  The lift lost the "jr ra" at 0x5c714 and looped between
+     * 0x44 and 0x4c forever (branch-to-self in the ko): every BCSH EV / CT
+     * interpolation strictly between two knots hung isp_fw_process.
+     * Linear interpolation of y0 (a3) .. y1 (5th arg) over x0 (a1) .. x1
+     * (a2) at x (a0), rounded, unsigned 32-bit like stock.
+     */
+    uint32_t span;
 
-    v1 = a1 < a2;
-
-    v0 = local_10;
-    if (v1 == 0) { goto tisp_bcsh_itp0x44; }
-
-    v1 = a1 < a0;
-
-    int _bc_v1_3 = v1 == 0;
-    v1 = a0 < a2;
-    if (_bc_v1_3) { goto tisp_bcsh_itp0x44; }
-
-    int _bc_v1_4 = v1 == 0;
-    v1 = a2 - a1;
-    if (_bc_v1_4) { goto tisp_bcsh_itp0x4c; }
-
-    a2 = a2 - a0;
-    t1 = a2 * a3;
-    a0 = a0 - a1;
-    t0 = (uintptr_t)v1 >> 1;
-    a1 = a0 * (uintptr_t)v0;
-    a2 = t1 + t0;
-    a0 = a1 + a2;
-
-    /* asm: 5c6cc:	0083001b 	divu	zero,a0,v1 */
-
-    /* asm: 5c6d0:	00003812 	mflo	a3 */
-
-tisp_bcsh_itp0x44:
-
-    v0 = a3;
-
-tisp_bcsh_itp0x4c:
-    a3 = v0;
-    goto tisp_bcsh_itp0x44;
-
-    return (uint32_t)v0;
+    if (!(a1 < a2) || !(a1 < a0))
+        return a3;
+    if (!(a0 < a2))
+        return arg4;
+    span = a2 - a1;
+    return ((a2 - a0) * a3 + (a0 - a1) * arg4 + (span >> 1)) / span;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c6e4 origin=model_output original=tisp_bcsh_matrix_multi */
@@ -93248,170 +93289,58 @@ int32_t tisp_bcsh_fra_down_interrupt(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005cc8c origin=fragment_seed original=tisp_bcsh_interp_by_ev */
+/*
+ * openimp #1259: rewritten from stock tx-isp-t41.ko (md5 10534b89) 0x5cccc.
+ * The lifted body computed the "EV went down" distance as last - (ev << 2)
+ * and its knot walk had undefined behaviour that gcc turned into a
+ * branch-to-self (tests/ko_selfloops_baseline.txt): any EV strictly between
+ * two BCSH EV knots spun isp_fw_process forever (vendor AE stalled, timps
+ * stop in D state, watchdog reset).
+ *   info = bcsh_info[ch], table = *(u32 *)info, 9 u32 EV knots at table+0;
+ *   d = (!a3 && ev <= info+320) ? last - ev : ev - last (0x5ccf0 / 0x5cdb4);
+ *   no update (return 1) unless d > info+324 or the force byte (5th arg);
+ *   info+320 = ev; first knot with ev < knot[i] (only when !a3):
+ *     i == 0: copy the knot-0 words, i > 0: tisp_bcsh_itp(ev, knot[i-1],
+ *     knot[i], v[i-1], v[i]); no such knot (or a3): the knot-8 words.
+ *   11 u16 words: table + base[k] + 2 * i -> info + 22 + 2 * k.
+ */
 int64_t tisp_bcsh_interp_by_ev(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
 {
-    uint32_t local_30 = 0;
-    uintptr_t *t2 = 0;
-    uintptr_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uintptr_t *t5 = 0;
-    uintptr_t *t7 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    static const uint16_t base[11] = { 66, 84, 108, 126, 144, 162, 190, 208, 226, 244, 262 };
+    uint8_t *info = (uint8_t *)(uintptr_t)bcsh_info;	/* one channel (stock: .bss+17536 [ch]) */
+    const uint8_t *tab;
+    const uint32_t *knot;
+    uint32_t last, d, i, k;
 
-    v0 = (unsigned int *)&bcsh_info;
-    a0 = a0 << 2;
-    a0 = a0 + (uintptr_t)v0;
+    (void)a1;
+    if (a0 != 0 || !t41_kernel_data_ptr(info) ||
+        !t41_kernel_data_ptr((void *)(uintptr_t)*(uint32_t *)(void *)info))
+        return 1;
+    tab = (const uint8_t *)(uintptr_t)*(uint32_t *)(void *)info;
+    knot = (const uint32_t *)(const void *)tab;
+    last = *(uint32_t *)(void *)(info + 320);
+    d = (!a3 && a2 <= last) ? last - a2 : a2 - last;
+    if (d <= *(uint32_t *)(void *)(info + 324) && !(uint8_t)arg4)
+        return 1;
+    *(uint32_t *)(void *)(info + 320) = a2;
+    for (i = 0; i < 9 && !a3; ++i)
+        if (a2 < knot[i])
+            break;
+    if (a3)
+        i = 9;
+    for (k = 0; k < 11; ++k) {
+        const uint16_t *v = (const uint16_t *)(const void *)(tab + base[k]);
+        uint16_t out;
 
-    t2 = *(uint32_t *)((char *)a0 + 0);
-    a1 = local_30;
-    v1 = *(uint32_t *)((char *)t2 + 0);
-
-    v0 = *(uint32_t *)((char *)(t2) + 320);
-    if (a3 != 0) { goto tisp_bcsh_interp_by_ev0x38; }
-
-    a0 = v0 < a2;
-
-    if (a0 == 0) { goto tisp_bcsh_interp_by_ev0xe8; }
-
-tisp_bcsh_interp_by_ev0x38:
-    v0 = a2 - (uintptr_t)v0;
-
-tisp_bcsh_interp_by_ev0x3c:
-    a0 = *(uint32_t *)((char *)t2 + 324);
-    v0 = a0 < v0;
-
-    if (v0 != 0) { goto tisp_bcsh_interp_by_ev0x54; }
-
-    v0 = 1;
-    if (a1 == 0) { goto tisp_bcsh_interp_by_ev0xdc; }
-
-tisp_bcsh_interp_by_ev0x54:
-    *(uint32_t *)((char *)t2 + 320) = a2;
-    t7 = v1;
-    t3 = 0;
-    a1 = 8;
-
-tisp_bcsh_interp_by_ev0x64:
-    v0 = *(uint32_t *)((char *)(t7) + 0);
-    if (a3 != 0) { goto tisp_bcsh_interp_by_ev0x270; }
-
-    a0 = a2 < v0;
-
-    if (a0 == 0) { goto tisp_bcsh_interp_by_ev0x270; }
-
-    t5 = (uintptr_t)t3 << 2;
-    if (t3 != 0) { goto tisp_bcsh_interp_by_ev0xf0; }
-
-    v0 = *(uint16_t *)((char *)v1 + 66);
-    *(uint16_t *)((char *)t2 + 22) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 84);
-    *(uint16_t *)((char *)t2 + 24) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 108);
-    *(uint16_t *)((char *)t2 + 26) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 126);
-    *(uint16_t *)((char *)t2 + 28) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 144);
-    *(uint16_t *)((char *)t2 + 30) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 162);
-    *(uint16_t *)((char *)t2 + 32) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 190);
-    *(uint16_t *)((char *)t2 + 34) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 208);
-    *(uint16_t *)((char *)t2 + 36) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 226);
-    *(uint16_t *)((char *)t2 + 38) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 244);
-    *(uint16_t *)((char *)t2 + 40) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 262);
-
-tisp_bcsh_interp_by_ev0xd4:
-    *(uint16_t *)((char *)t2 + 42) = v0;
-
-tisp_bcsh_interp_by_ev0xd8:
-    v0 = 0;
-
-tisp_bcsh_interp_by_ev0xdc:
-    return (int64_t)v0;
-
-tisp_bcsh_interp_by_ev0xe8:
-    v0 = v0 - a2;
-    goto tisp_bcsh_interp_by_ev0x3c;
-
-tisp_bcsh_interp_by_ev0xf0:
-    t3 = (uintptr_t)t3 << 1;
-    t3 = (uintptr_t)v1 + (uintptr_t)t3;
-    t5 = t5 - 4;
-    t5 = (uintptr_t)v1 + (uintptr_t)t5;
-    t4 = a2;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(a2, *(uint32_t *)((char *)((uintptr_t)v1 + ((uintptr_t)t5 - 4)) + 0), (uintptr_t)v0, *(uint16_t *)((char *)((uintptr_t)v1 + ((uintptr_t)t3 << 1)) + 64));
-
-    *(uint16_t *)((char *)t2 + 22) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(t4, *(uint32_t *)((char *)(t5) + 0), *(uint32_t *)((char *)(t7) + 0), *(uint16_t *)((char *)(t3) + 82));
-
-    *(uint16_t *)((char *)t2 + 24) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(t4, *(uint32_t *)((char *)(t5) + 0), *(uint32_t *)((char *)(t7) + 0), *(uint16_t *)((char *)(t3) + 106));
-
-    *(uint16_t *)((char *)t2 + 26) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(t4, *(uint32_t *)((char *)(t5) + 0), *(uint32_t *)((char *)(t7) + 0), *(uint16_t *)((char *)(t3) + 124));
-
-    *(uint16_t *)((char *)t2 + 28) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(t4, *(uint32_t *)((char *)(t5) + 0), *(uint32_t *)((char *)(t7) + 0), *(uint16_t *)((char *)(t3) + 142));
-
-    *(uint16_t *)((char *)t2 + 30) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(t4, *(uint32_t *)((char *)(t5) + 0), *(uint32_t *)((char *)(t7) + 0), *(uint16_t *)((char *)(t3) + 160));
-
-    *(uint16_t *)((char *)t2 + 32) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(t4, *(uint32_t *)((char *)(t5) + 0), *(uint32_t *)((char *)(t7) + 0), *(uint16_t *)((char *)(t3) + 188));
-
-    *(uint16_t *)((char *)t2 + 34) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(t4, *(uint32_t *)((char *)(t5) + 0), *(uint32_t *)((char *)(t7) + 0), *(uint16_t *)((char *)(t3) + 206));
-
-    *(uint16_t *)((char *)t2 + 36) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(t4, *(uint32_t *)((char *)(t5) + 0), *(uint32_t *)((char *)(t7) + 0), *(uint16_t *)((char *)(t3) + 224));
-
-    *(uint16_t *)((char *)t2 + 38) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(t4, *(uint32_t *)((char *)(t5) + 0), *(uint32_t *)((char *)(t7) + 0), *(uint16_t *)((char *)(t3) + 242));
-
-    *(uint16_t *)((char *)t2 + 40) = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_itp)(t4, *(uint32_t *)((char *)(t5) + 0), *(uint32_t *)((char *)(t7) + 0), *(uint16_t *)((char *)(t3) + 260));
-
-    *(uint16_t *)((char *)t2 + 42) = v0;
-    goto tisp_bcsh_interp_by_ev0xd8;
-
-tisp_bcsh_interp_by_ev0x270:
-    t7 = t7 + 4;
-    if (t3 != a1) { goto tisp_bcsh_interp_by_ev0x2d0; }
-
-    v0 = *(uint16_t *)((char *)v1 + 82);
-    *(uint16_t *)((char *)t2 + 22) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 100);
-    *(uint16_t *)((char *)t2 + 24) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 124);
-    *(uint16_t *)((char *)t2 + 26) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 142);
-    *(uint16_t *)((char *)t2 + 28) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 160);
-    *(uint16_t *)((char *)t2 + 30) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 178);
-    *(uint16_t *)((char *)t2 + 32) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 206);
-    *(uint16_t *)((char *)t2 + 34) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 224);
-    *(uint16_t *)((char *)t2 + 36) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 242);
-    *(uint16_t *)((char *)t2 + 38) = v0;
-    v0 = *(uint16_t *)((char *)v1 + 260);
-    *(uint16_t *)((char *)t2 + 40) = v0;
-
-    v0 = *(uint16_t *)((char *)(v1) + 278);
-    goto tisp_bcsh_interp_by_ev0xd4;
-
-tisp_bcsh_interp_by_ev0x2d0:
-    t3 = t3 + 1;
-    goto tisp_bcsh_interp_by_ev0x64;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+        if (i == 0)
+            out = v[0];
+        else if (i >= 9)
+            out = v[8];
+        else
+            out = (uint16_t)tisp_bcsh_itp(a2, knot[i - 1], knot[i], v[i - 1], v[i]);
+        *(uint16_t *)(void *)(info + 22 + 2 * k) = out;
+    }
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005cf64 origin=fragment_seed original=tisp_bcsh_interp_by_ct */
@@ -94178,14 +94107,24 @@ int64_t tisp_bcsh_aitp_to_hard(uint32_t channel)
 int32_t tisp_bcsh_ev_update(uint32_t ch, uint32_t a1, uint32_t ev_lo, uint32_t ev_hi)
 {
 	uint32_t ev = (ev_hi >> 10) ? 0xffffffffU : (ev_hi << 22) | (ev_lo >> 10);
+	uint8_t *bi = (uint8_t *)(uintptr_t)bcsh_info;
+	uint32_t last, diff;
 
-	if ((uint32_t)tisp_bcsh_interp_by_ev(ch, a1, ev, 0, 0) == 0) {
-		tisp_bcsh_aitp_to_hard(ch);
-		/* bcsh_info is the channel-0 word here (stock: .bss+17536 [ch]) */
-		if (ch == 0 && t41_kernel_data_ptr((void *)(uintptr_t)bcsh_info))
-			((uint8_t *)(uintptr_t)bcsh_info)[335] = 1;
-	}
-
+	/*
+	 * openimp #1259: the lifted chain (tisp_bcsh_interp_by_ev ->
+	 * tisp_bcsh_aitp_to_hard -> tisp_bcsh_BCS_adjust, a branch-to-self
+	 * stub) hung isp_fw_process whenever an event-6 EV reached it.  Apply
+	 * the stock EV gate of tisp_bcsh_interp_by_ev (0x5cccc: |ev - info+320|
+	 * > info+324) and rebuild the BCSH set with the driver's writer, as
+	 * the vendor-AE colour path does (#1178).
+	 */
+	(void)a1;
+	if (ch != 0 || !t41_kernel_data_ptr(bi))
+		return 0;
+	last = *(uint32_t *)(void *)(bi + 320);
+	diff = ev >= last ? ev - last : last - ev;
+	if (diff > *(uint32_t *)(void *)(bi + 324))
+		t41_bcsh_update(*(uint32_t *)(void *)(bi + 312), ev, 0);
 	return 0;
 }
 

@@ -378,6 +378,10 @@ int tx_isp_tuning_t41_ae_expr_parse(const void *in, unsigned int in_bytes,
 int tx_isp_tuning_t41_ae_scence_parse(const void *in, unsigned int in_bytes,
 				      u32 *comp_en, u32 *comp);
 
+int tx_isp_tuning_t41_ae_scence_parse_ex(const void *in, unsigned int in_bytes,
+					 int vendor_ae, u32 *comp_en,
+					 u32 *comp);
+
 int tx_isp_tuning_t41_ae_scence_pack(void *out, unsigned int out_bytes,
 	const struct tx_isp_tuning_t41_ae_scence *values);
 

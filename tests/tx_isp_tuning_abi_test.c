@@ -368,6 +368,19 @@ static void test_t41_controls(void)
 	store_u32(scence, 0, 0);
 	store_u32(scence, 8, 4);	/* BLC out of range */
 	assert(tx_isp_tuning_t41_ae_scence_parse(scence, sizeof(scence), &en, &comp) == -EINVAL);
+	/* openimp #1259: Get reports HLC / BLC / AE start DISABLE like stock (an AUTO start sent back by Get -> Set
+	 * restarts the stock AE from EV 0); the vendor-AE parse takes every mode back. */
+	assert(tx_isp_tuning_t41_ae_scence_pack(scence, sizeof(scence), &sc) == 0);
+	memcpy(&value, scence + 0, 4); assert(value == TX_ISP_TUNING_T41_AE_SCENCE_DISABLE);
+	memcpy(&value, scence + 8, 4); assert(value == TX_ISP_TUNING_T41_AE_SCENCE_DISABLE);
+	memcpy(&value, scence + 24, 4); assert(value == TX_ISP_TUNING_T41_AE_SCENCE_DISABLE);
+	store_u32(scence, 0, 3);
+	store_u32(scence, 24, 3);
+	assert(tx_isp_tuning_t41_ae_scence_parse(scence, sizeof(scence), &en, &comp) == -EOPNOTSUPP);
+	assert(tx_isp_tuning_t41_ae_scence_parse_ex(scence, sizeof(scence), 1, &en, &comp) == 0);
+	assert(en == 3 && comp == 200);
+	store_u32(scence, 24, 4);
+	assert(tx_isp_tuning_t41_ae_scence_parse_ex(scence, sizeof(scence), 1, &en, &comp) == -EINVAL);
 	assert(tx_isp_tuning_t41_ae_comp_target(128U << 8, 128) == 128U << 8);
 	assert(tx_isp_tuning_t41_ae_comp_target(100U << 8, 64) == 50U << 8);
 	assert(tx_isp_tuning_t41_ae_comp_target(200U << 8, 255) == 255U << 8);

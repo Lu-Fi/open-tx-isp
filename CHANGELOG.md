@@ -24,6 +24,29 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   mode 1 answers 2925 K with 20 % warm zones (the lamp wins), `awb_mix` 1/3/4 6373 K, `awb_mix=2` blends 4293 / 3825 /
   3208 K at 40 / 60 / 80 % warm. `check_t41_oimp_plus.sh` pins the hooks. T41 ko builds; device / light-box proof owed
   (box phases `mix` and `oimpplus` on the T41 box cam).
+## 2026-12-07: T41 AE scene Get reports the stock AE words; AE comp changes no longer restart the AE from EV 0 (openimp #1259)
+
+- `IMP_ISP_Tuning_GetAeScenceAttr` on T41 returned 0 (AUTO) for HLC, BLC and the AE start mode. Callers do Get ->
+  change `AeTargetComp` -> Set (timps `image.ae_compensation`), and the stock `tisp_ae_api_set_scene_par`
+  (md5 10534b89 0x2b904) treats every start mode other than DISABLE (1) as "load start EV attr[7] and push event 6":
+  each AE comp change restarted the vendor AE from EV 0 (IT 2 lines), which then overshot by 7-10x EV with AGain
+  18-32x on a 20 -> 255 rise and undershot on the fall.
+- With the translated vendor AE live, Get now fills the scene words like stock `tisp_ae_api_get_scene_par` (0x2bc2c:
+  HLC/BLC from bank +1676/+1972/+1974, comp +1988/+1992, start 3 + start EV only when state +8566 == 1, else 1,
+  stable/target/mean from state +8568/+8570/+8572); without it the packed block reports HLC/BLC/start DISABLE (stock
+  default). Set accepts every mode back when the vendor AE runs (`tx_isp_tuning_t41_ae_scence_parse_ex`).
+- With the restart gone a comp change reaches the stock AE as a normal parameter change, and the EV fan-out
+  (event 6 -> `tisp_long_ev_update` -> `tisp_bcsh_ev_update`) hit two lift bugs that hung `isp_fw_process` for good
+  (AE frozen, timps stop in D state, watchdog reset): `tisp_bcsh_itp` had lost its `jr ra` (stock 0x5c714) and looped
+  forever, and `tisp_bcsh_interp_by_ev` mis-computed the falling EV distance (`last - (ev << 2)`). Both are rewritten
+  from stock (0x5c6d0 / 0x5cccc); `tisp_bcsh_ev_update` now applies the stock EV gate and rebuilds BCSH with the
+  driver's writer (`t41_bcsh_update`, as #1178 does for the vendor AE) instead of the lifted
+  `tisp_bcsh_aitp_to_hard` -> `tisp_bcsh_BCS_adjust` (a branch-to-self stub). Self-loop baseline: one entry less.
+- Light box .34 (5000 K, Day verified, runtime ko, 2 rounds x ae_speed 0/1/2, 0 oops): AE comp 20 -> 255 rise
+  overshoot 19-23 % (was 655-1028 %, vendor 0 %), settle 10 % 0.81 / 0.58 / 0.48 s (vendor 2.12 s); 255 -> 20 fall
+  0.37-0.42 s with 7-8 % undershoot (was 0.48 s / 9 %, vendor 0.09 s / 0 %). The remaining gap (the stock target
+  re-seed from the AE start EV lands low) stays open in openimp #1259.
+- Host test: `tests/tx_isp_tuning_abi_test.c`.
 
 ## 2026-12-07: test-only, T41 #1167 anchor guard follows the de-lifted tisp_bcsh_api_get_hue (openimp #1167, commit 6d558cdfd)
 

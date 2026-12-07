@@ -387,19 +387,31 @@ static int t41_scence_mode_check(u32 mode, int must_be_off)
 int tx_isp_tuning_t41_ae_scence_parse(const void *in, unsigned int in_bytes,
 				      u32 *comp_en, u32 *comp)
 {
+	return tx_isp_tuning_t41_ae_scence_parse_ex(in, in_bytes, 0, comp_en,
+						    comp);
+}
+
+/* vendor_ae: the translated stock AE takes the whole block
+ * (tisp_ae_api_set_scene_par), so HLC, BLC and the AE start point may come
+ * back from a Get -> Set round trip in any mode (openimp #1259). */
+int tx_isp_tuning_t41_ae_scence_parse_ex(const void *in, unsigned int in_bytes,
+					 int vendor_ae, u32 *comp_en,
+					 u32 *comp)
+{
 	const u8 *bytes = in;
+	int off = !vendor_ae;
 	u32 en;
 	int ret;
 
 	if (!in || !comp_en || !comp ||
 	    in_bytes < TX_ISP_TUNING_T41_AE_SCENCE_BYTES)
 		return -EINVAL;
-	/* HLC, BLC and the AE start point have no open implementation. */
-	ret = t41_scence_mode_check(tx_isp_tuning_load_u32(bytes, 0), 1);
+	/* HLC, BLC and the AE start point have no open-AE implementation. */
+	ret = t41_scence_mode_check(tx_isp_tuning_load_u32(bytes, 0), off);
 	if (!ret)
-		ret = t41_scence_mode_check(tx_isp_tuning_load_u32(bytes, 8), 1);
+		ret = t41_scence_mode_check(tx_isp_tuning_load_u32(bytes, 8), off);
 	if (!ret)
-		ret = t41_scence_mode_check(tx_isp_tuning_load_u32(bytes, 24), 1);
+		ret = t41_scence_mode_check(tx_isp_tuning_load_u32(bytes, 24), off);
 	if (ret)
 		return ret;
 	en = tx_isp_tuning_load_u32(bytes, 16);
@@ -425,6 +437,13 @@ int tx_isp_tuning_t41_ae_scence_pack(void *out, unsigned int out_bytes,
 	if (!out || !values || out_bytes < TX_ISP_TUNING_T41_AE_SCENCE_BYTES)
 		return -EINVAL;
 	memset(bytes, 0, TX_ISP_TUNING_T41_AE_SCENCE_BYTES);
+	/* HLC, BLC and AE start report DISABLE like stock before any set
+	 * (tisp_ae_api_get_scene_par, md5 10534b89 0x2bc60 / 0x2bda8): an
+	 * AUTO (0) start mode sent back by Get -> Set restarts the stock AE
+	 * from start EV 0 (openimp #1259). */
+	tx_isp_tuning_store_u32(bytes, 0, TX_ISP_TUNING_T41_AE_SCENCE_DISABLE);
+	tx_isp_tuning_store_u32(bytes, 8, TX_ISP_TUNING_T41_AE_SCENCE_DISABLE);
+	tx_isp_tuning_store_u32(bytes, 24, TX_ISP_TUNING_T41_AE_SCENCE_DISABLE);
 	tx_isp_tuning_store_u32(bytes, 16, values->comp_en);
 	tx_isp_tuning_store_u32(bytes, 20, values->comp);
 	tx_isp_tuning_store_u32(bytes, 32, values->luma);
