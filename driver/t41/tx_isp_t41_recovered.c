@@ -107320,6 +107320,63 @@ int32_t tisp_g_wdr_en(uint32_t *wdr_en)
     return 0;
 }
 
+/*
+ * openimp #1259: with the vendor AE (t41_vendor_ae, default) anti-flicker is the stock request.
+ * tisp_s_antiflick (md5 10534b89 0x6cd98) -> tisp_ae_api_set_antiflick (0x2b798) writes the AE bank
+ * (ae_info[ch][0]): +1952 = enable, +1954 = 0 for mode 2 else 1, +1652 = frequency (not for mode 0);
+ * then tisp_ae_clac_deflicker_cfg (0x2833c, the step table in AE state +9272) and ae_cache[ch]
+ * +1281 = 1.  tisp_g_antiflick (0x6cd70 -> 0x2b728) reads the words back.  The safe controller's
+ * request words never reached the vendor AE, so its exposure ran without the 10 ms floor (stock 540
+ * lines on sc5336 at 50 Hz) and a comp change (start-EV re-seed, stock too) dipped to a few lines.
+ * The request is applied by the AE frame worker at its next frame (no race with a running
+ * tisp_ae_tune); until then Get reports the request.
+ */
+u64 vae_tisp_ae_clac_deflicker_cfg(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp);
+static u32 t41_vae_antiflick_pending;	/* BIT(31) | mode | frequency << 8 */
+/* T41-VAE-ANTIFLICK-BEGIN */
+static void t41_vae_antiflick_apply(u32 *info, unsigned char *cache, u32 mode, u32 freq)
+{
+	unsigned char *bank = (unsigned char *)(uintptr_t)info[0];
+	u32 attr[2] = { mode, freq & 0xffU };
+	u32 frame[8] __aligned(8) = { 0 };
+
+	if (mode) {
+		*(u16 *)(void *)(bank + 1952) = 1;
+		*(u16 *)(void *)(bank + 1954) = mode == 2 ? 0 : 1;
+		*(u32 *)(void *)(bank + 1652) = freq & 0xffU;
+	} else {
+		*(u16 *)(void *)(bank + 1952) = 0;
+	}
+	vae_tisp_ae_clac_deflicker_cfg(0, (u32)(uintptr_t)attr, 0, 0, (u32)(uintptr_t)frame);
+	cache[1281] = 1;
+}
+
+static void t41_vae_antiflick_read(const u32 *info, u32 *mode, u32 *freq)
+{
+	const unsigned char *bank = (const unsigned char *)(uintptr_t)info[0];
+
+	if (!*(const u16 *)(const void *)(bank + 1952)) {
+		*mode = 0;
+		*freq = 0;
+		return;
+	}
+	*mode = *(const u16 *)(const void *)(bank + 1954) ? 1 : 2;
+	*freq = *(const u32 *)(const void *)(bank + 1652) & 0xffU;
+}
+/* T41-VAE-ANTIFLICK-END */
+
+/* frame worker (t41_vae_calc_process), channel 0, live AE */
+static void t41_vae_antiflick_poll(u32 *info, unsigned char *cache)
+{
+	u32 p;
+
+	if (!READ_ONCE(t41_vae_antiflick_pending))
+		return;
+	p = xchg(&t41_vae_antiflick_pending, 0);
+	if (p & BIT(31))
+		t41_vae_antiflick_apply(info, cache, p & 0xffU, (p >> 8) & 0xffU);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006cd30 origin=fragment_seed original=tisp_g_antiflick */
 int32_t tisp_g_antiflick(uint32_t a0, uintptr_t a1)
 {
@@ -107328,6 +107385,22 @@ int32_t tisp_g_antiflick(uint32_t a0, uintptr_t a1)
 
     if (!a1 || a0 != 0)
         return -EINVAL;
+    if (t41_vendor_ae > 0) {		/* openimp #1259: stock 0x2b728 */
+        u32 *info = (u32 *)(uintptr_t)ae_info[0];
+        u32 mode = 0, freq = 0;
+
+        request = READ_ONCE(t41_vae_antiflick_pending);
+        if (request & BIT(31)) {
+            mode = request & 0xffU;
+            freq = (request >> 8) & 0xffU;
+        } else if (t41_kernel_data_ptr(info) && t41_kernel_data_ptr((void *)(uintptr_t)info[0])) {
+            t41_vae_antiflick_read(info, &mode, &freq);
+        }
+        attr.mode = mode;
+        attr.frequency = freq;
+        memcpy((void *)a1, &attr, sizeof(attr));
+        return 0;
+    }
     if (t41_safe_ae_controller <= 0)
         return -EOPNOTSUPP;
     request = READ_ONCE(t41_ae_antiflicker_request);
@@ -107352,11 +107425,16 @@ int32_t tisp_s_antiflick(uint32_t a0, uintptr_t a1)
 
     if (!attr || a0 != 0)
         return -EINVAL;
-    if (t41_safe_ae_controller <= 0)
-        return -EOPNOTSUPP;
     if (attr->mode > 2 ||
         (attr->mode && attr->frequency != 50 && attr->frequency != 60))
         return -EINVAL;
+    if (t41_vendor_ae > 0) {		/* openimp #1259: stock 0x2b798, applied by the AE frame worker */
+        WRITE_ONCE(t41_vae_antiflick_pending,
+                   BIT(31) | attr->mode | (attr->mode ? (u32)attr->frequency << 8 : 0));
+        return 0;
+    }
+    if (t41_safe_ae_controller <= 0)
+        return -EOPNOTSUPP;
     if (attr->mode == 1) {
         ret = t41_safe_sensor_limits_get(a0, &sensor);
         if (ret)

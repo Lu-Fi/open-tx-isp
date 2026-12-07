@@ -94,12 +94,68 @@ static inline u64 vae_divs(u32 x, u32 y, u32 pc)
 
 static inline void vae_fn_enter(void) { vae_calls++; }
 
+#ifdef T41_AE_TUNE_DUMP
+/* openimp #1259 debug build only (-DT41_AE_TUNE_DUMP): tisp_ae_tune input/output records for the replay oracle
+ * tools/ko_emu/oracle_t41_ae_tune.py (format there); ae1259_arm = record count, /proc/ae1259dump = records;
+ * one load per boot (the proc entry and the buffer are never freed) */
+u64 vae_tisp_ae_tune(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp);
+#define D59_REC 14720U
+#define D59_N 24U
+static u8 *d59_buf; static u32 d59_n, d59_cnt, d59_trig, d59_ring;
+static ssize_t d59_read(struct file *f, char __user *u, size_t n, loff_t *pos)
+{
+	if (!d59_buf) return 0;
+	return simple_read_from_buffer(u, n, pos, d59_buf, D59_REC * 2 * d59_cnt);
+}
+static const struct file_operations d59_fops = { .owner = THIS_MODULE, .read = d59_read };
+static int d59_arm_set(const char *val, const struct kernel_param *kp)
+{
+	int n = 0;
+	if (kstrtoint(val, 0, &n)) return -EINVAL;
+	if (!d59_buf) { d59_buf = vzalloc(D59_REC * 2 * D59_N); if (d59_buf) proc_create("ae1259dump", 0400, NULL, &d59_fops); }
+	if (!d59_buf) return -ENOMEM;
+	d59_n = 0; d59_cnt = 0; d59_trig = 0; d59_ring = 0; barrier();
+	d59_n = n > (int)D59_N ? D59_N : (n < 0 ? 0 : n);
+	return 0;
+}
+static int d59_arm_get(char *b, const struct kernel_param *kp) { return sprintf(b, "%u %u %u %u\n", d59_n, d59_cnt, d59_trig, d59_ring); }
+static const struct kernel_param_ops d59_ops = { .set = d59_arm_set, .get = d59_arm_get };
+module_param_cb(ae1259_arm, &d59_ops, NULL, 0644);
+static void d59_blob(u8 **o, u32 a, u32 n) { if (a >= 0x80000000U && a < 0xfffff000U) memcpy(*o, (void *)(uintptr_t)a, n); *o += n; }
+static void d59_snap(u32 slot, u32 seq, u32 ph, u32 a0, u32 a1, u32 a2, u32 a3, u32 csp, u64 rv)
+{
+	u8 *r = d59_buf + (slot * 2 + ph) * D59_REC, *o = r + 64;
+	u32 *h = (u32 *)r, *info = (u32 *)(uintptr_t)ae_info[a0 & 1];
+	u32 cp = *(u32 *)(void *)(ae_cache + (a0 & 1) * 4);
+	h[0] = 0x39353241; h[1] = seq; h[2] = ph; h[3] = a0; h[4] = a1; h[5] = a2; h[6] = a3; h[7] = csp;
+	h[8] = (u32)rv; h[9] = (u32)(rv >> 32); memcpy(&h[10], info, 16); h[14] = cp; h[15] = (u32)(uintptr_t)sensor_ctrl_main_storage;
+	d59_blob(&o, a2, 8); d59_blob(&o, a3, 8); d59_blob(&o, (u32)(uintptr_t)info, 16); d59_blob(&o, info[0], 2320);
+	d59_blob(&o, info[1], 9752); d59_blob(&o, info[2], 452); d59_blob(&o, cp, 1672);
+	d59_blob(&o, (u32)(uintptr_t)sensor_ctrl_main_storage, 424);
+}
+#endif
 static inline u64 vae_call(u32 tg, u32 a0, u32 a1, u32 a2, u32 a3, u32 sp, u32 pc)
 {
 	if (unlikely(tg < 0x80000000U || (tg & 3))) {
 		vae_fault_note(tg, pc);
 		return 0;
 	}
+#ifdef T41_AE_TUNE_DUMP
+	if (unlikely(tg == (u32)(uintptr_t)vae_tisp_ae_tune && d59_buf && d59_n > 2 && d59_cnt < d59_n)) {
+		u32 *info = (u32 *)(uintptr_t)ae_info[a0 & 1];
+		u32 slot;
+		u64 rv;
+
+		if (!d59_trig && *(u16 *)(uintptr_t)(info[1] + 8566) == 0) { d59_trig = 1; d59_cnt = 2; }
+		slot = d59_trig ? d59_cnt : (d59_ring & 1);
+		d59_snap(slot, d59_ring, 0, a0, a1, a2, a3, sp, 0);
+		rv = ((vae_fn_t)(uintptr_t)tg)(a0, a1, a2, a3, sp);
+		d59_snap(slot, d59_ring, 1, a0, a1, a2, a3, sp, rv);
+		d59_ring++;
+		if (d59_trig) d59_cnt++; else d59_cnt = d59_ring < 2 ? d59_ring : 2;
+		return rv;
+	}
+#endif
 	return ((vae_fn_t)(uintptr_t)tg)(a0, a1, a2, a3, sp);
 }
 
@@ -316,6 +372,8 @@ int32_t t41_vae_calc_process(uint32_t channel)
 	cache = (unsigned char *)(uintptr_t)*(u32 *)(void *)(ae_cache + channel * 4);
 	if (*(void **)(sensor_ctrl_main_storage + 356) != vae_sensor_set_integration_time)
 		t41_vae_install_sensor_ctrl();
+	if (channel == 0)
+		t41_vae_antiflick_poll(info, cache);	/* openimp #1259 */
 	if (channel == 0 && READ_ONCE(t41_ratio_pending))
 		t41_module_ratio_apply(0, xchg(&t41_ratio_pending, 0));
 	/* zone bank copy in process context (OEM: hist/static IRQ pair) */
