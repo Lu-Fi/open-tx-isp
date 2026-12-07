@@ -28880,118 +28880,87 @@ error:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000011ac origin=fragment_seed original=tisp_vic_mmap */
-static int32_t tisp_vic_mmap(uint32_t a0, uintptr_t a1)
+/* Unknown-purpose word/byte views; offsets taken from the OEM accesses only. */
+struct tisp_vic_mmap_vma {
+    uint32_t vm_start;      /* +0x00 */
+    uint32_t vm_end;        /* +0x04 */
+    uint8_t pad_08[28];
+    uint32_t page_prot;     /* +0x24 */
+};
+
+struct tisp_vic_mmap_base {
+    uint8_t pad_00[180];
+    uint32_t word_b4;       /* +0xb4 */
+    uint32_t word_b8;       /* +0xb8 */
+};
+
+struct tisp_vic_mmap_cfg {
+    uint8_t pad_00[8];
+    uint32_t buf_size;      /* +0x08 */
+    uint8_t pad_0c[14];
+    uint8_t byte_1a;        /* +0x1a */
+    uint8_t byte_1b;        /* +0x1b */
+    uint8_t pad_1c[2];
+    uint8_t byte_1e;        /* +0x1e */
+};
+
+/* OEM: tisp_vic_mmap */
+static int32_t tisp_vic_mmap(uint32_t unused, uintptr_t vma_addr)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+    struct tisp_vic_mmap_vma *vma = (struct tisp_vic_mmap_vma *)vma_addr;
+    struct tisp_vic_mmap_base *base = (struct tisp_vic_mmap_base *)&ivdc_threshold_line;
+    struct tisp_vic_mmap_cfg *cfg =
+        (struct tisp_vic_mmap_cfg *)((char *)&ivdc_threshold_line + 736);
+    uint32_t size = vma->vm_end - vma->vm_start;
+    uint8_t byte_1a;
 
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    s3 = *(uint32_t *)((char *)a1 + 4);
-    s2 = (uintptr_t *)&ivdc_threshold_line;
-    s0 = s2 + 184;
-    s3 = (uintptr_t)s3 - (uintptr_t)v0;
-    v0 = *(uint8_t *)((char *)s0 + 27);
+    (void)unused; /* OEM first argument, not used */
 
-    s1 = a1;
-    if (v0 != 0) { goto tisp_vic_mmap0x60; }
+    /* release the previous buffer */
+    if (cfg->byte_1b == 0) {
+        if (vaddr != 0) {
+            cfg->byte_1e = 0;
+            kfree((void *)vaddr);
+            base->word_b4 = 0;
+        }
+    } else {
+        isp_free_buffer(*(uint32_t *)&st_vic_save_par);
+        *(uint32_t *)&st_vic_save_par = 0;
+    }
 
-    s2 = (uintptr_t *)&ivdc_threshold_line;
+    byte_1a = cfg->byte_1a;
+    if (byte_1a == 0) {
+        void *buf = private_kmalloc(cfg->buf_size, 208);
 
-    a0 = *(uint32_t *)((char *)((char *)&vaddr));
+        base->word_b4 = (uint32_t)(uintptr_t)buf;
+        if (buf == 0) {
+            isp_printf(1, (const char *)0);
+            return 0;
+        }
 
-    v0 = (uintptr_t *)&kfree;
-    if (a0 == 0) { goto tisp_vic_mmap0x8c; }
+        base->word_b8 = (uint32_t)(uintptr_t)buf + 0x80000000u;
+        remap_pfn_range((void *)vma_addr, vma->vm_start,
+                        ((uintptr_t)buf + 0x80000000u) >> 12, size,
+                        __pgprot(vma->page_prot));
+        cfg->byte_1b = 0;
+        isp_printf(2, (const char *)&LC25);
+        return 0;
+    } else {
+        uint32_t buf = isp_malloc_buffer(cfg->buf_size);
 
-    *(uint8_t *)((char *)s0 + 30) = 0;
-    kfree((void *)(uintptr_t)a0);
+        base->word_b8 = buf;
+        { __asm__ volatile("" : : "r"(&LC26)); isp_printf(1, t23_pf_133, t23_pf_132, 1659, buf); }
 
-    *(uint32_t *)((char *)s2 + 180) = 0;
-    goto tisp_vic_mmap0x8c;
+        if (remap_pfn_range((void *)vma_addr, vma->vm_start,
+                            (*(uint32_t *)&st_vic_save_par) >> 12, size,
+                            __pgprot(vma->page_prot)) != 0) {
+            isp_printf(2, (const char *)&LC25);
+            return 0;
+        }
 
-tisp_vic_mmap0x60:
-    s2 = *(uint8_t *)((char *)(s0) + 26);
-    s2 = *(uint8_t *)((char *)(s0) + 26);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_free_buffer)(*(uint32_t *)((char *)((char *)&st_vic_save_par)));
-
-    *(uint32_t *)((char *)((char *)&st_vic_save_par)) = 0;
-
-tisp_vic_mmap0x8c:
-    s2 = *(uint8_t *)((char *)s0 + 26);
-
-    s4 = (uintptr_t *)&ivdc_threshold_line;
-    if (s2 != 0) { goto tisp_vic_mmap0x124; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(*(uint32_t *)((char *)(s0) + 8), 208);
-
-    v1 = (uintptr_t)&ivdc_threshold_line;
-
-    int _bc_v0_14 = v0 != 0;
-    *(uint32_t *)((char *)v1 + 180) = v0;
-    if (_bc_v0_14) { goto tisp_vic_mmap0xc8; }
-
-    a1 = 0x0;
-
-    a0 = 1;
-    goto tisp_vic_mmap0x10c;
-
-tisp_vic_mmap0xc8:
-    *(uint32_t *)((char *)s4 + 184) = (v0 + 2147483648);
-    local_10 = *(uint32_t *)((char *)(s1) + 36);
-    v0 = (uintptr_t *)remap_pfn_range((uintptr_t)s1, *(uint32_t *)((char *)((uintptr_t)s1) + 0), ((uintptr_t)v0 + 2147483648) >> 12, (uintptr_t)s3, __pgprot((uintptr_t)local_10));
-
-    *(uint8_t *)((char *)s0 + 27) = 0;
-    a1 = (uint32_t *)&LC25;
-
-tisp_vic_mmap0x104:
-    ;
-    a0 = 2;
-
-tisp_vic_mmap0x10c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_printf)(a0);
-
-    v0 = -14;
-    goto tisp_vic_mmap0x1cc;
-
-tisp_vic_mmap0x124:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_malloc_buffer)(*(uint32_t *)((char *)(s0) + 8));
-
-    *(uint32_t *)((char *)s4 + 184) = v0;
-    local_10 = v0;
-    { __asm__ volatile("" : : "r"(&LC26)); v0 = (uintptr_t *)isp_printf(1, t23_pf_133, t23_pf_132, 1659, local_10); }
-
-    v0 = *(uint32_t *)((char *)(s1) + 36);
-    goto tisp_vic_mmap0x190;
-
-    int _bc_s2_25 = s2 != v0;
-    v0 = 1;
-    if (_bc_s2_25) { goto tisp_vic_mmap0x1c4; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_api_mdns_share_mem)(s0);
-
-    v0 = *(uint32_t *)((char *)s1 + 36);
-
-tisp_vic_mmap0x190:
-    local_10 = v0;
-    v0 = (uintptr_t *)remap_pfn_range((uintptr_t)s1, *(uint32_t *)((char *)((uintptr_t)s1) + 0), (*(uint32_t *)((char *)(uintptr_t)&st_vic_save_par)) >> 12, (uintptr_t)s3, __pgprot((uintptr_t)local_10));
-
-    a1 = (uint32_t *)&LC25;
-    if (v0 != 0) { goto tisp_vic_mmap0x104; }
-
-    *(uint8_t *)((char *)s0 + 27) = s2;
-    v0 = 1;
-
-tisp_vic_mmap0x1c4:
-    *(uint8_t *)((char *)s0 + 30) = v0;
-    v0 = 0;
-
-tisp_vic_mmap0x1cc:
+        cfg->byte_1b = byte_1a;
+        cfg->byte_1e = 1;
+    }
 
     return 0;
 }
