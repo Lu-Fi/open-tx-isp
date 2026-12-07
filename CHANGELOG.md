@@ -51,6 +51,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   0.37-0.42 s with 7-8 % undershoot (was 0.48 s / 9 %, vendor 0.09 s / 0 %). The remaining gap (the stock target
   re-seed from the AE start EV lands low) stays open in openimp #1259.
 - Host test: `tests/tx_isp_tuning_abi_test.c`.
+## 2026-12-07: T41 IVDC direct mode on the device: MSCA channel 0 IVDC stride, IRQ 21 disable (openimp #1257)
+
+- `tisp_msca_chx_cfg_load`: with ISP 0x100 == 5 (IVDC direct mode) channel 0 gets the 4096-byte line stride of the
+  IVDC window (0xf0180 = 0xf0198 = 0x1000) like stock 1.2.5 0x6008c..0x600c4; with the memory stride the encoder
+  read garbage from the IVDC (QEMU does not model the IVDC lines).
+- `ivdc_disable_irq` calls `irqdev.disable_irq` like stock 0xd140..0xd160; the lift only cleared the flag, so
+  every stream-on after the first warned "Unbalanced enable for IRQ 21".
+- Device proof (T41 sc5336, runtime ko a5265d73 + OpenIMP #1257 lib): direct_mode=1, 3 starts x 60/60 H.264
+  frames over IVDC, clean decode, real pictures, IRQ 21 counts, no warning, 0 oops. Known limit: a module reload
+  after a direct-mode session in the same boot hangs (IVDC reset / insmod, WDT reset); switch direct_mode with a
+  reboot (stock cannot be unloaded at all).
+- Guard: `tests/check_t41_ivdc_1237.sh` (+ two mutations).
 
 ## 2026-12-07: test-only, T41 #1167 anchor guard follows the de-lifted tisp_bcsh_api_get_hue (openimp #1167, commit 6d558cdfd)
 

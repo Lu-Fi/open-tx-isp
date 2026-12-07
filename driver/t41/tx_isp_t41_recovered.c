@@ -98465,6 +98465,17 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
     stride = (crop_width + align - 1) & ~(align - 1);
     system_reg_write(base + 0x80, stride);
     system_reg_write(base + 0x98, stride);
+    /*
+     * openimp #1257: stock 1.2.5 tisp_msca_chx_cfg_load 0x6008c..0x600c4:
+     * with ISP 0x100 == 5 (IVDC direct mode, set by ivdc_core_ops_init)
+     * channel 0 writes its Y and UV lines into the IVDC window with a
+     * 4096-byte stride (0xf0180 = 0xf0198 = 0x1000), the line pitch the
+     * encoder reads.  With the memory stride the IVDC held garbage.
+     */
+    if (a1 == 0 && system_reg_read(0x100U) == 5U) {
+        system_reg_write(0x0f0180U, 0x1000U);
+        system_reg_write(0x0f0198U, 0x1000U);
+    }
     /* Pair enable updates with channel shutdown; another output may stop
      * while this channel's scaler curves are being generated. */
     __private_spin_lock_irqsave((uint32_t)(uintptr_t)&msca_slock,
