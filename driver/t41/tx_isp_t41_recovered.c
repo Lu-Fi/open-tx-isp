@@ -832,7 +832,7 @@ extern struct module __this_module;
 #define TX_ISP_AE_SPEED_RO __attribute__((section(".t41aesro")))
 #include "../common/tx_isp_ae_speed.h"
 /*
- * openimp #1104: switchable AE fall speed (beyond vendor, default 0 = the bin values; driver/common/tx_isp_ae_speed.h,
+ * openimp #1104: switchable AE fall speed (beyond vendor; T41 default 1 since 2026-12-07 (#1127), 0 = the bin values; driver/common/tx_isp_ae_speed.h,
  * same parameter names as T21 / T23 / T31 / T40).  T41 word layout (vendor tx-isp-t41.ko tisp_ae_tune @0x344f4,
  * Ghidra decompile l.81-104 / 272 / 370-376; the same offsets in the translated H20250310a chain,
  * vae_tisp_ae_tune: lhu 1884..1892, lhu 1952, lw 1636 / 1640, lw 1728), AE bank = ae_info[ch][0]:
@@ -844,9 +844,9 @@ extern struct module __this_module;
  * T21 / T23 / T31, so the presets gain less per frame.  The stock params refresh rewrites the words; the core then
  * takes them as the new bin snapshot.
  */
-static int t41_ae_speed_mode T41AES;
+static int t41_ae_speed_mode T41AES = 1;  /* T41 default 1 (user 2026-12-07 after the #1259 box run, #1127) */
 module_param_named(ae_speed, t41_ae_speed_mode, int, 0644);
-MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = runs as 1 on T41 (#1157), 3 = custom (ae_speed_dn/_dnk/_min/_boost; _hist has no T41 word), 4 = runs as 1 here (the latency-compensated law #1158 is T31 only), other values = 0");
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin, 1 = T40-equal (T41 default), 2 = runs as 1 on T41 (#1157), 3 = custom (ae_speed_dn/_dnk/_min/_boost; _hist has no T41 word), 4 = runs as 1 here (the latency-compensated law #1158 is T31 only), other values = 0");
 static unsigned int t41_ae_speed_custom[5] T41AES;
 module_param_named(ae_speed_dn, t41_ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10, 0 = bin");

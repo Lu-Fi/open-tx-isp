@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-07: T41 ae_speed default 1 (oimp_ae_plus, openimp #1127)
+
+- Beyond vendor, user OK 2026-12-07 after the #1259 box run on .34: ae_speed=1 rises in 1.16 s vs vendor 2.12 s (set 0: 1.99 s), rise peak 1.00x, fall <= 0.02 s, 0 oops. `ae_speed=0` keeps the vendor bin values.
+
 ## 2026-12-07: T41 anti-flicker reaches the vendor AE; tisp_ae_tune replay oracle (openimp #1259)
 
 - Root cause of the dip after an AE comp change: with the vendor AE (`t41_vendor_ae`, default) `SetAntiFlickerAttr` only fed the safe controller, so AE bank +1952 stayed 0 and the AE ran without the 10 ms floor. Both stacks re-seed the AE from the start EV (100) on a comp change; the vendor's re-seed lands on the 540-line floor (sc5336, 50 Hz), ours went to a few lines. Now the request is the stock one (tisp_ae_api_set_antiflick, md5 10534b89 0x2b798: bank +1952/+1954/+1652, `tisp_ae_clac_deflicker_cfg`, ae_cache +1281), applied by the AE frame worker; Get reads the words back (0x2b728).
