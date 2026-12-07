@@ -35508,35 +35508,20 @@ int32_t fix_point_mult2_64(uint32_t arg1, uint32_t arg2, uint32_t arg3, uint32_t
     return (int32_t)(result & 0xFFFFFFFF);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017c6c origin=fragment_seed original=fix_point_mult3_64 */
+/* OEM: fix_point_mult3_64 */
 int32_t fix_point_mult3_64(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6, uint32_t arg7)
 {
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *t9 = 0;
-    uint32_t *v0 = 0;
-    uint32_t *v1 = 0;
+    /* Only the first argument is passed by the lifted text; the signature
+     * mismatch with fix_point_mult2_64 is kept as lifted. */
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult2_64)(a0);
 
-    s1 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_mult2_64)(a0);
-
-    a0 = local_40;
-    a1 = local_44;
-    t9 = s0;
-    a0 = s1;
-    s0 = local_1c;
-    s1 = local_20;
-    a2 = v0;
-    a3 = v1;
-
-    /* asm: 17cc8:	03200408 	jr.hb	t9 */
-
-    /* asm: 17ccc:	27bd0028 	addiu	sp,sp,40 */
-
+    (void)a1;
+    (void)a2;
+    (void)a3;
+    (void)arg4;
+    (void)arg5;
+    (void)arg6;
+    (void)arg7;
     return 0;
 }
 #endif
