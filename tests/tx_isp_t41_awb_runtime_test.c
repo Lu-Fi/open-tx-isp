@@ -15,6 +15,10 @@ static unsigned long jiffies = 1000;	/* host tick: 1 ms (tx_isp_awb_zone.h) */
 #define smp_store_release(p,v) (*(p)=(v))
 #define module_param(...)
 #define module_param_named(...)
+#define MODULE_PARM_DESC(...)
+#ifndef unlikely
+#define unlikely(x) (x)
+#endif
 #define module_param_array_named(n,v,t,c,p) static unsigned int *const n##_unused_np __attribute__((unused)) = c
 #define DMA_FROM_DEVICE 1
 #define DMA_BIDIRECTIONAL 2

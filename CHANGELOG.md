@@ -4,6 +4,27 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-07: OIMP Plus on T41: oimp_mix_plus (`awb_mix`), oimp_awb_plus (`awb_sat_weight`), oimp_dn_plus (`dn_vis`) (openimp #1164 #1133 #1162; beyond vendor, every switch default 0 = vendor, host-tested, no device run yet)
+
+- `awb_mix` (oimp_mix_plus, new `driver/t41/tx_isp_t41_awb_plus.h`): runs the T41 vendor detector mode 2 "ranked
+  illuminants" (our port `t41_awb_cluster_select`, vendor-checked in `t41_awb_detect_oracle_check.c`) although no stock T41 bin
+  enables it (estimator word +0x120 = 0 or 1 in all 56 SDK bins; the curves it needs are in every bin). 1 = mode 2 with the
+  bin policy, 2 = blend the two largest illuminants by zone count, 3 = coldest illuminant wins, 4 = largest wins.
+- `awb_sat_weight` (oimp_awb_plus item C): forces the vendor zone saturation weighting mode (+0xd56; 1 = min/max, 2 =
+  min/mean) on bins that leave it 0 (sc5336, gc5603 and most others). The gray-world / hold fallback and the EV-blended CT
+  prior are already the T41 vendor path (no switch).
+- The words are patched in the private candidate copy for one frame and restored before it is published (GetAwbAttr and
+  the bin copy never see them).
+- `dn_vis` + `dn_vis_*` (oimp_dn_plus, the T31 / T21 / T23 observer `driver/common/tx_isp_dn_vis_mod.h`): figure from the
+  class-0 zone sums R / G / B / count of every successful AWB frame (`s+0 / 0x708 / 0xe10 / 0x1518`), pixel gate = the bin
+  AWB count gate; figure only, nothing in the driver acts on it.
+- Host: `tests/t41_awb_plus_host.c` (`make t41_awb_plus_host T41_AWB_BIN=<T41 bin>`): switch 0 byte-identical to
+  `t41_awb_frame` over 3000 random frames (state, parameter block, report, register words) on the sc5336, gc5603, imx327
+  and sc3336 bins; patched words restored on every frame; synthetic two-light scene on sc5336 (2800 K / 6400 K): vendor
+  mode 1 answers 2925 K with 20 % warm zones (the lamp wins), `awb_mix` 1/3/4 6373 K, `awb_mix=2` blends 4293 / 3825 /
+  3208 K at 40 / 60 / 80 % warm. `check_t41_oimp_plus.sh` pins the hooks. T41 ko builds; device / light-box proof owed
+  (box phases `mix` and `oimpplus` on the T41 box cam).
+
 ## 2026-12-07: test-only, T41 #1167 anchor guard follows the de-lifted tisp_bcsh_api_get_hue (openimp #1167, commit 6d558cdfd)
 
 - `tests/t41_anchor_1167_check.py` mutation anchor now matches `tisp_bcsh_api_get_hue` with any parameter list (the de-lift
