@@ -7,6 +7,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-07: T41 ae_speed default 1 (oimp_ae_plus, openimp #1127)
 
 - Beyond vendor, user OK 2026-12-07 after the #1259 box run on .34: ae_speed=1 rises in 1.16 s vs vendor 2.12 s (set 0: 1.99 s), rise peak 1.00x, fall <= 0.02 s, 0 oops. `ae_speed=0` keeps the vendor bin values.
+## 2026-12-07: T41 snapraw with an ISP pool no longer oopses (openimp #1264, proves #1235)
+
+- `vic_mdma_enable` (driver/t41/tx_isp_t41_recovered.c:10871) added the vic pointer to a `uintptr_t *`, so the compiler scaled it by 4 (`sll v1,a0,2`) and the first VIC read faulted at 0x0697c114; hidden until a pool exists (#1235). Cast to `uintptr_t`; guard tests/check_t41_vicmdma_1264.sh (with mutation).
+- QEMU T41 (4.4, gc5603, timpsd streaming; osmem 46M, rmem 18M, `ispmem=12M@0x4000000`): `mode 1` + `snapraw 0` writes a 9331200 B RAW (2880x1620x2), 0 oops; `ispmem=4M` and no `ispmem=` write no file, rc 0, 0 oops (pool base/size come from the kernel exports). QEMU does not model VIC MDMA data (file is zeros); a device RAW check stays owed.
 
 ## 2026-12-07: T41 anti-flicker reaches the vendor AE; tisp_ae_tune replay oracle (openimp #1259)
 

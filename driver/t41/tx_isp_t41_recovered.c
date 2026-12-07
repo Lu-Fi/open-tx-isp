@@ -10868,7 +10868,7 @@ vic_mdma_enable0x68:
     *(uint32_t *)((char *)t0 + 776) = t2;
     t0 = 96;
     t2 = a1 * t0;
-    t0 = t2 + a0;
+    t0 = (uintptr_t)t2 + a0; /* #1264: t2 is a pointer type, "t2 + a0" scaled a0 by 4 (oops in snapraw with a pool) */
     a1 = *(uint32_t *)((char *)t0 + 276);
     t0 = *(uint32_t *)((char *)t0 + 280);
     t2 = (uintptr_t)v0 + (uintptr_t)t4;
