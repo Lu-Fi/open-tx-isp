@@ -151,7 +151,8 @@ static void tx_v4l2_sensor_sync_limits(struct tx_isp_v4l2_sensor *s)
 	if (max <= 0 || max >= (s32)s->vts) {
 		dev_warn(&s->client->dev,
 			 "exposure max %d is not below vts %u\n", max, s->vts);
-		max = s->vts - 1;
+		/* old bridge margin (vts - 4): keep it when the driver gives no range */
+		max = s->vts > 4 ? s->vts - 4 : (s32)s->vts - 1;
 	}
 
 	attr->total_height = s->vts;

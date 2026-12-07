@@ -357,7 +357,8 @@ static void t41_v4l2_sensor_sync_limits(struct t41_v4l2_sensor *s)
 		dev_warn(&s->client->dev,
 			 "tx-isp-v4l2: exposure max %d is not below vts %u\n",
 			 max, s->vts);
-		max = s->vts - 1;
+		/* old bridge margin (vts - 8): keep it when the driver gives no range */
+		max = s->vts > 8 ? s->vts - 8 : (s32)s->vts - 1;
 	}
 	if (max > 0xffff)
 		max = 0xffff;
@@ -549,8 +550,16 @@ static int t41_v4l2_sensor_set_fps(struct t41_v4l2_sensor *s, int fps)
 	vblank = v4l2_ctrl_g_ctrl(s->vblank);
 	s->vts = s->height + vblank;
 	t41_v4l2_sensor_sync_limits(s);
-	s->sensor.video.fps = ((u32)DIV_ROUND_CLOSEST_ULL((u64)s->pixel_rate_hz,
-					(u64)s->hts * s->vts) << 16) | 1;
+	/*
+	 * Vendor sensor drivers keep the requested fps (cv2001.c:447
+	 * sensor->video.fps = fps). Publish the derived rate only when the
+	 * driver clamped VBLANK, so a fractional request (15/2) stays exact.
+	 */
+	if ((u64)s->vts == vts)
+		s->sensor.video.fps = fps;
+	else
+		s->sensor.video.fps = ((u32)DIV_ROUND_CLOSEST_ULL((u64)s->pixel_rate_hz,
+						(u64)s->hts * s->vts) << 16) | 1;
 	dev_dbg(&s->client->dev,
 		"tx-isp-v4l2: fps %u/%u requested vts %llu, applied vts %u\n",
 		num, den, vts, s->vts);

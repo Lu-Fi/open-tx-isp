@@ -12,14 +12,16 @@ if [ "$2" = --mutate ]; then
 	for mut in 's/s32 max = s->exposure->maximum;/s32 max = s->vts - 4;/' \
 		   's/vblank = v4l2_ctrl_g_ctrl(s->vblank);/vblank = vts - s->height;/' \
 		   's/vts = DIV_ROUND_CLOSEST_ULL((u64)s->pixel_rate_hz \* den,/vts = div_u64((u64)s->pixel_rate_hz * den,/' \
-		   's/vts > 0x3fff ||//'; do
+		   's/vts > 0x3fff ||//' \
+		   's/if ((u64)s->vts == vts)/if (0)/' \
+		   's/s->vts > 8 ? s->vts - 8/s->vts - 1/'; do
 		m=$(mktemp -d); mkdir -p "$m/t31" "$m/t41"
 		cp "$d/t31/tx_isp_v4l2_sensor.c" "$m/t31/"; cp "$d/t41/tx_isp_t41_v4l2_sensor.c" "$m/t41/"
 		sed -i "$mut" "$m/t31/tx_isp_v4l2_sensor.c" "$m/t41/tx_isp_t41_v4l2_sensor.c"
 		if sh "$0" "$m" >/dev/null 2>&1; then echo "$n: mutant not caught: $mut"; rc=1; fi
 		rm -rf "$m"
 	done
-	[ $rc = 0 ] && echo "$n: 4 mutants caught"; exit $rc
+	[ $rc = 0 ] && echo "$n: 6 mutants caught"; exit $rc
 fi
 fail() { echo "$n: $1"; exit 1; }
 for f in "$d/t31/tx_isp_v4l2_sensor.c" "$d/t41/tx_isp_t41_v4l2_sensor.c"; do
@@ -35,5 +37,10 @@ for f in "$d/t31/tx_isp_v4l2_sensor.c" "$d/t41/tx_isp_t41_v4l2_sensor.c"; do
 	echo "$sf" | grep -q 's->vts = s->height + vblank;' || fail "$b: set_fps stores the requested VTS"
 	echo "$sf" | grep -q 'sync_limits(s);' || fail "$b: set_fps does not refresh the limits"
 done
+# openimp #1252: T41 keeps the requested fps unless VBLANK was clamped; fallback keeps the old margin
+f41="$d/t41/tx_isp_t41_v4l2_sensor.c"
+grep -q 'if ((u64)s->vts == vts)' "$f41" && grep -q 's->sensor.video.fps = fps;' "$f41" || fail "T41 set_fps does not keep the requested fps"
+grep -q 'max = s->vts > 8 ? s->vts - 8' "$f41" || fail "T41 fallback margin below the old vts - 8"
+grep -q 'max = s->vts > 4 ? s->vts - 4' "$d/t31/tx_isp_v4l2_sensor.c" || fail "T31 fallback margin below the old vts - 4"
 grep -q 'vts > 0x3fff ||' "$d/t41/tx_isp_t41_v4l2_sensor.c" || fail "T41 lost the 0x3fff VTS cap (u16 total_height)"
 echo "$n: OK"

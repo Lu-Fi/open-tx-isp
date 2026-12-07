@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-07: k7 V4L2 bridge fps and exposure fallback (openimp #1252, host build only)
+
+- T41 bridge `set_fps` keeps the requested fps (vendor `cv2001.c:447 sensor->video.fps = fps`) when the sensor driver applied the requested VTS; the derived rounded rate is published only when VBLANK was clamped (15/2 stays 15/2, was 8/1). The exposure-limit fallback (driver gives no exposure range) keeps the old margin: T31 vts-4, T41 vts-8 (was vts-1). `tests/check_v4l2_exp_limit_1099.sh` extended (6 mutants caught). Device proof owed (k7 T41 SetSensorFPS(15,2)).
+
 ## 2026-12-07: OIMP Plus on T41: oimp_mix_plus (`awb_mix`), oimp_awb_plus (`awb_sat_weight`), oimp_dn_plus (`dn_vis`) (openimp #1164 #1133 #1162; beyond vendor, every switch default 0 = vendor, host-tested, no device run yet)
 
 - `awb_mix` (oimp_mix_plus, new `driver/t41/tx_isp_t41_awb_plus.h`): runs the T41 vendor detector mode 2 "ranked
