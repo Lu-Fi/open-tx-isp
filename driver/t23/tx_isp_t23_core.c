@@ -90455,14 +90455,65 @@ int32_t ispcore_slake_module(uintptr_t arg1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006b3b4 origin=fragment_seed original=tx_isp_core_probe */
+/* Output pad record as addressed by the probe: enable byte at +5, channel link at +0x1c/+0x20. */
+struct t23_probe_pad {
+    uint8_t pad0[5];
+    uint8_t enabled;
+    uint8_t pad1[22];
+    uint32_t link_word;
+    void *channel;
+};
+
+/* Output channel record (0xc4 bytes) as initialised by the probe. */
+struct t23_probe_channel {
+    uint8_t pad0[0x70];
+    uint32_t index;
+    uint32_t enabled;
+    struct t23_probe_pad *pad;
+    void *core;
+    uint32_t width;
+    uint32_t height;
+    uint32_t word_88;
+    uint32_t word_8c;
+    uint8_t byte_90;
+    uint8_t byte_91;
+    uint8_t pad1[10];
+    uint8_t lock[0xc4 - 0x9c];
+};
+
+/* Core device fields touched by the probe (total size 0x230 allocated). */
+struct t23_probe_core {
+    uint8_t pad0[0x30];
+    uint32_t clk_word;              /* 0x30 */
+    const void *clk_name;           /* 0x34 */
+    uint8_t pad1[0xc8 - 0x38];
+    uint16_t num_channels;          /* 0xc8 */
+    uint8_t pad2[2];
+    uint32_t *reg_base;             /* 0xcc */
+    uint8_t pad3[4];
+    void *self;                     /* 0xd4 */
+    uint8_t pad4[0xe8 - 0xd8];
+    uint32_t state;                 /* 0xe8 */
+    uint8_t pad5[0x13c - 0xec];
+    void *platform_data;            /* 0x13c */
+    uint8_t pad6[0x154 - 0x140];
+    void *channels;                 /* 0x154 */
+    uint32_t channel_count;         /* 0x158 */
+    uint32_t channels_freed;        /* 0x15c */
+    uint8_t pad7[0x1c0 - 0x160];
+    void *tuning;                   /* 0x1c0 */
+};
+
+/* OEM: tx_isp_core_probe */
 static int tx_isp_core_probe(struct platform_device *pdev)
 {
-    int *i = 0;
     void *core_dev;
-    void *s2;
+    struct t23_probe_core *core;
+    void *plat_data;
+    struct t23_probe_channel *channels;
+    uint32_t *reg_base;
     uint32_t num_channels;
-    void *output_channels;
+    uint32_t i;
     int32_t ret;
 
     core_dev = private_kmalloc(0x230, GFP_KERNEL);
@@ -90472,103 +90523,90 @@ static int tx_isp_core_probe(struct platform_device *pdev)
     }
 
     memset(core_dev, 0, 0x230);
+    core = core_dev;
 
-    s2 = *(void **)((char *)pdev + 88);
+    plat_data = *(void **)((char *)pdev + 88);
     if (tx_isp_subdev_init(pdev, core_dev, (uint32_t)&core_subdev_ops) != 0) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)(&LC96), (uintptr_t)(*(uint8_t *)((char *)s2 + 2)), (uintptr_t)(*(uint8_t *)((char *)s2 + 3)));
+        isp_printf(2, &LC96, *((uint8_t *)plat_data + 2), *((uint8_t *)plat_data + 3));
         return -12;
     }
 
-    private_spin_lock_init(core_dev + 0xdc);
-    private_raw_mutex_init(core_dev + 0xdc, &LC97, 0);
+    private_spin_lock_init((char *)core_dev + 0xdc);
+    private_raw_mutex_init((char *)core_dev + 0xdc, &LC97, 0);
 
-    num_channels = *(uint16_t *)((char *)core_dev + 200);
-    *(uint32_t *)((char *)core_dev + 344) = num_channels;
-    *(uint32_t *)((char *)core_dev + 316) = *(uint32_t *)((char *)pdev + 88);
+    num_channels = core->num_channels;
+    core->channel_count = num_channels;
+    core->platform_data = *(void **)((char *)pdev + 88);
 
-    output_channels = private_kmalloc(num_channels * 0xc4, GFP_KERNEL);
-    if (output_channels == 0) {
+    channels = private_kmalloc(num_channels * sizeof(*channels), GFP_KERNEL);
+    if (channels == 0) {
         isp_printf(2, &LC95);
         isp_printf(2, &LC98);
-        goto deinit;
+        goto err_deinit;
     }
 
-    memset((uintptr_t)output_channels, 0, num_channels * 0xc4);
+    memset(channels, 0, num_channels * sizeof(*channels));
 
-    {
-        int32_t *i = 0;
-        void *ch_ptr = output_channels;
-        uint32_t *reg_base = *(uint32_t **)((char *)core_dev + 204);
+    reg_base = core->reg_base;
+    for (i = 0; i < num_channels; i++) {
+        struct t23_probe_channel *ch = &channels[i];
+        /* uint32_t * arithmetic: stride is 0x24 words (0x90 bytes) */
+        struct t23_probe_pad *pad = (struct t23_probe_pad *)(reg_base + i * 0x24);
 
-        while (i < num_channels) {
-            uint32_t offset = (uintptr_t)i * 0x24;
+        ch->index = i;
+        ch->pad = pad;
 
-            *(uint32_t *)((char *)ch_ptr + 112) = i;
-            *(uint32_t *)((char *)ch_ptr + 120) = reg_base + offset;
-
-            if (*(uint8_t *)((char *)(reg_base + offset) + 5) != 0) {
-                if (i == 0) {
-                    __builtin_memcpy(ch_ptr + 0x80, "\x40\x0a\x00\x00\x00\x08\x00\x00\x80\x00\x00\x00\x80\x00\x00\x00\x01\x00", 0x12);
-                } else if (i != 1) {
-                    *(uint32_t *)((char *)ch_ptr + 136) = 128;
-                } else {
-                    *(uint32_t *)((char *)ch_ptr + 128) = 2048;
-                    *(uint32_t *)((char *)ch_ptr + 132) = 1080;
-                    *(uint8_t *)((char *)ch_ptr + 144) = 0;
-                    *(uint8_t *)((char *)ch_ptr + 145) = 0;
-                }
-
-                *(uint32_t *)((char *)ch_ptr + 136) = 128;
-                *(uint32_t *)((char *)ch_ptr + 140) = 128;
-                *(uint32_t *)((char *)ch_ptr + 116) = 1;
-                ((uintptr_t (*)(uintptr_t, uintptr_t))private_spin_lock_init)((uintptr_t)(ch_ptr + 156), (uintptr_t)(36));
-                *(uint32_t *)((char *)ch_ptr + 124) = core_dev;
-                *(uint32_t *)((char *)(reg_base + offset) + 28) = 0;
-                *(uint32_t *)((char *)(reg_base + offset) + 32) = ch_ptr;
-            } else {
-                *(uint32_t *)((char *)ch_ptr + 116) = 0;
+        if (pad->enabled != 0) {
+            if (i == 0) {
+                __builtin_memcpy((char *)ch + 0x80,
+                                 "\x40\x0a\x00\x00\x00\x08\x00\x00\x80\x00\x00\x00\x80\x00\x00\x00\x01\x00",
+                                 0x12);
+            } else if (i == 1) {
+                ch->width = 2048;
+                ch->height = 1080;
+                ch->byte_90 = 0;
+                ch->byte_91 = 0;
             }
 
-            i = (void *)(uintptr_t)((uintptr_t)i + (1));
-            ch_ptr = (char *)ch_ptr + 0xc4;
+            ch->word_88 = 128;
+            ch->word_8c = 128;
+            ch->enabled = 1;
+            /* the OEM call passes a stray second argument (36) */
+            ((uintptr_t (*)(uintptr_t, uintptr_t))private_spin_lock_init)((uintptr_t)ch->lock, (uintptr_t)36);
+            ch->core = core_dev;
+            pad->link_word = 0;
+            pad->channel = ch;
+        } else {
+            ch->enabled = 0;
         }
     }
 
-    *(uint32_t *)((char *)core_dev + 340) = output_channels;
+    core->channels = channels;
 
-    {
-        void *tuning = isp_core_tuning_init(core_dev);
-        *(uint32_t *)((char *)core_dev + 448) = tuning;
-
-        if (tuning != 0) {
-            *(uint32_t *)((char *)core_dev + 232) = 1;
-            private_platform_set_drvdata(pdev, core_dev);
-            *(uint32_t *)((char *)core_dev + 212) = core_dev;
-            *(uint32_t *)((char *)core_dev + 48) = *(uint32_t *)((char *)((char *)tuning + 16588));
-            *(uint32_t *)((char *)core_dev + 52) = (uintptr_t)&sclk_name;
-            ispcore_sd = (uintptr_t)core_dev;
-            sensor_early_init(core_dev);
-            return 0;
-        }
-
-        isp_printf(2, &LC99);
-
-        if (*(uint32_t *)((char *)core_dev + 232) < 2) {
-            ispcore_slake_module(core_dev);
-        }
-
-        private_kfree(*(uint32_t *)((char *)core_dev + 340));
-        *(uint32_t *)((char *)core_dev + 348) = 1;
-        *(uint32_t *)((char *)core_dev + 340) = 0;
-        goto deinit;
+    core->tuning = isp_core_tuning_init((uint32_t)(uintptr_t)core_dev);
+    if (core->tuning != 0) {
+        core->state = 1;
+        private_platform_set_drvdata(pdev, core_dev);
+        core->self = core_dev;
+        core->clk_word = *(uint32_t *)((char *)core->tuning + 16588);
+        core->clk_name = &sclk_name;
+        ispcore_sd = (uintptr_t)core_dev;
+        sensor_early_init((uint32_t)(uintptr_t)core_dev);
+        return 0;
     }
 
-deinit:
+    isp_printf(2, &LC99);
+
+    if (core->state < 2)
+        ispcore_slake_module((uintptr_t)core_dev);
+
+    private_kfree(core->channels);
+    core->channels_freed = 1;
+    core->channels = 0;
+
+err_deinit:
     tx_isp_subdev_deinit(core_dev);
     ret = -22;
-    goto free_dev;
-
-free_dev:
     private_kfree(core_dev);
     return ret;
 }
