@@ -44,7 +44,7 @@
 struct t41_awb_plus_save {
 	unsigned int mode, policy, pair;
 	unsigned short sat;
-	unsigned char active, clear, sat_wb;
+	unsigned char active, clear, sat_wb, dim;
 };
 
 static inline unsigned int t41_awb_plus_mix(unsigned int mix)
@@ -56,7 +56,7 @@ static inline unsigned int t41_awb_plus_mix(unsigned int mix)
 static inline int t41_awb_plus_enter(unsigned char *p, unsigned int mix, unsigned int sat,
 		struct t41_awb_plus_save *save)
 {
-	save->active = save->clear = save->sat_wb = 0;
+	save->active = save->clear = save->sat_wb = save->dim = 0;
 	mix = t41_awb_plus_mix(mix);
 	if (sat > T41_AWB_SAT_MAX) sat = 0;
 	if (!mix && !sat) return 0;
@@ -124,6 +124,44 @@ static inline int t41_awb_plus_sat_wb(const unsigned char *p, unsigned char *s)
 	return 0;
 }
 
+/* awb_dim (openimp #1271): at high sensor gain the dark zones' R / G and B / G drift towards the noise / black-level
+ * floor while the bright zones keep the light's ratios (box dumps, 3000 K: bright third R/G 1.35 B/G 0.72 at 100 / 35 /
+ * 15 %, darkest fifth 1.33 / 0.73 -> 1.20 / 0.84, i.e. a per-channel offset of ~4 / G in the estimator domain:
+ * black level at high gain).  Scale each zone's count (s+0x2a30, the count factor of the zone weight) by a
+ * luminance ramp: 0 at half, full at the reference level (90th percentile of the zone green means), blended in from
+ * gain index 2 (no change) to 5 (full) of the gain the hardware thresholds use (s+0xea9c, Q16). */
+#define T41_AWB_DIM_G0 (2U << 16)
+#define T41_AWB_DIM_G1 (5U << 16)
+static inline int t41_awb_plus_dim(const unsigned char *p, unsigned char *s)
+{
+	unsigned int rows = t41_tmo_le16(p + 0xc6e), cols = t41_tmo_le16(p + 0xc72), gain = t41_tmo_le32(s + 0xea9c);
+	static unsigned int g[225], sorted[225];	/* caller holds the AWB lock; off the work stack */
+	unsigned int n = 0, r, c, i, j, ref, lo, hi, k;
+	if (!rows || rows > 15 || !cols || cols > 15) return -1;
+	if (gain <= T41_AWB_DIM_G0) return 0;
+	k = gain >= T41_AWB_DIM_G1 ? 256 : ((gain - T41_AWB_DIM_G0) >> 8) / ((T41_AWB_DIM_G1 - T41_AWB_DIM_G0) >> 16);
+	for (r = 0; r < rows; ++r) for (c = 0; c < cols; ++c) {
+		unsigned int pos = r * cols + c, at = (r * 15 + c) * 4, cnt = t41_tmo_le32(s + 0x1518 + at);
+		g[pos] = cnt && t41_tmo_le32(s + 0x2a30 + pos * 4) ? (unsigned int)(t41_tmo_div((unsigned long long)t41_tmo_le32(s + 0x708 + at) << 4, cnt)) : 0;
+		if (g[pos]) {	/* insertion sort of the active zones' green means (Q4) */
+			for (j = n; j && sorted[j - 1] > g[pos]; --j) sorted[j] = sorted[j - 1];
+			sorted[j] = g[pos]; ++n;
+		}
+	}
+	if (n < 4) return 0;
+	ref = sorted[(n * 9) / 10];
+	lo = ref / 2; hi = ref;
+	if (hi <= lo) return 0;
+	for (i = 0; i < rows * cols; ++i) {
+		unsigned int f = 256, cnt = t41_tmo_le32(s + 0x2a30 + i * 4);
+		if (!g[i] || g[i] >= hi) continue;
+		f = g[i] <= lo ? 0 : ((g[i] - lo) << 8) / (hi - lo);
+		f = 256 - ((256 - f) * k >> 8);
+		t41_ae_put32(s + 0x2a30 + i * 4, (unsigned int)(((unsigned long long)cnt * f) >> 8));
+	}
+	return 0;
+}
+
 struct t41_awb_plus_ctx {
 	struct t41_awb_frame_buffers *b;
 	const struct t41_awb_plus_save *save;
@@ -136,22 +174,24 @@ static inline int t41_awb_plus_detect(void *context, void **view, unsigned int *
 	if (x->save->clear)
 		memset(x->b->s + T41_AWB_SCRATCH_START, 0, T41_AWB_SCRATCH_END - T41_AWB_SCRATCH_START);
 	if (x->save->sat_wb && t41_awb_plus_sat_wb(x->b->p, x->b->s)) return -1;
+	if (x->save->dim && t41_awb_plus_dim(x->b->p, x->b->s)) return -1;
 	return t41_awb_frame_detect(x->b, view, out, failed);
 }
 
-/* t41_awb_frame with the OIMP Plus words; mix = sat = 0 is exactly t41_awb_frame. */
+/* t41_awb_frame with the OIMP Plus words; mix = sat = dim = 0 is exactly t41_awb_frame. */
 static inline int t41_awb_frame_plus(struct t41_awb_frame_buffers *b,
 		unsigned short red[6], unsigned short blue[6],
 		const unsigned char *dma, unsigned int bytes, const unsigned int rgb[3],
 		struct t41_awb_register words[T41_AWB_FRAME_WORDS], unsigned int *count,
-		unsigned int mix, unsigned int sat)
+		unsigned int mix, unsigned int sat, unsigned int dim)
 {
 	struct t41_awb_plus_save save;
 	struct t41_awb_plus_ctx ctx;
 	int ret;
 	if (!b || !b->p) return -1;
-	if (!t41_awb_plus_enter(b->p, mix, sat, &save))
+	if (!t41_awb_plus_enter(b->p, mix, sat, &save) && dim != 1)
 		return t41_awb_frame(b, red, blue, dma, bytes, rgb, words, count);
+	save.dim = dim == 1;
 	ctx.b = b; ctx.save = &save;
 	ret = t41_awb_frame_with(b, red, blue, dma, bytes, rgb, words, count, t41_awb_plus_detect, &ctx);
 	t41_awb_plus_leave(b->p, &save);

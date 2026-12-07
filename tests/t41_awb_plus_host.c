@@ -69,7 +69,7 @@ static int scene(struct t41_awb_owned *o, unsigned int mix, unsigned int frames,
 	struct t41_awb_register w[T41_AWB_FRAME_WORDS];
 	unsigned int f, n, rgb[3] = { 0, 0, 0 };
 	for (f = 0; f < frames; ++f)
-		if (t41_awb_frame_plus(&b, o->red, o->blue, dma, sizeof(dma), rgb, w, &n, mix, 0)) return -1;
+		if (t41_awb_frame_plus(&b, o->red, o->blue, dma, sizeof(dma), rgb, w, &n, mix, 0, 0)) return -1;
 	*ct = t41_tmo_le32(o->p + 0x28);
 	gains[0] = gains[1] = 0;
 	for (f = 0; f < n; ++f) {
@@ -132,9 +132,9 @@ int main(void)
 		}
 		if (f % 97 == 0) for (i = 0; i < 64; ++i) dma[rng() % sizeof(dma)] = rng();
 		ra = t41_awb_frame(&ba, A.red, A.blue, dma, sizeof(dma), rgb, wa, &na);
-		rb = t41_awb_frame_plus(&bb, B.red, B.blue, dma, sizeof(dma), rgb, wb, &nb, 0, 0);
+		rb = t41_awb_frame_plus(&bb, B.red, B.blue, dma, sizeof(dma), rgb, wb, &nb, 0, 0, 0);
 		memcpy(q, C.p, sizeof(q));
-		rc = t41_awb_frame_plus(&bc, C.red, C.blue, dma, sizeof(dma), rgb, wc, &nc, 1 + f % 5, f % 5);
+		rc = t41_awb_frame_plus(&bc, C.red, C.blue, dma, sizeof(dma), rgb, wc, &nc, 1 + f % 5, f % 5, f % 2);
 		CHECK(ra == rb && na == nb && !memcmp(wa, wb, na * sizeof(wa[0])) && !memcmp(&A, &B, sizeof(A)),
 		      "frame %u: switch 0 differs from the vendor path", f);
 		CHECK(t41_tmo_le32(C.p + 0x120) == t41_tmo_le32(q + 0x120) &&

@@ -8,7 +8,8 @@ h=driver/t41/tx_isp_t41_awb_plus.h
 fail=0
 need() { grep -q -- "$2" "$1" || { echo "check_t41_oimp_plus: missing in $1: $2"; fail=1; }; }
 need $f 'ret=t41_awb_frame_plus(&buffers'
-need $f 'READ_ONCE(t41_awb_mix),READ_ONCE(t41_awb_sat_weight)'
+need $f 'READ_ONCE(t41_awb_mix),READ_ONCE(t41_awb_sat_weight),READ_ONCE(t41_awb_dim)'
+need $f 'static unsigned int t41_awb_dim __attribute__((section(".data"))) = 0;'
 need $f 'static unsigned int t41_awb_mix __attribute__((section(".data"))) = 0;'
 need $f 'static unsigned int t41_awb_sat_weight __attribute__((section(".data"))) = 0;'
 need $f 'if (!ret && unlikely(READ_ONCE(dn_vis)))'

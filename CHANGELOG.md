@@ -4,6 +4,25 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-07: T41 `awb_dim` (oimp_awb_plus, openimp #1271; beyond vendor, default 0)
+
+- Cause of the warm cast in dim light (both stacks, grey dE00 6.3 / 6.5 at 3000 K 15 %), from AWB dumps of the light-box
+  T41 at 3000 K 100 / 35 / 15 / 4 % (same lamp setting, 100 % repeated after re-opening the box: 2776 / 2786 K): the
+  estimator is EV-independent on the sc5336 bin (bench: identical statistics, EV 0..1e6 -> identical answer), but the zone
+  statistics move: the brightest fifth of the zones keeps R/G 1.37 / B/G 0.71 at every level, the darker zones drift with
+  the sensor gain (darkest fifth 1.33 / 0.73 at 100 % -> 1.20 / 0.84 at 15 %; offset ~4 / G per channel in the estimator
+  domain = black level at high gain). The estimate follows them: 2776 -> 3083 -> 3376 -> 3560 K, so the white balance
+  corrects too little and the picture is warm.
+- New `awb_dim=1`: at high sensor gain (gain index 2 -> 5 of `s+0xea9c`, blended in) each zone's count factor is scaled by
+  a brightness ramp (0 at half, full at the 90th percentile of the zone green means), so the zones near the noise floor no
+  longer steer the estimate. Replay of the box dumps (CT, estimate gains Q8, reference 100 % = 2776 K 191 / 351):
+  35 % 3083 -> 3005 K, 15 % 3376 -> 2736 K (206 / 318 -> 189 / 352), 4 % 3560 / 3538 -> 2862 / 2749 K; 100 % unchanged
+  (byte-identical, gain below index 2). Synthetic drift scene: error 24 -> 1 (CHECK in `t41_awb_replay_host`).
+- Known trade-off (bench): a bright near-locus coloured object covering 30 % of a dim scene steers the estimate more
+  (sky card 3086 -> 4538 K); a weight floor reduces both effects linearly, so none is used. Default stays 0 until the box
+  shows S2 (grey dE00 at 15 / 4 %) better than OFF and vendor and the plain / coloured rows not worse.
+- Not fixed here: the per-channel black-level residue itself (also tints dark picture areas; vendor-equal).
+
 ## 2026-12-07: T41 OIMP Plus rework: AWB replay bench, `awb_mix` on frame-local scratch + all-light blend, `awb_sat_weight` 3 / 4 in white-balanced space (openimp #1164 #1133 #1271; beyond vendor, default 0)
 
 - New host replay bench `tests/t41_awb_replay_host.c` (`make t41_awb_replay_host T41_AWB_BIN=<T41 sensor bin>`, in

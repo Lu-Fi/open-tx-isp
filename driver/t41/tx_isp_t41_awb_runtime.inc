@@ -11,6 +11,9 @@ MODULE_PARM_DESC(awb_mix, "oimp_mix_plus: mixed-light AWB = T41 detector mode 2 
 static unsigned int t41_awb_sat_weight __attribute__((section(".data"))) = 0;
 module_param_named(awb_sat_weight, t41_awb_sat_weight, uint, 0644);
 MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: zone saturation weighting: 0 = bin (default, vendor), 1 = min/max, 2 = min/mean (vendor, raw colour), 3 = min/max, 4 = min/mean in white-balanced space");
+static unsigned int t41_awb_dim __attribute__((section(".data"))) = 0;
+module_param_named(awb_dim, t41_awb_dim, uint, 0644);
+MODULE_PARM_DESC(awb_dim, "oimp_awb_plus: 1 = at high sensor gain weight the AWB zones by brightness (dark zones drift to the noise floor, openimp #1271); 0 = vendor (default)");
 /* #1162 oimp_dn_plus: visible-light figure from the AWB zone sums (driver/common/tx_isp_dn_vis_mod.h), default off */
 TX_ISP_DN_VIS_MODULE("T41")
 static void t41_awb_algo_wake(void);   /* custom AWB library (#195), tx_isp_t41_awb_algo.h */
@@ -195,7 +198,7 @@ static void t41_native_awb_workfn(struct work_struct *work)
     for (i=0;i<3;++i) rgb[i]=system_reg_read(0x180ac+i*4);
     buffers=t41_awb_buffers(&s->candidate);
     T41_LS_TIME(T41_WT_AWB_FRAME, ret=t41_awb_frame_plus(&buffers,s->candidate.red,s->candidate.blue,
-        s->dma+bank*bytes,bytes,rgb,words,&n,READ_ONCE(t41_awb_mix),READ_ONCE(t41_awb_sat_weight)) ? -ERANGE : 0);
+        s->dma+bank*bytes,bytes,rgb,words,&n,READ_ONCE(t41_awb_mix),READ_ONCE(t41_awb_sat_weight),READ_ONCE(t41_awb_dim)) ? -ERANGE : 0);
     /* sel-0 class sums R / G / B / count at s+0 / 0x708 / 0xe10 / 0x1518 (stride 15), gate = p word 0 */
     if (!ret && unlikely(READ_ONCE(dn_vis)))
         tx_isp_dn_vis_mod_frame((const unsigned int *)(const void *)s->candidate.s,

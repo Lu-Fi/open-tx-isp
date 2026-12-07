@@ -9,6 +9,7 @@
  * Inputs:  T41_AWB_BIN=<sensor bin> (synthetic scenes from the bin's own locus, always run in make check)
  *          T41_AWB_DUMPS="a.dump b.dump ..." (optional, real captures: awb_dump_req=1, cat /proc/t41_awb_dump)
  *          T41_AWB_REPLAY_TABLE=1 prints every number (default: summary lines + checks)
+ *          T41_AWB_SAVE_DIR=<dir> also writes every synthetic scene as <name>.dump (same layout as the proc dump)
  * OFF (awb_mix = awb_sat_weight = 0) is t41_awb_frame byte for byte (t41_awb_plus_host part 2), and
  * t41_awb_frame is oracle-checked against the vendor tisp_awb_* chain: OFF = vendor-equivalent on this bench.
  *
@@ -111,6 +112,7 @@ static int frame_legacy(struct t41_awb_owned *o, const unsigned char *dma, unsig
 }
 
 /* Run `frames` frames of scene `x` starting from the state of scene `from` (s and p), with the switches. */
+static unsigned int g_dim;	/* awb_dim for replay() */
 static struct result replay(unsigned int from, unsigned int x, unsigned int mix, unsigned int sat,
 		unsigned int frames, int legacy)
 {
@@ -125,7 +127,7 @@ static struct result replay(unsigned int from, unsigned int x, unsigned int mix,
 		struct t41_awb_register w[T41_AWB_FRAME_WORDS];
 		unsigned int n, rgb[3] = { 0, 0, 0 };
 		r.ret = legacy ? frame_legacy(&O, sc[x].dma, mix) :
-			t41_awb_frame_plus(&b, O.red, O.blue, sc[x].dma, DMA_BYTES, rgb, w, &n, mix, sat);
+			t41_awb_frame_plus(&b, O.red, O.blue, sc[x].dma, DMA_BYTES, rgb, w, &n, mix, sat, g_dim);
 		if (r.ret) return r;
 		rg[f] = t41_tmo_le32(O.p + 0x14); bg[f] = t41_tmo_le32(O.p + 0x18);
 	}
@@ -186,6 +188,13 @@ static int add_synth(const char *name, const struct light *l, const struct objec
 	}
 	memcpy(z->s, O.s, S_BYTES); memcpy(z->p, O.p, P_BYTES);
 	z->synthetic = 1;
+	if (getenv("T41_AWB_SAVE_DIR")) {	/* write the scene in the /proc/t41_awb_dump layout (tool checks) */
+		char path[512];
+		FILE *f;
+		snprintf(path, sizeof(path), "%s/%s.dump", getenv("T41_AWB_SAVE_DIR"), name);
+		f = fopen(path, "wb");
+		if (f) { fwrite(z->dma, 1, DMA_BYTES, f); fwrite(z->s, 1, S_BYTES, f); fwrite(z->p, 1, P_BYTES, f); fclose(f); }
+	}
 	++nsc;
 	return 0;
 }
@@ -320,18 +329,42 @@ static void part_step(void)
 	}
 }
 
-/* real dumps: OFF vs every switch on the dump itself (start = the dump's own state) */
+/* D: awb_dim on a synthetic high-gain scene: the darker half of the zones drifts towards the noise floor
+ * (R/G x0.90, B/G x1.12, like the 15 % box dump), sensor gain index 6; reference = the same scene without drift */
+static void part_d(void)
+{
+	int ref = find("grey-2800K"), drift = find("dimdrift-2800K");
+	struct result o, d, r, o0, d0;
+	unsigned int eo, ed;
+	g_dim = 0; o = replay((unsigned int)drift, (unsigned int)drift, 0, 0, RUN, 0);
+	g_dim = 1; d = replay((unsigned int)drift, (unsigned int)drift, 0, 0, RUN, 0);
+	g_dim = 0; r = replay((unsigned int)ref, (unsigned int)ref, 0, 0, RUN, 0);
+	g_dim = 1; d0 = replay((unsigned int)ref, (unsigned int)ref, 0, 0, RUN, 0);	/* low gain: must equal OFF */
+	g_dim = 0; o0 = r;
+	eo = (o.er > r.er ? o.er - r.er : r.er - o.er) + (o.eb > r.eb ? o.eb - r.eb : r.eb - o.eb);
+	ed = (d.er > r.er ? d.er - r.er : r.er - d.er) + (d.eb > r.eb ? d.eb - r.eb : r.eb - d.eb);
+	printf("D: awb_dim high-gain drift scene: error of the estimate vs the no-drift answer (R+B, Q8): OFF %u (%u K), awb_dim=1 %u (%u K), reference %u K\n",
+	       eo, o.ct, ed, d.ct, r.ct);
+	CHECK(ed * 2 <= eo, "awb_dim does not halve the dim-light drift (%u vs OFF %u)", ed, eo);
+	CHECK(d0.er == o0.er && d0.eb == o0.eb && d0.ct == o0.ct, "awb_dim changes the answer at low gain");
+}
+
+/* real dumps: OFF vs every switch on the dump itself (start = the dump's own state); CT and the estimator answer
+ * as gains (Q8), not the applied gains (those can freeze short of it, #1273) */
 static void part_dumps(void)
 {
-	static const unsigned int mix[7] = { 0, 1, 2, 5, 0, 0, 0 }, sat[7] = { 0, 0, 0, 0, 2, 3, 4 };
+	static const unsigned int mix[8] = { 0, 1, 2, 5, 0, 0, 0, 0 }, sat[8] = { 0, 0, 0, 0, 2, 3, 4, 0 };
 	unsigned int x, i;
 	for (x = 0; x < nsc; ++x) {
 		if (sc[x].synthetic) continue;
 		printf("dump %-24s", sc[x].name);
-		for (i = 0; i < 7; ++i) {
-			struct result r = replay(x, x, mix[i], sat[i], RUN, 0);
-			printf(" m%u s%u: %u K %u/%u", mix[i], sat[i], r.ct, r.rg, r.bg);
+		for (i = 0; i < 8; ++i) {
+			struct result r;
+			g_dim = i == 7;
+			r = replay(x, x, mix[i], sat[i], RUN, 0);
+			printf(" %s%u s%u: %u K est %u/%u", g_dim ? "dim1 m" : "m", mix[i], sat[i], r.ct, r.er, r.eb);
 		}
+		g_dim = 0;
 		printf("\n");
 	}
 }
@@ -355,6 +388,27 @@ int main(void)
 		snprintf(nm, sizeof(nm), "%s-%s-40", OBJ[oi].name, L[li].name);
 		CHECK(!add_synth(nm, &L[li], &OBJ[oi], 40, 100, 0), "synth %s", nm);
 	}
+	/* dim drift scene: grey 2800 K, darker half of the zones drift, high sensor gain */
+	{
+		struct scene *z = &sc[nsc];
+		unsigned int rows = t41_tmo_le16(bin + 0xc6e), cols = t41_tmo_le16(bin + 0xc72), i, f;
+		snprintf(z->name, sizeof(z->name), "dimdrift-2800K");
+		memset(z->dma, 0, sizeof(z->dma));
+		for (i = 0; i < rows * cols; ++i) {
+			unsigned int g = (i & 1) ? 70 : 32, rr = L[0].rr, bb = L[0].bb;
+			if (!(i & 1)) { rr = rr * 90 / 100; bb = bb * 112 / 100; }
+			zone(z->dma, i, g * rr / 128, g, g * bb / 128, 4000);
+		}
+		CHECK(!cold(), "cold");
+		t41_ae_put32(O.s + 0xea9c, 6U << 16);
+		for (f = 0; f < WARM; ++f) {
+			struct t41_awb_frame_buffers b = t41_awb_buffers(&O);
+			struct t41_awb_register w[T41_AWB_FRAME_WORDS];
+			unsigned int n, rgb[3] = { 0, 0, 0 };
+			CHECK(!t41_awb_frame(&b, O.red, O.blue, z->dma, DMA_BYTES, rgb, w, &n), "dim warm");
+		}
+		memcpy(z->s, O.s, S_BYTES); memcpy(z->p, O.p, P_BYTES); z->synthetic = 2; ++nsc;
+	}
 	if (fails) return 1;
 	/* A: determinism */
 	{
@@ -366,6 +420,7 @@ int main(void)
 	part_e();
 	part_c();
 	part_step();
+	part_d();
 	if (dumps && *dumps) {
 		char list[4096], *tok;
 		snprintf(list, sizeof(list), "%s", dumps);
