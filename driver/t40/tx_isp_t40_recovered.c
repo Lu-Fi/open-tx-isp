@@ -37550,75 +37550,78 @@ int32_t video_input_cmd_show(void *arg1)
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000072d8 origin=model_output original=subdev_sensor_ops_release_all_sensor */
 #line 39042
-int32_t subdev_sensor_ops_release_all_sensor(void *arg1)
+/* Local views of the layouts proven by the OEM loads of the function below. */
+struct t40_rel_list_head {
+	struct t40_rel_list_head *next;	/* +0x00 */
+	struct t40_rel_list_head *prev;	/* +0x04 */
+};
+struct t40_rel_sd_view {
+	uint8_t unknown_000[0x114];
+	struct t40_rel_list_head sensors;	/* +0x114: sensor list head */
+	uint8_t unknown_11c[0x1c];
+	int32_t unknown_138;	/* +0x138: value 1 -> "devnode not opened" message */
+};
+struct t40_rel_sensor_entry {
+	void *client;	/* +0x00: i2c client per the T41 sibling */
+	uint32_t unknown_04[4];
+	struct t40_rel_list_head link;	/* +0x14 */
+	uint32_t unknown_1c[8];
+	int32_t sbus_type;	/* +0x3c: 1 and 2 accepted, other values rejected */
+};
+struct t40_rel_i2c_client_view {
+	uint8_t unknown_00[24];
+	void *adapter;	/* +0x18 */
+};
+/* OEM: subdev_sensor_ops_release_all_sensor */
+int32_t subdev_sensor_ops_release_all_sensor(void *sd)
 {
-    void *s0;
-    void *s1;
-    void *s2;
-    void *s4;
-    int32_t *v0;
-    int32_t *v1;
-    int32_t *i;
-    void *s3_1;
-    int32_t *a0_1;
-    int32_t (*put_adapter_fn)(int32_t);
-    int32_t (*unregister_device_fn)(void);
-    
-    if (arg1 == NULL) {
-        return -22;
-    }
-    
-    v1 = *(int32_t *)((char *)arg1 + 312);
-    v0 = 1;
-    
-    if (v1 == v0) {
-        v0 = 229;
-        isp_printf(2, "[%s %d] [ %s:%d ] the devnode does't have been opened.\n", "subdev_sensor_ops_release_all_sensor", __LINE__, "subdev_sensor_ops_release_all_sensor", __LINE__);
-        return -1;
-    }
-    
-    s0 = arg1;
-    s1 = NULL;
-    s2 = NULL;
-    s4 = (char *)arg1 + 276;
-    
-    do {
-        int32_t *v0_1 = *(int32_t **)((char *)s0 + 276);
-        
-        while (1) {
-            if (v0_1 == (int32_t *)((char *)s0 + 276)) {
-                return 0;
-            }
-            
-            void **v1_1 = (void **)v0_1[1];
-            void *a0 = *v0_1;
-            *(void **)((char *)a0 + 4) = v1_1;
-            *v1_1 = a0;
-            *v0_1 = 256;
-            ((void **)v0_1)[1] = 512;
-            i = v0_1[10];
-            
-            if (i != 1) {
-                break;
-            }
-            
-            s3_1 = *(void **)((char *)v0_1 - 20);
-            a0_1 = *(int32_t *)((char *)s3_1 + 24);
-            
-            if (a0_1 != 0) {
-                put_adapter_fn = (int32_t (*)(int32_t))s2;
-                put_adapter_fn(a0_1);
-            }
-            
-            unregister_device_fn = (int32_t (*)(void))s1;
-            unregister_device_fn();
-            v0_1 = *(int32_t **)((char *)s0 + 276);
-        }
-    } while (i == 2);
-    
-    v0 = 229;
-    isp_printf(2, "[%s %d] [ %s:%d ] the type of sensor SBUS hasn't been defined.\n", "subdev_sensor_ops_release_all_sensor", __LINE__, "subdev_sensor_ops_release_all_sensor", __LINE__);
-    return -22;
+	struct t40_rel_sd_view *vin = sd;
+	struct t40_rel_list_head *node, *prev, *next;
+	struct t40_rel_sensor_entry *entry;
+	struct t40_rel_i2c_client_view *client;
+	void *adapter;
+	int32_t sbus_type;
+	/* Both call targets are NULL in the compiled baseline (jalr through zero). */
+	int32_t (*put_adapter)(void *) = NULL;
+	int32_t (*unregister_device)(void) = NULL;
+
+	if (sd == NULL)
+		return -22;
+
+	if (vin->unknown_138 == 1) {
+		/* OEM line constant */
+		isp_printf(2, "[%s %d] [ %s:%d ] the devnode does't have been opened.\n", "subdev_sensor_ops_release_all_sensor", 39065, "subdev_sensor_ops_release_all_sensor", 39065);
+		return -1;
+	}
+
+	do {
+		node = vin->sensors.next;
+		while (1) {
+			if (node == &vin->sensors)
+				return 0;
+			/* list_del(): unlink the node, poison with 0x100 / 0x200 */
+			prev = node->prev;
+			next = node->next;
+			next->prev = prev;
+			prev->next = next;
+			node->next = (struct t40_rel_list_head *)0x100;
+			node->prev = (struct t40_rel_list_head *)0x200;
+			entry = (struct t40_rel_sensor_entry *)((char *)node - 0x14);
+			sbus_type = entry->sbus_type;
+			if (sbus_type != 1)
+				break;
+			client = entry->client;
+			adapter = client->adapter;
+			if (adapter != NULL)
+				put_adapter(adapter);
+			unregister_device();
+			node = vin->sensors.next;
+		}
+	} while (sbus_type == 2);
+
+	/* OEM line constant */
+	isp_printf(2, "[%s %d] [ %s:%d ] the type of sensor SBUS hasn't been defined.\n", "subdev_sensor_ops_release_all_sensor", 39109, "subdev_sensor_ops_release_all_sensor", 39109);
+	return -22;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007428 origin=fragment_seed original=tx_isp_vin_slake_subdev */
@@ -39883,76 +39886,78 @@ int32_t isp_core_tunning_release(struct inode *inode, struct file *file)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000096f8 origin=fragment_seed original=isp_core_tunning_open */
-int32_t isp_core_tunning_open(uint32_t a0, uintptr_t a1)
+/* OEM: isp_core_tunning_open */
+int32_t isp_core_tunning_open(uint32_t inode, uintptr_t file)
 {
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+	/* Offsets proven by the OEM code; meanings beyond the accesses are unknown. */
+	enum {
+		FILE_WORD_88    = 0x88,		/* unknown pointer word in the file argument */
+		BASE_DEV        = 0x100,	/* device pointer */
+		DEV_START_WORDS = 0x2d0,	/* three words; 10 is consumed and cleared */
+		DEV_TUNING      = 0x3e0,	/* tuning context pointer */
+		CTX_ENTRIES     = 0x10,		/* three 32-byte entries */
+		CTX_ENTRIES_END = 0x70,
+		CTX_STATE       = 0x78,		/* 2 -> 3 on open */
+		ENTRY_SHIFT     = 5,		/* entry size 0x20 */
+		ENTRY_SIZE      = 0x20,
+		ENTRY_WORD_08   = 0x08,		/* set to 0x190001 */
+		ENTRY_WORD_0C   = 0x0c,		/* cleared */
+		ENTRY_WORD_10   = 0x10,		/* set to 1 when the start word is 10 */
+	};
+	uintptr_t file_ctx;
+	uintptr_t dev;
+	uintptr_t ctx;
+	uintptr_t entry;
+	uintptr_t entry_end;
+	uintptr_t night;
+	uintptr_t entry_off;
+	uintptr_t i;
+	uint32_t state;
+	uint32_t enable_arg;
 
-    v0 = *(uint32_t *)((char *)a1 + 136);
-    v1 = 2;
-    s0 = *(uint32_t *)((char *)v0 + 256);
-    s1 = *(uint32_t *)((char *)s0 + 992);
-    a0 = *(uint32_t *)((char *)s1 + 120);
+	file_ctx = *(uint32_t *)((char *)file + FILE_WORD_88);
+	dev = *(uint32_t *)((char *)file_ctx + BASE_DEV);
+	ctx = *(uint32_t *)((char *)dev + DEV_TUNING);
+	state = *(uint32_t *)((char *)ctx + CTX_STATE);
 
-    v0 = -1;
-    if (a0 != v1) { goto isp_core_tunning_open0xb8; }
+	if (state == 2) {
+		enable_arg = 0x190001;
+		entry = ctx + CTX_ENTRIES;
+		entry_end = ctx + CTX_ENTRIES_END;
+		do {
+			*(uint8_t *)((char *)entry + 0) = 0x80;
+			*(uint8_t *)((char *)entry + 1) = 0x80;
+			*(uint8_t *)((char *)entry + 2) = 0x80;
+			*(uint8_t *)((char *)entry + 3) = 0x80;
+			*(uint32_t *)((char *)entry + ENTRY_WORD_08) = enable_arg;
+			*(uint32_t *)((char *)entry + ENTRY_WORD_0C) = 0;
+			entry = entry + ENTRY_SIZE;
+		} while (entry != entry_end);
 
-    a0 = 1638400;
-    v0 = s1 + 16;
-    a1 = s1 + 112;
-    v1 = -128;
-    a0 = a0 + 1;
+		/*
+		 * Cast kept for SAME: the OEM code enters tisp_enable_tuning with
+		 * a0 still holding 0x190001 (the register shared with the stores above).
+		 */
+		((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_enable_tuning)(enable_arg);
 
-isp_core_tunning_open0x40:
-    *(uint8_t *)((char *)v0 + 0) = v1;
-    *(uint8_t *)((char *)v0 + 1) = v1;
-    *(uint8_t *)((char *)v0 + 2) = v1;
-    *(uint8_t *)((char *)v0 + 3) = v1;
-    *(uint32_t *)((char *)v0 + 8) = a0;
-    *(uint32_t *)((char *)v0 + 12) = 0;
-    v0 = v0 + 32;
+		*(uint32_t *)((char *)ctx + CTX_STATE) = 3;
 
-    if (v0 != a1) { goto isp_core_tunning_open0x40; }
+		i = 0;
+		night = dev + DEV_START_WORDS;
+		do {
+			state = *(uint32_t *)((char *)night + 0);
+			entry_off = i << ENTRY_SHIFT;
+			if (state == 10) {
+				entry = ctx + entry_off;
+				*(uint32_t *)((char *)entry + (CTX_ENTRIES + ENTRY_WORD_10)) = 1;
+				*(uint32_t *)((char *)night + 0) = 0;
+			}
+			i = i + 1;
+			night = night + 4;
+		} while (i != 3);
+	}
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_enable_tuning)(a0);
-
-    v0 = 3;
-
-    *(uint32_t *)((char *)s1 + 120) = v0;
-    v1 = 0;
-    v0 = s0 + 720;
-    a2 = 10;
-    a3 = 1;
-    a1 = 3;
-
-isp_core_tunning_open0x90:
-    a0 = *(uint32_t *)((char *)v0 + 0);
-
-    int _bc_a0_10 = a0 != a2;
-    a0 = (uintptr_t)v1 << 5;
-    if (_bc_a0_10) { goto isp_core_tunning_open0xa8; }
-
-    a0 = s1 + a0;
-
-    *(uint32_t *)((char *)a0 + 32) = a3;
-    *(uint32_t *)((char *)v0 + 0) = 0;
-
-isp_core_tunning_open0xa8:
-    v1 = v1 + 1;
-
-    v0 = v0 + 4;
-    if (v1 != a1) { goto isp_core_tunning_open0x90; }
-
-    v0 = 0;
-
-isp_core_tunning_open0xb8:
-
-    return 0;
+	return 0;
 }
 
 /* T40-S-ATTR-COPY: common body of the OEM tx_isp_*_s_attr.isra helpers (see each caller). */
@@ -86186,20 +86191,19 @@ tisp_lce_clr_ram00x38:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004b550 origin=model_output original=tisp_lce_clr_ram1 */
+/* OEM: tisp_lce_clr_ram1 */
 int32_t tisp_lce_clr_ram1(void)
 {
     /* #189: OEM lui s1,5 (0x50000) and plain byte register offsets (0x501d0 control, 0x501d4 data); the lift kept `s1 = 0x5` as a
      * typed pointer (pointer arithmetic scaled x4, the first write went to 0x5 + 464 * 4) */
-    uintptr_t s1 = 0x50000;
-    uintptr_t s2 = 1440;
+    uintptr_t lce_base = 0x50000;
+    uintptr_t words_left = 1440;
 
-    system_reg_write(s1 + 464, 257);
+    system_reg_write(lce_base + 464, 257);
 
     do {
-        system_reg_write(s1 + 468, 0);
-        s2 = s2 - 1;
-    } while (s2 != 0);
+        system_reg_write(lce_base + 468, 0);
+    } while (--words_left != 0);
 
     return system_reg_write(0x501d0, 0x59f0102);
 }
@@ -111844,26 +111848,15 @@ int32_t tisp_g_hldc_attr(int32_t arg1, int32_t arg2)
     return tisp_hldc_get_attr(arg1, arg2);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000075988 origin=fragment_seed original=tisp_s_fixed_contrast_attr */
+/* OEM: tisp_s_fixed_contrast_attr */
 int32_t tisp_s_fixed_contrast_attr(uintptr_t a0, uintptr_t a1)
 {
-    uint32_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t t9 = 0;
-
-    a3 = *(uint8_t *)((char *)a1 + 2);
-    a2 = *(uint8_t *)((char *)a1 + 1);
-    t9 = (uintptr_t)&tisp_bcsh_set_mjpeg_contrast;
-
-    /* asm: 75998:	03200408 	jr.hb	t9 */
-
-    a1 = *(uint8_t *)((char *)a1 + 0);
-
     /* #189 pass 4: stock tail call is tisp_bcsh_set_mjpeg_contrast(a0, a1[0], a1[1], a1[2]) (the lift dropped the `jr t9`), but that callee runs the
      * dead lifted tisp_bcsh_ev_update on pstMainBcshOri (the live BCSH chain is the hand-written t40_bcsh code, the lifted EV state is never set up):
      * restoring the tail oopsed on the camera (NULL deref in tisp_bcsh_ev_update, apitest SetFixedContraster). Left as a shim until the hand t40_bcsh
      * code consumes the MJPEG range; the three range bytes are not stored. */
-    (void)a0; (void)a2; (void)a3;
+    (void)a0;
+    (void)a1;
     return 0;
 }
 
@@ -121422,38 +121415,53 @@ int tx_isp_remove(struct platform_device *pdev)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007ca60 origin=fragment_seed original=tx_isp_core_remove */
+/* Core object fields touched by remove; offsets as read by the OEM binary, other words unknown. */
+struct t40_core_remove_view {
+    uint8_t pad0[0x10c];
+    uint32_t self;          /* +0x10c: object pointer stored by the core probe */
+    uint8_t pad1[0x128 - 0x110];
+    uint32_t state;         /* +0x128: compared against 2 before slake */
+    uint8_t pad2[0x274 - 0x12c];
+    uint32_t chans;         /* +0x274: kfree'd, then cleared */
+    uint8_t pad3[0x27c - 0x278];
+    uint32_t word_27c;      /* +0x27c: set to 1 after the chans free */
+    uint8_t pad4[0x2e8 - 0x280];
+    uint32_t word_2e8;      /* +0x2e8: tisp_deinit(1) is skipped when this is 1 */
+    uint8_t pad5[0x3e0 - 0x2ec];
+    uint32_t tuning;        /* +0x3e0: argument of isp_core_tuning_deinit */
+};
+
+/* OEM: tx_isp_core_remove */
 int tx_isp_core_remove(struct platform_device *pdev)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x95, 0);
-    uintptr_t arg1 = (uintptr_t)pdev;
 
-    uintptr_t *v0;
-    uintptr_t *s0;
-    uintptr_t *s2;
-    uint32_t *a0;
+    struct t40_core_remove_view *v0;
+    struct t40_core_remove_view *s0;
+    struct t40_core_remove_view *s2;
+    uint32_t a0;
     uint32_t tmp;
 
-    v0 = (uintptr_t *)private_platform_get_drvdata((void *)arg1);
+    v0 = (struct t40_core_remove_view *)private_platform_get_drvdata((uintptr_t)pdev);
     /* probe failed or never ran: nothing to tear down (OEM dereferences blindly) */
     if (!regtrace_is_kernel_ptr(v0)) {
         printk(KERN_INFO "tx_isp_t40_recovered: core remove: no drvdata\n");
         return 0;
     }
-    s0 = *(uintptr_t *)((char *)v0 + 0x10c);
+    s0 = (struct t40_core_remove_view *)(uintptr_t)v0->self;
     if (!regtrace_is_kernel_ptr(s0))
         s0 = v0;    /* the core probe stores the object itself at +0x10c */
-    a0 = *(uint32_t *)((char *)s0 + 0x3e0);
+    a0 = s0->tuning;
 
     if (a0 != 0) {
         isp_core_tuning_deinit((int32_t)a0);
-        *(uint32_t *)((char *)s0 + 0x3e0) = 0;
+        s0->tuning = 0;
     }
 
-    tmp = *(uint32_t *)((char *)s0 + 0x128);
+    tmp = s0->state;
     if ((int32_t)tmp >= 2 && !regtrace_t40_rmmod_skip_slake) {
         regtrace_fr_mark(0x96, tmp);
-        ispcore_slake_module((void *)s0);
+        ispcore_slake_module((uintptr_t)s0);
     } else if ((int32_t)tmp >= 2) {
         printk(KERN_INFO "tx_isp_t40_recovered: core remove: slake skipped (t40_rmmod_skip_slake) state=%u\n", tmp);
     }
@@ -121473,13 +121481,13 @@ int tx_isp_core_remove(struct platform_device *pdev)
 
     s2 = v0;
     /* OEM: kfree(core->chans (+0x274, n * 216 bytes from the probe)); the lift freed NULL */
-    private_kfree((void *)(uintptr_t)*(uint32_t *)((char *)s0 + 0x274));
-    *(uint32_t *)((char *)s0 + 0x27c) = 1;
-    *(uint32_t *)((char *)s0 + 0x274) = 0;
-    tx_isp_subdev_deinit((void *)s2);   /* free_irq, clocks, iounmap, pads */
+    private_kfree((void *)(uintptr_t)s0->chans);
+    s0->word_27c = 1;
+    s0->chans = 0;
+    tx_isp_subdev_deinit((uintptr_t)s2);   /* free_irq, clocks, iounmap, pads */
     tisp_deinit(0);
 
-    tmp = *(uint32_t *)((char *)s0 + 0x2e8);
+    tmp = s0->word_2e8;
     if (tmp != 1) {
         tisp_deinit(1);
     }
@@ -121496,8 +121504,8 @@ int tx_isp_core_remove(struct platform_device *pdev)
     cancel_work_sync((struct work_struct *)sec_fs_work);
 
     /* the object itself (OEM: kfree(core); the lift freed NULL); global aliases were dropped by subdev_deinit */
-    private_platform_set_drvdata((void *)arg1, NULL);
-    private_kfree((void *)s0);
+    private_platform_set_drvdata(pdev, NULL);
+    private_kfree(s0);
     printk(KERN_INFO "tx_isp_t40_recovered: core remove done (core object freed)\n");
     return 0;
 }
