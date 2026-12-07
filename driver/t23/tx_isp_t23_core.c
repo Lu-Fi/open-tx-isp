@@ -33404,33 +33404,22 @@ apical_isp_af_weight_s_attr_isra_490x140:
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t apical_isp_awb_zone_weight_s_attr_isra_68(uint32_t a0) __asm__("apical_isp_awb_zone_weight_s_attr.isra.68");
 #endif
-int32_t apical_isp_awb_zone_weight_s_attr_isra_68(uint32_t a0)
+/* OEM: apical_isp_awb_zone_weight_s_attr_isra.68 */
+int32_t apical_isp_awb_zone_weight_s_attr_isra_68(uint32_t user_buf)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *weights = 0;
+    int32_t ret;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)private_copy_from_user)(&local_10, a0, 900);
+    if (private_copy_from_user(&weights, (const void __user *)(uintptr_t)user_buf, 900) != 0) {
+        __asm__ volatile("" : : "r"(&LC3));
+        isp_printf(2, t23_pf_81, t23_pf_93, 2441);
+    }
 
-    int _bc_v0_2 = v0 == 0;
-    v0 = (uintptr_t *)&isp_tlib_api_s_awb_zone_weight;
-    if (_bc_v0_2) { goto apical_isp_awb_zone_weight_s_attr_isra_680x54; }
-
-    { __asm__ volatile("" : : "r"(&LC3)); v0 = (uintptr_t *)isp_printf(2, t23_pf_81, t23_pf_93, 2441); }
-
-    v0 = (uintptr_t *)&isp_tlib_api_s_awb_zone_weight;
-
-apical_isp_awb_zone_weight_s_attr_isra_680x54:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_tlib_api_s_awb_zone_weight)(0, &local_10);
-
-    s0 = v0;
-    if (v0 == 0) { goto apical_isp_awb_zone_weight_s_attr_isra_680x90; }
-
-    { __asm__ volatile("" : : "r"(&LC4)); v0 = (uintptr_t *)isp_printf(1, t23_pf_94, t23_pf_93, 2445); }
-
-apical_isp_awb_zone_weight_s_attr_isra_680x90:
-
-    v0 = s0;
+    ret = isp_tlib_api_s_awb_zone_weight(0, (uint32_t)(uintptr_t)&weights);
+    if (ret != 0) {
+        __asm__ volatile("" : : "r"(&LC4));
+        isp_printf(1, t23_pf_94, t23_pf_93, 2445);
+    }
 
     return 0;
 }
