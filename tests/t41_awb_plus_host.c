@@ -89,16 +89,17 @@ int main(void)
 	/* part 1 */
 	for (i = 0; i < 20000; ++i) {
 		struct t41_awb_plus_save sv;
-		unsigned int mix = rng() % 7, sat = rng() % 5;
+		unsigned int mix = rng() % 8, sat = rng() % 7;
 		for (k = 0; k < 0x140; ++k) p[k] = rng();
 		for (k = 0xd50; k < 0xd60; ++k) p[k] = rng();
 		memcpy(q, p, sizeof(p));
 		k = t41_awb_plus_enter(p, mix, sat, &sv);
-		if (mix > T41_AWB_MIX_MAX) mix = 0;
-		if (sat > 2) sat = 0;
+		mix = t41_awb_plus_mix(mix);
+		if (sat > T41_AWB_SAT_MAX) sat = 0;
 		CHECK(k == (mix || sat), "enter result mix %u sat %u", mix, sat);
 		if (mix) CHECK(t41_tmo_le32(p + 0x120) == 2, "mode word not 2");
-		if (sat) CHECK(t41_tmo_le16(p + 0xd56) == sat, "sat word");
+		if (sat) CHECK(t41_tmo_le16(p + 0xd56) == (sat > 2 ? sat - 2 : sat) && sv.sat_wb == (sat > 2), "sat word");
+		CHECK(sv.clear == !!mix, "scratch clear flag mix %u", mix);
 		if (!mix && !sat) CHECK(!memcmp(p, q, sizeof(p)), "switch 0 touched the block");
 		t41_awb_plus_leave(p, &sv);
 		CHECK(!memcmp(p, q, sizeof(p)), "leave did not restore (mix %u sat %u)", mix, sat);
@@ -133,7 +134,7 @@ int main(void)
 		ra = t41_awb_frame(&ba, A.red, A.blue, dma, sizeof(dma), rgb, wa, &na);
 		rb = t41_awb_frame_plus(&bb, B.red, B.blue, dma, sizeof(dma), rgb, wb, &nb, 0, 0);
 		memcpy(q, C.p, sizeof(q));
-		rc = t41_awb_frame_plus(&bc, C.red, C.blue, dma, sizeof(dma), rgb, wc, &nc, 1 + f % 4, f % 3);
+		rc = t41_awb_frame_plus(&bc, C.red, C.blue, dma, sizeof(dma), rgb, wc, &nc, 1 + f % 5, f % 5);
 		CHECK(ra == rb && na == nb && !memcmp(wa, wb, na * sizeof(wa[0])) && !memcmp(&A, &B, sizeof(A)),
 		      "frame %u: switch 0 differs from the vendor path", f);
 		CHECK(t41_tmo_le32(C.p + 0x120) == t41_tmo_le32(q + 0x120) &&
@@ -147,9 +148,9 @@ int main(void)
 
 	/* part 3: mixed light, warm columns on the left (ratios picked on the sc5336 locus: ~2800 K / ~6400 K) */
 	{
-		static const char *name[5] = { "bin (vendor)", "mode2 bin policy", "pair blend", "coldest wins", "largest wins" };
+		static const char *name[6] = { "bin (vendor)", "mode2 bin policy", "pair blend", "retired (=0)", "retired (=0)", "all-light blend" };
 		static const unsigned int warm_cols[6] = { 15, 0, 3, 6, 9, 12 };	/* 100 / 0 / 20 / 40 / 60 / 80 % warm */
-		unsigned int ct[6][5], g[6][5][2], seen[6][5], sc, mix;
+		unsigned int ct[6][6], g[6][6][2], seen[6][6], sc, mix;
 		for (sc = 0; sc < 6; ++sc) for (mix = 0; mix <= T41_AWB_MIX_MAX; ++mix) {
 			CHECK(!cold(&A), "cold");
 			for (i = 0; i < rows * cols; ++i) {
@@ -164,7 +165,8 @@ int main(void)
 			printf("part 3: awb_mix=%u %-17s %5u %5u %5u %5u %5u %5u  (detector mode %u)\n", mix, name[mix],
 			       ct[0][mix], ct[1][mix], ct[2][mix], ct[3][mix], ct[4][mix], ct[5][mix], seen[4][mix]);
 		CHECK(seen[4][0] == t41_tmo_le32(bin + 0x120), "vendor run not in the bin mode");
-		for (mix = 1; mix <= T41_AWB_MIX_MAX; ++mix) CHECK(seen[4][mix] == 2, "awb_mix=%u: detector not in mode 2", mix);
+		for (mix = 1; mix <= T41_AWB_MIX_MAX; ++mix)
+			CHECK(seen[4][mix] == (t41_awb_plus_mix(mix) ? 2 : t41_tmo_le32(bin + 0x120)), "awb_mix=%u: detector mode %u", mix, seen[4][mix]);
 		if (ct[1][0] < ct[0][0] + 3000) {
 			printf("part 3: the two synthetic lights (sc5336 locus) are not both detected with this bin: blend checks SKIP\n");
 			goto part4;

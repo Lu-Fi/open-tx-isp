@@ -4,6 +4,30 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-07: T41 OIMP Plus rework: AWB replay bench, `awb_mix` on frame-local scratch + all-light blend, `awb_sat_weight` 3 / 4 in white-balanced space (openimp #1164 #1133 #1271; beyond vendor, default 0)
+
+- New host replay bench `tests/t41_awb_replay_host.c` (`make t41_awb_replay_host T41_AWB_BIN=<T41 sensor bin>`, in
+  `make check`, SKIP without a bin): runs the driver's own per-frame AWB (`t41_awb_frame_plus`) on identical statistics for
+  every switch value: synthetic scenes from the bin's locus (grey 2800 / 4100 / 6400 K, 40 % skin / sky / olive cards) and
+  real captures (`T41_AWB_DUMPS="a.dump b.dump"`, format of `/proc/t41_awb_dump` after `awb_dump_req=1`). OFF is
+  `t41_awb_frame` byte for byte, which is oracle-checked against the vendor chain, so OFF = vendor on the bench.
+- `awb_mix` (#1164): the vendor detector mode 2 only adds to its cluster scratch (histogram `s+0xccd8`, R / B sums
+  `s+0xc6b8 / +0xc9c8`, peak / seed / cluster tables), so its answer depended on the scenes before (2987 K lock in the box).
+  Every `awb_mix` value now clears `s+0xc6b8..0xea97` before the detector. Bench: estimator answer spread over 9
+  prehistories 0 (was up to 53 gain units / 5671 K with the old path). `awb_mix` 3 / 4 are retired (= 0: on policy-1 bins
+  3 / 4 were the same as 1 and "largest" picked the coldest cluster with >= 20 zones); new `awb_mix=5` = mode 2 policy 2 /
+  pair 0, all ranked illuminants blended by grey share x CT weight x count weight (the only variant that keeps the grey
+  likelihood). 1 (bin policy) and 2 (pair blend) keep their numbers.
+- `awb_sat_weight` (#1133): 3 = min / max, 4 = min / mean in white-balanced space: R / B scaled by the previous frame's
+  applied gains (`p+0x14 / +0x18`) times the bin factors (`p+0x30 / +0x34`), 64-bit products. 1 / 2 stay the vendor raw-colour
+  modes (unity gains; the vendor truncates `R * 2^16` to 32 bits, so with zone sums >= 2^16 its values wrap). Bench, 40 %
+  card shift of the estimate (R + B, Q8, sum of 6 cases): OFF 318, 1 / 2 319 / 318, 3 296, 4 307; sky card under 2800 K
+  53 -> 34 (mode 3); no oscillation (applied-gain spread 0), CT step settles in 14 frames vs 10 (feedback through the gains).
+- `t41_awb_frame_with` (frame with a caller-chosen detector callback); `t41_awb_frame` is that with the vendor detector.
+- Finding #1273 (vendor-equal, bench part E): after a small scene step the applied gains can freeze short of the
+  estimate (dead band 4 on the averaged first frame, then the history freeze), up to 22 Q8 units in 7 of 81 scene pairs.
+- Box proof owed (one run for all three): see `docs/BEYOND_VENDOR.md` OIMP Plus on T41.
+
 ## 2026-12-07: T30 CSI reset waits as a module parameter `csi_reset_us` (beyond vendor, default = vendor)
 
 - `csi_core_ops_init` (driver/t30/tx_isp_t30_recovered.c) waits 10 ms after each of the five MIPI PHY / D-PHY / CSI2 reset steps, like the vendor (SDK `common/isp/t30/videoin/tx-isp-csi.c:133,136,151,161,163`: `mdelay(10)` / `msleep(10)`). New parameter `csi_reset_us` (0444, default 0 = the vendor waits) replaces these five waits with `usleep_range(csi_reset_us, +100)`; the Sony settle wait is unchanged. Moved from the thingino-firmware fork patch `package/open-tx-isp/0001-t30-csi-reset-waits-module-parameter.patch`, used by the ABUS T30 fast-boot profile (`csi_reset_us=1000`). Host build + `make -C tests check`; no new device run for this port.

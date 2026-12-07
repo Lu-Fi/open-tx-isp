@@ -35,6 +35,26 @@ static inline int t41_awb_gain_words(struct t41_awb_frame_buffers *b,
 	return 0;
 }
 
+/* One frame with a caller-chosen detector callback (context is passed to it
+ * unchanged); t41_awb_frame is this with the vendor detector. */
+static inline int t41_awb_frame_with(struct t41_awb_frame_buffers *b,
+		unsigned short red[6], unsigned short blue[6],
+		const unsigned char *dma, unsigned int bytes, const unsigned int rgb[3],
+		struct t41_awb_register words[T41_AWB_FRAME_WORDS], unsigned int *count,
+		t41_awb_detector detect, void *context)
+{
+	void *view[45];
+	unsigned int n, gains;
+	if (!b || !words || !count || !red || !blue || !detect) return -1;
+	if (t41_awb_statistics(b->p,b->pbytes,dma,bytes,b->s,b->sbytes) ||
+	    t41_awb_prior_prepare(b->p,b->pbytes,b->s,b->sbytes,view,red,blue) ||
+	    t41_awb_special_prepare(b->p,b->pbytes,b->s,b->sbytes,rgb,words,&n) ||
+	    t41_awb_long(b->p,b->pbytes,b->s,b->sbytes,b->report,b->rbytes,view,detect,context) ||
+	    t41_awb_gain_words(b,words+n,&gains)) return -1;
+	*count=n+gains;
+	return 0;
+}
+
 /* No MMIO and no allocation. Caller serializes a private candidate, then
  * commits all words and state only if this complete frame succeeds. */
 static inline int t41_awb_frame(struct t41_awb_frame_buffers *b,
@@ -42,16 +62,7 @@ static inline int t41_awb_frame(struct t41_awb_frame_buffers *b,
 		const unsigned char *dma, unsigned int bytes, const unsigned int rgb[3],
 		struct t41_awb_register words[T41_AWB_FRAME_WORDS], unsigned int *count)
 {
-	void *view[45];
-	unsigned int n, gains;
-	if (!b || !words || !count || !red || !blue) return -1;
-	if (t41_awb_statistics(b->p,b->pbytes,dma,bytes,b->s,b->sbytes) ||
-	    t41_awb_prior_prepare(b->p,b->pbytes,b->s,b->sbytes,view,red,blue) ||
-	    t41_awb_special_prepare(b->p,b->pbytes,b->s,b->sbytes,rgb,words,&n) ||
-	    t41_awb_long(b->p,b->pbytes,b->s,b->sbytes,b->report,b->rbytes,view,t41_awb_frame_detect,b) ||
-	    t41_awb_gain_words(b,words+n,&gains)) return -1;
-	*count=n+gains;
-	return 0;
+	return t41_awb_frame_with(b,red,blue,dma,bytes,rgb,words,count,t41_awb_frame_detect,b);
 }
 
 static inline struct t41_awb_frame_buffers t41_awb_buffers(struct t41_awb_owned *o)

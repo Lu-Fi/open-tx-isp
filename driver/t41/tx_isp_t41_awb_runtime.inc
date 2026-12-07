@@ -7,10 +7,10 @@
 /* OIMP Plus (beyond vendor, default 0 = vendor bin words): tx_isp_t41_awb_plus.h */
 static unsigned int t41_awb_mix __attribute__((section(".data"))) = 0;
 module_param_named(awb_mix, t41_awb_mix, uint, 0644);
-MODULE_PARM_DESC(awb_mix, "oimp_mix_plus: mixed-light AWB = T41 detector mode 2 (ranked illuminants): 0 = bin (default, vendor), 1 = mode 2 with the bin policy, 2 = blend the two largest illuminants, 3 = coldest illuminant wins, 4 = largest illuminant wins");
+MODULE_PARM_DESC(awb_mix, "oimp_mix_plus: mixed-light AWB = T41 detector mode 2 (ranked illuminants): 0 = bin (default, vendor), 1 = mode 2 with the bin policy, 2 = blend the two largest illuminants, 3 / 4 = retired (= 0), 5 = blend all illuminants (grey share x CT x count); mode 2 on frame-local scratch");
 static unsigned int t41_awb_sat_weight __attribute__((section(".data"))) = 0;
 module_param_named(awb_sat_weight, t41_awb_sat_weight, uint, 0644);
-MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: zone saturation weighting: 0 = bin (default, vendor), 1 = min/max, 2 = min/mean");
+MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: zone saturation weighting: 0 = bin (default, vendor), 1 = min/max, 2 = min/mean (vendor, raw colour), 3 = min/max, 4 = min/mean in white-balanced space");
 /* #1162 oimp_dn_plus: visible-light figure from the AWB zone sums (driver/common/tx_isp_dn_vis_mod.h), default off */
 TX_ISP_DN_VIS_MODULE("T41")
 static void t41_awb_algo_wake(void);   /* custom AWB library (#195), tx_isp_t41_awb_algo.h */

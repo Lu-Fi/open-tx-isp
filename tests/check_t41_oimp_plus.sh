@@ -15,6 +15,12 @@ need $f 'if (!ret && unlikely(READ_ONCE(dn_vis)))'
 need $f 's->candidate.s+0x1518'
 need $f 'TX_ISP_DN_VIS_MODULE("T41")'
 need $h 'if (!mix && !sat) return 0;'
+# #1164 P5: every awb_mix value runs mode 2 on frame-local scratch; 3 / 4 stay retired (= 0)
+need $h 'memset(x->b->s + T41_AWB_SCRATCH_START, 0, T41_AWB_SCRATCH_END - T41_AWB_SCRATCH_START);'
+need $h 'save->clear = 1;'
+need $h 'mix == 3 || mix == 4 ? 0 : mix'
+# #1133 P4: modes 3 / 4 use the applied gains times the bin's R / B factors, 64-bit products
+need $h 'gain\[f\] = g ? ((g << fraction) \* t41_tmo_le32(p + 0x30 + f \* 4)) >> 10'
 [ "$(grep -c 't41_awb_frame(&buffers' $f || true)" = 0 ] || { echo "check_t41_oimp_plus: a direct t41_awb_frame call bypasses the switches"; fail=1; }
 [ $fail = 0 ] && echo "check_t41_oimp_plus: PASS"
 exit $fail

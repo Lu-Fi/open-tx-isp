@@ -9,15 +9,24 @@
  *   tests/t41_awb_detect_oracle_check.c).  No stock T41 bin enables it (estimator word +0x120 is 0 or 1 in
  *   all 56 SDK bins); every bin carries the calibrated curves it needs (CT knots +0x11d4 / weights +0x11dc,
  *   count knots +0x11ec / weights +0x11f0, cluster radii +0x124..+0x12c).
+ *   The vendor mode 2 only adds to its cluster scratch (histogram s+0xccd8, R / B sums s+0xc6b8 / s+0xc9c8,
+ *   peak / seed / cluster tables) and never clears it, so its answer depends on the scene history
+ *   (openimp #1164: 2987 K lock on a static scene).  Every awb_mix value clears s+0xc6b8..s+0xea97 before
+ *   the detector, so mode 2 sees the current frame only.
  *     1 = mode 2 with the bin's policy (+0x138) and pair flag (+0x13c)
  *     2 = mode 2, pair blend: the two largest illuminants mixed by their zone counts (policy 2, pair 1)
- *     3 = mode 2, the coldest illuminant with a real share wins (policy 0, pair 0: daylight over lamp)
- *     4 = mode 2, the illuminant with the largest count weight wins (policy 1, pair 0)
- * awb_sat_weight (oimp_awb_plus item C): saturation weighting mode (+0xd56) of the zone weights:
- *     1 = min / max, 2 = min / mean of R, G, B (vendor tisp_awb_sat_weight); most bins (sc5336, gc5603) have 0.
+ *     3, 4 = retired 2026-12-07 (were policy 0 / 1 with pair 0: on policy-1 bins the same as 1, and
+ *       "largest" picked the coldest cluster with >= 20 zones); now treated as 0
+ *     5 = mode 2, all ranked illuminants blended by grey share x CT weight x count weight (policy 2, pair 0):
+ *       the only mode-2 variant that keeps the grey likelihood
+ * awb_sat_weight (oimp_awb_plus item C): saturation weighting of the zone weights (+0xd56).
+ *     1 = min / max, 2 = min / mean of R, G, B on RAW colour (vendor tisp_awb_sat_weight, unity gains: a
+ *       neutral grey under 3000 K counts as saturated, openimp #1133); most bins (sc5336, gc5603) have 0.
+ *     3 = min / max, 4 = min / mean in white-balanced space: R and B scaled by the previous frame's applied
+ *       gains (p+0x14 / p+0x18 times the bin's R / B factors p+0x30 / p+0x34), 64-bit products (the vendor
+ *       truncates R * gain to 32 bits: with zone sums >= 2^16 its unity-gain values wrap).
  * The words are patched in the private candidate copy for the frame only and restored before the caller
- * publishes it, so GetAwbAttr / the bin copy never see them.  The vendor detector itself is skipped on
- * unchanged statistics, so a runtime change shows after the next scene change (or set it at insmod).
+ * publishes it, so GetAwbAttr / the bin copy never see them.
  * gray world / hold on a failed detection (awb_gw_fallback / awb_hold_last) and the EV-blended CT prior
  * (awb_ev_blend) are the T41 vendor path already (t41_awb_detect_fallback, t41_awb_long_history,
  * t41_awb_prior_prepare): no switch on T41.
@@ -26,21 +35,30 @@
 #define TX_ISP_T41_AWB_PLUS_H
 #include "tx_isp_t41_awb_frame.h"
 
-#define T41_AWB_MIX_MAX 4U
+#define T41_AWB_MIX_MAX 5U
+#define T41_AWB_SAT_MAX 4U
+/* detector cluster scratch: R / B bin sums, histogram, peaks, seeds, clusters, zone weights, zone choice */
+#define T41_AWB_SCRATCH_START 0xc6b8U
+#define T41_AWB_SCRATCH_END 0xea98U
 
 struct t41_awb_plus_save {
 	unsigned int mode, policy, pair;
 	unsigned short sat;
-	unsigned char active;
+	unsigned char active, clear, sat_wb;
 };
+
+static inline unsigned int t41_awb_plus_mix(unsigned int mix)
+{
+	return mix > T41_AWB_MIX_MAX || mix == 3 || mix == 4 ? 0 : mix;
+}
 
 /* Patch the estimator words for one frame; returns 1 when anything was changed. */
 static inline int t41_awb_plus_enter(unsigned char *p, unsigned int mix, unsigned int sat,
 		struct t41_awb_plus_save *save)
 {
-	save->active = 0;
-	if (mix > T41_AWB_MIX_MAX) mix = 0;
-	if (sat > 2) sat = 0;
+	save->active = save->clear = save->sat_wb = 0;
+	mix = t41_awb_plus_mix(mix);
+	if (sat > T41_AWB_SAT_MAX) sat = 0;
 	if (!mix && !sat) return 0;
 	save->mode = t41_tmo_le32(p + 0x120);
 	save->policy = t41_tmo_le32(p + 0x138);
@@ -50,9 +68,13 @@ static inline int t41_awb_plus_enter(unsigned char *p, unsigned int mix, unsigne
 	if (mix) {
 		t41_ae_put32(p + 0x120, 2);
 		if (mix == 2) { t41_ae_put32(p + 0x138, 2); t41_ae_put32(p + 0x13c, 1); }
-		else if (mix >= 3) { t41_ae_put32(p + 0x138, mix - 3); t41_ae_put32(p + 0x13c, 0); }
+		else if (mix == 5) { t41_ae_put32(p + 0x138, 2); t41_ae_put32(p + 0x13c, 0); }
+		save->clear = 1;
 	}
-	if (sat) t41_awb_gain_put16(p + 0xd56, sat);
+	if (sat) {
+		t41_awb_gain_put16(p + 0xd56, sat > 2 ? sat - 2 : sat);
+		save->sat_wb = sat > 2;
+	}
 	return 1;
 }
 
@@ -65,6 +87,58 @@ static inline void t41_awb_plus_leave(unsigned char *p, const struct t41_awb_plu
 	t41_awb_gain_put16(p + 0xd56, save->sat);
 }
 
+/* Zone saturation (s+0x3138) in white-balanced space: the t41_awb_saturation_weights formula with R / B
+ * scaled by the applied gains p+0x14 / p+0x18 (Q(precision - fraction), 0 = not yet set = unity). */
+static inline int t41_awb_plus_sat_wb(const unsigned char *p, unsigned char *s)
+{
+	unsigned int rows = t41_tmo_le16(p + 0xc6e), cols = t41_tmo_le16(p + 0xc72);
+	unsigned int precision = t41_tmo_le16(p + 0xcd2) & 31, fraction = t41_tmo_le16(p + 0xcd4);
+	unsigned int mode = t41_tmo_le16(p + 0xd56), threshold = t41_tmo_le32(p), r, c, f;
+	unsigned long long gain[2];
+	if (!rows || rows > 15 || !cols || cols > 15 || fraction > precision) return -1;
+	/* the estimator works on R / G and B / G scaled by p+0x30 / p+0x34 (Q10, t41_awb_long_prepare), the
+	 * gains p+0x14 / p+0x18 (Q(precision - fraction)) apply to that: raw gain = factor * gain */
+	for (f = 0; f < 2; ++f) {
+		unsigned long long g = t41_tmo_le32(p + 0x14 + f * 4);
+		gain[f] = g ? ((g << fraction) * t41_tmo_le32(p + 0x30 + f * 4)) >> 10 : 1ULL << precision;
+	}
+	for (r = 0; r < rows; ++r) for (c = 0; c < cols; ++c) {
+		unsigned int i = r * 15 + c, value = 1;
+		unsigned int red = t41_tmo_le32(s + i * 4), green = t41_tmo_le32(s + 0x708 + i * 4);
+		unsigned int blue = t41_tmo_le32(s + 0xe10 + i * 4), count = t41_tmo_le32(s + 0x1518 + i * 4);
+		if (green && count > threshold) {
+			unsigned long long rv = ((unsigned long long)red * gain[0]) >> precision;
+			unsigned long long bv = ((unsigned long long)blue * gain[1]) >> precision;
+			unsigned long long lo = rv < bv ? rv : bv, den;
+			if (green < lo) lo = green;
+			if (lo) {
+				den = rv > bv ? rv : bv;
+				if (green > den) den = green;
+				if (mode != 1) den = t41_tmo_div(rv + bv + green, 3ULL);
+				if (!den) return -1;
+				value = (unsigned int)t41_tmo_div(lo << precision, den);
+			}
+		}
+		t41_ae_put32(s + 0x3138 + i * 4, value);
+	}
+	return 0;
+}
+
+struct t41_awb_plus_ctx {
+	struct t41_awb_frame_buffers *b;
+	const struct t41_awb_plus_save *save;
+};
+
+/* Detector callback: frame-local cluster scratch and the white-balanced saturation, then the vendor detector. */
+static inline int t41_awb_plus_detect(void *context, void **view, unsigned int *out, unsigned int *failed)
+{
+	struct t41_awb_plus_ctx *x = context;
+	if (x->save->clear)
+		memset(x->b->s + T41_AWB_SCRATCH_START, 0, T41_AWB_SCRATCH_END - T41_AWB_SCRATCH_START);
+	if (x->save->sat_wb && t41_awb_plus_sat_wb(x->b->p, x->b->s)) return -1;
+	return t41_awb_frame_detect(x->b, view, out, failed);
+}
+
 /* t41_awb_frame with the OIMP Plus words; mix = sat = 0 is exactly t41_awb_frame. */
 static inline int t41_awb_frame_plus(struct t41_awb_frame_buffers *b,
 		unsigned short red[6], unsigned short blue[6],
@@ -73,10 +147,13 @@ static inline int t41_awb_frame_plus(struct t41_awb_frame_buffers *b,
 		unsigned int mix, unsigned int sat)
 {
 	struct t41_awb_plus_save save;
+	struct t41_awb_plus_ctx ctx;
 	int ret;
 	if (!b || !b->p) return -1;
-	t41_awb_plus_enter(b->p, mix, sat, &save);
-	ret = t41_awb_frame(b, red, blue, dma, bytes, rgb, words, count);
+	if (!t41_awb_plus_enter(b->p, mix, sat, &save))
+		return t41_awb_frame(b, red, blue, dma, bytes, rgb, words, count);
+	ctx.b = b; ctx.save = &save;
+	ret = t41_awb_frame_with(b, red, blue, dma, bytes, rgb, words, count, t41_awb_plus_detect, &ctx);
 	t41_awb_plus_leave(b->p, &save);
 	return ret;
 }
