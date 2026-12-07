@@ -31659,50 +31659,44 @@ int tx_isp_vin_slake_subdev(uintptr_t subdev_addr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000048a8 origin=fragment_seed original=isp_i2c_new_subdev_board */
-int32_t isp_i2c_new_subdev_board(uint32_t a0, uintptr_t a1, uint32_t a2)
+/* OEM: isp_i2c_new_subdev_board */
+int32_t isp_i2c_new_subdev_board(uint32_t adapter, uintptr_t board_info, uint32_t unused)
 {
-    uintptr_t *s0;
-    uintptr_t *s1;
-    uintptr_t *v0;
-    int32_t *result;
+    struct i2c_client *client;
+    uintptr_t driver;
+    uintptr_t owner;
+    int32_t *clientdata;
 
-    s0 = a1;
-    s1 = a0;
     private_request_module(false, "");
 
-    v0 = *(uint16_t *)((char *)s0 + 22);
-    if (v0 == 0)
-        goto out;
-
-    v0 = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t *)private_i2c_new_device)(s1, s0);
-    if (v0 == 0)
-        goto out;
-
-    s1 = v0;
-    v0 = *(uintptr_t *)((char *)s1 + 28);
-    if (v0 != 0) {
-        v0 = *(uintptr_t *)((char *)v0 + 44);
-        if (v0 != 0) {
-            if (((int32_t (*)(uintptr_t))(uintptr_t)private_try_module_get)(v0) != 0) {
-                result = (int32_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_get_clientdata)(s1);
-                v0 = *(uintptr_t *)((char *)s1 + 28);
-                v0 = *(uintptr_t *)((char *)v0 + 44);
-                /* Keep the sensor module loaded until the last close of
-                 * /dev/tx-isp (regtrace_tx_isp_release). */
-                if (result != 0 &&
-                    !tx_isp_sensor_pin(&regtrace_t23_sensor_pins,
-                                       (struct module *)v0))
-                    result = 0;
-                ((int32_t (*)(uintptr_t))(uintptr_t)private_module_put)(v0);
-                if (result != 0)
-                    return result;
+    if (*(uint16_t *)((char *)board_info + 22) != 0) {
+        client = private_i2c_new_device((struct i2c_adapter *)adapter,
+                                        (const struct i2c_board_info *)board_info);
+        if (client != 0) {
+            driver = *(uintptr_t *)((char *)client + 28);
+            if (driver != 0) {
+                owner = *(uintptr_t *)((char *)driver + 44);
+                if (owner != 0) {
+                    if (private_try_module_get((struct module *)owner) != 0) {
+                        clientdata = (int32_t *)private_i2c_get_clientdata(client);
+                        driver = *(uintptr_t *)((char *)client + 28);
+                        owner = *(uintptr_t *)((char *)driver + 44);
+                        /* Keep the sensor module loaded until the last close of
+                         * /dev/tx-isp (regtrace_tx_isp_release). */
+                        if (clientdata != 0 &&
+                            !tx_isp_sensor_pin(&regtrace_t23_sensor_pins,
+                                               (struct module *)owner))
+                            clientdata = 0;
+                        private_module_put((struct module *)owner);
+                        if (clientdata != 0)
+                            return (int32_t)(uintptr_t)clientdata;
+                    }
+                }
             }
+            private_i2c_unregister_device(client);
         }
     }
-    ((int32_t (*)(uintptr_t))(uintptr_t)private_i2c_unregister_device)(s1);
 
-out:
     return 0;
 }
 
