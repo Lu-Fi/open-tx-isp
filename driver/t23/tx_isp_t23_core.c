@@ -74098,142 +74098,80 @@ tisp_set_ae0_ag0x17c:
     return (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000476ac origin=fragment_seed original=tisp_set_ae1_ag */
-static uint32_t tisp_set_ae1_ag(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3)
+/* OEM: tisp_set_ae1_ag */
+static uint32_t tisp_set_ae1_ag(uintptr_t unused_a0, uintptr_t unused_a1, uintptr_t unused_a2, uintptr_t unused_a3)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t *local_38 = 0;
-    uint32_t local_3c = 0;
-    uint32_t local_54 = 0;
-    uint32_t local_58 = 0;
-    uint32_t local_7c = 0;
-    uint32_t local_c8 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uint32_t *s5 = 0;
-    uintptr_t *s6 = 0;
-    uintptr_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+    uint32_t *ctrls = (uint32_t *)tisp_ae_ctrls;
+    uint32_t *sclk_state = (uint32_t *)((char *)&sclk_name + 68336);
+    uint32_t *sclk_gain_slot = (uint32_t *)((char *)&sclk_name + 12604);
+    uint32_t *sclk_unity_slot = (uint32_t *)((char *)&sclk_name + 12600);
+    uint32_t *tp_213c = (uint32_t *)((char *)&tparams + 0x213c);
+    uint32_t *tp_2138 = (uint32_t *)((char *)&tparams + 0x2138);
+    uint32_t *gpio_words = (uint32_t *)gpio_info;
+    /* stack-passed values of the OEM function; never written in the lifted text */
+    uint32_t *out_pair = 0;
+    const uint32_t *limit_ptr = 0;
+    uint32_t point = (uint32_t)ivdc_threshold_line;
+    uint32_t gpio_word0 = gpio_words[0];
+    uint32_t gpio_word1 = gpio_words[1];
+    uint32_t gain_word = gpio_word0;
+    uint32_t ctrl_obj_addr;
+    uint32_t result;
 
-    s1 = (int32_t *)&sclk_name;
+    (void)unused_a0;
+    (void)unused_a1;
+    (void)unused_a2;
+    (void)unused_a3;
 
-    v0 = local_7c;
-    s1 = s1 + 17084;
-    local_34 = s7;
-    local_30 = s6;
-    local_28 = s4;
-    local_20 = s2;
-    local_18 = s0;
-    local_3c = ra;
-    local_38 = s8;
-    local_2c = s5;
-    local_24 = s3;
-    s4 = local_58;
-    v1 = *(uint32_t *)((char *)s1 + 4);
-    s5 = *(uint32_t *)((char *)&ivdc_threshold_line);
-    s0 = (uintptr_t *)&tisp_ae_ctrls;
-    v0 = 1;
-    s7 = local_c8;
-    s8 = *(uint32_t *)((char *)&gpio_info);
-    a2 = *(uint32_t *)((char *)((char *)&gpio_info + 0x4));
-    s6 = (uintptr_t *)&sclk_name;
+    if (sclk_state[1] != 1) {
+        const uint32_t *ctrl_obj = (const uint32_t *)(uintptr_t)ctrls[26];
 
-    s2 = (uintptr_t *)&sclk_name;
-    if (v1 == v0) { goto tisp_set_ae1_ag0x9c; }
+        if (ctrl_obj[5] == gpio_word1 && ctrls[26] == 0) {
+            result = *tp_213c;
+            goto store_out;
+        }
+    }
 
-    v0 = local_54;
-    v1 = *(uint32_t *)((char *)&gpio_info);
+    ctrl_obj_addr = ctrls[26];
+    if (ctrl_obj_addr != 0) {
+        uint32_t scaled;
 
-    /* asm: 4772c:	547e0007 	bnel	v1,s8,4774c <tisp_set_ae1_ag+0xa0> */
+        gain_word = ctrls[20];
+        scaled = fix_point_mult2_32(point, ctrls[27], ctrls[29]);
+        gpio_word1 = scaled;
+    }
 
-    v0 = *(uint32_t *)((char *)s0 + 104);
-    v0 = *(uint32_t *)((char *)v0 + 20);
+    {
+        uint32_t keep = gpio_word1;
+        uint32_t gain_short = tisp_set_sensor_analog_gain_short(0);
+        uint32_t total;
+        uint32_t ratio;
 
-    int _bc_v0_7 = v0 != a2;
-    v0 = *(uint32_t *)((char *)(s0) + 104);
-    if (_bc_v0_7) { goto tisp_set_ae1_ag0xa0; }
+        *sclk_gain_slot = gain_short;
+        ctrls[20] = gain_short;
+        *sclk_unity_slot = 1024;
+        ctrls[27] = 1024;
 
-    int _bc_v0_8 = v0 == 0;
-    v0 = *(uint32_t *)((char *)((char *)&tparams + 0x213c));
-    if (_bc_v0_8) { goto tisp_set_ae1_ag0x154; }
+        total = fix_point_mult2_32(point, gain_word, keep);
+        ratio = fix_point_mult2_32(point, *tp_213c, *tp_2138);
+        ratio = fix_point_div_32(point, total, ratio);
+        *tp_2138 = ratio;
 
-tisp_set_ae1_ag0x9c:
-    v0 = *(uint32_t *)((char *)s0 + 104);
+        if (*limit_ptr < ratio) {
+            *tp_2138 = *limit_ptr;
+            ratio = *tp_2138;
+        }
 
-tisp_set_ae1_ag0xa0:
-    s3 = (uintptr_t *)&fix_point_mult2_32;
+        sclk_state[1] = 0;
+        ctrls[29] = ratio;
+        result = *tp_213c;
+    }
 
-    s3 = (uintptr_t *)&fix_point_mult2_32;
-    if (v0 == 0) { goto tisp_set_ae1_ag0xc4; }
-
-    s8 = *(uint32_t *)((char *)(s0) + 80);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(s5, *(uint32_t *)((char *)(s0) + 108), *(uint32_t *)((char *)(s0) + 116));
-
-    a2 = v0;
-
-tisp_set_ae1_ag0xc4:
-    local_10 = a2;
-    v0 = (uint32_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_set_sensor_analog_gain_short)(0);
-
-    *(uint32_t *)((char *)s6 + 12604) = v0;
-    *(uint32_t *)((char *)s0 + 80) = v0;
-    *(uint32_t *)((char *)s2 + 12600) = 1024;
-    *(uint32_t *)((char *)s0 + 108) = 1024;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_mult2_32)(s5, s8, local_10);
-
-    s8 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(s5, *(uint32_t *)((char *)((char *)&tparams + 0x213c)), *(uint32_t *)((char *)((char *)&tparams + 0x2138)));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)fix_point_div_32)(s5, s8, v0);
-
-    v1 = *(uint32_t *)((char *)s7 + 0);
-    *(uint32_t *)((char *)((char *)&tparams + 0x2138)) = v0;
-    v0 = v1 < v0;
-
-    int _bc_v0_19 = v0 == 0;
-    v0 = *(uint32_t *)((char *)((char *)&tparams + 0x2138));
-    if (_bc_v0_19) { goto tisp_set_ae1_ag0x148; }
-
-    v0 = (uintptr_t *)&sclk_name;
-
-    *(uint32_t *)((char *)((char *)&tparams + 0x2138)) = v1;
-    v0 = *(uint32_t *)((char *)((char *)&tparams + 0x2138));
-
-tisp_set_ae1_ag0x148:
-    *(uint32_t *)((char *)s1 + 4) = 0;
-    *(uint32_t *)((char *)s0 + 116) = v0;
-    v0 = *(uint32_t *)((char *)((char *)&tparams + 0x213c));
-
-tisp_set_ae1_ag0x154:
-    *(uint32_t *)((char *)s4 + 16) = v0;
-    v0 = *(uint32_t *)((char *)((char *)&tparams + 0x2138));
-    *(uint32_t *)((char *)s4 + 20) = v0;
-    ra = local_3c;
-    s8 = local_38;
-    s7 = local_34;
-    s6 = local_30;
-    s5 = local_2c;
-    s4 = local_28;
-    s3 = local_24;
-    s2 = local_20;
-    s1 = local_1c;
-    s0 = local_18;
-
-    return (uint32_t)v0;
+store_out:
+    out_pair[4] = result;
+    result = *tp_2138;
+    out_pair[5] = result;
+    return result;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004783c origin=fragment_seed original=tisp_ae1_expt */
