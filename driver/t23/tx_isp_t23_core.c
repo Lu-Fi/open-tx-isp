@@ -35684,15 +35684,15 @@ static int32_t apical_isp_af_weight_g_attr_isra_99(uintptr_t a0)
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 static int32_t tiziano_isp_ae_manual_attr_g_ctrl_isra_106(uintptr_t a0) __asm__("tiziano_isp_ae_manual_attr_g_ctrl.isra.106");
 #endif
-static int32_t tiziano_isp_ae_manual_attr_g_ctrl_isra_106(uintptr_t a0)
+/* OEM: tiziano_isp_ae_manual_attr_g_ctrl (isra.106) */
+static int32_t tiziano_isp_ae_manual_attr_g_ctrl_isra_106(uintptr_t ctrl)
 {
-	uint32_t var_b8[0x2c];
-	uintptr_t *s0;
-	uintptr_t *v0;
+	uint32_t ae_attr[0x2c];
+	void __user *user_dst;
 
-	s0 = a0;
-	v0 = tisp_get_ae_attr(0, var_b8);
-	v0 = private_copy_to_user(*(uintptr_t **)s0, var_b8, 176);
+	tisp_get_ae_attr(0, (uintptr_t)ae_attr);
+	user_dst = *(void __user **)ctrl;
+	private_copy_to_user(user_dst, ae_attr, sizeof(ae_attr));
 	return 0;
 }
 
