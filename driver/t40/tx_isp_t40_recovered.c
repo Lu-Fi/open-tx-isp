@@ -8520,7 +8520,7 @@ uint32_t tisp_defog_dn_params_refresh(uintptr_t a0, uint32_t a1, uint32_t a2);
 void * tiziano_adr_wal_para_refresh(int32_t arg1);
 int64_t tiziano_adr_top_para_refresh(uint32_t a0);
 int64_t tiziano_adr_soft_para_refresh(uint32_t a0);
-int32_t * tiziano_adr_hard_para_refresh(int32_t arg1);
+int32_t * tiziano_adr_hard_para_refresh(int32_t channel);
 int32_t tiziano_adr_hard_base_refresh(int32_t channel);
 int32_t tiziano_adr_params_refresh(int32_t channel);
 int32_t tisp_adr_ev_update(int32_t arg1, int32_t arg2, int32_t arg3);
@@ -43833,45 +43833,23 @@ int32_t sub_d570(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d578 origin=fragment_seed original=sub_d578 */
-int32_t* sub_d578(uintptr_t a0)
+/* OEM sub_d578: fill the caller's two-word output with a pointer to a zeroed
+ * 8-byte scratch area inside this frame and with that area's second word.
+ * The scratch area is handed out by address, so it must live in the caller-
+ * visible frame; the whole frame is zeroed first (the explicit 8-byte zeroing
+ * of the scratch area is part of the OEM code and must stay). */
+int32_t *sub_d578(uintptr_t out_arg)
 {
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x10..0x20 (32 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   local_10 [8] @0x10 -> 8 byte(s): 8 x char = 8 byte(s)
-     * the initialiser reproduces the `= 0` of every slot it replaces.
-     */
-    uint32_t __frame[0x8] = { 0 };
-    char *const __p_10 = (char *)(void *)((char *)__frame + 0x10);
-    uint32_t *const __p_14 = (uint32_t *)(void *)((char *)__frame + 0x14);
-    uint32_t **const __p_18 = (uint32_t **)(void *)((char *)__frame + 0x18);
-    uint32_t *const __p_1c = (uint32_t *)(void *)((char *)__frame + 0x1c);
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t frame[8] = { 0 };
+    uint8_t *scratch = (uint8_t *)&frame[4];
+    int32_t *out = (int32_t *)out_arg;
 
-    s0 = a0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)__p_10, 0, 8);
+    memset(scratch, 0, 2 * sizeof(uint32_t));
 
-    v0 = __p_10;
-    v1 = (*__p_14);
-    *(uint32_t *)((char *)s0 + 0) = v0;
-    *(uint32_t *)((char *)s0 + 4) = v1;
-    ra = (*__p_1c);
-    v0 = s0;
-    s0 = (*__p_18);
+    out[0] = (int32_t)(uintptr_t)scratch;
+    out[1] = (int32_t)frame[5];
 
-    return (int32_t*)v0;
+    return out;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d5c4 origin=fragment_seed original=sub_d5c4 */
@@ -69927,43 +69905,46 @@ int64_t tisp_awb_main_process(void)
     return t40_vawb_process();
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000033b88 origin=fragment_seed original=tisp_awb_sec_process */
+/* OEM event ABI: 12 words, id at +8, eight payload words at +16. */
+struct t40_awb_event {
+    uint32_t unknown0[2];
+    uint32_t id;
+    uint32_t unknown1;
+    uint32_t payload[8];
+};
+
+/* OEM tisp_awb_sec_process: one secondary-channel AWB step, then the AWB-done
+ * event (id 22).  A custom-AWB library is woken through its second completion
+ * when awb_algo_enable[1] is set.  The event payload word comes from the .bss
+ * word the lift calls vic_mdma_ch1_set_buff_index, whose value the OEM uses
+ * as a pointer. */
 int32_t tisp_awb_sec_process(void)
 {
-    /* OEM event ABI: 12 words, id at +8, eight payload words at +16. */
-    uint32_t event_10[12] = { 0 };
+    struct t40_awb_event event_10 = { 0 };
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_awb_long_par_update)(&isp_memopt, &isp_memopt, *(uint32_t *)((char *)((char *)&stSecAwbInter)));
+    tisp_awb_long_par_update((uintptr_t)&isp_memopt, (uintptr_t)&isp_memopt, (uint32_t)stSecAwbInter);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_awb_spec_calculate)(&isp_memopt, 1);
+    tisp_awb_spec_calculate((uintptr_t)&isp_memopt, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_awb_long_alogrithm)(&isp_memopt, &isp_memopt, 1);
-
-    v0 = (uintptr_t *)&isp_memopt;
+    /* the OEM passes a third word in a2; the two-argument prototype ignores it */
+    (void)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_awb_long_alogrithm)(&isp_memopt, &isp_memopt, 1);
 
     v1 = awb_algo_enable[1]; /* #173: OEM tawb_custom_en[1] */
     v0 = 1;
 
-    int _bc_v1_5 = v1 != v0;
-    v0 = (uintptr_t *)&tisp_awb_set_gain;
-    if (_bc_v1_5) { goto tisp_awb_sec_process0x8c; }
+    if (v1 == (uint32_t *)v0) {
+        regtrace_t40_awb_step = 4;   /* T40-AWB-STEP */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_complete)((uintptr_t)awb_algo_comp + 16);   /* OEM 0x3461c: awb_algo_comp + 16 (channel 1; the lift lost the +16) */
+    }
 
-    regtrace_t40_awb_step = 4;   /* T40-AWB-STEP */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_complete)((uintptr_t)awb_algo_comp + 16);   /* OEM 0x3461c: awb_algo_comp + 16 (channel 1; the lift lost the +16) */
+    tisp_awb_set_gain((uintptr_t)&isp_memopt, 1);
 
-    v0 = (uintptr_t *)&tisp_awb_set_gain;
-
-tisp_awb_sec_process0x8c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_awb_set_gain)(&isp_memopt, 1);
-
-    event_10[2] = 22;
-    event_10[5] = 0;
-    event_10[4] = *(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&vic_mdma_ch1_set_buff_index))) + 0);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_event_push)(1, (uintptr_t)event_10);
-
-    v0 = 0;
+    event_10.id = 22;
+    event_10.payload[1] = 0;
+    event_10.payload[0] = *(uint32_t *)(uintptr_t)vic_mdma_ch1_set_buff_index;
+    tisp_event_push(1, (uintptr_t)&event_10);
 
     return 0;
 }
@@ -86009,44 +85990,20 @@ Tisp_lce_soft0xe3c:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004b4d8 origin=fragment_seed original=tisp_lce_clr_ram0 */
+/* OEM: tisp_lce_clr_ram0 */
 int32_t tisp_lce_clr_ram0(void)
 {
-    uintptr_t v0 = 0;
-    uintptr_t a0 = 0;
-    uintptr_t a1 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uint32_t t9 = 0;
+    uintptr_t lce_base = 0x50000;
+    uintptr_t words_left = 1440;
 
-    s1 = 327680;
-    s2 = 1440;
-    s0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(327680 + 448, 257);
+    system_reg_write(lce_base + 448, 257);
 
-    s1 = s1 + 452;
-    a1 = 0;
-
-tisp_lce_clr_ram00x38:
-    s2 = s2 - 1;
-    s0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1, a1);
-
-    a1 = 0;
-    if (s2 != 0) { goto tisp_lce_clr_ram00x38; }
-
-    t9 = s0;
-
-    a1 = 94306304;
-    a0 = 327680;
-    a1 = a1 + 258;
-    a0 = a0 + 448;
-
-    /* asm: 4b548:	03200408 	jr.hb	t9 */
-
-    /* asm: 4b54c:	27bd0020 	addiu	sp,sp,32 */
+    do {
+        system_reg_write(lce_base + 452, 0);
+    } while (--words_left != 0);
 
     /* stock tail call: system_reg_write(0x501c0, 0x59f0102) (#189: the lift dropped the `jr t9`; the OEM ends the RAM clear by re-arming the LCE stat RAM control word) */
-    (void)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, a1);
+    (void)system_reg_write(0x501c0, 0x59f0102);
     return 0;
 }
 
@@ -91219,83 +91176,57 @@ Tiziano_defog_soft0xb84:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000051d4c origin=fragment_seed original=tisp_defog_main_process */
 int64_t tisp_defog_main_process(void)
 {
-    uint32_t *a0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* Event 4 of the main channel: refresh the transmission knots, take the
+     * motion-weighting switch from the used parameter block into the soft
+     * state (the first two frames always run without it), then one defog
+     * frame step and the register pass.  Both sides' ctl[5] carry the
+     * motion-weighting control (see t40_dfg_process). */
+    struct t40_dfg_soft *soft;
+    unsigned int frames;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_update_trans_k)(0);
+    tisp_defog_update_trans_k(0);
 
-    v0 = (uintptr_t *)&isp_memopt;
+    frames = *(const uint32_t *)&defog_frmnum;
+    soft = (struct t40_dfg_soft *)(uintptr_t)defog_main_soft_para;
+    if (frames < 2)
+        soft->ctl[5] = 0;
+    else
+        soft->ctl[5] = *(const uint8_t *)((uintptr_t)defog_main_used_para + 5);
 
-    v1 = *(uint32_t *)((char *)((char *)&defog_frmnum));
-    v1 = v1 < 2;
-
-    v0 = (uintptr_t *)&isp_memopt;
-    if (v1 != 0) { goto tisp_defog_main_process0x74; }
-
-    v1 = (int32_t *)&defog_main_used_para;
-    v1 = *(uint32_t *)((char *)((char *)&defog_main_used_para));
-    a0 = *(uint8_t *)((char *)v1 + 5);
-    v1 = *(uint32_t *)((char *)((char *)&defog_main_soft_para));
-    *(uint8_t *)((char *)v1 + 2412) = a0;
-
-tisp_defog_main_process0x40:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)Tiziano_defog_soft)(*(uint32_t *)((char *)((char *)&defog_main_soft_para)));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_write_reg_para3)(0);
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_defog_main_process0x74:
-    v1 = *(uint32_t *)((char *)((char *)&defog_main_soft_para));
-
-    *(uint8_t *)((char *)v1 + 2412) = 0;
-    goto tisp_defog_main_process0x40;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    Tiziano_defog_soft((uintptr_t)soft);
+    tisp_defog_write_reg_para3(0);
+    return 0;
 }
+
+/* OEM defog_frmnum[2]: per-channel frame counters, main word first.  The lift
+ * kept only the main word as the scalar defog_frmnum; the secondary word is
+ * the next .bss word (the seco statistics IRQ counts it up), so this view
+ * reads the pair in place without allocating anything. */
+struct t40_defog_frame_counters {
+    uint32_t main;
+    uint32_t seco;
+};
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000051dcc origin=fragment_seed original=tisp_defog_seco_process */
 int64_t tisp_defog_seco_process(void)
 {
-    uint32_t *a0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* Event 4 of the secondary channel: the main-channel step (see above)
+     * with the secondary tool/soft blocks and the secondary frame counter. */
+    struct t40_dfg_soft *soft;
+    uint32_t frames;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_update_trans_k)(1);
+    tisp_defog_update_trans_k(1);
 
-    v0 = (uintptr_t *)&isp_memopt;
+    frames = ((const struct t40_defog_frame_counters *)&defog_frmnum)->seco;
+    soft = (struct t40_dfg_soft *)(uintptr_t)defog_seco_soft_para;
+    if (frames < 2)
+        soft->ctl[5] = 0;
+    else
+        soft->ctl[5] = *(const uint8_t *)((uintptr_t)defog_seco_used_para + 5);
 
-    v1 = *(uint32_t *)((char *)((char *)&defog_frmnum + 0x4));
-    v1 = v1 < 2;
-
-    v0 = (uintptr_t *)&isp_memopt;
-    if (v1 != 0) { goto tisp_defog_seco_process0x74; }
-
-    v1 = (int32_t *)&defog_seco_used_para;
-    v1 = *(uint32_t *)((char *)((char *)&defog_seco_used_para));
-    a0 = *(uint8_t *)((char *)v1 + 5);
-    v1 = *(uint32_t *)((char *)((char *)&defog_seco_soft_para));
-    *(uint8_t *)((char *)v1 + 2412) = a0;
-
-tisp_defog_seco_process0x40:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)Tiziano_defog_soft)(*(uint32_t *)((char *)((char *)&defog_seco_soft_para)));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_write_reg_para3)(1);
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_defog_seco_process0x74:
-    v1 = *(uint32_t *)((char *)((char *)&defog_seco_soft_para));
-
-    *(uint8_t *)((char *)v1 + 2412) = 0;
-    goto tisp_defog_seco_process0x40;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    Tiziano_defog_soft((uintptr_t)soft);
+    tisp_defog_write_reg_para3(1);
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000051e4c origin=model_output original=tisp_defog_get_data */
@@ -93082,44 +93013,14 @@ tiziano_adr_soft_para_refresh0x150:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000539d0 origin=model_output original=tiziano_adr_hard_para_refresh */
-int32_t *tiziano_adr_hard_para_refresh(int32_t arg1)
+int32_t *tiziano_adr_hard_para_refresh(int32_t channel)
 {
-    int32_t *result;
-    int32_t *v1;
-    int32_t *a0_ptr;
-
-    return (int32_t *)regtrace_tiziano_adr_hard_para_refresh(arg1);
-    
-    if (arg1 == 0) {
-        v1 = (int32_t *)(uintptr_t)*(uint32_t *)((char *)&main_adr_paras);
-        a0_ptr = (int32_t *)(uintptr_t)*(uint32_t *)((char *)&adr_main_top_para);
-        result = (int32_t *)(uintptr_t)*(uint32_t *)((char *)&adr_main_hard_para);
-    } else {
-        v1 = (int32_t *)(uintptr_t)*(uint32_t *)((char *)&sec_adr_paras);
-        a0_ptr = (int32_t *)(uintptr_t)*(uint32_t *)((char *)&adr_sec_top_para);
-        result = (int32_t *)(uintptr_t)*(uint32_t *)((char *)&adr_sec_hard_para);
-    }
-
-    if (v1 == 0 || a0_ptr == 0 || result == 0)
-        return result;
-    
-    ((void **)result)[1] = v1 + 0x13c;
-    ((void **)result)[11] = a0_ptr[66];
-    ((void **)result)[13] = a0_ptr[67];
-    ((void **)result)[14] = a0_ptr[68];
-    ((void **)result)[0] = v1 + 0x128;
-    ((void **)result)[2] = v1 + 0x1fc;
-    ((void **)result)[3] = v1 + 0x21c;
-    ((void **)result)[4] = v1 + 0x246;
-    ((void **)result)[5] = v1 + 0x262;
-    ((void **)result)[6] = v1 + 0x502;
-    ((void **)result)[7] = v1 + 0x51a;
-    ((void **)result)[8] = v1 + 0x532;
-    ((void **)result)[9] = v1 + 0x54a;
-    ((void **)result)[10] = v1 + 0x562;
-    ((void **)result)[12] = v1 + 0x57a;
-    
-    return result;
+    /*
+     * Publish the channel's ADR parameter block through the regtrace helper;
+     * the lifted fallback body after the old early return is unreachable in
+     * this build.
+     */
+    return (int32_t *)regtrace_tiziano_adr_hard_para_refresh(channel);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000053a84 origin=model_output original=tiziano_adr_hard_base_refresh */
@@ -96287,44 +96188,26 @@ void *func_interp1_short(int16_t *arg1, int16_t *arg2, int16_t *arg3, int16_t *a
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000586e8 origin=fragment_seed original=func_matrix_check_short */
+/* OEM func_matrix_check_short 0x586e8: walk two parallel buffers, comparing a
+ * u16 every eight bytes, until they differ; then copy a2 u16 entries from the
+ * second buffer over the first.  The walk has no count bound (a2 only sizes
+ * the copy), and the function always returns 0. */
 int32_t func_matrix_check_short(uintptr_t a0, uintptr_t a1, uint32_t a2)
 {
-    uintptr_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint16_t *left = (uint16_t *)a0;
+    uint16_t *right = (uint16_t *)a1;
 
-    a3 = a0;
-    v1 = a1;
-    v0 = 0;
+    for (;;) {
+        uint16_t l = *left;
+        uint16_t r = *right;
 
-func_matrix_check_short0xc:
-    t0 = v0 < a2;
+        left += 4;
+        right += 4;
+        if (l != r)
+            break;
+    }
 
-    if (t0 != 0) { goto func_matrix_check_short0x20; }
-
-    v0 = 0;
-
-func_matrix_check_short0x20:
-    t1 = *(uint16_t *)((char *)a3 + 0);
-    t0 = *(uint16_t *)((char *)v1 + 0);
-    a3 = a3 + 2;
-
-    v1 = v1 + 2;
-    if (t1 != t0) { goto func_matrix_check_short0x40; }
-
-    v0 = v0 + 1;
-
-    goto func_matrix_check_short0xc;
-
-func_matrix_check_short0x40:
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)a0, (void *)(uintptr_t)a1, a2 << 1);
-
-    v0 = 1;
-
+    memcpy((void *)(uintptr_t)a0, (const void *)(uintptr_t)a1, a2 << 1);
     return 0;
 }
 
