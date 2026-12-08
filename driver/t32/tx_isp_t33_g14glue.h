@@ -36,12 +36,12 @@
 #include "tx_isp_t33_refB.h"
 #define T33_REFA_GLUE	1
 static u32 *cdnsInfo[4] = { t33_cdns_inf };
-static void tisp_cdns_par_refresh(u32 ch, u32 *a1, u32 hyst);
+static void tisp_cdns_par_refresh(u32 ch, u32 *gain_arg, u32 hysteresis);
 static void tisp_dmsc_refresh(u32 ch, u32 gain);	/* g14b-2 below */
 /* refA's rdns / ysp wrappers: the par_refreshes of i9H / i9M (g14-1, below) */
 static u32 *yspInfo[4] = { t33_ysp_v };
 static void tisp_rdns_par_refresh(u32 ch, u32 *gain_arg, u32 threshold);
-static void tisp_ysp_par_refresh(u32 ch, u32 *a1, u32 thr);
+static void tisp_ysp_par_refresh(u32 ch, u32 *gain_arg, u32 threshold);
 static void tisp_rdns_refresh(u32 ch, u32 gain);
 static void tisp_ysp_refresh(u32 ch, u32 gain);
 #include "tx_isp_t33_refA.h"
@@ -155,15 +155,15 @@ static void tisp_sdns_par_refresh(u32 ch, u32 gain, u32 tol)
 					    &t33_bst_refresh[T33_BST_SDNS]);
 }
 
-/* tisp_cdns_par_refresh(ch, gain, hyst): a1 is the gain register passed through by tisp_cdns_refresh */
-static void tisp_cdns_par_refresh(u32 ch, u32 *a1, u32 hyst)
+/* tisp_cdns_par_refresh(ch, gain, hysteresis): gain_arg is the gain register passed through by tisp_cdns_refresh */
+static void tisp_cdns_par_refresh(u32 ch, u32 *gain_arg, u32 hysteresis)
 {
-	u32 *inf = cdnsInfo[ch & 3], prev = inf[T33_CDNS_GAIN_OFF / 4], g = (u32)(unsigned long)a1;
+	u32 *inf = cdnsInfo[ch & 3], last_gain = inf[T33_CDNS_GAIN_OFF / 4], gain = (u32)(unsigned long)gain_arg;
 
-	t33_cdns_par_refresh(ch, g, hyst, (u8 *)inf, t33_bst_cfg_mode, &t33_bst_refresh[T33_BST_CDNS],
+	t33_cdns_par_refresh(ch, gain, hysteresis, (u8 *)inf, t33_bst_cfg_mode, &t33_bst_refresh[T33_BST_CDNS],
 			     tisp_rcfg_get_dma_state, t33_swg_wr_v, t33_swg_cdns_para);
 	/* below the hysteresis the port leaves the old gain (it returns the state pointer either way) */
-	t33_g14_last = (prev != 0xffffffffU && (g >= prev ? g - prev : prev - g) < hyst) ? 1 : 0x10000;
+	t33_g14_last = (last_gain != 0xffffffffU && (gain >= last_gain ? gain - last_gain : last_gain - gain) < hysteresis) ? 1 : 0x10000;
 }
 
 static void tisp_ydns_refresh(u32 ch, u32 gain)
@@ -366,12 +366,14 @@ static void tisp_rdns_par_refresh(u32 ch, u32 *gain_arg, u32 threshold)
 	t33_g14_last = (last_gain != 0xffffffffU && (gain >= last_gain ? gain - last_gain : last_gain - gain) < threshold) ? 1 : 0x10000;
 }
 
-static void tisp_ysp_par_refresh(u32 ch, u32 *a1, u32 thr)
+/* yspInfo gain word byte offset: the last gain (word 544) */
+#define T33_YSP_GAIN_OFF	2176
+static void tisp_ysp_par_refresh(u32 ch, u32 *gain_arg, u32 threshold)
 {
-	u32 last = yspInfo[ch & 3][2176 / 4], g = (u32)(unsigned long)a1;
+	u32 last_gain = yspInfo[ch & 3][T33_YSP_GAIN_OFF / 4], gain = (u32)(unsigned long)gain_arg;
 
-	t33_ysp_par_refresh(ch, g, thr);
-	t33_g14_last = (last != 0xffffffffU && (g >= last ? g - last : last - g) < thr) ? 1 : 0x10000;
+	t33_ysp_par_refresh(ch, gain, threshold);
+	t33_g14_last = (last_gain != 0xffffffffU && (gain >= last_gain ? gain - last_gain : last_gain - gain) < threshold) ? 1 : 0x10000;
 }
 
 static void tisp_rdns_refresh(u32 ch, u32 gain)
@@ -639,15 +641,24 @@ static int tisp_bcsh_interp_by_ev(u32 ch, u32 a1, u32 lo, u32 hi, u32 force)
 	return t33_bcsh_interp_by_ev(ch & 3, a1, lo, hi, force);
 }
 
-static int tisp_bcsh_interp_by_ct(u32 ch, u32 a1, u32 ct, u32 a3, u32 force)
-{
-	u8 *st = bcsh_para[ch & 3];
+/* bcsh_para[ch]: the OEM per-channel state, word 0 holds the live IQ section */
+struct t33_bcsh_state {
+	u8 *sec;
+};
 
-	(void)a1;
-	(void)a3;
+/*
+ * tisp_bcsh_interp_by_ct: OEM arguments 2 and 4 are unused (the OEM body takes
+ * the section from state word 0); argument 5 is the force flag of the port.
+ */
+static int tisp_bcsh_interp_by_ct(u32 ch, u32 unused, u32 ct, u32 unused2, u32 force)
+{
+	struct t33_bcsh_state *st = bcsh_para[ch & 3];
+
+	(void)unused;
+	(void)unused2;
 	if (!t33_g14c_lut)
 		return 1;
-	return t33_bcsh_ct_interp(st, *(u8 **)st, t33_g14c_lut, (int)ct, (int)force);
+	return t33_bcsh_ct_interp((u8 *)st, st->sec, t33_g14c_lut, (int)ct, (int)force);
 }
 
 /* mode 0: all three parts, 1: brightness / contrast / saturation, 2: hue, 3: the tail */

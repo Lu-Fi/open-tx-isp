@@ -89,6 +89,7 @@ static u32 ev_last[2];	/* tisp_long_ev_update's last EV */
 #define T33_AEW_FLKI		8160U	/* fliker_info = block + 8160: the T32 D block (11768 B) */
 #define T33_AEW_FLKP		19928U	/* fliker_para = block + 19928: the T32 C block (16 B) */
 #define T33_AEW_TUNE		1744U	/* stAeInfo + 1744: the AE tuning section */
+#define T33_AEW_TUNE_IN_TPARAMS	0x70U	/* offset of that section inside tparamsP */
 #define T33_AEW_PAR		19952U	/* block + 19952: the parameter pointer of tisp_ae_par_update_trig */
 #define T33_AEW_CFG		19956U	/* block + 19956: the start block (tisp_ae_set_start_param) */
 #define T33_AEW_STAT		19960U	/* block + 19960 / 19964: statistics / histogram buffers */
@@ -758,29 +759,31 @@ static u32 i9j_face_get(u32 ch, u32 buf, u32 a2, u32 a3)
 	return t33_ae_get_faceae((u8 *const *)ae_cache, ch, (u8 *)(unsigned long)buf);
 }
 
-static u32 i9j_face_set(u32 ch, u32 buf, u32 a2, u32 a3)
+static u32 i9j_face_set(u32 ch, u32 roi_addr, u32 unused, u32 unused2)
 {
-	(void)a2; (void)a3;
-	t33_ae_sepc_area(ch, (u8 *)(unsigned long)buf, (u8 **)ae_cache, (u8 **)stAeInfo, h_roi_block_start,
-			 h_roi_block_end, v_roi_block_start, v_roi_block_end, &aeCfgMode, &aq_ops);
+	(void)unused; (void)unused2;
+	t33_ae_sepc_area(ch, (u8 *)(unsigned long)roi_addr, (u8 **)ae_cache, (u8 **)stAeInfo,
+			 h_roi_block_start, h_roi_block_end, v_roi_block_start, v_roi_block_end,
+			 &aeCfgMode, &aq_ops);
 	return 0;
 }
 
-static u32 i9j_af_get(u32 ch, u32 buf, u32 a2, u32 a3)
+static u32 i9j_af_get(u32 ch, u32 attr_addr, u32 unused, u32 unused2)
 {
-	u8 *tp[4] = { NULL };
+	u8 *tparams[4] = { NULL };
 
-	(void)a2; (void)a3;
-	tp[0] = t33_p(t33_le32((u8 *)ae_cache[0] + T33_AEW_TUNE)) - 0x70;	/* tparamsP[0] */
-	t33_ae_get_antiflick((u8 *const *)stAeInfo, tp, ch, (u8 *)(unsigned long)buf);
+	(void)unused; (void)unused2;
+	/* tparamsP[0]: the tune pointer points into tparamsP, back out its base */
+	tparams[0] = t33_p(t33_le32((u8 *)ae_cache[0] + T33_AEW_TUNE)) - T33_AEW_TUNE_IN_TPARAMS;
+	t33_ae_get_antiflick((u8 *const *)stAeInfo, tparams, ch, (u8 *)(unsigned long)attr_addr);
 	return 0;
 }
 
-static u32 i9j_af_set(u32 ch, u32 buf, u32 a2, u32 a3)
+static u32 i9j_af_set(u32 ch, u32 attr_addr, u32 unused, u32 unused2)
 {
-	(void)a2; (void)a3;
-	t33_ae_set_antiflick((u8 *const *)stAeInfo, (u8 *const *)ae_cache, ch, (const u8 *)(unsigned long)buf,
-			     aew_deflicker);
+	(void)unused; (void)unused2;
+	t33_ae_set_antiflick((u8 *const *)stAeInfo, (u8 *const *)ae_cache, ch,
+			     (const u8 *)(unsigned long)attr_addr, aew_deflicker);
 	return 0;
 }
 

@@ -51,9 +51,9 @@ static inline int t33_get_csc_attr(const struct t33_clmp_ops *ops, u32 ch, u32 a
 
 /* tisp_set_csc_attr */
 static inline int t33_set_csc_attr(const struct t33_clmp_ops *ops, u8 *const *bcsh_para, u8 *const *clm_info,
-				   u32 ch, u32 a1)
+				   u32 ch, u32 buf_addr)
 {
-	ops->api_set(ch & 0xff, a1);
+	ops->api_set(ch & 0xff, buf_addr);
 	t33_bcsh_refresh_by_csc(ops, bcsh_para, ch);
 	t33_clm_refresh_by_csc(ops, clm_info, ch);
 	return 0;

@@ -124,17 +124,20 @@ static inline int t33_blc_write_reg(u32 ch, struct t33_blc_info *b, u8 cfg, u8 *
 	return 0;
 }
 
-/* tisp_blc_t33_frame_done_interrupt (system irq 40): initpar = stIspInitPar, write_reg = tisp_blc_write_reg */
-static inline int t33_blc_frame_done_st(u32 a0, const u8 *initpar, u8 *refresh, int (*trig)(u32, u32),
+/* stIspInitPar word 226 (the list-refresh mode word): 1 = the lists are refreshed */
+#define T33_BLC_INITPAR_MODE	904
+
+/* tisp_blc_t33_frame_done_interrupt (system irq 40): init_par = stIspInitPar, write_reg = tisp_blc_write_reg */
+static inline int t33_blc_frame_done_st(u32 ch, const u8 *init_par, u8 *refresh, int (*cfg_trig)(u32, u32),
 					void (*write_reg)(u32))
 {
-	if (t33_le32(initpar + 904) != 1)
+	if (t33_le32(init_par + T33_BLC_INITPAR_MODE) != 1)
 		return 0;
 	if (*refresh == 1) {
-		trig(a0 & 0xff, 4);
+		cfg_trig(ch & 0xff, T33_MOD_BLC);
 		*refresh = 0;
 	} else if (*refresh == 2) {
-		write_reg(a0);
+		write_reg(ch);
 	}
 	return 0;
 }

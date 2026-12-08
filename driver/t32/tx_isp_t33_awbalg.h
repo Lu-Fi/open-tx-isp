@@ -330,16 +330,31 @@ static inline void t33_awb_aux_fill(const u8 *par, u8 *aux)
 
 /* tisp_awb_set_hardware_param's own list 29 words (slots 3, 4, 0xf, 0x2a) from that block */
 #define T33_AWB_HW_SLOTS	4U
+/*
+ * Byte offsets in the hardware parameter block that t33_awb_aux_fill fills: the
+ * zone grid origin (x / y), the zone counts, the first zone size and the last
+ * statistics buffer index (set by tisp_awb_malloc_info).
+ */
+enum {
+	T33_AWB_AUX_START_Y = 0x0c,
+	T33_AWB_AUX_START_X = 0x18,
+	T33_AWB_AUX_ZONE_WIDTH = 0x68,
+	T33_AWB_AUX_ZONES_W = 0x75,
+	T33_AWB_AUX_STAT_BUF_LAST = 0x7e,
+	T33_AWB_AUX_ZONE_HEIGHT = 0x80,
+	T33_AWB_AUX_ZONES_H = 0x8c,
+};
+
 static inline void t33_awb_hw_slots(const u8 *aux, u8 *slot, u32 *val)
 {
 	slot[0] = 3;
-	val[0] = (t33_aL_r16(aux, 0x18) & 0xfff) << 16 | (t33_aL_r16(aux, 0xc) & 0xfff);
+	val[0] = (t33_aL_r16(aux, T33_AWB_AUX_START_X) & 0xfff) << 16 | (t33_aL_r16(aux, T33_AWB_AUX_START_Y) & 0xfff);
 	slot[1] = 4;
-	val[1] = (u32)(aux[0x8c] & 0x3f) << 8 | (aux[0x75] & 0x3f);
+	val[1] = (u32)(aux[T33_AWB_AUX_ZONES_H] & 0x3f) << 8 | (aux[T33_AWB_AUX_ZONES_W] & 0x3f);
 	slot[2] = 0xf;
-	val[2] = (aux[0x7e] & 3) | 0x1010100U;
+	val[2] = (aux[T33_AWB_AUX_STAT_BUF_LAST] & 3) | 0x1010100U;
 	slot[3] = 0x2a;
-	val[3] = (u32)(aux[0x80] & 0x7f) << 16 | (aux[0x68] & 0x7f);
+	val[3] = (u32)(aux[T33_AWB_AUX_ZONE_HEIGHT] & 0x7f) << 16 | (aux[T33_AWB_AUX_ZONE_WIDTH] & 0x7f);
 }
 
 /*
