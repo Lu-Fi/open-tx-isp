@@ -34349,10 +34349,10 @@ uint32_t general_frame_end(uint32_t *arg1)
 	return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002a580 origin=model_output original=general_fsm_process_interrupt */
-int32_t general_fsm_process_interrupt(int32_t *arg1, char arg2)
+/* OEM general_fsm_process_interrupt (ko 0x2a580) */
+int32_t general_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 {
-	uint32_t code = (uint32_t)(uint8_t)arg2;
+	uint32_t code = (uint32_t)(uint8_t)irq;
 	uint32_t (*handler)(int32_t *);
 
 	if (code == 0)
@@ -34362,7 +34362,7 @@ int32_t general_fsm_process_interrupt(int32_t *arg1, char arg2)
 	else
 		handler = general_frame_start;
 
-	return handler(arg1);
+	return handler(fsm_ptr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002a5b4 origin=model_output original=calc_fe_lut_output */
@@ -35907,10 +35907,11 @@ void defect_pixel_fsm_switch_state(int32_t *fsm, int32_t new_state)
     handler(fsm);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002e63c origin=model_output original=defect_pixel_fsm_process_state */
-void defect_pixel_fsm_process_state(int32_t *arg1)
+/* OEM defect_pixel_fsm_process_state (ko 0x2e63c) */
+void defect_pixel_fsm_process_state(int32_t *fsm_ptr)
 {
-	volatile int32_t state = arg1[1];
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+	volatile int32_t state = fsm->state;
 
 	while (1) {
 		if (state == 0)
@@ -35920,7 +35921,7 @@ void defect_pixel_fsm_process_state(int32_t *arg1)
 		else
 			state = 2;
 
-		defect_pixel_fsm_switch_state(arg1, state);
+		defect_pixel_fsm_switch_state(fsm_ptr, state);
 	}
 }
 
@@ -36029,29 +36030,30 @@ int32_t AE_fsm_process_state(int32_t *fsm_ptr)
 	}
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002e98c origin=model_output original=AE_fsm_process_event */
-int32_t AE_fsm_process_event(int32_t *arg1, int32_t arg2)
+/* OEM AE_fsm_process_event (ko 0x2e98c) */
+int32_t AE_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 {
-	int32_t val;
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+	int32_t new_state;
 
-	if (arg2 == 15) {
-		if (arg1[1] != 2)
+	if (event == 15) {
+		if (fsm->state != 2)
 			return 0;
-		val = 1;
-	} else if (arg2 == 16) {
-		if (arg1[1] != 1)
+		new_state = 1;
+	} else if (event == 16) {
+		if (fsm->state != 1)
 			return 0;
-		val = 2;
+		new_state = 2;
 	} else {
-		if (arg2 != 1)
+		if (event != 1)
 			return 0;
-		if (arg1[1] != 2)
+		if (fsm->state != 2)
 			return 0;
-		val = 4;
+		new_state = 4;
 	}
 
-	AE_fsm_switch_state(arg1, val);
-	AE_fsm_process_state(arg1);
+	AE_fsm_switch_state(fsm_ptr, new_state);
+	AE_fsm_process_state(fsm_ptr);
 	return 1;
 }
 
@@ -36583,10 +36585,12 @@ int32_t sharpening_fsm_process_event(int32_t *fsm_ptr, int32_t event)
 	return 1;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002f780 origin=model_output original=flash_fsm_clear */
-int32_t flash_fsm_clear(void *arg1)
+/* OEM flash_fsm_clear (ko 0x2f780) */
+int32_t flash_fsm_clear(void *fsm_ptr)
 {
-	*(uint8_t *)((uintptr_t)arg1 + 0x11) = 0;
+	struct t20_fsm_flash *flash = fsm_ptr;
+
+	flash->sequence_step = 0;
 	return 0;
 }
 
@@ -36858,10 +36862,11 @@ void dis_fsm_switch_state(int32_t *fsm, int32_t new_state)
 	}
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002fd48 origin=model_output original=dis_fsm_process_state */
-void dis_fsm_process_state(int32_t *arg1)
+/* OEM dis_fsm_process_state (ko 0x2fd48) */
+void dis_fsm_process_state(int32_t *fsm_ptr)
 {
-	volatile int32_t state = arg1[1];
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+	volatile int32_t state = fsm->state;
 
 	while (1) {
 		if (state == 0)
@@ -36871,7 +36876,7 @@ void dis_fsm_process_state(int32_t *arg1)
 		else
 			state = 2;
 
-		dis_fsm_switch_state(arg1, state);
+		dis_fsm_switch_state(fsm_ptr, state);
 	}
 }
 
