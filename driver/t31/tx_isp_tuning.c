@@ -285,17 +285,6 @@ int tisp_gib_bypass_active(void)
 }
 EXPORT_SYMBOL(tisp_gib_bypass_active);
 
-static int tisp_adr_bypass_active(void)
-{
-	return tisp_force_bypass_adr ? 1 : 0;
-}
-
-static int tisp_lsc_bypass_active(void)
-{
-	return tisp_force_bypass_lsc ? 1 : 0;
-}
-
-
 /* Forward declarations for functions used before definition */
 static int tisp_sharpen_all_reg_refresh(void);
 int tisp_ccm_ct_update(void);
@@ -1035,73 +1024,6 @@ static void tiziano_bcsh_Tccm_RGB2YUV(int32_t *out_hmatrix, const int32_t *ccm)
     tiziano_bcsh_para2reg(out_hmatrix, tmp);
 }
 
-/* LEGACY: Build the HMatrix (RGB->YUV transform for BCSH) using OEM constant base
- * as in tiziano_bcsh_Tccm_RGB2YUV: memcpy(var_38, 0x7b8a4, 0x24), then the
- * OEM applies tiziano_bcsh_Tccm_RGBYUV and para2reg. We start by wiring the
- * exact OEM constant; para2reg is applied later in reg_apply.
- */
-static void tiziano_bcsh_build_HMatrix(int32_t out[9])
-{
-    static const int32_t oem_ccm_const[9] = {
-        0x00000401, /* 1025 */
-        (int32_t)0xfffffe04, /* -508 */
-        (int32_t)0xfffffef3, /* -269 */
-        (int32_t)0xfffffffe, /* -2 (OEM EXACT: verified at .ko offset 0x6b8b4) */
-        0x00000905, /* 2309 */
-        0x0000015f, /* 351  */
-        (int32_t)0xfffffffe, /* -2 (OEM EXACT: was -1, verified -2 from binary) */
-        0x000002f1, /* 753  */
-        0x00000a9b  /* 2715 */
-    };
-    int32_t tmp[9];
-    int32_t active_ccm[9];
-    uint32_t ct;
-    if (!out)
-        return;
-
-    /* Start from OEM base constant, then apply full Tccm_RGBYUV chain */
-    for (int i = 0; i < 9; ++i)
-        tmp[i] = oem_ccm_const[i];
-
-    /* Build active CCM from D/T/A sets using OEM CT interpolation */
-    ct = 0x1357; /* default to Daylight if CT unknown */
-    if (s_bcsh_ct_override_valid) {
-        ct = s_bcsh_ct_override;
-    } else if (ourISPdev && ourISPdev->tuning_data) {
-        ct = ourISPdev->tuning_data->wb_temp;
-    }
-    /* CT bias removed — A-matrix CCM boosts green, counterproductive */
-    tiziano_bcsh_build_active_ccm(active_ccm, ct);
-
-    {
-        static int blog;
-        if (!blog) {
-            blog = 1;
-            pr_info("BCSH_DIAG: CT=%u CCM=[%d,%d,%d, %d,%d,%d, %d,%d,%d]\n",
-                    ct, active_ccm[0], active_ccm[1], active_ccm[2],
-                    active_ccm[3], active_ccm[4], active_ccm[5],
-                    active_ccm[6], active_ccm[7], active_ccm[8]);
-            pr_info("BCSH_DIAG: M=[%d,%d,%d, %d,%d,%d, %d,%d,%d]\n",
-                    tiziano_MMatrix[0], tiziano_MMatrix[1], tiziano_MMatrix[2],
-                    tiziano_MMatrix[3], tiziano_MMatrix[4], tiziano_MMatrix[5],
-                    tiziano_MMatrix[6], tiziano_MMatrix[7], tiziano_MMatrix[8]);
-            pr_info("BCSH_DIAG: Minv=[%d,%d,%d, %d,%d,%d, %d,%d,%d]\n",
-                    tiziano_MinvMatrix[0], tiziano_MinvMatrix[1], tiziano_MinvMatrix[2],
-                    tiziano_MinvMatrix[3], tiziano_MinvMatrix[4], tiziano_MinvMatrix[5],
-                    tiziano_MinvMatrix[6], tiziano_MinvMatrix[7], tiziano_MinvMatrix[8]);
-        }
-    }
-
-    tiziano_bcsh_Tccm_RGBYUV(tmp, tiziano_MMatrix, active_ccm, tiziano_MinvMatrix);
-
-    /* CT bias removed — A-matrix CCM boosts green, counterproductive */
-    pr_debug("BCSH_DIAG: HMatrix=[%d,%d,%d, %d,%d,%d, %d,%d,%d]\n",
-            tmp[0], tmp[1], tmp[2], tmp[3], tmp[4], tmp[5],
-            tmp[6], tmp[7], tmp[8]);
-
-    for (int i = 0; i < 9; ++i)
-        out[i] = tmp[i];
-}
 /* BCSH CT override for CCM blending - moved to top of file */
 
 /* OEM reg2para: convert 14-bit unsigned register format to signed.
@@ -1227,34 +1149,6 @@ static inline int32_t oem_fixmul(int32_t a, int32_t b, int shift)
     uint32_t mb = (b < 0) ? (sign = -sign, (uint32_t)(-b)) : (uint32_t)b;
     uint32_t prod = (uint32_t)(((uint64_t)ma * mb) >> shift);
     return sign < 0 ? -(int32_t)prod : (int32_t)prod;
-}
-
-static void tiziano_matmul3_q16(const int32_t A[9], const int32_t B[9], int32_t O[9])
-{
-    int i, j, k;
-    for (i = 0; i < 3; ++i) {
-        for (j = 0; j < 3; ++j) {
-            int32_t acc = 0;
-            for (k = 0; k < 3; ++k)
-                acc += oem_fixmul(A[i * 3 + k], B[k * 3 + j], 16);
-            O[i * 3 + j] = acc;
-        }
-    }
-}
-
-/* Q10 matmul: OEM uses fix_point_mult2_32(16, mag, mag<<6) which is
- * effectively (mag * mag) >> 10.  Match with unsigned magnitude approach. */
-static void tiziano_matmul3_q10(const int32_t A[9], const int32_t B[9], int32_t O[9])
-{
-    int i, j, k;
-    for (i = 0; i < 3; ++i) {
-        for (j = 0; j < 3; ++j) {
-            int32_t acc = 0;
-            for (k = 0; k < 3; ++k)
-                acc += oem_fixmul(A[i * 3 + k], B[k * 3 + j], 10);
-            O[i * 3 + j] = acc;
-        }
-    }
 }
 
 /* Hue rotation is now applied inline inside tiziano_bcsh_Tccm_RGBYUV,
@@ -1450,50 +1344,6 @@ static void tiziano_bcsh_Tccm_RGBYUV(int32_t out[9], const int32_t *M, const int
     }
 }
 
-/* OEM EXACT: Cslope computation from tiziano_bcsh_TransitParam.
- *
- * The OEM computes Cslopes from dynamically-adjusted intermediate thresholds
- * (data_b5454, data_b5458, data_b545c) that are modified by tiziano_bcsh_StrenCal
- * based on per-frame contrast/saturation levels.
- *
- * At the default contrast=0x80 (neutral), the OEM does NOT recompute these
- * intermediates — they stay at their initialized/previous values. The slopes
- * stabilize to cs0=0, cs1=0x400, cs2=0x400 (unit slope).
- *
- * Our simplified implementation: since we don't yet implement the full
- * TransitParam dynamic computation, use OEM-observed default slopes.
- * The HDP/HBP slopes use the simpler 0x400/range formula. */
-static void tiziano_bcsh_compute_slopes(const uint32_t Sth[3], const uint32_t C[5],
-                                        const uint32_t HDP[3], const uint32_t HBP[3],
-                                        uint32_t *cs0, uint32_t *cs1, uint32_t *cs2,
-                                        uint32_t *hdp_s, uint32_t *hbp_s)
-{
-    /* Cslope0 across [Sth0..Sth1] for C0->C1 */
-    uint32_t dhdp;
-    uint32_t dhbp;
-    {
-        uint32_t d0 = (Sth[1] > Sth[0]) ? (Sth[1] - Sth[0]) : 0;
-        *cs0 = d0 ? ((uint32_t)(abs((int)C[1] - (int)C[0])) << 10) / d0 : 0;
-    }
-
-    /* Cslope1 across [Sth1..Sth2] for C1->C2 */
-    {
-        uint32_t d1 = (Sth[2] > Sth[1]) ? (Sth[2] - Sth[1]) : 0;
-        *cs1 = d1 ? ((uint32_t)(abs((int)C[2] - (int)C[1])) << 10) / d1 : 0;
-    }
-
-    /* Cslope2 across [Sth2..1023] for C2->C4 */
-    {
-        uint32_t d2 = (1023 > Sth[2]) ? (1023 - Sth[2]) : 0;
-        *cs2 = d2 ? ((uint32_t)(abs((int)C[4] - (int)C[2])) << 10) / d2 : 0;
-    }
-
-    /* HDP/HBP slopes: OEM uses 0x400/(end-mid) when increasing, else 0 */
-    dhdp = (HDP[2] > HDP[1]) ? (HDP[2] - HDP[1]) : 0;
-    dhbp = (HBP[2] > HBP[1]) ? (HBP[2] - HBP[1]) : 0;
-    *hdp_s = dhdp ? (0x400u / dhdp) : 0;
-    *hbp_s = dhbp ? (0x400u / dhbp) : 0;
-}
 /* Exact OEM StrenCal equations (from BN) */
 static inline uint32_t tiziano_bcsh_StrenCal_part0(uint32_t control, uint32_t anchor_lo,
                                                   uint32_t anchor_hi, uint32_t base, uint32_t full)
@@ -1526,120 +1376,6 @@ static inline uint32_t tiziano_bcsh_StrenCal(uint32_t control, uint32_t anchor_l
     num = (uint64_t)dist_hi * value_delta + (uint64_t)span * value_hi;
     return (uint32_t)div_u64(num, span);
 }
-
-/* OEM-exact unsigned interpolation: handles both ascending and descending
- * list values without uint32 wraparound.  Direct division matches OEM. */
-static inline uint32_t oem_interp_u32(uint32_t lo_val, uint32_t hi_val,
-                                      uint32_t dist, uint32_t range)
-{
-    if (hi_val >= lo_val)
-        return dist * (hi_val - lo_val) / range + lo_val;
-    else
-        return lo_val - dist * (lo_val - hi_val) / range;
-}
-
-/* Compute OEM-shaped S-vectors (StrenCal/TransitParam surrogate)
- * Output: three 4-element vectors to feed arg1..arg3 at 0x8000..0x8014.
- * We interpolate S-min/max lists by EV, then derive three segment vectors.
- * This mirrors BN structure (ai32Svalue and companions) and is safe to refine. */
-static void tiziano_bcsh_compute_S_vectors(const struct isp_tuning_data *tuning,
-                                           const uint32_t *EvList,
-                                           const uint32_t *SminS, const uint32_t *SmaxS,
-                                           const uint32_t *SminM, const uint32_t *SmaxM,
-                                           uint16_t out1[4], uint16_t out2[4], uint16_t out3[4])
-{
-    /* BN sequence emulation: derive four base scalars by EV interpolation,
-     * then apply StrenCal with two controls (data_9a91d, data_9a91f)
-     * exactly as: first pass (c1) with 0/0x80 or 0x80/0x100 endpoints based on sign,
-     * second pass (c2) with (0,0x80, 0, current) when c2 signed >= 0. */
-    uint32_t ev_shifted, ev_low, ev_high, range, dist, w8;
-    uint32_t sminS_now = 0, smaxS_now = 0, sminM_now = 0, smaxM_now = 0;
-    uint32_t base0[4], base1[4], base2[4], base3[4];
-    uint32_t arr0[4], arr1[4], arr2[4], arr3[4];
-    uint32_t c1, c2;
-    int i;
-
-    if (!tuning || !EvList || !SminS || !SmaxS || !SminM || !SmaxM || !out1 || !out2 || !out3)
-        return;
-
-    /* EV interpolation to produce baseline anchors */
-    ev_shifted = tuning->bcsh_ev >> 10;
-    if (ev_shifted <= EvList[0]) {
-        sminS_now = SminS[0]; smaxS_now = SmaxS[0];
-        sminM_now = SminM[0]; smaxM_now = SmaxM[0];
-    } else if (ev_shifted >= EvList[8]) {
-        sminS_now = SminS[8]; smaxS_now = SmaxS[8];
-        sminM_now = SminM[8]; smaxM_now = SmaxM[8];
-    } else {
-        for (i = 0; i < 8; ++i) {
-            ev_low = EvList[i]; ev_high = EvList[i+1];
-            if (ev_shifted >= ev_low && ev_shifted < ev_high) {
-                range = ev_high - ev_low;
-                dist  = ev_shifted - ev_low;
-                w8    = range ? (dist << 8) / range : 0; /* 8.8 weight */
-                sminS_now = SminS[i] + (((SminS[i+1] - SminS[i]) * w8) >> 8);
-                smaxS_now = SmaxS[i] + (((SmaxS[i+1] - SmaxS[i]) * w8) >> 8);
-                sminM_now = SminM[i] + (((SminM[i+1] - SminM[i]) * w8) >> 8);
-                smaxM_now = SmaxM[i] + (((SmaxM[i+1] - SmaxM[i]) * w8) >> 8);
-                break;
-            }
-        }
-    }
-
-    /* Construct four base 4-lane anchors exactly as OEM TransitParam prepares them:
-     *   au32Svalue  <- EV-interpolated SminListS (scalar replicated to 4 lanes)
-     *   aa688       <- EV-interpolated SmaxListS (scalar replicated)
-     *   aa68c       <- EV-interpolated SminListM (scalar replicated)
-     *   aa690       <- EV-interpolated SmaxListM (scalar replicated)
-     */
-    for (i = 0; i < 4; ++i) {
-        base0[i] = sminS_now; /* tisp_BCSH_au32Svalue */
-        base1[i] = smaxS_now; /* data_aa688 */
-        base2[i] = sminM_now; /* data_aa68c */
-        base3[i] = smaxM_now; /* data_aa690 */
-    }
-
-    c1 = tuning->bcsh_saturation;   /* maps to data_9a91d */
-    c2 = tuning->bcsh_brightness;   /* maps to data_9a91f */
-
-    /* First pass (c1). BN: if c1==0x80 -> memcpy; else if signed<0 use (0x80,0x100, base, 0x1800);
-     * else use (0,0x80, 0, base). Use StrenCal.part0 per BN for S arrays. */
-    if (c1 == 0x80) {
-        for (i = 0; i < 4; ++i) { arr0[i] = base0[i]; arr1[i] = base1[i]; arr2[i] = base2[i]; arr3[i] = base3[i]; }
-    } else if ((int8_t)c1 < 0) {
-        for (i = 0; i < 4; ++i) {
-            arr0[i] = tiziano_bcsh_StrenCal_part0(c1, 0x80, 0x100, base0[i], 0x1800);
-            arr1[i] = tiziano_bcsh_StrenCal_part0(c1, 0x80, 0x100, base1[i], 0x1800);
-            arr2[i] = tiziano_bcsh_StrenCal_part0(c1, 0x80, 0x100, base2[i], 0x1800);
-            arr3[i] = tiziano_bcsh_StrenCal_part0(c1, 0x80, 0x100, base3[i], 0x1800);
-        }
-    } else {
-        for (i = 0; i < 4; ++i) {
-            arr0[i] = tiziano_bcsh_StrenCal_part0(c1, 0x00, 0x80, 0x00, base0[i]);
-            arr1[i] = tiziano_bcsh_StrenCal_part0(c1, 0x00, 0x80, 0x00, base1[i]);
-            arr2[i] = tiziano_bcsh_StrenCal_part0(c1, 0x00, 0x80, 0x00, base2[i]);
-            arr3[i] = tiziano_bcsh_StrenCal_part0(c1, 0x00, 0x80, 0x00, base3[i]);
-        }
-    }
-
-    /* Second pass (c2). BN: if signed >= 0, apply part0(c2, 0, 0x80, 0, current). */
-    if ((int8_t)c2 >= 0) {
-        for (i = 0; i < 4; ++i) {
-            arr0[i] = tiziano_bcsh_StrenCal_part0(c2, 0x00, 0x80, 0x00, arr0[i]);
-            arr1[i] = tiziano_bcsh_StrenCal_part0(c2, 0x00, 0x80, 0x00, arr1[i]);
-            arr2[i] = tiziano_bcsh_StrenCal_part0(c2, 0x00, 0x80, 0x00, arr2[i]);
-            arr3[i] = tiziano_bcsh_StrenCal_part0(c2, 0x00, 0x80, 0x00, arr3[i]);
-        }
-    }
-
-    /* Provide first three arrays as arg1..arg3 to lut_parameter. */
-    for (i = 0; i < 4; ++i) {
-        out1[i] = (uint16_t)(arr0[i] & 0xFFFF);
-        out2[i] = (uint16_t)(arr1[i] & 0xFFFF);
-        out3[i] = (uint16_t)(arr2[i] & 0xFFFF);
-    }
-}
-
 
 /* MJPEG contrast control state */
 /* bytes like the vendor (tisp_bcsh_set_mjpeg_contrast 0x2b7fc: sb a0 / a1 / a2; openimp #533 block p533b) */
@@ -2369,72 +2105,6 @@ extern uint32_t adr_mapb3_list_wdr[0x24/4];
 extern uint32_t adr_mapb4_list_wdr[0x24/4];
 extern uint32_t adr_blp2_list_wdr[0x24/4];
 
-/* Build ADR LUT payload per HLIL-style map_kneepoint_y concatenation.
- * We assemble a single linear sequence of 16-bit values across all blocks in order,
- * then pack globally into 32-bit words (hi16:lo16), so odd block tails pair with
- * the next block's head — matching HLIL behavior. Returns words filled (<= out_cap). */
-static int tisp_adr_build_lut_payload(uint32_t *out_words, int out_cap)
-{
-    /* Collect 16-bit values linearly */
-    uint16_t vals[ADR_LUT_WORD_COUNT * 2];
-    int n = 0; /* count of 16-bit lanes */
-
-    /* WDR-aware sources (declare before any statements to satisfy C90) */
-    const uint32_t *map_mode      = adr_wdr_en ? adr_map_mode_wdr      : adr_map_mode;
-    const uint32_t *mapb1         = adr_wdr_en ? adr_mapb1_list_wdr    : adr_mapb1_list;
-    const uint32_t *mapb2         = adr_wdr_en ? adr_mapb2_list_wdr    : adr_mapb2_list;
-    const uint32_t *mapb3         = adr_wdr_en ? adr_mapb3_list_wdr    : adr_mapb3_list;
-    const uint32_t *mapb4         = adr_wdr_en ? adr_mapb4_list_wdr    : adr_mapb4_list;
-    const uint32_t *ctc_map2cut_y = adr_wdr_en ? adr_ctc_map2cut_y_wdr : adr_ctc_map2cut_y;
-    const uint32_t *light_end     = adr_wdr_en ? adr_light_end_wdr     : adr_light_end;
-    const uint32_t *block_light   = adr_wdr_en ? adr_block_light_wdr   : adr_block_light;
-    const uint32_t *blp2_list     = adr_wdr_en ? adr_blp2_list_wdr     : adr_blp2_list;
-
-    /* Helper to append lower-16 lanes from a u32 array */
-    int words;
-    int i;
-    #define APPEND_LANES(arr, count) do { \
-        int _limit = (count); \
-        int _i; \
-        for (_i = 0; _i < _limit; ++_i) { \
-            if (n < (int)(ADR_LUT_WORD_COUNT * 2)) \
-                vals[n++] = (uint16_t)((arr)[_i] & 0xFFFF); \
-        } \
-    } while (0)
-
-    /* 1) Map mode head (first 6 ints) */
-    APPEND_LANES(map_mode, 6);
-
-    /* 2) 5x weight LUTs (32 each) */
-    APPEND_LANES(param_adr_weight_20_lut_array, 32);
-    APPEND_LANES(param_adr_weight_02_lut_array, 32);
-    APPEND_LANES(param_adr_weight_12_lut_array, 32);
-    APPEND_LANES(param_adr_weight_22_lut_array, 32);
-    APPEND_LANES(param_adr_weight_21_lut_array, 32);
-
-    /* 3) Banked lists (WDR-aware) with fixed counts per HLIL */
-    APPEND_LANES(mapb1, 9);
-    APPEND_LANES(mapb2, 9);
-    APPEND_LANES(mapb3, 9);
-    APPEND_LANES(mapb4, 9);
-    APPEND_LANES(ctc_map2cut_y, 9);
-    APPEND_LANES(light_end, 29);
-    APPEND_LANES(block_light, 15);
-    APPEND_LANES(blp2_list, 9);
-
-    /* 4) Pack globally into words (hi:lo) */
-    words = 0;
-    for (i = 0; i < out_cap; ++i) {
-        uint16_t lo = (2*i + 0 < n) ? vals[2*i + 0] : 0;
-        uint16_t hi = (2*i + 1 < n) ? vals[2*i + 1] : 0;
-        out_words[i] = PACK16_U32(hi, lo);
-        words++;
-    }
-
-    #undef APPEND_LANES
-    return words;
-}
-
 /* Global parameter arrays */
 static void tisp_free_stats_pages(void);
 static void tisp_detach_stats_pages(void);
@@ -3017,23 +2687,6 @@ static u32 tisp_compute_top_bypass_from_params(int wdr_enable)
 
 	return tisp_apply_debug_top_bypass_overrides(bypass_val, __func__);
 }
-/* OEM register map self-checks for ADR and YDNS (addresses and counts only).
- * These do not program hardware; they log the expected word counts per HLIL. */
-static void tisp_adr_regmap_selfcheck(void)
-{
-    pr_info("ADR REGMAP: CTRL [%#x..%#x] words=%u\n", ADR_CTRL_START, ADR_CTRL_END, ADR_CTRL_WORD_COUNT);
-    pr_info("ADR REGMAP: KNEE [%#x..%#x] words=%u\n", ADR_KNEE_START, ADR_KNEE_END, ADR_KNEE_WORD_COUNT);
-    pr_info("ADR REGMAP: LUT  [%#x..%#x] words=%u (packed 16:16)\n", ADR_LUT_START, ADR_LUT_END, ADR_LUT_WORD_COUNT);
-    pr_info("ADR REGMAP: EXTRA[%#x..%#x] words=%u\n", ADR_EXTRA_START, ADR_EXTRA_END, ADR_EXTRA_WORD_COUNT);
-    pr_info("ADR REGMAP: CTC  [%#x..%#x] words=%u\n", ADR_CTC_START, ADR_CTC_END, ADR_CTC_WORD_COUNT);
-}
-
-static void tisp_ydns_regmap_selfcheck(void)
-{
-    pr_info("YDNS REGMAP: [%#x..%#x] words=%u (packed fields per HLIL)\n",
-            YDNS_REG_START, YDNS_REG_END, YDNS_WORD_COUNT);
-}
-
 
 /* SDNS (Spatial Denoising) Variables */
 /* OEM neutral SDNS ratio.  Zero is not a harmless initializer here:
@@ -7590,38 +7243,9 @@ int tisp_init(void *sensor_info_arg, char *param_name)
 /* System register access functions - removed duplicate, using external from tx_isp_module.c */
 
 
-static int32_t tisp_log2_int_to_fixed(uint32_t value, char precision_bits, char shift_amt)
-{
-    return tx_isp_log2_int_u32(value, (uint8_t)precision_bits,
-                               (uint8_t)shift_amt);
-}
-
 static int32_t tisp_log2_fixed_to_fixed(uint32_t input_val, int32_t in_precision, char out_precision)
 {
     return tx_isp_log2_fixed_u32(input_val, (uint32_t)in_precision,
-                                 (uint8_t)out_precision);
-}
-
-/* OEM EXACT: tisp_log2_int_to_fixed_64 (0x114a8) — 64-bit input log2.
- * Takes a 64-bit value (lo, hi), finds the MSB position, normalizes to
- * 16-bit, then iteratively computes fractional log2 bits. */
-static int32_t tisp_log2_int_to_fixed_64(uint32_t val_lo, uint32_t val_hi,
-                                          char precision, char shift)
-{
-    uint64_t value = ((uint64_t)val_hi << 32) | val_lo;
-
-    return tx_isp_log2_int_u64(value, (uint8_t)precision,
-                               (uint8_t)shift);
-}
-
-/* OEM EXACT: tisp_log2_fixed_to_fixed_64 (0x116ac) — 64-bit fixed-point log2.
- * Same as 32-bit version but accepts 64-bit input value. */
-static int32_t tisp_log2_fixed_to_fixed_64(uint32_t val_lo, uint32_t val_hi,
-                                            int32_t in_precision, char out_precision)
-{
-    uint64_t value = ((uint64_t)val_hi << 32) | val_lo;
-
-    return tx_isp_log2_fixed_u64(value, (uint32_t)in_precision,
                                  (uint8_t)out_precision);
 }
 
@@ -8231,27 +7855,6 @@ static int tisp_get_ae_state(struct ae_state_info *state)
     return 0;
 }
 
-static int isp_get_ae_state(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl)
-{
-    struct ae_state_info state;
-
-    int ret;
-    if (!ctrl) {
-        pr_err("No control structure for AE state\n");
-        return -EINVAL;
-    }
-
-    // Get AE state from hardware
-    ret = tisp_get_ae_state(&state);
-    if (ret) {
-        return ret;
-    }
-
-    // Set success in control value
-    ctrl->value = 1;
-    return 0;
-}
-
 // Helper functions to update AF zone data
 static void update_af_zone_data(struct af_zone_info *info)
 {
@@ -8278,33 +7881,6 @@ int tisp_af_get_zone(void)
 }
 
 // Update the AF zone get function
-static int isp_get_af_zone(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl)
-{
-    struct af_zone_info zones;
-    int ret;
-
-    if (!ctrl) {
-        pr_err("No control structure for AF zone\n");
-        return -EINVAL;
-    }
-
-    // Clear structure first
-    memset(&zones, 0, sizeof(zones));
-
-    // Get latest zone data
-    ret = tisp_af_get_zone();
-    if (ret) {
-        return ret;
-    }
-
-    // Fill in the complete zone info
-    update_af_zone_data(&zones);
-
-    // Set success status
-    ctrl->value = 1;
-    return 0;
-}
-
 /* Forward declarations needed by g_ctrl/s_ctrl before main declaration block */
 int tisp_s_ae_it_max(uint32_t it_max);
 int tisp_g_ae_it_max(uint32_t *it_max);
@@ -16105,17 +15681,6 @@ int tisp_cust_mode_s_ctrl(uint32_t mode)
 	ret = tisp_cust_mode_s_ctrl_locked(mode);
 	mutex_unlock(&tisp_bank_switch_lock);
 	return ret;
-}
-
-/* OEM EXACT: tiziano_isp_ae_manual_attr_g_ctrl — get AE manual attributes.
- * Decompiled from OEM at 0x7938. Copies 0x98 bytes of AE state to user. */
-static int tiziano_isp_ae_manual_attr_g_ctrl(void __user *uptr)
-{
-    uint8_t buf[0x98];
-    tisp_get_ae_attr(buf);
-    if (private_copy_to_user(uptr, buf, 0x98))
-        return -EFAULT;
-    return 0;
 }
 
 /* tisp_s_ae_attr_it - OEM tisp_s_ae_attr (0x63e4c): the current AE
@@ -27737,135 +27302,15 @@ static uint32_t tisp_simple_intp(int gain_hi, int gain_lo, const uint32_t *array
 }
 
 /* OEM EXACT: absFun (0x1f5cc) — absolute difference of two values */
-static int32_t absFun(int32_t lhs, int32_t rhs) __attribute__((pure));
-static int32_t absFun(int32_t lhs, int32_t rhs)
-{
-	if (rhs >= lhs)
-		return rhs - lhs;
-	return lhs - rhs;
-}
-
 /* OEM EXACT: minFun (0x1f560) — smaller of two values */
-static int32_t minFun(int32_t lhs, int32_t rhs) __attribute__((pure));
-static int32_t minFun(int32_t lhs, int32_t rhs)
-{
-	return (rhs >= lhs) ? lhs : rhs;
-}
-
 /* OEM EXACT: maxFun (0x1f570) — larger of two values */
-static int32_t maxFun(int32_t lhs, int32_t rhs) __attribute__((pure));
-static int32_t maxFun(int32_t lhs, int32_t rhs)
-{
-	return (lhs >= rhs) ? lhs : rhs;
-}
-
 /* OEM EXACT: Log2 (0x1f580) — integer log2 */
-static int32_t Log2(int32_t arg1) __attribute__((pure));
-static int32_t Log2(int32_t arg1)
-{
-	int32_t result = 0;
-	while (arg1 > (1 << result))
-		result++;
-	if (result > 0xb)
-		return 0xb;
-	return result;
-}
-
-/* OEM EXACT: getVar (0x1f5e0) — variance of the centered map derivative,
- * counting samples below code 200 (0xc8). */
-static int32_t getVar(void *map_ptr)
-{
-	enum { VAR_CODE_LIMIT = 0xc8, VAR_SAMPLES = 255, VAR_MAP_BYTES = 0x400 };
-	const int32_t *map = map_ptr;
-	const int32_t *cursor = map + 1;
-	int32_t count = 0;
-	int32_t mean_acc = 0;
-	int32_t variance = 0;
-	int32_t half_count;
-	int i;
-
-	if (!map)
-		return 0;
-
-	for (i = 0; i < VAR_SAMPLES; ++i) {
-		int32_t cur = cursor[i];
-		if (cur < VAR_CODE_LIMIT) {
-			int32_t next = cursor[i + 1];
-			if (next < VAR_CODE_LIMIT) {
-				count++;
-				mean_acc += (next - cursor[-1] + 1) / 2;
-			}
-		}
-		cursor++;
-		if ((const uint8_t *)cursor == (const uint8_t *)map + VAR_MAP_BYTES)
-			break;
-	}
-
-	if (count == 0)
-		return 0;
-
-	half_count = count >> 1;
-	for (i = 1; i < count + 1; ++i) {
-		int32_t center = (map[i + 1] - map[i - 1] + 1) / 2;
-		int32_t delta = center * 10 - ((mean_acc * 10 + half_count) / count);
-		variance += delta * delta;
-	}
-
-	return (variance + half_count) / count;
-}
-
 /* OEM EXACT: fix_point_add (0x10864) — fixed-point sum, lifted as the o32 split of (point_pos, u64 left, u64 right). */
-static int32_t fix_point_add(int32_t point_pos, int32_t abi_pad, int32_t left_lo, int32_t left_hi, int32_t right_lo, int32_t right_hi) __attribute__((pure));
-static int32_t fix_point_add(int32_t point_pos, int32_t abi_pad, int32_t left_lo, int32_t left_hi, int32_t right_lo, int32_t right_hi)
-{
-	(void)point_pos; (void)abi_pad;
-	if (right_hi == left_hi)
-		return left_lo + right_lo;
-	return left_lo + right_lo; /* OEM: same result regardless */
-}
-
 /* OEM: fix_point_add_32 — 32-bit fixed-point add; both addends share the same point position */
-static int32_t fix_point_add_32(int32_t point_pos, int32_t left, int32_t right) __attribute__((pure));
-static int32_t fix_point_add_32(int32_t point_pos, int32_t left, int32_t right)
-{
-	(void)point_pos;
-	return left + right;
-}
-
 /* OEM: fix_point_add_64 — 64-bit fixed-point add; both addends share the same point position */
-static int64_t fix_point_add_64(int32_t point_pos, int64_t left, int64_t right) __attribute__((pure));
-static int64_t fix_point_add_64(int32_t point_pos, int64_t left, int64_t right)
-{
-	(void)point_pos;
-	return left + right;
-}
-
 /* OEM EXACT: fix_point_sub (0x10880) — fixed-point difference, o32 split of (point_pos, u64 left, u64 right). */
-static int32_t fix_point_sub(int32_t point_pos, int32_t abi_pad, int32_t left_lo, int32_t left_hi, int32_t right_lo, int32_t right_hi);
-static int32_t fix_point_sub(int32_t point_pos, int32_t abi_pad, int32_t left_lo, int32_t left_hi, int32_t right_lo, int32_t right_hi)
-{
-	(void)point_pos; (void)abi_pad;
-	if (right_hi == left_hi && left_lo < right_lo)
-		return 0; /* underflow clamp */
-	return left_lo - right_lo;
-}
-
 /* OEM: fix_point_sub_32 — 32-bit fixed-point subtract; both operands share the same point position */
-static int32_t fix_point_sub_32(int32_t point_pos, int32_t left, int32_t right);
-static int32_t fix_point_sub_32(int32_t point_pos, int32_t left, int32_t right)
-{
-	(void)point_pos;
-	return left - right;
-}
-
 /* OEM: fix_point_sub_64 — 64-bit fixed-point subtract; both operands share the same point position */
-static int64_t fix_point_sub_64(int32_t point_pos, int64_t left, int64_t right);
-static int64_t fix_point_sub_64(int32_t point_pos, int64_t left, int64_t right)
-{
-	(void)point_pos;
-	return left - right;
-}
-
 /* vendor fix_point_intp (tx-isp-t31.ko 0x1111c, 0x198 bytes; openimp #533, oracle block p533a): the vendor body divides
  * div64_u64(0, x1 - x0) (0x111b8..0x111d0: a0 = a1 = 0), so its long division always yields 0 and the function returns y0
  * when y0 == y1, else 0 (two isp_printf on a descending / zero-width domain).  No caller in either module (only the
@@ -27887,27 +27332,6 @@ static int32_t fix_point_intp(int32_t point_pos, int32_t x0, int32_t x1, int32_t
  * it returns table[0], past the last pair table[(count - 1) * 2], else the vendor fix_point_intp of the bracketing pairs
  * (= y_lo when y_lo == y_hi, else 0) with the query x as an unused sixth argument.  Kept beyond vendor: a NULL table or
  * count <= 0 returns 0 (the vendor reads table[-2]). */
-static int32_t table_intp(int32_t point_pos, int32_t *table, int32_t count, int32_t x);
-static int32_t table_intp(int32_t point_pos, int32_t *table, int32_t count, int32_t x)
-{
-	uint8_t idx = 1;
-	int32_t *hi_pair, *lo_pair;
-
-	if (!table || count <= 0)
-		return 0;
-	if ((uint32_t)table[1] >= (uint32_t)x)
-		return table[0];
-	for (;; idx++) {
-		if ((uint32_t)idx >= (uint32_t)count)
-			return table[(count - 1) * 2];
-		hi_pair = &table[idx * 2];
-		if ((uint32_t)hi_pair[1] >= (uint32_t)x)
-			break;
-	}
-	lo_pair = &table[(idx - 1) * 2];
-	return fix_point_intp(point_pos, lo_pair[1], hi_pair[1], lo_pair[0], hi_pair[0]);
-}
-
 /* OEM EXACT: system_yvu_or_yuv (0x622b0) — write packed 24-bit chroma, swapping U/V unless yvu is set. */
 int system_yvu_or_yuv(int yvu, int reg, int packed)
 {
@@ -28688,86 +28112,6 @@ static void tisp_rdns_intp(uint32_t gain)
  *   0x30a8:        SL params
  *   0x30ac:        Commit trigger
  */
-
-/* OEM EXACT: individual RDNS register-write helpers */
-static int tisp_rdns_opt_cfg(void)
-{
-    const u32 *opt = (const u32 *)rdns_opt_cfg_array;
-    system_reg_write(0x3008, (opt[0] & 0x3) | ((opt[1] & 0x3) << 2) |
-                     ((opt[2] & 0x3) << 4) | ((opt[3] & 0x3) << 6) |
-                     ((opt[4] & 0x3) << 8) | (rdns_oe_num_intp << 16));
-    return 0;
-}
-
-static int tisp_rdns_slope_cfg(void)
-{
-    const u32 *slope = (const u32 *)rdns_slope_par_cfg_array;
-    system_reg_write(0x300c, ((rdns_out_opt_array[0] & 0xffff) << 16) |
-                     (rdns_gray_stren_intp & 0xffff));
-    system_reg_write(0x3010, (slope[1] << 16) | (slope[0] & 0xffff));
-    return 0;
-}
-
-static int tisp_rdns_thres_par_cfg(void)
-{
-    system_reg_write(0x3014, rdns_gray_std_thres_intp);
-    system_reg_write(0x3018, rdns_text_base_thres_intp);
-    system_reg_write(0x301c, (rdns_oe_thres_intp << 16) | (rdns_filter_sat_thres_intp & 0xffff));
-    system_reg_write(0x3020, (rdns_text_g_thres_intp << 16) | (rdns_flat_g_thres_intp & 0xffff));
-    system_reg_write(0x3024, (rdns_text_rb_thres_intp << 16) | (rdns_flat_rb_thres_intp & 0xffff));
-    return 0;
-}
-
-static int tisp_rdns_gray_np_par_cfg(void)
-{
-    const u32 *gnp = (const u32 *)rdns_gray_np_array;
-    int i;
-    for (i = 0; i < 4; i++)
-        system_reg_write(0x3028 + i * 4, (gnp[i*2+1] << 16) | (gnp[i*2] & 0xffff));
-    return 0;
-}
-
-static int tisp_rdns_text_np_par_cfg(void)
-{
-    const u32 *tnp = (const u32 *)rdns_text_np_array;
-    int i;
-    for (i = 0; i < 8; i++)
-        system_reg_write(0x3038 + i * 4, (tnp[i*2+1] << 16) | (tnp[i*2] & 0xffff));
-    return 0;
-}
-
-static int tisp_rdns_lum_np_par_cfg(void)
-{
-    const u32 *lnp = (const u32 *)rdns_lum_np_array;
-    int i;
-    for (i = 0; i < 8; i++)
-        system_reg_write(0x3058 + i * 4, (lnp[i*2+1] << 16) | (lnp[i*2] & 0xffff));
-    return 0;
-}
-
-static int tisp_rdns_std_np_par_cfg(void)
-{
-    const u32 *snp = (const u32 *)rdns_std_np_array;
-    int i;
-    for (i = 0; i < 8; i++)
-        system_reg_write(0x3078 + i * 4, (snp[i*2+1] << 16) | (snp[i*2] & 0xffff));
-    return 0;
-}
-
-static int tisp_rdns_sl_par_cfg(void)
-{
-    const u32 *sl = (const u32 *)rdns_sl_par_cfg;
-    system_reg_write(0x30a8, (sl[0] & 0x3f) | ((sl[1] & 0x3f) << 6) |
-                     (rdns_mv_text_thres_intp << 16));
-    return 0;
-}
-
-/* OEM EXACT: tisp_rdns_refresh — wrapper (decompiled at 0x59620). */
-static int tisp_rdns_refresh(u32 gain)
-{
-    tisp_rdns_par_refresh(gain, 0x100, 1);
-    return 0;
-}
 
 static void tisp_rdns_all_reg_refresh(uint32_t gain)
 {
@@ -30375,29 +29719,6 @@ static int tiziano_ae_dump(void)
 
 /* tiziano_ae_para_addr — defined later in file (line ~29764) */
 
-/* OEM: tiziano_af_dump — one-shot AF register dump. OEM at 0x56aec. */
-static int tiziano_af_dump(void)
-{
-    int i;
-    u32 regs[] = {0xb800,0xb804,0xb808,0xb80c,0xb810,0xb814,0xb818,0xb81c,
-        0xb820,0xb824,0xb828,0xb82c,0xb830,0xb834,0xb838,0xb83c,0xb840,
-        0xb844,0xb848,0xb84c,0xb850,0xb854,0xb858,0xb85c,0xb860,0xb864,
-        0xb868,0xb86c,0xb870,0xb874,0xb878,0xb87c,0xb880,0xb884,0xb888,
-        0xb88c,0xb890,0xb894,0xb898,0xb89c,0xb8a0,0xb8a4};
-    pr_info("-----af regs dump-----\n");
-    for (i = 0; i < ARRAY_SIZE(regs); i++)
-        pr_info("0x%x: 0x%08x\n", regs[i], system_reg_read(regs[i]));
-    return 0;
-}
-
-
-/* OEM: tiziano_bcsh_reg2para — convert 9-element register array to signed.
- * OEM at 0x286e8. Alias for our tiziano_bcsh_reg2para_array. */
-static void tiziano_bcsh_reg2para(int32_t *dst, const uint32_t *src)
-{
-    tiziano_bcsh_reg2para_array(dst, src);
-}
-
 /* OEM: tiziano_bcsh_lut_parameter — write BCSH params to HW registers.
  * OEM at 0x28464. This is called from tiziano_bcsh_update after
  * TransitParam computes all the parameter arrays. */
@@ -30410,45 +29731,6 @@ static void tiziano_bcsh_lut_parameter(void *tisp_bcsh, void *clip1, void *clip2
                  &bcsh_Cslope0, &bcsh_Cslope1, &bcsh_Cslope2, bcsh_Sthres_now, bcsh_ai32_Svalue, sstep,
                  (const uint32_t *)bcsh_HMatrix, bcsh_HDP_now, &bcsh_HDPslope, bcsh_HBP_now, &bcsh_HBPslope,
                  bcsh_HLSP_now, &bcsh_HLSPslope, bcsh_ev_current, bcsh_clip0, bcsh_EvList_now, bcsh_HLSP_now);
-}
-
-/* OEM: tiziano_bcsh_dump — one-shot BCSH register dump. OEM at 0x2a8d0. */
-static void tiziano_bcsh_dump(void)
-{
-    int i;
-    pr_info("-----BCSH regs dump-----\n");
-    for (i = 0x8000; i <= 0x8070; i += 4)
-        pr_info("0x%x: 0x%08x\n", i, system_reg_read(i));
-}
-
-/* OEM: tiziano_bcsh_dump2 — extended BCSH param dump. OEM at 0x27d9c. */
-static void tiziano_bcsh_dump2(void)
-{
-    pr_info("-----BCSH regs dump-----\n");
-    pr_info("clip0=[%u,%u,%u,%u] clip1=[%u,%u,%u,%u] clip2=[%u,%u,%u,%u]\n",
-            bcsh_clip0[0], bcsh_clip0[1], bcsh_clip0[2], bcsh_clip0[3],
-            bcsh_clip1[0], bcsh_clip1[1], bcsh_clip1[2], bcsh_clip1[3],
-            bcsh_clip2[0], bcsh_clip2[1], bcsh_clip2[2], bcsh_clip2[3]);
-    pr_info("offset0=[%u,%u,%u] offset1=[%u,%u,%u]\n",
-            bcsh_Offset0[0], bcsh_Offset0[1], bcsh_Offset0[2],
-            bcsh_Offset1[0], bcsh_Offset1[1], bcsh_Offset1[2]);
-    pr_info("hmatrix=[%d,%d,%d,%d,%d,%d,%d,%d,%d]\n",
-            bcsh_HMatrix[0], bcsh_HMatrix[1], bcsh_HMatrix[2],
-            bcsh_HMatrix[3], bcsh_HMatrix[4], bcsh_HMatrix[5],
-            bcsh_HMatrix[6], bcsh_HMatrix[7], bcsh_HMatrix[8]);
-    pr_info("hdp=[%u,%u,%u] hbp=[%u,%u,%u] hlsp=[%u,%u,%u]\n",
-            bcsh_HDP_now[0], bcsh_HDP_now[1], bcsh_HDP_now[2],
-            bcsh_HBP_now[0], bcsh_HBP_now[1], bcsh_HBP_now[2],
-            bcsh_HLSP_now[0], bcsh_HLSP_now[1], bcsh_HLSP_now[2]);
-    pr_info("c=[%u,%u,%u,%u,%u] slopes=[%u,%u,%u] sstep=[%u,%u] sth=[%u,%u,%u]\n",
-            bcsh_ai32_C[0], bcsh_ai32_C[1], bcsh_ai32_C[2],
-            bcsh_ai32_C[3], bcsh_ai32_C[4],
-            bcsh_Cslope0, bcsh_Cslope1, bcsh_Cslope2,
-            bcsh_Sstep0, bcsh_Sstep1,
-            bcsh_Sthres_now[0], bcsh_Sthres_now[1], bcsh_Sthres_now[2]);
-    pr_info("svalue=[%u,%u,%u,%u]\n",
-            bcsh_ai32_Svalue[0], bcsh_ai32_Svalue[1],
-            bcsh_ai32_Svalue[2], bcsh_ai32_Svalue[3]);
 }
 
 /* OEM: tiziano_bcsh_TransitParam — compute BCSH transition parameters.
@@ -30707,17 +29989,6 @@ static int tisp_set_csc_attr(uint32_t *buf)
         tisp_set_csc_version(buf[0]);
     else if (buf[0] == TISP_CSC_VERSION_USER)
         tisp_set_user_csc(&buf[1]);
-    return 0;
-}
-
-/* OEM EXACT: tiziano_isp_csc_g_attr — get CSC attributes to userspace.
- * Decompiled from OEM at 0x7984. */
-static int tiziano_isp_csc_g_attr(void __user *uptr)
-{
-    uint32_t buf[17]; /* version + 15 CSC params + padding = 0x44 bytes */
-    tisp_get_csc_attr(buf);
-    if (private_copy_to_user(uptr, buf, 0x40))
-        return -EFAULT;
     return 0;
 }
 
@@ -31365,14 +30636,6 @@ int tisp_s_3dns_ratio(int ratio)
 EXPORT_SYMBOL(tisp_s_3dns_ratio);
 
 
-
-static inline u32 tisp_mdns_intp_table(const u32 *array)
-{
-    if (!array)
-        return 0;
-
-    return tisp_simple_intp(data_9a9d0 >> 16, data_9a9d0 & 0xffff, array);
-}
 
 static inline u32 tisp_mdns_pack4(const u32 *array, unsigned int start)
 {

@@ -143,14 +143,6 @@ static inline void __iomem *vic_primary_regs_resolve(struct tx_isp_vic_device *v
     return regs;
 }
 
-static inline void __iomem *vic_config_regs_resolve(struct tx_isp_vic_device *vic_dev)
-{
-    /* OEM BN: tx_isp_vic_start() uses the same +(0xb8) pointer as QBUF,
-     * stream arm, MDMA enable, and framedone.
-     */
-    return vic_primary_regs_resolve(vic_dev);
-}
-
 static inline void __iomem *vic_coord_regs_resolve(struct tx_isp_vic_device *vic_dev)
 {
     struct tx_isp_dev *isp_dev;

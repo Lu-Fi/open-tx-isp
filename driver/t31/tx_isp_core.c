@@ -64,7 +64,6 @@ EXPORT_SYMBOL(isp_reg_base);
 
 /* Forward declarations */
 int tx_isp_init_memory_mappings(struct tx_isp_dev *isp);
-static int tx_isp_deinit_memory_mappings(struct tx_isp_dev *isp);
 static int isp_core_enable_prestream_irqs(struct tx_isp_dev *isp_dev);
 int tx_isp_setup_pipeline(struct tx_isp_dev *isp);
 static int tx_isp_setup_media_links(struct tx_isp_dev *isp);
@@ -2009,38 +2008,6 @@ err_unmap_core:
     iounmap(isp->core_regs);
     isp->core_regs = NULL;
     return -ENOMEM;
-}
-
-/* Deinitialize memory mappings */
-static int tx_isp_deinit_memory_mappings(struct tx_isp_dev *isp)
-{
-    if (isp->phy_base) {
-        iounmap(isp->phy_base);
-        isp->phy_base = NULL;
-    }
-
-    if (isp->csi_regs) {
-        iounmap(isp->csi_regs);
-        isp->csi_regs = NULL;
-    }
-
-    if (isp->vic_regs) {
-        iounmap(isp->vic_regs);
-        isp->vic_regs = NULL;
-    }
-
-    if (isp->vic_regs2) {
-        iounmap(isp->vic_regs2);
-        isp->vic_regs2 = NULL;
-    }
-
-    if (isp->core_regs) {
-        iounmap(isp->core_regs);
-        isp->core_regs = NULL;
-    }
-
-    pr_info("All ISP memory mappings cleaned up\n");
-    return 0;
 }
 
 /* Configure ISP system clocks - Set cgu_isp rate, auto for others */

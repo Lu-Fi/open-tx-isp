@@ -1791,10 +1791,7 @@ struct frame_channel_device; /* Forward declare struct */
 int vic_framedone_irq_function(struct tx_isp_vic_device *vic_dev);
 extern int vic_mdma_irq_function(struct tx_isp_vic_device *vic_dev, int channel);
 irqreturn_t isp_irq_handle(int irq, void *dev_id);
-static int tx_isp_send_event_to_remote_local(void *subdev, int event_type, void *data);
 static int tx_isp_detect_and_register_sensors(struct tx_isp_dev *isp_dev);
-static int tx_isp_init_hardware_interrupts(struct tx_isp_dev *isp_dev);
-static int tx_isp_activate_sensor_pipeline(struct tx_isp_dev *isp_dev, const char *sensor_name);
 static int __submit_buffer_to_msca(int channel, u32 phys_addr);
 int tx_isp_core_wait_quiet(u32 frame_ms);
 
@@ -3354,22 +3351,6 @@ static int tx_isp_init_csi_subdev(struct tx_isp_dev *isp_dev)
 }
 
 // Activate CSI subdev - Use Binary Ninja tx_isp_csi_activate_subdev
-static int tx_isp_activate_csi_subdev(struct tx_isp_dev *isp_dev)
-{
-    struct tx_isp_csi_device *csi_dev;
-
-    if (!isp_dev || !isp_dev->csi_dev) {
-        return -EINVAL;
-    }
-
-    csi_dev = (struct tx_isp_csi_device *)isp_dev->csi_dev;
-
-    pr_info("*** ACTIVATING CSI SUBDEV FOR MIPI RECEPTION ***\n");
-
-    /* Call the Binary Ninja method directly */
-    return tx_isp_csi_activate_subdev(&csi_dev->sd);
-}
-
 /* The +0x110 attr cache csi_device_probe() allocates; tx_isp_exit() frees
  * this pointer rather than trusting the raw slot at unload. */
 static struct tx_isp_sensor_attribute *csi_attr_cache_owned;
@@ -3499,56 +3480,6 @@ static int tx_isp_detect_and_register_sensors(struct tx_isp_dev *isp_dev)
 }
 
 // Activate sensor pipeline - connects sensor -> CSI -> VIC -> ISP chain - SDK compatible
-static int tx_isp_activate_sensor_pipeline(struct tx_isp_dev *isp_dev, const char *sensor_name)
-{
-    int ret = 0;
-
-    if (!isp_dev || !sensor_name) {
-        return -EINVAL;
-    }
-
-    pr_info("Activating %s sensor pipeline: Sensor->CSI->VIC->Core\n", sensor_name);
-
-    // Configure pipeline connections with actual SDK devices
-    if (isp_dev->csi_dev) {
-        pr_info("Connecting %s sensor to CSI\n", sensor_name);
-        // Configure CSI for sensor input
-        if (*(u32 *)((char *)isp_dev->csi_dev + 0x128) < 2) {
-            *(u32 *)((char *)isp_dev->csi_dev + 0x128) = 2;
-            isp_dev->csi_dev->state = 2; // Mark as enabled
-        }
-    }
-
-    if (isp_dev->vic_dev) {
-        pr_info("Connecting CSI to VIC\n");
-        // Configure VIC for CSI input
-        if (isp_dev->vic_dev->state < 2) {
-            isp_dev->vic_dev->state = 2; // Mark as enabled
-        }
-    }
-
-    // Sync sensor attributes to ISP core using real sensor-owned attributes
-    if (isp_dev->sensor) {
-        struct tx_isp_sensor_attribute *sensor_attr;
-
-        sensor_attr = (isp_dev->sensor->video.attr) ?
-                      isp_dev->sensor->video.attr : NULL;
-        if (sensor_attr) {
-            ret = tx_isp_sync_sensor_attr(isp_dev, sensor_attr);
-            if (ret) {
-                pr_warn("Failed to sync %s sensor attributes: %d\n", sensor_name, ret);
-            } else {
-                pr_info("Synced %s sensor attributes to ISP core\n", sensor_name);
-            }
-        } else {
-            pr_warn("Activation skipped synthetic sensor attrs; waiting for real sensor-owned attributes\n");
-        }
-    }
-
-    pr_info("Sensor pipeline activation complete\n");
-    return 0;
-}
-
 // Initialize real hardware interrupt handling - Kernel 3.10 compatible, SDK compatible
 /* tx_isp_enable_irq - CORRECTED Binary Ninja exact implementation */
 void tx_isp_enable_irq(struct tx_isp_dev *isp_dev)
@@ -3650,27 +3581,6 @@ int tx_isp_request_irq2(struct platform_device *pdev, struct tx_isp_dev *isp_dev
 
     /* Binary Ninja: return 0 */
     return 0;
-}
-
-static int tx_isp_init_hardware_interrupts(struct tx_isp_dev *isp_dev)
-{
-    int ret;
-
-    if (!isp_dev) {
-        return -EINVAL;
-    }
-
-    pr_info("*** USING BINARY NINJA tx_isp_request_irq FOR HARDWARE INTERRUPTS ***\n");
-
-    /* Call Binary Ninja exact interrupt registration using global platform device */
-    ret = tx_isp_request_irq2(&tx_isp_platform_device, isp_dev);
-    if (ret == 0) {
-        pr_info("*** Hardware interrupts initialized with Binary Ninja method (IRQ %d) ***\n", isp_dev->isp_irq);
-    } else {
-        pr_warn("*** Binary Ninja interrupt registration failed: %d ***\n", ret);
-    }
-
-    return ret;
 }
 
 /*
@@ -7973,95 +7883,6 @@ static int tx_isp_module_notify(struct tx_isp_module *module, unsigned int notif
     }
 }
 
-/* tx_isp_send_event_to_remote - MIPS-SAFE implementation with VIC event handler integration */
-static int tx_isp_send_event_to_remote_local(void *subdev, int event_type, void *data)
-{
-    struct tx_isp_vic_device *vic_dev = NULL;
-    struct tx_isp_subdev *sd = (struct tx_isp_subdev *)subdev;
-    int result = 0;
-
-    pr_info("*** tx_isp_send_event_to_remote: MIPS-SAFE with VIC handler - event=0x%x ***\n", event_type);
-
-    /* CRITICAL MIPS FIX: Never access ANY pointers that could be unaligned or corrupted */
-    /* The crash at BadVA: 0x5f4942b3 was caused by unaligned memory access on MIPS */
-
-    /* MIPS ALIGNMENT CHECK: Validate pointer alignment before ANY access */
-    if (subdev && ((uintptr_t)subdev & 0x3) != 0) {
-        pr_err("*** MIPS ALIGNMENT ERROR: subdev pointer 0x%p not 4-byte aligned ***\n", subdev);
-        return 0; /* Return success to prevent cascade failures */
-    }
-
-    if (data && ((uintptr_t)data & 0x3) != 0) {
-        pr_err("*** MIPS ALIGNMENT ERROR: data pointer 0x%p not 4-byte aligned ***\n", data);
-        return 0; /* Return success to prevent cascade failures */
-    }
-
-    /* MIPS SAFE: Determine target device - use global ISP device if subdev is VIC-related */
-    if (ourISPdev && ((uintptr_t)ourISPdev & 0x3) == 0) {
-        if (ourISPdev->vic_dev && ((uintptr_t)ourISPdev->vic_dev & 0x3) == 0) {
-            vic_dev = (struct tx_isp_vic_device *)ourISPdev->vic_dev;
-
-            /* MIPS SAFE: Validate VIC device structure alignment */
-            if (vic_dev && ((uintptr_t)vic_dev & 0x3) == 0) {
-                pr_info("*** ROUTING EVENT 0x%x TO VIC_EVENT_HANDLER ***\n", event_type);
-
-                /* MIPS SAFE: Call vic_event_handler with proper alignment checks */
-                result = vic_event_handler(vic_dev, event_type, data);
-
-                pr_info("*** VIC_EVENT_HANDLER RETURNED: %d ***\n", result);
-
-                /* MIPS SAFE: Handle special VIC return codes */
-                if (result == 0xfffffdfd) {
-                    pr_info("*** VIC HANDLER: No callback available for event 0x%x ***\n", event_type);
-                    return 0xfffffdfd; /* Pass through the "no handler" code */
-                } else if (result == 0) {
-                    pr_info("*** VIC HANDLER: Event 0x%x processed successfully ***\n", event_type);
-                    return 0; /* Success */
-                } else {
-                    pr_info("*** VIC HANDLER: Event 0x%x returned code %d ***\n", event_type, result);
-                    return result; /* Pass through the result */
-                }
-            } else {
-                pr_warn("*** VIC device not properly aligned (0x%p) - skipping VIC handler ***\n", vic_dev);
-            }
-        } else {
-            pr_warn("*** VIC device pointer not aligned or NULL - skipping VIC handler ***\n");
-        }
-    } else {
-        pr_warn("*** ISP device not properly aligned or NULL - skipping VIC handler ***\n");
-    }
-
-    /* MIPS SAFE: Fallback processing for specific critical events */
-    switch (event_type) {
-    case 0x3000008: /* TX_ISP_EVENT_FRAME_QBUF */
-        pr_debug("*** QBUF EVENT: MIPS-safe fallback processing ***\n");
-
-        /* MIPS SAFE: Basic frame count increment as fallback */
-        if (vic_dev && ((uintptr_t)&vic_dev->frame_count & 0x3) == 0) {
-            vic_dev->frame_count++;
-            pr_debug("*** QBUF: Frame count incremented safely (count=%u) ***\n", vic_dev->frame_count);
-        }
-        return 0;
-
-    case TX_ISP_FRAME_EVENT_BUFFER_DONE: /* TX_ISP_EVENT_FRAME_DQBUF */
-        pr_debug("*** DQBUF EVENT: MIPS-safe fallback processing ***\n");
-        return 0;
-
-    case TX_ISP_FRAME_EVENT_STREAM_ON: /* TX_ISP_EVENT_FRAME_STREAMON */
-        pr_debug("*** STREAMON EVENT: MIPS-safe fallback processing ***\n");
-        return 0;
-
-    case 0x200000c: /* VIC sensor registration events */
-    case 0x200000f:
-        pr_debug("*** VIC SENSOR EVENT 0x%x: MIPS-safe fallback processing ***\n", event_type);
-        return 0;
-
-    default:
-        pr_debug("*** EVENT 0x%x: MIPS-safe completion - no specific handler ***\n", event_type);
-        return 0xfffffdfd; /* Return "no handler" code for unknown events */
-    }
-}
-
 /* VIC event handler function - handles ALL events including sensor registration */
 int vic_event_handler(void *subdev, int event_type, void *data)
 {
@@ -8346,40 +8167,6 @@ static int __submit_buffer_to_msca(int channel, u32 phys_addr)
 
     return 0;
 }
-
-static int __enqueue_in_driver(void *arg1)
-{
-    u32 *buf;
-    void **channel_ctx;
-    struct tx_isp_subdev *sd;
-    int result;
-
-    if (!arg1)
-        return -ENOIOCTLCMD;
-
-    buf = (u32 *)arg1;
-    channel_ctx = *(void ***)((u8 *)arg1 + 0x44);
-    buf[0x48 / 4] = 3;
-    buf[0x4c / 4] = 3;
-
-    if (!channel_ctx)
-        return -EINVAL;
-
-    sd = *(struct tx_isp_subdev **)((u8 *)channel_ctx + 0x298);
-    if (!sd)
-        return -EINVAL;
-
-    result = tx_isp_send_event_to_remote(sd, TX_ISP_FRAME_EVENT_QUEUE_BUFFER,
-                                          (void *)((u8 *)arg1 + 0x68));
-
-    if (result != 0 && result != -ENOIOCTLCMD) {
-        u32 chan = *(u32 *)((u8 *)channel_ctx + 0x29c);
-        pr_err("Failed to qbuf to driver; chan%d!\n", chan);
-    }
-
-    return result;
-}
-
 
 /* Wake up waiters when frame is ready - matches reference driver pattern */
 void frame_channel_wakeup_waiters(struct frame_channel_device *fcd)
@@ -9288,89 +9075,6 @@ void tx_isp_module_deinit(struct tx_isp_subdev *sd)
 }
 
 /*
- * __fill_v4l2_buffer — OEM: copies first 0x34 bytes of internal buffer to
- * v4l2_buffer, then patches flags from queue state and buffer state.
- *
- * HLIL reference (0xab3c):
- *   memcpy(arg2, arg1, 0x34)
- *   arg2->reserved = arg1->reserved   (+0x3c, +0x40)
- *   arg2->flags = (arg2->flags & retain_mask) | queue_flags
- *   if state==3: flags |= 4 (V4L2_BUF_FLAG_DONE)
- *   if state==4: flags |= 0x40 (V4L2_BUF_FLAG_ERROR)
- *
- * In our struct frame_buffer the first 0x34 bytes map to
- * index..sequence (matching v4l2_buffer layout).
- */
-static int __fill_v4l2_buffer(struct frame_buffer *buf, struct v4l2_buffer *b)
-{
-    BUILD_BUG_ON(sizeof(*b) != TX_ISP_FRAME_BUFFER_BYTES);
-    if (!buf || !b)
-        return -EINVAL;
-    /* OEM: memcpy(arg2, arg1, 0x34) — copy the v4l2-compatible header.
-     * Both frame_buffer and v4l2_buffer start with the same layout:
-     * index, type, bytesused, flags, field, timestamp, sequence, memory,
-     * m (union), length — totalling 0x34 bytes on 32-bit MIPS. */
-    b->index     = buf->index;
-    b->type      = buf->type;
-    b->bytesused = buf->bytesused;
-    b->flags     = buf->flags;
-    b->field     = buf->field;
-    b->timestamp.tv_sec = buf->timestamp.tv_sec;
-    b->timestamp.tv_usec = buf->timestamp.tv_usec;
-    b->sequence  = buf->sequence;
-    b->memory    = buf->memory;
-    b->m.userptr = buf->m.userptr;
-    b->length    = buf->length;
-
-    /* Apply the recovered T31 queue-state policy to persistent V4L2 flags. */
-    b->flags = tx_isp_frame_flags_t31(b->flags, 0, buf->state);
-    /*
-     * This function sits inside a recovered translation unit whose later
-     * dynamic-debug descriptors retain source line numbers.  Keep this
-     * explanatory block at twelve physical lines so extracting the policy
-     * does not perturb those descriptors or the validated module image.
-     * The common helper owns only the persistent-mask and state-to-flag map.
-     * Buffer ownership, queue locking, copy direction, timestamps, and DMA
-     * lifecycle remain in the T31 frame-channel implementation.
-     * This constraint is temporary: once the remaining recovered monolith
-     * is separated into logical objects, ordinary formatting can replace
-     * this layout-preserving comment without shifting unrelated metadata.
-     */
-
-    return 0;
-}
-
-/*
- * find_new_buffer — OEM ISP private memory pool: find a free block in the
- * ispmem block array (20 entries, each 0x14 bytes).  The OEM iterates the
- * array checking byte +0xd (state); state==0 means free.
- *
- * Our driver uses a different memory allocator (isp_malloc_buffer / vmalloc),
- * so this is a compatibility stub that simply returns NULL.  The OEM function
- * is called from isp_mem_init() and isp_malloc_buffer() — both of which we
- * have already reimplemented differently.
- */
-static void *find_new_buffer(void)
-{
-    /* Stub: our memory management does not use the OEM block-pool allocator */
-    return NULL;
-}
-
-/*
- * ispcore_irq_thread_handle — threaded IRQ handler for ISP core.
- *
- * OEM HLIL (0x66ae0): Iterates through 7 pending event slots at
- * isp_priv+0x180, dispatching sensor ops ioctl and subdev events.
- * Since our ISP core interrupt handling is done via the hardirq path
- * (ispcore_interrupt_service_routine) and ip_done workqueue, the
- * threaded handler just returns IRQ_HANDLED.
- */
-static irqreturn_t ispcore_irq_thread_handle(int irq, void *dev_id)
-{
-    return IRQ_HANDLED;
-}
-
-/*
  * ispcore_sensor_ops_release_all_sensor — iterate the ISP core's subdev
  * array (arg1+0x38, 16 entries covering offset 0x38..0x78) and call each
  * subdev's release function.
@@ -9475,31 +9179,6 @@ int subdev_sensor_ops_enum_input(struct tx_isp_subdev *sd, int *index_arg)
 static void tx_isp_release_device(struct device *dev)
 {
     /* Intentionally empty — OEM is also empty */
-}
-
-/*
- * tx_isp_unregister_platforms — unregister platform sub-devices.
- *
- * OEM HLIL (0xd670): Iterates an array of 16 {platform_device*, driver*}
- * pairs at arg1.  For each entry, if the driver has a remove callback,
- * calls it, then calls platform_device_unregister on the device.
- *
- * Our module init/exit already handles platform device unregistration
- * directly, so this is provided as a utility for the OEM-style probe path.
- */
-static void tx_isp_unregister_platforms(struct platform_device **devs, int count)
-{
-    int i;
-
-    if (!devs)
-        return;
-
-    for (i = 0; i < count; i++) {
-        if (devs[i]) {
-            platform_device_unregister(devs[i]);
-            devs[i] = NULL;
-        }
-    }
 }
 
 /*

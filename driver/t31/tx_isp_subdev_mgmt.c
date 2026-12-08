@@ -53,9 +53,7 @@ static int tx_isp_init_sink_subdev(struct tx_isp_dev *isp,
 static int tx_isp_create_subdev_link(void *src_subdev, void *dst_subdev,
                                     struct tx_isp_subdev_desc *desc);
 int tx_isp_create_proc_entries(struct tx_isp_dev *isp);
-static int tx_isp_create_misc_device(struct tx_isp_subdev_runtime *runtime);
 static int tx_isp_create_basic_pipeline(struct tx_isp_dev *isp);
-static void *tx_isp_create_driver_data(struct tx_isp_subdev_desc *desc);
 
 /* Basic pipeline function declarations */
 int tx_isp_vic_device_init(struct tx_isp_dev *isp);
@@ -413,38 +411,6 @@ static int tx_isp_create_subdev_link(void *src_subdev, void *dst_subdev,
 /* tx_isp_create_proc_entries is implemented in tx_isp_proc.c */
 extern int tx_isp_create_proc_entries(struct tx_isp_dev *isp);
 
-/**
- * tx_isp_create_misc_device - Create a misc device for a subdevice
- */
-static int tx_isp_create_misc_device(struct tx_isp_subdev_runtime *runtime)
-{
-    struct miscdevice *misc_dev;
-    int ret;
-
-    misc_dev = kzalloc(sizeof(struct miscdevice), GFP_KERNEL);
-    if (!misc_dev) {
-        return -ENOMEM;
-    }
-
-    misc_dev->name = kstrdup(runtime->desc->name, GFP_KERNEL);
-    misc_dev->minor = MISC_DYNAMIC_MINOR;
-    misc_dev->fops = runtime->desc->fops;
-
-    ret = misc_register(misc_dev);
-    if (ret < 0) {
-        pr_err("Failed to register misc device %s: %d\n", 
-               runtime->desc->name, ret);
-        kfree(misc_dev->name);
-        kfree(misc_dev);
-        return ret;
-    }
-
-    runtime->misc_dev = misc_dev;
-    pr_info("Created misc device: /dev/%s\n", runtime->desc->name);
-    return 0;
-}
-
-
 /* Initialize CSI device */
 static int tx_isp_csi_device_init(struct tx_isp_dev *isp)
 {
@@ -543,53 +509,6 @@ void tx_isp_cleanup_subdev_graph(struct tx_isp_dev *isp)
     memset(isp->subdev_graph, 0, sizeof(isp->subdev_graph));
 
     pr_info("tx_isp_cleanup_subdev_graph: Cleanup completed\n");
-}
-
-/**
- * tx_isp_create_driver_data - Create appropriate driver data structure for subdevice
- */
-static void *tx_isp_create_driver_data(struct tx_isp_subdev_desc *desc)
-{
-    void *data = NULL;
-
-    /* Create appropriate data structure based on device type */
-    if (strcmp(desc->name, "tx-isp-csi") == 0) {
-        struct isp_subdev_data *csi_data = kzalloc(sizeof(struct isp_subdev_data), GFP_KERNEL);
-        if (csi_data) {
-            csi_data->device_type = desc->type;
-            csi_data->device_id = desc->device_id;
-            csi_data->src_index = desc->src_index;
-            csi_data->dst_index = desc->dst_index;
-            strcpy(csi_data->device_name, "csi");
-            csi_data->file_ops = desc->fops;
-            data = csi_data;
-        }
-    } else if (strcmp(desc->name, "isp-w02") == 0) {
-        struct isp_subdev_data *vic_data = kzalloc(sizeof(struct isp_subdev_data), GFP_KERNEL);
-        if (vic_data) {
-            vic_data->device_type = desc->type;
-            vic_data->device_id = desc->device_id;
-            vic_data->src_index = desc->src_index;
-            vic_data->dst_index = desc->dst_index;
-            strcpy(vic_data->device_name, "vic");
-            vic_data->file_ops = desc->fops;
-            data = vic_data;
-        }
-    } else {
-        /* Generic subdevice data */
-        struct isp_subdev_data *generic_data = kzalloc(sizeof(struct isp_subdev_data), GFP_KERNEL);
-        if (generic_data) {
-            generic_data->device_type = desc->type;
-            generic_data->device_id = desc->device_id;
-            generic_data->src_index = desc->src_index;
-            generic_data->dst_index = desc->dst_index;
-            strncpy(generic_data->device_name, desc->name, sizeof(generic_data->device_name) - 1);
-            generic_data->file_ops = desc->fops;
-            data = generic_data;
-        }
-    }
-
-    return data;
 }
 
 /* Simple stub implementations for basic pipeline functions */

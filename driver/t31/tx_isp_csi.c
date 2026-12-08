@@ -179,36 +179,6 @@ void vic_write32(u32 reg, u32 val)
     writel(val, tx_isp_vic_regs + reg);
 }
 
-/* Wait until W01 (VIC) shows a non-zero stable state before BASIC writes.
- * This mirrors the working branch where BASIC is alive pre-init.
- * Read-only, small timeout, safe.
- */
-static int __maybe_unused csi_wait_w01_ready(int timeout_ms)
-{
-    u32 prev = vic_read32(0x14);
-    int stable = (prev != 0) ? 1 : 0;
-    int waited = 0;
-    while (waited < timeout_ms) {
-        u32 cur;
-        private_msleep(1);
-        waited += 1;
-        cur = vic_read32(0x14);
-        if (cur != 0 && cur == prev) {
-            stable++;
-            if (stable >= 2) {
-                pr_info("[W01 ] ready: 0x14=0x%08x (waited %d ms)\n", cur, waited);
-                return 1;
-            }
-        } else {
-            stable = (cur != 0) ? 1 : 0;
-        }
-        prev = cur;
-    }
-    pr_info("[W01 ] not-ready timeout: last 0x14=0x%08x (waited %d ms)\n", prev, waited);
-    return 0;
-}
-
-
 /* Wait for specific VIC/W01 phases observed on the working branch before BASIC writes.
  * Safe (read-only) and bounded wait. Targets: 0x230, 0x300, 0x330.
  */

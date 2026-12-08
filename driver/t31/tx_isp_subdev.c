@@ -254,35 +254,6 @@ struct frame_channel_buffer {
     dma_addr_t dma_addr;         // DMA address
 };
 
-/* Helper function implementations */
-static int __frame_channel_vb2_streamoff(void *chan, void *queue)
-{
-    struct tx_isp_frame_channel *fchan = (struct tx_isp_frame_channel *)chan;
-
-    if (!fchan)
-        return -EINVAL;
-
-    /* Stop streaming and reset queues/state safely */
-    __vb2_queue_cancel_stub(queue);
-    spin_lock(&fchan->slock);
-
-    INIT_LIST_HEAD(&fchan->queue_head);
-    INIT_LIST_HEAD(&fchan->done_head);
-    fchan->queued_count = 0;
-    fchan->done_count = 0;
-    fchan->active = false;
-    fchan->state = FRAME_CHAN_OPENED; /* Return to opened state */
-
-    /* Wake any waiters and complete pending completions */
-    complete_all(&fchan->frame_done);
-    spin_unlock(&fchan->slock);
-
-    if (&fchan->wait)
-        wake_up(&fchan->wait);
-
-    return 0;
-}
-
 /* Optional registration API (no-op if never used) */
 /*
  * Event callback lookup: use VIC wrapper's event_callback_struct when the
@@ -310,29 +281,6 @@ static void *sd_event_callback(struct tx_isp_subdev *sd)
     }
 
     return NULL;
-}
-
-static void sd_set_event_callback(struct tx_isp_subdev *sd, void *cb)
-{
-    u32 i;
-
-    if (!sd)
-        return;
-
-    if (ourISPdev && ourISPdev->vic_dev &&
-        sd == &ourISPdev->vic_dev->sd) {
-        ourISPdev->vic_dev->event_callback_struct = cb;
-        return;
-    }
-
-    if (ourISPdev) {
-        for (i = 0; i < ISP_MAX_CHAN; i++) {
-            if (sd == &ourISPdev->channels[i].subdev) {
-                ourISPdev->channels[i].event_hdlr = cb;
-                return;
-            }
-        }
-    }
 }
 
 static int tx_isp_dispatch_event_callback(struct tx_isp_subdev *sd,
