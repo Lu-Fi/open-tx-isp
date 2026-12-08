@@ -7442,14 +7442,14 @@ int64_t video_input_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2);
 int64_t tx_isp_vin_reset(uintptr_t a0, uintptr_t a1);
 int32_t video_input_cmd_show(void *arg1);
 int32_t subdev_sensor_ops_release_all_sensor(void *arg1);
-int32_t tx_isp_vin_slake_subdev(uintptr_t a0);
+int32_t tx_isp_vin_slake_subdev(uintptr_t sd);
 int32_t isp_i2c_new_subdev_board(uint32_t a0, uintptr_t a1, uint32_t a2);
 int32_t subdev_sensor_ops_enum_input(void *sd, int32_t *index_arg);
 int64_t subdev_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int tx_isp_csi_probe(struct platform_device *pdev);
 int32_t dump_isp_csi_open(int32_t arg1, int32_t arg2);
 int isp_csi_show(void *arg1);
-int64_t csi_core_ops_init(uintptr_t a0, uintptr_t a1);
+int64_t csi_core_ops_init(uintptr_t sd, uintptr_t req);
 int64_t csi_sensor_ops_sync_sensor_attr(uint32_t a0, uint32_t a1);
 int32_t settle_time_cal(int32_t arg1);
 int64_t csi_phy_start(uintptr_t a0, uint32_t a1);
@@ -37629,7 +37629,7 @@ int32_t subdev_sensor_ops_release_all_sensor(void *sd)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007428 origin=fragment_seed original=tx_isp_vin_slake_subdev */
-int32_t tx_isp_vin_slake_subdev(uintptr_t a0)
+int32_t tx_isp_vin_slake_subdev(uintptr_t sd)
 {
     uint32_t *local_10 = 0;
     uint32_t local_1c = 0;
@@ -37646,12 +37646,12 @@ int32_t tx_isp_vin_slake_subdev(uintptr_t a0)
     uintptr_t v0 = 0;
     uint32_t *v1 = 0;
 
-    v0 = *(uint32_t *)((char *)a0 + 324);	/* counter at +324 */
+    v0 = *(uint32_t *)((char *)sd + 324);	/* counter at +324 */
 
-    s0 = a0;
+    s0 = sd;
     if (v0 != 0) {
         v0 = v0 - 1;
-        *(uint32_t *)((char *)a0 + 324) = v0;
+        *(uint32_t *)((char *)sd + 324) = v0;
     }
 
     v0 = *(uint32_t *)((char *)s0 + 324);
@@ -38827,7 +38827,7 @@ int isp_csi_show(void *arg1)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000084dc origin=fragment_seed original=csi_core_ops_init */
-int64_t csi_core_ops_init(uintptr_t a0, uintptr_t a1)
+int64_t csi_core_ops_init(uintptr_t sd, uintptr_t req)
 {
     uint32_t *local_10 = 0;
     uintptr_t *s0 = 0;
@@ -38835,19 +38835,19 @@ int64_t csi_core_ops_init(uintptr_t a0, uintptr_t a1)
     uint32_t *s2 = 0;
     uintptr_t v0 = 0;
     uint32_t *v1 = 0;
-    v0 = a0 < -4095;
-    s0 = a0;
-    if (a0 != 0 && v0 != 0) { goto csi_core_ops_init0x68; }	/* valid csi subdev pointer */
+    v0 = sd < -4095;
+    s0 = sd;
+    if (sd != 0 && v0 != 0) { goto csi_core_ops_init0x68; }	/* valid csi subdev pointer */
     local_10 = 0;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_13, t40_1146_47, 408); });
     v0 = -22;
 csi_core_ops_init0x50:
     return (int64_t)v0;
 csi_core_ops_init0x68:
-    s2 = a0 + 592;
-    s1 = a1;
+    s2 = sd + 592;
+    s1 = req;
     local_10 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(a0 + 592, &local_10);
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(sd + 592, &local_10);
     v0 = *(uint32_t *)((char *)s1 + 0);
     if (v0 == 0) { goto csi_core_ops_init0xc8; }
     v0 = *(uint32_t *)((char *)s1 + 4);
@@ -38857,14 +38857,14 @@ csi_core_ops_init0x68:
     v0 = 3;
     *(uint32_t *)((char *)s0 + 4) = v0;
 csi_core_ops_init0xac:
-    a1 = local_10;
+    req = local_10;
 csi_core_ops_init0xb0:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s2);
     v0 = 0;
     goto csi_core_ops_init0x50;
 csi_core_ops_init0xc8:
     v0 = *(uint32_t *)((char *)s0 + 636);
-    a1 = local_10;
+    req = local_10;
     if (v0 == 0) { goto csi_core_ops_init0xb0; }
     v0 = *(uint32_t *)((char *)s0 + 640);
     v1 = 1;
