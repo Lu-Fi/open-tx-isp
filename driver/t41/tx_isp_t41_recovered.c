@@ -6338,7 +6338,8 @@ int64_t tisp_lce_get_show_data(uint32_t a0);
 int32_t tisp_lce_tgain_update(uint32_t channel, uint32_t unused_ev, uint32_t gain_q16, uint32_t unused_hi);
 int64_t tisp_lce_init(uint32_t a0, uintptr_t a1);
 int32_t tisp_lce_deinit(uint32_t a0);
-int32_t tisp_lce_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
+int32_t tisp_lce_param_array_get(uint32_t channel, void *out_buf,
+                                 uint32_t *size_buf);
 int32_t tisp_lce_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_lce_get_debug(void);
 int32_t tisp_defog_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
@@ -6546,7 +6547,7 @@ int32_t tisp_bcsh_ct_update(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t tisp_bcsh_wdr_en(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_dn_params_refresh(uint32_t a0, uint32_t a1);
 int32_t tisp_bcsh_init(uint32_t a0);
-int32_t tisp_bcsh_deinit(uint32_t a0);
+int32_t tisp_bcsh_deinit(uint32_t channel);
 int32_t tisp_bcsh_param_array_get(uint32_t param_id, void *out_buf,
                                   uint32_t *size_buf);
 int32_t tisp_bcsh_param_array_set(uint32_t channel, uint32_t in_buf);
@@ -64019,60 +64020,40 @@ int32_t tisp_wdr_pm_suspend(uint32_t module, uintptr_t save_ptr)
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int64_t tisp_wdr_paixu_part_1(uintptr_t a0, uint32_t a1) __asm__("tisp_wdr_paixu.part.1");
 #endif
-int64_t tisp_wdr_paixu_part_1(uintptr_t a0, uint32_t a1)
+/* OEM tisp_wdr_paixu.part.1: the selection pass of the WDR table sort.
+ * Each pass starts at element (pass & 0xff) and strides through the table
+ * four 16-bit entries at a time, keeping the larger value of every
+ * comparison in the destination slot of the current row.  Both counters
+ * wrap at eight bits. */
+int64_t tisp_wdr_paixu_part_1(uintptr_t table, uint32_t passes)
 {
-    uint32_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint16_t *dest = (uint16_t *)table;
+    uint16_t *scan;
+    uint32_t pass = 0;
+    uint32_t row;
+    uint16_t scan_value;
+    uint16_t dest_value;
 
-    a3 = a0;
-    v0 = 0;
-
-tisp_wdr_paixu_part_10x8:
-    int _bc_v0_1 = v0 != a1;
-    v0 = (uintptr_t)v0 + 1;
-    if (_bc_v0_1) { goto tisp_wdr_paixu_part_10x18; }
-
-    return (int64_t)v0;
-
-    /* asm: 36f6c:	00000000 	nop */
-
-tisp_wdr_paixu_part_10x18:
-    v0 = (uintptr_t)v0 & 255;
-    v1 = (uintptr_t)v0 << 1;
-    v1 = a0 + (uintptr_t)v1;
-    a2 = v0;
-
-tisp_wdr_paixu_part_10x28:
-    t0 = a2 < 225;
-
-    if (t0 != 0) { goto tisp_wdr_paixu_part_10x3c; }
-
-    a3 = a3 + 2;
-    goto tisp_wdr_paixu_part_10x8;
-
-tisp_wdr_paixu_part_10x3c:
-    t1 = *(uint16_t *)((char *)v1 + 0);
-    t0 = *(uint16_t *)((char *)a3 + 0);
-    t2 = t0 < t1;
-
-    if (t2 == 0) { goto tisp_wdr_paixu_part_10x58; }
-
-    *(uint16_t *)((char *)a3 + 0) = t1;
-    *(uint16_t *)((char *)v1 + 0) = t0;
-
-tisp_wdr_paixu_part_10x58:
-    a2 = a2 + 1;
-    a2 = a2 & 255;
-
-    v1 = v1 + 2;
-    goto tisp_wdr_paixu_part_10x28;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    for (;;) {
+        if (pass == passes)
+            return (int64_t)(pass + 1);
+        pass = (pass + 1) & 0xff;
+        scan = (uint16_t *)(table + (pass << 1));
+        row = pass;
+        for (;;) {
+            if (row >= 225)
+                break;
+            scan_value = scan[0];
+            dest_value = dest[0];
+            if (dest_value < scan_value) {
+                dest[0] = scan_value;
+                scan[0] = dest_value;
+            }
+            row = (row + 1) & 0xff;
+            scan += 4;
+        }
+        dest += 4;
+    }
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036fc0 origin=fragment_seed original=tisp_wdr_long_ev_update */
@@ -68181,8 +68162,33 @@ int64_t u3bw(uintptr_t output, uintptr_t input, uint32_t length)
     }
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003a934 origin=fragment_seed original=tisp_wdr_default_reg_refresh */
-int32_t tisp_wdr_default_reg_refresh(uint32_t a0)
+/* Per-channel WDR state shared by the parameter refresh and the array
+ * getter: three opaque words, then the parameter block, the exposure block
+ * and the runtime/hardware-image block. */
+struct t41_wdr_channel {
+    uint32_t reserved[3];
+    uint32_t params;        /* +12: 1836-byte parameter block */
+    uint32_t exposure;      /* +16: 112-byte exposure block */
+    uint32_t runtime;       /* +20: runtime/hardware-output image */
+};
+
+/* Runtime-image tail filled by the default refresh: the 27-curve table and
+ * the 13 nibble pairs the soft-output refresh streams out, plus the byte and
+ * word the closing register write packs together. */
+struct t41_wdr_default_image {
+    uint8_t reserved0[646];
+    uint16_t curve[27];     /* +646: default curve knots */
+    uint8_t reserved1[126];
+    uint8_t ctrl_lo;        /* +826: low half of the closing value */
+    uint8_t reserved2;
+    uint16_t ctrl_hi;       /* +828: low nine bits go to the upper half */
+    uint8_t reserved3[166];
+    uint8_t log2[26];       /* +996: default knot log2 nibbles */
+};
+
+/* OEM tisp_wdr_default_reg_refresh: install the built-in default WDR curve
+ * into the runtime image and, with deghosting enabled, into the hardware. */
+int32_t tisp_wdr_default_reg_refresh(uint32_t channel)
 {
     static const uint16_t default_curve[27] = {
         0, 31, 63, 95, 127, 191, 255, 383, 511,
@@ -68194,23 +68200,23 @@ int32_t tisp_wdr_default_reg_refresh(uint32_t a0)
         5, 5, 5, 5, 6, 6, 7, 7, 7, 7, 7, 7, 7,
         7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
     };
-    uint8_t *info;
-    uint8_t *runtime;
+    struct t41_wdr_channel *wdr;
+    struct t41_wdr_default_image *image;
     uint8_t *params;
     unsigned int i;
 
-    if (a0 >= ARRAY_SIZE(wdr_info))
+    if (channel >= ARRAY_SIZE(wdr_info))
         return -EINVAL;
-    info = (uint8_t *)(uintptr_t)wdr_info[a0];
-    if (!info)
+    wdr = (struct t41_wdr_channel *)(uintptr_t)wdr_info[channel];
+    if (!wdr)
         return -EINVAL;
-    runtime = (uint8_t *)(uintptr_t)*(uint32_t *)(void *)(info + 20);
-    params = (uint8_t *)(uintptr_t)*(uint32_t *)(void *)(info + 12);
-    if (!runtime || !params)
+    image = (struct t41_wdr_default_image *)(uintptr_t)wdr->runtime;
+    params = (uint8_t *)(uintptr_t)wdr->params;
+    if (!image || !params)
         return -EINVAL;
 
-    memcpy(runtime + 646, default_curve, sizeof(default_curve));
-    memcpy(runtime + 996, default_log2, sizeof(default_log2));
+    memcpy(image->curve, default_curve, sizeof(default_curve));
+    memcpy(image->log2, default_log2, sizeof(default_log2));
     deghost_en = params[1827];
 
     if (deghost_en == 1) {
@@ -68231,8 +68237,7 @@ int32_t tisp_wdr_default_reg_refresh(uint32_t a0)
     }
 
     system_reg_write(24620,
-        ((uint32_t)(*(uint16_t *)(void *)(runtime + 828) & 0x01ff) << 16) |
-        runtime[826]);
+        ((uint32_t)(image->ctrl_hi & 0x01ff) << 16) | image->ctrl_lo);
     return 0;
 }
 
@@ -68394,16 +68399,6 @@ int32_t tisp_wdr_hardware_reg_refresh(uint32_t ch)
 
     return 0;
 }
-
-/* Per-channel WDR state shared by the parameter refresh and the array
- * getter: three opaque words, then the parameter block, the exposure block
- * and the runtime/hardware-image block. */
-struct t41_wdr_channel {
-    uint32_t reserved[3];
-    uint32_t params;        /* +12: 1836-byte parameter block */
-    uint32_t exposure;      /* +16: 112-byte exposure block */
-    uint32_t runtime;       /* +20: runtime/hardware-output image */
-};
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003bacc origin=fragment_seed original=tisp_wdr_params_hard_refresh */
 int32_t tisp_wdr_params_hard_refresh(uint32_t channel)
@@ -73777,59 +73772,64 @@ lce_hist_filter_and_judge0x2e0:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000437e4 origin=model_output original=lce_head_tail_search */
-uint32_t lce_head_tail_search(int32_t *arg1, int32_t arg2, int32_t arg3, uint32_t *arg4) {
-    int32_t *v1 = arg1;
-    int32_t t0 = 0;
-    uint32_t *v0 = 0;
-    uint32_t *result;
+/* OEM lce_head_tail_search: walk the 32-bin histogram from the low end until
+ * the head threshold is crossed and from the high end until the tail
+ * threshold is crossed. head comes out as a byte position (four bytes per
+ * bin), tail as a bin index; both are truncated to 8 bits. */
+uint32_t lce_head_tail_search(int32_t *hist, int32_t head_thresh,
+                              int32_t tail_thresh, uint32_t *out)
+{
+    int32_t *cur = hist;
+    int32_t cumulative = 0;
+    uint32_t *pos = 0;
+    uint32_t *head;
 
     /* First loop: head search */
-    int32_t a1_scaled = arg2 << 0xb;
-    int32_t a2_scaled = arg3 << 0xb;
+    int32_t head_limit = head_thresh << 0xb;
+    int32_t tail_limit = tail_thresh << 0xb;
 
     while (1) {
-        t0 += *v1;
-        v0++;
+        cumulative += *cur;
+        pos++;
 
-        if ((uint32_t)a1_scaled < (uint32_t)t0) {
-            result = ((uintptr_t)v0 - 1) & 0xff;
+        if ((uint32_t)head_limit < (uint32_t)cumulative) {
+            head = (uint32_t *)(((uintptr_t)pos - 1) & 0xff);
             break;
         }
 
-        if (v0 == 32) {
-            result = 0;
+        if (pos == 32) {
+            head = 0;
             break;
         }
 
-        v1++;
+        cur++;
     }
 
     /* Second loop: tail search */
-    int32_t a1 = 0;
-    int32_t v1_tail = 31;
-    int32_t *a0 = &arg1[31];
+    int32_t tail_sum = 0;
+    int32_t tail = 31;
+    int32_t *back = &hist[31];
 
     while (1) {
-        if (v1_tail < (int32_t)result) {
-            v1_tail = 31;
+        if (tail < (int32_t)head) {
+            tail = 31;
             break;
         }
 
-        a1 += *a0;
-        a0--;
+        tail_sum += *back;
+        back--;
 
-        if ((uint32_t)a2_scaled < (uint32_t)a1) {
-            v1_tail = v1_tail & 0xff;
+        if ((uint32_t)tail_limit < (uint32_t)tail_sum) {
+            tail = tail & 0xff;
             break;
         }
 
-        v1_tail--;
+        tail--;
     }
 
-    ((void **)arg4)[0] = result;
-    ((void **)arg4)[1] = v1_tail;
-    return result;
+    ((void **)out)[0] = head;
+    ((void **)out)[1] = (void *)(uintptr_t)tail;
+    return (uint32_t)(uintptr_t)head;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000043874 origin=fragment_seed original=lce_hist_method */
@@ -77818,20 +77818,51 @@ tisp_lce_deinit0x74:
 #endif
 }
 
+/* Parameter image exported by tisp_lce_param_array_get: the calibration
+ * block, the state words that follow its pointer, the per-cell statistics
+ * tail and the three mode bytes that close the image. */
+struct t41_lce_param_image {
+    uint8_t calibration[T41_LCE_PARAM_BYTES];
+    uint8_t state[0x160];
+    uint8_t statistics[0x20];
+    uint8_t mode[3];
+};
+
+/* The parts of the LCE state block the parameter image is taken from. Its
+ * first word points at the 348-byte calibration block; the statistics tail
+ * and the mode bytes sit near the end of the state block. */
+struct t41_lce_param_state {
+    uint32_t calibration;
+    uint8_t state[0x160];
+    uint8_t reserved[0x572c - 4 - 0x160];
+    uint8_t statistics[0x20];
+    uint8_t reserved2[0x576c - 0x572c - 0x20];
+    uint8_t mode[3];
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000471a4 origin=fragment_seed original=tisp_lce_param_array_get */
-int32_t tisp_lce_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
+int32_t tisp_lce_param_array_get(uint32_t channel, void *out_buf,
+                                 uint32_t *size_buf)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    uint8_t *s, *out = (uint8_t *)(uintptr_t)a1; int ret = -ENODEV;
-    if (a0 || !a1 || !a2) return -EINVAL;
+    struct t41_lce_param_state *s;
+    struct t41_lce_param_image *image = out_buf;
+    int ret = -ENODEV;
+
+    if (channel || !out_buf || !size_buf)
+        return -EINVAL;
     mutex_lock(&t41_lce_lock);
-    s = t41_lce_object();
+    s = (struct t41_lce_param_state *)(void *)t41_lce_object();
     if (s) {
-        memcpy(out, (void *)(uintptr_t)t41_tmo_le32(s), T41_LCE_PARAM_BYTES);
-        memcpy(out + 0x15c, s + 4, 0x160);
-        memcpy(out + 0x2bc, s + 0x572c, 0x20);
-        memcpy(out + 0x2dc, s + 0x576c, 3);
-        *(uint32_t *)a2 = 0x2df; ret = 0;
+        /* The calibration pointer is stored little-endian in the state. */
+        memcpy(image->calibration, (void *)(uintptr_t)
+               t41_tmo_le32((const unsigned char *)&s->calibration),
+               sizeof(image->calibration));
+        memcpy(image->state, s->state, sizeof(image->state));
+        memcpy(image->statistics, s->statistics, sizeof(image->statistics));
+        memcpy(image->mode, s->mode, sizeof(image->mode));
+        *size_buf = sizeof(*image);
+        ret = 0;
     }
     mutex_unlock(&t41_lce_lock);
     return ret;
@@ -93985,14 +94016,23 @@ int32_t tisp_bcsh_init(uint32_t a0)
 #endif
 }
 
+/* PM hook slots in the shared tpm_cb table used by BCSH. */
+struct t41_bcsh_pm_hooks {
+    uint8_t reserved[216];
+    void *get_regsize;
+    void *suspend;
+    void *resume;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e2f0 origin=fragment_seed original=tisp_bcsh_deinit */
-int32_t tisp_bcsh_deinit(uint32_t a0)
+int32_t tisp_bcsh_deinit(uint32_t channel)
 {
     t41_heapwatch_mark("tisp_bcsh_deinit");
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
+    struct t41_bcsh_pm_hooks *pm_hooks =
+        (struct t41_bcsh_pm_hooks *)(void *)tpm_cb_storage;
 
-    if (a0 != 0)
+    if (channel != 0)
         return -EINVAL;
 
     mutex_lock(&t41_bcsh_lock);
@@ -94000,9 +94040,9 @@ int32_t tisp_bcsh_deinit(uint32_t a0)
         private_kfree((void *)(uintptr_t)bcsh_info);
         bcsh_info = 0;
     }
-    callbacks[216 / 4] = 0;
-    callbacks[220 / 4] = 0;
-    callbacks[224 / 4] = 0;
+    pm_hooks->get_regsize = NULL;
+    pm_hooks->suspend = NULL;
+    pm_hooks->resume = NULL;
     mutex_unlock(&t41_bcsh_lock);
     return 0;
 #else
@@ -109961,61 +110001,31 @@ int dump_isp_info_open(struct inode *inode, struct file *file)
     return single_open(file, t41_isp_status_show, PDE_DATA(inode));
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006fad0 origin=fragment_seed original=ae_process_kthread */
+/* OEM ae_process_kthread: FIFO AE worker. It waits up to 200 ticks for the
+ * AE completion, runs one AE step, and then either kicks the frame-source
+ * worker (vic_start_flag) or records that the AE process has stopped. */
 int64_t ae_process_kthread(void)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *a0 = 0;
-    uintptr_t gp = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct sched_param param = { .sched_priority = 99 };
 
-    local_10 = 99;
-    s0 = (unsigned int *)&private_kthread_should_stop;
-    s1 = (uint32_t *)&private_wait_for_completion_timeout;
-    s2 = (unsigned int *)&tisp_ae_process;
-    v0 = (uintptr_t)sched_setscheduler(current, 1, (void *)(uintptr_t)&local_10); /* gp is thread_info here: *(gp + 0) is current (the recovery read address 0) */
+    sched_setscheduler(current, SCHED_FIFO, &param);
 
-    s0 = s0;
+    for (;;) {
+        if (private_kthread_should_stop())
+            return 0;
 
-ae_process_kthread0x4c:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kthread_should_stop)(a0);
+        wait_for_completion_timeout(
+            (struct completion *)&ae_process_comp, 200);
+        tisp_ae_process(0);
 
-    a0 = (unsigned int *)&ae_process_comp;
-    if (v0 == 0) { goto ae_process_kthread0x78; }
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-ae_process_kthread0x78:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_wait_for_completion_timeout)(&ae_process_comp, 200);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_process)(0);
-
-    v0 = (unsigned int *)&vic_start_flag;
-
-    v1 = *(uint8_t *)((char *)((char *)&vic_start_flag));
-
-    int _bc_v1_12 = v1 == 0;
-    v1 = 1;
-    if (_bc_v1_12) { goto ae_process_kthread0xbc; }
-
-    *(uint8_t *)((char *)v0 + 0) = 0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_complete)(&fs_work_comp);
-
-    goto ae_process_kthread0x4c;
-
-ae_process_kthread0xbc:
-    v0 = (unsigned int *)&ae_process_end_flag;
-
-    *(uint8_t *)((char *)v0 + 0) = v1;
-    goto ae_process_kthread0x4c;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+        if (*(uint8_t *)&vic_start_flag) {
+            *(uint8_t *)&vic_start_flag = 0;
+            private_complete((struct completion *)&fs_work_comp);
+        } else {
+            /* Only the OEM ISR consumes this; the compiled ISR drops it. */
+            *(uint8_t *)&ae_process_end_flag = 1;
+        }
+    }
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006fb98 origin=fragment_seed original=isp_save_cmd_set */
