@@ -35657,7 +35657,6 @@ apical_isp_core_ops_g_ctrl0x184:
     if (a0 == 0) { goto apical_isp_core_ops_g_ctrl0x218; }
 
     /* fragment 68: Branch */
-    v0 = (uintptr_t *)&tisp_get_ae_comp;
     if (a1 == v1) { goto apical_isp_core_ops_g_ctrl0x908; }
 
     /* fragment 69: ConstantLoad */
@@ -35665,7 +35664,6 @@ apical_isp_core_ops_g_ctrl0x184:
 
     /* fragment 70: Branch */
     int _bc_a1_70 = a1 != v0;
-    v0 = (uintptr_t *)&slock_af_hist;
     if (_bc_a1_70) { goto apical_isp_core_ops_g_ctrl0xc50; }
 
     /* fragment 71: Arithmetic */
@@ -35679,7 +35677,6 @@ apical_isp_core_ops_g_ctrl0x184:
 apical_isp_core_ops_g_ctrl0x218:
     /* fragment 73: Branch */
     int _bc_a1_73 = a1 == v0;
-    v0 = (uintptr_t *)&slock_af_hist;
     if (_bc_a1_73) { goto apical_isp_core_ops_g_ctrl0xa40; }
 
     /* fragment 74: ConstantLoad */
@@ -35687,7 +35684,6 @@ apical_isp_core_ops_g_ctrl0x218:
 
     /* fragment 75: Branch */
     int _bc_a1_75 = a1 == v0;
-    v0 = (uintptr_t *)&tisp_g_ev_attr;
     if (_bc_a1_75) { goto apical_isp_core_ops_g_ctrl0x6c0; }
 
     /* fragment 76: Branch */
@@ -35762,7 +35758,6 @@ apical_isp_core_ops_g_ctrl0x238:
     if (a1 == v0) { goto apical_isp_core_ops_g_ctrl0xab0; }
 
     /* fragment 94: Branch */
-    v0 = (uintptr_t *)&tisp_g_ae_min;
     if (a1 == v1) { goto apical_isp_core_ops_g_ctrl0xa8c; }
 
     /* fragment 95: Branch */
@@ -35772,7 +35767,6 @@ apical_isp_core_ops_g_ctrl0x238:
 apical_isp_core_ops_g_ctrl0x2b4:
     /* fragment 96: Branch */
     int _bc_a1_96 = a1 == v0;
-    v0 = (uintptr_t *)&slock_af_hist;
     if (_bc_a1_96) { goto apical_isp_core_ops_g_ctrl0xb78; }
 
     /* fragment 97: ConstantLoad */
@@ -35780,7 +35774,6 @@ apical_isp_core_ops_g_ctrl0x2b4:
 
     /* fragment 98: Branch */
     int _bc_a1_98 = a1 == v0;
-    v0 = (uintptr_t *)&tisp_g_ae_it_max;
     if (_bc_a1_98) { goto apical_isp_core_ops_g_ctrl0xa4c; }
 
     /* fragment 99: Branch */
@@ -35884,7 +35877,6 @@ apical_isp_core_ops_g_ctrl0x364:
 
     /* fragment 123: Branch */
     int _bc_v0_123 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_g_af_metric;
     if (_bc_v0_123) { goto apical_isp_core_ops_g_ctrl0x694; }
 
     /* fragment 124: ConstantLoad */
@@ -36097,7 +36089,6 @@ apical_isp_core_ops_g_ctrl0x4bc:
 
 apical_isp_core_ops_g_ctrl0x4f0:
     /* fragment 175: Branch */
-    v0 = (uintptr_t *)&tisp_get_bcsh_hue;
     if (a1 == v1) { goto apical_isp_core_ops_g_ctrl0xbfc; }
 
     /* fragment 176: ConstantLoad */
@@ -36164,7 +36155,6 @@ apical_isp_core_ops_g_ctrl0x510:
 
     /* fragment 192: Branch */
     int _bc_a1_192 = a1 == v0;
-    v0 = (uintptr_t *)&tisp_g_draw_block_attr;
     if (_bc_a1_192) { goto apical_isp_core_ops_g_ctrl0xe84; }
 
     /* fragment 193: Branch */
@@ -36503,7 +36493,6 @@ apical_isp_core_ops_g_ctrl0x85c:
 
 apical_isp_core_ops_g_ctrl0x878:
     /* fragment 268: Arithmetic */
-    v0 = (uintptr_t *)&slock_af_hist;
     a0 = s0 + 4;
 
     /* fragment 269: Branch */
@@ -36513,7 +36502,6 @@ apical_isp_core_ops_g_ctrl0x878:
 
 apical_isp_core_ops_g_ctrl0x888:
     /* fragment 270: Arithmetic */
-    v0 = (uintptr_t *)&slock_af_hist;
     a0 = s0 + 4;
 
     /* fragment 271: Branch */
@@ -36575,7 +36563,6 @@ apical_isp_core_ops_g_ctrl0x908:
     a0 = 0;
 
     /* fragment 285: Branch */
-    v0 = (uintptr_t *)&tisp_get_ae_comp;
     goto apical_isp_core_ops_g_ctrl0xc08;
 
 apical_isp_core_ops_g_ctrl0x918:
@@ -36689,7 +36676,6 @@ apical_isp_core_ops_g_ctrl0xa74:
 
 apical_isp_core_ops_g_ctrl0xa7c:
     /* fragment 311: Arithmetic */
-    v0 = (uintptr_t *)&slock_af_hist;
     a0 = s0 + 4;
 
     /* fragment 312: Branch */
@@ -36756,7 +36742,6 @@ apical_isp_core_ops_g_ctrl0xadc:
     local_1e = v0;
     v0 = *(uint8_t *)((char *)s1 + 1049);
     local_1f = v0;
-    v0 = (uintptr_t *)&private_copy_to_user;
     v0 = v0;
 
     /* fragment 323: CallSetup */
@@ -36817,7 +36802,6 @@ apical_isp_core_ops_g_ctrl0xb84:
 
 apical_isp_core_ops_g_ctrl0xbac:
     /* fragment 332: Arithmetic */
-    v0 = (uintptr_t *)&slock_af_hist;
     a0 = s0 + 4;
 
     /* fragment 333: Branch */
@@ -36845,12 +36829,10 @@ apical_isp_core_ops_g_ctrl0xbcc:
 
 apical_isp_core_ops_g_ctrl0xbe8:
     /* fragment 338: Arithmetic */
-    v0 = (uintptr_t *)&tisp_get_ae_luma;
     a1 = (uint32_t *)&local_10;
     a0 = 0;
 
     /* fragment 339: Branch */
-    v0 = (uintptr_t *)&tisp_get_ae_luma;
     goto apical_isp_core_ops_g_ctrl0xc08;
 
 apical_isp_core_ops_g_ctrl0xbfc:
