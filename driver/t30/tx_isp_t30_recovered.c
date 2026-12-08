@@ -36014,10 +36014,9 @@ int32_t AE_fsm_switch_state(int32_t *arg1, int32_t arg2)
 }
 
 /* OEM AE_fsm_process_state (ko 0x2e910) */
-int32_t AE_fsm_process_state(int32_t *fsm_ptr)
+int32_t AE_fsm_process_state(int32_t *arg1)
 {
-	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
-	int32_t state = fsm->state;
+	int32_t state = arg1[1];
 
 	while (1) {
 		if (state == 4)
@@ -36029,34 +36028,33 @@ int32_t AE_fsm_process_state(int32_t *fsm_ptr)
 		else
 			state = 1;
 
-		AE_fsm_switch_state(fsm_ptr, state);
+		AE_fsm_switch_state(arg1, state);
 	}
 }
 
 /* OEM AE_fsm_process_event (ko 0x2e98c) */
-int32_t AE_fsm_process_event(int32_t *fsm_ptr, int32_t event)
+int32_t AE_fsm_process_event(int32_t *arg1, int32_t arg2)
 {
-	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
 	int32_t new_state;
 
-	if (event == 15) {
-		if (fsm->state != 2)
+	if (arg2 == 15) {
+		if (arg1[1] != 2)
 			return 0;
 		new_state = 1;
-	} else if (event == 16) {
-		if (fsm->state != 1)
+	} else if (arg2 == 16) {
+		if (arg1[1] != 1)
 			return 0;
 		new_state = 2;
 	} else {
-		if (event != 1)
+		if (arg2 != 1)
 			return 0;
-		if (fsm->state != 2)
+		if (arg1[1] != 2)
 			return 0;
 		new_state = 4;
 	}
 
-	AE_fsm_switch_state(fsm_ptr, new_state);
-	AE_fsm_process_state(fsm_ptr);
+	AE_fsm_switch_state(arg1, new_state);
+	AE_fsm_process_state(arg1);
 	return 1;
 }
 
