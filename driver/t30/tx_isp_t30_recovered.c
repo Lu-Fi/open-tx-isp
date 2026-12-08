@@ -2496,6 +2496,19 @@ struct tx_isp_t30_sensor_fps_view {
 	u8 reserved0d0[0x100 - 0xd0];
 	u8 exposure_lut[1];
 };
+/* ISP context as used by scene_mode */
+struct tx_isp_t30_scene_view {
+	u8 reserved000[0x50];
+	u16 base_value;			/* 0x50 */
+	u8 reserved052[0xf96 - 0x52];
+	u8 preset_valid;		/* 0xf96 */
+	u8 reserved0f97;
+	u16 preset[9];			/* 0xf98 */
+	u8 reserved0aa[0x1034 - 0xfaa];
+	u16 scene_gain;			/* 0x1034 */
+	u8 reserved1036[0x14fa - 0x1036];
+	u16 scene;			/* 0x14fa */
+};
 struct apical_sbus_dev {
 	uint32_t flags;
 	uint32_t pad[2];
@@ -2705,6 +2718,13 @@ struct tx_isp_t30_subdev_video_ops {
 struct tx_isp_t30_subdev_internal_ops {
 	int (*activate_module)(struct tx_isp_t30_subdev *sd);
 	int (*slake_module)(struct tx_isp_t30_subdev *sd);
+};
+
+/* Sensor-ops table behind tx_isp_t30_subdev_ops.sensor (callbacks at +0 and +8) */
+struct tx_isp_t30_sensor_ops_view {
+	void *release_all_sensor;
+	void *reserved04;
+	void *ioctl;
 };
 
 struct tx_isp_t30_subdev_ops {
@@ -8347,15 +8367,16 @@ int vic_core_s_stream(struct tx_isp_t30_subdev *sd, int enable)
 	return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000518 origin=model_output original=vic_sensor_ops_ioctl */
+/* OEM vic_sensor_ops_ioctl (ko 0x518) */
 int vic_sensor_ops_ioctl(void *file, unsigned int cmd)
 {
-	void *vic;
+	struct tx_isp_t30_subdev *sd = file;
+	struct tx_isp_t30_subdev *vic;
 
-	if (!file || (unsigned long)file >= 0xfffff001UL)
+	if (!sd || (unsigned long)sd >= 0xfffff001UL)
 		return 0;
 
-	vic = *(void **)((char *)file + 0xd4);
+	vic = sd->dev_priv;
 	if (!vic || (unsigned long)vic >= 0xfffff001UL)
 		return 0;
 
@@ -8366,7 +8387,7 @@ int vic_sensor_ops_ioctl(void *file, unsigned int cmd)
 		 * *(int **)(byte at vic+0xb8) and stored to that byte value as an
 		 * address (#451 C).
 		 */
-		writel(0x10, *(void __iomem **)((char *)vic + 0xb8));
+		writel(0x10, vic->base);
 		return 0;
 	case 0x200000d:
 		return tx_isp_vic_start(vic);
@@ -12145,7 +12166,7 @@ isp_core_tuning_deinit0x18:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000a130 origin=fragment_seed original=ispcore_sensor_ops_release_all_sensor */
+/* OEM ispcore_sensor_ops_release_all_sensor (ko 0xa130) */
 int32_t ispcore_sensor_ops_release_all_sensor(uintptr_t a0)
 {
 	/*
@@ -12176,32 +12197,35 @@ int32_t ispcore_sensor_ops_release_all_sensor(uintptr_t a0)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000a1b4 origin=model_output original=ispcore_sensor_ops_ioctl */
+/* OEM ispcore_sensor_ops_ioctl (ko 0xa1b4) */
 int ispcore_sensor_ops_ioctl(void *file, unsigned int cmd, void *arg)
 {
-    void **ptr = (void **)((char *)file + 0x38);
-    void **end = (void **)((char *)file + 0x78);
-    int ret = 0;
+	struct tx_isp_t30_subdev *parent = file;
+	struct tx_isp_t30_module **ptr = parent->module.submods;
+	struct tx_isp_t30_module **end = ptr + ARRAY_SIZE(parent->module.submods);
+	int ret = 0;
 
-    while (ptr != end) {
-        void *dev = *ptr;
-        if (dev) {
-            void *ops = *(void **)((char *)dev + 0xc4);
-            void *ops2 = *(void **)((char *)ops + 0xc);
-            if (ops2) {
+	while (ptr != end) {
+		struct tx_isp_t30_subdev *dev = (struct tx_isp_t30_subdev *)*ptr;
+
+		if (dev) {
+			struct tx_isp_t30_sensor_ops_view *ops2 = dev->ops->sensor;
+
+			if (ops2) {
 				int (*fn)(void *, unsigned int, void *) =
-					*(int (**)(void *, unsigned int, void *))((char *)ops2 + 8);
-                if (fn) {
-                    ret = fn(dev, cmd, arg);
-                    if (ret != 0 && ret != -515)
-                        break;
-                }
-            }
-        }
-        ptr++;
-        ret = 0;
-    }
-    return ret;
+					(int (*)(void *, unsigned int, void *))ops2->ioctl;
+
+				if (fn) {
+					ret = fn(dev, cmd, arg);
+					if (ret != 0 && ret != -515)
+						break;
+				}
+			}
+		}
+		ptr++;
+		ret = 0;
+	}
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a240 origin=fragment_seed original=ispcore_link_setup */
@@ -12825,30 +12849,31 @@ int32_t isp_info_show(struct seq_file *m)
 	return total;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000b470 origin=model_output original=ispcore_sync_sensor_attr */
+/* OEM ispcore_sync_sensor_attr (ko 0xb470) */
 int32_t ispcore_sync_sensor_attr(void *subdev, void *video_in)
 {
-	void *core;
+	struct tx_isp_t30_subdev *sd = subdev;
+	struct tx_isp_t30_core_video_view *core;
 	void *attr;
 
-	if (!subdev || IS_ERR(subdev)) {
+	if (!sd || IS_ERR(sd)) {
 		isp_printf(2, "The parameter is invalid!\n");
 		return -EINVAL;
 	}
 
-	core = *(void **)((char *)subdev + 0xd4);
+	core = sd->dev_priv;
 	if (!core || IS_ERR(core)) {
 		isp_printf(2, "The parameter is invalid!\n");
 		return -EINVAL;
 	}
 
 	if (!video_in) {
-		memset((char *)core + 0xec, 0, 0x48);
+		memset(&core->vin, 0, 0x48);
 		return 0;
 	}
 
-	memcpy((char *)core + 0xec, video_in, 0x48);
-	attr = *(void **)((char *)core + 0x120);
+	memcpy(&core->vin, video_in, 0x48);
+	attr = core->vin.attr;
 	if (!attr || IS_ERR(attr))
 		return -EINVAL;
 	*(u16 *)(stab + 0x1a) = *(u16 *)((char *)attr + 0x78);
@@ -13752,16 +13777,17 @@ static void tx_isp_t30_set_raw_output_format(u32 pattern)
 static int tx_isp_t30_ispcore_get_format(void *pad, void *data)
 {
 	struct tx_isp_t30_frame_image_format *fmt = data;
-	void *chan;
+	struct tx_isp_t30_subdev_pad *outpad = pad;
+	struct tx_isp_t30_core_output_channel *chan;
 	void *core;
 	u32 end;
 
-	if (!pad || IS_ERR(pad) || !fmt)
+	if (!outpad || IS_ERR(outpad) || !fmt)
 		return 0;
-	chan = *(void **)((char *)pad + 0x20);
+	chan = outpad->priv;
 	if (!chan || IS_ERR(chan))
 		return 0;
-	core = *(void **)((char *)chan + 0x58);
+	core = chan->core;
 	if (!core || IS_ERR(core) || *(u32 *)((char *)core + 0x160) != 1) {
 		memcpy(fmt, chan, sizeof(*fmt));
 		return 0;
@@ -13769,10 +13795,10 @@ static int tx_isp_t30_ispcore_get_format(void *pad, void *data)
 	end = *(u32 *)((char *)core + 0x150);
 	if (end >= ARRAY_SIZE(tx_isp_t30_isp_output_fmt))
 		end = ARRAY_SIZE(tx_isp_t30_isp_output_fmt) - 1;
-	fmt->pix.width = *(u32 *)((char *)chan + 0x04);
-	fmt->pix.height = *(u32 *)((char *)chan + 0x08);
+	fmt->pix.width = chan->fmt.pix.width;
+	fmt->pix.height = chan->fmt.pix.height;
 	fmt->pix.pixelformat = tx_isp_t30_isp_output_fmt[end].fourcc;
-	fmt->pix.sizeimage = *(u32 *)((char *)chan + 0x18);
+	fmt->pix.sizeimage = chan->fmt.pix.sizeimage;
 	fmt->crop_enable = 0;
 	fmt->scaler_enable = 0;
 	return 0;
@@ -23175,11 +23201,9 @@ int32_t tx_isp_notify(void *module, uint32_t event, void *data)
 			continue;
 
 		if (event_class == 0x01000000 && sd->ops->core)
-			handler = *(int (**)(void *, unsigned int, void *))
-				  ((char *)sd->ops->core + 0x14);
+			handler = ((struct tx_isp_t30_subdev_core_ops *)sd->ops->core)->ioctl;
 		else if (event_class == 0x02000000 && sd->ops->sensor)
-			handler = *(int (**)(void *, unsigned int, void *))
-				  ((char *)sd->ops->sensor + 0x8);
+			handler = ((struct tx_isp_t30_sensor_ops_view *)sd->ops->sensor)->ioctl;
 
 		if (!handler)
 			continue;
@@ -30577,9 +30601,11 @@ int32_t register_value(void *api, char value, char direction, uint32_t *result_o
 	return 5;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000023c64 origin=model_output original=scene_mode */
+/* OEM scene_mode (ko 0x23c64) */
 int32_t scene_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
 {
+    struct tx_isp_t30_scene_view *view = arg1;
+    struct stab_t *state = (struct stab_t *)stab;
     int32_t *result;
     int32_t s6;
     int32_t *s2;
@@ -30595,21 +30621,21 @@ int32_t scene_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
     if (arg3 != 0) {
         result = 2;
         if (arg3 == 1) {
-            *arg4 = *(uint16_t *)((char *)arg1 + 0x14fa);
+            *arg4 = view->scene;
             return 0;
         }
         return result;
     }
 
-    *(uint16_t *)((char *)arg1 + 0x14fa) = (uint16_t)arg2;
+    view->scene = (uint16_t)arg2;
 
     cmd_ret = apical_command(3, 0x56, 0x25, 0, arg4);
     s6 = cmd_ret;
 
-    *(uint8_t *)(((char *)&stab + 0x4)) = 0;
-    *(uint8_t *)(((char *)&stab + 0x5)) = 0;
-    *(uint8_t *)(((char *)&stab + 0x6)) = 0;
-    *(uint16_t *)(((char *)&stab + 0x1a)) = 0xffff;
+    state->global_manual_sensor_analog_gain = 0;
+    state->global_manual_sensor_digital_gain = 0;
+    state->global_manual_isp_digital_gain = 0;
+    state->global_max_integration_time = 0xffff;
 
     s6 = (cmd_ret == 0) ? 1 : 0;	/* vendor 2341c sltiu s6,s6,1 (unsigned) */
 
@@ -30619,13 +30645,13 @@ int32_t scene_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
     apical_command(3, 0x61, 0x15, 0, arg4);
     apical_command(3, 0x62, 0x64, 0, arg4);
 
-    *(uint8_t *)((char *)arg1 + 0xf96) = 0;
+    view->preset_valid = 0;
 
     s2 = 0;
     if (apical_command(4, 0x79, 0x80, 0, arg4) == 0)
         s2 = s6;
 
-    *(uint16_t *)((char *)arg1 + 0x1034) = 0x80;
+    view->scene_gain = 0x80;
     result = 2;
 
     if ((unsigned int)(arg2 - 0x40) >= 0xf)
@@ -30640,10 +30666,10 @@ int32_t scene_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
     case 0x43:
         goto label_23f8c;
     case 0x45:
-        val = *(uint16_t *)((char *)arg1 + 0x50) << 1;
+        val = view->base_value << 1;
         goto label_23dc8;
     case 0x46:
-        val = *(uint16_t *)((char *)arg1 + 0x50) / 0x64;
+        val = view->base_value / 0x64;
         goto label_23dc8;
     case 0x47:
         s0 = 0;
@@ -30654,12 +30680,12 @@ int32_t scene_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
         result = 0;
         goto label_23f5c;
     case 0x48:
-        *(uint8_t *)(((char *)&stab + 0x4)) = 1;
-        *(uint8_t *)(((char *)&stab + 0x1c)) = 1;
-        *(uint8_t *)(((char *)&stab + 0x5)) = 1;
-        *(uint8_t *)(((char *)&stab + 0x1e)) = 1;
-        *(uint8_t *)(((char *)&stab + 0x6)) = 1;
-        *(uint8_t *)(((char *)&stab + 0x20)) = 1;
+        state->global_manual_sensor_analog_gain = 1;
+        state->global_sensor_analog_gain = 1;
+        state->global_manual_sensor_digital_gain = 1;
+        state->global_sensor_digital_gain = 1;
+        state->global_manual_isp_digital_gain = 1;
+        state->global_isp_digital_gain = 1;
         result = apical_command(3, 0x5b, 0x8c, 0, arg4);
         if (result != 0)
             return 5;
@@ -30679,19 +30705,19 @@ int32_t scene_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
             return 5;
         goto label_23f5c;
     case 0x4b:
-        *(uint8_t *)(((char *)&stab + 0x4)) = 1;
-        *(uint8_t *)(((char *)&stab + 0x1c)) = 1;
-        *(uint8_t *)(((char *)&stab + 0x5)) = 1;
-        *(uint8_t *)(((char *)&stab + 0x1e)) = 1;
-        *(uint8_t *)(((char *)&stab + 0x6)) = 1;
-        *(uint8_t *)(((char *)&stab + 0x20)) = 1;
-        *(uint16_t *)(((char *)&stab + 0x1a)) = *(uint16_t *)((char *)arg1 + 0x50) << 1;
+        state->global_manual_sensor_analog_gain = 1;
+        state->global_sensor_analog_gain = 1;
+        state->global_manual_sensor_digital_gain = 1;
+        state->global_sensor_digital_gain = 1;
+        state->global_manual_isp_digital_gain = 1;
+        state->global_isp_digital_gain = 1;
+        state->global_max_integration_time = view->base_value << 1;
         goto label_23d90;
     case 0x4c:
-        *(uint16_t *)((char *)arg1 + 0x1034) = 0x9a;
+        view->scene_gain = 0x9a;
         goto label_23d90;
     case 0x4d:
-        *(uint16_t *)(((char *)&stab + 0x1a)) = *(uint16_t *)((char *)arg1 + 0x50);
+        state->global_max_integration_time = view->base_value;
         s0 = 0;
         if (apical_command(3, 0x61, 0x14, 0, arg4) == 0)
             s0 = s2;
@@ -30700,7 +30726,7 @@ int32_t scene_mode(void *arg1, int32_t arg2, char arg3, int32_t *arg4)
             return 5;
         goto label_23f5c;
     case 0x4e:
-        *(uint16_t *)(((char *)&stab + 0x1a)) = *(uint16_t *)((char *)arg1 + 0x50);
+        state->global_max_integration_time = view->base_value;
         goto label_23f8c;
     default:
         return result;
@@ -30716,14 +30742,14 @@ label_23f5c:
     goto label_23d90;
 
 label_23dc8:
-    *(uint16_t *)(((char *)&stab + 0x1a)) = val;
+    state->global_max_integration_time = val;
     goto label_23d90;
 
 label_23f8c:
-    *(uint8_t *)((char *)arg1 + 0xf96) = 1;
+    view->preset_valid = 1;
     ptr = (uint8_t *)(int32_t *)_GET_UCHAR_PTR(0xe8);
     for (i = 0; i < 9; i++) {
-        *(uint16_t *)((char *)arg1 + 0xf98 + i * 2) = (uint16_t)ptr[i];
+        view->preset[i] = (uint16_t)ptr[i];
     }
     goto label_23d90;
 
