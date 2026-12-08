@@ -16159,14 +16159,14 @@ int32_t raise_semaphore(uintptr_t a0)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000108b0 origin=fragment_seed original=wait_semaphore */
-int32_t wait_semaphore(uintptr_t a0, uint32_t a1)
+/* OEM wait_semaphore (ko 0x108b0) */
+int32_t wait_semaphore(uintptr_t sem_ref, uint32_t timeout_ms)
 {
-    struct semaphore *sem = *(struct semaphore **)a0;
+	struct semaphore *sem = *(struct semaphore **)sem_ref;
 
-    if (!sem)
-        return -EINVAL;
-    return down_timeout(sem, msecs_to_jiffies(a1));
+	if (!sem)
+		return -EINVAL;
+	return down_timeout(sem, msecs_to_jiffies(timeout_ms));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010930 origin=model_output original=sensor_hw_reset_enable */
@@ -29656,20 +29656,22 @@ int32_t awb_temperature(void *ctx, int32_t unused_value, char direction, int32_t
 }
 #line 33315
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000022570 origin=fragment_seed original=awb_roi */
-int32_t awb_roi(uintptr_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
+/* OEM awb_roi (ko 0x22570) */
+int32_t awb_roi(uintptr_t isp, uint32_t roi, uint32_t mode, uintptr_t value)
 {
-    /* #189: OEM 0x22570: mode 0 (set) is a tail call of awb_roi.part.2(a0, a1, a3) (`jr t9` with the `move a2,a3` delay
-     * slot; the lift dropped it, so the ROI was never applied and the function returned 0); mode 1 (get) reads
-     * the ROI word at +3804 and returns 0; any other mode returns 2 (the lift returned 0 for all). */
-    a2 &= 255;
-    if (a2 == 0)
-        return awb_roi_part_2((void *)a0, (int32_t)a1, (int32_t *)a3);
-    if (a2 == 1) {
-        *(uint32_t *)a3 = ((struct t20_isp_ctx *)a0)->awb.roi;
-        return 0;
-    }
-    return 2;
+	/*
+	 * #189: OEM 0x22570: mode 0 (set) is a tail call of awb_roi.part.2(isp, roi, value) (`jr t9` with the
+	 * `move a2,a3` delay slot; the lift dropped it, so the ROI was never applied and the function returned 0);
+	 * mode 1 (get) reads the ROI word at +3804 and returns 0; any other mode returns 2.
+	 */
+	mode &= 255;
+	if (mode == 0)
+		return awb_roi_part_2((void *)isp, (int32_t)roi, (int32_t *)value);
+	if (mode == 1) {
+		*(uint32_t *)value = ((struct t20_isp_ctx *)isp)->awb.roi;
+		return 0;
+	}
+	return 2;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000225ac origin=model_output original=awb_range_low */
@@ -37513,11 +37515,12 @@ int32_t sensor_stop_calibrate(void)
 	return state;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000031d90 origin=model_output original=ae_initialize */
-int32_t ae_initialize(int32_t *arg1)
+/* OEM ae_initialize (ko 0x31d90) */
+int32_t ae_initialize(int32_t *fsm_ptr)
 {
 	uint32_t address = 0x1e00;
 
+	/* Fill the byte table 0x1e00..0x1ee0 (15-byte rows) with 0x0f. */
 	do {
 		uint32_t end = address + 15;
 
@@ -37533,8 +37536,8 @@ int32_t ae_initialize(int32_t *arg1)
 		} while (address != end);
 	} while (address != 0x1ee1);
 
-	arg1[3] = 8;
-	return AE_request_interrupt(arg1, 8);
+	fsm_ptr[3] = 8;
+	return AE_request_interrupt(fsm_ptr, 8);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000031e78 origin=fragment_seed original=ae_read_full_histogram_data */
