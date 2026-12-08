@@ -464,23 +464,32 @@ static inline u32 t32_ae_long_target(t32_u64 x, const u8 *tab, const u8 *y, u32 
 				  t32_st16(y, 2 * s1), t32_st16(y, 2 * s1 + 2));
 }
 
-static inline u32 t32_ae_calc_convergence_speed(const u8 *p, u8 *h1p, u8 *h2p, u32 a3, u32 arg4,
-						u32 total, const struct t32_ae_ops *ops)
+/*
+ * tisp_ae_calc_convergence_speed: add boost * ratio^2 / 128 (in the frame's
+ * fixed point) to the down / up step histories of a channel.  A ratio above
+ * the remaining headroom (sum_limit - history) is limited to it.  p holds the
+ * two u32 ratios of the frame; hist_dn / hist_up are the 16 bit step words.
+ * Returns the new up history before the 16 bit store (the caller drops it).
+ */
+static inline u32 t32_ae_calc_convergence_speed(const u8 *p, u8 *hist_dn, u8 *hist_up,
+						u32 boost, u32 shift, u32 sum_limit,
+						const struct t32_ae_ops *ops)
 {
-	u32 sh = arg4 & 0xffff, k = (a3 & 0xffff) << (sh & 31);
-	u32 p0 = t32_ld32(p, 0), p1 = t32_ld32(p, 4);
-	u32 h1 = t32_st16(h1p, 0), h2 = t32_st16(h2p, 0), s3 = 128U << (sh & 31), x = p0, y = p1, v;
+	u32 sh = shift & 0xffff, boost_q = (boost & 0xffff) << (sh & 31);
+	u32 ratio0 = t32_ld32(p, 0), ratio1 = t32_ld32(p, 4);
+	u32 h_dn = t32_st16(hist_dn, 0), h_up = t32_st16(hist_up, 0), scale = 128U << (sh & 31);
+	u32 lim0 = ratio0, lim1 = ratio1, h_new;
 
-	if (total < p0 + h1)
-		x = total - h1;
-	if (total < p1 + h2)
-		y = total - h2;
-	v = h1 + ops->div32(sh, ops->mult3_32(sh, k, x, x), s3);
-	t32_wr16(h1p, 0, v);
-	h2 = t32_st16(h2p, 0);
-	v = h2 + ops->div32(sh, ops->mult3_32(sh, k, y, y), s3);
-	t32_wr16(h2p, 0, v);
-	return v;
+	if (sum_limit < ratio0 + h_dn)
+		lim0 = sum_limit - h_dn;
+	if (sum_limit < ratio1 + h_up)
+		lim1 = sum_limit - h_up;
+	h_new = h_dn + ops->div32(sh, ops->mult3_32(sh, boost_q, lim0, lim0), scale);
+	t32_wr16(hist_dn, 0, h_new);
+	h_up = t32_st16(hist_up, 0);	/* reload: hist_dn and hist_up may alias */
+	h_new = h_up + ops->div32(sh, ops->mult3_32(sh, boost_q, lim1, lim1), scale);
+	t32_wr16(hist_up, 0, h_new);
+	return h_new;
 }
 
 /* stat: vendor e15d8[ch], st: e1588[ch]; outputs *mean, ratio[2], wsum[2] */

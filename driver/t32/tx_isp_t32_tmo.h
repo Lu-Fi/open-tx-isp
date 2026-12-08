@@ -47,20 +47,20 @@ static inline int t32_tmo_sdiv(int n, int d)
 	return n / d;
 }
 
-/* tisp_tmo_log2: number of doublings of 2 (at most 17) until a0 + step reaches a1, 0 when a0 >= a1 (both 16 bit) */
-static inline u32 t32_tmo_log2(u32 a0, u32 a1)
+/* tisp_tmo_log2: number of doublings of 2 (at most 17) until lo + step reaches hi, 0 when lo >= hi (both 16 bit) */
+static inline u32 t32_tmo_log2(u32 lo, u32 hi)
 {
-	u32 step = 2, n = 0;
+	u32 step = 2, shift = 0;
 
-	a0 &= 0xffffU;
-	a1 &= 0xffffU;
-	if (a0 >= a1)
+	lo &= 0xffffU;
+	hi &= 0xffffU;
+	if (lo >= hi)
 		return 0;
 	for (;;) {
 		step &= 0xffffU;
-		n = (n + 1) & 0xffU;
-		if (((a0 + step) & 0xffffU) >= a1 || n == 17U)
-			return n;
+		shift = (shift + 1) & 0xffU;
+		if (((lo + step) & 0xffffU) >= hi || shift == 17U)
+			return shift;
 		step <<= 1;
 	}
 }
@@ -1607,23 +1607,33 @@ static inline void t32_adr_faceae_refresh(u8 *e3500, u32 flag, u8 *e34e8, const 
 	memcpy(e3248, tab, 672);
 }
 
+/* the phase / status words of the 64 byte channel record that the two TMO interrupt handlers update */
+struct t32_tmo_irq_words {
+	u8 pad0[44];
+	u16 tmo_phase;		/* +44: 1 / 2 phase counter of tisp_tmo_interrupt_static (bit 9) */
+	u16 fbf_phase;		/* +46: 1 / 2 phase counter of tisp_tmo_fbf_interrupt_calc (bit 31) */
+	u16 pad48;
+	u16 adr_flag;		/* +50: set to 1 by the bit 9 handler; the param setters clear it after an ADR mode */
+};
+
 /*
  * tisp_tmo_fbf_interrupt_calc (ch): with the stat byte 385 of channel ch set to 1, tmo_soft_process of the current
- * channel cur (t32_data_e3504) runs first.  Then, always, the record of cur: u16 +46 =
- * (+46 + 1) & 0xffff, or 1 when that is 2 or more, u16 +44 = u16 +50 = 0, t32_data_d8b34 = 1, returns 1.
+ * channel cur (t32_data_e3504) runs first.  Then, always, the record of cur: fbf_phase = (fbf_phase + 1) & 0xffff,
+ * or 1 when that is 2 or more; tmo_phase and adr_flag are cleared, t32_data_d8b34 = 1, returns 1.
  */
 static inline int t32_tmo_fbf_interrupt_calc(const u8 *st_ch, u8 *rec_cur, u32 *d8b34, void (*soft)(void *, u32), void *cb, u32 cur)
 {
-	u32 n;
+	struct t32_tmo_irq_words *rec = (struct t32_tmo_irq_words *)rec_cur;
+	u32 phase;
 
 	if (st_ch[385] == 1)
 		soft(cb, cur);
-	n = ((u32)*(u16 *)(rec_cur + 46) + 1U) & 0xffffU;
-	if (!(n < 2U))
-		n = 1;
-	*(u16 *)(rec_cur + 46) = (u16)n;
-	*(u16 *)(rec_cur + 44) = 0;
-	*(u16 *)(rec_cur + 50) = 0;
+	phase = ((u32)rec->fbf_phase + 1U) & 0xffffU;
+	if (phase >= 2U)
+		phase = 1;
+	rec->fbf_phase = (u16)phase;
+	rec->tmo_phase = 0;
+	rec->adr_flag = 0;
 	*d8b34 = 1;
 	return 1;
 }
@@ -2478,26 +2488,39 @@ static inline void t32_tmo_adr_reg_write_every(const u8 *blk, const u8 *ctx, int
 
 /* ---- phase 13a: adr_algorithm ---- */
 
+/* halfword view of the ADR segment block at ctx + 8754 (the layout of t41_adr_seg_view) */
+struct t32_tmo_adr_seg {
+	u16 seg[6];		/* +0..+10: o[p + 1] - o[p] */
+	u16 pad;		/* +12: not accessed here */
+	u16 sum01;		/* +14: seg[0] + seg[1] */
+	u16 sum23;		/* +16: seg[2] + seg[3] */
+	u16 seg4_copy;		/* +18: copy of seg[4] */
+	u16 seg5_copy;		/* +20: copy of seg[5] */
+};
+
 /*
- * tisp_tmo_adr_algorithm (ch): ctx = the channel's context.  tmp = the 7 u16 of t32_data_c04b8 (copied: memcpy 14 bytes); tisp_tmo_adr_interp1_short
- * (xs = ctx + 9272 (129 s16), ys = t32_data_d87a0 (129 s16), in = tmp, out, 129, 7) gives 7 values o[0..6]; ctx u16 [8754 + 2 p] = o[p + 1] - o[p]
- * for p = 0 .. 5; then ctx16[8772] = ctx16[8762], ctx16[8774] = ctx16[8764], ctx16[8768] = ctx16[8754] + ctx16[8756], ctx16[8770] =
- * ctx16[8758] + ctx16[8760] (u16 arithmetic, offsets in bytes); then tisp_tmo_adr_fpga (ch) (hook), return 0.  Dropped: the vendor's printk
- * every 1000th call (t32_data_e3516 % 1000 == 0; e3516 is a counter u16 only read here).
+ * tisp_tmo_adr_algorithm (ch): ctx = the channel's context.  points = the 7 u16 of t32_data_c04b8 (copied: memcpy 14 bytes);
+ * tisp_tmo_adr_interp1_short (xs = the 129 s16 gamma axis at ctx + 9272, ys = t32_data_d87a0 (129 s16), in = points, vals, 129, 7)
+ * gives 7 values vals[0..6]; seg->seg[p] = vals[p + 1] - vals[p] for p = 0 .. 5; then seg->seg4_copy = seg->seg[4],
+ * seg->seg5_copy = seg->seg[5], seg->sum01 = seg->seg[0] + seg->seg[1], seg->sum23 = seg->seg[2] + seg->seg[3] (u16 arithmetic);
+ * then tisp_tmo_adr_fpga (ch) (hook), return 0.  Dropped: the vendor's printk every 1000th call (t32_data_e3516 % 1000 == 0;
+ * e3516 is a counter u16 only read here).
  */
 static inline void t32_tmo_adr_algorithm(u8 *ctx, const s16 *c04b8, const s16 *d87a0, void (*fpga)(void *, int), void *cb, int ch)
 {
-	s16 tmp[7], o[7];
+	struct t32_tmo_adr_seg *seg = (struct t32_tmo_adr_seg *)(ctx + 8754);
+	const s16 *xs = (const s16 *)(ctx + 9272);
+	s16 points[7], vals[7];
 	int p;
 
-	memcpy(tmp, c04b8, 14);
-	t32_tmo_adr_interp1_short((const s16 *)(ctx + 9272), d87a0, tmp, o, 129, 7);
+	memcpy(points, c04b8, 14);
+	t32_tmo_adr_interp1_short(xs, d87a0, points, vals, 129, 7);
 	for (p = 0; p < 6; p++)
-		*(u16 *)(ctx + 8754 + 2 * p) = (u16)(o[p + 1] - o[p]);
-	*(u16 *)(ctx + 8772) = t32_tmo_ld16(ctx, 8762);
-	*(u16 *)(ctx + 8774) = t32_tmo_ld16(ctx, 8764);
-	*(u16 *)(ctx + 8768) = (u16)(t32_tmo_ld16(ctx, 8754) + t32_tmo_ld16(ctx, 8756));
-	*(u16 *)(ctx + 8770) = (u16)(t32_tmo_ld16(ctx, 8758) + t32_tmo_ld16(ctx, 8760));
+		seg->seg[p] = (u16)(vals[p + 1] - vals[p]);
+	seg->seg4_copy = seg->seg[4];
+	seg->seg5_copy = seg->seg[5];
+	seg->sum01 = (u16)(seg->seg[0] + seg->seg[1]);
+	seg->sum23 = (u16)(seg->seg[2] + seg->seg[3]);
 	fpga(cb, ch);
 }
 

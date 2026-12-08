@@ -136,21 +136,64 @@ static const struct t33_vcopy t33_rdns_copy[] = {
 };
 
 /*
+ * Block words of t33_rdns_para (u32 words of the 0x350-byte state).  The
+ * EV / gain interpolation (t33_rdns_intp) fills INTP0 .. INTP7; the three
+ * (sigma, strength) pairs A / B / C are its last table points and select
+ * the three four-entry threshold tables THRESH_A .. THRESH_C.  BLC / DG are
+ * the list fields, and the two value / shift pairs are the
+ * isp_rdns_update_value_ks results that list words 12 / 13 carry.
+ */
+enum {
+	T33_RDNS_V_INTP0	= 0x5a,
+	T33_RDNS_V_INTP1,
+	T33_RDNS_V_INTP2,
+	T33_RDNS_V_INTP3,
+	T33_RDNS_V_INTP4,
+	T33_RDNS_V_INTP5,
+	T33_RDNS_V_INTP6,
+	T33_RDNS_V_INTP7,
+	T33_RDNS_V_SIGMA_A	= 0x4a,
+	T33_RDNS_V_STRENGTH_A	= 0x47,
+	T33_RDNS_V_THRESH_A	= 0xa8,	/* four 12-bit thresholds */
+	T33_RDNS_V_SIGMA_B	= 0x49,
+	T33_RDNS_V_STRENGTH_B	= 0x46,
+	T33_RDNS_V_THRESH_B	= 0xac,
+	T33_RDNS_V_SIGMA_C	= 0x4b,
+	T33_RDNS_V_STRENGTH_C	= 0x48,
+	T33_RDNS_V_THRESH_C	= 0xb0,
+	T33_RDNS_V_SEC_OPTION	= 0x4c,	/* the section's option byte (t33_rdns_copy) */
+	T33_RDNS_V_OPTION	= 0xb4,	/* its bit 0 reaches list word 3 */
+	T33_RDNS_V_BLC		= 0xb5,
+	T33_RDNS_V_DG		= 0xb6,
+	T33_RDNS_V_KS0_VALUE	= 0xc8,	/* 5 bit slope value (list word 12 low half) */
+	T33_RDNS_V_KS0_SHIFT	= 0xce,	/* its shift (list word 13 low half) */
+	T33_RDNS_V_KS1_VALUE	= 0xcd,	/* 6 bit slope value (list word 12 high half) */
+	T33_RDNS_V_KS1_SHIFT	= 0xcf,	/* its shift (list word 13 high half) */
+};
+
+/*
  * func_rdns_para_update after the copies; blc: BLC list slot 3 (0x3044),
  * dg: DG list slot 3 (0x4060), as the vendor reads them with
  * tisp_reg_read_t33.
  */
 static inline void t33_rdns_para(u32 *v, u32 blc, u32 dg)
 {
-	t33_rdns_val_lut((int)v[0x4a], v[0x47], &v[0xa8]);
-	t33_rdns_val_lut((int)v[0x49], v[0x46], &v[0xac]);
-	t33_rdns_val_lut((int)v[0x4b], v[0x48], &v[0xb0]);
-	v[0xb4] = v[0x4c];
-	v[0xb5] = blc & 0xffff;
-	v[0xb6] = (dg & 0xffff) >> 4;
+	t33_rdns_val_lut((int)v[T33_RDNS_V_SIGMA_A], v[T33_RDNS_V_STRENGTH_A],
+			 &v[T33_RDNS_V_THRESH_A]);
+	t33_rdns_val_lut((int)v[T33_RDNS_V_SIGMA_B], v[T33_RDNS_V_STRENGTH_B],
+			 &v[T33_RDNS_V_THRESH_B]);
+	t33_rdns_val_lut((int)v[T33_RDNS_V_SIGMA_C], v[T33_RDNS_V_STRENGTH_C],
+			 &v[T33_RDNS_V_THRESH_C]);
+	v[T33_RDNS_V_OPTION] = v[T33_RDNS_V_SEC_OPTION];
+	v[T33_RDNS_V_BLC] = blc & 0xffff;
+	v[T33_RDNS_V_DG] = (dg & 0xffff) >> 4;
 	/* isp_rdns_update_value_ks (8, 4 / 5, 1) */
-	t33_itp_ks(t33_iabs((int)(v[0x5d] - v[0x5c])), t33_iabs((int)(v[0x5b] - v[0x5a])), 5, 9, &v[200], &v[0xce]);
-	t33_itp_ks(t33_iabs((int)(v[0x61] - v[0x60])), t33_iabs((int)(v[0x5f] - v[0x5e])), 6, 9, &v[0xcd], &v[0xcf]);
+	t33_itp_ks(t33_iabs((int)(v[T33_RDNS_V_INTP3] - v[T33_RDNS_V_INTP2])),
+		   t33_iabs((int)(v[T33_RDNS_V_INTP1] - v[T33_RDNS_V_INTP0])), 5, 9,
+		   &v[T33_RDNS_V_KS0_VALUE], &v[T33_RDNS_V_KS0_SHIFT]);
+	t33_itp_ks(t33_iabs((int)(v[T33_RDNS_V_INTP7] - v[T33_RDNS_V_INTP6])),
+		   t33_iabs((int)(v[T33_RDNS_V_INTP5] - v[T33_RDNS_V_INTP4])), 6, 9,
+		   &v[T33_RDNS_V_KS1_VALUE], &v[T33_RDNS_V_KS1_SHIFT]);
 }
 
 #define T33_RDNS_SEC_WORD	0xd0	/* rdnsInfo word: the RDNS section pointer */

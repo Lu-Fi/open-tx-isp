@@ -153,26 +153,50 @@ static inline u32 t32_aev_core(const u8 *st, u32 sh, u32 mode, u32 t5, u32 t6, u
 }
 
 /*
- * tisp_ae_api_ev_alloc_calc: splits the target x = a3:a2 into the three
- * allocation outputs *o_a (exposure, >> shift), *o_b, *o_c from the channel state
- * st, the tuning (shift 1736, mode 2920, 2922, 2924) and buf[12842].  The "limit"
- * constant of the tuning-2924 ratio is 50.  Returns *o_c.
+ * AE state limit words of the exposure split (tisp_ae_init's state template:
+ * the it / again / dgain minima and maxima of the clamped limits).
  */
-static inline u32 t32_aev_api_ev_alloc_calc(const u8 *tune, const u8 *buf, const u8 *st, u32 a2, u32 a3,
-					    u32 *o_a, u32 *o_b, u32 *o_c, const struct t32_aev_ops *ops)
-{
-	u32 sh = t32_st16(tune, 1736), sx = sh & 31, sB = t32_ld32(st, 612), sC = t32_ld32(st, 620);
-	u32 s0 = t32_ld32(st, 624) << sx;
-	u32 s1 = ops->div32(sh, t32_ld32(st, 636), sC);
-	u32 m = ops->mult2_32(sh, sB, sC);
-	u32 s2 = ops->div32(sh, t32_ld32(st, 628), sB);
+enum {
+	T32_AEV_ST_IT_MIN = 608,
+	T32_AEV_ST_AG_MIN = 612,
+	T32_AEV_ST_DG_MIN = 620,
+	T32_AEV_ST_IT_MAX = 624,
+	T32_AEV_ST_AG_MAX = 628,
+	T32_AEV_ST_DG_MAX = 636,
+};
 
-	t32_aev_core(st, sh, t32_st16(tune, 2920), t32_st16(tune, 2922), t32_st16(tune, 2924), 50, buf[12842],
-		     a2, a3, m, &s0, &s1, &s2, ops);
-	*o_a = s0 >> sx;
-	*o_b = ops->mult2_32(sh, s2, sB);
-	*o_c = ops->mult2_32(sh, s1, sC);
-	return *o_c;
+/* tuning words of the split not named in tx_isp_t32_stats.h: fraction bits and the AF ratio mode */
+enum {
+	T32_AEV_T_FRAC = 1736,
+	T32_AEV_T_AF_RATIO = 2924,
+};
+
+#define T32_AEV_AF_RATIO_LIMIT	50U	/* the vendor's fixed ratio limit of the AF ratio mode */
+
+/*
+ * tisp_ae_api_ev_alloc_calc: splits the target x = target_hi:target_lo into the
+ * three allocation outputs *out_it (exposure, >> shift), *out_ag (analog gain)
+ * and *out_dg (digital gain) from the channel state st, the tuning (shift, AF
+ * enable / mode / ratio) and the AF step byte of buf.  Returns *out_dg.
+ */
+static inline u32 t32_aev_api_ev_alloc_calc(const u8 *tune, const u8 *buf, const u8 *st, u32 target_lo,
+					    u32 target_hi, u32 *out_it, u32 *out_ag, u32 *out_dg,
+					    const struct t32_aev_ops *ops)
+{
+	u32 sh = t32_st16(tune, T32_AEV_T_FRAC), sx = sh & 31, ag_min = t32_ld32(st, T32_AEV_ST_AG_MIN);
+	u32 dg_min = t32_ld32(st, T32_AEV_ST_DG_MIN);
+	u32 it_val = t32_ld32(st, T32_AEV_ST_IT_MAX) << sx;
+	u32 dg_ratio = ops->div32(sh, t32_ld32(st, T32_AEV_ST_DG_MAX), dg_min);
+	u32 gain_min_prod = ops->mult2_32(sh, ag_min, dg_min);
+	u32 ag_ratio = ops->div32(sh, t32_ld32(st, T32_AEV_ST_AG_MAX), ag_min);
+
+	t32_aev_core(st, sh, t32_st16(tune, T32_AEA_T_AFEN), t32_st16(tune, T32_AEA_T_AFMODE),
+		     t32_st16(tune, T32_AEV_T_AF_RATIO), T32_AEV_AF_RATIO_LIMIT, buf[T32_AEA_BUF_AFSTEP],
+		     target_lo, target_hi, gain_min_prod, &it_val, &dg_ratio, &ag_ratio, ops);
+	*out_it = it_val >> sx;
+	*out_ag = ops->mult2_32(sh, ag_ratio, ag_min);
+	*out_dg = ops->mult2_32(sh, dg_ratio, dg_min);
+	return *out_dg;
 }
 
 /*
@@ -423,24 +447,31 @@ static inline void t32_aev_fps_adjust(u8 *tune, const struct t32_aev_fps *f, u32
 	}
 }
 
-/* buf[8608]: frame rate decision on the stored value, clamp to nv and floor sA, returns the exposure << shift */
-static inline u32 t32_aev_exp_clamp(u8 *tune, u8 *buf, const struct t32_aev_fps *f, u32 sA, u32 sx,
-				    const struct t32_aev_ops *ops)
-{
-	u32 cur = t32_ld32(buf, 8608), s4;
+/* the exposure word of the AE buffer (the state exposure mirrored here) */
+#define T32_AEV_BUF_EXP	8608U
 
-	t32_aev_fps_adjust(tune, f, cur, ops);
-	if (f->nv < cur) {
-		/* the vendor re-reads buf[8608] and tests nv < value again: dead after this store */
-		t32_wr32(buf, 8608, f->nv);
-		cur = f->nv;
+/*
+ * tisp_ae_exp_clamp: frame rate decision on the stored exposure, then clamp it
+ * to the new limit nv and floor it at the exposure minimum it_min.  Returns
+ * the exposure << shift (sx = the low 5 bits of the fraction word).
+ */
+static inline u32 t32_aev_exp_clamp(u8 *tune, u8 *buf, const struct t32_aev_fps *f, u32 it_min,
+				    u32 sx, const struct t32_aev_ops *ops)
+{
+	u32 exposure = t32_ld32(buf, T32_AEV_BUF_EXP), exposure_sx;
+
+	t32_aev_fps_adjust(tune, f, exposure, ops);
+	if (f->nv < exposure) {
+		/* the vendor re-reads the exposure word and tests nv < value again: dead after this store */
+		t32_wr32(buf, T32_AEV_BUF_EXP, f->nv);
+		exposure = f->nv;
 	}
-	s4 = cur << sx;
-	if (cur < sA) {
-		s4 = sA << sx;
-		t32_wr32(buf, 8608, sA);
+	exposure_sx = exposure << sx;
+	if (exposure < it_min) {
+		exposure_sx = it_min << sx;
+		t32_wr32(buf, T32_AEV_BUF_EXP, it_min);
 	}
-	return s4;
+	return exposure_sx;
 }
 
 /* the result lo word of a division with a plain 32 bit divisor */

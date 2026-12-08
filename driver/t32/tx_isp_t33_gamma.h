@@ -23,6 +23,12 @@
 #define T33_GAMMA_ID		0x01350181U
 #define T33_GAMMA_N		0x81
 
+/* section 13 mode bytes: normal (1, or 0 with API_B != 2) / API curve (API_B == 2) */
+#define T33_GAMMA_API_A		0x42U
+#define T33_GAMMA_API_B		0x43U
+#define T33_GAMMA_COPY_OUT	0x44U	/* 1: keep the blended curve as the API curve */
+#define T33_GAMMA_SAVE_PAYLOAD	0x45U	/* 1: the vendor copies the API curve into the bins (not done) */
+
 static const struct t33_tcmd t33_gamma_tmpl[] = {
 	{ 0x32040, 1, 0 }, { 0x32044, 128, 1 }, { 0x32040, 1, 0 }, { 0x32080, 1, 0 }, { 0x32084, 128, 1 },
 	{ 0x32080, 1, 0 },
@@ -143,19 +149,19 @@ static inline void t33_gamma_store(const u16 *c, u32 str, u32 *l)
  * (gamma_ap, 0x81 u16).  The vendor's sec[0x45] == 1 copy of ap into the
  * bin's first curve is not done (the bin stays read-only); returns 1 then.
  */
-static inline int t33_gamma_write(const u8 *sec, const u16 *c, u32 str, u16 *ap, u32 *l)
+static inline int t33_gamma_write(const u8 *sec, const u16 *curve, u32 strength, u16 *api_curve, u32 *list)
 {
-	u16 o[T33_GAMMA_N];
+	u16 out[T33_GAMMA_N];
 
-	if (sec[0x42] == 1 || (sec[0x42] == 0 && sec[0x43] != 2)) {
-		t33_gamma_transform(c, str, o);
-		if (sec[0x44] == 1)
-			memcpy(ap, o, sizeof(o));
-		t33_gamma_lut(o, l);
+	if (sec[T33_GAMMA_API_A] == 1 || (sec[T33_GAMMA_API_A] == 0 && sec[T33_GAMMA_API_B] != 2)) {
+		t33_gamma_transform(curve, strength, out);
+		if (sec[T33_GAMMA_COPY_OUT] == 1)
+			memcpy(api_curve, out, sizeof(out));
+		t33_gamma_lut(out, list);
 		return 0;
 	}
-	t33_gamma_lut(ap, l);
-	return sec[0x45] == 1;
+	t33_gamma_lut(api_curve, list);
+	return sec[T33_GAMMA_SAVE_PAYLOAD] == 1;
 }
 
 /*

@@ -52,6 +52,14 @@
 #define T32_DEFOG_W(c, w, n, a, i, v) \
 	T32_FWR(w, *(n), (c)->shadow ? (u32)(i) : (u32)(a), (v))
 
+/* para3: block word 0xa228 and the LUT window 0x320a0 / 0x320a4 (shadow indexes 2562 / 2564 / 2566) */
+#define T32_DEFOG_BLK 0xa228U
+#define T32_DEFOG_BLK_IDX 2562U
+#define T32_DEFOG_LUT_WIN 0x320a0U
+#define T32_DEFOG_LUT_WIN_IDX 2564U
+#define T32_DEFOG_LUT_DATA 0x320a4U
+#define T32_DEFOG_LUT_DATA_IDX 2566U
+
 /* 3948 byte parameter block; two vendor pointer words become fields */
 struct t32_defog_par {
 	u8 b[T32_DEFOG_PAR_BYTES];
@@ -358,22 +366,23 @@ static inline u32 t32_defog_lut_word(const u8 *par, u32 j)
 	       (u32)par[2998 + j] << 24;
 }
 
-/* tisp_defog_addr_write_reg_para3 (the d03a0 == 1 variant) */
+/* tisp_defog_addr_write_reg_para3: block word and LUT window through the shadow index */
 static inline void t32_defog_addr_write_reg_para3(struct t32_defog_chan *c, u32 ch,
 						  struct t32_front_write *w, unsigned int *n)
 {
 	const u8 *par = c->ctx->par->b;
-	u32 s3 = c->shadow ? 2564U : 0x320a0U;
-	u32 s4 = c->shadow ? 2562U : 0xa228U;
+	u32 lut_win = c->shadow ? T32_DEFOG_LUT_WIN_IDX : T32_DEFOG_LUT_WIN;
+	u32 blk_reg = c->shadow ? T32_DEFOG_BLK_IDX : T32_DEFOG_BLK;
 	u32 j;
 
 	(void)ch;
-	T32_FWR(w, *n, s4, 0);
-	T32_FWR(w, *n, s3, 257);
+	T32_FWR(w, *n, blk_reg, 0);
+	T32_FWR(w, *n, lut_win, 257);
 	for (j = 0; j < T32_DEFOG_GRID_N; j++)
-		T32_FWR(w, *n, c->shadow ? 2566U + j : 0x320a4U, t32_defog_lut_word(par, j));
-	T32_FWR(w, *n, s3 + 183, 0xb30102U);
-	T32_FWR(w, *n, s4 + 187, 1);
+		T32_FWR(w, *n, c->shadow ? T32_DEFOG_LUT_DATA_IDX + j : T32_DEFOG_LUT_DATA,
+			t32_defog_lut_word(par, j));
+	T32_FWR(w, *n, lut_win + 183, 0xb30102U);
+	T32_FWR(w, *n, blk_reg + 187, 1);
 }
 
 /* tisp_defog_write_reg_para3 (direct system register writes) */

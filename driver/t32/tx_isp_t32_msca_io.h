@@ -107,12 +107,13 @@ static inline void t32_msca_addr_fifo_clear_all(struct t32_ms_io *io)
 	if (io->shadow)
 		return;
 	for (ch = 0; ch < 3; ch++) {
-		u32 b = 0xf0000 + (ch << 8);
+		u32 base = T32_MS_CH(ch);
 
-		t32_ms_sw(io, b + 0x144, 1);
-		t32_ms_sw(io, b + 0x164, 1);
-		t32_ms_sw(io, b + 0x148, 1);
-		t32_ms_sw(io, b + 0x168, 1);
+		/* vendor order: Y address FIFO, UV address FIFO, then the two done FIFOs */
+		t32_ms_sw(io, base + T32_MS_Y_CLR, 1);
+		t32_ms_sw(io, base + T32_MS_UV_CLR, 1);
+		t32_ms_sw(io, base + T32_MS_Y_DONE_CLR, 1);
+		t32_ms_sw(io, base + T32_MS_UV_DONE_CLR, 1);
 	}
 }
 

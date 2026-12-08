@@ -88,18 +88,19 @@ static inline void t33_lce_gauss_lpf(u32 sigma, u32 out[10])
 	}
 }
 
-/* tisp_lce_gauss_wgt (T33: all 32 weights): a / e^((8 i - c)^2 / (2 b^2)) */
-static inline void t33_lce_gauss_wgt(u32 a, u32 b, u32 c, u8 w[32])
+/* tisp_lce_gauss_wgt (T33: all 32 weights): scale / e^((8 i - centre)^2 / (2 sigma^2)) */
+static inline void t33_lce_gauss_wgt(u32 scale, u32 sigma, u32 centre, u8 w[32])
 {
-	u32 s3 = (b * 2) * b;
-	int i, d;
+	u32 den = (sigma * 2) * sigma;
+	int i, dist;
 
 	for (i = 0; i < 32; i++) {
-		u32 e;
+		u32 expv;
 
-		d = 8 * i - (int)c;
-		e = t32_calc_exp(t32_lce_sdiv((u32)(d * d * 0x1000) + (u32)((int)s3 >> 1), s3), 10, 12, 12);
-		w[i] = (u8)t32_lce_sdiv((u32)((int)e >> 1) + a * 0x1000, e);
+		dist = 8 * i - (int)centre;
+		expv = t32_calc_exp(t32_lce_sdiv((u32)(dist * dist * 0x1000) + (u32)((int)den >> 1), den),
+				    10, 12, 12);
+		w[i] = (u8)t32_lce_sdiv((u32)((int)expv >> 1) + scale * 0x1000, expv);
 	}
 }
 
