@@ -29608,19 +29608,19 @@ static uintptr_t regtrace_unresolved_jalr(uintptr_t a0, uintptr_t a1, uintptr_t 
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000000 origin=reference_derived original=private_i2c_set_clientdata */
+/* OEM private_i2c_set_clientdata (ko 0x0) */
 void private_i2c_set_clientdata(struct i2c_client *client, void *data)
 {
     i2c_set_clientdata(client, data);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000008 origin=fragment_seed original=private_i2c_get_clientdata */
+/* OEM private_i2c_get_clientdata (ko 0x8) */
 void *private_i2c_get_clientdata(const struct i2c_client *client)
 {
     return i2c_get_clientdata(client);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000010 origin=fragment_seed original=isp_printf */
+/* OEM isp_printf (ko 0x10) */
 int32_t isp_printf(uint32_t level, const char *fmt, ...)
 {
     struct va_format vaf;
@@ -29665,13 +29665,13 @@ int32_t private_clk_get(void)
     return (int32_t)(uintptr_t)clk_get(NULL, NULL);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000000a4 origin=model_output original=private_devm_clk_get */
+/* OEM private_devm_clk_get (ko 0xa4) */
 struct clk *private_devm_clk_get(struct device *dev, const char *id)
 {
     return devm_clk_get(dev, id);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000000b4 origin=reference_derived original=private_clk_enable */
+/* OEM private_clk_enable (ko 0xb4) */
 int private_clk_enable(struct clk *clk)
 {
     int ret;
@@ -29682,7 +29682,7 @@ int private_clk_enable(struct clk *clk)
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000000c4 origin=reference_derived original=private_clk_disable */
+/* OEM private_clk_disable (ko 0xc4) */
 void private_clk_disable(struct clk *clk)
 {
     ((uintptr_t (*)(uintptr_t, uintptr_t))pr_info)((uintptr_t)("[CLK] Disabling clock (rate=%lu Hz)\n"), (uintptr_t)(clk_get_rate(clk)));
@@ -29698,13 +29698,13 @@ int32_t private_clk_disable_unprepare(uint32_t a0)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000104 origin=model_output original=private_clk_get_rate */
+/* OEM private_clk_get_rate (ko 0x104) */
 unsigned long private_clk_get_rate(struct clk *clk)
 {
     return clk_get_rate(clk);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000114 origin=reference_derived original=private_clk_put */
+/* OEM private_clk_put (ko 0x114) */
 void private_clk_put(struct clk *clk)
 {
     clk_put(clk);
@@ -29719,37 +29719,37 @@ void private_devm_clk_put(struct device *dev, struct clk *clk)
     devm_clk_put(dev, clk);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000134 origin=model_output original=private_clk_set_rate */
+/* OEM private_clk_set_rate (ko 0x134) */
 int32_t private_clk_set_rate(struct clk *clk, unsigned long rate)
 {
     return clk_set_rate(clk, rate);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000144 origin=reference_derived original=private_i2c_transfer */
+/* OEM private_i2c_transfer (ko 0x144) */
 int private_i2c_transfer(struct i2c_adapter *adap, struct i2c_msg *msgs, int num)
 {
     return i2c_transfer(adap, msgs, num);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000154 origin=reference_derived original=private_i2c_add_driver */
+/* OEM private_i2c_add_driver (ko 0x154) */
 int private_i2c_add_driver(struct i2c_driver *driver)
 {
     return i2c_add_driver(driver);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000016c origin=reference_derived original=private_i2c_del_driver */
+/* OEM private_i2c_del_driver (ko 0x16c) */
 void private_i2c_del_driver(struct i2c_driver *driver)
 {
     i2c_del_driver(driver);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000017c origin=reference_derived original=private_gpio_request */
+/* OEM private_gpio_request (ko 0x17c) */
 int private_gpio_request(unsigned int gpio, const char *label)
 {
     return gpio_request(gpio, label);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000018c origin=reference_derived original=private_gpio_free */
+/* OEM private_gpio_free (ko 0x18c) */
 void private_gpio_free(unsigned int gpio)
 {
     {
@@ -29760,26 +29760,26 @@ void private_gpio_free(unsigned int gpio)
     }
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000019c origin=fragment_seed original=private_gpio_direction_output */
+/* OEM private_gpio_direction_output (ko 0x19c) */
 int32_t private_gpio_direction_output(uint32_t gpio, uint32_t value)
 {
     return gpio_direction_output(gpio, value);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000001d0 origin=model_output original=private_jzgpio_set_func */
+/* OEM private_jzgpio_set_func (ko 0x1d0) */
 int32_t private_jzgpio_set_func(int port, int func, unsigned long pins)
 {
     return jzgpio_set_func(port, func, pins);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000001e0 origin=model_output original=private_msleep */
+/* OEM private_msleep (ko 0x1e0) */
 int32_t private_msleep(unsigned int msecs)
 {
     msleep(msecs);
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000001f0 origin=reference_derived original=private_capable */
+/* OEM private_capable (ko 0x1f0) */
 bool private_capable(int cap)
 {
     return capable(cap);
@@ -29883,7 +29883,7 @@ int32_t private_clk_prepare_enable(int32_t arg1)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000264 origin=model_output original=get_clk_name */
+/* OEM get_clk_name (ko 0x264) */
 char const (*get_clk_name(void))[0x5]
 {
     return &clk_name;
@@ -29903,13 +29903,13 @@ uint32_t get_isp_memopt(void)
     return (uint32_t)isp_memopt;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000288 origin=model_output original=private_platform_driver_register */
+/* OEM private_platform_driver_register (ko 0x288) */
 int32_t private_platform_driver_register(struct platform_driver *drv)
 {
    return __platform_driver_register(drv, &__this_module);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000029c origin=model_output original=private_platform_driver_unregister */
+/* OEM private_platform_driver_unregister (ko 0x29c) */
 void private_platform_driver_unregister(struct platform_driver *drv)
 {
     platform_driver_unregister(drv);
@@ -29937,13 +29937,13 @@ int32_t private_platform_get_drvdata(uintptr_t pdev)
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000002bc origin=model_output original=private_platform_device_register */
+/* OEM private_platform_device_register (ko 0x2bc) */
 int32_t private_platform_device_register(struct platform_device *pdev)
 {
     return platform_device_register(pdev);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000002cc origin=model_output original=private_platform_device_unregister */
+/* OEM private_platform_device_unregister (ko 0x2cc) */
 void private_platform_device_unregister(struct platform_device *dev)
 {
     platform_device_unregister(dev);
@@ -29990,7 +29990,7 @@ int32_t private_dev_get_drvdata(uintptr_t a0)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000002fc origin=model_output original=private_platform_get_irq */
+/* OEM private_platform_get_irq (ko 0x2fc) */
 int32_t private_platform_get_irq(struct platform_device *dev, unsigned int idx)
 {
     int irq = platform_get_irq(dev, idx);
@@ -30020,7 +30020,7 @@ struct resource *private_request_mem_region(resource_size_t start,
     return res;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000344 origin=fragment_seed original=private_release_mem_region */
+/* OEM private_release_mem_region (ko 0x344) */
 int32_t private_release_mem_region(resource_size_t start, resource_size_t size)
 {
     if (size)
@@ -30028,7 +30028,7 @@ int32_t private_release_mem_region(resource_size_t start, resource_size_t size)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000360 origin=model_output original=private_ioremap */
+/* OEM private_ioremap (ko 0x360) */
 void *private_ioremap(phys_addr_t start, size_t size)
 {
     void *addr;
@@ -30044,7 +30044,7 @@ void *private_ioremap(phys_addr_t start, size_t size)
     return addr;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000370 origin=model_output original=private_iounmap */
+/* OEM private_iounmap (ko 0x370) */
 int32_t private_iounmap(void *addr)
 {
     if (addr)
@@ -30060,21 +30060,21 @@ int32_t private_request_threaded_irq(unsigned int irq, irq_handler_t handler,
     return request_threaded_irq(irq, handler, thread_fn, flags, name, dev_id);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000390 origin=model_output original=private_enable_irq */
+/* OEM private_enable_irq (ko 0x390) */
 int32_t private_enable_irq(unsigned int irq)
 {
     enable_irq(irq);
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000003a0 origin=model_output original=private_disable_irq */
+/* OEM private_disable_irq (ko 0x3a0) */
 int32_t private_disable_irq(unsigned int irq)
 {
    disable_irq(irq);
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000003b0 origin=model_output original=private_free_irq */
+/* OEM private_free_irq (ko 0x3b0) */
 void private_free_irq(unsigned int irq, void *dev_id)
 {
     free_irq(irq, dev_id);
@@ -30089,44 +30089,44 @@ int32_t __private_spin_lock_irqsave(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000003ec origin=model_output original=private_spin_unlock_irqrestore */
+/* OEM private_spin_unlock_irqrestore (ko 0x3ec) */
 int private_spin_unlock_irqrestore(void)
 {
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000003fc origin=model_output original=private_spin_lock_init */
+/* OEM private_spin_lock_init (ko 0x3fc) */
 int32_t private_spin_lock_init(int32_t *arg1)
 {
     *arg1 = 0;
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000404 origin=model_output original=private_mutex_lock */
+/* OEM private_mutex_lock (ko 0x404) */
 int32_t private_mutex_lock(void)
 {
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000414 origin=model_output original=private_mutex_unlock */
+/* OEM private_mutex_unlock (ko 0x414) */
 int32_t private_mutex_unlock(void)
 {
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000424 origin=model_output original=private_raw_mutex_init */
+/* OEM private_raw_mutex_init (ko 0x424) */
 int32_t private_raw_mutex_init(void)
 {
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000434 origin=model_output original=private_i2c_get_adapter */
+/* OEM private_i2c_get_adapter (ko 0x434) */
 int private_i2c_get_adapter(int nr)
 {
     return i2c_get_adapter(nr);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000444 origin=model_output original=private_i2c_put_adapter */
+/* OEM private_i2c_put_adapter (ko 0x444) */
 int32_t private_i2c_put_adapter(void)
 {
     i2c_put_adapter(NULL);
@@ -30189,13 +30189,13 @@ int32_t private_gpio_set_debounce(uint32_t gpio, uint32_t debounce)
     return gpiod_set_debounce(desc, debounce);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000004e8 origin=fragment_seed original=private_sched_clock */
+/* OEM private_sched_clock (ko 0x4e8) */
 unsigned long long private_sched_clock(void)
 {
     return sched_clock();
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000004f8 origin=model_output original=private_try_module_get */
+/* OEM private_try_module_get (ko 0x4f8) */
 int32_t private_try_module_get(void)
 {
     return try_module_get(NULL);
@@ -30219,7 +30219,7 @@ int32_t private_request_module(int32_t wait, const char *fmt, ...)
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000554 origin=model_output original=private_module_put */
+/* OEM private_module_put (ko 0x554) */
 int32_t private_module_put(void)
 {
     module_put(NULL);
@@ -30305,7 +30305,7 @@ int32_t private_wait_event_interruptible(wait_queue_head_t *queue,
     return (int32_t)result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000006a0 origin=model_output original=private_wake_up_all */
+/* OEM private_wake_up_all (ko 0x6a0) */
 int32_t private_wake_up_all(void *wq)
 {
     /* OEM: wake_up_all(wq).  The lift dropped the argument and woke NULL (rmmod oops in
@@ -30319,7 +30319,7 @@ int32_t private_wake_up_all(void *wq)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000006b8 origin=model_output original=private_wake_up */
+/* OEM private_wake_up (ko 0x6b8) */
 int32_t private_wake_up(void)
 {
     __wake_up(3, 1, 0, NULL);
@@ -30378,7 +30378,7 @@ int32_t private_misc_register(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000006fc origin=model_output original=private_misc_deregister */
+/* OEM private_misc_deregister (ko 0x6fc) */
 int32_t private_misc_deregister(void)
 {
     struct miscdevice *misc = NULL;
@@ -30386,14 +30386,14 @@ int32_t private_misc_deregister(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000070c origin=model_output original=private_proc_create_data */
+/* OEM private_proc_create_data (ko 0x70c) */
 int32_t private_proc_create_data(const char *name, umode_t mode, void *parent, const struct file_operations *fops, void *data)
 {
     /* RC2: was a (void) stub calling proc_create_data(NULL,0,0,0,NULL) - /proc/jz/isp/* never existed on T40. */
     return (int32_t)(uintptr_t)proc_create_data(name, mode, (struct proc_dir_entry *)parent, fops, data);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000071c origin=model_output original=private_vmalloc */
+/* OEM private_vmalloc (ko 0x71c) */
 noinline int32_t private_vmalloc(void)
 {
     uintptr_t size;
@@ -30414,7 +30414,7 @@ noinline int32_t private_vmalloc(void)
     }
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000072c origin=model_output original=private_vfree */
+/* OEM private_vfree (ko 0x72c) */
 int private_vfree(void)
 {
     void *ptr;
@@ -30427,7 +30427,7 @@ int private_vfree(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000073c origin=model_output original=private_kmalloc */
+/* OEM private_kmalloc (ko 0x73c) */
 void *private_kmalloc(size_t size, gfp_t flags)
 {
     if (!size)
@@ -30437,7 +30437,7 @@ void *private_kmalloc(size_t size, gfp_t flags)
     return kmalloc(size, GFP_KERNEL);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000074c origin=model_output original=private_kfree */
+/* OEM private_kfree (ko 0x74c) */
 void private_kfree(void *ptr)
 {
     if (ZERO_OR_NULL_PTR(ptr))
@@ -30454,7 +30454,7 @@ int32_t private_copy_from_user(void *to, const void __user *from,
 }
 #line 29935
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000007c8 origin=model_output original=private_copy_to_user */
+/* OEM private_copy_to_user (ko 0x7c8) */
 int32_t private_copy_to_user(int32_t arg1, int32_t arg2, int32_t arg3)
 {
     return copy_to_user((void __user *)(uintptr_t)arg1,
@@ -30462,25 +30462,25 @@ int32_t private_copy_to_user(int32_t arg1, int32_t arg2, int32_t arg3)
                         (unsigned long)arg3);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000080c origin=model_output original=private_filp_open */
+/* OEM private_filp_open (ko 0x80c) */
 struct file *private_filp_open(const char *pathname, int flags, umode_t mode)
 {
     return filp_open(pathname, flags, mode);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000081c origin=model_output original=private_filp_close */
+/* OEM private_filp_close (ko 0x81c) */
 int private_filp_close(struct file *filp, fl_owner_t id)
 {
     return filp_close(filp, id);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000082c origin=model_output original=private_vfs_read */
+/* OEM private_vfs_read (ko 0x82c) */
 int private_vfs_read(void)
 {
     return ((ssize_t (*)(void))vfs_read)();
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000083c origin=model_output original=private_vfs_write */
+/* OEM private_vfs_write (ko 0x83c) */
 int private_vfs_write(void)
 {
     return vfs_write(NULL, NULL, 0, NULL);
@@ -30507,14 +30507,14 @@ int64_t private_get_fs(uint32_t *fs_out)
     return (int64_t)(uintptr_t)fs_out;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000086c origin=model_output original=private_set_fs */
+/* OEM private_set_fs (ko 0x86c) */
 int32_t private_set_fs(int32_t arg1)
 {
     __asm__ volatile ("sw %0, 24($28)" :: "r"(arg1));
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000874 origin=model_output original=private_dma_cache_sync */
+/* OEM private_dma_cache_sync (ko 0x874) */
 int32_t private_dma_cache_sync(void)
 {
     void *dev;
@@ -30552,7 +30552,7 @@ int32_t private_getrawmonotonic(int32_t *arg1)
     return arg1[1];
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000008c4 origin=fragment_seed original=private_kthread_should_stop */
+/* OEM private_kthread_should_stop (ko 0x8c4) */
 int32_t private_kthread_should_stop(void)
 {
     return kthread_should_stop();
@@ -30580,7 +30580,7 @@ int32_t private_kthread_run(int (*threadfn)(void *data), void *data, const char 
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000924 origin=model_output original=private_kthread_stop */
+/* OEM private_kthread_stop (ko 0x924) */
 int private_kthread_stop(void)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
@@ -30614,19 +30614,19 @@ int32_t private_single_release(void)
     return single_release(NULL, NULL);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000964 origin=model_output original=private_single_open_size */
+/* OEM private_single_open_size (ko 0x964) */
 int32_t private_single_open_size(void)
 {
     return single_open_size(NULL, NULL, NULL, 0);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000974 origin=model_output original=private_jz_proc_mkdir */
+/* OEM private_jz_proc_mkdir (ko 0x974) */
 int32_t private_jz_proc_mkdir(const char *name)
 {
     return (int32_t)(uintptr_t)jz_proc_mkdir((char *)name);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000984 origin=model_output original=private_proc_remove */
+/* OEM private_proc_remove (ko 0x984) */
 int private_proc_remove(struct platform_device *pdev)
 {
     proc_remove(NULL);
@@ -30651,13 +30651,13 @@ int private_seq_printf(int seq, int value, int unused)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000009dc origin=model_output original=private_simple_strtoull */
+/* OEM private_simple_strtoull (ko 0x9dc) */
 int32_t private_simple_strtoull(void)
 {
     return simple_strtoull(NULL, NULL, 0);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000009ec origin=model_output original=private_get_isp_priv_mem */
+/* OEM private_get_isp_priv_mem (ko 0x9ec) */
 int32_t private_get_isp_priv_mem(int32_t* arg1, int32_t* arg2)
 {
     *arg1 = ispmem_base;
@@ -30683,20 +30683,20 @@ int32_t *private_set_current_state(int32_t arg1)
     return NULL;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000a48 origin=model_output original=private_schedule_hrtimeout */
+/* OEM private_schedule_hrtimeout (ko 0xa48) */
 int32_t private_schedule_hrtimeout(void)
 {
     return schedule_hrtimeout(NULL, 0);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000a58 origin=model_output original=private_schedule_work */
+/* OEM private_schedule_work (ko 0xa58) */
 int32_t private_schedule_work(int32_t arg)
 {
     extern struct workqueue_struct *system_wq;
     return queue_work_on(2, system_wq, (struct work_struct *)arg);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000a74 origin=model_output original=private_do_gettimeofday */
+/* OEM private_do_gettimeofday (ko 0xa74) */
 int32_t private_do_gettimeofday(void)
 {
     struct timeval tv;
@@ -42774,7 +42774,7 @@ int32_t* isp_core_tuning_init(uint32_t dev)
     return (int32_t *)tuning;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000ce6c origin=model_output original=isp_core_tuning_deinit */
+/* OEM isp_core_tuning_deinit (ko 0xce6c) */
 void isp_core_tuning_deinit(int32_t arg1)
 {
     /* OEM: kfree(tuning) - the 132-byte object from isp_core_tuning_init; the lift freed NULL */
@@ -42826,7 +42826,7 @@ static uint32_t t40_kernel_u32(const char *sym)
     return p ? *p : 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000cea0 origin=model_output original=find_new_buffer */
+/* OEM find_new_buffer (ko 0xcea0) */
 void *find_new_buffer(void)
 {
     struct t40_ispmem_node *n = t40_ispmem.node;
@@ -43713,7 +43713,7 @@ int32_t sub_d520(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d528 origin=fragment_seed original=sub_d528 */
+/* OEM sub_d528 (ko 0xd528) */
 int32_t sub_d528(void)
 {
     return 0;
@@ -46221,7 +46221,7 @@ int32_t isp_irq_thread_handle(int32_t arg1, void *arg2)
     return IRQ_HANDLED;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d774 origin=model_output original=tx_isp_enable_irq */
+/* OEM tx_isp_enable_irq (ko 0xd774) */
 int32_t tx_isp_enable_irq(void *arg1, int32_t arg2)
 {
     uintptr_t base = (uintptr_t)arg1;
@@ -49912,7 +49912,7 @@ int32_t sensor_init(void *arg1, int32_t arg2)
     return (int32_t)(uintptr_t)regtrace_sensor_ctrl_set_fps;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010e44 origin=model_output original=sensor_early_init */
+/* OEM sensor_early_init (ko 0x10e44) */
 int32_t sensor_early_init(uint32_t arg1)
 {
     int32_t *result = -22;
@@ -50296,7 +50296,7 @@ int32_t isp_subdev_release_clks(void *arg1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001142c origin=model_output original=tx_isp_unregister_platforms */
+/* OEM tx_isp_unregister_platforms (ko 0x1142c) */
 void *tx_isp_unregister_platforms(int32_t *arg1)
 {
     void *result = NULL;
@@ -50628,7 +50628,7 @@ int32_t tx_isp_video_link_stream(uintptr_t a0, uint32_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000011928 origin=model_output original=tx_isp_exit */
+/* OEM tx_isp_exit (ko 0x11928) */
 int32_t tx_isp_exit(void)
 {
     private_platform_driver_unregister((void *)(__data_start + 0x1140));
@@ -54140,7 +54140,7 @@ int32_t tx_isp_module_init(uintptr_t a0, uintptr_t a1)
 }
 
 #line 57633
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000153e4 origin=model_output original=tx_isp_module_deinit */
+/* OEM tx_isp_module_deinit (ko 0x153e4) */
 int32_t tx_isp_module_deinit(int32_t arg1)
 {
     if (arg1 == 0)
@@ -54922,7 +54922,7 @@ int32_t sub_16464(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001646c origin=fragment_seed original=sub_1646c */
+/* OEM sub_1646c (ko 0x1646c) */
 int32_t sub_1646c(void)
 {
     return 0;
@@ -55274,14 +55274,14 @@ int64_t fix_point_div_64(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uin
     return fix_point_div((int32_t)a0, (int32_t)a1, (int32_t)a2, (int32_t)a3, (int32_t)arg4, (int32_t)arg5);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000016d00 origin=fragment_seed original=fix_point_add_32 */
+/* OEM fix_point_add_32 (ko 0x16d00) */
 int32_t fix_point_add_32(uint32_t shift, uint32_t left, uint32_t right)
 {
     (void)shift;
     return (int32_t)(left + right); /* OEM 0x16274: addu, modulo 2^32. */
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000016d08 origin=fragment_seed original=fix_point_sub_32 */
+/* OEM fix_point_sub_32 (ko 0x16d08) */
 int32_t fix_point_sub_32(uint32_t shift, uint32_t left, uint32_t right)
 {
     (void)shift;
@@ -55290,7 +55290,7 @@ int32_t fix_point_sub_32(uint32_t shift, uint32_t left, uint32_t right)
     return (int32_t)(left - right); /* OEM 0x162c0: subu, not saturation. */
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000016d64 origin=model_output original=fix_point_mult2_32 */
+/* OEM fix_point_mult2_32 (ko 0x16d64) */
 int32_t fix_point_mult2_32(int32_t shift, int32_t left, int32_t right)
 {
     /* OEM 1.3.1 0x162d4: variable shifts use only five low bits.
@@ -56416,7 +56416,7 @@ int32_t tisp_code_create_tuning_node(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000018964 origin=model_output original=tisp_code_destroy_tuning_node */
+/* OEM tisp_code_destroy_tuning_node (ko 0x18964) */
 int32_t tisp_code_destroy_tuning_node(void)
 {
     uint32_t major_1;
@@ -56782,7 +56782,7 @@ tisp_stream_on0x2c8:
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001c830 origin=model_output original=tisp_process_init */
+/* OEM tisp_process_init (ko 0x1c830) */
 int32_t tisp_process_init(void)
 {
     int32_t *result;
@@ -64753,7 +64753,7 @@ int64_t tisp_ae_param_array_get(uint32_t channel, uint32_t which, void *buffer, 
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000290f0 origin=reference_derived original=tisp_ae_param_array_set */
+/* OEM tisp_ae_param_array_set (ko 0x290f0) */
 int tisp_ae_param_array_set(int param_type, void *buffer, int *size)
 {
     void *dest_ptr = NULL;
@@ -66152,7 +66152,7 @@ int32_t tisp_ae_api_get_exp_list(int32_t arg1, uint32_t* arg2, int32_t* arg3)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002ce4c origin=model_output original=tisp_ae_get_tgain */
+/* OEM tisp_ae_get_tgain (ko 0x2ce4c) */
 int32_t tisp_ae_get_tgain(int32_t arg1, int32_t *arg2)
 {
     int32_t *ptr;
@@ -66201,7 +66201,7 @@ check_budget:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002cf10 origin=model_output original=tisp_ae_api_get_step */
+/* OEM tisp_ae_api_get_step (ko 0x2cf10) */
 int32_t tisp_ae_api_get_step(int32_t arg1, int16_t* arg2)
 {
     int32_t* ptr;
@@ -70337,7 +70337,7 @@ int32_t tisp_awb_set_mode(int32_t arg1, int32_t *arg2)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000034754 origin=model_output original=tisp_awb_set_frz */
+/* OEM tisp_awb_set_frz (ko 0x34754) */
 char *tisp_awb_set_frz(int32_t arg1, char arg2)
 {
     /* #65: OEM tisp_awb_set_frz: *(u8 *)*(ori + 476) = arg2 with ori = pst{Main,Sec}AwbOri (the object tisp_awb_get_frz reads).
@@ -70899,7 +70899,7 @@ tisp_awb_algo_handle0x5c:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000034ed4 origin=model_output original=tisp_awb_algo_deinit_internal */
+/* OEM tisp_awb_algo_deinit_internal (ko 0x34ed4) */
 int32_t tisp_awb_algo_deinit_internal(int32_t arg1)
 {
     /* #173: OEM tisp_awb_algo_deinit_internal (0x458f4): if (tawb_custom_en[ch] == 1) tawb_custom_en[ch] = 0.
@@ -71935,7 +71935,7 @@ int32_t tisp_lsc_deinit(uint32_t channel)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000037be8 origin=model_output original=lsc_remove */
+/* OEM lsc_remove (ko 0x37be8) */
 int lsc_remove(struct platform_device *pdev)
 {
     volatile char *p1 = _bss_start + 16892;
@@ -79334,7 +79334,7 @@ seco_dims:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000420c8 origin=fragment_seed original=tisp_wdr_main_deinit */
+/* OEM tisp_wdr_main_deinit (ko 0x420c8) */
 int32_t tisp_wdr_main_deinit(void)
 {
     void *ptr;
@@ -80750,7 +80750,7 @@ int32_t tisp_dpc_param_array_set(uint32_t vinum, uint32_t src)
     return tisp_dpc_refresh(0, t40_dpc.gain_old);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000044508 origin=fragment_seed original=dpc_remove */
+/* OEM dpc_remove (ko 0x44508) */
 int dpc_remove(struct platform_device *pdev)
 {
     /*
@@ -82704,7 +82704,7 @@ int32_t tisp_gamma_deinit(uint32_t channel)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000490b0 origin=fragment_seed original=gamma_remove */
+/* OEM gamma_remove (ko 0x490b0) */
 int gamma_remove(struct platform_device *pdev)
 {
     /*
@@ -86934,7 +86934,7 @@ tisp_lce_deinit0x184:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004cb9c origin=fragment_seed original=tisp_lce_remove */
+/* OEM tisp_lce_remove (ko 0x4cb9c) */
 int tisp_lce_remove(struct platform_device *pdev)
 {
     /*
@@ -88093,7 +88093,7 @@ tisp_defog_img_filter250x15c:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004e01c origin=model_output original=defog_wei_interpcot */
+/* OEM defog_wei_interpcot (ko 0x4e01c) */
 int32_t (*defog_wei_interpcot(int32_t arg1, char *arg2, char *arg3, char *arg4))[0x20]
 {
     uint32_t sums[32];
@@ -99806,7 +99806,7 @@ int32_t tisp_adr_param_array_set(uint32_t vinum, uint32_t in_buf)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005c7a4 origin=model_output original=adr_remove */
+/* OEM adr_remove (ko 0x5c7a4) */
 int adr_remove(struct platform_device *pdev)
 {
     /* T40-BSS-STRAY (issue 86): OEM 0x5c834 (adr deinit from tisp_slake_all)
@@ -101129,7 +101129,7 @@ int32_t tisp_ydns_refresh(uint32_t ch, uint32_t gain)
     return tisp_ydns_all_reg_refresh(ch, regtrace_ydns_gain_old[ch]);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000060b84 origin=fragment_seed original=tisp_ydns_main_init */
+/* OEM tisp_ydns_main_init (ko 0x60b84) */
 int32_t tisp_ydns_main_init(void)
 {
     /*
@@ -102387,7 +102387,7 @@ int32_t tisp_ysp_refresh(uint32_t ch, uint32_t gain)
     return tisp_ysp_all_reg_refresh(ch, regtrace_ysp_gain_old[ch]);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000067480 origin=fragment_seed original=tisp_ysp_main_init */
+/* OEM tisp_ysp_main_init (ko 0x67480) */
 int32_t tisp_ysp_main_init(void)
 {
     regtrace_ysp_init_ret = -1;
@@ -105892,7 +105892,7 @@ int32_t Tzn_Msca_CpuRead(uint32_t vin, uint32_t reg_addr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006be0c origin=model_output original=Tzn_Msca_Shd_CpuWrite */
+/* OEM Tzn_Msca_Shd_CpuWrite (ko 0x6be0c) */
 int32_t Tzn_Msca_Shd_CpuWrite(int32_t arg1, int32_t arg2, int32_t arg3)
 {
     volatile int32_t (*fp)(uint32_t, uint32_t) = system_reg_write;
@@ -111103,7 +111103,7 @@ int32_t ispcore_link_setup(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000075ba8 origin=fragment_seed original=ispcore_irq_sec_fd_work */
+/* OEM ispcore_irq_sec_fd_work (ko 0x75ba8) */
 static int t40_worker_stat_get(char *buf, const struct kernel_param *kp)
 {
     uintptr_t sd = (uintptr_t)ispcore_sd, core = t40_worker_core();
@@ -111163,7 +111163,7 @@ char* ispcore_irq_sec_fd_work(void)
 }
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000075da8 origin=fragment_seed original=ispcore_irq_main_fd_work */
+/* OEM ispcore_irq_main_fd_work (ko 0x75da8) */
 char* ispcore_irq_main_fd_work(void)
 {
     uintptr_t core = t40_worker_core();
@@ -119488,7 +119488,7 @@ uint32_t ispcore_irq_main_fs_work(void)
 }
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007c2bc origin=fragment_seed original=ispcore_irq_sec_fs_work */
+/* OEM ispcore_irq_sec_fs_work (ko 0x7c2bc) */
 uint32_t ispcore_irq_sec_fs_work(void)
 {
     uintptr_t core = t40_worker_core();
