@@ -18780,20 +18780,17 @@ int64_t ldc_core_ops_init(uintptr_t a0, uint32_t a1)
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    if (a0 == 0) { goto ldc_core_ops_init0xb4; }
-
-    v0 = a0 < -4095;
-
     s1 = a0;
-    if (v0 == 0) { goto ldc_core_ops_init0xb4; }
+    if (a0 == 0 || !(a0 < -4095))
+        goto ldc_core_ops_init0xb4;
 
     s0 = *(uint32_t *)((char *)a0 + 212);
 
     v0 = s0 < -4095;
-    if (s0 == 0) { goto ldc_core_ops_init0xb4; }
+    if (s0 == 0 || v0 == 0)
+        goto ldc_core_ops_init0xb4;
 
     v1 = 1;
-    if (v0 == 0) { goto ldc_core_ops_init0xb4; }
 
     v0 = *(uint32_t *)((char *)s0 + 376);
 
