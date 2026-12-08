@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-08: T41 `awb_dim` default 1 (oimp_awb_plus, openimp #1303; beyond vendor, user OK)
+
+- `tx_isp_t41` module parameter `awb_dim` now defaults to 1 (was 0). Light-box proof 2026-12-08 (sc5336, 3000 K, report
+  cinnado-d1-t41nq-sc5336-box-1208-2026-12-08-3000, gate pass): grey dE00 at 15 % 2.87 vs 6.17 with `awb_dim=0` (A/A 6.14)
+  and 6.39 on the vendor stack; AWB gain excursion over the dimming sweep 6.1 % vs 22.8 % (vendor 19.1 %); 88 % and CT-step
+  rows equal. Below gain index 2 the switch changes nothing (byte-identical replay at 100 %).
+- `awb_dim=0` (module option or sysfs `0644`) gives the vendor AWB input back. Only T41 has the switch; other SoCs unchanged.
+- Guard: `tests/check_t41_oimp_plus.sh` pins the default 1.
+
 ## 2026-12-08: T31 driver: compiler-dropped dead code removed (openimp #1293)
 
 - 61 unreferenced static functions (1 306 lines) of 8 `driver/t31` files removed; same rules as T21/T23 (static, outside
