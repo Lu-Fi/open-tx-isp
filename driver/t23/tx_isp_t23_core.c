@@ -50388,12 +50388,10 @@ int32_t JZ_Isp_Awb(void)
 
     s1 = (int32_t *)&_awb_ct;
 
-    v0 = (uintptr_t *)&sclk_name;
     v1 = *(uint32_t *)((char *)((char *)&_awb_ct));
     s0 = (uintptr_t *)&_awb_mode;
     a3 = *(uint32_t *)((char *)((char *)&_awb_mode));
     s3 = *(uint32_t *)((char *)&sclk_name + -24944);
-    v0 = (uintptr_t *)&_awb_ct_last;
     *(uint32_t *)((char *)((char *)&_awb_ct_last)) = v1;
     t4 = (uint32_t *)&IspAwbCtDetectParam;
     v1 = (uintptr_t)&_awb_ct_th_inter;
@@ -50405,7 +50403,6 @@ int32_t JZ_Isp_Awb(void)
     t5 = *(uint32_t *)((char *)((char *)&_awb_ct_para_in));
     t6 = (uintptr_t)a3 << 10;
     *(uint32_t *)((char *)v0 + 8) = v1;
-    s2 = (uintptr_t *)&_light_src;
     v1 = a2;
     t6 = s3 < t6;
     *(uint32_t *)((char *)v0 + 12) = v1;
@@ -50440,7 +50437,6 @@ JZ_Isp_Awb0xa4:
     t4 = (uint32_t *)&_light_src_num;
 
     t4 = *(uint32_t *)((char *)((char *)&_light_src_num));
-    t6 = (uintptr_t *)&_rgbg_weight;
     *(uint32_t *)((char *)v0 + 4) = t4;
     t4 = t5 & 65535;
     *(uint32_t *)((char *)((char *)&_awb_ct_wgt_inter)) = t4;
@@ -50534,7 +50530,6 @@ JZ_Isp_Awb0x19c:
 
     goto JZ_Isp_Awb0x164;
 
-    t6 = (uintptr_t *)&_awb_ct_th_in;
     if (a3 == 0) { goto JZ_Isp_Awb0x21c; }
 
     t4 = (uint32_t *)&_awb_ct_th_ot_luxlow;
@@ -50557,7 +50552,6 @@ JZ_Isp_Awb0x1f8:
 JZ_Isp_Awb0x21c:
     a2 = a0 < a2;
 
-    t6 = (uintptr_t *)&_awb_ct_th_in;
     if (a2 == 0) { goto JZ_Isp_Awb0x2cc; }
 
     t8 = (uintptr_t)&_awb_ct_th_ot_luxlow;
@@ -50633,7 +50627,6 @@ JZ_Isp_Awb0x2d4:
 
     v1 = *(uint32_t *)((char *)v0 + 12);
 
-    s4 = (uintptr_t *)&_awb_parameter;
     goto JZ_Isp_Awb0x454;
 
 JZ_Isp_Awb0x300:
@@ -50722,7 +50715,6 @@ JZ_Isp_Awb0x3c4:
     *(uint32_t *)((char *)t1 + 4) = a3;
     t1 = 1;
 
-    s4 = (uintptr_t *)&_awb_parameter;
     if (t3 != t1) { goto JZ_Isp_Awb0x454; }
 
     t1 = a0 < t0;
@@ -50748,7 +50740,6 @@ JZ_Isp_Awb0x3c4:
     goto JZ_Isp_Awb0x454;
 
 JZ_Isp_Awb0x438:
-    s4 = (uintptr_t *)&_awb_parameter;
     if (a2 != 0) { goto JZ_Isp_Awb0x454; }
 
 JZ_Isp_Awb0x444:
@@ -50882,18 +50873,15 @@ JZ_Isp_Awb0x5c0:
 JZ_Isp_Awb0x5e0:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tiziano_awb_fpga)(*(uint32_t *)((char *)((char *)&IspAwbFpgaParam)), *(uint32_t *)((char *)(v1) + 4), *(uint32_t *)((char *)(v1) + 8), *(uint32_t *)((char *)(v1) + 12));
 
-    v0 = (uintptr_t *)&ivdc_threshold_line;
 
     v1 = *(uint32_t *)((char *)((char *)&tawb_custom_en));
     v0 = 1;
 
     int _bc_v1_141 = v1 != v0;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
     if (_bc_v1_141) { goto JZ_Isp_Awb0x628; }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_complete)(&awb_algo_comp);
 
-    v0 = (uintptr_t *)&ivdc_threshold_line;
 
 JZ_Isp_Awb0x628:
     v0 = *(uint32_t *)((char *)((char *)&tisp_wb_attr));
@@ -50903,7 +50891,6 @@ JZ_Isp_Awb0x628:
     v1 = *(uint32_t *)((char *)((char *)&_awb_ct));
     if (_bc_v0_145) { goto JZ_Isp_Awb0x64c; }
 
-    v0 = (uintptr_t *)&ivdc_threshold_line;
 
     v0 = *(uint32_t *)((char *)((char *)&awb_ct_manual));
 
@@ -50915,7 +50902,6 @@ JZ_Isp_Awb0x64c:
 
     v0 = *(uint32_t *)((char *)s2 + 76);
     v1 = *(uint32_t *)((char *)((char *)&_awb_ct));
-    v0 = (uintptr_t *)&ivdc_threshold_line;
     *(uint32_t *)((char *)((char *)&awb_ct_manual)) = v1;
 
 JZ_Isp_Awb0x660:
@@ -50929,7 +50915,6 @@ JZ_Isp_Awb0x660:
     v0 = (uintptr_t)v0 << 10;
     s3 = v0 < s3;
 
-    v0 = (uintptr_t *)&ivdc_threshold_line;
     if (s3 == 0) { goto JZ_Isp_Awb0x6dc; }
 
     v1 = *(uint32_t *)((char *)((char *)&ModeFlag));
@@ -50940,7 +50925,6 @@ JZ_Isp_Awb0x660:
     v1 = 1;
 
     *(uint32_t *)((char *)((char *)&ModeFlag)) = v1;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&awb_frz));
 
     int _bc_v0_160 = v0 != 0;
@@ -50963,7 +50947,6 @@ JZ_Isp_Awb0x6dc:
     v0 = 8;
 
     *(uint32_t *)((char *)((char *)&ModeFlag)) = 0;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
     v0 = *(uint32_t *)((char *)((char *)&awb_frz));
 
     int _bc_v0_168 = v0 != 0;
@@ -57792,17 +57775,14 @@ int32_t tisp_s_adr_str_internal(uint32_t a0)
     uintptr_t *v0 = 0;
     uint32_t v1 = 0;
 
-    v0 = (uintptr_t *)&sclk_name;
 
     adr_ratio = a0;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
     s2 = adr_wdr_en;
     v0 = (uintptr_t *)&tparams;
     t1 = a0 - 128;
     v0 = v0 + 31572;
     t0 = 0;
     t5 = a0 < 129;
-    t6 = (uintptr_t *)&adr_mapb1_list_now;
     t4 = (uint32_t *)&histSub_4096_diff;
     t7 = (uintptr_t)&adr_mapb2_list_now;
     t8 = (uintptr_t)&adr_mapb3_list_now;
@@ -57934,7 +57914,6 @@ tisp_s_adr_str_internal0x19c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tiziano_adr_params_init)(a0);
 
     v1 = 1;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
 
     *(uint32_t *)((char *)&ev_changed) = v1;
 
@@ -59035,10 +59014,8 @@ int32_t tiziano_defog_init(uint32_t a0, uint32_t a1, uint32_t a2)
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
-    v0 = (uintptr_t *)&ivdc_threshold_line;
 
     defog_frm_num = 0;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
     v0 = defog_wdr_en;
     t3 = (uint32_t *)&defog_ev_list_now;
     t2 = (uintptr_t)&defog_trsy0_list_now;
@@ -59072,7 +59049,6 @@ int32_t tiziano_defog_init(uint32_t a0, uint32_t a1, uint32_t a2)
     *(uint32_t *)((char *)((char *)&param_defog_block_t_x_array_now)) = v0;
     v0 = (uintptr_t *)&param_defog_fpga_para_array;
     *(uint32_t *)((char *)((char *)&param_defog_fpga_para_array_now)) = v0;
-    v0 = (uintptr_t *)&sclk_name;
 
     v0 = (uintptr_t *)((char *)&tparams + 0x1cbc);
     goto tiziano_defog_init0x144;
@@ -59081,21 +59057,13 @@ tiziano_defog_init0xdc:
     v0 = 0x0;
 
     *(uint32_t *)((char *)((char *)&defog_ev_list_now)) = v0;
-    v0 = (uintptr_t *)&defog_trsy0_list_wdr;
     *(uint32_t *)((char *)((char *)&defog_trsy0_list_now)) = v0;
-    v0 = (uintptr_t *)&defog_trsy1_list_wdr;
     *(uint32_t *)((char *)((char *)&defog_trsy1_list_now)) = v0;
-    v0 = (uintptr_t *)&defog_trsy2_list_wdr;
     *(uint32_t *)((char *)((char *)&defog_trsy2_list_now)) = v0;
-    v0 = (uintptr_t *)&defog_trsy3_list_wdr;
     *(uint32_t *)((char *)((char *)&defog_trsy3_list_now)) = v0;
-    v0 = (uintptr_t *)&defog_trsy4_list_wdr;
     *(uint32_t *)((char *)((char *)&defog_trsy4_list_now)) = v0;
-    v0 = (uintptr_t *)&param_defog_block_t_x_wdr_array;
     *(uint32_t *)((char *)((char *)&param_defog_block_t_x_array_now)) = v0;
-    v0 = (uintptr_t *)&param_defog_fpga_para_wdr_array;
     *(uint32_t *)((char *)((char *)&param_defog_fpga_para_array_now)) = v0;
-    v0 = (uintptr_t *)&ivdc_threshold_line;
     v0 = v0 + 21712;
 
 tiziano_defog_init0x144:
@@ -59199,8 +59167,6 @@ tiziano_defog_init0x264:
     if (a1 != a3) { goto tiziano_defog_init0x250; }
 
 tiziano_defog_init0x274:
-    s5 = (uintptr_t *)&defog_block_sizen;
-    s0 = (uintptr_t *)&sclk_name;
     v0 = 1280;
     s0 = s0 + 11780;
 
@@ -59288,7 +59254,6 @@ tiziano_defog_init0x388:
 
 tiziano_defog_init0x398:
     v0 = 917504;
-    s6 = (uintptr_t *)&sclk_name;
     v0 = v0 + 4096;
 
     s0 = (uintptr_t *)((char *)&tparams + 0x1e0c);
@@ -59643,11 +59608,9 @@ tiziano_defog_init0xf14:
     *(uint32_t *)((char *)s0 + 12) = v0;
 
 tiziano_defog_init0xf18:
-    v0 = (uintptr_t *)&defog_rgbra_list;
 
     v0 = *(uint32_t *)((char *)((char *)&defog_rgbra_list));
 
-    s0 = (uintptr_t *)&system_reg_write;
     if (v0 != 0) { goto tiziano_defog_init0xfdc; }
 
     v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&param_defog_cent3_w_dis_array, (void *)(uintptr_t)&param_defog_cent3_w_dis_array_tmp, 96);
@@ -59664,7 +59627,6 @@ tiziano_defog_init0xf18:
 
     v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&sclk_name, (void *)(uintptr_t)&param_defog_weightlut02_tmp, 128);
 
-    s0 = (uintptr_t *)&system_reg_write;
 
 tiziano_defog_init0xfdc:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)system_reg_write)(23300, 0);
@@ -83889,7 +83851,6 @@ int32_t mbus_to_bayer_write(uint32_t a0)
     v1 = (uintptr_t)v0 << 2;
     jump_table = (uint32_t *)((char *)&LC90 + (uintptr_t)v0);
     v1 = *(uint32_t *)((char *)jump_table + 0);
-    v0 = (uintptr_t *)&system_reg_write;
 
     a1 = 1;
     goto mbus_to_bayer_write0x40;
