@@ -36009,10 +36009,11 @@ int32_t AE_fsm_switch_state(int32_t *arg1, int32_t arg2)
 	return 5;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002e910 origin=model_output original=AE_fsm_process_state */
-int32_t AE_fsm_process_state(int32_t *arg1)
+/* OEM AE_fsm_process_state (ko 0x2e910) */
+int32_t AE_fsm_process_state(int32_t *fsm_ptr)
 {
-	int32_t state = arg1[1];
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+	int32_t state = fsm->state;
 
 	while (1) {
 		if (state == 4)
@@ -36024,7 +36025,7 @@ int32_t AE_fsm_process_state(int32_t *arg1)
 		else
 			state = 1;
 
-		AE_fsm_switch_state(arg1, state);
+		AE_fsm_switch_state(fsm_ptr, state);
 	}
 }
 
@@ -36268,10 +36269,11 @@ int color_matrix_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002efa4 origin=model_output original=color_matrix_fsm_process_state */
-void color_matrix_fsm_process_state(int32_t *arg1)
+/* OEM color_matrix_fsm_process_state (ko 0x2efa4) */
+void color_matrix_fsm_process_state(int32_t *fsm_ptr)
 {
-	int32_t state = arg1[1];
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+	int32_t state = fsm->state;
 
 	for (;;) {
 		if (state == 0)
@@ -36281,7 +36283,7 @@ void color_matrix_fsm_process_state(int32_t *arg1)
 		else
 			state = 2;
 
-		color_matrix_fsm_switch_state(arg1, state);
+		color_matrix_fsm_switch_state(fsm_ptr, state);
 	}
 }
 
@@ -36367,20 +36369,20 @@ int iridix_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002f1dc origin=model_output original=iridix_fsm_process_state */
-void iridix_fsm_process_state(int32_t *arg1)
+/* OEM iridix_fsm_process_state (ko 0x2f1dc) */
+void iridix_fsm_process_state(int32_t *fsm_ptr)
 {
-	int32_t state = arg1[1];
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+	int32_t state = fsm->state;
 
 	for (;;) {
-		if (state == 0) {
+		if (state == 0)
 			state = 1;
-		} else if (state != 3) {
+		else if (state != 3)
 			return;
-		} else {
+		else
 			state = 2;
-		}
-		iridix_fsm_switch_state(arg1, state);
+		iridix_fsm_switch_state(fsm_ptr, state);
 	}
 }
 
@@ -36613,10 +36615,11 @@ void flash_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 	handler(fsm_ptr);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002f84c origin=model_output original=flash_fsm_process_state */
-void flash_fsm_process_state(int32_t *arg1)
+/* OEM flash_fsm_process_state (ko 0x2f84c) */
+void flash_fsm_process_state(int32_t *fsm_ptr)
 {
-	int32_t state = arg1[1];
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+	int32_t state = fsm->state;
 
 	while (1) {
 		if (state == 0)
@@ -36626,7 +36629,7 @@ void flash_fsm_process_state(int32_t *arg1)
 		else
 			state = 1;
 
-		flash_fsm_switch_state(arg1, state);
+		flash_fsm_switch_state(fsm_ptr, state);
 	}
 }
 
@@ -36710,12 +36713,14 @@ int32_t crop_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 	return 4;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002fa28 origin=model_output original=crop_fsm_process_state */
-int32_t crop_fsm_process_state(int32_t *arg1)
+/* OEM crop_fsm_process_state (ko 0x2fa28) */
+int32_t crop_fsm_process_state(int32_t *fsm_ptr)
 {
-	if (arg1[1] != 4)
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+
+	if (fsm->state != 4)
 		return 4;
-	return crop_fsm_switch_state(arg1, 3);
+	return crop_fsm_switch_state(fsm_ptr, 3);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fa4c origin=model_output original=crop_fsm_process_event */
@@ -36796,15 +36801,16 @@ void general_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 		general_initialize(fsm_ptr);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002fc34 origin=model_output original=general_fsm_process_state */
-int32_t general_fsm_process_state(int32_t *arg1)
+/* OEM general_fsm_process_state (ko 0x2fc34) */
+int32_t general_fsm_process_state(int32_t *fsm_ptr)
 {
-	int32_t result = arg1[1];
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+	int32_t result = fsm->state;
 
 	if (result != 0)
 		return result;
 
-	general_fsm_switch_state(arg1, 1);
+	general_fsm_switch_state(fsm_ptr, 1);
 	return 0;
 }
 
@@ -36949,10 +36955,11 @@ int32_t matrix_yuv_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 	return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002ff8c origin=model_output original=matrix_yuv_fsm_process_state */
-void matrix_yuv_fsm_process_state(int32_t *arg1)
+/* OEM matrix_yuv_fsm_process_state (ko 0x2ff8c) */
+void matrix_yuv_fsm_process_state(int32_t *fsm_ptr)
 {
-	int32_t state = arg1[1];
+	struct t20_fsm_hdr *fsm = t20_hdr(fsm_ptr);
+	int32_t state = fsm->state;
 
 	while (1) {
 		if (state == 0)
@@ -36962,7 +36969,7 @@ void matrix_yuv_fsm_process_state(int32_t *arg1)
 		else
 			state = 2;
 
-		matrix_yuv_fsm_switch_state(arg1, state);
+		matrix_yuv_fsm_switch_state(fsm_ptr, state);
 	}
 }
 
@@ -41129,14 +41136,14 @@ void dis_analyze_stats(void *arg1)
 	dis->busy = 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000037134 origin=model_output original=dis_fsm_process_interrupt */
-int32_t dis_fsm_process_interrupt(int32_t *arg1, char arg2)
+/* OEM dis_fsm_process_interrupt (ko 0x37134) */
+int32_t dis_fsm_process_interrupt(int32_t *fsm_ptr, char irq)
 {
-	if ((arg2 & 0xff) != 6)
+	if ((irq & 0xff) != 6)
 		return 6;
 
-	((void **)arg1)[7] = APICAL_READ_32(0xc28);
-	return dis_update_stats(arg1);
+	((void **)fsm_ptr)[7] = APICAL_READ_32(0xc28);
+	return dis_update_stats(fsm_ptr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037190 origin=model_output original=dis_get_default_settings */
