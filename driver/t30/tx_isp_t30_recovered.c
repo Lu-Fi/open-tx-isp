@@ -18805,9 +18805,9 @@ int64_t ldc_core_ops_init(uintptr_t a0, uint32_t a1)
     s2 = v0;
     if (v0 == 0) { goto ldc_core_ops_init0xe4; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "Failed to reset %s\n", *(uint32_t *)((char *)(s1) + 8));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)("## %s %d on=%d ##\n"), (uintptr_t)"ldc_core_ops_init", (uintptr_t)(621), (uintptr_t)(s3));
+    /* reset failed: log, then fall into the -EINVAL return */
+    isp_printf(2, "Failed to reset %s\n", *(uint32_t *)((char *)(s1) + 8));
+    printk("## %s %d on=%d ##\n", "ldc_core_ops_init", 621, s3);
 
 ldc_core_ops_init0xb4:
     s2 = -22;
@@ -18831,16 +18831,14 @@ ldc_core_ops_init0xe4:
     if (_bc_v0_21) { goto ldc_core_ops_init0x1cc; }
 
     s1 = *(uint32_t *)((char *)(s0) + 272);
-    v0 = (uintptr_t *)memset((void *)(int32_t *)&local_18, 0, 64);
+    memset(local_18, 0, 64);
 
-    v0 = (uintptr_t *)snprintf((const char *)(int32_t *)&local_18, 64, "/etc/sensor/ldc_%s.bin", (const char *)(uintptr_t)*(uint32_t *)((char *)s1 + 0));	/* OEM ldc_core_ops_init+0x10c: a3 = lw 0(s1) (#1107) */
+    snprintf(local_18, 64, "/etc/sensor/ldc_%s.bin", (const char *)(uintptr_t)*(uint32_t *)((char *)s1 + 0));	/* OEM ldc_core_ops_init+0x10c: a3 = lw 0(s1) (#1107) */
 
-    v0 = (uintptr_t *)filp_open((const char *)(int32_t *)&local_18, 0, 0);
+    s5 = (uintptr_t)filp_open(local_18, 0, 0);
+    v0 = s5 < -4095;
 
-    s5 = v0;
-    v0 = v0 < -4095;
-
-    if (v0 == 0) { goto ldc_core_ops_init0x1cc; }
+    if (v0 == 0) { goto ldc_core_ops_init0x1cc; }	/* IS_ERR(file): keep the defaults */
 
     v0 = *(uint32_t *)((char *)s5 + 12);
     v0 = *(uint32_t *)((char *)v0 + 40);
@@ -18863,7 +18861,7 @@ ldc_core_ops_init0xe4:
     s1 = (uintptr_t)s1 >> 10;
     s1 = ((uintptr_t)s3 << 22) + (uintptr_t)s1;
     s3 = (uintptr_t)((int32_t)s3 >> 10);	/* OEM sra */
-    v0 = (uintptr_t *)printk("%s[%d]: Failed to alloc %lld KB buffer!\n", "ldc_load_parameters", 569, (long long)(((uint64_t)(uint32_t)s3 << 32) | (uint32_t)s1));	/* OEM +0x1b0: sw s1,16(sp); sw s3,20(sp) (#1107) */
+    printk("%s[%d]: Failed to alloc %lld KB buffer!\n", "ldc_load_parameters", 569, (long long)(((uint64_t)(uint32_t)s3 << 32) | (uint32_t)s1));	/* OEM +0x1b0: sw s1,16(sp); sw s3,20(sp) (#1107) */
 
 ldc_core_ops_init0x1cc:
 
@@ -18881,14 +18879,14 @@ ldc_core_ops_init0x1d0:
     s2 = -1;
     private_spin_unlock_irqrestore((spinlock_t *)a0, irq_flags);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "Can't init ispcore when its state is %d\n!", *(uint32_t *)((char *)(s0) + 376));
+    isp_printf(2, "Can't init ispcore when its state is %d\n!", *(uint32_t *)((char *)(s0) + 376));
 
     goto ldc_core_ops_init0xbc;
 
 ldc_core_ops_init0x230:
-    v0 = (uintptr_t *)vfs_read((void *)(uintptr_t)s5, (const char *)(uintptr_t)a1, s1, (void *)(uintptr_t)(s5 + 40));
+    vfs_read((void *)(uintptr_t)s5, (const char *)(uintptr_t)a1, s1, (void *)(uintptr_t)(s5 + 40));
 
-    v0 = (uintptr_t *)filp_close((void *)(int32_t *)s5, (void *)(uintptr_t)0);
+    filp_close((void *)(int32_t *)s5, (void *)(uintptr_t)0);
 
     (void)0;
     a1 = *(uint32_t *)((char *)s0 + 508);
@@ -18904,7 +18902,7 @@ ldc_core_ops_init0x230:
     if (s1 == 0) { goto ldc_core_ops_init0x2b0; }
 
 ldc_core_ops_init0x284:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)("flags is error; LDC will use default parameter!\n"); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
+    printk("%s", "flags is error; LDC will use default parameter!\n");
 
 ldc_core_ops_init0x298:
     kfree((void *)(uintptr_t)(*(uint32_t *)((char *)(s0) + 508)));
@@ -18931,7 +18929,7 @@ ldc_core_ops_init0x2d0:
     a0 = (uintptr_t)&tx_isp_platform_device;
     if (v1 == v0) { goto ldc_core_ops_init0x324; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)("crc is error; LDC will use default parameter!\n"); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
+    printk("%s", "crc is error; LDC will use default parameter!\n");
 
     *(uint32_t *)((char *)s4 + 0) = 0;
     goto ldc_core_ops_init0x298;
@@ -18952,7 +18950,7 @@ ldc_core_ops_init0x324:
     /* #418: OEM 0x14230..0x14254 stores (size-24)/1104 to ldc_params_nums (.data+0xb434) and copies the 16 header bytes to
      * ldc_params_version (.data+0xce18); the lift wrote -19404 bytes before tx_isp_platform_device and over the device itself. */
     ldc_params_nums = a2 / 1104;
-    v0 = (uintptr_t *)memcpy((void *)ldc_params_version, (void *)(uintptr_t)a1, 16);
+    memcpy((void *)ldc_params_version, (void *)(uintptr_t)a1, 16);
 
     v0 = (uintptr_t *)&arch_local_irq_save;
     goto ldc_core_ops_init0x1d0;
