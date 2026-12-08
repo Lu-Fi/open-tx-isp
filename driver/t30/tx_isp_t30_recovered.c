@@ -27314,17 +27314,17 @@ int32_t apical_loop_buffer_init(int32_t *buffer, int32_t data, int32_t size)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001e184 origin=model_output original=apical_loop_buffer_read_u8 */
-uint32_t apical_loop_buffer_read_u8(void *arg1, int32_t arg2)
+/* OEM apical_loop_buffer_read_u8 (ko 0x1e184) */
+uint32_t apical_loop_buffer_read_u8(void *buf, int32_t offset)
 {
-	uint32_t *p = (uint32_t *)arg1;
-	uint32_t idx = (uint32_t)arg2 + p[1];
-	uint32_t size = p[3];
+	struct tx_isp_t30_loop_buffer *lb = buf;
+	uint32_t idx = (uint32_t)offset + lb->tail;
+	uint32_t size = lb->size;
 
 	if (idx >= size)
 		idx -= size;
 
-	return *(uint8_t *)(p[2] + idx);
+	return *(uint8_t *)(lb->data + idx);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e1ac origin=model_output original=apical_loop_buffer_write_u8 */
@@ -31790,17 +31790,18 @@ int32_t cmos_get_lines_per_second(int32_t *arg1)
 	return (fps * v) >> 8;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000256f8 origin=model_output original=cmos_get_frame_exposure_set */
-void *cmos_get_frame_exposure_set(void *arg1, int32_t arg2)
+/* OEM cmos_get_frame_exposure_set (ko 0x256f8) */
+void *cmos_get_frame_exposure_set(void *fsm_ptr, int32_t offset)
 {
-	int32_t v;
+	struct t20_fsm_cmos *cmos = fsm_ptr;
+	int32_t slot;
 
-	v = arg2 + *(int32_t *)((char *)arg1 + 0x1a4);
-	if (v < 0)
-		v += 8;
-	else if (v >= 8)
-		v -= 8;
-	return (void *)((char *)arg1 + v * 40 + 100);
+	slot = offset + cmos->history_index;
+	if (slot < 0)
+		slot += 8;
+	else if (slot >= 8)
+		slot -= 8;
+	return &cmos->history[slot];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002572c origin=model_output original=cmos_update_exposure_history */
@@ -32710,19 +32711,19 @@ int32_t complement_to_direct(int32_t arg1)
 	return v & 0xffff;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000026f14 origin=model_output original=direct_to_complement */
-int32_t direct_to_complement(int32_t arg1)
+/* OEM direct_to_complement (ko 0x26f14) */
+int32_t direct_to_complement(int32_t value)
 {
-	int32_t v = arg1 & 0x7fff;
-	int32_t s = (arg1 << 0x10) >> 0x10;
-	int32_t r;
+	int32_t magnitude = value & 0x7fff;
+	int32_t sign_ext = (value << 0x10) >> 0x10;
+	int32_t result;
 
-	if (s < 0)
-		r = -v;
+	if (sign_ext < 0)
+		result = -magnitude;
 	else
-		r = v;
+		result = magnitude;
 
-	return (r << 0x10) >> 0x10;
+	return (result << 0x10) >> 0x10;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026f3c origin=model_output original=color_matrix_recalculate */
