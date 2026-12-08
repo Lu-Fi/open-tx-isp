@@ -24505,7 +24505,9 @@ static int32_t tisp_awb_param_array_set(uint32_t unused, const void *in_buf);
 static int32_t * tisp_awb_algo_init(int32_t arg1, int32_t arg2, int32_t arg3);
 static int32_t tisp_awb_algo_handle(void *ctx, uintptr_t unused);
 static int32_t tisp_awb_deinit(void);
-int32_t tisp_lsc_lut_valid_judge(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
+int32_t tisp_lsc_lut_valid_judge(uint32_t height, uint32_t width,
+                                 uint32_t cell_height, uint32_t cell_width,
+                                 uint32_t lut_stride);
 static int tisp_lsc_wdr_en(int arg1);
 int32_t tisp_lsc_ct_update(uint32_t a0);
 static int32_t tisp_lsc_gain_update(uint32_t a0);
@@ -24597,7 +24599,7 @@ int tisp_dpc_wdr_en(int enable);
 int32_t tisp_dpc_all_reg_refresh(int32_t arg1);
 int32_t tisp_dpc_intp_reg_refresh(int32_t arg1);
 int tisp_dpc_par_refresh(uint32_t ev_value, uint32_t threshold, int enable_write);
-int32_t tisp_dpc_refresh(uint32_t arg1);
+int32_t tisp_dpc_refresh(uint32_t gain);
 static int32_t tisp_dpc_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 static int32_t tisp_dpc_param_array_set(uint32_t unused0, const void *param_block);
 int32_t tisp_s_dpc_str_internal(uint32_t a0);
@@ -24886,7 +24888,7 @@ int32_t tisp_dmsc_intp(uint32_t a0);
 int32_t tisp_dmsc_all_reg_refresh(int32_t arg1);
 int32_t tisp_dmsc_intp_reg_refresh(uint32_t a0);
 int32_t tisp_dmsc_par_refresh(uint32_t gain, uint32_t delta, uint32_t commit);
-static int32_t tisp_dmsc_refresh(int32_t arg1);
+static int32_t tisp_dmsc_refresh(int32_t gain);
 static int32_t tisp_dmsc_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 static int32_t tisp_dmsc_param_array_set(uint32_t a0, uint32_t a1);
 int tisp_dmsc_sharpness_set(uint32_t a0, uint32_t a1);
@@ -51885,15 +51887,17 @@ static int32_t tisp_awb_deinit(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021230 origin=fragment_seed original=tisp_lsc_lut_valid_judge */
-int32_t tisp_lsc_lut_valid_judge(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
+int32_t tisp_lsc_lut_valid_judge(uint32_t height, uint32_t width,
+                                 uint32_t cell_height, uint32_t cell_width,
+                                 uint32_t lut_stride)
 {
     static const uint8_t supported_mesh_sizes[10] = {
         0x10U, 0x14U, 0x18U, 0x1cU, 0x20U,
         0x24U, 0x28U, 0x30U, 0x40U, 0x50U,
     };
-    uint32_t mesh_height = a2 & 0xffffU;
-    uint32_t mesh_width = a3 & 0xffffU;
-    uint32_t stride = arg4 & 0xffffU;
+    uint32_t mesh_height = cell_height & 0xffffU;
+    uint32_t mesh_width = cell_width & 0xffffU;
+    uint32_t stride = lut_stride & 0xffffU;
     uint32_t rows;
     uint32_t cols;
     uint32_t cols_padded;
@@ -51914,11 +51918,11 @@ int32_t tisp_lsc_lut_valid_judge(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t
         return -EINVAL;
     }
 
-    rows = a0 / mesh_height + 1U;
-    if (a0 % mesh_height)
+    rows = height / mesh_height + 1U;
+    if (height % mesh_height)
         rows++;
-    cols = a1 / mesh_width + 1U;
-    if (a1 % mesh_width)
+    cols = width / mesh_width + 1U;
+    if (width % mesh_width)
         cols++;
     cols_padded = cols + (cols & 1U);
 
@@ -51928,7 +51932,7 @@ int32_t tisp_lsc_lut_valid_judge(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t
                    "tisp_lsc_lut_valid_judge");
         return -EINVAL;
     }
-    if (rows * stride >= 0x481U) {
+    if (rows * stride >= 1153U) {
         isp_printf(1,
                    "\n---- [func:%s] LSC mesh lut size is error ----\n",
                    "tisp_lsc_lut_valid_judge");
@@ -55008,9 +55012,9 @@ int tisp_dpc_par_refresh(uint32_t ev_value, uint32_t threshold, int enable_write
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000028d1c origin=model_output original=tisp_dpc_refresh */
-int32_t tisp_dpc_refresh(uint32_t arg1)
+int32_t tisp_dpc_refresh(uint32_t gain)
 {
-    tisp_dpc_par_refresh(arg1, 256, 1);
+    tisp_dpc_par_refresh(gain, 256, 1);
     return 0;
 }
 
@@ -72459,9 +72463,9 @@ int32_t tisp_dmsc_par_refresh(uint32_t gain, uint32_t delta, uint32_t commit)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000051a28 origin=model_output original=tisp_dmsc_refresh */
-static int32_t tisp_dmsc_refresh(int32_t arg1)
+static int32_t tisp_dmsc_refresh(int32_t gain)
 {
-    tisp_dmsc_par_refresh(arg1, 0x100, 1);
+    tisp_dmsc_par_refresh(gain, 0x100, 1);
     return 0;
 }
 
