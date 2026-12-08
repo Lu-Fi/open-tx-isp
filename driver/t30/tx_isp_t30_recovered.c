@@ -18220,11 +18220,9 @@ int64_t ncu_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
 
     /* Normalize the six contiguous frame-channel events. */
     a1 -= TX_ISP_FRAME_EVENT_GET_FORMAT;
-    v0 = (uintptr_t *)(a1 < 6);
 
-    int _bc_v0_4 = v0 == 0;
-    v0 = 0;
-    if (_bc_v0_4) { goto ncu_pad_event_handle0x70; }
+    if (!(a1 < 6)) { goto ncu_pad_event_handle0x70; }
+
 
     a1 = a1 << 2;
     s1 = a0;
@@ -18278,11 +18276,8 @@ ncu_pad_event_handle_dqueue_buffer:
 
 ncu_pad_event_handle0x698:
     v1 = *(uint32_t *)((char *)s0 + 372);
-    v0 = 4;
-
-    int _bc_v1_121 = v1 != v0;
+    if (v1 != 4) { goto ncu_pad_event_handle0x768; }	/* not streaming */
     v1 = 65536;
-    if (_bc_v1_121) { goto ncu_pad_event_handle0x768; }
 
     v0 = *(uint32_t *)((char *)s0 + 184);
     v0 = readl((void __iomem *)((char *)v0 + 4));
@@ -18303,13 +18298,8 @@ ncu_pad_event_handle0x698:
     a0 = *(uint32_t *)((char *)v0 + 0);
     *(uint32_t *)((char *)a0 + 4) = v1;
     *(uint32_t *)((char *)v1 + 0) = a0;
-    v1 = 1048576;
-    v1 = v1 + 256;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v1 = 2097152;
-    v1 = v1 + 512;
-
-    *(uint32_t *)((char *)v0 + 4) = v1;
+    *(uint32_t *)((char *)v0 + 0) = 0x100100;	/* LIST_POISON1 */
+    *(uint32_t *)((char *)v0 + 4) = 0x200200;	/* LIST_POISON2 */
     if (v0 == 0) { goto ncu_pad_event_handle0x768; }
 
     s2 = 1;
@@ -18329,8 +18319,8 @@ ncu_pad_event_handle0x698:
     *(uint32_t *)((char *)s0 + 444) = v0;
 
 ncu_pad_event_handle0x768:
-    v0 = (uintptr_t *)&arch_local_irq_restore;
     a0 = s1;
+
 
 ncu_pad_event_handle0x774:
     arch_local_irq_restore(a0);
@@ -18398,11 +18388,8 @@ ncu_pad_event_handle0x7e0:
 
 ncu_pad_event_handle0x854:
     v1 = *(uint32_t *)((char *)s1 + 372);
-    v0 = 4;
-
-    int _bc_v1_155 = v1 != v0;
+    if (v1 != 4) { goto ncu_pad_event_handle0x918; }	/* not streaming */
     v1 = 65536;
-    if (_bc_v1_155) { goto ncu_pad_event_handle0x918; }
 
     v0 = *(uint32_t *)((char *)s1 + 184);
     v0 = *(uint32_t *)((char *)v0 + 4);
@@ -18419,13 +18406,8 @@ ncu_pad_event_handle0x854:
     a0 = *(uint32_t *)((char *)v0 + 0);
     *(uint32_t *)((char *)a0 + 4) = v1;
     *(uint32_t *)((char *)v1 + 0) = a0;
-    v1 = 1048576;
-    v1 = v1 + 256;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v1 = 2097152;
-    v1 = v1 + 512;
-
-    *(uint32_t *)((char *)v0 + 4) = v1;
+    *(uint32_t *)((char *)v0 + 0) = 0x100100;	/* LIST_POISON1 */
+    *(uint32_t *)((char *)v0 + 4) = 0x200200;	/* LIST_POISON2 */
     if (v0 == 0) { goto ncu_pad_event_handle0x918; }
 
     s0 = 1;
@@ -18445,8 +18427,6 @@ ncu_pad_event_handle0x854:
     *(uint32_t *)((char *)s1 + 444) = v0;
 
 ncu_pad_event_handle0x918:
-    v0 = 0x0;
-
     a0 = s2;
     goto ncu_pad_event_handle0x774;
 
