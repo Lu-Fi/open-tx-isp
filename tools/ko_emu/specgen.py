@@ -292,41 +292,52 @@ def gen(a):
     from t33_binoracle import KERNEL_HLE
     # ours: callees defined in our unit with no vendor counterpart (helpers the vendor inlined) run instead of being
     # trapped; their relocations count as the function's own (openimp #1291).  The closure stays small (RUN_MAX).
-    rl_all = list(rl); ostat = list(local_statics(oe, a.func)); run_o = []; todo = [s_ for s_ in rl]
-    while todo:
-        s_ = todo.pop(0); n = s_.name
-        if not n or n == a.func or n in run_o or s_['st_info']['type'] != 'STT_FUNC' or not isinstance(s_['st_shndx'], int):
-            continue
-        if vname(n, ksym, osym) in ksym or n in imports or n in HLE_RUN or QUIET.match(n) or SILENT.match(n) or n.startswith('system_isp_'):
-            continue
-        sub = relocs(oe, n)
-        if sub is None or len(run_o) >= RUN_MAX:
-            continue
-        run_o.append(n); rl_all += sub; todo += sub; ostat += local_statics(oe, n)
-    ourcalls = {s_.name for s_ in rl_all}
-    our_v = {vname(n, ksym, osym) for n in ourcalls}
-    # vendor: module callees ours does not call (ours inlined them, or calls the kernel function behind a private_*
-    # wrapper) run natively on the vendor side; their callees are checked the same way (depth RUN_DEPTH); lock
-    # wrappers (the ours side inlines the lock, SILENT) and printk wrappers are NOPs (openimp #1291)
-    vcalls = vendor_callees(ke, ksym[vf])
-    nops = set(); vmiss = []; run_v = []; seen = set(); todo = [(c, 0) for c in sorted(vcalls)]
-    while todo:
-        c, dep = todo.pop(0)
-        if c in seen or c == vf:
-            continue
-        seen.add(c)
-        local = c in ksym and ksym[c]['st_shndx'] != 'SHN_UNDEF'
-        if QUIET.match(c):
-            if local and c not in KERNEL_HLE:
-                nops.add(c)
-            continue
-        if local and VSILENT.match(c):           # first: ours' mutex_lock pairs with private_mutex_lock but is SILENT
-            nops.add(c); continue
-        if c in our_v or c in HLE_RUN or SILENT.match(c):     # SILENT: what ours inlines (irq save/restore, __might_sleep)
-            continue
-        if local and ksym[c]['st_info']['type'] == 'STT_FUNC' and dep < RUN_DEPTH and len(run_v) < RUN_MAX:
-            run_v.append(c); todo += [(x, dep + 1) for x in sorted(vendor_callees(ke, ksym[c]))]; continue
-        vmiss.append(c)
+    # A vendor-named function of our unit that the vendor function never calls (not even inside its RUN-VENDOR closure:
+    # the vendor inlined it) runs on ours too (force_o, second pass).
+    force_o = set()
+    for _pass in range(3):
+        rl_all = list(rl); ostat = list(local_statics(oe, a.func)); run_o = []; todo = [s_ for s_ in rl]
+        while todo:
+            s_ = todo.pop(0); n = s_.name
+            if not n or n == a.func or n in run_o or s_['st_info']['type'] != 'STT_FUNC' or not isinstance(s_['st_shndx'], int):
+                continue
+            if n not in force_o and (vname(n, ksym, osym) in ksym or n in imports or n in HLE_RUN or QUIET.match(n) or SILENT.match(n) or n.startswith('system_isp_')):
+                continue
+            sub = relocs(oe, n)
+            if sub is None or len(run_o) >= RUN_MAX:
+                continue
+            run_o.append(n); rl_all += sub; todo += sub; ostat += local_statics(oe, n)
+        ourcalls = {s_.name for s_ in rl_all}
+        our_v = {vname(n, ksym, osym) for n in ourcalls if n not in run_o}
+        # vendor: module callees ours does not call (ours inlined them, or calls the kernel function behind a private_*
+        # wrapper) run natively on the vendor side; their callees are checked the same way (depth RUN_DEPTH); lock
+        # wrappers (the ours side inlines the lock, SILENT) and printk wrappers are NOPs (openimp #1291)
+        vcalls = vendor_callees(ke, ksym[vf])
+        nops = set(); vmiss = []; run_v = []; seen = set(); todo = [(c, 0) for c in sorted(vcalls)]
+        while todo:
+            c, dep = todo.pop(0)
+            if c in seen or c == vf:
+                continue
+            seen.add(c)
+            local = c in ksym and ksym[c]['st_shndx'] != 'SHN_UNDEF'
+            if QUIET.match(c):
+                if local and c not in KERNEL_HLE:
+                    nops.add(c)
+                continue
+            if local and VSILENT.match(c):           # first: ours' mutex_lock pairs with private_mutex_lock but is SILENT
+                nops.add(c); continue
+            if c in our_v or c in HLE_RUN or SILENT.match(c):     # SILENT: what ours inlines (irq save/restore, __might_sleep)
+                continue
+            if local and ksym[c]['st_info']['type'] == 'STT_FUNC' and dep < RUN_DEPTH and len(run_v) < RUN_MAX:
+                run_v.append(c); todo += [(x, dep + 1) for x in sorted(vendor_callees(ke, ksym[c]))]; continue
+            vmiss.append(c)
+        more = {n for n in ourcalls if n not in run_o and n not in force_o and n != a.func and n in osym
+                and osym[n]['st_info']['type'] == 'STT_FUNC' and isinstance(osym[n]['st_shndx'], int)
+                and vname(n, ksym, osym) in ksym and vname(n, ksym, osym) not in seen
+                and not (QUIET.match(n) or SILENT.match(n) or n in HLE_RUN or n.startswith('system_isp_'))}
+        if not more:
+            break
+        force_o |= more
     nops = sorted(nops)
     if vmiss:
         print('VENDOR_ONLY_CALLEE %s %s' % (a.func, ','.join(sorted(vmiss)))); return 4

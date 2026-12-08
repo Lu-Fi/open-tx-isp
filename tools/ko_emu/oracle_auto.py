@@ -142,8 +142,16 @@ def main():
             print('mutant round %s%d does not build: %s' % (tag, k, out[-300:])); return None, []
         return mo, done
 
+    # '# RUN-OURS' of every vendor-equal spec: functions of our unit that run inside another function's spec.  They are
+    # never mutated together with the functions whose specs run them (a caller's spec would die of the helper's mutant
+    # and credit the caller): main rounds leave them out, helpers-only rounds below mutate them (openimp #1291).
+    runo = {}
+    for fn, r in res.items():
+        if r[1] == 'EQUAL':
+            runo[fn] = {h for ln in open('%s/%s.spec' % (wd, fn)) if ln.startswith('# RUN-OURS ') for h in ln.split()[2:]}
+    helpers = set().union(*runo.values()) if runo else set()
     for k in range(a.mut):
-        todo = [fn for fn, r in res.items() if r[1] == 'EQUAL']
+        todo = [fn for fn, r in res.items() if r[1] == 'EQUAL' and fn not in helpers]
         if not todo:
             break
         mo, done = mutant_obj(k, todo)
@@ -159,39 +167,44 @@ def main():
                 r = res[fn]; d, n = (int(x) for x in r[6].split('/')); r[6] = '%d/%d' % (d + dead, n + 1)
                 if not dead:
                     r[7] = (r[7] + ' alive:' + desc).strip()
-    # ours-only helpers (no vendor function, the vendor inlined them: UNGEN NOVENDOR) that run inside the spec of a
-    # vendor-equal caller ('# RUN-OURS'): own mutant rounds that mutate ONLY the helpers; a helper is PROVEN via its
-    # callers when a mutant makes a caller's spec differ from the vendor (openimp #1291).  Callers are not mutated here,
-    # so a dead caller spec can only come from the helper's mutant.
-    via = {}
-    for fn, r in res.items():
-        if r[1] != 'EQUAL':
-            continue
-        for ln in open('%s/%s.spec' % (wd, fn)):
-            if ln.startswith('# RUN-OURS '):
-                for h in ln.split()[2:]:
-                    via.setdefault(h, []).append(fn)
-    via = {h: sorted(c)[:4] for h, c in via.items() if h in res and res[h][1] == 'UNGEN' and res[h][7].startswith('NOVENDOR') and h in byname}
-    vstat = {h: [0, 0, []] for h in via}
+    # helpers-only rounds: an ours-only helper (UNGEN NOVENDOR, the vendor inlined it) or a function of the unit that
+    # runs inside another spec is mutated alone (with other helpers, never with its callers); a kill counts only from a
+    # spec that runs no OTHER helper mutated in that round (its own spec, or a caller's).  An ours-only helper killed
+    # through a caller is PROVEN 'via callers'.
+    callers = {}
+    for c, hs in runo.items():
+        for h in hs:
+            callers.setdefault(h, []).append(c)
+    via = {h: sorted(cs)[:4] for h, cs in callers.items() if h in res and h in byname and
+           (res[h][1] == 'EQUAL' or (res[h][1] == 'UNGEN' and res[h][7].startswith('NOVENDOR')))}
+    vstat = {h: [0, 0, []] for h in via if res[h][1] != 'EQUAL'}
     for k in range(a.mut if via else 0):
         mo, done = mutant_obj(k, list(via), 'v')
         if mo is None:
             continue
+        mut = {fn for fn, _d in done}
 
         def runv(item):
             h, desc = item
-            for c in via[h]:
+            for c in ([h] if res[h][1] == 'EQUAL' else []) + via[h]:
+                if (c != h and c in mut) or (runo.get(c, set()) & (mut - {h})):
+                    continue          # this spec also runs another mutant of the round: no evidence for h
                 rc, out = run_oracle(a, mo, '%s/%s.spec' % (wd, c), 200)
                 if rc == 1:
                     return h, c, desc
             return h, None, desc
         with cf.ThreadPoolExecutor(a.jobs) as ex:
             for h, killer, desc in ex.map(runv, done):
-                vstat[h][1] += 1
-                if killer:
-                    vstat[h][0] += 1; vstat[h][2].append(killer)
-                else:
-                    res[h][7] = (res[h][7] + ' alive:' + desc).strip()
+                if h in vstat:
+                    vstat[h][1] += 1
+                    if killer:
+                        vstat[h][0] += 1; vstat[h][2].append(killer)
+                    else:
+                        res[h][7] = (res[h][7] + ' alive:' + desc).strip()
+                else:                  # a vendor-equal function: its mutant score as in the main rounds
+                    r = res[h]; d, n = (int(x) for x in r[6].split('/')); r[6] = '%d/%d' % (d + bool(killer), n + 1)
+                    if not killer:
+                        r[7] = (r[7] + ' alive:' + desc).strip()
     for h, (d, n, killers) in vstat.items():
         if d:
             res[h] = [h, 'PROVEN', 0, 0, 0, 0, '%d/%d' % (d, n), 'via callers %s (ours-only helper, no vendor function)' % ','.join(sorted(set(killers)))]
