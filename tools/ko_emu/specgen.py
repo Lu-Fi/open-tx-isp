@@ -189,7 +189,7 @@ def vname(n, ksym, osym):
     if n.startswith('regtrace_') and n[9:] in ksym and n[9:] not in osym:
         return n[9:]
     for w in ('private_' + n, '__private_' + n):   # the vendor calls the kernel's private_* export of what ours calls directly
-        if w in ksym and ksym[w]['st_info']['type'] in ('STT_FUNC', 'STT_NOTYPE'):
+        if w in ksym and ksym[w]['st_shndx'] == 'SHN_UNDEF':     # (a wrapper inside the vendor module runs instead: RUN-VENDOR)
             return w
     v = ALIAS.get(n)
     return v if v in ksym and ksym[v]['st_info']['type'] == 'STT_FUNC' else n
