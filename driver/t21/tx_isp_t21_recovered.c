@@ -11584,16 +11584,12 @@ static int32_t tx_isp_irq_line_disable(uintptr_t a0)
 {
     private_disable_irq(*(uint32_t *)((char *)(a0) + 0));
     return 0;
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000725c origin=fragment_seed original=tx_isp_enable_irq */
 static int32_t tx_isp_irq_line_enable(uintptr_t a0)
 {
     private_enable_irq(*(uint32_t *)((char *)(a0) + 0));
-    return 0;
-
     return 0;
 }
 

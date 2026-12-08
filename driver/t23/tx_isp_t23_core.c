@@ -35245,14 +35245,11 @@ static int32_t apical_isp_max_again_g_ctrl_isra_76(uintptr_t value_addr)
 
     status = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_g_ev_attr)(0, (uintptr_t)&ev_attr_word);
 
-    if (status == 0) {
+    if (status == 0)
         *value = max_again;
-        goto done;
-    }
+    else
+        { __asm__ volatile("" : : "r"(&LC32)); isp_printf(1, t23_pf_89, t23_pf_91, 1547); }
 
-    { __asm__ volatile("" : : "r"(&LC32)); isp_printf(1, t23_pf_89, t23_pf_91, 1547); }
-
-done:
     return 0;
 }
 
@@ -35274,14 +35271,11 @@ static int32_t apical_isp_max_dgain_g_ctrl_isra_77(uintptr_t value_addr)
 
     status = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_g_ev_attr)(0, (uintptr_t)&ev_attr_word);
 
-    if (status == 0) {
+    if (status == 0)
         *value = max_dgain;
-        goto done;
-    }
+    else
+        { __asm__ volatile("" : : "r"(&LC32)); isp_printf(1, t23_pf_89, t23_pf_90, 1573); }
 
-    { __asm__ volatile("" : : "r"(&LC32)); isp_printf(1, t23_pf_89, t23_pf_90, 1573); }
-
-done:
     return 0;
 }
 
@@ -45304,11 +45298,8 @@ static int32_t tisp_process_deinit(uint32_t a0)
 	uint32_t ret;
 
 	ret = tisp_event_exit(a0);
-	if (ret == 0) {
-		goto out;
-	}
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("[[ %s:%d ]] tisp_event_exit error %d\n"), (uintptr_t)("tisp_process_deinit"), (uintptr_t)(663), (uintptr_t)(ret));
-out:
+	if (ret != 0)
+		isp_printf(2, "[[ %s:%d ]] tisp_event_exit error %d\n", "tisp_process_deinit", 663, ret);
 	return ret;
 }
 
@@ -78109,16 +78100,12 @@ static int32_t tisp_af_set_attr(uint32_t unused, uint32_t attr_word0)
 int32_t tiziano_af_dn_params_refresh(void)
 {
     uint32_t REG_21724;
-    uint8_t flag;
 
     REG_21724 = 0;
     af_first = 0;
     tiziano_af_params_refresh();
-    flag = regtrace_t23_af_set_trig;
-    if (flag == 0)
-        goto lbl_4e034;
-    tisp_af_set_attr_refresh();
-lbl_4e034:
+    if (regtrace_t23_af_set_trig != 0)
+        tisp_af_set_attr_refresh();
     tiziano_af_set_hardware_param();
     return 0;
 }
@@ -87966,7 +87953,7 @@ static int32_t ispcore_frame_channel_dqbuf(void *arg1, int32_t arg2)
 	if (arg1 == 0)
 		return 0;
 
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))tx_isp_send_event_to_remote)((uintptr_t)(arg1), (uintptr_t)(TX_ISP_FRAME_EVENT_BUFFER_DONE), (uintptr_t)(arg2));
+	tx_isp_send_event_to_remote(arg1, TX_ISP_FRAME_EVENT_BUFFER_DONE, arg2);
 	return 0;
 }
 
@@ -87981,7 +87968,7 @@ int32_t ispcore_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2)
     int ret = t23_core_ioctl((void *)a0, a1, (void *)a2, &own_failed);
 
     if (own_failed)
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s %d Failed to ioctl!\n"), (uintptr_t)("ispcore_core_ops_ioctl"), (uintptr_t)(1223));
+        isp_printf(2, "%s %d Failed to ioctl!\n", "ispcore_core_ops_ioctl", 1223);
     return ret;
 }
 
