@@ -1903,19 +1903,41 @@ static __attribute__((__noinline__)) void t32_mdns_regs(u8 *sec, const u8 *o, u3
 #endif
 
 /*
- * tisp_mdns_func_en: the 0xd01c word and the 0xd024 mode word, then the trigger.
- * cmp: the frame compression is on.  The vendor's per-pipeline flag
- * "DAT_ec07f" (set by the tuning flow, not by AddSensor) is 0 here.
+ * tisp_mdns_func_en: the two function-enable words of block 0xd000 and the
+ * trigger.  Section 16 carries the enables: the four 1 bit block enable
+ * bytes 0x112..0x115 become bits 0 / 4 / 8 / 12 of the second enable word,
+ * its 2 bit field of 0x116 bits 16..17 and its 4 bit field of 0x117 bits
+ * 20..23; the mode byte 0x13a goes to the first enable word.  Bit 29 of the
+ * second word is always set and bit 28 follows cmp (the frame compression).
+ * The vendor's per-pipeline flag "DAT_ec07f" (set by the tuning flow, not by
+ * AddSensor) is 0 here.
  */
+#define T32_MDNS_SEC_EN0	0x112	/* u8, bit 0 -> enable word 1 bit 0 */
+#define T32_MDNS_SEC_EN1	0x113	/* u8, bit 0 -> enable word 1 bit 4 */
+#define T32_MDNS_SEC_EN2	0x114	/* u8, bit 0 -> enable word 1 bit 8 */
+#define T32_MDNS_SEC_EN3	0x115	/* u8, bit 0 -> enable word 1 bit 12 */
+#define T32_MDNS_SEC_EN_MODE	0x116	/* u8, bits 0..1 -> enable word 1 bits 16..17 */
+#define T32_MDNS_SEC_EN_AUX	0x117	/* u8, bits 0..3 -> enable word 1 bits 20..23 */
+#define T32_MDNS_SEC_MODE	0x13a	/* u8, the first enable word */
+#define T32_MDNS_FUNC_EN0	0xd01c	/* the mode byte of func_en */
+#define T32_MDNS_FUNC_EN1	0xd024	/* the block enables of func_en */
+#define T32_MDNS_TRIGGER	0xd014	/* trigger after the enable words */
+#define T32_MDNS_EN_ALWAYS	0x20000000U	/* bit 29: set on every path */
+#define T32_MDNS_EN_CMP		0x10000000U	/* bit 28: cmp, frame compression on */
+
 static inline void t32_mdns_func_en(const u8 *sec, int cmp, struct t32_front_write *w, unsigned int *np)
 {
 	unsigned int n = *np;
-	u32 a = sec[0x112], b = sec[0x113], c = sec[0x114], d = sec[0x115], e = sec[0x117];
+	u32 en0 = sec[T32_MDNS_SEC_EN0], en1 = sec[T32_MDNS_SEC_EN1];
+	u32 en2 = sec[T32_MDNS_SEC_EN2], en3 = sec[T32_MDNS_SEC_EN3];
+	u32 aux = sec[T32_MDNS_SEC_EN_AUX];
 
-	T32_FWR(w, n, 0xd01c, sec[0x13a]);
-	T32_FWR(w, n, 0xd024, (a & 1) | (cmp ? 0x30000000U : 0x20000000U) | (b & 1) << 4 | (c & 1) << 8 |
-		(d & 1) << 12 | (sec[0x116] & 3U) << 16 | (e & 0xf) << 20);
-	T32_FWR(w, n, 0xd014, 1);
+	T32_FWR(w, n, T32_MDNS_FUNC_EN0, sec[T32_MDNS_SEC_MODE]);
+	T32_FWR(w, n, T32_MDNS_FUNC_EN1,
+		(en0 & 1) | (cmp ? T32_MDNS_EN_ALWAYS | T32_MDNS_EN_CMP : T32_MDNS_EN_ALWAYS) |
+		(en1 & 1) << 4 | (en2 & 1) << 8 | (en3 & 1) << 12 |
+		(sec[T32_MDNS_SEC_EN_MODE] & 3U) << 16 | (aux & 0xf) << 20);
+	T32_FWR(w, n, T32_MDNS_TRIGGER, 1);
 	*np = n;
 }
 
@@ -2249,13 +2271,17 @@ static inline void t32_mdns_func_en_mem(const u8 *sec, int cmp, u8 noref, struct
 					unsigned int *np)
 {
 	unsigned int n = *np;
-	u32 a = sec[0x112], b = sec[0x113], c = sec[0x114], d = sec[0x115], e = sec[0x117];
-	u32 mode = noref == 1 ? 0 : (sec[0x116] & 3U);
+	u32 en0 = sec[T32_MDNS_SEC_EN0], en1 = sec[T32_MDNS_SEC_EN1];
+	u32 en2 = sec[T32_MDNS_SEC_EN2], en3 = sec[T32_MDNS_SEC_EN3];
+	u32 aux = sec[T32_MDNS_SEC_EN_AUX];
+	u32 mode = noref == 1 ? 0 : (sec[T32_MDNS_SEC_EN_MODE] & 3U);
 
-	T32_FWR(w, n, 0xd01c, sec[0x13a]);
-	T32_FWR(w, n, 0xd024, (a & 1) | (cmp ? 0x30000000U : 0x20000000U) | (b & 1) << 4 | (c & 1) << 8 |
-		(d & 1) << 12 | mode << 16 | (e & 0xf) << 20);
-	T32_FWR(w, n, 0xd014, 1);
+	T32_FWR(w, n, T32_MDNS_FUNC_EN0, sec[T32_MDNS_SEC_MODE]);
+	T32_FWR(w, n, T32_MDNS_FUNC_EN1,
+		(en0 & 1) | (cmp ? T32_MDNS_EN_ALWAYS | T32_MDNS_EN_CMP : T32_MDNS_EN_ALWAYS) |
+		(en1 & 1) << 4 | (en2 & 1) << 8 | (en3 & 1) << 12 |
+		mode << 16 | (aux & 0xf) << 20);
+	T32_FWR(w, n, T32_MDNS_TRIGGER, 1);
 	*np = n;
 }
 
@@ -2439,12 +2465,22 @@ static inline int t32_mdns_deinit(struct t32_mdns_ctx **ctx_slot, struct t32_mdn
 	return 0;
 }
 
+/*
+ * Byte lanes of the 0xd234 day/night word: bits 0-7 and 8-15 come from the
+ * value block (val), bits 16-23 from the section (sec), bits 24-31 from val.
+ */
+#define T32_MDNS_DN_B0		0x66
+#define T32_MDNS_DN_B1		0x67
+#define T32_MDNS_DN_SEC_B2	0x34d
+#define T32_MDNS_DN_B3		0x87
+
 /* tisp_mdns_dn_params_api: the 0xd234 word from the value block and the section */
 static inline int t32_mdns_dn_params_api(const u8 *sec, const u8 *val, struct t32_front_write *w)
 {
 	unsigned int n = 0;
 
-	T32_FWR(w, n, 0xd234, (u32)val[0x67] << 8 | (u32)sec[0x34d] << 16 | val[0x66] | (u32)val[0x87] << 24);
+	T32_FWR(w, n, 0xd234, (u32)val[T32_MDNS_DN_B1] << 8 | (u32)sec[T32_MDNS_DN_SEC_B2] << 16 |
+			      val[T32_MDNS_DN_B0] | (u32)val[T32_MDNS_DN_B3] << 24);
 	return (int)n;
 }
 

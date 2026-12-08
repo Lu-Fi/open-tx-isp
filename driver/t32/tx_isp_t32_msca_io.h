@@ -30,6 +30,20 @@ struct t32_ms_io {
 
 #define T32_MS_SHADOW_IDX(grp, idx)	(0x80000000u | ((u32)(grp) << 16) | (idx))
 
+/*
+ * MSCA channel register addressing: the registers of channel ch start at
+ * 0xf0100, one channel per 0x100 (T32_MSCA_CH in tx_isp_t32_regs.h).  The
+ * four FIFO clear words a channel carries are the offsets of the
+ * T32_MSCA_Y_CLR / _Y_DONE_CLR / _UV_CLR / _UV_DONE_CLR names in
+ * tx_isp_t32_msca.h; this header includes no driver header (the host oracle
+ * builds it alone), so the values are written out here.
+ */
+#define T32_MS_CH(ch)		(0xf0100u + (((ch) & 0xff) << 8))
+#define T32_MS_Y_CLR		0x44u	/* address FIFO clear, Y */
+#define T32_MS_Y_DONE_CLR	0x48u	/* done FIFO clear, Y */
+#define T32_MS_UV_CLR		0x64u	/* address FIFO clear, UV */
+#define T32_MS_UV_DONE_CLR	0x68u	/* done FIFO clear, UV */
+
 /* system_reg_write */
 static inline void t32_ms_sw(struct t32_ms_io *io, u32 reg, u32 val)
 {
@@ -61,30 +75,28 @@ static inline void t32_msca_ram_write(struct t32_ms_io *io, u32 a, u32 b)
 
 /*
  * tisp_msca_addr_fifo_clear_byindex: pulse the four FIFO clears of channel
- * ch (Y 0x144, UV 0x164, Y done 0x148, UV done 0x168).  The vendor does
- * nothing in shadow mode (it returns the mode value).
+ * ch in the vendor's order (Y address FIFO, UV address FIFO, then the two
+ * done FIFOs).  The vendor does nothing in shadow mode (it returns the mode
+ * value).
  */
 static inline void t32_msca_addr_fifo_clear_byindex(struct t32_ms_io *io, u32 ch)
 {
-	u32 b = 0xf0000 + ((ch & 0xff) << 8);
-
 	if (io->shadow)
 		return;
-	t32_ms_sw(io, b + 0x144, 1);
-	t32_ms_sw(io, b + 0x164, 1);
-	t32_ms_sw(io, b + 0x148, 1);
-	t32_ms_sw(io, b + 0x168, 1);
+	t32_ms_sw(io, T32_MS_CH(ch) + T32_MS_Y_CLR, 1);
+	t32_ms_sw(io, T32_MS_CH(ch) + T32_MS_UV_CLR, 1);
+	t32_ms_sw(io, T32_MS_CH(ch) + T32_MS_Y_DONE_CLR, 1);
+	t32_ms_sw(io, T32_MS_CH(ch) + T32_MS_UV_DONE_CLR, 1);
 }
 
 /* tisp_msca_addr_fifo_clear_reg_byindex: the same four clears, no mode test */
 static inline void t32_msca_addr_fifo_clear_reg_byindex(struct t32_ms_io *io, u32 ch)
 {
-	u32 b = 0xf0000 + ((ch & 0xff) << 8);
-
-	t32_ms_sw(io, b + 0x144, 1);
-	t32_ms_sw(io, b + 0x164, 1);
-	t32_ms_sw(io, b + 0x148, 1);
-	t32_ms_sw(io, b + 0x168, 1);
+	/* vendor order: Y address FIFO, UV address FIFO, then the two done FIFOs */
+	t32_ms_sw(io, T32_MS_CH(ch) + T32_MS_Y_CLR, 1);
+	t32_ms_sw(io, T32_MS_CH(ch) + T32_MS_UV_CLR, 1);
+	t32_ms_sw(io, T32_MS_CH(ch) + T32_MS_Y_DONE_CLR, 1);
+	t32_ms_sw(io, T32_MS_CH(ch) + T32_MS_UV_DONE_CLR, 1);
 }
 
 /* tisp_msca_addr_fifo_clear_all: the clears of the three channels (nothing in shadow mode) */

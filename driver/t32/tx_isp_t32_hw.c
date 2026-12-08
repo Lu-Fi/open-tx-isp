@@ -5581,31 +5581,55 @@ static void t32_csi_start(void)
 	t33_mipi_phy_stream_on(&t33_mipi_ops, 1, 2, 0, &s);
 }
 #else
+/*
+ * CSI host 0 and D-PHY offsets of the T32 stream-on.  The host names are the
+ * vendor tx-isp-csi.h names (N_LANES, PHY_SHUTDOWNZ, DPHY_RSTZ, CSI2_RESETN,
+ * MASK1 / MASK2); 0x80 has no vendor name on the T32 (0 single mode, 1 for
+ * host 0 in the T33 dual mode) and 0x100 is the lane enable (3 / 0xf).  The
+ * D-PHY uses PHY_CRTL0 / PHY_CRTL1 and two word groups: lane config from
+ * 0x128 on (six lanes), settle time from 0x160 on (five lanes), step 0x80.
+ */
+enum {
+	T32_CSI_N_LANES		= 0x04,
+	T32_CSI_PHY_SHUTDOWNZ	= 0x08,
+	T32_CSI_DPHY_RSTZ	= 0x0c,
+	T32_CSI_CSI2_RESETN	= 0x10,
+	T32_CSI_MASK1		= 0x28,
+	T32_CSI_MASK2		= 0x2c,
+	T32_CSI_HOST_0X80	= 0x80,
+	T32_CSI_LANE_EN		= 0x100,
+	T32_DPHY_CRTL0		= 0x000,
+	T32_DPHY_CRTL1		= 0x080,
+	T32_DPHY_LANE_CONFIG	= 0x128,
+	T32_DPHY_LANE_SETTLE	= 0x160,
+	T32_DPHY_STRIDE		= 0x80,
+};
+
 static void t32_csi_start(void)
 {
 	int i;
 
 	/* the host is reset once per load (vendor: first stream-on only) */
 	if (!csi_reset_done) {
-		writel(0, csi_base + 0x0c);
+		writel(0, csi_base + T32_CSI_DPHY_RSTZ);
 		msleep(1);
-		writel(1, csi_base + 0x0c);
+		writel(1, csi_base + T32_CSI_DPHY_RSTZ);
 		csi_reset_done = 1;
 	}
-	writel(csi_cfg.lanes_m1, csi_base + 0x04);
-	writel(csi_cfg.host_100, csi_base + 0x100);
-	writel(0, csi_base + 0x08);
-	writel(0, csi_base + 0x10);
-	writel(1, csi_base + 0x10);
-	writel(0xffffffff, csi_base + 0x28);
-	writel(0xffffffff, csi_base + 0x2c);
-	writel(0x7d, dphy_base + 0x000);
-	writel(0, csi_base + 0x80);
-	writel(csi_cfg.phy_80, dphy_base + 0x080);
+	writel(csi_cfg.lanes_m1, csi_base + T32_CSI_N_LANES);
+	writel(csi_cfg.host_100, csi_base + T32_CSI_LANE_EN);
+	writel(0, csi_base + T32_CSI_PHY_SHUTDOWNZ);
+	writel(0, csi_base + T32_CSI_CSI2_RESETN);
+	writel(1, csi_base + T32_CSI_CSI2_RESETN);
+	writel(0xffffffff, csi_base + T32_CSI_MASK1);
+	writel(0xffffffff, csi_base + T32_CSI_MASK2);
+	writel(0x7d, dphy_base + T32_DPHY_CRTL0);
+	writel(0, csi_base + T32_CSI_HOST_0X80);
+	writel(csi_cfg.phy_80, dphy_base + T32_DPHY_CRTL1);
 	for (i = 0; i < 6; i++)
-		writel(csi_cfg.phy_lane, dphy_base + 0x128 + i * 0x80);
+		writel(csi_cfg.phy_lane, dphy_base + T32_DPHY_LANE_CONFIG + i * T32_DPHY_STRIDE);
 	for (i = 0; i < 5; i++)
-		writel(csi_cfg.settle, dphy_base + 0x160 + i * 0x80);
+		writel(csi_cfg.settle, dphy_base + T32_DPHY_LANE_SETTLE + i * T32_DPHY_STRIDE);
 }
 #endif
 

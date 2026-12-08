@@ -9,7 +9,7 @@
  *      nothing at all is pending (shadow-scale flag, autozoom flag | force, curve pending flag,
  *      changed words at sb + 880 / 884 / 1756 / 2628 / 888) it just unlocks and returns;
  *   2. a pending shadow-scale flag (t32_data_e275c[ch]) merges the bits 1..3 / 4 / 5 of the
- *      three sets' words at sb + 48 / 920 / 1792 into register 0xf0050 (shadow index 21);
+ *      three sets' mirror / flip words into register 0xf0050 (shadow index 21);
  *   3. an autozoom flag of exactly 1 (t32_data_e2760[ch]) re-runs para_calc / curve_calc /
  *      init_chx_cfg for all three sets and marks the curves pending;
  *   4. direct mode (t32_data_d03a0 == 0): refuses with an isp_printf when 0xf8100 bit 1 is set or
@@ -57,18 +57,27 @@ struct t32_msca_cfg_st {
 	const u16 *w302;	/* the channel context's word at +302 */
 };
 
-/* cfg_shd step 2: the mirror / flip bits of the three sets' words (sb + 48 / 920 / 1792) into 0xf0050 */
+/*
+ * cfg_shd step 2: the low 6 mirror / flip flags of every set's word go into 0xf0050: flags
+ * 0..3 fill the four groups of three (bits 16..18, 19..21, 24..26, 27..29), flags 4 / 5 the
+ * three pairs at bits 10..15; every other bit keeps the value read back from the register.
+ */
+#define T32_MSCA_SET_MF		48		/* u32 mirror / flip bits of a set, low 6 used */
+#define T32_MSCA_MIRR_KEEP	0xc00001ffU	/* 0xf0050 bits not owned by the mirror / flip word */
+
 static inline u32 t32_msca_mirr_word(const u8 *sb, u32 old)
 {
-	u32 t3 = t32_msa_r32(sb + 48), t4 = t32_msa_r32(sb + 920), t5 = t32_msa_r32(sb + 1792);
+	u32 mf0 = t32_msa_r32(sb + 0 * T32_MSCA_SET_SZ + T32_MSCA_SET_MF);
+	u32 mf1 = t32_msa_r32(sb + 1 * T32_MSCA_SET_SZ + T32_MSCA_SET_MF);
+	u32 mf2 = t32_msa_r32(sb + 2 * T32_MSCA_SET_SZ + T32_MSCA_SET_MF);
 
-	return (old & 0xc00001ffu) |
-	       (t5 >> 3 & 1) << 29 | (t4 >> 3 & 1) << 28 | (t3 >> 3 & 1) << 27 |
-	       (t5 >> 1 & 1) << 26 | (t4 >> 1 & 1) << 25 | (t3 >> 1 & 1) << 24 |
-	       (t5 >> 2 & 1) << 21 | (t4 >> 2 & 1) << 20 | (t3 >> 2 & 1) << 19 |
-	       (t5 & 1) << 18 | (t4 & 1) << 17 | (t3 & 1) << 16 |
-	       (t5 >> 5 & 1) << 15 | (t5 >> 4 & 1) << 14 | (t4 >> 5 & 1) << 13 |
-	       (t4 >> 4 & 1) << 12 | (t3 >> 5 & 1) << 11 | (t3 >> 4 & 1) << 10;
+	return (old & T32_MSCA_MIRR_KEEP) |
+	       (mf2 >> 3 & 1) << 29 | (mf1 >> 3 & 1) << 28 | (mf0 >> 3 & 1) << 27 |
+	       (mf2 >> 1 & 1) << 26 | (mf1 >> 1 & 1) << 25 | (mf0 >> 1 & 1) << 24 |
+	       (mf2 >> 2 & 1) << 21 | (mf1 >> 2 & 1) << 20 | (mf0 >> 2 & 1) << 19 |
+	       (mf2 & 1) << 18 | (mf1 & 1) << 17 | (mf0 & 1) << 16 |
+	       (mf2 >> 5 & 1) << 15 | (mf2 >> 4 & 1) << 14 | (mf1 >> 5 & 1) << 13 |
+	       (mf1 >> 4 & 1) << 12 | (mf0 >> 5 & 1) << 11 | (mf0 >> 4 & 1) << 10;
 }
 
 static inline void t32_msca_cfg_lines(const struct t32_msca_cfg_ops *ops, struct t32_ms_io *io,

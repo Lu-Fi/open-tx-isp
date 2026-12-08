@@ -443,18 +443,29 @@ static inline void t32_tmob_tgain_update(int ch, u32 a2, u32 a3)
 static void t32_tmob_evu_adr(void *cb, int ch) { (void)cb; t32_tmob_tmoadr_default(ch); }
 static void t32_tmob_evu_tmo(void *cb, int ch) { (void)cb; t32_tmob_tmo_default(ch); }
 
-/* tisp_tmo_ev_update (ch, ev, arg4): a2 / a3 = the 64 bit ev point, arg4 = the ev word of mode 1 */
-static inline void t32_tmob_ev_update(int ch, u32 a2, u32 a3, u32 arg4)
+/* the leading ev words of the channel record (t32_data_e35e0[ch], 64 bytes); see t32_tmob_rec */
+struct t32_tmob_ev_rec {
+	u32 ctx, st, out, geom, big, tbuf;	/* +0 .. +20 */
+	u32 ev0, ev1;				/* +24 / +28: the 64 bit ev point (mode 0) */
+	u32 ev1m;				/* +32: the ev word of mode 1 */
+};
+
+/*
+ * tisp_tmo_ev_update (ch, ev): the 64 bit ev point in ev_lo / ev_hi and the mode 1 ev word
+ * ev1m; after the interpolation its three ev values are written back into the channel record.
+ */
+static inline void t32_tmob_ev_update(int ch, u32 ev_lo, u32 ev_hi, u32 ev1m)
 {
 	struct t32_tmo_rec r;
 	u32 *w = t32_tmob_rw(ch);
+	struct t32_tmob_ev_rec *rec = (struct t32_tmob_ev_rec *)w;
 
 	t32_tmob_rec(ch, &r);
-	t32_tmo_ev_update(&r, a2, a3, arg4, &t32_tmob.e3528[ch], (u32 *)&t32_tmob.e3530[ch], t32_tmob_evu_adr,
-			  t32_tmob_evu_tmo, 0, ch);
-	w[6] = r.ev0;
-	w[7] = r.ev1;
-	w[8] = r.ev1m;
+	t32_tmo_ev_update(&r, ev_lo, ev_hi, ev1m, &t32_tmob.e3528[ch], (u32 *)&t32_tmob.e3530[ch],
+			  t32_tmob_evu_adr, t32_tmob_evu_tmo, 0, ch);
+	rec->ev0 = r.ev0;
+	rec->ev1 = r.ev1;
+	rec->ev1m = r.ev1m;
 }
 
 /* ---- tisp_tmo_deinit ---- */

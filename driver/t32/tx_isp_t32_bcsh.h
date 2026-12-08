@@ -163,15 +163,19 @@ static inline void t32_bcsh_mmul(int *out, const int *a, const int *b, unsigned 
 	}
 }
 
-/* tisp_bcsh_itp */
-static inline u32 t32_bcsh_itp(u32 x, u32 lo, u32 hi, u32 v0, u32 v1)
+/*
+ * tisp_bcsh_itp: value at x of the line through (lo, v_lo) and (hi, v_hi), rounded to the
+ * nearest integer; x <= lo gives v_lo, x >= hi gives v_hi (and so does an empty interval
+ * lo >= hi).
+ */
+static inline u32 t32_bcsh_itp(u32 x, u32 lo, u32 hi, u32 v_lo, u32 v_hi)
 {
 	if (lo < hi && lo < x) {
 		if (x < hi)
-			return ((x - lo) * v1 + (hi - x) * v0 + ((hi - lo) >> 1)) / (hi - lo);
-		return v1;
+			return ((x - lo) * v_hi + (hi - x) * v_lo + ((hi - lo) >> 1)) / (hi - lo);
+		return v_hi;
 	}
-	return v0;
+	return v_lo;
 }
 
 /* tisp_bcsh_adjust_hue: out = the colour matrix rotated by the hue (128 = none) */

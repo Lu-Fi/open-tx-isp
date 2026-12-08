@@ -794,7 +794,7 @@ static inline void t32_lsc_write_flip_reg(struct t32_lsc_ctx *ctx, u8 ch)
 }
 
 /*
- * tisp_lsc_mirror_flip: a3 == 1 exchanges the mesh lines of every table and plane, arg4 == 1
+ * tisp_lsc_mirror_flip: flip == 1 exchanges the mesh lines of every table and plane, mirror == 1
  * exchanges the mesh elements; then the work planes are rebuilt (interp_by_ct forced with
  * the current colour temperature) and written.  The vendor's spin lock around the
  * exchange is left to the caller.  Oracle t32_lscm_oracle.
@@ -833,10 +833,13 @@ static inline void t32_lsc_mesh_flip(u8 *tab, u32 rows, u32 cols, u32 ntab, u32 
 	}
 }
 
-static inline int t32_lsc_mirror_flip(struct t32_lsc_ctx *ctx, u8 ch, u32 a3, u32 arg4,
+static inline int t32_lsc_mirror_flip(struct t32_lsc_ctx *ctx, u8 ch, u32 flip, u32 mirror,
 				      const struct t32_lsc_xops *ops)
 {
-	t32_lsc_mesh_flip(ctx->lut->p2 + 2, ctx->info[17], ctx->info[18], ctx->sec[116], a3, arg4, ctx->stats, ops);
+	/* the mesh tables of the second payload, behind the u16 tag of the first table */
+	u8 *tab = ctx->lut->p2 + 2;
+
+	t32_lsc_mesh_flip(tab, ctx->info[17], ctx->info[18], ctx->sec[116], flip, mirror, ctx->stats, ops);
 	ctx->cur->rsvd1[0] = 5;
 	t32_lsc_update(ctx->sec, &ctx->s, &ctx->wk, ctx->cur->ct, 1);
 	t32_lsc_write_flip_reg(ctx, ch);

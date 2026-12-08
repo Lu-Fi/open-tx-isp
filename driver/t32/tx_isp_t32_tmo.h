@@ -1513,15 +1513,18 @@ static inline void t32_tmo_adr_subsection_up(u32 *out, int s1, const s16 *y, con
 /* ---- phase 7a: the small api / update functions ---- */
 
 /*
- * tisp_tmo_tgain_update (a0 = channel, a1 unused, a2, a3): rec36 = rec + 36 gets a2, the channel's flag (t32_data_e3520[ch])
- * is set to 1, t32_data_e3590[ch] = a3 << 16 | a2 >> 16, t32_data_e35a0[ch] = a2 & 0xffff.
+ * tisp_tmo_tgain_update: the channel's new total gain (64 bit log2 Q16, handed over as its low /
+ * high word): the record's gain word takes the low word, the channel's gain flag is set, and the
+ * low 48 bits of the gain are kept split as the low 16 bits (tgain_lo) and bits 16..47 (tgain_hi)
+ * of the tone gain state (t32_data_e35a0 / t32_data_e3590).
  */
-static inline void t32_tmo_tgain_update(u32 *rec36, u16 *e3520, u32 *e3590, u32 *e35a0, u32 a2, u32 a3)
+static inline void t32_tmo_tgain_update(u32 *rec_gain, u16 *gain_flag, u32 *tgain_hi, u32 *tgain_lo,
+					u32 gain_lo, u32 gain_hi)
 {
-	*rec36 = a2;
-	*e3520 = 1;
-	*e3590 = (a3 << 16) | (a2 >> 16);
-	*e35a0 = a2 & 0xffffU;
+	*rec_gain = gain_lo;
+	*gain_flag = 1;
+	*tgain_hi = (gain_hi << 16) | (gain_lo >> 16);
+	*tgain_lo = gain_lo & 0xffffU;
 }
 
 /*
@@ -2159,13 +2162,19 @@ struct t32_tmo_ramio {
 	u8 d03a0;
 };
 
-/* the two words written for the 10 byte element p (five u16 a0 .. a4) of the tone buffer by ramV_vi0 / ramV_vi1 */
+/*
+ * The two words written for the 10 byte element p of the tone buffer by
+ * ramV_vi0 / ramV_vi1: five 12-bit coefficients packed little-endian, coef n
+ * starting at bit 12 n.  w1 holds coef0 / coef1 and the low byte of coef2,
+ * w2 the high nibble of coef2, coef3 and coef4.
+ */
 static inline void t32_tmo_ramv_words(const u8 *p, u32 *w1, u32 *w2)
 {
-	u32 a0 = t32_tmo_ld16(p, 0), a1 = t32_tmo_ld16(p, 2), a2 = t32_tmo_ld16(p, 4), a3 = t32_tmo_ld16(p, 6), a4 = t32_tmo_ld16(p, 8);
+	u32 coef0 = t32_tmo_ld16(p, 0), coef1 = t32_tmo_ld16(p, 2), coef2 = t32_tmo_ld16(p, 4),
+	    coef3 = t32_tmo_ld16(p, 6), coef4 = t32_tmo_ld16(p, 8);
 
-	*w1 = (a0 & 0xfffU) | (a2 << 24) | ((a1 & 0xfffU) << 12);
-	*w2 = ((a2 >> 8) & 0xfU) | ((a3 << 4) & 0xffffU) | ((a4 & 0xfffU) << 16);
+	*w1 = (coef0 & 0xfffU) | (coef2 << 24) | ((coef1 & 0xfffU) << 12);
+	*w2 = ((coef2 >> 8) & 0xfU) | ((coef3 << 4) & 0xffffU) | ((coef4 & 0xfffU) << 16);
 }
 
 /* the final pair of writes common to the three refreshes: the clear-on-read mask word at the interrupt register (28960 / shadow 7793) and 28688 / 7739 = -1 */
