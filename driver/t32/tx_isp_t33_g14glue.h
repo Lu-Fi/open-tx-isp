@@ -40,7 +40,7 @@ static void tisp_cdns_par_refresh(u32 ch, u32 *a1, u32 hyst);
 static void tisp_dmsc_refresh(u32 ch, u32 gain);	/* g14b-2 below */
 /* refA's rdns / ysp wrappers: the par_refreshes of i9H / i9M (g14-1, below) */
 static u32 *yspInfo[4] = { t33_ysp_v };
-static void tisp_rdns_par_refresh(u32 ch, u32 *a1, u32 thr);
+static void tisp_rdns_par_refresh(u32 ch, u32 *gain_arg, u32 threshold);
 static void tisp_ysp_par_refresh(u32 ch, u32 *a1, u32 thr);
 static void tisp_rdns_refresh(u32 ch, u32 gain);
 static void tisp_ysp_refresh(u32 ch, u32 gain);
@@ -358,12 +358,12 @@ static void tisp_dmsc_refresh(u32 ch, u32 gain)
 #undef tisp_ysp_reg_data_refresh
 #undef tisp_mdns_decode_reg_write
 
-static void tisp_rdns_par_refresh(u32 ch, u32 *a1, u32 thr)
+static void tisp_rdns_par_refresh(u32 ch, u32 *gain_arg, u32 threshold)
 {
-	u32 last = rdnsInfo[ch & 3][T33_I9H_GAIN], g = (u32)(unsigned long)a1;
+	u32 last_gain = rdnsInfo[ch & 3][T33_I9H_GAIN], gain = (u32)(unsigned long)gain_arg;
 
-	t33_rdns_par_refresh_i9h(ch, g, thr);
-	t33_g14_last = (last != 0xffffffffU && (g >= last ? g - last : last - g) < thr) ? 1 : 0x10000;
+	t33_rdns_par_refresh_i9h(ch, gain, threshold);
+	t33_g14_last = (last_gain != 0xffffffffU && (gain >= last_gain ? gain - last_gain : last_gain - gain) < threshold) ? 1 : 0x10000;
 }
 
 static void tisp_ysp_par_refresh(u32 ch, u32 *a1, u32 thr)

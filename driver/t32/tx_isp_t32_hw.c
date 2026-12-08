@@ -2083,11 +2083,11 @@ static void t33_g16_tmop_soft(u32 ch)
 	(void)ch;
 }
 
-static void t33_g16_tmop_sync(u32 a0, void *p, u32 n, u32 d)
+static void t33_g16_tmop_sync(u32 ch, void *buf, u32 len, u32 dir)
 {
-	(void)a0;
-	(void)d;
-	dma_cache_wback_inv((unsigned long)p, n);
+	(void)ch;
+	(void)dir;
+	dma_cache_wback_inv((unsigned long)buf, len);
 }
 
 static void t33_g16_tmop_copy(void *d, const void *s, u32 n)
@@ -3612,9 +3612,9 @@ static u32 t33_g14e_csc_api, t33_g14e_clm_pend;
 static u8 t33_g14e_clm_scr[4 + T33_CSCQ_BYTES];	/* clm_info[0] + 4: the csc set of tisp_clm_refresh_by_csc */
 static u8 *t33_g14e_clm_info[4] = { t33_g14e_clm_scr };
 
-static int t33_g14e_csc_api_set(u32 ch, u32 a1)
+static int t33_g14e_csc_api_set(u32 ch, u32 buf_addr)
 {
-	t33_csc_api_set(csc_para, ch, (const u8 *)(unsigned long)a1, t33_csc_rbm, t33_csc_sync, t33_csc_upd, t33_csc_wr);
+	t33_csc_api_set(csc_para, ch, (const u8 *)(unsigned long)buf_addr, t33_csc_rbm, t33_csc_sync, t33_csc_upd, t33_csc_wr);
 	t33_g14e_csc_api++;
 	return 0;
 }
