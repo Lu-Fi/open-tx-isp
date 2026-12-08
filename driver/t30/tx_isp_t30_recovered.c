@@ -2509,6 +2509,17 @@ struct tx_isp_t30_scene_view {
 	u8 reserved1036[0x14fa - 0x1036];
 	u16 scene;			/* 0x14fa */
 };
+/* Three YUV matrix sets (mode, 9 coefficients, 3 offsets; 0x1a bytes each) starting at ctx+0xa8 */
+struct tx_isp_t30_matrix_yuv_set {
+	u8 mode;
+	u8 reserved01;
+	u16 coef[9];
+	s16 ofs[3];
+};
+struct tx_isp_t30_matrix_yuv_view {
+	u8 reserved000[0xa8];
+	struct tx_isp_t30_matrix_yuv_set set[3];
+};
 struct apical_sbus_dev {
 	uint32_t flags;
 	uint32_t pad[2];
@@ -12152,18 +12163,12 @@ void *isp_core_tuning_init(void *arg1)
 	return tuning;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000a104 origin=fragment_seed original=isp_core_tuning_deinit */
+/* OEM isp_core_tuning_deinit (ko 0xa104) */
 int32_t isp_core_tuning_deinit(uint32_t a0)
 {
-    if (a0 == 0) { goto isp_core_tuning_deinit0x18; }
-
-    return ((int32_t (*)())kfree)((void *)(uintptr_t)a0);
-
-isp_core_tuning_deinit0x18:
-
-    /* asm: a120:	00000000 	nop */
-
-    return 0;
+	if (a0 != 0)
+		return ((int32_t (*)())kfree)((void *)(uintptr_t)a0);
+	return 0;
 }
 
 /* OEM ispcore_sensor_ops_release_all_sensor (ko 0xa130) */
@@ -34668,67 +34673,67 @@ int32_t matrix_yuv_recompute(void *arg1)
 	return compute_transfrom_matrix(base, base + 0xde, base[0xdc]);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002b1d8 origin=model_output original=matrix_yuv_coefft_write_to_hardware */
+/* OEM matrix_yuv_coefft_write_to_hardware (ko 0x2b1d8) */
 int32_t matrix_yuv_coefft_write_to_hardware(void *arg1)
 {
-	uint8_t *base = (uint8_t *)arg1;
+	struct tx_isp_t30_matrix_yuv_view *view = arg1;
 	uint16_t val;
 	int32_t *reg;
 	uint32_t ctrl;
 	uint8_t mode;
 
-	val = *(uint16_t *)(base + 0xaa);
+	val = view->set[0].coef[0];
 	reg = APICAL_READ_32(0x540);
 	APICAL_WRITE_32(0x540, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xac);
+	val = view->set[0].coef[1];
 	reg = APICAL_READ_32(0x544);
 	APICAL_WRITE_32(0x544, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xae);
+	val = view->set[0].coef[2];
 	reg = APICAL_READ_32(0x548);
 	APICAL_WRITE_32(0x548, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xb0);
+	val = view->set[0].coef[3];
 	reg = APICAL_READ_32(0x54c);
 	APICAL_WRITE_32(0x54c, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xb2);
+	val = view->set[0].coef[4];
 	reg = APICAL_READ_32(0x550);
 	APICAL_WRITE_32(0x550, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xb4);
+	val = view->set[0].coef[5];
 	reg = APICAL_READ_32(0x554);
 	APICAL_WRITE_32(0x554, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xb6);
+	val = view->set[0].coef[6];
 	reg = APICAL_READ_32(0x558);
 	APICAL_WRITE_32(0x558, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xb8);
+	val = view->set[0].coef[7];
 	reg = APICAL_READ_32(0x55c);
 	APICAL_WRITE_32(0x55c, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xba);
+	val = view->set[0].coef[8];
 	reg = APICAL_READ_32(0x560);
 	APICAL_WRITE_32(0x560, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(int16_t *)(base + 0xbc);
+	val = view->set[0].ofs[0];
 	reg = APICAL_READ_32(0x564);
 	APICAL_WRITE_32(0x564, ((uintptr_t)reg & 0xfffff800) | (val & 0x7ff));
 
-	val = *(int16_t *)(base + 0xbe);
+	val = view->set[0].ofs[1];
 	reg = APICAL_READ_32(0x568);
 	APICAL_WRITE_32(0x568, ((uintptr_t)reg & 0xfffff800) | (val & 0x7ff));
 
-	val = *(int16_t *)(base + 0xc0);
+	val = view->set[0].ofs[2];
 	reg = APICAL_READ_32(0x56c);
 	APICAL_WRITE_32(0x56c, ((uintptr_t)reg & 0xfffff800) | (val & 0x7ff));
 
 	reg = APICAL_READ_32(0x570);
 	APICAL_WRITE_32(0x570, (uintptr_t)reg | 1);
 
-	mode = *(uint8_t *)(base + 0xa8);
+	mode = view->set[0].mode;
 	if (mode == 2) {
 		reg = APICAL_READ_32(0x570);
 		APICAL_WRITE_32(0x570, (uintptr_t)reg | 2);
@@ -34753,58 +34758,58 @@ int32_t matrix_yuv_coefft_write_to_hardware(void *arg1)
 	}
 	APICAL_WRITE_32(0x570, ctrl);
 
-	val = *(uint16_t *)(base + 0xc4);
+	val = view->set[1].coef[0];
 	reg = APICAL_READ_32(0x680);
 	APICAL_WRITE_32(0x680, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xc6);
+	val = view->set[1].coef[1];
 	reg = APICAL_READ_32(0x684);
 	APICAL_WRITE_32(0x684, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xc8);
+	val = view->set[1].coef[2];
 	reg = APICAL_READ_32(0x688);
 	APICAL_WRITE_32(0x688, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xca);
+	val = view->set[1].coef[3];
 	reg = APICAL_READ_32(0x68c);
 	APICAL_WRITE_32(0x68c, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xcc);
+	val = view->set[1].coef[4];
 	reg = APICAL_READ_32(0x690);
 	APICAL_WRITE_32(0x690, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xce);
+	val = view->set[1].coef[5];
 	reg = APICAL_READ_32(0x694);
 	APICAL_WRITE_32(0x694, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xd0);
+	val = view->set[1].coef[6];
 	reg = APICAL_READ_32(0x698);
 	APICAL_WRITE_32(0x698, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xd2);
+	val = view->set[1].coef[7];
 	reg = APICAL_READ_32(0x69c);
 	APICAL_WRITE_32(0x69c, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xd4);
+	val = view->set[1].coef[8];
 	reg = APICAL_READ_32(0x6a0);
 	APICAL_WRITE_32(0x6a0, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(int16_t *)(base + 0xd6);
+	val = view->set[1].ofs[0];
 	reg = APICAL_READ_32(0x6a4);
 	APICAL_WRITE_32(0x6a4, ((uintptr_t)reg & 0xfffff800) | (val & 0x7ff));
 
-	val = *(int16_t *)(base + 0xd8);
+	val = view->set[1].ofs[1];
 	reg = APICAL_READ_32(0x6a8);
 	APICAL_WRITE_32(0x6a8, ((uintptr_t)reg & 0xfffff800) | (val & 0x7ff));
 
-	val = *(int16_t *)(base + 0xda);
+	val = view->set[1].ofs[2];
 	reg = APICAL_READ_32(0x6ac);
 	APICAL_WRITE_32(0x6ac, ((uintptr_t)reg & 0xfffff800) | (val & 0x7ff));
 
 	reg = APICAL_READ_32(0x6b0);
 	APICAL_WRITE_32(0x6b0, (uintptr_t)reg | 1);
 
-	mode = *(uint8_t *)(base + 0xc2);
+	mode = view->set[1].mode;
 	if (mode == 2) {
 		reg = APICAL_READ_32(0x6b0);
 		APICAL_WRITE_32(0x6b0, (uintptr_t)reg | 2);
@@ -34829,58 +34834,58 @@ int32_t matrix_yuv_coefft_write_to_hardware(void *arg1)
 	}
 	APICAL_WRITE_32(0x6b0, ctrl);
 
-	val = *(uint16_t *)(base + 0xde);
+	val = view->set[2].coef[0];
 	reg = APICAL_READ_32(0x780);
 	APICAL_WRITE_32(0x780, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xe0);
+	val = view->set[2].coef[1];
 	reg = APICAL_READ_32(0x784);
 	APICAL_WRITE_32(0x784, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xe2);
+	val = view->set[2].coef[2];
 	reg = APICAL_READ_32(0x788);
 	APICAL_WRITE_32(0x788, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xe4);
+	val = view->set[2].coef[3];
 	reg = APICAL_READ_32(0x78c);
 	APICAL_WRITE_32(0x78c, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xe6);
+	val = view->set[2].coef[4];
 	reg = APICAL_READ_32(0x790);
 	APICAL_WRITE_32(0x790, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xe8);
+	val = view->set[2].coef[5];
 	reg = APICAL_READ_32(0x794);
 	APICAL_WRITE_32(0x794, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xea);
+	val = view->set[2].coef[6];
 	reg = APICAL_READ_32(0x798);
 	APICAL_WRITE_32(0x798, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xec);
+	val = view->set[2].coef[7];
 	reg = APICAL_READ_32(0x79c);
 	APICAL_WRITE_32(0x79c, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(uint16_t *)(base + 0xee);
+	val = view->set[2].coef[8];
 	reg = APICAL_READ_32(0x7a0);
 	APICAL_WRITE_32(0x7a0, ((uintptr_t)reg & 0xffff0000) | val);
 
-	val = *(int16_t *)(base + 0xf0);
+	val = view->set[2].ofs[0];
 	reg = APICAL_READ_32(0x7a4);
 	APICAL_WRITE_32(0x7a4, ((uintptr_t)reg & 0xfffff800) | (val & 0x7ff));
 
-	val = *(int16_t *)(base + 0xf2);
+	val = view->set[2].ofs[1];
 	reg = APICAL_READ_32(0x7a8);
 	APICAL_WRITE_32(0x7a8, ((uintptr_t)reg & 0xfffff800) | (val & 0x7ff));
 
-	val = *(int16_t *)(base + 0xf4);
+	val = view->set[2].ofs[2];
 	reg = APICAL_READ_32(0x7ac);
 	APICAL_WRITE_32(0x7ac, ((uintptr_t)reg & 0xfffff800) | (val & 0x7ff));
 
 	reg = APICAL_READ_32(0x7b0);
 	APICAL_WRITE_32(0x7b0, (uintptr_t)reg | 1);
 
-	mode = *(uint8_t *)(base + 0xdc);
+	mode = view->set[2].mode;
 	if (mode == 2) {
 		reg = APICAL_READ_32(0x7b0);
 		APICAL_WRITE_32(0x7b0, (uintptr_t)reg | 2);
