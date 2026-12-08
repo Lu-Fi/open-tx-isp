@@ -16433,6 +16433,21 @@ int32_t sensor_get_lines_per_second(void)
     return 0;
 }
 
+/* Mode report filled by sensor_set_mode (the caller's out buffer). */
+struct tx_isp_t30_sensor_mode_info {
+	u8 mode;		/* 0x00 */
+	u8 reserved01;
+	u16 field_02;		/* 0x02: sensor attr +116 */
+	u16 field_04;		/* 0x04: sensor attr +118 */
+	u16 field_06;		/* 0x06: vin +236 */
+	u16 field_08;		/* 0x08: vin +240 */
+	u8 reserved0a[0x20 - 0x0a];
+	u32 field_20;		/* 0x20: sensor attr +104 */
+	u32 field_24;		/* 0x24: sensor attr +120 */
+	u32 field_28;		/* 0x28: sensor attr +120 */
+	u32 field_2c;		/* 0x2c: sensor attr +110 */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010b54 origin=fragment_seed original=sensor_set_mode */
 uint32_t sensor_set_mode(uint32_t a0, uint32_t a1, uintptr_t a2)
 {
@@ -16446,19 +16461,16 @@ uint32_t sensor_set_mode(uint32_t a0, uint32_t a1, uintptr_t a2)
     v0 = 1;
 
     local_10 = v0;
-    v0 = (uintptr_t *)&vic_cmd_buf;
     a0 = *(uint32_t *)((char *)((char *)&ispcore));
-    v0 = 1;
     s2 = *(uint32_t *)((char *)a0 + 288);
     s1 = a1;
 
     s0 = a2;
-    if (a1 == v0) { goto sensor_set_mode0x44; }
+    if (a1 == 1) { goto sensor_set_mode0x44; }
 
-    v0 = 2;
     if (a1 != 0) { goto sensor_set_mode0x8c; }
 
-    local_10 = v0;
+    local_10 = 2;	/* mode 0 selects 2, mode 1 keeps 1 */
 
 sensor_set_mode0x44:
     if (a0 == 0) { goto sensor_set_mode0x70; }
@@ -16475,12 +16487,12 @@ sensor_set_mode0x44:
     if (v0 == 0) { goto sensor_set_mode0xc4; }
 
 sensor_set_mode0x70:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))printk)((int32_t *)("%s"), (uintptr_t)(({ uintptr_t __regtrace_cstr = (uintptr_t)("Failed to set sensor mode!!!\n"); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); })));
+    v0 = (uintptr_t *)(uintptr_t)printk("%s", "Failed to set sensor mode!!!\n");
 
     goto sensor_set_mode0xb0;
 
 sensor_set_mode0x8c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)("^^^ %s mode(%d) is invalid! ^^^\n"), (uintptr_t)"sensor_set_mode", (uintptr_t)(a1));
+    v0 = (uintptr_t *)(uintptr_t)printk("^^^ %s mode(%d) is invalid! ^^^\n", "sensor_set_mode", a1);
 
 sensor_set_mode0xac:
     return (uint32_t)v0;
@@ -16490,23 +16502,23 @@ sensor_set_mode0xb0:
 
 sensor_set_mode0xc4:
     v0 = *(uint32_t *)((char *)a0 + 236);
-    *(uint16_t *)((char *)s0 + 6) = v0;
+    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_06 = v0;
     v0 = *(uint32_t *)((char *)a0 + 240);
-    *(uint16_t *)((char *)s0 + 8) = v0;
+    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_08 = v0;
     v0 = *(uint16_t *)((char *)s2 + 116);
-    *(uint16_t *)((char *)s0 + 2) = v0;
+    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_02 = v0;
     v0 = *(uint16_t *)((char *)s2 + 118);
-    *(uint16_t *)((char *)s0 + 4) = v0;
+    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_04 = v0;
     v0 = *(uint16_t *)((char *)s2 + 104);
-    *(uint32_t *)((char *)s0 + 32) = v0;
+    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_20 = v0;
     v0 = *(uint16_t *)((char *)s2 + 120);
-    *(uint32_t *)((char *)s0 + 36) = v0;
+    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_24 = v0;
     v0 = *(uint16_t *)((char *)s2 + 120);
-    *(uint32_t *)((char *)s0 + 40) = v0;
+    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_28 = v0;
     v0 = *(uint16_t *)((char *)s2 + 110);
-    *(uint8_t *)((char *)s0 + 0) = s1;
+    ((struct tx_isp_t30_sensor_mode_info *)s0)->mode = s1;
 
-    *(uint32_t *)((char *)s0 + 44) = v0;
+    ((struct tx_isp_t30_sensor_mode_info *)s0)->field_2c = v0;
     goto sensor_set_mode0xac;
 
     return (uint32_t)v0;
