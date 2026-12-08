@@ -55443,7 +55443,7 @@ check_count:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017028 origin=fragment_seed original=tisp_simple_intp */
+/* OEM tisp_simple_intp (ko 0x17028) */
 int64_t tisp_simple_intp(uint32_t a0, uint32_t a1, uintptr_t a2)
 {
 	return (int64_t)tx_isp_lerp_u32(a0, a1,
@@ -55563,7 +55563,7 @@ int32_t tisp_log2_int_to_fixed(uint32_t value, int32_t precision, int32_t output
     return (int32_t)(exponent | ((normalized & 0x7fffU) >> ((15U - out_shift) & 31U)));
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001726c origin=fragment_seed original=tisp_log2_fixed_to_fixed */
+/* OEM tisp_log2_fixed_to_fixed (ko 0x1726c) */
 int32_t tisp_log2_fixed_to_fixed(uint32_t a0, uint32_t a1, uint32_t a2)
 {
     /* OEM 0x17c8c: log2_int_to_fixed(a0, a2, 0) - (a1 << a2).  The lift computed it and then returned 0. */
@@ -55706,7 +55706,7 @@ int32_t isp_tunning_read(struct file *file, char __user *buf, size_t count)
     return (int32_t)(uintptr_t)copied;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017658 origin=model_output original=tisp_code_tuning_release */
+/* OEM tisp_code_tuning_release (ko 0x17658) */
 int32_t tisp_code_tuning_release(void)
 {
     /* T40-TISP-NODE (#139): OEM 0x16bc8 kfree's the parameter block; the lift passed NULL (20 KB leak per
@@ -55737,7 +55737,7 @@ int32_t tisp_code_tuning_open(void)
 }
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000176f8 origin=model_output original=tisp_top_param_array_get */
+/* OEM tisp_top_param_array_get (ko 0x176f8) */
 int32_t tisp_top_param_array_get(int32_t arg1, int32_t *arg2)
 {
     memcpy((void *)arg1, tisp_par_info, 480);
@@ -56478,7 +56478,7 @@ int64_t cm_control(uintptr_t a0, uint32_t a1, uintptr_t a2)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001c500 origin=fragment_seed original=tisp_sec_ae_ir_update */
+/* OEM tisp_sec_ae_ir_update (ko 0x1c500) */
 int32_t tisp_sec_ae_ir_update(void)
 {
     uintptr_t *v0 = 0;
@@ -59711,7 +59711,7 @@ tisp_main_init0xf68:
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001f1e4 origin=fragment_seed original=tisp_sec_init */
+/* OEM tisp_sec_init (ko 0x1f1e4) */
 int64_t tisp_sec_init(uintptr_t a0, uint32_t a1)
 {
     t40_cnt_sec_init++;
@@ -65575,7 +65575,7 @@ int64_t tisp_ae_sec_s_max_again(uint32_t a0)
     return -1;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002b0a4 origin=model_output original=tisp_ae_sec_s_max_isp_dgain */
+/* OEM tisp_ae_sec_s_max_isp_dgain (ko 0x2b0a4) */
 int32_t tisp_ae_sec_s_max_isp_dgain(int32_t arg1)
 {
     int32_t *result;
@@ -65748,7 +65748,7 @@ tisp_ae_sec_s_min0x1a8:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002b99c origin=model_output original=tisp_ae_param_now_get */
+/* OEM tisp_ae_param_now_get (ko 0x2b99c) */
 int32_t *tisp_ae_param_now_get(int32_t arg1)
 {
     if (arg1 != 0) {
@@ -65799,7 +65799,7 @@ int32_t tisp_ae_set_weight(int32_t arg1, int32_t *arg2)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002bce4 origin=fragment_seed original=tisp_ae_get_weight */
+/* OEM tisp_ae_get_weight (ko 0x2bce4) */
 int32_t tisp_ae_get_weight(uint32_t a0, uint32_t a1)
 {
     /* T40-AE-WEIGHT: hand translation of OEM 0x2af60: buf+8 <- *(ori+344) (zone weights, 225 B),
@@ -67325,7 +67325,7 @@ char* tisp_af_set_weight(uint32_t a0, uint32_t a1)
     return NULL;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002f488 origin=model_output original=tisp_af_get_weight */
+/* OEM tisp_af_get_weight (ko 0x2f488) */
 int32_t tisp_af_get_weight(int32_t arg1, int32_t *dest)
 {
     /* OEM 0x2e728: memcpy(buf, tparamsN[vinum] + 0x188b8, 225). */
@@ -67938,7 +67938,7 @@ static void *regtrace_awb_main_inter_alloc(void)
     return buf;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000311b4 origin=fragment_seed original=tisp_awb_main_init */
+/* OEM tisp_awb_main_init (ko 0x311b4) */
 int32_t tisp_awb_main_init(uint32_t a0, uint32_t a1)
 {
     int vret = t40_vawb_main_init(a0, a1);
@@ -69786,7 +69786,7 @@ int32_t tisp_awb_spec_calculate(uintptr_t a0, uint32_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000033a7c origin=fragment_seed original=tisp_awb_main_process */
+/* OEM tisp_awb_main_process (ko 0x33a7c) */
 int64_t tisp_awb_main_process(void)
 {
     if (!READ_ONCE(t40_vawb_live))
@@ -70113,7 +70113,7 @@ uint32_t tisp_awb_dn_params_refresh(uint32_t sensor)
     return READ_ONCE(t40_vawb_live) ? t40_vawb_dn_params_refresh(sensor) : 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000034174 origin=fragment_seed original=tisp_awb_get_global_statis */
+/* OEM tisp_awb_get_global_statis (ko 0x34174) */
 int32_t tisp_awb_get_global_statis(uint32_t a0, uintptr_t a1)
 {
     if (a0 >= 2U || !a1)
@@ -70123,18 +70123,18 @@ int32_t tisp_awb_get_global_statis(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000341c8 origin=fragment_seed original=tisp_awb_get_attr */
-int64_t tisp_awb_get_attr(uint32_t a0, uintptr_t a1)
+/* OEM tisp_awb_get_attr (ko 0x341c8) */
+int64_t tisp_awb_get_attr(uint32_t vinum, uintptr_t buf)
 {
     BUILD_BUG_ON(sizeof(struct regtrace_t40_awb_attr_wire) != 76U);
-    if (a0 >= 2U || !a1)
+    if (vinum >= 2U || !buf)
         return -EINVAL;
 
     /* The OEM body walks an AWB context pointer table.  The safe T40 path
      * deliberately does not initialise that half-recovered object, so answer
      * from the live controller state instead of dereferencing NULL fields. */
     regtrace_t40_awb_attr_snapshot(
-        (struct regtrace_t40_awb_attr_wire *)(uintptr_t)a1);
+        (struct regtrace_t40_awb_attr_wire *)(uintptr_t)buf);
     return 0;
 }
 
@@ -70185,7 +70185,7 @@ int32_t tisp_awb_get_mode(int32_t channel, int32_t attr_out)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003432c origin=model_output original=tisp_awb_set_weight */
+/* OEM tisp_awb_set_weight (ko 0x3432c) */
 char *tisp_awb_set_weight(int32_t arg1, void *arg2)
 {
     /* T40-AWB-WEIGHT: hand translation of OEM 0x34834: copy 225 B into the buffer that
@@ -70517,7 +70517,7 @@ int32_t tisp_awb_main_face_pos(int32_t arg1, int32_t arg2, int32_t arg3, int32_t
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000034a40 origin=fragment_seed original=tisp_awb_main_sel_en */
+/* OEM tisp_awb_main_sel_en (ko 0x34a40) */
 void* tisp_awb_main_sel_en(uint32_t a0)
 {
     uint8_t *inter = regtrace_awb_main_inter_alloc();
@@ -79222,7 +79222,7 @@ int32_t tisp_wdr_main_interrupt_static(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000041f80 origin=fragment_seed original=tisp_wdr_seco_interrupt_static */
+/* OEM tisp_wdr_seco_interrupt_static (ko 0x41f80) */
 int32_t tisp_wdr_seco_interrupt_static(void)
 {
     uintptr_t *v0 = 0;
@@ -80421,7 +80421,7 @@ int32_t tisp_dpc_ref_reg_cfg(int32_t arg1)
     return system_reg_write(s1 + 0xa0, _setRightPart32(*s0));
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000043b34 origin=model_output original=tisp_dpc_reg_trig */
+/* OEM tisp_dpc_reg_trig (ko 0x43b34) */
 int32_t tisp_dpc_reg_trig(int32_t arg1)
 {
     return system_reg_write((arg1 << 8) + 0x709c, 1);
@@ -80562,7 +80562,7 @@ int32_t tisp_dpc_par_refresh(uint32_t vinum, uint32_t gain, uint32_t thres)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000044088 origin=fragment_seed original=tisp_dpc_refresh */
+/* OEM tisp_dpc_refresh (ko 0x44088) */
 int32_t tisp_dpc_refresh(uint32_t a0, uint32_t a1)
 {
     /*
@@ -81020,7 +81020,7 @@ int32_t tisp_dmsc_main_deinit(void)
 
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000048440 origin=model_output original=tisp_gamma_prepare_write_lut */
+/* OEM tisp_gamma_prepare_write_lut (ko 0x48440) */
 int32_t tisp_gamma_prepare_write_lut(int32_t arg1)
 {
     data_a8698[arg1] += 1;
@@ -87535,7 +87535,7 @@ int32_t tisp_lce_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004d980 origin=fragment_seed original=tisp_lce_param_array_set */
+/* OEM tisp_lce_param_array_set (ko 0x4d980) */
 int32_t tisp_lce_param_array_set(uint32_t a0, uint32_t a1)
 {
     /* #agg54: OEM 0x4cef0 on the C LCE state: memcpy(tool, src, 984); tool_to_awdr + awdr_to_used
@@ -87551,7 +87551,7 @@ int32_t tisp_lce_param_array_set(uint32_t a0, uint32_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004da38 origin=model_output original=tisp_lce_get_debug */
+/* OEM tisp_lce_get_debug (ko 0x4da38) */
 int32_t tisp_lce_get_debug(void *dst)
 {
     /* OEM 0x4dd38: memcpy(dst = a0, &lce_debug (.bss+17296, the LCE interrupt counter that
@@ -100936,7 +100936,7 @@ tisp_s_mdns_ratio0x4a0:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006047c origin=fragment_seed original=tisp_mdns_dn_params_refresh */
+/* OEM tisp_mdns_dn_params_refresh (ko 0x6047c) */
 int32_t tisp_mdns_dn_params_refresh(uint32_t a0)
 {
     /* Fragment chain neutralized (fake anchors, see tisp_mdns_refresh). */
@@ -100983,7 +100983,7 @@ int32_t tisp_ydns_reg_cfg(uint32_t a0)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000060658 origin=model_output original=tisp_ydns_reg_trig */
+/* OEM tisp_ydns_reg_trig (ko 0x60658) */
 int32_t tisp_ydns_reg_trig(int32_t arg1)
 {
     return system_reg_write(((arg1 + 0x100) << 8) + 4, 1);
@@ -101077,7 +101077,7 @@ int32_t tisp_ydns_all_reg_refresh(uint32_t ch, uint32_t gain)
     return tisp_ydns_reg_trig((int32_t)ch);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000060a84 origin=fragment_seed original=tisp_ydns_intp_reg_refresh */
+/* OEM tisp_ydns_intp_reg_refresh (ko 0x60a84) */
 int32_t tisp_ydns_intp_reg_refresh(uint32_t a0, uint32_t a1)
 {
     /* OEM 0x60b14: a tail jump to tisp_ydns_all_reg_refresh */
@@ -101107,7 +101107,7 @@ int32_t tisp_ydns_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
     return tisp_ydns_all_reg_refresh(a0, a1);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000060ae8 origin=model_output original=tisp_ydns_params_refresh */
+/* OEM tisp_ydns_params_refresh (ko 0x60ae8) */
 int32_t tisp_ydns_params_refresh(int32_t arg1)
 {
     /* OEM 0x60ae8: copy the 465-byte YDNS param block from the tuning blob */
@@ -101374,7 +101374,7 @@ int32_t tisp_sdns_noref_reg_cfg(uint32_t a0)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000062170 origin=fragment_seed original=tisp_sdns_ref_reg_cfg */
+/* OEM tisp_sdns_ref_reg_cfg (ko 0x62170) */
 int32_t tisp_sdns_ref_reg_cfg(uint32_t a0)
 {
 	if (a0 != 0 || !t40_sdns_live(&t40_sdns))
@@ -101383,7 +101383,7 @@ int32_t tisp_sdns_ref_reg_cfg(uint32_t a0)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006264c origin=fragment_seed original=tisp_sdns_reg_trig */
+/* OEM tisp_sdns_reg_trig (ko 0x6264c) */
 int32_t tisp_sdns_reg_trig(uint32_t a0)
 {
 	/* OEM 0x61bbc: system_reg_write(((vinum + 80) << 10) + 0x54, 1) */
@@ -101393,7 +101393,7 @@ int32_t tisp_sdns_reg_trig(uint32_t a0)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000062668 origin=fragment_seed original=tisp_sdns_intp */
+/* OEM tisp_sdns_intp (ko 0x62668) */
 int32_t tisp_sdns_intp(uint32_t a0, uint32_t a1)
 {
 	if (a0 != 0 || !t40_sdns_live(&t40_sdns))
@@ -101965,7 +101965,7 @@ tisp_sdns_wdr_en0x42c:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000638ac origin=fragment_seed original=tisp_sdns_all_reg_refresh */
+/* OEM tisp_sdns_all_reg_refresh (ko 0x638ac) */
 int32_t tisp_sdns_all_reg_refresh(uint32_t a0, uint32_t a1)
 {
 	/* OEM 0x62e1c: intp(vinum, gain), noref_reg_cfg, ref_reg_cfg, tail reg_trig */
@@ -101975,7 +101975,7 @@ int32_t tisp_sdns_all_reg_refresh(uint32_t a0, uint32_t a1)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000063904 origin=fragment_seed original=tisp_sdns_intp_reg_refresh */
+/* OEM tisp_sdns_intp_reg_refresh (ko 0x63904) */
 int32_t tisp_sdns_intp_reg_refresh(uint32_t a0, uint32_t a1)
 {
 	/* OEM 0x62e74: intp(vinum, gain), ref_reg_cfg, tail reg_trig */
@@ -102365,7 +102365,7 @@ int32_t tisp_ysp_par_refresh(uint32_t ch, uint32_t gain, uint32_t threshold)
     return tisp_ysp_intp_reg_refresh(ch, gain);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000673dc origin=model_output original=tisp_ysp_params_refresh */
+/* OEM tisp_ysp_params_refresh (ko 0x673dc) */
 int32_t tisp_ysp_params_refresh(int32_t arg1)
 {
     /* OEM 0x673dc: 3432-byte YSP param block from the tuning blob +0x16d98 */
@@ -105760,7 +105760,7 @@ int32_t tisp_hldc_sec_init(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006b740 origin=fragment_seed original=tisp_hldc_sec_deinit */
+/* OEM tisp_hldc_sec_deinit (ko 0x6b740) */
 void tisp_hldc_sec_deinit(void)
 {
     void *ptr;
@@ -105855,18 +105855,18 @@ int64_t tisp_hldc_quadratic_func(uint32_t unsigned_x_coeff,
 
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006bd98 origin=model_output original=tisp_hldc_get_attr */
-int32_t tisp_hldc_get_attr(int32_t arg1, int32_t arg2)
+/* OEM tisp_hldc_get_attr (ko 0x6bd98) */
+int32_t tisp_hldc_get_attr(int32_t vinum, int32_t buf)
 {
     void *addr;
     
-    if (arg1 != 0) {
+    if (vinum != 0) {
         addr = &sec_hldc_attr_para;
     } else {
         addr = &main_hldc_attr_para;
     }
     
-    memcpy((void *)arg2, addr, 10);
+    memcpy((void *)buf, addr, 10);
     
     return 0;
 }
@@ -107357,7 +107357,7 @@ int32_t tisp_ccm_reg2par(int32_t *para, int32_t *reg)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006f944 origin=fragment_seed original=tisp_ccm_parameter_convert */
+/* OEM tisp_ccm_parameter_convert (ko 0x6f944) */
 int32_t tisp_ccm_parameter_convert(uintptr_t a0)
 {
     /* OEM 0x70364: reg2par(ctx[12], ctx[20]); reg2par(ctx[13], ctx[21]); tail reg2par(ctx[14], ctx[22]) - the lift read the
@@ -107414,7 +107414,7 @@ uint32_t tisp_ct_ccm_interpolation(void *arg1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006fbec origin=model_output original=tisp_ccm_para2reg */
+/* OEM tisp_ccm_para2reg (ko 0x6fbec) */
 int32_t tisp_ccm_para2reg(int32_t *arg1, int32_t *arg2)
 {
     /* OEM 0x7060c: negative coefficients are packed to 14 bit (bgez skips the andi) - the lift masked the positive ones. */
@@ -107618,7 +107618,7 @@ char *tisp_ccm_set_attr(uint32_t vinum, uint32_t attr_addr)
 
 #line 117647
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000070700 origin=fragment_seed original=tisp_gsm_params_transmit */
+/* OEM tisp_gsm_params_transmit (ko 0x70700) */
 int32_t tisp_gsm_params_transmit(uintptr_t a0, uint32_t a1)
 {
     *(uint32_t *)((char *)a0 + 0) = a1;
@@ -107626,7 +107626,7 @@ int32_t tisp_gsm_params_transmit(uintptr_t a0, uint32_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000070708 origin=model_output original=tisp_gsm_main_init */
+/* OEM tisp_gsm_main_init (ko 0x70708) */
 int32_t tisp_gsm_main_init(void)
 {
     /* T40-BSS-STRAY (issue 86): OEM 0x70798 points pstMainGsmOri at
@@ -107641,7 +107641,7 @@ int32_t tisp_gsm_main_init(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000707ac origin=fragment_seed original=tisp_gsm_sec_init */
+/* OEM tisp_gsm_sec_init (ko 0x707ac) */
 int32_t tisp_gsm_sec_init(void)
 {
     /* OEM 0x70838: pstSecGsmOri = &stSecGsmInterOri, register the sec GSM
@@ -108104,7 +108104,7 @@ tisp_gsm_main_long_process_api0x268:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000070e70 origin=fragment_seed original=tisp_gsm_main_process */
+/* OEM tisp_gsm_main_process (ko 0x70e70) */
 int32_t tisp_gsm_main_process(void)
 {
     uintptr_t *v0 = 0;
@@ -108269,7 +108269,7 @@ int32_t tisp_gsm_sec_long_process_api(int32_t *arg1)
     return private_spin_unlock_irqrestore();
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000071198 origin=fragment_seed original=tisp_gsm_sec_process */
+/* OEM tisp_gsm_sec_process (ko 0x71198) */
 int32_t tisp_gsm_sec_process(void)
 {
     uintptr_t *v0 = 0;
@@ -108515,7 +108515,7 @@ int32_t tisp_yuv_input_set_csc_version(uint32_t vinum)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000717d0 origin=model_output original=tisp_disable_tuning */
+/* OEM tisp_disable_tuning (ko 0x717d0) */
 void tisp_disable_tuning(void)
 {
     uint32_t tisp_tattr_val;
@@ -108641,16 +108641,16 @@ tisp_s_module_control0x128:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000071ec8 origin=model_output original=tisp_g_module_control */
-int32_t tisp_g_module_control(int32_t arg1, int32_t *arg2)
+/* OEM tisp_g_module_control (ko 0x71ec8) */
+int32_t tisp_g_module_control(int32_t vinum, int32_t *buf)
 {
     int32_t *result;
     int32_t temp;
 
-    temp = (arg1 + 16) << 2;
+    temp = (vinum + 16) << 2;
     result = system_reg_read(temp);
     result = (uintptr_t)result & 0x3fffff;
-    *arg2 = result;
+    *buf = result;
     return result;
 }
 
@@ -108715,7 +108715,7 @@ int32_t tisp_hv_flip_enable(uint32_t msca, uint32_t mask)
     return regtrace_t40_msca_cfg_program(-1, "hvflip");
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000071fd4 origin=reference_derived original=tisp_hv_flip_get */
+/* OEM tisp_hv_flip_get (ko 0x71fd4) */
 int tisp_hv_flip_get(void)
 {
 	return 0; /* No flip by default */
@@ -108891,10 +108891,10 @@ int32_t tisp_set_csc_attr(uint32_t vinum, uintptr_t attr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000722b4 origin=model_output original=tisp_get_csc_attr */
-int32_t tisp_get_csc_attr(int32_t arg1, int32_t arg2)
+/* OEM tisp_get_csc_attr (ko 0x722b4) */
+int32_t tisp_get_csc_attr(int32_t vinum, int32_t buf)
 {
-    return tisp_csc_get_attr(arg1, arg2);
+    return tisp_csc_get_attr(vinum, buf);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000722c4 origin=fragment_seed original=tisp_g_ccm_attr */
@@ -109052,14 +109052,14 @@ set_bcsh:
     goto state_zero;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000072484 origin=fragment_seed original=tisp_s_Gamma */
+/* OEM tisp_s_Gamma (ko 0x72484) */
 int32_t tisp_s_Gamma(uint32_t a0, uintptr_t a1)
 {
     /* OEM 0x72484 returns tisp_gamma_set_attr(vinum, buf); the lift forced 0, hiding the -EAGAIN of #167. */
     return tisp_gamma_set_attr(a0, a1);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000724ac origin=fragment_seed original=tisp_g_Gamma */
+/* OEM tisp_g_Gamma (ko 0x724ac) */
 int32_t tisp_g_Gamma(uint32_t a0, uint32_t a1)
 {
     /* OEM 0x7214c: tisp_gamma_get_attr(vinum, buf); the lift dropped the buffer. */
@@ -109603,27 +109603,27 @@ int32_t tisp_g_autozoom_control(int32_t sensor, uint32_t *attr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000073200 origin=fragment_seed original=tisp_s_mscaler_mask_attr */
-int32_t tisp_s_mscaler_mask_attr(uint32_t a0, uintptr_t a1)
+/* OEM tisp_s_mscaler_mask_attr (ko 0x73200) */
+int32_t tisp_s_mscaler_mask_attr(uint32_t vinum, uintptr_t buf)
 {
     /* Rewritten from the OEM (Eufy tx-isp-t40.ko tisp_s_mscaler_mask_attr @0x83c20), #186: the lift advanced typed pointers
      * (unit +96 bytes instead of +24, channel +2464 instead of +616), so only unit 0 of output channel 0 was stored. */
-    void *state = a0 ? (void *)mscaler_s1 : (void *)mscaler_s0;
+    void *state = vinum ? (void *)mscaler_s1 : (void *)mscaler_s0;
 
-    t40_mask_set_state((u8 *)state, (const u8 *)a1);
+    t40_mask_set_state((u8 *)state, (const u8 *)buf);
     while (Tzn_Msca_Shd_Sta() != 0)
         msleep(1);
-    Tzn_Msca_Shd_mask(a0 & 255, state);
+    Tzn_Msca_Shd_mask(vinum & 255, state);
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000073324 origin=model_output original=tisp_g_mscaler_mask_attr */
-int32_t tisp_g_mscaler_mask_attr(int32_t arg1, char *arg2)
+/* OEM tisp_g_mscaler_mask_attr (ko 0x73324) */
+int32_t tisp_g_mscaler_mask_attr(int32_t vinum, char *buf)
 {
     /* Rewritten from the OEM (Eufy tx-isp-t40.ko tisp_g_mscaler_mask_attr @0x83d44), #186: the lift stored 4-byte words at
      * x4 offsets (a store past the 288-byte buffer on the last units) and read the colour from the wrong state offset;
      * GetMask of output channel 1 came back empty. */
-    t40_mask_get_state((const u8 *)(arg1 ? (void *)mscaler_s1 : (void *)mscaler_s0), (u8 *)arg2);
+    t40_mask_get_state((const u8 *)(vinum ? (void *)mscaler_s1 : (void *)mscaler_s0), (u8 *)buf);
     return 0;
 }
 
@@ -109967,16 +109967,16 @@ int32_t tisp_g_osd_single_attr(uint32_t a0, uintptr_t a1)
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000073e78 origin=model_output original=tisp_s_draw_attr */
-int32_t tisp_s_draw_attr(int32_t arg1, int32_t* arg2)
+/* OEM tisp_s_draw_attr (ko 0x73e78) */
+int32_t tisp_s_draw_attr(int32_t vinum, int32_t* buf)
 {
     /* Rewritten from the OEM (Eufy tx-isp-t40.ko tisp_s_draw_attr @0x84898), #187: the lift stored 8-byte words at
      * doubled offsets and its loop never ended (see tx_isp_t40_draw.h). */
-    t40_draw_set_state((u8 *)(arg1 ? (void *)mscaler_s1 : (void *)mscaler_s0), (const u8 *)arg2);
+    t40_draw_set_state((u8 *)(vinum ? (void *)mscaler_s1 : (void *)mscaler_s0), (const u8 *)buf);
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000073fd0 origin=fragment_seed original=tisp_msca_state */
+/* OEM tisp_msca_state (ko 0x73fd0) */
 int32_t tisp_msca_state(void)
 {
     /* OEM tisp_msca_state @0x73c3c is a tail call to Tzn_Msca_Shd_Sta (jr.hb t9);
@@ -110066,7 +110066,7 @@ int32_t tisp_s_af_weight_attr(uint32_t vinum, uint32_t weight_buf)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000074208 origin=model_output original=tisp_g_af_weight_attr */
+/* OEM tisp_g_af_weight_attr (ko 0x74208) */
 int32_t tisp_g_af_weight_attr(uint32_t a0, void *a1)
 {
     /* OEM 0x74c28: tisp_af_get_weight(vinum, buf) passthrough - the lift called it with (0, NULL) (RC2 devtest Oops in
@@ -110151,10 +110151,10 @@ int32_t tisp_s_awb_attr(uint32_t channel, uintptr_t attr_addr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007437c origin=fragment_seed original=tisp_g_awb_attr */
-int32_t tisp_g_awb_attr(uint32_t a0, uintptr_t a1)
+/* OEM tisp_g_awb_attr (ko 0x7437c) */
+int32_t tisp_g_awb_attr(uint32_t vinum, uintptr_t buf)
 {
-    return (int32_t)tisp_awb_get_attr(a0, a1);
+    return (int32_t)tisp_awb_get_attr(vinum, buf);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000074408 origin=fragment_seed original=tisp_g_awb_statis_attr */
@@ -110165,10 +110165,10 @@ int32_t tisp_g_awb_statis_attr(uint32_t vinum, uintptr_t buf)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000074430 origin=fragment_seed original=tisp_g_awb_global_statis_attr */
-int32_t tisp_g_awb_global_statis_attr(uint32_t a0, uintptr_t a1)
+/* OEM tisp_g_awb_global_statis_attr (ko 0x74430) */
+int32_t tisp_g_awb_global_statis_attr(uint32_t vinum, uintptr_t buf)
 {
-    return tisp_awb_get_global_statis(a0, a1);
+    return tisp_awb_get_global_statis(vinum, buf);
 }
 
 
@@ -110210,7 +110210,7 @@ int32_t tisp_g_ae_statis_attr(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000074bfc origin=model_output original=tisp_g_af_statis_attr */
+/* OEM tisp_g_af_statis_attr (ko 0x74bfc) */
 int32_t tisp_g_af_statis_attr(uint32_t a0, uintptr_t a1)
 {
     /* OEM 0x7416c: tisp_af_get_statis_info(vinum, buf) (T40-AF-STATS) */
@@ -110370,10 +110370,10 @@ label_284:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000074fcc origin=model_output original=tisp_g_statis_config_attr */
-int32_t tisp_g_statis_config_attr(int32_t arg1, int32_t arg2)
+/* OEM tisp_g_statis_config_attr (ko 0x74fcc) */
+int32_t tisp_g_statis_config_attr(int32_t vinum, int32_t buf)
 {
-    memcpy((void *)arg2, (void *)(tisp_tattr + arg1 * 124 + 1216), 124);
+    memcpy((void *)buf, (void *)(tisp_tattr + vinum * 124 + 1216), 124);
     return 0;
 }
 
@@ -110430,22 +110430,22 @@ int32_t tisp_s_module_ratio_attr(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000075164 origin=model_output original=tisp_g_module_ratio_attr */
-int32_t tisp_g_module_ratio_attr(int32_t arg1, int32_t arg2)
+/* OEM tisp_g_module_ratio_attr (ko 0x75164) */
+int32_t tisp_g_module_ratio_attr(int32_t vinum, int32_t buf)
 {
-    unsigned char *src = tisp_tattr + ((arg1 << 7) + 832);
-    memcpy((void *)arg2, src, 128);
+    unsigned char *src = tisp_tattr + ((vinum << 7) + 832);
+    memcpy((void *)buf, src, 128);
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000751a8 origin=model_output original=tisp_g_af_metric_attr */
+/* OEM tisp_g_af_metric_attr (ko 0x751a8) */
 int32_t tisp_g_af_metric_attr(int32_t arg1, uint32_t* arg2)
 {
     /* OEM 0x74718: tisp_af_get_metric(vinum, &m->metrics, &alt, &frame, &wl, &wh) (T40-AF-STATS) */
     return t40_af_metric_get((uint32_t)arg1, arg2);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000751e4 origin=fragment_seed original=tisp_ae_face_get */
+/* OEM tisp_ae_face_get (ko 0x751e4) */
 int32_t tisp_ae_face_get(void)
 {
     uintptr_t *v0 = 0;
@@ -110463,7 +110463,7 @@ int32_t tisp_ae_face_set(uint32_t channel, uintptr_t face_attr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000075214 origin=fragment_seed original=tisp_awb_face_get */
+/* OEM tisp_awb_face_get (ko 0x75214) */
 int32_t tisp_awb_face_get(void)
 {
     uintptr_t *v0 = 0;
@@ -110473,7 +110473,7 @@ int32_t tisp_awb_face_get(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007521c origin=fragment_seed original=tisp_awb_face_set */
+/* OEM tisp_awb_face_set (ko 0x7521c) */
 int32_t tisp_awb_face_set(void)
 {
     uintptr_t *v0 = 0;
@@ -110795,10 +110795,10 @@ int32_t tisp_set_scaler_level_control(uint32_t a0, uintptr_t a1)
 }
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000075978 origin=model_output original=tisp_g_hldc_attr */
-int32_t tisp_g_hldc_attr(int32_t arg1, int32_t arg2)
+/* OEM tisp_g_hldc_attr (ko 0x75978) */
+int32_t tisp_g_hldc_attr(int32_t vinum, int32_t buf)
 {
-    return tisp_hldc_get_attr(arg1, arg2);
+    return tisp_hldc_get_attr(vinum, buf);
 }
 
 /* OEM: tisp_s_fixed_contrast_attr */
@@ -110828,10 +110828,10 @@ int32_t tisp_lsc_hvflip(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uin
 }
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000759c4 origin=model_output original=tisp_g_ae_explist */
-int32_t tisp_g_ae_explist(int32_t arg1, uint32_t *arg2)
+/* OEM tisp_g_ae_explist (ko 0x759c4) */
+int32_t tisp_g_ae_explist(int32_t vinum, uint32_t *buf)
 {
-    return tisp_ae_api_get_exp_list(arg1, arg2, &arg2[1]);
+    return tisp_ae_api_get_exp_list(vinum, buf, &buf[1]);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000759d4 origin=fragment_seed original=tisp_s_ae_step */
@@ -110862,14 +110862,14 @@ int32_t tisp_g_ae_step(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000759f4 origin=fragment_seed original=tisp_s_coefft_wb */
+/* OEM tisp_s_coefft_wb (ko 0x759f4) */
 int32_t tisp_s_coefft_wb(uint32_t a0, uintptr_t a1)
 {
     /* OEM: tisp_bcsh_set_offset_rgb(vinum, buf) (T40-COEFFT-WB) */
     return t40_coefft_wb_set(a0, (const uint16_t *)a1);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000075a1c origin=fragment_seed original=tisp_g_coefft_wb */
+/* OEM tisp_g_coefft_wb (ko 0x75a1c) */
 int32_t tisp_g_coefft_wb(uint32_t a0, uintptr_t a1)
 {
     /* OEM 0x74f8c: tisp_bcsh_get_offset_rgb(vinum, buf) (T40-COEFFT-WB) */
