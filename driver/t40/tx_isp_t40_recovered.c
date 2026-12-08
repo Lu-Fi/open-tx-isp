@@ -66564,59 +66564,34 @@ tisp_af_params_refresh0x40c:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002d61c origin=fragment_seed original=system_reg_write_af */
+/* OEM: system_reg_write_af */
 int32_t system_reg_write_af(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t trigger_reg;
 
-    s0 = (uintptr_t *)&system_reg_write;
+    /* stock block order: a1 == 0 leg, shared trigger write, AF store, then the a1 != 0 leg
+     * (written with gotos because structured forms change the block layout) */
+    if (a1 != 0)
+        goto trigger_a1_set;
+    if (a0 != 1)
+        goto af_store;
+    trigger_reg = 0x1a000;
 
-    s1 = a2;
-    s2 = a3;
-
-    v0 = 1;
-    if (a1 != 0) { goto system_reg_write_af0x6c; }
-
-    if (a0 != v0) { goto system_reg_write_af0x4c; }
-
-    a0 = 65536;
-    a1 = 1;
-    a0 = a0 | 40960;
-
-system_reg_write_af0x40:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, a1);
+write_trigger:
+    system_reg_write(trigger_reg, 1);
 
     /* #189 stock fall-through: both legs continue with system_reg_write(a2, a3) (the AF register store); the lift returned after the
      * trigger write and also dropped the `jr t9` tail call (s0 = system_reg_write), so no AF register ever got written */
-    goto system_reg_write_af0x4c;
 
-system_reg_write_af0x4c:
-    a1 = s2;
-    a0 = s1;
-
-    t9 = s0;
-
-    /* asm: 2d680:	03200408 	jr.hb	t9 */
-
-    /* asm: 2d684:	27bd0020 	addiu	sp,sp,32 */
-
+af_store:
     /* stock tail call: system_reg_write(a2, a3) (a0 = s1, a1 = s2 in the delay slots, t9 = s0 = system_reg_write) (#189) */
-    return (int32_t)system_reg_write((uintptr_t)s1, (uintptr_t)s2);
+    return system_reg_write(a2, a3);
 
-system_reg_write_af0x6c:
-    if (a0 != v0) { goto system_reg_write_af0x4c; }
-
-    a0 = 65536;
-    a1 = 1;
-
-    a0 = a0 | 41472;
-    goto system_reg_write_af0x40;
-
-    return 0;
+trigger_a1_set:
+    if (a0 != 1)
+        goto af_store;
+    trigger_reg = 0x1a200;
+    goto write_trigger;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002d6a0 origin=fragment_seed original=tisp_af_set_hardware_param */
@@ -85836,49 +85811,13 @@ int32_t tisp_lce_clr_ram1(void)
     return system_reg_write(0x501d0, 0x59f0102);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004b5c8 origin=fragment_seed original=tisp_lce_clear_stat_ram */
+/* OEM: tisp_lce_clear_stat_ram */
 int32_t tisp_lce_clear_stat_ram(uint32_t a0)
 {
     /* T40-LCE-CLEAR-GUARD: the lifted body faults (BadVA 8, tisp_lce_clear_stat_ram+0x34) on every
-     * SetModuleControl that reaches tisp_reg_map_set; the OEM clears the per-sensor stat RAM. */
+     * SetModuleControl that reaches tisp_reg_map_set; the OEM clears the per-sensor stat RAM.
+     * #140: OEM lce_sensor_tolal_num (.data+0x2bfe0); the lift read &sclk_name - 16384 */
     return a0 ? tisp_lce_clr_ram1() : tisp_lce_clr_ram0();
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = (uintptr_t *)&lce_sensor_tolal_num;
-
-    v1 = (uintptr_t)lce_sensor_tolal_num /* #140: OEM lce_sensor_tolal_num (.data+0x2bfe0); the lift read &sclk_name - 16384 */;
-    v0 = 1;
-
-    int _bc_v1_2 = v1 != v0;
-    v0 = (uintptr_t *)&tisp_lce_clr_ram0;
-    if (_bc_v1_2) { goto tisp_lce_clear_stat_ram0x40; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_clr_ram0)(a0);
-
-    t9 = (uintptr_t)&tisp_lce_clr_ram1;
-
-tisp_lce_clear_stat_ram0x38:
-    /* asm: 4b600:	03200408 	jr.hb	t9 */
-
-    /* asm: 4b604:	00000000 	nop */
-
-tisp_lce_clear_stat_ram0x40:
-    if (a0 != 0) { goto tisp_lce_clear_stat_ram0x54; }
-
-    t9 = (uintptr_t)&tisp_lce_clr_ram0;
-
-    t9 = (uintptr_t)&tisp_lce_clr_ram0;
-    goto tisp_lce_clear_stat_ram0x38;
-
-tisp_lce_clear_stat_ram0x54:
-    t9 = (uintptr_t)&tisp_lce_clr_ram1;
-
-    t9 = (uintptr_t)&tisp_lce_clr_ram1;
-    goto tisp_lce_clear_stat_ram0x38;
-
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004b628 origin=fragment_seed original=tisp_lce_write_all_reg */
