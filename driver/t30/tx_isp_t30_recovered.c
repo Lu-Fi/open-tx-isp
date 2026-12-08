@@ -8094,6 +8094,15 @@ struct tx_isp_t30_vic_device {
 	int32_t state;			/* 0x124 */
 };
 
+/* VIC device view including the state lock that follows the state field. */
+struct tx_isp_t30_vic_slake_view {
+	struct tx_isp_t30_vic_device vic;
+	uint32_t pad_state_lock;
+	struct mutex state_lock;
+};
+_Static_assert(__builtin_offsetof(struct tx_isp_t30_vic_slake_view, state_lock) == 0x12c,
+	       "VIC slake state lock");
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000000a8 origin=model_output original=tx_isp_vic_start; VIC registers volatile so -Os keeps START/poll/RUN (openimp #274) */
 /* VIC registers of T20/T21/T30 (SDK include/tx-vic-regs.h, VIC_SUPPORT_MIPI) */
 #define TX_ISP_T30_VIC_CONTROL		0x00	/* REG_ENABLE (1 << 1), VIC_SRART (1 << 0) */
@@ -8649,34 +8658,43 @@ void* isp_lfb_config_resolution(uint32_t width, uint32_t height)
 	return base;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000011e0 origin=model_output original=tx_vic_enable_irq */
+/* VIC device view with the IRQ mask lock and enable count behind the state field. */
+struct tx_isp_t30_vic_irq_view {
+	struct tx_isp_t30_vic_device vic;
+	uint32_t reserved_128;
+	spinlock_t slock;		/* 0x12c */
+	u8 reserved_after_lock[0x138 - 0x12c - sizeof(spinlock_t)];
+	int32_t irq_enabled;		/* 0x138: irq line enabled via irqdev hook */
+};
+
+/* OEM tx_vic_enable_irq (ko 0x11e0) */
 void tx_vic_enable_irq(int32_t irq_mask)
 {
-	uint8_t *vic = *(uint8_t **)dump_vsd;
+	struct tx_isp_t30_vic_irq_view *vic = *(struct tx_isp_t30_vic_irq_view **)dump_vsd;
 	void __iomem *base;
-	void (*enable)(void *);
+	void (*enable)(struct tx_isp_t30_irq_device *);
 	unsigned long flags;
 	uint32_t reg;
 
 	if (IS_ERR_OR_NULL(vic))
 		return;
-	base = *(void __iomem **)(vic + 0xb8);
+	base = vic->vic.sd.base;
 	if (!base)
 		return;
 
-	spin_lock_irqsave((spinlock_t *)(vic + 0x12c), flags);
+	spin_lock_irqsave(&vic->slock, flags);
 	reg = readl(base + 0x20014);
 	writel(reg | (uint32_t)irq_mask, base + 0x20014);
-	if (*(uint32_t *)(vic + 0x138) == 0) {
-		*(uint32_t *)(vic + 0x138) = 1;
-		enable = *(void (**)(void *))(vic + 0x84);
+	if (vic->irq_enabled == 0) {
+		vic->irq_enabled = 1;
+		enable = vic->vic.sd.irqdev.enable_irq;
 		if (enable)
-			enable(vic + 0x80);
+			enable(&vic->vic.sd.irqdev);
 	}
-	spin_unlock_irqrestore((spinlock_t *)(vic + 0x12c), flags);
+	spin_unlock_irqrestore(&vic->slock, flags);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000012c0 origin=model_output original=tx_vic_disable_irq */
+/* OEM tx_vic_disable_irq (ko 0x12c0) */
 void tx_vic_disable_irq(int irq)
 {
 	uint8_t *vic = *(uint8_t **)dump_vsd;
@@ -8746,15 +8764,6 @@ invalid:
 	isp_printf(2, "The parameter is invalid!\n", printf_value);
 	return -22;
 }
-
-/* VIC device view including the state lock that follows the state field. */
-struct tx_isp_t30_vic_slake_view {
-	struct tx_isp_t30_vic_device vic;
-	uint32_t pad_state_lock;
-	struct mutex state_lock;
-};
-_Static_assert(__builtin_offsetof(struct tx_isp_t30_vic_slake_view, state_lock) == 0x12c,
-	       "VIC slake state lock");
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001464 origin=model_output original=tx_isp_vic_slake_subdev */
 int tx_isp_vic_slake_subdev(struct tx_isp_t30_subdev *sd)
@@ -8887,25 +8896,18 @@ int32_t tx_isp_vin_activate_subdev(struct tx_isp_t30_vin_device *vin)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000001710 origin=model_output original=tx_isp_vin_init */
+/* OEM tx_isp_vin_init (ko 0x1710) */
 int tx_isp_vin_init(void *arg1, int arg2)
 {
-	struct {
-		int pad0[57];
-		void *sensor;
-		int pad1[3];
-		int vin_state;
-	} *vin = (void *)arg1;
-	void *sensor = vin->sensor;
+	struct tx_isp_t30_vin_device *vin = arg1;
+	struct tx_isp_t30_subdev *sensor_sd = vin->active;
+	struct tx_isp_t30_subdev_core_ops *core;
 	int ret;
 
-	if (sensor == NULL) {
+	if (sensor_sd == NULL) {
 		isp_printf(1, "[%d] Don't have active sensor!\n", 0x157);
 		ret = -1;
 	} else {
-		struct tx_isp_t30_subdev *sensor_sd = sensor;
-		struct tx_isp_t30_subdev_core_ops *core;
-
 		core = sensor_sd->ops ? sensor_sd->ops->core : NULL;
 		if (core == NULL || core->init == NULL) {
 			ret = 0;
@@ -8917,7 +8919,7 @@ int tx_isp_vin_init(void *arg1, int arg2)
 		}
 	}
 
-	vin->vin_state = (0 < (unsigned int)arg2) + 2;
+	vin->state = (0 < (unsigned int)arg2) + 2;
 	return ret;
 }
 
@@ -9064,31 +9066,33 @@ int tx_isp_vin_probe(struct platform_device *pdev)
 	return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000001f00 origin=model_output original=tx_isp_vin_reset */
+/* OEM tx_isp_vin_reset (ko 0x1f00) */
 int32_t tx_isp_vin_reset(void *arg1)
 {
-    void *sensor = *(void **)((char *)arg1 + 0xe4);
-    int32_t ret;
+	struct tx_isp_t30_vin_device *vin = arg1;
+	struct tx_isp_t30_subdev *sensor = vin->active;
+	struct tx_isp_t30_subdev_core_ops *core;
+	int32_t ret;
 
-    if (sensor == NULL) {
-        isp_printf(1, "[%d] Don't have active sensor!\n", 0x16b);
-        return -1;
-    }
+	if (sensor == NULL) {
+		isp_printf(1, "[%d] Don't have active sensor!\n", 0x16b);
+		return -1;
+	}
 
-    void *ops = *(void **)((char *)sensor + 0xc4);
-    void *func = *(void **)ops;
+	core = sensor->ops->core;
 
-    if (func != NULL) {
-        void *reset_fn = *(void **)((char *)func + 8);
-        if (reset_fn != NULL) {
-            ret = ((int32_t (*)(void))reset_fn)();
-            if (ret == -515)
-                return 0;
-            return ret;
-        }
-    }
+	if (core != NULL) {
+		void *reset_fn = core->reset;
 
-    return 0;
+		if (reset_fn != NULL) {
+			ret = ((int32_t (*)(void))reset_fn)();
+			if (ret == -515)
+				return 0;
+			return ret;
+		}
+	}
+
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001f70 origin=model_output original=video_input_cmd_show */
@@ -9252,36 +9256,34 @@ int32_t subdev_sensor_ops_release_all_sensor(struct tx_isp_t30_vin_device *vin)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000002100 origin=fragment_seed original=tx_isp_vin_slake_subdev */
+/* OEM tx_isp_vin_slake_subdev (ko 0x2100) */
 int32_t tx_isp_vin_slake_subdev(uintptr_t a0)
 {
 	/*
-	 * SDK-built ko 0x2100..0x21f0.  Plain C: the register lift kept the
-	 * byte offsets on `uintptr_t *s0`, so the list-head test compared
-	 * against vin + 0x370 (always "not empty") and the mutex taken at the
-	 * end was vin + 0x3a0 instead of vin->mlock (+0xe8): the first fd close
-	 * that reached this function (#2 fix of ispcore_slake_module) hung in
-	 * mutex_lock (QEMU T30, 2026-11-07: D state in tx_isp_release).
+	 * SDK-built ko 0x2100..0x21f0.  The list-head test and the mutex use the
+	 * struct fields (vin->sensors, vin->mlock); earlier register-offset
+	 * arithmetic locked the wrong address and hung the first fd close
+	 * (QEMU T30, 2026-11-07: D state in tx_isp_release).
 	 */
-	char *vin = (char *)a0;
+	struct tx_isp_t30_vin_device *vin = (struct tx_isp_t30_vin_device *)a0;
 	int input = -1;
 
-	if (*(uint32_t *)(vin + 0xf8)) {
-		if (--*(uint32_t *)(vin + 0xf8) != 0)
+	if (vin->refcnt) {
+		if (--vin->refcnt != 0)
 			return 0;
 	}
-	if (*(int32_t *)(vin + 0xf4) == 4)
+	if (vin->state == 4)
 		vin_s_stream(vin, 0);
-	if (*(int32_t *)(vin + 0xf4) == 3)
+	if (vin->state == 3)
 		tx_isp_vin_init(vin, 0);
-	if (*(void **)(vin + 0xe4))
+	if (vin->active)
 		subdev_sensor_ops_set_input(vin, &input);
-	if (*(void **)(vin + 0xdc) != (void *)(vin + 0xdc))
+	if (vin->sensors.next != &vin->sensors)
 		subdev_sensor_ops_release_all_sensor(vin);
-	private_mutex_lock((struct mutex *)(vin + 0xe8));
-	if (*(int32_t *)(vin + 0xf4) == 2)
-		*(int32_t *)(vin + 0xf4) = 1;
-	private_mutex_unlock((struct mutex *)(vin + 0xe8));
+	private_mutex_lock(&vin->mlock);
+	if (vin->state == 2)
+		vin->state = 1;
+	private_mutex_unlock(&vin->mlock);
 	return 0;
 }
 
@@ -9680,25 +9682,23 @@ int32_t csi_video_s_stream(struct tx_isp_t30_subdev *sd, int32_t enable,
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000002d2c origin=model_output original=csi_sensor_ops_ioctl */
+/* OEM csi_sensor_ops_ioctl (ko 0x2d2c) */
 int csi_sensor_ops_ioctl(void *file, unsigned int cmd)
 {
-	void *ptr;
+	struct tx_isp_t30_csi_device *csd = file;
 
-    if (file == NULL)
-        return 0;
-    if ((unsigned int)file >= 0xfffff001u)
-        return 0;
-    if (cmd == 0x200000c) {
-        ptr = *(void **)((char *)file + 0x110);
-        if (*(int *)((char *)ptr + 0x14) == 1)
-            *(int *)((char *)file + 0x124) = 3;
-    } else if (cmd == 0x200000d) {
-        ptr = *(void **)((char *)file + 0x110);
-        if (*(int *)((char *)ptr + 0x14) == 1)
-            *(int *)((char *)file + 0x124) = 4;
-    }
-    return 0;
+	if (csd == NULL)
+		return 0;
+	if ((unsigned int)csd >= 0xfffff001u)
+		return 0;
+	if (cmd == 0x200000c) {
+		if (csd->vin.attr->dbus_type == 1)
+			csd->state = 3;
+	} else if (cmd == 0x200000d) {
+		if (csd->vin.attr->dbus_type == 1)
+			csd->state = 4;
+	}
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002d9c origin=fragment_seed original=csi_sensor_ops_sync_sensor_attr */
@@ -9758,18 +9758,19 @@ int32_t tx_isp_csi_activate_subdev(uintptr_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002e0c origin=fragment_seed original=tx_isp_csi_activate_subdev */
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000003114 origin=model_output original=csi_set_on_lanes */
+/* OEM csi_set_on_lanes (ko 0x3114) */
 int32_t csi_set_on_lanes(void *arg1, int32_t arg2)
 {
-    uint32_t *ptr;
-    uint32_t val;
+	struct tx_isp_t30_csi_device *csd = arg1;
+	uint32_t *ptr;
+	uint32_t val;
 
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("%s:----------> lane num: %d\n"), (uintptr_t)("csi_set_on_lanes"), (uintptr_t)(arg2));
-    ptr = *(uint32_t **)((char *)arg1 + 0xb8);
-    val = readl((void __iomem *)((char *)ptr + 4));
-    val = (val & 0xfffffffc) | ((arg2 - 1) & 3);
-    writel(val, (void __iomem *)((char *)ptr + 4));
-    return 0;
+	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("%s:----------> lane num: %d\n"), (uintptr_t)("csi_set_on_lanes"), (uintptr_t)(arg2));
+	ptr = csd->sd.base;
+	val = readl((void __iomem *)((char *)ptr + 4));
+	val = (val & 0xfffffffc) | ((arg2 - 1) & 3);
+	writel(val, (void __iomem *)((char *)ptr + 4));
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003184 origin=fragment_seed original=csi_core_ops_init */
@@ -9891,38 +9892,36 @@ out:
 	return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000003468 origin=fragment_seed original=tx_isp_csi_slake_subdev */
+/* OEM tx_isp_csi_slake_subdev (ko 0x3468) */
 int32_t tx_isp_csi_slake_subdev(uintptr_t a0)
 {
 	/*
-	 * SDK-built ko 0x3468..0x358c.  Plain C: the register lift kept the
-	 * byte offsets on `uintptr_t *` registers (mutex at csd + 0x4a0 instead
-	 * of +0x128, the clock index stepped by 4) and called
-	 * csi_video_s_stream without the enable argument (vendor 0x34c4 a1 = 0).
+	 * SDK-built ko 0x3468..0x358c.  csi_video_s_stream gets the enable
+	 * argument (vendor 0x34c4 a1 = 0); the clock index counts down.
 	 */
-	struct tx_isp_t30_subdev *sd = (void *)a0;
-	char *csd;
+	struct tx_isp_t30_subdev *sd = (struct tx_isp_t30_subdev *)a0;
+	struct tx_isp_t30_csi_device *csd;
 	struct clk **clks;
 	int32_t i;
 
 	if (sd == NULL || IS_ERR(sd))
 		return -EINVAL;
-	csd = *(char **)((char *)sd + 0xd4);
+	csd = sd->dev_priv;
 	if (csd == NULL || IS_ERR(csd))
 		return -EINVAL;
-	if (*(int32_t *)(csd + 0x124) == 4)
+	if (csd->state == 4)
 		csi_video_s_stream(sd, 0, 0);
-	if (*(int32_t *)(csd + 0x124) == 3)
-		csi_core_ops_init((struct tx_isp_t30_subdev *)a0, 0);
-	private_mutex_lock((struct mutex *)(csd + 0x128));
-	if (*(int32_t *)(csd + 0x124) == 2) {
-		*(int32_t *)(csd + 0x124) = 1;
-		clks = *(struct clk ***)((char *)sd + 0xbc);
+	if (csd->state == 3)
+		csi_core_ops_init(sd, 0);
+	private_mutex_lock(&csd->mlock);
+	if (csd->state == 2) {
+		csd->state = 1;
+		clks = sd->clks;
 		if (clks != NULL && !IS_ERR(clks))
-			for (i = *(int32_t *)((char *)sd + 0xc0) - 1; i >= 0; i--)
+			for (i = sd->clk_num - 1; i >= 0; i--)
 				private_clk_disable(clks[i]);
 	}
-	private_mutex_unlock((struct mutex *)(csd + 0x128));
+	private_mutex_unlock(&csd->mlock);
 	return 0;
 }
 
@@ -20663,80 +20662,76 @@ int32_t mscaler_pad_event_handle(void *pad_pointer, int32_t event,
 int mscaler_slake_module(void *arg1)
 {
 	struct tx_isp_t30_subdev *sd = arg1;
-	char *mscaler;
-	char *outputs;
-	char *inputs;
+	struct tx_isp_t30_mscaler_device *mscaler;
+	struct tx_isp_t30_mscaler_output *outputs;
+	struct tx_isp_t30_mscaler_input *inputs;
 	unsigned long flags;
 	unsigned int i;
 	unsigned int num_outputs;
 	unsigned int num_inputs;
-	int *state;
 
 	if (IS_ERR_OR_NULL(sd) || IS_ERR_OR_NULL(sd->dev_priv))
 		return -EINVAL;
 
 	mscaler = sd->dev_priv;
-	state = (int *)(mscaler + 0xe8);
-	if (*state == 1)
+	if (mscaler->state == 1)
 		return 0;
 
-	if (*state > 2)
+	if (mscaler->state > 2)
 		mscaler_core_ops_init(sd, 0);
 
 	writel(2, sd->base);
 	flags = arch_local_irq_save();
-	*state = 1;
+	mscaler->state = 1;
 
-	outputs = *(char **)(mscaler + 0x138);
-	num_outputs = *(unsigned int *)(mscaler + 0x13c);
+	outputs = mscaler->outputs;
+	num_outputs = mscaler->num_outputs;
 	for (i = 0; outputs && i < num_outputs; i++)
-		*(int *)(outputs + i * 0x90 + 0x50) = 1;
+		outputs[i].state = 1;
 
-	inputs = *(char **)(mscaler + 0x144);
-	num_inputs = *(unsigned int *)(mscaler + 0x148);
+	inputs = mscaler->inputs;
+	num_inputs = mscaler->num_inputs;
 	for (i = 0; inputs && i < num_inputs; i++)
-		*(int *)(inputs + i * 0x5c + 0x50) = 1;
+		inputs[i].state = 1;
 
 	tx_isp_t30_set_subdev_clks(sd, false);
 	arch_local_irq_restore(flags);
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173d0 origin=model_output original=mscaler_slake_module */
+/* OEM mscaler_slake_module (ko 0x173d0) */
 int mscaler_activate_module(void *arg1)
 {
 	struct tx_isp_t30_subdev *sd = arg1;
-	char *mscaler;
-	char *outputs;
-	char *inputs;
+	struct tx_isp_t30_mscaler_device *mscaler;
+	struct tx_isp_t30_mscaler_output *outputs;
+	struct tx_isp_t30_mscaler_input *inputs;
 	unsigned long flags;
 	unsigned int i;
 	unsigned int num_outputs;
 	unsigned int num_inputs;
-	int *state;
 
 	if (IS_ERR_OR_NULL(sd) || IS_ERR_OR_NULL(sd->dev_priv))
 		return -EINVAL;
 
 	mscaler = sd->dev_priv;
-	state = (int *)(mscaler + 0xe8);
-	if (*state != 1)
+	if (mscaler->state != 1)
 		return 0;
 
 	tx_isp_t30_set_subdev_clks(sd, true);
 	writel(0, sd->base);
 	flags = arch_local_irq_save();
-	*state = 2;
+	mscaler->state = 2;
 
-	outputs = *(char **)(mscaler + 0x138);
-	num_outputs = *(unsigned int *)(mscaler + 0x13c);
+	outputs = mscaler->outputs;
+	num_outputs = mscaler->num_outputs;
 	for (i = 0; outputs && i < num_outputs; i++)
-		*(int *)(outputs + i * 0x90 + 0x50) = 2;
+		outputs[i].state = 2;
 
-	inputs = *(char **)(mscaler + 0x144);
-	num_inputs = *(unsigned int *)(mscaler + 0x148);
+	inputs = mscaler->inputs;
+	num_inputs = mscaler->num_inputs;
 	for (i = 0; inputs && i < num_inputs; i++)
-		*(int *)(inputs + i * 0x5c + 0x50) = 2;
+		inputs[i].state = 2;
 
 	arch_local_irq_restore(flags);
 	return 0;
