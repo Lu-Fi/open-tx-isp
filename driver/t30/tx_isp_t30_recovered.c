@@ -17882,48 +17882,43 @@ err:
 int32_t ncu_slake_module(void *arg1)
 {
 	struct tx_isp_t30_subdev *sd = arg1;
-	char *ncu;
+	struct tx_isp_t30_ncu_device *ncu;
 	unsigned long flags;
-	int *state;
 
 	if (IS_ERR_OR_NULL(sd) || IS_ERR_OR_NULL(sd->dev_priv))
 		return -EINVAL;
 
 	ncu = sd->dev_priv;
-	state = (int *)(ncu + 0x174);
-	if (*state == 1)
+	if (ncu->state == 1)
 		return 0;
-	if (*state > 2)
+	if (ncu->state > 2)
 		ncu_core_ops_init(sd, 0);
 
 	flags = arch_local_irq_save();
 	tx_isp_t30_set_subdev_clks(sd, false);
-	*state = 1;
+	ncu->state = 1;
 	arch_local_irq_restore(flags);
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000012d14 origin=model_output original=ncu_slake_module */
+/* OEM subdev activate hook (lifter label: ncu_slake_module, ko 0x12d14) */
 int ncu_activate_module(void *arg1)
 {
 	struct tx_isp_t30_subdev *sd = arg1;
-	char *ncu;
+	struct tx_isp_t30_ncu_device *ncu;
 	unsigned long flags;
-	int *state;
 
 	if (IS_ERR_OR_NULL(sd) || IS_ERR_OR_NULL(sd->dev_priv))
 		return -EINVAL;
 
 	ncu = sd->dev_priv;
-	state = (int *)(ncu + 0x174);
-	if (*state != 1)
+	if (ncu->state != 1)
 		return 0;
 
 	flags = arch_local_irq_save();
 	tx_isp_t30_set_subdev_clks(sd, true);
-	*(void **)(ncu + 0x194) = ncu + 0x194;
-	*(void **)(ncu + 0x198) = ncu + 0x194;
-	*state = 2;
+	INIT_LIST_HEAD(&ncu->infifo);
+	ncu->state = 2;
 	arch_local_irq_restore(flags);
 	return 0;
 }
@@ -19092,29 +19087,25 @@ int ldc_slake_module(void *arg1)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000014594 origin=model_output original=ldc_slake_module */
+/* OEM subdev activate hook (lifter label: ldc_slake_module, ko 0x14594) */
 int32_t ldc_activate_module(void *arg1)
 {
 	struct tx_isp_t30_subdev *sd = arg1;
-	char *ldc;
+	struct tx_isp_t30_ldc_device *ldc;
 	unsigned long flags;
-	int *state;
 
 	if (IS_ERR_OR_NULL(sd) || IS_ERR_OR_NULL(sd->dev_priv))
 		return -EINVAL;
 
 	ldc = sd->dev_priv;
-	state = (int *)(ldc + 0x178);
-	if (*state != 1)
+	if (ldc->state != 1)
 		return 0;
 
 	flags = arch_local_irq_save();
 	tx_isp_t30_set_subdev_clks(sd, true);
-	*(void **)(ldc + 0x1d0) = ldc + 0x1d0;
-	*(void **)(ldc + 0x1d4) = ldc + 0x1d0;
-	*(void **)(ldc + 0x1c4) = ldc + 0x1c4;
-	*(void **)(ldc + 0x1c8) = ldc + 0x1c4;
-	*state = 2;
+	INIT_LIST_HEAD(&ldc->outfifo);
+	INIT_LIST_HEAD(&ldc->infifo);
+	ldc->state = 2;
 	arch_local_irq_restore(flags);
 	return 0;
 }
@@ -20699,7 +20690,7 @@ int mscaler_slake_module(void *arg1)
 	return 0;
 }
 
-/* OEM mscaler_slake_module (ko 0x173d0) */
+/* OEM subdev activate hook (lifter label: mscaler_slake_module, ko 0x173d0) */
 int mscaler_activate_module(void *arg1)
 {
 	struct tx_isp_t30_subdev *sd = arg1;
@@ -20836,27 +20827,25 @@ int32_t __fill_v4l2_buffer(void *arg1, void *arg2)
 int32_t fs_activate_module(void *arg1)
 {
 	struct tx_isp_t30_subdev *sd = arg1;
-	char *fs;
-	char *channels;
+	struct tx_isp_t30_frame_sources *fs;
+	struct tx_isp_t30_frame_channel *channels;
 	unsigned int num_channels;
 	unsigned int i;
-	int *state;
 
 	if (IS_ERR_OR_NULL(sd) || IS_ERR_OR_NULL(sd->dev_priv))
 		return -EINVAL;
 
 	fs = sd->dev_priv;
-	state = (int *)(fs + 0xe4);
-	if (*state != 1)
+	if (fs->state != 1)
 		return 0;
 
-	channels = *(char **)(fs + 0xdc);
-	num_channels = *(unsigned int *)(fs + 0xe0);
+	channels = fs->channels;
+	num_channels = fs->num_channels;
 	if (num_channels && !channels)
 		return -EINVAL;
 
 	for (i = 0; i < num_channels; i++) {
-		int *channel_state = (int *)(channels + i * 0x2c0 + 0x2a4);
+		int *channel_state = &channels[i].state;
 
 		if (*channel_state != 1) {
 			isp_printf(2,
@@ -20866,7 +20855,7 @@ int32_t fs_activate_module(void *arg1)
 		}
 		*channel_state = 2;
 	}
-	*state = 2;
+	fs->state = 2;
 	return 0;
 }
 
@@ -20944,35 +20933,33 @@ int frame_channel_release(struct inode *unused_inode, struct file *file,
 int32_t fs_slake_module(void *arg1)
 {
 	struct tx_isp_t30_subdev *sd = arg1;
-	char *fs;
-	char *channels;
+	struct tx_isp_t30_frame_sources *fs;
+	struct tx_isp_t30_frame_channel *channels;
 	unsigned int num_channels;
 	unsigned int i;
-	int *state;
 
 	if (IS_ERR_OR_NULL(sd) || IS_ERR_OR_NULL(sd->dev_priv))
 		return -EINVAL;
 
 	fs = sd->dev_priv;
-	state = (int *)(fs + 0xe4);
-	if (*state == 1)
+	if (fs->state == 1)
 		return 0;
 
-	channels = *(char **)(fs + 0xdc);
-	num_channels = *(unsigned int *)(fs + 0xe0);
+	channels = fs->channels;
+	num_channels = fs->num_channels;
 	for (i = 0; channels && i < num_channels; i++) {
-		char *channel = channels + i * 0x2c0;
-		int *channel_state = (int *)(channel + 0x2a4);
+		struct tx_isp_t30_frame_channel *channel = &channels[i];
+		int *channel_state = &channel->state;
 
 		if (*channel_state == 4) {
 			__frame_channel_vb2_streamoff(channel,
-						     *(int *)(channel + 0x24), 0);
-			__vb2_queue_free(channel + 0x24,
-					 *(int *)(channel + 0x20c));
+						     channel->queue.type, 0);
+			__vb2_queue_free(&channel->queue,
+					 *(int *)((char *)channel + 0x20c));
 		}
 		*channel_state = 1;
 	}
-	*state = 1;
+	fs->state = 1;
 	return 0;
 }
 
