@@ -50,7 +50,9 @@ a=$(awk '/^static int tx_isp_t30_tuning_ctl_set/{g=1} g&&/case 0x08000001:/{n++}
 n=$(grep -c "tx_isp_t30_tuning_ctl_\(get\|set\)(" "$r")
 [ "$n" -ge 4 ] || { echo "check_t30_tuning_ctl: tuning ioctl calls the handlers $n times (want 4)"; fail=1; }
 # lifted fixes
-grep -qF 'fn = *(sensor_fps_fn_t *)((uint8_t *)arg1 + 0xcc);' "$r" || { echo "check_t30_tuning_ctl: sensor fps callback not read as a pointer"; fail=1; }
+# (raw form, or the typed view field since the #1288 de-lift of set_sensor_fps)
+{ grep -qF 'fn = *(sensor_fps_fn_t *)((uint8_t *)arg1 + 0xcc);' "$r" ||
+  { grep -qF 'fn = view->fps_control;' "$r" && grep -qE '^[[:space:]]+sensor_fps_fn_t fps_control;' "$r"; }; } || { echo "check_t30_tuning_ctl: sensor fps callback not read as a pointer"; fail=1; }
 grep -qF 'tctl_fps_by_id[arg2 - 6]' "$r" || { echo "check_t30_tuning_ctl: set_sensor_fps does not use the fps id table"; fail=1; }
 awk '/^int32_t apical_command\(/{a=1} a&&/^\tcase 6:/{f=1} END{exit f?0:1}' "$r" || { echo "check_t30_tuning_ctl: apical_command has no calibration type 6"; fail=1; }
 [ $fail = 0 ] && echo "check_t30_tuning_ctl: ok (8/8 mutations detected, arms and dispatch present)"

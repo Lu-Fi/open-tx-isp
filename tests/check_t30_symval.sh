@@ -20,6 +20,7 @@ no '\*\(uint8_t \*\)\(\(char \*\)\(\(char \*\)&(fsp_9008|csp_9009) ' 'sharpening
 no '\*\(uint8_t \*\)\(\(char \*\)&csp_9009\)' 'sharpening state in a private static instead of stab[36]'
 no '\*\(uint8_t \*\)\(uintptr_t\)&csp_9009' 'sharpening state in a private static instead of stab[36]'
 no '\*\(uint8_t \*\)\(\(char \*\)\(\(char \*\)&_qlock1 \+ 0x3\)\)' 'stab[7] read as byte 3 of the unrelated static _qlock1'
-echo "$code" | grep -q 'stab\[36\]' || { echo "check_t30_symval: missing: sharpening stab[36]"; fail=1; }
+# (index form, or the named system table field since the #1288 de-lift of sharpening_update)
+echo "$code" | grep -Eq 'stab\[36\]|system->global_minimum_directional_sharpening = \(uint8_t\)|= system->global_minimum_directional_sharpening;' || { echo "check_t30_symval: missing: sharpening stab[36]"; fail=1; }
 [ $fail = 0 ] && echo "check_t30_symval: ok"
 exit $fail

@@ -2248,8 +2248,8 @@ struct stab_t {
     uint8_t  global_manual_sensor_analog_gain;	/* 0x04: manual analog gain */
     uint8_t  global_manual_sensor_digital_gain;
     uint8_t  global_manual_isp_digital_gain;
-    uint8_t  b7;
-    uint8_t  b8;
+    uint8_t  global_manual_directional_sharpening;
+    uint8_t  global_manual_un_directional_sharpening;
     uint8_t  global_manual_iridix;	/* 0x09: manual iridix enable */
     uint8_t  global_manual_sinter;	/* 0x0a: manual sinter enable */
     uint8_t  b11;
@@ -2273,10 +2273,10 @@ struct stab_t {
     uint8_t  global_max_sensor_digital_gain;
     uint8_t  global_isp_digital_gain;
     uint8_t  global_max_isp_digital_gain;
-    uint8_t  b34;
+    uint8_t  global_directional_sharpening_target;
     uint8_t  global_maximum_directional_sharpening;	/* 0x23 */
     uint8_t  global_minimum_directional_sharpening;	/* 0x24 */
-    uint8_t  b37;
+    uint8_t  global_un_directional_sharpening_target;
     uint8_t  global_maximum_un_directional_sharpening;	/* 0x26 */
     uint8_t  global_minimum_un_directional_sharpening;	/* 0x27 */
     uint8_t  global_iridix_strength_target;	/* 0x28 */
@@ -7343,7 +7343,7 @@ uint32_t histogramspace_to_gamma_space(int32_t arg1);
 int32_t au_read_histogram(int32_t *arg1);
 int32_t setup_parameters_to_default(uintptr_t fsm_addr);
 uint32_t sharpening_initialize(int32_t *arg1);
-int32_t sharpening_update(int32_t *arg1);
+int32_t sharpening_update(int32_t *fsm);
 int32_t write_to_flash_output_port(int32_t arg1);
 int32_t flash_initialize(void *arg1);
 int32_t flash_processing(int32_t *arg1);
@@ -8394,9 +8394,8 @@ int vic_sensor_ops_ioctl(void *file, unsigned int cmd)
 	switch (cmd) {
 	case 0x200000c:
 		/*
-		 * OEM 0x564: VIC register +0 = 0x10.  The lifted line parsed as
-		 * *(int **)(byte at vic+0xb8) and stored to that byte value as an
-		 * address (#451 C).
+		 * OEM 0x564: first VIC register = 0x10.  The lifted line took the
+		 * byte value of a VIC state field as the store address (#451 C).
 		 */
 		writel(0x10, vic->base);
 		return 0;
@@ -25915,8 +25914,8 @@ struct stab_t *init_stab(void)
     state->global_manual_sensor_analog_gain = 0;
     state->global_manual_sensor_digital_gain = 0;
     state->global_manual_isp_digital_gain = 0;
-    state->b7  = 0;
-    state->b8  = 0;
+    state->global_manual_directional_sharpening  = 0;
+    state->global_manual_un_directional_sharpening  = 0;
     state->global_manual_iridix = 0;
     state->global_manual_sinter = 0;
     state->b11 = 0;
@@ -25927,8 +25926,8 @@ struct stab_t *init_stab(void)
     state->global_sensor_analog_gain = 0;
     state->global_sensor_digital_gain = 0;
     state->global_isp_digital_gain = 0;
-    state->b34 = 0;
-    state->b37 = 0;
+    state->global_directional_sharpening_target = 0;
+    state->global_un_directional_sharpening_target = 0;
     state->global_max_sensor_digital_gain = 0;
     state->global_iridix_strength_target = 0;
     state->global_sinter_threshold_target = 0;
@@ -40486,303 +40485,292 @@ uint32_t sharpening_initialize(int32_t *arg1)
 	return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003620c origin=model_output original=sharpening_update */
-int32_t sharpening_update(int32_t *arg1)
+/*
+ * OEM sharpening_update (tx-isp-t30.ko 0x3592c).  Two parts:
+ *  - mode 0x2e: auto level.  Four percentile bins of the cumulative luminance
+ *    histogram give a black and a white bin; both go through the gamma table
+ *    and become the curve offset / inverse slope of the FSM.  Mode 0x2d
+ *    restores the defaults instead.
+ *  - always: the directional / un-directional sharpening strengths (unless
+ *    the system table holds them manually) and three more gain-modulated
+ *    strength bytes are written to the ISP.
+ */
+#define T30_SHARP_HIST_AT(walk) \
+	(*(uint32_t *)((char *)(walk) + offsetof(struct t20_fsm_sharpening, hist)))
+int32_t sharpening_update(int32_t *fsm)
 {
-	uint32_t mode = *(uint8_t *)((char *)arg1 + 0x4c);
-	int32_t *base;
-	uint32_t hist_val;
-	uint32_t gamma_lo, gamma_hi;
-	uint32_t avg_lo, avg_hi;
-	int32_t shift;
-	uint32_t v_lo, v_hi;
-	uint32_t v0_21, v0_23, v0_24, a0_12;
-	uint32_t s1_4, fp_1;
-	int16_t *s2_5, *v0_30;
-	uint32_t a0_13;
-	int32_t s5_3;
-	uint32_t hdr_idx;
-	uint16_t *lut_ptr;
-	uint32_t div1, div2, div3, div4;
-	uint32_t cnt1, cnt2, cnt3, cnt4;
-	int32_t *p1, *p2, *p3, *p4;
-	uint32_t thresh1, thresh2, thresh3, thresh4;
-	uint32_t a2_8;
-	uint32_t v0_7;
-	uint32_t a2_7;
-	uint32_t v0_10;
-	uint16_t s4_1;
-	uint32_t s4_2;
-	uint32_t v1_4;
-	uint32_t a1_18;
-	int16_t v1_9;
-	uint32_t a0_10;
-	uint32_t a2_9;
-	uint32_t v0_14;
-	int16_t v0_19;
-	uint32_t v1_10;
-	uint32_t v0_21_val;
-	uint32_t v0_23_val;
-	uint16_t a0_12_val;
-	uint32_t v0_24_val;
-	uint32_t v0_26;
-	uint32_t s1_7;
-	uint32_t fp_3;
-	uint32_t mod_val;
+	struct t20_fsm_sharpening *sharp = (struct t20_fsm_sharpening *)fsm;
+	struct stab_t *system = (struct stab_t *)stab;
+	struct t20_isp_ctx *isp;
+	uint32_t wdr_mode;
+	int32_t total_gain_log2;
+	int16_t *directional_table;
+	int16_t *un_directional_table;
+	uint32_t un_directional_id;
+	uint32_t directional;
+	uint32_t un_directional;
+	uint32_t table_id;
 	uint32_t rows;
-	uint32_t stab_val;
+	uint32_t strength;
 
-	if (mode == 0x2d) {
-		setup_parameters_to_default(arg1);
-		base = *(int32_t **)arg1;
-		goto common_tail;
-	} else if (mode != 0x2e) {
-		base = *(int32_t **)arg1;
-		goto common_tail;
-	}
+	if (sharp->mode == 0x2d) {
+		setup_parameters_to_default(fsm);
+	} else if (sharp->mode == 0x2e) {
+		const uint16_t *gamma;
+		int32_t *entry;	/* walks the FSM in histogram steps */
+		uint32_t above_margin;
+		uint32_t below_span;
+		uint16_t white_bin16;
+		uint32_t total;
+		uint32_t width_div;
+		uint32_t height_div;
+		uint32_t dark_count;
+		uint32_t dark_limit_count;
+		uint32_t bright_limit_count;
+		uint32_t bright_count;
+		uint32_t dark_margin;
+		uint32_t bright_span;
+		uint32_t dark_bin;
+		uint32_t black_bin;
+		uint32_t bright_limit_bin;
+		uint32_t bright_bin;
+		uint32_t white_bin;
+		uint32_t black_gamma;
+		uint32_t white_gamma;
+		uint32_t black_raw;
+		uint32_t white_raw;
+		uint32_t range_shift;
+		uint32_t black;
+		uint32_t white;
+		uint32_t range;
+		uint16_t inv_slope;
+		uint32_t offset;
 
-	au_read_histogram(arg1);
-	base = *(int32_t **)arg1;
-	hdr_idx = _GET_HDR_TABLE_INDEX(0xb, *(uint8_t *)((char *)base + 0x1524));
-	lut_ptr = (uint16_t *)_GET_USHORT_PTR(hdr_idx);
+		au_read_histogram(fsm);
+		isp = sharp->hdr.isp;
+		table_id = _GET_HDR_TABLE_INDEX(0xb, isp->general.wdr_mode);
+		gamma = (const uint16_t *)_GET_USHORT_PTR(table_id);
 
-	hist_val = *(int32_t *)((char *)arg1 + 0x464);
-	div1 = 0x64 * *(int32_t *)((char *)arg1 + 0x58);
-	div2 = 0x64 * *(int32_t *)((char *)arg1 + 0x5c);
+		total = sharp->hist_total;
+		width_div = 100 * sharp->hist_width;
+		height_div = 100 * sharp->hist_height;
+		dark_margin = sharp->field_4d;
+		bright_span = sharp->field_4e;
 
-	{
-		uint32_t w50 = *(uint16_t *)((char *)arg1 + 0x50);
-		uint32_t w52 = *(uint16_t *)((char *)arg1 + 0x52);
-		uint32_t w54 = *(uint16_t *)((char *)arg1 + 0x54);
-		uint32_t w56 = *(uint16_t *)((char *)arg1 + 0x56);
-		uint32_t b4d = *(uint8_t *)((char *)arg1 + 0x4d);
-		uint32_t b4e = *(uint8_t *)((char *)arg1 + 0x4e);
+		/* vendor 0x359cc..0x35a58: thresholds 1 / 3 over the width divisor count
+		 * from the dark end, 4 / 2 over the height divisor from the bright end
+		 * (openimp #597) */
+		dark_count = (sharp->hist_thresh1 * total) / width_div;
+		dark_limit_count = (sharp->hist_thresh3 * total) / width_div;
+		bright_limit_count = total - (sharp->hist_thresh4 * total) / height_div;
+		bright_count = total - (sharp->hist_thresh2 * total) / height_div;
 
-		/* vendor 0x359cc..0x35a58: search 1 w50/div1, search 2 w54/div1, search 3 h - w56/div2,
-		 * search 4 h - w52/div2 (the lift paired w52 / w54 / w56 with the wrong searches; openimp #597) */
-		uint32_t t1 = (w50 * hist_val) / div1;
-		uint32_t t2 = (w54 * hist_val) / div1;
-		uint32_t thresh_a = hist_val - (w56 * hist_val) / div2;
-		uint32_t thresh_b = hist_val - (w52 * hist_val) / div2;
-
-		cnt1 = 0;
-		p1 = arg1;
+		/* first cumulative bin that reaches each count; bin 0 when none does */
+		dark_bin = 0;
+		entry = fsm;
 		while (1) {
-			if (*(uint32_t *)((char *)p1 + 0x68) >= t1)
+			if (T30_SHARP_HIST_AT(entry) >= dark_count)
 				break;
-			cnt1++;
-			p1++;
-			if (cnt1 == 0x100) {
-				cnt1 = 0;
-				p1 = arg1;
+			dark_bin++;
+			entry++;
+			if (dark_bin == 0x100) {
+				dark_bin = 0;
 				break;
 			}
 		}
 
-		cnt2 = 0;
-		p2 = arg1;
+		black_bin = 0;
+		entry = fsm;
 		while (1) {
-			if (*(uint32_t *)((char *)p2 + 0x68) >= t2)
+			if (T30_SHARP_HIST_AT(entry) >= dark_limit_count)
 				break;
-			cnt2++;
-			p2++;
-			if (cnt2 == 0x100) {
-				cnt2 = 0;
-				p2 = arg1;
+			black_bin++;
+			entry++;
+			if (black_bin == 0x100) {
+				black_bin = 0;
 				break;
 			}
 		}
 
-		cnt3 = 0;
-		p3 = arg1;
+		bright_limit_bin = 0;
+		entry = fsm;
 		while (1) {
-			if (*(uint32_t *)((char *)p3 + 0x68) >= thresh_a)
+			if (T30_SHARP_HIST_AT(entry) >= bright_limit_count)
 				break;
-			cnt3++;
-			p3++;
-			if (cnt3 == 0x100) {
-				cnt3 = 0;
-				p3 = arg1;
+			bright_limit_bin++;
+			entry++;
+			if (bright_limit_bin == 0x100) {
+				bright_limit_bin = 0;
 				break;
 			}
 		}
 
-		cnt4 = 0;
-		p4 = arg1;
-		v0_7 = 0;
+		/* the last search also notes on both exits whether the dark bin lies
+		 * above the margin */
+		bright_bin = 0;
+		entry = fsm;
+		above_margin = 0;
 		while (1) {
-			if (*(uint32_t *)((char *)p4 + 0x68) >= thresh_b) {
-				v0_7 = (b4d < cnt1) ? 1 : 0;
+			if (T30_SHARP_HIST_AT(entry) >= bright_count) {
+				above_margin = dark_margin < dark_bin;
 				break;
 			}
-			cnt4++;
-			p4++;
-			if (cnt4 == 0x100) {
-				cnt4 = 0;
-				v0_7 = (b4d < cnt1) ? 1 : 0;
+			bright_bin++;
+			entry++;
+			if (bright_bin == 0x100) {
+				bright_bin = 0;
+				above_margin = dark_margin < dark_bin;
 				break;
 			}
 		}
 
-		if (v0_7 == 0) {
-			cnt2 = 0;
-			a2_8 = (cnt4 < b4e) ? 1 : 0;
+		/* black bin: the dark bin less the margin, at most the dark limit bin */
+		if (above_margin == 0) {
+			black_bin = 0;
+			below_span = bright_bin < bright_span;
 		} else {
-			a2_7 = (uint16_t)(cnt1 - b4d);
-			if (cnt2 < a2_7) {
-				a2_8 = (cnt4 < b4e) ? 1 : 0;
+			uint32_t lowered = (uint16_t)(dark_bin - dark_margin);
+
+			if (black_bin < lowered) {
+				below_span = bright_bin < bright_span;
 			} else {
-				cnt2 = a2_7;
-				a2_8 = (cnt4 < b4e) ? 1 : 0;
+				black_bin = lowered;
+				below_span = bright_bin < bright_span;
 			}
 		}
 
-		v0_10 = 0xff;
-		if (a2_8 != 0) {
-			uint32_t lo_5 = ((cnt4 << 8) / b4e) & 0xffff;
-			v0_10 = lo_5;
+		/* white bin: 255, or the bright bin scaled up while it is below the
+		 * span; at least the bright limit bin */
+		white_bin = 0xff;
+		if (below_span != 0)
+			white_bin = ((bright_bin << 8) / bright_span) & 0xffff;
+
+		white_bin16 = (uint16_t)white_bin;
+		if (white_bin < bright_limit_bin)
+			white_bin16 = (uint16_t)bright_limit_bin;
+
+		white_bin = (uint32_t)white_bin16;
+		black_gamma = histogramspace_to_gamma_space(black_bin);
+		white_gamma = histogramspace_to_gamma_space(white_bin);
+
+		/* vendor 0x35b9c: lhu at table + 2 * index = element index (openimp #597) */
+		black_raw = 0;
+		if (black_gamma != 0) {
+			uint32_t below = black_gamma - 1;
+
+			black_raw = ((uint32_t)gamma[black_gamma] + (uint32_t)gamma[below]) >> 1;
 		}
 
-		s4_1 = (uint16_t)v0_10;
-		if (v0_10 < cnt3)
-			s4_1 = (uint16_t)cnt3;
+		/* scale the gamma range down to 10 bits */
+		range_shift = sharp->gamma_log2 - 10;
+		black = (uint16_t)(int16_t)((int32_t)black_raw >> (range_shift & 0x1f));
 
-		s4_2 = (uint32_t)s4_1;
-		gamma_lo = histogramspace_to_gamma_space(cnt2);
-		gamma_hi = histogramspace_to_gamma_space(s4_2);
+		if (white_bin != 0xff) {
+			uint32_t above = white_gamma + 1;
 
-		v1_4 = 0;
-		if (gamma_lo != 0) {
-			/* vendor 0x35b9c: lhu at lut + 2 * g = element g (the lift indexed element 2g; openimp #597) */
-			uint32_t idx1 = gamma_lo;
-			uint32_t idx2 = gamma_lo - 1;
-			v1_4 = ((uint32_t)lut_ptr[idx1] + (uint32_t)lut_ptr[idx2]) >> 1;
-		}
-
-		a1_18 = *(uint8_t *)((char *)arg1 + 0x66) - 0xa;
-		v1_9 = (int16_t)((int32_t)v1_4 >> (a1_18 & 0x1f));
-		a0_10 = (uint32_t)(uint16_t)v1_9;
-
-		a2_9 = gamma_hi;
-		if (s4_2 != 0xff) {
-			uint32_t idx3 = a2_9;
-			uint32_t idx4 = gamma_hi + 1;
-			v0_14 = ((uint32_t)lut_ptr[idx3] + (uint32_t)lut_ptr[idx4]) >> 1;
+			white_raw = ((uint32_t)gamma[white_gamma] + (uint32_t)gamma[above]) >> 1;
 		} else {
-			v0_14 = (uint32_t)lut_ptr[a2_9];
+			white_raw = (uint32_t)gamma[white_gamma];
 		}
+		white = (uint16_t)(int16_t)((int32_t)white_raw >> (range_shift & 0x1f));
 
-		v0_19 = (int16_t)((int32_t)v0_14 >> (a1_18 & 0x1f));
-		v1_10 = (uint32_t)(uint16_t)v1_9;
+		if ((int32_t)(black << 1) >= (int32_t)white)
+			white = (uint16_t)((black << 1) + 1);
 
-		if ((int32_t)(v1_10 << 1) >= (int32_t)(uint16_t)v0_19)
-			v0_21_val = (uint32_t)(uint16_t)((a0_10 << 1) + 1);
-		else
-			v0_21_val = (uint32_t)(uint16_t)v0_19;
-
-		v0_23_val = v0_21_val - v1_10;
-
-		if (v0_21_val == a0_10) {
-			v0_24_val = 0;
-			a0_12_val = 0x100;
+		range = white - black;
+		if (white == black) {
+			offset = 0;
+			inv_slope = 0x100;
 		} else {
-			uint32_t a0_11 = v0_23_val << 8;
-			if (a0_11 == 0)
+			uint32_t range_q8 = range << 8;
+
+			if (range_q8 == 0)
 				return 0;
-			a0_12_val = (uint16_t)(0x3ff0000 / a0_11);
-			if (v0_23_val == 0)
+			inv_slope = (uint16_t)(0x3ff0000 / range_q8);
+			if (range == 0)
 				return 0;
-			v0_24_val = (uint32_t)(uint16_t)((v1_10 * 0x3ff) / v0_23_val);
+			offset = (uint16_t)((black * 0x3ff) / range);
 		}
 
-		*(int16_t *)((char *)arg1 + 0x62) = (int16_t)(-(int32_t)v0_24_val);
-		*(uint16_t *)((char *)arg1 + 0x64) = a0_12_val;
+		sharp->offset = (int16_t)(-(int32_t)offset);
+		sharp->inv_slope = inv_slope;
 	}
 
-common_tail:
-	base = *(int32_t **)arg1;
-	v0_26 = *(uint8_t *)((char *)base + 0x1524);
-	s5_3 = (int32_t)((*(int32_t *)((uintptr_t)base + 0x2cc) + *(int32_t *)((uintptr_t)base + 0x2d0) + *(int32_t *)((uintptr_t)base + 0x2d4)) >> 8);
+	isp = sharp->hdr.isp;
+	wdr_mode = isp->general.wdr_mode;
+	total_gain_log2 = (isp->cmos.sensor_again_log2 + isp->cmos.sensor_dgain_log2 +
+		      isp->cmos.isp_dgain_log2) >> 8;
 
-	if (v0_26 == 1) {
-		s2_5 = (int16_t *)_GET_MOD_ENTRY16_PTR(0x43);
-		a0_13 = 0x48;
-	} else if (v0_26 == 2) {
-		s2_5 = (int16_t *)_GET_MOD_ENTRY16_PTR(0x44);
-		a0_13 = 0x49;
+	/* directional table 0x42 + un-directional table 0x47 (linear), 0x43 + 0x48
+	 * (WDR mode 1), 0x44 + 0x49 (WDR mode 2) */
+	if (wdr_mode == 1) {
+		directional_table = (int16_t *)_GET_MOD_ENTRY16_PTR(0x43);
+		un_directional_id = 0x48;
+	} else if (wdr_mode == 2) {
+		directional_table = (int16_t *)_GET_MOD_ENTRY16_PTR(0x44);
+		un_directional_id = 0x49;
 	} else {
-		s2_5 = (int16_t *)_GET_MOD_ENTRY16_PTR(0x42);
-		a0_13 = 0x47;
+		directional_table = (int16_t *)_GET_MOD_ENTRY16_PTR(0x42);
+		un_directional_id = 0x47;
+	}
+	un_directional_table = (int16_t *)_GET_MOD_ENTRY16_PTR(un_directional_id);
+
+	if (system->global_manual_directional_sharpening == 0) {
+		uint8_t maximum = system->global_maximum_directional_sharpening;
+		uint8_t minimum = system->global_minimum_directional_sharpening;
+		uint32_t scaled;
+
+		rows = _GET_ROWS(0x42);
+		scaled = calc_scaled_modulation_u16((int16_t)(total_gain_log2 & 0xffff), (int16_t)maximum,
+						    (int16_t)minimum, directional_table, (int32_t)rows);
+		directional = (uint16_t)((scaled * sharp->strength_scale) >> 7);
+		if (directional >= 0x100)
+			directional = 0xff;
+		system->global_directional_sharpening_target = (uint8_t)directional;
+	} else {
+		directional = system->global_directional_sharpening_target;
 	}
 
-	v0_30 = (int16_t *)_GET_MOD_ENTRY16_PTR(a0_13);
+	if (system->global_manual_un_directional_sharpening == 0) {
+		uint8_t maximum = system->global_maximum_un_directional_sharpening;
+		uint8_t minimum = system->global_minimum_un_directional_sharpening;
+		uint32_t scaled;
 
-	{
-		stab_val = stab[7];
-		if (stab_val == 0) {
-			uint8_t b35 = stab[35];
-			uint8_t b36 = stab[36];
-			rows = _GET_ROWS(0x42);
-			uint32_t scaled = calc_scaled_modulation_u16((int16_t)(s5_3 & 0xffff), (int16_t)b35, (int16_t)b36, s2_5, (int32_t)rows);
-			uint16_t w20 = *(uint16_t *)((char *)arg1 + 0x20);
-			s1_7 = (uint16_t)((scaled * w20) >> 7);
-			if (s1_7 >= 0x100)
-				s1_7 = 0xff;
-			stab[34] = (uint8_t)s1_7;
-			s1_4 = s1_7;
-		} else {
-			s1_4 = stab[34];
-		}
+		rows = _GET_ROWS(0x47);
+		scaled = calc_scaled_modulation_u16((int16_t)(total_gain_log2 & 0xffff), (int16_t)maximum,
+						    (int16_t)minimum, un_directional_table, (int32_t)rows);
+		un_directional = (uint16_t)((scaled * sharp->strength_scale) >> 7);
+		if (un_directional >= 0x100)
+			un_directional = 0xff;
+		system->global_un_directional_sharpening_target = (uint8_t)un_directional;
+	} else {
+		un_directional = system->global_un_directional_sharpening_target;
 	}
 
-	{
-		uint8_t flag2 = stab[8];
-		if (flag2 == 0) {
-			uint8_t b38 = stab[38];
-			uint8_t b39 = stab[39];
-			rows = _GET_ROWS(0x47);
-			uint32_t scaled2 = calc_scaled_modulation_u16((int16_t)(s5_3 & 0xffff), (int16_t)b38, (int16_t)b39, v0_30, (int32_t)rows);
-			uint16_t w20b = *(uint16_t *)((char *)arg1 + 0x20);
-			fp_3 = (uint16_t)((scaled2 * w20b) >> 7);
-			if (fp_3 >= 0x100)
-				fp_3 = 0xff;
-			stab[37] = (uint8_t)fp_3;
-			fp_1 = fp_3;
-		} else {
-			fp_1 = stab[37];
-		}
-	}
+	APICAL_WRITE_32(0x43c, (APICAL_READ_32(0x43c) & 0xffffff00) | directional);
+	APICAL_WRITE_32(0x440, (APICAL_READ_32(0x440) & 0xffffff00) | un_directional);
 
-	APICAL_WRITE_32(0x43c, (APICAL_READ_32(0x43c) & 0xffffff00) | s1_4);
-	APICAL_WRITE_32(0x440, (APICAL_READ_32(0x440) & 0xffffff00) | fp_1);
+	/* low byte of three more ISP words, each from its own gain modulation
+	 * table (0x65, 0x6a, 0x6f; per WDR mode) */
+	table_id = _GET_HDR_TABLE_INDEX(0x65, isp->general.wdr_mode);
+	strength = calc_modulation_u16((uint16_t)(total_gain_log2 & 0xffff),
+				       (uintptr_t)(int16_t *)_GET_MOD_ENTRY16_PTR(table_id),
+				       (int32_t)_GET_ROWS(0x65));
+	APICAL_WRITE_32(0x504, (strength & 0xff) | (APICAL_READ_32(0x504) & 0xffffff00));
 
-	{
-		uint8_t *base2 = (uint8_t *)base;
-		hdr_idx = _GET_HDR_TABLE_INDEX(0x65, *(uint8_t *)(base2 + 0x1524));
-		int16_t *mod_ptr = (int16_t *)_GET_MOD_ENTRY16_PTR(hdr_idx);
-		rows = _GET_ROWS(0x65);
-		mod_val = calc_modulation_u16((uint16_t)(s5_3 & 0xffff), (uintptr_t)mod_ptr, (int32_t)rows);
-		APICAL_WRITE_32(0x504, (mod_val & 0xff) | (APICAL_READ_32(0x504) & 0xffffff00));
-	}
+	table_id = _GET_HDR_TABLE_INDEX(0x6a, isp->general.wdr_mode);
+	strength = calc_modulation_u16((uint16_t)(total_gain_log2 & 0xffff),
+				       (uintptr_t)(int16_t *)_GET_MOD_ENTRY16_PTR(table_id),
+				       (int32_t)_GET_ROWS(0x6a));
+	APICAL_WRITE_32(0x624, (strength & 0xff) | (APICAL_READ_32(0x624) & 0xffffff00));
 
-	{
-		uint8_t *base3 = (uint8_t *)base;
-		hdr_idx = _GET_HDR_TABLE_INDEX(0x6a, *(uint8_t *)(base3 + 0x1524));
-		int16_t *mod_ptr2 = (int16_t *)_GET_MOD_ENTRY16_PTR(hdr_idx);
-		rows = _GET_ROWS(0x6a);
-		mod_val = calc_modulation_u16((uint16_t)(s5_3 & 0xffff), (uintptr_t)mod_ptr2, (int32_t)rows);
-		APICAL_WRITE_32(0x624, (mod_val & 0xff) | (APICAL_READ_32(0x624) & 0xffffff00));
-	}
-
-	{
-		uint8_t *base4 = (uint8_t *)base;
-		hdr_idx = _GET_HDR_TABLE_INDEX(0x6f, *(uint8_t *)(base4 + 0x1524));
-		int16_t *mod_ptr3 = (int16_t *)_GET_MOD_ENTRY16_PTR(hdr_idx);
-		rows = _GET_ROWS(0x6f);
-		mod_val = calc_modulation_u16((uint16_t)(s5_3 & 0xffff), (uintptr_t)mod_ptr3, (int32_t)rows);
-		return APICAL_WRITE_32(0x724, (mod_val & 0xff) | (APICAL_READ_32(0x724) & 0xffffff00));
-	}
+	table_id = _GET_HDR_TABLE_INDEX(0x6f, isp->general.wdr_mode);
+	strength = calc_modulation_u16((uint16_t)(total_gain_log2 & 0xffff),
+				       (uintptr_t)(int16_t *)_GET_MOD_ENTRY16_PTR(table_id),
+				       (int32_t)_GET_ROWS(0x6f));
+	return APICAL_WRITE_32(0x724, (strength & 0xff) | (APICAL_READ_32(0x724) & 0xffffff00));
 }
+#undef T30_SHARP_HIST_AT
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036860 origin=model_output original=write_to_flash_output_port */
 int32_t write_to_flash_output_port(int32_t arg1)

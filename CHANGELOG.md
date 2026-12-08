@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-08: T30 `sharpening_update` readable (de-lift, openimp #1288; no behaviour change)
+
+- `driver/t30/tx_isp_t30_recovered.c` `sharpening_update` (vendor tx-isp-t30.ko 0x3592c, per-frame auto level + sharpening
+  strength) rewritten with the existing `t20_fsm_sharpening` / `t20_isp_ctx` / `stab_t` views and named locals: no raw
+  offsets, no register names, no goto; machine code identical (T30 841 SAME). The four histogram bin searches and the
+  two clamps keep their machine-shaped form (pointer walk, duplicated flags): any plainer spelling compiles differently.
+  System table bytes 7 / 8 / 34 / 37 named (`global_manual_[un_]directional_sharpening`, `..._sharpening_target`).
+- Host guards moved to the typed spellings (`t30_symval_check`, `t30_tuning_ctl_check`), stale raw-offset comment in
+  `vic_sensor_ops_ioctl` reworded (`lifted_ptr_class_check`); both were red on next after the earlier #1288 pushes.
+
 ## 2026-12-07: T41 `awb_dim` (oimp_awb_plus, openimp #1271; beyond vendor, default 0)
 
 - Cause of the warm cast in dim light (both stacks, grey dE00 6.3 / 6.5 at 3000 K 15 %), from AWB dumps of the light-box
