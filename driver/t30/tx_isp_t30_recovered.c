@@ -31952,18 +31952,19 @@ uint32_t cmos_move_exposure_history(uint32_t *arg1)
 	return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000025b1c origin=model_output original=cmos_fsm_process_interrupt */
+/* OEM cmos_fsm_process_interrupt (ko 0x25b1c); register/field accesses converted to named struct fields */
 uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
 {
     int *i = 0;
 	uint32_t *result = 7;
 	int32_t *s0 = arg1;
+	struct t20_fsm_cmos *cmos = (struct t20_fsm_cmos *)arg1;
 	void *s1 = *(void **)arg1;
 	uint32_t a1 = (uint32_t)(uint8_t)arg2;
 
 	if (a1 == 0) {
 		uint32_t sensor_val = (uint32_t)(uint8_t)((char *)s1)[0x1524];
-		int32_t exp_arg = *(int32_t *)((char *)arg1 + 0x58);
+		int32_t exp_arg = cmos->frame_update.isp_dgain;
 		char exp_shift;
 
 		/* Compact AE owns this value instead of the CMOS history ring. */
@@ -32022,16 +32023,16 @@ uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
 
 		uint32_t sv3 = (uint32_t)(uint8_t)((char *)s1)[0x1524];
 		if (sv3 == 1 || sv3 == 3) {
-			int32_t field_5c = *(int32_t *)((char *)arg1 + 0x5c);
+			int32_t field_5c = cmos->frame_update.exposure_ratio;
 			APICAL_WRITE_32(0x24c, (APICAL_READ_32(0x24c) & 0xfffff000) | (field_5c & 0xfff));
 			/* OEM 0x25744..0x25764: register 0x400ac (lui 0x4 | 0xac; the lift turned it into a data address) */
 			APICAL_WRITE_32(0x400ac, (APICAL_READ_32(0x400ac) & 0xffff) | ((uint32_t)(uint16_t)field_5c << 0x10));
 		}
 
-		int32_t exp_set_val = *(int32_t *)((char *)cmos_get_frame_exposure_set(arg1, 0) + 0x10);
+		int32_t exp_set_val = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, 0))->integration_time;
 		int32_t field_70 = *(int32_t *)((char *)s1 + 0x70);
 		uint32_t cmp = (uint32_t)field_70 < (uint32_t)exp_set_val;
-		return _process_fps_cnt((uintptr_t)(arg1 + 0x6a), cmp ^ 1);
+		return _process_fps_cnt((uintptr_t)&cmos->fps_cnt, cmp ^ 1);
 	}
 
 	if (a1 != 7)
@@ -32047,9 +32048,9 @@ uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
 	uint32_t reg_val;
 
 	if (sensor_val2 == 1 || sensor_val2 == 3) {
-		int32_t exp_set_1 = *(int32_t *)((char *)cmos_get_frame_exposure_set(arg1, (int32_t)idx_7e) + 0x24);
+		int32_t exp_set_1 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, (int32_t)idx_7e))->integration_time_long;
 		var_58 = exp_set_1;
-		var_48 = *(int32_t *)((char *)cmos_get_frame_exposure_set(arg1, 1) + 0x20);
+		var_48 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, 1))->exposure_ratio;
 
 		/* OEM 0x252e4..0x25334: register 0x400a4 (lui 0x4 | 0xa4); the lift used a data address and lost both masks */
 		reg_val = (uint32_t)APICAL_READ_32(0x400a4);
@@ -32059,7 +32060,7 @@ uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
 			APICAL_WRITE_32(0x400a4, (reg_val & 0xffff0000u) | ((uint32_t)(uint16_t)exp_set_1));
 		var_44 = exp_set_1;
 	} else {
-		int32_t exp_set_2 = *(int32_t *)((char *)cmos_get_frame_exposure_set(arg1, (int32_t)idx_7e) + 0x10);
+		int32_t exp_set_2 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, (int32_t)idx_7e))->integration_time;
 		var_58 = exp_set_2;
 		/* OEM 0x25344..0x25370: register 0x400a4 high half = integration time (linear) */
 		APICAL_WRITE_32(0x400a4, ((uint32_t)APICAL_READ_32(0x400a4) & 0xffff) | ((uint32_t)exp_set_2 << 0x10));
@@ -32069,9 +32070,9 @@ uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
 
 	int32_t idx_7f = (int32_t)(uint8_t)((char *)s1)[0x7f];
 	int32_t idx_80 = (int32_t)(uint8_t)((char *)s1)[0x80];
-	int32_t var_54 = *(int32_t *)((char *)cmos_get_frame_exposure_set(arg1, idx_7f) + 0x14);
-	int32_t var_50 = *(int32_t *)((char *)cmos_get_frame_exposure_set(arg1, idx_80) + 0x18);
-	int32_t var_4c = *(int32_t *)((char *)cmos_get_frame_exposure_set(arg1, 1) + 0x1c);
+	int32_t var_54 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, idx_7f))->again_reg;
+	int32_t var_50 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, idx_80))->dgain_reg;
+	int32_t var_4c = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, 1))->isp_dgain;
 
 	/*
 	 * #620: the OEM (SDK ko 0x253bc: addiu a0,s0,76; addiu a1,sp,16;
@@ -32084,7 +32085,7 @@ uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
 	{
 		int32_t frame_set[6] = { var_58, var_54, var_50, var_4c, var_48, var_44 };
 
-		memcpy((char *)arg1 + 0x4c, frame_set, sizeof(frame_set));
+		memcpy(&cmos->frame_update, frame_set, sizeof(frame_set));
 	}
 
 	uint8_t stab_val = stab[0];	/* #620: OEM lbu 0(stab); the lift took the low byte of the address */
@@ -32109,7 +32110,7 @@ uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
 		void (*cb_b4)(void *, int32_t, void *) = *(void (**)(void *, int32_t, void *))((char *)s1 + 0xb4);
 		cb_b4(s2_3, var_54, (char *)s1 + 0x56);
 
-		*(int32_t *)((uintptr_t)s1 + 0xf8) = *(int32_t *)((char *)arg1 + 0x1cc) >> 0xc;
+		*(int32_t *)((uintptr_t)s1 + 0xf8) = cmos->sensor_again_log2 >> 0xc;
 		*(int32_t *)((char *)s1 + 0xf4) = var_54;
 
 		sensor_update_black((int32_t *)((char *)s1 + 0xc));
@@ -32126,8 +32127,8 @@ skip_callbacks:
 	if (stab[13] == 0)
 		result = 0;
 
-	if (result != (uint32_t)(uint16_t)*(uint16_t *)((char *)arg1 + 0x1b4)) {
-		*(uint16_t *)((char *)arg1 + 0x1b4) = (uint16_t)result;
+	if (result != (uint32_t)(uint16_t)cmos->antiflicker_freq) {
+		cmos->antiflicker_freq = (uint16_t)result;
 		return apical_isp_raise_event(*(void **)arg1, 2);
 	}
 
