@@ -12,7 +12,13 @@ deepcode/check-soc.sh does) is the "ours" side and runs in Unicorn next to the v
   specgen.py mutate --src UNIT.c --func NAME --line N --lines L --k K --out UNIT.mK.c
         the K-th automatic mutant (one token of the function body: comparison flip, && <-> ||, constant +1,
         + <-> -, & <-> |, negated if): prints the mutated line; exit 3 if the function has no K-th site.
-Kinds: pointer -> buf:512, u8/bool -> r:0:255/r:0:1, u16 -> r:0:65535, other scalars -> u32.
+Kinds: pointer -> buf:512, u8/bool -> r:0:255/r:0:1, u16 -> r:0:65535, other scalars -> u32; a 64-bit result -> v0v1.
+One-sided callees (openimp #1291): a vendor module function ours does not call (ours inlined it) runs natively on the vendor
+side, an ours-only helper of our unit (no vendor counterpart, the vendor inlined it) runs on ours; their callees and data
+are checked/compared like the function's own (depth RUN_DEPTH, at most RUN_MAX each; '# RUN-VENDOR' / '# RUN-OURS' lines).
+Our callee X pairs with the vendor's private_X (kernel wrapper export: CALLS private_X|X), foo_isra_N / foo_part_N with
+the vendor clone foo.isra.N / foo.part.N, regtrace_X with X; vendor lock wrappers (private_mutex_lock ...) are NOPs like
+the SILENT kernel lock helpers on ours.
 """
 import argparse, os, re, struct, sys
 
@@ -71,7 +77,7 @@ def kind_ret(r):
     if re.search(r'\b(s16|int16_t|short)\b', r) and '*' not in r:
         return 's16'
     if re.search(r'\b(u64|s64|uint64_t|int64_t|long long|unsigned long long)\b', r) and '*' not in r:
-        return None
+        return 'v0v1'       # o32: a 64-bit result in $v0:$v1, both compared (openimp #1291)
     return 'v0'
 
 
@@ -94,6 +100,8 @@ def kind_arg(a):
 def relocs(e, func):
     sec = e.get_section_by_name('.rel.text.' + func)
     st = e.get_section_by_name('.symtab')
+    if sec is None and e.get_section_by_name('.text.' + func) is not None:
+        return []           # -ffunction-sections leaf without relocations (pure arithmetic): nothing to trap (openimp #1291)
     if sec is None:         # one shared .text (T10/T20 firmware object): the relocations inside the function's own byte range
         fs = next((s for s in st.iter_symbols() if s.name == func and s['st_info']['type'] == 'STT_FUNC'), None)
         if fs is None or not isinstance(fs['st_shndx'], int):
@@ -164,6 +172,27 @@ def _arg_override():
 
 
 ARGS = _arg_override()
+RUN_DEPTH = 3       # one-sided callees run natively up to this call depth ...
+RUN_MAX = 24        # ... and at most this many functions per side (openimp #1291)
+VSILENT = re.compile(r'^_*private_(mutex_(un)?lock\w*|spin_(un)?lock\w*|raw_spin_\w*|local_irq_\w*)$')   # vendor lock wrappers
+
+
+def vname(n, ksym, osym):
+    """the vendor symbol of our function N: the same name, private_N (kernel wrapper export), a gcc clone our lifter spelled with '_' (foo_isra_3 ->
+    foo.isra.3, foo_part_0 -> foo.part.0), a regtrace_ copy of a vendor function our unit does not define under the
+    vendor name, or a function line of specgen_alias.tsv (openimp #1291)"""
+    if n in ksym:
+        return n
+    m = re.match(r'^(\w+?)_(isra|constprop|part|cold)_(\d+)$', n)
+    if m and '%s.%s.%s' % m.groups() in ksym:
+        return '%s.%s.%s' % m.groups()
+    if n.startswith('regtrace_') and n[9:] in ksym and n[9:] not in osym:
+        return n[9:]
+    for w in ('private_' + n, '__private_' + n):   # the vendor calls the kernel's private_* export of what ours calls directly
+        if w in ksym and ksym[w]['st_info']['type'] in ('STT_FUNC', 'STT_NOTYPE'):
+            return w
+    v = ALIAS.get(n)
+    return v if v in ksym and ksym[v]['st_info']['type'] == 'STT_FUNC' else n
 
 
 def local_statics(oe, func):
@@ -233,7 +262,8 @@ def local_statics(oe, func):
 
 def gen(a):
     ke, ksym = elf_syms(a.ko); oe, osym = elf_syms(a.obj)
-    if a.func not in ksym or ksym[a.func]['st_info']['type'] != 'STT_FUNC':
+    vf = vname(a.func, ksym, osym)
+    if vf not in ksym or ksym[vf]['st_info']['type'] != 'STT_FUNC':
         print('NOVENDOR %s' % a.func); return 3
     if a.func not in osym:
         print('NOOURS %s' % a.func); return 3
@@ -258,15 +288,51 @@ def gen(a):
     if rl is None:
         print('NORELSEC %s' % a.func); return 3
     calls = []; glob = []; regwin = False
-    vcalls = vendor_callees(ke, ksym[a.func])
+    imports = KERNEL_IMPORTS(ke)
     from t33_binoracle import KERNEL_HLE
-    nops = sorted(c for c in vcalls if QUIET.match(c) and ksym[c]['st_shndx'] != 'SHN_UNDEF' and c not in KERNEL_HLE)
-    vmiss = sorted(c for c in vcalls if c not in {s.name for s in rl} and c != a.func and c not in HLE_RUN and not QUIET.match(c))
+    # ours: callees defined in our unit with no vendor counterpart (helpers the vendor inlined) run instead of being
+    # trapped; their relocations count as the function's own (openimp #1291).  The closure stays small (RUN_MAX).
+    rl_all = list(rl); ostat = list(local_statics(oe, a.func)); run_o = []; todo = [s_ for s_ in rl]
+    while todo:
+        s_ = todo.pop(0); n = s_.name
+        if not n or n == a.func or n in run_o or s_['st_info']['type'] != 'STT_FUNC' or not isinstance(s_['st_shndx'], int):
+            continue
+        if vname(n, ksym, osym) in ksym or n in imports or n in HLE_RUN or QUIET.match(n) or SILENT.match(n) or n.startswith('system_isp_'):
+            continue
+        sub = relocs(oe, n)
+        if sub is None or len(run_o) >= RUN_MAX:
+            continue
+        run_o.append(n); rl_all += sub; todo += sub; ostat += local_statics(oe, n)
+    ourcalls = {s_.name for s_ in rl_all}
+    our_v = {vname(n, ksym, osym) for n in ourcalls}
+    # vendor: module callees ours does not call (ours inlined them, or calls the kernel function behind a private_*
+    # wrapper) run natively on the vendor side; their callees are checked the same way (depth RUN_DEPTH); lock
+    # wrappers (the ours side inlines the lock, SILENT) and printk wrappers are NOPs (openimp #1291)
+    vcalls = vendor_callees(ke, ksym[vf])
+    nops = set(); vmiss = []; run_v = []; seen = set(); todo = [(c, 0) for c in sorted(vcalls)]
+    while todo:
+        c, dep = todo.pop(0)
+        if c in seen or c == vf:
+            continue
+        seen.add(c)
+        local = c in ksym and ksym[c]['st_shndx'] != 'SHN_UNDEF'
+        if QUIET.match(c):
+            if local and c not in KERNEL_HLE:
+                nops.add(c)
+            continue
+        if local and VSILENT.match(c):           # first: ours' mutex_lock pairs with private_mutex_lock but is SILENT
+            nops.add(c); continue
+        if c in our_v or c in HLE_RUN or SILENT.match(c):     # SILENT: what ours inlines (irq save/restore, __might_sleep)
+            continue
+        if local and ksym[c]['st_info']['type'] == 'STT_FUNC' and dep < RUN_DEPTH and len(run_v) < RUN_MAX:
+            run_v.append(c); todo += [(x, dep + 1) for x in sorted(vendor_callees(ke, ksym[c]))]; continue
+        vmiss.append(c)
+    nops = sorted(nops)
     if vmiss:
-        print('VENDOR_ONLY_CALLEE %s %s' % (a.func, ','.join(vmiss))); return 4
-    for s in rl:
+        print('VENDOR_ONLY_CALLEE %s %s' % (a.func, ','.join(sorted(vmiss)))); return 4
+    for s in rl_all:
         n = s.name
-        if not n or n == a.func or n.startswith('.') or n in HLE_RUN:
+        if not n or n == a.func or n.startswith('.') or n in HLE_RUN or n in run_o:
             continue
         t = s['st_info']['type']
         if (QUIET.match(n) and n in KERNEL_HLE) or SILENT.match(n):
@@ -274,11 +340,12 @@ def gen(a):
         if n.startswith('system_isp_'):
             regwin = True; continue
         if t == 'STT_FUNC' or (t == 'STT_NOTYPE' and s['st_shndx'] == 'SHN_UNDEF'):
-            if n in calls:
+            v = vname(n, ksym, osym); item = n if v == n else '%s|%s' % (v, n)
+            if item in calls:
                 continue
-            if n not in ksym and n not in KERNEL_IMPORTS(ke):
+            if v not in ksym and v not in imports:
                 print('CALLEE_NOT_IN_VENDOR %s %s' % (a.func, n)); return 3
-            calls.append(n)
+            calls.append(item)
         elif t == 'STT_OBJECT':
             sec = oe.get_section(s['st_shndx']) if isinstance(s['st_shndx'], int) else None
             vn = ALIAS.get(n, n)
@@ -286,33 +353,37 @@ def gen(a):
                 glob.append((vn, n, min(s['st_size'], 4096))); continue
             if sec is not None and (sec['sh_flags'] & 1) and vn in ksym and s['st_size'] and ksym[vn]['st_size'] and (vn == n) == (ksym[vn]['st_size'] == s['st_size'] or vn != n) and not any(g_[1] == n for g_ in glob):
                 glob.append((vn, n, min(s['st_size'], ksym[vn]['st_size'], 4096)))
-    for n, sz, sec in local_statics(oe, a.func):
+    for n, sz, sec in ostat:
         sc = oe.get_section(sec)
         vn = ALIAS.get(n, n)
         if '+' in vn and vn.split('+')[0] in ksym and sz and not any(g_[1] == n for g_ in glob):
             glob.append((vn, n, min(sz, 4096))); continue
         if (sc['sh_flags'] & 1) and vn in ksym and sz and ksym[vn]['st_size'] and not any(g_[1] == n for g_ in glob):
             glob.append((vn, n, min(sz, ksym[vn]['st_size'], 4096)))
-    vrefs = vendor_objrefs(ke, ksym[a.func]); ourrefs = {s.name for s in rl} | {n for n, _sz, _sec in local_statics(oe, a.func)}
+    vrefs = set().union(vendor_objrefs(ke, ksym[vf]), *[vendor_objrefs(ke, ksym[c]) for c in run_v]); ourrefs = {s.name for s in rl_all} | {n for n, _sz, _sec in ostat}
     banks = sorted((n, GLOBALS[n][1][0], GLOBALS[n][1][1]) for n in ourrefs if n in GLOBALS and GLOBALS[n][0] == 'bank'
                    and GLOBALS[n][1][0] in vrefs and GLOBALS[n][1][0] in ksym)
     glob = [g_ for g_ in glob if not any(g_[1] == b[0] or g_[0] == b[1] for b in banks)]
-    seto = sorted({s.name for s in rl if s.name in GLOBALS and GLOBALS[s.name][0] == 'set'} |
-                  {n for n, _sz, _sec in local_statics(oe, a.func) if n in GLOBALS and GLOBALS[n][0] == 'set'})
-    out = ['%s %s %s %s' % (a.func, a.func, rk, ' '.join(ak))]
+    seto = sorted({s.name for s in rl_all if s.name in GLOBALS and GLOBALS[s.name][0] == 'set'} |
+                  {n for n, _sz, _sec in ostat if n in GLOBALS and GLOBALS[n][0] == 'set'})
+    out = ['%s %s %s %s' % (vf, a.func, rk, ' '.join(ak))]
     for n in seto:
         out.append('SETO %s %d' % (n, GLOBALS[n][1]))
     for n, v, sz in banks:
         out.append('GBANK %s %s %d' % (v, n, min(sz, ksym[v]['st_size'])))
+    if run_o:
+        out.append('# RUN-OURS %s' % ' '.join(run_o))       # ours-only helpers that run inside the call (no vendor counterpart)
+    if run_v:
+        out.append('# RUN-VENDOR %s' % ' '.join(run_v))     # vendor callees that run natively (ours inlined them)
     if regwin:
         out.append('REGWIN')
     if nops:
         out.append('NOP ' + ' '.join(nops))
     if calls:
-        out.append('CALLS ' + ' '.join(('%s:0' % c) if QUIET.match(c) else ('%s:%d' % (c, callee_arity(a.src, c))) for c in calls))
+        out.append('CALLS ' + ' '.join(('%s:0' % c) if QUIET.match(c.split('|')[-1]) else ('%s:%d' % (c, callee_arity(a.src, c.split('|')[-1]))) for c in calls))
         # gcc -fipa-ra keeps values in $v1 across calls into functions of the same unit (system_reg_write_ae,
         # openimp #1222): let 32-bit stubs leave $v1 alone when a callee is defined in our object
-        if any(c in osym and osym[c]['st_shndx'] != 'SHN_UNDEF' for c in calls):
+        if any(c.split('|')[-1] in osym and osym[c.split('|')[-1]]['st_shndx'] != 'SHN_UNDEF' for c in calls):
             out.append('KEEPV1')
     for vn, n, sz in glob:
         g = GLOBALS.get(n)
@@ -320,7 +391,7 @@ def gen(a):
             out.append('GLOBAL %s %s 4 p:0:%d' % (vn, n, g[1] if g[0] == 'ptr' else g[1][1])); continue
         if g and g[0] == 'size' and vn in ksym and n in osym:
             sz = min(g[1], ksym[vn]['st_size'], osym[n]['st_size'])
-        vn = vendor_dup_alias(ke, ksym[a.func], vn) or vn
+        vn = vendor_dup_alias(ke, ksym[vf], vn) or vn
         out.append('GLOBAL %s %s %d' % (vn, n, sz))
     open(a.out, 'w').write('\n'.join(out) + '\n'); return 0
 

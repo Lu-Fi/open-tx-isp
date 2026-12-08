@@ -9,6 +9,8 @@ compile per mutant round, callees are CALLS-trapped so they do not disturb each 
 Result TSV (DIR/<unit>.result.tsv): function, verdict, cases, branches, both-ways, insns, mutants dead/run, note.
 Verdicts: PROVEN (equal, >= 1 mutant dead, compare non-empty), WEAK (equal, no mutant dead), DEVIATION (mismatch),
 UNGEN (spec not generable: reason in note).  The unit .o comes from check-soc.sh (Kbuild flags of a real build).
+An ours-only helper (UNGEN NOVENDOR) that runs inside the spec of a vendor-equal caller (specgen '# RUN-OURS') is PROVEN
+'via callers' when one of its own mutants (helpers-only rounds, callers unmutated) makes a caller differ (openimp #1291).
 """
 import argparse, concurrent.futures as cf, csv, os, re, shutil, subprocess, sys
 
@@ -24,9 +26,17 @@ def sh(cmd, env=None, timeout=900):
 
 
 def build_obj(a, tree, work, unit):
-    env = dict(os.environ, FILE=unit, WT=tree, WORK=work, MKBASE='1', CPUS=a.cpus)
-    rc, out = sh(['bash', a.check_soc, a.soc], env)
     o = '%s/%s/%s.base.o' % (work, a.soc, unit)
+    # -fkeep-static-functions (openimp #1291): a static function gcc inlined everywhere keeps an out-of-line copy, so
+    # its C can be compared with the vendor function (was UNGEN NOOURS).  Units whose dead code does not build that way
+    # (stale BUILD_BUG_ON in never-emitted functions) fall back to the plain flags.  Mutant objects use the same flags.
+    for fl in (['-fkeep-static-functions'] if a.keep_static else []) + ['']:
+        os.environ['ORACLE_CFLAGS'] = fl
+        env = dict(os.environ, FILE=unit, WT=tree, WORK=work, MKBASE='1', CPUS=a.cpus)
+        rc, out = sh(['bash', a.check_soc, a.soc], env)
+        if not rc and os.path.exists(o):
+            print('unit object flags: %s' % (fl or 'plain'))
+            break
     if rc or not os.path.exists(o):
         print('build failed', unit, out[-400:]); sys.exit(2)
     return o
@@ -70,6 +80,7 @@ def main():
     ap.add_argument('--max-insns', dest='max_insns', type=int, default=0, help='per-call instruction budget (wait loops of a channel state)')
     ap.add_argument('--hand', default='', help='dir of hand-written FUNC.spec files used instead of specgen gen (openimp #1173)')
     ap.add_argument('--only', default=''); ap.add_argument('--all', action='store_true'); ap.add_argument('--cpus', default='4-15')
+    ap.add_argument('--no-keep-static', dest='keep_static', action='store_false', help='plain unit flags (no -fkeep-static-functions)')
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     src = '%s/driver/%s/%s.c' % (a.tree, a.soc, a.unit)
@@ -92,11 +103,9 @@ def main():
         res = {r[0]: r for r in ex.map(lambda f: one(a, f, obj, wd), rows)}
     byname = {f['function']: f for f in rows}
     # mutant rounds: one compile per round, every EQUAL function mutated at its k-th site
-    for k in range(a.mut):
-        todo = [fn for fn, r in res.items() if r[1] == 'EQUAL']
-        if not todo:
-            break
-        mt = '%s/m%d' % (a.work, k); shutil.rmtree(mt, ignore_errors=True); os.makedirs(mt)
+    def mutant_obj(k, todo, tag=''):
+        """compile the unit with every function of TODO mutated at its k-th site: (object, [(fn, site)]) or (None, [])"""
+        mt = '%s/m%s%d' % (a.work, tag, k); shutil.rmtree(mt, ignore_errors=True); os.makedirs(mt)
         for e in os.listdir(a.tree):
             if e != 'driver':
                 os.symlink(os.path.join(a.tree, e), os.path.join(mt, e))
@@ -130,7 +139,16 @@ def main():
                 lines_now[ln - 1] = orig[ln - 1]
             done = [(fn, d) for fn, d in done if int(d.split(':')[0]) not in bad]
         if not os.path.exists(mo):
-            print('mutant round %d does not build: %s' % (k, out[-300:])); continue
+            print('mutant round %s%d does not build: %s' % (tag, k, out[-300:])); return None, []
+        return mo, done
+
+    for k in range(a.mut):
+        todo = [fn for fn, r in res.items() if r[1] == 'EQUAL']
+        if not todo:
+            break
+        mo, done = mutant_obj(k, todo)
+        if mo is None:
+            continue
 
         def runm(item):
             fn, desc = item
@@ -141,7 +159,59 @@ def main():
                 r = res[fn]; d, n = (int(x) for x in r[6].split('/')); r[6] = '%d/%d' % (d + dead, n + 1)
                 if not dead:
                     r[7] = (r[7] + ' alive:' + desc).strip()
+    # ours-only helpers (no vendor function, the vendor inlined them: UNGEN NOVENDOR) that run inside the spec of a
+    # vendor-equal caller ('# RUN-OURS'): own mutant rounds that mutate ONLY the helpers; a helper is PROVEN via its
+    # callers when a mutant makes a caller's spec differ from the vendor (openimp #1291).  Callers are not mutated here,
+    # so a dead caller spec can only come from the helper's mutant.
+    via = {}
+    for fn, r in res.items():
+        if r[1] != 'EQUAL':
+            continue
+        for ln in open('%s/%s.spec' % (wd, fn)):
+            if ln.startswith('# RUN-OURS '):
+                for h in ln.split()[2:]:
+                    via.setdefault(h, []).append(fn)
+    via = {h: sorted(c)[:4] for h, c in via.items() if h in res and res[h][1] == 'UNGEN' and res[h][7].startswith('NOVENDOR') and h in byname}
+    vstat = {h: [0, 0, []] for h in via}
+    for k in range(a.mut if via else 0):
+        mo, done = mutant_obj(k, list(via), 'v')
+        if mo is None:
+            continue
+
+        def runv(item):
+            h, desc = item
+            for c in via[h]:
+                rc, out = run_oracle(a, mo, '%s/%s.spec' % (wd, c), 200)
+                if rc == 1:
+                    return h, c, desc
+            return h, None, desc
+        with cf.ThreadPoolExecutor(a.jobs) as ex:
+            for h, killer, desc in ex.map(runv, done):
+                vstat[h][1] += 1
+                if killer:
+                    vstat[h][0] += 1; vstat[h][2].append(killer)
+                else:
+                    res[h][7] = (res[h][7] + ' alive:' + desc).strip()
+    for h, (d, n, killers) in vstat.items():
+        if d:
+            res[h] = [h, 'PROVEN', 0, 0, 0, 0, '%d/%d' % (d, n), 'via callers %s (ours-only helper, no vendor function)' % ','.join(sorted(set(killers)))]
+        elif n:
+            res[h][7] = (res[h][7] + ' (via callers %s: %d mutants, none dead)' % (','.join(via[h]), n)).strip()
+    # guard (openimp #1294): a function whose lifted body keeps vendor instructions only as '/* asm: */' comments is not
+    # the vendor code; it is never booked PROVEN (neither itself nor a helper credited through it), whatever the compare says
+    def lost_asm(fn):
+        f = byname.get(fn)
+        return sum(l.count('/* asm:') for l in stext[int(f['line']) - 1:int(f['line']) - 1 + int(f['lines'])]) if f else 0
+    for h, r in res.items():
+        if r[1] == 'PROVEN' and r[7].startswith('via callers'):
+            bad = [c for c in [h] + via.get(h, []) if lost_asm(c)]
+            if bad:
+                r[1] = 'WEAK'; r[7] += ' lost-asm in %s (openimp #1294): not booked' % ','.join(bad)
     for r in res.values():
+        if r[1] == 'EQUAL' and lost_asm(r[0]):
+            r[1] = 'WEAK'; r[7] = (r[7] + ' lost-asm=%d (openimp #1294): not booked' % lost_asm(r[0])).strip(); continue
+        if r[1] == 'DEVIATION' and lost_asm(r[0]):
+            r[7] = 'LOST_ASM=%d lift bug (openimp #1294); ' % lost_asm(r[0]) + r[7]
         if r[1] == 'EQUAL':
             d = int(r[6].split('/')[0]); r[1] = 'PROVEN' if d >= 1 and 'empty' not in r[7] else 'WEAK'
             # hand specs (#1173): a state spec that drives < 1/4 of the vendor branches both ways is a spec fault (e.g. a

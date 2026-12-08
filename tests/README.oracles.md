@@ -240,6 +240,23 @@ artefacts (triage 2026-12-05):
 Hand decisions for oracle rows (tool artefact / spec gap / cosmetic / real difference + issue) live in the Lu-Fi triage
 file (`[soc:]function`); a "real difference" row always names its issue.
 
+Generator coverage (openimp #1291, 2026-12-08); every rule compares more code, none drops a compare:
+- A leaf without relocations (no `.rel.text.F`, pure arithmetic) is generated (was `NORELSEC`); a 64-bit result is RET
+  `v0v1` (was `UNSUPPORTED_ARGS`).
+- One-sided callees run instead of blocking the spec: a vendor module function ours does not call (ours inlined it) runs
+  natively on the vendor side (`# RUN-VENDOR`), an ours-only helper of the unit (the vendor inlined it) runs on ours
+  (`# RUN-OURS`); their own callees are trapped/checked the same way (depth 3, at most 24 per side) and their data
+  references join the GLOBAL list. A vendor or kernel call that the other side never makes is still `VENDOR_ONLY_CALLEE`
+  / `CALLEE_NOT_IN_VENDOR`.
+- Name pairing: our call of X records as the vendor's `private_X` (kernel wrapper export, `CALLS private_X|X`); our
+  `foo_isra_N` / `foo_part_N` is the vendor clone `foo.isra.N` / `foo.part.N`; `regtrace_X` is X when our unit does not
+  define X. Vendor lock wrappers (`private_mutex_lock`, `__private_spin_lock_irqsave` ...) are NOPs, the kernel mutex
+  calls of ours are silent HLE (the SILENT rule of the ours side).
+- An ours-only helper that runs inside a vendor-equal caller's spec is mutated in separate helpers-only rounds (callers
+  unmutated); it is PROVEN `via callers` when a mutant makes a caller differ from the vendor.
+- Triage: UNGEN `NOVENDOR` (no vendor function of that name) and `NOOURS` (no symbol in our object) are classes
+  `ours-only` / `not emitted`, not `spec gap`.
+
 ## Lessons (hand state specs, openimp #1173)
 - A byte field inside a spec word is little-endian: pad +5 "enabled" in the word at +4 is `0x0100`, not `0x01000000`.
   The T23 ispcore_pad_event_handle spec first packed it at the wrong end (every case took the "pad disabled" exit:
