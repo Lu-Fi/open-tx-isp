@@ -28611,54 +28611,71 @@ block_834:
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000c08 origin=fragment_seed original=ispvic_frame_channel_qbuf */
+/* OEM ispvic_frame_channel_qbuf (#189, vendor 1.3.0 layout).  The subdev holds the VIC device at +0xd4;
+ * the VIC device carries the free-buffer list head at +0x1f8, the free-bank list head at +0x200, the
+ * busy-bank list head at +0x208, the DMA register block pointer at +0xb8 and the busy counter at +0x21c.
+ * Buffers and banks are doubly linked list nodes (next at +0, prev at +4). */
+#define T23_VIC_DMA_REGS_OFF   0xb8U
+#define T23_VIC_FREE_BUFS_OFF  0x1f8U
+#define T23_VIC_FREE_BANKS_OFF 0x200U
+#define T23_VIC_BUSY_BANKS_OFF 0x208U
+#define T23_VIC_BUSY_COUNT_OFF 0x21cU
+#define T23_SUBDEV_VIC_OFF     0xd4U
+#define T23_VIC_NODE_ADDR_OFF  8U
+#define T23_VIC_BANK_INDEX_OFF 16U
+#define T23_VIC_DMA_BANK_REG0  0xc6U
+
+struct t23_vic_list_node {
+    uintptr_t next;
+    uintptr_t prev;
+};
+
 int ispvic_frame_channel_qbuf(void *arg1, int arg2, int **arg3)
 {
-    /* #189: OEM layout (vendor 1.3.0 compared): sd + 0xd4 = vic device; byte offsets (the lift typed them as
-     * uintptr_t * and scaled them x4); free list head +0x1f8, bank head +0x200, bank-busy list +0x208,
-     * dma register array +0xb8, busy counter +0x21c.  The lift lost the second pop_buffer_fifo (bank node). */
     uintptr_t sd = (uintptr_t)arg1;
     uintptr_t vic = 0;
     uintptr_t node = (uintptr_t)arg2;
-    uintptr_t qlist, banks, buf, bank, tail;
+    uintptr_t free_bufs, free_banks, buf, bank, tail;
     unsigned long flags = 0;
     const char *msg;
 
     if (sd != 0 && sd < 0xfffff001UL)
-        vic = *(uintptr_t *)(sd + 0xd4);
-    qlist = vic + 0x1f8;
-    banks = vic + 0x200;
+        vic = *(uintptr_t *)(sd + T23_SUBDEV_VIC_OFF);
+    free_bufs = vic + T23_VIC_FREE_BUFS_OFF;
+    free_banks = vic + T23_VIC_FREE_BANKS_OFF;
 
-    __private_spin_lock_irqsave((spinlock_t *)qlist, &flags);
+    __private_spin_lock_irqsave((spinlock_t *)free_bufs, &flags);
 
-    /* list_add_tail(node, qlist) */
-    tail = *(uintptr_t *)(vic + 0x1fc);
-    *(uintptr_t *)(vic + 0x1fc) = node;
-    *(uintptr_t *)(node + 0) = qlist;
-    *(uintptr_t *)(node + 4) = tail;
-    *(uintptr_t *)(tail + 0) = node;
+    /* list_add_tail(node, free_bufs) */
+    tail = *(uintptr_t *)(vic + T23_VIC_FREE_BUFS_OFF + 4);
+    *(uintptr_t *)(vic + T23_VIC_FREE_BUFS_OFF + 4) = node;
+    ((struct t23_vic_list_node *)node)->next = free_bufs;
+    ((struct t23_vic_list_node *)node)->prev = tail;
+    ((struct t23_vic_list_node *)tail)->next = node;
 
-    if (*(uintptr_t *)banks == banks) {
+    if (((struct t23_vic_list_node *)free_banks)->next == free_banks) {
         msg = "bank no free\n";
-    } else if (*(uintptr_t *)qlist == qlist) {
+    } else if (((struct t23_vic_list_node *)free_bufs)->next == free_bufs) {
         msg = "qbuffer null\n";
     } else {
-        buf = (uintptr_t)pop_buffer_fifo((int32_t *)qlist);
-        bank = (uintptr_t)pop_buffer_fifo((int32_t *)banks);
-        *(uintptr_t *)(bank + 8) = *(uintptr_t *)(buf + 8);
-        *(uintptr_t *)(*(uintptr_t *)(vic + 0xb8) + (*(uint32_t *)(bank + 16) + 0xc6) * 4) = *(uintptr_t *)(buf + 8);
-        /* list_add_tail(bank, busy list at +0x208) */
-        tail = *(uintptr_t *)(vic + 0x20c);
-        *(uintptr_t *)(vic + 0x20c) = bank;
-        *(uintptr_t *)(bank + 0) = vic + 0x208;
-        *(uintptr_t *)(bank + 4) = tail;
-        *(uintptr_t *)(tail + 0) = bank;
-        *(uint32_t *)(vic + 0x21c) += 1;
+        buf = (uintptr_t)pop_buffer_fifo((int32_t *)free_bufs);
+        bank = (uintptr_t)pop_buffer_fifo((int32_t *)free_banks);
+        *(uintptr_t *)(bank + T23_VIC_NODE_ADDR_OFF) = *(uintptr_t *)(buf + T23_VIC_NODE_ADDR_OFF);
+        *(uintptr_t *)(*(uintptr_t *)(vic + T23_VIC_DMA_REGS_OFF) +
+                       (*(uint32_t *)(bank + T23_VIC_BANK_INDEX_OFF) + T23_VIC_DMA_BANK_REG0) * 4) =
+            *(uintptr_t *)(buf + T23_VIC_NODE_ADDR_OFF);
+        /* list_add_tail(bank, busy-bank list) */
+        tail = *(uintptr_t *)(vic + T23_VIC_BUSY_BANKS_OFF + 4);
+        *(uintptr_t *)(vic + T23_VIC_BUSY_BANKS_OFF + 4) = bank;
+        ((struct t23_vic_list_node *)bank)->next = vic + T23_VIC_BUSY_BANKS_OFF;
+        ((struct t23_vic_list_node *)bank)->prev = tail;
+        ((struct t23_vic_list_node *)tail)->next = bank;
+        *(uint32_t *)(vic + T23_VIC_BUSY_COUNT_OFF) += 1;
         msg = 0;
     }
     if (msg)
         isp_printf(0, msg);
-    private_spin_unlock_irqrestore((spinlock_t *)qlist, flags);
+    private_spin_unlock_irqrestore((spinlock_t *)free_bufs, flags);
     return 0;
 }
 
@@ -45358,31 +45375,31 @@ static int32_t tisp_fw_process(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000167a4 origin=model_output original=tisp_channel_start */
-int32_t tisp_channel_start(int32_t arg1)
+/* OEM tisp_channel_start: per-channel scaler state (stride 608, enable byte at +12) and MSCA config (stride 56, enable byte at +0). */
+#define T23_MSCALER_CH_STRIDE 608U
+#define T23_MSCALER_CH_RUN_OFF 12U
+#define T23_MSCA_CH_STRIDE 56U
+
+int32_t tisp_channel_start(int32_t channel)
 {
 	/* the MSCA may have lost the ISP OSD registers since the last start */
-	if (arg1 == 0)
+	if (channel == 0)
 		t23_osd_restart();
-	/* v1 = 608 (0x260), a1 = arg1 * 608, v0 = &mscaler, v0 = a1 + &mscaler */
-	/* sb v1, 12(v0) -> *(uint8_t*)(&mscaler + arg1 * 608 + 12) = 1 */
-	*(uint8_t *)(mscaler + arg1 * 608 + 12) = 1;
-
-	/* v1 = 1 (already set), v0 = 56 (0x38), a1 = arg1 * 56, a2 = a1 + &msca */
-	/* sb v1, 0(a2) -> *(uint8_t*)(msca + arg1 * 56) = 1 */
-	*(uint8_t *)(msca + arg1 * 56) = 1;
-
-	/* call tisp_msca_chx_cfg_load(0, arg1 & 0xff, msca + arg1 * 56) */
-	tisp_msca_chx_cfg_load(0, (uint8_t)(arg1 & 0xff), (uint8_t *)(msca + arg1 * 56));
+	*(uint8_t *)(mscaler + channel * T23_MSCALER_CH_STRIDE + T23_MSCALER_CH_RUN_OFF) = 1;
+	*(uint8_t *)(msca + channel * T23_MSCA_CH_STRIDE) = 1;
+	tisp_msca_chx_cfg_load(0, (uint8_t)(channel & 0xff),
+			       (uint8_t *)(msca + channel * T23_MSCA_CH_STRIDE));
 
 	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016804 origin=model_output original=tisp_channel_main_stop */
-static int32_t tisp_channel_main_stop(int32_t arg1)
+static int32_t tisp_channel_main_stop(int32_t channel)
 {
-	int32_t tmp = arg1 * 608;
-	*(int32_t *)(tmp + (int32_t)&mscaler) = 0;
+	/* the first word of the channel's scaler state is the main-channel run flag */
+	int32_t offset = channel * T23_MSCALER_CH_STRIDE;
+
+	*(int32_t *)(offset + (int32_t)&mscaler) = 0;
 	return 0;
 }
 
