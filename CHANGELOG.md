@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-08: T21/T23 driver: compiler-dropped dead code removed (openimp #1293)
+
+- T21 `tx_isp_t21_recovered.c`: 11 unreferenced static functions and 9 `#if 0` blocks removed (4 548 lines);
+  T23 `tx_isp_t23_core.c`: 192 unreferenced static functions (3 with `/* asm: */` lost-instruction comments, #1294) and
+  22 `#if 0` blocks removed (6 234 lines). Only code that was NOT in the built module: static, outside every `#if`, name
+  used nowhere else in the SoC sources (no table, ops, parameter, /proc or macro user, no `##` paste, no string).
+- Kept on purpose: every dead function whose name a test or tool mentions (131 names; source guards read them, e.g. the
+  #1129 printf guard needs `isp_subdev_release_clks`, see #1296) and the T21 `#if 0` copy of `tx_isp_vic_start` (that
+  guard's mutation 5).
+- Proof: every unit of both modules rebuilt with the reference Kbuild flags: every function SAME (delift_objcmp: 680 T21,
+  1017 T23), identical `nm` symbol lists and identical code/data/relocation sections; the module is unchanged byte for byte.
+- Not removed: T31 (70 candidates; dropping lines shifts `__LINE__` constants in printk calls, not bit-exact) and the
+  T30/T40/T41 `*_recovered.c` files (pending de-lift loop edits).
 ## 2026-12-08: T23 s_ctrl image controls vendor-equal (openimp #1294; behaviour fix, host-proven)
 
 - `driver/t23/tx_isp_t23_core.c` `apical_isp_core_ops_s_ctrl`: brightness, contrast, saturation and sharpness are
