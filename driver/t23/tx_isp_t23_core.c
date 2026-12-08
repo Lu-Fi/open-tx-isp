@@ -33413,22 +33413,38 @@ int32_t apical_isp_core_ops_s_ctrl(uintptr_t a0, uintptr_t a1, uint32_t a2)
      * V4L2_CID_CONTRAST, so larger values must not be rejected (it would
      * re-send them forever).  The (uint8_t) casts below truncate.
      */
+    /*
+     * OEM 0x71a4..0x724c: brightness, contrast, saturation and sharpness
+     * are accepted but not applied (return 0) while the sensor delivers
+     * YUYV8_1X16 (mbus 0x2011, the sensor attr word the OEM reads at
+     * core->+212->+244).  Hue >= 256: OEM 0x7860 prints and returns -1.
+     */
     switch (control) {
     case 0x980900:
+        if (regtrace_t23_source_sensor_mbus_code == 0x2011U)
+            return 0;
         tisp_set_brightness(0, (uint8_t)value);
         return 0;
     case 0x980901:
+        if (regtrace_t23_source_sensor_mbus_code == 0x2011U)
+            return 0;
         tisp_set_contrast(0, (uint8_t)value);
         return 0;
     case 0x980902:
+        if (regtrace_t23_source_sensor_mbus_code == 0x2011U)
+            return 0;
         tisp_set_saturation(0, (uint8_t)value);
         return 0;
     case 0x98091b:
+        if (regtrace_t23_source_sensor_mbus_code == 0x2011U)
+            return 0;
         tisp_set_sharpness(0, (uint8_t)value);
         return 0;
     case 0x8000101:
-        if (value >= 0x100)
-            return -EINVAL;
+        if (value >= 0x100) {
+            isp_printf(2, "BCSH Hue Value set overflow!\n");
+            return -1;
+        }
         tisp_set_bcsh_hue(0, (uint8_t)value);
         return 0;
     case 0x800002a:

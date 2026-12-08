@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-08: T23 s_ctrl image controls vendor-equal (openimp #1294; behaviour fix, host-proven)
+
+- `driver/t23/tx_isp_t23_core.c` `apical_isp_core_ops_s_ctrl`: brightness, contrast, saturation and sharpness are
+  accepted but not applied (return 0) while the sensor delivers YUYV8_1X16 (mbus 0x2011), as the vendor does
+  (tx-isp-t23.ko 0x71a4..0x724c: `lw v1,244(v0); li v0,8209; beq ...`); a BCSH hue >= 256 prints the vendor message and
+  returns -1 (vendor 0x7860..0x78d8) instead of -EINVAL.  RAW sensors (all current T23 boards) are unchanged.
+- Audit of the lifted `s_ctrl` / `g_ctrl` goto graphs (37 / 20 vendor branch-likely instructions kept only as
+  `/* asm: */` comments): unreachable.  Both isp-m0 callers pass only the seven image controls
+  (`regtrace_isp_m0_is_image_control`) and the readable front switch returns for all seven; the new guard keeps it so.
+- New `tests/t23_sctrl_1294_oracle` (in `make check` and `check-oracles`): static guard (four call sites, YUV gate,
+  hue -1) plus `tools/ko_emu/diff_t23_sctrl_1294.py`, which runs the vendor and our `s_ctrl` in Unicorn for the seven
+  ids x 8 mbus codes x 12 values + 400 random cases and compares return value and setter calls: 1072 cases,
+  0 mismatches (the previous object: 184 mismatches, all YUV-gate and hue cases).  Rest of the T23 unit unchanged
+  (910 SAME, only `apical_isp_core_ops_s_ctrl` differs).
+
 ## 2026-12-08: T30 `sharpening_update` readable (de-lift, openimp #1288; no behaviour change)
 
 - `driver/t30/tx_isp_t30_recovered.c` `sharpening_update` (vendor tx-isp-t30.ko 0x3592c, per-frame auto level + sharpening
