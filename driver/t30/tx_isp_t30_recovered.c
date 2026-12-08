@@ -10569,13 +10569,9 @@ int64_t apical_isp_core_ops_g_ctrl(uintptr_t a0, uintptr_t a1)
     uintptr_t v0 = 0;	/* #375: untyped MIPS register (OEM byte arithmetic) */
     uintptr_t v1 = 0;
 
-    /* fragment 0: Prologue */
-    /* function prologue: stack frame and callee-saved register setup */
 
-    /* fragment 1: Arithmetic */
     v1 = 134217728;
 
-    /* fragment 2: StackAccess */
     local_58 = s2;
     local_54 = s1;
     local_6c = ra;
@@ -10589,61 +10585,46 @@ int64_t apical_isp_core_ops_g_ctrl(uintptr_t a0, uintptr_t a1)
     a0 = v1 + 67;
     a0 = v0 < a0;
 
-    /* fragment 3: Branch */
     s1 = a1;
     if (a0 == 0) { goto apical_isp_core_ops_g_ctrl0xf8; }
 
-    /* fragment 4: Arithmetic */
     a0 = v0 < v1;
 
-    /* fragment 5: Branch */
     a2 = 9961472;
     if (a0 == 0) { goto apical_isp_core_ops_g_ctrl0x90; }
 
-    /* fragment 6: Arithmetic */
     v1 = a2 + 2336;
     v1 = v0 < v1;
 
-    /* fragment 7: Branch */
     int _bc_v1_7 = v1 == 0;
     v1 = a2 + 2324;
     if (_bc_v1_7) { goto apical_isp_core_ops_g_ctrl0xe0; }
 
-    /* fragment 8: Arithmetic */
     a0 = v0 < v1;
 
-    /* fragment 9: Branch */
     if (a0 == 0) { goto apical_isp_core_ops_g_ctrl0xb8; }
 
-    /* fragment 10: Arithmetic */
     v1 = a2 + 2305;
 
-    /* fragment 11: Branch */
     int _bc_v0_11 = v0 == v1;
     v1 = a2 + 2306;
     if (_bc_v0_11) { goto apical_isp_core_ops_g_ctrl0x13b0; }
 
-    /* fragment 12: Branch */
     a2 = a2 + 2304;
     if (v0 == v1) { goto apical_isp_core_ops_g_ctrl0x13a0; }
 
-    /* fragment 13: Branch */
     if (v0 == a2) { goto apical_isp_core_ops_g_ctrl0x13a8; }
 
 apical_isp_core_ops_g_ctrl0x84:
-    /* fragment 14: Arithmetic */
     s0 = -1;
 
 apical_isp_core_ops_g_ctrl0x88:
-    /* fragment 15: Branch */
     goto apical_isp_core_ops_g_ctrl0x150;
 
 apical_isp_core_ops_g_ctrl0x90:
-    /* fragment 16: Arithmetic */
     v1 = v0 - v1;
     v0 = v1 < 67;
 
-    /* fragment 17: Branch */
     int _bc_v0_17 = v0 == 0;
     v0 = 0;
     if (_bc_v0_17) { goto apical_isp_core_ops_g_ctrl0x84; }
@@ -10659,11 +10640,9 @@ apical_isp_core_ops_g_ctrl0x90:
     }
 
 apical_isp_core_ops_g_ctrl0xb8:
-    /* fragment 21: Arithmetic */
     v0 = v0 - v1;
     v1 = v0 < 12;
 
-    /* fragment 22: Branch */
     int _bc_v1_22 = v1 == 0;
     v1 = 0;
     if (_bc_v1_22) { goto apical_isp_core_ops_g_ctrl0x84; }
@@ -10677,52 +10656,40 @@ apical_isp_core_ops_g_ctrl0xb8:
     }
 
 apical_isp_core_ops_g_ctrl0xe0:
-    /* fragment 26: ConstantLoad */
     v1 = 0x9a091a;
 
-    /* fragment 27: Branch */
     s0 = -1;
     if (v0 != v1) { goto apical_isp_core_ops_g_ctrl0x88; }
 
-    /* fragment 28: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 16544);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
 apical_isp_core_ops_g_ctrl0xf8:
-    /* fragment 29: Arithmetic */
     a0 = v1 + 226;
 
-    /* fragment 30: Branch */
     int _bc_v0_30 = v0 == a0;
     a0 = v1 + 227;
     if (_bc_v0_30) { goto apical_isp_core_ops_g_ctrl0x414; }
 
-    /* fragment 31: Arithmetic */
     a0 = v0 < a0;
 
-    /* fragment 32: Branch */
     int _bc_a0_32 = a0 == 0;
     a0 = v1 + 161;
     if (_bc_a0_32) { goto apical_isp_core_ops_g_ctrl0x1a0; }
 
-    /* fragment 33: Branch */
     s0 = 0;
     if (v0 == a0) { goto apical_isp_core_ops_g_ctrl0x390; }
 
-    /* fragment 34: Arithmetic */
     a0 = v1 + 162;
     a0 = v0 < a0;
 
-    /* fragment 35: Branch */
     int _bc_a0_35 = a0 == 0;
     a0 = v1 + 131;
     if (_bc_a0_35) { goto apical_isp_core_ops_g_ctrl0x178; }
 
-    /* fragment 36: Branch */
     v1 = v1 + 160;
     if (v0 == a0) { goto apical_isp_core_ops_g_ctrl0x29c; }
 
-    /* fragment 37: Branch */
     s0 = (uintptr_t *)&APICAL_READ_32;
     if (v0 == v1) { goto apical_isp_core_ops_g_ctrl0x320; }
 
@@ -10732,57 +10699,44 @@ apical_isp_core_ops_g_ctrl0xf8:
     s0 = -(uintptr_t)(v0 != 0x8000082);
 
 apical_isp_core_ops_g_ctrl0x14c:
-    /* fragment 40: Epilogue */
     /* function epilogue: restore registers and return */
     return (int64_t)s0;	/* OEM g_ctrl+0x14c: lw ra..; move v0,s0, the lift returned the stale v0 (#371) */
 
 apical_isp_core_ops_g_ctrl0x150:
-    /* fragment 41: Epilogue */
     /* function epilogue: restore registers and return */
 
-    /* fragment 42: Arithmetic */
     v0 = s0;
 
-    /* fragment 43: Epilogue */
     /* function epilogue: restore registers and return */
     return (int64_t)v0;
 
 apical_isp_core_ops_g_ctrl0x178:
-    /* fragment 44: Arithmetic */
     a0 = v1 + 224;
 
-    /* fragment 45: Branch */
     v1 = v1 + 225;
     if (v0 == a0) { goto apical_isp_core_ops_g_ctrl0x3c0; }
 
-    /* fragment 46: Branch */
     s0 = 4160684032;
     if (v0 == v1) { goto apical_isp_core_ops_g_ctrl0x40c; }
 
-    /* fragment 47: Arithmetic */
     s0 = (uintptr_t)s0 | 65344;
     s0 = (uintptr_t)v0 + (uintptr_t)s0;
     s0 = s0 < 3;
 
-    /* fragment 48: Branch */
     s0 = s0 - 1;
     goto apical_isp_core_ops_g_ctrl0x14c;
 
 apical_isp_core_ops_g_ctrl0x1a0:
-    /* fragment 49: Arithmetic */
     v1 = v1 + 288;
 
-    /* fragment 50: Branch */
     int _bc_v0_50 = v0 == v1;
     v1 = 4160684032;
     if (_bc_v0_50) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
-    /* fragment 51: Arithmetic */
     v1 = v1 | 65184;
     v0 = v0 + v1;
     v1 = v0 < 10;
 
-    /* fragment 52: Branch */
     int _bc_v1_52 = v1 == 0;
     v1 = 0;
     if (_bc_v1_52) { goto apical_isp_core_ops_g_ctrl0x84; }
@@ -10795,25 +10749,20 @@ apical_isp_core_ops_g_ctrl0x1a0:
     default: goto apical_isp_core_ops_g_ctrl0x84;
     }
 
-    /* fragment 56: CallSetup */
     s3 = (int32_t *)&local_18;
     s4 = -1;
     local_18 = 0;
     local_10 = s3;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(3, 88, -1, 1); /* jalr target resolved by relocation */
 
-    /* fragment 57: CallSetup */
     *(uint16_t *)((char *)s2 + 2088) = s4;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(3, 91, -1, 1); /* jalr target resolved by relocation */
 
-    /* fragment 58: CallSetup */
     *(uint16_t *)((char *)s2 + 2090) = s4;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(3, 90, -1, 1); /* jalr target resolved by relocation */
 
-    /* fragment 59: Arithmetic */
     v0 = -1;
 
-    /* fragment 60: MemoryAccess */
     *(uint32_t *)((char *)s2 + 2096) = v0;
     s0 = *(uint32_t *)((char *)s1 + 4);
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
@@ -10821,48 +10770,38 @@ apical_isp_core_ops_g_ctrl0x1a0:
     v0 = (uintptr_t)v0 | (uintptr_t)s0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 61: Branch */
     int _bc_v0_61 = v0 != 0;
     v0 = (uintptr_t *)&__might_sleep;
     if (_bc_v0_61) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
-    /* fragment 62: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 63: CallSetup */
     a0 = s0;
     a1 = s2 + 2088;
     a2 = 240;
 
 apical_isp_core_ops_g_ctrl0x284:
-    /* fragment 64: CallSetup */
     v0 = (uintptr_t *)__copy_user((void *)(int32_t *)a0, (void *)(uintptr_t)a1, a2); /* jalr target resolved by relocation */
 
-    /* fragment 65: Branch */
     s0 = 0;
     goto apical_isp_core_ops_g_ctrl0x14c;
 
 apical_isp_core_ops_g_ctrl0x29c:
-    /* fragment 66: CallSetup */
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(64); /* jalr target resolved by relocation */
 
-    /* fragment 67: Arithmetic */
     v0 = (uintptr_t)v0 >> 10;
     a0 = (uintptr_t)&stab;
     v0 = (uintptr_t)v0 & 1;
     a0 = a0;
 
-    /* fragment 68: Branch */
     v1 = 0;
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0x2d0; }
 
-    /* fragment 69: MemoryAccess */
     v1 = *(uint8_t *)((char *)a0 + 11);
     v1 = 0 < v1;
     v1 = v1 + 1;
 
 apical_isp_core_ops_g_ctrl0x2d0:
-    /* fragment 70: MemoryAccess */
     v0 = *(uint8_t *)((char *)a0 + 46);
     *(uint32_t *)((char *)s2 + 3788) = v1;
     *(uint8_t *)((char *)s2 + 3792) = v0;
@@ -10872,47 +10811,36 @@ apical_isp_core_ops_g_ctrl0x2d0:
     v0 = (uintptr_t)v0 | (uintptr_t)s0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 71: Branch */
     int _bc_v0_71 = v0 != 0;
     v0 = (uintptr_t *)&__might_sleep;
     if (_bc_v0_71) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
-    /* fragment 72: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 73: Arithmetic */
     a0 = s0;
     a1 = s2 + 3788;
 
 apical_isp_core_ops_g_ctrl0x318:
-    /* fragment 74: Branch */
     a2 = 8;
     goto apical_isp_core_ops_g_ctrl0x284;
 
 apical_isp_core_ops_g_ctrl0x320:
-    /* fragment 75: CallSetup */
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(964); /* jalr target resolved by relocation */
 
-    /* fragment 76: CallSetup */
     *(uint8_t *)((char *)s2 + 3804) = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(968); /* jalr target resolved by relocation */
 
-    /* fragment 77: CallSetup */
     *(uint8_t *)((uintptr_t)s2 + 3805) = ((uintptr_t)v0 >> 8);
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(968); /* jalr target resolved by relocation */
 
-    /* fragment 78: CallSetup */
     *(uint8_t *)((uintptr_t)s2 + 3806) = ((uintptr_t)v0 >> 16);
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(976); /* jalr target resolved by relocation */
 
-    /* fragment 79: CallSetup */
     *(uint16_t *)((uintptr_t)s2 + 3808) = ((uintptr_t)v0 & 4095);
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(980); /* jalr target resolved by relocation */
 
-    /* fragment 80: Arithmetic */
     v0 = (uintptr_t)v0 & 4095;
 
-    /* fragment 81: MemoryAccess */
     *(uint16_t *)((char *)s2 + 3810) = v0;
     s0 = *(uint32_t *)((char *)s1 + 4);
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
@@ -10920,96 +10848,75 @@ apical_isp_core_ops_g_ctrl0x320:
     v0 = (uintptr_t)v0 | (uintptr_t)s0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 82: Branch */
     int _bc_v0_82 = v0 == 0;
     v0 = (uintptr_t *)&__might_sleep;
     if (_bc_v0_82) { goto apical_isp_core_ops_g_ctrl0x398; }
 
 apical_isp_core_ops_g_ctrl0x38c:
-    /* fragment 83: Arithmetic */
     s0 = 0;
 
 apical_isp_core_ops_g_ctrl0x390:
-    /* fragment 84: Branch */
     goto apical_isp_core_ops_g_ctrl0x150;
 
 apical_isp_core_ops_g_ctrl0x398:
-    /* fragment 85: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 86: Arithmetic */
     a0 = s0;
     a1 = s2 + 3800;
 
 apical_isp_core_ops_g_ctrl0x3b8:
-    /* fragment 87: Branch */
     a2 = 12;
     goto apical_isp_core_ops_g_ctrl0x284;
 
 apical_isp_core_ops_g_ctrl0x3c0:
-    /* fragment 88: MemoryAccess */
     v0 = *(uint32_t *)((char *)s2 + 0);
     v0 = *(uint32_t *)((char *)v0 + 212);
     v0 = *(uint32_t *)((char *)v0 + 300);
 
 apical_isp_core_ops_g_ctrl0x3cc:
-    /* fragment 89: Branch */
     *(uint32_t *)((char *)s1 + 4) = v0;
     goto apical_isp_core_ops_g_ctrl0x38c;
 
-    /* fragment 90: CallSetup */
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)math_exp2)((*(uint8_t *)((char *)((char *)&stab + 0x1c))) + (*(uint8_t *)((char *)((char *)&stab + 0x1e))) + (*(uint8_t *)((char *)((char *)&stab + 0x20))), 5, 8); /* jalr target resolved by relocation */
 
-    /* fragment 91: Branch */
     *(uint32_t *)((char *)s1 + 4) = v0;
     goto apical_isp_core_ops_g_ctrl0x38c;
 
 apical_isp_core_ops_g_ctrl0x40c:
-    /* fragment 92: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 16556);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
 apical_isp_core_ops_g_ctrl0x414:
-    /* fragment 93: MemoryAccess */
     v0 = *(uint32_t *)((char *)s2 + 3760);
     v1 = *(uint32_t *)((char *)s2 + 3756);
     v0 = (uintptr_t)v0 << 16;
 
-    /* fragment 94: Branch */
     v0 = (uintptr_t)v0 | v1;
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
-    /* fragment 95: CallSetup */
     local_10 = (uint32_t *)&local_18;
     local_18 = 0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(3, 87, -1, 1); /* jalr target resolved by relocation */
 
-    /* fragment 96: StackAccess */
     a3 = local_18;
     a0 = 41;
 
-    /* fragment 97: Branch */
     v1 = 0;
     if (a3 == a0) { goto apical_isp_core_ops_g_ctrl0x46c; }
 
-    /* fragment 98: Arithmetic */
     v1 = (uintptr_t)a3 ^ 42;
     v1 = 0 < v1;
     v1 = v1 + 1;
 
 apical_isp_core_ops_g_ctrl0x46c:
-    /* fragment 99: Branch */
     *(uint32_t *)((char *)s1 + 4) = v1;
     if (v0 == 0) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
-    /* fragment 100: CallSetup */
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, (uintptr_t)"Custom Get AE strategy failure!reture value is %d,reason is %d\n", (uintptr_t)v0, (uintptr_t)a3);	/* #1129: stock 0x8e64 a3 = the reason word (sp + 24) */ /* jalr target resolved by relocation */
 
-    /* fragment 101: Branch */
     s0 = 0;
     goto apical_isp_core_ops_g_ctrl0x390;
 
-    /* fragment 102: CallSetup */
     v0 = 0;
     a0 = a1;
     v0 = v0 + 17448;
@@ -11032,20 +10939,16 @@ apical_isp_core_ops_g_ctrl0x94c:
 apical_isp_core_ops_g_ctrl0x960:
 apical_isp_core_ops_g_ctrl0x974:
 apical_isp_core_ops_g_ctrl0x9dc:
-    /* fragment 196: Branch */
     v0 = local_18;
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
-    /* fragment 197: MemoryAccess */
     v0 = *(uint32_t *)((char *)s2 + 0);
     v0 = *(uint32_t *)((char *)v0 + 212);
     v1 = *(uint32_t *)((char *)v0 + 412);
 
-    /* fragment 198: Branch */
     local_3c = 0;
     if (v1 == 0) { goto apical_isp_core_ops_g_ctrl0x84; }
 
-    /* fragment 199: MemoryAccess */
     a0 = *(uint32_t *)((char *)s2 + 16556);
     v0 = 1108;
     a1 = (uintptr_t)v0 * a0;
@@ -11057,64 +10960,49 @@ apical_isp_core_ops_g_ctrl0x9dc:
     v0 = (uintptr_t)v0 | (uintptr_t)s0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 200: Branch */
     a0 = (uintptr_t)"include/linux/kernel.h";
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xa5c; }
 
-    /* fragment 201: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 202: CallSetup */
     v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 24); /* jalr target resolved by relocation */
 
 apical_isp_core_ops_g_ctrl0xa5c:
-    /* fragment 203: Epilogue */
     /* function epilogue: restore registers and return */
 
-    /* fragment 204: Arithmetic */
     v0 = 109;
 
-    /* fragment 205: Branch */
     int _bc_s4_205 = s4 == v0;
     v0 = 132;
     if (_bc_s4_205) { goto apical_isp_core_ops_g_ctrl0xb6c; }
 
-    /* fragment 206: Branch */
     s3 = 205;
     if (s4 == v0) { goto apical_isp_core_ops_g_ctrl0xac0; }
 
-    /* fragment 207: Arithmetic */
     v0 = 83;
 
-    /* fragment 208: Branch */
     s3 = 136;
     if (s4 == v0) { goto apical_isp_core_ops_g_ctrl0xb84; }
 
-    /* fragment 209: CallSetup */
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)("%s,%d, err id: %d\n"), (uintptr_t)"apical_isp_table_g_attr", (uintptr_t)(2910), (uintptr_t)(s4)); /* jalr target resolved by relocation */
 
-    /* fragment 210: Arithmetic */
     v0 = -1;
 
-    /* fragment 211: StackAccess */
     local_3c = v0;
     s3 = 0;
     s5 = 0;
     s6 = 0;
 
-    /* fragment 212: Branch */
     s0 = 0;
     goto apical_isp_core_ops_g_ctrl0xad0;
 
 apical_isp_core_ops_g_ctrl0xac0:
-    /* fragment 213: MemoryAccess */
     v0 = *(uint32_t *)((char *)s2 + 820);
     s0 = *(uint16_t *)((char *)v0 + 4);
     s6 = *(uint16_t *)((char *)v0 + 6);
     s5 = *(uint16_t *)((char *)v0 + 8);
 
 apical_isp_core_ops_g_ctrl0xad0:
-    /* fragment 214: MemoryAccess */
     s1 = *(uint32_t *)((char *)s1 + 4);
     local_1c = s0;
     local_20 = s6;
@@ -11124,166 +11012,127 @@ apical_isp_core_ops_g_ctrl0xad0:
     v0 = (uintptr_t)v0 | (uintptr_t)s1;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 215: Branch */
     a0 = (uintptr_t)"include/linux/kernel.h";
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xb2c; }
 
-    /* fragment 216: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 217: CallSetup */
     v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_18, 24); /* jalr target resolved by relocation */
 
 apical_isp_core_ops_g_ctrl0xb2c:
-    /* fragment 218: Epilogue */
     /* function epilogue: restore registers and return */
 
-    /* fragment 219: Branch */
     v0 = local_28;
     if (s1 == 0) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
-    /* fragment 220: Arithmetic */
     s0 = (uintptr_t)s0 * s6;
 
-    /* fragment 221: Branch */
     s0 = (uintptr_t)s0 * s5;
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xc5c; }
 
-    /* fragment 222: CallSetup */
     v0 = (uintptr_t *)__kmalloc(s0, 32976); /* jalr target resolved by relocation */
 
-    /* fragment 223: Branch */
     s1 = v0;
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xb98; }
 
-    /* fragment 224: Arithmetic */
     a0 = (uintptr_t)"Failed to allocate isp table mem\n";
 
-    /* fragment 225: Branch */
     printk("Failed to allocate isp table mem\n");	/* OEM g_ctrl+0xb60 -> 0x858: printk, li s0,-1, b 0x150 (#1107) */
     s0 = -1;
     goto apical_isp_core_ops_g_ctrl0x14c;
 
 apical_isp_core_ops_g_ctrl0xb6c:
-    /* fragment 226: MemoryAccess */
     v0 = *(uint32_t *)((char *)s2 + 184);
     s3 = 46;
     s0 = readw((void __iomem *)((char *)v0 + 4));
     s6 = readw((void __iomem *)((char *)v0 + 6));
 
-    /* fragment 227: Branch */
     s5 = readw((void __iomem *)((char *)(v0) + 8));
     goto apical_isp_core_ops_g_ctrl0xad0;
 
 apical_isp_core_ops_g_ctrl0xb84:
-    /* fragment 228: MemoryAccess */
     v0 = *(uint32_t *)((char *)s2 + 544);
     s0 = *(uint16_t *)((char *)v0 + 4);
     s6 = *(uint16_t *)((char *)v0 + 6);
 
-    /* fragment 229: Branch */
     s5 = *(uint16_t *)((char *)(v0) + 8);
     goto apical_isp_core_ops_g_ctrl0xad0;
 
 apical_isp_core_ops_g_ctrl0xb98:
-    /* fragment 230: CallSetup */
     local_10 = (uint32_t *)&local_3c;
     v0 = (uintptr_t *)(uintptr_t)apical_api_calibration(s4 & 255, 1, (uintptr_t)local_2c, (uint32_t)(uintptr_t)s0, (uintptr_t)local_10); /* 5th arg = the stack slot local_10 (status), dropped by the lift */
 
-    /* fragment 231: StackAccess */
     v1 = local_3c;
 
-    /* fragment 232: Branch */
     s2 = local_2c;
     if (v1 == 0) { goto apical_isp_core_ops_g_ctrl0xbf4; }
 
-    /* fragment 233: CallSetup */
     local_10 = v1;
     v0 = (uintptr_t *)printk("%s,%d, status = %d, ret = %d\n", "apical_isp_table_g_attr", 2929, (int)(uintptr_t)v0, (int)v1);	/* OEM g_ctrl+0xbd8..0xbfc, 5th arg sw v1,16(sp) (#1107) */
 
-    /* fragment 234: Epilogue */
     /* function epilogue: restore registers and return */
     return (int64_t)v0;
 
 apical_isp_core_ops_g_ctrl0xbf4:
-    /* fragment 235: Arithmetic */
     v1 = (uintptr_t)s0 + (uintptr_t)s2;
     v0 = (uintptr_t)s0 | (uintptr_t)s2;
     v0 = (uintptr_t)v0 | v1;
 
-    /* fragment 236: MemoryAccess */
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 237: Branch */
     a0 = (uintptr_t)"include/linux/kernel.h";
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xc44; }
 
-    /* fragment 238: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 239: CallSetup */
     v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s2, (void *)(uintptr_t)s1, s0); /* jalr target resolved by relocation */
 
 apical_isp_core_ops_g_ctrl0xc44:
-    /* fragment 240: CallSetup */
     kfree((void *)(uintptr_t)s1); /* jalr target resolved by relocation */
 
-    /* fragment 241: Branch */
     s0 = 0;
     goto apical_isp_core_ops_g_ctrl0x390;
 
 apical_isp_core_ops_g_ctrl0xc5c:
-    /* fragment 242: Arithmetic */
     v1 = (uintptr_t)s0 | (uintptr_t)s1;
     v0 = (uintptr_t)(uintptr_t)s0 + (uintptr_t)s1;
     v0 = (uintptr_t)v0 | v1;
 
-    /* fragment 243: MemoryAccess */
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 244: Branch */
     int _bc_v0_244 = v0 != 0;
     v0 = (uintptr_t)s3 << 2;
     if (_bc_v0_244) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
-    /* fragment 245: CallSetup */
     s2 = *(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s2 + (uintptr_t)v0) + 0)) + 0);
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 246: Arithmetic */
     a0 = s1;
     a1 = s2;
 
-    /* fragment 247: Branch */
     a2 = s0;
     goto apical_isp_core_ops_g_ctrl0x284;
 
-    /* fragment 248: MemoryAccess */
     s0 = *(uint32_t *)((char *)s1 + 4);
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
     v0 = s0 + 24;
     v0 = (uintptr_t)v0 | (uintptr_t)s0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 249: Branch */
     a0 = (uintptr_t)"include/linux/kernel.h";
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xd00; }
 
-    /* fragment 250: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 251: CallSetup */
     v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 24); /* jalr target resolved by relocation */
 
 apical_isp_core_ops_g_ctrl0xd00:
-    /* fragment 252: Arithmetic */
     s2 = (uint32_t *)&frame_done_cond;
     v0 = 0;
     v1 = 0;
 
-    /* fragment 253: MemoryAccess */
     *(uint32_t *)((char *)((char *)&frame_done_cond)) = v0;
     *(uint32_t *)((char *)((char *)&frame_done_cond + 0x4)) = v1;
     local_3c = 0;
@@ -11304,58 +11153,45 @@ apical_isp_core_ops_g_ctrl0xd00:
     s4 = s4;
 
 apical_isp_core_ops_g_ctrl0xd54:
-    /* fragment 254: CallSetup */
     prepare_to_wait((void *)(uintptr_t)s6, (void *)(uintptr_t)&local_3c, 1); /* jalr target resolved by relocation */
 
-    /* fragment 255: MemoryAccess */
     v1 = *(uint32_t *)((char *)((char *)&frame_done_cond));
     v0 = 1;
 
-    /* fragment 256: Branch */
     int _bc_v1_256 = v1 != v0;
     v0 = *(uint32_t *)((char *)((char *)&frame_done_cond + 0x4));
     if (_bc_v1_256) { goto apical_isp_core_ops_g_ctrl0xd7c; }
 
-    /* fragment 257: Branch */
     if (v0 == 0) { goto apical_isp_core_ops_g_ctrl0xdbc; }
 
 apical_isp_core_ops_g_ctrl0xd7c:
-    /* fragment 258: MemoryAccess */
     v0 = T30_GP_TASK();
     v0 = *(uint32_t *)((char *)v0 + 4);
     v0 = *(uint32_t *)((char *)v0 + 8);
     v0 = (uintptr_t)v0 & 2;
 
-    /* fragment 259: Branch */
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xe58; }
 
-    /* fragment 260: CallSetup */
     v0 = (uintptr_t *)schedule_timeout(s0); /* jalr target resolved by relocation */
 
-    /* fragment 261: Branch */
     s0 = v0;
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xd54; }
 
 apical_isp_core_ops_g_ctrl0xda4:
-    /* fragment 262: MemoryAccess */
     s0 = *(uint32_t *)((char *)((char *)&frame_done_cond));
     v0 = *(uint32_t *)((char *)((char *)&frame_done_cond + 0x4));
     s0 = (uintptr_t)s0 ^ 1;
     s0 = (uintptr_t)s0 | (uintptr_t)v0;
 
-    /* fragment 263: Branch */
     s0 = s0 < 1;
     goto apical_isp_core_ops_g_ctrl0xdc4;
 
 apical_isp_core_ops_g_ctrl0xdbc:
 apical_isp_core_ops_g_ctrl0xdc4:
-    /* fragment 265: CallSetup */
     finish_wait((void *)(uintptr_t)&frame_done_wq, (void *)(uintptr_t)&local_3c); /* jalr target resolved by relocation */
 
-    /* fragment 266: Arithmetic */
     v0 = (uintptr_t *)&frame_done_cnt;
 
-    /* fragment 267: MemoryAccess */
     s1 = *(uint32_t *)((char *)s1 + 4);
     a0 = *(uint32_t *)((char *)((char *)&frame_done_cnt));
     a1 = *(uint32_t *)((char *)((char *)&frame_done_cnt + 0x4));
@@ -11371,77 +11207,59 @@ apical_isp_core_ops_g_ctrl0xdc4:
     v0 = (uintptr_t)v0 | (uintptr_t)s1;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 268: Branch */
     a0 = (uintptr_t)"include/linux/kernel.h";
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0x14c; }
 
-    /* fragment 269: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 270: CallSetup */
     v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_18, 24); /* jalr target resolved by relocation */
 
-    /* fragment 271: Branch */
     goto apical_isp_core_ops_g_ctrl0x150;
 
 apical_isp_core_ops_g_ctrl0xe58:
-    /* fragment 272: Branch */
     s0 = -512;
     goto apical_isp_core_ops_g_ctrl0xdc4;
 
-    /* fragment 273: CallSetup */
     s2 = (uint32_t *)&local_3c;
     local_3c = 0;
     local_10 = s2;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(1, 29, -1, 1); /* jalr target resolved by relocation */
 
-    /* fragment 274: Branch */
     a2 = 3057;
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xf58; }
 
-    /* fragment 275: CallSetup */
     local_18 = local_3c;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(1, 36, -1, 1); /* jalr target resolved by relocation */
 
-    /* fragment 276: Branch */
     a2 = 3066;
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xf58; }
 
-    /* fragment 277: CallSetup */
     local_24 = local_3c;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(1, 40, -1, 1); /* jalr target resolved by relocation */
 
-    /* fragment 278: Branch */
     a2 = 3075;
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xf58; }
 
-    /* fragment 279: CallSetup */
     local_28 = local_3c;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(3, 89, -1, 1); /* jalr target resolved by relocation */
 
-    /* fragment 280: Branch */
     a2 = 3086;
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xf58; }
 
-    /* fragment 281: CallSetup */
     local_1c = local_3c;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(6, 128, -1, 1); /* jalr target resolved by relocation */
 
-    /* fragment 282: Branch */
     a2 = 3095;
     if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xf58; }
 
-    /* fragment 283: CallSetup */
     local_20 = local_3c;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)apical_command)(6, 129, -1, 1); /* jalr target resolved by relocation */
 
-    /* fragment 284: Branch */
     a2 = 3103;
     if (v0 == 0) { goto apical_isp_core_ops_g_ctrl0xf64; }
 
 apical_isp_core_ops_g_ctrl0xf58:
 apical_isp_core_ops_g_ctrl0xf64:
-    /* fragment 287: StackAccess */
     v0 = local_3c;
     s0 = *(uint32_t *)((char *)s1 + 4);
     local_2c = v0;
@@ -11450,32 +11268,25 @@ apical_isp_core_ops_g_ctrl0xf64:
     v0 = (uintptr_t)v0 | (uintptr_t)s0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 288: Branch */
     int _bc_v0_288 = v0 != 0;
     v0 = (uintptr_t *)&__might_sleep;
     if (_bc_v0_288) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
-    /* fragment 289: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 290: Arithmetic */
     a0 = s0;
     a1 = (uint32_t *)&local_18;
 
-    /* fragment 291: Branch */
     a2 = 24;
     goto apical_isp_core_ops_g_ctrl0x284;
 
-    /* fragment 292: MemoryAccess */
     v0 = *(uint32_t *)((char *)s2 + 0);
     v0 = *(uint32_t *)((char *)v0 + 212);
     v1 = *(uint32_t *)((char *)v0 + 412);
 
-    /* fragment 293: Branch */
     s0 = 0;
     if (v1 == 0) { goto apical_isp_core_ops_g_ctrl0x390; }
 
-    /* fragment 294: MemoryAccess */
     v0 = *(uint32_t *)((char *)s2 + 16556);
     a0 = 1108;
     a1 = (uintptr_t)v0 * a0;
@@ -11486,70 +11297,53 @@ apical_isp_core_ops_g_ctrl0xf64:
     v1 = *(uint16_t *)((char *)v1 + 2);
     v0 = (uintptr_t)v0 << 16;
 
-    /* fragment 295: Branch */
     v0 = v0 + v1;
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
-    /* fragment 296: Arithmetic */
     v0 = 0;
     a0 = a1;
 
-    /* fragment 297: Branch */
     v0 = v0 + 15376;
     goto apical_isp_core_ops_g_ctrl0x4a4;
 
-    /* fragment 298: Arithmetic */
     v0 = 0;
     a0 = a1;
 
-    /* fragment 299: Branch */
     v0 = v0 + 14832;
     goto apical_isp_core_ops_g_ctrl0x4a4;
 
-    /* fragment 300: CallSetup */
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2048); /* jalr target resolved by relocation */
 
-    /* fragment 301: CallSetup */
     local_18 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2052); /* jalr target resolved by relocation */
 
-    /* fragment 302: CallSetup */
     local_19 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2056); /* jalr target resolved by relocation */
 
-    /* fragment 303: CallSetup */
     local_1a = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2060); /* jalr target resolved by relocation */
 
-    /* fragment 304: CallSetup */
     local_1b = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2080); /* jalr target resolved by relocation */
 
-    /* fragment 305: CallSetup */
     local_1c = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2084); /* jalr target resolved by relocation */
 
-    /* fragment 306: CallSetup */
     local_1e = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2088); /* jalr target resolved by relocation */
 
-    /* fragment 307: CallSetup */
     local_22 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2092); /* jalr target resolved by relocation */
 
-    /* fragment 308: CallSetup */
     local_24 = v0;
     local_20 = ~(0 | (((local_1c + local_1e) + local_22) + (uintptr_t)v0));
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2096); /* jalr target resolved by relocation */
 
-    /* fragment 309: CallSetup */
     local_26 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2096); /* jalr target resolved by relocation */
 
-    /* fragment 310: Arithmetic */
     v0 = (uintptr_t)v0 >> 8;
 
-    /* fragment 311: MemoryAccess */
     s0 = *(uint32_t *)((char *)s1 + 4);
     local_27 = v0;
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
@@ -11557,73 +11351,55 @@ apical_isp_core_ops_g_ctrl0xf64:
     v0 = (uintptr_t)v0 | (uintptr_t)s0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 312: Branch */
     int _bc_v0_312 = v0 != 0;
     v0 = (uintptr_t *)&__might_sleep;
     if (_bc_v0_312) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
-    /* fragment 313: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 314: Arithmetic */
     a0 = s0;
     a1 = (uint32_t *)&local_18;
 
-    /* fragment 315: Branch */
     a2 = 16;
     goto apical_isp_core_ops_g_ctrl0x284;
 
-    /* fragment 316: CallSetup */
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2136); /* jalr target resolved by relocation */
 
-    /* fragment 317: CallSetup */
     local_18 = (uintptr_t)v0 & 4095;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2140); /* jalr target resolved by relocation */
 
-    /* fragment 318: CallSetup */
     local_1a = (uintptr_t)v0 & 4095;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2144); /* jalr target resolved by relocation */
 
-    /* fragment 319: CallSetup */
     local_1c = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2152); /* jalr target resolved by relocation */
 
-    /* fragment 320: CallSetup */
     local_20 = (uintptr_t)v0 & 1;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2112); /* jalr target resolved by relocation */
 
-    /* fragment 321: CallSetup */
     local_24 = (uintptr_t)v0 & 1023;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2116); /* jalr target resolved by relocation */
 
-    /* fragment 322: CallSetup */
     local_26 = (uintptr_t)v0 & 1023;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2120); /* jalr target resolved by relocation */
 
-    /* fragment 323: CallSetup */
     local_28 = (uintptr_t)v0 & 4095;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2124); /* jalr target resolved by relocation */
 
-    /* fragment 324: CallSetup */
     local_2a = (uintptr_t)v0 & 4095;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2128); /* jalr target resolved by relocation */
 
-    /* fragment 325: CallSetup */
     local_2c = (uintptr_t)v0 & 4095;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2132); /* jalr target resolved by relocation */
 
-    /* fragment 326: CallSetup */
     local_2e = (uintptr_t)v0 & 4095;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2160); /* jalr target resolved by relocation */
 
-    /* fragment 327: CallSetup */
     local_30 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2160); /* jalr target resolved by relocation */
 
-    /* fragment 328: Arithmetic */
     v0 = (uintptr_t)v0 >> 8;
 
-    /* fragment 329: MemoryAccess */
     s0 = *(uint32_t *)((char *)s1 + 4);
     local_31 = v0;
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
@@ -11631,105 +11407,79 @@ apical_isp_core_ops_g_ctrl0xf64:
     v0 = (uintptr_t)v0 | (uintptr_t)s0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 330: Branch */
     int _bc_v0_330 = v0 != 0;
     v0 = (uintptr_t *)&__might_sleep;
     if (_bc_v0_330) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
-    /* fragment 331: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 332: Arithmetic */
     a0 = s0;
     a1 = (uint32_t *)&local_18;
 
-    /* fragment 333: Branch */
     a2 = 28;
     goto apical_isp_core_ops_g_ctrl0x284;
 
-    /* fragment 334: CallSetup */
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2176); /* jalr target resolved by relocation */
 
-    /* fragment 335: CallSetup */
     local_18 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2176); /* jalr target resolved by relocation */
 
-    /* fragment 336: CallSetup */
     local_1a = (uintptr_t)v0 >> 16;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2184); /* jalr target resolved by relocation */
 
-    /* fragment 337: CallSetup */
     local_1c = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2184); /* jalr target resolved by relocation */
 
-    /* fragment 338: CallSetup */
     local_1e = (uintptr_t)v0 >> 16;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2204); /* jalr target resolved by relocation */
 
-    /* fragment 339: CallSetup */
     local_20 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2248); /* jalr target resolved by relocation */
 
-    /* fragment 340: CallSetup */
     local_24 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2252); /* jalr target resolved by relocation */
 
-    /* fragment 341: CallSetup */
     local_28 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2188); /* jalr target resolved by relocation */
 
-    /* fragment 342: CallSetup */
     local_2c = (uintptr_t)v0 & 15;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2180); /* jalr target resolved by relocation */
 
-    /* fragment 343: CallSetup */
     local_2e = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2180); /* jalr target resolved by relocation */
 
-    /* fragment 344: CallSetup */
     local_30 = (uintptr_t)v0 >> 16;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2192); /* jalr target resolved by relocation */
 
-    /* fragment 345: CallSetup */
     local_32 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2192); /* jalr target resolved by relocation */
 
-    /* fragment 346: CallSetup */
     local_33 = (uintptr_t)v0 >> 8;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2196); /* jalr target resolved by relocation */
 
-    /* fragment 347: CallSetup */
     local_34 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2200); /* jalr target resolved by relocation */
 
-    /* fragment 348: CallSetup */
     local_35 = (uintptr_t)v0 & 7;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2240); /* jalr target resolved by relocation */
 
-    /* fragment 349: CallSetup */
     local_36 = (uintptr_t)v0 & 7;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2240); /* jalr target resolved by relocation */
 
-    /* fragment 350: CallSetup */
     local_37 = (uintptr_t)v0 >> 3 & 1;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2240); /* jalr target resolved by relocation */
 
-    /* fragment 351: CallSetup */
     local_38 = (uintptr_t)v0 >> 4 & 7;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2240); /* jalr target resolved by relocation */
 
-    /* fragment 352: CallSetup */
     local_39 = (uintptr_t)v0 >> 7 & 1;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2244); /* jalr target resolved by relocation */
 
-    /* fragment 353: CallSetup */
     local_3a = (uintptr_t)v0 >> 4 & 15;
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)APICAL_READ_32)(2244); /* jalr target resolved by relocation */
 
-    /* fragment 354: Arithmetic */
     v0 = (uintptr_t)v0 & 15;
 
-    /* fragment 355: MemoryAccess */
     s0 = *(uint32_t *)((char *)s1 + 4);
     local_3b = v0;
     v1 = T30_GP_ADDR_LIMIT();	/* OEM lw v1,24(gp): addr_limit (#371) */
@@ -11737,62 +11487,48 @@ apical_isp_core_ops_g_ctrl0xf64:
     v0 = (uintptr_t)v0 | (uintptr_t)s0;
     v0 = (uintptr_t)v0 & v1;
 
-    /* fragment 356: Branch */
     int _bc_v0_356 = v0 != 0;
     v0 = (uintptr_t *)&__might_sleep;
     if (_bc_v0_356) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
-    /* fragment 357: CallSetup */
     __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    /* fragment 358: Arithmetic */
     a0 = s0;
     a1 = (uint32_t *)&local_18;
 
-    /* fragment 359: Branch */
     a2 = 36;
     goto apical_isp_core_ops_g_ctrl0x284;
 
-    /* fragment 360: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 3760);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
-    /* fragment 361: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 3756);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
-    /* fragment 362: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 3844);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
-    /* fragment 363: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 3776);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
-    /* fragment 364: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 16548);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
 apical_isp_core_ops_g_ctrl0x13a0:
-    /* fragment 365: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 16536);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
 apical_isp_core_ops_g_ctrl0x13a8:
-    /* fragment 366: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 16540);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
 apical_isp_core_ops_g_ctrl0x13b0:
-    /* fragment 367: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 16532);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
-    /* fragment 368: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 16244);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
-    /* fragment 369: Branch */
     v0 = *(uint32_t *)((char *)(s2) + 3812);
     goto apical_isp_core_ops_g_ctrl0x3cc;
 
