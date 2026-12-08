@@ -22,6 +22,24 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Remaining steps checked and left as is: AF (block is never initialised in the open driver, a refresh would touch unused state), gamma (open soft gamma re-reads the 620-byte section from the new bank at every switch and re-interpolates by EV), WDR branch (wdr+blc refresh; no WDR sensor mode on T40 yet).
 - Device: Eufy .184 (sc830ai) has HLDC bypassed (TOP 0x7fd0000d bit 20 set) in both banks, so the new step stays idle there (calls 0 over 4 switches, 0 oops, stock restored); effect not device-proven on a sensor with HLDC on (no such cam).
 
+## 2026-12-08: binary-oracle generator covers more readable functions (openimp #1291; host tooling only)
+
+- Measured why functions stayed UNGEN (last night, 8 auto SoCs): NOVENDOR (no vendor function of that name: ours-only
+  helpers / infrastructure, ~3400), VENDOR_ONLY_CALLEE (~600), NOOURS (T31 238, T23 396), NORELSEC (leaf without
+  relocations, ~400), UNSUPPORTED_ARGS (64-bit results, ~100).
+- `tools/ko_emu/specgen.py`: leaves without relocations and 64-bit results (`v0v1`) are generated; one-sided callees run
+  instead of blocking the spec (vendor module functions ours inlined: `# RUN-VENDOR`; ours-only helpers and vendor-named
+  functions the vendor inlined: `# RUN-OURS`), their callees/data are checked like the function's own; our call of X
+  pairs with an imported vendor `private_X`, `foo_isra_N` / `foo_part_N` with `foo.isra.N` / `foo.part.N`, `regtrace_X`
+  with X; vendor lock wrappers are NOPs. Mutants use the real definition range (a stale inventory line picked the
+  prototype before) and never touch BUILD_BUG_ON continuation lines; sites of rounds k are distinct.
+- `tools/ko_emu/oracle_auto.py`: unit objects with `-fkeep-static-functions` (plain fallback); functions that run inside
+  another spec are mutated only in helpers-only rounds (never together with their callers), ours-only helpers are PROVEN
+  `via callers` when their mutant makes a vendor-equal caller differ; functions whose lifted body lost vendor
+  instructions (`/* asm: */`, openimp #1294) are never PROVEN. `t33_binoracle.py`: silent mutex HLE for ours.
+- T21 (open-tx-isp next 2ce7d18b8, same driver, old vs new tools): PROVEN 95 -> 135, WEAK 74 -> 109, DEVIATION 24 -> 43,
+  UNGEN 204 -> 101. T31 hand oracle blocks: 21/21 pass with the new harness. `make -C tests check`: 724 passed, 2 failed
+  (t30_tuning_ctl_check, lifted_ptr_class_check: red on next before this change, openimp #1295).
 ## 2026-12-12: T30 isp/i2c bus sample callbacks are real functions (openimp #1304, lift fix)
 
 - `apical_sbus_isp_init` / `apical_sbus_i2c_init` stored the raw ko text offsets (0x1e2fc/0x1e1f0, 0x1e3c0/0x1e510) as `read_sample`/`write_sample`; any bus access would have jumped to a bogus address. The four OEM callbacks (tx-isp-t30.ko with symbols: `isp_io_write_sample` 0x1d910, `isp_io_read_sample` 0x1da1c, `i2c_io_read_sample` 0x1dae0, `i2c_io_write_sample` 0x1dc30; lift offsets +0x8e0) are now lifted in readable C and their addresses are stored, like `apical_sbus_spi_init`. The OEM `I2C_write`/`I2C_read` (ko 0x3c8/0x408) are printk-only stubs returning 0 and are mirrored.
