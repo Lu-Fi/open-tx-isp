@@ -9148,7 +9148,7 @@ int32_t tx_isp_vin_reset(void *arg1)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000001f70 origin=model_output original=video_input_cmd_show */
+/* OEM video_input_cmd_show (ko 0x1f70) */
 int video_input_cmd_show(struct seq_file *m, void *v)
 {
 	/*
@@ -16324,16 +16324,17 @@ uint32_t sensor_set_digital_gain(uint32_t a0, uint32_t a1)
 	return (u32)(uintptr_t)core;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010aa0 origin=model_output original=sensor_get_normal_fps */
+/* OEM sensor_get_normal_fps (ko 0x10aa0) */
 uint32_t sensor_get_normal_fps(void)
 {
+	struct tx_isp_t30_core_sensor_view *core = (struct tx_isp_t30_core_sensor_view *)ispcore;
 	uint32_t val;
 	uint32_t lo;
 	uint32_t hi;
 	uint32_t rem;
 	uint32_t q;
 
-	val = *(uint32_t *)((char *)ispcore + 0x12c);
+	val = core->fps;
 	lo = val & 0xffff;
 	hi = val >> 16;
 	rem = hi % lo;
@@ -31955,9 +31956,7 @@ uint32_t cmos_move_exposure_history(uint32_t *arg1)
 /* OEM cmos_fsm_process_interrupt (ko 0x25b1c); register/field accesses converted to named struct fields */
 uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
 {
-    int *i = 0;
 	uint32_t *result = 7;
-	int32_t *s0 = arg1;
 	struct t20_fsm_cmos *cmos = (struct t20_fsm_cmos *)arg1;
 	void *s1 = *(void **)arg1;
 	uint32_t a1 = (uint32_t)(uint8_t)arg2;
@@ -32637,11 +32636,11 @@ int32_t defect_pixel_update(int32_t *fsm_words)
 	return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000026c90 origin=model_output original=mesh_shading_modulate_strength */
+/* OEM mesh_shading_modulate_strength (ko 0x26c90) */
 int32_t mesh_shading_modulate_strength(int32_t *arg1)
 {
-	int32_t *base = (int32_t *)*arg1;
-	int32_t sum = base[0x2cc / 4] + base[0x2d0 / 4] + base[0x2d4 / 4];
+	struct t20_isp_ctx *isp = *(struct t20_isp_ctx **)arg1;
+	int32_t sum = isp->cmos.sensor_again_log2 + isp->cmos.sensor_dgain_log2 + isp->cmos.isp_dgain_log2;
 	int32_t mod = calc_modulation_u16((sum >> 8) & 0xffff,
 				      _GET_MOD_ENTRY16_PTR(0xca),
 				      _GET_ROWS(0xca));
@@ -36913,7 +36912,7 @@ int32_t dis_fsm_process_event(int32_t *fsm, int32_t event)
 	}
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002fe70 origin=model_output original=matrix_yuv_fsm_clear */
+/* OEM matrix_yuv_fsm_clear (ko 0x2fe70) */
 int32_t matrix_yuv_fsm_clear(void *arg1)
 {
 	uint8_t *p = (uint8_t *)arg1;
@@ -40317,36 +40316,23 @@ int32_t noise_reduction_update(struct noise_reduction_fsm_state *state)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000035dc0 origin=model_output original=histogramspace_to_gamma_space */
-uint32_t histogramspace_to_gamma_space(int32_t arg1)
+/* OEM histogramspace_to_gamma_space (ko 0x35dc0) */
+uint32_t histogramspace_to_gamma_space(int32_t value)
 {
-    int32_t len;
-    int32_t len_minus_1;
-    uint32_t divisor;
-    int32_t quotient;
+	int32_t len = _GET_LEN(11);
+	uint32_t divisor;
 
-    len = _GET_LEN(11);
-    if (len == 0)
-        goto fallback;
+	if (len != 0 && (uint32_t)(len - 1) < 257) {
+		divisor = 256 / (uint32_t)(len - 1);
+		if (divisor != 0)
+			return (uint32_t)(value / (int32_t)(divisor & 0xff));
+	}
 
-    len_minus_1 = len - 1;
-    if ((uint32_t)len_minus_1 >= 257)
-        goto fallback;
+	len = _GET_LEN(11);
+	if ((uint32_t)(len - 1) < 257)
+		return 0;
 
-    divisor = 256 / (uint32_t)len_minus_1;
-    if (divisor == 0)
-        goto fallback;
-
-    quotient = arg1 / (int32_t)(divisor & 0xff);
-    return (uint32_t)quotient;
-
-fallback:
-    len = _GET_LEN(11);
-    len_minus_1 = len - 1;
-    if ((uint32_t)len_minus_1 < 257)
-        return 0;
-
-    return (uint32_t)(arg1 * (int32_t)((len >> 8) & 0xff));
+	return (uint32_t)(value * (int32_t)((len >> 8) & 0xff));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000035e88 origin=model_output original=au_read_histogram */
