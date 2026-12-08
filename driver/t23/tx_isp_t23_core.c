@@ -33239,16 +33239,13 @@ apical_isp_core_ops_s_ctrl0x17c:
 
     v0 = v0 + 12;
 
-    v0 = (uintptr_t *)&private_copy_from_user;
     if (a0 != a1) { goto apical_isp_core_ops_s_ctrl0x1404; }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(&local_420, *(uint32_t *)((char *)(s1) + 4), 6);
 
-    v0 = (uintptr_t *)&tisp_s_rgb_coefft;
     a1 = (uint32_t *)&local_420;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_s_rgb_coefft;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
     int _bc_a0_63 = a0 == v0;
@@ -33317,7 +33314,6 @@ apical_isp_core_ops_s_ctrl0x1dc:
     v0 = 0x8000025;
 
     int _bc_a0_87 = a0 != v0;
-    v0 = (uintptr_t *)&slock_af_hist;
     if (_bc_a0_87) { goto apical_isp_core_ops_s_ctrl0x1404; }
 
     /* apical_isp_expr_s_ctrl.isra.33 is compiled out (see there); the
@@ -33329,7 +33325,6 @@ apical_isp_core_ops_s_ctrl0x1dc:
 
 apical_isp_core_ops_s_ctrl0x278:
     int _bc_a0_90 = a0 == v0;
-    v0 = (uintptr_t *)&tisp_s_max_isp_dgain;
     if (_bc_a0_90) { goto apical_isp_core_ops_s_ctrl0xbdc; }
 
     v0 = 0x800002a;
@@ -33402,16 +33397,13 @@ apical_isp_core_ops_s_ctrl0x318:
     v0 = v0 + 57;
 
     int _bc_a0_118 = a0 != v0;
-    v0 = (uintptr_t *)&private_copy_from_user;
     if (_bc_a0_118) { goto apical_isp_core_ops_s_ctrl0x1404; }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(&local_420, *(uint32_t *)((char *)(a1) + 4), 1);
 
-    v0 = (uintptr_t *)&tisp_set_defog_strength;
     a1 = (uint32_t *)&local_420;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_set_defog_strength;
     goto apical_isp_core_ops_s_ctrl0x11b0;
 
 apical_isp_core_ops_s_ctrl0x354:
@@ -33519,22 +33511,18 @@ apical_isp_core_ops_s_ctrl0x410:
     if (v1 != 0) { goto apical_isp_core_ops_s_ctrl0x80c; }
 
     int _bc_a0_157 = a0 == v0;
-    v0 = (uintptr_t *)&tisp_s_defog_enable;
     if (_bc_a0_157) { goto apical_isp_core_ops_s_ctrl0xef4; }
 
     v0 = 0x80000a6;
 
     int _bc_a0_159 = a0 != v0;
-    v0 = (uintptr_t *)&private_copy_from_user;
     if (_bc_a0_159) { goto apical_isp_core_ops_s_ctrl0x1404; }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(&local_420, *(uint32_t *)((char *)(a1) + 4), 64);
 
-    v0 = (uintptr_t *)&tisp_set_csc_attr;
     a1 = (uint32_t *)&local_420;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_set_csc_attr;
     goto apical_isp_core_ops_s_ctrl0x11b0;
 
 apical_isp_core_ops_s_ctrl0x478:
@@ -33564,7 +33552,6 @@ apical_isp_core_ops_s_ctrl0x4a4:
     v0 = v0 + 227;
 
     int _bc_a0_173 = a0 != v0;
-    v0 = (uintptr_t *)&private_copy_from_user;
     if (_bc_a0_173) { goto apical_isp_core_ops_s_ctrl0x1404; }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(&local_420, *(uint32_t *)((char *)(s1) + 4), 20);
@@ -33611,17 +33598,14 @@ apical_isp_core_ops_s_ctrl0x500:
     v0 = v0 + 230;
 
     int _bc_a0_188 = a0 != v0;
-    v0 = (uintptr_t *)&tisp_s_ev_start;
     if (_bc_a0_188) { goto apical_isp_core_ops_s_ctrl0x1404; }
 
     a1 = *(uint32_t *)((char *)a1 + 4);
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_s_ev_start;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
 apical_isp_core_ops_s_ctrl0x55c:
-    v0 = (uintptr_t *)&slock_af_hist;
     if (a0 == v1) { goto apical_isp_core_ops_s_ctrl0x6c0; }
 
     v0 = 0x8000100;
@@ -33648,16 +33632,13 @@ apical_isp_core_ops_s_ctrl0x57c:
     v0 = v0 + 258;
 
     int _bc_a0_201 = a0 != v0;
-    v0 = (uintptr_t *)&private_copy_from_user;
     if (_bc_a0_201) { goto apical_isp_core_ops_s_ctrl0x1404; }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(&local_420, *(uint32_t *)((char *)(a1) + 4), 3);
 
-    v0 = (uintptr_t *)&tisp_set_bcsh_fixed_contrast;
     a1 = (uint32_t *)&local_420;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_set_bcsh_fixed_contrast;
     goto apical_isp_core_ops_s_ctrl0x11b0;
 
 apical_isp_core_ops_s_ctrl0x5c8:
@@ -33751,12 +33732,10 @@ apical_isp_core_ops_s_ctrl0x664:
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_copy_from_user)(&local_420);
 
-    v0 = (uintptr_t *)&tisp_s_module_control;
 
     a1 = local_420;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_s_module_control;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
 apical_isp_core_ops_s_ctrl0x6c0:
@@ -33782,12 +33761,10 @@ apical_isp_core_ops_s_ctrl0x6cc:
     *(uint32_t *)((char *)s1 + 372) = s3;
     if (v1 != v0) { goto apical_isp_core_ops_s_ctrl0x784; }
 
-    v0 = (uintptr_t *)&tisp_lsc_hvflip;
 
     a1 = *(uint32_t *)((char *)s1 + 292);
     a2 = *(uint32_t *)((char *)s1 + 296);
 
-    v0 = (uintptr_t *)&tisp_lsc_hvflip;
     if (s2 != v1) { goto apical_isp_core_ops_s_ctrl0x71c; }
 
     goto apical_isp_core_ops_s_ctrl0x744;
@@ -33897,11 +33874,9 @@ apical_isp_core_ops_s_ctrl0x858:
     s0 = (uintptr_t)v0 | (uintptr_t)s0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_s_mscaler_hvflip_mask)(0, (uintptr_t)v0 | (uintptr_t)s0);
 
-    v0 = (uintptr_t *)&tisp_hv_flip_enable;
     a1 = s0;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_hv_flip_enable;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
 apical_isp_core_ops_s_ctrl0x88c:
@@ -33922,9 +33897,7 @@ apical_isp_core_ops_s_ctrl0x8a8:
     a1 = *(uint32_t *)((char *)a1 + 4);
     v1 = *(uint32_t *)((char *)v0 + 212);
     a0 = 1;
-    v0 = (uintptr_t *)&isp_printf;
 
-    v0 = (uintptr_t *)&isp_printf;
     if (a1 != a0) { goto apical_isp_core_ops_s_ctrl0x8f0; }
 
     a1 = (uint32_t *)"@@@ isp bypass disable @@@\n";
@@ -33974,14 +33947,12 @@ apical_isp_core_ops_s_ctrl0x950:
     v0 = 8209;
 
     int _bc_v1_298 = v1 == v0;
-    v0 = (uintptr_t *)&tisp_set_saturation;
     if (_bc_v1_298) { goto apical_isp_core_ops_s_ctrl0x1418; }
 
     a1 = *(uint8_t *)((char *)s1 + 4);
     *(uint32_t *)((char *)s0 + 16528) = a1;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_set_saturation;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
     v0 = *(uint32_t *)((char *)v0 + 212);
@@ -33989,14 +33960,12 @@ apical_isp_core_ops_s_ctrl0x950:
     v0 = 8209;
 
     int _bc_v1_302 = v1 == v0;
-    v0 = (uintptr_t *)&tisp_set_brightness;
     if (_bc_v1_302) { goto apical_isp_core_ops_s_ctrl0x1418; }
 
     a1 = *(uint8_t *)((char *)s1 + 4);
     *(uint32_t *)((char *)s0 + 16532) = a1;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_set_brightness;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
 apical_isp_core_ops_s_ctrl0x9a4:
@@ -34006,14 +33975,12 @@ apical_isp_core_ops_s_ctrl0x9a4:
     v0 = 8209;
 
     int _bc_v1_306 = v1 == v0;
-    v0 = (uintptr_t *)&tisp_set_contrast;
     if (_bc_v1_306) { goto apical_isp_core_ops_s_ctrl0x1418; }
 
     a1 = *(uint8_t *)((char *)s1 + 4);
     *(uint32_t *)((char *)s0 + 16524) = a1;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_set_contrast;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
 apical_isp_core_ops_s_ctrl0x9d0:
@@ -34023,14 +33990,12 @@ apical_isp_core_ops_s_ctrl0x9d0:
     v0 = 8209;
 
     int _bc_v1_310 = v1 == v0;
-    v0 = (uintptr_t *)&tisp_set_sharpness;
     if (_bc_v1_310) { goto apical_isp_core_ops_s_ctrl0x1418; }
 
     a1 = *(uint8_t *)((char *)s1 + 4);
     *(uint32_t *)((char *)s0 + 16236) = a1;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_set_sharpness;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
     v0 = *(uint32_t *)((char *)s1 + 4);
@@ -34062,12 +34027,10 @@ apical_isp_core_ops_s_ctrl0xa40:
 
 apical_isp_core_ops_s_ctrl0xa54:
     a1 = local_420;
-    v0 = (uintptr_t *)&tisp_set_fps;
     *(uint32_t *)((char *)s0 + 16544) = a1;
     a0 = 0;
     *(uint32_t *)((char *)s2 + 300) = a1;
 
-    v0 = (uintptr_t *)&tisp_set_fps;
     goto apical_isp_core_ops_s_ctrl0x12ec;
 
 apical_isp_core_ops_s_ctrl0xa70:
@@ -34086,7 +34049,6 @@ apical_isp_core_ops_s_ctrl0xa70:
     goto apical_isp_core_ops_s_ctrl0x141c;
 
 apical_isp_core_ops_s_ctrl0xa98:
-    v0 = (uintptr_t *)&slock_af_hist;
 
     a0 = *(uint32_t *)((char *)a1 + 4);
 
@@ -34095,7 +34057,6 @@ apical_isp_core_ops_s_ctrl0xa98:
     goto apical_isp_core_ops_s_ctrl0x13f4;
 
 apical_isp_core_ops_s_ctrl0xaa8:
-    v0 = (uintptr_t *)&slock_af_hist;
     a0 = a1 + 4;
 
     v0 = (uintptr_t *)&slock_af_hist + 24912; /* lifted .text ref, kept for the unit layout */
@@ -34105,7 +34066,6 @@ apical_isp_core_ops_s_ctrl0xaa8:
     a1 = *(uint32_t *)((char *)a1 + 4);
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_set_ae_freeze;
     goto apical_isp_core_ops_s_ctrl0x1218;
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_copy_from_user)(&local_4d0);
@@ -34165,7 +34125,6 @@ apical_isp_core_ops_s_ctrl0xb44:
 apical_isp_core_ops_s_ctrl0xb68:
     local_420 = v0;
     v0 = local_4d4;
-    a0 = (uintptr_t *)&local_10;
     local_424 = v0;
     v0 = local_4d6;
     local_428 = v0;
@@ -34195,14 +34154,12 @@ apical_isp_core_ops_s_ctrl0xba8:
     a1 = *(uint32_t *)((char *)a1 + 4);
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_s_max_again;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
 apical_isp_core_ops_s_ctrl0xbdc:
     a1 = *(uint32_t *)((char *)a1 + 4);
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_s_max_isp_dgain;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_s_Hilightdepress)(0);
@@ -34231,7 +34188,6 @@ apical_isp_core_ops_s_ctrl0xc14:
     v0 = a1 < 256;
 
     int _bc_v0_372 = v0 != 0;
-    v0 = (uintptr_t *)&tisp_set_ae_comp;
     if (_bc_v0_372) { goto apical_isp_core_ops_s_ctrl0xc58; }
 
     a1 = (uint32_t *)"AE COMP Value set overflow!\n";
@@ -34242,14 +34198,12 @@ apical_isp_core_ops_s_ctrl0xc14:
 apical_isp_core_ops_s_ctrl0xc58:
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_set_ae_comp;
     goto apical_isp_core_ops_s_ctrl0x1030;
 
 apical_isp_core_ops_s_ctrl0xc64:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(&local_420, *(uint32_t *)((char *)(a1) + 4), 40);
 
     v0 = 0;
-    a0 = (uintptr_t *)&local_10;
 
 apical_isp_core_ops_s_ctrl0xc84:
     v1 = v0 < 28;
@@ -34357,7 +34311,6 @@ apical_isp_core_ops_s_ctrl0xdf0:
     goto apical_isp_core_ops_s_ctrl0x141c;
 
 apical_isp_core_ops_s_ctrl0xe24:
-    v0 = (uintptr_t *)&slock_af_hist;
 
     a0 = *(uint32_t *)((char *)a1 + 4);
 
@@ -34376,7 +34329,6 @@ apical_isp_core_ops_s_ctrl0xe40:
     v0 = a1 < 256;
 
     int _bc_v0_417 = v0 != 0;
-    v0 = (uintptr_t *)&tisp_s_3dns_ratio;
     if (_bc_v0_417) { goto apical_isp_core_ops_s_ctrl0xe60; }
 
 apical_isp_core_ops_s_ctrl0xe50:
@@ -34389,13 +34341,11 @@ apical_isp_core_ops_s_ctrl0xe58:
 apical_isp_core_ops_s_ctrl0xe60:
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_s_3dns_ratio;
     goto apical_isp_core_ops_s_ctrl0xe80;
 
     v0 = a1 < 256;
 
     int _bc_v0_423 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_s_2dns_ratio;
     if (_bc_v0_423) { goto apical_isp_core_ops_s_ctrl0xe50; }
 
     a0 = 0;
@@ -34407,10 +34357,8 @@ apical_isp_core_ops_s_ctrl0xe80:
     if (v0 >= 0) { goto apical_isp_core_ops_s_ctrl0x141c; }
 
     a1 = (uint32_t *)"Set Ratio failure!!!\n";
-    v0 = (uintptr_t *)&isp_printf;
     a0 = 1;
 
-    v0 = (uintptr_t *)&isp_printf;
     goto apical_isp_core_ops_s_ctrl0x12ec;
 
 apical_isp_core_ops_s_ctrl0xea8:
@@ -34422,19 +34370,16 @@ apical_isp_core_ops_s_ctrl0xea8:
     goto apical_isp_core_ops_s_ctrl0x141c;
 
 apical_isp_core_ops_s_ctrl0xee0:
-    v0 = (uintptr_t *)&tisp_s_adr_enable;
 
     a1 = *(uint32_t *)((char *)a1 + 4);
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_s_adr_enable;
     goto apical_isp_core_ops_s_ctrl0x1218;
 
 apical_isp_core_ops_s_ctrl0xef4:
     a1 = *(uint32_t *)((char *)a1 + 4);
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_s_defog_enable;
     goto apical_isp_core_ops_s_ctrl0x1218;
 
 apical_isp_core_ops_s_ctrl0xf04:
@@ -34491,7 +34436,6 @@ apical_isp_core_ops_s_ctrl0x100c:
     v0 = a1 < 256;
 
     int _bc_v0_456 = v0 != 0;
-    v0 = (uintptr_t *)&tisp_set_bcsh_hue;
     if (_bc_v0_456) { goto apical_isp_core_ops_s_ctrl0x1028; }
 
     a1 = (uint32_t *)"BCSH Hue Value set overflow!\n";
@@ -34621,7 +34565,6 @@ apical_isp_core_ops_s_ctrl0x11c0:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(&local_420, *(uint32_t *)((char *)(a1) + 4), 20);
 
     int _bc_v0_499 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_s_mscaler_mask_block_attr;
     if (_bc_v0_499) { goto apical_isp_core_ops_s_ctrl0x120c; }
 
     a2 = 0;
@@ -34659,11 +34602,9 @@ apical_isp_core_ops_s_ctrl0x1228:
     goto apical_isp_core_ops_s_ctrl0x1330;
 
 apical_isp_core_ops_s_ctrl0x1258:
-    v0 = (uintptr_t *)&tisp_s_osd_attr;
     a1 = (uint32_t *)&local_420;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_s_osd_attr;
     goto apical_isp_core_ops_s_ctrl0x12ec;
 
 apical_isp_core_ops_s_ctrl0x126c:
@@ -34679,11 +34620,9 @@ apical_isp_core_ops_s_ctrl0x126c:
     goto apical_isp_core_ops_s_ctrl0x1330;
 
 apical_isp_core_ops_s_ctrl0x129c:
-    v0 = (uintptr_t *)&tisp_s_osd_block_attr;
     a1 = (uint32_t *)&local_420;
     a0 = 0;
 
-    v0 = (uintptr_t *)&tisp_s_osd_block_attr;
     goto apical_isp_core_ops_s_ctrl0x12ec;
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_copy_from_user)(&local_420);
@@ -34698,7 +34637,6 @@ apical_isp_core_ops_s_ctrl0x129c:
     goto apical_isp_core_ops_s_ctrl0x1330;
 
 apical_isp_core_ops_s_ctrl0x12dc:
-    v0 = (uintptr_t *)&tisp_s_draw_block_attr;
     a1 = (uint32_t *)&local_420;
     a0 = 0;
 
@@ -34728,7 +34666,6 @@ apical_isp_core_ops_s_ctrl0x1340:
     v0 = local_420;
 
     int _bc_v0_531 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_switch_bin;
     if (_bc_v0_531) { goto apical_isp_core_ops_s_ctrl0x1378; }
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_switch_bin)(&local_420);
