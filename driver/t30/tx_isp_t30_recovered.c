@@ -18826,9 +18826,7 @@ ldc_core_ops_init0xe4:
 
     v0 = *(uint32_t *)((char *)((char *)&ldc_user_params));
 
-    int _bc_v0_21 = v0 != 0;
-    v0 = (uintptr_t *)&memset;
-    if (_bc_v0_21) { goto ldc_core_ops_init0x1cc; }
+    if (v0 != 0) { goto ldc_core_ops_init0x1cc; }	/* parameters already loaded */
 
     s1 = *(uint32_t *)((char *)(s0) + 272);
     memset(local_18, 0, 64);
@@ -18844,19 +18842,13 @@ ldc_core_ops_init0xe4:
     v0 = *(uint32_t *)((char *)v0 + 40);
     s1 = *(uint32_t *)((char *)v0 + 48);
     s3 = *(uint32_t *)((char *)v0 + 52);
-    (void)0;
     a1 = *(uint32_t *)((char *)s0 + 508);
 
-    v0 = (uintptr_t *)&__kmalloc;
     if (a1 != 0) { goto ldc_core_ops_init0x230; }
 
-    v0 = (uintptr_t *)__kmalloc(s1, 208);
-
-    a1 = v0;
-
-    int _bc_v0_31 = v0 != 0;
-    *(uint32_t *)((char *)s0 + 508) = v0;
-    if (_bc_v0_31) { goto ldc_core_ops_init0x230; }
+    a1 = (uint32_t *)__kmalloc(s1, 208);
+    *(uint32_t *)((char *)s0 + 508) = a1;
+    if (a1 != 0) { goto ldc_core_ops_init0x230; }	/* gfp 208, sized by the file */
 
     s1 = (uintptr_t)s1 >> 10;
     s1 = ((uintptr_t)s3 << 22) + (uintptr_t)s1;
@@ -18869,12 +18861,9 @@ ldc_core_ops_init0x1d0:
     spin_lock_irqsave((spinlock_t *)((char *)s0 + 476), irq_flags);
 
     a2 = *(uint32_t *)((char *)s0 + 376);
-    v1 = (uintptr_t)&private_spin_unlock_irqrestore;
-    v0 = 2;
     a0 = (uintptr_t)((char *)s0 + 476);	/* #375: byte offset (OEM addiu a0,s0,476) */
 
-    v1 = (uintptr_t)&private_spin_unlock_irqrestore;
-    if (a2 == v0) { goto ldc_core_ops_init0x354; }
+    if (a2 == 2) { goto ldc_core_ops_init0x354; }	/* state 2 (initialised) -> 3 */
 
     s2 = -1;
     private_spin_unlock_irqrestore((spinlock_t *)a0, irq_flags);
@@ -18896,10 +18885,8 @@ ldc_core_ops_init0x230:
     s3 = (uint32_t *)((uintptr_t)s3 - 1);	/* #375: counter, not a pointer step */
 
     s1 = (uintptr_t)s1 + (uintptr_t)s3;
-    if (a2 != v0) { goto ldc_core_ops_init0x284; }
-
     v1 = a2 >> 2;
-    if (s1 == 0) { goto ldc_core_ops_init0x2b0; }
+    if (a2 == v0 && s1 == 0) { goto ldc_core_ops_init0x2b0; }	/* header size matches and the file is < 4 GiB */
 
 ldc_core_ops_init0x284:
     printk("%s", "flags is error; LDC will use default parameter!\n");
@@ -18913,7 +18900,6 @@ ldc_core_ops_init0x298:
 ldc_core_ops_init0x2b0:
     v0 = a1 + 24;
     v1 = v1 << 2;
-    t0 = 0;
 
     *(uint32_t *)((char *)((char *)&ldc_user_params)) = v0;
     a3 = a1;
@@ -18926,12 +18912,11 @@ ldc_core_ops_init0x2d0:
 
     v1 = *(uint32_t *)((char *)a1 + 20);
 
-    a0 = (uintptr_t)&tx_isp_platform_device;
     if (v1 == v0) { goto ldc_core_ops_init0x324; }
 
     printk("%s", "crc is error; LDC will use default parameter!\n");
 
-    *(uint32_t *)((char *)s4 + 0) = 0;
+    *(uint32_t *)((char *)s4 + 0) = 0;	/* s4 = &ldc_user_params */
     goto ldc_core_ops_init0x298;
 
 ldc_core_ops_init0x300:
@@ -18952,7 +18937,6 @@ ldc_core_ops_init0x324:
     ldc_params_nums = a2 / 1104;
     memcpy((void *)ldc_params_version, (void *)(uintptr_t)a1, 16);
 
-    v0 = (uintptr_t *)&arch_local_irq_save;
     goto ldc_core_ops_init0x1d0;
 
 ldc_core_ops_init0x354:
@@ -18962,13 +18946,8 @@ ldc_core_ops_init0x354:
     goto ldc_core_ops_init0xbc;
 
 ldc_core_ops_init0x368:
-    v1 = 4;
-
-    int _bc_v0_62 = v0 != v1;
-    v0 = 65536;
-    if (_bc_v0_62) { goto ldc_core_ops_init0x380; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ldc_frame_channel_streamoff)(*(uint32_t *)((char *)(a0) + 204));
+    if (v0 == 4)	/* streaming: stop the frame channel first */
+        ((uintptr_t (*)(uintptr_t))(uintptr_t)ldc_frame_channel_streamoff)(*(uint32_t *)((char *)(a0) + 204));
 
 ldc_core_ops_init0x380:
     spin_lock_irqsave((spinlock_t *)((char *)s0 + 476), irq_flags);
