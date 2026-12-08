@@ -32077,8 +32077,8 @@ uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
 	/*
 	 * #620: the OEM (SDK ko 0x253bc: addiu a0,s0,76; addiu a1,sp,16;
 	 * li a2,24) stores the six frame values from one stack block (time,
-	 * again, dgain, isp gain, long time, short time) to cmos+0x4c..0x63,
-	 * so cmos+0x58 is the ISP gain that source 0 writes to register 0x1a0.
+	 * again, dgain, isp gain, long time, short time) to cmos offsets 0x4c..0x63,
+	 * so cmos offset 0x58 is the ISP gain that source 0 writes to register 0x1a0.
 	 * The lift copied to +0x54 and from &var_58 alone, relying on six
 	 * separate locals being laid out in that order (device: 0x1a0 = 0).
 	 */
