@@ -500,10 +500,55 @@ def sites(line):
     return out
 
 
+def def_range(lines, func, hint=0):
+    """(first, last) 0-based line indices of the DEFINITION of FUNC (header line .. closing brace), the one nearest to
+    the 1-based HINT; None when there is none.  A prototype ('NAME(..);') never counts (openimp #1291: a stale inventory
+    line made the old search take the prototype, and the mutants landed in whatever function followed it)."""
+    rx = re.compile(r'^[A-Za-z_][^;{}()=]*\b%s\s*\(' % re.escape(func)); found = []
+    for i, l in enumerate(lines):
+        if not rx.match(l):
+            continue
+        tail = ' '.join(lines[i:i + 12]); k = tail.index('(', rx.match(l).end() - 1); depth = 0
+        for q in range(k, len(tail)):
+            depth += {'(': 1, ')': -1}.get(tail[q], 0)
+            if depth == 0:
+                break
+        rest = re.sub(r'__attribute__\s*\(\(.*?\)\)|__asm__\s*\(".*?"\)|\b(__\w+|notrace|noinline)\b', '', tail[q + 1:]).lstrip()
+        if rest.startswith('{'):
+            found.append(i)
+    if not found:
+        return None
+    first = min(found, key=lambda x: abs(x + 1 - hint)) if hint else found[0]
+    depth = 0; seen = False
+    for j in range(first, len(lines)):
+        code = re.sub(r'"(\\.|[^"\\])*"|\'(\\.|[^\'\\])*\'|//.*', '', lines[j])
+        depth += code.count('{') - code.count('}'); seen = seen or '{' in code
+        if seen and depth <= 0:
+            return first, j
+    return None
+
+
 def mutate(a):
     lines = open(a.src, errors='replace').read().split('\n')
+    rg = def_range(lines, a.func, a.line)
+    if rg is None:
+        print('NODEF'); return 3
+    a.line, a.lines = rg[0] + 1, rg[1] - rg[0] + 1      # the real definition, not the (maybe stale) inventory line
     cand = []
+    skip = set(); i = 0                     # every line of a multi-line BUILD_BUG_ON / static_assert (#1291: the second
+    while i < len(lines):                   # line 'offsetof(..) != 0x64);' was mutated and broke the build)
+        if re.search(r'\bBUILD_BUG_ON\w*\b|\b_?[Ss]tatic_assert\b', lines[i]):
+            depth = 0; j = i
+            while j < len(lines):
+                depth += lines[j].count('(') - lines[j].count(')'); skip.add(j)
+                if depth <= 0 and ';' in lines[j]:
+                    break
+                j += 1
+            i = j
+        i += 1
     for ln in range(a.line - 1, min(len(lines), a.line - 1 + a.lines)):
+        if ln in skip:
+            continue
         if ln == a.line - 1 and '{' not in lines[ln]:
             pass
         for st, en, i, rep in sites(lines[ln]):
@@ -517,7 +562,7 @@ def mutate(a):
     k = a.k
     if k >= len(cand):
         print('NOSITE'); return 3
-    step = max(1, len(cand) // (a.n if a.n else 4)); ln, st, en, i, rep = cand[(k * step + k) % len(cand)]
+    step = max(1, len(cand) // (a.n if a.n else 4)); ln, st, en, i, rep = cand[(k * step) % len(cand)]   # distinct sites for k < n (was k*step+k: k 0 and 1 hit one site)
     old = lines[ln][st:en]
     if rep is None:
         rep = str(int(old, 0) + 1)

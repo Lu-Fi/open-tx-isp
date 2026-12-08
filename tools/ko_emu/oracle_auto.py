@@ -88,14 +88,12 @@ def main():
     only = set(filter(None, a.only.split(',')))
     stext = open(src, errors='replace').read().split('\n')
 
-    def fixline(r):      # the inventory line is stale after edits of the unit (openimp #1051): search the definition
-        ln = int(r['line'])
-        if re.search(r'\b%s\s*\(' % re.escape(r['function']), ' '.join(stext[max(0, ln - 2):ln + 4])):
-            return r
-        for i, l in enumerate(stext):
-            if re.match(r'^[A-Za-z_][^;{}()=]*\b%s\s*\(' % re.escape(r['function']), l):
-                return dict(r, line=str(i + 1))
-        return r
+    sys.path.insert(0, HERE)
+    from specgen import def_range
+
+    def fixline(r):      # the inventory line is stale after edits of the unit (openimp #1051): the real definition
+        rg = def_range(stext, r['function'], int(r['line']))     # (never a prototype line, openimp #1291)
+        return dict(r, line=str(rg[0] + 1), lines=str(rg[1] - rg[0] + 1)) if rg else r
     rows = [fixline(r) for r in rows]
     rows = [dict(r, src=src) for r in rows if (r['status'] != 'machine' and (a.all or r['status'] == 'readable' or r['function'] in only)) and (not only or r['function'] in only)]
     obj = build_obj(a, a.tree, a.work, a.unit); wd = '%s/%s.specs' % (a.work, a.unit); os.makedirs(wd, exist_ok=True)
@@ -129,6 +127,10 @@ def main():
                 break
             bad = {int(x) for x in re.findall(r'%s\.c:(\d+):\d+: error' % re.escape(a.unit), out)}
             mutated = {int(d.split(':')[0]) for _fn, d in done}
+            # a failed BUILD_BUG_ON names no source line (the assert symbol carries __COUNTER__), only "In function 'F'":
+            # revert the mutants of F
+            for fx in re.findall(r"In function .(\w+).:", out):
+                bad |= {int(d.split(':')[0]) for fn_, d in done if fn_ == fx}
             if not bad & mutated and done:
                 # the error does not name a mutated line (a BUILD_BUG_ON / static_assert elsewhere fails because a
                 # mutant changed a constant it checks, T21 2026-12-05: 3 of 4 rounds lost): revert half the mutants
