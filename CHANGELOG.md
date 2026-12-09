@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-09: T40 de-lift: 134 backward-goto loops as `do { } while` (openimp #1288; no behaviour change)
+
+- `driver/t40/tx_isp_t40_recovered.c`: `L: body; if (c) goto L;` loops (label used only by that goto) are now
+  `do { body } while (LIFT_UNLIKELY(c));` in 41 lifted functions (Tiziano_adr_fpga 36, tx_isp_unlocked_ioctl, ...).
+  Object compare 1687 SAME; loops whose rewrite changed the layout stay as goto.
+
 ## 2026-12-09: T40 de-lift: 612 forward-skip gotos in 107 lifted functions as structured `if` (openimp #1288; no behaviour change)
 
 - `driver/t40/tx_isp_t40_recovered.c`: every `if (c) goto L; ... L:` forward skip that GCC keeps bit-identical is now
