@@ -108632,6 +108632,15 @@ struct t40_osd_pic_slot {
     uint8_t shown;          /* +15 */
 };
 
+/* The same slot seen from the OEM slot word (16 bytes before slot[pic].left): image/stride/enable/shown at +0xc..+0x13. */
+struct t40_osd_slot_word {
+    uint8_t res0[0xc];
+    uint32_t image;         /* +0xc */
+    uint16_t stride;        /* +0x10 */
+    uint8_t enable;         /* +0x12 */
+    uint8_t shown;          /* +0x13 */
+};
+
 /* Per-channel part of the mscaler state (REGTRACE_MSCA_CHANNEL_BYTES = 616). */
 struct t40_osd_chan {
     uint8_t res0[0x20];
@@ -108913,29 +108922,27 @@ int32_t tisp_g_osd_single_pic(int32_t sel, int32_t ch, int32_t pic, uint8_t *att
 {
     struct t40_osd_pic_attr *attr = (struct t40_osd_pic_attr *)attr_buf;
     char *st = t40_osd_state(sel);
-    /* mscaler state: per channel 0x268 bytes, 8 picture slots of 16 bytes
-     * starting at +0x1e4: u16 left@0, top@2, width@4, height@6, u32 image@8,
-     * u16 stride@12, u8 enable@14, u8 shown@15.  ent is the raw slot word
-     * before the geometry (image@+0xc, stride@+0x10, enable@+0x12,
-     * shown@+0x13); geo is the channel base the geometry is read from. */
-    char *ent = st + ((pic + 0x1e) << 4) + ch * 0x268;
-    char *geo = st + (pic << 4) + ch * 0x268;
+    /* the OEM reaches one picture slot twice: flags/image/stride through the slot word (16 bytes before the
+     * geometry), the geometry through the channel base advanced by 16 * pic */
+    struct t40_osd_slot_word *ent = (struct t40_osd_slot_word *)(st + ((pic + 0x1e) << 4) +
+                                    ch * sizeof(struct t40_osd_chan));
+    const struct t40_osd_chan *geo = (const struct t40_osd_chan *)(st + (pic << 4) + ch * sizeof(struct t40_osd_chan));
 
     memset(attr, 0, 24);
     if (ch < 0 || ch > 1 || pic < 0 || pic > 7)
         return -1;
-    if (*(uint8_t *)(ent + 0x12) != 1) {
-        *(uint8_t *)(ent + 0x13) = 0;
+    if (ent->enable != 1) {
+        ent->shown = 0;
         return 0;
     }
     attr->enable = 1;
-    attr->left = *(uint16_t *)(geo + 0x1e4);
-    attr->top = *(uint16_t *)(geo + 0x1e6);
-    attr->width = *(uint16_t *)(geo + 0x1e8);
-    attr->height = *(uint16_t *)(geo + 0x1ea);
-    attr->image = *(uint32_t *)(ent + 0xc) + 0x80000000u;
-    attr->stride = *(uint16_t *)(ent + 0x10);
-    *(uint8_t *)(ent + 0x13) = 1;
+    attr->left = geo->slot[0].left;
+    attr->top = geo->slot[0].top;
+    attr->width = geo->slot[0].width;
+    attr->height = geo->slot[0].height;
+    attr->image = ent->image + 0x80000000u;
+    attr->stride = ent->stride;
+    ent->shown = 1;
     return 0;
 }
 
