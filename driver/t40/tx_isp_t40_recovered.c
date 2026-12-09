@@ -63889,29 +63889,28 @@ int32_t tisp_ae_wdr_en(uint32_t a0, uint32_t a1)
     unsigned char *ctx = ch ? (unsigned char *)&pstSecAeOri : (unsigned char *)&pstMainAeOri;
     uint32_t *ctrls = ch ? tisp_ae_sec_ctrls_storage : tisp_ae_main_ctrls_storage;
     uint8_t par[152], sc[420];   /* OEM sp+436 / sp+16 write-only scratch */
-#define T40_AE_CTX_BYTE(off) (*(uint8_t *)(uintptr_t)*(uint32_t *)(ctx + (off)))
+    const struct t40_ae_ori_words *w = (const struct t40_ae_ori_words *)ctx;
 
     ae_wdr_en[ch] = a1;
-    T40_AE_CTX_BYTE(152) = 1;
-    T40_AE_CTX_BYTE(184) = 1;
-    T40_AE_CTX_BYTE(160) = 1;
-    T40_AE_CTX_BYTE(164) = 1;
-    T40_AE_CTX_BYTE(168) = 1;
-    T40_AE_CTX_BYTE(172) = 0;
-    T40_AE_CTX_BYTE(76) = (uint8_t)a1;
-    T40_AE_CTX_BYTE(176) = 1;
-    T40_AE_CTX_BYTE(192) = 1;
-#undef T40_AE_CTX_BYTE
+    *(uint8_t *)(uintptr_t)w->upd_152 = 1;
+    *(uint8_t *)(uintptr_t)w->upd_184 = 1;
+    *(uint8_t *)(uintptr_t)w->upd_160 = 1;
+    *(uint8_t *)(uintptr_t)w->upd_164 = 1;
+    *(uint8_t *)(uintptr_t)w->upd_168 = 1;
+    *(uint8_t *)(uintptr_t)w->upd_172 = 0;
+    *(uint8_t *)(uintptr_t)w->wdr_flag = (uint8_t)a1;
+    *(uint8_t *)(uintptr_t)w->upd_176 = 1;
+    *(uint8_t *)(uintptr_t)w->upd_192 = 1;
     tisp_ae_params_transmit((uintptr_t)ctx, ch);
     tisp_ae_params_refresh((uintptr_t)ctx, ch, (uint32_t)tparamsN[ch] + 128);
-    memcpy((void *)(uintptr_t)*(uint32_t *)(ctx + 68), (void *)(uintptr_t)*(uint32_t *)(ctx + 336), 225);
-    *(uint32_t *)((uintptr_t)*(uint32_t *)(ctx + 72) + 40) = *(uint32_t *)(uintptr_t)*(uint32_t *)(ctx + 320);
+    memcpy((void *)(uintptr_t)w->roi_dst, (void *)(uintptr_t)w->roi_w, 225);
+    *(uint32_t *)((uintptr_t)w->param_dst + 40) = *(uint32_t *)(uintptr_t)w->ptr_320;
     memcpy(par, (const uint8_t *)&tisp_par_info + ch * 152, sizeof(par));
     memcpy(sc, (const uint8_t *)&sensor_ctrl_main + 4, sizeof(sc));
     tisp_ae_sensor_inform(ch, (uintptr_t)ctx, (uintptr_t)ctrls);
     tisp_deflicker_expt(ch, (uintptr_t)ctx);
     tisp_ae_set_hardware_param((uintptr_t)ctx, ch);
-    return tisp_ae_s_comp(a0, *(uint16_t *)(uintptr_t)*(uint32_t *)(ctx + 276));
+    return tisp_ae_s_comp(a0, *(uint16_t *)(uintptr_t)w->comp_ptr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029738 origin=fragment_seed original=tisp_ae_dn_params_refresh */
@@ -108465,8 +108464,8 @@ int64_t tisp_s_antiflick(uint32_t a0, uintptr_t a1, uint32_t a2)
         printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: bad pointers p=%p tn=%lx tp=%lx attr=%p\n", p, (unsigned long)tn, (unsigned long)tp, attr);
         return 0;
     }
-    flags = *(uint16_t **)(p + 312);
-    fq = *(uint32_t **)(p + 316);
+    flags = (uint16_t *)(uintptr_t)((const struct t40_ae_ori_words *)p)->afl_flags;
+    fq = (uint32_t *)(uintptr_t)((const struct t40_ae_ori_words *)p)->afl_freq;
     if (!regtrace_is_kernel_ptr_any(flags) || !regtrace_is_kernel_ptr_any(fq)) {
         printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: ctx+312=%p ctx+316=%p not initialised\n", flags, fq);
         if (a0 == 0 && regtrace_is_kernel_ptr_any(attr)) { t40_antiflick_pending[0] = attr[0]; t40_antiflick_pending[1] = attr[1]; t40_antiflick_pending_a2 = a2; t40_antiflick_pending_valid = true; printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: deferred until AE init (mode=%u freq=%u)\n", attr[0], *((const uint8_t *)attr + 4)); }
