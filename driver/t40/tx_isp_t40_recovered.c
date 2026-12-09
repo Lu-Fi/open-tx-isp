@@ -37535,10 +37535,10 @@ int64_t tx_isp_vin_reset(uintptr_t vin, uintptr_t arg)
 
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000071ac origin=model_output original=video_input_cmd_show */
-int32_t video_input_cmd_show(void *arg1)
+int32_t video_input_cmd_show(void *seq)
 {
-    void *v1;
-    void *v0;
+    void *link_sd;
+    void *core_obj;
     int32_t *i;
     int32_t s2_1;
     int32_t entry_a2 = 0;
@@ -37546,27 +37546,27 @@ int32_t video_input_cmd_show(void *arg1)
      * global video_input_cmd_buf.  The lift declared a local pointer of the same name here, so
      * the strlen/sprintf("null") below wrote up to 384 bytes over this stack frame. */
     
-    v1 = *(void **)((char *)arg1 + 0x4c);
-    v0 = NULL;
+    link_sd = *(void **)((char *)seq + 0x4c);
+    core_obj = NULL;
     
-    if (v1 != NULL && (uint32_t)v1 < 0xfffff001) {
-        v0 = *(void **)((char *)v1 + 0x110);
+    if (link_sd != NULL && (uint32_t)link_sd < 0xfffff001) {
+        core_obj = *(void **)((char *)link_sd + 0x110);
     }
     
     i = 0;
     s2_1 = 0;
     
-    if (v0 != NULL && *(int32_t *)((char *)v0 + 0x138) < 4) {
-        private_seq_printf(arg1, "sensor doesn't work, please enable sensor\n", entry_a2);
+    if (core_obj != NULL && *(int32_t *)((char *)core_obj + 0x138) < 4) {
+        private_seq_printf(seq, "sensor doesn't work, please enable sensor\n", entry_a2);
     } else {
         do {
-            private_seq_printf(arg1, "------------>> sensor id: %d <<------------\n", (uintptr_t)i);
+            private_seq_printf(seq, "------------>> sensor id: %d <<------------\n", (uintptr_t)i);
             
             if (strlen((char *)&video_input_cmd_buf + s2_1) == 0) {
                 sprintf((char *)&video_input_cmd_buf + s2_1, "%s", "null");
             }
             
-            private_seq_printf(arg1, "%s", (char *)&video_input_cmd_buf + s2_1);
+            private_seq_printf(seq, "%s", (char *)&video_input_cmd_buf + s2_1);
             
             i = i + 1;
             s2_1 = (uintptr_t)i << 7;
@@ -38735,8 +38735,8 @@ int tx_isp_csi_probe(struct platform_device *pdev)
     void *res_ptr;
     void __iomem *mipi_phy;
     int32_t *result;
-    uint32_t var_1c;
-    uint32_t var_20;
+    uint32_t res_byte3;
+    uint32_t res_byte2;
 
     csi_dev = private_kmalloc(sizeof(*csi_dev), GFP_KERNEL);
     if (csi_dev == NULL) {
@@ -38783,8 +38783,8 @@ int tx_isp_csi_probe(struct platform_device *pdev)
             private_kfree(csi_dev);
         }
     } else {
-        var_1c = *(uint8_t *)((char *)res_ptr + 3);
-        var_20 = *(uint8_t *)((char *)res_ptr + 2);
+        res_byte3 = *(uint8_t *)((char *)res_ptr + 3);
+        res_byte2 = *(uint8_t *)((char *)res_ptr + 2);
         isp_printf(2, "[%s %d] Failed to init isp module(%d.%d)\n", "tx_isp_csi_probe", __LINE__, 0, 0);
         result = 0xfffffff4;
         private_kfree(csi_dev);
@@ -38802,43 +38802,43 @@ int32_t dump_isp_csi_open(int32_t inode, int32_t file)
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000083a8 origin=model_output original=isp_csi_show */
 #line 40504
-int isp_csi_show(void *arg1)
+int isp_csi_show(void *seq)
 {
-    void *v0;
-    void *s2;
+    void *link_sd;
+    void *core_obj;
     void *v0_3;
     int *result = 0;
     int *v1_1;
     int *v0_4;
     int temp;
 
-    v0 = *(void **)((char *)arg1 + 0x4c);
+    link_sd = *(void **)((char *)seq + 0x4c);
 
-    if (v0 == NULL || (unsigned long)v0 >= 0xfffff001UL) {
+    if (link_sd == NULL || (unsigned long)link_sd >= 0xfffff001UL) {
         isp_printf(2, "[%s %d] The parameter is invalid!\n", "isp_csi_show", __LINE__);
         return 0;
     }
 
-    s2 = *(void **)((char *)v0 + 0x10c);
+    core_obj = *(void **)((char *)link_sd + 0x10c);
 
-    if (s2 == NULL || (unsigned long)s2 >= 0xfffff001UL) {
+    if (core_obj == NULL || (unsigned long)core_obj >= 0xfffff001UL) {
         isp_printf(2, "[%s %d] The parameter is invalid!\n", "isp_csi_show", __LINE__);
         return 0;
     }
 
-    v0_3 = *(void **)((char *)s2 + 0xe8);
+    v0_3 = *(void **)((char *)core_obj + 0xe8);
 
     v1_1 = *(int *)((char *)v0_3 + 0x20);
     v0_4 = *(int *)((char *)v0_3 + 0x24);
 
     if (v1_1 != 0) {
-        seq_printf(arg1, "0x0020 is  0x%08x\n", v1_1);
-        result = *(int *)((char *)arg1 + 0xc);
+        seq_printf(seq, "0x0020 is  0x%08x\n", v1_1);
+        result = *(int *)((char *)seq + 0xc);
     }
 
     if (v0_4 != 0) {
-        seq_printf(arg1, "0x0024 is  0x%08x\n", v0_4);
-        result = (void *)(uintptr_t)((uintptr_t)result + (*(int *)((char *)arg1 + 0xc)));
+        seq_printf(seq, "0x0024 is  0x%08x\n", v0_4);
+        result = (void *)(uintptr_t)((uintptr_t)result + (*(int *)((char *)seq + 0xc)));
     }
 
     if (v1_1 == 0 && v0_4 == 0) {
@@ -38846,8 +38846,8 @@ int isp_csi_show(void *arg1)
     }
 
     temp = *(int *)((char *)*(void **)((char *)v0_3 + 0xe8) + 0x14);
-    seq_printf(arg1, "0x0014 is  0x%08x\n", temp);
-    return result + *(int *)((char *)arg1 + 0xc);
+    seq_printf(seq, "0x0014 is  0x%08x\n", temp);
+    return result + *(int *)((char *)seq + 0xc);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000084dc origin=fragment_seed original=csi_core_ops_init */
@@ -40625,7 +40625,7 @@ int32_t tx_isp_ae_s_explist_isra_28(uint32_t bank, uint32_t user_addr)
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tiziano_isp_ccm_attr_g_ctrl_isra_31(uint32_t a0, uintptr_t a1) __asm__("tiziano_isp_ccm_attr_g_ctrl.isra.31");
 #endif
-int32_t tiziano_isp_ccm_attr_g_ctrl_isra_31(uint32_t a0, uintptr_t a1)
+int32_t tiziano_isp_ccm_attr_g_ctrl_isra_31(uint32_t bank, uintptr_t arg_addr)
 {
     /*
      * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
@@ -40647,25 +40647,25 @@ int32_t tiziano_isp_ccm_attr_g_ctrl_isra_31(uint32_t a0, uintptr_t a1)
     uint32_t **const __p_18 = (uint32_t **)(void *)((char *)__frame + 0x18);
     uint32_t *const __p_40 = (uint32_t *)(void *)((char *)__frame + 0x40);
     uint32_t *const __p_44 = (uint32_t *)(void *)((char *)__frame + 0x44);
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    uintptr_t *attr_ret = 0;
+    uintptr_t *ret = 0;
 
-    s0 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ccm_attr)(a0);
+    attr_ret = arg_addr;
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ccm_attr)(bank);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s0) + 0), __p_18, 40);
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(attr_ret) + 0), __p_18, 40);
 
-    if (LIFT_LIKELY(v0 != 0)) {
+    if (LIFT_LIKELY(ret != 0)) {
 
         (*__p_14) = 450;
         (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-        { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_31, 450, t40_pf_31, 450); }
+        { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_31, 450, t40_pf_31, 450); }
 
-        return (int32_t)v0;
+        return (int32_t)ret;
 
     }
 
-    v0 = 0;
+    ret = 0;
 
     return 0;
 }
@@ -41230,7 +41230,7 @@ tx_isp_statis_config_g_attr_isra_490x6c:
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tx_isp_module_ratio_g_attr_isra_50(uint32_t a0, uintptr_t a1) __asm__("tx_isp_module_ratio_g_attr.isra.50");
 #endif
-int32_t tx_isp_module_ratio_g_attr_isra_50(uint32_t a0, uintptr_t a1)
+int32_t tx_isp_module_ratio_g_attr_isra_50(uint32_t bank, uintptr_t arg_addr)
 {
     /*
      * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
@@ -41252,24 +41252,24 @@ int32_t tx_isp_module_ratio_g_attr_isra_50(uint32_t a0, uintptr_t a1)
     uint32_t **const __p_18 = (uint32_t **)(void *)((char *)__frame + 0x18);
     uint32_t *const __p_98 = (uint32_t *)(void *)((char *)__frame + 0x98);
     uint32_t *const __p_9c = (uint32_t *)(void *)((char *)__frame + 0x9c);
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
+    uintptr_t *attr_ret = 0;
+    uintptr_t *ret = 0;
 
-    s0 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_module_ratio_attr)(a0);
+    attr_ret = arg_addr;
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_module_ratio_attr)(bank);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s0) + 0), __p_18, 128);
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(attr_ret) + 0), __p_18, 128);
 
-    s0 = v0;
-    if (LIFT_LIKELY(v0 != 0)) {
+    attr_ret = ret;
+    if (LIFT_LIKELY(ret != 0)) {
 
         (*__p_14) = 497;
         (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-        { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_45, t40_pf_46, 497, t40_pf_46, 497); }
+        { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_45, t40_pf_46, 497, t40_pf_46, 497); }
 
     }
 
-    v0 = s0;
+    ret = attr_ret;
 
     return 0;
 }
@@ -50296,9 +50296,9 @@ static inline int regtrace_slot_is_core(const void *sd)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000011674 origin=model_output original=tx_isp_video_s_stream */
 #line 53770
-int32_t tx_isp_video_s_stream(void *arg1, int32_t arg2)
+int32_t tx_isp_video_s_stream(void *link_arg, int32_t user_addr)
 {
-    int __maybe_unused __fr = regtrace_fr_mark(0x0a, (uint32_t)arg2);
+    int __maybe_unused __fr = regtrace_fr_mark(0x0a, (uint32_t)user_addr);
     /* T40-STACK-FRAMES: the OEM slot sp+0x28 holds the WHOLE 8-byte initarg
      * {enable, vinum} copied from user space; as a lone 4-byte scalar the
      * copy spilled into the next stack slot (today's layout: unused padding,
@@ -50307,10 +50307,10 @@ int32_t tx_isp_video_s_stream(void *arg1, int32_t arg2)
      * stack), not *(int32_t *)enable. */
     uint32_t __sframe[2];
 #define var_28 (*(int32_t **)__sframe)
-    int32_t *s3 = (int32_t *)((char *)arg1 + 0x3c);
+    int32_t *slot_ptr = (int32_t *)((char *)link_arg + 0x3c);
     int32_t *result;
     int32_t *i;
-    int32_t *s1;
+    int32_t *sd_cur;
     void *j;
     void *a0_1;
     int32_t *v0_3;
@@ -50319,14 +50319,14 @@ int32_t tx_isp_video_s_stream(void *arg1, int32_t arg2)
     int32_t *v0_6;
     int32_t *v0_7;
 
-    if (private_copy_from_user(&var_28, arg2, 8) != 0) {
+    if (private_copy_from_user(&var_28, user_addr, 8) != 0) {
         isp_printf(2, "[%s %d] [ %s:%d ] copy from user error\n", "?", __LINE__, "?", __LINE__);
         return 0xfffffff2;
     }
 
-    s1 = 0;
+    sd_cur = 0;
     for (i = 0; i != 16; ) {
-        a0_1 = (void *)*s3;
+        a0_1 = (void *)*slot_ptr;
         
         if (a0_1 != NULL && !regtrace_slot_is_core(a0_1)) {
             v0_3 = (int32_t *)(uintptr_t)*(uintptr_t *)((char *)*(void **)((char *)a0_1 + 0xfc) + 4);   /* OEM: ops = *(sd+252); video = ops[1] (was sd+256: the pad counts) */
@@ -50339,10 +50339,10 @@ int32_t tx_isp_video_s_stream(void *arg1, int32_t arg2)
                     
                     if (result != 0 && result != 0xfffffdfd) {
                         isp_printf(2, "[%s %d] s_stream error\n", "?", __LINE__);
-                        j = (char *)arg1 + ((uintptr_t)i << 2);
+                        j = (char *)link_arg + ((uintptr_t)i << 2);
                         __sframe[0] = 0;   /* OEM: initarg.enable = 0 for the unwind */
                         
-                        while (arg1 != j) {
+                        while (link_arg != j) {
                             j = (char *)j - 4;
                             a0_2 = (void *)*((int32_t *)((char *)j + 0x3c));
                             
@@ -50366,7 +50366,7 @@ int32_t tx_isp_video_s_stream(void *arg1, int32_t arg2)
         }
         
         i = i + 1;
-        s3 = (int32_t *)((char *)s3 + 4);
+        slot_ptr = (int32_t *)((char *)slot_ptr + 4);
     }
 
     return 0;
