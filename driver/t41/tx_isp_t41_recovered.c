@@ -92233,11 +92233,11 @@ tisp_bcsh_interp_by_ct0x64:
     v1 = *(uint16_t *)((char *)a1 + 44);
 
     a2 = *(uint16_t *)((char *)(a1) + 46);
-    if (a3 != 0) { goto tisp_bcsh_interp_by_ct0x94; }
+    if (LIFT_LIKELY(a3 == 0)) {
 
-    if (t1 == 0) { goto tisp_bcsh_interp_by_ct0x358; }
+        if (t1 == 0) { goto tisp_bcsh_interp_by_ct0x358; }
 
-tisp_bcsh_interp_by_ct0x94:
+    }
     a3 = t3 < v0;
 
     *(uint32_t *)((char *)a0 + 312) = v0;
@@ -92245,11 +92245,11 @@ tisp_bcsh_interp_by_ct0x94:
 
     a3 = *(uint8_t *)((char *)a0 + 328);
 
-    if (a3 != 0) { goto tisp_bcsh_interp_by_ct0xb4; }
+    if (LIFT_LIKELY(a3 == 0)) {
 
-    if (t1 == 0) { goto tisp_bcsh_interp_by_ct0x358; }
+        if (t1 == 0) { goto tisp_bcsh_interp_by_ct0x358; }
 
-tisp_bcsh_interp_by_ct0xb4:
+    }
     *(uint8_t *)((char *)a0 + 328) = 0;
 
 tisp_bcsh_interp_by_ct0xb8:
@@ -92294,11 +92294,11 @@ tisp_bcsh_interp_by_ct0x128:
     t6 = *(uint8_t *)((char *)a0 + 328);
     a3 = 2;
 
-    if (t6 != a3) { goto tisp_bcsh_interp_by_ct0x148; }
+    if (LIFT_LIKELY(t6 == a3)) {
 
-    if (t1 == 0) { goto tisp_bcsh_interp_by_ct0x358; }
+        if (t1 == 0) { goto tisp_bcsh_interp_by_ct0x358; }
 
-tisp_bcsh_interp_by_ct0x148:
+    }
     a3 = 2;
     goto tisp_bcsh_interp_by_ct0x120;
 
