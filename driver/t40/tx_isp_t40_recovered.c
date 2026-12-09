@@ -81710,7 +81710,16 @@ int gamma_remove(struct platform_device *pdev)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000490e8 origin=fragment_seed original=tisp_gamma_set_attr */
-int32_t tisp_gamma_set_attr(uint32_t a0, uintptr_t a1)
+/* gamma_para[vinum] (24 bytes): four words, each the address of a gamma parameter object. */
+struct t40_gamma_ctx {
+    uint32_t lut_params;    /* +0: 620-byte LUT parameter block */
+    uint32_t res4;
+    uint32_t write_lut;     /* +8: 264-byte LUT written to the hardware */
+    uint32_t user_attr;     /* +12: 264-byte attribute as the user set it */
+    uint32_t state;         /* +16: 8-byte state */
+};
+
+int32_t tisp_gamma_set_attr(uint32_t bank, uintptr_t attr_addr)
 {
     /* T40-GAMMA-SET: hand translation of OEM 0x493e8.  ctx = gamma_para[vinum] (24 B: p0 620 B LUT
      * params, p8 264 B write LUT, p12 264 B user attr, p16 8 B state).  OEM copies the attr to
@@ -81718,16 +81727,16 @@ int32_t tisp_gamma_set_attr(uint32_t a0, uintptr_t a1)
      * which is where the OEM getter reads it from.  The lift used an isp_memopt-based table. */
     uint8_t *ctx, *p0, *p8, *p12, *p16;
     const uint8_t *curve;
-    const uint32_t *A = (const uint32_t *)a1;
-    if (regtrace_isr_oem_hw_refresh) return t40_writer_gamma_control(a0, 4, a1, 0);
-    if (a0 > 1 || !A) return -EINVAL;
-    ctx = (uint8_t *)(uintptr_t)*(uint32_t *)(T40_GAMMA_CTX_BASE + (a0 << 2));
+    const uint32_t *A = (const uint32_t *)attr_addr;
+    if (regtrace_isr_oem_hw_refresh) return t40_writer_gamma_control(bank, 4, attr_addr, 0);
+    if (bank > 1 || !A) return -EINVAL;
+    ctx = (uint8_t *)(uintptr_t)*(uint32_t *)(T40_GAMMA_CTX_BASE + (bank << 2));
     if (!regtrace_is_kernel_ptr(ctx)) {
         /* T40-GAMMA-USER (#167): production has no lifted gamma ctx (soft-gamma writer owns the LUT), so the
          * attr was dropped with -EAGAIN (and tisp_s_Gamma then returned 0).  Apply it through the soft writer. */
         uint16_t lut[129];
         unsigned int i;
-        if (a0 != 0 || !regtrace_enable_soft_gamma) return -EAGAIN;
+        if (bank != 0 || !regtrace_enable_soft_gamma) return -EAGAIN;
         switch (A[0]) {
         case 0: break;
         case 1: case 2: case 3:
@@ -81755,10 +81764,10 @@ int32_t tisp_gamma_set_attr(uint32_t a0, uintptr_t a1)
                (unsigned int)system_reg_read(0x50060), (unsigned int)system_reg_read(0x50080));
         return 0;
     }
-    p0 = (uint8_t *)(uintptr_t)*(uint32_t *)(ctx + 0);
-    p8 = (uint8_t *)(uintptr_t)*(uint32_t *)(ctx + 8);
-    p12 = (uint8_t *)(uintptr_t)*(uint32_t *)(ctx + 12);
-    p16 = (uint8_t *)(uintptr_t)*(uint32_t *)(ctx + 16);
+    p0 = (uint8_t *)(uintptr_t)((const struct t40_gamma_ctx *)ctx)->lut_params;
+    p8 = (uint8_t *)(uintptr_t)((const struct t40_gamma_ctx *)ctx)->write_lut;
+    p12 = (uint8_t *)(uintptr_t)((const struct t40_gamma_ctx *)ctx)->user_attr;
+    p16 = (uint8_t *)(uintptr_t)((const struct t40_gamma_ctx *)ctx)->state;
     if (!regtrace_is_kernel_ptr(p0) || !regtrace_is_kernel_ptr(p8) || !regtrace_is_kernel_ptr(p12) ||
         !regtrace_is_kernel_ptr(p16))
         return -EAGAIN;
@@ -81766,9 +81775,9 @@ int32_t tisp_gamma_set_attr(uint32_t a0, uintptr_t a1)
     switch (A[0]) {
     case 0:
         p16[5] = 0;
-        tisp_gamma_interp_by_ev(a0, 0, *(uint32_t *)p16, 0, 1);
-        tisp_gamma_strength_transform(a0);
-        tisp_gamma_prepare_write_lut((int32_t)a0);
+        tisp_gamma_interp_by_ev(bank, 0, *(uint32_t *)p16, 0, 1);
+        tisp_gamma_strength_transform(bank);
+        tisp_gamma_prepare_write_lut((int32_t)bank);
         return 0;
     case 1: curve = static_srgb_gamma; break;
     case 2: curve = static_hdr_gamma; break;
@@ -81785,7 +81794,7 @@ int32_t tisp_gamma_set_attr(uint32_t a0, uintptr_t a1)
     memset(p0 + 556, 255, 10);
     memset(p0 + 608, 255, 10);
     *(uint32_t *)p8 = 255;
-    tisp_gamma_prepare_write_lut((int32_t)a0);
+    tisp_gamma_prepare_write_lut((int32_t)bank);
     return 0;
 }
 
@@ -81799,7 +81808,7 @@ int32_t tisp_gamma_get_attr(int32_t bank, int32_t attr_addr)
     if (regtrace_isr_oem_hw_refresh) return t40_writer_gamma_control(bank, 3, (uintptr_t)(uint32_t)attr_addr, 0);
     if ((uint32_t)bank > 1 || !attr_addr) return -EINVAL;
     ctx = (uint8_t *)(uintptr_t)*(uint32_t *)(T40_GAMMA_CTX_BASE + ((uint32_t)bank << 2));
-    if (!regtrace_is_kernel_ptr(ctx) || !regtrace_is_kernel_ptr((void *)(uintptr_t)*(uint32_t *)(ctx + 12))) {
+    if (!regtrace_is_kernel_ptr(ctx) || !regtrace_is_kernel_ptr((void *)(uintptr_t)((const struct t40_gamma_ctx *)ctx)->user_attr)) {
         /* T40-GAMMA-GET: no lifted gamma ctx (production: soft-gamma writer).  IMPISPGammaAttr = u32 mode +
          * 129 x u16 nodes (+2 pad): mode 0 (default), nodes = the programmed LUT. */
         if (bank == 0 && t40_gamma_live_valid) {
@@ -81810,7 +81819,7 @@ int32_t tisp_gamma_get_attr(int32_t bank, int32_t attr_addr)
         }
         return -EAGAIN;
     }
-    memcpy((void *)(uintptr_t)attr_addr, (void *)(uintptr_t)*(uint32_t *)(ctx + 12), 264);
+    memcpy((void *)(uintptr_t)attr_addr, (void *)(uintptr_t)((const struct t40_gamma_ctx *)ctx)->user_attr, 264);
     return 0;
 }
 
