@@ -66803,27 +66803,27 @@ int32_t tisp_awb_gain_reg(int32_t *gains, int32_t *out)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000030dcc origin=fragment_seed original=tisp_awb_set_gain */
-int64_t tisp_awb_set_gain(uintptr_t a0, uint32_t a1)
+int64_t tisp_awb_set_gain(uintptr_t ctx_addr, uint32_t bank)
 {
     /* Hand translation of OEM tisp_awb_set_gain (Eufy ko 0x30ff8, 1336 bytes).  Applies the convergence state's current
      * gains (*ctx[5])[4..5] scaled by the base gains ctx[9], handles the manual modes *ctx[120] (1..8 fixed ctx[122],
      * 9 = scaled), selects the CT-dependent offset pair ctx[58] from the limits ctx[36] and writes the AWB gain registers
      * 0x4004../0x5004.. (ch0) via tisp_awb_gain_reg.  The wide/tele path (awb_wide_tele_para[0]==1 && [1]==ch) only applies
      * to the second channel and is not translated (one-shot note). */
-    uint32_t *ctx = (uint32_t *)a0;
+    uint32_t *ctx = (uint32_t *)ctx_addr;
     const uint16_t *sh = (const uint16_t *)(uintptr_t)ctx[3];
-    const uint32_t *g9 = (const uint32_t *)(uintptr_t)ctx[9], *lim = (const uint32_t *)(uintptr_t)ctx[36], *s6 = (const uint32_t *)(uintptr_t)ctx[5];
+    const uint32_t *g9 = (const uint32_t *)(uintptr_t)ctx[9], *lim = (const uint32_t *)(uintptr_t)ctx[36], *gain_tab = (const uint32_t *)(uintptr_t)ctx[5];
     uint32_t *o58 = (uint32_t *)(uintptr_t)ctx[58];
     uint16_t *inv124 = (uint16_t *)(uintptr_t)ctx[124];
     static uint16_t wide_tele_awb_gain[2][2] = { { 1024, 1024 }, { 1024, 1024 } };   /* OEM .data wide_tele_awb_gain */
-    uint32_t t4, s5, rnd, gr, gb, mode, ct, prev, d;
+    uint32_t shift_a, shift_b, rnd, gr, gb, mode, ct, prev, d;
     int32_t gain_in[2], gain_out[4] = { 256, 256, 256, 256 };
-    if (!regtrace_is_kernel_ptr(ctx) || !sh || !g9 || !lim || !s6 || !o58 || !inv124 || !ctx[7] || !ctx[56] || !ctx[118] || !ctx[119] || !ctx[120] || !ctx[122] || !ctx[121]) return 0;
-    t4 = sh[0]; s5 = sh[1]; rnd = 1U << (s5 - 1);
-    gr = ((uint32_t)fix_point_mult2_32((int32_t)t4, (int32_t)(s6[4] << s5), (int32_t)(g9[0] << (t4 - 10))) + rnd) >> s5;
-    gb = ((uint32_t)fix_point_mult2_32((int32_t)t4, (int32_t)(s6[5] << s5), (int32_t)(g9[1] << (t4 - 10))) + rnd) >> s5;
-    wide_tele_awb_gain[a1 & 1][0] = (uint16_t)gr; wide_tele_awb_gain[a1 & 1][1] = (uint16_t)gb;
-    if (a1 == 1U) { static unsigned int n; if (n++ < 1) printk(KERN_INFO "tx_isp_t40_recovered: awb_set_gain: wide/tele gain path for ch1 not translated\n"); }
+    if (!regtrace_is_kernel_ptr(ctx) || !sh || !g9 || !lim || !gain_tab || !o58 || !inv124 || !ctx[7] || !ctx[56] || !ctx[118] || !ctx[119] || !ctx[120] || !ctx[122] || !ctx[121]) return 0;
+    shift_a = sh[0]; shift_b = sh[1]; rnd = 1U << (shift_b - 1);
+    gr = ((uint32_t)fix_point_mult2_32((int32_t)shift_a, (int32_t)(gain_tab[4] << shift_b), (int32_t)(g9[0] << (shift_a - 10))) + rnd) >> shift_b;
+    gb = ((uint32_t)fix_point_mult2_32((int32_t)shift_a, (int32_t)(gain_tab[5] << shift_b), (int32_t)(g9[1] << (shift_a - 10))) + rnd) >> shift_b;
+    wide_tele_awb_gain[bank & 1][0] = (uint16_t)gr; wide_tele_awb_gain[bank & 1][1] = (uint16_t)gb;
+    if (bank == 1U) { static unsigned int n; if (n++ < 1) printk(KERN_INFO "tx_isp_t40_recovered: awb_set_gain: wide/tele gain path for ch1 not translated\n"); }
     inv124[2] = inv124[0]; inv124[3] = inv124[1];
     inv124[0] = (uint16_t)(gr ? 0x10000U / gr : 0); inv124[1] = (uint16_t)(gb ? 0x10000U / gb : 0);
     mode = *(uint8_t *)(uintptr_t)ctx[120];
@@ -66849,15 +66849,15 @@ int64_t tisp_awb_set_gain(uintptr_t a0, uint32_t a1)
     (void)tisp_awb_gain_reg(gain_in, gain_out);
     { static unsigned int n; if (n++ < 8 || regtrace_t40_ae_diag >= 2)
         printk(KERN_INFO "tx_isp_t40_recovered: AWBGAIN2 state=%u step=%u tgt=%u/%u cur=%u/%u base=%u/%u -> gr=%u gb=%u ct=%u off=%u/%u reg=%d/%d mode=%u\n",
-               s6[0], s6[1], s6[2], s6[3], s6[4], s6[5], g9[0], g9[1], gr, gb, ct, o58[0], o58[1], gain_out[0], gain_out[1], mode); }
+               gain_tab[0], gain_tab[1], gain_tab[2], gain_tab[3], gain_tab[4], gain_tab[5], g9[0], g9[1], gr, gb, ct, o58[0], o58[1], gain_out[0], gain_out[1], mode); }
     if (*(uint8_t *)(uintptr_t)ctx[119] == 0U) {
-        uint32_t b4 = a1 ? 0x4024U : 0x4004U, b5 = a1 ? 0x5024U : 0x5004U;
+        uint32_t b4 = bank ? 0x4024U : 0x4004U, b5 = bank ? 0x5024U : 0x5004U;
         system_reg_write(b4, (uint32_t)gain_out[0]); system_reg_write(b4 + 4, (uint32_t)gain_out[1]);
         system_reg_write(b4 + 8, (uint32_t)gain_out[0]); system_reg_write(b4 + 12, (uint32_t)gain_out[1]);
-        (void)system_reg_set_awb_trig(2, a1);
+        (void)system_reg_set_awb_trig(2, bank);
         system_reg_write(b5, (uint32_t)gain_out[0]); system_reg_write(b5 + 4, (uint32_t)gain_out[1]);
         system_reg_write(b5 + 8, (uint32_t)gain_out[0]); system_reg_write(b5 + 12, (uint32_t)gain_out[1]);
-        (void)system_reg_set_awb_trig(3, a1);
+        (void)system_reg_set_awb_trig(3, bank);
     }
     *(uint8_t *)(uintptr_t)ctx[118] = 0;
     return 0;
@@ -71140,19 +71140,19 @@ int32_t tisp_wdr_absfun(uint32_t unused_lhs, uint32_t unused_rhs)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d34 origin=model_output original=tisp_wdr_interplate */
-int32_t tisp_wdr_interplate(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5)
+int32_t tisp_wdr_interplate(int32_t xa, int32_t xb, int32_t ya, int32_t yb, int32_t xin)
 {
     /* (x0, x1, y0, y1, x): y at x on the line (x0,y0)-(x1,y1), rounded (OEM 0x4a754:
      * num = (y1 - y0) * (x - x0) + ((x1 - x0) >> 1); signed div by (x1 - x0); + y0).
      * The lifted body scaled the subtractions through int32_t * temporaries and divided by dx >> 1.
      * BEYOND VENDOR (openimp #1043, user OK 2026-11-29): x1 == x0 returns y0 (the vendor divides by zero). */
-    int32_t dx = (int32_t)((uint32_t)arg2 - (uint32_t)arg1);
-    int32_t num = (int32_t)(((uint32_t)arg4 - (uint32_t)arg3) * ((uint32_t)arg5 - (uint32_t)arg1) +
+    int32_t dx = (int32_t)((uint32_t)xb - (uint32_t)xa);
+    int32_t num = (int32_t)(((uint32_t)yb - (uint32_t)ya) * ((uint32_t)xin - (uint32_t)xa) +
                             (uint32_t)(dx >> 1));
 
     if (dx == 0)
-        return arg3;
-    return (int32_t)((uint32_t)(num / dx) + (uint32_t)arg3);
+        return ya;
+    return (int32_t)((uint32_t)(num / dx) + (uint32_t)ya);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d60 origin=model_output original=tisp_wdr_exptime_update */
@@ -105113,7 +105113,7 @@ int32_t Tzn_Msca_cfg_load(uint32_t group_arg, uintptr_t state_addr)
     for (k = 0; k < 3; k++) {
         unsigned char *q = st + 10 + k * 616U;
         uint32_t base = gbase + 0x16100U + k * 0x100U;
-        uint32_t cfg_s6;
+        uint32_t stride_cfg;
         int partner;
         uint32_t cyh;
 
@@ -105123,13 +105123,13 @@ int32_t Tzn_Msca_cfg_load(uint32_t group_arg, uintptr_t state_addr)
                          msca_cfg_ratio(MSCA_U16(q, 16), MSCA_U16(q, 0)));
         system_reg_write(base + 0x68, (MSCA_U8(q, 7) << 6) | MSCA_U8(q, 6));
 
-        cfg_s6 = regtrace_t40_msca_oem_stride_s6(group, st, k, MSCA_U16(q, 22),
+        stride_cfg = regtrace_t40_msca_oem_stride_s6(group, st, k, MSCA_U16(q, 22),
                                              &partner, true);
         if (partner >= 0) {
-            system_reg_write(regtrace_t40_msca_partner_reg(partner, 0x80), cfg_s6);
-            system_reg_write(regtrace_t40_msca_partner_reg(partner, 0x98), cfg_s6);
+            system_reg_write(regtrace_t40_msca_partner_reg(partner, 0x80), stride_cfg);
+            system_reg_write(regtrace_t40_msca_partner_reg(partner, 0x98), stride_cfg);
         }
-        value = regtrace_t40_msca_oem_stride_reg(st, k, cfg_s6);
+        value = regtrace_t40_msca_oem_stride_reg(st, k, stride_cfg);
         system_reg_write(base + 0x80, value);
         system_reg_write(base + 0x98, value);
 
@@ -109339,7 +109339,7 @@ int32_t tisp_g_statis_config_attr(int32_t vinum, int32_t buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000075014 origin=fragment_seed original=tisp_s_module_ratio_attr */
-int32_t tisp_s_module_ratio_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_s_module_ratio_attr(uint32_t ratio_bank, uintptr_t attr_addr)
 {
     /* T40-MODULE-RATIO: hand translation of OEM tisp_s_module_ratio_attr (Eufy 0x74cd0): 5 entries
      * {u32 enable, u8 ratio} (sdns, mdns, drc, dpc, defog) cached at tattr + vinum * 128 + 832;
@@ -109348,10 +109348,10 @@ int32_t tisp_s_module_ratio_attr(uint32_t a0, uintptr_t a1)
      * states; the dpc ratio setter is still a lifted body with isp_memopt-relative tables and is
      * not called (the value is cached, GetModule_Ratio returns it). */
     uint8_t *t = (uint8_t *)(uintptr_t)*(uint32_t *)&tisp_tattr;
-    const uint8_t *A = (const uint8_t *)a1;
+    const uint8_t *A = (const uint8_t *)attr_addr;
     uint32_t i;
-    if (a0 > 1 || !A || !regtrace_is_kernel_ptr(t)) return -EINVAL;
-    t += a0 * 128;
+    if (ratio_bank > 1 || !A || !regtrace_is_kernel_ptr(t)) return -EINVAL;
+    t += ratio_bank * 128;
     for (i = 0; i < 5; i++) {
         uint32_t en = *(const uint32_t *)(A + 8 * i), r = A[8 * i + 4];
         uint32_t oen = *(uint32_t *)(t + 832 + 8 * i);
@@ -109365,22 +109365,22 @@ int32_t tisp_s_module_ratio_attr(uint32_t a0, uintptr_t a1)
              * repacks at the remembered gain (OEM).  Reload the copy from the bank FIRST (a
              * ratio back to 128 must restore the originals; reloading afterwards wiped the
              * scaling), then scale, then let the frame-done step replay the live gain. */
-            if (a0 == 0 && regtrace_enable_sdns)
+            if (ratio_bank == 0 && regtrace_enable_sdns)
                 (void)t40_sdns_init();
-            tisp_s_sdns_ratio(a0);
-            if (a0 == 0 && regtrace_enable_sdns)
+            tisp_s_sdns_ratio(ratio_bank);
+            if (ratio_bank == 0 && regtrace_enable_sdns)
                 WRITE_ONCE(regtrace_dns_ev_applied, 0xffffffffU);
-        } else if (i == 1 && a0 == 0) {
+        } else if (i == 1 && ratio_bank == 0) {
             /* temper (MDNS) ratio -> literal OEM tisp_s_mdns_ratio on the private MDNS state */
             int mret = regtrace_mdns_ratio_lit();
 
             isp_printf(1, "%s: temper ratio %u -> mdns ret=%d\n", "tisp_s_module_ratio_attr", r, mret);
-        } else if (i == 2 && a0 == 0) {
+        } else if (i == 2 && ratio_bank == 0) {
             /* DRC ratio -> literal OEM tisp_s_drc_ratio on the private ADR state */
             int dret = t40_adr_drc_ratio();
 
             isp_printf(1, "%s: drc ratio %u -> adr ret=%d\n", "tisp_s_module_ratio_attr", r, dret);
-        } else if (i == 4 && a0 == 0) {
+        } else if (i == 4 && ratio_bank == 0) {
             /* defog ratio -> tisp_s_defog_ratio (tx_isp_t40_defog.h) */
             int fret = t40_defog_ratio();
 
@@ -109654,7 +109654,7 @@ int32_t tisp_get_frame_drop(int32_t channel, int32_t index, int32_t *out)
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000007562c origin=fragment_seed original=tisp_set_scaler_level_control */
 #line 132150
-int32_t tisp_set_scaler_level_control(uint32_t a0, uintptr_t a1)
+int32_t tisp_set_scaler_level_control(uint32_t sc_bank, uintptr_t attr_addr)
 {
     /*
      * T40-SCALER-LV: rewritten from the OEM tisp_set_scaler_level_control
@@ -109667,8 +109667,8 @@ int32_t tisp_set_scaler_level_control(uint32_t a0, uintptr_t a1)
      * 0x16028 work config, 0x16008 enable, 0x16010 load, 0x16104 guard,
      * 0x161c0/c4 weight pair 0, 0x161c8/cc weight pair 1.
      */
-    const uint8_t *attr = (const uint8_t *)a1;
-    uint32_t vinum = a0, chx, mode, level;
+    const uint8_t *attr = (const uint8_t *)attr_addr;
+    uint32_t vinum = sc_bank, chx, mode, level;
     uint32_t base, bank, work_cfg_reg, en_reg, load_reg, guard_reg;
     uint32_t p0_reg, p1_reg, p2_reg, p3_reg;
     uint32_t work_cfg, en, w0, w1, hi0, lo0, hi1, lo1, g;
