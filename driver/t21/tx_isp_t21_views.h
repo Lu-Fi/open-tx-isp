@@ -291,11 +291,14 @@ _Static_assert(offsetof(struct t21_tp_defog_view, defog_rgbra_list) == 0x59c, "t
 #define T21_TP_BYTES(off) ((char *)tparams + (off))
 /* one registered sensor on the VIN sensor list (list node at +0xe4, see struct t21_vin_view.sensors) */
 struct t21_vin_sensor_entry_view {
-	uint8_t pad_a[0xdc];
+	uint8_t pad_a[0xd4];
+	struct i2c_client *client;		/* 0xd4: i2c sensors */
+	void *host_data;			/* 0xd8 */
 	int32_t index;				/* 0xdc: position in the list, set by enum_input */
 	int32_t id;				/* 0xe0 */
 	struct list_head link;			/* 0xe4 */
 	char name[32];				/* 0xec */
+	int32_t bus_type;			/* 0x10c: 1 = i2c, 2 = spi */
 };
 /* VIDIOC_ENUMINPUT-style record handed to subdev_sensor_ops_enum_input */
 struct t21_enum_input_view {
@@ -305,5 +308,6 @@ struct t21_enum_input_view {
 };
 _Static_assert(offsetof(struct t21_vin_sensor_entry_view, name) == 0xec, "t21_vin_sensor_entry_view");
 _Static_assert(offsetof(struct t21_vin_sensor_entry_view, link) == 0xe4, "t21_vin_sensor_entry_view link");
+_Static_assert(offsetof(struct t21_vin_sensor_entry_view, bus_type) == 0x10c && offsetof(struct t21_vin_sensor_entry_view, client) == 0xd4, "t21_vin_sensor_entry_view bus");
 _Static_assert(offsetof(struct t21_enum_input_view, id) == 0x24, "t21_enum_input_view");
 #endif

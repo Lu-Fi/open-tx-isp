@@ -9741,37 +9741,44 @@ struct t21_dbg_register {
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003534 origin=model_output original=subdev_sensor_ops_release_all_sensor */
 int32_t subdev_sensor_ops_release_all_sensor(void *param12)
 {
+    struct t21_vin_view *vin = param12;
+    struct list_head *head;
+    struct list_head *node;
+
     if (!param12)
         return -22;
 
-    if (*(int32_t *)((char *)param12 + 0xf4) == 1) {
+    if (vin->state == 1) {
         isp_printf(2, "the devnode does't have been opened.\n", 0);
         return -1;
     }
 
-    void *ptr3 = param12;
-    void *ptr4 = (char *)param12 + 0xdc;
-    void *v0_2 = *(void **)((char *)param12 + 0xdc);
-    void *ptr5 = NULL;
+    head = &vin->sensors;
+    node = vin->sensors.next;
 
-    while (v0_2 != ptr4) {
-        void *v1_1 = *(void **)((char *)v0_2 + 4);
-        void *ptr6 = *(void **)v0_2;
-        *(void **)((char *)ptr6 + 4) = v1_1;
-        *(void **)v1_1 = ptr6;
-        *(int32_t *)((char *)v0_2 + 4) = 0x200200;
-        int32_t val0 = *(int32_t *)((char *)v0_2 + 0x28);
-        *(int32_t *)v0_2 = 0x100100;
+    while (node != head) {
+        struct list_head *prev = node->prev;
+        struct list_head *next = node->next;
+        struct t21_vin_sensor_entry_view *entry =
+            container_of(node, struct t21_vin_sensor_entry_view, link);
+        int32_t bus_type;
 
-        if (val0 == 1) {
-            ptr5 = *(void **)((char *)v0_2 - 0x10);
-            int32_t a0_1 = *(int32_t *)((char *)ptr5 + 0x18);
-            if (a0_1)
-                private_i2c_put_adapter((struct i2c_adapter *)a0_1);
-            private_i2c_unregister_device((struct i2c_client *)ptr5);
-            v0_2 = *(void **)((char *)ptr3 + 0xdc);
-        } else if (val0 == 2) {
-            v0_2 = *(void **)((char *)ptr3 + 0xdc);
+        next->prev = prev;
+        prev->next = next;
+        node->prev = LIST_POISON2;
+        bus_type = entry->bus_type;
+        node->next = LIST_POISON1;
+
+        if (bus_type == 1) {
+            struct i2c_client *client = entry->client;
+            struct i2c_adapter *adap = client->adapter;
+
+            if (adap)
+                private_i2c_put_adapter(adap);
+            private_i2c_unregister_device(client);
+            node = vin->sensors.next;
+        } else if (bus_type == 2) {
+            node = vin->sensors.next;
         } else {
             isp_printf(2, "%s[%d] the type of sensor SBUS hasn't been defined.\n",
                        "subdev_sensor_ops_release_all_sensor", 208);
