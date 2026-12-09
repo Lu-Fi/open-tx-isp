@@ -112667,15 +112667,15 @@ isp_info_show_isra_60x328:
 
     int _bc_v1_64 = v1 == 0;
     v1 = 21001;
-    if (_bc_v1_64) { goto isp_info_show_isra_60x360; }
+    if (LIFT_LIKELY(!_bc_v1_64)) {
 
-    int _bc_v0_65 = v0 == v1;
-    v0 = v0 < 21002;
-    if (_bc_v0_65) { goto isp_info_show_isra_60x544; }
+        int _bc_v0_65 = v0 == v1;
+        v0 = v0 < 21002;
+        if (_bc_v0_65) { goto isp_info_show_isra_60x544; }
 
-    goto isp_info_show_isra_60x314;
+        goto isp_info_show_isra_60x314;
 
-isp_info_show_isra_60x360:
+    }
     v1 = v0 < 21248;
 
     v0 = v0 < 21251;
@@ -113100,11 +113100,11 @@ isp_info_show_isra_60x888:
 
     v0 = *(uint8_t *)((char *)s4 + 2556);
 
-    if (v0 == 0) { goto isp_info_show_isra_60x904; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s0, &LC93, s4 + 2556);
+        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s0, &LC93, s4 + 2556);
 
-isp_info_show_isra_60x904:
+    }
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s0, &LC94, s3 + 740);
 
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s0, &LC95, s4 + 2484);
