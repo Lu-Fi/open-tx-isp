@@ -9,13 +9,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `driver/t41/tx_isp_t41_recovered.c` `ivdc_core_ops_init`: the direct-mode reset wait (stock 1.2.5 ko bdcff560
   0xcd88..0xcddc, endless) now gives up after 20 ms with an error line and -EIO; IVDC 0x5c bit 0 (written to 1 by the
   memory-mode init, stock 0xcd64) is cleared before the reset. #1257 proof2 hung with 0x00 = 1 and 0x5c = 1.
-- `ivdc_slake_module` / `tx_isp_ivdc_remove`: in direct mode the IVDC IRQ mask is set to 0 and the block reset
-  0x00 = 3 (as libimp does at init; #1278 showed it ends an open encoder read) runs with a bounded wait before
-  the clocks go off (stock slake 0xcf64 only disables the clocks). Restoring a ko after a direct session WDT-reset
-  the cam 10/10 (#1261 comment 2026-12-07).
+- `ivdc_slake_module` / `tx_isp_ivdc_remove`: after a direct-mode start in this load, the IVDC IRQ mask is set to 0,
+  the block reset 0x00 = 3 (as libimp does at init; #1278) runs with a bounded wait and the latched status is acked
+  (0x54 = 0x44, W1C as the ISR, stock 0xc9f8) before the clocks go off (stock slake 0xcf64 only disables the clocks).
+  Cause of the 10/10 WDT on a reload after a direct session (device, 2026-12-09): the status stayed latched
+  (0x80), the next ko's `tx_isp_request_irq` got IRQ 21 at once, before sd+0x10c was set, and the ISR (stock
+  0xc9ec) oopsed on priv NULL + 0x110 (syslog 'Unable to handle kernel paging request at 00000110').
 - Host guard `tests/check_t41_ivdc_reset_1262.sh` (structure + `t41_ivdc_reset_wait` run against a fake register
-  file + 2 mutations). Device proof owed (.34 after #1283): memory session then direct_mode=1 load, and 10
-  direct-session ko reloads, 0 WDT. docs/BEYOND_VENDOR.md row added.
+  file + 2 mutations). docs/BEYOND_VENDOR.md row added.
+- Device (.34, image t41x1208, installed libimp fc224f93, test ko built from this commit): 10 x (installed ko
+  direct_mode=0 + timps -> test ko direct_mode=1 + 60-frame IVDC H.264, 0 decode errors -> rmmod -> installed ko
+  + timps): 10/10 'Ivdc init! direct_mode is 1', quiesce 'status 0x80 -> 0x0 mask 0x0 reset 0', restore
+  snapshot 200, 0 oops, 0 resets. The first variant (mask + reset, no ack) still oopsed as above.
 
 ## 2026-12-09: T41 quiet console: load/stream-on progress lines only with t41_runtime_trace=1 (openimp #1261)
 
@@ -27,7 +32,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   every warning goes synchronously to the 115200 UART; a load or stream-on printed ~100 lines and two runtime insmods
   WDT-reset the camera in `console_unlock` (same signature as #1284). The vendor ko prints almost nothing there
   (vendor-equal). Object compare: 78 functions differ only in the printk -> t41_note call (normalized compare), the
-  rest is data-offset shift. Device proof owed (.34, 10 runtime insmods at the default console level, 0 WDT).
+  rest is data-offset shift. Device (.34, image console level 3): 10 runtime swaps test ko <-> installed ko with
+  timps, 10/10 snapshot 200, 0 oops, 0 resets; kernel log per load + stream-on 43 lines (installed ko ~250).
+  The 12-07 hangs did not reproduce with the installed ko either (5/5 clean), so the console flood is the likely,
+  not a proven cause of those two resets; the 10/10 restore WDT was the IVDC IRQ below.
 
 ## 2026-12-09: T21 de-lift: 6 forward-skip gotos as `if` (openimp #1288; no behaviour change)
 
@@ -38,6 +46,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `tests/check_t21_t23_printf_args.sh`: the enclosing-function regex also accepts `int f(...) {` (brace on the signature line); before, sites of such functions were attributed to the previous function and hid behind the DEAD_INT_ONLY allowlist. `isp_subdev_release_clks` leaves the allowlist.
 - `driver/t23/tx_isp_t23_core.c` `isp_subdev_init_clks`: the two error prints pass the second argument as the vendor does (stock SDK tx-isp-t23.ko md5 7695c89c, 0x107b4/0x10808: a2 = clock name `*s6`, a3 = clk return value resp. requested rate `s6[1]`). `tisp_ae_manual_set`: the ten manual-AE debug prints pass the raw value argument(s) (vendor 0x4a030..0x4a1c8: a3 = raw gain/exposure, stack 16/20/24 for the ae_manual prints). Debug-print arguments only, no control flow change.
+
 ## 2026-12-09: T23 de-lift: forward-skip gotos as `if`, backward gotos as `do { } while` (openimp #1288; no behaviour change)
 
 - `driver/t23/tx_isp_t23_core.c`: the T41/T40 mechanical classes applied to T23 (LIFT_LIKELY/LIFT_UNLIKELY from

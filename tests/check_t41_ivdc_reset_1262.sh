@@ -1,7 +1,7 @@
 #!/bin/sh
 # openimp #1262 / #1261 (T41, beyond vendor, user OK 2026-12-09): the IVDC reset wait in ivdc_core_ops_init is bounded
 # (stock 1.2.5 ko bdcff560 0xcd88..0xcddc spins forever), IVDC 0x5c bit 0 (memory-path value) is cleared before the
-# reset, and slake/remove quiesce the IVDC (IRQ mask 0 + bounded block reset) before the clocks go off.
+# reset, and slake/remove quiesce the IVDC (IRQ mask 0 + bounded block reset + status ack) before the clocks go off.
 # openimp #1261 A: load/stream-on progress lines go through t41_note (no unconditional KERN_WARNING flood).
 # Host part: t41_ivdc_reset_wait is compiled and run against a fake register file.
 # usage: check_t41_ivdc_reset_1262.sh [--mutate] <driver/t41 dir>
@@ -19,9 +19,10 @@ c = [
  ('bounded reset wait', re.search(r'n >= T41_IVDC_RESET_SPINS\)\s*return -ETIMEDOUT;', body('t41_ivdc_reset_wait'))),
  ('init uses bounded wait + -EIO', re.search(r'if \(t41_ivdc_reset_wait\(\(volatile uint32_t \*\)a0\)\) \{.*?return -EIO;', init, re.S)),
  ('init clears 0x5c bit 0 before the reset', re.search(r'\+ 92\) & 1U\)\s*\*\(volatile uint32_t \*\)\(\(char \*\)v0 \+ 92\) = 0;\s*\*\(uint32_t \*\)\(\(char \*\)v0 \+ 0\) = a0;', init)),
- ('quiesce masks IRQs and resets', re.search(r'regs\[0x40 / 4\] = 0;\s*regs\[0\] = 3;\s*if \(t41_ivdc_reset_wait\(regs\)\)', body('t41_ivdc_quiesce'))),
- ('slake quiesces before clock-off', re.search(r't41_ivdc_quiesce\(ivdc\);.*private_clk_disable_unprepare', slake, re.S)),
- ('remove quiesces', 't41_ivdc_quiesce(ivdc);' in rm),
+ ('quiesce masks IRQs, resets, acks', re.search(r'regs\[0x40 / 4\] = 0;\s*regs\[0\] = 3;\s*ret = t41_ivdc_reset_wait\(regs\);\s*regs\[0x40 / 4\] = 0;[^\n]*\n\s*regs\[0x54 / 4\] = regs\[0x44 / 4\];', body('t41_ivdc_quiesce'))),
+ ('init marks the IVDC started', 't41_ivdc_started = true;' in init),
+ ('slake quiesces before clock-off', re.search(r't41_ivdc_quiesce\(ivdc, \"slake\"\);.*private_clk_disable_unprepare', slake, re.S)),
+ ('remove quiesces', 't41_ivdc_quiesce(ivdc, "remove");' in rm),
  ('#1261 A no unconditional progress flood', not re.search(r'printk\(\s*KERN_WARNING\s*"t41: (mipi-on|ispcore stream (inspect|call|return)|video-link|tisp-load|capture snapshot|streamon )', s)),
 ]
 bad = [n for n, ok in c if not ok]
@@ -59,7 +60,7 @@ if [ $MUT = 1 ]; then
   T=$(mktemp); sed 's/if (n >= T41_IVDC_RESET_SPINS)/if (0)/' "$F" > "$T"
   if host "$T" >/dev/null 2>&1 || chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: unbounded mutation NOT caught"; rm -f "$T"; exit 1; fi
   rm -f "$T"; echo "t41_ivdc_reset_1262: unbounded mutation caught"
-  T=$(mktemp); sed '/^\tt41_ivdc_quiesce(ivdc);\t\/\* #1261 B, beyond vendor \*\/$/d' "$F" > "$T"
+  T=$(mktemp); sed '/^\tt41_ivdc_quiesce(ivdc, \"slake\");\t\/\* #1261 B, beyond vendor \*\/$/d' "$F" > "$T"
   if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: slake mutation NOT caught"; rm -f "$T"; exit 1; fi
   rm -f "$T"; echo "t41_ivdc_reset_1262: slake mutation caught"
 fi

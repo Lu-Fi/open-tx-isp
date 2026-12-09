@@ -24762,8 +24762,10 @@ ivdc_core_interrupt_service_routine0x180:
  * Beyond vendor (openimp #1262, #1261 B; user OK 2026-12-09): the stock reset
  * wait (1.2.5 ko bdcff560 0xcd88..0xcddc) never ends when the IVDC reset does
  * not complete; bound it to 20 ms.  t41_ivdc_quiesce() runs before slake turns
- * the IVDC clocks off (stock 0xd014): IRQ mask 0 and a bounded block reset
- * (0x00 = 3, as libimp does at init) end a read the encoder still has open.
+ * the IVDC clocks off (stock 0xd014): IRQ mask 0, a bounded block reset
+ * (0x00 = 3, as libimp does at init) and the status acked.  Without it the
+ * next load oopsed: IRQ 21 fired in tx_isp_request_irq before sd+0x10c was
+ * set (ISR stock 0xc9ec, priv NULL -> 0x110), then WDT.
  */
 #define T41_IVDC_RESET_SPINS 2000U	/* x 10 us */
 
@@ -24781,19 +24783,30 @@ static int t41_ivdc_reset_wait(volatile uint32_t *regs)
 	return 0;
 }
 
-static void t41_ivdc_quiesce(void *priv)
+static bool t41_ivdc_started;	/* direct-mode init done in this load */
+
+static void t41_ivdc_quiesce(void *priv, const char *why)
 {
 	volatile uint32_t *regs;
+	uint32_t st;
+	int ret;
 
-	if (!priv || *(uint32_t *)((char *)priv + 0x1b0) < 3 || !direct_mode)
+	/* clocks are still on: slake calls this before it turns them off and
+	 * returns early (state 1) once they are off */
+	if (!priv || !t41_ivdc_started || *(uint32_t *)((char *)priv + 0x1b0) == 1)
 		return;
 	regs = *(volatile uint32_t **)((char *)priv + 0x110);
 	if (!regs)
 		return;
+	t41_ivdc_started = false;
+	st = regs[0x44 / 4];
 	regs[0x40 / 4] = 0;
 	regs[0] = 3;
-	if (t41_ivdc_reset_wait(regs))
-		printk(KERN_WARNING "t41: ivdc quiesce: block reset not done after 20 ms\n");
+	ret = t41_ivdc_reset_wait(regs);
+	regs[0x40 / 4] = 0;		/* the reset may restore the mask */
+	regs[0x54 / 4] = regs[0x44 / 4];	/* W1C, as the ISR (stock 0xc9f8) */
+	printk(KERN_INFO "t41: ivdc quiesce (%s): status %#x -> %#x mask %#x reset %d\n",
+	       why, st, regs[0x44 / 4], regs[0x40 / 4], ret);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ed58 origin=fragment_seed original=ivdc_core_ops_init */
@@ -24892,6 +24905,7 @@ ivdc_core_ops_init0xc0:
         *(uint32_t *)((char *)v1 + 92) = v0;
         v0 = 3;
         *(uint32_t *)((char *)s0 + 432) = v0;
+        t41_ivdc_started = true;	/* #1261 B */
 
         v0 = 0;
         goto ivdc_core_ops_init0x58;
@@ -25113,7 +25127,7 @@ int32_t ivdc_slake_module(uintptr_t arg1)
 
 	if (*(uint32_t *)((char *)ivdc + 0x1b0) == 1)
 		return 0;
-	t41_ivdc_quiesce(ivdc);	/* #1261 B, beyond vendor */
+	t41_ivdc_quiesce(ivdc, "slake");	/* #1261 B, beyond vendor */
 	if (*(uint32_t *)((char *)ivdc + 0x1b0) >= 3)
 		ivdc_core_ops_init(arg1, (uintptr_t)stop);
 
@@ -117107,7 +117121,7 @@ int tx_isp_ivdc_remove(struct platform_device *pdev)
 		return 0;
 
 	ivdc = *(void **)((char *)module + 0x10c);
-	t41_ivdc_quiesce(ivdc);	/* #1261 B: rmmod without a slake */
+	t41_ivdc_quiesce(ivdc, "remove");	/* #1261 B: rmmod without a slake */
 	g_ivdc = 0;
 	private_misc_deregister(ivdc);
 	tx_isp_subdev_deinit(module);
