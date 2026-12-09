@@ -64744,34 +64744,34 @@ int32_t *tisp_ae_param_now_get(int32_t bank)
 
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002bb94 origin=model_output original=tisp_ae_set_weight */
-int32_t tisp_ae_set_weight(int32_t arg1, int32_t *arg2)
+int32_t tisp_ae_set_weight(int32_t bank, int32_t *attr)
 {
     /* T40-AE-WEIGHT: hand translation of OEM 0x2ae10.  ori = pst{Main,Sec}AeOri: +344 zone weights,
      * +340 inverted zone weights (8 - w), +336 ROI weights, +68 default weights (all pointers from
      * tisp_ae_params_transmit); the ROI weights are mirrored into *stMainAeOuter + 2684 / + 928.
      * The lift used raw .bss offsets of another build and copied into ori itself. */
-    uint8_t *ori = arg1 ? pstSecAeOri_storage : pstMainAeOri_storage;
+    uint8_t *ori = bank ? pstSecAeOri_storage : pstMainAeOri_storage;
     uint8_t *w = (uint8_t *)(uintptr_t)*(uint32_t *)(ori + 344);
     uint8_t *winv = (uint8_t *)(uintptr_t)*(uint32_t *)(ori + 340);
     uint8_t *roi = (uint8_t *)(uintptr_t)*(uint32_t *)(ori + 336);
     const uint8_t *def = (const uint8_t *)(uintptr_t)*(uint32_t *)(ori + 68);
     uint8_t *outer = (uint8_t *)(uintptr_t)*(uint32_t *)&stMainAeOuter;
-    const uint8_t *b = (const uint8_t *)arg2;
+    const uint8_t *b = (const uint8_t *)attr;
     uint8_t inv[225];
     int i;
     if (!b || !regtrace_is_kernel_ptr(w) || !regtrace_is_kernel_ptr(winv) || !regtrace_is_kernel_ptr(roi))
         return -EAGAIN;
-    if (arg2[0] == 1) {
+    if (attr[0] == 1) {
         memcpy(w, b + 8, 225);
         for (i = 0; i < 225; i++)
             inv[i] = (uint8_t)(8 - b[8 + i]);
         memcpy(winv, inv, 225);
-    } else if (arg2[0] == 0 && regtrace_is_kernel_ptr((void *)def)) {
+    } else if (attr[0] == 0 && regtrace_is_kernel_ptr((void *)def)) {
         memcpy(w, def, 225);
     }
-    if (arg2[1] == 1)
+    if (attr[1] == 1)
         memcpy(roi, b + 233, 225);
-    else if (arg2[1] == 0 && regtrace_is_kernel_ptr((void *)def))
+    else if (attr[1] == 0 && regtrace_is_kernel_ptr((void *)def))
         memcpy(roi, def, 225);
     else
         return 0;
