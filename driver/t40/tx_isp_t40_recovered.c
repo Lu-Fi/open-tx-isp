@@ -69170,14 +69170,35 @@ int32_t tisp_awb_get_mode(int32_t channel, int32_t attr_out)
 }
 
 /* OEM tisp_awb_set_weight (ko 0x3432c) */
+/* AWB context pointer table (pst{Main,Sec}AwbOri): 32-bit words, each holding the address of an AWB state object;
+ * only the words the translated code uses are named (offsets from the OEM, see the callers). */
+struct t40_awb_ori_words {
+    uint32_t res_0[5];
+    uint32_t conv_state;    /* +20 */
+    uint32_t res_24[3];
+    uint32_t ref_gain;    /* +36 */
+    uint32_t res_40[25];
+    uint32_t weight_dst;    /* +140 */
+    uint32_t res_144[64];
+    uint32_t weight_flag;    /* +400 */
+    uint32_t res_404[17];
+    uint32_t upd_ptr;    /* +472 */
+    uint32_t frz_ptr;    /* +476 */
+    uint32_t mode_ptr;    /* +480 */
+    uint32_t res_484[1];
+    uint32_t gain_ptr;    /* +488 */
+    uint32_t res_492[2];
+    uint32_t zone_tab[3];    /* +500 */
+};
+
 char *tisp_awb_set_weight(int32_t bank, void *weights)
 {
     /* T40-AWB-WEIGHT: hand translation of OEM 0x34834: copy 225 B into the buffer that
      * pst{Main,Sec}AwbOri + 140 points to, then clear the byte flag *(ori + 400).
      * The lift wrote into tisp_awb_data + 0x3f34 + 140 itself (out of bounds of a scalar). */
-    uint8_t *ori = bank ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
-    uint8_t *dst = (uint8_t *)(uintptr_t)*(uint32_t *)(ori + 140);
-    uint8_t *flag = (uint8_t *)(uintptr_t)*(uint32_t *)(ori + 400);
+    const struct t40_awb_ori_words *ori = (const struct t40_awb_ori_words *)(bank ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri);
+    uint8_t *dst = (uint8_t *)(uintptr_t)ori->weight_dst;
+    uint8_t *flag = (uint8_t *)(uintptr_t)ori->weight_flag;
     if (!weights || !regtrace_is_kernel_ptr(dst)) return NULL;
     memcpy(dst, weights, 225);
     if (regtrace_is_kernel_ptr(flag)) *flag = 0;
@@ -69222,19 +69243,19 @@ int32_t* tisp_awb_get_weight(uint32_t channel, uintptr_t out_buf)
  */
 int32_t *tisp_awb_get_zone(int32_t bank, int32_t dst_addr)
 {
-    const uint32_t *tbl = bank ? pstSecAwbOri : pstMainAwbOri;
+    const struct t40_awb_ori_words *tbl = (const struct t40_awb_ori_words *)(bank ? pstSecAwbOri : pstMainAwbOri);
     unsigned char *dst = (unsigned char *)(uintptr_t)dst_addr;
     unsigned int i;
 
     if (!regtrace_is_kernel_ptr(dst))
         return NULL;
     for (i = 0; i < 3; i++) {
-        const void *src = (const void *)(uintptr_t)tbl[125 + i];
+        const void *src = (const void *)(uintptr_t)tbl->zone_tab[i];
 
         if (regtrace_is_kernel_ptr(src))
             memcpy(dst + i * 900, src, 900);
     }
-    return (int32_t *)(uintptr_t)tbl[127];
+    return (int32_t *)(uintptr_t)tbl->zone_tab[2];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034438 origin=fragment_seed original=tisp_awb_set_start */
@@ -69329,11 +69350,12 @@ char *tisp_awb_set_frz(int32_t bank, char frz)
      * custom AWB result (tisp_awb_algo_handle -> tisp_s_awb_attr) oopsed in the 0xc0045424 ioctl.  An AWB context that is not
      * initialised yet (NULL pointer) is skipped. */
     uint8_t *ori = bank ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
+    const struct t40_awb_ori_words *words = (const struct t40_awb_ori_words *)ori;
     char *result;
 
     if (!regtrace_is_kernel_ptr(ori))
         return NULL;
-    result = (char *)(uintptr_t)*(uint32_t *)(ori + 476);
+    result = (char *)(uintptr_t)words->frz_ptr;
     if (!regtrace_is_kernel_ptr(result))
         return NULL;
     *result = frz;
@@ -69350,7 +69372,7 @@ int32_t tisp_awb_get_frz(uint32_t bank, uintptr_t out_addr)
         frz = pstMainAwbOri;
     else
         frz = pstSecAwbOri;
-    frz = (uint32_t *)(uintptr_t)frz[119];
+    frz = (uint32_t *)(uintptr_t)((const struct t40_awb_ori_words *)frz)->frz_ptr;
     frz = (uint32_t *)(uintptr_t)*(uint8_t *)frz;
 
     /* #189: delay slot of the OEM `jr ra`; the lift put the return in front of it and lost this statement */
