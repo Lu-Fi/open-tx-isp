@@ -10,7 +10,7 @@
 #include <linux/clk.h>
 #include <linux/vmalloc.h>
 #include <linux/slab.h>
-
+#include "../include/tx_isp/tx_isp_lift_hint.h"
 #include "include/tx_isp.h"
 #include "include/tx_isp_core.h"
 #include "include/tx_isp_debug.h"
@@ -800,39 +800,39 @@ int vic_framedone_irq_function(struct tx_isp_vic_device *vic_dev)
         return 0;
 
     /* OEM: if (*(arg1 + 0x214) == 0) goto GPIO */
-    if (vic_dev->processing == 0)
-        goto gpio_handling;
+    if (LIFT_LIKELY(vic_dev->processing != 0)) {
 
-    /* OEM: if (*(arg1 + 0x210) != 0) — stream_state check */
-    if (vic_dev->stream_state != 0) {
-        vic_base = vic_raw_regs_get(vic_dev);
-        if (vic_base) {
-            /* OEM: read current DMA addr, iterate done_head,
-             * count entries after match, update bank count in 0x300 */
-            u32 current_dma_addr = readl(vic_base + 0x380);
-            struct vic_buffer_entry *entry;
-            int total_count = 0;
-            int after_match = 0;
-            int found = 0;
 
-            list_for_each_entry(entry, &vic_dev->done_head, list) {
-                if (found)
-                    after_match++;
-                total_count++;
-                if (entry->buffer_addr == current_dma_addr)
-                    found = 1;
-            }
+        /* OEM: if (*(arg1 + 0x210) != 0) — stream_state check */
+        if (vic_dev->stream_state != 0) {
+            vic_base = vic_raw_regs_get(vic_dev);
+            if (vic_base) {
+                /* OEM: read current DMA addr, iterate done_head,
+                 * count entries after match, update bank count in 0x300 */
+                u32 current_dma_addr = readl(vic_base + 0x380);
+                struct vic_buffer_entry *entry;
+                int total_count = 0;
+                int after_match = 0;
+                int found = 0;
 
-            {
-                u32 banks = found ? after_match : total_count;
-                u32 old_ctrl = readl(vic_base + 0x300);
-                writel((banks << 16) | (old_ctrl & 0xfff0ffff),
-                       vic_base + 0x300);
+                list_for_each_entry(entry, &vic_dev->done_head, list) {
+                    if (found)
+                        after_match++;
+                    total_count++;
+                    if (entry->buffer_addr == current_dma_addr)
+                        found = 1;
+                }
+
+                {
+                    u32 banks = found ? after_match : total_count;
+                    u32 old_ctrl = readl(vic_base + 0x300);
+                    writel((banks << 16) | (old_ctrl & 0xfff0ffff),
+                           vic_base + 0x300);
+                }
             }
         }
-    }
 
-gpio_handling:
+    }
     /* OEM: GPIO switch handling (0x242c: flag, then direction_output per pin) */
     if (vic_gpio.switch_state != 0) {
         unsigned long flags;
