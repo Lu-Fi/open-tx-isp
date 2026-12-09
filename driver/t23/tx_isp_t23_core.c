@@ -68607,50 +68607,50 @@ static int32_t tiziano_ae_params_refresh(void)
     uint32_t tmp1 = 0;
     uintptr_t *val0 = 0;
     uintptr_t val1 = 0;
+	const struct t23_ae_tuning *blk = (const struct t23_ae_tuning *)(tparams + 0x13180);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_parameter, (void *)&blk->_ae_parameter, 168);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_parameter, (void *)(tparams + 0x13180), 168);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_exp_th, (void *)&blk->ae_exp_th, 80);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_exp_th, (void *)(tparams + 0x13228), 80);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_AePointPos, (void *)&blk->_AePointPos, 8);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_AePointPos, (void *)(tparams + 0x13278), 8);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_exp_parameter, (void *)&blk->_exp_parameter, 44);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_exp_parameter, (void *)(tparams + 0x13280), 44);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_ev_step, (void *)&blk->ae_ev_step, 20);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_ev_step, (void *)(tparams + 0x132ac), 20);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_stable_tol, (void *)&blk->ae_stable_tol, 16);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_stable_tol, (void *)(tparams + 0x132c0), 16);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae0_ev_list, (void *)&blk->ae0_ev_list, 40);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae0_ev_list, (void *)(tparams + 0x132d0), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_lum_list, (void *)&blk->_lum_list, 40);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_lum_list, (void *)(tparams + 0x132f8), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_at_list, (void *)&blk->_at_list, 40);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_at_list, (void *)(tparams + 0x13320), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_deflicker_para, (void *)&blk->_deflicker_para, 12);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_deflicker_para, (void *)(tparams + 0x13348), 12);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_flicker_t, (void *)&blk->_flicker_t, 24);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_flicker_t, (void *)(tparams + 0x13354), 24);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_scene_para, (void *)&blk->_scene_para, 44);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_scene_para, (void *)(tparams + 0x1336c), 44);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_scene_mode_th, (void *)&blk->ae_scene_mode_th, 16);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_scene_mode_th, (void *)(tparams + 0x13398), 16);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_log2_lut, (void *)&blk->_log2_lut, 80);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_log2_lut, (void *)(tparams + 0x133a8), 80);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_weight_lut, (void *)&blk->_weight_lut, 80);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_weight_lut, (void *)(tparams + 0x133f8), 80);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_zone_weight, (void *)&blk->_ae_zone_weight, 900);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_zone_weight, (void *)(tparams + 0x13448), 900);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_scene_roui_weight, (void *)&blk->_scene_roui_weight, 900);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_scene_roui_weight, (void *)(tparams + 0x137cc), 900);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_scene_roi_weight, (void *)&blk->_scene_roi_weight, 900);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_scene_roi_weight, (void *)(tparams + 0x13b50), 900);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_comp_param, (void *)&blk->ae_comp_param, 24);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_comp_param, (void *)(tparams + 0x13f3c), 24);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_comp_ev_list, (void *)&blk->ae_comp_ev_list, 40);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_comp_ev_list, (void *)(tparams + 0x13f54), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_comp_at_list, (void *)&blk->ae_comp_at_list, 40);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_comp_at_list, (void *)(tparams + 0x13f7c), 40);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_extra_at_list, (void *)(tparams + 0x13fa4), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_extra_at_list, (void *)&blk->ae_extra_at_list, 40);
 
     val0 = ((char *)&IspAeFlag);
 
@@ -68659,16 +68659,16 @@ static int32_t tiziano_ae_params_refresh(void)
     sv2 = val0;
     if (LIFT_LIKELY(val1 == 0)) {
 
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_result, (void *)(tparams + 0x13ed4), 24);
+        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_result, (void *)&blk->_ae_result, 24);
 
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_stat, (void *)(tparams + 0x13eec), 20);
+        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_stat, (void *)&blk->_ae_stat, 20);
 
-        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_wm_q, (void *)(tparams + 0x13f00), 60);
+        val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_ae_wm_q, (void *)&blk->_ae_wm_q, 60);
 
     }
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae1_ev_list, (void *)(tparams + 0x13fcc), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae1_ev_list, (void *)&blk->ae1_ev_list, 40);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae1_comp_ev_list, (void *)(tparams + 0x140e8), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae1_comp_ev_list, (void *)&blk->ae1_comp_ev_list, 40);
 
     val1 = (uintptr_t)&sensor_info;
 
@@ -68723,19 +68723,19 @@ tiziano_ae_params_refresh0x31c:
         goto tiziano_ae_params_refresh0x31c;
 
     }
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae0_ev_list_wdr, (void *)(tparams + 0x13ff4), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae0_ev_list_wdr, (void *)&blk->ae0_ev_list_wdr, 40);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_lum_list_wdr, (void *)(tparams + 0x1401c), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_lum_list_wdr, (void *)&blk->_lum_list_wdr, 40);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_at_list_wdr, (void *)(tparams + 0x14044), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_at_list_wdr, (void *)&blk->_at_list_wdr, 40);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_scene_para_wdr, (void *)(tparams + 0x1406c), 44);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&_scene_para_wdr, (void *)&blk->_scene_para_wdr, 44);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_scene_mode_th_wdr, (void *)(tparams + 0x14098), 16);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_scene_mode_th_wdr, (void *)&blk->ae_scene_mode_th_wdr, 16);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_comp_param_wdr, (void *)(tparams + 0x140a8), 24);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_comp_param_wdr, (void *)&blk->ae_comp_param_wdr, 24);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_extra_at_list_wdr, (void *)(tparams + 0x140c0), 40);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&ae_extra_at_list_wdr, (void *)&blk->ae_extra_at_list_wdr, 40);
 
     val0 = 0;
 
