@@ -8649,19 +8649,19 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
         case 0x980900:  // Brightness
             ret = tisp_set_brightness((uint8_t)ctrl->value);
             if (ret)
-                goto out;
+                { LIFT_HINT(); return ret; }
             break;
 
         case 0x980901:  // Contrast
             ret = tisp_set_contrast((uint8_t)ctrl->value);
             if (ret)
-                goto out;
+                { LIFT_HINT(); return ret; }
             break;
 
         case 0x980902:  // Saturation
             ret = tisp_set_saturation((uint8_t)ctrl->value);
             if (ret)
-                goto out;
+                { LIFT_HINT(); return ret; }
             break;
 
         case 0x98091b:  // Sharpness — OEM: tisp_set_sharpness → tisp_dmsc_sharpness_set
@@ -8682,7 +8682,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
         case TX_ISP_CID_SCENE_MODE:  /* stock: no-op; here stored, nothing applied */
             if (!tx_isp_scene_valid((uint32_t)ctrl->value)) {
                 ret = -EINVAL;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             t31_scene_mode = (uint32_t)ctrl->value;
             break;
@@ -8690,7 +8690,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
         case TX_ISP_CID_COLORFX:     /* stock: no-op */
             ret = t31_colorfx_set((uint32_t)ctrl->value);
             if (ret)
-                goto out;
+                { LIFT_HINT(); return ret; }
             break;
 
         case 0x8000164:  // ISP_CTRL_BYPASS
@@ -8719,7 +8719,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
              * values index before antiflick_hz[]. */
             if ((uint32_t)ctrl->value > 2) {
                 ret = -EINVAL;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             hz = antiflick_hz[ctrl->value];
             tuning->antiflicker = ctrl->value;
@@ -8772,7 +8772,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
         case 0x8000028:  /* OEM: tisp_s_max_again — set max analog gain */
             ret = tisp_s_max_again(ctrl->value);
             if (ret)
-                goto out;
+                { LIFT_HINT(); return ret; }
             tuning->max_again = tisp_ae_ctrls[5];
             break;
 
@@ -8786,7 +8786,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t ae_attr[0x98 / 4];
             if (copy_from_user(ae_attr, (void __user *)(unsigned long)ctrl->value, 0x98)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* OEM: tisp_set_ae_attr passes the whole 0x98-byte attribute
              * by value to tisp_ae_manual_set. */
@@ -8965,7 +8965,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
                                (void __user *)(unsigned long)(uint32_t)ctrl->value,
                                sizeof(module_ctl))) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             reg_val = system_reg_read(0xc);
             new_bypass = (module_ctl & 0x7ffff) | (reg_val & 0xfff80000);
@@ -9054,7 +9054,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             int16_t rgb_buf[3];	/* OEM ABI: int16_t[3], 6 bytes */
             if (copy_from_user(rgb_buf, (void __user *)(unsigned long)ctrl->value, 6)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             tisp_s_rgb_coefft(rgb_buf);
             break;
@@ -9064,7 +9064,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t awb_start[2];
             if (copy_from_user(awb_start, (void __user *)(unsigned long)ctrl->value, 8)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             tiziano_s_awb_start(awb_start[0], awb_start[1]);
             break;
@@ -9078,7 +9078,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t ct_val;
             if (copy_from_user(&ct_val, (void __user *)(unsigned long)ctrl->value, 4)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             tisp_s_wb_ct(&ct_val);
             break;
@@ -9088,7 +9088,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t cluster_buf[0x28 / 4];
             if (copy_from_user(cluster_buf, (void __user *)(unsigned long)ctrl->value, 0x28)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             tisp_s_awb_cluster(cluster_buf, cluster_buf[1], cluster_buf[2]);
             break;
@@ -9098,7 +9098,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t trend_buf[0x18 / 4];
             if (copy_from_user(trend_buf, (void __user *)(unsigned long)ctrl->value, 0x18)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             tisp_s_awb_ct_trend(trend_buf);
             break;
@@ -9132,12 +9132,12 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
 
             if (!ctrl->value) {
                 ret = -EINVAL;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             if (copy_from_user(in_buf, (void __user *)(unsigned long)(uint32_t)ctrl->value,
                                sizeof(in_buf))) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             ret = tisp_s_ae_hist(in_buf);
             break;
@@ -9147,7 +9147,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t ae_min[4];
             if (copy_from_user(ae_min, (void __user *)(unsigned long)ctrl->value, 0x10)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             ret = tisp_ae_s_min(ae_min[0], ae_min[1], ae_min[2], ae_min[3]);
             break;
@@ -9160,7 +9160,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
         case 0x8000034: /* OEM: tisp_set_ae_freeze */
             ret = tisp_set_ae_freeze(ctrl->value);
             if (ret)
-                goto out;
+                { LIFT_HINT(); return ret; }
             break;
 
         case 0x8000037: /* OEM: tisp_s_BacklightComp */
@@ -9171,7 +9171,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t at_buf[0x28 / 4];
             if (copy_from_user(at_buf, (void __user *)(unsigned long)ctrl->value, 0x28)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             ret = tisp_ae_s_at_list(at_buf);
             break;
@@ -9183,7 +9183,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             /* the stock kernel read 88 bytes from the 24-byte struct */
             if (copy_from_user(pub, (void __user *)(unsigned long)ctrl->value, sizeof(pub))) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* OEM apical_isp_af_hist_s_attr -> tisp_s_af_attr */
             ret = t31_af_hist_set(pub);
@@ -9194,7 +9194,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint8_t wt_buf[IMPISP_AF_WEIGHT_SIZE];
             if (copy_from_user(wt_buf, (void __user *)(unsigned long)ctrl->value, 0xe1)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* OEM validates (<9) and calls tisp_s_af_weight */
             ret = t31_af_weight_set(wt_buf);
@@ -9205,7 +9205,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint8_t param_buf[IMPISP_PARAM_BLOB_SIZE];
             if (copy_from_user(param_buf, (void __user *)(unsigned long)ctrl->value, 0x106)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* OEM copies to dev+0x3f80 offset — not critical for color */
             break;
@@ -9223,7 +9223,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t csc_buf[0x40 / 4];
             if (copy_from_user(csc_buf, (void __user *)(unsigned long)ctrl->value, 0x40)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* Stock applies versions 0..3 as presets and 4 as user preset and
              * silently ignores larger versions; reject those instead.  The HW
@@ -9231,7 +9231,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
              * bits, so reject values that would be silently truncated. */
             if (csc_buf[0] > 4) {
                 ret = -EINVAL;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             if (csc_buf[0] == 4) {
                 int i;
@@ -9239,13 +9239,13 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
                     int32_t c = (int32_t)csc_buf[1 + i];
                     if (c < -0x3ff || c > 0x3ff) {
                         ret = -EINVAL;
-                        goto out;
+                        { LIFT_HINT(); return ret; }
                     }
                 }
                 for (i = 9; i < 15; i++) {
                     if (csc_buf[1 + i] > 0xff) {
                         ret = -EINVAL;
-                        goto out;
+                        { LIFT_HINT(); return ret; }
                     }
                 }
             }
@@ -9257,7 +9257,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t fcrop[5];
             if (copy_from_user(fcrop, (void __user *)(unsigned long)ctrl->value, 0x14)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* Stock ignores the result; report validation failures instead. */
             ret = tisp_s_fcrop_control_user(fcrop);
@@ -9278,7 +9278,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint8_t mask_buf[IMPISP_MASK_ATTR_SIZE];
             if (copy_from_user(mask_buf, (void __user *)(unsigned long)ctrl->value, 0xac)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* OEM apical_isp_mask_s_attr (0x5548) -> tisp_s_mscaler_mask_attr */
             tisp_s_mscaler_mask_attr(mask_buf);
@@ -9289,7 +9289,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t zoom[0x24 / 4];
             if (copy_from_user(zoom, (void __user *)(unsigned long)ctrl->value, 0x24)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* channel + scaler/crop words of the channel attribute */
             ret = tisp_s_autozoom_control(zoom);
@@ -9300,7 +9300,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t scaler[3];
             if (copy_from_user(scaler, (void __user *)(unsigned long)ctrl->value, 0xc)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* scaler[0]=channel, [1]=mode (0 off/1 on), [2]=level (0..128) */
             ret = tisp_s_scaler_level_control(scaler[0], scaler[1], scaler[2]);
@@ -9314,7 +9314,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
 
             if (copy_from_user(&wdr_mode, (void __user *)(unsigned long)ctrl->value, 4)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* OEM: word 0 of the WDR tool control block (0x431) = 8 for
              * mode 0, else the mode; written back through the WDR
@@ -9332,7 +9332,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint32_t ccm_buf[0x28 / 4];
             if (copy_from_user(ccm_buf, (void __user *)(unsigned long)ctrl->value, 0x28)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             tisp_s_ccm_attr(ccm_buf);
             break;
@@ -9342,7 +9342,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             uint8_t fc_buf[4];
             if (copy_from_user(fc_buf, (void __user *)(unsigned long)ctrl->value, 3)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             /* OEM: tisp_set_bcsh_fixed_contrast(fc_buf) -> tisp_bcsh_set_mjpeg_contrast
              * (mode, y_low, fixed) -> tiziano_bcsh_update; the stock handler returns 0 */
@@ -9358,7 +9358,7 @@ static int apical_isp_core_ops_s_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             break;
     }
 
-out:
+
     return ret;
 }
 
