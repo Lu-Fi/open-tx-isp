@@ -11,6 +11,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `api_ae_set_weight` (0x2aa3c): `s3` now starts at `&ae_info` (second bank copy went through NULL); the 225-byte weight loop and the `+233` source offset are byte steps (typed `uintptr_t *` stepped 4 bytes and overran the 225-byte stack buffer), the third copy used `&ae_info[channel]`, not a scaled pointer.
 - Host test `tests/t41_lift_1312_host.sh` (vendor-loop model, 11 mutants killed). check-soc-wt t41: only these 10 functions changed (1828 SAME); `tisp_awb_get_converge_step` is behind `t41_native_awb` and object-identical. T40 vendor ko has none of these functions.
 
+## 2026-12-09: T23 de-lift round 2: tuning blocks as packed structs with offset asserts (openimp #1288; no behaviour change)
+- `driver/t23/tx_isp_t23_blocks.h` holds packed views of the BCSH/DPC/AWB/CCM/MDNS/AE/MSCA tuning parameter blocks; `tisp_bcsh_param_array_set`, `tisp_dpc_param_array_set`, `tisp_awb_param_array_set` and the matching `tiziano_*_params_refresh` read named fields instead of `params + 0xNNN` (every offset has a `_Static_assert`). `isp_vic_frd_show` and `ivdc_core_interrupt_service_routine` use field views instead of raw offsets. Whole-unit check: 911 of 911 functions SAME; machine-style T23 functions 252 -> 242.
 
 ## 2026-12-09: T30/T23 de-lift: register-style names to readable names, bit-exact (openimp #1288)
 
