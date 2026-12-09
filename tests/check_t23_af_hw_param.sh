@@ -15,7 +15,7 @@ seq=$(echo "$hw" | grep -o 'system_reg_write\(_af(1,\|(\) *0xb[0-9a-f]*' | grep 
 want=$(i=$((0xb804)); while [ $i -le $((0xb8a4)) ]; do printf '0x%x ' $i; i=$((i + 4)); done)
 [ "$seq" = "$want" ] || { echo "check_t23_af_hw_param: register sequence differs from stock 0xb804..0xb8a4: $seq"; fail=1; }
 echo "$hw" | grep -q 'system_reg_write_af(1, 0xb828,' || { echo "check_t23_af_hw_param: 0xb828 not written via system_reg_write_af(1, ...)"; fail=1; }
-fn tisp_af_param_array_set | grep -q 'const unsigned char \*s1' || { echo "check_t23_af_hw_param: tisp_af_param_array_set offsets not byte offsets (x4 scaling)"; fail=1; }
+fn tisp_af_param_array_set | grep -q 'const unsigned char \*sv1' || { echo "check_t23_af_hw_param: tisp_af_param_array_set offsets not byte offsets (x4 scaling)"; fail=1; }
 fn tisp_af_param_array_get | grep -q '&tparams' && { echo "check_t23_af_hw_param: tisp_af_param_array_get still reads tparams"; fail=1; }
 [ $fail -eq 0 ] && echo "check_t23_af_hw_param: OK"
 exit $fail
