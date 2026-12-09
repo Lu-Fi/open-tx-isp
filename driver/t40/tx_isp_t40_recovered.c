@@ -29691,11 +29691,11 @@ void private_clk_disable(struct clk *clk)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000000d4 origin=fragment_seed original=private_clk_disable_unprepare */
-int32_t private_clk_disable_unprepare(uint32_t clk_addr)
+int32_t private_clk_disable_unprepare(uint32_t a0)
 {
-    t40_clk_own_add((struct clk *)clk_addr, -1);
-    clk_disable((struct clk *)clk_addr);
-    clk_unprepare((struct clk *)clk_addr);
+    t40_clk_own_add((struct clk *)a0, -1);
+    clk_disable((struct clk *)a0);
+    clk_unprepare((struct clk *)a0);
     return 0;
 }
 
@@ -29865,22 +29865,22 @@ static void t40_clk_release_all(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000200 origin=model_output original=private_clk_prepare_enable */
-int32_t private_clk_prepare_enable(int32_t clk_arg)
+int32_t private_clk_prepare_enable(int32_t arg1)
 {
     int32_t result;
 
-    result = clk_prepare((struct clk *)clk_arg);
+    result = clk_prepare((struct clk *)arg1);
     if (result != 0) {
         return result;
     }
 
-    result = clk_enable((struct clk *)clk_arg);
+    result = clk_enable((struct clk *)arg1);
     if (result == 0) {
-        t40_clk_own_add((struct clk *)clk_arg, 1);
+        t40_clk_own_add((struct clk *)arg1, 1);
         return result;
     }
 
-    clk_unprepare((struct clk *)clk_arg);
+    clk_unprepare((struct clk *)arg1);
     return result;
 }
 
@@ -30538,7 +30538,7 @@ int32_t private_dma_cache_sync(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000884 origin=model_output original=private_getrawmonotonic */
-int32_t private_getrawmonotonic(int32_t *ts_out)
+int32_t private_getrawmonotonic(int32_t *arg1)
 {
     /*
      * #886: OEM 0x914 keeps a 16-byte struct timespec64 at sp+16 and copies
@@ -30548,9 +30548,9 @@ int32_t private_getrawmonotonic(int32_t *ts_out)
     struct timespec64 ts;
 
     getrawmonotonic64(&ts);
-    ts_out[0] = (int32_t)ts.tv_sec;
-    ts_out[1] = (int32_t)ts.tv_nsec;
-    return ts_out[1];
+    arg1[0] = (int32_t)ts.tv_sec;
+    arg1[1] = (int32_t)ts.tv_nsec;
+    return arg1[1];
 }
 
 /* OEM private_kthread_should_stop (ko 0x8c4) */
@@ -32944,68 +32944,53 @@ int32_t tx_isp_vic_slake_subdev(void *subdev)
  * planes), 0x32c.. the NV12 UV addresses, 0x300 = enable | frames << 16 (8+ frames: 8) | 0x20 | format.  The lift read
  * the three stack arguments from zeroed locals (format 0, 0 frames, DMA address 0) and scaled the slot offset by 4
  * (uintptr_t * arithmetic): the first call oopsed on vic + vinum * 0x60 * 4 + 0x114. */
-/* VIC MDMA frame-channel registers (stream 0 plane 0/1 and stream 1 plane 0: five buffer addresses each; the T41
- * bypass header documents the same layout from the stock module). */
-#define T40_VIC_MDMA_CTRL       0x300U
-#define T40_VIC_MDMA_FRAME_SIZE 0x304U  /* (width << 16) | height */
-#define T40_VIC_MDMA_ENABLE     0x308U
-#define T40_VIC_MDMA_LINE0      0x310U  /* bytes per line, stream 0 */
-#define T40_VIC_MDMA_LINE1      0x314U  /* bytes per line, stream 1 */
-#define T40_VIC_MDMA_ADDR_S0P0  0x318U
-#define T40_VIC_MDMA_ADDR_S0P1  0x32cU
-#define T40_VIC_MDMA_ADDR_S1P0  0x340U
-/* word index of buffer address k (0..4) of a plane register block */
-#define T40_VIC_MDMA_S0P0(k)    (T40_VIC_MDMA_ADDR_S0P0 / 4 + (k))
-#define T40_VIC_MDMA_S0P1(k)    (T40_VIC_MDMA_ADDR_S0P1 / 4 + (k))
-#define T40_VIC_MDMA_S1P0(k)    (T40_VIC_MDMA_ADDR_S1P0 / 4 + (k))
-
-int64_t vic_mdma_enable(uintptr_t vic_addr, uint32_t chn, uint32_t unused_arg, uint32_t wdr, uint32_t num_arg, uint32_t pa_arg, uint32_t fmt_arg)
+int64_t vic_mdma_enable(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6)
 {
-    uintptr_t vic = vic_addr, slot = vic_addr + chn * 0x60;
+    uintptr_t vic = a0, slot = a0 + a1 * 0x60;
     uint32_t w = *(uint32_t *)(slot + 0x114), h = *(uint32_t *)(slot + 0x118);
-    uint32_t fmt = (uint8_t)fmt_arg, num = num_arg, pa = pa_arg;
+    uint32_t fmt = (uint8_t)arg6, num = arg4, pa = arg5;
     uint32_t line = fmt == 7 ? w : w << 1;
     uint32_t p = line * h;                                  /* one plane */
     volatile uint32_t *r;
 
-    (void)unused_arg;
-    r = (volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) + ((uint32_t)tx_isp_vic_index_cal(vic, chn) << 16));
+    (void)a2;
+    r = (volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) + ((uint32_t)tx_isp_vic_index_cal(vic, a1) << 16));
     vic_mdma_ch0_set_buff_index = 4;
     vic_mdma_ch1_set_buff_index = 4;
     vic_mdma_bypass_onoff = 1;
     vic_mdma_ch0_sub_get_num = num;
-    if (wdr)
+    if (a3)
         vic_mdma_ch1_sub_get_num = num;
-    r[T40_VIC_MDMA_ENABLE / 4] = 1;
-    r[T40_VIC_MDMA_FRAME_SIZE / 4] = *(uint32_t *)(slot + 0x114) << 16 | *(uint32_t *)(slot + 0x118);
-    r[T40_VIC_MDMA_LINE0 / 4] = line;
-    r[T40_VIC_MDMA_LINE1 / 4] = line;
-    r[T40_VIC_MDMA_S0P0(0)] = pa;
-    if (wdr) {                                              /* WDR: ch0 even planes, ch1 odd planes */
-        r[T40_VIC_MDMA_S0P0(1)] = pa + 2 * p;
-        r[T40_VIC_MDMA_S0P0(2)] = pa + 4 * p;
-        r[T40_VIC_MDMA_S0P0(3)] = pa + 6 * p;
-        r[T40_VIC_MDMA_S0P0(4)] = pa + 8 * p;
+    r[0x308 / 4] = 1;
+    r[0x304 / 4] = *(uint32_t *)(slot + 0x114) << 16 | *(uint32_t *)(slot + 0x118);
+    r[0x310 / 4] = line;
+    r[0x314 / 4] = line;
+    r[0x318 / 4] = pa;
+    if (a3) {                                               /* WDR: ch0 even planes, ch1 odd planes */
+        r[0x31c / 4] = pa + 2 * p;
+        r[0x320 / 4] = pa + 4 * p;
+        r[0x324 / 4] = pa + 6 * p;
+        r[0x328 / 4] = pa + 8 * p;
     } else {
-        r[T40_VIC_MDMA_S0P0(1)] = pa + p;
-        r[T40_VIC_MDMA_S0P0(2)] = pa + 2 * p;
-        r[T40_VIC_MDMA_S0P0(3)] = pa + 3 * p;
-        r[T40_VIC_MDMA_S0P0(4)] = pa + 4 * p;
+        r[0x31c / 4] = pa + p;
+        r[0x320 / 4] = pa + 2 * p;
+        r[0x324 / 4] = pa + 3 * p;
+        r[0x328 / 4] = pa + 4 * p;
     }
-    r[T40_VIC_MDMA_S1P0(0)] = pa + p;
-    r[T40_VIC_MDMA_S1P0(1)] = pa + 3 * p;
-    r[T40_VIC_MDMA_S1P0(2)] = pa + 5 * p;
-    r[T40_VIC_MDMA_S1P0(3)] = pa + 7 * p;
-    r[T40_VIC_MDMA_S1P0(4)] = pa + 9 * p;
+    r[0x340 / 4] = pa + p;
+    r[0x344 / 4] = pa + 3 * p;
+    r[0x348 / 4] = pa + 5 * p;
+    r[0x34c / 4] = pa + 7 * p;
+    r[0x350 / 4] = pa + 9 * p;
     if (fmt == 7) {
-        r[T40_VIC_MDMA_S0P1(0)] = pa + p;
-        r[T40_VIC_MDMA_S0P1(1)] = pa + 3 * p;
-        r[T40_VIC_MDMA_S0P1(2)] = pa + 5 * p;
-        r[T40_VIC_MDMA_S0P1(3)] = pa + 7 * p;
-        r[T40_VIC_MDMA_S0P1(4)] = pa + 9 * p;
+        r[0x32c / 4] = pa + p;
+        r[0x330 / 4] = pa + 3 * p;
+        r[0x334 / 4] = pa + 5 * p;
+        r[0x338 / 4] = pa + 7 * p;
+        r[0x33c / 4] = pa + 9 * p;
     }
-    r[T40_VIC_MDMA_CTRL / 4] = (num < 8 ? num << 16 | 0x80000020U : 0x80080020U) | fmt;
-    return (int64_t)(uintptr_t)&r[T40_VIC_MDMA_CTRL / 4];
+    r[0x300 / 4] = (num < 8 ? num << 16 | 0x80000020U : 0x80080020U) | fmt;
+    return (int64_t)(uintptr_t)&r[0x300 / 4];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000031e0 origin=fragment_seed original=isp_vic_cmd_set */
@@ -39076,10 +39061,10 @@ struct t40_csi_sensor_attr_view {
  * controllers in 2-lane mode (dual branch, see #1121).  Runs once per stream start; the open spin lock helpers
  * are no-ops.
  */
-int64_t csi_phy_start(uintptr_t csi_addr, uint32_t ch_arg)
+int64_t csi_phy_start(uintptr_t a0, uint32_t a1)
 {
-    uintptr_t csi = csi_addr;            /* the CSI sub-device */
-    uintptr_t ch = ch_arg;             /* sensor channel */
+    uintptr_t csi = a0;            /* the CSI sub-device */
+    uintptr_t ch = a1;             /* sensor channel */
     uintptr_t priv;                /* its private data (the CSI device that owns PHY and controllers) */
     uintptr_t lock;
     uintptr_t mipi_count;
@@ -39204,8 +39189,8 @@ not_mipi:
 dual:
     /*
      * Two MIPI sensors.  The OEM takes the second sensor's channel as (channel 1 empty or MIPI ? 1 : 2):
-     * vendor-tx-isp-t40.ko (md5 e64d88e9) 0x9618..0x9630 `lw ch_arg,424(s0); beqz ch_arg; li s7,1; lw s7,20(ch_arg);
-     * xori s7,s7,1; movn csi_addr,v1,s7; move s7,csi_addr` with csi_addr = 1, v1 = 2 (#1121: the lift lost the movn).
+     * vendor-tx-isp-t40.ko (md5 e64d88e9) 0x9618..0x9630 `lw a1,424(s0); beqz a1; li s7,1; lw s7,20(a1);
+     * xori s7,s7,1; movn a0,v1,s7; move s7,a0` with a0 = 1, v1 = 2 (#1121: the lift lost the movn).
      */
     if (mipi_count != 2)
         goto out;
@@ -64303,17 +64288,17 @@ int32_t tisp_ae_main_manual_get(uint32_t dst_addr)
 /* OEM tisp_ae_main_s_max_again: reject a max again above the sensor limit (word at +0x28 of the sensor control
  * block, shifted left 11), else store exp2 (Q5 -> Q10) in the main AE control block and clear the byte at
  * the pointer in the AE context. */
-int64_t tisp_ae_main_s_max_again(uint32_t max_again)
+int64_t tisp_ae_main_s_max_again(uint32_t a0)
 {
     uint32_t limit = *(uint32_t *)((char *)&sensor_ctrl_main + 0x28) << 11;
 
-    if (!(limit < max_again)) {
-        *(uint32_t *)((char *)&tisp_ae_main_ctrls + 0x14) = tisp_math_exp2(max_again, 5, 10);
+    if (!(limit < a0)) {
+        *(uint32_t *)((char *)&tisp_ae_main_ctrls + 0x14) = tisp_math_exp2(a0, 5, 10);
         *(uint8_t *)(uintptr_t)*(uint32_t *)((char *)&pstMainAeOri + 0xac) = 0;
         return (int64_t)(uint32_t)&tisp_ae_main_ctrls << 32;
     }
     __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31)));
-    isp_printf(2, t40_1146_173, t40_1146_174, 6118, (uintptr_t)max_again, (uintptr_t)limit);
+    isp_printf(2, t40_1146_173, t40_1146_174, 6118, (uintptr_t)a0, (uintptr_t)limit);
     return -1;
 }
 
@@ -64620,17 +64605,17 @@ int32_t tisp_ae_sec_manual_get(uint32_t dst_addr)
 /* OEM tisp_ae_sec_s_max_again: reject a max again above the sensor limit (word at +0x94 of the sensor control
  * block, shifted left 11), else store exp2 (Q5 -> Q10) in the sec AE control block and clear the byte at
  * the pointer in the AE context. */
-int64_t tisp_ae_sec_s_max_again(uint32_t max_again)
+int64_t tisp_ae_sec_s_max_again(uint32_t a0)
 {
     uint32_t limit = *(uint32_t *)((char *)&sensor_ctrl_main + 0x94) << 11;
 
-    if (!(limit < max_again)) {
-        *(uint32_t *)((char *)&tisp_ae_sec_ctrls + 0x14) = tisp_math_exp2(max_again, 5, 10);
+    if (!(limit < a0)) {
+        *(uint32_t *)((char *)&tisp_ae_sec_ctrls + 0x14) = tisp_math_exp2(a0, 5, 10);
         *(uint8_t *)(uintptr_t)*(uint32_t *)((char *)&pstSecAeOri + 0xac) = 0;
         return (int64_t)(uint32_t)&tisp_ae_sec_ctrls << 32;
     }
     __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC31)));
-    isp_printf(2, t40_1146_173, t40_1146_179, 6494, (uintptr_t)max_again, (uintptr_t)limit);
+    isp_printf(2, t40_1146_173, t40_1146_179, 6494, (uintptr_t)a0, (uintptr_t)limit);
     return -1;
 }
 
@@ -69998,18 +69983,18 @@ int32_t tisp_awb_algo_handle(uint32_t a0, uintptr_t a1)
 }
 
 /* OEM tisp_awb_algo_deinit_internal (ko 0x34ed4) */
-int32_t tisp_awb_algo_deinit_internal(int32_t bank)
+int32_t tisp_awb_algo_deinit_internal(int32_t arg1)
 {
     /* #173: OEM tisp_awb_algo_deinit_internal (0x458f4): if (tawb_custom_en[ch] == 1) tawb_custom_en[ch] = 0.
      * The lift dereferenced the bare address 16712, an oops on every unregister of a custom AWB algorithm.
      * tawb_custom_en is the per-sensor array tisp_awb_algo_init fills (awb_algo_enable). */
-    int32_t *addr = &awb_algo_enable[bank ? 1 : 0];
+    int32_t *addr = &awb_algo_enable[arg1 ? 1 : 0];
 
     if (*addr == 1)
         *addr = 0;
     /* #65 / M4: unregistering gives the white balance back to what the application had before the library took it over
      * (automatic, or its manual gains); the library's gains were a manual setting of its own */
-    if (!bank && READ_ONCE(t40_awb_algo_manual)) {
+    if (!arg1 && READ_ONCE(t40_awb_algo_manual)) {
         uint32_t mode = t40_awb_algo_saved[0], rg = t40_awb_algo_saved[1], bg = t40_awb_algo_saved[2];
 
         mutex_lock(&regtrace_t40_running_mode_lock);
@@ -100340,11 +100325,11 @@ int32_t tisp_ydns_sec_init(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000060e8c origin=fragment_seed original=tisp_ydns_dn_params_refresh */
-int32_t tisp_ydns_dn_params_refresh(uint32_t bank)
+int32_t tisp_ydns_dn_params_refresh(uint32_t a0)
 {
     /* #182: OEM ydns_wdr_en[vinum] */
-    tisp_ydns_params_refresh(bank);
-    tisp_ydns_wdr_en(bank, regtrace_ydns_wdr_flag[bank ? 1 : 0]);
+    tisp_ydns_params_refresh(a0);
+    tisp_ydns_wdr_en(a0, regtrace_ydns_wdr_flag[a0 ? 1 : 0]);
 
     return 0;
 }
@@ -101604,11 +101589,11 @@ int32_t tisp_ysp_sec_init(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067770 origin=fragment_seed original=tisp_ysp_dn_params_refresh */
-int32_t tisp_ysp_dn_params_refresh(uint32_t bank)
+int32_t tisp_ysp_dn_params_refresh(uint32_t a0)
 {
     /* #182: OEM ysp_wdr_en[vinum] */
-    tisp_ysp_params_refresh(bank);
-    tisp_ysp_wdr_en(bank, regtrace_ysp_wdr_flags[bank ? 1 : 0]);
+    tisp_ysp_params_refresh(a0);
+    tisp_ysp_wdr_en(a0, regtrace_ysp_wdr_flags[a0 ? 1 : 0]);
 
     return 0;
 }
