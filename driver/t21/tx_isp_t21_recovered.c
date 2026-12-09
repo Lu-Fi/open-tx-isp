@@ -8462,11 +8462,11 @@ int vic_core_ops_ioctl(void *file, unsigned int cmd, void *arg)
 
 #if 0
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001034 origin=model_output original=tx_isp_vic_start */
-int32_t tx_isp_vic_start(void *arg1)
+int32_t tx_isp_vic_start(void *vic_subdev)
 {
-    void *vic = *(void **)((char *)arg1 + 0x110);
-    void *reg = *(void **)((char *)arg1 + 0xb8);
-    uint32_t fmt = *(uint32_t *)((char *)arg1 + 0xe4);
+    void *vic = *(void **)((char *)vic_subdev + 0x110);
+    void *reg = *(void **)((char *)vic_subdev + 0xb8);
+    uint32_t fmt = *(uint32_t *)((char *)vic_subdev + 0xe4);
     uint32_t result;
     uint32_t v1_3;
     uint32_t dvp_mode;
@@ -8725,12 +8725,12 @@ cleanup:
         *(uint32_t *)((char *)reg + 0x10) = v1_3;
         val = *(uint8_t *)((char *)vic + 0x22);
         if (val != 0)
-            *(uint32_t *)((uintptr_t)reg + 0x20) = (val << 0x10) + *(uint32_t *)((char *)arg1 + 0xdc);
+            *(uint32_t *)((uintptr_t)reg + 0x20) = (val << 0x10) + *(uint32_t *)((char *)vic_subdev + 0xdc);
         val = *(uint8_t *)((char *)vic + 0x20);
         if (val != 0)
             *(uint32_t *)((char *)reg + 0x3c) = val;
-        *(uint32_t *)((uintptr_t)reg + 0x20) = (*(uint8_t *)((uintptr_t)vic + 0x22) << 0x10) + *(uint32_t *)((char *)arg1 + 0xdc);
-        *(uint32_t *)((uintptr_t)reg + 4) = (*(uint32_t *)((char *)arg1 + 0xdc) << 0x10) | *(uint32_t *)((char *)arg1 + 0xe0);
+        *(uint32_t *)((uintptr_t)reg + 0x20) = (*(uint8_t *)((uintptr_t)vic + 0x22) << 0x10) + *(uint32_t *)((char *)vic_subdev + 0xdc);
+        *(uint32_t *)((uintptr_t)reg + 4) = (*(uint32_t *)((char *)vic_subdev + 0xdc) << 0x10) | *(uint32_t *)((char *)vic_subdev + 0xe0);
         *(uint32_t *)((char *)reg + 0x50) = 0x21;
         val = 3;
         if (*(uint32_t *)((char *)vic + 0x28) == 1)
@@ -13975,9 +13975,9 @@ int32_t tx_isp_video_link_destroy_isra_1(void *param58)
 	return 0;
 }
 
-static int t21_tx_isp_video_link_setup(void *arg1, int32_t index)
+static int t21_tx_isp_video_link_setup(void *graph_obj, int32_t index)
 {
-	struct t21_link_graph_view *graph = arg1;
+	struct t21_link_graph_view *graph = graph_obj;
 	const struct t21_video_link_set *sets =
 		(const struct t21_video_link_set *)configs;
 	const struct t21_video_link_set *set;
@@ -14085,9 +14085,9 @@ struct t21_subdev_internal_ops_view {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a56c origin=model_output original=tx_isp_release */
-static int32_t tx_isp_release_unlocked(int32_t arg1, void *arg2)
+static int32_t tx_isp_release_unlocked(int32_t unused, void *file)
 {
-	struct t21_isp_dev_view *dev = *(void **)((char *)arg2 + 0x70);
+	struct t21_isp_dev_view *dev = *(void **)((char *)file + 0x70);
 	int32_t count = dev->refcnt;
 	int32_t result = 0;
 	int32_t i;
