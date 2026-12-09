@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-09: T30/T23 de-lift: register-style names to readable names, bit-exact (openimp #1288)
+
+- T30 (`driver/t30`): arguments of about 145 lifted functions named by role (`ctx`/`value`/`direction`/`result`), the 51 `system_*` item accessors, and raw ISP/VIC/AE/AWB/NCU/LDC/matrix offsets in 30 functions replaced by named constants (`tx_isp_t30_offsets.h`). Inventory "machine" functions 256 -> 41; `check-soc t30` 841 SAME after every step. The host tests that grep argument names follow the new names.
+- T23 (`driver/t23`): argN/aN/vN/sN names in about 230 functions; inventory machine 419 -> 252; `check-soc t23` 911 SAME. No behaviour change (object code identical).
+
 ## 2026-12-09: T41/T21/T31 isp-w02 snapraw timeout disarms the VIC MDMA before the buffer is freed (openimp #1308; beyond vendor, user OK 2026-12-09)
 
 - Same fix as T40 #1254 on the other SoCs whose snapraw frees (or keeps using) the capture buffer with the MDMA armed:
