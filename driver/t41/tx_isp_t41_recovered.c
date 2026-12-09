@@ -46671,24 +46671,22 @@ int32_t tisp_ae_ai_interrupt_static(uint32_t chan_id)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021d60 origin=fragment_seed original=tisp_ae_pm_suspend */
-/* pm_suspend register dump: *cursor advances in 4 byte steps; each step stores the address, then the value read at the next address (OEM order).
- * slot_step/step: the lift advanced a typed pointer in some blocks, so the address step there is 16 (OEM order kept, see openimp #1288) */
-static inline __attribute__((always_inline)) void t41_pm_save_regs(uintptr_t cursor, uint32_t reg, uint32_t end, uint32_t step, uint32_t slot_step)
+/* pm_suspend register dump (OEM loop): per register store the address, then the value read at THAT address, 8 bytes per register. */
+static inline __attribute__((always_inline)) void t41_pm_dump_regs(uintptr_t cursor_addr, uint32_t reg, uint32_t end)
 {
+    uint32_t *cursor = (uint32_t *)cursor_addr;
     uint32_t *slot;
 
-    do {
-        *(uint32_t *)((char *)cursor + 0) = ((*(uint32_t *)((char *)cursor + 0)) + 4);
-        *(uint32_t *)((char *)(*(uint32_t *)((char *)cursor + 0)) + 0) = reg;
-        slot = (uint32_t *)(uintptr_t)*(uint32_t *)((char *)cursor + 0);
-        reg += step;
-        *(uint32_t *)((char *)cursor + 0) = (uintptr_t)slot + slot_step;
-        *slot = ((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(reg);
-    } while (LIFT_UNLIKELY(reg != end));
+    for (; reg != end; reg += 4) {
+        slot = (uint32_t *)(uintptr_t)*cursor;
+        slot[0] = reg;
+        *cursor = (uint32_t)(uintptr_t)(slot + 2);
+        slot[1] = system_reg_read(reg);
+    }
 }
 int32_t tisp_ae_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
 {
-    t41_pm_save_regs(cursor_addr, 0x19004, 0x19004 + 120, 4, 4);
+    t41_pm_dump_regs(cursor_addr, 0x19004, 0x1907c);
 
     return 0;
 }
@@ -52022,7 +52020,7 @@ int32_t api_ae_set_weight(uint32_t a0, uintptr_t a1)
     uint32_t a2 = 0;
     uint32_t *s0 = 0;
     uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
+    char *s2 = 0; /* byte offsets: OEM addiu s2,233 */
     uintptr_t s3 = 0;
     uint32_t s5 = 0;
     uintptr_t *v0 = 0;
@@ -52056,13 +52054,13 @@ int32_t api_ae_set_weight(uint32_t a0, uintptr_t a1)
         do {
             v1 = *(uint8_t *)((char *)a1 + 0);
             a1 = a1 + 1;
-            v0 = v0 + 1;
+            v0 = (uintptr_t *)((char *)v0 + 1);
             v1 = a2 - (uintptr_t)v1;
 
             *(uint8_t *)((char *)v0 + -1) = v1;
         } while (LIFT_UNLIKELY(a1 != a0));
 
-        s3 = s3 + s5;
+        s3 = (uintptr_t)&ae_info + s5;
         v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s3) + 0)) + 4)) + 9512), (void *)(uintptr_t)&local_10, 225);
 
     }
@@ -52072,7 +52070,7 @@ int32_t api_ae_set_weight(uint32_t a0, uintptr_t a1)
     if (LIFT_LIKELY(v1 == v0)) {
 
         s1 = (uintptr_t)s1 << 2;
-        s1 = s1 + (uintptr_t)&ae_info;
+        s1 = (uintptr_t *)((uintptr_t)s1 + (uintptr_t)&ae_info);
         v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 0)) + 0)) + 2094), (void *)(uintptr_t)(s2 + 233), 225);
 
         return (int32_t)v0;
@@ -53891,75 +53889,34 @@ int32_t tisp_ae_get_ev_list(uint32_t channel, uintptr_t out)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002cbe0 origin=fragment_seed original=tisp_ae_set_at_list */
-int32_t tisp_ae_set_at_list(uint32_t a0, uint32_t a1, uintptr_t a2)
+int32_t tisp_ae_set_at_list(uint32_t channel, uint32_t mode, uintptr_t in)
 {
-    uintptr_t *a3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t *bank = (uint32_t *)((char *)&ae_info + (channel << 2));
+    uint32_t i;
 
-    v0 = (unsigned int *)&ae_info;
-    a0 = a0 << 2;
-    v0 = a0 + (uintptr_t)v0;
-
-    a3 = *(uint32_t *)((char *)v0 + 0);
-    v0 = 1;
-
-    int _bc_a1_2 = a1 != v0;
-    v0 = 0;
-    if (LIFT_LIKELY(!_bc_a1_2)) {
-
-        a1 = 15;
-
-        do {
-            v1 = *(uint32_t *)((char *)a3 + 0);
-            a0 = v0 + 928;
-            a0 = a0 << 1;
-            v1 = v1 + a0;
-            a0 = *(uint32_t *)((char *)a2 + 0);
-            v0 = v0 + 1;
-            a2 = a2 + 8;
-
-            *(uint16_t *)((char *)v1 + 46) = a0;
-        } while (LIFT_UNLIKELY(v0 != a1));
-
-        v0 = 0;
-
+    /* OEM 0x2cc20: mode 1 writes the 15 u16 entries and returns; any other mode copies 60 bytes from the ae cache */
+    if (mode == 1) {
+        for (i = 0; i < 15; i++)
+            *(uint16_t *)((char *)(uintptr_t)*(uint32_t *)(uintptr_t)*bank + 2 * (i + 928) + 46) = *(uint32_t *)((char *)in + 8 * i);
+        return 0;
     }
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(a3) + 0)) + 1902), (void *)(uintptr_t)((*(uint32_t *)((char *)(a0 + (uintptr_t)&ae_cache) + 0)) + 1600), 60);
-
-    v0 = 0;
+    memcpy((void *)(uintptr_t)(*(uint32_t *)(uintptr_t)*bank + 1902),
+           (void *)(uintptr_t)(*(uint32_t *)((char *)&ae_cache + (channel << 2)) + 1600), 60);
 
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002cc74 origin=fragment_seed original=tisp_ae_get_at_list */
-int32_t tisp_ae_get_at_list(uint32_t a0, uintptr_t a1)
+int32_t tisp_ae_get_at_list(uint32_t channel, uintptr_t out)
 {
-    uint32_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t *bank = (uint32_t *)((char *)&ae_info + (channel << 2));
+    uint32_t i;
 
-    v0 = ((char *)&ae_info);
-
-    a3 = *(uint32_t *)((char *)a0 + 0);
-    v0 = 0;
-    a2 = 15;
-
-    do {
-        v1 = *(uint32_t *)((char *)a3 + 0);
-        a0 = v0 + 928;
-        a0 = a0 << 1;
-        v1 = v1 + a0;
-        v1 = *(uint16_t *)((char *)v1 + 46);
-        v0 = v0 + 1;
-        *(uint32_t *)((char *)a1 + 4) = 0;
-        *(uint32_t *)((char *)a1 + 0) = v1;
-
-        a1 = a1 + 8;
-    } while (LIFT_UNLIKELY(v0 != a2));
-
-    v0 = 0;
+    /* OEM 0x2ccb4: 15 {value, 0} pairs from the channel's at-list (u16 at +46 + 2 * (i + 928) of the first bank) */
+    for (i = 0; i < 15; i++) {
+        *(uint32_t *)((char *)out + 8 * i) = *(uint16_t *)((char *)(uintptr_t)*(uint32_t *)(uintptr_t)*bank + 2 * (i + 928) + 46);
+        *(uint32_t *)((char *)out + 8 * i + 4) = 0;
+    }
 
     return 0;
 }
@@ -54111,7 +54068,7 @@ int32_t tisp_af_pm_resume(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ce64 origin=fragment_seed original=tisp_af_pm_suspend */
 int32_t tisp_af_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
 {
-    t41_pm_save_regs(cursor_addr, 0x1a004, 0x1a004 + 1152, 16, 4);
+    t41_pm_dump_regs(cursor_addr, 0x1a004, 0x1a124);
 
     return 0;
 }
@@ -59827,6 +59784,7 @@ int32_t tisp_awb_get_converge_step(uint32_t a0, uintptr_t a1)
 
     v0 = ((char *)&awb_info);
 
+    a0 = (uintptr_t)&awb_info + (a0 << 2);
     v0 = *(uint32_t *)((char *)a0 + 0);
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = *(uint16_t *)((char *)v0 + 3286);
@@ -63991,7 +63949,7 @@ tisp_blc_api_set0xd0:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036e30 origin=fragment_seed original=tisp_blc_api_get */
 int32_t tisp_blc_api_get(uint32_t a0, uintptr_t a1)
 {
-    uintptr_t blc = *(uint32_t *)((char *)a0 + 0);
+    uintptr_t blc = *(uint32_t *)((char *)&blc_info + (a0 << 2));
 
     if (LIFT_LIKELY(blc != 0)) {
         *(uint16_t *)((char *)a1 + 0) = *(uint8_t *)((char *)blc + 73);
@@ -63999,9 +63957,10 @@ int32_t tisp_blc_api_get(uint32_t a0, uintptr_t a1)
         *(uint16_t *)((char *)a1 + 4) = *(uint16_t *)((char *)blc + 22);
         *(uint16_t *)((char *)a1 + 6) = *(uint16_t *)((char *)blc + 24);
         *(uint16_t *)((char *)a1 + 8) = *(uint16_t *)((char *)blc + 26);
+        return 0;
     }
 
-    return 0;
+    return -1;
 }
 
 
@@ -89917,7 +89876,7 @@ int32_t tisp_ydns_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000057204 origin=fragment_seed original=tisp_ydns_pm_suspend */
 int32_t tisp_ydns_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
 {
-    t41_pm_save_regs(cursor_addr, 0x10000, 0x10000 + 304, 16, 4);
+    t41_pm_dump_regs(cursor_addr, 0x10000, 0x1004c);
 
     return 0;
 }
@@ -91922,9 +91881,7 @@ int32_t tisp_bcsh_pm_resume(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c5cc origin=fragment_seed original=tisp_bcsh_pm_suspend */
 int32_t tisp_bcsh_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
 {
-    uintptr_t *regs = (uintptr_t *)65536;
-
-    t41_pm_save_regs(cursor_addr, (uintptr_t)(regs + 4096), (uintptr_t)(regs + 4212), 16, 16);
+    t41_pm_dump_regs(cursor_addr, 0x11000, 0x11074);
 
     return 0;
 }
@@ -98710,9 +98667,7 @@ int32_t tisp_clm_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000645e4 origin=fragment_seed original=tisp_clm_pm_suspend */
 int32_t tisp_clm_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
 {
-    uintptr_t *regs = (uintptr_t *)65536;
-
-    t41_pm_save_regs(cursor_addr, (uintptr_t)(regs + 8196), (uintptr_t)(regs + 8236), 16, 16);
+    t41_pm_dump_regs(cursor_addr, 0x12004, 0x1202c);
 
     return 0;
 }
@@ -100799,7 +100754,7 @@ int32_t tisp_gsm_pm_resume(void)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000664ec origin=fragment_seed original=tisp_gsm_pm_suspend */
 int32_t tisp_gsm_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
 {
-    t41_pm_save_regs(cursor_addr, 0x1b000, 0x1b000 + 52, 4, 4);
+    t41_pm_dump_regs(cursor_addr, 0x1b000, 0x1b034);
 
     return 0;
 }

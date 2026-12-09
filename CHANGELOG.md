@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-09: T41 lift bugs vs the vendor tx-isp-t41.ko fixed (openimp #1312)
+- The six `tisp_{ydns,ae,af,bcsh,clm,gsm}_pm_suspend` read the register at the stored address before advancing (vendor ko 0x57244 loop, step 4, 8 bytes per register); the lift read the next register and stepped 16 (ydns/af/bcsh/clm), bcsh/clm also advanced the cursor by 16. Shared helper `t41_pm_dump_regs` (replaces the order-preserving `t41_pm_save_regs`).
+- `tisp_blc_api_get` (ko 0x36e70), `tisp_awb_get_converge_step` (0x32b9c), `tisp_ae_get_at_list` (0x2ccb4) index their table by channel (blc: -1 when the block is missing) instead of dereferencing the channel number.
+- `tisp_ae_set_at_list` (0x2cc20): the `mode == 1` path returns after its 15 entries (the lift fell into the cache memcpy with a clobbered `a0`); the 15-entry loops of both at-list functions had stepped a typed pointer (never ended / overran).
+- `api_ae_set_weight` (0x2aa3c): `s3` now starts at `&ae_info` (second bank copy went through NULL); the 225-byte weight loop and the `+233` source offset are byte steps (typed `uintptr_t *` stepped 4 bytes and overran the 225-byte stack buffer), the third copy used `&ae_info[channel]`, not a scaled pointer.
+- Host test `tests/t41_lift_1312_host.sh` (vendor-loop model, 11 mutants killed). check-soc-wt t41: only these 10 functions changed (1828 SAME); `tisp_awb_get_converge_step` is behind `t41_native_awb` and object-identical. T40 vendor ko has none of these functions.
+
+
 ## 2026-12-09: T30/T23 de-lift: register-style names to readable names, bit-exact (openimp #1288)
 
 - T30 (`driver/t30`): arguments of about 145 lifted functions named by role (`ctx`/`value`/`direction`/`result`), the 51 `system_*` item accessors, and raw ISP/VIC/AE/AWB/NCU/LDC/matrix offsets in 30 functions replaced by named constants (`tx_isp_t30_offsets.h`). Inventory "machine" functions 256 -> 41; `check-soc t30` 841 SAME after every step. The host tests that grep argument names follow the new names.
