@@ -13565,27 +13565,30 @@ int32_t tx_isp_notify(void *module, uint32_t event, void *data)
 
 	for (offset = 0; offset < 0x40; offset += sizeof(void *)) {
 		void *obj = *(void **)((char *)ispdev + 0x38 + offset);
-		void *ops;
-		void *group = NULL;
+		const struct t21_subdev_ops_view *ops;
+		const void *group = NULL;
 		int32_t (*handler)(void *, uint32_t, void *);
 
 		if (!obj)
 			continue;
-		ops = *(void **)((char *)obj + 0xc4);
+		ops = ((const struct t21_sensor_subdev_view *)obj)->ops;
 		if (!ops) {
 			result = -ENOIOCTLCMD;
 			continue;
 		}
 
 		if (event_class == 0x1000000)
-			group = *(void **)ops;
+			group = ops->core;
 		else if (event_class == 0x2000000)
-			group = *(void **)((char *)ops + 0xc);
+			group = ops->sensor;
 		else
 			continue;
 
+		/* core ops ioctl at +0x14, sensor ops ioctl at +0x8 (one load keeps the OEM code shape) */
 		handler = group ? *(int32_t (**)(void *, uint32_t, void *))
-			((char *)group + (event_class == 0x1000000 ? 0x14 : 0x8)) : NULL;
+			((const char *)group + (event_class == 0x1000000 ?
+			offsetof(struct t21_subdev_core_ops_view, ioctl) :
+			offsetof(struct t21_subdev_sensor_ops_view, ioctl))) : NULL;
 		if (!handler) {
 			result = -ENOIOCTLCMD;
 			continue;
