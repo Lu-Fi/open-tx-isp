@@ -28355,13 +28355,13 @@ int32_t ispcore_sensor_ops_release_all_sensor(void *param135)
 				const struct t21_subdev_sensor_ops_view *v0_2 = v0_1->sensor;
 
 				if (v0_2 != 0) {
-					int32_t (*fn)(void) = (int32_t (*)(void))v0_2;
+					int32_t (*fn)(void *) = *(int32_t (**)(void *))v0_2; /* ko 0x31060: ops->release_all_sensor(subdev) (#1315) */
 
 					if ((int32_t)fn == 0) {
 						result = -515;
 						i += 4;
 					} else {
-						result = fn();
+						result = fn((void *)slot);
 						if (result == 0) {
 							i += 4;
 						} else if (result != -515) {
