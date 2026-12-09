@@ -64,6 +64,7 @@
 
 #include "../include/tx_isp/tx_isp_sinfo.h"
 #include "../include/tx_isp/tx_isp_guard.h"
+#include "../include/tx_isp/tx_isp_lift_hint.h"
 
 #include "tx_isp_t21_v4l2.h"
 
