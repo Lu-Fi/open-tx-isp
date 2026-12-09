@@ -108588,6 +108588,63 @@ int32_t tisp_g_mscaler_mask_attr(int32_t vinum, char *buf)
     return 0;
 }
 
+/* IMPISPOSDPicAttr as tisp_g_osd_single_pic reports it (24 bytes). */
+struct t40_osd_pic_attr {
+    uint8_t enable;         /* +0 */
+    uint8_t reserved0;      /* +1 */
+    uint16_t left;          /* +2 */
+    uint16_t top;           /* +4 */
+    uint16_t width;         /* +6 */
+    uint16_t height;        /* +8 */
+    uint32_t image;         /* +12, KSEG0 virtual */
+    uint32_t type;          /* +16 */
+    uint16_t stride;        /* +20 */
+    uint8_t reserved1[2];   /* +22 */
+};
+
+/* IMPISPOSDAttr, one channel (204 bytes; two channels = 408): three type words and 8 picture attributes. */
+struct t40_osd_user_chan {
+    uint32_t osd_type;      /* +0 */
+    uint32_t argb_type;     /* +4 */
+    uint32_t alpha_disable; /* +8 */
+    struct t40_osd_pic_attr pic[8];     /* +12 */
+};
+
+/* IMPISPSingleOSDAttr: one picture of one channel. */
+struct t40_osd_user_single {
+    uint32_t chx;           /* +0 */
+    uint32_t pic_num;       /* +4 */
+    uint32_t osd_type;      /* +8 */
+    uint32_t argb_type;     /* +12 */
+    uint32_t alpha_disable; /* +16 */
+    uint8_t pic[24];        /* +20, struct t40_osd_pic_attr */
+};
+
+/* One picture slot of the mscaler OSD state (16 bytes, see t40_osd_slot_set). */
+struct t40_osd_pic_slot {
+    uint16_t left;          /* +0 */
+    uint16_t top;           /* +2 */
+    uint16_t width;         /* +4 */
+    uint16_t height;        /* +6 */
+    uint32_t image;         /* +8, physical */
+    uint16_t stride;        /* +12 */
+    uint8_t enable;         /* +14 */
+    uint8_t shown;          /* +15 */
+};
+
+/* Per-channel part of the mscaler state (REGTRACE_MSCA_CHANNEL_BYTES = 616). */
+struct t40_osd_chan {
+    uint8_t res0[0x20];
+    uint16_t full_w;        /* +0x20 */
+    uint16_t full_h;        /* +0x22 */
+    uint8_t res1[0x1e4 - 0x24];
+    struct t40_osd_pic_slot slot[8];        /* +0x1e4 */
+    uint8_t osd_type;       /* +0x264 (612) */
+    uint8_t argb_type;      /* +613 */
+    uint8_t alpha_disable;  /* +614 */
+    uint8_t res2;
+};
+
 static uint8_t t40_osd_img_owned[2][2][8];   /* [mscaler sel][chx][pic]: the slot image was kmalloc'ed by tisp_s_osd_attr (slot holds its PHYSICAL address) */
 
 /* Write one pic slot (ent = state + 0x1e4 + 16 * pic: u16 left@0, top@2, width@4, height@6, u32 image@8 (physical),
@@ -108849,20 +108906,6 @@ int tisp_s_osd_single_pic(int arg1, int arg2, int arg3, int arg4, const char *ar
     return 0;
 }
 
-/* IMPISPOSDPicAttr as tisp_g_osd_single_pic reports it (24 bytes). */
-struct t40_osd_pic_attr {
-    uint8_t enable;         /* +0 */
-    uint8_t reserved0;      /* +1 */
-    uint16_t left;          /* +2 */
-    uint16_t top;           /* +4 */
-    uint16_t width;         /* +6 */
-    uint16_t height;        /* +8 */
-    uint32_t image;         /* +12, KSEG0 virtual */
-    uint32_t type;          /* +16 */
-    uint16_t stride;        /* +20 */
-    uint8_t reserved1[2];   /* +22 */
-};
-
 int32_t tisp_g_osd_single_pic(int32_t sel, int32_t ch, int32_t pic, uint8_t *attr_buf)
 {
     struct t40_osd_pic_attr *attr = (struct t40_osd_pic_attr *)attr_buf;
@@ -108894,37 +108937,37 @@ int32_t tisp_g_osd_single_pic(int32_t sel, int32_t ch, int32_t pic, uint8_t *att
 }
 
 /* IMPISPSingleOSDAttr: u32 chx@0, u32 pic_num@4, u32 osd_type@8, u32 argb_type@12, u32 alpha_disable@16, pic@20 */
-int32_t tisp_s_osd_single_attr(uint32_t a0, uintptr_t a1);
-int32_t tisp_s_osd_single_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_s_osd_single_attr(uint32_t bank, uintptr_t attr_addr);
+int32_t tisp_s_osd_single_attr(uint32_t bank, uintptr_t attr_addr)
 {
-    const char *u = (const char *)a1;
-    uint32_t chx = *(const uint32_t *)u, pic = *(const uint32_t *)(u + 4);
-    char *st = t40_osd_state(a0);
+    const struct t40_osd_user_single *u = (const struct t40_osd_user_single *)attr_addr;
+    uint32_t chx = u->chx, pic = u->pic_num;
+    struct t40_osd_chan *st = (struct t40_osd_chan *)t40_osd_state(bank);
     int ret;
 
     if (chx > 1 || pic > 7)
         return -1;
-    ret = tisp_s_osd_single_pic(a0, chx, pic, 0, u + 20);
-    *(uint8_t *)(st + chx * 616 + 612) = *(const uint32_t *)(u + 8);
-    *(uint8_t *)(st + chx * 616 + 613) = *(const uint32_t *)(u + 12);
-    *(uint8_t *)(st + chx * 616 + 614) = *(const uint32_t *)(u + 16);
+    ret = tisp_s_osd_single_pic(bank, chx, pic, 0, (const char *)u->pic);
+    st[chx].osd_type = u->osd_type;
+    st[chx].argb_type = u->argb_type;
+    st[chx].alpha_disable = u->alpha_disable;
     return ret;
 }
 
-int32_t tisp_g_osd_single_attr(uint32_t a0, uintptr_t a1);
-int32_t tisp_g_osd_single_attr(uint32_t a0, uintptr_t a1)
+int32_t tisp_g_osd_single_attr(uint32_t bank, uintptr_t attr_addr);
+int32_t tisp_g_osd_single_attr(uint32_t bank, uintptr_t attr_addr)
 {
-    char *u = (char *)a1;
-    uint32_t chx = *(const uint32_t *)u, pic = *(const uint32_t *)(u + 4);
-    char *st = t40_osd_state(a0);
+    struct t40_osd_user_single *u = (struct t40_osd_user_single *)attr_addr;
+    uint32_t chx = u->chx, pic = u->pic_num;
+    struct t40_osd_chan *st = (struct t40_osd_chan *)t40_osd_state(bank);
     int ret;
 
     if (chx > 1 || pic > 7)
         return -1;
-    ret = tisp_g_osd_single_pic(a0, chx, pic, (uint8_t *)(u + 20));
-    *(uint32_t *)(u + 8) = *(uint8_t *)(st + chx * 616 + 612);
-    *(uint32_t *)(u + 12) = *(uint8_t *)(st + chx * 616 + 613);
-    *(uint32_t *)(u + 16) = *(uint8_t *)(st + chx * 616 + 614);
+    ret = tisp_g_osd_single_pic(bank, chx, pic, u->pic);
+    u->osd_type = st[chx].osd_type;
+    u->argb_type = st[chx].argb_type;
+    u->alpha_disable = st[chx].alpha_disable;
     return ret;
 }
 
