@@ -61595,10 +61595,10 @@ struct t40_ae_ori_words {
     uint32_t zone_w;    /* +344 */
 };
 
-int64_t tisp_deflicker_expt(uint32_t a0, uintptr_t a1)
+int64_t tisp_deflicker_expt(uint32_t bank, uintptr_t ori_addr)
 {
     /* Hand translation of OEM tisp_deflicker_expt (testimage 0x23f88 / eufy 0x23568).
-     * ctx = a1 (pstMainAeOri-like AE context), ch = a0.
+     * ctx = ori_addr (pstMainAeOri-like AE context), ch = bank.
      *   shift = *(u16 *)ctrl           (ctrl = *(ctx+4))
      *   p     = *(ctx+316): p[0] = flicker period base, p[2] = flicker step
      *   tab   = *(ctx+48)  (u16[120] anti-flicker exposure table)
@@ -61607,13 +61607,13 @@ int64_t tisp_deflicker_expt(uint32_t a0, uintptr_t a1)
      * cnt = clamp(((p[0]*2 << shift) / cache1284) >> shift, 1, 120);
      * tab[i-1] = (mult3(i << shift, cache1280, div(p[2] << shift, p[0]*2 << shift)) + half) >> shift
      * for i = 1..cnt; tab[cnt..119] = tab[cnt-1]; *cnt -= 1; *(u8 *)*(ctx+168) = 1. */
-    uintptr_t cache = regtrace_ae_cache_for_channel(a0);
-    uint32_t c1280, c1284, shift, s2, t2, s3, half, q, v, i, cnt;
+    uintptr_t cache = regtrace_ae_cache_for_channel(bank);
+    uint32_t c1280, c1284, shift, period2, step_sh, one_sh, half, q, v, i, cnt;
     uint32_t *p;
     uint16_t *tab, *pcnt;
-    const struct t40_ae_ori_words *ori = (const struct t40_ae_ori_words *)a1;
+    const struct t40_ae_ori_words *ori = (const struct t40_ae_ori_words *)ori_addr;
 
-    if (!cache || !regtrace_is_kernel_ptr((void *)a1))
+    if (!cache || !regtrace_is_kernel_ptr((void *)ori_addr))
         return 0;
     c1280 = *(uint32_t *)(cache + 1280);
     c1284 = *(uint32_t *)(cache + 1284);
@@ -61623,10 +61623,10 @@ int64_t tisp_deflicker_expt(uint32_t a0, uintptr_t a1)
     pcnt = (uint16_t *)(uintptr_t)ori->afl_cnt;
     if (!regtrace_is_kernel_ptr(p) || !regtrace_is_kernel_ptr_any(tab) || !regtrace_is_kernel_ptr_any(pcnt))
         return 0;
-    { static unsigned int n; if (n++ < 4) printk(KERN_INFO "tx_isp_t40_recovered: DEFLK ch=%u cache=%lx c1280=%u c1284=%u p={%u %u %u %u} shift=%u\n", a0, (unsigned long)cache, c1280, c1284, p[0], p[1], p[2], p[3], shift); }
-    s2 = (p[0] << 1) << shift;
-    t2 = p[2] << shift;
-    v = (uint32_t)fix_point_div_32((int32_t)shift, (int32_t)s2, (int32_t)c1284);
+    { static unsigned int n; if (n++ < 4) printk(KERN_INFO "tx_isp_t40_recovered: DEFLK ch=%u cache=%lx c1280=%u c1284=%u p={%u %u %u %u} shift=%u\n", bank, (unsigned long)cache, c1280, c1284, p[0], p[1], p[2], p[3], shift); }
+    period2 = (p[0] << 1) << shift;
+    step_sh = p[2] << shift;
+    v = (uint32_t)fix_point_div_32((int32_t)shift, (int32_t)period2, (int32_t)c1284);
     v = (v >> shift) & 0xffffU;
     if (v < 121) {
         if (v == 0)
@@ -61634,13 +61634,13 @@ int64_t tisp_deflicker_expt(uint32_t a0, uintptr_t a1)
     } else {
         v = 120;
     }
-    s3 = 1U << shift;
+    one_sh = 1U << shift;
     *pcnt = (uint16_t)v;
-    half = (uint32_t)((int32_t)s3 / 2);
+    half = (uint32_t)((int32_t)one_sh / 2);
     cnt = v;
-    q = (uint32_t)fix_point_div_32((int32_t)shift, (int32_t)t2, (int32_t)s2);
+    q = (uint32_t)fix_point_div_32((int32_t)shift, (int32_t)step_sh, (int32_t)period2);
     for (i = 1; i <= cnt; i++) {
-        uint32_t m = fix_point_mult3_32(shift, i * s3, c1280, q);
+        uint32_t m = fix_point_mult3_32(shift, i * one_sh, c1280, q);
         tab[i - 1] = (uint16_t)((m + half) >> shift);
     }
     for (i = cnt; i < 120; i++)
@@ -63883,22 +63883,22 @@ int32_t tisp_ae_long_deflicker_tune(uint32_t channel, uint32_t value0, uint32_t 
  * isp_memopt + 4*N for pstSec/MainAeOri and ae_wdr_en, dropped the second argument of
  * params_transmit/params_refresh, copied the scratch with a pointer-typed counter and fell through
  * the tail call to tisp_ae_s_comp into the 0x1b0 block (loop until the loop guard). */
-int32_t tisp_ae_wdr_en(uint32_t a0, uint32_t a1)
+int32_t tisp_ae_wdr_en(uint32_t bank, uint32_t wdr_en)
 {
-    const uint32_t ch = a0 ? 1 : 0;
+    const uint32_t ch = bank ? 1 : 0;
     unsigned char *ctx = ch ? (unsigned char *)&pstSecAeOri : (unsigned char *)&pstMainAeOri;
     uint32_t *ctrls = ch ? tisp_ae_sec_ctrls_storage : tisp_ae_main_ctrls_storage;
     uint8_t par[152], sc[420];   /* OEM sp+436 / sp+16 write-only scratch */
     const struct t40_ae_ori_words *w = (const struct t40_ae_ori_words *)ctx;
 
-    ae_wdr_en[ch] = a1;
+    ae_wdr_en[ch] = wdr_en;
     *(uint8_t *)(uintptr_t)w->upd_152 = 1;
     *(uint8_t *)(uintptr_t)w->upd_184 = 1;
     *(uint8_t *)(uintptr_t)w->upd_160 = 1;
     *(uint8_t *)(uintptr_t)w->upd_164 = 1;
     *(uint8_t *)(uintptr_t)w->upd_168 = 1;
     *(uint8_t *)(uintptr_t)w->upd_172 = 0;
-    *(uint8_t *)(uintptr_t)w->wdr_flag = (uint8_t)a1;
+    *(uint8_t *)(uintptr_t)w->wdr_flag = (uint8_t)wdr_en;
     *(uint8_t *)(uintptr_t)w->upd_176 = 1;
     *(uint8_t *)(uintptr_t)w->upd_192 = 1;
     tisp_ae_params_transmit((uintptr_t)ctx, ch);
@@ -63910,7 +63910,7 @@ int32_t tisp_ae_wdr_en(uint32_t a0, uint32_t a1)
     tisp_ae_sensor_inform(ch, (uintptr_t)ctx, (uintptr_t)ctrls);
     tisp_deflicker_expt(ch, (uintptr_t)ctx);
     tisp_ae_set_hardware_param((uintptr_t)ctx, ch);
-    return tisp_ae_s_comp(a0, *(uint16_t *)(uintptr_t)w->comp_ptr);
+    return tisp_ae_s_comp(bank, *(uint16_t *)(uintptr_t)w->comp_ptr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029738 origin=fragment_seed original=tisp_ae_dn_params_refresh */
