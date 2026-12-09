@@ -64210,11 +64210,11 @@ int64_t tisp_wdr_degweight_ev(uintptr_t a0, uintptr_t a1, uintptr_t a2, uint32_t
     v0 = t1 < v0;
 
     t4 = 0;
-    if (v0 != 0) { goto tisp_wdr_degweight_ev0x24; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    t4 = *(uint16_t *)((char *)a2 + 0);
+        t4 = *(uint16_t *)((char *)a2 + 0);
 
-tisp_wdr_degweight_ev0x24:
+    }
     t3 = *(uint16_t *)((char *)a0 + 0);
     t1 = 1;
 
