@@ -274,4 +274,7 @@ _Static_assert(offsetof(struct t21_tp_defog_view, defog_trsy2_list) == 0x530, "t
 _Static_assert(offsetof(struct t21_tp_defog_view, defog_trsy3_list) == 0x554, "t21_tp_defog_view");
 _Static_assert(offsetof(struct t21_tp_defog_view, defog_trsy4_list) == 0x578, "t21_tp_defog_view");
 _Static_assert(offsetof(struct t21_tp_defog_view, defog_rgbra_list) == 0x59c, "t21_tp_defog_view");
+/* tparams-style object: the pointer stored at byte offset slot points at byte offset target of the same object */
+#define T21_TP_FIXUP(obj, slot, target) \
+	(*(const void **)((char *)(obj) + (slot)) = (const void *)((char *)(obj) + (target)))
 #endif
