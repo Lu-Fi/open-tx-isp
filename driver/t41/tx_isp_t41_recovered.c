@@ -38553,26 +38553,26 @@ tisp_awb_ct_detect0x5d0:
     v0 = (uintptr_t)t1 & 65535;
     v0 = v0 < v1;
 
-    if (v0 != 0) { goto tisp_awb_ct_detect0x5fc; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = local_140;
-    a0 = a0 + 1;
-    a3 = a3 + 60;
-    t2 = (uintptr_t)t2 + (uintptr_t)v0;
+        v0 = local_140;
+        a0 = a0 + 1;
+        a3 = a3 + 60;
+        t2 = (uintptr_t)t2 + (uintptr_t)v0;
 
-    a0 = a0 & 65535;
-    goto tisp_awb_ct_detect0x40c;
+        a0 = a0 & 65535;
+        goto tisp_awb_ct_detect0x40c;
 
-tisp_awb_ct_detect0x5fc:
+    }
     t6 = *(uint16_t *)((char *)t3 + 2);
 
     v0 = (uintptr_t)t1 << 2;
-    if (t6 == t5) { goto tisp_awb_ct_detect0x610; }
+    if (LIFT_LIKELY(t6 != t5)) {
 
-    t4 = t4 + 4;
-    if (a1 != 0) { goto tisp_awb_ct_detect0x620; }
+        t4 = t4 + 4;
+        if (a1 != 0) { goto tisp_awb_ct_detect0x620; }
 
-tisp_awb_ct_detect0x610:
+    }
     v0 = (uintptr_t)a3 + (uintptr_t)v0;
 
     *(uint32_t *)((char *)v0 + 0) = 0;
