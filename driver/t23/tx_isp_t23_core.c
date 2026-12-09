@@ -55193,73 +55193,73 @@ int32_t tiziano_dpc_params_refresh(void)
     unsigned char file_params[REGTRACE_T23_DPC_TUNING_SIZE];
     const unsigned char *params = file_params;
     int ret;
-
+	const struct t23_dpc_tuning *blk = (const struct t23_dpc_tuning *)(params);
     ret = regtrace_t23_read_tuning_data(REGTRACE_T23_DPC_TUNING_OFFSET,
                                         file_params, sizeof(file_params));
     if (ret)
         return ret;
 
-    memcpy(&ctr_md_np_array, params + 0x000, 64);
+    memcpy(&ctr_md_np_array, &blk->ctr_md_np_array, 64);
 
-    memcpy(&ctr_std_np_array, params + 0x040, 64);
+    memcpy(&ctr_std_np_array, &blk->ctr_std_np_array, 64);
 
-    memcpy(&dpc_s_con_par_array, params + 0x080, 20);
+    memcpy(&dpc_s_con_par_array, &blk->dpc_s_con_par_array, 20);
 
-    memcpy(&dpc_d_m1_fthres_array, params + 0x094, 36);
+    memcpy(&dpc_d_m1_fthres_array, &blk->dpc_d_m1_fthres_array, 36);
 
-    memcpy(&dpc_d_m1_dthres_array, params + 0x0b8, 36);
+    memcpy(&dpc_d_m1_dthres_array, &blk->dpc_d_m1_dthres_array, 36);
 
-    memcpy(&dpc_d_m1_con_par_array, params + 0x0dc, 12);
+    memcpy(&dpc_d_m1_con_par_array, &blk->dpc_d_m1_con_par_array, 12);
 
-    memcpy(&dpc_d_m2_level_array, params + 0x0e8, 36);
+    memcpy(&dpc_d_m2_level_array, &blk->dpc_d_m2_level_array, 36);
 
-    memcpy(&dpc_d_m2_hthres_array, params + 0x10c, 36);
+    memcpy(&dpc_d_m2_hthres_array, &blk->dpc_d_m2_hthres_array, 36);
 
-    memcpy(&dpc_d_m2_lthres_array, params + 0x130, 36);
+    memcpy(&dpc_d_m2_lthres_array, &blk->dpc_d_m2_lthres_array, 36);
 
-    memcpy(&dpc_d_m2_p0_d1_thres_array, params + 0x154, 36);
+    memcpy(&dpc_d_m2_p0_d1_thres_array, &blk->dpc_d_m2_p0_d1_thres_array, 36);
 
-    memcpy(&dpc_d_m2_p1_d1_thres_array, params + 0x178, 36);
+    memcpy(&dpc_d_m2_p1_d1_thres_array, &blk->dpc_d_m2_p1_d1_thres_array, 36);
 
-    memcpy(&dpc_d_m2_p2_d1_thres_array, params + 0x19c, 36);
+    memcpy(&dpc_d_m2_p2_d1_thres_array, &blk->dpc_d_m2_p2_d1_thres_array, 36);
 
-    memcpy(&dpc_d_m2_p3_d1_thres_array, params + 0x1c0, 36);
+    memcpy(&dpc_d_m2_p3_d1_thres_array, &blk->dpc_d_m2_p3_d1_thres_array, 36);
 
-    memcpy(&dpc_d_m2_p0_d2_thres_array, params + 0x1e4, 36);
+    memcpy(&dpc_d_m2_p0_d2_thres_array, &blk->dpc_d_m2_p0_d2_thres_array, 36);
 
-    memcpy(&dpc_d_m2_p1_d2_thres_array, params + 0x208, 36);
+    memcpy(&dpc_d_m2_p1_d2_thres_array, &blk->dpc_d_m2_p1_d2_thres_array, 36);
 
-    memcpy(&dpc_d_m2_p2_d2_thres_array, params + 0x22c, 36);
+    memcpy(&dpc_d_m2_p2_d2_thres_array, &blk->dpc_d_m2_p2_d2_thres_array, 36);
 
-    memcpy(&dpc_d_m2_p3_d2_thres_array, params + 0x250, 36);
+    memcpy(&dpc_d_m2_p3_d2_thres_array, &blk->dpc_d_m2_p3_d2_thres_array, 36);
 
-    memcpy(&dpc_d_m2_con_par_array, params + 0x274, 20);
+    memcpy(&dpc_d_m2_con_par_array, &blk->dpc_d_m2_con_par_array, 20);
 
-    memcpy(&dpc_d_m3_fthres_array, params + 0x288, 36);
+    memcpy(&dpc_d_m3_fthres_array, &blk->dpc_d_m3_fthres_array, 36);
 
-    memcpy(&dpc_d_m3_dthres_array, params + 0x2ac, 36);
+    memcpy(&dpc_d_m3_dthres_array, &blk->dpc_d_m3_dthres_array, 36);
 
-    memcpy(&dpc_d_m3_con_par_array, params + 0x2d0, 16);
+    memcpy(&dpc_d_m3_con_par_array, &blk->dpc_d_m3_con_par_array, 16);
 
-    memcpy(&dpc_d_cor_par_array, params + 0x2e0, 44);
+    memcpy(&dpc_d_cor_par_array, &blk->dpc_d_cor_par_array, 44);
 
-    memcpy(&ctr_stren_array, params + 0x30c, 36);
+    memcpy(&ctr_stren_array, &blk->ctr_stren_array, 36);
 
-    memcpy(&ctr_md_thres_array, params + 0x330, 36);
+    memcpy(&ctr_md_thres_array, &blk->ctr_md_thres_array, 36);
 
-    memcpy(&ctr_el_thres_array, params + 0x354, 36);
+    memcpy(&ctr_el_thres_array, &blk->ctr_el_thres_array, 36);
 
-    memcpy(&ctr_eh_thres_array, params + 0x378, 36);
+    memcpy(&ctr_eh_thres_array, &blk->ctr_eh_thres_array, 36);
 
-    memcpy(&dpc_d_m1_fthres_wdr_array, params + 0x39c, 36);
+    memcpy(&dpc_d_m1_fthres_wdr_array, &blk->dpc_d_m1_fthres_wdr_array, 36);
 
-    memcpy(&dpc_d_m1_dthres_wdr_array, params + 0x3c0, 36);
+    memcpy(&dpc_d_m1_dthres_wdr_array, &blk->dpc_d_m1_dthres_wdr_array, 36);
 
-    memcpy(&dpc_d_m3_fthres_wdr_array, params + 0x3e4, 36);
+    memcpy(&dpc_d_m3_fthres_wdr_array, &blk->dpc_d_m3_fthres_wdr_array, 36);
 
-    memcpy(&dpc_d_m3_dthres_wdr_array, params + 0x408, 36);
+    memcpy(&dpc_d_m3_dthres_wdr_array, &blk->dpc_d_m3_dthres_wdr_array, 36);
 
-    memcpy(&ctr_con_par_array, params + 0x42c, 28);
+    memcpy(&ctr_con_par_array, &blk->ctr_con_par_array, 28);
 
     if (regtrace_t23_dpc_ratio != 0x80U)
         return regtrace_t23_dpc_ratio_scale();
