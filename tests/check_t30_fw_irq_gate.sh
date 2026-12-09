@@ -14,7 +14,7 @@ chk 'tx_isp_t30_sensor_register_ioctl(file, cmd, arg)' 'register ioctl helper ca
 chk 'sizeof(wire) != 0x38' '0x38-byte wire object check'
 chk 'if (!ACCESS_ONCE(tx_isp_t30_fw_ready))' 'dispatch gate'
 a=$(grep -n 'ACCESS_ONCE(tx_isp_t30_fw_ready) = 0;' "$f" | head -1 | cut -d: -f1)
-m=$(grep -n 'apical_isp_init((int32_t \*)(arg1 + 6));' "$f" | head -1 | cut -d: -f1)
+m=$(grep -n 'apical_isp_init((int32_t \*)(ctx + 6));' "$f" | head -1 | cut -d: -f1)
 b=$(grep -n 'ACCESS_ONCE(tx_isp_t30_fw_ready) = 1;' "$f" | head -1 | cut -d: -f1)
 e=$(grep -n 'system_hw_interrupts_enable();' "$f" | awk -F: -v b="$b" '$1>b{print $1; exit}')
 if [ -z "$a" ] || [ -z "$m" ] || [ -z "$b" ] || [ -z "$e" ] || [ "$a" -ge "$m" ] || [ "$m" -ge "$b" ] || [ "$b" -ge "$e" ]; then

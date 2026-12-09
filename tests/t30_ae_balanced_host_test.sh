@@ -13,7 +13,7 @@ o=$(dirname "$0")/t30_ae_balanced_oracle.h
 CC=${CC:-cc}
 t=$(mktemp -d) || exit 2
 trap 'rm -rf "$t"' EXIT
-for fn in 'void *ae_calculate_target(int32_t *arg1)' \
+for fn in 'void *ae_calculate_target(int32_t *obj)' \
 	  'uint32_t ae_calculate_exposure_ratio(int32_t *obj)' \
 	  'int32_t ae_calculate_exposure(uintptr_t obj)' \
 	  'uint32_t ae_read_full_histogram_data(uintptr_t ctx)'; do
@@ -90,7 +90,7 @@ static void *cmos_set_exposure_target(int32_t *a, int32_t e, int32_t r)
 	cap[0] = (int32_t)((uintptr_t)a - (uintptr_t)ctxbuf); cap[1] = e; cap[2] = r; capped = 1;
 	return 0;
 }
-void *ae_calculate_target(int32_t *arg1);
+void *ae_calculate_target(int32_t *obj);
 uint32_t ae_calculate_exposure_ratio(int32_t *obj);
 int32_t ae_calculate_exposure(uintptr_t obj);
 uint32_t ae_read_full_histogram_data(uintptr_t ctx);
