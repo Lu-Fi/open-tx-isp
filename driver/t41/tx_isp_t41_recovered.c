@@ -40261,11 +40261,11 @@ tisp_awb_ct_detect0x19c8:
     t9 = v0 < a0;
 
     t8 = v0 - a0;
-    if (t9 == 0) { goto tisp_awb_ct_detect0x19e8; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = a0 - (uintptr_t)v0;
+        t8 = a0 - (uintptr_t)v0;
 
-tisp_awb_ct_detect0x19e8:
+    }
     v0 = local_158;
     t9 = *(uint16_t *)((char *)t4 + 0);
     v0 = (uintptr_t)t3 + (uintptr_t)v0;
@@ -40276,11 +40276,11 @@ tisp_awb_ct_detect0x19e8:
     s3 = a0 < t9;
 
     v0 = a0 - (uintptr_t)t9;
-    if (s3 == 0) { goto tisp_awb_ct_detect0x1a14; }
+    if (LIFT_LIKELY(s3 != 0)) {
 
-    v0 = t9 - a0;
+        v0 = t9 - a0;
 
-tisp_awb_ct_detect0x1a14:
+    }
     /* asm: 1c244:	00420018 	mult	v0,v0 */
 
     /* asm: 1c248:	73180000 	madd	t8,t8 */
@@ -40336,11 +40336,11 @@ tisp_awb_ct_detect0x1a94:
     v0 = (uintptr_t)v0 << (uintptr_t)s6;
     a0 = v0 < a0;
 
-    if (a0 == 0) { goto tisp_awb_ct_detect0x1ab0; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    *(uint32_t *)((char *)t2 + 0) = v0;
+        *(uint32_t *)((char *)t2 + 0) = v0;
 
-tisp_awb_ct_detect0x1ab0:
+    }
     a3 = a3 + 1;
     t3 = t3 + 4;
     t2 = t2 + 4;
