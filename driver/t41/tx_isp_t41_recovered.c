@@ -104827,11 +104827,11 @@ int32_t tisp_s_module_control(uint32_t a0, uint32_t a1)
     s4 = (uintptr_t)s0 & 8192;
 
     s3 = s3 | (uintptr_t)v0;
-    if (s4 == 0) { goto tisp_s_module_control0x64; }
+    if (LIFT_LIKELY(s4 != 0)) {
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_start)(a0);
+        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_start)(a0);
 
-tisp_s_module_control0x64:
+    }
     a1 = 0x200080;
 
     v0 = (unsigned int *)&system_reg_write;
