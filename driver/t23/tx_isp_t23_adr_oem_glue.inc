@@ -60,15 +60,15 @@ static uint32_t t23_adrlift_event_set_cb(uint32_t ch, uint32_t id, uint32_t fn)
 	return 0;
 }
 
-static uint64_t t23_adrlift_call(uint32_t fn, uint32_t a0, uint32_t a1,
-				 uint32_t a2, uint32_t a3)
+static uint64_t t23_adrlift_call(uint32_t fn, uint32_t ctx, uint32_t value,
+				 uint32_t direction, uint32_t result)
 {
 	if (!fn) {
 		WARN_ONCE(1, "adrlift: NULL call\n");
 		return 0;
 	}
 	return ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))
-		(uintptr_t)fn)(a0, a1, a2, a3);
+		(uintptr_t)fn)(ctx, value, direction, result);
 }
 
 int32_t tisp_gamma_param_array_get(int32_t arg1, int32_t *arg2, int32_t *arg3);
@@ -261,14 +261,14 @@ static void t23_adrlift_irq(uint32_t status)
  * driver starts the core at every stream start.  A user DRC/defog strength
  * is set again after each init, as if set after stock tisp_init.
  */
-static int t23_adrlift_adr_init(uint32_t a0, uint32_t width, uint32_t height)
+static int t23_adrlift_adr_init(uint32_t ctx, uint32_t width, uint32_t height)
 {
 	if (!t23_adrlift_rings())
 		return -ENODEV;
 	flush_work(&t23_adrlift_adr_work);
 	mutex_lock(&t23_adrlift_mutex);
 	t23_adrlift_set_ready(&t23_adrlift_adr_ready, false);
-	T23_ADRLIFT_CALL(LD_tiziano_adr_init, a0, width, height, 0);
+	T23_ADRLIFT_CALL(LD_tiziano_adr_init, ctx, width, height, 0);
 	if (t23_adrlift_adr_str_set)
 		T23_ADRLIFT_CALL(LD_tisp_s_adr_str_internal,
 				 t23_adrlift_adr_str, 0, 0, 0);
@@ -280,14 +280,14 @@ static int t23_adrlift_adr_init(uint32_t a0, uint32_t width, uint32_t height)
 	return 0;
 }
 
-static int t23_adrlift_defog_init(uint32_t a0, uint32_t width, uint32_t height)
+static int t23_adrlift_defog_init(uint32_t ctx, uint32_t width, uint32_t height)
 {
 	if (!t23_adrlift_rings())
 		return -ENODEV;
 	flush_work(&t23_adrlift_defog_work);
 	mutex_lock(&t23_adrlift_mutex);
 	t23_adrlift_set_ready(&t23_adrlift_defog_ready, false);
-	T23_ADRLIFT_CALL(LD_tiziano_defog_init, a0, width, height, 0);
+	T23_ADRLIFT_CALL(LD_tiziano_defog_init, ctx, width, height, 0);
 	if (t23_adrlift_defog_str_set)
 		T23_ADRLIFT_CALL(LD_tisp_s_defog_str_internal, 0,
 				 (uint32_t)(uintptr_t)&t23_adrlift_defog_str, 0, 0);
@@ -339,14 +339,14 @@ static void t23_adrlift_dn_refresh(void)
 
 /* plain entries: EV, strength, tuning get/set, WDR, gamma refresh */
 static uint32_t t23_adrlift_entry(uint64_t (*fn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t),
-				  uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3,
+				  uint32_t ctx, uint32_t value, uint32_t direction, uint32_t result,
 				  bool sleep)
 {
 	uint32_t ret;
 
 	if (sleep)
 		mutex_lock(&t23_adrlift_mutex);
-	ret = (uint32_t)T23_ADRLIFT_CALL(fn, a0, a1, a2, a3);
+	ret = (uint32_t)T23_ADRLIFT_CALL(fn, ctx, value, direction, result);
 	if (sleep)
 		mutex_unlock(&t23_adrlift_mutex);
 	return ret;
@@ -376,8 +376,8 @@ static noinline __used uint32_t t23_adrlift_emu_rings(uint32_t av, uint32_t ap,
 	return 0;
 }
 
-static noinline __used uint32_t t23_adrlift_emu_call(uint32_t which, uint32_t a0,
-						     uint32_t a1, uint32_t a2)
+static noinline __used uint32_t t23_adrlift_emu_call(uint32_t which, uint32_t ctx,
+						     uint32_t value, uint32_t direction)
 {
 	static uint64_t (*const fns[])(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) = {
 		LD_tiziano_adr_init, LD_tiziano_defog_init,
@@ -394,5 +394,5 @@ static noinline __used uint32_t t23_adrlift_emu_call(uint32_t which, uint32_t a0
 
 	if (which >= ARRAY_SIZE(fns))
 		return 0;
-	return (uint32_t)T23_ADRLIFT_CALL(fns[which], a0, a1, a2, 0);
+	return (uint32_t)T23_ADRLIFT_CALL(fns[which], ctx, value, direction, 0);
 }

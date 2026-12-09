@@ -75,15 +75,15 @@ static noinline __attribute__((noipa)) uint32_t t23_aelift_reg_read(uint32_t reg
 }
 
 /* stock code calling through a function pointer that is not lifted code */
-static uint64_t t23_aelift_call(uint32_t fn, uint32_t a0, uint32_t a1,
-				uint32_t a2, uint32_t a3)
+static uint64_t t23_aelift_call(uint32_t fn, uint32_t ctx, uint32_t value,
+				uint32_t direction, uint32_t result)
 {
 	if (!fn) {
 		WARN_ONCE(1, "aelift: NULL call\n");
 		return 0;
 	}
 	return ((uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t))
-		(uintptr_t)fn)(a0, a1, a2, a3);
+		(uintptr_t)fn)(ctx, value, direction, result);
 }
 
 /* only their addresses appear in the lifted code (calls go to the glue) */
@@ -337,7 +337,7 @@ static uint32_t t23_aelift_alloc_it(uint32_t int_time,
 	return t23_aelift_alloc(0xd4, int_time, 0, &ctx->integration_time);
 }
 
-static uint32_t t23_aelift_set_it(uint32_t v, uint32_t a1, uint32_t a2, uint32_t a3)
+static uint32_t t23_aelift_set_it(uint32_t v, uint32_t value, uint32_t direction, uint32_t result)
 {
 	v &= 0xffffU;
 	if (v != t23_aelift_it) {
@@ -347,7 +347,7 @@ static uint32_t t23_aelift_set_it(uint32_t v, uint32_t a1, uint32_t a2, uint32_t
 	return 0;
 }
 
-static uint32_t t23_aelift_set_again(uint32_t v, uint32_t a1, uint32_t a2, uint32_t a3)
+static uint32_t t23_aelift_set_again(uint32_t v, uint32_t value, uint32_t direction, uint32_t result)
 {
 	v &= 0xffffU;
 	if (v != t23_aelift_again) {
@@ -1175,10 +1175,10 @@ static int t23_ae_speed_run;	/* ae_speed of the current AE run (read once per ru
 
 /* openimp #1157 / #1155 (beyond vendor, sets 1 / 2 / 4): the rise step takes min(bin boost, 2) (sel = antiflicker mode: 0 ->
  * _exp_parameter[7], else [8]: the r_v1 compares before L_45dec / L_45df8 of stock ae0_tune2) */
-static uint64_t t23_ae_speed_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp, uint32_t sel)
+static uint64_t t23_ae_speed_tune(uint32_t ctx, uint32_t value, uint32_t direction, uint32_t result, uint32_t csp, uint32_t sel)
 {
 	return tx_isp_ae_speed_tune_split(LA_tisp_ae_tune, &t23_ae_speed_st, t23_ae_speed_run, sel ? 4 : 3,
-					  a0, a1, a2, a3, csp);
+					  ctx, value, direction, result, csp);
 }
 
 /* openimp #1157 / #1155 (beyond vendor, sets 1 / 2 / 4): step factor kept in 0.5..1.5 after the minimum step */
@@ -1478,10 +1478,10 @@ static noinline __used uint32_t t23_aelift_emu_process(void)
 	return (uint32_t)T23_AELIFT_CALL(LA_tisp_ae0_process, 0, 0, 0, 0);
 }
 
-static noinline __used uint32_t t23_aelift_emu_g_ev_attr(uint32_t a0, uint32_t a1)
+static noinline __used uint32_t t23_aelift_emu_g_ev_attr(uint32_t ctx, uint32_t value)
 {
-	(void)a0;
-	return t23_aelift_g_ev_attr((uint32_t *)(uintptr_t)a1);
+	(void)ctx;
+	return t23_aelift_g_ev_attr((uint32_t *)(uintptr_t)value);
 }
 
 /*
