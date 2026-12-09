@@ -1038,7 +1038,7 @@ struct t21_frame_queue_view {
 	u8 wait_queue[8];
 	u32 streaming;
 	u8 pad_210[0x5c];
-	struct t21_frame_pad_view *remote_pad;	/* 0x26c: owning channel's pad */
+	struct t21_frame_pad_view *remote_pad; u32 channel_id;	/* 0x26c: owning channel's pad, 0x270: channel id */
 };
 
 struct t21_isp_output_fmt {
@@ -11744,7 +11744,7 @@ void __vb2_queue_cancel(struct t21_frame_queue_view *queue)
 int32_t __enqueue_in_driver(uintptr_t buffer_ptr)
 {
 	struct t21_frame_buffer_abi *buffer = (void *)buffer_ptr;
-	u8 *queue;
+	struct t21_frame_queue_view *queue;
 	int ret;
 
 	if (!t21_isp_valid_ptr(buffer) || !t21_isp_valid_ptr(buffer->queue))
@@ -11752,14 +11752,14 @@ int32_t __enqueue_in_driver(uintptr_t buffer_ptr)
 	queue = buffer->queue;
 	buffer->state = 3;
 	buffer->marker = 3;
-	ret = tx_isp_send_event_to_remote(*(u32 *)(queue + 0x26c),
+	ret = tx_isp_send_event_to_remote((u32)(uintptr_t)queue->remote_pad,
 					 0x3000005, &buffer->event);
 	pr_debug_ratelimited("tx-isp-t21: enqueue idx=%u dma=%08x len=%u state=%u remote=%p ret=%d\n",
 			    buffer->index, buffer->dma_addr, buffer->length,
-			    buffer->state, *(void **)(queue + 0x26c), ret);
+			    buffer->state, (void *)queue->remote_pad, ret);
 	if (ret && ret != -ENOIOCTLCMD)
 		isp_printf(2, "Failed to qbuf to frame chan%d!\n",
-			   *(u32 *)(queue + 0x270));
+			   queue->channel_id);
 	return ret == -ENOIOCTLCMD ? 0 : ret;
 }
 
