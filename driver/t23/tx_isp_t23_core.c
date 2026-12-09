@@ -28649,6 +28649,18 @@ static int dump_isp_vic_frd_open(struct inode *inode, struct file *file)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001074 origin=fragment_seed original=isp_vic_frd_show */
+struct t23_vic_frd_owner {
+    uint8_t reserved_000[212];
+    uint32_t vic;	/* 0xd4: VIC device pointer */
+};
+struct t23_vic_frd_dev {
+    uint8_t reserved_000[356];
+    uint32_t frame_count;	/* 0x164 */
+    uint32_t err_total;	/* 0x168: sum of the vic_err counters */
+};
+_Static_assert(offsetof(struct seq_file, private) == 60, "seq_file private");
+_Static_assert(offsetof(struct t23_vic_frd_owner, vic) == 212, "t23_vic_frd_owner");
+_Static_assert(offsetof(struct t23_vic_frd_dev, err_total) == 360, "t23_vic_frd_dev");
 static int isp_vic_frd_show(struct seq_file *seq, void *v)
 {
     uint32_t *val0;
@@ -28660,7 +28672,7 @@ static int isp_vic_frd_show(struct seq_file *seq, void *v)
     uint32_t *sv0;
     uint32_t val;
 
-    val0 = *(uint32_t *)((char *)seq + 60);
+    val0 = (uint32_t *)seq->private;
     val1 = val0 < -4095;
 
     if (val0 == 0) {
@@ -28671,7 +28683,7 @@ static int isp_vic_frd_show(struct seq_file *seq, void *v)
         goto error;
     }
 
-    val0 = *(uint32_t *)((char *)val0 + 212);
+    val0 = (uint32_t *)((struct t23_vic_frd_owner *)val0)->vic;
     val1 = val0 < -4095;
 
     if (val0 == 0) {
@@ -28683,7 +28695,7 @@ static int isp_vic_frd_show(struct seq_file *seq, void *v)
     }
 
     sv2 = (uintptr_t *)seq;
-    *(uint32_t *)((char *)val0 + 360) = 0;
+    ((struct t23_vic_frd_dev *)val0)->err_total = 0;
     i = 0;
     result = 0;
     sv0 = (uint32_t *)((char *)&vic_err + 0x8);
@@ -28694,8 +28706,8 @@ static int isp_vic_frd_show(struct seq_file *seq, void *v)
         result = (void *)(uintptr_t)((uintptr_t)result + (val));
     } while (i != 52);
 
-    *(uint32_t *)((char *)val0 + 360) = result;
-    direction = *(uint32_t *)((char *)val0 + 356);
+    ((struct t23_vic_frd_dev *)val0)->err_total = (uint32_t)(uintptr_t)result;
+    direction = (uint32_t *)(uintptr_t)((struct t23_vic_frd_dev *)val0)->frame_count;
 
     private_seq_printf(sv2, *(uint32_t *)&LC21, direction);
 
