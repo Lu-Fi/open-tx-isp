@@ -51663,11 +51663,11 @@ tisp_ae_sort_H2L0x8:
     v1 = *(uint32_t *)((char *)v0 + 0);
 
     int _bc_v1_2 = v1 >= 0;
-    if (_bc_v1_2) { goto tisp_ae_sort_H2L0x18; }
+    if (LIFT_LIKELY(!_bc_v1_2)) {
 
-    *(uint32_t *)((char *)v0 + 0) = v1;
+        *(uint32_t *)((char *)v0 + 0) = v1;
 
-tisp_ae_sort_H2L0x18:
+    }
     v0 = v0 + 4;
 
     t2 = -1;
