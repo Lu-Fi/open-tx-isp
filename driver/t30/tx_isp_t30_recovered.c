@@ -26193,7 +26193,7 @@ int32_t apical_fw_init(int32_t *ctx)
 {
     ACCESS_ONCE(tx_isp_t30_fw_ready) = 0;
     smp_wmb();
-    memset(ctx, 0, 0x2fd0);
+    memset(ctx, 0, T30_FW_CTX_SIZE);
     /*
      * The memset above restarts the OEM CMOS/AE/AWB state machines on every
      * ISP core init; the compact 3A stands in for them, so it restarts too.
@@ -26222,13 +26222,13 @@ int32_t apical_fw_init(int32_t *ctx)
 #endif
     apical_isp_init((int32_t *)(ctx + 6));
     pr_debug("tx-isp-t30 fw-init: ISP state initialized\n");
-    *(uint8_t *)((char *)ctx + 0x115) = 0x1e;
+    *(uint8_t *)((char *)ctx + T30_FW_BLOCK_ID) = 0x1e;
     ((void **)ctx)[1] = 0;
     smp_wmb();
     ACCESS_ONCE(tx_isp_t30_fw_ready) = 1;
     system_hw_interrupts_enable();
     pr_debug("tx-isp-t30 fw-init: hardware interrupts enabled\n");
-    *(uint8_t *)((char *)ctx + 0x10) = 1;
+    *(uint8_t *)((char *)ctx + T30_FW_MODE) = 1;
     APICAL_WRITE_32(0x78, APICAL_READ_32(0x78) | 1);
     return APICAL_WRITE_32(0x78, APICAL_READ_32(0x78) & 0xfffffffe);
 }
@@ -37950,24 +37950,24 @@ uint32_t ae_calculate_exposure_ratio(int32_t *obj)
 {
 	uintptr_t ctx = (uintptr_t)obj[0];
 	uint32_t *lut = (uint32_t *)(uintptr_t)_GET_UINT_PTR(
-		_GET_HDR_TABLE_INDEX(0x92, *(uint8_t *)(ctx + 0x1524)));
+		_GET_HDR_TABLE_INDEX(0x92, *(uint8_t *)(ctx + T30_ISPC_WDR_MODE)));
 	uint8_t manual = stab[2];
 	uint32_t result = (uint32_t)stab[23] << 6;
 	uint32_t r;
 
 	if (!manual) {
-		uint64_t prod = (uint64_t)lut[3] * (uint32_t)obj[0x430 / 4];
+		uint64_t prod = (uint64_t)lut[3] * (uint32_t)obj[T30_AEF_HIST_SUM / 4];
 		uint32_t thr = (uint32_t)(prod >> 32) << 24 | (uint32_t)prod >> 8;
 		uint32_t idx = 255;
-		uint32_t cum = (uint32_t)obj[0x42c / 4];
+		uint32_t cum = (uint32_t)obj[T30_AEF_HIST_CUM / 4];
 
 		/* #347 F13: stop at bin 0 (an all-zero histogram made idx wrap and read below the histogram) */
 		while (thr >= cum && idx > 0) {
 			idx--;
-			cum += (uint32_t)obj[0x30 / 4 + idx];
+			cum += (uint32_t)obj[T30_AEF_HIST_WORDS / 4 + idx];
 		}
 		r = 0x7f80 / (idx * 2 + 1);
-		if ((uint32_t)(*(uint8_t *)((uintptr_t)obj[0] + 0x1524) - 1) < 2)
+		if ((uint32_t)(*(uint8_t *)((uintptr_t)obj[0] + T30_ISPC_WDR_MODE) - 1) < 2)
 			r = (r * r) >> 6;
 	} else {
 		r = (uint32_t)stab[22] << 3;
@@ -37977,10 +37977,10 @@ uint32_t ae_calculate_exposure_ratio(int32_t *obj)
 	if (result >= r)
 		result = r;
 	if (lut[4]) {
-		uint32_t f = (uint32_t)obj[0x2c / 4];
+		uint32_t f = (uint32_t)obj[T30_AEF_RATIO_ACC / 4];
 
 		f = f - f / lut[4] + result;
-		obj[0x2c / 4] = (int32_t)f;
+		obj[T30_AEF_RATIO_ACC / 4] = (int32_t)f;
 		result = f / lut[4];
 	}
 	if (!manual)
@@ -38091,15 +38091,15 @@ int32_t ae_calculate_exposure(uintptr_t obj)
 			exposure = 0;
 	} else {
 		int32_t k = *(int32_t *)(uintptr_t)_GET_UINT_PTR(
-			_GET_HDR_TABLE_INDEX(146, *(uint8_t *)(ctx + 5412)));
-		uint32_t sum = (uint32_t)*(int32_t *)(ctx + 100) + (uint32_t)*(int32_t *)(ctx + 104) +
-			       (uint32_t)*(int32_t *)(ctx + 740);
+			_GET_HDR_TABLE_INDEX(146, *(uint8_t *)(ctx + T30_ISPC_WDR_MODE)));
+		uint32_t sum = (uint32_t)*(int32_t *)(ctx + T30_ISPC_AE_TERM0) + (uint32_t)*(int32_t *)(ctx + T30_ISPC_AE_TERM1) +
+			       (uint32_t)*(int32_t *)(ctx + T30_ISPC_AE_TERM2);
 		int64_t *acc = (int64_t *)&ae[6];
 		int64_t *pending = (int64_t *)&ae[8];
 		/* openimp #1188 oimp_ae_plus: fall-only step boost (tx_isp_t30_ae_x.c), ae_speed 0 = vendor step */
-		int32_t step = t30_ae_speed_step(ae[4], (const uint32_t *)&ae[0x30 / 4], (uint32_t)ae[0x430 / 4], k);
+		int32_t step = t30_ae_speed_step(ae[4], (const uint32_t *)&ae[T30_AEF_HIST_WORDS / 4], (uint32_t)ae[T30_AEF_HIST_SUM / 4], k);
 
-		sum += (uint32_t)log2_fixed_to_fixed((uint32_t)APICAL_READ_32(0x40114) >> 16, 0, 16);
+		sum += (uint32_t)log2_fixed_to_fixed((uint32_t)APICAL_READ_32(T30_APICAL_AE_STAT) >> 16, 0, 16);
 		if (*pending) {
 			*acc = *pending;
 			*pending = 0;
@@ -38120,7 +38120,7 @@ int32_t ae_calculate_exposure(uintptr_t obj)
 	ae[5] = exposure;
 	ratio = (int32_t)ae_calculate_exposure_ratio(ae);
 	ae[10] = ratio;
-	cmos_set_exposure_target((int32_t *)(ctx + 256), exposure, ratio);
+	cmos_set_exposure_target((int32_t *)(ctx + T30_ISPC_CMOS), exposure, ratio);
 	return 0;
 }
 

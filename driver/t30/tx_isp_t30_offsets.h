@@ -107,4 +107,17 @@
 #define T30_VCO_IOCTL		4
 #define T30_STAB_ATTR_SIZE	0x70
 
+/* AE fsm / ISP core terms used by the exposure calculation */
+#define T30_AEF_HIST_CUM	0x42c
+#define T30_AEF_RATIO_ACC	0x2c
+#define T30_ISPC_AE_TERM0	100
+#define T30_ISPC_AE_TERM1	104
+#define T30_ISPC_AE_TERM2	740
+#define T30_APICAL_AE_STAT		0x40114	/* APICAL register */
+
+/* fw context (apical_fw_init) */
+#define T30_FW_CTX_SIZE		0x2fd0
+#define T30_FW_MODE		0x10
+#define T30_FW_BLOCK_ID		0x115
+
 #endif
