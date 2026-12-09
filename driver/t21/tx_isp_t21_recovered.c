@@ -8945,7 +8945,7 @@ int32_t vic_core_s_stream(struct t21_vic_subdev_view *sd, int32_t enable)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000001518 origin=model_output original=tx_isp_vic_probe */
 int tx_isp_vic_probe(struct platform_device *pdev)
 {
-	void *vsd;
+	struct t21_vic_priv_view *vsd;
 	int ret;
 	uint8_t *clk;
 
@@ -8965,15 +8965,15 @@ int tx_isp_vic_probe(struct platform_device *pdev)
 	}
 
 	private_platform_set_drvdata(pdev, vsd);
-	*(void **)((char *)vsd + 0x34) = &isp_vic_frd_fops;
-	private_spin_lock_init((spinlock_t *)((char *)vsd + 0x12c));
-	private_raw_mutex_init((struct mutex *)((char *)vsd + 0x12c), "&vsd->mlock", NULL);
-	private_raw_mutex_init((struct mutex *)((char *)vsd + 0x150), "&vsd->snap_mlock", NULL);
-	private_init_completion((struct completion *)((char *)vsd + 0x144));
-	*(int32_t *)((char *)vsd + 0x124) = 1;
-	*(void **)((char *)vsd + 0xd4) = vsd;
-	dump_vsd = vsd;
-	test_addr = (void *)((char *)vsd + 0x80);
+	vsd->debug_ops = &isp_vic_frd_fops;
+	private_spin_lock_init((spinlock_t *)vsd->mlock);
+	private_raw_mutex_init((struct mutex *)vsd->mlock, "&vsd->mlock", NULL);
+	private_raw_mutex_init((struct mutex *)vsd->snap_mlock, "&vsd->snap_mlock", NULL);
+	private_init_completion((struct completion *)vsd->completion);
+	vsd->state = 1;
+	vsd->self = vsd;
+	dump_vsd = (uintptr_t)vsd;
+	test_addr = (uintptr_t)vsd->irq_block;
 
 	return ret;
 }
@@ -9243,29 +9243,29 @@ int32_t tx_isp_vic_slake_subdev(void *param1)
     if ((uintptr_t)param1 >= 0xfffff001u)
         return -22;
 
-    ptr1 = *(void **)((char *)param1 + 0xd4);
+    ptr1 = ((struct t21_subdev_host_view *)param1)->host;
 
     if (ptr1 == 0)
         return -22;
     if ((uintptr_t)ptr1 >= 0xfffff001u)
         return -22;
 
-    state = *(int32_t *)((char *)ptr1 + 0x124);
+    state = ((struct t21_vic_priv_view *)ptr1)->state;
 
     if (state == 4)
         entry_a2 = vic_core_s_stream(param1, 0);
 
-    if (*(int32_t *)((char *)ptr1 + 0x124) != 3)
-        ptr2 = (char *)ptr1 + 0x12c;
+    if (((struct t21_vic_priv_view *)ptr1)->state != 3)
+        ptr2 = (char *)((struct t21_vic_priv_view *)ptr1)->mlock;
     else {
         vic_core_ops_init(param1, 0, entry_a2);
-        ptr2 = (char *)ptr1 + 0x12c;
+        ptr2 = (char *)((struct t21_vic_priv_view *)ptr1)->mlock;
     }
 
     private_mutex_lock(ptr2);
 
-    if (*(int32_t *)((char *)ptr1 + 0x124) == 2)
-        *(int32_t *)((char *)ptr1 + 0x124) = 1;
+    if (((struct t21_vic_priv_view *)ptr1)->state == 2)
+        ((struct t21_vic_priv_view *)ptr1)->state = 1;
 
     private_mutex_unlock(ptr2);
 
@@ -13519,8 +13519,8 @@ int32_t tx_isp_open(int32_t param49, void *param50)
  * an indirect jump into structure data on the first /dev/isp open. */
 static t21_open_module_fn t21_open_module_lookup(void *obj, unsigned int which)
 {
-	void *ops = *(void **)((char *)obj + 0xc4);
-	void *internal = ops ? *(void **)((char *)ops + 0x10) : NULL;
+	const struct t21_subdev_ops_view *ops = ((struct t21_sensor_subdev_view *)obj)->ops;
+	const void *internal = ops ? ops->internal : NULL;
 
 	return internal ? ((t21_open_module_fn *)internal)[which] : NULL;
 }
@@ -29276,7 +29276,7 @@ noinline int32_t system_reg_write(uint32_t offset,
 						   uint32_t value)
 {
 	void *core = (void *)(uintptr_t)ispcore_sd;
-	uintptr_t base = *(uintptr_t *)((char *)core + 0xb8);
+	uintptr_t base = ((struct t21_regbase_view *)core)->base;
 
 	*(volatile uint32_t *)(base + offset) = value;
 	return 0;
@@ -29450,7 +29450,7 @@ int32_t ispcore_interrupt_service_routine(uintptr_t param146)
 noinline int32_t system_reg_read(uint32_t offset)
 {
 	void *core = (void *)(uintptr_t)ispcore_sd;
-	uintptr_t base = *(uintptr_t *)((char *)core + 0xb8);
+	uintptr_t base = ((struct t21_regbase_view *)core)->base;
 
 	return *(volatile uint32_t *)(base + offset);
 }
@@ -30259,7 +30259,7 @@ int tx_isp_vic_remove(struct platform_device *pdev)
 		subdev = NULL;
 		vic = NULL;
 	} else {
-		vic = *(void **)((u8 *)subdev + 0xd4);
+		vic = ((struct t21_subdev_host_view *)subdev)->host;
 	}
 	private_platform_set_drvdata(pdev, NULL);
 	tx_isp_subdev_deinit((uintptr_t)subdev);
