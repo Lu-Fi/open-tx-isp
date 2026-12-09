@@ -13,16 +13,19 @@ for f in tiziano_mdns_params_refresh tiziano_ae_params_refresh tisp_msca_params_
   n=$(echo "$b" | grep -c 'memcpy(.*&tparams[,)]')
   [ "$n" = 0 ] || { echo "check_t23_tparams_slots: $f has $n copies from tparams + 0"; fail=1; }
 done
+# the block structs (tx_isp_t23_blocks.h) carry the offsets since #1288 round 2: the first field sits at the declared base
+hdr() { grep -qF "$1" "$d/tx_isp_t23_blocks.h" || { echo "check_t23_tparams_slots: header lacks: $1"; fail=1; }; }
 want() { fn $1 | grep -q "$2" || { echo "check_t23_tparams_slots: $1 lacks stock slot: $2"; fail=1; }; }
-want tiziano_awb_params_refresh 'memcpy(&_awb_parameter, tparams + 0x14110, 180);'
-want tiziano_awb_params_refresh 'memcpy(&_ls_w_lut, tparams + 0x1513c, 2056);'
+want tiziano_awb_params_refresh 'struct t23_awb_tuning \*)(tparams + 0x14110)'
+hdr 'offsetof(struct t23_awb_tuning, _ls_w_lut) == 0x102c'
 want tiziano_awb_params_refresh '(tparams + 0x15944)'
 want tiziano_awb_params_refresh '(tparams + 0x15974)'
-want tiziano_ccm_params_refresh 'memcpy(&tiziano_ccm_a_linear, tparams + 0x1e344, 36);'
-want tiziano_ccm_params_refresh 'memcpy(&ccm_ct_list, tparams + 0x1e4d0, 16);'
-want tiziano_mdns_params_refresh 'memcpy(&mdns_y_filter_en_array, tparams + 0x202b8, 4);'
-want tiziano_ae_params_refresh '_ae_parameter, (void \*)(tparams + 0x13180), 168)'
-want tisp_msca_params_refresh 'msca_ch0_scale_paras, (void \*)(tparams + 0x288a0), 32)'
+want tiziano_ccm_params_refresh 'struct t23_ccm_tuning \*)(tparams + 0x1e330)'
+hdr 'offsetof(struct t23_ccm_tuning, tiziano_ccm_a_linear) == 0x14'
+hdr 'offsetof(struct t23_ccm_tuning, ccm_ct_list) == 0x1a0'
+want tiziano_mdns_params_refresh 'struct t23_mdns_tuning \*)(tparams + 0x202b8)'
+want tiziano_ae_params_refresh 'struct t23_ae_tuning \*)(tparams + 0x13180)'
+want tisp_msca_params_refresh 'struct t23_msca_tuning \*)(tparams + 0x288a0)'
 fn awb_interrupt_static | grep -q '&tparams' && { echo "check_t23_tparams_slots: awb_interrupt_static syncs &tparams bytes"; fail=1; }
 [ $fail -eq 0 ] && echo "check_t23_tparams_slots: OK"
 exit $fail
