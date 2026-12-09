@@ -15,6 +15,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   using `tx_isp_lift_hint.h` as on T40. Object compare 841 SAME. The other gotos are shared-exit jumps (`goto out`)
   and out-of-line OEM blocks; moving those changes block order, so they stay.
 
+## 2026-12-09: T41 de-lift: forward-skip gotos as `if`, backward gotos as `do { } while` (openimp #1288; no behaviour change)
+
+- `driver/t41/tx_isp_t41_recovered.c`: the T40 mechanical classes applied to T41 (LIFT_LIKELY/LIFT_UNLIKELY from
+  `tx_isp_lift_hint.h`). Goto lines 4692 -> 3667. Object compare 1837 SAME after every step; conversions that
+  changed the layout stay as goto.
+
 ## 2026-12-09: T40 de-lift: 134 backward-goto loops as `do { } while` (openimp #1288; no behaviour change)
 
 - `driver/t40/tx_isp_t40_recovered.c`: `L: body; if (c) goto L;` loops (label used only by that goto) are now
