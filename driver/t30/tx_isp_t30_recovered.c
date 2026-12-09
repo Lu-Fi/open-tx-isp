@@ -8890,15 +8890,15 @@ int vic_core_ops_ioctl(void *file, unsigned int cmd, unsigned int arg)
     if (cmd != 0x1000000)
         return 0;
 
-    dev = *(void **)((char *)file + 0xe4);
+    dev = *(void **)((char *)file + T30_VCO_DEV);
     if (!dev)
         return 0;
 
-    ops = *(void **)((char *)dev + 0xc4);
+    ops = *(void **)((char *)dev + T30_VCO_OPS);
     if (!ops)
         return 0;
 
-    ioctl = *(void (**)(void *, int32_t))((char *)ops + 4);
+    ioctl = *(void (**)(void *, int32_t))((char *)ops + T30_VCO_IOCTL);
     if (!ioctl)
         return 0;
 
@@ -10221,21 +10221,21 @@ int apical_isp_stab_g_attr_isra_0(void *arg1) __asm__("apical_isp_stab_g_attr.is
 #endif
 int apical_isp_stab_g_attr(void *ctx)
 {
-    char buf[0x70];
+    char buf[T30_STAB_ATTR_SIZE];
     int *ptr = (int *)ctx;
     int user_ptr = ptr[1];
     int *result;
 
-    memset(buf, 0, 0x70);
+    memset(buf, 0, T30_STAB_ATTR_SIZE);
     memcpy(buf, (void *)stab, 0x3c);
 
     /*
-     * OEM SDK ko 0x4384: access_ok(user, 0x70) on the addr_limit at gp+24,
+     * OEM SDK ko 0x4384: access_ok(user, 0x70) on the addr_limit at the thread addr_limit,
      * then __copy_user.  The lift read entry_gp[24] (past the 16-word
      * stand-in, not the addr_limit); copy_to_user() does the real check.
      */
     (void)result;
-    return copy_to_user((void __user *)(uintptr_t)user_ptr, buf, 0x70);
+    return copy_to_user((void __user *)(uintptr_t)user_ptr, buf, T30_STAB_ATTR_SIZE);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000004428 origin=model_output original=apical_isp_gamma_g_attr.isra.0 */
@@ -32910,7 +32910,7 @@ void iridix_fsm_process_interrupt(int32_t *fsm, char irq)
     if (irq != 0)
         return;
 
-    cmos = fsm[0] + 0x100;
+    cmos = fsm[0] + T30_ISPC_CMOS;
     prev_idx = (APICAL_READ_32(0x2c0) & 0x80) ? 0 : -1;
     exp_cur = *(int32_t *)cmos_get_frame_exposure_set((uintptr_t)cmos, (APICAL_READ_32(0x2c0) & 0x80) ? 1 : 0);
     exp_prev = *(int32_t *)cmos_get_frame_exposure_set((void *)cmos, prev_idx);
@@ -32928,7 +32928,7 @@ void iridix_fsm_process_interrupt(int32_t *fsm, char irq)
         tx_isp_t30_iridix_trace++;
         pr_info("tx-isp-t30: iridix trace %u t2=%u ring=%d val=%d prev=%d 3dc=0x%x 3c4=0x%x\n",
             tx_isp_t30_iridix_trace, prev_idx == 0,
-            *(int32_t *)((char *)cmos + 0x1a4), exp_prev, exp_cur,
+            *(int32_t *)((char *)cmos + T30_CMOS_RING), exp_prev, exp_cur,
             (unsigned int)strength, APICAL_READ_32(0x3c4) & 0xff);
     }
     /*
@@ -32941,14 +32941,14 @@ void iridix_fsm_process_interrupt(int32_t *fsm, char irq)
         tx_isp_t30_iridix_trace++;
         if (!(tx_isp_t30_iridix_trace % 15)) {
             u8 *own = (u8 *)(uintptr_t)fsm[0];
-            u8 mode = own ? own[0x1524] : 0;
+            u8 mode = own ? own[T30_ISPC_WDR_MODE] : 0;
 
             pr_info("tx-isp-t30: iridix in exp=%u min=%u max=%u s41=%u s42=%u s9=%u s40=%u tgt=0x%x 3c4=0x%x\n",
-                own ? *(u32 *)(own + 0x11c) : 0,
+                own ? *(u32 *)(own + T30_ISPC_EXPO_TARGET) : 0,
                 *(u32 *)(uintptr_t)_GET_UINT_PTR(0xd3),
                 *(u32 *)(uintptr_t)_GET_UINT_PTR(_GET_HDR_TABLE_INDEX(0x24, mode)),
                 stab[41], stab[42], stab[9], stab[40],
-                *(uint16_t *)((char *)fsm + 0x10), APICAL_READ_32(0x3c4) & 0xff);
+                *(uint16_t *)((char *)fsm + T30_IRFSM_STRENGTH), APICAL_READ_32(0x3c4) & 0xff);
         }
     }
 
@@ -32958,14 +32958,14 @@ void iridix_fsm_process_interrupt(int32_t *fsm, char irq)
         return;
 
     {
-        uint16_t strength_q8 = *(uint16_t *)((char *)fsm + 0x10);
+        uint16_t strength_q8 = *(uint16_t *)((char *)fsm + T30_IRFSM_STRENGTH);
         uint8_t avg_frames = *(uint8_t *)_GET_UCHAR_PTR(0x107);
 
         if (avg_frames >= 2) {
-            int32_t old_sum = *(int32_t *)((char *)fsm + 0x14);
+            int32_t old_sum = *(int32_t *)((char *)fsm + T30_IRFSM_SUM);
             int32_t new_sum = strength_q8 + old_sum - (old_sum / avg_frames);
 
-            *(int32_t *)((char *)fsm + 0x14) = new_sum;
+            *(int32_t *)((char *)fsm + T30_IRFSM_SUM) = new_sum;
             strength_q8 = (uint16_t)(new_sum / avg_frames);
         }
 
@@ -35282,7 +35282,7 @@ uint32_t sensor_fsm_process_state(int32_t *fsm)
 
 		switch (state) {
 		case 0:
-			if (*(uint8_t *)((char *)fsm + 0xd8) == 0) {
+			if (*(uint8_t *)((char *)fsm + T30_SFSM_FLAG) == 0) {
 				state = 0;
 				continue;
 			}
@@ -35297,7 +35297,7 @@ uint32_t sensor_fsm_process_state(int32_t *fsm)
 			state = new_state;
 			break;
 		case 2:
-			result = fsm[0xd4 / 4];
+			result = fsm[T30_SFSM_COUNT / 4];
 			if (result != 0)
 				return result;
 			new_state = 1;
@@ -35305,7 +35305,7 @@ uint32_t sensor_fsm_process_state(int32_t *fsm)
 			state = new_state;
 			break;
 		case 3:
-			result = *(uint8_t *)((char *)fsm + 0xd8);
+			result = *(uint8_t *)((char *)fsm + T30_SFSM_FLAG);
 			if (result != 0)
 				return result;
 			new_state = 1;
@@ -35335,7 +35335,7 @@ int32_t sensor_fsm_process_event(int32_t *fsm, int32_t event)
 			return 1;
 		}
 		if (state == 3) {
-			*(int32_t *)((char *)fsm + 0xd4) -= 1;
+			*(int32_t *)((char *)fsm + T30_SFSM_COUNT) -= 1;
 			sensor_fsm_process_state(fsm);
 			return 1;
 		}
@@ -39548,14 +39548,14 @@ int32_t awb_process_temp_and_shift(void)
  * (D50).  The lift lost the branch-likely delay slot (beqzl ... li v0,3) and
  * stored 2 for every temperature >= 3426 K, so D50 was never chosen (#450).
  */
-int32_t awb_detect_light_source(uintptr_t a0)
+int32_t awb_detect_light_source(uintptr_t isp)
 {
-	u32 ct = *(u32 *)((char *)a0 + T30_ISPC_AWB_CT);
+	u32 ct = *(u32 *)((char *)isp + T30_ISPC_AWB_CT);
 	u8 src = 1;
 
 	if ((int32_t)ct >= 3426)
 		src = (int32_t)ct < 4501 ? 2 : 3;
-	*(u8 *)((char *)a0 + T30_ISPC_AWB_SRC) = src;
+	*(u8 *)((char *)isp + T30_ISPC_AWB_SRC) = src;
 	return src;	/* OEM v0: 1 (slti in the bnez delay slot), 2 or 3 */
 }
 
@@ -41172,8 +41172,8 @@ int32_t iir_filter_v2(int32_t unused_ctx, int32_t gmv_x, int32_t gmv_y, int32_t 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037e0c origin=model_output original=validate_complexity_test */
 int32_t validate_complexity_test(void *ctx, int32_t value)
 {
-    int32_t val16 = *(int32_t *)((char *)ctx + 0x10);
-    int32_t val8 = *(int32_t *)((char *)ctx + 8);
+    int32_t val16 = *(int32_t *)((char *)ctx + T30_CPLX_HI);
+    int32_t val8 = *(int32_t *)((char *)ctx + T30_CPLX_LO);
     int32_t diff = val16 - val8;
     int32_t product = diff * 100;
     int32_t denom = val16 + 1;

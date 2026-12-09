@@ -88,4 +88,23 @@
 #define T30_MYUV_SELECTOR	0xf6
 #define T30_MYUV_CONTRAST_SRC	0x508	/* offset in v_filter */
 
+/* sensor fsm context */
+#define T30_SFSM_COUNT		0xd4
+#define T30_SFSM_FLAG		0xd8
+
+/* iridix fsm context and the cmos block */
+#define T30_IRFSM_STRENGTH	0x10
+#define T30_IRFSM_SUM		0x14
+#define T30_ISPC_CMOS		0x100
+#define T30_ISPC_EXPO_TARGET	0x11c
+#define T30_CMOS_RING		0x1a4
+
+/* complexity test inputs; vic core ops chain (file -> dev -> ops -> ioctl) */
+#define T30_CPLX_LO		8
+#define T30_CPLX_HI		0x10
+#define T30_VCO_DEV		0xe4
+#define T30_VCO_OPS		0xc4
+#define T30_VCO_IOCTL		4
+#define T30_STAB_ATTR_SIZE	0x70
+
 #endif
