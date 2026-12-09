@@ -73947,12 +73947,12 @@ lce_hist_method0x2cc:
 
     int _bc_a0_54 = a0 != 0;
     a0 = s4 < v0;
-    if (_bc_a0_54) { goto lce_hist_method0x2e0; }
+    if (LIFT_LIKELY(!_bc_a0_54)) {
 
-    a2 = (uintptr_t)&local_110;
-    if (a0 == 0) { goto lce_hist_method0x300; }
+        a2 = (uintptr_t)&local_110;
+        if (a0 == 0) { goto lce_hist_method0x300; }
 
-lce_hist_method0x2e0:
+    }
     *(uint32_t *)((char *)v1 + 0) = t0;
 
 lce_hist_method0x2e4:
@@ -73985,13 +73985,13 @@ lce_hist_method0x328:
     v0 = s3 < v0;
 
     v1 = 1048576;
-    if (v0 != 0) { goto lce_hist_method0x350; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, (__extension__ ({ __asm__ volatile("" : : "r"(&LC5)); (uintptr_t)t41_1139_114; })));
+        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, (__extension__ ({ __asm__ volatile("" : : "r"(&LC5)); (uintptr_t)t41_1139_114; })));
 
-    v1 = 1048576;
+        v1 = 1048576;
 
-lce_hist_method0x350:
+    }
     v1 = v1 - s3;
 
     /* asm: 43bc8:	0071001a 	div	zero,v1,s1 */
