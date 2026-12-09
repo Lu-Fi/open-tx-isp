@@ -8148,19 +8148,19 @@ static int apical_isp_core_ops_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             case 0x800002d:  /* GetAeWeight: 225 bytes */
                 ret = apical_isp_ae_zone_weight_g_attr(ctrl);
                 if (ret)
-                    goto out;
+                    { LIFT_HINT(); return ret; }
                 break;
 
             case 0x8000030:  // AE Zone Info - Binary Ninja: apical_isp_ae_zone_g_ctrl
                 ret = apical_isp_ae_zone_g_ctrl(dev, ctrl);
                 if (ret)
-                    goto out;
+                    { LIFT_HINT(); return ret; }
                 break;
 
             case 0x8000031:  /* GetAeHist_Origin: 256 x u32 */
                 ret = apical_isp_ae_hist_origin_g_attr(ctrl);
                 if (ret)
-                    goto out;
+                    { LIFT_HINT(); return ret; }
                 break;
             // Special case handlers
             case 0x8000004: {  // White Balance
@@ -8230,7 +8230,7 @@ static int apical_isp_core_ops_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
                 ret = -EINVAL;
             break;
             }
-        goto out;
+        { LIFT_HINT(); return ret; }
     }
 
     switch (ctrl->cmd) {
@@ -8563,7 +8563,7 @@ static int apical_isp_core_ops_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             extern int isp_frame_done_wait_ex(int timeout_ms, u32 out[2]);
             if (copy_from_user(wait_buf, (void __user *)(unsigned long)ctrl->value, 0x18)) {
                 ret = -EFAULT;
-                goto out;
+                { LIFT_HINT(); return ret; }
             }
             ret = isp_frame_done_wait_ex(wait_buf[0], &out_buf[0]);
             memcpy(&wait_buf[2], out_buf, 8);
@@ -8606,9 +8606,9 @@ static int apical_isp_core_ops_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ct
             break;
     }
 
-out:
-    // pr_info("Mutex unlock\n");
-    //mutex_unlock(&tuning->lock);
+
+
+
     return ret;
 }
 
