@@ -50810,12 +50810,12 @@ JZ_Isp_Awb0x4f0:
     a0 = 2;
 
     v1 = (uintptr_t)&awb_cluster_api_status;
-    if (a3 != a0) { goto JZ_Isp_Awb0x504; }
+    if (LIFT_LIKELY(a3 == a0)) {
 
-    *(uint32_t *)((char *)v0 + 60) = a1;
-    goto JZ_Isp_Awb0x518;
+        *(uint32_t *)((char *)v0 + 60) = a1;
+        goto JZ_Isp_Awb0x518;
 
-JZ_Isp_Awb0x504:
+    }
     v1 = *(uint32_t *)((char *)v1 + 4);
 
     int _bc_v1_125 = v1 != a0;
@@ -50856,16 +50856,16 @@ JZ_Isp_Awb0x594:
     a2 = a1 < 64;
 
     t0 = (uintptr_t)v0 + (uintptr_t)a1;
-    if (a2 == 0) { goto JZ_Isp_Awb0x5b4; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    t0 = *(uint8_t *)((char *)t0 + 0);
-    a2 = (uintptr_t)a3 + (uintptr_t)a1;
-    *(uint8_t *)((char *)a2 + 0) = t0;
+        t0 = *(uint8_t *)((char *)t0 + 0);
+        a2 = (uintptr_t)a3 + (uintptr_t)a1;
+        *(uint8_t *)((char *)a2 + 0) = t0;
 
-    a1 = a1 + 1;
-    goto JZ_Isp_Awb0x594;
+        a1 = a1 + 1;
+        goto JZ_Isp_Awb0x594;
 
-JZ_Isp_Awb0x5b4:
+    }
     v0 = 0;
     a2 = (uint32_t *)&local_10;
     a3 = v1 + 16;
@@ -50874,16 +50874,16 @@ JZ_Isp_Awb0x5c0:
     a1 = v0 < 28;
 
     t0 = (uintptr_t)a3 + (uintptr_t)v0;
-    if (a1 == 0) { goto JZ_Isp_Awb0x5e0; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    t0 = *(uint8_t *)((char *)t0 + 0);
-    a1 = (uintptr_t)a2 + (uintptr_t)v0;
-    *(uint8_t *)((char *)a1 + 0) = t0;
+        t0 = *(uint8_t *)((char *)t0 + 0);
+        a1 = (uintptr_t)a2 + (uintptr_t)v0;
+        *(uint8_t *)((char *)a1 + 0) = t0;
 
-    v0 = v0 + 1;
-    goto JZ_Isp_Awb0x5c0;
+        v0 = v0 + 1;
+        goto JZ_Isp_Awb0x5c0;
 
-JZ_Isp_Awb0x5e0:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tiziano_awb_fpga)(*(uint32_t *)((char *)((char *)&IspAwbFpgaParam)), *(uint32_t *)((char *)(v1) + 4), *(uint32_t *)((char *)(v1) + 8), *(uint32_t *)((char *)(v1) + 12));
 
 
