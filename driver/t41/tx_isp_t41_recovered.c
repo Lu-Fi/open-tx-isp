@@ -10,6 +10,7 @@
 #include "../include/tx_isp/tx_isp_daynight.h"
 #include "../include/tx_isp/tx_isp_tuning_abi.h"
 #include "../include/tx_isp/tx_isp_frame_layout.h"
+#include "../include/tx_isp/tx_isp_lift_hint.h"
 #include "../include/tx_isp/tx_isp_exposure.h"
 #include "../include/tx_isp/tx_isp_awb_mesh.h"
 #include "../include/tx_isp/tx_isp_math.h"
