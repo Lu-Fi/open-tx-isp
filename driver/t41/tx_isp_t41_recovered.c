@@ -92316,11 +92316,11 @@ tisp_bcsh_interp_by_ct0x150:
     t6 = *(uint8_t *)((char *)a0 + 328);
     a3 = 4;
 
-    if (t6 != a3) { goto tisp_bcsh_interp_by_ct0x17c; }
+    if (LIFT_LIKELY(t6 == a3)) {
 
-    if (t1 == 0) { goto tisp_bcsh_interp_by_ct0x358; }
+        if (t1 == 0) { goto tisp_bcsh_interp_by_ct0x358; }
 
-tisp_bcsh_interp_by_ct0x17c:
+    }
     a3 = 4;
     goto tisp_bcsh_interp_by_ct0x120;
 
