@@ -2643,7 +2643,7 @@ t40_bringup_param_named(t40_ae_force_auto, regtrace_t40_ae_force_auto, bool, 064
 t40_bringup_param_named(t40_ae_par_calc, regtrace_t40_ae_par_calc, bool, 0644);
 static uint32_t regtrace_t40_ae_par_calc_count;
 t40_bringup_param_named(t40_ae_par_calc_count, regtrace_t40_ae_par_calc_count, uint, 0444);
-static inline uintptr_t t40_sensor_cb2(uint32_t off, uintptr_t a0, uintptr_t a1);   /* T40-SENSOR-CB, defined before tisp_set_sensor_analog_gain */
+static inline uintptr_t t40_sensor_cb2(uint32_t off, uintptr_t value, uintptr_t ctx_addr);   /* T40-SENSOR-CB, defined before tisp_set_sensor_analog_gain */
 static const char LC181[] = "dl = %d y = %d uv = %d\n";
 static const char LC182[] = "[ %s:%d ] ispcore: irq-status unusual 0x%08x, 0x%x, 0x%x\n ";
 static const char LC183[] = "ispcore: isp overflow!!! isp_overflow_count = %d\n";
@@ -63644,43 +63644,55 @@ static void t40_vendor_send_expo(const char *why)
         printk(KERN_INFO "tx_isp_t40_recovered: AE vendor expo %s packed=0x%08x again=0x%x it=%u ret=%ld\n",
                why, packed, t40_vendor_again_sensor, t40_vendor_it_sensor, t40_vendor_expo_last_ret);
 }
-static inline uintptr_t t40_sensor_cb2(uint32_t off, uintptr_t a0, uintptr_t a1)
+/* The AE-algorithm context the vendor sensor-callback shim writes its allocation results into. */
+struct t40_expo_cb_ctx {
+    uint8_t res0[4];
+    uint32_t again;         /* +4: allocated analog gain */
+    uint16_t dgain;         /* +8 */
+    uint8_t res10[12];
+    uint16_t it;            /* +22: allocated integration time */
+    uint16_t res24;
+    uint16_t dgain_short;   /* +26 */
+};
+
+static inline uintptr_t t40_sensor_cb2(uint32_t off, uintptr_t value, uintptr_t ctx_addr)
 {
     static unsigned int t40_sensor_cb_trace;
     unsigned int out = 0;
     uintptr_t fn;
+    struct t40_expo_cb_ctx *cb = (struct t40_expo_cb_ctx *)ctx_addr;
     if (regtrace_t40_ae_diag && t40_sensor_cb_trace++ < 12)
-        printk(KERN_INFO "tx_isp_t40_recovered: AE vendor apply cb+0x%x a0=0x%lx ctx=%p\n", off, (unsigned long)a0, (void *)a1);
-    if (!regtrace_is_kernel_ptr((void *)a1))
+        printk(KERN_INFO "tx_isp_t40_recovered: AE vendor apply cb+0x%x value=0x%lx ctx=%p\n", off, (unsigned long)value, (void *)ctx_addr);
+    if (!regtrace_is_kernel_ptr((void *)ctx_addr))
         return 0;
     switch (off) {
-    case 0x14c:   /* alloc analog gain: a0 = log2 gain (16.16) */
-        t40_vendor_again_log2 = (uint32_t)a0;
+    case 0x14c:   /* alloc analog gain: value = log2 gain (16.16) */
+        t40_vendor_again_log2 = (uint32_t)value;
         fn = t40_sensor_attr_fn(0xc4);
         if (regtrace_is_kernel_ptr((void *)fn))
-            ((unsigned int (*)(unsigned int, unsigned char, unsigned int *))fn)((unsigned int)a0, 16, &out);
-        *(uint32_t *)(a1 + 4) = out;
-        return a0;
+            ((unsigned int (*)(unsigned int, unsigned char, unsigned int *))fn)((unsigned int)value, 16, &out);
+        cb->again = out;
+        return value;
     case 0x154:   /* alloc digital gain */
-        *(uint16_t *)(a1 + 8) = 0; *(uint16_t *)(a1 + 26) = 0;
-        return a0;
+        cb->dgain = 0; cb->dgain_short = 0;
+        return value;
     case 0x15c:   /* alloc integration time */
         fn = t40_sensor_attr_fn(0xd0);   /* guess: alloc_integration_time slot after alloc_again/_short/dgain */
-        out = (unsigned int)a0;
+        out = (unsigned int)value;
         if (regtrace_is_kernel_ptr((void *)fn))
-            ((unsigned int (*)(unsigned int, unsigned char, unsigned int *))fn)((unsigned int)a0, 0, &out);
-        *(uint16_t *)(a1 + 22) = (uint16_t)out;
-        return a0;
+            ((unsigned int (*)(unsigned int, unsigned char, unsigned int *))fn)((unsigned int)value, 0, &out);
+        cb->it = (uint16_t)out;
+        return value;
     case 0x164:   /* set integration time (sensor units) */
-        t40_vendor_it_sensor = (uint32_t)a0;
+        t40_vendor_it_sensor = (uint32_t)value;
         t40_vendor_send_expo("it");
         return 0;
     case 0x174:   /* set analog gain (sensor units) */
-        t40_vendor_again_sensor = (uint32_t)a0;
+        t40_vendor_again_sensor = (uint32_t)value;
         t40_vendor_send_expo("again");
         return 0;
     case 0x17c:   /* set digital gain: ISP-side, recorded only */
-        t40_vendor_dgain = (uint32_t)a0;
+        t40_vendor_dgain = (uint32_t)value;
         return 0;
     default:
         return 0;
