@@ -13,6 +13,7 @@
 #include <linux/types.h>
 #include <linux/fs.h>
 #define TX_LS_STORAGE
+#include "../include/tx_isp/tx_isp_lift_hint.h"
 #include "tx_isp_t30_load_stats.h"
 #include <linux/cdev.h>
 #include <linux/mm.h>
@@ -8474,16 +8475,16 @@ tx_isp_vic_probe0x6c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tx_isp_subdev_init)(s1, v0, &vic_subdev_ops); /* OEM tx-isp-vic.c */
 
     v1 = (uintptr_t)&private_platform_set_drvdata;
-    if (v0 == 0) { goto tx_isp_vic_probe0xcc; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "Failed to init isp module(%d.%d)\n", *(uint8_t *)((char *)(s2) + 2), *(uint8_t *)((char *)(s2) + 3));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "Failed to init isp module(%d.%d)\n", *(uint8_t *)((char *)(s2) + 2), *(uint8_t *)((char *)(s2) + 3));
 
-    kfree((void *)(uintptr_t)s0);
+        kfree((void *)(uintptr_t)s0);
 
-    v0 = -12;
-    goto tx_isp_vic_probe0x54;
+        v0 = -12;
+        goto tx_isp_vic_probe0x54;
 
-tx_isp_vic_probe0xcc:
+    }
     local_10 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)private_platform_set_drvdata)(s1, s0);
 
@@ -10795,13 +10796,13 @@ apical_isp_core_ops_g_ctrl0x29c:
     a0 = a0;
 
     v1 = 0;
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0x2d0; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v1 = *(uint8_t *)((char *)a0 + 11);
-    v1 = 0 < v1;
-    v1 = v1 + 1;
+        v1 = *(uint8_t *)((char *)a0 + 11);
+        v1 = 0 < v1;
+        v1 = v1 + 1;
 
-apical_isp_core_ops_g_ctrl0x2d0:
+    }
     v0 = *(uint8_t *)((char *)a0 + 46);
     *(uint32_t *)((char *)s2 + 3788) = v1;
     *(uint8_t *)((char *)s2 + 3792) = v0;
@@ -10902,13 +10903,13 @@ apical_isp_core_ops_g_ctrl0x414:
     a0 = 41;
 
     v1 = 0;
-    if (a3 == a0) { goto apical_isp_core_ops_g_ctrl0x46c; }
+    if (LIFT_LIKELY(a3 != a0)) {
 
-    v1 = (uintptr_t)a3 ^ 42;
-    v1 = 0 < v1;
-    v1 = v1 + 1;
+        v1 = (uintptr_t)a3 ^ 42;
+        v1 = 0 < v1;
+        v1 = v1 + 1;
 
-apical_isp_core_ops_g_ctrl0x46c:
+    }
     *(uint32_t *)((char *)s1 + 4) = v1;
     if (v0 == 0) { goto apical_isp_core_ops_g_ctrl0x38c; }
 
@@ -10961,13 +10962,13 @@ apical_isp_core_ops_g_ctrl0x9dc:
     v0 = (uintptr_t)v0 & v1;
 
     a0 = (uintptr_t)"include/linux/kernel.h";
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xa5c; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
+        __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 24); /* jalr target resolved by relocation */
+        v0 = (uintptr_t *)copy_from_user((void *)(int32_t *)&local_18, (const void __user *)(uintptr_t)((void *)(uintptr_t)s0), 24); /* jalr target resolved by relocation */
 
-apical_isp_core_ops_g_ctrl0xa5c:
+    }
     /* function epilogue: restore registers and return */
 
     v0 = 109;
@@ -10977,26 +10978,26 @@ apical_isp_core_ops_g_ctrl0xa5c:
     if (_bc_s4_205) { goto apical_isp_core_ops_g_ctrl0xb6c; }
 
     s3 = 205;
-    if (s4 == v0) { goto apical_isp_core_ops_g_ctrl0xac0; }
+    if (LIFT_LIKELY(s4 != v0)) {
 
-    v0 = 83;
+        v0 = 83;
 
-    s3 = 136;
-    if (s4 == v0) { goto apical_isp_core_ops_g_ctrl0xb84; }
+        s3 = 136;
+        if (s4 == v0) { goto apical_isp_core_ops_g_ctrl0xb84; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)("%s,%d, err id: %d\n"), (uintptr_t)"apical_isp_table_g_attr", (uintptr_t)(2910), (uintptr_t)(s4)); /* jalr target resolved by relocation */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))printk)((int32_t *)("%s,%d, err id: %d\n"), (uintptr_t)"apical_isp_table_g_attr", (uintptr_t)(2910), (uintptr_t)(s4)); /* jalr target resolved by relocation */
 
-    v0 = -1;
+        v0 = -1;
 
-    local_3c = v0;
-    s3 = 0;
-    s5 = 0;
-    s6 = 0;
+        local_3c = v0;
+        s3 = 0;
+        s5 = 0;
+        s6 = 0;
 
-    s0 = 0;
-    goto apical_isp_core_ops_g_ctrl0xad0;
+        s0 = 0;
+        goto apical_isp_core_ops_g_ctrl0xad0;
 
-apical_isp_core_ops_g_ctrl0xac0:
+    }
     v0 = *(uint32_t *)((char *)s2 + 820);
     s0 = *(uint16_t *)((char *)v0 + 4);
     s6 = *(uint16_t *)((char *)v0 + 6);
@@ -11013,13 +11014,13 @@ apical_isp_core_ops_g_ctrl0xad0:
     v0 = (uintptr_t)v0 & v1;
 
     a0 = (uintptr_t)"include/linux/kernel.h";
-    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0xb2c; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
+        __might_sleep("include/linux/kernel.h", 201, 0); /* jalr target resolved by relocation */
 
-    v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_18, 24); /* jalr target resolved by relocation */
+        v0 = (uintptr_t *)__copy_user((void *)(int32_t *)s1, (void *)(uintptr_t)&local_18, 24); /* jalr target resolved by relocation */
 
-apical_isp_core_ops_g_ctrl0xb2c:
+    }
     /* function epilogue: restore registers and return */
 
     v0 = local_28;
@@ -11065,15 +11066,15 @@ apical_isp_core_ops_g_ctrl0xb98:
     v1 = local_3c;
 
     s2 = local_2c;
-    if (v1 == 0) { goto apical_isp_core_ops_g_ctrl0xbf4; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    local_10 = v1;
-    v0 = (uintptr_t *)printk("%s,%d, status = %d, ret = %d\n", "apical_isp_table_g_attr", 2929, (int)(uintptr_t)v0, (int)v1);	/* OEM g_ctrl+0xbd8..0xbfc, 5th arg sw v1,16(sp) (#1107) */
+        local_10 = v1;
+        v0 = (uintptr_t *)printk("%s,%d, status = %d, ret = %d\n", "apical_isp_table_g_attr", 2929, (int)(uintptr_t)v0, (int)v1);	/* OEM g_ctrl+0xbd8..0xbfc, 5th arg sw v1,16(sp) (#1107) */
 
-    /* function epilogue: restore registers and return */
-    return (int64_t)v0;
+        /* function epilogue: restore registers and return */
+        return (int64_t)v0;
 
-apical_isp_core_ops_g_ctrl0xbf4:
+    }
     v1 = (uintptr_t)s0 + (uintptr_t)s2;
     v0 = (uintptr_t)s0 | (uintptr_t)s2;
     v0 = (uintptr_t)v0 | v1;
@@ -15661,21 +15662,21 @@ apical_custom_initialization0x170:
     v0 = (uintptr_t *)(uintptr_t)apical_command(1, 41, *(uint32_t *)((char *)(customer_ptr) + 176), 0, (uint32_t *)&local_18);
     pr_info("tx-isp-t30: customer ceiling id 41 value %u ret %d\n", *(uint32_t *)((char *)(customer_ptr) + 176), (int)(uintptr_t)v0);
 
-    if (v0 == 0) { goto apical_custom_initialization0x820; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", v0, local_18);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", v0, local_18);
 
-apical_custom_initialization0x820:
+    }
     /* #202: the OEM passes &local_18 as the fifth argument (sw s1,16(sp)); the lift dropped it, so the
      * customer ceiling (MAX_ISP_DGAIN 41 / MAX_SENSOR_AGAIN 37) of the tuning bin was never applied */
     v0 = (uintptr_t *)(uintptr_t)apical_command(1, 37, *(uint32_t *)((char *)(customer_ptr) + 180), 0, (uint32_t *)&local_18);
     pr_info("tx-isp-t30: customer ceiling id 37 value %u ret %d\n", *(uint32_t *)((char *)(customer_ptr) + 180), (int)(uintptr_t)v0);
 
-    if (v0 == 0) { goto apical_custom_initialization0x864; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", v0, local_18);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(1, "Custom set max isp digital gain failure!reture value is %d,reason is %d\n", v0, local_18);
 
-apical_custom_initialization0x864:
+    }
     return (uint32_t)v0;
 
 apical_custom_initialization0x868:
@@ -16202,26 +16203,27 @@ uint32_t sensor_set_mode(uint32_t a0, uint32_t a1, uintptr_t a2)
     s1 = a1;
 
     s0 = a2;
-    if (a1 == 1) { goto sensor_set_mode0x44; }
+    if (LIFT_LIKELY(a1 != 1)) {
 
-    if (a1 != 0) { goto sensor_set_mode0x8c; }
+        if (a1 != 0) { goto sensor_set_mode0x8c; }
 
-    local_10 = 2;	/* mode 0 selects 2, mode 1 keeps 1 */
+        local_10 = 2;	/* mode 0 selects 2, mode 1 keeps 1 */
 
-sensor_set_mode0x44:
-    if (a0 == 0) { goto sensor_set_mode0x70; }
+    }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)a0 + 124);
+        v0 = *(uint32_t *)((char *)a0 + 124);
 
-    a1 = 33554432;
-    if (v0 == 0) { goto sensor_set_mode0x70; }
+        a1 = 33554432;
+        if (v0 == 0) { goto sensor_set_mode0x70; }
 
-    local_18 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_release_device)(a0, a1 + 11, &local_10);
+        local_18 = a0;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_release_device)(a0, a1 + 11, &local_10);
 
-    a0 = local_18;
-    if (v0 == 0) { goto sensor_set_mode0xc4; }
+        a0 = local_18;
+        if (v0 == 0) { goto sensor_set_mode0xc4; }
 
+    }
 sensor_set_mode0x70:
     v0 = (uintptr_t *)(uintptr_t)printk("%s", "Failed to set sensor mode!!!\n");
 
@@ -17999,61 +18001,63 @@ ncu_pad_event_handle_dqueue_buffer:
 
     T30_GP_PREEMPT() += 1;	/* OEM lw/addiu/sw 20(gp): preempt_count (#371) */
 
-    if (s3 == 0) { goto ncu_pad_event_handle0x698; }
+    if (LIFT_LIKELY(s3 != 0)) {
 
-    v1 = s0 + 404;
-    if (s0 == 0) { goto ncu_pad_event_handle0x698; }
+        v1 = s0 + 404;
+        if (s0 == 0) { goto ncu_pad_event_handle0x698; }
 
-    v0 = *(uint32_t *)((char *)s0 + 408);
-    *(uint32_t *)((char *)s0 + 408) = s3;
-    *(uint32_t *)((char *)s3 + 0) = v1;
-    *(uint32_t *)((char *)s3 + 4) = v0;
-    *(uint32_t *)((char *)v0 + 0) = s3;
+        v0 = *(uint32_t *)((char *)s0 + 408);
+        *(uint32_t *)((char *)s0 + 408) = s3;
+        *(uint32_t *)((char *)s3 + 0) = v1;
+        *(uint32_t *)((char *)s3 + 4) = v0;
+        *(uint32_t *)((char *)v0 + 0) = s3;
 
+    }
 ncu_pad_event_handle0x698:
     v1 = *(uint32_t *)((char *)s0 + 372);
-    if (v1 != 4) { goto ncu_pad_event_handle0x768; }	/* not streaming */
-    v1 = 65536;
+    if (LIFT_LIKELY(v1 == 4)) {	/* not streaming */
+        v1 = 65536;
 
-    v0 = *(uint32_t *)((char *)s0 + 184);
-    v0 = readl((void __iomem *)((char *)v0 + 4));
-    v0 = (uintptr_t)v0 & v1;
+        v0 = *(uint32_t *)((char *)s0 + 184);
+        v0 = readl((void __iomem *)((char *)v0 + 4));
+        v0 = (uintptr_t)v0 & v1;
 
-    if (v0 == 0) { goto ncu_pad_event_handle0x768; }
+        if (v0 == 0) { goto ncu_pad_event_handle0x768; }
 
-    v0 = *(uint32_t *)((char *)s0 + 416);
+        v0 = *(uint32_t *)((char *)s0 + 416);
 
-    v1 = s0 + 404;
-    if (v0 != 0) { goto ncu_pad_event_handle0x768; }
+        v1 = s0 + 404;
+        if (v0 != 0) { goto ncu_pad_event_handle0x768; }
 
-    v0 = *(uint32_t *)((char *)s0 + 404);
+        v0 = *(uint32_t *)((char *)s0 + 404);
 
-    if (v0 == v1) { goto ncu_pad_event_handle0x768; }
+        if (v0 == v1) { goto ncu_pad_event_handle0x768; }
 
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    a0 = *(uint32_t *)((char *)v0 + 0);
-    *(uint32_t *)((char *)a0 + 4) = v1;
-    *(uint32_t *)((char *)v1 + 0) = a0;
-    *(uint32_t *)((char *)v0 + 0) = 0x100100;	/* LIST_POISON1 */
-    *(uint32_t *)((char *)v0 + 4) = 0x200200;	/* LIST_POISON2 */
-    if (v0 == 0) { goto ncu_pad_event_handle0x768; }
+        v1 = *(uint32_t *)((char *)v0 + 4);
+        a0 = *(uint32_t *)((char *)v0 + 0);
+        *(uint32_t *)((char *)a0 + 4) = v1;
+        *(uint32_t *)((char *)v1 + 0) = a0;
+        *(uint32_t *)((char *)v0 + 0) = 0x100100;	/* LIST_POISON1 */
+        *(uint32_t *)((char *)v0 + 4) = 0x200200;	/* LIST_POISON2 */
+        if (v0 == 0) { goto ncu_pad_event_handle0x768; }
 
-    s2 = 1;
-    writel((*(uint32_t *)((char *)(v0) + 8)), (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 184)) + 48));
-    writel(((*(uint32_t *)((char *)(v0) + 8)) + (*(uint32_t *)((char *)(s0) + 368))), (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 184)) + 64));
-    *(uint32_t *)((char *)s0 + 412) = v0;
-    local_10 = s2;
-    v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 4, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
+        s2 = 1;
+        writel((*(uint32_t *)((char *)(v0) + 8)), (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 184)) + 48));
+        writel(((*(uint32_t *)((char *)(v0) + 8)) + (*(uint32_t *)((char *)(s0) + 368))), (void __iomem *)((char *)(*(uint32_t *)((char *)(s0) + 184)) + 64));
+        *(uint32_t *)((char *)s0 + 412) = v0;
+        local_10 = s2;
+        v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s0, 4, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    v0 = *(uint32_t *)((char *)s0 + 440);
-    a0 = *(uint32_t *)((char *)s0 + 444);
-    v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
-    v0 = (uintptr_t *)(uintptr_t)(v1 < (uintptr_t)v0);
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);
-    *(uint32_t *)((char *)s0 + 416) = s2;
-    *(uint32_t *)((char *)s0 + 440) = v1;
-    *(uint32_t *)((char *)s0 + 444) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 440);
+        a0 = *(uint32_t *)((char *)s0 + 444);
+        v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
+        v0 = (uintptr_t *)(uintptr_t)(v1 < (uintptr_t)v0);
+        v0 = (uintptr_t *)((uintptr_t)v0 + a0);
+        *(uint32_t *)((char *)s0 + 416) = s2;
+        *(uint32_t *)((char *)s0 + 440) = v1;
+        *(uint32_t *)((char *)s0 + 444) = v0;
 
+    }
 ncu_pad_event_handle0x768:
     a0 = s1;
 
@@ -18075,23 +18079,24 @@ ncu_pad_event_handle0x774:
 ncu_pad_event_handle_queue_buffer:
     /* QUEUE_BUFFER = SDK ncu_frame_channel_qbuf (inlined) */
     s0 = 0;
-    if (a0 == 0) { goto ncu_pad_event_handle0x7e0; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = a0 < -4095;
+        v0 = a0 < -4095;
 
-    if (v0 == 0) { goto ncu_pad_event_handle0x928; }
+        if (v0 == 0) { goto ncu_pad_event_handle0x928; }
 
-    s0 = *(uint32_t *)((char *)a0 + 0);
+        s0 = *(uint32_t *)((char *)a0 + 0);
 
-    s1 = *(uint32_t *)((char *)(a0) + 32);
-    if (s0 == 0) { goto ncu_pad_event_handle0x7e0; }
+        s1 = *(uint32_t *)((char *)(a0) + 32);
+        if (s0 == 0) { goto ncu_pad_event_handle0x7e0; }
 
-    v0 = s0 < -4095;
+        v0 = s0 < -4095;
 
-    if (v0 == 0) { goto ncu_pad_event_handle0x92c; }
+        if (v0 == 0) { goto ncu_pad_event_handle0x92c; }
 
-    s0 = *(uint32_t *)((char *)s0 + 208);
+        s0 = *(uint32_t *)((char *)s0 + 208);
 
+    }
 ncu_pad_event_handle0x7e0:
     v0 = *(uint32_t *)((char *)s0 + 20);
     v0 = (uintptr_t)v0 & 32;
@@ -18107,61 +18112,62 @@ ncu_pad_event_handle0x7e0:
     a2 = *(uint32_t *)((char *)s1 + 412);
 
     *(uint32_t *)((char *)s1 + 416) = 0;
-    if (a2 == 0) { goto ncu_pad_event_handle0x854; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    /* OEM 0x1372c lw a2,412(s1): the held buffer goes to the remote pad as the 3rd argument
-     * (the lift dropped it; ispcore's fifo handler list_add_tail()s it). Review M1, #365. */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(s0, TX_ISP_FRAME_EVENT_QUEUE_BUFFER, a2);
+        /* OEM 0x1372c lw a2,412(s1): the held buffer goes to the remote pad as the 3rd argument
+         * (the lift dropped it; ispcore's fifo handler list_add_tail()s it). Review M1, #365. */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(s0, TX_ISP_FRAME_EVENT_QUEUE_BUFFER, a2);
 
-    v0 = *(uint32_t *)((char *)s1 + 448);
-    a0 = *(uint32_t *)((char *)s1 + 452);
-    v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
-    v0 = (uintptr_t *)(uintptr_t)(v1 < (uintptr_t)v0);
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);
-    *(uint32_t *)((char *)s1 + 412) = 0;
-    *(uint32_t *)((char *)s1 + 448) = v1;
-    *(uint32_t *)((char *)s1 + 452) = v0;
+        v0 = *(uint32_t *)((char *)s1 + 448);
+        a0 = *(uint32_t *)((char *)s1 + 452);
+        v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
+        v0 = (uintptr_t *)(uintptr_t)(v1 < (uintptr_t)v0);
+        v0 = (uintptr_t *)((uintptr_t)v0 + a0);
+        *(uint32_t *)((char *)s1 + 412) = 0;
+        *(uint32_t *)((char *)s1 + 448) = v1;
+        *(uint32_t *)((char *)s1 + 452) = v0;
 
-ncu_pad_event_handle0x854:
+    }
     v1 = *(uint32_t *)((char *)s1 + 372);
-    if (v1 != 4) { goto ncu_pad_event_handle0x918; }	/* not streaming */
-    v1 = 65536;
+    if (LIFT_LIKELY(v1 == 4)) {	/* not streaming */
+        v1 = 65536;
 
-    v0 = *(uint32_t *)((char *)s1 + 184);
-    v0 = *(uint32_t *)((char *)v0 + 4);
-    v0 = (uintptr_t)v0 & v1;
+        v0 = *(uint32_t *)((char *)s1 + 184);
+        v0 = *(uint32_t *)((char *)v0 + 4);
+        v0 = (uintptr_t)v0 & v1;
 
-    v1 = s1 + 404;
-    if (v0 == 0) { goto ncu_pad_event_handle0x918; }
+        v1 = s1 + 404;
+        if (v0 == 0) { goto ncu_pad_event_handle0x918; }
 
-    v0 = *(uint32_t *)((char *)s1 + 404);
+        v0 = *(uint32_t *)((char *)s1 + 404);
 
-    if (v0 == v1) { goto ncu_pad_event_handle0x918; }
+        if (v0 == v1) { goto ncu_pad_event_handle0x918; }
 
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    a0 = *(uint32_t *)((char *)v0 + 0);
-    *(uint32_t *)((char *)a0 + 4) = v1;
-    *(uint32_t *)((char *)v1 + 0) = a0;
-    *(uint32_t *)((char *)v0 + 0) = 0x100100;	/* LIST_POISON1 */
-    *(uint32_t *)((char *)v0 + 4) = 0x200200;	/* LIST_POISON2 */
-    if (v0 == 0) { goto ncu_pad_event_handle0x918; }
+        v1 = *(uint32_t *)((char *)v0 + 4);
+        a0 = *(uint32_t *)((char *)v0 + 0);
+        *(uint32_t *)((char *)a0 + 4) = v1;
+        *(uint32_t *)((char *)v1 + 0) = a0;
+        *(uint32_t *)((char *)v0 + 0) = 0x100100;	/* LIST_POISON1 */
+        *(uint32_t *)((char *)v0 + 4) = 0x200200;	/* LIST_POISON2 */
+        if (v0 == 0) { goto ncu_pad_event_handle0x918; }
 
-    s0 = 1;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 184)) + 48) = (*(uint32_t *)((char *)(v0) + 8));
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 184)) + 64) = ((*(uint32_t *)((char *)(v0) + 8)) + (*(uint32_t *)((char *)(s1) + 368)));
-    *(uint32_t *)((char *)s1 + 412) = v0;
-    local_10 = s0;
-    v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s1, 4, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
+        s0 = 1;
+        *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 184)) + 48) = (*(uint32_t *)((char *)(v0) + 8));
+        *(uint32_t *)((char *)(*(uint32_t *)((char *)(s1) + 184)) + 64) = ((*(uint32_t *)((char *)(v0) + 8)) + (*(uint32_t *)((char *)(s1) + 368)));
+        *(uint32_t *)((char *)s1 + 412) = v0;
+        local_10 = s0;
+        v0 = (uintptr_t *)(uintptr_t)tx_isp_reg_set((void *)(uintptr_t)s1, 4, 0, 0, (int)(uintptr_t)local_10); /* #365: the 5th argument (the value) is the o32 stack slot local_10 */
 
-    v0 = *(uint32_t *)((char *)s1 + 440);
-    a0 = *(uint32_t *)((char *)s1 + 444);
-    v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
-    v0 = (uintptr_t *)(uintptr_t)(v1 < (uintptr_t)v0);
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);
-    *(uint32_t *)((char *)s1 + 416) = s0;
-    *(uint32_t *)((char *)s1 + 440) = v1;
-    *(uint32_t *)((char *)s1 + 444) = v0;
+        v0 = *(uint32_t *)((char *)s1 + 440);
+        a0 = *(uint32_t *)((char *)s1 + 444);
+        v1 = (uintptr_t)v0 + 1;	/* OEM 64-bit frame count ++ (addiu/sltu/addu): byte math on the typed v0 (#371) */
+        v0 = (uintptr_t *)(uintptr_t)(v1 < (uintptr_t)v0);
+        v0 = (uintptr_t *)((uintptr_t)v0 + a0);
+        *(uint32_t *)((char *)s1 + 416) = s0;
+        *(uint32_t *)((char *)s1 + 440) = v1;
+        *(uint32_t *)((char *)s1 + 444) = v0;
 
+    }
 ncu_pad_event_handle0x918:
     a0 = s2;
     goto ncu_pad_event_handle0x774;
@@ -18554,35 +18560,36 @@ ldc_core_ops_init0xe4:
 
     v0 = *(uint32_t *)((char *)((char *)&ldc_user_params));
 
-    if (v0 != 0) { goto ldc_core_ops_init0x1cc; }	/* parameters already loaded */
+    if (LIFT_LIKELY(v0 == 0)) {	/* parameters already loaded */
 
-    s1 = *(uint32_t *)((char *)(s0) + 272);
-    memset(local_18, 0, 64);
+        s1 = *(uint32_t *)((char *)(s0) + 272);
+        memset(local_18, 0, 64);
 
-    snprintf(local_18, 64, "/etc/sensor/ldc_%s.bin", (const char *)(uintptr_t)*(uint32_t *)((char *)s1 + 0));	/* OEM ldc_core_ops_init+0x10c: a3 = lw 0(s1) (#1107) */
+        snprintf(local_18, 64, "/etc/sensor/ldc_%s.bin", (const char *)(uintptr_t)*(uint32_t *)((char *)s1 + 0));	/* OEM ldc_core_ops_init+0x10c: a3 = lw 0(s1) (#1107) */
 
-    s5 = (uintptr_t)filp_open(local_18, 0, 0);
-    v0 = s5 < -4095;
+        s5 = (uintptr_t)filp_open(local_18, 0, 0);
+        v0 = s5 < -4095;
 
-    if (v0 == 0) { goto ldc_core_ops_init0x1cc; }	/* IS_ERR(file): keep the defaults */
+        if (v0 == 0) { goto ldc_core_ops_init0x1cc; }	/* IS_ERR(file): keep the defaults */
 
-    v0 = *(uint32_t *)((char *)s5 + 12);
-    v0 = *(uint32_t *)((char *)v0 + 40);
-    s1 = *(uint32_t *)((char *)v0 + 48);
-    s3 = *(uint32_t *)((char *)v0 + 52);
-    a1 = *(uint32_t *)((char *)s0 + 508);
+        v0 = *(uint32_t *)((char *)s5 + 12);
+        v0 = *(uint32_t *)((char *)v0 + 40);
+        s1 = *(uint32_t *)((char *)v0 + 48);
+        s3 = *(uint32_t *)((char *)v0 + 52);
+        a1 = *(uint32_t *)((char *)s0 + 508);
 
-    if (a1 != 0) { goto ldc_core_ops_init0x230; }
+        if (a1 != 0) { goto ldc_core_ops_init0x230; }
 
-    a1 = (uint32_t *)__kmalloc(s1, 208);
-    *(uint32_t *)((char *)s0 + 508) = a1;
-    if (a1 != 0) { goto ldc_core_ops_init0x230; }	/* gfp 208, sized by the file */
+        a1 = (uint32_t *)__kmalloc(s1, 208);
+        *(uint32_t *)((char *)s0 + 508) = a1;
+        if (a1 != 0) { goto ldc_core_ops_init0x230; }	/* gfp 208, sized by the file */
 
-    s1 = (uintptr_t)s1 >> 10;
-    s1 = ((uintptr_t)s3 << 22) + (uintptr_t)s1;
-    s3 = (uintptr_t)((int32_t)s3 >> 10);	/* OEM sra */
-    printk("%s[%d]: Failed to alloc %lld KB buffer!\n", "ldc_load_parameters", 569, (long long)(((uint64_t)(uint32_t)s3 << 32) | (uint32_t)s1));	/* OEM +0x1b0: sw s1,16(sp); sw s3,20(sp) (#1107) */
+        s1 = (uintptr_t)s1 >> 10;
+        s1 = ((uintptr_t)s3 << 22) + (uintptr_t)s1;
+        s3 = (uintptr_t)((int32_t)s3 >> 10);	/* OEM sra */
+        printk("%s[%d]: Failed to alloc %lld KB buffer!\n", "ldc_load_parameters", 569, (long long)(((uint64_t)(uint32_t)s3 << 32) | (uint32_t)s1));	/* OEM +0x1b0: sw s1,16(sp); sw s3,20(sp) (#1107) */
 
+    }
 ldc_core_ops_init0x1cc:
 
 ldc_core_ops_init0x1d0:
@@ -19842,11 +19849,11 @@ mscaler_frame_channel_streamoff_isra_00xc0:
     v0 = (uintptr_t)v0 & 4;
 
     s6 = (uintptr_t)&msleep;
-    if (v0 == 0) { goto mscaler_frame_channel_streamoff_isra_00x11c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    preempt_schedule();
+        preempt_schedule();
 
-mscaler_frame_channel_streamoff_isra_00x11c:
+    }
     s4 = 201;
     s7 = 1;
 
@@ -19858,13 +19865,13 @@ mscaler_frame_channel_streamoff_isra_00x12c:
     v0 = s7 << (uintptr_t)v0;
     v0 = (uintptr_t)v0 & v1;
 
-    if (v0 == 0) { goto mscaler_frame_channel_streamoff_isra_00x150; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    s4 = s4 - 1;
+        s4 = s4 - 1;
 
-    if (s4 != 0) { goto mscaler_frame_channel_streamoff_isra_00x250; }
+        if (s4 != 0) { goto mscaler_frame_channel_streamoff_isra_00x250; }
 
-mscaler_frame_channel_streamoff_isra_00x150:
+    }
     v0 = (uintptr_t *)arch_local_irq_save();
 
     a0 = v0;
@@ -19876,15 +19883,15 @@ mscaler_frame_channel_streamoff_isra_00x150:
 
     int _bc_v1_28 = v1 == v0;
     v0 = 1346502656;
-    if (_bc_v1_28) { goto mscaler_frame_channel_streamoff_isra_00x188; }
+    if (LIFT_LIKELY(!_bc_v1_28)) {
 
-    v0 = (uintptr_t *)(uintptr_t)0x50424752;	/* OEM 168f8 */
+        v0 = (uintptr_t *)(uintptr_t)0x50424752;	/* OEM 168f8 */
 
-    int _bc_v1_30 = v1 != v0;
-    v0 = 3;
-    if (_bc_v1_30) { goto mscaler_frame_channel_streamoff_isra_00x190; }
+        int _bc_v1_30 = v1 != v0;
+        v0 = 3;
+        if (_bc_v1_30) { goto mscaler_frame_channel_streamoff_isra_00x190; }
 
-mscaler_frame_channel_streamoff_isra_00x188:
+    }
     *(uint32_t *)((char *)s2 + 320) = 0;
     v0 = 3;
 
@@ -19909,14 +19916,14 @@ mscaler_frame_channel_streamoff_isra_00x1a8:
     v0 = T30_GP_FLAGS();
     v0 = (uintptr_t)v0 & 4;
 
-    if (v0 == 0) { goto mscaler_frame_channel_streamoff_isra_00x214; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    preempt_schedule();
+        preempt_schedule();
 
-    /* fragment 39: OEM 16984..16990 falls through into the memset tail call
-     * after preempt_schedule; the lift returned here and skipped it (#371) */
+        /* fragment 39: OEM 16984..16990 falls through into the memset tail call
+         * after preempt_schedule; the lift returned here and skipped it (#371) */
 
-mscaler_frame_channel_streamoff_isra_00x214:
+    }
 
     a0 = s0;
     t9 = (uintptr_t)&memset;
@@ -22955,15 +22962,15 @@ find_subdev_link_pad0x20:
     v0 = v0 + 1;
 
     a2 = a2 + 1;
-    if (at != t0) { goto find_subdev_link_pad0x3c; }
+    if (LIFT_LIKELY(at == t0)) {
 
-    int _bc_t0_6 = t0 != 0;
-    t0 = *(uint8_t *)((char *)(v0) + 0);
-    if (_bc_t0_6) { goto find_subdev_link_pad0x20; }
+        int _bc_t0_6 = t0 != 0;
+        t0 = *(uint8_t *)((char *)(v0) + 0);
+        if (_bc_t0_6) { goto find_subdev_link_pad0x20; }
 
-    t0 = at;
+        t0 = at;
 
-find_subdev_link_pad0x3c:
+    }
     t0 = t0 - at;
 
     if (t0 == 0) { goto find_subdev_link_pad0xb4; }
@@ -22981,17 +22988,18 @@ find_subdev_link_pad0x48:
 find_subdev_link_pad0x5c:
     a0 = 2;
 
-    if (v0 != a0) { goto find_subdev_link_pad0x84; }
+    if (LIFT_LIKELY(v0 == a0)) {
 
-    v0 = *(uint8_t *)((char *)a1 + 5);
-    a0 = *(uint16_t *)((char *)v1 + 200);
-    a0 = v0 < a0;
+        v0 = *(uint8_t *)((char *)a1 + 5);
+        a0 = *(uint16_t *)((char *)v1 + 200);
+        a0 = v0 < a0;
 
-    if (a0 == 0) { goto find_subdev_link_pad0x84; }
+        if (a0 == 0) { goto find_subdev_link_pad0x84; }
 
-    v1 = *(uint32_t *)((char *)(v1) + 204);
-    goto find_subdev_link_pad0xdc;
+        v1 = *(uint32_t *)((char *)(v1) + 204);
+        goto find_subdev_link_pad0xdc;
 
+    }
 find_subdev_link_pad0x84:
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, "Can't find the matched pad!\n");

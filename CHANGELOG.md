@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-09: T30 de-lift: 23 forward-skip gotos as `if` (openimp #1288; no behaviour change)
+
+- `driver/t30/tx_isp_t30_recovered.c`: `if (c) goto L; body L:` skips are now `if (LIFT_LIKELY(!c)) { body }` in
+  8 lifted functions (apical_isp_core_ops_g_ctrl, ncu_pad_event_handle, mscaler_frame_channel_streamoff_isra_0, ...),
+  using `tx_isp_lift_hint.h` as on T40. Object compare 841 SAME. The other gotos are shared-exit jumps (`goto out`)
+  and out-of-line OEM blocks; moving those changes block order, so they stay.
+
 ## 2026-12-09: T40 de-lift: 134 backward-goto loops as `do { } while` (openimp #1288; no behaviour change)
 
 - `driver/t40/tx_isp_t40_recovered.c`: `L: body; if (c) goto L;` loops (label used only by that goto) are now
