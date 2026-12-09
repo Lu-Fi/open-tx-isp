@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-09: T40 isp-w02 snapraw timeout disarms the VIC MDMA before the buffer is freed (openimp #1254; beyond vendor, user OK 2026-12-09)
+
+- `driver/t40/tx_isp_t40_recovered.c` `t40_isp_vic_cmd_set`: after 50 x 20 jiffies without MDMA done, the new
+  `t40_snap_mdma_disarm` writes VIC 0x300 = 0 and 0x308 = 0 (as the open frame-output off path), clears the sub-frame
+  counters and waits 100 ms before the capture buffer is freed. The vendor (isp_vic_cmd_set, Eufy ko e64d88e9) frees
+  the buffer with the MDMA still armed, so a late frame could be written into freed memory (mode 0: kmalloc).
+- Guard `tests/check_t40_procfs_1103.sh`: 2 new checks + 1 mutation. Root-only debug proc file; the timeout needs an
+  MDMA stall > 10 s, so the path is host-checked only (device/QEMU proof owed, DEVICE_PROOFS_OWED).
+
 ## 2026-12-09: T41 IVDC reload robustness: bounded reset wait, 0x5c clear, quiesce before clock-off (openimp #1262, #1261 B; beyond vendor, user OK 2026-12-09)
 
 - `driver/t41/tx_isp_t41_recovered.c` `ivdc_core_ops_init`: the direct-mode reset wait (stock 1.2.5 ko bdcff560

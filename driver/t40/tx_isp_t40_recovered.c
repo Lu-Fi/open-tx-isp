@@ -47214,8 +47214,23 @@ noinline ssize_t t40_isp_csi_cmd_set(struct file *file, const char __user *ubuf,
  *    kmalloc copy on the error returns); "dir" without a name is ignored (OEM memcpy(count - 5));
  *  - only the buffer of this capture is released (OEM: every command frees a running capture's buffer);
  *  - the completion is re-armed before each capture (a late IRQ of a timed-out capture would end the next at once);
+ *  - a timeout disarms the VIC MDMA (0x300 = 0, 0x308 = 0) and waits 100 ms before the buffer is freed (OEM: frees it
+ *    with the MDMA armed, a late frame writes into freed memory; openimp #1254, beyond vendor);
  *  - the open VIC IRQ handler (regtrace_vic_irq_ack_filter) dispatches MDMA done to vic_mdma_irq_function0 like the
  *    vendor ISR, but only while a capture runs. */
+/* openimp #1254: stop the VIC MDMA of a timed-out snapraw before its buffer is freed. */
+static noinline void t40_snap_mdma_disarm(uintptr_t vic, uint32_t vinum)
+{
+	volatile uint32_t *r = (volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) +
+		((uint32_t)tx_isp_vic_index_cal(vic, vinum) << 16));
+
+	r[0x300 / 4] = 0;
+	r[0x308 / 4] = 0;
+	vic_mdma_ch0_sub_get_num = 0;
+	vic_mdma_ch1_sub_get_num = 0;
+	msleep(100);
+}
+
 noinline ssize_t t40_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
 {
     static const char fn[] = "isp_vic_cmd_set";
@@ -47328,6 +47343,11 @@ noinline ssize_t t40_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
                     break;
             vic_mdma_bypass_onoff = 0;
             if (tries == 50) {
+                /* openimp #1254 (beyond vendor, user OK 2026-12-09): the
+                 * vendor frees the buffer with the MDMA still armed; disarm
+                 * it (as the frame-output off path) and give an in-flight
+                 * frame 100 ms before the buffer is freed below. */
+                t40_snap_mdma_disarm(vic, vinum);
                 seq_printf(m, "snapraw timeout!\n");
                 break;
             }

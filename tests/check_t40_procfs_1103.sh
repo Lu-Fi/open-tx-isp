@@ -55,6 +55,8 @@ need=[(fops('t40_isp_vic_frd_fops'), r'\.write = t40_isp_vic_cmd_set,', 'isp-w02
       (body('isp_free_buffer'), r'n->addr \+ n->size != nx->addr', '#1233 free merges neighbours'),
       (body('regtrace_vic_irq_ack_filter'), r'if \(\(pending1 & 0x3U\) && READ_ONCE\(vic_mdma_bypass_onoff\)\) \{\s*if \(pending1 & 0x1\)\s*vic_mdma_irq_function0\(\(void \*\)vic_dev, \(int\)t40_snap_vinum, 0\);', 'VIC IRQ dispatches MDMA done to vic_mdma_irq_function0 (vendor ISR 0x5d1c)'),
       (b, r'reinit_completion\(\(struct completion \*\)\(vic \+ 0x2a0\)\);', 'completion re-armed per capture'),
+      (b, r'if \(tries == 50\) \{[^}]*?t40_snap_mdma_disarm\(vic, vinum\);', '#1254 timeout disarms the MDMA before the buffer is freed'),
+      (body('t40_snap_mdma_disarm'), r'r\[0x300 / 4\] = 0;\s*r\[0x308 / 4\] = 0;[\s\S]*msleep\(100\);', '#1254 disarm: 0x300 = 0, 0x308 = 0, 100 ms grace'),
       (body('isp_malloc_buffer'), r'__asm__ volatile\("" : : "r"\(ispmem\), "r"\(g_abs_b436c\)\);', 'lift .bss anchors ispmem / g_abs_b436c referenced (layout)'),
       (src, r'uint8_t reserved_completion\[0x2a0 - 0x26c\];\s*struct completion completion;', 'VIC completion at +0x2a0 (#1232)'),
       (src, r'_Static_assert\(offsetof\(struct t40_vic_device, completion\) == 0x2a0', 'static assert of the completion offset'),
@@ -79,7 +81,7 @@ sys.exit(bad)
 EOF
 }
 out=$(run "$f") || { echo "check_t40_procfs_1103: failures:"; echo "$out" | head -40; exit 1; }
-echo "check_t40_procfs_1103: ok (#1103 isp-w02 write like stock isp_vic_cmd_set, #1232 completion +0x2a0)"
+echo "check_t40_procfs_1103: ok (#1103 isp-w02 write like stock isp_vic_cmd_set, #1232 completion +0x2a0, #1254 timeout disarm)"
 [ $mut = 1 ] || exit 0
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; n=0
 for m in 's/    .write = t40_isp_vic_cmd_set,.*//' \
@@ -96,7 +98,8 @@ for m in 's/    .write = t40_isp_vic_cmd_set,.*//' \
 	 's/strncmp(buf, "dir", 3)/strncmp(buf, "dir ", 4)/' \
 	 's/            vic_mdma_irq_function0((void \*)vic_dev, (int)t40_snap_vinum, 0);//' \
 	 's/    __asm__ volatile("" : : "r"(ispmem), "r"(g_abs_b436c));//' \
-	 's/    for (n = t40_ispmem.head; n; n = n->next) {/    for (n = (void *)\&private_clk_enable; n; n = n->next) {/'; do
+	 's/    for (n = t40_ispmem.head; n; n = n->next) {/    for (n = (void *)\&private_clk_enable; n; n = n->next) {/' \
+	 's/                t40_snap_mdma_disarm(vic, vinum);//'; do
 	n=$((n + 1)); sed "$m" "$f" > "$tmp/t.c"
 	cmp -s "$f" "$tmp/t.c" && { echo "check_t40_procfs_1103: mutation $n did not apply"; exit 1; }
 	run "$tmp/t.c" >/dev/null && { echo "check_t40_procfs_1103: mutation $n not detected"; exit 1; }
