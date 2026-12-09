@@ -11,6 +11,7 @@
 #include "../include/tx_isp/tx_isp_frame_layout.h"
 #include "../include/tx_isp/tx_isp_sensor_format.h"
 #include "../include/tx_isp/tx_isp_sinfo.h"
+#include "../include/tx_isp/tx_isp_lift_hint.h"
 #include "include/tx_isp_t23_mode.h"
 #include "tx_isp_t23_scaler.h"
 #include "tx_isp_t23_subdev.h"
