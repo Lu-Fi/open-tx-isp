@@ -50528,28 +50528,28 @@ int32_t tx_isp_driver_version_isra_15(uint32_t user_addr)
 
     return 0;
 #else
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t *tail_slot = 0;
+    uint32_t *copy_buf = 0;
+    uint32_t *user_dst = 0;
+    uintptr_t *ret = 0;
+    uint32_t *err_code = 0;
 
-    s0 = user_addr;
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&local_18, (void *)(uintptr_t)&__param_str_isp_dual_buf, 96);
+    user_dst = user_addr;
+    ret = (uintptr_t *)memcpy((void *)(uintptr_t)&copy_buf, (void *)(uintptr_t)&__param_str_isp_dual_buf, 96);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s0, &local_18, 96);
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(user_dst, &copy_buf, 96);
 
-    v1 = 0;
-    if (LIFT_LIKELY(v0 != 0)) {
+    err_code = 0;
+    if (LIFT_LIKELY(ret != 0)) {
 
-        local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-        { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_56, 1381, t40_pf_56, 1381); }
+        tail_slot = (uint32_t *)&__param_str_isp_dual_buf;
+        { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_56, 1381, t40_pf_56, 1381); }
 
-        v1 = -14;
+        err_code = -14;
 
     }
 
-    v0 = v1;
+    ret = err_code;
 
     return 0;
 #endif
@@ -65184,92 +65184,92 @@ int32_t tisp_ae_api_get_flicker_flag(uintptr_t cache_slot, uintptr_t out)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002cf70 origin=model_output original=tisp_af_params_transmit */
-int32_t tisp_af_params_transmit(int32_t *arg1, int32_t arg2, void *arg3)
+int32_t tisp_af_params_transmit(int32_t *ptr_tbl, int32_t par_base, void *af_blk)
 {
     int32_t *result;
     int32_t a1_val;
     
-    /* Initialize structure fields with computed offsets from arg2 */
-    ((void **)arg1)[1] = arg2 + 500;
-    ((void **)arg1)[2] = arg2 + 504;
-    ((void **)arg1)[3] = arg2 + 564;
+    /* Initialize structure fields with computed offsets from par_base */
+    ((void **)ptr_tbl)[1] = par_base + 500;
+    ((void **)ptr_tbl)[2] = par_base + 504;
+    ((void **)ptr_tbl)[3] = par_base + 564;
     
-    /* Initialize structure fields with computed offsets from arg3 */
-    ((void **)arg1)[5] = (int32_t)arg3 + 2;
-    ((void **)arg1)[6] = (int32_t)arg3 + 5;
-    ((void **)arg1)[7] = (int32_t)arg3 + 4;
-    ((void **)arg1)[8] = (int32_t)arg3 + 6;
-    ((void **)arg1)[9] = (int32_t)arg3 + 7;
-    ((void **)arg1)[10] = (int32_t)arg3 + 8;
-    ((void **)arg1)[11] = (int32_t)arg3 + 12;
-    ((void **)arg1)[12] = (int32_t)arg3 + 14;
-    ((void **)arg1)[41] = (int32_t)arg3 + 5416;
-    ((void **)arg1)[13] = (int32_t)arg3 + 16;
-    ((void **)arg1)[14] = (int32_t)arg3 + 916;
-    ((void **)arg1)[15] = (int32_t)arg3 + 1816;
-    ((void **)arg1)[16] = (int32_t)arg3 + 2716;
-    ((void **)arg1)[17] = (int32_t)arg3 + 3616;
-    ((void **)arg1)[18] = (int32_t)arg3 + 4516;
+    /* Initialize structure fields with computed offsets from af_blk */
+    ((void **)ptr_tbl)[5] = (int32_t)af_blk + 2;
+    ((void **)ptr_tbl)[6] = (int32_t)af_blk + 5;
+    ((void **)ptr_tbl)[7] = (int32_t)af_blk + 4;
+    ((void **)ptr_tbl)[8] = (int32_t)af_blk + 6;
+    ((void **)ptr_tbl)[9] = (int32_t)af_blk + 7;
+    ((void **)ptr_tbl)[10] = (int32_t)af_blk + 8;
+    ((void **)ptr_tbl)[11] = (int32_t)af_blk + 12;
+    ((void **)ptr_tbl)[12] = (int32_t)af_blk + 14;
+    ((void **)ptr_tbl)[41] = (int32_t)af_blk + 5416;
+    ((void **)ptr_tbl)[13] = (int32_t)af_blk + 16;
+    ((void **)ptr_tbl)[14] = (int32_t)af_blk + 916;
+    ((void **)ptr_tbl)[15] = (int32_t)af_blk + 1816;
+    ((void **)ptr_tbl)[16] = (int32_t)af_blk + 2716;
+    ((void **)ptr_tbl)[17] = (int32_t)af_blk + 3616;
+    ((void **)ptr_tbl)[18] = (int32_t)af_blk + 4516;
     
     /* Store base pointers */
-    ((void **)arg1)[0] = arg2;
-    ((void **)arg1)[4] = (int32_t)arg3;
-    ((void **)arg1)[19] = (int32_t)arg3 + 16;
+    ((void **)ptr_tbl)[0] = par_base;
+    ((void **)ptr_tbl)[4] = (int32_t)af_blk;
+    ((void **)ptr_tbl)[19] = (int32_t)af_blk + 16;
     
-    /* Conditional branch based on byte at arg3 + 14 */
-    if (*(uint8_t *)((int32_t)arg3 + 14) != 0) {
-        ((void **)arg1)[20] = arg2 + 290;
-        ((void **)arg1)[21] = arg2 + 80;
-        ((void **)arg1)[22] = arg2 + 102;
-        ((void **)arg1)[23] = arg2 + 112;
-        ((void **)arg1)[24] = arg2 + 128;
-        ((void **)arg1)[25] = arg2 + 136;
-        ((void **)arg1)[26] = arg2 + 144;
-        ((void **)arg1)[27] = arg2 + 154;
-        ((void **)arg1)[28] = arg2 + 170;
-        ((void **)arg1)[29] = arg2 + 178;
-        ((void **)arg1)[30] = arg2 + 186;
-        ((void **)arg1)[31] = arg2 + 206;
-        ((void **)arg1)[32] = arg2 + 222;
-        ((void **)arg1)[33] = arg2 + 234;
-        ((void **)arg1)[34] = arg2 + 246;
-        ((void **)arg1)[35] = arg2 + 254;
-        ((void **)arg1)[36] = arg2 + 262;
-        ((void **)arg1)[37] = arg2 + 270;
-        ((void **)arg1)[38] = arg2 + 280;
-        ((void **)arg1)[39] = arg2 + 292;
-        ((void **)arg1)[40] = arg2 + 300;
-        result = arg2 + 1214;
-        ((void **)arg1)[42] = arg2 + 1236;
-        a1_val = arg2 + 1296;
+    /* Conditional branch based on byte at af_blk + 14 */
+    if (*(uint8_t *)((int32_t)af_blk + 14) != 0) {
+        ((void **)ptr_tbl)[20] = par_base + 290;
+        ((void **)ptr_tbl)[21] = par_base + 80;
+        ((void **)ptr_tbl)[22] = par_base + 102;
+        ((void **)ptr_tbl)[23] = par_base + 112;
+        ((void **)ptr_tbl)[24] = par_base + 128;
+        ((void **)ptr_tbl)[25] = par_base + 136;
+        ((void **)ptr_tbl)[26] = par_base + 144;
+        ((void **)ptr_tbl)[27] = par_base + 154;
+        ((void **)ptr_tbl)[28] = par_base + 170;
+        ((void **)ptr_tbl)[29] = par_base + 178;
+        ((void **)ptr_tbl)[30] = par_base + 186;
+        ((void **)ptr_tbl)[31] = par_base + 206;
+        ((void **)ptr_tbl)[32] = par_base + 222;
+        ((void **)ptr_tbl)[33] = par_base + 234;
+        ((void **)ptr_tbl)[34] = par_base + 246;
+        ((void **)ptr_tbl)[35] = par_base + 254;
+        ((void **)ptr_tbl)[36] = par_base + 262;
+        ((void **)ptr_tbl)[37] = par_base + 270;
+        ((void **)ptr_tbl)[38] = par_base + 280;
+        ((void **)ptr_tbl)[39] = par_base + 292;
+        ((void **)ptr_tbl)[40] = par_base + 300;
+        result = par_base + 1214;
+        ((void **)ptr_tbl)[42] = par_base + 1236;
+        a1_val = par_base + 1296;
     } else {
-        ((void **)arg1)[20] = arg2 + 80;
-        ((void **)arg1)[21] = arg2 + 102;
-        ((void **)arg1)[22] = arg2 + 112;
-        ((void **)arg1)[23] = arg2 + 128;
-        ((void **)arg1)[24] = arg2 + 136;
-        ((void **)arg1)[25] = arg2 + 144;
-        ((void **)arg1)[26] = arg2 + 154;
-        ((void **)arg1)[27] = arg2 + 170;
-        ((void **)arg1)[28] = arg2 + 178;
-        ((void **)arg1)[29] = arg2 + 186;
-        ((void **)arg1)[30] = arg2 + 206;
-        ((void **)arg1)[31] = arg2 + 222;
-        ((void **)arg1)[32] = arg2 + 234;
-        ((void **)arg1)[33] = arg2 + 246;
-        ((void **)arg1)[34] = arg2 + 254;
-        ((void **)arg1)[35] = arg2 + 262;
-        ((void **)arg1)[36] = arg2 + 270;
-        ((void **)arg1)[37] = arg2 + 280;
-        ((void **)arg1)[38] = arg2 + 292;
-        ((void **)arg1)[39] = arg2 + 300;
-        ((void **)arg1)[40] = arg2 + 310;
-        result = arg2 + 856;
-        ((void **)arg1)[42] = arg2 + 908;
-        a1_val = arg2 + 908;
+        ((void **)ptr_tbl)[20] = par_base + 80;
+        ((void **)ptr_tbl)[21] = par_base + 102;
+        ((void **)ptr_tbl)[22] = par_base + 112;
+        ((void **)ptr_tbl)[23] = par_base + 128;
+        ((void **)ptr_tbl)[24] = par_base + 136;
+        ((void **)ptr_tbl)[25] = par_base + 144;
+        ((void **)ptr_tbl)[26] = par_base + 154;
+        ((void **)ptr_tbl)[27] = par_base + 170;
+        ((void **)ptr_tbl)[28] = par_base + 178;
+        ((void **)ptr_tbl)[29] = par_base + 186;
+        ((void **)ptr_tbl)[30] = par_base + 206;
+        ((void **)ptr_tbl)[31] = par_base + 222;
+        ((void **)ptr_tbl)[32] = par_base + 234;
+        ((void **)ptr_tbl)[33] = par_base + 246;
+        ((void **)ptr_tbl)[34] = par_base + 254;
+        ((void **)ptr_tbl)[35] = par_base + 262;
+        ((void **)ptr_tbl)[36] = par_base + 270;
+        ((void **)ptr_tbl)[37] = par_base + 280;
+        ((void **)ptr_tbl)[38] = par_base + 292;
+        ((void **)ptr_tbl)[39] = par_base + 300;
+        ((void **)ptr_tbl)[40] = par_base + 310;
+        result = par_base + 856;
+        ((void **)ptr_tbl)[42] = par_base + 908;
+        a1_val = par_base + 908;
     }
     
-    ((void **)arg1)[43] = a1_val;
+    ((void **)ptr_tbl)[43] = a1_val;
     return result;
 }
 
@@ -69378,36 +69378,36 @@ char* tisp_awb_set_statis_localtion(uint32_t channel, uintptr_t req_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003481c origin=model_output original=tisp_awb_main_face_pos */
-int32_t tisp_awb_main_face_pos(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int16_t arg5)
+int32_t tisp_awb_main_face_pos(int32_t face_en, int32_t x0_in, int32_t x1_in, int32_t y0_in, int16_t y1_in)
 {
-    int16_t *s0 = arg2;
-    uint32_t t0 = (uint32_t)arg5;
-    int16_t *t1 = (int16_t *)&data_a8368;
+    int16_t *x0 = x0_in;
+    uint32_t y1_wide = (uint32_t)y1_in;
+    int16_t *area_lim = (int16_t *)&data_a8368;
 
-    if ((uint32_t)arg3 < (uint32_t)arg2) {
-        s0 = (uintptr_t *)arg3;
+    if ((uint32_t)x1_in < (uint32_t)x0_in) {
+        x0 = (uintptr_t *)x1_in;
     }
 
-    int16_t s1 = (int16_t)arg3;
+    int16_t x1 = (int16_t)x1_in;
 
-    if ((uint32_t)s0 < 2) {
-        s0 = 2;
+    if ((uint32_t)x0 < 2) {
+        x0 = 2;
     }
 
-    uint32_t s0_val = (uint32_t)s0;
+    uint32_t s0_val = (uint32_t)x0;
 
-    if (arg3 < 2) {
-        s1 = 2;
+    if (x1_in < 2) {
+        x1 = 2;
     }
 
-    int16_t *v0_2 = arg4;
-    uint32_t s1_val = (uint32_t)s1;
+    int16_t *v0_2 = y0_in;
+    uint32_t s1_val = (uint32_t)x1;
 
-    if (t0 < (uint32_t)arg4) {
-        v0_2 = (int32_t *)t0;
+    if (y1_wide < (uint32_t)y0_in) {
+        v0_2 = (int32_t *)y1_wide;
     }
 
-    int16_t v1_2 = (int16_t)t0;
+    int16_t v1_2 = (int16_t)y1_wide;
 
     if ((uint32_t)v0_2 < 2) {
         v0_2 = 2;
@@ -69415,7 +69415,7 @@ int32_t tisp_awb_main_face_pos(int32_t arg1, int32_t arg2, int32_t arg3, int32_t
 
     uint32_t v0_3 = (uint32_t)v0_2;
 
-    if (t0 < 2) {
+    if (y1_wide < 2) {
         v1_2 = 2;
     }
 
@@ -69430,7 +69430,7 @@ int32_t tisp_awb_main_face_pos(int32_t arg1, int32_t arg2, int32_t arg3, int32_t
         v1_3 = (uint32_t)((int16_t)((uintptr_t)v0_3 + ((int32_t)((int32_t)v1_3 - (int32_t)v0_3) * 5) / 6));
 
         int32_t lhs = ((int32_t)s1_val - (int32_t)s0_val) * ((int32_t)v1_3 - (int32_t)v0_3) / 4;
-        int32_t rhs = ((uint32_t)t1[0] * (uint32_t)t1[1]) >> 3;
+        int32_t rhs = ((uint32_t)area_lim[0] * (uint32_t)area_lim[1]) >> 3;
 
         if ((uint32_t)lhs < (uint32_t)rhs) {
             break;
@@ -69440,7 +69440,7 @@ int32_t tisp_awb_main_face_pos(int32_t arg1, int32_t arg2, int32_t arg3, int32_t
         i_1 = 1;
     } while (i != 1);
 
-    if (arg1 != 1) {
+    if (face_en != 1) {
         system_reg_write(0x180a4, 0x20002);
         system_reg_write(0x180a8, 0x20002);
         system_reg_write((uint32_t)&data_a8368, 1);
@@ -94743,17 +94743,17 @@ tisp_adr_dn_params_refresh0x20c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000585dc origin=model_output original=func_interp1_short */
-void *func_interp1_short(int16_t *arg1, int16_t *arg2, int16_t *arg3, int16_t *arg4, int16_t arg5, int16_t arg6)
+void *func_interp1_short(int16_t *xtab, int16_t *ytab, int16_t *xin, int16_t *yout, int16_t ntab, int16_t nin)
 {
-    int32_t t5 = (int32_t)arg5;
-    int32_t *t4 = 0;
+    int32_t ntab32 = (int32_t)ntab;
+    int32_t *in_idx = 0;
     void *result;
     int32_t cmp_result;
     
     while (1) {
-        result = &arg1[1];
+        result = &xtab[1];
         
-        if ((int32_t)arg6 <= t4) {
+        if ((int32_t)nin <= in_idx) {
             break;
         }
         
@@ -94763,13 +94763,13 @@ void *func_interp1_short(int16_t *arg1, int16_t *arg2, int16_t *arg3, int16_t *a
             int16_t *v0_2;
             
             /* Explicit signed comparison to preserve branch semantics */
-            cmp_result = (int32_t)v1_1 < (int32_t)t5 ? 1 : 0;
+            cmp_result = (int32_t)v1_1 < (int32_t)ntab32 ? 1 : 0;
             
             if (cmp_result) {
-                int32_t t1_1 = (int32_t)*arg3;
+                int32_t t1_1 = (int32_t)*xin;
                 result = (void *)((char *)result + 2);
                 
-                if ((int32_t)*arg1 < (int32_t)t1_1) {
+                if ((int32_t)*xtab < (int32_t)t1_1) {
                     int32_t t0_3 = (int32_t)*(int16_t *)((char *)result - 2);
                     
                     if ((int32_t)t1_1 >= (int32_t)t0_3) {
@@ -94777,10 +94777,10 @@ void *func_interp1_short(int16_t *arg1, int16_t *arg2, int16_t *arg3, int16_t *a
                         continue;
                     }
                     
-                    int16_t v0_4 = arg1[(uintptr_t)v1_1 + 0x7fffffff];
-                    int16_t *t8_2 = &arg2[(uintptr_t)v1_1];
+                    int16_t v0_4 = xtab[(uintptr_t)v1_1 + 0x7fffffff];
+                    int16_t *t8_2 = &ytab[(uintptr_t)v1_1];
                     int32_t t0_5 = (int32_t)(t0_3 - v0_4);
-                    int16_t t9_2 = arg2[(uintptr_t)v1_1 + 0x7fffffff];
+                    int16_t t9_2 = ytab[(uintptr_t)v1_1 + 0x7fffffff];
                     int32_t lo_2, hi_2;
                     
                     /* muls.dp.d pattern: 64-bit multiply with sign extension */
@@ -94792,32 +94792,32 @@ void *func_interp1_short(int16_t *arg1, int16_t *arg2, int16_t *arg3, int16_t *a
                     lo_2 += t0_5 % 2;
                     
                     int32_t v0_8 = (int32_t)((lo_2 / t0_5) + t9_2);
-                    *arg4 = (int16_t)v0_8;
+                    *yout = (int16_t)v0_8;
                     int32_t v1_8 = (int32_t)*t8_2;
                     
                     if ((int32_t)v1_8 < (int32_t)v0_8) {
-                        *arg4 = (int16_t)v1_8;
+                        *yout = (int16_t)v1_8;
                     }
                     
                     break;
                 } else {
-                    v0_2 = *arg2;
+                    v0_2 = *ytab;
                 }
             } else {
-                if ((int32_t)t5 != (int32_t)v1_1) {
+                if ((int32_t)ntab32 != (int32_t)v1_1) {
                     break;
                 }
                 
-                v0_2 = arg2[t5 + 0x7fffffff];
+                v0_2 = ytab[ntab32 + 0x7fffffff];
             }
             
-            *arg4 = v0_2;
+            *yout = v0_2;
             break;
         }
         
-        t4 = (void *)(uintptr_t)((uintptr_t)t4 + (1));
-        arg4 = &arg4[1];
-        arg3 = &arg3[1];
+        in_idx = (void *)(uintptr_t)((uintptr_t)in_idx + (1));
+        yout = &yout[1];
+        xin = &xin[1];
     }
     
     return result;
