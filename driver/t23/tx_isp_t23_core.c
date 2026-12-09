@@ -53033,26 +53033,26 @@ static int tisp_ccm_ct_update(uint32_t current_ct)
 int tiziano_ccm_params_refresh(void)
 {
     uint8_t ccm_ctrl_en;
-
+	const struct t23_ccm_tuning *blk = (const struct t23_ccm_tuning *)(tparams + 0x1e330);
     /* OEM reads ccm_ctrl[0] (.bss 0x1016c); the recovered load hit dump_csd + 0xc (bss audit) */
     ccm_ctrl_en = *(uint8_t *)&ccm_ctrl;
 
     if (ccm_ctrl_en == 0) {
-        memcpy(&tiziano_ccm_a_linear, tparams + 0x1e344, 36);
-        memcpy(&tiziano_ccm_t_linear, tparams + 0x1e368, 36);
-        memcpy(&cm_sat_list, tparams + 0x1e3f8, 36);
-        memcpy(&tiziano_ccm_a_wdr, tparams + 0x1e41c, 36);
-        memcpy(&tiziano_ccm_t_wdr, tparams + 0x1e440, 36);
-        memcpy(&tiziano_ccm_d_wdr, tparams + 0x1e464, 36);
-        memcpy(&tiziano_ccm_d_linear, tparams + 0x1e38c, 36);
-        memcpy(&tiziano_ccm_d2_linear, tparams + 0x1e3b0, 36);
-        memcpy(&cm_sat_list_wdr, tparams + 0x1e4ac, 36);
+        memcpy(&tiziano_ccm_a_linear, &blk->tiziano_ccm_a_linear, 36);
+        memcpy(&tiziano_ccm_t_linear, &blk->tiziano_ccm_t_linear, 36);
+        memcpy(&cm_sat_list, &blk->cm_sat_list, 36);
+        memcpy(&tiziano_ccm_a_wdr, &blk->tiziano_ccm_a_wdr, 36);
+        memcpy(&tiziano_ccm_t_wdr, &blk->tiziano_ccm_t_wdr, 36);
+        memcpy(&tiziano_ccm_d_wdr, &blk->tiziano_ccm_d_wdr, 36);
+        memcpy(&tiziano_ccm_d_linear, &blk->tiziano_ccm_d_linear, 36);
+        memcpy(&tiziano_ccm_d2_linear, &blk->tiziano_ccm_d2_linear, 36);
+        memcpy(&cm_sat_list_wdr, &blk->cm_sat_list_wdr, 36);
     }
 
-    memcpy(&tiziano_ccm_dp_cfg, tparams + 0x1e330, 20);
-    memcpy(&cm_ev_list, tparams + 0x1e3d4, 36);
-    memcpy(&cm_ev_list_wdr, tparams + 0x1e488, 36);
-    memcpy(&ccm_ct_list, tparams + 0x1e4d0, 16);
+    memcpy(&tiziano_ccm_dp_cfg, &blk->tiziano_ccm_dp_cfg, 20);
+    memcpy(&cm_ev_list, &blk->cm_ev_list, 36);
+    memcpy(&cm_ev_list_wdr, &blk->cm_ev_list_wdr, 36);
+    memcpy(&ccm_ct_list, &blk->ccm_ct_list, 16);
     tisp_ccm_sort_ct_list(&ccm_ct_list);
     return 0;
 }

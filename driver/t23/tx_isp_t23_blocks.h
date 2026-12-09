@@ -339,3 +339,33 @@ _Static_assert(offsetof(struct t23_dpc_tuning, dpc_d_m3_fthres_wdr_array) == 0x3
 _Static_assert(offsetof(struct t23_dpc_tuning, dpc_d_m3_dthres_wdr_array) == 0x408, "t23_dpc_tuning");
 _Static_assert(offsetof(struct t23_dpc_tuning, ctr_con_par_array) == 0x42c, "t23_dpc_tuning");
 
+/* t23_ccm_tuning: block read by tiziano_ccm_params_refresh (offsets asserted) */
+struct t23_ccm_tuning {
+	uint32_t tiziano_ccm_dp_cfg[5];	/* 0x0 */
+	uint32_t tiziano_ccm_a_linear[9];	/* 0x14 */
+	uint32_t tiziano_ccm_t_linear[9];	/* 0x38 */
+	uint32_t tiziano_ccm_d_linear[9];	/* 0x5c */
+	uint32_t tiziano_ccm_d2_linear[9];	/* 0x80 */
+	uint32_t cm_ev_list[9];	/* 0xa4 */
+	uint32_t cm_sat_list[9];	/* 0xc8 */
+	uint32_t tiziano_ccm_a_wdr[9];	/* 0xec */
+	uint32_t tiziano_ccm_t_wdr[9];	/* 0x110 */
+	uint32_t tiziano_ccm_d_wdr[9];	/* 0x134 */
+	uint32_t cm_ev_list_wdr[9];	/* 0x158 */
+	uint32_t cm_sat_list_wdr[9];	/* 0x17c */
+	uint32_t ccm_ct_list[4];	/* 0x1a0 */
+} __attribute__((packed));
+_Static_assert(offsetof(struct t23_ccm_tuning, tiziano_ccm_dp_cfg) == 0x0, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, tiziano_ccm_a_linear) == 0x14, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, tiziano_ccm_t_linear) == 0x38, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, tiziano_ccm_d_linear) == 0x5c, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, tiziano_ccm_d2_linear) == 0x80, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, cm_ev_list) == 0xa4, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, cm_sat_list) == 0xc8, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, tiziano_ccm_a_wdr) == 0xec, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, tiziano_ccm_t_wdr) == 0x110, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, tiziano_ccm_d_wdr) == 0x134, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, cm_ev_list_wdr) == 0x158, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, cm_sat_list_wdr) == 0x17c, "t23_ccm_tuning");
+_Static_assert(offsetof(struct t23_ccm_tuning, ccm_ct_list) == 0x1a0, "t23_ccm_tuning");
+
