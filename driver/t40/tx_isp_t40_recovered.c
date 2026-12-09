@@ -61596,14 +61596,29 @@ tisp_ae_params_refresh0x688:
 struct t40_ae_ori_words {
     uint32_t res_0[1];
     uint32_t shift_ptr;    /* +4 */
-    uint32_t res_8[10];
+    uint32_t res_8[1];
+    uint32_t stat_cfg;    /* +12 */
+    uint32_t res_16[8];
     uint32_t afl_tab;    /* +48 */
     uint32_t afl_cnt;    /* +52 */
-    uint32_t res_56[3];
+    uint32_t res_56[2];
+    uint32_t stat_mode;    /* +64 */
     uint32_t roi_dst;    /* +68 */
     uint32_t param_dst;    /* +72 */
     uint32_t wdr_flag;    /* +76 */
-    uint32_t res_80[18];
+    uint32_t st0_w0;    /* +80 */
+    uint32_t st0_w1;    /* +84 */
+    uint32_t st0_w2;    /* +88 */
+    uint32_t st0_w5;    /* +92 */
+    uint32_t st0_w3;    /* +96 */
+    uint32_t st0_w4;    /* +100 */
+    uint32_t res_104[2];
+    uint32_t st1_w0;    /* +112 */
+    uint32_t st1_w1;    /* +116 */
+    uint32_t st1_w2;    /* +120 */
+    uint32_t st1_w3;    /* +124 */
+    uint32_t st1_w4;    /* +128 */
+    uint32_t res_132[5];
     uint32_t upd_152;    /* +152 */
     uint32_t res_156[1];
     uint32_t upd_160;    /* +160 */
@@ -61613,17 +61628,19 @@ struct t40_ae_ori_words {
     uint32_t upd_176;    /* +176 */
     uint32_t res_180[1];
     uint32_t upd_184;    /* +184 */
-    uint32_t res_188[1];
+    uint32_t upd_188;    /* +188 */
     uint32_t upd_192;    /* +192 */
     uint32_t res_196[20];
     uint32_t comp_ptr;    /* +276 */
-    uint32_t res_280[8];
+    uint32_t res_280[1];
+    uint32_t stat_tab;    /* +284 */
+    uint32_t res_288[6];
     uint32_t afl_flags;    /* +312 */
     uint32_t afl_freq;    /* +316 */
     uint32_t ptr_320;    /* +320 */
     uint32_t res_324[3];
     uint32_t roi_w;    /* +336 */
-    uint32_t zone_w_inv;    /* +340, 8 - zone weight */
+    uint32_t zone_w_inv;    /* +340 */
     uint32_t zone_w;    /* +344 */
 };
 
@@ -63318,33 +63335,34 @@ int64_t tisp_ae_sec_init(uint32_t a0, uint32_t a1)
  * pointer-stepped v0/v1/a3/t0..t4 increments (x4), the dropped t9 = cols<<4 / t5 = cols<<2
  * loop bounds -> the inner loop never terminated (FBL8 hang with IRQs off), and three dropped
  * ext masks).  a0 = 16-byte-per-zone stats buffer (bank from 0x19050), a1 = &pstMainAeOri. */
-int64_t tisp_ae_get_statistics(uintptr_t a0, uintptr_t a1)
+int64_t tisp_ae_get_statistics(uintptr_t stat_addr, uintptr_t ctx_addr)
 {
-    const uint16_t *tbl = (const uint16_t *)(uintptr_t)*(uint32_t *)(a1 + 284);
+    const struct t40_ae_ori_words *ctx = (const struct t40_ae_ori_words *)ctx_addr;
+    const uint16_t *tbl = (const uint16_t *)(uintptr_t)ctx->stat_tab;
     uint32_t cols = tbl[3];                 /* lhu t5,6(v0) */
     uint32_t rows = tbl[1];                 /* lhu t8,2(v0) */
-    uint8_t *flag = (uint8_t *)(uintptr_t)*(uint32_t *)(a1 + 64);
+    uint8_t *flag = (uint8_t *)(uintptr_t)ctx->stat_mode;
     uintptr_t d0, d1, d2, d3, d4, d5;       /* a3, t0, t1, t2, t3, t4 */
     uintptr_t src;
     uint32_t r, c;
 
     if (!regtrace_is_kernel_ptr((void *)tbl) || !regtrace_is_kernel_ptr((void *)flag))
         return 0;
-    *flag = (uint8_t)((*(uint32_t *)(a0 + 12) >> 28) & 3);   /* ext v0,v0,0x1c,0x2 ; sb */
+    *flag = (uint8_t)((*(uint32_t *)(stat_addr + 12) >> 28) & 3);   /* ext v0,v0,0x1c,0x2 ; sb */
     if (*flag == 0) {
-        uint8_t *v0 = (uint8_t *)(uintptr_t)*(uint32_t *)(a1 + 160);
-        d0 = *(uint32_t *)(a1 + 80);  d1 = *(uint32_t *)(a1 + 84);
-        d2 = *(uint32_t *)(a1 + 88);  d3 = *(uint32_t *)(a1 + 96);
-        d4 = *(uint32_t *)(a1 + 100); d5 = *(uint32_t *)(a1 + 92);
+        uint8_t *v0 = (uint8_t *)(uintptr_t)ctx->upd_160;
+        d0 = ctx->st0_w0;  d1 = ctx->st0_w1;
+        d2 = ctx->st0_w2;  d3 = ctx->st0_w3;
+        d4 = ctx->st0_w4; d5 = ctx->st0_w5;
         if (regtrace_is_kernel_ptr((void *)v0) && *v0 == 1) {        /* 0x24af8..0x24b0c */
-            *(uint16_t *)((uintptr_t)*(uint32_t *)(a1 + 12) + 2) = 0;
+            *(uint16_t *)((uintptr_t)ctx->stat_cfg + 2) = 0;
             *v0 = 0;
         }
     } else {
-        uint8_t *v0 = (uint8_t *)(uintptr_t)*(uint32_t *)(a1 + 188);
-        d0 = *(uint32_t *)(a1 + 112); d1 = *(uint32_t *)(a1 + 116);
-        d2 = *(uint32_t *)(a1 + 120); d3 = *(uint32_t *)(a1 + 124);
-        d4 = *(uint32_t *)(a1 + 128); d5 = 0;
+        uint8_t *v0 = (uint8_t *)(uintptr_t)ctx->upd_188;
+        d0 = ctx->st1_w0; d1 = ctx->st1_w1;
+        d2 = ctx->st1_w2; d3 = ctx->st1_w3;
+        d4 = ctx->st1_w4; d5 = 0;
         if (regtrace_is_kernel_ptr((void *)v0))
             *v0 = 1;                                                  /* sb v1,0(v0) */
     }
@@ -63353,7 +63371,7 @@ int64_t tisp_ae_get_statistics(uintptr_t a0, uintptr_t a1)
         !regtrace_is_kernel_ptr((void *)d4) || cols > 64 || rows > 64)
         return 0;
     for (r = 0; r < rows; r++) {                                      /* 0x24b2c sltu t7,t8 */
-        src = a0 + r * (cols << 4);                                   /* t9 = t5 << 4 */
+        src = stat_addr + r * (cols << 4);                                   /* t9 = t5 << 4 */
         for (c = 0; c < cols; c++, src += 16) {                       /* t5 = cols << 2, v1 += 4 */
             uint32_t w0 = *(uint32_t *)(src + 0);
             uint32_t w1 = *(uint32_t *)(src + 4);
