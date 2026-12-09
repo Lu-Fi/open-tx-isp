@@ -15419,38 +15419,40 @@ int32_t tx_isp_module_init(void *param62, void *param63)
 static void t21_vin_forget_sensor(u8 *subdev)
 {
 	struct i2c_client *evict = NULL;
-	u8 *vin = t21_vin_subdev;
+	struct t21_vin_view *vin = (struct t21_vin_view *)t21_vin_subdev;
+	const struct t21_vin_sensor_entry_view *sensor =
+		(const struct t21_vin_sensor_entry_view *)subdev;
 	void *host;
-	void *head;
-	void **node;
+	struct list_head *head;
+	struct list_head *node;
 
-	if (!vin || subdev == vin)
+	if (!vin || subdev == (u8 *)vin)
 		return;
-	host = *(void **)(subdev + 0xd8);
-	head = vin + 0xdc;
-	private_mutex_lock((struct mutex *)(vin + 0xe8));
-	for (node = *(void ***)head; node && (void *)node != head;
-	     node = (void **)*node) {
-		u8 *entry = (u8 *)node - 0xe4;
-		void **prev;
+	host = sensor->host_data;
+	head = &vin->sensors;
+	private_mutex_lock((struct mutex *)vin->mlock);
+	for (node = head->next; node && node != head;
+	     node = node->next) {
+		struct t21_vin_sensor_entry_view *entry =
+			container_of(node, struct t21_vin_sensor_entry_view, link);
+		struct list_head *prev;
 
-		if (entry != subdev && entry != host)
+		if ((u8 *)entry != subdev && (void *)entry != host)
 			continue;
-		prev = (void **)node[1];
-		*(void **)((u8 *)node[0] + 4) = prev;
-		*prev = node[0];
-		node[0] = (void *)0x100100;
-		node[1] = (void *)0x200200;
-		if (*(u8 **)(vin + 0xe4) == entry) {
-			*(void **)(vin + 0xe4) = NULL;
-			if (*(u32 *)(vin + 0xf4) > 2)
-				*(u32 *)(vin + 0xf4) = 2;
+		prev = node->prev;
+		node->next->prev = prev;
+		prev->next = node->next;
+		node->next = LIST_POISON1;
+		node->prev = LIST_POISON2;
+		if ((void *)vin->active == (void *)entry) {
+			vin->active = NULL;
+			if ((u32)vin->state > 2)
+				vin->state = 2;
 		}
 		/* Registered over I2C (type 1): the client stays on the adapter
 		 * (and keeps its address busy) until the ISP unregisters it. */
-		if (*(u32 *)(entry + 0x10c) == 1) {
-			struct i2c_client *client =
-				*(struct i2c_client **)(subdev + 0xd4);
+		if (entry->bus_type == 1) {
+			struct i2c_client *client = sensor->client;
 			u32 k;
 
 			for (k = 0; client && k < T21_STALE_SENSOR_CLIENTS; k++) {
@@ -15475,7 +15477,7 @@ static void t21_vin_forget_sensor(u8 *subdev)
 			   subdev);
 		break;
 	}
-	private_mutex_unlock((struct mutex *)(vin + 0xe8));
+	private_mutex_unlock((struct mutex *)vin->mlock);
 	if (evict) {
 		struct i2c_adapter *adap = evict->adapter;
 
