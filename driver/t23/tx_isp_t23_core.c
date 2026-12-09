@@ -39027,15 +39027,33 @@ proc_ivdc_writel0x554:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c1c4 origin=fragment_seed original=ivdc_core_interrupt_service_routine */
+/* IVDC ISR views: subdev -> device -> register window (offsets asserted) */
+struct t23_ivdc_isr_regs {
+    uint8_t reserved_000[68];
+    uint32_t int_status;	/* 0x44 */
+    uint8_t reserved_048[12];
+    uint32_t int_clear;	/* 0x54 */
+};
+struct t23_ivdc_isr_dev {
+    uint8_t reserved_000[220];
+    uint32_t regs;	/* 0xdc */
+};
+struct t23_ivdc_isr_subdev {
+    uint8_t reserved_000[212];
+    uint32_t dev;	/* 0xd4 */
+};
+_Static_assert(offsetof(struct t23_ivdc_isr_regs, int_clear) == 84, "t23_ivdc_isr_regs");
+_Static_assert(offsetof(struct t23_ivdc_isr_dev, regs) == 220, "t23_ivdc_isr_dev");
+_Static_assert(offsetof(struct t23_ivdc_isr_subdev, dev) == 212, "t23_ivdc_isr_subdev");
 int32_t ivdc_core_interrupt_service_routine(uintptr_t ctx, uintptr_t value)
 {
     uintptr_t *val0 = 0;
     uintptr_t val1 = 0;
 
-    ctx = *(uint32_t *)((char *)ctx + 212);
-    val1 = *(uint32_t *)((char *)ctx + 220);
-    val0 = *(uint32_t *)((char *)val1 + 68);
-    *(uint32_t *)((char *)val1 + 84) = val0;
+    ctx = ((struct t23_ivdc_isr_subdev *)ctx)->dev;
+    val1 = ((struct t23_ivdc_isr_dev *)ctx)->regs;
+    val0 = ((struct t23_ivdc_isr_regs *)val1)->int_status;
+    ((struct t23_ivdc_isr_regs *)val1)->int_clear = val0;
     val1 = (uintptr_t)val0 & 8;
 
     int _bc_v1_1 = val1 == 0;
