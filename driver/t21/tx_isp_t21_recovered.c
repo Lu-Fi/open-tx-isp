@@ -8429,8 +8429,8 @@ void private_getrawmonotonic(struct timespec *ts)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000f90 origin=model_output original=vic_core_ops_ioctl */
 int vic_core_ops_ioctl(void *file, unsigned int cmd, void *arg)
 {
-	void *ops;
-	void *group;
+	const struct t21_sensor_subdev_view *obj = file;
+	const struct t21_subdev_ops_view *ops;
 	int ret;
 
 	if (cmd == 0x1000000) {
@@ -8438,10 +8438,8 @@ int vic_core_ops_ioctl(void *file, unsigned int cmd, void *arg)
 
 		if (!file)
 			return -ENODEV;
-		ops = *(void **)((char *)file + 0xc4);
-		group = ops ? *(void **)ops : NULL;
-		init = group ? *(int (**)(void *, int32_t))
-			((char *)group + 4) : NULL;
+		ops = obj->ops;
+		init = ops && ops->core ? ops->core->init : NULL;
 		if (!init)
 			return 0;
 		ret = init(file, *(int32_t *)arg);
@@ -8450,10 +8448,8 @@ int vic_core_ops_ioctl(void *file, unsigned int cmd, void *arg)
 
 		if (!file)
 			return -ENODEV;
-		ops = *(void **)((char *)file + 0xc4);
-		group = ops ? *(void **)((char *)ops + 0xc) : NULL;
-		sync = group ? *(int (**)(void *, void *))
-			((char *)group + 4) : NULL;
+		ops = obj->ops;
+		sync = ops && ops->sensor ? ops->sensor->sync_sensor_attr : NULL;
 		if (!sync)
 			return 0;
 		ret = sync(file, arg);
