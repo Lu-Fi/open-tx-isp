@@ -19780,7 +19780,7 @@ int32_t tiziano_dmsc_dn_params_refresh(void)
 {
 	/* Force the gain key off its cached value, then rebuild all DMSC
 	 * registers (twin: dmsc_gain_last += 0x200 and full reg refresh). */
-	dmsc_gain_old += 0x200;
+	dmsc_gain_old += T21_GAIN_KEY_BUMP;
 
 	/* Both calls keep the OEM indirect-call sequence; the first one is
 	 * handed a NULL argument as in the lifted call site. */
@@ -20209,7 +20209,7 @@ int32_t tisp_dmsc_param_array_set(int32_t param_id, const void *src)
 	}
 
 	memcpy(dst, src, size);
-	tisp_dmsc_all_reg_refresh((uint32_t)(uintptr_t)dmsc_gain_old + 0x200);
+	tisp_dmsc_all_reg_refresh((uint32_t)(uintptr_t)dmsc_gain_old + T21_GAIN_KEY_BUMP);
 	return 0;
 }
 
@@ -20919,7 +20919,7 @@ int32_t tisp_sharpen_param_array_set(int32_t param_id, int32_t src)
 		size = 0x24;
 		break;
 	case 0x8f:
-		tisp_sharpen_all_reg_refresh(sharpen_gain_old + 0x200);
+		tisp_sharpen_all_reg_refresh(sharpen_gain_old + T21_GAIN_KEY_BUMP);
 		dst = (int32_t *)&sharpen_con_par_array;
 		size = 0x20;
 		break;
@@ -21158,7 +21158,7 @@ int32_t tiziano_sdns_params_refresh(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d21c origin=model_output original=tiziano_sdns_dn_params_refresh */
 int32_t tiziano_sdns_dn_params_refresh(void)
 {
-	sdns_gain_old += 0x200;
+	sdns_gain_old += T21_GAIN_KEY_BUMP;
 	tiziano_sdns_params_refresh();
 	tisp_sdns_all_reg_refresh(sdns_gain_old);
 	return 0;
@@ -23842,7 +23842,7 @@ int32_t tisp_mdns_param_array_set(int32_t param_id, const void *src)
 		return 0;
 	case 0xe6:
 		memcpy(&mdns_y_ref_wei_min_array, (void *)src, 0x24);
-		tisp_mdns_all_reg_refresh(mdns_gain_old + 0x200);
+		tisp_mdns_all_reg_refresh(mdns_gain_old + T21_GAIN_KEY_BUMP);
 		return 0;
 	case 0xe7:
 		memcpy(&mdns_y_ref_wei_max_array, (void *)src, 0x24);
@@ -23945,15 +23945,15 @@ int32_t tisp_mdns_param_array_set(int32_t param_id, const void *src)
 		return 0;
 	case 0x108:
 		memcpy(&mdns_y_rs_npv_array, (void *)src, 0x40);
-		tisp_mdns_all_reg_refresh(mdns_gain_old + 0x200);
+		tisp_mdns_all_reg_refresh(mdns_gain_old + T21_GAIN_KEY_BUMP);
 		return 0;
 	case 0x109:
 		memcpy(&mdns_y_rm_npv_array, (void *)src, 0x40);
-		tisp_mdns_all_reg_refresh(mdns_gain_old + 0x200);
+		tisp_mdns_all_reg_refresh(mdns_gain_old + T21_GAIN_KEY_BUMP);
 		return 0;
 	case 0x10a:
 		memcpy(&mdns_y_shp_c_0_npv_array, (void *)src, 0x24);
-		tisp_mdns_all_reg_refresh(mdns_gain_old + 0x200);
+		tisp_mdns_all_reg_refresh(mdns_gain_old + T21_GAIN_KEY_BUMP);
 		return 0;
 	case 0x10b:
 		memcpy(&mdns_y_shp_c_1_npv_array, (void *)src, 0x24);
@@ -24164,7 +24164,7 @@ int32_t tisp_mdns_param_array_set(int32_t param_id, const void *src)
 		return 0;
 	case 0x150:
 		memcpy(&mdns_c_adj_wcrm_n_array, (void *)src, 0x20);
-		tisp_mdns_all_reg_refresh(mdns_gain_old + 0x200);
+		tisp_mdns_all_reg_refresh(mdns_gain_old + T21_GAIN_KEY_BUMP);
 		return 0;
 	}
 	return 0;
@@ -24742,7 +24742,7 @@ int32_t tiziano_dpc_dn_params_refresh(void)
 {
 	/* Bump the cached DPC gain so the full register refresh runs, then
 	 * rebuild every DPC register (twin: tiziano_dpc_dn_params_refresh). */
-	dpc_gain_old += 0x200; /* OEM .data gain_old, not tparams+0x15c0 */
+	dpc_gain_old += T21_GAIN_KEY_BUMP; /* OEM .data gain_old, not tparams+0x15c0 */
 
 	/* Keep the OEM indirect call; the helper ignores its NULL argument.
 	 * The second call is a direct tail call in the OEM code. */

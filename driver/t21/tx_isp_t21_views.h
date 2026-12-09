@@ -285,4 +285,6 @@ _Static_assert(offsetof(struct t21_tp_defog_view, defog_rgbra_list) == 0x59c, "t
 #define T21_CORE_REG_INT_ACK	0x88
 /* 0.5 in 10-bit fixed point (rounding term of the adr piecewise interpolation) */
 #define T21_FP10_HALF		(1u << 9)
+/* gain key bump that forces a module refresh past its cached gain_old (0x100 = 1.0 gain step) */
+#define T21_GAIN_KEY_BUMP	(2u << 8)
 #endif
