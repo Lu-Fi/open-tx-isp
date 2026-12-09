@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-09: T23 isp_printf argument lists + #1129 guard brace fix (openimp #1296)
+
+- `tests/check_t21_t23_printf_args.sh`: the enclosing-function regex also accepts `int f(...) {` (brace on the signature line); before, sites of such functions were attributed to the previous function and hid behind the DEAD_INT_ONLY allowlist. `isp_subdev_release_clks` leaves the allowlist.
+- `driver/t23/tx_isp_t23_core.c` `isp_subdev_init_clks`: the two error prints pass the second argument as the vendor does (stock SDK tx-isp-t23.ko md5 7695c89c, 0x107b4/0x10808: a2 = clock name `*s6`, a3 = clk return value resp. requested rate `s6[1]`). `tisp_ae_manual_set`: the ten manual-AE debug prints pass the raw value argument(s) (vendor 0x4a030..0x4a1c8: a3 = raw gain/exposure, stack 16/20/24 for the ae_manual prints). Debug-print arguments only, no control flow change.
+
 ## 2026-12-09: T30 de-lift: comment and signature cleanups (openimp #1288; no behaviour change)
 
 - `driver/t30/tx_isp_t30_recovered.c`, comments and spelling only, object compare stays 841 SAME: 264 lifter "fragment N" comments dropped from `apical_isp_core_ops_g_ctrl` (ce7b5c9c6); the `cmos_fsm_process_interrupt` comment reworded so the host guard `lifted_ptr_class_check` no longer matches it (139714e3d); `AE_fsm_process_state` / `AE_fsm_process_event` stay on the arg1 form because `t30_ae_fsm_check` greps the signatures (9aa74e177). Host guards only, no device run needed.

@@ -42785,7 +42785,7 @@ int isp_subdev_init_clks(void * arg1, int32_t * arg2) {
                         *(int32_t *)((char *)arg1 + 0xbc) = (int32_t)v0_1;
                         break;
                     } else {
-                        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to set %s clock rate(%ld)\n"), (uintptr_t)(*s6));
+                        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to set %s clock rate(%ld)\n"), (uintptr_t)(*s6), (uintptr_t)(a1_1));
                         s0_3 = (uintptr_t)s0 << 2;
                     }
                 } else {
@@ -42800,7 +42800,7 @@ int isp_subdev_init_clks(void * arg1, int32_t * arg2) {
                     break;
                 }
             } else {
-                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to get %s clock %ld\n"), (uintptr_t)(*s6));
+                ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("Failed to get %s clock %ld\n"), (uintptr_t)(*s6), (uintptr_t)(v0_3));
                 result = *s4;
                 s0_3 = (uintptr_t)s0 << 2;
             }
@@ -69381,7 +69381,7 @@ static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, 
 
         if (arg8 != 0) {
             ((void **)data_c804c)[0] = arg6;
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("it_manual is %d:it is %d\n"), (uintptr_t)(arg8));
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("it_manual is %d:it is %d\n"), (uintptr_t)(arg8), (uintptr_t)(arg6));
         }
 
         ((void **)data_c8080)[0] = arg9;
@@ -69393,7 +69393,7 @@ static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, 
                 a0_1 = arg4;
 
             ((void **)data_c8044)[0] = a0_1;
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("ag_manual is %d:ag is %d\n"), (uintptr_t)(arg9));
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("ag_manual is %d:ag is %d\n"), (uintptr_t)(arg9), (uintptr_t)(arg4));
         }
 
         ((void **)data_c8084)[0] = arg10;
@@ -69405,7 +69405,7 @@ static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, 
                 a0_2 = arg7;
 
             ((void **)data_c8050)[0] = a0_2;
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("dg_manual is %d:isp dg is %d\n"), (uintptr_t)(arg10));
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("dg_manual is %d:isp dg is %d\n"), (uintptr_t)(arg10), (uintptr_t)(arg7));
         }
 
         ((void **)data_c80d8)[0] = arg19;
@@ -69417,7 +69417,7 @@ static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, 
                 a0_3 = arg5;
 
             ((void **)data_c8048)[0] = a0_3;
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("sdg_manual is %d:sensor dg is %d\n"), (uintptr_t)(arg19));
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("sdg_manual is %d:sensor dg is %d\n"), (uintptr_t)(arg19), (uintptr_t)(arg5));
         }
 
         ((void **)data_c80a8)[0] = arg15;
@@ -69441,7 +69441,7 @@ static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, 
         ((void **)data_c8048)[0] = a0;
         ((void **)data_c804c)[0] = arg6;
         ((void **)data_c8050)[0] = v1_4;
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("ae_manual is %d:it is %d,ag is %d,sensor dgain is %d,isp dgain is %d\n"), (uintptr_t)(arg3));
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("ae_manual is %d:it is %d,ag is %d,sensor dgain is %d,isp dgain is %d\n"), (uintptr_t)(arg3), (uintptr_t)(arg6), (uintptr_t)(arg4), (uintptr_t)(arg5), (uintptr_t)(arg7));
         ((void **)data_c80a8)[0] = arg15;
     }
 
@@ -69457,7 +69457,7 @@ static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, 
                 a0_5 = arg14;
 
             ((void **)data_c8094)[0] = a0_5;
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("short it_manual is %d:it is %d\n"), (uintptr_t)(arg11));
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("short it_manual is %d:it is %d\n"), (uintptr_t)(arg11), (uintptr_t)(arg14));
         }
 
         ((void **)data_c808c)[0] = arg12;
@@ -69469,7 +69469,7 @@ static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, 
                 a0_6 = arg13;
 
             ((void **)data_c8090)[0] = a0_6;
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("short ag_manual is %d:ag is %d\n"), (uintptr_t)(arg12));
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("short ag_manual is %d:ag is %d\n"), (uintptr_t)(arg12), (uintptr_t)(arg13));
         }
 
         ((void **)data_c80b0)[0] = arg17;
@@ -69481,7 +69481,7 @@ static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, 
                 a0_7 = arg18;
 
             ((void **)data_c80b4)[0] = a0_7;
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("short dg_manual is %d:isp dg is %d\n"), (uintptr_t)(arg17));
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("short dg_manual is %d:isp dg is %d\n"), (uintptr_t)(arg17), (uintptr_t)(arg18));
         }
 
         ((void **)data_c80dc)[0] = arg20;
@@ -69493,7 +69493,7 @@ static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, 
                 a0_8 = arg16;
 
             ((void **)data_c80ac)[0] = a0_8;
-            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)(" short sdg_manual is %d:sensor dg is %d\n"), (uintptr_t)(arg20));
+            ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)(" short sdg_manual is %d:sensor dg is %d\n"), (uintptr_t)(arg20), (uintptr_t)(arg16));
         }
     } else {
         int v1_5 = 0x400;
@@ -69513,7 +69513,7 @@ static int tisp_ae_manual_set(int arg1, int arg2, int arg3, int arg4, int arg5, 
         ((void **)data_c80ac)[0] = a0_4;
         ((void **)data_c8094)[0] = arg14;
         ((void **)data_c80b4)[0] = v1_6;
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("short ae_manual is %d:it is %d,ag is %d,sensor dgain is %d,isp dgain is %d\n"), (uintptr_t)(arg15));
+        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(0), (uintptr_t)("short ae_manual is %d:it is %d,ag is %d,sensor dgain is %d,isp dgain is %d\n"), (uintptr_t)(arg15), (uintptr_t)(arg14), (uintptr_t)(arg13), (uintptr_t)(arg16), (uintptr_t)(arg18));
     }
 
     ((int *)0x14)[5] = 0;

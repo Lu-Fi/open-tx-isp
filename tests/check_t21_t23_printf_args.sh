@@ -24,9 +24,9 @@ BAD=re.compile(r'^(?:\(uintptr_t\)\()?(?:(?:\w+ \+ )?\d+|&?__param_str_\w+)\)?$'
 OEM_SHORT=('AE0 Current IntNum %d',)
 # Unreferenced lifted statics (not compiled into the module; nm shows no symbol): their short sites miss only int
 # arguments (%d/%ld); %s/%p arguments are still checked.  Remove a name once the function is wired or rewritten.
-DEAD_INT_ONLY={'fix_point_intp','isp_subdev_release_clks','tisp_ae_manual_get','tisp_code_tuning_ioctl'}
+DEAD_INT_ONLY={'fix_point_intp','tisp_ae_manual_get','tisp_code_tuning_ioctl'}
 import bisect
-funcs=[(m.start(),m.group(1)) for m in re.finditer(r'^[a-zA-Z_][\w \*]*?\b(\w+)\([^;{]*\)\s*\n\{',src,re.M)]
+funcs=[(m.start(),m.group(1)) for m in re.finditer(r'^[a-zA-Z_][\w \*]*?\b(\w+)\([^;{]*\)\s*(?:\n)?\{',src,re.M)]
 starts=[x[0] for x in funcs]
 bad=0
 for m in re.finditer(r'isp_printf\)?\s*\(',src):
@@ -72,7 +72,7 @@ EOF
 }
 bad=0
 for f in "$f23" "$f21"; do
-	out=$(run "$f") || { echo "check_t21_t23_printf_args: #1129 $f:"; echo "$out" | head -5; bad=1; }
+	out=$(run "$f") || { echo "check_t21_t23_printf_args: #1129 $f:"; echo "$out" | head -30; bad=1; }
 done
 [ $bad = 0 ] || exit 1
 echo "check_t21_t23_printf_args: ok (#1129 isp_printf argument lists, %s strings)"
