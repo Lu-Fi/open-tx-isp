@@ -108820,38 +108820,40 @@ int32_t tisp_s_osd_attr(int32_t chn, void *attr)
 /* T40-OSD-G: tisp_g_osd_attr rewritten from the OEM (libt40-firmware 0x72e00).  Layout: IMPISPOSDAttr = 2 x 204 bytes
  * {type, argb, alpha, pic[8] x 24}; state per channel 616 bytes, per pic 16 bytes.  The previous lift indexed the
  * state with the wrong strides and read past the end of the module's mscaler_s0 object (oops BadVA = module end). */
-int32_t tisp_g_osd_attr(int32_t arg1, uint32_t *arg2)
+int32_t tisp_g_osd_attr(int32_t bank, uint32_t *attr_out)
 {
-    char *st = t40_osd_state(arg1);
-    char *u = (char *)arg2;
+    char *st = t40_osd_state(bank);
+    char *u = (char *)attr_out;
     int ch, p;
 
-    memset(arg2, 0, 408);
-    for (ch = 0; ch < 2; ch++, u += 204, st += 616) {
+    memset(attr_out, 0, 408);
+    for (ch = 0; ch < 2; ch++, u += sizeof(struct t40_osd_user_chan), st += sizeof(struct t40_osd_chan)) {
+        const struct t40_osd_chan *c = (const struct t40_osd_chan *)st;
+        struct t40_osd_user_chan *uc = (struct t40_osd_user_chan *)u;
         int n = 0;
         for (p = 0; p < 8; p++) {
-            char *ent = st + 0x1e0 + 16 * p;     /* pic geometry/state block */
-            char *o = u + 12 + 24 * p;
-            if (*(uint8_t *)(ent + 0x12) == 1) {
-                *(uint8_t *)o = 1;
-                *(uint16_t *)(o + 2) = *(uint16_t *)(ent + 4);
-                *(uint16_t *)(o + 4) = *(uint16_t *)(ent + 6);
-                *(uint16_t *)(o + 6) = *(uint16_t *)(ent + 8);
-                *(uint16_t *)(o + 8) = *(uint16_t *)(ent + 10);
-                *(uint32_t *)(o + 12) = *(uint32_t *)(ent + 12) + 0x80000000u;
-                *(uint16_t *)(o + 20) = *(uint16_t *)(ent + 16);
+            const struct t40_osd_pic_slot *slot = (const struct t40_osd_pic_slot *)(st + offsetof(struct t40_osd_chan, slot) + sizeof(struct t40_osd_pic_slot) * p);
+            struct t40_osd_pic_attr *o = (struct t40_osd_pic_attr *)(u + offsetof(struct t40_osd_user_chan, pic) + sizeof(struct t40_osd_pic_attr) * p);
+            if (slot->enable == 1) {
+                o->enable = 1;
+                o->left = slot->left;
+                o->top = slot->top;
+                o->width = slot->width;
+                o->height = slot->height;
+                o->image = slot->image + 0x80000000u;
+                o->stride = slot->stride;
                 n++;
             } else {
-                *(uint8_t *)o = 0;
-                *(uint16_t *)(o + 2) = *(uint16_t *)(o + 4) = *(uint16_t *)(o + 6) = *(uint16_t *)(o + 8) = 0;
-                *(uint32_t *)(o + 12) = 0;
-                *(uint16_t *)(o + 20) = 0;
+                o->enable = 0;
+                o->left = o->top = o->width = o->height = 0;
+                o->image = 0;
+                o->stride = 0;
             }
         }
         if (n > 0) {
-            *(uint32_t *)(u + 0) = *(uint8_t *)(st + 612);
-            *(uint32_t *)(u + 4) = *(uint8_t *)(st + 613);
-            *(uint32_t *)(u + 8) = *(uint8_t *)(st + 614);
+            uc->osd_type = c->osd_type;
+            uc->argb_type = c->argb_type;
+            uc->alpha_disable = c->alpha_disable;
         }
     }
     return 0;
