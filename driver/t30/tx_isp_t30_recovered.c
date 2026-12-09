@@ -6913,6 +6913,7 @@ struct stab_t * init_stab(void);
 int32_t apical_process(void);
 int32_t apical_init(void);
 #include "../t20/tx_isp_t20_fsm.h"
+#include "tx_isp_t30_offsets.h"
 _Static_assert(T30_HEIGHT_FR_CROP ==
 	       __builtin_offsetof(struct t20_isp_ctx, crop.fr.crop.height),
 	       "T30_HEIGHT_FR_CROP");
@@ -8419,16 +8420,16 @@ static int tx_isp_t30_vic_interrupt(struct tx_isp_t30_subdev *sd)
 	if (!sd || IS_ERR(sd) || !sd->base)
 		return IRQ_HANDLED;
 	base = sd->base;
-	mask = __raw_readl(base + 0x2001c);
-	state = __raw_readl(base + 0x2000c);
+	mask = __raw_readl(base + T30_VIC_IRQ_MASK);
+	state = __raw_readl(base + T30_VIC_IRQ_STATE);
 	pending = state & ~mask;
-	__raw_writel(pending, base + 0x20004);
+	__raw_writel(pending, base + T30_VIC_IRQ_CLR);
 	/* #464, OEM ISR 0x79c: frame-done count shown by /proc/jz/isp/isp-w02. */
 	if ((pending & BIT(16)) && sd->dev_priv && !IS_ERR(sd->dev_priv))
 		(*(u32 *)((char *)sd->dev_priv + TX_ISP_T30_VIC_FRD_OFF))++;
 	/* #464, OEM ISR 0x758: snapraw DMA done -> stop it, wake isp_vic_cmd_set. */
 	if ((pending & BIT(26)) && sd->dev_priv && !IS_ERR(sd->dev_priv)) {
-		__raw_writel(0, base + 0x10000);
+		__raw_writel(0, base + T30_VIC_SNAP_CTRL);
 		complete((struct completion *)((char *)sd->dev_priv + TX_ISP_T30_VIC_SNAP_COMP));
 	}
 	if (pending & (BIT(20) | BIT(21))) {
@@ -8621,9 +8622,9 @@ int32_t isp_lfb_ctrl_flb_enable(uint32_t ctx)
 
 	if (!base)
 		return -ENODEV;
-	value = __raw_readl(base + 0x200);
+	value = __raw_readl(base + T30_VIC_LFB_CTRL);
 	value = (value & ~BIT(0)) | (ctx ? BIT(0) : 0);
-	__raw_writel(value, base + 0x200);
+	__raw_writel(value, base + T30_VIC_LFB_CTRL);
 	return 0;
 }
 
@@ -8635,9 +8636,9 @@ int32_t isp_lfb_ctrl_hw_recovery(uint32_t ctx)
 
 	if (!base)
 		return -ENODEV;
-	value = __raw_readl(base + 0x200);
+	value = __raw_readl(base + T30_VIC_LFB_CTRL);
 	value = (value & ~BIT(2)) | ((ctx & 1) << 2);
-	__raw_writel(value, base + 0x200);
+	__raw_writel(value, base + T30_VIC_LFB_CTRL);
 	return 0;
 }
 
@@ -8649,8 +8650,8 @@ int32_t isp_lfb_ctrl_select_fr(void)
 
 	if (!base)
 		return -ENODEV;
-	value = __raw_readl(base + 0x200) & ~BIT(3);
-	__raw_writel(value, base + 0x200);
+	value = __raw_readl(base + T30_VIC_LFB_CTRL) & ~BIT(3);
+	__raw_writel(value, base + T30_VIC_LFB_CTRL);
 	return 0;
 }
 
@@ -8662,8 +8663,8 @@ int32_t isp_lfb_ctrl_select_ds1(void)
 
 	if (!base)
 		return -ENODEV;
-	value = __raw_readl(base + 0x200) | BIT(3);
-	__raw_writel(value, base + 0x200);
+	value = __raw_readl(base + T30_VIC_LFB_CTRL) | BIT(3);
+	__raw_writel(value, base + T30_VIC_LFB_CTRL);
 	return 0;
 }
 
@@ -8707,8 +8708,8 @@ void* isp_lfb_config_resolution(uint32_t width, uint32_t height)
 
 	if (!base)
 		return NULL;
-	__raw_writel((height << 16) | width, base + 0x214);
-	__raw_writel(((height >> 1) << 16) | (width >> 1), base + 0x234);
+	__raw_writel((height << 16) | width, base + T30_VIC_LFB_RES);
+	__raw_writel(((height >> 1) << 16) | (width >> 1), base + T30_VIC_LFB_RES_UV);
 	return base;
 }
 
@@ -8760,23 +8761,23 @@ void tx_vic_disable_irq(int irq)
 
 	if (IS_ERR_OR_NULL(vic))
 		return;
-	base = *(void __iomem **)(vic + 0xb8);
+	base = *(void __iomem **)(vic + T30_VICD_BASE);
 	if (!base)
 		return;
 
-	spin_lock_irqsave((spinlock_t *)(vic + 0x12c), flags);
-	reg = readl(base + 0x20014) & ~(uint32_t)irq;
-	writel(reg, base + 0x20014);
-	if (reg == 0 && *(uint32_t *)(vic + 0x138) != 0) {
-		*(uint32_t *)(vic + 0x138) = 0;
-		disable = *(void (**)(void *))(vic + 0x88);
+	spin_lock_irqsave((spinlock_t *)(vic + T30_VICD_LOCK), flags);
+	reg = readl(base + T30_VIC_IRQ_ENABLE) & ~(uint32_t)irq;
+	writel(reg, base + T30_VIC_IRQ_ENABLE);
+	if (reg == 0 && *(uint32_t *)(vic + T30_VICD_IRQ_ON) != 0) {
+		*(uint32_t *)(vic + T30_VICD_IRQ_ON) = 0;
+		disable = *(void (**)(void *))(vic + T30_VICD_IRQ_DISABLE);
 		if (disable) {
 			/* irqs are off here: the hook takes the nosync path */
-			disable(vic + 0x80);
-			sync_irq = ((struct tx_isp_t30_irq_device *)(vic + 0x80))->irq;
+			disable(vic + T30_VICD_IRQ_DEV);
+			sync_irq = ((struct tx_isp_t30_irq_device *)(vic + T30_VICD_IRQ_DEV))->irq;
 		}
 	}
-	spin_unlock_irqrestore((spinlock_t *)(vic + 0x12c), flags);
+	spin_unlock_irqrestore((spinlock_t *)(vic + T30_VICD_LOCK), flags);
 	/* process-context callers (apical_change_resolution, i2c_io_read_sample,
 	 * vic_core_ops_init) still wait for a running handler, now without the lock */
 	if (sync_irq && !in_interrupt())
@@ -31499,7 +31500,7 @@ int32_t cmos_get_lines_per_second(int32_t *value)
 	if (fps < 1792)
 		fps = 1792;
 
-	v = *(uint16_t *)((uintptr_t)p + 0x50);
+	v = *(uint16_t *)((uintptr_t)p + T30_CMOS_LINES);
 	return (fps * v) >> 8;
 }
 
@@ -32367,9 +32368,9 @@ int32_t saturation_modulate_strength(int32_t *value)
 
 	if (!isp)
 		return 0;
-	sum = *(u32 *)(isp + 0x2cc) + *(u32 *)(isp + 0x2d0) +
-	      *(u32 *)(isp + 0x2d4);
-	idx = _GET_HDR_TABLE_INDEX(0x56, isp[0x1524]);
+	sum = *(u32 *)(isp + T30_ISPC_EXPO_SUM0) + *(u32 *)(isp + T30_ISPC_EXPO_SUM1) +
+	      *(u32 *)(isp + T30_ISPC_EXPO_SUM2);
+	idx = _GET_HDR_TABLE_INDEX(0x56, isp[T30_ISPC_WDR_MODE]);
 	result = calc_modulation_u16((sum >> 8) & 0xffff,
 				     (u16 *)(uintptr_t)_GET_MOD_ENTRY16_PTR(idx),
 				     _GET_ROWS(idx));
@@ -33263,7 +33264,7 @@ int16_t iridix_update(int32_t *val)
 	if ((maximum & 0xff00) < result)
 		result = (uint16_t)maximum;
 
-	*(uint16_t *)((uint8_t *)val + 0x10) = result;
+	*(uint16_t *)((uint8_t *)val + T30_IRIDIX_STRENGTH) = result;
 	return (int16_t)result;
 }
 
@@ -37135,8 +37136,8 @@ int32_t sensor_hw_init(int32_t *sensor_fsm)
 int32_t sensor_update_black(int32_t *value)
 {
 	void *base = *value;
-	uint8_t idx = *(uint8_t *)((uintptr_t)base + 0x1524);
-	int32_t val = *(int32_t *)((uintptr_t)base + 0x2cc);
+	uint8_t idx = *(uint8_t *)((uintptr_t)base + T30_ISPC_WDR_MODE);
+	int32_t val = *(int32_t *)((uintptr_t)base + T30_ISPC_EXPO_SUM0);
 	int32_t h1 = _GET_HDR_TABLE_INDEX(0x74, idx);
 	int32_t h2 = _GET_HDR_TABLE_INDEX(0x79, idx);
 	int32_t h3 = _GET_HDR_TABLE_INDEX(0x83, idx);
@@ -37268,14 +37269,14 @@ uint32_t ae_read_full_histogram_data(uintptr_t a0)
 		m = v & 0xfff;
 		if (e)
 			m = (m | 0x1000) << (e - 1);
-		ae[0x30 / 4 + i] = m;
+		ae[T30_AEF_HIST_WORDS / 4 + i] = m;
 		sum += m;
 	}
-	ae[0x430 / 4] = sum;
-	if (*(uint8_t *)(a0 + 0x438)) {
-		*(uint8_t *)(a0 + 0x438) = 0;
+	ae[T30_AEF_HIST_SUM / 4] = sum;
+	if (*(uint8_t *)(a0 + T30_AEF_HIST_REQ)) {
+		*(uint8_t *)(a0 + T30_AEF_HIST_REQ) = 0;
 		for (i = 0; i < 256; i++)
-			buf[i] = ae[0x30 / 4 + i];
+			buf[i] = ae[T30_AEF_HIST_WORDS / 4 + i];
 		apical_api_buffer_data_size = 1024;
 	}
 	return 0;
@@ -38671,7 +38672,7 @@ static void tx_isp_t30_awb_write_gains(struct tx_isp_t30_simple_3a_state *state,
 {
 	static bool reported;
 	u8 *isp = (u8 *)(uintptr_t)awb_fsm[0];
-	u16 *seed = (u16 *)((char *)awb_fsm + 0x770);
+	u16 *seed = (u16 *)((char *)awb_fsm + T30_AWBF_SEED);
 	u8 item49 = stab[49];
 	u8 item50 = stab[50];
 	u32 i;
@@ -38681,8 +38682,8 @@ static void tx_isp_t30_awb_write_gains(struct tx_isp_t30_simple_3a_state *state,
 	for (i = 0; i < 4; i++)
 		seed[i] = static_wb[i];
 	if (!stab[12]) {
-		*(u16 *)((char *)awb_fsm + 0x18) = (u16)red_scale;
-		*(u16 *)((char *)awb_fsm + 0x1a) = (u16)blue_scale;
+		*(u16 *)((char *)awb_fsm + T30_AWBF_RED_SCALE) = (u16)red_scale;
+		*(u16 *)((char *)awb_fsm + T30_AWBF_BLUE_SCALE) = (u16)blue_scale;
 	}
 	awb_normalise(awb_fsm);
 	/* awb_normalise publishes (u8)(feedback >> 1); keep the saturated
@@ -38698,7 +38699,7 @@ static void tx_isp_t30_awb_write_gains(struct tx_isp_t30_simple_3a_state *state,
 	state->gain_11 = APICAL_READ_32(0x30c) & 0xfff;
 	if (!reported) {
 		pr_info("tx-isp-t30: AWB normalise black level (isp +0xe6) %u, WDR mode %u\n",
-			*(u16 *)(isp + 0xe6), isp[0x1524]);
+			*(u16 *)(isp + T30_ISPC_BLACK_LEVEL), isp[T30_ISPC_WDR_MODE]);
 		reported = true;
 	}
 }
@@ -39549,12 +39550,12 @@ int32_t awb_process_temp_and_shift(void)
  */
 int32_t awb_detect_light_source(uintptr_t a0)
 {
-	u32 ct = *(u32 *)((char *)a0 + 0x778);
+	u32 ct = *(u32 *)((char *)a0 + T30_ISPC_AWB_CT);
 	u8 src = 1;
 
 	if ((int32_t)ct >= 3426)
 		src = (int32_t)ct < 4501 ? 2 : 3;
-	*(u8 *)((char *)a0 + 0x77d) = src;
+	*(u8 *)((char *)a0 + T30_ISPC_AWB_SRC) = src;
 	return src;	/* OEM v0: 1 (slti in the bnez delay slot), 2 or 3 */
 }
 
@@ -40055,16 +40056,16 @@ uint32_t histogramspace_to_gamma_space(int32_t value)
 int32_t au_read_histogram(int32_t *value)
 {
 	int32_t *base = *(int32_t **)value;
-	uint32_t divisor = *(uint32_t *)((char *)base + 0x738);
+	uint32_t divisor = *(uint32_t *)((char *)base + T30_ISPC_AE_DIVISOR);
 	uint32_t scale = 0x989680 / divisor;
-	uint32_t offset = *(uint32_t *)((char *)base + 0x338);
-	int32_t *src = (int32_t *)((char *)base + 0x308);
+	uint32_t offset = *(uint32_t *)((char *)base + T30_ISPC_AE_OFFSET);
+	int32_t *src = (int32_t *)((char *)base + T30_ISPC_AE_HIST);
 	int32_t *dst = value + 0x1a;
 	int32_t *i;
 
 	*dst = scale * offset;
 	for (i = 0; (uintptr_t)i != 0x3fc; i = (uintptr_t)i + 4) {
-		uint32_t val = *(uint32_t *)((uintptr_t)src + (uintptr_t)i + 0x34);
+		uint32_t val = *(uint32_t *)((uintptr_t)src + (uintptr_t)i + T30_ISPC_AE_HIST_BIAS);
 		((void **)(uintptr_t)dst)[1] = scale * val + dst[0];
 		dst++;
 	}
