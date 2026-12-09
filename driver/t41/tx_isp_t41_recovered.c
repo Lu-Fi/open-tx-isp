@@ -17560,14 +17560,14 @@ tx_isp_core_ops_g_ctrl0x718:
     v0 = (uintptr_t)v0 & 16;
 
     /* fragment 182: Branch */
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0x740; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 183: MemoryAccess */
-    v0 = *(uint32_t *)((char *)s3 + 4);
-    v0 = (uintptr_t)v0 | 2;
-    *(uint32_t *)((char *)s3 + 4) = v0;
+        /* fragment 183: MemoryAccess */
+        v0 = *(uint32_t *)((char *)s3 + 4);
+        v0 = (uintptr_t)v0 | 2;
+        *(uint32_t *)((char *)s3 + 4) = v0;
 
-tx_isp_core_ops_g_ctrl0x740:
+    }
     /* fragment 184: Arithmetic */
     s4 = s4 + 1;
 
@@ -17885,17 +17885,17 @@ tx_isp_core_ops_g_ctrl0xb14:
 
     /* fragment 254: Branch */
     s0 = v0;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0xb3c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 255: Arithmetic */
-    a2 = (uintptr_t)&__pow2_lut;
-    a3 = 656;
+        /* fragment 255: Arithmetic */
+        a2 = (uintptr_t)&__pow2_lut;
+        a3 = 656;
 
-    /* fragment 256: Branch */
-    a2 = (uintptr_t)t41_1139_253;
-    goto tx_isp_core_ops_g_ctrl0x354;
+        /* fragment 256: Branch */
+        a2 = (uintptr_t)t41_1139_253;
+        goto tx_isp_core_ops_g_ctrl0x354;
 
-tx_isp_core_ops_g_ctrl0xb3c:
+    }
     /* fragment 257: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 12); /* jalr target resolved by relocation */
 
@@ -17943,17 +17943,17 @@ tx_isp_core_ops_g_ctrl0xbb4:
 
     /* fragment 268: Branch */
     s0 = v0;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0xbdc; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 269: Arithmetic */
-    a2 = (uintptr_t)&__pow2_lut;
-    a3 = 725;
+        /* fragment 269: Arithmetic */
+        a2 = (uintptr_t)&__pow2_lut;
+        a3 = 725;
 
-    /* fragment 270: Branch */
-    a2 = (uintptr_t)t41_1139_251;
-    goto tx_isp_core_ops_g_ctrl0x354;
+        /* fragment 270: Branch */
+        a2 = (uintptr_t)t41_1139_251;
+        goto tx_isp_core_ops_g_ctrl0x354;
 
-tx_isp_core_ops_g_ctrl0xbdc:
+    }
     /* fragment 271: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 32); /* jalr target resolved by relocation */
 
@@ -18112,17 +18112,17 @@ tx_isp_core_ops_g_ctrl0xd90:
 
     /* fragment 309: Branch */
     s0 = v0;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0xde8; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 310: Arithmetic */
-    a2 = (uintptr_t)&__pow2_lut;
-    a3 = 981;
+        /* fragment 310: Arithmetic */
+        a2 = (uintptr_t)&__pow2_lut;
+        a3 = 981;
 
-    /* fragment 311: Branch */
-    a2 = (uintptr_t)t41_1139_247;
-    goto tx_isp_core_ops_g_ctrl0xc84;
+        /* fragment 311: Branch */
+        a2 = (uintptr_t)t41_1139_247;
+        goto tx_isp_core_ops_g_ctrl0xc84;
 
-tx_isp_core_ops_g_ctrl0xde8:
+    }
     /* fragment 312: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), s3, 1934); /* jalr target resolved by relocation */
 
@@ -18153,17 +18153,17 @@ tx_isp_core_ops_g_ctrl0xe24:
 
     /* fragment 319: Branch */
     s0 = v0;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0xe64; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 320: Arithmetic */
-    a2 = (uintptr_t)&__pow2_lut;
-    a3 = 958;
+        /* fragment 320: Arithmetic */
+        a2 = (uintptr_t)&__pow2_lut;
+        a3 = 958;
 
-    /* fragment 321: Branch */
-    a2 = (uintptr_t)t41_1139_246;
-    goto tx_isp_core_ops_g_ctrl0xc84;
+        /* fragment 321: Branch */
+        a2 = (uintptr_t)t41_1139_246;
+        goto tx_isp_core_ops_g_ctrl0xc84;
 
-tx_isp_core_ops_g_ctrl0xe64:
+    }
     /* fragment 322: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), s3, 5400); /* jalr target resolved by relocation */
 
@@ -18190,17 +18190,17 @@ tx_isp_core_ops_g_ctrl0xea0:
 
     /* fragment 328: Branch */
     s0 = v0;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0xec8; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 329: Arithmetic */
-    a2 = (uintptr_t)&__pow2_lut;
-    a3 = 1085;
+        /* fragment 329: Arithmetic */
+        a2 = (uintptr_t)&__pow2_lut;
+        a3 = 1085;
 
-    /* fragment 330: Branch */
-    a2 = (uintptr_t)t41_1139_245;
-    goto tx_isp_core_ops_g_ctrl0x354;
+        /* fragment 330: Branch */
+        a2 = (uintptr_t)t41_1139_245;
+        goto tx_isp_core_ops_g_ctrl0x354;
 
-tx_isp_core_ops_g_ctrl0xec8:
+    }
     /* fragment 331: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 72); /* jalr target resolved by relocation */
 
@@ -18235,17 +18235,17 @@ tx_isp_core_ops_g_ctrl0xf10:
 
     /* fragment 339: Branch */
     s0 = v0;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0xf38; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 340: Arithmetic */
-    a2 = (uintptr_t)&__pow2_lut;
-    a3 = 1104;
+        /* fragment 340: Arithmetic */
+        a2 = (uintptr_t)&__pow2_lut;
+        a3 = 1104;
 
-    /* fragment 341: Branch */
-    a2 = (uintptr_t)t41_1139_244;
-    goto tx_isp_core_ops_g_ctrl0x354;
+        /* fragment 341: Branch */
+        a2 = (uintptr_t)t41_1139_244;
+        goto tx_isp_core_ops_g_ctrl0x354;
 
-tx_isp_core_ops_g_ctrl0xf38:
+    }
     /* fragment 342: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 12); /* jalr target resolved by relocation */
 
@@ -18272,17 +18272,17 @@ tx_isp_core_ops_g_ctrl0xf74:
 
     /* fragment 348: Branch */
     s0 = v0;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0xf9c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 349: Arithmetic */
-    a2 = (uintptr_t)&__pow2_lut;
-    a3 = 1065;
+        /* fragment 349: Arithmetic */
+        a2 = (uintptr_t)&__pow2_lut;
+        a3 = 1065;
 
-    /* fragment 350: Branch */
-    a2 = (uintptr_t)t41_1139_243;
-    goto tx_isp_core_ops_g_ctrl0x354;
+        /* fragment 350: Branch */
+        a2 = (uintptr_t)t41_1139_243;
+        goto tx_isp_core_ops_g_ctrl0x354;
 
-tx_isp_core_ops_g_ctrl0xf9c:
+    }
     /* fragment 351: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 12); /* jalr target resolved by relocation */
 
@@ -18418,12 +18418,12 @@ tx_isp_core_ops_g_ctrl0x1114:
 
     /* fragment 384: Branch */
     a2 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0x114c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 385: CallSetup */
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_77, 1373); }); /* jalr target resolved by relocation */
+        /* fragment 385: CallSetup */
+        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_77, 1373); }); /* jalr target resolved by relocation */
 
-tx_isp_core_ops_g_ctrl0x114c:
+    }
     /* fragment 386: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 12); /* jalr target resolved by relocation */
 
@@ -18450,12 +18450,12 @@ tx_isp_core_ops_g_ctrl0x1188:
 
     /* fragment 392: Branch */
     a2 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0x11c0; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 393: CallSetup */
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_78, 1407); }); /* jalr target resolved by relocation */
+        /* fragment 393: CallSetup */
+        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_78, 1407); }); /* jalr target resolved by relocation */
 
-tx_isp_core_ops_g_ctrl0x11c0:
+    }
     /* fragment 394: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 8); /* jalr target resolved by relocation */
 
@@ -18491,12 +18491,12 @@ tx_isp_core_ops_g_ctrl0x120c:
 
     /* fragment 402: Branch */
     a2 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0x1244; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 403: CallSetup */
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_79, 1520); }); /* jalr target resolved by relocation */
+        /* fragment 403: CallSetup */
+        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_79, 1520); }); /* jalr target resolved by relocation */
 
-tx_isp_core_ops_g_ctrl0x1244:
+    }
     /* fragment 404: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 4); /* jalr target resolved by relocation */
 
@@ -18576,33 +18576,33 @@ tx_isp_core_ops_g_ctrl0x1320:
 
     /* fragment 423: Branch */
     s0 = v0;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0x135c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 424: Arithmetic */
-    a2 = (uintptr_t)&__pow2_lut;
-    v0 = 1570;
-    a2 = (uintptr_t)t41_1139_54;
+        /* fragment 424: Arithmetic */
+        a2 = (uintptr_t)&__pow2_lut;
+        v0 = 1570;
+        a2 = (uintptr_t)t41_1139_54;
 
-    /* fragment 425: StackAccess */
-    local_14 = v0;
-    local_10 = a2;
+        /* fragment 425: StackAccess */
+        local_14 = v0;
+        local_10 = a2;
 
-    /* fragment 426: Branch */
-    a3 = 1570;
-    goto tx_isp_core_ops_g_ctrl0x300;
+        /* fragment 426: Branch */
+        a3 = 1570;
+        goto tx_isp_core_ops_g_ctrl0x300;
 
-tx_isp_core_ops_g_ctrl0x135c:
+    }
     /* fragment 427: CallSetup */
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_g_module_attr)(s2, &local_18); /* jalr target resolved by relocation */
 
     /* fragment 428: Branch */
     a2 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0x1398; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 429: CallSetup */
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC28)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_1139_55, t41_1139_54, 1574); }); /* jalr target resolved by relocation */
+        /* fragment 429: CallSetup */
+        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC28)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_1139_55, t41_1139_54, 1574); }); /* jalr target resolved by relocation */
 
-tx_isp_core_ops_g_ctrl0x1398:
+    }
     /* fragment 430: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 12); /* jalr target resolved by relocation */
 
@@ -18629,12 +18629,12 @@ tx_isp_core_ops_g_ctrl0x13d4:
 
     /* fragment 436: Branch */
     a2 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0x140c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 437: CallSetup */
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC29)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_1139_57, t41_1139_56, 1554); }); /* jalr target resolved by relocation */
+        /* fragment 437: CallSetup */
+        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC29)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_1139_57, t41_1139_56, 1554); }); /* jalr target resolved by relocation */
 
-tx_isp_core_ops_g_ctrl0x140c:
+    }
     /* fragment 438: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 28); /* jalr target resolved by relocation */
 
@@ -18662,15 +18662,15 @@ tx_isp_core_ops_g_ctrl0x1448:
     /* fragment 444: Branch */
     int _bc_v0_444 = v0 == 0;
     v0 = local_18;
-    if (_bc_v0_444) { goto tx_isp_core_ops_g_ctrl0x148c; }
+    if (LIFT_LIKELY(!_bc_v0_444)) {
 
-    /* fragment 445: CallSetup */
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_80, 1785); }); /* jalr target resolved by relocation */
+        /* fragment 445: CallSetup */
+        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_80, 1785); }); /* jalr target resolved by relocation */
 
-    /* fragment 446: CallSetup */
-    v0 = local_18;
+        /* fragment 446: CallSetup */
+        v0 = local_18;
 
-tx_isp_core_ops_g_ctrl0x148c:
+    }
     /* fragment 447: CallSetup */
     local_78 = v0;
     local_7a = local_1a;
@@ -18702,15 +18702,15 @@ tx_isp_core_ops_g_ctrl0x14e4:
     /* fragment 453: Branch */
     int _bc_v0_453 = v0 == 0;
     v0 = local_20;
-    if (_bc_v0_453) { goto tx_isp_core_ops_g_ctrl0x1528; }
+    if (LIFT_LIKELY(!_bc_v0_453)) {
 
-    /* fragment 454: CallSetup */
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_81, 1829); }); /* jalr target resolved by relocation */
+        /* fragment 454: CallSetup */
+        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_81, 1829); }); /* jalr target resolved by relocation */
 
-    /* fragment 455: CallSetup */
-    v0 = local_20;
+        /* fragment 455: CallSetup */
+        v0 = local_20;
 
-tx_isp_core_ops_g_ctrl0x1528:
+    }
     /* fragment 456: CallSetup */
     local_78 = v0;
     local_7c = local_24;
