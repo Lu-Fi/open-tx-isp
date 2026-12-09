@@ -104846,11 +104846,11 @@ tisp_s_module_control0x8c:
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((uintptr_t)s2 + 16) << 2, s3);
 
     *(uint32_t *)((char *)s1 + 0) = s3;
-    if (s4 == 0) { goto tisp_s_module_control0xbc; }
+    if (LIFT_LIKELY(s4 != 0)) {
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_reg_trig)(s2);
+        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_reg_trig)(s2);
 
-tisp_s_module_control0xbc:
+    }
 
     a0 = s2;
 
