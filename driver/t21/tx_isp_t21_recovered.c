@@ -25114,11 +25114,11 @@ int32_t tiziano_set_parameter_clm(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000025104 origin=model_output original=tiziano_clm_params_refresh */
 int32_t tiziano_clm_params_refresh(void)
 {
-	const u8 *src = (const u8 *)&tparams + 0x11be4;
+	const struct t21_tp_clm_view *src = T21_TP_AT(struct t21_tp_clm_view, 0x11be4);
 
-	memcpy(&tiziano_clm_h_lut, src + 0x0000, 0x1068);
-	memcpy(&tiziano_clm_s_lut, src + 0x1068, 0x1068);
-	memcpy(&tiziano_clm_lut_shift, src + 0x20d0, 4);
+	memcpy(&tiziano_clm_h_lut, src->tiziano_clm_h_lut, sizeof(src->tiziano_clm_h_lut));
+	memcpy(&tiziano_clm_s_lut, src->tiziano_clm_s_lut, sizeof(src->tiziano_clm_s_lut));
+	memcpy(&tiziano_clm_lut_shift, src->tiziano_clm_lut_shift, sizeof(src->tiziano_clm_lut_shift));
 	return 0;
 }
 

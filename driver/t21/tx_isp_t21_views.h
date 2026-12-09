@@ -92,4 +92,15 @@ struct t21_vic_priv_view {
 	uint8_t snap_mlock[0x164 - 0x150];	/* 0x150: struct mutex */
 };
 _Static_assert(sizeof(struct t21_vic_priv_view) == 0x164, "t21_vic_priv_view");
+/* tparams block read by tiziano_clm_params_refresh (tparams + 0x11be4) */
+struct t21_tp_clm_view {
+	uint8_t tiziano_clm_h_lut[0x1068];	/* 0x0 */
+	uint8_t tiziano_clm_s_lut[0x1068];	/* 0x1068 */
+	uint8_t tiziano_clm_lut_shift[0x4];	/* 0x20d0 */
+};
+_Static_assert(offsetof(struct t21_tp_clm_view, tiziano_clm_h_lut) == 0x0, "t21_tp_clm_view");
+_Static_assert(offsetof(struct t21_tp_clm_view, tiziano_clm_s_lut) == 0x1068, "t21_tp_clm_view");
+_Static_assert(offsetof(struct t21_tp_clm_view, tiziano_clm_lut_shift) == 0x20d0, "t21_tp_clm_view");
+/* typed view of the tparams object at a byte offset (tparams is defined in tx_isp_t21_recovered.c) */
+#define T21_TP_AT(type, off) ((const type *)((const u8 *)tparams + (off)))
 #endif
