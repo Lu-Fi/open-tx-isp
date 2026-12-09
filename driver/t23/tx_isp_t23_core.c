@@ -50902,15 +50902,15 @@ JZ_Isp_Awb0x628:
 
     int _bc_v0_145 = v0 != v1;
     v1 = *(uint32_t *)((char *)((char *)&_awb_ct));
-    if (_bc_v0_145) { goto JZ_Isp_Awb0x64c; }
+    if (LIFT_LIKELY(!_bc_v0_145)) {
 
 
-    v0 = *(uint32_t *)((char *)((char *)&awb_ct_manual));
+        v0 = *(uint32_t *)((char *)((char *)&awb_ct_manual));
 
-    *(uint32_t *)((char *)s1 + 0) = v0;
-    goto JZ_Isp_Awb0x660;
+        *(uint32_t *)((char *)s1 + 0) = v0;
+        goto JZ_Isp_Awb0x660;
 
-JZ_Isp_Awb0x64c:
+    }
     /* asm: 1fe38:	54400005 	bnezl	v0,1fe50 <JZ_Isp_Awb+0x664> */
 
     v0 = *(uint32_t *)((char *)s2 + 76);
@@ -50928,30 +50928,30 @@ JZ_Isp_Awb0x660:
     v0 = (uintptr_t)v0 << 10;
     s3 = v0 < s3;
 
-    if (s3 == 0) { goto JZ_Isp_Awb0x6dc; }
+    if (LIFT_LIKELY(s3 != 0)) {
 
-    v1 = *(uint32_t *)((char *)((char *)&ModeFlag));
+        v1 = *(uint32_t *)((char *)((char *)&ModeFlag));
 
-    /* asm: 1fe70:	5460002f 	bnezl	v1,1ff30 <JZ_Isp_Awb+0x744> */
+        /* asm: 1fe70:	5460002f 	bnezl	v1,1ff30 <JZ_Isp_Awb+0x744> */
 
-    v0 = 8;
-    v1 = 1;
+        v0 = 8;
+        v1 = 1;
 
-    *(uint32_t *)((char *)((char *)&ModeFlag)) = v1;
-    v0 = *(uint32_t *)((char *)((char *)&awb_frz));
+        *(uint32_t *)((char *)((char *)&ModeFlag)) = v1;
+        v0 = *(uint32_t *)((char *)((char *)&awb_frz));
 
-    int _bc_v0_160 = v0 != 0;
-    v0 = 8;
-    if (_bc_v0_160) { goto JZ_Isp_Awb0x744; }
+        int _bc_v0_160 = v0 != 0;
+        v0 = 8;
+        if (_bc_v0_160) { goto JZ_Isp_Awb0x744; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write_awb)(1, 45096, ((*(uint32_t *)((char *)((char *)&_awb_lowlight_rg_th + 0x4))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&_awb_lowlight_rg_th)));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write_awb)(1, 45096, ((*(uint32_t *)((char *)((char *)&_awb_lowlight_rg_th + 0x4))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&_awb_lowlight_rg_th)));
 
-    a2 = 67043328;
+        a2 = 67043328;
 
-    a2 = a2 + 1;
-    goto JZ_Isp_Awb0x734;
+        a2 = a2 + 1;
+        goto JZ_Isp_Awb0x734;
 
-JZ_Isp_Awb0x6dc:
+    }
     a0 = *(uint32_t *)((char *)((char *)&ModeFlag));
     v1 = 1;
 
