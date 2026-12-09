@@ -44963,14 +44963,14 @@ tisp_core_switch_bin0x68:
     s4 = v0;
     v0 = v0 < -4095;
 
-    if (v0 != 0) { goto tisp_core_switch_bin0x12c; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "ISP: open %s file for isp calibrate read failed\n", s1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "ISP: open %s file for isp calibrate read failed\n", s1);
 
-    v0 = -1;
-    goto tisp_core_switch_bin0x418;
+        v0 = -1;
+        goto tisp_core_switch_bin0x418;
 
-tisp_core_switch_bin0x12c:
+    }
     s1 = (int32_t *)&private_set_fs;
     s2 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 12)) + 40)) + 52);
     local_20 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s4) + 12)) + 40)) + 48);
@@ -44986,34 +44986,34 @@ tisp_core_switch_bin0x12c:
     a3 = s4 + 40;
 
     a2 = local_20;
-    if (v0 != 0) { goto tisp_core_switch_bin0x1e8; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    local_24 = a3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(a2);
+        local_24 = a3;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(a2);
 
-    *(uint32_t *)((char *)s0 + 40) = v0;
-    a2 = local_20;
+        *(uint32_t *)((char *)s0 + 40) = v0;
+        a2 = local_20;
 
-    a3 = local_24;
-    if (v0 != 0) { goto tisp_core_switch_bin0x1e4; }
+        a3 = local_24;
+        if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, long long))(uintptr_t)isp_printf)(2, "%s[%d]: Failed to alloc %lld KB buffer!\n", "tisp_core_switch_bin", 1250, (long long)((uint32_t)(uintptr_t)a2 >> 10));  /* stock .rodata+3300 = __func__ (openimp #1082) */
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, long long))(uintptr_t)isp_printf)(2, "%s[%d]: Failed to alloc %lld KB buffer!\n", "tisp_core_switch_bin", 1250, (long long)((uint32_t)(uintptr_t)a2 >> 10));  /* stock .rodata+3300 = __func__ (openimp #1082) */
 
-    a0 = s4;
-    goto tisp_core_switch_bin0x3f4;
+            a0 = s4;
+            goto tisp_core_switch_bin0x3f4;
 
-tisp_core_switch_bin0x1e4:
-    *(uint32_t *)((char *)s0 + 44) = a2;
+        }
+        *(uint32_t *)((char *)s0 + 44) = a2;
 
-tisp_core_switch_bin0x1e8:
+    }
     v0 = *(uint32_t *)((char *)(s0) + 44);
-    if (s2 > 0) { goto tisp_core_switch_bin0x204; }
+    if (LIFT_LIKELY(!(s2 > 0))) {
 
-    a1 = *(uint32_t *)((char *)s0 + 40);
-    v0 = v0 < a2;
-    a1 = *(uint32_t *)((char *)s0 + 40);
+        a1 = *(uint32_t *)((char *)s0 + 40);
+        v0 = v0 < a2;
+        a1 = *(uint32_t *)((char *)s0 + 40);
 
-tisp_core_switch_bin0x204:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "The size of file has been modify!\n");
 
     a0 = s4;
@@ -45035,49 +45035,50 @@ tisp_core_switch_bin0x25c:
     a2 = *(uint8_t *)((char *)v0 + 0);
     at = *(uint8_t *)((char *)a0 + 0);
 
-    if (a1 == 0) { goto tisp_core_switch_bin0x27c; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    a1 = a1 - 1;
+        a1 = a1 - 1;
 
-    v0 = v0 + 1;
-    if (at != a2) { goto tisp_core_switch_bin0x280; }
+        v0 = v0 + 1;
+        if (at != a2) { goto tisp_core_switch_bin0x280; }
 
-    a0 = a0 + 1;
-    if (a2 != 0) { goto tisp_core_switch_bin0x25c; }
+        a0 = a0 + 1;
+        if (a2 != 0) { goto tisp_core_switch_bin0x25c; }
 
-tisp_core_switch_bin0x27c:
+    }
     a2 = at;
 
 tisp_core_switch_bin0x280:
     a2 = a2 - at;
 
     v0 = s8 + 8;
-    if (a2 == 0) { goto tisp_core_switch_bin0x2e0; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "####################################################################\n");
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "####################################################################\n");
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "#### The version of bin doesn't match with driver! ####\n");
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "#### The version of bin doesn't match with driver! ####\n");
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "#### The version of bin is %s, the driver is %s ####\n", s8, s0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "#### The version of bin is %s, the driver is %s ####\n", s8, s0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "####################################################################\n");
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "####################################################################\n");
 
-    goto tisp_core_switch_bin0x404;
+        goto tisp_core_switch_bin0x404;
 
+    }
 tisp_core_switch_bin0x2e0:
     a0 = *(uint8_t *)((char *)s7 + 0);
 
-    if (v1 == 0) { goto tisp_core_switch_bin0x300; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    v1 = v1 - 1;
+        v1 = v1 - 1;
 
-    s7 = s7 + 1;
-    if (at != a0) { goto tisp_core_switch_bin0x304; }
+        s7 = s7 + 1;
+        if (at != a0) { goto tisp_core_switch_bin0x304; }
 
-    v0 = v0 + 1;
-    if (a0 != 0) { goto tisp_core_switch_bin0x2e0; }
+        v0 = v0 + 1;
+        if (a0 != 0) { goto tisp_core_switch_bin0x2e0; }
 
-tisp_core_switch_bin0x300:
+    }
     a0 = at;
 
 tisp_core_switch_bin0x304:
@@ -45098,14 +45099,14 @@ tisp_core_switch_bin0x304:
 
     int _bc_t1_56 = t1 == v0;
     v0 = (uintptr_t *)&tparams_day;
-    if (_bc_t1_56) { goto tisp_core_switch_bin0x3a4; }
+    if (LIFT_LIKELY(!_bc_t1_56)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "%s[%d]: Failed to CRC sensor setting!\n", "tisp_core_switch_bin", 1289);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "%s[%d]: Failed to CRC sensor setting!\n", "tisp_core_switch_bin", 1289);
 
-    a0 = s4;
-    goto tisp_core_switch_bin0x3f4;
+        a0 = s4;
+        goto tisp_core_switch_bin0x3f4;
 
-tisp_core_switch_bin0x3a4:
+    }
     s1 = 65536;
     *(uint32_t *)((char *)s0 + 48) = t0;
     v0 = (uintptr_t *)memcpy((void *)(uint32_t *)(*(uint32_t *)((char *)((char *)&tparams_day))), (void *)(uintptr_t)t0, 65536 + 22596);
