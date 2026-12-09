@@ -27678,309 +27678,309 @@ int32_t selftest_isp_interface(int32_t ctx_addr, int32_t value, char direction, 
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020118 origin=model_output original=system_freeze_firmware */
-int system_freeze_firmware(int arg1, char arg2, char arg3, int *arg4)
+int system_freeze_firmware(int unused_ctx, char value, char direction, int *result)
 {
-	return t30_system_item(stab + 0, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 0, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020154 origin=model_output original=system_manual_exposure */
-int32_t system_manual_exposure(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_exposure(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 1, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 1, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020190 origin=model_output original=system_manual_exposure_ratio */
-int32_t system_manual_exposure_ratio(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_exposure_ratio(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 2, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 2, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000201cc origin=model_output original=system_manual_integration_time */
-int system_manual_integration_time(int arg1, char arg2, char arg3, int *arg4)
+int system_manual_integration_time(int unused_ctx, char value, char direction, int *result)
 {
-	return t30_system_item(stab + 3, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 3, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020208 origin=model_output original=system_manual_sensor_analog_gain */
-int32_t system_manual_sensor_analog_gain(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_sensor_analog_gain(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 4, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 4, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020244 origin=model_output original=system_manual_sensor_digital_gain */
-int32_t system_manual_sensor_digital_gain(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_sensor_digital_gain(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 5, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 5, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020280 origin=model_output original=system_manual_isp_digital_gain */
-int32_t system_manual_isp_digital_gain(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_isp_digital_gain(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 6, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 6, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000202bc origin=model_output original=system_manual_directional_sharpening */
-int32_t system_manual_directional_sharpening(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_directional_sharpening(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 7, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 7, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000202f8 origin=model_output original=system_manual_un_directional_sharpening */
-int32_t system_manual_un_directional_sharpening(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_un_directional_sharpening(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 8, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 8, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020334 origin=model_output original=system_manual_iridix */
-int32_t system_manual_iridix(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_iridix(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 9, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 9, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020370 origin=model_output original=system_dis_x */
-int32_t system_dis_x(int32_t arg1, int16_t arg2, char arg3, int32_t *arg4)
+int32_t system_dis_x(int32_t unused_ctx, int16_t value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 56, 2, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 56, 2, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000203ac origin=model_output original=system_dis_y */
-int32_t system_dis_y(int32_t arg1, int16_t arg2, char arg3, int32_t *arg4)
+int32_t system_dis_y(int32_t unused_ctx, int16_t value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 58, 2, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 58, 2, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000203e8 origin=model_output original=system_manual_sinter */
-int32_t system_manual_sinter(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_sinter(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 10, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 10, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020424 origin=model_output original=system_manual_temper */
-int32_t system_manual_temper(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_temper(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 11, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 11, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020460 origin=model_output original=system_manual_awb */
-int32_t system_manual_awb(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_awb(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 12, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 12, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002049c origin=model_output original=system_slow_frame_rate_enable */
-int32_t system_slow_frame_rate_enable(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_slow_frame_rate_enable(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 14, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 14, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000204d8 origin=model_output original=system_manual_saturation */
-int32_t system_manual_saturation(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_manual_saturation(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 15, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 15, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020514 origin=model_output original=system_manual_exposure_time */
-int system_manual_exposure_time(int arg1, int arg2, char arg3, int *arg4)
+int system_manual_exposure_time(int unused_ctx, int value, char direction, int *result)
 {
-	return t30_system_item(stab + 16, 4, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 16, 4, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020550 origin=model_output original=system_exposure_dark_target */
-int32_t system_exposure_dark_target(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_exposure_dark_target(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 20, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 20, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002058c origin=model_output original=system_exposure_bright_target */
-int32_t system_exposure_bright_target(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_exposure_bright_target(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 21, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 21, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000205c8 origin=model_output original=system_exposure_ratio */
-int system_exposure_ratio(int arg1, char arg2, char arg3, int *arg4)
+int system_exposure_ratio(int unused_ctx, char value, char direction, int *result)
 {
-	return t30_system_item(stab + 22, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 22, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020604 origin=model_output original=system_max_exposure_ratio */
-int32_t system_max_exposure_ratio(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_max_exposure_ratio(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 23, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 23, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020640 origin=model_output original=system_integration_time */
-int32_t system_integration_time(int32_t arg1, int16_t arg2, char arg3, int32_t *arg4)
+int32_t system_integration_time(int32_t unused_ctx, int16_t value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 24, 2, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 24, 2, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002067c origin=model_output original=system_max_integration_time */
-int32_t system_max_integration_time(int32_t arg1, int16_t arg2, char arg3, int32_t *arg4)
+int32_t system_max_integration_time(int32_t unused_ctx, int16_t value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 26, 2, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 26, 2, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000206b8 origin=model_output original=system_sensor_analog_gain */
-int32_t system_sensor_analog_gain(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_sensor_analog_gain(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 28, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 28, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000206f4 origin=model_output original=system_max_sensor_analog_gain */
-int32_t system_max_sensor_analog_gain(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_max_sensor_analog_gain(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 29, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 29, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020730 origin=model_output original=system_sensor_digital_gain */
-int32_t system_sensor_digital_gain(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_sensor_digital_gain(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 30, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 30, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002076c origin=model_output original=system_max_sensor_digital_gain */
-int system_max_sensor_digital_gain(int arg1, char arg2, char arg3, int *arg4)
+int system_max_sensor_digital_gain(int unused_ctx, char value, char direction, int *result)
 {
-	return t30_system_item(stab + 31, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 31, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000207a8 origin=model_output original=system_isp_digital_gain */
-int32_t system_isp_digital_gain(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_isp_digital_gain(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 32, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 32, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000207e4 origin=model_output original=system_max_isp_digital_gain */
-int32_t system_max_isp_digital_gain(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_max_isp_digital_gain(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 33, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 33, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020820 origin=model_output original=system_directional_sharpening_target */
-int32_t system_directional_sharpening_target(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_directional_sharpening_target(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 34, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 34, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002085c origin=model_output original=system_maximum_directional_sharpening */
-int32_t system_maximum_directional_sharpening(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_maximum_directional_sharpening(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 35, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 35, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020898 origin=model_output original=system_minimum_directional_sharpening */
-int32_t system_minimum_directional_sharpening(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_minimum_directional_sharpening(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 36, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 36, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000208d4 origin=model_output original=system_un_directional_sharpening_target */
-int system_un_directional_sharpening_target(int arg1, char arg2, char arg3, int *arg4)
+int system_un_directional_sharpening_target(int unused_ctx, char value, char direction, int *result)
 {
-	return t30_system_item(stab + 37, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 37, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020910 origin=model_output original=system_maximum_un_directional_sharpening */
-int32_t system_maximum_un_directional_sharpening(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_maximum_un_directional_sharpening(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 38, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 38, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002094c origin=model_output original=system_minimum_un_directional_sharpening */
-int32_t system_minimum_un_directional_sharpening(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_minimum_un_directional_sharpening(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 39, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 39, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020988 origin=model_output original=system_iridix_strength_target */
-int32_t system_iridix_strength_target(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_iridix_strength_target(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 40, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 40, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000209c4 origin=model_output original=system_maximum_iridix_strength */
-int32_t system_maximum_iridix_strength(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_maximum_iridix_strength(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 41, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 41, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020a00 origin=model_output original=system_minimum_iridix_strength */
-int32_t system_minimum_iridix_strength(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_minimum_iridix_strength(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 42, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 42, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020a3c origin=model_output original=system_sinter_threshold_target */
-int32_t system_sinter_threshold_target(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_sinter_threshold_target(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 43, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 43, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020a78 origin=model_output original=system_maximum_sinter_strength */
-int system_maximum_sinter_strength(int arg1, char arg2, char arg3, int *arg4)
+int system_maximum_sinter_strength(int unused_ctx, char value, char direction, int *result)
 {
-	return t30_system_item(stab + 44, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 44, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020ab4 origin=model_output original=system_minimum_sinter_strength */
-int32_t system_minimum_sinter_strength(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_minimum_sinter_strength(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 45, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 45, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020af0 origin=model_output original=system_temper_threshold_target */
-int32_t system_temper_threshold_target(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_temper_threshold_target(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 46, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 46, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020b2c origin=model_output original=system_maximum_temper_strength */
-int32_t system_maximum_temper_strength(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_maximum_temper_strength(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 47, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 47, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020b68 origin=model_output original=system_minimum_temper_strength */
-int32_t system_minimum_temper_strength(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_minimum_temper_strength(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 48, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 48, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020ba4 origin=model_output original=system_awb_red_gain */
-int32_t system_awb_red_gain(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_awb_red_gain(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 49, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 49, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020be0 origin=model_output original=system_awb_blue_gain */
-int32_t system_awb_blue_gain(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_awb_blue_gain(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 50, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 50, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020c1c origin=model_output original=system_saturation_target */
-int32_t system_saturation_target(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_saturation_target(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 51, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 51, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020c58 origin=model_output original=system_anti_flicker_frequency */
-int32_t system_anti_flicker_frequency(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_anti_flicker_frequency(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 52, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 52, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020c94 origin=model_output original=system_ae_compensation */
-int32_t system_ae_compensation(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_ae_compensation(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 53, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 53, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020cd0 origin=model_output original=system_calibrate_bad_pixels */
-int32_t system_calibrate_bad_pixels(int32_t arg1, char arg2, char arg3, int32_t *arg4)
+int32_t system_calibrate_bad_pixels(int32_t unused_ctx, char value, char direction, int32_t *result)
 {
-	return t30_system_item(stab + 54, 1, (u32)arg2, (u8)arg3, (int *)arg4);
+	return t30_system_item(stab + 54, 1, (u32)value, (u8)direction, (int *)result);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000020d0c origin=fragment_seed original=selftest_lens_interface */
