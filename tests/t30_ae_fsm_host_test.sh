@@ -12,9 +12,9 @@ f=$d/tx_isp_t30_recovered.c
 CC=${CC:-cc}
 t=$(mktemp -d) || exit 2
 trap 'rm -rf "$t"' EXIT
-for fn in 'int32_t AE_fsm_switch_state(int32_t *arg1, int32_t arg2)' \
-	  'int32_t AE_fsm_process_state(int32_t *arg1)' \
-	  'int32_t AE_fsm_process_event(int32_t *arg1, int32_t arg2)'; do
+for fn in 'int32_t AE_fsm_switch_state(int32_t *obj, int32_t val)' \
+	  'int32_t AE_fsm_process_state(int32_t *ctx)' \
+	  'int32_t AE_fsm_process_event(int32_t *ctx, int32_t value)'; do
 	n=$(grep -cFx -- "$fn" "$f")
 	[ "$n" = 1 ] || { echo "t30_ae_fsm: '$fn' found $n times"; exit 1; }
 	awk -v p="$fn" '$0 == p {on=1} on {print} on && /^}/ {exit}' "$f" >> "$t/fsm.c"
@@ -30,9 +30,9 @@ int32_t AE_request_interrupt(int32_t *a, int32_t m) { char b[16]; (void)a; snpri
 void *ae_calculate_target(int32_t *a) { (void)a; rec("target"); return 0; }
 int32_t ae_calculate_exposure(uintptr_t a) { (void)a; rec("exposure"); return 0; }
 uint32_t apical_isp_raise_event(void *c, int32_t e) { char b[16]; (void)c; snprintf(b, sizeof(b), "raise%d", e); rec(b); return 0; }
-int32_t AE_fsm_switch_state(int32_t *arg1, int32_t arg2);
-int32_t AE_fsm_process_state(int32_t *arg1);
-int32_t AE_fsm_process_event(int32_t *arg1, int32_t arg2);
+int32_t AE_fsm_switch_state(int32_t *obj, int32_t val);
+int32_t AE_fsm_process_state(int32_t *ctx);
+int32_t AE_fsm_process_event(int32_t *ctx, int32_t value);
 #include "fsm.c"
 static int fail;
 static void expect(const char *what, int32_t *ae, int st, const char *calls)

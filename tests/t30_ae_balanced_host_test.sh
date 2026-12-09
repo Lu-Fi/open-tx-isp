@@ -14,9 +14,9 @@ CC=${CC:-cc}
 t=$(mktemp -d) || exit 2
 trap 'rm -rf "$t"' EXIT
 for fn in 'void *ae_calculate_target(int32_t *arg1)' \
-	  'uint32_t ae_calculate_exposure_ratio(int32_t *arg1)' \
-	  'int32_t ae_calculate_exposure(uintptr_t a0)' \
-	  'uint32_t ae_read_full_histogram_data(uintptr_t a0)'; do
+	  'uint32_t ae_calculate_exposure_ratio(int32_t *obj)' \
+	  'int32_t ae_calculate_exposure(uintptr_t obj)' \
+	  'uint32_t ae_read_full_histogram_data(uintptr_t ctx)'; do
 	n=$(grep -cFx -- "$fn" "$f")
 	[ "$n" = 1 ] || { echo "t30_ae_balanced: '$fn' found $n times"; exit 1; }
 	awk -v p="$fn" '$0 == p {on=1} on {print} on && /^}/ {exit}' "$f" >> "$t/ae.c"
@@ -91,9 +91,9 @@ static void *cmos_set_exposure_target(int32_t *a, int32_t e, int32_t r)
 	return 0;
 }
 void *ae_calculate_target(int32_t *arg1);
-uint32_t ae_calculate_exposure_ratio(int32_t *arg1);
-int32_t ae_calculate_exposure(uintptr_t a0);
-uint32_t ae_read_full_histogram_data(uintptr_t a0);
+uint32_t ae_calculate_exposure_ratio(int32_t *obj);
+int32_t ae_calculate_exposure(uintptr_t obj);
+uint32_t ae_read_full_histogram_data(uintptr_t ctx);
 /* oimp_ae_plus hook (#1188) with ae_speed 0 = vendor: the step passes unchanged */
 static int t30_ae_speed_step(int step, const unsigned int *h, unsigned int n, int k) { (void)h; (void)n; (void)k; return step; }
 #include "ae.c"
@@ -158,5 +158,5 @@ int main(void)
 	return fail ? 1 : 0;
 }
 EOC
-$CC -O1 -no-pie -fno-pie -fno-strict-aliasing -w -o "$t/run" "$t/main.c" || { echo "t30_ae_balanced: build failed"; exit 1; }
+$CC -O1 -no-pie -fno-pie -fno-strict-aliasing -w -include "$d/tx_isp_t30_offsets.h" -o "$t/run" "$t/main.c" || { echo "t30_ae_balanced: build failed"; exit 1; }
 "$t/run"

@@ -25,7 +25,7 @@ mut old-lift-stride 's/lut + 2 \* t30_get_awb_idx/lut + 4 * t30_get_awb_idx/'
 mut table-from-0 's/{ 1, 2, 3, 4, 5, 6 }/{ 0, 1, 2, 3, 4, 5 }/'
 mut no-shift 's/(row\[1\] >> 1)/(row[1])/'
 f=$d/tx_isp_t30_recovered.c
-for c in 'return t30_get_awb_idx(arg1);' 't30_awb_preset_gains(lut, arg2, &red, &blue);'; do
+for c in 'return t30_get_awb_idx(ctx);' 't30_awb_preset_gains(lut, value, &red, &blue);'; do
 	grep -qF -- "$c" "$f" || { echo "check_t30_awb_preset: missing in driver: $c"; fail=1; }
 done
 [ $fail = 0 ] && echo "check_t30_awb_preset: ok ($n/$n mutations detected, awb_mode uses the helpers)"
