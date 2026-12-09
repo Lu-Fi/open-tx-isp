@@ -73867,11 +73867,11 @@ lce_hist_method0x1ec:
 
     int _bc_a0_28 = a0 != 0;
     a0 = s4 < a1;
-    if (_bc_a0_28) { goto lce_hist_method0x200; }
+    if (LIFT_LIKELY(!_bc_a0_28)) {
 
-    if (a0 == 0) { goto lce_hist_method0x2a4; }
+        if (a0 == 0) { goto lce_hist_method0x2a4; }
 
-lce_hist_method0x200:
+    }
     *(uint32_t *)((char *)v1 + 0) = a3;
 
 lce_hist_method0x204:
