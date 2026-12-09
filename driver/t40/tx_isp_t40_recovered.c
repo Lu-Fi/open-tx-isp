@@ -61591,7 +61591,7 @@ struct t40_ae_ori_words {
     uint32_t ptr_320;    /* +320 */
     uint32_t res_324[3];
     uint32_t roi_w;    /* +336 */
-    uint32_t res_340[1];
+    uint32_t zone_w_inv;    /* +340, 8 - zone weight */
     uint32_t zone_w;    /* +344 */
 };
 
@@ -64750,11 +64750,11 @@ int32_t tisp_ae_set_weight(int32_t bank, int32_t *attr)
      * +340 inverted zone weights (8 - w), +336 ROI weights, +68 default weights (all pointers from
      * tisp_ae_params_transmit); the ROI weights are mirrored into *stMainAeOuter + 2684 / + 928.
      * The lift used raw .bss offsets of another build and copied into ori itself. */
-    uint8_t *ori = bank ? pstSecAeOri_storage : pstMainAeOri_storage;
-    uint8_t *w = (uint8_t *)(uintptr_t)*(uint32_t *)(ori + 344);
-    uint8_t *winv = (uint8_t *)(uintptr_t)*(uint32_t *)(ori + 340);
-    uint8_t *roi = (uint8_t *)(uintptr_t)*(uint32_t *)(ori + 336);
-    const uint8_t *def = (const uint8_t *)(uintptr_t)*(uint32_t *)(ori + 68);
+    const struct t40_ae_ori_words *ori = (const struct t40_ae_ori_words *)(bank ? pstSecAeOri_storage : pstMainAeOri_storage);
+    uint8_t *w = (uint8_t *)(uintptr_t)ori->zone_w;
+    uint8_t *winv = (uint8_t *)(uintptr_t)ori->zone_w_inv;
+    uint8_t *roi = (uint8_t *)(uintptr_t)ori->roi_w;
+    const uint8_t *def = (const uint8_t *)(uintptr_t)ori->roi_dst;
     uint8_t *outer = (uint8_t *)(uintptr_t)*(uint32_t *)&stMainAeOuter;
     const uint8_t *b = (const uint8_t *)attr;
     uint8_t inv[225];
