@@ -52820,22 +52820,22 @@ int32_t jz_isp_ccm(void)
     v0 = 1;
 
     a0 = (uintptr_t)a0 >> 10;
-    if (v1 == v0) { goto jz_isp_ccm0x5c; }
+    if (LIFT_LIKELY(v1 != v0)) {
 
-    a1 = *(uint32_t *)((char *)s1 + 4);
-    v1 = a1 < a0;
-    v0 = (uintptr_t)a0 - (uintptr_t)a1;
-    a1 = (uintptr_t)a1 - (uintptr_t)a0;
-    /* stock `movz v0, a1, v1` (lost by the lift): |ev - ccm_ev|, not a wrapped difference (#189) */
-    if (v1 == 0) { v0 = a1; }
-    v1 = *(uint32_t *)((char *)s1 + 8);
-    v0 = v1 < v0;
+        a1 = *(uint32_t *)((char *)s1 + 4);
+        v1 = a1 < a0;
+        v0 = (uintptr_t)a0 - (uintptr_t)a1;
+        a1 = (uintptr_t)a1 - (uintptr_t)a0;
+        /* stock `movz v0, a1, v1` (lost by the lift): |ev - ccm_ev|, not a wrapped difference (#189) */
+        if (v1 == 0) { v0 = a1; }
+        v1 = *(uint32_t *)((char *)s1 + 8);
+        v0 = v1 < v0;
 
-    int _bc_v0_5 = v0 == 0;
-    v0 = (uintptr_t *)&jz_isp_ccm_parameter_convert;
-    if (_bc_v0_5) { goto jz_isp_ccm0x148; }
+        int _bc_v0_5 = v0 == 0;
+        v0 = (uintptr_t *)&jz_isp_ccm_parameter_convert;
+        if (_bc_v0_5) { goto jz_isp_ccm0x148; }
 
-jz_isp_ccm0x5c:
+    }
     v0 = (uintptr_t *)&cm_ev_list_now;
 
     v1 = *(uint32_t *)((char *)((char *)&cm_ev_list_now));
@@ -52854,12 +52854,12 @@ jz_isp_ccm0x78:
 
     int _bc_a2_10 = a2 != 0;
     a2 = (uintptr_t)a2 << 2;
-    if (_bc_a2_10) { goto jz_isp_ccm0x98; }
+    if (LIFT_LIKELY(!_bc_a2_10)) {
 
-    v0 = *(uint32_t *)((char *)(v0) + 0);
-    goto jz_isp_ccm0x140;
+        v0 = *(uint32_t *)((char *)(v0) + 0);
+        goto jz_isp_ccm0x140;
 
-jz_isp_ccm0x98:
+    }
     a2 = a2 - 4;
     v1 = v1 + (uintptr_t)a2;
 
