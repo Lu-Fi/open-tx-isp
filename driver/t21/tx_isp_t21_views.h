@@ -225,4 +225,53 @@ _Static_assert(offsetof(struct t21_tp_dmsc_view, dmsc_fc_t1_stren_array) == 0x5c
 _Static_assert(offsetof(struct t21_tp_dmsc_view, dmsc_fc_t2_stren_array) == 0x5f0, "t21_tp_dmsc_view");
 _Static_assert(offsetof(struct t21_tp_dmsc_view, dmsc_fc_t3_stren_array) == 0x614, "t21_tp_dmsc_view");
 _Static_assert(offsetof(struct t21_tp_dmsc_view, dmsc_fc_par_array) == 0x638, "t21_tp_dmsc_view");
+/* tparams block read by tiziano_defog_params_refresh (tparams + 0x13cb8) */
+struct t21_tp_defog_view {
+	uint8_t param_defog_weightlut20[0x80];	/* 0x0 */
+	uint8_t param_defog_weightlut02[0x80];	/* 0x80 */
+	uint8_t param_defog_weightlut12[0x80];	/* 0x100 */
+	uint8_t param_defog_weightlut22[0x80];	/* 0x180 */
+	uint8_t param_defog_weightlut21[0x80];	/* 0x200 */
+	uint8_t param_defog_ct_par_array[0x10];	/* 0x280 */
+	uint8_t param_defog_dark_ct_array[0x38];	/* 0x290 */
+	uint8_t param_defog_over_expo_w_array[0x2c];	/* 0x2c8 */
+	uint8_t param_defog_dark_spe_w_array[0x2c];	/* 0x2f4 */
+	uint8_t param_defog_col_ct_array[0x38];	/* 0x320 */
+	uint8_t param_defog_cent3_w_dis_array[0x60];	/* 0x358 */
+	uint8_t param_defog_cent5_w_dis_array[0x7c];	/* 0x3b8 */
+	uint8_t param_defog_blk_trans_array[0x28];	/* 0x434 */
+	uint8_t param_defog_detail_ct_array[0x28];	/* 0x45c */
+	uint8_t param_defog_col_var_array[0x28];	/* 0x484 */
+	uint8_t param_defog_soft_ct_par_array[0x18];	/* 0x4ac */
+	uint8_t defog_ev_list[0x24];	/* 0x4c4 */
+	uint8_t defog_trsy0_list[0x24];	/* 0x4e8 */
+	uint8_t defog_trsy1_list[0x24];	/* 0x50c */
+	uint8_t defog_trsy2_list[0x24];	/* 0x530 */
+	uint8_t defog_trsy3_list[0x24];	/* 0x554 */
+	uint8_t defog_trsy4_list[0x24];	/* 0x578 */
+	uint8_t defog_rgbra_list[0x24];	/* 0x59c */
+};
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_weightlut20) == 0x0, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_weightlut02) == 0x80, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_weightlut12) == 0x100, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_weightlut22) == 0x180, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_weightlut21) == 0x200, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_ct_par_array) == 0x280, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_dark_ct_array) == 0x290, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_over_expo_w_array) == 0x2c8, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_dark_spe_w_array) == 0x2f4, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_col_ct_array) == 0x320, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_cent3_w_dis_array) == 0x358, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_cent5_w_dis_array) == 0x3b8, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_blk_trans_array) == 0x434, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_detail_ct_array) == 0x45c, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_col_var_array) == 0x484, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, param_defog_soft_ct_par_array) == 0x4ac, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, defog_ev_list) == 0x4c4, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, defog_trsy0_list) == 0x4e8, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, defog_trsy1_list) == 0x50c, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, defog_trsy2_list) == 0x530, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, defog_trsy3_list) == 0x554, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, defog_trsy4_list) == 0x578, "t21_tp_defog_view");
+_Static_assert(offsetof(struct t21_tp_defog_view, defog_rgbra_list) == 0x59c, "t21_tp_defog_view");
 #endif

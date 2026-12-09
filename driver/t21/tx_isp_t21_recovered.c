@@ -25513,31 +25513,31 @@ int32_t tiziano_defog_params_init(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026cd4 origin=model_output original=tiziano_defog_params_refresh */
 int32_t tiziano_defog_params_refresh(void)
 {
-	const uint8_t *params = (const uint8_t *)tparams;
+	const struct t21_tp_defog_view *src = T21_TP_AT(struct t21_tp_defog_view, 0x13cb8);
 
-	memcpy(param_defog_weightlut20, params + 0x13cb8, 128);
-	memcpy(param_defog_weightlut02, params + 0x13d38, 128);
-	memcpy(param_defog_weightlut12, params + 0x13db8, 128);
-	memcpy(param_defog_weightlut22, params + 0x13e38, 128);
-	memcpy(param_defog_weightlut21, params + 0x13eb8, 128);
-	memcpy(param_defog_ct_par_array, params + 0x13f38, 16);
-	memcpy(param_defog_dark_ct_array, params + 0x13f48, 56);
-	memcpy(param_defog_over_expo_w_array, params + 0x13f80, 44);
-	memcpy(param_defog_dark_spe_w_array, params + 0x13fac, 44);
-	memcpy(param_defog_col_ct_array, params + 0x13fd8, 56);
-	memcpy(param_defog_cent3_w_dis_array, params + 0x14010, 96);
-	memcpy(param_defog_cent5_w_dis_array, params + 0x14070, 124);
-	memcpy(param_defog_blk_trans_array, params + 0x140ec, 40);
-	memcpy(param_defog_detail_ct_array, params + 0x14114, 40);
-	memcpy(param_defog_col_var_array, params + 0x1413c, 40);
-	memcpy(param_defog_soft_ct_par_array, params + 0x14164, 24);
-	memcpy(defog_ev_list, params + 0x1417c, 36);
-	memcpy(defog_trsy0_list, params + 0x141a0, 36);
-	memcpy(defog_trsy1_list, params + 0x141c4, 36);
-	memcpy(defog_trsy2_list, params + 0x141e8, 36);
-	memcpy(defog_trsy3_list, params + 0x1420c, 36);
-	memcpy(defog_trsy4_list, params + 0x14230, 36);
-	memcpy(defog_rgbra_list, params + 0x14254, 36);
+	memcpy(param_defog_weightlut20, src->param_defog_weightlut20, sizeof(src->param_defog_weightlut20));
+	memcpy(param_defog_weightlut02, src->param_defog_weightlut02, sizeof(src->param_defog_weightlut02));
+	memcpy(param_defog_weightlut12, src->param_defog_weightlut12, sizeof(src->param_defog_weightlut12));
+	memcpy(param_defog_weightlut22, src->param_defog_weightlut22, sizeof(src->param_defog_weightlut22));
+	memcpy(param_defog_weightlut21, src->param_defog_weightlut21, sizeof(src->param_defog_weightlut21));
+	memcpy(param_defog_ct_par_array, src->param_defog_ct_par_array, sizeof(src->param_defog_ct_par_array));
+	memcpy(param_defog_dark_ct_array, src->param_defog_dark_ct_array, sizeof(src->param_defog_dark_ct_array));
+	memcpy(param_defog_over_expo_w_array, src->param_defog_over_expo_w_array, sizeof(src->param_defog_over_expo_w_array));
+	memcpy(param_defog_dark_spe_w_array, src->param_defog_dark_spe_w_array, sizeof(src->param_defog_dark_spe_w_array));
+	memcpy(param_defog_col_ct_array, src->param_defog_col_ct_array, sizeof(src->param_defog_col_ct_array));
+	memcpy(param_defog_cent3_w_dis_array, src->param_defog_cent3_w_dis_array, sizeof(src->param_defog_cent3_w_dis_array));
+	memcpy(param_defog_cent5_w_dis_array, src->param_defog_cent5_w_dis_array, sizeof(src->param_defog_cent5_w_dis_array));
+	memcpy(param_defog_blk_trans_array, src->param_defog_blk_trans_array, sizeof(src->param_defog_blk_trans_array));
+	memcpy(param_defog_detail_ct_array, src->param_defog_detail_ct_array, sizeof(src->param_defog_detail_ct_array));
+	memcpy(param_defog_col_var_array, src->param_defog_col_var_array, sizeof(src->param_defog_col_var_array));
+	memcpy(param_defog_soft_ct_par_array, src->param_defog_soft_ct_par_array, sizeof(src->param_defog_soft_ct_par_array));
+	memcpy(defog_ev_list, src->defog_ev_list, sizeof(src->defog_ev_list));
+	memcpy(defog_trsy0_list, src->defog_trsy0_list, sizeof(src->defog_trsy0_list));
+	memcpy(defog_trsy1_list, src->defog_trsy1_list, sizeof(src->defog_trsy1_list));
+	memcpy(defog_trsy2_list, src->defog_trsy2_list, sizeof(src->defog_trsy2_list));
+	memcpy(defog_trsy3_list, src->defog_trsy3_list, sizeof(src->defog_trsy3_list));
+	memcpy(defog_trsy4_list, src->defog_trsy4_list, sizeof(src->defog_trsy4_list));
+	memcpy(defog_rgbra_list, src->defog_rgbra_list, sizeof(src->defog_rgbra_list));
 	return 0;
 }
 
