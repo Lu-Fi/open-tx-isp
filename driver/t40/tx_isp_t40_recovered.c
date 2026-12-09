@@ -108530,13 +108530,13 @@ int64_t tisp_enable_tuning(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000072ed8 origin=fragment_seed original=tisp_s_antiflick */
-int64_t tisp_s_antiflick(uint32_t a0, uintptr_t a1, uint32_t a2)
+int64_t tisp_s_antiflick(uint32_t bank, uintptr_t attr_addr, uint32_t dn_sel)
 {
     /* Hand translation of OEM 0x738f8..0x73af4.  attr = {u32 mode (0 off / 1 50Hz / 2 60Hz); u8 freq}.
      * p = tisp_ae_param_now_get(ch): *(u16 **)(p+312) -> {enable, is50hz}, *(u32 **)(p+316) -> {freq, par44, par70, par68}.
-     * Day/night block (a2 selects tparams_day/tparams_night[ch]) and tparamsN[ch] mirror the same at +916/+918/+928..940.
+     * Day/night block (dn_sel selects tparams_day/tparams_night[ch]) and tparamsN[ch] mirror the same at +916/+918/+928..940.
      * The lift wrote through the ctx pointer table itself (RC2 Oops BadVA 02a3e0b0 on the Get after Set). */
-    const uint32_t *attr = (const uint32_t *)a1;
+    const uint32_t *attr = (const uint32_t *)attr_addr;
     uintptr_t *day_tab = (uintptr_t *)&tparams_day, *night_tab = (uintptr_t *)&tparams_night;
     uintptr_t tp, tn;
     uint8_t *p;
@@ -108551,19 +108551,19 @@ int64_t tisp_s_antiflick(uint32_t a0, uintptr_t a1, uint32_t a2)
             printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick ignored (t40_allow_antiflick=0)\n");
         return 0;
     }
-    p = (uint8_t *)tisp_ae_param_now_get((int32_t)a0);
-    if (a2 == 0)
-        tp = day_tab[a0 & 1];
-    else if (a2 == 1)
-        tp = night_tab[a0 & 1];
+    p = (uint8_t *)tisp_ae_param_now_get((int32_t)bank);
+    if (dn_sel == 0)
+        tp = day_tab[bank & 1];
+    else if (dn_sel == 1)
+        tp = night_tab[bank & 1];
     else
         tp = 0;
-    if (tp == 0 || (a0 & ~1U)) {
-        printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: no param block (ch=%u a2=%u)\n", a0, a2);
-        if (a0 == 0 && regtrace_is_kernel_ptr_any(attr)) { t40_antiflick_pending[0] = attr[0]; t40_antiflick_pending[1] = attr[1]; t40_antiflick_pending_a2 = a2; t40_antiflick_pending_valid = true; printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: deferred until AE init (mode=%u freq=%u)\n", attr[0], *((const uint8_t *)attr + 4)); }
+    if (tp == 0 || (bank & ~1U)) {
+        printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: no param block (ch=%u dn_sel=%u)\n", bank, dn_sel);
+        if (bank == 0 && regtrace_is_kernel_ptr_any(attr)) { t40_antiflick_pending[0] = attr[0]; t40_antiflick_pending[1] = attr[1]; t40_antiflick_pending_a2 = dn_sel; t40_antiflick_pending_valid = true; printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: deferred until AE init (mode=%u freq=%u)\n", attr[0], *((const uint8_t *)attr + 4)); }
         return 0;
     }
-    tn = tparamsN[a0 & 1];
+    tn = tparamsN[bank & 1];
     if (!regtrace_is_kernel_ptr_any(p) || !regtrace_is_kernel_ptr_any((void *)tn) || !regtrace_is_kernel_ptr_any((void *)tp) ||
         !regtrace_is_kernel_ptr_any(attr)) {
         printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: bad pointers p=%p tn=%lx tp=%lx attr=%p\n", p, (unsigned long)tn, (unsigned long)tp, attr);
@@ -108573,7 +108573,7 @@ int64_t tisp_s_antiflick(uint32_t a0, uintptr_t a1, uint32_t a2)
     fq = (uint32_t *)(uintptr_t)((const struct t40_ae_ori_words *)p)->afl_freq;
     if (!regtrace_is_kernel_ptr_any(flags) || !regtrace_is_kernel_ptr_any(fq)) {
         printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: ctx+312=%p ctx+316=%p not initialised\n", flags, fq);
-        if (a0 == 0 && regtrace_is_kernel_ptr_any(attr)) { t40_antiflick_pending[0] = attr[0]; t40_antiflick_pending[1] = attr[1]; t40_antiflick_pending_a2 = a2; t40_antiflick_pending_valid = true; printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: deferred until AE init (mode=%u freq=%u)\n", attr[0], *((const uint8_t *)attr + 4)); }
+        if (bank == 0 && regtrace_is_kernel_ptr_any(attr)) { t40_antiflick_pending[0] = attr[0]; t40_antiflick_pending[1] = attr[1]; t40_antiflick_pending_a2 = dn_sel; t40_antiflick_pending_valid = true; printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick: deferred until AE init (mode=%u freq=%u)\n", attr[0], *((const uint8_t *)attr + 4)); }
         return 0;
     }
     mode = attr[0];
@@ -108596,8 +108596,8 @@ int64_t tisp_s_antiflick(uint32_t a0, uintptr_t a1, uint32_t a2)
     }
     fq[0] = freq;
     if (regtrace_is_kernel_ptr_any((void *)(uintptr_t)tisp_tattr))
-        *(uint8_t *)((uintptr_t)tisp_tattr + ((a0 + 400U) << 3) + 8) = (uint8_t)freq;   /* OEM 0x73a44 */
-    par = tisp_par_info + a0 * 152U;
+        *(uint8_t *)((uintptr_t)tisp_tattr + ((bank + 400U) << 3) + 8) = (uint8_t)freq;   /* OEM 0x73a44 */
+    par = tisp_par_info + bank * 152U;
     par44 = *(const uint32_t *)(par + 44);
     par70 = *(const uint16_t *)(par + 70);
     par68 = *(const uint16_t *)(par + 68);
@@ -108606,10 +108606,10 @@ int64_t tisp_s_antiflick(uint32_t a0, uintptr_t a1, uint32_t a2)
     fq[3] = par68;
     *(uint32_t *)(tn + 928) = freq; *(uint32_t *)(tn + 932) = par44; *(uint32_t *)(tn + 936) = par70; *(uint32_t *)(tn + 940) = par68;
     *(uint32_t *)(tp + 928) = freq; *(uint32_t *)(tp + 932) = par44; *(uint32_t *)(tp + 936) = par70; *(uint32_t *)(tp + 940) = par68;
-    tisp_ae_long_deflicker_tune(a0, freq, par44, par70, par68);
+    tisp_ae_long_deflicker_tune(bank, freq, par44, par70, par68);
     *(uint32_t *)(tn + 928) = freq;
     *(uint32_t *)(tp + 928) = freq;
-    printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick ch=%u mode=%u freq=%u par44=%u par70=%u par68=%u\n", a0, mode, freq, par44, par70, par68);
+    printk(KERN_INFO "tx_isp_t40_recovered: tisp_s_antiflick ch=%u mode=%u freq=%u par44=%u par70=%u par68=%u\n", bank, mode, freq, par44, par70, par68);
     return 0;
 }
 
