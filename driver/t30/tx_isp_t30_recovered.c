@@ -17387,23 +17387,23 @@ int tx_isp_ncu_show(struct seq_file *m)
 	uint32_t inbuf;
 	uint32_t cnt0, cnt1, cnt2, cnt3;
 
-	dev = *(void **)((char *)m + 0x3c);
+	dev = *(void **)((char *)m + T30_NCUS_DEV);
 	if (dev == NULL || (unsigned long)dev >= 0xfffff001UL) {
 		isp_printf(2, "The parameter is invalid!\n", 0);
 		return 0;
 	}
 
-	ncu = *(void **)((char *)dev + 0xd4);
+	ncu = *(void **)((char *)dev + T30_NCUS_NCU);
 	if (ncu == NULL || (unsigned long)ncu >= 0xfffff001UL) {
 		isp_printf(2, "The parameter is invalid!\n", 0);
 		return 0;
 	}
 
-	reg = *(void **)((char *)dev + 0xd0);
+	reg = *(void **)((char *)dev + T30_NCUS_REG);
 	result = seq_printf(m, "############## %s is %s ###############\n",
-			     "ncu", *(int *)((char *)ncu + 0x174) == 4 ? "on" : "off");
+			     "ncu", *(int *)((char *)ncu + T30_NCUD_STATE) == 4 ? "on" : "off");
 
-	if (*(int *)((char *)ncu + 0x174) != 4)
+	if (*(int *)((char *)ncu + T30_NCUD_STATE) != 4)
 		goto out;
 
 	if ((*(uint32_t *)((uintptr_t)reg + 0x14) & 0x20) != 0)
@@ -17412,7 +17412,7 @@ int tx_isp_ncu_show(struct seq_file *m)
 	flags = arch_local_irq_save();
 	T30_GP_PREEMPT() += 1;	/* OEM gp+20 (#371) */
 
-	iter = *(void **)((char *)ncu + 0x194);
+	iter = *(void **)((char *)ncu + T30_NCUD_INFIFO);
 	end = (char *)ncu + 0x194;
 	while (iter != end) {
 		/* OEM 0x12630 lw a2,8(s5): the entry's buffer address, not the list link (#377) */
@@ -17421,7 +17421,7 @@ int tx_isp_ncu_show(struct seq_file *m)
 		iter = *(void **)iter;
 	}
 
-	cur = *(void **)((char *)ncu + 0x19c);
+	cur = *(void **)((char *)ncu + T30_NCUD_CUR);
 	if (cur != NULL)
 		inbuf = *(uint32_t *)((char *)cur + 8);
 	else
@@ -17434,22 +17434,22 @@ int tx_isp_ncu_show(struct seq_file *m)
 	result = (void *)(uintptr_t)((uintptr_t)result +
 		((ncu_seq_printf_raw_t)seq_printf)((uintptr_t)m,
 			(uintptr_t)"ms_flag = %d\n",
-			(uintptr_t)*(int *)((char *)ncu + 0x1a0)));
+			(uintptr_t)*(int *)((char *)ncu + T30_NCUD_MS_FLAG)));
 
 	/* OEM 0x125c0..0x125e4: two u64 counts, start (440/444) and done (448/452) (#377) */
-	cnt0 = *(uint32_t *)((char *)ncu + 0x1b8);
-	cnt1 = *(uint32_t *)((char *)ncu + 0x1bc);
-	cnt2 = *(uint32_t *)((char *)ncu + 0x1c0);
-	cnt3 = *(uint32_t *)((char *)ncu + 0x1c4);
+	cnt0 = *(uint32_t *)((char *)ncu + T30_NCUD_START_LO);
+	cnt1 = *(uint32_t *)((char *)ncu + T30_NCUD_START_HI);
+	cnt2 = *(uint32_t *)((char *)ncu + T30_NCUD_DONE_LO);
+	cnt3 = *(uint32_t *)((char *)ncu + T30_NCUD_DONE_HI);
 	result = (uintptr_t)result + seq_printf(m, "start cnt = %lld, done_cnt = %lld\n",
 			     (long long)(((u64)cnt1 << 32) | cnt0),
 			     (long long)(((u64)cnt3 << 32) | cnt2));
 	result = (void *)(uintptr_t)((uintptr_t)result +
 		((ncu_seq_printf_raw_t)seq_printf)((uintptr_t)m,
 			(uintptr_t)"reset cnt = %d\n",
-			(uintptr_t)*(int *)((char *)ncu + 0x1c8)));
+			(uintptr_t)*(int *)((char *)ncu + T30_NCUD_RESET_CNT)));
 
-	private_spin_unlock_irqrestore((spinlock_t *)((char *)ncu + 0x1a8), flags);
+	private_spin_unlock_irqrestore((spinlock_t *)((char *)ncu + T30_NCUD_LOCK), flags);
 
 out:
 	return result;
@@ -39009,12 +39009,12 @@ void awb_read_statistics(int32_t *fsm)
 	u8 *f = (u8 *)fsm;
 	u16 i;
 
-	*(u32 *)(f + 0x14) = 0;
-	for (i = 0; i < *(u16 *)(f + 0x10); i++) {
+	*(u32 *)(f + T30_AWBF_TOTAL) = 0;
+	for (i = 0; i < *(u16 *)(f + T30_AWBF_ZONES); i++) {
 		u32 raw = (u32)APICAL_READ_32(0x8740 + 8 * (u32)i);
-		u32 rg = (((raw & 0xfff) * *(u16 *)(f + 0x18)) >> 8) & 0xffff;
-		u32 bg = ((((raw >> 16) & 0xfff) * *(u16 *)(f + 0x1a)) >> 8) & 0xffff;
-		u8 *zone = f + 0x58 + 8 * (u32)i;
+		u32 rg = (((raw & 0xfff) * *(u16 *)(f + T30_AWBF_RED_SCALE)) >> 8) & 0xffff;
+		u32 bg = ((((raw >> 16) & 0xfff) * *(u16 *)(f + T30_AWBF_BLUE_SCALE)) >> 8) & 0xffff;
+		u8 *zone = f + T30_AWBF_ZONE_TBL + 8 * (u32)i;
 		u32 cnt;
 
 		if (!rg)
@@ -39025,13 +39025,13 @@ void awb_read_statistics(int32_t *fsm)
 		*(u16 *)(zone + 2) = (u16)(0xffff / bg);
 		cnt = (u32)APICAL_READ_32(0x8744 + 8 * (u32)i);
 		*(u32 *)(zone + 4) = cnt;
-		*(u32 *)(f + 0x14) += cnt;
+		*(u32 *)(f + T30_AWBF_TOTAL) += cnt;
 	}
 	if (unlikely(ACCESS_ONCE(dn_vis))) {	/* #1307 oimp_dn_plus observer (read-only on the zones), default off */
-		for (i = 0; i < *(u16 *)(f + 0x10); i++)
-			tx_isp_dn_vis_apical_zone(&t30_dn_vis_zones, i, *(u16 *)(f + 0x58 + 8 * (u32)i), *(u16 *)(f + 0x5a + 8 * (u32)i),
-						  *(u32 *)(f + 0x5c + 8 * (u32)i));
-		tx_isp_dn_vis_apical_frame(&t30_dn_vis_zones, *(u16 *)(f + 0x10));
+		for (i = 0; i < *(u16 *)(f + T30_AWBF_ZONES); i++)
+			tx_isp_dn_vis_apical_zone(&t30_dn_vis_zones, i, *(u16 *)(f + T30_AWBF_ZONE_TBL + 8 * (u32)i), *(u16 *)(f + T30_AWBF_ZONE_TBL + 2 + 8 * (u32)i),
+						  *(u32 *)(f + T30_AWBF_ZONE_TBL + 4 + 8 * (u32)i));
+		tx_isp_dn_vis_apical_frame(&t30_dn_vis_zones, *(u16 *)(f + T30_AWBF_ZONES));
 	}
 }
 

@@ -170,4 +170,22 @@
 #define T30_LDC_R_FILL2	68
 #define T30_LDC_R_FILL3	72
 
+/* AWB zone table and the NCU seq_file view */
+#define T30_AWBF_ZONES	0x10
+#define T30_AWBF_TOTAL	0x14
+#define T30_AWBF_ZONE_TBL	0x58
+#define T30_NCUS_DEV	0x3c
+#define T30_NCUS_NCU	0xd4
+#define T30_NCUS_REG	0xd0
+#define T30_NCUD_STATE	0x174
+#define T30_NCUD_INFIFO	0x194
+#define T30_NCUD_CUR	0x19c
+#define T30_NCUD_MS_FLAG	0x1a0
+#define T30_NCUD_LOCK	0x1a8
+#define T30_NCUD_START_LO	0x1b8
+#define T30_NCUD_START_HI	0x1bc
+#define T30_NCUD_DONE_LO	0x1c0
+#define T30_NCUD_DONE_HI	0x1c4
+#define T30_NCUD_RESET_CNT	0x1c8
+
 #endif
