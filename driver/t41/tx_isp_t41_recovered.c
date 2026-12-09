@@ -43844,11 +43844,11 @@ tisp_resume_all0xd4:
     v1 = *(uint32_t *)((char *)v0 + 8);
 
     v0 = -14;
-    if (v1 == 0) { goto tisp_resume_all0xf0; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v1)   /* openimp #1114: stock 0x1d610/0x1d67c jalr v1 */(s3, &local_18);
+        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v1)   /* openimp #1114: stock 0x1d610/0x1d67c jalr v1 */(s3, &local_18);
 
-tisp_resume_all0xf0:
+    }
     s0 = (uintptr_t)s0 + 12;
 
     s2 = (uintptr_t)s2 + (uintptr_t)v0;
