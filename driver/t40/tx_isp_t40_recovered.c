@@ -32938,53 +32938,68 @@ int32_t tx_isp_vic_slake_subdev(void *subdev)
  * planes), 0x32c.. the NV12 UV addresses, 0x300 = enable | frames << 16 (8+ frames: 8) | 0x20 | format.  The lift read
  * the three stack arguments from zeroed locals (format 0, 0 frames, DMA address 0) and scaled the slot offset by 4
  * (uintptr_t * arithmetic): the first call oopsed on vic + vinum * 0x60 * 4 + 0x114. */
-int64_t vic_mdma_enable(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6)
+/* VIC MDMA frame-channel registers (stream 0 plane 0/1 and stream 1 plane 0: five buffer addresses each; the T41
+ * bypass header documents the same layout from the stock module). */
+#define T40_VIC_MDMA_CTRL       0x300U
+#define T40_VIC_MDMA_FRAME_SIZE 0x304U  /* (width << 16) | height */
+#define T40_VIC_MDMA_ENABLE     0x308U
+#define T40_VIC_MDMA_LINE0      0x310U  /* bytes per line, stream 0 */
+#define T40_VIC_MDMA_LINE1      0x314U  /* bytes per line, stream 1 */
+#define T40_VIC_MDMA_ADDR_S0P0  0x318U
+#define T40_VIC_MDMA_ADDR_S0P1  0x32cU
+#define T40_VIC_MDMA_ADDR_S1P0  0x340U
+/* word index of buffer address k (0..4) of a plane register block */
+#define T40_VIC_MDMA_S0P0(k)    (T40_VIC_MDMA_ADDR_S0P0 / 4 + (k))
+#define T40_VIC_MDMA_S0P1(k)    (T40_VIC_MDMA_ADDR_S0P1 / 4 + (k))
+#define T40_VIC_MDMA_S1P0(k)    (T40_VIC_MDMA_ADDR_S1P0 / 4 + (k))
+
+int64_t vic_mdma_enable(uintptr_t vic_addr, uint32_t chn, uint32_t unused_arg, uint32_t wdr, uint32_t num_arg, uint32_t pa_arg, uint32_t fmt_arg)
 {
-    uintptr_t vic = a0, slot = a0 + a1 * 0x60;
+    uintptr_t vic = vic_addr, slot = vic_addr + chn * 0x60;
     uint32_t w = *(uint32_t *)(slot + 0x114), h = *(uint32_t *)(slot + 0x118);
-    uint32_t fmt = (uint8_t)arg6, num = arg4, pa = arg5;
+    uint32_t fmt = (uint8_t)fmt_arg, num = num_arg, pa = pa_arg;
     uint32_t line = fmt == 7 ? w : w << 1;
     uint32_t p = line * h;                                  /* one plane */
     volatile uint32_t *r;
 
-    (void)a2;
-    r = (volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) + ((uint32_t)tx_isp_vic_index_cal(vic, a1) << 16));
+    (void)unused_arg;
+    r = (volatile uint32_t *)(*(uintptr_t *)(vic + 0xe8) + ((uint32_t)tx_isp_vic_index_cal(vic, chn) << 16));
     vic_mdma_ch0_set_buff_index = 4;
     vic_mdma_ch1_set_buff_index = 4;
     vic_mdma_bypass_onoff = 1;
     vic_mdma_ch0_sub_get_num = num;
-    if (a3)
+    if (wdr)
         vic_mdma_ch1_sub_get_num = num;
-    r[0x308 / 4] = 1;
-    r[0x304 / 4] = *(uint32_t *)(slot + 0x114) << 16 | *(uint32_t *)(slot + 0x118);
-    r[0x310 / 4] = line;
-    r[0x314 / 4] = line;
-    r[0x318 / 4] = pa;
-    if (a3) {                                               /* WDR: ch0 even planes, ch1 odd planes */
-        r[0x31c / 4] = pa + 2 * p;
-        r[0x320 / 4] = pa + 4 * p;
-        r[0x324 / 4] = pa + 6 * p;
-        r[0x328 / 4] = pa + 8 * p;
+    r[T40_VIC_MDMA_ENABLE / 4] = 1;
+    r[T40_VIC_MDMA_FRAME_SIZE / 4] = *(uint32_t *)(slot + 0x114) << 16 | *(uint32_t *)(slot + 0x118);
+    r[T40_VIC_MDMA_LINE0 / 4] = line;
+    r[T40_VIC_MDMA_LINE1 / 4] = line;
+    r[T40_VIC_MDMA_S0P0(0)] = pa;
+    if (wdr) {                                              /* WDR: ch0 even planes, ch1 odd planes */
+        r[T40_VIC_MDMA_S0P0(1)] = pa + 2 * p;
+        r[T40_VIC_MDMA_S0P0(2)] = pa + 4 * p;
+        r[T40_VIC_MDMA_S0P0(3)] = pa + 6 * p;
+        r[T40_VIC_MDMA_S0P0(4)] = pa + 8 * p;
     } else {
-        r[0x31c / 4] = pa + p;
-        r[0x320 / 4] = pa + 2 * p;
-        r[0x324 / 4] = pa + 3 * p;
-        r[0x328 / 4] = pa + 4 * p;
+        r[T40_VIC_MDMA_S0P0(1)] = pa + p;
+        r[T40_VIC_MDMA_S0P0(2)] = pa + 2 * p;
+        r[T40_VIC_MDMA_S0P0(3)] = pa + 3 * p;
+        r[T40_VIC_MDMA_S0P0(4)] = pa + 4 * p;
     }
-    r[0x340 / 4] = pa + p;
-    r[0x344 / 4] = pa + 3 * p;
-    r[0x348 / 4] = pa + 5 * p;
-    r[0x34c / 4] = pa + 7 * p;
-    r[0x350 / 4] = pa + 9 * p;
+    r[T40_VIC_MDMA_S1P0(0)] = pa + p;
+    r[T40_VIC_MDMA_S1P0(1)] = pa + 3 * p;
+    r[T40_VIC_MDMA_S1P0(2)] = pa + 5 * p;
+    r[T40_VIC_MDMA_S1P0(3)] = pa + 7 * p;
+    r[T40_VIC_MDMA_S1P0(4)] = pa + 9 * p;
     if (fmt == 7) {
-        r[0x32c / 4] = pa + p;
-        r[0x330 / 4] = pa + 3 * p;
-        r[0x334 / 4] = pa + 5 * p;
-        r[0x338 / 4] = pa + 7 * p;
-        r[0x33c / 4] = pa + 9 * p;
+        r[T40_VIC_MDMA_S0P1(0)] = pa + p;
+        r[T40_VIC_MDMA_S0P1(1)] = pa + 3 * p;
+        r[T40_VIC_MDMA_S0P1(2)] = pa + 5 * p;
+        r[T40_VIC_MDMA_S0P1(3)] = pa + 7 * p;
+        r[T40_VIC_MDMA_S0P1(4)] = pa + 9 * p;
     }
-    r[0x300 / 4] = (num < 8 ? num << 16 | 0x80000020U : 0x80080020U) | fmt;
-    return (int64_t)(uintptr_t)&r[0x300 / 4];
+    r[T40_VIC_MDMA_CTRL / 4] = (num < 8 ? num << 16 | 0x80000020U : 0x80080020U) | fmt;
+    return (int64_t)(uintptr_t)&r[T40_VIC_MDMA_CTRL / 4];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000031e0 origin=fragment_seed original=isp_vic_cmd_set */
