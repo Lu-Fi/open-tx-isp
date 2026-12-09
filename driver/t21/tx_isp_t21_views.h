@@ -287,4 +287,6 @@ _Static_assert(offsetof(struct t21_tp_defog_view, defog_rgbra_list) == 0x59c, "t
 #define T21_FP10_HALF		(1u << 9)
 /* gain key bump that forces a module refresh past its cached gain_old (0x100 = 1.0 gain step) */
 #define T21_GAIN_KEY_BUMP	(2u << 8)
+/* byte address inside the active tparams object (tparams is defined in tx_isp_t21_recovered.c) */
+#define T21_TP_BYTES(off) ((char *)tparams + (off))
 #endif

@@ -8523,7 +8523,7 @@ int32_t tx_isp_vic_start(void *arg1)
                         goto cleanup;
                     } else {
                         sensor_type = *(uint32_t *)((char *)vic + 0x1c);
-                        v1_3 = (sensor_type != 2) ? ((char *)&tparams + 0x6070) : ((char *)&tparams_day + 0xcf0);
+                        v1_3 = (sensor_type != 2) ? T21_TP_BYTES(0x6070) : ((char *)&tparams_day + 0xcf0);
                         result = 0;
                     }
                 } else {
@@ -8651,7 +8651,7 @@ int32_t tx_isp_vic_start(void *arg1)
                         }
                     } else if (fmt == 0x3008) {
                         sensor_type = *(uint32_t *)((char *)vic + 0x1c);
-                        v1_3 = (sensor_type != 2) ? ((char *)&tparams + 0x6070) : ((char *)&tparams_day + 0xcf0);
+                        v1_3 = (sensor_type != 2) ? T21_TP_BYTES(0x6070) : ((char *)&tparams_day + 0xcf0);
                         result = 0;
                     } else if (fmt != 0x300a) {
                         ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(1), (uintptr_t)("%s[%d] VIC do not support this format %d\n"), (uintptr_t)("tx_isp_vic_start"), (uintptr_t)(219), (uintptr_t)(fmt)); /* OEM 0x99c: a3 = 219 (#1129) */
@@ -27425,17 +27425,17 @@ int32_t tisp_af_param_array_get(uint32_t param120, uint32_t param121, uintptr_t 
 
     param121 = (uintptr_t)&isp_clk;
 
-    param121 = (uintptr_t)((char *)&tparams + 0x4570);
+    param121 = (uintptr_t)T21_TP_BYTES(0x4570);
     goto tisp_af_param_array_get0x6c;
 
     param121 = (uintptr_t)&isp_clk;
 
-    param121 = (uintptr_t)((char *)&tparams + 0x4584);
+    param121 = (uintptr_t)T21_TP_BYTES(0x4584);
     goto tisp_af_param_array_get0x7c;
 
     param121 = (uintptr_t)&isp_clk;
 
-    param121 = (uintptr_t)((char *)&tparams + 0x45a4);
+    param121 = (uintptr_t)T21_TP_BYTES(0x45a4);
     goto tisp_af_param_array_get0x8c;
 
     param121 = ((char *)&stAFParam_FIR1_V);
@@ -27458,17 +27458,17 @@ tisp_af_param_array_get0x8c:
 
     param121 = (uintptr_t)&isp_clk;
 
-    param121 = (uintptr_t)((char *)&tparams + 0x45f8);
+    param121 = (uintptr_t)T21_TP_BYTES(0x45f8);
     goto tisp_af_param_array_get0xc0;
 
     param121 = (uintptr_t)&isp_clk;
 
-    param121 = (uintptr_t)((char *)&tparams + 0x4620);
+    param121 = (uintptr_t)T21_TP_BYTES(0x4620);
     goto tisp_af_param_array_get0x7c;
 
     param121 = (uintptr_t)&isp_clk;
 
-    param121 = (uintptr_t)((char *)&tparams + 0x4640);
+    param121 = (uintptr_t)T21_TP_BYTES(0x4640);
     goto tisp_af_param_array_get0x8c;
 
     param121 = ((char *)&stAFParam_IIR1_H);
@@ -27479,12 +27479,12 @@ tisp_af_param_array_get0xc0:
 
     param121 = (uintptr_t)&isp_clk;
 
-    param121 = (uintptr_t)((char *)&tparams + 0x4678);
+    param121 = (uintptr_t)T21_TP_BYTES(0x4678);
     goto tisp_af_param_array_get0x7c;
 
     param121 = (uintptr_t)&isp_clk;
 
-    param121 = (uintptr_t)((char *)&tparams + 0x4698);
+    param121 = (uintptr_t)T21_TP_BYTES(0x4698);
     goto tisp_af_param_array_get0x8c;
 
     param121 = ((char *)&AFParam_PointPos);
@@ -27494,7 +27494,7 @@ tisp_af_param_array_get0xc0:
 
     param121 = (uintptr_t)&isp_clk;
 
-    param121 = (uintptr_t)((char *)&tparams + 0x4520);
+    param121 = (uintptr_t)T21_TP_BYTES(0x4520);
     goto tisp_af_param_array_get0x6c;
 
     param121 = ((char *)&AFParam_FvWmean);
@@ -27552,7 +27552,7 @@ int32_t tisp_af_param_array_set(int32_t param_id, int32_t src, int32_t *out_size
 
     switch (param_id) {
     case 0x186:
-        dst = ((char *)&tparams + 0xb078);
+        dst = T21_TP_BYTES(0xb078);
         size = 0x90;
         break;
     case 0x187:
@@ -27560,7 +27560,7 @@ int32_t tisp_af_param_array_set(int32_t param_id, int32_t src, int32_t *out_size
         size = 0x34;
         break;
     case 0x188:
-        dst = ((char *)&tparams + 0xb0a4);
+        dst = T21_TP_BYTES(0xb0a4);
         size = 0x14;
         break;
     case 0x189:
@@ -27568,43 +27568,43 @@ int32_t tisp_af_param_array_set(int32_t param_id, int32_t src, int32_t *out_size
         size = 0x20;
         break;
     case 0x18a:
-        dst = ((char *)&tparams + 0xb0d8);
+        dst = T21_TP_BYTES(0xb0d8);
         size = 0x10;
         break;
     case 0x18b:
-        dst = ((char *)&tparams + 0xb0e8);
+        dst = T21_TP_BYTES(0xb0e8);
         size = 0x14;
         break;
     case 0x18c:
-        dst = ((char *)&tparams + 0xb0fc);
+        dst = T21_TP_BYTES(0xb0fc);
         size = 0x20;
         break;
     case 0x18d:
-        dst = ((char *)&tparams + 0xb11c);
+        dst = T21_TP_BYTES(0xb11c);
         size = 0x10;
         break;
     case 0x18e:
-        dst = ((char *)&tparams + 0xb12c);
+        dst = T21_TP_BYTES(0xb12c);
         size = 0x28;
         break;
     case 0x18f:
-        dst = ((char *)&tparams + 0xb154);
+        dst = T21_TP_BYTES(0xb154);
         size = 0x20;
         break;
     case 0x190:
-        dst = ((char *)&tparams + 0xb174);
+        dst = T21_TP_BYTES(0xb174);
         size = 0x10;
         break;
     case 0x191:
-        dst = ((char *)&tparams + 0xb184);
+        dst = T21_TP_BYTES(0xb184);
         size = 0x28;
         break;
     case 0x192:
-        dst = ((char *)&tparams + 0xb1ac);
+        dst = T21_TP_BYTES(0xb1ac);
         size = 0x20;
         break;
     case 0x193:
-        dst = ((char *)&tparams + 0xb1cc);
+        dst = T21_TP_BYTES(0xb1cc);
         size = 0x10;
         break;
     case 0x194:
