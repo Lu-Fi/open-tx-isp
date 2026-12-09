@@ -37,6 +37,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The 12-07 hangs did not reproduce with the installed ko either (5/5 clean), so the console flood is the likely,
   not a proven cause of those two resets; the 10/10 restore WDT was the IVDC IRQ below.
 
+## 2026-12-09: T31 de-lift: `goto out` exits and forward-skip gotos structured (openimp #1288; no behaviour change)
+
+- `driver/t31/tx_isp_tuning.c` (apical_isp_core_ops_g_ctrl/s_ctrl: 38 `goto out` -> `return`, defog/adr interrupt push_event skips -> `if`), `tx_isp_vic.c` (vic_framedone_irq_function). Goto lines in driver/t31 135 -> 96; the rest are kernel-style error-unwind chains.
+  Edits keep the line count (the objects embed __LINE__), the lift_hint include sits on a former blank line; every unit all SAME (tuning 639, vic 47).
+
 ## 2026-12-09: T21 de-lift: 6 forward-skip gotos as `if` (openimp #1288; no behaviour change)
 
 - `driver/t21/tx_isp_t21_recovered.c`: same mechanical class as T23/T41 (LIFT_LIKELY). Goto lines 134 -> 128;
