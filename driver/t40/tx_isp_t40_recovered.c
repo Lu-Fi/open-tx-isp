@@ -36723,11 +36723,11 @@ struct t40_vin_stream_dev {
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000006454 origin=model_output original=vin_s_stream */
-int32_t vin_s_stream(void *arg1, int32_t *arg2)
+int32_t vin_s_stream(void *vin_arg, int32_t *init_arg)
 {
-    int __maybe_unused __fr = regtrace_fr_mark(0x09, (uint32_t)(uintptr_t)arg2);
-    struct t40_vin_stream_dev *vin = (struct t40_vin_stream_dev *)arg1;
-    struct t40_vin_stream_initarg *init = (struct t40_vin_stream_initarg *)arg2;
+    int __maybe_unused __fr = regtrace_fr_mark(0x09, (uint32_t)(uintptr_t)init_arg);
+    struct t40_vin_stream_dev *vin = (struct t40_vin_stream_dev *)vin_arg;
+    struct t40_vin_stream_initarg *init = (struct t40_vin_stream_initarg *)init_arg;
     int32_t result = init->enable;
     struct t40_vin_stream_sensor *sensor = vin->sensor[init->vinum];
     uint32_t state = vin->state[init->vinum];
@@ -40674,38 +40674,38 @@ int32_t tiziano_isp_ccm_attr_g_ctrl_isra_31(uint32_t a0, uintptr_t a1)
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tx_isp_gamma_g_attr_isra_32(uint32_t a0, uintptr_t a1) __asm__("tx_isp_gamma_g_attr.isra.32");
 #endif
-int32_t tx_isp_gamma_g_attr_isra_32(uint32_t a0, uintptr_t a1)
+int32_t tx_isp_gamma_g_attr_isra_32(uint32_t bank, uintptr_t arg_addr)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *tail_slot = 0;
+    uint32_t *copy_buf = 0;
+    uint32_t *attr_ret = 0;
+    uintptr_t *user_addr = 0;
+    uintptr_t *ret = 0;
 
-    s1 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_Gamma)(a0);
+    user_addr = arg_addr;
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_Gamma)(bank);
 
-    if (v0 == 0) { goto tx_isp_gamma_g_attr_isra_320x6c; }
+    if (ret == 0) { goto tx_isp_gamma_g_attr_isra_320x6c; }
 
-    s0 = v0;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC6))); isp_printf(1, t40_1146_68, t40_1146_69, 509); });
+    attr_ret = ret;
+    ret = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC6))); isp_printf(1, t40_1146_68, t40_1146_69, 509); });
 
 tx_isp_gamma_g_attr_isra_320x54:
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_gamma_g_attr_isra_320x58:
-    v0 = s0;
+    ret = attr_ret;
 
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_gamma_g_attr_isra_320x6c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), &local_18);
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(user_addr) + 0), &copy_buf);
 
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_gamma_g_attr_isra_320x54; }
+    attr_ret = ret;
+    if (ret == 0) { goto tx_isp_gamma_g_attr_isra_320x54; }
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_32, 515, t40_pf_32, 515); }
+    tail_slot = (uint32_t *)&__param_str_isp_dual_buf;
+    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_32, 515, t40_pf_32, 515); }
 
     goto tx_isp_gamma_g_attr_isra_320x58;
 
@@ -40716,38 +40716,38 @@ tx_isp_gamma_g_attr_isra_320x6c:
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tx_isp_autozoom_g_attr_isra_34(uint32_t a0, uintptr_t a1) __asm__("tx_isp_autozoom_g_attr.isra.34");
 #endif
-int32_t tx_isp_autozoom_g_attr_isra_34(uint32_t a0, uintptr_t a1)
+int32_t tx_isp_autozoom_g_attr_isra_34(uint32_t bank, uintptr_t arg_addr)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *tail_slot = 0;
+    uint32_t *copy_buf = 0;
+    uint32_t *attr_ret = 0;
+    uintptr_t *user_addr = 0;
+    uintptr_t *ret = 0;
 
-    s1 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_autozoom_control)(a0);
+    user_addr = arg_addr;
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_autozoom_control)(bank);
 
-    if (v0 == 0) { goto tx_isp_autozoom_g_attr_isra_340x6c; }
+    if (ret == 0) { goto tx_isp_autozoom_g_attr_isra_340x6c; }
 
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_34, 597); }
+    attr_ret = ret;
+    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_34, 597); }
 
 tx_isp_autozoom_g_attr_isra_340x54:
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_autozoom_g_attr_isra_340x58:
-    v0 = s0;
+    ret = attr_ret;
 
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_autozoom_g_attr_isra_340x6c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), &local_18);
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(user_addr) + 0), &copy_buf);
 
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_autozoom_g_attr_isra_340x54; }
+    attr_ret = ret;
+    if (ret == 0) { goto tx_isp_autozoom_g_attr_isra_340x54; }
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_34, 603, t40_pf_34, 603); }
+    tail_slot = (uint32_t *)&__param_str_isp_dual_buf;
+    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_34, 603, t40_pf_34, 603); }
 
     goto tx_isp_autozoom_g_attr_isra_340x58;
 
@@ -41014,38 +41014,38 @@ int32_t tx_isp_af_weight_g_attr_isra_39(uint32_t vinum, uintptr_t user_ptr)
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tx_isp_awb_weight_g_attr_isra_40(uint32_t a0, uintptr_t a1) __asm__("tx_isp_awb_weight_g_attr.isra.40");
 #endif
-int32_t tx_isp_awb_weight_g_attr_isra_40(uint32_t a0, uintptr_t a1)
+int32_t tx_isp_awb_weight_g_attr_isra_40(uint32_t bank, uintptr_t arg_addr)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *tail_slot = 0;
+    uint32_t *copy_buf = 0;
+    uint32_t *attr_ret = 0;
+    uintptr_t *user_addr = 0;
+    uintptr_t *ret = 0;
 
-    s1 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_awb_weight_attr)(a0);
+    user_addr = arg_addr;
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_awb_weight_attr)(bank);
 
-    if (v0 == 0) { goto tx_isp_awb_weight_g_attr_isra_400x6c; }
+    if (ret == 0) { goto tx_isp_awb_weight_g_attr_isra_400x6c; }
 
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_39, 812); }
+    attr_ret = ret;
+    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_39, 812); }
 
 tx_isp_awb_weight_g_attr_isra_400x54:
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_awb_weight_g_attr_isra_400x58:
-    v0 = s0;
+    ret = attr_ret;
 
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_awb_weight_g_attr_isra_400x6c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), &local_18);
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(user_addr) + 0), &copy_buf);
 
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_awb_weight_g_attr_isra_400x54; }
+    attr_ret = ret;
+    if (ret == 0) { goto tx_isp_awb_weight_g_attr_isra_400x54; }
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_39, 818, t40_pf_39, 818); }
+    tail_slot = (uint32_t *)&__param_str_isp_dual_buf;
+    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_39, 818, t40_pf_39, 818); }
 
     goto tx_isp_awb_weight_g_attr_isra_400x58;
 
@@ -41056,38 +41056,38 @@ tx_isp_awb_weight_g_attr_isra_400x6c:
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tx_isp_awb_attr_g_attr_isra_41(uint32_t a0, uintptr_t a1) __asm__("tx_isp_awb_attr_g_attr.isra.41");
 #endif
-int32_t tx_isp_awb_attr_g_attr_isra_41(uint32_t a0, uintptr_t a1)
+int32_t tx_isp_awb_attr_g_attr_isra_41(uint32_t bank, uintptr_t arg_addr)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *tail_slot = 0;
+    uint32_t *copy_buf = 0;
+    uint32_t *attr_ret = 0;
+    uintptr_t *user_addr = 0;
+    uintptr_t *ret = 0;
 
-    s1 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_awb_attr)(a0);
+    user_addr = arg_addr;
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_awb_attr)(bank);
 
-    if (v0 == 0) { goto tx_isp_awb_attr_g_attr_isra_410x6c; }
+    if (ret == 0) { goto tx_isp_awb_attr_g_attr_isra_410x6c; }
 
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_40, 846); }
+    attr_ret = ret;
+    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_40, 846); }
 
 tx_isp_awb_attr_g_attr_isra_410x54:
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_awb_attr_g_attr_isra_410x58:
-    v0 = s0;
+    ret = attr_ret;
 
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_awb_attr_g_attr_isra_410x6c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), &local_18);
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(user_addr) + 0), &copy_buf);
 
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_awb_attr_g_attr_isra_410x54; }
+    attr_ret = ret;
+    if (ret == 0) { goto tx_isp_awb_attr_g_attr_isra_410x54; }
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_40, 852, t40_pf_40, 852); }
+    tail_slot = (uint32_t *)&__param_str_isp_dual_buf;
+    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_40, 852, t40_pf_40, 852); }
 
     goto tx_isp_awb_attr_g_attr_isra_410x58;
 
@@ -41146,38 +41146,38 @@ int32_t tx_isp_ae_expoinfo_g_attr_isra_45(uint32_t bank, uintptr_t arg_addr)
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tx_isp_ae_weight_g_attr_isra_48(uint32_t a0, uintptr_t a1) __asm__("tx_isp_ae_weight_g_attr.isra.48");
 #endif
-int32_t tx_isp_ae_weight_g_attr_isra_48(uint32_t a0, uintptr_t a1)
+int32_t tx_isp_ae_weight_g_attr_isra_48(uint32_t bank, uintptr_t arg_addr)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *tail_slot = 0;
+    uint32_t *copy_buf = 0;
+    uint32_t *attr_ret = 0;
+    uintptr_t *user_addr = 0;
+    uintptr_t *ret = 0;
 
-    s1 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ae_weight_attr)(a0);
+    user_addr = arg_addr;
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_ae_weight_attr)(bank);
 
-    if (v0 == 0) { goto tx_isp_ae_weight_g_attr_isra_480x6c; }
+    if (ret == 0) { goto tx_isp_ae_weight_g_attr_isra_480x6c; }
 
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_43, 1037); }
+    attr_ret = ret;
+    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_43, 1037); }
 
 tx_isp_ae_weight_g_attr_isra_480x54:
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_ae_weight_g_attr_isra_480x58:
-    v0 = s0;
+    ret = attr_ret;
 
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_ae_weight_g_attr_isra_480x6c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), &local_18);
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(user_addr) + 0), &copy_buf);
 
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_ae_weight_g_attr_isra_480x54; }
+    attr_ret = ret;
+    if (ret == 0) { goto tx_isp_ae_weight_g_attr_isra_480x54; }
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_43, 1043, t40_pf_43, 1043); }
+    tail_slot = (uint32_t *)&__param_str_isp_dual_buf;
+    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_43, 1043, t40_pf_43, 1043); }
 
     goto tx_isp_ae_weight_g_attr_isra_480x58;
 
@@ -41188,38 +41188,38 @@ tx_isp_ae_weight_g_attr_isra_480x6c:
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tx_isp_statis_config_g_attr_isra_49(uint32_t a0, uintptr_t a1) __asm__("tx_isp_statis_config_g_attr.isra.49");
 #endif
-int32_t tx_isp_statis_config_g_attr_isra_49(uint32_t a0, uintptr_t a1)
+int32_t tx_isp_statis_config_g_attr_isra_49(uint32_t bank, uintptr_t arg_addr)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t *tail_slot = 0;
+    uint32_t *copy_buf = 0;
+    uint32_t *attr_ret = 0;
+    uintptr_t *user_addr = 0;
+    uintptr_t *ret = 0;
 
-    s1 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_statis_config_attr)(a0);
+    user_addr = arg_addr;
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_statis_config_attr)(bank);
 
-    if (v0 == 0) { goto tx_isp_statis_config_g_attr_isra_490x6c; }
+    if (ret == 0) { goto tx_isp_statis_config_g_attr_isra_490x6c; }
 
-    s0 = v0;
-    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_44, 1071); }
+    attr_ret = ret;
+    { __asm__ volatile("" : : "r"(&LC7), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_33, t40_pf_44, 1071); }
 
 tx_isp_statis_config_g_attr_isra_490x54:
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_statis_config_g_attr_isra_490x58:
-    v0 = s0;
+    ret = attr_ret;
 
-    return (int32_t)v0;
+    return (int32_t)ret;
 
 tx_isp_statis_config_g_attr_isra_490x6c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 0), &local_18);
+    ret = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(user_addr) + 0), &copy_buf);
 
-    s0 = v0;
-    if (v0 == 0) { goto tx_isp_statis_config_g_attr_isra_490x54; }
+    attr_ret = ret;
+    if (ret == 0) { goto tx_isp_statis_config_g_attr_isra_490x54; }
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_44, 1077, t40_pf_44, 1077); }
+    tail_slot = (uint32_t *)&__param_str_isp_dual_buf;
+    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); ret = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_44, 1077, t40_pf_44, 1077); }
 
     goto tx_isp_statis_config_g_attr_isra_490x58;
 
@@ -46207,7 +46207,7 @@ struct t40_enq_buf {
 
 int32_t __enqueue_in_driver(uintptr_t buf_addr)
 {
-    uint32_t *a2 = 0;
+    uint32_t *ret_unused = 0;
     struct t40_enq_buf *buf = (struct t40_enq_buf *)buf_addr;
     const struct t40_enq_node *node = (const struct t40_enq_node *)(uintptr_t)buf->node;
     int32_t ret;
@@ -46216,7 +46216,7 @@ int32_t __enqueue_in_driver(uintptr_t buf_addr)
     buf->state_b = 3;
     ret = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(node->remote, 50331648 + 5, (uintptr_t)buf->event);
     if (ret != 0) {
-        a2 = (uint32_t *)&__param_str_isp_dual_buf;
+        ret_unused = (uint32_t *)&__param_str_isp_dual_buf;
         if (ret != -515) {
             __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf));
             isp_printf(2, t40_pf_48, t40_pf_49, 633, node->chan);
@@ -49654,27 +49654,27 @@ struct t40_sensor_ctrl_ops {
  * t40_sensor_ctrl_view) and the callback table starts at +0x144.  The unit is
  * built through the regtrace accessors, so the attribute-side offsets are kept.
  */
-int32_t sensor_init(void *arg1, int32_t arg2)
+int32_t sensor_init(void *sensor_arg, int32_t vinum_arg)
 {
     struct t40_sensor_ctrl_ops *ops;
     struct t40_sensor_ctrl_view *ctrl;
     uintptr_t core;
     uintptr_t src;
 
-    if (arg2 < 0 || arg2 >= 2)
+    if (vinum_arg < 0 || vinum_arg >= 2)
         return -EINVAL;
-    if (!regtrace_is_kernel_ptr(arg1))
+    if (!regtrace_is_kernel_ptr(sensor_arg))
         return -EINVAL;
 
     core = regtrace_get_u32((uintptr_t)g_ispcore, 0);
     if (!regtrace_is_kernel_ptr((void *)core))
         return -ENODEV;
 
-    src = regtrace_get_u32(core, 0x170 + (uint32_t)arg2 * 96U);
+    src = regtrace_get_u32(core, 0x170 + (uint32_t)vinum_arg * 96U);
     if (!regtrace_is_kernel_ptr((void *)src))
         return -ENODEV;
 
-    ctrl = (struct t40_sensor_ctrl_view *)((uintptr_t)arg1 + (uint32_t)arg2 * 108U);
+    ctrl = (struct t40_sensor_ctrl_view *)((uintptr_t)sensor_arg + (uint32_t)vinum_arg * 108U);
 
     ctrl->max_again_log2 = regtrace_get_u32(src, 0x98);
     ctrl->max_dgain_log2 = regtrace_get_u32(src, 0x9c);
@@ -49690,7 +49690,7 @@ int32_t sensor_init(void *arg1, int32_t arg2)
     ctrl->max_again_short_log2 = regtrace_get_u32(src, 0x114);
     ctrl->max_dgain_short_log2 = regtrace_get_u32(src, 0x12c);
 
-    ops = (struct t40_sensor_ctrl_ops *)((uintptr_t)arg1 + 0x144);
+    ops = (struct t40_sensor_ctrl_ops *)((uintptr_t)sensor_arg + 0x144);
     ops->hw_reset_disable = regtrace_sensor_ctrl_noop;
     ops->hw_reset_enable = regtrace_sensor_ctrl_noop;
     ops->alloc_analog_gain = regtrace_sensor_ctrl_alloc;
@@ -49840,7 +49840,7 @@ int32_t tx_isp_open(struct inode *inode, struct file *file)
 }
 
 /* OEM: tx_isp_notify */
-int32_t tx_isp_notify(int32_t arg1, int32_t arg2, int32_t arg3)
+int32_t tx_isp_notify(int32_t notify_src, int32_t notify_event, int32_t notify_data)
 {
     /* Access .bss global via the section variable */
 #ifdef REGTRACE_KERNEL_TREE_BUILD
@@ -49852,17 +49852,17 @@ int32_t tx_isp_notify(int32_t arg1, int32_t arg2, int32_t arg3)
 #endif
     int32_t *slot = (int32_t *)(globe_ispdev_1 + 0x3c);
     int32_t *result = 0;
-    int32_t *event_group = arg2 & 0xff000000;
+    int32_t *event_group = notify_event & 0xff000000;
     int32_t group_core_ops = 0x1000000;
     int32_t enoioctlcmd = -515;
     int32_t slots_end = (int32_t)(globe_ispdev_1 + 0x7c);
 
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    if ((uint32_t)arg2 == REGTRACE_TX_ISP_EVENT_SYNC_SENSOR_ATTR) {
+    if ((uint32_t)notify_event == REGTRACE_TX_ISP_EVENT_SYNC_SENSOR_ATTR) {
         /* T40-SENSOR-ATTR (#147): the OEM notify reaches ispcore_sync_sensor_attr, whose first
          * step is memcpy(core+316+ch*96, video, 96) (0x75e40..0x75e54); refresh the core copy so a
          * sensor fps/mode change (sensor_set_fps -> SYNC_SENSOR_ATTR) shows in GetSensorAttr. */
-        uintptr_t video = (uintptr_t)arg3;
+        uintptr_t video = (uintptr_t)notify_data;
         uintptr_t core = regtrace_resolve_core_dev();
 
         /* only once tisp_main_init seeded the core copy (attr set), as the open init order needs */
@@ -49872,7 +49872,7 @@ int32_t tx_isp_notify(int32_t arg1, int32_t arg2, int32_t arg3)
 
             t40_core_sync_sensor_video(core, ch < 2U ? ch : 0U, video);
         }
-        return regtrace_sync_sensor_video_to_vic((void *)(uintptr_t)arg3, -1);
+        return regtrace_sync_sensor_video_to_vic((void *)(uintptr_t)notify_data, -1);
     }
 #endif
 
@@ -49900,7 +49900,7 @@ int32_t tx_isp_notify(int32_t arg1, int32_t arg2, int32_t arg3)
                 if (ioctl_fn == 0) {
                     result = enoioctlcmd;
                 } else {
-                    int32_t call_result = ((int32_t (*)(void *, int32_t, int32_t))ioctl_fn)(subdev, arg2, arg3);
+                    int32_t call_result = ((int32_t (*)(void *, int32_t, int32_t))ioctl_fn)(subdev, notify_event, notify_data);
                     result = call_result;
                     if (call_result == 0) {
                         result = 0;
@@ -49920,7 +49920,7 @@ int32_t tx_isp_notify(int32_t arg1, int32_t arg2, int32_t arg3)
                 if (ioctl_fn == 0) {
                     result = enoioctlcmd;
                 } else {
-                    int32_t call_result = ((int32_t (*)(void *, int32_t, int32_t))ioctl_fn)(subdev, arg2, arg3);
+                    int32_t call_result = ((int32_t (*)(void *, int32_t, int32_t))ioctl_fn)(subdev, notify_event, notify_data);
                     result = call_result;
                     if (call_result == 0) {
                         result = 0;
@@ -50759,13 +50759,13 @@ static int32_t t40_get_awb_algo_handle(uint32_t user, uint32_t idx)
  * waited on ae_algo_comp[0] for both indices and lost the 14 unaligned (swl/swr) stores into the
  * block.  OEM: wait for ae_algo_comp[idx] (16-byte completion), clear info+8 (1994 bytes), fill the AE
  * statistics at info+8, then the exposure words at info+1946..2001 and copy 2002 bytes to user. */
-static int32_t t40_get_ae_algo_handle(uintptr_t a0, uint32_t user, uint32_t idx)
+static int32_t t40_get_ae_algo_handle(uintptr_t core_addr, uint32_t user, uint32_t idx)
 {
     static const uint16_t cur_off[2] = { 732, 736 };
     static const uint16_t win_off[2] = { 384, 480 };
     uint32_t ei[56];            /* OEM sp+24..sp+247 */
     uint32_t w[14];
-    char *core = (char *)(uintptr_t)*(uint32_t *)((char *)a0 + 268);
+    char *core = (char *)(uintptr_t)*(uint32_t *)((char *)core_addr + 268);
     char *info;
     char *attr;
     int k;
@@ -50826,18 +50826,18 @@ int32_t tx_isp_get_ae_algo_handle_sec_isra_26(uintptr_t core_addr, uint32_t hand
 #ifndef REGTRACE_KERNEL_TREE_BUILD
 int32_t tx_isp_set_ae_algo_open_isra_28(void* arg1, int32_t arg2) __asm__("tx_isp_set_ae_algo_open.isra.28");
 #endif
-int32_t tx_isp_set_ae_algo_open_isra_28(void* arg1, int32_t arg2)
+int32_t tx_isp_set_ae_algo_open_isra_28(void* core_arg, int32_t user_addr)
 {
     /* #agg54: hand translation of OEM tx_isp_set_ae_algo_open.isra.28 (SDK 1.3.1 0x115f8..0x11874).
      * u[] = the 136-byte user struct at sp+24.  The lift compared u[0] with the address of a data blob
      * (always "version error"), took the channel from core+268 instead of u[1] and dropped every value
      * OEM writes back into u[] before copy_to_user. */
-    uintptr_t core = (uintptr_t)*(void **)((char *)arg1 + 0x10c);
+    uintptr_t core = (uintptr_t)*(void **)((char *)core_arg + 0x10c);
     uint32_t u[34];
     uintptr_t slot, attr;
     uint32_t ch;
 
-    if (private_copy_from_user((int32_t)(uintptr_t)u, arg2, sizeof(u)) != 0) {
+    if (private_copy_from_user((int32_t)(uintptr_t)u, user_addr, sizeof(u)) != 0) {
         isp_printf(2, "[%s %d] [ %s:%d ] copy from user error\n", "tx_isp_set_ae_algo_open", 1540, "tx_isp_set_ae_algo_open", 1540);
         return -14;
     }
@@ -50885,7 +50885,7 @@ int32_t tx_isp_set_ae_algo_open_isra_28(void* arg1, int32_t arg2)
     } else {
         u[6] = system_reg_read((ch + 256) << 7) & 0xffff;
     }
-    if (private_copy_to_user(arg2, (int32_t)(uintptr_t)u, sizeof(u)) != 0) {
+    if (private_copy_to_user(user_addr, (int32_t)(uintptr_t)u, sizeof(u)) != 0) {
         isp_printf(2, "[%s %d] [ %s:%d ] copy to user error\n", "tx_isp_set_ae_algo_open", 1601, "tx_isp_set_ae_algo_open", 1601);
         return -14;
     }
@@ -58714,14 +58714,14 @@ int64_t tisp_sec_init(uintptr_t sec_ctx, uint32_t sec_arg)
  * Deviation: the open loader (regtrace_tiziano_load_parameters_safe) has no per-bin module masks; it
  * marks every module in the status block, so the masks are taken from the status words it wrote.  It
  * also loads the configured bin path, not attr->name (gap of the open loader, see the README). */
-uint32_t tisp_core_switch_bin(int32_t arg1, int32_t *arg2)
+uint32_t tisp_core_switch_bin(int32_t bank, int32_t *bin_attr)
 {
     const uint32_t *st;
     uint32_t mask[2] = { 0, 0 };
     uint32_t ret;
 
-    ret = tiziano_load_parameters((uint32_t)arg1, 0, (uintptr_t)arg2);
-    st = (const uint32_t *)(uintptr_t)(arg1 == 0 ? tparams_status : 0);   /* tparams_status[vinum] */
+    ret = tiziano_load_parameters((uint32_t)bank, 0, (uintptr_t)bin_attr);
+    st = (const uint32_t *)(uintptr_t)(bank == 0 ? tparams_status : 0);   /* tparams_status[vinum] */
     if (ret != 0 || !st) {
         isp_printf(2, "[%s %d] [[ %s:%d ]] no bin file on the system!!!\n", "tisp_core_switch_bin", 1059, "tisp_core_switch_bin", 1059);
         return ret ? ret : 0xffffffffU;
@@ -58755,7 +58755,7 @@ uint32_t tisp_core_switch_bin(int32_t arg1, int32_t *arg2)
      * #142: possible again since tisp_tstp_reg_cfg is a hand translation (the lift never returned:
      * it looped with a0 = (a0 + 0x600) << 8 + 0x2a0 until the 4th pass wrote ISP base + 0xa8a8a000 =
      * 0x5bd8a000) and the deinits clear their pointer. */
-    if (arg1 == 0) {
+    if (bank == 0) {
         tisp_tstp_main_deinit();
         tisp_tstp_main_init();
     } else {
@@ -63339,8 +63339,8 @@ int64_t tisp_ae_get_statistics(uintptr_t stat_addr, uintptr_t ctx_addr)
 {
     const struct t40_ae_ori_words *ctx = (const struct t40_ae_ori_words *)ctx_addr;
     const uint16_t *tbl = (const uint16_t *)(uintptr_t)ctx->stat_tab;
-    uint32_t cols = tbl[3];                 /* lhu t5,6(v0) */
-    uint32_t rows = tbl[1];                 /* lhu t8,2(v0) */
+    uint32_t cols = tbl[3];                 /* lhu t5,6(ctrl_flag) */
+    uint32_t rows = tbl[1];                 /* lhu t8,2(ctrl_flag) */
     uint8_t *flag = (uint8_t *)(uintptr_t)ctx->stat_mode;
     uintptr_t d0, d1, d2, d3, d4, d5;       /* a3, t0, t1, t2, t3, t4 */
     uintptr_t src;
@@ -63348,23 +63348,23 @@ int64_t tisp_ae_get_statistics(uintptr_t stat_addr, uintptr_t ctx_addr)
 
     if (!regtrace_is_kernel_ptr((void *)tbl) || !regtrace_is_kernel_ptr((void *)flag))
         return 0;
-    *flag = (uint8_t)((*(uint32_t *)(stat_addr + 12) >> 28) & 3);   /* ext v0,v0,0x1c,0x2 ; sb */
+    *flag = (uint8_t)((*(uint32_t *)(stat_addr + 12) >> 28) & 3);   /* ext ctrl_flag,ctrl_flag,0x1c,0x2 ; sb */
     if (*flag == 0) {
-        uint8_t *v0 = (uint8_t *)(uintptr_t)ctx->upd_160;
+        uint8_t *ctrl_flag = (uint8_t *)(uintptr_t)ctx->upd_160;
         d0 = ctx->st0_w0;  d1 = ctx->st0_w1;
         d2 = ctx->st0_w2;  d3 = ctx->st0_w3;
         d4 = ctx->st0_w4; d5 = ctx->st0_w5;
-        if (regtrace_is_kernel_ptr((void *)v0) && *v0 == 1) {        /* 0x24af8..0x24b0c */
+        if (regtrace_is_kernel_ptr((void *)ctrl_flag) && *ctrl_flag == 1) {        /* 0x24af8..0x24b0c */
             *(uint16_t *)((uintptr_t)ctx->stat_cfg + 2) = 0;
-            *v0 = 0;
+            *ctrl_flag = 0;
         }
     } else {
-        uint8_t *v0 = (uint8_t *)(uintptr_t)ctx->upd_188;
+        uint8_t *ctrl_flag = (uint8_t *)(uintptr_t)ctx->upd_188;
         d0 = ctx->st1_w0; d1 = ctx->st1_w1;
         d2 = ctx->st1_w2; d3 = ctx->st1_w3;
         d4 = ctx->st1_w4; d5 = 0;
-        if (regtrace_is_kernel_ptr((void *)v0))
-            *v0 = 1;                                                  /* sb v1,0(v0) */
+        if (regtrace_is_kernel_ptr((void *)ctrl_flag))
+            *ctrl_flag = 1;                                                  /* sb unused_flag,0(ctrl_flag) */
     }
     if (!regtrace_is_kernel_ptr((void *)d0) || !regtrace_is_kernel_ptr((void *)d1) ||
         !regtrace_is_kernel_ptr((void *)d2) || !regtrace_is_kernel_ptr((void *)d3) ||
@@ -63372,7 +63372,7 @@ int64_t tisp_ae_get_statistics(uintptr_t stat_addr, uintptr_t ctx_addr)
         return 0;
     for (r = 0; r < rows; r++) {                                      /* 0x24b2c sltu t7,t8 */
         src = stat_addr + r * (cols << 4);                                   /* t9 = t5 << 4 */
-        for (c = 0; c < cols; c++, src += 16) {                       /* t5 = cols << 2, v1 += 4 */
+        for (c = 0; c < cols; c++, src += 16) {                       /* t5 = cols << 2, unused_flag += 4 */
             uint32_t w0 = *(uint32_t *)(src + 0);
             uint32_t w1 = *(uint32_t *)(src + 4);
             uint32_t w2 = *(uint32_t *)(src + 8);
