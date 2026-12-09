@@ -4,6 +4,31 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-09: T41 IVDC reload robustness: bounded reset wait, 0x5c clear, quiesce before clock-off (openimp #1262, #1261 B; beyond vendor, user OK 2026-12-09)
+
+- `driver/t41/tx_isp_t41_recovered.c` `ivdc_core_ops_init`: the direct-mode reset wait (stock 1.2.5 ko bdcff560
+  0xcd88..0xcddc, endless) now gives up after 20 ms with an error line and -EIO; IVDC 0x5c bit 0 (written to 1 by the
+  memory-mode init, stock 0xcd64) is cleared before the reset. #1257 proof2 hung with 0x00 = 1 and 0x5c = 1.
+- `ivdc_slake_module` / `tx_isp_ivdc_remove`: in direct mode the IVDC IRQ mask is set to 0 and the block reset
+  0x00 = 3 (as libimp does at init; #1278 showed it ends an open encoder read) runs with a bounded wait before
+  the clocks go off (stock slake 0xcf64 only disables the clocks). Restoring a ko after a direct session WDT-reset
+  the cam 10/10 (#1261 comment 2026-12-07).
+- Host guard `tests/check_t41_ivdc_reset_1262.sh` (structure + `t41_ivdc_reset_wait` run against a fake register
+  file + 2 mutations). Device proof owed (.34 after #1283): memory session then direct_mode=1 load, and 10
+  direct-session ko reloads, 0 WDT. docs/BEYOND_VENDOR.md row added.
+
+## 2026-12-09: T41 quiet console: load/stream-on progress lines only with t41_runtime_trace=1 (openimp #1261)
+
+- `driver/t41/tx_isp_t41_recovered.c`: 168 unconditional `printk(KERN_WARNING/KERN_INFO)`/`pr_info` progress lines
+  (mipi-on, ispcore stream, video-link, set-fmt, streamon, tisp-load, MSCA readback, capture snapshot, IRQ thread, ...)
+  now go through the existing `t41_note()` gate: logged only with `t41_runtime_trace=1`, except a note that reports a
+  non-zero `ret=`/`fail=` (still a warning). 77 real warnings/errors (refused, failed, timeout, stale sensor, guards,
+  RAW ring, MSCA latch dump, selftests and diag-gated lines) stay as they were. Cause: at the default console level 7
+  every warning goes synchronously to the 115200 UART; a load or stream-on printed ~100 lines and two runtime insmods
+  WDT-reset the camera in `console_unlock` (same signature as #1284). The vendor ko prints almost nothing there
+  (vendor-equal). Object compare: 78 functions differ only in the printk -> t41_note call (normalized compare), the
+  rest is data-offset shift. Device proof owed (.34, 10 runtime insmods at the default console level, 0 WDT).
+
 ## 2026-12-09: T21 de-lift: 6 forward-skip gotos as `if` (openimp #1288; no behaviour change)
 
 - `driver/t21/tx_isp_t21_recovered.c`: same mechanical class as T23/T41 (LIFT_LIKELY). Goto lines 134 -> 128;

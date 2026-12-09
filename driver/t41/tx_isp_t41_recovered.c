@@ -2175,6 +2175,11 @@ MODULE_PARM_DESC(t41_isr_counts, "per-index irq_func_cb call counters (hard-wire
  * KERN_INFO and only logged with t41_runtime_trace=1; a note whose text
  * reports a non-zero "ret=" or "fail=" value is still logged as a warning.
  * Real errors keep using printk(KERN_WARNING/KERN_ERR) directly.
+ * openimp #1261: the remaining ~170 load/stream-on/set-fmt/IRQ progress
+ * lines went through t41_note too.  At the default console level 7 every
+ * KERN_WARNING line is written synchronously to the 115200 UART; a load or
+ * stream-on printed ~100 of them and the camera WDT-reset in console_unlock
+ * (#1261, #1284).  The vendor ko prints almost nothing there.
  */
 static __printf(1, 2) void t41_note(const char *fmt, ...);
 /* defined at the end of the file: its use of t41_runtime_trace must not
@@ -7179,7 +7184,7 @@ static void regtrace_patch_relocated_data(void)
     ((struct file_operations *)fs_channel_ops)->open = frame_channel_open;
     ((struct file_operations *)fs_channel_ops)->release =
         (int (*)(struct inode *, struct file *))frame_channel_release;
-    pr_info("t41: fops layout open=%zu release=%zu ioctl=%zu size=%zu; file private_data=%zu size=%zu\n",
+    t41_note("t41: fops layout open=%zu release=%zu ioctl=%zu size=%zu; file private_data=%zu size=%zu\n",
             offsetof(struct file_operations, open),
             offsetof(struct file_operations, release),
             offsetof(struct file_operations, unlocked_ioctl),
@@ -9771,7 +9776,7 @@ int64_t vic_frame_channel_streamoff(uintptr_t a0)
 	if (isp_bypass_graph) {
 		volatile uint32_t *r = t41_vic_regs(vic);
 
-		printk(KERN_WARNING
+		t41_note(
 		       "t41: bypass VIC streamoff ctl=%#x st=%#x/%#x mask=%#x/%#x sel=%#x dma=%#x size=%#x stride=%#x addr=%#x/%#x frames=%u mdma=%u/%u queued=%d\n",
 		       r[0], r[0x1e0 / 4], r[0x1e4 / 4], r[0x1e8 / 4], r[0x1ec / 4],
 		       r[0x1ac / 4], r[0x300 / 4], r[0x304 / 4], r[0x310 / 4],
@@ -9870,7 +9875,7 @@ static int t41_bypass_input_start(void)
 		t41_sensor_fps_reapply();
 	if (!ret && (t41_late_start_mask & 0x20))
 		ret = t41_start_isp_fw_thread_late();
-	printk(KERN_WARNING "t41: bypass input start mask=%#x ret=%d\n",
+	t41_note("t41: bypass input start mask=%#x ret=%d\n",
 	       t41_late_start_mask, ret);
 	tx_isp_t41_capture_start_end(t41_video_stream_vinum,
 				     ret == -ENOIOCTLCMD ? 0 : ret);
@@ -12991,7 +12996,7 @@ int32_t subdev_sensor_ops_set_input(void* arg1, int32_t* arg2, int32_t arg3)
                *(uint32_t *)(sensor + 784));
     WRITE_ONCE(t41_mdns_input_height[vinum],
                *(uint32_t *)(sensor + 788));
-    printk(KERN_WARNING
+    t41_note(
            "t41: set-input MDNS layout vinum=%u %ux%u\n",
            vinum, READ_ONCE(t41_mdns_input_width[vinum]),
            READ_ONCE(t41_mdns_input_height[vinum]));
@@ -14826,7 +14831,7 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t a0, uint32_t a1)
     attr = *(uintptr_t *)(video + 52);
     destination = (void *)(csi + 276 + sensor_id * 96);
     memcpy(destination, (void *)video, 96);
-    printk(KERN_WARNING
+    t41_note(
            "t41: csi-sync video=%p attr=%p info=%p sensor=%u dst=%p copied-attr=%p\n",
            (void *)video, (void *)attr, (void *)info, sensor_id,
            destination, *(void **)((char *)destination + 52));
@@ -14868,7 +14873,7 @@ int32_t mipi_phy_stream_on(const void *arg1, int32_t *arg2)
         return 0;
 
     if (t41_defer_csi_start) {
-        printk(KERN_WARNING
+        t41_note(
                "t41: CSI receiver start deferred until "
                "frame buffers are active vinum=%u state=%u\n",
                vinum, state);
@@ -14878,7 +14883,7 @@ int32_t mipi_phy_stream_on(const void *arg1, int32_t *arg2)
     attr = *(char **)(csi + vinum * 0x60 + 0x148);
     csi_regs = *(char **)(csi + 0xe8);
     phy_regs = *(char **)(csi + 0x190);
-    printk(KERN_WARNING
+    t41_note(
            "t41: mipi-on csi=%p vinum=%u state=%u attr=%p csi-regs=%p phy-regs=%p\n",
            csi, vinum, state, attr, csi_regs, phy_regs);
     if (!t41_kernel_data_ptr(attr) || !t41_kernel_data_ptr(csi_regs) ||
@@ -14886,7 +14891,7 @@ int32_t mipi_phy_stream_on(const void *arg1, int32_t *arg2)
         return -EINVAL;
 
     dbus_type = *(uint32_t *)(attr + 0x14);
-    printk(KERN_WARNING
+    t41_note(
            "t41: mipi-on attr dbus=%u lanes=%u clock=%u settle-control=%u active=%u\n",
            dbus_type, (uint32_t)*(uint8_t *)(attr + 0x29),
            *(uint32_t *)(attr + 0x1c), *(uint32_t *)(attr + 0x40),
@@ -14944,16 +14949,16 @@ int32_t mipi_phy_stream_on(const void *arg1, int32_t *arg2)
     writel(0xffffffff, csi_regs + 0x08);
     writel(0xffffffff, csi_regs + 0x0c);
     writel(0xffffffff, csi_regs + 0x10);
-    printk(KERN_WARNING
+    t41_note(
            "t41: mipi-on csi reset writes complete\n");
     private_mdelay(1);
-    printk(KERN_WARNING
+    t41_note(
            "t41: mipi-on initial delay complete\n");
 
     if (*(uint32_t *)(csi + 0x19c) == 0) {
         writel(0, csi_regs + 0x0c);
         private_msleep(1);
-        printk(KERN_WARNING
+        t41_note(
                "t41: mipi-on receiver disabled\n");
         writel((uint32_t)*(uint8_t *)(attr + 0x29) - 1,
                csi_regs + 0x04);
@@ -14961,25 +14966,25 @@ int32_t mipi_phy_stream_on(const void *arg1, int32_t *arg2)
         writel(0xffffffff, csi_regs + 0x28);
         writel(0xffffffff, csi_regs + 0x2c);
         writel(dbus_type, csi_regs + 0x0c);
-        printk(KERN_WARNING
+        t41_note(
                "t41: mipi-on receiver configured\n");
         __private_spin_lock_irqsave(
             (uint32_t)(uintptr_t)(csi + 0x188),
             (uintptr_t)&flags);
         ++*(uint32_t *)(csi + 0x19c);
         private_spin_unlock_irqrestore(csi + 0x188, flags);
-        printk(KERN_WARNING
+        t41_note(
                "t41: mipi-on active count incremented\n");
     }
 
     private_mdelay(1);
-    printk(KERN_WARNING
+    t41_note(
            "t41: mipi-on receiver delay complete\n");
     writel(0x7d, phy_regs + 0x400);
     writel(0x3f, phy_regs + 0x528);
     writel(0x3f, phy_regs + 0x5a8);
     writel(0x3f, phy_regs + 0x628);
-    printk(KERN_WARNING
+    t41_note(
            "t41: mipi-on phy timing writes complete\n");
 
     if (*(uint32_t *)(attr + 0x40) == 0) {
@@ -19033,7 +19038,7 @@ static int t41_tuning_ae_expr_set(unsigned int channel, uintptr_t user_ptr)
     WRITE_ONCE(t41_ae_man_again, limits.again_manual ? limits.again_value : 0);
     WRITE_ONCE(t41_ae_man_dgain_cap, limits.max_dgain_manual ? limits.max_dgain : 0);
     WRITE_ONCE(t41_ae_man_freeze, limits.freeze);
-    printk(KERN_WARNING
+    t41_note(
            "t41: AE caps integration=%u again=%u manual freeze=%u it=%u again=%u dgaincap=%u (0=auto)\n",
            limits.max_integration, limits.max_again_x1024, limits.freeze,
            t41_ae_man_it, t41_ae_man_again, t41_ae_man_dgain_cap);
@@ -19141,7 +19146,7 @@ static int t41_tuning_ae_scence(unsigned int channel, unsigned int is_get,
         WRITE_ONCE(t41_ae_comp, comp);
         if (vinfo)
             tisp_s_ae_scence_attr(channel, (uintptr_t)buffer);
-        printk(KERN_WARNING
+        t41_note(
                "t41: AE target comp=%u en=%u\n",
                comp, comp_en);
         return 0;
@@ -19211,7 +19216,7 @@ static int t41_tuning_csc(unsigned int channel, unsigned int is_get,
                          *(uint32_t *)(void *)(cinfo + 136), 1);
     ret2 = t41_bcsh_update(*(uint32_t *)(void *)(binfo + 312),
                            *(uint32_t *)(void *)(binfo + 320), 1);
-    printk(KERN_WARNING "t41: csc version %d ccm=%d bcsh=%d\n",
+    t41_note("t41: csc version %d ccm=%d bcsh=%d\n",
            version, ret, ret2);
     return ret ? ret : ret2;
 }
@@ -19264,7 +19269,7 @@ static int t41_tuning_ccm(unsigned int channel, unsigned int is_get,
     ret = t41_ccm_update(ct, ev, 1);
     ret2 = t41_bcsh_update(*(uint32_t *)(void *)(binfo + 312),
                            *(uint32_t *)(void *)(binfo + 320), 1);
-    printk(KERN_WARNING "t41: ccm attr manual=%u sat=%u ccm=%d bcsh=%d\n",
+    t41_note("t41: ccm attr manual=%u sat=%u ccm=%d bcsh=%d\n",
            man.manual, man.sat, ret, ret2);
     return ret ? ret : ret2;
 }
@@ -19335,7 +19340,7 @@ static int t41_tuning_gamma(unsigned int channel, unsigned int is_get,
     ret = tisp_gamma_strength_transform(0);
     if (ret >= 0)
         ret = tisp_gamma_write_lut_rgb(0);
-    printk(KERN_WARNING "t41: gamma attr type=%u fixed=%u ret=%d\n",
+    t41_note("t41: gamma attr type=%u fixed=%u ret=%d\n",
            *(uint32_t *)(void *)buf, info[T41_GAMMA_INFO_FIXED], ret);
 out:
     mutex_unlock(&t41_tmo_map_lock);
@@ -19393,7 +19398,7 @@ static int t41_tuning_module_control(unsigned int channel, unsigned int is_get,
     if (!ret && ((old ^ top) & (BIT(7) | BIT(21))))
         ret = (int)tisp_lce_top_change_state(0);
     mutex_unlock(&t41_modctl_lock);
-    printk(KERN_WARNING "t41: module control %#x -> %#x ret=%d\n",
+    t41_note("t41: module control %#x -> %#x ret=%d\n",
            old & T41_MODCTL_KEY_MASK, top & T41_MODCTL_KEY_MASK, ret);
     return ret < 0 ? ret : 0;
 }
@@ -19442,7 +19447,7 @@ static int t41_dpc_ratio_apply(unsigned int ratio)
     if (!ret)
         WRITE_ONCE(t41_dpc_gain, ~0U);	/* tone worker re-interpolates */
     mutex_unlock(&t41_dpc_ratio_lock);
-    printk(KERN_WARNING "t41: DPC ratio %u ret=%d\n", ratio, ret);
+    t41_note("t41: DPC ratio %u ret=%d\n", ratio, ret);
     return ret ? -EINVAL : 0;
 }
 
@@ -19556,7 +19561,7 @@ static int t41_tuning_module_ratio(unsigned int channel, unsigned int is_get,
     }
     if (!pending)
         return 0;
-    printk(KERN_WARNING
+    t41_note(
            "t41: module ratio sinter=%u/%u temper=%u/%u\n",
            units[0].en, units[0].ratio, units[1].en, units[1].ratio);
     /* MDNS is outside the gain fanout: apply TEMPER here (stock
@@ -19797,7 +19802,7 @@ static void t41_hvflip_reapply(void)
                "mode=%d failed (%u/%u writes) ret=%d; not retried\n",
                t41_hvflip_desired, done, writes, ret);
     else if (!ret)
-        printk(KERN_INFO
+        t41_note(
                "t41: hvflip re-applied after sensor "
                "start mode=%d\n", t41_hvflip_desired);
     t41_hvflip_reapply_failed = ret != 0;
@@ -20103,7 +20108,7 @@ static int t41_tuning_switch_bin(unsigned int channel, unsigned int is_get,
     /* The re-apply request and both waits follow after the ioctl released
      * t41_tuning_mutex (t41_switch_bin_finish): up to 2 x 1 s of msleep must
      * not block every other tuning ioctl of the application. */
-    printk(KERN_WARNING
+    t41_note(
            "t41: switch-bin channel=%u path=%s size=%zu night=%u dnw=%#x\n",
            channel, path, size, info.night_off, info.dnw);
     t41_switch_bin_post.armed = true;
@@ -20189,7 +20194,7 @@ static int t41_sensor_fps_reapply(void)
     event_arg[1] = fps;
     ret = ispcore_sensor_ops_ioctl((uintptr_t)ispcore_sd, 0x0200000aU,
                                    (uintptr_t)event_arg);
-    printk(KERN_WARNING "t41: sensor fps %u/%u re-applied after stream-on ret=%d vts %u -> %u\n",
+    t41_note("t41: sensor fps %u/%u re-applied after stream-on ret=%d vts %u -> %u\n",
            fps >> 16, fps & 0xffffU, ret, old_vts, *(uint16_t *)(void *)(attr + 182));
     return ret;
 }
@@ -20235,9 +20240,9 @@ static int t41_tuning_sensor_fps_set(unsigned int channel, uint32_t fps)
     }
     *(uint32_t *)(void *)(video + 68) = fps;
     *(uint32_t *)(void *)(tisp_par_info_storage + 48) = fps;
-    printk(KERN_WARNING "t41: sensor fps %u/%u applied, vts %u -> %u\n",
+    t41_note("t41: sensor fps %u/%u applied, vts %u -> %u\n",
            fps >> 16, fps & 0xffffU, old_vts, *(uint16_t *)(void *)(attr + 182));
-    printk(KERN_INFO "t41: sensor fps %u/%u vts %u->%u\n",
+    t41_note("t41: sensor fps %u/%u vts %u->%u\n",
            fps >> 16, fps & 0xffffU, old_vts,
            *(uint16_t *)(void *)(attr + 182));
     return 0;
@@ -21111,7 +21116,7 @@ static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, u
                                    sizeof(request)))
             return -EFAULT;
         if (t41_runtime_trace && trace_count++ < 32)
-            printk(KERN_WARNING
+            t41_note(
                    "t41: isp-m0 control value=0x%x "
                    "get=%u id=0x%x aux=0x%x\n",
                    request.channel, request.is_get, request.id,
@@ -21425,7 +21430,7 @@ static int64_t isp_core_tunning_unlocked_ioctl_body(uintptr_t a0, uint32_t a1, u
             if (target)
                 WRITE_ONCE(t41_ae_target_q8, target);
             WRITE_ONCE(t41_ae_calibrated_metering, target == 0);
-            printk(KERN_WARNING
+            t41_note(
                    "t41: live AE target=%u Q8 (0=calibrated)\n",
                    target);
             return 0;
@@ -21880,7 +21885,7 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 #undef T41_DN_STEP
 	t41_dn_bank_ret = ret;
 	t41_dn_bank_count++;
-	printk(KERN_WARNING "t41: dn bank %s applied mask=%#x ret=%d ev=%llu\n",
+	t41_note("t41: dn bank %s applied mask=%#x ret=%d ev=%llu\n",
 	       mode ? "night" : "day", m, ret, (unsigned long long)ev);
 }
 
@@ -21926,7 +21931,7 @@ static void t41_apply_pending_day_night(char *core)
             schedule_work(&t41_dn_bank_work);
     }
     if (ret == TX_ISP_DAYNIGHT_SWITCH)
-        printk(KERN_WARNING
+        t41_note(
                "t41: applied running-mode=%u csc=%#x "
                "notify-ret=%d\n",
                mode, mode ? t41_daynight_registers.night_fill :
@@ -23219,7 +23224,7 @@ int32_t isp_irq_thread_handle(int32_t arg1, void *arg2)
         return IRQ_NONE;
 
     if (trace_count < 16)
-        printk(KERN_WARNING
+        t41_note(
                "t41: irq thread enter info=%p owner=%p\n",
                irq_info, owner);
 
@@ -23246,13 +23251,13 @@ int32_t isp_irq_thread_handle(int32_t arg1, void *arg2)
         handler = *(void **)((char *)core_ops + 0x28);
         if (t41_kernel_data_ptr((void *)handler)) {
             if (trace_count < 16)
-                printk(KERN_WARNING
+                t41_note(
                        "t41: irq thread call slot=0x%x "
                        "subdev=%p handler=%p\n",
                        (unsigned int)(slot - owner), subdev, handler);
             handler(subdev, 0);
             if (trace_count < 16)
-                printk(KERN_WARNING
+                t41_note(
                        "t41: irq thread return slot=0x%x\n",
                        (unsigned int)(slot - owner));
         }
@@ -24753,6 +24758,44 @@ ivdc_core_interrupt_service_routine0x180:
     return 0;
 }
 
+/*
+ * Beyond vendor (openimp #1262, #1261 B; user OK 2026-12-09): the stock reset
+ * wait (1.2.5 ko bdcff560 0xcd88..0xcddc) never ends when the IVDC reset does
+ * not complete; bound it to 20 ms.  t41_ivdc_quiesce() runs before slake turns
+ * the IVDC clocks off (stock 0xd014): IRQ mask 0 and a bounded block reset
+ * (0x00 = 3, as libimp does at init) end a read the encoder still has open.
+ */
+#define T41_IVDC_RESET_SPINS 2000U	/* x 10 us */
+
+static int t41_ivdc_reset_wait(volatile uint32_t *regs)
+{
+	unsigned int n;
+
+	for (n = 0; regs[0] & 1U; n++) {
+		if (n >= T41_IVDC_RESET_SPINS)
+			return -ETIMEDOUT;
+		regs[0x70 / 4] = 0x30;
+		regs[0x88 / 4] = 0x30;
+		udelay(10);
+	}
+	return 0;
+}
+
+static void t41_ivdc_quiesce(void *priv)
+{
+	volatile uint32_t *regs;
+
+	if (!priv || *(uint32_t *)((char *)priv + 0x1b0) < 3 || !direct_mode)
+		return;
+	regs = *(volatile uint32_t **)((char *)priv + 0x110);
+	if (!regs)
+		return;
+	regs[0x40 / 4] = 0;
+	regs[0] = 3;
+	if (t41_ivdc_reset_wait(regs))
+		printk(KERN_WARNING "t41: ivdc quiesce: block reset not done after 20 ms\n");
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ed58 origin=fragment_seed original=ivdc_core_ops_init */
 int64_t ivdc_core_ops_init(uintptr_t a0, uintptr_t a1)
 {
@@ -24823,8 +24866,16 @@ ivdc_core_ops_init0x68:
     *(uint32_t *)((char *)v0 + 256) = a1;
     v0 = *(uint32_t *)((char *)s0 + 272);
     a1 = 48;
+    /* #1262: 0x5c = 1 left by a memory-mode init blocks the reset */
+    if (*(volatile uint32_t *)((char *)v0 + 92) & 1U)
+        *(volatile uint32_t *)((char *)v0 + 92) = 0;
     *(uint32_t *)((char *)v0 + 0) = a0;
     a0 = *(uint32_t *)((char *)s0 + 272);
+    if (t41_ivdc_reset_wait((volatile uint32_t *)a0)) {
+        printk(KERN_WARNING "t41: ivdc: reset not done after 20 ms (0x00=%#x 0x5c=%#x), direct mode not started\n",
+               ((volatile uint32_t *)a0)[0], ((volatile uint32_t *)a0)[0x5c / 4]);
+        return -EIO;
+    }
 
 ivdc_core_ops_init0xc0:
     v0 = *(uint32_t *)((char *)a0 + 0);
@@ -25062,6 +25113,7 @@ int32_t ivdc_slake_module(uintptr_t arg1)
 
 	if (*(uint32_t *)((char *)ivdc + 0x1b0) == 1)
 		return 0;
+	t41_ivdc_quiesce(ivdc);	/* #1261 B, beyond vendor */
 	if (*(uint32_t *)((char *)ivdc + 0x1b0) >= 3)
 		ivdc_core_ops_init(arg1, (uintptr_t)stop);
 
@@ -25204,7 +25256,7 @@ int ivdc_pad_event_handle(int32_t * arg1, int arg2, void * arg3) {
     struct t41_ivdc_pad_view *pad = (struct t41_ivdc_pad_view *)arg1;
     if (arg2 == TX_ISP_FRAME_EVENT_GET_FORMAT || arg2 == TX_ISP_FRAME_EVENT_SET_FORMAT ||
         arg2 == TX_ISP_FRAME_EVENT_STREAM_ON || arg2 == TX_ISP_FRAME_EVENT_QUEUE_BUFFER)
-        printk(KERN_WARNING
+        t41_note(
                "t41: ivdc pad event=%08x pad=%p "
                "enabled=%d owner=%p data=%p\n",
                arg2, arg1, arg1 ? pad->enabled : -1,
@@ -25512,7 +25564,7 @@ int32_t fs_activate_module(uintptr_t fs_arg)
 			return -1;
 		}
 		channel->state = 2;
-		printk(KERN_WARNING "t41: fs-activate channel=%u state=2 ptr=%p\n", i, channel);
+		t41_note("t41: fs-activate channel=%u state=2 ptr=%p\n", i, channel);
 	}
 	fs->initialized = 2;
 	t41_note("t41: fs-activate exit state=2\n");
@@ -27232,7 +27284,7 @@ int t41_frame_channel_reqbufs_clean(void *channel, void __user *user_req)
     *(uint32_t *)((char *)channel + 0x4c) =
         *(uint32_t *)((char *)channel + 0x254);
     memcpy((char *)channel + 0x50, (char *)channel + 0x258, 0x30);
-    printk(KERN_WARNING
+    t41_note(
            "t41: reqbufs clean channel=%u count=%u "
            "type=%u memory=%u buffer_size=%u\n",
            *(uint32_t *)((char *)channel + 0x2dc), allocated,
@@ -27355,7 +27407,7 @@ int t41_frame_channel_qbuf_clean(void *channel, void __user *user_buf)
             t41_isp_irq_trace_epoch++;
         if ((!ret || ret == -ENOIOCTLCMD) && channel_bit)
             t41_late_link_replay_mask |= channel_bit;
-        printk(KERN_WARNING
+        t41_note(
                "t41: qbuf late-link replay channel=%u "
                "index=%u buffers=%u ret=%d mask=%#x\n",
                channel_index, index, replayed, ret,
@@ -27605,7 +27657,7 @@ int t41_frame_channel_streamon_clean(void *channel, void __user *user_type)
             ~(1U << *(uint32_t *)((char *)channel + 0x2dc));
 
     node = *(char **)((char *)channel + 0x21c);
-    printk(KERN_WARNING
+    t41_note(
            "t41: streamon begin channel=%p id=%u "
            "head=%p first=%p queued=%u allocated=%u remote=%p\n",
            channel, *(uint32_t *)((char *)channel + 0x2dc),
@@ -27616,7 +27668,7 @@ int t41_frame_channel_streamon_clean(void *channel, void __user *user_type)
     while (node != (char *)channel + 0x21c) {
         char *buffer = node - 0x58;
 
-        printk(KERN_WARNING
+        t41_note(
                "t41: streamon enqueue iteration=%u "
                "node=%p buffer=%p next=%p state=%u\n",
                iteration, node, buffer, *(void **)(buffer + 0x58),
@@ -27627,15 +27679,15 @@ int t41_frame_channel_streamon_clean(void *channel, void __user *user_type)
         node = *(char **)(buffer + 0x58);
         iteration++;
     }
-    printk(KERN_WARNING
+    t41_note(
            "t41: streamon buffers handed off count=%u\n",
            iteration);
-    printk(KERN_WARNING
+    t41_note(
            "t41: streamon remote event begin remote=%p\n",
            *(void **)((char *)channel + 0x2d8));
     ret = tx_isp_send_event_to_remote(
         *(void **)((char *)channel + 0x2d8), TX_ISP_FRAME_EVENT_STREAM_ON, NULL);
-    printk(KERN_WARNING
+    t41_note(
            "t41: streamon remote event returned ret=%d\n",
            ret);
     if (ret && ret != -ENOIOCTLCMD) {
@@ -27648,7 +27700,7 @@ int t41_frame_channel_streamon_clean(void *channel, void __user *user_type)
         t41_deferred_video_link < 0)
         t41_late_link_replay_mask |=
             1U << *(uint32_t *)((char *)channel + 0x2dc);
-    printk(KERN_WARNING
+    t41_note(
            "t41: streamon clean channel=%u buffers=%u replay-mask=%#x\n",
            *(uint32_t *)((char *)channel + 0x2dc),
            *(uint32_t *)((char *)channel + 0x218),
@@ -27668,7 +27720,7 @@ int t41_frame_channel_streamon_clean(void *channel, void __user *user_type)
             t41_video_stream_owner,
             (unsigned int)t41_deferred_video_link);
 
-        printk(KERN_WARNING
+        t41_note(
                "t41: streamon deferred video-link=%d ret=%d graph=%p\n",
                t41_deferred_video_link, link_ret,
                (void *)t41_video_stream_owner);
@@ -30053,7 +30105,7 @@ int32_t tx_isp_open(int32_t arg1, void *arg2)
 	/* Waits for a last-close teardown that is still running. */
 	if (mutex_lock_interruptible(&t41_isp_open_mutex))
 		return -ERESTARTSYS;
-	printk(KERN_WARNING
+	t41_note(
 	       "t41: tx-isp open misc=%p refs=%u\n",
 	       miscdev, *(uint32_t *)(miscdev + 0x114));
 
@@ -30081,7 +30133,7 @@ int32_t tx_isp_open(int32_t arg1, void *arg2)
 		internal_ops = ops ? *(char **)(ops + 0x10) : NULL;
 		open = internal_ops ? *(int (**)(void *))(internal_ops + 0) : NULL;
 		result = open ? open(subdev) : -ENOIOCTLCMD;
-		printk(KERN_WARNING
+		t41_note(
 		       "t41: tx-isp open slot=%u subdev=%p ops=%p internal=%p callback=%p ret=%d\n",
 		       (unsigned int)((slot - (miscdev + 0x30)) / sizeof(void *)),
 		       subdev, ops, internal_ops, open, result);
@@ -30095,7 +30147,7 @@ int32_t tx_isp_open(int32_t arg1, void *arg2)
 	 * is absent; sensor registration still enforces the normal opened state. */
 	if (vin && !vin_seen) {
 		result = tx_isp_vin_activate_subdev(vin);
-		printk(KERN_WARNING
+		t41_note(
 		       "t41: tx-isp open VIN fallback vin=%p ret=%d\n",
 		       (void *)vin, result);
 		if (result)
@@ -30546,7 +30598,7 @@ int32_t tx_isp_sensor_register_sensor(uintptr_t isp, uint32_t user_ptr)
     if (vin) {
         ret = subdev_sensor_ops_ioctl(vin, T41_EVENT_SENSOR_REGISTER,
                                       (uintptr_t)sensor_info);
-		printk(KERN_WARNING
+		t41_note(
 		       "t41: sensor-register VIN returned %d vin=%p\n",
 		       ret, (void *)vin);
         if (ret != -ENOIOCTLCMD)
@@ -30585,7 +30637,7 @@ int32_t tx_isp_sensor_release_sensor(uintptr_t a0, uint32_t a1)
 
     ret = subdev_sensor_ops_ioctl(vin, T41_EVENT_SENSOR_RELEASE,
                                   (uintptr_t)sensor_info);
-    printk(KERN_WARNING
+    t41_note(
            "t41: sensor-release VIN returned %d vin=%p\n",
            ret, (void *)vin);
     return ret == -ENOIOCTLCMD ? 0 : ret;
@@ -30656,7 +30708,7 @@ static void t41_apply_stock_awb_stats_profile(void)
     tisp_awb_set_regional_threshold(0);
     tisp_awb_set_lum_th_freq(0);
     system_reg_set_awb_trig(1, 0);
-    printk(KERN_INFO
+    t41_note(
            "t41: calibration-driven AWB setup=%#x thresholds=%#x/%#x/%#x/%#x/%#x\n",
            words[0], system_reg_read(0x18028), system_reg_read(0x1802c),
            system_reg_read(0x18030), system_reg_read(0x18034),
@@ -31046,7 +31098,7 @@ static int32_t t41_safe_awb_interrupt(uint32_t channel)
 trace:
     if (t41_awb_irq_count <= 12U ||
         !(t41_awb_irq_count & (t41_awb_irq_count - 1U)))
-        printk(KERN_WARNING
+        t41_note(
                "t41: safe AWB irq=%u update=%u reject=%u bank=%u zones=%u pixels=%llu rgb=%llu/%llu/%llu gains=%#x/%#x\n",
                t41_awb_irq_count, t41_awb_update_count,
                t41_awb_reject_count, bank, zones,
@@ -31488,7 +31540,7 @@ static void t41_apply_stock_tmo_profile(void)
     bypass = &((uint32_t *)(void *)top_bypass_global)[0];
     *bypass &= ~BIT(22);
     system_reg_write(0x40, *bypass);
-    printk(KERN_WARNING
+    t41_note(
            "t41: stock TMO runtime profile applied "
            "curve=%u ev=%#x gain=%#x statYOut=%#x controls=%#x/%#x/%#x shadow=%s\n",
            (unsigned int)ARRAY_SIZE(stock_curve_settled),
@@ -31561,7 +31613,7 @@ static int t41_mdns_build_layout(uint32_t vinum,
         height = READ_ONCE(t41_mdns_input_height[vinum]);
         if (!width || !height)
             return -ENODEV;
-        printk(KERN_WARNING
+        t41_note(
                "t41: pre-init MDNS layout vinum=%u %ux%u\n",
                vinum, width, height);
     }
@@ -31680,7 +31732,7 @@ static int t41_mdns_program_buffer(uint32_t vinum, uint32_t paddr,
         system_reg_write(base + 0x64, 0);
     }
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: MDNS rmem programmed vinum=%u "
            "phys=%#x bytes=%#x required=%#x used=%#x memopt=%u "
            "strides=%u/%u/%u/%u/%u\n",
@@ -31742,7 +31794,7 @@ static int t41_video_s_stream_late(void)
 
         ret = ((int (*)(uintptr_t, int32_t *))(uintptr_t)stream_cb)(
                 subdev, stream);
-        printk(KERN_WARNING
+        t41_note(
                "t41: late video-s-stream slot=%u subdev=%p vinum=%d ret=%d\n",
                i, (void *)subdev, stream[1], ret);
         if (ret && ret != -ENOIOCTLCMD)
@@ -31771,7 +31823,7 @@ static int t41_start_isp_fw_thread_late(void)
         return thread ? PTR_ERR(thread) : -EINVAL;
     *(struct task_struct **)(core + 556) = thread;
     t41_defer_isp_fw_thread = 0;
-    printk(KERN_WARNING
+    t41_note(
            "t41: ISP firmware event thread started late task=%p\n",
            thread);
     return 0;
@@ -31801,7 +31853,7 @@ static void t41_capture_register_snapshot(void)
         !t41_kernel_data_ptr(vic_regs))
         return;
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: capture snapshot CSI ctl=%#x lanes=%#x "
            "dtype=%#x err=%#x/%#x mask=%#x/%#x phy=%#x settle=%#x\n",
            readl(csi_regs + 0x0c), readl(csi_regs + 0x04),
@@ -31809,7 +31861,7 @@ static void t41_capture_register_snapshot(void)
            readl(csi_regs + 0x24), readl(csi_regs + 0x28),
            readl(csi_regs + 0x2c), readl(phy_regs + 0x94c),
            readl(phy_regs + 0x560));
-    printk(KERN_WARNING
+    t41_note(
            "t41: capture snapshot VIC ctl=%#x size=%#x "
            "raw=%#x/%#x mask=%#x/%#x ack=%#x/%#x "
            "frames=%u/%u/%u/%u irq-state=%u\n",
@@ -31821,7 +31873,7 @@ static void t41_capture_register_snapshot(void)
            *(uint32_t *)(vic + 0x1d8), *(uint32_t *)(vic + 0x1dc),
            *(uint32_t *)(vic + 0x9c));
     if (t41_kernel_data_ptr(core_regs)) {
-        printk(KERN_WARNING
+        t41_note(
                "t41: capture snapshot ISP top=%#x/%#x input=%#x/%#x stream=%#x/%#x/%#x/%#x/%#x/%#x irq=%#x/%#x/%#x/%#x/%#x/%#x/%#x/%#x\n",
                readl(core_regs + 0x00), readl(core_regs + 0x04),
                readl(core_regs + 0x80), readl(core_regs + 0x88),
@@ -31832,7 +31884,7 @@ static void t41_capture_register_snapshot(void)
                readl(core_regs + 0x40064), readl(core_regs + 0x40068),
                readl(core_regs + 0x400a4), readl(core_regs + 0x400a8),
                readl(core_regs + 0x400b4), readl(core_regs + 0x400b8));
-        printk(KERN_WARNING
+        t41_note(
                "t41: capture snapshot MSCA enable=%#x trigger=%#x mode=%#x algorithm=%#x input=%#x geom=%#x crop=%#x/%#x ratio=%#x/%#x curve=%#x/%#x aux=%#x ctrl=%#x/%#x stride=%#x/%#x fifo-in=%#x/%#x fifo-out=%#x/%#x\n",
                readl(core_regs + 0x0f0008), readl(core_regs + 0x0f0010),
                readl(core_regs + 0x0f0028), readl(core_regs + 0x0f002c),
@@ -31884,7 +31936,7 @@ int32_t tx_isp_video_s_stream(uintptr_t a0, uint32_t a1)
             continue;
 
         if (t41_defer_sensor_start && stream[0] && i > 0) {
-            printk(KERN_WARNING
+            t41_note(
                    "t41: sensor video stream deferred "
                    "slot=%u subdev=%p vinum=%d\n",
                    i, (void *)subdev, stream[1]);
@@ -31893,7 +31945,7 @@ int32_t tx_isp_video_s_stream(uintptr_t a0, uint32_t a1)
 
         ret = ((int (*)(uintptr_t, int32_t *))(uintptr_t)stream_cb)(
                 subdev, stream);
-        printk(KERN_WARNING
+        t41_note(
                "t41: video-s-stream slot=%u subdev=%p enable=%d vinum=%d ret=%d\n",
                i, (void *)subdev, stream[0], stream[1], ret);
         if (ret && ret != -ENOIOCTLCMD) {
@@ -32087,7 +32139,7 @@ int32_t tx_isp_video_link_stream(uintptr_t isp_dev_addr, uint32_t arg)
 
         ret = ((int (*)(uintptr_t, uintptr_t))callback)
                     ((uintptr_t)subdev, (uintptr_t)&link_cfg);
-        printk(KERN_WARNING
+        t41_note(
                "t41: video-link-stream slot=%u subdev=%p enable=%d vinum=%d ret=%d\n",
                slot, (void *)subdev, link_cfg.enable, link_cfg.vinum, ret);
         if (ret && ret != -ENOIOCTLCMD) {
@@ -32844,7 +32896,7 @@ static int t41_ioctl_get_sensor_input(uintptr_t file, uint32_t user_arg)
                              sizeof(input)))
         return -EFAULT;
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: get input requested index=%d vinum=%d returned index=%d vinum=%d\n",
            requested[0], requested[1], input[0], input[1]);
     return 0;
@@ -32939,7 +32991,7 @@ static int t41_ioctl_buf_info(uint32_t command, uint32_t user_arg)
     if (copy_to_user((void __user *)(uintptr_t)user_arg, &info,
                      sizeof(info)))
         return -EFAULT;
-    printk(KERN_WARNING
+    t41_note(
            "t41: %s %s-buf vinum=%u paddr=0x%x size=0x%x\n",
            get ? "get" : "set",
            slots == t41_mdns_buf_info ? "mdns" : "wdr",
@@ -33021,7 +33073,7 @@ static int t41_ioctl_video_link_setup(uintptr_t file, uint32_t user_arg)
         return -EINVAL;
     if (t41_defer_video_link_setup > 0) {
         t41_deferred_video_link = (int)link;
-        printk(KERN_WARNING
+        t41_note(
                "t41: video-link setup deferred "
                "requested=%d/%d saved-link=%u\n",
                input[0], input[1], link);
@@ -33075,7 +33127,7 @@ static int t41_setup_video_link_graph(uintptr_t graph, unsigned int link)
     if (!records || records >= (uintptr_t)-4095)
         return -EINVAL;
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: video-link setup link=%u count=%u graph=%p records=%p dry=%d\n",
            link, count, (void *)graph, (void *)records,
            t41_video_link_dry_run);
@@ -33087,7 +33139,7 @@ static int t41_setup_video_link_graph(uintptr_t graph, unsigned int link)
         unsigned int enabled_flags; enum tx_isp_subdev_link_status link_status;
         int ret;
 
-        printk(KERN_WARNING
+        t41_note(
                "t41: video-link resolve link=%u item=%u record=%p src=%s/%u/%u sink=%s/%u/%u flags=%#x\n",
                link, i, (void *)record,
                (char *)(uintptr_t)*(uint32_t *)(record + TX_ISP_SUBDEV_LINK_SOURCE_OFFSET + TX_ISP_SUBDEV_DESC_NAME_OFFSET),
@@ -33099,12 +33151,12 @@ static int t41_setup_video_link_graph(uintptr_t graph, unsigned int link)
         sink = (uintptr_t)find_subdev_link_pad(graph, record + TX_ISP_SUBDEV_LINK_SINK_OFFSET);
 
         if (!source || !sink) {
-            printk(KERN_WARNING
+            t41_note(
                    "t41: video-link skip link=%u item=%u source=%p sink=%p\n",
                    link, i, (void *)source, (void *)sink);
             continue;
         }
-        printk(KERN_WARNING
+        t41_note(
                "t41: video-link pads link=%u item=%u source=%p state=%u self=%p remote=%p rlink=%p oldflags=%#x sink=%p state=%u self=%p remote=%p rlink=%p oldflags=%#x\n",
                link, i, (void *)source, *(uint8_t *)(source + 7),
                (void *)(uintptr_t)*(uint32_t *)(source + 8),
@@ -33152,7 +33204,7 @@ static int t41_setup_video_link_graph(uintptr_t graph, unsigned int link)
 
         flags = enabled_flags;
         tx_isp_subdev_connect_link_pair((void *)source, (void *)sink, flags);
-        printk(KERN_WARNING
+        t41_note(
                "t41: video-link connected link=%u item=%u source=%p sink=%p flags=%#x source-remote=%p source-event=%p sink-remote=%p sink-event=%p\n",
                link, i, (void *)source, (void *)sink, flags,
                (void *)(uintptr_t)*(uint32_t *)(source + 12),
@@ -33509,7 +33561,7 @@ static void t41_bypass_restore_inputs(void)
      * (MSCA geometry rebuild) instead of the "input already live" path. */
     if (t41_video_stream_vinum >= 0 && t41_video_stream_vinum < 3)
         tx_isp_t41_capture_stopped(t41_video_stream_vinum);
-    printk(KERN_INFO "t41: ISP bypass off, frame channels back on the ISP\n");
+    t41_note("t41: ISP bypass off, frame channels back on the ISP\n");
 }
 
 static int t41_ioctl_isp_bypass(uintptr_t file, uint32_t user_arg)
@@ -33986,7 +34038,7 @@ int32_t tx_isp_send_event_to_remote(void *arg1, uint32_t event, void *data)
 	    (event == TX_ISP_FRAME_EVENT_GET_FORMAT || event == TX_ISP_FRAME_EVENT_SET_FORMAT ||
 	     event == TX_ISP_FRAME_EVENT_STREAM_ON ||
 	     event == TX_ISP_FRAME_EVENT_QUEUE_BUFFER))
-		printk(KERN_WARNING
+		t41_note(
 		       "t41: remote event=%08x arg=%p remote=%p "
 		       "handle=%p data=%p\n",
 		       event, arg1, remote, handle, data);
@@ -33997,7 +34049,7 @@ int32_t tx_isp_send_event_to_remote(void *arg1, uint32_t event, void *data)
 		    (event == TX_ISP_FRAME_EVENT_GET_FORMAT || event == TX_ISP_FRAME_EVENT_SET_FORMAT ||
 		     event == TX_ISP_FRAME_EVENT_STREAM_ON ||
 		     event == TX_ISP_FRAME_EVENT_QUEUE_BUFFER))
-			printk(KERN_WARNING
+			t41_note(
 			       "t41: remote event=%08x returned %d\n",
 			       event, result);
 		return result;
@@ -36135,7 +36187,7 @@ int32_t tisp_comn_param_array_set(uint32_t channel, const void *payload)
     system_reg_write(0xd030, mode ? 0xff008080 : 0xff00ff00);
     system_reg_write(0xd000, 0xffffffff);
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: day-night mode %u->%u channel=%u "
            "csc=%#x event-ret=%d\n",
            previous_mode, mode, channel,
@@ -43434,7 +43486,7 @@ int32_t tisp_ipc_triger(void)
     if (ret)
         return ret;
     ret = system_reg_write(0x1000, 1);
-    printk(KERN_WARNING
+    t41_note(
            "t41: ISP IPC trigger cmd/start ret=%d\n",
            ret);
     return ret;
@@ -43554,7 +43606,7 @@ int32_t tisp_stream_on(uintptr_t a0)
     ret = tisp_event_set_cb(channel, 7,
                             (int32_t)(uintptr_t)tisp_ae_ir_update);
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-stream-on safe channel=%u %ux%u common=%u/%u ret=%d\n",
            channel,
            *(uint32_t *)(void *)(config + 0),
@@ -44563,7 +44615,7 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
         memset(manager, 0, 76);
         m_bin = (uint32_t)(uintptr_t)manager;
     }
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-load manager ready=%p\n", manager);
 
     snprintf(manager, 8, "%s", "1.00");
@@ -44580,7 +44632,7 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
     }
 
     file_size = private_i_size_read(private_file_inode(filp));
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-load opened size=%lld\n",
            (long long)file_size);
     if (file_size < 64 || file_size > INT_MAX) {
@@ -44597,7 +44649,7 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
         }
         *(uint32_t *)(manager + 64) = (uint32_t)(uintptr_t)payload;
     }
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-load payload ready=%p\n", payload);
 
     *(uint32_t *)(manager + 68) = (uint32_t)file_size;
@@ -44612,7 +44664,7 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
                                      payload + bytes_read, chunk);
 
         if (!bytes_read || bytes_read + chunk_read >= file_size)
-            printk(KERN_WARNING
+            t41_note(
                    "t41: tisp-load read offset=%lld "
                    "requested=%lu returned=%d\n",
                    (long long)read_offset, chunk, chunk_read);
@@ -44629,11 +44681,11 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
         goto close_file;
     }
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-load close begin\n");
     private_filp_close(filp, NULL);
     filp = NULL;
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-load read complete bytes=%lld\n",
            (long long)bytes_read);
 
@@ -44673,7 +44725,7 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
                    crc, expected_crc);
         goto free_binary;
     }
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-load header valid declared=%u night=%u\n",
            declared_size, night_offset);
 
@@ -44703,13 +44755,13 @@ int tiziano_load_parameters(uint32_t channel, uintptr_t load_request)
         tiziano_reserve_reg_write((int8_t)((unsigned char *)&dnw)[0],
                                   (uintptr_t)(day_params + 0x1ee40),
                                   (uintptr_t)night_params);
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-load day reserve complete\n");
     if (night_params + 0x1ee40 + 452 <= payload_end)
         tiziano_reserve_reg_write((int8_t)((unsigned char *)&dnw)[2],
                                   (uintptr_t)(night_params + 0x1ee40),
                                   (uintptr_t)night_params);
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-load night reserve complete\n");
 
     if (night_params + 0x1efc0 < payload_end && night_params[0x1efc0]) {
@@ -45372,7 +45424,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     memset((void *)&mscaler, 0, sizeof(mscaler_storage));
     memset(par, 0, 160);
     memcpy(par, cfg, 160);
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-core config copied %ux%u code=%#x\n",
            *(uint32_t *)(cfg + 0), *(uint32_t *)(cfg + 4),
            *(uint32_t *)(cfg + 8));
@@ -45392,7 +45444,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
         return -ENOMEM;
     }
     memset(*params_slot, 0, 98696);
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-core allocations ready sensor=%p params=%p\n",
            *sensor_info_slot, *params_slot);
 
@@ -45407,7 +45459,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
         snprintf(path, 128, "/etc/sensor/%s-t41.bin", par + 13);
     }
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-core load begin path=%s\n", path);
     ret = tiziano_load_parameters(channel, (uintptr_t)load_request);
     if (param_path)
@@ -45420,7 +45472,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
            "t41: tisp-core load exit ret=0\n");
 
     params = *params_slot;
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-core params-copy begin source=%p\n",
            (void *)(uintptr_t)*(uint32_t *)((char *)&tparams_day + slot));
     ret = tisp_params_copy(channel,
@@ -45461,7 +45513,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
         reg88 |= reg_flags;
     system_reg_write(0x88, reg88);
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-core sensor-init begin\n");
     sensor_init((uintptr_t)&sensor_ctrl_main, 0);
     t41_note(
@@ -45493,7 +45545,7 @@ int64_t tisp_init(uint32_t channel, uintptr_t config, uintptr_t param_path)
     if (*deir_slot == 1)
         processing_en |= BIT(2);
     system_reg_write(0x60, processing_en);
-    printk(KERN_WARNING
+    t41_note(
            "t41: tisp-core pre-init regs "
            "want[40=%08x 48=ffffffff 60=%08x 6c=%08x "
            "80=%08x 88=%08x] "
@@ -45912,7 +45964,7 @@ int32_t tisp_event_init(uint32_t channel_index)
                                      &channel->nodes[i]);
     }
     channel->initialized = true;
-    printk(KERN_WARNING
+    t41_note(
            "t41: event-init safe channel=%u nodes=%u\n",
            channel_index, T41_TISP_EVENT_NODES);
     return 0;
@@ -45934,7 +45986,7 @@ int32_t tisp_event_set_cb(int32_t channel, int32_t event, int32_t callback)
     if (t41_safe_tuning_events && callback &&
         (event == 12 || event == 13 || event == 15 ||
          event == 16 || event == 17 || event == 18)) {
-        printk(KERN_WARNING
+        t41_note(
                "t41: tuning-event callback suppressed "
                "channel=%d event=%d callback=%p\n",
                channel, event, (void *)(uintptr_t)callback);
@@ -47139,7 +47191,7 @@ int64_t tisp_ae_interrupt_hist(uint32_t a0)
 	dma_cache_sync(NULL, hist, 0x800, DMA_FROM_DEVICE);
 	ret = tisp_ae_get_hist(a0, (int32_t *)hist);
 	if (trace_count < 12) {
-		printk(KERN_WARNING
+		t41_note(
 		       "t41: AE histogram irq=%u ring=%u enable=%#x copy-ret=%d\n",
 		       trace_count + 1, ring, system_reg_read(0x60), ret);
 		trace_count++;
@@ -47296,7 +47348,7 @@ static int t41_apply_safe_ev_fanout(uint32_t channel, uint32_t ev,
 		if (tmo_ret < 0 && !ret)
 			ret = tmo_ret;
 	}
-	printk(KERN_WARNING
+	t41_note(
 	       "t41: safe EV fanout ev=%#x mask=%#x ret=%d/%d gamma=%#x/%#x tmo=%#x/%#x\n",
 	       ev, mask, gamma_ret, tmo_ret,
 	       gamma_info[channel] ?
@@ -47336,7 +47388,7 @@ static int t41_module_ratio_apply(uint32_t channel, unsigned int pending)
 			ret = t41_sdns_refresh_checked(channel, info[2], 1);
 	}
 	if (ret && printk_ratelimit())
-		printk(KERN_WARNING
+		t41_note(
 		       "t41: sinter strength apply ret=%d\n", ret);
 	return ret;
 }
@@ -51426,7 +51478,7 @@ int64_t tisp_ae_init(uint32_t channel, uintptr_t par)
         t41_safe_ae[channel].integration,
         t41_safe_ae[channel].min_integration,
         t41_safe_ae[channel].max_integration);
-    printk(KERN_WARNING
+    t41_note(
            "t41: safe AE init exposure=%u/%u Q10 range=%u-%u target-q8=%u\n",
            t41_safe_ae[channel].integration, t41_safe_ae[channel].again,
            t41_safe_ae[channel].min_integration,
@@ -54938,7 +54990,7 @@ int32_t tisp_af_init(uint32_t a0, uintptr_t a1)
     if (!t41_af_start(a0, info))
         return 0;
     system_reg_write(0x1a000, 0);
-    printk(KERN_WARNING
+    t41_note(
            "t41: af-init safe disabled channel=%u %ux%u\n",
            a0, *(uint16_t *)(void *)(info + 12),
            *(uint16_t *)(void *)(info + 14));
@@ -80450,7 +80502,7 @@ int64_t tisp_defog_init(uint32_t a0, uintptr_t a1)
     bypass = &((uint32_t *)(void *)top_bypass_global)[a0];
     *bypass |= BIT(11);
     system_reg_write((a0 + 16) << 2, *bypass);
-    printk(KERN_WARNING
+    t41_note(
            "t41: defog-init safe bypass channel=%u %ux%u\n",
            a0, width, height);
     return 0;
@@ -93181,7 +93233,7 @@ int32_t tisp_bcsh_init(uint32_t channel)
     info->word_14c = 128;
 
     t41_bcsh_update(5000, 0, 1);
-    printk(KERN_INFO "t41: calibration BCSH init ret=%d\n", t41_bcsh_error);
+    t41_note("t41: calibration BCSH init ret=%d\n", t41_bcsh_error);
     return t41_bcsh_error;
 }
 
@@ -93686,7 +93738,7 @@ int32_t tisp_hldc_init(uint32_t a0, uintptr_t a1)
     tpm[268 / sizeof(uint32_t)] = 0;
     tpm[272 / sizeof(uint32_t)] = 0;
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: hldc-init safe disabled channel=%u\n", a0);
     return 0;
 #else
@@ -93768,7 +93820,7 @@ int32_t tisp_hldc_deinit(uint32_t a0)
     tpm[264 / sizeof(uint32_t)] = 0;
     tpm[268 / sizeof(uint32_t)] = 0;
     tpm[272 / sizeof(uint32_t)] = 0;
-    printk(KERN_WARNING
+    t41_note(
            "t41: hldc-deinit safe channel=%u\n", a0);
     return 0;
 #else
@@ -97003,7 +97055,7 @@ static int t41_msca_commit_stock_curve(void *workspace, u32 channel,
 unlock:
 	private_spin_unlock_irqrestore((void *)(uintptr_t)&msca_slock, flags);
 
-	printk(KERN_WARNING
+	t41_note(
 	       "t41: MSCA generated curves ch=%u %ux%u->%ux%u pairs=%d ret=%d\n",
 	       channel, source_width, source_height, target_width, target_height,
 	       pairs, ret);
@@ -97091,7 +97143,7 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
             if (t41_msca_stop_disable <= 0 && t41_msca_live_valid[a1] &&
                 (system_reg_read(0x0f0008U) & (1U << a1)) &&
                 !memcmp(&cfg, &t41_msca_live[a1], sizeof(cfg))) {
-                printk(KERN_WARNING
+                t41_note(
                        "t41: MSCA channel %u still enabled with unchanged geometry; not reprogrammed\n",
                        a1);
                 return 0;
@@ -97231,7 +97283,7 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
         if (t41_kernel_data_ptr(channel_desc))
             active_mask |= (uint32_t)(channel_desc[0] & 1U) << i;
     }
-    printk(KERN_WARNING
+    t41_note(
            "t41: MSCA pre-enable readback channel=%u enable=%#x ctrl=%#x/%#x stride=%#x/%#x globals=%#x/%#x/%#x\n",
            a1, system_reg_read(0x0f0008),
            system_reg_read(base + 0x70), system_reg_read(base + 0x88),
@@ -97282,13 +97334,13 @@ int32_t tisp_msca_chx_cfg_load(uint32_t a0, uint32_t a1, uintptr_t a2)
     }
     private_spin_unlock_irqrestore((void *)(uintptr_t)&msca_slock,
                                    enable_flags);
-    printk(KERN_WARNING
+    t41_note(
            "t41: MSCA post-enable readback channel=%u enable=%#x ctrl=%#x/%#x stride=%#x/%#x\n",
            a1, system_reg_read(0x0f0008),
            system_reg_read(base + 0x70), system_reg_read(base + 0x88),
            system_reg_read(base + 0x80), system_reg_read(base + 0x98));
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: MSCA stock cfg channel=%u active=%#x source=%ux%u output=%ux%u crop=%u,%u %ux%u ratio=%#x/%#x curve=%#x/%#x mode=%#x algorithm=%#x stride=%u\n",
            a1, active_mask, source_width, source_height,
            channel_width, channel_height, crop_x, crop_y,
@@ -97429,7 +97481,7 @@ int32_t tisp_msca_addr_fifo_write(uint32_t a0, uint32_t a1, uint32_t a2)
                                    uv_ctrl | 0x80000000U);
     }
     if (trace_count < 8)
-        printk(KERN_WARNING
+        t41_note(
                "t41: MSCA FIFO write channel=%u "
                "y=%#x uv=%#x enabled=%#x live-rearm=%u ret=%d\n",
                a0, a1, a2, global_enable, live_rearm ? 1U : 0U, ret);
@@ -97757,7 +97809,7 @@ int32_t tisp_msca_init(uint32_t a0, uint32_t a1, uint32_t a2)
     tpm[320 / sizeof(uint32_t)] =
         (uint32_t)(uintptr_t)tisp_msca_pm_resume;
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: msca-init safe workspace channel=%u %ux%u workspace=%p params=%p descriptors=%p/%p/%p\n",
            a0, a1, a2, workspace, params, hard[0], hard[1], hard[2]);
     return 0;
@@ -98503,7 +98555,7 @@ int32_t tisp_tstp_init(void)
     pm_hooks->suspend = (void *)(uintptr_t)tisp_tstp_pm_suspend;
     pm_hooks->resume = (void *)(uintptr_t)tisp_tstp_pm_resume;
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: tstp-init safe neutral\n");
     return 0;
 #else
@@ -98546,7 +98598,7 @@ int32_t tisp_tstp_deinit(void)
     tpm[276 / sizeof(uint32_t)] = 0;
     tpm[280 / sizeof(uint32_t)] = 0;
     tpm[284 / sizeof(uint32_t)] = 0;
-    printk(KERN_WARNING "t41: tstp-deinit safe\n");
+    t41_note("t41: tstp-deinit safe\n");
     return 0;
 #else
     uint32_t *a0 = 0;
@@ -99213,7 +99265,7 @@ int32_t tisp_clm_init(uint32_t a0)
         t41_clm_vendor_load(5000, 1);
         system_reg_write(0x338, 0x20220721);
     }
-    printk(KERN_WARNING
+    t41_note(
            "t41: clm-init %s channel=%u\n",
            t41_clm == 1 ? "OEM LUT" : t41_clm == 2 ? "bypass" : "safe neutral", a0);
     return 0;
@@ -100414,7 +100466,7 @@ int32_t tisp_ccm_init(uint32_t a0)
 
     t41_ccm_update(5000, 0, 1);
 
-    printk(KERN_INFO "t41: calibration CCM init ret=%d\n", t41_ccm_error);
+    t41_note("t41: calibration CCM init ret=%d\n", t41_ccm_error);
     return t41_ccm_error;
 #else
     uint32_t local_1c = 0;
@@ -100864,7 +100916,7 @@ int32_t tisp_gsm_init(uint32_t a0, uintptr_t a1)
     tpm[260 / sizeof(uint32_t)] =
         (uint32_t)(uintptr_t)tisp_gsm_pm_resume;
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: gsm-init safe neutral channel=%u\n", a0);
     return 0;
 #else
@@ -102893,7 +102945,7 @@ static void t41_tmo_workfn(struct work_struct *work)
         }
     } else {
         if (!t41_tmo_frames)
-            printk(KERN_INFO "t41: frame TMO enabled ev=%u gain=%u\n", ev_plain, gain);
+            t41_note("t41: frame TMO enabled ev=%u gain=%u\n", ev_plain, gain);
         ++t41_tmo_frames;
     }
 done:
@@ -103223,7 +103275,7 @@ int32_t tisp_tmo_interrupt_static(uint32_t a0)
     }
 
     if (trace_count < 8U)
-        printk(KERN_WARNING
+        t41_note(
                "t41: TMO IRQ stats bank=%#x source=%p sum0=%u num0=%u\n",
                bank, source, sum[0], num[0]);
     trace_count++;
@@ -103347,7 +103399,7 @@ int32_t tisp_tmo_init(uint32_t a0, uintptr_t a1)
         return -EINVAL;
     t41_tmo_stream_stop();
     t41_tmo_state.ready = -1;
-    printk(KERN_WARNING
+    t41_note(
            "t41: tmo-init begin channel=%u par=%p\n",
            a0, (void *)a1);
     params = (uint8_t *)(uintptr_t)((uint32_t *)(void *)tparamsP_storage)[a0];
@@ -103368,7 +103420,7 @@ int32_t tisp_tmo_init(uint32_t a0, uintptr_t a1)
     }
     memset(info, 0, 48);
     tmo_info[a0] = (uint32_t)(uintptr_t)info;
-    printk(KERN_WARNING
+    t41_note(
            "t41: tmo-init info=%p params=%p\n",
            info, params);
 
@@ -103384,7 +103436,7 @@ int32_t tisp_tmo_init(uint32_t a0, uintptr_t a1)
     *(uint32_t *)(void *)(info + 16) = 2;
     *(uint32_t *)(void *)(info + 20) = (uint32_t)(uintptr_t)dma_buffer;
     *(uint32_t *)(void *)(info + 24) = dma_addr;
-    printk(KERN_WARNING
+    t41_note(
            "t41: tmo-init dma=%p bus=0x%x\n",
            dma_buffer, dma_addr);
 
@@ -103395,7 +103447,7 @@ int32_t tisp_tmo_init(uint32_t a0, uintptr_t a1)
     }
     memset(runtime, 0, 790);
     *(uint32_t *)(void *)(info + 8) = (uint32_t)(uintptr_t)runtime;
-    printk(KERN_WARNING
+    t41_note(
            "t41: tmo-init runtime=%p\n", runtime);
 
     *(uint32_t *)(void *)(info + 4) =
@@ -103405,7 +103457,7 @@ int32_t tisp_tmo_init(uint32_t a0, uintptr_t a1)
         return -ENOMEM;
     }
     memset((void *)(uintptr_t)*(uint32_t *)(void *)(info + 4), 0, 402);
-    printk(KERN_WARNING
+    t41_note(
            "t41: tmo-init shadow=%p\n",
            (void *)(uintptr_t)*(uint32_t *)(void *)(info + 4));
 
@@ -103437,7 +103489,7 @@ int32_t tisp_tmo_init(uint32_t a0, uintptr_t a1)
     memset((void *)(uintptr_t)statYSum, 0, 15000);
     memset((void *)(uintptr_t)statYNumLast, 0, 15000);
     memset((void *)(uintptr_t)diffLast2Later, 0, 1500);
-    printk(KERN_WARNING
+    t41_note(
            "t41: tmo-init stats ready\n");
 
     memcpy(runtime + 766, params + 5824, 2);
@@ -103907,7 +103959,7 @@ int32_t tisp_raw_init(uint32_t a0)
     tpm[296 / sizeof(uint32_t)] =
         (uint32_t)(uintptr_t)tisp_raw_pm_resume;
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: raw-init safe neutral channel=%u\n", a0);
     return 0;
 #else
@@ -108601,7 +108653,7 @@ int32_t ispcore_pad_event_handle(uintptr_t pad, uint32_t event,
 	    (event == TX_ISP_FRAME_EVENT_GET_FORMAT || event == TX_ISP_FRAME_EVENT_SET_FORMAT ||
 	     event == TX_ISP_FRAME_EVENT_STREAM_ON ||
 	     event == TX_ISP_FRAME_EVENT_QUEUE_BUFFER))
-		printk(KERN_WARNING
+		t41_note(
 		       "t41: core pad event=%08x pad=%p owner=%p "
 		       "ops=%p index=%u data=%p\n",
 		       event, (void *)pad, owner, ops, callback_index[index],
@@ -108613,7 +108665,7 @@ int32_t ispcore_pad_event_handle(uintptr_t pad, uint32_t event,
 	    (event == TX_ISP_FRAME_EVENT_GET_FORMAT || event == TX_ISP_FRAME_EVENT_SET_FORMAT ||
 	     event == TX_ISP_FRAME_EVENT_STREAM_ON ||
 	     event == TX_ISP_FRAME_EVENT_QUEUE_BUFFER))
-		printk(KERN_WARNING
+		t41_note(
 		       "t41: core pad event=%08x callback=%p\n",
 		       event, callback);
 	if (!callback)
@@ -108626,7 +108678,7 @@ int32_t ispcore_pad_event_handle(uintptr_t pad, uint32_t event,
 		    (event == TX_ISP_FRAME_EVENT_GET_FORMAT || event == TX_ISP_FRAME_EVENT_SET_FORMAT ||
 		     event == TX_ISP_FRAME_EVENT_STREAM_ON ||
 		     event == TX_ISP_FRAME_EVENT_QUEUE_BUFFER))
-			printk(KERN_WARNING
+			t41_note(
 			       "t41: core pad event=%08x "
 			       "callback returned %d\n",
 			       event, result);
@@ -108700,7 +108752,7 @@ static int t41_msca_commit_frame_shadow(void)
 
 	trace = t41_msca_frame_shadow_trace++ & 0x7fffffffU;
 	if (trace < 8U || ret)
-		printk(KERN_WARNING
+		t41_note(
 		       "t41: MSCA frame shadow commit status=%08x ret=%d\n",
 		       status, ret);
 	return ret;
@@ -108777,7 +108829,7 @@ static void ispcore_irq_main_fd_work(struct work_struct *work)
 			event_arg[1] = *(uint32_t *)(core + 520);
 			flip_ret = ispcore_sensor_ops_ioctl(core_sd, 0x02000010,
 						 (uintptr_t)&event_arg[0]);
-			printk(KERN_WARNING
+			t41_note(
 			       "t41: hvflip sensor event mode=%u ret=%d\n",
 			       event_arg[1], flip_ret);
 			*(volatile uint32_t *)(core + 516) = 0;
@@ -109005,7 +109057,7 @@ int32_t ispcore_frame_channel_streamoff(struct t41_core_pad *pad)
         tisp_channel_main_stop(channel_index);
     channel->state = 3;
     pad->stream_state = 3;
-    printk(KERN_WARNING
+    t41_note(
            "t41: frame-channel streamoff channel=%u msca_deferred=%u\n",
            channel_index, t41_safe_msca_start > 0 ? 1U : 0U);
     return 0;
@@ -109806,7 +109858,7 @@ int64_t ispcore_sync_sensor_attr(uintptr_t sd, uint32_t video_arg)
         t41_mdns_input_height[sensor_id] =
             *(uint32_t *)(video + offsetof(struct t41_sync_video_in, mbus_height));
     }
-    printk(KERN_WARNING
+    t41_note(
            "t41: sensor-sync MDNS layout vinum=%u %ux%u\n",
            sensor_id, t41_mdns_input_width[sensor_id],
            t41_mdns_input_height[sensor_id]);
@@ -110163,7 +110215,7 @@ static int t41_msca_mask_flush(unsigned int chan_mask, int restart)
 unlock:
     private_spin_unlock_irqrestore((void *)(uintptr_t)&msca_slock, flags);
     if (ret)
-        printk(KERN_WARNING
+        t41_note(
                "t41: MSCA mask write ch-mask=%#x ret=%d (kept for the next start)\n",
                chan_mask, ret);
     return ret;
@@ -110252,7 +110304,7 @@ static void t41_msca_ctl_apply(unsigned int ch, const char *what, int mask_only)
         }
     } else if (step == T41_MSCA_DEFER) {
         t41_msca_ctl_deferred++;
-        printk(KERN_INFO
+        t41_note(
                "t41: %s ch=%u stored, applied at the next start (live update needs t41_msca_cfg_update=2, t41_msca_stop_disable=1, output <= %ux%u)\n",
                what, ch, t41_msca_live_max_w, t41_msca_live_max_h);
     }
@@ -110534,7 +110586,7 @@ int32_t ispcore_frame_channel_streamon(void *arg1)
         channel_index = *(uint32_t *)(channel + 0x74);
         if (channel_index < 3) {
             if (t41_safe_msca_start > 0) {
-                printk(KERN_WARNING
+                t41_note(
                        "t41: frame-channel streamon deferring neutral MSCA channel=%u\n",
                        channel_index);
             } else {
@@ -110619,7 +110671,7 @@ int32_t ispcore_frame_channel_streamon(void *arg1)
                 ret = tisp_channel_main_start(tisp_channel);
             if (!ret)
                 t41_msca_finish_enable(tisp_channel);
-            printk(KERN_WARNING
+            t41_note(
                    "t41: post-video MSCA reapply channel=%u saved=%ux%u lock=%u ret=%d input=%#x geom=%#x enable=%#x\n",
                    tisp_channel,
                    *(uint32_t *)(channel + 4),
@@ -110654,7 +110706,7 @@ int32_t ispcore_frame_channel_streamon(void *arg1)
             ret = t41_start_isp_fw_thread_late();
         if (!ret && (t41_late_start_mask & 0x10))
             t41_capture_register_snapshot();
-        printk(KERN_WARNING
+        t41_note(
                "t41: late capture start mask=%#x ret=%d csi=%d vic=%d irq=%d isp=%d sensor=%d\n",
                t41_late_start_mask, ret,
                !t41_defer_csi_start, !t41_defer_vic_start,
@@ -111391,7 +111443,7 @@ int64_t ispcore_frame_channel_set_fmt(uintptr_t pad_addr,
         }
     }
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: core set-fmt clean pad=%p channel=%p "
            "number=%u group=%u flip=0x%x data=%p\n",
            pad, channel, channel_number, group, flip, format);
@@ -111529,24 +111581,24 @@ static __maybe_unused int64_t ispcore_frame_channel_set_fmt_legacy(uintptr_t a0,
     if (v1 == 0) { goto ispcore_frame_channel_set_fmt0x208; }
 
 ispcore_frame_channel_set_fmt0xb4:
-    printk(KERN_WARNING
+    t41_note(
            "t41: core set-fmt hv-flip channel=%lu bits=0x%x\n",
            (unsigned long)s1, local_4c);
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_s_hv_flip)(s1, &local_4c);
-    printk(KERN_WARNING
+    t41_note(
            "t41: core set-fmt hv-flip done ret=%ld\n",
            (long)(uintptr_t)v0);
 
     s1 = ((uintptr_t)s1 * 96) + (uintptr_t)s4;
     s4 = *(uint32_t *)((char *)(s1) + 368);
     s1 = *(uint32_t *)((char *)(s1) + 372);
-    printk(KERN_WARNING
+    t41_note(
            "t41: core set-fmt format channel=%p "
            "limit=%ux%u dst=%p\n",
            (void *)s3, (unsigned int)(uintptr_t)s4,
            (unsigned int)(uintptr_t)s1, (void *)(s3 + 204));
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_frame_channel_s_fmt_isra_2)(s3 + 204, s0);
-    printk(KERN_WARNING
+    t41_note(
            "t41: core set-fmt format done ret=%ld "
            "stride=%u size=%u\n",
            (long)(uintptr_t)v0, *(uint32_t *)((char *)s0 + 0x14),
@@ -111597,22 +111649,22 @@ ispcore_frame_channel_set_fmt0x170:
     s1 = 0;
     if (v0 == 0) { goto ispcore_frame_channel_set_fmt0x1b8; }
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: core set-fmt attr channel=%u attr=%p\n",
            *(uint32_t *)((char *)(s3) + 120), &local_18);
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_channel_main_attr_set)(*(uint32_t *)((char *)(s3) + 120), &local_18);
-    printk(KERN_WARNING
+    t41_note(
            "t41: core set-fmt attr done ret=%ld\n",
            (long)(uintptr_t)v0);
 
     s1 = v0;
     if (v0 != 0) { goto ispcore_frame_channel_set_fmt0x298; }
 
-    printk(KERN_WARNING
+    t41_note(
            "t41: core set-fmt copy channel=%p data=%p\n",
            (void *)s3, (void *)s0);
     v0 = (unsigned int *)memcpy((void *)(uintptr_t)s3, (void *)(uintptr_t)s0, 116);
-    printk(KERN_WARNING
+    t41_note(
            "t41: core set-fmt copy done\n");
 
 ispcore_frame_channel_set_fmt0x1b8:
@@ -113763,7 +113815,7 @@ int32_t isp_interrupts_enable(uintptr_t subdev_addr)
         subdev->irqdev.irq_enabled[0] = 1;
     }
     private_spin_unlock_irqrestore(&subdev->irqdev, flags);
-    printk(KERN_WARNING
+    t41_note(
            "t41: ISP interrupts enabled subdev=%p callback=%p state=%u\n",
            subdev, enable_cb, subdev->irqdev.irq_enabled[0]);
     return 0;
@@ -113935,7 +113987,7 @@ int32_t isp_interrupts_disable(uintptr_t subdev_addr, uint32_t vinum)
         subdev->irqdev.irq_enabled[0] = 0;
     }
     private_spin_unlock_irqrestore(&subdev->irqdev, flags);
-    printk(KERN_WARNING
+    t41_note(
            "t41: ISP interrupts disabled subdev=%p vinum=%u callback=%p state=%u\n",
            subdev, vinum, disable_cb, subdev->irqdev.irq_enabled[0]);
     return 0;
@@ -114126,7 +114178,7 @@ int ispcore_video_s_stream(void *arg1, int32_t *arg2)
             continue;
         }
         ops = t41_load_ptr(subdev, 0xfc);
-        printk(KERN_WARNING
+        t41_note(
                "t41: ispcore stream inspect slot=%u "
                "subdev=%p ops=%p\n", i, (void *)subdev, (void *)ops);
         if (!t41_kernel_data_ptr((void *)ops)) {
@@ -114159,19 +114211,19 @@ int ispcore_video_s_stream(void *arg1, int32_t *arg2)
          * CSI -> VIC -> sensor order below is preserved.
          */
         if (arg2[0] && t41_defer_sensor_start && i == 2) {
-            printk(KERN_WARNING
+            t41_note(
                    "t41: ispcore sensor stream deferred "
                    "slot=%u subdev=%p vinum=%d\n",
                    i, (void *)subdev, arg2[1]);
             continue;
         }
 
-        printk(KERN_WARNING
+        t41_note(
                "t41: ispcore stream call slot=%u subdev=%p cb=%p enable=%d\n",
                i, (void *)subdev, (void *)stream_cb, arg2[0]);
         ret = ((int (*)(void *, int32_t *))(uintptr_t)stream_cb)(
                 (void *)subdev, arg2);
-        printk(KERN_WARNING
+        t41_note(
                "t41: ispcore stream return slot=%u ret=%d\n",
                i, ret);
         if (ret && ret != -ENOIOCTLCMD)
@@ -114181,10 +114233,10 @@ int ispcore_video_s_stream(void *arg1, int32_t *arg2)
     if (!ret || ret == -ENOIOCTLCMD) {
         if (arg2[0]) {
             if (t41_isp_stream_started > 0) {
-                printk(KERN_WARNING
+                t41_note(
                        "t41: keeping early ISP/IPC bank active during late producer start\n");
             } else if (t41_defer_isp_start > 0) {
-                printk(KERN_WARNING
+                t41_note(
                        "t41: ISP interrupt/IPC start "
                        "deferred until frame buffers are active vinum=%d\n",
                        arg2[1]);
@@ -114199,7 +114251,7 @@ int ispcore_video_s_stream(void *arg1, int32_t *arg2)
                     system_reg_write(0x80,
                                      (par[0] << 16) | (par[1] & 0xffff));
                 isp_interrupts_enable((uintptr_t)arg1);
-                printk(KERN_WARNING
+                t41_note(
                        "t41: pre-IPC live input=%#x irq=%#x/%#x/%#x/%#x msca=%#x status=%#x/%#x\n",
                        system_reg_read(0x80),
                        system_reg_read(0x40020),
@@ -114210,7 +114262,7 @@ int ispcore_video_s_stream(void *arg1, int32_t *arg2)
                        system_reg_read(0x0f0030),
                        system_reg_read(0x0f00e0));
                 tisp_ipc_triger();
-                printk(KERN_WARNING
+                t41_note(
                        "t41: post-IPC live input=%#x irq=%#x/%#x/%#x/%#x msca=%#x status=%#x/%#x stream=%#x/%#x\n",
                        system_reg_read(0x80),
                        system_reg_read(0x40020),
@@ -114226,7 +114278,7 @@ int ispcore_video_s_stream(void *arg1, int32_t *arg2)
             }
         } else {
             if (t41_defer_isp_start > 0) {
-                printk(KERN_WARNING
+                t41_note(
                        "t41: ISP interrupt/IPC stop "
                        "skipped because start was deferred vinum=%d\n",
                        arg2[1]);
@@ -114821,7 +114873,7 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
                    observed);
         return -1;
     }
-    printk(KERN_WARNING
+    t41_note(
            "t41: ispcore-init state ready=%u\n", *state);
 
     width = *(uint32_t *)(video + 0);
@@ -114929,7 +114981,7 @@ int64_t ispcore_core_ops_init(uintptr_t subdev_ptr, uintptr_t init_ptr)
     if (vinum == 0) {
         if (t41_defer_isp_fw_thread > 0) {
             *(uint32_t *)(core + 556) = 0;
-            printk(KERN_WARNING
+            t41_note(
                    "t41: ISP firmware event thread deferred "
                    "until capture is active\n");
         } else {
@@ -116069,7 +116121,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
             }
 
             if (completion_trace_count < 12 || event_ret)
-                printk(KERN_WARNING
+                t41_note(
                        "t41: ISP frame complete y=%#x uv=%#x remote=%p seq=%u event-ret=%d tuning-ret=%d\n",
                        y_dma, uv_dma, remote, event_data[7], event_ret,
                        tuning_ret);
@@ -116081,7 +116133,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
              * overflow (error bit 0x20). */
             work_queued = queue_work(system_wq, &main_fd_work);  /* Review2 L11 */
             if (completion_trace_count < 12)
-                printk(KERN_WARNING
+                t41_note(
                        "t41: ISP frame-done work queued=%d\n",
                        work_queued);
             completion_trace_count++;
@@ -116131,7 +116183,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
                     event_ret = tx_isp_send_event_to_remote(
                         remote, TX_ISP_FRAME_EVENT_BUFFER_DONE, event_data);
                 if (trace_count < 32)
-                    printk(KERN_WARNING
+                    t41_note(
                            "t41: ISP secondary frame complete channel=%u y=%#x uv=%#x remote=%p seq=%u event-ret=%d\n",
                            channel_index, y_dma, uv_dma, remote,
                            event_data[7], event_ret);
@@ -116182,7 +116234,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
                 if (t41_isr_dispatch == 2)
                     continue;   /* probe: count status bits, call nothing */
                 if (t41_isr_counts[i] <= 2)
-                    printk(KERN_WARNING "t41: ISR dispatch idx=%d cb=%#x\n",
+                    t41_note("t41: ISR dispatch idx=%d cb=%#x\n",
                            i, (uint32_t)dcb);
                 ((int32_t (*)(uint32_t))(uintptr_t)(uint32_t)dcb)(0);
             }
@@ -116201,7 +116253,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
                     ((int64_t (*)(uint32_t))(uintptr_t)(uint32_t)callback)(0);
 
             if (ae_hist_dispatch_trace_count < 12)
-                printk(KERN_WARNING
+                t41_note(
                        "t41: ISP AE histogram irq callback=%#x ret=%lld\n",
                        (uint32_t)callback, (long long)callback_ret);
             ae_hist_dispatch_trace_count++;
@@ -116228,7 +116280,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
                     ((int32_t (*)(uint32_t))(uintptr_t)
                      (uint32_t)callback)(0);
             if (trace_count < 32)
-                printk(KERN_WARNING
+                t41_note(
                        "t41: ISP TMO stats irq callback=%#x ret=%d\n",
                        (uint32_t)callback, callback_ret);
         }
@@ -116244,7 +116296,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
                     ((int64_t (*)(uint32_t))(uintptr_t)
                      (uint32_t)callback)(0);
             if (trace_count < 32)
-                printk(KERN_WARNING
+                t41_note(
                        "t41: ISP LCE stats irq callback=%#x ret=%lld\n",
                        (uint32_t)callback, (long long)callback_ret);
         }
@@ -116306,7 +116358,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
         if (status0 & BIT(9)) t41_work_end(T41_WT_ISR_ADR, t41_isr_t0);
 
         if (t41_runtime_trace && (trace_count < 32 || (status0 & 0x1)))
-            printk(KERN_WARNING
+            t41_note(
                    "t41: ISP safe irq epoch=%#x status=%#x error=%#x aux=%#x/%#x\n",
                    trace_epoch, status0, error, status2, status3);
 
@@ -117055,6 +117107,7 @@ int tx_isp_ivdc_remove(struct platform_device *pdev)
 		return 0;
 
 	ivdc = *(void **)((char *)module + 0x10c);
+	t41_ivdc_quiesce(ivdc);	/* #1261 B: rmmod without a slake */
 	g_ivdc = 0;
 	private_misc_deregister(ivdc);
 	tx_isp_subdev_deinit(module);
