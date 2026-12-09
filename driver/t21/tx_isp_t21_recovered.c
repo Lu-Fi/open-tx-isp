@@ -13538,11 +13538,11 @@ static t21_open_module_fn t21_open_module_lookup(void *obj, unsigned int which)
 	return internal ? ((t21_open_module_fn *)internal)[which] : NULL;
 }
 
-static int32_t tx_isp_open_unlocked(int32_t arg1, void *arg2)
+static int32_t tx_isp_open_unlocked(int32_t unused, void *filp)
 {
 	/* file->private_data is the ISP device; the recovered body had
 	 * accidentally used the address of the field itself. */
-	struct t21_isp_dev_view *dev = *(void **)((char *)arg2 + 0x70);
+	struct t21_isp_dev_view *dev = *(void **)((char *)filp + 0x70);
 	int32_t *ref = &dev->refcnt;
 	int32_t *link = &dev->active_link;
 	int32_t old_link;
