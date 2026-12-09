@@ -9,6 +9,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T30 (`driver/t30`): arguments of about 145 lifted functions named by role (`ctx`/`value`/`direction`/`result`), the 51 `system_*` item accessors, and raw ISP/VIC/AE/AWB/NCU/LDC/matrix offsets in 30 functions replaced by named constants (`tx_isp_t30_offsets.h`). Inventory "machine" functions 256 -> 41; `check-soc t30` 841 SAME after every step. The host tests that grep argument names follow the new names.
 - T23 (`driver/t23`): argN/aN/vN/sN names in about 230 functions; inventory machine 419 -> 252; `check-soc t23` 911 SAME. No behaviour change (object code identical).
 
+## 2026-12-09: T40 de-lift round: register-named parameters/locals to real names, OSD and AE-context structs (openimp #1288)
+
+- `driver/t40/tx_isp_t40_recovered.c`, bit-exact (`check-soc-wt.sh t40`: all 1688 functions SAME after every step):
+  - ~250 lifted functions lost their register names (`a0`/`arg1`/`s0`/`v0` -> `bank`, `attr_addr`, `irq_base`, ...), 81 empty OEM stubs lost their dead `v0 = 0` stores;
+  - new structs: `t40_osd_chan` / `t40_osd_pic_slot` / `t40_osd_slot_word` (mscaler OSD state, 616 bytes per channel) and `t40_osd_user_chan` / `t40_osd_user_single` (IMPISPOSDAttr / IMPISPSingleOSDAttr) now carry `tisp_s/g_osd_single_attr`, `tisp_s/g_osd_single_pic`, `tisp_g_osd_attr` and `t40_osd_slot_set`; `t40_ae_ori_words` names the AE context pointer words used by `tisp_deflicker_expt`, `tisp_ae_get/set_weight`, `tisp_ae_wdr_en`, `tisp_s_antiflick`;
+  - tried and left raw (GCC loop schedule differs): `tisp_s_osd_attr` field reads, `system_reg_set_awb_trig` structured form.
+
 ## 2026-12-09: T41/T21/T31 isp-w02 snapraw timeout disarms the VIC MDMA before the buffer is freed (openimp #1308; beyond vendor, user OK 2026-12-09)
 
 - Same fix as T40 #1254 on the other SoCs whose snapraw frees (or keeps using) the capture buffer with the MDMA armed:
