@@ -277,4 +277,12 @@ _Static_assert(offsetof(struct t21_tp_defog_view, defog_rgbra_list) == 0x59c, "t
 /* tparams-style object: the pointer stored at byte offset slot points at byte offset target of the same object */
 #define T21_TP_FIXUP(obj, slot, target) \
 	(*(const void **)((char *)(obj) + (slot)) = (const void *)((char *)(obj) + (target)))
+/* VIC (isp-w02) and ISP core (isp-m0) register offsets used by the irq quiesce path */
+#define T21_VIC_REG_CMD		0x0	/* 2 = reset, 1 = start */
+#define T21_VIC_REG_INT_MASK	0x104
+#define T21_VIC_REG_INT_ACK	0x108
+#define T21_CORE_REG_INT_EN	0x80
+#define T21_CORE_REG_INT_ACK	0x88
+/* 0.5 in 10-bit fixed point (rounding term of the adr piecewise interpolation) */
+#define T21_FP10_HALF		(1u << 9)
 #endif

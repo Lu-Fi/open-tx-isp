@@ -11585,22 +11585,22 @@ static void t21_irq_quiesce_pdev(struct platform_device *pdev)
 	 * the unmasked reset default.  So mask only for the duration of the ack and restore the old value,
 	 * otherwise the line stays masked for good and no frame IRQ is delivered after a reload. */
 	if (!strcmp(name, "isp-w02")) {
-		u32 m = readl(base + 0x104);
+		u32 m = readl(base + T21_VIC_REG_INT_MASK);
 
 		/* VIC command register (+0x0, 2 = reset, 1 = start; tx_isp_vic_start writes 2 then 1): reset it so
 		 * a VIC left running by the previous load stops latching a frame-done status every frame.  The
 		 * half-initialised handler never acks that status and the level IRQ livelocks the CPU (QEMU
 		 * T21: soft lockup in __do_softirq right after request_irq on reload). */
-		writel(2, base + 0x0);
-		writel(0xffffffffU, base + 0x104);
-		writel(0xffffffffU, base + 0x108);
-		writel(m, base + 0x104);
+		writel(2, base + T21_VIC_REG_CMD);
+		writel(0xffffffffU, base + T21_VIC_REG_INT_MASK);
+		writel(0xffffffffU, base + T21_VIC_REG_INT_ACK);
+		writel(m, base + T21_VIC_REG_INT_MASK);
 	} else if (!strcmp(name, "isp-m0")) {
 		/* Core int enable (+0x80) is owned by the stream on/off path (0x283f03ff / 0), so leave it
 		 * disabled here: a stale enable from the previous load plus a latched status storms the
 		 * half-initialised handler. */
-		writel(0, base + 0x80);
-		writel(0xffffffffU, base + 0x88);
+		writel(0, base + T21_CORE_REG_INT_EN);
+		writel(0xffffffffU, base + T21_CORE_REG_INT_ACK);
 	}
 	wmb();
 	iounmap(base);
@@ -18302,7 +18302,7 @@ static uint32_t t21_adr_piecewise_values(uint32_t x, const uint32_t *knees,
 					   knees[0] << 10);
 		delta = fix_point_mult2_32(10, slope,
 					    (knees[0] - x) << 10, 0);
-		return output_y[0] - ((delta + 0x200) >> 10);
+		return output_y[0] - ((delta + T21_FP10_HALF) >> 10);
 	}
 	for (i = 1; i < 5; i++) {
 		if (x < knees[i]) {
@@ -18312,7 +18312,7 @@ static uint32_t t21_adr_piecewise_values(uint32_t x, const uint32_t *knees,
 			uint32_t delta = fix_point_mult2_32(10, slope,
 				(knees[i] - x) << 10, 0);
 
-			return output_y[i] - ((delta + 0x200) >> 10);
+			return output_y[i] - ((delta + T21_FP10_HALF) >> 10);
 		}
 	}
 	if (x >= knees[8])
@@ -18324,7 +18324,7 @@ static uint32_t t21_adr_piecewise_values(uint32_t x, const uint32_t *knees,
 		uint32_t delta = fix_point_mult2_32(10, slope,
 			(knees[8] - x) << 10, 0);
 
-		return output_last - ((delta + 0x200) >> 10);
+		return output_last - ((delta + T21_FP10_HALF) >> 10);
 	} else {
 		uint32_t slope = fix_point_div_32(10,
 			(output_y[4] - output_last) << 10,
@@ -18332,7 +18332,7 @@ static uint32_t t21_adr_piecewise_values(uint32_t x, const uint32_t *knees,
 		uint32_t delta = fix_point_mult2_32(10, slope,
 			(knees[8] - x) << 10, 0);
 
-		return output_last + ((delta + 0x200) >> 10);
+		return output_last + ((delta + T21_FP10_HALF) >> 10);
 	}
 }
 
