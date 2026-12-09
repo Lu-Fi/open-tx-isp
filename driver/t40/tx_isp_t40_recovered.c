@@ -108656,6 +108656,7 @@ static void t40_osd_slot_set(int sel, int ch, int p, char *ent, int enable, unsi
                              unsigned int width, unsigned int height, uint32_t image, unsigned int stride,
                              void *owned_buf, int shown)
 {
+    struct t40_osd_pic_slot *slot = (struct t40_osd_pic_slot *)ent;
     uint8_t *owned = &t40_osd_img_owned[sel ? 1 : 0][ch][p];
     void *old = NULL;
     unsigned long fl;
@@ -108664,16 +108665,16 @@ static void t40_osd_slot_set(int sel, int ch, int p, char *ent, int enable, unsi
         image = (uint32_t)virt_to_phys(owned_buf);
     spin_lock_irqsave(&t40_osd_slot_lock, fl);
     if (*owned)
-        old = phys_to_virt(*(uint32_t *)(ent + 8));
-    *(uint8_t *)(ent + 14) = enable;
-    *(uint16_t *)(ent + 0) = left;
-    *(uint16_t *)(ent + 2) = top;
-    *(uint16_t *)(ent + 4) = width;
-    *(uint16_t *)(ent + 6) = height;
-    *(uint32_t *)(ent + 8) = image;
-    *(uint16_t *)(ent + 12) = stride;
+        old = phys_to_virt(slot->image);
+    slot->enable = enable;
+    slot->left = left;
+    slot->top = top;
+    slot->width = width;
+    slot->height = height;
+    slot->image = image;
+    slot->stride = stride;
     if (shown >= 0)
-        *(uint8_t *)(ent + 15) = shown;
+        slot->shown = shown;
     *owned = owned_buf ? 1 : 0;
     spin_unlock_irqrestore(&t40_osd_slot_lock, fl);
     if (old)
