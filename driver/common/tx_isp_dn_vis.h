@@ -154,14 +154,14 @@ static inline int tx_isp_dn_vis_read(const struct tx_isp_dn_vis *st, struct tx_i
 	int t;
 
 	for (t = 0; t < 4; t++) {
-		unsigned int s0 = *(const volatile unsigned int *)&st->seq;
+		unsigned int seq0 = *(const volatile unsigned int *)&st->seq;
 
 		TX_ISP_DN_VIS_RMB();
-		if (s0 & 1)
+		if (seq0 & 1)
 			continue;
 		*out = *st;
 		TX_ISP_DN_VIS_RMB();
-		if (*(const volatile unsigned int *)&st->seq == s0)
+		if (*(const volatile unsigned int *)&st->seq == seq0)
 			return 0;
 	}
 	return -1;

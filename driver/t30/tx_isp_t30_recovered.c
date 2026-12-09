@@ -27061,17 +27061,17 @@ int32_t apical_loop_buffer_write_u8(int32_t *buf, int32_t offset, uint8_t val)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e398 origin=model_output original=apical_sbus_isp_init */
 int32_t apical_sbus_isp_init(void *ctx)
 {
-    *(uint32_t *)((char *)ctx + 0x10) = 0x1e2fc;
-    *(uint32_t *)((char *)ctx + 0x14) = 0x1e1f0;
-    return 0x1e1f0;
+    *(uint32_t *)((char *)ctx + T30_SBUS_READ_SAMPLE) = T30_KO_ISP_READ_SAMPLE;
+    *(uint32_t *)((char *)ctx + T30_SBUS_WRITE_SAMPLE) = T30_KO_ISP_WRITE_SAMPLE;
+    return T30_KO_ISP_WRITE_SAMPLE;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e61c origin=model_output original=apical_sbus_i2c_init */
 int32_t apical_sbus_i2c_init(void *ctx)
 {
-    *(uint32_t *)((char *)ctx + 0x10) = 0x1e3c0;
-    *(uint32_t *)((char *)ctx + 0x14) = 0x1e510;
-    return 0x1e510;
+    *(uint32_t *)((char *)ctx + T30_SBUS_READ_SAMPLE) = T30_KO_I2C_READ_SAMPLE;
+    *(uint32_t *)((char *)ctx + T30_SBUS_WRITE_SAMPLE) = T30_KO_I2C_WRITE_SAMPLE;
+    return T30_KO_I2C_WRITE_SAMPLE;
 }
 
 /*
@@ -27312,8 +27312,8 @@ out:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001eb1c origin=model_output original=apical_sbus_spi_init */
 int32_t apical_sbus_spi_init(void *ctx)
 {
-	*(void **)((char *)ctx + 0x10) = (void *)spi_io_read_sample;
-	*(void **)((char *)ctx + 0x14) = (void *)spi_io_write_sample;
+	*(void **)((char *)ctx + T30_SBUS_READ_SAMPLE) = (void *)spi_io_read_sample;
+	*(void **)((char *)ctx + T30_SBUS_WRITE_SAMPLE) = (void *)spi_io_write_sample;
 	return spi_init_access();
 }
 
@@ -41286,9 +41286,9 @@ int32_t get_gmv_gauss_method_fast_v2(void *obj, int32_t val, int32_t dir, int32_
 	 */
 	const uint8_t *pts = (const uint8_t *)obj;
 	const uint8_t *mv = (const uint8_t *)(uintptr_t)val;
-	const uint32_t *gauss = (const uint32_t *)(uintptr_t)*(const uint32_t *)(pts + 0xfc);
-	uint32_t lim = *(const uint32_t *)(pts + 0x100);
-	int32_t count = *(const int32_t *)(pts + 8) * *(const int32_t *)(pts + 12);
+	const uint32_t *gauss = (const uint32_t *)(uintptr_t)*(const uint32_t *)(pts + T30_GMV_GAUSS);
+	uint32_t lim = *(const uint32_t *)(pts + T30_GMV_LIMIT);
+	int32_t count = *(const int32_t *)(pts + T30_GMV_COLS) * *(const int32_t *)(pts + T30_GMV_ROWS);
 	uint32_t best = 0, total = 0;
 	int32_t best_idx = -1, i, j;
 

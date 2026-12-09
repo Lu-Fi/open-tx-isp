@@ -42,12 +42,12 @@ static inline u32 tctl_contrast_value(u32 value, const u8 curves[][2],
 	if (x1 == x2)
 		return tctl_mid_scale(value, curves[x1][1]);
 	{
-		u32 v1 = tctl_mid_scale(value, curves[x1][1]);
-		u32 v2 = tctl_mid_scale(value, curves[x2][1]);
+		u32 mid_lo = tctl_mid_scale(value, curves[x1][1]);
+		u32 mid_hi = tctl_mid_scale(value, curves[x2][1]);
 		int gx1 = (int)curves[x1][0] << 5;
 		int gx2 = (int)curves[x2][0] << 5;
 
-		return ((total_gain - gx1) * v2 + (gx2 - total_gain) * v1) /
+		return ((total_gain - gx1) * mid_hi + (gx2 - total_gain) * mid_lo) /
 		       (gx2 - gx1);
 	}
 }
