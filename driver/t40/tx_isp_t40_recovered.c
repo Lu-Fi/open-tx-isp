@@ -32691,9 +32691,15 @@ int32_t vic_core_ops_init(uintptr_t sd_addr, uintptr_t arg_addr)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002a70 origin=model_output original=dump_vic_reg */
 /* OEM dump_vic_reg(vic): print the 0x1b4 bytes of VIC registers (vic +0xe8 = register base).  The lift read the base from a
  * stray `&vic_err + 0xa0` (a zero table) and printed through the wrong format string (LC33 = "IGGB").  Only check_vic_error calls it. */
+/* VIC sub-device: the register base word the dump/enable code reads. */
+struct t40_vic_regs_view {
+    uint8_t res0[0xe8];
+    uint32_t regs;          /* +0xe8: register base */
+};
+
 int32_t dump_vic_reg(uintptr_t vic)
 {
-    uintptr_t base = *(uint32_t *)(vic + 0xe8);
+    uintptr_t base = ((const struct t40_vic_regs_view *)vic)->regs;
     uintptr_t off;
 
     for (off = 0; off != 0x1b4; off += 4)
@@ -40336,11 +40342,19 @@ int32_t tx_isp_ae_expoinfo_s_attr_isra_17(uint32_t vinum, uint32_t user_ptr) __a
 #endif
 /* T40-AE-API: microseconds <-> integration lines from tisp_par_info (OEM tisp_ae_set_exprinfo_attr):
  * fps word par+44 = num << 16 | den, frame length par+70 (lines). */
+/* tisp_par_info[0]: sensor frame-rate words (fps = (num << 16) | den) and vertical total size. */
+struct t40_par_info_fps {
+    uint8_t res0[44];
+    uint32_t fps;           /* +44 */
+    uint8_t res48[22];
+    uint16_t vts;           /* +70 */
+};
+
 static uint32_t regtrace_t40_lines_per_s(void)
 {
-    const unsigned char *pi = tisp_par_info;
-    uint32_t p44 = *(const uint32_t *)(pi + 44);
-    uint32_t vts = *(const uint16_t *)(pi + 70);
+    const struct t40_par_info_fps *pi = (const struct t40_par_info_fps *)tisp_par_info;
+    uint32_t p44 = pi->fps;
+    uint32_t vts = pi->vts;
     uint32_t num = p44 >> 16, den = p44 & 0xffffU;
 
     if (!num || !den || !vts)
@@ -65247,18 +65261,22 @@ check_budget:
 }
 
 /* OEM tisp_ae_api_get_step (ko 0x2cf10) */
+#define T40_AE_ORI_MAIN_BSS    14268U   /* AE context of channel 0 in the OEM .bss array */
+#define T40_AE_ORI_SEC_BSS     14624U   /* channel 1 */
+#define T40_AE_ORI_STEP_WORD   0x49     /* word holding the pointer to the step/table pair */
+
 int32_t tisp_ae_api_get_step(int32_t bank, int16_t* step_out)
 {
     int32_t* ptr;
     
     if (bank != 0) {
-        ptr = &_bss_array[14624 / 4];
+        ptr = &_bss_array[T40_AE_ORI_SEC_BSS / 4];
     } else {
-        ptr = &_bss_array[14268 / 4];
+        ptr = &_bss_array[T40_AE_ORI_MAIN_BSS / 4];
     }
     
-    ((void **)step_out)[0] = ptr[0x49];
-    ((void **)step_out)[1] = ptr[0x49] + 2;
+    ((void **)step_out)[0] = ptr[T40_AE_ORI_STEP_WORD];
+    ((void **)step_out)[1] = ptr[T40_AE_ORI_STEP_WORD] + 2;
     
     return 0;
 }
