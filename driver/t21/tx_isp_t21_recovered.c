@@ -16914,7 +16914,7 @@ int32_t tisp_channel_stop_save(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000e5b0 origin=model_output original=tisp_channel_attr_set_crop_scaler */
 int32_t tisp_channel_attr_set_crop_scaler(uint32_t channel, void *attr)
 {
-    uint32_t *p = (uint32_t *)attr;
+    const struct t21_chan_attr_view *p = attr;
     uint32_t *sensor = (uint32_t *)&tispinfo;
     uint32_t base = (channel + 0x23) << 8;
     uint32_t div1;
@@ -16923,15 +16923,15 @@ int32_t tisp_channel_attr_set_crop_scaler(uint32_t channel, void *attr)
     /* tispinfo is the byte image of the runtime info: the sensor width
      * and height are its first two words (as in tisp_channel_attr_set);
      * indexing the byte array gave the low bytes of the width instead. */
-    if (!p[1] || !p[2])
+    if (!p->out_w || !p->out_h)
         return -EINVAL;
-    div1 = (sensor[0] << 9) / p[1];
-    div2 = (sensor[1] << 9) / p[2];
+    div1 = (sensor[0] << 9) / p->out_w;
+    div2 = (sensor[1] << 9) / p->out_h;
 
-    system_reg_write((channel + 0x24) << 8, (p[1] << 16) | p[2]);
-    system_reg_write(base + 0x104, (div1 << 16) | (div2 & 0xffff));
-    system_reg_write(base + 0x12c, (p[6] << 16) | p[7]);
-    system_reg_write(base + 0x128, (p[4] << 16) | p[5]);
+    system_reg_write((channel + 0x24) << 8, (p->out_w << 16) | p->out_h);
+    system_reg_write(base + T21_CHN_REG_SCALE_RATIO, (div1 << 16) | (div2 & 0xffff));
+    system_reg_write(base + T21_CHN_REG_CROP_SIZE, (p->crop_w << 16) | p->crop_h);
+    system_reg_write(base + T21_CHN_REG_CROP_ORIGIN, (p->crop_x << 16) | p->crop_y);
     system_reg_write(0x2318, system_reg_read(0x2318) | 0xe);
     return 0;
 }
@@ -16939,29 +16939,29 @@ int32_t tisp_channel_attr_set_crop_scaler(uint32_t channel, void *attr)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000e6a8 origin=model_output original=tisp_channel_attr_set */
 int32_t tisp_channel_attr_set(int32_t param68, void *param69)
 {
-	uint32_t *p = (uint32_t *)param69;
+	const struct t21_chan_attr_view *p = param69;
 	uint32_t base;
 	uint32_t horizontal_ratio;
 	uint32_t vertical_ratio;
 	uint32_t *sensor = (uint32_t *)&tispinfo;
 
-	if (!p || !p[1] || !p[2])
+	if (!p || !p->out_w || !p->out_h)
 		return -EINVAL;
 
 	system_reg_write(((uint32_t)param68 + 0x24) << 8,
-		     (p[1] << 0x10) | p[2]);
+		     (p->out_w << 0x10) | p->out_h);
 
 	base = ((uintptr_t)param68 + 0x23) << 8;
-	horizontal_ratio = (sensor[0] << 9) / p[1];
-	vertical_ratio = (sensor[1] << 9) / p[2];
-	system_reg_write(base + 0x104,
+	horizontal_ratio = (sensor[0] << 9) / p->out_w;
+	vertical_ratio = (sensor[1] << 9) / p->out_h;
+	system_reg_write(base + T21_CHN_REG_SCALE_RATIO,
 			 (horizontal_ratio << 0x10) |
 			 (vertical_ratio & 0xffff));
 
-	system_reg_write(base + 0x12c, (p[6] << 0x10) | p[7]);
-	system_reg_write(base + 0x128, (p[4] << 0x10) | p[5]);
-	system_reg_write(base + 0x180, p[6]);
-	system_reg_write(base + 0x198, p[6]);
+	system_reg_write(base + T21_CHN_REG_CROP_SIZE, (p->crop_w << 0x10) | p->crop_h);
+	system_reg_write(base + T21_CHN_REG_CROP_ORIGIN, (p->crop_x << 0x10) | p->crop_y);
+	system_reg_write(base + T21_CHN_REG_WIDTH_A, p->crop_w);
+	system_reg_write(base + T21_CHN_REG_WIDTH_B, p->crop_w);
 
 	return 0;
 }

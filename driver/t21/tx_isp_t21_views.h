@@ -325,4 +325,22 @@ struct t21_isp_dev_view {
 	int32_t refcnt;				/* 0x108: open refcount */
 	int32_t active_link;			/* 0x10c: selected link config */
 };
+/* ISP output channel attribute record (tisp_channel_attr_set / _crop_scaler argument) */
+struct t21_chan_attr_view {
+	uint32_t pad_0;				/* 0x0 */
+	uint32_t out_w;				/* 0x4: scaler output width */
+	uint32_t out_h;				/* 0x8: scaler output height */
+	uint32_t pad_c;				/* 0xc */
+	uint32_t crop_x;			/* 0x10 */
+	uint32_t crop_y;			/* 0x14 */
+	uint32_t crop_w;			/* 0x18 */
+	uint32_t crop_h;			/* 0x1c */
+};
+_Static_assert(offsetof(struct t21_chan_attr_view, crop_h) == 0x1c, "t21_chan_attr_view");
+/* per-channel scaler registers: block (channel + 0x23) << 8, size register at (channel + 0x24) << 8 */
+#define T21_CHN_REG_SCALE_RATIO	0x104	/* (horizontal << 16) | vertical, 9-bit fixed point */
+#define T21_CHN_REG_CROP_ORIGIN	0x128	/* (crop_x << 16) | crop_y */
+#define T21_CHN_REG_CROP_SIZE	0x12c	/* (crop_w << 16) | crop_h */
+#define T21_CHN_REG_WIDTH_A	0x180
+#define T21_CHN_REG_WIDTH_B	0x198
 #endif
