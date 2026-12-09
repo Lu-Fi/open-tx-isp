@@ -101285,6 +101285,14 @@ int32_t tisp_sdns_param_array_set(uint32_t vinum, uint32_t in_buf)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000063e00 origin=fragment_seed original=tisp_s_sdns_ratio */
+/* SDNS comb table section: 16 row pointers (+56) and the pointer of the 17th strength row (+340). */
+struct t40_sdns_comb {
+    uint8_t res0[56];
+    uint32_t row[16];       /* +56 */
+    uint8_t res120[220];
+    uint32_t last;          /* +340 */
+};
+
 int64_t tisp_s_sdns_ratio(uint32_t vinum)
 {
     /* T40-SDNS-RATIO: hand translation of OEM tisp_s_sdns_ratio (Eufy 0x63fc0).  ratio = module
@@ -101310,9 +101318,9 @@ int64_t tisp_s_sdns_ratio(uint32_t vinum)
     if (!regtrace_is_kernel_ptr(bank) || !regtrace_is_kernel_ptr(comb))
         return -EAGAIN;
     for (j = 0; j < 16; j++)
-        if (!regtrace_is_kernel_ptr_any((void *)(uintptr_t)*(uint32_t *)(comb + 56 + 4 * j)))
+        if (!regtrace_is_kernel_ptr_any((void *)(uintptr_t)((const struct t40_sdns_comb *)comb)->row[j]))
             return -EAGAIN;
-    if (!regtrace_is_kernel_ptr_any((void *)(uintptr_t)*(uint32_t *)(comb + 340)))
+    if (!regtrace_is_kernel_ptr_any((void *)(uintptr_t)((const struct t40_sdns_comb *)comb)->last))
         return -EAGAIN;
     wdr = t40_sdns_wdr_en[vinum] != 0;
     base = wdr ? 0x18190 : 0x17bf5;
@@ -101322,11 +101330,11 @@ int64_t tisp_s_sdns_ratio(uint32_t vinum)
     for (i = 0; i < 11; i++) {
         for (j = 0; j < 16; j++) {
             uint32_t x = bank[base + 11 * j + i];
-            ((uint8_t *)(uintptr_t)*(uint32_t *)(comb + 56 + 4 * j))[i] = T40_SDNS_SCALE(x, 16U);
+            ((uint8_t *)(uintptr_t)((const struct t40_sdns_comb *)comb)->row[j])[i] = T40_SDNS_SCALE(x, 16U);
         }
         {
             uint32_t x = bank[last + i];
-            ((uint8_t *)(uintptr_t)*(uint32_t *)(comb + 340))[i] = T40_SDNS_SCALE(x, 200U);
+            ((uint8_t *)(uintptr_t)((const struct t40_sdns_comb *)comb)->last)[i] = T40_SDNS_SCALE(x, 200U);
         }
     }
 #undef T40_SDNS_SCALE
