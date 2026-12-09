@@ -69264,6 +69264,14 @@ int32_t *tisp_awb_get_zone(int32_t bank, int32_t dst_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034438 origin=fragment_seed original=tisp_awb_set_start */
+/* The four start gains {r, b, r, b} of the AWB convergence state (+8) and of the day parameter bank (+4420). */
+struct t40_awb_start_gains {
+    uint32_t r;
+    uint32_t b;
+    uint32_t r2;
+    uint32_t b2;
+};
+
 int32_t tisp_awb_set_start(uint32_t awb_bank, uintptr_t gain_addr)
 {
     /*
@@ -69277,19 +69285,21 @@ int32_t tisp_awb_set_start(uint32_t awb_bank, uintptr_t gain_addr)
     uint8_t *ori = awb_bank ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
     uint32_t *st = (uint32_t *)(uintptr_t)((const struct t40_awb_ori_words *)ori)->conv_state;
     const uint32_t *g = (const uint32_t *)gain_addr;
+    struct t40_awb_start_gains *sg = (struct t40_awb_start_gains *)&st[2];
     uint8_t *bank = awb_bank ? NULL : (uint8_t *)(uintptr_t)tparams_day;   /* tparams_day[1] does not exist here */
+    struct t40_awb_start_gains *day = (struct t40_awb_start_gains *)(bank + 4420);
 
     if (!g || !regtrace_is_kernel_ptr(st))
         return -1;
-    st[2] = g[0];
-    st[3] = g[1];
-    st[4] = g[0];
-    st[5] = g[1];
+    sg->r = g[0];
+    sg->b = g[1];
+    sg->r2 = g[0];
+    sg->b2 = g[1];
     if (regtrace_is_kernel_ptr(bank)) {
-        *(uint32_t *)(bank + 4420) = g[0];
-        *(uint32_t *)(bank + 4424) = g[1];
-        *(uint32_t *)(bank + 4428) = g[0];
-        *(uint32_t *)(bank + 4432) = g[1];
+        day->r = g[0];
+        day->b = g[1];
+        day->r2 = g[0];
+        day->b2 = g[1];
     }
     return (int32_t)tisp_awb_set_gain((uintptr_t)ori, awb_bank & 0xffU);
 }
