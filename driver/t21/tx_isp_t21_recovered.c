@@ -19725,53 +19725,53 @@ int32_t tisp_dmsc_par_refresh(uint32_t gain, uint32_t delta, uint32_t commit)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000019d4c origin=model_output original=tiziano_dmsc_params_refresh */
 int32_t tiziano_dmsc_params_refresh(void)
 {
-	const u8 *src = (const u8 *)&tparams + 0xf4d8;
+	const struct t21_tp_dmsc_view *src = T21_TP_AT(struct t21_tp_dmsc_view, 0xf4d8);
 
-	memcpy(&dmsc_uu_np_array, src + 0x0, 64);
-	memcpy(&dmsc_sp_d_sigma_3_np_array, src + 0x40, 64);
-	memcpy(&dmsc_sp_d_w_wei_np_array, src + 0x80, 64);
-	memcpy(&dmsc_sp_d_b_wei_np_array, src + 0xc0, 64);
-	memcpy(&dmsc_sp_ud_w_wei_np_array, src + 0x100, 64);
-	memcpy(&dmsc_sp_ud_b_wei_np_array, src + 0x140, 64);
-	memcpy(&dmsc_out_opt, src + 0x180, 4);
-	memcpy(&dmsc_hv_thres_1_array, src + 0x184, 36);
-	memcpy(&dmsc_hv_stren_array, src + 0x1a8, 36);
-	memcpy(&dmsc_aa_thres_1_array, src + 0x1cc, 36);
-	memcpy(&dmsc_aa_stren_array, src + 0x1f0, 36);
-	memcpy(&dmsc_hvaa_thres_1_array, src + 0x214, 36);
-	memcpy(&dmsc_hvaa_stren_array, src + 0x238, 36);
-	memcpy(&dmsc_dir_par_array, src + 0x25c, 36);
-	memcpy(&dmsc_uu_thres_array, src + 0x280, 36);
-	memcpy(&dmsc_uu_stren_array, src + 0x2a4, 36);
-	memcpy(&dmsc_uu_par_array, src + 0x2c8, 12);
-	memcpy(&dmsc_alias_stren_array, src + 0x2d4, 36);
-	memcpy(&dmsc_alias_thres_1_array, src + 0x2f8, 36);
-	memcpy(&dmsc_alias_thres_2_array, src + 0x31c, 36);
-	memcpy(&dmsc_alias_dir_thres_array, src + 0x340, 36);
-	memcpy(&dmsc_alias_par_array, src + 0x364, 16);
-	memcpy(&dmsc_nor_alias_thres_array, src + 0x374, 36);
-	memcpy(&dmsc_nor_par_array, src + 0x398, 16);
-	memcpy(&dmsc_sp_d_w_stren_array, src + 0x3a8, 36);
-	memcpy(&dmsc_sp_d_b_stren_array, src + 0x3cc, 36);
-	memcpy(&dmsc_sp_d_brig_thres_array, src + 0x3f0, 36);
-	memcpy(&dmsc_sp_d_dark_thres_array, src + 0x414, 36);
-	memcpy(&dmsc_sp_d_par_array, src + 0x438, 32);
-	memcpy(&dmsc_sp_ud_w_stren_array, src + 0x458, 36);
-	memcpy(&dmsc_sp_ud_b_stren_array, src + 0x47c, 36);
-	memcpy(&dmsc_sp_ud_brig_thres_array, src + 0x4a0, 36);
-	memcpy(&dmsc_sp_ud_dark_thres_array, src + 0x4c4, 36);
-	memcpy(&dmsc_sp_ud_par_array, src + 0x4e8, 32);
-	memcpy(&dmsc_sp_alias_thres_array, src + 0x508, 36);
-	memcpy(&dmsc_sp_alias_par_array, src + 0x52c, 8);
-	memcpy(&dmsc_rgb_dir_thres_array, src + 0x534, 36);
-	memcpy(&dmsc_rgb_alias_stren_array, src + 0x558, 36);
-	memcpy(&dmsc_rgb_alias_par_array, src + 0x57c, 8);
-	memcpy(&dmsc_fc_alias_stren_array, src + 0x584, 36);
-	memcpy(&dmsc_fc_t1_thres_array, src + 0x5a8, 36);
-	memcpy(&dmsc_fc_t1_stren_array, src + 0x5cc, 36);
-	memcpy(&dmsc_fc_t2_stren_array, src + 0x5f0, 36);
-	memcpy(&dmsc_fc_t3_stren_array, src + 0x614, 36);
-	memcpy(&dmsc_fc_par_array, src + 0x638, 36);
+	memcpy(&dmsc_uu_np_array, src->dmsc_uu_np_array, sizeof(src->dmsc_uu_np_array));
+	memcpy(&dmsc_sp_d_sigma_3_np_array, src->dmsc_sp_d_sigma_3_np_array, sizeof(src->dmsc_sp_d_sigma_3_np_array));
+	memcpy(&dmsc_sp_d_w_wei_np_array, src->dmsc_sp_d_w_wei_np_array, sizeof(src->dmsc_sp_d_w_wei_np_array));
+	memcpy(&dmsc_sp_d_b_wei_np_array, src->dmsc_sp_d_b_wei_np_array, sizeof(src->dmsc_sp_d_b_wei_np_array));
+	memcpy(&dmsc_sp_ud_w_wei_np_array, src->dmsc_sp_ud_w_wei_np_array, sizeof(src->dmsc_sp_ud_w_wei_np_array));
+	memcpy(&dmsc_sp_ud_b_wei_np_array, src->dmsc_sp_ud_b_wei_np_array, sizeof(src->dmsc_sp_ud_b_wei_np_array));
+	memcpy(&dmsc_out_opt, src->dmsc_out_opt, sizeof(src->dmsc_out_opt));
+	memcpy(&dmsc_hv_thres_1_array, src->dmsc_hv_thres_1_array, sizeof(src->dmsc_hv_thres_1_array));
+	memcpy(&dmsc_hv_stren_array, src->dmsc_hv_stren_array, sizeof(src->dmsc_hv_stren_array));
+	memcpy(&dmsc_aa_thres_1_array, src->dmsc_aa_thres_1_array, sizeof(src->dmsc_aa_thres_1_array));
+	memcpy(&dmsc_aa_stren_array, src->dmsc_aa_stren_array, sizeof(src->dmsc_aa_stren_array));
+	memcpy(&dmsc_hvaa_thres_1_array, src->dmsc_hvaa_thres_1_array, sizeof(src->dmsc_hvaa_thres_1_array));
+	memcpy(&dmsc_hvaa_stren_array, src->dmsc_hvaa_stren_array, sizeof(src->dmsc_hvaa_stren_array));
+	memcpy(&dmsc_dir_par_array, src->dmsc_dir_par_array, sizeof(src->dmsc_dir_par_array));
+	memcpy(&dmsc_uu_thres_array, src->dmsc_uu_thres_array, sizeof(src->dmsc_uu_thres_array));
+	memcpy(&dmsc_uu_stren_array, src->dmsc_uu_stren_array, sizeof(src->dmsc_uu_stren_array));
+	memcpy(&dmsc_uu_par_array, src->dmsc_uu_par_array, sizeof(src->dmsc_uu_par_array));
+	memcpy(&dmsc_alias_stren_array, src->dmsc_alias_stren_array, sizeof(src->dmsc_alias_stren_array));
+	memcpy(&dmsc_alias_thres_1_array, src->dmsc_alias_thres_1_array, sizeof(src->dmsc_alias_thres_1_array));
+	memcpy(&dmsc_alias_thres_2_array, src->dmsc_alias_thres_2_array, sizeof(src->dmsc_alias_thres_2_array));
+	memcpy(&dmsc_alias_dir_thres_array, src->dmsc_alias_dir_thres_array, sizeof(src->dmsc_alias_dir_thres_array));
+	memcpy(&dmsc_alias_par_array, src->dmsc_alias_par_array, sizeof(src->dmsc_alias_par_array));
+	memcpy(&dmsc_nor_alias_thres_array, src->dmsc_nor_alias_thres_array, sizeof(src->dmsc_nor_alias_thres_array));
+	memcpy(&dmsc_nor_par_array, src->dmsc_nor_par_array, sizeof(src->dmsc_nor_par_array));
+	memcpy(&dmsc_sp_d_w_stren_array, src->dmsc_sp_d_w_stren_array, sizeof(src->dmsc_sp_d_w_stren_array));
+	memcpy(&dmsc_sp_d_b_stren_array, src->dmsc_sp_d_b_stren_array, sizeof(src->dmsc_sp_d_b_stren_array));
+	memcpy(&dmsc_sp_d_brig_thres_array, src->dmsc_sp_d_brig_thres_array, sizeof(src->dmsc_sp_d_brig_thres_array));
+	memcpy(&dmsc_sp_d_dark_thres_array, src->dmsc_sp_d_dark_thres_array, sizeof(src->dmsc_sp_d_dark_thres_array));
+	memcpy(&dmsc_sp_d_par_array, src->dmsc_sp_d_par_array, sizeof(src->dmsc_sp_d_par_array));
+	memcpy(&dmsc_sp_ud_w_stren_array, src->dmsc_sp_ud_w_stren_array, sizeof(src->dmsc_sp_ud_w_stren_array));
+	memcpy(&dmsc_sp_ud_b_stren_array, src->dmsc_sp_ud_b_stren_array, sizeof(src->dmsc_sp_ud_b_stren_array));
+	memcpy(&dmsc_sp_ud_brig_thres_array, src->dmsc_sp_ud_brig_thres_array, sizeof(src->dmsc_sp_ud_brig_thres_array));
+	memcpy(&dmsc_sp_ud_dark_thres_array, src->dmsc_sp_ud_dark_thres_array, sizeof(src->dmsc_sp_ud_dark_thres_array));
+	memcpy(&dmsc_sp_ud_par_array, src->dmsc_sp_ud_par_array, sizeof(src->dmsc_sp_ud_par_array));
+	memcpy(&dmsc_sp_alias_thres_array, src->dmsc_sp_alias_thres_array, sizeof(src->dmsc_sp_alias_thres_array));
+	memcpy(&dmsc_sp_alias_par_array, src->dmsc_sp_alias_par_array, sizeof(src->dmsc_sp_alias_par_array));
+	memcpy(&dmsc_rgb_dir_thres_array, src->dmsc_rgb_dir_thres_array, sizeof(src->dmsc_rgb_dir_thres_array));
+	memcpy(&dmsc_rgb_alias_stren_array, src->dmsc_rgb_alias_stren_array, sizeof(src->dmsc_rgb_alias_stren_array));
+	memcpy(&dmsc_rgb_alias_par_array, src->dmsc_rgb_alias_par_array, sizeof(src->dmsc_rgb_alias_par_array));
+	memcpy(&dmsc_fc_alias_stren_array, src->dmsc_fc_alias_stren_array, sizeof(src->dmsc_fc_alias_stren_array));
+	memcpy(&dmsc_fc_t1_thres_array, src->dmsc_fc_t1_thres_array, sizeof(src->dmsc_fc_t1_thres_array));
+	memcpy(&dmsc_fc_t1_stren_array, src->dmsc_fc_t1_stren_array, sizeof(src->dmsc_fc_t1_stren_array));
+	memcpy(&dmsc_fc_t2_stren_array, src->dmsc_fc_t2_stren_array, sizeof(src->dmsc_fc_t2_stren_array));
+	memcpy(&dmsc_fc_t3_stren_array, src->dmsc_fc_t3_stren_array, sizeof(src->dmsc_fc_t3_stren_array));
+	memcpy(&dmsc_fc_par_array, src->dmsc_fc_par_array, sizeof(src->dmsc_fc_par_array));
 	return 0;
 }
 
@@ -20392,21 +20392,21 @@ int32_t tisp_ccm_param_array_set(int32_t param_id, const void *src,
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001b310 origin=model_output original=tiziano_sharpen_params_refresh */
 int32_t tiziano_sharpen_params_refresh(void)
 {
-	const u8 *src = (const u8 *)&tparams + 0xfbf4;
+	const struct t21_tp_sharpen_view *src = T21_TP_AT(struct t21_tp_sharpen_view, 0xfbf4);
 
-	memcpy(&sharpen_uu_np_array, src + 0x000, 0x40);
-	memcpy(&sharpen_v1_sigma_np_array, src + 0x040, 0x40);
-	memcpy(&sharpen_w_wei_np_array, src + 0x080, 0x40);
-	memcpy(&sharpen_b_wei_np_array, src + 0x0c0, 0x40);
-	memcpy(&sharpen_uu_thres_array, src + 0x100, 0x24);
-	memcpy(&sharpen_uu_stren_array, src + 0x124, 0x24);
-	memcpy(&sharpen_uu_par_array, src + 0x148, 0x0c);
-	memcpy(&sharpen_pixel_thres_array, src + 0x154, 0x24);
-	memcpy(&sharpen_w_stren_array, src + 0x178, 0x24);
-	memcpy(&sharpen_b_stren_array, src + 0x19c, 0x24);
-	memcpy(&sharpen_brig_thres_array, src + 0x1c0, 0x24);
-	memcpy(&sharpen_dark_thres_array, src + 0x1e4, 0x24);
-	memcpy(&sharpen_con_par_array, src + 0x208, 0x20);
+	memcpy(&sharpen_uu_np_array, src->sharpen_uu_np_array, sizeof(src->sharpen_uu_np_array));
+	memcpy(&sharpen_v1_sigma_np_array, src->sharpen_v1_sigma_np_array, sizeof(src->sharpen_v1_sigma_np_array));
+	memcpy(&sharpen_w_wei_np_array, src->sharpen_w_wei_np_array, sizeof(src->sharpen_w_wei_np_array));
+	memcpy(&sharpen_b_wei_np_array, src->sharpen_b_wei_np_array, sizeof(src->sharpen_b_wei_np_array));
+	memcpy(&sharpen_uu_thres_array, src->sharpen_uu_thres_array, sizeof(src->sharpen_uu_thres_array));
+	memcpy(&sharpen_uu_stren_array, src->sharpen_uu_stren_array, sizeof(src->sharpen_uu_stren_array));
+	memcpy(&sharpen_uu_par_array, src->sharpen_uu_par_array, sizeof(src->sharpen_uu_par_array));
+	memcpy(&sharpen_pixel_thres_array, src->sharpen_pixel_thres_array, sizeof(src->sharpen_pixel_thres_array));
+	memcpy(&sharpen_w_stren_array, src->sharpen_w_stren_array, sizeof(src->sharpen_w_stren_array));
+	memcpy(&sharpen_b_stren_array, src->sharpen_b_stren_array, sizeof(src->sharpen_b_stren_array));
+	memcpy(&sharpen_brig_thres_array, src->sharpen_brig_thres_array, sizeof(src->sharpen_brig_thres_array));
+	memcpy(&sharpen_dark_thres_array, src->sharpen_dark_thres_array, sizeof(src->sharpen_dark_thres_array));
+	memcpy(&sharpen_con_par_array, src->sharpen_con_par_array, sizeof(src->sharpen_con_par_array));
 	return 0;
 }
 
