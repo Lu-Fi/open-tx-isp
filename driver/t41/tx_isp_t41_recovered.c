@@ -40631,22 +40631,22 @@ tisp_awb_ct_detect0x1ea8:
     a0 = v0 < s0;
 
     a2 = (uintptr_t)v0 - (uintptr_t)s0;
-    if (a0 == 0) { goto tisp_awb_ct_detect0x1ebc; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    a2 = (uintptr_t)s0 - (uintptr_t)v0;
+        a2 = (uintptr_t)s0 - (uintptr_t)v0;
 
-tisp_awb_ct_detect0x1ebc:
+    }
     v0 = local_158;
     v0 = (uintptr_t)t3 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)v0 + 0);
     a0 = v0 < s1;
 
     t8 = (uintptr_t)v0 - (uintptr_t)s1;
-    if (a0 == 0) { goto tisp_awb_ct_detect0x1ed8; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    t8 = (uintptr_t)s1 - (uintptr_t)v0;
+        t8 = (uintptr_t)s1 - (uintptr_t)v0;
 
-tisp_awb_ct_detect0x1ed8:
+    }
     local_218 = t0;
     local_214 = t5;
     local_20c = t7;
@@ -40673,38 +40673,39 @@ tisp_awb_ct_detect0x1ed8:
     t5 = local_214;
 
     t0 = local_218;
-    if (a2 == 0) { goto tisp_awb_ct_detect0x1fbc; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = *(uint32_t *)((char *)t2 + 0);
+        a3 = *(uint32_t *)((char *)t2 + 0);
 
-    if (a3 == 0) { goto tisp_awb_ct_detect0x1fbc; }
+        if (a3 == 0) { goto tisp_awb_ct_detect0x1fbc; }
 
-    v0 = *(uint8_t *)((char *)s7 + 0);
+        v0 = *(uint8_t *)((char *)s7 + 0);
 
-    int _bc_v0_610 = v0 == 0;
-    v0 = local_1b8;
-    if (_bc_v0_610) { goto tisp_awb_ct_detect0x1fbc; }
+        int _bc_v0_610 = v0 == 0;
+        v0 = local_1b8;
+        if (_bc_v0_610) { goto tisp_awb_ct_detect0x1fbc; }
 
-    local_20c = t0;
-    local_1e8 = t5;
-    local_1e4 = t7;
-    local_1e0 = t3;
-    local_1dc = t2;
-    local_1cc = t6;
-    local_1bc = t1;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(s4);
+        local_20c = t0;
+        local_1e8 = t5;
+        local_1e4 = t7;
+        local_1e0 = t3;
+        local_1dc = t2;
+        local_1cc = t6;
+        local_1bc = t1;
+        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)t41_unresolved_jalr)(s4);
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)((uintptr_t)s4, (uintptr_t)v0, (*(uint8_t *)((char *)(s7) + 0)) << (uintptr_t)s4);
+        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)((uintptr_t)s4, (uintptr_t)v0, (*(uint8_t *)((char *)(s7) + 0)) << (uintptr_t)s4);
 
-    t0 = local_20c;
-    t5 = local_1e8;
-    t7 = local_1e4;
-    t3 = local_1e0;
-    t2 = local_1dc;
-    t6 = local_1cc;
-    t1 = local_1bc;
-    s8 = s8 + (uintptr_t)v0;
+        t0 = local_20c;
+        t5 = local_1e8;
+        t7 = local_1e4;
+        t3 = local_1e0;
+        t2 = local_1dc;
+        t6 = local_1cc;
+        t1 = local_1bc;
+        s8 = s8 + (uintptr_t)v0;
 
+    }
 tisp_awb_ct_detect0x1fbc:
     s7 = s7 + 1;
     t7 = t7 + 4;
