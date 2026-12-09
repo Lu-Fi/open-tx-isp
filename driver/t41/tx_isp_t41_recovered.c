@@ -81291,17 +81291,17 @@ int32_t tisp_defog_strength_itp(uint32_t a0, uintptr_t a1, uint32_t a2)
     /* fragment 3: Arithmetic */
     a2 = a1 + 9;
 
-tisp_defog_strength_itp0x18:
-    /* fragment 4: MemoryAccess */
-    a0 = *(uint8_t *)((char *)a1 + 0);
-    a1 = a1 + 1;
-    v0 = v0 + 1;
-    a0 = a0 * (uintptr_t)v1;
-    a0 = (uintptr_t)a0 >> 7;
+    do {
+        /* fragment 4: MemoryAccess */
+        a0 = *(uint8_t *)((char *)a1 + 0);
+        a1 = a1 + 1;
+        v0 = v0 + 1;
+        a0 = a0 * (uintptr_t)v1;
+        a0 = (uintptr_t)a0 >> 7;
 
-    /* fragment 5: Branch */
-    *(uint8_t *)((char *)v0 + -1) = a0;
-    if (a2 != a1) { goto tisp_defog_strength_itp0x18; }
+        /* fragment 5: Branch */
+        *(uint8_t *)((char *)v0 + -1) = a0;
+    } while (LIFT_UNLIKELY(a2 != a1));
 
     /* fragment 6: Epilogue */
     /* function epilogue: restore registers and return */
