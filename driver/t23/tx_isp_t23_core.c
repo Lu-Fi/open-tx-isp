@@ -52934,23 +52934,23 @@ jz_isp_ccm0x148:
     v0 = 1;
 
     a2 = (uint32_t *)&ccm_ct_value_now;
-    if (v1 == v0) { goto jz_isp_ccm0x190; }
+    if (LIFT_LIKELY(v1 != v0)) {
 
-    v0 = (uintptr_t *)&ccm_ct_value_old;
-    a1 = *(uint32_t *)((char *)((char *)&ccm_ct_value_now));
-    a0 = *(uint32_t *)((char *)((char *)&ccm_ct_value_old));
-    v1 = a0 < a1;
-    v0 = (uintptr_t)a1 - (uintptr_t)a0;
-    a0 = (uintptr_t)a0 - (uintptr_t)a1;
-    /* stock `movz v0, a0, v1` and the skip branch (both lost by the lift): the CT interpolation only runs
-     * when ccm_real == 1 or |ct_now - ct_old| > thr (#189) */
-    if (v1 == 0) { v0 = a0; }
-    v1 = *(uint32_t *)((char *)s1 + 16);
-    v0 = v1 < v0;
-    a1 = *(uint32_t *)((char *)s1 + 20);
-    if (v0 == 0) { goto jz_isp_ccm0x19c; }
+        v0 = (uintptr_t *)&ccm_ct_value_old;
+        a1 = *(uint32_t *)((char *)((char *)&ccm_ct_value_now));
+        a0 = *(uint32_t *)((char *)((char *)&ccm_ct_value_old));
+        v1 = a0 < a1;
+        v0 = (uintptr_t)a1 - (uintptr_t)a0;
+        a0 = (uintptr_t)a0 - (uintptr_t)a1;
+        /* stock `movz v0, a0, v1` and the skip branch (both lost by the lift): the CT interpolation only runs
+         * when ccm_real == 1 or |ct_now - ct_old| > thr (#189) */
+        if (v1 == 0) { v0 = a0; }
+        v1 = *(uint32_t *)((char *)s1 + 16);
+        v0 = v1 < v0;
+        a1 = *(uint32_t *)((char *)s1 + 20);
+        if (v0 == 0) { goto jz_isp_ccm0x19c; }
 
-jz_isp_ccm0x190:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tiziano_ct_ccm_interpolation)(*(uint32_t *)((char *)((char *)&ccm_ct_value_now)), *(uint32_t *)((char *)(s1) + 16));
 
 jz_isp_ccm0x19c:
