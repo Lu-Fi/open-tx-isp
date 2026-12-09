@@ -13227,15 +13227,15 @@ int tx_isp_vin_probe(struct platform_device *pdev)
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(sizeof(*vin), GFP_KERNEL);
 
     a2 = (uintptr_t)&__pow2_lut;
-    if (v0 != 0) { goto allocated; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    lut_sink = (uint32_t *)&__pow2_lut;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC6)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_18, t41_1139_17, 888, t41_1139_17, 888); });
+        lut_sink = (uint32_t *)&__pow2_lut;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC6)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_18, t41_1139_17, 888, t41_1139_17, 888); });
 
-    v0 = (uintptr_t *)-12;
-    goto done;
+        v0 = (uintptr_t *)-12;
+        goto done;
 
-allocated:
+    }
     vin = (struct t41_vin_runtime *)v0;
     v0 = (uintptr_t *)memset((void *)(uintptr_t)v0, 0, sizeof(*vin));
 
