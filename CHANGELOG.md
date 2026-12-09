@@ -4,6 +4,16 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-09: T40 de-lift: 612 forward-skip gotos in 107 lifted functions as structured `if` (openimp #1288; no behaviour change)
+
+- `driver/t40/tx_isp_t40_recovered.c`: every `if (c) goto L; ... L:` forward skip that GCC keeps bit-identical is now
+  `if (LIFT_LIKELY(!c)) { ... }` (tx_isp_unlocked_ioctl 56, tx_isp_vin_slake_subdev, tx_isp_create_graph_and_nodes,
+  tx_isp_core_probe, isp_vic_interrupt_service_routine, ...); ioctl exit labels named (`out`, `out_ret_v0`, `unknown_cmd`).
+  Object compare 1687 SAME. 13 skips left as goto (the rewrite changed the layout).
+- New `driver/include/tx_isp/tx_isp_lift_hint.h` (`LIFT_LIKELY`, `LIFT_UNLIKELY`, `LIFT_HINT`): GCC predicts each C
+  `goto` as not taken (PRED_GOTO 66 %); the macros keep that branch weight on the former goto edge, which is why earlier
+  structured rewrites moved blocks and registers. No runtime effect.
+
 ## 2026-12-08: T41 `awb_dim` default 1 (oimp_awb_plus, openimp #1303; beyond vendor, user OK)
 
 - `tx_isp_t41` module parameter `awb_dim` now defaults to 1 (was 0). Light-box proof 2026-12-08 (sc5336, 3000 K, report

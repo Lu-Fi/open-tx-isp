@@ -9,6 +9,7 @@
 #include "../include/tx_isp/tx_isp_frame_layout.h"
 #include "../include/tx_isp/tx_isp_subdev_abi.h"
 #include "../include/tx_isp/tx_isp_tuning_abi.h"
+#include "../include/tx_isp/tx_isp_lift_hint.h"
 #include "tx_isp_t40_subdev.h"
 #define TX_LS_STORAGE
 #include "tx_isp_t40_load_stats.h"
@@ -30976,13 +30977,13 @@ int64_t ispvic_frame_channel_s_stream(uintptr_t a0, uint32_t a1, uint32_t a2)
     uintptr_t v0 = 0;
     uintptr_t v1 = 0;
 
-    if (a0 == 0) { goto ispvic_frame_channel_s_stream0x14; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = a0 < -4095;
+        v0 = a0 < -4095;
 
-    if (v0 != 0) { goto ispvic_frame_channel_s_stream0x50; }
+        if (v0 != 0) { goto ispvic_frame_channel_s_stream0x50; }
 
-ispvic_frame_channel_s_stream0x14:
+    }
 
     v0 = -22;
 
@@ -31126,13 +31127,13 @@ ispvic_frame_channel_s_stream0x244:
     a3 = *(uint32_t *)((char *)v0 + 812);
 
     t2 = (uint32_t *)&local_18;
-    if (a3 == 0) { goto ispvic_frame_channel_s_stream0x25c; }
+    if (LIFT_LIKELY(a3 != 0)) {
 
-    a3 = *(uint32_t *)((char *)a3 + 32);
-    a3 = (uintptr_t)t2 + (uintptr_t)a3;
-    *(uint8_t *)((char *)a3 + 0) = t1;
+        a3 = *(uint32_t *)((char *)a3 + 32);
+        a3 = (uintptr_t)t2 + (uintptr_t)a3;
+        *(uint8_t *)((char *)a3 + 0) = t1;
 
-ispvic_frame_channel_s_stream0x25c:
+    }
     v1 = v1 + 1;
 
     v0 = v0 + 4;
@@ -31150,15 +31151,15 @@ ispvic_frame_channel_s_stream0x278:
 
     int _bc_v1_43 = v1 != 0;
     v1 = (uintptr_t)v0 << 2;
-    if (_bc_v1_43) { goto ispvic_frame_channel_s_stream0x29c; }
+    if (LIFT_LIKELY(!_bc_v1_43)) {
 
-    a3 = (uintptr_t)t1 << (uintptr_t)v1;
-    a3 = ~(0 | (uintptr_t)a3);
-    a1 = (uintptr_t)a3 & a1;
-    v1 = t0 << (uintptr_t)v1;
-    a1 = (uintptr_t)v1 | a1;
+        a3 = (uintptr_t)t1 << (uintptr_t)v1;
+        a3 = ~(0 | (uintptr_t)a3);
+        a1 = (uintptr_t)a3 & a1;
+        v1 = t0 << (uintptr_t)v1;
+        a1 = (uintptr_t)v1 | a1;
 
-ispvic_frame_channel_s_stream0x29c:
+    }
     v0 = v0 + 1;
 
     v1 = (int32_t *)&local_18;
@@ -31444,46 +31445,47 @@ int32_t tx_isp_vic_activate_subdev(uintptr_t subdev_addr)
     vic_dev = ((struct t40_vic_sync_subdev *)subdev_addr)->dev;
 
     slot_state = (uint32_t *)(vic_dev < -4095);
-    if (vic_dev == 0) { goto out; }
+    if (LIFT_LIKELY(vic_dev != 0)) {
 
-    if (slot_state == 0) { goto out; }
+        if (slot_state == 0) { goto out; }
 
-    result = (uintptr_t *)(uintptr_t)private_mutex_lock();
+        result = (uintptr_t *)(uintptr_t)private_mutex_lock();
 
-    slot_state = (uint32_t *)(uintptr_t)vic_dev->run_state[0];
-    result = (uintptr_t *)1;
+        slot_state = (uint32_t *)(uintptr_t)vic_dev->run_state[0];
+        result = (uintptr_t *)1;
 
-    slot_not_init = slot_state != result;
-    result = (uintptr_t *)2;
-    if (slot_not_init) { goto next_slot; }
+        slot_not_init = slot_state != result;
+        result = (uintptr_t *)2;
+        if (LIFT_LIKELY(!slot_not_init)) {
 
-    vic_dev->run_state[0] = (uint32_t)(uintptr_t)result;
+            vic_dev->run_state[0] = (uint32_t)(uintptr_t)result;
 
-next_slot:
-    slot_state = (uint32_t *)(uintptr_t)vic_dev->run_state[1];
-    result = (uintptr_t *)1;
+        }
+        slot_state = (uint32_t *)(uintptr_t)vic_dev->run_state[1];
+        result = (uintptr_t *)1;
 
-    slot_not_init = slot_state != result;
-    result = (uintptr_t *)2;
-    if (slot_not_init) { goto last_slot; }
+        slot_not_init = slot_state != result;
+        result = (uintptr_t *)2;
+        if (LIFT_LIKELY(!slot_not_init)) {
 
-    vic_dev->run_state[1] = (uint32_t)(uintptr_t)result;
+            vic_dev->run_state[1] = (uint32_t)(uintptr_t)result;
 
-last_slot:
-    slot_state = (uint32_t *)(uintptr_t)vic_dev->run_state[2];
-    result = (uintptr_t *)1;
+        }
+        slot_state = (uint32_t *)(uintptr_t)vic_dev->run_state[2];
+        result = (uintptr_t *)1;
 
-    slot_not_init = slot_state != result;
-    if (slot_not_init) { goto unlock; }
+        slot_not_init = slot_state != result;
+        if (LIFT_LIKELY(!slot_not_init)) {
 
-    result = (uintptr_t *)2;
-    vic_dev->run_state[2] = (uint32_t)(uintptr_t)result;
+            result = (uintptr_t *)2;
+            vic_dev->run_state[2] = (uint32_t)(uintptr_t)result;
 
-unlock:
-    result = (uintptr_t *)(uintptr_t)private_mutex_unlock();
+        }
+        result = (uintptr_t *)(uintptr_t)private_mutex_unlock();
 
-    result = 0;
+        result = 0;
 
+    }
 out:
     return (int32_t)result;
 
@@ -31605,33 +31607,34 @@ tx_isp_vic_start0x138:
     v1 = *(uint32_t *)((char *)a0 + 128);
 
     v0 = 8;
-    if (v1 == 0) { goto tx_isp_vic_start0x17c; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    a1 = 1;
+        a1 = 1;
 
-    v0 = 10;
-    if (v1 == a1) { goto tx_isp_vic_start0x17c; }
+        v0 = 10;
+        if (v1 == a1) { goto tx_isp_vic_start0x17c; }
 
-    a1 = 2;
+        a1 = 2;
 
-    v0 = 12;
-    if (v1 == a1) { goto tx_isp_vic_start0x17c; }
+        v0 = 12;
+        if (v1 == a1) { goto tx_isp_vic_start0x17c; }
 
-    v1 = (uintptr_t)v1 ^ 7;
-    v0 = 16;
-    if (v1 != 0) { v0 = 0; }
+        v1 = (uintptr_t)v1 ^ 7;
+        v0 = 16;
+        if (v1 != 0) { v0 = 0; }
 
+    }
 tx_isp_vic_start0x17c:
     v1 = *(uint32_t *)((char *)a0 + 48);
     v0 = (uintptr_t)v0 * (uintptr_t)v1;
     a0 = (uintptr_t)v0 >> 5;
     v0 = (uintptr_t)v0 & 31;
 
-    if (v0 == 0) { goto tx_isp_vic_start0x198; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    a0 = a0 + 1;
+        a0 = a0 + 1;
 
-tx_isp_vic_start0x198:
+    }
     v1 = *(uint32_t *)((char *)s0 + 232);
     v0 = s1 + 256;
     v0 = (uintptr_t)v1 + (uintptr_t)v0;
@@ -31643,21 +31646,21 @@ tx_isp_vic_start0x198:
     v1 = *(uint32_t *)((char *)s0 + 788);
     v0 = 1;
 
-    if (v1 != v0) { goto tx_isp_vic_start0x1e4; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    v1 = *(uint32_t *)((char *)s0 + 232);
+        v1 = *(uint32_t *)((char *)s0 + 232);
 
-    v0 = 448;
-    if (s5 != 0) { goto tx_isp_vic_start0x1dc; }
+        v0 = 448;
+        if (LIFT_LIKELY(s5 == 0)) {
 
-    v0 = 0x101c0;
+            v0 = 0x101c0;
 
-tx_isp_vic_start0x1dc:
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
+        }
+        v0 = (uintptr_t)v1 + (uintptr_t)v0;
 
-    *(uint32_t *)((char *)v0 + 0) = s8;
+        *(uint32_t *)((char *)v0 + 0) = s8;
 
-tx_isp_vic_start0x1e4:
+    }
     v1 = *(uint32_t *)((char *)s0 + 232);
     v0 = s1 + 12;
     a1 = 2;
@@ -31793,35 +31796,35 @@ tx_isp_vic_start0x374:
     v0 = 1;
 
     v1 = 96;
-    if (s6 != v0) { goto tx_isp_vic_start0x45c; }
+    if (LIFT_LIKELY(s6 == v0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_devm_clk_get)(*(uint32_t *)((char *)(s0) + 4), &LC19);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_devm_clk_get)(*(uint32_t *)((char *)(s0) + 4), &LC19);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_clk_get_rate)(v0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_clk_get_rate)(v0);
 
-    v1 = 8000;
+        v1 = 8000;
 
-    /* asm: 1f3c:	0043001a 	div	zero,v0,v1 */
+        /* asm: 1f3c:	0043001a 	div	zero,v0,v1 */
 
-    a1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = s1 + 916;
-    a0 = a1 + a0;
-    *(uint32_t *)((char *)a0 + 0) = v1;
-    v1 = 16000;
+        a1 = *(uint32_t *)((char *)s0 + 232);
+        a0 = s1 + 916;
+        a0 = a1 + a0;
+        *(uint32_t *)((char *)a0 + 0) = v1;
+        v1 = 16000;
 
-    /* asm: 1f58:	0043001a 	div	zero,v0,v1 */
+        /* asm: 1f58:	0043001a 	div	zero,v0,v1 */
 
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = s1 + 920;
-    v1 = a0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v1 + 0) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v0 = s1 + 912;
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)v0 + 0) = s6;
-    v1 = 96;
+        a0 = *(uint32_t *)((char *)s0 + 232);
+        v1 = s1 + 920;
+        v1 = a0 + (uintptr_t)v1;
+        *(uint32_t *)((char *)v1 + 0) = v0;
+        v1 = *(uint32_t *)((char *)s0 + 232);
+        v0 = s1 + 912;
+        v0 = (uintptr_t)v1 + (uintptr_t)v0;
+        *(uint32_t *)((char *)v0 + 0) = s6;
+        v1 = 96;
 
-tx_isp_vic_start0x45c:
+    }
     v0 = (uintptr_t)s3 * (uintptr_t)v1;
     a1 = s1 + 260;
     v1 = (uintptr_t)v0 + (uintptr_t)s0;
@@ -31886,15 +31889,15 @@ tx_isp_vic_start0x508:
 tx_isp_vic_start0x524:
     int _bc_v0_57 = v0 != a1;
     v0 = s1 + 428;
-    if (_bc_v0_57) { goto tx_isp_vic_start0x53c; }
+    if (LIFT_LIKELY(!_bc_v0_57)) {
 
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = 17440;
+        v1 = *(uint32_t *)((char *)s0 + 232);
+        a0 = 17440;
 
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
-    goto tx_isp_vic_start0x508;
+        v0 = (uintptr_t)v1 + (uintptr_t)v0;
+        goto tx_isp_vic_start0x508;
 
-tx_isp_vic_start0x53c:
+    }
     ;
     local_10 = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC18))); isp_printf(2, t40_1146_6, t40_1146_3, 269, t40_1146_3, 269); });
@@ -31923,21 +31926,21 @@ tx_isp_vic_start0x568:
     *(uint32_t *)((char *)v1 + 0) = v0;
     v1 = *(uint32_t *)((char *)s0 + 788);
 
-    if (v1 != s8) { goto tx_isp_vic_start0x5e8; }
+    if (LIFT_LIKELY(v1 == s8)) {
 
-    a0 = *(uint32_t *)((char *)s0 + 232);
+        a0 = *(uint32_t *)((char *)s0 + 232);
 
-    v1 = 448;
-    if (s5 != 0) { goto tx_isp_vic_start0x5e0; }
+        v1 = 448;
+        if (LIFT_LIKELY(s5 == 0)) {
 
-    v1 = 0x101c0;
+            v1 = 0x101c0;
 
-tx_isp_vic_start0x5e0:
-    v1 = a0 + (uintptr_t)v1;
+        }
+        v1 = a0 + (uintptr_t)v1;
 
-    *(uint32_t *)((char *)v1 + 0) = v0;
+        *(uint32_t *)((char *)v1 + 0) = v0;
 
-tx_isp_vic_start0x5e8:
+    }
     v0 = 96;
     v1 = (uintptr_t)s3 * (uintptr_t)v0;
     v0 = (uintptr_t)v1 + (uintptr_t)s0;
@@ -32025,36 +32028,36 @@ tx_isp_vic_start0x6ac:
     a0 = 2;
     a1 = *(uint8_t *)((char *)v1 + 36);
 
-    if (a1 != a0) { goto tx_isp_vic_start0x6d0; }
+    if (LIFT_LIKELY(a1 == a0)) {
 
-    v0 = (uintptr_t)v0 | 2;
+        v0 = (uintptr_t)v0 | 2;
 
-tx_isp_vic_start0x6d0:
+    }
     a1 = *(uint8_t *)((char *)v1 + 37);
     a0 = 2;
 
-    if (a1 != a0) { goto tx_isp_vic_start0x6e4; }
+    if (LIFT_LIKELY(a1 == a0)) {
 
-    v0 = (uintptr_t)v0 | 1;
+        v0 = (uintptr_t)v0 | 1;
 
-tx_isp_vic_start0x6e4:
+    }
     v1 = *(uint16_t *)((char *)v1 + 34);
 
     a3 = s6 + 24;
-    if (v1 == 0) { goto tx_isp_vic_start0x714; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    a0 = 96;
-    a1 = (uintptr_t)s3 * a0;
-    v1 = (uintptr_t)v1 << 16;
-    a0 = a1 + (uintptr_t)s0;
+        a0 = 96;
+        a1 = (uintptr_t)s3 * a0;
+        v1 = (uintptr_t)v1 << 16;
+        a0 = a1 + (uintptr_t)s0;
 
-    a0 = *(uint32_t *)((char *)a0 + 276);
-    v1 = v1 + a0;
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = a0 + (uintptr_t)a3;
-    *(uint32_t *)((char *)a0 + 0) = v1;
+        a0 = *(uint32_t *)((char *)a0 + 276);
+        v1 = v1 + a0;
+        a0 = *(uint32_t *)((char *)s0 + 232);
+        a0 = a0 + (uintptr_t)a3;
+        *(uint32_t *)((char *)a0 + 0) = v1;
 
-tx_isp_vic_start0x714:
+    }
     v1 = 96;
     a0 = (uintptr_t)s3 * (uintptr_t)v1;
     v1 = a0 + (uintptr_t)s0;
@@ -32063,15 +32066,15 @@ tx_isp_vic_start0x714:
     a1 = *(uint16_t *)((char *)v1 + 32);
 
     a0 = 96;
-    if (a1 == 0) { goto tx_isp_vic_start0x744; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    a0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = s6 + 60;
-    v1 = a0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v1 + 0) = a1;
-    a0 = 96;
+        a0 = *(uint32_t *)((char *)s0 + 232);
+        v1 = s6 + 60;
+        v1 = a0 + (uintptr_t)v1;
+        *(uint32_t *)((char *)v1 + 0) = a1;
+        a0 = 96;
 
-tx_isp_vic_start0x744:
+    }
     v1 = (uintptr_t)s3 * a0;
     a0 = (uintptr_t)v1 + (uintptr_t)s0;
 
@@ -32085,11 +32088,11 @@ tx_isp_vic_start0x744:
     a2 = (uintptr_t)a2 << 16;
 
     a1 = a1 + (uintptr_t)a3;
-    if (a0 == 0) { goto tx_isp_vic_start0x778; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v1 = (uintptr_t)v1 << 1;
+        v1 = (uintptr_t)v1 << 1;
 
-tx_isp_vic_start0x778:
+    }
     v1 = (uintptr_t)v1 + (uintptr_t)a2;
 
     *(uint32_t *)((char *)a1 + 0) = v1;
@@ -32172,23 +32175,23 @@ tx_isp_vic_start0x88c:
 
     v0 = *(uint32_t *)((char *)s0 + 576);
 
-    if (v0 != 0) { goto tx_isp_vic_start0x8ac; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v1 = *(uint32_t *)((char *)s0 + 580);
+        v1 = *(uint32_t *)((char *)s0 + 580);
 
-    if (v1 == 0) { goto tx_isp_vic_start0xb20; }
+        if (v1 == 0) { goto tx_isp_vic_start0xb20; }
 
-tx_isp_vic_start0x8ac:
+    }
     a0 = *(uint32_t *)((char *)s0 + 788);
     v1 = 1;
 
-    if (a0 == v1) { goto tx_isp_vic_start0x8c8; }
+    if (LIFT_LIKELY(a0 != v1)) {
 
-    v1 = *(uint32_t *)((char *)s0 + 580);
+        v1 = *(uint32_t *)((char *)s0 + 580);
 
-    if (v0 != v1) { goto tx_isp_vic_start0xb1c; }
+        if (v0 != v1) { goto tx_isp_vic_start0xb1c; }
 
-tx_isp_vic_start0x8c8:
+    }
     v0 = *(uint32_t *)((char *)s0 + 232);
     s5 = s5 << 16;
     s5 = s5 + 424;
@@ -32251,23 +32254,23 @@ tx_isp_vic_start0x94c:
     v0 = *(uint32_t *)((char *)v1 + 24);
     v1 = 2;
 
-    if (a0 != v1) { goto tx_isp_vic_start0x994; }
+    if (LIFT_LIKELY(a0 == v1)) {
 
-    v1 = 1;
-    if (v0 == 0) { goto tx_isp_vic_start0x9e4; }
+        v1 = 1;
+        if (v0 == 0) { goto tx_isp_vic_start0x9e4; }
 
-    int _bc_v0_147 = v0 == v1;
-    v0 = 1245184;
-    if (_bc_v0_147) { goto tx_isp_vic_start0x944; }
+        int _bc_v0_147 = v0 == v1;
+        v0 = 1245184;
+        if (_bc_v0_147) { goto tx_isp_vic_start0x944; }
 
-    a1 = (uint32_t *)t40_1138_2;  /* #1138: stock format (was LC22) */
-    a3 = 361;
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_0;  /* #1138: stock __func__ (.rodata+588) */
+        a1 = (uint32_t *)t40_1138_2;  /* #1138: stock format (was LC22) */
+        a3 = 361;
+        a2 = (__typeof__(a2))(uintptr_t)t40_1138_0;  /* #1138: stock __func__ (.rodata+588) */
 
-    a1 = (uint32_t *)t40_1138_2;  /* #1138: stock format (was LC22) */
-    goto tx_isp_vic_start0x69c;
+        a1 = (uint32_t *)t40_1138_2;  /* #1138: stock format (was LC22) */
+        goto tx_isp_vic_start0x69c;
 
-tx_isp_vic_start0x994:
+    }
     v1 = 1;
     if (v0 == 0) { goto tx_isp_vic_start0x9ec; }
 
@@ -32409,89 +32412,89 @@ tx_isp_vic_start0xb20:
 tx_isp_vic_start0xb50:
     int _bc_v1_178 = v1 != v0;
     v0 = 3;
-    if (_bc_v1_178) { goto tx_isp_vic_start0xc90; }
+    if (LIFT_LIKELY(!_bc_v1_178)) {
 
-    local_30 = t0;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC28))); isp_printf(0, t40_1146_11, t40_1146_3, 474); });
+        local_30 = t0;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC28))); isp_printf(0, t40_1146_11, t40_1146_3, 474); });
 
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    s1 = s5 << 16;
-    a1 = s1 + 12;
-    v1 = v1 + a1;
-    *(uint32_t *)((char *)v1 + 0) = 0;
-    v0 = *(uint32_t *)((char *)s7 + 328);
-    v0 = *(uint32_t *)((char *)v0 + 24);
+        v1 = *(uint32_t *)((char *)s0 + 232);
+        s1 = s5 << 16;
+        a1 = s1 + 12;
+        v1 = v1 + a1;
+        *(uint32_t *)((char *)v1 + 0) = 0;
+        v0 = *(uint32_t *)((char *)s7 + 328);
+        v0 = *(uint32_t *)((char *)v0 + 24);
 
-    a2 = s1 + 448;
-    if (v0 != 0) { goto tx_isp_vic_start0xc88; }
+        a2 = s1 + 448;
+        if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = *(uint32_t *)((char *)s7 + 276);
-    v1 = *(uint32_t *)((char *)s7 + 280);
-    v0 = (uintptr_t)v0 << 16;
-    v0 = (uintptr_t)v0 | (uintptr_t)v1;
-    v1 = s5 << 2;
-    a0 = *(uint32_t *)((char *)v1 + 32);
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    t0 = local_30;
-    a0 = a0 | 16;
-    v1 = (uintptr_t)v1 + (uintptr_t)a2;
-    *(uint32_t *)((char *)v1 + 0) = a0;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    a0 = s1 + 4;
-    a3 = 495;
-    v1 = v1 + a0;
-    *(uint32_t *)((char *)v1 + 0) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = s1 + 16;
-    a0 = s1 + 24;
-    v0 = v0 + a1;
-    *(uint32_t *)((char *)v0 + 0) = 0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = 2148270080;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v1 = *(uint32_t *)((char *)s7 + 276);
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = (uintptr_t)v1 << 1;
-    v0 = v0 + a0;
+            v0 = *(uint32_t *)((char *)s7 + 276);
+            v1 = *(uint32_t *)((char *)s7 + 280);
+            v0 = (uintptr_t)v0 << 16;
+            v0 = (uintptr_t)v0 | (uintptr_t)v1;
+            v1 = s5 << 2;
+            a0 = *(uint32_t *)((char *)v1 + 32);
+            v1 = *(uint32_t *)((char *)s0 + 232);
+            t0 = local_30;
+            a0 = a0 | 16;
+            v1 = (uintptr_t)v1 + (uintptr_t)a2;
+            *(uint32_t *)((char *)v1 + 0) = a0;
+            v1 = *(uint32_t *)((char *)s0 + 232);
+            a0 = s1 + 4;
+            a3 = 495;
+            v1 = v1 + a0;
+            *(uint32_t *)((char *)v1 + 0) = v0;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            v1 = s1 + 16;
+            a0 = s1 + 24;
+            v0 = v0 + a1;
+            *(uint32_t *)((char *)v0 + 0) = 0;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            v0 = (uintptr_t)v0 + (uintptr_t)v1;
+            v1 = 2148270080;
+            *(uint32_t *)((char *)v0 + 0) = v1;
+            v1 = *(uint32_t *)((char *)s7 + 276);
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            v1 = (uintptr_t)v1 << 1;
+            v0 = v0 + a0;
 
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = s1 + 420;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = 1048576;
-    v1 = v1 + 16;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = s1 + 428;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = 17472;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = s1 + 424;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = 17412;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    v0 = 512;
-    *(uint32_t *)((char *)v1 + 464) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v1 + 468) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)s1;
-    *(uint32_t *)((char *)v0 + 0) = t0;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)s1;
-    v0 = *(uint32_t *)((char *)v0 + 0);
+            *(uint32_t *)((char *)v0 + 0) = v1;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            v1 = s1 + 420;
+            v0 = (uintptr_t)v0 + (uintptr_t)v1;
+            v1 = 1048576;
+            v1 = v1 + 16;
+            *(uint32_t *)((char *)v0 + 0) = v1;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            v1 = s1 + 428;
+            v0 = (uintptr_t)v0 + (uintptr_t)v1;
+            v1 = 17472;
+            *(uint32_t *)((char *)v0 + 0) = v1;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            v1 = s1 + 424;
+            v0 = (uintptr_t)v0 + (uintptr_t)v1;
+            v1 = 17412;
+            *(uint32_t *)((char *)v0 + 0) = v1;
+            v1 = *(uint32_t *)((char *)s0 + 232);
+            v0 = 512;
+            *(uint32_t *)((char *)v1 + 464) = v0;
+            v1 = *(uint32_t *)((char *)s0 + 232);
+            *(uint32_t *)((char *)v1 + 468) = v0;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            v0 = (uintptr_t)v0 + (uintptr_t)s1;
+            *(uint32_t *)((char *)v0 + 0) = t0;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            v0 = (uintptr_t)v0 + (uintptr_t)s1;
+            v0 = *(uint32_t *)((char *)v0 + 0);
 
-    local_10 = v0; a3 = 495;
-    goto tx_isp_vic_start0xad8;
+            local_10 = v0; a3 = 495;
+            goto tx_isp_vic_start0xad8;
 
-tx_isp_vic_start0xc88:
-    a3 = 498;
-    goto tx_isp_vic_start0xb04;
+        }
+        a3 = 498;
+        goto tx_isp_vic_start0xb04;
 
-tx_isp_vic_start0xc90:
+    }
     a3 = 535;
     if (v1 != v0) { goto tx_isp_vic_start0xe78; }
 
@@ -33057,19 +33060,20 @@ int64_t isp_vic_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2)
     v0 = *(uint32_t *)((char *)s7 + 76);
 
     v1 = v0 < -4095;
-    if (v0 == 0) { goto isp_vic_cmd_set0x58; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    if (v1 == 0) { goto isp_vic_cmd_set0x58; }
+        if (v1 == 0) { goto isp_vic_cmd_set0x58; }
 
-    s0 = *(uint32_t *)((char *)v0 + 268);
+        s0 = *(uint32_t *)((char *)v0 + 268);
 
-    v0 = s0 < -4095;
-    if (s0 == 0) { goto isp_vic_cmd_set0x58; }
+        v0 = s0 < -4095;
+        if (s0 == 0) { goto isp_vic_cmd_set0x58; }
 
-    int _bc_v0_6 = v0 != 0;
-    v0 = a2 < 33;
-    if (_bc_v0_6) { goto isp_vic_cmd_set0xa8; }
+        int _bc_v0_6 = v0 != 0;
+        v0 = a2 < 33;
+        if (_bc_v0_6) { goto isp_vic_cmd_set0xa8; }
 
+    }
 isp_vic_cmd_set0x58:
     v0 = (uintptr_t *)seq_printf((void *)(uintptr_t)s7, (const char *)(uintptr_t)&LC34, 0);
 
@@ -33133,17 +33137,17 @@ isp_vic_cmd_set0x130:
 isp_vic_cmd_set0x13c:
     a1 = *(uint8_t *)((char *)v1 + 0);
 
-    if (a0 == 0) { goto isp_vic_cmd_set0x15c; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    a0 = a0 - 1;
+        a0 = a0 - 1;
 
-    v1 = v1 + 1;
-    if (at != a1) { goto isp_vic_cmd_set0x160; }
+        v1 = v1 + 1;
+        if (at != a1) { goto isp_vic_cmd_set0x160; }
 
-    v0 = v0 + 1;
-    if (a1 != 0) { goto isp_vic_cmd_set0x13c; }
+        v0 = v0 + 1;
+        if (a1 != 0) { goto isp_vic_cmd_set0x13c; }
 
-isp_vic_cmd_set0x15c:
+    }
     a1 = at;
 
 isp_vic_cmd_set0x160:
@@ -33201,12 +33205,12 @@ isp_vic_cmd_set0x208:
     v0 = 7;
 
     s3 = (uintptr_t)a3 << 1;
-    if (v1 != v0) { goto isp_vic_cmd_set0x234; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    s3 = (uintptr_t)s3 + (uintptr_t)a3;
-    s3 = (uintptr_t)s3 >> 1;
+        s3 = (uintptr_t)s3 + (uintptr_t)a3;
+        s3 = (uintptr_t)s3 >> 1;
 
-isp_vic_cmd_set0x234:
+    }
     (*__p_80) = ((uintptr_t)s1 * 96) + (uintptr_t)s0;
     s3 = (*(uint32_t *)((char *)(((uintptr_t)s1 * 96) + (uintptr_t)s0) + 280)) * (uintptr_t)s3;
     (*__p_10) = *(uint32_t *)((char *)(((uintptr_t)s1 * 96) + (uintptr_t)s0) + 280);
@@ -33232,14 +33236,14 @@ isp_vic_cmd_set0x2a4:
     v0 = *(uint32_t *)((char *)s0 + 664);
 
     a1 = (uint32_t *)&LC39;
-    if (v0 == 0) { goto isp_vic_cmd_set0x2cc; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s7, &LC39);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s7, &LC39);
 
-    s4 = (*__p_7c);
-    goto isp_vic_cmd_set0x74;
+        s4 = (*__p_7c);
+        goto isp_vic_cmd_set0x74;
 
-isp_vic_cmd_set0x2cc:
+    }
     a0 = (uint32_t *)&sclk_name;
 
     v0 = *(uint32_t *)((char *)((char *)&snapraw_mode));
@@ -33267,14 +33271,14 @@ isp_vic_cmd_set0x314:
     v0 = *(uint32_t *)((char *)v0 + 36);
 
     a1 = *(uint32_t *)((char *)(s0) + 664);
-    if (v0 == 0) { goto isp_vic_cmd_set0x350; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* asm: 3520:	24070002 	li	a3,2 */
-    /* asm: 3524:	03c03025 	move	a2,s8 */
-    /* asm: 3528:	0040f809 	jalr	v0 */
-    /* asm: 352c:	00002025 	move	a0,zero */
+        /* asm: 3520:	24070002 	li	a3,2 */
+        /* asm: 3524:	03c03025 	move	a2,s8 */
+        /* asm: 3528:	0040f809 	jalr	v0 */
+        /* asm: 352c:	00002025 	move	a0,zero */
 
-isp_vic_cmd_set0x350:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_vic_index_cal)(s0, s1);
 
     v1 = *(uint32_t *)((char *)s0 + 668);
@@ -33324,18 +33328,18 @@ isp_vic_cmd_set0x3d4:
 
     int _bc_v1_80 = v1 != v0;
     v0 = (uintptr_t *)&tisp_g_module_control;
-    if (_bc_v1_80) { goto isp_vic_cmd_set0x41c; }
+    if (LIFT_LIKELY(!_bc_v1_80)) {
 
-    v0 = (*__p_88);
-    v0 = (uintptr_t)v0 << 16;
-    v1 = v0 + 428;
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = 17424;
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    v0 = (uintptr_t *)&tisp_g_module_control;
+        v0 = (*__p_88);
+        v0 = (uintptr_t)v0 << 16;
+        v1 = v0 + 428;
+        v0 = *(uint32_t *)((char *)s0 + 232);
+        v0 = (uintptr_t)v0 + (uintptr_t)v1;
+        v1 = 17424;
+        *(uint32_t *)((char *)v0 + 0) = v1;
+        v0 = (uintptr_t *)&tisp_g_module_control;
 
-isp_vic_cmd_set0x41c:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_g_module_control)(s1, __p_74);
 
     a1 = (*__p_74);
@@ -33353,21 +33357,21 @@ isp_vic_cmd_set0x454:
     a2 = 1;
 
     a0 = 2;
-    if (v0 != a2) { goto isp_vic_cmd_set0x48c; }
+    if (LIFT_LIKELY(v0 == a2)) {
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_malloc_buffer)(0);
+        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_malloc_buffer)(0);
 
-    v1 = 2147483648;
+        v1 = 2147483648;
 
-    *(uint32_t *)((char *)s0 + 664) = v0;
-    a1 = (uint32_t *)t40_1138_7;  /* #1138: stock format (was LC41) */
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)s0 + 668) = v0;
+        *(uint32_t *)((char *)s0 + 664) = v0;
+        a1 = (uint32_t *)t40_1138_7;  /* #1138: stock format (was LC41) */
+        v0 = (uintptr_t)v0 + (uintptr_t)v1;
+        *(uint32_t *)((char *)s0 + 668) = v0;
 
-    a1 = (uint32_t *)t40_1138_7;  /* #1138: stock format (was LC41) */
-    goto isp_vic_cmd_set0x30c;
+        a1 = (uint32_t *)t40_1138_7;  /* #1138: stock format (was LC41) */
+        goto isp_vic_cmd_set0x30c;
 
-isp_vic_cmd_set0x48c:
+    }
     a1 = (uint32_t *)&LC43;
     if (v0 != a0) { goto isp_vic_cmd_set0x560; }
 
@@ -33401,14 +33405,14 @@ isp_vic_cmd_set0x538:
     s5 = s5 - 1;
 
     a0 = 1000;
-    if (s5 != v0) { goto isp_vic_cmd_set0x550; }
+    if (LIFT_LIKELY(s5 == v0)) {
 
-    s8 = s3;
+        s8 = s3;
 
-    s5 = 1;
-    goto isp_vic_cmd_set0x314;
+        s5 = 1;
+        goto isp_vic_cmd_set0x314;
 
-isp_vic_cmd_set0x550:
+    }
     (*__p_7c) = v0;
     __udelay(a0);
 
@@ -33537,17 +33541,17 @@ isp_vic_cmd_set0x6d8:
     a2 = *(uint8_t *)((char *)a0 + 0);
     at = *(uint8_t *)((char *)v1 + 0);
 
-    if (a1 == 0) { goto isp_vic_cmd_set0x6f8; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    a1 = a1 - 1;
+        a1 = a1 - 1;
 
-    a0 = a0 + 1;
-    if (at != a2) { goto isp_vic_cmd_set0x6fc; }
+        a0 = a0 + 1;
+        if (at != a2) { goto isp_vic_cmd_set0x6fc; }
 
-    v1 = v1 + 1;
-    if (a2 != 0) { goto isp_vic_cmd_set0x6d8; }
+        v1 = v1 + 1;
+        if (a2 != 0) { goto isp_vic_cmd_set0x6d8; }
 
-isp_vic_cmd_set0x6f8:
+    }
     a2 = at;
 
 isp_vic_cmd_set0x6fc:
@@ -33566,14 +33570,14 @@ isp_vic_cmd_set0x6fc:
     v1 = (int32_t *)&isp_printf;
 
     v1 = (int32_t *)&isp_printf;
-    if (a0 != 0) { goto isp_vic_cmd_set0x750; }
+    if (LIFT_LIKELY(a0 == 0)) {
 
-    { __asm__ volatile("" : : "r"(&LC49)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_4); }
+        { __asm__ volatile("" : : "r"(&LC49)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_4); }
 
-    s4 = -1;
-    goto isp_vic_cmd_set0x74;
+        s4 = -1;
+        goto isp_vic_cmd_set0x74;
 
-isp_vic_cmd_set0x750:
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC50))); isp_printf(0, t40_1146_19, v0); });
 
 isp_vic_cmd_set0x764:
@@ -33609,66 +33613,66 @@ isp_vic_cmd_set0x7ac:
     a2 = *(uint8_t *)((char *)a0 + 0);
     at = *(uint8_t *)((char *)v1 + 0);
 
-    if (a1 == 0) { goto isp_vic_cmd_set0x7cc; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    a1 = a1 - 1;
+        a1 = a1 - 1;
 
-    a0 = a0 + 1;
-    if (at != a2) { goto isp_vic_cmd_set0x7d0; }
+        a0 = a0 + 1;
+        if (at != a2) { goto isp_vic_cmd_set0x7d0; }
 
-    v1 = v1 + 1;
-    if (a2 != 0) { goto isp_vic_cmd_set0x7ac; }
+        v1 = v1 + 1;
+        if (a2 != 0) { goto isp_vic_cmd_set0x7ac; }
 
-isp_vic_cmd_set0x7cc:
+    }
     a2 = at;
 
 isp_vic_cmd_set0x7d0:
     a2 = a2 - at;
 
     v1 = (int32_t *)&LC54;
-    if (a2 != 0) { goto isp_vic_cmd_set0x858; }
+    if (LIFT_LIKELY(a2 == 0)) {
 
-    v0 = s1 < 68;
-    s1 = (uintptr_t *)&isp_printf;
-    s5 = s2 + 4;
-    a2 = 64;
+        v0 = s1 < 68;
+        s1 = (uintptr_t *)&isp_printf;
+        s5 = s2 + 4;
+        a2 = 64;
 
-    s1 = (uintptr_t *)&isp_printf;
-    if (v0 != 0) { goto isp_vic_cmd_set0x80c; }
+        s1 = (uintptr_t *)&isp_printf;
+        if (LIFT_LIKELY(v0 == 0)) {
 
-    { __asm__ volatile("" : : "r"(&LC52)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_5, 64); }
+            { __asm__ volatile("" : : "r"(&LC52)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_5, 64); }
 
-    s4 = -1;
-    goto isp_vic_cmd_set0x74;
+            s4 = -1;
+            goto isp_vic_cmd_set0x74;
 
-isp_vic_cmd_set0x80c:
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)t40_vic_dir_buf, 0, a2);
+        }
+        v0 = (uintptr_t *)memset((void *)(uintptr_t)t40_vic_dir_buf, 0, a2);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)t40_vic_dir_buf, (void *)(uintptr_t)s5, s4 - 5);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)t40_vic_dir_buf, (void *)(uintptr_t)s5, s4 - 5);
 
-    { __asm__ volatile("" : : "r"(&LC53)); v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_pf_6, t40_vic_dir_buf); }
+        { __asm__ volatile("" : : "r"(&LC53)); v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_pf_6, t40_vic_dir_buf); }
 
-    a0 = *(uint32_t *)((char *)(s0) + 664);
-    goto isp_vic_cmd_set0x768;
+        a0 = *(uint32_t *)((char *)(s0) + 664);
+        goto isp_vic_cmd_set0x768;
 
-isp_vic_cmd_set0x858:
+    }
     a0 = s2;
 
 isp_vic_cmd_set0x860:
     a1 = *(uint8_t *)((char *)a0 + 0);
     at = *(uint8_t *)((char *)v1 + 0);
 
-    if (v0 == 0) { goto isp_vic_cmd_set0x880; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = v0 - 1;
+        v0 = v0 - 1;
 
-    a0 = a0 + 1;
-    if (at != a1) { goto isp_vic_cmd_set0x884; }
+        a0 = a0 + 1;
+        if (at != a1) { goto isp_vic_cmd_set0x884; }
 
-    v1 = v1 + 1;
-    if (a1 != 0) { goto isp_vic_cmd_set0x860; }
+        v1 = v1 + 1;
+        if (a1 != 0) { goto isp_vic_cmd_set0x860; }
 
-isp_vic_cmd_set0x880:
+    }
     a1 = at;
 
 isp_vic_cmd_set0x884:
@@ -33801,13 +33805,13 @@ void* vic_mdma_sec_enable(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, u
     v0 = a1 * (uintptr_t)v0;
 
     *(uint32_t *)((char *)v1 + 0) = a3;
-    if (a2 == 0) { goto vic_mdma_sec_enable0x3c; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    v1 = (int32_t *)&vic_mdma_ch1_sub_get_num;
+        v1 = (int32_t *)&vic_mdma_ch1_sub_get_num;
 
-    *(uint32_t *)((char *)((char *)&vic_mdma_ch1_sub_get_num)) = a3;
+        *(uint32_t *)((char *)((char *)&vic_mdma_ch1_sub_get_num)) = a3;
 
-vic_mdma_sec_enable0x3c:
+    }
     t0 = *(uint32_t *)((char *)a0 + 232);
     v1 = 65536;
     t1 = 1;
@@ -34460,19 +34464,20 @@ vic_mdma_irq_function10x404:
 
     int _bc_v0_82 = v0 != a0;
     *(uint32_t *)((char *)a3 + 0) = v0;
-    if (_bc_v0_82) { goto vic_mdma_irq_function10x4c0; }
+    if (LIFT_LIKELY(!_bc_v0_82)) {
 
-    a0 = *(uint32_t *)((char *)s7 + 232);
-    v0 = 65536;
-    a1 = 4293918720;
-    a0 = a0 + (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)a0 + 768);
-    a1 = a1 | 65535;
-    v0 = (uintptr_t)v0 & a1;
-    a1 = 458752;
-    v0 = (uintptr_t)v0 | a1;
-    *(uint32_t *)((char *)a0 + 768) = v0;
+        a0 = *(uint32_t *)((char *)s7 + 232);
+        v0 = 65536;
+        a1 = 4293918720;
+        a0 = a0 + (uintptr_t)v0;
+        v0 = *(uint32_t *)((char *)a0 + 768);
+        a1 = a1 | 65535;
+        v0 = (uintptr_t)v0 & a1;
+        a1 = 458752;
+        v0 = (uintptr_t)v0 | a1;
+        *(uint32_t *)((char *)a0 + 768) = v0;
 
+    }
 vic_mdma_irq_function10x4c0:
     v0 = *(uint32_t *)((char *)((char *)&vic_mdma_ch0_sub_get_num));
 
@@ -34873,19 +34878,20 @@ vic_mdma_irq_function20x410:
 
     int _bc_v0_82 = v0 != a0;
     *(uint32_t *)((char *)t0 + 0) = v0;
-    if (_bc_v0_82) { goto vic_mdma_irq_function20x4d0; }
+    if (LIFT_LIKELY(!_bc_v0_82)) {
 
-    a0 = *(uint32_t *)((char *)s7 + 232);
-    v0 = 131072;
-    a1 = 4293918720;
-    a0 = a0 + (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)a0 + 768);
-    a1 = a1 | 65535;
-    v0 = (uintptr_t)v0 & a1;
-    a1 = 458752;
-    v0 = (uintptr_t)v0 | a1;
-    *(uint32_t *)((char *)a0 + 768) = v0;
+        a0 = *(uint32_t *)((char *)s7 + 232);
+        v0 = 131072;
+        a1 = 4293918720;
+        a0 = a0 + (uintptr_t)v0;
+        v0 = *(uint32_t *)((char *)a0 + 768);
+        a1 = a1 | 65535;
+        v0 = (uintptr_t)v0 & a1;
+        a1 = 458752;
+        v0 = (uintptr_t)v0 | a1;
+        *(uint32_t *)((char *)a0 + 768) = v0;
 
+    }
 vic_mdma_irq_function20x4d0:
     v0 = *(uint32_t *)((char *)((char *)&vic_mdma_ch0_sub_get_num));
 
@@ -35025,48 +35031,49 @@ int64_t isp_vic_interrupt_service_routine(uintptr_t a0, uint32_t a1)
     v1 = local_54;
     v1 = (uintptr_t)v1 & 1;
 
-    if (v1 == 0) { goto isp_vic_interrupt_service_routine0xdc; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    v1 = *(uint32_t *)((char *)s0 + 704);
-    v1 = v1 + 1;
-    *(uint32_t *)((char *)s0 + 704) = v1;
-    v0 = *(uint32_t *)((char *)a0 + 128);
+        v1 = *(uint32_t *)((char *)s0 + 704);
+        v1 = v1 + 1;
+        *(uint32_t *)((char *)s0 + 704) = v1;
+        v0 = *(uint32_t *)((char *)a0 + 128);
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0xdc; }
+        if (v0 == 0) { goto isp_vic_interrupt_service_routine0xdc; }
 
-    (void)0; regtrace_t40_vic_notify_frame_done((uintptr_t)a0, 0); /* #jalr-batch2: OEM 0x44c0 vic->notify(vic, 0x1000004, {?, 0}) */
+        (void)0; regtrace_t40_vic_notify_frame_done((uintptr_t)a0, 0); /* #jalr-batch2: OEM 0x44c0 vic->notify(vic, 0x1000004, {?, 0}) */
 
+    }
 isp_vic_interrupt_service_routine0xdc:
     v0 = local_54;
     v0 = (uintptr_t)v0 & 2;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0xf8; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 708);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 708) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 708);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 708) = v0;
 
-isp_vic_interrupt_service_routine0xf8:
+    }
     v0 = local_54;
     v0 = (uintptr_t)v0 & 4;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0x114; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 712);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 712) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 712);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 712) = v0;
 
-isp_vic_interrupt_service_routine0x114:
+    }
     v0 = local_54;
     v0 = (uintptr_t)v0 & 8;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0x130; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 716);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 716) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 716);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 716) = v0;
 
-isp_vic_interrupt_service_routine0x130:
+    }
     v0 = local_54;
     v0 = (uintptr_t)v0 & 16;
 
@@ -35088,29 +35095,29 @@ isp_vic_interrupt_service_routine0x16c:
     v0 = (uintptr_t)v0 & (uintptr_t)v1;
 
     v1 = 5;
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0x188; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    *(uint32_t *)((char *)v0 + 0) = v1;
+        v0 = *(uint32_t *)((char *)s0 + 232);
+        *(uint32_t *)((char *)v0 + 0) = v1;
 
-isp_vic_interrupt_service_routine0x188:
+    }
     v0 = local_54;
     v0 = (uintptr_t)v0 & 512;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0x1a4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    vic_irq_cnt[0][0]++;
+        vic_irq_cnt[0][0]++;
 
-isp_vic_interrupt_service_routine0x1a4:
+    }
     v0 = local_54;
     v0 = (uintptr_t)v0 & 1024;
 
     int _bc_v0_37 = v0 == 0;
-    if (_bc_v0_37) { goto isp_vic_interrupt_service_routine0x1c4; }
+    if (LIFT_LIKELY(!_bc_v0_37)) {
 
-    vic_irq_cnt[0][1]++;
+        vic_irq_cnt[0][1]++;
 
-isp_vic_interrupt_service_routine0x1c4:
+    }
     v0 = local_54;
     v0 = (uintptr_t)v0 & 2048;
 
@@ -35133,191 +35140,191 @@ isp_vic_interrupt_service_routine0x204:
     v0 = (uintptr_t)v0 & 8192;
 
     int _bc_v0_49 = v0 == 0;
-    if (_bc_v0_49) { goto isp_vic_interrupt_service_routine0x224; }
+    if (LIFT_LIKELY(!_bc_v0_49)) {
 
-    vic_irq_cnt[0][4]++;
+        vic_irq_cnt[0][4]++;
 
-isp_vic_interrupt_service_routine0x224:
+    }
     v0 = local_54;
     v0 = (uintptr_t)v0 & 16384;
 
     int _bc_v0_53 = v0 == 0;
-    if (_bc_v0_53) { goto isp_vic_interrupt_service_routine0x244; }
+    if (LIFT_LIKELY(!_bc_v0_53)) {
 
-    vic_irq_cnt[0][5]++;
+        vic_irq_cnt[0][5]++;
 
-isp_vic_interrupt_service_routine0x244:
+    }
     v0 = local_54;
     v0 = (uintptr_t)v0 & 32768;
 
     int _bc_v0_57 = v0 == 0;
-    if (_bc_v0_57) { goto isp_vic_interrupt_service_routine0x264; }
+    if (LIFT_LIKELY(!_bc_v0_57)) {
 
-    vic_irq_cnt[0][6]++;
+        vic_irq_cnt[0][6]++;
 
-isp_vic_interrupt_service_routine0x264:
+    }
     v0 = ((uintptr_t)local_54 >> 16) & 1;   /* OEM: ext v0,v0,16,1 (status bit 16); the lift dropped the extract */
 
     int _bc_v0_61 = v0 == 0;
-    if (_bc_v0_61) { goto isp_vic_interrupt_service_routine0x284; }
+    if (LIFT_LIKELY(!_bc_v0_61)) {
 
-    vic_irq_cnt[0][7]++;
+        vic_irq_cnt[0][7]++;
 
-isp_vic_interrupt_service_routine0x284:
+    }
     v0 = ((uintptr_t)local_54 >> 17) & 1;   /* OEM: ext v0,v0,17,1 (status bit 17); the lift dropped the extract */
 
     int _bc_v0_65 = v0 == 0;
-    if (_bc_v0_65) { goto isp_vic_interrupt_service_routine0x2a4; }
+    if (LIFT_LIKELY(!_bc_v0_65)) {
 
-    vic_irq_cnt[0][8]++;
+        vic_irq_cnt[0][8]++;
 
-isp_vic_interrupt_service_routine0x2a4:
+    }
     v0 = ((uintptr_t)local_54 >> 18) & 1;   /* OEM: ext v0,v0,18,1 (status bit 18); the lift dropped the extract */
 
     int _bc_v0_69 = v0 == 0;
-    if (_bc_v0_69) { goto isp_vic_interrupt_service_routine0x2c4; }
+    if (LIFT_LIKELY(!_bc_v0_69)) {
 
-    vic_irq_cnt[0][9]++;
+        vic_irq_cnt[0][9]++;
 
-isp_vic_interrupt_service_routine0x2c4:
+    }
     v0 = ((uintptr_t)local_54 >> 19) & 1;   /* OEM: ext v0,v0,19,1 (status bit 19); the lift dropped the extract */
 
     int _bc_v0_73 = v0 == 0;
-    if (_bc_v0_73) { goto isp_vic_interrupt_service_routine0x2e4; }
+    if (LIFT_LIKELY(!_bc_v0_73)) {
 
-    vic_irq_cnt[0][10]++;
+        vic_irq_cnt[0][10]++;
 
-isp_vic_interrupt_service_routine0x2e4:
+    }
     v0 = ((uintptr_t)local_54 >> 20) & 1;   /* OEM: ext v0,v0,20,1 (status bit 20); the lift dropped the extract */
 
     int _bc_v0_77 = v0 == 0;
-    if (_bc_v0_77) { goto isp_vic_interrupt_service_routine0x304; }
+    if (LIFT_LIKELY(!_bc_v0_77)) {
 
-    vic_irq_cnt[0][11]++;
+        vic_irq_cnt[0][11]++;
 
-isp_vic_interrupt_service_routine0x304:
+    }
     v0 = ((uintptr_t)local_54 >> 21) & 1;   /* OEM: ext v0,v0,21,1 (status bit 21); the lift dropped the extract */
 
     int _bc_v0_81 = v0 == 0;
-    if (_bc_v0_81) { goto isp_vic_interrupt_service_routine0x324; }
+    if (LIFT_LIKELY(!_bc_v0_81)) {
 
-    vic_irq_cnt[0][12]++;
+        vic_irq_cnt[0][12]++;
 
-isp_vic_interrupt_service_routine0x324:
+    }
     v0 = ((uintptr_t)local_54 >> 22) & 1;   /* OEM: ext v0,v0,22,1 (status bit 22); the lift dropped the extract */
 
     int _bc_v0_85 = v0 == 0;
-    if (_bc_v0_85) { goto isp_vic_interrupt_service_routine0x344; }
+    if (LIFT_LIKELY(!_bc_v0_85)) {
 
-    vic_irq_cnt[0][13]++;
+        vic_irq_cnt[0][13]++;
 
-isp_vic_interrupt_service_routine0x344:
+    }
     v0 = ((uintptr_t)local_54 >> 23) & 1;   /* OEM: ext v0,v0,23,1 (status bit 23); the lift dropped the extract */
 
     int _bc_v0_89 = v0 == 0;
-    if (_bc_v0_89) { goto isp_vic_interrupt_service_routine0x364; }
+    if (LIFT_LIKELY(!_bc_v0_89)) {
 
-    vic_irq_cnt[0][14]++;
+        vic_irq_cnt[0][14]++;
 
-isp_vic_interrupt_service_routine0x364:
+    }
     v0 = ((uintptr_t)local_54 >> 24) & 1;   /* OEM: ext v0,v0,24,1 (status bit 24); the lift dropped the extract */
 
     int _bc_v0_93 = v0 == 0;
-    if (_bc_v0_93) { goto isp_vic_interrupt_service_routine0x384; }
+    if (LIFT_LIKELY(!_bc_v0_93)) {
 
-    vic_irq_cnt[0][15]++;
+        vic_irq_cnt[0][15]++;
 
-isp_vic_interrupt_service_routine0x384:
+    }
     v0 = ((uintptr_t)local_54 >> 25) & 1;   /* OEM: ext v0,v0,25,1 (status bit 25); the lift dropped the extract */
 
     int _bc_v0_97 = v0 == 0;
-    if (_bc_v0_97) { goto isp_vic_interrupt_service_routine0x3a4; }
+    if (LIFT_LIKELY(!_bc_v0_97)) {
 
-    vic_irq_cnt[0][16]++;
+        vic_irq_cnt[0][16]++;
 
-isp_vic_interrupt_service_routine0x3a4:
+    }
     v0 = ((uintptr_t)local_54 >> 26) & 1;   /* OEM: ext v0,v0,26,1 (status bit 26); the lift dropped the extract */
 
     int _bc_v0_101 = v0 == 0;
-    if (_bc_v0_101) { goto isp_vic_interrupt_service_routine0x3c4; }
+    if (LIFT_LIKELY(!_bc_v0_101)) {
 
-    vic_irq_cnt[0][17]++;
+        vic_irq_cnt[0][17]++;
 
-isp_vic_interrupt_service_routine0x3c4:
+    }
     v0 = ((uintptr_t)local_54 >> 27) & 1;   /* OEM: ext v0,v0,27,1 (status bit 27); the lift dropped the extract */
 
     int _bc_v0_105 = v0 == 0;
-    if (_bc_v0_105) { goto isp_vic_interrupt_service_routine0x3e4; }
+    if (LIFT_LIKELY(!_bc_v0_105)) {
 
-    vic_irq_cnt[0][18]++;
+        vic_irq_cnt[0][18]++;
 
-isp_vic_interrupt_service_routine0x3e4:
+    }
     v0 = ((uintptr_t)local_54 >> 28) & 1;   /* OEM: ext v0,v0,28,1 (status bit 28); the lift dropped the extract */
 
     int _bc_v0_109 = v0 == 0;
-    if (_bc_v0_109) { goto isp_vic_interrupt_service_routine0x404; }
+    if (LIFT_LIKELY(!_bc_v0_109)) {
 
-    vic_irq_cnt[0][19]++;
+        vic_irq_cnt[0][19]++;
 
-isp_vic_interrupt_service_routine0x404:
+    }
     v0 = ((uintptr_t)local_54 >> 29) & 1;   /* OEM: ext v0,v0,29,1 (status bit 29); the lift dropped the extract */
 
     int _bc_v0_113 = v0 == 0;
-    if (_bc_v0_113) { goto isp_vic_interrupt_service_routine0x424; }
+    if (LIFT_LIKELY(!_bc_v0_113)) {
 
-    vic_irq_cnt[0][20]++;
+        vic_irq_cnt[0][20]++;
 
-isp_vic_interrupt_service_routine0x424:
+    }
     v0 = ((uintptr_t)local_54 >> 30) & 1;   /* OEM: ext v0,v0,30,1 (status bit 30); the lift dropped the extract */
 
     int _bc_v0_117 = v0 == 0;
-    if (_bc_v0_117) { goto isp_vic_interrupt_service_routine0x444; }
+    if (LIFT_LIKELY(!_bc_v0_117)) {
 
-    vic_irq_cnt[0][21]++;
+        vic_irq_cnt[0][21]++;
 
-isp_vic_interrupt_service_routine0x444:
+    }
     v0 = local_54;
 
     int _bc_v0_121 = (int32_t)v0 >= 0;   /* OEM: bgez on status bit 31 (an unsigned/pointer >= 0 is always true) */
-    if (_bc_v0_121) { goto isp_vic_interrupt_service_routine0x460; }
+    if (LIFT_LIKELY(!_bc_v0_121)) {
 
-    vic_irq_cnt[0][22]++;
+        vic_irq_cnt[0][22]++;
 
-isp_vic_interrupt_service_routine0x460:
+    }
     v0 = local_48;
     v0 = (uintptr_t)v0 & 1;
 
     a2 = 0;
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0x490; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    *(uint32_t *)((char *)s0 + 764) = ((*(uint32_t *)((char *)(s0) + 764)) + 1);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)vic_mdma_irq_function0)(s0, *(uint32_t *)((char *)(s0) + 588), 0);
+        *(uint32_t *)((char *)s0 + 764) = ((*(uint32_t *)((char *)(s0) + 764)) + 1);
+        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)vic_mdma_irq_function0)(s0, *(uint32_t *)((char *)(s0) + 588), 0);
 
-isp_vic_interrupt_service_routine0x490:
+    }
     v0 = local_48;
     v0 = (uintptr_t)v0 & 2;
 
     int _bc_v0_128 = v0 == 0;
     v0 = (uintptr_t)&vic_mdma_irq_function0;
-    if (_bc_v0_128) { goto isp_vic_interrupt_service_routine0x4c0; }
+    if (LIFT_LIKELY(!_bc_v0_128)) {
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)vic_mdma_irq_function0)(s0, *(uint32_t *)((char *)(s0) + 588), 1);
+        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)vic_mdma_irq_function0)(s0, *(uint32_t *)((char *)(s0) + 588), 1);
 
-    v0 = *(uint32_t *)((char *)s0 + 768);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 768) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 768);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 768) = v0;
 
-isp_vic_interrupt_service_routine0x4c0:
+    }
     v0 = local_48;
     v0 = (uintptr_t)v0 & 4;
 
     int _bc_v0_132 = v0 == 0;
-    if (_bc_v0_132) { goto isp_vic_interrupt_service_routine0x4f8; }
+    if (LIFT_LIKELY(!_bc_v0_132)) {
 
-    vic_irq_cnt[0][23]++;
-    { __asm__ volatile("" : : "r"(&LC76)); v0 = (uintptr_t)isp_printf(1, t40_pf_20); }
+        vic_irq_cnt[0][23]++;
+        { __asm__ volatile("" : : "r"(&LC76)); v0 = (uintptr_t)isp_printf(1, t40_pf_20); }
 
-isp_vic_interrupt_service_routine0x4f8:
+    }
     v0 = local_48;
     v0 = (uintptr_t)v0 & 8;
 
@@ -35341,14 +35348,14 @@ isp_vic_interrupt_service_routine0x53c:
 
 isp_vic_interrupt_service_routine0x548:
     a1 = (uint32_t *)&LC75;
-    if (v0 != v1) { goto isp_vic_interrupt_service_routine0x55c; }
+    if (LIFT_LIKELY(v0 == v1)) {
 
-    a2 = (uint32_t *)&sec_fs_work;
+        a2 = (uint32_t *)&sec_fs_work;
 
-    a2 = (uint32_t *)&sec_fs_work;
-    goto isp_vic_interrupt_service_routine0x154;
+        a2 = (uint32_t *)&sec_fs_work;
+        goto isp_vic_interrupt_service_routine0x154;
 
-isp_vic_interrupt_service_routine0x55c:
+    }
     { __asm__ volatile("" : : "r"(&LC75)); v0 = (uintptr_t)isp_printf(0, t40_pf_22); }
 
     goto isp_vic_interrupt_service_routine0x16c;
@@ -35403,49 +35410,50 @@ isp_vic_interrupt_service_routine0x578:
     v1 = local_3c;
     v1 = (uintptr_t)v1 & 1;
 
-    if (v1 == 0) { goto isp_vic_interrupt_service_routine0x658; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    v1 = *(uint32_t *)((char *)s0 + 720);
-    v1 = v1 + 1;
-    *(uint32_t *)((char *)s0 + 720) = v1;
-    v0 = *(uint32_t *)((char *)a0 + 128);
-    v1 = 1;
+        v1 = *(uint32_t *)((char *)s0 + 720);
+        v1 = v1 + 1;
+        *(uint32_t *)((char *)s0 + 720) = v1;
+        v0 = *(uint32_t *)((char *)a0 + 128);
+        v1 = 1;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0x658; }
+        if (v0 == 0) { goto isp_vic_interrupt_service_routine0x658; }
 
-    (void)0; regtrace_t40_vic_notify_frame_done((uintptr_t)a0, 1); /* #jalr-batch2: OEM 0x4a3c vic->notify(vic, 0x1000004, {?, 1}) */
+        (void)0; regtrace_t40_vic_notify_frame_done((uintptr_t)a0, 1); /* #jalr-batch2: OEM 0x4a3c vic->notify(vic, 0x1000004, {?, 1}) */
 
+    }
 isp_vic_interrupt_service_routine0x658:
     v0 = local_3c;
     v0 = (uintptr_t)v0 & 2;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0x674; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 724);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 724) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 724);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 724) = v0;
 
-isp_vic_interrupt_service_routine0x674:
+    }
     v0 = local_3c;
     v0 = (uintptr_t)v0 & 4;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0x690; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 728);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 728) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 728);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 728) = v0;
 
-isp_vic_interrupt_service_routine0x690:
+    }
     v0 = local_3c;
     v0 = (uintptr_t)v0 & 8;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0x6ac; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 732);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 732) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 732);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 732) = v0;
 
-isp_vic_interrupt_service_routine0x6ac:
+    }
     v0 = local_3c;
     v0 = (uintptr_t)v0 & 16;
 
@@ -35467,32 +35475,32 @@ isp_vic_interrupt_service_routine0x6e8:
     v0 = (uintptr_t)v0 & (uintptr_t)v1;
 
     v1 = 65536;
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0x70c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = 5;
-    *(uint32_t *)((char *)v0 + 0) = v1;
+        v0 = *(uint32_t *)((char *)s0 + 232);
+        v0 = (uintptr_t)v0 + (uintptr_t)v1;
+        v1 = 5;
+        *(uint32_t *)((char *)v0 + 0) = v1;
 
-isp_vic_interrupt_service_routine0x70c:
+    }
     v0 = local_3c;
     v0 = (uintptr_t)v0 & 512;
 
     int _bc_v0_180 = v0 == 0;
-    if (_bc_v0_180) { goto isp_vic_interrupt_service_routine0x72c; }
+    if (LIFT_LIKELY(!_bc_v0_180)) {
 
-    vic_irq_cnt[1][0]++;
+        vic_irq_cnt[1][0]++;
 
-isp_vic_interrupt_service_routine0x72c:
+    }
     v0 = local_3c;
     v0 = (uintptr_t)v0 & 1024;
 
     int _bc_v0_184 = v0 == 0;
-    if (_bc_v0_184) { goto isp_vic_interrupt_service_routine0x74c; }
+    if (LIFT_LIKELY(!_bc_v0_184)) {
 
-    vic_irq_cnt[1][1]++;
+        vic_irq_cnt[1][1]++;
 
-isp_vic_interrupt_service_routine0x74c:
+    }
     v0 = local_3c;
     v0 = (uintptr_t)v0 & 2048;
 
@@ -35515,187 +35523,187 @@ isp_vic_interrupt_service_routine0x78c:
     v0 = (uintptr_t)v0 & 8192;
 
     int _bc_v0_196 = v0 == 0;
-    if (_bc_v0_196) { goto isp_vic_interrupt_service_routine0x7ac; }
+    if (LIFT_LIKELY(!_bc_v0_196)) {
 
-    vic_irq_cnt[1][4]++;
+        vic_irq_cnt[1][4]++;
 
-isp_vic_interrupt_service_routine0x7ac:
+    }
     v0 = local_3c;
     v0 = (uintptr_t)v0 & 16384;
 
     int _bc_v0_200 = v0 == 0;
-    if (_bc_v0_200) { goto isp_vic_interrupt_service_routine0x7cc; }
+    if (LIFT_LIKELY(!_bc_v0_200)) {
 
-    vic_irq_cnt[1][5]++;
+        vic_irq_cnt[1][5]++;
 
-isp_vic_interrupt_service_routine0x7cc:
+    }
     v0 = local_3c;
     v0 = (uintptr_t)v0 & 32768;
 
     int _bc_v0_204 = v0 == 0;
-    if (_bc_v0_204) { goto isp_vic_interrupt_service_routine0x7ec; }
+    if (LIFT_LIKELY(!_bc_v0_204)) {
 
-    vic_irq_cnt[1][6]++;
+        vic_irq_cnt[1][6]++;
 
-isp_vic_interrupt_service_routine0x7ec:
+    }
     v0 = ((uintptr_t)local_3c >> 16) & 1;   /* OEM: ext v0,v0,16,1 (status bit 16); the lift dropped the extract */
 
     int _bc_v0_208 = v0 == 0;
-    if (_bc_v0_208) { goto isp_vic_interrupt_service_routine0x80c; }
+    if (LIFT_LIKELY(!_bc_v0_208)) {
 
-    vic_irq_cnt[1][7]++;
+        vic_irq_cnt[1][7]++;
 
-isp_vic_interrupt_service_routine0x80c:
+    }
     v0 = ((uintptr_t)local_3c >> 17) & 1;   /* OEM: ext v0,v0,17,1 (status bit 17); the lift dropped the extract */
 
     int _bc_v0_212 = v0 == 0;
-    if (_bc_v0_212) { goto isp_vic_interrupt_service_routine0x82c; }
+    if (LIFT_LIKELY(!_bc_v0_212)) {
 
-    vic_irq_cnt[1][8]++;
+        vic_irq_cnt[1][8]++;
 
-isp_vic_interrupt_service_routine0x82c:
+    }
     v0 = ((uintptr_t)local_3c >> 18) & 1;   /* OEM: ext v0,v0,18,1 (status bit 18); the lift dropped the extract */
 
     int _bc_v0_216 = v0 == 0;
-    if (_bc_v0_216) { goto isp_vic_interrupt_service_routine0x84c; }
+    if (LIFT_LIKELY(!_bc_v0_216)) {
 
-    vic_irq_cnt[1][9]++;
+        vic_irq_cnt[1][9]++;
 
-isp_vic_interrupt_service_routine0x84c:
+    }
     v0 = ((uintptr_t)local_3c >> 19) & 1;   /* OEM: ext v0,v0,19,1 (status bit 19); the lift dropped the extract */
 
     int _bc_v0_220 = v0 == 0;
-    if (_bc_v0_220) { goto isp_vic_interrupt_service_routine0x86c; }
+    if (LIFT_LIKELY(!_bc_v0_220)) {
 
-    vic_irq_cnt[1][10]++;
+        vic_irq_cnt[1][10]++;
 
-isp_vic_interrupt_service_routine0x86c:
+    }
     v0 = ((uintptr_t)local_3c >> 20) & 1;   /* OEM: ext v0,v0,20,1 (status bit 20); the lift dropped the extract */
 
     int _bc_v0_224 = v0 == 0;
-    if (_bc_v0_224) { goto isp_vic_interrupt_service_routine0x88c; }
+    if (LIFT_LIKELY(!_bc_v0_224)) {
 
-    vic_irq_cnt[1][11]++;
+        vic_irq_cnt[1][11]++;
 
-isp_vic_interrupt_service_routine0x88c:
+    }
     v0 = ((uintptr_t)local_3c >> 21) & 1;   /* OEM: ext v0,v0,21,1 (status bit 21); the lift dropped the extract */
 
     int _bc_v0_228 = v0 == 0;
-    if (_bc_v0_228) { goto isp_vic_interrupt_service_routine0x8ac; }
+    if (LIFT_LIKELY(!_bc_v0_228)) {
 
-    vic_irq_cnt[1][12]++;
+        vic_irq_cnt[1][12]++;
 
-isp_vic_interrupt_service_routine0x8ac:
+    }
     v0 = ((uintptr_t)local_3c >> 22) & 1;   /* OEM: ext v0,v0,22,1 (status bit 22); the lift dropped the extract */
 
     int _bc_v0_232 = v0 == 0;
-    if (_bc_v0_232) { goto isp_vic_interrupt_service_routine0x8cc; }
+    if (LIFT_LIKELY(!_bc_v0_232)) {
 
-    vic_irq_cnt[1][13]++;
+        vic_irq_cnt[1][13]++;
 
-isp_vic_interrupt_service_routine0x8cc:
+    }
     v0 = ((uintptr_t)local_3c >> 23) & 1;   /* OEM: ext v0,v0,23,1 (status bit 23); the lift dropped the extract */
 
     int _bc_v0_236 = v0 == 0;
-    if (_bc_v0_236) { goto isp_vic_interrupt_service_routine0x8ec; }
+    if (LIFT_LIKELY(!_bc_v0_236)) {
 
-    vic_irq_cnt[1][14]++;
+        vic_irq_cnt[1][14]++;
 
-isp_vic_interrupt_service_routine0x8ec:
+    }
     v0 = ((uintptr_t)local_3c >> 24) & 1;   /* OEM: ext v0,v0,24,1 (status bit 24); the lift dropped the extract */
 
     int _bc_v0_240 = v0 == 0;
-    if (_bc_v0_240) { goto isp_vic_interrupt_service_routine0x90c; }
+    if (LIFT_LIKELY(!_bc_v0_240)) {
 
-    vic_irq_cnt[1][15]++;
+        vic_irq_cnt[1][15]++;
 
-isp_vic_interrupt_service_routine0x90c:
+    }
     v0 = ((uintptr_t)local_3c >> 25) & 1;   /* OEM: ext v0,v0,25,1 (status bit 25); the lift dropped the extract */
 
     int _bc_v0_244 = v0 == 0;
-    if (_bc_v0_244) { goto isp_vic_interrupt_service_routine0x92c; }
+    if (LIFT_LIKELY(!_bc_v0_244)) {
 
-    vic_irq_cnt[1][16]++;
+        vic_irq_cnt[1][16]++;
 
-isp_vic_interrupt_service_routine0x92c:
+    }
     v0 = ((uintptr_t)local_3c >> 26) & 1;   /* OEM: ext v0,v0,26,1 (status bit 26); the lift dropped the extract */
 
     int _bc_v0_248 = v0 == 0;
-    if (_bc_v0_248) { goto isp_vic_interrupt_service_routine0x94c; }
+    if (LIFT_LIKELY(!_bc_v0_248)) {
 
-    vic_irq_cnt[1][17]++;
+        vic_irq_cnt[1][17]++;
 
-isp_vic_interrupt_service_routine0x94c:
+    }
     v0 = ((uintptr_t)local_3c >> 27) & 1;   /* OEM: ext v0,v0,27,1 (status bit 27); the lift dropped the extract */
 
     int _bc_v0_252 = v0 == 0;
-    if (_bc_v0_252) { goto isp_vic_interrupt_service_routine0x96c; }
+    if (LIFT_LIKELY(!_bc_v0_252)) {
 
-    vic_irq_cnt[1][18]++;
+        vic_irq_cnt[1][18]++;
 
-isp_vic_interrupt_service_routine0x96c:
+    }
     v0 = ((uintptr_t)local_3c >> 28) & 1;   /* OEM: ext v0,v0,28,1 (status bit 28); the lift dropped the extract */
 
     int _bc_v0_256 = v0 == 0;
-    if (_bc_v0_256) { goto isp_vic_interrupt_service_routine0x98c; }
+    if (LIFT_LIKELY(!_bc_v0_256)) {
 
-    vic_irq_cnt[1][19]++;
+        vic_irq_cnt[1][19]++;
 
-isp_vic_interrupt_service_routine0x98c:
+    }
     v0 = ((uintptr_t)local_3c >> 29) & 1;   /* OEM: ext v0,v0,29,1 (status bit 29); the lift dropped the extract */
 
     int _bc_v0_260 = v0 == 0;
-    if (_bc_v0_260) { goto isp_vic_interrupt_service_routine0x9ac; }
+    if (LIFT_LIKELY(!_bc_v0_260)) {
 
-    vic_irq_cnt[1][20]++;
+        vic_irq_cnt[1][20]++;
 
-isp_vic_interrupt_service_routine0x9ac:
+    }
     v0 = ((uintptr_t)local_3c >> 30) & 1;   /* OEM: ext v0,v0,30,1 (status bit 30); the lift dropped the extract */
 
     int _bc_v0_264 = v0 == 0;
-    if (_bc_v0_264) { goto isp_vic_interrupt_service_routine0x9cc; }
+    if (LIFT_LIKELY(!_bc_v0_264)) {
 
-    vic_irq_cnt[1][21]++;
+        vic_irq_cnt[1][21]++;
 
-isp_vic_interrupt_service_routine0x9cc:
+    }
     v0 = local_3c;
 
     int _bc_v0_268 = (int32_t)v0 >= 0;   /* OEM: bgez on status bit 31 (an unsigned/pointer >= 0 is always true) */
-    if (_bc_v0_268) { goto isp_vic_interrupt_service_routine0x9e8; }
+    if (LIFT_LIKELY(!_bc_v0_268)) {
 
-    vic_irq_cnt[1][22]++;
+        vic_irq_cnt[1][22]++;
 
-isp_vic_interrupt_service_routine0x9e8:
+    }
     v0 = local_30;
     v0 = (uintptr_t)v0 & 1;
 
     a2 = 0;
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0xa18; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    *(uint32_t *)((char *)s0 + 772) = ((*(uint32_t *)((char *)(s0) + 772)) + 1);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)vic_mdma_irq_function1)(s0, *(uint32_t *)((char *)(s0) + 592), 0);
+        *(uint32_t *)((char *)s0 + 772) = ((*(uint32_t *)((char *)(s0) + 772)) + 1);
+        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)vic_mdma_irq_function1)(s0, *(uint32_t *)((char *)(s0) + 592), 0);
 
-isp_vic_interrupt_service_routine0xa18:
+    }
     v0 = local_30;
     v0 = (uintptr_t)v0 & 2;
 
     a2 = 1;
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0xa48; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    *(uint32_t *)((char *)s0 + 776) = ((*(uint32_t *)((char *)(s0) + 776)) + 1);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)vic_mdma_irq_function1)(s0, *(uint32_t *)((char *)(s0) + 592), 1);
+        *(uint32_t *)((char *)s0 + 776) = ((*(uint32_t *)((char *)(s0) + 776)) + 1);
+        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)vic_mdma_irq_function1)(s0, *(uint32_t *)((char *)(s0) + 592), 1);
 
-isp_vic_interrupt_service_routine0xa48:
+    }
     v0 = local_30;
     v0 = (uintptr_t)v0 & 4;
 
     int _bc_v0_278 = v0 == 0;
-    if (_bc_v0_278) { goto isp_vic_interrupt_service_routine0xa80; }
+    if (LIFT_LIKELY(!_bc_v0_278)) {
 
-    vic_irq_cnt[1][23]++;
-    { __asm__ volatile("" : : "r"(&LC76)); v0 = (uintptr_t)isp_printf(1, t40_pf_20); }
+        vic_irq_cnt[1][23]++;
+        { __asm__ volatile("" : : "r"(&LC76)); v0 = (uintptr_t)isp_printf(1, t40_pf_20); }
 
-isp_vic_interrupt_service_routine0xa80:
+    }
     v0 = local_30;
     v0 = (uintptr_t)v0 & 8;
 
@@ -35706,14 +35714,14 @@ isp_vic_interrupt_service_routine0xa80:
 
 isp_vic_interrupt_service_routine0xaa8:
     a1 = (uint32_t *)&LC75;
-    if (v0 != v1) { goto isp_vic_interrupt_service_routine0xabc; }
+    if (LIFT_LIKELY(v0 == v1)) {
 
-    a2 = (uint32_t *)&sec_fs_work;
+        a2 = (uint32_t *)&sec_fs_work;
 
-    a2 = (uint32_t *)&sec_fs_work;
-    goto isp_vic_interrupt_service_routine0x6d0;
+        a2 = (uint32_t *)&sec_fs_work;
+        goto isp_vic_interrupt_service_routine0x6d0;
 
-isp_vic_interrupt_service_routine0xabc:
+    }
     { __asm__ volatile("" : : "r"(&LC75)); v0 = (uintptr_t)isp_printf(0, t40_pf_22); }
 
     goto isp_vic_interrupt_service_routine0x6e8;
@@ -35764,74 +35772,74 @@ isp_vic_interrupt_service_routine0xad8:
     v0 = local_24;
     v0 = (uintptr_t)v0 & 1;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0xb8c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 736);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 736) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 736);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 736) = v0;
 
-isp_vic_interrupt_service_routine0xb8c:
+    }
     v0 = local_24;
     v0 = (uintptr_t)v0 & 2;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0xba8; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 740);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 740) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 740);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 740) = v0;
 
-isp_vic_interrupt_service_routine0xba8:
+    }
     v0 = local_24;
     v0 = (uintptr_t)v0 & 4;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0xbc4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 744);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 744) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 744);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 744) = v0;
 
-isp_vic_interrupt_service_routine0xbc4:
+    }
     v0 = local_24;
     v0 = (uintptr_t)v0 & 8;
 
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0xbe0; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 748);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 748) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 748);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 748) = v0;
 
-isp_vic_interrupt_service_routine0xbe0:
+    }
     v0 = local_24;
     v1 = -512;
     v0 = (uintptr_t)v0 & (uintptr_t)v1;
 
     v1 = 131072;
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0xc04; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = 5;
-    *(uint32_t *)((char *)v0 + 0) = v1;
+        v0 = *(uint32_t *)((char *)s0 + 232);
+        v0 = (uintptr_t)v0 + (uintptr_t)v1;
+        v1 = 5;
+        *(uint32_t *)((char *)v0 + 0) = v1;
 
-isp_vic_interrupt_service_routine0xc04:
+    }
     v0 = local_24;
     v0 = (uintptr_t)v0 & 512;
 
     int _bc_v0_313 = v0 == 0;
-    if (_bc_v0_313) { goto isp_vic_interrupt_service_routine0xc24; }
+    if (LIFT_LIKELY(!_bc_v0_313)) {
 
-    vic_irq_cnt[2][0]++;
+        vic_irq_cnt[2][0]++;
 
-isp_vic_interrupt_service_routine0xc24:
+    }
     v0 = local_24;
     v0 = (uintptr_t)v0 & 1024;
 
     int _bc_v0_317 = v0 == 0;
-    if (_bc_v0_317) { goto isp_vic_interrupt_service_routine0xc44; }
+    if (LIFT_LIKELY(!_bc_v0_317)) {
 
-    vic_irq_cnt[2][1]++;
+        vic_irq_cnt[2][1]++;
 
-isp_vic_interrupt_service_routine0xc44:
+    }
     v0 = local_24;
     v0 = (uintptr_t)v0 & 2048;
 
@@ -35854,185 +35862,185 @@ isp_vic_interrupt_service_routine0xc84:
     v0 = (uintptr_t)v0 & 8192;
 
     int _bc_v0_329 = v0 == 0;
-    if (_bc_v0_329) { goto isp_vic_interrupt_service_routine0xca4; }
+    if (LIFT_LIKELY(!_bc_v0_329)) {
 
-    vic_irq_cnt[2][4]++;
+        vic_irq_cnt[2][4]++;
 
-isp_vic_interrupt_service_routine0xca4:
+    }
     v0 = local_24;
     v0 = (uintptr_t)v0 & 16384;
 
     int _bc_v0_333 = v0 == 0;
-    if (_bc_v0_333) { goto isp_vic_interrupt_service_routine0xcc4; }
+    if (LIFT_LIKELY(!_bc_v0_333)) {
 
-    vic_irq_cnt[2][5]++;
+        vic_irq_cnt[2][5]++;
 
-isp_vic_interrupt_service_routine0xcc4:
+    }
     v0 = local_24;
     v0 = (uintptr_t)v0 & 32768;
 
     int _bc_v0_337 = v0 == 0;
-    if (_bc_v0_337) { goto isp_vic_interrupt_service_routine0xce4; }
+    if (LIFT_LIKELY(!_bc_v0_337)) {
 
-    vic_irq_cnt[2][6]++;
+        vic_irq_cnt[2][6]++;
 
-isp_vic_interrupt_service_routine0xce4:
+    }
     v0 = ((uintptr_t)local_24 >> 16) & 1;   /* OEM: ext v0,v0,16,1 (status bit 16); the lift dropped the extract */
 
     int _bc_v0_341 = v0 == 0;
-    if (_bc_v0_341) { goto isp_vic_interrupt_service_routine0xd04; }
+    if (LIFT_LIKELY(!_bc_v0_341)) {
 
-    vic_irq_cnt[2][7]++;
+        vic_irq_cnt[2][7]++;
 
-isp_vic_interrupt_service_routine0xd04:
+    }
     v0 = ((uintptr_t)local_24 >> 17) & 1;   /* OEM: ext v0,v0,17,1 (status bit 17); the lift dropped the extract */
 
     int _bc_v0_345 = v0 == 0;
-    if (_bc_v0_345) { goto isp_vic_interrupt_service_routine0xd24; }
+    if (LIFT_LIKELY(!_bc_v0_345)) {
 
-    vic_irq_cnt[2][8]++;
+        vic_irq_cnt[2][8]++;
 
-isp_vic_interrupt_service_routine0xd24:
+    }
     v0 = ((uintptr_t)local_24 >> 18) & 1;   /* OEM: ext v0,v0,18,1 (status bit 18); the lift dropped the extract */
 
     int _bc_v0_349 = v0 == 0;
-    if (_bc_v0_349) { goto isp_vic_interrupt_service_routine0xd44; }
+    if (LIFT_LIKELY(!_bc_v0_349)) {
 
-    vic_irq_cnt[2][9]++;
+        vic_irq_cnt[2][9]++;
 
-isp_vic_interrupt_service_routine0xd44:
+    }
     v0 = ((uintptr_t)local_24 >> 19) & 1;   /* OEM: ext v0,v0,19,1 (status bit 19); the lift dropped the extract */
 
     int _bc_v0_353 = v0 == 0;
-    if (_bc_v0_353) { goto isp_vic_interrupt_service_routine0xd64; }
+    if (LIFT_LIKELY(!_bc_v0_353)) {
 
-    vic_irq_cnt[2][10]++;
+        vic_irq_cnt[2][10]++;
 
-isp_vic_interrupt_service_routine0xd64:
+    }
     v0 = ((uintptr_t)local_24 >> 20) & 1;   /* OEM: ext v0,v0,20,1 (status bit 20); the lift dropped the extract */
 
     int _bc_v0_357 = v0 == 0;
-    if (_bc_v0_357) { goto isp_vic_interrupt_service_routine0xd84; }
+    if (LIFT_LIKELY(!_bc_v0_357)) {
 
-    vic_irq_cnt[2][11]++;
+        vic_irq_cnt[2][11]++;
 
-isp_vic_interrupt_service_routine0xd84:
+    }
     v0 = ((uintptr_t)local_24 >> 21) & 1;   /* OEM: ext v0,v0,21,1 (status bit 21); the lift dropped the extract */
 
     int _bc_v0_361 = v0 == 0;
-    if (_bc_v0_361) { goto isp_vic_interrupt_service_routine0xda4; }
+    if (LIFT_LIKELY(!_bc_v0_361)) {
 
-    vic_irq_cnt[2][12]++;
+        vic_irq_cnt[2][12]++;
 
-isp_vic_interrupt_service_routine0xda4:
+    }
     v0 = ((uintptr_t)local_24 >> 22) & 1;   /* OEM: ext v0,v0,22,1 (status bit 22); the lift dropped the extract */
 
     int _bc_v0_365 = v0 == 0;
-    if (_bc_v0_365) { goto isp_vic_interrupt_service_routine0xdc4; }
+    if (LIFT_LIKELY(!_bc_v0_365)) {
 
-    vic_irq_cnt[2][13]++;
+        vic_irq_cnt[2][13]++;
 
-isp_vic_interrupt_service_routine0xdc4:
+    }
     v0 = ((uintptr_t)local_24 >> 23) & 1;   /* OEM: ext v0,v0,23,1 (status bit 23); the lift dropped the extract */
 
     int _bc_v0_369 = v0 == 0;
-    if (_bc_v0_369) { goto isp_vic_interrupt_service_routine0xde4; }
+    if (LIFT_LIKELY(!_bc_v0_369)) {
 
-    vic_irq_cnt[2][14]++;
+        vic_irq_cnt[2][14]++;
 
-isp_vic_interrupt_service_routine0xde4:
+    }
     v0 = ((uintptr_t)local_24 >> 24) & 1;   /* OEM: ext v0,v0,24,1 (status bit 24); the lift dropped the extract */
 
     int _bc_v0_373 = v0 == 0;
-    if (_bc_v0_373) { goto isp_vic_interrupt_service_routine0xe04; }
+    if (LIFT_LIKELY(!_bc_v0_373)) {
 
-    vic_irq_cnt[2][15]++;
+        vic_irq_cnt[2][15]++;
 
-isp_vic_interrupt_service_routine0xe04:
+    }
     v0 = ((uintptr_t)local_24 >> 25) & 1;   /* OEM: ext v0,v0,25,1 (status bit 25); the lift dropped the extract */
 
     int _bc_v0_377 = v0 == 0;
-    if (_bc_v0_377) { goto isp_vic_interrupt_service_routine0xe24; }
+    if (LIFT_LIKELY(!_bc_v0_377)) {
 
-    vic_irq_cnt[2][16]++;
+        vic_irq_cnt[2][16]++;
 
-isp_vic_interrupt_service_routine0xe24:
+    }
     v0 = ((uintptr_t)local_24 >> 26) & 1;   /* OEM: ext v0,v0,26,1 (status bit 26); the lift dropped the extract */
 
     int _bc_v0_381 = v0 == 0;
-    if (_bc_v0_381) { goto isp_vic_interrupt_service_routine0xe44; }
+    if (LIFT_LIKELY(!_bc_v0_381)) {
 
-    vic_irq_cnt[2][17]++;
+        vic_irq_cnt[2][17]++;
 
-isp_vic_interrupt_service_routine0xe44:
+    }
     v0 = ((uintptr_t)local_24 >> 27) & 1;   /* OEM: ext v0,v0,27,1 (status bit 27); the lift dropped the extract */
 
     int _bc_v0_385 = v0 == 0;
-    if (_bc_v0_385) { goto isp_vic_interrupt_service_routine0xe64; }
+    if (LIFT_LIKELY(!_bc_v0_385)) {
 
-    vic_irq_cnt[2][18]++;
+        vic_irq_cnt[2][18]++;
 
-isp_vic_interrupt_service_routine0xe64:
+    }
     v0 = ((uintptr_t)local_24 >> 28) & 1;   /* OEM: ext v0,v0,28,1 (status bit 28); the lift dropped the extract */
 
     int _bc_v0_389 = v0 == 0;
-    if (_bc_v0_389) { goto isp_vic_interrupt_service_routine0xe84; }
+    if (LIFT_LIKELY(!_bc_v0_389)) {
 
-    vic_irq_cnt[2][19]++;
+        vic_irq_cnt[2][19]++;
 
-isp_vic_interrupt_service_routine0xe84:
+    }
     v0 = ((uintptr_t)local_24 >> 29) & 1;   /* OEM: ext v0,v0,29,1 (status bit 29); the lift dropped the extract */
 
     int _bc_v0_393 = v0 == 0;
-    if (_bc_v0_393) { goto isp_vic_interrupt_service_routine0xea4; }
+    if (LIFT_LIKELY(!_bc_v0_393)) {
 
-    vic_irq_cnt[2][20]++;
+        vic_irq_cnt[2][20]++;
 
-isp_vic_interrupt_service_routine0xea4:
+    }
     v0 = ((uintptr_t)local_24 >> 30) & 1;   /* OEM: ext v0,v0,30,1 (status bit 30); the lift dropped the extract */
 
     int _bc_v0_397 = v0 == 0;
-    if (_bc_v0_397) { goto isp_vic_interrupt_service_routine0xec4; }
+    if (LIFT_LIKELY(!_bc_v0_397)) {
 
-    vic_irq_cnt[2][21]++;
+        vic_irq_cnt[2][21]++;
 
-isp_vic_interrupt_service_routine0xec4:
+    }
     v0 = local_24;
 
     int _bc_v0_401 = (int32_t)v0 >= 0;   /* OEM: bgez on status bit 31 (an unsigned/pointer >= 0 is always true) */
-    if (_bc_v0_401) { goto isp_vic_interrupt_service_routine0xee0; }
+    if (LIFT_LIKELY(!_bc_v0_401)) {
 
-    vic_irq_cnt[2][22]++;
+        vic_irq_cnt[2][22]++;
 
-isp_vic_interrupt_service_routine0xee0:
+    }
     v0 = local_18;
     v0 = (uintptr_t)v0 & 4;
 
     int _bc_v0_405 = v0 == 0;
-    if (_bc_v0_405) { goto isp_vic_interrupt_service_routine0xf00; }
+    if (LIFT_LIKELY(!_bc_v0_405)) {
 
-    vic_irq_cnt[2][23]++;
+        vic_irq_cnt[2][23]++;
 
-isp_vic_interrupt_service_routine0xf00:
+    }
     v0 = local_18;
     v0 = (uintptr_t)v0 & 8;
 
     int _bc_v0_409 = v0 == 0;
-    if (_bc_v0_409) { goto isp_vic_interrupt_service_routine0xf20; }
+    if (LIFT_LIKELY(!_bc_v0_409)) {
 
-    vic_irq_cnt[2][24]++;
+        vic_irq_cnt[2][24]++;
 
-isp_vic_interrupt_service_routine0xf20:
+    }
     v0 = local_18;
     v0 = (uintptr_t)v0 & 1;
 
     a2 = 0;
-    if (v0 == 0) { goto isp_vic_interrupt_service_routine0xf50; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    *(uint32_t *)((char *)s0 + 780) = ((*(uint32_t *)((char *)(s0) + 780)) + 1);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)vic_mdma_irq_function2)(s0, *(uint32_t *)((char *)(s0) + 596), 0);
+        *(uint32_t *)((char *)s0 + 780) = ((*(uint32_t *)((char *)(s0) + 780)) + 1);
+        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)vic_mdma_irq_function2)(s0, *(uint32_t *)((char *)(s0) + 596), 0);
 
-isp_vic_interrupt_service_routine0xf50:
+    }
     v0 = local_18;
     v0 = (uintptr_t)v0 & 2;
 
@@ -36067,12 +36075,12 @@ int64_t ispvic_frame_get_raw(uintptr_t a0, uintptr_t a1)
     a2 = *(uint32_t *)((char *)v0 + 280);
 
     v0 = *(uint32_t *)((char *)(v0) + 276);
-    if (a2 != a3) { goto ispvic_frame_get_raw0x44; }
+    if (LIFT_LIKELY(a2 == a3)) {
 
-    v1 = 8;
-    if (v0 == s1) { goto ispvic_frame_get_raw0x70; }
+        v1 = 8;
+        if (v0 == s1) { goto ispvic_frame_get_raw0x70; }
 
-ispvic_frame_get_raw0x44:
+    }
     ;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC78))); isp_printf(1, t40_1146_27, (uintptr_t)s1, (uintptr_t)a3, (uintptr_t)v0, (uintptr_t)a2); });
 
@@ -36096,12 +36104,12 @@ ispvic_frame_get_raw0x84:
     v0 = *(uint32_t *)((char *)v0 + 36);
 
     a3 = 2;
-    if (v0 == 0) { goto ispvic_frame_get_raw0xa8; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* asm: 5ea8:	0040f809 	jalr	v0 */
-    /* asm: 5eac:	00002025 	move	a0,zero */
+        /* asm: 5ea8:	0040f809 	jalr	v0 */
+        /* asm: 5eac:	00002025 	move	a0,zero */
 
-ispvic_frame_get_raw0xa8:
+    }
     v0 = *(uint32_t *)((char *)s0 + 664);
 
     int _bc_v0_13 = v0 != 0;
@@ -36506,19 +36514,19 @@ int64_t vic_core_ops_ioctl(uintptr_t sd_addr, uint32_t cmd, uintptr_t arg_addr)
     result = cmd;
     arg = arg_addr;
 
-    if (result == subdev_init_cmd + 1) { goto sync_sensor_attr; }
+    if (LIFT_LIKELY(!(result == subdev_init_cmd + 1))) {
 
-    if (result == 0x3000009) { goto pipo; }
+        if (result == 0x3000009) { goto pipo; }
 
-    if (result != subdev_init_cmd) { goto no_handler; }
+        if (result != subdev_init_cmd) { goto no_handler; }
 
-    result = -19;
-    if (sd_addr == 0) { goto done; }
+        result = -19;
+        if (sd_addr == 0) { goto done; }
 
-    result = (uintptr_t)sd->ops->core;
-    goto call_handler;
+        result = (uintptr_t)sd->ops->core;
+        goto call_handler;
 
-sync_sensor_attr:
+    }
     result = -19;
     if (sd_addr == 0) { goto done; }
 
@@ -36573,23 +36581,23 @@ int32_t vic_core_ops_ioctl_1(uintptr_t a0, uint32_t a1, uintptr_t a2)
     a1 = a2;
     a2 = a3 + 1;
 
-    if (v0 == a2) { goto vic_core_ops_ioctl0x48; }
+    if (LIFT_LIKELY(v0 != a2)) {
 
-    a2 = 0x3000009;
+        a2 = 0x3000009;
 
-    if (v0 == a2) { goto vic_core_ops_ioctl0x90; }
+        if (v0 == a2) { goto vic_core_ops_ioctl0x90; }
 
-    if (v0 != a3) { goto vic_core_ops_ioctl0x80; }
+        if (v0 != a3) { goto vic_core_ops_ioctl0x80; }
 
-    v0 = -19;
-    if (a0 == 0) { goto vic_core_ops_ioctl0x84; }
+        v0 = -19;
+        if (a0 == 0) { goto vic_core_ops_ioctl0x84; }
 
-    v0 = *(uint32_t *)((char *)a0 + 252);
+        v0 = *(uint32_t *)((char *)a0 + 252);
 
-    v0 = *(uint32_t *)((char *)(v0) + 0);
-    goto vic_core_ops_ioctl0x58;
+        v0 = *(uint32_t *)((char *)(v0) + 0);
+        goto vic_core_ops_ioctl0x58;
 
-vic_core_ops_ioctl0x48:
+    }
     v0 = -19;
     if (a0 == 0) { goto vic_core_ops_ioctl0x84; }
 
@@ -37114,17 +37122,17 @@ tx_isp_vin_probe0x8c:
         regtrace_core_ops_arg("vin", &vin_subdev_ops, (uintptr_t)&sclk_name));
 
     v1 = (int32_t *)&private_platform_set_drvdata;
-    if (v0 == 0) { goto tx_isp_vin_probe0x170; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC6))); isp_printf(2, t40_1146_30, t40_1146_31, 892, t40_1146_31, 892, *(uint8_t *)(*(uintptr_t *)((char *)s2 + 92) + 2), *(uint8_t *)(*(uintptr_t *)((char *)s2 + 92) + 3)); });
+        local_10 = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC6))); isp_printf(2, t40_1146_30, t40_1146_31, 892, t40_1146_31, 892, *(uint8_t *)(*(uintptr_t *)((char *)s2 + 92) + 2), *(uint8_t *)(*(uintptr_t *)((char *)s2 + 92) + 3)); });
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(s0);
 
-    v0 = -12;
-    goto tx_isp_vin_probe0x70;
+        v0 = -12;
+        goto tx_isp_vin_probe0x70;
 
-tx_isp_vin_probe0x170:
+    }
     *(uint32_t *)((char *)s0 + 272) = s0;
     local_20 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_platform_set_drvdata)(s2, s0);
@@ -37177,26 +37185,27 @@ int64_t video_input_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2)
     v0 = *(uint32_t *)((char *)s4 + 76);
 
     v1 = v0 < -4095;
-    if (v0 == 0) { goto video_input_cmd_set0x68; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    if (v1 == 0) { goto video_input_cmd_set0x68; }
+        if (v1 == 0) { goto video_input_cmd_set0x68; }
 
-    s3 = *(uint32_t *)((char *)v0 + 272);
+        s3 = *(uint32_t *)((char *)v0 + 272);
 
-    v0 = s3 < -4095;
-    if (s3 == 0) { goto video_input_cmd_set0x68; }
+        v0 = s3 < -4095;
+        if (s3 == 0) { goto video_input_cmd_set0x68; }
 
-    if (v0 == 0) { goto video_input_cmd_set0x68; }
+        if (v0 == 0) { goto video_input_cmd_set0x68; }
 
-    v0 = *(uint32_t *)((char *)s3 + 284);
+        v0 = *(uint32_t *)((char *)s3 + 284);
 
-    int _bc_v0_8 = v0 == 0;
-    v0 = v0 < -4095;
-    if (_bc_v0_8) { goto video_input_cmd_set0x68; }
+        int _bc_v0_8 = v0 == 0;
+        v0 = v0 < -4095;
+        if (_bc_v0_8) { goto video_input_cmd_set0x68; }
 
-    s0 = a2 + 1;
-    if (v0 != 0) { goto video_input_cmd_set0xb4; }
+        s0 = a2 + 1;
+        if (v0 != 0) { goto video_input_cmd_set0xb4; }
 
+    }
 video_input_cmd_set0x68:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s4, &LC7);
 
@@ -37267,17 +37276,17 @@ video_input_cmd_set0x194:
     a2 = *(uint8_t *)((char *)v1 + 0);
     at = *(uint8_t *)((char *)a1 + 0);
 
-    if (v0 == 0) { goto video_input_cmd_set0x1b4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = v0 - 1;
+        v0 = v0 - 1;
 
-    v1 = v1 + 1;
-    if (at != a2) { goto video_input_cmd_set0x1b8; }
+        v1 = v1 + 1;
+        if (at != a2) { goto video_input_cmd_set0x1b8; }
 
-    a1 = a1 + 1;
-    if (a2 != 0) { goto video_input_cmd_set0x194; }
+        a1 = a1 + 1;
+        if (a2 != 0) { goto video_input_cmd_set0x194; }
 
-video_input_cmd_set0x1b4:
+    }
     a2 = at;
 
 video_input_cmd_set0x1b8:
@@ -37359,17 +37368,17 @@ video_input_cmd_set0x318:
     a2 = *(uint8_t *)((char *)v0 + 0);
     at = *(uint8_t *)((char *)v1 + 0);
 
-    if (a1 == 0) { goto video_input_cmd_set0x338; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    a1 = a1 - 1;
+        a1 = a1 - 1;
 
-    v0 = v0 + 1;
-    if (at != a2) { goto video_input_cmd_set0x33c; }
+        v0 = v0 + 1;
+        if (at != a2) { goto video_input_cmd_set0x33c; }
 
-    v1 = v1 + 1;
-    if (a2 != 0) { goto video_input_cmd_set0x318; }
+        v1 = v1 + 1;
+        if (a2 != 0) { goto video_input_cmd_set0x318; }
 
-video_input_cmd_set0x338:
+    }
     a2 = at;
 
 video_input_cmd_set0x33c:
@@ -37398,52 +37407,52 @@ video_input_cmd_set0x380:
     v1 = *(uint8_t *)((char *)a0 + 0);
 
     s5 = (uintptr_t)&private_simple_strtoull;
-    if (v1 == v0) { goto video_input_cmd_set0x47c; }
+    if (LIFT_LIKELY(v1 != v0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_simple_strtoull)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_simple_strtoull)(a0);
 
-    s3 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_simple_strtoull)(local_58 + 1, 0, 0);
+        s3 = v0;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_simple_strtoull)(local_58 + 1, 0, 0);
 
-    s7 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s4, &LC13, s3, v0);
+        s7 = v0;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s4, &LC13, s3, v0);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&local_18, (void *)(uintptr_t)(s6 + 180), 32);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)&local_18, (void *)(uintptr_t)(s6 + 180), 32);
 
-    v0 = (uintptr_t *)&isp_memopt;
-    s0 = (uintptr_t)s0 << 7;
-    v0 = v0 + 384;
-    s4 = (uintptr_t *)&sprintf;
+        v0 = (uintptr_t *)&isp_memopt;
+        s0 = (uintptr_t)s0 << 7;
+        v0 = v0 + 384;
+        s4 = (uintptr_t *)&sprintf;
 
-    local_50 = s7;
-    s0 = (uintptr_t)v0 + (uintptr_t)s0;
+        local_50 = s7;
+        s0 = (uintptr_t)v0 + (uintptr_t)s0;
 
-    s5 = (uintptr_t)&LC16;
-    if (s6 == 0) { goto video_input_cmd_set0x484; }
+        s5 = (uintptr_t)&LC16;
+        if (s6 == 0) { goto video_input_cmd_set0x484; }
 
-    v0 = *(uint32_t *)((char *)s6 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 0);
+        v0 = *(uint32_t *)((char *)s6 + 252);
+        v0 = *(uint32_t *)((char *)v0 + 0);
 
-    if (v0 == 0) { goto video_input_cmd_set0x484; }
+        if (v0 == 0) { goto video_input_cmd_set0x484; }
 
-    v0 = *(uint32_t *)((char *)v0 + 28);
+        v0 = *(uint32_t *)((char *)v0 + 28);
 
-    a1 = (uint32_t *)&local_18;
-    if (v0 == 0) { goto video_input_cmd_set0x484; }
+        a1 = (uint32_t *)&local_18;
+        if (v0 == 0) { goto video_input_cmd_set0x484; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(s6);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(s6);
 
-    a1 = (uint32_t *)&LC14;
-    if (v0 != 0) { goto video_input_cmd_set0x484; }
+        a1 = (uint32_t *)&LC14;
+        if (v0 != 0) { goto video_input_cmd_set0x484; }
 
-    local_14 = (uintptr_t)&LC15;
-    local_10 = (uint32_t *)&LC16;
-    v0 = (uintptr_t *)sprintf((const char *)(uintptr_t)s0, (const char *)(uintptr_t)&LC14, 0);
+        local_14 = (uintptr_t)&LC15;
+        local_10 = (uint32_t *)&LC16;
+        v0 = (uintptr_t *)sprintf((const char *)(uintptr_t)s0, (const char *)(uintptr_t)&LC14, 0);
 
-    v0 = (uintptr_t *)&private_kfree;
-    goto video_input_cmd_set0x144;
+        v0 = (uintptr_t *)&private_kfree;
+        goto video_input_cmd_set0x144;
 
-video_input_cmd_set0x47c:
+    }
     a0 = a0 + 1;
     goto video_input_cmd_set0x380;
 
@@ -37685,12 +37694,10 @@ int32_t tx_isp_vin_slake_subdev(uintptr_t sd)
     v0 = *(uint32_t *)((char *)s2 + -28);
 
     a1 = (uint32_t *)&local_10;
-    if (v0 == 0) { goto tx_isp_vin_slake_subdev0xb0; }
-
-    { uint32_t __vin_arg[2] = { 0, (uint32_t)(uintptr_t)s1 };
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)subdev_sensor_ops_set_input)(s0, (uintptr_t)__vin_arg); } /* jalr target resolved by relocation; #193: OEM subdev_sensor_ops_set_input(param_1, &local_28) */
-
-tx_isp_vin_slake_subdev0xb0:
+    if (LIFT_LIKELY(v0 != 0)) {
+        uint32_t __vin_arg[2] = { 0, (uint32_t)(uintptr_t)s1 };
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)subdev_sensor_ops_set_input)(s0, (uintptr_t)__vin_arg); /* jalr target resolved by relocation; #193: OEM subdev_sensor_ops_set_input(param_1, &local_28) */
+    }
     s1 = s1 + 1;
     v0 = 3;
 
@@ -38016,14 +38023,15 @@ subdev_sensor_ops_ioctl0x74:
     v1 = *(uint32_t *)((char *)s2 + 4);
 
     v0 = -1;
-    if (v1 == 0) { goto subdev_sensor_ops_ioctl0xc0; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    a0 = v1 < -4095;
+        a0 = v1 < -4095;
 
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0xc0; }
+        if (a0 == 0) { goto subdev_sensor_ops_ioctl0xc0; }
 
-    v0 = *(uint32_t *)((char *)v1 + 280);
+        v0 = *(uint32_t *)((char *)v1 + 280);
 
+    }
 subdev_sensor_ops_ioctl0xc0:
     *(uint32_t *)((char *)s1 + 4) = v0;
 
@@ -38053,18 +38061,18 @@ subdev_sensor_ops_ioctl0xc8:
     v0 = *(uint32_t *)((char *)v0 + 0);
 
     a1 = (uint32_t *)&LC27;
-    if (v0 != v1) { goto subdev_sensor_ops_ioctl0x14c; }
+    if (LIFT_LIKELY(v0 == v1)) {
 
-    (*__p_1c) = v0;
-    (*__p_14) = 84;
-    (*__p_18) = a0;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC27))); isp_printf(2, t40_1146_36, t40_1146_37, 84, t40_1146_37, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18), (uintptr_t)(*__p_1c)); });
+        (*__p_1c) = v0;
+        (*__p_14) = 84;
+        (*__p_18) = a0;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC27))); isp_printf(2, t40_1146_36, t40_1146_37, 84, t40_1146_37, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18), (uintptr_t)(*__p_1c)); });
 
-    s0 = -1;
-    goto subdev_sensor_ops_ioctl0x1ac;
+        s0 = -1;
+        goto subdev_sensor_ops_ioctl0x1ac;
 
-subdev_sensor_ops_ioctl0x14c:
+    }
     v0 = *(uint32_t *)((char *)a2 + 32);
 
     int _bc_v0_28 = v0 != v1;
@@ -38119,13 +38127,13 @@ subdev_sensor_ops_ioctl0x1d8:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_i2c_new_subdev_board)(s6, s0, 0);
 
     s0 = v0;
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0x27c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = v0 < -4095;
+        v0 = v0 < -4095;
 
-    if (v0 != 0) { goto subdev_sensor_ops_ioctl0x2e4; }
+        if (v0 != 0) { goto subdev_sensor_ops_ioctl0x2e4; }
 
-subdev_sensor_ops_ioctl0x27c:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(s6);
 
     v0 = 106;
@@ -38170,22 +38178,22 @@ subdev_sensor_ops_ioctl0x30c:
 
     int _bc_v1_57 = v1 != v0;
     v0 = (uintptr_t *)&tx_isp_subdev_deinit;
-    if (_bc_v1_57) { goto subdev_sensor_ops_ioctl0x34c; }
+    if (LIFT_LIKELY(!_bc_v1_57)) {
 
-    s1 = *(uint32_t *)((char *)s0 + 268);
-    a0 = *(uint32_t *)((char *)s1 + 24);
+        s1 = *(uint32_t *)((char *)s0 + 268);
+        a0 = *(uint32_t *)((char *)s1 + 24);
 
-    v0 = (uintptr_t *)&private_i2c_put_adapter;
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x338; }
+        v0 = (uintptr_t *)&private_i2c_put_adapter;
+        if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(a0);
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(a0);
 
-subdev_sensor_ops_ioctl0x338:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_unregister_device)(s1);
+        }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_unregister_device)(s1);
 
-    v0 = (uintptr_t *)&tx_isp_subdev_deinit;
+        v0 = (uintptr_t *)&tx_isp_subdev_deinit;
 
-subdev_sensor_ops_ioctl0x34c:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_subdev_deinit)(s0);
 
     s0 = -22;
@@ -38282,16 +38290,16 @@ subdev_sensor_ops_ioctl0x454:
     v0 = 1;
 
     s3 = a0 + 296;
-    if (v1 != v0) { goto subdev_sensor_ops_ioctl0x4dc; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    (*__p_14) = 179;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC24))); isp_printf(2, t40_1146_40, t40_1146_41, 179, t40_1146_41, (uintptr_t)(*__p_14)); });
+        (*__p_14) = 179;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC24))); isp_printf(2, t40_1146_40, t40_1146_41, 179, t40_1146_41, (uintptr_t)(*__p_14)); });
 
-    s0 = -1;
-    goto subdev_sensor_ops_ioctl0x1ac;
+        s0 = -1;
+        goto subdev_sensor_ops_ioctl0x1ac;
 
-subdev_sensor_ops_ioctl0x4dc:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_lock)(s3);
 
     s0 = *(uint32_t *)((char *)s2 + 276);
@@ -38314,15 +38322,15 @@ subdev_sensor_ops_ioctl0x50c:
     v0 = v0 + 1;
 
     v1 = v1 + 1;
-    if (at != a1) { goto subdev_sensor_ops_ioctl0x528; }
+    if (LIFT_LIKELY(at == a1)) {
 
-    int _bc_a1_103 = a1 != 0;
-    a1 = *(uint8_t *)((char *)(v0) + 0);
-    if (_bc_a1_103) { goto subdev_sensor_ops_ioctl0x50c; }
+        int _bc_a1_103 = a1 != 0;
+        a1 = *(uint8_t *)((char *)(v0) + 0);
+        if (_bc_a1_103) { goto subdev_sensor_ops_ioctl0x50c; }
 
-    a1 = at;
+        a1 = at;
 
-subdev_sensor_ops_ioctl0x528:
+    }
     a1 = a1 - at;
 
     if (a1 != 0) { goto subdev_sensor_ops_ioctl0x558; }
@@ -38354,19 +38362,19 @@ subdev_sensor_ops_ioctl0x564:
     v0 = (uintptr_t *)&private_mutex_unlock;
 
     v0 = (uintptr_t *)&private_mutex_unlock;
-    if (s0 != v1) { goto subdev_sensor_ops_ioctl0x5a4; }
+    if (LIFT_LIKELY(s0 == v1)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_unlock)(s3);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_mutex_unlock)(s3);
 
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)t40_1138_14;  /* #1138: stock format (was LC33) */
-    a3 = 198;
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_15;  /* #1138: stock __func__ (.rodata+992) */
+        a2 = (uint32_t *)&__param_str_isp_dual_buf;
+        a1 = (uint32_t *)t40_1138_14;  /* #1138: stock format (was LC33) */
+        a3 = 198;
+        a2 = (__typeof__(a2))(uintptr_t)t40_1138_15;  /* #1138: stock __func__ (.rodata+992) */
 
-    a1 = (uint32_t *)t40_1138_14;  /* #1138: stock format (was LC33) */
-    goto subdev_sensor_ops_ioctl0x2cc;
+        a1 = (uint32_t *)t40_1138_14;  /* #1138: stock format (was LC33) */
+        goto subdev_sensor_ops_ioctl0x2cc;
 
-subdev_sensor_ops_ioctl0x5a4:
+    }
     *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 288)) + 4) = (*(uint32_t *)((char *)(s0) + 292));
     *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 292)) + 0) = (*(uint32_t *)((char *)(s0) + 288));
     *(uint32_t *)((char *)s0 + 288) = 256;
@@ -38378,22 +38386,22 @@ subdev_sensor_ops_ioctl0x5a4:
 
     int _bc_v0_120 = v0 != v1;
     v1 = 2;
-    if (_bc_v0_120) { goto subdev_sensor_ops_ioctl0x60c; }
+    if (LIFT_LIKELY(!_bc_v0_120)) {
 
-    s0 = *(uint32_t *)((char *)s0 + 268);
-    a0 = *(uint32_t *)((char *)s0 + 24);
+        s0 = *(uint32_t *)((char *)s0 + 268);
+        a0 = *(uint32_t *)((char *)s0 + 24);
 
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x5fc; }
+        if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(a0);
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_i2c_put_adapter)(a0);
 
-subdev_sensor_ops_ioctl0x5fc:
-    v0 = 0;
-    a0 = s0;
+        }
+        v0 = 0;
+        a0 = s0;
 
-    goto subdev_sensor_ops_ioctl0x548;
+        goto subdev_sensor_ops_ioctl0x548;
 
-subdev_sensor_ops_ioctl0x60c:
+    }
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
     if (v0 == v1) { goto subdev_sensor_ops_ioctl0xc4; }
 
@@ -38444,18 +38452,18 @@ subdev_sensor_ops_ioctl0x670:
     a0 = *(uint32_t *)((char *)s2 + 4);
 
     a3 = 448;
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x6c4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 0);
+        v0 = *(uint32_t *)((char *)a0 + 252);
+        v0 = *(uint32_t *)((char *)v0 + 0);
 
-    s0 = 0;
-    if (v0 == 0) { goto subdev_sensor_ops_ioctl0xc8; }
+        s0 = 0;
+        if (v0 == 0) { goto subdev_sensor_ops_ioctl0xc8; }
 
-    v0 = *(uint32_t *)((char *)(v0) + 16);
-    goto subdev_sensor_ops_ioctl0x650;
+        v0 = *(uint32_t *)((char *)(v0) + 16);
+        goto subdev_sensor_ops_ioctl0x650;
 
-subdev_sensor_ops_ioctl0x6c4:
+    }
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
 
     __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf))); a2 = (uintptr_t)t40_1146_205;
@@ -38551,22 +38559,23 @@ subdev_sensor_ops_ioctl0x73c:
 subdev_sensor_ops_ioctl0x7d4:
     a1 = *(uint32_t *)((char *)v1 + 0);
 
-    if (a1 == 0) { goto subdev_sensor_ops_ioctl0x808; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    t0 = *(uint32_t *)((char *)a1 + 812);
+        t0 = *(uint32_t *)((char *)a1 + 812);
 
-    if (t0 == 0) { goto subdev_sensor_ops_ioctl0x878; }
+        if (t0 == 0) { goto subdev_sensor_ops_ioctl0x878; }
 
-    a1 = *(uint32_t *)((char *)a1 + 772);
-    a1 = *(uint32_t *)((char *)a1 + 316);
+        a1 = *(uint32_t *)((char *)a1 + 772);
+        a1 = *(uint32_t *)((char *)a1 + 316);
 
-    if (a1 != a2) { goto subdev_sensor_ops_ioctl0x878; }
+        if (a1 != a2) { goto subdev_sensor_ops_ioctl0x878; }
 
-    v0 = v0 + 1;
-    v0 = (uintptr_t)v0 & 255;
+        v0 = v0 + 1;
+        v0 = (uintptr_t)v0 & 255;
 
-    *(uint8_t *)((char *)a0 + 0) = a2;
+        *(uint8_t *)((char *)a0 + 0) = a2;
 
+    }
 subdev_sensor_ops_ioctl0x808:
     v1 = v1 + 4;
 
@@ -38604,32 +38613,32 @@ subdev_sensor_ops_ioctl0x880:
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
 
     a2 = (uintptr_t)&__param_str_isp_dual_buf + 544;
-    if (v1 == 0) { goto subdev_sensor_ops_ioctl0x8c8; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    (*__p_14) = 506;
-    (*__p_10) = a2;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC35))); isp_printf(2, t40_1146_44, t40_1146_43, 506, t40_1146_43, (uintptr_t)(*__p_14)); });
+        (*__p_14) = 506;
+        (*__p_10) = a2;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC35))); isp_printf(2, t40_1146_44, t40_1146_43, 506, t40_1146_43, (uintptr_t)(*__p_14)); });
 
-    s0 = 0;
-    goto subdev_sensor_ops_ioctl0xc8;
+        s0 = 0;
+        goto subdev_sensor_ops_ioctl0xc8;
 
-subdev_sensor_ops_ioctl0x8c8:
+    }
     v1 = *(uint32_t *)((char *)s2 + 284);
     a0 = (*__p_29);
     v1 = *(uint32_t *)((char *)v1 + 772);
 
     v1 = *(uint32_t *)((char *)(v1) + 0);
-    if (a0 == 0) { goto subdev_sensor_ops_ioctl0x908; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    (*__p_18) = v1;
-    (*__p_14) = 509;
-    (*__p_10) = a2;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC36))); isp_printf(2, t40_1146_45, t40_1146_43, 509, t40_1146_43, 509, (uintptr_t)(*__p_18)); });
+        (*__p_18) = v1;
+        (*__p_14) = 509;
+        (*__p_10) = a2;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC36))); isp_printf(2, t40_1146_45, t40_1146_43, 509, t40_1146_43, 509, (uintptr_t)(*__p_18)); });
 
-    s0 = 0;
-    goto subdev_sensor_ops_ioctl0xc8;
+        s0 = 0;
+        goto subdev_sensor_ops_ioctl0xc8;
 
-subdev_sensor_ops_ioctl0x908:
+    }
     (*__p_18) = v1;
     (*__p_1c) = *(uint32_t *)((char *)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 288)) + 772)) + 0);
     (*__p_14) = 512;
@@ -39261,18 +39270,19 @@ int64_t isp_csi_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2)
     v0 = *(uint32_t *)((char *)s1 + 76);
 
     v1 = v0 < -4095;
-    if (v0 == 0) { goto isp_csi_cmd_set0x58; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    if (v1 == 0) { goto isp_csi_cmd_set0x58; }
+        if (v1 == 0) { goto isp_csi_cmd_set0x58; }
 
-    s0 = *(uint32_t *)((char *)v0 + 268);
+        s0 = *(uint32_t *)((char *)v0 + 268);
 
-    v0 = s0 < -4095;
-    if (s0 == 0) { goto isp_csi_cmd_set0x58; }
+        v0 = s0 < -4095;
+        if (s0 == 0) { goto isp_csi_cmd_set0x58; }
 
-    s4 = a2 < 33;
-    if (v0 != 0) { goto isp_csi_cmd_set0xa8; }
+        s4 = a2 < 33;
+        if (v0 != 0) { goto isp_csi_cmd_set0xa8; }
 
+    }
 isp_csi_cmd_set0x58:
     v0 = (uintptr_t *)seq_printf((void *)(uintptr_t)s1, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC11); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }));
 
@@ -39328,17 +39338,17 @@ isp_csi_cmd_set0x128:
 isp_csi_cmd_set0x134:
     a1 = *(uint8_t *)((char *)v1 + 0);
 
-    if (a0 == 0) { goto isp_csi_cmd_set0x154; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    a0 = a0 - 1;
+        a0 = a0 - 1;
 
-    v1 = v1 + 1;
-    if (at != a1) { goto isp_csi_cmd_set0x158; }
+        v1 = v1 + 1;
+        if (at != a1) { goto isp_csi_cmd_set0x158; }
 
-    v0 = v0 + 1;
-    if (a1 != 0) { goto isp_csi_cmd_set0x134; }
+        v0 = v0 + 1;
+        if (a1 != 0) { goto isp_csi_cmd_set0x134; }
 
-isp_csi_cmd_set0x154:
+    }
     a1 = at;
 
 isp_csi_cmd_set0x158:
@@ -40524,13 +40534,13 @@ tx_isp_switch_bin_isra_220x78:
 
     int _bc_v0_7 = v0 != 0;
     v0 = (uintptr_t)s2 << 2;
-    if (_bc_v0_7) { goto tx_isp_switch_bin_isra_220xa8; }
+    if (LIFT_LIKELY(!_bc_v0_7)) {
 
-    v0 = (uintptr_t *)sprintf((const char *)(uintptr_t)__p_1c, (const char *)(uintptr_t)((((uintptr_t)s2 * 68) + (uintptr_t)s0) + 1364), 0);
+        v0 = (uintptr_t *)sprintf((const char *)(uintptr_t)__p_1c, (const char *)(uintptr_t)((((uintptr_t)s2 * 68) + (uintptr_t)s0) + 1364), 0);
 
-    v0 = (uintptr_t)s2 << 2;
+        v0 = (uintptr_t)s2 << 2;
 
-tx_isp_switch_bin_isra_220xa8:
+    }
     s0 = (uintptr_t)s0 + (uintptr_t)v0;
 
     v1 = *(uint32_t *)((char *)s0 + 296);
@@ -40630,15 +40640,15 @@ int32_t tiziano_isp_ccm_attr_g_ctrl_isra_31(uint32_t a0, uintptr_t a1)
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s0) + 0), __p_18, 40);
 
-    if (v0 == 0) { goto tiziano_isp_ccm_attr_g_ctrl_isra_310x74; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    (*__p_14) = 450;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_31, 450, t40_pf_31, 450); }
+        (*__p_14) = 450;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_26, t40_pf_31, 450, t40_pf_31, 450); }
 
-    return (int32_t)v0;
+        return (int32_t)v0;
 
-tiziano_isp_ccm_attr_g_ctrl_isra_310x74:
+    }
 
     v0 = 0;
 
@@ -41236,13 +41246,13 @@ int32_t tx_isp_module_ratio_g_attr_isra_50(uint32_t a0, uintptr_t a1)
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s0) + 0), __p_18, 128);
 
     s0 = v0;
-    if (v0 == 0) { goto tx_isp_module_ratio_g_attr_isra_500x70; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    (*__p_14) = 497;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_45, t40_pf_46, 497, t40_pf_46, 497); }
+        (*__p_14) = 497;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_45, t40_pf_46, 497, t40_pf_46, 497); }
 
-tx_isp_module_ratio_g_attr_isra_500x70:
+    }
 
     v0 = s0;
 
@@ -46646,11 +46656,11 @@ isp_framesource_show0x13c:
     v0 = 4;
 
     a2 = s6;
-    if (v1 == v0) { goto isp_framesource_show0x170; }
+    if (LIFT_LIKELY(v1 != v0)) {
 
-    a2 = (uint32_t *)&LC3;
+        a2 = (uint32_t *)&LC3;
 
-isp_framesource_show0x170:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC8);
 
     v1 = *(uint32_t *)((char *)s0 + 740);
@@ -46676,13 +46686,13 @@ isp_framesource_show0x1e0:
     v0 = *(uint8_t *)((char *)s0 + 656);
 
     a1 = (uint32_t *)&LC12;
-    if (v0 == 0) { goto isp_framesource_show0x220; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC12, *(uint32_t *)((char *)(s0) + 660));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC12, *(uint32_t *)((char *)(s0) + 660));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC13, *(uint32_t *)((char *)(s0) + 664));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC13, *(uint32_t *)((char *)(s0) + 664));
 
-isp_framesource_show0x220:
+    }
     v0 = *(uint8_t *)((char *)s0 + 636);
 
     a2 = (uint32_t *)&LC4;
@@ -46696,19 +46706,19 @@ isp_framesource_show0x234:
     v0 = *(uint8_t *)((char *)s0 + 636);
 
     a1 = (uint32_t *)&LC19;
-    if (v0 == 0) { goto isp_framesource_show0x2a4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC15, *(uint32_t *)((char *)(s0) + 640));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC15, *(uint32_t *)((char *)(s0) + 640));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC16, *(uint32_t *)((char *)(s0) + 644));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC16, *(uint32_t *)((char *)(s0) + 644));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC17, *(uint32_t *)((char *)(s0) + 648));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC17, *(uint32_t *)((char *)(s0) + 648));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC18, *(uint32_t *)((char *)(s0) + 652));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC18, *(uint32_t *)((char *)(s0) + 652));
 
-    a1 = (uint32_t *)&LC19;
+        a1 = (uint32_t *)&LC19;
 
-isp_framesource_show0x2a4:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC19);
 
     s8 = s0 + 720;
@@ -46747,17 +46757,17 @@ isp_framesource_show0x324:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC25, *(uint32_t *)((char *)(s0) + 764));
 
     a1 = (uint32_t *)&LC29;
-    if (s4 != 0) { goto isp_framesource_show0x3c0; }
+    if (LIFT_LIKELY(s4 == 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC26, *(uint32_t *)((char *)((char *)&pre_queue_attr + 0x6c)));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC26, *(uint32_t *)((char *)((char *)&pre_queue_attr + 0x6c)));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC27, *(uint8_t *)((char *)(s3) + 105));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC27, *(uint8_t *)((char *)(s3) + 105));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC28, *(uint32_t *)((char *)(s3) + 112), *(uint32_t *)((char *)(s3) + 116));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC28, *(uint32_t *)((char *)(s3) + 112), *(uint32_t *)((char *)(s3) + 116));
 
-    a1 = (uint32_t *)&LC29;
+        a1 = (uint32_t *)&LC29;
 
-isp_framesource_show0x3c0:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC29);
 
     s0 = s0 + 280;
@@ -46768,14 +46778,14 @@ isp_framesource_show0x3e0:
     v0 = *(uint32_t *)((char *)s0 + 0);
 
     a2 = s3;
-    if (v0 == 0) { goto isp_framesource_show0x41c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    local_28 = v1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, s8);
+        local_28 = v1;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, s8);
 
-    v1 = local_28;
+        v1 = local_28;
 
-isp_framesource_show0x41c:
+    }
     s3 = s3 + 1;
 
     s0 = s0 + 4;
@@ -47618,17 +47628,17 @@ frame_channel_vidioc_get_fmt0xec:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s2, __p_18, 112);
 
     s0 = v0;
-    if (v0 == 0) { goto frame_channel_vidioc_get_fmt0x138; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_19;  /* #1138: stock __func__ (.rodata+3364) */
+        a2 = (uint32_t *)&__param_str_isp_dual_buf;
+        a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
+        a2 = (__typeof__(a2))(uintptr_t)t40_1138_19;  /* #1138: stock __func__ (.rodata+3364) */
 
-    a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
-    a3 = 346;  /* #1138: stock a3 (line) */
-    goto frame_channel_vidioc_get_fmt0x5c;
+        a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
+        a3 = 346;  /* #1138: stock a3 (line) */
+        goto frame_channel_vidioc_get_fmt0x5c;
 
-frame_channel_vidioc_get_fmt0x138:
+    }
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 584), (void *)(uintptr_t)__p_18, 112);
 
     goto frame_channel_vidioc_get_fmt0xd0;
@@ -47697,19 +47707,19 @@ int64_t frame_channel_reqbufs(uintptr_t a0, uint32_t a1)
 
     s0 = a0;
     a3 = 509;  /* #1138: stock a3 (line) */
-    if (v0 == 0) { goto frame_channel_reqbufs0x94; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_copy_from_user)(__p_98);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_copy_from_user)(__p_98);
 
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (v0 == 0) { goto frame_channel_reqbufs0xc0; }
+        a2 = (uint32_t *)&__param_str_isp_dual_buf;
+        if (v0 == 0) { goto frame_channel_reqbufs0xc0; }
 
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC33))); isp_printf(2, t40_1146_77, t40_1146_78, 515); });
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC33))); isp_printf(2, t40_1146_77, t40_1146_78, 515); });
 
-    s1 = -12;
-    goto frame_channel_reqbufs0xf8;
+        s1 = -12;
+        goto frame_channel_reqbufs0xf8;
 
-frame_channel_reqbufs0x94:
+    }
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
     a1 = (uint32_t *)t40_1138_23;  /* #1138: stock format (was LC39) */
     a2 = (__typeof__(a2))(uintptr_t)t40_1138_22;  /* #1138: stock __func__ (.rodata+3340) */
@@ -47795,18 +47805,19 @@ frame_channel_reqbufs0x19c:
     v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
 
     s2 = v1;
-    if (v0 <= 0) { goto frame_channel_reqbufs0x1f0; }
+    if (LIFT_LIKELY(!(v0 <= 0))) {
 
-    v0 = *(uint32_t *)((char *)s0 + 716);
+        v0 = *(uint32_t *)((char *)s0 + 716);
 
-    int _bc_v0_38 = v0 != 0;
-    v0 = (uintptr_t *)&memset;
-    if (_bc_v0_38) { goto frame_channel_reqbufs0x1f0; }
+        int _bc_v0_38 = v0 != 0;
+        v0 = (uintptr_t *)&memset;
+        if (_bc_v0_38) { goto frame_channel_reqbufs0x1f0; }
 
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)__p_18, 0, 128);
+        v0 = (uintptr_t *)memset((void *)(uintptr_t)__p_18, 0, 128);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 768), (void *)(uintptr_t)__p_18, 128);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 768), (void *)(uintptr_t)__p_18, 128);
 
+    }
 frame_channel_reqbufs0x1f0:
     s5 = (uintptr_t)&private_kmalloc;
     s6 = (uintptr_t)&memset;
@@ -47870,50 +47881,50 @@ frame_channel_reqbufs0x2dc:
     goto frame_channel_reqbufs0x244;
 
 frame_channel_reqbufs0x2ec:
-    if (v0 == 0) { goto frame_channel_reqbufs0x330; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__vb2_queue_free)(s4, s1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__vb2_queue_free)(s4, s1);
 
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC45))); isp_printf(2, t40_1146_83, t40_1146_78, 566, (uintptr_t)s2); });
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC45))); isp_printf(2, t40_1146_83, t40_1146_78, 566, (uintptr_t)s2); });
 
-    s1 = -12;
-    goto frame_channel_reqbufs0xf8;
+        s1 = -12;
+        goto frame_channel_reqbufs0xf8;
 
-frame_channel_reqbufs0x330:
+    }
     *(uint32_t *)((char *)s0 + 536) = s1;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)((char *)(s0) + 712), 50331648 + 8, __p_ac);
 
     s1 = v0;
-    if (v0 == 0) { goto frame_channel_reqbufs0x38c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = -515;
+        v0 = -515;
 
-    int _bc_s1_62 = s1 == v0;
-    v0 = (uintptr_t *)&private_copy_to_user;
-    if (_bc_s1_62) { goto frame_channel_reqbufs0x390; }
+        int _bc_s1_62 = s1 == v0;
+        v0 = (uintptr_t *)&private_copy_to_user;
+        if (_bc_s1_62) { goto frame_channel_reqbufs0x390; }
 
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC46))); isp_printf(2, t40_1146_84, t40_1146_78, 575); });
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC46))); isp_printf(2, t40_1146_84, t40_1146_78, 575); });
 
-    goto frame_channel_reqbufs0xfc;
+        goto frame_channel_reqbufs0xfc;
 
-frame_channel_reqbufs0x38c:
+    }
     v0 = (uintptr_t *)&private_copy_to_user;
 
 frame_channel_reqbufs0x390:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s3, __p_98, 20);
 
     s1 = v0;
-    if (v0 == 0) { goto frame_channel_reqbufs0x3c4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_22;  /* #1138: stock __func__ (.rodata+3340) */
+        a2 = (uint32_t *)&__param_str_isp_dual_buf;
+        a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
+        a2 = (__typeof__(a2))(uintptr_t)t40_1138_22;  /* #1138: stock __func__ (.rodata+3340) */
 
-    a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
-    a3 = 581;  /* #1138: stock a3 (line) */
-    goto frame_channel_reqbufs0x27c;
+        a1 = (uint32_t *)t40_1138_21;  /* #1138: stock format (was LC38) */
+        a3 = 581;  /* #1138: stock a3 (line) */
+        goto frame_channel_reqbufs0x27c;
 
-frame_channel_reqbufs0x3c4:
+    }
     v0 = s0 + 584;
     v0 = v0 < -4095;
 
@@ -48329,14 +48340,14 @@ __frame_channel_vb2_streamoff0x6c:
     v0 = (uintptr_t)v0 & 1;
 
     s0 = a0;
-    if (v0 != 0) { goto __frame_channel_vb2_streamoff0x9c; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    { __asm__ volatile("" : : "r"(&LC63)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_50); }
+        { __asm__ volatile("" : : "r"(&LC63)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_50); }
 
-    v0 = -22;
-    goto __frame_channel_vb2_streamoff0x4c;
+        v0 = -22;
+        goto __frame_channel_vb2_streamoff0x4c;
 
-__frame_channel_vb2_streamoff0x9c:
+    }
     s2 = (uintptr_t *)&private_msleep;
     s3 = (uint32_t *)&printk;
     s1 = 0;
@@ -48348,26 +48359,26 @@ __frame_channel_vb2_streamoff0xb4:
     v0 = v0 < v1;
 
     a0 = (uint32_t *)&LC65;
-    if (v0 == 0) { goto __frame_channel_vb2_streamoff0xfc; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(100);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(100);
 
-    int _bc_s1_14 = s1 != 0;
-    s1 = s1 + 1;
-    if (_bc_s1_14) { goto __frame_channel_vb2_streamoff0xf0; }
+        int _bc_s1_14 = s1 != 0;
+        s1 = s1 + 1;
+        if (LIFT_LIKELY(!_bc_s1_14)) {
 
-    s1 = s1 - 1;
-    v0 = (uintptr_t *)printk((const char *)(uintptr_t)&LC64, *(uint32_t *)((char *)(s0) + 536), *(uint32_t *)((char *)(s0) + 564));
+            s1 = s1 - 1;
+            v0 = (uintptr_t *)printk((const char *)(uintptr_t)&LC64, *(uint32_t *)((char *)(s0) + 536), *(uint32_t *)((char *)(s0) + 564));
 
-    s1 = s1 + 1;
+            s1 = s1 + 1;
 
-__frame_channel_vb2_streamoff0xf0:
-    v0 = 21;
+        }
+        v0 = 21;
 
-    a0 = (uint32_t *)&LC65;
-    if (s1 != v0) { goto __frame_channel_vb2_streamoff0xb4; }
+        a0 = (uint32_t *)&LC65;
+        if (s1 != v0) { goto __frame_channel_vb2_streamoff0xb4; }
 
-__frame_channel_vb2_streamoff0xfc:
+    }
     v0 = (uintptr_t *)printk("%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)&LC65); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }));
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)__vb2_queue_cancel)(s0 + 44);
@@ -48494,22 +48505,22 @@ int32_t fs_core_ops_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2, uintptr_t a3)
     uint32_t *v1 = 0;
 
     v0 = a0 < -4095;
-    if (a0 == 0) { goto fs_core_ops_ioctl0xc; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    if (v0 == 0) { a0 = 0; }
+        if (v0 == 0) { a0 = 0; }
 
-fs_core_ops_ioctl0xc:
+    }
     v0 = 0x1000002;
 
     int _bc_a1_3 = a1 == v0;
     v0 = 0;
-    if (_bc_a1_3) { goto fs_core_ops_ioctl0x24; }
+    if (LIFT_LIKELY(!_bc_a1_3)) {
 
-    return (int32_t)v0;
+        return (int32_t)v0;
 
-    /* asm: 1033c:	00000000 	nop */
+        /* asm: 1033c:	00000000 	nop */
 
-fs_core_ops_ioctl0x24:
+    }
     v0 = *(uint32_t *)((char *)a2 + 0);
     v1 = 2;
 
@@ -48679,25 +48690,25 @@ fs_slake_module0xa0:
     v1 = *(uint32_t *)((char *)s0 + 740);
     v0 = 4;
 
-    if (v1 != v0) { goto fs_slake_module0xd4; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__frame_channel_vb2_streamoff)(s0, *(uint32_t *)((char *)(s0) + 44));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__frame_channel_vb2_streamoff)(s0, *(uint32_t *)((char *)(s0) + 44));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__vb2_queue_free)(s0 + 44, *(uint32_t *)((char *)(s0) + 536));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__vb2_queue_free)(s0 + 44, *(uint32_t *)((char *)(s0) + 536));
 
-fs_slake_module0xd4:
+    }
     v0 = *(uint32_t *)((char *)s0 + 40);
 
     int _bc_v0_19 = v0 == 0;
     v0 = 1;
-    if (_bc_v0_19) { goto fs_slake_module0xf4; }
+    if (LIFT_LIKELY(!_bc_v0_19)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_misc_deregister)(s0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_misc_deregister)(s0);
 
-    *(uint32_t *)((char *)s0 + 40) = 0;
-    v0 = 1;
+        *(uint32_t *)((char *)s0 + 40) = 0;
+        v0 = 1;
 
-fs_slake_module0xf4:
+    }
     *(uint32_t *)((char *)s0 + 740) = v0;
 
     s2 = s2 + 1;
@@ -50729,14 +50740,14 @@ int32_t tx_isp_driver_version_isra_15(uint32_t a0)
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s0, &local_18, 96);
 
     v1 = 0;
-    if (v0 == 0) { goto tx_isp_driver_version_isra_150x80; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_56, 1381, t40_pf_56, 1381); }
+        local_10 = (uint32_t *)&__param_str_isp_dual_buf;
+        { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_56, 1381, t40_pf_56, 1381); }
 
-    v1 = -14;
+        v1 = -14;
 
-tx_isp_driver_version_isra_150x80:
+    }
 
     v0 = v1;
 
@@ -51194,7 +51205,6 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
         return tx_isp_driver_version_isra_15(a2);
     }
 #endif
-
     /*
      * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
      * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
@@ -51263,10 +51273,8 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
     uint32_t *t3 = 0;
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
-
     v0 = 0xc0040000;                                             /* OEM 0x1187c lui v0,0xc004 */
     v1 = (uintptr_t *)((uintptr_t)v0 + 21532);                   /* OEM 0x11880 addiu v1,v0,0x541c: TISP_VIDIOC 0xc004541c (beq a1,v1 at 0x118b0) */
-
     (*__p_8c) = s1;
     (*__p_ac) = ra;
     (*__p_a8) = s8;
@@ -51278,40 +51286,29 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
     (*__p_90) = s2;
     (*__p_88) = s0;
     s1 = a2;
-
     s2 = *(uint32_t *)((char *)(a0) + 136);
     if (a1 == v1) { goto tx_isp_unlocked_ioctl0x22dc; }
-
     v1 = (uintptr_t *)((uintptr_t)v0 + 21533);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     v1 = a1 < v1;
-
     s3 = (uintptr_t *)((uintptr_t)s2 - 12);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v1 == 0) { goto tx_isp_unlocked_ioctl0x3b0; }
-
     v1 = 0x800c0000;                                             /* OEM 0x118c8 lui v1,0x800c */
     a0 = (uintptr_t)v1 + 21520;                                  /* OEM 0x118cc addiu a0,v1,0x5410: 0x800c5410 */
-
     int _bc_a1_7 = a1 == a0;
     a0 = (uintptr_t)v1 + 21521;  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (_bc_a1_7) { goto tx_isp_unlocked_ioctl0x11f8; }
-
     a0 = a1 < a0;
-
     int _bc_a0_9 = a0 == 0;
     a0 = 2154037248;
     if (_bc_a0_9) { goto tx_isp_unlocked_ioctl0x1e8; }
-
     v0 = 0x80080000;                                             /* OEM 0x118e4 lui v0,0x8008 */
     a0 = (uintptr_t)v0 + 21513;                                  /* OEM 0x118e8 addiu a0,v0,0x5409 */
     a0 = a1 < a0;                                                /* OEM 0x118ec sltu a0,a1,a0 */
-
     int _bc_a0_11 = a0 == 0;
     a0 = (uintptr_t)v0 + 21514;  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (_bc_a0_11) { goto tx_isp_unlocked_ioctl0x160; }
-
     v1 = (uintptr_t *)((uintptr_t)v0 + 21511);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     v1 = a1 < v1;
-
     int _bc_v1_13 = v1 == 0;
     /* T40-AE-AWB-ALGO-IOCTL (T8 step 3): OpenIMP sends the AE/AWB algo open/close
      * with these exact TISP_VIDIOC numbers (isp_tseries.c:1091-1101). The OEM
@@ -51327,729 +51324,490 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
     if (a1 == 0xc00456e4U) { goto tx_isp_unlocked_ioctl0x2734; }   /* CLOSE_AWB_ALGO */
     v1 = 2147745792;
     if (_bc_v1_13) { goto tx_isp_unlocked_ioctl0xa9c; }
-
     a0 = (uintptr_t)v1 + 21523;  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     int _bc_a1_15 = a1 == a0;
     a0 = (uintptr_t)v1 + 21524;  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (_bc_a1_15) { goto tx_isp_unlocked_ioctl0x17f8; }
-
     a2 = a1 < a0;
-
     v1 = (uintptr_t *)((uintptr_t)v1 + 21505);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0xb8; }
-
     v0 = 65536;
     if (a1 == v1) { goto tx_isp_unlocked_ioctl0x824; }
-
-tx_isp_unlocked_ioctl0xb0:
+unknown_cmd:
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0xb8:
     v0 = (uintptr_t *)((uintptr_t)v0 + 21507);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (a1 == a0) { goto tx_isp_unlocked_ioctl0x199c; }
-
     int _bc_a1_21 = a1 != v0;
     v0 = (uintptr_t *)&private_copy_from_user;
-    if (_bc_a1_21) { goto tx_isp_unlocked_ioctl0xb0; }
-
+    if (_bc_a1_21) { goto unknown_cmd; }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 8);
-
     s3 = (uintptr_t *)((uintptr_t)s2 + 48);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     s2 = (uintptr_t *)((uintptr_t)s2 + 112);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x97c; }
-
     s4 = 0x2000003;
-
 tx_isp_unlocked_ioctl0xf4:
     a0 = *(uint32_t *)((char *)s3 + 0);
-
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0x9b4; }
-
 tx_isp_unlocked_ioctl0x100:
     s3 = (uintptr_t *)((uintptr_t)s3 + 4);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
 tx_isp_unlocked_ioctl0x104:
     v0 = (uintptr_t *)&private_copy_to_user;
     if (s2 != s3) { goto tx_isp_unlocked_ioctl0xf4; }
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 8);
-
     s0 = 0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     (*__p_14) = 408;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_57, 408, t40_pf_57, 408); }
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x160:
     int _bc_a1_34 = a1 == a0;
     a0 = a1 < a0;
     if (_bc_a1_34) { goto tx_isp_unlocked_ioctl0xd2c; }
-
     v0 = (uintptr_t *)((uintptr_t)v0 + 21528);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     /* request 0x80085409 (OEM 0x119e0 bnez a0 -> 0x12330): link setup, re-translated (#145) */
     if (a0 != 0) {
         s0 = (uintptr_t *)(long)t40_ioctl_link_setup((char *)s2, (unsigned long)s1);
-        goto tx_isp_unlocked_ioctl0x834;
+        goto out;
     }
-
     v1 = (uintptr_t *)((uintptr_t)v1 + 21519);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (a1 == v0) { goto tx_isp_unlocked_ioctl0x868; }
-
     v0 = (uintptr_t *)&get_isp_memopt;
-    if (a1 != v1) { goto tx_isp_unlocked_ioctl0xb0; }
-
+    if (a1 != v1) { goto unknown_cmd; }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)get_isp_memopt)(a0);
-
     s7 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 12);
-
     s4 = (*__p_20);
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0xea0; }
-
     (*__p_14) = 651;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_94, 651, t40_1146_94, (uintptr_t)(*__p_14)); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x1e8:
     a2 = a0 + 21509;
-
     if (a1 == a2) { goto tx_isp_unlocked_ioctl0xa64; }
-
     a0 = a0 + 21510;
     a2 = a1 < a0;
-
     if (a2 == 0) { goto tx_isp_unlocked_ioctl0x2c4; }
-
     v0 = (uintptr_t *)((uintptr_t)v1 + 21522);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     int _bc_a1_48 = a1 == v0;
     v0 = a1 < v0;
     if (_bc_a1_48) { goto tx_isp_unlocked_ioctl0x1628; }
-
     v1 = (uintptr_t *)((uintptr_t)v1 + 21527);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x13e0; }
-
     v0 = 0x80040000U;  /* T40-IOCTL-BASE: OEM 0x11604 `lui v1,0x8004`; the
                        * reconstruction had 0x80400000 here. */
     if (a1 == v1) { goto tx_isp_unlocked_ioctl0x20b0; }
-
     v0 = (uintptr_t *)((uintptr_t)v0 + 21518);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     int _bc_a1_52 = a1 != v0;
     v0 = (uintptr_t *)&private_copy_from_user;
-    if (_bc_a1_52) { goto tx_isp_unlocked_ioctl0xb0; }
-
+    if (_bc_a1_52) { goto unknown_cmd; }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 64);
-
     s3 = (uintptr_t *)((uintptr_t)s2 + 48);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     s2 = (uintptr_t *)((uintptr_t)s2 + 112);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0xe2c; }
-
     s4 = 0x2000012;
-
 tx_isp_unlocked_ioctl0x258:
     a0 = *(uint32_t *)((char *)s3 + 0);
-
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0xe64; }
-
 tx_isp_unlocked_ioctl0x264:
     s3 = (uintptr_t *)((uintptr_t)s3 + 4);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
 tx_isp_unlocked_ioctl0x268:
     v0 = (uintptr_t *)&private_copy_to_user;
     if (s2 != s3) { goto tx_isp_unlocked_ioctl0x258; }
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 64);
-
     s0 = 0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     (*__p_14) = 623;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_95, 623, t40_1146_95, (uintptr_t)(*__p_14)); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2c4:
     v1 = (uintptr_t *)((uintptr_t)v0 + 21525);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     int _bc_a1_66 = a1 == v1;
     v1 = (uintptr_t *)((uintptr_t)v0 + 21526);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (_bc_a1_66) { goto tx_isp_unlocked_ioctl0x1af8; }
-
     v1 = a1 < v1;
-
     if (v1 == 0) { goto tx_isp_unlocked_ioctl0x384; }
-
     v0 = (uintptr_t *)((uintptr_t)v0 + 21506);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (a1 == a0) { goto tx_isp_unlocked_ioctl0xa80; }
-
     int _bc_a1_70 = a1 != v0;
     v0 = (uintptr_t *)&private_copy_from_user;
-    if (_bc_a1_70) { goto tx_isp_unlocked_ioctl0xb0; }
-
+    if (_bc_a1_70) { goto unknown_cmd; }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 80);
-
     s3 = (uintptr_t *)((uintptr_t)s2 + 48);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     s2 = (uintptr_t *)((uintptr_t)s2 + 112);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x908; }
-
     s4 = 0x2000002;
-
 tx_isp_unlocked_ioctl0x318:
     a0 = *(uint32_t *)((char *)s3 + 0);
-
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0x940; }
-
 tx_isp_unlocked_ioctl0x324:
     s3 = (uintptr_t *)((uintptr_t)s3 + 4);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
 tx_isp_unlocked_ioctl0x328:
     v0 = (uintptr_t *)&private_copy_to_user;
     if (s2 != s3) { goto tx_isp_unlocked_ioctl0x318; }
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 80);
-
     s0 = 0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     (*__p_14) = 377;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_58, 377, t40_pf_58, 377); }
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x384:
     v1 = (uintptr_t *)((uintptr_t)v0 + 21529);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     v0 = (uintptr_t *)((uintptr_t)v0 + 21531);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (a1 == v1) { goto tx_isp_unlocked_ioctl0x1b98; }
-
     int _bc_a1_85 = a1 != v0;
     v0 = 65536;
-    if (_bc_a1_85) { goto tx_isp_unlocked_ioctl0xb0; }
-
+    if (_bc_a1_85) { goto unknown_cmd; }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_get_ae_algo_handle_isra_25)(*(uint32_t *)((char *)(s2) + 48), s1);
-
     s0 = v0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x3b0:
     v1 = (uintptr_t *)((uintptr_t)v0 + 21548);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     a0 = (uintptr_t)v0 + 21549;  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (a1 == v1) { goto tx_isp_unlocked_ioctl0x2918; }
-
     v1 = a1 < a0;
-
     int _bc_v1_91 = v1 == 0;
     v1 = (uintptr_t *)((uintptr_t)v0 + 21554);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (_bc_v1_91) { goto tx_isp_unlocked_ioctl0x5f8; }
-
-    v1 = (uintptr_t *)((uintptr_t)v0 + 21540);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
-    a0 = (uintptr_t)v0 + 21541;  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (a1 == v1) { goto tx_isp_unlocked_ioctl0x253c; }
-
-    v1 = a1 < a0;
-
-    int _bc_v1_95 = v1 == 0;
-    v1 = (uintptr_t *)((uintptr_t)v0 + 21544);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (_bc_v1_95) { goto tx_isp_unlocked_ioctl0x518; }
-
-    v1 = (uintptr_t *)((uintptr_t)v0 + 21534);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
-    int _bc_a1_97 = a1 == v1;
-    v1 = a1 < v1;
-    if (_bc_a1_97) { goto tx_isp_unlocked_ioctl0x2378; }
-
-    int _bc_v1_98 = v1 != 0;
-    v1 = (uintptr_t *)((uintptr_t)v0 + 21536);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (_bc_v1_98) { goto tx_isp_unlocked_ioctl0x235c; }
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 21539);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (a1 == v1) { goto tx_isp_unlocked_ioctl0x22c0; }
-
-    int _bc_a1_100 = a1 != v0;
-    v0 = (uintptr_t *)&private_wait_for_completion_interruptible;
-    if (_bc_a1_100) { goto tx_isp_unlocked_ioctl0xb0; }
-
-    /* fragments 101..107: OEM 0x13128 AWB get-handle, channel 0 (H1: lock / NULL / interrupted wait, see t40_get_awb_algo_handle) */
-    s0 = (uintptr_t *)(long)t40_get_awb_algo_handle((uint32_t)(uintptr_t)s1, 0);
-    goto tx_isp_unlocked_ioctl0x834;
-
-    (*__p_14) = 1670;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_59, 1670, t40_pf_59, 1670); }
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x518:
-    int _bc_a1_110 = a1 == v1;
-    v1 = (uintptr_t *)((uintptr_t)v0 + 21545);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (_bc_a1_110) { goto tx_isp_unlocked_ioctl0x2420; }
-
-    v1 = a1 < v1;
-
-    if (v1 == 0) { goto tx_isp_unlocked_ioctl0x590; }
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 21542);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (a1 == a0) { goto tx_isp_unlocked_ioctl0x25bc; }
-
-    int _bc_a1_114 = a1 != v0;
-    v0 = (uintptr_t *)&private_copy_from_user;
-    if (_bc_a1_114) { goto tx_isp_unlocked_ioctl0xb0; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 8);
-
-    int _bc_v0_116 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_awb_algo_deinit;
-    if (_bc_v0_116) { goto tx_isp_unlocked_ioctl0x2734; }
-
-    (*__p_14) = 1769;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_96, 1769, t40_1146_96, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x590:
-    v1 = (uintptr_t *)((uintptr_t)v0 + 21546);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 21547);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (a1 == v1) { goto tx_isp_unlocked_ioctl0x2784; }
-
-    int _bc_a1_121 = a1 != v0;
-    v0 = (uintptr_t *)&private_copy_from_user;
-    if (_bc_a1_121) { goto tx_isp_unlocked_ioctl0xb0; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 68);
-
-    a1 = (*__p_20);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2854; }
-
-    (*__p_14) = 1833;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_97, 1833, t40_1146_97, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x5f8:
+    if (LIFT_LIKELY(!_bc_v1_91)) {
+        v1 = (uintptr_t *)((uintptr_t)v0 + 21540);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        a0 = (uintptr_t)v0 + 21541;  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        if (a1 == v1) { goto tx_isp_unlocked_ioctl0x253c; }
+        v1 = a1 < a0;
+        int _bc_v1_95 = v1 == 0;
+        v1 = (uintptr_t *)((uintptr_t)v0 + 21544);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        if (LIFT_LIKELY(!_bc_v1_95)) {
+            v1 = (uintptr_t *)((uintptr_t)v0 + 21534);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+            int _bc_a1_97 = a1 == v1;
+            v1 = a1 < v1;
+            if (_bc_a1_97) { goto tx_isp_unlocked_ioctl0x2378; }
+            int _bc_v1_98 = v1 != 0;
+            v1 = (uintptr_t *)((uintptr_t)v0 + 21536);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+            if (_bc_v1_98) { goto tx_isp_unlocked_ioctl0x235c; }
+            v0 = (uintptr_t *)((uintptr_t)v0 + 21539);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+            if (a1 == v1) { goto tx_isp_unlocked_ioctl0x22c0; }
+            int _bc_a1_100 = a1 != v0;
+            v0 = (uintptr_t *)&private_wait_for_completion_interruptible;
+            if (_bc_a1_100) { goto unknown_cmd; }
+            /* fragments 101..107: OEM 0x13128 AWB get-handle, channel 0 (H1: lock / NULL / interrupted wait, see t40_get_awb_algo_handle) */
+            s0 = (uintptr_t *)(long)t40_get_awb_algo_handle((uint32_t)(uintptr_t)s1, 0);
+            goto out;
+            (*__p_14) = 1670;
+            (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+            { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_59, 1670, t40_pf_59, 1670); }
+            s0 = -14;
+            goto out;
+        }
+        int _bc_a1_110 = a1 == v1;
+        v1 = (uintptr_t *)((uintptr_t)v0 + 21545);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        if (_bc_a1_110) { goto tx_isp_unlocked_ioctl0x2420; }
+        v1 = a1 < v1;
+        if (LIFT_LIKELY(v1 != 0)) {
+            v0 = (uintptr_t *)((uintptr_t)v0 + 21542);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+            if (a1 == a0) { goto tx_isp_unlocked_ioctl0x25bc; }
+            int _bc_a1_114 = a1 != v0;
+            v0 = (uintptr_t *)&private_copy_from_user;
+            if (_bc_a1_114) { goto unknown_cmd; }
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 8);
+            int _bc_v0_116 = v0 == 0;
+            v0 = (uintptr_t *)&tisp_awb_algo_deinit;
+            if (_bc_v0_116) { goto tx_isp_unlocked_ioctl0x2734; }
+            (*__p_14) = 1769;
+            (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_96, 1769, t40_1146_96, (uintptr_t)(*__p_14)); });
+            s0 = -14;
+            goto out;
+        }
+        v1 = (uintptr_t *)((uintptr_t)v0 + 21546);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        v0 = (uintptr_t *)((uintptr_t)v0 + 21547);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        if (a1 == v1) { goto tx_isp_unlocked_ioctl0x2784; }
+        int _bc_a1_121 = a1 != v0;
+        v0 = (uintptr_t *)&private_copy_from_user;
+        if (_bc_a1_121) { goto unknown_cmd; }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 68);
+        a1 = (*__p_20);
+        if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2854; }
+        (*__p_14) = 1833;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_97, 1833, t40_1146_97, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     int _bc_a1_126 = a1 == v1;
     v1 = (uintptr_t *)((uintptr_t)v0 + 21555);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (_bc_a1_126) { goto tx_isp_unlocked_ioctl0x2df8; }
-
     v1 = a1 < v1;
-
     int _bc_v1_128 = v1 == 0;
     v1 = (uintptr_t *)((uintptr_t)v0 + 21551);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (_bc_v1_128) { goto tx_isp_unlocked_ioctl0x6fc; }
-
-    int _bc_a1_129 = a1 == v1;
-    v1 = (uintptr_t *)((uintptr_t)v0 + 21552);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (_bc_a1_129) { goto tx_isp_unlocked_ioctl0x2ab0; }
-
-    a2 = a1 < v1;
-
-    if (a2 == 0) { goto tx_isp_unlocked_ioctl0x690; }
-
-    v0 = (uintptr_t *)((uintptr_t)v0 + 21550);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (a1 == a0) { goto tx_isp_unlocked_ioctl0x29ac; }
-
-    a2 = 4;
-    if (a1 != v0) { goto tx_isp_unlocked_ioctl0xb0; }
-
-    s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 48)) + 268);
-    (*__p_20) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 4); /* #agg50: OEM passes a2=4 here (the lift dropped it) */
-
-    int _bc_v0_135 = v0 == 0;
-    v0 = (*__p_20);
-    if (_bc_v0_135) { goto tx_isp_unlocked_ioctl0x2a94; }
-
-    (*__p_14) = 1901;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_98, 1901, t40_1146_98, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x690:
-    v0 = (uintptr_t *)((uintptr_t)v0 + 21553);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    if (a1 == v1) { goto tx_isp_unlocked_ioctl0x2b38; }
-
-    a2 = 12;
-    if (a1 != v0) { goto tx_isp_unlocked_ioctl0xb0; }
-
-    s2 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 48)) + 268);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 12); /* #agg50: OEM passes a2=12 (0x11f14) here (the lift dropped it) */
-
-    int _bc_v0_141 = v0 == 0;
-    v0 = (*__p_20);
-    if (_bc_v0_141) { goto tx_isp_unlocked_ioctl0x2ba4; }
-
-    (*__p_14) = 1961;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_99, 1961, t40_1146_99, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x6fc:
+    if (LIFT_LIKELY(!_bc_v1_128)) {
+        int _bc_a1_129 = a1 == v1;
+        v1 = (uintptr_t *)((uintptr_t)v0 + 21552);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        if (_bc_a1_129) { goto tx_isp_unlocked_ioctl0x2ab0; }
+        a2 = a1 < v1;
+        if (LIFT_LIKELY(a2 != 0)) {
+            v0 = (uintptr_t *)((uintptr_t)v0 + 21550);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+            if (a1 == a0) { goto tx_isp_unlocked_ioctl0x29ac; }
+            a2 = 4;
+            if (a1 != v0) { goto unknown_cmd; }
+            s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 48)) + 268);
+            (*__p_20) = 0;
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 4); /* #agg50: OEM passes a2=4 here (the lift dropped it) */
+            int _bc_v0_135 = v0 == 0;
+            v0 = (*__p_20);
+            if (_bc_v0_135) { goto tx_isp_unlocked_ioctl0x2a94; }
+            (*__p_14) = 1901;
+            (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_98, 1901, t40_1146_98, (uintptr_t)(*__p_14)); });
+            s0 = -14;
+            goto out;
+        }
+        v0 = (uintptr_t *)((uintptr_t)v0 + 21553);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        if (a1 == v1) { goto tx_isp_unlocked_ioctl0x2b38; }
+        a2 = 12;
+        if (a1 != v0) { goto unknown_cmd; }
+        s2 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 48)) + 268);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 12); /* #agg50: OEM passes a2=12 (0x11f14) here (the lift dropped it) */
+        int _bc_v0_141 = v0 == 0;
+        v0 = (*__p_20);
+        if (_bc_v0_141) { goto tx_isp_unlocked_ioctl0x2ba4; }
+        (*__p_14) = 1961;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_99, 1961, t40_1146_99, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = 0xc0080000;                                             /* OEM 0x11f74 lui v0,0xc008 */
     v1 = (uintptr_t *)((uintptr_t)v0 + 21517);                   /* OEM 0x11f78 addiu v1,v0,0x540d */
     v1 = a1 < v1;                                                /* OEM 0x11f7c sltu v1,a1,v1 */
-
     int _bc_v1_145 = v1 == 0;
     v1 = (uintptr_t *)((uintptr_t)v0 + 21515);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (_bc_v1_145) { goto tx_isp_unlocked_ioctl0x7bc; }
-
     v1 = a1 < v1;
-
     v0 = (uintptr_t *)((uintptr_t)v0 + 21508);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v1 == 0) { goto tx_isp_unlocked_ioctl0xd9c; }
-
     int _bc_a1_148 = a1 != v0;
     v0 = (uintptr_t *)&private_copy_from_user;
-    if (_bc_a1_148) { goto tx_isp_unlocked_ioctl0xb0; }
-
+    if (_bc_a1_148) { goto unknown_cmd; }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 8);
-
     s3 = (uintptr_t *)((uintptr_t)s2 + 48);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     s2 = (uintptr_t *)((uintptr_t)s2 + 112);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x9f0; }
-
     s4 = 0x2000004;
-
 tx_isp_unlocked_ioctl0x750:
     a0 = *(uint32_t *)((char *)s3 + 0);
-
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0xa28; }
-
 tx_isp_unlocked_ioctl0x75c:
     s3 = (uintptr_t *)((uintptr_t)s3 + 4);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
 tx_isp_unlocked_ioctl0x760:
     v0 = (uintptr_t *)&private_copy_to_user;
     if (s2 != s3) { goto tx_isp_unlocked_ioctl0x750; }
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 8);
-
     s0 = 0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     (*__p_14) = 439;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_60, 439, t40_pf_60, 439); }
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x7bc:
     v0 = 0xc00c5416;
-
     int _bc_a1_162 = a1 == v0;
     v0 = 0xc0040000U;  /* T40-IOCTL-BASE: OEM 0x1157c `lui v0,0xc004`; the
                        * reconstruction had 0xc0400000 here. */
     if (_bc_a1_162) { goto tx_isp_unlocked_ioctl0x1c14; }
-
     v0 = (uintptr_t *)((uintptr_t)v0 + 21517);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     int _bc_a1_164 = a1 != v0;
     v0 = (uintptr_t *)&private_copy_from_user;
-    if (_bc_a1_164) { goto tx_isp_unlocked_ioctl0xb0; }
-
+    if (_bc_a1_164) { goto unknown_cmd; }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 64);
-
     s1 = (uintptr_t *)((uintptr_t)s2 + 48);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
     s2 = (uintptr_t *)((uintptr_t)s2 + 112);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0xdb8; }
-
     s3 = 0x2000011;
-
 tx_isp_unlocked_ioctl0x804:
     a0 = *(uint32_t *)((char *)s1 + 0);
-
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0xdf0; }
-
 tx_isp_unlocked_ioctl0x810:
     s1 = (uintptr_t *)((uintptr_t)s1 + 4);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
 tx_isp_unlocked_ioctl0x814:
     s0 = 0;
     if (s2 != s1) { goto tx_isp_unlocked_ioctl0x804; }
-
-    goto tx_isp_unlocked_ioctl0x838;
-
+    goto out_ret_v0;
 tx_isp_unlocked_ioctl0x824:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_driver_version_isra_15)(s1);
-
     s0 = v0;
-
-tx_isp_unlocked_ioctl0x834:
+out:
     return (int64_t)s0;
-
-tx_isp_unlocked_ioctl0x838:
+out_ret_v0:
     v0 = s0;
-
     return (int64_t)v0;
-
 tx_isp_unlocked_ioctl0x868:
     s2 = *(uint32_t *)((char *)(s2) + 48);
     s0 = *(uint32_t *)((char *)(s2) + 268);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 8);
-
     int _bc_v0_180 = v0 == 0;
     v0 = (*__p_24);
-    if (_bc_v0_180) { goto tx_isp_unlocked_ioctl0x8c8; }
-
-    (*__p_14) = 1361;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_100, 1361, t40_1146_100, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x8c8:
+    if (LIFT_LIKELY(!_bc_v0_180)) {
+        (*__p_14) = 1361;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_100, 1361, t40_1146_100, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v1 = (*__p_20);
     v0 = (uintptr_t *)((char *)v0 + 160);
     v0 = (uintptr_t)v0 << 2;
     v0 = (uintptr_t)s0 + (uintptr_t)v0;
     *(uint32_t *)((char *)v0 + 4) = v1;
-
     s0 = 0;
-    if (s2 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (s2 == 0) { goto out; }
     v0 = *(uint32_t *)((char *)s2 + 128);
-
     a1 = 33554432;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s2, a1 + 24, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x118f8 module->notify(s2, 0x2000018, &arg): BYPASS_SENSOR 0x80085418 */
-
-    goto tx_isp_unlocked_ioctl0x838;
-
+    goto out_ret_v0;
 tx_isp_unlocked_ioctl0x908:
     (*__p_14) = 363;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_101, 363, t40_1146_101, (uintptr_t)(*__p_14)); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x940:
     v0 = *(uint32_t *)((char *)a0 + 252);
     v0 = *(uint32_t *)((char *)v0 + 12);
-
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x324; }
-
     v0 = *(uint32_t *)((char *)v0 + 8);
-
     a2 = (uint32_t *)__p_20;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x324; }
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(a0, (uintptr_t)s4, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x95c subdev->ops->sensor->ioctl(sd, 0x2000002): ENUMINPUT 0xc0045402 */
-
     s0 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x324; }
-
     s3 = (uintptr_t *)((uintptr_t)s3 + 4);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 == s5) { goto tx_isp_unlocked_ioctl0x328; }
-
-    goto tx_isp_unlocked_ioctl0x838;
-
+    goto out_ret_v0;
 tx_isp_unlocked_ioctl0x97c:
     (*__p_14) = 394;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_102, 394, t40_1146_102, (uintptr_t)(*__p_14)); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x9b4:
     v0 = *(uint32_t *)((char *)a0 + 252);
     v0 = *(uint32_t *)((char *)v0 + 12);
-
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x100; }
-
     v0 = *(uint32_t *)((char *)v0 + 8);
-
     a2 = (uint32_t *)__p_20;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x100; }
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(a0, (uintptr_t)s4, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x9d0 (sd, 0x2000003): G_INPUT 0x80085403 */
-
     s0 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x100; }
-
-    if (v0 != s5) { goto tx_isp_unlocked_ioctl0x838; }
-
+    if (v0 != s5) { goto out_ret_v0; }
     s3 = (uintptr_t *)((uintptr_t)s3 + 4);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     goto tx_isp_unlocked_ioctl0x104;
-
 tx_isp_unlocked_ioctl0x9f0:
     (*__p_14) = 425;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_103, 425, t40_1146_103, (uintptr_t)(*__p_14)); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0xa28:
     v0 = *(uint32_t *)((char *)a0 + 252);
     v0 = *(uint32_t *)((char *)v0 + 12);
-
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x75c; }
-
     v0 = *(uint32_t *)((char *)v0 + 8);
-
     a2 = (uint32_t *)__p_20;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x75c; }
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(a0, (uintptr_t)s4, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0xa44 (sd, 0x2000004): S_INPUT 0xc0085404 */
-
     s0 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x75c; }
-
-    if (v0 != s5) { goto tx_isp_unlocked_ioctl0x838; }
-
+    if (v0 != s5) { goto out_ret_v0; }
     s3 = (uintptr_t *)((uintptr_t)s3 + 4);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     goto tx_isp_unlocked_ioctl0x760;
-
 tx_isp_unlocked_ioctl0xa64:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_sensor_register_sensor)(s3, s1);
-
     s0 = v0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0xa80:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_sensor_release_sensor)(s3, s1);
-
     s0 = v0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0xa9c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_video_s_stream)(s3, a2);
-
     s0 = v0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
     /* OEM 0x12330..0x125a0 (link setup, 0x80085409) is t40_ioctl_link_setup() above (#145). */
-
 tx_isp_unlocked_ioctl0xd2c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 8);
-
     a1 = (*__p_24);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0xd84; }
-
-    (*__p_14) = 2057;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_104, 2057, t40_1146_104, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0xd84:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 2057;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_104, 2057, t40_1146_104, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_video_link_destroy_isra_5)(s3, (uintptr_t)(*__p_24)); /* #agg50: OEM passes a1=lw 36(sp) (0x125c0) here (the lift dropped it) */
-
     s0 = v0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0xd9c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_video_link_stream)(s3, a2);
-
     s0 = v0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0xdb8:
     (*__p_14) = 582;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_105, 582, t40_1146_105, (uintptr_t)(*__p_14)); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0xdf0:
     v0 = *(uint32_t *)((char *)a0 + 252);
     v0 = *(uint32_t *)((char *)v0 + 12);
-
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x810; }
-
     v0 = *(uint32_t *)((char *)v0 + 8);
-
     a2 = (uint32_t *)__p_20;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x810; }
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(a0, (uintptr_t)s3, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0xe0c (sd, 0x2000011): SET_SENSOR_REGISTER 0xc040540d */
-
     s0 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x810; }
-
-    if (v0 != s4) { goto tx_isp_unlocked_ioctl0x838; }
-
+    if (v0 != s4) { goto out_ret_v0; }
     s1 = (uintptr_t *)((uintptr_t)s1 + 4);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     goto tx_isp_unlocked_ioctl0x814;
-
 tx_isp_unlocked_ioctl0xe2c:
     (*__p_14) = 609;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_95, 609, t40_1146_95, (uintptr_t)(*__p_14)); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0xe64:
     v0 = *(uint32_t *)((char *)a0 + 252);
     v0 = *(uint32_t *)((char *)v0 + 12);
-
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x264; }
-
     v0 = *(uint32_t *)((char *)v0 + 8);
-
     a2 = (uint32_t *)__p_20;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x264; }
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(a0, (uintptr_t)s4, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0xe80 (sd, 0x2000012): GET_SENSOR_REGISTER 0x8040540e */
-
     s0 = v0;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x264; }
-
-    if (v0 != s5) { goto tx_isp_unlocked_ioctl0x838; }
-
+    if (v0 != s5) { goto out_ret_v0; }
     s3 = (uintptr_t *)((uintptr_t)s3 + 4);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     goto tx_isp_unlocked_ioctl0x268;
-
 tx_isp_unlocked_ioctl0xea0:
     v0 = s4 < 2;
-
     v1 = 96;
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0xeb4; }
-
 tx_isp_unlocked_ioctl0xeac:
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0xeb4:
     a0 = (uintptr_t)s4 * (uintptr_t)v1;
-
     v0 = *(uint32_t *)((char *)s2 + 48);
     s8 = -1024;
     s3 = (uintptr_t *)((uintptr_t)s4 + 30);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
@@ -52069,25 +51827,17 @@ tx_isp_unlocked_ioctl0xeb4:
     v0 = (uintptr_t)v0 >> 5;
     v0 = (uintptr_t)s0 + (uintptr_t)v0;
     s0 = (uintptr_t)v0 & s8;
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, (uintptr_t)s0 >> 8); /* #agg50: OEM passes a1=s0>>8 (0x12784 delay slot) here (the lift dropped it) */
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 64, (*__p_24)); /* #agg50: byte add (OEM addiu a0,s3,64), was scaled x4 */
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 68, s6); /* #agg50: byte add (OEM addiu a0,s3,68), was scaled x4 */
-
     v0 = (*__p_28);
     v0 = v0 < s0;
-
     a2 = -32;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0xf64; }
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC14))); isp_printf(1, t40_1146_106, t40_1146_94, 672); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0xf64:
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC14))); isp_printf(1, t40_1146_106, t40_1146_94, 672); });
+        s0 = -14;
+        goto out;
+    }
     s1 = *(uint32_t *)((char *)(s5) + 316);
     s1 = (uintptr_t *)((uintptr_t)s1 + 31);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     s1 = (uintptr_t)s1 & a2;
@@ -52097,24 +51847,17 @@ tx_isp_unlocked_ioctl0xf64:
     s6 = s6 + 1023;
     s6 = s6 & s8;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 116, ((s6 + 1023) & s8) >> 8, a2);
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 72, (uintptr_t)s0 + (uintptr_t)(*__p_24));
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 76, s1); /* #agg50: byte add (OEM addiu a0,s3,76), was scaled x4 */
-
     v0 = (*__p_28);
     s1 = (uintptr_t *)((uintptr_t)s0 + (uintptr_t)s6);  /* byte addu (OEM), not typed-pointer scale (#145) */
     v0 = v0 < s1;
-
     a2 = (*__p_84);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0xff8; }
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC14))); isp_printf(1, t40_1146_106, t40_1146_94, 686); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0xff8:
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC14))); isp_printf(1, t40_1146_106, t40_1146_94, 686); });
+        s0 = -14;
+        goto out;
+    }
     s0 = *(uint32_t *)((char *)(s5) + 316);
     s6 = *(uint32_t *)((char *)(s5) + 320);
     s0 = (uintptr_t *)((uintptr_t)s0 + 7);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
@@ -52126,37 +51869,28 @@ tx_isp_unlocked_ioctl0xff8:
     s6 = (uintptr_t)s0 * s6;
     (*__p_84) = a2;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 80, (uintptr_t)s1 + (uintptr_t)(*__p_24), a2);
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 84, s0); /* #agg50: byte add (OEM addiu a0,s3,84), was scaled x4 */
-
     v0 = (*__p_28);
     s6 = s6 >> 3;
     s6 = s6 + 1023;
     s6 = s6 & s8;
     s6 = s6 + (uintptr_t)s1;
     v0 = v0 < s6;
-
     a2 = (*__p_84);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x108c; }
-
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC14))); isp_printf(1, t40_1146_106, t40_1146_94, 699); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x108c:
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC14))); isp_printf(1, t40_1146_106, t40_1146_94, 699); });
+        s0 = -14;
+        goto out;
+    }
     v0 = (uintptr_t)s4 << 2;
     s7 = (int32_t)s7 >> (uintptr_t)v0;
     s7 = s7 & 15;
     v0 = 1;
-
     int _bc_s7_330 = s7 != v0;
     v0 = 2;
     if (_bc_s7_330) { goto tx_isp_unlocked_ioctl0x1124; }
-
     s0 = *(uint32_t *)((char *)s5 + 316);
     s0 = (uintptr_t)s0 >> 1;
-
 tx_isp_unlocked_ioctl0x10ac:
     s1 = *(uint32_t *)((char *)s5 + 320);
     s0 = (uintptr_t *)((uintptr_t)s0 + 31);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
@@ -52165,37 +51899,26 @@ tx_isp_unlocked_ioctl0x10ac:
     s1 = (uintptr_t)s1 >> 1;
     s1 = (uintptr_t *)((uintptr_t)s1 + 1023);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     s1 = (uintptr_t)s1 & s8;
-
 tx_isp_unlocked_ioctl0x10c8:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 88, s6 + (uintptr_t)(*__p_24));
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 92, s0); /* #agg50: byte add (OEM addiu a0,s3,92), was scaled x4 */
-
     v0 = (*__p_28);
     s0 = s6 + (uintptr_t)s1;
     v0 = v0 < s0;
-
     s7 = s7 - 1;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1134; }
-
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC14))); isp_printf(1, t40_1146_106, t40_1146_94, 720); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x1124:
     s1 = 0;
     if (s7 == v0) { goto tx_isp_unlocked_ioctl0x10c8; }
-
     s0 = *(uint32_t *)((char *)(s5) + 316);
     goto tx_isp_unlocked_ioctl0x10ac;
-
 tx_isp_unlocked_ioctl0x1134:
     s7 = s7 < 2;
-
     v0 = 96;
     if (s7 != 0) { goto tx_isp_unlocked_ioctl0xeac; }
-
     s4 = ((uintptr_t)s4 * (uintptr_t)v0) + (*__p_80);
     s6 = *(uint32_t *)((char *)(s4) + 316);
     s1 = *(uint32_t *)((char *)(s4) + 320);
@@ -52204,48 +51927,34 @@ tx_isp_unlocked_ioctl0x1134:
     s6 = s6 << 4;
     s1 = s6 * (uintptr_t)s1;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 96, (uintptr_t)s0 + (uintptr_t)(*__p_24));
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s3 + 100, s6); /* #agg50: byte add (OEM addiu a0,s3,100), was scaled x4 */
-
     s0 = (((uintptr_t)s1 >> 2) + 1023) & (-1024) + (uintptr_t)s0;
     (*__p_18) = (*__p_24);
     (*__p_10) = s0;
     (*__p_14) = (*__p_28);
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC15))); isp_printf(0, t40_1146_107, t40_1146_94, 732, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
-
     v0 = (*__p_28);
     s0 = v0 < s0;
-
     a1 = (uint32_t *)&LC14;
     if (s0 == 0) { goto tx_isp_unlocked_ioctl0xeac; }
-
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC14))); isp_printf(1, t40_1146_106, t40_1146_94, 734); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x11f8:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)get_isp_memopt)(a0);
-
     s0 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 12);
-
     a2 = (*__p_20);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1264; }
-
-    (*__p_14) = 760;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_108, 760, t40_1146_108, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x1264:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 760;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_108, 760, t40_1146_108, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = a2 < 2;
-
     t1 = -32;
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x13d8; }
-
     v0 = *(uint32_t *)((char *)s2 + 48);
     t3 = -8;
     v1 = *(uint32_t *)((char *)v0 + 268);
@@ -52276,7 +51985,6 @@ tx_isp_unlocked_ioctl0x1264:
     t0 = t0 & (uintptr_t)v0;
     t0 = (uintptr_t)v1 + (uintptr_t)t0;  /* byte addu (OEM), not typed-pointer scale (#145) */
     v1 = a0 + 7;
-
     v1 = (uintptr_t)v1 >> 3;
     v1 = (uintptr_t *)((uintptr_t)v1 + 1);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     v1 = (uintptr_t)v1 >> 1;
@@ -52288,11 +51996,9 @@ tx_isp_unlocked_ioctl0x1264:
     v1 = (uintptr_t)v1 & (uintptr_t)v0;
     v1 = (uintptr_t *)((uintptr_t)v1 + (uintptr_t)t0);  /* byte addu (OEM), not typed-pointer scale (#145) */
     t0 = 1;
-
     int _bc_a2_359 = a2 != t0;
     t0 = 2;
     if (_bc_a2_359) { goto tx_isp_unlocked_ioctl0x13c8; }
-
     a0 = a0 >> 1;
     a0 = a0 + 31;
     a0 = a0 & (uintptr_t)t1;
@@ -52300,73 +52006,54 @@ tx_isp_unlocked_ioctl0x1264:
     a0 = a0 >> 1;
     a0 = a0 + 1023;
     a0 = a0 & (uintptr_t)v0;
-
 tx_isp_unlocked_ioctl0x1338:
     a2 = a2 - 1;
     a2 = a2 < 2;
-
     v1 = (uintptr_t *)((uintptr_t)v1 + (uintptr_t)a0);  /* byte addu (OEM), not typed-pointer scale (#145) */
-    if (a2 != 0) { goto tx_isp_unlocked_ioctl0x1368; }
-
-    v0 = a1 >> 5;
-    a3 = (uintptr_t)a3 << 4;
-    v0 = (uintptr_t)v0 * (uintptr_t)a3;
-    a0 = -1024;
-    v0 = (uintptr_t)v0 >> 2;
-    v0 = (uintptr_t *)((uintptr_t)v0 + 1023);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    v0 = (uintptr_t)v0 & a0;
-    v1 = (uintptr_t)v1 + (uintptr_t)v0;
-
-tx_isp_unlocked_ioctl0x1368:
+    if (LIFT_LIKELY(a2 == 0)) {
+        v0 = a1 >> 5;
+        a3 = (uintptr_t)a3 << 4;
+        v0 = (uintptr_t)v0 * (uintptr_t)a3;
+        a0 = -1024;
+        v0 = (uintptr_t)v0 >> 2;
+        v0 = (uintptr_t *)((uintptr_t)v0 + 1023);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        v0 = (uintptr_t)v0 & a0;
+        v1 = (uintptr_t)v1 + (uintptr_t)v0;
+    }
     (*__p_28) = v1;
-
 tx_isp_unlocked_ioctl0x136c:
     (*__p_24) = 0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 12);
-
     s0 = 0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     (*__p_14) = 823;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_108, 823, t40_1146_108, (uintptr_t)(*__p_14)); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x13c8:
     a0 = 0;
     if (a2 == t0) { goto tx_isp_unlocked_ioctl0x1338; }
-
     a0 = (uintptr_t)t2 & (uintptr_t)v0;
     goto tx_isp_unlocked_ioctl0x1338;
-
 tx_isp_unlocked_ioctl0x13d8:
     (*__p_28) = 0;
     goto tx_isp_unlocked_ioctl0x136c;
-
 tx_isp_unlocked_ioctl0x13e0:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 12);
-
     s3 = (*__p_20);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1438; }
-
-    (*__p_14) = 844;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_109, 844, t40_1146_109, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x1438:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 844;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_109, 844, t40_1146_109, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = s3 < 2;
-
     s0 = 0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     v1 = 96;
     v0 = (uintptr_t)s3 * (uintptr_t)v1;
-
     s5 = *(uint32_t *)((char *)s2 + 48);
     a0 = 10;
     s4 = (uintptr_t *)&isp_printf;
@@ -52380,10 +52067,8 @@ tx_isp_unlocked_ioctl0x1438:
     v0 = (uintptr_t)s1 + (uintptr_t)s3;
     v0 = *(uint8_t *)((char *)v0 + 1564);
     a0 = 1;
-
     s2 = (uintptr_t *)&__param_str_isp_dual_buf;
     if (v0 != a0) { goto tx_isp_unlocked_ioctl0x1554; }
-
 tx_isp_unlocked_ioctl0x1490:
     v0 = *(uint32_t *)((char *)v1 + 376);
     v1 = *(uint32_t *)((char *)v1 + 380);
@@ -52391,138 +52076,97 @@ tx_isp_unlocked_ioctl0x1490:
     s0 = (uintptr_t)s0 * (uintptr_t)v0;
     v0 = (uintptr_t)v0 >> 5;
     s0 = (uintptr_t)s0 >> 3;
-
 tx_isp_unlocked_ioctl0x14a8:
     s0 = (uintptr_t)v0 + (uintptr_t)s0;
     (*__p_14) = s0;
     (*__p_1c) = (*__p_24);
     (*__p_18) = (*__p_28);
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC17))); isp_printf(0, t40_1146_110, t40_1146_109, 877, (uintptr_t)s3, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18), (uintptr_t)(*__p_1c)); });
-
     v0 = (*__p_28);
     v0 = v0 < s0;
-
     a1 = (*__p_24);
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x15dc; }
-
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC14))); isp_printf(0, t40_1146_106, t40_1146_109, 884); });
-
     v0 = (uintptr_t *)((uintptr_t)s3 + 182);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     v0 = (uintptr_t)v0 << 2;
     v0 = (uintptr_t)s1 + (uintptr_t)v0;
-
     *(uint32_t *)((char *)v0 + 4) = 0;
     (*__p_74) = s3;
-
     (*__p_70) = 0;
-    if (s5 == 0) { goto tx_isp_unlocked_ioctl0x154c; }
-
-    v0 = *(uint32_t *)((char *)s5 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x154c; }
-
-    v0 = *(uint32_t *)((char *)v0 + 32);
-
-    a1 = 16777216;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x154c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s5, a1 + 3, (uintptr_t)__p_70); /* #jalr-batch3: OEM 0x1544 core ioctl(s5, 0x1000003, {0,ch}): buffer-size error path of 0x800c5411 */
-
+    if (LIFT_LIKELY(s5 != 0)) {
+        v0 = *(uint32_t *)((char *)s5 + 252);
+        v0 = *(uint32_t *)((char *)v0 + 0);
+        if (v0 == 0) { goto tx_isp_unlocked_ioctl0x154c; }
+        v0 = *(uint32_t *)((char *)v0 + 32);
+        a1 = 16777216;
+        if (v0 == 0) { goto tx_isp_unlocked_ioctl0x154c; }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s5, a1 + 3, (uintptr_t)__p_70); /* #jalr-batch3: OEM 0x1544 core ioctl(s5, 0x1000003, {0,ch}): buffer-size error path of 0x800c5411 */
+    }
 tx_isp_unlocked_ioctl0x154c:
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x1554:
     v1 = 2;
-
     int _bc_v0_396 = v0 != v1;
     v1 = 4;
     if (_bc_v0_396) { goto tx_isp_unlocked_ioctl0x15b0; }
-
     v0 = *(uint32_t *)((char *)s1 + 748);
-
     int _bc_v0_398 = v0 == v1;
     v1 = 96;
-    if (_bc_v0_398) { goto tx_isp_unlocked_ioctl0x1580; }
-
-    v1 = 3;
-
-    int _bc_v0_400 = v0 != v1;
-    v0 = 96;
-    if (_bc_v0_400) { goto tx_isp_unlocked_ioctl0x158c; }
-
-    v1 = 96;
-    if (s3 != 0) { goto tx_isp_unlocked_ioctl0x158c; }
-
-tx_isp_unlocked_ioctl0x1580:
+    if (LIFT_LIKELY(!_bc_v0_398)) {
+        v1 = 3;
+        int _bc_v0_400 = v0 != v1;
+        v0 = 96;
+        if (_bc_v0_400) { goto tx_isp_unlocked_ioctl0x158c; }
+        v1 = 96;
+        if (s3 != 0) { goto tx_isp_unlocked_ioctl0x158c; }
+    }
     v0 = (uintptr_t)s3 * (uintptr_t)v1;
-
     v1 = (uintptr_t)v0 + (uintptr_t)s1;
     goto tx_isp_unlocked_ioctl0x1490;
-
 tx_isp_unlocked_ioctl0x158c:
     v1 = (uintptr_t)s3 * (uintptr_t)v0;
     v0 = (uintptr_t)v1 + (uintptr_t)s1;
-
     v0 = *(uint32_t *)((char *)v0 + 368);
     v0 = *(uint32_t *)((char *)v0 + 284);
     v1 = (uintptr_t)v0 >> 1;
     s0 = (uintptr_t)v1 * (uintptr_t)s0;
     v0 = (uintptr_t)v0 >> 6;
-
     s0 = (uintptr_t)s0 >> 3;
     goto tx_isp_unlocked_ioctl0x14a8;
-
 tx_isp_unlocked_ioctl0x15b0:
     (*__p_14) = 874;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC16))); isp_printf(2, t40_1146_111, t40_1146_109, 874, t40_1146_109, (uintptr_t)(*__p_14)); });
-
     s0 = -1;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x15dc:
     s1 = (uintptr_t *)&system_reg_write;
-
     s1 = (uintptr_t *)&system_reg_write;
     if (s3 != 0) { goto tx_isp_unlocked_ioctl0x1614; }
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4144, (uintptr_t)(*__p_24)); /* #agg50: OEM passes a1=lw 36(sp) (0x12d60) here (the lift dropped it) */
-
     a1 = s0;
     a0 = 4160;
-
 tx_isp_unlocked_ioctl0x15f8:
     s0 = 0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, (uintptr_t)a1); /* #agg50: OEM passes a1=old s0 (0x12e68/0x12e94) here (the lift dropped it) */
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4140, 0);
-
-    goto tx_isp_unlocked_ioctl0x838;
-
+    goto out_ret_v0;
 tx_isp_unlocked_ioctl0x1614:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4152, (uintptr_t)(*__p_24)); /* #agg50: OEM passes a1=lw 36(sp) (0x12d60) here (the lift dropped it) */
-
     a1 = s0;
-
     a0 = 4168;
     goto tx_isp_unlocked_ioctl0x15f8;
-
 tx_isp_unlocked_ioctl0x1628:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 12);
-
     v1 = (*__p_20);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1680; }
-
-    (*__p_14) = 924;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_112, 924, t40_1146_112, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x1680:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 924;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_112, 924, t40_1146_112, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = *(uint32_t *)((char *)s2 + 48);
     a0 = *(uint32_t *)((char *)v0 + 268);
     v0 = 96;
@@ -52532,25 +52176,19 @@ tx_isp_unlocked_ioctl0x1680:
     v0 = a1 + a0;
     a2 = *(uint32_t *)((char *)v0 + 368);
     v0 = *(uint32_t *)((char *)a2 + 148);
-
     a1 = a0 + (uintptr_t)v1;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x16b0; }
-
-    *(uint8_t *)((char *)a1 + 1564) = v0;
-
-tx_isp_unlocked_ioctl0x16b0:
+    if (LIFT_LIKELY(v0 != 0)) {
+        *(uint8_t *)((char *)a1 + 1564) = v0;
+    }
     v0 = v1 < 2;
-
     int _bc_v0_427 = v0 == 0;
     v0 = (uintptr_t *)&private_copy_to_user;
     if (_bc_v0_427) { goto tx_isp_unlocked_ioctl0x171c; }
-
     a1 = 96;
     v0 = (uintptr_t)v1 * a1;
     t0 = 10;
     a3 = 12;
     a1 = (uintptr_t)v0 + (uintptr_t)a0;  /* byte addu (OEM), not typed-pointer scale (#145) */
-
     v0 = *(uint32_t *)((char *)a1 + 324);
     v0 = (uintptr_t *)((uintptr_t)v0 - 21000);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     v0 = v0 < 4;
@@ -52558,95 +52196,69 @@ tx_isp_unlocked_ioctl0x16b0:
     a3 = a0 + (uintptr_t)v1;
     a3 = *(uint8_t *)((char *)a3 + 1564);
     t0 = 1;
-
     if (a3 != t0) { goto tx_isp_unlocked_ioctl0x1770; }
-
     v1 = *(uint32_t *)((char *)a1 + 376);
     a0 = *(uint32_t *)((char *)a1 + 380);
-
 tx_isp_unlocked_ioctl0x1700:
     v1 = a0 * (uintptr_t)v1;
     v0 = (uintptr_t)v0 * (uintptr_t)v1;
     v1 = (uintptr_t)v1 >> 5;
     v0 = (uintptr_t)v0 >> 3;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
-
 tx_isp_unlocked_ioctl0x1714:
     (*__p_28) = v0;
     v0 = (uintptr_t *)&private_copy_to_user;
-
 tx_isp_unlocked_ioctl0x171c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 12);
-
     s0 = 0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     (*__p_14) = 960;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_112, 960, t40_1146_112, (uintptr_t)(*__p_14)); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x1770:
     a1 = 2;
-
     int _bc_a3_439 = a3 != a1;
     a3 = 4;
     if (_bc_a3_439) { goto tx_isp_unlocked_ioctl0x17cc; }
-
     a1 = *(uint32_t *)((char *)a0 + 748);
-
     int _bc_a1_441 = a1 == a3;
     a3 = 3;
-    if (_bc_a1_441) { goto tx_isp_unlocked_ioctl0x1798; }
-
-    if (a1 != a3) { goto tx_isp_unlocked_ioctl0x17b0; }
-
-    if (v1 != 0) { goto tx_isp_unlocked_ioctl0x17b0; }
-
-tx_isp_unlocked_ioctl0x1798:
+    if (LIFT_LIKELY(!_bc_a1_441)) {
+        if (a1 != a3) { goto tx_isp_unlocked_ioctl0x17b0; }
+        if (v1 != 0) { goto tx_isp_unlocked_ioctl0x17b0; }
+    }
     a1 = 96;
     a2 = (uintptr_t)v1 * a1;
     v1 = a2 + a0;
-
     a0 = *(uint32_t *)((char *)v1 + 376);
-
     v1 = *(uint32_t *)((char *)(v1) + 380);
     goto tx_isp_unlocked_ioctl0x1700;
-
 tx_isp_unlocked_ioctl0x17b0:
     a0 = *(uint32_t *)((char *)a2 + 284);
     v1 = a0 >> 1;
     v0 = (uintptr_t)v1 * (uintptr_t)v0;
     a0 = a0 >> 6;
     v0 = (uintptr_t)v0 >> 3;
-
     v0 = (uintptr_t *)((uintptr_t)v0 + (uintptr_t)a0);  /* byte addu (OEM), not typed-pointer scale (#145) */
     goto tx_isp_unlocked_ioctl0x1714;
-
 tx_isp_unlocked_ioctl0x17cc:
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC18))); isp_printf(1, t40_1146_113, t40_1146_112, 956); });
-
     v0 = (uintptr_t *)&private_copy_to_user;
     goto tx_isp_unlocked_ioctl0x171c;
-
 tx_isp_unlocked_ioctl0x17f8:
     (*__p_70) = 0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_70, s1, 4);
-
     v1 = (*__p_70);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1858; }
-
-    (*__p_14) = 1210;
-    (*__p_18) = v1;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC19))); isp_printf(2, t40_1146_114, t40_1146_115, 1210, t40_1146_115, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x1858:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 1210;
+        (*__p_18) = v1;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC19))); isp_printf(2, t40_1146_114, t40_1146_115, 1210, t40_1146_115, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
+        s0 = -14;
+        goto out;
+    }
     s0 = *(uint32_t *)((char *)s2 + 48);
     v0 = (uintptr_t *)((uintptr_t)v1 + 182);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     v0 = (uintptr_t)v0 << 2;
@@ -52654,18 +52266,14 @@ tx_isp_unlocked_ioctl0x1858:
     s2 = 1;
     v0 = (uintptr_t)s1 + (uintptr_t)v0;
     v0 = *(uint32_t *)((char *)v0 + 4);
-
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
     if (v0 != s2) { goto tx_isp_unlocked_ioctl0x1884; }
-
 tx_isp_unlocked_ioctl0x187c:
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x1884:
     (*__p_10) = v1;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC20))); isp_printf(0, t40_1146_116, t40_1146_115, 1224, (uintptr_t)(*__p_10), 1); });
-
     v0 = (*__p_70);
     v1 = (uintptr_t *)((uintptr_t)v0 + 182);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     v1 = (uintptr_t)v1 << 2;
@@ -52675,55 +52283,39 @@ tx_isp_unlocked_ioctl0x1884:
     (*__p_20) = s2;
     v0 = (uintptr_t)s1 + (uintptr_t)v0;
     v0 = *(uint8_t *)((char *)v0 + 1564);
-
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x187c; }
-
     v0 = *(uint32_t *)((char *)s0 + 232);
     v1 = 262144;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     s2 = *(uint32_t *)((char *)v0 + 96);
     *(uint32_t *)((char *)v0 + 96) = 0;
-
     v0 = (*__p_70);
     if (s0 == 0) { goto tx_isp_unlocked_ioctl0x195c; }
-
     v0 = *(uint32_t *)((char *)s0 + 128);
-
     a1 = 33554432;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1910; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 19, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1908 notify(s0, 0x2000013): WDR enable 0x80045413 */
-
-tx_isp_unlocked_ioctl0x1910:
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 19, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1908 notify(s0, 0x2000013): WDR enable 0x80045413 */
+    }
     v0 = *(uint32_t *)((char *)s0 + 252);
     v0 = *(uint32_t *)((char *)v0 + 0);
-
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x193c; }
-
-    v0 = *(uint32_t *)((char *)v0 + 32);
-
-    a1 = 16777216;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x193c; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 3, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1934 core ioctl(s0, 0x1000003): WDR enable 0x80045413 */
-
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = *(uint32_t *)((char *)v0 + 32);
+        a1 = 16777216;
+        if (v0 == 0) { goto tx_isp_unlocked_ioctl0x193c; }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 3, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1934 core ioctl(s0, 0x1000003): WDR enable 0x80045413 */
+    }
 tx_isp_unlocked_ioctl0x193c:
     v0 = *(uint32_t *)((char *)s0 + 128);
-
     a1 = 33554432;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1958; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 12, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1950 notify(s0, 0x200000c): WDR enable 0x80045413 */
-
-tx_isp_unlocked_ioctl0x1958:
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 12, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1950 notify(s0, 0x200000c): WDR enable 0x80045413 */
+    }
     v0 = (*__p_70);
-
 tx_isp_unlocked_ioctl0x195c:
     v1 = 96;
     a0 = (uintptr_t)v0 * (uintptr_t)v1;
     v1 = 262144;
     s1 = a0 + (uintptr_t)s1;
-
     v0 = *(uint32_t *)((char *)s1 + 368);
     *(uint32_t *)((char *)v0 + 176) = 0;
     *(uint32_t *)((char *)v0 + 272) = 0;
@@ -52734,88 +52326,65 @@ tx_isp_unlocked_ioctl0x195c:
     s0 = 0;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     *(uint32_t *)((char *)v0 + 96) = s2;
-
-    goto tx_isp_unlocked_ioctl0x838;
-
+    goto out_ret_v0;
 tx_isp_unlocked_ioctl0x199c:
     (*__p_70) = 0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_70, s1, 4);
-
     v1 = (*__p_70);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x19fc; }
-
-    (*__p_14) = 1263;
-    (*__p_18) = v1;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC19))); isp_printf(2, t40_1146_114, t40_1146_117, 1263, t40_1146_117, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x19fc:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 1263;
+        (*__p_18) = v1;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC19))); isp_printf(2, t40_1146_114, t40_1146_117, 1263, t40_1146_117, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
+        s0 = -14;
+        goto out;
+    }
     s0 = *(uint32_t *)((char *)s2 + 48);
     a0 = (uintptr_t)v1 << 2;
     v0 = *(uint32_t *)((char *)s0 + 268);
     a0 = (uintptr_t)v0 + (uintptr_t)a0;  /* byte addu (OEM), not typed-pointer scale (#145) */
     a1 = *(uint32_t *)((char *)a0 + 732);
-
     int _bc_a1_483 = a1 != 0;
     a1 = 96;
     if (_bc_a1_483) { goto tx_isp_unlocked_ioctl0x1a20; }
-
 tx_isp_unlocked_ioctl0x1a18:
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x1a20:
     a2 = (uintptr_t)v1 * a1;
     a1 = a2 + (uintptr_t)v0;
-
     s1 = *(uint32_t *)((char *)a1 + 368);
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     *(uint32_t *)((char *)a0 + 732) = 0;
     (*__p_20) = 0;
     (*__p_24) = v1;
     v0 = *(uint8_t *)((char *)v0 + 1564);
-
     if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1a18; }
-
     v0 = *(uint32_t *)((char *)s0 + 232);
     v1 = 262144;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     s2 = *(uint32_t *)((char *)v0 + 96);
     *(uint32_t *)((char *)v0 + 96) = 0;
-
     if (s0 == 0) { goto tx_isp_unlocked_ioctl0x1ac8; }
-
     v0 = *(uint32_t *)((char *)s0 + 128);
-
     a1 = 33554432;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1a80; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 19, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1a78 notify(s0, 0x2000013): WDR disable 0x80045414 */
-
-tx_isp_unlocked_ioctl0x1a80:
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 19, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1a78 notify(s0, 0x2000013): WDR disable 0x80045414 */
+    }
     v0 = *(uint32_t *)((char *)s0 + 252);
     v0 = *(uint32_t *)((char *)v0 + 0);
-
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1aac; }
-
-    v0 = *(uint32_t *)((char *)v0 + 32);
-
-    a1 = 16777216;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1aac; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 3, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1aa4 core ioctl(s0, 0x1000003): WDR disable 0x80045414 */
-
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = *(uint32_t *)((char *)v0 + 32);
+        a1 = 16777216;
+        if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1aac; }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 3, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1aa4 core ioctl(s0, 0x1000003): WDR disable 0x80045414 */
+    }
 tx_isp_unlocked_ioctl0x1aac:
     v0 = *(uint32_t *)((char *)s0 + 128);
-
     a1 = 33554432;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1ac8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 12, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1ac0 notify(s0, 0x200000c): WDR disable 0x80045414 */
-
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1 + 12, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1ac0 notify(s0, 0x200000c): WDR disable 0x80045414 */
+    }
 tx_isp_unlocked_ioctl0x1ac8:
     *(uint32_t *)((char *)s1 + 176) = 0;
     *(uint32_t *)((char *)s1 + 272) = 0;
@@ -52827,336 +52396,246 @@ tx_isp_unlocked_ioctl0x1ac8:
     s0 = 0;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     *(uint32_t *)((char *)v0 + 96) = s2;
-
-    goto tx_isp_unlocked_ioctl0x838;
-
+    goto out_ret_v0;
 tx_isp_unlocked_ioctl0x1af8:
     s2 = *(uint32_t *)((char *)(s2) + 48);
     s0 = *(uint32_t *)((char *)(s2) + 268);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 24);
-
     int _bc_v0_504 = v0 == 0;
     v0 = (uintptr_t *)&memcpy;
-    if (_bc_v0_504) { goto tx_isp_unlocked_ioctl0x1b58; }
-
-    (*__p_14) = 1316;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_118, 1316, t40_1146_118, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x1b58:
+    if (LIFT_LIKELY(!_bc_v0_504)) {
+        (*__p_14) = 1316;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_118, 1316, t40_1146_118, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((uintptr_t)s0 + 744), (void *)(uintptr_t)__p_20, 24); /* #agg50: byte add (OEM 0x133d0 addiu a0,s0,744), was s0+2976 */
-
     s0 = 0;
-    if (s2 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (s2 == 0) { goto out; }
     v0 = *(uint32_t *)((char *)s2 + 128);
-
     a1 = 33554432;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s2, a1 + 23, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x1b88 notify(s2, 0x2000017): SET_CAMERA_INPUT_MODE 0xc0045415 */
-
-    goto tx_isp_unlocked_ioctl0x838;
-
+    goto out_ret_v0;
 tx_isp_unlocked_ioctl0x1b98:
     (*__p_20) = 0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 4);
-
     a1 = (*__p_20);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1bf8; }
-
-    (*__p_18) = a1;
-    (*__p_14) = 1339;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC19))); isp_printf(2, t40_1146_114, t40_1146_119, 1339, t40_1146_119, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x1bf8:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_18) = a1;
+        (*__p_14) = 1339;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC19))); isp_printf(2, t40_1146_114, t40_1146_119, 1339, t40_1146_119, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4120, 0 < a1);
-
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x1c14:
     v0 = *(uint32_t *)((char *)s2 + 48);
     s5 = (uintptr_t)&isp_dual_buf;
     s4 = s5;
     s6 = *(uint32_t *)((char *)v0 + 268);
     v0 = *(uint16_t *)((char *)((char *)&isp_dual_buf));
-
     v1 = *(uint16_t *)((char *)(s4) + 2);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1c38; }
-
-    if (v1 != 0) { goto tx_isp_unlocked_ioctl0x1c70; }
-
-tx_isp_unlocked_ioctl0x1c38:
+    if (LIFT_LIKELY(v0 != 0)) {
+        if (v1 != 0) { goto tx_isp_unlocked_ioctl0x1c70; }
+    }
     (*__p_10) = v0;
     (*__p_14) = v1;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC21))); isp_printf(1, t40_1146_120, t40_1146_121, 988, (uintptr_t)(*__p_10), (uintptr_t)(*__p_14)); });
-
     v0 = 65536;
     v0 = (uintptr_t *)((uintptr_t)v0 + 2);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     *(uint32_t *)((char *)((char *)&isp_dual_buf)) = v0;
-
 tx_isp_unlocked_ioctl0x1c70:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 12);
-
     int _bc_v0_525 = v0 == 0;
     v0 = 994;
-    if (_bc_v0_525) { goto tx_isp_unlocked_ioctl0x1cc4; }
-
-    (*__p_14) = v0;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_121, 994, t40_1146_121, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x1cc4:
+    if (LIFT_LIKELY(!_bc_v0_525)) {
+        (*__p_14) = v0;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_121, 994, t40_1146_121, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = *(uint32_t *)((char *)s6 + 748);
     v1 = v0 < 5;
-
     int _bc_v1_529 = v1 == 0;
     v1 = (uintptr_t)v0 << 2;
-    if (_bc_v1_529) { goto tx_isp_unlocked_ioctl0x207c; }
-
-    v0 = 0xd10;
-
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    /* asm: 13fec:	00400408 	jr.hb	v0 */
-
-    /* asm: 13ff0:	00000000 	nop */
-
-    v0 = (*__p_28);
-
-    a1 = 0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x1d38; }
-
-    (*__p_1c) = v0;
-    (*__p_14) = 1007;
-    (*__p_18) = 0;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC22))); isp_printf(2, t40_1146_122, t40_1146_121, 1007, t40_1146_121, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18), (uintptr_t)(*__p_1c)); });
-
-    s0 = -1;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x1d38:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4120, 0); /* #agg50: OEM passes a1=0 (0x1356c) here (the lift dropped it) */
-
-    s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
-    v0 = *(uint32_t *)((char *)s6 + 324);
-    s0 = 10;
-    a0 = 12;
-    v0 = (uintptr_t *)((uintptr_t)v0 - 21000);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    v0 = v0 < 4;
-    v1 = *(uint32_t *)((char *)s6 + 376);
-    v0 = *(uint32_t *)((char *)s6 + 380);
-    v0 = (uintptr_t)v1 * (uintptr_t)v0;
-    s0 = (uintptr_t)v0 >> 5;
-    v0 = (uintptr_t)v0 * a0;
-    s0 = (uintptr_t *)((uintptr_t)s0 + 7);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    v0 = (uintptr_t)v0 >> 3;
-    s0 = (uintptr_t)s0 + (uintptr_t)v0;
-    v0 = -8;
-    s0 = (uintptr_t)s0 & (uintptr_t)v0;
-    v0 = *(uint16_t *)((char *)((char *)&isp_dual_buf));
-    s0 = (uintptr_t)s0 * (uintptr_t)v0;
-    v0 = *(uint16_t *)((char *)s4 + 2);
-
-    /* asm: 140a4:	0202001b 	divu	zero,s0,v0 */
-
-    v0 = (*__p_28);
-
-    a1 = (*__p_24);
-    if (s0 == v0) { goto tx_isp_unlocked_ioctl0x1df0; }
-
-    (*__p_1c) = v0;
-    (*__p_14) = 1022;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC22))); isp_printf(2, t40_1146_122, t40_1146_121, 1022, t40_1146_121, (uintptr_t)(*__p_14), (uintptr_t)s0, (uintptr_t)(*__p_1c)); });
-
-    s0 = -1;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x1df0:
-    s2 = (uintptr_t)s0 >> 9;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4148, (uintptr_t)(*__p_24)); /* #agg50: OEM passes a1=lw 36(sp) (0x13624) here (the lift dropped it) */
-
-    s2 = (uintptr_t *)((uintptr_t)s2 - 10);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4164, s0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4128, s2);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4156, (*__p_24));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4172, s0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4136, s2);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4124, 12288);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4128, 12288);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4132, 12288);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4136, 12288);
-
-    s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
-    s3 = *(uint32_t *)((char *)s6 + 324);
-    s0 = 12;
-    s8 = 10;
-    s3 = (uintptr_t *)((uintptr_t)s3 - 21000);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    s3 = s3 < 4;
-    v0 = s0;
-    v1 = *(uint32_t *)((char *)s6 + 380);
-    s3 = v0;
-    v0 = *(uint32_t *)((char *)s6 + 376);
-    s7 = -8;
-    a1 = (*__p_24);
-    v0 = (uintptr_t)v0 * (uintptr_t)v1;
-    s2 = (uintptr_t *)&system_reg_write;
-    a0 = 4148;
-    s3 = (uintptr_t)v0 * (uintptr_t)s3;
-    v0 = (uintptr_t)v0 >> 5;
-    v0 = (uintptr_t *)((uintptr_t)v0 + 7);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    s3 = (uintptr_t)s3 >> 3;
-    s3 = (uintptr_t)s3 + (uintptr_t)v0;
-    v0 = *(uint16_t *)((char *)((char *)&isp_dual_buf));
-    s3 = (uintptr_t)s3 & s7;
-    s3 = (uintptr_t)s3 * (uintptr_t)v0;
-    v0 = *(uint16_t *)((char *)s4 + 2);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, (uintptr_t)(*__p_24)); /* #agg50: OEM passes a1=lw 36(sp) (0x13720) here (the lift dropped it) */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4164, s3);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4128, ((uintptr_t)s3 >> 9) - 10);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4204, ((*(uint32_t *)((char *)(s6) + 376)) * (*(uint32_t *)((char *)(s6) + 380)) << 3) + (*(uint32_t *)((char *)(s6) + 376)) * (*(uint32_t *)((char *)(s6) + 380)) >> 11);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4208, 0);
-
-    s1 = *(uint32_t *)((char *)(s6) + 420);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4156, (uintptr_t)s3 + (uintptr_t)(*__p_24));
-
-    v0 = *(uint32_t *)((char *)s6 + 472);
-    v1 = *(uint32_t *)((char *)s6 + 476);
-    s1 = (uintptr_t *)((uintptr_t)s1 - 21000);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    s1 = s1 < 4;
-    v0 = (uintptr_t)v0 * (uintptr_t)v1;
-    a1 = *(uint16_t *)((char *)((char *)&isp_dual_buf));
-    s1 = (uintptr_t *)&__param_str_isp_dual_buf;
-    a3 = 1062;
-    a2 = (uintptr_t *)"tx_isp_unlocked_ioctl";  /* OEM .rodata __func__ string; lifted base was the wrong symbol (#145) */
-    a0 = 0;
-    s0 = (uintptr_t)v0 * (uintptr_t)s0;
-    v0 = (uintptr_t)v0 >> 5;
-    v0 = (uintptr_t *)((uintptr_t)v0 + 7);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-    s0 = (uintptr_t)s0 >> 3;
-    s0 = (uintptr_t)s0 + (uintptr_t)v0;
-    s0 = (uintptr_t)s0 & s7;
-    s0 = (uintptr_t)s0 * a1;
-    a1 = *(uint16_t *)((char *)s4 + 2);
-    v0 = (*__p_24);
-    s4 = (uintptr_t *)&isp_printf;
-    (*__p_18) = v0;
-    v0 = (*__p_28);
-    (*__p_14) = v0;
-
-    s3 = (uintptr_t)s3 + (uintptr_t)s0;
-    (*__p_10) = s3;
-    /* #1131: OEM 0x14ce8 print tail (isp_printf via s4), format $LC23 0x14cdc, line 1062 */
-    v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_j1131_tsize, t40_j1131_fn_dual_buf, 1062,
-                                            (uint32_t)(*__p_10), (uint32_t)(*__p_14),
-                                            (uint32_t)(*__p_18));
-
-    v0 = (*__p_28);
-
-    a1 = s0;
-    if (s3 == v0) { goto tx_isp_unlocked_ioctl0x2008; }
-
-    (*__p_1c) = v0;
-    (*__p_14) = 1064;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC22))); isp_printf(2, t40_1146_122, t40_1146_121, 1064, t40_1146_121, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18), (uintptr_t)(*__p_1c)); });
-
-    s0 = -1;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2008:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4172, (uintptr_t)s0); /* #agg50: OEM passes a1=s0 (0x13848) here (the lift dropped it) */
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4136, ((uintptr_t)s0 >> 9) - 10);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4212, 0);
-
-    s0 = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4216, ((*(uint32_t *)((char *)(s6) + 472)) * (*(uint32_t *)((char *)(s6) + 476)) << 3) + (*(uint32_t *)((char *)(s6) + 472)) * (*(uint32_t *)((char *)(s6) + 476)) >> 11);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4192, 1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4196, 96);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4200, 96);
-
-    goto tx_isp_unlocked_ioctl0x838;
-
-tx_isp_unlocked_ioctl0x207c:
+    if (LIFT_LIKELY(!_bc_v1_529)) {
+        v0 = 0xd10;
+        v0 = *(uint32_t *)((char *)v0 + 0);
+        /* asm: 13fec:	00400408 	jr.hb	v0 */
+        /* asm: 13ff0:	00000000 	nop */
+        v0 = (*__p_28);
+        a1 = 0;
+        if (LIFT_LIKELY(v0 != 0)) {
+            (*__p_1c) = v0;
+            (*__p_14) = 1007;
+            (*__p_18) = 0;
+            (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC22))); isp_printf(2, t40_1146_122, t40_1146_121, 1007, t40_1146_121, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18), (uintptr_t)(*__p_1c)); });
+            s0 = -1;
+            goto out;
+        }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4120, 0); /* #agg50: OEM passes a1=0 (0x1356c) here (the lift dropped it) */
+        s0 = 0;
+        goto out;
+        v0 = *(uint32_t *)((char *)s6 + 324);
+        s0 = 10;
+        a0 = 12;
+        v0 = (uintptr_t *)((uintptr_t)v0 - 21000);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        v0 = v0 < 4;
+        v1 = *(uint32_t *)((char *)s6 + 376);
+        v0 = *(uint32_t *)((char *)s6 + 380);
+        v0 = (uintptr_t)v1 * (uintptr_t)v0;
+        s0 = (uintptr_t)v0 >> 5;
+        v0 = (uintptr_t)v0 * a0;
+        s0 = (uintptr_t *)((uintptr_t)s0 + 7);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        v0 = (uintptr_t)v0 >> 3;
+        s0 = (uintptr_t)s0 + (uintptr_t)v0;
+        v0 = -8;
+        s0 = (uintptr_t)s0 & (uintptr_t)v0;
+        v0 = *(uint16_t *)((char *)((char *)&isp_dual_buf));
+        s0 = (uintptr_t)s0 * (uintptr_t)v0;
+        v0 = *(uint16_t *)((char *)s4 + 2);
+        /* asm: 140a4:	0202001b 	divu	zero,s0,v0 */
+        v0 = (*__p_28);
+        a1 = (*__p_24);
+        if (LIFT_LIKELY(s0 != v0)) {
+            (*__p_1c) = v0;
+            (*__p_14) = 1022;
+            (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC22))); isp_printf(2, t40_1146_122, t40_1146_121, 1022, t40_1146_121, (uintptr_t)(*__p_14), (uintptr_t)s0, (uintptr_t)(*__p_1c)); });
+            s0 = -1;
+            goto out;
+        }
+        s2 = (uintptr_t)s0 >> 9;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4148, (uintptr_t)(*__p_24)); /* #agg50: OEM passes a1=lw 36(sp) (0x13624) here (the lift dropped it) */
+        s2 = (uintptr_t *)((uintptr_t)s2 - 10);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4164, s0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4128, s2);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4156, (*__p_24));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4172, s0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4136, s2);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4124, 12288);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4128, 12288);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4132, 12288);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4136, 12288);
+        s0 = 0;
+        goto out;
+        s3 = *(uint32_t *)((char *)s6 + 324);
+        s0 = 12;
+        s8 = 10;
+        s3 = (uintptr_t *)((uintptr_t)s3 - 21000);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        s3 = s3 < 4;
+        v0 = s0;
+        v1 = *(uint32_t *)((char *)s6 + 380);
+        s3 = v0;
+        v0 = *(uint32_t *)((char *)s6 + 376);
+        s7 = -8;
+        a1 = (*__p_24);
+        v0 = (uintptr_t)v0 * (uintptr_t)v1;
+        s2 = (uintptr_t *)&system_reg_write;
+        a0 = 4148;
+        s3 = (uintptr_t)v0 * (uintptr_t)s3;
+        v0 = (uintptr_t)v0 >> 5;
+        v0 = (uintptr_t *)((uintptr_t)v0 + 7);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        s3 = (uintptr_t)s3 >> 3;
+        s3 = (uintptr_t)s3 + (uintptr_t)v0;
+        v0 = *(uint16_t *)((char *)((char *)&isp_dual_buf));
+        s3 = (uintptr_t)s3 & s7;
+        s3 = (uintptr_t)s3 * (uintptr_t)v0;
+        v0 = *(uint16_t *)((char *)s4 + 2);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, (uintptr_t)(*__p_24)); /* #agg50: OEM passes a1=lw 36(sp) (0x13720) here (the lift dropped it) */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4164, s3);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4128, ((uintptr_t)s3 >> 9) - 10);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4204, ((*(uint32_t *)((char *)(s6) + 376)) * (*(uint32_t *)((char *)(s6) + 380)) << 3) + (*(uint32_t *)((char *)(s6) + 376)) * (*(uint32_t *)((char *)(s6) + 380)) >> 11);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4208, 0);
+        s1 = *(uint32_t *)((char *)(s6) + 420);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4156, (uintptr_t)s3 + (uintptr_t)(*__p_24));
+        v0 = *(uint32_t *)((char *)s6 + 472);
+        v1 = *(uint32_t *)((char *)s6 + 476);
+        s1 = (uintptr_t *)((uintptr_t)s1 - 21000);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        s1 = s1 < 4;
+        v0 = (uintptr_t)v0 * (uintptr_t)v1;
+        a1 = *(uint16_t *)((char *)((char *)&isp_dual_buf));
+        s1 = (uintptr_t *)&__param_str_isp_dual_buf;
+        a3 = 1062;
+        a2 = (uintptr_t *)"tx_isp_unlocked_ioctl";  /* OEM .rodata __func__ string; lifted base was the wrong symbol (#145) */
+        a0 = 0;
+        s0 = (uintptr_t)v0 * (uintptr_t)s0;
+        v0 = (uintptr_t)v0 >> 5;
+        v0 = (uintptr_t *)((uintptr_t)v0 + 7);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+        s0 = (uintptr_t)s0 >> 3;
+        s0 = (uintptr_t)s0 + (uintptr_t)v0;
+        s0 = (uintptr_t)s0 & s7;
+        s0 = (uintptr_t)s0 * a1;
+        a1 = *(uint16_t *)((char *)s4 + 2);
+        v0 = (*__p_24);
+        s4 = (uintptr_t *)&isp_printf;
+        (*__p_18) = v0;
+        v0 = (*__p_28);
+        (*__p_14) = v0;
+        s3 = (uintptr_t)s3 + (uintptr_t)s0;
+        (*__p_10) = s3;
+        /* #1131: OEM 0x14ce8 print tail (isp_printf via s4), format $LC23 0x14cdc, line 1062 */
+        v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_j1131_tsize, t40_j1131_fn_dual_buf, 1062,
+                                                (uint32_t)(*__p_10), (uint32_t)(*__p_14),
+                                                (uint32_t)(*__p_18));
+        v0 = (*__p_28);
+        a1 = s0;
+        if (LIFT_LIKELY(s3 != v0)) {
+            (*__p_1c) = v0;
+            (*__p_14) = 1064;
+            (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC22))); isp_printf(2, t40_1146_122, t40_1146_121, 1064, t40_1146_121, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18), (uintptr_t)(*__p_1c)); });
+            s0 = -1;
+            goto out;
+        }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4172, (uintptr_t)s0); /* #agg50: OEM passes a1=s0 (0x13848) here (the lift dropped it) */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4136, ((uintptr_t)s0 >> 9) - 10);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4212, 0);
+        s0 = 0;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4216, ((*(uint32_t *)((char *)(s6) + 472)) * (*(uint32_t *)((char *)(s6) + 476)) << 3) + (*(uint32_t *)((char *)(s6) + 472)) * (*(uint32_t *)((char *)(s6) + 476)) >> 11);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4192, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4196, 96);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4200, 96);
+        goto out_ret_v0;
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC24))); isp_printf(1, t40_1146_123, t40_1146_121, 1085); });
-
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x20b0:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 12);
-
     v1 = 3;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2108; }
-
-    (*__p_14) = 1104;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_124, 1104, t40_1146_124, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2108:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 1104;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_124, 1104, t40_1146_124, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = *(uint32_t *)((char *)s2 + 48);
     a2 = *(uint32_t *)((char *)v0 + 268);
     (*__p_24) = 0;
     (*__p_28) = 0;
     v0 = *(uint32_t *)((char *)a2 + 748);
-
     int _bc_v0_586 = v0 == v1;
     v1 = v0 < 3;
     if (_bc_v0_586) { goto tx_isp_unlocked_ioctl0x2160; }
-
     int _bc_v1_587 = v1 != 0;
     v1 = 4;
     if (_bc_v1_587) { goto tx_isp_unlocked_ioctl0x21c0; }
-
     t1 = 12;
     if (v0 == v1) { goto tx_isp_unlocked_ioctl0x2218; }
-
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC24))); isp_printf(1, t40_1146_123, t40_1146_124, 1158); });
-
     v0 = (uintptr_t *)&private_copy_to_user;
     goto tx_isp_unlocked_ioctl0x21c4;
-
 tx_isp_unlocked_ioctl0x2160:
     v1 = *(uint32_t *)((char *)a2 + 324);
     v0 = 10;
@@ -53177,29 +52656,21 @@ tx_isp_unlocked_ioctl0x2160:
     a0 = *(uint16_t *)((char *)((char *)&isp_dual_buf));
     v1 = *(uint16_t *)((char *)v1 + 2);
     v0 = (uintptr_t)v0 * a0;
-
     /* asm: 144bc:	0043001b 	divu	zero,v0,v1 */
     /* asm: 144c0:	00001012 	mflo	v0 */
-
 tx_isp_unlocked_ioctl0x21bc:
     (*__p_28) = v0;
-
 tx_isp_unlocked_ioctl0x21c0:
     v0 = (uintptr_t *)&private_copy_to_user;
-
 tx_isp_unlocked_ioctl0x21c4:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 12);
-
     s0 = 0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     (*__p_14) = 1163;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_124, 1163, t40_1146_124, (uintptr_t)(*__p_14)); });
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2218:
     a0 = *(uint32_t *)((char *)a2 + 324);
     t2 = 10;
@@ -53226,9 +52697,7 @@ tx_isp_unlocked_ioctl0x2218:
     a0 = a0 * (uintptr_t)v0;
     a1 = *(uint32_t *)((char *)a2 + 472);
     a2 = *(uint32_t *)((char *)a2 + 476);
-
     /* asm: 14590:	0087001b 	divu	zero,a0,a3 */
-
     a1 = a1 * a2;
     v1 = a1 * (uintptr_t)t1;
     a1 = a1 >> 5;
@@ -53237,150 +52706,108 @@ tx_isp_unlocked_ioctl0x2218:
     v1 = (uintptr_t *)((uintptr_t)v1 + (uintptr_t)a1);  /* byte addu (OEM), not typed-pointer scale (#145) */
     v1 = (uintptr_t)v1 & t0;
     v0 = (uintptr_t)v1 * (uintptr_t)v0;
-
     /* asm: 145b8:	0047001b 	divu	zero,v0,a3 */
-
     /* asm: 145bc:	00001012 	mflo	v0 */
-
     v0 = (uintptr_t *)((uintptr_t)v0 + (uintptr_t)a0);  /* byte addu (OEM), not typed-pointer scale (#145) */
     goto tx_isp_unlocked_ioctl0x21bc;
-
 tx_isp_unlocked_ioctl0x22c0:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_get_ae_algo_handle_sec_isra_26)(*(uint32_t *)((char *)(s2) + 48), a2);
-
     s0 = v0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x22dc:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 56);
-
     v1 = (*__p_28);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2334; }
-
-    (*__p_14) = 1513;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_125, 1513, t40_1146_125, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2334:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 1513;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_125, 1513, t40_1146_125, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = 1;
-
     s0 = 0;
-    if (v1 != v0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v1 != v0) { goto out; }
     v0 = (uintptr_t *)(long)t40_algo_result(0, (uint32_t)(uintptr_t)(*__p_24), (uintptr_t)__p_20);   /* H1: only while registered */
-
-    goto tx_isp_unlocked_ioctl0x838;
-
+    goto out_ret_v0;
 tx_isp_unlocked_ioctl0x235c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_set_ae_algo_open_isra_28)(*(uint32_t *)((char *)(s2) + 48), a2);
-
     s0 = v0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2378:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 8);
-
     int _bc_v0_618 = v0 == 0;
     v0 = (uintptr_t *)&tisp_ae_algo_deinit;
-    if (_bc_v0_618) { goto tx_isp_unlocked_ioctl0x23d0; }
-
-    (*__p_14) = 1614;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_126, 1614, t40_1146_126, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x23d0:
-
+    if (LIFT_LIKELY(!_bc_v0_618)) {
+        (*__p_14) = 1614;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_126, 1614, t40_1146_126, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     /* #agg54: OEM 0x13c48 lw s0,36(sp): channel = word 1 of the 8-byte user arg (lost in the lift).
      * OEM does not range-check it before indexing ae_info_mine[]; only 0/1 exist. */
     s0 = (uintptr_t *)(uintptr_t)(*__p_24);
-    if ((uintptr_t)s0 > 1) { s0 = (uintptr_t *)(uintptr_t)-EINVAL; goto tx_isp_unlocked_ioctl0x834; }
+    if ((uintptr_t)s0 > 1) { s0 = (uintptr_t *)(uintptr_t)-EINVAL; goto out; }
     /* fragments 622..624 (H1): deinit, free the info block once (#65), wake a waiting GET, under t40_algo_mutex */
     mutex_lock(&t40_algo_mutex);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ae_algo_deinit)(s0);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ae_algo_init)(s0, 0, 0);
     t40_algo_release_locked(0, (uint32_t)(uintptr_t)s0);
     mutex_unlock(&t40_algo_mutex);
-
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2420:
     /* fragments 626..632: OEM 0x15148 AWB get-handle, channel 1: waits on awb_algo_comp + 16 (the lift lost the +16) */
     s0 = (uintptr_t *)(long)t40_get_awb_algo_handle((uint32_t)(uintptr_t)s1, 1);
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
     (*__p_14) = 1701;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_61, 1701, t40_pf_61, 1701); }
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x253c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 24);
-
     v1 = (*__p_28);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2594; }
-
-    (*__p_14) = 1714;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_127, 1714, t40_1146_127, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2594:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 1714;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_127, 1714, t40_1146_127, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = 1;
-
     s0 = 0;
-    if (v1 != v0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v1 != v0) { goto out; }
     v0 = (uintptr_t *)(long)t40_algo_result(1, (uint32_t)(uintptr_t)(*__p_24), (uintptr_t)__p_20);   /* H1: only while registered */
-
-    goto tx_isp_unlocked_ioctl0x838;
-
+    goto out_ret_v0;
 tx_isp_unlocked_ioctl0x25bc:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 28);
-
     v1 = (*__p_20);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2614; }
-
-    (*__p_14) = 1740;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_128, 1740, t40_1146_128, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2614:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 1740;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_128, 1740, t40_1146_128, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     v0 = 0x336ac;
-
     int _bc_v1_648 = v1 == v0;
     v0 = (uintptr_t *)&tisp_awb_algo_init;
-    if (_bc_v1_648) { goto tx_isp_unlocked_ioctl0x265c; }
-
-    (*__p_14) = 1745;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC25))); isp_printf(2, t40_1146_129, t40_1146_128, 1745, t40_1146_128, (uintptr_t)(*__p_14)); });
-
-    s0 = -1;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    if (LIFT_LIKELY(!_bc_v1_648)) {
+        (*__p_14) = 1745;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC25))); isp_printf(2, t40_1146_129, t40_1146_128, 1745, t40_1146_128, (uintptr_t)(*__p_14)); });
+        s0 = -1;
+        goto out;
+    }
 tx_isp_unlocked_ioctl0x265c:
-
     /* fragments 652..654: OEM 0x15384 lw s0,36(sp): the channel is word 1 of the user struct (the lift lost the load and used
      * whatever s0 held).  H1: under t40_algo_mutex, the completion is armed BEFORE tisp_awb_algo_init enables the wake-up from
      * the AWB step, a second open of a registered channel keeps its info block (the OEM leaked the first one), an allocation
      * failure is reported (the library registers before the sensor is started, so the AWB engine may not be up yet; see
      * tisp_awb_main_process for the wake-up when its init failed, M5). */
     s0 = (uintptr_t *)(uintptr_t)(*__p_24);
-    if ((uintptr_t)s0 >= T40_ALGO_IDX_COUNT) { s0 = (uintptr_t *)(uintptr_t)-EINVAL; goto tx_isp_unlocked_ioctl0x834; }
+    if ((uintptr_t)s0 >= T40_ALGO_IDX_COUNT) { s0 = (uintptr_t *)(uintptr_t)-EINVAL; goto out; }
     mutex_lock(&t40_algo_mutex);
     t40_algo_comp_arm_locked(1, (uint32_t)(uintptr_t)s0);
     if (!awb_info_mine[(uintptr_t)s0])
@@ -53388,227 +52815,165 @@ tx_isp_unlocked_ioctl0x265c:
     if (!awb_info_mine[(uintptr_t)s0]) {
         mutex_unlock(&t40_algo_mutex);
         s0 = (uintptr_t *)(uintptr_t)-ENOMEM;
-        goto tx_isp_unlocked_ioctl0x834;
+        goto out;
     }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_awb_algo_init)(s0, 1, __p_20);
     mutex_unlock(&t40_algo_mutex);
-
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 28);
-
     s0 = 0;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     (*__p_14) = 1756;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_62, 1756, t40_pf_62, 1756); }
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2734:
-
     /* #65: like the AE close above: the channel is word 1 of the 8-byte user argument (the lift used 0), range checked */
     s0 = (uintptr_t *)(uintptr_t)(*__p_24);
-    if ((uintptr_t)s0 > 1) { s0 = (uintptr_t *)(uintptr_t)-EINVAL; goto tx_isp_unlocked_ioctl0x834; }
+    if ((uintptr_t)s0 > 1) { s0 = (uintptr_t *)(uintptr_t)-EINVAL; goto out; }
     /* fragments 660..662 (H1): deinit, free the info block once (#65), wake a waiting GET, under t40_algo_mutex */
     mutex_lock(&t40_algo_mutex);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_awb_algo_deinit)(s0);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_awb_algo_init)(s0, 0, 0);
     t40_algo_release_locked(1, (uint32_t)(uintptr_t)s0);
     mutex_unlock(&t40_algo_mutex);
-
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2784:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 68);
-
     int _bc_v0_665 = v0 == 0;
     v0 = 1805;
-    if (_bc_v0_665) { goto tx_isp_unlocked_ioctl0x27d8; }
-
-    (*__p_14) = v0;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_130, 1805, t40_1146_130, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x27d8:
+    if (LIFT_LIKELY(!_bc_v0_665)) {
+        (*__p_14) = v0;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_130, 1805, t40_1146_130, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     a0 = (*__p_20);
     v0 = a0 < 2;
-
     int _bc_v0_669 = v0 == 0;
     v0 = 1818;
-    if (_bc_v0_669) { goto tx_isp_unlocked_ioctl0x2820; }
-
-    s0 = 0;
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s2) + 48)) + 268)) + ((a0 * 68) + 1360)), (void *)(uintptr_t)__p_20, 68);
-
-    goto tx_isp_unlocked_ioctl0x838;
-
-tx_isp_unlocked_ioctl0x2820:
+    if (LIFT_LIKELY(!_bc_v0_669)) {
+        s0 = 0;
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s2) + 48)) + 268)) + ((a0 * 68) + 1360)), (void *)(uintptr_t)__p_20, 68);
+        goto out_ret_v0;
+    }
     (*__p_14) = v0;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC26))); isp_printf(2, t40_1146_131, t40_1146_130, 1818, t40_1146_130, (uintptr_t)(*__p_14)); });
-
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2854:
     v0 = a1 < 2;
-
     int _bc_v0_675 = v0 == 0;
     v0 = 1851;
-    if (_bc_v0_675) { goto tx_isp_unlocked_ioctl0x28e4; }
-
-    s0 = 0;
-    v0 = (uintptr_t *)sprintf((const char *)(uintptr_t)__p_24, (const char *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s2) + 48)) + 268)) + ((a1 * 68) + 1364)), 0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 68);
-
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x838; }
-
-    (*__p_14) = 1846;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_63, 1846, t40_pf_63, 1846); }
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x28e4:
+    if (LIFT_LIKELY(!_bc_v0_675)) {
+        s0 = 0;
+        v0 = (uintptr_t *)sprintf((const char *)(uintptr_t)__p_24, (const char *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s2) + 48)) + 268)) + ((a1 * 68) + 1364)), 0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 68);
+        if (v0 == 0) { goto out_ret_v0; }
+        (*__p_14) = 1846;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_63, 1846, t40_pf_63, 1846); }
+        s0 = -14;
+        goto out;
+    }
     (*__p_14) = v0;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC26))); isp_printf(2, t40_1146_131, t40_1146_97, 1851, t40_1146_97, (uintptr_t)(*__p_14)); });
-
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2918:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 40);
-
     a2 = (uint32_t *)__p_24;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2970; }
-
-    (*__p_14) = 1863;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_132, 1863, t40_1146_132, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2970:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 1863;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_132, 1863, t40_1146_132, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     /* T40-FRAME-DROP (#139): OEM 0x141e8: request = { u8 channel (+3 pad); 3 x 12-byte entry } at sp+32;
      * tisp_set_frame_drop(channel byte, n, sp+36+12n).  The lift lost the entry pointer of the first call
      * (the callee read through a stale register) and used the channel word. */
     v0 = (uintptr_t *)(uintptr_t)tisp_set_frame_drop(*(uint8_t *)__p_20, 0, (uintptr_t)__p_24);
     v0 = (uintptr_t *)(uintptr_t)tisp_set_frame_drop(*(uint8_t *)__p_20, 1, (uintptr_t)__p_30);
     v0 = (uintptr_t *)(uintptr_t)tisp_set_frame_drop(*(uint8_t *)__p_20, 2, (uintptr_t)__p_3c);
-
     s0 = v0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x29ac:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 40);
-
     a2 = (uint32_t *)__p_24;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2a04; }
-
-    (*__p_14) = 1880;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_133, 1880, t40_1146_133, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2a04:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 1880;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_133, 1880, t40_1146_133, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     /* T40-FRAME-DROP (#139): OEM 0x1427c: request = { u8 channel (+3 pad); 3 x 12-byte entry } at sp+32;
      * tisp_get_frame_drop(channel byte, n, sp+36+12n).  The lift lost the entry pointer of the first call
      * (the callee stored 12 bytes through a stale register) and used the channel word. */
     v0 = (uintptr_t *)(uintptr_t)tisp_get_frame_drop(*(uint8_t *)__p_20, 0, (int32_t *)__p_24);
     v0 = (uintptr_t *)(uintptr_t)tisp_get_frame_drop(*(uint8_t *)__p_20, 1, (int32_t *)__p_30);
     v0 = (uintptr_t *)(uintptr_t)tisp_get_frame_drop(*(uint8_t *)__p_20, 2, (int32_t *)__p_3c);
-
     s0 = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s1, __p_20, 40);
-
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x838; }
-
+    if (v0 == 0) { goto out_ret_v0; }
     (*__p_14) = 1887;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     { __asm__ volatile("" : : "r"(&LC8), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_55, t40_pf_64, 1887, t40_pf_64, 1887); }
-
     s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2a94:
     v1 = 10;
     v0 = (uintptr_t *)((char *)v0 + 180);
     v0 = (uintptr_t)v0 << 2;
     v0 = (uintptr_t)s0 + (uintptr_t)v0;
-
     *(uint32_t *)((char *)v0 + 0) = v1;
-
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2ab0:
     s2 = *(uint32_t *)((char *)(s2) + 48);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 24);
-
     int _bc_v0_706 = v0 == 0;
     v0 = 1917;
-    if (_bc_v0_706) { goto tx_isp_unlocked_ioctl0x2b08; }
-
-    (*__p_14) = v0;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_134, 1917, t40_1146_134, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2b08:
+    if (LIFT_LIKELY(!_bc_v0_706)) {
+        (*__p_14) = v0;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_134, 1917, t40_1146_134, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     s0 = -2;
-    if (s2 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (s2 == 0) { goto out; }
     v0 = *(uint32_t *)((char *)s2 + 128);
-
     s0 = -515;
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x834; }
-
+    if (v0 == 0) { goto out; }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v0)(s2, 33554432 + 25, (uintptr_t)__p_20); /* #jalr-batch3: OEM 0x2b28 notify(s2, 0x2000019): GET_RAW 0xc004542f */
-
     s0 = v0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2b38:
     s0 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 64)) + 268);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 4);
-
     int _bc_v0_715 = v0 == 0;
     v0 = (*__p_20);
-    if (_bc_v0_715) { goto tx_isp_unlocked_ioctl0x2b98; }
-
-    (*__p_14) = 1937;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_135, 1937, t40_1146_135, (uintptr_t)(*__p_14)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2b98:
+    if (LIFT_LIKELY(!_bc_v0_715)) {
+        (*__p_14) = 1937;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC5))); isp_printf(2, t40_1146_91, t40_1146_135, 1937, t40_1146_135, (uintptr_t)(*__p_14)); });
+        s0 = -14;
+        goto out;
+    }
     *(uint32_t *)((char *)s0 + 288) = v0;
-
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2ba4:
     v1 = v0 < 6;
-
     int _bc_v1_721 = v1 == 0;
     v1 = 6;
     if (_bc_v1_721) { goto tx_isp_unlocked_ioctl0x2d08; }
-
     s3 = (uint32_t *)&__param_str_isp_dual_buf;
     s5 = (uintptr_t)&isp_printf;
     s0 = (uintptr_t *)__p_20;
@@ -53616,38 +52981,28 @@ tx_isp_unlocked_ioctl0x2ba4:
     s7 = 0;
     s3 = (uintptr_t *)((uintptr_t)s3 + 3416);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     s6 = (uintptr_t)&LC28;
-
 tx_isp_unlocked_ioctl0x2bd0:
     v0 = *(uint8_t *)((char *)s0 + 1);
-
     s1 = *(uint8_t *)((char *)(s0) + 0);
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2c3c; }
-
-    v0 = *(uint8_t *)((char *)s0 + 2);
-    v0 = v0 < 4;
-
-    int _bc_v0_726 = v0 != 0;
-    v0 = 1970;
-    if (_bc_v0_726) { goto tx_isp_unlocked_ioctl0x2c0c; }
-
-    (*__p_14) = v0;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC27))); isp_printf(2, t40_1146_136, t40_1146_99, 1970, t40_1146_99, (uintptr_t)(*__p_14)); });
-
-tx_isp_unlocked_ioctl0x2c0c:
-    v0 = *(uint8_t *)((char *)s0 + 3);
-    v0 = v0 < 2;
-
-    int _bc_v0_729 = v0 != 0;
-    v0 = 1973;
-    if (_bc_v0_729) { goto tx_isp_unlocked_ioctl0x2c38; }
-
-    (*__p_14) = v0;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC28))); isp_printf(2, t40_1146_137, t40_1146_99, 1973, t40_1146_99, (uintptr_t)(*__p_14)); });
-
-tx_isp_unlocked_ioctl0x2c38:
-    s4 = (uintptr_t *)((uintptr_t)s4 + 1);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
-
-tx_isp_unlocked_ioctl0x2c3c:
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = *(uint8_t *)((char *)s0 + 2);
+        v0 = v0 < 4;
+        int _bc_v0_726 = v0 != 0;
+        v0 = 1970;
+        if (LIFT_LIKELY(!_bc_v0_726)) {
+            (*__p_14) = v0;
+            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC27))); isp_printf(2, t40_1146_136, t40_1146_99, 1970, t40_1146_99, (uintptr_t)(*__p_14)); });
+        }
+        v0 = *(uint8_t *)((char *)s0 + 3);
+        v0 = v0 < 2;
+        int _bc_v0_729 = v0 != 0;
+        v0 = 1973;
+        if (LIFT_LIKELY(!_bc_v0_729)) {
+            (*__p_14) = v0;
+            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC28))); isp_printf(2, t40_1146_137, t40_1146_99, 1973, t40_1146_99, (uintptr_t)(*__p_14)); });
+        }
+        s4 = (uintptr_t *)((uintptr_t)s4 + 1);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
+    }
     v1 = *(uint8_t *)((char *)s0 + 1);
     v0 = (uintptr_t)s1 << 2;
     v0 = (uintptr_t)s2 + (uintptr_t)v0;
@@ -53659,145 +53014,108 @@ tx_isp_unlocked_ioctl0x2c3c:
     v1 = *(uint8_t *)((char *)s0 + -1);
     *(uint8_t *)((char *)v0 + 1334) = v1;
     v0 = 3;
-
     int _bc_s7_733 = s7 != v0;
     v0 = s4 < 3;
     if (_bc_s7_733) { goto tx_isp_unlocked_ioctl0x2bd0; }
-
     int _bc_v0_734 = v0 != 0;
     v0 = (*__p_29);
-    if (_bc_v0_734) { goto tx_isp_unlocked_ioctl0x2cac; }
-
-    (*__p_14) = 1982;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC29))); isp_printf(2, t40_1146_138, t40_1146_99, 1982, t40_1146_99, (uintptr_t)(*__p_14)); });
-
-    v0 = (*__p_29);
-
-tx_isp_unlocked_ioctl0x2cac:
+    if (LIFT_LIKELY(!_bc_v0_734)) {
+        (*__p_14) = 1982;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC29))); isp_printf(2, t40_1146_138, t40_1146_99, 1982, t40_1146_99, (uintptr_t)(*__p_14)); });
+        v0 = (*__p_29);
+    }
     int _bc_v0_737 = v0 != 0;
     v0 = (*__p_25);
     if (_bc_v0_737) { goto tx_isp_unlocked_ioctl0x2cd0; }
-
     int _bc_v0_738 = v0 != 0;
     v0 = 1;
     if (_bc_v0_738) { goto tx_isp_unlocked_ioctl0x2cd4; }
-
     v0 = (*__p_21);
-
     int _bc_v0_740 = v0 != 0;
     v0 = 0;
     if (_bc_v0_740) { goto tx_isp_unlocked_ioctl0x2cd4; }
-
 tx_isp_unlocked_ioctl0x2cc8:
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2cd0:
     v0 = 2;
-
 tx_isp_unlocked_ioctl0x2cd4:
     v1 = (int32_t *)__p_20;
     v0 = (uintptr_t)v0 << 2;
     v0 = (uintptr_t)v1 + (uintptr_t)v0;
-
     v0 = *(uint8_t *)((char *)v0 + 0);
     v1 = 1;
     s0 = 0;
     v0 = (uintptr_t *)((char *)v0 + 332);
     v0 = (uintptr_t)v0 << 2;
     v0 = (uintptr_t)s2 + (uintptr_t)v0;
-
     *(uint8_t *)((char *)v0 + 7) = v1;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
     v0 = 0;
     goto tx_isp_unlocked_ioctl0x2cd4;
-
 tx_isp_unlocked_ioctl0x2d08:
     int _bc_v0_747 = v0 != v1;
     v1 = (*__p_21);
-    if (_bc_v0_747) { goto tx_isp_unlocked_ioctl0x2dc0; }
-
-    *(uint8_t *)((char *)s2 + 1356) = v1;
-    v0 = (*__p_22);
-    *(uint8_t *)((char *)s2 + 1357) = v0;
-    a0 = (*__p_23);
-
-    *(uint8_t *)((char *)s2 + 1358) = a0;
-    if (v1 == 0) { goto tx_isp_unlocked_ioctl0x2cc8; }
-
-    v0 = v0 < 4;
-
-    int _bc_v0_751 = v0 != 0;
-    v0 = (*__p_23);
-    if (_bc_v0_751) { goto tx_isp_unlocked_ioctl0x2d68; }
-
-    (*__p_14) = 1997;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC27))); isp_printf(2, t40_1146_136, t40_1146_99, 1997, t40_1146_99, (uintptr_t)(*__p_14)); });
-
-    v0 = (*__p_23);
-
-tx_isp_unlocked_ioctl0x2d68:
-    v0 = v0 < 2;
-
-    int _bc_v0_755 = v0 != 0;
-    v0 = 2000;
-    if (_bc_v0_755) { goto tx_isp_unlocked_ioctl0x2da0; }
-
-    (*__p_14) = v0;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC28))); isp_printf(2, t40_1146_137, t40_1146_99, 2000, t40_1146_99, (uintptr_t)(*__p_14)); });
-
-tx_isp_unlocked_ioctl0x2da0:
-    v0 = (*__p_20);
-    v1 = 1;
-    s0 = 0;
-    v0 = (uintptr_t *)((char *)v0 + 332);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = (uintptr_t)s2 + (uintptr_t)v0;
-
-    *(uint8_t *)((char *)v0 + 7) = v1;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2dc0:
+    if (LIFT_LIKELY(!_bc_v0_747)) {
+        *(uint8_t *)((char *)s2 + 1356) = v1;
+        v0 = (*__p_22);
+        *(uint8_t *)((char *)s2 + 1357) = v0;
+        a0 = (*__p_23);
+        *(uint8_t *)((char *)s2 + 1358) = a0;
+        if (v1 == 0) { goto tx_isp_unlocked_ioctl0x2cc8; }
+        v0 = v0 < 4;
+        int _bc_v0_751 = v0 != 0;
+        v0 = (*__p_23);
+        if (LIFT_LIKELY(!_bc_v0_751)) {
+            (*__p_14) = 1997;
+            (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC27))); isp_printf(2, t40_1146_136, t40_1146_99, 1997, t40_1146_99, (uintptr_t)(*__p_14)); });
+            v0 = (*__p_23);
+        }
+        v0 = v0 < 2;
+        int _bc_v0_755 = v0 != 0;
+        v0 = 2000;
+        if (LIFT_LIKELY(!_bc_v0_755)) {
+            (*__p_14) = v0;
+            (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC28))); isp_printf(2, t40_1146_137, t40_1146_99, 2000, t40_1146_99, (uintptr_t)(*__p_14)); });
+        }
+        v0 = (*__p_20);
+        v1 = 1;
+        s0 = 0;
+        v0 = (uintptr_t *)((char *)v0 + 332);
+        v0 = (uintptr_t)v0 << 2;
+        v0 = (uintptr_t)s2 + (uintptr_t)v0;
+        *(uint8_t *)((char *)v0 + 7) = v1;
+        goto out;
+    }
     (*__p_14) = 2005;
     (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC30))); isp_printf(2, t40_1146_139, t40_1146_99, 2005, t40_1146_99, (uintptr_t)(*__p_14)); });
-
     s0 = 0;
-    goto tx_isp_unlocked_ioctl0x834;
-
+    goto out;
 tx_isp_unlocked_ioctl0x2df8:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(__p_20, s1, 8);
-
     v1 = (uintptr_t *)(uintptr_t)*(uint8_t *)__p_20;   /* #324: OEM 0x151ac lbu v1,32(sp) (sensor number byte) */
-    if (v0 == 0) { goto tx_isp_unlocked_ioctl0x2e54; }
-
-    (*__p_14) = 1179;
-    (*__p_18) = v1;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC19))); isp_printf(2, t40_1146_114, t40_1146_140, 1179, t40_1146_140, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2e54:
+    if (LIFT_LIKELY(v0 != 0)) {
+        (*__p_14) = 1179;
+        (*__p_18) = v1;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC19))); isp_printf(2, t40_1146_114, t40_1146_140, 1179, t40_1146_140, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
+        s0 = -14;
+        goto out;
+    }
     a0 = (*__p_24);
-
     v0 = 1184;
-    if (a0 != 0) { goto tx_isp_unlocked_ioctl0x2e98; }
-
-    (*__p_14) = v0;
-    (*__p_18) = v1;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC19))); isp_printf(2, t40_1146_114, t40_1146_140, 1184, t40_1146_140, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
-
-    s0 = -14;
-    goto tx_isp_unlocked_ioctl0x834;
-
-tx_isp_unlocked_ioctl0x2e98:
+    if (LIFT_LIKELY(a0 == 0)) {
+        (*__p_14) = v0;
+        (*__p_18) = v1;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC19))); isp_printf(2, t40_1146_114, t40_1146_140, 1184, t40_1146_140, (uintptr_t)(*__p_14), (uintptr_t)(*__p_18)); });
+        s0 = -14;
+        goto out;
+    }
     /* fragment 769: MemoryAccess - #324 IMP_ISP_WDR_OPEN LINEAR (0xc0045432): OEM 0x15230..0x15244
      * core_priv[1564 + sensor] = (u8)imode, then b 0x834 with s0 = 0.  The lift ended the function here and
      * returned the address as the result (userspace saw -1); ispcore_core_ops_init reads the byte. */
@@ -53805,14 +53123,14 @@ tx_isp_unlocked_ioctl0x2e98:
      * of 68 bytes before it, see ispcore_core_ops_init).  OEM stores unchecked; a number outside the slots is refused. */
     if ((uintptr_t)v1 >= 3) {
         s0 = -22;
-        goto tx_isp_unlocked_ioctl0x834;
+        goto out;
     }
     v0 = *(uint32_t *)((char *)s2 + 48);
     s0 = 0;
     v0 = *(uint32_t *)((char *)v0 + 268);
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     *(uint8_t *)((char *)v0 + 1564) = (uint8_t)(uintptr_t)a0;   /* OEM 0x15244 sb a0,1564(v0) (delay slot) */
-    goto tx_isp_unlocked_ioctl0x834;
+    goto out;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000151b8 origin=fragment_seed original=tx_isp_resume */
@@ -54171,21 +53489,21 @@ tx_isp_create_graph_and_nodes0x50:
 tx_isp_create_graph_and_nodes0x74:
     v0 = *(uint32_t *)((char *)s2 + 132);
     v0 = s0 < v0;
-    if (v0 == 0) { goto tx_isp_create_graph_and_nodes0xf0; }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_platform_get_drvdata)(*(uint32_t *)((char *)(s4) + 0));
-    v1 = *(uint8_t *)((char *)v0 + 0);
-    if (v1 != s6) { goto tx_isp_create_graph_and_nodes0x184; }
-    a1 = *(uint8_t *)((char *)v0 + 2);
-    v1 = (uintptr_t)a1 & 15;
-    v1 = v1 + 14;
-    v1 = (uintptr_t)v1 << 2;
-    v1 = (uintptr_t)s2 + (uintptr_t)v1;
-    a0 = *(uint32_t *)((char *)v1 + 4);
-    v1 = *(uint8_t *)((char *)(v0) + 3);
-    if (a0 != 0) { goto tx_isp_create_graph_and_nodes0x170; }
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC43))); isp_printf(2, t40_1146_154, t40_1146_155, 2736, t40_1146_155, 2736, (uintptr_t)a1, (uintptr_t)v1); });
-tx_isp_create_graph_and_nodes0xf0:
+    if (LIFT_LIKELY(v0 != 0)) {
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_platform_get_drvdata)(*(uint32_t *)((char *)(s4) + 0));
+        v1 = *(uint8_t *)((char *)v0 + 0);
+        if (v1 != s6) { goto tx_isp_create_graph_and_nodes0x184; }
+        a1 = *(uint8_t *)((char *)v0 + 2);
+        v1 = (uintptr_t)a1 & 15;
+        v1 = v1 + 14;
+        v1 = (uintptr_t)v1 << 2;
+        v1 = (uintptr_t)s2 + (uintptr_t)v1;
+        a0 = *(uint32_t *)((char *)v1 + 4);
+        v1 = *(uint8_t *)((char *)(v0) + 3);
+        if (a0 != 0) { goto tx_isp_create_graph_and_nodes0x170; }
+        local_10 = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC43))); isp_printf(2, t40_1146_154, t40_1146_155, 2736, t40_1146_155, 2736, (uintptr_t)a1, (uintptr_t)v1); });
+    }
     s5 = (uintptr_t)&private_platform_get_drvdata;
     s6 = (uintptr_t)&private_misc_register;
     s4 = 0;
@@ -54194,11 +53512,11 @@ tx_isp_create_graph_and_nodes0xf0:
 tx_isp_create_graph_and_nodes0x108:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_platform_get_drvdata)(*(uint32_t *)((char *)(s7) + 0));
     v1 = v0 < -4095;
-    if (v0 == 0) { goto tx_isp_create_graph_and_nodes0x120; }
-    int _bc_v1_18 = v1 != 0;
-    v1 = 1;
-    if (_bc_v1_18) { goto tx_isp_create_graph_and_nodes0x148; }
-tx_isp_create_graph_and_nodes0x120:
+    if (LIFT_LIKELY(v0 != 0)) {
+        int _bc_v1_18 = v1 != 0;
+        v1 = 1;
+        if (_bc_v1_18) { goto tx_isp_create_graph_and_nodes0x148; }
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&__param_str_isp_dual_buf)), "r"((uintptr_t)(&LC42))); isp_printf(1, t40_1146_156, t40_1146_155, 2721, (uintptr_t)s6); });
 tx_isp_create_graph_and_nodes0x13c:
     s6 = s6 + 1;
@@ -54403,15 +53721,15 @@ tx_isp_probe0x230:
     v0 = v0 + 1;
 
     v1 = v1 + 1;
-    if (at != t1) { goto tx_isp_probe0x24c; }
+    if (LIFT_LIKELY(at == t1)) {
 
-    int _bc_t1_32 = t1 != 0;
-    t1 = *(uint8_t *)((char *)(v0) + 0);
-    if (_bc_t1_32) { goto tx_isp_probe0x230; }
+        int _bc_t1_32 = t1 != 0;
+        t1 = *(uint8_t *)((char *)(v0) + 0);
+        if (_bc_t1_32) { goto tx_isp_probe0x230; }
 
-    t1 = at;
+        t1 = at;
 
-tx_isp_probe0x24c:
+    }
     t1 = t1 - at;
 
     a2 = a2 + 4;
@@ -54444,11 +53762,11 @@ tx_isp_probe0x2b8:
 tx_isp_probe0x2d0:
     v0 = *(uint32_t *)((char *)s7 + 0);
 
-    if (v0 == 0) { goto tx_isp_probe0x2e4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(a1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(a1);
 
-tx_isp_probe0x2e4:
+    }
     *(uint32_t *)((char *)s6 + 4) = s7;
     s8 = s8 + 1;
 
@@ -54498,16 +53816,16 @@ tx_isp_probe0x3b4:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_create_graph_and_nodes)(s0);
 
     s1 = v0;
-    if (v0 != 0) { goto tx_isp_probe0x424; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_mem_init)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)isp_mem_init)(a0);
 
-    *(uint32_t *)((char *)s0 + 264) = ((uintptr_t)&LC53);
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC53)), "r"((uintptr_t)(&LC54))); isp_printf(1, t40_1146_166, t40_1146_167); });
+        *(uint32_t *)((char *)s0 + 264) = ((uintptr_t)&LC53);
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC53)), "r"((uintptr_t)(&LC54))); isp_printf(1, t40_1146_166, t40_1146_167); });
 
-    goto tx_isp_probe0x88;
+        goto tx_isp_probe0x88;
 
-tx_isp_probe0x424:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_proc_remove)(*(uint32_t *)((char *)(s0) + 304));
 
     v0 = (uintptr_t *)&private_misc_deregister;
@@ -56578,13 +55896,13 @@ int32_t tisp_stream_on(uintptr_t a0)
     s2 = 1;
 
     s0 = (uintptr_t *)&system_reg_write;
-    if (v0 == s2) { goto tisp_stream_on0xbc; }
+    if (LIFT_LIKELY(v0 != s2)) {
 
-    v0 = *(uint32_t *)((char *)s1 + 460);
+        v0 = *(uint32_t *)((char *)s1 + 460);
 
-    if (v0 != 0) { goto tisp_stream_on0x184; }
+        if (v0 != 0) { goto tisp_stream_on0x184; }
 
-tisp_stream_on0xbc:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4112, 0);
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4116, 0);
@@ -56627,26 +55945,27 @@ tisp_stream_on0x184:
     v0 = *(uint32_t *)((char *)s1 + 460);
 
     a1 = 318;
-    if (v0 == s2) { goto tisp_stream_on0x1dc; }
+    if (LIFT_LIKELY(v0 != s2)) {
 
-    v1 = 2;
+        v1 = 2;
 
-    a1 = 382;
-    if (v0 == v1) { goto tisp_stream_on0x1dc; }
+        a1 = 382;
+        if (v0 == v1) { goto tisp_stream_on0x1dc; }
 
-    v1 = 3;
+        v1 = 3;
 
-    a1 = 446;
-    if (v0 == v1) { goto tisp_stream_on0x1dc; }
+        a1 = 446;
+        if (v0 == v1) { goto tisp_stream_on0x1dc; }
 
-    v1 = 4;
+        v1 = 4;
 
-    int _bc_v0_33 = v0 != v1;
-    v0 = (uintptr_t *)&isp_printf;
-    if (_bc_v0_33) { goto tisp_stream_on0x1e4; }
+        int _bc_v0_33 = v0 != v1;
+        v0 = (uintptr_t *)&isp_printf;
+        if (_bc_v0_33) { goto tisp_stream_on0x1e4; }
 
-    a1 = 510;
+        a1 = 510;
 
+    }
 tisp_stream_on0x1dc:
     a0 = 4104;
     goto tisp_stream_on0xe8;
@@ -56780,13 +56099,13 @@ int32_t tisp_slake_all(void)
 
     int _bc_v0_5 = v0 == 0;
     v0 = (uintptr_t)s0 & 16;
-    if (_bc_v0_5) { goto tisp_slake_all0x64; }
+    if (LIFT_LIKELY(!_bc_v0_5)) {
 
-    int _bc_v0_6 = v0 != 0;
-    v0 = 2097152;
-    if (_bc_v0_6) { goto tisp_slake_all0x78; }
+        int _bc_v0_6 = v0 != 0;
+        v0 = 2097152;
+        if (_bc_v0_6) { goto tisp_slake_all0x78; }
 
-tisp_slake_all0x64:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)dpc_remove)(a0);
 
     v0 = 2097152;
@@ -56795,13 +56114,13 @@ tisp_slake_all0x78:
     v1 = (uintptr_t)s1 & (uintptr_t)v0;
 
     v0 = (uintptr_t)s0 & (uintptr_t)v0;
-    if (v1 == 0) { goto tisp_slake_all0x8c; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    int _bc_v0_11 = v0 != 0;
-    v0 = 524288;
-    if (_bc_v0_11) { goto tisp_slake_all0xa0; }
+        int _bc_v0_11 = v0 != 0;
+        v0 = 524288;
+        if (_bc_v0_11) { goto tisp_slake_all0xa0; }
 
-tisp_slake_all0x8c:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_remove)(a0);
 
     v0 = 524288;
@@ -56810,13 +56129,13 @@ tisp_slake_all0xa0:
     v1 = (uintptr_t)s1 & (uintptr_t)v0;
 
     v0 = (uintptr_t)s0 & (uintptr_t)v0;
-    if (v1 == 0) { goto tisp_slake_all0xb4; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    int _bc_v0_16 = v0 != 0;
-    v0 = (uintptr_t)s1 & 128;
-    if (_bc_v0_16) { goto tisp_slake_all0xc8; }
+        int _bc_v0_16 = v0 != 0;
+        v0 = (uintptr_t)s1 & 128;
+        if (_bc_v0_16) { goto tisp_slake_all0xc8; }
 
-tisp_slake_all0xb4:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)cdns_remove)(a0);
 
     v0 = (uintptr_t)s1 & 128;
@@ -56824,13 +56143,13 @@ tisp_slake_all0xb4:
 tisp_slake_all0xc8:
     int _bc_v0_19 = v0 == 0;
     v0 = (uintptr_t)s0 & 128;
-    if (_bc_v0_19) { goto tisp_slake_all0xd8; }
+    if (LIFT_LIKELY(!_bc_v0_19)) {
 
-    int _bc_v0_20 = v0 != 0;
-    v0 = (uintptr_t)s1 & 32;
-    if (_bc_v0_20) { goto tisp_slake_all0xec; }
+        int _bc_v0_20 = v0 != 0;
+        v0 = (uintptr_t)s1 & 32;
+        if (_bc_v0_20) { goto tisp_slake_all0xec; }
 
-tisp_slake_all0xd8:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)adr_remove)(a0);
 
     v0 = (uintptr_t)s1 & 32;
@@ -56838,13 +56157,13 @@ tisp_slake_all0xd8:
 tisp_slake_all0xec:
     int _bc_v0_23 = v0 == 0;
     v0 = (uintptr_t)s0 & 32;
-    if (_bc_v0_23) { goto tisp_slake_all0xfc; }
+    if (LIFT_LIKELY(!_bc_v0_23)) {
 
-    int _bc_v0_24 = v0 != 0;
-    v0 = (uintptr_t)s1 & 2;
-    if (_bc_v0_24) { goto tisp_slake_all0x110; }
+        int _bc_v0_24 = v0 != 0;
+        v0 = (uintptr_t)s1 & 2;
+        if (_bc_v0_24) { goto tisp_slake_all0x110; }
 
-tisp_slake_all0xfc:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)gib_remove)(a0);
 
     v0 = (uintptr_t)s1 & 2;
@@ -56852,22 +56171,22 @@ tisp_slake_all0xfc:
 tisp_slake_all0x110:
     int _bc_v0_27 = v0 == 0;
     v0 = (uintptr_t)s0 & 2;
-    if (_bc_v0_27) { goto tisp_slake_all0x120; }
+    if (LIFT_LIKELY(!_bc_v0_27)) {
 
-    if (v0 != 0) { goto tisp_slake_all0x130; }
+        if (v0 != 0) { goto tisp_slake_all0x130; }
 
-tisp_slake_all0x120:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)lsc_remove)(a0);
 
 tisp_slake_all0x130:
     s1 = (uintptr_t)s1 & 1024;
 
     s0 = (uintptr_t)s0 & 1024;
-    if (s1 == 0) { goto tisp_slake_all0x144; }
+    if (LIFT_LIKELY(s1 != 0)) {
 
-    if (s0 != 0) { goto tisp_slake_all0x158; }
+        if (s0 != 0) { goto tisp_slake_all0x158; }
 
-tisp_slake_all0x144:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)gamma_remove)(a0);
 
     return (int32_t)v0;
@@ -57236,12 +56555,12 @@ tisp_channel_main_attr_set0x9c:
 
     int _bc_a2_9 = a2 == 0;
     *(uint16_t *)((char *)v1 + 0) = a2;
-    if (_bc_a2_9) { goto tisp_channel_main_attr_set0xc4; }
+    if (LIFT_LIKELY(!_bc_a2_9)) {
 
-    v0 = *(uint32_t *)((char *)v0 + 56);
-    *(uint16_t *)((char *)v1 + 2) = v0;
+        v0 = *(uint32_t *)((char *)v0 + 56);
+        *(uint16_t *)((char *)v1 + 2) = v0;
 
-tisp_channel_main_attr_set0xc4:
+    }
     *(uint8_t *)((char *)((a0 * 616) + a1) + 8) = 1;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)Tzn_Msca_cfg_load)(0);
 
@@ -57343,12 +56662,12 @@ tisp_channel_sec_attr_set0x9c:
 
     int _bc_a2_9 = a2 == 0;
     *(uint16_t *)((char *)v1 + 0) = a2;
-    if (_bc_a2_9) { goto tisp_channel_sec_attr_set0xc4; }
+    if (LIFT_LIKELY(!_bc_a2_9)) {
 
-    v0 = *(uint32_t *)((char *)v0 + 56);
-    *(uint16_t *)((char *)v1 + 2) = v0;
+        v0 = *(uint32_t *)((char *)v0 + 56);
+        *(uint16_t *)((char *)v1 + 2) = v0;
 
-tisp_channel_sec_attr_set0xc4:
+    }
     *(uint8_t *)((char *)((a0 * 616) + a1) + 8) = 1;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)Tzn_Msca_cfg_load)(1);
 
@@ -57574,16 +56893,16 @@ uint32_t tiziano_load_parameters(uint32_t a0, uintptr_t a1, uintptr_t a2)
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(52);
 
     a2 = 52;
-    if (v0 != 0) { goto tiziano_load_parameters0x8c; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    (*__p_14) = 1742;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC5, &__param_str_isp_dual_buf, 1742);
+        (*__p_14) = 1742;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC5, &__param_str_isp_dual_buf, 1742);
 
-    s2 = -1;
-    goto tiziano_load_parameters0x65c;
+        s2 = -1;
+        goto tiziano_load_parameters0x65c;
 
-tiziano_load_parameters0x8c:
+    }
     s0 = v0;
     v0 = (uintptr_t *)memset((void *)(uintptr_t)v0, 0, a2);
 
@@ -57606,16 +56925,16 @@ tiziano_load_parameters0x8c:
 
     int _bc_v0_12 = v0 != 0;
     v0 = 1754;
-    if (_bc_v0_12) { goto tiziano_load_parameters0x188; }
+    if (LIFT_LIKELY(!_bc_v0_12)) {
 
-    (*__p_14) = v0;
-    (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC10, &__param_str_isp_dual_buf, 1754);
+        (*__p_14) = v0;
+        (*__p_10) = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC10, &__param_str_isp_dual_buf, 1754);
 
-    s2 = -1;
-    goto tiziano_load_parameters0x65c;
+        s2 = -1;
+        goto tiziano_load_parameters0x65c;
 
-tiziano_load_parameters0x188:
+    }
     s8 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s3) + 16)) + 48);
     (*__p_1bc) = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s3) + 16)) + 52);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_get_fs)(__p_1a8);
@@ -57663,14 +56982,14 @@ tiziano_load_parameters0x268:
 
 tiziano_load_parameters0x26c:
     v0 = *(uint32_t *)((char *)(s0) + 44);
-    if (v1 > 0) { goto tiziano_load_parameters0x284; }
+    if (LIFT_LIKELY(!(v1 > 0))) {
 
-    v0 = v0 < s8;
-    if (v1 != 0) { goto tiziano_load_parameters0x2bc; }
+        v0 = v0 < s8;
+        if (v1 != 0) { goto tiziano_load_parameters0x2bc; }
 
-    if (v0 == 0) { goto tiziano_load_parameters0x2bc; }
+        if (v0 == 0) { goto tiziano_load_parameters0x2bc; }
 
-tiziano_load_parameters0x284:
+    }
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
     v0 = 1776;
     a2 = (__typeof__(a2))(uintptr_t)t40_1138_27;  /* #1138: stock __func__ (.rodata+5600) */
@@ -57702,17 +57021,17 @@ tiziano_load_parameters0x300:
     a3 = *(uint8_t *)((char *)a0 + 0);
     at = *(uint8_t *)((char *)a1 + 0);
 
-    if (a2 == 0) { goto tiziano_load_parameters0x320; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a2 = a2 - 1;
+        a2 = a2 - 1;
 
-    a0 = a0 + 1;
-    if (at != a3) { goto tiziano_load_parameters0x324; }
+        a0 = a0 + 1;
+        if (at != a3) { goto tiziano_load_parameters0x324; }
 
-    a1 = a1 + 1;
-    if (a3 != 0) { goto tiziano_load_parameters0x300; }
+        a1 = a1 + 1;
+        if (a3 != 0) { goto tiziano_load_parameters0x300; }
 
-tiziano_load_parameters0x320:
+    }
     a3 = at;
 
 tiziano_load_parameters0x324:
@@ -57727,17 +57046,17 @@ tiziano_load_parameters0x334:
     a2 = *(uint8_t *)((char *)a0 + 0);
     at = *(uint8_t *)((char *)a1 + 0);
 
-    if (v0 == 0) { goto tiziano_load_parameters0x354; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = v0 - 1;
+        v0 = v0 - 1;
 
-    a0 = a0 + 1;
-    if (at != a2) { goto tiziano_load_parameters0x358; }
+        a0 = a0 + 1;
+        if (at != a2) { goto tiziano_load_parameters0x358; }
 
-    a1 = a1 + 1;
-    if (a2 != 0) { goto tiziano_load_parameters0x334; }
+        a1 = a1 + 1;
+        if (a2 != 0) { goto tiziano_load_parameters0x334; }
 
-tiziano_load_parameters0x354:
+    }
     a2 = at;
 
 tiziano_load_parameters0x358:
@@ -57785,35 +57104,35 @@ tiziano_load_parameters0x43c:
 tiziano_load_parameters0x444:
     s2 = *(uint8_t *)((char *)a0 + 0);
 
-    if (a1 == 0) { goto tiziano_load_parameters0x464; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    a1 = a1 - 1;
+        a1 = a1 - 1;
 
-    a0 = a0 + 1;
-    if (at != s2) { goto tiziano_load_parameters0x468; }
+        a0 = a0 + 1;
+        if (at != s2) { goto tiziano_load_parameters0x468; }
 
-    v0 = v0 + 1;
-    if (s2 != 0) { goto tiziano_load_parameters0x444; }
+        v0 = v0 + 1;
+        if (s2 != 0) { goto tiziano_load_parameters0x444; }
 
-tiziano_load_parameters0x464:
+    }
     s2 = at;
 
 tiziano_load_parameters0x468:
     s2 = s2 - at;
 
     a2 = s8 + 24;
-    if (s2 == 0) { goto tiziano_load_parameters0x4cc; }
+    if (LIFT_LIKELY(s2 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC18, &__param_str_isp_dual_buf, 1805);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC18, &__param_str_isp_dual_buf, 1805);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC19, &__param_str_isp_dual_buf, 1806);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC19, &__param_str_isp_dual_buf, 1806);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC18, &__param_str_isp_dual_buf, 1807);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC18, &__param_str_isp_dual_buf, 1807);
 
-    v0 = (*__p_1b8);
-    goto tiziano_load_parameters0x24c;
+        v0 = (*__p_1b8);
+        goto tiziano_load_parameters0x24c;
 
-tiziano_load_parameters0x4cc:
+    }
     v0 = *(uint32_t *)((char *)s8 + 16);
     t0 = (uintptr_t)&__param_str_isp_dual_buf;
     *(uint32_t *)((char *)s0 + 16) = v0;
@@ -57829,21 +57148,21 @@ tiziano_load_parameters0x4cc:
 tiziano_load_parameters0x4f8:
     int _bc_v0_82 = v0 != a3;
     a3 = a3 + 4;
-    if (_bc_v0_82) { goto tiziano_load_parameters0x528; }
+    if (LIFT_LIKELY(!_bc_v0_82)) {
 
-    v0 = 1814;
-    if (t1 == a0) { goto tiziano_load_parameters0x548; }
+        v0 = 1814;
+        if (t1 == a0) { goto tiziano_load_parameters0x548; }
 
-    a2 = (__typeof__(a2))(uintptr_t)t40_1138_27;  /* #1138: stock __func__ (was LC17) */
+        a2 = (__typeof__(a2))(uintptr_t)t40_1138_27;  /* #1138: stock __func__ (was LC17) */
 
-    (*__p_14) = v0;
-    (*__p_10) = a2;
-    a3 = 1814;
+        (*__p_14) = v0;
+        (*__p_10) = a2;
+        a3 = 1814;
 
-    a1 = (uint32_t *)t40_1138_28;  /* #1138: stock format (was LC20) */
-    goto tiziano_load_parameters0x2a4;
+        a1 = (uint32_t *)t40_1138_28;  /* #1138: stock format (was LC20) */
+        goto tiziano_load_parameters0x2a4;
 
-tiziano_load_parameters0x528:
+    }
     a1 = *(uint32_t *)((char *)a3 + -4);
     a0 = a0 ^ a1;
     a1 = a0 & 7;
@@ -57870,17 +57189,17 @@ tiziano_load_parameters0x58c:
     a0 = *(uint8_t *)((char *)s1 + 0);
     at = *(uint8_t *)((char *)v1 + 0);
 
-    if (v0 == 0) { goto tiziano_load_parameters0x5ac; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = v0 - 1;
+        v0 = v0 - 1;
 
-    s1 = s1 + 1;
-    if (at != a0) { goto tiziano_load_parameters0x5b0; }
+        s1 = s1 + 1;
+        if (at != a0) { goto tiziano_load_parameters0x5b0; }
 
-    v1 = v1 + 1;
-    if (a0 != 0) { goto tiziano_load_parameters0x58c; }
+        v1 = v1 + 1;
+        if (a0 != 0) { goto tiziano_load_parameters0x58c; }
 
-tiziano_load_parameters0x5ac:
+    }
     a0 = at;
 
 tiziano_load_parameters0x5b0:
@@ -57891,26 +57210,26 @@ tiziano_load_parameters0x5b0:
     a3 = s6;
 
     a1 = 1;
-    if (a0 == 0) { goto tiziano_load_parameters0x5d0; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    a1 = 0;
+        a1 = 0;
 
-tiziano_load_parameters0x5d0:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tiziano_save_to_local)(s5);
 
     v0 = (*__p_1f8);
     v0 = *(uint32_t *)((char *)v0 + 0);
 
     s7 = s7 + (uintptr_t)s3;
-    if (v0 != 0) { goto tiziano_load_parameters0x5fc; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v1 = *(uint32_t *)((char *)s6 + 0);
-    v0 = *(uint32_t *)((char *)s7 + 0);
-    *(uint32_t *)((char *)v0 + 72) = v1;
-    v1 = *(uint32_t *)((char *)s6 + 4);
-    *(uint32_t *)((char *)v0 + 76) = v1;
+        v1 = *(uint32_t *)((char *)s6 + 0);
+        v0 = *(uint32_t *)((char *)s7 + 0);
+        *(uint32_t *)((char *)v0 + 72) = v1;
+        v1 = *(uint32_t *)((char *)s6 + 4);
+        *(uint32_t *)((char *)v0 + 76) = v1;
 
-tiziano_load_parameters0x5fc:
+    }
     s4 = 65536;
     s4 = (uintptr_t)s4 | 36736;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tiziano_parse_regs)(s5, (*(uint32_t *)((char *)&tparams_day + (uintptr_t)s3 + 0)) + (65536 | 36736));
@@ -58895,22 +58214,22 @@ tisp_main_init0x23c:
 
     int _bc_v1_33 = v1 != v0;
     v1 = local_70;
-    if (_bc_v1_33) { goto tisp_main_init0x294; }
+    if (LIFT_LIKELY(!_bc_v1_33)) {
 
-    v0 = local_6c;
-    a0 = *(uint32_t *)((char *)((char *)&tparams_day));
-    v1 = local_74;
-    a1 = *(uint32_t *)((char *)((char *)&tparamsN));
-    v0 = 1;
-    v1 = *(uint32_t *)((char *)((char *)&tparams_night));
-    *(uint8_t *)((char *)a1 + 12) = v0;
-    *(uint8_t *)((char *)a0 + 12) = v0;
-    *(uint8_t *)((char *)v1 + 12) = v0;
-    *(uint8_t *)((char *)a1 + 44) = v0;
-    *(uint8_t *)((char *)a0 + 44) = v0;
-    *(uint8_t *)((char *)v1 + 44) = v0;
+        v0 = local_6c;
+        a0 = *(uint32_t *)((char *)((char *)&tparams_day));
+        v1 = local_74;
+        a1 = *(uint32_t *)((char *)((char *)&tparamsN));
+        v0 = 1;
+        v1 = *(uint32_t *)((char *)((char *)&tparams_night));
+        *(uint8_t *)((char *)a1 + 12) = v0;
+        *(uint8_t *)((char *)a0 + 12) = v0;
+        *(uint8_t *)((char *)v1 + 12) = v0;
+        *(uint8_t *)((char *)a1 + 44) = v0;
+        *(uint8_t *)((char *)a0 + 44) = v0;
+        *(uint8_t *)((char *)v1 + 44) = v0;
 
-tisp_main_init0x294:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(128, ((*(uint32_t *)((char *)((uintptr_t)s4) + 0)) << 16) | (*(uint32_t *)((char *)((uintptr_t)s4) + 4)));
 
     v0 = *(uint32_t *)((char *)s4 + 0);
@@ -59006,13 +58325,13 @@ tisp_main_init0x3a4:
 
     int _bc_v1_64 = v1 != v0;
     v0 = local_6c;
-    if (_bc_v1_64) { goto tisp_main_init0x414; }
+    if (LIFT_LIKELY(!_bc_v1_64)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_yuv_input_set_csc_version)(0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_yuv_input_set_csc_version)(0);
 
-    v0 = local_6c;
+        v0 = local_6c;
 
-tisp_main_init0x414:
+    }
     t0 = *(uint32_t *)((char *)s4 + 116);
     v1 = 0;
     a1 = *(uint32_t *)((char *)((char *)&tparamsN));
@@ -59053,13 +58372,13 @@ tisp_main_init0x460:
     v0 = *(uint32_t *)((char *)v0 + 0);
 
     v1 = local_64;
-    if (v0 == 0) { goto tisp_main_init0x4a0; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = ~(0 | (uintptr_t)v0);
-    v0 = (uintptr_t)v1 | (uintptr_t)v0;
-    local_64 = v0;
+        v0 = ~(0 | (uintptr_t)v0);
+        v0 = (uintptr_t)v1 | (uintptr_t)v0;
+        local_64 = v0;
 
-tisp_main_init0x4a0:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(64, local_64);
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(108, a1);
@@ -59070,11 +58389,11 @@ tisp_main_init0x4a0:
     v0 = 1;
 
     a1 = 763;
-    if (v1 == v0) { goto tisp_main_init0x4d8; }
+    if (LIFT_LIKELY(v1 != v0)) {
 
-    a1 = 955;
+        a1 = 955;
 
-tisp_main_init0x4d8:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(96, a1);
 
     local_60 = (uintptr_t)&private_kmalloc;
@@ -59197,126 +58516,126 @@ tisp_main_init0x4d8:
 
     int _bc_v0_125 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_125) { goto tisp_main_init0x838; }
+    if (LIFT_LIKELY(!_bc_v0_125)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_main_init)(s7, s8);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_main_init)(s7, s8);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0x838:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 68;
 
     int _bc_v0_129 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_129) { goto tisp_main_init0x860; }
+    if (LIFT_LIKELY(!_bc_v0_129)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_awb_main_init)(s7, s8);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_awb_main_init)(s7, s8);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0x860:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 1;
 
     int _bc_v0_133 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_133) { goto tisp_main_init0x884; }
+    if (LIFT_LIKELY(!_bc_v0_133)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_blc_init)(0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_blc_init)(0);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0x884:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 32;
 
     int _bc_v0_137 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_137) { goto tisp_main_init0x8a8; }
+    if (LIFT_LIKELY(!_bc_v0_137)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gib_init)(0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gib_init)(0);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0x8a8:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 2;
 
     int _bc_v0_141 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_141) { goto tisp_main_init0x8d4; }
+    if (LIFT_LIKELY(!_bc_v0_141)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_init)(0, s7, s8);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_init)(0, s7, s8);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0x8d4:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 16;
 
     int _bc_v0_145 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_145) { goto tisp_main_init0x8f8; }
+    if (LIFT_LIKELY(!_bc_v0_145)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_main_init)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dpc_main_init)(a0);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0x8f8:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 128;
 
     int _bc_v0_149 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_149) { goto tisp_main_init0x92c; }
+    if (LIFT_LIKELY(!_bc_v0_149)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_adr_main_init)(s7, s8);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_adr_main_init)(s7, s8);
 
-    v0 = (uintptr_t *)&isp_memopt;
-    v1 = 1;
+        v0 = (uintptr_t *)&isp_memopt;
+        v1 = 1;
 
-    *(uint32_t *)((char *)((char *)&adr_init)) = v1;
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        *(uint32_t *)((char *)((char *)&adr_init)) = v1;
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0x92c:
+    }
     { static unsigned int n; if (n++ < 2) printk(KERN_INFO "tx_isp_t40_recovered: TPSTATUS tparams_status=%p *=%x (bit8 dmsc bit10 gamma ... gate the block inits)\n", (void *)(uintptr_t)tparams_status, regtrace_is_kernel_ptr((void *)(uintptr_t)tparams_status) ? *(uint32_t *)(uintptr_t)tparams_status : 0xdeadbeef); }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 256;
 
     int _bc_v0_154 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_154) { goto tisp_main_init0x950; }
+    if (LIFT_LIKELY(!_bc_v0_154)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dmsc_main_init)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_dmsc_main_init)(a0);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0x950:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 1024;
 
     int _bc_v0_158 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_158) { goto tisp_main_init0x974; }
+    if (LIFT_LIKELY(!_bc_v0_158)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_init)(0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_init)(0);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0x974:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 2048;
 
     int _bc_v0_162 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_162) { goto tisp_main_init0x9a0; }
+    if (LIFT_LIKELY(!_bc_v0_162)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_defog_init)(0, s7, s8);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_defog_init)(0, s7, s8);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0x9a0:
+    }
     s2 = 2097152;
 
     v0 = *(uint32_t *)((char *)v0 + 0);
@@ -59324,138 +58643,139 @@ tisp_main_init0x9a0:
 
     int _bc_v0_167 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_167) { goto tisp_main_init0xa30; }
+    if (LIFT_LIKELY(!_bc_v0_167)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lce_init)(0, s7, s8, *(uint32_t *)((char *)(s4) + 128));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_lce_init)(0, s7, s8, *(uint32_t *)((char *)(s4) + 128));
 
-    int _bc_v0_169 = v0 == 0;
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_169) { goto tisp_main_init0xa30; }
+        int _bc_v0_169 = v0 == 0;
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        if (_bc_v0_169) { goto tisp_main_init0xa30; }
 
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparamsN))) + 21) = 1;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_day))) + 21) = 1;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_night))) + 21) = 1;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparamsN))) + 53) = 1;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_day))) + 53) = 1;
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_night))) + 53) = 1;
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_status))) + 0) = (*(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_status))) + 0));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(64, local_64 | (uintptr_t)s2);
+        *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparamsN))) + 21) = 1;
+        *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_day))) + 21) = 1;
+        *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_night))) + 21) = 1;
+        *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparamsN))) + 53) = 1;
+        *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_day))) + 53) = 1;
+        *(uint8_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_night))) + 53) = 1;
+        *(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_status))) + 0) = (*(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&tparams_status))) + 0));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(64, local_64 | (uintptr_t)s2);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
+    }
 tisp_main_init0xa30:
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 8192;
 
     int _bc_v0_173 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_173) { goto tisp_main_init0xa58; }
+    if (LIFT_LIKELY(!_bc_v0_173)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_main_init)(s7, s8);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_main_init)(s7, s8);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0xa58:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
 
     int _bc_v0_177 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_177) { goto tisp_main_init0xa80; }
+    if (LIFT_LIKELY(!_bc_v0_177)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_af_main_init)(s7, s8);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_af_main_init)(s7, s8);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0xa80:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 16384;
 
     int _bc_v0_181 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_181) { goto tisp_main_init0xaa4; }
+    if (LIFT_LIKELY(!_bc_v0_181)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ydns_main_init)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ydns_main_init)(a0);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0xaa4:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
 
     s0 = (uintptr_t *)&tparams_status;
-    if (v0 == 0) { goto tisp_main_init0xac4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_cdns_main_init)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_cdns_main_init)(a0);
 
-tisp_main_init0xac4:
+    }
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
     v0 = *(uint32_t *)((char *)v0 + 0);
 
     int _bc_v0_188 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_188) { goto tisp_main_init0xaec; }
+    if (LIFT_LIKELY(!_bc_v0_188)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_sdns_main_init)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_sdns_main_init)(a0);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0xaec:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
 
     int _bc_v0_192 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_192) { goto tisp_main_init0xb10; }
+    if (LIFT_LIKELY(!_bc_v0_192)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ysp_main_init)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ysp_main_init)(a0);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0xb10:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 32768;
 
     int _bc_v0_196 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_196) { goto tisp_main_init0xb34; }
+    if (LIFT_LIKELY(!_bc_v0_196)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_main_init)(2);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_bcsh_main_init)(2);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0xb34:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
     v0 = (uintptr_t)v0 & 512;
 
     int _bc_v0_200 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_200) { goto tisp_main_init0xb58; }
+    if (LIFT_LIKELY(!_bc_v0_200)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_main_init)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ccm_main_init)(a0);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0xb58:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
 
     int _bc_v0_204 = v0 == 0;
     v0 = *(uint32_t *)((char *)((char *)&tparams_status));
-    if (_bc_v0_204) { goto tisp_main_init0xb7c; }
+    if (LIFT_LIKELY(!_bc_v0_204)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_init)(0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_init)(0);
 
-    v0 = *(uint32_t *)((char *)((char *)&tparams_status));
+        v0 = *(uint32_t *)((char *)((char *)&tparams_status));
 
-tisp_main_init0xb7c:
+    }
     v0 = *(uint32_t *)((char *)v0 + 0);
 
     int _bc_v0_208 = v0 == 0;
     v0 = (uintptr_t *)&tisp_gsm_main_init;
-    if (_bc_v0_208) { goto tisp_main_init0xba0; }
+    if (LIFT_LIKELY(!_bc_v0_208)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_hldc_main_init)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_hldc_main_init)(a0);
 
-    v0 = (uintptr_t *)&tisp_gsm_main_init;
+        v0 = (uintptr_t *)&tisp_gsm_main_init;
 
-tisp_main_init0xba0:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gsm_main_init)(a0);
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_tstp_main_init)(a0);
@@ -59463,92 +58783,93 @@ tisp_main_init0xba0:
     v0 = *(uint32_t *)((char *)s4 + 116);
 
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (v0 == 0) { goto tisp_main_init0xe48; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC24, &__param_str_isp_dual_buf, 637);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC24, &__param_str_isp_dual_buf, 637);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(24576, 37748736 + 192);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(24576, 37748736 + 192);
 
-    s1 = v0;
-    if (v0 == 0) { goto tisp_main_init0x1d4; }
+        s1 = v0;
+        if (v0 == 0) { goto tisp_main_init0x1d4; }
 
-    s2 = 2147483648;
-    s3 = (uintptr_t)v0 + (uintptr_t)s2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24592, s3);
+        s2 = 2147483648;
+        s3 = (uintptr_t)v0 + (uintptr_t)s2;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24592, s3);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24596, s1 + (s2 + 6144));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24596, s1 + (s2 + 6144));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24600, s1 + (s2 + 12288));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24600, s1 + (s2 + 12288));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24604, s1 + (s2 + 18432));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24604, s1 + (s2 + 18432));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24624, 3);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(24624, 3);
 
-    *(uint32_t *)((char *)((char *)&tispinfo + 0x50)) = 4;
-    *(uint32_t *)((char *)((char *)&tispinfo + 0x54)) = s1;
-    *(uint32_t *)((char *)((char *)&tispinfo + 0x58)) = s3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_wdr_main_init)(s7, s8);
+        *(uint32_t *)((char *)((char *)&tispinfo + 0x50)) = 4;
+        *(uint32_t *)((char *)((char *)&tispinfo + 0x54)) = s1;
+        *(uint32_t *)((char *)((char *)&tispinfo + 0x58)) = s3;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_wdr_main_init)(s7, s8);
 
-    v1 = (int32_t *)&isp_memopt;
-    v0 = 1;
+        v1 = (int32_t *)&isp_memopt;
+        v0 = 1;
 
-    *(uint32_t *)((char *)((char *)&wdr_init)) = v0;
-    v1 = *(uint32_t *)((char *)s4 + 116);
+        *(uint32_t *)((char *)((char *)&wdr_init)) = v0;
+        v1 = *(uint32_t *)((char *)s4 + 116);
 
-    int _bc_v1_226 = v1 != v0;
-    v0 = (uintptr_t *)&tisp_lsc_wdr_en;
-    if (_bc_v1_226) { goto tisp_main_init0xe48; }
+        int _bc_v1_226 = v1 != v0;
+        v0 = (uintptr_t *)&tisp_lsc_wdr_en;
+        if (_bc_v1_226) { goto tisp_main_init0xe48; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ccm_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ccm_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_gamma_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_gamma_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dmsc_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dmsc_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_mdns_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ysp_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ysp_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sdns_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sdns_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_cdns_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_cdns_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ydns_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ydns_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lce_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lce_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_wdr_en)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32, 3355377664 + 4096);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32, 3355377664 + 4096);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_adr_linear_switch)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_adr_linear_switch)(0, 1);
 
-    s1 = (uintptr_t *)&system_reg_read;
-    s1 = (uintptr_t *)&system_reg_read;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_wdr_en)(0, 1);
+        s1 = (uintptr_t *)&system_reg_read;
+        s1 = (uintptr_t *)&system_reg_read;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_dpc_wdr_en)(0, 1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(32);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(32);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32, (uintptr_t)v0 & (-8193));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32, (uintptr_t)v0 & (-8193));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(32);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(32);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32, (uintptr_t)v0 & (-16385));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32, (uintptr_t)v0 & (-16385));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(32);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(32);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32, (uintptr_t)v0 & (4026466304 | 65535));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32, (uintptr_t)v0 & (4026466304 | 65535));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(32);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(32);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32, (uintptr_t)v0 & (3758030848 | 65535));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(32, (uintptr_t)v0 & (3758030848 | 65535));
 
+    }
 tisp_main_init0xe48:
     s1 = 65536;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(65536 + 24720, 1);
@@ -59566,28 +58887,28 @@ tisp_main_init0xe48:
 
     int _bc_v0_257 = v0 == 0;
     v0 = 708;
-    if (_bc_v0_257) { goto tisp_main_init0xef8; }
+    if (LIFT_LIKELY(!_bc_v0_257)) {
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC2, &__param_str_isp_dual_buf, 708);
+        local_10 = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC2, &__param_str_isp_dual_buf, 708);
 
-tisp_main_init0xef8:
+    }
     v1 = *(uint32_t *)((char *)s4 + 120);
     v0 = 1;
 
     int _bc_v1_260 = v1 != v0;
     v0 = (uintptr_t *)&tiziano_enable;
-    if (_bc_v1_260) { goto tisp_main_init0xf3c; }
+    if (LIFT_LIKELY(!_bc_v1_260)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53296, 4278190080 | 32896);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53296, 4278190080 | 32896);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53248, -1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53248, -1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_day_or_night_s_ctrl)(0, 1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_day_or_night_s_ctrl)(0, 1);
 
-    v0 = (uintptr_t *)&tiziano_enable;
+        v0 = (uintptr_t *)&tiziano_enable;
 
-tisp_main_init0xf3c:
+    }
     v1 = 1;
 
     *(uint32_t *)((char *)v0 + 0) = v1;
@@ -59872,58 +59193,58 @@ int32_t tisp_hardware_reg_refresh(uintptr_t a0)
     v0 = *(uint32_t *)((char *)((char *)&lsc_wlut_flag));
 
     s1 = (uintptr_t *)&gamma_wlut_flag;
-    if (v0 == 0) { goto tisp_hardware_reg_refresh0x70; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t)s3 & 2;
+        v0 = (uintptr_t)s3 & 2;
 
-    int _bc_v0_6 = v0 != 0;
-    v0 = (uintptr_t *)&tisp_lsc_real_write_lut;
-    if (_bc_v0_6) { goto tisp_hardware_reg_refresh0x68; }
+        int _bc_v0_6 = v0 != 0;
+        v0 = (uintptr_t *)&tisp_lsc_real_write_lut;
+        if (LIFT_LIKELY(!_bc_v0_6)) {
 
-    if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[32] = regtrace_wlut_trace_regs[32] + 1; }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_real_write_lut)(0);
+            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[32] = regtrace_wlut_trace_regs[32] + 1; }
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_real_write_lut)(0);
 
-tisp_hardware_reg_refresh0x68:
-    *(uint32_t *)((char *)((char *)&lsc_wlut_flag)) = 0;
-    s1 = (uintptr_t *)&gamma_wlut_flag;
+        }
+        *(uint32_t *)((char *)((char *)&lsc_wlut_flag)) = 0;
+        s1 = (uintptr_t *)&gamma_wlut_flag;
 
-tisp_hardware_reg_refresh0x70:
+    }
     v0 = *(uint32_t *)((char *)((char *)&gamma_wlut_flag));
 
     s0 = (uintptr_t *)&clm_wlut_flag;
-    if (v0 == 0) { goto tisp_hardware_reg_refresh0x9c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t)s3 & 1024;
+        v0 = (uintptr_t)s3 & 1024;
 
-    int _bc_v0_12 = v0 != 0;
-    v0 = (uintptr_t *)&tisp_gamma_real_write_lut;
-    if (_bc_v0_12) { goto tisp_hardware_reg_refresh0x94; }
+        int _bc_v0_12 = v0 != 0;
+        v0 = (uintptr_t *)&tisp_gamma_real_write_lut;
+        if (LIFT_LIKELY(!_bc_v0_12)) {
 
-    if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[33] = regtrace_wlut_trace_regs[33] + 1; }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_real_write_lut)(0);
+            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[33] = regtrace_wlut_trace_regs[33] + 1; }
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_real_write_lut)(0);
 
-tisp_hardware_reg_refresh0x94:
-    *(uint32_t *)((char *)((char *)&gamma_wlut_flag)) = 0;
-    s0 = (uintptr_t *)&clm_wlut_flag;
+        }
+        *(uint32_t *)((char *)((char *)&gamma_wlut_flag)) = 0;
+        s0 = (uintptr_t *)&clm_wlut_flag;
 
-tisp_hardware_reg_refresh0x9c:
+    }
     v0 = *(uint32_t *)((char *)((char *)&clm_wlut_flag));
 
-    if (v0 == 0) { goto tisp_hardware_reg_refresh0xc0; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)&tisp_clm_real_write_lut;
-    /* OEM 0x1f6f0 `ext s3,s3,0x10,0x1` (: bit 16 = CLM TOP), not the full
-       word.  lsc uses `andi 0x2` (0x1f69c) and gamma `andi 0x400` (0x1f6c8);
-       those two already matched. */
-    if (((uintptr_t)s3 & 0x10000) != 0) { goto tisp_hardware_reg_refresh0xbc; }
+        v0 = (uintptr_t *)&tisp_clm_real_write_lut;
+        /* OEM 0x1f6f0 `ext s3,s3,0x10,0x1` (: bit 16 = CLM TOP), not the full
+           word.  lsc uses `andi 0x2` (0x1f69c) and gamma `andi 0x400` (0x1f6c8);
+           those two already matched. */
+        if (LIFT_LIKELY(!(((uintptr_t)s3 & 0x10000) != 0))) {
 
-    if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[34] = regtrace_wlut_trace_regs[34] + 1; }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_real_write_lut)(0);
+            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[34] = regtrace_wlut_trace_regs[34] + 1; }
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_real_write_lut)(0);
 
-tisp_hardware_reg_refresh0xbc:
-    *(uint32_t *)((char *)((char *)&clm_wlut_flag)) = 0;
+        }
+        *(uint32_t *)((char *)((char *)&clm_wlut_flag)) = 0;
 
-tisp_hardware_reg_refresh0xc0:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(68);
 
     /* OEM 0x1f714 `addiu s6,s2,6700` + 0x1f71c `lw v0,4(s6)` ->
@@ -59943,24 +59264,24 @@ tisp_hardware_reg_refresh0xc0:
        bank-0 object in s5 whenever the LSC1 snapshot was zero, which also
        corrupted the returned aggregate (fragment 50). */
     s5 = (uintptr_t)((char *)&gamma_wlut_flag_b1);
-    if (v0 == 0) { goto tisp_hardware_reg_refresh0xfc; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t)s3 & 2;
+        v0 = (uintptr_t)s3 & 2;
 
-    int _bc_v0_25 = v0 != 0;
-    v0 = (uintptr_t *)&tisp_lsc_real_write_lut;
-    if (_bc_v0_25) { goto tisp_hardware_reg_refresh0xf4; }
+        int _bc_v0_25 = v0 != 0;
+        v0 = (uintptr_t *)&tisp_lsc_real_write_lut;
+        if (LIFT_LIKELY(!_bc_v0_25)) {
 
-    if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[35] = regtrace_wlut_trace_regs[35] + 1; }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_real_write_lut)(1);
+            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[35] = regtrace_wlut_trace_regs[35] + 1; }
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lsc_real_write_lut)(1);
 
-tisp_hardware_reg_refresh0xf4:
-    *(uint32_t *)((char *)s6) = 0;
-    /* OEM 0x1f724 `addiu s5,s1,6692` + 0x1f748 `lw v0,4(s5)` ->
-       gamma_wlut_flag_b1 (.bss+6696), the a0 = 1 slot of 0x1f7d4. */
-    s5 = (uintptr_t)((char *)&gamma_wlut_flag_b1);
+        }
+        *(uint32_t *)((char *)s6) = 0;
+        /* OEM 0x1f724 `addiu s5,s1,6692` + 0x1f748 `lw v0,4(s5)` ->
+           gamma_wlut_flag_b1 (.bss+6696), the a0 = 1 slot of 0x1f7d4. */
+        s5 = (uintptr_t)((char *)&gamma_wlut_flag_b1);
 
-tisp_hardware_reg_refresh0xfc:
+    }
     v0 = *(uint32_t *)((char *)s5);
 
     /* OEM 0x1f750 `addiu s7,s0,6684` is the DELAY SLOT of the 0x1f74c
@@ -59968,39 +59289,39 @@ tisp_hardware_reg_refresh0xfc:
        clm_wlut_flag_b1.  Same MUST-FIX as s5 above (OEM 0x1f770 repeats
        the assignment on the fall-through path). */
     s7 = (uintptr_t)((char *)&clm_wlut_flag_b1);
-    if (v0 == 0) { goto tisp_hardware_reg_refresh0x128; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t)s3 & 1024;
+        v0 = (uintptr_t)s3 & 1024;
 
-    int _bc_v0_31 = v0 != 0;
-    v0 = (uintptr_t *)&tisp_gamma_real_write_lut;
-    if (_bc_v0_31) { goto tisp_hardware_reg_refresh0x120; }
+        int _bc_v0_31 = v0 != 0;
+        v0 = (uintptr_t *)&tisp_gamma_real_write_lut;
+        if (LIFT_LIKELY(!_bc_v0_31)) {
 
-    if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[36] = regtrace_wlut_trace_regs[36] + 1; }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_real_write_lut)(1);
+            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[36] = regtrace_wlut_trace_regs[36] + 1; }
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_gamma_real_write_lut)(1);
 
-tisp_hardware_reg_refresh0x120:
-    *(uint32_t *)((char *)s5) = 0;
-    /* OEM 0x1f750 `addiu s7,s0,6684` + `lw v0,4(s7)` ->
-       clm_wlut_flag_b1 (.bss+6688), the a0 = 1 slot of 0x1f7f8. */
-    s7 = (uintptr_t)((char *)&clm_wlut_flag_b1);
+        }
+        *(uint32_t *)((char *)s5) = 0;
+        /* OEM 0x1f750 `addiu s7,s0,6684` + `lw v0,4(s7)` ->
+           clm_wlut_flag_b1 (.bss+6688), the a0 = 1 slot of 0x1f7f8. */
+        s7 = (uintptr_t)((char *)&clm_wlut_flag_b1);
 
-tisp_hardware_reg_refresh0x128:
+    }
     v0 = *(uint32_t *)((char *)s7);
 
-    if (v0 == 0) { goto tisp_hardware_reg_refresh0x14c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)&tisp_clm_real_write_lut;
-    /* OEM 0x1f77c `ext s3,s3,0x10,0x1` (bank-1 CLM TOP), as above. */
-    if (((uintptr_t)s3 & 0x10000) != 0) { goto tisp_hardware_reg_refresh0x148; }
+        v0 = (uintptr_t *)&tisp_clm_real_write_lut;
+        /* OEM 0x1f77c `ext s3,s3,0x10,0x1` (bank-1 CLM TOP), as above. */
+        if (LIFT_LIKELY(!(((uintptr_t)s3 & 0x10000) != 0))) {
 
-    if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[37] = regtrace_wlut_trace_regs[37] + 1; }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_real_write_lut)(1);
+            if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[3] = regtrace_wlut_trace_regs[3] + 1; regtrace_wlut_trace_regs[37] = regtrace_wlut_trace_regs[37] + 1; }
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_clm_real_write_lut)(1);
 
-tisp_hardware_reg_refresh0x148:
-    *(uint32_t *)((char *)s7) = 0;
+        }
+        *(uint32_t *)((char *)s7) = 0;
 
-tisp_hardware_reg_refresh0x14c:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_get_wlut_times)(0, (uintptr_t)&lsc_wlut_flag); /* OEM 0x1f7a0 addiu a1,s2,6700; jalr target resolved by relocation */
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_lsc_get_wlut_times)(1, (uintptr_t)&lsc_wlut_flag_b1); /* OEM 0x1f7b0 addiu a1,a1,6704; jalr target resolved by relocation */
@@ -60016,27 +59337,28 @@ tisp_hardware_reg_refresh0x14c:
     v1 = *(uint32_t *)((char *)((char *)&lsc_wlut_flag));
 
     v0 = 1;
-    if (v1 != 0) { goto tisp_hardware_reg_refresh0x1f4; }
+    if (LIFT_LIKELY(v1 == 0)) {
 
-    v1 = *(uint32_t *)((char *)s6);
+        v1 = *(uint32_t *)((char *)s6);
 
-    int _bc_v1_48 = v1 != 0;
-    v1 = *(uint32_t *)((char *)((char *)&gamma_wlut_flag));
-    if (_bc_v1_48) { goto tisp_hardware_reg_refresh0x1f4; }
+        int _bc_v1_48 = v1 != 0;
+        v1 = *(uint32_t *)((char *)((char *)&gamma_wlut_flag));
+        if (_bc_v1_48) { goto tisp_hardware_reg_refresh0x1f4; }
 
-    if (v1 != 0) { goto tisp_hardware_reg_refresh0x1f4; }
+        if (v1 != 0) { goto tisp_hardware_reg_refresh0x1f4; }
 
-    v1 = *(uint32_t *)((char *)s5);
+        v1 = *(uint32_t *)((char *)s5);
 
-    int _bc_v1_51 = v1 != 0;
-    v1 = *(uint32_t *)((char *)((char *)&clm_wlut_flag));
-    if (_bc_v1_51) { goto tisp_hardware_reg_refresh0x1f4; }
+        int _bc_v1_51 = v1 != 0;
+        v1 = *(uint32_t *)((char *)((char *)&clm_wlut_flag));
+        if (_bc_v1_51) { goto tisp_hardware_reg_refresh0x1f4; }
 
-    if (v1 != 0) { goto tisp_hardware_reg_refresh0x1f4; }
+        if (v1 != 0) { goto tisp_hardware_reg_refresh0x1f4; }
 
-    v0 = *(uint32_t *)((char *)s7);
-    v0 = 0 < v0;
+        v0 = *(uint32_t *)((char *)s7);
+        v0 = 0 < v0;
 
+    }
 tisp_hardware_reg_refresh0x1f4:
     *(uint32_t *)((char *)s4 + 0) = v0;
     if (regtrace_isr_wlut_trace) { regtrace_wlut_trace_regs[5] = (uint32_t)(uintptr_t)(v0); if (v0 != 0) { regtrace_wlut_trace_regs[4] = regtrace_wlut_trace_regs[4] + 1; regtrace_wlut_trace_regs[38] = regtrace_wlut_trace_regs[38] + 1; } else { regtrace_wlut_trace_regs[39] = regtrace_wlut_trace_regs[39] + 1; } v1 = (uint32_t *)((char *)s4 + 0); regtrace_wlut_trace_regs[30] = (uint32_t)(uintptr_t)(*v1); if (*v1 != 0) { regtrace_wlut_trace_regs[31] = regtrace_wlut_trace_regs[31] + 1; } }
@@ -60646,37 +59968,38 @@ int64_t tisp_event_process(uint32_t a0)
     v0 = -512;
 
     a2 = (uint32_t *)&__param_str_isp_dual_buf;
-    if (v1 != v0) { goto tisp_event_process0x94; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_68, t40_pf_69, 91, t40_pf_69, 91); }
+        local_10 = (uint32_t *)&__param_str_isp_dual_buf;
+        { __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_68, t40_pf_69, 91, t40_pf_69, 91); }
 
+        v0 = 0;
+        goto tisp_event_process0x118;
+
+    }
     v0 = 0;
-    goto tisp_event_process0x118;
+    if (LIFT_LIKELY(v1 != 0)) {
 
-tisp_event_process0x94:
-    v0 = 0;
-    if (v1 == 0) { goto tisp_event_process0x118; }
+        s1 = (uintptr_t)s4 << 2;
+        s1 = (uintptr_t *)&isp_memopt + (uintptr_t)s1;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s1, &local_20);
 
-    s1 = (uintptr_t)s4 << 2;
-    s1 = (uintptr_t *)&isp_memopt + (uintptr_t)s1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s1, &local_20);
+        s0 = *(uint32_t *)((char *)s0 + 2896);
+        v0 = s3 + 2896;
+        s5 = (uintptr_t)&private_spin_unlock_irqrestore;
+        v0 = (uintptr_t)s2 + (uintptr_t)v0;
 
-    s0 = *(uint32_t *)((char *)s0 + 2896);
-    v0 = s3 + 2896;
-    s5 = (uintptr_t)&private_spin_unlock_irqrestore;
-    v0 = (uintptr_t)s2 + (uintptr_t)v0;
+        s5 = (uintptr_t)&private_spin_unlock_irqrestore;
+        if (s0 != v0) { goto tisp_event_process0x140; }
 
-    s5 = (uintptr_t)&private_spin_unlock_irqrestore;
-    if (s0 != v0) { goto tisp_event_process0x140; }
+        local_10 = (uint32_t *)&__param_str_isp_dual_buf;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC2, &__param_str_isp_dual_buf, 99);
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, &LC2, &__param_str_isp_dual_buf, 99);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s1, local_20);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(s1, local_20);
+        v0 = -1;
 
-    v0 = -1;
-
+    }
 tisp_event_process0x118:
     return (int64_t)v0;
 
@@ -60696,14 +60019,14 @@ tisp_event_process0x140:
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     v0 = *(uint32_t *)((char *)v0 + 0);
 
-    if (v0 == 0) { goto tisp_event_process0x1c8; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    t0 = *(uint32_t *)((char *)(s0) + 40);
-    t0 = *(uint32_t *)((char *)(s0) + 32);
-    local_10 = t0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(*(uint32_t *)((char *)(s0) + 16), *(uint32_t *)((char *)(s0) + 20), *(uint32_t *)((char *)(s0) + 24), *(uint32_t *)((char *)(s0) + 28));
+        t0 = *(uint32_t *)((char *)(s0) + 40);
+        t0 = *(uint32_t *)((char *)(s0) + 32);
+        local_10 = t0;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)regtrace_unresolved_jalr)(*(uint32_t *)((char *)(s0) + 16), *(uint32_t *)((char *)(s0) + 20), *(uint32_t *)((char *)(s0) + 24), *(uint32_t *)((char *)(s0) + 28));
 
-tisp_event_process0x1c8:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__private_spin_lock_irqsave)(s1, &local_20);
 
     s3 = s3 + 2904;
@@ -61460,14 +60783,14 @@ static int32_t t40_ae_sensor_inform_unlocked(uint32_t a0, uintptr_t a1, uintptr_
     v0 = v0 < s5;
 
     a2 = 10;
-    if (v0 == 0) { goto tisp_ae_sensor_inform0xa0; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    s5 = *(uint32_t *)((char *)(s0) + 0);
-    v0 = (uintptr_t *)(uintptr_t)tisp_math_exp2((int32_t)(uintptr_t)s6, 16, 10);   /* T40-ARGS (OEM 0x21f28): clamp ctx0[1] (max again Q10) to the sensor maximum */
+        s5 = *(uint32_t *)((char *)(s0) + 0);
+        v0 = (uintptr_t *)(uintptr_t)tisp_math_exp2((int32_t)(uintptr_t)s6, 16, 10);   /* T40-ARGS (OEM 0x21f28): clamp ctx0[1] (max again Q10) to the sensor maximum */
 
-    *(uint32_t *)((char *)s5 + 4) = v0;
+        *(uint32_t *)((char *)s5 + 4) = v0;
 
-tisp_ae_sensor_inform0xa0:
+    }
     v1 = *(uint32_t *)((char *)s0 + 0);
     v0 = 1024;
     a1 = (uint32_t *)sensor_info;
@@ -61525,40 +60848,40 @@ tisp_ae_sensor_inform0xa0:
     v0 = 1;
 
     a2 = 10;
-    if (a0 != v0) { goto tisp_ae_sensor_inform0x200; }
+    if (LIFT_LIKELY(a0 == v0)) {
 
-    s7 = *(uint32_t *)((char *)sensor_info + 108);
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 32) = (*(uint32_t *)((char *)sensor_info + 104));
-    s6 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 36);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(s7, 16, 10);
+        s7 = *(uint32_t *)((char *)sensor_info + 108);
+        *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 32) = (*(uint32_t *)((char *)sensor_info + 104));
+        s6 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 36);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(s7, 16, 10);
 
-    v0 = v0 < s6;
+        v0 = v0 < s6;
 
-    a2 = 10;
-    if (v0 == 0) { goto tisp_ae_sensor_inform0x1c8; }
+        a2 = 10;
+        if (LIFT_LIKELY(v0 != 0)) {
 
-    s6 = *(uint32_t *)((char *)(s0) + 0);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(s7, 16, 10);
+            s6 = *(uint32_t *)((char *)(s0) + 0);
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_math_exp2)(s7, 16, 10);
 
-    *(uint32_t *)((char *)s6 + 36) = v0;
+            *(uint32_t *)((char *)s6 + 36) = v0;
 
-tisp_ae_sensor_inform0x1c8:
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    v0 = 1024;
-    a1 = (uint32_t *)sensor_info;
-    *(uint32_t *)((char *)v1 + 40) = v0;
-    v1 = 108;
-    a2 = (uintptr_t)s2 * (uintptr_t)v1;
-    a0 = *(uint32_t *)((char *)s0 + 0);
-    v1 = (uintptr_t *)sensor_info;
-    v1 = *(uint32_t *)((char *)sensor_info + 100);
-    *(uint32_t *)((char *)a0 + 48) = v1;
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    *(uint32_t *)((char *)v1 + 52) = v0;
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    *(uint32_t *)((char *)v1 + 56) = v0;
+        }
+        v1 = *(uint32_t *)((char *)s0 + 0);
+        v0 = 1024;
+        a1 = (uint32_t *)sensor_info;
+        *(uint32_t *)((char *)v1 + 40) = v0;
+        v1 = 108;
+        a2 = (uintptr_t)s2 * (uintptr_t)v1;
+        a0 = *(uint32_t *)((char *)s0 + 0);
+        v1 = (uintptr_t *)sensor_info;
+        v1 = *(uint32_t *)((char *)sensor_info + 100);
+        *(uint32_t *)((char *)a0 + 48) = v1;
+        v1 = *(uint32_t *)((char *)s0 + 0);
+        *(uint32_t *)((char *)v1 + 52) = v0;
+        v1 = *(uint32_t *)((char *)s0 + 0);
+        *(uint32_t *)((char *)v1 + 56) = v0;
 
-tisp_ae_sensor_inform0x200:
+    }
     v0 = *(uint32_t *)((char *)s0 + 0);
     a1 = (uint32_t *)&LC15;
     v0 = *(uint32_t *)((char *)v0 + 32);
@@ -61844,28 +61167,28 @@ tisp_ae_par_calc0x208:
     a2 = *(uint32_t *)((char *)s5 + 0);
     a1 = *(uint32_t *)((char *)s5 + 4);
 
-    if (a2 == a1) { goto tisp_ae_par_calc0x228; }
+    if (LIFT_LIKELY(a2 != a1)) {
 
-    v0 = (uintptr_t *)((uintptr_t)v0 + 1);   /* T40-PTRSTEP: byte add (OEM addiu) */
-    v0 = (uintptr_t)v0 & 255;
+        v0 = (uintptr_t *)((uintptr_t)v0 + 1);   /* T40-PTRSTEP: byte add (OEM addiu) */
+        v0 = (uintptr_t)v0 & 255;
 
-    s5 = s5 + 4;
-    if (v0 != a0) { { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x208"); else { __lg--; goto tisp_ae_par_calc0x208; } } }
+        s5 = s5 + 4;
+        if (v0 != a0) { { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x208"); else { __lg--; goto tisp_ae_par_calc0x208; } } }
 
-tisp_ae_par_calc0x228:
+    }
     v0 = 14;
 
     int _bc_v1_25 = v1 != v0;
     v0 = local_18;
-    if (_bc_v1_25) { goto tisp_ae_par_calc0x24c; }
+    if (LIFT_LIKELY(!_bc_v1_25)) {
 
-    a0 = *(uint32_t *)((char *)s6 + 100);
-    v0 = *(uint32_t *)((char *)s6 + 96);
-    v0 = (uintptr_t)v0 ^ a0;
-    a0 = 15;
-    v0 = local_18;
+        a0 = *(uint32_t *)((char *)s6 + 100);
+        v0 = *(uint32_t *)((char *)s6 + 96);
+        v0 = (uintptr_t)v0 ^ a0;
+        a0 = 15;
+        v0 = local_18;
 
-tisp_ae_par_calc0x24c:
+    }
     s3 = (uintptr_t)s3 + (uintptr_t)v0;
 
     v0 = *(uint32_t *)((char *)s3 + 0);
@@ -61879,17 +61202,18 @@ tisp_ae_par_calc0x268:
     v0 = *(uint32_t *)((char *)s0 + 4);
     v0 = *(uint16_t *)((char *)v0 + 6);
 
-    if (v0 != 0) { goto tisp_ae_par_calc0x294; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    a0 = *(uint32_t *)((char *)v1 + 16);
-    a1 = v0 < a0;
+        v1 = *(uint32_t *)((char *)s0 + 0);
+        v0 = *(uint32_t *)((char *)s1 + 0);
+        a0 = *(uint32_t *)((char *)v1 + 16);
+        a1 = v0 < a0;
 
-    if (a1 == 0) { goto tisp_ae_par_calc0x320; }
+        if (a1 == 0) { goto tisp_ae_par_calc0x320; }
 
-    *(uint32_t *)((char *)s1 + 0) = a0;
+        *(uint32_t *)((char *)s1 + 0) = a0;
 
+    }
 tisp_ae_par_calc0x294:
     v1 = *(uint32_t *)((char *)s0 + 0);
     v0 = *(uint32_t *)((char *)s1 + 4);
@@ -61921,12 +61245,12 @@ tisp_ae_par_calc0x2d8:
 tisp_ae_par_calc0x304:
     a0 = t1 < v0;
 
-    if (a0 == 0) { goto tisp_ae_par_calc0x318; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    *(uint32_t *)((char *)v1 + 0) = t1;
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x188"); else { __lg--; goto tisp_ae_par_calc0x188; } }
+        *(uint32_t *)((char *)v1 + 0) = t1;
+        { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x188"); else { __lg--; goto tisp_ae_par_calc0x188; } }
 
-tisp_ae_par_calc0x318:
+    }
     *(uint32_t *)((char *)v1 + 0) = v0;
     { if (__lg == 0U) regtrace_loopguard("tisp_ae_par_calc", "0x188"); else { __lg--; goto tisp_ae_par_calc0x188; } }
 
@@ -62263,21 +61587,22 @@ int64_t tisp_ae_params_refresh(uintptr_t a0, uint32_t a1, uint32_t a2)
     v0 = *(uint32_t *)((char *)s1 + 156);
     v0 = *(uint8_t *)((char *)v0 + 0);
 
-    if (v0 != 0) { goto tisp_ae_params_refresh0x1f8; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = *(uint32_t *)((char *)s1 + 172);
-    a0 = *(uint8_t *)((char *)v0 + 0);
-    v0 = 1;
+        v0 = *(uint32_t *)((char *)s1 + 172);
+        a0 = *(uint8_t *)((char *)v0 + 0);
+        v0 = 1;
 
-    a2 = 24;
-    if (a0 != v0) { goto tisp_ae_params_refresh0x1f8; }
+        a2 = 24;
+        if (a0 != v0) { goto tisp_ae_params_refresh0x1f8; }
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 272), (void *)(uintptr_t)(s2 + 272), a2);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 272), (void *)(uintptr_t)(s2 + 272), a2);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 296), (void *)(uintptr_t)(s2 + 296), 10);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 296), (void *)(uintptr_t)(s2 + 296), 10);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 308), (void *)(uintptr_t)(s2 + 308), 60);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 308), (void *)(uintptr_t)(s2 + 308), 60);
 
+    }
 tisp_ae_params_refresh0x1f8:
     *(uint8_t *)((char *)(*(uint32_t *)((char *)(s1) + 156)) + 0) = 0;
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 368), (void *)(uintptr_t)s7, 80);
@@ -62415,21 +61740,22 @@ tisp_ae_params_refresh0x600:
     v0 = *(uint32_t *)((char *)s1 + 156);
     v0 = *(uint8_t *)((char *)v0 + 0);
 
-    if (v0 != 0) { goto tisp_ae_params_refresh0x688; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = *(uint32_t *)((char *)s1 + 172);
-    a0 = *(uint8_t *)((char *)v0 + 0);
-    v0 = 1;
+        v0 = *(uint32_t *)((char *)s1 + 172);
+        a0 = *(uint8_t *)((char *)v0 + 0);
+        v0 = 1;
 
-    a2 = 24;
-    if (a0 != v0) { goto tisp_ae_params_refresh0x688; }
+        a2 = 24;
+        if (a0 != v0) { goto tisp_ae_params_refresh0x688; }
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 272), (void *)(uintptr_t)(s2 + 272), a2);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 272), (void *)(uintptr_t)(s2 + 272), a2);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 296), (void *)(uintptr_t)(s2 + 296), 10);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 296), (void *)(uintptr_t)(s2 + 296), 10);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 308), (void *)(uintptr_t)(s2 + 308), 60);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 308), (void *)(uintptr_t)(s2 + 308), 60);
 
+    }
 tisp_ae_params_refresh0x688:
     *(uint8_t *)((char *)(*(uint32_t *)((char *)(s1) + 156)) + 0) = 0;
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 368), (void *)(uintptr_t)s7, 80);
@@ -62654,14 +61980,14 @@ tisp_ae_set_hardware_param0x64:
     a1 = 1;
 
     s0 = (uintptr_t *)&system_reg_write;
-    if (a2 != a1) { goto tisp_ae_set_hardware_param0x8c; }
+    if (LIFT_LIKELY(a2 == a1)) {
 
-    a1 = *(uint32_t *)((char *)a0 + 64);
-    a1 = *(uint8_t *)((char *)a1 + 0);
+        a1 = *(uint32_t *)((char *)a0 + 64);
+        a1 = *(uint8_t *)((char *)a1 + 0);
 
-    if (a1 == 0) { goto tisp_ae_set_hardware_param0xb4; }
+        if (a1 == 0) { goto tisp_ae_set_hardware_param0xb4; }
 
-tisp_ae_set_hardware_param0x8c:
+    }
     a1 = *(uint32_t *)((char *)a0 + 184);
     a2 = *(uint8_t *)((char *)a1 + 0);
     a1 = 1;
@@ -65265,15 +64591,15 @@ int32_t tisp_ae_main_s_min(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     v0 = (uintptr_t *)(uintptr_t)isp_printf(0, (const char *)(uintptr_t)a1, (uintptr_t)a2, (uintptr_t)a3, (uintptr_t)s0, (uintptr_t)s5);  /* #1138: OEM 0x2aa70 jalr: a2 = a0, a3 = a1, 16(sp) = a2, 20(sp) = a3 */
 
     v1 = local_18;
-    if (s2 == 0) { goto tisp_ae_main_s_min0xa4; }
+    if (LIFT_LIKELY(s2 != 0)) {
 
-    v0 = v1 < s2;
+        v0 = v1 < s2;
 
-    int _bc_v0_6 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_ae_main_ctrls;
-    if (_bc_v0_6) { goto tisp_ae_main_s_min0x190; }
+        int _bc_v0_6 = v0 == 0;
+        v0 = (uintptr_t *)&tisp_ae_main_ctrls;
+        if (_bc_v0_6) { goto tisp_ae_main_s_min0x190; }
 
-tisp_ae_main_s_min0xa4:
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC33))); isp_printf(0, t40_1146_175, s2, v1); });
 
 tisp_ae_main_s_min0xbc:
@@ -65281,13 +64607,13 @@ tisp_ae_main_s_min0xbc:
 
     int _bc_v0_9 = v0 != 0;
     v0 = s8 < s1;
-    if (_bc_v0_9) { goto tisp_ae_main_s_min0xd0; }
+    if (LIFT_LIKELY(!_bc_v0_9)) {
 
-    int _bc_v0_10 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_ae_main_ctrls;
-    if (_bc_v0_10) { goto tisp_ae_main_s_min0x198; }
+        int _bc_v0_10 = v0 == 0;
+        v0 = (uintptr_t *)&tisp_ae_main_ctrls;
+        if (_bc_v0_10) { goto tisp_ae_main_s_min0x198; }
 
-tisp_ae_main_s_min0xd0:
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC34))); isp_printf(0, t40_1146_176, s1, s8); });
 
 tisp_ae_main_s_min0xe8:
@@ -65300,13 +64626,13 @@ tisp_ae_main_s_min0xe8:
     if (v1 != v0) { goto tisp_ae_main_s_min0x154; }
 
     v0 = s7 < s0;
-    if (s0 == 0) { goto tisp_ae_main_s_min0x110; }
+    if (LIFT_LIKELY(s0 != 0)) {
 
-    int _bc_v0_16 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_ae_main_ctrls;
-    if (_bc_v0_16) { goto tisp_ae_main_s_min0x1a0; }
+        int _bc_v0_16 = v0 == 0;
+        v0 = (uintptr_t *)&tisp_ae_main_ctrls;
+        if (_bc_v0_16) { goto tisp_ae_main_s_min0x1a0; }
 
-tisp_ae_main_s_min0x110:
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC35))); isp_printf(0, t40_1146_177, s0, s7); });
 
 tisp_ae_main_s_min0x128:
@@ -65314,13 +64640,13 @@ tisp_ae_main_s_min0x128:
 
     int _bc_v0_19 = v0 != 0;
     v0 = s6 < s5;
-    if (_bc_v0_19) { goto tisp_ae_main_s_min0x13c; }
+    if (LIFT_LIKELY(!_bc_v0_19)) {
 
-    int _bc_v0_20 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_ae_main_ctrls;
-    if (_bc_v0_20) { goto tisp_ae_main_s_min0x1a8; }
+        int _bc_v0_20 = v0 == 0;
+        v0 = (uintptr_t *)&tisp_ae_main_ctrls;
+        if (_bc_v0_20) { goto tisp_ae_main_s_min0x1a8; }
 
-tisp_ae_main_s_min0x13c:
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC36))); isp_printf(0, t40_1146_178, s5, s6); });
 
 tisp_ae_main_s_min0x154:
@@ -65563,15 +64889,15 @@ int32_t tisp_ae_sec_s_min(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
     v0 = (uintptr_t *)(uintptr_t)isp_printf(0, (const char *)(uintptr_t)a1, (uintptr_t)a2, (uintptr_t)a3, (uintptr_t)s0, (uintptr_t)s5);  /* #1138: OEM 0x2bbb0 jalr: a2 = a0, a3 = a1, 16(sp) = a2, 20(sp) = a3 */
 
     v1 = local_18;
-    if (s2 == 0) { goto tisp_ae_sec_s_min0xa4; }
+    if (LIFT_LIKELY(s2 != 0)) {
 
-    v0 = v1 < s2;
+        v0 = v1 < s2;
 
-    int _bc_v0_6 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_ae_sec_ctrls;
-    if (_bc_v0_6) { goto tisp_ae_sec_s_min0x190; }
+        int _bc_v0_6 = v0 == 0;
+        v0 = (uintptr_t *)&tisp_ae_sec_ctrls;
+        if (_bc_v0_6) { goto tisp_ae_sec_s_min0x190; }
 
-tisp_ae_sec_s_min0xa4:
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC33))); isp_printf(0, t40_1146_175, s2, v1); });
 
 tisp_ae_sec_s_min0xbc:
@@ -65579,13 +64905,13 @@ tisp_ae_sec_s_min0xbc:
 
     int _bc_v0_9 = v0 != 0;
     v0 = s8 < s1;
-    if (_bc_v0_9) { goto tisp_ae_sec_s_min0xd0; }
+    if (LIFT_LIKELY(!_bc_v0_9)) {
 
-    int _bc_v0_10 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_ae_sec_ctrls;
-    if (_bc_v0_10) { goto tisp_ae_sec_s_min0x198; }
+        int _bc_v0_10 = v0 == 0;
+        v0 = (uintptr_t *)&tisp_ae_sec_ctrls;
+        if (_bc_v0_10) { goto tisp_ae_sec_s_min0x198; }
 
-tisp_ae_sec_s_min0xd0:
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC34))); isp_printf(0, t40_1146_176, s1, s8); });
 
 tisp_ae_sec_s_min0xe8:
@@ -65598,13 +64924,13 @@ tisp_ae_sec_s_min0xe8:
     if (v1 != v0) { goto tisp_ae_sec_s_min0x154; }
 
     v0 = s7 < s0;
-    if (s0 == 0) { goto tisp_ae_sec_s_min0x110; }
+    if (LIFT_LIKELY(s0 != 0)) {
 
-    int _bc_v0_16 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_ae_sec_ctrls;
-    if (_bc_v0_16) { goto tisp_ae_sec_s_min0x1a0; }
+        int _bc_v0_16 = v0 == 0;
+        v0 = (uintptr_t *)&tisp_ae_sec_ctrls;
+        if (_bc_v0_16) { goto tisp_ae_sec_s_min0x1a0; }
 
-tisp_ae_sec_s_min0x110:
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC35))); isp_printf(0, t40_1146_177, s0, s7); });
 
 tisp_ae_sec_s_min0x128:
@@ -65612,13 +64938,13 @@ tisp_ae_sec_s_min0x128:
 
     int _bc_v0_19 = v0 != 0;
     v0 = s6 < s5;
-    if (_bc_v0_19) { goto tisp_ae_sec_s_min0x13c; }
+    if (LIFT_LIKELY(!_bc_v0_19)) {
 
-    int _bc_v0_20 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_ae_sec_ctrls;
-    if (_bc_v0_20) { goto tisp_ae_sec_s_min0x1a8; }
+        int _bc_v0_20 = v0 == 0;
+        v0 = (uintptr_t *)&tisp_ae_sec_ctrls;
+        if (_bc_v0_20) { goto tisp_ae_sec_s_min0x1a8; }
 
-tisp_ae_sec_s_min0x13c:
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC36))); isp_printf(0, t40_1146_178, s5, s6); });
 
 tisp_ae_sec_s_min0x154:
@@ -66265,21 +65591,21 @@ int64_t tisp_af_params_refresh(uintptr_t a0, uint32_t a1, uint32_t a2)
     v0 = *(uint8_t *)((char *)v0 + 0);
 
     a2 = 21;
-    if (v0 != 0) { goto tisp_af_params_refresh0x90; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = *(uint32_t *)((char *)s3 + 28);
-    v0 = *(uint8_t *)((char *)v0 + 0);
+        v0 = *(uint32_t *)((char *)s3 + 28);
+        v0 = *(uint8_t *)((char *)v0 + 0);
 
-    a1 = s2 + 80;
-    if (v0 != 0) { goto tisp_af_params_refresh0x94; }
+        a1 = s2 + 80;
+        if (v0 != 0) { goto tisp_af_params_refresh0x94; }
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 504), (void *)(uintptr_t)(s2 + 504), 60);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 504), (void *)(uintptr_t)(s2 + 504), 60);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 564), (void *)(uintptr_t)(s2 + 564), 16);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 564), (void *)(uintptr_t)(s2 + 564), 16);
 
-    a2 = 21;
+        a2 = 21;
 
-tisp_af_params_refresh0x90:
+    }
     a1 = s2 + 80;
 
 tisp_af_params_refresh0x94:
@@ -66388,12 +65714,12 @@ tisp_af_params_refresh0x94:
     a0 = (uintptr_t)v1 & 1;
 
     v0 = *(uint16_t *)((char *)(v0) + 0);
-    if (a0 == 0) { goto tisp_af_params_refresh0x394; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v1 = v1 - 1;
-    v1 = (uintptr_t)v1 & 65535;
+        v1 = v1 - 1;
+        v1 = (uintptr_t)v1 & 65535;
 
-tisp_af_params_refresh0x394:
+    }
     a0 = 0;
 
 tisp_af_params_refresh0x398:
@@ -66412,11 +65738,12 @@ tisp_af_params_refresh0x398:
 
     int _bc_v1_66 = v1 == 0;
     v1 = 0;
-    if (_bc_v1_66) { goto tisp_af_params_refresh0x3cc; }
+    if (LIFT_LIKELY(!_bc_v1_66)) {
 
-    v0 = v0 - 1;
-    v0 = (uintptr_t)v0 & 65535;
+        v0 = v0 - 1;
+        v0 = (uintptr_t)v0 & 65535;
 
+    }
 tisp_af_params_refresh0x3cc:
     a0 = v1 < a1;
 
@@ -66698,74 +66025,74 @@ tisp_af_set_hardware_param0x8c:
     a0 = s0 - 196;
 
     s1 = (uintptr_t *)&system_reg_write;
-    if (a1 != 0) { goto tisp_af_set_hardware_param0x3e8; }
+    if (LIFT_LIKELY(a1 == 0)) {
 
-    a1 = 1;
+        a1 = 1;
 
-    *(uint8_t *)((char *)v0 + 0) = a1;
-    v0 = *(uint16_t *)((char *)s7 + 6);
-    a1 = *(uint16_t *)((char *)s7 + 4);
-    local_fc = t9;
-    v0 = (uintptr_t)v0 << 28;
-    a1 = a1 << 16;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint16_t *)((char *)s7 + 0);
-    local_f8 = t1;
-    local_f4 = t2;
-    v0 = (uintptr_t)v0 | a1;
-    a1 = *(uint16_t *)((char *)s7 + 2);
-    local_f0 = t3;
-    local_ec = t4;
-    a1 = a1 << 12;
-    a1 = (uintptr_t)v0 | a1;
-    local_e8 = t5;
-    local_e4 = t6;
-    local_e0 = t7;
-    local_dc = t8;
-    local_d8 = t0;
-    local_d4 = v1;
-    local_d0 = a2;
+        *(uint8_t *)((char *)v0 + 0) = a1;
+        v0 = *(uint16_t *)((char *)s7 + 6);
+        a1 = *(uint16_t *)((char *)s7 + 4);
+        local_fc = t9;
+        v0 = (uintptr_t)v0 << 28;
+        a1 = a1 << 16;
+        v0 = (uintptr_t)v0 | a1;
+        a1 = *(uint16_t *)((char *)s7 + 0);
+        local_f8 = t1;
+        local_f4 = t2;
+        v0 = (uintptr_t)v0 | a1;
+        a1 = *(uint16_t *)((char *)s7 + 2);
+        local_f0 = t3;
+        local_ec = t4;
+        a1 = a1 << 12;
+        a1 = (uintptr_t)v0 | a1;
+        local_e8 = t5;
+        local_e4 = t6;
+        local_e0 = t7;
+        local_dc = t8;
+        local_d8 = t0;
+        local_d4 = v1;
+        local_d0 = a2;
 
-    local_cc = a3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, (uintptr_t)a1); /* OEM 0x2ce8c: a0 = s0-196, a1 = composed lhu fields */
+        local_cc = a3;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, (uintptr_t)a1); /* OEM 0x2ce8c: a0 = s0-196, a1 = composed lhu fields */
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_cc, a1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_cc, a1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_14, a1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_14, a1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_18, a1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_18, a1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_1c, a1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_1c, a1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_20, a1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_20, a1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_24, a1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_24, a1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_28, a1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_28, a1);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_2c, *(uint16_t *)((char *)(s7) + 36));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_2c, *(uint16_t *)((char *)(s7) + 36));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_30, ((*(uint16_t *)((char *)(s7) + 44)) << 24) | ((*(uint16_t *)((char *)(s7) + 42)) << 16) | (*(uint16_t *)((char *)(s7) + 38)) | ((*(uint16_t *)((char *)(s7) + 40)) << 8));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_30, ((*(uint16_t *)((char *)(s7) + 44)) << 24) | ((*(uint16_t *)((char *)(s7) + 42)) << 16) | (*(uint16_t *)((char *)(s7) + 38)) | ((*(uint16_t *)((char *)(s7) + 40)) << 8));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_34, ((*(uint16_t *)((char *)(s7) + 52)) << 24) | ((*(uint16_t *)((char *)(s7) + 50)) << 16) | (*(uint16_t *)((char *)(s7) + 46)) | ((*(uint16_t *)((char *)(s7) + 48)) << 8));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_34, ((*(uint16_t *)((char *)(s7) + 52)) << 24) | ((*(uint16_t *)((char *)(s7) + 50)) << 16) | (*(uint16_t *)((char *)(s7) + 46)) | ((*(uint16_t *)((char *)(s7) + 48)) << 8));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_38, ((*(uint16_t *)((char *)(s7) + 60)) << 24) | ((*(uint16_t *)((char *)(s7) + 58)) << 16) | (*(uint16_t *)((char *)(s7) + 54)) | ((*(uint16_t *)((char *)(s7) + 56)) << 8));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_38, ((*(uint16_t *)((char *)(s7) + 60)) << 24) | ((*(uint16_t *)((char *)(s7) + 58)) << 16) | (*(uint16_t *)((char *)(s7) + 54)) | ((*(uint16_t *)((char *)(s7) + 56)) << 8));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_d0, ((*(uint16_t *)((char *)(s7) + 66)) << 16) | ((*(uint16_t *)((char *)(s7) + 64)) << 8) | (*(uint16_t *)((char *)(s7) + 62)), local_d0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_d0, ((*(uint16_t *)((char *)(s7) + 66)) << 16) | ((*(uint16_t *)((char *)(s7) + 64)) << 8) | (*(uint16_t *)((char *)(s7) + 62)), local_d0);
 
-    t9 = local_fc;
-    t1 = local_f8;
-    t2 = local_f4;
-    t3 = local_f0;
-    t4 = local_ec;
-    t5 = local_e8;
-    t6 = local_e4;
-    t7 = local_e0;
-    t8 = local_dc;
-    t0 = local_d8;
-    v1 = local_d4;
+        t9 = local_fc;
+        t1 = local_f8;
+        t2 = local_f4;
+        t3 = local_f0;
+        t4 = local_ec;
+        t5 = local_e8;
+        t6 = local_e4;
+        t7 = local_e0;
+        t8 = local_dc;
+        t0 = local_d8;
+        v1 = local_d4;
 
-tisp_af_set_hardware_param0x3e8:
+    }
     v0 = *(uint16_t *)((char *)s7 + 70);
     a0 = *(uint8_t *)((char *)s2 + 4);
     a3 = *(uint16_t *)((char *)s7 + 68);
@@ -67134,19 +66461,19 @@ char* tisp_af_dn_params_refresh(uint32_t a0)
     uint32_t *v1 = 0;
 
     s1 = a0;
-    if (a0 != 0) { goto tisp_af_dn_params_refresh0x34; }
+    if (LIFT_LIKELY(a0 == 0)) {
 
-    v0 = (uintptr_t *)&isp_memopt;
-    s0 = (uintptr_t *)&isp_memopt;
-    a2 = (uint32_t *)&sclk_name;
+        v0 = (uintptr_t *)&isp_memopt;
+        s0 = (uintptr_t *)&isp_memopt;
+        a2 = (uint32_t *)&sclk_name;
 
-    v1 = *(uint32_t *)((char *)((char *)&stMainAfOuter));
-    s0 = s0 + 15212;
+        v1 = *(uint32_t *)((char *)((char *)&stMainAfOuter));
+        s0 = s0 + 15212;
 
-    a2 = (uintptr_t)t40_af_inter_ori[0];   /* #140: OEM stMainAfInterOri (.data+0xd24c); the lift used &sclk_name - 11668 */
-    goto tisp_af_dn_params_refresh0x4c;
+        a2 = (uintptr_t)t40_af_inter_ori[0];   /* #140: OEM stMainAfInterOri (.data+0xd24c); the lift used &sclk_name - 11668 */
+        goto tisp_af_dn_params_refresh0x4c;
 
-tisp_af_dn_params_refresh0x34:
+    }
     v0 = (uintptr_t *)&isp_memopt;
     v1 = *(uint32_t *)((char *)((char *)&stSecAfOuter));
     s0 = (uintptr_t *)&isp_memopt;
@@ -67167,13 +66494,13 @@ tisp_af_dn_params_refresh0x4c:
 
     int _bc_v1_9 = v1 != v0;
     v0 = (uintptr_t *)&tisp_af_set_hardware_param;
-    if (_bc_v1_9) { goto tisp_af_dn_params_refresh0xd0; }
+    if (LIFT_LIKELY(!_bc_v1_9)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_set_attr_refresh)(s1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_set_attr_refresh)(s1);
 
-    v0 = (uintptr_t *)&tisp_af_set_hardware_param;
+        v0 = (uintptr_t *)&tisp_af_set_hardware_param;
 
-tisp_af_dn_params_refresh0xd0:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_af_set_hardware_param)((uintptr_t)s0, (uintptr_t)s1 & 255);
 
     v0 = *(uint32_t *)((char *)s0 + 36);
@@ -70477,55 +69804,55 @@ int64_t tisp_awb_sec_face_pos(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3
     a0 = local_40;
 
     t0 = *(uint32_t *)((char *)(s3) + 196);
-    if (a1 == 0) { goto tisp_awb_sec_face_pos0x44; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    s0 = a2;
+        s0 = a2;
 
-tisp_awb_sec_face_pos0x44:
+    }
     v0 = (uintptr_t)s0 & 65535;
     v0 = v0 < 2;
 
     s1 = a2;
-    if (v0 == 0) { goto tisp_awb_sec_face_pos0x58; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    s0 = 2;
+        s0 = 2;
 
-tisp_awb_sec_face_pos0x58:
+    }
     a2 = a2 < 2;
 
     s0 = (uintptr_t)s0 & 65535;
-    if (a2 == 0) { goto tisp_awb_sec_face_pos0x68; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    s1 = 2;
+        s1 = 2;
 
-tisp_awb_sec_face_pos0x68:
+    }
     v0 = a3;
     a3 = a0 < a3;
 
     s1 = (uintptr_t)s1 & 65535;
-    if (a3 == 0) { goto tisp_awb_sec_face_pos0x7c; }
+    if (LIFT_LIKELY(a3 != 0)) {
 
-    v0 = a0;
+        v0 = a0;
 
-tisp_awb_sec_face_pos0x7c:
+    }
     v1 = (uintptr_t)v0 & 65535;
     v1 = v1 < 2;
 
     int _bc_v1_15 = v1 == 0;
     v1 = a0;
-    if (_bc_v1_15) { goto tisp_awb_sec_face_pos0x90; }
+    if (LIFT_LIKELY(!_bc_v1_15)) {
 
-    v0 = 2;
+        v0 = 2;
 
-tisp_awb_sec_face_pos0x90:
+    }
     a0 = a0 < 2;
 
     v0 = (uintptr_t)v0 & 65535;
-    if (a0 == 0) { goto tisp_awb_sec_face_pos0xa0; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v1 = 2;
+        v1 = 2;
 
-tisp_awb_sec_face_pos0xa0:
+    }
     a3 = *(uint16_t *)((char *)t0 + 0);
     a0 = *(uint16_t *)((char *)t0 + 2);
     v1 = (uintptr_t)v1 & 65535;
@@ -70574,13 +69901,13 @@ tisp_awb_sec_face_pos0xc4:
     a0 = a0 < a3;
 
     s4 = (uintptr_t *)&system_reg_write;
-    if (a0 != 0) { goto tisp_awb_sec_face_pos0x14c; }
+    if (LIFT_LIKELY(a0 == 0)) {
 
-    int _bc_t0_33 = t0 != t2;
-    t0 = 1;
-    if (_bc_t0_33) { goto tisp_awb_sec_face_pos0xc4; }
+        int _bc_t0_33 = t0 != t2;
+        t0 = 1;
+        if (_bc_t0_33) { goto tisp_awb_sec_face_pos0xc4; }
 
-tisp_awb_sec_face_pos0x14c:
+    }
     a0 = 1;
 
     s4 = (uintptr_t *)&system_reg_write;
@@ -70754,54 +70081,54 @@ int32_t tisp_awb_algo_handle(uint32_t a0, uintptr_t a1)
     v0 = *(uint32_t *)((char *)a1 + 8);
     v1 = 1;
 
-    if (v0 != v1) { goto tisp_awb_algo_handle0x5c; }
+    if (LIFT_LIKELY(v0 == v1)) {
 
-    local_10 = v0;
-    local_14 = *(uint32_t *)((char *)(a1) + 12);
-    local_18 = *(uint32_t *)((char *)(a1) + 16);
-    local_20 = *(uint32_t *)((char *)(a1) + 20);
-    {
-        /* OEM 0x343f8..0x3442c: tisp_s_awb_attr(a0, a1 = sp+16), an 84-byte
-         * frame struct: +0 = 1 (a1[8]), +4 = a1[12], +8 = a1[16], +12 = 0,
-         * +16 = a1[20], +20 = 0, +64 = 0 (sw zero,80(sp)); the rest is
-         * uninitialised stack in OEM and zero here.  tisp_s_awb_attr reads
-         * +0/+4/+8/+12/+16/+20/+64 and passes +68 on. */
-        uint32_t awb_attr[21] = { 0 };
-
-        awb_attr[0] = (uint32_t)(uintptr_t)local_10;
-        awb_attr[1] = (uint32_t)(uintptr_t)local_14;
-        awb_attr[2] = (uint32_t)(uintptr_t)local_18;
-        awb_attr[4] = (uint32_t)(uintptr_t)local_20;
-        v0 = (uintptr_t *)(uintptr_t)tisp_s_awb_attr(a0, (uintptr_t)awb_attr);
-        /* #65: the white balance of this driver is its own control plane (manual mode + gains -> WBG, the path of
-         * IMP_ISP_Tuning_SetAwbAttr); the OEM AWB context set by tisp_s_awb_attr is not what drives the picture.  Zero gains are
-         * ignored, gains are limited like SetAwbAttr (<= 0x3fff). */
+        local_10 = v0;
+        local_14 = *(uint32_t *)((char *)(a1) + 12);
+        local_18 = *(uint32_t *)((char *)(a1) + 16);
+        local_20 = *(uint32_t *)((char *)(a1) + 20);
         {
-            uint32_t rg = (uint32_t)(uintptr_t)local_14, bg = (uint32_t)(uintptr_t)local_18;
+            /* OEM 0x343f8..0x3442c: tisp_s_awb_attr(a0, a1 = sp+16), an 84-byte
+             * frame struct: +0 = 1 (a1[8]), +4 = a1[12], +8 = a1[16], +12 = 0,
+             * +16 = a1[20], +20 = 0, +64 = 0 (sw zero,80(sp)); the rest is
+             * uninitialised stack in OEM and zero here.  tisp_s_awb_attr reads
+             * +0/+4/+8/+12/+16/+20/+64 and passes +68 on. */
+            uint32_t awb_attr[21] = { 0 };
 
-            if (a0 == 0 && rg && bg && rg <= 0x3fffU && bg <= 0x3fffU) {
-                mutex_lock(&regtrace_t40_running_mode_lock);
-                if (!READ_ONCE(t40_awb_algo_manual)) {   /* M4: first result: remember the application's white balance */
-                    t40_awb_algo_saved[0] = READ_ONCE(regtrace_awb_control_mode);
-                    t40_awb_algo_saved[1] = READ_ONCE(regtrace_awb_manual_rgain);
-                    t40_awb_algo_saved[2] = READ_ONCE(regtrace_awb_manual_bgain);
+            awb_attr[0] = (uint32_t)(uintptr_t)local_10;
+            awb_attr[1] = (uint32_t)(uintptr_t)local_14;
+            awb_attr[2] = (uint32_t)(uintptr_t)local_18;
+            awb_attr[4] = (uint32_t)(uintptr_t)local_20;
+            v0 = (uintptr_t *)(uintptr_t)tisp_s_awb_attr(a0, (uintptr_t)awb_attr);
+            /* #65: the white balance of this driver is its own control plane (manual mode + gains -> WBG, the path of
+             * IMP_ISP_Tuning_SetAwbAttr); the OEM AWB context set by tisp_s_awb_attr is not what drives the picture.  Zero gains are
+             * ignored, gains are limited like SetAwbAttr (<= 0x3fff). */
+            {
+                uint32_t rg = (uint32_t)(uintptr_t)local_14, bg = (uint32_t)(uintptr_t)local_18;
+
+                if (a0 == 0 && rg && bg && rg <= 0x3fffU && bg <= 0x3fffU) {
+                    mutex_lock(&regtrace_t40_running_mode_lock);
+                    if (!READ_ONCE(t40_awb_algo_manual)) {   /* M4: first result: remember the application's white balance */
+                        t40_awb_algo_saved[0] = READ_ONCE(regtrace_awb_control_mode);
+                        t40_awb_algo_saved[1] = READ_ONCE(regtrace_awb_manual_rgain);
+                        t40_awb_algo_saved[2] = READ_ONCE(regtrace_awb_manual_bgain);
+                    }
+                    WRITE_ONCE(regtrace_awb_control_mode, 1U);
+                    WRITE_ONCE(regtrace_awb_manual_rgain, rg);
+                    WRITE_ONCE(regtrace_awb_manual_bgain, bg);
+                    WRITE_ONCE(regtrace_awb_grayworld_last_rgain, rg);
+                    WRITE_ONCE(regtrace_awb_grayworld_last_bgain, bg);
+                    WRITE_ONCE(t40_awb_algo_manual, 1);
+                    if (!READ_ONCE(regtrace_running_mode))
+                        regtrace_awb_grayworld_apply(rg, bg);
+                    mutex_unlock(&regtrace_t40_running_mode_lock);
                 }
-                WRITE_ONCE(regtrace_awb_control_mode, 1U);
-                WRITE_ONCE(regtrace_awb_manual_rgain, rg);
-                WRITE_ONCE(regtrace_awb_manual_bgain, bg);
-                WRITE_ONCE(regtrace_awb_grayworld_last_rgain, rg);
-                WRITE_ONCE(regtrace_awb_grayworld_last_bgain, bg);
-                WRITE_ONCE(t40_awb_algo_manual, 1);
-                if (!READ_ONCE(regtrace_running_mode))
-                    regtrace_awb_grayworld_apply(rg, bg);
-                mutex_unlock(&regtrace_t40_running_mode_lock);
             }
         }
+
+        return (int32_t)v0;
+
     }
-
-    return (int32_t)v0;
-
-tisp_awb_algo_handle0x5c:
 
     /* asm: 34ed0:	00000000 	nop */
 
@@ -71968,14 +71295,14 @@ tisp_lsc_dn_params_refresh0x54:
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)a0, (void *)(uintptr_t)((*(uint32_t *)((char *)(((uintptr_t)s0 << 2) + &tparamsN) + 0)) + 13036), 41764);
 
     v0 = (uintptr_t *)&sclk_name;
-    if (s5 == s4) { goto tisp_lsc_dn_params_refresh0x94; }
+    if (LIFT_LIKELY(s5 != s4)) {
 
-    v0 = (uintptr_t *)&tisp_lsc_tool_to_awdr;
-    if (s6 != s4) { goto tisp_lsc_dn_params_refresh0x110; }
+        v0 = (uintptr_t *)&tisp_lsc_tool_to_awdr;
+        if (s6 != s4) { goto tisp_lsc_dn_params_refresh0x110; }
 
-    v0 = (uintptr_t *)&sclk_name;
+        v0 = (uintptr_t *)&sclk_name;
 
-tisp_lsc_dn_params_refresh0x94:
+    }
     s1 = (uintptr_t *)&sclk_name + (uintptr_t)s1;
     s3 = (uintptr_t)s3 + (uintptr_t)s0;
     s2 = (uintptr_t)s2 + (uintptr_t)s0;
@@ -72202,11 +71529,11 @@ int64_t tisp_wdr_degweight_ev(uintptr_t a0, uintptr_t a1, uintptr_t a2, uint32_t
     v0 = t1 < v0;
 
     t4 = 0;
-    if (v0 != 0) { goto tisp_wdr_degweight_ev0x24; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    t4 = *(uint16_t *)((char *)a2 + 0);
+        t4 = *(uint16_t *)((char *)a2 + 0);
 
-tisp_wdr_degweight_ev0x24:
+    }
     t3 = *(uint16_t *)((char *)a0 + 0);
     t1 = 1;
 
@@ -72265,12 +71592,12 @@ tisp_wdr_degweight_ev0xa4:
     v0 = v0 < v1;
 
     t1 = 0;
-    if (v0 == 0) { goto tisp_wdr_degweight_ev0xbc; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint16_t *)((char *)(a2) + 14);
-    goto tisp_wdr_degweight_ev0x4c;
+        v0 = *(uint16_t *)((char *)(a2) + 14);
+        goto tisp_wdr_degweight_ev0x4c;
 
-tisp_wdr_degweight_ev0xbc:
+    }
     t6 = 7;
 
 tisp_wdr_degweight_ev0xc0:
@@ -72278,34 +71605,35 @@ tisp_wdr_degweight_ev0xc0:
     v0 = t5 < v1;
 
     t3 = t1 + 1;
-    if (v0 == 0) { goto tisp_wdr_degweight_ev0x11c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)a1 + 4);
-    t7 = v0 < v1;
+        v0 = *(uint32_t *)((char *)a1 + 4);
+        t7 = v0 < v1;
 
-    t1 = (uintptr_t)t1 << 1;
-    if (t7 != 0) { goto tisp_wdr_degweight_ev0x11c; }
+        t1 = (uintptr_t)t1 << 1;
+        if (t7 != 0) { goto tisp_wdr_degweight_ev0x11c; }
 
-    t3 = (uintptr_t)t3 << 1;
-    t1 = a2 + (uintptr_t)t1;
-    a2 = a2 + (uintptr_t)t3;
+        t3 = (uintptr_t)t3 << 1;
+        t1 = a2 + (uintptr_t)t1;
+        a2 = a2 + (uintptr_t)t3;
 
-    t1 = *(uint16_t *)((char *)t1 + 0);
-    a1 = *(uint16_t *)((char *)a2 + 0);
-    v1 = (uintptr_t)v1 - (uintptr_t)t5;
-    v0 = (uintptr_t)v0 - (uintptr_t)t5;
-    a1 = a1 - (uintptr_t)t1;
-    t3 = a1 * (uintptr_t)v1;
-    a2 = (uintptr_t)v0 >> 1;
-    v1 = t3 + a2;
+        t1 = *(uint16_t *)((char *)t1 + 0);
+        a1 = *(uint16_t *)((char *)a2 + 0);
+        v1 = (uintptr_t)v1 - (uintptr_t)t5;
+        v0 = (uintptr_t)v0 - (uintptr_t)t5;
+        a1 = a1 - (uintptr_t)t1;
+        t3 = a1 * (uintptr_t)v1;
+        a2 = (uintptr_t)v0 >> 1;
+        v1 = t3 + a2;
 
-    /* asm: 39ef8:	0062001b 	divu	zero,v1,v0 */
+        /* asm: 39ef8:	0062001b 	divu	zero,v1,v0 */
 
-    /* asm: 39efc:	00001012 	mflo	v0 */
+        /* asm: 39efc:	00001012 	mflo	v0 */
 
-    v0 = (uintptr_t)v0 + (uintptr_t)t1;
-    goto tisp_wdr_degweight_ev0x4c;
+        v0 = (uintptr_t)v0 + (uintptr_t)t1;
+        goto tisp_wdr_degweight_ev0x4c;
 
+    }
 tisp_wdr_degweight_ev0x11c:
     t1 = t3;
 
@@ -72679,46 +72007,46 @@ tisp_wdr_get_lum_s0x4c:
     t2 = t1 - 1;
 
     t0 = t2;
-    if (t1 < 0) { goto tisp_wdr_get_lum_s0x84; }
+    if (LIFT_LIKELY(!(t1 < 0))) {
 
-    t4 = *(uint32_t *)((char *)v0 + -4);
-    v1 = (uintptr_t)v1 + (uintptr_t)t4;
-    t4 = *(uint16_t *)((char *)a1 + 2);
-    v1 = (uintptr_t)v1 & 65535;
-    t4 = v1 < t4;
+        t4 = *(uint32_t *)((char *)v0 + -4);
+        v1 = (uintptr_t)v1 + (uintptr_t)t4;
+        t4 = *(uint16_t *)((char *)a1 + 2);
+        v1 = (uintptr_t)v1 & 65535;
+        t4 = v1 < t4;
 
-    v0 = v0 - 4;
-    if (t4 != 0) { goto tisp_wdr_get_lum_s0x114; }
+        v0 = v0 - 4;
+        if (t4 != 0) { goto tisp_wdr_get_lum_s0x114; }
 
-    t1 = (uintptr_t)t1 << 1;
-    t1 = (uintptr_t)t3 + (uintptr_t)t1;
+        t1 = (uintptr_t)t1 << 1;
+        t1 = (uintptr_t)t3 + (uintptr_t)t1;
 
-    v0 = *(uint16_t *)((char *)t1 + 0);
-    *(uint16_t *)((char *)a2 + 2) = v0;
+        v0 = *(uint16_t *)((char *)t1 + 0);
+        *(uint16_t *)((char *)a2 + 2) = v0;
 
-tisp_wdr_get_lum_s0x84:
+    }
     t2 = (uintptr_t)t2 << 2;
     a0 = a0 + (uintptr_t)t2;
 
 tisp_wdr_get_lum_s0x8c:
-    if (t0 < 0) { goto tisp_wdr_get_lum_s0xc0; }
+    if (LIFT_LIKELY(!(t0 < 0))) {
 
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    v1 = (uintptr_t)v1 + (uintptr_t)v0;
-    v0 = *(uint16_t *)((char *)a1 + 4);
-    v1 = (uintptr_t)v1 & 65535;
-    v0 = v1 < v0;
+        v0 = *(uint32_t *)((char *)a0 + 0);
+        v1 = (uintptr_t)v1 + (uintptr_t)v0;
+        v0 = *(uint16_t *)((char *)a1 + 4);
+        v1 = (uintptr_t)v1 & 65535;
+        v0 = v1 < v0;
 
-    a0 = a0 - 4;
-    if (v0 != 0) { goto tisp_wdr_get_lum_s0x11c; }
+        a0 = a0 - 4;
+        if (v0 != 0) { goto tisp_wdr_get_lum_s0x11c; }
 
-    t0 = t0 << 1;
-    t0 = t3 + t0;
+        t0 = t0 << 1;
+        t0 = t3 + t0;
 
-    v0 = *(uint16_t *)((char *)t0 + 0);
-    *(uint16_t *)((char *)a2 + 4) = v0;
+        v0 = *(uint16_t *)((char *)t0 + 0);
+        *(uint16_t *)((char *)a2 + 4) = v0;
 
-tisp_wdr_get_lum_s0xc0:
+    }
     a1 = *(uint8_t *)((char *)a3 + 1);
     v1 = *(uint16_t *)((char *)a2 + 2);
     a0 = *(uint8_t *)((char *)a3 + 0);
@@ -72808,14 +72136,14 @@ tisp_wdr_quicksort0x58:
     t0 = a0 < a2;
 
     a3 = v0;
-    if (t0 == 0) { goto tisp_wdr_quicksort0x74; }
+    if (LIFT_LIKELY(t0 != 0)) {
 
-    t0 = s0 < v1;
+        t0 = s0 < v1;
 
-    v0 = v0 - 2;
-    if (t0 != 0) { goto tisp_wdr_quicksort0x54; }
+        v0 = v0 - 2;
+        if (t0 != 0) { goto tisp_wdr_quicksort0x54; }
 
-tisp_wdr_quicksort0x74:
+    }
     v0 = (uintptr_t)s0 << 1;
     v0 = (uintptr_t)s1 + (uintptr_t)v0;
 
@@ -72826,14 +72154,14 @@ tisp_wdr_quicksort0x80:
     t0 = a0 < a2;
 
     t1 = s0 + 1;
-    if (t0 != 0) { goto tisp_wdr_quicksort0x9c; }
+    if (LIFT_LIKELY(t0 == 0)) {
 
-    t0 = s0 < v1;
+        t0 = s0 < v1;
 
-    v0 = v0 + 2;
-    if (t0 != 0) { goto tisp_wdr_quicksort0xa4; }
+        v0 = v0 + 2;
+        if (t0 != 0) { goto tisp_wdr_quicksort0xa4; }
 
-tisp_wdr_quicksort0x9c:
+    }
     *(uint16_t *)((char *)a3 + 0) = a2;
     goto tisp_wdr_quicksort0x44;
 
@@ -76684,11 +76012,11 @@ Tiziano_wdr_deghost_fpga0x148:
     t2 = a3 < t0;
 
     a2 = a3 - t0;
-    if (t2 == 0) { goto Tiziano_wdr_deghost_fpga0x160; }
+    if (LIFT_LIKELY(t2 != 0)) {
 
-    a2 = t0 - (uintptr_t)a3;
+        a2 = t0 - (uintptr_t)a3;
 
-Tiziano_wdr_deghost_fpga0x160:
+    }
     a3 = v0 < a2;
     a0 = a0 + 4;
     if (a3 != 0) { v0 = a2; }
@@ -76701,15 +76029,15 @@ Tiziano_wdr_deghost_fpga0x160:
 
     int _bc_v0_17 = v0 == 0;
     v0 = s0 + 9058;
-    if (_bc_v0_17) { goto Tiziano_wdr_deghost_fpga0x190; }
+    if (LIFT_LIKELY(!_bc_v0_17)) {
 
-    v0 = local_16c;
+        v0 = local_16c;
 
-    int _bc_v0_19 = v0 != 0;
-    v0 = s0 + 9058;
-    if (_bc_v0_19) { goto Tiziano_wdr_deghost_fpga0x87c; }
+        int _bc_v0_19 = v0 != 0;
+        v0 = s0 + 9058;
+        if (_bc_v0_19) { goto Tiziano_wdr_deghost_fpga0x87c; }
 
-Tiziano_wdr_deghost_fpga0x190:
+    }
     local_174 = v0;
     v0 = *(uint16_t *)((char *)s0 + 48);
     a0 = 1;
@@ -76865,11 +76193,11 @@ Tiziano_wdr_deghost_fpga0x428:
     s1 = t8 < v0;
 
     t9 = (uintptr_t)t8 - (uintptr_t)v0;
-    if (s1 == 0) { goto Tiziano_wdr_deghost_fpga0x448; }
+    if (LIFT_LIKELY(s1 != 0)) {
 
-    t9 = (uintptr_t)v0 - (uintptr_t)t8;
+        t9 = (uintptr_t)v0 - (uintptr_t)t8;
 
-Tiziano_wdr_deghost_fpga0x448:
+    }
     t4 = t9;
     t8 = a2 + 1;
 
@@ -76904,11 +76232,11 @@ Tiziano_wdr_deghost_fpga0x490:
     s1 = t8 < v0;
 
     t9 = (uintptr_t)t8 - (uintptr_t)v0;
-    if (s1 == 0) { goto Tiziano_wdr_deghost_fpga0x4b4; }
+    if (LIFT_LIKELY(s1 != 0)) {
 
-    t9 = (uintptr_t)v0 - (uintptr_t)t8;
+        t9 = (uintptr_t)v0 - (uintptr_t)t8;
 
-Tiziano_wdr_deghost_fpga0x4b4:
+    }
     s8 = t9;
     t8 = a1 + 1;
     t3 = ra;
@@ -76945,11 +76273,11 @@ Tiziano_wdr_deghost_fpga0x504:
     t8 = a2 < v0;
 
     s1 = (uintptr_t)a2 - (uintptr_t)v0;
-    if (t8 == 0) { goto Tiziano_wdr_deghost_fpga0x524; }
+    if (LIFT_LIKELY(t8 != 0)) {
 
-    s1 = (uintptr_t)v0 - (uintptr_t)a2;
+        s1 = (uintptr_t)v0 - (uintptr_t)a2;
 
-Tiziano_wdr_deghost_fpga0x524:
+    }
     a2 = a1 + 1;
 
 Tiziano_wdr_deghost_fpga0x528:
@@ -77083,26 +76411,26 @@ Tiziano_wdr_deghost_fpga0x624:
     a1 = s8 < v0;
 
     v1 = *(uint16_t *)((char *)(s0) + 56);
-    if (a1 == 0) { goto Tiziano_wdr_deghost_fpga0x72c; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    v0 = v0 - a0;
-    a1 = 2;
+        v0 = v0 - a0;
+        a1 = 2;
 
-    /* asm: 3dcc4:	0045001a 	div	zero,v0,a1 */
+        /* asm: 3dcc4:	0045001a 	div	zero,v0,a1 */
 
-    a2 = *(uint16_t *)((char *)s0 + 54);
-    a0 = s8 - a0;
-    v1 = (uintptr_t)v1 - (uintptr_t)a2;
+        a2 = *(uint16_t *)((char *)s0 + 54);
+        a0 = s8 - a0;
+        v1 = (uintptr_t)v1 - (uintptr_t)a2;
 
-    /* asm: 3dcd4:	70640000 	madd	v1,a0 */
+        /* asm: 3dcd4:	70640000 	madd	v1,a0 */
 
-    /* asm: 3dcd8:	00001812 	mflo	v1 */
+        /* asm: 3dcd8:	00001812 	mflo	v1 */
 
-    /* asm: 3dcdc:	0062001b 	divu	zero,v1,v0 */
+        /* asm: 3dcdc:	0062001b 	divu	zero,v1,v0 */
 
-    v1 = (uintptr_t)v1 + (uintptr_t)a2;
+        v1 = (uintptr_t)v1 + (uintptr_t)a2;
 
-Tiziano_wdr_deghost_fpga0x72c:
+    }
     v0 = local_170;
     a1 = s7;
     a0 = s7 + 162;
@@ -77154,13 +76482,13 @@ Tiziano_wdr_deghost_fpga0x7a8:
     v0 = (uintptr_t)v0 - (uintptr_t)v1;
 
     v1 = 0;
-    if (v0 == 0) { goto Tiziano_wdr_deghost_fpga0x7e4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v1 = v0 < 16;
-    a0 = 15;
-    v1 = a0;
+        v1 = v0 < 16;
+        a0 = 15;
+        v1 = a0;
 
-Tiziano_wdr_deghost_fpga0x7e4:
+    }
     *(uint16_t *)((char *)s0 + 9220) = v1;
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)t6, (void *)(uintptr_t)s7, 162);
 
@@ -77170,42 +76498,43 @@ Tiziano_wdr_deghost_fpga0x810:
     v0 = *(uint16_t *)((char *)s0 + 58);
     v1 = 1;
 
-    if (v0 != v1) { goto Tiziano_wdr_deghost_fpga0x87c; }
+    if (LIFT_LIKELY(v0 == v1)) {
 
-    v1 = local_16c;
+        v1 = local_16c;
 
-    if (v1 != v0) { goto Tiziano_wdr_deghost_fpga0x87c; }
+        if (v1 != v0) { goto Tiziano_wdr_deghost_fpga0x87c; }
 
-    a1 = *(uint16_t *)((char *)s0 + 60);
-    v0 = s8 < a1;
+        a1 = *(uint16_t *)((char *)s0 + 60);
+        v0 = s8 < a1;
 
-    if (v0 != 0) { goto Tiziano_wdr_deghost_fpga0x87c; }
+        if (v0 != 0) { goto Tiziano_wdr_deghost_fpga0x87c; }
 
-    v1 = *(uint16_t *)((char *)s0 + 62);
-    a0 = s8 < v1;
+        v1 = *(uint16_t *)((char *)s0 + 62);
+        a0 = s8 < v1;
 
-    v0 = *(uint16_t *)((char *)(s0) + 66);
-    if (a0 == 0) { goto Tiziano_wdr_deghost_fpga0xa30; }
+        v0 = *(uint16_t *)((char *)(s0) + 66);
+        if (a0 == 0) { goto Tiziano_wdr_deghost_fpga0xa30; }
 
-    v1 = (uintptr_t)v1 - (uintptr_t)a1;
-    s8 = s8 - (uintptr_t)a1;
-    a1 = 2;
+        v1 = (uintptr_t)v1 - (uintptr_t)a1;
+        s8 = s8 - (uintptr_t)a1;
+        a1 = 2;
 
-    /* asm: 3de14:	0065001a 	div	zero,v1,a1 */
+        /* asm: 3de14:	0065001a 	div	zero,v1,a1 */
 
-    a0 = *(uint16_t *)((char *)s0 + 64);
-    v0 = v0 - a0;
+        a0 = *(uint16_t *)((char *)s0 + 64);
+        v0 = v0 - a0;
 
-    /* asm: 3de20:	705e0000 	madd	v0,s8 */
+        /* asm: 3de20:	705e0000 	madd	v0,s8 */
 
-    /* asm: 3de24:	0000f012 	mflo	s8 */
+        /* asm: 3de24:	0000f012 	mflo	s8 */
 
-    /* asm: 3de28:	03c3001b 	divu	zero,s8,v1 */
+        /* asm: 3de28:	03c3001b 	divu	zero,s8,v1 */
 
-    s8 = a0 + s8;
+        s8 = a0 + s8;
 
-    *(uint16_t *)((char *)s0 + 68) = s8;
+        *(uint16_t *)((char *)s0 + 68) = s8;
 
+    }
 Tiziano_wdr_deghost_fpga0x87c:
     v0 = *(uint32_t *)((char *)s0 + 1144);
     v0 = s5 < v0;
@@ -77273,11 +76602,11 @@ Tiziano_wdr_deghost_fpga0x928:
     s1 = v0 < t9;
 
     s8 = v0 - t9;
-    if (s1 == 0) { goto Tiziano_wdr_deghost_fpga0x93c; }
+    if (LIFT_LIKELY(s1 != 0)) {
 
-    s8 = t9 - (uintptr_t)v0;
+        s8 = t9 - (uintptr_t)v0;
 
-Tiziano_wdr_deghost_fpga0x93c:
+    }
     t9 = t4 < s8;
     if (t9 == 0) { a2 = t8; }
     ra = ra + 4;
@@ -77289,11 +76618,11 @@ Tiziano_wdr_deghost_fpga0x954:
     t9 = *(uint32_t *)((char *)t3 + 4);
     s1 = v0 < t9;
 
-    if (s1 == 0) { goto Tiziano_wdr_deghost_fpga0x968; }
+    if (LIFT_LIKELY(s1 != 0)) {
 
-    ra = t9 - (uintptr_t)v0;
+        ra = t9 - (uintptr_t)v0;
 
-Tiziano_wdr_deghost_fpga0x968:
+    }
     t9 = s8 < ra;
     if (t9 == 0) { a1 = t8; }
     t3 = t3 + 4;
@@ -77305,11 +76634,11 @@ Tiziano_wdr_deghost_fpga0x980:
     t8 = *(uint32_t *)((char *)s8 + 4);
     t9 = v0 < t8;
 
-    if (t9 == 0) { goto Tiziano_wdr_deghost_fpga0x994; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    ra = (uintptr_t)t8 - (uintptr_t)v0;
+        ra = (uintptr_t)t8 - (uintptr_t)v0;
 
-Tiziano_wdr_deghost_fpga0x994:
+    }
     t8 = s1 < ra;
     if (t8 == 0) { a1 = a2; }
     s8 = s8 + 4;
@@ -77524,71 +76853,71 @@ tisp_wdr_default_reg_refresh0x30:
     *(uint8_t *)((char *)v0 + 0) = v1;
     v0 = 1;
 
-    if (v1 != v0) { goto tisp_wdr_default_reg_refresh0x3bc; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    s4 = 268369920;
-    s0 = a0 + 12;
-    s0 = (uintptr_t)s0 << 11;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((a0 + 12) << 11) + 588, (((*(uint16_t *)((char *)((uintptr_t)s2) + 730)) << 16) & 268369920) | (*(uint16_t *)((char *)((uintptr_t)s2) + 728) & 4095));
+        s4 = 268369920;
+        s0 = a0 + 12;
+        s0 = (uintptr_t)s0 << 11;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((a0 + 12) << 11) + 588, (((*(uint16_t *)((char *)((uintptr_t)s2) + 730)) << 16) & 268369920) | (*(uint16_t *)((char *)((uintptr_t)s2) + 728) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 592, (((*(uint16_t *)((char *)((uintptr_t)s2) + 734)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 732) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 592, (((*(uint16_t *)((char *)((uintptr_t)s2) + 734)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 732) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 596, (((*(uint16_t *)((char *)((uintptr_t)s2) + 738)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 736) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 596, (((*(uint16_t *)((char *)((uintptr_t)s2) + 738)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 736) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 600, (((*(uint16_t *)((char *)((uintptr_t)s2) + 742)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 740) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 600, (((*(uint16_t *)((char *)((uintptr_t)s2) + 742)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 740) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 604, (((*(uint16_t *)((char *)((uintptr_t)s2) + 746)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 744) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 604, (((*(uint16_t *)((char *)((uintptr_t)s2) + 746)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 744) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 608, (((*(uint16_t *)((char *)((uintptr_t)s2) + 750)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 748) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 608, (((*(uint16_t *)((char *)((uintptr_t)s2) + 750)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 748) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 612, (((*(uint16_t *)((char *)((uintptr_t)s2) + 754)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 752) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 612, (((*(uint16_t *)((char *)((uintptr_t)s2) + 754)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 752) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 616, (((*(uint16_t *)((char *)((uintptr_t)s2) + 758)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 756) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 616, (((*(uint16_t *)((char *)((uintptr_t)s2) + 758)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 756) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 620, (((*(uint16_t *)((char *)((uintptr_t)s2) + 762)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 760) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 620, (((*(uint16_t *)((char *)((uintptr_t)s2) + 762)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 760) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 624, (((*(uint16_t *)((char *)((uintptr_t)s2) + 766)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 764) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 624, (((*(uint16_t *)((char *)((uintptr_t)s2) + 766)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 764) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 628, (((*(uint16_t *)((char *)((uintptr_t)s2) + 770)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 768) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 628, (((*(uint16_t *)((char *)((uintptr_t)s2) + 770)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 768) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 632, (((*(uint16_t *)((char *)((uintptr_t)s2) + 774)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 772) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 632, (((*(uint16_t *)((char *)((uintptr_t)s2) + 774)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 772) & 4095));
 
-    s4 = ((*(uint16_t *)((char *)((uintptr_t)s2) + 778)) << 16) & (uintptr_t)s4;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 636, (((*(uint16_t *)((char *)((uintptr_t)s2) + 778)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 776) & 4095));
+        s4 = ((*(uint16_t *)((char *)((uintptr_t)s2) + 778)) << 16) & (uintptr_t)s4;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 636, (((*(uint16_t *)((char *)((uintptr_t)s2) + 778)) << 16) & (uintptr_t)s4) | (*(uint16_t *)((char *)((uintptr_t)s2) + 776) & 4095));
 
-    s2 = 983040;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 640, *(uint16_t *)((char *)((uintptr_t)s2) + 780) & 4095);
+        s2 = 983040;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 640, *(uint16_t *)((char *)((uintptr_t)s2) + 780) & 4095);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 644, (((*(uint8_t *)((char *)((uintptr_t)s3) + 739)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 738) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 644, (((*(uint8_t *)((char *)((uintptr_t)s3) + 739)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 738) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 648, (((*(uint8_t *)((char *)((uintptr_t)s3) + 741)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 740) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 648, (((*(uint8_t *)((char *)((uintptr_t)s3) + 741)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 740) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 652, (((*(uint8_t *)((char *)((uintptr_t)s3) + 743)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 742) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 652, (((*(uint8_t *)((char *)((uintptr_t)s3) + 743)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 742) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 656, (((*(uint8_t *)((char *)((uintptr_t)s3) + 745)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 744) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 656, (((*(uint8_t *)((char *)((uintptr_t)s3) + 745)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 744) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 660, (((*(uint8_t *)((char *)((uintptr_t)s3) + 747)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 746) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 660, (((*(uint8_t *)((char *)((uintptr_t)s3) + 747)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 746) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 664, (((*(uint8_t *)((char *)((uintptr_t)s3) + 749)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 748) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 664, (((*(uint8_t *)((char *)((uintptr_t)s3) + 749)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 748) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 668, (((*(uint8_t *)((char *)((uintptr_t)s3) + 751)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 750) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 668, (((*(uint8_t *)((char *)((uintptr_t)s3) + 751)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 750) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 672, (((*(uint8_t *)((char *)((uintptr_t)s3) + 753)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 752) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 672, (((*(uint8_t *)((char *)((uintptr_t)s3) + 753)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 752) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 676, (((*(uint8_t *)((char *)((uintptr_t)s3) + 755)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 754) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 676, (((*(uint8_t *)((char *)((uintptr_t)s3) + 755)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 754) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 680, (((*(uint8_t *)((char *)((uintptr_t)s3) + 757)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 756) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 680, (((*(uint8_t *)((char *)((uintptr_t)s3) + 757)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 756) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 684, (((*(uint8_t *)((char *)((uintptr_t)s3) + 759)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 758) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 684, (((*(uint8_t *)((char *)((uintptr_t)s3) + 759)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 758) & 15));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 688, (((*(uint8_t *)((char *)((uintptr_t)s3) + 761)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 760) & 15));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 688, (((*(uint8_t *)((char *)((uintptr_t)s3) + 761)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 760) & 15));
 
-    s2 = ((*(uint8_t *)((char *)((uintptr_t)s3) + 763)) << 16) & (uintptr_t)s2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 692, (((*(uint8_t *)((char *)((uintptr_t)s3) + 763)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 762) & 15));
+        s2 = ((*(uint8_t *)((char *)((uintptr_t)s3) + 763)) << 16) & (uintptr_t)s2;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s0 + 692, (((*(uint8_t *)((char *)((uintptr_t)s3) + 763)) << 16) & (uintptr_t)s2) | (*(uint8_t *)((char *)((uintptr_t)s3) + 762) & 15));
 
-    return (int32_t)v0;
+        return (int32_t)v0;
 
-tisp_wdr_default_reg_refresh0x3bc:
+    }
 
     v0 = 0;
 
@@ -77638,61 +76967,61 @@ tisp_wdr_direct_reg_refresh0x30:
     v0 = 1;
 
     t1 = (uint32_t *)&tisp_wdr_log2;
-    if (v1 != v0) { goto tisp_wdr_direct_reg_refresh0x278; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    /* fragments 6..10: OEM 0x3eff8..0x3f024: byte offsets (addiu t2,s0,26 / t3,s0,36 / t4,s0,34, steps 2 and 1): the
-     * lift scaled them as uintptr_t * (+104/+144/+136, steps 8 and 4) and so read and wrote the wrong fields; four log2 of the
-     * u16 differences at +26..+34 go to the bytes +36..+39 */
-    {
-        char *p = (char *)s0;
-        int k;
+        /* fragments 6..10: OEM 0x3eff8..0x3f024: byte offsets (addiu t2,s0,26 / t3,s0,36 / t4,s0,34, steps 2 and 1): the
+         * lift scaled them as uintptr_t * (+104/+144/+136, steps 8 and 4) and so read and wrote the wrong fields; four log2 of the
+         * u16 differences at +26..+34 go to the bytes +36..+39 */
+        {
+            char *p = (char *)s0;
+            int k;
 
-        for (k = 0; k < 4; k++)
-            *(uint8_t *)(p + 36 + k) = (uint8_t)tisp_wdr_log2((uint32_t)*(uint16_t *)(p + 28 + 2 * k) -
-                                                              (uint32_t)*(uint16_t *)(p + 26 + 2 * k));
+            for (k = 0; k < 4; k++)
+                *(uint8_t *)(p + 36 + k) = (uint8_t)tisp_wdr_log2((uint32_t)*(uint16_t *)(p + 28 + 2 * k) -
+                                                                  (uint32_t)*(uint16_t *)(p + 26 + 2 * k));
+        }
+
+        s5 = 268369920;
+        s2 = s3 + 12;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_log2)((*(uint16_t *)((char *)(s0) + 1286)) - (*(uint16_t *)((char *)(s0) + 1284)));
+
+        *(uint16_t *)((char *)s0 + 1288) = v0;
+        s2 = (uintptr_t)s2 << 11;
+        s1 = (uintptr_t *)&system_reg_write;
+        v0 = (uintptr_t *)(uintptr_t)tisp_wdr_log2((*(uint16_t *)((char *)(s0) + 1296)) - (*(uint16_t *)((char *)(s0) + 1294))); /* OEM 0x3dba4: jalr t1 = tisp_wdr_log2, not s1 (system_reg_write) */
+
+        *(uint16_t *)((char *)s0 + 1298) = v0;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 76, (((*(uint16_t *)((char *)((uintptr_t)s0) + 12)) << 16) & s5) | (*(uint16_t *)((char *)((uintptr_t)s0) + 10) & 4095));
+
+        s4 = 983040;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 80, (((*(uint16_t *)((char *)((uintptr_t)s0) + 16)) << 16) & 16711680) | (*(uint16_t *)((char *)((uintptr_t)s0) + 14) & 4095));
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 84, (((*(uint16_t *)((char *)((uintptr_t)s0) + 20)) << 16) & 67043328) | (*(uint16_t *)((char *)((uintptr_t)s0) + 18) & 511));
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 88, ((*(uint16_t *)((char *)((uintptr_t)s0) + 8)) << 8 & 16128) | (*(uint16_t *)((char *)((uintptr_t)s0) + 0) & 63));
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 92, ((*(uint16_t *)((char *)((uintptr_t)s0) + 4)) << 8 & 7936) | (((*(uint16_t *)((char *)((uintptr_t)s0) + 6)) << 16) & (uintptr_t)s4) | (*(uint8_t *)((char *)((uintptr_t)s0) + 2)) | (((*(uint16_t *)((char *)((uintptr_t)s0) + 24)) << 24) & 1056964608));
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 860, (((*(uint16_t *)((char *)((uintptr_t)s0) + 28)) << 16) & s5) | (*(uint16_t *)((char *)((uintptr_t)s0) + 26) & 4095));
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 864, (((*(uint16_t *)((char *)((uintptr_t)s0) + 32)) << 16) & s5) | (*(uint16_t *)((char *)((uintptr_t)s0) + 30) & 4095));
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 868, *(uint16_t *)((char *)((uintptr_t)s0) + 34) & 4095);
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 872, (((*(uint8_t *)((char *)((uintptr_t)s0) + 37)) << 16) & (uintptr_t)s4) | (*(uint8_t *)((char *)((uintptr_t)s0) + 36) & 15));
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 876, (((*(uint8_t *)((char *)((uintptr_t)s0) + 39)) << 16) & (uintptr_t)s4) | (*(uint8_t *)((char *)((uintptr_t)s0) + 38) & 15));
+
+        s4 = 2031616;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 880, (((*(uint8_t *)((char *)((uintptr_t)s0) + 41)) << 16) & 2031616) | (*(uint8_t *)((char *)((uintptr_t)s0) + 40) & 31));
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 884, (((*(uint8_t *)((char *)((uintptr_t)s0) + 43)) << 16) & (uintptr_t)s4) | (*(uint8_t *)((char *)((uintptr_t)s0) + 42) & 31));
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 888, *(uint8_t *)((char *)((uintptr_t)s0) + 44) & 31);
+
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2 + 892, *(uint8_t *)((char *)(s0) + 22));
+
     }
-
-    s5 = 268369920;
-    s2 = s3 + 12;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_wdr_log2)((*(uint16_t *)((char *)(s0) + 1286)) - (*(uint16_t *)((char *)(s0) + 1284)));
-
-    *(uint16_t *)((char *)s0 + 1288) = v0;
-    s2 = (uintptr_t)s2 << 11;
-    s1 = (uintptr_t *)&system_reg_write;
-    v0 = (uintptr_t *)(uintptr_t)tisp_wdr_log2((*(uint16_t *)((char *)(s0) + 1296)) - (*(uint16_t *)((char *)(s0) + 1294))); /* OEM 0x3dba4: jalr t1 = tisp_wdr_log2, not s1 (system_reg_write) */
-
-    *(uint16_t *)((char *)s0 + 1298) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 76, (((*(uint16_t *)((char *)((uintptr_t)s0) + 12)) << 16) & s5) | (*(uint16_t *)((char *)((uintptr_t)s0) + 10) & 4095));
-
-    s4 = 983040;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 80, (((*(uint16_t *)((char *)((uintptr_t)s0) + 16)) << 16) & 16711680) | (*(uint16_t *)((char *)((uintptr_t)s0) + 14) & 4095));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 84, (((*(uint16_t *)((char *)((uintptr_t)s0) + 20)) << 16) & 67043328) | (*(uint16_t *)((char *)((uintptr_t)s0) + 18) & 511));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 88, ((*(uint16_t *)((char *)((uintptr_t)s0) + 8)) << 8 & 16128) | (*(uint16_t *)((char *)((uintptr_t)s0) + 0) & 63));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 92, ((*(uint16_t *)((char *)((uintptr_t)s0) + 4)) << 8 & 7936) | (((*(uint16_t *)((char *)((uintptr_t)s0) + 6)) << 16) & (uintptr_t)s4) | (*(uint8_t *)((char *)((uintptr_t)s0) + 2)) | (((*(uint16_t *)((char *)((uintptr_t)s0) + 24)) << 24) & 1056964608));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 860, (((*(uint16_t *)((char *)((uintptr_t)s0) + 28)) << 16) & s5) | (*(uint16_t *)((char *)((uintptr_t)s0) + 26) & 4095));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 864, (((*(uint16_t *)((char *)((uintptr_t)s0) + 32)) << 16) & s5) | (*(uint16_t *)((char *)((uintptr_t)s0) + 30) & 4095));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 868, *(uint16_t *)((char *)((uintptr_t)s0) + 34) & 4095);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 872, (((*(uint8_t *)((char *)((uintptr_t)s0) + 37)) << 16) & (uintptr_t)s4) | (*(uint8_t *)((char *)((uintptr_t)s0) + 36) & 15));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 876, (((*(uint8_t *)((char *)((uintptr_t)s0) + 39)) << 16) & (uintptr_t)s4) | (*(uint8_t *)((char *)((uintptr_t)s0) + 38) & 15));
-
-    s4 = 2031616;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 880, (((*(uint8_t *)((char *)((uintptr_t)s0) + 41)) << 16) & 2031616) | (*(uint8_t *)((char *)((uintptr_t)s0) + 40) & 31));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 884, (((*(uint8_t *)((char *)((uintptr_t)s0) + 43)) << 16) & (uintptr_t)s4) | (*(uint8_t *)((char *)((uintptr_t)s0) + 42) & 31));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 888, *(uint8_t *)((char *)((uintptr_t)s0) + 44) & 31);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2 + 892, *(uint8_t *)((char *)(s0) + 22));
-
-tisp_wdr_direct_reg_refresh0x278:
     s1 = s3 + 12;
     s1 = (uintptr_t)s1 << 11;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((((uintptr_t)s3 + 12) << 11) + 1540, ((*(uint8_t *)((char *)((uintptr_t)s0) + 1314)) << 4 & 16) | (*(uint8_t *)((char *)((uintptr_t)s0) + 1313) & 1));
@@ -77770,341 +77099,341 @@ tisp_wdr_softout_reg_refresh0x34:
 
     int _bc_v1_9 = v1 != v0;
     v1 = 983040;
-    if (_bc_v1_9) { goto tisp_wdr_softout_reg_refresh0x13c8; }
+    if (LIFT_LIKELY(!_bc_v1_9)) {
 
-    s3 = 268369920;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 92, ((*(uint16_t *)((char *)((uintptr_t)s3) + 4)) << 8 & 7936) | (((*(uint16_t *)((char *)((uintptr_t)s3) + 6)) << 16) & (uintptr_t)v1) | (*(uint8_t *)((char *)((uintptr_t)s3) + 2)) | (((*(uint16_t *)((char *)((uintptr_t)s3) + 24)) << 24) & 1056964608));
+        s3 = 268369920;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 92, ((*(uint16_t *)((char *)((uintptr_t)s3) + 4)) << 8 & 7936) | (((*(uint16_t *)((char *)((uintptr_t)s3) + 6)) << 16) & (uintptr_t)v1) | (*(uint8_t *)((char *)((uintptr_t)s3) + 2)) | (((*(uint16_t *)((char *)((uintptr_t)s3) + 24)) << 24) & 1056964608));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 96, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8898)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8896) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 96, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8898)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8896) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 100, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8902)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8900) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 100, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8902)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8900) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 104, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8906)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8904) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 104, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8906)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8904) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 108, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8910)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8908) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 108, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8910)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8908) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 112, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8914)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8912) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 112, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8914)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8912) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 116, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8918)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8916) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 116, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8918)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8916) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 120, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8922)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8920) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 120, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8922)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8920) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 124, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8926)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8924) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 124, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8926)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8924) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 128, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8930)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8928) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 128, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8930)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8928) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 132, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8934)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8932) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 132, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8934)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8932) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 136, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8938)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8936) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 136, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8938)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8936) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 140, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8942)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8940) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 140, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8942)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8940) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 144, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8946)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8944) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 144, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8946)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8944) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 148, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8950)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8948) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 148, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8950)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8948) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 152, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8954)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8952) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 152, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8954)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8952) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 156, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8958)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8956) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 156, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8958)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8956) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 160, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8962)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8960) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 160, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8962)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8960) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 164, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8966)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8964) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 164, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8966)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8964) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 168, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8970)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8968) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 168, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8970)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8968) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 172, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8974)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8972) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 172, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8974)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8972) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 176, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8978)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8976) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 176, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8978)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8976) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 180, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8982)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8980) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 180, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8982)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8980) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 184, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8986)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8984) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 184, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8986)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8984) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 188, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8990)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8988) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 188, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8990)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8988) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 192, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8994)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8992) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 192, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8994)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8992) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 196, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8998)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8996) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 196, (((*(uint16_t *)((char *)((uintptr_t)s0) + 8998)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 8996) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 200, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9002)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9000) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 200, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9002)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9000) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 204, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9006)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9004) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 204, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9006)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9004) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 208, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9010)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9008) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 208, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9010)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9008) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 212, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9014)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9012) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 212, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9014)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9012) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 216, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9018)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9016) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 216, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9018)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9016) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 220, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9022)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9020) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 220, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9022)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9020) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 224, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9026)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9024) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 224, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9026)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9024) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 228, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9030)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9028) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 228, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9030)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9028) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 232, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9034)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9032) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 232, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9034)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9032) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 236, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9038)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9036) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 236, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9038)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9036) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 240, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9042)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9040) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 240, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9042)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9040) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 244, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9046)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9044) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 244, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9046)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9044) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 248, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9050)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9048) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 248, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9050)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9048) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 252, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9054)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9052) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 252, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9054)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9052) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 256, *(uint16_t *)((char *)((uintptr_t)s0) + 9056) & 4095);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 256, *(uint16_t *)((char *)((uintptr_t)s0) + 9056) & 4095);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 260, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9222)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9220) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 260, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9222)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9220) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 264, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9226)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9224) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 264, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9226)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9224) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 268, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9230)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9228) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 268, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9230)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9228) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 272, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9234)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9232) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 272, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9234)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9232) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 276, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9238)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9236) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 276, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9238)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9236) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 280, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9242)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9240) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 280, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9242)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9240) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 284, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9246)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9244) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 284, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9246)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9244) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 288, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9250)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9248) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 288, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9250)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9248) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 292, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9254)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9252) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 292, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9254)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9252) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 296, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9258)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9256) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 296, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9258)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9256) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 300, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9262)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9260) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 300, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9262)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9260) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 304, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9266)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9264) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 304, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9266)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9264) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 308, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9270)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9268) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 308, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9270)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9268) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 312, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9274)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9272) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 312, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9274)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9272) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 316, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9278)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9276) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 316, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9278)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9276) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 320, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9282)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9280) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 320, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9282)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9280) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 324, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9286)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9284) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 324, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9286)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9284) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 328, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9290)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9288) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 328, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9290)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9288) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 332, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9294)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9292) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 332, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9294)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9292) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 336, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9298)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9296) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 336, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9298)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9296) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 340, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9302)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9300) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 340, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9302)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9300) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 344, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9306)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9304) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 344, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9306)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9304) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 348, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9310)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9308) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 348, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9310)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9308) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 352, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9314)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9312) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 352, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9314)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9312) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 356, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9318)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9316) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 356, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9318)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9316) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 360, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9322)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9320) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 360, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9322)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9320) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 364, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9326)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9324) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 364, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9326)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9324) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 368, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9330)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9328) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 368, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9330)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9328) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 372, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9334)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9332) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 372, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9334)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9332) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 376, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9338)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9336) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 376, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9338)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9336) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 380, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9342)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9340) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 380, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9342)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9340) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 384, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9346)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9344) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 384, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9346)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9344) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 388, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9350)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9348) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 388, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9350)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9348) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 392, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9354)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9352) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 392, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9354)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9352) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 396, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9358)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9356) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 396, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9358)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9356) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 400, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9362)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9360) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 400, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9362)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9360) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 404, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9366)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9364) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 404, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9366)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9364) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 408, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9370)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9368) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 408, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9370)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9368) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 412, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9374)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9372) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 412, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9374)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9372) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 416, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9378)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9376) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 416, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9378)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9376) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 420, *(uint16_t *)((char *)((uintptr_t)s0) + 9380) & 4095);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 420, *(uint16_t *)((char *)((uintptr_t)s0) + 9380) & 4095);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 424, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9060)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9058) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 424, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9060)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9058) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 428, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9064)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9062) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 428, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9064)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9062) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 432, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9068)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9066) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 432, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9068)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9066) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 436, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9072)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9070) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 436, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9072)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9070) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 440, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9076)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9074) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 440, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9076)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9074) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 444, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9080)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9078) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 444, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9080)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9078) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 448, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9084)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9082) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 448, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9084)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9082) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 452, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9088)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9086) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 452, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9088)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9086) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 456, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9092)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9090) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 456, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9092)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9090) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 460, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9096)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9094) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 460, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9096)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9094) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 464, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9100)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9098) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 464, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9100)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9098) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 468, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9104)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9102) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 468, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9104)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9102) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 472, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9108)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9106) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 472, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9108)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9106) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 476, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9112)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9110) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 476, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9112)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9110) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 480, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9116)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9114) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 480, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9116)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9114) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 484, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9120)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9118) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 484, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9120)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9118) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 488, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9124)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9122) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 488, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9124)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9122) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 492, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9128)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9126) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 492, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9128)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9126) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 496, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9132)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9130) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 496, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9132)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9130) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 500, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9136)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9134) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 500, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9136)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9134) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 504, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9140)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9138) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 504, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9140)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9138) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 508, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9144)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9142) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 508, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9144)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9142) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 512, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9148)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9146) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 512, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9148)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9146) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 516, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9152)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9150) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 516, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9152)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9150) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 520, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9156)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9154) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 520, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9156)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9154) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 524, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9160)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9158) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 524, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9160)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9158) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 528, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9164)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9162) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 528, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9164)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9162) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 532, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9168)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9166) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 532, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9168)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9166) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 536, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9172)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9170) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 536, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9172)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9170) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 540, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9176)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9174) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 540, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9176)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9174) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 544, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9180)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9178) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 544, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9180)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9178) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 548, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9184)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9182) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 548, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9184)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9182) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 552, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9188)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9186) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 552, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9188)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9186) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 556, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9192)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9190) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 556, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9192)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9190) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 560, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9196)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9194) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 560, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9196)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9194) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 564, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9200)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9198) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 564, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9200)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9198) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 568, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9204)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9202) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 568, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9204)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9202) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 572, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9208)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9206) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 572, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9208)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9206) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 576, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9212)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9210) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 576, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9212)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9210) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 580, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9216)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9214) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 580, (((*(uint16_t *)((char *)((uintptr_t)s0) + 9216)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 9214) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 584, *(uint16_t *)((char *)((uintptr_t)s0) + 9218) & 4095);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 584, *(uint16_t *)((char *)((uintptr_t)s0) + 9218) & 4095);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 696, (((*(uint16_t *)((char *)((uintptr_t)s0) + 766)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 764) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 696, (((*(uint16_t *)((char *)((uintptr_t)s0) + 766)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 764) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 700, (((*(uint16_t *)((char *)((uintptr_t)s0) + 770)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 768) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 700, (((*(uint16_t *)((char *)((uintptr_t)s0) + 770)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 768) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 704, (((*(uint16_t *)((char *)((uintptr_t)s0) + 774)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 772) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 704, (((*(uint16_t *)((char *)((uintptr_t)s0) + 774)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 772) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 708, (((*(uint16_t *)((char *)((uintptr_t)s0) + 778)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 776) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 708, (((*(uint16_t *)((char *)((uintptr_t)s0) + 778)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 776) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 712, (((*(uint16_t *)((char *)((uintptr_t)s0) + 782)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 780) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 712, (((*(uint16_t *)((char *)((uintptr_t)s0) + 782)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 780) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 716, (((*(uint16_t *)((char *)((uintptr_t)s0) + 786)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 784) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 716, (((*(uint16_t *)((char *)((uintptr_t)s0) + 786)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 784) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 720, (((*(uint16_t *)((char *)((uintptr_t)s0) + 790)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 788) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 720, (((*(uint16_t *)((char *)((uintptr_t)s0) + 790)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 788) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 724, (((*(uint16_t *)((char *)((uintptr_t)s0) + 794)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 792) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 724, (((*(uint16_t *)((char *)((uintptr_t)s0) + 794)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 792) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 728, (((*(uint16_t *)((char *)((uintptr_t)s0) + 798)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 796) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 728, (((*(uint16_t *)((char *)((uintptr_t)s0) + 798)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 796) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 732, (((*(uint16_t *)((char *)((uintptr_t)s0) + 802)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 800) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 732, (((*(uint16_t *)((char *)((uintptr_t)s0) + 802)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 800) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 736, (((*(uint16_t *)((char *)((uintptr_t)s0) + 806)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 804) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 736, (((*(uint16_t *)((char *)((uintptr_t)s0) + 806)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 804) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 740, (((*(uint16_t *)((char *)((uintptr_t)s0) + 810)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 808) & 4095));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 740, (((*(uint16_t *)((char *)((uintptr_t)s0) + 810)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 808) & 4095));
 
-    s3 = ((*(uint16_t *)((char *)((uintptr_t)s0) + 814)) << 16) & (uintptr_t)s3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 744, (((*(uint16_t *)((char *)((uintptr_t)s0) + 814)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 812) & 4095));
+        s3 = ((*(uint16_t *)((char *)((uintptr_t)s0) + 814)) << 16) & (uintptr_t)s3;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 744, (((*(uint16_t *)((char *)((uintptr_t)s0) + 814)) << 16) & (uintptr_t)s3) | (*(uint16_t *)((char *)((uintptr_t)s0) + 812) & 4095));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 748, *(uint16_t *)((char *)((uintptr_t)s0) + 816) & 4095);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 748, *(uint16_t *)((char *)((uintptr_t)s0) + 816) & 4095);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 752, *(uint32_t *)((char *)(s0) + 820));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 752, *(uint32_t *)((char *)(s0) + 820));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 756, *(uint32_t *)((char *)(s0) + 824));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 756, *(uint32_t *)((char *)(s0) + 824));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 760, *(uint32_t *)((char *)(s0) + 828));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 760, *(uint32_t *)((char *)(s0) + 828));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 764, *(uint32_t *)((char *)(s0) + 832));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 764, *(uint32_t *)((char *)(s0) + 832));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 768, *(uint32_t *)((char *)(s0) + 836));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 768, *(uint32_t *)((char *)(s0) + 836));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 772, *(uint32_t *)((char *)(s0) + 840));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 772, *(uint32_t *)((char *)(s0) + 840));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 776, *(uint32_t *)((char *)(s0) + 844));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 776, *(uint32_t *)((char *)(s0) + 844));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 780, *(uint32_t *)((char *)(s0) + 848));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 780, *(uint32_t *)((char *)(s0) + 848));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 784, *(uint32_t *)((char *)(s0) + 852));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 784, *(uint32_t *)((char *)(s0) + 852));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 788, *(uint32_t *)((char *)(s0) + 856));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 788, *(uint32_t *)((char *)(s0) + 856));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 792, *(uint32_t *)((char *)(s0) + 860));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 792, *(uint32_t *)((char *)(s0) + 860));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 796, *(uint32_t *)((char *)(s0) + 864));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 796, *(uint32_t *)((char *)(s0) + 864));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 800, *(uint32_t *)((char *)(s0) + 868));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 800, *(uint32_t *)((char *)(s0) + 868));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 804, *(uint32_t *)((char *)(s0) + 872));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 804, *(uint32_t *)((char *)(s0) + 872));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 808, *(uint32_t *)((char *)(s0) + 876));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 808, *(uint32_t *)((char *)(s0) + 876));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 812, *(uint32_t *)((char *)(s0) + 880));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 812, *(uint32_t *)((char *)(s0) + 880));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 816, *(uint32_t *)((char *)(s0) + 884));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 816, *(uint32_t *)((char *)(s0) + 884));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 820, *(uint32_t *)((char *)(s0) + 888));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 820, *(uint32_t *)((char *)(s0) + 888));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 824, *(uint32_t *)((char *)(s0) + 892));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 824, *(uint32_t *)((char *)(s0) + 892));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 828, *(uint32_t *)((char *)(s0) + 896));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 828, *(uint32_t *)((char *)(s0) + 896));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 832, *(uint32_t *)((char *)(s0) + 900));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 832, *(uint32_t *)((char *)(s0) + 900));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 836, *(uint32_t *)((char *)(s0) + 904));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 836, *(uint32_t *)((char *)(s0) + 904));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 840, *(uint32_t *)((char *)(s0) + 908));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 840, *(uint32_t *)((char *)(s0) + 908));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 844, *(uint32_t *)((char *)(s0) + 912));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 844, *(uint32_t *)((char *)(s0) + 912));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 848, *(uint32_t *)((char *)(s0) + 916));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 848, *(uint32_t *)((char *)(s0) + 916));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 852, *(uint32_t *)((char *)(s0) + 920));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 852, *(uint32_t *)((char *)(s0) + 920));
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 856, *(uint32_t *)((char *)(s0) + 924));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 856, *(uint32_t *)((char *)(s0) + 924));
 
-tisp_wdr_softout_reg_refresh0x13c8:
+    }
     s3 = 268369920;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 896, (((*(uint16_t *)((char *)((uintptr_t)s0) + 12402)) << 16) & 268369920) | (*(uint16_t *)((char *)((uintptr_t)s0) + 12400) & 4095));
 
@@ -78495,27 +77824,27 @@ int64_t tisp_wdr_main_process(void)
     *(uint8_t *)((char *)((char *)&deghost_en)) = v0;
 
     *(uint8_t *)((char *)a0 + 0) = a1;
-    if (a2 != v1) { goto tisp_wdr_main_process0xb0; }
+    if (LIFT_LIKELY(a2 == v1)) {
 
-    v1 = (int32_t *)&ev_wdr_s;
+        v1 = (int32_t *)&ev_wdr_s;
 
-    v1 = *(uint32_t *)((char *)((char *)&ev_wdr_s));
-    a2 = (uint32_t *)&tgain_wdr_s;
-    a2 = *(uint32_t *)((char *)((char *)&tgain_wdr_s));
-    *(uint32_t *)((char *)a0 + 12) = v1;
-    v1 = (int32_t *)&ev_wdr_l;
-    v1 = *(uint32_t *)((char *)((char *)&ev_wdr_l));
-    *(uint32_t *)((char *)a0 + 44) = a2;
+        v1 = *(uint32_t *)((char *)((char *)&ev_wdr_s));
+        a2 = (uint32_t *)&tgain_wdr_s;
+        a2 = *(uint32_t *)((char *)((char *)&tgain_wdr_s));
+        *(uint32_t *)((char *)a0 + 12) = v1;
+        v1 = (int32_t *)&ev_wdr_l;
+        v1 = *(uint32_t *)((char *)((char *)&ev_wdr_l));
+        *(uint32_t *)((char *)a0 + 44) = a2;
 
-    *(uint32_t *)((char *)a0 + 16) = v1;
-    if (a1 != 0) { goto tisp_wdr_main_process0xac; }
+        *(uint32_t *)((char *)a0 + 16) = v1;
+        if (LIFT_LIKELY(a1 == 0)) {
 
-    *(uint32_t *)((char *)a0 + 40) = v1;
+            *(uint32_t *)((char *)a0 + 40) = v1;
 
-tisp_wdr_main_process0xac:
-    v1 = 1;
+        }
+        v1 = 1;
 
-tisp_wdr_main_process0xb0:
+    }
     s5 = 0;
     if (v0 != v1) { goto tisp_wdr_main_process0x1ac; }
 
@@ -78545,17 +77874,18 @@ tisp_wdr_main_process0xe4:
     if (v1 == s3) { goto tisp_wdr_main_process0x13c; }
 
     v0 = (uintptr_t *)&isp_memopt;
-    if (s8 == s3) { goto tisp_wdr_main_process0x138; }
+    if (LIFT_LIKELY(s8 != s3)) {
 
-    v1 = *(uint32_t *)((char *)((char *)&tgain_wdr_s + 0x4));
+        v1 = *(uint32_t *)((char *)((char *)&tgain_wdr_s + 0x4));
 
-    v0 = *(uint32_t *)((char *)((char *)&tgain_wdr_s));
-    if (v1 != 0) { goto tisp_wdr_main_process0x138; }
+        v0 = *(uint32_t *)((char *)((char *)&tgain_wdr_s));
+        if (v1 != 0) { goto tisp_wdr_main_process0x138; }
 
-    v0 = s7 < v0;
+        v0 = s7 < v0;
 
-    if (v0 == 0) { goto tisp_wdr_main_process0x200; }
+        if (v0 == 0) { goto tisp_wdr_main_process0x200; }
 
+    }
 tisp_wdr_main_process0x138:
     v0 = s0;
 
@@ -78564,11 +77894,12 @@ tisp_wdr_main_process0x13c:
 
     int _bc_s0_23 = s0 == 0;
     s0 = (uintptr_t)v0 & 65535;
-    if (_bc_s0_23) { goto tisp_wdr_main_process0x150; }
+    if (LIFT_LIKELY(!_bc_s0_23)) {
 
-    v0 = s5;
-    s0 = (uintptr_t)v0 & 65535;
+        v0 = s5;
+        s0 = (uintptr_t)v0 & 65535;
 
+    }
 tisp_wdr_main_process0x150:
     v0 = *(uint32_t *)((char *)((char *)&main_wdr_tool_para));
 
@@ -78606,26 +77937,26 @@ tisp_wdr_main_process0x1ac:
     goto tisp_wdr_main_process0xe4;
 
 tisp_wdr_main_process0x1c4:
-    if (s3 != 0) { goto tisp_wdr_main_process0x1f4; }
+    if (LIFT_LIKELY(s3 == 0)) {
 
-    if (v1 == v0) { goto tisp_wdr_main_process0x150; }
+        if (v1 == v0) { goto tisp_wdr_main_process0x150; }
 
-    int _bc_s8_34 = s8 == v0;
-    v0 = (uintptr_t *)&isp_memopt;
-    if (_bc_s8_34) { goto tisp_wdr_main_process0x150; }
+        int _bc_s8_34 = s8 == v0;
+        v0 = (uintptr_t *)&isp_memopt;
+        if (_bc_s8_34) { goto tisp_wdr_main_process0x150; }
 
-    v1 = *(uint32_t *)((char *)((char *)&tgain_wdr_s + 0x4));
+        v1 = *(uint32_t *)((char *)((char *)&tgain_wdr_s + 0x4));
 
-    v0 = *(uint32_t *)((char *)((char *)&tgain_wdr_s));
-    if (v1 != 0) { goto tisp_wdr_main_process0x150; }
+        v0 = *(uint32_t *)((char *)((char *)&tgain_wdr_s));
+        if (v1 != 0) { goto tisp_wdr_main_process0x150; }
 
-    v0 = s7 < v0;
+        v0 = s7 < v0;
 
-    int _bc_v0_38 = v0 != 0;
-    v0 = *(uint32_t *)((char *)((char *)&main_wdr_tool_para));
-    if (_bc_v0_38) { goto tisp_wdr_main_process0x154; }
+        int _bc_v0_38 = v0 != 0;
+        v0 = *(uint32_t *)((char *)((char *)&main_wdr_tool_para));
+        if (_bc_v0_38) { goto tisp_wdr_main_process0x154; }
 
-tisp_wdr_main_process0x1f4:
+    }
     v0 = *(uint32_t *)((char *)((char *)&main_wdr_tool_para));
 
     s0 = *(uint16_t *)((char *)(v0) + 24);
@@ -79392,13 +78723,13 @@ tisp_wdr_param_array_get0x38:
     *(uint8_t *)((char *)a0 + 0) = v1;
 
     s2 = (uintptr_t *)&memcpy;
-    if (v1 != v0) { goto tisp_wdr_param_array_get0x7c; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    *(uint32_t *)((char *)s0 + 84) = (*(uint32_t *)((char *)(s1) + 40));
-    *(uint16_t *)((char *)s0 + 112) = (*(uint16_t *)((char *)(s1) + 68));
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 782), (void *)(uintptr_t)(s1 + 764), 54);
+        *(uint32_t *)((char *)s0 + 84) = (*(uint32_t *)((char *)(s1) + 40));
+        *(uint16_t *)((char *)s0 + 112) = (*(uint16_t *)((char *)(s1) + 68));
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 782), (void *)(uintptr_t)(s1 + 764), 54);
 
-tisp_wdr_param_array_get0x7c:
+    }
     *(uint32_t *)((char *)s0 + 56) = (*(uint32_t *)((char *)(s1) + 12));
     *(uint32_t *)((char *)s0 + 60) = (*(uint32_t *)((char *)(s1) + 16));
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s0 + 1176), (void *)(uintptr_t)(s1 + 12474), 8);
@@ -79591,29 +78922,29 @@ tisp_wdr_param_array_set_intel0x30:
     v0 = 1;
 
     a1 = s0 + 92;
-    if (v1 != v0) { goto tisp_wdr_param_array_set_intel0x100; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 48), (void *)(uintptr_t)a1, 10);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 48), (void *)(uintptr_t)a1, 10);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 58), (void *)(uintptr_t)(s0 + 102), 12);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 58), (void *)(uintptr_t)(s0 + 102), 12);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 70), (void *)(uintptr_t)(s0 + 114), 12);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 70), (void *)(uintptr_t)(s0 + 114), 12);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 100), (void *)(uintptr_t)(s0 + 144), 32);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 100), (void *)(uintptr_t)(s0 + 144), 32);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 132), (void *)(uintptr_t)(s0 + 176), 16);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 132), (void *)(uintptr_t)(s0 + 176), 16);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 928), (void *)(uintptr_t)(s0 + 944), 54);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 928), (void *)(uintptr_t)(s0 + 944), 54);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 982), (void *)(uintptr_t)(s0 + 998), 54);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 982), (void *)(uintptr_t)(s0 + 998), 54);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 1036), (void *)(uintptr_t)(s0 + 1052), 54);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 1036), (void *)(uintptr_t)(s0 + 1052), 54);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 1090), (void *)(uintptr_t)(s0 + 1106), 54);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 1090), (void *)(uintptr_t)(s0 + 1106), 54);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 1144), (void *)(uintptr_t)(s0 + 1160), 16);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(s1 + 1144), (void *)(uintptr_t)(s0 + 1160), 16);
 
-tisp_wdr_param_array_set_intel0x100:
+    }
     *(uint32_t *)((char *)s1 + 12) = (*(uint32_t *)((char *)(s0) + 56));
     *(uint32_t *)((char *)s1 + 16) = (*(uint32_t *)((char *)(s0) + 60));
     *(uint32_t *)((char *)s1 + 40) = (*(uint32_t *)((char *)(s0) + 84));
@@ -80720,11 +80051,11 @@ tisp_s_dpc_ratio0x38:
     a1 = *(uint32_t *)((char *)v0 + 856);
 
     v1 = 128;
-    if (a1 == 0) { goto tisp_s_dpc_ratio0x64; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    v1 = *(uint8_t *)((char *)v0 + 860);
+        v1 = *(uint8_t *)((char *)v0 + 860);
 
-tisp_s_dpc_ratio0x64:
+    }
     t0 = -1000;
     t0 = (uintptr_t)v1 * t0;
     v0 = (uintptr_t *)&tparamsN;
@@ -80769,11 +80100,11 @@ tisp_s_dpc_ratio0xb4:
     s6 = *(uint16_t *)((char *)a2 + 0);
     s6 = s6 < 5;
 
-    if (s6 == 0) { goto tisp_s_dpc_ratio0x10c; }
+    if (LIFT_LIKELY(s6 != 0)) {
 
-    *(uint16_t *)((char *)a2 + 0) = t9;
+        *(uint16_t *)((char *)a2 + 0) = t9;
 
-tisp_s_dpc_ratio0x10c:
+    }
     a2 = *(uint32_t *)((char *)t5 + 0);
     s5 = s5 << 1;
     s6 = *(uint32_t *)((char *)s0 + 80);
@@ -80788,11 +80119,11 @@ tisp_s_dpc_ratio0x10c:
     s5 = *(uint16_t *)((char *)a2 + 0);
     s5 = s5 < 5;
 
-    if (s5 == 0) { goto tisp_s_dpc_ratio0x14c; }
+    if (LIFT_LIKELY(s5 != 0)) {
 
-    *(uint16_t *)((char *)a2 + 0) = t9;
+        *(uint16_t *)((char *)a2 + 0) = t9;
 
-tisp_s_dpc_ratio0x14c:
+    }
     a2 = *(uint32_t *)((char *)t5 + 0);
     s4 = (uintptr_t)s4 << 1;
     s5 = *(uint32_t *)((char *)s0 + 32);
@@ -81279,18 +80610,19 @@ static int t40_writer_gamma_start(unsigned int sensor)
     ret = t40_writer_context_alloc(&pending, sizes,
         (const uint8_t *)(uintptr_t)tparamsN[sensor], 204800, 0x106ec,
         t40_writer_alloc, t40_writer_release);
-    if (ret) goto done;
-    ret = t40_writer_gamma_derive(pending, 0, 0, 1);
-    if (ret) goto done;
-    spin_lock_irqsave(t40_writer_gamma_lock(sensor), flags);
-    ret = t40_writer_gamma_bytes(sensor, pending->part[2], pending->size[2],
-                                 t40_writer_mmio);
-    if (!ret) {
-        t40_writer_gamma_para[sensor] = pending;
-        pending = NULL;
-        ((uint8_t *)&gamma_wlut_times)[sensor] = 0;
+    if (LIFT_LIKELY(!ret)) {
+        ret = t40_writer_gamma_derive(pending, 0, 0, 1);
+        if (ret) goto done;
+        spin_lock_irqsave(t40_writer_gamma_lock(sensor), flags);
+        ret = t40_writer_gamma_bytes(sensor, pending->part[2], pending->size[2],
+                                     t40_writer_mmio);
+        if (!ret) {
+            t40_writer_gamma_para[sensor] = pending;
+            pending = NULL;
+            ((uint8_t *)&gamma_wlut_times)[sensor] = 0;
+        }
+        spin_unlock_irqrestore(t40_writer_gamma_lock(sensor), flags);
     }
-    spin_unlock_irqrestore(t40_writer_gamma_lock(sensor), flags);
 done:
     t40_writer_context_free(&pending, t40_writer_release);
     mutex_unlock(&t40_writer_context_mutex);
@@ -82462,12 +81794,12 @@ tisp_gamma_interp_by_ev0x60:
 tisp_gamma_interp_by_ev0x64:
     v0 = *(uint32_t *)((char *)a0 + 0);
 
-    if (v0 != v1) { goto tisp_gamma_interp_by_ev0x78; }
+    if (LIFT_LIKELY(v0 == v1)) {
 
-    v0 = 1;
-    if (t3 == 0) { goto tisp_gamma_interp_by_ev0x80; }
+        v0 = 1;
+        if (t3 == 0) { goto tisp_gamma_interp_by_ev0x80; }
 
-tisp_gamma_interp_by_ev0x78:
+    }
     *(uint32_t *)((char *)a0 + 0) = v1;
     v0 = 0;
 
@@ -82505,14 +81837,14 @@ tisp_gamma_interp_by_ev0x88:
 tisp_gamma_interp_by_ev0xd0:
     int _bc_a1_21 = a1 != t5;
     a1 = a1 + 1;
-    if (_bc_a1_21) { goto tisp_gamma_interp_by_ev0xe4; }
+    if (LIFT_LIKELY(!_bc_a1_21)) {
 
-    a1 = a1 - 1;
+        a1 = a1 - 1;
 
-    v1 = *(uint8_t *)((char *)t0 + 9);
-    a1 = a1 + 1;
+        v1 = *(uint8_t *)((char *)t0 + 9);
+        a1 = a1 + 1;
 
-tisp_gamma_interp_by_ev0xe4:
+    }
     t2 = t2 + 4;
     if (a1 != t4) { goto tisp_gamma_interp_by_ev0x40; }
 
@@ -82829,20 +82161,20 @@ lce_hist_filter_and_judge0x5c:
     v0 = a0 < 2;
 
     v1 = -2;
-    if (v0 == 0) { goto lce_hist_filter_and_judge0x6c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* asm: 49444:	00041823 	negu	v1,a0 */
+        /* asm: 49444:	00041823 	negu	v1,a0 */
 
-lce_hist_filter_and_judge0x6c:
+    }
     v0 = a0 + 2;
     v0 = v0 < 32;
 
     t4 = 2;
-    if (v0 != 0) { goto lce_hist_filter_and_judge0x80; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    t4 = t3 - a0;
+        t4 = t3 - a0;
 
-lce_hist_filter_and_judge0x80:
+    }
     t0 = (uintptr_t)s3 + (uintptr_t)v1;
     v1 = v1 + a0;
     v1 = (uintptr_t)v1 << 2;
@@ -82901,11 +82233,11 @@ lce_hist_filter_and_judge0xd8:
 lce_hist_filter_and_judge0x118:
     a3 = *(uint32_t *)((char *)a1 + 0);
 
-    if (a3 != 0) { goto lce_hist_filter_and_judge0x128; }
+    if (LIFT_LIKELY(a3 == 0)) {
 
-    v1 = v1 - 1;
+        v1 = v1 - 1;
 
-lce_hist_filter_and_judge0x128:
+    }
     a0 = a0 + 1;
 
     a1 = a1 + 4;
@@ -82926,23 +82258,24 @@ lce_hist_filter_and_judge0x140:
     a2 = 32;
 
 lce_hist_filter_and_judge0x158:
-    if (v0 <= 0) { goto lce_hist_filter_and_judge0x180; }
+    if (LIFT_LIKELY(!(v0 <= 0))) {
 
-    a0 = *(uint32_t *)((char *)v1 + 0);
+        a0 = *(uint32_t *)((char *)v1 + 0);
 
-    int _bc_a0_36 = a0 == 0;
-    a0 = a0 - 1;
-    if (_bc_a0_36) { goto lce_hist_filter_and_judge0x174; }
+        int _bc_a0_36 = a0 == 0;
+        a0 = a0 - 1;
+        if (LIFT_LIKELY(!_bc_a0_36)) {
 
-    *(uint32_t *)((char *)v1 + 0) = a0;
-    v0 = v0 - 1;
+            *(uint32_t *)((char *)v1 + 0) = a0;
+            v0 = v0 - 1;
 
-lce_hist_filter_and_judge0x174:
-    a1 = a1 + 1;
+        }
+        a1 = a1 + 1;
 
-    v1 = v1 + 4;
-    if (a1 != a2) { goto lce_hist_filter_and_judge0x158; }
+        v1 = v1 + 4;
+        if (a1 != a2) { goto lce_hist_filter_and_judge0x158; }
 
+    }
 lce_hist_filter_and_judge0x180:
     v0 = (uintptr_t *)&memcpy;
 
@@ -82968,30 +82301,31 @@ lce_hist_filter_and_judge0x1bc:
     a0 = *(uint32_t *)((char *)a0 + 0);
     a0 = a0 < a1;
 
-    if (a0 == 0) { goto lce_hist_filter_and_judge0x1e0; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    a3 = (uintptr_t)v1 & 255;
+        a3 = (uintptr_t)v1 & 255;
 
-lce_hist_filter_and_judge0x1e0:
-    if (t1 != 0) { goto lce_hist_filter_and_judge0x214; }
+    }
+    if (LIFT_LIKELY(t1 == 0)) {
 
-    a2 = a2 + a1;
-    a0 = a2 < t0;
+        a2 = a2 + a1;
+        a0 = a2 < t0;
 
-    int _bc_a0_49 = a0 != 0;
-    a0 = a2 << 1;
-    if (_bc_a0_49) { goto lce_hist_filter_and_judge0x214; }
+        int _bc_a0_49 = a0 != 0;
+        a0 = a2 << 1;
+        if (_bc_a0_49) { goto lce_hist_filter_and_judge0x214; }
 
-    a1 = a1 + (uintptr_t)t3;
-    a0 = a1 < a0;
-    v0 = (uintptr_t)v1 & 255;
+        a1 = a1 + (uintptr_t)t3;
+        a0 = a1 < a0;
+        v0 = (uintptr_t)v1 & 255;
 
-    t1 = 1;
-    if (a0 == 0) { goto lce_hist_filter_and_judge0x214; }
+        t1 = 1;
+        if (a0 == 0) { goto lce_hist_filter_and_judge0x214; }
 
-    v0 = v0 - 1;
-    v0 = (uintptr_t)v0 & 255;
+        v0 = v0 - 1;
+        v0 = (uintptr_t)v0 & 255;
 
+    }
 lce_hist_filter_and_judge0x214:
     v1 = v1 + 1;
 
@@ -83328,11 +82662,11 @@ lce_hist_method0x1e8:
 
     int _bc_a0_28 = a0 != 0;
     a0 = s4 < a1;
-    if (_bc_a0_28) { goto lce_hist_method0x1fc; }
+    if (LIFT_LIKELY(!_bc_a0_28)) {
 
-    if (a0 == 0) { goto lce_hist_method0x2a0; }
+        if (a0 == 0) { goto lce_hist_method0x2a0; }
 
-lce_hist_method0x1fc:
+    }
     *(uint32_t *)((char *)v1 + 0) = a3;
 
 lce_hist_method0x200:
@@ -83408,12 +82742,12 @@ lce_hist_method0x2c8:
 
     int _bc_a0_54 = a0 != 0;
     a0 = s4 < v0;
-    if (_bc_a0_54) { goto lce_hist_method0x2dc; }
+    if (LIFT_LIKELY(!_bc_a0_54)) {
 
-    a2 = (uint32_t *)__p_110;
-    if (a0 == 0) { goto lce_hist_method0x2fc; }
+        a2 = (uint32_t *)__p_110;
+        if (a0 == 0) { goto lce_hist_method0x2fc; }
 
-lce_hist_method0x2dc:
+    }
     *(uint32_t *)((char *)v1 + 0) = t0;
 
 lce_hist_method0x2e0:
@@ -83446,13 +82780,13 @@ lce_hist_method0x324:
     v0 = s3 < v0;
 
     v1 = 1048576;
-    if (v0 != 0) { goto lce_hist_method0x34c; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC5))); isp_printf(0, t40_1146_182); });
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC5))); isp_printf(0, t40_1146_182); });
 
-    v1 = 1048576;
+        v1 = 1048576;
 
-lce_hist_method0x34c:
+    }
     v1 = (uintptr_t)v1 - (uintptr_t)s3;
 
     /* asm: 49aa4:	0071001a 	div	zero,v1,s1 */
@@ -83669,15 +83003,15 @@ lce_self_light_correct0x180:
 
     if (t5 == 0) { goto lce_self_light_correct0x404; }
 
-    if (a3 <= 0) { goto lce_self_light_correct0x1a0; }
+    if (LIFT_LIKELY(!(a3 <= 0))) {
 
-    /* asm: 49cc8:	0087001a 	div	zero,a0,a3 */
+        /* asm: 49cc8:	0087001a 	div	zero,a0,a3 */
 
-    /* asm: 49ccc:	00002012 	mflo	a0 */
+        /* asm: 49ccc:	00002012 	mflo	a0 */
 
-    *(uint32_t *)((char *)t1 + 0) = a0;
+        *(uint32_t *)((char *)t1 + 0) = a0;
 
-lce_self_light_correct0x1a0:
+    }
     a0 = *(uint32_t *)((char *)t1 + 0);
     v1 = v1 + 1;
     t1 = t1 + 4;
@@ -83737,13 +83071,13 @@ lce_self_light_correct0x214:
 
     int _bc_v0_39 = v0 != 0;
     v0 = 1048576;
-    if (_bc_v0_39) { goto lce_self_light_correct0x268; }
+    if (LIFT_LIKELY(!_bc_v0_39)) {
 
-    { __asm__ volatile("" : : "r"(&LC6)); v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_pf_71); }
+        { __asm__ volatile("" : : "r"(&LC6)); v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_pf_71); }
 
-    v0 = 1048576;
+        v0 = 1048576;
 
-lce_self_light_correct0x268:
+    }
     v0 = v0 - s5;
     a2 = (uintptr_t)v0 >> 5;
     a0 = 0;
@@ -84228,13 +83562,13 @@ lce_light_lock_adjust_hist0xbc:
 
     int _bc_t2_16 = t2 == 0;
     t2 = t0 * (uintptr_t)v0;
-    if (_bc_t2_16) { goto lce_light_lock_adjust_hist0xe0; }
+    if (LIFT_LIKELY(!_bc_t2_16)) {
 
-    v0 = (uintptr_t)t2 + (uintptr_t)s1;
-    v0 = v0 + 1023;
-    v0 = (uintptr_t *)((uintptr_t)v0 >> 10);
+        v0 = (uintptr_t)t2 + (uintptr_t)s1;
+        v0 = v0 + 1023;
+        v0 = (uintptr_t *)((uintptr_t)v0 >> 10);
 
-lce_light_lock_adjust_hist0xe0:
+    }
     *(uint32_t *)((char *)a1 + 0) = v0;
     v0 = *(uint32_t *)((char *)a1 + 0);
     s3 = (uintptr_t)s3 + (uintptr_t)v0;
@@ -84251,13 +83585,13 @@ lce_light_lock_adjust_hist0xec:
 lce_light_lock_adjust_hist0x100:
     int _bc_v0_22 = v0 == 0;
     v0 = 1048576;
-    if (_bc_v0_22) { goto lce_light_lock_adjust_hist0x124; }
+    if (LIFT_LIKELY(!_bc_v0_22)) {
 
-    { __asm__ volatile("" : : "r"(&LC7)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_72); }
+        { __asm__ volatile("" : : "r"(&LC7)); v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_72); }
 
-    v0 = 1048576;
+        v0 = 1048576;
 
-lce_light_lock_adjust_hist0x124:
+    }
     v0 = (uintptr_t)v0 - (uintptr_t)s3;
     a2 = (uint32_t *)__p_10;
     t0 = (uintptr_t)v0 << 10;
@@ -84874,11 +84208,11 @@ Tisp_lce_soft0x368:
     a2 = a2 < v0;
 
     v0 = v0 - 4;
-    if (a2 == 0) { goto Tisp_lce_soft0x380; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    /* asm: 4aa10:	7c022620 	seh	a0,v0 */
+        /* asm: 4aa10:	7c022620 	seh	a0,v0 */
 
-Tisp_lce_soft0x380:
+    }
     *(uint16_t *)((char *)a1 + 0) = a0;
     goto Tisp_lce_soft0x318;
 
@@ -85014,19 +84348,19 @@ Tisp_lce_soft0x514:
     v0 = s1 < v0;
 
     v1 = s1 < a1;
-    if (v0 == 0) { goto Tisp_lce_soft0x524; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    s3 = s1;
+        s3 = s1;
 
-Tisp_lce_soft0x524:
+    }
     s3 = (uintptr_t)s3 & 255;
 
     v0 = s1;
-    if (v1 == 0) { goto Tisp_lce_soft0x534; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    v0 = a1;
+        v0 = a1;
 
-Tisp_lce_soft0x534:
+    }
     v1 = (uintptr_t)v0 & 255;
 
     *(uint8_t *)((char *)s6 + 14996) = s3;
@@ -85119,13 +84453,13 @@ Tisp_lce_soft0x6d0:
     v1 = (*__p_1d0);
 
     s4 = 0;
-    if (v0 != v1) { goto Tisp_lce_soft0x6ec; }
+    if (LIFT_LIKELY(v0 == v1)) {
 
-    s4 = *(uint8_t *)((char *)s5 + 323);
-    s4 = (uintptr_t)s4 ^ (uintptr_t)s1;
-    s4 = s4 < 1;
+        s4 = *(uint8_t *)((char *)s5 + 323);
+        s4 = (uintptr_t)s4 ^ (uintptr_t)s1;
+        s4 = s4 < 1;
 
-Tisp_lce_soft0x6ec:
+    }
     v0 = (*__p_13c);
     v1 = (*__p_138);
     a0 = (*__p_158);
@@ -85140,16 +84474,16 @@ Tisp_lce_soft0x6ec:
     (*__p_17c) = v1;
 
     v1 = 0;
-    if (a0 != 0) { goto Tisp_lce_soft0x744; }
+    if (LIFT_LIKELY(a0 == 0)) {
 
-    a0 = (*__p_158);
-    v1 = s1 + 1;
-    a1 = 1;
-    v1 = (uintptr_t)v1 ^ a0;
-    a0 = 2;
-    v1 = a0;
+        a0 = (*__p_158);
+        v1 = s1 + 1;
+        a1 = 1;
+        v1 = (uintptr_t)v1 ^ a0;
+        a0 = 2;
+        v1 = a0;
 
-Tisp_lce_soft0x744:
+    }
     a0 = s3 + 128;
     v0 = (uintptr_t)v0 + (uintptr_t)v1;
     a3 = s3 + 1152;
@@ -85184,16 +84518,16 @@ Tisp_lce_soft0x75c:
     v0 = (*__p_174);
 
     t3 = (uintptr_t)t3 << (uintptr_t)s2;
-    if (v0 != 0) { goto Tisp_lce_soft0x7fc; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)get_distance_1dim)(t4, s7, 32);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)get_distance_1dim)(t4, s7, 32);
 
-    v1 = (*__p_184);
-    v0 = v1 < v0;
+        v1 = (*__p_184);
+        v0 = v1 < v0;
 
-    if (v0 == 0) { goto Tisp_lce_soft0x900; }
+        if (v0 == 0) { goto Tisp_lce_soft0x900; }
 
-Tisp_lce_soft0x7fc:
+    }
     (*__p_134) = (*__p_134) | (uintptr_t)t3;
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)t4, (void *)(uintptr_t)s7, 128);
 
@@ -85223,12 +84557,12 @@ Tisp_lce_soft0x84c:
 Tisp_lce_soft0x884:
     v1 = 1;
 
-    if (s4 != v1) { goto Tisp_lce_soft0x898; }
+    if (LIFT_LIKELY(s4 == v1)) {
 
-    s1 = (uintptr_t)v0 & 255;
-    goto Tisp_lce_soft0x484;
+        s1 = (uintptr_t)v0 & 255;
+        goto Tisp_lce_soft0x484;
 
-Tisp_lce_soft0x898:
+    }
     v0 = 3;
 
     int _bc_s4_126 = s4 == v0;
@@ -85380,20 +84714,20 @@ Tisp_lce_soft0xa50:
 
     int _bc_v0_168 = v0 == 0;
     v0 = a0 & 255;
-    if (_bc_v0_168) { goto Tisp_lce_soft0xa64; }
+    if (LIFT_LIKELY(!_bc_v0_168)) {
 
-    a0 = t3;
-    v0 = a0 & 255;
+        a0 = t3;
+        v0 = a0 & 255;
 
-Tisp_lce_soft0xa64:
+    }
     a0 = t3 < a1;
 
     v1 = t3;
-    if (a0 == 0) { goto Tisp_lce_soft0xa74; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v1 = a1;
+        v1 = a1;
 
-Tisp_lce_soft0xa74:
+    }
     a3 = (uintptr_t)a3 + (uintptr_t)s1;
     a2 = a2 + (uintptr_t)s1;
 
@@ -85453,16 +84787,16 @@ Tisp_lce_soft0xb54:
     v0 = 4;
 
     a2 = 64;
-    if (v1 == v0) { goto Tisp_lce_soft0xbac; }
+    if (LIFT_LIKELY(v1 != v0)) {
 
-    (*__p_18) = (uint32_t *)__p_b0;
-    (*__p_14) = (*__p_16c) + ((uintptr_t)s2 << 6);
-    (*__p_10) = t7;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)lce_16bit_data_converge)((*__p_1ac), (*__p_1b0), (*__p_1b4), 32);
+        (*__p_18) = (uint32_t *)__p_b0;
+        (*__p_14) = (*__p_16c) + ((uintptr_t)s2 << 6);
+        (*__p_10) = t7;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)lce_16bit_data_converge)((*__p_1ac), (*__p_1b0), (*__p_1b4), 32);
 
-    a2 = 64;
+        a2 = 64;
 
-Tisp_lce_soft0xbac:
+    }
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)t7, (void *)(uintptr_t)__p_b0, a2);
 
     v1 = (*__p_148);
@@ -85477,21 +84811,22 @@ Tisp_lce_soft0xbac:
     v1 = *(uint16_t *)((char *)s1 + 0);
 
     v0 = (*__p_144);
-    if (v1 <= 0) { goto Tisp_lce_soft0xc04; }
+    if (LIFT_LIKELY(!(v1 <= 0))) {
 
-    v0 = v1 < 1025;
+        v0 = v1 < 1025;
 
-    a2 = 128;
-    if (v0 == 0) { goto Tisp_lce_soft0xe3c; }
+        a2 = 128;
+        if (v0 == 0) { goto Tisp_lce_soft0xe3c; }
 
-    v0 = 1024;
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
+        v0 = 1024;
+        v0 = (uintptr_t)v0 - (uintptr_t)v1;
 
-    v1 = (*__p_144);
-    v0 = (uintptr_t)v0 * (uintptr_t)v1;
-    v0 = (uintptr_t *)((uintptr_t)v0 >> 10);
-    a2 = a2 - (uintptr_t)v0;
+        v1 = (*__p_144);
+        v0 = (uintptr_t)v0 * (uintptr_t)v1;
+        v0 = (uintptr_t *)((uintptr_t)v0 >> 10);
+        a2 = a2 - (uintptr_t)v0;
 
+    }
 Tisp_lce_soft0xc04:
     v1 = (*__p_208);
     s2 = (uintptr_t)s2 << 4;
@@ -85637,13 +84972,13 @@ Tisp_lce_soft0xdec:
     a3 = *(uint16_t *)((char *)v0 + 0);
 
     a2 = (*__p_204);
-    if (a3 <= 0) { goto Tisp_lce_soft0xe24; }
+    if (LIFT_LIKELY(!(a3 <= 0))) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)lce_light_lock_adjust_hist)(s8, s7);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)lce_light_lock_adjust_hist)(s8, s7);
 
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s8, (void *)(uintptr_t)s7, 128);
+        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)s8, (void *)(uintptr_t)s7, 128);
 
-Tisp_lce_soft0xe24:
+    }
     a0 = (*__p_22c);
     if (s4 != 0) { goto Tisp_lce_soft0xb1c; }
 
@@ -85794,25 +85129,25 @@ int32_t tisp_lce_main_process(void)
     s3 = (uint32_t *)&lce_main_used_para;
 
     s1 = (uintptr_t *)&lce_data_refresh_flag;
-    if (v0 == a0) { goto tisp_lce_main_process0x68; }
+    if (LIFT_LIKELY(v0 != a0)) {
 
-    t40_lce_wdr_duan = (uint32_t)(uintptr_t)v0;   /* #140: OEM lce_wdr_save_duan[0] */
-    v1 = *(uint32_t *)((char *)((char *)&lce_main_used_para));
-    a0 = 1;
-    a1 = *(uint16_t *)((char *)v1 + 302);
+        t40_lce_wdr_duan = (uint32_t)(uintptr_t)v0;   /* #140: OEM lce_wdr_save_duan[0] */
+        v1 = *(uint32_t *)((char *)((char *)&lce_main_used_para));
+        a0 = 1;
+        a1 = *(uint16_t *)((char *)v1 + 302);
 
-    s2 = (uintptr_t *)&lce_main_save_para;
-    if (a1 != a0) { goto tisp_lce_main_process0x6c; }
+        s2 = (uintptr_t *)&lce_main_save_para;
+        if (a1 != a0) { goto tisp_lce_main_process0x6c; }
 
-    a0 = *(uint16_t *)((char *)v1 + 304);
+        a0 = *(uint16_t *)((char *)v1 + 304);
 
-    if (a0 != 0) { goto tisp_lce_main_process0x6c; }
+        if (a0 != 0) { goto tisp_lce_main_process0x6c; }
 
-    *(uint16_t *)((char *)v1 + 306) = v0;
-    v0 = 4;
-    *(uint32_t *)((char *)((char *)&lce_data_refresh_flag)) = v0;
+        *(uint16_t *)((char *)v1 + 306) = v0;
+        v0 = 4;
+        *(uint32_t *)((char *)((char *)&lce_data_refresh_flag)) = v0;
 
-tisp_lce_main_process0x68:
+    }
     s2 = (uintptr_t *)&lce_main_save_para;
 
 tisp_lce_main_process0x6c:
@@ -85832,11 +85167,11 @@ tisp_lce_main_process0x6c:
     a0 = (uintptr_t)a0 | 65535;
     v0 = v0 + 1;
 
-    if (v0 != a0) { goto tisp_lce_main_process0xec; }
+    if (LIFT_LIKELY(v0 == a0)) {
 
-    v0 = 15;
+        v0 = 15;
 
-tisp_lce_main_process0xec:
+    }
 
     *(uint32_t *)((char *)((char *)&lce_frm_num)) = v0;
     v0 = 0;
@@ -85877,25 +85212,25 @@ int32_t tisp_lce_seco_process(void)
     s3 = (uint32_t *)&lce_seco_used_para;
 
     s0 = (uintptr_t *)((char *)&lce_data_refresh_flag);
-    if (v0 == a0) { goto tisp_lce_seco_process0x70; }
+    if (LIFT_LIKELY(v0 != a0)) {
 
-    t40_lce_wdr_duan1 = (uint32_t)(uintptr_t)v0;   /* #140: OEM lce_wdr_save_duan[1] */
-    v1 = *(uint32_t *)((char *)((char *)&lce_seco_used_para));
-    a0 = 1;
-    a1 = *(uint16_t *)((char *)v1 + 302);
+        t40_lce_wdr_duan1 = (uint32_t)(uintptr_t)v0;   /* #140: OEM lce_wdr_save_duan[1] */
+        v1 = *(uint32_t *)((char *)((char *)&lce_seco_used_para));
+        a0 = 1;
+        a1 = *(uint16_t *)((char *)v1 + 302);
 
-    s2 = (uintptr_t *)&lce_seco_save_para;
-    if (a1 != a0) { goto tisp_lce_seco_process0x74; }
+        s2 = (uintptr_t *)&lce_seco_save_para;
+        if (a1 != a0) { goto tisp_lce_seco_process0x74; }
 
-    a0 = *(uint16_t *)((char *)v1 + 304);
+        a0 = *(uint16_t *)((char *)v1 + 304);
 
-    if (a0 != 0) { goto tisp_lce_seco_process0x74; }
+        if (a0 != 0) { goto tisp_lce_seco_process0x74; }
 
-    *(uint16_t *)((char *)v1 + 306) = v0;
-    v0 = 4;
-    *(uint32_t *)((char *)s0 + 4) = v0;
+        *(uint16_t *)((char *)v1 + 306) = v0;
+        v0 = 4;
+        *(uint32_t *)((char *)s0 + 4) = v0;
 
-tisp_lce_seco_process0x70:
+    }
     s2 = (uintptr_t *)&lce_seco_save_para;
 
 tisp_lce_seco_process0x74:
@@ -85915,11 +85250,11 @@ tisp_lce_seco_process0x74:
     a0 = (uintptr_t)a0 | 65535;
     v0 = v0 + 1;
 
-    if (v0 != a0) { goto tisp_lce_seco_process0xf8; }
+    if (LIFT_LIKELY(v0 == a0)) {
 
-    v0 = 15;
+        v0 = 15;
 
-tisp_lce_seco_process0xf8:
+    }
     *(uint32_t *)((char *)v1 + 4) = v0;
     ra = local_24;
     s3 = local_20;
@@ -86321,39 +85656,39 @@ tisp_lce_tool_to_awdr0xd0:
 
     int _bc_a0_9 = a0 != 0;
     a0 = v0 + 568;
-    if (_bc_a0_9) { goto tisp_lce_tool_to_awdr0x160; }
+    if (LIFT_LIKELY(!_bc_a0_9)) {
 
-    *(uint32_t *)((char *)v1 + 84) = a0;
-    a0 = v0 + 573;
-    *(uint32_t *)((char *)v1 + 88) = a0;
-    a0 = v0 + 578;
-    *(uint32_t *)((char *)v1 + 92) = a0;
-    a0 = v0 + 594;
-    *(uint32_t *)((char *)v1 + 96) = a0;
-    a0 = v0 + 626;
-    *(uint32_t *)((char *)v1 + 100) = a0;
-    a0 = v0 + 632;
-    *(uint32_t *)((char *)v1 + 104) = a0;
-    a0 = v0 + 648;
-    *(uint32_t *)((char *)v1 + 108) = a0;
-    a0 = v0 + 664;
-    *(uint32_t *)((char *)v1 + 112) = a0;
-    a0 = v0 + 680;
-    *(uint32_t *)((char *)v1 + 116) = a0;
-    a0 = v0 + 696;
-    *(uint32_t *)((char *)v1 + 120) = a0;
-    a0 = v0 + 712;
-    *(uint32_t *)((char *)v1 + 124) = a0;
-    a0 = v0 + 728;
-    *(uint32_t *)((char *)v1 + 128) = a0;
-    a0 = v0 + 792;
-    *(uint32_t *)((char *)v1 + 132) = a0;
-    a0 = v0 + 856;
-    v0 = v0 + 920;
-    *(uint32_t *)((char *)v1 + 136) = a0;
-    *(uint32_t *)((char *)v1 + 140) = v0;
+        *(uint32_t *)((char *)v1 + 84) = a0;
+        a0 = v0 + 573;
+        *(uint32_t *)((char *)v1 + 88) = a0;
+        a0 = v0 + 578;
+        *(uint32_t *)((char *)v1 + 92) = a0;
+        a0 = v0 + 594;
+        *(uint32_t *)((char *)v1 + 96) = a0;
+        a0 = v0 + 626;
+        *(uint32_t *)((char *)v1 + 100) = a0;
+        a0 = v0 + 632;
+        *(uint32_t *)((char *)v1 + 104) = a0;
+        a0 = v0 + 648;
+        *(uint32_t *)((char *)v1 + 108) = a0;
+        a0 = v0 + 664;
+        *(uint32_t *)((char *)v1 + 112) = a0;
+        a0 = v0 + 680;
+        *(uint32_t *)((char *)v1 + 116) = a0;
+        a0 = v0 + 696;
+        *(uint32_t *)((char *)v1 + 120) = a0;
+        a0 = v0 + 712;
+        *(uint32_t *)((char *)v1 + 124) = a0;
+        a0 = v0 + 728;
+        *(uint32_t *)((char *)v1 + 128) = a0;
+        a0 = v0 + 792;
+        *(uint32_t *)((char *)v1 + 132) = a0;
+        a0 = v0 + 856;
+        v0 = v0 + 920;
+        *(uint32_t *)((char *)v1 + 136) = a0;
+        *(uint32_t *)((char *)v1 + 140) = v0;
 
-tisp_lce_tool_to_awdr0x160:
+    }
     return (int64_t)v0;
 
     /* asm: 4bfa0:	00000000 	nop */
@@ -86695,72 +86030,73 @@ int32_t tisp_lce_deinit(uint32_t a0)
     a0 = *(uint32_t *)((char *)((char *)&lce_main_tool_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0x30; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_main_tool_para)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_main_tool_para)) = 0;
 
-tisp_lce_deinit0x30:
+    }
     s0 = (uintptr_t *)&lce_main_awdr_para;
 
     a0 = *(uint32_t *)((char *)((char *)&lce_main_awdr_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0x50; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_main_awdr_para)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_main_awdr_para)) = 0;
 
-tisp_lce_deinit0x50:
+    }
     s0 = (uintptr_t *)&lce_main_save_para;
 
     a0 = *(uint32_t *)((char *)((char *)&lce_main_save_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0x70; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_main_save_para)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_main_save_para)) = 0;
 
-tisp_lce_deinit0x70:
+    }
     s0 = (uintptr_t *)&lce_main_used_para;
 
     a0 = *(uint32_t *)((char *)((char *)&lce_main_used_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0x90; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_main_used_para)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_main_used_para)) = 0;
 
-tisp_lce_deinit0x90:
+    }
     s0 = (uintptr_t *)&lce_stat_ram_hist0;
 
     a0 = *(uint32_t *)((char *)((char *)&lce_stat_ram_hist0));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0xb0; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_stat_ram_hist0)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_stat_ram_hist0)) = 0;
 
-tisp_lce_deinit0xb0:
+    }
     s0 = (uintptr_t *)&lce_stat_ram_sumy0;
 
     a0 = *(uint32_t *)((char *)((char *)&lce_stat_ram_sumy0));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0xd0; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_stat_ram_sumy0)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_stat_ram_sumy0)) = 0;
 
+    }
 tisp_lce_deinit0xd0:
 
     v0 = 0;
@@ -86773,61 +86109,61 @@ tisp_lce_deinit0xe4:
     a0 = *(uint32_t *)((char *)((char *)&lce_seco_tool_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0x104; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_seco_tool_para)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_seco_tool_para)) = 0;
 
-tisp_lce_deinit0x104:
+    }
     s0 = (uintptr_t *)&lce_seco_awdr_para;
 
     a0 = *(uint32_t *)((char *)((char *)&lce_seco_awdr_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0x124; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_seco_awdr_para)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_seco_awdr_para)) = 0;
 
-tisp_lce_deinit0x124:
+    }
     s0 = (uintptr_t *)&lce_seco_save_para;
 
     a0 = *(uint32_t *)((char *)((char *)&lce_seco_save_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0x144; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_seco_save_para)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_seco_save_para)) = 0;
 
-tisp_lce_deinit0x144:
+    }
     s0 = (uintptr_t *)&lce_seco_used_para;
 
     a0 = *(uint32_t *)((char *)((char *)&lce_seco_used_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0x164; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_seco_used_para)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_seco_used_para)) = 0;
 
-tisp_lce_deinit0x164:
+    }
     s0 = (uintptr_t *)&lce_stat_ram_hist1;
 
     a0 = *(uint32_t *)((char *)((char *)&lce_stat_ram_hist1));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0x184; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&lce_stat_ram_hist1)) = 0;
+        *(uint32_t *)((char *)((char *)&lce_stat_ram_hist1)) = 0;
 
-tisp_lce_deinit0x184:
+    }
     s0 = (uintptr_t *)&lce_stat_ram_sumy1;
 
     a0 = *(uint32_t *)((char *)((char *)&lce_stat_ram_sumy1));
@@ -87540,61 +86876,61 @@ int32_t tisp_defog_main_interrupt_static(void)
 
     int _bc_v0_4 = v0 != s1;
     v0 = v0 + 2048;
-    if (_bc_v0_4) { goto tisp_defog_main_interrupt_static0x6c; }
+    if (LIFT_LIKELY(!_bc_v0_4)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, *(uint32_t *)((char *)(s0) + 60), 2048, 0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, *(uint32_t *)((char *)(s0) + 60), 2048, 0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_get_data_part_0)(*(uint32_t *)((char *)(s0) + 60));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_get_data_part_0)(*(uint32_t *)((char *)(s0) + 60));
 
-    v0 = *(uint32_t *)((char *)((char *)&vic_cmd_buf + 0x1c));
-    v0 = v0 + 2048;
+        v0 = *(uint32_t *)((char *)((char *)&vic_cmd_buf + 0x1c));
+        v0 = v0 + 2048;
 
-tisp_defog_main_interrupt_static0x6c:
+    }
     int _bc_v0_8 = v0 != s1;
     v0 = (uintptr_t *)&private_dma_cache_sync;
-    if (_bc_v0_8) { goto tisp_defog_main_interrupt_static0xa4; }
+    if (LIFT_LIKELY(!_bc_v0_8)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 2048, 2048, 0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 2048, 2048, 0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_get_data_part_0)((*(uint32_t *)((char *)(s0) + 60)) + 2048);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_get_data_part_0)((*(uint32_t *)((char *)(s0) + 60)) + 2048);
 
-tisp_defog_main_interrupt_static0xa4:
+    }
     v0 = *(uint32_t *)((char *)s0 + 64);
     v0 = v0 + 4096;
 
     int _bc_v0_12 = v0 != s1;
     v0 = (uintptr_t *)&private_dma_cache_sync;
-    if (_bc_v0_12) { goto tisp_defog_main_interrupt_static0xe4; }
+    if (LIFT_LIKELY(!_bc_v0_12)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 4096, 2048, 0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 4096, 2048, 0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_get_data_part_0)((*(uint32_t *)((char *)(s0) + 60)) + 4096);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_get_data_part_0)((*(uint32_t *)((char *)(s0) + 60)) + 4096);
 
-tisp_defog_main_interrupt_static0xe4:
+    }
     v0 = *(uint32_t *)((char *)s0 + 64);
     v0 = v0 + 6144;
 
     int _bc_v0_16 = v0 != s1;
     v0 = (uintptr_t *)&isp_memopt;
-    if (_bc_v0_16) { goto tisp_defog_main_interrupt_static0x12c; }
+    if (LIFT_LIKELY(!_bc_v0_16)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 6144, 2048, 0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 6144, 2048, 0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_get_data_part_0)((*(uint32_t *)((char *)(s0) + 60)) + 6144);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_get_data_part_0)((*(uint32_t *)((char *)(s0) + 60)) + 6144);
 
-    v0 = (uintptr_t *)&isp_memopt;
+        v0 = (uintptr_t *)&isp_memopt;
 
-tisp_defog_main_interrupt_static0x12c:
+    }
     a0 = *(uint32_t *)((char *)((char *)&defog_frmnum));
     a1 = 1;
     a2 = (uintptr_t)a0 >> 30;
 
     v1 = 255;
-    if (a2 == a1) { goto tisp_defog_main_interrupt_static0x144; }
+    if (LIFT_LIKELY(a2 != a1)) {
 
-    v1 = a0 + 1;
+        v1 = a0 + 1;
 
-tisp_defog_main_interrupt_static0x144:
+    }
     *(uint32_t *)((char *)v0 + 17376) = v1;
     event_10[2] = 4;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_event_push)(0, (uintptr_t)event_10);
@@ -87704,11 +87040,11 @@ tisp_defog_max_filter0x98:
     t5 = *(uint8_t *)((char *)t0 + 0);
     s4 = t5 < a3;
 
-    if (s4 == 0) { goto tisp_defog_max_filter0xac; }
+    if (LIFT_LIKELY(s4 != 0)) {
 
-    t5 = a3;
+        t5 = a3;
 
-tisp_defog_max_filter0xac:
+    }
     a3 = (uintptr_t)t5 & 255;
     t0 = t0 + 1;
     t5 = t0 + (uintptr_t)a2;
@@ -88211,13 +87547,14 @@ defog_count_weight35abc0x190:
     a1 = a1 < a0;
 
     a0 = a0 - 1;
-    if (a1 != 0) { goto defog_count_weight35abc0x1b4; }
+    if (LIFT_LIKELY(a1 == 0)) {
 
-    *(uint16_t *)((char *)v0 + 0) = a0;
-    v0 = v0 - 2;
+        *(uint16_t *)((char *)v0 + 0) = a0;
+        v0 = v0 - 2;
 
-    if (s3 != v0) { goto defog_count_weight35abc0x190; }
+        if (s3 != v0) { goto defog_count_weight35abc0x190; }
 
+    }
 defog_count_weight35abc0x1b4:
     v0 = *(uint16_t *)((char *)s2 + 60);
     v0 = (uintptr_t)v0 >> 14;
@@ -88234,15 +87571,16 @@ defog_count_weight35abc0x1cc:
     a1 = *(uint16_t *)((char *)v0 + 0);
     a1 = a1 < a0;
 
-    if (a1 != 0) { goto defog_count_weight35abc0x1f4; }
+    if (LIFT_LIKELY(a1 == 0)) {
 
-    a0 = a0 - 1;
+        a0 = a0 - 1;
 
-    *(uint16_t *)((char *)v0 + 0) = a0;
-    v0 = v0 - 2;
+        *(uint16_t *)((char *)v0 + 0) = a0;
+        v0 = v0 - 2;
 
-    if (s2 != v0) { goto defog_count_weight35abc0x1cc; }
+        if (s2 != v0) { goto defog_count_weight35abc0x1cc; }
 
+    }
 defog_count_weight35abc0x1f4:
     s2 = 37748736;
     local_164 = t0;
@@ -90192,12 +89530,12 @@ Tiziano_defog_soft0x498:
     goto Tiziano_defog_soft0x24c;
 
 Tiziano_defog_soft0x4a0:
-    if (v0 == 0) { goto Tiziano_defog_soft0x4b0; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    t9 = *(uint32_t *)((char *)(s0) + 2168);
-    goto Tiziano_defog_soft0x24c;
+        t9 = *(uint32_t *)((char *)(s0) + 2168);
+        goto Tiziano_defog_soft0x24c;
 
-Tiziano_defog_soft0x4b0:
+    }
     t9 = *(uint32_t *)((char *)(s0) + 2172);
     goto Tiziano_defog_soft0x24c;
 
@@ -90286,16 +89624,16 @@ Tiziano_defog_soft0x5cc:
     v0 = (uintptr_t)v0 & 1;
 
     a0 = local_10;
-    if (v0 == 0) { goto Tiziano_defog_soft0x5f4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint8_t *)((char *)s2 + 0);
-    *(uint8_t *)((char *)ra + 0) = v0;
-    *(uint8_t *)((char *)a2 + 0) = v0;
+        v0 = *(uint8_t *)((char *)s2 + 0);
+        *(uint8_t *)((char *)ra + 0) = v0;
+        *(uint8_t *)((char *)a2 + 0) = v0;
 
-    *(uint8_t *)((char *)t9 + 0) = v0;
-    goto Tiziano_defog_soft0x474;
+        *(uint8_t *)((char *)t9 + 0) = v0;
+        goto Tiziano_defog_soft0x474;
 
-Tiziano_defog_soft0x5f4:
+    }
     v0 = (uintptr_t *)((uintptr_t)v1 >> 4);
     v0 = a0 + (uintptr_t)v0;
 
@@ -90485,66 +89823,66 @@ Tiziano_defog_soft0x83c:
     a2 = *(uint8_t *)((char *)s8 + 2);
     t9 = v1 < a2;
 
-    if (t9 == 0) { goto Tiziano_defog_soft0x874; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    v1 = (uintptr_t)v1 - (uintptr_t)v0;
+        v1 = (uintptr_t)v1 - (uintptr_t)v0;
 
-    v0 = local_b0;
-    a2 = local_84;
-    t2 = (uintptr_t)v1 * (uintptr_t)v0;
-    v0 = local_64;
-    v1 = (uintptr_t)t2 + (uintptr_t)a2;
+        v0 = local_b0;
+        a2 = local_84;
+        t2 = (uintptr_t)v1 * (uintptr_t)v0;
+        v0 = local_64;
+        v1 = (uintptr_t)t2 + (uintptr_t)a2;
 
-    /* asm: 519f4:	0062001a 	div	zero,v1,v0 */
+        /* asm: 519f4:	0062001a 	div	zero,v1,v0 */
 
-    v0 = *(uint8_t *)((char *)s4 + 1);
+        v0 = *(uint8_t *)((char *)s4 + 1);
 
-    goto Tiziano_defog_soft0x6b0;
+        goto Tiziano_defog_soft0x6b0;
 
-Tiziano_defog_soft0x874:
+    }
     v0 = *(uint8_t *)((char *)s8 + 3);
     t9 = v1 < v0;
 
-    if (t9 == 0) { goto Tiziano_defog_soft0x8ac; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    v0 = local_b4;
-    v1 = (uintptr_t)v1 - (uintptr_t)a2;
-    a2 = local_88;
-    t2 = (uintptr_t)v1 * (uintptr_t)v0;
-    v0 = local_68;
-    v1 = (uintptr_t)t2 + (uintptr_t)a2;
+        v0 = local_b4;
+        v1 = (uintptr_t)v1 - (uintptr_t)a2;
+        a2 = local_88;
+        t2 = (uintptr_t)v1 * (uintptr_t)v0;
+        v0 = local_68;
+        v1 = (uintptr_t)t2 + (uintptr_t)a2;
 
-    /* asm: 51a2c:	0062001a 	div	zero,v1,v0 */
+        /* asm: 51a2c:	0062001a 	div	zero,v1,v0 */
 
-    v0 = *(uint8_t *)((char *)s4 + 2);
+        v0 = *(uint8_t *)((char *)s4 + 2);
 
-    goto Tiziano_defog_soft0x6b0;
+        goto Tiziano_defog_soft0x6b0;
 
-Tiziano_defog_soft0x8ac:
+    }
     a2 = *(uint8_t *)((char *)s8 + 4);
     a2 = v1 < a2;
 
-    if (a2 == 0) { goto Tiziano_defog_soft0x8f4; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    v1 = (uintptr_t)v1 - (uintptr_t)v0;
+        v1 = (uintptr_t)v1 - (uintptr_t)v0;
 
-    v0 = local_b8;
-    a2 = local_8c;
-    t2 = (uintptr_t)v1 * (uintptr_t)v0;
-    v0 = local_6c;
-    v1 = (uintptr_t)t2 + (uintptr_t)a2;
+        v0 = local_b8;
+        a2 = local_8c;
+        t2 = (uintptr_t)v1 * (uintptr_t)v0;
+        v0 = local_6c;
+        v1 = (uintptr_t)t2 + (uintptr_t)a2;
 
-    /* asm: 51a64:	0062001a 	div	zero,v1,v0 */
+        /* asm: 51a64:	0062001a 	div	zero,v1,v0 */
 
-    v0 = *(uint8_t *)((char *)s4 + 3);
-    v1 = (uintptr_t)v0 + (uintptr_t)v1;
-    v0 = local_70;
-    v1 = (uintptr_t)v1 & 255;
+        v0 = *(uint8_t *)((char *)s4 + 3);
+        v1 = (uintptr_t)v0 + (uintptr_t)v1;
+        v0 = local_70;
+        v1 = (uintptr_t)v1 & 255;
 
-    v0 = (uintptr_t)v0 + (uintptr_t)s3;
-    goto Tiziano_defog_soft0x6bc;
+        v0 = (uintptr_t)v0 + (uintptr_t)s3;
+        goto Tiziano_defog_soft0x6bc;
 
-Tiziano_defog_soft0x8f4:
+    }
     v1 = local_70;
     v0 = *(uint8_t *)((char *)s4 + 4);
 
@@ -90699,14 +90037,14 @@ Tiziano_defog_soft0xaa0:
 
     int _bc_v0_155 = v0 == 0;
     v0 = a0 - (uintptr_t)v0;
-    if (_bc_v0_155) { goto Tiziano_defog_soft0xabc; }
+    if (LIFT_LIKELY(!_bc_v0_155)) {
 
-    a1 = *(uint8_t *)((char *)t1 + 0);
-    v0 = (uintptr_t)v0 * (uintptr_t)a1;
-    v0 = (uintptr_t *)((uintptr_t)v0 >> 8);
-    *(uint8_t *)((char *)t1 + 0) = v0;
+        a1 = *(uint8_t *)((char *)t1 + 0);
+        v0 = (uintptr_t)v0 * (uintptr_t)a1;
+        v0 = (uintptr_t *)((uintptr_t)v0 >> 8);
+        *(uint8_t *)((char *)t1 + 0) = v0;
 
-Tiziano_defog_soft0xabc:
+    }
     s1 = s1 + 1;
 
     t1 = t1 + 1;
@@ -90718,22 +90056,22 @@ Tiziano_defog_soft0xabc:
 Tiziano_defog_soft0xad0:
     int _bc_v1_160 = v1 != v0;
     v0 = local_5c;
-    if (_bc_v1_160) { goto Tiziano_defog_soft0xb10; }
+    if (LIFT_LIKELY(!_bc_v1_160)) {
 
-    s0 = s0 + 2382;
-    s1 = (uintptr_t *)&tisp_defog_img_filter25;
-    a2 = s0;
+        s0 = s0 + 2382;
+        s1 = (uintptr_t *)&tisp_defog_img_filter25;
+        a2 = s0;
 
-    a1 = s6;
-    if (v0 != 0) { goto Tiziano_defog_soft0xb84; }
+        a1 = s6;
+        if (v0 != 0) { goto Tiziano_defog_soft0xb84; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_img_filter25)(s6);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_img_filter25)(s6);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_img_filter25)(local_54, local_54);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_img_filter25)(local_54, local_54);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_img_filter25)(local_58, local_58);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_img_filter25)(local_58, local_58);
 
-Tiziano_defog_soft0xb10:
+    }
     s0 = (uintptr_t *)&kfree;
 
 Tiziano_defog_soft0xb14:
@@ -90752,12 +90090,12 @@ Tiziano_defog_soft0xb58:
     a2 = v1 < ra;
 
     v0 = local_20;
-    if (a2 == 0) { goto Tiziano_defog_soft0xb6c; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    *(uint8_t *)((char *)a0 + 0) = 0;
-    goto Tiziano_defog_soft0xa4c;
+        *(uint8_t *)((char *)a0 + 0) = 0;
+        goto Tiziano_defog_soft0xa4c;
 
-Tiziano_defog_soft0xb6c:
+    }
     v1 = v1 - ra;
     v1 = (uintptr_t)v1 << 8;
 
@@ -90888,51 +90226,51 @@ int32_t tisp_defog_seco_interrupt_static(void)
 
     int _bc_v0_4 = v0 != s1;
     v0 = v0 + 2048;
-    if (_bc_v0_4) { goto tisp_defog_seco_interrupt_static0x70; }
+    if (LIFT_LIKELY(!_bc_v0_4)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, *(uint32_t *)((char *)(s0) + 60), 2048, 0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, *(uint32_t *)((char *)(s0) + 60), 2048, 0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_get_data)(1, *(uint32_t *)((char *)(s0) + 60));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_get_data)(1, *(uint32_t *)((char *)(s0) + 60));
 
-    v0 = *(uint32_t *)((char *)((char *)&vic_cmd_buf + 0x1c));
-    v0 = v0 + 2048;
+        v0 = *(uint32_t *)((char *)((char *)&vic_cmd_buf + 0x1c));
+        v0 = v0 + 2048;
 
-tisp_defog_seco_interrupt_static0x70:
+    }
     int _bc_v0_8 = v0 != s1;
     v0 = (uintptr_t *)&private_dma_cache_sync;
-    if (_bc_v0_8) { goto tisp_defog_seco_interrupt_static0xac; }
+    if (LIFT_LIKELY(!_bc_v0_8)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 2048, 2048, 0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 2048, 2048, 0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_get_data)(1, (*(uint32_t *)((char *)(s0) + 60)) + 2048);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_get_data)(1, (*(uint32_t *)((char *)(s0) + 60)) + 2048);
 
-tisp_defog_seco_interrupt_static0xac:
+    }
     v0 = *(uint32_t *)((char *)s0 + 64);
     v0 = v0 + 4096;
 
     int _bc_v0_12 = v0 != s1;
     v0 = (uintptr_t *)&private_dma_cache_sync;
-    if (_bc_v0_12) { goto tisp_defog_seco_interrupt_static0xf0; }
+    if (LIFT_LIKELY(!_bc_v0_12)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 4096, 2048, 0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 4096, 2048, 0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_get_data)(1, (*(uint32_t *)((char *)(s0) + 60)) + 4096);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_get_data)(1, (*(uint32_t *)((char *)(s0) + 60)) + 4096);
 
-tisp_defog_seco_interrupt_static0xf0:
+    }
     v0 = *(uint32_t *)((char *)s0 + 64);
     v0 = v0 + 6144;
 
     int _bc_v0_16 = v0 != s1;
     v0 = 5;
-    if (_bc_v0_16) { goto tisp_defog_seco_interrupt_static0x13c; }
+    if (LIFT_LIKELY(!_bc_v0_16)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 6144, 2048, 0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_dma_cache_sync)(0, (*(uint32_t *)((char *)(s0) + 60)) + 6144, 2048, 0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_get_data)(1, (*(uint32_t *)((char *)(s0) + 60)) + 6144);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_defog_get_data)(1, (*(uint32_t *)((char *)(s0) + 60)) + 6144);
 
-    v0 = 5;
+        v0 = 5;
 
-tisp_defog_seco_interrupt_static0x13c:
+    }
     event_10[2] = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_event_push)(1, (uintptr_t)event_10);
 
@@ -90943,11 +90281,11 @@ tisp_defog_seco_interrupt_static0x13c:
     a2 = (uintptr_t)a0 >> 30;
 
     v1 = 255;
-    if (a2 == a1) { goto tisp_defog_seco_interrupt_static0x174; }
+    if (LIFT_LIKELY(a2 != a1)) {
 
-    v1 = a0 + 1;
+        v1 = a0 + 1;
 
-tisp_defog_seco_interrupt_static0x174:
+    }
     *(uint32_t *)((char *)v0 + 4) = v1;
     s1 = local_48;
     s0 = local_44;
@@ -91030,14 +90368,14 @@ tisp_defog_init0xac:
     t0 = local_28;
 
     a3 = local_2c;
-    if (s4 != v0) { goto tisp_defog_init0x14c; }
+    if (LIFT_LIKELY(s4 == v0)) {
 
-    v0 = 1920;
+        v0 = 1920;
 
-    s7 = 1;
-    if (s5 == v0) { goto tisp_defog_init0x568; }
+        s7 = 1;
+        if (s5 == v0) { goto tisp_defog_init0x568; }
 
-tisp_defog_init0x14c:
+    }
     v0 = (uintptr_t)s4 >> 1;
     a2 = 10;
 
@@ -91079,17 +90417,18 @@ tisp_defog_init0x14c:
 
     /* asm: 52220:	006e001b 	divu	zero,v1,t6 */
 
-    if (t4 != 0) { goto tisp_defog_init0x1fc; }
+    if (LIFT_LIKELY(t4 == 0)) {
 
-    t6 = t3 < 16385;
+        t6 = t3 < 16385;
 
-    s7 = 1;
-    if (t6 != 0) { goto tisp_defog_init0x1fc; }
+        s7 = 1;
+        if (t6 != 0) { goto tisp_defog_init0x1fc; }
 
-    s7 = 32768;
-    s7 = s7 < t3;
-    s7 = s7 + 2;
+        s7 = 32768;
+        s7 = s7 < t3;
+        s7 = s7 + 2;
 
+    }
 tisp_defog_init0x1fc:
     *(uint32_t *)((char *)s1 + 2172) = v1;
     s6 = s2 + 48;
@@ -91142,21 +90481,21 @@ tisp_defog_init0x1fc:
     v0 = 128;
 
     t0 = local_30;
-    if (a2 != v0) { goto tisp_defog_init0x33c; }
+    if (LIFT_LIKELY(a2 == v0)) {
 
-    t1 = (uintptr_t)t1 << 8;
-    t1 = (uintptr_t)t1 | (uintptr_t)t3;
+        t1 = (uintptr_t)t1 << 8;
+        t1 = (uintptr_t)t1 | (uintptr_t)t3;
 
-    v0 = s0 + 674;
-    if (t1 != s5) { goto tisp_defog_init0x340; }
+        v0 = s0 + 674;
+        if (t1 != s5) { goto tisp_defog_init0x340; }
 
-    a3 = a3 << 8;
-    a3 = a3 | (uintptr_t)t2;
+        a3 = a3 << 8;
+        a3 = a3 | (uintptr_t)t2;
 
-    v0 = (uintptr_t *)&tisp_defog_write_reg_para1;
-    if (a3 == s4) { goto tisp_defog_init0x3a8; }
+        v0 = (uintptr_t *)&tisp_defog_write_reg_para1;
+        if (a3 == s4) { goto tisp_defog_init0x3a8; }
 
-tisp_defog_init0x33c:
+    }
     v0 = s0 + 674;
 
 tisp_defog_init0x340:
@@ -91180,13 +90519,13 @@ tisp_defog_init0x3a8:
     v0 = *(uint8_t *)((char *)s0 + 706);
 
     t0 = local_28;
-    if (v0 != 0) { goto tisp_defog_init0x3d0; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = (uintptr_t *)&sclk_name;
-    v0 = *(uint32_t *)((char *)&sclk_name + -16364);
-    *(uint32_t *)((char *)s0 + 64) = v0;
+        v0 = (uintptr_t *)&sclk_name;
+        v0 = *(uint32_t *)((char *)&sclk_name + -16364);
+        *(uint32_t *)((char *)s0 + 64) = v0;
 
-tisp_defog_init0x3d0:
+    }
     ;
     s0 = (uintptr_t *)&tisp_event_set_cb;
     s0 = (uintptr_t *)&tisp_event_set_cb;
@@ -91283,48 +90622,49 @@ int32_t tisp_defog_deinit(uint32_t a0)
     a0 = *(uint32_t *)((char *)((char *)&defog_main_tool_para));
 
     v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_defog_deinit0x30; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&defog_main_tool_para)) = 0;
+        *(uint32_t *)((char *)((char *)&defog_main_tool_para)) = 0;
 
-tisp_defog_deinit0x30:
+    }
     s0 = (uintptr_t *)&defog_main_soft_para;
 
     a0 = *(uint32_t *)((char *)((char *)&defog_main_soft_para));
 
     v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_defog_deinit0x50; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&defog_main_soft_para)) = 0;
+        *(uint32_t *)((char *)((char *)&defog_main_soft_para)) = 0;
 
-tisp_defog_deinit0x50:
+    }
     s0 = (uintptr_t *)&defog_main_used_para;
 
     a0 = *(uint32_t *)((char *)((char *)&defog_main_used_para));
 
     v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_defog_deinit0x70; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&defog_main_used_para)) = 0;
+        *(uint32_t *)((char *)((char *)&defog_main_used_para)) = 0;
 
-tisp_defog_deinit0x70:
+    }
     s0 = (uintptr_t *)&defog_main_reg2_para;
 
     a0 = *(uint32_t *)((char *)((char *)&defog_main_reg2_para));
 
     v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_defog_deinit0x90; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&defog_main_reg2_para)) = 0;
+        *(uint32_t *)((char *)((char *)&defog_main_reg2_para)) = 0;
 
+    }
 tisp_defog_deinit0x90:
 
     v0 = 0;
@@ -91337,37 +90677,37 @@ tisp_defog_deinit0xa4:
     a0 = *(uint32_t *)((char *)((char *)&defog_seco_tool_para));
 
     v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_defog_deinit0xc4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&defog_seco_tool_para)) = 0;
+        *(uint32_t *)((char *)((char *)&defog_seco_tool_para)) = 0;
 
-tisp_defog_deinit0xc4:
+    }
     s0 = (uintptr_t *)&defog_seco_soft_para;
 
     a0 = *(uint32_t *)((char *)((char *)&defog_seco_soft_para));
 
     v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_defog_deinit0xe4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&defog_seco_soft_para)) = 0;
+        *(uint32_t *)((char *)((char *)&defog_seco_soft_para)) = 0;
 
-tisp_defog_deinit0xe4:
+    }
     s0 = (uintptr_t *)&defog_seco_used_para;
 
     a0 = *(uint32_t *)((char *)((char *)&defog_seco_used_para));
 
     v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_defog_deinit0x104; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&defog_seco_used_para)) = 0;
+        *(uint32_t *)((char *)((char *)&defog_seco_used_para)) = 0;
 
-tisp_defog_deinit0x104:
+    }
     s0 = (uintptr_t *)&defog_seco_reg2_para;
 
     a0 = *(uint32_t *)((char *)((char *)&defog_seco_reg2_para));
@@ -91469,37 +90809,37 @@ tisp_defog_param_array_set0x40:
     s4 = (uintptr_t *)&isp_printf;
 
     s4 = (uintptr_t *)&isp_printf;
-    if (v1 == v0) { goto tisp_defog_param_array_set0x118; }
+    if (LIFT_LIKELY(v1 != v0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC2);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC2);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC3, *(uint8_t *)((char *)(s3) + 0), *(uint8_t *)((char *)(s0) + 435));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(0, &LC3, *(uint8_t *)((char *)(s3) + 0), *(uint8_t *)((char *)(s0) + 435));
 
-    v0 = (uintptr_t *)&sclk_name;
-    v1 = (uintptr_t)s1 << 2;
-    v0 = v0 - 16356;
-    v0 = (uintptr_t)v1 + (uintptr_t)v0;
+        v0 = (uintptr_t *)&sclk_name;
+        v1 = (uintptr_t)s1 << 2;
+        v0 = v0 - 16356;
+        v0 = (uintptr_t)v1 + (uintptr_t)v0;
 
-    a2 = *(uint8_t *)((char *)s0 + 435);
-    a1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (uintptr_t *)&sclk_name;
-    v0 = v0 - 16348;
-    v1 = (uintptr_t)v1 + (uintptr_t)v0;
-    v0 = s0 + 674;
-    a0 = *(uint32_t *)((char *)v1 + 0);
-    *(uint8_t *)((char *)s3 + 0) = a2;
-    v0 = s0 + 642;
-    v0 = s0 + 610;
-    v0 = s0 + 578;
-    v0 = s0 + 546;
-    v0 = s0 + 484;
-    v0 = (uintptr_t *)&defog_count_weight35abc;
+        a2 = *(uint8_t *)((char *)s0 + 435);
+        a1 = *(uint32_t *)((char *)v0 + 0);
+        v0 = (uintptr_t *)&sclk_name;
+        v0 = v0 - 16348;
+        v1 = (uintptr_t)v1 + (uintptr_t)v0;
+        v0 = s0 + 674;
+        a0 = *(uint32_t *)((char *)v1 + 0);
+        *(uint8_t *)((char *)s3 + 0) = a2;
+        v0 = s0 + 642;
+        v0 = s0 + 610;
+        v0 = s0 + 578;
+        v0 = s0 + 546;
+        v0 = s0 + 484;
+        v0 = (uintptr_t *)&defog_count_weight35abc;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)defog_count_weight35abc)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)defog_count_weight35abc)(a0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_write_reg_para1)(s1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_write_reg_para1)(s1);
 
-tisp_defog_param_array_set0x118:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_defog_wdr_choose_para)(s1);
 
     v0 = *(uint8_t *)((char *)s0 + 706);
@@ -91716,17 +91056,18 @@ tisp_s_defog_ratio0x4c:
 
 tisp_s_defog_ratio0x74:
     s1 = 128;
-    if (v0 == 0) { goto tisp_s_defog_ratio0x94; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v1 = (uintptr_t)s2 << 7;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
+        v1 = (uintptr_t)s2 << 7;
+        v0 = (uintptr_t)v0 + (uintptr_t)v1;
 
-    v1 = *(uint32_t *)((char *)v0 + 864);
+        v1 = *(uint32_t *)((char *)v0 + 864);
 
-    if (v1 == 0) { goto tisp_s_defog_ratio0x94; }
+        if (v1 == 0) { goto tisp_s_defog_ratio0x94; }
 
-    s1 = *(uint8_t *)((char *)v0 + 868);
+        s1 = *(uint8_t *)((char *)v0 + 868);
 
+    }
 tisp_s_defog_ratio0x94:
     v0 = ((char *)&defog_wdr_en);
 
@@ -91905,16 +91246,16 @@ tisp_defog_dn_params_refresh0x54:
 tisp_defog_dn_params_refresh0x1b0:
     int _bc_v0_20 = v0 != 0;
     v0 = (uintptr_t *)&sclk_name;
-    if (_bc_v0_20) { goto tisp_defog_dn_params_refresh0x1cc; }
+    if (LIFT_LIKELY(!_bc_v0_20)) {
 
-    v0 = v0 - 16364;
-    v1 = (uintptr_t)s2 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
+        v0 = v0 - 16364;
+        v1 = (uintptr_t)s2 << 2;
+        v0 = (uintptr_t)v0 + (uintptr_t)v1;
 
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    *(uint32_t *)((char *)s1 + 64) = v0;
+        v0 = *(uint32_t *)((char *)v0 + 0);
+        *(uint32_t *)((char *)s1 + 64) = v0;
 
-tisp_defog_dn_params_refresh0x1cc:
+    }
     ;
     s0 = (uintptr_t *)&memset;
     s0 = (uintptr_t *)&memset;
@@ -92847,325 +92188,325 @@ int32_t tisp_adr_main_deinit(void)
     a0 = *(uint32_t *)((char *)((char *)&main_adr_paras));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x44; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&main_adr_paras)) = 0;
+        *(uint32_t *)((char *)((char *)&main_adr_paras)) = 0;
 
-tisp_adr_main_deinit0x44:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&main_adr_gamma));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x64; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&main_adr_gamma)) = 0;
+        *(uint32_t *)((char *)((char *)&main_adr_gamma)) = 0;
 
-tisp_adr_main_deinit0x64:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_main_wal_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x84; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_main_wal_para)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_main_wal_para)) = 0;
 
-tisp_adr_main_deinit0x84:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_main_top_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0xa4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_main_top_para)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_main_top_para)) = 0;
 
-tisp_adr_main_deinit0xa4:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_main_soft_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0xc4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_main_soft_para)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_main_soft_para)) = 0;
 
-tisp_adr_main_deinit0xc4:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_main_hard_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0xe4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_main_hard_para)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_main_hard_para)) = 0;
 
-tisp_adr_main_deinit0xe4:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_main_hard_base));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x104; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_main_hard_base)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_main_hard_base)) = 0;
 
-tisp_adr_main_deinit0x104:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_main_stat_info));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x124; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_main_stat_info)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_main_stat_info)) = 0;
 
-tisp_adr_main_deinit0x124:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_main_fpga_para));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x144; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_main_fpga_para)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_main_fpga_para)) = 0;
 
-tisp_adr_main_deinit0x144:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_main_map_y_old));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x164; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_main_map_y_old)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_main_map_y_old)) = 0;
 
-tisp_adr_main_deinit0x164:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_main_ctc1_y_tmp));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x184; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_main_ctc1_y_tmp)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_main_ctc1_y_tmp)) = 0;
 
-tisp_adr_main_deinit0x184:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_w_20_lut_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x1a4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_w_20_lut_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_w_20_lut_main)) = 0;
 
-tisp_adr_main_deinit0x1a4:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_w_02_lut_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x1c4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_w_02_lut_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_w_02_lut_main)) = 0;
 
-tisp_adr_main_deinit0x1c4:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_w_12_lut_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x1e4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_w_12_lut_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_w_12_lut_main)) = 0;
 
-tisp_adr_main_deinit0x1e4:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_w_22_lut_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x204; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_w_22_lut_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_w_22_lut_main)) = 0;
 
-tisp_adr_main_deinit0x204:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_w_21_lut_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x224; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_w_21_lut_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_w_21_lut_main)) = 0;
 
-tisp_adr_main_deinit0x224:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_w_5x5_dis_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x244; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_w_5x5_dis_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_w_5x5_dis_main)) = 0;
 
-tisp_adr_main_deinit0x244:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_block_coord_m_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x264; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_block_coord_m_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_block_coord_m_main)) = 0;
 
-tisp_adr_main_deinit0x264:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_block_coord_n_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x284; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_block_coord_n_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_block_coord_n_main)) = 0;
 
-tisp_adr_main_deinit0x284:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_local_b_light3_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x2a4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_local_b_light3_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_local_b_light3_main)) = 0;
 
-tisp_adr_main_deinit0x2a4:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_local_b_light4_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x2c4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_local_b_light4_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_local_b_light4_main)) = 0;
 
-tisp_adr_main_deinit0x2c4:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_local_b_light5_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x2e4; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_local_b_light5_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_local_b_light5_main)) = 0;
 
-tisp_adr_main_deinit0x2e4:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_local_b_light6_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x304; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_local_b_light6_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_local_b_light6_main)) = 0;
 
-tisp_adr_main_deinit0x304:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_local_b_light7_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x324; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_local_b_light7_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_local_b_light7_main)) = 0;
 
-tisp_adr_main_deinit0x324:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_local_b_light8_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x344; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_local_b_light8_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_local_b_light8_main)) = 0;
 
-tisp_adr_main_deinit0x344:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_local_b_light9_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x364; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_local_b_light9_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_local_b_light9_main)) = 0;
 
-tisp_adr_main_deinit0x364:
+    }
     s1 = (uintptr_t *)&isp_memopt;
 
     a0 = *(uint32_t *)((char *)((char *)&adr_local_b_light10_main));
 
     v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_adr_main_deinit0x384; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
 
-    *(uint32_t *)((char *)((char *)&adr_local_b_light10_main)) = 0;
+        *(uint32_t *)((char *)((char *)&adr_local_b_light10_main)) = 0;
 
-tisp_adr_main_deinit0x384:
+    }
 
     a0 = s0 + 17960;
 
@@ -95042,16 +94383,16 @@ tisp_adr_linear_switch0x30:
     v0 = (uintptr_t *)&isp_memopt;
 
     v0 = (uintptr_t *)((char *)&height_adr);
-    if (a1 != v1) { goto tisp_adr_linear_switch0xf4; }
+    if (LIFT_LIKELY(a1 == v1)) {
 
-    a1 = (uintptr_t)v0 + (uintptr_t)s0;
+        a1 = (uintptr_t)v0 + (uintptr_t)s0;
 
-    a2 = *(uint16_t *)((char *)a0 + 2);
-    a1 = *(uint32_t *)((char *)a1 + 0);
+        a2 = *(uint16_t *)((char *)a0 + 2);
+        a1 = *(uint32_t *)((char *)a1 + 0);
 
-    if (a2 == a1) { goto tisp_adr_linear_switch0x1b8; }
+        if (a2 == a1) { goto tisp_adr_linear_switch0x1b8; }
 
-tisp_adr_linear_switch0xf4:
+    }
     *(uint16_t *)((char *)a0 + 0) = v1;
     v0 = (uintptr_t)v0 + (uintptr_t)s0;
     v0 = *(uint32_t *)((char *)v0 + 0);
@@ -95600,16 +94941,16 @@ tisp_adr_dn_params_refresh0x2c:
     v0 = (uintptr_t *)&isp_memopt;
 
     v0 = (uintptr_t *)((char *)&height_adr);
-    if (a2 != v1) { goto tisp_adr_dn_params_refresh0xc8; }
+    if (LIFT_LIKELY(a2 == v1)) {
 
-    a2 = v0 + a0;
+        a2 = v0 + a0;
 
-    a3 = *(uint16_t *)((char *)a1 + 2);
-    a2 = *(uint32_t *)((char *)a2 + 0);
+        a3 = *(uint16_t *)((char *)a1 + 2);
+        a2 = *(uint32_t *)((char *)a2 + 0);
 
-    if (a3 == a2) { goto tisp_adr_dn_params_refresh0x18c; }
+        if (a3 == a2) { goto tisp_adr_dn_params_refresh0x18c; }
 
-tisp_adr_dn_params_refresh0xc8:
+    }
     *(uint16_t *)((char *)a1 + 0) = v1;
     v0 = v0 + a0;
     v1 = *(uint32_t *)((char *)s0 + 52);
@@ -96310,25 +95651,25 @@ tiziano_adr_ev_func0x990:
 
 tiziano_adr_ev_func0x9a0:
     t9 = *(uint32_t *)((char *)(t3) + 0);
-    if (v1 != 0) { goto tiziano_adr_ev_func0xa20; }
+    if (LIFT_LIKELY(v1 == 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t5, *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 32), 11);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t5, *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 32), 11);
 
-    *(uint16_t *)((char *)t9 + 0) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t5, *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 36), 11);
+        *(uint16_t *)((char *)t9 + 0) = v0;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t5, *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 36), 11);
 
-    *(uint16_t *)((char *)(*(uint32_t *)((char *)(t3) + 0)) + 2) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t5, *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 40), 11);
+        *(uint16_t *)((char *)(*(uint32_t *)((char *)(t3) + 0)) + 2) = v0;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t5, *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 40), 11);
 
-    *(uint16_t *)((char *)(*(uint32_t *)((char *)(t3) + 0)) + 4) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t5, *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 44), 11);
+        *(uint16_t *)((char *)(*(uint32_t *)((char *)(t3) + 0)) + 4) = v0;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t5, *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 44), 11);
 
-    v1 = *(uint32_t *)((char *)t3 + 0);
+        v1 = *(uint32_t *)((char *)t3 + 0);
 
-    *(uint16_t *)((char *)v1 + 6) = v0;
-    goto tiziano_adr_ev_func0x340;
+        *(uint16_t *)((char *)v1 + 6) = v0;
+        goto tiziano_adr_ev_func0x340;
 
-tiziano_adr_ev_func0xa20:
+    }
     v0 = *(uint16_t *)((char *)v0 + 2);
     *(uint16_t *)((char *)t9 + 0) = v0;
     v1 = *(uint32_t *)((char *)t3 + 84);
@@ -96511,43 +95852,43 @@ ispint_adr_160x28:
     t3 = t0 < a0;
 
     t2 = (uintptr_t)v1 << 1;
-    if (t3 != 0) { goto ispint_adr_160x94; }
+    if (LIFT_LIKELY(t3 == 0)) {
 
-    int _bc_v1_8 = v1 != 0;
-    v1 = (uintptr_t)v1 << 1;
-    if (_bc_v1_8) { goto ispint_adr_160x48; }
+        int _bc_v1_8 = v1 != 0;
+        v1 = (uintptr_t)v1 << 1;
+        if (LIFT_LIKELY(!_bc_v1_8)) {
 
-    v0 = *(uint16_t *)((char *)a2 + 0);
+            v0 = *(uint16_t *)((char *)a2 + 0);
 
-ispint_adr_160x48:
-    v1 = v1 - 2;
-    a1 = a1 + (uintptr_t)v1;
+        }
+        v1 = v1 - 2;
+        a1 = a1 + (uintptr_t)v1;
 
-    a3 = *(uint16_t *)((char *)a1 + 0);
-    v0 = a2 + (uintptr_t)t2;
+        a3 = *(uint16_t *)((char *)a1 + 0);
+        v0 = a2 + (uintptr_t)t2;
 
-    v0 = *(uint16_t *)((char *)(v0) + 0);
-    if (t0 == a3) { goto ispint_adr_160x20; }
+        v0 = *(uint16_t *)((char *)(v0) + 0);
+        if (t0 == a3) { goto ispint_adr_160x20; }
 
-    v1 = a2 + (uintptr_t)v1;
+        v1 = a2 + (uintptr_t)v1;
 
-    v1 = *(uint16_t *)((char *)v1 + 0);
-    a0 = a0 - a3;
-    a1 = t0 - a3;
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    a3 = (uintptr_t)v0 * a0;
-    a2 = (uintptr_t)a1 >> 1;
-    v0 = a3 + a2;
+        v1 = *(uint16_t *)((char *)v1 + 0);
+        a0 = a0 - a3;
+        a1 = t0 - a3;
+        v0 = (uintptr_t)v0 - (uintptr_t)v1;
+        a3 = (uintptr_t)v0 * a0;
+        a2 = (uintptr_t)a1 >> 1;
+        v0 = a3 + a2;
 
-    /* asm: 59494:	0045001a 	div	zero,v0,a1 */
+        /* asm: 59494:	0045001a 	div	zero,v0,a1 */
 
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
+        v0 = (uintptr_t)v0 + (uintptr_t)v1;
 
-    return (int64_t)v0;
+        return (int64_t)v0;
 
-    /* asm: 594a4:	7c021620 	seh	v0,v0 */
+        /* asm: 594a4:	7c021620 	seh	v0,v0 */
 
-ispint_adr_160x94:
+    }
     v1 = v1 + 1;
     goto ispint_adr_160x14;
 
@@ -96892,11 +96233,11 @@ func_map_y_filter_sp0x248:
     t7 = t7 < 4096;
 
     t4 = local_15c;
-    if (t7 != 0) { goto func_map_y_filter_sp0x318; }
+    if (LIFT_LIKELY(t7 == 0)) {
 
-    v0 = 4095;
+        v0 = 4095;
 
-func_map_y_filter_sp0x318:
+    }
     t1 = t1 + 2;
 
     *(uint16_t *)((char *)t2 + 2) = v0;
@@ -97408,30 +96749,30 @@ subsection_up0x73c:
     v0 = v0 < 4095;
 
     *(uint32_t *)((char *)s8 + 32) = v1;
-    if (v0 != 0) { goto subsection_up0x784; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = 4091;
+        v0 = 4091;
 
-    *(uint32_t *)((char *)s8 + 24) = v0;
-    v0 = 4092;
-    *(uint32_t *)((char *)s8 + 28) = v0;
-    v0 = 4093;
-    *(uint32_t *)((char *)s8 + 32) = v0;
-    v0 = 4094;
-    *(uint32_t *)((char *)s8 + 36) = v0;
+        *(uint32_t *)((char *)s8 + 24) = v0;
+        v0 = 4092;
+        *(uint32_t *)((char *)s8 + 28) = v0;
+        v0 = 4093;
+        *(uint32_t *)((char *)s8 + 32) = v0;
+        v0 = 4094;
+        *(uint32_t *)((char *)s8 + 36) = v0;
 
-subsection_up0x784:
+    }
     v0 = *(uint32_t *)((char *)s8 + 40);
     v0 = v0 < 4096;
 
-    if (v0 != 0) { goto subsection_up0x7a0; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = 4095;
+        v0 = 4095;
 
-    *(uint32_t *)((char *)s8 + 40) = v0;
-    ra = local_64;
+        *(uint32_t *)((char *)s8 + 40) = v0;
+        ra = local_64;
 
-subsection_up0x7a0:
+    }
     return (int64_t)v0;
 
 subsection_up0x7cc:
@@ -97847,26 +97188,27 @@ Tiziano_adr_fpga0x3a4:
 
     int _bc_a0_40 = a0 == a2;
     a2 = 3;
-    if (_bc_a0_40) { goto Tiziano_adr_fpga0x3e8; }
+    if (LIFT_LIKELY(!_bc_a0_40)) {
 
-    v0 = t3;
-    if (a0 == a2) { goto Tiziano_adr_fpga0x3e8; }
+        v0 = t3;
+        if (a0 == a2) { goto Tiziano_adr_fpga0x3e8; }
 
-    a2 = 4;
+        a2 = 4;
 
-    v0 = local_35c;
-    if (a0 == a2) { goto Tiziano_adr_fpga0x3e8; }
+        v0 = local_35c;
+        if (a0 == a2) { goto Tiziano_adr_fpga0x3e8; }
 
-    a2 = 5;
+        a2 = 5;
 
-    v0 = 0;
-    if (a0 != a2) { goto Tiziano_adr_fpga0x3e8; }
+        v0 = 0;
+        if (a0 != a2) { goto Tiziano_adr_fpga0x3e8; }
 
-    v0 = (uintptr_t)adr_gauss_local; /* vendor 5b910: adr_gauss_local, 5b918: addu v0,v0,a1 */
-    v0 = v0 + a1;
+        v0 = (uintptr_t)adr_gauss_local; /* vendor 5b910: adr_gauss_local, 5b918: addu v0,v0,a1 */
+        v0 = v0 + a1;
 
-    v0 = *(uint32_t *)((char *)v0 + 0);
+        v0 = *(uint32_t *)((char *)v0 + 0);
 
+    }
 Tiziano_adr_fpga0x3e8:
     a0 = local_2f4;
     a1 = v1 < 8;
@@ -97876,12 +97218,13 @@ Tiziano_adr_fpga0x3e8:
 
     int _bc_a0_50 = a0 != 0;
     a0 = (uintptr_t)v1 << 1;
-    if (_bc_a0_50) { goto Tiziano_adr_fpga0x408; }
+    if (LIFT_LIKELY(!_bc_a0_50)) {
 
-    a0 = s4 + a0;
+        a0 = s4 + a0;
 
-    *(uint16_t *)((char *)a0 + 4) = v0;
+        *(uint16_t *)((char *)a0 + 4) = v0;
 
+    }
 Tiziano_adr_fpga0x408:
     v1 = v1 + 1;
     v0 = 24;
@@ -97895,26 +97238,26 @@ Tiziano_adr_fpga0x408:
 
     int _bc_v0_56 = v0 != 0;
     v0 = local_2f4;
-    if (_bc_v0_56) { goto Tiziano_adr_fpga0x440; }
+    if (LIFT_LIKELY(!_bc_v0_56)) {
 
-    v0 = local_36c;
-    *(uint16_t *)((char *)s4 + 4) = v0;
-    v0 = local_370;
-    *(uint16_t *)((char *)s4 + 6) = v0;
-    v0 = local_2f4;
+        v0 = local_36c;
+        *(uint16_t *)((char *)s4 + 4) = v0;
+        v0 = local_370;
+        *(uint16_t *)((char *)s4 + 6) = v0;
+        v0 = local_2f4;
 
-Tiziano_adr_fpga0x440:
+    }
     v1 = *(uint16_t *)((char *)v0 + 0);
     v0 = 1;
 
     int _bc_v1_59 = v1 != v0;
     v1 = s2 + 30;
-    if (_bc_v1_59) { goto Tiziano_adr_fpga0x458; }
+    if (LIFT_LIKELY(!_bc_v1_59)) {
 
-    *(uint16_t *)((char *)s4 + 4) = t5;
-    *(uint16_t *)((char *)s4 + 6) = t4;
+        *(uint16_t *)((char *)s4 + 4) = t5;
+        *(uint16_t *)((char *)s4 + 6) = t4;
 
-Tiziano_adr_fpga0x458:
+    }
     local_318 = v1;
     v1 = local_374;
     v0 = 1;
@@ -98119,13 +97462,13 @@ Tiziano_adr_fpga0x7a0:
     a2 = a0 < a2;
 
     a1 = a1 + 1;
-    if (a2 != 0) { goto Tiziano_adr_fpga0x7bc; }
+    if (LIFT_LIKELY(a2 == 0)) {
 
-    a0 = a0 + 1;
+        a0 = a0 + 1;
 
-    *(uint32_t *)((char *)v1 + 4) = a0;
+        *(uint32_t *)((char *)v1 + 4) = a0;
 
-Tiziano_adr_fpga0x7bc:
+    }
     v1 = v1 + 4;
     if (a1 != a3) { goto Tiziano_adr_fpga0x7a0; }
 
@@ -98163,11 +97506,11 @@ Tiziano_adr_fpga0x820:
 
     v0 = v0 < 251;
 
-    if (v0 != 0) { goto Tiziano_adr_fpga0x838; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    t4 = 250;
+        t4 = 250;
 
-Tiziano_adr_fpga0x838:
+    }
     *(uint16_t *)((char *)a3 + 0) = t4;
     v0 = *(uint16_t *)((char *)t1 + 0);
 
@@ -98196,11 +97539,11 @@ Tiziano_adr_fpga0x838:
     t6 = t5 < t6;
 
     v0 = (uintptr_t)t4 + (uintptr_t)v0;
-    if (t6 == 0) { goto Tiziano_adr_fpga0x888; }
+    if (LIFT_LIKELY(t6 != 0)) {
 
-    *(uint16_t *)((char *)a2 + 2) = v0;
+        *(uint16_t *)((char *)a2 + 2) = v0;
 
-Tiziano_adr_fpga0x888:
+    }
     a3 = a3 + 2;
 
     *(uint16_t *)((char *)t0 + 0) = t5;
@@ -98275,32 +97618,33 @@ Tiziano_adr_fpga0x988:
     t9 = v0 < t8;
 
     t7 = t8 < t7;
-    if (t9 != 0) { goto Tiziano_adr_fpga0x9e0; }
+    if (LIFT_LIKELY(t9 == 0)) {
 
-    v0 = t8;
-    if (t7 == 0) { goto Tiziano_adr_fpga0x9e0; }
+        v0 = t8;
+        if (t7 == 0) { goto Tiziano_adr_fpga0x9e0; }
 
-    t7 = (uintptr_t)v1 << 1;
-    t7 = t4 + t7;
+        t7 = (uintptr_t)v1 << 1;
+        t7 = t4 + t7;
 
-    t9 = *(uint16_t *)((char *)t7 + 0);
-    v0 = *(uint16_t *)((char *)t7 + 2);
-    t8 = t3 - t9;
-    t7 = v0 - t9;
+        t9 = *(uint16_t *)((char *)t7 + 0);
+        v0 = *(uint16_t *)((char *)t7 + 2);
+        t8 = t3 - t9;
+        t7 = v0 - t9;
 
-    v0 = 4095;
-    if (v1 == 0) { goto Tiziano_adr_fpga0x9d4; }
+        v0 = 4095;
+        if (LIFT_LIKELY(v1 != 0)) {
 
-    v0 = *(uint32_t *)((char *)a1 + -4);
-    v0 = (uintptr_t)t3 - (uintptr_t)v0;
+            v0 = *(uint32_t *)((char *)a1 + -4);
+            v0 = (uintptr_t)t3 - (uintptr_t)v0;
 
-Tiziano_adr_fpga0x9d4:
-    v0 = (uintptr_t)v0 * t7;
+        }
+        v0 = (uintptr_t)v0 * t7;
 
-    /* asm: 5b4f0:	0058001a 	div	zero,v0,t8 */
+        /* asm: 5b4f0:	0058001a 	div	zero,v0,t8 */
 
-    /* asm: 5b4f4:	00001012 	mflo	v0 */
+        /* asm: 5b4f4:	00001012 	mflo	v0 */
 
+    }
 Tiziano_adr_fpga0x9e0:
     if (v1 != 0) { goto Tiziano_adr_fpga0x1244; }
 
@@ -98327,11 +97671,11 @@ Tiziano_adr_fpga0xa20:
     v0 = *(uint32_t *)((char *)a0 + 0);
     v0 = v0 < a1;
 
-    if (v0 == 0) { goto Tiziano_adr_fpga0xa38; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    *(uint32_t *)((char *)a0 + 0) = a1;
+        *(uint32_t *)((char *)a0 + 0) = a1;
 
-Tiziano_adr_fpga0xa38:
+    }
     v0 = *(uint32_t *)((char *)a0 + 0);
     a1 = local_2f4;
     v1 = v1 + 2;
@@ -98370,12 +97714,12 @@ Tiziano_adr_fpga0xaac:
     v0 = *(uint32_t *)((char *)a0 + 0);
     v0 = v0 < a1;
 
-    if (v0 == 0) { goto Tiziano_adr_fpga0xac8; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    *(uint32_t *)((char *)a0 + 0) = a1;
-    a1 = *(uint16_t *)((char *)t0 + 0);
+        *(uint32_t *)((char *)a0 + 0) = a1;
+        a1 = *(uint16_t *)((char *)t0 + 0);
 
-Tiziano_adr_fpga0xac8:
+    }
     v0 = *(uint32_t *)((char *)a0 + 0);
     t0 = t0 + 2;
     a1 = local_2f4;
@@ -98509,13 +97853,13 @@ Tiziano_adr_fpga0xbbc:
 
     int _bc_a0_217 = a0 == v1;
     a0 = local_304;
-    if (_bc_a0_217) { goto Tiziano_adr_fpga0xc5c; }
+    if (LIFT_LIKELY(!_bc_a0_217)) {
 
-    v1 = 0 < a1;
-    if (v1 != 0) { a0 = a1; }
-    a1 = a0;
+        v1 = 0 < a1;
+        if (v1 != 0) { a0 = a1; }
+        a1 = a0;
 
-Tiziano_adr_fpga0xc5c:
+    }
     t4 = a1 << 21;
     t7 = v0 + 672;
     a3 = s0;
@@ -98536,11 +97880,11 @@ Tiziano_adr_fpga0xc7c:
     t3 = t1 < t2;
 
     a2 = (uintptr_t)t1 - (uintptr_t)t2;
-    if (t3 == 0) { goto Tiziano_adr_fpga0xc9c; }
+    if (LIFT_LIKELY(t3 != 0)) {
 
-    a2 = (uintptr_t)t2 - (uintptr_t)t1;
+        a2 = (uintptr_t)t2 - (uintptr_t)t1;
 
-Tiziano_adr_fpga0xc9c:
+    }
     t1 = v1 < a2;
     a0 = a0 + 2;
 
@@ -98622,11 +97966,11 @@ Tiziano_adr_fpga0xd60:
     t5 = *(uint16_t *)((char *)a2 + 0);
     t5 = (uintptr_t)v1 - (uintptr_t)t5;
 
-    if (t5 != 0) { goto Tiziano_adr_fpga0xd78; }
+    if (LIFT_LIKELY(t5 == 0)) {
 
-    t5 = 1;
+        t5 = 1;
 
-Tiziano_adr_fpga0xd78:
+    }
     v1 = *(uint16_t *)((char *)t1 + 0);
     a3 = a3 + 1;
     v1 = (uintptr_t)v1 * (uintptr_t)t5;
@@ -98658,22 +98002,22 @@ Tiziano_adr_fpga0xdc0:
     v1 = local_34c;
 
     v0 = local_34c;
-    if (v1 >= 0) { goto Tiziano_adr_fpga0xdd8; }
+    if (LIFT_LIKELY(!(v1 >= 0))) {
 
-    v0 = 0;
+        v0 = 0;
 
-Tiziano_adr_fpga0xdd8:
+    }
     /* asm: 5b8f0:	7c021e20 	seh	v1,v0 */
 
     v1 = v1 < 512;
 
     int _bc_v1_265 = v1 != 0;
     v1 = local_2f8;
-    if (_bc_v1_265) { goto Tiziano_adr_fpga0xdec; }
+    if (LIFT_LIKELY(!_bc_v1_265)) {
 
-    v0 = 511;
+        v0 = 511;
 
-Tiziano_adr_fpga0xdec:
+    }
     /* asm: 5b904:	7c021620 	seh	v0,v0 */
 
     v0 = (uintptr_t)v0 << 2;
@@ -98724,26 +98068,26 @@ Tiziano_adr_fpga0xe78:
     goto Tiziano_adr_fpga0x280;
 
 Tiziano_adr_fpga0xe88:
-    if (v1 != t7) { goto Tiziano_adr_fpga0xea0; }
+    if (LIFT_LIKELY(v1 == t7)) {
 
-    /* asm: 5b9a8:	0046001a 	div	zero,v0,a2 */
+        /* asm: 5b9a8:	0046001a 	div	zero,v0,a2 */
 
-    /* asm: 5b9ac:	00003012 	mflo	a2 */
+        /* asm: 5b9ac:	00003012 	mflo	a2 */
 
-    *(uint16_t *)((char *)a3 + 4) = a2;
-    goto Tiziano_adr_fpga0x2a0;
+        *(uint16_t *)((char *)a3 + 4) = a2;
+        goto Tiziano_adr_fpga0x2a0;
 
-Tiziano_adr_fpga0xea0:
-    if (v1 != t8) { goto Tiziano_adr_fpga0xeb8; }
+    }
+    if (LIFT_LIKELY(v1 == t8)) {
 
-    /* asm: 5b9c0:	0046001a 	div	zero,v0,a2 */
+        /* asm: 5b9c0:	0046001a 	div	zero,v0,a2 */
 
-    /* asm: 5b9c4:	00003012 	mflo	a2 */
+        /* asm: 5b9c4:	00003012 	mflo	a2 */
 
-    *(uint16_t *)((char *)a3 + 6) = a2;
-    goto Tiziano_adr_fpga0x2a0;
+        *(uint16_t *)((char *)a3 + 6) = a2;
+        goto Tiziano_adr_fpga0x2a0;
 
-Tiziano_adr_fpga0xeb8:
+    }
     int _bc_v1_292 = v1 != t9;
     v1 = v1 + 1;
     if (_bc_v1_292) { goto Tiziano_adr_fpga0x2a4; }
@@ -98788,20 +98132,20 @@ Tiziano_adr_fpga0xf08:
 
     int _bc_a3_306 = a3 >= 0;
     a3 = a3 < 1025;
-    if (_bc_a3_306) { goto Tiziano_adr_fpga0xf24; }
+    if (LIFT_LIKELY(!_bc_a3_306)) {
 
-    a1 = 0;
+        a1 = 0;
 
-    /* asm: 5ba34:	7c053e20 	seh	a3,a1 */
+        /* asm: 5ba34:	7c053e20 	seh	a3,a1 */
 
-    a3 = a3 < 1025;
+        a3 = a3 < 1025;
 
-Tiziano_adr_fpga0xf24:
-    if (a3 != 0) { goto Tiziano_adr_fpga0xf30; }
+    }
+    if (LIFT_LIKELY(a3 == 0)) {
 
-    a1 = 1024;
+        a1 = 1024;
 
-Tiziano_adr_fpga0xf30:
+    }
     a0 = a0 + 1;
 
     *(uint16_t *)((char *)v0 + 0) = a1;
@@ -98834,15 +98178,15 @@ Tiziano_adr_fpga0xf30:
 
 Tiziano_adr_fpga0xfa4:
     a3 = local_32c;
-    if (a1 == 0) { goto Tiziano_adr_fpga0xfbc; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    a1 = a0 << 1;
-    a1 = a3 + a1;
+        a1 = a0 << 1;
+        a1 = a3 + a1;
 
-    a1 = *(uint16_t *)((char *)(a1) + 0);
-    goto Tiziano_adr_fpga0xf04;
+        a1 = *(uint16_t *)((char *)(a1) + 0);
+        goto Tiziano_adr_fpga0xf04;
 
-Tiziano_adr_fpga0xfbc:
+    }
     *(uint16_t *)((char *)v0 + 0) = 0;
     goto Tiziano_adr_fpga0xf08;
 
@@ -98879,18 +98223,18 @@ Tiziano_adr_fpga0x1028:
 
     int _bc_a1_329 = a1 == 0;
     a1 = 1;
-    if (_bc_a1_329) { goto Tiziano_adr_fpga0x1048; }
+    if (LIFT_LIKELY(!_bc_a1_329)) {
 
-    int _bc_a0_330 = a0 != a1;
-    a0 = (uintptr_t)v1 << 1;
-    if (_bc_a0_330) { goto Tiziano_adr_fpga0x408; }
+        int _bc_a0_330 = a0 != a1;
+        a0 = (uintptr_t)v1 << 1;
+        if (_bc_a0_330) { goto Tiziano_adr_fpga0x408; }
 
-    a0 = s4 + a0;
+        a0 = s4 + a0;
 
-    *(uint16_t *)((char *)a0 + -12) = v0;
-    goto Tiziano_adr_fpga0x408;
+        *(uint16_t *)((char *)a0 + -12) = v0;
+        goto Tiziano_adr_fpga0x408;
 
-Tiziano_adr_fpga0x1048:
+    }
     a1 = 2;
 
     int _bc_a0_334 = a0 != a1;
@@ -99127,15 +98471,15 @@ Tiziano_adr_fpga0x1304:
 Tiziano_adr_fpga0x1320:
     int _bc_v0_398 = v0 != v1;
     v1 = 3;
-    if (_bc_v0_398) { goto Tiziano_adr_fpga0x1338; }
+    if (LIFT_LIKELY(!_bc_v0_398)) {
 
-    v0 = local_2fc;
-    local_2f4 = t0;
+        v0 = local_2fc;
+        local_2f4 = t0;
 
-    a2 = *(uint16_t *)((char *)(v0) + 16);
-    goto Tiziano_adr_fpga0xb98;
+        a2 = *(uint16_t *)((char *)(v0) + 16);
+        goto Tiziano_adr_fpga0xb98;
 
-Tiziano_adr_fpga0x1338:
+    }
     int _bc_v0_401 = v0 != v1;
     v0 = (uintptr_t *)&local_1a0;
     if (_bc_v0_401) { goto Tiziano_adr_fpga0xbb4; }
@@ -99226,13 +98570,13 @@ Tiziano_adr_fpga0x13fc:
 
     int _bc_a0_426 = a0 == v1;
     a0 = local_304;
-    if (_bc_a0_426) { goto Tiziano_adr_fpga0x144c; }
+    if (LIFT_LIKELY(!_bc_a0_426)) {
 
-    v1 = 0 < a1;
-    if (v1 != 0) { a0 = a1; }
-    a1 = a0;
+        v1 = 0 < a1;
+        if (v1 != 0) { a0 = a1; }
+        a1 = a0;
 
-Tiziano_adr_fpga0x144c:
+    }
     t4 = a1 << 21;
     t7 = v0 + 672;
     a3 = s0;
@@ -99253,11 +98597,11 @@ Tiziano_adr_fpga0x146c:
     t3 = t1 < t2;
 
     a2 = (uintptr_t)t1 - (uintptr_t)t2;
-    if (t3 == 0) { goto Tiziano_adr_fpga0x148c; }
+    if (LIFT_LIKELY(t3 != 0)) {
 
-    a2 = (uintptr_t)t2 - (uintptr_t)t1;
+        a2 = (uintptr_t)t2 - (uintptr_t)t1;
 
-Tiziano_adr_fpga0x148c:
+    }
     t1 = v1 < a2;
     a0 = a0 + 2;
 
@@ -99782,11 +99126,11 @@ tisp_s_drc_ratio0x24:
     v1 = *(uint32_t *)((char *)v0 + 848);
 
     t0 = 128;
-    if (v1 == 0) { goto tisp_s_drc_ratio0x50; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    t0 = *(uint8_t *)((char *)v0 + 852);
+        t0 = *(uint8_t *)((char *)v0 + 852);
 
-tisp_s_drc_ratio0x50:
+    }
     v0 = (uintptr_t *)&isp_memopt;
     t5 = a0 << 2;
     v0 = v0 + 17896;
@@ -99824,11 +99168,11 @@ tisp_s_drc_ratio0x9c:
     s3 = a2 < 400;
 
     s2 = 0;
-    if (s3 == 0) { goto tisp_s_drc_ratio0xd0; }
+    if (LIFT_LIKELY(s3 != 0)) {
 
-    s2 = (uintptr_t)t8 - (uintptr_t)a2;
+        s2 = (uintptr_t)t8 - (uintptr_t)a2;
 
-tisp_s_drc_ratio0xd0:
+    }
     s2 = (uintptr_t)t2 * (uintptr_t)s2;
     s2 = (uintptr_t *)((uintptr_t)s2 >> 7);
     a2 = (uintptr_t)s2 + (uintptr_t)a2;
@@ -99850,11 +99194,11 @@ tisp_s_drc_ratio0xdc:
     a2 = s2 < 500;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x110; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = t7 - (uintptr_t)s2;
+        a3 = t7 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x110:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -99878,11 +99222,11 @@ tisp_s_drc_ratio0x11c:
     a2 = s2 < 600;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x154; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = (uintptr_t)t4 - (uintptr_t)s2;
+        a3 = (uintptr_t)t4 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x154:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -99906,11 +99250,11 @@ tisp_s_drc_ratio0x160:
     a2 = s2 < 600;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x198; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = (uintptr_t)t4 - (uintptr_t)s2;
+        a3 = (uintptr_t)t4 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x198:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -99934,11 +99278,11 @@ tisp_s_drc_ratio0x1a4:
     a2 = s2 < 600;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x1dc; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = (uintptr_t)t4 - (uintptr_t)s2;
+        a3 = (uintptr_t)t4 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x1dc:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -99962,11 +99306,11 @@ tisp_s_drc_ratio0x1e8:
     a2 = s2 < 600;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x220; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = (uintptr_t)t4 - (uintptr_t)s2;
+        a3 = (uintptr_t)t4 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x220:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -99992,11 +99336,11 @@ tisp_s_drc_ratio0x254:
     a2 = s2 < 7000;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x264; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = (uintptr_t)t6 - (uintptr_t)s2;
+        a3 = (uintptr_t)t6 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x264:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -100099,11 +99443,11 @@ tisp_s_drc_ratio0x358:
     s3 = a2 < 400;
 
     s2 = 0;
-    if (s3 == 0) { goto tisp_s_drc_ratio0x37c; }
+    if (LIFT_LIKELY(s3 != 0)) {
 
-    s2 = (uintptr_t)t8 - (uintptr_t)a2;
+        s2 = (uintptr_t)t8 - (uintptr_t)a2;
 
-tisp_s_drc_ratio0x37c:
+    }
     s2 = (uintptr_t)t2 * (uintptr_t)s2;
     s2 = (uintptr_t *)((uintptr_t)s2 >> 7);
     a2 = (uintptr_t)s2 + (uintptr_t)a2;
@@ -100125,11 +99469,11 @@ tisp_s_drc_ratio0x388:
     a2 = s2 < 500;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x3bc; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = t7 - (uintptr_t)s2;
+        a3 = t7 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x3bc:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -100153,11 +99497,11 @@ tisp_s_drc_ratio0x3c8:
     a2 = s2 < 600;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x400; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = (uintptr_t)t4 - (uintptr_t)s2;
+        a3 = (uintptr_t)t4 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x400:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -100181,11 +99525,11 @@ tisp_s_drc_ratio0x40c:
     a2 = s2 < 600;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x444; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = (uintptr_t)t4 - (uintptr_t)s2;
+        a3 = (uintptr_t)t4 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x444:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -100209,11 +99553,11 @@ tisp_s_drc_ratio0x450:
     a2 = s2 < 600;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x488; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = (uintptr_t)t4 - (uintptr_t)s2;
+        a3 = (uintptr_t)t4 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x488:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -100237,11 +99581,11 @@ tisp_s_drc_ratio0x494:
     a2 = s2 < 600;
 
     a3 = 0;
-    if (a2 == 0) { goto tisp_s_drc_ratio0x4cc; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a3 = (uintptr_t)t4 - (uintptr_t)s2;
+        a3 = (uintptr_t)t4 - (uintptr_t)s2;
 
-tisp_s_drc_ratio0x4cc:
+    }
     a2 = (uintptr_t)t2 * (uintptr_t)a3;
     a2 = (uintptr_t)a2 >> 7;
     a2 = (uintptr_t)a2 + (uintptr_t)s2;
@@ -100416,11 +99760,11 @@ tisp_s_mdns_ratio0x1c:
     v1 = *(uint32_t *)((char *)v0 + 840);
 
     a2 = 128;
-    if (v1 == 0) { goto tisp_s_mdns_ratio0x48; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    a2 = *(uint8_t *)((char *)v0 + 844);
+        a2 = *(uint8_t *)((char *)v0 + 844);
 
-tisp_s_mdns_ratio0x48:
+    }
     v0 = (uintptr_t *)&isp_memopt;
     t3 = (uint32_t *)&tparamsN;
     t5 = a0 << 2;
@@ -100452,11 +99796,11 @@ tisp_s_mdns_ratio0x88:
     s1 = t1 < 230;
 
     t9 = 0;
-    if (s1 == 0) { goto tisp_s_mdns_ratio0xb4; }
+    if (LIFT_LIKELY(s1 != 0)) {
 
-    t9 = (uintptr_t)t4 - (uintptr_t)t1;
+        t9 = (uintptr_t)t4 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0xb4:
+    }
     t9 = t0 * t9;
     t9 = (int32_t)t9 >> 7;
     t1 = t1 + t9;
@@ -100476,11 +99820,11 @@ tisp_s_mdns_ratio0xc4:
     t9 = t1 < 230;
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0xf0; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t4 - (uintptr_t)t1;
+        t8 = (uintptr_t)t4 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0xf0:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -100500,11 +99844,11 @@ tisp_s_mdns_ratio0x100:
     t9 = t1 < 250;
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0x130; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t2 - (uintptr_t)t1;
+        t8 = (uintptr_t)t2 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x130:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -100524,11 +99868,11 @@ tisp_s_mdns_ratio0x140:
     t9 = t1 < 250;
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0x170; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t2 - (uintptr_t)t1;
+        t8 = (uintptr_t)t2 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x170:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -100548,11 +99892,11 @@ tisp_s_mdns_ratio0x180:
     t9 = t1 < 250;
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0x1b0; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t2 - (uintptr_t)t1;
+        t8 = (uintptr_t)t2 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x1b0:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -100572,11 +99916,11 @@ tisp_s_mdns_ratio0x1c0:
     t9 = t1 < 250;
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0x1f0; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t2 - (uintptr_t)t1;
+        t8 = (uintptr_t)t2 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x1f0:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -100596,11 +99940,11 @@ tisp_s_mdns_ratio0x21c:
     if (a3 != 0) { goto tisp_s_mdns_ratio0x4a0; }
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0x230; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t2 - (uintptr_t)t1;
+        t8 = (uintptr_t)t2 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x230:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -100666,11 +100010,11 @@ tisp_s_mdns_ratio0x2d4:
     s1 = t1 < 230;
 
     t9 = 0;
-    if (s1 == 0) { goto tisp_s_mdns_ratio0x2ec; }
+    if (LIFT_LIKELY(s1 != 0)) {
 
-    t9 = (uintptr_t)t4 - (uintptr_t)t1;
+        t9 = (uintptr_t)t4 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x2ec:
+    }
     t9 = t0 * t9;
     t9 = (int32_t)t9 >> 7;
     t1 = t1 + t9;
@@ -100690,11 +100034,11 @@ tisp_s_mdns_ratio0x2fc:
     t9 = t1 < 230;
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0x328; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t4 - (uintptr_t)t1;
+        t8 = (uintptr_t)t4 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x328:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -100714,11 +100058,11 @@ tisp_s_mdns_ratio0x338:
     t9 = t1 < 250;
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0x368; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t2 - (uintptr_t)t1;
+        t8 = (uintptr_t)t2 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x368:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -100738,11 +100082,11 @@ tisp_s_mdns_ratio0x378:
     t9 = t1 < 250;
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0x3a8; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t2 - (uintptr_t)t1;
+        t8 = (uintptr_t)t2 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x3a8:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -100762,11 +100106,11 @@ tisp_s_mdns_ratio0x3b8:
     t9 = t1 < 250;
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0x3e8; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t2 - (uintptr_t)t1;
+        t8 = (uintptr_t)t2 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x3e8:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -100786,11 +100130,11 @@ tisp_s_mdns_ratio0x3f8:
     t9 = t1 < 250;
 
     t8 = 0;
-    if (t9 == 0) { goto tisp_s_mdns_ratio0x428; }
+    if (LIFT_LIKELY(t9 != 0)) {
 
-    t8 = (uintptr_t)t2 - (uintptr_t)t1;
+        t8 = (uintptr_t)t2 - (uintptr_t)t1;
 
-tisp_s_mdns_ratio0x428:
+    }
     t8 = t0 * (uintptr_t)t8;
     t8 = (uintptr_t)t8 >> 7;
     t1 = (uintptr_t)t1 + (uintptr_t)t8;
@@ -102797,26 +102141,26 @@ tisp_bcsh_ev_update_TransitParam0x170:
     /* asm: 687e8:	7c0a1420 	seb	v0,t2 */
 
     t1 = 393216;
-    if (v0 < 0) { goto tisp_bcsh_ev_update_TransitParam0x218; }
+    if (LIFT_LIKELY(!(v0 < 0))) {
 
-    local_10 = *(uint32_t *)((char *)(s4) + 0);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_StrenCal_part_0)(t2, 0, 128, 0);
+        local_10 = *(uint32_t *)((char *)(s4) + 0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_StrenCal_part_0)(t2, 0, 128, 0);
 
-    *(uint32_t *)((char *)s4 + 0) = v0;
-    local_10 = *(uint32_t *)((char *)(s4) + 4);
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t2), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
+        *(uint32_t *)((char *)s4 + 0) = v0;
+        local_10 = *(uint32_t *)((char *)(s4) + 4);
+        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t2), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
 
-    *(uint32_t *)((char *)s4 + 4) = v0;
-    local_10 = *(uint32_t *)((char *)(s4) + 8);
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t2), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
+        *(uint32_t *)((char *)s4 + 4) = v0;
+        local_10 = *(uint32_t *)((char *)(s4) + 8);
+        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t2), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
 
-    *(uint32_t *)((char *)s4 + 8) = v0;
-    local_10 = *(uint32_t *)((char *)(s4) + 12);
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t2), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
+        *(uint32_t *)((char *)s4 + 8) = v0;
+        local_10 = *(uint32_t *)((char *)(s4) + 12);
+        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t2), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
 
-    *(uint32_t *)((char *)s4 + 12) = v0;
+        *(uint32_t *)((char *)s4 + 12) = v0;
 
-tisp_bcsh_ev_update_TransitParam0x218:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_Toffset_RGB2YUV)(s8, t5, t6);
 
     v1 = local_20;
@@ -102837,14 +102181,14 @@ tisp_bcsh_ev_update_TransitParam0x218:
     t4 = *(uint32_t *)((char *)s5 + 12);
 
     t7 = *(uint32_t *)((char *)(s5) + 16);
-    if (v0 == 0) { goto tisp_bcsh_ev_update_TransitParam0x284; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = 128;
+        v0 = 128;
 
-    t5 = 393216;
-    if (s0 != v0) { goto tisp_bcsh_ev_update_TransitParam0x480; }
+        t5 = 393216;
+        if (s0 != v0) { goto tisp_bcsh_ev_update_TransitParam0x480; }
 
-tisp_bcsh_ev_update_TransitParam0x284:
+    }
     s7 = a3;
 
 tisp_bcsh_ev_update_TransitParam0x288:
@@ -102857,21 +102201,21 @@ tisp_bcsh_ev_update_TransitParam0x288:
     *(uint32_t *)((char *)s5 + 12) = t4;
 
     *(uint32_t *)((char *)s5 + 16) = t7;
-    if (v0 != a0) { goto tisp_bcsh_ev_update_TransitParam0x2f4; }
+    if (LIFT_LIKELY(v0 == a0)) {
 
-    *(uint32_t *)((char *)s5 + 0) = v0;
-    v0 = (uintptr_t *)(uintptr_t)t40_bcsh_mjpeg_y_low[(uintptr_t)s2 & 1];   /* #140: OEM s_bcsh_mjpeg_y_range_low[ch] (.bss+0x4978) */
-    *(uint32_t *)((char *)s5 + 12) = 0;
-    v0 = (uintptr_t)v0 << 2;
-    *(uint32_t *)((char *)s5 + 4) = v0;
-    v0 = (uintptr_t *)(uintptr_t)t40_bcsh_mjpeg_y_high[(uintptr_t)s2 & 1];   /* #140: OEM s_bcsh_mjpeg_y_range_high[ch] (.data+0x2cef0) */
-    v0 = (uintptr_t)v0 << 2;
-    v0 = v0 + 3;
-    *(uint32_t *)((char *)s5 + 8) = v0;
-    v0 = 1023;
-    *(uint32_t *)((char *)s5 + 16) = v0;
+        *(uint32_t *)((char *)s5 + 0) = v0;
+        v0 = (uintptr_t *)(uintptr_t)t40_bcsh_mjpeg_y_low[(uintptr_t)s2 & 1];   /* #140: OEM s_bcsh_mjpeg_y_range_low[ch] (.bss+0x4978) */
+        *(uint32_t *)((char *)s5 + 12) = 0;
+        v0 = (uintptr_t)v0 << 2;
+        *(uint32_t *)((char *)s5 + 4) = v0;
+        v0 = (uintptr_t *)(uintptr_t)t40_bcsh_mjpeg_y_high[(uintptr_t)s2 & 1];   /* #140: OEM s_bcsh_mjpeg_y_range_high[ch] (.data+0x2cef0) */
+        v0 = (uintptr_t)v0 << 2;
+        v0 = v0 + 3;
+        *(uint32_t *)((char *)s5 + 8) = v0;
+        v0 = 1023;
+        *(uint32_t *)((char *)s5 + 16) = v0;
 
-tisp_bcsh_ev_update_TransitParam0x2f4:
+    }
     a0 = *(uint32_t *)((char *)s5 + 4);
 
     v1 = local_24;
@@ -102989,65 +102333,65 @@ tisp_bcsh_ev_update_TransitParam0x480:
     t5 = t5 + 30896;
 
     t6 = (uint32_t *)&tisp_bcsh_StrenCal;
-    if (v0 < 0) { goto tisp_bcsh_ev_update_TransitParam0x5b0; }
+    if (LIFT_LIKELY(!(v0 < 0))) {
 
-    v0 = t4 < t7;
+        v0 = t4 < t7;
 
-    t8 = t7 - (uintptr_t)t4;
-    if (v0 != 0) { goto tisp_bcsh_ev_update_TransitParam0x4a4; }
+        t8 = t7 - (uintptr_t)t4;
+        if (LIFT_LIKELY(v0 == 0)) {
 
-    t8 = t4 - t7;
+            t8 = t4 - t7;
 
-tisp_bcsh_ev_update_TransitParam0x4a4:
-    local_10 = a3;
-    t8 = (uintptr_t)t8 >> 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_StrenCal_part_0)(s0, 0, 128, 0);
+        }
+        local_10 = a3;
+        t8 = (uintptr_t)t8 >> 1;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_StrenCal_part_0)(s0, 0, 128, 0);
 
-    t2 = 1;
-    local_14 = t2;
-    local_20 = t2;
-    s7 = v0;
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(1023), (int32_t)(uintptr_t)(local_10), (int32_t)(uintptr_t)(local_14));   /* T40-STACKARGS: OEM jalr t6 = tisp_bcsh_StrenCal(a0..a3, 16(sp), 20(sp)) */
+        t2 = 1;
+        local_14 = t2;
+        local_20 = t2;
+        s7 = v0;
+        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(1023), (int32_t)(uintptr_t)(local_10), (int32_t)(uintptr_t)(local_14));   /* T40-STACKARGS: OEM jalr t6 = tisp_bcsh_StrenCal(a0..a3, 16(sp), 20(sp)) */
 
-    t2 = local_20;
-    t8 = (uintptr_t)t8 + (uintptr_t)t4;
-    local_14 = t2;
-    local_10 = t4;
-    s8 = v0;
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal((int32_t)(uintptr_t)((uintptr_t)s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)((uintptr_t)t8 + (uintptr_t)t4), (int32_t)(uintptr_t)(local_10), (int32_t)(uintptr_t)(local_14));   /* T40-STACKARGS: OEM jalr t6 = tisp_bcsh_StrenCal(a0..a3, 16(sp), 20(sp)) */
+        t2 = local_20;
+        t8 = (uintptr_t)t8 + (uintptr_t)t4;
+        local_14 = t2;
+        local_10 = t4;
+        s8 = v0;
+        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal((int32_t)(uintptr_t)((uintptr_t)s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)((uintptr_t)t8 + (uintptr_t)t4), (int32_t)(uintptr_t)(local_10), (int32_t)(uintptr_t)(local_14));   /* T40-STACKARGS: OEM jalr t6 = tisp_bcsh_StrenCal(a0..a3, 16(sp), 20(sp)) */
 
-    local_10 = t7;
-    t4 = v0;
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
+        local_10 = t7;
+        t4 = v0;
+        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
 
-    t7 = v0;
-    local_10 = *(uint32_t *)((char *)(s4) + 0);
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
+        t7 = v0;
+        local_10 = *(uint32_t *)((char *)(s4) + 0);
+        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
 
-    *(uint32_t *)((char *)s4 + 0) = v0;
-    local_10 = *(uint32_t *)((char *)(s4) + 4);
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
+        *(uint32_t *)((char *)s4 + 0) = v0;
+        local_10 = *(uint32_t *)((char *)(s4) + 4);
+        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
 
-    *(uint32_t *)((char *)s4 + 4) = v0;
-    local_10 = *(uint32_t *)((char *)(s4) + 8);
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
+        *(uint32_t *)((char *)s4 + 4) = v0;
+        local_10 = *(uint32_t *)((char *)(s4) + 8);
+        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
 
-    *(uint32_t *)((char *)s4 + 8) = v0;
-    local_10 = *(uint32_t *)((char *)(s4) + 12);
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
+        *(uint32_t *)((char *)s4 + 8) = v0;
+        local_10 = *(uint32_t *)((char *)(s4) + 12);
+        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
 
-    *(uint32_t *)((char *)s4 + 12) = v0;
-    goto tisp_bcsh_ev_update_TransitParam0x288;
+        *(uint32_t *)((char *)s4 + 12) = v0;
+        goto tisp_bcsh_ev_update_TransitParam0x288;
 
-tisp_bcsh_ev_update_TransitParam0x5b0:
+    }
     v0 = a3 < s8;
 
     t2 = s8 - (uintptr_t)a3;
-    if (v0 != 0) { goto tisp_bcsh_ev_update_TransitParam0x5c0; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    t2 = a3 - s8;
+        t2 = a3 - s8;
 
-tisp_bcsh_ev_update_TransitParam0x5c0:
+    }
     t2 = (uintptr_t)t2 >> 1;
     t2 = (uintptr_t)t2 + (uintptr_t)a3;
     local_10 = t2;
@@ -103135,11 +102479,11 @@ tisp_bcsh_ev_update_TransitParam0x6d4:
     t0 = a1 < a2;
 
     a0 = a1 - (uintptr_t)a2;
-    if (t0 == 0) { goto tisp_bcsh_ev_update_TransitParam0x6ec; }
+    if (LIFT_LIKELY(t0 != 0)) {
 
-    a0 = a2 - a1;
+        a0 = a2 - a1;
 
-tisp_bcsh_ev_update_TransitParam0x6ec:
+    }
     v0 = (uintptr_t)v0 - (uintptr_t)a3;
 
     /* asm: 68d50:	0082001b 	divu	zero,a0,v0 */
@@ -103152,21 +102496,21 @@ tisp_bcsh_ev_update_TransitParam0x6ec:
     a1 = v1 < a0;
 
     v0 = v1 - a0;
-    if (a1 == 0) { goto tisp_bcsh_ev_update_TransitParam0x714; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    v0 = a0 - (uintptr_t)v1;
+        v0 = a0 - (uintptr_t)v1;
 
-tisp_bcsh_ev_update_TransitParam0x714:
+    }
     a1 = *(uint32_t *)((char *)s1 + 8);
     a0 = *(uint32_t *)((char *)s1 + 4);
     a2 = a0 < a1;
 
     v1 = a0 - a1;
-    if (a2 == 0) { goto tisp_bcsh_ev_update_TransitParam0x72c; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    v1 = a1 - a0;
+        v1 = a1 - a0;
 
-tisp_bcsh_ev_update_TransitParam0x72c:
+    }
     /* asm: 68d8c:	0043001b 	divu	zero,v0,v1 */
 
     /* asm: 68d90:	00001012 	mflo	v0 */
@@ -106513,18 +105857,18 @@ Tzn_Msca_addr_fifo_write0x40:
     v1 = *(uint16_t *)((char *)v0 + 608);
 
     s3 = 65536;
-    if (v1 == 0) { goto Tzn_Msca_addr_fifo_write0x70; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    v1 = *(uint16_t *)((char *)v0 + 20);
-    a2 = *(uint16_t *)((char *)v0 + 610);
-    v0 = *(uint16_t *)((char *)v0 + 24);
-    v1 = v1 + a2;
-    v0 = (uintptr_t)v1 - (uintptr_t)v0;
-    v0 = (uintptr_t)v0 >> 1;
-    a1 = a1 + (uintptr_t)v0;
-    s4 = (uintptr_t)s4 + (uintptr_t)v0;
+        v1 = *(uint16_t *)((char *)v0 + 20);
+        a2 = *(uint16_t *)((char *)v0 + 610);
+        v0 = *(uint16_t *)((char *)v0 + 24);
+        v1 = v1 + a2;
+        v0 = (uintptr_t)v1 - (uintptr_t)v0;
+        v0 = (uintptr_t)v0 >> 1;
+        a1 = a1 + (uintptr_t)v0;
+        s4 = (uintptr_t)s4 + (uintptr_t)v0;
 
-Tzn_Msca_addr_fifo_write0x70:
+    }
     s1 = a0 << 12;
     s0 = (uintptr_t)s0 << 8;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((uintptr_t)s0 << 8) + ((uintptr_t)s3 + 24940) + (a0 << 12), a1);
@@ -106722,23 +106066,23 @@ Tzn_Msca_addr_fifo_read0x48:
     *(uint32_t *)((char *)s6 + 0) = v0;
     v0 = *(uint16_t *)((char *)s0 + 608);
 
-    if (v0 == 0) { goto Tzn_Msca_addr_fifo_read0xd4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v1 = *(uint16_t *)((char *)s0 + 610);
-    v0 = *(uint16_t *)((char *)s0 + 20);
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = *(uint16_t *)((char *)s0 + 24);
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)s7 + 0);
-    v0 = (uintptr_t)v0 >> 1;
-    v1 = (uintptr_t)v1 - (uintptr_t)v0;
-    *(uint32_t *)((char *)s7 + 0) = v1;
-    v1 = *(uint32_t *)((char *)s6 + 0);
-    v0 = (uintptr_t)v1 - (uintptr_t)v0;
-    *(uint32_t *)((char *)s6 + 0) = v0;
-    ra = local_34;
+        v1 = *(uint16_t *)((char *)s0 + 610);
+        v0 = *(uint16_t *)((char *)s0 + 20);
+        v0 = (uintptr_t)v0 + (uintptr_t)v1;
+        v1 = *(uint16_t *)((char *)s0 + 24);
+        v0 = (uintptr_t)v0 - (uintptr_t)v1;
+        v1 = *(uint32_t *)((char *)s7 + 0);
+        v0 = (uintptr_t)v0 >> 1;
+        v1 = (uintptr_t)v1 - (uintptr_t)v0;
+        *(uint32_t *)((char *)s7 + 0) = v1;
+        v1 = *(uint32_t *)((char *)s6 + 0);
+        v0 = (uintptr_t)v1 - (uintptr_t)v0;
+        *(uint32_t *)((char *)s6 + 0) = v0;
+        ra = local_34;
 
-Tzn_Msca_addr_fifo_read0xd4:
+    }
     return (uint32_t)v0;
 
 Tzn_Msca_addr_fifo_read0xfc:
@@ -108309,15 +107653,15 @@ int32_t tisp_csc_set_attr(uint32_t a0, uintptr_t a1)
     v1 = 4;
 
     t9 = (uintptr_t)&tisp_set_csc_version;
-    if (v0 == v1) { goto tisp_csc_set_attr0x1c; }
+    if (LIFT_LIKELY(v0 != v1)) {
 
-    /* asm: 714ec:	03200408 	jr.hb	t9 */
+        /* asm: 714ec:	03200408 	jr.hb	t9 */
 
-    a1 = v0;
-    /* stock tail call: tisp_set_csc_version(a0, *a1) for every mode != 4 (the lift dropped the `jr t9`, so a mode != 4 request fell through into the mode-4 matrix body) (#189) */
-    return tisp_set_csc_version(a0, (uint32_t)(uintptr_t)v0);
+        a1 = v0;
+        /* stock tail call: tisp_set_csc_version(a0, *a1) for every mode != 4 (the lift dropped the `jr t9`, so a mode != 4 request fell through into the mode-4 matrix body) (#189) */
+        return tisp_set_csc_version(a0, (uint32_t)(uintptr_t)v0);
 
-tisp_csc_set_attr0x1c:
+    }
 
     v0 = *(uint32_t *)((char *)a1 + 20);
     s0 = a1;
@@ -108480,23 +107824,23 @@ int32_t tisp_s_module_control(uint32_t a0, uint32_t a1)
     s4 = (uintptr_t)s0 & 8192;
 
     s3 = (uintptr_t)s3 | a1;
-    if (s4 == 0) { goto tisp_s_module_control0x68; }
+    if (LIFT_LIKELY(s4 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_start)(s1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_start)(s1);
 
-tisp_s_module_control0x68:
+    }
     v0 = 0x200080;
     /* stock `and s0, s0, v0` (lost by the lift: any changed control bit called tisp_lce_top_change_state) (#189) */
     s0 = (uintptr_t)s0 & (uintptr_t)v0;
 
     v1 = (int32_t *)&tparams_status;
-    if (s0 == 0) { goto tisp_s_module_control0x90; }
+    if (LIFT_LIKELY(s0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_top_change_state)(s1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_top_change_state)(s1);
 
-    v1 = (int32_t *)&tparams_status;
+        v1 = (int32_t *)&tparams_status;
 
-tisp_s_module_control0x90:
+    }
     v0 = (uintptr_t)s1 << 2;
     v1 = (uintptr_t)v0 + (uintptr_t)v1;
 
@@ -108939,24 +108283,24 @@ combined:
     ctl = (uintptr_t)state & 512;
 
     attr_addr = (uintptr_t)attr;
-    if (ctl != 0) { goto set_bcsh; }
+    if (LIFT_LIKELY(ctl == 0)) {
 
-    state = (uintptr_t)memcpy((void *)(uintptr_t)bcsh_attr,
-                              (void *)(uintptr_t)attr_addr, 40);
-    state = (uintptr_t)memcpy((void *)(uintptr_t)bcsh_matrix,
-                              (void *)(uintptr_t)identity, 36);
-    state = attr->sat_en;
-    if (state == 0) { goto call_ccm; }
+        state = (uintptr_t)memcpy((void *)(uintptr_t)bcsh_attr,
+                                  (void *)(uintptr_t)attr_addr, 40);
+        state = (uintptr_t)memcpy((void *)(uintptr_t)bcsh_matrix,
+                                  (void *)(uintptr_t)identity, 36);
+        state = attr->sat_en;
+        if (LIFT_LIKELY(state != 0)) {
 
-    state = 1;
-    (*bcsh_sat_en) = (uint8_t)state;
-    attr->sat_en = 0;
+            state = 1;
+            (*bcsh_sat_en) = (uint8_t)state;
+            attr->sat_en = 0;
 
-call_ccm:
-    state = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ccm_set_attr)(chan, (uintptr_t)attr);
-    attr_addr = (uintptr_t)bcsh_attr;
+        }
+        state = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ccm_set_attr)(chan, (uintptr_t)attr);
+        attr_addr = (uintptr_t)bcsh_attr;
 
-set_bcsh:
+    }
     state = ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_set_attr)(chan, attr_addr);
     goto state_zero;
 }
@@ -111236,26 +110580,27 @@ int64_t ispcore_frame_channel_streamoff(uintptr_t a0)
     v0 = *(uint32_t *)((char *)a0 + 0);
 
     s1 = 0;
-    if (v0 == 0) { goto ispcore_frame_channel_streamoff0x40; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v1 = v0 < -4095;
+        v1 = v0 < -4095;
 
-    if (v1 == 0) { goto ispcore_frame_channel_streamoff0x40; }
+        if (v1 == 0) { goto ispcore_frame_channel_streamoff0x40; }
 
-    s1 = *(uint32_t *)((char *)v0 + 268);
+        s1 = *(uint32_t *)((char *)v0 + 268);
 
+    }
 ispcore_frame_channel_streamoff0x40:
     s0 = *(uint32_t *)((char *)a0 + 32);
     local_10 = 0;
 
     s4 = *(uint32_t *)((char *)(s0) + 120);
-    if (s1 == 0) { goto ispcore_frame_channel_streamoff0x5c; }
+    if (LIFT_LIKELY(s1 != 0)) {
 
-    v0 = s1 < -4095;
+        v0 = s1 < -4095;
 
-    if (v0 != 0) { goto ispcore_frame_channel_streamoff0x70; }
+        if (v0 != 0) { goto ispcore_frame_channel_streamoff0x70; }
 
-ispcore_frame_channel_streamoff0x5c:
+    }
     s2 = -22;
     if (s0 == 0) { goto ispcore_frame_channel_streamoff0xd8; }
 
@@ -111280,14 +110625,14 @@ ispcore_frame_channel_streamoff0x70:
     v1 = *(uint32_t *)((char *)v0 + 1008);
 
     s2 = 0;
-    if (v1 == 0) { goto ispcore_frame_channel_streamoff0xb4; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    /* #199: OEM 0x76c38 jalr v1: per-channel stream-off callback slot {fn 1008, ctx 1012}: fn(ctx, channel, 0) */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v1)(*(uint32_t *)((char *)(v0) + 1012), a1, 0);
+        /* #199: OEM 0x76c38 jalr v1: per-channel stream-off callback slot {fn 1008, ctx 1012}: fn(ctx, channel, 0) */
+        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)v1)(*(uint32_t *)((char *)(v0) + 1012), a1, 0);
 
-    s2 = v0;
+        s2 = v0;
 
-ispcore_frame_channel_streamoff0xb4:
+    }
     v0 = (uintptr_t *)memset((void *)(uintptr_t)((uintptr_t)s1 + (((*(uint32_t *)((char *)((uintptr_t)s0) + 112)) + 333) << 2)), 0, 4);
 
 ispcore_frame_channel_streamoff0xd8:
@@ -111314,13 +110659,13 @@ ispcore_frame_channel_streamoff0x104:
     a1 = local_10;
 
     a0 = s5;
-    if (v1 == s6) { goto ispcore_frame_channel_streamoff0x154; }
+    if (LIFT_LIKELY(v1 != s6)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(a0, (uintptr_t)a1); /* #agg51: OEM 0x75814 a1 = saved flags (the lift dropped it) */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(a0, (uintptr_t)a1); /* #agg51: OEM 0x75814 a1 = saved flags (the lift dropped it) */
 
-    goto ispcore_frame_channel_streamoff0xdc;
+        goto ispcore_frame_channel_streamoff0xdc;
 
-ispcore_frame_channel_streamoff0x154:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_spin_unlock_irqrestore)(a0, (uintptr_t)a1); /* #agg51: OEM 0x75814 a1 = saved flags (the lift dropped it) */
 
     v0 = *(uint32_t *)((char *)s0 + 112);
@@ -111518,16 +110863,16 @@ int64_t isp_save_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2)
     v0 = *(uint32_t *)((char *)v0 + 76);
 
     s1 = 0;
-    if (v0 == 0) { goto isp_save_cmd_set0x50; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v1 = v0 < -4095;
+        v1 = v0 < -4095;
 
-    s0 = (uintptr_t *)&isp_memopt;
-    if (v1 == 0) { goto isp_save_cmd_set0x54; }
+        s0 = (uintptr_t *)&isp_memopt;
+        if (v1 == 0) { goto isp_save_cmd_set0x54; }
 
-    s1 = *(uint32_t *)((char *)v0 + 268);
+        s1 = *(uint32_t *)((char *)v0 + 268);
 
-isp_save_cmd_set0x50:
+    }
     s0 = (uintptr_t *)&isp_memopt;
 
 isp_save_cmd_set0x54:
@@ -111543,17 +110888,17 @@ isp_save_cmd_set0x80:
     a3 = *(uint8_t *)((char *)a1 + 0);
     at = *(uint8_t *)((char *)a0 + 0);
 
-    if (a2 == 0) { goto isp_save_cmd_set0xa0; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a2 = a2 - 1;
+        a2 = a2 - 1;
 
-    a1 = a1 + 1;
-    if (at != a3) { goto isp_save_cmd_set0xa4; }
+        a1 = a1 + 1;
+        if (at != a3) { goto isp_save_cmd_set0xa4; }
 
-    a0 = a0 + 1;
-    if (a3 != 0) { goto isp_save_cmd_set0x80; }
+        a0 = a0 + 1;
+        if (a3 != 0) { goto isp_save_cmd_set0x80; }
 
-isp_save_cmd_set0xa0:
+    }
     a3 = at;
 
 isp_save_cmd_set0xa4:
@@ -111584,19 +110929,19 @@ isp_save_cmd_set0xfc:
     v0 = v0 < v1;
 
     s3 = (uint32_t *)&isp_printf;
-    if (v0 != 0) { goto isp_save_cmd_set0x17c; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    s0 = s0 + 17152;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC5))); isp_printf(0, t40_1146_189); });
+        s0 = s0 + 17152;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC5))); isp_printf(0, t40_1146_189); });
 
-    s0 = s0 - 1;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC6))); isp_printf(0, t40_1146_190, s0 - 1); });
+        s0 = s0 - 1;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC6))); isp_printf(0, t40_1146_190, s0 - 1); });
 
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC5))); isp_printf(0, t40_1146_189); });
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC5))); isp_printf(0, t40_1146_189); });
 
-    *(uint32_t *)((char *)((char *)&savenum)) = s0;
+        *(uint32_t *)((char *)((char *)&savenum)) = s0;
 
-isp_save_cmd_set0x17c:
+    }
     v0 = *(uint32_t *)((char *)((char *)&savenum));
     v1 = 1;
     s6 = (uintptr_t)&__param_str_isp_dual_buf;
@@ -111640,17 +110985,17 @@ isp_save_cmd_set0x230:
     a3 = *(uint8_t *)((char *)a1 + 0);
     at = *(uint8_t *)((char *)a0 + 0);
 
-    if (a2 == 0) { goto isp_save_cmd_set0x250; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    a2 = a2 - 1;
+        a2 = a2 - 1;
 
-    a1 = a1 + 1;
-    if (at != a3) { goto isp_save_cmd_set0x254; }
+        a1 = a1 + 1;
+        if (at != a3) { goto isp_save_cmd_set0x254; }
 
-    a0 = a0 + 1;
-    if (a3 != 0) { goto isp_save_cmd_set0x230; }
+        a0 = a0 + 1;
+        if (a3 != 0) { goto isp_save_cmd_set0x230; }
 
-isp_save_cmd_set0x250:
+    }
     a3 = at;
 
 isp_save_cmd_set0x254:
@@ -111679,17 +111024,17 @@ isp_save_cmd_set0x298:
     a1 = *(uint8_t *)((char *)v0 + 0);
     at = *(uint8_t *)((char *)a0 + 0);
 
-    if (v1 == 0) { goto isp_save_cmd_set0x2b8; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    v1 = v1 - 1;
+        v1 = v1 - 1;
 
-    v0 = v0 + 1;
-    if (at != a1) { goto isp_save_cmd_set0x2bc; }
+        v0 = v0 + 1;
+        if (at != a1) { goto isp_save_cmd_set0x2bc; }
 
-    a0 = a0 + 1;
-    if (a1 != 0) { goto isp_save_cmd_set0x298; }
+        a0 = a0 + 1;
+        if (a1 != 0) { goto isp_save_cmd_set0x298; }
 
-isp_save_cmd_set0x2b8:
+    }
     a1 = at;
 
 isp_save_cmd_set0x2bc:
@@ -111786,44 +111131,45 @@ int64_t ispcore_sync_sensor_attr(uintptr_t sd, uint32_t video)
     struct t40_sensor_register_info_view *info;
     struct t40_tisp_sensor_par_view *par = (struct t40_tisp_sensor_par_view *)st;
 
-    if (sd == 0 || sd >= (uintptr_t)-4095) goto bad;
-    core = (struct t40_core_video_slots *)((struct t40_subdev_owner_view *)sd)->owner;
-    if (core == 0 || (uintptr_t)core >= (uintptr_t)-4095) goto bad;
-    if (!video) {
-        memset(&core->video[0], 0, sizeof(core->video[0]));
-        memset(&core->video[1], 0, sizeof(core->video[1]));
-        memset(&core->video[2], 0, sizeof(core->video[2]));
+    if (LIFT_LIKELY(!(sd == 0 || sd >= (uintptr_t)-4095))) {
+        core = (struct t40_core_video_slots *)((struct t40_subdev_owner_view *)sd)->owner;
+        if (core == 0 || (uintptr_t)core >= (uintptr_t)-4095) goto bad;
+        if (!video) {
+            memset(&core->video[0], 0, sizeof(core->video[0]));
+            memset(&core->video[1], 0, sizeof(core->video[1]));
+            memset(&core->video[2], 0, sizeof(core->video[2]));
+            return 0;
+        }
+        memcpy(&copy, (const void *)(uintptr_t)video, sizeof(copy));
+        attr = copy.attr;	/* +0x34 */
+        info = copy.info;	/* +0x38 */
+        if (!regtrace_is_kernel_ptr(attr) || !regtrace_is_kernel_ptr(info))
+            return -22;
+        tm = &attr->timing;
+        memcpy(&core->video[info->sensor_id], (const void *)(uintptr_t)video, sizeof(copy));
+        par->channel = info->sensor_id;
+        par->w00 = copy.vi_max_width;
+        par->w04 = copy.vi_max_height;
+        par->max_again = attr->max_again;
+        par->max_dgain = attr->max_dgain;
+        par->w2c = copy.fps;
+        par->min_integration_time = tm->min_integration_time;
+        par->h52 = attr->min_integration_time_short;
+        par->h54 = attr->max_integration_time_short;
+        par->h3a = tm->min_integration_time_native;
+        par->h3c = tm->max_integration_time_native;
+        par->h3e = tm->integration_time_limit;
+        par->h44 = tm->total_width;
+        par->h46 = tm->total_height;
+        par->h48 = tm->max_integration_time;
+        par->h4a = tm->integration_time_apply_delay;
+        par->h4c = tm->again_apply_delay;
+        par->h4e = tm->dgain_apply_delay;
+        par->h50 = tm->one_line_expr_in_us;
+        par->max_again_short = attr->max_again_short;
+        tiziano_sync_sensor_attr((uintptr_t)st);
         return 0;
     }
-    memcpy(&copy, (const void *)(uintptr_t)video, sizeof(copy));
-    attr = copy.attr;	/* +0x34 */
-    info = copy.info;	/* +0x38 */
-    if (!regtrace_is_kernel_ptr(attr) || !regtrace_is_kernel_ptr(info))
-        return -22;
-    tm = &attr->timing;
-    memcpy(&core->video[info->sensor_id], (const void *)(uintptr_t)video, sizeof(copy));
-    par->channel = info->sensor_id;
-    par->w00 = copy.vi_max_width;
-    par->w04 = copy.vi_max_height;
-    par->max_again = attr->max_again;
-    par->max_dgain = attr->max_dgain;
-    par->w2c = copy.fps;
-    par->min_integration_time = tm->min_integration_time;
-    par->h52 = attr->min_integration_time_short;
-    par->h54 = attr->max_integration_time_short;
-    par->h3a = tm->min_integration_time_native;
-    par->h3c = tm->max_integration_time_native;
-    par->h3e = tm->integration_time_limit;
-    par->h44 = tm->total_width;
-    par->h46 = tm->total_height;
-    par->h48 = tm->max_integration_time;
-    par->h4a = tm->integration_time_apply_delay;
-    par->h4c = tm->again_apply_delay;
-    par->h4e = tm->dgain_apply_delay;
-    par->h50 = tm->one_line_expr_in_us;
-    par->max_again_short = attr->max_again_short;
-    tiziano_sync_sensor_attr((uintptr_t)st);
-    return 0;
 bad:
     isp_printf(2, "[%s %d] [ %s:%d ] The parameter is invalid!\n", "ispcore_sync_sensor_attr", 2945, "ispcore_sync_sensor_attr", 2945);
     return -22;
@@ -112150,14 +111496,14 @@ isp_mbus_to_bayer_isra_00x2f0:
 
     int _bc_a0_96 = a0 == 0;
     a0 = 21273;
-    if (_bc_a0_96) { goto isp_mbus_to_bayer_isra_00x314; }
+    if (LIFT_LIKELY(!_bc_a0_96)) {
 
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_00x3f4; }
+        if (v1 == a0) { goto isp_mbus_to_bayer_isra_00x3f4; }
 
-    v1 = v1 < 21274;
-    goto isp_mbus_to_bayer_isra_00x25c;
+        v1 = v1 < 21274;
+        goto isp_mbus_to_bayer_isra_00x25c;
 
-isp_mbus_to_bayer_isra_00x314:
+    }
     a0 = 21277;
 
     if (v1 == a0) { goto isp_mbus_to_bayer_isra_00x40c; }
@@ -112172,48 +111518,48 @@ isp_mbus_to_bayer_isra_00x328:
 
     int _bc_a0_103 = a0 == 0;
     a0 = 21291;
-    if (_bc_a0_103) { goto isp_mbus_to_bayer_isra_00x370; }
+    if (LIFT_LIKELY(!_bc_a0_103)) {
 
-    a0 = 21283;
+        a0 = 21283;
 
-    int _bc_v1_105 = v1 == a0;
-    a0 = v1 < 21284;
-    if (_bc_v1_105) { goto isp_mbus_to_bayer_isra_00x3cc; }
+        int _bc_v1_105 = v1 == a0;
+        a0 = v1 < 21284;
+        if (_bc_v1_105) { goto isp_mbus_to_bayer_isra_00x3cc; }
 
-    int _bc_a0_106 = a0 == 0;
-    a0 = 21281;
-    if (_bc_a0_106) { goto isp_mbus_to_bayer_isra_00x35c; }
+        int _bc_a0_106 = a0 == 0;
+        a0 = 21281;
+        if (LIFT_LIKELY(!_bc_a0_106)) {
 
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_00x3c4; }
+            if (v1 == a0) { goto isp_mbus_to_bayer_isra_00x3c4; }
 
-    v1 = v1 < 21282;
-    goto isp_mbus_to_bayer_isra_00x2cc;
+            v1 = v1 < 21282;
+            goto isp_mbus_to_bayer_isra_00x2cc;
 
-isp_mbus_to_bayer_isra_00x35c:
-    a0 = 21285;
+        }
+        a0 = 21285;
 
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_00x3dc; }
+        if (v1 == a0) { goto isp_mbus_to_bayer_isra_00x3dc; }
 
-    v1 = v1 < 21286;
-    goto isp_mbus_to_bayer_isra_00x22c;
+        v1 = v1 < 21286;
+        goto isp_mbus_to_bayer_isra_00x22c;
 
-isp_mbus_to_bayer_isra_00x370:
+    }
     int _bc_v1_112 = v1 == a0;
     a0 = v1 < 21292;
     if (_bc_v1_112) { goto isp_mbus_to_bayer_isra_00x3fc; }
 
     int _bc_a0_113 = a0 == 0;
     a0 = 21293;
-    if (_bc_a0_113) { goto isp_mbus_to_bayer_isra_00x394; }
+    if (LIFT_LIKELY(!_bc_a0_113)) {
 
-    a0 = 21289;
+        a0 = 21289;
 
-    if (v1 == a0) { goto isp_mbus_to_bayer_isra_00x3f4; }
+        if (v1 == a0) { goto isp_mbus_to_bayer_isra_00x3f4; }
 
-    v1 = v1 < 21290;
-    goto isp_mbus_to_bayer_isra_00x25c;
+        v1 = v1 < 21290;
+        goto isp_mbus_to_bayer_isra_00x25c;
 
-isp_mbus_to_bayer_isra_00x394:
+    }
     int _bc_v1_117 = v1 == a0;
     a0 = v1 < 21293;
     if (_bc_v1_117) { goto isp_mbus_to_bayer_isra_00x40c; }
@@ -112381,14 +111727,15 @@ int64_t isp_info_show_isra_4(uintptr_t a0)
     s1 = a0;
 
     s4 = 0;
-    if (v0 == 0) { goto isp_info_show_isra_40x4c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v1 = v0 < -4095;
+        v1 = v0 < -4095;
 
-    if (v1 == 0) { goto isp_info_show_isra_40x4c; }
+        if (v1 == 0) { goto isp_info_show_isra_40x4c; }
 
-    s4 = *(uint32_t *)((char *)v0 + 268);
+        s4 = *(uint32_t *)((char *)v0 + 268);
 
+    }
 isp_info_show_isra_40x4c:
     local_178 = 0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_get_debug)(&local_168);
@@ -112426,19 +111773,19 @@ isp_info_show_isra_40xd4:
     local_180 = v0;
 
     s3 = s3 + 4;
-    if (s2 == 0) { goto isp_info_show_isra_40x164; }
+    if (LIFT_LIKELY(s2 != 0)) {
 
-    local_10 = 0;
-    local_1c = *(uint32_t *)((char *)((char *)&isp_breakfrm));
-    local_18 = *(uint32_t *)((char *)((char *)&isp_overflow));
-    local_14 = *(uint32_t *)((char *)((char *)&isp_err3));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC142, *(uint32_t *)((char *)((char *)&isp_err)), 0);
+        local_10 = 0;
+        local_1c = *(uint32_t *)((char *)((char *)&isp_breakfrm));
+        local_18 = *(uint32_t *)((char *)((char *)&isp_overflow));
+        local_14 = *(uint32_t *)((char *)((char *)&isp_err3));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC142, *(uint32_t *)((char *)((char *)&isp_err)), 0);
 
-    v0 = 0;
+        v0 = 0;
 
-    return (int64_t)v0;
+        return (int64_t)v0;
 
-isp_info_show_isra_40x164:
+    }
     s2 = 1;
     goto isp_info_show_isra_40x98;
 
@@ -112643,15 +111990,15 @@ isp_info_show_isra_40x438:
 
     int _bc_v1_89 = v1 == 0;
     v1 = 21001;
-    if (_bc_v1_89) { goto isp_info_show_isra_40x470; }
+    if (LIFT_LIKELY(!_bc_v1_89)) {
 
-    int _bc_v0_90 = v0 == v1;
-    v0 = v0 < 21002;
-    if (_bc_v0_90) { goto isp_info_show_isra_40x6e4; }
+        int _bc_v0_90 = v0 == v1;
+        v0 = v0 < 21002;
+        if (_bc_v0_90) { goto isp_info_show_isra_40x6e4; }
 
-    goto isp_info_show_isra_40x424;
+        goto isp_info_show_isra_40x424;
 
-isp_info_show_isra_40x470:
+    }
     v1 = v0 < 21248;
 
     v0 = v0 < 21251;
@@ -115471,25 +114818,25 @@ ispcore_activate_module0xa4:
     a0 = a0 + 1;
 
     v1 = v1 + 1;
-    if (at != a2) { goto ispcore_activate_module0xc0; }
+    if (LIFT_LIKELY(at == a2)) {
 
-    int _bc_a2_16 = a2 != 0;
-    a2 = *(uint8_t *)((char *)(a0) + 0);
-    if (_bc_a2_16) { goto ispcore_activate_module0xa4; }
+        int _bc_a2_16 = a2 != 0;
+        a2 = *(uint8_t *)((char *)(a0) + 0);
+        if (_bc_a2_16) { goto ispcore_activate_module0xa4; }
 
-    a2 = at;
+        a2 = at;
 
-ispcore_activate_module0xc0:
+    }
     a2 = a2 - at;
 
-    if (a2 == 0) { goto ispcore_activate_module0xd8; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    s3 = s3 + 1;
+        s3 = s3 + 1;
 
-    v0 = v0 + 4;
-    if (s3 != a1) { goto ispcore_activate_module0x98; }
+        v0 = v0 + 4;
+        if (s3 != a1) { goto ispcore_activate_module0x98; }
 
-ispcore_activate_module0xd8:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_devm_clk_get)(*(uint32_t *)((char *)(s1) + 4), &LC156);
 
     s6 = v0;
@@ -115542,12 +114889,13 @@ ispcore_activate_module0x19c:
 
     v1 = 65535;
 
-    if (v0 == v1) { goto ispcore_activate_module0x1c4; }
+    if (LIFT_LIKELY(v0 != v1)) {
 
-    if (v0 == s4) { goto ispcore_activate_module0x1c4; }
+        if (v0 == s4) { goto ispcore_activate_module0x1c4; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_clk_set_rate)(*(uint32_t *)((char *)(s2) + 0), s4);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_clk_set_rate)(*(uint32_t *)((char *)(s2) + 0), s4);
 
+    }
 ispcore_activate_module0x1c4:
     s3 = s3 + 1;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_clk_prepare_enable)(*(uint32_t *)((char *)(s2) + 0));
@@ -115743,23 +115091,23 @@ int32_t ispcore_irqstatus_func(uintptr_t a0)
     v0 = 1;
     s0 = a0;
 
-    if (v1 != v0) { goto ispcore_irqstatus_func0x5c; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    v0 = *(uint32_t *)((char *)a0 + 992);
-    v1 = (int32_t *)&system_reg_write;
-    v0 = *(uint32_t *)((char *)v0 + 32);
+        v0 = *(uint32_t *)((char *)a0 + 992);
+        v1 = (int32_t *)&system_reg_write;
+        v0 = *(uint32_t *)((char *)v0 + 32);
 
-    v1 = (int32_t *)&system_reg_write;
-    if (v0 != 0) { goto ispcore_irqstatus_func0x4c; }
+        v1 = (int32_t *)&system_reg_write;
+        if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53296, 4278190080 | 65280);
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53296, 4278190080 | 65280);
 
-ispcore_irqstatus_func0x4c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53248, -1);
+        }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53248, -1);
 
-    *(uint32_t *)((char *)((char *)&csc_switch)) = 0;
+        *(uint32_t *)((char *)((char *)&csc_switch)) = 0;
 
-ispcore_irqstatus_func0x5c:
+    }
     v0 = *(uint32_t *)((char *)s0 + 720);
     v1 = 1;
 
@@ -115770,21 +115118,21 @@ ispcore_irqstatus_func0x5c:
     v1 = (int32_t *)&system_reg_write;
 
     v1 = (int32_t *)&system_reg_write;
-    if (a0 != v0) { goto ispcore_irqstatus_func0x90; }
+    if (LIFT_LIKELY(a0 == v0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53296, 4278190080 | 32896);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53296, 4278190080 | 32896);
 
-ispcore_irqstatus_func0x90:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53248, -1);
 
     a0 = *(uint32_t *)((char *)s0 + 992);
 
     a2 = (uint32_t *)&local_10;
-    if (a0 == 0) { goto ispcore_irqstatus_func0xb8; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    (void)0; regtrace_t40_tuning_event_call((uintptr_t)a0, 0x4000003); /* #agg52: day/night request (core+720): tuning->event(0x4000003) = OEM 0x78e54 */
+        (void)0; regtrace_t40_tuning_event_call((uintptr_t)a0, 0x4000003); /* #agg52: day/night request (core+720): tuning->event(0x4000003) = OEM 0x78e54 */
 
-ispcore_irqstatus_func0xb8:
+    }
     v0 = 1;
 
     *(uint32_t *)((char *)s0 + 720) = 0;
@@ -115859,11 +115207,11 @@ ispcore_irqstatus_func0x168:
 
 ispcore_irqstatus_func0x174:
     a1 = 67108864;
-    if (a0 == 0) { goto ispcore_irqstatus_func0x18c; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    (void)0; regtrace_t40_tuning_event_call((uintptr_t)a0, 0x4000002); /* #agg52: frame done: tuning->event(0x4000002) = OEM 0x78f28 */
+        (void)0; regtrace_t40_tuning_event_call((uintptr_t)a0, 0x4000002); /* #agg52: frame done: tuning->event(0x4000002) = OEM 0x78f28 */
 
-ispcore_irqstatus_func0x18c:
+    }
     v0 = (uintptr_t *)queue_work_on(2, (void *)(uintptr_t)(*(uint32_t *)((char *)&system_wq + 0)), (void *)(uintptr_t)&main_fd_work);
 
     return 0;
@@ -115885,38 +115233,38 @@ int64_t ispcore_irqstatusSec_func(uintptr_t a0)
     v0 = 2;
 
     s0 = a0;
-    if (v1 != v0) { goto ispcore_irqstatusSec_func0x44; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_end[1]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_end[1]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
 
-    v0 = 3;
+        v0 = 3;
 
-    *(uint8_t *)((char *)s1 + 1) = v0;
+        *(uint8_t *)((char *)s1 + 1) = v0;
 
-ispcore_irqstatusSec_func0x44:
+    }
     s1 = ((char *)&csc_switch);
 
     v1 = *(uint32_t *)((char *)s1 + 4);
     v0 = 1;
 
     int _bc_v1_9 = v1 != v0;
-    if (_bc_v1_9) { goto ispcore_irqstatusSec_func0x90; }
+    if (LIFT_LIKELY(!_bc_v1_9)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 992);
-    v1 = (int32_t *)&system_reg_write;
-    v0 = *(uint32_t *)((char *)v0 + 64);
+        v0 = *(uint32_t *)((char *)s0 + 992);
+        v1 = (int32_t *)&system_reg_write;
+        v0 = *(uint32_t *)((char *)v0 + 64);
 
-    v1 = (int32_t *)&system_reg_write;
-    if (v0 != 0) { goto ispcore_irqstatusSec_func0x80; }
+        v1 = (int32_t *)&system_reg_write;
+        if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53424, 4278190080 | 65280);
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53424, 4278190080 | 65280);
 
-ispcore_irqstatusSec_func0x80:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53376, -1);
+        }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53376, -1);
 
-    *(uint32_t *)((char *)s1 + 4) = 0;
+        *(uint32_t *)((char *)s1 + 4) = 0;
 
-ispcore_irqstatusSec_func0x90:
+    }
     v0 = *(uint32_t *)((char *)s0 + 724);
     v1 = 1;
 
@@ -115927,23 +115275,23 @@ ispcore_irqstatusSec_func0x90:
     v1 = (int32_t *)&system_reg_write;
 
     v1 = (int32_t *)&system_reg_write;
-    if (a0 != v0) { goto ispcore_irqstatusSec_func0xc4; }
+    if (LIFT_LIKELY(a0 == v0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53424, 4278190080 | 32896);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53424, 4278190080 | 32896);
 
-ispcore_irqstatusSec_func0xc4:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(53376, -1);
 
     a0 = *(uint32_t *)((char *)s0 + 992);
     v0 = 1;
 
-    if (a0 == 0) { goto ispcore_irqstatusSec_func0xf8; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    (void)0; regtrace_t40_tuning_event_call_ch((uintptr_t)a0, 0x4000003, 1); /* #jalr-unresolved: OEM 0x79050 tuning->event(0x4000003), arg = {?, 1} (sw 1,20(sp)) */
+        (void)0; regtrace_t40_tuning_event_call_ch((uintptr_t)a0, 0x4000003, 1); /* #jalr-unresolved: OEM 0x79050 tuning->event(0x4000003), arg = {?, 1} (sw 1,20(sp)) */
 
-    v0 = 1;
+        v0 = 1;
 
-ispcore_irqstatusSec_func0xf8:
+    }
     *(uint32_t *)((char *)s0 + 724) = 0;
     *(uint32_t *)((char *)s1 + 4) = v0;
 
@@ -115951,11 +115299,11 @@ ispcore_irqstatusSec_func0x100:
     a0 = *(uint32_t *)((char *)s0 + 992);
 
     a1 = 67108864;
-    if (a0 == 0) { goto ispcore_irqstatusSec_func0x11c; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    (void)0; regtrace_t40_tuning_event_call_ch((uintptr_t)a0, 0x4000002, 1); /* #jalr-unresolved: OEM 0x79078 tuning->event(0x4000002) = isp_frame_done_wakeup(chan 1) */
+        (void)0; regtrace_t40_tuning_event_call_ch((uintptr_t)a0, 0x4000002, 1); /* #jalr-unresolved: OEM 0x79078 tuning->event(0x4000002) = isp_frame_done_wakeup(chan 1) */
 
-ispcore_irqstatusSec_func0x11c:
+    }
     v0 = (uintptr_t *)queue_work_on(2, (void *)(uintptr_t)(*(uint32_t *)((char *)&system_wq + 0)), (void *)(uintptr_t)&sec_fd_work);
 
     return (int64_t)v0;
@@ -116227,11 +115575,11 @@ ispcore_video_s_stream0x1a8:
     v0 = (uintptr_t)v0 + (uintptr_t)s4;
     v1 = *(uint32_t *)((char *)v0 + 124);
 
-    if (v1 != s8) { goto ispcore_video_s_stream0x1c4; }
+    if (LIFT_LIKELY(v1 == s8)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_frame_channel_streamoff)(*(uint32_t *)((char *)(v0) + 128));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_frame_channel_streamoff)(*(uint32_t *)((char *)(v0) + 128));
 
-ispcore_video_s_stream0x1c4:
+    }
     s4 = s4 + 216;
 
     v1 = 3;
@@ -116302,14 +115650,15 @@ ispcore_video_s_stream0x278:
 
     int _bc_v1_54 = v1 == v0;
     v0 = (uintptr_t *)&tx_isp_enable_irq;
-    if (_bc_v1_54) { goto ispcore_video_s_stream0x29c; }
+    if (LIFT_LIKELY(!_bc_v1_54)) {
 
-    v0 = *(uint32_t *)((char *)s4 + 748);
+        v0 = *(uint32_t *)((char *)s4 + 748);
 
-    int _bc_v0_56 = v0 != 0;
-    v0 = (uintptr_t *)&tx_isp_enable_irq;
-    if (_bc_v0_56) { goto ispcore_video_s_stream0x2f0; }
+        int _bc_v0_56 = v0 != 0;
+        v0 = (uintptr_t *)&tx_isp_enable_irq;
+        if (_bc_v0_56) { goto ispcore_video_s_stream0x2f0; }
 
+    }
 ispcore_video_s_stream0x29c:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_enable_irq)(s0, s6);
 
@@ -116339,14 +115688,15 @@ ispcore_video_s_stream0x2f0:
     v0 = *(uint32_t *)((char *)s4 + 296);
     v1 = 4;
 
-    if (v0 != v1) { goto ispcore_video_s_stream0x30c; }
+    if (LIFT_LIKELY(v0 == v1)) {
 
-    v1 = *(uint32_t *)((char *)s4 + 300);
+        v1 = *(uint32_t *)((char *)s4 + 300);
 
-    int _bc_v1_65 = v1 == v0;
-    v0 = (uintptr_t *)&tx_isp_enable_irq;
-    if (_bc_v1_65) { goto ispcore_video_s_stream0x29c; }
+        int _bc_v1_65 = v1 == v0;
+        v0 = (uintptr_t *)&tx_isp_enable_irq;
+        if (_bc_v1_65) { goto ispcore_video_s_stream0x29c; }
 
+    }
 ispcore_video_s_stream0x30c:
     v1 = *(uint32_t *)((char *)s1 + 744);
 
@@ -116355,16 +115705,16 @@ ispcore_video_s_stream0x310:
 
     int _bc_v1_68 = v1 == v0;
     v0 = (uintptr_t *)&tisp_ipc_triger;
-    if (_bc_v1_68) { goto ispcore_video_s_stream0x32c; }
+    if (LIFT_LIKELY(!_bc_v1_68)) {
 
-    v0 = *(uint32_t *)((char *)s1 + 748);
+        v0 = *(uint32_t *)((char *)s1 + 748);
 
-    v1 = 4;
-    if (v0 != 0) { goto ispcore_video_s_stream0x34c; }
+        v1 = 4;
+        if (v0 != 0) { goto ispcore_video_s_stream0x34c; }
 
-    v0 = (uintptr_t *)&tisp_ipc_triger;
+        v0 = (uintptr_t *)&tisp_ipc_triger;
 
-ispcore_video_s_stream0x32c:
+    }
     ;
 
 ispcore_video_s_stream0x330:
@@ -116418,15 +115768,15 @@ ispcore_video_s_stream0x39c:
 
     int _bc_v1_89 = v1 == v0;
     v0 = (uintptr_t *)&tx_isp_disable_irq;
-    if (_bc_v1_89) { goto ispcore_video_s_stream0x3c0; }
+    if (LIFT_LIKELY(!_bc_v1_89)) {
 
-    v0 = *(uint32_t *)((char *)s4 + 748);
+        v0 = *(uint32_t *)((char *)s4 + 748);
 
-    int _bc_v0_91 = v0 != 0;
-    v0 = (uintptr_t *)&tx_isp_disable_irq;
-    if (_bc_v0_91) { goto ispcore_video_s_stream0x3f4; }
+        int _bc_v0_91 = v0 != 0;
+        v0 = (uintptr_t *)&tx_isp_disable_irq;
+        if (_bc_v0_91) { goto ispcore_video_s_stream0x3f4; }
 
-ispcore_video_s_stream0x3c0:
+    }
     a1 = s6;
 
 ispcore_video_s_stream0x3c4:
@@ -116658,14 +116008,14 @@ ispcore_core_ops_init0x190:
     v1 = *(uint32_t *)((char *)s6 + 316);
     v0 = v1 < 4097;
 
-    if (v0 == 0) { goto ispcore_core_ops_init0x1c4; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s6 + 320);
-    a0 = v0 < 4097;
+        v0 = *(uint32_t *)((char *)s6 + 320);
+        a0 = v0 < 4097;
 
-    if (a0 != 0) { goto ispcore_core_ops_init0x424; }
+        if (a0 != 0) { goto ispcore_core_ops_init0x424; }
 
-ispcore_core_ops_init0x1c4:
+    }
     v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC164))); isp_printf(2, t40_1146_194, "isp_config_input_port", 2307); });
 
 ispcore_core_ops_init0x1e8:
@@ -116677,13 +116027,13 @@ ispcore_core_ops_init0x1ec:
 
     int _bc_v0_32 = v0 >= 0;
     (*__p_30) = v0;
-    if (_bc_v0_32) { goto ispcore_core_ops_init0x23c; }
+    if (LIFT_LIKELY(!_bc_v0_32)) {
 
-    (*__p_14) = 2765;
-    (*__p_10) = (uint32_t *)(uintptr_t)t40_core_ops_fn;
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(t40_core_ops_fn)), "r"((uintptr_t)(t40_core_ops_fn)), "r"((uintptr_t)(&LC166))); isp_printf(2, t40_1146_195, t40_1146_193, 2765, t40_1146_193, 2765); });
+        (*__p_14) = 2765;
+        (*__p_10) = (uint32_t *)(uintptr_t)t40_core_ops_fn;
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(t40_core_ops_fn)), "r"((uintptr_t)(t40_core_ops_fn)), "r"((uintptr_t)(&LC166))); isp_printf(2, t40_1146_195, t40_1146_193, 2765, t40_1146_193, 2765); });
 
-ispcore_core_ops_init0x23c:
+    }
     v1 = 96;
     v0 = (uintptr_t)s2 * (uintptr_t)v1;
     a0 = (uint32_t *)__p_34;
@@ -116774,11 +116124,11 @@ ispcore_core_ops_init0x270:
     a0 = *(uint32_t *)((char *)v0 + 720);
     v0 = 10;
 
-    if (a0 != v0) { goto ispcore_core_ops_init0x380; }
+    if (LIFT_LIKELY(a0 == v0)) {
 
-    (*__p_a0) = v1;
+        (*__p_a0) = v1;
 
-ispcore_core_ops_init0x380:
+    }
     v0 = (uintptr_t *)memcpy((void *)(uintptr_t)__p_a8, (void *)(uintptr_t)(s0 + 744), 24);
 
     v0 = 96;
@@ -116875,22 +116225,22 @@ ispcore_core_ops_init0x4dc:
     v1 = (uintptr_t)v1 + (uintptr_t)a3;
     a0 = *(uint32_t *)((char *)v1 + 124);
 
-    if (a0 == 0) { goto ispcore_core_ops_init0x53c; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    a1 = *(uint16_t *)((char *)s0 + 612);
-    *(uint32_t *)((char *)v1 + 4) = a1;
-    t1 = *(uint16_t *)((char *)s0 + 614);
-    *(uint32_t *)((char *)v1 + 8) = t1;
-    a0 = *(uint32_t *)((char *)t0 + 32);
-    *(uint32_t *)((char *)v1 + 12) = a0;
-    a0 = *(uint32_t *)((char *)t0 + 36);
-    a0 = a1 * a0;
-    a0 = a0 >> 3;
-    *(uint32_t *)((char *)v1 + 20) = a0;
-    a0 = (uintptr_t)t1 * a0;
-    *(uint32_t *)((char *)v1 + 24) = a0;
+        a1 = *(uint16_t *)((char *)s0 + 612);
+        *(uint32_t *)((char *)v1 + 4) = a1;
+        t1 = *(uint16_t *)((char *)s0 + 614);
+        *(uint32_t *)((char *)v1 + 8) = t1;
+        a0 = *(uint32_t *)((char *)t0 + 32);
+        *(uint32_t *)((char *)v1 + 12) = a0;
+        a0 = *(uint32_t *)((char *)t0 + 36);
+        a0 = a1 * a0;
+        a0 = a0 >> 3;
+        *(uint32_t *)((char *)v1 + 20) = a0;
+        a0 = (uintptr_t)t1 * a0;
+        *(uint32_t *)((char *)v1 + 24) = a0;
 
-ispcore_core_ops_init0x53c:
+    }
     v0 = v0 + 1;
 
     a3 = a3 + 216;
@@ -116899,20 +116249,20 @@ ispcore_core_ops_init0x53c:
 ispcore_core_ops_init0x548:
     int _bc_v1_71 = v1 != v0;
     v0 = (uintptr_t *)&isp_printf;
-    if (_bc_v1_71) { goto ispcore_core_ops_init0x59c; }
+    if (LIFT_LIKELY(!_bc_v1_71)) {
 
-    s2 = 68;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sec_init)(__p_28, ((68 * (*(uint32_t *)((char *)((uintptr_t)s1) + 4))) + (uintptr_t)s0) + 1364);
+        s2 = 68;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_sec_init)(__p_28, ((68 * (*(uint32_t *)((char *)((uintptr_t)s1) + 4))) + (uintptr_t)s0) + 1364);
 
-    a2 = 68;
-    if (v0 == 0) { goto ispcore_core_ops_init0x5c4; }
+        a2 = 68;
+        if (v0 == 0) { goto ispcore_core_ops_init0x5c4; }
 
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)((((uintptr_t)s2 * (*(uint32_t *)((char *)((uintptr_t)s1) + 4))) + (uintptr_t)s0) + 1360), 0, (uintptr_t)a2);
+        v0 = (uintptr_t *)memset((void *)(uintptr_t)((((uintptr_t)s2 * (*(uint32_t *)((char *)((uintptr_t)s1) + 4))) + (uintptr_t)s0) + 1360), 0, (uintptr_t)a2);
 
-    a3 = 2823;
-    goto ispcore_core_ops_init0x3fc;
+        a3 = 2823;
+        goto ispcore_core_ops_init0x3fc;
 
-ispcore_core_ops_init0x59c:
+    }
     a0 = 2;
     a2 = (uintptr_t)t40_core_ops_fn;
 
@@ -116926,13 +116276,13 @@ ispcore_core_ops_init0x5c4:
     v0 = 2;
 
     a2 = (uintptr_t)t40_core_ops_fn;
-    if (v1 != v0) { goto ispcore_core_ops_init0x604; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(t40_core_ops_fn)), "r"((uintptr_t)(&LC170))); isp_printf(0, t40_1146_199, t40_1146_193, 2834); });
+        v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(t40_core_ops_fn)), "r"((uintptr_t)(&LC170))); isp_printf(0, t40_1146_199, t40_1146_193, 2834); });
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_process_init)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_process_init)(a0);
 
-ispcore_core_ops_init0x604:
+    }
     v0 = *(uint32_t *)((char *)s1 + 4);
     v0 = v0 < 2;
 
@@ -116951,11 +116301,11 @@ ispcore_core_ops_init0x620:
 
     int _bc_v0_89 = v0 == 0;
     v0 = v0 < -4095;
-    if (_bc_v0_89) { goto ispcore_core_ops_init0x640; }
+    if (LIFT_LIKELY(!_bc_v0_89)) {
 
-    if (v0 != 0) { goto ispcore_core_ops_init0x6e4; }
+        if (v0 != 0) { goto ispcore_core_ops_init0x6e4; }
 
-ispcore_core_ops_init0x640:
+    }
     v0 = *(uint32_t *)((char *)s0 + 644);
 
     a2 = (uint32_t *)&LC171;
@@ -116965,13 +116315,13 @@ ispcore_core_ops_init0x640:
 
     int _bc_v0_94 = v0 == 0;
     *(uint32_t *)((char *)s0 + 984) = v0;
-    if (_bc_v0_94) { goto ispcore_core_ops_init0x67c; }
+    if (LIFT_LIKELY(!_bc_v0_94)) {
 
-    v0 = v0 < -4095;
+        v0 = v0 < -4095;
 
-    if (v0 != 0) { goto ispcore_core_ops_init0x6e4; }
+        if (v0 != 0) { goto ispcore_core_ops_init0x6e4; }
 
-ispcore_core_ops_init0x67c:
+    }
     a2 = (uintptr_t)t40_core_ops_fn;
     v0 = 2844;
     (*__p_14) = v0;
@@ -116997,42 +116347,43 @@ ispcore_core_ops_init0x6e4:
     v1 = *(uint32_t *)((char *)s1 + 4);
     v0 = 1;
 
-    if (v1 != v0) { goto ispcore_core_ops_init0x760; }
+    if (LIFT_LIKELY(v1 == v0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 988);
+        v0 = *(uint32_t *)((char *)s0 + 988);
 
-    int _bc_v0_105 = v0 == 0;
-    v0 = v0 < -4095;
-    if (_bc_v0_105) { goto ispcore_core_ops_init0x708; }
+        int _bc_v0_105 = v0 == 0;
+        v0 = v0 < -4095;
+        if (LIFT_LIKELY(!_bc_v0_105)) {
 
-    if (v0 != 0) { goto ispcore_core_ops_init0x760; }
+            if (v0 != 0) { goto ispcore_core_ops_init0x760; }
 
-ispcore_core_ops_init0x708:
-    v0 = *(uint32_t *)((char *)s0 + 648);
+        }
+        v0 = *(uint32_t *)((char *)s0 + 648);
 
-    a2 = (uint32_t *)&LC173;
-    if (v0 != 0) { goto ispcore_core_ops_init0x760; }
+        a2 = (uint32_t *)&LC173;
+        if (v0 != 0) { goto ispcore_core_ops_init0x760; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_kthread_run)(458752 + 24776, 0, &LC173);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_kthread_run)(458752 + 24776, 0, &LC173);
 
-    int _bc_v0_110 = v0 == 0;
-    *(uint32_t *)((char *)s0 + 988) = v0;
-    if (_bc_v0_110) { goto ispcore_core_ops_init0x744; }
+        int _bc_v0_110 = v0 == 0;
+        *(uint32_t *)((char *)s0 + 988) = v0;
+        if (LIFT_LIKELY(!_bc_v0_110)) {
 
-    v0 = v0 < -4095;
+            v0 = v0 < -4095;
 
-    if (v0 != 0) { goto ispcore_core_ops_init0x760; }
+            if (v0 != 0) { goto ispcore_core_ops_init0x760; }
 
-ispcore_core_ops_init0x744:
-    a2 = (uintptr_t)t40_core_ops_fn;
-    v0 = 2855;
+        }
+        a2 = (uintptr_t)t40_core_ops_fn;
+        v0 = 2855;
 
-    (*__p_14) = v0;
-    (*__p_10) = a2;
+        (*__p_14) = v0;
+        (*__p_10) = a2;
 
-    a3 = 2855;
-    goto ispcore_core_ops_init0x694;
+        a3 = 2855;
+        goto ispcore_core_ops_init0x694;
 
+    }
 ispcore_core_ops_init0x760:
     a0 = *(uint32_t *)((char *)s1 + 4);
     v0 = 3;
@@ -117054,13 +116405,13 @@ ispcore_core_ops_init0x79c:
     v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
 
     a0 = (uint32_t *)&pre_frame_dequeue;
-    if (v0 <= 0) { goto ispcore_core_ops_init0x7d4; }
+    if (LIFT_LIKELY(!(v0 <= 0))) {
 
-    v0 = (uintptr_t *)cancel_work_sync((void *)(uintptr_t)&pre_frame_dequeue);
+        v0 = (uintptr_t *)cancel_work_sync((void *)(uintptr_t)&pre_frame_dequeue);
 
-    flush_workqueue((void *)(uintptr_t)(*(uint32_t *)((char *)&system_wq + 0)));
+        flush_workqueue((void *)(uintptr_t)(*(uint32_t *)((char *)&system_wq + 0)));
 
-ispcore_core_ops_init0x7d4:
+    }
     v0 = *(uint32_t *)((char *)s1 + 4);
     v0 = (uintptr_t *)((char *)v0 + 74);
     v0 = (uintptr_t)v0 << 2;
@@ -117070,11 +116421,11 @@ ispcore_core_ops_init0x7d4:
 
     int _bc_v1_125 = v1 != v0;
     v0 = 524288;
-    if (_bc_v1_125) { goto ispcore_core_ops_init0x804; }
+    if (LIFT_LIKELY(!_bc_v1_125)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_video_s_stream)(s3, s1);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_video_s_stream)(s3, s1);
 
-ispcore_core_ops_init0x804:
+    }
     v0 = *(uint32_t *)((char *)s1 + 4);
     v1 = 3;
     v0 = (uintptr_t)v0 << 2;
@@ -117083,17 +116434,17 @@ ispcore_core_ops_init0x804:
 
     int _bc_a0_128 = a0 != v1;
     v1 = 2;
-    if (_bc_a0_128) { goto ispcore_core_ops_init0x83c; }
+    if (LIFT_LIKELY(!_bc_a0_128)) {
 
-    *(uint32_t *)((char *)v0 + 296) = v1;
-    v0 = *(uint32_t *)((char *)s0 + 312);
-    v0 = v0 + 1;
-    *(uint32_t *)((char *)s0 + 312) = v0;
-    v0 = *(uint32_t *)((char *)s0 + 308);
-    v0 = v0 - 1;
-    *(uint32_t *)((char *)s0 + 308) = v0;
+        *(uint32_t *)((char *)v0 + 296) = v1;
+        v0 = *(uint32_t *)((char *)s0 + 312);
+        v0 = v0 + 1;
+        *(uint32_t *)((char *)s0 + 312) = v0;
+        v0 = *(uint32_t *)((char *)s0 + 308);
+        v0 = v0 - 1;
+        *(uint32_t *)((char *)s0 + 308) = v0;
 
-ispcore_core_ops_init0x83c:
+    }
     s2 = *(uint32_t *)((char *)s1 + 4);
     v0 = 2;
 
@@ -117104,15 +116455,16 @@ ispcore_core_ops_init0x83c:
     a0 = *(uint32_t *)((char *)s0 + 984);
 
     v0 = (uintptr_t *)&private_kthread_stop;
-    if (a0 == 0) { goto ispcore_core_ops_init0x878; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kthread_stop)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kthread_stop)(a0);
 
-    s2 = v0;
-    if (v0 != 0) { goto ispcore_core_ops_init0x974; }
+        s2 = v0;
+        if (v0 != 0) { goto ispcore_core_ops_init0x974; }
 
-    *(uint32_t *)((char *)s0 + 984) = 0;
+        *(uint32_t *)((char *)s0 + 984) = 0;
 
+    }
 ispcore_core_ops_init0x878:
     v1 = *(uint32_t *)((char *)s1 + 4);
 
@@ -117121,23 +116473,24 @@ ispcore_core_ops_init0x87c:
 
     int _bc_v1_140 = v1 != v0;
     v0 = (uintptr_t *)&tisp_process_deinit;
-    if (_bc_v1_140) { goto ispcore_core_ops_init0x8b0; }
+    if (LIFT_LIKELY(!_bc_v1_140)) {
 
-    a0 = *(uint32_t *)((char *)s0 + 988);
+        a0 = *(uint32_t *)((char *)s0 + 988);
 
-    v0 = (uintptr_t *)&private_kthread_stop;
-    if (a0 == 0) { goto ispcore_core_ops_init0x8ac; }
+        v0 = (uintptr_t *)&private_kthread_stop;
+        if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kthread_stop)(a0);
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kthread_stop)(a0);
 
-    s2 = v0;
-    if (v0 != 0) { goto ispcore_core_ops_init0x9b4; }
+            s2 = v0;
+            if (v0 != 0) { goto ispcore_core_ops_init0x9b4; }
 
-    *(uint32_t *)((char *)s0 + 988) = 0;
+            *(uint32_t *)((char *)s0 + 988) = 0;
 
-ispcore_core_ops_init0x8ac:
-    v0 = (uintptr_t *)&tisp_process_deinit;
+        }
+        v0 = (uintptr_t *)&tisp_process_deinit;
 
+    }
 ispcore_core_ops_init0x8b0:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_process_deinit)(*(uint32_t *)((char *)(s1) + 4));
 
@@ -117146,26 +116499,27 @@ ispcore_core_ops_init0x8b0:
 
     int _bc_v0_149 = v0 == 0;
     v0 = (uintptr_t *)&tisp_deinit;
-    if (_bc_v0_149) { goto ispcore_core_ops_init0x900; }
+    if (LIFT_LIKELY(!_bc_v0_149)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 300);
-    v0 = v0 < 3;
+        v0 = *(uint32_t *)((char *)s0 + 300);
+        v0 = v0 < 3;
 
-    int _bc_v0_151 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_deinit;
-    if (_bc_v0_151) { goto ispcore_core_ops_init0x900; }
+        int _bc_v0_151 = v0 == 0;
+        v0 = (uintptr_t *)&tisp_deinit;
+        if (_bc_v0_151) { goto ispcore_core_ops_init0x900; }
 
-    v0 = *(uint32_t *)((char *)s0 + 304);
-    v0 = v0 < 3;
+        v0 = *(uint32_t *)((char *)s0 + 304);
+        v0 = v0 < 3;
 
-    int _bc_v0_153 = v0 == 0;
-    v0 = (uintptr_t *)&tisp_deinit;
-    if (_bc_v0_153) { goto ispcore_core_ops_init0x900; }
+        int _bc_v0_153 = v0 == 0;
+        v0 = (uintptr_t *)&tisp_deinit;
+        if (_bc_v0_153) { goto ispcore_core_ops_init0x900; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_disable_tuning)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_disable_tuning)(a0);
 
-    v0 = (uintptr_t *)&tisp_deinit;
+        v0 = (uintptr_t *)&tisp_deinit;
 
+    }
 ispcore_core_ops_init0x900:
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_deinit)(*(uint32_t *)((char *)(s1) + 4));
 
@@ -117256,11 +116610,11 @@ ispcore_slake_module0x64:
      */
     local_20[1] = s2;
     local_20[0] = 0;
-    if (v0 != 0) { goto ispcore_slake_module0x8c; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_core_ops_init)(s1, (uintptr_t)local_20);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_core_ops_init)(s1, (uintptr_t)local_20);
 
-ispcore_slake_module0x8c:
+    }
     v0 = 0;
     a0 = 216;
 
@@ -117309,17 +116663,17 @@ ispcore_slake_module0xd8:
 ispcore_slake_module0x104:
     a0 = *(uint32_t *)((char *)s2 + 0);
 
-    if (a0 == 0) { goto ispcore_slake_module0x124; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kthread_stop)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kthread_stop)(a0);
 
-    int _bc_v0_27 = v0 != 0;
-    v0 = 3127;
-    if (_bc_v0_27) { goto ispcore_slake_module0x288; }
+        int _bc_v0_27 = v0 != 0;
+        v0 = 3127;
+        if (_bc_v0_27) { goto ispcore_slake_module0x288; }
 
-    *(uint32_t *)((char *)s2 + 0) = 0;
+        *(uint32_t *)((char *)s2 + 0) = 0;
 
-ispcore_slake_module0x124:
+    }
     s2 = s2 + 4;
 
 ispcore_slake_module0x128:
@@ -117587,31 +116941,31 @@ tx_isp_core_probe0x21c:
 
     int _bc_v0_28 = v0 != 0;
     *(uint32_t *)((char *)s0 + 992) = v0;
-    if (_bc_v0_28) { goto tx_isp_core_probe0x3f8; }
+    if (LIFT_LIKELY(!_bc_v0_28)) {
 
-    local_10 = (uint32_t *)&__param_str_isp_dual_buf;
-    { __asm__ volatile("" : : "r"(&LC180), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_109, t40_pf_105, 3739, t40_pf_105, 3739); }
+        local_10 = (uint32_t *)&__param_str_isp_dual_buf;
+        { __asm__ volatile("" : : "r"(&LC180), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_109, t40_pf_105, 3739, t40_pf_105, 3739); }
 
-    v0 = *(uint32_t *)((char *)s0 + 296);
-    v0 = v0 < 2;
+        v0 = *(uint32_t *)((char *)s0 + 296);
+        v0 = v0 < 2;
 
-    int _bc_v0_31 = v0 != 0;
-    v0 = 524288;
-    if (_bc_v0_31) { goto tx_isp_core_probe0x2c0; }
+        int _bc_v0_31 = v0 != 0;
+        v0 = 524288;
+        if (LIFT_LIKELY(!_bc_v0_31)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_slake_module)(s0);
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_slake_module)(s0);
 
-tx_isp_core_probe0x2c0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(*(uint32_t *)((char *)(s0) + 628));
+        }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(*(uint32_t *)((char *)(s0) + 628));
 
-    v0 = 1;
+        v0 = 1;
 
-    *(uint32_t *)((char *)s0 + 636) = v0;
+        *(uint32_t *)((char *)s0 + 636) = v0;
 
-    *(uint32_t *)((char *)s0 + 628) = 0;
-    goto tx_isp_core_probe0x204;
+        *(uint32_t *)((char *)s0 + 628) = 0;
+        goto tx_isp_core_probe0x204;
 
-tx_isp_core_probe0x3f8:
+    }
     *(uint32_t *)((char *)s0 + 296) = 1;
     *(uint32_t *)((char *)s0 + 300) = 1;
     *(uint32_t *)((char *)s0 + 304) = 1;
@@ -118029,72 +117383,73 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
     }
 
     v0 = (uintptr_t *)&isp_ch0_pre_dequeue_time;
-    if (s6 == 0) { goto ispcore_interrupt_service_routine0xd4; }
+    if (LIFT_LIKELY(s6 != 0)) {
 
-    v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
+        v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
 
-    s4 = (uintptr_t)s2 & 1;
-    if (v0 <= 0) { goto ispcore_interrupt_service_routine0xd8; }
-
-    /*
-     * #1116: OEM 0x7bd3c..0x7bd8c (vendor-tx-isp-t40.ko md5 e64d88e9): r1 = read(0x16170), a3 = ext(r1, 8, 4)
-     * (delay slot), r2 = read(0x16188), r3 = read(0x167f4); if (a3) isp_printf(1, t40_pf_110,
-     * r3 >> 16, a3, ext(r2, 8, 4)).  The lift dropped r1/r2 and tested a stale a3.
-     */
-    {
-        uintptr_t isr_r1, isr_r2;
-
-        isr_r1 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 24944);
-        a3 = (uint32_t *)((isr_r1 >> 8) & 0xf);
-        isr_r2 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 24968);
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 26612);
         s4 = (uintptr_t)s2 & 1;
-        if (a3 == 0) { goto ispcore_interrupt_service_routine0xd8; }
-        v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_110, (uintptr_t)v0 >> 16, (uintptr_t)a3, (isr_r2 >> 8) & 0xf);
-    }
+        if (v0 <= 0) { goto ispcore_interrupt_service_routine0xd8; }
 
-ispcore_interrupt_service_routine0xd4:
+        /*
+         * #1116: OEM 0x7bd3c..0x7bd8c (vendor-tx-isp-t40.ko md5 e64d88e9): r1 = read(0x16170), a3 = ext(r1, 8, 4)
+         * (delay slot), r2 = read(0x16188), r3 = read(0x167f4); if (a3) isp_printf(1, t40_pf_110,
+         * r3 >> 16, a3, ext(r2, 8, 4)).  The lift dropped r1/r2 and tested a stale a3.
+         */
+        {
+            uintptr_t isr_r1, isr_r2;
+
+            isr_r1 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 24944);
+            a3 = (uint32_t *)((isr_r1 >> 8) & 0xf);
+            isr_r2 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 24968);
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 26612);
+            s4 = (uintptr_t)s2 & 1;
+            if (a3 == 0) { goto ispcore_interrupt_service_routine0xd8; }
+            v0 = (uintptr_t *)(uintptr_t)isp_printf(1, t40_pf_110, (uintptr_t)v0 >> 16, (uintptr_t)a3, (isr_r2 >> 8) & 0xf);
+        }
+
+    }
     s4 = (uintptr_t)s2 & 1;
 
 ispcore_interrupt_service_routine0xd8:
     v0 = (uintptr_t *)&update_isp_osd;
-    if (s4 == 0) { goto ispcore_interrupt_service_routine0xec; }
+    if (LIFT_LIKELY(s4 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)update_isp_osd)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)update_isp_osd)(a0);
 
-ispcore_interrupt_service_routine0xec:
+    }
     s8 = 262144;
-    if (s5 == 0) { goto ispcore_interrupt_service_routine0x198; }
+    if (LIFT_LIKELY(s5 != 0)) {
 
-    local_14 = *(uint32_t *)((char *)((*(uint32_t *)((char *)(s0) + 232)) + s8) + 256);
-    { __asm__ volatile("" : : "r"(&LC182), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_pf_111, t40_pf_112, 742, s5, local_14, *(uint32_t *)((char *)((uintptr_t)*(uint32_t *)((char *)(s0) + 232) + 0x16750) + 0)); }
+        local_14 = *(uint32_t *)((char *)((*(uint32_t *)((char *)(s0) + 232)) + s8) + 256);
+        { __asm__ volatile("" : : "r"(&LC182), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(0, t40_pf_111, t40_pf_112, 742, s5, local_14, *(uint32_t *)((char *)((uintptr_t)*(uint32_t *)((char *)(s0) + 232) + 0x16750) + 0)); }
 
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = (int32_t *)&isp_memopt;
-    v0 = (uintptr_t *)((uintptr_t)v0 + s8);   /* T40-ISR-WIN-SCALE: win+0x40000 byte add (OEM 0x7be04 error ack 0x40064) */
-    *(uint32_t *)((char *)v0 + 100) = s5;
-    v0 = *(uint32_t *)((char *)((char *)&isp_err));
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    *(uint32_t *)((char *)((char *)&isp_err)) = v0;
-    v0 = s5 & 32;
+        v0 = *(uint32_t *)((char *)s0 + 232);
+        v1 = (int32_t *)&isp_memopt;
+        v0 = (uintptr_t *)((uintptr_t)v0 + s8);   /* T40-ISR-WIN-SCALE: win+0x40000 byte add (OEM 0x7be04 error ack 0x40064) */
+        *(uint32_t *)((char *)v0 + 100) = s5;
+        v0 = *(uint32_t *)((char *)((char *)&isp_err));
+        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
+        *(uint32_t *)((char *)((char *)&isp_err)) = v0;
+        v0 = s5 & 32;
 
-    int _bc_v0_16 = v0 == 0;
-    v0 = (uintptr_t *)&isp_memopt;
-    if (_bc_v0_16) { goto ispcore_interrupt_service_routine0x180; }
+        int _bc_v0_16 = v0 == 0;
+        v0 = (uintptr_t *)&isp_memopt;
+        if (LIFT_LIKELY(!_bc_v0_16)) {
 
-    *(uint32_t *)((char *)v0 + 22100) = ((*(uint32_t *)((char *)((char *)&isp_overflow))) + 1);
-    v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC183))); isp_printf(1, t40_1146_203, (*(uint32_t *)((char *)((char *)&isp_overflow))) + 1); });
+            *(uint32_t *)((char *)v0 + 22100) = ((*(uint32_t *)((char *)((char *)&isp_overflow))) + 1);
+            v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC183))); isp_printf(1, t40_1146_203, (*(uint32_t *)((char *)((char *)&isp_overflow))) + 1); });
 
-ispcore_interrupt_service_routine0x180:
-    s5 = s5 & 16;
+        }
+        s5 = s5 & 16;
 
-    v1 = (int32_t *)&isp_memopt;
-    if (s5 == 0) { goto ispcore_interrupt_service_routine0x198; }
+        v1 = (int32_t *)&isp_memopt;
+        if (s5 == 0) { goto ispcore_interrupt_service_routine0x198; }
 
-    v0 = *(uint32_t *)((char *)((char *)&isp_breakfrm));
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    *(uint32_t *)((char *)((char *)&isp_breakfrm)) = v0;
+        v0 = *(uint32_t *)((char *)((char *)&isp_breakfrm));
+        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
+        *(uint32_t *)((char *)((char *)&isp_breakfrm)) = v0;
 
+    }
 ispcore_interrupt_service_routine0x198:
     v0 = *(uint32_t *)((char *)s0 + 232);
     v1 = 262144;
@@ -118104,183 +117459,184 @@ ispcore_interrupt_service_routine0x198:
     *(uint32_t *)((char *)v0 + 164) = v1;
 
     v0 = (uintptr_t)s1 & 8192;
-    if (s6 == 0) { goto ispcore_interrupt_service_routine0x24c; }
+    if (LIFT_LIKELY(s6 != 0)) {
 
-    s5 = (uintptr_t)&isp_memopt;
+        s5 = (uintptr_t)&isp_memopt;
 
-    v1 = *(uint8_t *)((char *)((char *)&frame_vb_measure));
-    v0 = 1;
+        v1 = *(uint8_t *)((char *)((char *)&frame_vb_measure));
+        v0 = 1;
 
-    int _bc_v1_25 = v1 != v0;
-    v0 = 3;
-    if (_bc_v1_25) { goto ispcore_interrupt_service_routine0x1f0; }
+        int _bc_v1_25 = v1 != v0;
+        v0 = 3;
+        if (LIFT_LIKELY(!_bc_v1_25)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start[0]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start[0]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
 
-    v0 = 2;
+            v0 = 2;
 
-    *(uint8_t *)((char *)((char *)&frame_vb_measure)) = v0;
-    v1 = *(uint8_t *)((char *)((char *)&frame_vb_measure));
-    v0 = 3;
+            *(uint8_t *)((char *)((char *)&frame_vb_measure)) = v0;
+            v1 = *(uint8_t *)((char *)((char *)&frame_vb_measure));
+            v0 = 3;
 
-ispcore_interrupt_service_routine0x1f0:
-    int _bc_v1_29 = v1 != v0;
-    v0 = (uintptr_t *)&tisp_push_frame_count;
-    if (_bc_v1_29) { goto ispcore_interrupt_service_routine0x218; }
+        }
+        int _bc_v1_29 = v1 != v0;
+        v0 = (uintptr_t *)&tisp_push_frame_count;
+        if (LIFT_LIKELY(!_bc_v1_29)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start_next[0]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start_next[0]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
 
-    v0 = 4;
-    *(uint8_t *)((char *)((char *)&frame_vb_measure)) = v0;
-    v0 = (uintptr_t *)&tisp_push_frame_count;
+            v0 = 4;
+            *(uint8_t *)((char *)((char *)&frame_vb_measure)) = v0;
+            v0 = (uintptr_t *)&tisp_push_frame_count;
 
-ispcore_interrupt_service_routine0x218:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_push_frame_count)(0);
+        }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_push_frame_count)(0);
 
-    v0 = (uintptr_t *)&isp_ch0_pre_dequeue_time;
+        v0 = (uintptr_t *)&isp_ch0_pre_dequeue_time;
 
-    v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
+        v0 = *(uint32_t *)((char *)((char *)&isp_ch0_pre_dequeue_time));
 
-    int _bc_v0_35 = v0 == 0;
-    v0 = (uintptr_t)s1 & 8192;
-    if (_bc_v0_35) { goto ispcore_interrupt_service_routine0x24c; }
+        int _bc_v0_35 = v0 == 0;
+        v0 = (uintptr_t)s1 & 8192;
+        if (_bc_v0_35) { goto ispcore_interrupt_service_routine0x24c; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_schedule_work)(&pre_frame_dequeue);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_schedule_work)(&pre_frame_dequeue);
 
-    v0 = (uintptr_t)s1 & 8192;
+        v0 = (uintptr_t)s1 & 8192;
 
+    }
 ispcore_interrupt_service_routine0x24c:
     int _bc_v0_38 = v0 == 0;
     v0 = (uintptr_t)s2 & 512;
-    if (_bc_v0_38) { goto ispcore_interrupt_service_routine0x2c8; }
+    if (LIFT_LIKELY(!_bc_v0_38)) {
 
-    s5 = ((char *)&frame_vb_measure);
+        s5 = ((char *)&frame_vb_measure);
 
-    v1 = *(uint8_t *)((char *)s5 + 1);
-    v0 = 1;
+        v1 = *(uint8_t *)((char *)s5 + 1);
+        v0 = 1;
 
-    int _bc_v1_41 = v1 != v0;
-    v0 = 3;
-    if (_bc_v1_41) { goto ispcore_interrupt_service_routine0x290; }
+        int _bc_v1_41 = v1 != v0;
+        v0 = 3;
+        if (LIFT_LIKELY(!_bc_v1_41)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start[1]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start[1]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
 
-    v0 = 2;
+            v0 = 2;
 
-    *(uint8_t *)((char *)s5 + 1) = v0;
-    v1 = *(uint8_t *)((char *)s5 + 1);
-    v0 = 3;
+            *(uint8_t *)((char *)s5 + 1) = v0;
+            v1 = *(uint8_t *)((char *)s5 + 1);
+            v0 = 3;
 
-ispcore_interrupt_service_routine0x290:
-    int _bc_v1_45 = v1 != v0;
-    v0 = (uintptr_t *)&tisp_push_frame_count;
-    if (_bc_v1_45) { goto ispcore_interrupt_service_routine0x2b8; }
+        }
+        int _bc_v1_45 = v1 != v0;
+        v0 = (uintptr_t *)&tisp_push_frame_count;
+        if (LIFT_LIKELY(!_bc_v1_45)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start_next[1]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_start_next[1]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
 
-    v0 = 4;
-    *(uint8_t *)((char *)s5 + 1) = v0;
-    v0 = (uintptr_t *)&tisp_push_frame_count;
+            v0 = 4;
+            *(uint8_t *)((char *)s5 + 1) = v0;
+            v0 = (uintptr_t *)&tisp_push_frame_count;
 
-ispcore_interrupt_service_routine0x2b8:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_push_frame_count)(1);
+        }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_push_frame_count)(1);
 
-    v0 = (uintptr_t)s2 & 512;
+        v0 = (uintptr_t)s2 & 512;
 
-ispcore_interrupt_service_routine0x2c8:
+    }
     int _bc_v0_50 = v0 == 0;
     v0 = (uintptr_t)s2 & 1024;
-    if (_bc_v0_50) { goto ispcore_interrupt_service_routine0x2e4; }
+    if (LIFT_LIKELY(!_bc_v0_50)) {
 
-    v1 = (int32_t *)&isp_memopt;
+        v1 = (int32_t *)&isp_memopt;
 
-    v0 = *(uint32_t *)((char *)((char *)&adr_static_tmp));
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    *(uint32_t *)((char *)((char *)&adr_static_tmp)) = v0;
-    v0 = (uintptr_t)s2 & 1024;
+        v0 = *(uint32_t *)((char *)((char *)&adr_static_tmp));
+        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
+        *(uint32_t *)((char *)((char *)&adr_static_tmp)) = v0;
+        v0 = (uintptr_t)s2 & 1024;
 
-ispcore_interrupt_service_routine0x2e4:
+    }
     int _bc_v0_53 = v0 == 0;
     v0 = (uintptr_t)s2 & 256;
-    if (_bc_v0_53) { goto ispcore_interrupt_service_routine0x374; }
+    if (LIFT_LIKELY(!_bc_v0_53)) {
 
-    v1 = (int32_t *)&isp_memopt;
+        v1 = (int32_t *)&isp_memopt;
 
-    v0 = *(uint32_t *)((char *)((char *)&defog_static_tmp));
-    a1 = *(uint32_t *)((char *)s0 + 232);
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    *(uint32_t *)((char *)((char *)&defog_static_tmp)) = v0;
-    v0 = 65536;
-    v0 = (uintptr_t)a1 + (uintptr_t)v0;
-    a2 = *(uint32_t *)((char *)v0 + 24584);
-    /* T40-LAYOUT: OEM loop over frame_use_num_tmp[0..2] / frame_use_num[0..2] (bytes).  The lift reached
-     * them as isp_memopt + 4 * {22060, 22052} and stepped the counter pointer by 4 bytes, so every
-     * frame-done with bit 8 wrote bytes ~88 KB behind isp_memopt into whatever object sits there. */
-    {
-        uint8_t *tmp = (uint8_t *)&frame_use_num_tmp, *use = (uint8_t *)&frame_use_num;
-        uint32_t ch;
+        v0 = *(uint32_t *)((char *)((char *)&defog_static_tmp));
+        a1 = *(uint32_t *)((char *)s0 + 232);
+        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
+        *(uint32_t *)((char *)((char *)&defog_static_tmp)) = v0;
+        v0 = 65536;
+        v0 = (uintptr_t)a1 + (uintptr_t)v0;
+        a2 = *(uint32_t *)((char *)v0 + 24584);
+        /* T40-LAYOUT: OEM loop over frame_use_num_tmp[0..2] / frame_use_num[0..2] (bytes).  The lift reached
+         * them as isp_memopt + 4 * {22060, 22052} and stepped the counter pointer by 4 bytes, so every
+         * frame-done with bit 8 wrote bytes ~88 KB behind isp_memopt into whatever object sits there. */
+        {
+            uint8_t *tmp = (uint8_t *)&frame_use_num_tmp, *use = (uint8_t *)&frame_use_num;
+            uint32_t ch;
 
-        for (ch = 0; ch < 3; ch++) {
-            if (!tmp[ch] || --tmp[ch])
-                continue;
-            if (use[ch]) {
-                a2 = (uintptr_t)a2 | (1U << ch);
-                use[ch] = 0;
+            for (ch = 0; ch < 3; ch++) {
+                if (!tmp[ch] || --tmp[ch])
+                    continue;
+                if (use[ch]) {
+                    a2 = (uintptr_t)a2 | (1U << ch);
+                    use[ch] = 0;
+                }
             }
         }
+
+        v0 = 65536;
+        a1 = (uintptr_t)a1 + (uintptr_t)v0;
+
+        *(uint32_t *)((char *)a1 + 24584) = a2;
+        v0 = (uintptr_t)s2 & 256;
+
     }
-
-    v0 = 65536;
-    a1 = (uintptr_t)a1 + (uintptr_t)v0;
-
-    *(uint32_t *)((char *)a1 + 24584) = a2;
-    v0 = (uintptr_t)s2 & 256;
-
-ispcore_interrupt_service_routine0x374:
     int _bc_v0_69 = v0 == 0;
     v0 = (uintptr_t)s2 & 16;
-    if (_bc_v0_69) { goto ispcore_interrupt_service_routine0x390; }
+    if (LIFT_LIKELY(!_bc_v0_69)) {
 
-    v1 = (int32_t *)&isp_memopt;
+        v1 = (int32_t *)&isp_memopt;
 
-    v0 = *(uint32_t *)((char *)((char *)&lce_static_tmp));
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    *(uint32_t *)((char *)((char *)&lce_static_tmp)) = v0;
-    v0 = (uintptr_t)s2 & 16;
+        v0 = *(uint32_t *)((char *)((char *)&lce_static_tmp));
+        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
+        *(uint32_t *)((char *)((char *)&lce_static_tmp)) = v0;
+        v0 = (uintptr_t)s2 & 16;
 
-ispcore_interrupt_service_routine0x390:
+    }
     int _bc_v0_72 = v0 == 0;
     v0 = (uintptr_t)s2 & 32;
-    if (_bc_v0_72) { goto ispcore_interrupt_service_routine0x3ac; }
+    if (LIFT_LIKELY(!_bc_v0_72)) {
 
-    v1 = (int32_t *)&isp_memopt;
+        v1 = (int32_t *)&isp_memopt;
 
-    v0 = *(uint32_t *)((char *)((char *)&ae_static_tmp));
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    *(uint32_t *)((char *)((char *)&ae_static_tmp)) = v0;
-    v0 = (uintptr_t)s2 & 32;
+        v0 = *(uint32_t *)((char *)((char *)&ae_static_tmp));
+        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
+        *(uint32_t *)((char *)((char *)&ae_static_tmp)) = v0;
+        v0 = (uintptr_t)s2 & 32;
 
-ispcore_interrupt_service_routine0x3ac:
+    }
     int _bc_v0_75 = v0 == 0;
     v0 = (uintptr_t)s2 & 8;
-    if (_bc_v0_75) { goto ispcore_interrupt_service_routine0x3c8; }
+    if (LIFT_LIKELY(!_bc_v0_75)) {
 
+        v1 = (int32_t *)&isp_memopt;
+
+        v0 = *(uint32_t *)((char *)((char *)&ae_hist_tmp));
+        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
+        *(uint32_t *)((char *)((char *)&ae_hist_tmp)) = v0;
+        v0 = (uintptr_t)s2 & 8;
+
+    }
     v1 = (int32_t *)&isp_memopt;
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)((char *)&ae_hist_tmp));
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    *(uint32_t *)((char *)((char *)&ae_hist_tmp)) = v0;
-    v0 = (uintptr_t)s2 & 8;
+        v0 = *(uint32_t *)((char *)((char *)&awb_static_tmp));
+        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
+        *(uint32_t *)((char *)((char *)&awb_static_tmp)) = v0;
 
-ispcore_interrupt_service_routine0x3c8:
-    v1 = (int32_t *)&isp_memopt;
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0x3dc; }
-
-    v0 = *(uint32_t *)((char *)((char *)&awb_static_tmp));
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    *(uint32_t *)((char *)((char *)&awb_static_tmp)) = v0;
-
-ispcore_interrupt_service_routine0x3dc:
+    }
     v1 = local_40;
     if (s4 == 0) { goto ispcore_interrupt_service_routine0x55c; }
 
@@ -118294,15 +117650,15 @@ ispcore_interrupt_service_routine0x3dc:
 
     int _bc_a0_83 = a0 != v0;
     a0 = (uint32_t *)&isp_memopt;
-    if (_bc_a0_83) { goto ispcore_interrupt_service_routine0x434; }
+    if (LIFT_LIKELY(!_bc_a0_83)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_end[0]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_do_gettimeofday)(&t40_tv_frame_end[0]); /* T40-LAYOUT: OEM tv_frame_* (the lift wrote the timeval over isp_memopt) */
 
-    v0 = 3;
+        v0 = 3;
 
-    *(uint8_t *)((char *)((char *)&frame_vb_measure)) = v0;
+        *(uint8_t *)((char *)((char *)&frame_vb_measure)) = v0;
 
-ispcore_interrupt_service_routine0x434:
+    }
     a0 = (uint32_t *)&isp_memopt;
 
     v0 = *(uint32_t *)((char *)((char *)&saveflag));
@@ -118315,18 +117671,18 @@ ispcore_interrupt_service_routine0x434:
     a1 = *(uint8_t *)((char *)((char *)&frame_use_num));
 
     a0 = 65536;
-    if (a1 == 0) { goto ispcore_interrupt_service_routine0x474; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a2 = -2;
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-    a0 = *(uint32_t *)((char *)v0 + 24584);
-    a0 = a0 & (uintptr_t)a2;
-    *(uint32_t *)((char *)v0 + 24584) = a0;
-    v0 = (uintptr_t *)&isp_memopt;
-    *(uint8_t *)((char *)((char *)&frame_use_num_tmp)) = a1;
+        v0 = *(uint32_t *)((char *)s0 + 232);
+        a2 = -2;
+        v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
+        a0 = *(uint32_t *)((char *)v0 + 24584);
+        a0 = a0 & (uintptr_t)a2;
+        *(uint32_t *)((char *)v0 + 24584) = a0;
+        v0 = (uintptr_t *)&isp_memopt;
+        *(uint8_t *)((char *)((char *)&frame_use_num_tmp)) = a1;
 
-ispcore_interrupt_service_routine0x474:
+    }
     v0 = *(uint8_t *)((char *)s7 + 210);
     v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
     v0 = (uintptr_t)v0 & 255;
@@ -118414,19 +117770,19 @@ ispcore_interrupt_service_routine0x55c:
 
     int _bc_v0_113 = v0 == 0;
     local_40 = v0;
-    if (_bc_v0_113) { goto ispcore_interrupt_service_routine0x59c; }
+    if (LIFT_LIKELY(!_bc_v0_113)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 24584);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 24584);
 
-    v0 = (uintptr_t)v0 & 1;
+        v0 = (uintptr_t)v0 & 1;
 
-    int _bc_v0_116 = v0 != 0;
-    v0 = (uintptr_t)s2 & 2;
-    if (_bc_v0_116) { goto ispcore_interrupt_service_routine0x5a0; }
+        int _bc_v0_116 = v0 != 0;
+        v0 = (uintptr_t)s2 & 2;
+        if (_bc_v0_116) { goto ispcore_interrupt_service_routine0x5a0; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_irqstatus_func)(s3);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_irqstatus_func)(s3);
 
-ispcore_interrupt_service_routine0x59c:
+    }
     v0 = (uintptr_t)s2 & 2;
 
 ispcore_interrupt_service_routine0x5a0:
@@ -118451,152 +117807,154 @@ ispcore_interrupt_service_routine0x5a0:
     }
     int _bc_v0_119 = v0 == 0;
     v0 = (uintptr_t)s2 & 4;
-    if (_bc_v0_119) { goto ispcore_interrupt_service_routine0x6f0; }
+    if (LIFT_LIKELY(!_bc_v0_119)) {
 
-    v0 = (uintptr_t *)&isp_memopt;
+        v0 = (uintptr_t *)&isp_memopt;
 
-    v0 = *(uint32_t *)((char *)((char *)&saveflag));
+        v0 = *(uint32_t *)((char *)((char *)&saveflag));
 
-    int _bc_v0_122 = v0 != 0;
-    v0 = (uintptr_t)s2 & 4;
-    if (_bc_v0_122) { goto ispcore_interrupt_service_routine0x6f0; }
+        int _bc_v0_122 = v0 != 0;
+        v0 = (uintptr_t)s2 & 4;
+        if (_bc_v0_122) { goto ispcore_interrupt_service_routine0x6f0; }
 
-    v0 = (uintptr_t *)&isp_memopt;
+        v0 = (uintptr_t *)&isp_memopt;
 
-    s4 = *(uint32_t *)((char *)s3 + 628);
-    a0 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x1));
+        s4 = *(uint32_t *)((char *)s3 + 628);
+        a0 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x1));
 
-    s8 = *(uint8_t *)((char *)(s4) + 427);
-    if (a0 == 0) { goto ispcore_interrupt_service_routine0x5f0; }
+        s8 = *(uint8_t *)((char *)(s4) + 427);
+        if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 65536;
-    a1 = -3;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)v0 + 24584);
-    v1 = (uintptr_t)v1 & (uintptr_t)a1;
-    *(uint32_t *)((char *)v0 + 24584) = v1;
-    v0 = (uintptr_t *)&isp_memopt;
-    *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x1)) = a0;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            v1 = 65536;
+            a1 = -3;
+            v0 = (uintptr_t)v0 + (uintptr_t)v1;
+            v1 = *(uint32_t *)((char *)v0 + 24584);
+            v1 = (uintptr_t)v1 & (uintptr_t)a1;
+            *(uint32_t *)((char *)v0 + 24584) = v1;
+            v0 = (uintptr_t *)&isp_memopt;
+            *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x1)) = a0;
 
-ispcore_interrupt_service_routine0x5f0:
-    v0 = *(uint8_t *)((char *)s4 + 426);
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    v0 = (uintptr_t)v0 & 255;
+        }
+        v0 = *(uint8_t *)((char *)s4 + 426);
+        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
+        v0 = (uintptr_t)v0 & 255;
 
-    int _bc_v0_128 = v0 == 0;
-    *(uint8_t *)((char *)s4 + 426) = v0;
-    if (_bc_v0_128) { goto ispcore_interrupt_service_routine0x6ec; }
+        int _bc_v0_128 = v0 == 0;
+        *(uint8_t *)((char *)s4 + 426) = v0;
+        if (LIFT_LIKELY(!_bc_v0_128)) {
 
-    v0 = 216;
-    v1 = s8 * (uintptr_t)v0;
-    s8 = (uintptr_t)v1 + (uintptr_t)s4;
+            v0 = 216;
+            v1 = s8 * (uintptr_t)v0;
+            s8 = (uintptr_t)v1 + (uintptr_t)s4;
 
-    v0 = *(uint8_t *)((char *)s8 + 210);
+            v0 = *(uint8_t *)((char *)s8 + 210);
 
-    int _bc_v0_131 = v0 == 0;
-    v0 = (uintptr_t)s2 & 4;
-    if (_bc_v0_131) { goto ispcore_interrupt_service_routine0x6f0; }
+            int _bc_v0_131 = v0 == 0;
+            v0 = (uintptr_t)s2 & 4;
+            if (_bc_v0_131) { goto ispcore_interrupt_service_routine0x6f0; }
 
-    v0 = *(uint8_t *)((char *)s4 + 424);
+            v0 = *(uint8_t *)((char *)s4 + 424);
 
-    s6 = s8;
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0x62c; }
+            s6 = s8;
+            if (LIFT_LIKELY(v0 != 0)) {
 
-    s6 = (uintptr_t)s4 + 216; /* #agg52: OEM addiu s6,s4,216 (slot + 216 bytes), was x4 */
+                s6 = (uintptr_t)s4 + 216; /* #agg52: OEM addiu s6,s4,216 (slot + 216 bytes), was x4 */
 
-ispcore_interrupt_service_routine0x62c:
-    s7 = *(uint8_t *)((char *)s6 + 209);
-    a0 = 3;
-    v1 = *(uint8_t *)((char *)s4 + 428);
+            }
+            s7 = *(uint8_t *)((char *)s6 + 209);
+            a0 = 3;
+            v1 = *(uint8_t *)((char *)s4 + 428);
 
-    /* asm: 7b8d4:	02e4001b 	divu	zero,s7,a0 */
-    /* T40-ISR-FIFO-DIV: divu s7,a0 (testimage 0x7c2f4): mfhi s5 -> local_44, mflo s7 */
-    s5 = a0 ? (uintptr_t)s7 % (uintptr_t)a0 : 0;
-    s7 = a0 ? (uintptr_t)s7 / (uintptr_t)a0 : 0;
+            /* asm: 7b8d4:	02e4001b 	divu	zero,s7,a0 */
+            /* T40-ISR-FIFO-DIV: divu s7,a0 (testimage 0x7c2f4): mfhi s5 -> local_44, mflo s7 */
+            s5 = a0 ? (uintptr_t)s7 % (uintptr_t)a0 : 0;
+            s7 = a0 ? (uintptr_t)s7 / (uintptr_t)a0 : 0;
 
-    v1 = v1 < 2;
-    v0 = s5 & 255;
+            v1 = v1 < 2;
+            v0 = s5 & 255;
 
-    local_44 = v0;
-    v0 = (uintptr_t *)&Tzn_Msca_addr_fifo_read;
+            local_44 = v0;
+            v0 = (uintptr_t *)&Tzn_Msca_addr_fifo_read;
 
-    s5 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
-    if (v1 != 0) { goto ispcore_interrupt_service_routine0x690; }
+            s5 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
+            if (LIFT_LIKELY(v1 == 0)) {
 
-    a1 = *(uint32_t *)((char *)s4 + 328);
-    v1 = *(uint8_t *)((char *)s4 + 425);
+                a1 = *(uint32_t *)((char *)s4 + 328);
+                v1 = *(uint8_t *)((char *)s4 + 425);
 
-    if (a1 != v1) { goto ispcore_interrupt_service_routine0x670; }
+                if (LIFT_LIKELY(a1 == v1)) {
 
-    a1 = *(uint32_t *)((char *)s8 + 112);
+                    a1 = *(uint32_t *)((char *)s8 + 112);
 
-ispcore_interrupt_service_routine0x670:
-    /* T40-ISR-FIFO-DIV: OEM (testimage) 0x7c32c div a1,a0; mflo -> a0, mfhi -> a1: the FIFO read
-     * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a0 ? (uintptr_t)a1 / (uintptr_t)a0 : 0) & 255, (a0 ? (uintptr_t)a1 % (uintptr_t)a0 : 0) & 255, &local_28, &local_2c);
+                }
+                /* T40-ISR-FIFO-DIV: OEM (testimage) 0x7c32c div a1,a0; mflo -> a0, mfhi -> a1: the FIFO read
+                 * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
+                v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a0 ? (uintptr_t)a1 / (uintptr_t)a0 : 0) & 255, (a0 ? (uintptr_t)a1 % (uintptr_t)a0 : 0) & 255, &local_28, &local_2c);
 
-ispcore_interrupt_service_routine0x690:
-    ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(s7, local_44, &local_28, &local_2c);
+            }
+            ;
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(s7, local_44, &local_28, &local_2c);
 
-    v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s6) + 128), (uint32_t)s7, local_44, local_28, local_2c, &local_20); /* OEM 0x7c364: (s7, local_44) */
+            v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s6) + 128), (uint32_t)s7, local_44, local_28, local_2c, &local_20); /* OEM 0x7c364: (s7, local_44) */
 
-    v0 = *(uint8_t *)((char *)s4 + 426);
-    v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-    *(uint8_t *)((char *)s4 + 426) = v0;
-    v0 = *(uint8_t *)((char *)s4 + 428);
-    v0 = v0 < 2;
+            v0 = *(uint8_t *)((char *)s4 + 426);
+            v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
+            *(uint8_t *)((char *)s4 + 426) = v0;
+            v0 = *(uint8_t *)((char *)s4 + 428);
+            v0 = v0 < 2;
 
-    int _bc_v0_147 = v0 != 0;
-    v0 = (uintptr_t)s2 & 4;
-    if (_bc_v0_147) { goto ispcore_interrupt_service_routine0x6f0; }
+            int _bc_v0_147 = v0 != 0;
+            v0 = (uintptr_t)s2 & 4;
+            if (_bc_v0_147) { goto ispcore_interrupt_service_routine0x6f0; }
 
-    v0 = *(uint8_t *)((char *)s8 + 210);
-    v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-    *(uint8_t *)((char *)s8 + 210) = v0;
+            v0 = *(uint8_t *)((char *)s8 + 210);
+            v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
+            *(uint8_t *)((char *)s8 + 210) = v0;
 
-ispcore_interrupt_service_routine0x6ec:
-    v0 = (uintptr_t)s2 & 4;
+        }
+        v0 = (uintptr_t)s2 & 4;
 
+    }
 ispcore_interrupt_service_routine0x6f0:
     int _bc_v0_150 = v0 == 0;
     v0 = (uintptr_t)s1 & 1;
-    if (_bc_v0_150) { goto ispcore_interrupt_service_routine0x77c; }
+    if (LIFT_LIKELY(!_bc_v0_150)) {
 
-    v0 = (uintptr_t *)&isp_memopt;
+        v0 = (uintptr_t *)&isp_memopt;
 
-    v0 = *(uint32_t *)((char *)((char *)&saveflag));
+        v0 = *(uint32_t *)((char *)((char *)&saveflag));
 
-    int _bc_v0_153 = v0 != 0;
-    v0 = (uintptr_t)s1 & 1;
-    if (_bc_v0_153) { goto ispcore_interrupt_service_routine0x77c; }
+        int _bc_v0_153 = v0 != 0;
+        v0 = (uintptr_t)s1 & 1;
+        if (_bc_v0_153) { goto ispcore_interrupt_service_routine0x77c; }
 
-    v0 = (uintptr_t *)&isp_memopt;
+        v0 = (uintptr_t *)&isp_memopt;
 
-    v1 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x2));
+        v1 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x2));
 
-    s4 = *(uint32_t *)((char *)(s3) + 628);
-    if (v1 == 0) { goto ispcore_interrupt_service_routine0x73c; }
+        s4 = *(uint32_t *)((char *)(s3) + 628);
+        if (LIFT_LIKELY(v1 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = 65536;
-    a1 = -5;
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-    a0 = *(uint32_t *)((char *)v0 + 24584);
-    a0 = a0 & (uintptr_t)a1;
-    *(uint32_t *)((char *)v0 + 24584) = a0;
-    v0 = (uintptr_t *)&isp_memopt;
-    *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x2)) = v1;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            a0 = 65536;
+            a1 = -5;
+            v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
+            a0 = *(uint32_t *)((char *)v0 + 24584);
+            a0 = a0 & (uintptr_t)a1;
+            *(uint32_t *)((char *)v0 + 24584) = a0;
+            v0 = (uintptr_t *)&isp_memopt;
+            *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x2)) = v1;
 
-ispcore_interrupt_service_routine0x73c:
-    ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(0, 2, &local_28, &local_2c);
+        }
+        ;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(0, 2, &local_28, &local_2c);
 
-    v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s4) + 560), 0, 2, local_28, local_2c, &local_20); /* OEM 0x7c418: (0,2) */
+        v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s4) + 560), 0, 2, local_28, local_2c, &local_20); /* OEM 0x7c418: (0,2) */
 
-    v0 = (uintptr_t)s1 & 1;
+        v0 = (uintptr_t)s1 & 1;
 
+    }
 ispcore_interrupt_service_routine0x77c:
     int _bc_v0_161 = v0 == 0;
     v0 = local_40;
@@ -118612,19 +117970,19 @@ ispcore_interrupt_service_routine0x77c:
     a1 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x3));
 
     s4 = *(uint8_t *)((char *)(s7) + 859);
-    if (a1 == 0) { goto ispcore_interrupt_service_routine0x7d0; }
+    if (LIFT_LIKELY(a1 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = 65536;
-    a2 = -2;
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-    a0 = *(uint32_t *)((char *)v0 + 28680);
-    a0 = a0 & (uintptr_t)a2;
-    *(uint32_t *)((char *)v0 + 28680) = a0;
-    v0 = (uintptr_t *)&isp_memopt;
-    *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x3)) = a1;
+        v0 = *(uint32_t *)((char *)s0 + 232);
+        a0 = 65536;
+        a2 = -2;
+        v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
+        a0 = *(uint32_t *)((char *)v0 + 28680);
+        a0 = a0 & (uintptr_t)a2;
+        *(uint32_t *)((char *)v0 + 28680) = a0;
+        v0 = (uintptr_t *)&isp_memopt;
+        *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x3)) = a1;
 
-ispcore_interrupt_service_routine0x7d0:
+    }
     v0 = *(uint8_t *)((char *)s7 + 858);
     v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
     v0 = (uintptr_t)v0 & 255;
@@ -118646,11 +118004,11 @@ ispcore_interrupt_service_routine0x7d0:
     v0 = *(uint8_t *)((char *)s7 + 856);
 
     s6 = s4;
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0x80c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    s6 = s7 + 648;
+        s6 = s7 + 648;
 
-ispcore_interrupt_service_routine0x80c:
+    }
     v0 = *(uint8_t *)((char *)s6 + 209);
     a0 = 3;
     s5 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
@@ -118705,264 +118063,267 @@ ispcore_interrupt_service_routine0x8a0:
 ispcore_interrupt_service_routine0x8b0:
     int _bc_v0_187 = v0 == 0;
     v0 = (uintptr_t)s1 & 2;
-    if (_bc_v0_187) { goto ispcore_interrupt_service_routine0x8ec; }
+    if (LIFT_LIKELY(!_bc_v0_187)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 28680);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(65536 + 28680);
 
-    v0 = (uintptr_t)v0 & 1;
+        v0 = (uintptr_t)v0 & 1;
 
-    int _bc_v0_190 = v0 != 0;
-    v0 = (uintptr_t)s1 & 2;
-    if (_bc_v0_190) { goto ispcore_interrupt_service_routine0x8ec; }
+        int _bc_v0_190 = v0 != 0;
+        v0 = (uintptr_t)s1 & 2;
+        if (_bc_v0_190) { goto ispcore_interrupt_service_routine0x8ec; }
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_irqstatusSec_func)(s3);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)ispcore_irqstatusSec_func)(s3);
 
-    v0 = (uintptr_t)s1 & 2;
+        v0 = (uintptr_t)s1 & 2;
 
+    }
 ispcore_interrupt_service_routine0x8ec:
     int _bc_v0_193 = v0 == 0;
     v0 = (uintptr_t)s1 & 4;
-    if (_bc_v0_193) { goto ispcore_interrupt_service_routine0xa3c; }
+    if (LIFT_LIKELY(!_bc_v0_193)) {
 
-    v0 = (uintptr_t *)&isp_memopt;
+        v0 = (uintptr_t *)&isp_memopt;
 
-    v0 = *(uint32_t *)((char *)((char *)&saveflag));
+        v0 = *(uint32_t *)((char *)((char *)&saveflag));
 
-    int _bc_v0_196 = v0 != 0;
-    v0 = (uintptr_t)s1 & 4;
-    if (_bc_v0_196) { goto ispcore_interrupt_service_routine0xa3c; }
+        int _bc_v0_196 = v0 != 0;
+        v0 = (uintptr_t)s1 & 4;
+        if (_bc_v0_196) { goto ispcore_interrupt_service_routine0xa3c; }
 
-    v0 = (uintptr_t *)&isp_memopt;
+        v0 = (uintptr_t *)&isp_memopt;
 
-    s4 = *(uint32_t *)((char *)s3 + 628);
-    a0 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x4));
+        s4 = *(uint32_t *)((char *)s3 + 628);
+        a0 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x4));
 
-    s8 = *(uint8_t *)((char *)(s4) + 1075);
-    if (a0 == 0) { goto ispcore_interrupt_service_routine0x93c; }
+        s8 = *(uint8_t *)((char *)(s4) + 1075);
+        if (LIFT_LIKELY(a0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    v1 = 65536;
-    a1 = -3;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = *(uint32_t *)((char *)v0 + 28680);
-    v1 = (uintptr_t)v1 & (uintptr_t)a1;
-    *(uint32_t *)((char *)v0 + 28680) = v1;
-    v0 = (uintptr_t *)&isp_memopt;
-    *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x4)) = a0;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            v1 = 65536;
+            a1 = -3;
+            v0 = (uintptr_t)v0 + (uintptr_t)v1;
+            v1 = *(uint32_t *)((char *)v0 + 28680);
+            v1 = (uintptr_t)v1 & (uintptr_t)a1;
+            *(uint32_t *)((char *)v0 + 28680) = v1;
+            v0 = (uintptr_t *)&isp_memopt;
+            *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x4)) = a0;
 
-ispcore_interrupt_service_routine0x93c:
-    v0 = *(uint8_t *)((char *)s4 + 1074);
-    v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
-    v0 = (uintptr_t)v0 & 255;
+        }
+        v0 = *(uint8_t *)((char *)s4 + 1074);
+        v0 = (uintptr_t)v0 + 1; /* #agg52: byte add (OEM addiu v0,v0,1), was x4 */
+        v0 = (uintptr_t)v0 & 255;
 
-    int _bc_v0_202 = v0 == 0;
-    *(uint8_t *)((char *)s4 + 1074) = v0;
-    if (_bc_v0_202) { goto ispcore_interrupt_service_routine0xa38; }
+        int _bc_v0_202 = v0 == 0;
+        *(uint8_t *)((char *)s4 + 1074) = v0;
+        if (LIFT_LIKELY(!_bc_v0_202)) {
 
-    v0 = 216;
-    v1 = s8 * (uintptr_t)v0;
-    s8 = (uintptr_t)v1 + (uintptr_t)s4;
+            v0 = 216;
+            v1 = s8 * (uintptr_t)v0;
+            s8 = (uintptr_t)v1 + (uintptr_t)s4;
 
-    v0 = *(uint8_t *)((char *)s8 + 210);
+            v0 = *(uint8_t *)((char *)s8 + 210);
 
-    int _bc_v0_205 = v0 == 0;
-    v0 = (uintptr_t)s1 & 4;
-    if (_bc_v0_205) { goto ispcore_interrupt_service_routine0xa3c; }
+            int _bc_v0_205 = v0 == 0;
+            v0 = (uintptr_t)s1 & 4;
+            if (_bc_v0_205) { goto ispcore_interrupt_service_routine0xa3c; }
 
-    v0 = *(uint8_t *)((char *)s4 + 1072);
+            v0 = *(uint8_t *)((char *)s4 + 1072);
 
-    s6 = s8;
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0x978; }
+            s6 = s8;
+            if (LIFT_LIKELY(v0 != 0)) {
 
-    s6 = (uintptr_t)s4 + 864; /* #agg52: OEM addiu s6,s4,864 (slot + 864 bytes), was x4 */
+                s6 = (uintptr_t)s4 + 864; /* #agg52: OEM addiu s6,s4,864 (slot + 864 bytes), was x4 */
 
-ispcore_interrupt_service_routine0x978:
-    s7 = *(uint8_t *)((char *)s6 + 209);
-    a1 = 3;
-    v1 = *(uint8_t *)((char *)s4 + 1076);
+            }
+            s7 = *(uint8_t *)((char *)s6 + 209);
+            a1 = 3;
+            v1 = *(uint8_t *)((char *)s4 + 1076);
 
-    /* asm: 7bc20:	02e5001b 	divu	zero,s7,a1 */
-    /* T40-ISR-FIFO-DIV: divu s7,a1 (testimage 0x7c640): mfhi s5 -> local_40, mflo s7 */
-    s5 = a1 ? (uintptr_t)s7 % (uintptr_t)a1 : 0;
-    s7 = a1 ? (uintptr_t)s7 / (uintptr_t)a1 : 0;
+            /* asm: 7bc20:	02e5001b 	divu	zero,s7,a1 */
+            /* T40-ISR-FIFO-DIV: divu s7,a1 (testimage 0x7c640): mfhi s5 -> local_40, mflo s7 */
+            s5 = a1 ? (uintptr_t)s7 % (uintptr_t)a1 : 0;
+            s7 = a1 ? (uintptr_t)s7 / (uintptr_t)a1 : 0;
 
-    v1 = v1 < 2;
-    v0 = s5 & 255;
+            v1 = v1 < 2;
+            v0 = s5 & 255;
 
-    local_40 = v0;
-    v0 = (uintptr_t *)&Tzn_Msca_addr_fifo_read;
+            local_40 = v0;
+            v0 = (uintptr_t *)&Tzn_Msca_addr_fifo_read;
 
-    s5 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
-    if (v1 != 0) { goto ispcore_interrupt_service_routine0x9dc; }
+            s5 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
+            if (LIFT_LIKELY(v1 == 0)) {
 
-    a0 = *(uint32_t *)((char *)s4 + 976);
-    v1 = *(uint8_t *)((char *)s4 + 1073);
+                a0 = *(uint32_t *)((char *)s4 + 976);
+                v1 = *(uint8_t *)((char *)s4 + 1073);
 
-    if (a0 != v1) { goto ispcore_interrupt_service_routine0x9bc; }
+                if (LIFT_LIKELY(a0 == v1)) {
 
-    a0 = *(uint32_t *)((char *)s8 + 112);
+                    a0 = *(uint32_t *)((char *)s8 + 112);
 
-ispcore_interrupt_service_routine0x9bc:
-    /* T40-ISR-FIFO-DIV: OEM (testimage) div a0,a1; mflo -> a0, mfhi -> a1: the FIFO read
-     * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a1 ? (uintptr_t)a0 / (uintptr_t)a1 : 0) & 255, (a1 ? (uintptr_t)a0 % (uintptr_t)a1 : 0) & 255, &local_28, &local_2c);
+                }
+                /* T40-ISR-FIFO-DIV: OEM (testimage) div a0,a1; mflo -> a0, mfhi -> a1: the FIFO read
+                 * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
+                v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a1 ? (uintptr_t)a0 / (uintptr_t)a1 : 0) & 255, (a1 ? (uintptr_t)a0 % (uintptr_t)a1 : 0) & 255, &local_28, &local_2c);
 
-ispcore_interrupt_service_routine0x9dc:
-    ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(s7, local_40, &local_28, &local_2c);
+            }
+            ;
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(s7, local_40, &local_28, &local_2c);
 
-    v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s6) + 128), (uint32_t)s7, local_40, local_28, local_2c, &local_20); /* OEM 0x7c6b0: (s7, local_40) */
+            v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s6) + 128), (uint32_t)s7, local_40, local_28, local_2c, &local_20); /* OEM 0x7c6b0: (s7, local_40) */
 
-    v0 = *(uint8_t *)((char *)s4 + 1074);
-    v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-    *(uint8_t *)((char *)s4 + 1074) = v0;
-    v0 = *(uint8_t *)((char *)s4 + 1076);
-    v0 = v0 < 2;
+            v0 = *(uint8_t *)((char *)s4 + 1074);
+            v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
+            *(uint8_t *)((char *)s4 + 1074) = v0;
+            v0 = *(uint8_t *)((char *)s4 + 1076);
+            v0 = v0 < 2;
 
-    int _bc_v0_221 = v0 != 0;
-    v0 = (uintptr_t)s1 & 4;
-    if (_bc_v0_221) { goto ispcore_interrupt_service_routine0xa3c; }
+            int _bc_v0_221 = v0 != 0;
+            v0 = (uintptr_t)s1 & 4;
+            if (_bc_v0_221) { goto ispcore_interrupt_service_routine0xa3c; }
 
-    v0 = *(uint8_t *)((char *)s8 + 210);
-    v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
-    *(uint8_t *)((char *)s8 + 210) = v0;
+            v0 = *(uint8_t *)((char *)s8 + 210);
+            v0 = (uintptr_t)v0 - 1; /* #agg52: byte add (OEM addiu v0,v0,-1), was x4 */
+            *(uint8_t *)((char *)s8 + 210) = v0;
 
-ispcore_interrupt_service_routine0xa38:
-    v0 = (uintptr_t)s1 & 4;
+        }
+        v0 = (uintptr_t)s1 & 4;
 
+    }
 ispcore_interrupt_service_routine0xa3c:
     int _bc_v0_224 = v0 == 0;
     v0 = (uintptr_t)s1 & 512;
-    if (_bc_v0_224) { goto ispcore_interrupt_service_routine0xac8; }
+    if (LIFT_LIKELY(!_bc_v0_224)) {
 
-    v0 = (uintptr_t *)&isp_memopt;
+        v0 = (uintptr_t *)&isp_memopt;
 
-    v0 = *(uint32_t *)((char *)((char *)&saveflag));
+        v0 = *(uint32_t *)((char *)((char *)&saveflag));
 
-    int _bc_v0_227 = v0 != 0;
-    v0 = (uintptr_t)s1 & 512;
-    if (_bc_v0_227) { goto ispcore_interrupt_service_routine0xac8; }
+        int _bc_v0_227 = v0 != 0;
+        v0 = (uintptr_t)s1 & 512;
+        if (_bc_v0_227) { goto ispcore_interrupt_service_routine0xac8; }
 
-    v0 = (uintptr_t *)&isp_memopt;
+        v0 = (uintptr_t *)&isp_memopt;
 
-    v1 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x5));
+        v1 = *(uint8_t *)((char *)((char *)&frame_use_num + 0x5));
 
-    s3 = *(uint32_t *)((char *)(s3) + 628);
-    if (v1 == 0) { goto ispcore_interrupt_service_routine0xa88; }
+        s3 = *(uint32_t *)((char *)(s3) + 628);
+        if (LIFT_LIKELY(v1 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 232);
-    a0 = 65536;
-    a1 = -5;
-    v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
-    a0 = *(uint32_t *)((char *)v0 + 28680);
-    a0 = a0 & (uintptr_t)a1;
-    *(uint32_t *)((char *)v0 + 28680) = a0;
-    v0 = (uintptr_t *)&isp_memopt;
-    *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x5)) = v1;
+            v0 = *(uint32_t *)((char *)s0 + 232);
+            a0 = 65536;
+            a1 = -5;
+            v0 = (uintptr_t *)((uintptr_t)v0 + a0);   /* T40-ISR-WIN-SCALE: win+0x10000 is a byte add, not a pointer step (x4) */
+            a0 = *(uint32_t *)((char *)v0 + 28680);
+            a0 = a0 & (uintptr_t)a1;
+            *(uint32_t *)((char *)v0 + 28680) = a0;
+            v0 = (uintptr_t *)&isp_memopt;
+            *(uint8_t *)((char *)((char *)&frame_use_num_tmp + 0x5)) = v1;
 
-ispcore_interrupt_service_routine0xa88:
-    ;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(1, 2, &local_28, &local_2c);
+        }
+        ;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(1, 2, &local_28, &local_2c);
 
-    v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s3) + 1208), 1, 2, local_28, local_2c, &local_20); /* OEM 0x7c764: (1,2) */
+        v0 = (uintptr_t *)(uintptr_t)regtrace_core_isr_frame_done(*(uint32_t *)((char *)(s3) + 1208), 1, 2, local_28, local_2c, &local_20); /* OEM 0x7c764: (1,2) */
 
-    v0 = (uintptr_t)s1 & 512;
+        v0 = (uintptr_t)s1 & 512;
 
+    }
 ispcore_interrupt_service_routine0xac8:
     int _bc_v0_235 = v0 == 0;
     v0 = (uintptr_t)s1 & 1024;
-    if (_bc_v0_235) { goto ispcore_interrupt_service_routine0xae8; }
+    if (LIFT_LIKELY(!_bc_v0_235)) {
 
-    v0 = ((char *)&adr_static_tmp);
+        v0 = ((char *)&adr_static_tmp);
 
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-    *(uint32_t *)((char *)v0 + 4) = v1;
-    v0 = (uintptr_t)s1 & 1024;
+        v1 = *(uint32_t *)((char *)v0 + 4);
+        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
+        *(uint32_t *)((char *)v0 + 4) = v1;
+        v0 = (uintptr_t)s1 & 1024;
 
-ispcore_interrupt_service_routine0xae8:
+    }
     int _bc_v0_238 = v0 == 0;
     v0 = (uintptr_t)s1 & 256;
-    if (_bc_v0_238) { goto ispcore_interrupt_service_routine0xb08; }
+    if (LIFT_LIKELY(!_bc_v0_238)) {
 
-    v0 = ((char *)&defog_static_tmp);
+        v0 = ((char *)&defog_static_tmp);
 
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-    *(uint32_t *)((char *)v0 + 4) = v1;
-    v0 = (uintptr_t)s1 & 256;
+        v1 = *(uint32_t *)((char *)v0 + 4);
+        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
+        *(uint32_t *)((char *)v0 + 4) = v1;
+        v0 = (uintptr_t)s1 & 256;
 
-ispcore_interrupt_service_routine0xb08:
+    }
     int _bc_v0_241 = v0 == 0;
     v0 = (uintptr_t)s1 & 16;
-    if (_bc_v0_241) { goto ispcore_interrupt_service_routine0xb28; }
+    if (LIFT_LIKELY(!_bc_v0_241)) {
 
-    v0 = ((char *)&lce_static_tmp);
+        v0 = ((char *)&lce_static_tmp);
 
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-    *(uint32_t *)((char *)v0 + 4) = v1;
-    v0 = (uintptr_t)s1 & 16;
+        v1 = *(uint32_t *)((char *)v0 + 4);
+        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
+        *(uint32_t *)((char *)v0 + 4) = v1;
+        v0 = (uintptr_t)s1 & 16;
 
-ispcore_interrupt_service_routine0xb28:
+    }
     int _bc_v0_244 = v0 == 0;
     v0 = (uintptr_t)s1 & 32;
-    if (_bc_v0_244) { goto ispcore_interrupt_service_routine0xbc0; }
+    if (LIFT_LIKELY(!_bc_v0_244)) {
 
-    v0 = ((char *)&ae_static_tmp);
+        v0 = ((char *)&ae_static_tmp);
 
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    a1 = *(uint32_t *)((char *)s0 + 232);
-    v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-    *(uint32_t *)((char *)v0 + 4) = v1;
-    v0 = 65536;
-    v0 = (uintptr_t)a1 + (uintptr_t)v0;
-    a2 = *(uint32_t *)((char *)v0 + 28680);
-    /* #agg54: OEM 0x7b364..0x7b3c4 (SDK 1.3.1): second-sensor frame-use countdown over
-     * frame_use_num_tmp[3..5] / frame_use_num[3..5] (.bss+22044+3 / .bss+22036+3, both 6-byte OEM
-     * objects; the first sensor uses [0..2]). The lift reached them as isp_memopt + 4 * {22060, 22052}
-     * (wrong anchor, x4 pointer scaling), i.e. ~88 KB behind isp_memopt. */
-    {
-        uint8_t *tmp = frame_use_num_tmp + 3, *use = frame_use_num + 3;
-        uint32_t ch;
+        v1 = *(uint32_t *)((char *)v0 + 4);
+        a1 = *(uint32_t *)((char *)s0 + 232);
+        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
+        *(uint32_t *)((char *)v0 + 4) = v1;
+        v0 = 65536;
+        v0 = (uintptr_t)a1 + (uintptr_t)v0;
+        a2 = *(uint32_t *)((char *)v0 + 28680);
+        /* #agg54: OEM 0x7b364..0x7b3c4 (SDK 1.3.1): second-sensor frame-use countdown over
+         * frame_use_num_tmp[3..5] / frame_use_num[3..5] (.bss+22044+3 / .bss+22036+3, both 6-byte OEM
+         * objects; the first sensor uses [0..2]). The lift reached them as isp_memopt + 4 * {22060, 22052}
+         * (wrong anchor, x4 pointer scaling), i.e. ~88 KB behind isp_memopt. */
+        {
+            uint8_t *tmp = frame_use_num_tmp + 3, *use = frame_use_num + 3;
+            uint32_t ch;
 
-        for (ch = 0; ch < 3; ch++) {
-            if (!tmp[ch] || --tmp[ch])
-                continue;
-            if (use[ch]) {
-                a2 = (uintptr_t)a2 | (1U << ch);
-                use[ch] = 0;
+            for (ch = 0; ch < 3; ch++) {
+                if (!tmp[ch] || --tmp[ch])
+                    continue;
+                if (use[ch]) {
+                    a2 = (uintptr_t)a2 | (1U << ch);
+                    use[ch] = 0;
+                }
             }
         }
-    }
-    v0 = 65536;
-    a1 = (uintptr_t)a1 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a1 + 28680) = a2;
-    v0 = (uintptr_t)s1 & 32;
+        v0 = 65536;
+        a1 = (uintptr_t)a1 + (uintptr_t)v0;
+        *(uint32_t *)((char *)a1 + 28680) = a2;
+        v0 = (uintptr_t)s1 & 32;
 
-ispcore_interrupt_service_routine0xbc0:
+    }
     int _bc_v0_260 = v0 == 0;
     v0 = (uintptr_t)s1 & 8;
-    if (_bc_v0_260) { goto ispcore_interrupt_service_routine0xbe0; }
+    if (LIFT_LIKELY(!_bc_v0_260)) {
 
-    v0 = ((char *)&ae_hist_tmp);
+        v0 = ((char *)&ae_hist_tmp);
 
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-    *(uint32_t *)((char *)v0 + 4) = v1;
-    v0 = (uintptr_t)s1 & 8;
+        v1 = *(uint32_t *)((char *)v0 + 4);
+        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
+        *(uint32_t *)((char *)v0 + 4) = v1;
+        v0 = (uintptr_t)s1 & 8;
 
-ispcore_interrupt_service_routine0xbe0:
+    }
     s0 = (uintptr_t *)&irq_func_cb;
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0xbfc; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = ((char *)&awb_static_tmp);
+        v0 = ((char *)&awb_static_tmp);
 
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
-    *(uint32_t *)((char *)v0 + 4) = v1;
+        v1 = *(uint32_t *)((char *)v0 + 4);
+        v1 = (uintptr_t)v1 + 1; /* #agg52: byte add (OEM addiu v1,v1,1), was x4 */
+        *(uint32_t *)((char *)v0 + 4) = v1;
 
-ispcore_interrupt_service_routine0xbfc:
+    }
     ;
     s4 = 0;
     s3 = 1;
@@ -118983,115 +118344,117 @@ ispcore_interrupt_service_routine0xc10:
     s5 = s7 << (uintptr_t)s4;
     v0 = s5 & (uintptr_t)s2;
 
-    if (v0 == 0) { goto ispcore_interrupt_service_routine0xc3c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* T40-ISR-SLOT-COUNTERS: status bit set, this slot is tested. */
-    regtrace_irq_func_cb_tested_count++;
+        /* T40-ISR-SLOT-COUNTERS: status bit set, this slot is tested. */
+        regtrace_irq_func_cb_tested_count++;
 
-    v0 = *(uint32_t *)((char *)s0 + 0);
+        v0 = *(uint32_t *)((char *)s0 + 0);
 
-    if (v0 == 0) {
-        /* T40-ISR-SLOT-COUNTERS: pending bit but no handler registered. */
-        regtrace_irq_func_cb_null_count++;
-        goto ispcore_interrupt_service_routine0xc3c;
-    }
-
-    /*
-     * T40-JALR-ISR(1/2): the real target is irq_func_cb[status bit] - a
-     * RUNTIME TABLE ENTRY, not a resolvable symbol.  The device ISR status
-     * loop (OEM 0x6d67c) is `lw a1,0(v1)` (v1 = &irq_func_cb + i*4) followed
-     * by `jalr.hb a1`, with `move a0,zero` a few instructions earlier, so the
-     * registered handler is invoked as cb(0) - it takes no argument.
-     * Fragment 269 has already loaded the handler into v0, therefore v0 is
-     * the call target; the previous
-     * regtrace_unresolved_jalr(a0) was wrong in BOTH the callee (a counting
-     * no-op instead of the table entry) and the argument (a0 instead of 0).
-     * The OEM also bumps a per-slot counter at (.bss+18192 + i*4) around the
-     * call; that counter is not modelled in this reconstruction.
-     *
-     * T40-ISR-SLOT-COUNTERS: count the call and the slot the code actually
-     * dereferenced (byte cursor / 4), and compare it with the slot the OEM
-     * loop (index i, 0x6d68c) would have used.
-     */
-    {
-        int32_t rt_slot_idx = (int32_t)(((uintptr_t)(void *)s0 -
-                                         (uintptr_t)(void *)&irq_func_cb) /
-                                        (int32_t)sizeof(uint32_t));
-        regtrace_irq_func_cb_last_actual_index =
-            (rt_slot_idx < 0) ? 0u : (unsigned int)rt_slot_idx;
-        if (rt_slot_idx >= 0 && rt_slot_idx < T40_IRQ_FUNC_CB_N) {
-            regtrace_irq_func_cb_slot_count[rt_slot_idx]++;
-            regtrace_irq_func_cb_last_slot = (unsigned int)rt_slot_idx;
-            regtrace_irq_func_cb_last_slot_valid = 1;
-            regtrace_irq_func_cb_frame_slots[rt_slot_idx >> 5] |=
-                (1u << (rt_slot_idx & 31));
-        } else {
-            regtrace_irq_func_cb_oob_count++;
+        if (v0 == 0) {
+            /* T40-ISR-SLOT-COUNTERS: pending bit but no handler registered. */
+            regtrace_irq_func_cb_null_count++;
+            goto ispcore_interrupt_service_routine0xc3c;
         }
-        if (rt_slot_idx != (int32_t)s4)
-            regtrace_irq_func_cb_stride_mismatch_count++;
-        regtrace_irq_func_cb_dispatch_count++;
-        regtrace_irq_func_cb_frame_calls++;
-        regtrace_irq_func_cb_last_bank = 0;
+
+        /*
+         * T40-JALR-ISR(1/2): the real target is irq_func_cb[status bit] - a
+         * RUNTIME TABLE ENTRY, not a resolvable symbol.  The device ISR status
+         * loop (OEM 0x6d67c) is `lw a1,0(v1)` (v1 = &irq_func_cb + i*4) followed
+         * by `jalr.hb a1`, with `move a0,zero` a few instructions earlier, so the
+         * registered handler is invoked as cb(0) - it takes no argument.
+         * Fragment 269 has already loaded the handler into v0, therefore v0 is
+         * the call target; the previous
+         * regtrace_unresolved_jalr(a0) was wrong in BOTH the callee (a counting
+         * no-op instead of the table entry) and the argument (a0 instead of 0).
+         * The OEM also bumps a per-slot counter at (.bss+18192 + i*4) around the
+         * call; that counter is not modelled in this reconstruction.
+         *
+         * T40-ISR-SLOT-COUNTERS: count the call and the slot the code actually
+         * dereferenced (byte cursor / 4), and compare it with the slot the OEM
+         * loop (index i, 0x6d68c) would have used.
+         */
+        {
+            int32_t rt_slot_idx = (int32_t)(((uintptr_t)(void *)s0 -
+                                             (uintptr_t)(void *)&irq_func_cb) /
+                                            (int32_t)sizeof(uint32_t));
+            regtrace_irq_func_cb_last_actual_index =
+                (rt_slot_idx < 0) ? 0u : (unsigned int)rt_slot_idx;
+            if (rt_slot_idx >= 0 && rt_slot_idx < T40_IRQ_FUNC_CB_N) {
+                regtrace_irq_func_cb_slot_count[rt_slot_idx]++;
+                regtrace_irq_func_cb_last_slot = (unsigned int)rt_slot_idx;
+                regtrace_irq_func_cb_last_slot_valid = 1;
+                regtrace_irq_func_cb_frame_slots[rt_slot_idx >> 5] |=
+                    (1u << (rt_slot_idx & 31));
+            } else {
+                regtrace_irq_func_cb_oob_count++;
+            }
+            if (rt_slot_idx != (int32_t)s4)
+                regtrace_irq_func_cb_stride_mismatch_count++;
+            regtrace_irq_func_cb_dispatch_count++;
+            regtrace_irq_func_cb_frame_calls++;
+            regtrace_irq_func_cb_last_bank = 0;
+        }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(0);
+
+        v1 = (uintptr_t)v0 ^ 1;
+        if (v1 != 0) { s3 = v0; }
+
     }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(0);
-
-    v1 = (uintptr_t)v0 ^ 1;
-    if (v1 != 0) { s3 = v0; }
-
 ispcore_interrupt_service_routine0xc3c:
     s5 = s5 & (uintptr_t)s1;
 
-    if (s5 == 0) { goto ispcore_interrupt_service_routine0xc64; }
+    if (LIFT_LIKELY(s5 != 0)) {
 
-    /* T40-ISR-SLOT-COUNTERS: second (s1) status word bit set. */
-    regtrace_irq_func_cb_bank2_tested_count++;
+        /* T40-ISR-SLOT-COUNTERS: second (s1) status word bit set. */
+        regtrace_irq_func_cb_bank2_tested_count++;
 
-    v0 = *(uint32_t *)((char *)s0 + 168);
+        v0 = *(uint32_t *)((char *)s0 + 168);
 
-    if (v0 == 0) {
-        /* T40-ISR-SLOT-COUNTERS: pending bit but no handler at +168. */
-        regtrace_irq_func_cb_bank2_null_count++;
-        goto ispcore_interrupt_service_routine0xc64;
-    }
-
-    /*
-     * T40-JALR-ISR(2/2): same runtime-table dispatch for the secondary status
-     * bank.  s0 + 168 == &irq_func_cb[42], i.e. bank 1 slot (42 = the
-     * vendor's stride in system_irq_func_set, and exactly the offset the
-     * registrations at system_irq_func_set(46/47/0x32/0x33, ...) rely on).
-     * OEM 0x6d844 is `jalr.hb v0` with the delay slot `move a0,zero`, so this
-     * this handler is called as cb(0) as well; v0 already holds the entry.
-     *
-     * T40-ISR-SLOT-COUNTERS: same counting for the second site; the code reads
-     * s0 + 168 bytes (index +42), whereas the OEM continues at index i with a
-     * third mask word, so `stride_mismatch_count` covers both deviations.
-     */
-    {
-        int32_t rt_slot_idx2 = (int32_t)(((uintptr_t)((char *)s0 + 168) -
-                                          (uintptr_t)(void *)&irq_func_cb) /
-                                         (int32_t)sizeof(uint32_t));
-        if (rt_slot_idx2 >= 0 && rt_slot_idx2 < T40_IRQ_FUNC_CB_N) {
-            regtrace_irq_func_cb_slot_count[rt_slot_idx2]++;
-            regtrace_irq_func_cb_last_slot = (unsigned int)rt_slot_idx2;
-            regtrace_irq_func_cb_last_slot_valid = 1;
-            regtrace_irq_func_cb_frame_slots[rt_slot_idx2 >> 5] |=
-                (1u << (rt_slot_idx2 & 31));
-        } else {
-            regtrace_irq_func_cb_oob_count++;
+        if (v0 == 0) {
+            /* T40-ISR-SLOT-COUNTERS: pending bit but no handler at +168. */
+            regtrace_irq_func_cb_bank2_null_count++;
+            goto ispcore_interrupt_service_routine0xc64;
         }
-        if (rt_slot_idx2 != (int32_t)(s4 + 42))
-            regtrace_irq_func_cb_stride_mismatch_count++;
-        regtrace_irq_func_cb_bank2_dispatch_count++;
-        regtrace_irq_func_cb_dispatch_count++;
-        regtrace_irq_func_cb_frame_calls++;
-        regtrace_irq_func_cb_last_bank = 1;
+
+        /*
+         * T40-JALR-ISR(2/2): same runtime-table dispatch for the secondary status
+         * bank.  s0 + 168 == &irq_func_cb[42], i.e. bank 1 slot (42 = the
+         * vendor's stride in system_irq_func_set, and exactly the offset the
+         * registrations at system_irq_func_set(46/47/0x32/0x33, ...) rely on).
+         * OEM 0x6d844 is `jalr.hb v0` with the delay slot `move a0,zero`, so this
+         * this handler is called as cb(0) as well; v0 already holds the entry.
+         *
+         * T40-ISR-SLOT-COUNTERS: same counting for the second site; the code reads
+         * s0 + 168 bytes (index +42), whereas the OEM continues at index i with a
+         * third mask word, so `stride_mismatch_count` covers both deviations.
+         */
+        {
+            int32_t rt_slot_idx2 = (int32_t)(((uintptr_t)((char *)s0 + 168) -
+                                              (uintptr_t)(void *)&irq_func_cb) /
+                                             (int32_t)sizeof(uint32_t));
+            if (rt_slot_idx2 >= 0 && rt_slot_idx2 < T40_IRQ_FUNC_CB_N) {
+                regtrace_irq_func_cb_slot_count[rt_slot_idx2]++;
+                regtrace_irq_func_cb_last_slot = (unsigned int)rt_slot_idx2;
+                regtrace_irq_func_cb_last_slot_valid = 1;
+                regtrace_irq_func_cb_frame_slots[rt_slot_idx2 >> 5] |=
+                    (1u << (rt_slot_idx2 & 31));
+            } else {
+                regtrace_irq_func_cb_oob_count++;
+            }
+            if (rt_slot_idx2 != (int32_t)(s4 + 42))
+                regtrace_irq_func_cb_stride_mismatch_count++;
+            regtrace_irq_func_cb_bank2_dispatch_count++;
+            regtrace_irq_func_cb_dispatch_count++;
+            regtrace_irq_func_cb_frame_calls++;
+            regtrace_irq_func_cb_last_bank = 1;
+        }
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(0);
+
+        v1 = (uintptr_t)v0 ^ 1;
+        if (v1 != 0) { s3 = v0; }
+
     }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)v0)(0);
-
-    v1 = (uintptr_t)v0 ^ 1;
-    if (v1 != 0) { s3 = v0; }
-
 ispcore_interrupt_service_routine0xc64:
     /* T40-ISR-SLOT-COUNTERS: loop exit of this fire. */
     if (s4 + 1 == s6) {
@@ -119160,24 +118523,24 @@ ispcore_interrupt_service_routine0xca4:
     v0 = v0 < 2;
 
     a0 = local_44;
-    if (v0 != 0) { goto ispcore_interrupt_service_routine0xcec; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    a0 = *(uint32_t *)((char *)s7 + 112);
-    v0 = *(uint8_t *)((char *)s7 + 209);
+        a0 = *(uint32_t *)((char *)s7 + 112);
+        v0 = *(uint8_t *)((char *)s7 + 209);
 
-    a1 = 3;
-    if (a0 != v0) { goto ispcore_interrupt_service_routine0xcc8; }
+        a1 = 3;
+        if (LIFT_LIKELY(a0 == v0)) {
 
-    a0 = *(uint32_t *)((char *)s4 + 112);
+            a0 = *(uint32_t *)((char *)s4 + 112);
 
-ispcore_interrupt_service_routine0xcc8:
-    /* T40-ISR-FIFO-DIV: OEM (testimage) 0x7c984 div a0,a1; mflo -> a0, mfhi -> a1: the FIFO read
-     * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a1 ? (uintptr_t)a0 / (uintptr_t)a1 : 0) & 255, (a1 ? (uintptr_t)a0 % (uintptr_t)a1 : 0) & 255, &local_28, &local_2c);
+        }
+        /* T40-ISR-FIFO-DIV: OEM (testimage) 0x7c984 div a0,a1; mflo -> a0, mfhi -> a1: the FIFO read
+         * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a1 ? (uintptr_t)a0 / (uintptr_t)a1 : 0) & 255, (a1 ? (uintptr_t)a0 % (uintptr_t)a1 : 0) & 255, &local_28, &local_2c);
 
-    a0 = local_44;
+        a0 = local_44;
 
-ispcore_interrupt_service_routine0xcec:
+    }
     /* T40-ISR-FIFO-DIV: OEM 0x7c9a4..0x7c9b4 / 0x7cb30..0x7cb40 (testimage): a0 = local_44,
      * a1 = local_48, a2 = &local_28, a3 = &local_2c - the 1-argument cast dropped three. */
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(local_44, local_48, &local_28, &local_2c);
@@ -119188,17 +118551,17 @@ ispcore_interrupt_service_routine0xcec:
 
     int _bc_v0_293 = v0 != 0;
     v0 = *(uint32_t *)((char *)((char *)&ispcore_sd));
-    if (_bc_v0_293) { goto ispcore_interrupt_service_routine0xd2c; }
+    if (LIFT_LIKELY(!_bc_v0_293)) {
 
-    v0 = local_4c;
-    v0 = *(uint32_t *)((char *)((char *)&tmp_addr));
-    local_28 = v0;
-    v0 = local_50;
-    v0 = *(uint32_t *)((char *)((char *)&tmp_addr_uv));
-    local_2c = v0;
-    v0 = *(uint32_t *)((char *)((char *)&ispcore_sd));
+        v0 = local_4c;
+        v0 = *(uint32_t *)((char *)((char *)&tmp_addr));
+        local_28 = v0;
+        v0 = local_50;
+        v0 = *(uint32_t *)((char *)((char *)&tmp_addr_uv));
+        local_2c = v0;
+        v0 = *(uint32_t *)((char *)((char *)&ispcore_sd));
 
-ispcore_interrupt_service_routine0xd2c:
+    }
     ;
     a0 = 65536;
     v0 = *(uint32_t *)((char *)v0 + 232);
@@ -119262,13 +118625,13 @@ ispcore_interrupt_service_routine0xd70:
 
     int _bc_v0_301 = v0 != 0;
     v0 = (uintptr_t *)&isp_memopt;
-    if (_bc_v0_301) { goto ispcore_interrupt_service_routine0xdb4; }
+    if (LIFT_LIKELY(!_bc_v0_301)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(0, 0, &isp_memopt, &isp_memopt);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(0, 0, &isp_memopt, &isp_memopt);
 
-    v0 = (uintptr_t *)&isp_memopt;
+        v0 = (uintptr_t *)&isp_memopt;
 
-ispcore_interrupt_service_routine0xdb4:
+    }
     a2 = *(uint32_t *)((char *)((char *)&irq_count));
     a0 = *(uint32_t *)((char *)((char *)&savenum));
     t0 = (uintptr_t)&Tzn_Msca_addr_fifo_write;
@@ -119313,24 +118676,24 @@ ispcore_interrupt_service_routine0xe30:
     v0 = v0 < 2;
 
     a0 = local_44;
-    if (v0 != 0) { goto ispcore_interrupt_service_routine0xe78; }
+    if (LIFT_LIKELY(v0 == 0)) {
 
-    a0 = *(uint32_t *)((char *)s7 + 760);
-    v0 = *(uint8_t *)((char *)s7 + 857);
+        a0 = *(uint32_t *)((char *)s7 + 760);
+        v0 = *(uint8_t *)((char *)s7 + 857);
 
-    a1 = 3;
-    if (a0 != v0) { goto ispcore_interrupt_service_routine0xe54; }
+        a1 = 3;
+        if (LIFT_LIKELY(a0 == v0)) {
 
-    a0 = *(uint32_t *)((char *)s4 + 112);
+            a0 = *(uint32_t *)((char *)s4 + 112);
 
-ispcore_interrupt_service_routine0xe54:
-    /* T40-ISR-FIFO-DIV: OEM (testimage) 0x7cb10 div a0,a1; mflo -> a0, mfhi -> a1: the FIFO read
-     * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a1 ? (uintptr_t)a0 / (uintptr_t)a1 : 0) & 255, (a1 ? (uintptr_t)a0 % (uintptr_t)a1 : 0) & 255, &local_28, &local_2c);
+        }
+        /* T40-ISR-FIFO-DIV: OEM (testimage) 0x7cb10 div a0,a1; mflo -> a0, mfhi -> a1: the FIFO read
+         * takes (index / n, index % n), the lift dropped the div and passed (index, n). */
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)((a1 ? (uintptr_t)a0 / (uintptr_t)a1 : 0) & 255, (a1 ? (uintptr_t)a0 % (uintptr_t)a1 : 0) & 255, &local_28, &local_2c);
 
-    a0 = local_44;
+        a0 = local_44;
 
-ispcore_interrupt_service_routine0xe78:
+    }
     /* T40-ISR-FIFO-DIV: OEM 0x7c9a4..0x7c9b4 / 0x7cb30..0x7cb40 (testimage): a0 = local_44,
      * a1 = local_48, a2 = &local_28, a3 = &local_2c - the 1-argument cast dropped three. */
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tzn_Msca_addr_fifo_read)(local_44, local_48, &local_28, &local_2c);
@@ -119341,14 +118704,14 @@ ispcore_interrupt_service_routine0xe78:
 
     int _bc_v0_321 = v0 != 0;
     v0 = local_4c;
-    if (_bc_v0_321) { goto ispcore_interrupt_service_routine0xeac; }
+    if (LIFT_LIKELY(!_bc_v0_321)) {
 
-    v0 = *(uint32_t *)((char *)((char *)&tmp_addr));
-    local_28 = v0;
-    v0 = *(uint32_t *)((char *)((char *)&tmp_addr_uv));
-    local_2c = v0;
+        v0 = *(uint32_t *)((char *)((char *)&tmp_addr));
+        local_28 = v0;
+        v0 = *(uint32_t *)((char *)((char *)&tmp_addr_uv));
+        local_2c = v0;
 
-ispcore_interrupt_service_routine0xeac:
+    }
     ;
     /*
      * T40-ISR-TAIL-POLL.  This is drain leg B: OEM 0x7baa0..0x7baf4, whose
@@ -119455,11 +118818,11 @@ int64_t ispcore_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2)
     v0 = a0 < -4095;
 
     v1 = 0;
-    if (v0 == 0) { goto ispcore_core_ops_ioctl0x48; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v1 = *(uint32_t *)((char *)a0 + 268);
+        v1 = *(uint32_t *)((char *)a0 + 268);
 
-ispcore_core_ops_ioctl0x48:
+    }
     v0 = 0x1000001;
 
     int _bc_s2_7 = s2 == a0;
@@ -119628,17 +118991,17 @@ ispcore_core_ops_ioctl0x1e4:
     v1 = a1 < a0;
 
     v0 = a1 - (uintptr_t)v0;
-    if (v1 == 0) { goto ispcore_core_ops_ioctl0x218; }
+    if (LIFT_LIKELY(v1 != 0)) {
 
-    v0 = v0 < 2;
+        v0 = v0 < 2;
 
-    s0 = -19;
-    if (v0 != 0) { goto ispcore_core_ops_ioctl0xb0; }
+        s0 = -19;
+        if (v0 != 0) { goto ispcore_core_ops_ioctl0xb0; }
 
-    s0 = 0;
-    goto ispcore_core_ops_ioctl0x148;
+        s0 = 0;
+        goto ispcore_core_ops_ioctl0x148;
 
-ispcore_core_ops_ioctl0x218:
+    }
     v1 = 0;
     if (a1 != a0) { goto ispcore_core_ops_ioctl0x22c; }
 
