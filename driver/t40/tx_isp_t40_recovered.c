@@ -64085,9 +64085,9 @@ tisp_ae_dn_params_refresh0x1b4:
  * %hi(.bss) asm).  ctx+312 -> u16 antiflicker flag; when 1: *a1 = *(u16 *)ctx[+52], memcpy(a0, ctx[+48], 240). */
 static int32_t t40_ae_get_antiflicker_step(const unsigned char *ctx, int32_t table_out, int16_t *step_out)
 {
-    const uint16_t *flag = (const uint16_t *)(uintptr_t)*(const uint32_t *)(ctx + 312);
-    const uint16_t *step = (const uint16_t *)(uintptr_t)*(const uint32_t *)(ctx + 52);
-    const void *tab = (const void *)(uintptr_t)*(const uint32_t *)(ctx + 48);
+    const uint16_t *flag = (const uint16_t *)(uintptr_t)((const struct t40_ae_ori_words *)ctx)->afl_flags;
+    const uint16_t *step = (const uint16_t *)(uintptr_t)((const struct t40_ae_ori_words *)ctx)->afl_cnt;
+    const void *tab = (const void *)(uintptr_t)((const struct t40_ae_ori_words *)ctx)->afl_tab;
 
     if (!regtrace_is_kernel_ptr((void *)flag) || *flag != 1)
         return -1;
@@ -66558,16 +66558,42 @@ trigger:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003053c origin=fragment_seed original=tisp_awb_set_regional_threshold */
-int32_t tisp_awb_set_regional_threshold(uintptr_t a0, uint32_t a1)
+/* AWB context pointer table (pst{Main,Sec}AwbOri): 32-bit words, each holding the address of an AWB state object;
+ * only the words the translated code uses are named (offsets from the OEM, see the callers). */
+struct t40_awb_ori_words {
+    uint32_t outer;    /* +0 */
+    uint32_t res_4[4];
+    uint32_t conv_state;    /* +20 */
+    uint32_t res_24[3];
+    uint32_t ref_gain;    /* +36 */
+    uint32_t res_40[24];
+    uint32_t table;    /* +136 */
+    uint32_t weight_dst;    /* +140 */
+    uint32_t res_144[13];
+    uint32_t dim_ptr;    /* +196 */
+    uint32_t res_200[50];
+    uint32_t weight_flag;    /* +400 */
+    uint32_t res_404[16];
+    uint32_t ct_ptr;    /* +468 */
+    uint32_t upd_ptr;    /* +472 */
+    uint32_t frz_ptr;    /* +476 */
+    uint32_t mode_ptr;    /* +480 */
+    uint32_t res_484[1];
+    uint32_t gain_ptr;    /* +488 */
+    uint32_t res_492[2];
+    uint32_t zone_tab[3];    /* +500 */
+};
+
+int32_t tisp_awb_set_regional_threshold(uintptr_t ctx_addr, uint32_t bank_arg)
 {
     /*
      * Repaired against OEM 0x3053c: interpolate 8 uint16 thresholds from the
      * ct value (*ctx[117], hi16/lo16 split) over the table at ctx[34]
      * (stride 22) into outer[68..82], then unless the ctx[119] skip flag is
      * set, push the four packed words to 0x18028..0x18034 (main) or
-     * 0x18228..0x18234 (sec) and pulse system_reg_set_awb_trig(1, a1).
+     * 0x18228..0x18234 (sec) and pulse system_reg_set_awb_trig(1, bank_arg).
      */
-    uint32_t *ctx = (uint32_t *)a0;
+    const struct t40_awb_ori_words *ctx = (const struct t40_awb_ori_words *)ctx_addr;
     uint8_t *outer;
     const uint8_t *table;
     const uint32_t *ct_ptr;
@@ -66579,10 +66605,10 @@ int32_t tisp_awb_set_regional_threshold(uintptr_t a0, uint32_t a1)
 
     if (!ctx)
         return -EINVAL;
-    outer = (uint8_t *)(uintptr_t)ctx[0];
-    table = (const uint8_t *)(uintptr_t)ctx[34];
-    ct_ptr = (const uint32_t *)(uintptr_t)ctx[117];
-    skip_hw = (const uint8_t *)(uintptr_t)ctx[119];
+    outer = (uint8_t *)(uintptr_t)ctx->outer;
+    table = (const uint8_t *)(uintptr_t)ctx->table;
+    ct_ptr = (const uint32_t *)(uintptr_t)ctx->ct_ptr;
+    skip_hw = (const uint8_t *)(uintptr_t)ctx->frz_ptr;
     if (!outer || !table || !ct_ptr)
         return -EFAULT;
 
@@ -66617,12 +66643,12 @@ int32_t tisp_awb_set_regional_threshold(uintptr_t a0, uint32_t a1)
     w2 = *(uint32_t *)(outer + 76);
     w3 = *(uint32_t *)(outer + 80);
 
-    reg_base = a1 ? 0x18228U : 0x18028U;
+    reg_base = bank_arg ? 0x18228U : 0x18028U;
     (void)system_reg_write(reg_base + 0x0, w0);
     (void)system_reg_write(reg_base + 0x4, w1);
     (void)system_reg_write(reg_base + 0x8, w2);
     (void)system_reg_write(reg_base + 0xc, w3);
-    (void)system_reg_set_awb_trig(1, (int32_t)a1);
+    (void)system_reg_set_awb_trig(1, (int32_t)bank_arg);
 
     return 0;
 }
@@ -69170,27 +69196,6 @@ int32_t tisp_awb_get_mode(int32_t channel, int32_t attr_out)
 }
 
 /* OEM tisp_awb_set_weight (ko 0x3432c) */
-/* AWB context pointer table (pst{Main,Sec}AwbOri): 32-bit words, each holding the address of an AWB state object;
- * only the words the translated code uses are named (offsets from the OEM, see the callers). */
-struct t40_awb_ori_words {
-    uint32_t res_0[5];
-    uint32_t conv_state;    /* +20 */
-    uint32_t res_24[3];
-    uint32_t ref_gain;    /* +36 */
-    uint32_t res_40[25];
-    uint32_t weight_dst;    /* +140 */
-    uint32_t res_144[64];
-    uint32_t weight_flag;    /* +400 */
-    uint32_t res_404[17];
-    uint32_t upd_ptr;    /* +472 */
-    uint32_t frz_ptr;    /* +476 */
-    uint32_t mode_ptr;    /* +480 */
-    uint32_t res_484[1];
-    uint32_t gain_ptr;    /* +488 */
-    uint32_t res_492[2];
-    uint32_t zone_tab[3];    /* +500 */
-};
-
 char *tisp_awb_set_weight(int32_t bank, void *weights)
 {
     /* T40-AWB-WEIGHT: hand translation of OEM 0x34834: copy 225 B into the buffer that
@@ -69259,7 +69264,7 @@ int32_t *tisp_awb_get_zone(int32_t bank, int32_t dst_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034438 origin=fragment_seed original=tisp_awb_set_start */
-int32_t tisp_awb_set_start(uint32_t a0, uintptr_t a1)
+int32_t tisp_awb_set_start(uint32_t awb_bank, uintptr_t gain_addr)
 {
     /*
      * H2 (review-week-1030): hand translation of OEM tisp_awb_set_start (Eufy 0x339a8).
@@ -69269,10 +69274,10 @@ int32_t tisp_awb_set_start(uint32_t a0, uintptr_t a1)
      * jr.hb tail call and stored through unchecked pointers; an AWB context that the vendor AWB
      * chain has not set up yet is skipped (returns -1).
      */
-    uint8_t *ori = a0 ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
-    uint32_t *st = (uint32_t *)(uintptr_t)(const struct t40_awb_ori_words *)ori->conv_state;
-    const uint32_t *g = (const uint32_t *)a1;
-    uint8_t *bank = a0 ? NULL : (uint8_t *)(uintptr_t)tparams_day;   /* tparams_day[1] does not exist here */
+    uint8_t *ori = awb_bank ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
+    uint32_t *st = (uint32_t *)(uintptr_t)((const struct t40_awb_ori_words *)ori)->conv_state;
+    const uint32_t *g = (const uint32_t *)gain_addr;
+    uint8_t *bank = awb_bank ? NULL : (uint8_t *)(uintptr_t)tparams_day;   /* tparams_day[1] does not exist here */
 
     if (!g || !regtrace_is_kernel_ptr(st))
         return -1;
@@ -69286,7 +69291,7 @@ int32_t tisp_awb_set_start(uint32_t a0, uintptr_t a1)
         *(uint32_t *)(bank + 4428) = g[0];
         *(uint32_t *)(bank + 4432) = g[1];
     }
-    return (int32_t)tisp_awb_set_gain((uintptr_t)ori, a0 & 0xffU);
+    return (int32_t)tisp_awb_set_gain((uintptr_t)ori, awb_bank & 0xffU);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000344cc origin=model_output original=tisp_awb_set_mode */
@@ -69302,30 +69307,30 @@ int32_t tisp_awb_set_start(uint32_t a0, uintptr_t a1)
  * The lift addressed stMainAwbInterOri + 0x515c/0x5394 (a different object) for both channels.
  * Pointers of a not yet initialised AWB context are skipped (returns -1), as in tisp_awb_get_mode.
  */
-int32_t tisp_awb_set_mode(int32_t arg1, int32_t *arg2)
+int32_t tisp_awb_set_mode(int32_t awb_bank, int32_t *mode_attr)
 {
     static const uint16_t k[7][2] = {
         { 256, 256 }, { 351, 168 }, { 158, 433 }, { 205, 332 }, { 177, 400 }, { 312, 203 }, { 133, 477 },
     };
-    uint8_t *ori = arg1 ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
-    uint32_t *attr = arg1 ? tisp_wb_attr_sec : tisp_wb_attr_main;
-    uint8_t *mode_p = (uint8_t *)(uintptr_t)(const struct t40_awb_ori_words *)ori->mode_ptr;
-    uint16_t *gain_p = (uint16_t *)(uintptr_t)(const struct t40_awb_ori_words *)ori->gain_ptr;
-    uint8_t *upd_p = (uint8_t *)(uintptr_t)(const struct t40_awb_ori_words *)ori->upd_ptr;
-    const uint32_t *ref = (const uint32_t *)(uintptr_t)(const struct t40_awb_ori_words *)ori->ref_gain;
+    uint8_t *ori = awb_bank ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
+    uint32_t *attr = awb_bank ? tisp_wb_attr_sec : tisp_wb_attr_main;
+    uint8_t *mode_p = (uint8_t *)(uintptr_t)((const struct t40_awb_ori_words *)ori)->mode_ptr;
+    uint16_t *gain_p = (uint16_t *)(uintptr_t)((const struct t40_awb_ori_words *)ori)->gain_ptr;
+    uint8_t *upd_p = (uint8_t *)(uintptr_t)((const struct t40_awb_ori_words *)ori)->upd_ptr;
+    const uint32_t *ref = (const uint32_t *)(uintptr_t)((const struct t40_awb_ori_words *)ori)->ref_gain;
     uint32_t mode;
 
-    if (!arg2)
+    if (!mode_attr)
         return -1;
-    mode = (uint32_t)arg2[0];
+    mode = (uint32_t)mode_attr[0];
     if (mode >= 10) {
         isp_printf(2, "[%s %d] %s:%d::Can not support this mode!!!\n", "tisp_awb_set_mode", 3855, "tisp_awb_set_mode", 3855);
     } else if (mode == 0) {
         attr[0] = 0;
     } else if (mode == 1 || mode == 9) {
         attr[0] = mode;
-        attr[1] = (uint32_t)arg2[1];
-        attr[2] = (uint32_t)arg2[2];
+        attr[1] = (uint32_t)mode_attr[1];
+        attr[2] = (uint32_t)mode_attr[2];
     } else {
         if (!regtrace_is_kernel_ptr(ref))
             return -1;
