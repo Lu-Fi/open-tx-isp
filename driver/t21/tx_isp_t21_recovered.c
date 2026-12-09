@@ -13529,9 +13529,9 @@ static int32_t tx_isp_open_unlocked(int32_t arg1, void *arg2)
 {
 	/* file->private_data is the ISP device; the recovered body had
 	 * accidentally used the address of the field itself. */
-	void *dev = *(void **)((char *)arg2 + 0x70);
-	int32_t *ref = (int32_t *)((char *)dev + 0x108);
-	int32_t *link = (int32_t *)((char *)dev + 0x10c);
+	struct t21_isp_dev_view *dev = *(void **)((char *)arg2 + 0x70);
+	int32_t *ref = &dev->refcnt;
+	int32_t *link = &dev->active_link;
 	int32_t old_link;
 	int32_t result;
 
@@ -13545,7 +13545,7 @@ static int32_t tx_isp_open_unlocked(int32_t arg1, void *arg2)
 
 	/* Stock activate walk; on failure the modules activated so far are
 	 * slaked again (beyond vendor, see tx_isp_t21_open.h). */
-	result = t21_open_activate_modules((void *const *)((char *)dev + 0x2c),
+	result = t21_open_activate_modules((void *const *)dev->submods,
 					   16, t21_open_module_lookup);
 	if (result == 0)
 		*ref = 1;
@@ -14068,13 +14068,6 @@ int32_t tx_isp_release(int32_t param59, void *param60)
 /* /dev/tx-isp file-private anchor (file->private_data): the module table
  * starts at 0x2c, the open refcount at 0x108 and the selected OEM link
  * config at 0x10c. */
-struct t21_isp_dev_view {
-	u8 pad_submods[0x2c];
-	struct t21_subdev_view *submods[16];	/* 0x2c: 16 module slots */
-	u8 pad_refcnt[0x108 - 0x6c];
-	int32_t refcnt;				/* 0x108: open refcount */
-	int32_t active_link;			/* 0x10c: selected link config */
-};
 
 /* Slake half of the module-internal ops table (activate at +0, slake at +4). */
 struct t21_subdev_internal_ops_view {

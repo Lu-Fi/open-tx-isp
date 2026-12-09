@@ -316,4 +316,13 @@ struct t21_core_children_view {
 	const struct t21_sensor_subdev_view *child[16];	/* 0x38 */
 };
 _Static_assert(offsetof(struct t21_core_children_view, child) == 0x38, "t21_core_children_view");
+/* ISP device (file->private_data) */
+struct t21_subdev_view;
+struct t21_isp_dev_view {
+	u8 pad_submods[0x2c];
+	struct t21_subdev_view *submods[16];	/* 0x2c: 16 module slots */
+	u8 pad_refcnt[0x108 - 0x6c];
+	int32_t refcnt;				/* 0x108: open refcount */
+	int32_t active_link;			/* 0x10c: selected link config */
+};
 #endif
