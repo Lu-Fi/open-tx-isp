@@ -71,7 +71,7 @@
 #include "tx_isp_t31_awb_gwfb.h"	/* AWB study #1133 hooks (line-neutral, default off) */
 #include "include/tx_isp_device.h"
 #include "include/tx_libimp.h"
-
+#include "../include/tx_isp/tx_isp_lift_hint.h"
 #include "include/tx_isp_regmap.h"
 
 /* Forward declaration for exported ISP event callback array */
