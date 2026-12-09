@@ -856,7 +856,7 @@ struct t21_vic_irq_view {
     uint8_t pad_enabled[0x138 - 0x12c - sizeof(spinlock_t)];
     uint32_t enabled;                      /* 0x138: IRQ enabled flag */
 };
-
+#include "tx_isp_t21_views.h"
 struct t21_video_graph_view {
     uint8_t pad_subdevs[0x38];
     struct t21_sensor_subdev_view *subdevs[16];
@@ -9154,20 +9154,20 @@ int32_t vic_sensor_ops_sync_sensor_attr(struct t21_vic_subdev_view *sd,
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000251c origin=fragment_seed original=tx_vic_enable_irq */
 void tx_vic_enable_irq(void)
 {
-	void *vic = (void *)(uintptr_t)dump_vsd;
+	struct t21_vic_irq_view *vic = (void *)(uintptr_t)dump_vsd;
 	unsigned long flags = 0;
 	void (*enable)(void *);
 
 	if (!vic || (uintptr_t)vic >= 0xfffff001U)
 		return;
-	__private_spin_lock_irqsave((spinlock_t *)((char *)vic + 300), &flags);
-	if (*(uint32_t *)((char *)vic + 312) == 0) {
-		*(uint32_t *)((char *)vic + 312) = 1;
-		enable = *(void (**)(void *))((char *)vic + 132);
+	__private_spin_lock_irqsave(&vic->lock, &flags);
+	if (vic->enabled == 0) {
+		vic->enabled = 1;
+		enable = vic->enable_irq;
 		if (enable)
-			enable((char *)vic + 128);
+			enable(&vic->irq);
 	}
-	private_spin_unlock_irqrestore((spinlock_t *)((char *)vic + 300), flags);
+	private_spin_unlock_irqrestore(&vic->lock, flags);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000025e0 origin=model_output original=tx_vic_disable_irq */
@@ -9714,9 +9714,9 @@ int32_t subdev_sensor_ops_set_input(uintptr_t vin_ptr, uintptr_t input_ptr,
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000002e38 origin=model_output original=tx_isp_vin_activate_subdev */
 int tx_isp_vin_activate_subdev(void *param11)
 {
-    struct mutex *lock = (struct mutex *)((char *)param11 + 0xe8);
-    uint32_t *state = (uint32_t *)((char *)param11 + 0xf4);
-    uint32_t *counter = (uint32_t *)((char *)param11 + 0xf8);
+    struct mutex *lock = (struct mutex *)((struct t21_vin_view *)param11)->mlock;
+    uint32_t *state = (uint32_t *)&((struct t21_vin_view *)param11)->state;
+    uint32_t *counter = (uint32_t *)&((struct t21_vin_view *)param11)->refcnt;
 
     private_mutex_lock(lock);
     if (*state == 1)
@@ -11620,7 +11620,7 @@ int tx_isp_request_irq(struct platform_device *pdev, void *data)
 
 	irq = private_platform_get_irq(pdev, 0);
 	if (irq < 0) {
-		*(int *)data = 0;
+		((struct t21_irq_line_view *)data)->irq = 0;
 		return 0;
 	}
 
@@ -11629,13 +11629,13 @@ int tx_isp_request_irq(struct platform_device *pdev, void *data)
 	name = *(uint32_t *)pdev;
 	ret = private_request_threaded_irq(irq, isp_irq_handle, isp_irq_thread_handle, 8192, (const char *)name, data);
 	if (ret == 0) {
-		*(int *)((char *)data + 4) = (int)(uintptr_t)tx_isp_irq_line_enable;
-		*(int *)data = irq;
-		*(int *)((char *)data + 8) = (int)(uintptr_t)tx_isp_irq_line_disable;
+		((struct t21_irq_line_view *)data)->enable = (int)(uintptr_t)tx_isp_irq_line_enable;
+		((struct t21_irq_line_view *)data)->irq = irq;
+		((struct t21_irq_line_view *)data)->disable = (int)(uintptr_t)tx_isp_irq_line_disable;
 		tx_isp_irq_line_disable((uintptr_t)data);
 	} else {
 		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s[%d] Failed to request irq(%d).\n"), (uintptr_t)("tx_isp_request_irq"), (uintptr_t)(92), (uintptr_t)(irq));
-		*(int *)data = 0;
+		((struct t21_irq_line_view *)data)->irq = 0;
 		ret = -EFAULT;
 	}
 
@@ -13048,11 +13048,11 @@ int32_t sensor_hw_reset_disable(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009750 origin=model_output original=sensor_alloc_analog_gain */
 int32_t sensor_alloc_analog_gain(int32_t param38, int16_t *param39)
 {
-	void *core = (void *)(uintptr_t)g_ispcore;
-	void *sensor = *(void **)((char *)core + 0x120);
-	int32_t (*fn)(int32_t, int32_t, int32_t *) =
-		*(int32_t (**)(int32_t, int32_t, int32_t *))
-		((char *)sensor + 0x84);
+	struct t21_core_view *core = (void *)(uintptr_t)g_ispcore;
+	struct t21_core_sensor_view *sensor = core->sensor;
+	t21_gain_alloc_fn fn =
+		(t21_gain_alloc_fn)
+		sensor->alloc_analog_gain;
 	int32_t gain = 0;
 	int32_t result = fn(param38, 0x10, &gain);
 
@@ -13063,11 +13063,11 @@ int32_t sensor_alloc_analog_gain(int32_t param38, int16_t *param39)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009798 origin=model_output original=sensor_alloc_digital_gain */
 int32_t sensor_alloc_digital_gain(int32_t param40, void *param41)
 {
-	void *core = (void *)(uintptr_t)g_ispcore;
-	void *sensor = *(void **)((char *)core + 0x120);
-	int32_t (*fn)(int32_t, int32_t, int32_t *) =
-		*(int32_t (**)(int32_t, int32_t, int32_t *))
-		((char *)sensor + 0x88);
+	struct t21_core_view *core = (void *)(uintptr_t)g_ispcore;
+	struct t21_core_sensor_view *sensor = core->sensor;
+	t21_gain_alloc_fn fn =
+		(t21_gain_alloc_fn)
+		sensor->alloc_digital_gain;
 	int32_t gain = 0;
 	int32_t result = fn(param40, 0x10, &gain);
 
@@ -13078,10 +13078,10 @@ int32_t sensor_alloc_digital_gain(int32_t param40, void *param41)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000097e0 origin=model_output original=sensor_alloc_integration_time */
 int32_t sensor_alloc_integration_time(int16_t *param42)
 {
-	void *core = (void *)(uintptr_t)g_ispcore;
-	void *sensor = *(void **)((char *)core + 0x120);
-	uint32_t min_time = *(uint16_t *)((char *)sensor + 106);
-	int32_t max_time = (int32_t)*(uint16_t *)((char *)sensor + 108) - 1;
+	struct t21_core_view *core = (void *)(uintptr_t)g_ispcore;
+	struct t21_core_sensor_view *sensor = core->sensor;
+	uint32_t min_time = sensor->min_integration_time;
+	int32_t max_time = (int32_t)sensor->max_integration_time - 1;
 
 	if ((uint32_t)(uint16_t)*param42 < min_time)
 		*param42 = (int16_t)min_time;
@@ -29458,12 +29458,12 @@ noinline int32_t system_reg_read(uint32_t offset)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000335bc origin=fragment_seed original=tx_isp_enable_irq */
 int32_t tx_isp_enable_irq(uintptr_t param147)
 {
-	spinlock_t *lock = (spinlock_t *)(param147 + 0x80);
+	spinlock_t *lock = (spinlock_t *)&((struct t21_irq_hook_view *)param147)->lock_word;
 	unsigned long flags = 0;
 	void (*callback)(spinlock_t *, unsigned long);
 
 	__private_spin_lock_irqsave(lock, &flags);
-	callback = *(void (**)(spinlock_t *, unsigned long))(param147 + 0x84);
+	callback = ((struct t21_irq_hook_view *)param147)->enable;
 	if (callback)
 		callback(lock, flags);
 	private_spin_unlock_irqrestore(lock, flags);
@@ -29474,13 +29474,13 @@ int32_t tx_isp_enable_irq(uintptr_t param147)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000033628 origin=fragment_seed original=tx_isp_disable_irq */
 int32_t tx_isp_disable_irq(uintptr_t param148)
 {
-	spinlock_t *lock = (spinlock_t *)(param148 + 0x80);
+	spinlock_t *lock = (spinlock_t *)&((struct t21_irq_hook_view *)param148)->lock_word;
 	unsigned long flags = 0;
 	void (*callback)(spinlock_t *, unsigned long);
 
 	__private_spin_lock_irqsave(lock, &flags);
-	if (*(uintptr_t *)(param148 + 0x84)) {
-		callback = *(void (**)(spinlock_t *, unsigned long))(param148 + 0x88);
+	if (((struct t21_irq_hook_view *)param148)->enable) {
+		callback = ((struct t21_irq_hook_view *)param148)->disable;
 		callback(lock, flags);
 	}
 	private_spin_unlock_irqrestore(lock, flags);
