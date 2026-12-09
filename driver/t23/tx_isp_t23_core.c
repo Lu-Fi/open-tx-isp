@@ -28922,19 +28922,19 @@ vic_sensor_ops_ioctl0xe4:
     a1 = *(uint16_t *)((char *)s0 + 20);
     s1 = s1 + 1;
 
-vic_sensor_ops_ioctl0x124:
-    v0 = 10;
+    do {
+        v0 = 10;
 
-    s0 = s0 + 2;
-    if (s1 != v0) { goto vic_sensor_ops_ioctl0xe4; }
+        s0 = s0 + 2;
+        if (s1 != v0) { goto vic_sensor_ops_ioctl0xe4; }
 
-    v0 = 0;
-    goto vic_sensor_ops_ioctl0x1b4;
+        v0 = 0;
+        goto vic_sensor_ops_ioctl0x1b4;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_gpio_direction_output)(*(uint16_t *)((char *)(s0) + 0));
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_gpio_direction_output)(*(uint16_t *)((char *)(s0) + 0));
 
-    s1 = s1 + 1;
-    if (v0 >= 0) { goto vic_sensor_ops_ioctl0x124; }
+        s1 = s1 + 1;
+    } while (LIFT_UNLIKELY(v0 >= 0));
 
     v0 = -1;
     goto vic_sensor_ops_ioctl0x1b4;
@@ -32563,23 +32563,23 @@ static int32_t apical_isp_autozoom_s_attr_isra_28(uintptr_t a0)
     v1 = 0;
     a3 = 3;
 
-apical_isp_autozoom_s_attr_isra_280xac:
-    /* asm: 5ef4:	54c3000b 	bnel	a2,v1,5f24 <apical_isp_autozoom_s_attr.isra.28+0xdc> */
+    do {
+        /* asm: 5ef4:	54c3000b 	bnel	a2,v1,5f24 <apical_isp_autozoom_s_attr.isra.28+0xdc> */
 
-    *(uint32_t *)((char *)v0 + 40) = 0;
-    *(uint32_t *)((char *)v0 + 40) = t0;
-    *(uint32_t *)((char *)v0 + 52) = t1;
-    *(uint32_t *)((char *)v0 + 64) = t2;
-    *(uint32_t *)((char *)v0 + 76) = t3;
-    *(uint32_t *)((char *)v0 + 88) = t4;
-    *(uint32_t *)((char *)v0 + 16) = t5;
-    *(uint32_t *)((char *)v0 + 28) = t6;
-    *(uint32_t *)((char *)v0 + 4) = t7;
-    a0 = a2;
-    v1 = v1 + 1;
+        *(uint32_t *)((char *)v0 + 40) = 0;
+        *(uint32_t *)((char *)v0 + 40) = t0;
+        *(uint32_t *)((char *)v0 + 52) = t1;
+        *(uint32_t *)((char *)v0 + 64) = t2;
+        *(uint32_t *)((char *)v0 + 76) = t3;
+        *(uint32_t *)((char *)v0 + 88) = t4;
+        *(uint32_t *)((char *)v0 + 16) = t5;
+        *(uint32_t *)((char *)v0 + 28) = t6;
+        *(uint32_t *)((char *)v0 + 4) = t7;
+        a0 = a2;
+        v1 = v1 + 1;
 
-    v0 = v0 + 4;
-    if (v1 != a3) { goto apical_isp_autozoom_s_attr_isra_280xac; }
+        v0 = v0 + 4;
+    } while (LIFT_UNLIKELY(v1 != a3));
 
     local_10 = a0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_s_autozoom_control)(0, &local_10);
@@ -35244,19 +35244,19 @@ static int isp_frame_done_wait(int timeout_ms, uint64_t *frame_count)
     s5 = (uintptr_t *)&prepare_to_wait;
     s4 = (uintptr_t *)&schedule_timeout;
 
-isp_frame_done_wait0x74:
-    prepare_to_wait((void *)(uintptr_t)s1, (void *)(uintptr_t)&local_10, 1);
+    do {
+        prepare_to_wait((void *)(uintptr_t)s1, (void *)(uintptr_t)&local_10, 1);
 
-    v1 = *(uint32_t *)((char *)((char *)&frame_done_cond));
-    v0 = 1;
+        v1 = *(uint32_t *)((char *)((char *)&frame_done_cond));
+        v0 = 1;
 
-    if (v1 == v0) { goto isp_frame_done_wait0xd4; }
+        if (v1 == v0) { goto isp_frame_done_wait0xd4; }
 
-    s0 = -512;
-    v0 = (uintptr_t *)schedule_timeout(-512);
+        s0 = -512;
+        v0 = (uintptr_t *)schedule_timeout(-512);
 
-    s0 = v0;
-    if (v0 != 0) { goto isp_frame_done_wait0x74; }
+        s0 = v0;
+    } while (LIFT_UNLIKELY(v0 != 0));
 
 isp_frame_done_wait0xc4:
     s0 = *(uint32_t *)((char *)((char *)&frame_done_cond));
@@ -38922,18 +38922,18 @@ proc_ivdc_writel0x320:
     local_54 = v0;
     v0 = s8;
 
-proc_ivdc_writel0x3d0:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_wait_for_completion_interruptible)(local_50);
+    do {
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_wait_for_completion_interruptible)(local_50);
 
-    int _bc_v0_74 = v0 >= 0;
-    v0 = local_54;
-    if (_bc_v0_74) { goto proc_ivdc_writel0x458; }
+        int _bc_v0_74 = v0 >= 0;
+        v0 = local_54;
+        if (_bc_v0_74) { goto proc_ivdc_writel0x458; }
 
-    s7 = s7 - 1;
-    msleep(1);
+        s7 = s7 - 1;
+        msleep(1);
 
-    v0 = (uintptr_t *)&private_wait_for_completion_interruptible;
-    if (s7 != 0) { goto proc_ivdc_writel0x3d0; }
+        v0 = (uintptr_t *)&private_wait_for_completion_interruptible;
+    } while (LIFT_UNLIKELY(s7 != 0));
 
     v0 = (uintptr_t *)simple_strtoull((const char *)(uint32_t *)1, (void *)(uintptr_t)&LC52, a2);
 
@@ -40572,22 +40572,22 @@ isp_framesource_show0x2a8:
     s3 = 0;
     v1 = 64;
 
-isp_framesource_show0x398:
-    v0 = *(uint32_t *)((char *)s0 + 0);
+    do {
+        v0 = *(uint32_t *)((char *)s0 + 0);
 
-    a2 = s3;
-    if (LIFT_LIKELY(v0 != 0)) {
+        a2 = s3;
+        if (LIFT_LIKELY(v0 != 0)) {
 
-        local_28 = v1;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_seq_printf)(s1, s8);
+            local_28 = v1;
+            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)private_seq_printf)(s1, s8);
 
-        v1 = local_28;
+            v1 = local_28;
 
-    }
-    s3 = s3 + 1;
+        }
+        s3 = s3 + 1;
 
-    s0 = s0 + 4;
-    if (s3 != v1) { goto isp_framesource_show0x398; }
+        s0 = s0 + 4;
+    } while (LIFT_UNLIKELY(s3 != v1));
 
     s5 = s5 + 1;
     goto isp_framesource_show0x70;
@@ -50041,18 +50041,18 @@ Tiziano_awb_fpga0x6e4:
     v1 = a1;
     t0 = t0 - 24764;
 
-Tiziano_awb_fpga0x760:
-    t1 = *(uint32_t *)((char *)v0 + 4);
-    v0 = v0 + 4;
-    *(uint32_t *)((char *)v0 + -4) = t1;
-    t1 = *(uint32_t *)((char *)a0 + 4);
-    v1 = v1 + 4;
-    *(uint32_t *)((char *)a0 + 0) = t1;
-    t1 = *(uint32_t *)((char *)v1 + 0);
-    a0 = a0 + 4;
+    do {
+        t1 = *(uint32_t *)((char *)v0 + 4);
+        v0 = v0 + 4;
+        *(uint32_t *)((char *)v0 + -4) = t1;
+        t1 = *(uint32_t *)((char *)a0 + 4);
+        v1 = v1 + 4;
+        *(uint32_t *)((char *)a0 + 0) = t1;
+        t1 = *(uint32_t *)((char *)v1 + 0);
+        a0 = a0 + 4;
 
-    *(uint32_t *)((char *)v1 + -4) = t1;
-    if (v0 != t0) { goto Tiziano_awb_fpga0x760; }
+        *(uint32_t *)((char *)v1 + -4) = t1;
+    } while (LIFT_UNLIKELY(v0 != t0));
 
     v0 = local_50;
     t2 = (uintptr_t)&_awb_ct;
@@ -50080,28 +50080,28 @@ Tiziano_awb_fpga0x760:
     t5 = 0;
     t7 = 15;
 
-Tiziano_awb_fpga0x7e4:
-    t1 = t9 + (uintptr_t)t6;
-    t8 = a3 + t1;
+    do {
+        t1 = t9 + (uintptr_t)t6;
+        t8 = a3 + t1;
 
-    t8 = *(uint32_t *)((char *)t8 + 0);
-    v0 = v0 + 1;
-    s3 = (uintptr_t)v0 * t8;
-    t8 = a2 + t1;
-    t1 = a1 + t1;
-    t8 = *(uint32_t *)((char *)t8 + 0);
-    t1 = *(uint32_t *)((char *)t1 + 0);
-    t5 = s3 + t5;
-    s3 = (uintptr_t)v0 * t8;
-    t8 = (uintptr_t)v0 * t1;
-    a0 = a0 + (uintptr_t)v0;
-    t4 = (uintptr_t)s3 + (uintptr_t)t4;
-    v1 = v1 + (uintptr_t)v0;
-    t3 = t8 + (uintptr_t)t3;
-    t0 = (uintptr_t)t0 + (uintptr_t)v0;
+        t8 = *(uint32_t *)((char *)t8 + 0);
+        v0 = v0 + 1;
+        s3 = (uintptr_t)v0 * t8;
+        t8 = a2 + t1;
+        t1 = a1 + t1;
+        t8 = *(uint32_t *)((char *)t8 + 0);
+        t1 = *(uint32_t *)((char *)t1 + 0);
+        t5 = s3 + t5;
+        s3 = (uintptr_t)v0 * t8;
+        t8 = (uintptr_t)v0 * t1;
+        a0 = a0 + (uintptr_t)v0;
+        t4 = (uintptr_t)s3 + (uintptr_t)t4;
+        v1 = v1 + (uintptr_t)v0;
+        t3 = t8 + (uintptr_t)t3;
+        t0 = (uintptr_t)t0 + (uintptr_t)v0;
 
-    t6 = t6 + 4;
-    if (v0 != t7) { goto Tiziano_awb_fpga0x7e4; }
+        t6 = t6 + 4;
+    } while (LIFT_UNLIKELY(v0 != t7));
 
     v0 = a0 >> 1;
     t5 = v0 + t5;
@@ -50138,17 +50138,17 @@ Tiziano_awb_fpga0x880:
     v1 = 60;
     v0 = 0;
 
-Tiziano_awb_fpga0x898:
-    a0 = a3 + (uintptr_t)v0;
+    do {
+        a0 = a3 + (uintptr_t)v0;
 
-    *(uint32_t *)((char *)a0 + 0) = t2;
-    a0 = a2 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a0 + 0) = t1;
-    a0 = a1 + (uintptr_t)v0;
-    v0 = v0 + 4;
+        *(uint32_t *)((char *)a0 + 0) = t2;
+        a0 = a2 + (uintptr_t)v0;
+        *(uint32_t *)((char *)a0 + 0) = t1;
+        a0 = a1 + (uintptr_t)v0;
+        v0 = v0 + 4;
 
-    *(uint32_t *)((char *)a0 + 0) = t0;
-    if (v0 != v1) { goto Tiziano_awb_fpga0x898; }
+        *(uint32_t *)((char *)a0 + 0) = t0;
+    } while (LIFT_UNLIKELY(v0 != v1));
 
     *(uint32_t *)((char *)&sclk_name + -24760) = 0;
 
@@ -50492,16 +50492,16 @@ JZ_Isp_Awb0xec:
     a1 = 0;
     t6 = 16;
 
-JZ_Isp_Awb0x148:
-    a3 = (uintptr_t)t4 + (uintptr_t)a1;
+    do {
+        a3 = (uintptr_t)t4 + (uintptr_t)a1;
 
-    t7 = *(uint32_t *)((char *)a3 + 0);
-    a3 = *(uint32_t *)((char *)v0 + 8);
-    a3 = (uintptr_t)a3 + (uintptr_t)a1;
-    a1 = a1 + 4;
+        t7 = *(uint32_t *)((char *)a3 + 0);
+        a3 = *(uint32_t *)((char *)v0 + 8);
+        a3 = (uintptr_t)a3 + (uintptr_t)a1;
+        a1 = a1 + 4;
 
-    *(uint32_t *)((char *)a3 + 0) = t7;
-    if (a1 != t6) { goto JZ_Isp_Awb0x148; }
+        *(uint32_t *)((char *)a3 + 0) = t7;
+    } while (LIFT_UNLIKELY(a1 != t6));
 
 JZ_Isp_Awb0x164:
     a2 = a0 < a2;
@@ -50522,25 +50522,25 @@ JZ_Isp_Awb0x174:
     s4 = (uintptr_t)a0 - (uintptr_t)a3;
     t9 = 16;
 
-JZ_Isp_Awb0x19c:
-    a1 = t8 + (uintptr_t)t4;
+    do {
+        a1 = t8 + (uintptr_t)t4;
 
-    a1 = *(uint32_t *)((char *)a1 + 0);
-    a3 = t7 + (uintptr_t)t4;
-    a3 = *(uint32_t *)((char *)a3 + 0);
-    a3 = (uintptr_t)a3 - (uintptr_t)a1;
+        a1 = *(uint32_t *)((char *)a1 + 0);
+        a3 = t7 + (uintptr_t)t4;
+        a3 = *(uint32_t *)((char *)a3 + 0);
+        a3 = (uintptr_t)a3 - (uintptr_t)a1;
 
-    /* asm: 1f9a0:	70f40000 	madd	a3,s4 */
+        /* asm: 1f9a0:	70f40000 	madd	a3,s4 */
 
-    t6 = *(uint32_t *)((char *)v0 + 8);
-    t6 = (uintptr_t)t6 + (uintptr_t)t4;
+        t6 = *(uint32_t *)((char *)v0 + 8);
+        t6 = (uintptr_t)t6 + (uintptr_t)t4;
 
-    /* asm: 1f9b0:	00a3001b 	divu	zero,a1,v1 */
+        /* asm: 1f9b0:	00a3001b 	divu	zero,a1,v1 */
 
-    t4 = t4 + 4;
+        t4 = t4 + 4;
 
-    *(uint32_t *)((char *)t6 + 0) = a1;
-    if (t4 != t9) { goto JZ_Isp_Awb0x19c; }
+        *(uint32_t *)((char *)t6 + 0) = a1;
+    } while (LIFT_UNLIKELY(t4 != t9));
 
     goto JZ_Isp_Awb0x164;
 
@@ -50550,16 +50550,16 @@ JZ_Isp_Awb0x19c:
     a1 = 0;
     t6 = 16;
 
-JZ_Isp_Awb0x1f8:
-    a3 = (uintptr_t)t4 + (uintptr_t)a1;
+    do {
+        a3 = (uintptr_t)t4 + (uintptr_t)a1;
 
-    t7 = *(uint32_t *)((char *)a3 + 0);
-    a3 = *(uint32_t *)((char *)v0 + 8);
-    a3 = (uintptr_t)a3 + (uintptr_t)a1;
-    a1 = a1 + 4;
+        t7 = *(uint32_t *)((char *)a3 + 0);
+        a3 = *(uint32_t *)((char *)v0 + 8);
+        a3 = (uintptr_t)a3 + (uintptr_t)a1;
+        a1 = a1 + 4;
 
-    *(uint32_t *)((char *)a3 + 0) = t7;
-    if (a1 != t6) { goto JZ_Isp_Awb0x1f8; }
+        *(uint32_t *)((char *)a3 + 0) = t7;
+    } while (LIFT_UNLIKELY(a1 != t6));
 
     goto JZ_Isp_Awb0x164;
 
@@ -50573,25 +50573,25 @@ JZ_Isp_Awb0x21c:
     t7 = (uintptr_t)a0 - (uintptr_t)t0;
     t9 = 16;
 
-JZ_Isp_Awb0x23c:
-    a2 = t8 + (uintptr_t)t4;
+    do {
+        a2 = t8 + (uintptr_t)t4;
 
-    a2 = *(uint32_t *)((char *)a2 + 0);
-    a3 = (uintptr_t)t6 + (uintptr_t)t4;
-    a3 = *(uint32_t *)((char *)a3 + 0);
-    a3 = (uintptr_t)a3 - (uintptr_t)a2;
+        a2 = *(uint32_t *)((char *)a2 + 0);
+        a3 = (uintptr_t)t6 + (uintptr_t)t4;
+        a3 = *(uint32_t *)((char *)a3 + 0);
+        a3 = (uintptr_t)a3 - (uintptr_t)a2;
 
-    /* asm: 1fa40:	70ef0000 	madd	a3,t7 */
+        /* asm: 1fa40:	70ef0000 	madd	a3,t7 */
 
-    t5 = *(uint32_t *)((char *)v0 + 8);
-    t5 = t5 + (uintptr_t)t4;
+        t5 = *(uint32_t *)((char *)v0 + 8);
+        t5 = t5 + (uintptr_t)t4;
 
-    /* asm: 1fa50:	00c3001b 	divu	zero,a2,v1 */
+        /* asm: 1fa50:	00c3001b 	divu	zero,a2,v1 */
 
-    t4 = t4 + 4;
+        t4 = t4 + 4;
 
-    *(uint32_t *)((char *)t5 + 0) = a2;
-    if (t4 != t9) { goto JZ_Isp_Awb0x23c; }
+        *(uint32_t *)((char *)t5 + 0) = a2;
+    } while (LIFT_UNLIKELY(t4 != t9));
 
     a2 = t1;
 
@@ -50626,16 +50626,16 @@ JZ_Isp_Awb0x2cc:
     v1 = 0;
     a1 = 16;
 
-JZ_Isp_Awb0x2d4:
-    a0 = t6 + v1;
+    do {
+        a0 = t6 + v1;
 
-    a2 = *(uint32_t *)((char *)a0 + 0);
-    a0 = *(uint32_t *)((char *)v0 + 8);
-    a0 = a0 + v1;
-    v1 = v1 + 4;
+        a2 = *(uint32_t *)((char *)a0 + 0);
+        a0 = *(uint32_t *)((char *)v0 + 8);
+        a0 = a0 + v1;
+        v1 = v1 + 4;
 
-    *(uint32_t *)((char *)a0 + 0) = a2;
-    if (v1 != a1) { goto JZ_Isp_Awb0x2d4; }
+        *(uint32_t *)((char *)a0 + 0) = a2;
+    } while (LIFT_UNLIKELY(v1 != a1));
 
     /* asm: 1fadc:	5160001e 	beqzl	t3,1fb58 <JZ_Isp_Awb+0x36c> */
 
@@ -50689,16 +50689,16 @@ JZ_Isp_Awb0x31c:
     v1 = 0;
     a2 = 16;
 
-JZ_Isp_Awb0x384:
-    a0 = a1 + v1;
+    do {
+        a0 = a1 + v1;
 
-    a3 = *(uint32_t *)((char *)a0 + 0);
-    a0 = *(uint32_t *)((char *)v0 + 8);
-    a0 = a0 + v1;
-    v1 = v1 + 4;
+        a3 = *(uint32_t *)((char *)a0 + 0);
+        a0 = *(uint32_t *)((char *)v0 + 8);
+        a0 = a0 + v1;
+        v1 = v1 + 4;
 
-    *(uint32_t *)((char *)a0 + 0) = a3;
-    if (v1 != a2) { goto JZ_Isp_Awb0x384; }
+        *(uint32_t *)((char *)a0 + 0) = a3;
+    } while (LIFT_UNLIKELY(v1 != a2));
 
     v1 = *(uint32_t *)((char *)v0 + 12);
 
@@ -50713,16 +50713,16 @@ JZ_Isp_Awb0x3ac:
     a3 = 0;
     t4 = 16;
 
-JZ_Isp_Awb0x3c4:
-    t1 = t2 + (uintptr_t)a3;
+    do {
+        t1 = t2 + (uintptr_t)a3;
 
-    t5 = *(uint32_t *)((char *)t1 + 0);
-    t1 = *(uint32_t *)((char *)v0 + 8);
-    t1 = t1 + (uintptr_t)a3;
-    a3 = a3 + 4;
+        t5 = *(uint32_t *)((char *)t1 + 0);
+        t1 = *(uint32_t *)((char *)v0 + 8);
+        t1 = t1 + (uintptr_t)a3;
+        a3 = a3 + 4;
 
-    *(uint32_t *)((char *)t1 + 0) = t5;
-    if (a3 != t4) { goto JZ_Isp_Awb0x3c4; }
+        *(uint32_t *)((char *)t1 + 0) = t5;
+    } while (LIFT_UNLIKELY(a3 != t4));
 
     t1 = *(uint32_t *)((char *)v0 + 12);
     a3 = 256;
@@ -59163,22 +59163,22 @@ tiziano_defog_init0x230:
 
     *(uint32_t *)((char *)((char *)&tparams + 0x1e04)) = v0;
 
-tiziano_defog_init0x250:
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t0 = v0 < a1;
+    do {
+        v1 = *(uint32_t *)((char *)a0 + 0);
+        t0 = v0 < a1;
 
-    v1 = a2 + v1;
-    if (LIFT_LIKELY(t0 == 0)) {
+        v1 = a2 + v1;
+        if (LIFT_LIKELY(t0 == 0)) {
 
-        v1 = v1 + 1;
+            v1 = v1 + 1;
 
-    }
-    a1 = a1 + 1;
+        }
+        a1 = a1 + 1;
 
-    *(uint32_t *)((char *)a0 + 4) = v1;
+        *(uint32_t *)((char *)a0 + 4) = v1;
 
-    a0 = a0 + 4;
-    if (a1 != a3) { goto tiziano_defog_init0x250; }
+        a0 = a0 + 4;
+    } while (LIFT_UNLIKELY(a1 != a3));
 
 tiziano_defog_init0x274:
     v0 = 1280;
@@ -59249,22 +59249,22 @@ tiziano_defog_init0x354:
 
     *(uint32_t *)((char *)s0 + 4) = v0;
 
-tiziano_defog_init0x374:
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t0 = v0 < a1;
+    do {
+        v1 = *(uint32_t *)((char *)a0 + 0);
+        t0 = v0 < a1;
 
-    v1 = a2 + v1;
-    if (LIFT_LIKELY(t0 == 0)) {
+        v1 = a2 + v1;
+        if (LIFT_LIKELY(t0 == 0)) {
 
-        v1 = v1 + 1;
+            v1 = v1 + 1;
 
-    }
-    a1 = a1 + 1;
+        }
+        a1 = a1 + 1;
 
-    *(uint32_t *)((char *)a0 + 4) = v1;
+        *(uint32_t *)((char *)a0 + 4) = v1;
 
-    a0 = a0 + 4;
-    if (a1 != a3) { goto tiziano_defog_init0x374; }
+        a0 = a0 + 4;
+    } while (LIFT_UNLIKELY(a1 != a3));
 
 tiziano_defog_init0x398:
     v0 = 917504;
@@ -64751,15 +64751,15 @@ tisp_ae0_get_hist0x1cc:
     v0 = (uintptr_t)s1 + (uintptr_t)v0;
     s1 = 0;
 
-tisp_ae0_get_hist0x20c:
-    a0 = v1 << 2;
-    a0 = s4 + a0;
+    do {
+        a0 = v1 << 2;
+        a0 = s4 + a0;
 
-    a0 = *(uint32_t *)((char *)a0 + 5400);
-    v1 = v1 + 1;
+        a0 = *(uint32_t *)((char *)a0 + 5400);
+        v1 = v1 + 1;
 
-    s1 = s1 + a0;
-    if (v1 != a1) { goto tisp_ae0_get_hist0x20c; }
+        s1 = s1 + a0;
+    } while (LIFT_UNLIKELY(v1 != a1));
 
     *(uint32_t *)((char *)s0 + 1040) = s1;
     s1 = (uintptr_t)v0 + (uintptr_t)s1;
@@ -64783,17 +64783,17 @@ tisp_ae0_get_hist0x20c:
     a1 = (uint32_t *)&fix_point_mult2;
     s8 = (uintptr_t)&fix_point_div;
 
-tisp_ae0_get_hist0x268:
-    local_18 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2)(0, a1, *(uint32_t *)((char *)(s4) + 1028), 0);
+    do {
+        local_18 = a1;
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2)(0, a1, *(uint32_t *)((char *)(s4) + 1028), 0);
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div)(0);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)fix_point_div)(0);
 
-    *(uint32_t *)((char *)s4 + 1028) = v0;
-    s4 = s4 + 4;
+        *(uint32_t *)((char *)s4 + 1028) = v0;
+        s4 = s4 + 4;
 
-    a1 = local_18;
-    if (s4 != s5) { goto tisp_ae0_get_hist0x268; }
+        a1 = local_18;
+    } while (LIFT_UNLIKELY(s4 != s5));
 
     v1 = *(uint32_t *)((char *)s0 + 1040);
     v0 = 65535;
@@ -65674,21 +65674,21 @@ static int64_t ae0_tune2(uintptr_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3, 
     local_bc = a1;
     v1 = 40;
 
-ae0_tune20x254:
-    a1 = t7 + (uintptr_t)v0;
+    do {
+        a1 = t7 + (uintptr_t)v0;
 
-    a1 = *(uint32_t *)((char *)a1 + 0);
-    a0 = (uintptr_t *)&local_48;
-    a0 = a0 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a0 + 0) = a1;
-    a1 = (uintptr_t)t6 + (uintptr_t)v0;
-    a0 = (uintptr_t *)&local_20;
-    a1 = *(uint32_t *)((char *)a1 + 0);
-    a0 = a0 + (uintptr_t)v0;
-    v0 = v0 + 4;
+        a1 = *(uint32_t *)((char *)a1 + 0);
+        a0 = (uintptr_t *)&local_48;
+        a0 = a0 + (uintptr_t)v0;
+        *(uint32_t *)((char *)a0 + 0) = a1;
+        a1 = (uintptr_t)t6 + (uintptr_t)v0;
+        a0 = (uintptr_t *)&local_20;
+        a1 = *(uint32_t *)((char *)a1 + 0);
+        a0 = a0 + (uintptr_t)v0;
+        v0 = v0 + 4;
 
-    *(uint32_t *)((char *)a0 + 0) = a1;
-    if (v0 != v1) { goto ae0_tune20x254; }
+        *(uint32_t *)((char *)a0 + 0) = a1;
+    } while (LIFT_UNLIKELY(v0 != v1));
 
     a0 = *(uint32_t *)((char *)t1 + 0);
     v1 = 1;
@@ -65701,41 +65701,41 @@ ae0_tune20x254:
     t5 = t2 + 40;
     a3 = 1;
 
-ae0_tune20x2a4:
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    v0 = *(uint32_t *)((char *)t1 + 4);
-    a2 = *(uint32_t *)((char *)a1 + 0);
-    t6 = *(uint32_t *)((char *)t1 + 8);
-    a2 = (uintptr_t)v0 * a2;
-    v0 = (uintptr_t)v0 * v1;
-    a2 = a2 >> 7;
-    v1 = (uintptr_t)v0 >> 7;
-    v0 = *(uint32_t *)((char *)t2 + 0);
-    *(uint32_t *)((char *)a1 + 0) = a2;
-    v0 = (uintptr_t)v0 * (uintptr_t)t6;
-    v0 = v1 * (uintptr_t)v0;
-    v0 = (uintptr_t)v0 >> 14;
+    do {
+        v1 = *(uint32_t *)((char *)a0 + 0);
+        v0 = *(uint32_t *)((char *)t1 + 4);
+        a2 = *(uint32_t *)((char *)a1 + 0);
+        t6 = *(uint32_t *)((char *)t1 + 8);
+        a2 = (uintptr_t)v0 * a2;
+        v0 = (uintptr_t)v0 * v1;
+        a2 = a2 >> 7;
+        v1 = (uintptr_t)v0 >> 7;
+        v0 = *(uint32_t *)((char *)t2 + 0);
+        *(uint32_t *)((char *)a1 + 0) = a2;
+        v0 = (uintptr_t)v0 * (uintptr_t)t6;
+        v0 = v1 * (uintptr_t)v0;
+        v0 = (uintptr_t)v0 >> 14;
 
-    *(uint32_t *)((char *)a0 + 0) = v0;
-    if (LIFT_LIKELY(a2 == 0)) {
+        *(uint32_t *)((char *)a0 + 0) = v0;
+        if (LIFT_LIKELY(a2 == 0)) {
 
-        *(uint32_t *)((char *)a1 + 0) = a3;
+            *(uint32_t *)((char *)a1 + 0) = a3;
 
-    }
-    /* asm: 45ac4:	50400001 	beqzl	v0,45acc <ae0_tune2+0x2ec> */
+        }
+        /* asm: 45ac4:	50400001 	beqzl	v0,45acc <ae0_tune2+0x2ec> */
 
-    *(uint32_t *)((char *)a0 + 0) = a3;
-    v0 = *(uint32_t *)((char *)a1 + 0);
-    t2 = t2 + 4;
-    *(uint32_t *)((char *)t4 + 0) = v0;
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    a1 = a1 + 4;
-    *(uint32_t *)((char *)t3 + 0) = v0;
-    a0 = a0 + 4;
-    t4 = t4 + 4;
+        *(uint32_t *)((char *)a0 + 0) = a3;
+        v0 = *(uint32_t *)((char *)a1 + 0);
+        t2 = t2 + 4;
+        *(uint32_t *)((char *)t4 + 0) = v0;
+        v0 = *(uint32_t *)((char *)a0 + 0);
+        a1 = a1 + 4;
+        *(uint32_t *)((char *)t3 + 0) = v0;
+        a0 = a0 + 4;
+        t4 = t4 + 4;
 
-    t3 = t3 + 4;
-    if (t2 != t5) { goto ae0_tune20x2a4; }
+        t3 = t3 + 4;
+    } while (LIFT_UNLIKELY(t2 != t5));
 
     v0 = s6 + 4;
 
@@ -65746,21 +65746,21 @@ ae0_tune20x318:
 ae0_tune20x320:
     v1 = 40;
 
-ae0_tune20x324:
-    a1 = (uint32_t *)&local_48;
-    a1 = a1 + (uintptr_t)v0;
+    do {
+        a1 = (uint32_t *)&local_48;
+        a1 = a1 + (uintptr_t)v0;
 
-    a1 = *(uint32_t *)((char *)a1 + 0);
-    a0 = (uintptr_t)t4 + (uintptr_t)v0;
-    *(uint32_t *)((char *)a0 + 0) = a1;
-    a1 = (uint32_t *)&local_20;
-    a1 = a1 + (uintptr_t)v0;
-    a1 = *(uint32_t *)((char *)a1 + 0);
-    a0 = (uintptr_t)t3 + (uintptr_t)v0;
-    v0 = v0 + 4;
+        a1 = *(uint32_t *)((char *)a1 + 0);
+        a0 = (uintptr_t)t4 + (uintptr_t)v0;
+        *(uint32_t *)((char *)a0 + 0) = a1;
+        a1 = (uint32_t *)&local_20;
+        a1 = a1 + (uintptr_t)v0;
+        a1 = *(uint32_t *)((char *)a1 + 0);
+        a0 = (uintptr_t)t3 + (uintptr_t)v0;
+        v0 = v0 + 4;
 
-    *(uint32_t *)((char *)a0 + 0) = a1;
-    if (v0 != v1) { goto ae0_tune20x324; }
+        *(uint32_t *)((char *)a0 + 0) = a1;
+    } while (LIFT_UNLIKELY(v0 != v1));
 
     v0 = s6 + 4;
     goto ae0_tune20x318;
@@ -65821,15 +65821,15 @@ ae0_tune20x3b0:
     a0 = 0;
     a2 = 15;
 
-ae0_tune20x3e4:
-    a3 = *(uint32_t *)((char *)s6 + 0);
-    v0 = v0 + 1;
-    t0 = (uintptr_t)v0 * a3;
-    a1 = a1 + (uintptr_t)v0;
-    a0 = t0 + a0;
+    do {
+        a3 = *(uint32_t *)((char *)s6 + 0);
+        v0 = v0 + 1;
+        t0 = (uintptr_t)v0 * a3;
+        a1 = a1 + (uintptr_t)v0;
+        a0 = t0 + a0;
 
-    s6 = s6 + 4;
-    if (v0 != a2) { goto ae0_tune20x3e4; }
+        s6 = s6 + 4;
+    } while (LIFT_UNLIKELY(v0 != a2));
 
     /* asm: 45be0:	0085001b 	divu	zero,a0,a1 */
 
@@ -67773,28 +67773,28 @@ static int32_t tisp_ae1_expt(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t
     local_10 = s4;
     a2 = 1;
 
-tisp_ae1_expt0x90:
-    a1 = *(uint32_t *)((char *)s5 + 0);
+    do {
+        a1 = *(uint32_t *)((char *)s5 + 0);
 
-    int _bc_a1_7 = a1 != a2;
-    a1 = *(uint32_t *)((char *)(a0) + 0);
-    if (LIFT_LIKELY(!_bc_a1_7)) {
+        int _bc_a1_7 = a1 != a2;
+        a1 = *(uint32_t *)((char *)(a0) + 0);
+        if (LIFT_LIKELY(!_bc_a1_7)) {
 
-        t0 = *(uint32_t *)((char *)s5 + 12);
-        a1 = a1 * (uintptr_t)t0;
-        a1 = a1 >> 7;
+            t0 = *(uint32_t *)((char *)s5 + 12);
+            a1 = a1 * (uintptr_t)t0;
+            a1 = a1 >> 7;
 
-    }
-    *(uint32_t *)((char *)v1 + 0) = a1;
-    a1 = *(uint32_t *)((char *)v1 + 0);
+        }
+        *(uint32_t *)((char *)v1 + 0) = a1;
+        a1 = *(uint32_t *)((char *)v1 + 0);
 
-    /* asm: 478ec:	50a00001 	beqzl	a1,478f4 <tisp_ae1_expt+0xb8> */
+        /* asm: 478ec:	50a00001 	beqzl	a1,478f4 <tisp_ae1_expt+0xb8> */
 
-    *(uint32_t *)((char *)v1 + 0) = a2;
-    v1 = v1 + 4;
+        *(uint32_t *)((char *)v1 + 0) = a2;
+        v1 = v1 + 4;
 
-    a0 = a0 + 4;
-    if (a3 != v1) { goto tisp_ae1_expt0x90; }
+        a0 = a0 + 4;
+    } while (LIFT_UNLIKELY(a3 != v1));
 
     v1 = *(uint32_t *)((char *)s1 + 0);
     v1 = v1 << (uintptr_t)s0;
@@ -67820,26 +67820,26 @@ tisp_ae1_expt0x90:
     v1 = 0;
     a2 = 9;
 
-tisp_ae1_expt0x100:
-    a0 = *(uint32_t *)((char *)a1 + 0);
-    a0 = a0 << (uintptr_t)s0;
-    a0 = v0 < a0;
+    do {
+        a0 = *(uint32_t *)((char *)a1 + 0);
+        a0 = a0 << (uintptr_t)s0;
+        a0 = v0 < a0;
 
-    /* asm: 47948:	54800007 	bnezl	a0,47968 <tisp_ae1_expt+0x12c> */
+        /* asm: 47948:	54800007 	bnezl	a0,47968 <tisp_ae1_expt+0x12c> */
 
-    v1 = v1 + 1;
+        v1 = v1 + 1;
 
-    a0 = *(uint32_t *)((char *)a1 + 4);
-    a0 = a0 << (uintptr_t)s0;
-    a0 = a0 < v0;
+        a0 = *(uint32_t *)((char *)a1 + 4);
+        a0 = a0 << (uintptr_t)s0;
+        a0 = a0 < v0;
 
-    /* asm: 4795c:	50800006 	beqzl	a0,47978 <tisp_ae1_expt+0x13c> */
+        /* asm: 4795c:	50800006 	beqzl	a0,47978 <tisp_ae1_expt+0x13c> */
 
-    v1 = v1 << 2;
-    v1 = v1 + 1;
+        v1 = v1 << 2;
+        v1 = v1 + 1;
 
-    a1 = a1 + 4;
-    if (v1 != a2) { goto tisp_ae1_expt0x100; }
+        a1 = a1 + 4;
+    } while (LIFT_UNLIKELY(v1 != a2));
 
     v1 = 0;
     v1 = v1 << 2;
@@ -71365,12 +71365,12 @@ Tiziano_af_fpga0x240:
     a0 = t4 + 60;
     v0 = t4 + 4;
 
-Tiziano_af_fpga0x324:
-    a1 = *(uint32_t *)((char *)v0 + 0);
-    v0 = v0 + 4;
+    do {
+        a1 = *(uint32_t *)((char *)v0 + 0);
+        v0 = v0 + 4;
 
-    *(uint32_t *)((char *)v0 + -8) = a1;
-    if (a0 != v0) { goto Tiziano_af_fpga0x324; }
+        *(uint32_t *)((char *)v0 + -8) = a1;
+    } while (LIFT_UNLIKELY(a0 != v0));
 
     v0 = local_18;
     a0 = local_1c;
