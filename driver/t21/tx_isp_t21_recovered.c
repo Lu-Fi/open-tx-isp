@@ -11670,13 +11670,13 @@ int check_state(void *data)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000007424 origin=fragment_seed original=__vb2_queue_free */
 void *__vb2_queue_free(uintptr_t queue_ptr, uint32_t count)
 {
-	u8 *queue = (u8 *)queue_ptr;
-	u32 *num_buffers = (u32 *)(queue + 0x1e8);
-	struct t21_frame_buffer_abi **buffers =
-		(void *)(queue + 0xe8);
+	struct t21_frame_queue_view *queue = (void *)queue_ptr;
+	u32 *num_buffers = &queue->num_buffers;
+	struct t21_frame_buffer_abi **buffers = queue->buffers;
+	/* queue ABI: buffers 0xe8, num_buffers 0x1e8, queued 0x1ec */
 	u32 first;
 	u32 i;
-
+	_Static_assert(offsetof(struct t21_frame_queue_view, buffers) == 0xe8 && offsetof(struct t21_frame_queue_view, num_buffers) == 0x1e8 && offsetof(struct t21_frame_queue_view, queued) == 0x1ec, "t21_frame_queue_view");
 	if (!t21_isp_valid_ptr(queue))
 		return NULL;
 	if (count > *num_buffers)
@@ -11687,8 +11687,8 @@ void *__vb2_queue_free(uintptr_t queue_ptr, uint32_t count)
 		buffers[i] = NULL;
 	}
 	*num_buffers -= count;
-	INIT_LIST_HEAD((struct list_head *)(queue + 0x1ec));
-	return queue + 0x1ec;
+	INIT_LIST_HEAD(&queue->queued);
+	return &queue->queued;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000074d0 origin=model_output original=__vb2_queue_cancel */
