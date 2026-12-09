@@ -12,7 +12,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-09: T40 de-lift round: register-named parameters/locals to real names, OSD and AE-context structs (openimp #1288)
 
 - `driver/t40/tx_isp_t40_recovered.c`, bit-exact (`check-soc-wt.sh t40`: all 1688 functions SAME after every step):
-  - ~250 lifted functions lost their register names (`a0`/`arg1`/`s0`/`v0` -> `bank`, `attr_addr`, `irq_base`, ...), 81 empty OEM stubs lost their dead `v0 = 0` stores;
+  - ~170 lifted functions lost their register names (`a0`/`arg1`/`s0`/`v0` -> `bank`, `attr_addr`, `irq_base`, ...), 81 empty OEM stubs lost their dead `v0 = 0` stores;
   - new structs: `t40_osd_chan` / `t40_osd_pic_slot` / `t40_osd_slot_word` (mscaler OSD state, 616 bytes per channel) and `t40_osd_user_chan` / `t40_osd_user_single` (IMPISPOSDAttr / IMPISPSingleOSDAttr) now carry `tisp_s/g_osd_single_attr`, `tisp_s/g_osd_single_pic`, `tisp_g_osd_attr` and `t40_osd_slot_set`; `t40_ae_ori_words` names the AE context pointer words used by `tisp_deflicker_expt`, `tisp_ae_get/set_weight`, `tisp_ae_wdr_en`, `tisp_s_antiflick`;
   - tried and left raw (GCC loop schedule differs): `tisp_s_osd_attr` field reads, `system_reg_set_awb_trig` structured form.
 
