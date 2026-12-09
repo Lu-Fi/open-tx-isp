@@ -15207,7 +15207,7 @@ int32_t _GET_LEN(int32_t ctx)
     void *p = _GET_LOOKUP_PTR(ctx);
     if (p == 0)
         return 0;
-    return *(uint16_t *)((uintptr_t)p + 6) * *(uint16_t *)((uintptr_t)p + 4);
+    return *(uint16_t *)((uintptr_t)p + T30_LUT_ROWS) * *(uint16_t *)((uintptr_t)p + T30_LUT_COLS);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000f4e8 origin=model_output original=_GET_WIDTH */
@@ -18205,28 +18205,28 @@ void tx_isp_sync_ncu(void)
 	char *ncu = (char *)(uintptr_t)g_ncu;		/* 0x13860 lw v0,15776 */
 	uint32_t start_lo, start_hi, done_lo, done_hi;
 
-	if (ncu == NULL || *(int32_t *)(ncu + 372) != 4)	/* 0x13864, 0x1386c state */
+	if (ncu == NULL || *(int32_t *)(ncu + T30_NCU_STATE) != 4)	/* 0x13864, 0x1386c state */
 		return;
-	start_lo = *(uint32_t *)(ncu + 440);		/* 0x1387c start cnt (u64) */
-	start_hi = *(uint32_t *)(ncu + 444);
+	start_lo = *(uint32_t *)(ncu + T30_NCU_START_LO);		/* 0x1387c start cnt (u64) */
+	start_hi = *(uint32_t *)(ncu + T30_NCU_START_HI);
 	if (tx_isp_sync_ncu_last != start_lo || start_hi != 0)	/* 0x13888, 0x13890 */
 		goto moved;
-	done_lo = *(uint32_t *)(ncu + 448);		/* 0x13898 done cnt (u64) */
-	done_hi = *(uint32_t *)(ncu + 452);
+	done_lo = *(uint32_t *)(ncu + T30_NCU_DONE_LO);		/* 0x13898 done cnt (u64) */
+	done_hi = *(uint32_t *)(ncu + T30_NCU_DONE_HI);
 	if (start_lo == done_lo && done_hi == 0)	/* 0x1389c, 0x138a4: nothing in flight */
 		goto moved;
 	if (++tx_isp_sync_ncu_stall < 3)		/* 0x138c8..0x138d8 */
 		return;
-	*(uint32_t *)(ncu + 440) = done_lo;		/* 0x138e0 start cnt = done cnt */
-	*(uint32_t *)(ncu + 444) = done_hi;
+	*(uint32_t *)(ncu + T30_NCU_START_LO) = done_lo;		/* 0x138e0 start cnt = done cnt */
+	*(uint32_t *)(ncu + T30_NCU_START_HI) = done_hi;
 	*(volatile uint32_t *)0xb30b0000 = 2;		/* 0x138e8 KSEG1 0x130b0000 (mscaler +0) = 2 */
 	tx_isp_reg_set(ncu, 4, 0, 0, 1);		/* 0x1390c NCU START bit 0: run the held job again */
-	start_lo = *(uint32_t *)(ncu + 440);		/* 0x13918 start cnt++ (u64) */
-	start_hi = *(uint32_t *)(ncu + 444);
-	*(uint32_t *)(ncu + 444) = start_hi + (start_lo + 1 < start_lo);
-	*(uint32_t *)(ncu + 416) = 1;			/* 0x13934 ms_flag (busy) */
-	*(uint32_t *)(ncu + 440) = start_lo + 1;
-	*(uint32_t *)(ncu + 456) += 1;			/* 0x13930..0x13944 reset cnt++ */
+	start_lo = *(uint32_t *)(ncu + T30_NCU_START_LO);		/* 0x13918 start cnt++ (u64) */
+	start_hi = *(uint32_t *)(ncu + T30_NCU_START_HI);
+	*(uint32_t *)(ncu + T30_NCU_START_HI) = start_hi + (start_lo + 1 < start_lo);
+	*(uint32_t *)(ncu + T30_NCU_MS_FLAG) = 1;			/* 0x13934 ms_flag (busy) */
+	*(uint32_t *)(ncu + T30_NCU_START_LO) = start_lo + 1;
+	*(uint32_t *)(ncu + T30_NCU_RESET_CNT) += 1;			/* 0x13930..0x13944 reset cnt++ */
 	return;
 moved:
 	tx_isp_sync_ncu_last = start_lo;		/* 0x138ac */
@@ -19469,7 +19469,7 @@ static void tx_isp_t30_mscaler_channel_done(
 {
 	struct tx_isp_t30_mscaler_device *mscaler = chan->mscaler;
 	struct tx_isp_t30_frame_buffer buffer;
-	u32 base = (u32)chan->index * 0x100;
+	u32 base = (u32)chan->index * T30_MSC_CH_STRIDE;
 	unsigned int budget = 8;
 
 	/*
@@ -19478,14 +19478,14 @@ static void tx_isp_t30_mscaler_channel_done(
 	 * never pin the CPU in hard-IRQ context.
 	 */
 	while (budget-- &&
-	       !(tx_isp_t30_mscaler_read(mscaler, base + 0x17c) & BIT(0))) {
+	       !(tx_isp_t30_mscaler_read(mscaler, base + T30_MSC_CH_FIFO_STATE) & BIT(0))) {
 		if (chan->fmt.pix.pixelformat == V4L2_PIX_FMT_NV12 ||
 		    chan->fmt.pix.pixelformat == V4L2_PIX_FMT_NV21) {
-			tx_isp_t30_mscaler_read(mscaler, base + 0x18c);
-			tx_isp_t30_mscaler_read(mscaler, base + 0x190);
+			tx_isp_t30_mscaler_read(mscaler, base + T30_MSC_CH_UV_A);
+			tx_isp_t30_mscaler_read(mscaler, base + T30_MSC_CH_UV_B);
 		}
-		buffer.addr = tx_isp_t30_mscaler_read(mscaler, base + 0x174);
-		buffer.priv = tx_isp_t30_mscaler_read(mscaler, base + 0x178);
+		buffer.addr = tx_isp_t30_mscaler_read(mscaler, base + T30_MSC_CH_ADDR);
+		buffer.priv = tx_isp_t30_mscaler_read(mscaler, base + T30_MSC_CH_PRIV);
 		tx_isp_send_event_to_remote(chan->pad,
 					    TX_ISP_FRAME_EVENT_BUFFER_DONE,
 					    &buffer);
@@ -32459,12 +32459,12 @@ static int32_t tx_isp_t30_color_matrix_recalculate(int32_t *fsm_words,
 	inv_scaled = 256 - scaled;
 
 	for (i = 0; i < ARRAY_SIZE(fsm->saturation_ccm); i++) {
-		int32_t v1 = (int32_t)tx_isp_t30_saturation_identity[i] *
+		int32_t ident_part = (int32_t)tx_isp_t30_saturation_identity[i] *
 			     scaled + 128;
-		int32_t v2 = (int32_t)tx_isp_t30_saturation_gray[i] *
+		int32_t gray_part = (int32_t)tx_isp_t30_saturation_gray[i] *
 			     inv_scaled + 128;
 
-		fsm->saturation_ccm[i] = (int16_t)((v1 >> 8) + (v2 >> 8));
+		fsm->saturation_ccm[i] = (int16_t)((ident_part >> 8) + (gray_part >> 8));
 	}
 
 	matrix_matrix_multiply(fsm->saturation_ccm, fsm->active_ccm,
@@ -34303,15 +34303,15 @@ int32_t matrix_yuv_recompute(void *ctx)
 		0xd3, 0, 0,
 	};
 	uint8_t *base = ctx;
-	int16_t *mode_matrix = (int16_t *)(base + 0x70);
-	int16_t *brightness_matrix = (int16_t *)(base + 0x40);
-	int16_t *saturation_matrix = (int16_t *)(base + 0x28);
-	int16_t *contrast_matrix = (int16_t *)(base + 0x10);
-	const int16_t *contrast_src = (const int16_t *)(v_filter + 0x508);
-	uint16_t selector = *(uint16_t *)(base + 0xf6);
-	uint8_t brightness = base[0xa4];
-	uint8_t saturation = base[0xa3];
-	uint8_t contrast = base[0xa2];
+	int16_t *mode_matrix = (int16_t *)(base + T30_MYUV_MODE_MAT);
+	int16_t *brightness_matrix = (int16_t *)(base + T30_MYUV_BRIGHTNESS_MAT);
+	int16_t *saturation_matrix = (int16_t *)(base + T30_MYUV_SATURATION_MAT);
+	int16_t *contrast_matrix = (int16_t *)(base + T30_MYUV_CONTRAST_MAT);
+	const int16_t *contrast_src = (const int16_t *)(v_filter + T30_MYUV_CONTRAST_SRC);
+	uint16_t selector = *(uint16_t *)(base + T30_MYUV_SELECTOR);
+	uint8_t brightness = base[T30_MYUV_BRIGHTNESS];
+	uint8_t saturation = base[T30_MYUV_SATURATION];
+	uint8_t contrast = base[T30_MYUV_CONTRAST];
 	int32_t brightness_offset;
 	int32_t contrast_scale;
 	unsigned int row, i;
@@ -34326,7 +34326,7 @@ int32_t matrix_yuv_recompute(void *ctx)
 			break;
 		case 1:
 			for (row = 0; row < 3; row++)
-				memcpy(mode_matrix + row * 3, base + 0x88,
+				memcpy(mode_matrix + row * 3, base + T30_MYUV_GRAY_SRC,
 				       3 * sizeof(int16_t));
 			memset(mode_matrix + 9, 0, 3 * sizeof(int16_t));
 			break;
@@ -34379,11 +34379,11 @@ int32_t matrix_yuv_recompute(void *ctx)
 	contrast_matrix[4] += 0x100;
 	contrast_matrix[8] += 0x100;
 
-	matrix_compute_hue_saturation(*(uint16_t *)(base + 0xa0),
-				      (int16_t *)(base + 0x58));
-	compute_transfrom_matrix(base, base + 0xaa, base[0xa8]);
-	compute_transfrom_matrix(base, base + 0xc4, base[0xc2]);
-	return compute_transfrom_matrix(base, base + 0xde, base[0xdc]);
+	matrix_compute_hue_saturation(*(uint16_t *)(base + T30_MYUV_HUE),
+				      (int16_t *)(base + T30_MYUV_HUE_SAT_MAT));
+	compute_transfrom_matrix(base, base + T30_MYUV_XFORM0_MAT, base[T30_MYUV_XFORM0_GAIN]);
+	compute_transfrom_matrix(base, base + T30_MYUV_XFORM1_MAT, base[T30_MYUV_XFORM1_GAIN]);
+	return compute_transfrom_matrix(base, base + T30_MYUV_XFORM2_MAT, base[T30_MYUV_XFORM2_GAIN]);
 }
 
 /* OEM matrix_yuv_coefft_write_to_hardware (ko 0x2b1d8) */
@@ -36628,13 +36628,13 @@ int32_t matrix_yuv_fsm_clear(void *ctx)
 {
 	uint8_t *p = (uint8_t *)ctx;
 
-	p[0xa2] = 0x80;
-	p[0xa3] = 0x80;
-	p[0xa4] = 0x80;
-	*(uint16_t *)(p + 0xa0) = 0;
-	p[0xa8] = 4;
-	p[0xc2] = 4;
-	p[0xdc] = 4;
+	p[T30_MYUV_CONTRAST] = 0x80;
+	p[T30_MYUV_SATURATION] = 0x80;
+	p[T30_MYUV_BRIGHTNESS] = 0x80;
+	*(uint16_t *)(p + T30_MYUV_HUE) = 0;
+	p[T30_MYUV_XFORM0_GAIN] = 4;
+	p[T30_MYUV_XFORM1_GAIN] = 4;
+	p[T30_MYUV_XFORM2_GAIN] = 4;
 	return 4;
 }
 

@@ -47,4 +47,45 @@
 #define T30_VICD_IRQ_DEV	0x80
 #define T30_VICD_IRQ_DISABLE	0x88
 
+/* lookup table header (rows/cols as u16) */
+#define T30_LUT_COLS		4
+#define T30_LUT_ROWS		6
+
+/* mscaler channel registers (per channel stride 0x100) */
+#define T30_MSC_CH_STRIDE	0x100
+#define T30_MSC_CH_FIFO_STATE	0x17c
+#define T30_MSC_CH_ADDR		0x174
+#define T30_MSC_CH_PRIV		0x178
+#define T30_MSC_CH_UV_A		0x18c
+#define T30_MSC_CH_UV_B		0x190
+
+/* NCU device state used by tx_isp_sync_ncu */
+#define T30_NCU_STATE		372
+#define T30_NCU_MS_FLAG		416
+#define T30_NCU_START_LO	440
+#define T30_NCU_START_HI	444
+#define T30_NCU_DONE_LO		448
+#define T30_NCU_DONE_HI		452
+#define T30_NCU_RESET_CNT	456
+
+/* matrix_yuv fsm context */
+#define T30_MYUV_CONTRAST_MAT	0x10
+#define T30_MYUV_SATURATION_MAT	0x28
+#define T30_MYUV_BRIGHTNESS_MAT	0x40
+#define T30_MYUV_HUE_SAT_MAT	0x58
+#define T30_MYUV_MODE_MAT	0x70
+#define T30_MYUV_GRAY_SRC	0x88
+#define T30_MYUV_HUE		0xa0
+#define T30_MYUV_CONTRAST	0xa2
+#define T30_MYUV_SATURATION	0xa3
+#define T30_MYUV_BRIGHTNESS	0xa4
+#define T30_MYUV_XFORM0_MAT	0xaa
+#define T30_MYUV_XFORM0_GAIN	0xa8
+#define T30_MYUV_XFORM1_MAT	0xc4
+#define T30_MYUV_XFORM1_GAIN	0xc2
+#define T30_MYUV_XFORM2_MAT	0xde
+#define T30_MYUV_XFORM2_GAIN	0xdc
+#define T30_MYUV_SELECTOR	0xf6
+#define T30_MYUV_CONTRAST_SRC	0x508	/* offset in v_filter */
+
 #endif
