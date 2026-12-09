@@ -20135,7 +20135,7 @@ static long regtrace_t23_tuning_cid(bool get, uint32_t id, uint32_t *value);
 
 #include "tx_isp_t23_tuning_ext.h"
 #include "tx_isp_t23_osd.h"
-
+#include "tx_isp_t23_blocks.h"
 /*
  * ISP-drawn OSD (tx_isp_t23_osd.h, README "ISP OSD"): SetOSDAttr /
  * SetOSDBlock store the pictures in mscaler under t23_osd_lock, the core
@@ -54446,51 +54446,51 @@ static int32_t tisp_bcsh_param_array_set(uint32_t unused_pipe, const void *param
 {
     const uint8_t *params = (const uint8_t *)param_block;
     struct t23_isp_mem_pool *pool = (struct t23_isp_mem_pool *)ispmem;
-
+	const struct t23_bcsh_params *blk = (const struct t23_bcsh_params *)(params);
     (void)unused_pipe;
 
-    memcpy(tisp_BCSH_au32CCMMatrix_d2, params + 0x000, 0x24);
-    memcpy(tisp_BCSH_au32CCMMatrix_d,  params + 0x024, 0x24);
-    memcpy(tisp_BCSH_au32CCMMatrix_t,  params + 0x048, 0x24);
-    memcpy(tisp_BCSH_au32CCMMatrix_a,  params + 0x06c, 0x24);
-    memcpy(&bcsh_ccm_en, params + 0x090, 4);
-    memcpy(bcsh_ct_list, params + 0x094, 0x10);
+    memcpy(tisp_BCSH_au32CCMMatrix_d2, &blk->tisp_BCSH_au32CCMMatrix_d2, 36);
+    memcpy(tisp_BCSH_au32CCMMatrix_d, &blk->tisp_BCSH_au32CCMMatrix_d, 36);
+    memcpy(tisp_BCSH_au32CCMMatrix_t, &blk->tisp_BCSH_au32CCMMatrix_t, 36);
+    memcpy(tisp_BCSH_au32CCMMatrix_a, &blk->tisp_BCSH_au32CCMMatrix_a, 36);
+    memcpy(&bcsh_ccm_en, &blk->bcsh_ccm_en, 4);
+    memcpy(bcsh_ct_list, &blk->bcsh_ct_list, 16);
     tisp_bcsh_sort_ct_list((int32_t *)(void *)bcsh_ct_list);
-    memcpy(tisp_BCSH_au32HDP, params + 0x0a4, 0x0c);
-    memcpy(tisp_BCSH_au32HBP, params + 0x0b0, 0x0c);
-    memcpy(tisp_BCSH_au32HLSP, params + 0x0bc, 0x0c);
-    memcpy(tisp_BCSH_au32Sthres, params + 0x0c8, 0x0c);
-    memcpy(tisp_BCSH_au32EvList, params + 0x0d4, 0x24);
-    memcpy(tisp_BCSH_au32SminListS, params + 0x0f8, 0x24);
-    memcpy(tisp_BCSH_au32SmaxListS, params + 0x11c, 0x24);
-    memcpy(tisp_BCSH_au32SminListM, params + 0x140, 0x24);
-    memcpy(tisp_BCSH_au32SmaxListM, params + 0x164, 0x24);
-    memcpy(tisp_BCSH_au32C, params + 0x188, 0x14);
-    memcpy(tisp_BCSH_au32Cxl, params + 0x19c, 0x24);
-    memcpy(tisp_BCSH_au32Cxh, params + 0x1c0, 0x24);
-    memcpy(tisp_BCSH_au32Cyl, params + 0x1e4, 0x24);
-    memcpy(tisp_BCSH_au32Cyh, params + 0x208, 0x24);
-    memcpy(&tisp_BCSH_u32B, params + 0x22c, 4);
-    memcpy(tisp_BCSH_au32OffsetRGB, params + 0x230, 0x0c);
-    memcpy(tisp_BCSH_au32OffsetYUVy, params + 0x23c, 8);
-    memcpy(tisp_BCSH_au32clip0, params + 0x244, 0x10);
-    memcpy(tisp_BCSH_au32clip1, params + 0x254, 0x10);
-    memcpy(tisp_BCSH_au32CCMMatrix_d_wdr, params + 0x264, 0x24);
-    memcpy(tisp_BCSH_au32CCMMatrix_t_wdr, params + 0x288, 0x24);
-    memcpy(tisp_BCSH_au32CCMMatrix_a_wdr, params + 0x2ac, 0x24);
-    memcpy(tisp_BCSH_au32HDP_wdr, params + 0x2d0, 0x0c);
-    memcpy(tisp_BCSH_au32HBP_wdr, params + 0x2dc, 0x0c);
-    memcpy(tisp_BCSH_au32HLSP_wdr, params + 0x2e8, 0x0c);
-    memcpy(tisp_BCSH_au32Sthres_wdr, params + 0x2f4, 0x0c);
-    memcpy(tisp_BCSH_au32EvList_wdr, params + 0x300, 0x24);
-    memcpy(tisp_BCSH_au32SminListS_wdr, params + 0x324, 0x24);
-    memcpy(tisp_BCSH_au32SmaxListS_wdr, params + 0x348, 0x24);
-    memcpy(tisp_BCSH_au32SminListM_wdr, params + 0x36c, 0x24);
-    memcpy(tisp_BCSH_au32SmaxListM_wdr, params + 0x390, 0x24);
-    memcpy(tisp_BCSH_au32OffsetRGB_wdr, params + 0x3b4, 0x0c);
-    memcpy(MMatrix, params + 0x3c0, 0x24);
-    memcpy(MinvMatrix, params + 0x3e4, 0x24);
-    memcpy(tisp_BCSH_au32clip2, params + 0x408, 0x10);
+    memcpy(tisp_BCSH_au32HDP, &blk->tisp_BCSH_au32HDP, 12);
+    memcpy(tisp_BCSH_au32HBP, &blk->tisp_BCSH_au32HBP, 12);
+    memcpy(tisp_BCSH_au32HLSP, &blk->tisp_BCSH_au32HLSP, 12);
+    memcpy(tisp_BCSH_au32Sthres, &blk->tisp_BCSH_au32Sthres, 12);
+    memcpy(tisp_BCSH_au32EvList, &blk->tisp_BCSH_au32EvList, 36);
+    memcpy(tisp_BCSH_au32SminListS, &blk->tisp_BCSH_au32SminListS, 36);
+    memcpy(tisp_BCSH_au32SmaxListS, &blk->tisp_BCSH_au32SmaxListS, 36);
+    memcpy(tisp_BCSH_au32SminListM, &blk->tisp_BCSH_au32SminListM, 36);
+    memcpy(tisp_BCSH_au32SmaxListM, &blk->tisp_BCSH_au32SmaxListM, 36);
+    memcpy(tisp_BCSH_au32C, &blk->tisp_BCSH_au32C, 20);
+    memcpy(tisp_BCSH_au32Cxl, &blk->tisp_BCSH_au32Cxl, 36);
+    memcpy(tisp_BCSH_au32Cxh, &blk->tisp_BCSH_au32Cxh, 36);
+    memcpy(tisp_BCSH_au32Cyl, &blk->tisp_BCSH_au32Cyl, 36);
+    memcpy(tisp_BCSH_au32Cyh, &blk->tisp_BCSH_au32Cyh, 36);
+    memcpy(&tisp_BCSH_u32B, &blk->tisp_BCSH_u32B, 4);
+    memcpy(tisp_BCSH_au32OffsetRGB, &blk->tisp_BCSH_au32OffsetRGB, 12);
+    memcpy(tisp_BCSH_au32OffsetYUVy, &blk->tisp_BCSH_au32OffsetYUVy, 8);
+    memcpy(tisp_BCSH_au32clip0, &blk->tisp_BCSH_au32clip0, 16);
+    memcpy(tisp_BCSH_au32clip1, &blk->tisp_BCSH_au32clip1, 16);
+    memcpy(tisp_BCSH_au32CCMMatrix_d_wdr, &blk->tisp_BCSH_au32CCMMatrix_d_wdr, 36);
+    memcpy(tisp_BCSH_au32CCMMatrix_t_wdr, &blk->tisp_BCSH_au32CCMMatrix_t_wdr, 36);
+    memcpy(tisp_BCSH_au32CCMMatrix_a_wdr, &blk->tisp_BCSH_au32CCMMatrix_a_wdr, 36);
+    memcpy(tisp_BCSH_au32HDP_wdr, &blk->tisp_BCSH_au32HDP_wdr, 12);
+    memcpy(tisp_BCSH_au32HBP_wdr, &blk->tisp_BCSH_au32HBP_wdr, 12);
+    memcpy(tisp_BCSH_au32HLSP_wdr, &blk->tisp_BCSH_au32HLSP_wdr, 12);
+    memcpy(tisp_BCSH_au32Sthres_wdr, &blk->tisp_BCSH_au32Sthres_wdr, 12);
+    memcpy(tisp_BCSH_au32EvList_wdr, &blk->tisp_BCSH_au32EvList_wdr, 36);
+    memcpy(tisp_BCSH_au32SminListS_wdr, &blk->tisp_BCSH_au32SminListS_wdr, 36);
+    memcpy(tisp_BCSH_au32SmaxListS_wdr, &blk->tisp_BCSH_au32SmaxListS_wdr, 36);
+    memcpy(tisp_BCSH_au32SminListM_wdr, &blk->tisp_BCSH_au32SminListM_wdr, 36);
+    memcpy(tisp_BCSH_au32SmaxListM_wdr, &blk->tisp_BCSH_au32SmaxListM_wdr, 36);
+    memcpy(tisp_BCSH_au32OffsetRGB_wdr, &blk->tisp_BCSH_au32OffsetRGB_wdr, 12);
+    memcpy(MMatrix, &blk->MMatrix, 36);
+    memcpy(MinvMatrix, &blk->MinvMatrix, 36);
+    memcpy(tisp_BCSH_au32clip2, &blk->tisp_BCSH_au32clip2, 16);
 
     pool->bcsh_params_pending = 1;
     return tiziano_bcsh_update();
