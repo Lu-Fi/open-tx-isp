@@ -117554,6 +117554,18 @@ static void t41w_save_file(const char *name, const void *vaddr, size_t n)
  * frame mode, +0x1a8 snap paddr, +0x1ac snap vaddr, +0x1b0 MDMA completion, +0xe8 register base).
  * "snapraw <vinum> [num]" grabs num RAW (or NV12) frames through VIC MDMA into <dir>/snapN.raw; "mode <0|1|2>" picks
  * the buffer (kmalloc / isp_malloc_buffer / the MDNS buffer), "dir <path>" the output directory, "help" prints. */
+/* openimp #1308 (beyond vendor, user OK 2026-12-09, as T40 #1254): a snapraw whose
+ * MDMA-done never came leaves the VIC MDMA armed; stop it (0x300 = 0, 0x308 = 0)
+ * and give an in-flight frame 100 ms before the capture buffer is freed. */
+static noinline void t41_snap_mdma_disarm(uintptr_t vic)
+{
+	volatile uint32_t *r = (volatile uint32_t *)*(uintptr_t *)(vic + 0xe8);
+
+	r[0x300 / 4] = 0;
+	r[0x308 / 4] = 0;
+	msleep(100);
+}
+
 noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
 {
 	struct seq_file *m = file->private_data;
@@ -117562,7 +117574,8 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 	ssize_t ret = count;
 	char *buf, *end = NULL, name[64];
 	uint32_t vinum, num, bpl, isize, bsize, loops, fmt, wdr, i, off;
-	int tmo;
+	int tmo, armed = 0;
+	long w;
 
 	if (sd && sd < 0xfffff001U)
 		vic = *(uintptr_t *)(sd + 0x10c);					/* 0x3930..0x3954 */
@@ -117652,12 +117665,16 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 				fmt = *(uint32_t *)(attr + 0x80) == 7 ? 7 : 0;
 				vic_mdma_enable(vic, 0, 0, fmt != 7 && *(uint32_t *)(attr + 0x94) != 0, num,
 						*(uint32_t *)(vic + 0x1a8), fmt);
-				while ((long)private_wait_for_completion_timeout((struct completion *)(vic + 0x1b0), 20) < 0) {
+				while ((w = (long)private_wait_for_completion_timeout((struct completion *)(vic + 0x1b0), 20)) < 0) {
 					if (--tmo == 0) {				/* 0x3e70..0x3ea0 */
 						private_seq_printf(m, t41w_tmo);
+						vic_mdma_bypass_onoff = 0;	/* #1308 */
+						armed = 1;
 						goto release;
 					}
 				}
+				if (w == 0)					/* #1308: no MDMA done in 20 jiffies */
+					armed = 1;
 				vic_mdma_bypass_onoff = 0;
 				for (i = 0, off = 0; i != num; i++, off += isize) {	/* 0x3ec0.. */
 					snprintf(name, sizeof(name), t41w_fmt_snap, t41_vic_dir_buf,
@@ -117666,6 +117683,10 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 					t41w_save_file(name, (void *)(uintptr_t)(*(uint32_t *)(vic + 0x1ac) + off), isize);
 				}
 			}
+		}
+		if (armed) {							/* #1308: before the MDNS buffer goes back */
+			t41_snap_mdma_disarm(vic);
+			armed = 0;
 		}
 		if (t41_snapraw_mode == 2) {					/* stock .data+0xfa8 re-read */
 			if (*(uint32_t *)(attr + 0x94) == 2)
@@ -117709,6 +117730,8 @@ noinline ssize_t t41_isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 		isp_printf(1, t41w_nn);
 	}
 release:									/* 0x3cb4..0x3cfc */
+	if (armed)
+		t41_snap_mdma_disarm(vic);				/* #1308, beyond vendor */
 	if (*(uint32_t *)(vic + 0x1a8)) {
 		if (t41_snapraw_mode == 0)
 			private_kfree((void *)(uintptr_t)*(uint32_t *)(vic + 0x1ac));

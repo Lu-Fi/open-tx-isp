@@ -11998,7 +11998,11 @@ static int t21w_vic_mdma(char *vic, u32 w, u32 h, u32 bpl, u32 paddr)
 		if (r < 0)
 			break;
 	}
+	/* openimp #1308 (beyond vendor, user OK 2026-12-09, as T40 #1254): disarm
+	 * fully and give an in-flight frame 100 ms before the caller frees the buffer */
 	reg[0x200 / 4] = 0;
+	reg[0x208 / 4] = 0;
+	msleep(100);
 	return -ETIMEDOUT;
 }
 

@@ -2626,7 +2626,7 @@ ssize_t isp_vic_cmd_set(struct file *file, const char __user *buf,
 		ret = wait_for_completion_timeout(&vic_dev->frame_complete,
 						  msecs_to_jiffies(10000));
 		if (ret <= 0) {
-			seq_printf(seq, "snapraw timeout!\n");
+			seq_printf(seq, "snapraw timeout!\n"); { void __iomem *r_ = vic_raw_regs_get(vic_dev); if (!r_) r_ = vic_primary_regs_resolve(vic_dev); if (r_) { writel(0, r_ + 0x300); writel(0, r_ + 0x308); msleep(100); } }	/* #1308 (beyond vendor, user OK 2026-12-09, as T40 #1254): MDMA off + 100 ms before the free; one line keeps __LINE__ */
 			pr_err("snapraw: timeout waiting for frame_complete\n");
 		} else {
 			/* Save frames to files */

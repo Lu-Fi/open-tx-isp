@@ -4,6 +4,21 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-09: T41/T21/T31 isp-w02 snapraw timeout disarms the VIC MDMA before the buffer is freed (openimp #1308; beyond vendor, user OK 2026-12-09)
+
+- Same fix as T40 #1254 on the other SoCs whose snapraw frees (or keeps using) the capture buffer with the MDMA armed:
+  - T41 `t41_isp_vic_cmd_set`: the stock wait (`< 0` loop, vendor 0x2a30 `bgez`) treats a 20-jiffy timeout as done;
+    a 0 result or the 600-try timeout now marks the capture, and `t41_snap_mdma_disarm` (VIC 0x300 = 0, 0x308 = 0,
+    100 ms) runs before the MDNS buffer (mode 2) or the mode 0/1 buffer is released. The vendor flow (files written
+    after the wait) is unchanged.
+  - T21 `t21w_vic_mdma`: the timeout already cleared 0x200; it now also clears 0x208 and waits 100 ms before the
+    caller frees the buffer.
+  - T31 `isp_vic_cmd_set` (tx_isp_vic.c): on "snapraw timeout!" 0x300/0x308 = 0 and 100 ms before the streaming
+    re-arm and the free; written on the existing line so `__LINE__` of the later functions stays.
+- Object compare: T41 1836 SAME (only t41_isp_vic_cmd_set + new helper), T21 644 SAME (only t21_isp_vic_cmd_set),
+  T31 tx_isp_vic 46 SAME (only isp_vic_cmd_set). Guard `tests/check_snapraw_timeout_1308.sh` (7 checks, 4 mutations).
+  The timeout needs an MDMA stall, so it is host-checked only (QEMU proof owed, DEVICE_PROOFS_OWED).
+
 ## 2026-12-09: T40 isp-w02 snapraw timeout disarms the VIC MDMA before the buffer is freed (openimp #1254; beyond vendor, user OK 2026-12-09)
 
 - `driver/t40/tx_isp_t40_recovered.c` `t40_isp_vic_cmd_set`: after 50 x 20 jiffies without MDMA done, the new
