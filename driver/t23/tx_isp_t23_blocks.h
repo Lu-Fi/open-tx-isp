@@ -151,3 +151,65 @@ _Static_assert(offsetof(struct t23_dpc_params, dpc_d_m3_fthres_wdr_array) == 0x3
 _Static_assert(offsetof(struct t23_dpc_params, dpc_d_m3_dthres_wdr_array) == 0x408, "t23_dpc_params");
 _Static_assert(offsetof(struct t23_dpc_params, ctr_con_par_array) == 0x42c, "t23_dpc_params");
 
+/* t23_awb_params: block read by tisp_awb_param_array_set (offsets asserted) */
+struct t23_awb_params {
+	uint32_t _awb_parameter[45];	/* 0x0 */
+	uint32_t _pixel_cnt_th;	/* 0xb4 */
+	uint32_t _awb_lowlight_rg_th[2];	/* 0xb8 */
+	uint32_t _AwbPointPos[2];	/* 0xc0 */
+	uint32_t _awb_cof[2];	/* 0xc8 */
+	uint32_t _awb_mf_para[6];	/* 0xd0 */
+	uint32_t _awb_mode[3];	/* 0xe8 */
+	uint32_t _awb_ct;	/* 0xf4 */
+	uint32_t _awb_ct_last;	/* 0xf8 */
+	uint32_t _wb_static[2];	/* 0xfc */
+	uint32_t _light_src[20];	/* 0x104 */
+	uint32_t _light_src_num;	/* 0x154 */
+	uint32_t _rg_pos[15];	/* 0x158 */
+	uint32_t _bg_pos[15];	/* 0x194 */
+	uint32_t _awb_ct_th_ot_luxhigh[4];	/* 0x1d0 */
+	uint32_t _awb_ct_th_ot_luxlow[4];	/* 0x1e0 */
+	uint32_t _awb_ct_th_in[4];	/* 0x1f0 */
+	uint32_t _awb_ct_para_ot[2];	/* 0x200 */
+	uint32_t _awb_ct_para_in[2];	/* 0x208 */
+	uint32_t _awb_dis_tw[3];	/* 0x210 */
+	uint32_t _rgbg_weight[225];	/* 0x21c */
+	uint32_t _color_temp_mesh[225];	/* 0x5a0 */
+	uint32_t _awb_wght[225];	/* 0x924 */
+	uint32_t _rgbg_weight_ot[225];	/* 0xca8 */
+	uint32_t _ls_w_lut[514];	/* 0x102c */
+	uint32_t awb_cluster_api_status[2];	/* 0x1834 */
+	uint32_t awb_cluster_api_para[10];	/* 0x183c */
+	uint32_t awb_trend_api_status_blk[2];	/* 0x1864 */
+	uint32_t awb_trend_api_para[7];	/* 0x186c */
+} __attribute__((packed));
+_Static_assert(offsetof(struct t23_awb_params, _awb_parameter) == 0x0, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _pixel_cnt_th) == 0xb4, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_lowlight_rg_th) == 0xb8, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _AwbPointPos) == 0xc0, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_cof) == 0xc8, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_mf_para) == 0xd0, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_mode) == 0xe8, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_ct) == 0xf4, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_ct_last) == 0xf8, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _wb_static) == 0xfc, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _light_src) == 0x104, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _light_src_num) == 0x154, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _rg_pos) == 0x158, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _bg_pos) == 0x194, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_ct_th_ot_luxhigh) == 0x1d0, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_ct_th_ot_luxlow) == 0x1e0, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_ct_th_in) == 0x1f0, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_ct_para_ot) == 0x200, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_ct_para_in) == 0x208, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_dis_tw) == 0x210, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _rgbg_weight) == 0x21c, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _color_temp_mesh) == 0x5a0, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _awb_wght) == 0x924, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _rgbg_weight_ot) == 0xca8, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, _ls_w_lut) == 0x102c, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, awb_cluster_api_status) == 0x1834, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, awb_cluster_api_para) == 0x183c, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, awb_trend_api_status_blk) == 0x1864, "t23_awb_params");
+_Static_assert(offsetof(struct t23_awb_params, awb_trend_api_para) == 0x186c, "t23_awb_params");
+
