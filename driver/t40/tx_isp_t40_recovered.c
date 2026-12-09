@@ -42907,50 +42907,30 @@ int32_t isp_free_buffer(int32_t address)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d220 origin=fragment_seed original=sub_d220 */
 int32_t sub_d220(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d230 origin=fragment_seed original=sub_d230 */
 int32_t sub_d230(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d238 origin=fragment_seed original=sub_d238 */
 int32_t sub_d238(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d240 origin=fragment_seed original=sub_d240 */
 int32_t sub_d240(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d248 origin=fragment_seed original=sub_d248 */
 int32_t sub_d248(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -42981,30 +42961,18 @@ int32_t sub_d260(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d268 origin=fragment_seed original=sub_d268 */
 int32_t sub_d268(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d270 origin=fragment_seed original=sub_d270 */
 int32_t sub_d270(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d278 origin=fragment_seed original=sub_d278 */
 int32_t sub_d278(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43059,40 +43027,24 @@ int32_t sub_d2a8(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d2b0 origin=fragment_seed original=sub_d2b0 */
 int32_t sub_d2b0(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d2b8 origin=fragment_seed original=sub_d2b8 */
 int32_t sub_d2b8(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d2c0 origin=fragment_seed original=sub_d2c0 */
 int32_t sub_d2c0(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d2c8 origin=fragment_seed original=sub_d2c8 */
 int32_t sub_d2c8(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43143,20 +43095,12 @@ int32_t sub_d330(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d338 origin=fragment_seed original=private_get_init_net */
 int32_t private_get_init_net(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d340 origin=fragment_seed original=sub_d340 */
 int32_t sub_d340(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43179,20 +43123,12 @@ int32_t sub_d350(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d358 origin=fragment_seed original=sub_d358 */
 int32_t sub_d358(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d360 origin=fragment_seed original=sub_d360 */
 int32_t sub_d360(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43207,10 +43143,6 @@ int32_t sub_d368(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d370 origin=fragment_seed original=sub_d370 */
 int32_t sub_d370(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43225,30 +43157,18 @@ int32_t sub_d378(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d380 origin=fragment_seed original=sub_d380 */
 int32_t sub_d380(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d388 origin=fragment_seed original=sub_d388 */
 int32_t sub_d388(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d390 origin=fragment_seed original=sub_d390 */
 int32_t sub_d390(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43263,10 +43183,6 @@ int32_t sub_d398(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d3a0 origin=fragment_seed original=sub_d3a0 */
 int32_t sub_d3a0(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43281,10 +43197,6 @@ int32_t sub_d3a8(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d3b0 origin=fragment_seed original=sub_d3b0 */
 int32_t sub_d3b0(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43339,20 +43251,12 @@ int32_t sub_d3e0(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d3e8 origin=fragment_seed original=sub_d3e8 */
 int32_t sub_d3e8(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d3f0 origin=fragment_seed original=sub_d3f0 */
 int32_t sub_d3f0(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43367,10 +43271,6 @@ int32_t sub_d3f8(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d400 origin=fragment_seed original=sub_d400 */
 int32_t sub_d400(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43385,30 +43285,18 @@ int32_t sub_d408(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d410 origin=fragment_seed original=sub_d410 */
 int32_t sub_d410(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d418 origin=fragment_seed original=sub_d418 */
 int32_t sub_d418(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d420 origin=fragment_seed original=sub_d420 */
 int32_t sub_d420(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43431,10 +43319,6 @@ int32_t sub_d430(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d438 origin=fragment_seed original=sub_d438 */
 int32_t sub_d438(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43449,10 +43333,6 @@ int32_t sub_d440(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d448 origin=fragment_seed original=sub_d448 */
 int32_t sub_d448(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43467,20 +43347,12 @@ int32_t sub_d450(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d458 origin=fragment_seed original=sub_d458 */
 int32_t sub_d458(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d460 origin=fragment_seed original=sub_d460 */
 int32_t sub_d460(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43495,10 +43367,6 @@ int32_t sub_d468(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d470 origin=fragment_seed original=sub_d470 */
 int32_t sub_d470(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43513,40 +43381,24 @@ int32_t sub_d478(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d480 origin=fragment_seed original=sub_d480 */
 int32_t sub_d480(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d488 origin=fragment_seed original=sub_d488 */
 int32_t sub_d488(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d490 origin=fragment_seed original=sub_d490 */
 int32_t sub_d490(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d498 origin=fragment_seed original=sub_d498 */
 int32_t sub_d498(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43561,10 +43413,6 @@ int32_t sub_d4a0(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d4a8 origin=fragment_seed original=sub_d4a8 */
 int32_t sub_d4a8(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43577,20 +43425,12 @@ int32_t sub_d4b0(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d4bc origin=fragment_seed original=sub_d4bc */
 int32_t sub_d4bc(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d4c4 origin=fragment_seed original=sub_d4c4 */
 int32_t sub_d4c4(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43605,10 +43445,6 @@ int32_t sub_d4d4(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d4dc origin=fragment_seed original=sub_d4dc */
 int32_t sub_d4dc(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43623,20 +43459,12 @@ int32_t sub_d4e4(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d4ec origin=fragment_seed original=sub_d4ec */
 int32_t sub_d4ec(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d4f4 origin=fragment_seed original=sub_d4f4 */
 int32_t sub_d4f4(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43649,30 +43477,18 @@ int32_t sub_d4fc(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d508 origin=fragment_seed original=sub_d508 */
 int32_t sub_d508(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d510 origin=fragment_seed original=sub_d510 */
 int32_t sub_d510(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d518 origin=fragment_seed original=sub_d518 */
 int32_t sub_d518(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43699,40 +43515,24 @@ int32_t sub_d534(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d540 origin=fragment_seed original=sub_d540 */
 int32_t sub_d540(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d548 origin=fragment_seed original=sub_d548 */
 int32_t sub_d548(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d550 origin=fragment_seed original=sub_d550 */
 int32_t sub_d550(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d558 origin=fragment_seed original=sub_d558 */
 int32_t sub_d558(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43747,20 +43547,12 @@ int32_t sub_d560(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d568 origin=fragment_seed original=sub_d568 */
 int32_t sub_d568(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d570 origin=fragment_seed original=sub_d570 */
 int32_t sub_d570(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -43794,20 +43586,12 @@ int32_t sub_d5c4(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d5cc origin=fragment_seed original=sub_d5cc */
 int32_t sub_d5cc(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d5d4 origin=fragment_seed original=sub_d5d4 */
 int32_t sub_d5d4(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -50134,10 +49918,6 @@ int32_t tx_isp_notify(int32_t arg1, int32_t arg2, int32_t arg3)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000011034 origin=fragment_seed original=tx_isp_suspend */
 int32_t tx_isp_suspend(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -53156,10 +52936,6 @@ tx_isp_unlocked_ioctl0x2df8:
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000151b8 origin=fragment_seed original=tx_isp_resume */
 int32_t tx_isp_resume(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -53865,40 +53641,24 @@ int32_t sub_16300(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016308 origin=fragment_seed original=sub_16308 */
 int32_t sub_16308(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016318 origin=fragment_seed original=sub_16318 */
 int32_t sub_16318(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016320 origin=fragment_seed original=sub_16320 */
 int32_t sub_16320(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016328 origin=fragment_seed original=sub_16328 */
 int32_t sub_16328(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -53929,30 +53689,18 @@ int32_t sub_16340(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016348 origin=fragment_seed original=sub_16348 */
 int32_t sub_16348(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016350 origin=fragment_seed original=sub_16350 */
 int32_t sub_16350(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016358 origin=fragment_seed original=sub_16358 */
 int32_t sub_16358(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -53983,40 +53731,24 @@ int32_t sub_16370(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016378 origin=fragment_seed original=sub_16378 */
 int32_t sub_16378(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016380 origin=fragment_seed original=sub_16380 */
 int32_t sub_16380(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016388 origin=fragment_seed original=sub_16388 */
 int32_t sub_16388(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016390 origin=fragment_seed original=sub_16390 */
 int32_t sub_16390(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -54108,20 +53840,12 @@ int32_t sub_16428(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016430 origin=fragment_seed original=sub_16430 */
 int32_t sub_16430(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016438 origin=fragment_seed original=sub_16438 */
 int32_t sub_16438(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -54134,30 +53858,18 @@ int32_t sub_16440(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001644c origin=fragment_seed original=sub_1644c */
 int32_t sub_1644c(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016454 origin=fragment_seed original=sub_16454 */
 int32_t sub_16454(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001645c origin=fragment_seed original=sub_1645c */
 int32_t sub_1645c(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -54184,10 +53896,6 @@ int32_t sub_16478(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016484 origin=fragment_seed original=sub_16484 */
 int32_t sub_16484(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -54210,10 +53918,6 @@ int32_t sub_16494(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001649c origin=fragment_seed original=sub_1649c */
 int32_t sub_1649c(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -54228,20 +53932,12 @@ int32_t sub_164a4(void)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000164ac origin=fragment_seed original=sub_164ac */
 int32_t sub_164ac(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000164b4 origin=fragment_seed original=sub_164b4 */
 int32_t sub_164b4(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -55728,10 +55424,6 @@ int64_t cm_control(uintptr_t ccm_addr, uint32_t ctl, uintptr_t out_addr)
 /* OEM tisp_sec_ae_ir_update (ko 0x1c500) */
 int32_t tisp_sec_ae_ir_update(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -78485,10 +78177,6 @@ int32_t tisp_wdr_main_interrupt_static(void)
 /* OEM tisp_wdr_seco_interrupt_static (ko 0x41f80) */
 int32_t tisp_wdr_seco_interrupt_static(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 1;
-
     return 0;
 }
 
@@ -109721,10 +109409,6 @@ int32_t tisp_g_af_metric_attr(int32_t vinum, uint32_t* buf)
 /* OEM tisp_ae_face_get (ko 0x751e4) */
 int32_t tisp_ae_face_get(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
@@ -109739,20 +109423,12 @@ int32_t tisp_ae_face_set(uint32_t channel, uintptr_t face_attr)
 /* OEM tisp_awb_face_get (ko 0x75214) */
 int32_t tisp_awb_face_get(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
 /* OEM tisp_awb_face_set (ko 0x7521c) */
 int32_t tisp_awb_face_set(void)
 {
-    uintptr_t *v0 = 0;
-
-    v0 = 0;
-
     return 0;
 }
 
