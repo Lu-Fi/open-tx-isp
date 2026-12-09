@@ -69148,15 +69148,12 @@ int32_t tisp_awb_param_array_set(uint32_t vinum, uintptr_t in_buf)
 
     channel = vinum & 0xff;
 
-    *(uint8_t *)(uintptr_t)*(uint32_t *)(awb + 472) = 1;
+    *(uint8_t *)(uintptr_t)((const struct t40_awb_ori_words *)awb)->upd_ptr = 1;
     tisp_awb_params_refresh((int32_t *)awb, channel, (void *)in_buf);
 
-    if (*(uint8_t *)(uintptr_t)*(uint32_t *)(awb + 476) != 0)
-        goto refresh_done;
+    if (LIFT_LIKELY(*(uint8_t *)(uintptr_t)((const struct t40_awb_ori_words *)awb)->frz_ptr == 0))
+        tisp_awb_set_hardware_param((uintptr_t)awb, channel);
 
-    tisp_awb_set_hardware_param((uintptr_t)awb, channel);
-
-refresh_done:
     tisp_awb_ev_update_Ywgt(awb);
     return 0;
 }
