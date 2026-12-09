@@ -100359,7 +100359,7 @@ int32_t tisp_ydns_intp_reg_refresh(uint32_t ch, uint32_t gain)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000060a94 origin=fragment_seed original=tisp_ydns_par_refresh */
 static uint32_t regtrace_ydns_gain_old[2] = { 0xffffffffU, 0xffffffffU };
-int32_t tisp_ydns_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
+int32_t tisp_ydns_par_refresh(uint32_t bank, uint32_t gain_val, uint32_t gain_thresh)
 {
     /*
      * OEM 0x60a94: refresh the YDNS registers when the gain position moves
@@ -100368,16 +100368,16 @@ int32_t tisp_ydns_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2)
     uint32_t cached;
     uint32_t delta;
 
-    if (a0 >= 2)
+    if (bank >= 2)
         return -EINVAL;
-    cached = regtrace_ydns_gain_old[a0];
+    cached = regtrace_ydns_gain_old[bank];
     if (cached != 0xffffffffU) {
-        delta = (a1 > cached) ? (a1 - cached) : (cached - a1);
-        if (delta < a2)
+        delta = (gain_val > cached) ? (gain_val - cached) : (cached - gain_val);
+        if (delta < gain_thresh)
             return 0;
     }
-    regtrace_ydns_gain_old[a0] = a1;
-    return tisp_ydns_all_reg_refresh(a0, a1);
+    regtrace_ydns_gain_old[bank] = gain_val;
+    return tisp_ydns_all_reg_refresh(bank, gain_val);
 }
 
 /* OEM tisp_ydns_params_refresh (ko 0x60ae8) */
@@ -101489,7 +101489,7 @@ int64_t tisp_s_sdns_ratio(uint32_t vinum)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000648b8 origin=fragment_seed original=tisp_sdns_dn_params_refresh */
-int32_t tisp_sdns_dn_params_refresh(uint32_t a0)
+int32_t tisp_sdns_dn_params_refresh(uint32_t sdns_bank)
 {
 #ifdef REGTRACE_KERNEL_TREE_BUILD
     /*
@@ -101511,11 +101511,11 @@ int32_t tisp_sdns_dn_params_refresh(uint32_t a0)
      * The OEM tail is a jump to tisp_sdns_all_reg_refresh, so it is a
      * normal call followed by the zero return.
      */
-    tisp_sdns_params_refresh(a0);
+    tisp_sdns_params_refresh(sdns_bank);
     /* OEM sdns_wdr_en[vinum] */
-    tisp_sdns_wdr_en(a0, t40_sdns_wdr_en[a0 ? 1 : 0]);
+    tisp_sdns_wdr_en(sdns_bank, t40_sdns_wdr_en[sdns_bank ? 1 : 0]);
     /* OEM sdns_gain_old[vinum] */
-    tisp_sdns_all_reg_refresh(a0, a0 ? t40_sdns_sec_gain_old : t40_sdns.ev_old);
+    tisp_sdns_all_reg_refresh(sdns_bank, sdns_bank ? t40_sdns_sec_gain_old : t40_sdns.ev_old);
     return 0;
 #endif
 }
@@ -105693,25 +105693,25 @@ static void t40_line_sink(void *ctx, u32 value, u32 addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006cf9c origin=fragment_seed original=Tzn_Msca_Shd_line_chx */
-int32_t Tzn_Msca_Shd_line_chx(int32_t arg1, int32_t arg2, int32_t arg3)
+int32_t Tzn_Msca_Shd_line_chx(int32_t vin_idx, int32_t msca_state, int32_t chn)
 {
-    /* Rewritten from the OEM (Eufy tx-isp-t40.ko Tzn_Msca_Shd_line_chx @0x7d9bc), #187.  arg1 = vin, arg2 = state
-     * (mscaler_s0/s1), arg3 = output channel (the caller toggles line_switch).  The lift read the u16 unit fields as
+    /* Rewritten from the OEM (Eufy tx-isp-t40.ko Tzn_Msca_Shd_line_chx @0x7d9bc), #187.  vin_idx = vin, msca_state = state
+     * (mscaler_s0/s1), chn = output channel (the caller toggles line_switch).  The lift read the u16 unit fields as
      * unaligned 32-bit words and always took the negative-slope branch of the line quantiser; the register
      * sequence now lives in tx_isp_t40_draw.h. */
-    uint32_t var_48 = 0;
-    int32_t *a2 = 0;
+    uint32_t irq_flags = 0;
+    int32_t *printf_arg = 0;
     unsigned bad;
 
-    __private_spin_lock_irqsave((uintptr_t)arg2 + 0x740, &var_48);
+    __private_spin_lock_irqsave((uintptr_t)msca_state + 0x740, &irq_flags);
     if (Tzn_Msca_Shd_Sta() != 0) {
-        return isp_printf(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n", a2);
+        return isp_printf(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n", printf_arg);
     }
     system_reg_write(0x50320, 0x101);
-    bad = t40_line_chx_emit((const u8 *)(uintptr_t)arg2 + (uint32_t)arg3 * 0x268u,
-                            ((uint32_t)arg1 << 12) + ((uint32_t)arg3 << 8), t40_line_sink, NULL);
+    bad = t40_line_chx_emit((const u8 *)(uintptr_t)msca_state + (uint32_t)chn * 0x268u,
+                            ((uint32_t)vin_idx << 12) + ((uint32_t)chn << 8), t40_line_sink, NULL);
     while (bad--)
-        isp_printf(1, "[Tzn Msca Warn] : This type is not supported!\n", a2);
+        isp_printf(1, "[Tzn Msca Warn] : This type is not supported!\n", printf_arg);
     system_reg_write(0x50320, 0x400102);
     /* OEM Tzn_Msca_Shd_line_chx @0x6d258: a0 = 0x50000 + 0x420 (shadow kick), not 0x834 */
     system_reg_write(0x50420, 0x3f000001);
