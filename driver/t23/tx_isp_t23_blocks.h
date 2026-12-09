@@ -1391,3 +1391,33 @@ _Static_assert(offsetof(struct t23_ae_tuning, ae_comp_param_wdr) == 0xf28, "t23_
 _Static_assert(offsetof(struct t23_ae_tuning, ae_extra_at_list_wdr) == 0xf40, "t23_ae_tuning");
 _Static_assert(offsetof(struct t23_ae_tuning, ae1_comp_ev_list) == 0xf68, "t23_ae_tuning");
 
+/* t23_msca_tuning: block read by tisp_msca_params_refresh (offsets asserted) */
+struct t23_msca_tuning {
+	uint32_t msca_ch0_scale_paras[8];	/* 0x0 */
+	uint32_t msca_ch1_scale_paras[8];	/* 0x20 */
+	uint32_t msca_ch2_scale_paras[8];	/* 0x40 */
+	uint32_t msca_ch0_scale_ctl_h[2];	/* 0x60 */
+	uint32_t msca_ch0_scale_ctl_w[2];	/* 0x68 */
+	uint32_t msca_ch1_scale_ctl_h[2];	/* 0x70 */
+	uint32_t msca_ch1_scale_ctl_w[2];	/* 0x78 */
+	uint32_t msca_ch2_scale_ctl_h[2];	/* 0x80 */
+	uint32_t msca_ch2_scale_ctl_w[2];	/* 0x88 */
+	uint8_t msca_ch_work[3];	/* 0x90 */
+	uint8_t msca_ch_out[6];	/* 0x93 */
+	uint8_t msca_ch_ctl_mode[6];	/* 0x99 */
+	uint8_t msca_ch_uv_type[3];	/* 0x9f */
+} __attribute__((packed));
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch0_scale_paras) == 0x0, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch1_scale_paras) == 0x20, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch2_scale_paras) == 0x40, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch0_scale_ctl_h) == 0x60, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch0_scale_ctl_w) == 0x68, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch1_scale_ctl_h) == 0x70, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch1_scale_ctl_w) == 0x78, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch2_scale_ctl_h) == 0x80, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch2_scale_ctl_w) == 0x88, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch_work) == 0x90, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch_out) == 0x93, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch_ctl_mode) == 0x99, "t23_msca_tuning");
+_Static_assert(offsetof(struct t23_msca_tuning, msca_ch_uv_type) == 0x9f, "t23_msca_tuning");
+

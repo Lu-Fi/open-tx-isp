@@ -46346,32 +46346,32 @@ int32_t tisp_msca_chx_cfg_load(uint32_t unused, uint32_t channel,
 static int32_t tisp_msca_params_refresh(void)
 {
     uintptr_t *val0 = 0;
+	const struct t23_msca_tuning *blk = (const struct t23_msca_tuning *)(tparams + 0x288a0);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch0_scale_paras, (void *)&blk->msca_ch0_scale_paras, 32);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch0_scale_paras, (void *)(tparams + 0x288a0), 32);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch1_scale_paras, (void *)&blk->msca_ch1_scale_paras, 32);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch1_scale_paras, (void *)(tparams + 0x288c0), 32);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch2_scale_paras, (void *)&blk->msca_ch2_scale_paras, 32);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch2_scale_paras, (void *)(tparams + 0x288e0), 32);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch0_scale_ctl_h, (void *)&blk->msca_ch0_scale_ctl_h, 8);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch0_scale_ctl_h, (void *)(tparams + 0x28900), 8);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch0_scale_ctl_w, (void *)&blk->msca_ch0_scale_ctl_w, 8);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch0_scale_ctl_w, (void *)(tparams + 0x28908), 8);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch1_scale_ctl_h, (void *)&blk->msca_ch1_scale_ctl_h, 8);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch1_scale_ctl_h, (void *)(tparams + 0x28910), 8);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch1_scale_ctl_w, (void *)&blk->msca_ch1_scale_ctl_w, 8);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch1_scale_ctl_w, (void *)(tparams + 0x28918), 8);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch2_scale_ctl_h, (void *)&blk->msca_ch2_scale_ctl_h, 8);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch2_scale_ctl_h, (void *)(tparams + 0x28920), 8);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch2_scale_ctl_w, (void *)&blk->msca_ch2_scale_ctl_w, 8);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch2_scale_ctl_w, (void *)(tparams + 0x28928), 8);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch_work, (void *)&blk->msca_ch_work, 3);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch_work, (void *)(tparams + 0x28930), 3);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch_out, (void *)&blk->msca_ch_out, 6);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch_out, (void *)(tparams + 0x28933), 6);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch_ctl_mode, (void *)&blk->msca_ch_ctl_mode, 6);
 
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch_ctl_mode, (void *)(tparams + 0x28939), 6);
-
-    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch_uv_type, (void *)(tparams + 0x2893f), 3);
+    val0 = (uintptr_t *)memcpy((void *)(uint32_t *)&msca_ch_uv_type, (void *)&blk->msca_ch_uv_type, 3);
 
     val0 = 0;
 
