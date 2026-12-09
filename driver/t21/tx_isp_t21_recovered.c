@@ -28341,15 +28341,16 @@ int32_t ispcore_sensor_ops_release_all_sensor(void *param135)
 	void *base = param135;
 
 	while (1) {
-		void *slot = (void *)(*(void **)((uintptr_t)base + i + 0x38));
+		const struct t21_sensor_subdev_view *slot =
+			*(const struct t21_sensor_subdev_view *const *)((char *)((struct t21_core_children_view *)base)->child + i);
 
 		if (slot == 0) {
 			i += 4;
 		} else {
-			int32_t *v0_1 = *(int32_t **)((char *)slot + 0xc4);
+			const struct t21_subdev_ops_view *v0_1 = slot->ops;
 
 			if (v0_1 != 0) {
-				int32_t *v0_2 = *(int32_t **)((char *)v0_1 + 0xc);
+				const struct t21_subdev_sensor_ops_view *v0_2 = v0_1->sensor;
 
 				if (v0_2 != 0) {
 					int32_t (*fn)(void) = (int32_t (*)(void))v0_2;
@@ -28396,17 +28397,18 @@ int32_t ispcore_sensor_ops_ioctl(void *param136, int32_t param137, void *param13
     int32_t neg515 = -515;
 
     while (1) {
-        void *entry = *(void **)((char *)param136 + offset + 0x38);
+        const struct t21_sensor_subdev_view *entry =
+            *(const struct t21_sensor_subdev_view *const *)((char *)((struct t21_core_children_view *)param136)->child + offset);
 
         if (entry == NULL) {
             offset += 4;
         } else {
-            void *vtable = *(void **)((char *)entry + 0xC4);
-            void *fn = *(void **)((char *)vtable + 0x0C);
+            const struct t21_subdev_ops_view *vtable = entry->ops;
+            const struct t21_subdev_sensor_ops_view *fn = vtable->sensor;
             int32_t ret;
 
             if (fn != NULL) {
-                void *ioctl_fn = *(void **)((char *)fn + 8);
+                void *ioctl_fn = (void *)fn->ioctl;
 
                 if (ioctl_fn != NULL) {
                     ret = ((int32_t (*)(void *, int32_t, void *))ioctl_fn)(entry, param137, param138);
