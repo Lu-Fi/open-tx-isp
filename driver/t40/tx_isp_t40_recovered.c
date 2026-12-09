@@ -108875,34 +108875,35 @@ int32_t tisp_g_osd_attr(int32_t bank, uint32_t *attr_out)
  * State layout (per channel 616 bytes, per pic 16 bytes): pic enable @(0x1e0+16*pic)+... see OEM. */
 /* attr = IMPISPOSDPicAttr: u8 enable@0, u16 left@2, top@4, width@6, height@8, ptr image@12, type@16, u16 stride@20 */
 int tisp_s_osd_single_pic(int arg1, int arg2, int arg3, int arg4, const char *arg5);
-int tisp_s_osd_single_pic(int arg1, int arg2, int arg3, int arg4, const char *arg5)
+int tisp_s_osd_single_pic(int bank, int chx, int pic, int unused_arg, const char *attr_addr)
 {
+    const struct t40_osd_pic_attr *attr = (const struct t40_osd_pic_attr *)attr_addr;
     char *st, *chp, *ent;
     unsigned int en, left, top, width, height, full_w, full_h;
 
-    (void)arg4;
-    if (arg2 < 0 || arg2 > 1 || arg3 < 0 || arg3 > 7)   /* stability: the OEM does not check the user-supplied indices */
+    (void)unused_arg;
+    if (chx < 0 || chx > 1 || pic < 0 || pic > 7)   /* stability: the OEM does not check the user-supplied indices */
         return -1;
-    st = t40_osd_state(arg1);
-    chp = st + arg2 * 0x268;                     /* channel block */
-    ent = chp + 0x1e4 + 16 * arg3;               /* pic slot: left@0 top@2 width@4 height@6 image@8 stride@12 enable@14 shown@15 */
-    en = *(const uint8_t *)arg5;
-    left = *(const uint16_t *)(arg5 + 2);
-    top = *(const uint16_t *)(arg5 + 4);
-    width = *(const uint16_t *)(arg5 + 6);
-    height = *(const uint16_t *)(arg5 + 8);
-    full_w = *(uint16_t *)(chp + 0x20);
-    full_h = *(uint16_t *)(chp + 0x22);
+    st = t40_osd_state(bank);
+    chp = st + chx * sizeof(struct t40_osd_chan);                 /* channel block */
+    ent = chp + offsetof(struct t40_osd_chan, slot) + sizeof(struct t40_osd_pic_slot) * pic;   /* pic slot */
+    en = attr->enable;
+    left = attr->left;
+    top = attr->top;
+    width = attr->width;
+    height = attr->height;
+    full_w = ((struct t40_osd_chan *)chp)->full_w;
+    full_h = ((struct t40_osd_chan *)chp)->full_h;
     isp_printf(0, " [%s:%d] ch:%d, pic:%d, enable:%d, left:%d, top:%d, width:%d, height:%d, image:%d, stride:%d\n",
-               "tisp_s_osd_single_pic", 1070, arg2, arg3, en, left, top, width, height,
-               *(const uint32_t *)(arg5 + 12), *(const uint16_t *)(arg5 + 20));
+               "tisp_s_osd_single_pic", 1070, chx, pic, en, left, top, width, height,
+               attr->image, attr->stride);
     if (en != 1) {
-        t40_osd_slot_set(arg1, arg2, arg3, ent, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
+        t40_osd_slot_set(bank, chx, pic, ent, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
         return 0;
     }
-    if (full_w < *(uint16_t *)(ent + 4) || full_h < *(uint16_t *)(ent + 6)) {
+    if (full_w < ((struct t40_osd_pic_slot *)ent)->width || full_h < ((struct t40_osd_pic_slot *)ent)->height) {
         isp_printf(1, "[[ %s:%d ]] ISP: The width or height of the image(ch:%d, osd:%d) exceeds the original image!\n",
-                   "tisp_s_osd_single_pic", 1076, arg2, arg3);
+                   "tisp_s_osd_single_pic", 1076, chx, pic);
         return 0;
     }
     if (full_w < left + width || full_h < top + height) {
@@ -108913,8 +108914,8 @@ int tisp_s_osd_single_pic(int arg1, int arg2, int arg3, int arg4, const char *ar
     }
     /* #141: GetSingleOSDAttr returns the picture as KSEG0 virtual (stored + 0x80000000); an application writing
      * that value back hands in the KSEG0 form, the draw block needs the physical one */
-    t40_osd_slot_set(arg1, arg2, arg3, ent, 1, left, top, width, height,
-                     t40_osd_phys(*(const uint32_t *)(arg5 + 12)), *(const uint16_t *)(arg5 + 20), NULL, 1);
+    t40_osd_slot_set(bank, chx, pic, ent, 1, left, top, width, height,
+                     t40_osd_phys(attr->image), attr->stride, NULL, 1);
     return 0;
 }
 
