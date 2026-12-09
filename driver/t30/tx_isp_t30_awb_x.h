@@ -14,6 +14,8 @@ extern unsigned int awb_hold_last;
 extern struct tx_isp_awb_hold t30_awb_hold;
 /* oimp_awb_plus gray-world fallback (C2) and saturation weight (C) on the Apical AWB: common/tx_isp_awb_apical.h */
 #include "../common/tx_isp_awb_apical.h"
+#include "../common/tx_isp_dn_vis_apical.h"	/* #1307 oimp_dn_plus figure */
+extern struct tx_isp_dn_vis_apical t30_dn_vis_zones;
 extern unsigned int awb_gw_fallback, awb_sat_weight;
 extern struct tx_isp_awb_apical_gw t30_awb_gw;
 

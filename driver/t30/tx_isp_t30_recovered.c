@@ -39026,6 +39026,12 @@ void awb_read_statistics(int32_t *fsm)
 		*(u32 *)(zone + 4) = cnt;
 		*(u32 *)(f + 0x14) += cnt;
 	}
+	if (unlikely(ACCESS_ONCE(dn_vis))) {	/* #1307 oimp_dn_plus observer (read-only on the zones), default off */
+		for (i = 0; i < *(u16 *)(f + 0x10); i++)
+			tx_isp_dn_vis_apical_zone(&t30_dn_vis_zones, i, *(u16 *)(f + 0x58 + 8 * (u32)i), *(u16 *)(f + 0x5a + 8 * (u32)i),
+						  *(u32 *)(f + 0x5c + 8 * (u32)i));
+		tx_isp_dn_vis_apical_frame(&t30_dn_vis_zones, *(u16 *)(f + 0x10));
+	}
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000337a8 origin=model_output original=AWB_fsm_process_interrupt */

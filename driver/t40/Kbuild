@@ -1,4 +1,5 @@
 tx-isp-t40-objs := tx_isp_t40_recovered.o \
+		   tx_isp_t40_dn_vis.o \
 		   tx_isp_t40_frame_layout.o \
 		   tx_isp_t40_tuning_abi.o \
 		   tx_isp_t40_sinfo.o \

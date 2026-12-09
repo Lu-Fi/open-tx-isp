@@ -56,6 +56,27 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `driver/t21/tx_isp_t21_recovered.c`: same mechanical class as T23/T41 (LIFT_LIKELY). Goto lines 134 -> 128;
   645 SAME after the change. The backward-loop class (do/while) finds nothing convertible in this file.
 
+
+## 2026-12-09: OIMP Plus `dn_vis` figure on T10, T20, T30, T32, T33, T40 (openimp #1307, follow-up of #1162; beyond vendor, default 0 = off)
+
+- `dn_vis` (oimp_dn_plus visible-light figure, figure only, the decision stays in timps) with the T31 sysfs names and
+  defaults (`driver/common/tx_isp_dn_vis_mod.h`, parameter block per ko). T41 had it since 2026-12-07 (#1162), T31/T21/T23 earlier.
+- T10 / T20 (one firmware file): the compact AWB zone read (default path, `tx_isp_t20_simple_awb_update`) and the vendor
+  `awb_read_statistics` (OEM 0x2ccd0 lifted), both behind the dn_vis gate. T30: vendor `awb_read_statistics` (SDK ko 0x32da0,
+  the live path, `simple_awb` default 0). The Apical zone record has no R/G/B sums, only ratio + population, so the new
+  `driver/common/tx_isp_dn_vis_apical.h` turns a zone into sums of constant green (plain mean over the zones with population
+  above the stock threshold 0x100, no luma weight).
+- T32 / T33: the AWB group-0 zone tables the vendor long algorithm starts from (`g0_n_r` / `g0_den` / `g0_n_b` / `g0_w`,
+  T33 = white quads), read after `t32_awb_frame` / `t33_awb_process_v` (`driver/t32/tx_isp_t32_dn_vis.h`, parameter block in the own
+  unit `tx_isp_t32_dn_vis.c`, T33 builds the same file). T40: the weighted group sums of set 1 (t39..t42) in
+  `t40_awb_long_alg` right after step (1), stock count threshold as pixel threshold; parameter block in `tx_isp_t40_dn_vis.c`.
+- Object compare with dn_vis off (check-soc-wt): T30 840 SAME + `awb_read_statistics`; T32 / T33 1288 SAME + `awbc_work_fn`
+  (+ new units); T40 1686 SAME + `vawb_s_tisp_awb_main_process` (inlined long pass): only the guarded hook differs.
+- Host: `dn_vis_apical_host` (mapping equals the core on random zones, stock gate), `check_dn_vis_7soc.sh` (hooks, gate, one
+  parameter block per ko). Device (runtime ko, stock restored, 0 oops): T20 .163 figure 109 / 225 zones, T10 .31 figure 126 /
+  221 zones, T40 .184 figure 26 / 137 zones after the ~9 s warm-up (frames before that count as empty); off stops the observer.
+  Owed: T30 (ABUS cam 3 needs the owner's OK), T32 / T33 (no camera, QEMU / host only).
+
 ## 2026-12-09: T23 isp_printf argument lists + #1129 guard brace fix (openimp #1296)
 
 - `tests/check_t21_t23_printf_args.sh`: the enclosing-function regex also accepts `int f(...) {` (brace on the signature line); before, sites of such functions were attributed to the previous function and hid behind the DEAD_INT_ONLY allowlist. `isp_subdev_release_clks` leaves the allowlist.

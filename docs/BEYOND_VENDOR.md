@@ -180,6 +180,13 @@ there means "no information in this frame" (review 2 D1 / D2).
 (`driver/common/tx_isp_dn_vis.h`) on the T21 / T23 AWB zone sums, same sysfs names and defaults as T31
 (`driver/common/tx_isp_dn_vis_mod.h`); on T21 it also runs while `awb_ir_freeze` holds the gains at night.
 
+**`dn_vis` on T10 / T20 / T30 / T32 / T33 / T40** (2026-12-09, openimp #1307; default 0 = off, figure only, same sysfs names
+and defaults). T10 / T20 / T30 (Apical): the zone record has ratios and a population only, so the figure is the plain mean
+over the zones above the stock population gate 0x100 (`driver/common/tx_isp_dn_vis_apical.h`, no luma weight). T32 / T33: the
+group-0 zone sums the vendor long algorithm starts from (T33: white quads). T40: the weighted group sums of set 1 in the long
+algorithm. The zone mean unit follows each SoC's statistics, so `dn_vis_min_g` / `dn_vis_sat_g` are tuned per SoC if a scene
+needs it; the figure is empty for the first frames after stream-on (`dn_vis_empty`).
+
 **OIMP Plus on T41** (2026-12-07, openimp #1164 / #1133 / #1162; every switch default 0 = vendor, host-tested, box proof
 owed). The T41 vendor AWB already has the gray-world / hold fallback (`t41_awb_detect_fallback`, `t41_awb_long_history`), the
 EV-blended CT prior (`t41_awb_prior_prepare`) and two optional paths selected only by bin words: the saturation weighting

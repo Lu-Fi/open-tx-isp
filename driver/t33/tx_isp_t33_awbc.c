@@ -37,6 +37,7 @@
 #include "tx_isp_t33_awbQ.h"
 #include "tx_isp_t33_r11B.h"
 #include "tx_isp_t33_i9F.h"
+#include "tx_isp_t32_dn_vis.h"
 
 int isp_printf(unsigned int level, const char *fmt, ...);
 u32 t33_hw_rd(u32 reg);
@@ -199,6 +200,8 @@ static void awbc_work_fn(struct work_struct *w)
 		awbc_st.refused++;
 		goto out;
 	}
+	if (unlikely(ACCESS_ONCE(dn_vis)))	/* observer, read-only on the zone tables */
+		t32_awb_dn_vis(&ai.a);
 	for (i = 0; i < o->nspec; i++) {
 		s = t33_awb_slot(o->spec[i].reg);
 		if (s >= 0)

@@ -35,6 +35,7 @@
 #include <linux/workqueue.h>
 #include "tx_isp_t32.h"
 #include "tx_isp_t32_awbtg.h"
+#include "tx_isp_t32_dn_vis.h"
 
 int isp_printf(unsigned int level, const char *fmt, ...);
 
@@ -100,6 +101,8 @@ static void awbc_work_fn(struct work_struct *w)
 		mutex_unlock(&awbc_lock);
 		return;
 	}
+	if (unlikely(ACCESS_ONCE(dn_vis)))	/* observer, read-only on the zone tables */
+		t32_awb_dn_vis(&ai.a);
 	for (i = 0; i < proc.nw; i++)
 		t32_hw_wr(proc.w[i].reg, proc.w[i].val);
 	last_ct = proc.ev.ct;

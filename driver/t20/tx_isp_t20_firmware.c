@@ -912,6 +912,10 @@ MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: saturated zones weigh less: 0 =
 static struct tx_isp_awb_apical_gw t20_awb_gw;
 module_param_named(awb_gwfb_used, t20_awb_gw.used, uint, 0444);
 module_param_named(awb_gwfb_gw_fail, t20_awb_gw.failed, uint, 0444);
+/* oimp_dn_plus visible-light figure from the AWB zones (openimp #1307, beyond vendor, default 0 = off; T10 builds this file too) */
+#include "../common/tx_isp_dn_vis_apical.h"
+TX_ISP_DN_VIS_MODULE("T10/T20")
+static struct tx_isp_dn_vis_apical t20_dn_vis_zones;
 /* CCM light source in use (ccm ctx +92: 1 = A, 2 = D40, 3 = D50, 0 = identity at high gain), openimp #246 */
 static unsigned int t20_ccm_last_light_source = 3;
 module_param(t20_ccm_last_light_source, uint, 0444);
@@ -17395,6 +17399,13 @@ int32_t awb_read_statistics(void *fsm)
         i++;
     }
 
+    if (unlikely(ACCESS_ONCE(dn_vis))) {	/* #1307 oimp_dn_plus observer (read-only), default off */
+        for (i = 0; i < count && i < 225; i++)
+            tx_isp_dn_vis_apical_zone(&t20_dn_vis_zones, i, base->zones[i].inv_r, base->zones[i].inv_b,
+                                      base->zones[i].count);
+        tx_isp_dn_vis_apical_frame(&t20_dn_vis_zones, count);
+    }
+
     return 0;
 }
 
@@ -17640,6 +17651,25 @@ static void t20_awb_ct_update(int32_t *awb_fsm, const u16 *rg_pos,
  * (t20_simple_ae=1 and t20_simple_awb=1) the calculation stays in the IRQ.
  */
 
+/* dn_vis on the compact AWB: the same zone read as its loop below (ratio inverse of the scaled raw, population) */
+static noinline void t20_dn_vis_simple(const u32 *zone_stats)
+{
+	unsigned int zone;
+
+	for (zone = 0; zone < 225; zone++) {
+		u32 packed = zone_stats ? zone_stats[zone * 2] : APICAL_READ_32(0x8740 + zone * 8);
+		u32 population = zone_stats ? zone_stats[zone * 2 + 1] : APICAL_READ_32(0x8744 + zone * 8);
+		u32 raw_rg = packed & 0xfff, raw_bg = (packed >> 16) & 0xfff;
+		u32 srg = (raw_rg * t20_simple_awb_red_q8) >> 8, sbg = (raw_bg * t20_simple_awb_blue_q8) >> 8;
+
+		if (!raw_rg || !raw_bg || raw_rg == 0xfff || raw_bg == 0xfff || !srg || !sbg)
+			population = 0;
+		tx_isp_dn_vis_apical_zone(&t20_dn_vis_zones, zone, population ? 0xffffU / srg : 0,
+					  population ? 0xffffU / sbg : 0, population);
+	}
+	tx_isp_dn_vis_apical_frame(&t20_dn_vis_zones, 225);
+}
+
 static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm, const u32 *zone_stats)
 {
 	unsigned long irq_flags;
@@ -17782,6 +17812,8 @@ static void tx_isp_t20_simple_awb_update(int32_t *awb_fsm, const u32 *zone_stats
 	 * before reading 225 two-word zones.  The recovered C lost that term;
 	 * 0x740 is configuration space, while live AWB zones begin at 0x8740.
 	 */
+	if (unlikely(ACCESS_ONCE(dn_vis)))	/* #1307 oimp_dn_plus observer (read-only), default off */
+		t20_dn_vis_simple(zone_stats);
 	tx_isp_awb_apical_gw_begin(&t20_awb_gw);
 	for (zone = 0; zone < 225; zone++) {
 		u32 packed = zone_stats ? zone_stats[zone * 2] :

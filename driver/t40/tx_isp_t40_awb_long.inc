@@ -26,6 +26,10 @@
  * (the OEM traps there; never seen with real statistics).
  */
 
+extern unsigned int dn_vis;	/* tx_isp_t40_dn_vis.c (common/tx_isp_dn_vis_mod.h) */
+void tx_isp_dn_vis_mod_frame(const unsigned int *r, const unsigned int *g, const unsigned int *b, const unsigned int *pix,
+			     unsigned int pix_th, unsigned int n);
+
 #define T40_LA_P32(i) ((u32 *)(uintptr_t)ctx[i])
 #define T40_LA_P16(i) ((u16 *)(uintptr_t)ctx[i])
 #define T40_LA_P8(i)  ((u8 *)(uintptr_t)ctx[i])
@@ -159,6 +163,12 @@ static void t40_awb_long_alg(u32 a0, u32 a1)
 				t39[z + 225] >>= 3; t40[z + 225] >>= 3; t41[z + 225] >>= 3; t42[z + 225] >>= 3;
 			}
 	}
+
+	/* oimp_dn_plus (openimp #1307, beyond vendor, default 0 = off): the visible-light figure from the weighted group
+	 * sums of set 1 (t39 R, t40 G, t41 B, t42 count; the stock count gate of step (5) is its pixel threshold).
+	 * Read-only; the parameter block is tx_isp_t40_dn_vis.c. */
+	if (unlikely(*(volatile unsigned int *)&dn_vis))
+		tx_isp_dn_vis_mod_frame(t39, t40, t41, t42, thr, rows * 15);
 
 	/* (2) per-zone R/G and B/G ratios scaled by the gains, and the counts */
 	sh = (s1 - 10) & 31;

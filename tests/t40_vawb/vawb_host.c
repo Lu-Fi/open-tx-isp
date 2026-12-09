@@ -943,6 +943,14 @@ static void at_report(void)
 	fclose(f);
 }
 #endif
+/* #1307 dn_vis: the parameter block lives in tx_isp_t40_dn_vis.c; off here, so the oracle runs the stock pass */
+unsigned int dn_vis;
+void tx_isp_dn_vis_mod_frame(const unsigned int *r, const unsigned int *g, const unsigned int *b, const unsigned int *pix,
+			     unsigned int pix_th, unsigned int n)
+{
+	(void)r; (void)g; (void)b; (void)pix; (void)pix_th; (void)n;
+}
+
 int main(int argc, char **argv)
 {
 #ifdef ALIGN_TRAP

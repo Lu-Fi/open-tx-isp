@@ -21,6 +21,10 @@ struct tx_isp_awb_apical_gw t30_awb_gw;
 module_param_named(awb_gwfb_used, t30_awb_gw.used, uint, 0444);
 module_param_named(awb_gwfb_gw_fail, t30_awb_gw.failed, uint, 0444);
 
+/* oimp_dn_plus visible-light figure from the AWB zones (openimp #1307, beyond vendor, default 0 = off) */
+TX_ISP_DN_VIS_MODULE("T30")
+struct tx_isp_dn_vis_apical t30_dn_vis_zones;
+
 /* oimp_ae_plus (openimp #1188, OIMP Plus, beyond vendor, default 0 = vendor) */
 #include "../common/tx_isp_ae_speed_apical.h"
 static int t30_ae_speed;
