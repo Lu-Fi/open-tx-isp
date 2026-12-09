@@ -96544,11 +96544,11 @@ tisp_msca_set_line0x218:
     a1 = a0;
     a0 = a2 < a0;
 
-    if (a0 == 0) { goto tisp_msca_set_line0x22c; }
+    if (LIFT_LIKELY(a0 != 0)) {
 
-    a1 = a2;
+        a1 = a2;
 
-tisp_msca_set_line0x22c:
+    }
     a0 = a1 & 65535;
     if (s1 == 0) { goto tisp_msca_set_line0x40c; }
 
@@ -96592,19 +96592,20 @@ tisp_msca_set_line0x2a8:
 
 tisp_msca_set_line0x2c0:
     v1 = 0;
-    if (a2 == 0) { goto tisp_msca_set_line0x2ec; }
+    if (LIFT_LIKELY(a2 != 0)) {
 
-    v1 = t0 < s1;
-    if (s1 < 0) { goto tisp_msca_set_line0x3c8; }
+        v1 = t0 < s1;
+        if (s1 < 0) { goto tisp_msca_set_line0x3c8; }
 
-    int _bc_v1_57 = v1 != 0;
-    v1 = t0 << 8;
-    if (_bc_v1_57) { goto tisp_msca_set_line0x3b4; }
+        int _bc_v1_57 = v1 != 0;
+        v1 = t0 << 8;
+        if (_bc_v1_57) { goto tisp_msca_set_line0x3b4; }
 
-    v1 = (uintptr_t)s1 << 8;
-    a2 = 0;
-    v1 = (uintptr_t)v1 & 65535;
+        v1 = (uintptr_t)s1 << 8;
+        a2 = 0;
+        v1 = (uintptr_t)v1 & 65535;
 
+    }
 tisp_msca_set_line0x2ec:
     s5 = 61504;
     s4 = 983040;
@@ -96663,18 +96664,18 @@ tisp_msca_set_line0x3c8:
 
     v1 = t0 < s1;
 
-    if (v1 != 0) { goto tisp_msca_set_line0x3f4; }
+    if (LIFT_LIKELY(v1 == 0)) {
 
-    v1 = (uintptr_t)s1 << 8;
+        v1 = (uintptr_t)s1 << 8;
 
-    /* asm: 62a44:	0068001a 	div	zero,v1,t0 */
+        /* asm: 62a44:	0068001a 	div	zero,v1,t0 */
 
-    a2 = 1;
+        a2 = 1;
 
-    v1 = (uintptr_t)v1 & 65535;
-    goto tisp_msca_set_line0x2ec;
+        v1 = (uintptr_t)v1 & 65535;
+        goto tisp_msca_set_line0x2ec;
 
-tisp_msca_set_line0x3f4:
+    }
     v1 = t0 << 8;
 
     /* asm: 62a5c:	0071001a 	div	zero,v1,s1 */
@@ -96696,11 +96697,11 @@ tisp_msca_set_line0x410:
 
     /* asm: 62a88:	7c118e20 	seh	s1,s1 */
 
-    if (s1 != 0) { goto tisp_msca_set_line0x434; }
+    if (LIFT_LIKELY(s1 == 0)) {
 
-    s1 = *(uint8_t *)((char *)s0 + 20);
+        s1 = *(uint8_t *)((char *)s0 + 20);
 
-tisp_msca_set_line0x434:
+    }
     if (v1 != 0) { goto tisp_msca_set_line0x440; }
 
     v1 = *(uint8_t *)((char *)s0 + 20);
