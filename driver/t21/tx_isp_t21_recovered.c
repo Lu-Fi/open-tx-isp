@@ -10023,23 +10023,25 @@ int32_t isp_i2c_new_subdev_board(struct i2c_adapter *adapter,
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000038a8 origin=model_output original=subdev_sensor_ops_enum_input */
 int subdev_sensor_ops_enum_input(void *param15, int *param16)
 {
-    int i = 0;
+	struct t21_vin_view *vin = param15;
+	struct t21_enum_input_view *input = (struct t21_enum_input_view *)param16;
+	struct t21_vin_sensor_entry_view *node;
+	int idx = 0;
+
 	if (!param15 || !param16)
 		return -22;
 
-	private_mutex_lock((struct mutex *)((char *)param15 + 0xe8));
+	private_mutex_lock((struct mutex *)vin->mlock);
 
-	int idx = 0;
-	void *node = *(void **)((char *)param15 + 0xdc) - 0xe4;
-	void *end = (char *)param15 + 0xdc;
+	node = container_of(vin->sensors.next, struct t21_vin_sensor_entry_view, link);
 
-	while ((char *)node + 0xe4 != end) {
-		*(int *)((char *)node + 0xdc) = idx;
+	while (&node->link != &vin->sensors) {
+		node->index = idx;
 
-		if (idx == *param16) {
-			*(int *)((char *)param16 + 0x24) = *(int *)((char *)node + 0xe0);
-			char *src = (char *)node + 0xec;
-			char *dst = (char *)param16 + 4;
+		if (idx == input->index) {
+			input->id = node->id;
+			char *src = node->name;
+			char *dst = input->name;
 			int i = 0x20;
 			do {
 				uint8_t c = *(uint8_t *)src;
@@ -10054,12 +10056,12 @@ int subdev_sensor_ops_enum_input(void *param15, int *param16)
 		}
 
 		idx++;
-		node = *(void **)((char *)node + 0xe4) - 0xe4;
+		node = container_of(node->link.next, struct t21_vin_sensor_entry_view, link);
 	}
 
-	private_mutex_unlock((struct mutex *)((char *)param15 + 0xe8));
+	private_mutex_unlock((struct mutex *)vin->mlock);
 
-	if (*(int *)((char *)node + 0xdc) != *param16)
+	if (node->index != input->index)
 		return -22;
 
 	return 0;
