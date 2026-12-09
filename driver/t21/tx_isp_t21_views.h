@@ -61,6 +61,7 @@ struct t21_fs_priv_view {
 	uint8_t pad_a[0xdc];
 	uint8_t *channels;			/* 0xdc */
 	uint32_t nr_channels;			/* 0xe0 */
+	int32_t state;				/* 0xe4: 1 = slaked */
 };
 
 /* VIC private object, frame-rate/debug counters */
@@ -341,6 +342,6 @@ _Static_assert(offsetof(struct t21_chan_attr_view, crop_h) == 0x1c, "t21_chan_at
 #define T21_CHN_REG_SCALE_RATIO	0x104	/* (horizontal << 16) | vertical, 9-bit fixed point */
 #define T21_CHN_REG_CROP_ORIGIN	0x128	/* (crop_x << 16) | crop_y */
 #define T21_CHN_REG_CROP_SIZE	0x12c	/* (crop_w << 16) | crop_h */
-#define T21_CHN_REG_WIDTH_A	0x180
-#define T21_CHN_REG_WIDTH_B	0x198
+#define T21_CHN_REG_CROP_W_A	0x180
+#define T21_CHN_REG_CROP_W_B	0x198
 #endif

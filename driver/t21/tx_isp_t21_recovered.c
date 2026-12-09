@@ -12550,32 +12550,45 @@ int32_t frame_channel_release(struct inode *unused_inode, struct file *file,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000008754 origin=model_output original=fs_slake_module */
+/* One frame-source channel (0x2c0 bytes): its vb2 queue starts at +0x24, the channel state sits at +0x2a4. */
+struct t21_fs_chan_view {
+	uint8_t pad_a[0x24];
+	struct t21_frame_queue_view queue;	/* 0x24 */
+	uint8_t pad_b[0x2a4 - 0x24 - sizeof(struct t21_frame_queue_view)];
+	int32_t state;				/* 0x2a4 */
+	uint8_t pad_c[0x2c0 - 0x2a8];
+};
+_Static_assert(sizeof(struct t21_fs_chan_view) == 0x2c0 && offsetof(struct t21_fs_chan_view, state) == 0x2a4 &&
+	       offsetof(struct t21_fs_chan_view, queue.num_buffers) == 0x20c, "t21_fs_chan_view");
+
 int32_t fs_slake_module(void *param37)
 {
+    struct t21_fs_priv_view *fs = param37;
+
     if (param37 == 0 || (uintptr_t)param37 >= 0xfffff001u)
         return -22;
 
-    if (*(int32_t *)((char *)param37 + 0xe4) == 1)
+    if (fs->state == 1)
         return 0;
 
     int32_t i = 0;
-    int32_t count = *(int32_t *)((char *)param37 + 0xe0);
+    int32_t count = fs->nr_channels;
 
     while (i < count) {
-        void *entry = (void *)(i * 0x2c0 + *(int32_t *)((char *)param37 + 0xdc));
+        struct t21_fs_chan_view *entry = (struct t21_fs_chan_view *)(i * 0x2c0 + (int32_t)(uintptr_t)fs->channels);
 
-        if (*(int32_t *)((char *)entry + 0x2a4) != 4) {
-            *(int32_t *)((char *)entry + 0x2a4) = 1;
+        if (entry->state != 4) {
+            entry->state = 1;
         } else {
-            __frame_channel_vb2_streamoff(entry, *(int32_t *)((char *)entry + 0x24), 0);
-            __vb2_queue_free((char *)entry + 0x24, *(int32_t *)((char *)entry + 0x20c));
-            *(int32_t *)((char *)entry + 0x2a4) = 1;
+            __frame_channel_vb2_streamoff(entry, entry->queue.type, 0);
+            __vb2_queue_free((uintptr_t)&entry->queue, entry->queue.num_buffers);
+            entry->state = 1;
         }
 
         i += 1;
     }
 
-    *(int32_t *)((char *)param37 + 0xe4) = 1;
+    fs->state = 1;
     return 0;
 }
 
@@ -16960,8 +16973,8 @@ int32_t tisp_channel_attr_set(int32_t param68, void *param69)
 
 	system_reg_write(base + T21_CHN_REG_CROP_SIZE, (p->crop_w << 0x10) | p->crop_h);
 	system_reg_write(base + T21_CHN_REG_CROP_ORIGIN, (p->crop_x << 0x10) | p->crop_y);
-	system_reg_write(base + T21_CHN_REG_WIDTH_A, p->crop_w);
-	system_reg_write(base + T21_CHN_REG_WIDTH_B, p->crop_w);
+	system_reg_write(base + T21_CHN_REG_CROP_W_A, p->crop_w);
+	system_reg_write(base + T21_CHN_REG_CROP_W_B, p->crop_w);
 
 	return 0;
 }
