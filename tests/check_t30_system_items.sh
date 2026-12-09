@@ -41,7 +41,7 @@ for i, l in enumerate(src):
         continue
     n = m.group(1)
     body = ' '.join(x.strip() for x in src[i + 1:i + 4])
-    g = re.fullmatch(r'\{ return t30_system_item\(stab \+ (\d+), (\d+), \(u32\)arg2, \(u8\)arg3, \(int \*\)arg4\); \}', body)
+    g = re.fullmatch(r'\{ return t30_system_item\(stab \+ (\d+), (\d+), \(u32\)value, \(u8\)direction, \(int \*\)result\); \}', body)
     if not g or (int(g.group(1)), int(g.group(2))) != exp[n]:
         print("%s: not the vendor accessor %s: %s" % (n, exp[n], body[:90]))
         bad += 1
