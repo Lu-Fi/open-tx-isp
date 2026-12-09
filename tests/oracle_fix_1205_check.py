@@ -37,7 +37,7 @@ def mid_digest(t21):
         return None, None
     pat = []
     for n in ('tparams', 'tparams_day', 'tparams_night'):
-        for o, a in re.findall(r'\(char \*\)%s \+ (0x[0-9a-f]+)\) = \(const void \*\)\(\(char \*\)\(\(char \*\)&%s \+ (0x[0-9a-f]+)\)\);' % (n, n), t21):
+        for o, a in re.findall(r'T21_TP_FIXUP\(%s, (0x[0-9a-f]+), (0x[0-9a-f]+)\);' % n, t21):
             if int(o, 16) >= 0x4000:
                 pat.append('%s+%s=%s' % (n, o, a))
     return hashlib.sha256(b[0x4000:]).hexdigest(), hashlib.sha256('\n'.join(pat).encode()).hexdigest()
@@ -69,7 +69,7 @@ def main():
             ('1201', lambda: check_1201(t31.replace('(u32)(param_id - 0x432) >= 0x15', '(param_id - 0x432) >= 0x15', 1), t21)[0]),
             ('1201-dispatch', lambda: check_1201(t31.replace('if ((u32)(param_id - 0x3ff) < 0x33)', 'if (param_id - 0x3ff < 0x33)', 1), t21)[0]),
             ('1204-byte', lambda: check_1204(flip_mid_byte(t21))[0]),
-            ('1204-patch', lambda: check_1204(t21.replace('(char *)tparams_day + 0x403c)', '(char *)tparams_day + 0x4040)', 1))[0]),
+            ('1204-patch', lambda: check_1204(t21.replace('T21_TP_FIXUP(tparams_day, 0x403c,', 'T21_TP_FIXUP(tparams_day, 0x4040,', 1))[0]),
         ]
         for n, f in muts:
             if f():
