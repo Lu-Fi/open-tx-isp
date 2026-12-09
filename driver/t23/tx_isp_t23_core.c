@@ -50010,18 +50010,18 @@ Tiziano_awb_fpga0x6e4:
 
     int _bc_v1_127 = v1 == 0;
     v1 = a0 + (uintptr_t)v0;
-    if (_bc_v1_127) { goto Tiziano_awb_fpga0x708; }
+    if (LIFT_LIKELY(!_bc_v1_127)) {
 
-    a1 = (uint32_t *)&local_13c;
-    a1 = a1 + (uintptr_t)v0;
+        a1 = (uint32_t *)&local_13c;
+        a1 = a1 + (uintptr_t)v0;
 
-    a1 = *(uint8_t *)((char *)a1 + 0);
-    *(uint8_t *)((char *)v1 + 0) = a1;
+        a1 = *(uint8_t *)((char *)a1 + 0);
+        *(uint8_t *)((char *)v1 + 0) = a1;
 
-    v0 = v0 + 1;
-    goto Tiziano_awb_fpga0x6e4;
+        v0 = v0 + 1;
+        goto Tiziano_awb_fpga0x6e4;
 
-Tiziano_awb_fpga0x708:
+    }
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uint32_t *)Tiziano_Awb_Ct_Detect)(&zone_rgbg, &zone_pix_cnt, local_134, local_138);
 
     v0 = *(uint32_t *)((char *)&sclk_name + -24760);
@@ -50232,84 +50232,84 @@ Tiziano_awb_fpga0x914:
     a2 = local_58;
 
     local_78 = a1;
-    if (a2 != a3) { goto Tiziano_awb_fpga0x9bc; }
+    if (LIFT_LIKELY(a2 == a3)) {
 
-    a1 = 256;
+        a1 = 256;
 
-    *(uint32_t *)((char *)s0 + 8) = a1;
-    *(uint32_t *)((char *)s0 + 12) = a1;
-    *(uint32_t *)((char *)s0 + 16) = a1;
-    *(uint32_t *)((char *)s0 + 20) = a1;
+        *(uint32_t *)((char *)s0 + 8) = a1;
+        *(uint32_t *)((char *)s0 + 12) = a1;
+        *(uint32_t *)((char *)s0 + 16) = a1;
+        *(uint32_t *)((char *)s0 + 20) = a1;
 
-Tiziano_awb_fpga0x9bc:
+    }
     a1 = local_9c;
 
     int _bc_a1_184 = a1 != 0;
     a1 = local_90;
-    if (_bc_a1_184) { goto Tiziano_awb_fpga0xa30; }
+    if (LIFT_LIKELY(!_bc_a1_184)) {
 
-    a1 = local_78;
-    a0 = a1 < a0;
+        a1 = local_78;
+        a0 = a1 < a0;
 
-    /* asm: 1f66c:	50800005 	beqzl	a0,1f684 <Tiziano_awb_fpga+0x9e8> */
+        /* asm: 1f66c:	50800005 	beqzl	a0,1f684 <Tiziano_awb_fpga+0x9e8> */
 
-    *(uint32_t *)((char *)s0 + 0) = 0;
-    a0 = 1;
+        *(uint32_t *)((char *)s0 + 0) = 0;
+        a0 = 1;
 
-    /* asm: 1f678:	54c40004 	bnel	a2,a0,1f68c <Tiziano_awb_fpga+0x9f0> */
+        /* asm: 1f678:	54c40004 	bnel	a2,a0,1f68c <Tiziano_awb_fpga+0x9f0> */
 
-    *(uint32_t *)((char *)s0 + 0) = a0;
-    *(uint32_t *)((char *)s0 + 0) = 0;
+        *(uint32_t *)((char *)s0 + 0) = a0;
+        *(uint32_t *)((char *)s0 + 0) = 0;
 
-    *(uint32_t *)((char *)s0 + 4) = 0;
-    goto Tiziano_awb_fpga0xb08;
+        *(uint32_t *)((char *)s0 + 4) = 0;
+        goto Tiziano_awb_fpga0xb08;
 
-    *(uint32_t *)((char *)s0 + 4) = a0;
-    a0 = local_70;
-    *(uint32_t *)((char *)s0 + 8) = v1;
-    v1 = v1 - a0;
+        *(uint32_t *)((char *)s0 + 4) = a0;
+        a0 = local_70;
+        *(uint32_t *)((char *)s0 + 8) = v1;
+        v1 = v1 - a0;
 
-    /* asm: 1f69c:	0071001a 	div	zero,v1,s1 */
+        /* asm: 1f69c:	0071001a 	div	zero,v1,s1 */
 
-    a0 = local_68;
-    *(uint32_t *)((char *)s0 + 12) = v0;
-    v1 = v1 + a0;
-    *(uint32_t *)((char *)s0 + 16) = v1;
-    v1 = local_74;
-    v0 = v0 - v1;
+        a0 = local_68;
+        *(uint32_t *)((char *)s0 + 12) = v0;
+        v1 = v1 + a0;
+        *(uint32_t *)((char *)s0 + 16) = v1;
+        v1 = local_74;
+        v0 = v0 - v1;
 
-    /* asm: 1f6bc:	0051001a 	div	zero,v0,s1 */
+        /* asm: 1f6bc:	0051001a 	div	zero,v0,s1 */
 
-    v1 = local_6c;
+        v1 = local_6c;
 
-    goto Tiziano_awb_fpga0xb00;
+        goto Tiziano_awb_fpga0xb00;
 
-Tiziano_awb_fpga0xa30:
+    }
     a0 = a1 < a0;
 
     int _bc_a0_198 = a0 == 0;
     a0 = local_8c;
-    if (_bc_a0_198) { goto Tiziano_awb_fpga0xa4c; }
+    if (LIFT_LIKELY(!_bc_a0_198)) {
 
-    a0 = 1;
+        a0 = 1;
 
-    /* asm: 1f6dc:	54c40021 	bnel	a2,a0,1f764 <Tiziano_awb_fpga+0xac8> */
+        /* asm: 1f6dc:	54c40021 	bnel	a2,a0,1f764 <Tiziano_awb_fpga+0xac8> */
 
-    *(uint32_t *)((char *)s0 + 0) = a0;
-    a0 = local_8c;
+        *(uint32_t *)((char *)s0 + 0) = a0;
+        a0 = local_8c;
 
-Tiziano_awb_fpga0xa4c:
+    }
     a0 = a0 + 1;
 
     int _bc_s1_203 = s1 == a0;
     a0 = 1;
-    if (_bc_s1_203) { goto Tiziano_awb_fpga0xa60; }
+    if (LIFT_LIKELY(!_bc_s1_203)) {
 
-    /* asm: 1f6f4:	56240007 	bnel	s1,a0,1f714 <Tiziano_awb_fpga+0xa78> */
+        /* asm: 1f6f4:	56240007 	bnel	s1,a0,1f714 <Tiziano_awb_fpga+0xa78> */
 
-    *(uint32_t *)((char *)s0 + 0) = a0;
+        *(uint32_t *)((char *)s0 + 0) = a0;
 
-Tiziano_awb_fpga0xa60:
+    }
     v0 = *(uint32_t *)((char *)s0 + 8);
     *(uint32_t *)((char *)s0 + 0) = 0;
     *(uint32_t *)((char *)s0 + 16) = v0;
