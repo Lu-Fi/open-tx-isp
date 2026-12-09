@@ -61559,6 +61559,42 @@ tisp_ae_params_refresh0x688:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023568 origin=fragment_seed original=tisp_deflicker_expt */
+/* AE context pointer table (pst{Main,Sec}AeOri): 32-bit words, each holding the address of a parameter/state object.
+ * Only the words the translated code uses are named; the rest is padding (offsets from the OEM, see the callers). */
+struct t40_ae_ori_words {
+    uint32_t res_0[1];
+    uint32_t shift_ptr;    /* +4 */
+    uint32_t res_8[10];
+    uint32_t afl_tab;    /* +48 */
+    uint32_t afl_cnt;    /* +52 */
+    uint32_t res_56[3];
+    uint32_t roi_dst;    /* +68 */
+    uint32_t param_dst;    /* +72 */
+    uint32_t wdr_flag;    /* +76 */
+    uint32_t res_80[18];
+    uint32_t upd_152;    /* +152 */
+    uint32_t res_156[1];
+    uint32_t upd_160;    /* +160 */
+    uint32_t upd_164;    /* +164 */
+    uint32_t upd_168;    /* +168 */
+    uint32_t upd_172;    /* +172 */
+    uint32_t upd_176;    /* +176 */
+    uint32_t res_180[1];
+    uint32_t upd_184;    /* +184 */
+    uint32_t res_188[1];
+    uint32_t upd_192;    /* +192 */
+    uint32_t res_196[20];
+    uint32_t comp_ptr;    /* +276 */
+    uint32_t res_280[8];
+    uint32_t afl_flags;    /* +312 */
+    uint32_t afl_freq;    /* +316 */
+    uint32_t ptr_320;    /* +320 */
+    uint32_t res_324[3];
+    uint32_t roi_w;    /* +336 */
+    uint32_t res_340[1];
+    uint32_t zone_w;    /* +344 */
+};
+
 int64_t tisp_deflicker_expt(uint32_t a0, uintptr_t a1)
 {
     /* Hand translation of OEM tisp_deflicker_expt (testimage 0x23f88 / eufy 0x23568).
@@ -61575,15 +61611,16 @@ int64_t tisp_deflicker_expt(uint32_t a0, uintptr_t a1)
     uint32_t c1280, c1284, shift, s2, t2, s3, half, q, v, i, cnt;
     uint32_t *p;
     uint16_t *tab, *pcnt;
+    const struct t40_ae_ori_words *ori = (const struct t40_ae_ori_words *)a1;
 
     if (!cache || !regtrace_is_kernel_ptr((void *)a1))
         return 0;
     c1280 = *(uint32_t *)(cache + 1280);
     c1284 = *(uint32_t *)(cache + 1284);
-    p = (uint32_t *)(uintptr_t)*(uint32_t *)((char *)a1 + 316);
-    shift = *(uint16_t *)(uintptr_t)*(uint32_t *)((char *)a1 + 4);
-    tab = (uint16_t *)(uintptr_t)*(uint32_t *)((char *)a1 + 48);
-    pcnt = (uint16_t *)(uintptr_t)*(uint32_t *)((char *)a1 + 52);
+    p = (uint32_t *)(uintptr_t)ori->afl_freq;
+    shift = *(uint16_t *)(uintptr_t)ori->shift_ptr;
+    tab = (uint16_t *)(uintptr_t)ori->afl_tab;
+    pcnt = (uint16_t *)(uintptr_t)ori->afl_cnt;
     if (!regtrace_is_kernel_ptr(p) || !regtrace_is_kernel_ptr_any(tab) || !regtrace_is_kernel_ptr_any(pcnt))
         return 0;
     { static unsigned int n; if (n++ < 4) printk(KERN_INFO "tx_isp_t40_recovered: DEFLK ch=%u cache=%lx c1280=%u c1284=%u p={%u %u %u %u} shift=%u\n", a0, (unsigned long)cache, c1280, c1284, p[0], p[1], p[2], p[3], shift); }
@@ -61609,7 +61646,7 @@ int64_t tisp_deflicker_expt(uint32_t a0, uintptr_t a1)
     for (i = cnt; i < 120; i++)
         tab[i] = tab[cnt - 1];
     *pcnt = (uint16_t)(cnt - 1);
-    *(uint8_t *)(uintptr_t)*(uint32_t *)((char *)a1 + 168) = 1;
+    *(uint8_t *)(uintptr_t)ori->upd_168 = 1;
     return 0;
 }
 
@@ -64752,9 +64789,9 @@ int32_t tisp_ae_get_weight(uint32_t bank, uint32_t buf_addr)
     /* T40-AE-WEIGHT: hand translation of OEM 0x2af60: buf+8 <- *(ori+344) (zone weights, 225 B),
      * buf+233 <- *(ori+336) (ROI weights, 225 B); ori = pst{Main,Sec}AeOri (pointers set by
      * tisp_ae_params_transmit).  The lift used &isp_memopt + 14624 (uintptr_t-scaled) as ori. */
-    uint8_t *ori = bank ? pstSecAeOri_storage : pstMainAeOri_storage;
-    void *w = (void *)(uintptr_t)*(uint32_t *)(ori + 344);
-    void *r = (void *)(uintptr_t)*(uint32_t *)(ori + 336);
+    const struct t40_ae_ori_words *ori = (const struct t40_ae_ori_words *)(bank ? pstSecAeOri_storage : pstMainAeOri_storage);
+    void *w = (void *)(uintptr_t)ori->zone_w;
+    void *r = (void *)(uintptr_t)ori->roi_w;
     uint8_t *buf = (uint8_t *)(uintptr_t)buf_addr;
     if (!buf) return -EINVAL;
     if (regtrace_is_kernel_ptr(w)) memcpy(buf + 8, w, 225); else memset(buf + 8, 0, 225);
@@ -119406,32 +119443,32 @@ int tx_isp_core_remove(struct platform_device *pdev)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x95, 0);
 
-    struct t40_core_remove_view *v0;
-    struct t40_core_remove_view *s0;
-    struct t40_core_remove_view *s2;
-    uint32_t a0;
+    struct t40_core_remove_view *drv_obj;
+    struct t40_core_remove_view *core_obj;
+    struct t40_core_remove_view *sd_obj;
+    uint32_t tuning_addr;
     uint32_t tmp;
 
-    v0 = (struct t40_core_remove_view *)private_platform_get_drvdata((uintptr_t)pdev);
+    drv_obj = (struct t40_core_remove_view *)private_platform_get_drvdata((uintptr_t)pdev);
     /* probe failed or never ran: nothing to tear down (OEM dereferences blindly) */
-    if (!regtrace_is_kernel_ptr(v0)) {
+    if (!regtrace_is_kernel_ptr(drv_obj)) {
         printk(KERN_INFO "tx_isp_t40_recovered: core remove: no drvdata\n");
         return 0;
     }
-    s0 = (struct t40_core_remove_view *)(uintptr_t)v0->self;
-    if (!regtrace_is_kernel_ptr(s0))
-        s0 = v0;    /* the core probe stores the object itself at +0x10c */
-    a0 = s0->tuning;
+    core_obj = (struct t40_core_remove_view *)(uintptr_t)drv_obj->self;
+    if (!regtrace_is_kernel_ptr(core_obj))
+        core_obj = drv_obj;    /* the core probe stores the object itself at +0x10c */
+    tuning_addr = core_obj->tuning;
 
-    if (a0 != 0) {
-        isp_core_tuning_deinit((int32_t)a0);
-        s0->tuning = 0;
+    if (tuning_addr != 0) {
+        isp_core_tuning_deinit((int32_t)tuning_addr);
+        core_obj->tuning = 0;
     }
 
-    tmp = s0->state;
+    tmp = core_obj->state;
     if ((int32_t)tmp >= 2 && !regtrace_t40_rmmod_skip_slake) {
         regtrace_fr_mark(0x96, tmp);
-        ispcore_slake_module((uintptr_t)s0);
+        ispcore_slake_module((uintptr_t)core_obj);
     } else if ((int32_t)tmp >= 2) {
         printk(KERN_INFO "tx_isp_t40_recovered: core remove: slake skipped (t40_rmmod_skip_slake) state=%u\n", tmp);
     }
@@ -119449,15 +119486,15 @@ int tx_isp_core_remove(struct platform_device *pdev)
         t40_isp_proc_dir_rm = NULL;
     }
 
-    s2 = v0;
+    sd_obj = drv_obj;
     /* OEM: kfree(core->chans (+0x274, n * 216 bytes from the probe)); the lift freed NULL */
-    private_kfree((void *)(uintptr_t)s0->chans);
-    s0->word_27c = 1;
-    s0->chans = 0;
-    tx_isp_subdev_deinit((uintptr_t)s2);   /* free_irq, clocks, iounmap, pads */
+    private_kfree((void *)(uintptr_t)core_obj->chans);
+    core_obj->word_27c = 1;
+    core_obj->chans = 0;
+    tx_isp_subdev_deinit((uintptr_t)sd_obj);   /* free_irq, clocks, iounmap, pads */
     tisp_deinit(0);
 
-    tmp = s0->word_2e8;
+    tmp = core_obj->word_2e8;
     if (tmp != 1) {
         tisp_deinit(1);
     }
@@ -119475,7 +119512,7 @@ int tx_isp_core_remove(struct platform_device *pdev)
 
     /* the object itself (OEM: kfree(core); the lift freed NULL); global aliases were dropped by subdev_deinit */
     private_platform_set_drvdata(pdev, NULL);
-    private_kfree(s0);
+    private_kfree(core_obj);
     printk(KERN_INFO "tx_isp_t40_recovered: core remove done (core object freed)\n");
     return 0;
 }
