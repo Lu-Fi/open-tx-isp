@@ -28462,17 +28462,17 @@ int32_t ispcore_core_ops_ioctl(void *param139, int32_t cmd, void *arg)
 		return -ENODEV;
 
 	for (i = -1; i < 16; i++) {
-		void *entry = i < 0 ? param139 :
-			*(void **)((char *)param139 + 0x38 + i * sizeof(void *));
-		void *ops;
-		void *group;
+		const struct t21_sensor_subdev_view *entry = i < 0 ? param139 :
+			((const struct t21_core_children_view *)param139)->child[i];
+		const struct t21_subdev_ops_view *ops;
+		const void *group;
 
 		if (!entry)
 			continue;
-		ops = *(void **)((char *)entry + 0xc4);
+		ops = entry->ops;
 		group = !ops ? NULL :
-			(cmd == 0x1000000 ? *(void **)ops :
-			 *(void **)((char *)ops + 0xc));
+			(cmd == 0x1000000 ? (const void *)ops->core :
+			 (const void *)ops->sensor);
 		if (!group) {
 			ret = -ENOIOCTLCMD;
 			continue;
@@ -28480,14 +28480,14 @@ int32_t ispcore_core_ops_ioctl(void *param139, int32_t cmd, void *arg)
 
 		if (cmd == 0x1000000) {
 			int32_t (*init)(void *, int32_t) =
-				*(int32_t (**)(void *, int32_t))((char *)group + 4);
+				((const struct t21_subdev_core_ops_view *)group)->init;
 
 			pr_debug("tx-isp-t21: ispcore ioctl=0x%x slot=%d entry=%p init=%p begin\n",
 				cmd, i, entry, init);
 			ret = init ? init(entry, *(int32_t *)arg) : -ENOIOCTLCMD;
 		} else {
 			int32_t (*sync)(void *, void *) =
-				*(int32_t (**)(void *, void *))((char *)group + 4);
+				((const struct t21_subdev_sensor_ops_view *)group)->sync_sensor_attr;
 
 			pr_debug("tx-isp-t21: ispcore ioctl=0x%x slot=%d entry=%p sync=%p begin\n",
 				cmd, i, entry, sync);

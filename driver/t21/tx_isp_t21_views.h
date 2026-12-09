@@ -310,4 +310,10 @@ _Static_assert(offsetof(struct t21_vin_sensor_entry_view, name) == 0xec, "t21_vi
 _Static_assert(offsetof(struct t21_vin_sensor_entry_view, link) == 0xe4, "t21_vin_sensor_entry_view link");
 _Static_assert(offsetof(struct t21_vin_sensor_entry_view, bus_type) == 0x10c && offsetof(struct t21_vin_sensor_entry_view, client) == 0xd4, "t21_vin_sensor_entry_view bus");
 _Static_assert(offsetof(struct t21_enum_input_view, id) == 0x24, "t21_enum_input_view");
+/* ISP core host object: table of 16 child subdev pointers at +0x38 (walked by notify/ioctl/release loops) */
+struct t21_core_children_view {
+	uint8_t pad_a[0x38];
+	const struct t21_sensor_subdev_view *child[16];	/* 0x38 */
+};
+_Static_assert(offsetof(struct t21_core_children_view, child) == 0x38, "t21_core_children_view");
 #endif
