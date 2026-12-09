@@ -18239,12 +18239,12 @@ void tx_isp_sync_ldc(void)
 	uint32_t done_lo, done_hi, r52, r56, r44, r48, lo;
 	char *reg;
 
-	if (ldc == NULL || *(int32_t *)(ldc + 376) != 4)	/* 0x15404, 0x1540c state */
+	if (ldc == NULL || *(int32_t *)(ldc + T30_LDC_STATE) != 4)	/* 0x15404, 0x1540c state */
 		return;
-	done_lo = *(uint32_t *)(ldc + 496);		/* 0x15420 done cnt (u64) */
-	done_hi = *(uint32_t *)(ldc + 500);
+	done_lo = *(uint32_t *)(ldc + T30_LDC_DONE_LO);		/* 0x15420 done cnt (u64) */
+	done_hi = *(uint32_t *)(ldc + T30_LDC_DONE_HI);
 	if (tx_isp_sync_ldc_last[0] != done_lo || tx_isp_sync_ldc_last[1] != done_hi ||
-	    (*(uint32_t *)(ldc + 488) == done_lo && *(uint32_t *)(ldc + 492) == done_hi)) {
+	    (*(uint32_t *)(ldc + T30_LDC_START_LO) == done_lo && *(uint32_t *)(ldc + T30_LDC_START_HI) == done_hi)) {
 		/* 0x1542c..0x15450: moved, or start cnt == done cnt (idle) */
 		tx_isp_sync_ldc_last[0] = done_lo;	/* 0x15458 */
 		tx_isp_sync_ldc_last[1] = done_hi;
@@ -18256,37 +18256,37 @@ void tx_isp_sync_ldc(void)
 		tx_isp_sync_ncu();
 		return;
 	}
-	reg = *(char **)(ldc + 184);			/* 0x154a4 */
-	r52 = readl((void __iomem *)(reg + 52));			/* 0x154b0..0x154bc kept over the reset */
-	r56 = readl((void __iomem *)(reg + 56));
-	r44 = readl((void __iomem *)(reg + 44));
-	r48 = readl((void __iomem *)(reg + 48));
-	*(uint32_t *)(ldc + 488) = done_lo;		/* 0x154c4 start cnt = done cnt */
-	*(uint32_t *)(ldc + 492) = done_hi;
+	reg = *(char **)(ldc + T30_LDC_REGS);			/* 0x154a4 */
+	r52 = readl((void __iomem *)(reg + T30_LDC_R_KEEP2));			/* 0x154b0..0x154bc kept over the reset */
+	r56 = readl((void __iomem *)(reg + T30_LDC_R_KEEP3));
+	r44 = readl((void __iomem *)(reg + T30_LDC_R_KEEP0));
+	r48 = readl((void __iomem *)(reg + T30_LDC_R_KEEP1));
+	*(uint32_t *)(ldc + T30_LDC_START_LO) = done_lo;		/* 0x154c4 start cnt = done cnt */
+	*(uint32_t *)(ldc + T30_LDC_START_HI) = done_hi;
 	tx_isp_reg_set(ldc, 0, 1, 1, 1);		/* 0x154d8 CTR bit 1: reset */
-	reg = *(char **)(ldc + 184);
-	writel(*(uint32_t *)(ldc + 404), (void __iomem *)(reg + 8));	/* 0x154ec..0x15548 job registers back */
-	writel(*(uint32_t *)(ldc + 408), (void __iomem *)(reg + 12));
-	writel(*(uint32_t *)(ldc + 412), (void __iomem *)(reg + 16));
-	writel(*(uint32_t *)(ldc + 416), (void __iomem *)(reg + 20));
-	writel(*(uint32_t *)(ldc + 420), (void __iomem *)(reg + 24));
-	writel(*(uint32_t *)(ldc + 424), (void __iomem *)(reg + 28));
-	writel(*(uint32_t *)(ldc + 428), (void __iomem *)(reg + 32));
-	writel(*(uint32_t *)(ldc + 432), (void __iomem *)(reg + 36));
-	writel(*(uint32_t *)(ldc + 436), (void __iomem *)(reg + 60));	/* 0x1554c..0x15578 */
-	writel(*(uint32_t *)(ldc + 436), (void __iomem *)(reg + 64));
-	writel(*(uint32_t *)(ldc + 436), (void __iomem *)(reg + 68));
-	writel(*(uint32_t *)(ldc + 436), (void __iomem *)(reg + 72));
-	writel(r52, (void __iomem *)(reg + 52));			/* 0x1557c..0x15598 */
-	writel(r56, (void __iomem *)(reg + 56));
-	writel(r44, (void __iomem *)(reg + 44));
-	writel(r48, (void __iomem *)(reg + 48));
-	writel(*(uint32_t *)(ldc + 400) | 1, (void __iomem *)(reg + 0));	/* 0x1559c CTR | start */
-	lo = *(uint32_t *)(ldc + 488);			/* 0x155ac start cnt++ (u64) */
-	*(uint32_t *)(ldc + 492) += (lo + 1 < lo);
-	*(uint32_t *)(ldc + 392) = 1;			/* 0x155c8 busy */
-	*(uint32_t *)(ldc + 488) = lo + 1;
-	*(uint32_t *)(ldc + 504) += 1;			/* 0x155c4..0x155d4 reset cnt++ */
+	reg = *(char **)(ldc + T30_LDC_REGS);
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_JOB0), (void __iomem *)(reg + T30_LDC_R_JOB0));	/* 0x154ec..0x15548 job registers back */
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_JOB1), (void __iomem *)(reg + T30_LDC_R_JOB1));
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_JOB2), (void __iomem *)(reg + T30_LDC_R_JOB2));
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_JOB3), (void __iomem *)(reg + T30_LDC_R_JOB3));
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_JOB4), (void __iomem *)(reg + T30_LDC_R_JOB4));
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_JOB5), (void __iomem *)(reg + T30_LDC_R_JOB5));
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_JOB6), (void __iomem *)(reg + T30_LDC_R_JOB6));
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_JOB7), (void __iomem *)(reg + T30_LDC_R_JOB7));
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_FILL), (void __iomem *)(reg + T30_LDC_R_FILL0));	/* 0x1554c..0x15578 */
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_FILL), (void __iomem *)(reg + T30_LDC_R_FILL1));
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_FILL), (void __iomem *)(reg + T30_LDC_R_FILL2));
+	writel(*(uint32_t *)(ldc + T30_LDC_SHADOW_FILL), (void __iomem *)(reg + T30_LDC_R_FILL3));
+	writel(r52, (void __iomem *)(reg + T30_LDC_R_KEEP2));			/* 0x1557c..0x15598 */
+	writel(r56, (void __iomem *)(reg + T30_LDC_R_KEEP3));
+	writel(r44, (void __iomem *)(reg + T30_LDC_R_KEEP0));
+	writel(r48, (void __iomem *)(reg + T30_LDC_R_KEEP1));
+	writel(*(uint32_t *)(ldc + T30_LDC_CTR_SHADOW) | 1, (void __iomem *)(reg + T30_LDC_R_CTR));	/* 0x1559c CTR | start */
+	lo = *(uint32_t *)(ldc + T30_LDC_START_LO);			/* 0x155ac start cnt++ (u64) */
+	*(uint32_t *)(ldc + T30_LDC_START_HI) += (lo + 1 < lo);
+	*(uint32_t *)(ldc + T30_LDC_BUSY) = 1;			/* 0x155c8 busy */
+	*(uint32_t *)(ldc + T30_LDC_START_LO) = lo + 1;
+	*(uint32_t *)(ldc + T30_LDC_RESET_CNT) += 1;			/* 0x155c4..0x155d4 reset cnt++ */
 	tx_isp_sync_ncu();				/* 0x155f4 tail call */
 }
 

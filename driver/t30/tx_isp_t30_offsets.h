@@ -133,4 +133,41 @@
 #define T30_KO_I2C_READ_SAMPLE	0x1e3c0
 #define T30_KO_I2C_WRITE_SAMPLE	0x1e510
 
+/* LDC device state and registers used by tx_isp_sync_ldc */
+#define T30_LDC_REGS	184
+#define T30_LDC_STATE	376
+#define T30_LDC_BUSY	392
+#define T30_LDC_CTR_SHADOW	400
+#define T30_LDC_SHADOW_JOB0	404
+#define T30_LDC_SHADOW_JOB1	408
+#define T30_LDC_SHADOW_JOB2	412
+#define T30_LDC_SHADOW_JOB3	416
+#define T30_LDC_SHADOW_JOB4	420
+#define T30_LDC_SHADOW_JOB5	424
+#define T30_LDC_SHADOW_JOB6	428
+#define T30_LDC_SHADOW_JOB7	432
+#define T30_LDC_SHADOW_FILL	436
+#define T30_LDC_START_LO	488
+#define T30_LDC_START_HI	492
+#define T30_LDC_DONE_LO	496
+#define T30_LDC_DONE_HI	500
+#define T30_LDC_RESET_CNT	504
+#define T30_LDC_R_CTR	0
+#define T30_LDC_R_JOB0	8
+#define T30_LDC_R_JOB1	12
+#define T30_LDC_R_JOB2	16
+#define T30_LDC_R_JOB3	20
+#define T30_LDC_R_JOB4	24
+#define T30_LDC_R_JOB5	28
+#define T30_LDC_R_JOB6	32
+#define T30_LDC_R_JOB7	36
+#define T30_LDC_R_KEEP0	44
+#define T30_LDC_R_KEEP1	48
+#define T30_LDC_R_KEEP2	52
+#define T30_LDC_R_KEEP3	56
+#define T30_LDC_R_FILL0	60
+#define T30_LDC_R_FILL1	64
+#define T30_LDC_R_FILL2	68
+#define T30_LDC_R_FILL3	72
+
 #endif
