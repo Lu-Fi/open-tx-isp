@@ -13159,20 +13159,21 @@ tx_isp_vin_suspend_module0xc4:
     v0 = (unsigned int *)isp_printf(1, (const char *)s5, (const char *)s6, 683, *(uint32_t *)(uintptr_t)(*(uint32_t *)((char *)(uintptr_t)s0 + 776)));
 
     local_18 = 0;
-    if (s0 == 0) { goto tx_isp_vin_suspend_module0x120; }
+    if (LIFT_LIKELY(s0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)s0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 4);
+        v0 = *(uint32_t *)((char *)s0 + 252);
+        v0 = *(uint32_t *)((char *)v0 + 4);
 
-    if (v0 == 0) { goto tx_isp_vin_suspend_module0x120; }
+        if (v0 == 0) { goto tx_isp_vin_suspend_module0x120; }
 
-    v0 = *(uint32_t *)((char *)v0 + 0);
+        v0 = *(uint32_t *)((char *)v0 + 0);
 
-    a1 = (uintptr_t)&local_18;
-    if (v0 == 0) { goto tx_isp_vin_suspend_module0x120; }
+        a1 = (uintptr_t)&local_18;
+        if (v0 == 0) { goto tx_isp_vin_suspend_module0x120; }
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1);   /* openimp #1114: stock jalr v0 (sd, sp+24) */
+        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v0)(s0, a1);   /* openimp #1114: stock jalr v0 (sd, sp+24) */
 
+    }
 tx_isp_vin_suspend_module0x120:
     s0 = *(uint32_t *)((char *)s0 + 288);
 
