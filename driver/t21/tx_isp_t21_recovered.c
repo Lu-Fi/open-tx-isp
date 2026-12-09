@@ -8867,7 +8867,7 @@ int vic_sensor_ops_ioctl(void *file, unsigned int cmd)
 	if ((unsigned long)file >= 0xfffff001UL)
 		return 0;
 
-	vic = *(void **)((char *)file + 0xd4);
+	vic = ((struct t21_subdev_host_view *)file)->host;
 
 	if (!vic)
 		return 0;
@@ -8876,7 +8876,7 @@ int vic_sensor_ops_ioctl(void *file, unsigned int cmd)
 		return 0;
 
 	if (cmd == 0x200000c) {
-		reg = *(void **)((char *)vic + 0xb8);
+		reg = (void *)((struct t21_regbase_view *)vic)->base;
 		*(uint32_t *)reg = 0x10;
 		return 0;
 	}
@@ -14064,10 +14064,6 @@ int32_t tx_isp_release(int32_t param59, void *param60)
 	mutex_unlock(&t21_isp_open_mutex);
 	return ret;
 }
-
-/* /dev/tx-isp file-private anchor (file->private_data): the module table
- * starts at 0x2c, the open refcount at 0x108 and the selected OEM link
- * config at 0x10c. */
 
 /* Slake half of the module-internal ops table (activate at +0, slake at +4). */
 struct t21_subdev_internal_ops_view {
