@@ -14,6 +14,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-09: T23 de-lift round 2: tuning blocks as packed structs with offset asserts (openimp #1288; no behaviour change)
 - `driver/t23/tx_isp_t23_blocks.h` holds packed views of the BCSH/DPC/AWB/CCM/MDNS/AE/MSCA tuning parameter blocks; `tisp_bcsh_param_array_set`, `tisp_dpc_param_array_set`, `tisp_awb_param_array_set` and the matching `tiziano_*_params_refresh` read named fields instead of `params + 0xNNN` (every offset has a `_Static_assert`). `isp_vic_frd_show` and `ivdc_core_interrupt_service_routine` use field views instead of raw offsets. Whole-unit check: 911 of 911 functions SAME; machine-style T23 functions 252 -> 242.
 
+## 2026-12-09: T21 de-lift round 2: tparams/subdev raw offsets as typed views (openimp #1288; no behaviour change)
+
+- `driver/t21`: the tparams memcpy blocks of `tiziano_{clm,sharpen,dmsc,defog}_params_refresh` read named struct fields (`t21_tp_*_view`, offsets asserted in `tx_isp_t21_views.h`); the 1224 tparams/day/night pointer fixups of `regtrace_patch_relocated_data` use `T21_TP_FIXUP`; gain-key bump, fixed-point rounding term and VIN/core irq register offsets are named constants.
+- VIN/sensor list and subdev ops code (`tx_isp_vin_slake_subdev`, `subdev_sensor_ops_enum_input`, `subdev_sensor_ops_release_all_sensor`, `t21_vin_forget_sensor`, `vic_core_ops_ioctl`, `tx_isp_notify`, `ispcore_core_ops_ioctl`, `ispcore_sensor_ops_*`) use `t21_vin_view`, `t21_vin_sensor_entry_view`, `t21_subdev_ops_view` and the core child table; `__vb2_queue_free` / `__enqueue_in_driver` use `t21_frame_queue_view`. `check-soc t21` stays 645 SAME (object code identical), `make -C tests check` green.
+
 ## 2026-12-09: T30/T23 de-lift: register-style names to readable names, bit-exact (openimp #1288)
 
 - T30 (`driver/t30`): arguments of about 145 lifted functions named by role (`ctx`/`value`/`direction`/`result`), the 51 `system_*` item accessors, and raw ISP/VIC/AE/AWB/NCU/LDC/matrix offsets in 30 functions replaced by named constants (`tx_isp_t30_offsets.h`). Inventory "machine" functions 256 -> 41; `check-soc t30` 841 SAME after every step. The host tests that grep argument names follow the new names.
