@@ -49217,49 +49217,49 @@ int32_t tiziano_awb_params_refresh(void)
 {
     uint32_t *cluster_status = (uint32_t *)awb_cluster_api_status;
     uint32_t *trend_status = (uint32_t *)&awb_trend_api_status;
-
+	const struct t23_awb_tuning *blk = (const struct t23_awb_tuning *)(tparams + 0x14110);
     /*
      * Copy the AWB IQ arrays from the tuning bank, each from its stock
      * tparams slot (stock @0x1e210; the lift had lost the offsets and read
      * tparams + 0 / + 0x5944, openimp #1078).
      */
-    memcpy(&_awb_parameter, tparams + 0x14110, 180);
-    memcpy(&_pixel_cnt_th, tparams + 0x141c4, 4);
-    memcpy(&_awb_lowlight_rg_th, tparams + 0x141c8, 8);
-    memcpy(&_AwbPointPos, tparams + 0x141d0, 8);
-    memcpy(&_awb_cof, tparams + 0x141d8, 8);
-    memcpy(&_awb_mode, tparams + 0x141f8, 12);
-    memcpy(&_wb_static, tparams + 0x1420c, 8);
-    memcpy(&_light_src, tparams + 0x14214, 80);
-    memcpy(&_light_src_num, tparams + 0x14264, 4);
-    memcpy(&_rg_pos, tparams + 0x14268, 60);
-    memcpy(&_bg_pos, tparams + 0x142a4, 60);
-    memcpy(&_awb_ct_th_ot_luxhigh, tparams + 0x142e0, 16);
-    memcpy(&_awb_ct_th_ot_luxlow, tparams + 0x142f0, 16);
-    memcpy(&_awb_ct_th_in, tparams + 0x14300, 16);
-    memcpy(&_awb_ct_para_ot, tparams + 0x14310, 8);
-    memcpy(&_awb_ct_para_in, tparams + 0x14318, 8);
-    memcpy(&_awb_dis_tw, tparams + 0x14320, 12);
-    memcpy(&_rgbg_weight, tparams + 0x1432c, 900);
-    memcpy(&_color_temp_mesh, tparams + 0x146b0, 900);
-    memcpy(&_awb_wght, tparams + 0x14a34, 900);
-    memcpy(&_rgbg_weight_ot, tparams + 0x14db8, 900);
-    memcpy(&_ls_w_lut, tparams + 0x1513c, 2056);
+    memcpy(&_awb_parameter, &blk->_awb_parameter, 180);
+    memcpy(&_pixel_cnt_th, &blk->_pixel_cnt_th, 4);
+    memcpy(&_awb_lowlight_rg_th, &blk->_awb_lowlight_rg_th, 8);
+    memcpy(&_AwbPointPos, &blk->_AwbPointPos, 8);
+    memcpy(&_awb_cof, &blk->_awb_cof, 8);
+    memcpy(&_awb_mode, &blk->_awb_mode, 12);
+    memcpy(&_wb_static, &blk->_wb_static, 8);
+    memcpy(&_light_src, &blk->_light_src, 80);
+    memcpy(&_light_src_num, &blk->_light_src_num, 4);
+    memcpy(&_rg_pos, &blk->_rg_pos, 60);
+    memcpy(&_bg_pos, &blk->_bg_pos, 60);
+    memcpy(&_awb_ct_th_ot_luxhigh, &blk->_awb_ct_th_ot_luxhigh, 16);
+    memcpy(&_awb_ct_th_ot_luxlow, &blk->_awb_ct_th_ot_luxlow, 16);
+    memcpy(&_awb_ct_th_in, &blk->_awb_ct_th_in, 16);
+    memcpy(&_awb_ct_para_ot, &blk->_awb_ct_para_ot, 8);
+    memcpy(&_awb_ct_para_in, &blk->_awb_ct_para_in, 8);
+    memcpy(&_awb_dis_tw, &blk->_awb_dis_tw, 12);
+    memcpy(&_rgbg_weight, &blk->_rgbg_weight, 900);
+    memcpy(&_color_temp_mesh, &blk->_color_temp_mesh, 900);
+    memcpy(&_awb_wght, &blk->_awb_wght, 900);
+    memcpy(&_rgbg_weight_ot, &blk->_rgbg_weight_ot, 900);
+    memcpy(&_ls_w_lut, &blk->_ls_w_lut, 2056);
     trend_status[0] = *(uint32_t *)(tparams + 0x15974);
     cluster_status[1] = 0;
     cluster_status[0] = *(uint32_t *)(tparams + 0x15944);
     trend_status[1] = 0;
-    memcpy(&awb_cluster_api_para, tparams + 0x1594c, 40);
-    memcpy(&awb_trend_api_para, tparams + 0x1597c, 28);
+    memcpy(&awb_cluster_api_para, &blk->awb_cluster_api_para, 40);
+    memcpy(&awb_trend_api_para, &blk->awb_trend_api_para, 28);
     /* status 2: the API owns the cluster / trend parameters */
     if (cluster_status[0] != 2)
         memcpy(&_awb_cluster, &awb_cluster_api_para, 40);
     if (trend_status[0] != 2)
         memcpy(&_awb_trend, &awb_trend_api_para, 28);
     if (awb_dn_refresh_flag == 0) {
-        memcpy(&_awb_mf_para, tparams + 0x141e0, 24);
-        memcpy(&_awb_ct, tparams + 0x14204, 4);
-        memcpy(&_awb_ct_last, tparams + 0x14208, 4);
+        memcpy(&_awb_mf_para, &blk->_awb_mf_para, 24);
+        memcpy(&_awb_ct, &blk->_awb_ct, 4);
+        memcpy(&_awb_ct_last, &blk->_awb_ct_last, 4);
     }
     awb_dn_refresh_flag = 0;
     return 0;
