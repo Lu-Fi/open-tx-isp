@@ -92332,11 +92332,11 @@ tisp_bcsh_interp_by_ct0x184:
     t6 = *(uint8_t *)((char *)a0 + 328);
     a3 = 6;
 
-    if (t6 != a3) { goto tisp_bcsh_interp_by_ct0x1a4; }
+    if (LIFT_LIKELY(t6 == a3)) {
 
-    if (t1 == 0) { goto tisp_bcsh_interp_by_ct0x358; }
+        if (t1 == 0) { goto tisp_bcsh_interp_by_ct0x358; }
 
-tisp_bcsh_interp_by_ct0x1a4:
+    }
     a3 = 6;
     goto tisp_bcsh_interp_by_ct0x120;
 
@@ -92373,11 +92373,11 @@ tisp_bcsh_interp_by_ct0x1e8:
     /* asm: 5d15c:	00004012 	mflo	t0 */
 
     a3 = t0 - (uintptr_t)t2;
-    if (t0 <= 0) { goto tisp_bcsh_interp_by_ct0x208; }
+    if (LIFT_LIKELY(!(t0 <= 0))) {
 
-    a3 = t2 + t0;
+        a3 = t2 + t0;
 
-tisp_bcsh_interp_by_ct0x208:
+    }
     /* asm: 5d16c:	00e6001a 	div	zero,a3,a2 */
 
     v0 = v0 + 2;
@@ -92393,57 +92393,57 @@ tisp_bcsh_interp_by_ct0x208:
 tisp_bcsh_interp_by_ct0x22c:
     int _bc_a3_63 = a3 != t1;
     t1 = 3;
-    if (_bc_a3_63) { goto tisp_bcsh_interp_by_ct0x240; }
+    if (LIFT_LIKELY(!_bc_a3_63)) {
 
-    a2 = 18;
+        a2 = 18;
 
-    a1 = a1 + 304;
-    goto tisp_bcsh_interp_by_ct0xcc;
+        a1 = a1 + 304;
+        goto tisp_bcsh_interp_by_ct0xcc;
 
-tisp_bcsh_interp_by_ct0x240:
-    if (a3 != t1) { goto tisp_bcsh_interp_by_ct0x260; }
+    }
+    if (LIFT_LIKELY(a3 == t1)) {
 
-    a2 = (uintptr_t)t4 - (uintptr_t)t2;
-    v1 = (uintptr_t)v0 - (uintptr_t)t2;
-    a3 = a1 + 322;
-    t1 = a2 - (uintptr_t)v1;
+        a2 = (uintptr_t)t4 - (uintptr_t)t2;
+        v1 = (uintptr_t)v0 - (uintptr_t)t2;
+        a3 = a1 + 322;
+        t1 = a2 - (uintptr_t)v1;
 
-    a1 = a1 + 304;
-    goto tisp_bcsh_interp_by_ct0x1c8;
+        a1 = a1 + 304;
+        goto tisp_bcsh_interp_by_ct0x1c8;
 
-tisp_bcsh_interp_by_ct0x260:
+    }
     t1 = 4;
 
     int _bc_a3_70 = a3 != t1;
     t1 = 5;
-    if (_bc_a3_70) { goto tisp_bcsh_interp_by_ct0x278; }
+    if (LIFT_LIKELY(!_bc_a3_70)) {
 
-    a2 = 18;
+        a2 = 18;
 
-    a1 = a1 + 322;
-    goto tisp_bcsh_interp_by_ct0xcc;
+        a1 = a1 + 322;
+        goto tisp_bcsh_interp_by_ct0xcc;
 
-tisp_bcsh_interp_by_ct0x278:
+    }
     a2 = a2 - (uintptr_t)v1;
-    if (a3 != t1) { goto tisp_bcsh_interp_by_ct0x294; }
+    if (LIFT_LIKELY(a3 == t1)) {
 
-    v1 = (uintptr_t)v0 - (uintptr_t)v1;
-    a3 = a1 + 340;
-    t1 = a2 - (uintptr_t)v1;
+        v1 = (uintptr_t)v0 - (uintptr_t)v1;
+        a3 = a1 + 340;
+        t1 = a2 - (uintptr_t)v1;
 
-    a1 = a1 + 322;
-    goto tisp_bcsh_interp_by_ct0x1c8;
+        a1 = a1 + 322;
+        goto tisp_bcsh_interp_by_ct0x1c8;
 
-tisp_bcsh_interp_by_ct0x294:
+    }
     v0 = 6;
 
     a2 = 18;
-    if (a3 != v0) { goto tisp_bcsh_interp_by_ct0x2a8; }
+    if (LIFT_LIKELY(a3 == v0)) {
 
-    a1 = a1 + 340;
-    goto tisp_bcsh_interp_by_ct0xcc;
+        a1 = a1 + 340;
+        goto tisp_bcsh_interp_by_ct0xcc;
 
-tisp_bcsh_interp_by_ct0x2a8:
+    }
     v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, (__extension__ ({ __asm__ volatile("" : : "r"(&LC2)); (uintptr_t)t41_1139_109; })));
 
     v0 = -1;
