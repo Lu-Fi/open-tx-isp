@@ -9472,12 +9472,12 @@ subdev_sensor_ops_set_input0x4c:
     v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_printf)(a0);
 
     s0 = v0;
-    if (v0 == 0) { goto subdev_sensor_ops_set_input0xb0; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    a1 = (uintptr_t)&LC5;
-    goto subdev_sensor_ops_set_input0x1c8;
+        a1 = (uintptr_t)&LC5;
+        goto subdev_sensor_ops_set_input0x1c8;
 
-subdev_sensor_ops_set_input0xb0:
+    }
     *(uint32_t *)((char *)s2 + 228) = 0;
     v0 = *(uint32_t *)((char *)s1 + 124);
 
@@ -9553,16 +9553,17 @@ subdev_sensor_ops_set_input0x164:
     v0 = *(uint32_t *)((char *)s1 + 124);
 
     a0 = s1;
-    if (v0 == 0) { goto subdev_sensor_ops_set_input0x1c0; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_printf)(a0);
+        v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)isp_printf)(a0);
 
-    s0 = v0;
-    if (v0 == 0) { goto subdev_sensor_ops_set_input0x1e8; }
+        s0 = v0;
+        if (v0 == 0) { goto subdev_sensor_ops_set_input0x1e8; }
 
-    a1 = (uintptr_t)&LC5;
-    goto subdev_sensor_ops_set_input0x1c8;
+        a1 = (uintptr_t)&LC5;
+        goto subdev_sensor_ops_set_input0x1c8;
 
+    }
 subdev_sensor_ops_set_input0x1c0:
     s0 = -515;
     a1 = (uintptr_t)&LC5;
@@ -13851,32 +13852,33 @@ int32_t subdev_video_destroy_link(uintptr_t a0)
 
     v0 = *(uint32_t *)((char *)a0 + 12);
 
-    if (v0 == 0) { goto subdev_video_destroy_link0x54; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    a1 = *(uint32_t *)((char *)a0 + 0);
-    v0 = *(uint32_t *)((char *)a0 + 8);
-    v1 = *(uint32_t *)((char *)a0 + 4);
-    *(uint32_t *)((char *)a0 + 0) = 0;
-    *(uint32_t *)((char *)a0 + 4) = 0;
-    *(uint32_t *)((char *)a0 + 8) = 0;
-    *(uint32_t *)((char *)a0 + 12) = 0;
-    a0 = 2;
+        a1 = *(uint32_t *)((char *)a0 + 0);
+        v0 = *(uint32_t *)((char *)a0 + 8);
+        v1 = *(uint32_t *)((char *)a0 + 4);
+        *(uint32_t *)((char *)a0 + 0) = 0;
+        *(uint32_t *)((char *)a0 + 4) = 0;
+        *(uint32_t *)((char *)a0 + 8) = 0;
+        *(uint32_t *)((char *)a0 + 12) = 0;
+        a0 = 2;
 
-    *(uint8_t *)((char *)a1 + 7) = a0;
-    if (v0 == 0) { goto subdev_video_destroy_link0x44; }
+        *(uint8_t *)((char *)a1 + 7) = a0;
+        if (LIFT_LIKELY(v0 != 0)) {
 
-    *(uint32_t *)((char *)v0 + 0) = 0;
-    *(uint32_t *)((char *)v0 + 4) = 0;
-    *(uint32_t *)((char *)v0 + 8) = 0;
-    *(uint32_t *)((char *)v0 + 12) = 0;
+            *(uint32_t *)((char *)v0 + 0) = 0;
+            *(uint32_t *)((char *)v0 + 4) = 0;
+            *(uint32_t *)((char *)v0 + 8) = 0;
+            *(uint32_t *)((char *)v0 + 12) = 0;
 
-subdev_video_destroy_link0x44:
-    if (v1 == 0) { goto subdev_video_destroy_link0x54; }
+        }
+        if (v1 == 0) { goto subdev_video_destroy_link0x54; }
 
-    v0 = 2;
+        v0 = 2;
 
-    *(uint8_t *)((char *)v1 + 7) = v0;
+        *(uint8_t *)((char *)v1 + 7) = v0;
 
+    }
 subdev_video_destroy_link0x54:
 
     v0 = 0;
@@ -18710,17 +18712,17 @@ int32_t tiziano_gib_init(void)
     v1 = 1;
 
     v0 = (uintptr_t *)&tiziano_gib_config_line;
-    if (a0 != v1) { goto tiziano_gib_init0x44; }
+    if (LIFT_LIKELY(a0 == v1)) {
 
-    v1 = (uintptr_t)&day_night;
+        v1 = (uintptr_t)&day_night;
 
-    v1 = *(uint32_t *)((char *)((char *)&day_night));
-    v1 = v1 < 1;
+        v1 = *(uint32_t *)((char *)((char *)&day_night));
+        v1 = v1 < 1;
 
-    *(uint32_t *)((char *)v0 + 12) = v1;
-    goto tiziano_gib_init0x4c;
+        *(uint32_t *)((char *)v0 + 12) = v1;
+        goto tiziano_gib_init0x4c;
 
-tiziano_gib_init0x44:
+    }
     ;
     *(uint32_t *)((char *)v0 + 12) = 0;
 
@@ -27968,15 +27970,15 @@ int32_t tisp_g_Gamma(uint32_t a0)
     expected_size = 129 * sizeof(uint32_t);
 
     result = 0;
-    if (a0 == expected_size) { goto gamma_ok; }
+    if (LIFT_LIKELY(a0 != expected_size)) {
 
-    /* Stock unreachable error print; only parameter id 0x2f is accepted
-     * and the getter always reports the 129-word LUT. */
-    { __asm__ volatile("" : : "r"(&LC6), "r"(&__param_str_isp_clk)); result = (uintptr_t *)isp_printf(2, t21_pf_3, t21_pf_2, 481); }
+        /* Stock unreachable error print; only parameter id 0x2f is accepted
+         * and the getter always reports the 129-word LUT. */
+        { __asm__ volatile("" : : "r"(&LC6), "r"(&__param_str_isp_clk)); result = (uintptr_t *)isp_printf(2, t21_pf_3, t21_pf_2, 481); }
 
-    result = (uintptr_t *)-1;
+        result = (uintptr_t *)-1;
 
-gamma_ok:
+    }
 
     return 0;
 }
