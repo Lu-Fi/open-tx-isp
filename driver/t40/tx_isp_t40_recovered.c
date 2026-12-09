@@ -46174,20 +46174,37 @@ int32_t fs_activate_module(struct t40_fs_activate_device *fs)
 
 /* OEM __enqueue_in_driver: mark the buffer queued (state 3) and send event 0x3000005 to the remote pad;
  * -515 (-ERESTARTNOINTR) is not logged. */
-int32_t __enqueue_in_driver(uintptr_t a0)
+/* The driver buffer the frame-queue enqueue event is sent for, and the node it belongs to. */
+struct t40_enq_node {
+    uint8_t res0[668];
+    uint32_t remote;        /* +668: remote subdev the event goes to */
+    uint32_t chan;          /* +672 */
+};
+
+struct t40_enq_buf {
+    uint8_t res0[68];
+    uint32_t node;          /* +68: struct t40_enq_node * */
+    uint32_t state;         /* +72 */
+    uint8_t state_b;        /* +76 */
+    uint8_t res1[27];
+    uint8_t event[1];       /* +104: event payload */
+};
+
+int32_t __enqueue_in_driver(uintptr_t buf_addr)
 {
     uint32_t *a2 = 0;
-    uintptr_t node = *(uint32_t *)((char *)a0 + 68);
+    struct t40_enq_buf *buf = (struct t40_enq_buf *)buf_addr;
+    const struct t40_enq_node *node = (const struct t40_enq_node *)(uintptr_t)buf->node;
     int32_t ret;
 
-    *(uint32_t *)((char *)a0 + 72) = 3;
-    *(uint8_t *)((char *)a0 + 76) = 3;
-    ret = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(*(uint32_t *)(node + 668), 50331648 + 5, a0 + 104);
+    buf->state = 3;
+    buf->state_b = 3;
+    ret = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_send_event_to_remote)(node->remote, 50331648 + 5, (uintptr_t)buf->event);
     if (ret != 0) {
         a2 = (uint32_t *)&__param_str_isp_dual_buf;
         if (ret != -515) {
             __asm__ volatile("" : : "r"(&LC1), "r"(&__param_str_isp_dual_buf));
-            isp_printf(2, t40_pf_48, t40_pf_49, 633, *(uint32_t *)(node + 672));
+            isp_printf(2, t40_pf_48, t40_pf_49, 633, node->chan);
         }
     }
     return 0;
