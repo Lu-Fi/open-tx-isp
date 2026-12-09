@@ -61,6 +61,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   The 12-07 hangs did not reproduce with the installed ko either (5/5 clean), so the console flood is the likely,
   not a proven cause of those two resets; the 10/10 restore WDT was the IVDC IRQ below.
 
+## 2026-12-09: T21 de-lift: register-style names and raw offsets in tx_isp_t21_recovered.c (openimp #1288; no behaviour change)
+
+- 118 lifted functions: register/decompiler names (a0, s0, v0, arg1, local_10, ...) renamed to role names; ~25 functions: raw `*(T *)((char *)p + 0xNN)` accesses replaced by fields of offset views (new `tx_isp_t21_views.h`, offsets asserted).
+- Every step proven bit-exact: all 645 functions SAME in check-soc-wt (line count unchanged); machine-class functions in the T21 inventory 308 -> 209.
+
 ## 2026-12-09: T31 de-lift: `goto out` exits and forward-skip gotos structured (openimp #1288; no behaviour change)
 
 - `driver/t31/tx_isp_tuning.c` (apical_isp_core_ops_g_ctrl/s_ctrl: 38 `goto out` -> `return`, defog/adr interrupt push_event skips -> `if`), `tx_isp_vic.c` (vic_framedone_irq_function). Goto lines in driver/t31 135 -> 96; the rest are kernel-style error-unwind chains.
