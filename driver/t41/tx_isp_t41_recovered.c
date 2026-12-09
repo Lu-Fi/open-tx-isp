@@ -17281,12 +17281,12 @@ tx_isp_core_ops_g_ctrl0x3d0:
 
     /* fragment 125: Branch */
     a2 = (uintptr_t)&__pow2_lut;
-    if (v0 == 0) { goto tx_isp_core_ops_g_ctrl0x444; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    /* fragment 126: CallSetup */
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_75, 1339); }); /* jalr target resolved by relocation */
+        /* fragment 126: CallSetup */
+        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(1, t41_pf_57, t41_pf_75, 1339); }); /* jalr target resolved by relocation */
 
-tx_isp_core_ops_g_ctrl0x444:
+    }
     /* fragment 127: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 6); /* jalr target resolved by relocation */
 
