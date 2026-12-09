@@ -78,6 +78,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - 118 lifted functions: register/decompiler names (a0, s0, v0, arg1, local_10, ...) renamed to role names; ~25 functions: raw `*(T *)((char *)p + 0xNN)` accesses replaced by fields of offset views (new `tx_isp_t21_views.h`, offsets asserted).
 - Every step proven bit-exact: all 645 functions SAME in check-soc-wt (line count unchanged); machine-class functions in the T21 inventory 308 -> 209.
 
+## 2026-12-09: T41 de-lift round 2: register-named parameters/locals of ~140 small lifted functions renamed, pm_suspend dump on one helper (openimp #1288; no behaviour change)
+
+- tx_isp_t41_recovered.c: a0/a1/arg1/v0/s0 style names replaced by named ones (channel id, `*_addr` for integer-held pointers, `ret`, `unused`) in about 140 small functions; `tisp_{ae,af,gsm,ydns,bcsh,clm}_pm_suspend` call one `t41_pm_save_regs` helper (the lifted address/read order and step are kept, see openimp #1312); `tisp_blc_api_get` is a plain `if`.
+- check-soc-wt t41: 1838 SAME after every step, line count of the file unchanged for the edited bodies.
+
 ## 2026-12-09: T31 de-lift: `goto out` exits and forward-skip gotos structured (openimp #1288; no behaviour change)
 
 - `driver/t31/tx_isp_tuning.c` (apical_isp_core_ops_g_ctrl/s_ctrl: 38 `goto out` -> `return`, defog/adr interrupt push_event skips -> `if`), `tx_isp_vic.c` (vic_framedone_irq_function). Goto lines in driver/t31 135 -> 96; the rest are kernel-style error-unwind chains.
