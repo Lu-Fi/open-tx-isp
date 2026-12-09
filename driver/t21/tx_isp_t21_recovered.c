@@ -9785,49 +9785,44 @@ int32_t subdev_sensor_ops_release_all_sensor(void *param12)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000003670 origin=model_output original=tx_isp_vin_slake_subdev */
 int32_t tx_isp_vin_slake_subdev(void *param13)
 {
-	int32_t *p_f8 = (int32_t *)((char *)param13 + 0xf8);
-	int32_t *p_f4 = (int32_t *)((char *)param13 + 0xf4);
-	int32_t *p_e4 = (int32_t *)((char *)param13 + 0xe4);
-	int32_t *p_dc = (int32_t *)((char *)param13 + 0xdc);
-	int32_t count;
-	int32_t *state;
+	struct t21_vin_view *vin = param13;
+	int32_t state;
 	int32_t ret;
 	int32_t input_val;
 
-	count = *p_f8;
-	if (count != 0)
-		*p_f8 = count - 1;
+	if (vin->refcnt != 0)
+		vin->refcnt--;
 
-	if (*p_f8 != 0)
+	if (vin->refcnt != 0)
 		return 0;
 
-	state = *p_f4;
+	state = vin->state;
 	if (state == 4) {
-		vin_s_stream(param13, 0);
-		state = *p_f4;
+		vin_s_stream(vin, 0);
+		state = vin->state;
 	}
 
 	if (state != 3) {
-		ret = *p_e4;
+		ret = (int32_t)(uintptr_t)vin->active;
 	} else {
-		tx_isp_vin_init(param13, 0);
-		ret = *p_e4;
+		tx_isp_vin_init(vin, 0);
+		ret = (int32_t)(uintptr_t)vin->active;
 	}
 
 	if (ret != 0) {
 		input_val = -1;
-		subdev_sensor_ops_set_input(param13, &input_val, ret);
+		subdev_sensor_ops_set_input(vin, &input_val, ret);
 	}
 
-	if (*p_dc != (int32_t)((char *)param13 + 0xdc))
-		subdev_sensor_ops_release_all_sensor(param13);
+	if (vin->sensors.next != &vin->sensors)
+		subdev_sensor_ops_release_all_sensor(vin);
 
-	private_mutex_lock((struct mutex *)((char *)param13 + 0xe8));
+	private_mutex_lock((struct mutex *)vin->mlock);
 
-	if (*p_f4 == 2)
-		*p_f4 = 1;
+	if (vin->state == 2)
+		vin->state = 1;
 
-	private_mutex_unlock((struct mutex *)((char *)param13 + 0xe8));
+	private_mutex_unlock((struct mutex *)vin->mlock);
 
 	return 0;
 }
