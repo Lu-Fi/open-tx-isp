@@ -64273,12 +64273,12 @@ tisp_wdr_degweight_ev0xa4:
     v0 = v0 < v1;
 
     t1 = 0;
-    if (v0 == 0) { goto tisp_wdr_degweight_ev0xbc; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint16_t *)((char *)(a2) + 14);
-    goto tisp_wdr_degweight_ev0x4c;
+        v0 = *(uint16_t *)((char *)(a2) + 14);
+        goto tisp_wdr_degweight_ev0x4c;
 
-tisp_wdr_degweight_ev0xbc:
+    }
     t6 = 7;
 
 tisp_wdr_degweight_ev0xc0:
@@ -64286,34 +64286,35 @@ tisp_wdr_degweight_ev0xc0:
     v0 = t5 < v1;
 
     t3 = t1 + 1;
-    if (v0 == 0) { goto tisp_wdr_degweight_ev0x11c; }
+    if (LIFT_LIKELY(v0 != 0)) {
 
-    v0 = *(uint32_t *)((char *)a1 + 4);
-    t7 = v0 < v1;
+        v0 = *(uint32_t *)((char *)a1 + 4);
+        t7 = v0 < v1;
 
-    t1 = (uintptr_t)t1 << 1;
-    if (t7 != 0) { goto tisp_wdr_degweight_ev0x11c; }
+        t1 = (uintptr_t)t1 << 1;
+        if (t7 != 0) { goto tisp_wdr_degweight_ev0x11c; }
 
-    t3 = (uintptr_t)t3 << 1;
-    t1 = a2 + (uintptr_t)t1;
-    a2 = a2 + (uintptr_t)t3;
+        t3 = (uintptr_t)t3 << 1;
+        t1 = a2 + (uintptr_t)t1;
+        a2 = a2 + (uintptr_t)t3;
 
-    t1 = *(uint16_t *)((char *)t1 + 0);
-    a1 = *(uint16_t *)((char *)a2 + 0);
-    v1 = (uintptr_t)v1 - (uintptr_t)t5;
-    v0 = (uintptr_t)v0 - (uintptr_t)t5;
-    a1 = a1 - (uintptr_t)t1;
-    t3 = a1 * (uintptr_t)v1;
-    a2 = (uintptr_t)v0 >> 1;
-    v1 = t3 + a2;
+        t1 = *(uint16_t *)((char *)t1 + 0);
+        a1 = *(uint16_t *)((char *)a2 + 0);
+        v1 = (uintptr_t)v1 - (uintptr_t)t5;
+        v0 = (uintptr_t)v0 - (uintptr_t)t5;
+        a1 = a1 - (uintptr_t)t1;
+        t3 = a1 * (uintptr_t)v1;
+        a2 = (uintptr_t)v0 >> 1;
+        v1 = t3 + a2;
 
-    /* asm: 37240:	0062001b 	divu	zero,v1,v0 */
+        /* asm: 37240:	0062001b 	divu	zero,v1,v0 */
 
-    /* asm: 37244:	00001012 	mflo	v0 */
+        /* asm: 37244:	00001012 	mflo	v0 */
 
-    v0 = (uintptr_t)v0 + (uintptr_t)t1;
-    goto tisp_wdr_degweight_ev0x4c;
+        v0 = (uintptr_t)v0 + (uintptr_t)t1;
+        goto tisp_wdr_degweight_ev0x4c;
 
+    }
 tisp_wdr_degweight_ev0x11c:
     t1 = t3;
 
