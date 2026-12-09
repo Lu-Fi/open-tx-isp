@@ -50426,16 +50426,16 @@ int32_t JZ_Isp_Awb(void)
     t3 = t5 & 65535;
 
     s2 = (uintptr_t *)&_light_src;
-    if (t6 != 0) { goto JZ_Isp_Awb0xa4; }
+    if (LIFT_LIKELY(t6 == 0)) {
 
-    t6 = (uintptr_t)t0 << 10;
-    t6 = s3 < t6;
+        t6 = (uintptr_t)t0 << 10;
+        t6 = s3 < t6;
 
-    /* asm: 1f888:	51c0000a 	beqzl	t6,1f8b4 <JZ_Isp_Awb+0xc8> */
+        /* asm: 1f888:	51c0000a 	beqzl	t6,1f8b4 <JZ_Isp_Awb+0xc8> */
 
-    *(uint32_t *)((char *)((char *)&IspAwbCtDetectParam)) = s2;
+        *(uint32_t *)((char *)((char *)&IspAwbCtDetectParam)) = s2;
 
-JZ_Isp_Awb0xa4:
+    }
     t6 = 0x0;
 
     *(uint32_t *)((char *)((char *)&IspAwbCtDetectParam)) = s2;
@@ -50464,14 +50464,14 @@ JZ_Isp_Awb0xec:
 
     int _bc_a2_14 = a2 != v1;
     v1 = (uintptr_t)t0 - (uintptr_t)a3;
-    if (_bc_a2_14) { goto JZ_Isp_Awb0x114; }
+    if (LIFT_LIKELY(!_bc_a2_14)) {
 
-    v1 = 0x0;
+        v1 = 0x0;
 
-    *(uint32_t *)((char *)v0 + 16) = v1;
-    v1 = (uintptr_t)t0 - (uintptr_t)a3;
+        *(uint32_t *)((char *)v0 + 16) = v1;
+        v1 = (uintptr_t)t0 - (uintptr_t)a3;
 
-JZ_Isp_Awb0x114:
+    }
     a2 = 3;
 
     /* asm: 1f904:	0066001a 	div	zero,v1,a2 */
