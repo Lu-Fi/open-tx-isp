@@ -49025,14 +49025,14 @@ JZ_Isp_Awb_Awbg2reg0x84:
     t6 = a3 < 5000;
 
     v0 = (uintptr_t *)&awb_gb_offset;
-    if (t6 != 0) { goto JZ_Isp_Awb_Awbg2reg0xb4; }
+    if (LIFT_LIKELY(t6 == 0)) {
 
-    *(uint32_t *)((char *)((char *)&awb_gr_offset)) = t5;
+        *(uint32_t *)((char *)((char *)&awb_gr_offset)) = t5;
 
-    *(uint32_t *)((char *)v0 + 0) = t4;
-    goto JZ_Isp_Awb_Awbg2reg0xd0;
+        *(uint32_t *)((char *)v0 + 0) = t4;
+        goto JZ_Isp_Awb_Awbg2reg0xd0;
 
-JZ_Isp_Awb_Awbg2reg0xb4:
+    }
     a3 = a3 < 3001;
 
     /* asm: 1e290:	50e00004 	beqzl	a3,1e2a4 <JZ_Isp_Awb_Awbg2reg+0xcc> */
