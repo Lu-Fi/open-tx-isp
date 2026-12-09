@@ -25877,26 +25877,26 @@ int tiziano_defog_interrupt_static(void)
     reg_val = system_reg_read(0x5ba4);
     phys_base = defog_dma_phys;
 
-    if (defog_dma_virt == NULL || phys_base == 0)
-        goto push_event;
+    if (LIFT_LIKELY(!(defog_dma_virt == NULL || phys_base == 0))) {
 
-    /* Step 3-4: Find matching buffer page, sync cache, parse statistics
-     * OEM: 4 pages of 0x1000 bytes each, private_dma_cache_sync then tiziano_defog_get_data */
-    if (reg_val == phys_base) {
-        private_dma_cache_sync(NULL, defog_dma_virt, 0x1000, 0);
-        tiziano_defog_get_data(defog_dma_virt);
-    } else if (reg_val == phys_base + 0x1000) {
-        private_dma_cache_sync(NULL, (char *)defog_dma_virt + 0x1000, 0x1000, 0);
-        tiziano_defog_get_data((char *)defog_dma_virt + 0x1000);
-    } else if (reg_val == phys_base + 0x2000) {
-        private_dma_cache_sync(NULL, (char *)defog_dma_virt + 0x2000, 0x1000, 0);
-        tiziano_defog_get_data((char *)defog_dma_virt + 0x2000);
-    } else if (reg_val == phys_base + 0x3000) {
-        private_dma_cache_sync(NULL, (char *)defog_dma_virt + 0x3000, 0x1000, 0);
-        tiziano_defog_get_data((char *)defog_dma_virt + 0x3000);
+
+        /* Step 3-4: Find matching buffer page, sync cache, parse statistics
+         * OEM: 4 pages of 0x1000 bytes each, private_dma_cache_sync then tiziano_defog_get_data */
+        if (reg_val == phys_base) {
+            private_dma_cache_sync(NULL, defog_dma_virt, 0x1000, 0);
+            tiziano_defog_get_data(defog_dma_virt);
+        } else if (reg_val == phys_base + 0x1000) {
+            private_dma_cache_sync(NULL, (char *)defog_dma_virt + 0x1000, 0x1000, 0);
+            tiziano_defog_get_data((char *)defog_dma_virt + 0x1000);
+        } else if (reg_val == phys_base + 0x2000) {
+            private_dma_cache_sync(NULL, (char *)defog_dma_virt + 0x2000, 0x1000, 0);
+            tiziano_defog_get_data((char *)defog_dma_virt + 0x2000);
+        } else if (reg_val == phys_base + 0x3000) {
+            private_dma_cache_sync(NULL, (char *)defog_dma_virt + 0x3000, 0x1000, 0);
+            tiziano_defog_get_data((char *)defog_dma_virt + 0x3000);
+        }
+
     }
-
-push_event:
     /* Step 5: Push event 3 to trigger tisp_defog_process via event queue */
     event_data.event_id = 3;
     tisp_event_push(&event_data);
@@ -26891,26 +26891,26 @@ int tiziano_adr_interrupt_static(void)
     reg_val = system_reg_read(0x44b0);
     phys_base = adr_dma_phys;
 
-    if (adr_dma_virt == NULL || phys_base == 0)
-        goto push_event;
+    if (LIFT_LIKELY(!(adr_dma_virt == NULL || phys_base == 0))) {
 
-    /* Step 3-4: Find matching buffer, sync cache, parse data
-     * OEM: private_dma_cache_sync(0, virt+offset, 0x1000, 0) then tiziano_adr_get_data() */
-    if (reg_val == phys_base) {
-        private_dma_cache_sync(NULL, adr_dma_virt, 0x1000, 0);
-        tiziano_adr_get_data((uint32_t *)adr_dma_virt);
-    } else if (reg_val == phys_base + 0x1000) {
-        private_dma_cache_sync(NULL, (char *)adr_dma_virt + 0x1000, 0x1000, 0);
-        tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + 0x1000));
-    } else if (reg_val == phys_base + 0x2000) {
-        private_dma_cache_sync(NULL, (char *)adr_dma_virt + 0x2000, 0x1000, 0);
-        tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + 0x2000));
-    } else if (reg_val == phys_base + 0x3000) {
-        private_dma_cache_sync(NULL, (char *)adr_dma_virt + 0x3000, 0x1000, 0);
-        tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + 0x3000));
+
+        /* Step 3-4: Find matching buffer, sync cache, parse data
+         * OEM: private_dma_cache_sync(0, virt+offset, 0x1000, 0) then tiziano_adr_get_data() */
+        if (reg_val == phys_base) {
+            private_dma_cache_sync(NULL, adr_dma_virt, 0x1000, 0);
+            tiziano_adr_get_data((uint32_t *)adr_dma_virt);
+        } else if (reg_val == phys_base + 0x1000) {
+            private_dma_cache_sync(NULL, (char *)adr_dma_virt + 0x1000, 0x1000, 0);
+            tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + 0x1000));
+        } else if (reg_val == phys_base + 0x2000) {
+            private_dma_cache_sync(NULL, (char *)adr_dma_virt + 0x2000, 0x1000, 0);
+            tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + 0x2000));
+        } else if (reg_val == phys_base + 0x3000) {
+            private_dma_cache_sync(NULL, (char *)adr_dma_virt + 0x3000, 0x1000, 0);
+            tiziano_adr_get_data((uint32_t *)((char *)adr_dma_virt + 0x3000));
+        }
+
     }
-
-push_event:
     /* Step 5: Push event 2 to trigger tisp_adr_process via event queue */
     event_data.event_id = 2;
     tisp_event_push(&event_data);
