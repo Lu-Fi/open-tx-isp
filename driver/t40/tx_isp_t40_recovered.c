@@ -69270,7 +69270,7 @@ int32_t tisp_awb_set_start(uint32_t a0, uintptr_t a1)
      * chain has not set up yet is skipped (returns -1).
      */
     uint8_t *ori = a0 ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
-    uint32_t *st = (uint32_t *)(uintptr_t)*(uint32_t *)(ori + 20);
+    uint32_t *st = (uint32_t *)(uintptr_t)(const struct t40_awb_ori_words *)ori->conv_state;
     const uint32_t *g = (const uint32_t *)a1;
     uint8_t *bank = a0 ? NULL : (uint8_t *)(uintptr_t)tparams_day;   /* tparams_day[1] does not exist here */
 
@@ -69309,10 +69309,10 @@ int32_t tisp_awb_set_mode(int32_t arg1, int32_t *arg2)
     };
     uint8_t *ori = arg1 ? (uint8_t *)pstSecAwbOri : (uint8_t *)pstMainAwbOri;
     uint32_t *attr = arg1 ? tisp_wb_attr_sec : tisp_wb_attr_main;
-    uint8_t *mode_p = (uint8_t *)(uintptr_t)*(uint32_t *)(ori + 480);
-    uint16_t *gain_p = (uint16_t *)(uintptr_t)*(uint32_t *)(ori + 488);
-    uint8_t *upd_p = (uint8_t *)(uintptr_t)*(uint32_t *)(ori + 472);
-    const uint32_t *ref = (const uint32_t *)(uintptr_t)*(uint32_t *)(ori + 36);
+    uint8_t *mode_p = (uint8_t *)(uintptr_t)(const struct t40_awb_ori_words *)ori->mode_ptr;
+    uint16_t *gain_p = (uint16_t *)(uintptr_t)(const struct t40_awb_ori_words *)ori->gain_ptr;
+    uint8_t *upd_p = (uint8_t *)(uintptr_t)(const struct t40_awb_ori_words *)ori->upd_ptr;
+    const uint32_t *ref = (const uint32_t *)(uintptr_t)(const struct t40_awb_ori_words *)ori->ref_gain;
     uint32_t mode;
 
     if (!arg2)
