@@ -106367,22 +106367,40 @@ int32_t tisp_ccm_parameter_convert(uintptr_t ctx_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006f984 origin=model_output original=tisp_ct_ccm_interpolation */
-uint32_t tisp_ct_ccm_interpolation(void *arg1)
+/* CCM colour-temperature context (the table of pointers tisp_ct_ccm_interpolation walks). */
+struct t40_ccm_ct_ctx {
+    uint32_t res0;
+    uint16_t *th;           /* +4: u16 th[3] CT thresholds */
+    uint8_t *force;         /* +8: non-zero: re-interpolate even without a zone change */
+    uint32_t res12[3];
+    uint16_t *ct;           /* +24: current CT */
+    uint32_t res28;
+    uint16_t *hyst;         /* +32: hysteresis */
+    uint16_t *zone;         /* +36 */
+    uint16_t *zone_last;    /* +40 */
+    uint32_t res44;
+    int32_t *tab_a;         /* +48: CCM table, low CT */
+    int32_t *tab_b;         /* +52 */
+    int32_t *tab_c;         /* +56 */
+    int32_t *out;           /* +60: current CCM */
+};
+
+uint32_t tisp_ct_ccm_interpolation(void *ctx_arg)
 {
     /* Hand translation of OEM tisp_ct_ccm_interpolation (Eufy ko 0x6f624).  ctx+4 -> u16 th[3] (outer+228), +24 ct cur,
      * +32 ct hysteresis, +36 zone, +40 last zone, +48/52/56 CCM tables A/B/C (low/mid/high CT), +60 current CCM out. */
-    char *ctx = (char *)arg1;
-    uint16_t *th = *(uint16_t **)(ctx + 4);
-    uint32_t hyst = **(uint16_t **)(ctx + 32);
-    uint16_t *zone = *(uint16_t **)(ctx + 36), *zone_last = *(uint16_t **)(ctx + 40);
-    uint32_t ct = **(uint16_t **)(ctx + 24);
-    int32_t *tabA = *(int32_t **)(ctx + 48), *tabB = *(int32_t **)(ctx + 52), *tabC = *(int32_t **)(ctx + 56);
-    int32_t *out = *(int32_t **)(ctx + 60);
+    const struct t40_ccm_ct_ctx *ctx = (const struct t40_ccm_ct_ctx *)ctx_arg;
+    uint16_t *th = ctx->th;
+    uint32_t hyst = *ctx->hyst;
+    uint16_t *zone = ctx->zone, *zone_last = ctx->zone_last;
+    uint32_t ct = *ctx->ct;
+    int32_t *tabA = ctx->tab_a, *tabB = ctx->tab_b, *tabC = ctx->tab_c;
+    int32_t *out = ctx->out;
     uint32_t lo_hi = th[0] + hyst, mid_lo = th[1] - hyst, mid_hi = th[1] + hyst, hi_lo = th[2] - hyst;
     uint32_t z, j;
     if (hi_lo < ct) z = 0; else if (mid_hi < ct) z = 1; else if (mid_lo < ct) z = 2; else if (lo_hi < ct) z = 3; else z = 4;
     *zone = (uint16_t)z;
-    if (**(uint8_t **)(ctx + 8) == 0 && (z == 0 || z == 2 || z == 4) && *zone_last == z) return 0;
+    if (*ctx->force == 0 && (z == 0 || z == 2 || z == 4) && *zone_last == z) return 0;
     *zone_last = (uint16_t)z;
     switch (z) {
     case 0: memcpy(out, tabC, 36); break;
