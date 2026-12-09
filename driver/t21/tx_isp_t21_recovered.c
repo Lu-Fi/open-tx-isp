@@ -11923,12 +11923,12 @@ int isp_vic_frd_show(struct seq_file *m, void *v)
 
 	(void)v;
 	if (sd == NULL || IS_ERR(sd) ||
-	    (vic = *(char **)((char *)sd + 0xd4)) == NULL || IS_ERR(vic)) {
+	    (vic = (char *)((struct t21_subdev_host_view *)sd)->host) == NULL || IS_ERR(vic)) {
 		isp_printf(2, "The parameter is invalid!\n");
 		return 0;
 	}
-	ret = private_seq_printf(m, " %d\n", *(uint32_t *)(vic + 0x15c));
-	ret += private_seq_printf(m, " %d\n", *(uint32_t *)(vic + 0x160));
+	ret = private_seq_printf(m, " %d\n", ((struct t21_vic_frd_view *)vic)->cnt0);
+	ret += private_seq_printf(m, " %d\n", ((struct t21_vic_frd_view *)vic)->cnt1);
 	ret += private_seq_printf(m, " %d\n", (uint32_t)err_all);
 	ret += private_seq_printf(m, " %d\n", (uint32_t)async_vf);
 	n = err_all < T21_VIC_ERR_LOG ? (uint32_t)err_all : T21_VIC_ERR_LOG;
@@ -13764,19 +13764,19 @@ int32_t find_subdev_link_pad(void *param52, int32_t *param53)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000a190 origin=model_output original=isp_subdev_release_clks */
 int32_t isp_subdev_release_clks(uintptr_t param54)
 {
-    uint32_t *clk_array = *(uint32_t **)((char *)param54 + 0xbc);
+    uint32_t *clk_array = ((struct t21_subdev_host_view *)param54)->clks;
     uint32_t count;
     uint32_t i;
 
     if (clk_array != 0) {
         i = 0;
-        count = *(uint32_t *)((char *)param54 + 0xc0);
+        count = ((struct t21_subdev_host_view *)param54)->nr_clks;
         while (i < count) {
             private_clk_put((struct clk *)clk_array[i]);
             i++;
         }
         private_kfree((void *)clk_array);
-        *(uint32_t *)((char *)param54 + 0xbc) = 0;
+        ((struct t21_subdev_host_view *)param54)->clks = 0;
     }
 
     return 0;
@@ -30296,21 +30296,21 @@ int tx_isp_fs_remove(struct platform_device *pdev)
 		private_platform_set_drvdata(pdev, NULL);
 		return 0;
 	}
-	fs = *(u8 **)((u8 *)subdev + 0xd4);
+	fs = (u8 *)((struct t21_subdev_host_view *)subdev)->host;
 	private_platform_set_drvdata(pdev, NULL);
 	if (!t21_isp_valid_ptr(fs)) {
 		tx_isp_subdev_deinit((uintptr_t)subdev);
 		return 0;
 	}
 
-	for (i = 0; i < *(u32 *)(fs + 0xe0); i++) {
-		channels = *(u8 **)(fs + 0xdc);
+	for (i = 0; i < ((struct t21_fs_priv_view *)fs)->nr_channels; i++) {
+		channels = ((struct t21_fs_priv_view *)fs)->channels;
 		if (*(u32 *)(channels + i * 0x2c0 + 0x2a4))
 			tx_isp_frame_chan_deinit(
 				(struct t21_frame_channel_abi *)(channels + i * 0x2c0));
 	}
 
-	channels = *(u8 **)(fs + 0xdc);
+	channels = ((struct t21_fs_priv_view *)fs)->channels;
 	if (channels)
 		private_kfree(channels);
 	tx_isp_subdev_deinit((uintptr_t)subdev);
@@ -30327,11 +30327,11 @@ int tx_isp_remove(struct platform_device *pdev)
     void *platforms;
 
     drvdata = platform_get_drvdata(pdev);
-    misc = (struct miscdevice *)((char *)drvdata + 0xc);
+    misc = &((struct t21_isp_root_view *)drvdata)->module.miscdev;
     misc_deregister(misc);
-    proc_entry = *(struct proc_dir_entry **)((char *)drvdata + 0x11c);
+    proc_entry = ((struct t21_isp_root_view *)drvdata)->proc;
     proc_remove(proc_entry);
-    platforms = (void *)((char *)drvdata + 0x84);
+    platforms = (void *)((struct t21_isp_root_view *)drvdata)->pdevs;
     tx_isp_unregister_platforms(platforms);
     platform_set_drvdata(pdev, NULL);
     kfree(drvdata);
@@ -30349,7 +30349,7 @@ int tx_isp_core_remove(struct platform_device *pdev)
 		private_platform_set_drvdata(pdev, NULL);
 		return 0;
 	}
-	core = *(u8 **)((u8 *)subdev + 0xd4);
+	core = (u8 *)((struct t21_subdev_host_view *)subdev)->host;
 	private_platform_set_drvdata(pdev, NULL);
 	if (!t21_isp_valid_ptr(core)) {
 		tx_isp_subdev_deinit((uintptr_t)subdev);
@@ -30362,18 +30362,18 @@ int tx_isp_core_remove(struct platform_device *pdev)
 	 * sends the 0x4000001 event through tuning + 0x40cc, i.e. a NULL
 	 * dereference in rmmod.  Slake while the tuning state still exists.
 	 */
-	if (*(u32 *)(core + 0xe8) >= 2)
+	if (((struct t21_core_priv_view *)core)->state >= 2)
 		ispcore_slake_module(core);
 
-	tuning = *(void **)(core + 0x19c);
+	tuning = ((struct t21_core_priv_view *)core)->tuning;
 	if (tuning) {
 		isp_core_tuning_deinit((int32_t)(uintptr_t)tuning);
-		*(void **)(core + 0x19c) = NULL;
+		((struct t21_core_priv_view *)core)->tuning = NULL;
 	}
 
-	private_kfree(*(void **)(core + 0x14c));
-	*(u32 *)(core + 0x154) = 1;
-	*(void **)(core + 0x14c) = NULL;
+	private_kfree(((struct t21_core_priv_view *)core)->buf);
+	((struct t21_core_priv_view *)core)->buf_flag = 1;
+	((struct t21_core_priv_view *)core)->buf = NULL;
 	tx_isp_subdev_deinit((uintptr_t)subdev);
 	private_kfree(core);
 	return 0;
