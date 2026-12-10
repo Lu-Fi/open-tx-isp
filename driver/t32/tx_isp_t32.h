@@ -101,6 +101,7 @@ struct t32_aec_drv_stats {
 	u32 syncs, sync_fps;	/* TX_ISP_EVENT_SYNC_SENSOR_ATTR on the live AE, S + 0x38 after it (#724) */
 	u32 hists;		/* tisp_ae_interrupt_hist unpacks (#859) */
 	u32 dn_refreshes;	/* api_ae_dn_par_refresh of the bin switch (#534) */
+	u32 fs_wakes, expo_queued, expo_fail;	/* frame-start sensor writes (#1327) */
 #endif
 };
 extern struct t32_aec_drv_stats t32_aec_stats;
@@ -109,6 +110,7 @@ int t32_aec_tisp_set_fps(u32 ch, u32 fps);	/* tisp_set_fps on the live AE (openi
 void t32_aec_detach(void);
 void t32_aec_sensor_sync(const u8 *vin);	/* ispcore_sync_sensor_attr on the live AE (openimp #724) */
 void t32_aec_kick(void);
+void t32_aec_frame_start(void);	/* VIC0 frame start: queued sensor exposure goes out (openimp #1327) */
 bool t32_aec_tgain(u32 *g);
 struct t32_aea_ctx;
 bool t32_aec_api_get(struct t32_aea_ctx *c);

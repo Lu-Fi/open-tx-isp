@@ -2250,6 +2250,8 @@ static int t32_proc_show(struct seq_file *m, void *v)
 		   t32_aec_stats.face_zone >> 8 & 0xff, t32_aec_stats.face_zone >> 16 & 0xff,
 		   t32_aec_stats.face_zone >> 24, t32_aec_stats.face_target & 0xff, t32_aec_stats.face_target >> 8);
 	seq_printf(m, "vendor AE sensor sync: syncs %u fps word %#x\n", t32_aec_stats.syncs, t32_aec_stats.sync_fps);
+	seq_printf(m, "vendor AE frame-start expo: queued %u fs wakes %u fail %u\n",
+		   t32_aec_stats.expo_queued, t32_aec_stats.fs_wakes, t32_aec_stats.expo_fail);	/* #1327 */
 #endif
 	seq_printf(m, "vendor AWB: frames %u writes %u refused %u; ct %u gain r %u b %u; ev %u tgain %u updates\n",
 		   t32_awbc_stats.frames, t32_awbc_stats.writes, t32_awbc_stats.refused, t32_awbc_stats.ct,

@@ -13,8 +13,9 @@
  * dd2d4 block go to the sensor driver as the ISP core's ops do:
  * +124 alloc again -> the sensor's alloc_again callback, +168 / +184 set the
  * integration time / gain register value of the packed word
- * it | again << 16, which is handed to the sensor (TX_ISP_EVENT_SENSOR_EXPO)
- * once per change after the frame; +212 the frame rate.  Event 4 (the long
+ * it | again << 16, which is queued once per change and handed to the sensor
+ * (TX_ISP_EVENT_SENSOR_EXPO) at the next frame start (openimp #1327, below);
+ * +212 the frame rate.  Event 4 (the long
  * total gain, log2 Q16) is kept for the per-frame block refresh
  * (t32_long_tgain_update in tx_isp_t32_tisp.c), which used the fixed
  * tisp_tgain before; on a change it also goes to the AWB (tisp_awb_tgain_update,
@@ -33,6 +34,9 @@
 #include <linux/sched.h>
 #include <linux/wait.h>
 #include <linux/delay.h>
+#include <linux/kthread.h>
+#include <linux/completion.h>
+#include <linux/spinlock.h>
 
 #include "tx_isp_t32.h"
 #include "tx_isp_t32_aechain.h"
@@ -134,6 +138,75 @@ static void aec_flush(void)
 	t32_aec_stats.writes += aec.n;
 }
 
+/*
+ * Sensor exposure at the frame start (openimp #1327), as the module vendor tx-isp-t32.ko (md5 71bfc866)
+ * does it: sensor_set_integration_time (0x13b48) / sensor_set_analog_gain (0x13c6c) only store the packed
+ * word it | again << 16 in the core's sensor control list (entry 6, +1328 flag / +1332 value; entries 0 / 3
+ * carry again / it for events the gc4653 ko ignores); isp_vic_interrupt_service_routine (0x1da8) completes
+ * fs_work_comp on a VIC 0 frame start (0x1e0 bit 4, frame index 0x20c & 7 == 0); fs_work_kthread
+ * (0xb693c, SCHED_FIFO 99, wait_for_completion_timeout 200; here a wait queue) runs ispcore_irq_fs_work0
+ * (0xb66c8), which sends each pending entry through ispcore_sensor_ops_ioctl (entry 6: 0x2000017) and clears it.  Writing in the AE
+ * work instead put the sensor write before or after the next frame start, depending on the work latency:
+ * the AE's exposure list then disagreed with the frame that got the exposure (box: overshoot 3-5 % vs 2 %,
+ * gain rebound during a lamp fade).
+ */
+static DEFINE_SPINLOCK(aec_fs_lock);
+static u32 aec_fs_val;
+static bool aec_fs_pend;
+static bool aec_fs_kick;
+static struct task_struct *aec_fs_task;
+static DECLARE_WAIT_QUEUE_HEAD(aec_fs_wq);	/* the vendor's fs_work_comp */
+
+static void aec_fs_queue(u32 packed)
+{
+	unsigned long fl;
+
+	spin_lock_irqsave(&aec_fs_lock, fl);
+	aec_fs_val = packed;
+	aec_fs_pend = true;
+	spin_unlock_irqrestore(&aec_fs_lock, fl);
+	t32_aec_stats.expo_queued++;
+}
+
+static int aec_fs_thread(void *d)
+{
+	struct sched_param sp = { .sched_priority = 99 };
+	unsigned long fl;
+	bool pend;
+	u32 v;
+
+	(void)d;
+	sched_setscheduler(current, SCHED_FIFO, &sp);
+	while (!kthread_should_stop()) {
+		wait_event_interruptible_timeout(aec_fs_wq, READ_ONCE(aec_fs_kick) || kthread_should_stop(), 200);
+		if (kthread_should_stop())
+			break;
+		spin_lock_irqsave(&aec_fs_lock, fl);
+		aec_fs_kick = false;
+		pend = aec_fs_pend;
+		v = aec_fs_val;
+		aec_fs_pend = false;
+		spin_unlock_irqrestore(&aec_fs_lock, fl);
+		if (!pend)
+			continue;
+		if (!t32_core_sensor_expo(v))
+			t32_aec_stats.expo_sets++;
+		else
+			t32_aec_stats.expo_fail++;
+	}
+	return 0;
+}
+
+/* VIC 0 frame start with frame index 0 (interrupt context) */
+void t32_aec_frame_start(void)
+{
+	if (READ_ONCE(aec_fs_task)) {
+		t32_aec_stats.fs_wakes++;
+		WRITE_ONCE(aec_fs_kick, true);
+		wake_up(&aec_fs_wq);
+	}
+}
+
 static void aec_work_fn(struct work_struct *w)
 {
 	u32 packed;
@@ -166,10 +239,8 @@ static void aec_work_fn(struct work_struct *w)
 	t32_aec_stats.tgain = aec_tgain;
 	packed = aec_it | aec_ag << 16;
 	if (aec.mode == 1 && aec_it && packed != aec_sent) {
-		if (!t32_core_sensor_expo(packed)) {
-			aec_sent = packed;
-			t32_aec_stats.expo_sets++;
-		}
+		aec_fs_queue(packed);	/* written at the next frame start (#1327) */
+		aec_sent = packed;
 	}
 	mutex_unlock(&aec_lock);
 }
@@ -214,6 +285,16 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones)
 	memset(&t32_aec_stats, 0, sizeof(t32_aec_stats));
 	if (!zones || !aec.hist || !aec.comp || !aec.lum)
 		ret = -ENOMEM;
+	if (!ret && !aec_fs_task) {
+		struct task_struct *t;
+
+		aec_fs_kick = aec_fs_pend = false;
+		t = kthread_run(aec_fs_thread, NULL, "isp_fs_work");
+		if (IS_ERR(t))
+			ret = PTR_ERR(t);
+		else
+			WRITE_ONCE(aec_fs_task, t);
+	}
 	WRITE_ONCE(aec_ready, !ret);
 	mutex_lock(&aec_sync_lock);
 	aec_sync_S = ret ? NULL : S;
@@ -232,6 +313,13 @@ void t32_aec_detach(void)
 	aec_sync_S = aec_sync_R = NULL;
 	mutex_unlock(&aec_sync_lock);
 	cancel_work_sync(&aec_work);
+	if (aec_fs_task) {	/* after the AE work: nothing queues any more; a pending word is dropped */
+		struct task_struct *t = aec_fs_task;
+
+		WRITE_ONCE(aec_fs_task, NULL);
+		kthread_stop(t);
+		aec_fs_pend = false;
+	}
 	wait_event(aec_api_wq, !READ_ONCE(aec_api_busy));	/* a tuning call may be in t32_aec_api_sleep */
 	mutex_lock(&aec_lock);
 	kfree(aec.hist); kfree(aec.comp); kfree(aec.lum);

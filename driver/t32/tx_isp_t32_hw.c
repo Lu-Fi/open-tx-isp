@@ -506,6 +506,9 @@ static irqreturn_t t32_vic_irq(int irq, void *dev)
 #endif
 	t33_vic_hold_tick(s0);		/* the sensor flip's VIC hold (T33 #669, T32 #689) */
 #ifndef TX_ISP_T33
+	/* vendor isp_vic_interrupt_service_routine 0x1eb0..0x1f48: VIC 0 frame start, frame index 0 -> fs_work_comp */
+	if ((s0 & 0x10) && !(readl(isp_base + T32_VIC_BASE(0) + 0x20c) & 7))
+		t32_aec_frame_start();	/* the queued sensor exposure (openimp #1327) */
 	/* RAW snapshot through the VIC's MDMA (vendor lib_tisp_vic_intp_handle, openimp #491) */
 	t32_snap_vic_irq(0, s0, s1);
 	t32_snap_vic_irq(1, t0, t1);
