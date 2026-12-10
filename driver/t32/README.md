@@ -208,7 +208,9 @@ generation-shared come from the shared code instead:
   vendor chain): every AE zone interrupt runs `tisp_ae_interrupt_static` (+
   `tisp_ae_long_ev_alloc` once the tune ran) and `tisp_ae_calc_process`
   (par_update_trig, algorithm = weight_mean + flicker + tune, long_process);
-  sensor exposure as packed it | again << 16 (TX_ISP_EVENT_SENSOR_EXPO),
+  sensor exposure as packed it | again << 16 (TX_ISP_EVENT_SENSOR_EXPO), queued and
+  sent at the next VIC 0 frame start by an `isp_fs_work` kthread like the vendor
+  `fs_work_kthread` (openimp #1327),
   event 4 (long total gain) feeds `t32_long_tgain_update` instead of
   `tisp_tgain`. The dd2d4 sensor block is `t32_ae_sensor_blk`
   (`tx_isp_t32_aesns.h`, oracle `t32_aesns_oracle`). Stats in
