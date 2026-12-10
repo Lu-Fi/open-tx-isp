@@ -96,8 +96,18 @@ MODULE_PARM_DESC(ldc_irq, "Linux IRQ of the LDC (isp-m1, INTC 38)");
 
 static DEFINE_MUTEX(snap_lock);
 static struct completion snap_done;
+/* the 6 word raw snapshot request of IMP_FrameSource_SnapRaw_Start: vinum, count, type, mode, frame size, paddr */
+struct t32_snap_req {
+	u32 vinum;
+	u32 count;
+	u32 type;
+	u32 mode;
+	u32 frame_size;
+	u32 paddr;
+};
+
 static struct {
-	u32 req[6];		/* vinum, count, type, mode, frame size, paddr */
+	struct t32_snap_req req;
 	int armed;		/* T33: WDMA done completes; T32: capture on */
 	int wdma_vinum;		/* T33: frame end that writes the address, -1 none */
 	u32 x, n;		/* T32: frames programmed / done */
@@ -117,7 +127,7 @@ static int ldc_init_on;		/* online LDC at ISP init (below) */
 void t32_snap_isp_irq(u32 sta2, u32 sta3)
 {
 	if ((sta2 & 1) && snap.wdma_vinum == 0) {	/* (vinum + 1) % 1 sensor */
-		t32_hw_wr(T33_WDMA_ADDR, snap.req[5]);
+		t32_hw_wr(T33_WDMA_ADDR, snap.req.paddr);
 		snap.wdma_vinum = -1;
 	}
 	if ((sta3 & 0x10) && snap.armed) {
@@ -144,7 +154,7 @@ static long t32_snap_raw(const u32 *req)
 	reinit_completion(&snap_done);
 	t32_hw_wr(T33_WDMA_CFG, T33_SNAP_FMT | 0x10000);
 	t32_hw_wr(T33_WDMA_STRIDE, w << 17 | w << 1);
-	memcpy(snap.req, req, sizeof(snap.req));
+	memcpy(&snap.req, req, sizeof(snap.req));
 	snap.armed = 1;
 	snap.wdma_vinum = req[0] & 0xff;
 	snap.snaps++;
@@ -187,22 +197,22 @@ static void t32_snap_mdma(u32 vic, u32 type, u32 addr)
 	t32_hw_wr(base + T32_VIC_MDMA_CTRL, type == 0 ? 0x80010001 : type == 2 ? 0x80010008 : 0x80010000);
 }
 
-/* VIC interrupt of VIC ch: frame start (bit 4) and MDMA done (second word bit 0) */
-void t32_snap_vic_irq(u32 ch, u32 s, u32 s2)
+/* VIC interrupt of VIC ch: sta bit 4 = frame start, sta2 bit 0 = MDMA done */
+void t32_snap_vic_irq(u32 ch, u32 sta, u32 sta2)
 {
 	if (!snap.armed)
 		return;
-	if (s & 0x10) {
+	if (sta & 0x10) {
 		/* isp_vic_set_dma_enable(vic, slot): the slot is ch + 2 when the VIC's slot bits are set */
 		u32 slot = ch + ((t32_hw_rd(T32_VIC_BASE(ch) + T32_VIC_SLOT_REG) & 7) ? 2 : 0);
 
-		if (slot == snap.req[0] && snap.x < snap.req[1] && snap.x - snap.n < 4) {
-			t32_snap_mdma(ch, snap.req[2] & 0xff, snap.x * snap.req[4] + snap.req[5]);
+		if (slot == snap.req.vinum && snap.x < snap.req.count && snap.x - snap.n < 4) {
+			t32_snap_mdma(ch, snap.req.type & 0xff, snap.x * snap.req.frame_size + snap.req.paddr);
 			snap.x++;
 		}
 	}
-	if ((s2 & 1) && snap.req[3] == 0) {
-		if (++snap.n == snap.req[1]) {
+	if ((sta2 & 1) && snap.req.mode == 0) {
+		if (++snap.n == snap.req.count) {
 			snap.armed = 0;
 			snap.x = 0;
 			snap.done++;
@@ -220,7 +230,7 @@ static long t32_snap_raw(const u32 *req)
 	snap.armed = 0;
 	snap.x = 0;
 	snap.n = 0;
-	memcpy(snap.req, req, sizeof(snap.req));
+	memcpy(&snap.req, req, sizeof(snap.req));
 	reinit_completion(&snap_done);
 	snap.snaps++;
 	snap.armed = 1;

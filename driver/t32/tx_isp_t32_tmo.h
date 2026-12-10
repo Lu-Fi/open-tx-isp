@@ -1572,20 +1572,21 @@ static inline void t32_tmo_api_get_curve(u8 *dst, const u8 *ctx, u32 idx)
 }
 
 /*
- * tisp_tmo_ev_update (ch, a2, a3, arg4): the record's ev values (rec +24 = low word of the 64 bit ev point a3:a2 >> 10 ...,
- * +28 = a3 >> 10, +32 = arg4), then ev_interp, dark_ctr_interp (st + 238), satcurve_ev_interp, the adr default register
- * refresh and, when the stat byte 385 is 1, the tmo default register refresh (hooks); finally the channel's pending flag
- * (e3528[ch]) is set and seed[ch] (e3530) = { a2 >> 10 | a3 << 22, a3 >> 10 }.  Return value: leftover registers.
+ * tisp_tmo_ev_update (ch, ev_lo, ev_hi, ev1m): the 64 bit ev point in ev_lo / ev_hi and the mode 1 ev word
+ * ev1m fill the record's ev0 / ev1 (the low / high word of the point >> 10) and ev1m, then ev_interp,
+ * dark_ctr_interp (the dark curve area of the stat record), satcurve_ev_interp, the adr default register
+ * refresh and, when the stat byte 385 is 1, the tmo default register refresh (hooks); finally the channel's
+ * pending flag (e3528[ch]) is set and seed[ch] (e3530) = { ev0, ev1 }.  Return value: leftover registers.
  */
-static inline void t32_tmo_ev_update(struct t32_tmo_rec *r, u32 a2, u32 a3, u32 arg4, s16 *pend, u32 *seed,
+static inline void t32_tmo_ev_update(struct t32_tmo_rec *r, u32 ev_lo, u32 ev_hi, u32 ev1m, s16 *pend, u32 *seed,
 				     void (*adr_refresh)(void *, int), void (*tmo_refresh)(void *, int), void *cb, int ch)
 {
-	u32 lo = a2 >> 10, hi = a3 >> 10, flag = r->st[385];
+	u32 ev0 = ev_lo >> 10, ev1 = ev_hi >> 10, flag = r->st[385];
 
-	r->ev1 = hi;
-	r->ev1m = arg4;
-	lo |= a3 << 22;
-	r->ev0 = lo;
+	r->ev1 = ev1;
+	r->ev1m = ev1m;
+	ev0 |= ev_hi << 22;
+	r->ev0 = ev0;
 	t32_tmo_ev_interp(r);
 	t32_tmo_dark_ctr_interp(r->ctx, (struct t32_tmo_dark_out *)(r->st + 238), r->ev0, r->ev1, r->ev1m);
 	t32_tmo_satcurve_ev_interp(r->ctx, r->st, r->ev0, r->ev1, r->ev1m);
@@ -1593,8 +1594,8 @@ static inline void t32_tmo_ev_update(struct t32_tmo_rec *r, u32 a2, u32 a3, u32 
 	if (flag == 1)
 		tmo_refresh(cb, ch);
 	*pend = 1;
-	seed[0] = lo;
-	seed[1] = hi;
+	seed[0] = ev0;
+	seed[1] = ev1;
 }
 
 /* ---- phase 8a: glue functions (callees of the register refresh set are hooks) ---- */
@@ -1762,12 +1763,13 @@ static inline void t32_tmo_api_set_curve(struct t32_tmo_set_env *e, u32 idx, con
 static inline void t32_tmo_wake_up(const u8 *ctx, u32 reg, u8 d03a0, void (*regw)(void *, u32, u32), void (*hook)(void *, int, int),
 				   void *cb, int ch)
 {
-	static const u16 a1[5] = { 7786, 7787, 7788, 7789, 7790 }, a0[5] = { 28928, 28932, 28936, 28940, 28944 };
-	u32 val[5] = { reg, reg + 16384, reg + 0x8000, reg + 0xc000, 3 };
+	static const u16 addr_alt[5] = { 7786, 7787, 7788, 7789, 7790 };	/* d03a0 != 0 */
+	static const u16 addr_main[5] = { 28928, 28932, 28936, 28940, 28944 };	/* else */
+	u32 words[5] = { reg, reg + 16384, reg + 0x8000, reg + 0xc000, 3 };
 	int i;
 
 	for (i = 0; i < 5; i++)
-		regw(cb, d03a0 != 0 ? a1[i] : a0[i], val[i]);
+		regw(cb, d03a0 != 0 ? addr_alt[i] : addr_main[i], words[i]);
 	hook(cb, 0, ch);
 	hook(cb, 1, ch);
 	if (ctx[10042] == 1) {
@@ -2794,30 +2796,42 @@ struct t32_tmo_fpga_env {
 static inline int t32_tmo_ls16(const u8 *b, u32 o) { return *(const s16 *)(b + o); }
 static inline void t32_tmo_st16(u8 *b, u32 o, int v) { *(u16 *)(b + o) = (u16)v; }
 
+#define T32_TMO_ADR_C_CUM	5696U	/* C: the 128 cumulated words block 1 starts from */
+
+/* s0 u16 [24 .. 28]: block 1's running sums (the final one, then the ones after k = 16 / 32 / 64 / 96) */
+struct t32_tmo_adr_sums {
+	u16 total;
+	u16 at16;
+	u16 at32;
+	u16 at64;
+	u16 at96;
+};
+
 /*
- * block 1 (9ace0 .. 9afd4): v = sum of (cum[k] - cum[k - 1]) * d8120[k] (cum[-1] = 0), k = 0 .. 127; s0 u16 [25] / [26] / [27] / [28] = v / d8320 after
- * k = 16 / 32 / 64 / 96 (inclusive), [24] = v / d8320 at the end.
+ * block 1 (9ace0 .. 9afd4): acc = sum of (cum[k] - cum[k - 1]) * d8120[k] (cum[-1] = 0), k = 0 .. 127; sum->at16 / at32 / at64 / at96 =
+ * acc / d8320 after k = 16 / 32 / 64 / 96 (inclusive), sum->total = acc / d8320 at the end.
  */
 static inline void t32_tmo_adr_fpga_blk1(u8 *s0, const u8 *C, const struct t32_tmo_fpga_env *e)
 {
-	const int *cum = (const int *)(C + 5696);
-	u32 v = 0;
+	const int *cum = (const int *)(C + T32_TMO_ADR_C_CUM);
+	struct t32_tmo_adr_sums *sum = (struct t32_tmo_adr_sums *)(s0 + 48);
+	u32 acc = 0;
 	int k;
 
 	for (k = 0; k < 128; k++) {
-		u32 t = k ? (u32)cum[k] - (u32)cum[k - 1] : (u32)cum[0];
+		u32 delta = k ? (u32)cum[k] - (u32)cum[k - 1] : (u32)cum[0];
 
-		v += t * (u32)e->d8120[k];
+		acc += delta * (u32)e->d8120[k];
 		if (k == 16)
-			t32_tmo_st16(s0, 50, t32_tmo_sdiv((int)v, e->d8320));
+			sum->at16 = (u16)t32_tmo_sdiv((int)acc, e->d8320);
 		else if (k == 32)
-			t32_tmo_st16(s0, 52, t32_tmo_sdiv((int)v, e->d8320));
+			sum->at32 = (u16)t32_tmo_sdiv((int)acc, e->d8320);
 		else if (k == 64)
-			t32_tmo_st16(s0, 54, t32_tmo_sdiv((int)v, e->d8320));
+			sum->at64 = (u16)t32_tmo_sdiv((int)acc, e->d8320);
 		else if (k == 96)
-			t32_tmo_st16(s0, 56, t32_tmo_sdiv((int)v, e->d8320));
+			sum->at96 = (u16)t32_tmo_sdiv((int)acc, e->d8320);
 	}
-	t32_tmo_st16(s0, 48, t32_tmo_sdiv((int)v, e->d8320));
+	sum->total = (u16)t32_tmo_sdiv((int)acc, e->d8320);
 }
 
 /*

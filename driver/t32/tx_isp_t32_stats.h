@@ -1366,6 +1366,13 @@ static inline void t32_aea_set_comp(const struct t32_aea_ctx *c, u32 comp)
 #define T32_AEA_T_SCFLAG	2956U
 #define T32_AEA_BUF_STABLE	8566U
 #define T32_AEA_ST_SCENE	1200U
+#define T32_AEA_T_FIX_SHIFT	1736U	/* fixed point fraction bits (sh of the AE code) */
+#define T32_AEA_T_AE_ROWS	2770U	/* AE zone rows (ny of t32_ae_weight_mean) */
+#define T32_AEA_T_AE_COLS	2774U	/* AE zone columns (nx of t32_ae_weight_mean) */
+#define T32_AEA_BUF_ZONE_W	11796U	/* one u16 per zone column: the zone width (B + 11796) */
+#define T32_AEA_BUF_ZONE_H	11826U	/* one u16 per zone row: the zone height (B + 11826) */
+#define T32_AEA_T_HIST_IDX	1656U	/* low 16 bits: EV history index (st + 8 * (idx + 1)) */
+#define T32_AEA_ST_SCENE_HIST	14U	/* scene luma history words, shifted toward 0 each call */
 
 static inline void t32_aea_set_scene_par(const struct t32_aea_ctx *c, const u8 *in)
 {
@@ -1416,23 +1423,26 @@ static inline u32 t32_aea_get_scene_luma(const struct t32_aea_ctx *c, const stru
 {
 	const u8 *t = c->tune, *b = c->buf;
 	u8 *st = c->st;
-	u32 sh = t32_st16(t, 1736), sum, p, a1, m, t6, lum, k, acc = 0;
+	u32 sh = t32_st16(t, T32_AEA_T_FIX_SHIFT), edge, total, rest, scene, scene_num, lum, k, weighted = 0;
 
-	sum = ((t32_ld32(b, 0) >> 1) & 0x3fffffffU) + (t32_ld32(b, 1020) & 0x3fffffffU);
-	p = t32_st16(t, 2770) * t32_st16(t, 2774) * t32_st16(b, 11796) * t32_st16(b, 11826);
-	a1 = sum < p ? p - sum : 1;
-	m = ops->mult2_32(sh, t32_ld32(st, 8 * ((t32_ld32(t, 1656) & 0xffffU) + 1)),
-			  ops->div32(sh, a1 << sh, p << sh));
-	t6 = m ? m : 1;
+	/* the two ends of the 256 bin histogram of t32_aea_get_luma */
+	edge = ((t32_ld32(b, 0) >> 1) & 0x3fffffffU) + (t32_ld32(b, 1020) & 0x3fffffffU);
+	total = t32_st16(t, T32_AEA_T_AE_ROWS) * t32_st16(t, T32_AEA_T_AE_COLS) *
+		t32_st16(b, T32_AEA_BUF_ZONE_W) * t32_st16(b, T32_AEA_BUF_ZONE_H);
+	rest = edge < total ? total - edge : 1;
+	scene = ops->mult2_32(sh, t32_ld32(st, 8 * ((t32_ld32(t, T32_AEA_T_HIST_IDX) & 0xffffU) + 1)),
+			      ops->div32(sh, rest << sh, total << sh));
+	scene_num = scene ? scene : 1;
 	lum = t32_aea_get_luma(c);
 	if (!lum)
 		lum = 1;
-	for (k = 0; k < 14; k++)
+	for (k = 0; k < T32_AEA_ST_SCENE_HIST; k++)
 		t32_wr32(st, T32_AEA_ST_SCENE + 4 * k, t32_ld32(st, T32_AEA_ST_SCENE + 4 + 4 * k));
-	t32_wr32(st, T32_AEA_ST_SCENE + 56, ops->div32(sh, t6, lum << sh) >> 2);
+	t32_wr32(st, T32_AEA_ST_SCENE + 4 * T32_AEA_ST_SCENE_HIST,
+		 ops->div32(sh, scene_num, lum << sh) >> 2);
 	for (k = 1; k <= 8; k++)
-		acc += k * t32_ld32(st, T32_AEA_ST_SCENE + 4 * (k - 1));
-	return acc / 37;
+		weighted += k * t32_ld32(st, T32_AEA_ST_SCENE + 4 * (k - 1));
+	return weighted / 37;
 }
 
 static inline void t32_aea_get_scene_par(const struct t32_aea_ctx *c, u8 *out, const struct t32_ae_ops *ops)

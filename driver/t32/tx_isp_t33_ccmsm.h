@@ -54,16 +54,18 @@ static inline void t33_ccm_no_interp(u32 *v, const u32 *par)
 	v[T33_CCM_V_EV3_EN] = par[T33_CCM_SEC_W_EV3_EN];
 }
 
-static inline unsigned long long t33_ccm_single_ks(u32 a0, u32 a1, u32 a2, u32 a3)
+/* func_ccm_calc_single_ks.constprop.1: the largest shift 10..0 with ((num << s) + divisor / 2) / divisor < 0x100
+ * (64 bit); returns shift << 8 | quotient, 0xff when no shift fits.  num = num_hi:num_lo, divisor = div_hi:div_lo. */
+static inline unsigned long long t33_ccm_single_ks(u32 num_lo, u32 num_hi, u32 div_lo, u32 div_hi)
 {
-	unsigned long long divisor = ((unsigned long long)a3 << 32) | a2;
+	unsigned long long divisor = ((unsigned long long)div_hi << 32) | div_lo;
 	unsigned long long shifted;
 	unsigned long long half = divisor >> 1;
 	unsigned long long num, q;
 	int s;
 
 	for (s = 10; s >= 0; s--) {
-		shifted = ((unsigned long long)a1 << 32 | a0) << s;
+		shifted = ((unsigned long long)num_hi << 32 | num_lo) << s;
 		num = shifted + half;
 		q = divisor ? t32_tp_div64(num, divisor) : 0;	/* div64_u64 in the kernel */
 		if ((q >> 32) == 0 && (u32)q < 0x100) {

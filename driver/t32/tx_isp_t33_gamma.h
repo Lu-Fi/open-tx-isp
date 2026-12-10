@@ -50,22 +50,22 @@ static const u16 t33_gamma_ap_def[T33_GAMMA_N] = {
 /* tisp_gamma_interp_by_ev (init: force): the strength byte */
 static inline u32 t33_gamma_strength(const u8 *sec, u32 e)
 {
-	u32 k, t0, t1;
+	u32 k, ev_lo, ev_hi;
 
 	if (sec[0x34] == 0)
 		return 0xff;
 	if (sec[0x34] != 1)
 		return sec[0x35];
 	for (k = 0; k < 12; k++) {
-		t1 = t33_le32(sec + 4 + 4 * k);
-		if (e < t1) {
+		ev_hi = t33_le32(sec + 4 + 4 * k);
+		if (e < ev_hi) {
 			if (!k)
 				return sec[0x36];
-			t0 = t33_le32(sec + 4 * k);
-			if (t1 == t0)
+			ev_lo = t33_le32(sec + 4 * k);
+			if (ev_hi == ev_lo)
 				return 0xff;	/* the vendor returns an error, keeping 0xff */
-			return (sec[0x36 + k - 1] * (t1 - t0 - (e - t0)) + sec[0x36 + k] * (e - t0) + ((t1 - t0) >> 1)) /
-			       (t1 - t0);
+			return (sec[0x36 + k - 1] * (ev_hi - ev_lo - (e - ev_lo)) + sec[0x36 + k] * (e - ev_lo) +
+				((ev_hi - ev_lo) >> 1)) / (ev_hi - ev_lo);
 		}
 	}
 	return sec[0x41];
