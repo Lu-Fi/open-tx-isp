@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-10: T32 / T33 oimp_awb_plus awb_sat_weight (openimp #1341, beyond vendor, default 0 = vendor)
+
+- Module parameter `awb_sat_weight` on `tx_isp_t32` / `tx_isp_t33` (own unit `driver/t32/tx_isp_t32_awb_plus.c`, T33 wrapper): 1 = min / max, 2 = min / mean saturation weighting of the AWB zone weights on raw colour. The vendor `tisp_awb_sat_weight` ports (T32 `t32_awb_sat_weight`, T33 `t33_awbL_sat_weight`) read par word 3438; the AWB frame work patches it for one frame and restores it (`t32_awb_plus_enter` / `_leave`).
+- `awb_gw_fallback` / `awb_hold_last` / `awb_ev_blend` are the T32 / T33 vendor path already (gray world `t32_awb_ct_detect_fallback`, hold `t32_awb_lg_apply`, EV blend `tx_isp_t32_awb.h`): no switch, as on T41. Flicker AUTO gate and the T32 EV gamma law are not done (matrix 📋).
+- Host test `tests/t32_awb_plus_1341_host.c`, guard `tests/check_t32_awb_plus_1341.sh` (+ mutants). check-soc-wt t32 / t33 vs clean origin/next: all SAME except `awbc_work_fn` (the hook).
+
 ## 2026-12-10: T32 gc4653 port timing as the PRJ007 module vendor ko (openimp #1336, vendor-equal)
 
 - `sensor-src/t32/gc4653.c`: MCLK 24 MHz request, MIPI 864, linear init list = the module vendor ko (H20260122a, md5 ca291442, `.data` 0x1e4: VTS 1500, HTS 1600, 0x0326/0x0336 = 0x6c, 0x02c3 = 0x20), 30/1 fps base window, total 1600 x 1500, set_fps with sclk 1600 * 1500 * 30 and hts = 0x0342[3:0] 0x0343, 1..30 fps; before, the port ran the T40-derived timing (27 MHz, 3000 x 1920, 25 fps base). WDR (DOL) unchanged. Guard: `tests/check_t32_gc4653_port.sh` (init list md5, fps, MIPI, MCLK, sclk).
