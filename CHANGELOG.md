@@ -12,6 +12,26 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device (.136 PRJ007 gc4653 2560x1440 25 fps, /etc/timps.conf, idle streamer, runtime ko reload, 2 x 20 s per-thread ticks after 60 s, `audit/issue1322/prof/ab1.txt`): ISP kworker 16.5 / 16.9 % (installed ko, fresh load) -> 14.2 / 14.7 % (cached statistics, `lce_mxu=0`) -> 10.4 / 10.7 % (cached statistics + MXU2 LCE, selftest passed, "lce mxu2 1 (selftest fails 0)"); system busy 32.5 / 27.0 % -> 20.8 / 27.5 %. Ported-path bisect with the fix (kworker %, all on 10.5): LCE off 7.3, AWB off 7.2, TMO off 9.1, AE off 11.3. Userspace bench on the T32 CPU (real MXU2 instructions, IQ bin state, 40 frames): 0 mismatches, v4 scalar 3.3 ms -> MXU2 1.35 ms per frame. The vendor's isp_fw_process was 5.7 % in the same configuration (#1322): LCE (3.2) and AWB (3.3) are still above it, follow-up in #1322.
 - Host: `t32_lcemx_1322_check` (MXU2 lane model vs scalar groups, 120 cases, 2000 in a long run, 44/44 mutations), `t32_lcev4mx_oracle` (MXU2 groups vs the vendor's recovered C: 9807 cases, 0 mismatches, 42/42 mutations; needs the reference C like every t32 oracle), lce / blkirq / aechain / awbchain oracles PASS, `make check` PASS. check-soc t32/t33 vs clean origin/next: DIFF only in the changed stats / LCE / AE / AWB functions (+ relocation shifts of the grown `t32_blk` / `t32_blk_drv_stats`).
 
+## 2026-12-10: OIMP Plus `gamma_ev_*` on T10, T20, T30 (openimp #1337, beyond vendor, default = vendor LUT)
+
+- The T21 / T23 / T31 `oimp_gamma_plus` EV law (`driver/common/tx_isp_gamma_plus.h`, T41 vendor `tisp_gamma_interp_by_ev` /
+  `tisp_gamma_strength_transform`) on the Apical gamma LUT: `driver/common/tx_isp_gamma_plus_apical.h` glue, parameters
+  `gamma_ev_knot`, `gamma_ev_str`, `gamma_ev_fixed` and read-only `gamma_ev_strength` / `gamma_ev_now` / `gamma_ev_updates`
+  (same names as T31). EV = `exp2(exposure_log2)` in `ae_calculate_exposure`; the LUT writer (`apical_switch_wdr_mode`, table 11 /
+  0x0b, linear mode only) programs the transformed 129 points only while a strength is below 255; a user SetGammaAttr table
+  stops the law. T10 builds the T20 firmware file; T30 keeps parameters and state in its own unit `tx_isp_t30_gamma_plus.c`.
+- Default (all strengths 255): the writers get NULL and program the vendor table, the EV hook never asks for a rewrite.
+  check-soc-wt t30 vs clean origin/next: 838 SAME, DIFF only `ae_calculate_exposure`, `apical_switch_wdr_mode`,
+  `apical_isp_gamma_s_attr` (the hooks) + the new `t30_gamma_plus_write`. T10 / T20 have no check-soc configuration: guarded by
+  `tests/check_gamma_plus_apical_1337.sh` (hooks, defaults, linear-only, T10 includes the T20 file) and
+  `tests/gamma_plus_apical_host.c` (default identity over 5000 EVs, EV mapping over the 32-bit range, transformed curve against an
+  independent model on 3000 tables, WDR / length / range / fixed-curve rules), both in `make check`.
+- Device (runtime ko via insmod, stock module restored, 0 oops, snapshot 200 after): T20 .163 and T10 .31, strength 255 / 0 / 255 /
+  0 alternating in one scene: mean luma 88.2 -> 47.5 -> 88.4 (T20), 82.9 -> 38.8 -> 82.6 -> 38.2 (T10): the vendor LUT returns exactly,
+  `gamma_ev_updates` counts every change. T30: host only (ABUS cam 3 in repair). Box proof owed per SoC (`gamma.*` rows when each camera is in the box).
+- `oimp_flicker_plus` on T10 / T20 / T30 is the userspace option B in OpenIMP (no kernel change here); T40: the vendor detector
+  `tisp_ae_fliker_detect` is never called in `libt40-firmware.a` 1.3.1 and the open module has none (docs/BEYOND_VENDOR.md).
+
 ## 2026-12-10: T32 / T33 oimp_ae_plus `ae_speed`, default 0 = vendor (openimp #1335, beyond vendor)
 
 - `driver/t32/tx_isp_t32_aespeed.h` (included by `tx_isp_t32_ae.c` and `driver/t33/tx_isp_t33_aec.c`, hook `T32_AE_SPEED_UPDATE` in `t32_aec_algorithm` / `t33_aec_cp_alg` before `t32_ae_tune` / `t33_ae_tune`): module parameter `ae_speed` (+ `ae_speed_dn/_dnk/_min/_boost/_hist`), same names, sets and presets as T41 (common `tx_isp_ae_speed_apply_mixed`; set 2 and 4 run as set 1, no history word). Words of the tune bank T (u16): fall T+2852, fall knee T+2860, min step T+2856, boost T+1644 (T+2920 == 1) / T+1648, Q T+1736 (vendor `tisp_ae_tune` 0x2e938 = T41 +0x75c/+0x764/+0x760/+0x664/+0x668/+0x6c0 at the T32 offsets; both ported tunes read exactly these words).
