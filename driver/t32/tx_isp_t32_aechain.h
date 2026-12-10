@@ -100,6 +100,7 @@ struct t32_aec_ops {
 	void (*event)(u32 ch, const u32 *ev);			/* tisp_event_push */
 	void (*warn)(u32 line);					/* printk of the AE init maths */
 	void (*complete)(void *done);				/* private_complete */
+	void (*cache_sync)(const u8 *p, u32 len);		/* private_dma_cache_sync (NULL: none) */
 };
 
 struct t32_aec {
@@ -351,7 +352,11 @@ static void t32_aec_long_alloc(u32 ch)
 }
 static void t32_aec_short_alloc(u32 ch) { (void)ch; }	/* WDR only */
 static u32 t32_aec_sysrd(u32 reg) { return t32_aec_cur->ops->sys_read(reg); }
-static void t32_aec_sync(const u8 *p, u32 len) { (void)p; (void)len; }	/* the caller maps the zones uncached */
+static void t32_aec_sync(const u8 *p, u32 len)	/* the zones are read through the cache (#1322) */
+{
+	if (t32_aec_cur->ops->cache_sync)
+		t32_aec_cur->ops->cache_sync(p, len);
+}
 
 static const struct t32_ae_irq_ops t32_aec_irqops = {
 	t32_aec_long_alloc, t32_aec_short_alloc, t32_aec_sysrd, t32_aec_sync, t32_aec_event,

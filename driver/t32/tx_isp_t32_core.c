@@ -2228,9 +2228,9 @@ static int t32_proc_show(struct seq_file *m, void *v)
 		   t32_hw_stats.bringup_steps, t32_hw_stats.bringup_mean16, t32_hw_stats.bringup_it);
 	seq_printf(m, "per-frame ported paths: runs %u, writes %u\n",
 		   t32_pf_stats.runs, t32_pf_stats.writes);
-	seq_printf(m, "block irqs: lce attaches %u, irqs lce %u lsf %u, events %u (queue full %u)\n",
+	seq_printf(m, "block irqs: lce attaches %u, irqs lce %u lsf %u, events %u (queue full %u), lce mxu2 %u (selftest fails %u)\n",
 		   t32_blk_stats.attaches, t32_blk_stats.lce_irqs, t32_blk_stats.lsf_irqs, t32_blk_stats.events,
-		   t32_blk_stats.ev_full);
+		   t32_blk_stats.ev_full, t32_blk_stats.mx, t32_blk_stats.mx_fail);
 	seq_printf(m, "tmo: attaches %u, irqs tmo %u fbf %u, tgain updates %u\n",
 		   t32_tmo_stats.attaches, t32_tmo_stats.tmo_irqs, t32_tmo_stats.fbf_irqs, t32_tmo_stats.tgains);
 #ifndef TX_ISP_T33

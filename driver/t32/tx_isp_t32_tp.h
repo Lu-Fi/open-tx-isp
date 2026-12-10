@@ -31,6 +31,37 @@ typedef int8_t s8;
 #define t32_tp_div64(a, b)	((a) / (b))
 #endif
 
+/*
+ * Division by a run-time invariant divisor (openimp #1322): n / d for every u32 n, d != 0, as one multiply-high,
+ * an add and two shifts (Granlund / Montgomery, "Division by invariant integers using multiplication", fig. 4.1).
+ * For the per-bin divisions by one per-tile divisor of the LCE / AWB ports: the MIPS divu costs ~35 cycles, the
+ * multiply ~4.  Bit-exact for all n (tests/t32_fdiv_host.c checks it against the plain division).
+ */
+struct t32_fdiv {
+	u32 m;
+	u8 s1, s2;
+};
+
+static inline struct t32_fdiv t32_fdiv_init(u32 d)
+{
+	struct t32_fdiv f;
+	u32 l = 0;
+
+	while (l < 32 && (1ULL << l) < d)
+		l++;
+	f.m = (u32)t32_tp_div64((1ULL << 32) * ((1ULL << l) - d), (unsigned long long)d) + 1;
+	f.s1 = l ? 1 : 0;
+	f.s2 = l ? (u8)(l - 1) : 0;
+	return f;
+}
+
+static inline u32 t32_fdiv_q(u32 n, const struct t32_fdiv *f)
+{
+	u32 t = (u32)(((unsigned long long)f->m * n) >> 32);
+
+	return (t + ((n - t) >> f->s1)) >> f->s2;
+}
+
 #ifndef T32_FWR
 #define T32_FWR(w, n, r, v) do { (w)[(n)].reg = (r); (w)[(n)].val = (v); (n)++; } while (0)
 #endif

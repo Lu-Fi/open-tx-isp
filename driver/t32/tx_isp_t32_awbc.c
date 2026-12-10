@@ -72,7 +72,17 @@ static const struct t32_awb_init_ops drv_init_ops = {
 	NULL, drv_alloc, drv_riscv, drv_hw_param, drv_irq_set, drv_event_set, drv_print,
 };
 
-static u32 drv_rd(void *p, u32 reg) { (void)p; return t32_hw_rd(reg); }
+/*
+ * p = the bank register value of this frame (tisp_awb_interrupt_static reads 0x1608c once, syncs that bank and
+ * parses it): handed back for 0x1608c so the parsed bank is the synced one (#1322)
+ */
+#define AWBC_BANK_REG 0x1608cU
+static u32 drv_rd(void *p, u32 reg)
+{
+	if (p && reg == AWBC_BANK_REG)
+		return *(const u32 *)p;
+	return t32_hw_rd(reg);
+}
 
 static void awbc_free(void)
 {
@@ -89,6 +99,7 @@ static void awbc_free(void)
 static void awbc_work_fn(struct work_struct *w)
 {
 	unsigned int i;
+	u32 bank;
 
 	(void)w;
 	mutex_lock(&awbc_lock);
@@ -96,7 +107,9 @@ static void awbc_work_fn(struct work_struct *w)
 		mutex_unlock(&awbc_lock);
 		return;
 	}
-	if (t32_awb_frame(&ai, ctd, drv_rd, NULL, stat_bufs, &counter, &proc)) {
+	bank = t32_hw_rd(AWBC_BANK_REG);
+	t32_hw_stat_sync(stat_bufs + (bank & 3) * T32_AWB_STAT_BUF_BYTES, T32_AWB_STAT_BUF_BYTES);
+	if (t32_awb_frame(&ai, ctd, drv_rd, &bank, stat_bufs, &counter, &proc)) {
 		t32_awbc_stats.refused++;	/* the vendor would read past one of its tables */
 		mutex_unlock(&awbc_lock);
 		return;

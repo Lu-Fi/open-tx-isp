@@ -68,7 +68,7 @@ static u32 h_sensor(u32 off, u32 arg, u8 *info)
 static void h_event(u32 ch, const u32 *ev) { (void)ch; (void)ev; }
 static void h_warn(u32 line) { (void)line; }
 static void h_done(void *d) { (void)d; }
-static const struct t32_aec_ops hops = { h_rd, h_sys, h_sensor, h_event, h_warn, h_done };
+static const struct t32_aec_ops hops = { h_rd, h_sys, h_sensor, h_event, h_warn, h_done, NULL };
 
 static u32 i_div32(u32 sh, u32 a, u32 b) { return t32_aem_div32(sh, a, b); }
 static u32 i_mult2_32(u32 sh, u32 a, u32 b) { return t32_aem_mult2_32(sh, a, b); }

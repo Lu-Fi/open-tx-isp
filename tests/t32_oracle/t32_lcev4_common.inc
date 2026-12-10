@@ -59,7 +59,10 @@ static void h_ha(u8 *c, const u8 *u, const u8 *d) { t32_lce_hist_adjust(c, u, d,
 static void h_cv(u32 g, u32 lo, u32 hi, const u8 *t, u8 *c) { t32_lce_16bit_data_converge(g, lo, hi, t, c); }
 static void h_cvs(u32 g, u32 lo, u32 hi, const u8 *t, u8 *c) { t32_lce_16bit_data_converge_simd(g, lo, hi, t, c); }
 
-static const struct t32_lce_v4_ops ops = { h_ts, h_t, h_hm, h_ha, h_cv, h_cvs, &tab };
+#ifndef T32O_V4_MX
+#define T32O_V4_MX 0
+#endif
+static const struct t32_lce_v4_ops ops = { h_ts, h_t, h_hm, h_ha, h_cv, h_cvs, &tab, T32O_V4_MX };	/* T32O_V4_MX: groups with MXU2 (#1322) */
 
 static const u32 real_d6b50[5] = { 0x18100800, 0x38302820, 0x70605040, 0xb0a09080, 0xf0e0d0c0 };
 static unsigned int compared, refused;

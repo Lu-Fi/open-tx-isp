@@ -1239,28 +1239,31 @@ static struct t32_lsc_work lsc_work;
 #define T32_AWB_BUF_ORDER	5	/* 128 KiB >= 0x1c000 */
 static unsigned long ae_buf, awb_buf;
 
-/* the four AE zone buffers (4 KiB each, at the start of the AE statistics buffer), uncached */
-const u8 *t32_hw_ae_zones(void)
+/*
+ * The AE / AWB statistics buffers are read through the cache, as the vendor does: its interrupt handlers
+ * (tisp_ae_interrupt_static / _hist, tisp_awb_interrupt_static) call private_dma_cache_sync (DMA_BIDIRECTIONAL:
+ * write back + invalidate) on the bank the hardware filled, then parse it (openimp #1322: the uncached reads of
+ * the 0x7000 byte AWB bank cost ~4 % CPU at 25 fps).  The CPU never writes these buffers, so no line is dirty.
+ */
+void t32_hw_stat_sync(const void *p, u32 len)
 {
-	if (!ae_buf)
-		return NULL;
 #ifdef CONFIG_MIPS
-	return (const u8 *)CKSEG1ADDR(virt_to_phys((void *)ae_buf));
+	dma_cache_wback_inv((unsigned long)p, len);
 #else
-	return (const u8 *)ae_buf;
+	(void)p; (void)len;
 #endif
 }
 
-/* the four AWB statistics buffers (0x7000 each), uncached */
+/* the four AE zone buffers (4 KiB each, at the start of the AE statistics buffer), cached (t32_hw_stat_sync) */
+const u8 *t32_hw_ae_zones(void)
+{
+	return (const u8 *)ae_buf;
+}
+
+/* the four AWB statistics buffers (0x7000 each), cached (t32_hw_stat_sync) */
 static const u8 *t32_hw_awb_bufs(void)
 {
-	if (!awb_buf)
-		return NULL;
-#ifdef CONFIG_MIPS
-	return (const u8 *)CKSEG1ADDR(virt_to_phys((void *)awb_buf));
-#else
 	return (const u8 *)awb_buf;
-#endif
 }
 
 static void t32_stats_off(void)

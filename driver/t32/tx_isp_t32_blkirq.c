@@ -19,6 +19,10 @@
  *    Tisp_lce_soft_t41_simd / _simd_v4 and tisp_lce_write_curve; the next
  *    bit 8 hands the new curve to the hardware.
  * Behind t32_ported_paths bit 12 (T32_PP_LCE).  Direct register mode.
+ * The v4 soft path runs its 16 tile groups with MXU2 between kernel_mxu_begin_partial (0) / kernel_mxu_end, as the
+ * vendor's tisp_lce_par (openimp #1322, t32_lce_v4_mx_grp), after a selftest before the stream's first soft path (in
+ * the event work): the state's parameters on two synthetic frames, scalar and MXU2, must give the same bytes, else the
+ * scalar path stays (lce_mxu=0 forces it).
  * The TMO bits 9 / 31 (tx_isp_t32_tmo.c, behind bit 13) share the table and
  * the dispatch (t32_blk_tmo_set), so all block bits run in the vendor's order.
  */
@@ -30,6 +34,7 @@
 #include <linux/spinlock.h>
 #include <linux/completion.h>
 #include <linux/workqueue.h>
+#include <linux/vmalloc.h>
 #include <asm/io.h>
 
 #include "tx_isp_t32.h"
@@ -49,6 +54,21 @@ static struct t32_intp_glob blk_g;
 static struct t32_event_q *blk_q;
 static struct completion blk_done[T32_EV_CHANS];
 static void *blk_buf[3];			/* curve, statistics, histogram (cached kernel addresses) */
+
+static unsigned int lce_mxu = 1;
+module_param(lce_mxu, uint, 0644);
+MODULE_PARM_DESC(lce_mxu, "1 (default): LCE v4 tile groups with MXU2 like the vendor (after a bit-exact selftest per stream); 0: scalar C");
+
+#ifdef CONFIG_MIPS
+/* the Ingenic 3.10 kernel (arch/mips/xburst/common/mxu.c), as imported by the vendor ko */
+void kernel_mxu_begin_partial(unsigned int num_regs);
+void kernel_mxu_end(void);
+static void drv_mxu_begin(void) { kernel_mxu_begin_partial(0); }
+static void drv_mxu_end(void) { kernel_mxu_end(); }
+#define DRV_MXU drv_mxu_begin, drv_mxu_end
+#else
+#define DRV_MXU NULL, NULL
+#endif
 
 static u32 drv_rd(u32 reg) { return t32_hw_rd(reg); }
 static void drv_wr(u32 ch, u32 reg, u32 val) { (void)ch; t32_hw_wr(reg, val); }
@@ -84,7 +104,7 @@ static void drv_push(u32 ch, const struct t32_event *ev)
 		schedule_work(&blk_ev_work);
 }
 
-static const struct t32_blk_ops drv_ops = { drv_rd, drv_wr, drv_sync, drv_lock, drv_unlock, drv_push };
+static const struct t32_blk_ops drv_ops = { drv_rd, drv_wr, drv_sync, drv_lock, drv_unlock, drv_push, DRV_MXU };
 
 /* ---- the event queue's OS calls ---- */
 static void ev_lock_init(void) { }
@@ -100,9 +120,16 @@ static const struct t32_event_ops ev_ops = {
 };
 
 /* the vendor's event thread for the block events: drain channel 0 */
+static bool blk_mx_pending;	/* MXU2 selftest due (set at attach, run by the event work) */
+static void blk_mx_check(void);
+
 static void blk_ev_work_fn(struct work_struct *w)
 {
 	(void)w;
+	if (READ_ONCE(blk_mx_pending) && READ_ONCE(blk_lce_on)) {
+		blk_mx_pending = false;
+		blk_mx_check();
+	}
 	while (READ_ONCE(blk_lce_on) && !t32_event_work_empty(blk_q, 0)) {
 		t32_event_process(blk_q, 0);
 		t32_blk_stats.events++;
@@ -157,6 +184,60 @@ void t32_blk_lce_detach(void)
 		t32_event_init(blk_q, 0);	/* drop events of the old state */
 }
 
+/*
+ * MXU2 selftest of the v4 groups (#1322): t32_lce_v4 on the state's parameters and band table, two synthetic frames
+ * (mixed / saturating histograms, random previous rows), scalar and MXU2; 1 when every work byte and the scratch match.
+ */
+#define BLK_MX_WORK (T32_LCE_V4_PREV + 576 * 20)
+static int blk_mx_selftest(const u8 *st)
+{
+	const u8 *par = st + T32_LCP_PARAMS;
+	u8 *a = vmalloc(BLK_MX_WORK), *b = vmalloc(BLK_MX_WORK);
+	struct t32_lce_v4_st *va = vmalloc(sizeof(*va)), *vb = vmalloc(sizeof(*vb));
+	u32 r = 0x1322u, i, f;
+	int ok = !!(a && b && va && vb) && t32_lce_v4_mx_ok(&t32_blk_tab) && t32_blk.ops->mxu_begin;
+
+	for (f = 0; ok && f < 2; f++) {
+		int ra, rb;
+
+		for (i = 0; i < BLK_MX_WORK; i += 2) {
+			u32 v;
+
+			r ^= r << 13; r ^= r >> 17; r ^= r << 5;
+			v = i < 576 * 64 ? (f ? r & 0xffff : (r & 0x3ff) + ((i >> 1) % 32 == (i >> 6) % 32 ? 3000 : 0)) : r;
+			a[i] = (u8)v;
+			a[i + 1] = (u8)(v >> 8);
+		}
+		memcpy(b, a, BLK_MX_WORK);
+		ra = t32_lce_v4(par, a, f ? 1 : 0, t32_blk.band, &t32_blk_v4_ops, va);
+		t32_blk.ops->mxu_begin();
+		rb = t32_lce_v4(par, b, f ? 1 : 0, t32_blk.band, &t32_blk_v4_ops_mx, vb);
+		t32_blk.ops->mxu_end();
+		ok = ra == rb && !memcmp(a, b, BLK_MX_WORK) && !memcmp(&va->s, &vb->s, sizeof(va->s));
+	}
+	vfree(a);
+	vfree(b);
+	vfree(va);
+	vfree(vb);
+	return ok;
+}
+
+/*
+ * The selftest runs in the event work (a kernel thread, like the vendor's isp_fw_process), not in the stream-on
+ * ioctl: kernel_mxu_begin_partial saves the current task's live MXU registers into that task, which in a user task
+ * with a lazily saved MXU state would overwrite its saved registers.  Before the first soft path of the stream.
+ */
+static void blk_mx_check(void)
+{
+	if (blk_mx_selftest(t32_br_ptr(t32_blk.lce_st[0]))) {
+		t32_blk.mx = 1;
+	} else {
+		t32_blk_stats.mx_fail++;
+		isp_printf(2, "tx-isp-t32: LCE MXU2 selftest mismatch, scalar LCE path\n");
+	}
+	t32_blk_stats.mx = t32_blk.mx;
+}
+
 /* the LCE part of tisp_lce_init on the state st (vmalloc'd by tx_isp_t32_tisp.c) */
 void t32_blk_lce_attach(u8 *st, u32 width, u32 height)
 {
@@ -181,6 +262,9 @@ void t32_blk_lce_attach(u8 *st, u32 width, u32 height)
 	spin_lock_irqsave(&blk_lock, f);
 	t32_blk.ops = &drv_ops;
 	t32_blk.shadow = t32_data_d03a0;
+	t32_blk.mx = 0;
+	t32_blk_stats.mx = 0;
+	blk_mx_pending = READ_ONCE(lce_mxu) != 0;
 	t32_blk_lce_init(0, st, width, height, va, pa, blk_irq, blk_q->handler);
 	blk_lce_on = true;
 	spin_unlock_irqrestore(&blk_lock, f);

@@ -128,7 +128,7 @@ static void o_push(u32 ch, const struct t32_event *ev)
 	oev_n++;
 	t32_event_push(&q, ch, ev);
 }
-static const struct t32_blk_ops oops = { o_rd, o_wr, o_sync, o_lock, o_unlock, o_push };
+static const struct t32_blk_ops oops = { o_rd, o_wr, o_sync, o_lock, o_unlock, o_push, NULL, NULL };
 
 static void e_lock_init(void) { }
 static void e_lock(unsigned long *f) { *f = 0; }

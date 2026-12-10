@@ -141,7 +141,7 @@ static void o_ev(u32 ch, const u32 *ev)
 static unsigned int owarn;
 static void o_warn(u32 line) { (void)line; owarn++; }
 static void o_done(void *d) { (void)d; odone++; }
-static const struct t32_aec_ops OPS = { o_rd, o_sys, o_sns, o_ev, o_warn, o_done };
+static const struct t32_aec_ops OPS = { o_rd, o_sys, o_sns, o_ev, o_warn, o_done, NULL };
 
 static struct t32_aec A;
 static int o_which;

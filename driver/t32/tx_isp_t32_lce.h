@@ -1189,9 +1189,18 @@ static inline void t32_lce_t41_blk4(struct t32_lce_t41_st *st)
 			}
 		} else {
 			rem = 0x8000U - sm;
-			for (i = 0; i < 32; i++) {
-				outv[i] = s->m[i] + (sb ? s->b[i] * rem / sb : ~0U);
-				tot += outv[i];
+			if (sb) {	/* one divisor per tile: multiply-high, not 32 divu (openimp #1322) */
+				struct t32_fdiv f = t32_fdiv_init(sb);
+
+				for (i = 0; i < 32; i++) {
+					outv[i] = s->m[i] + t32_fdiv_q(s->b[i] * rem, &f);
+					tot += outv[i];
+				}
+			} else {
+				for (i = 0; i < 32; i++) {
+					outv[i] = s->m[i] + ~0U;
+					tot += outv[i];
+				}
 			}
 		}
 		rem = 0x8000U - tot;
@@ -1348,6 +1357,7 @@ struct t32_lce_v4_ops {
 	void (*converge)(u32 gain, u32 lo, u32 hi, const u8 *target, u8 *cur);
 	void (*converge_simd)(u32 gain, u32 lo, u32 hi, const u8 *target, u8 *cur);
 	const struct t32_lce_tab *tab;	/* bf9ec, d6be4, d6b64, d6b50, d6c64 / 65 / 67 */
+	u8 mx;				/* 16 tile groups with MXU2 (t32_lce_v4_mx_grp; the caller brackets the call) */
 };
 
 /* the vendor's scratch .bss e1e48 .. e20d8 of the 16 tile groups, in its layout (u16 / u8 per tile of the group) */
@@ -1375,6 +1385,8 @@ struct t32_lce_v4_st {
 	const struct t32_lce_v4_ops *ops;
 	struct t32_lce_v4_scr s;
 	u16 h[16][32];		/* work copy of a group's histograms (kept off the kernel stack) */
+	u8 mx;			/* this call runs the 16 tile groups with MXU2 (ops->mx and the vendor ramp tables) */
+	u32 b3[4][20] __attribute__((aligned(16)));	/* MXU2 blk3: base, base * 256 + 128, up, down (u32 lanes) */
 };
 
 static inline u32 t32_lce_v4_addus16(u32 a, u32 b)
@@ -1601,13 +1613,379 @@ static inline int t32_lce_v4_blk4(struct t32_lce_v4_st *st, u32 tile, u32 q)
 	return 0;
 }
 
+/*
+ * Tisp_lce_soft_simd_v4, 16 tile groups with MXU2 (openimp #1322).
+ *
+ * The vendor runs the group part of Tisp_lce_soft_simd_v4 (blocks blk1 .. blk3 of t32_lce_v4_grp) in MXU2 lanes; the
+ * scalar port costs ~3 ms per frame on the T32 (576 tiles, kworker ~7 % of the CPU at 25 fps).  This is the same
+ * computation with the 32 bins of one tile in four 8 x u16 vectors (eight 4 x u32 vectors where the products need
+ * 32 bits), tile after tile (blk1 of tile j only reads tile j, so blk1 .. blk3 run per tile; the scratch block ends
+ * the same):
+ *  - blk1: the saturating running sum as a vector scan (saturating adds commute), the threshold bins as the count of
+ *    bins below each threshold (the sum never falls, so the first bin that reaches t is that count; a latched lane
+ *    ends at bin 31 when the sum ends at 65535, as t32_lce_thres_search_simd), clip (minimum, saturating
+ *    difference), the clipped mass as the 16 bit sum of the saturating pair sums;
+ *  - blk2: the ramps as one piecewise linear product per bin, v = a * i + c (a, c per segment; a later segment
+ *    overrides an earlier one where they overlap, as the scalar ramp writes do), rounded >> 15 (SRLRI), the
+ *    exclusive cdf as a wrapping scan, the normalisation (cdf * qt, rounded >> d6c65) in 32 bit lanes;
+ *  - blk3: the move towards the base and the limit against the previous row in 32 bit lanes (the vendor's
+ *    t32_lce_16bit_data_converge_simd clamp order: hi first for elements 0..15, lo first for 16..19).
+ * The ramp tables must be the vendor's d6be4 = 1 .. 32 and d6b64 = 32 .. 1 (t32_lce_v4_mx_ok); the scratch
+ * w / b / cdf of the last tile are written as the scalar blk2 leaves them.
+ * Bit-exact with t32_lce_v4_grp: tests/t32_lcemx_host.c (lane model) and the per-stream selftest on the device
+ * (tx_isp_t32_blkirq.c), which keeps the scalar path when the two differ.
+ */
+#include "tx_isp_t32_mxu2.h"
+
+/* vector registers */
+#define MX_H0	0	/* 0..3: the tile's bins (u16) */
+#define MX_S0	4	/* 4..7: running sums */
+#define MX_X0	8	/* 8..11: clipped parts / temporaries */
+#define MX_CL	12	/* clip level */
+#define MX_T0	13	/* 13..15: the three thresholds */
+#define MX_SU1	16	/* shift up by 1 / 2 / 4 halfwords (zero fill) */
+#define MX_SU2	17
+#define MX_SU4	18
+#define MX_SD4	19	/* shift down by 4 / 2 / 1 halfwords */
+#define MX_SD2	20
+#define MX_SD1	21
+#define MX_PK	22	/* two 4 x u32 -> 8 x u16 (low halves) */
+#define MX_I	23	/* bin index 4k .. 4k + 3 (u32) */
+#define MX_LT	24	/* compare mask */
+#define MX_A	25	/* per lane slope / offset */
+#define MX_C	26
+#define MX_V	27	/* products */
+#define MX_V2	28
+#define MX_Q	29	/* normalisation factor / shift */
+#define MX_SH	30
+#define MX_T	31	/* temporary */
+/* segment coefficients (blk2) reuse the threshold / sum registers: a1..a4 in 4..7, c1..c4 in 8..11 */
+
+#define X80 0x80
+static const u8 t32_lcemx_sel[19][16] __attribute__((aligned(16))) = {
+	{ X80, X80, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26 },		/* SU1 */
+	{ X80, X80, X80, X80, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22 },		/* SU2 */
+	{ X80, X80, X80, X80, X80, X80, X80, X80, 0, 2, 4, 6, 8, 10, 12, 14 },	/* SU4 */
+	{ 16, 18, 20, 22, 24, 26, 28, 30, X80, X80, X80, X80, X80, X80, X80, X80 },	/* SD4 */
+	{ 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, X80, X80, X80, X80 },	/* SD2 */
+	{ 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, X80, X80 },		/* SD1 */
+	{ 0, 2, 8, 10, 16, 18, 24, 26, 1, 3, 9, 11, 17, 19, 25, 27 },		/* PK: t lanes 0..3, s lanes 0..3 */
+	{ 0, 2, X80, X80, 4, 6, X80, X80, 8, 10, X80, X80, 12, 14, X80, X80 },	/* 7 WLO: u16 lanes 0..3 -> u32 */
+	{ 16, 18, X80, X80, 20, 22, X80, X80, 24, 26, X80, X80, 28, 30, X80, X80 },	/* 8 WHI: lanes 4..7 -> u32 */
+	{ 0, 8, 16, 24, 1, 9, 17, 25, X80, X80, X80, X80, X80, X80, X80, X80 },	/* 9 out 0..7: t, s lanes 0..3 */
+	{ X80, X80, X80, X80, X80, X80, X80, X80, 8, 24, 9, 25, X80, X80, X80, X80 },	/* 10 out 8..11: t, s lanes 1, 3 */
+	{ X80, X80, X80, X80, X80, X80, X80, X80, X80, X80, X80, X80, 8, 24, 9, 25 },	/* 11 out 12..15 */
+	{ 8, 24, 9, 25, X80, X80, X80, X80, X80, X80, X80, X80, X80, X80, X80, X80 },	/* 12 out 16..19 */
+	{ 0, X80, X80, X80, 2, X80, X80, X80, 4, X80, X80, X80, 6, X80, X80, X80 },	/* 13 bytes 0..3 -> u32 lanes */
+	{ 8, X80, X80, X80, 10, X80, X80, X80, 12, X80, X80, X80, 14, X80, X80, X80 },	/* 14 bytes 4..7 */
+	{ 16, X80, X80, X80, 18, X80, X80, X80, 20, X80, X80, X80, 22, X80, X80, X80 },	/* 15 bytes 8..11 */
+	{ 24, X80, X80, X80, 26, X80, X80, X80, 28, X80, X80, X80, 30, X80, X80, X80 },	/* 16 bytes 12..15 */
+	{ X80, X80, X80, X80, X80, X80, X80, X80, 0, 8, 16, 24, 1, 9, 17, 25 },	/* 17 lane bytes: t, s lanes 0..3 -> 8..15 */
+	{ 0, 8, 16, 24, X80, X80, X80, X80, X80, X80, X80, X80, X80, X80, X80, X80 },	/* 18 lane bytes: t lanes 0..3 -> 0..3 */
+};
+#undef X80
+static const u32 t32_lcemx_idx[32] __attribute__((aligned(16))) = {
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+	16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+};
+
+/* the ramp tables the piecewise form assumes (t32_blk_tab_init, vendor d6be4 / d6b64) */
+static inline int t32_lce_v4_mx_ok(const struct t32_lce_tab *tab)
+{
+	u32 i;
+
+	for (i = 0; i < 32; i++)
+		if (tab->up[i] != i + 1 || tab->down[i] != 32 - i)
+			return 0;
+	return 1;
+}
+
+/* inclusive scan of the 8 lanes of r (u16), saturating (sat) or wrapping; MX_T is clobbered */
+#define MX_SCAN(r, sat) do { \
+	VSHUFV(MX_T, r, r, MX_SU1); if (sat) VADDUUH(r, r, MX_T); else VADDH(r, r, MX_T); \
+	VSHUFV(MX_T, r, r, MX_SU2); if (sat) VADDUUH(r, r, MX_T); else VADDH(r, r, MX_T); \
+	VSHUFV(MX_T, r, r, MX_SU4); if (sat) VADDUUH(r, r, MX_T); else VADDH(r, r, MX_T); \
+} while (0)
+
+/* the 16 bit sum of the 8 lanes of r (r is clobbered) */
+#define MX_HSUM(r) ({ \
+	VSHUFV(MX_T, r, r, MX_SD4); VADDH(r, r, MX_T); \
+	VSHUFV(MX_T, r, r, MX_SD2); VADDH(r, r, MX_T); \
+	VSHUFV(MX_T, r, r, MX_SD1); VADDH(r, r, MX_T); \
+	VMTUH(r, 0); })
+
+/* number of the 32 running sums (MX_S0..3) below threshold register t; MX_X0 / MX_X0 + 1 clobbered */
+#define MX_BELOW(t) ({ \
+	VCLTUH(MX_X0, MX_S0, t); VCLTUH(MX_X0 + 1, MX_S0 + 1, t); VADDH(MX_X0, MX_X0, MX_X0 + 1); \
+	VCLTUH(MX_X0 + 1, MX_S0 + 2, t); VADDH(MX_X0, MX_X0, MX_X0 + 1); \
+	VCLTUH(MX_X0 + 1, MX_S0 + 3, t); VADDH(MX_X0, MX_X0, MX_X0 + 1); \
+	(0x10000U - MX_HSUM(MX_X0)) & 0xffffU; })
+
+/* clip of bins 8k .. 8k + 7: clipped part to MX_X0 + k, bins to the minimum */
+#define MX_CLIP(k) do { VSUBUUH(MX_X0 + (k), MX_H0 + (k), MX_CL); VMINUH(MX_H0 + (k), MX_H0 + (k), MX_CL); } while (0)
+
+/* blk2 ramp of bins 4k .. 4k + 3 (u32): a, c of the segment that holds the lane, v = a * i + c, rounded >> 15;
+ * odd k: the pair packed to 8 x u16 and added to the bins 8 (k / 2) .. */
+#define MX_RAMP(k) do { \
+	VLD(MX_I, &t32_lcemx_idx[4 * (k)]); \
+	VORV(MX_A, 4, 4); \
+	VORV(MX_C, 8, 8); \
+	if (s->narrow[j] != 1) { \
+		VCLTUW(MX_LT, MX_I, MX_T0); \
+		VBSELV(MX_A, 5, MX_A, MX_LT); \
+		VBSELV(MX_C, 9, MX_C, MX_LT); \
+	} \
+	VCLTUW(MX_LT, MX_I, MX_T0 + 1); \
+	VBSELV(MX_A, 6, MX_A, MX_LT); \
+	VBSELV(MX_C, 10, MX_C, MX_LT); \
+	if (s->flat[j] != 1) { \
+		VCLTUW(MX_LT, MX_I, MX_T0 + 2); \
+		VBSELV(MX_A, 7, MX_A, MX_LT); \
+		VBSELV(MX_C, 11, MX_C, MX_LT); \
+	} \
+	VMULW(MX_A, MX_A, MX_I); \
+	VADDW(MX_A, MX_A, MX_C); \
+	if ((k) & 1) { \
+		VSRLRIW(MX_V2, MX_A, 15); \
+		VSHUFV(MX_T, MX_V2, MX_V, MX_PK); \
+		VADDH(MX_H0 + (k) / 2, MX_H0 + (k) / 2, MX_T); \
+	} else { \
+		VSRLRIW(MX_V, MX_A, 15); \
+	} \
+} while (0)
+
+/* normalisation of the cdf bins 8k .. 8k + 7 (MX_S0 + k) and their bytes of the row (MX_A: bytes 0..15, MX_C: 16..19);
+ * the scratch cdf of the last tile (jj == 15) */
+#define MX_NORM(k, jj) do { \
+	VLD(MX_LT, t32_lcemx_sel[7]); \
+	VSHUFV(MX_V, MX_S0 + (k), MX_S0 + (k), MX_LT); \
+	VLD(MX_LT, t32_lcemx_sel[8]); \
+	VSHUFV(MX_V2, MX_S0 + (k), MX_S0 + (k), MX_LT); \
+	VMULW(MX_V, MX_V, MX_Q); \
+	VSRLRW(MX_V, MX_V, MX_SH); \
+	VMULW(MX_V2, MX_V2, MX_Q); \
+	VSRLRW(MX_V2, MX_V2, MX_SH); \
+	if ((jj) == 15 && (k)) { \
+		VSHUFV(MX_T, MX_V2, MX_V, MX_PK); \
+		VST(MX_T, &s->cdf[8 * (k)]); \
+	} \
+	VLD(MX_LT, t32_lcemx_sel[9 + (k)]); \
+	if ((k) == 0) { \
+		VSHUFV(MX_A, MX_V2, MX_V, MX_LT); \
+	} else if ((k) < 3) { \
+		VSHUFV(MX_T, MX_V2, MX_V, MX_LT); \
+		VORV(MX_A, MX_A, MX_T); \
+	} else { \
+		VSHUFV(MX_C, MX_V2, MX_V, MX_LT); \
+	} \
+} while (0)
+
+/* blk3 of the row, 4 bytes (vector k of 5) in u32 lanes: the move towards the base (t32_lce_hist_adjust inlined, 32 bit
+ * lanes), then unless mode 4 the limit against the previous row (t32_lce_16bit_data_converge_simd: elements 0..15 clamp
+ * hi first, 16..19 lo first).  o = row lanes, t = previous row lanes; 12..15 = lo, hi, gain, 64; 10 / 11 / MX_T / 23 /
+ * 24 / 27 / 28 are clobbered. */
+#define MX_B3(o, t, k, conv) do { \
+	VLD(MX_V, &st->b3[0][4 * (k)]); \
+	VLD(MX_V2, &st->b3[2][4 * (k)]); \
+	VLD(MX_T, &st->b3[3][4 * (k)]); \
+	VCLTSW(MX_LT, o, MX_V); \
+	VBSELV(MX_V2, MX_V2, MX_T, MX_LT); \
+	VSUBW(o, o, MX_V); \
+	VMULW(o, o, MX_V2); \
+	VLD(MX_V, &st->b3[1][4 * (k)]); \
+	VADDW(o, o, MX_V); \
+	VSRLIW(o, o, 8); \
+	if (conv) { \
+		VADDW(MX_V, t, 12); VCLTSW(MX_I, MX_V, o);		/* up: t + lo < c */ \
+		VADDW(MX_V, o, 12); VCLTSW(MX_LT, MX_V, t);	/* down: lo + c < t */ \
+		VSUBW(MX_V, o, t); VSUBW(MX_V2, t, o); VBSELV(MX_V, MX_V2, MX_V, MX_I); \
+		VMULW(MX_V, MX_V, 14); VADDW(MX_V, MX_V, 15); VSRLIW(MX_V, MX_V, 7); \
+		VCLTSW(10, MX_V, 12); VCLTSW(11, 13, MX_V);	/* d < lo, hi < d, both on d itself */ \
+		if ((k) < 4) { \
+			VBSELV(MX_V, MX_V, 12, 10); VBSELV(MX_V, MX_V, 13, 11); \
+		} else { \
+			VBSELV(MX_V, MX_V, 13, 11); VBSELV(MX_V, MX_V, 12, 10); \
+		} \
+		VSUBW(MX_V2, t, MX_V); VBSELV(o, o, MX_V2, MX_LT); \
+		VADDW(MX_V2, t, MX_V); VBSELV(o, o, MX_V2, MX_I); \
+	} \
+} while (0)
+
+/* the ramp of the scalar blk2 for tile j, for the scratch w / b of the last tile only */
+static inline void t32_lce_v4_mx_scr(struct t32_lce_v4_st *st, u32 j)
+{
+	const struct t32_lce_tab *tab = st->ops->tab;
+	struct t32_lce_v4_scr *s = &st->s;
+	u32 lo = s->lo[j], mid = s->mid[j], hi = s->hi[j];
+
+	if (s->narrow[j] == 1) {
+		t32_lce_v4_ramp(s, 0, mid, t32_lce_v4_w(tab, (int)mid - 1) * s->half[j], tab->up, 0);
+	} else {
+		t32_lce_v4_ramp(s, 0, lo, t32_lce_v4_w(tab, (int)lo - 1) * s->quart_lo[j], tab->down, 32 - (int)lo);
+		t32_lce_v4_ramp(s, lo, mid, t32_lce_v4_w(tab, (int)(mid - lo) - 1) * s->quart_mid[j], tab->up, 0);
+	}
+	if (s->flat[j] == 1) {
+		t32_lce_v4_ramp(s, mid, 32, t32_lce_v4_w(tab, 31 - (int)mid) * s->rem[j], tab->down, (int)mid);
+	} else {
+		t32_lce_v4_ramp(s, mid, hi, t32_lce_v4_w(tab, (int)(hi - mid) - 1) * s->quart_hi[j], tab->down, 32 - (int)hi + (int)mid);
+		t32_lce_v4_ramp(s, hi, 32, t32_lce_v4_w(tab, 31 - (int)hi) * s->rest[j], tab->up, 0);
+	}
+}
+
+/* one 16 tile group as t32_lce_v4_grp; called between t32_mx_begin / t32_mx_end */
+static inline void t32_lce_v4_mx_grp(struct t32_lce_v4_st *st, u32 tile0, u32 q)
+{
+	const struct t32_lce_tab *tab = st->ops->tab;
+	struct t32_lce_v4_scr *s = &st->s;
+	const u16 *thr = st->band + 3 * q;
+	u32 clip = st->par[201 + q], pshift = tab->pdf_shift & 31, j;
+
+	VLD(MX_SU1, t32_lcemx_sel[0]);
+	VLD(MX_SU2, t32_lcemx_sel[1]);
+	VLD(MX_SU4, t32_lcemx_sel[2]);
+	VLD(MX_SD4, t32_lcemx_sel[3]);
+	VLD(MX_SD2, t32_lcemx_sel[4]);
+	VLD(MX_SD1, t32_lcemx_sel[5]);
+	VLD(MX_PK, t32_lcemx_sel[6]);
+	VMFW(MX_SH, tab->pdf_sh & 31);
+	for (j = 0; j < 20; j++) {
+		st->b3[0][j] = tab->adj_base[j];
+		st->b3[1][j] = tab->adj_base[j] * 256U + 128U;
+		st->b3[2][j] = st->par[161 + j];
+		st->b3[3][j] = st->par[181 + j];
+	}
+	for (j = 0; j < 16; j++) {
+		u32 tile = (tile0 + j) & 0xffff, n0, n1, n2, sat, exc, quart, a, b, lo, mid, hi, x, c, qt, w4;
+		u8 *hp = st->w + tile * 64, *sv = st->w + T32_LCE_V4_SAVE + tile * 64;
+		u8 *out = st->w + T32_LCE_V4_OUT + tile * 20;
+		/* ---- blk1: save, thresholds of the unclipped bins, clip, clipped mass ---- */
+		VLD(MX_H0, hp); VLD(MX_H0 + 1, hp + 16); VLD(MX_H0 + 2, hp + 32); VLD(MX_H0 + 3, hp + 48);
+		VST(MX_H0, sv); VST(MX_H0 + 1, sv + 16); VST(MX_H0 + 2, sv + 32); VST(MX_H0 + 3, sv + 48);
+		VORV(MX_S0, MX_H0, MX_H0); VORV(MX_S0 + 1, MX_H0 + 1, MX_H0 + 1);
+		VORV(MX_S0 + 2, MX_H0 + 2, MX_H0 + 2); VORV(MX_S0 + 3, MX_H0 + 3, MX_H0 + 3);
+		MX_SCAN(MX_S0, 1); MX_SCAN(MX_S0 + 1, 1); MX_SCAN(MX_S0 + 2, 1); MX_SCAN(MX_S0 + 3, 1);
+		VREPIH(MX_T, MX_S0, 7); VADDUUH(MX_S0 + 1, MX_S0 + 1, MX_T);
+		VREPIH(MX_T, MX_S0 + 1, 7); VADDUUH(MX_S0 + 2, MX_S0 + 2, MX_T);
+		VREPIH(MX_T, MX_S0 + 2, 7); VADDUUH(MX_S0 + 3, MX_S0 + 3, MX_T);
+		sat = VMTUH(MX_S0 + 3, 7) == 0xffff;
+		VMFH(MX_T0, thr[0]); VMFH(MX_T0 + 1, thr[1]); VMFH(MX_T0 + 2, thr[2]);
+		n0 = MX_BELOW(MX_T0);
+		n1 = MX_BELOW(MX_T0 + 1);
+		n2 = MX_BELOW(MX_T0 + 2);
+		lo = n0 == 32 ? 8 : sat ? 31 : n0;
+		mid = n1 == 32 ? 16 : sat ? 31 : n1;
+		hi = n2 == 32 ? 24 : sat ? 31 : n2;
+		VMFH(MX_CL, clip);
+		MX_CLIP(0); MX_CLIP(1); MX_CLIP(2); MX_CLIP(3);
+		VADDUUH(MX_X0, MX_X0, MX_X0 + 1); VADDUUH(MX_X0 + 2, MX_X0 + 2, MX_X0 + 3); VADDUUH(MX_X0, MX_X0, MX_X0 + 2);
+		exc = MX_HSUM(MX_X0);
+		s->exc[j] = (u16)exc;
+		a = (int)mid - (int)lo > 2;
+		b = t32_lce_v4_subus(hi, mid) > 2;
+		quart = t32_lce_v4_addus16(exc, 2) >> 2;
+		s->narrow[j] = !a;
+		s->half[j] = a ? 0 : (u16)(t32_lce_v4_addus16(exc, 1) >> 1);
+		s->quart_lo[j] = s->quart_mid[j] = a ? (u16)quart : 0;
+		s->flat[j] = !b;
+		s->quart_hi[j] = b ? (u16)quart : 0;
+		if (a)
+			exc = t32_lce_v4_subus(t32_lce_v4_subus(exc, quart), quart);
+		else
+			exc = t32_lce_v4_subus(exc, s->half[j]);
+		s->rem[j] = b ? 0 : (u16)exc;
+		s->rest[j] = b ? (u16)t32_lce_v4_subus(exc, quart) : 0;
+		if (hi == 0)
+			lo = mid = hi = 1;
+		s->lo[j] = (u8)lo;
+		s->mid[j] = (u8)mid;
+		s->hi[j] = (u8)hi;
+
+		/* ---- blk2: v = a * i + c per segment (later segments win from their start on), rounded >> 15 ---- */
+		if (s->narrow[j] == 1) {
+			x = t32_lce_v4_w(tab, (int)mid - 1) * s->half[j];		/* x * (i + 1) */
+			VMFW(4, x); VMFW(8, x);
+		} else {
+			x = t32_lce_v4_w(tab, (int)lo - 1) * s->quart_lo[j];		/* x * (lo - i) */
+			VMFW(4, 0U - x); VMFW(8, x * lo);
+			x = t32_lce_v4_w(tab, (int)(mid - lo) - 1) * s->quart_mid[j];	/* x * (i - lo + 1) */
+			VMFW(5, x); VMFW(9, x * (1U - lo));
+		}
+		if (s->flat[j] == 1) {
+			x = t32_lce_v4_w(tab, 31 - (int)mid) * s->rem[j];		/* x * (32 - i) */
+			VMFW(6, 0U - x); VMFW(10, x * 32U);
+		} else {
+			x = t32_lce_v4_w(tab, (int)(hi - mid) - 1) * s->quart_hi[j];	/* x * (hi - i) */
+			VMFW(6, 0U - x); VMFW(10, x * hi);
+			x = t32_lce_v4_w(tab, 31 - (int)hi) * s->rest[j];		/* x * (i - hi + 1) */
+			VMFW(7, x); VMFW(11, x * (1U - hi));
+		}
+		VMFW(MX_T0, lo); VMFW(MX_T0 + 1, mid); VMFW(MX_T0 + 2, hi);
+		MX_RAMP(0); MX_RAMP(1); MX_RAMP(2); MX_RAMP(3); MX_RAMP(4); MX_RAMP(5); MX_RAMP(6); MX_RAMP(7);
+		VST(MX_H0, hp); VST(MX_H0 + 1, hp + 16); VST(MX_H0 + 2, hp + 32); VST(MX_H0 + 3, hp + 48);
+
+		/* exclusive cdf (16 bit wrap) and its total */
+		VORV(MX_S0, MX_H0, MX_H0); VORV(MX_S0 + 1, MX_H0 + 1, MX_H0 + 1);
+		VORV(MX_S0 + 2, MX_H0 + 2, MX_H0 + 2); VORV(MX_S0 + 3, MX_H0 + 3, MX_H0 + 3);
+		MX_SCAN(MX_S0, 0); MX_SCAN(MX_S0 + 1, 0); MX_SCAN(MX_S0 + 2, 0); MX_SCAN(MX_S0 + 3, 0);
+		VREPIH(MX_T, MX_S0, 7); VADDH(MX_S0 + 1, MX_S0 + 1, MX_T);
+		VREPIH(MX_T, MX_S0 + 1, 7); VADDH(MX_S0 + 2, MX_S0 + 2, MX_T);
+		VREPIH(MX_T, MX_S0 + 2, 7); VADDH(MX_S0 + 3, MX_S0 + 3, MX_T);
+		c = VMTUH(MX_S0 + 3, 7);
+		VSUBH(MX_S0, MX_S0, MX_H0); VSUBH(MX_S0 + 1, MX_S0 + 1, MX_H0 + 1);
+		VSUBH(MX_S0 + 2, MX_S0 + 2, MX_H0 + 2); VSUBH(MX_S0 + 3, MX_S0 + 3, MX_H0 + 3);
+		if (j == 15) {
+			t32_lce_v4_mx_scr(st, j);
+			VST(MX_S0, &s->cdf[0]);
+		}
+
+		/* normalised to 1 << d6c67: rshr (cdf * qt, d6c65) in 32 bit lanes; the 20 byte row */
+		qt = t32_lce_sdiv(1U << pshift, c);
+		VMFW(MX_Q, qt);
+		MX_NORM(0, j); MX_NORM(1, j); MX_NORM(2, j); MX_NORM(3, j);
+		/* ---- blk3: the row bytes to u32 lanes (0..4), previous row (5..9), adjust + limit, back to bytes ---- */
+		{
+			u8 *prev = st->w + T32_LCE_V4_PREV + tile * 20;
+			u32 conv = st->mode != 4;
+
+			VLD(MX_T, t32_lcemx_sel[13]); VSHUFV(0, MX_A, MX_A, MX_T); VSHUFV(4, MX_C, MX_C, MX_T);
+			VLD(MX_T, t32_lcemx_sel[14]); VSHUFV(1, MX_A, MX_A, MX_T);
+			VLD(MX_T, t32_lcemx_sel[15]); VSHUFV(2, MX_A, MX_A, MX_T);
+			VLD(MX_T, t32_lcemx_sel[16]); VSHUFV(3, MX_A, MX_A, MX_T);
+			if (conv) {
+				memcpy(&w4, prev + 16, 4);
+				VLD(MX_V, prev);
+				VMFW(MX_V2, w4);
+				VLD(MX_T, t32_lcemx_sel[13]); VSHUFV(5, MX_V, MX_V, MX_T); VSHUFV(9, MX_V2, MX_V2, MX_T);
+				VLD(MX_T, t32_lcemx_sel[14]); VSHUFV(6, MX_V, MX_V, MX_T);
+				VLD(MX_T, t32_lcemx_sel[15]); VSHUFV(7, MX_V, MX_V, MX_T);
+				VLD(MX_T, t32_lcemx_sel[16]); VSHUFV(8, MX_V, MX_V, MX_T);
+				VMFW(12, st->par[120] & 0xff); VMFW(13, st->par[121] & 0xff); VMFW(14, st->par[119]); VMFW(15, 64);
+			}
+			MX_B3(0, 5, 0, conv); MX_B3(1, 6, 1, conv); MX_B3(2, 7, 2, conv); MX_B3(3, 8, 3, conv);
+			MX_B3(4, 9, 4, conv);
+			VLD(MX_T, t32_lcemx_sel[9]); VSHUFV(MX_A, 1, 0, MX_T);
+			VLD(MX_T, t32_lcemx_sel[17]); VSHUFV(MX_C, 3, 2, MX_T); VORV(MX_A, MX_A, MX_C);
+			VLD(MX_T, t32_lcemx_sel[18]); VSHUFV(MX_C, 4, 4, MX_T);
+			w4 = VMTUW(MX_C, 0);
+			VST(MX_A, out);
+			memcpy(out + 16, &w4, 4);
+			VST(MX_A, prev);
+			memcpy(prev + 16, &w4, 4);
+		}
+	}
+}
+
 /* the tiles of quadrant q in tile row row, columns from .. to - 1: 16 tile groups while 16 columns are left, then one by one */
 static inline int t32_lce_v4_quad(struct t32_lce_v4_st *st, u32 row, u32 from, u32 to, u32 q)
 {
 	u32 col = from;
 
-	for (; col + 16 <= to; col += 16)
-		t32_lce_v4_grp(st, (row * 32 + col) & 0xffff, q);
+	for (; col + 16 <= to; col += 16) {
+		if (st->mx)
+			t32_lce_v4_mx_grp(st, (row * 32 + col) & 0xffff, q);
+		else
+			t32_lce_v4_grp(st, (row * 32 + col) & 0xffff, q);
+	}
 	for (; col < to; col++)
 		if (t32_lce_v4_blk4(st, (row * 32 + col) & 0xffff, q) < 0)
 			return -1;
@@ -1628,6 +2006,7 @@ static inline int t32_lce_v4(const u8 *par, u8 *w, u32 mode, const u16 *band, co
 	st->mode = mode & 0xff;
 	st->band = band;
 	st->ops = ops;
+	st->mx = ops->mx && t32_lce_v4_mx_ok(ops->tab);
 	for (row = 0; row < 18; row++) {
 		rq = row < par[12] ? 0 : 2;
 		if (t32_lce_v4_quad(st, row, 0, par[13], rq) < 0 || t32_lce_v4_quad(st, row, par[13], 32, rq + 1) < 0)

@@ -121,6 +121,7 @@ u32 t32_aec_api_dcw(void);
 int t32_aec_face_set(u32 ch, void *buf);
 int t32_aec_face_get(u32 ch, void *buf);
 const u8 *t32_hw_ae_zones(void);
+void t32_hw_stat_sync(const void *p, u32 len);	/* private_dma_cache_sync of a statistics bank (#1322) */
 
 /* tx_isp_t32_awbc.c: the per-frame vendor AWB (tisp_awb_init state, tisp_awb_process), behind T32_PP_AWB */
 struct t32_awbc_drv_stats {
@@ -223,6 +224,7 @@ void t32_pf_exit(void);
 #define T32_BLK_IRQ_MASK	(T32_BLK_IRQ_LCE_BITS | T32_BLK_IRQ_TMO_BITS | T32_BLK_IRQ_DEFOG_BITS)
 struct t32_blk_drv_stats {
 	u32 attaches, lce_irqs, lsf_irqs, events, ev_full;
+	u32 mx, mx_fail;	/* LCE v4 groups with MXU2 now / selftest mismatches (#1322) */
 };
 extern struct t32_blk_drv_stats t32_blk_stats;
 void t32_blk_irq(u32 sta);

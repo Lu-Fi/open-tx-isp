@@ -94,6 +94,14 @@ generation-shared come from the shared code instead:
   attach (no section, bit 20 off, no memory) is the block bypassed (top bit
   0x100), since with its reset grid it drew horizontal streaks (#852).
   - `STREAMON`/`STREAMOFF` run the sensor's own init and `s_stream`.
+- Per-frame CPU like the vendor (openimp #1322): the AE / AWB statistics banks are
+  read through the cache after the vendor's `private_dma_cache_sync` of the bank
+  the hardware filled (`t32_hw_stat_sync`; they were read uncached, ~4 % CPU at
+  25 fps), and the 16 tile groups of the LCE v4 soft path run with MXU2
+  (`t32_lce_v4_mx_grp`, `tx_isp_t32_mxu2.h`) between `kernel_mxu_begin_partial(0)` /
+  `kernel_mxu_end()` as the vendor's `tisp_lce_par`, after a bit-exact selftest
+  per stream in the event work (`lce_mxu=0`: scalar C). Host proof: `tests/check_t32_lcemx_1322.sh`
+  (lane model vs scalar, mutations), `t32_lcev4mx_oracle` (vs the vendor C).
 - Register lists (`tx_isp_t32_rcfg.h`): builder and walker for the RCFG list
   format, for S2 (the vendor driver runs one list at stream-on).
 

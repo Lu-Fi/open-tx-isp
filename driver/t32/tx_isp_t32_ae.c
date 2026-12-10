@@ -128,7 +128,9 @@ static void drv_warn(u32 line)
 
 static void drv_done(void *d) { (void)d; }
 
-static const struct t32_aec_ops drv_ops = { drv_rd, drv_sys, drv_sensor, drv_event, drv_warn, drv_done };
+static void drv_sync(const u8 *p, u32 len) { t32_hw_stat_sync(p, len); }
+
+static const struct t32_aec_ops drv_ops = { drv_rd, drv_sys, drv_sensor, drv_event, drv_warn, drv_done, drv_sync };
 
 static void aec_flush(void)
 {
@@ -210,7 +212,7 @@ void t32_aec_frame_start(void)
 
 static void aec_work_fn(struct work_struct *w)
 {
-	u32 packed;
+	u32 packed, cur;
 
 	(void)w;
 	mutex_lock(&aec_lock);
@@ -225,7 +227,9 @@ static void aec_work_fn(struct work_struct *w)
 	 * 0x60.  Not wired before openimp #859: B stayed zero, GetAeStatistics showed one bin.  Run
 	 * here, in the AE work, so it never races the AE frame (the vendor takes its spin lock).
 	 */
-	t32_ae_interrupt_hist(aec.zones + 0x4000, t32_hw_rd(T32_AE_CUR), aec.b.B, t32_hw_rd(0x60), t32_hw_rd(0x60));
+	cur = t32_hw_rd(T32_AE_CUR);
+	t32_hw_stat_sync(aec.zones + 0x4000 + ((cur & 3) << 11), 2048);	/* tisp_ae_interrupt_hist (#1322) */
+	t32_ae_interrupt_hist(aec.zones + 0x4000, cur, aec.b.B, t32_hw_rd(0x60), t32_hw_rd(0x60));
 	t32_aec_stats.hists++;
 	t32_aec_irq(&aec);
 	aec_flush();

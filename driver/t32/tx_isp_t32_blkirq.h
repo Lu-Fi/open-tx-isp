@@ -27,8 +27,9 @@
  * the tables are the vendor's data (data.c lines below; d6c64 .. d6c67 follow the frame size as there).
  * The OS calls (register access, cache sync, the lock of tisp_lce_par, the
  * event queue) are struct t32_blk_ops.  kernel_mxu_begin_partial /
- * kernel_mxu_end save the MXU registers for the vendor's SIMD code; the ports
- * are plain C and need nothing.
+ * kernel_mxu_end (ops mxu_begin / mxu_end) save the MXU registers around the
+ * soft path when the v4 groups run with MXU2 (t32_blk.mx, t32_lce_v4_mx_grp,
+ * openimp #1322); the scalar ports need nothing.
  *
  * Checked against the vendor flow (Matt Davis' recovered C, PR #15) by
  * tests/t32_oracle (t32_blkirq_oracle): the buffer set, band table and the
@@ -67,6 +68,8 @@ struct t32_blk_ops {
 	u32 (*lock)(void);				/* the spin lock of tisp_lce_par (state + 0x2284d) */
 	void (*unlock)(u32 flags);
 	void (*event_push)(u32 ch, const struct t32_event *ev);	/* tisp_event_push */
+	void (*mxu_begin)(void);			/* kernel_mxu_begin_partial (0); NULL: no MXU2 path */
+	void (*mxu_end)(void);				/* kernel_mxu_end */
 };
 
 struct t32_blk {
@@ -79,6 +82,7 @@ struct t32_blk {
 	u16 band[12];				/* t32_data_e188c */
 	struct t32_lce_v4_st v4;		/* Tisp_lce_soft_simd_v4 scratch (vendor .bss e1e48 ..) */
 	u32 v4_refused;				/* t32_lce_v4 refused the parameters (vendor overruns) */
+	u8 mx;					/* v4 groups with MXU2 (set after the selftest, #1322) */
 };
 
 static struct t32_blk t32_blk;
@@ -174,7 +178,10 @@ static void t32_blk_cv(u32 g, u32 lo, u32 hi, const u8 *t, u8 *c) { t32_lce_16bi
 static void t32_blk_cvs(u32 g, u32 lo, u32 hi, const u8 *t, u8 *c) { t32_lce_16bit_data_converge_simd(g, lo, hi, t, c); }
 
 static const struct t32_lce_v4_ops t32_blk_v4_ops = {
-	t32_blk_v4_ts, t32_blk_v4_t, t32_blk_v4_hm, t32_blk_v4_ha, t32_blk_cv, t32_blk_cvs, &t32_blk_tab,
+	t32_blk_v4_ts, t32_blk_v4_t, t32_blk_v4_hm, t32_blk_v4_ha, t32_blk_cv, t32_blk_cvs, &t32_blk_tab, 0,
+};
+static const struct t32_lce_v4_ops t32_blk_v4_ops_mx = {	/* the same with the 16 tile groups in MXU2 */
+	t32_blk_v4_ts, t32_blk_v4_t, t32_blk_v4_hm, t32_blk_v4_ha, t32_blk_cv, t32_blk_cvs, &t32_blk_tab, 1,
 };
 
 static void t32_blk_t41_hfj(const u32 *h, u8 *o) { t32_lce_hist_filter_and_judge(h, o); }
@@ -259,13 +266,23 @@ static const struct t32_lsf_ops t32_blk_lsf_ops = { t32_blk_lsf_sync, t32_blk_ge
 
 static u32 t32_blk_lock(void *lock) { (void)lock; return t32_blk.ops->lock(); }
 static void t32_blk_unlock(void *lock, u32 flags) { (void)lock; t32_blk.ops->unlock(flags); }
-static void t32_blk_mxu_begin(u32 zero) { (void)zero; }
-static void t32_blk_mxu_end(void) { }
+static void t32_blk_mxu_begin(u32 zero)
+{
+	(void)zero;
+	if (t32_blk.mx && t32_blk.ops->mxu_begin)
+		t32_blk.ops->mxu_begin();
+}
+
+static void t32_blk_mxu_end(void)
+{
+	if (t32_blk.mx && t32_blk.ops->mxu_end)
+		t32_blk.ops->mxu_end();
+}
 
 static void t32_blk_soft_v4(u32 ch, u8 *par, u8 *w, u32 update)
 {
 	(void)ch;
-	if (t32_lce_v4(par, w, update, t32_blk.band, &t32_blk_v4_ops, &t32_blk.v4) < 0)
+	if (t32_lce_v4(par, w, update, t32_blk.band, t32_blk.mx ? &t32_blk_v4_ops_mx : &t32_blk_v4_ops, &t32_blk.v4) < 0)
 		t32_blk.v4_refused++;
 }
 
