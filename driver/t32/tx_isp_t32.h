@@ -102,6 +102,7 @@ struct t32_aec_drv_stats {
 	u32 hists;		/* tisp_ae_interrupt_hist unpacks (#859) */
 	u32 dn_refreshes;	/* api_ae_dn_par_refresh of the bin switch (#534) */
 	u32 fs_wakes, expo_queued, expo_fail;	/* frame-start sensor writes (#1327) */
+	u32 late_expo, late_isp, ev_deferred, ev_full, lat_max_us;	/* AE work after the next frame start; deferred events; IRQ -> work (#1327) */
 #endif
 };
 extern struct t32_aec_drv_stats t32_aec_stats;

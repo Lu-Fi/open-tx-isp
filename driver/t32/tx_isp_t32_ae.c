@@ -37,6 +37,7 @@
 #include <linux/kthread.h>
 #include <linux/completion.h>
 #include <linux/spinlock.h>
+#include <linux/ktime.h>
 
 #include "tx_isp_t32.h"
 #include "tx_isp_t32_aespeed.h"
@@ -77,6 +78,8 @@ static u8 *aec_sync_S, *aec_sync_R;
 static u32 drv_rd(u32 ch, u32 reg) { (void)ch; return t32_hw_rd(reg); }
 static u32 drv_sys(u32 reg) { return t32_hw_rd(reg); }
 
+static void aec_expo_update(void);
+
 static u32 drv_sensor(u32 off, u32 arg, u8 *info)
 {
 	u32 reg, r;
@@ -88,6 +91,7 @@ static u32 drv_sensor(u32 off, u32 arg, u8 *info)
 		return r;
 	case T32_SNS_SET_AGAIN:
 		aec_ag = arg & 0xffff;
+		aec_expo_update();	/* queued here, as the vendor setters do (#1327) */
 		return 0;
 	case T32_AEC_SNS_SET_IT:
 		aec_it = arg & 0xffff;
@@ -105,9 +109,8 @@ static u32 drv_sensor(u32 off, u32 arg, u8 *info)
  * tisp_long_ev_update (t32_ctup_ev); event 4 -> tisp_long_tgain_update, whose
  * AWB part runs when the low gain word changed or the high one is set.
  */
-static void drv_event(u32 ch, const u32 *ev)
+static void drv_event_run(const u32 *ev)
 {
-	(void)ch;
 	t32_aec_stats.events++;
 	if (ev[2] == 6)		/* tisp_long_ev_update: AWB / CCM / BCSH (tx_isp_t32_ctup.c) */
 		t32_ctup_ev(ev[4], ev[5], ev[6], ev[7]);
@@ -118,8 +121,58 @@ static void drv_event(u32 ch, const u32 *ev)
 			aec_last_tg = ev[4];
 			t32_awbc_tgain(ev[4]);	/* tisp_awb_tgain_update */
 		}
+		t32_pf_kick();	/* tisp_long_tgain_update of this event: the block refresh sees the new gain */
 	}
 }
+
+/*
+ * The vendor pushes the AE events (tisp_event_push) from the interrupt to its event thread
+ * (isp_fw_process -> tisp_event_process), FIFO after the AWB event of the same interrupt.  Here
+ * they are kept while the AE frame runs (aec_in_work) and run by aec_ev_work on the system
+ * workqueue, i.e. after the AWB work queued by the same interrupt (openimp #1327).
+ */
+#define AEC_EV_MAX 16
+static DEFINE_SPINLOCK(aec_ev_lock);
+static u32 aec_ev[AEC_EV_MAX][8];
+static unsigned int aec_ev_n;
+static bool aec_in_work;
+
+static void drv_event(u32 ch, const u32 *ev)
+{
+	unsigned long fl;
+
+	(void)ch;
+	if (!aec_in_work) {
+		drv_event_run(ev);
+		return;
+	}
+	spin_lock_irqsave(&aec_ev_lock, fl);
+	if (aec_ev_n < AEC_EV_MAX)
+		memcpy(aec_ev[aec_ev_n++], ev, sizeof(aec_ev[0]));
+	else
+		t32_aec_stats.ev_full++;
+	spin_unlock_irqrestore(&aec_ev_lock, fl);
+	t32_aec_stats.ev_deferred++;
+}
+
+static void aec_ev_work_fn(struct work_struct *w)
+{
+	u32 ev[AEC_EV_MAX][8];
+	unsigned long fl;
+	unsigned int i, n;
+
+	(void)w;
+	spin_lock_irqsave(&aec_ev_lock, fl);
+	n = aec_ev_n;
+	memcpy(ev, aec_ev, n * sizeof(ev[0]));
+	aec_ev_n = 0;
+	spin_unlock_irqrestore(&aec_ev_lock, fl);
+	mutex_lock(&aec_lock);
+	for (i = 0; i < n && aec_ready; i++)
+		drv_event_run(ev[i]);
+	mutex_unlock(&aec_lock);
+}
+static DECLARE_WORK(aec_ev_work, aec_ev_work_fn);
 
 static void drv_warn(u32 line)
 {
@@ -160,6 +213,9 @@ static bool aec_fs_kick;
 static struct task_struct *aec_fs_task;
 static DECLARE_WAIT_QUEUE_HEAD(aec_fs_wq);	/* the vendor's fs_work_comp */
 
+static u32 aec_kick_fs;		/* fs_wakes at the AE interrupt: the AE frame must finish before the next one */
+static ktime_t aec_kick_t;
+
 static void aec_fs_queue(u32 packed)
 {
 	unsigned long fl;
@@ -169,6 +225,19 @@ static void aec_fs_queue(u32 packed)
 	aec_fs_pend = true;
 	spin_unlock_irqrestore(&aec_fs_lock, fl);
 	t32_aec_stats.expo_queued++;
+	if (aec_in_work && READ_ONCE(t32_aec_stats.fs_wakes) != READ_ONCE(aec_kick_fs))
+		t32_aec_stats.late_expo++;	/* goes out one frame later than the vendor's (queued in its IRQ) */
+}
+
+/* the packed word of the last tisp_ae_long_set_sensor_integration_time / tisp_set_ae_long_ag */
+static void aec_expo_update(void)
+{
+	u32 packed = aec_it | aec_ag << 16;
+
+	if (aec.mode == 1 && aec_it && packed != aec_sent) {
+		aec_fs_queue(packed);	/* written at the next frame start (#1327) */
+		aec_sent = packed;
+	}
 }
 
 static int aec_fs_thread(void *d)
@@ -210,11 +279,20 @@ void t32_aec_frame_start(void)
 	}
 }
 
-static void aec_work_fn(struct work_struct *w)
+/*
+ * One AE frame.  The module vendor ko runs all of it in the hard IRQ: ispcore_interrupt_service_routine
+ * (0xb24c4) -> lib_tisp_intp_process (0xa7abc, irq_func_cb[bit]) -> tisp_ae_interrupt_static (0x3270c,
+ * system irq 4, set at 0x2e7a0): tisp_ae_long_ev_alloc (sensor words queued, ISP gain words written),
+ * tisp_ae_get_statistics and tisp_ae_calc_process (called directly at 0x32818).  Here the sensor calls may
+ * sleep, so it runs in the isp_ae_work kthread (SCHED_FIFO 98, below the frame-start sender) that the
+ * interrupt wakes.  Before (system workqueue, behind the AWB work of the same interrupt) the frame often
+ * ended after the next frame start: exposure and ISP gain one frame late (lamp-on overshoot, #1327).
+ */
+static void aec_frame(void)
 {
-	u32 packed, cur;
+	u32 cur;
+	s64 us;
 
-	(void)w;
 	mutex_lock(&aec_lock);
 	if (!aec_ready || !t32_pp_on(T32_PP_AE)) {
 		mutex_unlock(&aec_lock);
@@ -227,14 +305,23 @@ static void aec_work_fn(struct work_struct *w)
 	 * 0x60.  Not wired before openimp #859: B stayed zero, GetAeStatistics showed one bin.  Run
 	 * here, in the AE work, so it never races the AE frame (the vendor takes its spin lock).
 	 */
+	us = ktime_us_delta(ktime_get(), READ_ONCE(aec_kick_t));
+	if (us > t32_aec_stats.lat_max_us && us < 1000000)
+		t32_aec_stats.lat_max_us = (u32)us;
+	aec_in_work = true;
 	cur = t32_hw_rd(T32_AE_CUR);
 	t32_hw_stat_sync(aec.zones + 0x4000 + ((cur & 3) << 11), 2048);	/* tisp_ae_interrupt_hist (#1322) */
 	t32_ae_interrupt_hist(aec.zones + 0x4000, cur, aec.b.B, t32_hw_rd(0x60), t32_hw_rd(0x60));
 	t32_aec_stats.hists++;
 	t32_aec_irq(&aec);
 	aec_flush();
+	if (aec.n && READ_ONCE(t32_aec_stats.fs_wakes) != READ_ONCE(aec_kick_fs))
+		t32_aec_stats.late_isp++;	/* ISP gain words after the next frame start (vendor: in its IRQ) */
 	t32_aec_calc(&aec);
 	aec_flush();
+	aec_in_work = false;
+	if (READ_ONCE(aec_ev_n))
+		schedule_work(&aec_ev_work);	/* the vendor's event thread, after the AWB work of this interrupt */
 	t32_aec_stats.frames++;
 	t32_aec_stats.mean = t32_st16(aec.b.B, 12366);
 	t32_aec_stats.target = t32_st16(aec.b.B, 8570);
@@ -242,20 +329,39 @@ static void aec_work_fn(struct work_struct *w)
 	t32_aec_stats.again = t32_ld32(aec.b.R, 580);
 	t32_aec_stats.dgain = t32_ld32(aec.b.R, 588);
 	t32_aec_stats.tgain = aec_tgain;
-	packed = aec_it | aec_ag << 16;
-	if (aec.mode == 1 && aec_it && packed != aec_sent) {
-		aec_fs_queue(packed);	/* written at the next frame start (#1327) */
-		aec_sent = packed;
-	}
+	aec_expo_update();	/* normally already queued by the setter */
 	mutex_unlock(&aec_lock);
 }
-static DECLARE_WORK(aec_work, aec_work_fn);
 
-/* the AE zone statistics interrupt */
+static bool aec_kick_pend;
+static struct task_struct *aec_task;
+static DECLARE_WAIT_QUEUE_HEAD(aec_wq);
+
+static int aec_thread(void *d)
+{
+	struct sched_param sp = { .sched_priority = 98 };
+
+	(void)d;
+	sched_setscheduler(current, SCHED_FIFO, &sp);
+	while (!kthread_should_stop()) {
+		wait_event_interruptible(aec_wq, READ_ONCE(aec_kick_pend) || kthread_should_stop());
+		if (kthread_should_stop())
+			break;
+		WRITE_ONCE(aec_kick_pend, false);
+		aec_frame();
+	}
+	return 0;
+}
+
+/* the AE zone statistics interrupt (interrupt context) */
 void t32_aec_kick(void)
 {
-	if (READ_ONCE(aec_ready))
-		schedule_work(&aec_work);
+	if (READ_ONCE(aec_ready) && READ_ONCE(aec_task)) {
+		aec_kick_fs = READ_ONCE(t32_aec_stats.fs_wakes);
+		aec_kick_t = ktime_get();
+		WRITE_ONCE(aec_kick_pend, true);
+		wake_up(&aec_wq);
+	}
 }
 
 /* stream-on, after t32_ae_ctx_init: the blocks stay owned by the caller until t32_aec_detach */
@@ -300,6 +406,16 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones)
 		else
 			WRITE_ONCE(aec_fs_task, t);
 	}
+	if (!ret && !aec_task) {
+		struct task_struct *t;
+
+		aec_kick_pend = false;
+		t = kthread_run(aec_thread, NULL, "isp_ae_work");
+		if (IS_ERR(t))
+			ret = PTR_ERR(t);
+		else
+			WRITE_ONCE(aec_task, t);
+	}
 	WRITE_ONCE(aec_ready, !ret);
 	mutex_lock(&aec_sync_lock);
 	aec_sync_S = ret ? NULL : S;
@@ -317,7 +433,14 @@ void t32_aec_detach(void)
 	mutex_lock(&aec_sync_lock);
 	aec_sync_S = aec_sync_R = NULL;
 	mutex_unlock(&aec_sync_lock);
-	cancel_work_sync(&aec_work);
+	if (aec_task) {		/* the AE frame takes aec_lock: not held here */
+		struct task_struct *t = aec_task;
+
+		WRITE_ONCE(aec_task, NULL);
+		kthread_stop(t);
+	}
+	cancel_work_sync(&aec_ev_work);
+	aec_ev_n = 0;
 	if (aec_fs_task) {	/* after the AE work: nothing queues any more; a pending word is dropped */
 		struct task_struct *t = aec_fs_task;
 

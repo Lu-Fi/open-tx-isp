@@ -227,7 +227,11 @@ generation-shared come from the shared code instead:
   (par_update_trig, algorithm = weight_mean + flicker + tune, long_process);
   sensor exposure as packed it | again << 16 (TX_ISP_EVENT_SENSOR_EXPO), queued and
   sent at the next VIC 0 frame start by an `isp_fs_work` kthread like the vendor
-  `fs_work_kthread` (openimp #1327),
+  `fs_work_kthread` (openimp #1327); the AE frame itself runs in an `isp_ae_work`
+  kthread (SCHED_FIFO 98) woken by the AE interrupt, as prompt as the vendor's
+  hard-IRQ AE (the exposure word is queued by the setter, the ISP gain words are
+  written before the calc), and the AE events run afterwards on the system
+  workqueue, after the AWB work of the same interrupt (vendor event thread),
   event 4 (long total gain) feeds `t32_long_tgain_update` instead of
   `tisp_tgain`. The dd2d4 sensor block is `t32_ae_sensor_blk`
   (`tx_isp_t32_aesns.h`, oracle `t32_aesns_oracle`). Stats in
