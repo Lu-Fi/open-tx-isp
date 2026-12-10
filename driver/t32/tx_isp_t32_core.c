@@ -2231,8 +2231,9 @@ static int t32_proc_show(struct seq_file *m, void *v)
 	seq_printf(m, "block irqs: lce attaches %u, irqs lce %u lsf %u, events %u (queue full %u), lce mxu2 %u (selftest fails %u)\n",
 		   t32_blk_stats.attaches, t32_blk_stats.lce_irqs, t32_blk_stats.lsf_irqs, t32_blk_stats.events,
 		   t32_blk_stats.ev_full, t32_blk_stats.mx, t32_blk_stats.mx_fail);
-	seq_printf(m, "tmo: attaches %u, irqs tmo %u fbf %u, tgain updates %u\n",
-		   t32_tmo_stats.attaches, t32_tmo_stats.tmo_irqs, t32_tmo_stats.fbf_irqs, t32_tmo_stats.tgains);
+	seq_printf(m, "tmo: attaches %u, irqs tmo %u fbf %u, tgain updates %u ev updates %u\n",
+		   t32_tmo_stats.attaches, t32_tmo_stats.tmo_irqs, t32_tmo_stats.fbf_irqs, t32_tmo_stats.tgains,
+		   t32_tmo_stats.evs);
 #ifndef TX_ISP_T33
 	t32_defog_show(m);	/* openimp #854 */
 #endif

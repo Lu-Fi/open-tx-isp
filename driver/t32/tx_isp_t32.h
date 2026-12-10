@@ -254,7 +254,7 @@ void t32_defog_park(void);	/* tx_isp_t32_hw.c: 0xa210..0xa21c back to the static
 
 /* tx_isp_t32_tmo.c: the vendor TMO / ADR block (tisp_tmo_init, bits 9 / 31), behind T32_PP_TMO */
 struct t32_tmo_drv_stats {
-	u32 attaches, tmo_irqs, fbf_irqs, tgains;
+	u32 attaches, tmo_irqs, fbf_irqs, tgains, evs;
 	u32 dn_refreshes, dn_skipped;	/* tisp_tmo_dn_params_refresh of the bin switch (#534) */
 };
 extern struct t32_tmo_drv_stats t32_tmo_stats;
@@ -262,6 +262,7 @@ int t32_tmo_dn_refresh(const u8 *bin, u32 bytes);	/* tisp_tmo_dn_params_refresh 
 void t32_tmo_attach(const u8 *bin, u32 bytes, u32 width, u32 height);
 void t32_tmo_detach(void);
 void t32_tmo_tgain(u32 ch, u64 gain);
+void t32_tmo_ev(u32 ch, u32 lo, u32 hi, u32 x);	/* tisp_tmo_ev_update (#1321) */
 
 /* tx_isp_t32_afgsm.c: the vendor AF / GSM blocks (tisp_af_init, tisp_gsm_init, bits 6 / 7 / 63, events 15 / 16),
  * behind T32_PP_AF / T32_PP_GSM */

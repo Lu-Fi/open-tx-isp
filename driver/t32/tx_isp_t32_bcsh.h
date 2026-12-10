@@ -213,8 +213,8 @@ static inline void t32_bcsh_hue(u32 h, const int *ccm, const int *m1, const int 
  * The vendor's tisp_csc_para_refresh_by_mode overwrites the colour space section
  * copy with the table of the mode (92 bytes, data.c d7ffc, d7fa0, d7f44, d7ee8,
  * d7e8c, d7e30 for the modes 0..5): the mode byte at +0x5b, the bytes +0x52..0x57
- * and +0x5c..0x61, the first matrix at +4 and the second at +0x28.  What the block
- * reads through tisp_csc_api_get comes from that overwritten copy, not from the bin.
+ * and +0x5c..0x61, the first matrix at +4 and the second at +0x28.  T33 path: the block
+ * reads that copy; T32 71bfc866 reads the API image instead (mode 0 default, #1331).
  */
 static const u32 t32_bcsh_csc_tab[6][23] = {
 	{ /* d7ffc */
@@ -256,6 +256,9 @@ static const u32 t32_bcsh_csc_tab[6][23] = {
 };
 
 /* apply the table of mode (0..5) to the colour space section copy cs (T32_BCSH_CSC_BYTES) */
+/* T32: the mode of the CSC API image tisp_csc_api_get hands to BCSH / CLM (vendor .data default, #1321) */
+#define T32_CSC_API_DEFAULT_MODE	0
+
 static inline void t32_bcsh_csc_apply(u8 *cs, unsigned int mode)
 {
 #define T32_BCSH_TB(i)	((u8)(t32_bcsh_csc_tab[mode][(i) / 4] >> (8 * ((i) % 4))))
@@ -860,7 +863,16 @@ static inline int t32_bcsh_start(struct t32_bcsh *st, u8 *sec, const u8 *lut, u3
 	st->cs[0x63] = 0;
 	if (st->cs[0x5b] > 5)
 		return -1;
+#ifndef TX_ISP_T33
+	/*
+	 * T32 (tx-isp-t32.ko 71bfc866, openimp #1321): tisp_csc_api_get returns the CSC module's API image
+	 * (ctx +8), which tisp_csc_init fills from its .data default (0x93e8: mode 0, BT.601 full range,
+	 * matrix and inverse) and never refreshes from the bin's mode; only tisp_csc_api_set changes it.
+	 */
+	t32_bcsh_csc_apply(st->cs, T32_CSC_API_DEFAULT_MODE);
+#else
 	t32_bcsh_csc_apply(st->cs, st->cs[0x5b]);
+#endif
 	csc = st->cs;
 	memset(ap, 0x80, 4);
 	t32_bcsh_p32(ap, 0x2c, csc[0x5b]);

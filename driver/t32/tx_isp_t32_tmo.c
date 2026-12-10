@@ -181,6 +181,25 @@ void t32_tmo_tgain(u32 ch, u64 gain)
 }
 
 /*
+ * tisp_long_ev_update -> tisp_tmo_ev_update (vendor tx-isp-t32.ko 71bfc866: 0x21ca4 calls 0x9a4a0 on every EV
+ * change while the TMO is not bypassed): the EV-indexed detail / dark / saturation tables and the default
+ * register refresh follow the exposure (openimp #1321; before, the EV point stayed 0).
+ */
+void t32_tmo_ev(u32 ch, u32 lo, u32 hi, u32 x)
+{
+	unsigned long f;
+
+	if (ch)
+		return;
+	spin_lock_irqsave(&tmo_lock, f);
+	if (tmo_on && t32_pp_on(T32_PP_TMO) && t32_pp_on(T32_PP_EV)) {
+		t32_tmob_ev_update(0, lo, hi, x);
+		t32_tmo_stats.evs++;
+	}
+	spin_unlock_irqrestore(&tmo_lock, f);
+}
+
+/*
  * tisp_tmo_dn_params_refresh (vendor tx-isp-t32.ko, Ghidra t32 0xae2c8; openimp #534) on the live TMO, through the
  * ported t32_tmo_dn_params_refresh: the vendor copies 258 bytes of the gamma payload (stLutInfo[ch] + 0x20, the
  * parse table's, i.e. the new bin's) to old context + 9272 and re-points the record at tparamsP + 0x2ec8.  Both are

@@ -5212,6 +5212,9 @@ static void t32_tisp_init(void)
 	off = t32_iq_section(bin, bytes, T32_SEC_CLM, &len);
 	if (coff && off && T32_IQ_SEC_OK(len, T32_CLM_SEC_BYTES) && bin[coff + 0x5b] < 6) {
 		mode = bin[coff + 0x5b];
+#ifndef TX_ISP_T33
+		mode = T32_CSC_API_DEFAULT_MODE;	/* tisp_clm_init -> tisp_csc_api_get: the API image, BT.601 (#1321) */
+#endif
 		t32_tisp_flush("clm", t32_clm_init(bin + off, bin + off + len, bytes - off - len, mode,
 						   t32_csc_modes[mode].m, tisp_w));
 		if (t32_pp_on(T32_PP_CT) && t32_ctup_attach_clm(bin + off, len, bytes - off - len, mode))

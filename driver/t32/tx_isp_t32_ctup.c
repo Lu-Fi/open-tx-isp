@@ -348,7 +348,6 @@ static u32 ev_rd(u32 ch, u32 reg) { (void)ch; return t32_hw_rd(reg); }
 
 static void ev_block(enum t32_lev_blk blk, u32 ch, u64 ev, u32 x, u32 y)
 {
-	(void)ch;
 	switch (blk) {
 	case T32_LEV_AWB:	/* tisp_awb_ev_update: the low word */
 		t32_awbc_ev((u32)ev);
@@ -367,7 +366,10 @@ static void ev_block(enum t32_lev_blk blk, u32 ch, u64 ev, u32 x, u32 y)
 		if (t32_pp_on(T32_PP_EV))
 			t32_defog_ev((u32)ev, (u32)(ev >> 32), x, y);
 		return;
-	default:		/* gamma, TMO, WDR: not wired here */
+	case T32_LEV_TMO:	/* tisp_tmo_ev_update(ch, ev lo, ev hi, x) (tx_isp_t32_tmo.c, #1321) */
+		t32_tmo_ev(ch, (u32)ev, (u32)(ev >> 32), x);
+		return;
+	default:		/* gamma, WDR: not wired here (gamma: one curve in the PRJ007 bins) */
 		return;
 	}
 }
