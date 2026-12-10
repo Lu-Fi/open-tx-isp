@@ -369,6 +369,7 @@ static void t33_aec_cp_alg(u32 ch)
 	t32_ae_weight_mean(&c, a->b.D, a->b.R, ch, &mean, ratio, ww, wh, wsum, &t32_aec_aeops);
 	t32_wr32(rp, 0, ratio[0]);
 	t32_wr32(rp, 4, ratio[1]);
+	T32_AE_SPEED_UPDATE(ch, a->b.T);	/* openimp #1335, default off */
 	t33_ae_tune(a->b.T, a->b.B, a->b.R, a->b.R + T33_AE_R_READY, a->dcw, ch, mean, rp, t33_ae_tagerr, &t32_aec_uops);
 }
 

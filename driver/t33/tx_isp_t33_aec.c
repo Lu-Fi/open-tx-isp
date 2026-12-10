@@ -50,6 +50,7 @@
 #include <linux/wait.h>
 #include <linux/delay.h>
 #include "tx_isp_t32.h"
+#include "tx_isp_t32_aespeed.h"
 #include "tx_isp_t33_aeint.h"
 #include "tx_isp_t33_aemisc.h"
 #include "tx_isp_t33_getB.h"
