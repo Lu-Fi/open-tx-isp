@@ -19,4 +19,14 @@ grep -q '^	.integration_time.min = 2,' "$f" || fail "integration min is not 2"
 grep -q '\.again\.max = 327680,' "$f" || fail "again.max != 327680 (module vendor ko: 32x, #1321)"
 grep -q '0x19, 0x3c, 0x1, 0x4b, 0x35, 0x10, 0x42, 0x80, 0x01, 0x00, 409249}' "$f" || fail "again table index 0x19 is not the vendor analog row"
 grep -q '0x15, 0x9c' "$f" && fail "again table still holds the 32x code above index 0x14"
+# PRJ007 timing of the module vendor ko (H20260122a, ca291442, #1336): init list = .data 0x1e4 (140 writes, md5 of the
+# normalised "reg,val,;" string), 30/1 fps window, MIPI 864, MCLK 24 MHz, sclk 1600 * 1500 * 30, hts = 0x0342[3:0] 0x0343.
+ini=$(awk '$0 ~ /^static struct regval_list sensor_init_regs_2560_1440_30fps_mipi\[\]/{p=1;next} p&&/^};/{exit} p&&/\{0x/{sub(/\/\*.*|\/\/.*/,"");gsub(/[ \t{}]/,"");printf "%s;",tolower($0)}' "$f" | md5sum | cut -d' ' -f1)
+[ "$ini" = aafbee1c7afa691c926bc6ecee1f61d0 ] || fail "linear init list differs from the module vendor ko (md5 $ini)"
+grep -q '^		.fps = 30 << 16 | 1,' "$f" || fail "linear window is not 30/1 fps"
+grep -q '^	.clk = 864,' "$f" || fail "linear MIPI clk is not 864"
+grep -q 'private_clk_set_rate(sensor->mclk, 24000000);' "$f" || fail "MCLK is not 24 MHz"
+grep -q '^#define SENSOR_SUPPORT_30FPS_SCLK (1600 \* 1500 \* 30)' "$f" || fail "linear sclk is not 1600 * 1500 * 30"
+grep -q 'hts = ((hts & 0x0f) << 8) | tmp;' "$f" || fail "linear set_fps hts is not 0x0342[3:0] 0x0343"
+grep -q 'sensor_attr.total_height = 1920;' "$f" && fail "linear total height 1920 (T40 timing, vendor 1500)"
 echo "check_t32_gc4653_port: ok"
