@@ -254,7 +254,7 @@ struct tx_isp_sensor_attribute sensor_attr = {
 	.dbus_type = TX_SENSOR_DATA_INTERFACE_MIPI,
 	.data_type = TX_SENSOR_DATA_TYPE_WDR_DOL,
 	.cbus_device = SENSOR_I2C_ADDRESS,
-	.again.max = 409249,
+	.again.max = 327680,	/* 32x: module vendor ko H20260122a (md5 ca291442) .data+0x49c = 0x50000, gc4653_alloc_again clamps there (#1321) */
 	.dgain.max = 0,
 	.expo_fs = 1,
 	.integration_time.min = 2,	/* vendor gc4653.c:736 (#924), WDR sets 1 below */

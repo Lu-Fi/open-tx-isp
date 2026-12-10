@@ -9,6 +9,9 @@ Vendor-equal since openimp #923 / #924 (Tassadar SDK PRJ007 gc4653.c, identical 
   MIPI output stops at stream-off and starts again with the next enable (#923).
 - integration time `vts - 8`, minimum 2 in linear mode (:1166, :736); analog gain table up to 75.83x
   (:102-131), max again 409249, no sensor digital gain (#924).
+- analog gain ceiling 32x (`again.max` 327680), as the PRJ007 module's own vendor ko (H20260122a, md5 ca291442:
+  `gc4653_alloc_again` clamps at 0x50000, the same table rows up to index 0x14); the SDK source's 75.8x let the AE
+  run 2.4x more gain than the vendor stack in the dark light box (openimp #1321).
 
 Not changed (needs a device proof, night A/B): the T40-derived timing (MCLK 27 MHz, MIPI 648 Mbit/s,
 25 fps, HTS/VTS 3000 x 1920 units, 0x0326/0x0336 = 0x60, 0x02c3 = 0x40, extra 0x0277/0x0276/0x0059

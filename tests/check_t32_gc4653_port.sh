@@ -2,7 +2,8 @@
 # check_t32_gc4653_port.sh [sensor-src/t32/gc4653.c]   (Lu-Fi/openimp#923 #924)
 # Source guard: the T32 gc4653 port has the vendor PRJ007 stream-on / stream-off lists and the INIT state
 # at stream-off (gc4653.c:449 / :463 / :986), vts - 8 / min 2 integration limits (:1166 / :736) and the
-# vendor analog gain table up to 409249 without sensor digital gain.
+# vendor analog gain table up to 409249 without sensor digital gain; again.max 327680 (32x) like the PRJ007 module's
+# vendor ko H20260122a (ca291442: gc4653_alloc_again clamps at .data+0x49c = 0x50000, #1321).
 f=${1:-$(dirname "$0")/../sensor-src/t32/gc4653.c}
 [ -f "$f" ] || { echo "usage: $0 [gc4653.c]" >&2; exit 2; }
 fail() { echo "check_t32_gc4653_port: $1"; exit 1; }
@@ -15,7 +16,7 @@ grep -q 'integration_time.max = vts - 1;' "$f" && fail "linear integration max v
 grep -q 'integration_time.max = vts - 8;' "$f" || fail "no vts - 8 integration max"
 grep -q '1920 - 1;' "$f" && fail "default integration max 1920 - 1 (vendor - 8)"
 grep -q '^	.integration_time.min = 2,' "$f" || fail "integration min is not 2"
-grep -q '\.again\.max = 409249,' "$f" || fail "again.max != 409249"
+grep -q '\.again\.max = 327680,' "$f" || fail "again.max != 327680 (module vendor ko: 32x, #1321)"
 grep -q '0x19, 0x3c, 0x1, 0x4b, 0x35, 0x10, 0x42, 0x80, 0x01, 0x00, 409249}' "$f" || fail "again table index 0x19 is not the vendor analog row"
 grep -q '0x15, 0x9c' "$f" && fail "again table still holds the 32x code above index 0x14"
 echo "check_t32_gc4653_port: ok"
