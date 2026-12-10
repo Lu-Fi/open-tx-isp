@@ -23,6 +23,13 @@ c = [
  ('init marks the IVDC started', 't41_ivdc_started = true;' in init),
  ('slake quiesces before clock-off', re.search(r't41_ivdc_quiesce\(ivdc, \"slake\"\);.*private_clk_disable_unprepare', slake, re.S)),
  ('remove quiesces', 't41_ivdc_quiesce(ivdc, "remove");' in rm),
+ ('quiesce gated on started + state != 1', re.search(r'!t41_ivdc_started \|\| \*\(uint32_t \*\)\(\(char \*\)priv \+ 0x1b0\) == 1', body('t41_ivdc_quiesce'))),
+ ('remove quiesces before deinit/kfree', re.search(r't41_ivdc_quiesce\(ivdc, "remove"\);.*(tx_isp_subdev_deinit|private_kfree)', rm, re.S)),
+ ('R1 ISR returns early on NULL priv/regs', re.search(r'\+ 268\);.*?!s2 \|\|.*?\+ 272\)\)\s*return 1;', body('ivdc_core_interrupt_service_routine'), re.S)),
+ ('R1 probe masks/acks after subdev_init', 't41_ivdc_probe_quiet(ivdc_dev);' in body('tx_isp_ivdc_probe') and re.search(r'regs\[0x40 / 4\] = 0;\s*regs\[0x54 / 4\] = regs\[0x44 / 4\];', body('t41_ivdc_probe_quiet'))),
+ ('R2 -EIO path marks started', re.search(r't41_ivdc_started = true;[^\n]*\n\s*return -EIO;', init)),
+ ('R3 slake disables the IRQ before the quiesce', re.search(r'isd->irqdev\.disable_irq\(&isd->irqdev, 0\);.*t41_ivdc_quiesce\(ivdc, \"slake\"\)', slake, re.S)),
+ ('N3 note gate knows returned=/err=/error=', all(k in body("t41_note_is_error") for k in ("t41n_ret_n", "t41n_err", "t41n_error"))),
  ('#1261 A no unconditional progress flood', not re.search(r'printk\(\s*KERN_WARNING\s*"t41: (mipi-on|ispcore stream (inspect|call|return)|video-link|tisp-load|capture snapshot|streamon )', s)),
 ]
 bad = [n for n, ok in c if not ok]
@@ -53,14 +60,54 @@ int main(void){
 PY
   ${CC:-cc} -O1 -Wall -Werror "$HT/w.c" -o "$HT/w" && timeout 5 "$HT/w"; r=$?; rm -rf "$HT"; return $r
 }
+host2() {
+  HT=$(mktemp -d)
+  python3 -I - "$1" "$HT/n.c" <<'PY' || { rm -rf "$HT"; return 1; }
+import re, sys
+s = open(sys.argv[1]).read()
+m = re.search(r'\nstatic noinline int t41_num_nonzero\(.*?\n\}\n.*?static noinline int t41_note_is_error\(const char \*s\)\n\{.*?\n\}\n', s, re.S)
+if not m: sys.exit(1)
+open(sys.argv[2], 'w').write('#include <string.h>\n#include <stdio.h>\n#define noinline\n#define __attribute__(x)\n#define ARRAY_SIZE(a) (sizeof(a)/sizeof((a)[0]))\n' + m.group(0) + '''
+static int bad;
+static void t(const char *s, int want){ if (t41_note_is_error(s) != want) { printf("note_is_error(\\"%s\\") != %d\\n", s, want); bad = 1; } }
+int main(void){
+ t("t41: x ret=0\\n",0); t("t41: x ret=0x0\\n",0); t("t41: x ret=0x00 y\\n",0); t("t41: x ret=-5\\n",1); t("t41: x ret=0x10\\n",1);
+ t("t41: x ret=12\\n",1); t("t41: x fail=0\\n",0); t("t41: x fail=3\\n",1);
+ t("t41: tisp-load read offset=0 requested=4 returned=-5\\n",1); t("t41: tisp-load read offset=0 requested=4 returned=0\\n",1);
+ t("t41: tisp-load read offset=0 requested=4096 returned=4096\\n",0);
+ t("t41: sensor-register VIN returned -22 vin=x\\n",1); t("t41: sensor-register VIN returned 0 vin=x\\n",0);
+ t("t41: sensor-register VIN returned -515 vin=x\\n",0);
+ t("t41: csi err=0x4\\n",1); t("t41: csi err=0\\n",0); t("t41: isp error=2\\n",1); t("t41: isp error=0\\n",0); t("t41: plain\\n",0);
+ return bad; }
+''')
+PY
+  ${CC:-cc} -O1 -Wall -Werror "$HT/n.c" -o "$HT/n" && timeout 5 "$HT/n"; r=$?; rm -rf "$HT"; return $r
+}
 chk "$F" || exit 1
 host "$F" || { echo "t41_ivdc_reset_1262: host FAIL"; exit 1; }
 echo "t41_ivdc_reset_1262: host ok"
+host2 "$F" || { echo "t41_ivdc_reset_1262: note_is_error host FAIL"; exit 1; }
+echo "t41_ivdc_reset_1262: note_is_error host ok"
 if [ $MUT = 1 ]; then
   T=$(mktemp); sed 's/if (n >= T41_IVDC_RESET_SPINS)/if (0)/' "$F" > "$T"
   if host "$T" >/dev/null 2>&1 || chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: unbounded mutation NOT caught"; rm -f "$T"; exit 1; fi
   rm -f "$T"; echo "t41_ivdc_reset_1262: unbounded mutation caught"
-  T=$(mktemp); sed '/^\tt41_ivdc_quiesce(ivdc, \"slake\");\t\/\* #1261 B, beyond vendor \*\/$/d' "$F" > "$T"
+  T=$(mktemp); sed '/^\tt41_ivdc_quiesce(ivdc, \"slake\");/d' "$F" > "$T"
   if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: slake mutation NOT caught"; rm -f "$T"; exit 1; fi
   rm -f "$T"; echo "t41_ivdc_reset_1262: slake mutation caught"
+  T=$(mktemp); sed 's/!t41_ivdc_started || //' "$F" > "$T"
+  if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: started-gate mutation NOT caught"; rm -f "$T"; exit 1; fi
+  rm -f "$T"; echo "t41_ivdc_reset_1262: started-gate mutation caught"
+  T=$(mktemp); sed 's/^[ \t]*t41_ivdc_started = true;\t\/\* #1318 R2.*$//' "$F" > "$T"
+  if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: R2 mutation NOT caught"; rm -f "$T"; exit 1; fi
+  rm -f "$T"; echo "t41_ivdc_reset_1262: R2 mutation caught"
+  T=$(mktemp); sed 's/^\(\s*\)if (!s2 || (uintptr_t)s2 >= 0xfffff001UL ||/\1if (0 ||/' "$F" > "$T"
+  if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: ISR guard mutation NOT caught"; rm -f "$T"; exit 1; fi
+  rm -f "$T"; echo "t41_ivdc_reset_1262: ISR guard mutation caught"
+  T=$(mktemp); sed 's/isd->irqdev.disable_irq(&isd->irqdev, 0);//' "$F" > "$T"
+  if chk "$T" >/dev/null; then echo "t41_ivdc_reset_1262: R3 mutation NOT caught"; rm -f "$T"; exit 1; fi
+  rm -f "$T"; echo "t41_ivdc_reset_1262: R3 mutation caught"
+  T=$(mktemp); sed 's/T41N_S(t41n_ret_n, "returned=")/T41N_S(t41n_ret_n, "returnedX=")/' "$F" > "$T"
+  if host2 "$T" >/dev/null 2>&1; then echo "t41_ivdc_reset_1262: note_is_error mutation NOT caught"; rm -f "$T"; exit 1; fi
+  rm -f "$T"; echo "t41_ivdc_reset_1262: note_is_error mutation caught"
 fi

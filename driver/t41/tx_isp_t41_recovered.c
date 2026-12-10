@@ -23447,6 +23447,17 @@ struct t41_ivdc_probe_dev {
     struct completion done;                    /* IVDC completion */
 };
 
+/* #1318 R1: sd+0xe8 is the ioremap of the IVDC window set by tx_isp_subdev_init (ivdc+0x110) */
+static void t41_ivdc_probe_quiet(void *ivdc)
+{
+	volatile uint32_t *regs = *(volatile uint32_t **)((char *)ivdc + 0x110);
+
+	if (!regs)
+		return;
+	regs[0x40 / 4] = 0;
+	regs[0x54 / 4] = regs[0x44 / 4];	/* W1C */
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d9b8 origin=fragment_seed original=tx_isp_ivdc_probe */
 int tx_isp_ivdc_probe(struct platform_device *pdev)
 {
@@ -23474,6 +23485,9 @@ int tx_isp_ivdc_probe(struct platform_device *pdev)
     result = tx_isp_subdev_init(pdev_ref, sd_ptr, &ivdc_subdev_ops);
 
     if (result == 0) {
+        /* #1318 R1, beyond vendor: IRQ 21 is live since tx_isp_subdev_init; mask and ack a status latched
+         * by the previous load before the driver is ready (the ISR returns early until sd.priv is set) */
+        t41_ivdc_probe_quiet(ivdc_dev);
         private_spin_lock_init(&ivdc_dev->lock);
         private_raw_mutex_init(&ivdc_dev->mlock, "ivdc_mlock", NULL);
         private_init_completion(&ivdc_dev->done);
@@ -24514,6 +24528,10 @@ int32_t ivdc_core_interrupt_service_routine(uintptr_t a0)
 
     s2 = *(uint32_t *)((char *)a0 + 268);
     s1 = a0;
+    /* #1318 R1, beyond vendor: IRQ 21 is requested in tx_isp_subdev_init before sd.priv/regs are set */
+    if (!s2 || (uintptr_t)s2 >= 0xfffff001UL ||
+        !*(uint32_t *)((char *)s2 + 272))
+        return 1;
     v0 = *(uint32_t *)((char *)s2 + 272);
     s0 = *(uint32_t *)((char *)v0 + 68);
     *(uint32_t *)((char *)v0 + 84) = s0;
@@ -24887,6 +24905,7 @@ ivdc_core_ops_init0x68:
     if (t41_ivdc_reset_wait((volatile uint32_t *)a0)) {
         printk(KERN_WARNING "t41: ivdc: reset not done after 20 ms (0x00=%#x 0x5c=%#x), direct mode not started\n",
                ((volatile uint32_t *)a0)[0], ((volatile uint32_t *)a0)[0x5c / 4]);
+        t41_ivdc_started = true;	/* #1318 R2: reset left asserted, slake/remove must quiesce */
         return -EIO;
     }
 
@@ -25127,6 +25146,19 @@ int32_t ivdc_slake_module(uintptr_t sd_addr)
 
 	if (*(uint32_t *)((char *)ivdc + 0x1b0) == 1)
 		return 0;
+	/* #1318 R3: irqdev.enabled must match the mask the quiesce writes (the next session's enable rewrites it);
+	 * open-coded ivdc_disable_irq, so no new call edge moves the unit's string pool */
+	{
+		struct t41_ivdc_irq_sd *isd = (void *)sd_addr;
+
+		__private_spin_lock_irqsave((uintptr_t)((char *)ivdc + 0x1bc), (uintptr_t)&flags);
+		if (isd->irqdev.disable_irq && isd->irqdev.enabled == 1) {
+			isd->irqdev.disable_irq(&isd->irqdev, 0);
+			isd->irqdev.enabled = 0;
+		}
+		private_spin_unlock_irqrestore((char *)ivdc + 0x1bc, flags);
+		flags = 0;
+	}
 	t41_ivdc_quiesce(ivdc, "slake");	/* #1261 B, beyond vendor */
 	if (*(uint32_t *)((char *)ivdc + 0x1b0) >= 3)
 		ivdc_core_ops_init(sd_addr, (uintptr_t)stop);
@@ -117216,15 +117248,50 @@ MODULE_DESCRIPTION("tx isp driver");
 MODULE_AUTHOR("Ingenic xhshen");
 
 /* Quiet gate for progress notes, see the t41_runtime_trace comment. */
+/* number at q (decimal or 0x hex, optional '-') is not zero */
+static noinline int t41_num_nonzero(const char *q)
+{
+	if (*q == '-')
+		return 1;
+	if (q[0] == '0' && (q[1] == 'x' || q[1] == 'X'))
+		q += 2;
+	while (*q == '0')
+		q++;
+	return (*q >= '1' && *q <= '9') || (*q >= 'a' && *q <= 'f') ||
+	       (*q >= 'A' && *q <= 'F');
+}
+
+/* New match strings live in their own section so the shared string pool of the lifted unit does not move (#1318) */
+#define T41N_S(n, s) static const char n[] __attribute__((section(".rodata.t41_1318"))) = s
+T41N_S(t41n_err, "err=");
+T41N_S(t41n_error, "error=");
+T41N_S(t41n_ret_n, "returned=");
+T41N_S(t41n_ret_s, "returned ");
+T41N_S(t41n_enoioctl, "-515");
+
 static noinline int t41_note_is_error(const char *s)
 {
 	const char *p;
 
 	for (p = s; (p = strstr(p, "ret=")) != NULL; p += 4)
-		if (p[4] != '0' || (p[5] >= '0' && p[5] <= '9') || p[5] == 'x')
+		if (t41_num_nonzero(p + 4))
 			return 1;
 	for (p = s; (p = strstr(p, "fail=")) != NULL; p += 5)
-		if (p[5] != '0' || (p[6] >= '0' && p[6] <= '9'))
+		if (t41_num_nonzero(p + 5))
+			return 1;
+	for (p = s; (p = strstr(p, t41n_err)) != NULL; p += 4)
+		if (t41_num_nonzero(p + 4))
+			return 1;
+	for (p = s; (p = strstr(p, t41n_error)) != NULL; p += 6)
+		if (t41_num_nonzero(p + 6))
+			return 1;
+	/* "returned=" is a byte count (tisp-load read): only <= 0 is a failure */
+	for (p = s; (p = strstr(p, t41n_ret_n)) != NULL; p += 9)
+		if (p[9] == '-' || (p[9] == '0' && !(p[10] >= '0' && p[10] <= '9')))
+			return 1;
+	/* VIN register/release: -ENOIOCTLCMD (-515) means "no VIN op", not a failure */
+	for (p = s; (p = strstr(p, t41n_ret_s)) != NULL; p += 9)
+		if (strncmp(p + 9, t41n_enoioctl, 4) && t41_num_nonzero(p + 9))
 			return 1;
 	return 0;
 }
@@ -117235,7 +117302,8 @@ static noinline void t41_note(const char *fmt, ...)
 	char buf[320];
 	int n;
 
-	if (!t41_runtime_trace && !strstr(fmt, "ret=") && !strstr(fmt, "fail="))
+	if (!t41_runtime_trace && !strstr(fmt, "ret=") && !strstr(fmt, "fail=") &&
+	    !strstr(fmt, t41n_ret_n) && !strstr(fmt, t41n_err) && !strstr(fmt, t41n_error))
 		return;
 	if (!t41_runtime_trace && (in_interrupt() || irqs_disabled()))
 		return;

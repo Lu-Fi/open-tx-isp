@@ -69,6 +69,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard `tests/check_t40_procfs_1103.sh`: 2 new checks + 1 mutation. Root-only debug proc file; the timeout needs an
   MDMA stall > 10 s, so the path is host-checked only (device/QEMU proof owed, DEVICE_PROOFS_OWED).
 
+## 2026-12-10: T41 IVDC follow-ups of the #1261/#1262 review (openimp #1318; R1 beyond vendor, user OK 2026-12-10)
+
+- R1 (beyond vendor): IRQ 21 is live from `tx_isp_subdev_init` on, before `sd.priv` is set. The IVDC ISR (stock 0xc9ec)
+  now returns early when priv or its register window is NULL, and `tx_isp_ivdc_probe` masks (0x40 = 0) and W1C-acks
+  (0x54) a status latched by a previous load right after `tx_isp_subdev_init` (the ioremap is inside that generic
+  function, after the IRQ request, so the write cannot go earlier without reordering it for all subdevs).
+- R2: the `-EIO` reset-timeout path sets `t41_ivdc_started` so slake/remove still quiesce the half-reset block.
+- R3: `ivdc_slake_module` calls `ivdc_disable_irq` before the quiesce so `irqdev.enabled` matches the mask.
+- N3: `t41_note_is_error` also reports `returned=` (<= 0), `returned %d` (non-zero, not -515), `err=`, `error=`;
+  `ret=0x0` is no longer an error.
+- N4: `tests/check_t41_ivdc_reset_1262.sh` checks started gating, remove order, ISR guard, R2, R3, plus a host test of
+  `t41_note_is_error` and 6 more mutations.
+
 ## 2026-12-09: T41 IVDC reload robustness: bounded reset wait, 0x5c clear, quiesce before clock-off (openimp #1262, #1261 B; beyond vendor, user OK 2026-12-09)
 
 - `driver/t41/tx_isp_t41_recovered.c` `ivdc_core_ops_init`: the direct-mode reset wait (stock 1.2.5 ko bdcff560
