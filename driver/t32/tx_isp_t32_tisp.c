@@ -517,7 +517,7 @@ void t32_pf_attach(enum t32_pp blk, u8 *sec)
 		pf.ydns.sec = sec;
 		pf.ydns.param = param;
 		pf.ydns.gain = (u32)-1;
-		pf.ydns.threshold = (u32)-1;	/* vendor tisp_ydns_init: ctx +12 = -1 */
+		pf.ydns.threshold = 256;	/* vendor tisp_ydns_init (tx-isp-t32.ko 71bfc866 0x7108c): ctx +12 = 256, #1321 */
 		break;
 	case T32_PP_SDNS:
 		pf.sdns.sec = sec;
