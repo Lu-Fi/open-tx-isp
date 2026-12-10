@@ -38,6 +38,7 @@
 #include "tx_isp_t33_r11B.h"
 #include "tx_isp_t33_i9F.h"
 #include "tx_isp_t32_dn_vis.h"
+#include "tx_isp_t32_awb_plus.h"
 
 int isp_printf(unsigned int level, const char *fmt, ...);
 u32 t33_hw_rd(u32 reg);
@@ -183,7 +184,8 @@ static void awbc_work_fn(struct work_struct *w)
 	struct t33_awb_out *o;
 	const u32 *info, *stat;
 	unsigned int i;
-	int s;
+	int s, satw_on;
+	u16 satw_save;
 
 	(void)w;
 	o = kmalloc(sizeof(*o), GFP_KERNEL);
@@ -195,8 +197,11 @@ static void awbc_work_fn(struct work_struct *w)
 	info = (const u32 *)(unsigned long)awbInfo[0];
 	stat = (const u32 *)(unsigned long)stAwbStatBuff[0];
 	/* tisp_awb_process (event 12) on the buffer num_stat[0] of tisp_awb_interrupt_static */
-	if (t33_awb_process_v(&awbv, (u8 *)(unsigned long)pst_awb_ct_detect[0], (const u8 *)(unsigned long)stat[1],
-			      ACCESS_ONCE(num_stat[0]), (u8 *)&info[T33_AWBV_DROPS], &counter, o)) {
+	satw_on = t32_awb_plus_enter(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save);	/* oimp_awb_plus, default off */
+	s = t33_awb_process_v(&awbv, (u8 *)(unsigned long)pst_awb_ct_detect[0], (const u8 *)(unsigned long)stat[1],
+			      ACCESS_ONCE(num_stat[0]), (u8 *)&info[T33_AWBV_DROPS], &counter, o);
+	t32_awb_plus_leave(ai.a.par, satw_on, satw_save);
+	if (s) {
 		awbc_st.refused++;
 		goto out;
 	}

@@ -9,7 +9,7 @@
  *    1920x1080, which this calculation gives as well.  Written into a copy
  *    of the section (bytes 6..9, 0x0a.., 0x1c, 0x2e4.., 0x2ea.., 0x2f2..).
  *  - tisp_lce_malloc_cfg: the curve buffer (0x2d00 bytes, 0xc0a4) and the
- *    statistics buffer (0x13420 bytes in four parts, 0xc090..0xc09c).
+ *    statistics buffer (0x13410 bytes in four parts, 0xc090..0xc09c).
  *  - tisp_lce_curve_init_default + tisp_lce_write_all_reg: the default
  *    curve (20 bytes 0, 8 .. 0x38, 0x40, 0x50 .. 0xf0) in both halves of
  *    the curve buffer.
@@ -34,7 +34,7 @@
 #define T33_SEC_LCE		15
 #define T33_LCE_SEC_BYTES	0x3dcU
 #define T33_LCE_CURVE_BYTES	0x2d00U		/* two sets of 0x1680 bytes */
-#define T33_LCE_STAT_BYTES	0x13420U	/* four parts 0x4d08 apart */
+#define T33_LCE_STAT_BYTES	0x13410U	/* four parts 0x4d08 apart */
 
 static const struct t33_tcmd t33_lce_tmpl[] = {
 	{ 0x0c010, 1, 0 }, { 0x0c040, 13, 0 }, { 0x0c080, 2, 0 }, { 0x0c090, 6, 0 }, { 0x0c0e0, 1, 0 },

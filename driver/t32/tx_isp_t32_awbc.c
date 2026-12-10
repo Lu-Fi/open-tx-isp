@@ -36,6 +36,7 @@
 #include "tx_isp_t32.h"
 #include "tx_isp_t32_awbtg.h"
 #include "tx_isp_t32_dn_vis.h"
+#include "tx_isp_t32_awb_plus.h"
 
 int isp_printf(unsigned int level, const char *fmt, ...);
 
@@ -100,6 +101,8 @@ static void awbc_work_fn(struct work_struct *w)
 {
 	unsigned int i;
 	u32 bank;
+	int rc, satw_on;
+	u16 satw_save;
 
 	(void)w;
 	mutex_lock(&awbc_lock);
@@ -109,7 +112,10 @@ static void awbc_work_fn(struct work_struct *w)
 	}
 	bank = t32_hw_rd(AWBC_BANK_REG);
 	t32_hw_stat_sync(stat_bufs + (bank & 3) * T32_AWB_STAT_BUF_BYTES, T32_AWB_STAT_BUF_BYTES);
-	if (t32_awb_frame(&ai, ctd, drv_rd, &bank, stat_bufs, &counter, &proc)) {
+	satw_on = t32_awb_plus_enter(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save);	/* oimp_awb_plus, default off */
+	rc = t32_awb_frame(&ai, ctd, drv_rd, &bank, stat_bufs, &counter, &proc);
+	t32_awb_plus_leave(ai.a.par, satw_on, satw_save);
+	if (rc) {
 		t32_awbc_stats.refused++;	/* the vendor would read past one of its tables */
 		mutex_unlock(&awbc_lock);
 		return;
