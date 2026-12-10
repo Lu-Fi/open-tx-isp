@@ -10187,6 +10187,7 @@ int32_t apical_isp_gamma_s_attr_isra_0(uint32_t user_gamma)
             copy_from_user(gamma,
                            (const void __user *)(uintptr_t)user_gamma,
                            sizeof(gamma));
+            t30_gamma_plus_fix();	/* #1337 oimp_gamma_plus: a user curve stops the EV law */
         }
     } else {
         apical_api_calibration(77, 1, (uintptr_t)gamma, sizeof(gamma),
@@ -11536,6 +11537,7 @@ apical_isp_core_ops_g_ctrl0x13b0:
 
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
+#include "tx_isp_t30_gamma_plus.h"
 #include "tx_isp_t30_awb_x.h"	/* AWB study #1133 A' (line-neutral, default off) */
 #include "tx_isp_t30_tuning_ctl.h"
 
@@ -33804,6 +33806,13 @@ int32_t apical_switch_wdr_mode(uint32_t arg1)
 	hdr_idx = _GET_HDR_TABLE_INDEX(0xb, mode);
 	short_ptr = (uint16_t *)_GET_USHORT_PTR(hdr_idx);
 	len = _GET_LEN(hdr_idx);
+	{
+		uint16_t gamma_plus[129];
+		const uint16_t *gp = t30_gamma_plus_lut(short_ptr, len, mode, gamma_plus);
+
+		if (gp)		/* #1337 oimp_gamma_plus: NULL (default) = the vendor table */
+			short_ptr = (uint16_t *)gp;
+	}
 
 	for (i = 0; i != len; i++) {
 		uint32_t base = i << 2;
@@ -38069,6 +38078,25 @@ void *ae_calculate_target(int32_t *obj)
 	return NULL;
 }
 
+/* #1337 oimp_gamma_plus: the gamma part of apical_switch_wdr_mode (table 0xb into the three LUT blocks) with the EV strength */
+static noinline void t30_gamma_plus_write(uint32_t mode)
+{
+	uint16_t buf[129];
+	const uint16_t *lut = (const uint16_t *)_GET_USHORT_PTR(_GET_HDR_TABLE_INDEX(0xb, mode));
+	uint32_t len = _GET_LEN(_GET_HDR_TABLE_INDEX(0xb, mode)), i;
+	const uint16_t *gp = t30_gamma_plus_lut(lut, len, mode, buf);
+
+	if (!gp)
+		gp = lut;
+	if (!gp || len != 129)
+		return;
+	for (i = 0; i != len; i++) {
+		APICAL_WRITE_32((i << 2) + 0x10400, gp[i]);
+		APICAL_WRITE_32((i << 2) + 0x11000, gp[i]);
+		APICAL_WRITE_32((i << 2) + 0x12000, gp[i]);
+	}
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000325bc origin=fragment_seed original=ae_calculate_exposure */
 /*
  * OEM ae_calculate_exposure (libt30-firmware ae_balanced_func.c.o 0x82c, 145 insns; the OEM ko
@@ -38118,6 +38146,8 @@ int32_t ae_calculate_exposure(uintptr_t obj)
 		T30_STAB32(16) = math_exp2(exposure, 16, 6);
 	}
 	ae[5] = exposure;
+	if (t30_gamma_plus_ev(exposure))	/* #1337 oimp_gamma_plus (default: no write) */
+		t30_gamma_plus_write(*(uint8_t *)(ctx + T30_ISPC_WDR_MODE));
 	ratio = (int32_t)ae_calculate_exposure_ratio(ae);
 	ae[10] = ratio;
 	cmos_set_exposure_target((int32_t *)(ctx + T30_ISPC_CMOS), exposure, ratio);

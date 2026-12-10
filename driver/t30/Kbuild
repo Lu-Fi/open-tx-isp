@@ -8,7 +8,8 @@ tx-isp-t30-objs := tx_isp_t30_recovered.o \
 	tx_isp_t30_videobuf.o \
 	tx_isp_t30_sinfo.o \
 	tx_isp_t30_subdev.o \
-	tx_isp_t30_exposure.o
+	tx_isp_t30_exposure.o \
+	tx_isp_t30_gamma_plus.o
 
 ifeq ($(CONFIG_VIDEO_V4L2),y)
 ifeq ($(CONFIG_DMA_SHARED_BUFFER),y)

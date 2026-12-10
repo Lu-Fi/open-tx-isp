@@ -916,6 +916,25 @@ module_param_named(awb_gwfb_gw_fail, t20_awb_gw.failed, uint, 0444);
 #include "../common/tx_isp_dn_vis_apical.h"
 TX_ISP_DN_VIS_MODULE("T10/T20")
 static struct tx_isp_dn_vis_apical t20_dn_vis_zones;
+/* oimp_gamma_plus on the Apical gamma LUT (openimp #1337, beyond vendor, default = vendor LUT; T10 builds this file too) */
+#include "../common/tx_isp_gamma_plus_apical.h"
+static unsigned int t20_gamma_ev_knot[TX_ISP_GAMMA_PLUS_KNOTS] = TX_ISP_GAMMA_PLUS_KNOT_INIT;
+static unsigned int t20_gamma_ev_str[TX_ISP_GAMMA_PLUS_KNOTS] = TX_ISP_GAMMA_PLUS_STR_INIT;
+static struct tx_isp_gamma_plus t20_gamma_plus_st;
+module_param_array_named(gamma_ev_knot, t20_gamma_ev_knot, uint, NULL, 0644);
+MODULE_PARM_DESC(gamma_ev_knot, "oimp_gamma_plus: 10 EV knots (integration lines x gain, strictly increasing)");
+module_param_array_named(gamma_ev_str, t20_gamma_ev_str, uint, NULL, 0644);
+MODULE_PARM_DESC(gamma_ev_str, "oimp_gamma_plus: 10 gamma strengths 0..255 at the EV knots (all 255 = vendor LUT, default; below 255 beyond vendor)");
+module_param_named(gamma_ev_fixed, t20_gamma_plus_st.fixed, uint, 0644);
+MODULE_PARM_DESC(gamma_ev_fixed, "oimp_gamma_plus: 1 = a user gamma curve stopped the EV law (write 0 to resume)");
+module_param_named(gamma_ev_strength, t20_gamma_plus_st.cur, uint, 0444);
+module_param_named(gamma_ev_now, t20_gamma_plus_st.ev, uint, 0444);
+module_param_named(gamma_ev_updates, t20_gamma_plus_st.updates, uint, 0444);
+/* a user gamma curve (SetGammaAttr with a table) stops the EV law, as the T41 fixed curve */
+void t20_gamma_plus_fix(void)
+{
+	tx_isp_gamma_plus_fix(&t20_gamma_plus_st);
+}
 /* CCM light source in use (ccm ctx +92: 1 = A, 2 = D40, 3 = D50, 0 = identity at high gain), openimp #246 */
 static unsigned int t20_ccm_last_light_source = 3;
 module_param(t20_ccm_last_light_source, uint, 0444);
@@ -11398,9 +11417,13 @@ int32_t apical_switch_wdr_mode(uint32_t wdr_mode)
 	uint16_t *lut_ptr = (uint16_t *)_GET_USHORT_PTR(hdr_idx_11);
 	uint32_t lut_len = _GET_LEN(_GET_HDR_TABLE_INDEX(11, mode));
 	uint32_t i;
+	uint16_t gamma_plus[TX_ISP_GAMMA_PLUS_POINTS];
+	const uint16_t *gp = tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut_ptr, lut_len, mode, gamma_plus);
 
 	printk(KERN_INFO "T20FW switch_wdr mode=%u idx11=%u len11=%u lut=%p\n",
 	       mode, hdr_idx_11, lut_len, lut_ptr);
+	if (gp)		/* #1337 oimp_gamma_plus: NULL (default) = the vendor table */
+		lut_ptr = (uint16_t *)gp;
 	/* table 11: the same LUT into three register blocks */
 	for (i = 0; i != lut_len; i++) {
 		uint32_t off = (uintptr_t)i << 2;
@@ -16846,6 +16869,34 @@ module_param_named(ae_speed_boosted, t20_ae_apical.boosted, uint, 0444);
 module_param_named(ae_speed_clamped, t20_ae_apical.clamped, uint, 0444);
 module_param_named(ae_speed_k, t20_ae_apical.k, int, 0444);
 
+/* openimp #1337 oimp_gamma_plus: EV event from the AE exposure, rewrites the three LUT blocks only when the strength changed */
+static noinline void t20_gamma_plus_hook(int32_t exposure_log2, uint32_t wdr_mode)
+{
+	uint16_t buf[TX_ISP_GAMMA_PLUS_POINTS];
+	const uint16_t *lut, *gp;
+	uint32_t len, i, ev;
+
+	if (exposure_log2 < 0)
+		exposure_log2 = 0;
+	if (exposure_log2 > (30 << 16))
+		exposure_log2 = 30 << 16;
+	ev = math_exp2(exposure_log2, 16, 0);
+	if (!tx_isp_gamma_plus_apical_ev(&t20_gamma_plus_st, t20_gamma_ev_knot, t20_gamma_ev_str, ev))
+		return;
+	lut = (const uint16_t *)_GET_USHORT_PTR(_GET_HDR_TABLE_INDEX(11, wdr_mode));
+	len = _GET_LEN(_GET_HDR_TABLE_INDEX(11, wdr_mode));
+	gp = tx_isp_gamma_plus_apical_lut(&t20_gamma_plus_st, lut, len, wdr_mode, buf);
+	if (!gp)
+		gp = lut;
+	if (!gp || len != TX_ISP_GAMMA_PLUS_APICAL_LEN)
+		return;
+	for (i = 0; i != len; i++) {
+		APICAL_WRITE_32((i << 2) + 0x10400, gp[i]);
+		APICAL_WRITE_32((i << 2) + 0x11000, gp[i]);
+		APICAL_WRITE_32((i << 2) + 0x12000, gp[i]);
+	}
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002bc0c origin=model_output original=ae_calculate_exposure */
 int32_t ae_calculate_exposure(int32_t *ae_fsm)
 {
@@ -16933,6 +16984,7 @@ int32_t ae_calculate_exposure(int32_t *ae_fsm)
 	}
 
 	ae->exposure_log2 = (uint32_t)exposure_log2;
+	t20_gamma_plus_hook(exposure_log2, isp->general.wdr_mode);	/* #1337 oimp_gamma_plus (default: no write) */
 	uint32_t exposure_ratio = ae_calculate_exposure_ratio(ae_fsm);
 	ae->exposure_ratio = exposure_ratio;
 	return cmos_set_exposure_target(&isp->cmos, exposure_log2, (int32_t)exposure_ratio);

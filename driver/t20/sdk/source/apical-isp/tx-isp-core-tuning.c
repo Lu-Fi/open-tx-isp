@@ -2628,6 +2628,7 @@ static inline int apical_isp_af_g_status(struct tx_isp_core_device *core, struct
 	return ret;
 }
 
+void t20_gamma_plus_fix(void);
 static int apical_isp_gamma_g_attr(struct tx_isp_core_device *core, struct v4l2_control *control)
 {
 	int ret = ISP_SUCCESS;
@@ -2736,6 +2737,7 @@ static int apical_isp_gamma_s_attr(struct tx_isp_core_device *core, struct v4l2_
 	} else {
 		if (copy_from_user(&attr, (const void __user*)control->value, sizeof(attr)))
 			return -EFAULT;
+		t20_gamma_plus_fix();	/* openimp #1337 oimp_gamma_plus: a user curve stops the EV law */
 	}
 	apical_api_calibration(CALIBRATION_GAMMA_LINEAR, COMMAND_SET, attr.gamma, sizeof(attr.gamma), &ret);
 	if (ret != ISP_SUCCESS)
