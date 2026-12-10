@@ -369,7 +369,11 @@ static void ev_block(enum t32_lev_blk blk, u32 ch, u64 ev, u32 x, u32 y)
 	case T32_LEV_TMO:	/* tisp_tmo_ev_update(ch, ev lo, ev hi, x) (tx_isp_t32_tmo.c, #1321) */
 		t32_tmo_ev(ch, (u32)ev, (u32)(ev >> 32), x);
 		return;
-	default:		/* gamma, WDR: not wired here (gamma: one curve in the PRJ007 bins) */
+	case T32_LEV_GAMMA:	/* tisp_gamma_ev_update(ch, ev lo, ev hi) (tx_isp_t32_tisp.c, #1341) */
+		if (t32_pp_on(T32_PP_EV))
+			t32_pf_gamma_ev(ch, (u32)ev, (u32)(ev >> 32));
+		return;
+	default:		/* WDR: not wired here */
 		return;
 	}
 }

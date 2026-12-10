@@ -65,6 +65,7 @@
 #include "tx_isp_t32_lcetg.h"
 #include "tx_isp_t32_lcem.h"
 #include "tx_isp_t32_gamma.h"
+#include "tx_isp_t32_gamma_plus.h"
 #include "tx_isp_t32_iq.h"
 
 /*
@@ -407,6 +408,25 @@ int t32_pf_attach_gamma(const u8 *sec, const u8 *lut, u32 lutbytes, struct t32_f
 }
 
 /*
+ * tisp_gamma_ev_update on the kept state (tisp_long_ev_update, bypass bit 7 clear; openimp #1341: before, the EV
+ * point stayed 0): the strength for the exposure, the curve, the transform and the LUT request.  The request goes
+ * out at once (the vendor writes it from tisp_gamma_irq_frame_done, interrupt 46).  oimp_gamma_plus (default off)
+ * replaces the strength law.
+ */
+void t32_pf_gamma_ev(u32 ch, u32 lo, u32 hi)
+{
+	if (ch)
+		return;
+	mutex_lock(&pf_lock);
+	if (pf.gamma && pf_w) {
+		if (!t32_gamma_plus_update(pf.gamma, &t32_gamma_plus_st, t32_gamma_ev_knot, t32_gamma_ev_str, lo, hi))
+			t32_gamma_ev_update(pf.gamma, lo, hi);
+		pf_flush(t32_gamma_frame_done(pf.gamma, pf_w));
+	}
+	mutex_unlock(&pf_lock);
+}
+
+/*
  * tisp_s_Gamma -> tisp_gamma_api_set on the kept state; the LUT request goes out at once (the vendor writes it
  * from tisp_gamma_irq_frame_done, interrupt 46; the BCSH / CT paths here do the same).  -ENODEV without the
  * state (before stream-on), else the api_set result (-1: mode > 4, mode stored).
@@ -418,6 +438,7 @@ int t32_pf_gamma_api_set(u32 ch, const u8 *api, const u8 *const preset[3])
 	mutex_lock(&pf_lock);
 	if (!ch && pf.gamma && pf_w) {
 		r = t32_gamma_api_set(pf.gamma, 0, api, preset, NULL);
+		tx_isp_gamma_plus_fix(&t32_gamma_plus_st);	/* a user curve stops the plus law (T41 fixed curve) */
 		pf_flush(t32_gamma_frame_done(pf.gamma, pf_w));
 	}
 	mutex_unlock(&pf_lock);

@@ -213,6 +213,7 @@ void t32_pf_set_sharpness(u32 ch, u32 level);	/* tisp_set_sharpness (openimp #71
 void t32_pf_lce_top_change_state(u32 ch);	/* tisp_lce_top_change_state (openimp #717) */
 struct t32_front_write;
 int t32_pf_attach_gamma(const u8 *sec, const u8 *lut, u32 lutbytes, struct t32_front_write *w);	/* tisp_gamma_init, state kept (#717) */
+void t32_pf_gamma_ev(u32 ch, u32 lo, u32 hi);	/* tisp_gamma_ev_update (#1341) */
 int t32_pf_gamma_api_set(u32 ch, const u8 *api, const u8 *const preset[3]);	/* tisp_gamma_api_set (#717) */
 int t32_pf_gamma_api_get(u32 ch, u8 *buf);	/* tisp_gamma_api_get (#717) */
 void t32_pf_exit(void);
