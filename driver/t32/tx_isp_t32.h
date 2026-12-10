@@ -43,6 +43,7 @@ int t32_core_sensor_set_fps(u32 fps);
 
 /* tx_isp_t32_tunctl.c: isp-m0 tuning controls, AE start EV */
 long t32_tunctl_ctrl(u32 *w, unsigned long arg);
+void t32_tunctl_open(void);	/* isp_core_tunning_open: channel entries reset (#1317) */
 long t32_tunctl_ae_start(unsigned int cmd, unsigned long arg);
 void t32_tunctl_frame_done(u32 ch);
 void t32_tunctl_msca_frame_done(void);	/* T32: ISP mirror / flip into 0xf0050 (#717) */

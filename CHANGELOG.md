@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-10: T32/T33 flip survives a streamer restart (openimp #1317)
+
+- `isp-m0` gets the vendor `isp_core_tunning_open` behaviour (tx-isp-t32.ko 71bfc866 0x5eb8..0x5f14): the first open resets the three tuning channel entries (bytes 0..3 = 0x80, +8 = 0x190001, +12 = 0). The +12 word is the sensor flip mode that control 0x73 compares against; it kept the previous client's mode, so after a streamer restart (sensor re-initialised unflipped) the same hflip/vflip request was skipped: picture rotated 180 degrees and magenta (Bayer phase). Now the first 0x73 after the restart queues the sensor flip again, like the vendor. A second concurrent opener is still accepted (the vendor refuses it). Device: T32 PRJ007 gc4653, 10 streamer restarts upright with correct colours, 0 oops.
+
 ## 2026-12-10: T32 gc4653 analog gain ceiling 32x (openimp #1321)
 
 - `sensor-src/t32/gc4653.c`: `again.max` 409249 (75.8x, SDK 2.0.0/2.1.0 source) -> 327680 (32x), as the PRJ007 module's own vendor sensor ko (H20260122a, md5 ca291442: `gc4653_alloc_again` clamps at .data+0x49c = 0x50000; same gain table rows up to index 0x14). In the dark light box the open AE ran again 77649 (vendor 32768) and settled at luma 13.5 (vendor 1.8) with a 2.7 % overshoot after the lamps went off. Device: .136 runtime ko swap, dark AE again 32768 like the vendor. Guard `tests/check_t32_gc4653_port.sh`.

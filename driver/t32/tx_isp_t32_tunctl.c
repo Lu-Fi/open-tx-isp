@@ -796,6 +796,29 @@ static bool t32_tc_served(u32 id)
 }
 
 /*
+ * isp_core_tunning_open (vendor tx-isp-t32.ko 71bfc866 0x5eb8..0x5f14, T33 tx_isp_t33_r12A.h t33_tun_open):
+ * every open of the tuning device from the closed state resets the three channel entries: bytes 0..3 =
+ * 0x80, +8 = 0x190001 (25/1 fps), +12 = 0 (the sensor flip mode 0x73 compares against).  Without it the
+ * flip mode of the previous client survived a streamer restart while the re-initialised sensor came up
+ * unflipped, and the same mode from the new client was skipped (openimp #1317: picture 180 degrees,
+ * magenta).  Called on the first open of isp-m0 (the vendor refuses a second opener; kept open here).
+ */
+void t32_tunctl_open(void)
+{
+	u32 k;
+
+	mutex_lock(&t32_tc_lock);
+	for (k = 0; k < T32_TC_CH; k++) {
+		u32 *e = &t32_tc_isp[(16 + 32 * k) / 4];
+
+		memset(e, 0x80, 4);
+		e[2] = 0x190001;
+		e[3] = 0;
+	}
+	mutex_unlock(&t32_tc_lock);
+}
+
+/*
  * isp_core_tunning_default_ioctl for the served ids: w = { vi, dir, id, value }
  * as copied in.  Returns -ENOIOCTLCMD for ids not served here.
  */

@@ -2013,8 +2013,34 @@ out:
 	return ret;
 }
 
+/* #1317: the vendor isp_core_tunning_open resets the channel entries when the device opens from closed */
+static int t32_m0_users;
+
+static int t32_m0_open(struct inode *inode, struct file *file)
+{
+	bool first;
+
+	mutex_lock(&core.lock);
+	first = !t32_m0_users++;
+	mutex_unlock(&core.lock);
+	if (first)
+		t32_tunctl_open();
+	return 0;
+}
+
+static int t32_m0_release(struct inode *inode, struct file *file)
+{
+	mutex_lock(&core.lock);
+	if (t32_m0_users)
+		t32_m0_users--;
+	mutex_unlock(&core.lock);
+	return 0;
+}
+
 static const struct file_operations t32_m0_fops = {
 	.owner = THIS_MODULE,
+	.open = t32_m0_open,
+	.release = t32_m0_release,
 	.unlocked_ioctl = t32_m0_ioctl,
 };
 
