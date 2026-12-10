@@ -1700,85 +1700,74 @@ static inline int t32_lce_v4_mx_ok(const struct t32_lce_tab *tab)
 	return 1;
 }
 
-/* inclusive scan of the 8 lanes of r (u16), saturating (sat) or wrapping; MX_T is clobbered */
-#define MX_SCAN(r, sat) do { \
-	VSHUFV(MX_T, r, r, MX_SU1); if (sat) VADDUUH(r, r, MX_T); else VADDH(r, r, MX_T); \
-	VSHUFV(MX_T, r, r, MX_SU2); if (sat) VADDUUH(r, r, MX_T); else VADDH(r, r, MX_T); \
-	VSHUFV(MX_T, r, r, MX_SU4); if (sat) VADDUUH(r, r, MX_T); else VADDH(r, r, MX_T); \
+
+
+
+/* the four 8 lane scans of MX_S0..3 side by side (independent chains), saturating or wrapping, then the carries */
+#define MX_SH4(sel) do { VSHUFV(8, 4, 4, sel); VSHUFV(9, 5, 5, sel); VSHUFV(10, 6, 6, sel); VSHUFV(11, 7, 7, sel); } while (0)
+#define MX_AD4(sat) do { \
+	if (sat) { VADDUUH(4, 4, 8); VADDUUH(5, 5, 9); VADDUUH(6, 6, 10); VADDUUH(7, 7, 11); } \
+	else { VADDH(4, 4, 8); VADDH(5, 5, 9); VADDH(6, 6, 10); VADDH(7, 7, 11); } \
+} while (0)
+#define MX_SCAN4(sat) do { \
+	MX_SH4(MX_SU1); MX_AD4(sat); MX_SH4(MX_SU2); MX_AD4(sat); MX_SH4(MX_SU4); MX_AD4(sat); \
+	VREPIH(MX_T, 4, 7); if (sat) VADDUUH(5, 5, MX_T); else VADDH(5, 5, MX_T); \
+	VREPIH(MX_T, 5, 7); if (sat) VADDUUH(6, 6, MX_T); else VADDH(6, 6, MX_T); \
+	VREPIH(MX_T, 6, 7); if (sat) VADDUUH(7, 7, MX_T); else VADDH(7, 7, MX_T); \
 } while (0)
 
-/* the 16 bit sum of the 8 lanes of r (r is clobbered) */
-#define MX_HSUM(r) ({ \
-	VSHUFV(MX_T, r, r, MX_SD4); VADDH(r, r, MX_T); \
-	VSHUFV(MX_T, r, r, MX_SD2); VADDH(r, r, MX_T); \
-	VSHUFV(MX_T, r, r, MX_SD1); VADDH(r, r, MX_T); \
-	VMTUH(r, 0); })
+/* blk1 counts: per threshold register 13..15 the bins whose running sum (MX_S0..3) is below it, as negative lane
+ * counts in 23..25 (16 bit), and the clipped mass (MX_X0) folded alongside; 26..28 / MX_T clobbered */
+#define MX_CNT(k) do { \
+	VCLTUH(26, MX_S0 + (k), 13); VCLTUH(27, MX_S0 + (k), 14); VCLTUH(28, MX_S0 + (k), 15); \
+	VADDH(23, 23, 26); VADDH(24, 24, 27); VADDH(25, 25, 28); \
+} while (0)
+#define MX_FOLD(sel) do { \
+	VSHUFV(26, 23, 23, sel); VSHUFV(27, 24, 24, sel); VSHUFV(28, 25, 25, sel); VSHUFV(MX_T, MX_X0, MX_X0, sel); \
+	VADDH(23, 23, 26); VADDH(24, 24, 27); VADDH(25, 25, 28); VADDH(MX_X0, MX_X0, MX_T); \
+} while (0)
 
-/* number of the 32 running sums (MX_S0..3) below threshold register t; MX_X0 / MX_X0 + 1 clobbered */
-#define MX_BELOW(t) ({ \
-	VCLTUH(MX_X0, MX_S0, t); VCLTUH(MX_X0 + 1, MX_S0 + 1, t); VADDH(MX_X0, MX_X0, MX_X0 + 1); \
-	VCLTUH(MX_X0 + 1, MX_S0 + 2, t); VADDH(MX_X0, MX_X0, MX_X0 + 1); \
-	VCLTUH(MX_X0 + 1, MX_S0 + 3, t); VADDH(MX_X0, MX_X0, MX_X0 + 1); \
-	(0x10000U - MX_HSUM(MX_X0)) & 0xffffU; })
+/* blk2 ramp of bins k .. k + 7 as two independent chains: lanes k .. k + 3 (23 index, 24 mask, 25 a, 26 c) and
+ * k + 4 .. (12, 29, 27, 28); a, c from the segment coefficients 4..7 / 8..11 (later segments from their start on),
+ * v = a * i + c rounded >> 15, packed to 8 x u16 and added to the bins k .. k + 7 (k = 0, 8, 16, 24) */
+#define MX_SEG(ra, rc, cmp) do { \
+	VCLTUW(24, 23, cmp); VCLTUW(29, 12, cmp); \
+	VBSELV(25, ra, 25, 24); VBSELV(27, ra, 27, 29); VBSELV(26, rc, 26, 24); VBSELV(28, rc, 28, 29); \
+} while (0)
+#define MX_RAMP2(k) do { \
+	VLD(23, &t32_lcemx_idx[(k)]); VLD(12, &t32_lcemx_idx[(k) + 4]); \
+	VORV(25, 4, 4); VORV(27, 4, 4); VORV(26, 8, 8); VORV(28, 8, 8); \
+	if (s->narrow[j] != 1) \
+		MX_SEG(5, 9, MX_T0); \
+	MX_SEG(6, 10, MX_T0 + 1); \
+	if (s->flat[j] != 1) \
+		MX_SEG(7, 11, MX_T0 + 2); \
+	VMULW(25, 25, 23); VMULW(27, 27, 12); VADDW(25, 25, 26); VADDW(27, 27, 28); \
+	VSRLRIW(25, 25, 15); VSRLRIW(27, 27, 15); \
+	VSHUFV(MX_T, 27, 25, MX_PK); VADDH(MX_H0 + (k) / 8, MX_H0 + (k) / 8, MX_T); \
+} while (0)
+
+/* normalisation of the cdf bins 8k .. 8k + 7 (MX_S0 + k; 23 / 24 = the u32 widening selectors), the row bytes into
+ * 12 (bytes 0..15) / 13 (16..19); the scratch cdf of the last tile (jj == 15); 15 / 25..28 / MX_T clobbered */
+#define MX_NORM2(k, jj) do { \
+	VSHUFV(25, MX_S0 + (k), MX_S0 + (k), 23); VSHUFV(27, MX_S0 + (k) + 1, MX_S0 + (k) + 1, 23); \
+	VSHUFV(26, MX_S0 + (k), MX_S0 + (k), 24); VSHUFV(28, MX_S0 + (k) + 1, MX_S0 + (k) + 1, 24); \
+	VMULW(25, 25, MX_Q); VMULW(27, 27, MX_Q); VMULW(26, 26, MX_Q); VMULW(28, 28, MX_Q); \
+	VSRLRW(25, 25, MX_SH); VSRLRW(27, 27, MX_SH); VSRLRW(26, 26, MX_SH); VSRLRW(28, 28, MX_SH); \
+	if ((jj) == 15) { \
+		if (k) { VSHUFV(MX_T, 26, 25, MX_PK); VST(MX_T, &s->cdf[8 * (k)]); } \
+		VSHUFV(MX_T, 28, 27, MX_PK); VST(MX_T, &s->cdf[8 * (k) + 8]); \
+	} \
+	VLD(15, t32_lcemx_sel[9 + (k)]); \
+	if ((k) == 0) { VSHUFV(12, 26, 25, 15); } else { VSHUFV(MX_T, 26, 25, 15); VORV(12, 12, MX_T); } \
+	VLD(15, t32_lcemx_sel[10 + (k)]); \
+	if ((k) + 1 < 3) { VSHUFV(MX_T, 28, 27, 15); VORV(12, 12, MX_T); } else { VSHUFV(13, 28, 27, 15); } \
+} while (0)
 
 /* clip of bins 8k .. 8k + 7: clipped part to MX_X0 + k, bins to the minimum */
 #define MX_CLIP(k) do { VSUBUUH(MX_X0 + (k), MX_H0 + (k), MX_CL); VMINUH(MX_H0 + (k), MX_H0 + (k), MX_CL); } while (0)
 
-/* blk2 ramp of bins 4k .. 4k + 3 (u32): a, c of the segment that holds the lane, v = a * i + c, rounded >> 15;
- * odd k: the pair packed to 8 x u16 and added to the bins 8 (k / 2) .. */
-#define MX_RAMP(k) do { \
-	VLD(MX_I, &t32_lcemx_idx[4 * (k)]); \
-	VORV(MX_A, 4, 4); \
-	VORV(MX_C, 8, 8); \
-	if (s->narrow[j] != 1) { \
-		VCLTUW(MX_LT, MX_I, MX_T0); \
-		VBSELV(MX_A, 5, MX_A, MX_LT); \
-		VBSELV(MX_C, 9, MX_C, MX_LT); \
-	} \
-	VCLTUW(MX_LT, MX_I, MX_T0 + 1); \
-	VBSELV(MX_A, 6, MX_A, MX_LT); \
-	VBSELV(MX_C, 10, MX_C, MX_LT); \
-	if (s->flat[j] != 1) { \
-		VCLTUW(MX_LT, MX_I, MX_T0 + 2); \
-		VBSELV(MX_A, 7, MX_A, MX_LT); \
-		VBSELV(MX_C, 11, MX_C, MX_LT); \
-	} \
-	VMULW(MX_A, MX_A, MX_I); \
-	VADDW(MX_A, MX_A, MX_C); \
-	if ((k) & 1) { \
-		VSRLRIW(MX_V2, MX_A, 15); \
-		VSHUFV(MX_T, MX_V2, MX_V, MX_PK); \
-		VADDH(MX_H0 + (k) / 2, MX_H0 + (k) / 2, MX_T); \
-	} else { \
-		VSRLRIW(MX_V, MX_A, 15); \
-	} \
-} while (0)
 
-/* normalisation of the cdf bins 8k .. 8k + 7 (MX_S0 + k) and their bytes of the row (MX_A: bytes 0..15, MX_C: 16..19);
- * the scratch cdf of the last tile (jj == 15) */
-#define MX_NORM(k, jj) do { \
-	VLD(MX_LT, t32_lcemx_sel[7]); \
-	VSHUFV(MX_V, MX_S0 + (k), MX_S0 + (k), MX_LT); \
-	VLD(MX_LT, t32_lcemx_sel[8]); \
-	VSHUFV(MX_V2, MX_S0 + (k), MX_S0 + (k), MX_LT); \
-	VMULW(MX_V, MX_V, MX_Q); \
-	VSRLRW(MX_V, MX_V, MX_SH); \
-	VMULW(MX_V2, MX_V2, MX_Q); \
-	VSRLRW(MX_V2, MX_V2, MX_SH); \
-	if ((jj) == 15 && (k)) { \
-		VSHUFV(MX_T, MX_V2, MX_V, MX_PK); \
-		VST(MX_T, &s->cdf[8 * (k)]); \
-	} \
-	VLD(MX_LT, t32_lcemx_sel[9 + (k)]); \
-	if ((k) == 0) { \
-		VSHUFV(MX_A, MX_V2, MX_V, MX_LT); \
-	} else if ((k) < 3) { \
-		VSHUFV(MX_T, MX_V2, MX_V, MX_LT); \
-		VORV(MX_A, MX_A, MX_T); \
-	} else { \
-		VSHUFV(MX_C, MX_V2, MX_V, MX_LT); \
-	} \
-} while (0)
 
 /* blk3 of the row, 4 bytes (vector k of 5) in u32 lanes: the move towards the base (t32_lce_hist_adjust inlined, 32 bit
  * lanes), then unless mode 4 the limit against the previous row (t32_lce_16bit_data_converge_simd: elements 0..15 clamp
@@ -1863,22 +1852,22 @@ static inline void t32_lce_v4_mx_grp(struct t32_lce_v4_st *st, u32 tile0, u32 q)
 		VST(MX_H0, sv); VST(MX_H0 + 1, sv + 16); VST(MX_H0 + 2, sv + 32); VST(MX_H0 + 3, sv + 48);
 		VORV(MX_S0, MX_H0, MX_H0); VORV(MX_S0 + 1, MX_H0 + 1, MX_H0 + 1);
 		VORV(MX_S0 + 2, MX_H0 + 2, MX_H0 + 2); VORV(MX_S0 + 3, MX_H0 + 3, MX_H0 + 3);
-		MX_SCAN(MX_S0, 1); MX_SCAN(MX_S0 + 1, 1); MX_SCAN(MX_S0 + 2, 1); MX_SCAN(MX_S0 + 3, 1);
-		VREPIH(MX_T, MX_S0, 7); VADDUUH(MX_S0 + 1, MX_S0 + 1, MX_T);
-		VREPIH(MX_T, MX_S0 + 1, 7); VADDUUH(MX_S0 + 2, MX_S0 + 2, MX_T);
-		VREPIH(MX_T, MX_S0 + 2, 7); VADDUUH(MX_S0 + 3, MX_S0 + 3, MX_T);
-		sat = VMTUH(MX_S0 + 3, 7) == 0xffff;
+		VMFH(MX_CL, clip);
 		VMFH(MX_T0, thr[0]); VMFH(MX_T0 + 1, thr[1]); VMFH(MX_T0 + 2, thr[2]);
-		n0 = MX_BELOW(MX_T0);
-		n1 = MX_BELOW(MX_T0 + 1);
-		n2 = MX_BELOW(MX_T0 + 2);
+		MX_SCAN4(1);
+		MX_CLIP(0); MX_CLIP(1); MX_CLIP(2); MX_CLIP(3);
+		VADDUUH(MX_X0, MX_X0, MX_X0 + 1); VADDUUH(MX_X0 + 2, MX_X0 + 2, MX_X0 + 3); VADDUUH(MX_X0, MX_X0, MX_X0 + 2);
+		VCLTUH(23, MX_S0, 13); VCLTUH(24, MX_S0, 14); VCLTUH(25, MX_S0, 15);
+		MX_CNT(1); MX_CNT(2); MX_CNT(3);
+		MX_FOLD(MX_SD4); MX_FOLD(MX_SD2); MX_FOLD(MX_SD1);
+		sat = VMTUH(MX_S0 + 3, 7) == 0xffff;
+		n0 = (0x10000U - VMTUH(23, 0)) & 0xffffU;
+		n1 = (0x10000U - VMTUH(24, 0)) & 0xffffU;
+		n2 = (0x10000U - VMTUH(25, 0)) & 0xffffU;
+		exc = VMTUH(MX_X0, 0);
 		lo = n0 == 32 ? 8 : sat ? 31 : n0;
 		mid = n1 == 32 ? 16 : sat ? 31 : n1;
 		hi = n2 == 32 ? 24 : sat ? 31 : n2;
-		VMFH(MX_CL, clip);
-		MX_CLIP(0); MX_CLIP(1); MX_CLIP(2); MX_CLIP(3);
-		VADDUUH(MX_X0, MX_X0, MX_X0 + 1); VADDUUH(MX_X0 + 2, MX_X0 + 2, MX_X0 + 3); VADDUUH(MX_X0, MX_X0, MX_X0 + 2);
-		exc = MX_HSUM(MX_X0);
 		s->exc[j] = (u16)exc;
 		a = (int)mid - (int)lo > 2;
 		b = t32_lce_v4_subus(hi, mid) > 2;
@@ -1920,16 +1909,13 @@ static inline void t32_lce_v4_mx_grp(struct t32_lce_v4_st *st, u32 tile0, u32 q)
 			VMFW(7, x); VMFW(11, x * (1U - hi));
 		}
 		VMFW(MX_T0, lo); VMFW(MX_T0 + 1, mid); VMFW(MX_T0 + 2, hi);
-		MX_RAMP(0); MX_RAMP(1); MX_RAMP(2); MX_RAMP(3); MX_RAMP(4); MX_RAMP(5); MX_RAMP(6); MX_RAMP(7);
+		MX_RAMP2(0); MX_RAMP2(8); MX_RAMP2(16); MX_RAMP2(24);
 		VST(MX_H0, hp); VST(MX_H0 + 1, hp + 16); VST(MX_H0 + 2, hp + 32); VST(MX_H0 + 3, hp + 48);
 
 		/* exclusive cdf (16 bit wrap) and its total */
 		VORV(MX_S0, MX_H0, MX_H0); VORV(MX_S0 + 1, MX_H0 + 1, MX_H0 + 1);
 		VORV(MX_S0 + 2, MX_H0 + 2, MX_H0 + 2); VORV(MX_S0 + 3, MX_H0 + 3, MX_H0 + 3);
-		MX_SCAN(MX_S0, 0); MX_SCAN(MX_S0 + 1, 0); MX_SCAN(MX_S0 + 2, 0); MX_SCAN(MX_S0 + 3, 0);
-		VREPIH(MX_T, MX_S0, 7); VADDH(MX_S0 + 1, MX_S0 + 1, MX_T);
-		VREPIH(MX_T, MX_S0 + 1, 7); VADDH(MX_S0 + 2, MX_S0 + 2, MX_T);
-		VREPIH(MX_T, MX_S0 + 2, 7); VADDH(MX_S0 + 3, MX_S0 + 3, MX_T);
+		MX_SCAN4(0);
 		c = VMTUH(MX_S0 + 3, 7);
 		VSUBH(MX_S0, MX_S0, MX_H0); VSUBH(MX_S0 + 1, MX_S0 + 1, MX_H0 + 1);
 		VSUBH(MX_S0 + 2, MX_S0 + 2, MX_H0 + 2); VSUBH(MX_S0 + 3, MX_S0 + 3, MX_H0 + 3);
@@ -1941,7 +1927,9 @@ static inline void t32_lce_v4_mx_grp(struct t32_lce_v4_st *st, u32 tile0, u32 q)
 		/* normalised to 1 << d6c67: rshr (cdf * qt, d6c65) in 32 bit lanes; the 20 byte row */
 		qt = t32_lce_sdiv(1U << pshift, c);
 		VMFW(MX_Q, qt);
-		MX_NORM(0, j); MX_NORM(1, j); MX_NORM(2, j); MX_NORM(3, j);
+		VLD(23, t32_lcemx_sel[7]); VLD(24, t32_lcemx_sel[8]);
+		MX_NORM2(0, j); MX_NORM2(2, j);
+		VORV(MX_A, 12, 12); VORV(MX_C, 13, 13);
 		/* ---- blk3: the row bytes to u32 lanes (0..4), previous row (5..9), adjust + limit, back to bytes ---- */
 		{
 			u8 *prev = st->w + T32_LCE_V4_PREV + tile * 20;
