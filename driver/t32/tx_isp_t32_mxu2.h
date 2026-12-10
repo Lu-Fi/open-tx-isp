@@ -13,7 +13,8 @@
  * its scalar reference, scalar on mismatch).
  * Semantics as the XBurst MXU2 programming manual (section 3) and tests/t32_oracle/mxu2/t32_mxu2.h:
  *  ADDUU / SUBUU = unsigned saturating, CLTU / CEQ = all ones where true, BSELV d = r ? t : s (bitwise),
- *  SRLR(I) = logical right shift rounded by the last bit shifted out, SHUFV d[k] = sel bit 7 ? 0 :
+ *  SRLR(I) = logical right shift rounded by the last bit shifted out, SRAW = arithmetic right shift (count & 31),
+ *  SUBUA = unsigned |s - t|, CLEU = all ones where s <= t (unsigned), MADD d = d + s * t (low 32 bits), SHUFV d[k] = sel bit 7 ? 0 :
  *  {t[0], s[0], t[1], s[1], ...}[sel & 31], MFCPU = the GPR in every element, REPI = element imm in every element.
  * Register numbers are compile-time constants (0..31); the compiler never uses the vector registers.
  */
@@ -43,6 +44,10 @@
 #define VCEQH(d, s, t)	T32_MX3("ceqh", d, s, t)
 #define VMULW(d, s, t)	T32_MX3("mulw", d, s, t)
 #define VSRLRW(d, s, t)	T32_MX3("srlrw", d, s, t)
+#define VSRAW(d, s, t)	T32_MX3("sraw", d, s, t)
+#define VSUBUAW(d, s, t) T32_MX3("subuaw", d, s, t)
+#define VCLEUW(d, s, t)	T32_MX3("cleuw", d, s, t)
+#define VMADDW(d, s, t)	T32_MX3("maddw", d, s, t)
 #define VSRLIW(d, s, i)	T32_MXI("srliw", d, s, i)
 #define VSRLRIW(d, s, i) T32_MXI("srlriw", d, s, i)
 #define VSLLIW(d, s, i)	T32_MXI("slliw", d, s, i)
@@ -92,7 +97,7 @@ static inline void t32_mx_w(int op, int d, int s, int t)
 	int i;
 
 	for (i = 0; i < 4; i++) {
-		u32 x = a.w[i], y = b.w[i], r = 0, sh = y & 31;
+		u32 x = a.w[i], y = b.w[i], r = 0, sh = y & 31, o0 = t32_mxr[d].w[i];
 
 		switch (op) {
 		case 0: r = x + y; break;
@@ -103,6 +108,10 @@ static inline void t32_mx_w(int op, int d, int s, int t)
 		case 5: r = (x >> sh) + (sh ? (x >> (sh - 1)) & 1 : 0); break;
 		case 6: r = x & y; break;
 		case 7: r = x | y; break;
+		case 8: r = (u32)((int)x >> sh); break;
+		case 9: r = x > y ? x - y : y - x; break;
+		case 10: r = x <= y ? ~0U : 0; break;
+		case 11: r = o0 + x * y; break;
 		}
 		o.w[i] = r;
 	}
@@ -165,6 +174,10 @@ static inline void t32_mx_bsel(int d, int s, int t, int r)
 #define VSRLRW(d, s, t)	t32_mx_w(5, d, s, t)
 #define VANDV(d, s, t)	t32_mx_w(6, d, s, t)
 #define VORV(d, s, t)	t32_mx_w(7, d, s, t)
+#define VSRAW(d, s, t)	t32_mx_w(8, d, s, t)
+#define VSUBUAW(d, s, t) t32_mx_w(9, d, s, t)
+#define VCLEUW(d, s, t)	t32_mx_w(10, d, s, t)
+#define VMADDW(d, s, t)	t32_mx_w(11, d, s, t)
 #define VSRLIW(d, s, i)	t32_mx_wi(0, d, s, i)
 #define VSRLRIW(d, s, i) t32_mx_wi(1, d, s, i)
 #define VSLLIW(d, s, i)	t32_mx_wi(2, d, s, i)

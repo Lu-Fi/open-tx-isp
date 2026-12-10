@@ -26,6 +26,11 @@
  * (tx_isp_t32_ae.c) on a change, as the vendor dispatchers do.  Until the
  * first AE frame they keep their init values (ev 400, tgain 1024).
  * Not wired: the RISC-V AWB (f0900 = 0).
+ *
+ * MXU2 (openimp #1342): the candidate refinement of the colour temperature detection (phase 5 of
+ * tx_isp_t32_awbdet.h) runs with MXU2 between kernel_mxu_begin_partial(0) / kernel_mxu_end, as the vendor's
+ * tisp_awb_ct_detect_simd_3, once a selftest in the AWB work (a kernel thread) gave the same bytes as the scalar
+ * port; awb_mxu=0 forces the scalar code (also at run time).
  */
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -52,6 +57,24 @@ static u16 counter;
 static u32 last_ct;
 static bool ready, ct_valid;
 static DEFINE_MUTEX(awbc_lock);
+
+static unsigned int awb_mxu = 1;
+module_param(awb_mxu, uint, 0644);
+MODULE_PARM_DESC(awb_mxu, "1 (default): AWB ct detection candidate refinement with MXU2 like the vendor (after a bit-exact selftest per stream); 0: scalar C");
+static bool mx_tested, mx_ok;	/* selftest of this stream run / passed (#1342) */
+
+#ifdef CONFIG_MIPS
+/* the Ingenic 3.10 kernel (arch/mips/xburst/common/mxu.c), as imported by the vendor ko */
+void kernel_mxu_begin_partial(unsigned int num_regs);
+void kernel_mxu_end(void);
+static void awbc_mxu_begin(void) { kernel_mxu_begin_partial(0); }
+static void awbc_mxu_end(void) { kernel_mxu_end(); }
+#define AWBC_MXU_BEGIN awbc_mxu_begin
+#define AWBC_MXU_END awbc_mxu_end
+#else
+#define AWBC_MXU_BEGIN NULL
+#define AWBC_MXU_END NULL
+#endif
 
 /* ---- the hooks of t32_awb_init ---- */
 static void *drv_alloc(void *p, u32 size)
@@ -97,6 +120,34 @@ static void awbc_free(void)
 	ct_valid = false;
 }
 
+/* in the AWB work (kernel thread), under awbc_lock: the MXU2 selftest once per stream, then the flag per frame */
+static void awbc_mx_set(void)
+{
+	void (*b)(void) = AWBC_MXU_BEGIN, (*e)(void) = AWBC_MXU_END;
+
+	if (!READ_ONCE(awb_mxu) || !b) {
+		ctd->mx = 0;
+		return;
+	}
+	if (!mx_tested) {
+		struct t32_awb_par *p = vmalloc(2 * sizeof(*p));
+		struct t32_awb_state *s = vmalloc(2 * sizeof(*s));
+
+		mx_tested = true;
+		mx_ok = p && s && t32_awb_refine_mx_selftest(ai.a.par, p, p + 1, s, s + 1, b, e);
+		vfree(p);
+		vfree(s);
+		if (!mx_ok) {
+			t32_awbc_stats.mx_fail++;
+			isp_printf(2, "tx-isp-t32: AWB MXU2 selftest mismatch, scalar AWB refinement\n");
+		}
+	}
+	ctd->mx = mx_ok ? T32_AWB_MX_ON : 0;
+	ctd->mx_begin = b;
+	ctd->mx_end = e;
+	t32_awbc_stats.mx = mx_ok;
+}
+
 static void awbc_work_fn(struct work_struct *w)
 {
 	unsigned int i;
@@ -110,6 +161,7 @@ static void awbc_work_fn(struct work_struct *w)
 		mutex_unlock(&awbc_lock);
 		return;
 	}
+	awbc_mx_set();
 	bank = t32_hw_rd(AWBC_BANK_REG);
 	t32_hw_stat_sync(stat_bufs + (bank & 3) * T32_AWB_STAT_BUF_BYTES, T32_AWB_STAT_BUF_BYTES);
 	satw_on = t32_awb_plus_enter(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save);	/* oimp_awb_plus, default off */
@@ -152,6 +204,7 @@ int t32_awbc_attach(const u8 *sec, u32 width, u32 height, const u8 *bufs)
 	t32_awbc_detach();
 	mutex_lock(&awbc_lock);
 	memset(&t32_awbc_stats, 0, sizeof(t32_awbc_stats));
+	mx_tested = mx_ok = false;
 	counter = 0;
 	memset(&lumov, 0, sizeof(lumov));
 	par_copy = kmemdup(sec, sizeof(struct t32_awb_par), GFP_KERNEL);

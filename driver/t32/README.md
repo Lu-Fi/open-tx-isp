@@ -102,6 +102,15 @@ generation-shared come from the shared code instead:
   `kernel_mxu_end()` as the vendor's `tisp_lce_par`, after a bit-exact selftest
   per stream in the event work (`lce_mxu=0`: scalar C). Host proof: `tests/check_t32_lcemx_1322.sh`
   (lane model vs scalar, mutations), `t32_lcev4mx_oracle` (vs the vendor C).
+- AWB colour temperature detection with MXU2 (openimp #1342): the candidate refinement
+  (phase 5 of `tx_isp_t32_awbdet.h`, `t32_awb_ct_detect_refine_mx`) runs four zones per
+  step with the vendor's lane ops (addw, sraw, subuaw, mulw, maddw, cleuw) between
+  `kernel_mxu_begin_partial(0)` / `kernel_mxu_end()`, after a bit-exact selftest per stream
+  in the AWB work (`awb_mxu=0`: scalar C, also at run time). It runs only with an IQ bin
+  whose AWB `cand_mode` is 1 (gc4653 PRJ007 night bin; the day bin uses 0 and skips
+  phases 4 to 9). Phase 1 reads the ct axes as words instead of byte by byte. T33 shares
+  the code (`awb_mxu=1` opt-in until its device proof). Host proof:
+  `tests/check_t32_awbmx_1342.sh`, `t32_awbfmx_oracle`, `t32_awbctmx_oracle`.
 - Register lists (`tx_isp_t32_rcfg.h`): builder and walker for the RCFG list
   format, for S2 (the vendor driver runs one list at stream-on).
 

@@ -23,6 +23,11 @@
  * stAwbStatBuff word 1 is the uncached alias of the DMA buffers (the vendor
  * reads the cached kmalloc address).  The bin switch (lib_tisp_refresh_para)
  * runs tisp_awb_dn_params_refresh on the new section (t33_awbc_dn_refresh).
+ *
+ * MXU2 (openimp #1342): as the vendor (tisp_t33_awb_long_alogrithm between kernel_mxu_begin_partial(0) /
+ * kernel_mxu_end, exported by the T33 3.10 kernel) the ct detection's candidate refinement can run with MXU2
+ * (t32_awb_ct_detect_refine_mx) after a bit-exact selftest per stream; awb_mxu=1 enables it.  Default 0 (scalar)
+ * until the T33 device proof.
  */
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -55,7 +60,44 @@ static bool ready;
 static DEFINE_MUTEX(awbc_lock);
 static struct {
 	u32 frames, refused, gain_r, gain_b, ct, tg_updates, ev_updates, dn_refresh;
+	u32 mx, mx_fail;	/* ct refinement with MXU2 / selftest mismatches (#1342) */
 } awbc_st;
+
+static unsigned int awb_mxu;
+module_param(awb_mxu, uint, 0644);
+MODULE_PARM_DESC(awb_mxu, "1: AWB ct detection candidate refinement with MXU2 like the vendor (after a bit-exact selftest per stream); 0 (default until the T33 device proof): scalar C");
+static bool mx_tested, mx_ok;
+
+void kernel_mxu_begin_partial(unsigned int num_regs);	/* the Ingenic 3.10 kernel (arch/mips/xburst/common/mxu.c) */
+void kernel_mxu_end(void);
+static void awbc_mxu_begin(void) { kernel_mxu_begin_partial(0); }
+static void awbc_mxu_end(void) { kernel_mxu_end(); }
+
+/* in the AWB work (kernel thread), under awbc_lock: the MXU2 selftest once per stream, then the flag per frame */
+static void awbc_mx_set(void)
+{
+	if (!ACCESS_ONCE(awb_mxu)) {
+		ctd->mx = 0;
+		return;
+	}
+	if (!mx_tested) {
+		struct t32_awb_par *p = vmalloc(2 * sizeof(*p));
+		struct t32_awb_state *s = vmalloc(2 * sizeof(*s));
+
+		mx_tested = true;
+		mx_ok = p && s && t32_awb_refine_mx_selftest(ai.a.par, p, p + 1, s, s + 1, awbc_mxu_begin, awbc_mxu_end);
+		vfree(p);
+		vfree(s);
+		if (!mx_ok) {
+			awbc_st.mx_fail++;
+			isp_printf(2, "tx-isp-t33: AWB MXU2 selftest mismatch, scalar AWB refinement\n");
+		}
+	}
+	ctd->mx = mx_ok ? T32_AWB_MX_ON : 0;
+	ctd->mx_begin = awbc_mxu_begin;
+	ctd->mx_end = awbc_mxu_end;
+	awbc_st.mx = mx_ok;
+}
 
 /* ---- the vendor module statics of the AWB (channel 0 in use) ---- */
 #define T33_AWBV_PAR	0	/* awbInfo[ch] words */
@@ -194,6 +236,7 @@ static void awbc_work_fn(struct work_struct *w)
 	mutex_lock(&awbc_lock);
 	if (!ready || !awbInfo[0] || !stAwbStatBuff[0])
 		goto out;
+	awbc_mx_set();
 	info = (const u32 *)(unsigned long)awbInfo[0];
 	stat = (const u32 *)(unsigned long)stAwbStatBuff[0];
 	/* tisp_awb_process (event 12) on the buffer num_stat[0] of tisp_awb_interrupt_static */
@@ -366,6 +409,7 @@ int t33_awbc_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *buf
 	ACCESS_ONCE(ready) = false;
 	awbc_free();
 	memset(&awbc_st, 0, sizeof(awbc_st));
+	mx_tested = mx_ok = false;
 	counter = 0;
 	stat = (u32 *)(unsigned long)stAwbStatBuff[0];
 	if (len < sizeof(struct t32_awb_par) || !bufs || !stat || !stat[1]) {
@@ -453,11 +497,11 @@ void t33_awbc_show(struct seq_file *m)
 
 	mutex_lock(&awbc_lock);
 	info = (const u32 *)(unsigned long)awbInfo[0];
-	seq_printf(m, "t33 awb: %s frames %u drops %u refused %u ctd_bad %u gain r 0x%x b 0x%x ct %u tgain %u/0x%x ev %u/%u dn %u init %u bad %u\n",
+	seq_printf(m, "t33 awb: %s frames %u drops %u refused %u ctd_bad %u gain r 0x%x b 0x%x ct %u tgain %u/0x%x ev %u/%u dn %u init %u bad %u mxu2 %u/%u\n",
 		   ready ? "on" : "off", awbc_st.frames, info ? info[T33_AWBV_DROPS] : 0, awbc_st.refused,
 		   awbv.ctd_bad, awbc_st.gain_r, awbc_st.gain_b, awbc_st.ct, awbc_st.tg_updates,
 		   ready ? ai.a.st->tgain : 0, awbc_st.ev_updates, ready ? ai.a.st->ev : 0, awbc_st.dn_refresh,
-		   awbi_runs[0], awbi_runs[1]);
+		   awbi_runs[0], awbi_runs[1], awbc_st.mx, awbc_st.mx_fail);
 	mutex_unlock(&awbc_lock);
 }
 

@@ -2254,10 +2254,10 @@ static int t32_proc_show(struct seq_file *m, void *v)
 	seq_printf(m, "vendor AE frame-start expo: queued %u fs wakes %u fail %u\n",
 		   t32_aec_stats.expo_queued, t32_aec_stats.fs_wakes, t32_aec_stats.expo_fail);	/* #1327 */
 #endif
-	seq_printf(m, "vendor AWB: frames %u writes %u refused %u; ct %u gain r %u b %u; ev %u tgain %u updates\n",
+	seq_printf(m, "vendor AWB: frames %u writes %u refused %u; ct %u gain r %u b %u; ev %u tgain %u updates; mxu2 %u (selftest fails %u)\n",
 		   t32_awbc_stats.frames, t32_awbc_stats.writes, t32_awbc_stats.refused, t32_awbc_stats.ct,
 		   t32_awbc_stats.gain_r, t32_awbc_stats.gain_b, t32_awbc_stats.ev_updates,
-		   t32_awbc_stats.tgain_updates);
+		   t32_awbc_stats.tgain_updates, t32_awbc_stats.mx, t32_awbc_stats.mx_fail);
 	seq_printf(m, "ct fan-out (CCM, BCSH, CLM): runs %u writes %u last ct %u; ev fan-out runs %u\n",
 		   t32_ctup_stats.runs, t32_ctup_stats.writes, t32_ctup_stats.ct, t32_ctup_stats.ev_runs);
 	seq_printf(m, "LSC ct path: attaches %u ct calls %u mesh writes %u last ct %u tgains %u; frame done %u list runs %u; waits %u timeouts %u\n",

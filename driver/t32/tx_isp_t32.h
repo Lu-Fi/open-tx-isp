@@ -129,6 +129,7 @@ struct t32_awbc_drv_stats {
 	u32 ct, gain_r, gain_b;		/* the last frame */
 	u32 ev_updates, tgain_updates;	/* AE inputs (events 6 / 4) */
 	u32 dn_refreshes;		/* tisp_awb_dn_params_refresh of the bin switch (#534) */
+	u32 mx, mx_fail;		/* ct refinement with MXU2 / selftest mismatches (#1342) */
 };
 extern struct t32_awbc_drv_stats t32_awbc_stats;
 int t32_awbc_attach(const u8 *sec, u32 width, u32 height, const u8 *bufs);

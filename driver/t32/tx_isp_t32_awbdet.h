@@ -61,6 +61,7 @@
 #define TX_ISP_T32_AWBDET_H
 
 #include "tx_isp_t32_awbct.h"
+#include "tx_isp_t32_mxu2.h"
 
 /* Working set of one detection.  The vendor keeps the arrays as .bss scratch
  * (t32_data_dc02c, dc004, dbfdc, dbfb4, dbf8c, dbf64, dbf3c) cleared on every call. */
@@ -99,7 +100,13 @@ struct t32_awb_ctd {
 	u32 sums[5];		/* phase 17: over the s0 rectangles the sums of acc[3], acc[0], cm[2], cm[3], cm[4] (registers v1, a3, t0, t1, t2) */
 	u32 w2[10], w3[10], q3[10], q4[10];	/* t32_data_dae70 / daee8 / daec0 / dae98: per rectangle blend weight, near share, cm[3] share, cm[4] share (phase 18) */
 	u32 wr, wb, ww, wl;	/* phase 18: sum of weight * cm[0] (t5), weight * cm[1] (s8+104), weights (s7), last weight (v0) */
+	/* not vendor state, kept by t32_awb_ct_detect (it clears the members above only), set by the driver (#1342) */
+	u32 mx;			/* T32_AWB_MX_ON: phase 5 with MXU2 (t32_awb_ct_detect_refine_mx), anything else: scalar */
+	void (*mx_begin)(void);	/* kernel_mxu_begin_partial(0) / kernel_mxu_end around the MXU2 code (NULL on the host) */
+	void (*mx_end)(void);
 };
+
+#define T32_AWB_MX_ON 0x4d585532u	/* "MXU2" (a cleared or poisoned working set never matches) */
 
 /*
  * Gray world fallback of the vendor (L_22ddc / L_22de4): both validity flags 1, ct 5000,
@@ -198,14 +205,23 @@ static inline int t32_awb_ct_detect_prep(struct t32_awb *a, struct t32_awb_ctd *
 	return 1;
 }
 
-/* Cell of an axis for a value: 0 outside [axis[0], axis[14]] (scaled), 15 at the end, else 1 .. 14 */
+/*
+ * Cell of an axis for a value: 0 outside [axis[0], axis[14]] (scaled), 15 at the end, else 1 .. 14 (the first i with
+ * axis[i] << s <= v < axis[i + 1] << s, as t32_awb_axis_index; the axis is read as u32 words here, not byte by byte:
+ * twice per zone in phase 1, #1342)
+ */
 static inline u32 t32_awb_ct_cell(const u32 axis[15], u32 v, u32 s)
 {
+	u32 i;
+
 	if (v < axis[0] << (s & 31) || axis[14] << (s & 31) < v)
 		return 0;
 	if (v == axis[14] << (s & 31))
 		return 15;
-	return t32_awb_axis_index((const u8 *)axis, 0, v, s);
+	for (i = 0; i < 14; i++)
+		if (!(v < axis[i] << s) && v < axis[i + 1] << s)
+			break;
+	return i + 1;
 }
 
 /* grid value at (row, col) of a 15 x 15 table of u32 */
@@ -516,6 +532,138 @@ static inline int t32_awb_ct_detect_refine(struct t32_awb *a)
 		}
 	}
 	return 0;
+}
+
+/*
+ * Phase 5 with MXU2, as the vendor (L_21f6c .. L_220e8): four zones per step, the statistics rounded and shifted
+ * (addw, sraw), |point - zone| per axis (subuaw), squared distance (mulw, maddw, 32 bit), in reach (cleuw), and the
+ * r, b and count sums masked by it (andv, addw); the last group of a row with cols & 3 lanes is masked to them.
+ * Same results as t32_awb_ct_detect_refine (32 bit sums wrap the same way in any order): checked by
+ * tests/check_t32_awbmx_1342.sh (lane model, mutations), the oracle t32_awbfmx_oracle (vendor C) and the driver's
+ * per-stream selftest (vector code on the device against the scalar function, scalar on a mismatch).
+ * Only between kernel_mxu_begin_partial / kernel_mxu_end (t32_awb_ct_detect: d->mx_begin / d->mx_end).
+ */
+static const u32 t32_awbmx_tail[4][4] __attribute__((aligned(16))) = {
+	{ ~0U, ~0U, ~0U, ~0U }, { ~0U, 0, 0, 0 }, { ~0U, ~0U, 0, 0 }, { ~0U, ~0U, ~0U, 0 } };
+static const u32 t32_awbmx_one[4] __attribute__((aligned(16))) = { 1, 1, 1, 1 };
+
+/* vector registers: 0..2 sums r, b, n; 3 half; 4 shift; 5 point r; 6 point b; 7 radius^2; 8 ones; 9 tail mask;
+ * 10..15 work */
+#define AWBMX_STEP(zr, zb, masked) do { \
+	VLD(10, zr); VLD(11, zb); \
+	VADDW(12, 10, 3); VSRAW(12, 12, 4); VSUBUAW(12, 5, 12); \
+	VADDW(13, 11, 3); VSRAW(13, 13, 4); VSUBUAW(13, 6, 13); \
+	VMULW(12, 12, 12); VMADDW(12, 13, 13); VCLEUW(12, 12, 7); \
+	if (masked) \
+		VANDV(12, 12, 9); \
+	VANDV(14, 10, 12); VADDW(0, 0, 14); VANDV(15, 11, 12); VADDW(1, 1, 15); \
+	VANDV(14, 12, 8); VADDW(2, 2, 14); \
+} while (0)
+
+static inline int t32_awb_ct_detect_refine_mx(struct t32_awb *a)
+{
+	struct t32_awb_par *par = a->par;
+	struct t32_awb_state *st = a->st;
+	u32 os = par->out_shift & 31, half = 1u << ((par->out_shift - 1) & 31);
+	u32 rows = par->zones_h, cols = par->zones_w, full = cols & ~3u, tail = cols & 3u;
+	const u32 *zr = st->zstat[0][0], *zb = st->zstat[0][1];
+	u32 k, row, col, pass;
+
+	if (rows > 32 || cols > 32 || par->cand_iter > 0xfffe)
+		return -1;
+	VMFW(3, half);
+	VMFW(4, os);
+	VMFW(7, par->cand_r2);
+	VLD(8, t32_awbmx_one);
+	VLD(9, t32_awbmx_tail[tail]);
+	for (k = 0; k < 60; k++) {
+		if (!st->pt_r[k] || !st->pt_b[k])
+			continue;
+		for (pass = 1;; pass++) {
+			u32 sr, sb, n, nr, nb;
+
+			VMFW(0, 0); VMFW(1, 0); VMFW(2, 0);
+			VMFW(5, st->pt_r[k]); VMFW(6, st->pt_b[k]);
+			for (row = 0; row < rows; row++) {
+				for (col = 0; col < full; col += 4)
+					AWBMX_STEP(&zr[row * 32 + col], &zb[row * 32 + col], 0);
+				if (tail)
+					AWBMX_STEP(&zr[row * 32 + full], &zb[row * 32 + full], 1);
+			}
+			sr = VMTUW(0, 0) + VMTUW(0, 1) + VMTUW(0, 2) + VMTUW(0, 3);
+			sb = VMTUW(1, 0) + VMTUW(1, 1) + VMTUW(1, 2) + VMTUW(1, 3);
+			n = VMTUW(2, 0) + VMTUW(2, 1) + VMTUW(2, 2) + VMTUW(2, 3);
+			if (!n)
+				break;
+			nr = ((sr + (n >> 1)) / n) >> os;
+			nb = ((sb + (n >> 1)) / n) >> os;
+			st->pt_n[k] = n;
+			if (t32_awb_absdiff(st->pt_r[k], nr) <= par->cand_tol && t32_awb_absdiff(st->pt_b[k], nb) <= par->cand_tol)
+				break;
+			if (par->cand_iter < pass)
+				break;
+			st->pt_r[k] = nr;
+			st->pt_b[k] = nb;
+		}
+	}
+	return 0;
+}
+#undef AWBMX_STEP
+
+/*
+ * Selftest of the MXU2 refinement for the drivers (#1342), before the first MXU2 frame of a stream, in a kernel thread
+ * (kernel_mxu_begin_partial saves the current task's MXU registers): eight synthetic cases on copies of the live
+ * parameters (grid widths with every cols & 3 tail, 15 and 32 rows, the live radius and a wide one, 1 or 6 passes)
+ * and zone statistics clustered around 60 random points, scalar and MXU2 on equal copies.  p0 / p1 / s0 / s1: scratch
+ * (two parameter blocks, two run states).  1 when every byte of both matches in every case.
+ */
+static inline int t32_awb_refine_mx_selftest(const struct t32_awb_par *live, struct t32_awb_par *p0,
+					     struct t32_awb_par *p1, struct t32_awb_state *s0, struct t32_awb_state *s1,
+					     void (*mx_begin)(void), void (*mx_end)(void))
+{
+	u32 rs = 0x1342u, c, i, os;
+	int r0, r1;
+
+#define AWBMX_RND() (rs ^= rs << 13, rs ^= rs >> 17, rs ^= rs << 5, rs)
+	for (c = 0; c < 8; c++) {
+		struct t32_awb a0 = { p0, s0, NULL }, a1 = { p1, s1, NULL };
+
+		memcpy(p0, live, sizeof(*p0));
+		p0->zones_w = (u16)((c & 4 ? 29 : 13) + (c & 3));
+		p0->zones_h = (u16)(c & 4 ? 32 : 15);
+		p0->cand_iter = c & 1 ? 6 : 1;
+		p0->cand_tol = c & 1 ? 1 : live->cand_tol;
+		if (c & 2)
+			p0->cand_r2 = 2000;
+		os = p0->out_shift & 31;
+		if (os > 12) {
+			p0->out_shift = 8;
+			os = 8;
+		}
+		memset(s0, 0, sizeof(*s0));
+		for (i = 0; i < 60; i++) {
+			s0->pt_r[i] = i % 11 == 3 ? 0 : 200 + AWBMX_RND() % 2000;
+			s0->pt_b[i] = 200 + AWBMX_RND() % 2000;
+		}
+		for (i = 0; i < 1024; i++) {
+			u32 k = AWBMX_RND() % 60, d = c & 2 ? 64 : 16;
+
+			s0->zstat[0][0][i] = ((s0->pt_r[k] + AWBMX_RND() % (2 * d + 1) - d) << os) + AWBMX_RND() % (1u << os);
+			s0->zstat[0][1][i] = ((s0->pt_b[k] + AWBMX_RND() % (2 * d + 1) - d) << os) + AWBMX_RND() % (1u << os);
+		}
+		memcpy(p1, p0, sizeof(*p0));
+		memcpy(s1, s0, sizeof(*s0));
+		r0 = t32_awb_ct_detect_refine(&a0);
+		if (mx_begin)
+			mx_begin();
+		r1 = t32_awb_ct_detect_refine_mx(&a1);
+		if (mx_end)
+			mx_end();
+		if (r0 || r1 || memcmp(p0, p1, sizeof(*p0)) || memcmp(s0, s1, sizeof(*s0)))
+			return 0;
+	}
+#undef AWBMX_RND
+	return 1;
 }
 
 /*
@@ -1315,7 +1463,7 @@ static inline int t32_awb_ct_detect(struct t32_awb *a, struct t32_awb_ctd *d, co
 {
 	int r, cr;
 
-	memset(d, 0, sizeof(*d));
+	memset(d, 0, offsetof(struct t32_awb_ctd, mx));
 	r = t32_awb_ct_detect_prep(a, d, out, valid);
 	if (r < 0)
 		return -1;
@@ -1327,7 +1475,16 @@ static inline int t32_awb_ct_detect(struct t32_awb *a, struct t32_awb_ctd *d, co
 	if (cr < 0)
 		return -1;
 	if (!cr) {
-		if (t32_awb_ct_detect_refine(a))
+		if (d->mx == T32_AWB_MX_ON) {
+			if (d->mx_begin)
+				d->mx_begin();
+			r = t32_awb_ct_detect_refine_mx(a);
+			if (d->mx_end)
+				d->mx_end();
+		} else {
+			r = t32_awb_ct_detect_refine(a);
+		}
+		if (r)
 			return -1;
 		t32_awb_ct_detect_cluster(a, d);
 		if (t32_awb_ct_detect_zonesum(a, d))
