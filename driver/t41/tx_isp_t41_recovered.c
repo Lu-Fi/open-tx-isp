@@ -19817,7 +19817,7 @@ static int t41_tuning_hvflip(const struct tx_isp_tuning_t41_control *request)
     uint8_t *attrs = (uint8_t *)(uintptr_t)tisp_tattr;
     uint8_t *channel;
     char *core_sd = (char *)(uintptr_t)ispcore_sd;
-    char *core;
+    char *core, *tun;
     unsigned int i;
     uint8_t bits;
     int ret = 0;
@@ -19855,17 +19855,17 @@ static int t41_tuning_hvflip(const struct tx_isp_tuning_t41_control *request)
         tisp_s_hv_flip(request->channel, (uintptr_t)&bits);
     }
     /*
-     * Apply the sensor flip synchronously (process context, I2C).  The
-     * frame-done slot-5 staging of stock was never consumed on this
-     * driver (no sensor event seen on cam-F), so do not depend on it.
-     * Always write: timps re-asserts the flip after a chn0 restart.  A
-     * mode change goes through NORMAL first (t41_hvflip_sensor_plan).
+     * Sensor flip: synchronous I2C, always written (timps re-asserts it after
+     * a chn0 restart; the stock slot-5 staging is not used).  LSC: stock caches
+     * the mode in tuning word +20, reset at every tuning open (#1323).
      */
-    if (t41_lsc_flip_mode != (int)attr[0]) {
+    tun = *(char **)(core_sd + 560);
+    if (t41_kernel_data_ptr(tun) ? *(uint32_t *)(void *)(tun + 20) != attr[0] : t41_lsc_flip_mode != (int)attr[0]) {
         t41_hvflip_lsc_args(attr[0], &flip, &mirror);
         tisp_lsc_hvflip(*(uint32_t *)(void *)(core + 368),
                         *(uint32_t *)(void *)(core + 372), flip, mirror);
         t41_lsc_flip_mode = attr[0];
+        if (t41_kernel_data_ptr(tun)) *(uint32_t *)(void *)(tun + 20) = attr[0];
     }
     mutex_lock(&t41_hvflip_mutex);
     t41_hvflip_desired = attr[0];
