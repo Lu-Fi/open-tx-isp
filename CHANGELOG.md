@@ -65,6 +65,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - The five loops (ENUMINPUT 0x2000002, G_INPUT 0x2000003, S_INPUT 0x2000004, GET/SET_SENSOR_REGISTER 0x2000012/0x2000011) compared the subdev result with a register that was never loaded (0), so a subdev answering -515 aborted the ioctl. Vendor `tx-isp-t40.ko` `tx_isp_unlocked_ioctl` 0x12398: `li s5,-515` at 0x12488 / 0x125ec / 0x126ac / 0x12ae4 and `li s4,-515` at 0x12b98 (compares `beq/bne v0,s5` 0x12d04 0x12d78 0x12dec, `bne v0,s4` 0x131b4). The loads are restored.
 - Latent on cameras: in the kernel build `regtrace_tx_isp_ioctl` handles these commands before the lifted body. Proof: check-soc t40 vs clean origin/next: 1687 SAME, only `tx_isp_unlocked_ioctl` DIFF (intended, +5 `li -515`, loop scheduling). Host: `t40_ioctl_enoioctlcmd_1305_check` (5/5 mutations).
+## 2026-12-12: T23 lifted isp_info_show restores its 16 branch-likely arms (openimp #1298, lift fix)
+
+- `isp_info_show.isra.1` (vendor tx-isp-t23.ko 0x690e4) lost the 16 `beql`/`bnel`/`bnezl` instructions (0x69288..0x694d4 in the mbus-code name switch, 0x69674/0x696a4/0x69910/0x69930 later): the delay-slot string (high half of `$LCn`) ran unconditionally and was then overwritten by the default, so 16 mbus codes (e.g. 0x3002 -> `$LC11`, 0x300e -> `$LC10`) printed the default name. Restored as `if (cond) { sv0 = &LCn; goto join; }` (delay slot only when taken) and `if/else` for the four `bnel` value selections.
+- Proof: Unicorn run of the vendor switch (0x6922c..0x695b4, `$LC` relocations patched) vs the lifted switch cut into a host harness, codes 0..65535: old lift 16 mismatches, new 0. Host guard `t23_info_show_1298_check` (frozen vendor table, arm count, 2 mutations). check-soc t23: 911 SAME (the function is unreferenced in the REGTRACE kernel-tree build, where `isp-m0` uses `regtrace_t23_isp_m0_proc_show`; debug text only, no ISP effect).
 
 ## 2026-12-10: T32 AE frame as prompt as the vendor's hard-IRQ AE (openimp #1327, vendor-equal)
 

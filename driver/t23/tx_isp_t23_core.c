@@ -82347,10 +82347,11 @@ static int32_t isp_info_show_isra_1(uintptr_t ctx)
 
                 val1 = 12290;
 
-                /* asm: 69288:	5043009a 	beql	val0,val1,694f4 <isp_info_show.isra.1+0x410> */
-
-                sv0 = (uintptr_t *)&LC11;
-
+                /* asm: 69288: beql val0,val1: branch likely, the delay slot (high half of &LC11) runs only when taken */
+                if (val0 == val1) {
+                    sv0 = (uintptr_t *)&LC11;
+                    goto isp_info_show_isra_10x4d0;
+                }
                 sv0 = (uintptr_t *)&LC26;
                 goto isp_info_show_isra_10x4c0;
 
@@ -82361,10 +82362,11 @@ static int32_t isp_info_show_isra_1(uintptr_t ctx)
             val1 = 12302;
             if (_bc_v0_36) { goto isp_info_show_isra_10x40c; }
 
-            /* asm: 692a4:	504300c2 	beql	val0,val1,695b0 <isp_info_show.isra.1+0x4cc> */
-
-            sv0 = (uintptr_t *)&LC10;
-
+            /* asm: 692a4: beql val0,val1: branch likely, the delay slot (high half of &LC10) runs only when taken */
+            if (val0 == val1) {
+                sv0 = (uintptr_t *)&LC10;
+                goto isp_info_show_isra_10x4d0;
+            }
             sv0 = (uintptr_t *)&LC26;
             goto isp_info_show_isra_10x4c0;
 
@@ -82381,10 +82383,11 @@ static int32_t isp_info_show_isra_1(uintptr_t ctx)
             val0 = val0 < 12306;
             if (_bc_v0_42) { goto isp_info_show_isra_10x40c; }
 
-            /* asm: 692cc:	544000b8 	bnezl	val0,695b0 <isp_info_show.isra.1+0x4cc> */
-
-            sv0 = (uintptr_t *)&LC10;
-
+            /* asm: 692cc: bnezl val0: branch likely, the delay slot (high half of &LC10) runs only when taken */
+            if (val0 != 0) {
+                sv0 = (uintptr_t *)&LC10;
+                goto isp_info_show_isra_10x4d0;
+            }
             sv0 = (uintptr_t *)&LC12;
             goto isp_info_show_isra_10x41c;
 
@@ -82428,10 +82431,11 @@ static int32_t isp_info_show_isra_1(uintptr_t ctx)
             val1 = 12548;
             if (_bc_v0_57) { goto isp_info_show_isra_10x424; }
 
-            /* asm: 6932c:	5043007a 	beql	val0,val1,69518 <isp_info_show.isra.1+0x434> */
-
-            sv0 = (uintptr_t *)&LC14;
-
+            /* asm: 6932c: beql val0,val1: branch likely, the delay slot (high half of &LC14) runs only when taken */
+            if (val0 == val1) {
+                sv0 = (uintptr_t *)&LC14;
+                goto isp_info_show_isra_10x4d0;
+            }
             sv0 = (uintptr_t *)&LC26;
             goto isp_info_show_isra_10x4c0;
 
@@ -82440,10 +82444,11 @@ static int32_t isp_info_show_isra_1(uintptr_t ctx)
         val0 = val0 < 12552;
         if (_bc_v0_61) { goto isp_info_show_isra_10x454; }
 
-        /* asm: 69344:	5440007a 	bnezl	val0,69530 <isp_info_show.isra.1+0x44c> */
-
-        sv0 = (uintptr_t *)&LC16;
-
+        /* asm: 69344: bnezl val0: branch likely, the delay slot (high half of &LC16) runs only when taken */
+        if (val0 != 0) {
+            sv0 = (uintptr_t *)&LC16;
+            goto isp_info_show_isra_10x4d0;
+        }
         sv0 = (uintptr_t *)&LC18;
         goto isp_info_show_isra_10x464;
 
@@ -82460,10 +82465,11 @@ static int32_t isp_info_show_isra_1(uintptr_t ctx)
         val0 = val0 < 12556;
         if (_bc_v0_67) { goto isp_info_show_isra_10x484; }
 
-        /* asm: 6936c:	5440007c 	bnezl	val0,69560 <isp_info_show.isra.1+0x47c> */
-
-        sv0 = (uintptr_t *)&LC20;
-
+        /* asm: 6936c: bnezl val0: branch likely, the delay slot (high half of &LC20) runs only when taken */
+        if (val0 != 0) {
+            sv0 = (uintptr_t *)&LC20;
+            goto isp_info_show_isra_10x4d0;
+        }
         sv0 = (uintptr_t *)&LC22;
         goto isp_info_show_isra_10x494;
 
@@ -82479,10 +82485,11 @@ static int32_t isp_info_show_isra_1(uintptr_t ctx)
     if (_bc_v1_73) { goto isp_info_show_isra_10x4a8; }
 
 isp_info_show_isra_10x2ac:
-    /* asm: 69390:	5043005b 	beql	val0,val1,69500 <isp_info_show.isra.1+0x41c> */
-
-    sv0 = (uintptr_t *)&LC12;
-
+    /* asm: 69390: beql val0,val1: branch likely, the delay slot (high half of &LC12) runs only when taken */
+    if (val0 == val1) {
+        sv0 = (uintptr_t *)&LC12;
+        goto isp_info_show_isra_10x4d0;
+    }
     sv0 = (uintptr_t *)&LC26;
     goto isp_info_show_isra_10x4c0;
 
@@ -82521,10 +82528,11 @@ isp_info_show_isra_10x2bc:
                 val1 = 12803;
                 if (_bc_v0_86) { goto isp_info_show_isra_10x418; }
 
-                /* asm: 693e4:	50430049 	beql	val0,val1,6950c <isp_info_show.isra.1+0x428> */
-
-                sv0 = (uintptr_t *)&LC13;
-
+                /* asm: 693e4: beql val0,val1: branch likely, the delay slot (high half of &LC13) runs only when taken */
+                if (val0 == val1) {
+                    sv0 = (uintptr_t *)&LC13;
+                    goto isp_info_show_isra_10x4d0;
+                }
                 sv0 = (uintptr_t *)&LC26;
                 goto isp_info_show_isra_10x4c0;
 
@@ -82584,10 +82592,11 @@ isp_info_show_isra_10x2bc:
         val0 = val0 < 13059;
         if (_bc_v0_104) { goto isp_info_show_isra_10x418; }
 
-        /* asm: 69468:	54400025 	bnezl	val0,69500 <isp_info_show.isra.1+0x41c> */
-
-        sv0 = (uintptr_t *)&LC12;
-
+        /* asm: 69468: bnezl val0: branch likely, the delay slot (high half of &LC12) runs only when taken */
+        if (val0 != 0) {
+            sv0 = (uintptr_t *)&LC12;
+            goto isp_info_show_isra_10x4d0;
+        }
         sv0 = (uintptr_t *)&LC13;
         goto isp_info_show_isra_10x428;
 
@@ -82599,10 +82608,11 @@ isp_info_show_isra_10x2bc:
     if (_bc_v0_109) { goto isp_info_show_isra_10x448; }
 
 isp_info_show_isra_10x3a0:
-    /* asm: 69484:	54400027 	bnezl	val0,69524 <isp_info_show.isra.1+0x440> */
-
-    sv0 = (uintptr_t *)&LC15;
-
+    /* asm: 69484: bnezl val0: branch likely, the delay slot (high half of &LC15) runs only when taken */
+    if (val0 != 0) {
+        sv0 = (uintptr_t *)&LC15;
+        goto isp_info_show_isra_10x4d0;
+    }
     sv0 = (uintptr_t *)&LC17;
     goto isp_info_show_isra_10x458;
 
@@ -82622,10 +82632,11 @@ isp_info_show_isra_10x3b0:
     if (_bc_v0_116) { goto isp_info_show_isra_10x478; }
 
 isp_info_show_isra_10x3cc:
-    /* asm: 694b0:	54400028 	bnezl	val0,69554 <isp_info_show.isra.1+0x470> */
-
-    sv0 = (uintptr_t *)&LC19;
-
+    /* asm: 694b0: bnezl val0: branch likely, the delay slot (high half of &LC19) runs only when taken */
+    if (val0 != 0) {
+        sv0 = (uintptr_t *)&LC19;
+        goto isp_info_show_isra_10x4d0;
+    }
     sv0 = (uintptr_t *)&LC21;
     goto isp_info_show_isra_10x488;
 
@@ -82641,10 +82652,11 @@ isp_info_show_isra_10x3dc:
     if (_bc_v1_122) { goto isp_info_show_isra_10x49c; }
 
 isp_info_show_isra_10x3f0:
-    /* asm: 694d4:	50430031 	beql	val0,val1,6959c <isp_info_show.isra.1+0x4b8> */
-
-    sv0 = (uintptr_t *)&LC25;
-
+    /* asm: 694d4: beql val0,val1: branch likely, the delay slot (high half of &LC25) runs only when taken */
+    if (val0 == val1) {
+        sv0 = (uintptr_t *)&LC25;
+        goto isp_info_show_isra_10x4d0;
+    }
     sv0 = (uintptr_t *)&LC26;
     goto isp_info_show_isra_10x4c0;
 
@@ -82779,12 +82791,11 @@ isp_info_show_isra_10x4d0:
 
     val1 = 1;
 
-    /* asm: 69674:	54430004 	bnel	val0,val1,69688 <isp_info_show.isra.1+0x5a4> */
-
-    direction = (uint32_t *)&LC28;
-    direction = (uint32_t *)&LC27;
-
-    direction = (uint32_t *)&LC27;
+    /* asm: 69674: bnel val0,val1: branch likely, the delay slot (high half of &LC28) runs only when taken */
+    if (val0 != val1)
+        direction = (uint32_t *)&LC28;
+    else
+        direction = (uint32_t *)&LC27;
     goto isp_info_show_isra_10x5a8;
 
 isp_info_show_isra_10x5a8:
@@ -82793,12 +82804,11 @@ isp_info_show_isra_10x5a8:
     val1 = *(uint32_t *)((char *)sv3 + 384);
     val0 = 1;
 
-    /* asm: 696a4:	54620004 	bnel	val1,val0,696b8 <isp_info_show.isra.1+0x5d4> */
-
-    direction = (uint32_t *)&LC30;
-    direction = (uint32_t *)&LC29;
-
-    direction = (uint32_t *)&LC29;
+    /* asm: 696a4: bnel val1,val0: branch likely, the delay slot (high half of &LC30) runs only when taken */
+    if (val1 != val0)
+        direction = (uint32_t *)&LC30;
+    else
+        direction = (uint32_t *)&LC29;
     goto isp_info_show_isra_10x5d8;
 
 isp_info_show_isra_10x5d8:
@@ -82864,24 +82874,22 @@ isp_info_show_isra_10x5d8:
     val1 = *(uint32_t *)((char *)sv3 + 372);
     val0 = 1;
 
-    /* asm: 69910:	54620004 	bnel	val1,val0,69924 <isp_info_show.isra.1+0x840> */
-
-    direction = (uint32_t *)&LC30;
-    direction = (uint32_t *)&LC29;
-
-    direction = (uint32_t *)&LC29;
+    /* asm: 69910: bnel val1,val0: branch likely, the delay slot (high half of &LC30) runs only when taken */
+    if (val1 != val0)
+        direction = (uint32_t *)&LC30;
+    else
+        direction = (uint32_t *)&LC29;
     goto isp_info_show_isra_10x844;
 
 isp_info_show_isra_10x844:
     val1 = *(uint32_t *)((char *)sv3 + 364);
     val0 = 1;
 
-    /* asm: 69930:	54620004 	bnel	val1,val0,69944 <isp_info_show.isra.1+0x860> */
-
-    result = (uint32_t *)&LC30;
-    result = (uint32_t *)&LC29;
-
-    result = (uint32_t *)&LC29;
+    /* asm: 69930: bnel val1,val0: branch likely, the delay slot (high half of &LC30) runs only when taken */
+    if (val1 != val0)
+        result = (uint32_t *)&LC30;
+    else
+        result = (uint32_t *)&LC29;
     goto isp_info_show_isra_10x864;
 
 isp_info_show_isra_10x864:
