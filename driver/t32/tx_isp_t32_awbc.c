@@ -182,10 +182,24 @@ static void awbc_diag_rec(int rc, const struct t32_awb_lgdiag *ld)
  * still gate (t32_awb_lg_gate) returns early on every frame and the gains freeze half way (ring: rc 1, lg_cnt_a 1,
  * gains 456 / 584 for 45 s, grey dE00 9).  Whether it freezes depends on frame noise: the vendor port behaves the same.
  * With awb_recover = N: after N AWB frames in a row that left at the gate while lg_cnt_a != 0, lg_calm is cleared
- * once (the next frame runs the detection and the smoother continues); also after N frames held by apply path 2 while
+ * once if the transition is a real CT jump (awbc_recover_far); also after N frames held by apply path 2 while
  * the zone means stayed > T32_AWB_RECOVER_THR away from the means of the last gain change, the history is restarted.
  */
-#define T32_AWB_RECOVER_THR 16U
+#define T32_AWB_RECOVER_THR 24U
+/*
+ * Box 2026-12-11 (r1211d): a release on every frozen transition also let small luma-driven retargets through during a
+ * slow dimming sweep (excursion 9.5 % vs the frozen vendor 6.9 %).  A release now needs a real CT jump: the smoother's
+ * target (par lg_gr / lg_gb) at least 1/8 (12.5 %) of the target away from the gains it holds (par wb_r / wb_b); the
+ * 2026-12-11 freezes were 30-60 % away (wb 224 / 300 vs target ~172 / 396).
+ */
+static int awbc_recover_far(void)
+{
+	const struct t32_awb_par *par = ai.a.par;
+	u32 dr = par->lg_gr > par->wb_r ? par->lg_gr - par->wb_r : par->wb_r - par->lg_gr;
+	u32 db = par->lg_gb > par->wb_b ? par->lg_gb - par->wb_b : par->wb_b - par->lg_gb;
+
+	return (dr + db) * 8 >= par->lg_gr + par->lg_gb;
+}
 static u16 rec_ref_r, rec_ref_b;
 static unsigned int rec_cnt, rec_gate, rec_armed;
 static void awbc_recover(int rc)
@@ -200,7 +214,7 @@ static void awbc_recover(int rc)
 	}
 	if (proc.rc == 1) {	/* left at the still gate */
 		rec_cnt = 0;
-		if (!ai.a.par->lg_cnt_a) {
+		if (!ai.a.par->lg_cnt_a || !awbc_recover_far()) {	/* no transition, or only a small one (dimming drift) */
 			rec_gate = 0;
 			return;
 		}
