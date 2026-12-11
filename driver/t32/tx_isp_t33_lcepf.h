@@ -289,6 +289,14 @@ static inline void t33_lcepf_stat(struct t33_lce_pf *c, const u8 *b)
 }
 
 /*
+ * The LSF histogram buffer (b): 32 global u16 bins, then the 288 x 32 zone
+ * bins.  The statistics section (s) has the temporal blend words.
+ */
+#define T33_LCEPF_ZONE_HIST_OFF	0x40U		/* first zone bin after the global ones */
+#define T33_LCEPF_SEC_BLEND	0x354U		/* 1: blend with the previous histograms */
+#define T33_LCEPF_SEC_WEIGHT	0x356U		/* weight of the new histograms, of 128 */
+
+/*
  * tisp_lce_get_hist_data: the LSF buffer (0x4840 bytes).  dataout 0: the
  * global histogram (32 u16) and 288 x 32 u16 zone histograms (15 bits),
  * blended with the previous ones when sec u16 0x354 == 1 (weight sec u16
@@ -296,7 +304,7 @@ static inline void t33_lcepf_stat(struct t33_lce_pf *c, const u8 *b)
  */
 static inline void t33_lcepf_hist(struct t33_lce_pf *c, const u8 *s, const u8 *b, u32 dataout)
 {
-	u32 sm = t32_tp_le16(s + 0x356), i;
+	u32 sm = t32_tp_le16(s + T33_LCEPF_SEC_WEIGHT), i;
 	int om = 0x80 - (int)sm;
 
 	memset(c->lsfcur, 0, sizeof(c->lsfcur));
@@ -309,8 +317,8 @@ static inline void t33_lcepf_hist(struct t33_lce_pf *c, const u8 *s, const u8 *b
 	for (i = 0; i < 32; i++)
 		c->lsfgl[i] = (u16)(t32_tp_le16(b + 2 * i) & 0x7fff);
 	for (i = 0; i < T33_LCEPF_ZONES * 32; i++)
-		c->hist[i] = (u16)(t32_tp_le16(b + 0x40 + 2 * i) & 0x7fff);
-	if (t32_tp_le16(s + 0x354) != 1)
+		c->hist[i] = (u16)(t32_tp_le16(b + T33_LCEPF_ZONE_HIST_OFF + 2 * i) & 0x7fff);
+	if (t32_tp_le16(s + T33_LCEPF_SEC_BLEND) != 1)
 		return;
 	for (i = 0; i < T33_LCEPF_ZONES * 32; i++)
 		c->hist[i] = (u16)((int)((u32)c->hist[i] * sm + (u32)c->prev[i] * (u32)om + 0x40) >> 7);

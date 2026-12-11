@@ -730,19 +730,28 @@ static int t33_g14c_irq(u32 ch, u32 id, int (*fn)(void))
  * lib_tisp_init's tisp_bcsh_init (channel 0) on section 19 (copied into its tparamsP slot t33_bcsh_sec) and its CT
  * knots lut (lutbytes; the init's interp_by_ct).  A section the old builder refused stays refused (BCSH off).  The
  * init's tispBcshRefresh = 1 is the stream-on mark of T33_INIT_REFRESH, cleared as for the other blocks.
+ *
+ * Section 19 words used here; one knot is the colour temperature and the 3 x 3 matrix.
  */
+#define T33_BCSH_SEC_MODE	0x4a2	/* interp_by_ct mode: 0 identity, 1 knots, 2 matrix */
+#define T33_BCSH_SEC_KNOTS	0x4bf	/* number of CT knots in the payload */
+#define T33_BCSH_KNOT_BYTES	40U	/* colour temperature + 3 x 3 matrix */
+#define T33_BCSH_SEC_TP_OFF	0x8b78U	/* t33_bcsh_sec is tparamsP + this */
+
 static void t33_g14c_bcsh_init(const u8 *sec, const u8 *lut, u32 lutbytes)
 {
 	unsigned long flags;
 
 	bcsh_para[0] = NULL;
-	if (t33_le32(sec) != T33_BCSH_ID || sec[0x4a2] > 2 ||
-	    (sec[0x4a2] == 1 && (!sec[0x4bf] || lutbytes < sec[0x4bf] * 40U)) || !t33_mod_buf(T33_MOD_BCSH))
+	if (t33_le32(sec) != T33_BCSH_ID || sec[T33_BCSH_SEC_MODE] > 2 ||
+	    (sec[T33_BCSH_SEC_MODE] == 1 &&
+	     (!sec[T33_BCSH_SEC_KNOTS] || lutbytes < sec[T33_BCSH_SEC_KNOTS] * T33_BCSH_KNOT_BYTES)) ||
+	    !t33_mod_buf(T33_MOD_BCSH))
 		return;
 	local_irq_save(flags);
 	memcpy(t33_bcsh_sec, sec, T33_BCSH_SEC_BYTES);
 	memcpy(bcsh_ap, t33_bcsh_ap_def, sizeof(bcsh_ap));
-	t33_g14c_tp[0] = t33_bcsh_sec - 0x8b78;
+	t33_g14c_tp[0] = t33_bcsh_sec - T33_BCSH_SEC_TP_OFF;
 	t33_g14c_lut = lut;
 	t33_bcshN_init(0, (const u8 *)t33_st_isp_init_par_mode);
 	t33_g14c_lut = NULL;

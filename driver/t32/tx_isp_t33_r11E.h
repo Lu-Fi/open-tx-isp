@@ -163,18 +163,18 @@ static inline u32 t33_g_module_control(u32 ch, u32 *out)
 /* tisp_s_module_control: returns the reg_trig result when MDNS (bit 12) changed, else the set_bypass result */
 static inline int t33_s_module_control(u32 ch, u32 en)
 {
-	u32 s1 = ch & 0xff, v = tisp_top_get_bypass(s1), chg = en ^ v;
-	u32 nv = (en & 0x3fffff) | (v & 0xffc00000);
-	int r;
+	u32 ch_id = ch & 0xff, v = tisp_top_get_bypass(ch_id), chg = en ^ v;
+	u32 bypass = (en & 0x3fffff) | (v & 0xffc00000);
+	int ret;
 
 	if (chg & 0x1000)
 		tisp_mdns_start(ch);
 	if (chg & 0x820)
 		tisp_lce_top_change_state(ch);
-	r = tisp_top_set_bypass(s1, nv);
+	ret = tisp_top_set_bypass(ch_id, bypass);
 	if (chg & 0x1000)
-		return tisp_mdns_t33_reg_trig(s1);
-	return r;
+		return tisp_mdns_t33_reg_trig(ch_id);
+	return ret;
 }
 
 /* tisp_g_csccr_mode */

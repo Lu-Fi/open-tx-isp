@@ -360,29 +360,49 @@ static inline void t33_awb_hw_slots(const u8 *aux, u8 *slot, u32 *val)
 /*
  * tisp_awb_set_regional_threshold and tisp_awb_set_lum_th_freq (T33) on
  * the context, at the AWB interpolation point st->tgain (T33 st 0x10434):
- * the threshold rows of the section into par 0xcb4.. / 0xcc4.. and the
- * ct_detect limits st 0x9468.. (lim_a / lim_b, offsets equal to the T32
- * port's); the list 29 words they give are t33_awb_tg_slots.  The vendor
- * runs both from tisp_awb_set_hardware_param at init (tgain 0x400) and
- * from tisp_awb_tgain_update (AE event 4).  Unlike the T32 there is no
- * luma override (e16c4) and no freeze check on the luma words.
+ * the threshold rows of the section into par + T33_AWB_TH_DST and the
+ * ct_detect limits st->lim_a / st->lim_b (struct t32_awb_state: the first
+ * three and the last four words of each); the list 29 words they give are
+ * t33_awb_tg_slots.  The vendor runs both from
+ * tisp_awb_set_hardware_param at init (tgain 0x400) and from
+ * tisp_awb_tgain_update (AE event 4).  Unlike the T32 there is no luma
+ * override (e16c4) and no freeze check on the luma words.
  */
+enum {
+	T33_AWB_TH_DST = 0x0cb4,	/* section: eight threshold words, 2 bytes apart */
+	T33_AWB_TH_SRC = 0x11ec,	/* section: first interpolation table, 0x16 bytes per row */
+	T33_AWB_TH_ROW = 0x16,
+	T33_AWB_LIM_A = offsetof(struct t32_awb_state, lim_a),	/* state lim_a[0] */
+	T33_AWB_LIM_B = offsetof(struct t32_awb_state, lim_b),	/* state lim_b[0] */
+	T33_AWB_LIM_WORD = 2,		/* sizeof(u16): next lim_a / lim_b word */
+	T33_AWB_LIM_A_SRC = 0x147a,	/* section: interpolated lim_a rows, 0x16 bytes per row */
+	T33_AWB_LIM_B_SRC = 0x1556,	/* ... and the lim_b rows */
+	T33_AWB_LIM_A_CP = 0x0dac,	/* section: the four lim_a[3..6] words */
+	T33_AWB_LIM_B_CP = 0x0db4,	/* ... and lim_b[3..6] */
+	T33_AWB_LIM_A_CP_ST = T33_AWB_LIM_A + 3 * T33_AWB_LIM_WORD,	/* state lim_a[3] */
+	T33_AWB_LIM_B_CP_ST = T33_AWB_LIM_B + 3 * T33_AWB_LIM_WORD,	/* state lim_b[3] */
+};
+
 static inline void t33_awb_regional_threshold(struct t32_awb *a)
 {
 	static const u16 st_ip[6][2] = {
-		{ 0x9468, 0x147a }, { 0x946a, 0x1490 }, { 0x946c, 0x14a6 },
-		{ 0x947c, 0x1556 }, { 0x947e, 0x156c }, { 0x9480, 0x1582 },
+		{ T33_AWB_LIM_A, T33_AWB_LIM_A_SRC },
+		{ T33_AWB_LIM_A + T33_AWB_LIM_WORD, T33_AWB_LIM_A_SRC + T33_AWB_TH_ROW },
+		{ T33_AWB_LIM_A + 2 * T33_AWB_LIM_WORD, T33_AWB_LIM_A_SRC + 2 * T33_AWB_TH_ROW },
+		{ T33_AWB_LIM_B, T33_AWB_LIM_B_SRC },
+		{ T33_AWB_LIM_B + T33_AWB_LIM_WORD, T33_AWB_LIM_B_SRC + T33_AWB_TH_ROW },
+		{ T33_AWB_LIM_B + 2 * T33_AWB_LIM_WORD, T33_AWB_LIM_B_SRC + 2 * T33_AWB_TH_ROW },
 	};
 	u8 *par = a->par->raw, *st = a->st->raw;
-	u32 g = a->st->tgain, i = g >> 16, f = g & 0xffff, k;
+	u32 gain = a->st->tgain, i = gain >> 16, f = gain & 0xffff, k;
 
 	for (k = 0; k < 8; k++)
-		t32_tp_put16(par + 0xcb4 + 2 * k, t32_tp_intp_u16(i, f, par + 0x11ec + 0x16 * k));
+		t32_tp_put16(par + T33_AWB_TH_DST + 2 * k, t32_tp_intp_u16(i, f, par + T33_AWB_TH_SRC + T33_AWB_TH_ROW * k));
 	for (k = 0; k < 6; k++)
 		t32_tp_put16(st + st_ip[k][0], t32_tp_intp_u16(i, f, par + st_ip[k][1]));
 	for (k = 0; k < 4; k++) {
-		t32_tp_put16(st + 0x946e + 2 * k, t32_st16(par, 0xdac + 2 * k));
-		t32_tp_put16(st + 0x9482 + 2 * k, t32_st16(par, 0xdb4 + 2 * k));
+		t32_tp_put16(st + T33_AWB_LIM_A_CP_ST + 2 * k, t32_st16(par, T33_AWB_LIM_A_CP + 2 * k));
+		t32_tp_put16(st + T33_AWB_LIM_B_CP_ST + 2 * k, t32_st16(par, T33_AWB_LIM_B_CP + 2 * k));
 	}
 }
 

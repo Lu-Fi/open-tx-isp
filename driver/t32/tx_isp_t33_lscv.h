@@ -24,29 +24,64 @@ struct t33_lsc_vblk {
 	u32 blk[0xc4 / 4], par[8], mi[0x34 / 4], w3[3];
 };
 
-/* tisp_lsc_interp_by_ct(ch, ct, 1) on block v: m holds the planes / CTs, tab the bin's CT tables */
-static inline void t33_lsc_ct_info(u32 *v, struct t33_lsc *m, const u8 *tab, u32 ct)
+/* the vendor's 0x34-byte LSC mesh info (word 2 of the lsc_para block) */
+struct t33_lsc_mi {
+	u32 cells;	/* 0x00 */
+	u32 stride;	/* 0x04 */
+	u8 rem_h;	/* 0x08 */
+	u8 rem_w;	/* 0x09 */
+	u8 rows;	/* 0x0a */
+	u8 cols;	/* 0x0b */
+	u32 pad0;	/* 0x0c */
+	u8 str_ct;	/* 0x10 */
+	u8 pad1;	/* 0x11 */
+	u8 str;		/* 0x12 */
+	u8 str_last;	/* 0x13 */
+	u8 shift;	/* 0x14 */
+	u8 valid;	/* 0x15 */
+	u16 pad2;	/* 0x16 */
+	u32 ct;		/* 0x18: the table CTs (m->ct) */
+	u32 pl[6];	/* 0x1c: the six planes (m->pl) */
+};
+
+/* the vendor's 0x20-byte LSC parameters (word 1 of the lsc_para block) */
+struct t33_lsc_par {
+	u32 height;	/* 0x00 */
+	u32 width;	/* 0x04 */
+	u32 ct;		/* 0x08 */
+	u32 ct_zone;	/* 0x0c: the t33_lsc_ct_part result */
+	u32 pad;	/* 0x10 */
+	u32 gain;	/* 0x14 */
+};
+
+/* the section bytes the CT step reads */
+#define T33_LSC_SEC_CT_HYST	0x28	/* u16 hysteresis of every CT table */
+#define T33_LSC_SEC_SHIFT	0x5b	/* mesh shift */
+#define T33_LSC_SEC_TABLES	0x94	/* number of CT tables */
+
+/* tisp_lsc_interp_by_ct(ch, ct, 1) on block blk: m holds the planes / CTs, tab the bin's CT tables */
+static inline void t33_lsc_ct_info(u32 *blk, struct t33_lsc *m, const u8 *tab, u32 ct)
 {
-	u32 *pa = (u32 *)(unsigned long)v[1];
-	const u8 *s = (const u8 *)(unsigned long)v[0];
-	u8 *mi = (u8 *)(unsigned long)v[2];
+	struct t33_lsc_par *par = (struct t33_lsc_par *)(unsigned long)blk[1];
+	struct t33_lsc_mi *mi = (struct t33_lsc_mi *)(unsigned long)blk[2];
+	const u8 *sec = (const u8 *)(unsigned long)blk[0];
 
 	ct &= 0xffff;
-	mi[0x14] = s[0x5b];
-	m->cells = t33_le32(mi);
-	m->stride = t33_le32(mi + 4);
-	m->rem_h = mi[8];
-	m->rem_w = mi[9];
-	m->rows = mi[10];
-	m->cols = mi[11];
-	m->str_ct = mi[0x10];
-	m->str = mi[0x12];
-	m->shift = mi[0x14];
-	m->valid = mi[0x15];
-	pa[2] = ct;
-	pa[3] = t33_lsc_ct_part(ct, s[0x94], m->ct, s + 0x28);
-	t33_lsc_ct(m, s, tab, ct, (u8 *)(unsigned long)v[4]);
-	mi[0x13] = m->str_last;
+	mi->shift = sec[T33_LSC_SEC_SHIFT];
+	m->cells = t33_le32((const u8 *)mi);
+	m->stride = t33_le32((const u8 *)mi + 4);
+	m->rem_h = mi->rem_h;
+	m->rem_w = mi->rem_w;
+	m->rows = mi->rows;
+	m->cols = mi->cols;
+	m->str_ct = mi->str_ct;
+	m->str = mi->str;
+	m->shift = mi->shift;
+	m->valid = mi->valid;
+	par->ct = ct;
+	par->ct_zone = t33_lsc_ct_part(ct, sec[T33_LSC_SEC_TABLES], m->ct, sec + T33_LSC_SEC_CT_HYST);
+	t33_lsc_ct(m, sec, tab, ct, (u8 *)(unsigned long)blk[4]);
+	mi->str_last = m->str_last;
 }
 
 /*

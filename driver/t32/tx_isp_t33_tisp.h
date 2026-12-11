@@ -28,7 +28,7 @@ struct t33_tisp_cnt {
 	u32 dma[2];				/* g_dmaInfo: 0x300b8 bit 4 (wdma) / 5 (rdma) */
 	u32 trig[4];				/* g_rcfg_trig_start_cnt (lib_tisp_rcfg_cfg_trig) */
 	u32 vic_err[2];				/* vic_error_count: status bits 9..27 */
-	u32 vic[2][29];				/* stVicCacheAttr counters (+8: bits 0..5, +0x28 dma, +0x38 bits 9..23) */
+	u32 vic[2][29];				/* stVicCacheAttr counters: status bits 0..5, the DMA done bits, bits 9..23 */
 };
 
 extern struct t33_tisp_cnt t33_tisp_cnt;
@@ -46,8 +46,19 @@ static inline void t33_tisp_bits(u32 *c, u32 v)
 	}
 }
 
-/* lib_tisp_intp_handler + lib_tisp_intp_process counting, from the words our ISR read */
-static inline void t33_tisp_count_isp(u32 sta, u32 done, u32 err, u32 msca, u32 s3, u32 rc0, u32 rc1)
+/* the status bits whose events the counters below take */
+#define T33_TISP_STA_FRAME	0x1U		/* frame end */
+#define T33_TISP_DMA_WDMA	0x10U		/* int3 status: write DMA done */
+#define T33_TISP_DMA_RDMA	0x20U		/* int3 status: read DMA done */
+
+/*
+ * lib_tisp_intp_handler + lib_tisp_intp_process counting, from the words our
+ * ISR read: sta / done = the frame / channel done status, err = the error
+ * status, msca = the MSCA done status, dma_info = the int3 status (g_dmaInfo),
+ * rcfg0 / rcfg1 = the int5 / int4 status (g_intpRcfg0 / g_intpRcfg1).
+ */
+static inline void t33_tisp_count_isp(u32 sta, u32 done, u32 err, u32 msca,
+				      u32 dma_info, u32 rcfg0, u32 rcfg1)
 {
 	struct t33_tisp_cnt *c = &t33_tisp_cnt;
 
@@ -56,38 +67,48 @@ static inline void t33_tisp_count_isp(u32 sta, u32 done, u32 err, u32 msca, u32 
 		c->err_value = err;
 		t33_tisp_bits(c->err, err);
 	}
-	t33_tisp_bits(c->rcfg0, rc0);
-	t33_tisp_bits(c->rcfg1, rc1);
+	t33_tisp_bits(c->rcfg0, rcfg0);
+	t33_tisp_bits(c->rcfg1, rcfg1);
 	t33_tisp_bits(c->back0, msca);
 	t33_tisp_bits(c->comm1, done);
-	if (sta & 1)
+	if (sta & T33_TISP_STA_FRAME)
 		c->frame_num++;
-	if (s3 & 0x10)
+	if (dma_info & T33_TISP_DMA_WDMA)
 		c->dma[0]++;
-	if (s3 & 0x20)
+	if (dma_info & T33_TISP_DMA_RDMA)
 		c->dma[1]++;
 	t33_tisp_bits(c->stat, sta & T33_TISP_STAT_BITS);
 }
 
-/* lib_tisp_vic_intp_handle counting of one VIC (status 0x1e0 / 0x1e4) */
-static inline void t33_tisp_count_vic(unsigned int n, u32 s0, u32 s1)
-{
-	u32 *v = t33_tisp_cnt.vic[n];
-	unsigned int i;
+/*
+ * t33_tisp_cnt.vic[] slots: the six status bits 0..5 start at slot 0, the four
+ * DMA done bits of the second status word at slot 8, the fifteen error
+ * sources (status bits 9..23) at slot 12.
+ */
+enum {
+	T33_VIC_CNT_DMA = 8,
+	T33_VIC_CNT_ERR = 12,
+};
 
-	if (s0 & 0x1ff)
-		for (i = 0; i < 6; i++)
-			if (s0 & (1U << i))
-				v[i]++;			/* +8 + 4 i */
-	if (s0 & 0xfffffe00U)
-		for (i = 0; i < 15; i++)
-			if (s0 & (1U << (9 + i)))
-				v[12 + i]++;		/* +0x38 + 4 i */
-	if (s0 & 0x0ffffe00U)
-		t33_tisp_cnt.vic_err[n]++;
-	for (i = 0; i < 4; i++)
-		if (s1 & (1U << i))
-			v[8 + i]++;			/* +0x28 + 4 i */
+/* lib_tisp_vic_intp_handle counting of one VIC (status 0x1e0 / 0x1e4) */
+static inline void t33_tisp_count_vic(unsigned int vic, u32 st, u32 dma)
+{
+	u32 *cnt = t33_tisp_cnt.vic[vic];
+	unsigned int b;
+
+	if (st & 0x1ff)
+		for (b = 0; b < 6; b++)
+			if (st & (1U << b))
+				cnt[b]++;
+	if (st & 0xfffffe00U)
+		for (b = 0; b < 15; b++)
+			if (st & (1U << (9 + b)))
+				cnt[T33_VIC_CNT_ERR + b]++;
+	if (st & 0x0ffffe00U)
+		t33_tisp_cnt.vic_err[vic]++;
+	for (b = 0; b < 4; b++)
+		if (dma & (1U << b))
+			cnt[T33_VIC_CNT_DMA + b]++;
 }
 
 /* the picture data of the debug view, set at the front end init (tisp_isp_par_in_info / VIC info) */

@@ -33,10 +33,13 @@ static inline u32 t33_csc_reg(u8 cfg, u32 slot, u32 addr)
 	return cfg ? slot : addr;
 }
 
-/* tisp_t33_csc_write_reg: cp = the working block, cfg = cscCfgMode, refresh = tispCscRefresh; returns 0 */
-static inline int t33_csc_write_reg(u32 a0, const u8 *cp, u8 cfg, u8 *refresh, const struct t33_csc_ops *ops)
+/*
+ * tisp_t33_csc_write_reg: ch_id = the channel argument, cp = the working block,
+ * cfg = cscCfgMode, refresh = tispCscRefresh; returns 0.
+ */
+static inline int t33_csc_write_reg(u32 ch_id, const u8 *cp, u8 cfg, u8 *refresh, const struct t33_csc_ops *ops)
 {
-	u32 ch = a0 & 0xff;
+	u32 ch = ch_id & 0xff;
 
 	ops->reg_write(ch, T33_CSC_ID, t33_csc_reg(cfg, 3, 0xb040),
 		       (cp[1] & 7U) << 4 | (cp[2] & 7U) << 8 | (cp[0] & 1U) | (t33_csc_le16(cp + 4) & 0x1ff) << 16);

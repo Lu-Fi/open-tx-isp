@@ -173,6 +173,34 @@ static void t33_tisp_ldc(struct seq_file *m)
 	seq_printf(m, "%6d%6d\n", done, err);
 }
 
+/*
+ * stTopPar bypass bytes t33_tisp_top prints, in the order of its two rows:
+ * the ten modules of the first row, the ten of the second, then RDNS.
+ */
+enum {
+	T33_TISP_TOP_DPC = 0x0c,
+	T33_TISP_TOP_BLC,
+	T33_TISP_TOP_DG,
+	T33_TISP_TOP_LSC,
+	T33_TISP_TOP_AWBG,
+	T33_TISP_TOP_TMO,
+	T33_TISP_TOP_DMSC,
+	T33_TISP_TOP_CCM,
+	T33_TISP_TOP_GAMMA,
+	T33_TISP_TOP_DEFOG,
+	T33_TISP_TOP_CSC,
+	T33_TISP_TOP_LCE,
+	T33_TISP_TOP_MDNS,
+	T33_TISP_TOP_YDNS,
+	T33_TISP_TOP_BCSH,
+	T33_TISP_TOP_CLM,
+	T33_TISP_TOP_YSP,
+	T33_TISP_TOP_SDNS,
+	T33_TISP_TOP_CDNS,
+	T33_TISP_TOP_CSCCR,
+	T33_TISP_TOP_RDNS = 0x23,
+};
+
 /* tisp_isp_top_debug_info: the bypass bytes of stTopPar */
 static void t33_tisp_top(struct seq_file *m)
 {
@@ -184,12 +212,15 @@ static void t33_tisp_top(struct seq_file *m)
 	seq_printf(m, STARS32 " S%d BYPASS INFO ******************************************\n", 0);
 	seq_printf(m, "%6s%6s%6s%6s%6s%6s%6s%6s%6s%6s\n", "DPC", "BLC", "DG", "LSC", "AWBG", "TMO", "DMSC",
 		   "CCM", "GAMMA", "DEFOG");
-	seq_printf(m, "%6d%6d%6d%6d%6d%6d%6d%6d%6d%6d\n", t[0xc], t[0xd], t[0xe], t[0xf], t[0x10], t[0x11],
-		   t[0x12], t[0x13], t[0x14], t[0x15]);
+	seq_printf(m, "%6d%6d%6d%6d%6d%6d%6d%6d%6d%6d\n", t[T33_TISP_TOP_DPC], t[T33_TISP_TOP_BLC],
+		   t[T33_TISP_TOP_DG], t[T33_TISP_TOP_LSC], t[T33_TISP_TOP_AWBG], t[T33_TISP_TOP_TMO],
+		   t[T33_TISP_TOP_DMSC], t[T33_TISP_TOP_CCM], t[T33_TISP_TOP_GAMMA], t[T33_TISP_TOP_DEFOG]);
 	seq_printf(m, "%6s%6s%6s%6s%6s%6s%6s%6s%6s%6s%6s\n", "CSC", "LCE", "MDNS", "YDNS", "BCSH", "CLM", "YSP",
 		   "SDNS", "CDNS", "CSCCR", "RDNS");
-	seq_printf(m, "%6d%6d%6d%6d%6d%6d%6d%6d%6d%6d%6d\n", t[0x16], t[0x17], t[0x18], t[0x19], t[0x1a],
-		   t[0x1b], t[0x1c], t[0x1d], t[0x1e], t[0x1f], t[0x23]);
+	seq_printf(m, "%6d%6d%6d%6d%6d%6d%6d%6d%6d%6d%6d\n", t[T33_TISP_TOP_CSC], t[T33_TISP_TOP_LCE],
+		   t[T33_TISP_TOP_MDNS], t[T33_TISP_TOP_YDNS], t[T33_TISP_TOP_BCSH], t[T33_TISP_TOP_CLM],
+		   t[T33_TISP_TOP_YSP], t[T33_TISP_TOP_SDNS], t[T33_TISP_TOP_CDNS], t[T33_TISP_TOP_CSCCR],
+		   t[T33_TISP_TOP_RDNS]);
 	seq_printf(m, "\n");
 }
 
