@@ -70,7 +70,7 @@ struct t32_awb_diagrec {
 	u32 d, gr, gb, wb_r, wb_b;
 };
 
-extern unsigned int awb_sat_bin, awb_diag;
+extern unsigned int awb_sat_bin, awb_diag, awb_recover, awb_recover_fired;
 void t32_awb_diag_push(const struct t32_awb_diagrec *r);
 
 #endif

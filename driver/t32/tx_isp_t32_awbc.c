@@ -175,6 +175,52 @@ static void awbc_diag_rec(int rc, const struct t32_awb_lgdiag *ld)
 	t32_awb_diag_push(&r);
 }
 
+/*
+ * openimp #1348 awb_recover (beyond vendor, default 0 = vendor): when the long algorithm ran (rc 0) but held the gains
+ * (apply path 2) for awb_recover AWB frames in a row while the zone means (st.avg[0] / [1]) stayed more than
+ * T32_AWB_RECOVER_THR away from the means of the last gain change, the history is restarted (lg_have = 0: the next
+ * frame takes its detection with window 1, t32_awb_lg_apply).  A gain change (paths 3 .. 6) re-arms the reference.
+ */
+#define T32_AWB_RECOVER_THR 16U
+static u16 rec_ref_r, rec_ref_b;
+static unsigned int rec_cnt, rec_armed;
+static void awbc_recover(int rc)
+{
+	unsigned int n = ACCESS_ONCE(awb_recover);
+	struct t32_awb_state *st = ai.a.st;
+	u32 dr, db;
+
+	if (!n || rc) {
+		rec_cnt = 0;
+		rec_armed = 0;
+		return;
+	}
+	if (!rec_armed || proc.rc != 0 || proc.path >= 3) {
+		if (!rec_armed || proc.path >= 3) {
+			rec_ref_r = st->avg[0];
+			rec_ref_b = st->avg[1];
+			rec_armed = 1;
+		}
+		rec_cnt = 0;
+		return;
+	}
+	if (proc.path != 2)
+		return;
+	dr = st->avg[0] > rec_ref_r ? st->avg[0] - rec_ref_r : rec_ref_r - st->avg[0];
+	db = st->avg[1] > rec_ref_b ? st->avg[1] - rec_ref_b : rec_ref_b - st->avg[1];
+	if (dr + db <= T32_AWB_RECOVER_THR) {
+		rec_cnt = 0;
+		return;
+	}
+	if (++rec_cnt < n)
+		return;
+	st->lg_have = 0;
+	rec_ref_r = st->avg[0];
+	rec_ref_b = st->avg[1];
+	rec_cnt = 0;
+	awb_recover_fired++;
+}
+
 static void awbc_work_fn(struct work_struct *w)
 {
 	unsigned int i;
@@ -205,6 +251,7 @@ static void awbc_work_fn(struct work_struct *w)
 	awb_sat_bin = ai.a.par->sat_mode;
 	if (unlikely(dg) && !(diag_frames++ % dg))
 		awbc_diag_rec(rc, &ldiag);
+	awbc_recover(rc);	/* openimp #1348, default off */
 	if (rc) {
 		t32_awbc_stats.refused++;	/* the vendor would read past one of its tables */
 		mutex_unlock(&awbc_lock);

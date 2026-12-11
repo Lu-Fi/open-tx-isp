@@ -6,7 +6,7 @@ d=${1:-$(dirname "$0")/../driver}
 if [ "$2" = --mutate ] || [ "$1" = --mutate ]; then
 	[ "$1" = --mutate ] && d=$(dirname "$0")/../driver
 	self=$0; n=0; bad=0
-	for m in 's/^unsigned int awb_sat_weight;/unsigned int awb_sat_weight = 1;/' ; do
+	for m in 's/^unsigned int awb_sat_weight;/unsigned int awb_sat_weight = 1;/' 's/^unsigned int awb_recover, awb_recover_fired;/unsigned int awb_recover = 25, awb_recover_fired;/' ; do
 		t=$(mktemp -d); cp -r "$d" "$t"/driver; sed -i "$m" "$t/driver/t32/tx_isp_t32_awb_plus.c"
 		n=$((n + 1)); sh "$self" "$t/driver" >/dev/null 2>&1; [ $? -eq 1 ] || { echo "mutation $n not caught"; bad=1; }; rm -rf "$t"
 	done
@@ -33,6 +33,8 @@ grep -q 't32_awb_plus_enter_wb(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save
 grep -q 't32_awb_plus_leave_wb(ai.a.par, satw_on, satw_save, &t32_awb_lg_sat_wb)' "$d/t32/tx_isp_t32_awbc.c" || no "leave_wb missing in t32"
 grep -q 't32_awb_lg_diag = NULL;' "$d/t32/tx_isp_t32_awbc.c" || no "diag pointer not cleared after the frame"
 grep -q '^unsigned int awb_diag;$' "$d/t32/tx_isp_t32_awb_plus.c" || no "awb_diag default is not 0"
+grep -q '^unsigned int awb_recover, awb_recover_fired;$' "$d/t32/tx_isp_t32_awb_plus.c" || no "awb_recover default is not 0"
+grep -q 'if (!n || rc) {' "$d/t32/tx_isp_t32_awbc.c" || no "awb_recover 0 does not leave the AWB alone"
 grep -q 'tx_isp_t32_awb_plus.o' "$d/t32/Kbuild" || no "T32 Kbuild"
 grep -q 'tx_isp_t33_awb_plus.o' "$d/t33/Kbuild" || no "T33 Kbuild"
 [ $fail -eq 0 ] && echo "check_t32_awb_plus_1341: ok"

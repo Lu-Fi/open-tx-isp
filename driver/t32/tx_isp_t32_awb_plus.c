@@ -19,6 +19,13 @@ unsigned int awb_sat_bin;
 module_param(awb_sat_bin, uint, 0444);
 MODULE_PARM_DESC(awb_sat_bin, "oimp_awb_plus: T32: read-only, the tuning bin's saturation weighting word (0 none, 1 min/max, 2 min/mean)");
 
+/* openimp #1348: restart the AWB history after a long hold while the scene colour moved (beyond vendor, default 0) */
+unsigned int awb_recover, awb_recover_fired;
+module_param(awb_recover, uint, 0644);
+MODULE_PARM_DESC(awb_recover, "oimp_awb_plus: T32: 0 = vendor (default); N = restart the AWB history after N AWB frames held while the zone means moved (beyond vendor)");
+module_param(awb_recover_fired, uint, 0444);
+MODULE_PARM_DESC(awb_recover_fired, "oimp_awb_plus: T32: times awb_recover restarted the AWB history (read-only)");
+
 /* openimp #1348: diagnostic ring of the AWB decision path (read-only for the AWB; default off) */
 #define T32_AWB_DIAG_N 40
 unsigned int awb_diag;
