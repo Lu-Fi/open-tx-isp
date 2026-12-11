@@ -47,6 +47,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   9.585 vs 9.59 %). awb_sat_weight 3 worse than OFF (dE00 10.6, sweep 56.8 %, r1211c); 4 / 5 on the awb_recover baseline
   (r1211f): equal on every row (dE00 1.47-1.49 / 3.28-3.35, sweep 8.6 / 9.0 %). gamma_ev_str: 15 % frame Y 109.6 vs 123.2, grey dE00 2.59 vs 1.99 (look change,
   no win shown). 0 oops, switches read back their defaults.
+## 2026-12-12: T32 isp-m0 prints the vendor ISP INFO block with the Ae / AWB / GIB items (openimp #1345, vendor-equal)
+
+- The vendor `tx-isp-t32.ko` `/proc/jz/isp/isp-m0` (`isp_info_show` 0xb5f0c, item word 0xfffffff7 via `isp_debug_infos`: system, sensor, base, bin, ae 0xb36e8, awb 0xb35c0, lsc, gib 0xb3498, err; box dump of the PRJ007 module ko 71bfc866) carries `AeIntegrationTime` / `AeAGain` / `AeIspDGain` / `ExposureValue`; the open T32 module printed only its status text, so the light-box ISP sampler got empty `it= ag= idg= el=` on the open stack.
+- Now the #659 ISP INFO block (`t33_info_show`) runs on T32 too; its Ae / AWB / GIB items are the oracle-checked printers of `tx_isp_t32_info.h` (AeShort* lines, TotalGainDbShort, GIB Short lines, vendor AWB global / weighted order) on the tuning getters (`t32_info_ae_awb_gib`, buffers cleared before each getter); GIB levels from the attached GIB block (`t32_pf_gib_get_blc`, `tisp_gib_api_get_blc`); Antiflicker from `tisp_g_antiflick` (frequency byte +4); no chans / msca rows in Debug Parameters (T32 vendor). Not printed (no open state): antiflicker step list, `ISP bin Info` (bin paths are libimp state here), non-zero `isp0 debug` counters.
+- Labels / order of the Ae / AWB / GIB items equal the vendor box dump line by line. T33 output unchanged.
+- Host: `t32_ispinfo_1345_check` (source guard + the printers on fake getters parsed with the sampler keys: it 1350 / again 32768 / ISP dgain 4096 / EV 172800; 2/2 mutations caught). Device proof owed (.136 in the light box).
 
 ## 2026-12-10: T32 AE frame as prompt as the vendor's hard-IRQ AE (openimp #1327, vendor-equal)
 

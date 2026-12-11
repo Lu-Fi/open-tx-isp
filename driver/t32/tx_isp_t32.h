@@ -343,6 +343,13 @@ int t32_ivdc_set_fmt(u8 *fmt);
 int t32_ivdc_reqbufs(u32 count);
 int t32_ivdc_fs_stream(int on);
 void t32_ivdc_show(struct seq_file *m);
+/* /proc/jz/isp/isp-m0 ISP INFO block (#659 T33, #1345 T32) */
+const u8 *t33_info_tuning(void);			/* #659 */
+u32 t33_hw_flip_mode(void);				/* #659 */
+u32 t32_fs_frames(int ch);				/* #659: tx_isp_t32_fs.c */
+void t32_info_ae_awb_gib(struct seq_file *m, u32 ch);	/* #1345: T32 Ae / AWB / GIB items, tx_isp_t32_tunblk.c */
+int t32_tx_os_tisp_g_antiflick(u32 ch, void *buf);	/* tx_isp_t32_tunctl.c */
+int t32_pf_gib_get_blc(void *blc);	/* #1345: tisp_gib_api_get_blc, tx_isp_t32_tisp.c */
 #ifdef TX_ISP_T33
 void t33_stats_show(struct seq_file *m);	/* tx_isp_t32_hw.c */
 void t33_tmo_oneshot(u32 op);	/* tx_isp_t32_hw.c: 0 disable, 1 enable, 2 tick (tisp_tmo_oneshot_*) */
@@ -368,10 +375,7 @@ void t33_aec_show(struct seq_file *m);
 void t33_aec_stat_err(u32 *zone, u32 *hist);		/* #659 */
 u32 t33_awbc_stat_err(void);				/* #659 */
 void t33_info_ae_awb(struct seq_file *m, u32 ch);	/* #659: tx_isp_t32_tunblk.c */
-const u8 *t33_info_tuning(void);			/* #659 */
 int t33_hw_info_gib(u16 *lv);				/* #659: tx_isp_t32_hw.c, 6 x u16 (vendor lib_tisp_g_blc) */
-u32 t33_hw_flip_mode(void);				/* #659 */
-u32 t32_fs_frames(int ch);				/* #659: tx_isp_t32_fs.c */
 int t33_aec_api_i9j(u32 ch, u32 which, void *buf);	/* tx_isp_t33_aec.c */
 bool t33_evq_queue(struct work_struct *w);	/* the vendor's tisp event thread: one ordered queue */
 void t33_evq_get(void);

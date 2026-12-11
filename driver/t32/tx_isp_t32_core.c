@@ -2071,7 +2071,6 @@ static struct miscdevice t32_ivdc_misc = {
 
 extern struct proc_dir_entry *jz_proc_mkdir(char *s);
 
-#ifdef TX_ISP_T33
 /*
  * openimp #659: the vendor "ISP INFO" block of /proc/jz/isp/isp-m0 (vendor tx-isp-t33.ko isp_info_show 0xfc8b4
  * with its default item word 0xfffffff7: isp_info_system 0xfbf24, isp_info_sensor 0xfb4e4, isp_info_base 0xfbb6c,
@@ -2083,6 +2082,15 @@ extern struct proc_dir_entry *jz_proc_mkdir(char *s);
  * channel state) count only in its debug mode and print 0, as here; "msca done S0" and "ISP debug CHn Done"
  * are the frame counts.  "ISP Memopt" is this driver's isp_memopt parameter (MDNS ratio in 1/1000); the
  * vendor prints its own memopt word (0x5 on the T33L).
+ *
+ * T32 (openimp #1345): the same block as the vendor tx-isp-t32.ko isp_info_show 0xb5f0c with the item word
+ * 0xfffffff7 (isp_debug_infos: 0 system, 1 sensor, 2 base, 8 bin, 9 ae, 10 awb, 11 lsc (prints nothing),
+ * 12 gib, 7 err); the Ae / AWB / GIB items are the oracle-checked printers of tx_isp_t32_info.h
+ * (isp_info_ae 0xb36e8 with the AeShort* lines, isp_info_awb 0xb35c0, isp_info_gib 0xb3498 with the GIB
+ * Short lines) on the tuning getters.  Not printed on T32 either: the antiflicker step list, "ISP bin Info"
+ * (the bin paths are libimp state on this stack, the open module has no lib_tisp_get_bin_path data) and
+ * "isp0 debug" (isp_info_err prints only non-zero error counters, which the open module does not keep).
+ * The T32 vendor has no chans / msca debug rows in the Debug Parameters part.
  */
 static const char *t33_info_bayer(u32 code)
 {
@@ -2102,7 +2110,9 @@ static void t33_info_show(struct seq_file *m)
 	const char *name = attr ? *(const char *const *)attr : NULL;
 	const u8 *tun;
 	u32 fps, vts, af[4] = { 0 }, i, fm;
+#ifdef TX_ISP_T33
 	u16 blc[6];
+#endif
 
 	seq_printf(m, "********************* ISP INFO Start *********************\n");
 	seq_printf(m, "**************** ISP Info ****************\n");
@@ -2146,12 +2156,21 @@ static void t33_info_show(struct seq_file *m)
 	for (i = 0; i < 3; i++)	/* vendor: the flip state of the same ISP three times */
 		seq_printf(m, "ISP FLIP MODE CH%d : %s\n", i,
 			   (fm & 3) == 3 ? "mirror and flip" : (fm & 1) ? "mirror" : (fm & 2) ? "flip" : "nomal");
+#ifdef TX_ISP_T33
 	t33_aec_api_i9j(0, 1, af);	/* tisp_g_antiflick: mode, frequency */
 	seq_printf(m, "Antiflicker : %s freq: %d\n", af[0] == 0 ? "disable" : af[0] == 2 ? "auto" : "normal",
 		   af[0] ? af[1] : 0);
+#else
+	t32_tx_os_tisp_g_antiflick(0, af);	/* T32 isp_info_base: mode word, frequency byte +4 */
+	seq_printf(m, "Antiflicker : %s freq: %d\n", af[0] == 0 ? "disable" : af[0] == 2 ? "auto" : "normal",
+		   af[0] ? ((const u8 *)af)[4] : 0);
+#endif
 	for (i = 0; i < 3; i++)
 		seq_printf(m, "ISP debug CH%d Done: %d\n", i, t32_fs_frames(i));
 
+#ifndef TX_ISP_T33
+	t32_info_ae_awb_gib(m, 0);	/* #1345 */
+#else
 	t33_info_ae_awb(m, 0);
 
 	seq_printf(m, "********* GIB Info *********\n");
@@ -2162,12 +2181,14 @@ static void t33_info_show(struct seq_file *m)
 	seq_printf(m, "GIB GB : %d\n", blc[3]);
 	seq_printf(m, "GIB B  : %d\n", blc[4]);
 	seq_printf(m, "GIB IR : %d\n", blc[5]);
+#endif
 params:
 	seq_printf(m, "********* Debug Parameters *********\n");
 	seq_printf(m, "Vinum:%d\n", 0);
 	seq_printf(m, "Debug Type:%d\n", 0);
 	seq_printf(m, "Items:0x%08x\n", 0xfffffff7);
 	seq_printf(m, "Interval:%d\n", 0);
+#ifdef TX_ISP_T33
 	{
 		static const char *const rows[5] = { "chans done cnt", "chans dq cnt", "chans buff cfg",
 						     "chans buff cnt", "chans buff null cnt" };
@@ -2185,9 +2206,10 @@ params:
 				seq_printf(m, "%d ", 0);
 		}
 	}
-	seq_printf(m, "\n********************* ISP INFO End *********************\n");
-}
+	seq_printf(m, "\n");
 #endif
+	seq_printf(m, "********************* ISP INFO End *********************\n");
+}
 
 static int t32_proc_show(struct seq_file *m, void *v)
 {
@@ -2279,9 +2301,7 @@ static int t32_proc_show(struct seq_file *m, void *v)
 	t32_fs_show(m);
 	t32_snapldc_show(m);
 	t32_ivdc_show(m);
-#ifdef TX_ISP_T33
-	t33_info_show(m);	/* #659 */
-#endif
+	t33_info_show(m);	/* #659, T32 #1345 */
 	return 0;
 }
 

@@ -606,6 +606,21 @@ void t32_pf_attach_mdns(u8 *sec, u8 *val, u32 width, u32 height, u32 memopt)
  * Rerunning them on the section the init already edited gives the same
  * working block and section (host check: wake-up writes = init writes).
  */
+/*
+ * #1345: tisp_gib_api_get_blc (vendor tx-isp-t32.ko, isp_info_gib 0xb3498 prints [1..5] long and [7..11]
+ * short levels of the 24 bytes) for the /proc isp-m0 GIB item; -1 before the GIB block is attached.
+ */
+int t32_pf_gib_get_blc(void *blc)
+{
+	int r = -1;
+
+	mutex_lock(&pf_lock);
+	if (pf.have[T32_PP_GIB])
+		r = t32_gib_api_get_blc(&pf.gib, blc);
+	mutex_unlock(&pf_lock);
+	return r;
+}
+
 void t32_pf_attach_gib(u8 *sec, u32 bayer)
 {
 	struct t32_gib_ctx c = { .sec = sec };

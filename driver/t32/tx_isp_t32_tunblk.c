@@ -863,10 +863,63 @@ void t33_info_ae_awb(struct seq_file *m, u32 ch)
 	mutex_unlock(&info_lock);
 }
 
+#endif
+
 /* tisp_get_tuning (tisp_tattr) for the Base Info BCSH bytes; NULL before the tuning block exists */
 const u8 *t33_info_tuning(void)
 {
 	return tb_tattr();
+}
+
+#ifndef TX_ISP_T33
+/*
+ * openimp #1345: the Ae / AWB / GIB items of the vendor tx-isp-t32.ko ISP INFO block (isp_info_ae 0xb36e8,
+ * isp_info_awb 0xb35c0, isp_info_gib 0xb3498, in the isp_debug_infos order 9, 10, (11 lsc: nothing), 12) through
+ * the oracle-checked printers of tx_isp_t32_info.h, on the getters the tuning API answers from.  The getter
+ * buffers are cleared first (the vendor prints its stack when a getter fails).
+ */
+#include "tx_isp_t32_info.h"
+
+static int ti_printf(void *m, const char *fmt, ...)
+{
+	va_list ap;
+
+	va_start(ap, fmt);
+	seq_vprintf(m, fmt, ap);
+	va_end(ap);
+	return 0;
+}
+
+static int ti_gib(u32 ch, void *b) { memset(b, 0, 24); return t32_pf_gib_get_blc(b); }
+static int ti_awb_gst(u32 ch, void *b) { memset(b, 0, 20); return t32_g_awb_global_statis_attr(&tb_get, ch, b); }
+static int ti_awb_attr(u32 ch, void *b) { memset(b, 0, 76); return tb_g_awb_attr(ch, b); }
+static int ti_ae_expr(u32 ch, void *b) { memset(b, 0, 55 * 4); return tb_g_ae_exprinfo_attr(ch, b); }
+static int ti_ae_scene(u32 ch, void *b) { memset(b, 0, 10 * 4); return tb_g_ae_scence_attr(ch, b); }
+static int ti_ae_bv(u8 ch, void *b) { memset(b, 0, 4); return tb_g_bv(ch, b); }
+static int ti_ae_at(u32 ch, void *b) { memset(b, 0, 32 * 4); return tb_g_at_list(ch, b); }
+static int ti_ae_ev(u32 ch, void *b) { memset(b, 0, 32 * 4); return tb_g_ev_list(ch, b); }
+static int ti_ae_explist(u32 ch, void *b) { memset(b, 0, 81 * 4); return tb_g_ae_explist(ch, b); }
+static int ti_ae_stable(u8 ch, void *b) { memset(b, 0, 3 * 4); return tb_get_ae_stable(ch, b); }
+
+static const struct t32_info_ops ti_ops = {
+	.seq_printf = ti_printf,
+	.gib_get_blc = ti_gib,
+	.awb_global_statis = ti_awb_gst,
+	.awb_attr = ti_awb_attr,
+	.ae_exprinfo = ti_ae_expr,
+	.ae_scence = ti_ae_scene,
+	.ae_bv = ti_ae_bv,
+	.ae_at_list = ti_ae_at,
+	.ae_ev_list = ti_ae_ev,
+	.ae_explist = ti_ae_explist,
+	.ae_stable = ti_ae_stable,
+};
+
+void t32_info_ae_awb_gib(struct seq_file *m, u32 ch)
+{
+	t32_isp_info_ae(&ti_ops, m, ch);
+	t32_isp_info_awb(&ti_ops, m, ch);
+	t32_isp_info_gib(&ti_ops, m, ch);
 }
 #endif
 
