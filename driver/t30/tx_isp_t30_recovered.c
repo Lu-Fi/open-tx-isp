@@ -1712,13 +1712,6 @@ static struct isp_client_state *isp_client_state_kernel =
 static struct isp_client_state *isp_client_state_fw =
 	&isp_client_state_fw_storage;
 static unsigned char __pow2_lut[144];
-#ifndef TX_ISP_T30_SHARED_VIDEOBUF
-static unsigned char ispmem[432];
-static uint32_t ispmem_data[16];
-static uint32_t ispmem_mlock[16];
-static uint32_t ispmem_buf[16];
-static const char ispmem_mlock_name[] = "ispmem_mlock_name";
-#endif
 typedef int32_t (*isp_handle_fn)(void *, int32_t, int32_t);
 struct isp_vtable {
     void *pad0;
@@ -6773,12 +6766,6 @@ static const char t30_pf_register[] __attribute__((section(".rodata.t30_pf"))) =
 static const char t30_pf_release[] __attribute__((section(".rodata.t30_pf"))) = "subdev_sensor_ops_release_sensor";
 static const char t30_pf_ldc_fmt[] __attribute__((section(".rodata.t30_pf"))) = "%s can't support the fmt(%c%c%c%c)\n";
 static const char t30_pf_ldc_res[] __attribute__((section(".rodata.t30_pf"))) = "The module of %s couldn't support the resolution(%d*%d)\n";
-#ifndef TX_ISP_T30_SHARED_VIDEOBUF
-void *find_new_buffer(void);
-void isp_mem_init(void);
-unsigned int isp_malloc_buffer(unsigned int size);
-void isp_free_buffer(unsigned int address);
-#endif
 irqreturn_t isp_irq_handle(int irq, void *dev);
 irqreturn_t isp_irq_thread_handle(int irq, void *dev);
 void tx_isp_enable_irq(struct tx_isp_t30_irq_device *irqdev);
@@ -17027,171 +17014,6 @@ int32_t isp_printf(uint32_t level, const char *fmt, ...)
 
 	return ret;
 }
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000011cc0 origin=model_output original=find_new_buffer */
-#ifndef TX_ISP_T30_SHARED_VIDEOBUF
-void *find_new_buffer(void)
-{
-    char *p = ispmem;
-    int count = 0;
-    int limit = 20;
-    int *i;
-    char *result;
-
-    for (i = 0; i < limit; i++) {
-        if (p[13] == 0)
-            break;
-        p = (void *)(uintptr_t)((uintptr_t)p + (20));
-    }
-
-    if (i == limit)
-        return NULL;
-
-    result = (uintptr_t)p + ((uintptr_t)i * 20);
-    memset(result, p[13], 20);
-    ((void **)result)[13] = 1;
-    return result;
-}
-
-/* Layout of the node the lifted code stores through (fields at +0x0, +0x4, +0x8, +0xc, +0x10). */
-struct isp_mem_node_view {
-    uint8_t flag;
-    uint32_t word4;
-    uint32_t word8;
-    uint32_t word12;
-    uint32_t word16;
-};
-
-/* OEM: isp_mem_init */
-void isp_mem_init(void)
-{
-    struct isp_mem_node_view *node = (struct isp_mem_node_view *)0;
-
-    memset(ispmem, 0, 0x1ac);
-    private_get_isp_priv_mem((unsigned int *)&ispmem[0],
-                             (unsigned int *)&ispmem_data[0]);
-    __mutex_init((struct mutex *)&ispmem_mlock[0], ispmem_mlock_name,
-                 (struct lock_class_key *)0);
-    find_new_buffer();
-
-    ((void **)ispmem_buf)[0] = (void *)(uint32_t)node;
-    node->flag = 0;
-    node->word4 = 0;
-    node->word8 = 0;
-    node->word12 = ispmem[0];
-    node->word16 = ispmem_data[0];
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000011e08 origin=model_output original=isp_malloc_buffer */
-unsigned int isp_malloc_buffer(unsigned int size)
-{
-	int32_t ret;
-	uint32_t aligned;
-	struct list_head *node;
-	struct list_head *new_node;
-	uint32_t next;
-
-	ret = *(int32_t *)((char *)&isp_malloc_buffer + 0x3B40);
-	if (ret == 0)
-		return 0;
-	if (size == 0)
-		return 0;
-
-	aligned = (size + 0xFFF) & 0xFFFFF000;
-	private_mutex_lock((struct mutex *)((char *)&isp_malloc_buffer + 0x3D90));
-	node = *(struct list_head **)((char *)&isp_malloc_buffer + 0x3B40 + 412);
-
-	while (node != NULL) {
-		if (*(uint8_t *)node == 0) {
-			uint32_t len = *(uint32_t *)((char *)node + 0x10);
-			if (len >= aligned) {
-				if (aligned < len) {
-					find_new_buffer();
-					new_node = 0;
-					if (new_node == NULL) {
-						private_mutex_unlock((struct mutex *)((char *)&isp_malloc_buffer + 0x3D90));
-						return 0;
-					}
-					*(uint32_t *)((char *)new_node + 0xC) = *(uint32_t *)((char *)node + 0xC) + aligned;
-					*(uint32_t *)((char *)new_node + 4) = (uint32_t)node;
-					*(uint32_t *)((char *)new_node + 0x10) = len - aligned;
-					next = *(uint32_t *)((char *)node + 8);
-					if (next != 0)
-						*(uint32_t *)((char *)next + 4) = (uint32_t)new_node;
-					*(uint32_t *)((char *)new_node + 8) = next;
-					*(uint32_t *)((char *)node + 8) = (uint32_t)new_node;
-				}
-				*(uint32_t *)((char *)node + 0x10) = aligned;
-				*(uint8_t *)node = 1;
-				private_mutex_unlock((struct mutex *)((char *)&isp_malloc_buffer + 0x3D90));
-				return *(uint32_t *)((char *)node + 0xC);
-			}
-		}
-		node = *(struct list_head **)((char *)node + 8);
-	}
-
-	private_mutex_unlock((struct mutex *)((char *)&isp_malloc_buffer + 0x3D90));
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000011f30 origin=model_output original=isp_free_buffer */
-void isp_free_buffer(unsigned int arg1)
-{
-    struct mutex *lock = (struct mutex *)((char *)&ispmem + 0x1a0);
-    struct list_head *head = (struct list_head *)((char *)&ispmem + 0x19c);
-    struct list_head *node;
-    struct list_head *prev;
-    struct list_head *next;
-    int32_t buf_addr;
-    int32_t buf_size;
-    int32_t next_addr;
-    int32_t next_size;
-    int32_t next_next;
-
-    private_mutex_lock(lock);
-
-    for (node = (struct list_head *)head->next; node != (struct list_head *)head; node = (struct list_head *)node->next) {
-        if (*(uint8_t *)node != 0 && *(int32_t *)((char *)node + 0xc) == arg1) {
-            *(uint8_t *)node = 0;
-            break;
-        }
-    }
-
-    prev = (struct list_head *)head->next;
-    while (prev != (struct list_head *)head) {
-        if (*(uint8_t *)prev != 0) {
-            prev = (struct list_head *)prev->next;
-            continue;
-        }
-        next = (struct list_head *)prev->next;
-        if (next == (struct list_head *)head) {
-            break;
-        }
-        if (*(uint8_t *)next != 0) {
-            prev = next;
-            continue;
-        }
-        buf_addr = *(int32_t *)((char *)prev + 0xc);
-        buf_size = *(int32_t *)((char *)prev + 0x10);
-        next_addr = *(int32_t *)((char *)next + 0xc);
-        if (buf_addr + buf_size != next_addr) {
-            prev = next;
-            continue;
-        }
-        next_size = *(int32_t *)((char *)next + 0x10);
-        *(int32_t *)((char *)prev + 0x10) = next_size + buf_size;
-        next_next = (int32_t)next->next;
-        prev->next = next->next;
-        if (next_next != (int32_t)head) {
-            *(int32_t *)((char *)next_next + 4) = (int32_t)prev;
-        }
-        memset(next, 0, 0x14);
-        *(uint8_t *)((char *)next + 1) = 0;
-    }
-
-    private_mutex_unlock(lock);
-}
-#endif /* !TX_ISP_T30_SHARED_VIDEOBUF */
 
 /* OEM T30 interrupt fanout, preserved against the stock module ABI. */
 static irqreturn_t tx_isp_t30_call_irq(
