@@ -8,6 +8,41 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `apical_sbus_isp_init` / `apical_sbus_i2c_init` stored the raw ko text offsets (0x1e2fc/0x1e1f0, 0x1e3c0/0x1e510) as `read_sample`/`write_sample`; any bus access would have jumped to a bogus address. The four OEM callbacks (tx-isp-t30.ko with symbols: `isp_io_write_sample` 0x1d910, `isp_io_read_sample` 0x1da1c, `i2c_io_read_sample` 0x1dae0, `i2c_io_write_sample` 0x1dc30; lift offsets +0x8e0) are now lifted in readable C and their addresses are stored, like `apical_sbus_spi_init`. The OEM `I2C_write`/`I2C_read` (ko 0x3c8/0x408) are printk-only stubs returning 0 and are mirrored.
 - Proof: check-soc t30 vs clean origin/next: 716 SAME, the two init functions DIFF (intended), 124 DIFF that differ only in `$LC` string-label numbering (two new printk strings), 7 ONLYNEW (new functions). Host: `t30_sbus_1304_check` (register RMW, alignment, callbacks stored, irq lock rule). Still dormant on device (no in-tree bus caller for these two buses).
+## 2026-12-11: T32 OIMP Plus: awb_sat_weight 3 / 4 / 5, awb_sat_bin, awb_recover, AWB decision ring, ae_speed luma predictor (openimp #1341 #1348 #1350 #1351, beyond vendor, all default 0 = vendor)
+
+- `awb_sat_weight` on T32: 3 / 4 = the vendor saturation weighting (min / max, min / mean) in white-balanced space: R and B
+  scaled by the applied gains of the previous frame (`hw->gain_r` / `gain_b`, Q8) in 64 bit (`t32_awb_sat_weight_wb`,
+  `tx_isp_t32_awblong.h`), as T41 modes 3 / 4; the vendor `tisp_awb_sat_weight` (ko 71bfc866 0x3d6f4) weighs the RAW zone
+  sums with unit gains (`tx_isp_t32_awblong.h` phase 4: `l->gain[] = one`), so a neutral grey under 3000 K (raw R/G 0.75,
+  B/G 0.32) weighs like a saturated colour. 5 = no saturation weighting for the frame (word 0). 1 / 2 unchanged (RAW, vendor
+  rule). T33 keeps 1 / 2.
+- `awb_sat_bin` (read-only): the bin's word 3438. The PRJ007 gc4653 bin has 2 (read on .136: `awb_sat_bin` = 2), so there
+  OFF already is min / mean and `awb_sat_weight=2` is a no-op (#1350).
+- `awb_diag` / `awb_diag_ring` (#1348, read-only for the AWB): every N-th AWB frame one record of the long-algorithm
+  decision (rc, apply path, valid, d, detected and smoothed gains, calm / history flags, zone means, ct, hw gains), last 40.
+- `awb_recover` (#1348): root cause from the decision ring in the box: after a CT step the smoother starts (`lg_cnt_a` 1)
+  but `st.lg_calm` stays 1 from the last calm frame (only a history start clears it), so once the zone means stop moving by
+  >= `lg_still` (1) per frame the still gate returns early on every frame and the gains freeze half way (ring: rc 1,
+  `lg_cnt_a` 1, gains 456/584 for 45 s). Frame-noise dependent, vendor port identical (the vendor froze in the same rows).
+  `awb_recover` = N clears `lg_calm` after N gated frames with an unfinished transition, and restarts the history after N
+  frames held by path 2 while the zone means moved > 16; `awb_recover_fired` counts it.
+- `ae_speed` 1 / 2 / 4 on T32 (#1351): the bin step words stay (the T31 words doubled the fall gain of a loop that lags ~3 AE
+  runs: 17-31 % luma overshoot in the 2026-12-11 box run); instead, while the exposure rises, the law gets the luma the
+  picture will have once the pending exposure arrives (`mean x X_now / X_(now - ae_speed_lat)`, X = IT x AGain x DGain of the
+  bank B+7616/7620/7628, `tx_isp_ae_speed_predict`, factor 1/4..4), the #1156 hunting guard on top. Falls and the steady
+  state are the stock law on the measured luma. `ae_speed_lat` (default 3), `ae_speed_runs`, `ae_speed_trips` (read-only).
+- Host: `t32_awb_plus_1341_host` (modes 3 / 4 / 5, wb weight of a 3000 K grey ~1.0 vs RAW 0.32, no 32-bit wrap),
+  `t32_awb_plus_1341_check` (+ recover / diag / enter_wb guards, mutations), new `t32_ae_speed_1351_check` (mutations).
+  check-soc t32 / t33 vs origin/next 9ef5c85d1: T33 all SAME; T32 only `tx_isp_t32_ae` (hook), `tx_isp_t32_awbc`,
+  `tx_isp_t32_awb_plus` differ (1303 SAME).
+- Device (.136 light box 3000 K, runtime ko, no flash; runs run-t32-1211-r1211c (open + vendor) and -r1211d (open,
+  awb_recover), 2 repeats each, on-camera sampler 25 Hz): `awb_sat_bin` 2. ae_speed=1: lamp-down EV overshoot 0.1 % vs OFF
+  184.7 % vs vendor 177.9 %, t90 0.58 s vs OFF 0.47 / vendor 0.55 s, lamp-up rows equal (EV beyond 0 % all), ae_speed_runs
+  acted. awb_recover=25: AWB settle after 3000->5000 / 5000->3000 K 2.15 / 2.20 s (OFF 16 s / frozen, vendor frozen both),
+  grey dE00 after the step 1.65 / 3.34 (OFF 3.40 / 6.94, vendor 6.65 / 8.01), dimming-sweep excursion 9.5 % (vendor 6.9 %).
+  awb_sat_weight 3 worse than OFF (dE00 10.6, sweep 56.8 %); 4 / 5 looked better than OFF in r1211c only because the OFF
+  baseline froze (#1348), not attributable. gamma_ev_str: 15 % frame Y 109.6 vs 123.2, grey dE00 2.59 vs 1.99 (look change,
+  no win shown). 0 oops, switches read back their defaults.
 
 ## 2026-12-10: T32 AE frame as prompt as the vendor's hard-IRQ AE (openimp #1327, vendor-equal)
 
