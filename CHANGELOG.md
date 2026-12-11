@@ -82,6 +82,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `isp_info_show.isra.1` (vendor tx-isp-t23.ko 0x690e4) lost the 16 `beql`/`bnel`/`bnezl` instructions (0x69288..0x694d4 in the mbus-code name switch, 0x69674/0x696a4/0x69910/0x69930 later): the delay-slot string (high half of `$LCn`) ran unconditionally and was then overwritten by the default, so 16 mbus codes (e.g. 0x3002 -> `$LC11`, 0x300e -> `$LC10`) printed the default name. Restored as `if (cond) { sv0 = &LCn; goto join; }` (delay slot only when taken) and `if/else` for the four `bnel` value selections.
 - Proof: Unicorn run of the vendor switch (0x6922c..0x695b4, `$LC` relocations patched) vs the lifted switch cut into a host harness, codes 0..65535: old lift 16 mismatches, new 0. Host guard `t23_info_show_1298_check` (frozen vendor table, arm count, 2 mutations). check-soc t23: 911 SAME (the function is unreferenced in the REGTRACE kernel-tree build, where `isp-m0` uses `regtrace_t23_isp_m0_proc_show`; debug text only, no ISP effect).
+## 2026-12-12: T41 tisp_tmo_fpga entry no longer overruns its stack frame (openimp #1268, partial)
+
+- The recovered entry of `tisp_tmo_fpga` (vendor tx-isp-t41.ko 0x68950) cleared 81 bytes, copied 20 bytes and stored ten 16-bit counts into three one-word locals, trashing the saved `s0`/`s1`/`ra` (one call returned to address 0). The objects are now real arrays (81-byte scratch, 20-byte table, ten counts); the frame grows from 48 to 128 bytes. Only reachable with `t41_safe_tuning_events=0` (event 17 -> `tisp_tmo_process`); the default path is the hand-written `t41_tmo_frame` worker.
+- Not done: the zone loops / curve interpolation / MXU filter of the vendor function are still not recovered (the stage computes nothing), so `t41_safe_tuning_events=0` no longer crashes here but has no TMO stage. Proof: check-soc t41 vs clean origin/next: 1838 SAME, only `tisp_tmo_fpga` DIFF (intended). Host: `t41_tmo_fpga_1268_check` (4/4 mutations).
 
 ## 2026-12-10: T32 AE frame as prompt as the vendor's hard-IRQ AE (openimp #1327, vendor-equal)
 

@@ -102212,33 +102212,30 @@ int32_t tisp_tmo_interplate(uint32_t x0, uint32_t x1, uint32_t y0, uint32_t y1, 
  * OEM: tisp_tmo_fpga.  Incomplete recovery (openimp #1268): only the entry
  * of the OEM function is left - scratch clear, copy of the 20-byte rodata
  * table and the first row of ten zone pixel counts.  The zone loops and the
- * curve interpolation are not recovered.
- * The three stack objects are one word each, so the 81-byte clear, the
- * 20-byte copy and the ten 16-bit stores all run past them and over the
- * saved registers; row_addr is an integer so the stores stay in the code.
+ * curve interpolation are not recovered (the running path is t41_tmo_frame).
+ * The objects are real arrays now (vendor: 81-byte scratch, 20-byte table,
+ * ten 16-bit counts); the lift made them one-word locals, so the clear and
+ * the copy ran over the saved registers and one call returned to address 0.
  */
 int32_t tisp_tmo_fpga(uint32_t channel)
 {
-    uint32_t *scratch = 0;
-    uint32_t table = 0;
-    uint32_t row_counts = 0;
+    uint8_t scratch[81];
+    uint8_t table[20];
+    uint16_t row_counts[10];
     const uint8_t *params;
-    uintptr_t row_addr;
     uint32_t counts_addr;
     uint16_t zone;
 
     params = (const uint8_t *)(uintptr_t)*(uint32_t *)(uintptr_t)tmo_info[channel];
-    memset(&scratch, 0, 81);
-    memcpy(&table, t41_ro_tmo_fpga_11932, 20);	/* #1169: stock .rodata+11932 */
+    memset(scratch, 0, sizeof(scratch));
+    memcpy(table, t41_ro_tmo_fpga_11932, sizeof(table));	/* #1169: stock .rodata+11932 */
 
     if (params[5945] == 2) {
         counts_addr = statYNum + 1040;
-        row_addr = (uintptr_t)&row_counts;
-        for (zone = 0; zone != 10; zone++) {
-            *(uint16_t *)row_addr = *(const uint32_t *)(uintptr_t)(counts_addr + ((uint32_t)zone << 2));
-            row_addr += 2;
-        }
+        for (zone = 0; zone != 10; zone++)
+            row_counts[zone] = *(const uint32_t *)(uintptr_t)(counts_addr + ((uint32_t)zone << 2));
     }
+    (void)row_counts;
 
     return 0;
 }
