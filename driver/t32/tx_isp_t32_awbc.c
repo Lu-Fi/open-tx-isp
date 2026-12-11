@@ -176,14 +176,18 @@ static void awbc_diag_rec(int rc, const struct t32_awb_lgdiag *ld)
 }
 
 /*
- * openimp #1348 awb_recover (beyond vendor, default 0 = vendor): when the long algorithm ran (rc 0) but held the gains
- * (apply path 2) for awb_recover AWB frames in a row while the zone means (st.avg[0] / [1]) stayed more than
- * T32_AWB_RECOVER_THR away from the means of the last gain change, the history is restarted (lg_have = 0: the next
- * frame takes its detection with window 1, t32_awb_lg_apply).  A gain change (paths 3 .. 6) re-arms the reference.
+ * openimp #1348 awb_recover (beyond vendor, default 0 = vendor).  Box 2026-12-11 (decision ring): after a CT step the
+ * smoother starts (par lg_cnt_a = 1, paths 3 .. 6), but st.lg_calm stays 1 from the last calm frame (only the history
+ * start clears it, t32_awb_lg_apply), so as soon as the zone means stop moving by >= lg_still (1) per frame the
+ * still gate (t32_awb_lg_gate) returns early on every frame and the gains freeze half way (ring: rc 1, lg_cnt_a 1,
+ * gains 456 / 584 for 45 s, grey dE00 9).  Whether it freezes depends on frame noise: the vendor port behaves the same.
+ * With awb_recover = N: after N AWB frames in a row that left at the gate while lg_cnt_a != 0, lg_calm is cleared
+ * once (the next frame runs the detection and the smoother continues); also after N frames held by apply path 2 while
+ * the zone means stayed > T32_AWB_RECOVER_THR away from the means of the last gain change, the history is restarted.
  */
 #define T32_AWB_RECOVER_THR 16U
 static u16 rec_ref_r, rec_ref_b;
-static unsigned int rec_cnt, rec_armed;
+static unsigned int rec_cnt, rec_gate, rec_armed;
 static void awbc_recover(int rc)
 {
 	unsigned int n = ACCESS_ONCE(awb_recover);
@@ -191,16 +195,27 @@ static void awbc_recover(int rc)
 	u32 dr, db;
 
 	if (!n || rc) {
-		rec_cnt = 0;
-		rec_armed = 0;
+		rec_cnt = rec_gate = rec_armed = 0;
 		return;
 	}
-	if (!rec_armed || proc.rc != 0 || proc.path >= 3) {
-		if (!rec_armed || proc.path >= 3) {
-			rec_ref_r = st->avg[0];
-			rec_ref_b = st->avg[1];
-			rec_armed = 1;
+	if (proc.rc == 1) {	/* left at the still gate */
+		rec_cnt = 0;
+		if (!ai.a.par->lg_cnt_a) {
+			rec_gate = 0;
+			return;
 		}
+		if (++rec_gate >= n) {
+			st->lg_calm = 0;
+			rec_gate = 0;
+			awb_recover_fired++;
+		}
+		return;
+	}
+	rec_gate = 0;
+	if (!rec_armed || proc.rc != 0 || proc.path >= 3) {
+		rec_ref_r = st->avg[0];
+		rec_ref_b = st->avg[1];
+		rec_armed = 1;
 		rec_cnt = 0;
 		return;
 	}
