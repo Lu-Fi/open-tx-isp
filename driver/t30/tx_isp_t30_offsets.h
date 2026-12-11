@@ -127,11 +127,6 @@
 #define T30_GMV_LIMIT		0x100
 #define T30_SBUS_READ_SAMPLE	0x10
 #define T30_SBUS_WRITE_SAMPLE	0x14
-/* OEM ko text offsets stored by the sbus init stubs (not callable here, openimp #1304) */
-#define T30_KO_ISP_READ_SAMPLE	0x1e2fc
-#define T30_KO_ISP_WRITE_SAMPLE	0x1e1f0
-#define T30_KO_I2C_READ_SAMPLE	0x1e3c0
-#define T30_KO_I2C_WRITE_SAMPLE	0x1e510
 
 /* LDC device state and registers used by tx_isp_sync_ldc */
 #define T30_LDC_REGS	184

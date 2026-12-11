@@ -27060,20 +27060,161 @@ int32_t apical_loop_buffer_write_u8(int32_t *buf, int32_t offset, uint8_t val)
     return pos;
 }
 
+/*
+ * ISP-register bus sample callbacks (OEM isp_io_write_sample ko 0x1d910 and
+ * isp_io_read_sample 0x1da1c, ko with symbols: tx-isp-t30.ko).  1/2/4 byte
+ * accesses to the ISP register file; 1 and 2 byte writes are a read-modify-
+ * write of the containing 32 bit word.  Other sizes use the 32 bit access.
+ */
+uint32_t APICAL_READ_16(uint32_t addr);
+
+/* OEM isp_io_write_sample (ko 0x1e1f0) */
+int32_t isp_io_write_sample(struct t20_sbus *bus, uint32_t addr, uint32_t value,
+			    uint8_t sample_size)
+{
+	uint32_t word_addr;
+	uint32_t shift;
+	uint32_t keep;
+
+	(void)bus;
+	if (sample_size == 2) {
+		if (addr & 1)
+			return addr & 1;
+		keep = 0xffff;
+		shift = (addr & 2) << 3;
+	} else if (sample_size == 4) {
+		if (addr & 3)
+			return addr & 3;
+		return APICAL_WRITE_32(addr, value);
+	} else if (sample_size == 1) {
+		keep = 0xff;
+		shift = (addr & 3) << 3;
+	} else {
+		return APICAL_WRITE_32(addr, value);
+	}
+
+	word_addr = addr & ~3u;
+	value = ((uint32_t)APICAL_READ_32(word_addr) & ~(keep << shift)) | (value << shift);
+	return APICAL_WRITE_32(word_addr, value);
+}
+
+/* OEM isp_io_read_sample (ko 0x1e2fc) */
+int32_t isp_io_read_sample(struct t20_sbus *bus, uint32_t addr, uint8_t sample_size)
+{
+	(void)bus;
+	if (sample_size == 2) {
+		if (addr & 1)
+			return -1;
+		return APICAL_READ_16(addr);
+	}
+	if (sample_size == 4 && (addr & 3))
+		return -1;
+	if (sample_size == 1)
+		return APICAL_READ_8(addr);
+	return APICAL_READ_32(addr);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e398 origin=model_output original=apical_sbus_isp_init */
 int32_t apical_sbus_isp_init(void *ctx)
 {
-    *(uint32_t *)((char *)ctx + T30_SBUS_READ_SAMPLE) = T30_KO_ISP_READ_SAMPLE;
-    *(uint32_t *)((char *)ctx + T30_SBUS_WRITE_SAMPLE) = T30_KO_ISP_WRITE_SAMPLE;
-    return T30_KO_ISP_WRITE_SAMPLE;
+	struct t20_sbus *bus = ctx;
+
+	bus->read_sample = (void *)isp_io_read_sample;
+	bus->write_sample = (void *)isp_io_write_sample;
+	return (int32_t)(uintptr_t)isp_io_write_sample;
+}
+
+/*
+ * I2C bus sample callbacks (OEM i2c_io_read_sample ko 0x1dae0 and
+ * i2c_io_write_sample 0x1dc30).  The OEM I2C_write / I2C_read (ko 0x3c8 and
+ * 0x408) are printk-only stubs that return 0; they are mirrored here.
+ */
+static int32_t I2C_write(uint8_t dev, const uint8_t *data, uint32_t size)
+{
+	printk("%s: {add = 0x%02x, *data = 0x%02x} size = %d\n", "I2C_write", dev, *data, size);
+	return 0;
+}
+
+static int32_t I2C_read(uint8_t dev, uint8_t *data, uint32_t size)
+{
+	printk("%s: {add = 0x%02x, data = %p} size = %d\n", "I2C_read", dev, data, size);
+	return 0;
+}
+
+/* Register address bytes, LSB first; bus->mask 0x1000 = no address phase, 0x10 = 2, 0x20 = 4, else 1. */
+static uint32_t i2c_pack_addr(uint32_t flags, uint32_t addr, uint8_t *buf)
+{
+	uint32_t len = 0;
+	uint32_t i;
+
+	if (flags & 0x1000)
+		return 0;
+	len = (flags & 0x10) ? 2 : ((flags & 0x20) ? 4 : 1);
+	for (i = 0; i < len; i++) {
+		buf[i] = (uint8_t)addr;
+		addr >>= 8;
+	}
+	return len;
+}
+
+/* OEM i2c_io_read_sample (ko 0x1e3c0) */
+int32_t i2c_io_read_sample(struct t20_sbus *bus, uint32_t addr, uint8_t sample_size)
+{
+	struct t20_sbus_lock *lock = bus->p_control;
+	uint8_t buf[8];
+	uint32_t addr_len = i2c_pack_addr(bus->mask, addr, buf);
+	int32_t err;
+	uint32_t value = 0;
+	uint32_t i;
+
+	if (lock && !lock->irq_masked)
+		system_hw_interrupts_disable();
+	if (addr_len == 0) {
+		err = I2C_read(bus->device, buf, sample_size);
+	} else {
+		err = I2C_write(bus->device, buf, addr_len);
+		if (err == 0)
+			err = I2C_read(bus->device, buf, sample_size);
+	}
+	if (lock && !lock->irq_masked)
+		system_hw_interrupts_enable();
+	if (err)
+		return 0;
+	for (i = sample_size; i-- > 0;)
+		value = (value << 8) + buf[i];
+	return value;
+}
+
+/* OEM i2c_io_write_sample (ko 0x1e510) */
+int32_t i2c_io_write_sample(struct t20_sbus *bus, uint32_t addr, uint32_t value,
+			    uint8_t sample_size)
+{
+	struct t20_sbus_lock *lock = bus->p_control;
+	uint8_t buf[8];
+	uint32_t addr_len = i2c_pack_addr(bus->mask, addr, buf);
+	int32_t err;
+	uint32_t i;
+
+	for (i = 0; i < sample_size; i++) {
+		buf[addr_len + i] = (uint8_t)value;
+		value >>= 8;
+	}
+	if (lock && !lock->irq_masked)
+		system_hw_interrupts_disable();
+	err = I2C_write(bus->device, buf, addr_len + sample_size);
+	if (lock && !lock->irq_masked)
+		system_hw_interrupts_enable();
+	return err;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e61c origin=model_output original=apical_sbus_i2c_init */
 int32_t apical_sbus_i2c_init(void *ctx)
 {
-    *(uint32_t *)((char *)ctx + T30_SBUS_READ_SAMPLE) = T30_KO_I2C_READ_SAMPLE;
-    *(uint32_t *)((char *)ctx + T30_SBUS_WRITE_SAMPLE) = T30_KO_I2C_WRITE_SAMPLE;
-    return T30_KO_I2C_WRITE_SAMPLE;
+	struct t20_sbus *bus = ctx;
+
+	bus->read_sample = (void *)i2c_io_read_sample;
+	bus->write_sample = (void *)i2c_io_write_sample;
+	return (int32_t)(uintptr_t)i2c_io_write_sample;
 }
 
 /*
