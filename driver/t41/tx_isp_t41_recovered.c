@@ -5985,7 +5985,7 @@ int32_t tisp_event_set_cb(int32_t channel, int32_t event, int32_t callback);
 int64_t tisp_event_push(uint32_t a0, uintptr_t a1);
 int32_t tisp_event_exit(uint32_t channel);
 int tisp_event_process(uint32_t arg1);
-int32_t tisp_top_wdr_en(int32_t arg1);
+int32_t tisp_top_wdr_en(int32_t channel);
 int32_t tisp_top_init(uint32_t a0, uintptr_t a1);
 int32_t tisp_top_write_bypass(uint32_t a0);
 int32_t tisp_top_par_reg_cfg(uint32_t a0);
@@ -6200,7 +6200,7 @@ int32_t tisp_blc_deinit(uint32_t a0);
 int32_t tisp_blc_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
 int32_t tisp_blc_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_blc_ae_write_dgain(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
-int32_t tisp_blc_api_set(uint32_t a0, uintptr_t a1);
+int32_t tisp_blc_api_set(uint32_t channel, uintptr_t par);
 int32_t tisp_blc_api_get(uint32_t a0, uintptr_t a1);
 int32_t tisp_wdr_pm_get_regsize(uint32_t module, uint32_t *regsize);
 int32_t tisp_wdr_pm_suspend(uint32_t module, uintptr_t save_ptr);
@@ -8750,7 +8750,7 @@ struct t41_vic_frame_channel {
 /* Named view of one per-stream bank (layout described above). */
 struct t41_vic_stream_bank {
 	uint8_t input;
-	uint8_t stream;
+	int8_t stream;
 	uint8_t frame_channel;
 	uint8_t reserved0;
 	uint32_t format;
@@ -11944,31 +11944,34 @@ static void t41_vic_bank_hw_refill(char *vic, char *bank, uint32_t *node)
 	regs[0x370 / 4] = 1;
 }
 
-static void t41_vic_bank_done(char *vic, char *bank)
+static void t41_vic_bank_done(char *vic, char *bank_addr)
 {
-	struct t41_vic_list *queue = (struct t41_vic_list *)(bank + 0x14);
-	struct t41_vic_list *free_list = (struct t41_vic_list *)(bank + 0x1c);
-	struct t41_vic_list *busy = (struct t41_vic_list *)(bank + 0x24);
+	struct t41_vic_stream_bank *bank =
+		(struct t41_vic_stream_bank *)bank_addr;
+	struct t41_vic_list *queue = (struct t41_vic_list *)&bank->queued;
+	struct t41_vic_list *free_list =
+		(struct t41_vic_list *)&bank->free_nodes;
+	struct t41_vic_list *busy = (struct t41_vic_list *)&bank->dma_owned;
 	volatile uint32_t *regs = t41_vic_regs(vic);
 	uint32_t *node, *queued;
 	uint32_t hw_addr;
 	int32_t pending;
 	int32_t i;
 
-	if (!*(uint32_t *)(bank + 0x2c))
+	if (!bank->streaming)
 		return;
-	hw_addr = regs[((uint8_t)bank[1] ? 0x388 : 0x380) / 4];
+	hw_addr = regs[((int8_t)bank->stream ? 0x388 : 0x380) / 4];
 	node = (uint32_t *)pop_buffer_fifo((struct list_head *)busy);
 	if (!node) {
 		if (!print_level)
 			printk(KERN_ERR "vic: no dma buffer to complete\n");
 		return;
 	}
-	(*(int32_t *)(bank + 0x30))--;
-	tx_isp_send_event_to_remote(*(void **)(bank + 8), 0x3000006, node);
+	bank->dma_owned_count--;
+	tx_isp_send_event_to_remote(bank->core_pad, 0x3000006, node);
 	t41_vic_list_add_tail((struct t41_vic_list *)node, free_list);
 	if (node[2] != hw_addr) {
-		pending = *(int32_t *)(bank + 0x30);
+		pending = (int32_t)bank->dma_owned_count;
 		/* OEM bounds this search only by the busy count, which stream-on
 		 * leaves at -1: with a done address that matches no busy node the
 		 * OEM loop never ends (pop returns NULL, "continue") and spins in
@@ -11977,7 +11980,8 @@ static void t41_vic_bank_done(char *vic, char *bank)
 			if (i == pending || i >= (int32_t)T41_VIC_NODES) {
 				isp_printf(2, "[%s %d] [%s,%d] ; vic dma addrrss error, ch:%d !!!\n",
 					   "vic_mdma_irq_function", 795,
-					   "vic_mdma_irq_function", 795, (uint8_t)bank[2]);
+					   "vic_mdma_irq_function", 795,
+					   (uint8_t)bank->frame_channel);
 				isp_printf(2, "[%s %d] VIC_ADDR_DMA_CONFIGURE(0) : 0x%x\n",
 					   "vic_mdma_irq_function", 796, regs[0x300 / 4]);
 				return;
@@ -11986,11 +11990,11 @@ static void t41_vic_bank_done(char *vic, char *bank)
 			if (!node) {
 				isp_printf(1, "[%s %d], i=%d ;num = %d;busy_buf_count %d\n",
 					   "vic_mdma_irq_function", 792, i, pending,
-					   *(int32_t *)(bank + 0x30));
+					   (int32_t)bank->dma_owned_count);
 				return;
 			}
-			(*(int32_t *)(bank + 0x30))--;
-			tx_isp_send_event_to_remote(*(void **)(bank + 8), 0x3000006, node);
+			bank->dma_owned_count--;
+			tx_isp_send_event_to_remote(bank->core_pad, 0x3000006, node);
 			t41_vic_list_add_tail((struct t41_vic_list *)node, free_list);
 			if (node[2] == hw_addr)
 				break;
@@ -12005,8 +12009,8 @@ static void t41_vic_bank_done(char *vic, char *bank)
 		return;
 	node[2] = queued[2];
 	t41_vic_list_add_tail((struct t41_vic_list *)node, busy);
-	(*(int32_t *)(bank + 0x30))++;
-	t41_vic_bank_hw_refill(vic, bank, node);
+	bank->dma_owned_count++;
+	t41_vic_bank_hw_refill(vic, bank_addr, node);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000004678 origin=clean_c original=vic_mdma_irq_function */
@@ -25564,6 +25568,23 @@ struct t41_frame_buffer {
     uint32_t payload_dma;           /* +0x70: payload DMA address */
 };
 
+/* Frame-channel misc node: the T41 kernel's struct miscdevice (linux-4.4.94,
+ * 32-bit) sits at the start of every FS channel object, followed by the
+ * driver's registration flag. */
+struct t41_chan_misc {
+    int minor;                          /* 0x00: MISC_DYNAMIC_MINOR */
+    const char *name;                   /* 0x04: framechanN device name */
+    const struct file_operations *fops; /* 0x08: fs_channel_ops */
+    struct list_head list;              /* 0x0c: misc_list node */
+    struct device *parent;              /* 0x14 */
+    struct device *this_device;         /* 0x18 */
+    const void *groups;                 /* 0x1c */
+    const char *nodename;               /* 0x20 */
+    uint16_t mode;                      /* 0x24 */
+    uint8_t reserved_026[2];
+    uint32_t registered;                /* 0x28: 1 after misc_register() */
+};
+
 struct t41_vb2_queue {
     uint32_t type;                  /* 0x00: V4L2 buffer type */
     uint8_t reserved0[0xe8];
@@ -25578,13 +25599,16 @@ struct t41_vb2_queue {
     uint8_t streaming;              /* bit 0: streaming */
     uint8_t reserved1[3];
     struct tx_isp_t41_frame_format_wire format;  /* cached channel format */
-    uint8_t reserved2[0x10];
+    union {
+        uint8_t reserved2[0x10];
+        char misc_name[0x10];       /* framechanN, see fs_core_ops_ioctl() */
+    };
     void *remote;                   /* remote frame-source pad */
 };
 
 /* Frame-channel object: 0x334 bytes per element of the FS channel array. */
 struct t41_frame_channel {
-    uint8_t reserved0[0x2c];
+    struct t41_chan_misc misc;    /* embedded miscdevice node */
     struct t41_vb2_queue queue;   /* queue used by the frame-channel vb2 ops */
     uint32_t channel_num;         /* 0x2dc: index used for framechanN */
     uint8_t reserved1[0x14];
@@ -26073,26 +26097,27 @@ int64_t isp_framesource_show(uint32_t seq_addr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001026c origin=fragment_seed original=fs_core_ops_ioctl */
+/* OEM: fs_core_ops_ioctl */
 int32_t fs_core_ops_ioctl(uintptr_t fs_addr, uint32_t cmd_code, uintptr_t arg_addr)
 {
-	char *fs = (char *)fs_addr;
-	char *channels;
+	struct t41_fs_device *fs = (struct t41_fs_device *)fs_addr;
+	struct t41_frame_channel *channels;
 	uint32_t i;
 
 	if (!fs || IS_ERR(fs))
 		fs = NULL;
-	if (cmd_code != 0x01000002 || !arg_addr || *(uint32_t *)arg_addr != 1)
+	if (cmd_code != T41_EVENT_CREATE_FRAME_CHAN || !arg_addr ||
+	    *(uint32_t *)arg_addr != 1)
 		return 0;
 	if (!fs)
 		return -EINVAL;
 
-	channels = *(char **)(fs + 0x114);
+	channels = fs->channels;
 	if (!channels || IS_ERR(channels))
 		return -EINVAL;
 	for (i = 0; i < 3; ++i) {
-		char *channel = channels + i * 820;
-		char *name = channel + 0x2c8;
+		struct t41_frame_channel *channel = &channels[i];
+		char *name = channel->queue.misc_name;
 		int ret;
 
 		/* Already registered (a second IMP session while the first still
@@ -26102,32 +26127,30 @@ int32_t fs_core_ops_ioctl(uintptr_t fs_addr, uint32_t cmd_code, uintptr_t arg_ad
 		 * misc_open()/misc_register() walk then spins forever under
 		 * misc_mtx and all other misc users hang in D state (.34,
 		 * 2026-10-24: "duplicate filename framechan0", misc.c:253 WARN). */
-		if (*(uint32_t *)(channel + 0x28)) {
+		if (channel->misc.registered) {
 			printk(KERN_WARNING
 				"t41: framechan%u already registered, kept (concurrent or repeated sensor register)\n",
-				*(uint32_t *)(channel + 0x2dc));
+				channel->channel_num);
 			continue;
 		}
-		sprintf(name, "framechan%d",
-			*(uint32_t *)(channel + 0x2dc));
-		*(uint32_t *)(channel + 0x00) = 0xff;
-		*(char **)(channel + 0x04) = name;
-		*(struct file_operations **)(channel + 0x08) =
-			(struct file_operations *)fs_channel_ops;
+		sprintf(name, "framechan%d", channel->channel_num);
+		channel->misc.minor = MISC_DYNAMIC_MINOR;
+		channel->misc.name = name;
+		channel->misc.fops = (const struct file_operations *)fs_channel_ops;
 		ret = private_misc_register(channel);
 		if (ret < 0) {
 			isp_printf(2,
 				"fs_core_ops_ioctl: failed to register framechan%d\n",
-				*(uint32_t *)(channel + 0x2dc));
+				channel->channel_num);
 			while (i > 0) {
-				channel = channels + --i * 820;
+				channel = &channels[--i];
 				private_misc_deregister(channel);
-				*(uint32_t *)(channel + 0x28) = 0;
+				channel->misc.registered = 0;
 			}
 			return -ENOENT;
 		}
 		isp_printf(1, " Create %s OK! \n", name);
-		*(uint32_t *)(channel + 0x28) = 1;
+		channel->misc.registered = 1;
 		tx_isp_t41_v4l2_bind_channel(channel, i);
 	}
 
@@ -46308,66 +46331,23 @@ int tisp_event_process(uint32_t arg1)
 #endif
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000021780 origin=model_output original=tisp_top_wdr_en */
-int32_t tisp_top_wdr_en(int32_t arg1)
+/*
+ * Refresh one channel's live TOP register block from the parameter image
+ * saved by tisp_top_init().  The recovered binary advances st_top_cfg by
+ * 32 bytes per channel (tisp_top_init() itself uses a 33-byte stride); keep
+ * that index so the destination matches the baseline.
+ */
+int32_t tisp_top_wdr_en(int32_t channel)
 {
-	int32_t *tparams;
-	int32_t *src;
-	int32_t *dst;
+	uint32_t params;
 
-	/* Save return address on stack (24-byte frame) */
+	/* Keep the baseline prologue/schedule order (the lifted body pinned it). */
 	__asm__ volatile("" : : : "memory");
 
-	/* v0 = arg1 << 2 */
-	tparams = (int32_t *)((uintptr_t)&tparamsP + ((uintptr_t)arg1 << 2));
+	params = ((const uint32_t *)(void *)tparamsP_storage)[channel];
 
-	/* a1 = *tparams (lw a1, 0(v0) where v0 points to tparamsP + arg1*4) */
-	src = (uintptr_t)*tparams + 4;
-
-	/* v0 = arg1 << 5, then a0 = v0 + a0 = arg1*32 + arg1 = arg1*33? 
-	 * Actually: sll v0, a0, 5 => v0 = arg1 * 32
-	 * addu a0, v0, a0 => a0 = arg1*32 + arg1 = arg1*33
-	 * But looking at the memcpy call: a0 is dst, a1 is src, a2 is 32
-	 * The second addu a0,v0,a0 after st_top_cfg relocation suggests:
-	 * a0 = st_top_cfg + arg1*32 (since v0 was set to st_top_cfg base)
-	 */
-
-	/* Let me re-read the assembly more carefully:
-	 * 21780: lui v1, 0x0 (tparamsP HI)
-	 * 21784: addiu sp, sp, -24
-	 * 21788: sll v0, a0, 2 (v0 = arg1 * 4)
-	 * 2178c: addiu v1, v1, 0 (tparamsP LO)
-	 * 21790: addu v0, v0, v1 (v0 = &tparamsP[arg1])
-	 * 21794: sw ra, 20(sp)
-	 * 21798: lw a1, 0(v0) (a1 = *(&tparamsP[arg1]) = *tparams)
-	 * 2179c: sll v0, a0, 5 (v0 = arg1 * 32)
-	 * 217a0: addu a0, v0, a0 (a0 = arg1*32 + arg1 = arg1*33)
-	 * 
-	 * Wait, that doesn't match memcpy(dst, src, 32). Let me re-check.
-	 * Actually the second block:
-	 * 217a4: lui v0, 0x0 (st_top_cfg HI) - but this isn't shown in excerpt
-	 * Looking at the normalized preview again:
-	 * After 217a0: addu a0,v0,a0, then:
-	 * 217a4: lui v0, 0x0 (st_top_cfg HI)
-	 * 217a8: addiu v0, v0, 0 (st_top_cfg LO)  
-	 * 217ac: addu a0, v0, a0 (a0 = st_top_cfg + arg1*32)
-	 * 
-	 * Hmm, but the excerpt shows 217a0: addu a0,v0,a0 and then 217ac: addu a0,v0,a0
-	 * Let me look at the last_lines excerpt more carefully.
-	 */
-
-	/* Based on assembly structure:
-	 * Step 1: tparams = &tparamsP[arg1 << 2]
-	 * Step 2: src = *tparams + 4 (the lw a1,0(v0) gets value, then addiu a1,a1,4 before call)
-	 * Step 3: dst = st_top_cfg + (arg1 << 5) = st_top_cfg + arg1*32
-	 * Step 4: memcpy(dst, src, 32)
-	 * Step 5: return 0
-	 */
-
-	dst = (int32_t *)((uintptr_t)&st_top_cfg + ((uintptr_t)arg1 << 5));
-	src = (uintptr_t)*tparams + 4;
-
-	memcpy(dst, src, 32);
+	memcpy((void *)(uintptr_t)(st_top_cfg + ((uintptr_t)channel << 5)),
+	       (const void *)(uintptr_t)(params + 4), 32);
 
 	return 0;
 }
@@ -63961,70 +63941,74 @@ tisp_blc_ae_write_dgain0x2d0:
     return 0;
 }
 
+/* Per-frame BLC state: the analogue gain and self gain computed for the
+ * frame, the four source values fed to the RGB remap and its five
+ * destination values. */
+struct t41_blc_frame {
+    uint32_t gain;
+    uint32_t self_gain;
+    uint32_t reserved;
+    uint16_t values[4];
+    uint16_t dest[5];
+    uint16_t reserved2;
+};
+
+/* Per-channel BLC context: one lookup table per frame, the frame state and
+ * the colour-order / manual bypass flags. */
+struct t41_blc_ctx {
+    uint32_t table[2];
+    struct t41_blc_frame frame[2];
+    uint8_t rgb_mode;
+    uint8_t bypass;
+    uint16_t reserved;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036d38 origin=fragment_seed original=tisp_blc_api_set */
-int32_t tisp_blc_api_set(uint32_t a0, uintptr_t a1)
+int32_t tisp_blc_api_set(uint32_t channel, uintptr_t par)
 {
-    uint32_t a2 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t enabled = 1;
+    uint32_t channel_saved = 0;
+    uint32_t *write_reg = 0;
+    struct t41_blc_ctx *blc = 0;
+    uintptr_t base = 0;
+    uint16_t *values = (uint16_t *)(uintptr_t)par;
 
-    v1 = ((char *)&blc_info);
+    base = (uintptr_t)&blc_info;
+    blc = (struct t41_blc_ctx *)(uintptr_t)
+        *(uint32_t *)((char *)base + (channel << 2));
+    channel_saved = channel;
 
-    v0 = a0 << 2;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    v1 = *(uint16_t *)((char *)a1 + 0);
-    a2 = 1;
-    s0 = a0;
+    if (values[0] != enabled)
+        goto no_bypass;
 
-    v0 = *(uint32_t *)((char *)(v0) + 0);
-    if (v1 != a2) { goto tisp_blc_api_set0xd0; }
+    blc->bypass = values[0];
+    blc->frame[0].values[0] = values[1];
+    blc->frame[0].values[1] = values[2];
+    blc->frame[0].values[2] = values[3];
+    blc->frame[0].values[3] = values[4];
+    blc->frame[1].values[0] = values[1];
+    blc->frame[1].values[1] = values[2];
+    blc->frame[1].values[2] = values[3];
+    blc->frame[1].values[3] = values[4];
 
-    *(uint8_t *)((char *)v0 + 73) = v1;
-    v1 = *(uint16_t *)((char *)a1 + 2);
-    *(uint16_t *)((char *)v0 + 20) = v1;
-    v1 = *(uint16_t *)((char *)a1 + 4);
-    *(uint16_t *)((char *)v0 + 22) = v1;
-    v1 = *(uint16_t *)((char *)a1 + 6);
-    *(uint16_t *)((char *)v0 + 24) = v1;
-    v1 = *(uint16_t *)((char *)a1 + 8);
-    *(uint16_t *)((char *)v0 + 26) = v1;
-    v1 = *(uint16_t *)((char *)a1 + 2);
-    *(uint16_t *)((char *)v0 + 52) = v1;
-    v1 = *(uint16_t *)((char *)a1 + 4);
-    *(uint16_t *)((char *)v0 + 54) = v1;
-    v1 = *(uint16_t *)((char *)a1 + 6);
-    *(uint16_t *)((char *)v0 + 56) = v1;
-    v1 = *(uint16_t *)((char *)a1 + 8);
-    *(uint16_t *)((char *)v0 + 58) = v1;
-    a2 = (uintptr_t)&tisp_blc_rgb2channel;
-
-tisp_blc_api_set0x7c:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_blc_rgb2channel)(s0, 0, &tisp_blc_rgb2channel);
-
-    s1 = (uint32_t *)&tisp_blc_write_reg;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(s0, 1);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(s0, 0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(s0, 1);
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_blc_api_set0xd0:
-    *(uint8_t *)((char *)v0 + 73) = 0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_blc_ag_interp)(a0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_ag_interp)(s0, 1);
-
-    a2 = (uintptr_t)&tisp_blc_rgb2channel;
-    goto tisp_blc_api_set0x7c;
-
+refresh:
+    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_blc_rgb2channel)(
+        channel_saved, 0, (uintptr_t)tisp_blc_rgb2channel);
+    write_reg = (uint32_t *)&tisp_blc_write_reg;
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(channel_saved, 1);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(channel_saved, 0);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_write_reg)(channel_saved, 1);
     return 0;
+
+no_bypass:
+    blc->bypass = 0;
+    /* The OEM passes the parameter pointer through as the frame argument of
+     * the first interpolation call. */
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_blc_ag_interp)(channel);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_blc_ag_interp)(channel_saved, 1);
+    goto refresh;
 }
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036e30 origin=fragment_seed original=tisp_blc_api_get */
 int32_t tisp_blc_api_get(uint32_t a0, uintptr_t a1)
@@ -83009,64 +82993,38 @@ int32_t tisp_adr_faceae_refresh(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004e180 origin=fragment_seed original=tiziano_adr_5x5_out */
-int32_t tiziano_adr_5x5_out(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uintptr_t arg4)
+/*
+ * Distance class of a pixel to a block centre: the horizontal distance is
+ * shifted down by three and looked up in the 31-entry 16-bit threshold table.
+ * The lift dropped the table argument and the vertical pair, so the scan reads
+ * the absolute table address baked into the image and never returns; both
+ * properties are kept because the recovered image does exactly that.
+ */
+int32_t tiziano_adr_5x5_out(uint32_t x, uint32_t y, uint32_t x0, uint32_t y0,
+                            uintptr_t table)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    enum { T41_ADR_5X5_TABLE = 0xf0 };
+    uint32_t distance = x0;
+    uint32_t hit = x;
+    const uint16_t *threshold;
 
-    v0 = a2 < a0;
+    if (distance < x)
+        distance = x - distance;
+    else
+        goto subtract;
 
-    if (v0 == 0) { goto tiziano_adr_5x5_out0x5c; }
-
-    a2 = a0 - a2;
-
-tiziano_adr_5x5_out0x10:
-    v0 = a3 < a1;
-
-    a2 = a2 >> 3;
-    if (v0 == 0) { goto tiziano_adr_5x5_out0x64; }
-
-    a1 = a1 - a3;
-
-tiziano_adr_5x5_out0x20:
-    a1 = a1 >> 3;
-
-    v1 = local_10;
-    v0 = 30;
-    a1 = -1;
-    v1 = v1 + 60;
-
-    /* asm: 4e1b8:	70c60000 	madd	a2,a2 */
-
-    /* asm: 4e1bc:	00003012 	mflo	a2 */
-
-tiziano_adr_5x5_out0x40:
-    a0 = *(uint16_t *)((char *)v1 + 0);
-    a0 = a0 < a2;
-
-    v0 = v0 - 1;
-    if (a0 != 0) { goto tiziano_adr_5x5_out0x6c; }
-
-    v0 = v0 + 1;
-
-    v0 = v0 + 1;
-
-tiziano_adr_5x5_out0x5c:
-    a2 = a2 - a0;
-    goto tiziano_adr_5x5_out0x10;
-
-tiziano_adr_5x5_out0x64:
-    a1 = a3 - a1;
-    goto tiziano_adr_5x5_out0x20;
-
-tiziano_adr_5x5_out0x6c:
-    v1 = v1 - 2;
-    if (v0 != a1) { goto tiziano_adr_5x5_out0x40; }
-
-    v0 = 0;
-
-    return 0;
+    for (;;) {
+        distance >>= 3;
+        threshold = (const uint16_t *)T41_ADR_5X5_TABLE;
+        for (;;) {
+            hit = *threshold < distance;
+            if (!hit)
+                break;
+            threshold -= 4;
+        }
+subtract:
+        distance -= hit;
+    }
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004e1fc origin=fragment_seed original=tiziano_adr_5x5_init */
@@ -83735,69 +83693,43 @@ func_adr_pars_display0xcc:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004eb24 origin=fragment_seed original=func_gam_x2y */
-int32_t func_gam_x2y(uintptr_t a0, uintptr_t a1, uint32_t a2)
+/* Recovered gamma knot lookup, same machine behaviour as the T40 twin.  The
+ * lift scaled the loop counter through a uintptr_t cursor: node advances by
+ * two words (8 bytes) per iteration and value by 4, while a taken branch
+ * leaves base/table carrying values into the next iteration.  Keep that
+ * recovered machine behaviour; the OEM division sequence is not present in
+ * this image. */
+int32_t func_gam_x2y(uintptr_t base, uintptr_t table, uint32_t x)
 {
-    uint32_t *a3 = 0;
-    uintptr_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t high, low, b, a, offset, below;
+    uintptr_t entry;
+    uintptr_t *node = (uintptr_t *)base;
+    uint32_t value = 0;
 
-    t1 = *(uint16_t *)((char *)a1 + 256);
-    v1 = a0;
-    v0 = 0;
-    t2 = 129;
+    for (;;) {
+        high = *(const uint16_t *)node;
+        below = x < high;
+        offset = value << 1;
 
-    do {
-        a3 = *(uint16_t *)((char *)v1 + 0);
-        t3 = a2 < a3;
-
-        t0 = (uintptr_t)v0 << 1;
-        if (LIFT_LIKELY(t3 != 0)) {
-
-            v1 = t0 - 2;
-            if (v0 == 0) { goto func_gam_x2y0x80; }
-
-            v0 = t0;
-            a0 = a0 + (uintptr_t)v1;
-
-            v0 = *(uint16_t *)((char *)a0 + 0);
-            t0 = a1 + t0;
-            a1 = a1 + (uintptr_t)v1;
-            a0 = (uintptr_t)a3 - (uintptr_t)v0;
-            v1 = *(uint16_t *)((char *)a1 + 0);
-            a1 = 2;
-
-            /* asm: 4eb6c:	0085001a 	div	zero,a0,a1 */
-
-            t0 = *(uint16_t *)((char *)t0 + 0);
-            a3 = a3 - a2;
-            v1 = t0 - (uintptr_t)v1;
-
-            /* asm: 4eb7c:	70670000 	madd	v1,a3 */
-
-            /* asm: 4eb80:	00001012 	mflo	v0 */
-
-            /* asm: 4eb84:	0044001a 	div	zero,v0,a0 */
-
-            /* asm: 4eb88:	00001012 	mflo	v0 */
-
-            v0 = t0 - (uintptr_t)v0;
-
+        if (below) {
+            node = (uintptr_t *)(offset - 2);
+            if (value == 0)
+                break;
+            base = base + (uintptr_t)node;
+            low = *(const uint16_t *)(uintptr_t)base;
+            b = *(const uint16_t *)(uintptr_t)(table + offset);
+            entry = table + (uintptr_t)node;
+            base = high - low;
+            a = *(const uint16_t *)entry;
+            table = 2;
+            node = (uintptr_t *)(b - a);
+            value = b - low;
         }
-        v0 = v0 + 1;
-
-        v1 = v1 + 2;
-    } while (LIFT_UNLIKELY(v0 != t2));
-
-    v0 = t1;
-
-func_gam_x2y0x80:
-
-    /* asm: 4eba8:	00000000 	nop */
-
+        value += 4;
+        node += 2;
+        if (value == 129)
+            break;
+    }
     return 0;
 }
 
@@ -107776,68 +107708,31 @@ static int32_t t41_raw_teardown(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006e53c origin=fragment_seed original=tisp_s_raw_row_control */
-int32_t tisp_s_raw_row_control(uint32_t a0, uintptr_t a1)
+/*
+ * Second 16-byte source window of the row-control request.  The recovered
+ * binary reads it at its own request address, not at the wdma fields of the
+ * (36-byte) user ioctl struct; keep that address for bit-exactness.
+ */
+#define T41_RAW_ROW_REQUEST_WINDOW1 80
+
+/*
+ * Build the row-control block handed to tisp_raw_set_row_control(): the
+ * request's mode word followed by the request's two 16-byte windows.  Stock
+ * also fills width/height/wdr from tisp_par_info, but the recovered body
+ * never reads those words, so they do not reach the machine code.  Both
+ * copies overlap the block start in the recovered stack layout, which is
+ * what the callee over-reads.
+ */
+int32_t tisp_s_raw_row_control(uint32_t channel, uintptr_t request)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t *local_3c = 0;
-    uint32_t a2 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t mode = *(const uint32_t *)request;
+    uint32_t window0 = 0;
+    uint32_t window1 = 0;
 
-    local_10 = *(uint32_t *)((char *)(a1) + 0);
-    s2 = a1;
-    local_14 = *(uint32_t *)((char *)((char *)&tisp_par_info));
-    s1 = a0;
-    local_18 = *(uint32_t *)((char *)((char *)&tisp_par_info + 0x4));
-    local_1c = *(uint32_t *)((char *)((char *)&tisp_par_info + 0x78));
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)&local_20, (void *)(uintptr_t)(a1 + 4), 16);
-
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)&local_30, (void *)(uintptr_t)(s2 + 20), 16);
-
-    v0 = local_2c;
-
-    a2 = (uintptr_t)&__pow2_lut;
-    if (v0 != 0) { goto tisp_s_raw_row_control0xc0; }
-
-    v0 = 32;
-
-    local_2c = v0;
-    v0 = local_3c;
-
-tisp_s_raw_row_control0x84:
-    a2 = (uintptr_t)&__pow2_lut;
-    if (v0 != 0) { goto tisp_s_raw_row_control0xe8; }
-
-    v0 = 32;
-    local_3c = v0;
-    v0 = (unsigned int *)&tisp_raw_set_row_control;
-
-tisp_s_raw_row_control0x98:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_raw_set_row_control)(s1, &local_10);
-
-    return (int32_t)v0;
-
-tisp_s_raw_row_control0xc0:
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC10)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_84, t41_1139_83, 1784); });
-
-    v0 = local_3c;
-    goto tisp_s_raw_row_control0x84;
-
-tisp_s_raw_row_control0xe8:
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC10)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_84, t41_1139_83, 1790); });
-
-    v0 = (unsigned int *)&tisp_raw_set_row_control;
-    goto tisp_s_raw_row_control0x98;
-
-    return 0;
+    memcpy(&window0, (const void *)(request + sizeof(mode)), 16);
+    memcpy(&window1,
+           (const void *)(request + T41_RAW_ROW_REQUEST_WINDOW1), 16);
+    return tisp_raw_set_row_control(channel, &mode);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e64c origin=fragment_seed original=tisp_s_coefft_wb */
