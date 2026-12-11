@@ -51178,6 +51178,7 @@ tx_isp_unlocked_ioctl0xb8:
     s2 = (uintptr_t *)((uintptr_t)s2 + 112);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x97c; }
     s4 = 0x2000003;
+    s5 = (uintptr_t)-515;  /* OEM li s5,-515: -ENOIOCTLCMD, skip such subdevs (#1305) */
 tx_isp_unlocked_ioctl0xf4:
     a0 = *(uint32_t *)((char *)s3 + 0);
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0x9b4; }
@@ -51242,6 +51243,7 @@ tx_isp_unlocked_ioctl0x1e8:
     s2 = (uintptr_t *)((uintptr_t)s2 + 112);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0xe2c; }
     s4 = 0x2000012;
+    s5 = (uintptr_t)-515;  /* OEM li s5,-515: -ENOIOCTLCMD, skip such subdevs (#1305) */
 tx_isp_unlocked_ioctl0x258:
     a0 = *(uint32_t *)((char *)s3 + 0);
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0xe64; }
@@ -51275,6 +51277,7 @@ tx_isp_unlocked_ioctl0x2c4:
     s2 = (uintptr_t *)((uintptr_t)s2 + 112);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x908; }
     s4 = 0x2000002;
+    s5 = (uintptr_t)-515;  /* OEM li s5,-515: -ENOIOCTLCMD, skip such subdevs (#1305) */
 tx_isp_unlocked_ioctl0x318:
     a0 = *(uint32_t *)((char *)s3 + 0);
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0x940; }
@@ -51432,6 +51435,7 @@ tx_isp_unlocked_ioctl0x3b0:
     s2 = (uintptr_t *)((uintptr_t)s2 + 112);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0x9f0; }
     s4 = 0x2000004;
+    s5 = (uintptr_t)-515;  /* OEM li s5,-515: -ENOIOCTLCMD, skip such subdevs (#1305) */
 tx_isp_unlocked_ioctl0x750:
     a0 = *(uint32_t *)((char *)s3 + 0);
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0xa28; }
@@ -51463,6 +51467,7 @@ tx_isp_unlocked_ioctl0x7bc:
     s2 = (uintptr_t *)((uintptr_t)s2 + 112);  /* byte add (OEM addiu), not typed-pointer scale (#145) */
     if (v0 != 0) { goto tx_isp_unlocked_ioctl0xdb8; }
     s3 = 0x2000011;
+    s4 = (uintptr_t *)-515;  /* OEM li s4,-515: -ENOIOCTLCMD, skip such subdevs (#1305) */
 tx_isp_unlocked_ioctl0x804:
     a0 = *(uint32_t *)((char *)s1 + 0);
     if (a0 != 0) { goto tx_isp_unlocked_ioctl0xdf0; }

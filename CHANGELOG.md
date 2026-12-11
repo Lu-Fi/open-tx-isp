@@ -61,6 +61,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - The three helpers returned 0 for every input (binary oracle DEVIATION 300/300). Vendor `tx-isp-t40.ko`: `tisp_wdr_minFun` 0x39e10 (`slt a1,a0; movz`) = signed min, `tisp_wdr_maxFun` 0x39e20 = signed max, `tisp_wdr_absfun` 0x39dac (`sltu`; `subu` both ways) = |a0 - a1| with unsigned ordering. No in-tree caller (the vendor inlines them too), so no runtime change today.
 - Proof: check-soc t40 vs clean origin/next: 1685 SAME, exactly these three DIFF (intended: 2 -> 4/4/5 instructions). Host: `t40_wdr_minmax_1302_check` (11x11 edge values vs a model of the vendor instruction sequences, 3/3 mutations).
+## 2026-12-12: T40 lifted tx_isp_unlocked_ioctl sensor-subdev loops skip -ENOIOCTLCMD like the vendor (openimp #1305, lift fix)
+
+- The five loops (ENUMINPUT 0x2000002, G_INPUT 0x2000003, S_INPUT 0x2000004, GET/SET_SENSOR_REGISTER 0x2000012/0x2000011) compared the subdev result with a register that was never loaded (0), so a subdev answering -515 aborted the ioctl. Vendor `tx-isp-t40.ko` `tx_isp_unlocked_ioctl` 0x12398: `li s5,-515` at 0x12488 / 0x125ec / 0x126ac / 0x12ae4 and `li s4,-515` at 0x12b98 (compares `beq/bne v0,s5` 0x12d04 0x12d78 0x12dec, `bne v0,s4` 0x131b4). The loads are restored.
+- Latent on cameras: in the kernel build `regtrace_tx_isp_ioctl` handles these commands before the lifted body. Proof: check-soc t40 vs clean origin/next: 1687 SAME, only `tx_isp_unlocked_ioctl` DIFF (intended, +5 `li -515`, loop scheduling). Host: `t40_ioctl_enoioctlcmd_1305_check` (5/5 mutations).
 
 ## 2026-12-10: T32 AE frame as prompt as the vendor's hard-IRQ AE (openimp #1327, vendor-equal)
 
