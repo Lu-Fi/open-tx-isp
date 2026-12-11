@@ -148,12 +148,41 @@ static void awbc_mx_set(void)
 	t32_awbc_stats.mx = mx_ok;
 }
 
+/* openimp #1348: one record of the AWB decision ring (proc of the frame that just ran) */
+static unsigned int diag_frames;
+static void awbc_diag_rec(int rc, const struct t32_awb_lgdiag *ld)
+{
+	struct t32_awb_diagrec r;
+
+	r.frame = diag_frames - 1;
+	r.rc = (signed char)(rc ? -1 : proc.rc);
+	r.path = (signed char)proc.path;
+	r.valid0 = (u8)ld->valid0;
+	r.d = ld->d;
+	r.gr = ld->gr;
+	r.gb = ld->gb;
+	r.wb_r = ai.a.par->wb_r;
+	r.wb_b = ai.a.par->wb_b;
+	r.cnt = (u8)ai.a.par->lg_cnt_a;
+	r.have = ai.a.st->lg_have;
+	r.calm = ai.a.st->lg_calm;
+	r.ringeq = ai.a.st->ring_r[13] == ai.a.st->ring_r[14] && ai.a.st->ring_b[13] == ai.a.st->ring_b[14];
+	r.avg_r = ai.a.st->avg[0];
+	r.avg_b = ai.a.st->avg[1];
+	r.ct = (u16)ai.a.par->ct;
+	r.gain_r = ai.a.hw->gain_r;
+	r.gain_b = ai.a.hw->gain_b;
+	t32_awb_diag_push(&r);
+}
+
 static void awbc_work_fn(struct work_struct *w)
 {
 	unsigned int i;
 	u32 bank;
 	int rc, satw_on;
 	u16 satw_save;
+	unsigned int dg;
+	struct t32_awb_lgdiag ldiag;
 
 	(void)w;
 	mutex_lock(&awbc_lock);
@@ -164,9 +193,18 @@ static void awbc_work_fn(struct work_struct *w)
 	awbc_mx_set();
 	bank = t32_hw_rd(AWBC_BANK_REG);
 	t32_hw_stat_sync(stat_bufs + (bank & 3) * T32_AWB_STAT_BUF_BYTES, T32_AWB_STAT_BUF_BYTES);
-	satw_on = t32_awb_plus_enter(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save);	/* oimp_awb_plus, default off */
+	satw_on = t32_awb_plus_enter_wb(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save, &t32_awb_lg_sat_wb);	/* oimp_awb_plus, default off */
+	dg = ACCESS_ONCE(awb_diag);
+	if (unlikely(dg)) {	/* openimp #1348: decision ring, read-only */
+		memset(&ldiag, 0xff, sizeof(ldiag));
+		t32_awb_lg_diag = &ldiag;
+	}
 	rc = t32_awb_frame(&ai, ctd, drv_rd, &bank, stat_bufs, &counter, &proc);
-	t32_awb_plus_leave(ai.a.par, satw_on, satw_save);
+	t32_awb_lg_diag = NULL;
+	t32_awb_plus_leave_wb(ai.a.par, satw_on, satw_save, &t32_awb_lg_sat_wb);
+	awb_sat_bin = ai.a.par->sat_mode;
+	if (unlikely(dg) && !(diag_frames++ % dg))
+		awbc_diag_rec(rc, &ldiag);
 	if (rc) {
 		t32_awbc_stats.refused++;	/* the vendor would read past one of its tables */
 		mutex_unlock(&awbc_lock);

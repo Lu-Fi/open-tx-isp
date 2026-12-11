@@ -32,6 +32,14 @@
 #define t32_awb_div64(a, b)	((a) / (b))
 #endif
 
+/*
+ * openimp #1341 / #1348 (beyond vendor; 0 / NULL = vendor): set by tx_isp_t32_awbc.c around one AWB frame under its
+ * lock.  t32_awb_lg_sat_wb = awb_sat_weight 3 / 4 (t32_awb_sat_weight_wb), t32_awb_lg_diag = where t32_awb_lg_apply
+ * leaves its decision (read-only diagnostics).  Per unit (static): the host oracles see 0 / NULL.
+ */
+static unsigned int t32_awb_lg_sat_wb;
+static struct t32_awb_lgdiag *t32_awb_lg_diag;
+
 /* The locals of the vendor function that outlive a phase (vendor stack slot in the comment) */
 struct t32_awb_lg {
 	u32 fp;			/* s3: par fp_shift */
@@ -288,6 +296,53 @@ static inline void t32_awb_lg_clear(struct t32_awb *a, const struct t32_awb_lg *
 }
 
 /*
+ * openimp #1341 awb_sat_weight 3 / 4 (beyond vendor): t32_awb_sat_weight in white-balanced space.  The vendor weighs the
+ * RAW zone sums (gain[] = one): a neutral grey under 3000 K (raw R/G 0.75, B/G 0.32 on the PRJ007 gc4653) gets the
+ * weight of a saturated colour.  Here R and B are scaled by the applied gains of the previous frame (hw->gain_r /
+ * gain_b, Q8: 256 = 1x = the G gain; 0 = not yet set = unity) in 64 bit (the vendor's 32 bit stat * gain wraps
+ * for zone sums >= 2^16).  Zone choice, skipped-zone weight 1 and the min/max (mode 1) and min/mean (other)
+ * rules are the vendor's.
+ */
+static inline void t32_awb_sat_weight_wb(const struct t32_awb_par *par, const u32 *stat_a, const u32 *limit,
+					 const u32 *stat_b, const u32 *ref, u32 *weight, u32 gain_r, u32 gain_b)
+{
+	u32 sh = par->fp_shift & 31, row, col;
+	u64 gr = gain_r ? gain_r : 256, gb = gain_b ? gain_b : 256;
+	u16 row_first = 0, z;
+
+	for (row = 0; row < par->zones_h; row++) {
+		z = row_first;
+		for (col = 0; col < par->zones_w; col++, z++) {
+			u64 p, q, lim = limit[z], s, d, w;
+
+			if (!lim || !(par->sat_thr < ref[z])) {
+				weight[z] = 1;
+				continue;
+			}
+			p = (stat_a[z] * gr) >> 8;
+			q = (stat_b[z] * gb) >> 8;
+			s = p < q ? p : q;
+			if (s > lim)
+				s = lim;
+			if (!s) {
+				weight[z] = 1;
+				continue;
+			}
+			if (par->sat_mode == 1) {
+				d = p < q ? q : p;
+				if (d < lim)
+					d = lim;
+			} else {
+				d = t32_awb_div64(p + q + lim, 3);
+			}
+			w = d ? t32_awb_div64(s << sh, d) : 0xffffffffULL;
+			weight[z] = w > 0xffffffffULL ? 0xffffffffU : (u32)w;
+		}
+		row_first += 32;
+	}
+}
+
+/*
  * Phase 4 (L_3dfe8 .. L_3e1bc).  With sat_mode 1 or 2 sat_weight weighs the zones of group 0 into zt2.  With a history
  * (lg_have == 1), a calm last frame (lg_calm == 1), a change of the zone means against the reference (avg[4], avg[5]) of
  * less than lg_still and neither the update nor the mode byte set (st+107596 & 0x00ff00ff) the vendor returns here
@@ -299,8 +354,13 @@ static inline int t32_awb_lg_gate(struct t32_awb *a, struct t32_awb_lg *l)
 	const struct t32_awb_par *par = a->par;
 	struct t32_awb_state *st = a->st;
 
-	if ((u16)(par->sat_mode - 1) < 2)
-		t32_awb_sat_weight(par, st->g0_n_r, st->g0_den, st->g0_n_b, st->g0_w, st->zt2, l->gain);
+	if ((u16)(par->sat_mode - 1) < 2) {
+		if (t32_awb_lg_sat_wb)	/* openimp #1341 awb_sat_weight 3 / 4 (beyond vendor) */
+			t32_awb_sat_weight_wb(par, st->g0_n_r, st->g0_den, st->g0_n_b, st->g0_w, st->zt2,
+					      a->hw ? a->hw->gain_r : 0, a->hw ? a->hw->gain_b : 0);
+		else
+			t32_awb_sat_weight(par, st->g0_n_r, st->g0_den, st->g0_n_b, st->g0_w, st->zt2, l->gain);
+	}
 	if (st->lg_have == 1) {
 		u32 dr = (u16)(st->avg[4] > st->avg[0] ? st->avg[4] - st->avg[0] : st->avg[0] - st->avg[4]);
 		u32 db = (u16)(st->avg[5] > st->avg[1] ? st->avg[5] - st->avg[1] : st->avg[1] - st->avg[5]);
@@ -411,6 +471,12 @@ static inline int t32_awb_lg_apply(struct t32_awb *a, struct t32_awb_lg *l)
 	dr = gr > l->p16 ? gr - l->p16 : l->p16 - gr;
 	db = gb > l->p20 ? gb - l->p20 : l->p20 - gb;
 	d = dr + db;
+	if (t32_awb_lg_diag) {	/* openimp #1348: read-only */
+		t32_awb_lg_diag->valid0 = l->valid[0];
+		t32_awb_lg_diag->d = d;
+		t32_awb_lg_diag->gr = gr;
+		t32_awb_lg_diag->gb = gb;
+	}
 	if (!l->p8) {
 		if (l->small < d && l->valid[0] != 1) {
 			par->lg_gb = gb;

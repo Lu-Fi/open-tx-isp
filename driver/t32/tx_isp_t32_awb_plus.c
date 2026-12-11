@@ -10,6 +10,63 @@ unsigned int awb_sat_weight;
 module_param(awb_sat_weight, uint, 0644);
 MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: T33: AWB saturation weighting of the zones (0 = tuning bin = vendor, default; 1 = min/max, 2 = min/mean, beyond vendor)");
 #else
+#include <linux/spinlock.h>
+#include <linux/kernel.h>
 module_param(awb_sat_weight, uint, 0644);
-MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: T32: AWB saturation weighting of the zones (0 = tuning bin = vendor, default; 1 = min/max, 2 = min/mean, beyond vendor)");
+MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: T32: AWB saturation weighting of the zones (0 = tuning bin word = vendor, default, see awb_sat_bin; beyond vendor: 1 = min/max, 2 = min/mean on RAW colour, 3 = min/max, 4 = min/mean in white-balanced space, 5 = no weighting)");
+/* the bin's own word 3438 (what OFF means on this sensor; PRJ007 gc4653: 2 = min/mean, so awb_sat_weight=2 is a no-op there) */
+unsigned int awb_sat_bin;
+module_param(awb_sat_bin, uint, 0444);
+MODULE_PARM_DESC(awb_sat_bin, "oimp_awb_plus: T32: read-only, the tuning bin's saturation weighting word (0 none, 1 min/max, 2 min/mean)");
+
+/* openimp #1348: diagnostic ring of the AWB decision path (read-only for the AWB; default off) */
+#define T32_AWB_DIAG_N 40
+unsigned int awb_diag;
+module_param(awb_diag, uint, 0644);
+MODULE_PARM_DESC(awb_diag, "oimp_awb_plus: T32: AWB decision ring (awb_diag_ring): 0 = off (default), N = one record every N AWB frames");
+static struct t32_awb_diagrec t32_awb_diag_ring[T32_AWB_DIAG_N];
+static unsigned int t32_awb_diag_pos, t32_awb_diag_n;
+static DEFINE_SPINLOCK(t32_awb_diag_lock);
+
+void t32_awb_diag_push(const struct t32_awb_diagrec *r)
+{
+	unsigned long fl;
+
+	spin_lock_irqsave(&t32_awb_diag_lock, fl);
+	t32_awb_diag_ring[t32_awb_diag_pos] = *r;
+	t32_awb_diag_pos = (t32_awb_diag_pos + 1) % T32_AWB_DIAG_N;
+	if (t32_awb_diag_n < T32_AWB_DIAG_N)
+		t32_awb_diag_n++;
+	spin_unlock_irqrestore(&t32_awb_diag_lock, fl);
+}
+
+/* oldest first: frame rc path valid0 d gR gB | wb_r wb_b cnt have calm ringeq | avg_r avg_b ct gain_r gain_b */
+static int t32_awb_diag_get(char *buf, const struct kernel_param *kp)
+{
+	unsigned long fl;
+	unsigned int i, n, pos;
+	int len = 0;
+	static struct t32_awb_diagrec cp[T32_AWB_DIAG_N];
+
+	(void)kp;
+	spin_lock_irqsave(&t32_awb_diag_lock, fl);
+	n = t32_awb_diag_n;
+	pos = t32_awb_diag_pos;
+	memcpy(cp, t32_awb_diag_ring, sizeof(cp));
+	spin_unlock_irqrestore(&t32_awb_diag_lock, fl);
+	for (i = 0; i < n && len < PAGE_SIZE - 100; i++) {
+		const struct t32_awb_diagrec *r = &cp[(pos + T32_AWB_DIAG_N - n + i) % T32_AWB_DIAG_N];
+
+		len += scnprintf(buf + len, PAGE_SIZE - len, "%u %d %d %u %u %u %u|%u %u %u %u %u %u|%u %u %u %u %u\n",
+				 r->frame, r->rc, r->path, r->valid0, r->d, r->gr, r->gb, r->wb_r, r->wb_b, r->cnt, r->have,
+				 r->calm, r->ringeq, r->avg_r, r->avg_b, r->ct, r->gain_r, r->gain_b);
+	}
+	return len;
+}
+
+static const struct kernel_param_ops t32_awb_diag_ops = {
+	.get = t32_awb_diag_get,
+};
+module_param_cb(awb_diag_ring, &t32_awb_diag_ops, NULL, 0444);
+MODULE_PARM_DESC(awb_diag_ring, "oimp_awb_plus: T32: last AWB decisions (awb_diag > 0), oldest first: frame rc path valid0 d gR gB|wb_r wb_b cnt have calm ringeq|avg_r avg_b ct gain_r gain_b");
 #endif

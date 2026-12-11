@@ -22,7 +22,11 @@
 
 static int t32_ae_speed_mode T32AES;
 module_param_named(ae_speed, t32_ae_speed_mode, int, 0644);
+#ifdef TX_ISP_T33
 MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: AE fall speed after a brightness rise: 0 = vendor bin (default), 1 = T40-equal, 2 = runs as 1 (#1157), 3 = custom (ae_speed_dn/_dnk/_min/_boost; _hist has no word here), 4 = runs as 1 here, other values = 0");
+#else
+MODULE_PARM_DESC(ae_speed, "oimp_ae_plus: T32: 0 = vendor (default), 1 = bin words + latency-compensated luma while the exposure rises (ae_speed_lat, #1351), 2 / 4 = as 1, 3 = custom words (ae_speed_dn/_dnk/_min/_boost), other values = 0");
+#endif
 static unsigned int t32_ae_speed_custom[5] T32AES;
 module_param_named(ae_speed_dn, t32_ae_speed_custom[0], uint, 0644);
 MODULE_PARM_DESC(ae_speed_dn, "ae_speed=3: fall coefficient, Q10, 0 = bin");
@@ -46,10 +50,91 @@ static noinline void t32_ae_speed_update(u32 ch, u8 *T)
 	/* set 2 is not wired into the ported law (its boost would also act on the rise step, #1126): as set 1 */
 	if (mode == TX_ISP_AE_SPEED_FAST)
 		mode = 1;
+#ifndef TX_ISP_T33
+	/* openimp #1351: on T32 the sets 1 / 2 / 4 keep the bin words and act through the luma predictor
+	 * (t32_ae_speed_predict); the T31 words doubled the fall gain of a loop that already lags ~3 runs (17-31 %
+	 * luma overshoot in the 2026-12-11 box run) */
+	if (mode == 1 || mode == TX_ISP_AE_SPEED_LATCOMP)
+		mode = 0;
+#endif
 	if (ch >= ARRAY_SIZE(t32_ae_speed_st) || (mode == 0 && !t32_ae_speed_st[ch].active) || !q || q > 16)
 		return;
 	tx_isp_ae_speed_apply_mixed(p, sz, q, mode, t32_ae_speed_custom, &t32_ae_speed_st[ch]);
 }
 #define T32_AE_SPEED_UPDATE(ch, T) t32_ae_speed_update((ch), (T))
+
+#ifndef TX_ISP_T33
+/*
+ * openimp #1351 (beyond vendor, ae_speed 1 / 2 / 4 on T32): latency-compensated AE input.  The T32 AE steps on a luma
+ * taken ae_speed_lat AE runs ago (sensor effect delay + statistics), so after a lamp-down step it keeps raising the
+ * exposure for the runs the luma lags (vendor and OFF: EV 1.5-3.3x the final value in the box).  While the exposure
+ * is RISING, the hook hands the law the luma the picture will have once the pending exposure arrives:
+ * mean x X_now / X_(now - lat) (tx_isp_ae_speed_predict, factor 1/4 .. 4), X = IT x AGain x DGain of the bank
+ * (B+7616 / +7620 / +7628, the product t32_ae_tune starts from).  Falls (lamp up, a possibly clipped luma) and the
+ * steady state (X_now == X_old) are the stock law on the measured luma = vendor; the bin words stay.  The #1156 hunting
+ * guard (tx_isp_ae_speed_guard_*) drops to the vendor input for 300 runs after 3 EV reversals within 60 runs.
+ */
+static unsigned int t32_ae_speed_lat T32AES = 3;
+module_param_named(ae_speed_lat, t32_ae_speed_lat, uint, 0644);
+MODULE_PARM_DESC(ae_speed_lat, "T32 ae_speed 1/2/4: AE runs between an exposure write and the luma it gives (1..8, default 3)");
+static unsigned int t32_ae_speed_runs T32AES;
+module_param_named(ae_speed_runs, t32_ae_speed_runs, uint, 0444);
+MODULE_PARM_DESC(ae_speed_runs, "T32: AE runs in which ae_speed changed the AE input (read-only)");
+struct t32_ae_pred {
+	u32 x[16];
+	u32 n;
+	struct tx_isp_ae_speed_guard g;
+};
+static struct t32_ae_pred t32_ae_pred_st[4] T32AES;
+module_param_named(ae_speed_trips, t32_ae_pred_st[0].g.trips, uint, 0444);
+MODULE_PARM_DESC(ae_speed_trips, "T32: times the ae_speed hunting guard fell back to the vendor input (channel 0, read-only)");
+
+static inline u32 t32_ae_speed_rd32(const u8 *b)
+{
+	return b[0] | (b[1] << 8) | (b[2] << 16) | ((u32)b[3] << 24);
+}
+
+/* IT x AGain x DGain of the bank, saturated to 32 bit (only ratios of it are used) */
+static inline u32 t32_ae_speed_x(const u8 *B, u32 sh)
+{
+	u64 x = ((u64)t32_ae_speed_rd32(B + 7616) * t32_ae_speed_rd32(B + 7620)) >> sh;
+
+	x = (x * t32_ae_speed_rd32(B + 7628)) >> sh;
+	return x > 0xffffffffULL ? 0xffffffffU : (u32)x;
+}
+
+static noinline void t32_ae_speed_predict(u32 ch, const u8 *T, const u8 *B, u32 *mean)
+{
+	struct t32_ae_pred *s;
+	int mode = READ_ONCE(t32_ae_speed_mode);
+	u32 sh = T[1736] | (T[1737] << 8), lat, x_now, x_eff, m;
+
+	if (mode == TX_ISP_AE_SPEED_FAST || mode == TX_ISP_AE_SPEED_LATCOMP)
+		mode = 1;
+	if (ch >= ARRAY_SIZE(t32_ae_pred_st) || !sh || sh > 16)
+		return;
+	s = &t32_ae_pred_st[ch];
+	x_now = t32_ae_speed_x(B, sh);
+	if (s->n)
+		tx_isp_ae_speed_guard_step(&s->g, mode, s->x[(s->n - 1) & 15], x_now);
+	s->x[s->n & 15] = x_now;
+	s->n++;
+	if (mode != 1 || !tx_isp_ae_speed_guard_mode(&s->g, mode))
+		return;
+	lat = READ_ONCE(t32_ae_speed_lat);
+	lat = lat < 1 ? 1 : lat > 8 ? 8 : lat;
+	if (s->n <= lat)
+		return;
+	x_eff = s->x[(s->n - 1 - lat) & 15];
+	if (x_now <= x_eff)	/* falls and the steady state: stock law on the measured luma */
+		return;
+	m = tx_isp_ae_speed_predict(*mean, x_now, x_eff);
+	if (m != *mean) {
+		*mean = m;
+		t32_ae_speed_runs++;
+	}
+}
+#define T32_AE_SPEED_PREDICT(ch, T, B, m) t32_ae_speed_predict((ch), (T), (B), (m))
+#endif
 
 #endif /* TX_ISP_T32_AESPEED_H */

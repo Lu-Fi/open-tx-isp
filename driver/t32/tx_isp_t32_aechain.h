@@ -259,6 +259,9 @@ static const struct t32_aeu_ops t32_aec_uops = { &t32_aec_aeops, &t32_aec_evops 
 #ifndef T32_AE_SPEED_UPDATE
 #define T32_AE_SPEED_UPDATE(ch, T) ((void)0)
 #endif
+#ifndef T32_AE_SPEED_PREDICT
+#define T32_AE_SPEED_PREDICT(ch, T, B, m) ((void)0)
+#endif
 
 /* ---- tisp_ae_algorithm ---- */
 static inline u32 t32_aec_algorithm(struct t32_aec *a, u32 ch)
@@ -281,6 +284,7 @@ static inline u32 t32_aec_algorithm(struct t32_aec *a, u32 ch)
 	t32_wr32(rp, 0, ratio[0]); t32_wr32(rp, 4, ratio[1]);
 	t32_wr32(wp, 0, wsum[0]); t32_wr32(wp, 4, wsum[1]);
 	T32_AE_SPEED_UPDATE(ch, a->b.T);	/* openimp #1335, default off */
+	T32_AE_SPEED_PREDICT(ch, a->b.T, a->b.B, &mean);	/* openimp #1351, default off */
 	return t32_ae_tune(a->b.T, a->b.B, a->b.R, &a->mode, a->dcw, ch, mean, rp, wp, &t32_aec_uops);
 }
 

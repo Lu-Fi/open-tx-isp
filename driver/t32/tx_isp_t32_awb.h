@@ -218,6 +218,13 @@ struct t32_awb_hw {
 	};
 };
 
+/* openimp #1348: what t32_awb_lg_apply decided (diagnostics only, filled when t32_awb.diag is set) */
+struct t32_awb_lgdiag {
+	u32 valid0;	/* l->valid[0]: 1 = the detection is not used */
+	u32 d;		/* |gR - par+16| + |gB - par+20| */
+	u32 gr, gb;	/* the detected gains */
+};
+
 struct t32_awb {
 	struct t32_awb_par *par;
 	struct t32_awb_state *st;

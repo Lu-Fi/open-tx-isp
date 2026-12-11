@@ -8,6 +8,7 @@ typedef uint8_t u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
+#include "../driver/t32/tx_isp_t32_awblong.h"
 #include "../driver/t32/tx_isp_t32_awb_plus.h"
 
 static int fails;
@@ -48,6 +49,46 @@ int main(void)
 	/* p = 600, q = 400, lim 500 -> s = 400; max 600 -> 400 * 1024 / 600 = 682; mean (600 + 400 + 500) / 3 = 500 -> 819 */
 	CHECK(w1[0] == 682, "min/max weight 682");
 	CHECK(w2[0] == 819, "min/mean weight 819");
+	/* T32 enter_wb: 3 / 4 = 1 / 2 + white-balanced space, 5 = word 0, above 5 ignored, leave restores and clears */
+	{
+		unsigned int wb = 7;
+		u32 r[1024], g[1024], bb[1024], c[1024], wv[1024], wr[1024];
+
+		par.sat_mode = 2;
+		on = t32_awb_plus_enter_wb(&par, 3, &save, &wb);
+		CHECK(on && par.sat_mode == 1 && wb == 1 && save == 2, "wb 3: min/max in wb space");
+		t32_awb_plus_leave_wb(&par, on, save, &wb);
+		CHECK(par.sat_mode == 2 && wb == 0, "wb 3: restored");
+		on = t32_awb_plus_enter_wb(&par, 4, &save, &wb);
+		CHECK(on && par.sat_mode == 2 && wb == 1, "wb 4: min/mean in wb space");
+		t32_awb_plus_leave_wb(&par, on, save, &wb);
+		on = t32_awb_plus_enter_wb(&par, 5, &save, &wb);
+		CHECK(on && par.sat_mode == 0 && wb == 0, "wb 5: weighting off");
+		t32_awb_plus_leave_wb(&par, on, save, &wb);
+		CHECK(par.sat_mode == 2, "wb 5: restored");
+		on = t32_awb_plus_enter_wb(&par, 6, &save, &wb);
+		CHECK(!on && par.sat_mode == 2, "wb 6: ignored");
+		on = t32_awb_plus_enter_wb(&par, 1, &save, &wb);
+		CHECK(on && par.sat_mode == 1 && wb == 0, "wb 1: raw as the vendor");
+		t32_awb_plus_leave_wb(&par, on, save, &wb);
+		/* a neutral grey at 3000 K on the gc4653 (raw R/G 0.75, B/G 0.32, gains 342 / 801 Q8) with zone sums far above
+		 * 2^16: raw min/max ~0.32, white-balanced ~1.0 (no 32-bit wrap) */
+		par.fp_shift = 16;
+		par.sat_mode = 1;
+		memset(r, 0, sizeof(r)); memset(g, 0, sizeof(g)); memset(bb, 0, sizeof(bb)); memset(c, 0, sizeof(c));
+		g[0] = 4000000; r[0] = 3000000; bb[0] = 1280000; c[0] = 100;
+		t32_awb_sat_weight_wb(&par, r, g, bb, c, wv, 342, 801);
+		CHECK(wv[0] > 62000 && wv[0] <= 65536, "wb: grey weight ~1.0 (Q16)");
+		t32_awb_sat_weight_wb(&par, r, g, bb, c, wr, 0, 0);
+		CHECK(wr[0] > 20000 && wr[0] < 21500, "wb: unity gains = raw min/max 0.32 (64 bit, no wrap)");
+		/* the vendor path on the same zone with unity gains wraps (stat * 65536 in 32 bit) */
+		{
+			u32 one[2] = { 65536, 65536 };
+
+			t32_awb_sat_weight(&par, r, g, bb, c, wr, one);
+			CHECK(wr[0] != wv[0], "vendor raw path differs from wb");
+		}
+	}
 	if (!fails)
 		printf("t32_awb_plus_1341_host: ok\n");
 	return fails ? 1 : 0;
