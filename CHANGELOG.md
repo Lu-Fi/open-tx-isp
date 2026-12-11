@@ -57,6 +57,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `isp_malloc_buffer` / `isp_free_buffer` / `find_new_buffer` / `isp_mem_init` in `driver/t30/tx_isp_t30_recovered.c` were lifted wrongly (state addressed as offsets from the function symbol, the split path overwrote the new node with 0, nodes walked as `list_head`, `isp_mem_init` stored through a NULL node). They sit under `#ifndef TX_ISP_T30_SHARED_VIDEOBUF`, and `driver/t30/Kbuild` always defines it: the module uses the shared region allocator (`tx_isp_t30_videobuf.c` + `driver/common/tx_isp_region_allocator.c`, host test `tx_isp_region_allocator_test`), which matches the vendor `tx-isp-t30.ko` allocator (find_new_buffer 0x11cc0, isp_mem_init 0x11d50, isp_malloc_buffer 0x11e08, isp_free_buffer 0x11f30): 4096 byte round-up, first fit over the node list, split of the remainder, merge of adjacent free nodes on free.
 - The dead wrong copies and their statics/prototypes are deleted (178 lines). check-soc t30: 842 SAME vs clean origin/next (the objects do not contain them).
+## 2026-12-12: T40 tisp_wdr_minFun / maxFun / absfun compute min / max / |a-b| (openimp #1302, lift fix)
+
+- The three helpers returned 0 for every input (binary oracle DEVIATION 300/300). Vendor `tx-isp-t40.ko`: `tisp_wdr_minFun` 0x39e10 (`slt a1,a0; movz`) = signed min, `tisp_wdr_maxFun` 0x39e20 = signed max, `tisp_wdr_absfun` 0x39dac (`sltu`; `subu` both ways) = |a0 - a1| with unsigned ordering. No in-tree caller (the vendor inlines them too), so no runtime change today.
+- Proof: check-soc t40 vs clean origin/next: 1685 SAME, exactly these three DIFF (intended: 2 -> 4/4/5 instructions). Host: `t40_wdr_minmax_1302_check` (11x11 edge values vs a model of the vendor instruction sequences, 3/3 mutations).
 
 ## 2026-12-10: T32 AE frame as prompt as the vendor's hard-IRQ AE (openimp #1327, vendor-equal)
 

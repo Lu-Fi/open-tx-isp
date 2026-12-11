@@ -8366,11 +8366,11 @@ int32_t tisp_wdr_paixu_part_0(int16_t *arg1, int32_t arg2) __asm__("tisp_wdr_pai
 int32_t tisp_wdr_paixu_part_0(int16_t *arg1, int32_t arg2);
 int32_t tisp_wdr_main_long_tgain_update(void);
 int32_t tisp_wdr_sec_long_tgain_update(void);
-int32_t tisp_wdr_absfun(uint32_t unused_lhs, uint32_t unused_rhs);
+int32_t tisp_wdr_absfun(uint32_t lhs, uint32_t rhs);
 int32_t tisp_wdr_interplate(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5);
 int32_t tisp_wdr_exptime_update(void *arg1);
-int32_t tisp_wdr_minFun(uint32_t unused_lhs, uint32_t unused_rhs);
-int32_t tisp_wdr_maxFun(uint32_t unused_lhs, uint32_t unused_rhs);
+int32_t tisp_wdr_minFun(int32_t lhs, int32_t rhs);
+int32_t tisp_wdr_maxFun(int32_t lhs, int32_t rhs);
 int32_t tisp_wdr_log2(uint32_t a0);
 int64_t tisp_wdr_degweight_ev(uintptr_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3, uintptr_t arg4);
 uint32_t tisp_wdr_get_map(int32_t *arg1, int32_t *arg2, int32_t *arg3, int32_t *arg4, int32_t *arg5, int32_t *arg6, void *arg7, void *arg8, void *arg9, uint16_t *arg10, uint16_t *arg11, uint16_t *arg12);
@@ -71262,16 +71262,11 @@ int32_t tisp_wdr_sec_long_tgain_update(void)
     return 0;
 }
 
-/* OEM tisp_wdr_absfun: computes the absolute difference of the two
- * arguments; the recovered body keeps only the return-zero result. */
-int32_t tisp_wdr_absfun(uint32_t unused_lhs, uint32_t unused_rhs)
+/* OEM tisp_wdr_absfun (vendor tx-isp-t40.ko 0x39dac): |a - b| with unsigned ordering
+ * (sltu a1,a0; subu v0,a1,a0 / a0,a1). The earlier lift returned 0 (openimp #1302). */
+int32_t tisp_wdr_absfun(uint32_t lhs, uint32_t rhs)
 {
-    (void)unused_lhs;
-    (void)unused_rhs;
-
-    /* asm: 39d30:	00000000 	nop */
-
-    return 0;
+    return (int32_t)(rhs < lhs ? lhs - rhs : rhs - lhs);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d34 origin=model_output original=tisp_wdr_interplate */
@@ -71317,25 +71312,19 @@ int32_t tisp_wdr_exptime_update(void *history)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d80 origin=fragment_seed original=tisp_wdr_minFun */
-/* OEM tisp_wdr_minFun: selects the smaller of the two arguments; the
- * recovered body keeps only the return-zero result. */
-int32_t tisp_wdr_minFun(uint32_t unused_lhs, uint32_t unused_rhs)
+/* OEM tisp_wdr_minFun (vendor tx-isp-t40.ko 0x39e10): signed min (slt a1,a0; movz a1,a0).
+ * The earlier lift returned 0 (openimp #1302). */
+int32_t tisp_wdr_minFun(int32_t lhs, int32_t rhs)
 {
-    (void)unused_lhs;
-    (void)unused_rhs;
-
-    return 0;
+    return rhs < lhs ? rhs : lhs;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039d90 origin=fragment_seed original=tisp_wdr_maxFun */
-/* OEM tisp_wdr_maxFun: selects the larger of the two arguments; the
- * recovered body keeps only the return-zero result. */
-int32_t tisp_wdr_maxFun(uint32_t unused_lhs, uint32_t unused_rhs)
+/* OEM tisp_wdr_maxFun (vendor tx-isp-t40.ko 0x39e20): signed max (slt a0,a1; movz a1,a0).
+ * The earlier lift returned 0 (openimp #1302). */
+int32_t tisp_wdr_maxFun(int32_t lhs, int32_t rhs)
 {
-    (void)unused_lhs;
-    (void)unused_rhs;
-
-    return 0;
+    return lhs < rhs ? rhs : lhs;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000039da0 origin=fragment_seed original=tisp_wdr_log2 */
