@@ -1,0 +1,21 @@
+s/return (int32_t)(x + 512) >> qs;/return (int32_t)(x + 511) >> qs;/
+s/if (v < x\[i\]) {/if (v < x[i] - 8) {/
+s/return (int32_t)((uint32_t)y\[i\] - (uint32_t)t23_ld_rnd(step, qs));/return (int32_t)((uint32_t)y[i] - (uint32_t)t23_ld_rnd(step >> 1, qs));/
+s/return y\[128\];/return y[127];/
+s/stk\[4\] = r_a3;/stk[4] = r_a2;/
+s/stk\[6\] = arg\[5\];/stk[6] = arg[5] + 1;/
+s/stk\[9\] = arg\[8\];/stk[9] = arg[8] ^ 1;/
+s/const uint32_t qs = arg\[6\] \& 31, two = 2u << qs, sc = arg\[5\] << qs;/const uint32_t qs = arg[6] \& 31, two = 2u << qs, sc = arg[5] << qs >> 1;/
+s/out\[0\] = 0;/out[0] = 1;/
+s/m1 = T23_LD_MAP(5000,/m1 = T23_LD_MAP(4000,/
+s/out\[4\] = t23_ld_inv(knot_y, knot_x, m1, qs);/out[4] = t23_ld_inv(knot_x, knot_y, m1, qs);/
+s/b = T23_LD_BIN(out\[4\]) \/ 2;/b = T23_LD_BIN(out[4]) \/ 4;/
+s/m2 = T23_LD_MAP(b, t23_ld_rnd((uint32_t)t23_ld_div(qs, (uint32_t)m1 << qs, two), qs));/m2 = T23_LD_MAP(b, t23_ld_rnd((uint32_t)t23_ld_div(qs, (uint32_t)m1 << qs, two << 1), qs));/
+s/b = T23_LD_BIN(out\[2\]) \/ 2;/b = T23_LD_BIN(out[1]) \/ 2;/
+s/out\[1\] = t23_ld_inv(knot_y, knot_x, m3, qs);/out[1] = t23_ld_inv(knot_y, knot_x, m2, qs);/
+s/b = (int32_t)((uint32_t)T23_LD_BIN(out\[2\]) + (uint32_t)T23_LD_BIN(out\[4\])) \/ 2;/b = (int32_t)((uint32_t)T23_LD_BIN(out[2]) + (uint32_t)T23_LD_BIN(out[3])) \/ 2;/
+s/((uint32_t)m2 + (uint32_t)m1) << qs, two), qs));/((uint32_t)m3 + (uint32_t)m1) << qs, two), qs));/
+s/out\[3\] = t23_ld_inv(knot_y, knot_x, m4, qs);/out[3] = t23_ld_inv(knot_y, knot_x, m4 + 64, qs);/
+s/out\[6\] = (int32_t)((uint32_t)out\[4\] + 2);/out[6] = (int32_t)((uint32_t)out[4] + 3);/
+s/if (!(out\[7\] < 4095)) {/if (!(out[7] < 4000)) {/
+s/out\[5\] = 4092;/out[5] = 4091;/

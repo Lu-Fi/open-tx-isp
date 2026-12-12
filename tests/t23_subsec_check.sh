@@ -1,0 +1,41 @@
+#!/bin/sh
+# openimp #539 (de-lift worker Z5): the rewritten T23 subsection (LD_subsection with LD_subsection_map in
+# driver/t23/tx_isp_t23_adr_oem.inc) matches the vendor tx-isp-t23.ko 0x2a5fc on the states of t23_subsec_cases.py
+# (the nine ADR section points from four map / inverse-curve rounds, the 4091..4094 tail).  t23_subsec_vendor.crc =
+# frozen vendor results (tools/ko_emu/oracle_t23_subsec.py --freeze, which also proves the compiled MIPS object against
+# the vendor in Unicorn with every vendor instruction run).  --mutate: the guard must fail.
+set -e
+cd "$(dirname "$0")"
+SRC=../driver/t23/tx_isp_t23_adr_oem.inc
+T=$(mktemp -d); trap 'rm -rf $T' EXIT
+python3 t23_subsec_cases.py 2000 539 t23_subsec_skip.txt > $T/cases.txt
+check() {
+	python3 - "$1" $T/t23_subsec.inc <<'PY'
+import sys
+s = open(sys.argv[1]).read()
+o = ''
+for d0, f in (('/*\n * OEM subsection (vendor tx-isp-t23.ko 0x2a5fc', 'static noinline uint64_t LD_subsection(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)\n{'),
+              ('/*\n * OEM subsection_map (vendor tx-isp-t23.ko 0x2a390', 'static noinline uint64_t LD_subsection_map(uint32_t value, uint32_t base, uint32_t gain, uint32_t knot_x_addr, uint32_t csp)\n{')):
+    d = s.index(d0); e = s.index(f, d); o += s[d:s.index('\n}\n', e) + 3]
+open(sys.argv[2], 'w').write(o)
+PY
+	gcc -O1 -w -fwrapv -no-pie -I$T -o $T/h t23_subsec_host.c -lz
+	$T/h < $T/cases.txt > $T/got.txt
+	cmp -s $T/got.txt t23_subsec_vendor.crc || { echo "FAIL: T23 subsection differs from the vendor ($(diff $T/got.txt t23_subsec_vendor.crc | grep -c '^<') states)"; return 1; }
+	echo "t23_subsec: PASS ($(wc -l < t23_subsec_vendor.crc) states)"
+}
+if [ "$1" = "--mutate" ]; then
+	# the unmutated source must pass first: a crashing harness "kills" every mutant (Z5 2026-12-12)
+	check $SRC > $T/base.log 2>&1 || { echo "FAIL: unmutated source does not pass"; cat $T/base.log; exit 1; }
+	n=0
+	while read -r m; do
+		sed "$m" $SRC > $T/m.inc
+		cmp -s $SRC $T/m.inc && { echo "FAIL: mutation does not apply: $m"; exit 1; }
+		if check $T/m.inc > $T/mut.log 2>&1; then echo "FAIL: mutation survived: $m"; exit 1; fi
+		grep -q 'differs from the vendor' $T/mut.log || { echo "FAIL: mutation did not build: $m"; cat $T/mut.log; exit 1; }
+		n=$((n + 1))
+	done < t23_subsec_mutations.txt
+	echo "t23_subsec: $n/$n mutations killed"
+else
+	check $SRC
+fi

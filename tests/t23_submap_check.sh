@@ -22,6 +22,8 @@ PY
 	echo "t23_submap: PASS ($(wc -l < t23_submap_vendor.crc) states)"
 }
 if [ "$1" = "--mutate" ]; then
+	# the unmutated source must pass first: a crashing harness "kills" every mutant (Z5 2026-12-12)
+	check $SRC > $T/base.log 2>&1 || { echo "FAIL: unmutated source does not pass"; cat $T/base.log; exit 1; }
 	n=0
 	while read -r m; do
 		sed "$m" $SRC > $T/m.inc
