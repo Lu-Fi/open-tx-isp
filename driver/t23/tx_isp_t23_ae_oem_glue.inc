@@ -90,8 +90,8 @@ static uint64_t t23_aelift_call(uint32_t fn, uint32_t ctx, uint32_t value,
 int tisp_event_set_cb(uint32_t channel, uint32_t event_id, void *callback);
 int32_t tisp_event_push(uint32_t channel, const void *event);
 int32_t system_irq_func_set(int32_t arg1, int32_t arg2, int32_t arg3);
-/* openimp #1157: ae_speed set-2 hooks at two stock sites of the lifted ae0_tune2 (audit/dolift_ae.py inserts them;
- * defined below next to the ae_speed parameters) */
+/* openimp #1157: ae_speed set-2 hooks at two stock sites of ae0_tune2 (the rewritten LA_ae0_tune2, openimp #539;
+ * audit/dolift_ae.py inserts them into a regenerated lift; defined below next to the ae_speed parameters) */
 static uint64_t t23_ae_speed_tune(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t csp, uint32_t sel);
 static void t23_ae_speed_floor(uint32_t qm, uint32_t *hi, uint32_t *lo);
 
@@ -1195,7 +1195,7 @@ static struct tx_isp_ae_speed_state t23_ae_speed_st;
 static int t23_ae_speed_run;	/* ae_speed of the current AE run (read once per run) */
 
 /* openimp #1157 / #1155 (beyond vendor, sets 1 / 2 / 4): the rise step takes min(bin boost, 2) (sel = antiflicker mode: 0 ->
- * _exp_parameter[7], else [8]: the r_v1 compares before L_45dec / L_45df8 of stock ae0_tune2) */
+ * _exp_parameter[7], else [8]: the dfk0 select before the tisp_ae_tune call of ae0_tune2) */
 static uint64_t t23_ae_speed_tune(uint32_t ctx, uint32_t value, uint32_t direction, uint32_t result, uint32_t csp, uint32_t sel)
 {
 	return tx_isp_ae_speed_tune_split(LA_tisp_ae_tune, &t23_ae_speed_st, t23_ae_speed_run, sel ? 4 : 3,

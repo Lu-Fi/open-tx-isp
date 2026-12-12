@@ -7,8 +7,8 @@ trap 'rm -rf "$T"' EXIT
 INC=../driver/t23/tx_isp_t23_ae_oem.inc
 # guard: the set-2 hooks stay at their stock sites (a regenerated lift or a later edit must keep them)
 need() { [ "$(grep -cF "$2" "$1")" = "${3:-1}" ] || { echo "FAIL: $1 lacks '$2' (openimp #1157)"; exit 1; }; }
-need $INC 't23_ae_speed_tune(r_a0, r_a1, r_a2, r_a3, sp_base, r_v1);'
-need $INC 't23_ae_speed_floor(r_s0, &r_s4, &r_t0);'
+need $INC 't23_ae_speed_tune(arg[40], T23_AE_VA(&step_fall), T23_AE_VA(&step_rise), boost, T23_AE_VA(stk), dfk0);'
+need $INC 't23_ae_speed_floor(q, &f_hi, &f_lo);'
 need ../driver/t23/audit/dolift_ae.py "t23_ae_speed_floor(r_s0, &r_s4, &r_t0);"
 need ../driver/t21/tx_isp_t21_adr_oem.inc 't21_ae_speed_tune(r_a0, r_a1, r_a2, r_a3, sp_base);'
 need ../driver/t21/tx_isp_t21_adr_oem.inc 't21_ae_speed_floor(r_s7, &r_s2, &r_s4);'
