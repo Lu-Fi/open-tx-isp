@@ -159,9 +159,12 @@ struct t23x_rec {
 	uint32_t w[T23X_AE_CTRLS_WORDS];
 };
 
-/* t23_aelift_mutex */
-static struct t23x_rec t23x_rec_log[T23X_REC_N];
-static unsigned int t23x_rec_n;
+/* t23_aelift_mutex; own section: the checked object keeps its .bss layout (check-soc) */
+#define T23X_REC_BSS __attribute__((section(".bss.t23_1358")))
+static struct t23x_rec t23x_rec_log[T23X_REC_N] T23X_REC_BSS;
+static unsigned int t23x_rec_n T23X_REC_BSS;
+static const char t23x_rec_msg[] __attribute__((section(".rodata.t23_1358"))) =
+	KERN_WARNING "t23: %u AE tuning set(s) of this session replayed (#1358)\n";
 
 static void t23x_rec_drop(unsigned int i)
 {
@@ -256,7 +259,7 @@ static void t23x_rec_ae_replay_locked(uint32_t line_us)
 		}
 	}
 	if (t23x_rec_n)
-		printk(KERN_WARNING "t23: %u AE tuning set(s) of this session replayed (#1358)\n", t23x_rec_n);
+		printk(t23x_rec_msg, t23x_rec_n);
 }
 
 static void t23x_rec_ae_dn_refresh(void)
@@ -576,9 +579,9 @@ static long t23x_awb_rgb_coefft(bool get, uint32_t uptr)
  * (regtrace_t23_source_core_set_stream_unlocked), so the last set of the
  * session goes back on top there and is dropped by a day/night refresh.
  */
-static uint32_t t23x_awb_rec_cl[T23X_AWB_CLUSTER_USER_BYTES / 4U];
-static uint32_t t23x_awb_rec_tr[T23X_AWB_TREND_USER_BYTES / 4U];
-static bool t23x_awb_rec_cl_on, t23x_awb_rec_tr_on;	/* t23x_awb_api_mutex */
+static uint32_t t23x_awb_rec_cl[T23X_AWB_CLUSTER_USER_BYTES / 4U] T23X_REC_BSS;
+static uint32_t t23x_awb_rec_tr[T23X_AWB_TREND_USER_BYTES / 4U] T23X_REC_BSS;
+static bool t23x_awb_rec_cl_on T23X_REC_BSS, t23x_awb_rec_tr_on T23X_REC_BSS;	/* t23x_awb_api_mutex */
 
 static void t23x_rec_awb_replay(void)
 {
