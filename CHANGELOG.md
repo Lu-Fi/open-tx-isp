@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-12: T40 BCSH EV update and register set readable, lost tail calls fixed (openimp #1383, #539)
+
+- T40 #1383: `tisp_bcsh_ev_update` (vendor 0x69cbc in e64d88e9) and `tisp_bcsh_ev_set_parameter` (0x69810) are rewritten readable from the vendor (named context view `struct t40_bcsh_ev_view`, 859 + 359 lifted lines -> about 120). The lift had lost both vendor tail calls: the EV update never reached `tisp_bcsh_ev_set_parameter` and called TransitParam a second time with a zero context (NULL read); the set-parameter function looped over its register writes forever. Both are reached only from the lifted CSC/CCM set path behind `t40_csc_unsafe=1` (default off), so no default runtime change.
+  - Pinned + normalised compare (default and all-options builds): only the two functions DIFF, plus the three new static helpers.
+  - Guards: `tests/t40_bcsh_ev_1383_check.py --mutate` (4 mutations caught) and `t40_bcsh_ev_1383_oracle` (`tools/ko_emu/oracle_t40_bcsh_ev_update.py`, Unicorn vendor vs ours, SKIP without T40_OEM_KO/T40_RECOVERED_O): 0 mismatches in 2000 cases per function against both vendor kos; the pre-fix object fails every case.
+  - Still lifted: `tisp_bcsh_ev_update_TransitParam` (differs from the vendor on random contexts, next).
+
 ## 2026-12-12: T40 tisp_set_fps vendor-equal (openimp #1365, #539)
 
 - T40 #1365: `tisp_set_fps` (vendor 0x7206c in b311092b, 0x729fc in e64d88e9) is rewritten readable from the vendor. It passes `(num / den) & 0xff` to the sensor `fps_control` callback (sensor-control slot +0x194), copies the returned fps word and the frame size / integration limits of the filled state block into `tisp_par_info[ch]` (+44 .. +84), and re-tunes the AE deflicker table when an antiflicker frequency is set; a callback error prints "fps get wrong!" and returns -1. The lift passed `num & 0xff`, called the first word of `sensor_ctrl_main` and stored zeros. The only caller is the SetSensorFPS branch of `tx_isp_core_ops_s_ctrl`, which the isp-m0 tuning ioctl answers first today (no runtime change, not device-run).

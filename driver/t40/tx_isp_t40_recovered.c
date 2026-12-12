@@ -8107,8 +8107,8 @@ uint32_t tisp_bcsh_StrenCal(int32_t arg1, int32_t arg2, int32_t arg3, int32_t ar
 int64_t tisp_bcsh_Toffset_RGBYUV(uintptr_t out_addr, uintptr_t matrix_addr, uintptr_t rgb_addr);
 int32_t tisp_bcsh_Toffset_RGB2YUV(uintptr_t out_addr, uintptr_t vec_addr, uintptr_t matrix_addr);
 int64_t tisp_bcsh_ev_update_TransitParam(uintptr_t a0, uintptr_t a1);
-int32_t tisp_bcsh_ev_set_parameter(uintptr_t a0, uint32_t a1);
-int32_t tisp_bcsh_ev_update(uintptr_t a0, uintptr_t a1);
+int32_t tisp_bcsh_ev_set_parameter(uintptr_t ctx_addr, uint32_t vinum);
+int32_t tisp_bcsh_ev_update(uintptr_t ctx_addr, uintptr_t vinum);
 int32_t tisp_bcsh_reg2para(int32_t *para, int32_t *reg);
 int32_t tisp_bcsh_Tccm_Comp2Orig(uintptr_t a0);
 void * tisp_bcsh_ct_interpolation(void *arg1);
@@ -96813,1225 +96813,144 @@ tisp_bcsh_ev_update_TransitParam0x774:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000068df0 origin=fragment_seed original=tisp_bcsh_ev_set_parameter */
-int32_t tisp_bcsh_ev_set_parameter(uintptr_t a0, uint32_t a1)
+/* Named view of the BCSH context words that tisp_bcsh_ev_update and tisp_bcsh_ev_set_parameter use: the EV,
+ * the 9 EV nodes, the per-node parameter lists (9 entries each), the slots their EV-interpolated values go to,
+ * and the other parameter words of the BCSH register block (0x11000, second sensor 0x11100). */
+struct t40_bcsh_ev_view {
+    uint8_t reserved_000[0x04];
+    uint16_t *pair16[3];        /* +0x04 .. +0x0c: 4 halfwords each, registers +0x00 .. +0x14 */
+    uint8_t reserved_010[0x1c];
+    uint32_t *hi_word[6];       /* +0x2c .. +0x40: one word each, high halves of registers +0x3c .. +0x58 */
+    uint32_t *out_a;            /* +0x44: words 0..3 from list_a[0..3] */
+    uint32_t *w48;              /* +0x48: 2 words, register +0x64 */
+    uint8_t reserved_04c[0x04];
+    uint32_t *lo3;              /* +0x50: 3 words, low halves of registers +0x18 .. +0x20 */
+    uint32_t *hi3;              /* +0x54: 3 words, high halves of registers +0x18 .. +0x20 */
+    uint8_t reserved_058[0x04];
+    uint32_t *out_c;            /* +0x5c: one word from list_c */
+    uint8_t reserved_060[0x38];
+    uint32_t *ev;               /* +0x98 */
+    uint8_t reserved_09c[0x34];
+    uint16_t *trip16[2];        /* +0xd0, +0xd4: 3 halfwords each */
+    uint16_t *out16;            /* +0xd8: halfword 0; halfwords 1 and 2 from list16[0..1] */
+    uint16_t *list16[2];        /* +0xdc, +0xe0 */
+    uint32_t *we4;              /* +0xe4: 3 words, registers +0x64 / +0x68 */
+    uint32_t *node;             /* +0xe8: EV nodes, ascending */
+    uint32_t *list_a[4];        /* +0xec .. +0xf8 */
+    uint32_t *out_b;            /* +0xfc: word 0; words 1..4 from list_b[0..3] */
+    uint32_t *list_b[4];        /* +0x100 .. +0x10c */
+    uint32_t *list_c;           /* +0x110 */
+};
+
+static uint32_t t40_bcsh_pack(uint32_t hi, uint32_t lo)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t local_50 = 0;
-    uint32_t local_54 = 0;
-    uint32_t local_58 = 0;
-    uint32_t local_5c = 0;
-    uint32_t local_60 = 0;
-    uint32_t local_64 = 0;
-    uint32_t local_68 = 0;
-    uint32_t local_6c = 0;
-    uint32_t local_70 = 0;
-    uint32_t local_74 = 0;
-    uint32_t local_78 = 0;
-    uint32_t local_7c = 0;
-    uint32_t local_80 = 0;
-    uint32_t local_84 = 0;
-    uint32_t local_88 = 0;
-    uint32_t local_8c = 0;
-    uint32_t *local_90 = 0;
-    uint32_t *local_94 = 0;
-    uint32_t local_98 = 0;
-    uint32_t local_9c = 0;
-    uint32_t local_a0 = 0;
-    uint32_t local_a4 = 0;
-    uint32_t local_a8 = 0;
-    uint32_t local_ac = 0;
-    uint32_t *local_b0 = 0;
-    uint32_t local_b4 = 0;
-    uint32_t local_b8 = 0;
-    uint32_t local_bc = 0;
-    uint32_t local_c0 = 0;
-    uintptr_t *a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uint32_t *t5 = 0;
-    uint32_t *t6 = 0;
-    uint32_t t7 = 0;
-    uint32_t *t8 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    return hi << 16 | lo;
+}
 
-    a3 = *(uint32_t *)((char *)a0 + 4);
-    a2 = *(uint32_t *)((char *)a0 + 8);
-    v0 = *(uint16_t *)((char *)a3 + 0);
-    v1 = *(uint16_t *)((char *)a3 + 2);
-    t0 = *(uint16_t *)((char *)a2 + 2);
-    v0 = (uintptr_t)v0 << 16;
-    v0 = (uintptr_t)v0 | (uintptr_t)v1;
-    v1 = *(uint16_t *)((char *)a2 + 0);
-    v1 = (uintptr_t)v1 << 16;
-    v1 = (uintptr_t)v1 | t0;
-    local_14 = v1;
-    v1 = *(uint32_t *)((char *)a0 + 12);
-    t0 = *(uint16_t *)((char *)v1 + 0);
-    t1 = *(uint16_t *)((char *)v1 + 2);
-    t0 = t0 << 16;
-    t0 = t0 | (uintptr_t)t1;
-    local_18 = t0;
-    t0 = *(uint16_t *)((char *)a3 + 4);
-    a3 = *(uint16_t *)((char *)a3 + 6);
-    t0 = t0 << 16;
-    a3 = t0 | (uintptr_t)a3;
-    local_1c = a3;
-    a3 = *(uint16_t *)((char *)a2 + 4);
-    a2 = *(uint16_t *)((char *)a2 + 6);
-    a3 = (uintptr_t)a3 << 16;
-    a2 = (uintptr_t)a3 | (uintptr_t)a2;
-    local_20 = a2;
-    a2 = *(uint16_t *)((char *)v1 + 4);
-    v1 = *(uint16_t *)((char *)v1 + 6);
-    a2 = (uintptr_t)a2 << 16;
+static uint32_t t40_bcsh_half12(const uint16_t *h)
+{
+    return (uint32_t)h[1] | (uint32_t)h[2] << 16;
+}
 
-    v1 = (uintptr_t)a2 | (uintptr_t)v1;
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000068df0 origin=fragment_seed original=tisp_bcsh_ev_set_parameter */
+/*
+ * OEM tisp_bcsh_ev_set_parameter (ko 0x69810 in e64d88e9, openimp #539): pack the BCSH parameter words into
+ * 23 registers of the BCSH block (0x11000, second sensor 0x11100), each "high << 16 | low"; the halfword pairs
+ * at halfwords 1..2 of trip16[] / out16 are read as one unaligned word (lwl/lwr).  The last write is the
+ * OEM tail call, its result is returned.
+ */
+int32_t tisp_bcsh_ev_set_parameter(uintptr_t ctx_addr, uint32_t vinum)
+{
+    const struct t40_bcsh_ev_view *ctx = (const struct t40_bcsh_ev_view *)ctx_addr;
+    uint32_t base = vinum ? 0x11100U : 0x11000U;
+    uint32_t v[23];
+    uint32_t i;
 
-    local_24 = v1;
-    v1 = *(uint32_t *)((char *)a0 + 84);
-    a2 = *(uint32_t *)((char *)a0 + 80);
-    a3 = *(uint32_t *)((char *)v1 + 0);
-    t0 = *(uint32_t *)((char *)a2 + 0);
-    a3 = (uintptr_t)a3 << 16;
-    a3 = (uintptr_t)a3 | t0;
-    local_28 = a3;
-    a3 = *(uint32_t *)((char *)v1 + 4);
-    v1 = *(uint32_t *)((char *)v1 + 8);
-    t0 = *(uint32_t *)((char *)a2 + 4);
-    a2 = *(uint32_t *)((char *)a2 + 8);
-    v1 = (uintptr_t)v1 << 16;
-    a3 = (uintptr_t)a3 << 16;
-    v1 = (uintptr_t)v1 | (uintptr_t)a2;
-    a2 = *(uint32_t *)((char *)a0 + 44);
-    local_30 = v1;
-    v1 = *(uint32_t *)((char *)a0 + 208);
-    a3 = (uintptr_t)a3 | t0;
-    a2 = *(uint32_t *)((char *)a2 + 0);
-    local_2c = a3;
-    a3 = *(uint16_t *)((char *)v1 + 0);
-    a2 = (uintptr_t)a2 << 16;
-    a2 = (uintptr_t)a2 | (uintptr_t)a3;
-    local_34 = a2;
+    for (i = 0; i < 3; i++) {
+        v[i] = t40_bcsh_pack(ctx->pair16[i][0], ctx->pair16[i][1]);
+        v[3 + i] = t40_bcsh_pack(ctx->pair16[i][2], ctx->pair16[i][3]);
+        v[6 + i] = t40_bcsh_pack(ctx->hi3[i], ctx->lo3[i]);
+    }
+    v[9] = t40_bcsh_pack(*ctx->hi_word[0], ctx->trip16[0][0]);
+    v[10] = t40_bcsh_half12(ctx->trip16[0]);
+    v[11] = t40_bcsh_pack(*ctx->hi_word[1], ctx->trip16[1][0]);
+    v[12] = t40_bcsh_half12(ctx->trip16[1]);
+    v[13] = t40_bcsh_pack(*ctx->hi_word[2], ctx->out16[0]);
+    v[14] = t40_bcsh_half12(ctx->out16);
+    v[15] = t40_bcsh_pack(*ctx->hi_word[3], ctx->out_b[0]);
+    v[16] = t40_bcsh_pack(*ctx->hi_word[5], *ctx->hi_word[4]);
+    v[17] = t40_bcsh_pack(ctx->out_b[2], ctx->out_b[1]);
+    v[18] = t40_bcsh_pack(ctx->out_b[4], ctx->out_b[3]);
+    v[19] = t40_bcsh_pack(ctx->w48[1], ctx->w48[0] << 3 | ctx->we4[0]);
+    v[20] = t40_bcsh_pack(ctx->we4[2], ctx->we4[1]);
+    v[21] = t40_bcsh_pack(ctx->out_a[0], ctx->out_a[1]);
+    v[22] = t40_bcsh_pack(ctx->out_a[2], ctx->out_a[3]);
 
-    /* asm: 68efc:	88660005 	lwl	a2,5(v1) */
+    /* registers +0x00 .. +0x20, then +0x3c .. +0x70 */
+    for (i = 0; i < 9; i++)
+        system_reg_write(base + 4 * i, v[i]);
+    for (i = 9; i < 22; i++)
+        system_reg_write(base + 0x3c + 4 * (i - 9), v[i]);
+    return system_reg_write(base + 0x70, v[22]);
+}
 
-    /* asm: 68f00:	98660002 	lwr	a2,2(v1) */
+/* The OEM's inlined linear interpolation between EV nodes i and i + 1 (unsigned, distances as absolute values). */
+static uint32_t t40_bcsh_ev_intp(uint32_t ev, const uint32_t *node, uint32_t i, uint32_t y0, uint32_t y1)
+{
+    uint32_t x0 = node[i];
+    uint32_t x1 = node[i + 1];
+    uint32_t dx, span;
 
-    v1 = *(uint32_t *)((char *)a0 + 212);
-    local_68 = a2;
-    a2 = *(uint32_t *)((char *)a0 + 48);
-    a3 = *(uint16_t *)((char *)v1 + 0);
-    a2 = *(uint32_t *)((char *)a2 + 0);
-    a2 = (uintptr_t)a2 << 16;
-    a2 = (uintptr_t)a2 | (uintptr_t)a3;
-    local_38 = a2;
-
-    /* asm: 68f24:	88660005 	lwl	a2,5(v1) */
-
-    /* asm: 68f28:	98660002 	lwr	a2,2(v1) */
-
-    v1 = *(uint32_t *)((char *)a0 + 216);
-    local_64 = a2;
-    a2 = *(uint32_t *)((char *)a0 + 52);
-    a2 = *(uint32_t *)((char *)a2 + 0);
-    a3 = *(uint16_t *)((char *)v1 + 0);
-    a2 = (uintptr_t)a2 << 16;
-    a2 = (uintptr_t)a2 | (uintptr_t)a3;
-    local_3c = a2;
-
-    /* asm: 68f4c:	88660005 	lwl	a2,5(v1) */
-
-    /* asm: 68f50:	98660002 	lwr	a2,2(v1) */
-
-    v1 = *(uint32_t *)((char *)a0 + 252);
-    local_60 = a2;
-    a2 = *(uint32_t *)((char *)a0 + 56);
-    a3 = *(uint32_t *)((char *)v1 + 0);
-    a2 = *(uint32_t *)((char *)a2 + 0);
-    a2 = (uintptr_t)a2 << 16;
-    a2 = (uintptr_t)a2 | (uintptr_t)a3;
-    local_40 = a2;
-    a2 = *(uint32_t *)((char *)a0 + 64);
-    a3 = *(uint32_t *)((char *)a0 + 60);
-    a2 = *(uint32_t *)((char *)a2 + 0);
-    a3 = *(uint32_t *)((char *)a3 + 0);
-    a2 = (uintptr_t)a2 << 16;
-    a2 = (uintptr_t)a2 | (uintptr_t)a3;
-    local_44 = a2;
-    a2 = *(uint32_t *)((char *)v1 + 8);
-    a3 = *(uint32_t *)((char *)v1 + 4);
-    a2 = (uintptr_t)a2 << 16;
-    a2 = (uintptr_t)a2 | (uintptr_t)a3;
-    local_48 = a2;
-    a2 = *(uint32_t *)((char *)v1 + 16);
-    v1 = *(uint32_t *)((char *)v1 + 12);
-    a3 = *(uint32_t *)((char *)a0 + 72);
-    a2 = (uintptr_t)a2 << 16;
-    v1 = (uintptr_t)a2 | (uintptr_t)v1;
-    local_4c = v1;
-    v1 = *(uint32_t *)((char *)a3 + 4);
-    a3 = *(uint32_t *)((char *)a3 + 0);
-    a2 = *(uint32_t *)((char *)a0 + 228);
-    v1 = (uintptr_t)v1 << 16;
-
-    a3 = (uintptr_t)a3 << 3;
-    v1 = (uintptr_t)v1 | (uintptr_t)a3;
-
-    a3 = *(uint32_t *)((char *)a2 + 0);
-    v1 = (uintptr_t)v1 | (uintptr_t)a3;
-    local_50 = v1;
-    v1 = *(uint32_t *)((char *)a2 + 8);
-    a2 = *(uint32_t *)((char *)a2 + 4);
-    v1 = (uintptr_t)v1 << 16;
-    v1 = (uintptr_t)v1 | (uintptr_t)a2;
-    local_54 = v1;
-    v1 = *(uint32_t *)((char *)a0 + 68);
-    a0 = *(uint32_t *)((char *)v1 + 0);
-    a2 = *(uint32_t *)((char *)v1 + 4);
-    a0 = a0 << 16;
-    a0 = a0 | (uintptr_t)a2;
-    local_58 = a0;
-    a0 = *(uint32_t *)((char *)v1 + 8);
-    v1 = *(uint32_t *)((char *)v1 + 12);
-    a0 = a0 << 16;
-    v1 = a0 | (uintptr_t)v1;
-    local_5c = v1;
-
-    a0 = 65536;
-    if (a1 != 0) { goto tisp_bcsh_ev_set_parameter0x448; }
-
-    v1 = a0 + 4208;
-
-    local_10 = v1;
-    s1 = a0 + 4204;
-    s2 = a0 + 4200;
-    s3 = a0 + 4196;
-    s4 = a0 + 4192;
-    s5 = a0 + 4188;
-    s6 = a0 + 4184;
-    s7 = a0 + 4180;
-    s8 = a0 + 4176;
-    v1 = a0 + 4172;
-    a2 = a0 + 4168;
-    a3 = a0 + 4164;
-    t0 = a0 + 4160;
-    t1 = a0 + 4156;
-    t2 = a0 + 4128;
-    t3 = a0 + 4124;
-    t4 = a0 + 4120;
-    t5 = a0 + 4116;
-    t6 = a0 + 4112;
-    t7 = a0 + 4108;
-    t8 = a0 + 4104;
-    t9 = a0 + 4100;
-    a0 = a0 + 4096;
-
-tisp_bcsh_ev_set_parameter0x298:
-    local_9c = v1;
-    local_98 = a2;
-    local_94 = a3;
-    local_90 = t0;
-    local_8c = t1;
-    local_88 = t2;
-    local_84 = t3;
-    local_80 = t4;
-    local_7c = t5;
-    local_78 = t6;
-    local_74 = t7;
-    local_70 = t8;
-    local_6c = t9;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, (uintptr_t)v0); /* OEM 0x68600: move a1,v0 (v0 = lhu a3[0] << 16 | lhu a3[2]) */
-
-    t9 = local_6c;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_6c, local_14);
-
-    t8 = local_70;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_70, local_18);
-
-    t7 = local_74;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_74, local_1c);
-
-    t6 = local_78;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_78, local_20);
-
-    t5 = local_7c;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_7c, local_24);
-
-    t4 = local_80;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_80, local_28);
-
-    t3 = local_84;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_84, local_2c);
-
-    t2 = local_88;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_88, local_30);
-
-    t1 = local_8c;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_8c, local_34);
-
-    t0 = local_90;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_90, local_68);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_94, local_38);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_98, local_64, local_98);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(local_9c, local_3c);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s8, local_60);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s7, local_40);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s6, local_44);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s5, local_48);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s4, local_4c);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s3, local_50);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2, local_54);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1, local_58);
-
-    a1 = local_5c;
-    a0 = local_10;
-    s8 = local_c0;
-    s7 = local_bc;
-    s6 = local_b8;
-    s5 = local_b4;
-    s4 = local_b0;
-    s3 = local_ac;
-    s2 = local_a8;
-    s1 = local_a4;
-    t9 = s0;
-    s0 = local_a0;
-
-    /* asm: 69230:	03200408 	jr.hb	t9 */
-
-    /* asm: 69234:	27bd00c8 	addiu	sp,sp,200 */
-
-tisp_bcsh_ev_set_parameter0x448:
-    v1 = a0 + 4464;
-
-    local_10 = v1;
-    s1 = a0 + 4460;
-    s2 = a0 + 4456;
-    s3 = a0 + 4452;
-    s4 = a0 + 4448;
-    s5 = a0 + 4444;
-    s6 = a0 + 4440;
-    s7 = a0 + 4436;
-    s8 = a0 + 4432;
-    v1 = a0 + 4428;
-    a2 = a0 + 4424;
-    a3 = a0 + 4420;
-    t0 = a0 + 4416;
-    t1 = a0 + 4412;
-    t2 = a0 + 4384;
-    t3 = a0 + 4380;
-    t4 = a0 + 4376;
-    t5 = a0 + 4372;
-    t6 = a0 + 4368;
-    t7 = a0 + 4364;
-    t8 = a0 + 4360;
-    t9 = a0 + 4356;
-
-    a0 = a0 + 4352;
-    goto tisp_bcsh_ev_set_parameter0x298;
-
-    return 0;
+    if (x0 == x1)
+        return y0;
+    dx = x0 < ev ? ev - x0 : x0 - ev;
+    span = x1 < x0 ? x0 - x1 : x1 - x0;
+    if (y1 < y0)
+        return y0 - dx * (y0 - y1) / span;
+    return y0 + dx * (y1 - y0) / span;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006929c origin=fragment_seed original=tisp_bcsh_ev_update */
-int32_t tisp_bcsh_ev_update(uintptr_t a0, uintptr_t a1)
+/*
+ * OEM tisp_bcsh_ev_update (ko 0x69cbc in e64d88e9, openimp #539): interpolate the BCSH parameter lists at the
+ * current EV (first / last entry below node 0 / from node 8 on; no store when no node pair brackets the EV),
+ * then tisp_bcsh_ev_update_TransitParam and the tail call tisp_bcsh_ev_set_parameter (its result is returned).
+ * The lift lost that tail call: it fell back into the node loop and called TransitParam again with a zero
+ * context (NULL read); only reached with t40_csc_unsafe=1 (lifted CSC/CCM set path).
+ */
+int32_t tisp_bcsh_ev_update(uintptr_t ctx_addr, uintptr_t vinum)
 {
-    uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uintptr_t a2 = 0;
-    uintptr_t a3 = 0;
-    uintptr_t ra = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t s6 = 0;
-    uintptr_t s7 = 0;
-    uintptr_t s8 = 0;
-    uintptr_t t0 = 0;
-    uintptr_t t1 = 0;
-    uintptr_t t2 = 0;
-    uintptr_t t3 = 0;
-    uintptr_t t4 = 0;
-    uintptr_t t5 = 0;
-    uintptr_t t6 = 0;
-    uintptr_t t7 = 0;
-    uintptr_t t8 = 0;
-    uintptr_t t9 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
-
-    s0 = a0;
-
-    v0 = *(uint32_t *)((char *)a0 + 152);
-    a0 = *(uint32_t *)((char *)a0 + 232);
-    local_18 = a1;
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t5 = *(uint32_t *)((char *)s0 + 216);
-    s8 = *(uint32_t *)((char *)s0 + 220);
-    v1 = v1 < v0;
-    s5 = *(uint32_t *)((char *)s0 + 224);
-    a1 = *(uint32_t *)((char *)s0 + 68);
-    t6 = *(uint32_t *)((char *)s0 + 236);
-    t7 = *(uint32_t *)((char *)s0 + 240);
-    t8 = *(uint32_t *)((char *)s0 + 244);
-    t9 = *(uint32_t *)((char *)s0 + 248);
-    a2 = *(uint32_t *)((char *)s0 + 252);
-    ra = *(uint32_t *)((char *)s0 + 256);
-    s1 = *(uint32_t *)((char *)s0 + 260);
-    s2 = *(uint32_t *)((char *)s0 + 264);
-    s3 = *(uint32_t *)((char *)s0 + 268);
-    s7 = *(uint32_t *)((char *)s0 + 92);
-
-    s6 = *(uint32_t *)((char *)(s0) + 272);
-    if (v1 != 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x134"); else { __lg--; goto tisp_bcsh_ev_update0x134; } } }
-
-    v0 = *(uint16_t *)((char *)s8 + 0);
-    *(uint16_t *)((char *)t5 + 2) = v0;
-    v0 = *(uint16_t *)((char *)s5 + 0);
-    *(uint16_t *)((char *)t5 + 4) = v0;
-    v0 = *(uint32_t *)((char *)t6 + 0);
-    *(uint32_t *)((char *)a1 + 0) = v0;
-    v0 = *(uint32_t *)((char *)t7 + 0);
-    *(uint32_t *)((char *)a1 + 4) = v0;
-    v0 = *(uint32_t *)((char *)t8 + 0);
-    *(uint32_t *)((char *)a1 + 8) = v0;
-    v0 = *(uint32_t *)((char *)t9 + 0);
-    *(uint32_t *)((char *)a1 + 12) = v0;
-    v0 = *(uint32_t *)((char *)ra + 0);
-    *(uint32_t *)((char *)a2 + 4) = v0;
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    *(uint32_t *)((char *)a2 + 8) = v0;
-    v0 = *(uint32_t *)((char *)s2 + 0);
-    *(uint32_t *)((char *)a2 + 12) = v0;
-    v0 = *(uint32_t *)((char *)s3 + 0);
-    *(uint32_t *)((char *)a2 + 16) = v0;
-    v0 = *(uint32_t *)((char *)s6 + 0);
-
-tisp_bcsh_ev_update0xdc:
-    *(uint32_t *)((char *)s7 + 0) = v0;
-
-tisp_bcsh_ev_update0xe0:
-    a1 = local_18;
-
-tisp_bcsh_ev_update0xe4:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_ev_update_TransitParam)(s0, (uintptr_t)a1);
-
-    a1 = local_18;
-    ra = local_44;
-    s8 = local_40;
-    s7 = local_3c;
-    s6 = local_38;
-    s5 = local_34;
-    s4 = local_30;
-    s3 = local_2c;
-    s2 = local_28;
-    s1 = local_24;
-    a0 = s0;
-    s0 = local_20;
-    t9 = (uintptr_t)&tisp_bcsh_ev_set_parameter;
-
-    /* asm: 693c8:	03200408 	jr.hb	t9 */
-
-    /* asm: 693cc:	27bd0048 	addiu	sp,sp,72 */
-
-tisp_bcsh_ev_update0x134:
-    v1 = *(uint32_t *)((char *)a0 + 32);
-    v1 = v0 < v1;
-
-    int _bc_v1_12 = v1 != 0;
-    v1 = 0;
-    if (_bc_v1_12) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x19c"); else { __lg--; goto tisp_bcsh_ev_update0x19c; } } }
-
-    v0 = *(uint16_t *)((char *)s8 + 16);
-    *(uint16_t *)((char *)t5 + 2) = v0;
-    v0 = *(uint16_t *)((char *)s5 + 16);
-    *(uint16_t *)((char *)t5 + 4) = v0;
-    v0 = *(uint32_t *)((char *)t6 + 32);
-    *(uint32_t *)((char *)a1 + 0) = v0;
-    v0 = *(uint32_t *)((char *)t7 + 32);
-    *(uint32_t *)((char *)a1 + 4) = v0;
-    v0 = *(uint32_t *)((char *)t8 + 32);
-    *(uint32_t *)((char *)a1 + 8) = v0;
-    v0 = *(uint32_t *)((char *)t9 + 32);
-    *(uint32_t *)((char *)a1 + 12) = v0;
-    v0 = *(uint32_t *)((char *)ra + 32);
-    *(uint32_t *)((char *)a2 + 4) = v0;
-    v0 = *(uint32_t *)((char *)s1 + 32);
-    *(uint32_t *)((char *)a2 + 8) = v0;
-    v0 = *(uint32_t *)((char *)s2 + 32);
-    *(uint32_t *)((char *)a2 + 12) = v0;
-    v0 = *(uint32_t *)((char *)s3 + 32);
-    *(uint32_t *)((char *)a2 + 16) = v0;
-
-    v0 = *(uint32_t *)((char *)(s6) + 32);
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0xdc"); else { __lg--; goto tisp_bcsh_ev_update0xdc; } }
-
-tisp_bcsh_ev_update0x19c:
-    t3 = *(uint32_t *)((char *)a0 + 0);
-    t0 = v1 + 1;
-    local_10 = t0;
-    t1 = t3 < v0;
-    a3 = (uintptr_t)v1 << 2;
-
-    t0 = a0 + 4;
-    if (t1 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x7e0"); else { __lg--; goto tisp_bcsh_ev_update0x7e0; } } }
-
-    t4 = *(uint32_t *)((char *)a0 + 4);
-    t2 = t4 < v0;
-
-    t1 = a3 + 4;
-    if (t2 != 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x7e0"); else { __lg--; goto tisp_bcsh_ev_update0x7e0; } } }
-
-    v1 = (uintptr_t)v1 << 1;
-
-    local_14 = v1;
-    v1 = s8 + (uintptr_t)v1;
-
-    t2 = *(uint16_t *)((char *)(v1) + 0);
-    if (t3 == t4) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x228"); else { __lg--; goto tisp_bcsh_ev_update0x228; } } }
-
-    v1 = local_10;
-    s4 = t4 < t3;
-    v1 = (uintptr_t)v1 << 1;
-    s8 = s8 + (uintptr_t)v1;
-    v1 = *(uint16_t *)((char *)s8 + 0);
-    s4 = v1 < t2;
-
-    s8 = (uintptr_t)v0 - (uintptr_t)t3;
-    if (s4 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x5d8"); else { __lg--; goto tisp_bcsh_ev_update0x5d8; } } }
-
-    v1 = (uintptr_t)t2 - (uintptr_t)v1;
-    s4 = t4 < t3;
-    v1 = (uintptr_t)v1 * s8;
-
-    s8 = (uintptr_t)t4 - (uintptr_t)t3;
-    if (s4 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x218"); else { __lg--; goto tisp_bcsh_ev_update0x218; } } }
-
-    s8 = (uintptr_t)t3 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x218:
-    /* asm: 694b4:	007e001b 	divu	zero,v1,s8 */
-
-    t2 = (uintptr_t)t2 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x224:
-    t2 = (uintptr_t)t2 & 65535;
-
-tisp_bcsh_ev_update0x228:
-    *(uint16_t *)((char *)t5 + 2) = t2;
-    v1 = local_14;
-    t2 = *(uint32_t *)((char *)a0 + 0);
-    t3 = *(uint32_t *)((char *)t0 + 0);
-    v1 = s5 + (uintptr_t)v1;
-
-    v1 = *(uint16_t *)((char *)(v1) + 0);
-    if (t2 == t3) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x294"); else { __lg--; goto tisp_bcsh_ev_update0x294; } } }
-
-    t4 = local_10;
-    s8 = t2 < v0;
-    t4 = (uintptr_t)t4 << 1;
-    s5 = s5 + (uintptr_t)t4;
-    t4 = *(uint16_t *)((char *)s5 + 0);
-    s5 = t4 < v1;
-
-    s4 = t3 < t2;
-    if (s5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x600"); else { __lg--; goto tisp_bcsh_ev_update0x600; } } }
-
-    s5 = (uintptr_t)v1 - (uintptr_t)t4;
-
-    t4 = (uintptr_t)t2 - (uintptr_t)v0;
-    if (s8 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x274"); else { __lg--; goto tisp_bcsh_ev_update0x274; } } }
-
-    t4 = (uintptr_t)v0 - (uintptr_t)t2;
-
-tisp_bcsh_ev_update0x274:
-    t4 = (uintptr_t)t4 * s5;
-
-    s5 = (uintptr_t)t3 - (uintptr_t)t2;
-    if (s4 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x284"); else { __lg--; goto tisp_bcsh_ev_update0x284; } } }
-
-    s5 = (uintptr_t)t2 - (uintptr_t)t3;
-
-tisp_bcsh_ev_update0x284:
-    /* asm: 69520:	0195001b 	divu	zero,t4,s5 */
-
-    v1 = (uintptr_t)v1 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x290:
-    v1 = (uintptr_t)v1 & 65535;
-
-tisp_bcsh_ev_update0x294:
-    *(uint16_t *)((char *)t5 + 4) = v1;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t5 = *(uint32_t *)((char *)t0 + 0);
-    t2 = (uintptr_t)t6 + (uintptr_t)a3;
-
-    t2 = *(uint32_t *)((char *)(t2) + 0);
-    if (v1 == t5) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x2f0"); else { __lg--; goto tisp_bcsh_ev_update0x2f0; } } }
-
-    t6 = (uintptr_t)t6 + (uintptr_t)t1;
-
-    t3 = *(uint32_t *)((char *)t6 + 0);
-    s5 = v1 < v0;
-    t4 = t3 < t2;
-
-    t6 = t5 < v1;
-    if (t4 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x630"); else { __lg--; goto tisp_bcsh_ev_update0x630; } } }
-
-    t3 = (uintptr_t)t2 - (uintptr_t)t3;
-
-    t4 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (s5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x2d4"); else { __lg--; goto tisp_bcsh_ev_update0x2d4; } } }
-
-    t4 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x2d4:
-    t3 = (uintptr_t)t4 * (uintptr_t)t3;
-
-    t4 = (uintptr_t)t5 - (uintptr_t)v1;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x2e4"); else { __lg--; goto tisp_bcsh_ev_update0x2e4; } } }
-
-    t4 = (uintptr_t)v1 - (uintptr_t)t5;
-
-tisp_bcsh_ev_update0x2e4:
-    /* asm: 69580:	016c001b 	divu	zero,t3,t4 */
-
-    t2 = (uintptr_t)t2 - (uintptr_t)t3;
-
-tisp_bcsh_ev_update0x2f0:
-    *(uint32_t *)((char *)a1 + 0) = t2;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t5 = *(uint32_t *)((char *)t0 + 0);
-    t2 = t7 + (uintptr_t)a3;
-
-    t2 = *(uint32_t *)((char *)(t2) + 0);
-    if (v1 == t5) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x34c"); else { __lg--; goto tisp_bcsh_ev_update0x34c; } } }
-
-    t7 = t7 + (uintptr_t)t1;
-
-    t3 = *(uint32_t *)((char *)t7 + 0);
-    t6 = t5 < v1;
-    t4 = t3 < t2;
-
-    t7 = v1 < v0;
-    if (t4 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x660"); else { __lg--; goto tisp_bcsh_ev_update0x660; } } }
-
-    t3 = (uintptr_t)t2 - (uintptr_t)t3;
-
-    t4 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t7 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x330"); else { __lg--; goto tisp_bcsh_ev_update0x330; } } }
-
-    t4 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x330:
-    t3 = (uintptr_t)t4 * (uintptr_t)t3;
-
-    t4 = (uintptr_t)t5 - (uintptr_t)v1;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x340"); else { __lg--; goto tisp_bcsh_ev_update0x340; } } }
-
-    t4 = (uintptr_t)v1 - (uintptr_t)t5;
-
-tisp_bcsh_ev_update0x340:
-    /* asm: 695dc:	016c001b 	divu	zero,t3,t4 */
-
-    t2 = (uintptr_t)t2 - (uintptr_t)t3;
-
-tisp_bcsh_ev_update0x34c:
-    *(uint32_t *)((char *)a1 + 4) = t2;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t5 = *(uint32_t *)((char *)t0 + 0);
-    t2 = (uintptr_t)t8 + (uintptr_t)a3;
-
-    t2 = *(uint32_t *)((char *)(t2) + 0);
-    if (v1 == t5) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x3a8"); else { __lg--; goto tisp_bcsh_ev_update0x3a8; } } }
-
-    t8 = (uintptr_t)t8 + (uintptr_t)t1;
-
-    t3 = *(uint32_t *)((char *)t8 + 0);
-    t7 = v1 < v0;
-    t4 = t3 < t2;
-
-    t6 = t5 < v1;
-    if (t4 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x690"); else { __lg--; goto tisp_bcsh_ev_update0x690; } } }
-
-    t3 = (uintptr_t)t2 - (uintptr_t)t3;
-
-    t4 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t7 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x38c"); else { __lg--; goto tisp_bcsh_ev_update0x38c; } } }
-
-    t4 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x38c:
-    t3 = (uintptr_t)t4 * (uintptr_t)t3;
-
-    t4 = (uintptr_t)t5 - (uintptr_t)v1;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x39c"); else { __lg--; goto tisp_bcsh_ev_update0x39c; } } }
-
-    t4 = (uintptr_t)v1 - (uintptr_t)t5;
-
-tisp_bcsh_ev_update0x39c:
-    /* asm: 69638:	016c001b 	divu	zero,t3,t4 */
-
-    t2 = (uintptr_t)t2 - (uintptr_t)t3;
-
-tisp_bcsh_ev_update0x3a8:
-    *(uint32_t *)((char *)a1 + 8) = t2;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t5 = *(uint32_t *)((char *)t0 + 0);
-    t2 = t9 + (uintptr_t)a3;
-
-    t2 = *(uint32_t *)((char *)(t2) + 0);
-    if (v1 == t5) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x404"); else { __lg--; goto tisp_bcsh_ev_update0x404; } } }
-
-    t9 = t9 + (uintptr_t)t1;
-
-    t3 = *(uint32_t *)((char *)t9 + 0);
-    t7 = v1 < v0;
-    t4 = t3 < t2;
-
-    t6 = t5 < v1;
-    if (t4 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x6c0"); else { __lg--; goto tisp_bcsh_ev_update0x6c0; } } }
-
-    t3 = (uintptr_t)t2 - (uintptr_t)t3;
-
-    t4 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t7 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x3e8"); else { __lg--; goto tisp_bcsh_ev_update0x3e8; } } }
-
-    t4 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x3e8:
-    t3 = (uintptr_t)t4 * (uintptr_t)t3;
-
-    t4 = (uintptr_t)t5 - (uintptr_t)v1;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x3f8"); else { __lg--; goto tisp_bcsh_ev_update0x3f8; } } }
-
-    t4 = (uintptr_t)v1 - (uintptr_t)t5;
-
-tisp_bcsh_ev_update0x3f8:
-    /* asm: 69694:	016c001b 	divu	zero,t3,t4 */
-
-    t2 = (uintptr_t)t2 - (uintptr_t)t3;
-
-tisp_bcsh_ev_update0x404:
-    *(uint32_t *)((char *)a1 + 12) = t2;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t4 = *(uint32_t *)((char *)t0 + 0);
-    a1 = ra + (uintptr_t)a3;
-
-    a1 = *(uint32_t *)((char *)(a1) + 0);
-    if (v1 == t4) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x460"); else { __lg--; goto tisp_bcsh_ev_update0x460; } } }
-
-    ra = ra + (uintptr_t)t1;
-
-    t2 = *(uint32_t *)((char *)ra + 0);
-    t6 = v1 < v0;
-    t3 = t2 < a1;
-
-    t5 = t4 < v1;
-    if (t3 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x6f0"); else { __lg--; goto tisp_bcsh_ev_update0x6f0; } } }
-
-    t2 = a1 - (uintptr_t)t2;
-
-    t3 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x444"); else { __lg--; goto tisp_bcsh_ev_update0x444; } } }
-
-    t3 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x444:
-    t2 = (uintptr_t)t3 * (uintptr_t)t2;
-
-    t3 = (uintptr_t)t4 - (uintptr_t)v1;
-    if (t5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x454"); else { __lg--; goto tisp_bcsh_ev_update0x454; } } }
-
-    t3 = (uintptr_t)v1 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x454:
-    /* asm: 696f0:	014b001b 	divu	zero,t2,t3 */
-
-    a1 = a1 - (uintptr_t)t2;
-
-tisp_bcsh_ev_update0x460:
-    *(uint32_t *)((char *)a2 + 4) = a1;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t4 = *(uint32_t *)((char *)t0 + 0);
-    a1 = (uintptr_t)s1 + (uintptr_t)a3;
-
-    a1 = *(uint32_t *)((char *)(a1) + 0);
-    if (v1 == t4) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x4bc"); else { __lg--; goto tisp_bcsh_ev_update0x4bc; } } }
-
-    s1 = (uintptr_t)s1 + (uintptr_t)t1;
-
-    t2 = *(uint32_t *)((char *)s1 + 0);
-    t6 = v1 < v0;
-    t3 = t2 < a1;
-
-    t5 = t4 < v1;
-    if (t3 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x720"); else { __lg--; goto tisp_bcsh_ev_update0x720; } } }
-
-    t2 = a1 - (uintptr_t)t2;
-
-    t3 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x4a0"); else { __lg--; goto tisp_bcsh_ev_update0x4a0; } } }
-
-    t3 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x4a0:
-    t2 = (uintptr_t)t3 * (uintptr_t)t2;
-
-    t3 = (uintptr_t)t4 - (uintptr_t)v1;
-    if (t5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x4b0"); else { __lg--; goto tisp_bcsh_ev_update0x4b0; } } }
-
-    t3 = (uintptr_t)v1 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x4b0:
-    /* asm: 6974c:	014b001b 	divu	zero,t2,t3 */
-
-    a1 = a1 - (uintptr_t)t2;
-
-tisp_bcsh_ev_update0x4bc:
-    *(uint32_t *)((char *)a2 + 8) = a1;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t4 = *(uint32_t *)((char *)t0 + 0);
-    a1 = (uintptr_t)s2 + (uintptr_t)a3;
-
-    a1 = *(uint32_t *)((char *)(a1) + 0);
-    if (v1 == t4) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x518"); else { __lg--; goto tisp_bcsh_ev_update0x518; } } }
-
-    s2 = (uintptr_t)s2 + (uintptr_t)t1;
-
-    t2 = *(uint32_t *)((char *)s2 + 0);
-    t6 = v1 < v0;
-    t3 = t2 < a1;
-
-    t5 = t4 < v1;
-    if (t3 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x750"); else { __lg--; goto tisp_bcsh_ev_update0x750; } } }
-
-    t2 = a1 - (uintptr_t)t2;
-
-    t3 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x4fc"); else { __lg--; goto tisp_bcsh_ev_update0x4fc; } } }
-
-    t3 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x4fc:
-    t2 = (uintptr_t)t3 * (uintptr_t)t2;
-
-    t3 = (uintptr_t)t4 - (uintptr_t)v1;
-    if (t5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x50c"); else { __lg--; goto tisp_bcsh_ev_update0x50c; } } }
-
-    t3 = (uintptr_t)v1 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x50c:
-    /* asm: 697a8:	014b001b 	divu	zero,t2,t3 */
-
-    a1 = a1 - (uintptr_t)t2;
-
-tisp_bcsh_ev_update0x518:
-    *(uint32_t *)((char *)a2 + 12) = a1;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t4 = *(uint32_t *)((char *)t0 + 0);
-    a1 = (uintptr_t)s3 + (uintptr_t)a3;
-
-    a1 = *(uint32_t *)((char *)(a1) + 0);
-    if (v1 == t4) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x574"); else { __lg--; goto tisp_bcsh_ev_update0x574; } } }
-
-    s3 = (uintptr_t)s3 + (uintptr_t)t1;
-
-    t2 = *(uint32_t *)((char *)s3 + 0);
-    t6 = v1 < v0;
-    t3 = t2 < a1;
-
-    t5 = t4 < v1;
-    if (t3 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x780"); else { __lg--; goto tisp_bcsh_ev_update0x780; } } }
-
-    t2 = a1 - (uintptr_t)t2;
-
-    t3 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x558"); else { __lg--; goto tisp_bcsh_ev_update0x558; } } }
-
-    t3 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x558:
-    t2 = (uintptr_t)t3 * (uintptr_t)t2;
-
-    t3 = (uintptr_t)t4 - (uintptr_t)v1;
-    if (t5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x568"); else { __lg--; goto tisp_bcsh_ev_update0x568; } } }
-
-    t3 = (uintptr_t)v1 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x568:
-    /* asm: 69804:	014b001b 	divu	zero,t2,t3 */
-
-    a1 = a1 - (uintptr_t)t2;
-
-tisp_bcsh_ev_update0x574:
-    *(uint32_t *)((char *)a2 + 16) = a1;
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    t0 = *(uint32_t *)((char *)t0 + 0);
-    a3 = s6 + (uintptr_t)a3;
-
-    a0 = *(uint32_t *)((char *)(a3) + 0);
-    if (v1 == t0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x5d0"); else { __lg--; goto tisp_bcsh_ev_update0x5d0; } } }
-
-    t1 = s6 + (uintptr_t)t1;
-
-    a1 = *(uint32_t *)((char *)t1 + 0);
-    a3 = t0 < v1;
-    a2 = a1 < a0;
-
-    t1 = v1 < v0;
-    if (a2 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x7b0"); else { __lg--; goto tisp_bcsh_ev_update0x7b0; } } }
-
-    a1 = a0 - a1;
-
-    a2 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t1 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x5b4"); else { __lg--; goto tisp_bcsh_ev_update0x5b4; } } }
-
-    a2 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x5b4:
-    a1 = (uintptr_t)a2 * a1;
-
-    v0 = t0 - (uintptr_t)v1;
-    if (a3 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x5c4"); else { __lg--; goto tisp_bcsh_ev_update0x5c4; } } }
-
-    v0 = v1 - t0;
-
-tisp_bcsh_ev_update0x5c4:
-    /* asm: 69860:	00a2001b 	divu	zero,a1,v0 */
-
-    a0 = a0 - a1;
-
-tisp_bcsh_ev_update0x5d0:
-    *(uint32_t *)((char *)s7 + 0) = a0;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0xe0"); else { __lg--; goto tisp_bcsh_ev_update0xe0; } }
-
-tisp_bcsh_ev_update0x5d8:
-    v1 = (uintptr_t)v1 - (uintptr_t)t2;
-    s4 = t4 < t3;
-    v1 = (uintptr_t)v1 * s8;
-
-    s8 = (uintptr_t)t4 - (uintptr_t)t3;
-    if (s4 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x5f0"); else { __lg--; goto tisp_bcsh_ev_update0x5f0; } } }
-
-    s8 = (uintptr_t)t3 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x5f0:
-    /* asm: 6988c:	007e001b 	divu	zero,v1,s8 */
-
-    /* asm: 69890:	00001812 	mflo	v1 */
-
-    t2 = (uintptr_t)t2 + (uintptr_t)v1;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x224"); else { __lg--; goto tisp_bcsh_ev_update0x224; } }
-
-tisp_bcsh_ev_update0x600:
-    t4 = (uintptr_t)t4 - (uintptr_t)v1;
-
-    s5 = (uintptr_t)t2 - (uintptr_t)v0;
-    if (s8 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x610"); else { __lg--; goto tisp_bcsh_ev_update0x610; } } }
-
-    s5 = (uintptr_t)v0 - (uintptr_t)t2;
-
-tisp_bcsh_ev_update0x610:
-    t4 = s5 * (uintptr_t)t4;
-
-    s5 = (uintptr_t)t3 - (uintptr_t)t2;
-    if (s4 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x620"); else { __lg--; goto tisp_bcsh_ev_update0x620; } } }
-
-    s5 = (uintptr_t)t2 - (uintptr_t)t3;
-
-tisp_bcsh_ev_update0x620:
-    /* asm: 698bc:	0195001b 	divu	zero,t4,s5 */
-
-    /* asm: 698c0:	00006012 	mflo	t4 */
-
-    v1 = (uintptr_t)v1 + (uintptr_t)t4;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x290"); else { __lg--; goto tisp_bcsh_ev_update0x290; } }
-
-tisp_bcsh_ev_update0x630:
-    t4 = (uintptr_t)t3 - (uintptr_t)t2;
-
-    t3 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (s5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x640"); else { __lg--; goto tisp_bcsh_ev_update0x640; } } }
-
-    t3 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x640:
-    t3 = (uintptr_t)t3 * (uintptr_t)t4;
-
-    t4 = (uintptr_t)t5 - (uintptr_t)v1;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x650"); else { __lg--; goto tisp_bcsh_ev_update0x650; } } }
-
-    t4 = (uintptr_t)v1 - (uintptr_t)t5;
-
-tisp_bcsh_ev_update0x650:
-    /* asm: 698ec:	016c001b 	divu	zero,t3,t4 */
-
-    /* asm: 698f0:	00005812 	mflo	t3 */
-
-    t2 = (uintptr_t)t3 + (uintptr_t)t2;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x2f0"); else { __lg--; goto tisp_bcsh_ev_update0x2f0; } }
-
-tisp_bcsh_ev_update0x660:
-    t4 = (uintptr_t)t3 - (uintptr_t)t2;
-
-    t3 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t7 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x670"); else { __lg--; goto tisp_bcsh_ev_update0x670; } } }
-
-    t3 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x670:
-    t3 = (uintptr_t)t3 * (uintptr_t)t4;
-
-    t4 = (uintptr_t)t5 - (uintptr_t)v1;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x680"); else { __lg--; goto tisp_bcsh_ev_update0x680; } } }
-
-    t4 = (uintptr_t)v1 - (uintptr_t)t5;
-
-tisp_bcsh_ev_update0x680:
-    /* asm: 6991c:	016c001b 	divu	zero,t3,t4 */
-
-    /* asm: 69920:	00005812 	mflo	t3 */
-
-    t2 = (uintptr_t)t3 + (uintptr_t)t2;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x34c"); else { __lg--; goto tisp_bcsh_ev_update0x34c; } }
-
-tisp_bcsh_ev_update0x690:
-    t4 = (uintptr_t)t3 - (uintptr_t)t2;
-
-    t3 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t7 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x6a0"); else { __lg--; goto tisp_bcsh_ev_update0x6a0; } } }
-
-    t3 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x6a0:
-    t3 = (uintptr_t)t3 * (uintptr_t)t4;
-
-    t4 = (uintptr_t)t5 - (uintptr_t)v1;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x6b0"); else { __lg--; goto tisp_bcsh_ev_update0x6b0; } } }
-
-    t4 = (uintptr_t)v1 - (uintptr_t)t5;
-
-tisp_bcsh_ev_update0x6b0:
-    /* asm: 6994c:	016c001b 	divu	zero,t3,t4 */
-
-    /* asm: 69950:	00005812 	mflo	t3 */
-
-    t2 = (uintptr_t)t3 + (uintptr_t)t2;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x3a8"); else { __lg--; goto tisp_bcsh_ev_update0x3a8; } }
-
-tisp_bcsh_ev_update0x6c0:
-    t4 = (uintptr_t)t3 - (uintptr_t)t2;
-
-    t3 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t7 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x6d0"); else { __lg--; goto tisp_bcsh_ev_update0x6d0; } } }
-
-    t3 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x6d0:
-    t3 = (uintptr_t)t3 * (uintptr_t)t4;
-
-    t4 = (uintptr_t)t5 - (uintptr_t)v1;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x6e0"); else { __lg--; goto tisp_bcsh_ev_update0x6e0; } } }
-
-    t4 = (uintptr_t)v1 - (uintptr_t)t5;
-
-tisp_bcsh_ev_update0x6e0:
-    /* asm: 6997c:	016c001b 	divu	zero,t3,t4 */
-
-    /* asm: 69980:	00005812 	mflo	t3 */
-
-    t2 = (uintptr_t)t3 + (uintptr_t)t2;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x404"); else { __lg--; goto tisp_bcsh_ev_update0x404; } }
-
-tisp_bcsh_ev_update0x6f0:
-    t3 = t2 - a1;
-
-    t2 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x700"); else { __lg--; goto tisp_bcsh_ev_update0x700; } } }
-
-    t2 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x700:
-    t2 = (uintptr_t)t2 * (uintptr_t)t3;
-
-    t3 = (uintptr_t)t4 - (uintptr_t)v1;
-    if (t5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x710"); else { __lg--; goto tisp_bcsh_ev_update0x710; } } }
-
-    t3 = (uintptr_t)v1 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x710:
-    /* asm: 699ac:	014b001b 	divu	zero,t2,t3 */
-
-    /* asm: 699b0:	00005012 	mflo	t2 */
-
-    a1 = t2 + a1;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x460"); else { __lg--; goto tisp_bcsh_ev_update0x460; } }
-
-tisp_bcsh_ev_update0x720:
-    t3 = t2 - a1;
-
-    t2 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x730"); else { __lg--; goto tisp_bcsh_ev_update0x730; } } }
-
-    t2 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x730:
-    t2 = (uintptr_t)t2 * (uintptr_t)t3;
-
-    t3 = (uintptr_t)t4 - (uintptr_t)v1;
-    if (t5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x740"); else { __lg--; goto tisp_bcsh_ev_update0x740; } } }
-
-    t3 = (uintptr_t)v1 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x740:
-    /* asm: 699dc:	014b001b 	divu	zero,t2,t3 */
-
-    /* asm: 699e0:	00005012 	mflo	t2 */
-
-    a1 = t2 + a1;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x4bc"); else { __lg--; goto tisp_bcsh_ev_update0x4bc; } }
-
-tisp_bcsh_ev_update0x750:
-    t3 = t2 - a1;
-
-    t2 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x760"); else { __lg--; goto tisp_bcsh_ev_update0x760; } } }
-
-    t2 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x760:
-    t2 = (uintptr_t)t2 * (uintptr_t)t3;
-
-    t3 = (uintptr_t)t4 - (uintptr_t)v1;
-    if (t5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x770"); else { __lg--; goto tisp_bcsh_ev_update0x770; } } }
-
-    t3 = (uintptr_t)v1 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x770:
-    /* asm: 69a0c:	014b001b 	divu	zero,t2,t3 */
-
-    /* asm: 69a10:	00005012 	mflo	t2 */
-
-    a1 = t2 + a1;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x518"); else { __lg--; goto tisp_bcsh_ev_update0x518; } }
-
-tisp_bcsh_ev_update0x780:
-    t3 = t2 - a1;
-
-    t2 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t6 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x790"); else { __lg--; goto tisp_bcsh_ev_update0x790; } } }
-
-    t2 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x790:
-    t2 = (uintptr_t)t2 * (uintptr_t)t3;
-
-    t3 = (uintptr_t)t4 - (uintptr_t)v1;
-    if (t5 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x7a0"); else { __lg--; goto tisp_bcsh_ev_update0x7a0; } } }
-
-    t3 = (uintptr_t)v1 - (uintptr_t)t4;
-
-tisp_bcsh_ev_update0x7a0:
-    /* asm: 69a3c:	014b001b 	divu	zero,t2,t3 */
-
-    /* asm: 69a40:	00005012 	mflo	t2 */
-
-    a1 = t2 + a1;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x574"); else { __lg--; goto tisp_bcsh_ev_update0x574; } }
-
-tisp_bcsh_ev_update0x7b0:
-    a2 = a1 - a0;
-
-    a1 = (uintptr_t)v1 - (uintptr_t)v0;
-    if (t1 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x7c0"); else { __lg--; goto tisp_bcsh_ev_update0x7c0; } } }
-
-    a1 = (uintptr_t)v0 - (uintptr_t)v1;
-
-tisp_bcsh_ev_update0x7c0:
-    v0 = a1 * (uintptr_t)a2;
-
-    a1 = t0 - (uintptr_t)v1;
-    if (a3 == 0) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x7d0"); else { __lg--; goto tisp_bcsh_ev_update0x7d0; } } }
-
-    a1 = v1 - t0;
-
-tisp_bcsh_ev_update0x7d0:
-    /* asm: 69a6c:	0045001b 	divu	zero,v0,a1 */
-
-    /* asm: 69a70:	00001012 	mflo	v0 */
-
-    a0 = v0 + a0;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x5d0"); else { __lg--; goto tisp_bcsh_ev_update0x5d0; } }
-
-tisp_bcsh_ev_update0x7e0:
-    v1 = local_10;
-    a3 = 8;
-
-    a0 = t0;
-    if (v1 != a3) { { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0x19c"); else { __lg--; goto tisp_bcsh_ev_update0x19c; } } }
-
-    a1 = local_18;
-    { if (__lg == 0U) regtrace_loopguard("tisp_bcsh_ev_update", "0xe4"); else { __lg--; goto tisp_bcsh_ev_update0xe4; } }
-
-    return 0;
+    struct t40_bcsh_ev_view *ctx = (struct t40_bcsh_ev_view *)ctx_addr;
+    const uint32_t *node = ctx->node;
+    uint32_t ev = *ctx->ev;
+    uint32_t i, k;
+
+    if (ev <= node[0] || ev >= node[8]) {
+        k = ev <= node[0] ? 0 : 8;
+        ctx->out16[1] = ctx->list16[0][k];
+        ctx->out16[2] = ctx->list16[1][k];
+        for (i = 0; i < 4; i++)
+            ctx->out_a[i] = ctx->list_a[i][k];
+        for (i = 0; i < 4; i++)
+            ctx->out_b[i + 1] = ctx->list_b[i][k];
+        *ctx->out_c = ctx->list_c[k];
+    } else {
+        for (k = 0; k < 8; k++) {
+            if (!(node[k] < ev && ev <= node[k + 1]))
+                continue;
+            ctx->out16[1] = (uint16_t)t40_bcsh_ev_intp(ev, node, k, ctx->list16[0][k], ctx->list16[0][k + 1]);
+            ctx->out16[2] = (uint16_t)t40_bcsh_ev_intp(ev, node, k, ctx->list16[1][k], ctx->list16[1][k + 1]);
+            for (i = 0; i < 4; i++)
+                ctx->out_a[i] = t40_bcsh_ev_intp(ev, node, k, ctx->list_a[i][k], ctx->list_a[i][k + 1]);
+            for (i = 0; i < 4; i++)
+                ctx->out_b[i + 1] = t40_bcsh_ev_intp(ev, node, k, ctx->list_b[i][k], ctx->list_b[i][k + 1]);
+            *ctx->out_c = t40_bcsh_ev_intp(ev, node, k, ctx->list_c[k], ctx->list_c[k + 1]);
+            break;
+        }
+    }
+
+    tisp_bcsh_ev_update_TransitParam(ctx_addr, vinum);
+    return tisp_bcsh_ev_set_parameter(ctx_addr, (uint32_t)vinum);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000069a94 origin=model_output original=tisp_bcsh_reg2para */
