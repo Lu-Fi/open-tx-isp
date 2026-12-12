@@ -26,11 +26,26 @@ MODES = [(1920, 1080), (1280, 720), (2048, 1536), (2304, 1296), (2560, 1440), (2
 # FUNC: (args, tparams slice (offset, bytes), pointer words (range, vendor addr, [targets (range, vendor addr)]),
 #        control words ("tp", tparams offset) / (range, vendor addr): state n -> 0 / 1 / random by (n // 4 + k) % 3)
 # args: "mode" = a1 width, a2 height of MODES (every 4th state a random size 64..4095); "rnd" = random word; "small" = 0..3
+ADR_NOW = [("data", now, [(("data" if lin >= 0x2c120 else "bss"), lin), ("bss", wdr)]) for now, lin, wdr in (
+    (0x2eec0, 0x2efa0, 0x13d28), (0x2eebc, 0x2ef2c, 0x13cb4), (0x2eeb8, 0x2eef0, 0x13c78), (0x2eeb4, 0x2eec4, 0x13c4c),
+    (0x2eeb0, 0x13e24, 0x13c28), (0x2eeac, 0x13e00, 0x13c04), (0x2eea8, 0x13ddc, 0x13be0), (0x2eea4, 0x13db8, 0x13bbc),
+    (0x2eea0, 0x13d94, 0x13b98), (0x2ee9c, 0x13d70, 0x13b74), (0x2ee98, 0x13d4c, 0x13b50))]    # ADR *_now: linear / WDR table
 FUNCS = {
-    "tiziano_adr_init": (["rnd", "mode"], (0x26800, 0x1600), [], [("tp", 0x278fc), ("bss", 0x13e90)]),   # tool ctl[0], adr_wdr_en
+    "tiziano_adr_init": (["rnd", "mode"], (0x26800, 0x1600), ADR_NOW, [("tp", 0x278fc), ("bss", 0x13e90)]),   # tool ctl[0], adr_wdr_en
+    "tiziano_adr_algorithm": ([], (0x26800, 0x1600), [], [("tp", 0x278fc)]),
+    "tisp_defog_soft_process": ([], (0x26800, 0x1600), [], []),
     "tiziano_defog_init": (["rnd", "mode"], (0x26800, 0x1600), [("data", 0x2f8b0, [("data", 0x32cbc), ("bss", 0x154d0)]),
                                                                 ("data", 0x2f8b4, [("data", 0x32d60), ("bss", 0x13f00)])], []),
 }
+# ours: the OEM glue does not register callbacks (t23_adrlift_irq_set / _event_set_cb return 0; the glue ISR dispatches by
+# status bit), so the vendor's registrations are logged apart (cb count) and not compared call by call
+ALIAS = {"system_irq_func_set": "t23_adrlift_irq_set", "tisp_event_set_cb": "t23_adrlift_event_set_cb"}
+NOCMP = ("system_irq_func_set", "tisp_event_set_cb")
+# FUNC -> prep: state = module image after the real init (prep FUNC with a sensor mode, both sides), then every
+# non-pointer word of both blobs re-drawn with probability 1/2 (pointer words kept: a word that normalises to a blob /
+# heap / code address on either side)
+PREP = {"tiziano_adr_algorithm": "tiziano_adr_init", "Tiziano_adr_fpga": "tiziano_adr_init",
+        "tisp_defog_soft_process": "tiziano_defog_init", "tiziano_defog_algorithm": "tiziano_defog_init"}
 TRAPS = ("system_reg_write", "system_reg_read", "tisp_event_set_cb", "tisp_event_push", "system_irq_func_set",
          "private_dma_cache_sync", "isp_printf")
 ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours"); ap.add_argument("func")
@@ -39,7 +54,7 @@ ap.add_argument("--show", type=int, default=3)
 a = ap.parse_args()
 ARGS, TPS, PTRS, CTRL = FUNCS[a.func]
 ROFF = {r: o for r, o, _, _ in RANGES}; size = {r: n for r, _, n, _ in RANGES}
-V = KoEmu(a.vendor, max_insns=4_000_000); O = KoEmu(a.ours, max_insns=8_000_000)
+V = KoEmu(a.vendor, max_insns=int(os.environ.get("VMAX", 4_000_000))); O = KoEmu(a.ours, max_insns=int(os.environ.get("OMAX", 8_000_000)))
 for e in (V, O): e.gp = e.alloc(8192, bytes(8192), align=8192)
 secidx = {s.name: i for i, s in enumerate(V.elf.iter_sections())}
 base = {id(V): {r: V.secbase[secidx["." + r]] + off for r, off, _, _ in RANGES},
@@ -54,11 +69,32 @@ for e, strip in ((V, ""), (O, "LD_")):
         if s["st_info"]["type"] == "STT_FUNC" and s.name in e.symaddr:
             m.setdefault(e.symaddr[s.name], s.name[len(strip):] if s.name.startswith(strip) else s.name)
     CODE[id(e)] = m
+VTXT = {}
+for sy in V.elf.get_section_by_name(".symtab").iter_symbols():
+    if sy["st_info"]["type"] == "STT_FUNC" and sy["st_shndx"] == secidx[".text"]: VTXT.setdefault(sy["st_value"], sy.name)
+INIT = {id(e): {r: list(struct.unpack("<%dI" % (size[r] // 4), e.read(base[id(e)][r], size[r]))) for r in size} for e in (V, O)}
+# the vendor .data pointer initializers inside the blob (REL relocations): our blob image holds the raw addends there
+# (openimp #1413); the prep state gives ours the real addresses like a correct static initializer
+from elftools.elf.relocation import RelocationSection
+_rs = V.elf.get_section_by_name(".rel.data"); _st = V.elf.get_section(_rs["sh_link"])
+for _r in _rs.iter_relocations():
+    _o = _r["r_offset"]
+    if not RANGES[0][1] <= _o < RANGES[0][1] + RANGES[0][2]: continue
+    _sy = _st.get_symbol(_r["r_info_sym"]); _sh = _sy["st_shndx"]; _sec = V.elf.get_section(_sh).name if isinstance(_sh, int) else ""
+    _t = _sy["st_value"] + (INIT[id(O)]["data"][(_o - RANGES[0][1]) // 4] if _sy["st_info"]["type"] == "STT_SECTION" else 0)
+    _rg = "data" if _sec == ".data" else "bss" if _sec == ".bss" else None
+    if _rg and ROFF[_rg] <= _t < ROFF[_rg] + size[_rg]: INIT[id(O)]["data"][(_o - RANGES[0][1]) // 4] = base[id(O)][_rg] + _t - ROFF[_rg]
 def norm(e, w):
     for r in size:
         b = base[id(e)][r]
         if b <= w < b + size[r]: return (r, w - b)
     if w in CODE[id(e)]: return ("fn", CODE[id(e)][w])
+    if MARK[id(e)] <= w < e.heap_ptr: return ("heap", w - MARK[id(e)])
+    if e is O:      # lift VA space of the OEM layer (vendor .data / .bss / .text addresses, translated on use)
+        for r, off, n, _ in RANGES:
+            vb = (0x14000000 if r == "data" else 0x19000000) + off
+            if vb <= w < vb + n: return (r, w - vb)
+        if 0x2000000 <= w < 0x2100000 and (w - 0x2000000) in VTXT: return ("fn", VTXT[w - 0x2000000])
     return w
 def cstr(e, p):
     try: return e.read(p, 96).split(b"\0")[0].decode("latin1")
@@ -68,23 +104,35 @@ def mk(e, name):
     def call(_e=None):
         g = [e.get_reg(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)]
         if name == "isp_printf": LOG[id(e)].append((name, cstr(e, g[1]))); return 0
-        LOG[id(e)].append((name,) + tuple(norm(e, x) for x in g[:2 if name in ("system_reg_write", "tisp_event_set_cb", "system_irq_func_set") else 1 if name == "system_reg_read" else 4]))
+        if name == "system_reg_write": LOG[id(e)].append((name, g[0], g[1])); return 0      # register values raw (no pointers)
+        LOG[id(e)].append((name,) + tuple(norm(e, x) for x in g[:2 if name == "system_reg_write" else 3 if name in ("tisp_event_set_cb", "system_irq_func_set") else 1 if name == "system_reg_read" else 4]))
         if name == "system_reg_read":
             k = len([x for x in LOG[id(e)] if x[0] == name]); return (g[0] * 2654435761 + k * 40503 + RD[0]) & 0xffffffff
         return 0
     return call
 for e in (V, O):
     for name in TRAPS:
-        f = mk(e, name)
-        if name in e.symaddr:
-            ad = e.symaddr[name]
+        f = mk(e, name); sym = ALIAS.get(name, name) if e is O else name
+        if sym in e.symaddr:
+            ad = e.symaddr[sym]
             def h(uc, addr, sz, ud, f=f, e=e):
                 v = f(); e.set_reg(UC_MIPS_REG_V0, v); e.set_reg(UC_MIPS_REG_V1, 0); e.set_reg(UC_MIPS_REG_PC, e.get_reg(UC_MIPS_REG_RA))
             e.uc.hook_add(UC_HOOK_CODE, h, None, ad, ad)
         else: e.hle[name] = f
+def valloc(e):
+    n = e.get_reg(UC_MIPS_REG_A0)
+    if n == 0 or n > (1 << 20): return 0
+    return e.alloc(n, bytes(n))
+from ko_emu import _q, _arg64b, _ret64
+for e in (V, O):
+    e.hle["div64_u64"] = lambda e: _ret64(_q(e) // _arg64b(e) if _arg64b(e) else 0)
+    e.hle["div_u64"] = lambda e: _ret64(_q(e) // e.get_reg(UC_MIPS_REG_A2) if e.get_reg(UC_MIPS_REG_A2) else 0)
+    for nm in ("vmalloc", "private_vmalloc", "kmalloc", "__kmalloc", "private_kmalloc"): e.hle[nm] = valloc
+    for nm in ("vfree", "private_vfree", "kfree", "private_kfree"): e.hle[nm] = lambda e: 0
 SEEN = set()
 V.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: SEEN.add(ad), None, FN[id(V)], FN[id(V)] + VSIZE - 1)
 stk = O.alloc(64, bytes(64))
+MARK = {id(e): e.heap_ptr for e in (V, O)}
 X = [a.seed or 1]
 def nx():
     x = X[0]; x ^= (x << 13) & 0xffffffff; x ^= x >> 17; x ^= (x << 5) & 0xffffffff; X[0] = x; return x
@@ -99,7 +147,7 @@ for n in range(a.n):
     args = []
     for k in ARGS:
         if k == "mode":
-            w, h = MODES[n % len(MODES)] if n % 4 else (64 + nx() % 4032, 64 + nx() % 4032); args += [w, h]
+            w, h = MODES[n % len(MODES)] if n % 4 or os.environ.get("MODES_ONLY") else (64 + nx() % 4032, 64 + nx() % 4032); args += [w, h]
         elif k == "small": args.append(nx() & 3)
         else: args.append(nx())
     RD[0] = nx()
@@ -107,32 +155,52 @@ for n in range(a.n):
         v = (0, 1, nx())[(n // 4 + k) % 3]
         if r == "tp": tpi[(off - TPS[0]) // 4] = v
         else: img[r][(off - ROFF[r]) // 4] = v
+    if a.func in PREP:
+        pa = [nx()] + list(MODES[n % len(MODES)]); pim = {}
+        for e in (V, O):
+            for r in size: e.write(base[id(e)][r], struct.pack("<%dI" % (size[r] // 4), *INIT[id(e)][r]))
+            e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi)); e.heap_ptr = MARK[id(e)]
+            pr = e.call(PREP[a.func], *pa) if e is V else e.call("LD_" + PREP[a.func], *(pa + [0]), stack_args=(stk,))
+            pim[id(e)] = {r: list(struct.unpack("<%dI" % (size[r] // 4), e.read(base[id(e)][r], size[r]))) for r in size}
+        for r in size:
+            for i in range(size[r] // 4):
+                wv, wo = pim[id(V)][r][i], pim[id(O)][r][i]
+                if isinstance(norm(V, wv), tuple) or isinstance(norm(O, wo), tuple) or wv != wo: img[r][i] = None
+                elif not nx() & 1: img[r][i] = wv          # else: keep the random word of this state
+        HP = {id(e): e.heap_ptr for e in (V, O)}
     res = []
     for e in (V, O):
         im = {r: list(img[r]) for r in size}; psl = set()
+        if a.func in PREP:
+            for r in size:
+                for i, w in enumerate(im[r]):
+                    if w is None: im[r][i] = pim[id(e)][r][i]; psl.add((r, i))
         for k, (r, off, ch) in enumerate(PTRS):
             tr, ta = ch[(n + k) % len(ch)]; im[r][(off - ROFF[r]) // 4] = base[id(e)][tr] + ta - ROFF[tr]; psl.add((r, (off - ROFF[r]) // 4))
         for r in size: e.write(base[id(e)][r], struct.pack("<%dI" % len(im[r]), *im[r]))
         e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi))
-        LOG[id(e)] = []
+        LOG[id(e)] = []; e.heap_ptr = HP[id(e)] if a.func in PREP else MARK[id(e)]
         r_ = e.call(FN[id(e)], *args) if e is V else e.call(FN[id(e)], *(args + [0] * (4 - len(args))), stack_args=(stk,))
-        out = {r: [norm(e, w) if w != w0 or (r, i) in psl else w
+        out = {r: [(w, norm(e, w)) if w != w0 or (r, i) in psl else (w, w)
                    for i, (w, w0) in enumerate(zip(struct.unpack("<%dI" % (size[r] // 4), e.read(base[id(e)][r], size[r])), im[r]))] for r in size}
         tpo = list(struct.unpack("<%dI" % len(tpi), e.read(TP[id(e)], TPS[1])))
-        res.append((r_.stop or ("max_insns" if r_.insns >= e.max_insns else None), out, tpo, list(LOG[id(e)]), r_.v0))
+        LOG[id(e)] = [x for x in LOG[id(e)] if x[0] not in NOCMP]
+        v0n = norm(e, r_.v0)
+        res.append((r_.stop or ("max_insns" if r_.insns >= e.max_insns else None), out, tpo, list(LOG[id(e)]), v0n))
         if os.environ.get("ORACLE_TRACE"): print("case %d %s: %d insns, stop %s, %d calls" % (n, "VO"[e is O], r_.insns, r_.stop, len(LOG[id(e)])), flush=True)
     key = "mode" if n % 4 else "rndsize"; cv[key] = cv.get(key, 0) + 1
     for k in (0, 1):
         if res[k][0] is not None: stops["%s:%s" % ("VO"[k], res[k][0])] = stops.get("%s:%s" % ("VO"[k], res[k][0]), 0) + 1
     if "max_insns" in (res[0][0], res[1][0]):
         cv["max_insns"] = cv.get("max_insns", 0) + 1; continue     # runaway loop on random tables: not compared, counted
-    if res[0][1:] != res[1][1:] or (res[0][0] is None) != (res[1][0] is None):
+    weq = all(x[0] == y[0] or x[1] == y[1] for r in size for x, y in zip(res[0][1][r], res[1][1][r]))
+    if not weq or res[0][2:] != res[1][2:] or (res[0][0] is None) != (res[1][0] is None):
         bad += 1
         if bad <= a.show:
-            d = ["%s+%#x v=%s o=%s" % (r, i * 4, x, y) for r in size for i, (x, y) in enumerate(zip(res[0][1][r], res[1][1][r])) if x != y]
+            d = ["%s+%#x v=%s o=%s" % (r, i * 4, x[1], y[1]) for r in size for i, (x, y) in enumerate(zip(res[0][1][r], res[1][1][r])) if x[0] != y[0] and x[1] != y[1]]
             d += ["tp+%#x v=%x o=%x" % (TPS[0] + 4 * i, x, y) for i, (x, y) in enumerate(zip(res[0][2], res[1][2])) if x != y]
             lv, lo = res[0][3], res[1][3]; j = next((i for i in range(min(len(lv), len(lo))) if lv[i] != lo[i]), min(len(lv), len(lo)))
-            print("case %d args %s: stop %s/%s; log %d/%d first diff @%d v=%s o=%s; v0 %x/%x; %d words differ: %s" % (
+            print("case %d args %s: stop %s/%s; log %d/%d first diff @%d v=%s o=%s; v0 %s/%s; %d words differ: %s" % (
                   n, ["%x" % x for x in args], res[0][0], res[1][0], len(lv), len(lo), j, lv[j] if j < len(lv) else "-",
                   lo[j] if j < len(lo) else "-", res[0][4], res[1][4], len(d), "; ".join(d[:6])))
 miss = sorted(set(range(FN[id(V)], FN[id(V)] + VSIZE, 4)) - SEEN)
