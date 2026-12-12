@@ -42010,76 +42010,77 @@ int32_t tisp_ae_deinit(uint32_t a0)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000292b0 origin=fragment_seed original=tisp_ae_sort_H2L */
-int32_t* tisp_ae_sort_H2L(uintptr_t a0, uintptr_t a1)
+/* OEM: tisp_ae_sort_H2L */
+int32_t *tisp_ae_sort_H2L(uintptr_t vals_addr, uintptr_t tags_addr)
 {
-    uint32_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* Declaration order and per-variable reuse are kept as lifted: the
+     * register allocation of the compare loop depends on them. */
+    uint32_t limit = 0;     /* end address of the prologue loop, then pass length */
+    uint32_t *pos = 0;      /* lifted as a pointer: steps 4 per compare */
+    uint32_t tmp_a = 0;     /* first word of a pair, also the loop-test result */
+    uint32_t tmp_b = 0;     /* second word of a pair */
+    uint32_t *stop = 0;     /* pass length value that ends the sort (-1) */
+    uint32_t *less = 0;     /* result of the pair compare */
+    uintptr_t *vals = 0;    /* value cursor, steps 16 bytes */
+    uintptr_t *aux = 0;     /* prologue entry, then companion (tags) cursor */
 
-    v0 = a0;
-    a2 = a0 + 60;
+    /* Lifted clamp pass over 15 words; it writes the loaded word back
+     * unchanged and is compiled away entirely. */
+    vals = (uintptr_t *)vals_addr;
+    limit = vals_addr + 60;
 
     do {
-        v1 = *(uint32_t *)((char *)v0 + 0);
+        aux = (uintptr_t *)*(uint32_t *)vals;
 
-        int _bc_v1_2 = v1 >= 0;
-        if (LIFT_LIKELY(!_bc_v1_2)) {
-
-            *(uint32_t *)((char *)v0 + 0) = v1;
-
+        int entry_nonneg = aux >= 0;
+        if (LIFT_LIKELY(!entry_nonneg)) {
+            *(uint32_t *)vals = (uint32_t)aux;
         }
-        v0 = v0 + 4;
+        vals = vals + 4;
 
-        t2 = -1;
-    } while (LIFT_UNLIKELY(v0 != a2));
+        stop = (uint32_t *)-1;
+    } while (LIFT_UNLIKELY(vals != (uintptr_t *)limit));
 
-    a2 = 14;
-    v1 = a1;
+    /* Descending sort of the values, swapping the companion words alongside. */
+    limit = 14;
+    aux = (uintptr_t *)tags_addr;
 
-tisp_ae_sort_H2L0x2c:
-    v0 = a0;
+next_pass:
+    vals = (uintptr_t *)vals_addr;
 
-    a3 = 0;
-    goto tisp_ae_sort_H2L0x70;
+    pos = 0;
+    goto test_pos;
 
-tisp_ae_sort_H2L0x38:
-    t0 = *(uint32_t *)((char *)v0 + 0);
-    t1 = *(uint32_t *)((char *)v0 + 4);
-    t3 = t0 < t1;
+compare_pair:
+    tmp_a = *(uint32_t *)((char *)vals + 0);
+    tmp_b = *(uint32_t *)((char *)vals + 4);
+    less = (uint32_t *)(tmp_a < tmp_b);
 
-    if (t3 == 0) { goto tisp_ae_sort_H2L0x64; }
+    if (less == 0) { goto advance; }
 
-    *(uint32_t *)((char *)v0 + 0) = t1;
-    *(uint32_t *)((char *)v0 + 4) = t0;
-    t0 = *(uint32_t *)((char *)v1 + 0);
-    t1 = *(uint32_t *)((char *)v1 + 4);
-    *(uint32_t *)((char *)v1 + 4) = t0;
-    *(uint32_t *)((char *)v1 + 0) = t1;
+    *(uint32_t *)((char *)vals + 0) = tmp_b;
+    *(uint32_t *)((char *)vals + 4) = tmp_a;
+    tmp_a = *(uint32_t *)((char *)aux + 0);
+    tmp_b = *(uint32_t *)((char *)aux + 4);
+    *(uint32_t *)((char *)aux + 4) = tmp_a;
+    *(uint32_t *)((char *)aux + 0) = tmp_b;
 
-tisp_ae_sort_H2L0x64:
-    a3 = a3 + 1;
-    v1 = v1 + 4;
-    v0 = v0 + 4;
+advance:
+    pos = pos + 1;
+    aux = aux + 4;
+    vals = vals + 4;
 
-tisp_ae_sort_H2L0x70:
-    t0 = a3 < a2;
+test_pos:
+    tmp_a = pos < (uint32_t *)limit;
 
-    if (t0 != 0) { goto tisp_ae_sort_H2L0x38; }
+    if (tmp_a != 0) { goto compare_pair; }
 
-    a2 = a2 - 1;
+    limit = limit - 1;
 
-    v1 = a1;
-    if (a2 != t2) { goto tisp_ae_sort_H2L0x2c; }
+    aux = (uintptr_t *)tags_addr;
+    if ((uint32_t *)limit != stop) { goto next_pass; }
 
-    /* asm: 2933c:	00000000 	nop */
-
-    return (int32_t*)v0;
+    return (int32_t *)vals;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029f88 origin=fragment_seed original=tisp_ae_param_array_get */
@@ -45376,63 +45377,33 @@ int32_t tisp_awb_pm_resume(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002e8e4 origin=fragment_seed original=tisp_awb_pm_suspend */
+/* Fallback register dump used when t41_native_awb == 0: walks [reg, end) in
+ * steps of 4 and writes through a cursor word, exactly as the OEM loop does. */
+static inline void tisp_awb_pm_dump_range(uint32_t **cursor, uint32_t reg, uint32_t end)
+{
+    do {
+        uint32_t *slot;
+
+        *cursor += 1;
+        **cursor = reg;
+        slot = *cursor;
+        reg += 4;
+        *cursor = slot + 1;
+        *slot = system_reg_read(reg);
+    } while (reg != end);
+}
+
+/* OEM: tisp_awb_pm_suspend */
 int32_t tisp_awb_pm_suspend(uint32_t a0, uintptr_t a1)
 {
-    if (t41_native_awb) return t41_native_awb_suspend(a0, (uint32_t **)a1);
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t **cursor = (uint32_t **)a1;
 
-    s1 = 65536;
-    s1 = (uintptr_t)s1 | 32772;
-    s2 = (unsigned int *)&system_reg_read;
-    s0 = a1;
-    s4 = (uintptr_t)s1 + 188;
+    if (t41_native_awb)
+        return t41_native_awb_suspend(a0, cursor);
 
-    do {
-        *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 4);
-        *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 0) = s1;
-        s3 = *(uint32_t *)((char *)(s0) + 0);
-        s1 = (uintptr_t)s1 + 4;
-        *(uint32_t *)((char *)s0 + 0) = (s3 + 4);
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s1);
-
-        *(uint32_t *)((char *)s3 + 0) = v0;
-    } while (LIFT_UNLIKELY(s1 != s4));
-
-    s1 = 16388;
-    s4 = 16404;
-
-    do {
-        *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 4);
-        *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 0) = s1;
-        s3 = *(uint32_t *)((char *)(s0) + 0);
-        s1 = (uintptr_t)s1 + 4;
-        *(uint32_t *)((char *)s0 + 0) = (s3 + 4);
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s1);
-
-        *(uint32_t *)((char *)s3 + 0) = v0;
-    } while (LIFT_UNLIKELY(s1 != s4));
-
-    s1 = 20484;
-    s4 = 20500;
-
-    do {
-        *(uint32_t *)((char *)s0 + 0) = ((*(uint32_t *)((char *)(s0) + 0)) + 4);
-        *(uint32_t *)((char *)(*(uint32_t *)((char *)(s0) + 0)) + 0) = s1;
-        s3 = *(uint32_t *)((char *)(s0) + 0);
-        s1 = (uintptr_t)s1 + 4;
-        *(uint32_t *)((char *)s0 + 0) = (s3 + 4);
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(s1);
-
-        *(uint32_t *)((char *)s3 + 0) = v0;
-    } while (LIFT_UNLIKELY(s1 != s4));
-
-    v0 = 0;
+    tisp_awb_pm_dump_range(cursor, 0x18004, 0x180c0);
+    tisp_awb_pm_dump_range(cursor, 0x4004, 0x4014);
+    tisp_awb_pm_dump_range(cursor, 0x5004, 0x5014);
 
     return 0;
 }
@@ -75153,64 +75124,28 @@ int32_t tisp_day_or_night_g_ctrl(uint32_t channel)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006c1cc origin=fragment_seed original=tisp_s_module_control */
-int32_t tisp_s_module_control(uint32_t a0, uint32_t a1)
+/* OEM: tisp_s_module_control */
+int32_t tisp_s_module_control(uint32_t idx, uint32_t ctrl)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
+	uint32_t slot = idx << 2;
+	uint32_t old = *(uint32_t *)(top_bypass_global + slot);
+	uint32_t diff = ctrl ^ old;
+	uint32_t mdns_changed = diff & 0x2000;
 
-    s1 = (uint32_t *)&top_bypass_global;
+	if (LIFT_LIKELY(mdns_changed != 0))
+		tisp_mdns_start(idx);
 
-    s5 = a0 << 2;
-    v0 = s5 + (uintptr_t)s1;
-    s0 = *(uint32_t *)((char *)v0 + 0);
-    s3 = 4261412864;
-    s2 = a0;
-    v0 = (uintptr_t)s0 & s3;
-    s0 = a1 ^ (uintptr_t)s0;
-    s4 = (uintptr_t)s0 & 8192;
+	/* branch hint reproduces the reference branch layout / delay-slot choice */
+	if (__builtin_expect(diff != 0, 1))
+		tisp_lce_top_change_state(idx);
 
-    s3 = s3 | (uintptr_t)v0;
-    if (LIFT_LIKELY(s4 != 0)) {
+	system_reg_write((idx + 16) << 2, 0xFE000000);
+	((uint32_t *)top_bypass_global)[slot] = 0xFE000000;
 
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_start)(a0);
+	if (LIFT_LIKELY(mdns_changed != 0))
+		tisp_mdns_reg_trig(idx);
 
-    }
-    a1 = 0x200080;
-
-    v0 = (unsigned int *)&system_reg_write;
-    if (s0 == 0) { goto tisp_s_module_control0x8c; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_top_change_state)(s2);
-
-    v0 = (unsigned int *)&system_reg_write;
-
-tisp_s_module_control0x8c:
-    s1 = s1 + s5;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((uintptr_t)s2 + 16) << 2, s3);
-
-    *(uint32_t *)((char *)s1 + 0) = s3;
-    if (LIFT_LIKELY(s4 != 0)) {
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_mdns_reg_trig)(s2);
-
-    }
-
-    a0 = s2;
-
-    t9 = 0x0;
-
-    /* asm: 6c2b0:	03200408 	jr.hb	t9 */
-
-    /* asm: 6c2b4:	27bd0030 	addiu	sp,sp,48 */
-
-    return 0;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c2b8 origin=model_output original=tisp_g_module_control */
