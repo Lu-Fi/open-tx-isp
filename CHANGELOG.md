@@ -27,6 +27,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T23 `tiziano_adr_5x5_param_distance` (stock 0x31748): signed compare of the LUT entry against the squared distance (`slt`).
 - T23 `tisp_g_Hilightdepress` / `tisp_g_BacklightComp`: a scene-parameter size other than 44 returns -1 like stock (was -EINVAL); the open signature (reply pointer first) is kept.
 - Evidence: binary oracle (`oracle_auto.py`, stock tx-isp-t23.ko) PROVEN for the four intp functions, tisp_mdns_bypass and tiziano_adr_5x5_param_distance (the alive mutants were sites inside comments, fixed in the mutator on claude/fix-oracle-t41-1212, or the sign-symmetric `x >= cx` swap). Not device-tested.
+## 2026-12-12: T21 CTR config: signed scaling of the strength word (openimp #1396)
+
+- T21 `tisp_ctr_par_cfg` (stock 0x235e4): the two scaled terms of register 0x25c are `(int32_t)(w * 63) >> 4` and `(int32_t)(w * 255) >> 4` (stock `sra`); the lift shifted unsigned. Evidence: binary oracle (`oracle_auto.py`, stock tx-isp-t21.ko) PROVEN, 4/4 mutants. Not device-tested.
 
 ## 2026-12-12: T41 RAW row control (IMP_ISP_RAW_RowControl, control 0x80000a9) served like the vendor (openimp #1385)
 

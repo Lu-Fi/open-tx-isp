@@ -24448,8 +24448,8 @@ int32_t tisp_ctr_par_cfg(void)
 
 	/* OEM @0x23648: both scaled terms come from ctr_con_par[4] */
 	word = ctr[4];
-	value = (word * 63) >> 4;
-	value |= ((word * 255) >> 4) << 6;
+	value = (uint32_t)((int32_t)(word * 63) >> 4);	/* OEM sra */
+	value |= (uint32_t)((int32_t)(word * 255) >> 4) << 6;
 	value |= ctr[3] << 0x10;
 	system_reg_write(0x25c, value);
 
