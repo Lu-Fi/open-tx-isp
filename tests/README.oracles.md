@@ -19,6 +19,7 @@ Inputs (vendor files are never part of the repository):
 
     export T40_OEM_KO=<tx-isp-t40.ko of a vendor firmware of the same ISP generation>
     export T40_CC=<mipsel-linux-gcc of any thingino toolchain>
+    export T40_KBUILD_CMD=<driver/t40/.tx_isp_t40_recovered.o.cmd of a thingino T40 build>   # check-oracles builds T40_RECOVERED_O and T40_RECOVERED_NOINL_O of this tree from it (t40_recovered_o.sh)
     export T40_OEM_KO_FAC=<tx-isp-t40.ko of the factory Eufy firmware>   # t40_ae_leaf_host only (3 functions, see below)
     export T40_TUNING_BIN=<a T40 sensor tuning bin, e.g. external/ingenic-sdk/sensor-iq/t40/gc2053.bin>
     python3 -m pip install unicorn pyelftools   # if missing

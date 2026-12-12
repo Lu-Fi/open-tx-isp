@@ -127,6 +127,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-13: `make -C tests check-par` (parallel check)
 
 - New target runs the same tests/targets/summary as `check` with `CHECK_JOBS` (default 8) at a time; per-item output is printed in `check` order; `SERIAL_TESTS` runs afterwards one by one. `check` unchanged. See `tests/README.check-par.md`.
+## 2026-12-12: T40 object oracles run in check-oracles (openimp #539)
+
+- tests: the 7 Unicorn oracles on the T40 object of the tree (t40_oob_1375, t40_set_fps_1365, t40_bcsh_ev_1383, t40_bcsh_transit, t40_s_ctrl, t40_ae_refresh, t40_g_ctrl) are part of `make check-oracles` (strict: a SKIP fails). With `T40_KBUILD_CMD` (the `.tx_isp_t40_recovered.o.cmd` of a thingino T40 build, relocated copies work) check-oracles builds the inputs from this tree with `tests/t40_recovered_o.sh`: `T40_RECOVERED_O` (plain Kbuild flags) and `T40_RECOVERED_NOINL_O` (plus -fno-inline / no IPA propagation, now the input of the two dispatcher oracles; the leaf oracles need the plain object). Run on fa390469d against vendor e64d88e9: 7 of 7 ran and passed (default N).
+  - Found on the way: oracle_t40_oob_1375 with a small `--n` (10, 20) draws one `tiziano_adr_ev_func` input that differs from the vendor (openimp #1392, also before this batch).
+
 ## 2026-12-12: T40 unreachable lifted functions removed, batch 2 (openimp #539)
 
 - T40: 154 more lifted functions that no build variant reaches (-fno-inline reference graphs, default and all-options) are removed from `driver/t40/tx_isp_t40_recovered.c` (-14024 lines). Batch 1 had kept every dead function whose name appears in a multi-line comment of kept code; those comments do not hold code. The 70 class-b functions of #1384 (vendor caller live in ours) stay for their per-row check. `csi_cmd_buf` is marked used (its only user takes it by `la`).
