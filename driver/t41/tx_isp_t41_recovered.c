@@ -29929,91 +29929,91 @@ int32_t subdev_video_destroy_link(struct t41_subdev_link_record *link)
     return 0;
 }
 
+/* One entry of the stock link table 'configs': pad descriptor array (20 bytes per link) and its length. */
+struct t41_link_config {
+    const struct tx_isp_subdev_pad_descriptor *pads;
+    int32_t count;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013b00 origin=fragment_seed original=tx_isp_video_link_destroy.isra.3 */
+/* Vendor 0x13b40: tear down the links of one link configuration.  a0 is the ISP graph (miscdev - 12), whose
+ * word array at offset 0x124 marks the configured links; direct mode always uses configuration 3 (#1363: the lift
+ * lost the movz and always used 3).  A destroy error other than -515 ends the walk and is returned. */
 int32_t tx_isp_video_link_destroy_isra_3(uintptr_t a0, uint32_t a1)
 {
-    uint32_t a2 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    const struct t41_link_config *cfg;
+    const uint8_t *pad;
+    uint32_t link = direct_mode ? 3 : a1;
+    int32_t *configured = (int32_t *)(a0 + 292) + link;
+    int32_t i, ret;
 
-    v0 = (unsigned int *)&direct_mode;
+    if (*configured <= 0)
+        return 0;
+    cfg = (const struct t41_link_config *)configs + link;
+    pad = (const uint8_t *)cfg->pads;
+    for (i = 0; i < cfg->count; i++, pad += 20) {
+        uintptr_t src = (uintptr_t)find_subdev_link_pad((void *)a0,
+                (const struct tx_isp_subdev_pad_descriptor *)pad);
+        uintptr_t dst = (uintptr_t)find_subdev_link_pad((void *)a0,
+                (const struct tx_isp_subdev_pad_descriptor *)(pad + 8));
 
-    v1 = *(uint32_t *)((char *)((char *)&direct_mode));
-    v0 = 3;
-    s1 = (uintptr_t)v0 << 2;
-    s1 = a0 + (uintptr_t)s1;
-    a1 = *(uint32_t *)((char *)s1 + 292);
-    v1 = v0;
-
-    v0 = 0;
-    if (a1 <= 0) { goto tx_isp_video_link_destroy_isra_30xf4; }
-
-    a1 = (uintptr_t)&configs;
-    v1 = (uintptr_t)v1 << 3;
-    a1 = a1 + (uintptr_t)v1;
-
-    s6 = *(uint32_t *)((char *)a1 + 4);
-    s2 = *(uint32_t *)((char *)a1 + 0);
-    s3 = 65536;
-    s4 = 65536;
-    s0 = a0;
-    s5 = 0;
-    s3 = s3 + 12292;
-    s4 = (uintptr_t)s4 + 15012;
-    s7 = -515;
-
-tx_isp_video_link_destroy_isra_30x88:
-    v0 = s5 < s6;
-
-    a1 = s2;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        *(uint32_t *)((char *)s1 + 292) = 0;
-
-        v0 = 0;
-        goto tx_isp_video_link_destroy_isra_30xf4;
-
+        if (!src || !dst)
+            continue;
+        subdev_video_destroy_link((struct t41_subdev_link_record *)(src + 8));
+        ret = subdev_video_destroy_link((struct t41_subdev_link_record *)(dst + 8));
+        if (ret && ret != -515)
+            return ret;
     }
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)find_subdev_link_pad)(s0, (uintptr_t)s2); /* #1114: stock move a1,s2 @0x13bd0 */
-
-    s8 = v0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)find_subdev_link_pad)(s0, (uintptr_t)s2 + 8);
-
-    a2 = v0;
-    if (s8 != 0) { goto tx_isp_video_link_destroy_isra_30xcc; }
-
-tx_isp_video_link_destroy_isra_30xc0:
-    s5 = s5 + 1;
-
-tx_isp_video_link_destroy_isra_30xc4:
-    s2 = (uintptr_t)s2 + 20;
-    goto tx_isp_video_link_destroy_isra_30x88;
-
-tx_isp_video_link_destroy_isra_30xcc:
-    if (v0 == 0) { goto tx_isp_video_link_destroy_isra_30xc0; }
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)subdev_video_destroy_link)(s8 + 8);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)subdev_video_destroy_link)(a2 + 8);
-
-    if (v0 == 0) { goto tx_isp_video_link_destroy_isra_30xc0; }
-
-    s5 = s5 + 1;
-    if (v0 == s7) { goto tx_isp_video_link_destroy_isra_30xc4; }
-
-tx_isp_video_link_destroy_isra_30xf4:
-
+    *configured = 0;
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013c24 origin=manual original=tx_isp_release */
 static void t41_awb_algo_release(uintptr_t file);   /* custom AWB library (#195), tx_isp_t41_awb_algo.h */
