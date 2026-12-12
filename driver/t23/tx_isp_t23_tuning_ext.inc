@@ -138,7 +138,7 @@ static void t23x_ae_ctrls_done_locked(void)
 
 /*
  * openimp #1358: stock builds the AE once per IMP session (tisp_init ->
- * tiziano_ae_init, vendor 1.3.0 tx-isp-t23.ko 0x59c18: memset tisp_ae_ctrls
+ * tiziano_ae_init, vendor tx-isp-t23.ko, Ghidra t23 0x59c18: memset tisp_ae_ctrls
  * 0xb0, tisp_ae_hist -> tisp_ae_hist_last, tiziano_ae_params_refresh 0x5868c
  * reloads _at_list, tiziano_ae_init_exp_th 0x5988c ae_exp_th) and its setters
  * (tisp_s_ae_attr 0x76840, tisp_s_ae_hist 0x766f8, tisp_s_ae_at_list
