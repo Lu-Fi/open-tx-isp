@@ -51017,83 +51017,83 @@ int64_t tisp_ae_roi_point(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, ui
         return (int64_t)vae_tisp_ae_roi_point(a0, a1, a2, a3,
                                               (uint32_t)(uintptr_t)argarea);
     }
-    uint32_t *local_18 = 0;
-    uint32_t local_48 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    v0 = ((char *)&ae_cache);
-
-    s1 = a1;
-    s2 = a2;
-    s0 = local_48;
-
-    s3 = *(uint32_t *)((char *)(a0) + 0);
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v0 = s0 < a2;
-
-        v1 = s0 - a2;
-        if (v0 == 0) { goto tisp_ae_roi_point0x98; }
-
-    }
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC3)), "r"((uintptr_t)(s1))); isp_printf(1, t41_pf_139, s1, a3, s2, s0); });
-
-    v0 = -1;
-
-tisp_ae_roi_point0x78:
-    return (int64_t)v0;
-
-tisp_ae_roi_point0x98:
-    v0 = a3 - a1;
-    v0 = (uintptr_t)v0 * (uintptr_t)v1;
-    v1 = 1048576;
-    v0 = (uintptr_t)v0 >> 2;
-
-    *(uint32_t *)((char *)s3 + 1284) = v0;
-    v0 = v0 < v1;
-
-    a1 = a3 << 16;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        local_18 = a3;
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, (__extension__ ({ __asm__ volatile("" : : "r"(&LC4)); (uintptr_t)t41_1139_116; })));
-
-        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC5))); isp_printf(1, t41_1139_115, s1, local_18, (uintptr_t)s2, (uintptr_t)s0); });
-
-        v0 = -1;
-        goto tisp_ae_roi_point0x78;
-
-    }
-    s4 = 65536;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(65536 | 36948, a1 | (uintptr_t)s1);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s4 | 36952, ((uintptr_t)s0 << 16) | (uintptr_t)s2);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s4 | 36864, 1);
-
-    v0 = *(uint32_t *)((char *)s3 + 1516);
-    v1 = 1;
-
-    if (v0 != v1) { goto tisp_ae_roi_point0x14c; }
-
-    *(uint8_t *)((char *)s3 + 1293) = v0;
-
-tisp_ae_roi_point0x144:
-    v0 = 0;
-    goto tisp_ae_roi_point0x78;
-
-tisp_ae_roi_point0x14c:
-    *(uint8_t *)((char *)s3 + 1293) = 0;
-    goto tisp_ae_roi_point0x144;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    /* Lifted fallback: the lift tests the address of ae_cache against 0 (never
+     * true) before the ROI range check, so it always reports the ROI as invalid
+     * and fails; the OEM area store and the ROI register writes are unreachable.
+     * The last argument is the lift's never-set saved register (0). */
+    __asm__ volatile("" : : "r"((uintptr_t)(&LC3)), "r"((uintptr_t)(a1)));
+    isp_printf(1, t41_pf_139, a1, a3, a2, 0);
+    return -1;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000028ba0 origin=fragment_seed original=tisp_ae_init_par_calc */
 #if 0
