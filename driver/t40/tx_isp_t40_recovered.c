@@ -13837,7 +13837,11 @@ static DEFINE_MUTEX(t40_pset_lock);
 static struct t40_pset t40_pset_log[T40_PSET_N];
 static u32 t40_pset_n;
 static struct task_struct *t40_pset_replayer;
-static u32 t40_pset_rec_count, t40_pset_replay_count, t40_pset_replay_fail;
+static unsigned int t40_pset_rec_count, t40_pset_replay_count, t40_pset_replay_fail;
+/* read-only counters (the KERN_INFO lines are compiled out of the release build) */
+module_param_named(pset_recorded, t40_pset_rec_count, uint, 0444);
+module_param_named(pset_replayed, t40_pset_replay_count, uint, 0444);
+module_param_named(pset_replay_failed, t40_pset_replay_fail, uint, 0444);
 static long regtrace_isp_m0_default_tuning_ioctl(unsigned int cmd, unsigned long arg);
 
 static bool t40_pset_wanted(const struct regtrace_isp_m0_tuning_ctrl *c)
