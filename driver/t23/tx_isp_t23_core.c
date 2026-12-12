@@ -52820,184 +52820,6 @@ uint32_t tiziano_ct_ccm_interpolation(int32_t ctx)
 
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000230f8 origin=fragment_seed original=jz_isp_ccm */
-int32_t jz_isp_ccm(void)
-{
-    uint32_t *loc_10 = 0;
-    uint32_t loc_34 = 0;
-    uint32_t loc_5c = 0;
-    uint32_t *ctx = 0;
-    /* value / direction are byte offsets / loop indices of the EV table walk, not typed pointers (#189: `direction + 1` stepped 4, `value + 4` stepped 16) */
-    uintptr_t value = 0;
-    uintptr_t direction = 0;
-    uint32_t *result = 0;
-    uintptr_t *sv0 = 0;
-    uintptr_t *sv1 = 0;
-    uint32_t *tmp0 = 0;
-    uint32_t tmp1 = 0;
-    uint32_t tmp2 = 0;
-    uintptr_t *val0 = 0;
-    uintptr_t val1 = 0;
-
-    val0 = (uintptr_t *)&sclk_name;
-
-    loc_5c = sv0;
-    sv0 = (uintptr_t *)ccm_real;
-    ctx = *(uint32_t *)((char *)&ccm_ev);
-    val0 = 100;
-    sv1 = (uintptr_t *)ccm_real;
-    val1 = *(uint32_t *)((char *)((char *)ccm_real));
-    *(uint32_t *)((char *)sv1 + 16) = val0;
-    val0 = 1;
-
-    ctx = (uintptr_t)ctx >> 10;
-    if (LIFT_LIKELY(val1 != val0)) {
-
-        value = *(uint32_t *)((char *)sv1 + 4);
-        val1 = value < ctx;
-        val0 = (uintptr_t)ctx - (uintptr_t)value;
-        value = (uintptr_t)value - (uintptr_t)ctx;
-        /* stock `movz val0, value, val1` (lost by the lift): |ev - ccm_ev|, not a wrapped difference (#189) */
-        if (val1 == 0) { val0 = value; }
-        val1 = *(uint32_t *)((char *)sv1 + 8);
-        val0 = val1 < val0;
-
-        int _bc_v0_5 = val0 == 0;
-        val0 = (uintptr_t *)&jz_isp_ccm_parameter_convert;
-        if (_bc_v0_5) { goto jz_isp_ccm0x148; }
-
-    }
-    val0 = (uintptr_t *)&cm_ev_list_now;
-
-    val1 = *(uint32_t *)((char *)((char *)&cm_ev_list_now));
-    val0 = (uintptr_t *)&cm_sat_list_now;
-    val0 = *(uint32_t *)((char *)((char *)&cm_sat_list_now));
-    value = val1;
-    direction = 0;
-    tmp1 = 9;
-
-jz_isp_ccm0x78:
-    result = *(uint32_t *)((char *)value + 0);
-    tmp2 = result < ctx;
-
-    tmp0 = (uintptr_t)direction << 2;
-    if (tmp2 != 0) { goto jz_isp_ccm0x130; }
-
-    int _bc_a2_10 = direction != 0;
-    direction = (uintptr_t)direction << 2;
-    if (LIFT_LIKELY(!_bc_a2_10)) {
-
-        val0 = *(uint32_t *)((char *)(val0) + 0);
-        goto jz_isp_ccm0x140;
-
-    }
-    direction = direction - 4;
-    val1 = val1 + (uintptr_t)direction;
-
-    value = *(uint32_t *)((char *)val1 + 0);
-
-    val1 = (uintptr_t)val0 + (uintptr_t)tmp0;
-    if (result != value) { goto jz_isp_ccm0xb4; }
-
-    val0 = *(uint32_t *)((char *)(val1) + 0);
-    goto jz_isp_ccm0x140;
-
-jz_isp_ccm0xb4:
-    direction = (uintptr_t)val0 + (uintptr_t)direction;
-
-    tmp0 = *(uint32_t *)((char *)direction + 0);
-    val0 = *(uint32_t *)((char *)val1 + 0);
-    direction = result < value;
-    tmp1 = val0 < tmp0;
-
-    val1 = value < ctx;
-    if (tmp1 == 0) { goto jz_isp_ccm0x100; }
-
-    tmp1 = (uintptr_t)ctx - (uintptr_t)value;
-    ctx = (uintptr_t)value - (uintptr_t)ctx;
-    val0 = (uintptr_t)tmp0 - (uintptr_t)val0;
-    if (val1 == 0) { tmp1 = ctx; }
-    val1 = tmp1 * (uintptr_t)val0;
-    ctx = (uintptr_t)value - (uintptr_t)result;
-    value = (uintptr_t)result - (uintptr_t)value;
-    if (direction != 0) { value = ctx; }
-
-    /* asm: 231e8:	0065001b 	divu	zero,val1,value */
-
-    /* asm: 231ec:	00001812 	mflo	val1 */
-
-    val0 = tmp0 - val1;
-    goto jz_isp_ccm0x140;
-
-jz_isp_ccm0x100:
-    tmp1 = (uintptr_t)val0 - (uintptr_t)tmp0;
-    tmp2 = (uintptr_t)ctx - (uintptr_t)value;
-    val0 = (uintptr_t)value - (uintptr_t)ctx;
-    if (val1 == 0) { tmp2 = val0; }
-    val0 = tmp2 * tmp1;
-    val1 = (uintptr_t)value - (uintptr_t)result;
-    value = (uintptr_t)result - (uintptr_t)value;
-    if (direction != 0) { value = val1; }
-
-    /* asm: 23218:	0045001b 	divu	zero,val0,value */
-
-    /* asm: 2321c:	00001012 	mflo	val0 */
-
-    val0 = (uintptr_t)val0 + (uintptr_t)tmp0;
-    goto jz_isp_ccm0x140;
-
-jz_isp_ccm0x130:
-    direction = direction + 1;
-
-    value = value + 4;
-    if (direction != tmp1) { goto jz_isp_ccm0x78; }
-
-    val0 = *(uint32_t *)((char *)val0 + 32);
-
-jz_isp_ccm0x140:
-    *(uint32_t *)((char *)sv1 + 20) = val0;
-    val0 = (uintptr_t *)&jz_isp_ccm_parameter_convert;
-
-jz_isp_ccm0x148:
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)jz_isp_ccm_parameter_convert)(ctx);
-
-    val1 = *(uint32_t *)((char *)((char *)ccm_real));
-    val0 = 1;
-
-    direction = (uint32_t *)&ccm_ct_value_now;
-    if (LIFT_LIKELY(val1 != val0)) {
-
-        val0 = (uintptr_t *)&ccm_ct_value_old;
-        value = *(uint32_t *)((char *)((char *)&ccm_ct_value_now));
-        ctx = *(uint32_t *)((char *)((char *)&ccm_ct_value_old));
-        val1 = ctx < value;
-        val0 = (uintptr_t)value - (uintptr_t)ctx;
-        ctx = (uintptr_t)ctx - (uintptr_t)value;
-        /* stock `movz val0, ctx, val1` and the skip branch (both lost by the lift): the CT interpolation only runs
-         * when ccm_real == 1 or |ct_now - ct_old| > thr (#189) */
-        if (val1 == 0) { val0 = ctx; }
-        val1 = *(uint32_t *)((char *)sv1 + 16);
-        val0 = val1 < val0;
-        value = *(uint32_t *)((char *)sv1 + 20);
-        if (val0 == 0) { goto jz_isp_ccm0x19c; }
-
-    }
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tiziano_ct_ccm_interpolation)(*(uint32_t *)((char *)((char *)&ccm_ct_value_now)), *(uint32_t *)((char *)(sv1) + 16));
-
-jz_isp_ccm0x19c:
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)cm_control)(&ccm_parameter_itp, *(uint32_t *)((char *)(sv1) + 20), &loc_34);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)jz_isp_ccm_para2reg)(&loc_10, &loc_34);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tiziano_ccm_lut_parameter)(&loc_10);
-
-    *(uint32_t *)((char *)((char *)ccm_real)) = 0;
-    val0 = 0;
-    sv0 = loc_5c;
-
-    return 0;
-}
-
 /*
  * CCM event gate state: the cached EV, the EV delta that triggers a refresh
  * and the real-update flag.  `ccm_real` is the stock 24-byte state block.
@@ -53010,6 +52832,77 @@ struct t23_ccm_ev_state {
 	uint32_t ct_threshold;
 	uint32_t saturation;
 };
+
+static uint32_t t23_ccm_absdiff(uint32_t a, uint32_t b)
+{
+	return a < b ? b - a : a - b;
+}
+
+/*
+ * OEM jz_isp_ccm (vendor tx-isp-t23.ko 0x230f8), rewritten from the vendor
+ * code (openimp #1294; the machine lift lost the divides, used one-word
+ * locals for the two 36-byte matrices and folded the EV and CT gates).
+ * Interpolates the saturation over the EV table (cm_ev_list_now ->
+ * cm_sat_list_now, 9 knots) unless the EV moved less than the threshold and
+ * no real update is pending, converts the parameters, re-runs the CT
+ * interpolation on the same gate, then builds the matrix and the registers.
+ */
+/* WHOLE_DRIVER_CANDIDATE fn_00000000000230f8 origin=fragment_seed original=jz_isp_ccm */
+int32_t jz_isp_ccm(void)
+{
+	struct t23_ccm_ev_state *state = (struct t23_ccm_ev_state *)ccm_real;
+	const uint32_t *ev_list = *(const uint32_t **)(void *)cm_ev_list_now;
+	const uint32_t *sat_list = *(const uint32_t **)(void *)cm_sat_list_now;
+	uint32_t ev = *(volatile uint32_t *)&ccm_ev >> 10;
+	uint32_t now_ct;
+	uint32_t sat;
+	uint32_t i;
+	int32_t reg_params[9];
+	int32_t matrix[9];
+
+	state->ct_threshold = 100;
+	if (state->force_update == 1 ||
+	    t23_ccm_absdiff(ev, state->last_ev) > state->ev_threshold) {
+		sat = sat_list[8];
+		for (i = 0; i < 9; i++) {
+			uint32_t ev_hi = ev_list[i];
+			uint32_t ev_lo, sat_lo, sat_hi, num, den;
+
+			if (ev_hi < ev)
+				continue;
+			if (i == 0) {
+				sat = sat_list[0];
+				break;
+			}
+			ev_lo = ev_list[i - 1];
+			sat_lo = sat_list[i - 1];
+			sat_hi = sat_list[i];
+			if (ev_hi == ev_lo) {
+				sat = sat_hi;
+				break;
+			}
+			num = t23_ccm_absdiff(ev, ev_lo) * t23_ccm_absdiff(sat_hi, sat_lo);
+			den = t23_ccm_absdiff(ev_hi, ev_lo);
+			sat = sat_hi < sat_lo ? sat_lo - num / den : sat_lo + num / den;
+			break;
+		}
+		state->saturation = sat;
+	}
+
+	jz_isp_ccm_parameter_convert();
+
+	now_ct = ccm_ct_value_now;
+	if (state->force_update == 1 ||
+	    t23_ccm_absdiff(now_ct, ccm_ct_value_old) > state->ct_threshold)
+		((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tiziano_ct_ccm_interpolation)(now_ct, state->ct_threshold);
+
+	cm_control((int32_t *)ccm_parameter_itp, state->saturation, matrix);
+	jz_isp_ccm_para2reg((uintptr_t)reg_params, (uintptr_t)matrix);
+	tiziano_ccm_lut_parameter(reg_params);
+
+	state->force_update = 0;
+	return 0;
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000232f8 origin=fragment_seed original=tisp_ccm_ev_update */
 static int tisp_ccm_ev_update(void)
