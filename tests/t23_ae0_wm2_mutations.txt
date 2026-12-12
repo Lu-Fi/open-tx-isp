@@ -1,0 +1,29 @@
+s/uint32_t z = i \* cols + j, area = geom\[19 + i\] \* geom\[4 + j\];/uint32_t z = i * 15 + j, area = geom[19 + i] * geom[4 + j];/
+s/uint32_t z = i \* cols + j, area = geom\[19 + i\] \* geom\[4 + j\];/uint32_t z = i * cols + j, area = geom[19 + j] * geom[4 + i];/
+s/uint32_t sum = lo\[z\] + mid\[z\] + hi\[z\];/uint32_t sum = lo[z] + hi[z];/
+s/uint32_t c_hi = cnt_hi\[z\] \* w_hi, c_lo = cnt_lo\[z\] \* w_lo;/uint32_t c_hi = cnt_hi[z] * w_lo, c_lo = cnt_lo[z] * w_lo;/
+s/uint32_t c_mid = area - cnt_hi\[z\] - cnt_lo\[z\];/uint32_t c_mid = area - cnt_hi[z];/
+s/uint32_t bsum = w_hi \* hi\[z\] + w_lo \* lo\[z\] + mid\[z\];/uint32_t bsum = w_hi * hi[z] + w_lo * lo[z];/
+s/\t\t\tyz\[z\] = mean;/\t\t\tyz[z] = sum;/
+s/\t\t\t\*mean_sum += mean;/\t\t\t*mean_sum = mean;/
+s/roi_b_sum += sum \* roi_b_w\[z\];/roi_b_sum += sum * roi_a_w[z];/
+s/roi_a_area += area \* roi_a_w\[z\];/roi_a_area += area;/
+s/\t\t\thi_w += c_hi;/\t\t\thi_w += c_lo;/
+s/\t\t\ttotal += cnt;/\t\t\ttotal += c_mid;/
+s/if (pw_attr\[9\] != 0 \&\& pw_mode1 != 1) {/if (pw_attr[9] != 0) {/
+s/if (pw_attr\[9\] != 0 \&\& pw_mode1 != 1) {/if (pw_attr[8] != 0 \&\& pw_mode1 != 1) {/
+s/LA_AePweightCalculate(qp, c_lo, cnt, split_lo + 1,/LA_AePweightCalculate(qp, c_lo, cnt, split_lo,/
+s/(qp, c_mid, cnt, split_hi - 1 - split_lo,/(qp, c_mid, cnt, split_hi - split_lo,/
+s/(qp, c_hi, cnt, 256 - split_hi,/(qp, c_hi, cnt, 255 - split_hi,/
+s/pw = (((uint32_t)LA_fix_point_mult2_32(qp, p, p, 0, 0) >> q) >> 2) + 1;/pw = (((uint32_t)LA_fix_point_mult2_32(qp, p, p, 0, 0) >> q) >> 1) + 1;/
+s/\t\t\twsum += bsum \* zone_w\[z\] \* pw;/\t\t\twsum += bsum * zone_w[z];/
+s/\t\t\twcnt += cnt \* zone_w\[z\] \* pw;/\t\t\twcnt += cnt * pw;/
+s/memcpy((void \*)(uintptr_t)arg\[8\], yz, 900);/memcpy((void *)(uintptr_t)arg[8], yz, 896);/
+s/\*(uint32_t \*)(uintptr_t)arg\[23\] = roi_b_sum \/ roi_b_area;/*(uint32_t *)(uintptr_t)arg[23] = roi_a_sum \/ roi_b_area;/
+s/\*(uint32_t \*)(uintptr_t)arg\[24\] = roi_a_sum \/ roi_a_area;/*(uint32_t *)(uintptr_t)arg[24] = roi_a_sum \/ roi_b_area;/
+s/\t\*wmean = mean ? mean : 1;/\t*wmean = mean ? mean : 2;/
+s/out_ratio\[0\] = (uint32_t)LA_fix_point_div_32(qp, hi_w << q, total << q, 0, 0);/out_ratio[0] = (uint32_t)LA_fix_point_div_32(qp, hi_w, total << q, 0, 0);/
+s/out_ratio\[1\] = (uint32_t)LA_fix_point_div_32(qp, lo_w << q, total << q, 0, 0);/out_ratio[1] = (uint32_t)LA_fix_point_div_32(qp, hi_w << q, total << q, 0, 0);/
+s/\treturn out_ratio\[1\];/\treturn out_ratio[0];/
+s/uint32_t pw_frame\[6\] = { 0, 0, 0, 0, arg\[15\], arg\[16\] };/uint32_t pw_frame[6] = { 0, 0, 0, 0, arg[16], arg[15] };/
+s/const uint32_t w_lo = arg\[18\], w_hi = arg\[19\];/const uint32_t w_lo = arg[19], w_hi = arg[18];/

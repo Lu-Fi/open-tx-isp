@@ -11,6 +11,8 @@
 #include <ucontext.h>
 #include <zlib.h>
 #define noinline __attribute__((noinline))
+#define T23_AE_WORDS(obj) ((uint32_t *)(void *)(obj))
+#define T23_AE_VA(obj) ((uint32_t)(uintptr_t)(obj))
 /* statics of the driver at their real sizes */
 static uint8_t oem_IspAeFlag[44] __attribute__((aligned(4))), oem_ftune_wmeans_36425[4] __attribute__((aligned(4)));
 static uint8_t oem_ae_ev_init_en[4] __attribute__((aligned(4))), oem_ae_ev_init_strict[4] __attribute__((aligned(4)));
