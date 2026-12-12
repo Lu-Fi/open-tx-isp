@@ -6297,7 +6297,25 @@ enum tx_isp_t30_fw_offset {
 #define TX_ISP_T30_ISP_PTR(offset) \
 	TX_ISP_T30_FW_PTR(TX_ISP_T30_FW_ISP_CONTEXT + (offset))
 static unsigned char api_cmd_buffer[4100];
-static unsigned char api[12];
+
+/*
+ * Vendor apical_api_control_t (apical_command_api.h): the host command
+ * interface stages type/id/dir, the 32-bit value and the payload size over
+ * several calls, so the state is kept in .bss next to its 4 KiB payload
+ * buffer.  Commands 1..3 latch the first three bytes one at a time, which is
+ * why the same storage is also reachable as a byte array.
+ */
+union tx_isp_t30_api_control {
+	struct {
+		uint8_t type;		/* command type, staged by command 1 */
+		uint8_t id;		/* command id, staged by command 2 */
+		uint8_t dir;		/* COMMAND_SET/GET, staged by command 3 */
+		uint32_t value;		/* 32-bit argument, staged by command 4 */
+		uint32_t data_size;	/* payload bytes, staged by command 7 */
+	};
+	uint8_t stage[12];
+};
+static union tx_isp_t30_api_control api;
 static unsigned char apical_api_buffer[1036];
 static uint16_t API2FRM_IDX[140];
 static const uint16_t api2frm_idx_default[140] = {
@@ -13622,13 +13640,14 @@ static int tx_isp_t30_ispcore_fifo_event(struct tx_isp_t30_subdev_pad *pad,
 	return 0;
 }
 
-static int tx_isp_t30_ispcore_set_format(void *pad, void *data)
+static int tx_isp_t30_ispcore_set_format(struct tx_isp_t30_subdev_pad *pad,
+					 struct tx_isp_t30_frame_image_format *data)
 {
 	struct tx_isp_t30_frame_image_format *fmt = data;
 	struct tx_isp_t30_frame_channel_format *cfmt;
-	void *sd;
-	void *core;
-	void *chan;
+	struct tx_isp_t30_subdev *sd;
+	struct tx_isp_t30_core_video_view *core;
+	struct tx_isp_t30_core_output_channel *chan;
 	u32 width;
 	u32 height;
 	u32 start;
@@ -13644,37 +13663,35 @@ static int tx_isp_t30_ispcore_set_format(void *pad, void *data)
 
 	if (!pad || IS_ERR(pad) || !fmt || IS_ERR(fmt))
 		return -EINVAL;
-	sd = *(void **)pad;
+	sd = pad->sd;
 	if (!sd || IS_ERR(sd))
 		return -EINVAL;
-	core = *(void **)((char *)sd + 0xd4);
-	chan = *(void **)((char *)pad + 0x20);
+	core = sd->dev_priv;
+	chan = pad->priv;
 	if (!core || IS_ERR(core) || !chan || IS_ERR(chan))
 		return -EINVAL;
 
-	index = *(u32 *)((char *)chan + 0x4c);
+	index = chan->index;
 	pr_debug("tx-isp-t30: core set fmt ch=%u %ux%u fourcc=%08x crop=%u scaler=%u\n",
 	       index, fmt->pix.width, fmt->pix.height, fmt->pix.pixelformat,
 	       fmt->crop_enable, fmt->scaler_enable);
 
-	if (*(u32 *)((char *)core + 0x160) == 1 &&
+	if (core->bypass == 1 &&
 	    (fmt->crop_enable || fmt->scaler_enable))
 		return -EPERM;
-	if (*(u32 *)((char *)core + 0xf4) == 0x2009 &&
+	if (core->vin.mbus.code == 0x2009 &&
 	    (fmt->crop_enable || fmt->scaler_enable))
 		return -EINVAL;
-	if (fmt->crop_enable && !*(u8 *)((char *)chan + 0x6c))
+	if (fmt->crop_enable && !chan->has_crop)
 		return -EINVAL;
-	if (fmt->scaler_enable && !*(u8 *)((char *)chan + 0x6d))
+	if (fmt->scaler_enable && !chan->has_scaler)
 		return -EINVAL;
 
-	width = *(u32 *)((char *)chan + 0x04);
-	height = *(u32 *)((char *)chan + 0x08);
+	width = chan->fmt.pix.width;
+	height = chan->fmt.pix.height;
 	if (fmt->crop_enable) {
-		if (fmt->crop_top + fmt->crop_height >
-		    *(u32 *)((char *)chan + 0x60) ||
-		    fmt->crop_left + fmt->crop_width >
-		    *(u32 *)((char *)chan + 0x5c))
+		if (fmt->crop_top + fmt->crop_height > chan->max_height ||
+		    fmt->crop_left + fmt->crop_width > chan->max_width)
 			return -EINVAL;
 		width = fmt->crop_width;
 		height = fmt->crop_height;
@@ -13686,18 +13703,18 @@ static int tx_isp_t30_ispcore_set_format(void *pad, void *data)
 		width = fmt->scaler_out_width;
 		height = fmt->scaler_out_height;
 	}
-	if (width < *(u32 *)((char *)chan + 0x64) ||
-	    height < *(u32 *)((char *)chan + 0x68) ||
+	if (width < chan->min_width ||
+	    height < chan->min_height ||
 	    width != fmt->pix.width || height != fmt->pix.height) {
 		pr_err("tx-isp-t30: core ch=%u geometry %ux%u outside/requested %ux%u\n",
 		       index, width, height, fmt->pix.width, fmt->pix.height);
 		return -EINVAL;
 	}
 
-	start = *(u32 *)((char *)core + 0x14c);
-	end = *(u32 *)((char *)core + 0x150);
+	start = core->control.format_start;
+	end = core->control.format_end;
 	/* SDK ispcore_frame_channel_try_fmt(): bypassed, only the raw entry */
-	if (*(u32 *)((char *)core + 0x160) == 1)
+	if (core->bypass == 1)
 		start = end;
 	cfmt = tx_isp_t30_find_output_format(fmt->pix.pixelformat,
 					      start, end);
@@ -13736,8 +13753,7 @@ static int tx_isp_t30_ispcore_set_format(void *pad, void *data)
 		fmt->pix.bytesperline = fmt->pix.width * cfmt->depth / 8;
 		fmt->pix.sizeimage = fmt->pix.bytesperline * fmt->pix.height;
 	}
-	*(u32 *)((char *)chan + 0x98) =
-		fmt->pix.width * (cfmt->depth / 8);
+	chan->lineoffset = fmt->pix.width * (cfmt->depth / 8);
 	fmt->pix.priv = (u32)(uintptr_t)cfmt;
 	pr_debug("tx-isp-t30: core set fmt ch=%u dma configure begin\n", index);
 	ret = tx_isp_t30_ispcore_config_dma(chan, fmt, cfmt);
@@ -24965,11 +24981,11 @@ int tx_isp_probe(struct platform_device *pdev)
 	struct tx_isp_t30_device_descriptor *desc = pdev->dev.platform_data;
 	struct tx_isp_t30_platform *platforms;
 	struct proc_dir_entry *proc;
-	void *isp_dev;
+	struct tx_isp_t30_device *isp_dev;
 	unsigned int dev_index;
 	int ret;
 
-	/* OEM struct tx_isp_device ends at proc (+0x11c), total 0x120. */
+	/* OEM root module: tx_isp_t30_device, layout pinned by the ABI checks. */
 	isp_dev = kzalloc(0x120, GFP_KERNEL);
 	if (!isp_dev) {
 		printk(KERN_ERR "tx-isp: failed to allocate camera device\n");
@@ -24981,7 +24997,7 @@ int tx_isp_probe(struct platform_device *pdev)
 		goto failed_alloc;
 	}
 
-	platforms = (struct tx_isp_t30_platform *)((char *)isp_dev + 0x84);
+	platforms = isp_dev->pdevs;
 	for (dev_index = 0; dev_index < desc->entity_num; dev_index++) {
 		struct platform_device *child = desc->entities[dev_index];
 		struct platform_driver **drivers =
@@ -25028,19 +25044,20 @@ int tx_isp_probe(struct platform_device *pdev)
 		}
 	}
 
-	*(u32 *)((char *)isp_dev + 0x80) = desc->entity_num;
-	ret = tx_isp_module_init((int32_t *)pdev, isp_dev);
+	isp_dev->pdev_num = desc->entity_num;
+	ret = tx_isp_module_init(pdev, &isp_dev->module);
 	if (ret) {
 		printk(KERN_ERR "tx-isp: failed to initialize root module\n");
 		ret = -ENOMEM;
 		goto failed_platforms;
 	}
 
-	*(u32 *)((char *)isp_dev + 0x0c) = 0xff;
-	*(void **)((char *)isp_dev + 0x10) = (void *)"tx-isp";
-	*(void **)((char *)isp_dev + 0x14) = &tx_isp_fops;
-	*(void **)((char *)isp_dev + 0x30) = &tx_isp_fops;
-	ret = private_misc_register((struct miscdevice *)((char *)isp_dev + 0x0c));
+	/* the root module also owns the /dev/tx-isp misc device */
+	isp_dev->module.miscdev.minor = 0xff;
+	isp_dev->module.miscdev.name = "tx-isp";
+	isp_dev->module.miscdev.fops = &tx_isp_fops;
+	isp_dev->module.ops = &tx_isp_fops;
+	ret = private_misc_register(&isp_dev->module.miscdev);
 	if (ret < 0) {
 		printk(KERN_ERR "tx-isp: failed to register misc device: %d\n", ret);
 		ret = -ENOENT;
@@ -25048,7 +25065,7 @@ int tx_isp_probe(struct platform_device *pdev)
 	}
 
 	proc = (struct proc_dir_entry *)jz_proc_mkdir((int32_t *)"isp");
-	*(struct proc_dir_entry **)((char *)isp_dev + 0x11c) = proc;
+	isp_dev->proc = proc;
 	if (!proc) {
 		printk(KERN_ERR "tx-isp: failed to create /proc/jz/isp\n");
 		ret = -ENOENT;
@@ -25062,7 +25079,7 @@ int tx_isp_probe(struct platform_device *pdev)
 		goto failed_graph;
 
 	isp_mem_init();
-	*(const char **)((char *)isp_dev + 0x104) = "H20190725b";
+	isp_dev->version = "H20190725b";
 	printk("@@@@ tx-isp-probe ok(version %s) @@@@@\n", "H20190725b");
 	return 0;
 
@@ -25070,9 +25087,9 @@ failed_graph:
 	private_platform_set_drvdata(pdev, NULL);
 	proc_remove(proc);
 failed_misc:
-	private_misc_deregister((struct miscdevice *)((char *)isp_dev + 0x0c));
+	private_misc_deregister(&isp_dev->module.miscdev);
 failed_module:
-	tx_isp_module_deinit(isp_dev);
+	tx_isp_module_deinit(&isp_dev->module);
 failed_platforms:
 	tx_isp_unregister_platforms((int32_t *)platforms);
 failed_alloc:
@@ -27477,13 +27494,12 @@ int32_t apical_cmd_process(void)
 	uint32_t index;
 	uint32_t data_size;
 	uint32_t reg;
-	uint32_t *command_value = (uint32_t *)(api + 4);
-	uint32_t *command_size = (uint32_t *)(api + 8);
-	uint32_t *buffer_words = (uint32_t *)api_cmd_buffer;
+	uint32_t *payload = (uint32_t *)api_cmd_buffer;
 
 	switch (cmd) {
 	case 0:
-		memset(api, 0, sizeof(api));
+		/* command 0 drops the staged state and the payload buffer */
+		memset(&api, 0, sizeof(api));
 		memset(api_cmd_buffer, 0, 4096);
 		reg = APICAL_READ_32(0x2048);
 		APICAL_WRITE_32(0x2048, reg | 0xff00);
@@ -27491,18 +27507,19 @@ int32_t apical_cmd_process(void)
 	case 1:
 	case 2:
 	case 3:
-		api[cmd - 1] = (APICAL_READ_32(0x2048) >> 8) & 0xff;
+		/* commands 1..3 latch type, id and direction byte by byte */
+		api.stage[cmd - 1] = (APICAL_READ_32(0x2048) >> 8) & 0xff;
 		break;
 	case 4:
-		*command_value = read_data();
+		api.value = read_data();
 		break;
 	case 5:
-		result = apical_command(api[0], api[1], *command_value,
-					api[2], &status);
+		result = apical_command(api.type, api.id, api.value,
+					api.dir, &status);
 		goto report_result;
 	case 7:
 		data_size = read_data();
-		*command_size = data_size <= 4096 ? data_size : 0;
+		api.data_size = data_size <= 4096 ? data_size : 0;
 		if (data_size > 4096)
 			goto reject_command;
 		break;
@@ -27510,36 +27527,44 @@ int32_t apical_cmd_process(void)
 		reg = APICAL_READ_32(0x204c);
 		index = (reg & 0xff00) |
 			((APICAL_READ_32(0x204c) >> 16) & 0xff);
-		if (index >= (*command_size + 3) / 4)
+		if (index >= (api.data_size + 3) / 4)
 			goto reject_command;
-		buffer_words[index] = read_data();
+		payload[index] = read_data();
 		break;
 	case 10:
 		reg = APICAL_READ_32(0x204c);
 		index = (reg & 0xff00) |
 			((APICAL_READ_32(0x204c) >> 16) & 0xff);
-		if (index >= (*command_size + 3) / 4)
+		if (index >= (api.data_size + 3) / 4)
 			goto reject_command;
-		write_data(buffer_words[index]);
+		write_data(payload[index]);
 		break;
 	case 11:
-		result = apical_api_calibration(api[0], api[2], api_cmd_buffer,
-						*command_size, &status);
+		result = apical_api_calibration(api.type, api.dir, api_cmd_buffer,
+						api.data_size, &status);
 		goto report_result;
 	case 12:
 	case 13:
+		/* direct GET (12) / SET (13): type, id and value arrive inline */
 		reg = APICAL_READ_32(0x204c);
-		api[0] = (reg >> 8) & 0xff;
-		api[1] = (APICAL_READ_32(0x204c) >> 16) & 0xff;
-		*command_value = read_data();
-		api[2] = cmd == 12;
-		result = apical_command(api[0], api[1], *command_value,
-					api[2], &status);
+		api.type = (reg >> 8) & 0xff;
+		api.id = (APICAL_READ_32(0x204c) >> 16) & 0xff;
+		api.value = read_data();
+		api.dir = cmd == 12;
+		result = apical_command(api.type, api.id, api.value,
+					api.dir, &status);
 		goto report_result;
 	default:
 		goto finish;
 	}
 
+	/*
+	 * Shared exits of the stage table: the plain acknowledgement (6 in the
+	 * low byte of the command register), the result report (status word on
+	 * the 0x204c port plus the acknowledgement), the refusal (8 in the low
+	 * byte) and the common hand-back of the payload buffer.  The vendor --Os
+	 * build keeps one copy of each tail, which is why they are labels.
+	 */
 	reg = APICAL_READ_32(0x2048);
 	APICAL_WRITE_32(0x2048, (reg & ~0xffU) | 6);
 	goto finish;
@@ -34943,24 +34968,25 @@ int32_t apical_command(uint32_t cmd, uint32_t subcmd, uint32_t value, uint32_t f
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002d380 origin=fragment_seed original=apical_isp_init */
 int32_t apical_isp_init(uintptr_t ctx)
 {
-	uint8_t *isp = (uint8_t *)ctx;
-	int32_t *sensor = (int32_t *)(isp + 0x000c);
-	int32_t *cmos = (int32_t *)(isp + 0x0100);
-	int32_t *defect = (int32_t *)(isp + 0x02e8);
-	int32_t *ae = (int32_t *)(isp + 0x0308);
-	int32_t *awb = (int32_t *)(isp + 0x0748);
-	int32_t *color = (int32_t *)(isp + 0x0ee8);
-	int32_t *iridix = (int32_t *)(isp + 0x0fd4);
-	int32_t *noise = (int32_t *)(isp + 0x0ff0);
-	int32_t *sharpen = (int32_t *)(isp + 0x1014);
-	int32_t *flash = (int32_t *)(isp + 0x147c);
-	int32_t *crop = (int32_t *)(isp + 0x14a0);
-	int32_t *general = (int32_t *)(isp + 0x14e8);
-	int32_t *dis = (int32_t *)(isp + 0x152c);
-	int32_t *matrix = (int32_t *)(isp + 0x2d74);
+	struct t20_isp_ctx *isp = (struct t20_isp_ctx *)ctx;
+	int32_t *sensor = (int32_t *)&isp->sensor;
+	int32_t *cmos = (int32_t *)&isp->cmos;
+	int32_t *defect = (int32_t *)&isp->defect_pixel;
+	int32_t *ae = (int32_t *)&isp->ae;
+	int32_t *awb = (int32_t *)&isp->awb;
+	int32_t *color = (int32_t *)&isp->color_matrix;
+	int32_t *iridix = (int32_t *)&isp->iridix;
+	int32_t *noise = (int32_t *)&isp->noise_reduction;
+	int32_t *sharpen = (int32_t *)&isp->sharpening;
+	int32_t *flash = (int32_t *)&isp->flash;
+	int32_t *crop = (int32_t *)&isp->crop;
+	int32_t *general = (int32_t *)&isp->general;
+	int32_t *dis = (int32_t *)&isp->dis;
+	int32_t *matrix = (int32_t *)&isp->matrix_yuv;
 
-	apical_loop_buffer_init((int32_t *)(isp + 0x2ea4),
-				(int32_t)(uintptr_t)(isp + 0x2eb4), 0x100);
+	apical_loop_buffer_init((int32_t *)isp->event_queue,
+				(int32_t)(uintptr_t)isp->event_queue_data,
+				sizeof(isp->event_queue_data));
 	pr_debug("tx-isp-t30 isp-init: event queue initialized\n");
 
 #define TX_ISP_T30_INIT_FSM(_fsm, _id) do { \
@@ -38118,22 +38144,31 @@ void *ae_calculate_target(int32_t *obj)
 	return NULL;
 }
 
+/*
+ * oimp_gamma_plus gamma tables: one 129-entry u16 curve is mirrored into the
+ * three hardware LUT blocks, indexed by a byte offset from each block base.
+ */
+#define T30_GAMMA_LUT_SIZE	129
+#define T30_GAMMA_BLOCK_0	0x10400u
+#define T30_GAMMA_BLOCK_1	0x11000u
+#define T30_GAMMA_BLOCK_2	0x12000u
+
 /* #1337 oimp_gamma_plus: the gamma part of apical_switch_wdr_mode (table 0xb into the three LUT blocks) with the EV strength */
 static noinline void t30_gamma_plus_write(uint32_t mode)
 {
-	uint16_t buf[129];
+	uint16_t buf[T30_GAMMA_LUT_SIZE];
 	const uint16_t *lut = (const uint16_t *)_GET_USHORT_PTR(_GET_HDR_TABLE_INDEX(0xb, mode));
 	uint32_t len = _GET_LEN(_GET_HDR_TABLE_INDEX(0xb, mode)), i;
 	const uint16_t *gp = t30_gamma_plus_lut(lut, len, mode, buf);
 
 	if (!gp)
 		gp = lut;
-	if (!gp || len != 129)
+	if (!gp || len != T30_GAMMA_LUT_SIZE)
 		return;
 	for (i = 0; i != len; i++) {
-		APICAL_WRITE_32((i << 2) + 0x10400, gp[i]);
-		APICAL_WRITE_32((i << 2) + 0x11000, gp[i]);
-		APICAL_WRITE_32((i << 2) + 0x12000, gp[i]);
+		APICAL_WRITE_32((i << 2) + T30_GAMMA_BLOCK_0, gp[i]);
+		APICAL_WRITE_32((i << 2) + T30_GAMMA_BLOCK_1, gp[i]);
+		APICAL_WRITE_32((i << 2) + T30_GAMMA_BLOCK_2, gp[i]);
 	}
 }
 
