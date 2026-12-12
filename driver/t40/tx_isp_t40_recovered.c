@@ -58619,86 +58619,86 @@ tisp_ae_par_calc0x350:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021d10 origin=fragment_seed original=tisp_ae_init_par_calc */
 int32_t tisp_ae_init_par_calc(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t *a2 = 0;
-    uint32_t ra = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    /* OEM 0x21d14: channel AE cache = &ae_cache_init + chan * 0x518 (regtrace_ae_cache_for_channel; the
+     * translator had mapped the pointer table to the "GBIG" string LC29).  attr: offset 4 -> sensor info
+     * (u16 shift at 0), offset 316 -> timing block (8: lines, 20: fps word num << 16 | den). */
+    uint32_t chan = a0;
+    uintptr_t attr = a1;
+    uintptr_t cache, timing, sinfo, show;
+    uint32_t cache_word, lines, fps, den, shift, max_exp;
 
-    /* fragment 1: ConstantLoad
-     * OEM 0x21d14-0x21d28: the .rodata+5572 table is &ae_cache_init[chan]
-     * (per-channel AE cache, 0x518 bytes each), NOT &LC29 -- the translator
-     * mis-mapped the pointer table to the "GBIG" debug string, so LC29[a0]
-     * read ASCII as a pointer and fault-unaligned. regtrace_ae_cache_for_channel
-     * already implements `&ae_cache_init + chan*0x518` (OEM stride; was 0x514) (with the ae_cache live
-     * override). */
-
-    local_10 = s0;
-    s0 = a0 << 2;   /* kept: reused for the aeShowPar[a0] lookup in fragment 6 */
-    v0 = (uintptr_t *)regtrace_ae_cache_for_channel(a0);
-    local_24 = ra;
-    local_1c = s3;
-    local_18 = s2;
-    local_20 = s4;
-    local_14 = s1;
-    s4 = *(uint32_t *)((char *)v0 + 1280);
-    v0 = *(uint32_t *)((char *)a1 + 316);
-    v1 = *(uint32_t *)((char *)a1 + 4);
-    s2 = a1;
-    a1 = *(uint32_t *)((char *)v0 + 20);
-    s3 = a0;
-    a0 = *(uint16_t *)((char *)v1 + 0);
-    s1 = *(uint32_t *)((char *)v0 + 8);
-    a2 = a1 & 65535;
-    v0 = (uintptr_t *)&fix_point_div_32;
-    a1 = a1 >> 16;
-    a2 = (uintptr_t)a2 << a0;
-
+    cache = (uintptr_t)regtrace_ae_cache_for_channel(chan);
+    cache_word = *(uint32_t *)(cache + 1280);
+    timing = *(uint32_t *)(attr + 316);
+    sinfo = *(uint32_t *)(attr + 4);
+    fps = *(uint32_t *)(timing + 20);
+    shift = *(uint16_t *)sinfo;
+    lines = *(uint32_t *)(timing + 8);
+    den = fps & 65535;
+    fps = fps >> 16;
+    den = den << shift;
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK ipcA pre-div\n");
     /* #agg51: OEM 0x212d0..0x212e8: fix_point_div_32(shift, (x >> 16) << shift, (x & 0xffff) << shift) with
      * x = *(attr + 20); the lift passed only a0 and lost the delay-slot sllv a1,a1,a0. */
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_div_32)(a0, (uintptr_t)a1 << a0, (uintptr_t)a2);
-
-    printk(KERN_INFO "tx_isp_t40_recovered: AECHK ipcB pre-fps a1+4=0x%x a1+316=0x%x\n", *(uint32_t *)((char *)s2 + 4), *(uint32_t *)((char *)s2 + 316));
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ae_fps_calc_max_exp)(s3, s2, v0);
-
+    max_exp = (uint32_t)fix_point_div_32(shift, fps << shift, den);
+    printk(KERN_INFO "tx_isp_t40_recovered: AECHK ipcB pre-fps a1+4=0x%x a1+316=0x%x\n", *(uint32_t *)(attr + 4), *(uint32_t *)(attr + 316));
+    max_exp = (uint32_t)tisp_ae_fps_calc_max_exp(chan, attr, max_exp);
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK ipcC post-fps\n");
-    /* fragment 5: ConstantLoad
-     * OEM 0x21d94-0x21d98: lui/addiu v1,%hi/lo(aeShowPar). The translator
-     * zeroed this anchor (v1 = 0x0). */
-    v1 = (uintptr_t *)&aeShowPar;
-
-    /* fragment 6: MemoryAccess
-     * OEM 0x21d9c `addu s0,s0,v1` (s0 += &aeShowPar) was DROPPED, leaving
-     * s0 = a0<<2 (= 0) so `lw v1,0(s0)` derefs NULL. Restore the base-add so
-     * v1 = aeShowPar[a0] before the stores. Same dropped-table-base class as
-     * the tisp_deflicker_expt LC29 bug. */
-    s0 = (uintptr_t *)((uintptr_t)s0 + (uintptr_t)v1);
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    *(uint32_t *)((char *)v1 + 516) = v0;
-    v0 = *(uint32_t *)((char *)v1 + 520);
-    *(uint32_t *)((char *)v1 + 524) = s4;
-    s1 = (uintptr_t)s1 - (uintptr_t)v0;
-    *(uint32_t *)((char *)v1 + 528) = s1;
-    ra = local_24;
-    s4 = local_20;
-    s3 = local_1c;
-    s2 = local_18;
-    s1 = local_14;
-    s0 = local_10;
-
+    /* OEM 0x21d94..0x21d9c: aeShowPar[chan] (the lift had zeroed the anchor and dropped the base add) */
+    show = *(uint32_t *)((uintptr_t)&aeShowPar + (chan << 2));
+    *(uint32_t *)(show + 516) = max_exp;
+    *(uint32_t *)(show + 524) = cache_word;
+    *(uint32_t *)(show + 528) = lines - *(uint32_t *)(show + 520);
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000223c8 origin=fragment_seed original=tisp_ae_main_deinit */
 int32_t tisp_ae_main_deinit(void)
