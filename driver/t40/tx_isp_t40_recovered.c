@@ -414,7 +414,7 @@ static uint32_t vic_frame_done_cond;
 static uint32_t vic_frame_done_cond_sec;
 static DECLARE_WAIT_QUEUE_HEAD(vic_frame_done_wq);
 static DECLARE_WAIT_QUEUE_HEAD(vic_frame_done_wq_sec);
-static char ispmem[16];
+static char ispmem[432];   /* #1375: vendor object size 432 (was 16) */
 static unsigned char data_b486c[16384];
 static uint8_t pre_queue_attr[0x80] __attribute__((aligned(4)));   /* #189: OEM .bss object, 0x80 bytes (was a 4-byte stub) */
 static uint32_t lastaddr[7];   /* OEM .bss lastaddr, 0x1c bytes (frame_chan_event read &isp_memopt + K) */
@@ -689,7 +689,8 @@ static uint32_t stMainGsmInterOri[256];
 static int32_t main_gsm_slock_hist;
 static uint32_t stSecGsmInterOri[256];
 static int32_t sec_gsm_slock_hist;
-static uintptr_t adr_init;
+static uintptr_t adr_init_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define adr_init (adr_init_storage[0])
 static uintptr_t adr_local_b_light10_main;
 static uintptr_t adr_local_b_light10_sec;
 static uintptr_t adr_local_b_light3_main;
@@ -724,7 +725,8 @@ static uintptr_t adr_sec_soft_para;
 static uintptr_t adr_sec_stat_info;
 static uintptr_t adr_sec_top_para;
 static uintptr_t adr_sec_wal_para;
-static uintptr_t adr_static_tmp;
+static uintptr_t adr_static_tmp_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define adr_static_tmp (adr_static_tmp_storage[0])
 static uintptr_t adr_w_02_lut_main;
 static uintptr_t adr_w_02_lut_sec;
 static uintptr_t adr_w_12_lut_main;
@@ -737,12 +739,17 @@ static uintptr_t adr_w_22_lut_main;
 static uintptr_t adr_w_22_lut_sec;
 static uintptr_t adr_w_5x5_dis_main;
 static uintptr_t adr_w_5x5_dis_sec;
-static uintptr_t ae_hist_tmp;
-static uintptr_t ae_static_tmp;
-static uintptr_t awb_static_tmp;
+static uintptr_t ae_hist_tmp_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define ae_hist_tmp (ae_hist_tmp_storage[0])
+static uintptr_t ae_static_tmp_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define ae_static_tmp (ae_static_tmp_storage[0])
+static uintptr_t awb_static_tmp_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define awb_static_tmp (awb_static_tmp_storage[0])
 static uintptr_t base;
-static uintptr_t bcsh_main_ctrl;
-static uintptr_t bcsh_sec_ctrl;
+static uintptr_t bcsh_main_ctrl_storage[10] __attribute__((aligned(4)));   /* #1375: vendor object size 40 */
+#define bcsh_main_ctrl (bcsh_main_ctrl_storage[0])
+static uintptr_t bcsh_sec_ctrl_storage[10] __attribute__((aligned(4)));   /* #1375: vendor object size 40 */
+#define bcsh_sec_ctrl (bcsh_sec_ctrl_storage[0])
 static uintptr_t blc_main_hard_para;
 static uintptr_t blc_main_tool_para;
 static uintptr_t blc_seco_hard_para;
@@ -750,15 +757,20 @@ static uintptr_t blc_seco_tool_para;
 static uintptr_t bss_accessor;
 static uintptr_t bss_data1;
 static uintptr_t bss_data2;
-static uintptr_t ccm_main_ctrl;
-static uintptr_t clm_wlut_flag;
-static uintptr_t count_adr_test;
-static uintptr_t csc_switch;
+static uintptr_t ccm_main_ctrl_storage[10] __attribute__((aligned(4)));   /* #1375: vendor object size 40 */
+#define ccm_main_ctrl (ccm_main_ctrl_storage[0])
+static uintptr_t clm_wlut_flag_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define clm_wlut_flag (clm_wlut_flag_storage[0])
+static uintptr_t count_adr_test_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define count_adr_test (count_adr_test_storage[0])
+static uintptr_t csc_switch_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define csc_switch (csc_switch_storage[0])
 static uintptr_t d_height_wdr_main;
 static uintptr_t d_height_wdr_seco;
 static uintptr_t d_width_wdr_main;
 static uintptr_t d_width_wdr_seco;
-static uintptr_t defog_frmnum;
+static uintptr_t defog_frmnum_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define defog_frmnum (defog_frmnum_storage[0])
 static uintptr_t defog_main_reg2_para;
 static uintptr_t defog_main_soft_para;
 static uintptr_t defog_main_tool_para;
@@ -767,8 +779,10 @@ static uintptr_t defog_seco_reg2_para;
 static uintptr_t defog_seco_soft_para;
 static uintptr_t defog_seco_tool_para;
 static uintptr_t defog_seco_used_para;
-static uintptr_t defog_static_tmp;
-static uintptr_t defog_wdr_en;
+static uintptr_t defog_static_tmp_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define defog_static_tmp (defog_static_tmp_storage[0])
+static uintptr_t defog_wdr_en_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define defog_wdr_en (defog_wdr_en_storage[0])
 static uintptr_t defog_zoomk_saved;
 static uintptr_t deghost_en;
 static uintptr_t diff;
@@ -803,23 +817,29 @@ static uint32_t t40_sdns_wdr_en[2];   /* OEM .bss sdns_wdr_en[2] */
 static uint32_t t40_dmsc_wdr_en[2];   /* #182: OEM .bss dmsc_wdr_en[2], written by tisp_dmsc_wdr_en, read by tisp_dmsc_dn_params_refresh and the init (ydns/ysp use regtrace_ydns_wdr_flag / regtrace_ysp_wdr_flags) */
 static uint32_t t40_lce_tgain_oem[2]; /* #182: OEM .bss lce_tgain[2] of the lifted tisp_lce_tgain_update/_interp_strength pair (the LCE C chain keeps its own t40_lce_tgain) */
 static uint32_t t40_gamma_ctx_tab[2];
-static uintptr_t gamma_wlut_flag;
+static uintptr_t gamma_wlut_flag_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define gamma_wlut_flag (gamma_wlut_flag_storage[0])
 static uintptr_t gamma_wlut_times;
 static uintptr_t gib_main_real_para;
 static uintptr_t gib_main_tool_para;
 static uintptr_t gib_seco_real_para;
 static uintptr_t gib_seco_tool_para;
 static uintptr_t globe_ispdev;
-static uintptr_t height_adr;
+static uintptr_t height_adr_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define height_adr (height_adr_storage[0])
 static uintptr_t hist_short;
 static uintptr_t isp_breakfrm;
-static uintptr_t isp_ch0_frm_done;
+static uintptr_t isp_ch0_frm_done_storage[3] __attribute__((aligned(4)));   /* #1375: vendor object size 12 */
+#define isp_ch0_frm_done (isp_ch0_frm_done_storage[0])
 static uintptr_t isp_err;
 static uintptr_t isp_overflow;
-static uintptr_t lce_data_refresh_flag;
+static uintptr_t lce_data_refresh_flag_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define lce_data_refresh_flag (lce_data_refresh_flag_storage[0])
 static uintptr_t lce_debug[2];   /* OEM .bss+17296: 8-byte LCE debug block (word 0 = interrupt count), copied by tisp_lce_get_debug */
-static uintptr_t lce_frm_num;
-static uintptr_t lce_lines;
+static uintptr_t lce_frm_num_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define lce_frm_num (lce_frm_num_storage[0])
+static uintptr_t lce_lines_storage[16] __attribute__((aligned(4)));   /* #1375: vendor object size 64 */
+#define lce_lines (lce_lines_storage[0])
 static uintptr_t lce_main_awdr_para;
 static uintptr_t lce_main_save_para;
 static uintptr_t lce_main_tool_para;
@@ -832,9 +852,11 @@ static uintptr_t lce_stat_ram_hist0;
 static uintptr_t lce_stat_ram_hist1;
 static uintptr_t lce_stat_ram_sumy0;
 static uintptr_t lce_stat_ram_sumy1;
-static uintptr_t lce_static_tmp;
+static uintptr_t lce_static_tmp_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define lce_static_tmp (lce_static_tmp_storage[0])
 static uintptr_t lce_tgain __attribute__((unused));   /* #182: stand-in only, the code uses the OEM [2] arrays below */
-static uintptr_t lce_wdr_en;
+static uintptr_t lce_wdr_en_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define lce_wdr_en (lce_wdr_en_storage[0])
 static uintptr_t line_switch;
 static uintptr_t lsc_flip_en;
 /* OEM lsc_frm_num_saved (.bss+0x41b0): 2 x u64, the cadence reference the
@@ -851,7 +873,8 @@ static uintptr_t lsc_main_tool_para;
 static uintptr_t lsc_seco_awdr_para;
 static uintptr_t lsc_seco_real_para;
 static uintptr_t lsc_seco_tool_para;
-static uintptr_t lsc_wlut_flag;
+static uintptr_t lsc_wlut_flag_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define lsc_wlut_flag (lsc_wlut_flag_storage[0])
 /* OEM tisp_hardware_reg_refresh (0x1f64c) treats the three `*_wlut_flag`
    objects as TWO-element per-bank arrays: it tests element 0 at
    0x1f690/0x1f6b4 (lsc, .bss+6700), 0x1f6bc/0x1f6e0 (gamma, +6692) and
@@ -975,7 +998,8 @@ static uintptr_t mdns_equation_smp_yval7;
 static uintptr_t mdns_wdr_en;
 static uintptr_t offset;
 static uintptr_t pstMainAeOri_value;
-static uintptr_t pstMainAfOri;
+static uintptr_t pstMainAfOri_storage[42] __attribute__((aligned(4)));   /* #1375: vendor object size 168 */
+#define pstMainAfOri (pstMainAfOri_storage[0])
 /* OEM .bss reserves 0x200 bytes: pointer table filled by tisp_awb_params_transmit */
 static uint32_t pstMainAwbOri[128];
 /* OEM .bss+0x3cac/0x3c24: 0x88-byte ct-detect pointer tables used by the AWB process path */
@@ -985,8 +1009,10 @@ static uintptr_t pstMainCcmOri[32];   /* OEM .bss+19736: the CCM context (pointe
 static uintptr_t pstSecAeOri_value;
 /* OEM .bss reserves 0x200 bytes: pointer table filled by tisp_awb_params_transmit */
 static uint32_t pstSecAwbOri[128];
-static uintptr_t pstSecBcshOri;
-static uintptr_t pstSecCcmOri;
+static uintptr_t pstSecBcshOri_storage[72] __attribute__((aligned(4)));   /* #1375: vendor object size 288 */
+#define pstSecBcshOri (pstSecBcshOri_storage[0])
+static uintptr_t pstSecCcmOri_storage[26] __attribute__((aligned(4)));   /* #1375: vendor object size 104 */
+#define pstSecCcmOri (pstSecCcmOri_storage[0])
 static uintptr_t pstSecGsmOri;
 static uintptr_t rate_long;
 static uintptr_t rate_long_last;
@@ -1059,7 +1085,8 @@ static uintptr_t wdr_frm_num;
 static uintptr_t wdr_fus_par01_tmp;
 static uintptr_t wdr_init;
 static uintptr_t wdr_sum_block;
-static uintptr_t width_adr;
+static uintptr_t width_adr_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define width_adr (width_adr_storage[0])
 static uintptr_t ydns_wdr_en __attribute__((unused));   /* #182: stand-in only, the code uses the OEM [2] arrays below */
 static uintptr_t ysp_wdr_en __attribute__((unused));   /* #182: stand-in only, the code uses the OEM [2] arrays below */
 #endif
@@ -1120,7 +1147,8 @@ static uint32_t ae_info_mine[T40_ALGO_IDX_COUNT];
 static unsigned char data_336ac[16384];
 static uint32_t awb_algo_comp[T40_ALGO_IDX_COUNT * 4];
 static uint32_t awb_info_mine[T40_ALGO_IDX_COUNT];
-static uint8_t tispPollValue;
+static uint8_t tispPollValue_storage[4] __attribute__((aligned(4)));   /* #1375: vendor object size 4 */
+#define tispPollValue (tispPollValue_storage[0])
 static wait_queue_head_t dumpQueue;   /* OEM .bss: a wait queue head (12 bytes); was a 4-byte int, __init_waitqueue_head wrote 8 bytes past it into the next variables */
 static unsigned char tisp_par_info[480];
 /* T40-AE-MAXINT: OEM .bss tisp_ae_main_ctrls/tisp_ae_sec_ctrls are 0xa4-byte AE control blocks
@@ -1156,14 +1184,20 @@ static inline char *t40_osd_state(int sel)
 
 static unsigned char tispSecdInfo[REGTRACE_TISP_INFO_SIZE] __attribute__((aligned(4)));
 static unsigned char tispinfo[REGTRACE_TISP_INFO_SIZE] __attribute__((aligned(4)));
-static uint32_t tiziano_enable;
+static uint32_t tiziano_enable_storage[3] __attribute__((aligned(4)));   /* #1375: vendor object size 12 */
+#define tiziano_enable (tiziano_enable_storage[0])
 #define REGTRACE_T40_TUNING_BANK_BYTES 0x18ff4U
 static uintptr_t tparamsN[0x4000];
-static uint32_t tparams_day;
-static uint32_t tparams_night;
-static uint32_t tparams_status;
-static uint32_t tsbin;
-static uint32_t deir_en;
+static uint32_t tparams_day_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define tparams_day (tparams_day_storage[0])
+static uint32_t tparams_night_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define tparams_night (tparams_night_storage[0])
+static uint32_t tparams_status_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define tparams_status (tparams_status_storage[0])
+static uint32_t tsbin_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define tsbin (tsbin_storage[0])
+static uint32_t deir_en_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define deir_en (deir_en_storage[0])
 struct regtrace_sensor_ctrl_main_storage {
     uint32_t first;
     unsigned char rest[REGTRACE_SENSOR_CTRL_MAIN_BYTES - sizeof(uint32_t)];
@@ -1171,12 +1205,14 @@ struct regtrace_sensor_ctrl_main_storage {
 static struct regtrace_sensor_ctrl_main_storage sensor_ctrl_main_storage
     __attribute__((aligned(4)));
 #define sensor_ctrl_main sensor_ctrl_main_storage.first
-static uint32_t event_busy;
+static uint32_t event_busy_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define event_busy (event_busy_storage[0])
 static uint32_t ae_sta_info[12]; /* OEM .bss 0x3660, 0x30 bytes: 6 words written by tisp_ae_ai_main_interrupt_static (0x21d7c) */
 static unsigned char __attribute__((aligned(4))) ae_cache[12] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 };
-static uint32_t aeShowPar;
+static uint32_t aeShowPar_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define aeShowPar (aeShowPar_storage[0])
 static unsigned char data_b7744[4];   /* T40-BSS-SHRINK: unreferenced lifter placeholder (was [16384]) */
 static unsigned char data_b7748[4];   /* T40-BSS-SHRINK: unreferenced lifter placeholder (was [16384]) */
 static uintptr_t (*data_b76a0)();
@@ -1773,7 +1809,8 @@ static unsigned char __attribute__((aligned(4))) adr_ctc1_x[48] = {
     0x80, 0x01, 0x00, 0x02, 0x80, 0x02, 0x00, 0x03, 0x80, 0x03, 0x00, 0x04, 0x00, 0x05, 0x00, 0x06, 
     0x00, 0x07, 0x00, 0x08, 0x00, 0x09, 0x00, 0x0a, 0x00, 0x0c, 0x00, 0x0e, 0x00, 0x10, 0x00, 0x00, 
 };
-static uint32_t adr_cut_base_up;
+static uint32_t adr_cut_base_up_storage[11] __attribute__((aligned(4)));   /* #1375: vendor object size 44 */
+#define adr_cut_base_up (adr_cut_base_up_storage[0])
 static unsigned char __attribute__((aligned(4))) adr_imgDR_w[512] = {
     0xff, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 
     0xfe, 0x00, 0x00, 0x00, 0xfe, 0x00, 0x00, 0x00, 0xfd, 0x00, 0x00, 0x00, 0xfd, 0x00, 0x00, 0x00, 
@@ -1966,7 +2003,8 @@ static uintptr_t (*data_b3700)();
 static uintptr_t (*data_b3701)();
 static uintptr_t (*data_b3702)();
 static uintptr_t (*data_b3703)();
-static uintptr_t (*tisp_gsm_sec_hist)();
+static uintptr_t tisp_gsm_sec_hist_storage[263] __attribute__((aligned(4)));   /* #1375: vendor object size 1052 */
+#define tisp_gsm_sec_hist (*(uintptr_t (**)())(void *)tisp_gsm_sec_hist_storage)
 static unsigned char __attribute__((aligned(4))) tisp_gsm_sec_hist_last[1052] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
@@ -2037,7 +2075,8 @@ static unsigned char __attribute__((aligned(4))) tisp_gsm_sec_hist_last[1052] = 
 };
 static uint32_t tisp_tattr;
 static uint32_t cust_mode;
-static uint32_t day_night;
+static uint32_t day_night_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define day_night (day_night_storage[0])
 static unsigned char data_b59b0[16384];
 static uint32_t ispcore_sd;
 static uint32_t isp_core_debug_type;
@@ -2155,7 +2194,7 @@ static const char LC180[] = "[%s %d] [ %s:%d ] Failed to init tuning module!\n";
 /* Indexed by status bit (0..31) and by bit + 42 for the secondary bank
  * (46/47 AE, 0x32 LCE, 0x33 ADR); 16 entries overflowed into .bss. */
 #define T40_IRQ_FUNC_CB_N 80
-static int32_t irq_func_cb[T40_IRQ_FUNC_CB_N];
+static int32_t irq_func_cb[84];   /* #1375: vendor object size 336 (was T40_IRQ_FUNC_CB_N) */
 static bool regtrace_t40_ae_par_calc = true;
 static bool regtrace_t40_ae_force_auto;   /* test aid: force the AE mode u16 at *(ctx+4)+6 to 1 so tune2 runs the per-frame EV allocation */
 t40_bringup_param_named(t40_ae_force_auto, regtrace_t40_ae_force_auto, bool, 0644);
@@ -2656,7 +2695,7 @@ static unsigned char __attribute__((aligned(4))) fs_core_ops[44] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 };
-static unsigned char __attribute__((aligned(4))) fs_channel_ops[64] = {
+static unsigned char __attribute__((aligned(4))) fs_channel_ops[108] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -42200,12 +42239,12 @@ void isp_core_tuning_deinit(int32_t tuning_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ce8c origin=model_output original=isp_core_tuning_clear */
-struct t40_tuning_entry { uint32_t reserved[4]; uint32_t day_night; uint32_t pad[3]; };
+struct t40_tuning_entry { uint32_t reserved[4]; uint32_t dn_mode;   /* day_night is the global (#1375 macro) */ uint32_t pad[3]; };
 int32_t isp_core_tuning_clear(int32_t channel, void *tuning) {
     struct t40_tuning_entry *e = (struct t40_tuning_entry *)((char *)tuning + 16);
     /* model stub; the Eufy rmmod path reached it with a bad pointer (oops #5) */
     if (!regtrace_is_kernel_ptr(tuning) || channel < 0 || channel > 64) return 0;
-    e[channel].day_night = 0;
+    e[channel].dn_mode = 0;
     return 0;
 }
 
@@ -111226,7 +111265,7 @@ ispcore_interrupt_service_routine0xd8:
         v0 = (uintptr_t *)&isp_memopt;
         if (LIFT_LIKELY(!_bc_v0_16)) {
 
-            *(uint32_t *)((char *)v0 + 22100) = ((*(uint32_t *)((char *)((char *)&isp_overflow))) + 1);
+            *(uint32_t *)&isp_overflow = *(uint32_t *)&isp_overflow + 1;   /* #1375: vendor isp_overflow++ (the lift wrote isp_memopt + 22100, the %lo of isp_overflow) */
             v0 = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC183))); isp_printf(1, t40_1146_203, (*(uint32_t *)((char *)((char *)&isp_overflow))) + 1); });
 
         }
