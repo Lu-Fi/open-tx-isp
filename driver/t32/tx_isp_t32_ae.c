@@ -365,6 +365,9 @@ void t32_aec_kick(void)
 }
 
 /* stream-on, after t32_ae_ctx_init: the blocks stay owned by the caller until t32_aec_detach */
+/* attached since t32_aec_attach, until the next t32_aec_detach (the second detach of a stop is a no-op) */
+static bool aec_attached;
+
 int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones)
 {
 	int ret = 0;
@@ -372,6 +375,7 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones)
 	u8 roi[4];
 
 	mutex_lock(&aec_lock);
+	aec_attached = true;
 	if (aec.hist)	/* vendor .data tisp_ae_hist: the histogram thresholds survive tisp_ae_init (#859) */
 		memcpy(aec_hist_bin, aec.hist + T32_AEC_HIST_BIN_OFF, sizeof(aec_hist_bin));
 	kfree(aec.hist); kfree(aec.comp); kfree(aec.lum);
@@ -425,10 +429,19 @@ int t32_aec_attach(const struct t32_ae_blk *b, u8 *S, const u8 *zones)
 	return ret;
 }
 
+/*
+ * Must not run with pf_lock held when the AE is attached: aec_ev_work runs the AE events under aec_lock and
+ * their fan-out (tisp_gamma_ev_update -> t32_pf_gamma_ev, the block refreshes) takes pf_lock, so the
+ * cancel_work_sync below would wait for a work that waits for pf_lock (stream-stop deadlock, openimp #1352).
+ * The stop / reset / attach paths of tx_isp_t32_tisp.c detach first, outside pf_lock; the call from
+ * ae_free (under pf_lock) is then a no-op.
+ */
 void t32_aec_detach(void)
 {
 	u8 roi[4];
 
+	if (!READ_ONCE(aec_attached))
+		return;
 	WRITE_ONCE(aec_ready, false);
 	mutex_lock(&aec_sync_lock);
 	aec_sync_S = aec_sync_R = NULL;
@@ -455,6 +468,7 @@ void t32_aec_detach(void)
 	memset(&aec, 0, sizeof(aec));
 	memcpy(aec.roi, roi, sizeof(roi));
 	aec_tgain_valid = false;
+	aec_attached = false;
 	mutex_unlock(&aec_lock);
 }
 
@@ -594,15 +608,17 @@ int t32_aec_dn_refresh(const u8 *sec, u32 len)
 	return 1;
 }
 
+/*
+ * Lock-free: pf_work_fn calls this with pf_lock held, and aec_ev_work holds aec_lock while its events take
+ * pf_lock (lock order aec_lock -> pf_lock); taking aec_lock here was the opposite order (openimp #1352).
+ * aec_tgain is one word, written by the AE events.
+ */
 bool t32_aec_tgain(u32 *g)
 {
-	bool v;
+	bool v = READ_ONCE(aec_ready) && READ_ONCE(aec_tgain_valid);
 
-	mutex_lock(&aec_lock);
-	v = aec_ready && aec_tgain_valid;
 	if (v)
-		*g = aec_tgain;
-	mutex_unlock(&aec_lock);
+		*g = READ_ONCE(aec_tgain);
 	return v;
 }
 

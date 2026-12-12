@@ -461,6 +461,7 @@ int t32_pf_gamma_api_get(u32 ch, u8 *buf)
 void t32_pf_reset(void)
 {
 	cancel_work_sync(&pf_work);
+	t32_aec_detach();	/* outside pf_lock: it waits for the AE event work, which takes pf_lock (#1352) */
 	mutex_lock(&pf_lock);
 	pf_free_locked();
 	BUILD_BUG_ON(T32_MDNS_MAX_WRITES > T32_PF_MAX_WRITES);
@@ -785,7 +786,7 @@ static struct {
 
 static void ae_free(void)
 {
-	t32_aec_detach();	/* the per-frame AE stops using the blocks first */
+	t32_aec_detach();	/* the per-frame AE stops using the blocks first; a no-op when the caller detached outside pf_lock (#1352) */
 	kfree(ae.b.ctx); kfree(ae.b.T); kfree(ae.b.B); kfree(ae.b.R); kfree(ae.b.D); kfree(ae.b.C);
 	memset(&ae, 0, sizeof(ae));
 }
@@ -823,6 +824,7 @@ int t32_pf_attach_ae(const u8 *sec, u32 width, u32 height)
 	u8 info[64] = { 0 };
 	int n, i;
 
+	t32_aec_detach();	/* outside pf_lock (#1352); ae_free below then only frees the blocks */
 	mutex_lock(&pf_lock);
 	ae_free();
 	if (ae_sensor_block(ae.S)) {
@@ -1026,6 +1028,7 @@ out:
 void t32_pf_stop(void)
 {
 	cancel_work_sync(&pf_work);
+	t32_aec_detach();	/* outside pf_lock (#1352) */
 	mutex_lock(&pf_lock);
 	pf_free_locked();
 	mutex_unlock(&pf_lock);
@@ -1034,6 +1037,7 @@ void t32_pf_stop(void)
 void t32_pf_exit(void)
 {
 	cancel_work_sync(&pf_work);
+	t32_aec_detach();	/* outside pf_lock (#1352) */
 	mutex_lock(&pf_lock);
 	pf_free_locked();
 	kfree(pf_w);

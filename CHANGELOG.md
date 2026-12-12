@@ -11,6 +11,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-12: t20_fw host build knows module_param_array_named (openimp #1291)
 
 - tests/t20_fw/pre.h: `module_param_array_named` shim (like module_param_named). Since #1337 (gamma_ev on T10/T20) the T20 firmware object did not build on the host, so every T10/T20 binary-oracle block failed (nightly 2026-12-11: t10/t20 16/16 blocks failed, regen failed). Test-only change, no driver object change. Proof: t20_fw_check green, t10_binoracle api PASS.
+## 2026-12-12: T32 stream stop no longer deadlocks between the AE event work and the per-frame blocks (openimp #1352, release gate)
+
+- Seen on .136 (T32 PRJ007, 2026-12-12): `S95timps stop` hung for good (timpsd in `flush_work`, kworker in `t32_pf_gamma_ev`, isp-m0 readers in `t32_aec_api_get`); planned reboot. Cause: `t32_pf_stop` -> `pf_free_locked` (pf_lock) -> `ae_free` -> `t32_aec_detach` -> `cancel_work_sync(&aec_ev_work)`, while that work runs the AE events under aec_lock and event 6 -> `tisp_gamma_ev_update` -> `t32_pf_gamma_ev` takes pf_lock (wired by 695a8720c, #1341). Same inversion while streaming: `pf_work_fn` (pf_lock) -> `t32_aec_tgain` (aec_lock). The vendor runs these events in one event thread, without this nesting.
+- Fix: lock order aec_lock -> pf_lock. `t32_pf_reset` / `t32_pf_stop` / `t32_pf_exit` / `t32_pf_attach_ae` detach the per-frame AE before they take pf_lock; `t32_aec_detach` is a no-op when not attached (the call from `ae_free` under pf_lock); `t32_aec_tgain` reads the gain words lock-free. No change to the AE / block arithmetic.
+- Host: `t32_pf_aec_lock_1352_check` (detach before pf_lock in the 4 paths, idempotent detach, lock-free tgain, no aec_lock-taking function of tx_isp_t32_ae.c under pf_lock; 4/4 mutations). Device: see #1352.
 
 ## 2026-12-12: T30 isp/i2c bus sample callbacks are real functions (openimp #1304, lift fix)
 
