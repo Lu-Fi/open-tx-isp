@@ -82257,166 +82257,166 @@ int tisp_lce_init(int arg1, int arg2, int arg3, uint32_t arg4)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004c9f4 origin=fragment_seed original=tisp_lce_deinit */
+/* Free one LCE block and clear its pointer (vendor: lw / beqz / jalr private_vfree / sw zero). */
+#define T40_LCE_FREE(slot) do { \
+        if (slot) { \
+            ((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(slot); \
+            (slot) = 0; \
+        } \
+    } while (0)
 int32_t tisp_lce_deinit(uint32_t a0)
 {
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    if (a0 != 0) { goto tisp_lce_deinit0xe4; }
-
-    s0 = (uintptr_t *)&lce_main_tool_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_main_tool_para));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_main_tool_para)) = 0;
-
+    /* Vendor 0x4ca84: channel 0 frees the main LCE blocks and statistics RAM 0, any other channel the seco
+     * blocks and RAM 1.  #1369: the lift cleared a word 17312 bytes behind lce_stat_ram_sumy1 (the %lo of the
+     * symbol kept as an offset) instead of the pointer. */
+    if (a0 != 0) {
+        T40_LCE_FREE(lce_seco_tool_para);
+        T40_LCE_FREE(lce_seco_awdr_para);
+        T40_LCE_FREE(lce_seco_save_para);
+        T40_LCE_FREE(lce_seco_used_para);
+        T40_LCE_FREE(lce_stat_ram_hist1);
+        T40_LCE_FREE(lce_stat_ram_sumy1);
+    } else {
+        T40_LCE_FREE(lce_main_tool_para);
+        T40_LCE_FREE(lce_main_awdr_para);
+        T40_LCE_FREE(lce_main_save_para);
+        T40_LCE_FREE(lce_main_used_para);
+        T40_LCE_FREE(lce_stat_ram_hist0);
+        T40_LCE_FREE(lce_stat_ram_sumy0);
     }
-    s0 = (uintptr_t *)&lce_main_awdr_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_main_awdr_para));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_main_awdr_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&lce_main_save_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_main_save_para));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_main_save_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&lce_main_used_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_main_used_para));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_main_used_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&lce_stat_ram_hist0;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_stat_ram_hist0));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_stat_ram_hist0)) = 0;
-
-    }
-    s0 = (uintptr_t *)&lce_stat_ram_sumy0;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_stat_ram_sumy0));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_stat_ram_sumy0)) = 0;
-
-    }
-tisp_lce_deinit0xd0:
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_lce_deinit0xe4:
-    s0 = (uintptr_t *)&lce_seco_tool_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_seco_tool_para));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_seco_tool_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&lce_seco_awdr_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_seco_awdr_para));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_seco_awdr_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&lce_seco_save_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_seco_save_para));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_seco_save_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&lce_seco_used_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_seco_used_para));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_seco_used_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&lce_stat_ram_hist1;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_stat_ram_hist1));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&lce_stat_ram_hist1)) = 0;
-
-    }
-    s0 = (uintptr_t *)&lce_stat_ram_sumy1;
-
-    a0 = *(uint32_t *)((char *)((char *)&lce_stat_ram_sumy1));
-
-    v0 = (uintptr_t *)&private_vfree;
-    if (a0 == 0) { goto tisp_lce_deinit0xd0; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 17312) = 0;
-    goto tisp_lce_deinit0xd0;
-
     return 0;
 }
+#undef T40_LCE_FREE
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* OEM tisp_lce_remove (ko 0x4cb9c) */
 int tisp_lce_remove(struct platform_device *pdev)
