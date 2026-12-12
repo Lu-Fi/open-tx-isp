@@ -1,0 +1,245 @@
+# function	vendor_addr(e64d88e9)	src_lines	class	detail
+Tzn_Msca_CpuRead	0x6c818	7	d	vendor does not reach it either
+Tzn_Msca_Shd_CpuWrite	0x6c82c	10	d	vendor does not reach it either
+dump_isp_csi_open	0x08d80	4	c	vendor reaches it from a data/init root (fops, ops table)
+dump_isp_framesource_open	0x0e7c4	6	c	vendor reaches it from a data/init root (fops, ops table)
+fix_point_add	0x1702c	18	d	not in the vendor ko
+fix_point_add_32	0x17720	6	d	not in the vendor ko
+fix_point_add_64	0x1745c	18	d	not in the vendor ko
+fix_point_mult2_32_ptr	-	4	d	not in the vendor ko
+fix_point_mult3	0x1728c	7	d	vendor does not reach it either
+fix_point_sub	0x17048	41	d	vendor does not reach it either
+fix_point_sub_32	0x17728	8	d	vendor does not reach it either
+fix_point_sub_64	0x17478	41	d	vendor does not reach it either
+func_gam_x2y	0x571ac	33	d	vendor does not reach it either
+func_matrix_check_short	0x59108	18	d	vendor does not reach it either
+func_subsection_light	0x57230	100	d	vendor does not reach it either
+isp_framesource_show	0x0e80c	269	c	vendor reaches it via: dump_isp_framesource_open
+isp_save_cmd_set	0x76dbc	313	c	vendor reaches it from a data/init root (fops, ops table)
+ispcore_frame_channel_dqbuf	0x76a60	28	c	vendor reaches it via: ispcore_pad_event_handle
+private_clk_disable	0x000c4	6	c	vendor reaches it from a data/init root (fops, ops table)
+private_clk_get	0x00094	6	c	vendor reaches it from a data/init root (fops, ops table)
+private_clk_put	0x00114	5	c	vendor reaches it from a data/init root (fops, ops table)
+private_dev_get_drvdata	0x002f4	9	d	not in the vendor ko
+private_dev_set_drvdata	0x002ec	7	d	not in the vendor ko
+private_get_init_net	-	5	d	vendor does not reach it either
+private_gpio_direction_input	0x00484	4	d	vendor does not reach it either
+private_gpio_set_debounce	0x004b4	7	d	vendor does not reach it either
+private_i2c_register_driver	0x00454	12	d	vendor does not reach it either
+private_math_exp2	-	4	d	not in the vendor ko
+private_reset_tx_isp_module	0x15be0	24	d	vendor does not reach it either
+private_sched_clock	0x004e8	5	d	vendor does not reach it either
+private_seq_lseek	0x009d4	7	c	vendor reaches it from a data/init root (fops, ops table)
+private_seq_read	0x009c4	6	c	vendor reaches it from a data/init root (fops, ops table)
+private_single_release	0x009e4	6	c	vendor reaches it from a data/init root (fops, ops table)
+private_vfs_llseek	0x008dc	7	d	vendor does not reach it either
+sub_16300	-	7	d	not in the vendor ko
+sub_16308	-	5	d	not in the vendor ko
+sub_16318	-	5	d	not in the vendor ko
+sub_16320	-	5	d	not in the vendor ko
+sub_16328	-	5	d	not in the vendor ko
+sub_16330	-	7	d	not in the vendor ko
+sub_16338	-	7	d	not in the vendor ko
+sub_16340	-	7	d	not in the vendor ko
+sub_16348	-	5	d	not in the vendor ko
+sub_16350	-	5	d	not in the vendor ko
+sub_16358	-	5	d	not in the vendor ko
+sub_16360	-	7	d	not in the vendor ko
+sub_16368	-	7	d	not in the vendor ko
+sub_16370	-	7	d	not in the vendor ko
+sub_16378	-	5	d	not in the vendor ko
+sub_16380	-	5	d	not in the vendor ko
+sub_16388	-	5	d	not in the vendor ko
+sub_16390	-	5	d	not in the vendor ko
+sub_16398	-	6	d	not in the vendor ko
+sub_163a4	-	5	d	not in the vendor ko
+sub_163e8	-	7	d	not in the vendor ko
+sub_163f0	-	7	d	not in the vendor ko
+sub_163f8	-	7	d	not in the vendor ko
+sub_16400	-	7	d	not in the vendor ko
+sub_16408	-	7	d	not in the vendor ko
+sub_16410	-	7	d	not in the vendor ko
+sub_16418	-	7	d	not in the vendor ko
+sub_16420	-	7	d	not in the vendor ko
+sub_16428	-	7	d	not in the vendor ko
+sub_16430	-	5	d	not in the vendor ko
+sub_16438	-	5	d	not in the vendor ko
+sub_16440	-	5	d	not in the vendor ko
+sub_1644c	-	5	d	not in the vendor ko
+sub_16454	-	5	d	not in the vendor ko
+sub_1645c	-	5	d	not in the vendor ko
+sub_16464	-	7	d	not in the vendor ko
+sub_1646c	-	5	d	not in the vendor ko
+sub_16478	-	5	d	not in the vendor ko
+sub_16484	-	5	d	not in the vendor ko
+sub_1648c	-	7	d	not in the vendor ko
+sub_16494	-	7	d	not in the vendor ko
+sub_1649c	-	5	d	not in the vendor ko
+sub_164a4	-	7	d	not in the vendor ko
+sub_164ac	-	5	d	not in the vendor ko
+sub_164b4	-	5	d	not in the vendor ko
+sub_d220	-	5	d	not in the vendor ko
+sub_d230	-	5	d	not in the vendor ko
+sub_d238	-	5	d	not in the vendor ko
+sub_d240	-	5	d	not in the vendor ko
+sub_d248	-	5	d	not in the vendor ko
+sub_d250	-	7	d	not in the vendor ko
+sub_d258	-	7	d	not in the vendor ko
+sub_d260	-	7	d	not in the vendor ko
+sub_d268	-	5	d	not in the vendor ko
+sub_d270	-	5	d	not in the vendor ko
+sub_d278	-	5	d	not in the vendor ko
+sub_d280	-	7	d	not in the vendor ko
+sub_d288	-	7	d	not in the vendor ko
+sub_d290	-	7	d	not in the vendor ko
+sub_d298	-	7	d	not in the vendor ko
+sub_d2a0	-	7	d	not in the vendor ko
+sub_d2a8	-	7	d	not in the vendor ko
+sub_d2b0	-	5	d	not in the vendor ko
+sub_d2b8	-	5	d	not in the vendor ko
+sub_d2c0	-	5	d	not in the vendor ko
+sub_d2c8	-	5	d	not in the vendor ko
+sub_d2d0	-	7	d	not in the vendor ko
+sub_d2dc	-	8	d	not in the vendor ko
+sub_d320	-	7	d	not in the vendor ko
+sub_d328	-	7	d	not in the vendor ko
+sub_d330	-	7	d	not in the vendor ko
+sub_d340	-	5	d	not in the vendor ko
+sub_d348	-	7	d	not in the vendor ko
+sub_d350	-	7	d	not in the vendor ko
+sub_d358	-	5	d	not in the vendor ko
+sub_d360	-	5	d	not in the vendor ko
+sub_d368	-	7	d	not in the vendor ko
+sub_d370	-	5	d	not in the vendor ko
+sub_d378	-	7	d	not in the vendor ko
+sub_d380	-	5	d	not in the vendor ko
+sub_d388	-	5	d	not in the vendor ko
+sub_d390	-	5	d	not in the vendor ko
+sub_d398	-	7	d	not in the vendor ko
+sub_d3a0	-	5	d	not in the vendor ko
+sub_d3a8	-	7	d	not in the vendor ko
+sub_d3b0	-	5	d	not in the vendor ko
+sub_d3b8	-	7	d	not in the vendor ko
+sub_d3c0	-	7	d	not in the vendor ko
+sub_d3c8	-	7	d	not in the vendor ko
+sub_d3d0	-	7	d	not in the vendor ko
+sub_d3d8	-	7	d	not in the vendor ko
+sub_d3e0	-	7	d	not in the vendor ko
+sub_d3e8	-	5	d	not in the vendor ko
+sub_d3f0	-	5	d	not in the vendor ko
+sub_d3f8	-	7	d	not in the vendor ko
+sub_d400	-	5	d	not in the vendor ko
+sub_d408	-	7	d	not in the vendor ko
+sub_d410	-	5	d	not in the vendor ko
+sub_d418	-	5	d	not in the vendor ko
+sub_d420	-	5	d	not in the vendor ko
+sub_d428	-	7	d	not in the vendor ko
+sub_d430	-	7	d	not in the vendor ko
+sub_d438	-	5	d	not in the vendor ko
+sub_d440	-	7	d	not in the vendor ko
+sub_d448	-	5	d	not in the vendor ko
+sub_d450	-	7	d	not in the vendor ko
+sub_d458	-	5	d	not in the vendor ko
+sub_d460	-	5	d	not in the vendor ko
+sub_d468	-	7	d	not in the vendor ko
+sub_d470	-	5	d	not in the vendor ko
+sub_d478	-	7	d	not in the vendor ko
+sub_d480	-	5	d	not in the vendor ko
+sub_d488	-	5	d	not in the vendor ko
+sub_d490	-	5	d	not in the vendor ko
+sub_d498	-	5	d	not in the vendor ko
+sub_d4a0	-	7	d	not in the vendor ko
+sub_d4a8	-	5	d	not in the vendor ko
+sub_d4b0	-	5	d	not in the vendor ko
+sub_d4bc	-	5	d	not in the vendor ko
+sub_d4c4	-	5	d	not in the vendor ko
+sub_d4d4	-	7	d	not in the vendor ko
+sub_d4dc	-	5	d	not in the vendor ko
+sub_d4e4	-	7	d	not in the vendor ko
+sub_d4ec	-	5	d	not in the vendor ko
+sub_d4f4	-	5	d	not in the vendor ko
+sub_d4fc	-	5	d	not in the vendor ko
+sub_d508	-	5	d	not in the vendor ko
+sub_d510	-	5	d	not in the vendor ko
+sub_d518	-	5	d	not in the vendor ko
+sub_d520	-	7	d	not in the vendor ko
+sub_d528	-	5	d	not in the vendor ko
+sub_d534	-	5	d	not in the vendor ko
+sub_d540	-	5	d	not in the vendor ko
+sub_d548	-	5	d	not in the vendor ko
+sub_d550	-	5	d	not in the vendor ko
+sub_d558	-	5	d	not in the vendor ko
+sub_d560	-	7	d	not in the vendor ko
+sub_d568	-	5	d	not in the vendor ko
+sub_d570	-	5	d	not in the vendor ko
+sub_d5c4	-	7	d	not in the vendor ko
+sub_d5cc	-	5	d	not in the vendor ko
+sub_d5d4	-	5	d	not in the vendor ko
+sub_d5dc	-	7	d	not in the vendor ko
+sub_d5e4	-	7	d	not in the vendor ko
+subsection	0x5a74c	143	d	vendor does not reach it either
+tisp_adr_gamma_array_get	0x54668	22	d	vendor does not reach it either
+tisp_adr_sec_process	0x5cf70	20	c	vendor reaches it via: tisp_adr_sec_init
+tisp_ae_api_get_faceae	0x2cdd0	39	d	not in the vendor ko
+tisp_ae_api_get_flicker_flag	0x2d96c	10	d	not in the vendor ko
+tisp_ae_api_get_step	0x2d930	15	c	vendor reaches it via: tisp_g_ae_step
+tisp_ae_api_set_step	0x2d8f4	22	c	vendor reaches it via: tisp_s_ae_step
+tisp_ae_dn_params_refresh	0x2a158	163	c	vendor reaches it via: tisp_day_or_night_s_ctrl
+tisp_ae_get_tgain	0x2d86c	16	c	vendor reaches it via: tisp_get_ae_tgain
+tisp_ae_main_manual_get	0x2a6c4	17	d	vendor does not reach it either
+tisp_ae_main_s_max_isp_dgain	0x2a984	12	d	vendor does not reach it either
+tisp_ae_sec_manual_get	0x2b878	17	d	vendor does not reach it either
+tisp_ae_sec_s_max_isp_dgain	0x2bac4	11	d	vendor does not reach it either
+tisp_ae_short_alogrithm	0x27560	13	d	vendor does not reach it either
+tisp_af_dn_params_refresh	0x2f9e8	61	c	vendor reaches it via: tisp_day_or_night_s_ctrl
+tisp_awb_main_face_pos	0x3523c	87	d	vendor does not reach it either
+tisp_awb_sec_ev_update	0x357b0	12	c	vendor reaches it via: tisp_sec_long_ev_update
+tisp_awb_sec_face_pos	0x35514	217	d	vendor does not reach it either
+tisp_cdns_all_reg_refresh	0x621b8	4	c	vendor reaches it via: tisp_cdns_dn_params_refresh,tisp_cdns_intp_reg_refresh,tisp_cdns_par_refresh,tisp_cdns_param_array_set
+tisp_cdns_dn_params_refresh	0x6260c	4	c	vendor reaches it via: tisp_day_or_night_s_ctrl
+tisp_cdns_intp_reg_refresh	0x62200	4	d	vendor does not reach it either
+tisp_cdns_par_refresh	0x62210	4	c	vendor reaches it via: tisp_cdns_main_init,tisp_cdns_refresh,tisp_cdns_sec_init
+tisp_cdns_params_refresh	0x62264	4	c	vendor reaches it via: tisp_cdns_dn_params_refresh,tisp_cdns_main_init,tisp_cdns_sec_init
+tisp_clm_itp	0x6f200	4	c	vendor reaches it via: tisp_clm_ct_interp
+tisp_code_tuning_release	0x18078	10	c	vendor reaches it from a data/init root (fops, ops table)
+tisp_g_autozoom_control	0x73b9c	33	c	vendor reaches it via: tx_isp_autozoom_g_attr.isra.34
+tisp_g_defog_str_internal	0x534f8	8	d	not in the vendor ko
+tisp_g_wdr_en	0x73514	10	d	vendor does not reach it either
+tisp_gamma_dn_params_refresh	0x494c4	21	c	vendor reaches it via: tisp_day_or_night_s_ctrl
+tisp_gib_print_real_para	0x35e18	127	d	vendor does not reach it either
+tisp_gib_print_tool_para	0x35920	130	d	vendor does not reach it either
+tisp_gsm_params_transmit	0x71120	7	d	not in the vendor ko
+tisp_hldc_quadratic_func	0x6c294	17	d	not in the vendor ko
+tisp_hv_flip_get	0x729f4	5	d	not in the vendor ko
+tisp_log2_fixed_to_fixed_64	0x17ec4	7	d	vendor does not reach it either
+tisp_lsc_dn_params_refresh	0x38ce0	5	c	vendor reaches it via: tisp_day_or_night_s_ctrl
+tisp_mdns_dn_params_refresh	0x60e9c	7	c	vendor reaches it via: tisp_day_or_night_s_ctrl
+tisp_s_defog_str_internal	0x53518	54	d	vendor does not reach it either
+tisp_sdns_dn_params_refresh	0x652d8	9	c	vendor reaches it via: tisp_day_or_night_s_ctrl
+tisp_set_sensor_digital_gain_short	0x278f8	14	d	vendor does not reach it either
+tisp_wdr_dn_params_refresh	0x42a28	39	c	vendor reaches it via: tisp_day_or_night_s_ctrl
+tisp_wdr_get_map	0x3a93c	5	d	vendor does not reach it either
+tisp_wdr_main_long_tgain_update	0x3a6e8	7	c	vendor reaches it via: tisp_main_long_tgain_update
+tisp_wdr_quicksort	0x3b150	90	d	not in the vendor ko
+tisp_wdr_sec_long_tgain_update	0x3a6f0	7	c	vendor reaches it via: tisp_sec_long_tgain_update
+tisp_wdr_seco_init	0x43c60	97	d	vendor does not reach it either
+tisp_wdr_seco_interrupt_static	0x429a0	5	d	not in the vendor ko
+tisp_wdr_seco_process	0x42c30	24	d	vendor does not reach it either
+tiziano_mdns_params_refresh	0x60528	5	d	not in the vendor ko
+tx_isp_ae_expoinfo_g_attr_isra_45	-	20	a	own helper / compiler copy name
+tx_isp_ae_scence_g_attr_isra_44	-	20	a	own helper / compiler copy name
+tx_isp_autozoom_g_attr_isra_34	-	38	a	own helper / compiler copy name
+tx_isp_create_graph_and_nodes	0x16628	137	c	vendor reaches it via: tx_isp_probe
+tx_isp_disable_irq_1	-	5	d	not in the vendor ko
+tx_isp_enable_irq_1	-	5	d	not in the vendor ko
+tx_isp_exit	0x12348	7	c	vendor reaches it from a data/init root (fops, ops table)
+tx_isp_gamma_g_attr_isra_32	-	38	a	own helper / compiler copy name
+tx_isp_probe	0x168dc	242	c	vendor reaches it from a data/init root (fops, ops table)
+tx_isp_reg_set	0x15ca8	44	d	not in the vendor ko
+tx_isp_release_device	0x014b0	7	c	vendor reaches it from a data/init root (fops, ops table)
+tx_isp_remove	0x002d8	15	d	not in the vendor ko
+tx_isp_unregister_platforms	0x11e4c	23	c	vendor reaches it via: tx_isp_probe
+u3bw	0x3eb54	32	d	not in the vendor ko
+vic_core_ops_ioctl_1	-	73	d	not in the vendor ko
+vic_mdma_sec_enable	0x0467c	141	d	vendor does not reach it either
+video_input_cmd_show	0x07bcc	41	c	vendor reaches it via: video_input_cmd_open

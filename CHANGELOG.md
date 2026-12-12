@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-12: T40 unreachable lifted code, removal batch 1 (openimp #539)
+
+- T40: 244 lifted functions of `tx_isp_t40_recovered.c` that no build variant reaches (classes a/c/d, 4933 source lines, 16.4 KB of -Os code) are removed; list in `driver/t40/audit/removed_unreachable.tsv`, proof method in `driver/t40/audit/README.md`. Class b (a vendor caller is live in ours, 70 functions) is kept and listed as possible gaps in openimp #1384.
+  - Pinned + normalised compare, default and all-options builds: every kept function identical (244 ONLYOLD, 0 DIFF), no kept data symbol changes size, no new undefined symbols. `video_input_cmd_buf` keeps `__attribute__((used))` (its remaining users take its address with `la` asm only).
+  - `tests/lifted_ptr_scale_baseline.txt`: the 61 rows of removed functions go with them.
+
 ## 2026-12-12: T40 BCSH EV update and register set readable, lost tail calls fixed (openimp #1383, #539)
 
 - T40 #1383: `tisp_bcsh_ev_update` (vendor 0x69cbc in e64d88e9) and `tisp_bcsh_ev_set_parameter` (0x69810) are rewritten readable from the vendor (named context view `struct t40_bcsh_ev_view`, 859 + 359 lifted lines -> about 120). The lift had lost both vendor tail calls: the EV update never reached `tisp_bcsh_ev_set_parameter` and called TransitParam a second time with a zero context (NULL read); the set-parameter function looped over its register writes forever. Both are reached only from the lifted CSC/CCM set path behind `t40_csc_unsafe=1` (default off), so no default runtime change.
