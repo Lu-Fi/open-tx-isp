@@ -546,13 +546,28 @@ def mutate(a):
                 j += 1
             i = j
         i += 1
+    # guard (openimp #1405, 2026-12-12): a site inside a comment ('/* OEM li v0,1 */', an issue number) is no code
+    # change and was booked as an alive mutant; mask /* */ and // regions (block comments may span lines)
+    incom = False
     for ln in range(a.line - 1, min(len(lines), a.line - 1 + a.lines)):
+        mask = []; t = lines[ln]; k = 0; instr = False
+        while k < len(t):
+            if incom:
+                mask.append(True)
+                if t.startswith('*/', k):
+                    mask.append(True); k += 2; incom = False; continue
+                k += 1; continue
+            if t[k] == '"' and (k == 0 or t[k - 1] != '\\'):
+                instr = not instr
+            if not instr and t.startswith('/*', k):
+                incom = True; mask += [True, True]; k += 2; continue
+            if not instr and t.startswith('//', k):
+                mask += [True] * (len(t) - k); break
+            mask.append(False); k += 1
         if ln in skip:
             continue
-        if ln == a.line - 1 and '{' not in lines[ln]:
-            pass
         for st, en, i, rep in sites(lines[ln]):
-            if lines[ln][:st].count('"') % 2:
+            if lines[ln][:st].count('"') % 2 or any(mask[st:en]):
                 continue
             cand.append((ln, st, en, i, rep))
     # skip the first brace-less header lines: prototypes carry no mutable code but may hold constants

@@ -2584,7 +2584,6 @@ static unsigned char __attribute__((aligned(4))) tisp_ae_hist_last[2104] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 };
-static uint32_t tisp_ae_hist_data[16];
 static int32_t _bss_start;
 static int32_t _bss_base;
 static int32_t _bss[16];
@@ -14336,6 +14335,7 @@ unsigned int tx_isp_core_ops_s_ctrl(int arg1, int32_t * arg2, int32_t * arg3) {
 #line 18329
 int64_t tx_isp_core_ops_g_ctrl(uint32_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3)
 {
+    uint32_t af_metric[3] = { 0, 0, 0 };
     uint32_t *local_10 = 0;
     uint32_t local_14 = 0;
     uint32_t *local_18 = 0;
@@ -14735,7 +14735,7 @@ tx_isp_core_ops_g_ctrl0x2ac:
     if (_bc_v1_87) { goto tx_isp_core_ops_g_ctrl0xa8; }
 
     /* fragment 88: CallSetup */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_module_control)(a0); /* jalr target resolved by relocation */
+    v0 = (unsigned int *)(uintptr_t)tisp_g_module_control((int32_t)a0, (int32_t *)&local_18); /* stock: a1 = the reply word (openimp #1405) */
 
     /* fragment 89: CallSetup */
     v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 4); /* jalr target resolved by relocation */
@@ -15840,7 +15840,7 @@ tx_isp_core_ops_g_ctrl0xf04:
 
 tx_isp_core_ops_g_ctrl0xf10:
     /* fragment 338: CallSetup */
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_g_af_metric_attr)(a0); /* jalr target resolved by relocation */
+    v0 = (unsigned int *)(uintptr_t)tisp_g_af_metric_attr(a0, (uintptr_t)af_metric); /* stock: a1 = sp+24, 12 bytes (openimp #1405) */
 
     /* fragment 339: Branch */
     s0 = v0;
@@ -15856,7 +15856,7 @@ tx_isp_core_ops_g_ctrl0xf10:
 
     }
     /* fragment 342: CallSetup */
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), &local_18, 12); /* jalr target resolved by relocation */
+    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(*(uint32_t *)((char *)(s1) + 4), af_metric, 12); /* jalr target resolved by relocation */
 
     /* fragment 343: Branch */
     s0 = v0;
@@ -40350,7 +40350,7 @@ static int t41_apply_safe_gain_fanout(uint32_t channel, uint32_t gain_q16,
 			ret = dmsc_ret;
 	}
 	if (mask & T41_GAIN_FANOUT_LSC) {
-		lsc_ret = tisp_lsc_gain_update(channel, gain_q16, 0);
+		lsc_ret = tisp_lsc_gain_update(channel, 0, gain_q16);
 		if (lsc_ret < 0 && !ret)
 			ret = lsc_ret;
 	}
@@ -42206,11 +42206,15 @@ void* api_ae_dn_par_refresh(uint32_t chan_arg)
 int32_t api_ae_get_hist_bin(int32_t channel, int32_t *out)
 {
     unsigned long flags;
-    uint32_t *hist_entry = &tisp_ae_hist_last[channel];
+    /* stock 0x2a7d4: per-channel hist lock (slock_hist_storage), copy of
+     * the 1052-byte tisp_ae_hist_last block of the channel (openimp #1405) */
+    uint32_t lock = (uint32_t)(uintptr_t)(slock_hist_storage +
+                                          channel * sizeof(uint32_t));
 
-    __private_spin_lock_irqsave(hist_entry, &flags);
-    memcpy(out, &tisp_ae_hist_data[channel * 1052], 1052);
-    __private_spin_unlock_irqrestore(hist_entry, flags);
+    __private_spin_lock_irqsave(lock, &flags);
+    memcpy(out, tisp_ae_hist_last + channel * T41_AE_HIST_LAST_BYTES,
+           T41_AE_HIST_LAST_BYTES);
+    __private_spin_unlock_irqrestore((void *)(uintptr_t)lock, flags);
 
     return 0;
 }
@@ -49675,16 +49679,17 @@ int32_t tisp_lsc_gain_interp(uint32_t channel, uint32_t gain,
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000035428 origin=fragment_seed original=tisp_lsc_gain_update */
 
-int32_t tisp_lsc_gain_update(uint32_t channel, uint32_t gain,
-			     uint32_t force)
+int32_t tisp_lsc_gain_update(uint32_t channel, uint32_t unused,
+			     uint32_t gain)
 {
-	int ret = tisp_lsc_gain_interp(channel, gain, force);
+	/* stock 0x35468: interp(channel, a2, 0); the result is returned, the
+	 * LUT is written only when it is 0 (openimp #1405) */
+	int ret = tisp_lsc_gain_interp(channel, gain, 0);
 
-	if (ret < 0)
-		return ret;
+	(void)unused;
 	if (ret == 0)
-		return tisp_lsc_write_reg(channel, 1);
-	return 0;
+		tisp_lsc_write_reg(channel, 1);
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000035484 origin=fragment_seed original=tisp_lsc_wdr_en */
@@ -75178,7 +75183,9 @@ int32_t tisp_s_module_control(uint32_t idx, uint32_t ctrl)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c2b8 origin=model_output original=tisp_g_module_control */
 int32_t tisp_g_module_control(int32_t channel, int32_t *out)
 {
-	int32_t result = top_bypass_global[channel] & 0x1fffff;
+	/* stock 0x6c2f8: word top_bypass_global[channel], ext 0..24 = 25 module
+	 * bits (openimp #1405: the lift read one byte and kept 21 bits) */
+	int32_t result = ((uint32_t *)(void *)top_bypass_global)[channel] & 0x1ffffff;
 	*out = result;
 	return result;
 }
@@ -76197,7 +76204,8 @@ struct t41_mscaler_mask_regs {
 struct t41_mscaler_mask_attr {
     int8_t channel;             /* +0x00 */
     int8_t pinum;               /* +0x01 */
-    uint8_t pad0[2];
+    uint8_t mask_en;            /* +0x02 */
+    uint8_t pad0;
     int16_t top;                /* +0x04 */
     int16_t left;               /* +0x06 */
     int16_t width;              /* +0x08 */
@@ -76209,11 +76217,6 @@ struct t41_mscaler_mask_attr {
     uint8_t y;                  /* +0x13 */
     uint8_t u;                  /* +0x14 */
     uint8_t v;                  /* +0x15 */
-    uint8_t pad1[2];
-    uint8_t reserved[52];
-    uint32_t y_result;          /* +0x4c */
-    uint32_t u_result;          /* +0x50 */
-    uint32_t v_result;          /* +0x54 */
 };
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006cf90 origin=model_output original=tisp_g_mscaler_mask_block_attr */
@@ -76227,21 +76230,25 @@ int tisp_g_mscaler_mask_block_attr(int unused, char *attr)
 
     (void)unused;
 
+    /* stock 0x6cfd0: mask_en is always cleared; a disabled slot reads back
+     * a zero window and zero Y/U/V (openimp #1405) */
+    request->mask_en = 0;
     if (regs->enable != 1) {
-        /* Only the low byte of each u16 window field is cleared. */
-        *(uint8_t *)&request->top = 0;
-        *(uint8_t *)&request->width = 0;
-        request->y_result = 0;
-        request->u_result = 0;
-        request->v_result = 0;
+        request->top = 0;
+        request->left = 0;
+        request->width = 0;
+        request->height = 0;
+        request->y = 0;
+        request->u = 0;
+        request->v = 0;
     } else {
         request->top = regs->top;
         request->left = regs->left;
         request->width = regs->width;
         request->height = regs->height;
-        request->y_result = regs->y;
-        request->u_result = regs->u;
-        request->v_result = regs->v;
+        request->y = regs->y;
+        request->u = regs->u;
+        request->v = regs->v;
     }
 
     return 0;
@@ -77529,13 +77536,9 @@ int32_t tisp_g_module_ratio_attr(uint32_t channel, uintptr_t reply_addr)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006dfe4 origin=fragment_seed original=tisp_g_af_metric_attr */
 int32_t tisp_g_af_metric_attr(uint32_t channel, uintptr_t metric_buf)
 {
-    /* Only the channel is forwarded to the metric getter; the reply
-     * buffer is left untouched. */
-    uintptr_t reply = 0;
-
-    (void)metric_buf;
-    reply = ((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_api_get_metric)(channel);
-
+    /* stock 0x6e024: the three metric words go to buf, buf+4, buf+8
+     * (openimp #1405) */
+    tisp_af_api_get_metric(channel, metric_buf, metric_buf + 4, metric_buf + 8);
     return 0;
 }
 
