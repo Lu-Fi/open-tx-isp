@@ -13,6 +13,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T40 #1368: `tisp_gamma_strength_transform` (vendor 0x48750, the default path with isr_oem_hw_refresh=0) now uses the Unicorn-proven `t40_gamma_strength_lut` (tests/t40_gamma_ev_host.sh, 0 differences vs the vendor instructions): the lift lost the `negu` of the ramp step (step 8192 for every strength), read the curve one entry ahead and returned 0 instead of 1 for a custom curve. Device check of the gamma LUT is owed (T40).
 - T40 readable, bit-exact: `tisp_ae_init_par_calc`, `tisp_ae_main_init`, `tisp_awb_algo_handle`.
 - T41 `tisp_ae_roi_point`: the lifted fallback (no vendor AE) is written as what it compiles to (ROI report + -1; the lift compares the address of `ae_cache` with 0). Bit-exact SAME.
+## 2026-12-12: T21 OEM-layer jz_isp_ccm rewritten from the vendor function, oracle-proven (openimp #539)
+
+- T21: `L_jz_isp_ccm` (OEM register-machine lift in `driver/t21/tx_isp_t21_adr_oem.inc`, 169 lines) is now plain C written from the vendor `jz_isp_ccm` (tx-isp-t21.ko 0x1a324): EV saturation interpolation over `cm_ev_list`/`cm_sat_list`, EV and CT gates, the five OEM callees with the same arguments. Oracle-proven, not bit-exact: `tools/ko_emu/oracle_t21_jz_isp_ccm.py` runs the vendor function and its callers `tisp_ccm_ev_update`/`tisp_ccm_ct_update` against our compiled object in Unicorn, 4000 states (EV/CT threshold ties, equal knots, words rewritten by the parameter conversion), 0 mismatches, 5/5 mutants killed. check-soc t21: DIFF only in `L_jz_isp_ccm` and, by IPA register allocation, its callers `L_tisp_ccm_ev_update`/`L_tisp_ccm_ct_update`; 642 SAME. Host guard `tests/t21_ccm_z_check.sh` (frozen vendor results, 6 mutations). Not device-tested.
 
 ## 2026-12-12: T23 manual AE is cleared only by a new ISP session (openimp #749, user decision "only the previous run")
 
