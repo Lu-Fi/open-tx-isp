@@ -40587,398 +40587,216 @@ int tx_isp_core_ops_s_ctrl(void *arg1, void **arg2, int *arg3, int arg4)
 #undef T40_CFU_ERR2
 #line 44749
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000bf14 origin=fragment_seed original=tx_isp_core_ops_g_ctrl */
-#line 44751
-int32_t tx_isp_core_ops_g_ctrl(uint32_t arg1, int32_t* arg2, int32_t* arg3)
+/*
+ * OEM tx_isp_core_ops_g_ctrl (ko 0xc934 in e64d88e9, 0xbfa4 in b311092b; openimp #539): get control
+ * wire[0] = id for channel vin; wire[1] is the user pointer (or, for 0x8000070 / 0x8000071, the answer word).
+ * tuning is the tuning block (word 0 = core device).  Each struct control is read by its tisp_* getter into one
+ * frame block (largest 0x5c bytes) and copied to user space; a failed getter or copy is logged with the OEM
+ * function name and line and its result returned.  Unknown ids: -1.
+ * Open differences (kept from the former body, each documented at its helper):
+ *  - answered by regtrace_t40_g_ctrl_attr before the switch (T40-G-CTRL, T40-AE-API, T40-AF-STATS,
+ *    T40-COEFFT-WB): 0x8000000 0x8000010 0x8000012 0x8000021 0x8000023 0x8000024 0x8000025 0x8000031
+ *    0x8000032 0x8000034 0x800009b 0x80000a4;
+ *  - 0x8000011 AWB zone statistics (regtrace_t40_tuning_copy_awb_stats), 0x8000014 face AWB per channel,
+ *    channel 0: 0x8000035 face AE, 0x800009a AE speed and an AE antiflicker request (0x8000026) report the
+ *    frame AE (T40-AE-API); 0x8000054 WDR output mode from the stored flag, 0x8000070 the last fps sent
+ *    (T40-FPS-READBACK), 0x8000077 AutoZoom (t40_az_get), 0x8000080 CCM / 0x8000096 CSC through the literal-state
+ *    implementations unless t40_csc_unsafe=1, 0x8000033 from the bound sensor when the core slot is empty;
+ *  - 0x8000074 mask and 0x8000099 exposure list: the open isra getters take the user pointer itself (OEM &wire[1]).
+ * Replaces a lift that called private_vmalloc / private_vfree without size / pointer for 0x8000022 (memset of
+ * NULL), handed the CCM isra the user pointer instead of &wire[1], ignored the getter results of 0x8000013,
+ * 0x8000022 and 0x8000026, returned 0x18 instead of the bytes left for a failed WaitFrameDone copy, and logged
+ * every copy error as "?" with the generated line number.
+ */
+#define T40_G_GET_ERR(fn, line, r) (isp_printf(1, "[ %s:%d ] get control failed!!!\n", fn, line), (r))
+#define T40_G_CTU_ERR(fn, line, r) (isp_printf(2, "[%s %d] [ %s:%d ] copy error!!!\n", fn, line, fn, line), (r))
+
+/* OEM 0x8000022 / 0x8000011 shape: vmalloc'ed block, getter, copy out, vfree (the OEM leaks the block when the
+ * getter fails; it is freed here) */
+static int t40_g_ctrl_vblock(uint32_t vin, uintptr_t user, uint32_t size, int32_t (*get)(uint32_t, uintptr_t),
+                             const char *fn, int get_line, int copy_line)
 {
-    /*
-     * T40-STACK-FRAMES: the OEM stack area, as ONE byte buffer.
-     * The OEM frame slots are named after their offset (local_20 = sp + 0x20) and
-     * the OEM code passes a slot as the start of a WHOLE STRUCT
-     * (`copy_from_user(sp + 0x20, arg, 68)`, `memcpy(..., sp + 0x10, 40)`).  Declared
-     * as separate scalars, such a copy overwrites whatever the compiler placed next
-     * to the scalar - including saved registers and the return address.
-     * Backing 0x20..0xdc (220 bytes) with one buffer and aliasing each slot at its
-     * OEM offset makes every copy land exactly where the OEM's copy landed.
-     * `__frame` is uint32_t[] so the aliases are at worst 4-byte aligned; each
-     * alias carries the width of its OEM access:
-     *   all slots are 4-byte.
-     * the slots were uninitialised and stay so.
-     */
-    uint32_t __frame[0x37];
-    uint32_t *const __p_80 = (uint32_t *)(void *)((char *)__frame + 0x80);
-    uint32_t *const __p_20 = (uint32_t *)(void *)((char *)__frame + 0x20);
-    int32_t **const __p_70 = (int32_t **)(void *)((char *)__frame + 0x70);
-    const char *a2_str;
-    int32_t *result;
-    uint32_t cmd = *arg3;
-    {
-        int __r;
-        if (!regtrace_t40_g_ctrl_attr(arg1, cmd, (uint32_t)arg3[1], &__r))
-            return __r;
+    void *blk = (void *)(uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(size);
+    int ret;
+
+    memset(blk, 0, size);
+    ret = get(vin, (uintptr_t)blk);
+    if (ret) {
+        T40_G_GET_ERR(fn, get_line, ret);
+    } else {
+        ret = private_copy_to_user((int32_t)user, (int32_t)(uintptr_t)blk, (int32_t)size);
+        if (ret)
+            T40_G_CTU_ERR(fn, copy_line, ret);
     }
+    ((int (*)(void *))(uintptr_t)private_vfree)(blk);
+    return ret;
+}
 
-    if (cmd == 0x8000035) {
-        /* T40-AE-API: the stored face AE attribute (the lifted getter copied an uninitialised stack slot) */
-        unsigned long flags;
+/* OEM tx_isp_sensor_g_attr (inlined, 0x8000033): { sensor attr +0xb4, +0xb6, video fps, max width, max height } */
+static int t40_g_ctrl_sensor_attr(uint32_t vin, int32_t *tuning, uintptr_t user)
+{
+    uint32_t core = *(uint32_t *)tuning;
+    uint32_t slots = regtrace_is_kernel_ptr((void *)(uintptr_t)core) ? *(uint32_t *)((char *)(uintptr_t)core + 0x10c) : 0;
+    char *slot = (char *)(uintptr_t)(vin * 0x60 + slots);
+    void *attr = regtrace_is_kernel_ptr((void *)(uintptr_t)slots) ? *(void **)(slot + 0x170) : NULL;
+    uint32_t out[5];
+    int ret;
 
+    if (!regtrace_is_kernel_ptr(attr)) {
+        /* Eufy/timps: the core sensor slot is not filled by the regtrace sensor path (oops at +0xb4);
+         * answer from the bound sensor's own attribute and video state (T40-SENSOR-ATTR, #147: the same
+         * fields the OEM reads from the core copy, here from the source block at subdev+0x2d0) */
+        uintptr_t sd = (uintptr_t)regtrace_sensor_subdev;
+        uintptr_t sattr = regtrace_is_kernel_ptr((void *)sd) ? regtrace_get_u32(sd, 0x304) : 0;
+
+        if (!regtrace_is_kernel_ptr((void *)sattr))
+            return -ENODEV;
+        out[0] = regtrace_get_u16(sattr, 0xb4);
+        out[1] = regtrace_get_u16(sattr, 0xb6);
+        out[2] = regtrace_get_u32(sd, 0x2d0 + 0x44);
+        out[3] = regtrace_get_u32(sd, 0x2d0 + 0x3c);
+        out[4] = regtrace_get_u32(sd, 0x2d0 + 0x40);
+    } else {
+        out[0] = *(uint16_t *)((char *)attr + 0xb4);
+        out[1] = *(uint16_t *)((char *)attr + 0xb6);
+        out[2] = *(uint32_t *)(slot + 0x180);
+        out[3] = *(uint32_t *)(slot + 0x178);
+        out[4] = *(uint32_t *)(slot + 0x17c);
+    }
+    ret = private_copy_to_user((int32_t)user, (int32_t)(uintptr_t)out, 0x14);
+    return ret ? T40_G_CTU_ERR("tx_isp_sensor_g_attr", 0x14, ret) : 0;
+}
+
+/* OEM tx_isp_wait_frame_done (inlined, 0x8000091): 24-byte block { timeout, -, count lo, count hi, ISP/VIC, - }
+ * from the user; isp_frame_done_wait(vin, timeout, &count, ISP/VIC); the count goes back in the block.  The wait
+ * result is not returned (the caller compares the counts). */
+static int t40_g_ctrl_wait_frame_done(uint32_t vin, uintptr_t user)
+{
+    uint32_t blk[6];
+    uint64_t cnt = 0;
+    int ret = copy_from_user(blk, (const void __user *)user, sizeof(blk));
+
+    if (ret)
+        return T40_G_CTU_ERR("tx_isp_wait_frame_done", 0x7b, ret);
+    (void)isp_frame_done_wait(vin, blk[0], (uintptr_t)&cnt, blk[4]);
+    memcpy(&blk[2], &cnt, sizeof(cnt));
+    ret = copy_to_user((void __user *)user, blk, sizeof(blk));
+    return ret ? T40_G_CTU_ERR("tx_isp_wait_frame_done", 0x86, ret) : 0;
+}
+
+int32_t tx_isp_core_ops_g_ctrl(uint32_t vin, int32_t *tuning, int32_t *wire)
+{
+    uint32_t id = (uint32_t)wire[0];
+    uintptr_t user = (uint32_t)wire[1];
+    uint32_t buf[24];   /* OEM frame block sp+0x80 (largest user: 0x5c-byte CSC) */
+    unsigned long flags;
+    int ret;
+
+    if (!regtrace_t40_g_ctrl_attr(vin, id, (uint32_t)user, &ret))
+        return ret;
+
+    switch (id) {
+    case 0x8000011:   /* AWB zone statistics (0xa8c = 3 x 900), open: also served by the tuning ioctl */
+        return regtrace_t40_tuning_copy_awb_stats(vin, user);
+    case 0x8000013:   /* tx_isp_awb_global_statis_g_attr */
+        memset(buf, 0, 0x10);
+        ret = tisp_g_awb_global_statis_attr(vin, (uintptr_t)buf);
+        if (ret)
+            return T40_G_GET_ERR("tx_isp_awb_global_statis_g_attr", 0x37b, ret);
+        ret = private_copy_to_user((int32_t)user, (int32_t)(uintptr_t)buf, 0x10);
+        return ret ? T40_G_CTU_ERR("tx_isp_awb_global_statis_g_attr", 0x381, ret) : 0;
+    case 0x8000014:   /* tx_isp_faceawb_g_attr: open per-channel face AWB */
+        t40_faceawb_get((int)vin, buf);
+        ret = private_copy_to_user((int32_t)user, (int32_t)(uintptr_t)buf, 0x18);
+        return ret ? T40_G_CTU_ERR("tx_isp_faceawb_g_attr", 0x47f, ret) : 0;
+    case 0x8000022:   /* tx_isp_ae_statis_g_attr */
+        return t40_g_ctrl_vblock(vin, user, 0x78e, tisp_g_ae_statis_attr, "tx_isp_ae_statis_g_attr", 0x3ea, 0x3f0);
+    case 0x8000026:   /* tx_isp_flicker_g_attr */
+        ret = tisp_g_antiflick(vin, (int32_t *)buf);
+        if (ret) {
+            isp_printf(2, "[%s %d] [ %s:%d ] get control failed!!!\n", "tx_isp_flicker_g_attr", 0x233,
+                       "tx_isp_flicker_g_attr", 0x233);
+            return ret;
+        }
+        if (vin == 0 && READ_ONCE(t40_ae_af_req_set)) {   /* T40-AE-API: what the AE uses */
+            buf[0] = READ_ONCE(t40_ae_af_req_mode);
+            *((uint8_t *)buf + 4) = (uint8_t)READ_ONCE(t40_ae_af_req_freq);
+        }
+        ret = private_copy_to_user((int32_t)user, (int32_t)(uintptr_t)buf, 8);
+        return ret ? T40_G_CTU_ERR("tx_isp_flicker_g_attr", 0x239, ret) : 0;
+    case 0x8000033:
+        return t40_g_ctrl_sensor_attr(vin, tuning, user);
+    case 0x8000035:   /* tx_isp_faceae_g_attr: T40-AE-API, the stored face AE attribute */
         spin_lock_irqsave(&t40_ae_api_lock, flags);
-        memcpy(__p_80, t40_ae_face, sizeof(t40_ae_face));
+        memcpy(buf, t40_ae_face, sizeof(t40_ae_face));
         spin_unlock_irqrestore(&t40_ae_api_lock, flags);
-        result = private_copy_to_user(arg3[1], __p_80, 0x18);
-        if (result == 0) {
-            return result;
-        }
-        a2_str = "tx_isp_faceae_g_attr";
-        goto label_c33c;
-    }
+        ret = private_copy_to_user((int32_t)user, (int32_t)(uintptr_t)buf, 0x18);
+        return ret ? T40_G_CTU_ERR("tx_isp_faceae_g_attr", 0x45b, ret) : 0;
+    case 0x8000054: {   /* WDR output mode: the stored flag (T40-WDR-OUTMODE-SHADOW) */
+        u32 wm = vin > 1 ? 0 : t40_wdr_out_mode[vin];
 
-    if (cmd < 0x8000036) {
-        const char *a2_str2;
-        uint8_t *s3_ptr;
-
-        if (cmd == 0x8000022) {
-            uint8_t *v0_ptr = private_vmalloc();
-            s3_ptr = v0_ptr;
-            memset(v0_ptr, 0, 0x78e);
-            tisp_g_ae_statis_attr(arg1, s3_ptr);
-            result = private_copy_to_user(arg3[1], s3_ptr, 0x78e);
-            if (result == 0) {
-                private_vfree();
-                return result;
-            }
-            a2_str2 = "tx_isp_ae_statis_g_attr";
-            goto label_c33c_vfree;
-        } else if (cmd >= 0x8000023) {
-            if (cmd == 0x8000026) {
-                tisp_g_antiflick(arg1, __p_80);
-                if ((uintptr_t)arg1 == 0 && READ_ONCE(t40_ae_af_req_set)) {   /* T40-AE-API: what the AE uses */
-                    __p_80[0] = READ_ONCE(t40_ae_af_req_mode);
-                    *((uint8_t *)__p_80 + 4) = (uint8_t)READ_ONCE(t40_ae_af_req_freq);
-                }
-                result = private_copy_to_user(arg3[1], __p_80, 8);
-                if (result == 0) {
-                    return result;
-                }
-                a2_str = "tx_isp_flicker_g_attr";
-                goto label_c33c;
-            }
-
-            if (cmd < 0x8000027) {
-                int32_t (*func_ptr)(int32_t, int32_t*);
-
-               if (cmd == 0x8000024) {
-                    func_ptr = tisp_s_ae_scence_attr;
-                } else if (cmd < 0x8000025) {
-                    func_ptr = tisp_s_ae_exprinfo_attr;
-                } else {
-                    func_ptr = tisp_gamma_get_attr;
-                }
-                return func_ptr(arg1, arg3[1]);
-            }
-
-            if (cmd == 0x8000032) {
-                return tx_isp_af_weight_g_attr_isra_39(arg1, arg3[1]);
-            }
-
-            if (cmd >= 0x8000033) {
-                if (cmd != 0x8000033) {
-                    if (cmd != 0x8000034) {
-                        return 0xffffffff;
-                    }
-                    /* T40-AF-STATS: answered by regtrace_t40_g_ctrl_attr before this dispatcher */
-                    return regtrace_t40_g_attr_copy(arg1, (uint32_t)arg3[1], 20,
-                                                    t40_af_metric_get, "af_metrics_g");
-                }
-
-                {
-                    int32_t a0_val = arg3[1];
-                    /* T40-0x10C (#139b): OEM ba1c/ba28: lw v0,0(a1); lw v1,268(v0) = *(*arg2 + 0x10c) (was arg2 + 0x10c) */
-                    uint32_t core = *(uint32_t *)arg2;
-                    uint32_t slots = regtrace_is_kernel_ptr((void *)(uintptr_t)core) ? *(uint32_t *)((char *)(uintptr_t)core + 0x10c) : 0;
-                    void *s2_ptr = (void *)((uint32_t)arg1 * 0x60 + slots);
-                    void *v0_ptr = regtrace_is_kernel_ptr((void *)(uintptr_t)slots) ? *(void**)((char*)s2_ptr + 0x170) : NULL;
-                    uint32_t attr_out[5];
-                    if (!regtrace_is_kernel_ptr(v0_ptr)) {
-                        /* Eufy/timps: the core sensor slot is not filled by the regtrace sensor path (oops at +0xb4);
-                         * answer tx_isp_sensor_g_attr from the bound sensor's own attribute and video state. */
-                        uintptr_t sd = (uintptr_t)regtrace_sensor_subdev;
-                        uintptr_t attr = regtrace_is_kernel_ptr((void *)sd) ? regtrace_get_u32(sd, 0x304) : 0;
-                        if (!regtrace_is_kernel_ptr((void *)attr))
-                            return -ENODEV;
-                        attr_out[0] = regtrace_get_u16(attr, 0xb4);
-                        attr_out[1] = regtrace_get_u16(attr, 0xb6);
-                        /* T40-SENSOR-ATTR (#147): same fields the OEM reads from the core copy of the
-                         * video block (0xba4c..0xba5c: +0x44 fps, +0x3c vi_max_width, +0x40 vi_max_height),
-                         * here from the source block at subdev+0x2d0 (was mbus width/height +0x0/+0x4) */
-                        attr_out[2] = regtrace_get_u32(sd, 0x2d0 + 0x44);
-                        attr_out[3] = regtrace_get_u32(sd, 0x2d0 + 0x3c);
-                        attr_out[4] = regtrace_get_u32(sd, 0x2d0 + 0x40);
-                    } else {
-                        attr_out[0] = *(uint16_t*)((char*)v0_ptr + 0xb4);
-                        attr_out[1] = *(uint16_t*)((char*)v0_ptr + 0xb6);
-                        attr_out[2] = *(uint32_t*)((char*)s2_ptr + 0x180);
-                        attr_out[3] = *(uint32_t*)((char*)s2_ptr + 0x178);
-                        attr_out[4] = *(uint32_t*)((char*)s2_ptr + 0x17c);
-                    }
-                    (*__p_80) = attr_out[0];
-                    result = private_copy_to_user(a0_val, attr_out, 0x14);
-                    if (result == 0) {
-                        return result;
-                    }
-                    a2_str = "tx_isp_sensor_g_attr";
-                    goto label_c33c;
-                }
-            }
-
-            if (cmd != 0x8000031) {
-                return 0xffffffff;
-            }
-
-            /* T40-AF-STATS: answered by regtrace_t40_g_ctrl_attr before this dispatcher
-             * (the lift vmalloc'ed without a size and called the getter without arguments) */
-            return regtrace_t40_g_attr_copy(arg1, (uint32_t)arg3[1], T40_AF_STAT_BYTES,
-                                            t40_af_statis_get, "af_statis_g");
-        } else {
-            if (cmd == 0x8000012) {
-                return tx_isp_awb_weight_g_attr_isra_40(arg1, arg3[1]);
-            }
-
-            if (cmd >= 0x8000013) {
-                if (cmd == 0x8000014) {
-                    t40_faceawb_get((int)(uintptr_t)arg1, __p_80);
-                    result = private_copy_to_user(arg3[1], __p_80, 0x18);
-                    if (result == 0) {
-                        return result;
-                    }
-                    a2_str = "tx_isp_faceawb_g_attr";
-                    goto label_c33c;
-                }
-
-                if (cmd >= 0x8000014) {
-                    if (cmd != 0x8000021) {
-                        return 0xffffffff;
-                    }
-                    return tx_isp_ae_weight_g_attr_isra_48(arg1, arg3[1]);
-                }
-
-                memset(__p_80, 0, 0x10);
-                tisp_g_awb_global_statis_attr(arg1, __p_80);
-                result = private_copy_to_user(arg3[1], __p_80, 0x10);
-                if (result == 0) {
-                    return result;
-                }
-                a2_str = "tx_isp_awb_global_statis_g_attr";
-                goto label_c33c;
-            }
-
-            if (cmd == 0x8000010) {
-                return tx_isp_awb_attr_g_attr_isra_41(arg1, arg3[1]);
-            }
-
-            if (cmd < 0x8000011) {
-                if (cmd != 0x8000000) {
-                    return 0xffffffff;
-                }
-                return tx_isp_statis_config_g_attr_isra_49(arg1, arg3[1]);
-            }
-
-            {
-                /* AWB zone statistics (0xa8c = 3 x 900): served by
-                 * regtrace_t40_tuning_copy_awb_stats before this
-                 * dispatcher; unreachable here, kept safe. */
-                return regtrace_t40_tuning_copy_awb_stats(arg1,
-                    (uintptr_t)(uint32_t)arg3[1]);
-                result = private_copy_to_user(arg3[1], s3_ptr, 0xa8c);
-                if (result == 0) {
-                    private_vfree();
-                    return result;
-                }
-                a2_str2 = "tx_isp_awb_statis_g_attr";
-                goto label_c33c_vfree;
-            }
-        }
-
-label_c33c_vfree:
-        isp_printf(2, "[%s %d] [ %s:%d ] copy error!!!\n", "?", __LINE__, "?", __LINE__);
-        private_vfree();
-        return result;
-    }
-
-    if (cmd == 0x8000096) {
-        /* T40-CSC-GUARD: the lifted tisp_csc_get_attr memsets 92 bytes into a 4-byte stack slot
-         * (kernel oops with epc 0 on the first GetISPCSCAttr, Eufy .184 2026-10-24). */
-        if (!t40_csc_unsafe)   /* T40-CSC-SET: 64 bytes - a 92-byte store overran the libimp wire[64] */
-            return t40_csc_attr_get_user(arg1, (uintptr_t)arg3[1]);
-        tisp_get_csc_attr(arg1, __p_80);
-        if (private_copy_to_user(arg3[1], __p_80, 0x5c) == 0) {
-            return 0;
-        }
-        isp_printf(2, "[%s %d] [ %s:%d ] copy error!!!\n", "tx_isp_csc_g_attr", __LINE__, "tx_isp_csc_g_attr", __LINE__);
+        if (copy_to_user((void __user *)user, &wm, 4))
+            return -EFAULT;
         return 0;
     }
+    case 0x8000070: {   /* sensor fps: T40-FPS-READBACK, the rate last sent (the OEM core word keeps the boot rate) */
+        uint32_t fps = READ_ONCE(regtrace_sensor_fps_packed);
 
-    if (cmd >= 0x8000097) {
-        if (cmd == 0x800009b) {
-            /* T40-COEFFT-WB: answered by regtrace_t40_g_ctrl_attr before this dispatcher */
-            return regtrace_t40_g_attr_copy(arg1, (uint32_t)arg3[1], 6,
-                                            (int (*)(uint32_t, void *))(uintptr_t)tisp_g_coefft_wb, "coefft_g_wb");
-        }
-
-        if (cmd >= 0x800009c) {
-            if (cmd == 0x80000a1) {
-                return tx_isp_osd_g_attr_isra_36(arg1, (uintptr_t)&arg3[1]);   /* T40-OSD-G: OEM passes &wire[1]; the isra loads the user pointer from it */
-            }
-
-            if (cmd < 0x80000a2) {
-                if (cmd != 0x80000a0) {
-                    return 0xffffffff;
-                }
-                return tx_isp_draw_g_attr_isra_38(arg1, (uintptr_t)&arg3[1]);
-            }
-
-            if (cmd == 0x80000a2) {
-                return tx_isp_single_osd_g_attr_isra_37(arg1, (uintptr_t)&arg3[1]);
-            }
-
-            if (cmd != 0x80000a4) {
-                return 0xffffffff;
-            }
-            return tx_isp_module_ratio_g_attr_isra_50(arg1, arg3[1]);
-        }
-
-        if (cmd == 0x8000099) {
-            return tx_isp_ae_g_explist_isra_56(arg1, arg3[1]);
-        }
-
-        if (cmd >= 0x800009a) {
-            /* T40-AE-API: the frame AE speed (the lifted getter left the stack slot uninitialised) */
-            uint16_t sp[2] = { READ_ONCE(t40_ae_speed[0]), READ_ONCE(t40_ae_speed[1]) };
-
-            memcpy(__p_80, sp, sizeof(sp));
-            result = private_copy_to_user(arg3[1], __p_80, 4);
-            if (result == 0) {
-                return result;
-            }
-            a2_str = "tx_isp_ae_g_step";
-            goto label_c33c;
-        }
-
-        if (cmd != 0x8000097) {
-            return 0xffffffff;
-        }
-
-        tisp_g_hldc_attr(arg1, __p_80);
-        result = private_copy_to_user(arg3[1], __p_80, 0xa);
-        if (result == 0) {
-            return result;
-        }
-        a2_str = "tx_isp_hldc_g_attr";
-        goto label_c33c;
+        if (!fps)
+            fps = *(uint32_t *)((char *)(uintptr_t)*(uint32_t *)((char *)(uintptr_t)tuning[0] + 0x10c) +
+                                vin * 0x60 + 0x180);
+        wire[1] = (int32_t)fps;
+        return 0;
     }
+    case 0x8000071:   /* day / night mode word of the tuning block */
+        wire[1] = tuning[vin * 8 + 8];
+        return 0;
+    case 0x8000072:   /* tx_isp_module_g_attr */
+        tisp_g_module_control((int32_t)vin, (int32_t *)buf);
+        ret = private_copy_to_user((int32_t)user, (int32_t)(uintptr_t)buf, 4);
+        return ret ? T40_G_CTU_ERR("tx_isp_module_g_attr", 0x164, ret) : 0;
+    case 0x8000074:
+        return tx_isp_mask_g_attr_isra_35(vin, user);
+    case 0x8000077:   /* AutoZoom: the lifted wrapper called tisp_g_autozoom_control without its buffer */
+        return t40_az_get(vin, (void __user *)user);
+    case 0x8000080:   /* T40-CCM-GUARD: the lifted tisp_ccm_get_attr copies to address 0 */
+        if (!t40_csc_unsafe)
+            return t40_ccm_attr_get_user(vin, user);
+        return tiziano_isp_ccm_attr_g_ctrl_isra_31(vin, (uintptr_t)&wire[1]);
+    case 0x8000091:
+        return t40_g_ctrl_wait_frame_done(vin, user);
+    case 0x8000096:   /* tx_isp_csc_g_attr; T40-CSC-GUARD: the lifted getter overran a 4-byte slot */
+        if (!t40_csc_unsafe)
+            return t40_csc_attr_get_user(vin, user);
+        tisp_get_csc_attr((int32_t)vin, (int32_t)(uintptr_t)buf);
+        if (private_copy_to_user((int32_t)user, (int32_t)(uintptr_t)buf, 0x5c))
+            T40_G_CTU_ERR("tx_isp_csc_g_attr", 0x1b5, 0);
+        return 0;
+    case 0x8000097:   /* tx_isp_hldc_g_attr */
+        tisp_g_hldc_attr((int32_t)vin, (int32_t)(uintptr_t)buf);
+        ret = private_copy_to_user((int32_t)user, (int32_t)(uintptr_t)buf, 10);
+        return ret ? T40_G_CTU_ERR("tx_isp_hldc_g_attr", 0x4f3, ret) : 0;
+    case 0x8000099:
+        return tx_isp_ae_g_explist_isra_56(vin, user);
+    case 0x800009a: {   /* tx_isp_ae_g_step: T40-AE-API, the frame AE speed */
+        uint16_t sp[2] = { READ_ONCE(t40_ae_speed[0]), READ_ONCE(t40_ae_speed[1]) };
 
-    if (cmd == 0x8000072) {
-        tisp_g_module_control(arg1, __p_80);
-        result = private_copy_to_user(arg3[1], __p_80, 4);
-        if (result == 0) {
-            return result;
-        }
-        a2_str = "tx_isp_module_g_attr";
-        goto label_c33c;
+        memcpy(buf, sp, sizeof(sp));
+        ret = private_copy_to_user((int32_t)user, (int32_t)(uintptr_t)buf, 4);
+        return ret ? T40_G_CTU_ERR("tx_isp_ae_g_step", 0x543, ret) : 0;
     }
-
-    if (cmd < 0x8000073) {
-        if (cmd == 0x8000070) {
-            /* T40-FPS-READBACK: the set goes through regtrace_t40_sensor_fps_send, which records the packed
-             * rate in regtrace_sensor_fps_packed; the OEM core word read here stayed at the boot rate (12 fps
-             * delivered, GetSensorFPS 20/1, Eufy agg43d 2026-10-24). */
-            uint32_t fps_set = READ_ONCE(regtrace_sensor_fps_packed);
-
-            ((void **)arg3)[1] = fps_set ? (void *)(uintptr_t)fps_set :
-                (void *)(uintptr_t)*(int32_t*)((uint32_t)arg1 * 0x60 + *(uint32_t*)((char*)(uintptr_t)*(uint32_t*)arg2 + 0x10c) + 0x180);   /* T40-0x10C (#139b): OEM ba00/ba04 *(*arg2 + 0x10c); unreached (0x8000070 get answered before) */
-            return 0;
-        }
-
-        if (cmd >= 0x8000071) {
-            ((void **)arg3)[1] = arg2[(uint32_t)arg1 * 8 + 8];
-            return 0;
-        }
-
-        if (cmd == 0x8000054) {
-            u32 wm = arg1 > 1 ? 0 : t40_wdr_out_mode[arg1];
-
-            if (copy_to_user((void __user *)(uintptr_t)arg3[1], &wm, 4))
-                return -EFAULT;
-            return 0;
-        }
-
-        return 0xffffffff;
+    case 0x80000a0:
+        return tx_isp_draw_g_attr_isra_38(vin, (uintptr_t)&wire[1]);
+    case 0x80000a1:
+        return tx_isp_osd_g_attr_isra_36(vin, (uintptr_t)&wire[1]);
+    case 0x80000a2:
+        return tx_isp_single_osd_g_attr_isra_37(vin, (uintptr_t)&wire[1]);
+    default:
+        return -1;
     }
-
-    if (cmd == 0x8000077) {
-        /* AutoZoom GET: the recovered wrapper calls tisp_g_autozoom_control
-         * without its buffer argument; own implementation (t40_az_get). */
-        return t40_az_get(arg1, (void __user *)(uintptr_t)arg3[1]);
-    }
-
-    if (cmd < 0x8000078) {
-        if (cmd != 0x8000074) {
-            return 0xffffffff;
-        }
-        return tx_isp_mask_g_attr_isra_35(arg1, arg3[1]);
-    }
-
-    if (cmd == 0x8000080) {
-        /* T40-CCM-GUARD: tisp_ccm_get_attr copies to address 0 (kernel oops on GetCCMAttr, Eufy .184
-         * 2026-10-24) and the wrapper copies an uninitialised stack buffer to the user */
-        if (!t40_csc_unsafe)   /* T40-CCM-SET */
-            return t40_ccm_attr_get_user(arg1, (uintptr_t)arg3[1]);
-        return tiziano_isp_ccm_attr_g_ctrl_isra_31(arg1, arg3[1]);
-    }
-
-    if (cmd != 0x8000091) {
-        return 0xffffffff;
-    }
-
-  {
-        /* T40-AGG52-FD: OEM 0xb6c0..0xb768 (WaitFrameDone): 24-byte block at sp+24 from the user;
-         * isp_frame_done_wait(vinum, block[0] = timeout, &u64 cnt (sp+120, zeroed), block[4] = ISP/VIC);
-         * block[2..3] = cnt; block back to the user; the wait result is not returned (the caller
-         * compares the counts).  The lift passed sp+0x20 (outside the copied block) as the count
-         * and an uninitialised slot as the ISP/VIC selector. */
-        int32_t a1_val = arg3[1];
-        uint32_t wf_blk[6];
-        uint64_t wf_cnt = 0;
-
-        if (copy_from_user(wf_blk, (void __user *)a1_val, 0x18) != 0) {
-            result = 0x18;
-        } else {
-            result = 0;
-            if (result == 0) {
-                (void)isp_frame_done_wait(arg1, wf_blk[0], (uintptr_t)&wf_cnt, wf_blk[4]);
-                memcpy(&wf_blk[2], &wf_cnt, sizeof(wf_cnt));
-                int32_t a0_val = arg3[1];
-
-                if (copy_to_user((void __user *)a0_val, wf_blk, 0x18) != 0) {
-                    result = 0x18;
-                } else {
-                    result = 0;
-                    if (result == 0) {
-                        return result;
-                    }
-                }
-                a2_str = "tx_isp_wait_frame_done";
-                goto label_c33c;
-            }
-        }
-        a2_str = "tx_isp_wait_frame_done";
-        goto label_c33c;
-   }
-
-label_c33c:
-    isp_printf(2, "[%s %d] [ %s:%d ] copy error!!!\n", "?", __LINE__, "?", __LINE__);
-    return result;
 }
+#undef T40_G_GET_ERR
+#undef T40_G_CTU_ERR
 
 /*
  * isp_core_tunning_unlocked_ioctl - re-translated from the OEM tx-isp-t40.ko
