@@ -3616,9 +3616,12 @@ static uint32_t day_night;
 static uintptr_t deir_en;
 static uint32_t ae_switch;
 static uint32_t topreg_val = 0x3f00;
-static uint32_t gib_deir_r;
-static uint32_t gib_deir_g;
-static uint32_t gib_deir_b;
+/* DEIR interpolation output, 33 words per colour like the vendor gib_deir_r/g/b
+ * (tx-isp-t21.ko .bss 0x600c/0x6090/0x6114, 132 B each); a single word let
+ * tiziano_gib_deir_interpolate write 128 B past each (openimp #1371). */
+static uint32_t gib_deir_r[33];
+static uint32_t gib_deir_g[33];
+static uint32_t gib_deir_b[33];
 static uint32_t deir_flag;
 static uint32_t deir_flag_last;
 static unsigned char __attribute__((aligned(4))) gib_ir_mode[8] = {
@@ -6206,7 +6209,7 @@ int32_t tiziano_lsc_params_refresh(void);
 int32_t tiziano_lsc_dn_params_refresh(void);
 int32_t tiziano_lsc_init(void);
 int32_t tisp_lsc_param_array_get(int32_t param_id, void *dst, int32_t *size_out);
-int32_t tisp_lsc_param_array_set(uint32_t param_id);
+int32_t tisp_lsc_param_array_set(int32_t param_id, const void *src, int32_t *size_out);
 int32_t tisp_dmsc_out_opt_cfg(void);
 int32_t tisp_dmsc_uu_np_cfg(void);
 int32_t tisp_dmsc_sp_d_sigma_3_np_cfg(void);
@@ -6413,8 +6416,8 @@ int32_t tisp_af_get_attr(uintptr_t a0);
 int32_t tisp_af_set_attr_refresh(void);
 int32_t tisp_af_set_attr(const void *attr);
 int32_t tiziano_af_dn_params_refresh(void);
-int32_t tisp_af_param_array_get(uint32_t a0, uint32_t a1, uintptr_t a2);
-int32_t tisp_af_param_array_set(int32_t param_id, int32_t src, int32_t *out_size);
+int32_t tisp_af_param_array_get(int32_t param_id, void *dst, int32_t *size_out);
+int32_t tisp_af_param_array_set(int32_t param_id, const void *src, int32_t *size_out);
 int32_t tisp_day_or_night_s_ctrl(uint32_t mode);
 int32_t tisp_day_or_night_g_ctrl(void);
 int32_t tisp_mirror_enable(int32_t arg1);
@@ -19055,159 +19058,68 @@ int32_t tiziano_lsc_init(void)
 	return tiziano_lsc_lut_parameter();
 }
 
+/*
+ * LSC parameter ids 0x46..0x4e (netlink tuning).  Vendor tx-isp-t21.ko
+ * tisp_lsc_param_array_get 0x17ed0 / _set 0x17fe8, jump tables .rodata
+ * 0xb74 / 0xb98: lut_num, mesh_scale, lut_stride, mesh_size,
+ * tiziano_lsc_ct_points, a_linear, t_linear, d_linear, mesh_lsc_str.
+ * The lift resolved lut_num, mesh_lsc_str and t_linear (.bss 0x81ac..0x81e0,
+ * lui 0x1 + negative %lo) 64 KiB too high, onto af_array_fird1 + 0x1c8..,
+ * so a set of id 0x4c copied 8188 bytes over a 900-byte object (openimp #1372).
+ */
+static int t21_lsc_param_slot(uint32_t param_id, void **obj, int32_t *size)
+{
+	switch (param_id - 0x46) {
+	case 0: *obj = &lsc_lut_num; *size = 4; return 0;
+	case 1: *obj = &mesh_scale; *size = 4; return 0;
+	case 2: *obj = &lut_stride; *size = 4; return 0;
+	case 3: *obj = mesh_size; *size = 8; return 0;
+	case 4: *obj = tiziano_lsc_ct_points; *size = 16; return 0;
+	case 5: *obj = a_linear; *size = 8188; return 0;
+	case 6: *obj = t_linear; *size = 8188; return 0;
+	case 7: *obj = d_linear; *size = 8188; return 0;
+	case 8: *obj = mesh_lsc_str; *size = 36; return 0;
+	}
+	return -1;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000187b0 origin=model_output original=tisp_lsc_param_array_get */
 int32_t tisp_lsc_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
 {
-    int32_t idx = param_id - 0x46;
-    void *src;
-    int32_t size;
+	void *src;
+	int32_t size;
 
-    if ((unsigned int)idx >= 9) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: lsc not support param id %d\n"), (uintptr_t)("tisp_lsc_param_array_get"), (uintptr_t)(335), (uintptr_t)(param_id));
-        return -1;
-    }
-
-    switch (idx) {
-    case 0:
-        src = (void *)((char *)&af_array_fird1 + 0x1c8);
-        size = 4;
-        break;
-    case 1:
-        src = (void *)&mesh_scale;
-        size = 4;
-        break;
-    case 2:
-        src = (void *)&lut_stride;
-        size = 4;
-        break;
-    case 3:
-        src = (void *)&mesh_size;
-        size = 8;
-        break;
-    case 4:
-        src = (void *)&tiziano_lsc_ct_points;
-        size = 0x10;
-        break;
-    case 5:
-        src = (void *)&a_linear;
-        size = 0x1ffc;
-        break;
-    case 6:
-        src = (void *)((char *)&af_array_fird1 + 0x1fc);
-        size = 0x1ffc;
-        break;
-    case 7:
-        src = (void *)&d_linear;
-        size = 0x1ffc;
-        break;
-    case 8:
-        src = (void *)((char *)&af_array_fird1 + 0x1cc);
-        size = 0x24;
-        break;
-    default:
-        src = (void *)0;
-        size = 0;
-        break;
-    }
-
-    memcpy(dst, src, size);
-    *size_out = size;
-    return 0;
-}
-
-/*
- * Parameter IDs 0x46..0x4e select the recovered T21 LSC tables.  Three of
- * the destinations live inside the .bss block represented by
- * af_array_fird1; the big table load overlaps the mode/dirty words that the
- * OEM rewrites afterwards, so the view uses a union.
- */
-struct t21_lsc_param_region {
-	u8 pad_000[0x1c8];
-	u32 control;			/* single control word */
-	union {
-		u8 a_lut[0x1ffc];	/* 8188-byte table */
-		struct {
-			u8 pad_to_mode[0x1f4 - 0x1cc];
-			u32 mode;
-			u32 dirty;
-			u8 t_lut[0x10];
-		} tail;
-	} table;
-};
-
-/* Air-light colour temperature kept in the defog B block. */
-struct t21_defog_air_light_view {
-	u8 pad_000[0x188];
-	u32 ct;
-};
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000188c8 origin=model_output original=tisp_lsc_param_array_set */
-int32_t tisp_lsc_param_array_set(uint32_t param_id)
-{
-	struct t21_lsc_param_region *lsc = (void *)af_array_fird1;
-	uint32_t idx = param_id - 0x46;
-	/* The recovered object carries the payload pointer in the id word. */
-	const void *src = (const void *)(uintptr_t)param_id;
-	void *dst;
-	uint32_t size;
-
-	if (idx >= 9) {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("tisp_lsc_param_array_set"), (uintptr_t)("%s,%d: lsc not support param id %d\n"), (uintptr_t)(388));
+	if (t21_lsc_param_slot((uint32_t)param_id, &src, &size)) {
+		isp_printf(2, "%s,%d: lsc not support param id %d\n", "tisp_lsc_param_array_get", 335, param_id);
 		return -1;
 	}
+	memcpy(dst, src, size);
+	*size_out = size;
+	return 0;
+}
 
-	switch (idx) {
-	case 0:
-		dst = &lsc->control;
-		size = 4;
-		break;
-	case 1:
-		dst = mesh_size;
-		size = 4;
-		break;
-	case 2:
-		dst = tiziano_lsc_ct_points;
-		size = 8;
-		break;
-	case 3:
-		dst = a_linear;
-		size = 16;
-		break;
-	case 4:
-		dst = lsc->table.tail.t_lut;
-		size = 16;
-		break;
-	case 5:
-		dst = d_linear;
-		size = 16;
-		break;
-	case 6:
-		dst = lsc->table.a_lut;
-		size = 8188;
-		break;
-	case 7:
-		dst = &lsc->control;
-		size = 4;
-		break;
-	case 8:
-		dst = &mesh_scale;
-		size = 4;
-		break;
+/* WHOLE_DRIVER_CANDIDATE fn_00000000000188c8 origin=model_output original=tisp_lsc_param_array_set */
+int32_t tisp_lsc_param_array_set(int32_t param_id, const void *src, int32_t *size_out)
+{
+	void *dst;
+	int32_t size;
+
+	(void)size_out;	/* vendor: not written */
+	if (t21_lsc_param_slot((uint32_t)param_id, &dst, &size)) {
+		isp_printf(2, "%s,%d: lsc not support param id %d\n", "tisp_lsc_param_array_set", 388, param_id);
+		return -1;
 	}
-
 	memcpy(dst, src, size);
 
 	system_reg_write(0x514, mesh_scale);
 	system_reg_write(0x518, lut_stride);
 	system_reg_write(0x510, (mesh_size[1] << 16) | mesh_size[0]);
-
-	lsc->table.tail.mode = 5;
-	*(uint32_t *)&ct_last =
-		((struct t21_defog_air_light_view *)defog_block_air_light_b)->ct;
-	lsc->table.tail.dirty = 0;
+	/* vendor 0x18118..0x18150: force a CT re-evaluation of the new tables */
+	lsc_change_flag_last = 5;
+	*(uint32_t *)ct_last = *(uint32_t *)ct + 500;
+	gain_no_change = 0;
 	jz_isp_lsc_ct();
-	lsc->table.tail.dirty = 1;
-
+	gain_no_change = 1;
 	return 0;
 }
 
@@ -27387,261 +27299,68 @@ int32_t tiziano_af_dn_params_refresh(void)
 	return tiziano_af_set_regs();
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002fbc0 origin=fragment_seed original=tisp_af_param_array_get */
-int32_t tisp_af_param_array_get(uint32_t param120, uint32_t param121, uintptr_t param122)
+/*
+ * AF parameter ids 0x186..0x198 (netlink tuning).  Vendor tx-isp-t21.ko
+ * tisp_af_param_array_get 0x2f2e0 / _set 0x2f484, jump tables .rodata
+ * 0x1900 / 0x194c.  The lift wrote ids 0x186/0x188/0x18a..0x193 into the
+ * tparams image instead of the live AF blocks, gave ids 0x187/0x189 the size
+ * of their neighbours (52 B into the 20-byte FIR1_V, 32 B into the 16-byte
+ * FIR1_Coring) and copied ids 0x197/0x198 to the raw stock addresses
+ * 0xa7408 / 0x289b8 (openimp #1374).
+ */
+static int t21_af_param_slot(uint32_t param_id, void **obj, int32_t *size)
 {
-    uint32_t val150 = 0;
-    uint32_t val151 = 0;
-    uintptr_t ptr28 = 0;
-    uintptr_t *ptr29 = 0;
-    uintptr_t ptr30 = 0;
+	static void *const obj_tab[19] = {
+		stAFParam_Zone, stAFParam_ThresEnable,
+		stAFParam_FIR0_V, stAFParam_FIR0_Ldg, stAFParam_FIR0_Coring,
+		stAFParam_FIR1_V, stAFParam_FIR1_Ldg, stAFParam_FIR1_Coring,
+		stAFParam_IIR0_H, stAFParam_IIR0_Ldg, stAFParam_IIR0_Coring,
+		stAFParam_IIR1_H, stAFParam_IIR1_Ldg, stAFParam_IIR1_Coring,
+		AFParam_PointPos, AFParam_Tilt, AFParam_FvWmean, AFParam_Fv,
+		AFWeight_Param,
+	};
+	static const uint16_t size_tab[19] = {
+		144, 52, 20, 32, 16, 20, 32, 16, 40, 32, 16, 40, 32, 16,
+		8, 20, 60, 12, 900,
+	};
+	uint32_t idx = param_id - 0x186;
 
-    ptr29 = param120;
-    ptr30 = ptr29 - 390;
-    param120 = param121;
-    param121 = ptr30 < 19;
+	if (idx >= ARRAY_SIZE(obj_tab))
+		return -1;
+	*obj = obj_tab[idx];
+	*size = size_tab[idx];
+	return 0;
+}
 
-    if (param121 == 0) { goto tisp_af_param_array_get0x12c; }
+/* WHOLE_DRIVER_CANDIDATE fn_000000000002fbc0 origin=fragment_seed original=tisp_af_param_array_get */
+int32_t tisp_af_param_array_get(int32_t param_id, void *dst, int32_t *size_out)
+{
+	void *src;
+	int32_t size;
 
-    ptr29 = ((char *)&jump_table_36440);
-
-    ptr29 = *(uint32_t *)((char *)ptr30 + 0);
-
-    switch (param121) {
-        case 0x186: return -ENOSYS; /* inline case at 0x2fd1c */
-        case 0x187: return -ENOSYS; /* inline case at 0x2fd2c */
-        case 0x188: return -ENOSYS; /* inline case at 0x2fc00 */
-        case 0x189: return -ENOSYS; /* inline case at 0x2fc0c */
-        case 0x18a: return -ENOSYS; /* inline case at 0x2fc18 */
-        case 0x18b: return -ENOSYS; /* inline case at 0x2fc24 */
-        case 0x18c: return -ENOSYS; /* inline case at 0x2fc34 */
-        case 0x18d: return -ENOSYS; /* inline case at 0x2fc44 */
-        case 0x18e: return -ENOSYS; /* inline case at 0x2fc54 */
-        case 0x18f: return -ENOSYS; /* inline case at 0x2fc60 */
-        case 0x190: return -ENOSYS; /* inline case at 0x2fc6c */
-        case 0x191: return -ENOSYS; /* inline case at 0x2fc78 */
-        case 0x192: return -ENOSYS; /* inline case at 0x2fc88 */
-        case 0x193: return -ENOSYS; /* inline case at 0x2fc94 */
-        case 0x194: return -ENOSYS; /* inline case at 0x2fca0 */
-        case 0x195: return -ENOSYS; /* inline case at 0x2fcb0 */
-        case 0x196: return -ENOSYS; /* inline case at 0x2fcbc */
-        case 0x197: return -ENOSYS; /* inline case at 0x2fccc */
-        case 0x198: return -ENOSYS; /* inline case at 0x2fcdc */
-        default: return -1;
-    }
-
-    param121 = (uintptr_t)&isp_clk;
-
-    param121 = (uintptr_t)T21_TP_BYTES(0x4570);
-    goto tisp_af_param_array_get0x6c;
-
-    param121 = (uintptr_t)&isp_clk;
-
-    param121 = (uintptr_t)T21_TP_BYTES(0x4584);
-    goto tisp_af_param_array_get0x7c;
-
-    param121 = (uintptr_t)&isp_clk;
-
-    param121 = (uintptr_t)T21_TP_BYTES(0x45a4);
-    goto tisp_af_param_array_get0x8c;
-
-    param121 = ((char *)&stAFParam_FIR1_V);
-
-tisp_af_param_array_get0x6c:
-    val151 = 20;
-    goto tisp_af_param_array_get0x178;
-
-    param121 = ((char *)&stAFParam_FIR1_Ldg);
-
-tisp_af_param_array_get0x7c:
-    val151 = 32;
-    goto tisp_af_param_array_get0x178;
-
-    param121 = ((char *)&stAFParam_FIR1_Coring);
-
-tisp_af_param_array_get0x8c:
-    val151 = 16;
-    goto tisp_af_param_array_get0x178;
-
-    param121 = (uintptr_t)&isp_clk;
-
-    param121 = (uintptr_t)T21_TP_BYTES(0x45f8);
-    goto tisp_af_param_array_get0xc0;
-
-    param121 = (uintptr_t)&isp_clk;
-
-    param121 = (uintptr_t)T21_TP_BYTES(0x4620);
-    goto tisp_af_param_array_get0x7c;
-
-    param121 = (uintptr_t)&isp_clk;
-
-    param121 = (uintptr_t)T21_TP_BYTES(0x4640);
-    goto tisp_af_param_array_get0x8c;
-
-    param121 = ((char *)&stAFParam_IIR1_H);
-
-tisp_af_param_array_get0xc0:
-    val151 = 40;
-    goto tisp_af_param_array_get0x178;
-
-    param121 = (uintptr_t)&isp_clk;
-
-    param121 = (uintptr_t)T21_TP_BYTES(0x4678);
-    goto tisp_af_param_array_get0x7c;
-
-    param121 = (uintptr_t)&isp_clk;
-
-    param121 = (uintptr_t)T21_TP_BYTES(0x4698);
-    goto tisp_af_param_array_get0x8c;
-
-    param121 = ((char *)&AFParam_PointPos);
-
-    val151 = 8;
-    goto tisp_af_param_array_get0x178;
-
-    param121 = (uintptr_t)&isp_clk;
-
-    param121 = (uintptr_t)T21_TP_BYTES(0x4520);
-    goto tisp_af_param_array_get0x6c;
-
-    param121 = ((char *)&AFParam_FvWmean);
-
-    val151 = 60;
-    goto tisp_af_param_array_get0x178;
-
-    param121 = ((char *)&AFParam_Fv);
-
-    val151 = 12;
-    goto tisp_af_param_array_get0x178;
-
-    param121 = ((char *)&AFWeight_Param);
-
-    val151 = 900;
-    goto tisp_af_param_array_get0x178;
-
-tisp_af_param_array_get0x12c:
-    ;
-    { __asm__ volatile("" : : "r"(&LC2), "r"(&__param_str_isp_clk)); ptr29 = (uintptr_t *)isp_printf(2, t21_pf_5, t21_pf_4, 670, ptr29); }
-
-    ptr29 = -1;
-    goto tisp_af_param_array_get0x190;
-
-    param121 = ((char *)&stAFParam_Zone);
-
-    val151 = 144;
-    goto tisp_af_param_array_get0x178;
-
-    param121 = (uintptr_t)&isp_clk;
-    param121 = param121 + 20380;
-    val151 = 52;
-
-tisp_af_param_array_get0x178:
-    ptr29 = (uintptr_t *)memcpy((void *)(int32_t *)param120, (void *)(uintptr_t)param121, val151);
-
-    *(uint32_t *)((char *)ptr28 + 0) = val151;
-    ptr29 = 0;
-
-tisp_af_param_array_get0x190:
-
-    return 0;
+	if (t21_af_param_slot((uint32_t)param_id, &src, &size)) {
+		isp_printf(2, "%s,%d: af not support param id %d\n", "tisp_af_param_array_get", 670, param_id);
+		return -1;
+	}
+	memcpy(dst, src, size);
+	*size_out = size;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fd64 origin=model_output original=tisp_af_param_array_set */
-int32_t tisp_af_param_array_set(int32_t param_id, int32_t src, int32_t *out_size)
+int32_t tisp_af_param_array_set(int32_t param_id, const void *src, int32_t *size_out)
 {
-    int32_t *dst;
-    int32_t size;
+	void *dst;
+	int32_t size;
 
-    if ((uint32_t)(param_id - 0x186) >= 0x13) {
-        ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))isp_printf)((uintptr_t)(2), (uintptr_t)("%s,%d: af not support param id %d\n"), (uintptr_t)("tisp_af_param_array_set"), (uintptr_t)(param_id), (uintptr_t)(763));
-        return -1;
-    }
-
-    switch (param_id) {
-    case 0x186:
-        dst = T21_TP_BYTES(0xb078);
-        size = 0x90;
-        break;
-    case 0x187:
-        dst = ((char *)&stAFParam_FIR1_V);
-        size = 0x34;
-        break;
-    case 0x188:
-        dst = T21_TP_BYTES(0xb0a4);
-        size = 0x14;
-        break;
-    case 0x189:
-        dst = ((char *)&stAFParam_FIR1_Coring);
-        size = 0x20;
-        break;
-    case 0x18a:
-        dst = T21_TP_BYTES(0xb0d8);
-        size = 0x10;
-        break;
-    case 0x18b:
-        dst = T21_TP_BYTES(0xb0e8);
-        size = 0x14;
-        break;
-    case 0x18c:
-        dst = T21_TP_BYTES(0xb0fc);
-        size = 0x20;
-        break;
-    case 0x18d:
-        dst = T21_TP_BYTES(0xb11c);
-        size = 0x10;
-        break;
-    case 0x18e:
-        dst = T21_TP_BYTES(0xb12c);
-        size = 0x28;
-        break;
-    case 0x18f:
-        dst = T21_TP_BYTES(0xb154);
-        size = 0x20;
-        break;
-    case 0x190:
-        dst = T21_TP_BYTES(0xb174);
-        size = 0x10;
-        break;
-    case 0x191:
-        dst = T21_TP_BYTES(0xb184);
-        size = 0x28;
-        break;
-    case 0x192:
-        dst = T21_TP_BYTES(0xb1ac);
-        size = 0x20;
-        break;
-    case 0x193:
-        dst = T21_TP_BYTES(0xb1cc);
-        size = 0x10;
-        break;
-    case 0x194:
-        dst = ((char *)&AFParam_PointPos);
-        size = 8;
-        break;
-    case 0x195:
-        dst = ((char *)&AFParam_Tilt);
-        size = 0x14;
-        break;
-    case 0x196:
-        dst = ((char *)&AFParam_FvWmean);
-        size = 0x3c;
-        break;
-    case 0x197:
-        dst = 0xa7408;
-        size = 0xc;
-        break;
-    case 0x198:
-        dst = 0x289b8;
-        size = 0x384;
-        break;
-    default:
-        return -1;
-    }
-
-    memcpy((void *)dst, (void *)src, size);
-    *out_size = size;
-    tiziano_af_set_regs();
-    return 0;
+	if (t21_af_param_slot((uint32_t)param_id, &dst, &size)) {
+		isp_printf(2, "%s,%d: af not support param id %d\n", "tisp_af_param_array_set", 763, param_id);
+		return -1;
+	}
+	memcpy(dst, src, size);
+	tiziano_af_set_regs();
+	*size_out = size;
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ff10 origin=model_output original=tisp_day_or_night_s_ctrl */
