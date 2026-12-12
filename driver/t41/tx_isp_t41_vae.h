@@ -374,6 +374,8 @@ int32_t t41_vae_calc_process(uint32_t channel)
 		t41_vae_install_sensor_ctrl();
 	if (channel == 0)
 		t41_vae_antiflick_poll(info, cache);	/* openimp #1259 */
+	if (channel == 0)
+		t41_vae_dn_poll(cache);			/* openimp #1364 */
 	if (channel == 0 && READ_ONCE(t41_ratio_pending))
 		t41_module_ratio_apply(0, xchg(&t41_ratio_pending, 0));
 	/* zone bank copy in process context (OEM: hist/static IRQ pair) */

@@ -19369,9 +19369,10 @@ static void t41_csccr_select_bank(const unsigned char *params)
  * module paths: TOP/CCM/CLM/BCSH/gamma/NR/YSP/LSC/ADR/DMSC/DPC/LCE/TMO re-read their
  * tables from the new bank.  Bit n of t41_dn_bank enables step n.
  */
-static int t41_dn_bank = 0xfffff;
+static int t41_dn_bank = 0x1fffff;
 module_param(t41_dn_bank, int, 0644);
-MODULE_PARM_DESC(t41_dn_bank, "night/day parameter bank switch steps (bit0 copy, 1 awb, 2 lsc, 3 adr, 4 dmsc, 5 gamma, 6 ccm, 7 bcsh, 8 clm, 9 ysp, 10 mdns, 11 ydns, 12 cdns, 13 sdns, 14 lce, 15 dpc, 16 tmo, 17 blc, 18 csc-cr range, 19 gib); 0 = off");
+MODULE_PARM_DESC(t41_dn_bank, "night/day parameter bank switch steps (bit0 copy, 1 awb, 2 lsc, 3 adr, 4 dmsc, 5 gamma, 6 ccm, 7 bcsh, 8 clm, 9 ysp, 10 mdns, 11 ydns, 12 cdns, 13 sdns, 14 lce, 15 dpc, 16 tmo, 17 blc, 18 csc-cr range, 19 gib, 20 ae + defog at the next AE frame); 0 = off");
+static u32 t41_dn_frame_pending;	/* BIT(31) | mode: AE + defog part, AE frame worker */
 static unsigned int t41_clm;
 static void t41_clm_frame(unsigned int ct);
 static unsigned int t41_dn_bank_mode;
@@ -19460,6 +19461,11 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 	mutex_unlock(&t41_tmo_map_lock);
 	T41_DN_STEP(16, t41_tmo_refresh(0, NULL));
 #undef T41_DN_STEP
+	/* #1364: stock runs api_ae_dn_par_refresh and tisp_defog_dn_params_refresh
+	 * in the same event thread as the AE and defog frame work; ours hands
+	 * them to the AE frame worker (t41_vae_dn_poll), like #1259 */
+	if (m & BIT(20))
+		WRITE_ONCE(t41_dn_frame_pending, BIT(31) | mode);
 	t41_dn_bank_ret = ret;
 	t41_dn_bank_count++;
 	t41_note("t41: dn bank %s applied mask=%#x ret=%d ev=%llu\n",
@@ -40242,17 +40248,17 @@ int64_t tisp_ae_set_hardware_param(uint32_t channel)
              (horizontal_offset << 16) |
              (vertical_count << 12) | vertical_offset;
 
-    horizontal_step = ((*(uint16_t *)(state + 8548) + 1) >> 1) -
-                      horizontal_offset;
-    if (horizontal_count)
-        horizontal_step /= horizontal_count;
+    /* stock 0x2214c: signed step (sra + subu + div), negative when the
+     * offset is past the half width; the unsigned divide gave a huge step */
+    horizontal_step = (uint32_t)(((int32_t)((*(uint16_t *)(state + 8548) + 1) >> 1) -
+                                  (int32_t)horizontal_offset) /
+                                 (int32_t)(horizontal_count ? horizontal_count : 1));
     for (i = 0; i < horizontal_count && i < 15; ++i)
         *(uint16_t *)(state + 8700 + i * 2) = horizontal_step;
 
-    vertical_step = ((*(uint16_t *)(state + 8550) + 1) >> 1) -
-                    vertical_offset;
-    if (vertical_count)
-        vertical_step /= vertical_count;
+    vertical_step = (uint32_t)(((int32_t)((*(uint16_t *)(state + 8550) + 1) >> 1) -
+                                (int32_t)vertical_offset) /
+                               (int32_t)(vertical_count ? vertical_count : 1));
     for (i = 0; i < vertical_count && i < 15; ++i)
         *(uint16_t *)(state + 8730 + i * 2) = vertical_step;
 
@@ -65962,15 +65968,15 @@ int32_t tisp_bcsh_ct_update(uint32_t channel, uint32_t x, uint32_t ct, uint32_t 
 }
 
 /* OEM: tisp_bcsh_wdr_en */
+/*
+ * Stock 4bf4e6fb 0x5e00c (tisp_s_wdr_en, WDR tisp_init): the same body as
+ * tisp_bcsh_dn_params_refresh (rebuild at the last CT/EV after the WDR bank
+ * copy).  #189: the old lift stored 1 at address 335; ours runs the named
+ * context through t41_bcsh_update (#1364).
+ */
 int32_t tisp_bcsh_wdr_en(uint32_t channel, uint32_t enable)
 {
-    /* #189: the lifted body indexed `ivdc_threshold_line` as if it were the bcsh_info slot table (bcsh_info is one scalar here)
-     * and stored `1` at (*slot + 335) = address 335 (kernel oops), and called the BCSH interpolators without their
-     * (ev/ct, flag) arguments.  Only a WDR-sensor tisp_init reaches it; keep the neutral BCSH state like
-     * tisp_bcsh_dn_params_refresh does until the bcsh_info slot table exists as a real object. */
-    (void)channel;
-    (void)enable;
-    return 0;
+    return tisp_bcsh_dn_params_refresh(channel, enable);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e064 origin=fragment_seed original=tisp_bcsh_dn_params_refresh */
@@ -71695,10 +71701,10 @@ int32_t tisp_ccm_ct_update(uint32_t a0, uint32_t a1, uint32_t a2)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065ed8 origin=fragment_seed original=tisp_ccm_wdr_en */
+/* Stock 4bf4e6fb 0x65f18: the same body as tisp_ccm_dn_params_refresh (#1364). */
 int32_t tisp_ccm_wdr_en(uint32_t channel)
 {
-    (void)channel;
-    return 0;
+    return tisp_ccm_dn_params_refresh(channel);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065f70 origin=fragment_seed original=tisp_ccm_dn_params_refresh */
@@ -75567,7 +75573,7 @@ int32_t tisp_s_wdr_en(uint32_t a0, uint32_t a1, uint32_t a2)
 	tisp_gamma_wdr_en(ch, en);
 	tisp_mdns_wdr_en(ch, en);
 	tisp_lce_wdr_en(ch, en);
-	tisp_defog_wdr_en(ch, en);
+	t41_dfg_wdr_en(ch, en);	/* #1364: the live defog (vendor instructions), like tisp_init */
 	system_reg_write(0x20, 0xc7ff1000);				/* 0x6cc00..0x6cc0c */
 	tisp_adr_linear_switch(ch, en);
 	tisp_dpc_wdr_en(ch, en);
@@ -75894,6 +75900,35 @@ static void t41_vae_antiflick_read(const u32 *info, u32 *mode, u32 *freq)
 	*freq = *(const u32 *)(const void *)(bank + 1652) & 0xffU;
 }
 /* T41-VAE-ANTIFLICK-END */
+
+/*
+ * #1364: the AE and defog part of the stock day/night event (4bf4e6fb
+ * tisp_day_or_night_event 0x6ba10, suppressed event 18 here), run by the
+ * AE frame worker after the bank worker copied the new bank:
+ * api_ae_dn_par_refresh = tisp_ae_set_hardware_param + deflicker table
+ * (vendor instructions, as #1259) + ae_cache +1281 (the next AE frame
+ * re-derives limits/EV lists/targets from the new bank), then
+ * tisp_defog_dn_params_refresh(ch, mode, tisp_par_info words 0 and 1).
+ */
+static unsigned int t41_dn_frame_count;
+module_param(t41_dn_frame_count, uint, 0444);
+static void t41_vae_dn_poll(unsigned char *cache)
+{
+	const uint32_t *par = (const uint32_t *)(const void *)tisp_par_info_storage;
+	u32 frame[8] __aligned(8) = { 0 };
+	u32 p;
+
+	if (!READ_ONCE(t41_dn_frame_pending))
+		return;
+	p = xchg(&t41_dn_frame_pending, 0);
+	if (!(p & BIT(31)))
+		return;
+	tisp_ae_set_hardware_param(0);
+	vae_tisp_ae_clac_deflicker_cfg(0, 0, 0, 0, (u32)(uintptr_t)frame);
+	cache[1281] = 1;
+	t41_dfg_dn_params_refresh(0, p & 1, par[0], par[1]);
+	t41_dn_frame_count++;
+}
 
 /* frame worker (t41_vae_calc_process), channel 0, live AE */
 static void t41_vae_antiflick_poll(u32 *info, unsigned char *cache)
