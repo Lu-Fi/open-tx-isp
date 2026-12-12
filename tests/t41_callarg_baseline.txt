@@ -113,7 +113,6 @@ argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
 argc tisp_ae_ev_alloc_calc fix_point_mult2_64 1/6
 argc tisp_ae_ev_alloc_calc fix_point_mult3_64 1/8
 argc tisp_ae_face_get tisp_ae_api_get_faceae 1/2
-argc tisp_ae_face_set tisp_ae_sepc_area 1/2
 argc tisp_ae_get_bv fix_point_mult3 1/8
 argc tisp_ae_sepc_area tisp_ae_roi_point 1/5
 argc tisp_af_alogrithm fix_point_mult2_32 1/3
@@ -194,7 +193,6 @@ argc tisp_bcsh_wdr_en tisp_bcsh_interp_by_ct 1/4
 argc tisp_bcsh_wdr_en tisp_bcsh_interp_by_ev 1/5
 argc tisp_blc_ae_write_dgain tisp_max 2/4
 argc tisp_blc_again_update tisp_blc_ag_interp 1/2
-argc tisp_blc_api_set tisp_blc_ag_interp 1/2
 argc tisp_ccm_api_set tisp_ccm_interp_by_ev 1/5
 argc tisp_ccm_ct_update tisp_ccm_interp_by_ct 1/3
 argc tisp_ccm_dn_params_refresh tisp_ccm_interp_by_ct 1/3
@@ -248,9 +246,6 @@ argc tisp_get_antiflicker_step api_ae_get_antiflicker_step 1/3
 argc tisp_gib_a_gain_update tisp_gib_interp_by_again 1/3
 argc tisp_gib_ae_write_dgain system_reg_write 1/2
 argc tisp_gib_ae_write_dgain tisp_max 2/4
-argc tisp_gib_api_set_blc tisp_gib_interp_by_again 1/3
-argc tisp_hldc_set_attr tisp_hldc_calc_para 4/7
-argc tisp_hldc_set_attr tisp_hldc_calc_para 4/7
 argc tisp_lce_clr_ram system_reg_write 1/2
 argc tisp_lce_clr_ram system_reg_write 1/2
 argc tisp_lce_get_data system_reg_write 1/2
@@ -298,7 +293,6 @@ argc tisp_msca_params_update tisp_msca_curve_calc 2/4
 argc tisp_msca_params_update tisp_msca_para_calc 1/3
 argc tisp_msca_params_update tisp_msca_para_calc 2/3
 argc tisp_msca_params_update tisp_msca_para_calc 2/3
-argc tisp_msca_ram_write system_reg_write 1/2
 argc tisp_msca_scaling_algorithm system_reg_write 1/2
 argc tisp_msca_set_line system_reg_write 1/2
 argc tisp_msca_set_line system_reg_write 1/2
@@ -312,7 +306,6 @@ argc tisp_s_ae_scence_attr tisp_ae_api_set_scene_par 1/2
 argc tisp_s_ae_weight_attr api_ae_set_weight 1/2
 argc tisp_s_autozoom_control tisp_msca_crop_api 1/2
 argc tisp_s_awb_attr tisp_awb_set_mode 1/2
-argc tisp_s_awb_ct_trend_offset tisp_awb_api_set_ct_trend_offset 1/2
 argc tisp_s_awb_weight_attr tisp_awb_set_weight 1/2
 argc tisp_s_ccm_attr tisp_bcsh_api_set_ccm 1/2
 argc tisp_s_ccm_attr tisp_ccm_api_set 1/2
@@ -348,7 +341,6 @@ argc tisp_tmo_ram_reg_refresh system_reg_write 1/2
 argc tisp_tmo_ram_reg_refresh system_reg_write 1/2
 argc tisp_top_write_bypass system_reg_write 1/2
 argc tisp_top_write_bypass tisp_bypass_update 1/2
-argc tisp_tstp_mark2_func system_reg_write 1/2
 argc tisp_vic_ctrl_ioctl vic_mdma_enable 3/7
 argc tisp_vic_ctrl_ioctl vic_mdma_enable 4/7
 argc tisp_vic_mmap private_remap_pfn_range 4/5
@@ -940,25 +932,6 @@ scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 392
 scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 396
 scaled tisp_sdns_ref_reg_cfg system_reg_write s1 + 400
 scaled tisp_top_write_bypass system_reg_write s1 + 2284
-scaled tisp_tstp_mark1_func system_reg_write s2 + 100
-scaled tisp_tstp_mark1_func system_reg_write s2 + 104
-scaled tisp_tstp_mark1_func system_reg_write s2 + 108
-scaled tisp_tstp_mark1_func system_reg_write s2 + 112
-scaled tisp_tstp_mark1_func system_reg_write s2 + 116
-scaled tisp_tstp_mark1_func system_reg_write s2 + 120
-scaled tisp_tstp_mark1_func system_reg_write s2 + 124
-scaled tisp_tstp_mark1_func system_reg_write s2 + 128
-scaled tisp_tstp_mark1_func system_reg_write s2 + 132
-scaled tisp_tstp_mark1_func system_reg_write s2 + 136
-scaled tisp_tstp_mark1_func system_reg_write s2 + 140
-scaled tisp_tstp_mark1_func system_reg_write s2 + 80
-scaled tisp_tstp_mark1_func system_reg_write s2 + 84
-scaled tisp_tstp_mark1_func system_reg_write s2 + 88
-scaled tisp_tstp_mark1_func system_reg_write s2 + 92
-scaled tisp_tstp_mark1_func system_reg_write s2 + 96
-scaled tisp_tstp_mark2_func system_reg_write s1 + 160
-scaled tisp_tstp_mark2_func system_reg_write s1 + 164
-scaled tisp_tstp_mark2_func system_reg_write s1 + 48
 scaled tisp_vic_ctrl_ioctl private_wait_for_completion_timeout s0 + 432
 scaled tisp_vic_ctrl_ioctl private_wait_for_completion_timeout s0 + 432
 scaled tisp_ydns_intp tisp_simple_intp_int8 s4 + 102
