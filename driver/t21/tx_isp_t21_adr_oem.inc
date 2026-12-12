@@ -4891,6 +4891,13 @@ L_2c0c8:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
+/* openimp #1386: largest effect delay whose shifts stay inside the caches
+ * (ev/ad_cache[d + 1], ag/dg_cache[d]) */
+#define T21_AE_DELAY_MAX ((int32_t)(sizeof(oem_ev_cache) / 4 - 2 < sizeof(oem_ag_cache) / 4 - 1 ? \
+	sizeof(oem_ev_cache) / 4 - 2 : sizeof(oem_ag_cache) / 4 - 1))
+_Static_assert(sizeof(oem_ad_cache) == sizeof(oem_ev_cache) && sizeof(oem_dg_cache) == sizeof(oem_ag_cache),
+	       "T21 AE cache pairs differ in size (#1386)");
+
 /*
  * OEM tisp_ae_process_impl (vendor tx-isp-t21.ko 0x2c8e4), rewritten from
  * the vendor code (openimp #539, oracle-proven, not bit-exact).  Per AE
@@ -4906,7 +4913,9 @@ L_2c0c8:
  * on a change or when the AE is manual (tisp_ae_ctrls[0]).  The events'
  * unused words are zero (the stock left stack garbage there).
  * The stock indexes ev/ad_cache[d + 1] and ag/dg_cache[d]: in bounds for
- * d <= 8 (the vendor objects are 10 / 9 words).
+ * d <= 8 (the vendor objects are 10 / 9 words).  Beyond vendor (openimp
+ * #1386, user OK 2026-12-12): the cache index is clamped to
+ * 0..T21_AE_DELAY_MAX (from the cache sizes); EffectCount keeps the raw d.
  */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002c8e4 origin=oracle_rewrite original=tisp_ae_process_impl */
 static uint64_t L_tisp_ae_process_impl(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -4923,7 +4932,7 @@ static uint64_t L_tisp_ae_process_impl(uint32_t r_a0, uint32_t r_a1, uint32_t r_
 	uint32_t dg_reg[2] = { 0x4000400, 0x4000400 }, unity[2];
 	uint32_t stk[35] = { 0 };	/* o32 frame of Tiziano_ae_fpga / tisp_set_ag_func */
 	uint32_t ev[8] = { 0 };		/* tisp_event_push event: id word 2, value word 4 */
-	int32_t d, k;
+	int32_t raw_d, d, k;
 	uint32_t x;
 
 	(void)r_a0; (void)r_a1; (void)r_a2; (void)r_a3; (void)csp;
@@ -4981,7 +4990,8 @@ static uint64_t L_tisp_ae_process_impl(uint32_t r_a0, uint32_t r_a1, uint32_t r_
 	}
 
 	/* exposure history: slot 0 = this frame, slot d = the value that takes effect now */
-	d = (int32_t)T21_WORDS(_exp_parameter)[10];
+	raw_d = (int32_t)T21_WORDS(_exp_parameter)[10];
+	d = raw_d < 0 ? 0 : raw_d > T21_AE_DELAY_MAX ? T21_AE_DELAY_MAX : raw_d;	/* #1386 */
 	*frame = (uint32_t)d;
 	for (k = d; k >= 0; k--) {
 		ev_c[k + 1] = ev_c[k];
@@ -5006,7 +5016,7 @@ static uint64_t L_tisp_ae_process_impl(uint32_t r_a0, uint32_t r_a1, uint32_t r_
 			dg_c[k] = dg_c[0];
 		}
 	}
-	*count = d < 0 ? (uint32_t)d : 0;
+	*count = raw_d < 0 ? (uint32_t)raw_d : 0;
 
 	memcpy(_ae_result, _ae_reg, 16);
 	L_JZ_Isp_Ae_Dg2reg(qp, T21_VA(dg_reg), dg_c[*frame], T21_VA(unity), 0);

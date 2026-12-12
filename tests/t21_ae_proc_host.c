@@ -13,7 +13,17 @@
 #define T21_WORDS(obj) ((uint32_t *)(void *)(obj))
 #define T21_VA(obj) ((uint32_t)(uintptr_t)(obj))
 #define OBJ(n, sz) static unsigned char n[sz] __attribute__((aligned(4)));
-OBJ(ae_array_d, 128) OBJ(ae_array_m, 128) OBJ(ae_array_s, 128) OBJ(ae_array_ir, 128) OBJ(ae_array_dc, 128) OBJ(ae_array_sc, 128) OBJ(_ae_parameter, 128) OBJ(_ae_zone_weight, 128) OBJ(_exp_parameter, 128) OBJ(_ae_stat, 128) OBJ(_scene_roui_weight, 128) OBJ(_scene_roi_weight, 128) OBJ(_log2_lut, 128) OBJ(_weight_lut, 128) OBJ(_AePointPos, 128) OBJ(_ev_list, 128) OBJ(_lum_list, 128) OBJ(_at_list, 128) OBJ(_ae_result, 128) OBJ(_ae_reg, 128) OBJ(_ae_wm_q, 128) OBJ(_deflick_lut, 128) OBJ(_deflicker_para, 128) OBJ(ae_ev_step, 128) OBJ(ae_scene_mode_th, 128) OBJ(ae_stable_tol, 128) OBJ(ae_hist_ir_array, 128) OBJ(ae_hist_array, 128) OBJ(_scene_para, 128) OBJ(IspAeWmeanParam, 128) OBJ(IspAeTuneParam, 128) OBJ(tisp_ae_ctrls, 128) OBJ(oem_ev_cache, 128) OBJ(oem_ad_cache, 128) OBJ(oem_ag_cache, 128) OBJ(oem_dg_cache, 128) OBJ(oem_EffectFrame, 128) OBJ(oem_EffectCount, 128) OBJ(oem_expt_first_frame, 128) 
+OBJ(ae_array_d, 128) OBJ(ae_array_m, 128) OBJ(ae_array_s, 128) OBJ(ae_array_ir, 128) OBJ(ae_array_dc, 128) OBJ(ae_array_sc, 128) OBJ(_ae_parameter, 128) OBJ(_ae_zone_weight, 128) OBJ(_exp_parameter, 128) OBJ(_ae_stat, 128) OBJ(_scene_roui_weight, 128) OBJ(_scene_roi_weight, 128) OBJ(_log2_lut, 128) OBJ(_weight_lut, 128) OBJ(_AePointPos, 128) OBJ(_ev_list, 128) OBJ(_lum_list, 128) OBJ(_at_list, 128) OBJ(_ae_result, 128) OBJ(_ae_reg, 128) OBJ(_ae_wm_q, 128) OBJ(_deflick_lut, 128) OBJ(_deflicker_para, 128) OBJ(ae_ev_step, 128) OBJ(ae_scene_mode_th, 128) OBJ(ae_stable_tol, 128) OBJ(ae_hist_ir_array, 128) OBJ(ae_hist_array, 128) OBJ(_scene_para, 128) OBJ(IspAeWmeanParam, 128) OBJ(IspAeTuneParam, 128) OBJ(tisp_ae_ctrls, 128) OBJ(oem_EffectFrame, 128) OBJ(oem_EffectCount, 128) OBJ(oem_expt_first_frame, 128) 
+/* the four exposure caches at their real sizes (10 / 10 / 9 / 9 words) between canary words: --oob reports
+ * stores past their ends (openimp #1386) */
+#define CAN 8
+static struct { uint32_t c0[CAN]; unsigned char ev[40]; uint32_t c1[CAN]; unsigned char ad[40]; uint32_t c2[CAN];
+	unsigned char ag[36]; uint32_t c3[CAN]; unsigned char dg[36]; uint32_t c4[CAN]; } G __attribute__((aligned(4)));
+#define oem_ev_cache G.ev
+#define oem_ad_cache G.ad
+#define oem_ag_cache G.ag
+#define oem_dg_cache G.dg
+static uint32_t *const canary[] = { G.c0, G.c1, G.c2, G.c3, G.c4 };
 static int32_t _nodes_num;
 static uintptr_t ae_compensation, total_gain_old, total_gain_new, again_old, again_new;
 #define N(x) { #x, x, sizeof(x) }
@@ -85,8 +95,13 @@ int main(int argc, char **argv)
 	char *stack = mmap(0, 1 << 20, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
 	uint32_t q, v[4], x;
 
-	(void)argv;
+	int oob = argc > 1 && !strcmp(argv[1], "--oob");
+	unsigned c, i;
+
 	while (rd(&q, 1)) {
+		for (c = 0; c < 5; c++)
+			for (i = 0; i < CAN; i++)
+				canary[c][i] = 0xa5a5a500u + c * CAN + i;
 		T21_WORDS(_AePointPos)[0] = q;
 		rd(&T21_WORDS(_exp_parameter)[10], 1); rd(oem_expt_first_frame, 1); rd(&x, 1); rd(_ae_reg, 4);
 		rd(oem_ev_cache, 10); rd(oem_ad_cache, 10); rd(oem_ag_cache, 9); rd(oem_dg_cache, 9);
@@ -104,7 +119,13 @@ int main(int argc, char **argv)
 		v[0] = total_gain_old; v[1] = total_gain_new; v[2] = again_old; v[3] = again_new;
 		words(&v[0], 1, 0); words(&v[1], 1, 0); words(&v[2], 1, 0); words(&v[3], 1, 0);
 		strcat(out, log_);
-		if (argc > 1) puts(out);
+		for (c = 0; c < 5; c++)
+			for (i = 0; i < CAN; i++)
+				if (canary[c][i] != 0xa5a5a500u + c * CAN + i) {
+					printf("OOB: store past a cache end (canary %u word %u, d %d)\n", c, i, (int)T21_WORDS(_exp_parameter)[10]);
+					return 1;
+				}
+		if (argc > 1 && !oob) puts(out);
 		else printf("%08lx\n", crc32(0, (const unsigned char *)out, strlen(out)));
 	}
 	return 0;
