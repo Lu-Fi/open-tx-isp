@@ -1,7 +1,8 @@
 #!/bin/sh
 # openimp #539 (de-lift worker Z5): the rewritten T23 subsection (LD_subsection with LD_subsection_map in
 # driver/t23/tx_isp_t23_adr_oem.inc) matches the vendor tx-isp-t23.ko 0x2a5fc on the states of t23_subsec_cases.py
-# (the nine ADR section points from four map / inverse-curve rounds, the 4091..4094 tail).  t23_subsec_vendor.crc =
+# (the nine ADR section points from four map / inverse-curve rounds, the 4091..4094 tail) and clamps the bin index
+# (openimp #1391, beyond vendor) on the states of t23_subsec_skip.txt.  t23_subsec_vendor.crc =
 # frozen vendor results (tools/ko_emu/oracle_t23_subsec.py --freeze, which also proves the compiled MIPS object against
 # the vendor in Unicorn with every vendor instruction run).  --mutate: the guard must fail.
 set -e
@@ -22,7 +23,14 @@ PY
 	gcc -O1 -w -fwrapv -no-pie -I$T -o $T/h t23_subsec_host.c -lz
 	$T/h < $T/cases.txt > $T/got.txt
 	cmp -s $T/got.txt t23_subsec_vendor.crc || { echo "FAIL: T23 subsection differs from the vendor ($(diff $T/got.txt t23_subsec_vendor.crc | grep -c '^<') states)"; return 1; }
-	echo "t23_subsec: PASS ($(wc -l < t23_subsec_vendor.crc) states)"
+	# openimp #1391 (beyond vendor): the states where the stock reads outside the bins, twice (bins at the end /
+	# the start of a page between PROT_NONE pages): the clamped index must not fault
+	python3 t23_subsec_cases.py 2000 539 > $T/all.txt
+	awk 'NR == FNR { k[$1 + 1] = 1; next } FNR in k' t23_subsec_skip.txt $T/all.txt > $T/skip.txt
+	cat $T/skip.txt $T/skip.txt > $T/skip2.txt
+	$T/h guard < $T/skip2.txt > $T/g.txt 2>/dev/null && [ "$(wc -l < $T/g.txt)" = "$(wc -l < $T/skip2.txt)" ] ||
+		{ echo "FAIL: T23 subsection differs from the vendor guard: bin index not clamped (#1391)"; return 1; }
+	echo "t23_subsec: PASS ($(wc -l < t23_subsec_vendor.crc) states, $(wc -l < $T/skip.txt) out-of-bins states clamped)"
 }
 if [ "$1" = "--mutate" ]; then
 	# the unmutated source must pass first: a crashing harness "kills" every mutant (Z5 2026-12-12)

@@ -15735,8 +15735,9 @@ L_13b48:
  * out[4], out[2], out[1], out[3]; out[5..7] = out[4] + 1..3 (4091..4094 when
  * out[4] + 3 reaches 4095).  Arguments as stock: a0 = out, a1 = gain, a2 =
  * knot_x, a3 = knot_y (int16, 129), stack: bins (512), scale, q (`qs`, with
- * the stock's fixed +512 rounding), the map q, mode.  Bin indices are not
- * range-checked (like the vendor).  Returns out[8].
+ * the stock's fixed +512 rounding), the map q, mode.  Beyond vendor (openimp
+ * #1391, user OK 2026-12-12): the bin index is clamped to 0..511 (the stock
+ * reads outside the bins for a negative section point).  Returns out[8].
  */
 static int32_t t23_ld_div(uint32_t q, uint32_t a, uint32_t b);
 
@@ -15762,6 +15763,14 @@ static int32_t t23_ld_inv(const int16_t *x, const int16_t *y, int32_t v, uint32_
 	return y[128];
 }
 
+/* openimp #1391 safety guard (beyond vendor, user OK 2026-12-12): the stock
+ * does not range-check its bin index; clamp it to the 512 bins */
+#define T23_LD_NBINS 512
+static int32_t t23_ld_bin_idx(int32_t idx)
+{
+	return idx < 0 ? 0 : idx > T23_LD_NBINS - 1 ? T23_LD_NBINS - 1 : idx;
+}
+
 static noinline uint64_t LD_subsection(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
 {
 	const uint32_t *arg = (const uint32_t *)(uintptr_t)csp;	/* o32 stack words */
@@ -15773,7 +15782,7 @@ static noinline uint64_t LD_subsection(uint32_t r_a0, uint32_t r_a1, uint32_t r_
 	uint32_t stk[10] = { 0 };	/* subsection_map o32 frame */
 	int32_t m1, m2, m3, m4, b, o8;
 #define T23_LD_MAP(v, base) (int32_t)(uint32_t)LD_subsection_map((uint32_t)(v), (uint32_t)(base), r_a1, r_a2, (uint32_t)(uintptr_t)stk)
-#define T23_LD_BIN(o) bins[t23_ld_rnd((uint32_t)t23_ld_div(qs, (uint32_t)(o) << qs, sc), qs)]
+#define T23_LD_BIN(o) bins[t23_ld_bin_idx(t23_ld_rnd((uint32_t)t23_ld_div(qs, (uint32_t)(o) << qs, sc), qs))]
 
 	stk[4] = r_a3;
 	stk[5] = arg[4];

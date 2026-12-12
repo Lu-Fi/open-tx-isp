@@ -19,3 +19,5 @@ s/out\[3\] = t23_ld_inv(knot_y, knot_x, m4, qs);/out[3] = t23_ld_inv(knot_y, kno
 s/out\[6\] = (int32_t)((uint32_t)out\[4\] + 2);/out[6] = (int32_t)((uint32_t)out[4] + 3);/
 s/if (!(out\[7\] < 4095)) {/if (!(out[7] < 4000)) {/
 s/out\[5\] = 4092;/out[5] = 4091;/
+s/return idx < 0 ? 0 : idx > T23_LD_NBINS - 1 ? T23_LD_NBINS - 1 : idx;/return idx;/
+s/return idx < 0 ? 0 : idx > T23_LD_NBINS - 1 ? T23_LD_NBINS - 1 : idx;/return idx < 0 ? 0 : idx > T23_LD_NBINS ? T23_LD_NBINS : idx;/

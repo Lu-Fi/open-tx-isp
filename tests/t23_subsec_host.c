@@ -3,7 +3,8 @@
  * t23_subsec_cases.py, runs the function with fix_point_div_32 / fix_point_mult2_32 as C models of the vendor code
  * (bins inside the ext() window of the cases) and prints the crc32 of the canonical result text (out[0..11] and v0
  * in hex, like tools/ko_emu/oracle_t23_subsec.py).  Built -no-pie and run on a stack mapped below 4 GiB: the OEM
- * layer passes 32-bit addresses (also of its stack frames). */
+ * layer passes 32-bit addresses (also of its stack frames).  argv[1] = "guard" (openimp #1391): the 512 bins sit
+ * between PROT_NONE pages (alternately at the end / the start of their page), so any read outside them faults. */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -49,7 +50,7 @@ static uint64_t LD_subsection_map(uint32_t, uint32_t, uint32_t, uint32_t, uint32
 #include "t23_subsec.inc"
 static int16_t kx[130], ky[130];
 static uint32_t win[2 * EXT + 512];
-static uint32_t cspw[9], outw[12];
+static uint32_t cspw[9], outw[12], *bp;
 static uint32_t c[7], v0;
 static ucontext_t uc_main, uc_fn;
 static void tramp(void)
@@ -58,25 +59,32 @@ static void tramp(void)
 				     (uint32_t)(uintptr_t)cspw);
 }
 static int rd(uint32_t *w) { return scanf("%u", w) == 1; }
-int main(void)
+int main(int argc, char **argv)
 {
 	char *stack = mmap(0, 1 << 20, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
 	uint32_t w;
+	int guard = argc > 1 && !strcmp(argv[1], "guard"), n = 0;
+	char *g = mmap(0, 4 * 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
 	char t[512];
 	int i;
 
 	for (i = 0; i < 2 * EXT + 512; i++)
 		win[i] = (uint32_t)(((uint64_t)i * 2654435761u) >> 7) & 0xfff;
-	for (;;) {
+	if (guard) {
+		mprotect(g, 4096, PROT_NONE);
+		mprotect(g + 3 * 4096, 4096, PROT_NONE);
+	}
+	for (;; n++) {
+		bp = !guard ? &win[EXT] : (uint32_t *)(void *)(n & 1 ? g + 3 * 4096 - 2048 : g + 4096);
 		for (i = 0; i < 7; i++)
 			if (!rd(&c[i])) return 0;
 		kx[0] = (int16_t)c[5];
 		ky[0] = (int16_t)c[6];
 		for (i = 0; i < 129; i++) { rd(&w); kx[i + 1] = (int16_t)w; }
 		for (i = 0; i < 129; i++) { rd(&w); ky[i + 1] = (int16_t)w; }
-		for (i = 0; i < 512; i++) rd(&win[EXT + i]);
+		for (i = 0; i < 512; i++) rd(&bp[i]);
 		for (i = 0; i < 12; i++) outw[i] = 0x5a5a0000u + i;
-		cspw[4] = (uint32_t)(uintptr_t)&win[EXT]; cspw[5] = c[1]; cspw[6] = c[2]; cspw[7] = c[3]; cspw[8] = c[4];
+		cspw[4] = (uint32_t)(uintptr_t)bp; cspw[5] = c[1]; cspw[6] = c[2]; cspw[7] = c[3]; cspw[8] = c[4];
 		getcontext(&uc_fn); uc_fn.uc_stack.ss_sp = stack; uc_fn.uc_stack.ss_size = 1 << 20; uc_fn.uc_link = &uc_main;
 		makecontext(&uc_fn, tramp, 0); swapcontext(&uc_main, &uc_fn);
 		t[0] = 0;
