@@ -217,7 +217,6 @@ void t32_tunctl_ae_attached(void)
 	memcpy(af, t32_tc[0].antiflick, sizeof(af));
 	t32_tc_af_live(0, 0, af);
 }
-#endif
 T32_TC_PAIR(coefft_wb, coefft_wb)
 #ifndef TX_ISP_T33
 T32_TC_PAIR(mscaler_mask_block_attr, mask)
