@@ -10,6 +10,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T41 #1361: the dead lifted `tiziano_adr_read_data` (no caller; lost 17 of 18 vendor `ext` masks) is removed.
 - T41 #1363: `tx_isp_video_link_destroy` (vendor 0x13b40) is readable C and vendor-equal again: the lift always tore down link configuration 3 (lost `movz`), so a close or `TX_ISP_VIDEO_LINK_DESTROY` of link 0 left the links and the configured flag in place; now `direct_mode ? 3 : link`, signed loop, error other than -515 returned like the vendor. Guard: tests/t41_link_destroy_1363_host.sh (20000 random cases against a model of the vendor instructions; 3 mutations caught).
 - T40 #1366: `fs_slake_module` (vendor 0x104f4) is readable C and returns -EINVAL for a NULL / error-pointer frame source like the vendor (the lift returned 0). Guard: tests/t40_fs_slake_1366_host.sh (model of the vendor instructions, 3 mutations caught).
+- T40 #1368: `tisp_gamma_strength_transform` (vendor 0x48750, the default path with isr_oem_hw_refresh=0) now uses the Unicorn-proven `t40_gamma_strength_lut` (tests/t40_gamma_ev_host.sh, 0 differences vs the vendor instructions): the lift lost the `negu` of the ramp step (step 8192 for every strength), read the curve one entry ahead and returned 0 instead of 1 for a custom curve. Device check of the gamma LUT is owed (T40).
+- T40 readable, bit-exact: `tisp_ae_init_par_calc`, `tisp_ae_main_init`, `tisp_awb_algo_handle`.
 - T41 `tisp_ae_roi_point`: the lifted fallback (no vendor AE) is written as what it compiles to (ROI report + -1; the lift compares the address of `ae_cache` with 0). Bit-exact SAME.
 
 ## 2026-12-12: T23 manual AE is cleared only by a new ISP session (openimp #749, user decision "only the previous run")

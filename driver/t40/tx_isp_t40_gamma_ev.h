@@ -63,7 +63,7 @@ static int t40_gamma_interp_by_ev(const uint32_t *node, const uint8_t *str, uint
 
 /* OEM tisp_gamma_strength_transform: out[i] = round((curve[i] * k + i * (8192 - 32 k)) / 256), k = s + s / 128,
  * i.e. curve blended with the 32 * i ramp; out[128] = 4095.  32-bit arithmetic like the OEM (mul / addu). */
-static void t40_gamma_strength_lut(const uint16_t *curve, uint32_t s, uint16_t *out)
+static inline __attribute__((always_inline)) void t40_gamma_strength_lut(const uint16_t *curve, uint32_t s, uint16_t *out)
 {
 	uint32_t k = (s >> 7) + s, step = 8192U - (k << 5), acc = 0, v;
 	unsigned int i;

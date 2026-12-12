@@ -78301,83 +78301,83 @@ int32_t tisp_gamma_get_wlut_times(uint32_t sensor, uint32_t *wlut_times)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000486c0 origin=fragment_seed original=tisp_gamma_strength_transform */
 int32_t tisp_gamma_strength_transform(uint32_t a0)
 {
+    /* Vendor 0x48750: blend the gamma curve with the 32 * i ramp by the strength word (t40_gamma_strength_lut,
+     * proven against the vendor instructions by tests/t40_gamma_ev_host.sh).  ctx = gamma ctx of channel a0:
+     * offset 4 -> block whose word at offset 4 points at the source curve, offset 8 -> write LUT (word 0 =
+     * strength, 129 u16 from offset 4), offset 16 -> state (byte 5 = custom curve: nothing to do, return 1).
+     * #1368: the lift lost the negu of the step, read the curve one entry ahead and returned 0 for a custom
+     * curve. */
+    uint8_t *ctx, *lut;
+
     if (regtrace_isr_oem_hw_refresh) { return t40_writer_gamma_run(a0, 0); }
-
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uintptr_t a1 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uintptr_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
-
-    v0 = ((char *)&gamma_para);
-
-    v1 = *(uint32_t *)(T40_GAMMA_CTX_BASE + ((uintptr_t)a0 << 2));   /* T40-ZEROBASE: gamma ctx of channel a0 */
-    if (!regtrace_is_kernel_ptr((void *)(uintptr_t)v1)) return 0;
-    a0 = 1;
-    v0 = *(uint32_t *)((char *)v1 + 16);
-    a1 = *(uint8_t *)((char *)v0 + 5);
-
-    if (a1 == a0) { goto tisp_gamma_strength_transform0xec; }
-
-    s1 = *(uint32_t *)((char *)v1 + 8);
-    s6 = (uintptr_t)&tisp_round_int64;
-    s4 = 0;
-    v0 = *(uint32_t *)((char *)s1 + 0);
-    s2 = s1 + 4;
-    s7 = s1 + 260;
-    s3 = (uintptr_t)v0 >> 7;
-    s3 = (uintptr_t)s3 + (uintptr_t)v0;
-    v0 = *(uint32_t *)((char *)v1 + 4);
-
-    s0 = (uintptr_t)s0 << 5;
-    s5 = *(uint32_t *)((char *)v0 + 4);
-    s0 = s0 + 8192;
-
-    do {
-        s2 = s2 + 2;
-        s5 = s5 + 2;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)(((*(uint16_t *)((char *)(s5) + 0)) * (uintptr_t)s3) + (uintptr_t)s4, 0, 8);
-
-        *(uint16_t *)((char *)s2 + -2) = v0;
-
-        s4 = (uintptr_t)s4 + (uintptr_t)s0;
-    } while (LIFT_UNLIKELY(s2 != s7));
-
-    v0 = 4095;
-
-    *(uint16_t *)((char *)s1 + 260) = v0;
-    s7 = local_30;
-    s6 = local_2c;
-    s5 = local_28;
-    s4 = local_24;
-    s3 = local_20;
-    s2 = local_1c;
-    s1 = local_18;
-    s0 = local_14;
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_gamma_strength_transform0xec:
-
-    v0 = 1;
-
+    ctx = (uint8_t *)(uintptr_t)*(uint32_t *)(T40_GAMMA_CTX_BASE + ((uintptr_t)a0 << 2));   /* T40-ZEROBASE */
+    if (!regtrace_is_kernel_ptr((void *)ctx)) return 0;
+    if (((uint8_t *)(uintptr_t)*(uint32_t *)(ctx + 16))[5] == 1)
+        return 1;
+    lut = (uint8_t *)(uintptr_t)*(uint32_t *)(ctx + 8);
+    t40_gamma_strength_lut((const uint16_t *)(uintptr_t)*(uint32_t *)(*(uint32_t *)(ctx + 4) + 4),
+                           *(uint32_t *)lut, (uint16_t *)(lut + 4));
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000487b4 origin=fragment_seed original=tisp_gamma_interp_by_ev */
 int64_t tisp_gamma_interp_by_ev(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
