@@ -51,6 +51,7 @@
 #include "tx_isp_t32_txsctrl.h"
 #include "tx_isp_t32_txgctrl.h"
 #include "tx_isp_t32_stats.h"
+#include "tx_isp_t32_iq.h"
 #include "tx_isp_t32_aemath.h"
 #include "tx_isp_t32_log2.h"
 #include "tx_isp_t32_api_get.h"
@@ -164,12 +165,16 @@ static u32 tb_log_n;
 static struct task_struct *tb_replayer;	/* the replay calls the ops: they do not record */
 
 /* an op whose words are all rewritten by its next set */
-static bool tb_rec_full(u32 op, const u8 *d)
+static bool tb_rec_full(u32 op, u32 n, const u8 *d)
 {
 	if (op == TBR_AE_SCENE)		/* modes A / B, EV start: 0 = unchanged */
 		return t32_ld32(d, 0) && t32_ld32(d, 8) && t32_ld32(d, 24);
 	if (op == TBR_AE_EXPR)		/* word 1 = 1: every exposure value at once */
 		return t32_ld32(d, 4) == 1;
+	if (op == TBR_AE_WEIGHT)	/* a table is written only with its selector 1 */
+		return t32_ld32(d, 0) == 1 && t32_ld32(d, 4) == 1;
+	if (op == TBR_AE_EXPLIST)	/* flag != 1 writes only the enable word */
+		return n == 1;
 	return true;
 }
 
@@ -191,7 +196,7 @@ static void tb_rec(u32 op, u32 ch, u32 n, const void *buf, u32 len)
 	if (!d)
 		return;
 	mutex_lock(&tb_log_lock);
-	if (tb_rec_full(op, d))
+	if (tb_rec_full(op, n, d))
 		for (i = 0; i < tb_log_n; i++)
 			if (tb_log[i].op == op && tb_log[i].ch == ch)
 				tb_rec_drop(i--);
@@ -238,6 +243,100 @@ void t32_tunblk_open(void)
 	mutex_unlock(&tb_log_lock);
 }
 
+/*
+ * Getters before the first attach (openimp #1358).  The vendor answers from
+ * its context, which lib_tisp_init builds per sensor session (tisp_ae_init
+ * 0x2e2c0 / tisp_awb_init 0x38e4c copy the IQ bin sections into the tune
+ * blocks, as t32_pf_attach_ae / t33_aec_attach / t32_awbc_attach here) and
+ * every set changes at once.  Without the context here: the getters that
+ * read only the tune block (AWB weight, CT trend offset, AE weight; the AE
+ * weight selectors start at 0 as in tisp_ae_init) run on the bin section,
+ * then this session's recorded sets go on top.  Run state and statistics
+ * getters stay zero (no frame yet).
+ */
+static const u8 *tb_bin_sec(u32 idx, u32 need)
+{
+	const u8 *bin;
+	u32 bytes, off, len = 0;
+
+	if (t32_core_iq_bin(&bin, &bytes))
+		return NULL;
+	off = t32_iq_section(bin, bytes, idx, &len);	/* T33_SEC_AE / _AWB are the same indices */
+	return off && len >= need ? bin + off : NULL;
+}
+
+/* the last recorded set of op on ch (tb_log_lock held) */
+static const struct tb_rec *tb_rec_last(u32 op, u32 ch)
+{
+	u32 i;
+
+	for (i = tb_log_n; i--; )
+		if (tb_log[i].op == op && tb_log[i].ch == ch)
+			return &tb_log[i];
+	return NULL;
+}
+
+static int tb_pre_awb_weight(u32 ch, u8 *out)
+{
+	struct t32_awb_ctx c = { .tune = (u8 *)tb_bin_sec(T32_IQ_SEC_AWB, T32_AWB_T_WEIGHT + 1024) };
+	const struct tb_rec *r;
+
+	if (c.tune)
+		t32_awb_get_weight(&c, out);
+	else
+		memset(out, 0, 1024);
+	mutex_lock(&tb_log_lock);
+	r = tb_rec_last(TBR_AWB_WEIGHT, ch);
+	if (r)
+		memcpy(out, r->d, 1024);	/* tisp_awb_set_weight / _get_weight: same 1024 bytes */
+	mutex_unlock(&tb_log_lock);
+	return 0;
+}
+
+static int tb_pre_awb_ct_trend(u32 ch, u8 *out)
+{
+	struct t32_awb_ctx c = { .tune = (u8 *)tb_bin_sec(T32_IQ_SEC_AWB, T32_AWB_T_CTTR_A + 8) };
+	const struct tb_rec *r;
+
+	if (c.tune)
+		t32_awb_api_get_ct_trend_offset(&c, out);
+	else
+		memset(out, 0, 28);
+	mutex_lock(&tb_log_lock);
+	r = tb_rec_last(TBR_AWB_CTTREND, ch);
+	if (r)
+		memcpy(out, r->d, 28);		/* u16 0 / 2, six words 4 .. 24: read back as set */
+	mutex_unlock(&tb_log_lock);
+	return 0;
+}
+
+static int tb_pre_ae_weight(u32 ch, u8 *out)
+{
+	u8 wsel[2] = { 0, 0 };
+	struct t32_aea_ctx c = { .tune = (u8 *)tb_bin_sec(T32_IQ_SEC_AE, T32_AEA_T_W1 + T32_AEA_W_N), .wsel = wsel };
+	u32 i;
+
+	if (c.tune)
+		t32_aea_get_weight(&c, out);
+	else
+		memset(out, 0, 458);
+	mutex_lock(&tb_log_lock);
+	for (i = 0; i < tb_log_n; i++) {	/* api_ae_set_weight in order */
+		const u8 *d = tb_log[i].d;
+
+		if (tb_log[i].op != TBR_AE_WEIGHT || tb_log[i].ch != ch)
+			continue;
+		t32_wr32(out, 0, (u8)t32_ld32(d, 0));
+		t32_wr32(out, 4, (u8)t32_ld32(d, 4));
+		if (t32_ld32(d, 0) == 1)
+			memcpy(out + 8, d + 8, T32_AEA_W_N);
+		if (t32_ld32(d, 4) == 1)
+			memcpy(out + 233, d + 233, T32_AEA_W_N);
+	}
+	mutex_unlock(&tb_log_lock);
+	return 0;
+}
+
 /* AWB */
 static int tb_awb_get_attr(u32 ch, void *buf)
 {
@@ -249,7 +348,7 @@ static int tb_awb_get_attr(u32 ch, void *buf)
 
 static int tb_awb_get_weight(u32 ch, void *buf)
 {
-	TB_AWB(c, return tb_zero(buf, 1024))
+	TB_AWB(c, return tb_pre_awb_weight(ch, buf))
 	t32_awb_get_weight(&c, buf);
 	t32_awbc_api_put();
 	return 0;
@@ -281,7 +380,7 @@ static int tb_awb_get_global_statis(u32 ch, void *buf)
 
 static int tb_awb_get_ct_trend_offset(u32 ch, void *buf)
 {
-	TB_AWB(c, return tb_zero(buf, 28))
+	TB_AWB(c, return tb_pre_awb_ct_trend(ch, buf))
 	t32_awb_api_get_ct_trend_offset(&c, buf);
 	t32_awbc_api_put();
 	return 0;
@@ -424,7 +523,7 @@ int t32_tunblk_awb_face_get(u32 ch, void *buf) { return tb_awb_get_face(ch, buf)
 /* AE */
 static int tb_ae_get_weight(u32 ch, void *buf)
 {
-	TB_AE(c, return tb_zero(buf, 458))
+	TB_AE(c, return tb_pre_ae_weight(ch, buf))
 	t32_aea_get_weight(&c, buf);
 	t32_aec_api_put();
 	return 0;
