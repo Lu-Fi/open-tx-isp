@@ -845,6 +845,7 @@ static void t23_aelift_state_copy(bool save)
 static void t23_aelift_s_max_gain_locked(unsigned int slot,
 					 unsigned int flag_off, uint32_t value);
 static int t23_aelift_s_antiflick_locked(uint32_t hz);
+static bool t23_aelift_flicker_pend;	/* a set while the lift was not running (#1357) */
 static uint32_t t23_aelift_max_set[4];	/* value + 1 per slot, 0 = unset */
 
 static void t23_aelift_start(void)
@@ -921,10 +922,14 @@ static void t23_aelift_start(void)
 			t23_aelift_s_max_gain_locked(3U, 0x1cU,
 						     t23_aelift_max_set[3] - 1U);
 	}
-	/* an anti-flicker mode set before the lift ran (fresh start only) */
-	if (!ret && !resume && regtrace_t23_ae_flicker_mode)
+	/* an anti-flicker mode set before the lift ran: on a fresh start,
+	 * and any set (off too) made while the lift was stopped (#1357) */
+	if (!ret && ((!resume && regtrace_t23_ae_flicker_mode) || t23_aelift_flicker_pend))
 		t23_aelift_s_antiflick_locked(
-			regtrace_t23_ae_flicker_mode == 1U ? 50U : 60U);
+			regtrace_t23_ae_flicker_mode == 1U ? 50U :
+			regtrace_t23_ae_flicker_mode == 2U ? 60U : 0U);
+	if (!ret)
+		t23_aelift_flicker_pend = false;
 	/* an AE compensation set before the lift ran (it is stored only) */
 	if (!ret && regtrace_t23_source_ae_compensation != 128U)
 		T23_AELIFT_CALL(LA_tisp_ae_s_comp,
@@ -990,8 +995,10 @@ static int t23_aelift_s_antiflick_locked(uint32_t hz)
 		return -EINVAL;
 	if (hz)
 		t23_aelift_flicker_hz = hz;
-	if (!t23_aelift_ready)
+	if (!t23_aelift_ready) {
+		t23_aelift_flicker_pend = true;
 		return 0;	/* t23_aelift_start replays it */
+	}
 	memcpy(para, tparams + 0x13348, sizeof(para));
 	memcpy(ft, tparams + 0x13354, sizeof(ft));
 	para[0] = hz ? 1U : 0U;

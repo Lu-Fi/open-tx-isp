@@ -2394,6 +2394,8 @@ static noinline_for_stack void t33_tisp_init_ae(const u8 *bin, u32 bytes)
 	    t33_aec_attach(bin + off, len, width, height, t33_stat_va(t33_ae_stat_pages, 0),
 			   t33_stat_va(t33_ae_hist_pages, 0)))
 		isp_printf(1, "tx-isp-t33: per-frame AE not started\n");
+	else if (t33_ae_stat_pages && t33_ae_hist_pages)
+		t32_tunctl_ae_attached();	/* anti-flicker set before stream-on (#1357) */
 }
 
 /* a statistics buffer, uncached: the engines write by DMA */
