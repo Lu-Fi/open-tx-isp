@@ -36132,74 +36132,83 @@ pipo:
     return ((int64_t)(uint32_t)sentinel << 32) | (uint32_t)result;
 }
 
+/* Command words handled by the VIC core sub-device ioctl. */
+#define T40_VIC_CMD_SUBDEV_INIT       0x1000000U
+#define T40_VIC_CMD_SYNC_SENSOR_ATTR  0x1000001U
+#define T40_VIC_CMD_PIPO              0x3000009U
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000063e0 origin=fragment_seed original=vic_core_ops_ioctl */
-int32_t vic_core_ops_ioctl_1(uintptr_t a0, uint32_t a1, uintptr_t a2)
+int32_t vic_core_ops_ioctl_1(uintptr_t sd_addr, uint32_t command, uintptr_t arg_addr)
 {
-    uintptr_t a3 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    struct t40_vic_ioctl_subdev *sd = (struct t40_vic_ioctl_subdev *)sd_addr;
+    uintptr_t subdev_init_cmd = 0;
+    uintptr_t result = 0;
+    uintptr_t sentinel = 0;
+    uintptr_t arg = 0;
+    uintptr_t sync_cmd = 0;
 
-    a3 = 16777216;
-    v0 = a1;
-    a1 = a2;
-    a2 = a3 + 1;
+    subdev_init_cmd = T40_VIC_CMD_SUBDEV_INIT;
+    result = command;
+    arg = arg_addr;
+    sync_cmd = subdev_init_cmd + 1;
 
-    if (LIFT_LIKELY(v0 != a2)) {
+    if (LIFT_LIKELY(result != sync_cmd)) {
 
-        a2 = 0x3000009;
+        sync_cmd = T40_VIC_CMD_PIPO;
 
-        if (v0 == a2) { goto vic_core_ops_ioctl0x90; }
+        if (result == sync_cmd)
+            goto pipo;
 
-        if (v0 != a3) { goto vic_core_ops_ioctl0x80; }
+        if (result != subdev_init_cmd)
+            goto no_handler;
 
-        v0 = -19;
-        if (a0 == 0) { goto vic_core_ops_ioctl0x84; }
+        result = -ENODEV;
+        if (sd_addr == 0)
+            goto done;
 
-        v0 = *(uint32_t *)((char *)a0 + 252);
-
-        v0 = *(uint32_t *)((char *)(v0) + 0);
-        goto vic_core_ops_ioctl0x58;
-
+        result = (uintptr_t)sd->ops->core;
+        goto check_handler;
     }
-    v0 = -19;
-    if (a0 == 0) { goto vic_core_ops_ioctl0x84; }
 
-    v0 = *(uint32_t *)((char *)a0 + 252);
-    v0 = *(uint32_t *)((char *)v0 + 12);
+    result = -ENODEV;
+    if (sd_addr == 0)
+        goto done;
 
-vic_core_ops_ioctl0x58:
-    if (v0 == 0) { goto vic_core_ops_ioctl0x80; }
+    result = (uintptr_t)sd->ops->sensor;
 
-    v0 = *(uint32_t *)((char *)v0 + 4);
+check_handler:
+    if (result == 0)
+        goto no_handler;
 
-    if (v0 == 0) { goto vic_core_ops_ioctl0x80; }
+    /* The recovered body loads the callback but does not invoke it: the stock
+     * `jalr` after the load is absent from the lifted object.  Compare the
+     * loaded pointer with -ENOIOCTLCMD and return it unchanged. */
+    result = (uintptr_t)((struct t40_vic_ioctl_handler_ops *)result)->handler;
+    if (result == 0)
+        goto no_handler;
 
-    /* asm: 63a0:	0040f809 	jalr	v0 */
-    /* asm: 63a4:	00000000 	nop */
+    sentinel = -ENOIOCTLCMD;
 
-    v1 = -515;
+check_result:
+    if (result != sentinel)
+        goto return_result;
 
-vic_core_ops_ioctl0x78:
-    if (v0 != v1) { goto vic_core_ops_ioctl0x88; }
+no_handler:
+    result = 0;
 
-vic_core_ops_ioctl0x80:
-    v0 = 0;
+done:
+    return (int32_t)result;
 
-vic_core_ops_ioctl0x84:
-    return (int32_t)v0;
+return_result:
+    return (int32_t)result;
 
-vic_core_ops_ioctl0x88:
-    return (int32_t)v0;
+pipo:
+    result = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_subdev_pipo)(sd_addr, arg);
 
-vic_core_ops_ioctl0x90:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tx_isp_subdev_pipo)(a0, (uintptr_t)a1); /* #agg51: OEM 0x58b0 a1 = arg (the lift dropped it) */
+    sentinel = -ENOIOCTLCMD;
+    goto check_result;
 
-    v1 = -515;
-    goto vic_core_ops_ioctl0x78;
-
-    /* asm: 63dc:	00000000 	nop */
-
-    return (int32_t)v0;
+    return (int32_t)result;
 }
 
 /*
@@ -38506,55 +38515,61 @@ int64_t csi_sensor_ops_sync_sensor_attr(uint32_t csi_dev, uint32_t video)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000871c origin=model_output original=settle_time_cal */
-int32_t settle_time_cal(int32_t arg1) {
-    int32_t *result = 2;
+/*
+ * OEM settle_time_cal(mipi_clk): map the MIPI lane rate to the D-PHY
+ * settle-time value that csi_phy_start writes to the five PHY settle
+ * registers.  The OEM tests each rate window as an unsigned 32-bit
+ * difference to its lower bound, so rates below 80 also fall through to
+ * the final value 70.
+ */
+int32_t settle_time_cal(int32_t mipi_clk)
+{
+    uint32_t settle = 2;
 
-    if (arg1 - 0x50u >= 0x1eu) {
-        result = 3;
+    if ((uint32_t)mipi_clk - 80U >= 30U) {
+        settle = 3;
 
-        if (arg1 - 0x6eu >= 0x28u) {
-            result = 6;
+        if ((uint32_t)mipi_clk - 110U >= 40U) {
+            settle = 6;
 
-            if (arg1 - 0x96u >= 0x96u) {
-                result = 0xb;
+            if ((uint32_t)mipi_clk - 150U >= 150U) {
+                settle = 11;
 
-                if (arg1 - 0x12cu >= 0x64u) {
-                    result = 0xe;
+                if ((uint32_t)mipi_clk - 300U >= 100U) {
+                    settle = 14;
 
-                    if (arg1 - 0x1f4u >= 0x64u) {
-                        result = 0x10;
+                    if ((uint32_t)mipi_clk - 500U >= 100U) {
+                        settle = 16;
 
-                        if (arg1 - 0x258u >= 0x64u) {
-                            result = 0x12;
+                        if ((uint32_t)mipi_clk - 600U >= 100U) {
+                            settle = 18;
 
-                            if (arg1 - 0x2bcu >= 0x64u) {
-                                result = 0x16;
+                            if ((uint32_t)mipi_clk - 700U >= 100U) {
+                                settle = 22;
 
-                                if (arg1 - 0x320u >= 0xc8u) {
-                                    result = 0x1e;
+                                if ((uint32_t)mipi_clk - 800U >= 200U) {
+                                    settle = 30;
 
-                                    if (arg1 - 0x3e8u >= 0xc8u) {
-                                        result = 0x23;
+                                    if ((uint32_t)mipi_clk - 1000U >= 200U) {
+                                        settle = 35;
 
-                                        if (arg1 - 0x4b0u >= 0xc8u) {
-                                            result = 0x2d;
+                                        if ((uint32_t)mipi_clk - 1200U >= 200U) {
+                                            settle = 45;
 
-                                            if (arg1 - 0x578u >= 0xc8u) {
-                                                result = 0x32;
+                                            if ((uint32_t)mipi_clk - 1400U >= 200U) {
+                                                settle = 50;
 
-                                                if (arg1 - 0x640u >= 0xc8u) {
-                                                    result = 0x37;
+                                                if ((uint32_t)mipi_clk - 1600U >= 200U) {
+                                                    settle = 55;
 
-                                                    if (arg1 - 0x708u >= 0xc8u) {
-                                                        result = 0x3c;
+                                                    if ((uint32_t)mipi_clk - 1800U >= 200U) {
+                                                        settle = 60;
 
-                                                        if (arg1 - 0x7d0u >= 0xc8u) {
-                                                            result = 0x41;
+                                                        if ((uint32_t)mipi_clk - 2000U >= 200U) {
+                                                            settle = 65;
 
-                                                            if (arg1 - 0x898u >= 0xc8u) {
-                                                                return 0x46;
-                                                            }
+                                                            if ((uint32_t)mipi_clk - 2200U >= 200U)
+                                                                return 70;
                                                         }
                                                     }
                                                 }
@@ -38570,7 +38585,7 @@ int32_t settle_time_cal(int32_t arg1) {
         }
     }
 
-    return result;
+    return (int32_t)settle;
 }
 
 /*
@@ -59225,7 +59240,8 @@ struct t40_ae_ori_words {
     uint32_t shift_ptr;    /* +4 */
     uint32_t res_8[1];
     uint32_t stat_cfg;    /* +12 */
-    uint32_t res_16[8];
+    uint32_t res_16[7];
+    uint32_t inter;    /* +44: intermediate AE state block (stMainAeInter/stSecAeInter) */
     uint32_t afl_tab;    /* +48 */
     uint32_t afl_cnt;    /* +52 */
     uint32_t res_56[2];
@@ -59245,7 +59261,9 @@ struct t40_ae_ori_words {
     uint32_t st1_w2;    /* +120 */
     uint32_t st1_w3;    /* +124 */
     uint32_t st1_w4;    /* +128 */
-    uint32_t res_132[5];
+    uint32_t res_132[1];
+    uint32_t zone_table;    /* +136: zone sample table, 15 u32 per row */
+    uint32_t res_140[3];
     uint32_t upd_152;    /* +152 */
     uint32_t res_156[1];
     uint32_t upd_160;    /* +160 */
@@ -59257,7 +59275,8 @@ struct t40_ae_ori_words {
     uint32_t upd_184;    /* +184 */
     uint32_t upd_188;    /* +188 */
     uint32_t upd_192;    /* +192 */
-    uint32_t res_196[20];
+    uint32_t res_196[19];
+    uint32_t mean_store;    /* +272: mean-update result word */
     uint32_t comp_ptr;    /* +276 */
     uint32_t res_280[1];
     uint32_t stat_tab;    /* +284 */
@@ -59269,6 +59288,22 @@ struct t40_ae_ori_words {
     uint32_t roi_w;    /* +336 */
     uint32_t zone_w_inv;    /* +340 */
     uint32_t zone_w;    /* +344 */
+};
+
+/* Geometry words of the AE statistics table (ctx->stat_tab): +2 rows, +6 columns. */
+struct t40_ae_zone_cfg {
+    uint16_t h0;
+    uint16_t rows;    /* +2 */
+    uint16_t h4;
+    uint16_t cols;    /* +6 */
+};
+
+/* Head of the AE intermediate state block (ctx->inter); word +8 is the divisor the
+ * mean update normalises the summed zone samples with. */
+struct t40_ae_inter_head {
+    uint32_t w0;
+    uint32_t w4;
+    uint32_t divisor;    /* +8 */
 };
 
 int64_t tisp_deflicker_expt(uint32_t bank, uintptr_t ori_addr)
@@ -81525,143 +81560,128 @@ int32_t tisp_lce_clear_stat_ram(uint32_t bank)
     return bank ? tisp_lce_clr_ram1() : tisp_lce_clr_ram0();
 }
 
+/* Main and second-sensor LCE LUT ports; each channel has an enable/ack word
+ * four bytes above its control register. */
+#define T40_LCE_MAIN_ENABLE     0xe080U
+#define T40_LCE_SECO_ENABLE     0xe180U
+#define T40_LCE_LUT_CTRL_OFFSET 0x1e0U
+#define T40_LCE_SECO_LUT_CTRL_OFFSET 0x1f0U
+#define T40_LCE_REG_BASE        0x50000U
+
+/* The stored table is 32 groups of 16 bytes; the stock writer starts one
+ * 32-bit word into it and sends the remaining 512 bytes in 4-word groups. */
+#define T40_LCE_LUT_GROUP       16U
+#define T40_LCE_LUT_GROUPS      32U
+#define T40_LCE_LUT_BYTES       (T40_LCE_LUT_GROUP * T40_LCE_LUT_GROUPS)
+#define T40_LCE_WORK_LUT        offsetof(struct t40_lce_work, lut)
+#define T40_LCE_WORK_BYTE(pos, off) (*(const uint8_t *)((uintptr_t)(pos) + (uintptr_t)(off)))
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004b628 origin=fragment_seed original=tisp_lce_write_all_reg */
-int32_t tisp_lce_write_all_reg(uint32_t a0)
+int32_t tisp_lce_write_all_reg(uint32_t channel)
 {
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uintptr_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t v0 = 0;
+    int32_t (*reg_write)(uint32_t, uint32_t) = system_reg_write;
+    uintptr_t save, lce, ctl, data, enable, done;
+    uintptr_t block, pos, end;
 
-    if (a0 != 0) { goto tisp_lce_write_all_reg0x114; }
+    if (channel != 0)
+        goto second_sensor;
 
-    v0 = (uintptr_t *)&lce_main_save_para;
-    s1 = *(uint32_t *)((char *)((char *)&lce_main_save_para));
-    s0 = 327680;
-    s4 = s0 + 484;
-    s3 = 57476;
-    s0 = s0 + 480;
-    a0 = 57472;
+    lce = T40_LCE_REG_BASE;
+    save = lce_main_save_para;
+    ctl = lce + T40_LCE_LUT_CTRL_OFFSET;
+    data = ctl + 4;
+    enable = T40_LCE_MAIN_ENABLE;
+    done = enable + 4;
+    goto write_lut;
 
-tisp_lce_write_all_reg0x4c:
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(a0, 1);
+second_sensor:
+    lce = T40_LCE_REG_BASE;
+    save = lce_seco_save_para;
+    ctl = lce + T40_LCE_SECO_LUT_CTRL_OFFSET;
+    data = ctl + 4;
+    enable = T40_LCE_SECO_ENABLE;
+    done = enable + 4;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s0, 257);
+write_lut:
+    reg_write(enable, 1);
+    reg_write(ctl, 0x101);
 
-    s7 = s1 + 512;
-    s8 = 16;
-    s5 = s1;
-
+    block = save;
+    end = block + T40_LCE_LUT_BYTES;
     do {
-        s6 = 0;
-
+        pos = block;
         do {
-            s6 = s6 + 4;
-            s5 = s5 + 4;
-            v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s4, ((*(uint8_t *)((char *)(s5) + 5943)) << 24) | ((*(uint8_t *)((char *)(s5) + 5942)) << 16) | (*(uint8_t *)((char *)(s5) + 5940)) | ((*(uint8_t *)((char *)(s5 + 4) + 5937)) << 8));
+            uint32_t value;
 
-        } while (LIFT_UNLIKELY(s6 != s8));
+            pos += 4;
+            value = ((uint32_t)T40_LCE_WORK_BYTE(pos, T40_LCE_WORK_LUT + 3) << 24)
+                  | ((uint32_t)T40_LCE_WORK_BYTE(pos, T40_LCE_WORK_LUT + 2) << 16)
+                  | (uint32_t)T40_LCE_WORK_BYTE(pos, T40_LCE_WORK_LUT)
+                  | ((uint32_t)T40_LCE_WORK_BYTE(pos + 4, T40_LCE_WORK_LUT - 3) << 8);
+            reg_write(data, value);
+        } while (pos != block + T40_LCE_LUT_GROUP);
+        block += T40_LCE_LUT_GROUP;
+    } while (block != end);
 
-        s1 = s1 + 16;
-
-        s5 = s1;
-    } while (LIFT_UNLIKELY(s7 != s1));
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s0, 8323072 + 258);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s3, 1);
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_lce_write_all_reg0x114:
-    s0 = 327680;
-    v0 = (uintptr_t *)&lce_seco_save_para;
-    s4 = s0 + 500;
-
-    s1 = *(uint32_t *)((char *)((char *)&lce_seco_save_para));
-    s0 = s0 + 496;
-    s3 = 57732;
-
-    a0 = 57728;
-    goto tisp_lce_write_all_reg0x4c;
-
+    reg_write(ctl, 0x7f0102);
+    reg_write(done, 1);
     return 0;
 }
 
+/*
+ * The lifted main-channel refresh tail zeroes the word that follows the
+ * per-channel refresh flags; the stock object reaches it through the flag
+ * base, so keep the recovered address as a named block.
+ */
+struct t40_lce_refresh_tail {
+    uint32_t refresh;                       /* lce_data_refresh_flag[0] */
+    uint8_t reserved[17288 - sizeof(uint32_t)];
+    uint32_t tail;                          /* frame/refresh word of the tail */
+};
+
+/*
+ * OEM tisp_lce_main_process: one LCE frame for the main sensor.  A changed
+ * WDR segment restarts the histogram pipeline with refresh mode 4, then the
+ * statistics RAMs are copied into the work area and the soft chain runs.
+ * Tisp_lce_soft has no return path in the recovered object, so the stock tail
+ * below the call only documents what the OEM does after a normal return.
+ */
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004b75c origin=fragment_seed original=tisp_lce_main_process */
 int32_t tisp_lce_main_process(void)
 {
-    uint32_t *a0 = 0;
-    uint32_t *a1 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t duan = (int32_t)*(uint32_t *)wdr_lce_para;
+    uint32_t saved_duan = t40_lce_wdr_duan;
 
-    v0 = (uintptr_t *)&wdr_lce_para;
+    duan >>= 7;
+    if (duan != saved_duan) {
+        struct t40_lce_par *par;
 
-    v0 = *(uint32_t *)((char *)((char *)&wdr_lce_para));
-    v1 = (int32_t *)&sclk_name;
-    a0 = (uintptr_t)t40_lce_wdr_duan;   /* #140: OEM lce_wdr_save_duan[0] (.data+0x2bfe4); the lift used &sclk_name - 16380 */
-    v0 = (uintptr_t *)((uintptr_t)v0 >> 7);
-    s3 = (uint32_t *)&lce_main_used_para;
-
-    s1 = (uintptr_t *)&lce_data_refresh_flag;
-    if (LIFT_LIKELY(v0 != a0)) {
-
-        t40_lce_wdr_duan = (uint32_t)(uintptr_t)v0;   /* #140: OEM lce_wdr_save_duan[0] */
-        v1 = *(uint32_t *)((char *)((char *)&lce_main_used_para));
-        a0 = 1;
-        a1 = *(uint16_t *)((char *)v1 + 302);
-
-        s2 = (uintptr_t *)&lce_main_save_para;
-        if (a1 != a0) { goto tisp_lce_main_process0x6c; }
-
-        a0 = *(uint16_t *)((char *)v1 + 304);
-
-        if (a0 != 0) { goto tisp_lce_main_process0x6c; }
-
-        *(uint16_t *)((char *)v1 + 306) = v0;
-        v0 = 4;
-        *(uint32_t *)((char *)((char *)&lce_data_refresh_flag)) = v0;
-
-    }
-    s2 = (uintptr_t *)&lce_main_save_para;
-
-tisp_lce_main_process0x6c:
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&lce_main_save_para))), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&lce_stat_ram_hist0))), 5760);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&lce_main_save_para))) + 5760), (void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&lce_stat_ram_sumy0))), 180);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)Tisp_lce_soft)(*(uint32_t *)((char *)((char *)&lce_main_used_para)), *(uint32_t *)((char *)((char *)&lce_main_save_para)), *(uint8_t *)((char *)((char *)&lce_data_refresh_flag)));
-
-    *(uint32_t *)((char *)s1 + 17288) = 0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_write_all_reg)(0);
-
-    v1 = (int32_t *)&lce_frm_num;
-
-    v0 = *(uint32_t *)((char *)((char *)&lce_frm_num));
-    a0 = 536805376;
-    a0 = (uintptr_t)a0 | 65535;
-    v0 = v0 + 1;
-
-    if (LIFT_LIKELY(v0 == a0)) {
-
-        v0 = 15;
-
+        t40_lce_wdr_duan = duan;
+        par = (struct t40_lce_par *)(uintptr_t)lce_main_used_para;
+        if (par->wdr[0] == 1 && par->wdr[1] == 0) {
+            par->wdr[2] = (uint16_t)duan;
+            lce_data_refresh_flag = 4;
+        }
     }
 
-    *(uint32_t *)((char *)((char *)&lce_frm_num)) = v0;
-    v0 = 0;
+    memcpy(((struct t40_lce_work *)(uintptr_t)lce_main_save_para)->hist,
+           (const void *)(uintptr_t)lce_stat_ram_hist0,
+           sizeof(((struct t40_lce_work *)0)->hist));
+    memcpy(((struct t40_lce_work *)(uintptr_t)lce_main_save_para)->sumy,
+           (const void *)(uintptr_t)lce_stat_ram_sumy0,
+           sizeof(((struct t40_lce_work *)0)->sumy));
 
+    (void)Tisp_lce_soft(lce_main_used_para, lce_main_save_para,
+                        *(const uint8_t *)&lce_data_refresh_flag);
+
+    /* normal-return tail (unreachable in the object) */
+    ((struct t40_lce_refresh_tail *)(void *)&lce_data_refresh_flag)->tail = 0;
+    (void)tisp_lce_write_all_reg(0);
+
+    duan = (uint32_t)lce_frm_num + 1;
+    if (duan == 0x1fffffffU)
+        duan = 15;
+    lce_frm_num = duan;
     return 0;
 }
 
@@ -100375,74 +100395,98 @@ tisp_tstp_mark1_func0x234:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
+/*
+ * OEM tisp_tstp_mark2_func: program the marker-2 registers of the selected
+ * TSTP channel.  The parameter block word is loaded through the _bss_data
+ * anchor (the two absolute words the lift recovered); the register base is
+ * (channel + 1536) << 8.  The three mark values are stored as overlapping
+ * whole words at halfword offsets: each following store overwrites the high
+ * half, so the visible value is the low halfword, exactly as in the
+ * recovered object (the word stores are kept, a halfword field would emit a
+ * different instruction).
+ */
+#define T40_TSTP_ANCHOR_MAIN  18932
+#define T40_TSTP_ANCHOR_SEC   18928
+#define T40_TSTP_W44          0x44
+#define T40_TSTP_W46          0x46
+#define T40_TSTP_W48          0x48
+#define T40_TSTP_W90          0x90
+#define T40_TSTP_W92          0x92
+#define T40_TSTP_W94          0x94
+#define T40_TSTP_W96          0x96
+#define T40_TSTP_W98          0x98
+#define T40_TSTP_REG_CTRL     0x30
+#define T40_TSTP_REG_W90      0xa0
+#define T40_TSTP_REG_W94      0xa4
+#define T40_TSTP_REG_MODE     0xa8
+#define T40_TSTP_MARK_WORD(ctx, off, v) \
+    (*(void **)((char *)(ctx) + (off)) = (void *)(v))
+
+/* Halfword fields of the TSTP parameter block used by mark2. */
+struct t40_tstp_mark2_ctx {
+    uint8_t pad_00[0x44];
+    uint16_t w44;
+    uint16_t w46;
+    uint16_t w48;
+    uint8_t pad_4a[0x90 - 0x4a];
+    uint16_t w90;
+    uint8_t pad_92[2];
+    uint16_t w94;
+    uint16_t w96;
+    uint16_t w98;
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006dd5c origin=model_output original=tisp_tstp_mark2_func */
-int32_t tisp_tstp_mark2_func(int32_t arg1, int32_t arg2, int16_t arg3, int16_t arg4, int16_t arg5, int16_t arg6, int16_t arg7)
+int32_t tisp_tstp_mark2_func(int32_t channel, int32_t enable, int16_t unused3, int16_t unused4,
+                             int16_t value_146, int16_t value_148, int16_t value_150)
 {
-    void *s0;
-    int32_t *s1;
-    unsigned int *v0;
-    unsigned int *a1;
-    void **bss_ptr;
-    
-    /* Save s0 on stack before branch (matching original) */
-    /* The original saves s0 at line 5, after the branch at line 4 */
-    
-    if (arg1 == 0) {
-        /* Load from .bss offset 18932 */
-        bss_ptr = (void **)(_bss_data + 18932);
-        s0 = *bss_ptr;
+    struct t40_tstp_mark2_ctx *ctx;
+    int32_t *regs;
+    unsigned int *value;
+    unsigned int *reg_value;
+    void **anchor;
+
+    if (channel == 0) {
+        anchor = (void **)(_bss_data + T40_TSTP_ANCHOR_MAIN);
+        ctx = *anchor;
     } else {
-        /* Load from .bss offset 18928 */
-        bss_ptr = (void **)(_bss_data + 18928);
-        s0 = *bss_ptr;
+        anchor = (void **)(_bss_data + T40_TSTP_ANCHOR_SEC);
+        ctx = *anchor;
     }
-    
-    if (s0 == NULL) {
+
+    if (ctx == NULL) {
         return -1;
     }
-    
-    /* Store arg2.w at offset 0x48 */
-    *(uint16_t *)(s0 + 0x48) = (uint16_t)arg2;
-    
-    /* Store arg5 at offset 0x92 */
-    *(void **)(s0 + 0x92) = (void *)arg5;
-    
-    /* Store arg6 at offset 0x94 */
-    *(void **)(s0 + 0x94) = (void *)arg6;
-    
-    /* Compute s1 = (arg1 + 0x600) << 8 */
-    s1 = (arg1 + 1536) << 8;
-    
-    /* Store arg7 at offset 0x96 */
-    *(void **)(s0 + 0x96) = (void *)arg7;
-    
-    /* Load from offset 0x44, zero-extend, store at 0x98 */
-    v0 = *(uint16_t *)(s0 + 0x44);
-    *(uint16_t *)(s0 + 0x98) = (uint16_t)v0;
-    
-    /* Load from offset 0x46, zero-extend */
-    v0 = *(uint16_t *)(s0 + 0x46);
-    
-    /* Compute a1 for system_reg_write */
-    a1 = (arg2 << 8) & 0x100;
-    a1 = (uintptr_t)a1 | ((uintptr_t)v0 & 1);
-    a1 = (uintptr_t)a1 | (((uintptr_t)v0 << 4) & 0x10);
-    
-    /* First system_reg_write call */
-    system_reg_write(s1 + 0x30, a1);
-    
-    /* Second system_reg_write call */
-    v0 = *(uint16_t *)(s0 + 0x90);
-    system_reg_write(s1 + 0xa0, v0);
-    
-    /* Third system_reg_write call */
-    v0 = *(uint16_t *)(s0 + 0x94);
-    system_reg_write(s1 + 0xa4, v0);
-    
-    /* Fourth system_reg_write call */
-    v0 = *(uint16_t *)(s0 + 0x98);
-    system_reg_write((uintptr_t)s1 + 0xa8, (uintptr_t)v0 & 3);
-    
+
+    ctx->w48 = (uint16_t)enable;
+
+    T40_TSTP_MARK_WORD(ctx, T40_TSTP_W92, value_146);
+    T40_TSTP_MARK_WORD(ctx, T40_TSTP_W94, value_148);
+
+    regs = (int32_t *)((channel + 1536) << 8);
+
+    T40_TSTP_MARK_WORD(ctx, T40_TSTP_W96, value_150);
+
+    value = ctx->w44;
+    ctx->w98 = (uint16_t)value;
+
+    value = ctx->w46;
+
+    reg_value = (unsigned int *)((enable << 8) & 0x100);
+    reg_value = (unsigned int *)((uintptr_t)reg_value | ((uintptr_t)value & 1));
+    reg_value = (unsigned int *)((uintptr_t)reg_value | (((uintptr_t)value << 4) & 0x10));
+
+    system_reg_write(regs + T40_TSTP_REG_CTRL, reg_value);
+
+    value = ctx->w90;
+    system_reg_write(regs + T40_TSTP_REG_W90, value);
+
+    value = ctx->w94;
+    system_reg_write(regs + T40_TSTP_REG_W94, value);
+
+    value = ctx->w98;
+    system_reg_write((uintptr_t)regs + T40_TSTP_REG_MODE, (uintptr_t)value & 3);
+
     return 0;
 }
 
