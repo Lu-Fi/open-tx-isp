@@ -42,6 +42,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - T21: `driver/t21/tx_isp_t21_adr_oem.inc` passed 18 empty one-byte placeholders (`oem__LCnn`) as the isp_printf format of 28 lifted call sites (AE max again range, s_ctrl/g_ctrl failures, AE/AF weight and ROI errors, kmalloc failures, Hilight depress / weight get errors) and in its 30-entry vendor-address table, so every OEM-layer log printed an empty line. Each site and table entry now uses the vendor string at its own .rodata.str1.4 offset (`oem_str_<offset>`, vendor tx-isp-t21.ko 61a560d5; the placeholder names were ambiguous, e.g. LC1 stood for 0x7f8 and 0x216c, so every site was resolved through the LC symbol of its vendor function's relocation). Table sizes are the string lengths. Behaviour otherwise unchanged.
 - Guard: `tests/check_t21_oem_strings_1373.sh` (no placeholder left, every string defined, non-empty, used, table address/size consistent). T23 `ae_oem.inc` placeholders are left to the T23 OEM-layer work.
+## 2026-12-12: T40 AI statistics interrupt returns 1 like stock (openimp #1404)
+
+- T40 `tisp_ae_ai_main_interrupt_static` returns 1 (stock `li v0,1`); the caller ignores the value, so this is cosmetic. Evidence: binary oracle (`oracle_auto.py`, stock tx-isp-t40.ko) PROVEN, 4/4 mutants. Not device-tested.
+
 ## 2026-12-12: T40 tuning gets before the block init read the kept sets back (openimp #1360)
 
 - T40: a tuning get on the isp-m0 tuning ioctl between EnableTuning and the session's block init (first ch0 stream on) answers from the #1360 set log: the last set of the same id and channel is copied back, for the ids whose get struct is the set struct (face AWB / face AE 0x18, AE scene 0x34, gamma 264, WDR output mode and AE step 4, HLDC 10, WB coefficients 6, module ratio 128). Never-set ids keep the old answer (-ENODEV without the tuning object). This is read-after-write only, not the vendor's live context: the vendor builds AE/AWB at core init (`ispcore_core_ops_init` 0x8aad8 -> `tisp_main_init` 0x2ec88); the block init is not moved (decision 2026-12-12, same line as T32/T33).

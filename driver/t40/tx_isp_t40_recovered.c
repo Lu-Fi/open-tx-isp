@@ -55004,7 +55004,7 @@ int32_t tisp_ae_ai_main_interrupt_static(void)
     (void)system_reg_read(0x19070);   /* AI statistics word 4 */
     (void)system_reg_read(0x19074);   /* AI statistics word 5 */
 
-    return 0;
+    return 1;   /* OEM li v0,1 (openimp #1404) */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000213e8 origin=fragment_seed original=tisp_ae_ai_sec_interrupt_static */
