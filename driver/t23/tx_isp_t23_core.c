@@ -42464,13 +42464,13 @@ static int32_t sensor_init(uintptr_t ctrl_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010394 origin=model_output original=sensor_early_init */
-int32_t sensor_early_init(uint32_t arg1) {
-    int32_t *result = -22;
+int32_t sensor_early_init(uint32_t core) {
+    int32_t result = -EINVAL;
 
-    if (arg1 != 0) {
+    if (core != 0) {
         result = 0;
         if (ispcore == 0) {
-            ispcore = arg1;
+            ispcore = core;
         }
     }
 
@@ -48481,11 +48481,11 @@ static int32_t tisp_code_destroy_tuning_node(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001cf80 origin=model_output original=system_reg_write_gib */
-int32_t system_reg_write_gib(int32_t arg1, int32_t arg2, int32_t arg3) {
-    if (arg1 == 1)
+int32_t system_reg_write_gib(int32_t sync, int32_t reg, int32_t val) {
+    if (sync == 1)
         system_reg_write(0x1070, 1);
 
-    return system_reg_write(arg2, arg3);
+    return system_reg_write(reg, val);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d2e4 origin=fragment_seed original=tiziano_gib_lut_parameter */
@@ -60032,11 +60032,11 @@ int32_t tisp_s_defog_str_internal(uint32_t unused0, uintptr_t strength_ptr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003af20 origin=model_output original=system_reg_write_clm */
-int32_t system_reg_write_clm(int32_t arg1, int32_t arg2, int32_t arg3) {
-    if (arg1 == 1) {
+int32_t system_reg_write_clm(int32_t sync, int32_t reg, int32_t val) {
+    if (sync == 1) {
         system_reg_write(0x6800, 1);
     }
-    return system_reg_write(arg2, arg3);
+    return system_reg_write(reg, val);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003af7c origin=model_output original=clm_lut2reg */
@@ -60385,11 +60385,11 @@ static int32_t tisp_sdns_mv_seg_number_num_thres_cfg(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003bb7c origin=fragment_seed original=tisp_sdns_g_det_val_div_cfg */
 static int32_t tisp_sdns_g_det_val_div_cfg(void)
 {
-    uintptr_t *val0 = 0;
+    uint32_t hi = *(uint32_t *)&sdns_aa_mv_det_opt[0x18];
+    uint32_t lo = *(uint32_t *)&sdns_aa_mv_det_opt[0x14];
 
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(34840, ((*(uint32_t *)((char *)((char *)&sdns_aa_mv_det_opt + 0x18))) << 24) | (*(uint32_t *)((char *)((char *)&sdns_aa_mv_det_opt + 0x14))));
+    system_reg_write(0x8818, (hi << 24) | lo);
 
-    val0 = 0;
 
     return 0;
 }
@@ -72183,10 +72183,10 @@ static int32_t tisp_csccr_param_array_set(uint32_t unused, uintptr_t param_addr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004eb8c origin=model_output original=tisp_csccr_api_set */
-static int tisp_csccr_api_set(int32_t * arg1) {
+static int tisp_csccr_api_set(int32_t *attr) {
     *(uint8_t *)((char *)csccr_para_test + 0xa) = 2;
-    memcpy(data_ca658, arg1, 0xc);
-    tisp_csccr_para_refresh_by_mode(*arg1, 1, (uintptr_t)data_ca658);
+    memcpy(data_ca658, attr, 0xc);
+    tisp_csccr_para_refresh_by_mode(*attr, 1, (uintptr_t)data_ca658);
     tisp_csccr_sync_api_para(0);
     tisp_csccr_update_para();
     tisp_csccr_write_reg();
