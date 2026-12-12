@@ -112,7 +112,8 @@ def relocs(e, func):
             return None
         lo = fs['st_value']; hi = lo + fs['st_size']
         return [st.get_symbol(r['r_info_sym']) for r in rs.iter_relocations() if lo <= r['r_offset'] < hi]
-    return [st.get_symbol(r['r_info_sym']) for r in sec.iter_relocations()]
+    sy = _symlist(e)
+    return [sy[r['r_info_sym']] for r in sec.iter_relocations()]
 
 
 def _alias():
@@ -183,8 +184,9 @@ def _arg_override():
 
 
 ARGS = _arg_override()
-RUN_DEPTH = 3       # one-sided callees run natively up to this call depth ...
-RUN_MAX = 24        # ... and at most this many functions per side (openimp #1291)
+RUN_DEPTH = int(os.environ.get('SPECGEN_RUN_DEPTH', 6))   # one-sided callees run natively up to this call depth ...
+RUN_MAX = int(os.environ.get('SPECGEN_RUN_MAX', 64))       # ... and at most this many functions per side (openimp #1291;
+# 3/24 until 2026-12-12: the vendor's inlined tisp_*_api_* chains reach tisp_simple_intp_* / tisp_bcsh_* at depth 4-5)
 VSILENT = re.compile(r'^_*private_(mutex_(un)?lock\w*|spin_(un)?lock\w*|raw_spin_\w*|local_irq_\w*)$')   # vendor lock wrappers
 
 
@@ -214,7 +216,7 @@ def local_statics(oe, func):
     rs = oe.get_section_by_name('.rel.text.' + func)
     if rs is None:
         return []
-    ts = oe.get_section(rs['sh_info']); data = ts.data(); st = oe.get_section_by_name('.symtab'); syms = list(st.iter_symbols())
+    ts = oe.get_section(rs['sh_info']); data = ts.data(); syms = _symlist(oe)
     rel = {}; lohi = {}; pend = {}
     for r in rs.iter_relocations():
         rel.setdefault(r['r_offset'], []).append(r)
@@ -241,7 +243,7 @@ def local_statics(oe, func):
         simm = imm - 0x10000 if imm & 0x8000 else imm
         done = False
         for r in rel.get(off, []):
-            t = r['r_info_type']; s = st.get_symbol(r['r_info_sym'])
+            t = r['r_info_type']; s = syms[r['r_info_sym']]
             if s['st_info']['type'] != 'STT_SECTION':
                 continue
             if t == 5:
@@ -432,7 +434,7 @@ def vendor_dup_alias(ke, fs, name):
     #1222): return 'UNIQUE+0xOFF' for the instance the vendor function addresses through section-relative
     HI16/LO16 pairs, None when the name is unique or no instance is addressed."""
     import struct
-    st = ke.get_section_by_name('.symtab'); syms = [x for x in st.iter_symbols() if x.name]
+    syms = [x for x in _symlist(ke) if x.name]
     inst = [x for x in syms if x.name == name and x['st_info']['type'] == 'STT_OBJECT']
     if len(inst) < 2:
         return None
@@ -440,14 +442,13 @@ def vendor_dup_alias(ke, fs, name):
     if rs is None:
         return None
     lo, hi = fs['st_value'], fs['st_value'] + fs['st_size']; last_hi = {}; targets = set()
-    for r in sorted(rs.iter_relocations(), key=lambda r: r['r_offset']):
-        if not lo <= r['r_offset'] < hi or r['r_info_type'] not in (5, 6):
+    for ro, rt, sy in _rels_in(ke, rs, lo, hi):
+        if rt not in (5, 6):
             continue
-        sy = st.get_symbol(r['r_info_sym'])
         if sy['st_info']['type'] != 'STT_SECTION':
             continue
-        imm = struct.unpack_from('<I', code, r['r_offset'])[0] & 0xffff
-        if r['r_info_type'] == 5:
+        imm = struct.unpack_from('<I', code, ro)[0] & 0xffff
+        if rt == 5:
             last_hi[sy['st_shndx']] = imm
         elif sy['st_shndx'] in last_hi:
             targets.add((sy['st_shndx'], ((last_hi[sy['st_shndx']] << 16) + (imm - 0x10000 if imm & 0x8000 else imm)) & 0xffffffff))
@@ -465,15 +466,38 @@ def vendor_dup_alias(ke, fs, name):
     return '%s+0x%x' % (b.name, x['st_value'] - b['st_value'])
 
 
+_RC = {}
+
+
+def _symlist(e):
+    """all symbols of E's .symtab, parsed once per object (get_symbol re-parses on every call)"""
+    k = ('syms', id(e))
+    if k not in _RC:
+        _RC[k] = list(e.get_section_by_name('.symtab').iter_symbols())
+    return _RC[k]
+
+
+def _rels_in(e, rs, lo, hi):
+    """(r_offset, r_info_type, symbol) of relocation section RS with lo <= offset < hi; the section is parsed once
+    and kept sorted (the vendor module has one big .rel.text; it was re-read for every function, openimp #1291)"""
+    import bisect
+    k = ('rel', id(e), rs.name)
+    if k not in _RC:
+        sy = _symlist(e)
+        rows = sorted(((r['r_offset'], r['r_info_type'], r['r_info_sym']) for r in rs.iter_relocations()), key=lambda x: x[0])
+        _RC[k] = ([x[0] for x in rows], [(o, t, sy[i]) for o, t, i in rows])
+    offs, rows = _RC[k]
+    return rows[bisect.bisect_left(offs, lo):bisect.bisect_left(offs, hi)]
+
+
 def vendor_callees(ke, fs):
     """names the vendor function calls (R_MIPS_26 relocations of its .text range)"""
     sh = ke.get_section(fs['st_shndx']); rs = ke.get_section_by_name('.rel' + sh.name)
     st = ke.get_section_by_name('.symtab'); lo = fs['st_value']; hi = lo + fs['st_size']; out = set()
     if rs is None:
         return out
-    for r in rs.iter_relocations():
-        if lo <= r['r_offset'] < hi and r['r_info_type'] in (4, 5, 6):
-            s = st.get_symbol(r['r_info_sym'])
+    for _o, t, s in _rels_in(ke, rs, lo, hi):
+        if t in (4, 5, 6):
             if s.name and not s.name.startswith('$') and (s['st_info']['type'] == 'STT_FUNC' or s['st_shndx'] == 'SHN_UNDEF' and s['st_info']['type'] == 'STT_NOTYPE'):
                 out.add(s.name)
     return out
@@ -485,9 +509,8 @@ def vendor_objrefs(ke, fs):
     st = ke.get_section_by_name('.symtab'); lo = fs['st_value']; hi = lo + fs['st_size']; out = set()
     if rs is None:
         return out
-    for r in rs.iter_relocations():
-        if lo <= r['r_offset'] < hi and r['r_info_type'] in (5, 6):
-            s = st.get_symbol(r['r_info_sym'])
+    for _o, t, s in _rels_in(ke, rs, lo, hi):
+        if t in (5, 6):
             if s.name and s['st_info']['type'] == 'STT_OBJECT':
                 out.add(s.name)
     return out
@@ -495,8 +518,7 @@ def vendor_objrefs(ke, fs):
 
 def KERNEL_IMPORTS(ke):
     from elftools.elf.elffile import ELFFile
-    s = ke.get_section_by_name('.symtab')
-    return {x.name for x in s.iter_symbols() if x['st_shndx'] == 'SHN_UNDEF'}
+    return {x.name for x in _symlist(ke) if x['st_shndx'] == 'SHN_UNDEF'}
 
 
 MUT = [  # (regex, replacement) one token flips; applied to code outside strings/comments
