@@ -403,8 +403,23 @@ int t32_tx_os_tisp_s_ccm_attr(u32 ch, void *buf) { return t33_tisp_s_ccm_attr(ch
 #else
 int t32_tx_os_tisp_s_ccm_attr(u32 ch, void *buf) { return t32_tc_put(t32_tc[ch].ccm, buf, 40); }
 #endif
-int t32_tx_os_tisp_awb_face_set(u32 ch, void *buf) { return t32_tc_put(t32_tc[ch].face_awb, buf, 24); }
-int t32_tx_os_tisp_awb_face_get(u32 ch, void *buf) { return t32_tc_put(buf, t32_tc[ch].face_awb, 24); }
+/*
+ * tisp_awb_face_set / _get -> tisp_awb_api_set_face / _get_face on the live AWB
+ * (t32_tunblk_awb_face_*, openimp #1359); the copy answers the get while the T32
+ * AWB is not attached (the T33 get reads its awb_face_info table).
+ */
+int t32_tx_os_tisp_awb_face_set(u32 ch, void *buf)
+{
+	t32_tc_put(t32_tc[ch].face_awb, buf, 24);
+	t32_tunblk_awb_face_set(ch, buf);
+	return 0;
+}
+int t32_tx_os_tisp_awb_face_get(u32 ch, void *buf)
+{
+	if (!t32_tunblk_awb_face_get(ch, buf))
+		return 0;
+	return t32_tc_put(buf, t32_tc[ch].face_awb, 24);
+}
 /*
  * tisp_ae_face_set -> tisp_ae_sepc_area: { enable, x0, y0, x1, y1, target }; the target is
  * clamped to 10..200, tisp_ae_api_get_faceae returns the six words.  T32: on the live AE
@@ -876,6 +891,10 @@ void t32_tunctl_open(void)
 	t32_tc_af_pend = false;	/* a new session sets its own anti-flicker (#1355) */
 	t32_tc_face_pend = false;	/* ... face AE and AE / AWB block sets (#1358) */
 	t32_tunblk_open();
+#ifndef TX_ISP_T33
+	for (k = 0; k < T32_TC_CH; k++)	/* the face AWB of a new AWB context is clear (#1359) */
+		memset(t32_tc[k].face_awb, 0, sizeof(t32_tc[k].face_awb));
+#endif
 	for (k = 0; k < T32_TC_CH; k++) {
 		u32 *e = &t32_tc_isp[(16 + 32 * k) / 4];
 

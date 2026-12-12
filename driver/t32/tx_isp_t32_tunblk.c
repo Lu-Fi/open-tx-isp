@@ -66,6 +66,7 @@
 #ifdef TX_ISP_T33
 #define T33_ATTRAWB_STATIC
 #include "tx_isp_t33_attrAWB.h"
+#include "tx_isp_t33_r13G.h"
 #endif
 #pragma pop_macro("iounmap")
 #pragma pop_macro("ioremap")
@@ -144,7 +145,7 @@ static int tb_zero(void *buf, u32 n) { memset(buf, 0, n); return 0; }
  * word it just read (vendor), no user value.
  */
 enum tb_rop {
-	TBR_AWB_WEIGHT, TBR_AWB_CTTREND, TBR_AWB_MODE, TBR_AWB_START, TBR_AWB_FRZ, TBR_AWB_STATLOC,
+	TBR_AWB_WEIGHT, TBR_AWB_CTTREND, TBR_AWB_MODE, TBR_AWB_START, TBR_AWB_FRZ, TBR_AWB_STATLOC, TBR_AWB_FACE,
 	TBR_AE_FIRST, TBR_AE_WEIGHT = TBR_AE_FIRST, TBR_AE_EXPR, TBR_AE_SCENE, TBR_AE_EXPLIST,
 	TBR_AE_EVLIST, TBR_AE_ATLIST, TBR_AE_FACETUNE, TBR_AE_HISTBIN,
 };
@@ -338,6 +339,87 @@ static int tb_awb_set_statis_location(u32 ch, const u8 *loc)
 	t32_awbc_api_put();
 	return 0;
 }
+
+/*
+ * Face AWB (s_ctrl 0x14, IMP_ISP_Tuning_SetFaceAwb, openimp #1359).  The
+ * vendor wrappers tisp_awb_face_set / _get (T32 0xacee0 / 0xaceb8, T33
+ * 0xf9af8 / 0xf9ad0) call tisp_awb_api_set_face / _get_face and return 0,
+ * no ready check.  T32 tisp_awb_api_set_face (0x3be54): tisp_awb_face_pos
+ * (0x3b224: AWB window 0x160e0 / 0x160e4, system_reg_set_awb_trig(1) =
+ * 0x16010, the spec sampling flags) and the five words at sec + 0x1d470.
+ * T33 (0x3bc44): the same window through list 29 slots 37 / 38 and
+ * tispAwbRefresh, the words in the .bss table awb_face_info, which the get
+ * reads without the AWB context.  Recorded and replayed after the AWB attach.
+ */
+#ifdef TX_ISP_T33
+void t33_awb_list_slot(int slot, u32 v);		/* tx_isp_t32_hw.c: AWB list 29 slot */
+void t33_awb_list_refresh(void);			/* tx_isp_t32_hw.c: run list 29 at the next AWB irq */
+
+static u8 tb_awb_face_tab[3 * 20];	/* awb_face_info */
+static u8 tb_awb_face_cnt, tb_awb_face_refresh;	/* main_face_en_cnt, tispAwbRefresh */
+
+static void tb_awb_face_reg(u32 ch, u32 mod, u32 slot, u32 val) { t33_awb_list_slot(slot, val); }
+static void tb_awb_face_trig(u32 a, u32 b) { t33_awb_list_slot(1, 1); }	/* system_reg_set_awb_trig(1): list 29 slot 1 */
+
+static int tb_awb_set_face(u32 ch, const u8 *in)
+{
+	static const struct t33_awbm_ops o = { .reg_write = tb_awb_face_reg, .awb_trig = tb_awb_face_trig };
+	struct t32_awb_ctx c;
+	u32 info[2];
+
+	ch %= 3;
+	tb_rec(TBR_AWB_FACE, ch, 0, in, 20);
+	if (!t32_awbc_api_get(&c)) {
+		/* the table part of tisp_awb_api_set_face; the window follows with the replay */
+		memcpy(tb_awb_face_tab + 20 * ch, in + 4, 16);
+		memcpy(tb_awb_face_tab + 20 * ch + 16, in, 4);
+		return 0;
+	}
+	info[0] = 0;
+	info[1] = (u32)(unsigned long)c.sec;	/* awbInfo[ch] word 1: the run state */
+	t33_awbm_set_face(&o, ch, (const u8 *)info, tb_awb_face_tab, &tb_awb_face_cnt, &tb_awb_face_refresh, in);
+	if (tb_awb_face_refresh)
+		t33_awb_list_refresh();
+	tb_awb_face_refresh = 0;
+	t32_awbc_api_put();
+	return 0;
+}
+
+static int tb_awb_get_face(u32 ch, u8 *out)
+{
+	t33_awbm_get_face(tb_awb_face_tab, ch % 3, out);
+	return 0;
+}
+#else
+static void tb_awb_face_wr(void *p, u32 reg, u32 val) { t32_hw_wr(reg, val); }
+static void tb_awb_face_trig(void *p, u32 kind, u32 arg) { t32_hw_wr(T32_AWB_TRIG, 1); }	/* mode 1, cfgMode 0 */
+
+static void tb_awb_face_pos(void *priv, u32 ch, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5)
+{
+	t32_awb_face_pos(priv, a1, a2, a3, a4, a5, tb_awb_face_wr, tb_awb_face_trig, NULL);
+}
+
+/* -1 without the AWB context: the caller keeps its copy, the replay applies the set */
+static int tb_awb_set_face(u32 ch, const u8 *in)
+{
+	TB_AWB_R(c, return -1, tb_rec(TBR_AWB_FACE, ch, 0, in, 20))
+	t32_awb_api_set_face(&c, ch, in, tb_awb_face_pos, &c);
+	t32_awbc_api_put();
+	return 0;
+}
+
+/* -1 without the AWB context: the caller answers its copy of the last set */
+static int tb_awb_get_face(u32 ch, u8 *out)
+{
+	TB_AWB(c, return -1)
+	t32_awb_api_get_face(&c, out);
+	t32_awbc_api_put();
+	return 0;
+}
+#endif
+
+int t32_tunblk_awb_face_set(u32 ch, const void *buf) { return tb_awb_set_face(ch, buf); }
+int t32_tunblk_awb_face_get(u32 ch, void *buf) { return tb_awb_get_face(ch, buf); }
 
 /* AE */
 static int tb_ae_get_weight(u32 ch, void *buf)
@@ -549,6 +631,7 @@ void t32_tunblk_replay(bool ae)
 		case TBR_AWB_START: tb_awb_set_start(r->ch, r->d); break;
 		case TBR_AWB_FRZ: tb_awb_set_frz(r->ch, r->n); break;
 		case TBR_AWB_STATLOC: tb_awb_set_statis_location(r->ch, r->d); break;
+		case TBR_AWB_FACE: tb_awb_set_face(r->ch, r->d); break;
 		case TBR_AE_WEIGHT: tb_ae_set_weight(r->ch, r->d); break;
 		case TBR_AE_EXPR: tb_ae_set_exprinfo(r->ch, r->d); break;
 		case TBR_AE_SCENE: tb_ae_set_scene(r->ch, r->d); break;
