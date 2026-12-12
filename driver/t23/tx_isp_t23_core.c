@@ -79528,18 +79528,18 @@ static int32_t tisp_s_wb_ct(uint32_t unused0, uintptr_t ct_in)
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000664cc origin=model_output original=tisp_s_awb_cluster */
 int32_t __attribute__((__noinline__, __noclone__))
-tisp_s_awb_cluster(int32_t arg1,
-                   uint32_t arg2, uint32_t arg3, uint32_t arg4,
-                   uint32_t arg5, uint32_t arg6, uint32_t arg7,
-                   uint32_t arg8, uint32_t arg9, uint32_t arg10,
-                   uint32_t arg11)
+tisp_s_awb_cluster(int32_t unused_dev,
+                   uint32_t cluster_en, uint32_t tolerance_en, uint32_t tolerance_th,
+                   uint32_t awb_cluster0, uint32_t awb_cluster1, uint32_t awb_cluster2,
+                   uint32_t awb_cluster3, uint32_t awb_cluster4, uint32_t awb_cluster5,
+                   uint32_t awb_cluster6)
 {
     volatile uint32_t stack_args[7] = {
-        arg5, arg6, arg7, arg8, arg9, arg10, arg11,
+        awb_cluster0, awb_cluster1, awb_cluster2, awb_cluster3, awb_cluster4, awb_cluster5, awb_cluster6,
     };
 
     tisp_awb_set_cluster_awb_params(
-        arg1, arg2, arg3, arg4,
+        unused_dev, cluster_en, tolerance_en, tolerance_th,
         stack_args[0], stack_args[1], stack_args[2], stack_args[3],
         stack_args[4], stack_args[5], stack_args[6]);
     return 0;
