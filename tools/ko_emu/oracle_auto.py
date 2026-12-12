@@ -231,6 +231,11 @@ def main():
             r[7] = 'LOST_ASM=%d lift bug (openimp #1294); ' % lost_asm(r[0]) + r[7]
         if r[1] == 'EQUAL':
             d = int(r[6].split('/')[0]); r[1] = 'PROVEN' if d >= 1 and 'empty' not in r[7] else 'WEAK'
+            # every case faulted on both sides at the same place (--faultequal): only the code before the fault was
+            # compared, the rest of the function never ran: not a proof (openimp #1291, 15 of 28 T41 lifted 'PROVEN')
+            fm = re.search(r'faults=(\d+)', r[7])
+            if r[1] == 'PROVEN' and fm and int(fm.group(1)) >= int(r[2] or 0) > 0:
+                r[1] = 'WEAK'; r[7] += ' all cases fault (prefix only): not booked'
             # hand specs (#1173): a state spec that drives < 1/4 of the vendor branches both ways is a spec fault (e.g. a
             # byte flag packed at the wrong end of its word), not a proof
             if a.hand and r[1] == 'PROVEN' and str(r[3]).isdigit() and str(r[4]).isdigit() and int(r[4]) * 4 < int(r[3]):
