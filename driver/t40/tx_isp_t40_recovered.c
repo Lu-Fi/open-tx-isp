@@ -13549,10 +13549,13 @@ static int regtrace_isp_block_init_once(const char *where)
     return regtrace_isp_block_init_adr_ret;
 }
 
+static void t40_pset_replay(const char *where);
+
 static void regtrace_isp_block_init_workfn(struct work_struct *work)
 {
     (void)work;
     (void)regtrace_isp_block_init_once("frame-done-work");
+    t40_pset_replay("frame-done-work");   /* #1360: a block init that waited for the tuning blob */
 }
 
 static DECLARE_WORK(regtrace_isp_block_init_work,
@@ -13810,6 +13813,134 @@ struct regtrace_isp_m0_tuning_ctrl {
     uint32_t id;
     int32_t value;
 };
+
+/*
+ * openimp #1360: tuning sets made before the session's block init.  The vendor builds the AE / AWB
+ * contexts in tisp_main_init (vendor-tx-isp-t40.ko 0x2ec88: tisp_ae_main_init, tisp_awb_main_init)
+ * from ispcore_core_ops_init (0x8aad8), i.e. at the core init of EnableSensor, before EnableTuning;
+ * every later set writes into them at once (tx_isp_core_ops_s_ctrl, no ready check).  Here the block
+ * init runs at the first ch0 stream on of the session (regtrace_core_event_stream ->
+ * tisp_main_init -> regtrace_isp_block_init_once), so a set made between EnableTuning and the
+ * stream on was refused (-ENODEV) or rebuilt away by the AE / AWB init.  The sets of that window
+ * are kept in order (payload copied, up to T40_PSET_MAX bytes) and replayed through the same ioctl
+ * path after the block init (t40_pset_replay).  The antiflicker attribute and the running mode keep
+ * their own pending values, the sensor fps is applied at once.
+ */
+#define T40_PSET_N	32U
+#define T40_PSET_MAX	2048U
+struct t40_pset {
+    struct regtrace_isp_m0_tuning_ctrl c;
+    u32 len;		/* 0: value is a scalar */
+    u8 *d;
+};
+static DEFINE_MUTEX(t40_pset_lock);
+static struct t40_pset t40_pset_log[T40_PSET_N];
+static u32 t40_pset_n;
+static struct task_struct *t40_pset_replayer;
+static u32 t40_pset_rec_count, t40_pset_replay_count, t40_pset_replay_fail;
+static long regtrace_isp_m0_default_tuning_ioctl(unsigned int cmd, unsigned long arg);
+
+static bool t40_pset_wanted(const struct regtrace_isp_m0_tuning_ctrl *c)
+{
+    return c->dir == 0 && c->id != 0x08000026U &&
+           c->id != TX_ISP_TUNING_CMD_T41_RUNNING_MODE &&
+           c->id != TX_ISP_TUNING_CMD_T41_SENSOR_FPS &&
+           !READ_ONCE(regtrace_isp_block_init_ran) &&
+           READ_ONCE(t40_pset_replayer) != current;
+}
+
+static void t40_pset_drop(u32 i)
+{
+    kfree(t40_pset_log[i].d);
+    memmove(&t40_pset_log[i], &t40_pset_log[i + 1], (t40_pset_n - i - 1) * sizeof(t40_pset_log[0]));
+    t40_pset_n--;
+}
+
+/* keep one set of the window; the value word is a user pointer for the struct sets, else a scalar */
+static void t40_pset_record(const struct regtrace_isp_m0_tuning_ctrl *c)
+{
+    u8 *d = kmalloc(T40_PSET_MAX, GFP_KERNEL);
+    u32 len = 0, i;
+
+    if (!d)
+        return;
+    if (c->value) {
+        unsigned long left = copy_from_user(d, (const void __user *)(uintptr_t)(uint32_t)c->value, T40_PSET_MAX);
+
+        len = T40_PSET_MAX - (u32)left;	/* a struct at the end of a mapping: its bytes are in front */
+    }
+    if (!len) {
+        kfree(d);
+        d = NULL;
+    }
+    mutex_lock(&t40_pset_lock);
+    if (t40_pset_n == T40_PSET_N) {
+        /* full: the oldest set that a later set of the same control follows, else the oldest */
+        for (i = 0; i < t40_pset_n; i++) {
+            u32 k;
+
+            for (k = i + 1; k < t40_pset_n; k++)
+                if (t40_pset_log[k].c.id == t40_pset_log[i].c.id &&
+                    t40_pset_log[k].c.vinum == t40_pset_log[i].c.vinum)
+                    break;
+            if (k < t40_pset_n)
+                break;
+        }
+        t40_pset_drop(i < t40_pset_n ? i : 0);
+    }
+    t40_pset_log[t40_pset_n].c = *c;
+    t40_pset_log[t40_pset_n].len = len;
+    t40_pset_log[t40_pset_n].d = d;
+    t40_pset_n++;
+    t40_pset_rec_count++;
+    mutex_unlock(&t40_pset_lock);
+}
+
+static void t40_pset_clear(void)
+{
+    mutex_lock(&t40_pset_lock);
+    while (t40_pset_n)
+        t40_pset_drop(t40_pset_n - 1);
+    mutex_unlock(&t40_pset_lock);
+}
+
+/* after the block init of the session: the kept sets in order, through the tuning ioctl */
+static void t40_pset_replay(const char *where)
+{
+    static struct t40_pset log[T40_PSET_N];	/* serialised by t40_pset_replay_lock */
+    static DEFINE_MUTEX(t40_pset_replay_lock);
+    u32 n, i;
+
+    if (!READ_ONCE(regtrace_isp_block_init_ran))
+        return;
+    mutex_lock(&t40_pset_replay_lock);
+    mutex_lock(&t40_pset_lock);
+    n = t40_pset_n;
+    memcpy(log, t40_pset_log, n * sizeof(log[0]));
+    t40_pset_n = 0;
+    mutex_unlock(&t40_pset_lock);
+    for (i = 0; i < n; i++) {
+        struct regtrace_isp_m0_tuning_ctrl k = log[i].c;
+        mm_segment_t oldfs = get_fs();
+        long ret;
+
+        if (log[i].d)
+            k.value = (int32_t)(uintptr_t)log[i].d;
+        WRITE_ONCE(t40_pset_replayer, current);
+        set_fs(KERNEL_DS);
+        ret = regtrace_isp_m0_default_tuning_ioctl(REGTRACE_TISP_VIDIOC_DEFAULT_CMD_ISP_TUNING_T40_COMPAT,
+                                                   (unsigned long)(uintptr_t)&k);
+        set_fs(oldfs);
+        WRITE_ONCE(t40_pset_replayer, NULL);
+        t40_pset_replay_count++;
+        if (ret < 0)
+            t40_pset_replay_fail++;
+        printk(KERN_INFO "tx_isp_t40_recovered: #1360 replay where=%s id=0x%x vinum=%u len=%u ret=%ld\n",
+               where, log[i].c.id, log[i].c.vinum, log[i].len, ret);
+        kfree(log[i].d);
+    }
+    mutex_unlock(&t40_pset_replay_lock);
+}
 
 struct regtrace_tisp_control_compat {
     uint32_t id;
@@ -20652,6 +20783,7 @@ static int regtrace_tx_isp_release(struct inode *inode, struct file *file)
     if (atomic_dec_return(&regtrace_tx_isp_open_count) <= 0) {
         atomic_set(&regtrace_tx_isp_open_count, 0);
         regtrace_t40_pipe_session_end();   /* #1207: stop a parked pipeline before the core reset */
+        t40_pset_clear();   /* #1360: sets of a session without stream on end with it (vendor: next core init) */
         /*
          * openimp #1210: an ISP H/V flip ends with the session.  Vendor tx-isp-t40.ko 1.3.1
          * tisp_main_init (0x1e2f8, once per core init of the next session) calls Tzn_Msca_init_cfg
@@ -22095,6 +22227,7 @@ static long regtrace_isp_m0_default_tuning_ioctl(unsigned int cmd, unsigned long
     int32_t wire[2];
     int32_t value;
     long ret;
+    bool pset;
     static unsigned int log_count;
 
     if (copy_from_user(&ctrl, (const void __user *)(uintptr_t)arg, sizeof(ctrl))) {
@@ -22124,6 +22257,9 @@ static long regtrace_isp_m0_default_tuning_ioctl(unsigned int cmd, unsigned long
         }
     }
 
+    pset = t40_pset_wanted(&ctrl);   /* #1360: a set before the session's block init is kept */
+    if (pset)
+        t40_pset_record(&ctrl);
     core = regtrace_resolve_core_dev();
     tuning = regtrace_is_kernel_ptr((void *)core) ? regtrace_get_u32(core, 992) : 0;
     if (!regtrace_is_kernel_ptr((void *)tuning)) {
@@ -22155,6 +22291,8 @@ static long regtrace_isp_m0_default_tuning_ioctl(unsigned int cmd, unsigned long
             return 0;
         }
         { static unsigned int n; if (n++ < 8) printk(KERN_INFO "tx_isp_t40_recovered: isp-m0 tuning before tuning init: vinum=%u dir=%u id=0x%x -> ENODEV\n", ctrl.vinum, ctrl.dir, ctrl.id); }
+        if (pset)
+            return 0;   /* #1360: applied after the block init, like the vendor's set into its live context */
         return -ENODEV;
     }
 
@@ -25400,6 +25538,7 @@ static int regtrace_core_event_stream(void *pad_arg, int enable)
             if (channel == 0 && subret >= 0)
                 regtrace_t40_tisp_booted = true;
         }
+        t40_pset_replay("streamon");   /* #1360: the sets made before this block init */
 
         regtrace_core_event_state4_streaming(channel,
                                              "streamon-before-children");
