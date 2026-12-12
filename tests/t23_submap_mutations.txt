@@ -1,0 +1,17 @@
+s/best = 10000, sum = 0/best = 9999, sum = 0/
+s/if (d < best) {/if (d <= best) {/
+s/sum = (int32_t)i;/sum = (int32_t)i + 1;/
+s/count++;/count += 2;/
+s/if (sum <= 0)/if (sum < 0)/
+s/sum += (int32_t)i;/sum += (int32_t)i >> 1;/
+s/half = (int32_t)(1u << q) \/ 2;/half = (int32_t)(1u << q) \/ 4;/
+s/\* scale - 1);/* scale);/
+s/mapped = knot_y\[128\];/mapped = knot_y[127];/
+s/if (pos < knot_x\[i\]) {/if (pos < knot_x[i] + 8) {/
+s/uint32_t dx = (uint32_t)(knot_x\[i\] - knot_x\[(int32_t)i - 1\]) << q;/uint32_t dx = (uint32_t)(knot_x[i] - knot_x[(int32_t)i - 1]) << q >> 1;/
+s/((uint32_t)knot_x\[i\] - (uint32_t)pos) << q, 0, 0);/((uint32_t)knot_x[i] - (uint32_t)pos) << q >> 1, 0, 0);/
+s/if (mode != 1 \&\& (int32_t)base < mapped)/if (mode != 2 \&\& (int32_t)base < mapped)/
+s/if (mode != 1 \&\& (int32_t)base < mapped)/if (mode != 1 \&\& base < (uint32_t)mapped)/
+s/num = base \* 100;/num = base * 99;/
+s/num = ((uint32_t)mapped - base) \* gain + base \* 100;/num = ((uint32_t)mapped - base) * gain + base * 10;/
+s/half = (int32_t)(1u << out_q) \/ 2;/half = (int32_t)(1u << out_q) \/ 2 + 1;/
