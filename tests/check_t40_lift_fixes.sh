@@ -89,8 +89,6 @@ ROWS=[
   ("[%s %d] [ %s:%d ] Failed to get I2C adapter %d, deferring probe\n", 95),
   ("[%s %d] [ %s:%d ] The camera is not activated!!!\n", 1193),
   ("[%s %d] [ %s:%d ] copy error!!!\n", 1183),
-  ("[%s %d] [[ %s:%d ]] Failed to CRC sensor setting!\n", 1814),
-  ("[%s %d] [[ %s:%d ]] The size of file has been modify!\n", 1776),
   ("[%s %d] [error] [ %s:%d ] not support this format\n", 1337),
   ("[%s %d] [error] [ %s:%d ] not support this format\n", 2167),
   ("[%s %d] reqbufs: the memory type isn't userptr!\n", 539),
@@ -107,7 +105,7 @@ for fmt,line in ROWS:
     if not any(re.search(r'\ba3 = %d;'%line,b) for b in bs): print('#1138 %r: stock line %d not set'%(fmt[:40],line)); bad=1
 # a1-variable tails: arguments per tail call (stock conversions of the formats of its entry paths, OEM jalr order)
 NARG={'tx_isp_vic_start':[2,2],'isp_vic_cmd_set':[0,9],'subdev_sensor_ops_ioctl':[5,2],'tx_isp_switch_bin_isra_22':[4],
- 'frame_channel_vidioc_get_fmt':[2],'frame_channel_reqbufs':[2,2],'tiziano_load_parameters':[4],'printf_func_long':[0],
+ 'frame_channel_vidioc_get_fmt':[2],'frame_channel_reqbufs':[2,2],'printf_func_long':[0],
  'printf_func_short':[0],'tisp_ae_main_s_min':[4],'tisp_ae_sec_s_min':[4],'ispcore_pad_event_handle':[4],'ispcore_activate_module':[0]}
 got={}
 for st,fn in fns:

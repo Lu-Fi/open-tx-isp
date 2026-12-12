@@ -14,7 +14,7 @@ f=$d/tx_isp_t41_recovered.c
 [ -f "$f" ] || { echo "usage: $0 [--mutate] [driver/t41]" >&2; exit 2; }
 body() { awk -v h="$2" '$0 == h {p=1} p{print} p&&/^}/{exit}' "$1"; }
 check() {
-	b=$(body "$1" 'int32_t tisp_msca_init(uint32_t a0, uint32_t a1, uint32_t a2)' | sed -n '/REGTRACE_KERNEL_TREE_BUILD/,/^#else/p')
+	b=$(body "$1" 'int32_t tisp_msca_init(uint32_t a0, uint32_t a1, uint32_t a2)' )   # whole body: the lifted #else side is gone since #1293
 	echo "$b" | tr '\n' ' ' | grep -q 'msca_info = workspace;.*tisp_irsca_para_calc(a0);.*tisp_irsca_write_reg(a0);.*system_reg_write(0x0f0080, 0);' || { echo "check_t41_msca_irsca_1214: msca_init does not program the IR scaler like the vendor"; return 1; }
 	b=$(body "$1" 'int32_t tisp_msca_params_update(uint32_t ch)')
 	echo "$b" | grep -q 'return tisp_irsca_write_reg(ch);' || { echo "check_t41_msca_irsca_1214: params_update lost the irsca_write_reg tail call"; return 1; }
