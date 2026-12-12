@@ -182,7 +182,39 @@ int t33_aec_api_i9j(u32 ch, u32 which, void *buf);
 int t32_tx_os_tisp_s_antiflick(u32 ch, void *buf) { t33_aec_api_i9j(ch, 0, buf); return 0; }
 int t32_tx_os_tisp_g_antiflick(u32 ch, void *buf) { t33_aec_api_i9j(ch, 1, buf); return 0; }
 #else
-T32_TC_PAIR(antiflick, antiflick)
+/*
+ * T32: tisp_s_antiflick / tisp_g_antiflick on the live AE (t32_aec_antiflick, vendor 0xac258 /
+ * 0xac230, openimp #1355); this copy keeps the last set.  The streamer sets the anti-flicker
+ * before stream-on, where the vendor AE (tisp_init) already exists and this AE does not:
+ * t32_tunctl_ae_attached replays the set of this tuning session once the AE is attached.
+ */
+static bool t32_tc_af_pend;
+
+int t32_tx_os_tisp_s_antiflick(u32 ch, void *buf)
+{
+	t32_tc_put(t32_tc[ch].antiflick, buf, sizeof(t32_tc[ch].antiflick));
+	if (!ch)
+		t32_tc_af_pend = true;
+	t32_aec_antiflick(ch, 0, buf);
+	return 0;
+}
+
+int t32_tx_os_tisp_g_antiflick(u32 ch, void *buf)
+{
+	if (!t32_aec_antiflick(ch, 1, buf))
+		return 0;
+	return t32_tc_put(buf, t32_tc[ch].antiflick, sizeof(t32_tc[ch].antiflick));
+}
+
+void t32_tunctl_ae_attached(void)
+{
+	u8 af[8];
+
+	if (!READ_ONCE(t32_tc_af_pend))
+		return;
+	memcpy(af, t32_tc[0].antiflick, sizeof(af));
+	t32_aec_antiflick(0, 0, af);
+}
 #endif
 T32_TC_PAIR(coefft_wb, coefft_wb)
 #ifndef TX_ISP_T33
@@ -808,6 +840,9 @@ void t32_tunctl_open(void)
 	u32 k;
 
 	mutex_lock(&t32_tc_lock);
+#ifndef TX_ISP_T33
+	t32_tc_af_pend = false;	/* a new session sets its own anti-flicker (#1355) */
+#endif
 	for (k = 0; k < T32_TC_CH; k++) {
 		u32 *e = &t32_tc_isp[(16 + 32 * k) / 4];
 

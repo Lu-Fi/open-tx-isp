@@ -99,6 +99,7 @@ struct t32_aec_drv_stats {
 #ifndef TX_ISP_T33
 	u32 face_sets, face_en, face_zone, face_target;	/* tisp_ae_face_set on the live AE (#686) */
 	u32 syncs, sync_fps;	/* TX_ISP_EVENT_SYNC_SENSOR_ATTR on the live AE, S + 0x38 after it (#724) */
+	u32 af_sets, af_en, af_step;	/* tisp_s_antiflick on the live AE: enable, first deflicker step (#1355) */
 	u32 hists;		/* tisp_ae_interrupt_hist unpacks (#859) */
 	u32 dn_refreshes;	/* api_ae_dn_par_refresh of the bin switch (#534) */
 	u32 fs_wakes, expo_queued, expo_fail;	/* frame-start sensor writes (#1327) */
@@ -121,6 +122,8 @@ u32 t32_aec_api_bv(void);
 u32 t32_aec_api_dcw(void);
 int t32_aec_face_set(u32 ch, void *buf);
 int t32_aec_face_get(u32 ch, void *buf);
+int t32_aec_antiflick(u32 ch, u32 get, void *buf);	/* tisp_s/g_antiflick on the live AE (#1355) */
+void t32_tunctl_ae_attached(void);	/* replays a tisp_s_antiflick made before the AE attach (#1355) */
 const u8 *t32_hw_ae_zones(void);
 void t32_hw_stat_sync(const void *p, u32 len);	/* private_dma_cache_sync of a statistics bank (#1322) */
 

@@ -741,3 +741,38 @@ int t32_aec_face_get(u32 ch, void *buf)
 	t32_aec_api_put();
 	return 0;
 }
+
+/*
+ * Anti-flicker (openimp #1355): tisp_s_antiflick (vendor tx-isp-t32.ko 71bfc866 0xac258) calls
+ * tisp_ae_api_set_antiflick (0x31690: tune +2920 enable, +2922 mode, +1660 frequency,
+ * tisp_ae_clac_deflicker_cfg, ae_cache + 1285 = 1) and tisp_g_antiflick (0xac230)
+ * tisp_ae_api_get_antiflick (0x31624) on the live AE (ports t32_aea_set_antiflick /
+ * t32_aea_get_antiflick, oracle t32_aeab).  The vendor reads the mode-1 frequency from
+ * tparamsP[ch] + 1764, the same word as tune + 1660 (tune = tparams + 0x68): base is set so.
+ * Channel 0 only; -1 while the per-frame AE is not attached.
+ */
+static void aec_deflicker(void *priv, u32 ch)
+{
+	(void)priv;
+	(void)ch;
+	t32_ae_clac_deflicker_cfg(&aec.b, &t32_aec_iops);
+}
+
+int t32_aec_antiflick(u32 ch, u32 get, void *buf)
+{
+	struct t32_aea_ctx c;
+
+	if (ch || !t32_aec_api_get(&c))
+		return -1;
+	if (get) {
+		c.base = c.tune - (T32_AEA_BASE_AF - T32_AEA_T_AFVAL);
+		t32_aea_get_antiflick(&c, buf);
+	} else {
+		t32_aea_set_antiflick(&c, 0, buf, aec_deflicker, NULL);
+		t32_aec_stats.af_sets++;
+		t32_aec_stats.af_en = t32_st16(c.tune, T32_AEA_T_AFEN);
+		t32_aec_stats.af_step = t32_ld32(c.st, T32_AEA_ST_AFSTEP);
+	}
+	t32_aec_api_put();
+	return 0;
+}

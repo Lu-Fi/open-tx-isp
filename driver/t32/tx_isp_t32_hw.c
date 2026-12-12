@@ -1310,6 +1310,10 @@ static void t32_stats_init(void)
 
 		if (r)
 			isp_printf(2, "tx-isp-t32: vendor AE context not built (%d)\n", r);
+#ifndef TX_ISP_T33
+		else
+			t32_tunctl_ae_attached();	/* anti-flicker set before stream-on (#1355) */
+#endif
 	}
 	n = t32_awb_stats_init(bin, width, height, virt_to_phys((void *)awb_buf), T32_AWB_INIT_EV, w);
 	for (i = 0; i < n && i < T32_STATS_MAX_WRITES; i++)
