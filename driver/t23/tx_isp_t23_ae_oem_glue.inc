@@ -854,6 +854,7 @@ static void t23_aelift_start(void)
 	uint32_t width = regtrace_t23_source_sensor_width;
 	uint32_t height = regtrace_t23_source_sensor_height;
 	uint32_t it = t23_aelift_it, again = t23_aelift_again;
+	struct regtrace_t23_ev_info evi = { 0 };
 	unsigned long flags;
 	bool resume;
 	int ret;
@@ -911,6 +912,10 @@ static void t23_aelift_start(void)
 		       "t23: stock AE0 resumed it=%u again=%u tgain=0x%x\n",
 		       it, again, t23_aelift_tgain);
 	}
+	/* the line time of the new mode for a replayed exposure set (#1358);
+	 * regtrace_t23_ev_info_get takes t23_aelift_mutex */
+	if (!ret && !resume)
+		regtrace_t23_ev_info_get(&evi);
 	/* maximum gains set before the lift ran (fresh start only: a resumed
 	 * state already holds them) */
 	mutex_lock(&t23_aelift_mutex);
@@ -934,6 +939,12 @@ static void t23_aelift_start(void)
 	if (!ret && regtrace_t23_source_ae_compensation != 128U)
 		T23_AELIFT_CALL(LA_tisp_ae_s_comp,
 				regtrace_t23_source_ae_compensation, 0, 0, 0);
+	/* AE attribute / freeze / exposure, histogram bounds, target list and
+	 * AE minimum of this session: stock sets them after its only
+	 * tiziano_ae_init (tisp_init); here a fresh start's init clears or
+	 * reloads them (#1358).  A resumed state already holds them. */
+	if (!ret && !resume)
+		t23x_rec_ae_replay_locked(evi.line_us);
 	mutex_unlock(&t23_aelift_mutex);
 	printk(KERN_WARNING
 	       "t23: stock AE0 (lifted) %s ret=%d fps=0x%x\n",

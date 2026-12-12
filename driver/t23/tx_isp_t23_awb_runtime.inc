@@ -3,6 +3,13 @@
 #include "tx_isp_t23_tuning_ext.h"
 #include "tx_isp_t23_awb_cluster.h"
 
+/* openimp #1358, tx_isp_t23_tuning_ext.inc: tuning sets of this IMP session that a stream start's init would lose */
+static void t23x_rec_session_open(void);
+static void t23x_rec_ae_replay_locked(uint32_t line_us);
+static void t23x_rec_ae_dn_refresh(void);
+static void t23x_rec_awb_replay(void);
+static void t23x_rec_awb_dn_refresh(void);
+
 /* SetAwbCt: the colour temperature used in the manual WB mode (stock .bss
  * +31488), see t23x_awb_ct_select */
 static uint32_t regtrace_t23_awb_custom_ct;

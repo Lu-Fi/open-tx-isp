@@ -1318,9 +1318,12 @@ static void t32_stats_init(void)
 	n = t32_awb_stats_init(bin, width, height, virt_to_phys((void *)awb_buf), T32_AWB_INIT_EV, w);
 	for (i = 0; i < n && i < T32_STATS_MAX_WRITES; i++)
 		isp_wr(w[i].reg, w[i].val);
-	if (t32_pp_on(T32_PP_AWB) &&	/* the vendor AWB context (tisp_awb_init state part, openimp #234) */
-	    t32_awbc_attach(bin + T32_AWB_PARAM, width, height, t32_hw_awb_bufs()))
-		isp_printf(2, "tx-isp-t32: vendor AWB per-frame chain not started\n");
+	if (t32_pp_on(T32_PP_AWB)) {	/* the vendor AWB context (tisp_awb_init state part, openimp #234) */
+		if (t32_awbc_attach(bin + T32_AWB_PARAM, width, height, t32_hw_awb_bufs()))
+			isp_printf(2, "tx-isp-t32: vendor AWB per-frame chain not started\n");
+		else
+			t32_tunblk_replay(false);	/* AWB sets of this session (#1358) */
+	}
 	t32_hw_stats.stats_inits++;
 }
 
@@ -3262,6 +3265,8 @@ static noinline_for_stack void t33_tisp_init_awb(const u8 *bin, u32 bytes)
 	/* tisp_awb_init's run state, then tisp_awb_process per statistics frame */
 	if (t33_awb_stat_pages && t33_awbc_attach(bin + off, len, width, height, t33_stat_va(t33_awb_stat_pages, 0)))
 		isp_printf(1, "tx-isp-t33: per-frame AWB not started\n");
+	else if (t33_awb_stat_pages)
+		t32_tunblk_replay(false);	/* AWB sets of this session (#1358) */
 }
 
 /*

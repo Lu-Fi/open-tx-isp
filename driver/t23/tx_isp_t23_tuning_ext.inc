@@ -136,6 +136,140 @@ static void t23x_ae_ctrls_done_locked(void)
 	((uint32_t *)(void *)oem_IspAeFlag)[7] = 0;
 }
 
+/*
+ * openimp #1358: stock builds the AE once per IMP session (tisp_init ->
+ * tiziano_ae_init, vendor 1.3.0 tx-isp-t23.ko 0x59c18: memset tisp_ae_ctrls
+ * 0xb0, tisp_ae_hist -> tisp_ae_hist_last, tiziano_ae_params_refresh 0x5868c
+ * reloads _at_list, tiziano_ae_init_exp_th 0x5988c ae_exp_th) and its setters
+ * (tisp_s_ae_attr 0x76840, tisp_s_ae_hist 0x766f8, tisp_s_ae_at_list
+ * 0x76760, tisp_s_ae_min 0x7697c, freeze / expr on tisp_ae_ctrls) write the
+ * live objects: a set before the first stream-on stays.  This driver runs
+ * tiziano_ae_init at a fresh stream start (t23_aelift_start), after the
+ * streamer's sets, so the sets of this session are kept in order and
+ * replayed after it.  A day/night or bin refresh (tiziano_ae_dn_params_
+ * refresh 0x5a50c -> params_refresh / init_exp_th) puts the at list and the
+ * AE minimum back to the bank in stock as here, so those records go.  The
+ * last set of an id that rewrites all of its words replaces the older one.
+ */
+enum { T23X_REC_ATTR, T23X_REC_FREEZE, T23X_REC_EXPR, T23X_REC_HIST, T23X_REC_ATL, T23X_REC_MIN };
+#define T23X_REC_N	32U
+
+struct t23x_rec {
+	uint8_t id;
+	uint32_t w[T23X_AE_CTRLS_WORDS];
+};
+
+/* t23_aelift_mutex */
+static struct t23x_rec t23x_rec_log[T23X_REC_N];
+static unsigned int t23x_rec_n;
+
+static void t23x_rec_drop(unsigned int i)
+{
+	memmove(&t23x_rec_log[i], &t23x_rec_log[i + 1],
+		(t23x_rec_n - i - 1U) * sizeof(t23x_rec_log[0]));
+	t23x_rec_n--;
+}
+
+static void t23x_rec_put_locked(unsigned int id, bool full, const void *w, size_t n)
+{
+	unsigned int i, k;
+
+	if (full)
+		for (i = 0; i < t23x_rec_n; i++)
+			if (t23x_rec_log[i].id == id)
+				t23x_rec_drop(i--);
+	if (t23x_rec_n == T23X_REC_N) {
+		/* full: the oldest set that a later set of the same id follows, else the oldest */
+		for (i = 0; i < t23x_rec_n; i++) {
+			for (k = i + 1U; k < t23x_rec_n; k++)
+				if (t23x_rec_log[k].id == t23x_rec_log[i].id)
+					break;
+			if (k < t23x_rec_n)
+				break;
+		}
+		t23x_rec_drop(i < t23x_rec_n ? i : 0U);
+	}
+	memset(&t23x_rec_log[t23x_rec_n], 0, sizeof(t23x_rec_log[0]));
+	t23x_rec_log[t23x_rec_n].id = (uint8_t)id;
+	memcpy(t23x_rec_log[t23x_rec_n].w, w, n);
+	t23x_rec_n++;
+}
+
+/* the setters' work on the lifted copies (t23_aelift_mutex held); also the replay */
+static unsigned int t23x_ae_min_apply_locked(const uint32_t *m)
+{
+	unsigned int taken = t23x_ae_min_set((uint32_t *)(void *)oem_ae_exp_th,
+					     (uint32_t *)(void *)oem_ae_extra_at_list_wdr,
+					     m[0], m[1]);
+
+	t23x_ae_ctrls_done_locked();
+	return taken;
+}
+
+static void t23x_ae_atl_apply_locked(const uint32_t *list)
+{
+	memcpy(oem__at_list, list, 40);
+	t23x_aelift_weight_flags_locked();
+}
+
+/* line_us: regtrace_t23_ev_info_get, called without t23_aelift_mutex (it takes it) */
+static long t23x_expr_apply_locked(const uint32_t *e, uint32_t line_us)
+{
+	long ret;
+
+	ret = t23x_expr_set((uint32_t *)(void *)oem_tisp_ae_ctrls, e[0], e[1],
+			    (uint16_t)e[2], line_us);
+	if (!ret)
+		t23x_ae_ctrls_done_locked();
+	return ret;
+}
+
+static void t23x_rec_ae_replay_locked(uint32_t line_us)
+{
+	uint32_t *ctrls = (uint32_t *)(void *)oem_tisp_ae_ctrls;
+	unsigned int i;
+
+	for (i = 0; i < t23x_rec_n; i++) {
+		const uint32_t *w = t23x_rec_log[i].w;
+
+		switch (t23x_rec_log[i].id) {
+		case T23X_REC_ATTR:
+			t23x_ae_manual_set(ctrls, w);
+			t23x_ae_ctrls_done_locked();
+			break;
+		case T23X_REC_FREEZE:
+			if (!t23x_ae_freeze(ctrls, w[0]))
+				t23x_ae_ctrls_done_locked();
+			break;
+		case T23X_REC_EXPR:
+			t23x_expr_apply_locked(w, line_us);
+			break;
+		case T23X_REC_HIST:
+			memcpy(oem_tisp_ae_hist_last + T23X_AE_HIST_THRESH, w, 4);
+			break;
+		case T23X_REC_ATL:
+			t23x_ae_atl_apply_locked(w);
+			break;
+		case T23X_REC_MIN:
+			t23x_ae_min_apply_locked(w);
+			break;
+		}
+	}
+	if (t23x_rec_n)
+		printk(KERN_WARNING "t23: %u AE tuning set(s) of this session replayed (#1358)\n", t23x_rec_n);
+}
+
+static void t23x_rec_ae_dn_refresh(void)
+{
+	unsigned int i;
+
+	mutex_lock(&t23_aelift_mutex);
+	for (i = 0; i < t23x_rec_n; i++)
+		if (t23x_rec_log[i].id == T23X_REC_ATL || t23x_rec_log[i].id == T23X_REC_MIN)
+			t23x_rec_drop(i--);
+	mutex_unlock(&t23_aelift_mutex);
+}
+
 static long t23x_ae_control(bool get, uint32_t id, uint32_t *value)
 {
 	uint32_t *ctrls = (uint32_t *)(void *)oem_tisp_ae_ctrls;
@@ -186,6 +320,7 @@ static long t23x_ae_control(bool get, uint32_t id, uint32_t *value)
 			return ret;
 		mutex_lock(&t23_aelift_mutex);
 		memcpy(oem_tisp_ae_hist_last + T23X_AE_HIST_THRESH, buf, 4);
+		t23x_rec_put_locked(T23X_REC_HIST, true, buf, 4);
 		mutex_unlock(&t23_aelift_mutex);
 		return 0;
 	}
@@ -242,13 +377,14 @@ static long t23x_ae_control(bool get, uint32_t id, uint32_t *value)
 		if (ret)
 			return ret;
 		mutex_lock(&t23_aelift_mutex);
-		memcpy(oem__at_list, list, sizeof(list));
-		t23x_aelift_weight_flags_locked();
+		t23x_ae_atl_apply_locked(list);
+		t23x_rec_put_locked(T23X_REC_ATL, true, list, sizeof(list));
 		mutex_unlock(&t23_aelift_mutex);
 		return 0;
 	}
 	case T23X_CID_AE_MIN: {
 		uint32_t m[4];
+		unsigned int k;
 
 		if (get) {
 			const uint32_t *th = (const uint32_t *)(void *)oem_ae_exp_th;
@@ -266,13 +402,12 @@ static long t23x_ae_control(bool get, uint32_t id, uint32_t *value)
 		if (ret)
 			return ret;
 		mutex_lock(&t23_aelift_mutex);
-		if (t23x_ae_min_set((uint32_t *)(void *)oem_ae_exp_th,
-				    (uint32_t *)(void *)oem_ae_extra_at_list_wdr,
-				    m[0], m[1]) != 3U)
+		k = t23x_ae_min_apply_locked(m);
+		if (k != 3U)
 			printk(KERN_WARNING
 			       "t23: AE min it=%u again=%u partly out of range (kept)\n",
 			       m[0], m[1]);
-		t23x_ae_ctrls_done_locked();
+		t23x_rec_put_locked(T23X_REC_MIN, k == 3U, m, sizeof(m));
 		mutex_unlock(&t23_aelift_mutex);
 		return 0;
 	}
@@ -295,6 +430,8 @@ static long t23x_ae_control(bool get, uint32_t id, uint32_t *value)
 				mutex_lock(&t23_aelift_mutex);
 				t23x_ae_manual_set(ctrls, blk);
 				t23x_ae_ctrls_done_locked();
+				t23x_rec_put_locked(T23X_REC_ATTR, false, blk,
+					T23X_AE_CTRLS_WORDS * sizeof(uint32_t));
 				mutex_unlock(&t23_aelift_mutex);
 			}
 		}
@@ -306,8 +443,10 @@ static long t23x_ae_control(bool get, uint32_t id, uint32_t *value)
 			return -EINVAL;
 		mutex_lock(&t23_aelift_mutex);
 		ret = t23x_ae_freeze(ctrls, v);
-		if (!ret)
+		if (!ret) {
 			t23x_ae_ctrls_done_locked();
+			t23x_rec_put_locked(T23X_REC_FREEZE, false, &v, sizeof(v));
+		}
 		mutex_unlock(&t23_aelift_mutex);
 		return ret;
 	case T23X_CID_EXPR: {
@@ -319,10 +458,9 @@ static long t23x_ae_control(bool get, uint32_t id, uint32_t *value)
 			return ret;
 		regtrace_t23_ev_info_get(&info);
 		mutex_lock(&t23_aelift_mutex);
-		ret = t23x_expr_set(ctrls, e[0], e[1], (uint16_t)e[2],
-				    info.line_us);
+		ret = t23x_expr_apply_locked(e, info.line_us);
 		if (!ret)
-			t23x_ae_ctrls_done_locked();
+			t23x_rec_put_locked(T23X_REC_EXPR, false, e, sizeof(e));
 		mutex_unlock(&t23_aelift_mutex);
 		return ret;
 	}
@@ -431,6 +569,48 @@ static long t23x_awb_rgb_coefft(bool get, uint32_t uptr)
  * in tx_isp_t23_awb_runtime.inc.
  */
 
+/*
+ * openimp #1358: SetAwbClust / SetAwbCtTrend of this session.  Stock loads
+ * the objects from the IQ in tiziano_awb_init (tisp_init, once per session)
+ * and in the day/night refresh; this driver loads them at every stream start
+ * (regtrace_t23_source_core_set_stream_unlocked), so the last set of the
+ * session goes back on top there and is dropped by a day/night refresh.
+ */
+static uint32_t t23x_awb_rec_cl[T23X_AWB_CLUSTER_USER_BYTES / 4U];
+static uint32_t t23x_awb_rec_tr[T23X_AWB_TREND_USER_BYTES / 4U];
+static bool t23x_awb_rec_cl_on, t23x_awb_rec_tr_on;	/* t23x_awb_api_mutex */
+
+static void t23x_rec_awb_replay(void)
+{
+	mutex_lock(&t23x_awb_api_mutex);
+	if (t23x_awb_rec_cl_on)
+		t23x_awb_cluster_set((uint32_t *)(void *)_awb_cluster,
+				     (uint32_t *)(void *)awb_cluster_api_status,
+				     (uint32_t *)(void *)awb_cluster_api_para, t23x_awb_rec_cl);
+	if (t23x_awb_rec_tr_on)
+		t23x_awb_trend_set((uint32_t *)(void *)&_awb_trend,
+				   (uint32_t *)(void *)&awb_trend_api_status,
+				   (uint32_t *)(void *)awb_trend_api_para, t23x_awb_rec_tr);
+	mutex_unlock(&t23x_awb_api_mutex);
+}
+
+static void t23x_rec_awb_dn_refresh(void)
+{
+	mutex_lock(&t23x_awb_api_mutex);
+	t23x_awb_rec_cl_on = false;
+	t23x_awb_rec_tr_on = false;
+	mutex_unlock(&t23x_awb_api_mutex);
+}
+
+/* a new IMP session (first /dev/tx-isp open): stock starts from the bin */
+static void t23x_rec_session_open(void)
+{
+	mutex_lock(&t23_aelift_mutex);
+	t23x_rec_n = 0;
+	mutex_unlock(&t23_aelift_mutex);
+	t23x_rec_awb_dn_refresh();
+}
+
 static long t23x_awb_cluster(bool get, uint32_t uptr)
 {
 	uint32_t blk[T23X_AWB_CLUSTER_USER_BYTES / 4U];
@@ -450,6 +630,8 @@ static long t23x_awb_cluster(bool get, uint32_t uptr)
 	t23x_awb_cluster_set((uint32_t *)(void *)_awb_cluster,
 			     (uint32_t *)(void *)awb_cluster_api_status,
 			     (uint32_t *)(void *)awb_cluster_api_para, blk);
+	memcpy(t23x_awb_rec_cl, blk, sizeof(t23x_awb_rec_cl));
+	t23x_awb_rec_cl_on = true;
 	mutex_unlock(&t23x_awb_api_mutex);
 	return 0;
 }
@@ -472,6 +654,8 @@ static long t23x_awb_ct_trend(bool get, uint32_t uptr)
 	t23x_awb_trend_set((uint32_t *)(void *)&_awb_trend,
 			   (uint32_t *)(void *)&awb_trend_api_status,
 			   (uint32_t *)(void *)awb_trend_api_para, blk);
+	memcpy(t23x_awb_rec_tr, blk, sizeof(t23x_awb_rec_tr));
+	t23x_awb_rec_tr_on = true;
 	mutex_unlock(&t23x_awb_api_mutex);
 	return 0;
 }

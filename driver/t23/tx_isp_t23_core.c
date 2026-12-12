@@ -18736,6 +18736,7 @@ static int regtrace_t23_source_ccm_select_bank(const void *bank)
     if (!ret) {
         /* stock tiziano_awb_dn_params_refresh: cluster / trend objects */
         regtrace_t23_awb_api_load_bank();
+        t23x_rec_awb_dn_refresh();	/* replaced there as well (#1358) */
         /* ... and tiziano_awb_set_hardware_param (#1013) */
         if (regtrace_t23_core_started && regtrace_t23_source_awb_stats_init)
             t23x_awb_set_hardware_param();
@@ -19577,6 +19578,8 @@ static int regtrace_t23_source_core_set_stream_unlocked(int enable,
         }
         /* stock tiziano_awb_init: cluster / trend objects from the IQ */
         regtrace_t23_awb_api_load_bank();
+        /* ... once per session there: this session's sets stay (#1358) */
+        t23x_rec_awb_replay();
     }
     bypass = regtrace_t23_source_bypass_overrides(bypass);
     /* Recovered T23 tisp_init order and parameter-derived top bypass. */
@@ -20566,6 +20569,7 @@ static int regtrace_tx_isp_open(struct inode *inode, struct file *file)
         regtrace_t23_bcsh_user_defaults();
         /* new IMP session: stock tisp_init runs tiziano_ae_init (#1014) */
         t23_aelift_session_open();
+        t23x_rec_session_open();	/* #1358 */
         /* new IMP session: stock initialises the sensor again (#1014) */
         if (regtrace_t23_sensor_session_reinit && regtrace_t23_source_ae_oem)
             regtrace_t23_sensor_session_pending = true;
@@ -78104,6 +78108,7 @@ static void regtrace_t23_source_dn_params_refresh(const char *reason)
         T23_AELIFT_CALL(LA_tiziano_ae_dn_params_refresh, 0, 0, 0, 0);
         t23_aelift_set_busy(false);
         mutex_unlock(&t23_aelift_mutex);
+        t23x_rec_ae_dn_refresh();	/* at list / AE min are bank values again (#1358) */
     }
     /* OEM: curves from the new bank, all registers at the current gain. */
     if (regtrace_t23_source_sharpen_initialized &&

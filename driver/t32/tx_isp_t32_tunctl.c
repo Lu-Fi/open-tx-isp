@@ -208,10 +208,23 @@ int t32_tx_os_tisp_g_antiflick(u32 ch, void *buf)
 	return t32_tc_put(buf, t32_tc[ch].antiflick, sizeof(t32_tc[ch].antiflick));
 }
 
+static bool t32_tc_face_pend;	/* a tisp_ae_face_set of this session (#1358) */
+static int t32_tc_face_live(void *buf);
+
+/*
+ * After the AE attach of a stream-on: the AE block sets of this tuning session
+ * (t32_tunblk_replay, openimp #1358), the face AE and the anti-flicker.
+ */
 void t32_tunctl_ae_attached(void)
 {
 	u8 af[8];
+	u32 face[6];
 
+	t32_tunblk_replay(true);
+	if (READ_ONCE(t32_tc_face_pend)) {
+		memcpy(face, t32_tc[0].face_ae, sizeof(face));
+		t32_tc_face_live(face);
+	}
 	if (!READ_ONCE(t32_tc_af_pend))
 		return;
 	memcpy(af, t32_tc[0].antiflick, sizeof(af));
@@ -399,14 +412,33 @@ int t32_tx_os_tisp_awb_face_get(u32 ch, void *buf) { return t32_tc_put(buf, t32_
  * #686); before the AE is attached (or ch != 0) only this copy is kept.
  */
 #ifdef TX_ISP_T33
-/* T33 (group 14e-2): tisp_ae_face_set -> tisp_ae_sepc_area, tisp_ae_face_get -> tisp_ae_api_get_faceae (aec.c) */
-int t32_tx_os_tisp_ae_face_set(u32 ch, void *buf) { t33_aec_api_i9j(ch, 2, buf); return 0; }
-int t32_tx_os_tisp_ae_face_get(u32 ch, void *buf) { t33_aec_api_i9j(ch, 3, buf); return 0; }
+/*
+ * T33 (group 14e-2): tisp_ae_face_set -> tisp_ae_sepc_area, tisp_ae_face_get -> tisp_ae_api_get_faceae
+ * (aec.c); -1 while the AE is not attached: the copy is replayed after the attach (#1358).
+ */
+static int t32_tc_face_live(void *buf) { return t33_aec_api_i9j(0, 2, buf); }
+int t32_tx_os_tisp_ae_face_set(u32 ch, void *buf)
+{
+	t32_tc_put(t32_tc[ch].face_ae, buf, 24);
+	if (!ch)
+		t32_tc_face_pend = true;
+	t33_aec_api_i9j(ch, 2, buf);
+	return 0;
+}
+int t32_tx_os_tisp_ae_face_get(u32 ch, void *buf)
+{
+	if (!t33_aec_api_i9j(ch, 3, buf))
+		return 0;
+	return t32_tc_put(buf, t32_tc[ch].face_ae, 24);
+}
 #else
+static int t32_tc_face_live(void *buf) { return t32_aec_face_set(0, buf); }
 int t32_tx_os_tisp_ae_face_set(u32 ch, void *buf)
 {
 	u32 *w = buf;
 
+	if (!ch)
+		t32_tc_face_pend = true;	/* replayed after the AE attach (#1358) */
 	if (!t32_aec_face_set(ch, buf))		/* clamps w[5] like the vendor */
 		return t32_tc_put(t32_tc[ch].face_ae, buf, 24);
 	if (w[5] > 200)
@@ -842,6 +874,8 @@ void t32_tunctl_open(void)
 
 	mutex_lock(&t32_tc_lock);
 	t32_tc_af_pend = false;	/* a new session sets its own anti-flicker (#1355) */
+	t32_tc_face_pend = false;	/* ... face AE and AE / AWB block sets (#1358) */
+	t32_tunblk_open();
 	for (k = 0; k < T32_TC_CH; k++) {
 		u32 *e = &t32_tc_isp[(16 + 32 * k) / 4];
 
