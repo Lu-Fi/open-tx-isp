@@ -51,7 +51,8 @@ static int32_t tisp_params_copy(uint32_t a0, uintptr_t a1, uint32_t a2, uint32_t
 #define CB1(n) static int32_t n(uint32_t c) { tr(#n "(%u);", c); return 0; }
 #define CB2(n) static int32_t n(uint32_t c, uint32_t e) { tr(#n "(%u,%u);", c, e); return 0; }
 CB1(tisp_top_wdr_en) CB2(tisp_lsc_wdr_en) CB1(tisp_ccm_wdr_en) CB2(tisp_bcsh_wdr_en) CB2(tisp_gamma_wdr_en)
-CB2(tisp_mdns_wdr_en) CB2(tisp_lce_wdr_en) CB2(tisp_defog_wdr_en) CB2(tisp_adr_linear_switch) CB2(tisp_dpc_wdr_en)
+/* #1364: tisp_s_wdr_en resets the live defog through t41_dfg_wdr_en (vendor tisp_defog_wdr_en) */
+CB2(tisp_mdns_wdr_en) CB2(tisp_lce_wdr_en) CB2(t41_dfg_wdr_en) CB2(tisp_adr_linear_switch) CB2(tisp_dpc_wdr_en)
 static int32_t tisp_ipc_triger(void) { tr("ipc;"); return 0; }
 
 #include "t41_wdr_en_body.h"
@@ -100,7 +101,7 @@ int main(void)
 		const char *want = "w200=3;w24=14;w24=10;p0:[[ tisp_s_wdr_en:570 ]] vinum is 0 wdr en is 1 top is 0xffff0000\n"
 			"pc(0,1111,1,1,22);w88=1;w88=10301;w40=aaaaaaa2;w60=20;tisp_top_wdr_en(0);tisp_lsc_wdr_en(0,1);"
 			"tisp_ccm_wdr_en(0);tisp_bcsh_wdr_en(0,1);tisp_gamma_wdr_en(0,1);tisp_mdns_wdr_en(0,1);"
-			"tisp_lce_wdr_en(0,1);tisp_defog_wdr_en(0,1);w20=c7ff1000;tisp_adr_linear_switch(0,1);"
+			"tisp_lce_wdr_en(0,1);t41_dfg_wdr_en(0,1);w20=c7ff1000;tisp_adr_linear_switch(0,1);"
 			"tisp_dpc_wdr_en(0,1);w20=c7ff1000;w20=c7ff1000;w20=c7ff1000;w20=c7ff1000;ipc;"
 			"p0:tisp_s_wdr_en:654::wdr en is 1,top is 0xaaaaaaa2\n";
 		uint32_t g[] = { ((uint32_t *)(void *)top_bypass_global)[0], ((uint32_t *)(void *)deir_en_storage)[0],
@@ -123,7 +124,7 @@ int main(void)
 		const char *want = "w200=3;w24=14;w24=10;p0:[[ tisp_s_wdr_en:570 ]] vinum is 1 wdr en is 0 top is 0xf\n"
 			"pc(1,2222,0,1,44);w88=b;w88=b;w44=0;w60=24;tisp_top_wdr_en(1);tisp_lsc_wdr_en(1,0);"
 			"tisp_ccm_wdr_en(1);tisp_bcsh_wdr_en(1,0);tisp_gamma_wdr_en(1,0);tisp_mdns_wdr_en(1,0);"
-			"tisp_lce_wdr_en(1,0);tisp_defog_wdr_en(1,0);w20=c7ff1000;tisp_adr_linear_switch(1,0);"
+			"tisp_lce_wdr_en(1,0);t41_dfg_wdr_en(1,0);w20=c7ff1000;tisp_adr_linear_switch(1,0);"
 			"tisp_dpc_wdr_en(1,0);w20=c7ff1000;w20=c7ff1000;w20=c7ff1000;w20=c7ff1000;ipc;"
 			"p0:tisp_s_wdr_en:654::wdr en is 0,top is 0x0\n";
 		uint32_t g[] = { ((uint32_t *)(void *)top_bypass_global)[1], ((uint32_t *)(void *)deir_en_storage)[1],
