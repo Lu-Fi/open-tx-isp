@@ -1309,3 +1309,11 @@ The page prints the stock `********* Ae Expr Info *********` rows in the vendor 
 AeAGain, AeDGain, AeIspDGain, AeMin/MaxIntegrationTime. AeDGain and AeIspDGain are 1024 (unity): the open AE
 drives integration time and sensor analog gain only. GetAeExprInfo returns the same unity values (+32/+36).
 Guard: `tests/check_t41_isp_info_1243.sh --mutate`.
+
+## Removed unreachable lifted functions (openimp #1293)
+
+Lifted functions that no build variant reaches (default, `TX_ISP_T41_BRINGUP_PARAMS`, all options on) and
+whose names nothing else uses were removed from `tx_isp_t41_recovered.c` (list with vendor address, size and
+class: `audit/removed_unreachable.tsv`; the commit that removed them is the one that added the rows). To restore one:
+`git show <commit>^:driver/t41/tx_isp_t41_recovered.c` and copy the function back. Vendor paths that are not
+reachable in this driver but are real features are kept (issues #1364, #1370).

@@ -4873,7 +4873,6 @@ int32_t private_schedule_hrtimeout(ktime_t *expires, enum hrtimer_mode mode);
 int32_t private_schedule_work(struct work_struct *work);
 int32_t private_do_gettimeofday(struct timeval *tv);
 int32_t private_atomic_set(int32_t *value, int32_t new_value);
-int32_t private_atomic_read(int32_t *value);
 long private_wait_event_interruptible_timeout(wait_queue_head_t queue,
                                               int condition, long timeout);
 void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir);
@@ -4883,10 +4882,6 @@ int32_t private_phys_to_virt(uint32_t a0);
 int private_remap_pfn_range(struct vm_area_struct *vma, unsigned long addr, unsigned long pfn, unsigned long size, struct vm_fault *vmf);
 struct inode *private_file_inode(struct file *file);
 loff_t private_i_size_read(const struct inode *inode);
-int private_class_create(struct module *owner, const char *name);
-int32_t private_class_destroy(struct class *cls);
-int32_t private_device_create(struct class *cls, struct device *parent, dev_t devt, void *drvdata, const char *fmt, ...);
-int32_t private_device_destroy(struct class *cls, dev_t devt);
 int32_t private_clk_set_parent(struct clk *clk, struct clk *parent);
 int32_t tx_isp_release_device(void);
 int32_t tx_isp_release_ldc_device(void);
@@ -5011,33 +5006,12 @@ int64_t find_new_buffer(uintptr_t a0, uint32_t a1, uint32_t a2);
 void* isp_mem_init(void);
 int32_t isp_malloc_buffer(int32_t arg1);
 int isp_free_buffer(int32_t arg1);
-int32_t sub_d180(void);
-int32_t sub_d190(void);
-int32_t sub_d198(void);
-int32_t sub_d1a0(void);
-int32_t sub_d1a8(void);
-int32_t sub_d1b0(void);
-int32_t sub_d1b8(void);
-int32_t sub_d1c0(void);
-int32_t sub_d1c8(void);
-int32_t sub_d1d0(void);
-int32_t sub_d1d8(void);
-int32_t sub_d1e0(void);
-int32_t sub_d1e8(void);
-int32_t sub_d1f0(void);
-int32_t sub_d1f8(void);
-int32_t sub_d200(void);
-int32_t sub_d208(void);
-int32_t sub_d210(void);
-int32_t sub_d218(void);
 int32_t sub_d220(void);
-int32_t sub_d228(void);
 int32_t sub_d230(void);
 int32_t sub_d238(void);
 int32_t sub_d240(void);
 int32_t sub_d248(void);
 int32_t sub_d250(void);
-int32_t* sub_d25c(uintptr_t out);
 int32_t sub_d2a0(void);
 int32_t sub_d2a8(void);
 int32_t sub_d2b0(void);
@@ -5045,19 +5019,9 @@ int32_t private_get_init_net(void);
 int32_t sub_d2c0(void);
 int32_t sub_d2c8(void);
 int32_t sub_d2d0(void);
-int32_t sub_d2d8(void);
-int32_t sub_d2e0(void);
-int32_t sub_d2e8(void);
-int32_t sub_d2f0(void);
-int32_t sub_d2f8(void);
-int32_t sub_d300(void);
-int32_t sub_d308(void);
-int32_t sub_d310(void);
-int32_t sub_d318(void);
 int32_t sub_d320(void);
 int32_t sub_d328(void);
 int32_t sub_d330(void);
-int32_t sub_d338(void);
 int32_t sub_d340(void);
 int32_t sub_d348(void);
 int32_t sub_d350(void);
@@ -5088,43 +5052,11 @@ int32_t sub_d410(void);
 int32_t sub_d418(void);
 int32_t sub_d420(void);
 int32_t sub_d428(void);
-int32_t sub_d434(void);
-int32_t sub_d43c(void);
-int32_t sub_d44c(void);
-int32_t sub_d454(void);
-int32_t sub_d45c(void);
-int32_t sub_d464(void);
-int32_t sub_d46c(void);
-int32_t sub_d474(void);
 int32_t sub_d480(void);
 int32_t sub_d488(void);
 int32_t sub_d490(void);
 int32_t sub_d498(void);
 int32_t sub_d4a0(void);
-int32_t sub_d4ac(void);
-int32_t sub_d4b8(void);
-int32_t sub_d4c0(void);
-int32_t sub_d4c8(void);
-int32_t sub_d4d0(void);
-int32_t sub_d4d8(void);
-int32_t sub_d4e0(void);
-int32_t sub_d4e8(void);
-int32_t* sub_d4f0(uintptr_t out_addr);
-int32_t sub_d53c(void);
-int32_t sub_d544(void);
-int32_t sub_d54c(void);
-int32_t sub_d554(void);
-int32_t sub_d55c(void);
-int32_t sub_d564(void);
-int32_t sub_d56c(void);
-int32_t sub_d574(void);
-int32_t sub_d57c(void);
-int32_t sub_d590(void);
-int32_t sub_d598(void);
-int32_t sub_d5a0(void);
-int32_t sub_d5a8(void);
-int32_t sub_d5b0(void);
-int32_t sub_d5b8(void);
 int32_t isp_irq_handle(int32_t arg1, void* arg2);
 int32_t isp_irq_thread_handle(int32_t arg1, void *arg2);
 int32_t tx_isp_enable_irq(uintptr_t irq_ctrl, uint32_t slot);
@@ -5239,61 +5171,6 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *sd, void *ops);
 void tx_isp_subdev_deinit(struct tx_isp_subdev *sd);
 int64_t tx_isp_create_graph_and_nodes(uintptr_t a0);
 int tx_isp_probe(struct platform_device *pdev);
-int32_t sub_17290(void);
-int32_t sub_17298(void);
-int32_t sub_172a8(void);
-int32_t sub_172b0(void);
-int32_t sub_172b8(void);
-int32_t sub_172c0(void);
-int32_t sub_172c8(void);
-int32_t sub_172d0(void);
-int32_t sub_172d8(void);
-int32_t sub_172e0(void);
-int32_t sub_172e8(void);
-int32_t sub_172f0(void);
-int32_t sub_172f8(void);
-int32_t sub_17300(void);
-int32_t sub_17308(void);
-int32_t sub_17310(void);
-int32_t sub_17318(void);
-int32_t sub_17320(void);
-int32_t sub_17328(void);
-int32_t* sub_17334(uintptr_t out);
-int32_t sub_17378(void);
-int32_t sub_17380(void);
-int32_t sub_17388(void);
-int32_t sub_17390(void);
-int32_t sub_17398(void);
-int32_t sub_173a0(void);
-int32_t sub_173a8(void);
-int32_t sub_173b0(void);
-int32_t sub_173b8(void);
-int32_t sub_173c0(void);
-int32_t sub_173c8(void);
-int32_t sub_173d0(void);
-int32_t sub_173d8(void);
-int32_t sub_173e4(void);
-int32_t sub_173ec(void);
-int32_t sub_173f4(void);
-int32_t sub_173fc(void);
-int32_t sub_17404(void);
-int32_t sub_17410(void);
-int32_t sub_1741c(void);
-int32_t sub_17424(void);
-int32_t sub_1742c(void);
-int32_t sub_17434(void);
-int32_t sub_1743c(void);
-int32_t sub_17444(void);
-int32_t sub_1744c(void);
-int32_t sub_17454(void);
-int32_t sub_1745c(void);
-int32_t sub_17464(void);
-int32_t sub_1746c(void);
-int32_t sub_17474(void);
-int32_t sub_17480(void);
-int32_t sub_17488(void);
-int32_t sub_17490(void);
-int32_t sub_17498(void);
 int32_t fix_point_div_32(uint32_t a0, uint32_t a1, uint32_t a2);
 uint32_t tisp_math_exp2(uint32_t arg1, uint32_t arg2, uint32_t arg3);
 uint64_t fix_point_mult2(uint32_t arg1, uint32_t arg2, uint32_t arg3, uint32_t arg4, uint32_t arg5, uint32_t arg6);
@@ -5546,7 +5423,6 @@ int32_t tisp_gib_pm_resume(uint32_t channel);
 int32_t tisp_gib_interp_by_again(uint32_t channel, uint32_t again, uint32_t force);
 int32_t tisp_gib_interp_by_ir(uint32_t a0);
 uint32_t tisp_gib_a_gain_update(uint32_t a0, uint32_t a1, uint32_t a2);
-int32_t tisp_gib_ir_hist_update(void);
 int32_t tisp_gib_dn_params_refresh(uint32_t a0, uint32_t a1);
 int32_t tisp_gib_init(uint32_t channel, const struct t41_isp_init_config *config);
 int32_t tisp_gib_deinit(uint32_t a0);
@@ -5920,7 +5796,6 @@ int32_t tisp_bcsh_pm_resume(void);
 int32_t tisp_bcsh_pm_suspend(uint32_t a0, uintptr_t a1);
 struct t41_bcsh_param_slot;
 int64_t tisp_bcsh_set_write_reg_event(struct t41_bcsh_param_slot **entry);
-struct t41_bcsh_param_slot *tisp_bcsh_cancel_write_reg_flag(uintptr_t entry);
 uint32_t tisp_bcsh_itp(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4);
 int tisp_bcsh_matrix_multi(void * arg1, int32_t * arg2, void * arg3, int arg4);
 int32_t tisp_bcsh_write_reg(uint32_t a0);
@@ -5969,8 +5844,6 @@ int32_t tisp_hldc_para_validity_judge(uint32_t a0, uint32_t a1);
 int32_t tisp_hldc_calc_para(uint32_t arg1, uint32_t arg2, uint32_t arg3, uint32_t arg4, uint32_t arg5, uint32_t arg6, uint32_t *arg7);
 int32_t tisp_hldc_set_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_hldc_get_attr(uint32_t channel, void *attr_out);
-int32_t tisp_hldc_api_set(void);
-int32_t tisp_hldc_api_get(void);
 int32_t tisp_msca_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_msca_pm_resume(void);
 int32_t tisp_msca_pm_suspend(uint32_t a0, uintptr_t a1);
@@ -6078,7 +5951,6 @@ int32_t tisp_tmo_detailen_ev_interp(int32_t arg1);
 int64_t tisp_tmo_ev_interp(uint32_t channel);
 int32_t tisp_tmo_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, uint32_t ev_hi);
 int32_t tisp_tmo_timeratio_curve_adjust(int32_t arg1, int32_t arg2, int32_t arg3, uint32_t arg4, char arg5, char arg6, char arg7, int16_t arg8);
-int32_t tisp_tmo_absfun(uint32_t value_a, uint32_t value_b);
 int32_t tisp_tmo_interplate(uint32_t x0, uint32_t x1, uint32_t y0, uint32_t y1, uint32_t x);
 int32_t tisp_tmo_fpga(uint32_t channel);
 int32_t sub_69320(uint32_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3, uintptr_t arg4, uint32_t arg5, uint32_t arg6, uint32_t arg7, uint32_t arg8, uint32_t arg9, uint32_t arg10, uintptr_t arg11, uint32_t arg12, uint32_t arg13);
@@ -6100,15 +5972,6 @@ int32_t tisp_tmo_api_get_curve(int32_t channel, int32_t curve_index, uintptr_t c
 int32_t sub_6ae0c(uint32_t a0, uint32_t a1);
 int32_t tisp_tmo_api_set_curve(uint32_t channel, uint32_t idx, uintptr_t src);
 int32_t sub_6aef0(uint32_t unused_a0, uint32_t unused_a1, uint32_t unused_a2);
-int32_t sub_6af54(uint32_t a0, uint32_t a1);
-int32_t sub_6af60(uint32_t a0, uint32_t a1);
-int32_t sub_6af6c(uint32_t a0, uint32_t a1);
-int32_t sub_6af78(uint32_t a0, uint32_t a1);
-int32_t sub_6af84(uint32_t a0, uint32_t a1);
-int32_t sub_6af90(uint32_t a0, uint32_t a1);
-int32_t sub_6af9c(uint32_t a0, uint32_t a1);
-int32_t sub_6afa8(uint32_t a0, uint32_t a1);
-int32_t sub_6afb4(uint32_t a0, uint32_t a1);
 int32_t tisp_raw_pm_get_regsize(void);
 int32_t tisp_raw_rdma_fd_interrupt(void);
 int32_t tisp_raw_wdma_fd_interrupt(void);
@@ -6235,7 +6098,6 @@ int32_t tisp_g_module_attr(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_module_attr(uint32_t channel, uintptr_t attr_ptr);
 int32_t tisp_g_awb_ct_trend_offset(uint32_t a0, uintptr_t a1);
 int32_t tisp_s_awb_ct_trend_offset(uint32_t channel, uintptr_t trend_offset);
-int32_t tisp_g_bin_version(void);
 int32_t tisp_ae_process(uint32_t a0);
 int32_t ispcore_link_setup(void);
 int32_t ispcore_irq_thread_handle(void);
@@ -6246,7 +6108,6 @@ int32_t ispcore_frame_channel_ir_reqbufs(void);
 int32_t ispcore_frame_channel_ir_streamon(void);
 int32_t ispcore_frame_channel_ir_get_fmt(uintptr_t a0, uintptr_t a1);
 int32_t ispcore_pad_event_handle(uintptr_t pad, uint32_t event, uintptr_t data);
-int32_t sub_6f378(void);
 int32_t ispcore_frame_channel_reqbufs(void* arg1, int32_t* arg2);
 int32_t ispcore_frame_channel1_debug_qbuf(uintptr_t a0, uintptr_t a1);
 int32_t isp_fw_process(void);
@@ -6291,19 +6152,8 @@ int32_t ispcore_slake_module(uintptr_t a0);
 int tx_isp_core_probe(struct platform_device *pdev);
 int32_t ispcore_s_wdr_en(uintptr_t a0, uintptr_t a1);
 int32_t ispcore_core_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2);
-int32_t sub_73fa8(uint32_t unused0, uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t unused4, uint32_t unused5, uint32_t unused6, uint32_t unused7, uint32_t unused8);
-int32_t sub_7408c(void);
 int32_t sub_740c0(uint32_t unused_a0, uintptr_t unused_a1, uintptr_t unused_a2);
-int32_t sub_7410c(void);
 int32_t sub_74114(uint32_t a0, uintptr_t a1, uint32_t a2, uint32_t a3, uint32_t arg4, uint32_t arg5, uint32_t arg6, uint32_t arg7, uint32_t arg8, uint32_t arg9, uint32_t arg10, uint32_t arg11, uint32_t arg12, uint32_t arg13, uint32_t arg14);
-int32_t sub_74178(uintptr_t a0);
-int32_t sub_741d0(uint32_t a0, uintptr_t a1, uintptr_t a2);
-int32_t sub_74260(void);
-int32_t sub_74274(uint32_t a0);
-int32_t sub_7427c(uintptr_t a0);
-int32_t sub_74280(uintptr_t a0);
-int32_t sub_742a0(void);
-int32_t sub_742bc(uintptr_t a0);
 int32_t mbus_to_bayer_write(uint32_t mbus_code);
 int64_t ispcore_interrupt_service_routine(uintptr_t a0);
 int32_t init_module(void);
@@ -7865,12 +7715,6 @@ int32_t private_atomic_set(int32_t *value, int32_t new_value)
     return new_value;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000f78 origin=model_output original=private_atomic_read */
-int32_t private_atomic_read(int32_t *value)
-{
-    return *value;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000f84 origin=fragment_seed original=private_wait_event_interruptible_timeout */
 long private_wait_event_interruptible_timeout(wait_queue_head_t queue,
                                               int condition, long timeout)
@@ -7945,48 +7789,6 @@ struct inode *private_file_inode(struct file *file)
 loff_t private_i_size_read(const struct inode *inode)
 {
     return i_size_read(inode);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000001240 origin=model_output original=private_class_create */
-int private_class_create(struct module *owner, const char *name)
-{
-    /* Stub kept: no /dev node for the tuning cdev (see
-     * tisp_code_create_tuning_node). */
-    (void)owner;
-    (void)name;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000001254 origin=fragment_seed original=private_class_destroy */
-int32_t private_class_destroy(struct class *cls)
-{
-    if (!IS_ERR_OR_NULL(cls))
-        class_destroy(cls);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000001264 origin=fragment_seed original=private_device_create */
-int32_t private_device_create(struct class *cls, struct device *parent,
-                              dev_t devt, void *drvdata, const char *fmt, ...)
-{
-    struct device *dev;
-    va_list args;
-
-    /* The recovered body passed its first argument as every parameter. */
-    if (IS_ERR_OR_NULL(cls) || !fmt)
-        return 0;
-    va_start(args, fmt);
-    dev = device_create_vargs(cls, parent, devt, drvdata, fmt, args);
-    va_end(args);
-    return (int32_t)(uintptr_t)dev;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000129c origin=fragment_seed original=private_device_destroy */
-int32_t private_device_destroy(struct class *cls, dev_t devt)
-{
-    if (!IS_ERR_OR_NULL(cls))
-        device_destroy(cls, devt);
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000012ac origin=model_output original=private_clk_set_parent */
@@ -20725,146 +20527,10 @@ int isp_free_buffer(int32_t addr)
 	return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d180 origin=fragment_seed original=sub_d180 */
-int32_t sub_d180(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d190 origin=fragment_seed original=sub_d190 */
-int32_t sub_d190(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d198 origin=fragment_seed original=sub_d198 */
-int32_t sub_d198(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1a0 origin=fragment_seed original=sub_d1a0 */
-int32_t sub_d1a0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1a8 origin=fragment_seed original=sub_d1a8 */
-int32_t sub_d1a8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1b0 origin=fragment_seed original=sub_d1b0 */
-int32_t sub_d1b0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1b8 origin=fragment_seed original=sub_d1b8 */
-int32_t sub_d1b8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1c0 origin=fragment_seed original=sub_d1c0 */
-int32_t sub_d1c0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1c8 origin=fragment_seed original=sub_d1c8 */
-int32_t sub_d1c8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1d0 origin=fragment_seed original=sub_d1d0 */
-int32_t sub_d1d0(void)
-{
-    /* asm: d1d4:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1d8 origin=fragment_seed original=sub_d1d8 */
-int32_t sub_d1d8(void)
-{
-    /* asm: d1dc:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1e0 origin=fragment_seed original=sub_d1e0 */
-int32_t sub_d1e0(void)
-{
-    /* asm: d1e4:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1e8 origin=fragment_seed original=sub_d1e8 */
-int32_t sub_d1e8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1f0 origin=fragment_seed original=sub_d1f0 */
-int32_t sub_d1f0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d1f8 origin=fragment_seed original=sub_d1f8 */
-int32_t sub_d1f8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d200 origin=fragment_seed original=sub_d200 */
-int32_t sub_d200(void)
-{
-    /* asm: d204:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d208 origin=fragment_seed original=sub_d208 */
-int32_t sub_d208(void)
-{
-    /* asm: d20c:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d210 origin=fragment_seed original=sub_d210 */
-int32_t sub_d210(void)
-{
-    /* asm: d214:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d218 origin=fragment_seed original=sub_d218 */
-int32_t sub_d218(void)
-{
-    /* asm: d21c:	00000000 	nop */
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d220 origin=fragment_seed original=sub_d220 */
 int32_t sub_d220(void)
 {
     /* asm: d224:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d228 origin=fragment_seed original=sub_d228 */
-int32_t sub_d228(void)
-{
-    /* asm: d22c:	00000000 	nop */
 
     return 0;
 }
@@ -20897,17 +20563,6 @@ int32_t sub_d248(void)
 int32_t sub_d250(void)
 {
     return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d25c origin=fragment_seed original=sub_d25c */
-int32_t* sub_d25c(uintptr_t out)
-{
-    uint32_t value = 0;
-
-    /* The uintptr_t cast keeps memset opaque, so the call is not folded. */
-    memset((void *)(uintptr_t)&value, 0, sizeof(value));
-    *(uint32_t *)out = value;
-    return (int32_t *)out;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d2a0 origin=fragment_seed original=sub_d2a0 */
@@ -20962,66 +20617,6 @@ int32_t sub_d2d0(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d2d8 origin=fragment_seed original=sub_d2d8 */
-int32_t sub_d2d8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d2e0 origin=fragment_seed original=sub_d2e0 */
-int32_t sub_d2e0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d2e8 origin=fragment_seed original=sub_d2e8 */
-int32_t sub_d2e8(void)
-{
-    /* asm: d2ec:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d2f0 origin=fragment_seed original=sub_d2f0 */
-int32_t sub_d2f0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d2f8 origin=fragment_seed original=sub_d2f8 */
-int32_t sub_d2f8(void)
-{
-    /* asm: d2fc:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d300 origin=fragment_seed original=sub_d300 */
-int32_t sub_d300(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d308 origin=fragment_seed original=sub_d308 */
-int32_t sub_d308(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d310 origin=fragment_seed original=sub_d310 */
-int32_t sub_d310(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d318 origin=fragment_seed original=sub_d318 */
-int32_t sub_d318(void)
-{
-    /* asm: d31c:	00000000 	nop */
-
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d320 origin=fragment_seed original=sub_d320 */
 int32_t sub_d320(void)
 {
@@ -21039,14 +20634,6 @@ int32_t sub_d328(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d330 origin=fragment_seed original=sub_d330 */
 int32_t sub_d330(void)
 {
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d338 origin=fragment_seed original=sub_d338 */
-int32_t sub_d338(void)
-{
-    /* asm: d33c:	00000000 	nop */
-
     return 0;
 }
 
@@ -21258,58 +20845,6 @@ int32_t sub_d428(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d434 origin=fragment_seed original=sub_d434 */
-int32_t sub_d434(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d43c origin=fragment_seed original=sub_d43c */
-int32_t sub_d43c(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d44c origin=fragment_seed original=sub_d44c */
-int32_t sub_d44c(void)
-{
-    /* asm: d450:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d454 origin=fragment_seed original=sub_d454 */
-int32_t sub_d454(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d45c origin=fragment_seed original=sub_d45c */
-int32_t sub_d45c(void)
-{
-    /* asm: d460:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d464 origin=fragment_seed original=sub_d464 */
-int32_t sub_d464(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d46c origin=fragment_seed original=sub_d46c */
-int32_t sub_d46c(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d474 origin=fragment_seed original=sub_d474 */
-int32_t sub_d474(void)
-{
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d480 origin=fragment_seed original=sub_d480 */
 int32_t sub_d480(void)
 {
@@ -21342,177 +20877,12 @@ int32_t sub_d4a0(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d4ac origin=fragment_seed original=sub_d4ac */
-int32_t sub_d4ac(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d4b8 origin=fragment_seed original=sub_d4b8 */
-int32_t sub_d4b8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d4c0 origin=fragment_seed original=sub_d4c0 */
-int32_t sub_d4c0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d4c8 origin=fragment_seed original=sub_d4c8 */
-int32_t sub_d4c8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d4d0 origin=fragment_seed original=sub_d4d0 */
-int32_t sub_d4d0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d4d8 origin=fragment_seed original=sub_d4d8 */
-int32_t sub_d4d8(void)
-{
-    /* asm: d4dc:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d4e0 origin=fragment_seed original=sub_d4e0 */
-int32_t sub_d4e0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d4e8 origin=fragment_seed original=sub_d4e8 */
-int32_t sub_d4e8(void)
-{
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d4f0 origin=fragment_seed original=sub_d4f0 */
 /* The 8-byte descriptor that sub_d4f0 fills in. */
 struct d4f0_descriptor {
     void *zero_block;
     uint32_t size;
 };
-
-int32_t* sub_d4f0(uintptr_t out_addr)
-{
-    struct d4f0_descriptor *out = (struct d4f0_descriptor *)out_addr;
-    char zero_block[8];
-    uint32_t size = 0;
-
-    /* The uintptr_t cast keeps memset opaque, so the call is not folded. */
-    memset((void *)(uintptr_t)zero_block, 0, sizeof(zero_block));
-    out->zero_block = zero_block;
-    out->size = size;
-    return (int32_t *)out;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d53c origin=fragment_seed original=sub_d53c */
-int32_t sub_d53c(void)
-{
-    /* asm: d540:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d544 origin=fragment_seed original=sub_d544 */
-int32_t sub_d544(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d54c origin=fragment_seed original=sub_d54c */
-int32_t sub_d54c(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d554 origin=fragment_seed original=sub_d554 */
-int32_t sub_d554(void)
-{
-    /* asm: d558:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d55c origin=fragment_seed original=sub_d55c */
-int32_t sub_d55c(void)
-{
-    /* asm: d560:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d564 origin=fragment_seed original=sub_d564 */
-int32_t sub_d564(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d56c origin=fragment_seed original=sub_d56c */
-int32_t sub_d56c(void)
-{
-    /* asm: d570:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d574 origin=fragment_seed original=sub_d574 */
-int32_t sub_d574(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d57c origin=fragment_seed original=sub_d57c */
-int32_t sub_d57c(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d590 origin=fragment_seed original=sub_d590 */
-int32_t sub_d590(void)
-{
-    /* asm: d594:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d598 origin=fragment_seed original=sub_d598 */
-int32_t sub_d598(void)
-{
-    /* asm: d59c:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d5a0 origin=fragment_seed original=sub_d5a0 */
-int32_t sub_d5a0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d5a8 origin=fragment_seed original=sub_d5a8 */
-int32_t sub_d5a8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d5b0 origin=fragment_seed original=sub_d5b0 */
-int32_t sub_d5b0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000d5b8 origin=fragment_seed original=sub_d5b8 */
-int32_t sub_d5b8(void)
-{
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000d5c0 origin=model_output original=isp_irq_handle */
 int32_t isp_irq_handle(int32_t irq_no, void *irq_info_arg)
@@ -32265,382 +31635,6 @@ cleanup_platforms:
 out:
     private_kfree(v0);
     return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017290 origin=fragment_seed original=sub_17290 */
-int32_t sub_17290(void)
-{
-    /* asm: 17294:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017298 origin=fragment_seed original=sub_17298 */
-int32_t sub_17298(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172a8 origin=fragment_seed original=sub_172a8 */
-int32_t sub_172a8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172b0 origin=fragment_seed original=sub_172b0 */
-int32_t sub_172b0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172b8 origin=fragment_seed original=sub_172b8 */
-int32_t sub_172b8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172c0 origin=fragment_seed original=sub_172c0 */
-int32_t sub_172c0(void)
-{
-    /* asm: 172c4:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172c8 origin=fragment_seed original=sub_172c8 */
-int32_t sub_172c8(void)
-{
-    /* asm: 172cc:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172d0 origin=fragment_seed original=sub_172d0 */
-int32_t sub_172d0(void)
-{
-    /* asm: 172d4:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172d8 origin=fragment_seed original=sub_172d8 */
-int32_t sub_172d8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172e0 origin=fragment_seed original=sub_172e0 */
-int32_t sub_172e0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172e8 origin=fragment_seed original=sub_172e8 */
-int32_t sub_172e8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172f0 origin=fragment_seed original=sub_172f0 */
-int32_t sub_172f0(void)
-{
-    /* asm: 172f4:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000172f8 origin=fragment_seed original=sub_172f8 */
-int32_t sub_172f8(void)
-{
-    /* asm: 172fc:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017300 origin=fragment_seed original=sub_17300 */
-int32_t sub_17300(void)
-{
-    /* asm: 17304:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017308 origin=fragment_seed original=sub_17308 */
-int32_t sub_17308(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017310 origin=fragment_seed original=sub_17310 */
-int32_t sub_17310(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017318 origin=fragment_seed original=sub_17318 */
-int32_t sub_17318(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017320 origin=fragment_seed original=sub_17320 */
-int32_t sub_17320(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017328 origin=fragment_seed original=sub_17328 */
-int32_t sub_17328(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017334 origin=fragment_seed original=sub_17334 */
-int32_t* sub_17334(uintptr_t out)
-{
-    return sub_d25c(out);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017378 origin=fragment_seed original=sub_17378 */
-int32_t sub_17378(void)
-{
-    /* asm: 1737c:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017380 origin=fragment_seed original=sub_17380 */
-int32_t sub_17380(void)
-{
-    /* asm: 17384:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017388 origin=fragment_seed original=sub_17388 */
-int32_t sub_17388(void)
-{
-    /* asm: 1738c:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017390 origin=fragment_seed original=sub_17390 */
-int32_t sub_17390(void)
-{
-    /* asm: 17394:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017398 origin=fragment_seed original=sub_17398 */
-int32_t sub_17398(void)
-{
-    /* asm: 1739c:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173a0 origin=fragment_seed original=sub_173a0 */
-int32_t sub_173a0(void)
-{
-    /* asm: 173a4:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173a8 origin=fragment_seed original=sub_173a8 */
-int32_t sub_173a8(void)
-{
-    /* asm: 173ac:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173b0 origin=fragment_seed original=sub_173b0 */
-int32_t sub_173b0(void)
-{
-    /* asm: 173b4:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173b8 origin=fragment_seed original=sub_173b8 */
-int32_t sub_173b8(void)
-{
-    /* asm: 173bc:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173c0 origin=fragment_seed original=sub_173c0 */
-int32_t sub_173c0(void)
-{
-    /* asm: 173c4:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173c8 origin=fragment_seed original=sub_173c8 */
-int32_t sub_173c8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173d0 origin=fragment_seed original=sub_173d0 */
-int32_t sub_173d0(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173d8 origin=fragment_seed original=sub_173d8 */
-int32_t sub_173d8(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173e4 origin=fragment_seed original=sub_173e4 */
-int32_t sub_173e4(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173ec origin=fragment_seed original=sub_173ec */
-int32_t sub_173ec(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173f4 origin=fragment_seed original=sub_173f4 */
-int32_t sub_173f4(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000173fc origin=fragment_seed original=sub_173fc */
-int32_t sub_173fc(void)
-{
-    /* asm: 17400:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017404 origin=fragment_seed original=sub_17404 */
-int32_t sub_17404(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017410 origin=fragment_seed original=sub_17410 */
-int32_t sub_17410(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001741c origin=fragment_seed original=sub_1741c */
-int32_t sub_1741c(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017424 origin=fragment_seed original=sub_17424 */
-int32_t sub_17424(void)
-{
-    /* asm: 17428:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001742c origin=fragment_seed original=sub_1742c */
-int32_t sub_1742c(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017434 origin=fragment_seed original=sub_17434 */
-int32_t sub_17434(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001743c origin=fragment_seed original=sub_1743c */
-int32_t sub_1743c(void)
-{
-    /* asm: 17440:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017444 origin=fragment_seed original=sub_17444 */
-int32_t sub_17444(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001744c origin=fragment_seed original=sub_1744c */
-int32_t sub_1744c(void)
-{
-    /* asm: 17450:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017454 origin=fragment_seed original=sub_17454 */
-int32_t sub_17454(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001745c origin=fragment_seed original=sub_1745c */
-int32_t sub_1745c(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017464 origin=fragment_seed original=sub_17464 */
-int32_t sub_17464(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001746c origin=fragment_seed original=sub_1746c */
-int32_t sub_1746c(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017474 origin=fragment_seed original=sub_17474 */
-int32_t sub_17474(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017480 origin=fragment_seed original=sub_17480 */
-int32_t sub_17480(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017488 origin=fragment_seed original=sub_17488 */
-int32_t sub_17488(void)
-{
-    /* asm: 1748c:	00000000 	nop */
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017490 origin=fragment_seed original=sub_17490 */
-int32_t sub_17490(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000017498 origin=fragment_seed original=sub_17498 */
-int32_t sub_17498(void)
-{
-    /* asm: 1749c:	00000000 	nop */
-
-    return 0;
 }
 
 
@@ -52312,12 +51306,6 @@ uint32_t tisp_gib_a_gain_update(uint32_t channel, uint32_t gain,
 	if (!ret && channel == 0 && t41_ae_flicker_profile < 0)
 		ret = tx_isp_t41_calibrated_gib_apply();
 	return (uint32_t)ret;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003352c origin=fragment_seed original=tisp_gib_ir_hist_update */
-int32_t tisp_gib_ir_hist_update(void)
-{
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000033534 origin=fragment_seed original=tisp_gib_dn_params_refresh */
@@ -74695,20 +73683,6 @@ int64_t tisp_bcsh_set_write_reg_event(struct t41_bcsh_param_slot **entry)
     return ((int64_t)(uint32_t)1 << 32) | (uint32_t)(uintptr_t)slot;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005c674 origin=fragment_seed original=tisp_bcsh_cancel_write_reg_flag */
-struct t41_bcsh_param_slot *tisp_bcsh_cancel_write_reg_flag(uintptr_t entry)
-{
-    /* `entry` is the channel's slot-table word; it points at the BCSH
-     * context.  Clearing the pending flag suppresses the register rewrite
-     * that the frame-down interrupt would otherwise start, so the context
-     * stays untouched until the next BCSH update arms it again. */
-    struct t41_bcsh_param_slot *slot = *(struct t41_bcsh_param_slot **)entry;
-
-    slot->write_reg_pending = 0;
-
-    return slot;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c690 origin=fragment_seed original=tisp_bcsh_itp */
 uint32_t tisp_bcsh_itp(uint32_t pos, uint32_t x_lo, uint32_t x_hi, uint32_t y_lo, uint32_t y_hi)
 {
@@ -76626,18 +75600,6 @@ int32_t tisp_hldc_get_attr(uint32_t channel, void *attr_out)
     uint8_t *hldc = (uint8_t *)((uint32_t *)&hldc_info)[channel];
 
     memcpy(attr_out, hldc + 4, 10);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005f3dc origin=fragment_seed original=tisp_hldc_api_set */
-int32_t tisp_hldc_api_set(void)
-{
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005f3e4 origin=fragment_seed original=tisp_hldc_api_get */
-int32_t tisp_hldc_api_get(void)
-{
     return 0;
 }
 
@@ -83575,13 +82537,6 @@ int32_t tisp_tmo_timeratio_curve_adjust(int32_t arg1, int32_t arg2, int32_t arg3
  * comment), so the compiled object always returns 0.  Keep that stub
  * bit-identical.
  */
-int32_t tisp_tmo_absfun(uint32_t value_a, uint32_t value_b)
-{
-    (void)value_a;
-    (void)value_b;
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068920 origin=fragment_seed original=tisp_tmo_interplate */
 /*
  * TMO interpolation hook.  The stock body interpolates y at x on the line
@@ -84841,105 +83796,6 @@ int32_t sub_6aef0(uint32_t unused_a0, uint32_t unused_a1, uint32_t unused_a2)
 	tisp_tmo_ev_interp(0);
 	tisp_tmo_ram_reg_refresh(0);
 	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006af54 origin=fragment_seed original=sub_6af54 */
-int32_t sub_6af54(uint32_t a0, uint32_t a1)
-{
-    a0 = a0 + 5416;
-    goto tisp_tmo_api_set_curve0x60;
-
-tisp_tmo_api_set_curve0x60:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006af60 origin=fragment_seed original=sub_6af60 */
-int32_t sub_6af60(uint32_t a0, uint32_t a1)
-{
-    a0 = a0 + 1416;
-    goto tisp_tmo_api_set_curve0x60;
-
-tisp_tmo_api_set_curve0x60:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006af6c origin=fragment_seed original=sub_6af6c */
-int32_t sub_6af6c(uint32_t a0, uint32_t a1)
-{
-    a0 = a0 + 1818;
-    goto tisp_tmo_api_set_curve0x60;
-
-tisp_tmo_api_set_curve0x60:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006af78 origin=fragment_seed original=sub_6af78 */
-int32_t sub_6af78(uint32_t a0, uint32_t a1)
-{
-    a0 = a0 + 2220;
-    goto tisp_tmo_api_set_curve0x60;
-
-tisp_tmo_api_set_curve0x60:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006af84 origin=fragment_seed original=sub_6af84 */
-int32_t sub_6af84(uint32_t a0, uint32_t a1)
-{
-    a0 = a0 + 2622;
-    goto tisp_tmo_api_set_curve0x60;
-
-tisp_tmo_api_set_curve0x60:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006af90 origin=fragment_seed original=sub_6af90 */
-int32_t sub_6af90(uint32_t a0, uint32_t a1)
-{
-    a0 = a0 + 3024;
-    goto tisp_tmo_api_set_curve0x60;
-
-tisp_tmo_api_set_curve0x60:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006af9c origin=fragment_seed original=sub_6af9c */
-int32_t sub_6af9c(uint32_t a0, uint32_t a1)
-{
-    a0 = a0 + 3426;
-    goto tisp_tmo_api_set_curve0x60;
-
-tisp_tmo_api_set_curve0x60:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006afa8 origin=fragment_seed original=sub_6afa8 */
-int32_t sub_6afa8(uint32_t a0, uint32_t a1)
-{
-    a0 = a0 + 3828;
-    goto tisp_tmo_api_set_curve0x60;
-
-tisp_tmo_api_set_curve0x60:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006afb4 origin=fragment_seed original=sub_6afb4 */
-int32_t sub_6afb4(uint32_t a0, uint32_t a1)
-{
-    a0 = a0 + 4230;
-    goto tisp_tmo_api_set_curve0x60;
-
-tisp_tmo_api_set_curve0x60:
-    ;
-    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006afc0 origin=fragment_seed original=tisp_raw_pm_get_regsize */
@@ -89189,15 +88045,6 @@ int32_t tisp_s_awb_ct_trend_offset(uint32_t channel, uintptr_t trend_offset)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006ef9c origin=fragment_seed original=tisp_g_bin_version */
-int32_t tisp_g_bin_version(void)
-{
-    /* The OEM version getter above only loads the version pointer into a
-     * local and returns 0, so gcc inlines it away; the wrapper's reference
-     * body is a plain zero return. */
-    return 0;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006efc4 origin=fragment_seed original=tisp_ae_process */
 int32_t tisp_ae_process(uint32_t channel)
 {
@@ -89625,12 +88472,6 @@ int32_t ispcore_pad_event_handle(uintptr_t pad, uint32_t event,
 			       event, result);
 		return result;
 	}
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006f378 origin=fragment_seed original=sub_6f378 */
-int32_t sub_6f378(void)
-{
-    return 0;
 }
 
 static int t41_osd_pair(void *ctx, unsigned int value, unsigned int reg)
@@ -95492,28 +94333,6 @@ int32_t ispcore_core_ops_ioctl(uintptr_t sd_addr, uint32_t cmd_code, uintptr_t a
 	return ret == -ENOIOCTLCMD ? 0 : ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000073fa8 origin=fragment_seed original=sub_73fa8 */
-int32_t sub_73fa8(uint32_t unused0, uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t unused4, uint32_t unused5, uint32_t unused6, uint32_t unused7, uint32_t unused8)
-{
-    /*
-     * Tail fragment split out of ispcore_core_ops_ioctl(): the indirect
-     * call that used to live here was lost by the lifter, so the stock
-     * image contains only the routine's success return.
-     */
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007408c origin=fragment_seed original=sub_7408c */
-int32_t sub_7408c(void)
-{
-    /*
-     * Tail fragment split out of ispcore_core_ops_ioctl(): it falls through
-     * to the routine's success return, so the stock image contains only a
-     * zero return here.
-     */
-    return 0;
-}
-
 /*
  * OEM: sub_740c0, a lifter-split tail of ispcore_core_ops_ioctl. The split
  * lost the entry array and the table pointer it walked, so both start at a
@@ -95547,12 +94366,6 @@ int32_t sub_740c0(uint32_t unused_a0, uintptr_t unused_a1, uintptr_t unused_a2)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007410c origin=fragment_seed original=sub_7410c */
-int32_t sub_7410c(void)
-{
-    return 0;
-}
-
 /* OEM: sub_74114 */
 int32_t sub_74114(uint32_t unused0, uintptr_t unused1, uint32_t unused2, uint32_t unused3, uint32_t unused4, uint32_t unused5, uint32_t unused6, uint32_t unused7, uint32_t unused8, uint32_t unused9, uint32_t unused10, uint32_t unused11, uint32_t unused12, uint32_t unused13, uint32_t unused14)
 {
@@ -95571,137 +94384,6 @@ int32_t sub_74114(uint32_t unused0, uintptr_t unused1, uint32_t unused2, uint32_
     (void)unused12;
     (void)unused13;
     (void)unused14;
-    return 0;
-}
-
-/* OEM: sub_74178 */
-int32_t sub_74178(uintptr_t unused)
-{
-    /*
-     * Compiled behaviour is a plain "return 0". The lifted text only
-     * touched ivdc_threshold_line, ivdc_mem_line and tisp_sync_ivdc_state
-     * with dead loads/stores, so nothing is kept of it.
-     * ivdc_threshold_line itself, then ivdc_mem_line: the pair stock ivdc_pad_event_handle reads by symbol (#1167)
-     */
-    (void)unused;
-    return 0;
-}
-
-/* OEM: sub_741d0 */
-int32_t sub_741d0(uint32_t sel, uintptr_t idx, uintptr_t val)
-{
-    uintptr_t *cmd = 0;     /* command block; pointer lost in the lift (reads from address 0) */
-    uintptr_t *table = 0;   /* entry table base */
-    uint32_t *offset = 0;   /* idx * 124, pointer-typed as in the lifted code */
-
-    table = 0;
-    if (sel != 0)
-        table = *(uint32_t *)((char *)((char *)&video_input_cmd_buf + 0x5c));
-
-    /* sel is reused as the entry stride (124 bytes) */
-    idx = *(uint32_t *)((char *)cmd + 0);
-    sel = 124;
-    table = *(uint32_t *)((char *)table + 560);
-    offset = idx * sel;
-    val = *(uint32_t *)((char *)cmd + 4);
-    idx = (uintptr_t)offset + (uintptr_t)table;
-    *(uint32_t *)((char *)idx + 28) = val;
-
-    idx = *(uint32_t *)((char *)cmd + 0);
-    val = *(uint32_t *)((char *)cmd + 8);
-    offset = idx * sel;
-    idx = (uintptr_t)offset + (uintptr_t)table;
-    *(uint32_t *)((char *)idx + 32) = val;
-
-    idx = *(uint32_t *)((char *)cmd + 0);
-    val = *(uint32_t *)((char *)cmd + 12);
-    offset = idx * sel;
-    idx = (uintptr_t)offset + (uintptr_t)table;
-    *(uint32_t *)((char *)idx + 36) = val;
-
-    idx = *(uint32_t *)((char *)cmd + 0);
-    val = *(uint32_t *)((char *)cmd + 16);
-    offset = idx * sel;
-    idx = (uintptr_t)offset + (uintptr_t)table;
-    *(uint32_t *)((char *)idx + 40) = val;
-
-    idx = *(uint32_t *)((char *)cmd + 0);
-    val = *(uint32_t *)((char *)cmd + 20);
-    offset = idx * sel;
-    idx = (uintptr_t)offset + (uintptr_t)table;
-    *(uint32_t *)((char *)idx + 44) = val;
-
-    idx = *(uint32_t *)((char *)cmd + 0);
-    val = *(uint32_t *)((char *)cmd + 24);
-    offset = idx * sel;
-
-    table = (uintptr_t)offset + (uintptr_t)table;
-
-    *(uint32_t *)((char *)table + 48) = val;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000074260 origin=fragment_seed original=sub_74260 */
-int32_t sub_74260(void)
-{
-    goto ispcore_core_ops_ioctl0x378;
-
-ispcore_core_ops_ioctl0x378:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000074274 origin=fragment_seed original=sub_74274 */
-int32_t sub_74274(uint32_t a0)
-{
-    if (a0 == 0) { goto ispcore_core_ops_ioctl0x378; }
-
-ispcore_core_ops_ioctl0x378:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000007427c origin=fragment_seed original=sub_7427c */
-int32_t sub_7427c(uintptr_t unused)
-{
-    uintptr_t *cmd_buf_word = 0;
-
-    cmd_buf_word = *(uint32_t *)((char *)((char *)&video_input_cmd_buf + 0x5c));
-
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000074280 origin=fragment_seed original=sub_74280 */
-int32_t sub_74280(uintptr_t unused)
-{
-    /*
-     * Mis-split tail of ispcore_core_ops_ioctl; nothing calls it.  The
-     * recovered body wrote a byte to ispmem + 0x1cc (past the 4-byte
-     * ispmem, inside isp_framesource_fops; even the 0x1b0-byte vendor
-     * ispmem ends before it) and dereferenced ispmem + 0xc.  Keep the
-     * symbol, drop the stray accesses.
-     */
-    (void)unused;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000742a0 origin=fragment_seed original=sub_742a0 */
-int32_t sub_742a0(void)
-{
-    goto ispcore_core_ops_ioctl0x3b8;
-
-ispcore_core_ops_ioctl0x3b8:
-    ;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000742bc origin=fragment_seed original=sub_742bc */
-int32_t sub_742bc(uintptr_t unused)
-{
-    uintptr_t *cmd_buf_word = 0;
-
-    cmd_buf_word = *(uint32_t *)((char *)((char *)&video_input_cmd_buf + 0x5c));
-
     return 0;
 }
 
