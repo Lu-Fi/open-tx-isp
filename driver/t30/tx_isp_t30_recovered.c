@@ -27555,7 +27555,7 @@ int32_t set_sensor_fps(void *ctx, int32_t value, char direction, int32_t *result
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002165c origin=fragment_seed original=dvi_output */
 int32_t dvi_output(void)
 {
-    return 0;
+    return 2;	/* OEM: NOT_SUPPORTED (openimp #1400) */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021664 origin=model_output original=image_resize_enable */
@@ -27871,13 +27871,13 @@ int32_t image_crop_yoffset(void *ctx, int32_t value, char direction, uint32_t *r
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021c20 origin=fragment_seed original=sd_capture_frames */
 int32_t sd_capture_frames(void)
 {
-    return 0;
+    return 2;	/* OEM: NOT_SUPPORTED (openimp #1400) */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021c28 origin=fragment_seed original=sd_capture_run */
 int32_t sd_capture_run(void)
 {
-    return 0;
+    return 2;	/* OEM: NOT_SUPPORTED (openimp #1400) */
 }
 
 /*
@@ -27887,44 +27887,39 @@ int32_t sd_capture_run(void)
  */
 int32_t wdr_mode(void *ctx, int32_t value, char direction, int32_t *result)
 {
+	/*
+	 * OEM 0x21350 (openimp #1400): SET 14 (linear) requests WDR mode 0,
+	 * SET 15 requests mode 1 (general.wdr_mode_request of the general FSM,
+	 * applied by general_frame_end) and re-arms the exposure guard; GET
+	 * reports the active mode as 14/15.  Anything else: status 5 (FAIL),
+	 * result 1 for a bad SET value or direction.
+	 */
 	struct t20_isp_ctx *isp = ctx;
 	struct t20_isp_ctx *mgr;
-	uint8_t *request;
 	uint32_t dir = (uint32_t)(uint8_t)direction;
 
 	*result = 0;
-	if (dir != 0) {
-		if (dir != 1) {
+	if (dir == 0) {
+		if (value != 14 && value != 15) {
 			*result = 1;
-			return 0;
+			return 5;
 		}
-		*result = 14;
-		return 0;
-	}
-
-	/*
-	 * Both accepted modes arm the pending WDR request through the
-	 * general FSM's byte pointer and re-arm the exposure guard.
-	 */
-	if (value == 14) {
 		mgr = isp->general.hdr.isp;
-		request = (uint8_t *)((uintptr_t)mgr +
-				      __builtin_offsetof(struct t20_isp_ctx,
-							 general.wdr_mode_request));
-		*request = 1;
+		mgr->general.wdr_mode_request = value == 15;
 		isp->general.exposure_guard_ready = 0;
 		return 0;
+	}
+	if (dir != 1) {
+		*result = 1;
+		return 5;
 	}
 	mgr = isp->general.hdr.isp;
-	if (value == 15) {
-		request = (uint8_t *)((uintptr_t)mgr +
-				      __builtin_offsetof(struct t20_isp_ctx,
-							 general.wdr_mode_request));
-		*request = 1;
-		isp->general.exposure_guard_ready = 0;
-		return 0;
-	}
-	*result = 1;
+	if (mgr->general.wdr_mode == 0)
+		*result = 14;
+	else if (mgr->general.wdr_mode == 1)
+		*result = 15;
+	else
+		return 5;
 	return 0;
 }
 
@@ -27949,7 +27944,7 @@ int32_t histogram_lum(uintptr_t ctx_addr, uint32_t value, uint32_t direction,
 		      uintptr_t ret_addr)
 {
 	/*
-	 * OEM 0x21cb8: only GET (direction 1) is accepted, otherwise status 0.
+	 * OEM 0x21cb8: only GET (direction 1) is accepted, otherwise status 1.
 	 * A GET requests a histogram dump (AE hist_request set, API buffer
 	 * size cleared) with interrupts masked unless the firmware already
 	 * holds the IRQ lock.  The lifted mask helpers are prototyped void,
@@ -27962,7 +27957,7 @@ int32_t histogram_lum(uintptr_t ctx_addr, uint32_t value, uint32_t direction,
 	(void)value;
 
 	if ((direction & 0xff) != 1)
-		return 0;
+		return 1;	/* OEM li v0,1 (openimp #1400) */
 
 	fw = isp->fw;
 	if (fw->irq_locked == 0)
@@ -28256,12 +28251,12 @@ int32_t ae_roi(void *ctx, int32_t roi, char direction, int32_t *result)
 {
 	uint8_t dir = (uint8_t)direction;
 
-	if (dir == 0) {
-		ae_roi_part_1(ctx, roi, result);
-		return 0;
-	}
+	/* OEM 0x21880: SET tail-calls ae_roi.part.1 (its status), bad
+	 * direction 2 (openimp #1400) */
+	if (dir == 0)
+		return ae_roi_part_1(ctx, roi, result);
 	if (dir != 1)
-		return 0;
+		return 2;
 	*result = (int32_t)((struct t20_isp_ctx *)ctx)->ae.roi;
 	return 0;
 }
@@ -28272,6 +28267,7 @@ int32_t ae_compensation(int32_t unused_ctx, int32_t value, char direction, int32
     struct stab_t *state = (struct stab_t *)stab;
     unsigned int dir = (unsigned int)direction & 0xff;
 
+    *result = 0;	/* OEM: delay slot, every direction (openimp #1402) */
     if (dir != 0) {
         if (dir == 1) {
             *result = (int32_t)state->b53;
@@ -28280,7 +28276,6 @@ int32_t ae_compensation(int32_t unused_ctx, int32_t value, char direction, int32
         return 2;
     }
 
-    *result = 0;
     if ((unsigned int)value < 256) {
         state->b53 = (uint8_t)value;
         return 0;
@@ -28452,8 +28447,9 @@ int32_t awb_red_gain(void *ctx, int32_t value, char direction, int32_t *result)
 			else
 				gain = (int32_t)(uint8_t)state->global_awb_red_gain;
 			*result = gain;
+			return 0;
 		}
-		return 0;
+		return 2;	/* OEM 0x21b74: bad direction (openimp #1400) */
 	}
 
 	if ((uint32_t)value < 0x100) {
@@ -28463,7 +28459,7 @@ int32_t awb_red_gain(void *ctx, int32_t value, char direction, int32_t *result)
 		}
 	}
 
-	return 0;
+	return 2;	/* OEM: out of range or AWB not manual */
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000224c4 origin=model_output original=awb_blue_gain */
@@ -29907,8 +29903,8 @@ int32_t saturation_strength(void *ctx, int32_t value, char direction, int32_t *r
     struct t30_isp_matrix_ctx *c = ctx;
     uint32_t mode = (uint32_t)(uint8_t)direction;
 
+    *result = 0;	/* OEM: delay slot, every direction (openimp #1402) */
     if (mode == 0) {
-        *result = 0;
         c->matrix_yuv.strength[0] = (uint8_t)value;
         if ((uint32_t)value < 256) {
             matrix_yuv_update(&c->matrix_yuv);
@@ -30238,7 +30234,7 @@ int32_t get_calibration_description(int32_t calibration_id)
 	uint32_t rows;
 	uint32_t cols;
 
-	if (calibration_id >= 0x115)
+	if ((uint32_t)calibration_id >= 0x115)	/* OEM sltiu (openimp #1400) */
 		return 0;
 
 	width = (uint32_t)_GET_WIDTH(calibration_id);
