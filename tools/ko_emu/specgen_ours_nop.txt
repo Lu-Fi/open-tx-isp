@@ -1,0 +1,9 @@
+# Ours-only void diagnostic hooks (no vendor counterpart). Each touches only its own static state (rings, counters,
+# timers) and returns nothing, so a call is a silent NOP on our side of the binary oracle (spec ONOP, openimp #1291).
+# Never list a function that writes arguments, driver state or registers, or that returns a value.
+t41_heapwatch_mark         # driver/t41/tx_isp_t41_heapwatch.c: step ring of the heap watcher (module param gated)
+t41_heapwatch_decoys_arm   # same unit: arms the watcher's own decoy blocks
+t41_procwatch_begin        # driver/t41/tx_isp_t41_procwatch.c: busy counter of the proc-tree watcher
+t41_procwatch_add          # same unit: records a proc entry in the watcher's own list
+t41_procwatch_start        # same unit: starts / stops the watcher's own timer
+t41_procwatch_stop

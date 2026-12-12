@@ -23,7 +23,8 @@ the SILENT kernel lock helpers on ours.
 import argparse, os, re, struct, sys
 
 HLE_RUN = {'memcpy', 'memset', 'memmove', 'strlen', 'strcmp', 'strncmp', 'strcpy', 'strncpy', 'memcmp', '__udivdi3',
-           '__umoddi3', '__divdi3', '__moddi3', '__ashldi3', '__lshrdi3', '__ashrdi3', '_mcount'}
+           '__umoddi3', '__divdi3', '__moddi3', '__ashldi3', '__lshrdi3', '__ashrdi3', '_mcount',
+           'div64_u64', 'div_u64', '__div64_32'}     # kernel math64 imports: exact t33_binoracle KERNEL_HLE models (#1291)
 SILENT = re.compile(r'^(arch_local_irq_(save|restore|disable|enable)|_raw_spin_\w+|mutex_(un)?lock\w*|_cond_resched|__might_sleep)$')   # kernel locking/irq helpers: no state the oracle compares
 QUIET = re.compile(r'^(printk|_printk|isp_printf|pr_\w+|dev_\w+|__dynamic_\w+|__stack_chk_fail|dump_stack|__warn_printk|warn_slowpath\w*)$')
 
@@ -156,6 +157,16 @@ def _ret_none():
 
 
 RET_NONE = _ret_none()
+
+
+def _ours_nop():
+    """tools/ko_emu/specgen_ours_nop.txt: ours-only void diagnostic hooks (heap/proc watchers, no vendor function) that
+    touch only their own state: a call of one is a silent NOP on our side (spec ONOP) instead of UNGEN (openimp #1291)"""
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'specgen_ours_nop.txt')
+    return {w for ln in open(p) for w in ln.split('#')[0].split()} if os.path.exists(p) else set()
+
+
+OURS_NOP = _ours_nop()
 
 
 def _arg_override():
@@ -301,6 +312,8 @@ def gen(a):
             s_ = todo.pop(0); n = s_.name
             if not n or n == a.func or n in run_o or s_['st_info']['type'] != 'STT_FUNC' or not isinstance(s_['st_shndx'], int):
                 continue
+            if n in OURS_NOP and vname(n, ksym, osym) not in ksym:
+                continue
             if n not in force_o and (vname(n, ksym, osym) in ksym or n in imports or n in HLE_RUN or QUIET.match(n) or SILENT.match(n) or n.startswith('system_isp_')):
                 continue
             sub = relocs(oe, n)
@@ -341,9 +354,14 @@ def gen(a):
     nops = sorted(nops)
     if vmiss:
         print('VENDOR_ONLY_CALLEE %s %s' % (a.func, ','.join(sorted(vmiss)))); return 4
+    onop = []
     for s in rl_all:
         n = s.name
         if not n or n == a.func or n.startswith('.') or n in HLE_RUN or n in run_o:
+            continue
+        if n in OURS_NOP and vname(n, ksym, osym) not in ksym:
+            if n not in onop:
+                onop.append(n)
             continue
         t = s['st_info']['type']
         if (QUIET.match(n) and n in KERNEL_HLE) or SILENT.match(n):
@@ -390,6 +408,8 @@ def gen(a):
         out.append('REGWIN')
     if nops:
         out.append('NOP ' + ' '.join(nops))
+    if onop:
+        out.append('ONOP ' + ' '.join(onop))
     if calls:
         out.append('CALLS ' + ' '.join(('%s:0' % c) if QUIET.match(c.split('|')[-1]) else ('%s:%d' % (c, callee_arity(a.src, c.split('|')[-1]))) for c in calls))
         # gcc -fipa-ra keeps values in $v1 across calls into functions of the same unit (system_reg_write_ae,

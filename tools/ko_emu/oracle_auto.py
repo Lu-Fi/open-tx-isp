@@ -80,6 +80,8 @@ def main():
     ap.add_argument('--max-insns', dest='max_insns', type=int, default=0, help='per-call instruction budget (wait loops of a channel state)')
     ap.add_argument('--hand', default='', help='dir of hand-written FUNC.spec files used instead of specgen gen (openimp #1173)')
     ap.add_argument('--only', default=''); ap.add_argument('--all', action='store_true'); ap.add_argument('--cpus', default='4-15')
+    ap.add_argument('--machine', action='store_true', help='also lifted (status machine) functions of the unit .c: prove the '
+                    'existing lifted code against the vendor before it is rewritten (openimp #1291)')
     ap.add_argument('--no-keep-static', dest='keep_static', action='store_false', help='plain unit flags (no -fkeep-static-functions)')
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -95,7 +97,7 @@ def main():
         rg = def_range(stext, r['function'], int(r['line']))     # (never a prototype line, openimp #1291)
         return dict(r, line=str(rg[0] + 1), lines=str(rg[1] - rg[0] + 1)) if rg else r
     rows = [fixline(r) for r in rows]
-    rows = [dict(r, src=src) for r in rows if (r['status'] != 'machine' and (a.all or r['status'] == 'readable' or r['function'] in only)) and (not only or r['function'] in only)]
+    rows = [dict(r, src=src) for r in rows if ((a.machine or r['status'] != 'machine') and (a.all or r['status'] == 'readable' or r['function'] in only)) and (not only or r['function'] in only)]
     obj = build_obj(a, a.tree, a.work, a.unit); wd = '%s/%s.specs' % (a.work, a.unit); os.makedirs(wd, exist_ok=True)
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         res = {r[0]: r for r in ex.map(lambda f: one(a, f, obj, wd), rows)}

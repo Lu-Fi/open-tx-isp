@@ -106,6 +106,12 @@ def _udiv(n, d):
     return (q & M32, (q >> 32) & M32)
 
 
+def _div64_32(e, p, d):
+    n = struct.unpack('<Q', bytes(e.read(p, 8)))[0]
+    q, rm = (n // d, n % d) if d else (0, 0)     # d == 0 like _udiv: both sides see the same value
+    e.write(p, struct.pack('<Q', q)); return rm
+
+
 def _rb(a):
     # initial content of ISP register byte a: deterministic per (case, address), identical on both sides
     x = (a * 0x9E3779B1 ^ caseno[0] * 0x85EBCA6B) & M32
@@ -135,6 +141,8 @@ def regwin_handlers():
 KERNEL_HLE = {
     'div64_u64': lambda e: _udiv(_q(e, 0), _q(e, 2)),
     'div_u64': lambda e: _udiv(_q(e, 0), _r(e, 2)),
+    # do_div() back end (arch/mips/include/asm/div64.h): u64 *n /= base in place, returns the remainder (openimp #1291)
+    '__div64_32': lambda e: _div64_32(e, _r(e, 0), _r(e, 1)),
     # an error message only (e.g. isp_rdns_itp_update_ks with a zero range): no state, returns 0; list printk in
     # CALLS to compare it as a call instead
     'printk': lambda e: (0, 0),
@@ -166,6 +174,7 @@ EDGE32 = [0, 1, 2, 3, 0x7fffffff, 0x80000000, 0xffffffff, 0xfffffffe, 0x100, 0x1
 calls = {}   # CALLS: name -> (return values, nargs, derefs)
 gbank = []  # GBANK: (vendor array symbol, our pointer symbol, size): the vendor's table == what our pointer points to
 seto = {}   # SETO: ours-only state words set before every call of ours (name -> u32)
+onops = set()  # ONOP: ours-only diagnostic hooks (specgen_ours_nop.txt) that return 0 unrecorded on our side
 nops = set()  # NOP: module functions (spin lock wrappers) that return 0 unrecorded on the vendor side
 caseno = [0]
 calllog = []
@@ -216,7 +225,7 @@ def _derefrec(e, p, x):
 
 def parse(path):
     fns, gl, vec = [], [], {}
-    calls.clear(); nops.clear(); seto.clear(); del gbank[:]
+    calls.clear(); nops.clear(); onops.clear(); seto.clear(); del gbank[:]
     for ln in open(path):
         t = ln.split('#', 1)[0].split()
         if not t:
@@ -250,6 +259,8 @@ def parse(path):
             kmaps['l'].append((int(t[1], 0), int(t[2], 0), [(int(x.split('=')[0], 0), [int(v, 0) for v in x.split('=')[1].split(',')]) for x in t[3:]]))
         elif t[0] == 'NOP':
             nops.update(t[1:])
+        elif t[0] == 'ONOP':
+            onops.update(t[1:])
         elif t[0] == 'GBANK':       # GBANK VSYM OSYM SIZE: vendor array VSYM (SIZE bytes) holds what our pointer OSYM points to
             gbank.append((t[1], t[2], int(t[3], 0)))
         elif t[0] == 'SETO':        # SETO OSYM VALUE: an ours-only global (e.g. tuning_bin_loaded) holds VALUE before every call
@@ -708,6 +719,12 @@ def main():
             if n in our.symaddr and n not in our.stubs:
                 our.stubname[our.symaddr[n]] = n
             our.hle[n] = lambda e: 0
+    for n in onops:                             # ONOP: an ours-only diagnostic hook (no vendor function): return 0, not recorded
+        if n in oem.symaddr:
+            print('t33_binoracle: ONOP %s exists on the vendor side' % n); return 2
+        if n in our.symaddr and n not in our.stubs:
+            our.stubname[our.symaddr[n]] = n
+        our.hle[n] = lambda e: 0
     for emu, ix in ((oem, 0), (our, 1)):         # GLOBAL SYM+OFF: a part of a bigger symbol (the vendor keeps a pair of words in one .bss local)
         for g in gl:
             nm = g[ix]
