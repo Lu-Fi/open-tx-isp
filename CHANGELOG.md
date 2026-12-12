@@ -30,6 +30,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-12: T21 CTR config: signed scaling of the strength word (openimp #1396)
 
 - T21 `tisp_ctr_par_cfg` (stock 0x235e4): the two scaled terms of register 0x25c are `(int32_t)(w * 63) >> 4` and `(int32_t)(w * 255) >> 4` (stock `sra`); the lift shifted unsigned. Evidence: binary oracle (`oracle_auto.py`, stock tx-isp-t21.ko) PROVEN, 4/4 mutants. Not device-tested.
+## 2026-12-12: T23 OEM-layer vendor warnings print again (openimp #1412, cross-SoC from #1373)
+
+- T23: the lifter had replaced four isp_printf calls of the OEM layers by `r_v0 = 0` and left one-byte placeholder formats: `LD_tiziano_adr_params_refresh` (vendor 0x342d0, "ADR TOOL CTL[0] overflow!!!"), `LA_tiziano_ae_init` ("%s:%d Kmalloc error!!!", "sorry,set integration time 0 failed!", two sites). The strings are the vendor .rodata.str1.4 texts again (`oem(d)_str_<offset>`, table sizes = length + 1) and the calls are restored; return values and control flow were already vendor-equal. Found by the new call-log oracle `tools/ko_emu/oracle_t23_adr_deep.py`. Guard `tests/check_t23_oem_strings_1412.sh` (no placeholder, strings defined and used, no removed printf site). Log-only change; device proof owed (T23 .30).
+
 ## 2026-12-12: T23 ADR / defog OEM-layer params_init rewritten from the vendor functions (openimp #539)
 
 - T23: `LD_tiziano_adr_params_init` (vendor tx-isp-t23.ko 0x31d08, 4632 bytes, 1167 lifted lines) and `LD_tiziano_defog_params_init` (0x36de0, 4916 bytes, 1235 lifted lines) in `driver/t23/tx_isp_t23_adr_oem.inc` are readable C: WDR / linear table selection for the eleven ADR `*_now` pointers, the ADR (0x4004..0x4488) and defog (0x5850..0x5b10) tuning registers written in the vendor order from the parameter arrays, the frame-size defaults in both block_light tables. No behaviour change; both lifts matched the vendor before the rewrite (2000 states each, 0 mismatches).

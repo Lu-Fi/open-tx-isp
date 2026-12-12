@@ -13,8 +13,8 @@ static uint8_t oem_IspAeFlag[44] __aligned(4) = { 0x01, 0x00, 0x00, 0x00, 0x01, 
 #define oem_IspAeStatic IspAeStatic
 static uint8_t oem_IspAeTuneParam[92] __aligned(4) = { 0 };
 static uint8_t oem__AePointPos[8] __aligned(4) = { 0x0a, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00 };
-static const uint8_t oem__LC20[1] __aligned(4) = { 0 };
-static const uint8_t oem__LC21[1] __aligned(4) = { 0 };
+static const char oem_str_4894[] __aligned(4) = "%s:%d Kmalloc error!!!\n";
+static const char oem_str_48ac[] __aligned(4) = "sorry,set integration time 0 failed!\n";
 static uint8_t oem__ae_ev[8] __aligned(4) = { 0 };
 static uint8_t oem__ae_parameter[168] __aligned(4) = { 0x01, 0x00, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00, 0x00, 0x1e, 0x00, 0x00, 0x00, 0xe6, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0xff, 0x0f, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
 static uint8_t oem__ae_reg[24] __aligned(4) = { 0 };
@@ -177,8 +177,8 @@ static const struct lift_va { uint32_t va, size; uintptr_t ours; } lift_vamap[] 
 	{ 0x206a6a4u, 28u, (uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&system_reg_read + 0))) },
 	{ 0x206b730u, 28u, (uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&system_irq_func_set + 0))) },
 	{ 0xc000000u, 6720u, (uintptr_t)((uintptr_t)oem_rodata) },
-	{ 0xe004894u, 1u, (uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oem__LC20 + 0))) },
-	{ 0xe0048acu, 1u, (uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oem__LC21 + 0))) },
+	{ 0xe004894u, 24u, (uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oem_str_4894 + 0))) },
+	{ 0xe0048acu, 38u, (uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oem_str_48ac + 0))) },
 	{ 0x14001000u, 166212u, (uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tparams + 0))) },
 	{ 0x14032fa0u, 60u, (uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oem_scene_luma_old + 0))) },
 	{ 0x14033074u, 36u, (uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oem_dg0_cache + 0))) },
@@ -347,7 +347,7 @@ static noinline uint64_t LA_tiziano_ae_init(uint32_t r_a0, uint32_t r_a1, uint32
 	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)18580));
 	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)0));
 	r_a0 = (uint32_t)(0u + (uint32_t)2);
-	r_v0 = 0;
+	r_v0 = (uint32_t)isp_printf(r_a0, (const char *)(uintptr_t)r_a1, r_a2, r_a3);	/* #1412: vendor log */
 L_49e1c:
 	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s1 + (uint32_t)-3480));
 	r_a2 = (uint32_t)(0u + (uint32_t)13696);
@@ -413,7 +413,7 @@ L_49f04:
 	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)18604));
 	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)0));
 	r_a0 = (uint32_t)(0u + (uint32_t)2);
-	r_v0 = 0;
+	r_v0 = (uint32_t)isp_printf(r_a0, (const char *)(uintptr_t)r_a1, r_a2, r_a3);	/* #1412: vendor log */
 	r_v0 = (uint32_t)(0u + (uint32_t)-1);
 	goto L_4a10c;
 L_49f20:
@@ -2185,7 +2185,7 @@ L_4aa90:
 	r_a1 = (uint32_t)(LIFT_XLATE(r_a1 + (uint32_t)18604));
 	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)0));
 	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	r_v0 = 0;
+	r_v0 = (uint32_t)isp_printf(r_a0, (const char *)(uintptr_t)r_a1, r_a2, r_a3);	/* #1412: vendor log */
 	r_s6 = (uint32_t)(0u + (uint32_t)-1);
 	goto L_4afd4;
 L_4aac8:
