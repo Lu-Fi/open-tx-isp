@@ -1,0 +1,48 @@
+s/T21_WORDS(_flicker_t)\[5\] < 1024 ? 1024/T21_WORDS(_flicker_t)[5] < 1000 ? 1024/
+s/ir = sum \/ (ap\[19\] \* ap\[4\] \* ap\[1\] \* ap\[3\]);/ir = sum \/ (ap[19] * ap[4] * ap[1]);/
+s/(256 - (ir >> 1)) << sh, 256u << sh/(256 - ir) << sh, 256u << sh/
+s/^\t\t\tevl\[k\] = comp \* 2 \* evl\[k\] >> 8;/\t\t\tevl[k] = comp * evl[k] >> 7 >> 1;/
+s/^\t\tif (atl\[k\] == 0)/\t\tif (atl[k] == 1)/
+s/^\twmq\[14\] = wmean;/\twmq[13] = wmean;/
+s/^\tif (stat1 == 1)$/\tif (stat1 == 2)/
+s/^\t\tboost = 1;/\t\tboost = 0;/
+s/^\t\telse if (night\[0\] == 0)/\t\telse if (night[0] == 2)/
+s/^\t\t\tden += k + 1;/\t\t\tden += k;/
+s/ev_old = T21_WORDS(oem_ae_ev_init_strict)\[0\] << sh;/ev_old = T21_WORDS(oem_ae_ev_init_strict)[0];/
+s/^\t\tif (ratio < tol\[0\] \&\& tol\[1\] < ratio) {/\t\tif (ratio <= tol[0] \&\& tol[1] < ratio) {/
+s/^\t\tstable = stat1;/\t\tstable = 1;/
+s/^\tif (mean < target - tol\[2\] || target + tol\[3\] < mean) {/\tif (mean < target - tol[3] || target + tol[2] < mean) {/
+s/^\t\tif (force_trig != 1) {/\t\tif (force_trig != 0) {/
+s/^\t\t\tstk\[5\] = one;/\t\t\tstk[5] = q;/
+s/^\t\t\tif (step\[3\] < err)/\t\t\tif (step[4] < err)/
+s/f = one64 + t21_fp_mult3_64(q2, s64, err64, err64);/f = one64 + t21_fp_mult2_64(q2, s64, err64);/
+s/^\t\t\tif ((uint32_t)-step\[4\] < (uint32_t)-err)/\t\t\tif (step[4] > err)/
+s/(uint64_t)(one - err) << q);/(uint64_t)(one + err) << q);/
+s/^\t\tif (f > one64 \&\& f < one64 + lim)/\t\tif (f >= one64 \&\& f < one64 + lim)/
+s/^\t\telse if (f < one64 \&\& f > one64 - lim)/\t\telse if (f < one64)/
+s/^\t\tev_new = x >> sh ? x : one;/\t\tev_new = x ? x : one;/
+s/^\tif (ev_new == ev_old \&\& trig_deflick == 0 \&\& T21_WORDS(trig_cal)\[0\] != 0 \&\& ctrls\[13\] == 0) {/\tif (ev_new == ev_old \&\& trig_deflick == 0 \&\& ctrls[13] == 0) {/
+s/^\t\tT21_WORDS(trig_cal)\[0\] = 1;/\t\tT21_WORDS(trig_cal)[0] = 2;/
+s/^\t\t\tif (!(ev_min < ev_new)) {/\t\t\tif (!(ev_min <= ev_new)) {/
+s/^\t\t\t\tif (dfk\[0\] == 0 || it_max < flk) {/\t\t\t\tif (dfk[0] == 0 || it_max <= flk) {/
+s/^\t\t\t\t\t\titq = tot >> sh << sh;/\t\t\t\t\t\titq = tot;/
+s/^\t\t\t\t\t\tsat = 1;/\t\t\t\t\t\tsat = 0;/
+s/^\t\t\t\t} else if (dfk\[0\] != 1) {/\t\t\t\t} else if (dfk[0] == 2) {/
+s/^\t\t\t\t\t} else if (dfk\[1\] == 1) {/\t\t\t\t\t} else if (dfk[1] == 2) {/
+s/^\t\t\t\t\t\tif (flk < itq)/\t\t\t\t\t\tif (flk > itq)/
+s/uint32_t cap = it_max + (20u << sh);/uint32_t cap = it_max + (21u << sh);/
+s/^\t\t\t\t\tfor (k = 1; k <= nodes; k++)/\t\t\t\t\tfor (k = 1; k < nodes; k++)/
+s/^\t\t\t\t\titq = it_max < node_it ? it_max : node_it;/\t\t\t\t\titq = node_it;/
+s/^\t\t\t\t\t\tif (dg_max < dgq)/\t\t\t\t\t\tif (ag_max < dgq)/
+s/^\t\t\t\tit = (uint32_t)L_fix_point_mult2_32(q, itq, mi << sh, 0, 0) >> sh;/\t\t\t\tit = (uint32_t)L_fix_point_mult2_32(q, itq, mi << sh, 0, 0);/
+s/^\t\t\t\tit = ctrls\[3\] < exp\[2\] ? ctrls\[3\] : exp\[2\];/\t\t\t\tit = ctrls[3];/
+s/^\t\t\tctrls\[3\] = it;/\t\t\tctrls[4] = it;/
+s/^\t\t\t\t\tif (exp\[4\] < dg)/\t\t\t\t\tif (exp[3] < dg)/
+s/^\tif (!stable \&\& stat1 != 1) {/\tif (!stable) {/
+s/if ((uint32_t)L_fix_point_mult2_32(q, r0, th\[2\], 0, 0) < r1 \&\& roi1 > 40)/if ((uint32_t)L_fix_point_mult2_32(q, r0, th[2], 0, 0) < r1 \&\& roi1 > 41)/
+s/^\t\t\t\t\tmode = roi0 > 40;/\t\t\t\t\tmode = 1;/
+s/^\t\t} else if (p2 < tail_hi) {/\t\t} else if (p2 <= tail_hi) {/
+s/mode = (uint32_t)L_fix_point_mult2_32(q, r1, th\[1\], 0, 0) < r0;/mode = (uint32_t)L_fix_point_mult2_32(q, r1, th[0], 0, 0) < r0;/
+s/^\tcnt = sat ? stat4 + (stat4 < 255) : 0;/\tcnt = sat ? stat4 + 1 : 0;/
+s/^\tif (cnt == exp\[1\])/\tif (cnt >= exp[1])/
+s/^\treg\[1\] = dg;/\treg[1] = ag;/
