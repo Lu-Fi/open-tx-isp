@@ -19366,7 +19366,7 @@ static void t41_csccr_select_bank(const unsigned char *params)
  * runtime bytes at +0x7fb2..+0x7fb4 and then runs every module's
  * *_dn_params_refresh.  The event callback stays suppressed (packed
  * workspaces), so the same flow runs here from a work item with the open
- * module paths: CCM/BCSH/gamma/NR/YSP/LSC/ADR/DMSC/DPC/LCE/TMO re-read their
+ * module paths: TOP/CCM/CLM/BCSH/gamma/NR/YSP/LSC/ADR/DMSC/DPC/LCE/TMO re-read their
  * tables from the new bank.  Bit n of t41_dn_bank enables step n.
  */
 static int t41_dn_bank = 0xfffff;
@@ -19389,7 +19389,6 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 	uint32_t gain = READ_ONCE(t41_safe_ae_gain_q16);
 	uint32_t integration = READ_ONCE(t41_safe_ae_integration);
 	uint32_t m = (uint32_t)READ_ONCE(t41_dn_bank);
-	uint32_t ct = READ_ONCE(t41_ccm_ct);
 	uint64_t ev = 0;
 	uint8_t *dst, keep[3];
 	uintptr_t bank;
@@ -19427,6 +19426,10 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 		memcpy(dst, keep, sizeof(keep));
 		if (ret > 0)	/* stock copy returns a positive count */
 			ret = 0;
+		/* stock: tisp_top_dn_params_refresh right after the CSC-CR pick */
+		r = tisp_top_dn_params_refresh(0);
+		if (r && !ret)
+			ret = r;
 	}
 	t41_gamma_base_valid = false;
 #define T41_DN_STEP(bit, call) do { if (m & BIT(bit)) { r = (call); if (r && !ret) ret = r; } } while (0)
@@ -19435,10 +19438,11 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 	T41_DN_STEP(3, tisp_adr_dn_params_refresh(0, mode));
 	T41_DN_STEP(4, tisp_dmsc_dn_params_refresh(0));
 	T41_DN_STEP(5, tisp_gamma_dn_params_refresh(0, mode));
-	T41_DN_STEP(6, t41_ccm_update(ct, ev, 1));
-	T41_DN_STEP(7, t41_apply_calibrated_bcsh(READ_ONCE(t41_bcsh_color_model)));
-	if ((m & BIT(8)) && t41_clm)
-		t41_clm_frame(ct);
+	/* #1364: stock order ccm, clm, bcsh, each at its block's last CT/EV
+	 * (force 1); before, CLM was only reloaded on a CT change */
+	T41_DN_STEP(6, tisp_ccm_dn_params_refresh(0));
+	T41_DN_STEP(8, tisp_clm_dn_params_refresh(0));
+	T41_DN_STEP(7, tisp_bcsh_dn_params_refresh(0, mode));
 	T41_DN_STEP(9, tisp_ysp_dn_params_refresh(0));
 	if (t41_mdns_buf_info[0].paddr)
 		T41_DN_STEP(10, tisp_mdns_dn_params_refresh(0, mode));
@@ -40036,15 +40040,21 @@ int32_t tisp_top_param_array_set(uint32_t channel, uint32_t in_buf)
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021c10 origin=fragment_seed original=tisp_top_dn_params_refresh */
 /*
- * tisp_top_dn_params_refresh would copy one channel's TOP tuning block into
- * the live top config.  The lift lost the tail memcpy, so the recovered body
- * only reports success; the hand-written day/night bank worker applies the
- * TOP bank instead.
+ * Stock 4bf4e6fb 0x21c50 (tisp_day_or_night_event): memcpy(st_top_cfg + ch * 0x21,
+ * tparamsP[ch] + 4, 0x20), the bank's module enables read back by
+ * tisp_top_param_array_get.  The TOP bypass register itself is applied by
+ * t41_dn_apply_top on the switch.  (The lift had lost the memcpy.)
  */
 int32_t tisp_top_dn_params_refresh(uint32_t channel)
 {
-    (void)channel;
+    uint32_t params;
 
+    if (channel >= 2)
+        return -EINVAL;
+    params = ((const uint32_t *)(void *)tparamsP_storage)[channel];
+    if (!params)	/* stock has no check; tparamsP is set by tisp_init */
+        return -ENODEV;
+    memcpy(st_top_cfg + channel * 33, (const void *)(uintptr_t)(params + 4), 32);
     return 0;
 }
 
@@ -65964,12 +65974,29 @@ int32_t tisp_bcsh_wdr_en(uint32_t channel, uint32_t enable)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e064 origin=fragment_seed original=tisp_bcsh_dn_params_refresh */
+/*
+ * Stock 4bf4e6fb .text 0x5e0a4 (called from tisp_day_or_night_event after the bank copy):
+ * interp_by_ev(info+0x140) and interp_by_ct(info+0x138) with force 1,
+ * aitp_to_hard, then the register-write flag (+0x14f).  The params pointer
+ * of the context points into the live tparamsP image, so this rebuilds the
+ * BCSH image from the new bank at the last per-frame CT/EV.  Ours computes
+ * the same image (t41_bcsh_compute, oracle-proven) and writes it at once
+ * under t41_bcsh_lock instead of arming the per-frame write flag.
+ */
 int32_t tisp_bcsh_dn_params_refresh(uint32_t a0, uint32_t a1)
 {
-    /* Keep the neutral BCSH state until interpolation and writes are complete. */
-    (void)a0;
-    (void)a1;
-    return 0;
+    const struct t41_bcsh_param_slot *info;
+    uint32_t ct, ev;
+
+    (void)a1;	/* stock passes the day/night mode, the body ignores it */
+    if (a0 != 0)
+        return -EINVAL;
+    info = (const struct t41_bcsh_param_slot *)(uintptr_t)bcsh_info;
+    if (!t41_kernel_data_ptr((void *)info))
+        return -ENODEV;
+    ct = READ_ONCE(info->ct);
+    ev = READ_ONCE(info->ev);
+    return t41_bcsh_update(ct, ev, 1);
 }
 
 /*
@@ -70722,14 +70749,6 @@ int32_t tisp_clm_ct_update(uint32_t context, uint32_t ct, uint32_t force)
     return 0;
 }
 
-/* OEM: tisp_clm_dn_params_refresh */
-int32_t tisp_clm_dn_params_refresh(uint32_t unused)
-{
-    /* Keep the neutral CLM state; the recovered writer is not yet safe.
-     * "unused" is the OEM argument that the compiled path ignores. */
-    (void)unused;
-    return 0;
-}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000064ff0 origin=fragment_seed original=tisp_clm_init */
 /*
@@ -70788,6 +70807,27 @@ static void t41_clm_frame(unsigned int ct)
 		if (!(top & BIT(16)))
 			system_reg_write(0x40, top | BIT(16));
 	}
+}
+
+/*
+ * Stock 4bf4e6fb 0x64fa4 (tisp_day_or_night_event): tisp_csc_api_get(info+4),
+ * write_csc_para, ct_interp(info+0x60 = last CT, force 1), write_lut.  The
+ * per-frame path (t41_clm_frame) only reloads on a CT change, so without
+ * this the night bank's CSC parameters and LUT never reached the block
+ * after a switch at a steady CT (#1364).  t41_clm 0/2 (neutral/bypass)
+ * keep their state.  The argument is the channel; the body uses channel 0.
+ */
+int32_t tisp_clm_dn_params_refresh(uint32_t unused)
+{
+	const unsigned char *info = (const unsigned char *)(uintptr_t)clm_info;
+
+	(void)unused;
+	if (t41_clm != 1)
+		return 0;
+	if (!t41_kernel_data_ptr((void *)info))
+		return -ENODEV;
+	t41_clm_vendor_load(READ_ONCE(*(const uint32_t *)(const void *)(info + 96)), 1);
+	return 0;
 }
 
 int32_t tisp_clm_init(uint32_t a0)
@@ -71662,10 +71702,24 @@ int32_t tisp_ccm_wdr_en(uint32_t channel)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000065f70 origin=fragment_seed original=tisp_ccm_dn_params_refresh */
+/*
+ * Stock 4bf4e6fb 0x65fb0 (tisp_day_or_night_event): interp_by_ct(info+0x90 = last
+ * CT, force 1), interp_by_ev (last EV, info+0x88), trans_by_sat, write_reg.
+ * t41_ccm_update is the same chain (oracle-proven select/saturate/pack) on
+ * the live tparamsP image, i.e. on the new bank after the copy.
+ */
 int32_t tisp_ccm_dn_params_refresh(uint32_t channel)
 {
-    (void)channel;
-    return 0;
+    const uint8_t *info = (const uint8_t *)(uintptr_t)ccm_info;
+    uint32_t ct, ev;
+
+    if (channel != 0)
+        return -EINVAL;
+    if (!t41_kernel_data_ptr((void *)info))
+        return -ENODEV;
+    ct = READ_ONCE(*(const uint32_t *)(const void *)(info + 144));
+    ev = READ_ONCE(*(const uint32_t *)(const void *)(info + 136));
+    return t41_ccm_update(ct, ev, 1);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000066008 origin=fragment_seed original=tisp_ccm_init */
