@@ -52,3 +52,5 @@ void sema_init(struct semaphore *sem, int val);
 	static void *__t20fw_param_##name __attribute__((used)) = (void *)&(name)
 #define module_param_named(pname, value, type, perm) \
 	static void *__t20fw_param_##pname __attribute__((used)) = (void *)&(value)
+#define module_param_array_named(pname, array, type, nump, perm) \
+	static void *__t20fw_param_##pname __attribute__((used)) = (void *)&(array)

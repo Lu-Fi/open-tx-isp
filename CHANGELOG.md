@@ -8,6 +8,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - The lifted `jz_isp_ccm` (vendor tx-isp-t23.ko 0x230f8) lost the two saturation divides (`divu`/`mflo` only in comments), used one-word locals for the two 36-byte matrices (`cm_control` would overwrite the saved registers), folded `_ev` to a constant and the CT gate to 0. Now readable C with real `int32_t[9]` matrices, the divides, the run-time `ccm_ev` read (kept in `.data` like the vendor `_ev`, so the data offsets of 17 other functions shift by 4, nothing else changes) and both gates (`ccm_real == 1` or delta over threshold).
 - Not reached on cameras today (CCM runs through the readable runtime); the object would have smashed its frame if wired. Proof: Unicorn run of the vendor function (stubs for the five callees) vs the cut-out source on 4000 generated states incl. threshold ties: saturation, call order and arguments, state after, 0 mismatches; frozen as `t23_ccm_1294_check` (5/5 mutations). check-soc t23: `jz_isp_ccm` DIFF (intended), 17 functions DIFF only by the +4 data offset shift, rest SAME.
+## 2026-12-12: t20_fw host build knows module_param_array_named (openimp #1291)
+
+- tests/t20_fw/pre.h: `module_param_array_named` shim (like module_param_named). Since #1337 (gamma_ev on T10/T20) the T20 firmware object did not build on the host, so every T10/T20 binary-oracle block failed (nightly 2026-12-11: t10/t20 16/16 blocks failed, regen failed). Test-only change, no driver object change. Proof: t20_fw_check green, t10_binoracle api PASS.
 
 ## 2026-12-12: T30 isp/i2c bus sample callbacks are real functions (openimp #1304, lift fix)
 
