@@ -83790,6 +83790,7 @@ static int tx_isp_remove(struct platform_device *pdev)
 struct t23_core_device {
 	uint8_t reserved_000[0xd4];
 	struct t23_core_device *self;
+	uint8_t reserved_0d8[0xe8 - 0xd8];	/* vendor tx_isp_core_remove+0x424: lw v0,232(s0) */
 	int32_t state;			/* 1 = init, >= 2 = active */
 	uint8_t reserved_0ec[0x154 - 0xec];
 	void *channels;
