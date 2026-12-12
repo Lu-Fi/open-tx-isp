@@ -84756,42 +84756,30 @@ void *func_interp1_short(int16_t *xtab, int16_t *ytab, int16_t *xin, int16_t *yo
  * second buffer over the first.  The walk has no count bound (a2 only sizes
  * the copy), and the function always returns 0. */
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000058750 origin=model_output original=ispint_adr_32 */
-/* Piecewise-linear interpolation over n s32 knots with s16 values.  The OEM
- * table access reads the bracketing knot three entries behind the loop index:
- * the lift keeps the knot cursor byte-stepped and the knot number in a
- * pointer-sized local, which the object layout needs; ys[i - 1]/ys[i] are the
- * ordinates of the same segment. */
+/* Piecewise-linear interpolation over n s32 knots with s16 values (OEM 0x59170..0x59204, e64d88e9 ko): first
+ * knot >= x, ys[0] below the table, ys[n - 1] above it, ys[i] on a flat segment.  The lift read the knot as
+ * knot_ptr[-4] on an int32_t pointer (xs[i - 3]; OEM lw -4(t1) = xs[i]), openimp #1392. */
 int32_t ispint_adr_32(int32_t x, const int32_t *xs, const int16_t *ys, int32_t n)
 {
-    const int32_t *knot_ptr = xs;
-    const int32_t *knot_no = 0;
+    int32_t i;
 
-    while (1) {
-        knot_ptr = (const int32_t *)((uintptr_t)knot_ptr + sizeof(*knot_ptr));
+    for (i = 0; i < n; i++) {
+        int32_t x0, x1 = xs[i], y0, y1, dx;
 
-        if (knot_no >= n)
-            return ys[n - 1];
-
-        int32_t x1 = knot_ptr[-4];
-
-        if (x1 >= x) {
-            if (knot_no == 0)
-                return ys[0];
-
-            int32_t x0 = xs[(int32_t)(uintptr_t)knot_no - 1];
-            const int16_t *y1_ptr = &ys[(uintptr_t)knot_no];
-            int32_t y1 = *y1_ptr;
-
-            if (x1 == x0)
-                return y1;
-
-            int32_t y0 = *(y1_ptr - 1);
-            int32_t dx = x1 - x0;
-
-            return ((y1 - y0) * (x - x0) + (dx >> 1)) / dx + y0;
-        }
-        knot_no = (const int32_t *)((uintptr_t)knot_no + 1);
+        if (x1 < x)
+            continue;
+        if (i == 0)
+            return ys[0];
+        x0 = xs[i - 1];
+        y1 = ys[i];
+        if (x1 == x0)
+            return y1;
+        y0 = ys[i - 1];
+        dx = x1 - x0;
+        /* OEM mul/addu wrap, div is signed */
+        return (int32_t)((uint32_t)(y1 - y0) * (uint32_t)(x - x0) + (uint32_t)(dx >> 1)) / dx + y0;
     }
+    return ys[n - 1];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000587e8 origin=fragment_seed original=tiziano_adr_ev_func */
@@ -84883,66 +84871,23 @@ tiziano_adr_ev_func0x18:
     s0 = *(uint32_t *)((char *)((char *)&adr_local_b_light9_sec));
     v0 = (uintptr_t *)&adr_local_b_light10_sec;
     t9 = *(uint32_t *)((char *)((char *)&adr_local_b_light10_sec));
-    v1 = 0;
-    v0 = 0;
-    a1 = 11;
-
-tiziano_adr_ev_func0x12c:
-    a0 = *(uint32_t *)((char *)t4 + 0);
-    a3 = v1 < 4;
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = s6 + (uintptr_t)v0;
-    *(uint16_t *)((char *)a0 + 0) = a2;
-
-    a2 = s5 + (uintptr_t)v0;
-    if (a3 == 0) { goto tiziano_adr_ev_func0x708; }
-
-    a0 = *(uint32_t *)((char *)t4 + 12);
-    a0 = a0 + (uintptr_t)v0;
-    a0 = *(uint16_t *)((char *)a0 + 0);
-
-tiziano_adr_ev_func0x158:
-    *(uint16_t *)((char *)a2 + 0) = a0;
-    a0 = *(uint32_t *)((char *)t4 + 108);
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = (uintptr_t)s4 + (uintptr_t)v0;
-    *(uint16_t *)((char *)a0 + 0) = a2;
-    a0 = *(uint32_t *)((char *)t4 + 184);
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = (uintptr_t)s3 + (uintptr_t)v0;
-    *(uint16_t *)((char *)a0 + 0) = a2;
-
-    a2 = (uintptr_t)s2 + (uintptr_t)v0;
-    if (a3 == 0) { goto tiziano_adr_ev_func0x718; }
-
-    a0 = *(uint32_t *)((char *)t3 + 16);
-    a0 = a0 + (uintptr_t)v0;
-    a0 = *(uint16_t *)((char *)a0 + 0);
-
-tiziano_adr_ev_func0x198:
-    *(uint16_t *)((char *)a2 + 0) = a0;
-    a0 = *(uint32_t *)((char *)t3 + 60);
-    v1 = v1 + 1;
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = (uintptr_t)s1 + (uintptr_t)v0;
-    *(uint16_t *)((char *)a0 + 0) = a2;
-    a0 = *(uint32_t *)((char *)t3 + 64);
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = (uintptr_t)s0 + (uintptr_t)v0;
-    *(uint16_t *)((char *)a0 + 0) = a2;
-    a0 = *(uint32_t *)((char *)t3 + 92);
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = t9 + (uintptr_t)v0;
-    v0 = v0 + 2;
-
-    *(uint16_t *)((char *)a0 + 0) = a2;
-    if (v1 != a1) { goto tiziano_adr_ev_func0x12c; }
+    /* OEM 0x59334..0x593e8 (e64d88e9 ko): copy 11 u16 per light block (byte stride 2); entries 4..10 of light4/light7 come from the next
+       table at -8.  Clean C: the lift stepped a uintptr_t * by 2 and added it to uint32_t * bases (openimp #1392). */
+    for (uint32_t i = 0; i != 11; i++) {
+        uint32_t o = i * 2;
+        *(uint16_t *)(uintptr_t)(s6 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t4 + 0) + o);
+        *(uint16_t *)(uintptr_t)(s5 + o) = i < 4 ? *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t4 + 12) + o)
+                                                  : *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t4 + 16) + o - 8);
+        *(uint16_t *)((uintptr_t)s4 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t4 + 108) + o);
+        *(uint16_t *)((uintptr_t)s3 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t4 + 184) + o);
+        *(uint16_t *)((uintptr_t)s2 + o) = i < 4 ? *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t3 + 16) + o)
+                                                   : *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t3 + 20) + o - 8);
+        *(uint16_t *)((uintptr_t)s1 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t3 + 60) + o);
+        *(uint16_t *)((uintptr_t)s0 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t3 + 64) + o);
+        *(uint16_t *)(t9 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t3 + 92) + o);
+    }
+    v1 = (uintptr_t *)11;
+    a1 = (uint32_t *)11;
 
     t6 = *(uint32_t *)((char *)(t7) + 4);
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(*(uint32_t *)((char *)(t7) + 4), *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 32), 11);
@@ -85118,20 +85063,6 @@ tiziano_adr_ev_func0x6f8:
     t3 = *(uint32_t *)((char *)((char *)&adr_main_soft_para));
     goto tiziano_adr_ev_func0x18;
 
-tiziano_adr_ev_func0x708:
-    a0 = *(uint32_t *)((char *)t4 + 16);
-    a0 = a0 + (uintptr_t)v0;
-
-    a0 = *(uint16_t *)((char *)(a0) + -8);
-    goto tiziano_adr_ev_func0x158;
-
-tiziano_adr_ev_func0x718:
-    a0 = *(uint32_t *)((char *)t3 + 20);
-    a0 = a0 + (uintptr_t)v0;
-
-    a0 = *(uint16_t *)((char *)(a0) + -8);
-    goto tiziano_adr_ev_func0x198;
-
 tiziano_adr_ev_func0x728:
     s6 = *(uint32_t *)((char *)((char *)&adr_local_b_light3_main));
     v0 = (uintptr_t *)&adr_local_b_light4_main;
@@ -85148,66 +85079,23 @@ tiziano_adr_ev_func0x728:
     s0 = *(uint32_t *)((char *)((char *)&adr_local_b_light9_main));
     v0 = (uintptr_t *)&adr_local_b_light10_main;
     t9 = *(uint32_t *)((char *)((char *)&adr_local_b_light10_main));
-    v1 = 0;
-    v0 = 0;
-    a1 = 11;
-
-tiziano_adr_ev_func0x770:
-    a0 = *(uint32_t *)((char *)t4 + 0);
-    a3 = v1 < 4;
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = s6 + (uintptr_t)v0;
-    *(uint16_t *)((char *)a0 + 0) = a2;
-
-    a2 = s5 + (uintptr_t)v0;
-    if (a3 == 0) { goto tiziano_adr_ev_func0x980; }
-
-    a0 = *(uint32_t *)((char *)t4 + 12);
-    a0 = a0 + (uintptr_t)v0;
-    a0 = *(uint16_t *)((char *)a0 + 0);
-
-tiziano_adr_ev_func0x79c:
-    *(uint16_t *)((char *)a2 + 0) = a0;
-    a0 = *(uint32_t *)((char *)t4 + 108);
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = (uintptr_t)s4 + (uintptr_t)v0;
-    *(uint16_t *)((char *)a0 + 0) = a2;
-    a0 = *(uint32_t *)((char *)t4 + 184);
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = (uintptr_t)s3 + (uintptr_t)v0;
-    *(uint16_t *)((char *)a0 + 0) = a2;
-
-    a2 = (uintptr_t)s2 + (uintptr_t)v0;
-    if (a3 == 0) { goto tiziano_adr_ev_func0x990; }
-
-    a0 = *(uint32_t *)((char *)t3 + 16);
-    a0 = a0 + (uintptr_t)v0;
-    a0 = *(uint16_t *)((char *)a0 + 0);
-
-tiziano_adr_ev_func0x7dc:
-    *(uint16_t *)((char *)a2 + 0) = a0;
-    a0 = *(uint32_t *)((char *)t3 + 60);
-    v1 = v1 + 1;
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = (uintptr_t)s1 + (uintptr_t)v0;
-    *(uint16_t *)((char *)a0 + 0) = a2;
-    a0 = *(uint32_t *)((char *)t3 + 64);
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = (uintptr_t)s0 + (uintptr_t)v0;
-    *(uint16_t *)((char *)a0 + 0) = a2;
-    a0 = *(uint32_t *)((char *)t3 + 92);
-    a0 = a0 + (uintptr_t)v0;
-    a2 = *(uint16_t *)((char *)a0 + 0);
-    a0 = t9 + (uintptr_t)v0;
-    v0 = v0 + 2;
-
-    *(uint16_t *)((char *)a0 + 0) = a2;
-    if (v1 != a1) { goto tiziano_adr_ev_func0x770; }
+    /* OEM 0x59978..0x59a2c: copy 11 u16 per light block (byte stride 2); entries 4..10 of light4/light7 come from the next
+       table at -8.  Clean C: the lift stepped a uintptr_t * by 2 and added it to uint32_t * bases (openimp #1392). */
+    for (uint32_t i = 0; i != 11; i++) {
+        uint32_t o = i * 2;
+        *(uint16_t *)(uintptr_t)(s6 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t4 + 0) + o);
+        *(uint16_t *)(uintptr_t)(s5 + o) = i < 4 ? *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t4 + 12) + o)
+                                                  : *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t4 + 16) + o - 8);
+        *(uint16_t *)((uintptr_t)s4 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t4 + 108) + o);
+        *(uint16_t *)((uintptr_t)s3 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t4 + 184) + o);
+        *(uint16_t *)((uintptr_t)s2 + o) = i < 4 ? *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t3 + 16) + o)
+                                                   : *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t3 + 20) + o - 8);
+        *(uint16_t *)((uintptr_t)s1 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t3 + 60) + o);
+        *(uint16_t *)((uintptr_t)s0 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t3 + 64) + o);
+        *(uint16_t *)(t9 + o) = *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)t3 + 92) + o);
+    }
+    v1 = (uintptr_t *)11;
+    a1 = (uint32_t *)11;
 
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t5, *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 32), 11);
 
@@ -85246,20 +85134,6 @@ tiziano_adr_ev_func0x7dc:
 
     v1 = *(uint32_t *)((char *)(t3) + 12);
     goto tiziano_adr_ev_func0x33c;
-
-tiziano_adr_ev_func0x980:
-    a0 = *(uint32_t *)((char *)t4 + 16);
-    a0 = a0 + (uintptr_t)v0;
-
-    a0 = *(uint16_t *)((char *)(a0) + -8);
-    goto tiziano_adr_ev_func0x79c;
-
-tiziano_adr_ev_func0x990:
-    a0 = *(uint32_t *)((char *)t3 + 20);
-    a0 = a0 + (uintptr_t)v0;
-
-    a0 = *(uint16_t *)((char *)(a0) + -8);
-    goto tiziano_adr_ev_func0x7dc;
 
 tiziano_adr_ev_func0x9a0:
     t9 = *(uint32_t *)((char *)(t3) + 0);
@@ -85432,79 +85306,29 @@ tiziano_adr_ev_func0xc24:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000059414 origin=fragment_seed original=ispint_adr_16 */
+/* Same interpolation with s16 knots (OEM 0x59e34..0x59ecc, e64d88e9 ko); the result is sign-extended (seh).  The
+ * lift loaded the knots unsigned, compared unsigned, fell through after ys[0] and lost the div (openimp #1392). */
 int64_t ispint_adr_16(uint32_t a0, uintptr_t a1, uintptr_t a2, uint32_t a3)
 {
-    uint32_t t0 = 0;
-    uintptr_t t1 = 0;
-    uintptr_t t2 = 0;
-    uintptr_t t3 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    const int16_t *xs = (const int16_t *)a1, *ys = (const int16_t *)a2;
+    int32_t x = (int32_t)a0, n = (int32_t)a3, i;
 
-    v0 = a3 << 1;
-    v0 = a2 + (uintptr_t)v0;
+    for (i = 0; i < n; i++) {
+        int32_t x0, x1 = xs[i], y0, y1, dx;
 
-    v0 = *(uint16_t *)((char *)v0 + -2);
-    t1 = a1;
-    v1 = 0;
-
-ispint_adr_160x14:
-    t0 = v1 < a3;
-
-    t1 = t1 + 2;
-    if (t0 != 0) { goto ispint_adr_160x28; }
-
-ispint_adr_160x20:
-    return (int64_t)v0;
-
-    /* asm: 59438:	00000000 	nop */
-
-ispint_adr_160x28:
-    t0 = *(uint16_t *)((char *)t1 + -2);
-    t3 = t0 < a0;
-
-    t2 = (uintptr_t)v1 << 1;
-    if (LIFT_LIKELY(t3 == 0)) {
-
-        int _bc_v1_8 = v1 != 0;
-        v1 = (uintptr_t)v1 << 1;
-        if (LIFT_LIKELY(!_bc_v1_8)) {
-
-            v0 = *(uint16_t *)((char *)a2 + 0);
-
-        }
-        v1 = v1 - 2;
-        a1 = a1 + (uintptr_t)v1;
-
-        a3 = *(uint16_t *)((char *)a1 + 0);
-        v0 = a2 + (uintptr_t)t2;
-
-        v0 = *(uint16_t *)((char *)(v0) + 0);
-        if (t0 == a3) { goto ispint_adr_160x20; }
-
-        v1 = a2 + (uintptr_t)v1;
-
-        v1 = *(uint16_t *)((char *)v1 + 0);
-        a0 = a0 - a3;
-        a1 = t0 - a3;
-        v0 = (uintptr_t)v0 - (uintptr_t)v1;
-        a3 = (uintptr_t)v0 * a0;
-        a2 = (uintptr_t)a1 >> 1;
-        v0 = a3 + a2;
-
-        /* asm: 59494:	0045001a 	div	zero,v0,a1 */
-
-        v0 = (uintptr_t)v0 + (uintptr_t)v1;
-
-        return (int64_t)v0;
-
-        /* asm: 594a4:	7c021620 	seh	v0,v0 */
-
+        if (x1 < x)
+            continue;
+        if (i == 0)
+            return ys[0];
+        x0 = xs[i - 1];
+        y1 = ys[i];
+        if (x1 == x0)
+            return y1;
+        y0 = ys[i - 1];
+        dx = x1 - x0;
+        return (int16_t)((int32_t)((uint32_t)(y1 - y0) * (uint32_t)(x - x0) + (uint32_t)(dx >> 1)) / dx + y0);
     }
-    v1 = v1 + 1;
-    goto ispint_adr_160x14;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return ys[n - 1];
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000594b0 origin=model_output original=func_map_y_filter */
@@ -86465,7 +86289,7 @@ Tiziano_adr_fpga0x520:
     t8 = s2 + 32;
 
     do {
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_16)(*(uint16_t *)((char *)(t4) + 0), &local_2a8, t6, 9);
+        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_16)((uintptr_t)(int32_t)*(int16_t *)((char *)(t4) + 0), &local_2a8, t6, 9);  /* OEM 0x5bac0 lh: signed knot (#1392) */
 
         t4 = t4 + 2;
 

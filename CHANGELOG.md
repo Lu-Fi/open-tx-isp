@@ -53,6 +53,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-12: T40 AI statistics interrupt returns 1 like stock (openimp #1404)
 
 - T40 `tisp_ae_ai_main_interrupt_static` returns 1 (stock `li v0,1`); the caller ignores the value, so this is cosmetic. Evidence: binary oracle (`oracle_auto.py`, stock tx-isp-t40.ko) PROVEN, 4/4 mutants. Not device-tested.
+## 2026-12-12: T40 ADR EV update and ispint_adr_32 vendor-equal (openimp #1392)
+
+- T40: `ispint_adr_32` (the s32-knot interpolation used by the ADR EV/strength paths, 60 call sites) read the bracketing knot three entries too early (`knot_ptr[-4]` on an `int32_t *`; vendor `lw -4(t1)` at 0x59198 of tx-isp-t40.ko e64d88e9 = `xs[i]`): every ADR curve point interpolated from an EV table was wrong (and read 12 bytes before the table for the first knots). Rewritten as clean C from the vendor function.
+- T40: `ispint_adr_16` (s16 knots, called by `Tiziano_adr_fpga`) loaded and compared the knots unsigned, fell through after `ys[0]`, lost the division and the final `seh`; rewritten from the vendor function (0x59e34). Its `Tiziano_adr_fpga` call at 0x5bac0 passes the knot signed (`lh`) like the vendor.
+- T40: `tiziano_adr_ev_func`, mode 2 (light-copy branch, vendor 0x59334 / 0x59978): the 11-entry copy loops stepped a `uintptr_t *` by 2 (8 bytes) and added it to `uint32_t *` bases; now byte stride 2 like the vendor (`addiu v0,v0,2` at 0x593e0 / 0x59a24), clean C loops.
+  - Guard: `tools/ko_emu/oracle_t40_oob_1375.py` (`t40_oob_1375_oracle`) now forces each soft-para mode (2 / 0 / other, 12 fixed cases; random bytes hit them only ~0.5 % of the time, which is why the default --n 300 never saw it) and compares `ispint_adr_32` / `ispint_adr_16` directly vendor vs ours; 0 mismatches at --n 10/20/50/300; the old knot read of ispint_adr_32 gives 309 mismatches (mutation run). Host/oracle proof only; device proof on the T40 owed.
 
 ## 2026-12-12: T40 tuning gets before the block init read the kept sets back (openimp #1360)
 

@@ -98,9 +98,13 @@ for k in range(a.n):
 
 # ---- tiziano_adr_ev_func: vendor vs ours (same heap layout: top/soft blocks, every word a pointer to 256 B) ----
 LIGHT = ["adr_local_b_light%d_%s" % (i, "%s") for i in range(3, 11)]
-for k in range(max(a.n // 3, 20)):
-    ch = (k & 1) if SEC else 0; side = "sec" if ch else "main"
-    seed = rnd.getrandbits(32); res = []
+# the random bytes reach the "soft[21][0] == 2" light-copy branch only ~0.5 % of the time (openimp #1392: the lift
+# stepped that loop by 8 bytes); a fixed set forces each mode (2 / 0 / other) and adr_ev_changed = 1 on every channel
+NRND = max(a.n // 3, 20); FORCE = [(m, c) for m in (2, 0, 1) for c in ((0, 1) if SEC else (0,)) for _ in range(4)]
+for k in range(NRND + len(FORCE)):
+    force = FORCE[k - NRND] if k >= NRND else None
+    ch = force[1] if force else ((k & 1) if SEC else 0); side = "sec" if ch else "main"
+    seed = rnd.getrandbits(32) if not force else 0x1392 * 1000 + k; res = []
     for e in (V, O):
         rr = random.Random(seed); e.heap_reset()
         top = e.alloc(200); soft = e.alloc(148)
@@ -115,6 +119,9 @@ for k in range(max(a.n // 3, 20)):
             e.write(sym(e, nm % side), P([e.alloc(64, bytes(rr.randrange(256) for _ in range(64)))]))
         e.write(sym(e, "adr_ev_top") + 4 * ch, P([rr.getrandbits(20)]))
         e.write(sym(e, "adr_ev_changed"), struct.pack("<HH", *(rr.choice((0, 1, 1, 2)) for _ in range(2))))
+        if force:
+            e.write(sym(e, "adr_ev_changed") + 2 * ch, struct.pack("<H", 1))
+            e.write(struct.unpack("<I", e.read(soft + 4 * 21, 4))[0], struct.pack("<H", force[0]))
         watch_module(e, e is O and k < 8)
         r = e.call("tiziano_adr_ev_func", ch)
         res.append((r, e.read(HEAP, e.heap_ptr - HEAP), e.read(sym(e, "adr_ev"), 8), e.read(sym(e, "adr_ev_changed"), 4)))
@@ -122,8 +129,26 @@ for k in range(max(a.n // 3, 20)):
             s = stray(r); note("tiziano_adr_ev_func[contain]", not s, "stray writes %s" % s[:4])
     (rv, hv, ev_v, cv), (ro, ho, ev_o, co) = res
     note("tiziano_adr_ev_func", rv.stop is None and ro.stop is None and hv == ho and ev_v == ev_o and cv == co,
-         "case %d ch %d: stop %s/%s heap %s adr_ev %s changed %s" % (k, ch, rv.stop, ro.stop, "same" if hv == ho else "DIFF",
+         "case %d%s ch %d: stop %s/%s heap %s adr_ev %s changed %s" % (k, " (forced mode %d)" % force[0] if force else "", ch, rv.stop, ro.stop, "same" if hv == ho else "DIFF",
                                                                   "same" if ev_v == ev_o else "DIFF", "same" if cv == co else "DIFF"))
+
+# ---- ispint_adr_32 / ispint_adr_16 direct: vendor vs ours (openimp #1392: the lift read the knot three entries early) ----
+for k in range(max(a.n, 200)):
+    n = rnd.choice((1, 2, 3, 4, 11)); xs = sorted(rnd.randrange(-2000, 1 << 20) for _ in range(n))
+    if k % 4 == 0 and n > 1: xs[1] = xs[0]                      # flat segment
+    ys = [rnd.randrange(-32768, 32768) for _ in range(n)]
+    x = rnd.choice((rnd.randrange(-4000, (1 << 20) + 4000), xs[rnd.randrange(n)]))
+    out = []
+    for e in (V, O):
+        e.heap_reset(); bx = e.alloc(4 * n, struct.pack("<%di" % n, *xs)); by = e.alloc(2 * n, struct.pack("<%dh" % n, *ys))
+        r = e.call("ispint_adr_32", x & 0xffffffff, bx, by, n); out.append((r.stop, r.v0))
+    note("ispint_adr_32", out[0] == out[1] and out[0][0] is None, "case %d n %d x %d: %s/%s" % (k, n, x, out[0], out[1]))
+    xs16 = sorted(rnd.randrange(-32768, 32768) for _ in range(n)); x16 = rnd.choice((rnd.randrange(-32768, 32768), xs16[-1]))
+    out = []
+    for e in (V, O):                                       # same shape with s16 knots (OEM ispint_adr_16)
+        e.heap_reset(); bx = e.alloc(2 * n, struct.pack("<%dh" % n, *xs16)); by = e.alloc(2 * n, struct.pack("<%dh" % n, *ys))
+        r = e.call("ispint_adr_16", x16 & 0xffffffff, bx, by, n); out.append((r.stop, r.v0 & 0xffff))
+    note("ispint_adr_16", out[0] == out[1] and out[0][0] is None, "case %d n %d x %d: %s/%s" % (k, n, x16, out[0], out[1]))
 
 # ---- containment of the small fixed functions (ours) ----
 watch_module(O, True)
