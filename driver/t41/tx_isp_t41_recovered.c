@@ -4737,7 +4737,6 @@ static uint32_t lastaddr[6] __attribute__((section(".bss.t41_1167")));		/* .bss 
 #define tx_isp_set_default_bin_path tx_isp_set_default_bin_path_isra_16
 #define tx_isp_get_ae_algo_handle tx_isp_get_ae_algo_handle_isra_21
 #define tx_isp_set_ae_algo_open tx_isp_set_ae_algo_open_isra_23
-#define tx_isp_get_default_bin_path tx_isp_get_default_bin_path_isra_25
 #define isp_mbus_to_bayer isp_mbus_to_bayer_isra_1
 #define ispcore_frame_channel_s_fmt ispcore_frame_channel_s_fmt_isra_2
 #define ispcore_set_clk_parent ispcore_set_clk_parent_isra_4
@@ -5089,7 +5088,6 @@ int32_t tx_isp_driver_version_isra_12(uint32_t a0);
 int32_t tx_isp_set_default_bin_path_isra_16(uintptr_t dev, uint32_t user_record);
 int32_t tx_isp_get_ae_algo_handle_isra_21(uintptr_t a0, uint32_t a1);
 int32_t tx_isp_set_ae_algo_open_isra_23(uintptr_t a0, uint32_t a1);
-int64_t tx_isp_get_default_bin_path_isra_25(uintptr_t a0, uint32_t a1);
 int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2);
 int32_t private_reset_tx_isp_module(uint32_t a0);
 int64_t tx_isp_reg_set(uintptr_t sd, uint32_t reg, uint32_t start, uint32_t end, uint32_t value);
@@ -28752,80 +28750,6 @@ tx_isp_set_ae_algo_open_isra_230x24c:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000014348 origin=fragment_seed original=tx_isp_get_default_bin_path.isra.25 */
-int64_t tx_isp_get_default_bin_path_isra_25(uintptr_t a0, uint32_t a1)
-{
-    uintptr_t a3 = 0;  /* #1139: stock a3 (line) of the print tails */
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t a2 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
-
-    s1 = a0;
-    s0 = a1;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_copy_from_user)(&local_18);
-
-    a1 = local_18;
-    if (v0 == 0) { goto tx_isp_get_default_bin_path_isra_250x80; }
-
-    a2 = (uintptr_t)&__pow2_lut;
-    v0 = 1865;
-    a2 = (uintptr_t)t41_1139_76;
-    a1 = (uintptr_t)t41_1139_160;
-    local_10 = a2;
-
-    a1 = (uintptr_t)t41_1139_160; a2 = (uintptr_t)t41_1139_76; a3 = 1865;
-tx_isp_get_default_bin_path_isra_250x54:
-    v0 = (unsigned int *)isp_printf(2, (const char *)a1, (const char *)a2, a3, (const char *)a2, a3);
-
-    v1 = -14;
-
-tx_isp_get_default_bin_path_isra_250x68:
-
-    v0 = v1;
-
-    return (int64_t)v0;
-
-tx_isp_get_default_bin_path_isra_250x80:
-    v0 = a1 < 2;
-
-    int _bc_v0_10 = v0 == 0;
-    v0 = 1883;
-    if (_bc_v0_10) { goto tx_isp_get_default_bin_path_isra_250xf8; }
-
-    v0 = (uintptr_t)sprintf((const char *)(uintptr_t)&local_1c, "%s", ({ uintptr_t __regtrace_cstr = (uintptr_t)((const char *)(uintptr_t)((*(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s1) + 0)) + 268)) + ((a1 * 132) + 740))); (const char *)(__regtrace_cstr ? __regtrace_cstr : (uintptr_t)"<null>"); }));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_to_user)(s0, &local_18, 132);
-
-    v1 = 0;
-    if (v0 == 0) { goto tx_isp_get_default_bin_path_isra_250x68; }
-
-    a2 = (uintptr_t)&__pow2_lut;
-    v0 = 1878;
-    a2 = (uintptr_t)t41_1139_76;
-    a1 = (uintptr_t)t41_1139_73;
-
-    local_10 = a2;
-
-    a1 = (uintptr_t)t41_1139_73;
-    a1 = (uintptr_t)t41_1139_73; a2 = (uintptr_t)t41_1139_76; a3 = 1878;
-    goto tx_isp_get_default_bin_path_isra_250x54;
-
-tx_isp_get_default_bin_path_isra_250xf8:
-    ;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC11)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_71, t41_1139_76, 1883, t41_1139_76, 1878); });
-
-    v1 = 0;
-    goto tx_isp_get_default_bin_path_isra_250x68;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
-}
-
 static int t41_ioctl_enum_sensor_input(uintptr_t file, uint32_t user_arg)
 {
     uint32_t input[20];
@@ -29477,6 +29401,42 @@ static int t41_ioctl_set_default_bin_path(uintptr_t file, uint32_t user_arg)
 }
 
 /*
+ * Default bin path read-back (0xc004542b, IMP_ISP_GetDefaultBinPath; stock
+ * tx_isp_get_default_bin_path.isra.25): same 132-byte record as the setter,
+ * reply built by t41_bin_path_reply (tx_isp_t41_devioctl.h), which keeps
+ * every byte after the path NUL as the caller sent it, like stock.  Stock
+ * answers -EFAULT for a failed copy in either direction and 0 for vinum >= 2
+ * (no reply).
+ */
+static int t41_ioctl_get_default_bin_path(uintptr_t file, uint32_t user_arg)
+{
+    unsigned char req[T41_BIN_PATH_RECORD];
+    unsigned char *core = (unsigned char *)(uintptr_t)ispcore_sd;
+    uint32_t vinum;
+
+    if (!file || !user_arg || !t41_load_ptr(file, 136))
+        return -EINVAL;
+    if (!t41_kernel_data_ptr(core))
+        return -ENODEV;
+    if (private_copy_from_user(req, (const void __user *)(uintptr_t)user_arg,
+                               sizeof(req)))
+        return -EFAULT;
+    memcpy(&vinum, req, sizeof(vinum));
+    if (vinum >= 2) {
+        pr_warn_ratelimited("t41: default bin path read vinum %u ignored\n",
+                            vinum);
+        return 0;
+    }
+    mutex_lock(&t41_switch_bin_lock);
+    t41_bin_path_reply(req, core + 736 + vinum * T41_BIN_PATH_RECORD);
+    mutex_unlock(&t41_switch_bin_lock);
+    if (private_copy_to_user((void __user *)(uintptr_t)user_arg, req,
+                             sizeof(req)))
+        return -EFAULT;
+    return 0;
+}
+
+/*
  * ISP bypass (0x80085418, IMP_ISP_SetISPBypass; stock tx_isp_unlocked_ioctl
  * case 0x80085418, T41 1.2.5 tx-isp-t41.ko).  The request is 8 bytes
  * {value, sensor}; stock uses only the value.  It copies the 16-byte input
@@ -29811,6 +29771,14 @@ int64_t tx_isp_unlocked_ioctl(uintptr_t a0, uint32_t a1, uint32_t a2)
     }
     if (a1 == 0xc004542aU) {
         regtrace_ret = t41_ioctl_set_default_bin_path(a0, a2);
+        if (t41_runtime_trace)
+            printk(KERN_WARNING
+               "t41: tx-isp ioctl exit cmd=0x%x ret=%d\n",
+               a1, regtrace_ret);
+        return regtrace_ret;
+    }
+    if (a1 == 0xc004542bU) {
+        regtrace_ret = t41_ioctl_get_default_bin_path(a0, a2);
         if (t41_runtime_trace)
             printk(KERN_WARNING
                "t41: tx-isp ioctl exit cmd=0x%x ret=%d\n",

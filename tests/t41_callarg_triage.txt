@@ -352,7 +352,6 @@ dead: not reachable from a module root | tx_isp_gamma_g_attr_isra_42 | tisp_g_Ga
 dead: not reachable from a module root | tx_isp_gamma_s_attr_isra_9 | private_copy_from_user | 1/3
 dead: not reachable from a module root | tx_isp_gamma_s_attr_isra_9 | tisp_s_Gamma | 1/2
 dead: not reachable from a module root | tx_isp_get_ae_algo_handle_isra_21 | private_copy_to_user | 1/3
-dead: not reachable from a module root | tx_isp_get_default_bin_path_isra_25 | private_copy_from_user | 1/3
 dead: not reachable from a module root | tx_isp_module_ratio_g_attr_isra_60 | tisp_g_module_ratio_attr | 1/2
 dead: not reachable from a module root | tx_isp_module_ratio_s_attr_isra_10 | private_copy_from_user | 1/3
 dead: not reachable from a module root | tx_isp_module_ratio_s_attr_isra_10 | tisp_s_module_ratio_attr | 1/2
