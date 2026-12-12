@@ -85,3 +85,6 @@ s/ev_old = t23_fp_mult3_64(q, res\[1\], res\[2\], (uint64_t)res\[0\] << q);/ev_o
 s/x = t23_fp_mult2_64(q2, f, ev_old << q) >> q;/x = t23_fp_mult2_64(q2, f, ev_old << q) >> sh >> 1;/
 s/\t\t\tstk\[5\] = one;/\t\t\tstk[5] = q;/
 s/t23_ae_speed_tune(arg\[40\], /t23_ae_speed_tune(arg[39], /
+s/return nodes == 0 ? 1 : nodes > T23_AE_DFK_LUT_WORDS - 1 ? T23_AE_DFK_LUT_WORDS - 1 : nodes;/return nodes > T23_AE_DFK_LUT_WORDS - 1 ? T23_AE_DFK_LUT_WORDS - 1 : nodes;/
+s/return nodes == 0 ? 1 : nodes > T23_AE_DFK_LUT_WORDS - 1 ? T23_AE_DFK_LUT_WORDS - 1 : nodes;/return nodes == 0 ? 1 : nodes;/
+s/uint32_t nodes = t23_ae_dfk_nodes(\*(const uint32_t \*)(uintptr_t)arg\[17\]);/uint32_t nodes = *(const uint32_t *)(uintptr_t)arg[17];/

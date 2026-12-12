@@ -22,6 +22,15 @@ PY
 	gcc -O1 -w -no-pie -I$T -o $T/h t23_ae0_tune2_host.c -lz
 	$T/h < $T/cases.txt > $T/got.txt
 	cmp -s $T/got.txt t23_ae0_tune2_vendor.crc || { echo "FAIL: T23 ae0_tune2 differs from the vendor ($(diff $T/got.txt t23_ae0_tune2_vendor.crc | grep -c '^<') states)"; return 1; }
+	# openimp #1389 (beyond vendor): _nodes_num read through the clamp, clamp 1..119 for the 120-word _deflick_lut
+	grep -q 'uint32_t nodes = t23_ae_dfk_nodes(\*(const uint32_t \*)(uintptr_t)arg\[17\]);' $T/t23_ae0_tune2.inc &&
+		grep -q 'static uint8_t oem__deflick_lut\[480\]' ../driver/t23/tx_isp_t23_ae_oem.inc ||
+		{ echo "FAIL: T23 ae0_tune2 differs from the vendor guard: _nodes_num not clamped (#1389)"; return 1; }
+	printf '#include <stdint.h>\n#include <stdio.h>\n#define T23_AE_DFK_LUT_WORDS 120u\n' > $T/n.c
+	sed -n '/^static uint32_t t23_ae_dfk_nodes(uint32_t nodes)$/,/^}$/p' $T/t23_ae0_tune2.inc >> $T/n.c
+	printf 'int main(void) { printf("%%u %%u %%u %%u %%u\\n", t23_ae_dfk_nodes(0), t23_ae_dfk_nodes(1), t23_ae_dfk_nodes(119), t23_ae_dfk_nodes(120), t23_ae_dfk_nodes(0xffffffffu)); return 0; }\n' >> $T/n.c
+	gcc -w -o $T/n $T/n.c && [ "$($T/n)" = "1 1 119 119 119" ] ||
+		{ echo "FAIL: T23 ae0_tune2 differs from the vendor guard: _nodes_num clamp wrong (#1389)"; return 1; }
 	echo "t23_ae0_tune2: PASS ($(wc -l < t23_ae0_tune2_vendor.crc) states)"
 }
 if [ "$1" = "--mutate" ]; then

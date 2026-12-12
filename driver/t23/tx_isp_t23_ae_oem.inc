@@ -289,6 +289,8 @@ static uint32_t lift_xlate(uint32_t va)
 /* openimp #539: word view / 32-bit address of an object in the rewritten functions */
 #define T23_AE_WORDS(obj) ((uint32_t *)(void *)(obj))
 #define T23_AE_VA(obj) ((uint32_t)(uintptr_t)(obj))
+/* openimp #1389 safety guard (beyond vendor, user OK 2026-12-12): words of _deflick_lut */
+#define T23_AE_DFK_LUT_WORDS (sizeof(oem__deflick_lut) / 4)
 static noinline uint64_t LA_tiziano_ae_init(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
 {
 	uint32_t frame[12] __aligned(8);
@@ -3656,6 +3658,14 @@ static uint32_t t23_ae_manual(uint32_t lo, uint32_t want, uint32_t hi)
 	return lo < want ? (want < hi ? want : hi) : lo;
 }
 
+/* openimp #1389 safety guard (beyond vendor, user OK 2026-12-12): the stock
+ * deflicker search wraps for _nodes_num == 0 (reads _deflick_lut[-1]) and
+ * reads past the table above its size; clamp to 1..T23_AE_DFK_LUT_WORDS - 1 */
+static uint32_t t23_ae_dfk_nodes(uint32_t nodes)
+{
+	return nodes == 0 ? 1 : nodes > T23_AE_DFK_LUT_WORDS - 1 ? T23_AE_DFK_LUT_WORDS - 1 : nodes;
+}
+
 /*
  * OEM ae0_tune2 (vendor tx-isp-t23.ko 0x457e0, 6140 bytes), rewritten from
  * the vendor code (openimp #539, oracle-proven, not bit-exact).  One AE step,
@@ -3703,7 +3713,7 @@ static noinline uint64_t LA_ae0_tune2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a
 	const uint32_t *th = (const uint32_t *)(uintptr_t)arg[13];
 	const uint32_t *tol = (const uint32_t *)(uintptr_t)arg[14];
 	const uint32_t q = *(const uint32_t *)(uintptr_t)arg[15];
-	uint32_t nodes = *(const uint32_t *)(uintptr_t)arg[17];
+	uint32_t nodes = t23_ae_dfk_nodes(*(const uint32_t *)(uintptr_t)arg[17]);
 	const uint32_t *scale = (const uint32_t *)(uintptr_t)arg[18];
 	uint32_t *ev_out = (uint32_t *)(uintptr_t)arg[19];
 	uint32_t *at_out = (uint32_t *)(uintptr_t)arg[20];
