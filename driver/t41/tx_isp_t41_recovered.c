@@ -1109,9 +1109,11 @@ t41_bringup_param_desc(t41_awb_gain_trigger,
 static int t41_safe_awb_controller_set(const char *value,
 				       const struct kernel_param *kp);
 static int t41_safe_awb_controller = 1;
-static int t41_native_awb = 1;
-t41_bringup_param(t41_native_awb, int, 0444);
-t41_bringup_param_desc(t41_native_awb, "Use privately owned, frame-driven calibrated AWB");
+/* openimp #1362: the native AWB is the only AWB path.  The lifted vendor
+ * fallbacks behind this former bring-up switch read absolute vendor
+ * addresses (awb_info at 0x76f20 + ...) and would oops; as a constant they
+ * fold away in every build. */
+#define t41_native_awb 1
 static void t41_native_awb_stop(void);
 static void t41_native_awb_start(void);
 static void t41_native_awb_queue(void);
