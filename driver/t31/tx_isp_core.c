@@ -3567,16 +3567,16 @@ void tx_isp_msca_fifo_push(u32 channel, u32 y_addr, u32 uv_addr)
 }
 
 /**
- * tisp_channel_fifo_clear - EXACT Binary Ninja implementation
- * Clear channel FIFOs by writing to control registers
+ * tisp_channel_fifo_clear - reset the four per-channel MSCA FIFO strobes
+ * in the 0x9800 channel block (stride 0x100, registers in the 0x19x range).
  */
 int tisp_channel_fifo_clear(uint32_t channel_id)
 {
-    int32_t s1 = ((channel_id + 0x98) << 8);
-    system_reg_write(s1 + 0x19c, 1);
-    system_reg_write(s1 + 0x1a0, 1);
-    system_reg_write(s1 + 0x1a4, 1);
-    system_reg_write(s1 + 0x1a8, 1);
+    uint32_t base = 0x9800 + channel_id * 0x100;
+    system_reg_write(base + 0x19c, 1);
+    system_reg_write(base + 0x1a0, 1);
+    system_reg_write(base + 0x1a4, 1);
+    system_reg_write(base + 0x1a8, 1);
 
     return 0;
 }

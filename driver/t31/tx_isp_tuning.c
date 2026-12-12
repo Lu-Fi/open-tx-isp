@@ -6654,16 +6654,16 @@ static int system_reg_write_ae(int ae_id, uint32_t reg, uint32_t value)
 
 /* ===== MISSING SYMBOL IMPLEMENTATIONS - EXACT Binary Ninja Reference ===== */
 
-/* tiziano_ae_set_hardware_param - Binary Ninja EXACT implementation
- * OEM address: 0x5373c
- *
- * Packs _ae_parameter uint32_t array elements into register words and writes
- * them to AE0 (0xa004-0xa028) or AE1 (0xa804-0xa828).
- *
- * arg1 (ae_index): 0 = AE0, 1 = AE1
- * arg2 (param):    pointer to uint32_t[42] ae_parameter array
- * arg3 (shortcut): when != 0, only writes the final commit register (0xa028/0xa828)
- *                  — used for threshold-only updates after AWB
+/* AE0/AE1 packed-parameter register windows: word N is at +4 + 4*N. */
+#define T31_AE0_WINDOW 0xa000
+#define T31_AE1_WINDOW 0xa800
+#define T31_AE_WORD(window, word) ((window) + 4 + (word) * 4)
+
+/* tiziano_ae_set_hardware_param - Binary Ninja EXACT implementation (OEM 0x5373c).
+ * Packs the _ae_parameter words into nine zone words and one commit word in the
+ * AE0 or AE1 register window; ae_index 0 = AE0, 1 = AE1. With shortcut != 0
+ * only the commit word is written (threshold-only update after AWB); param
+ * points at the uint32_t[42] ae_parameter array.
  */
 int tiziano_ae_set_hardware_param(int ae_index, uint32_t *param, int shortcut)
 {
@@ -6680,23 +6680,23 @@ int tiziano_ae_set_hardware_param(int ae_index, uint32_t *param, int shortcut)
     uint32_t threshold;
     uint32_t upper_cfg;
     uint32_t lower_cfg;
-    uint32_t v1_21;
+    uint32_t scaled_threshold;
     if (!param)
         return -EINVAL;
 
     /* Pack uint32_t array elements into 10 register words.
-     * OEM uses int32_t* arg2 — each index is a word offset into ae_parameter.data[].
+     * OEM passes the array as int32_t*; each index is a word offset in ae_parameter.data[].
      *
-     * reg0 (0xa004): param[3]<<28 | param[2]<<16 | param[0] | param[1]<<12
-     * reg1 (0xa008): param[7]<<24 | param[6]<<16 | param[4] | param[5]<<8
-     * reg2 (0xa00c): param[0xb]<<24 | param[0xa]<<16 | param[8] | param[9]<<8
-     * reg3 (0xa010): param[0xf]<<24 | param[0xe]<<16 | param[0xc] | param[0xd]<<8
-     * reg4 (0xa014): param[0x12]<<16 | param[0x11]<<8 | param[0x10]
-     * reg5 (0xa018): param[0x16]<<24 | param[0x15]<<16 | param[0x13] | param[0x14]<<8
-     * reg6 (0xa01c): param[0x1a]<<24 | param[0x19]<<16 | param[0x17] | param[0x18]<<8
-     * reg7 (0xa020): param[0x1e]<<24 | param[0x1d]<<16 | param[0x1b] | param[0x1c]<<8
-     * reg8 (0xa024): param[0x21]<<16 | param[0x20]<<8 | param[0x1f]
-     * reg9 (0xa028): special computation from param[0x22]-param[0x25]
+     * reg0: param[3]<<28 | param[2]<<16 | param[0] | param[1]<<12
+     * reg1: param[7]<<24 | param[6]<<16 | param[4] | param[5]<<8
+     * reg2: param[0xb]<<24 | param[0xa]<<16 | param[8] | param[9]<<8
+     * reg3: param[0xf]<<24 | param[0xe]<<16 | param[0xc] | param[0xd]<<8
+     * reg4: param[0x12]<<16 | param[0x11]<<8 | param[0x10]
+     * reg5: param[0x16]<<24 | param[0x15]<<16 | param[0x13] | param[0x14]<<8
+     * reg6: param[0x1a]<<24 | param[0x19]<<16 | param[0x17] | param[0x18]<<8
+     * reg7: param[0x1e]<<24 | param[0x1d]<<16 | param[0x1b] | param[0x1c]<<8
+     * reg8: param[0x21]<<16 | param[0x20]<<8 | param[0x1f]
+     * reg9: special computation from param[0x22]-param[0x25]
      */
     reg0 = param[3] << 28 | param[2] << 16 | param[0] | param[1] << 12;
     reg1 = param[7] << 24 | param[6] << 16 | param[4] | param[5] << 8;
@@ -6708,20 +6708,20 @@ int tiziano_ae_set_hardware_param(int ae_index, uint32_t *param, int shortcut)
     reg7 = param[0x1e] << 24 | param[0x1d] << 16 | param[0x1b] | param[0x1c] << 8;
     reg8 = param[0x21] << 16 | param[0x20] << 8 | param[0x1f];
 
-    /* Final register (0xa028/0xa828) — special packing with threshold logic.
+    /* Commit word (word 9) — special packing with threshold logic.
+     * Sub-0xff thresholds are scaled by 2/3 before they are packed.
      *
-     * OEM variables:
-     *   $v1_18 = param[0x23]           (AE threshold)
-     *   $a3_1  = param[0x25]<<20 | param[0x24]<<16  (upper config bits)
-     *   $a2_11 = param[0x22]           (lower config bits)
+     *   threshold = param[0x23]
+     *   upper_cfg = param[0x25]<<20 | param[0x24]<<16  (upper config bits)
+     *   lower_cfg = param[0x22]                        (lower config bits)
      *
      * if (threshold < 0xff):
-     *     $a3_1 |= $a2_11              (merge lower bits into upper word)
-     *     $v1_21 = ((threshold * 2) / 3) << 8
+     *     upper_cfg |= lower_cfg        (merge lower bits into upper word)
+     *     scaled_threshold = ((threshold * 2) / 3) << 8
      * else:
-     *     $v1_21 = threshold << 8 | $a2_11
+     *     scaled_threshold = threshold << 8 | lower_cfg
      *
-     * reg9 = $v1_21 | $a3_1
+     * reg9 = scaled_threshold | upper_cfg
      */
     threshold = param[0x23];
     upper_cfg = param[0x25] << 20 | param[0x24] << 16;
@@ -6729,40 +6729,40 @@ int tiziano_ae_set_hardware_param(int ae_index, uint32_t *param, int shortcut)
 
     if (threshold < 0xff) {
         upper_cfg |= lower_cfg;
-        v1_21 = (div_u64((uint64_t)(threshold << 1), 3)) << 8;
+        scaled_threshold = (div_u64((uint64_t)(threshold << 1), 3)) << 8;
     } else {
-        v1_21 = threshold << 8 | lower_cfg;
+        scaled_threshold = threshold << 8 | lower_cfg;
     }
 
-    reg9 = v1_21 | upper_cfg;
+    reg9 = scaled_threshold | upper_cfg;
 
     /* Write zone/weight registers, then commit via system_reg_write_ae */
     if (ae_index == 0) {
         if (!shortcut) {
-            system_reg_write(0xa004, reg0);
-            system_reg_write(0xa008, reg1);
-            system_reg_write(0xa00c, reg2);
-            system_reg_write(0xa010, reg3);
-            system_reg_write(0xa014, reg4);
-            system_reg_write(0xa018, reg5);
-            system_reg_write(0xa01c, reg6);
-            system_reg_write(0xa020, reg7);
-            system_reg_write(0xa024, reg8);
+            system_reg_write(T31_AE_WORD(T31_AE0_WINDOW, 0), reg0);
+            system_reg_write(T31_AE_WORD(T31_AE0_WINDOW, 1), reg1);
+            system_reg_write(T31_AE_WORD(T31_AE0_WINDOW, 2), reg2);
+            system_reg_write(T31_AE_WORD(T31_AE0_WINDOW, 3), reg3);
+            system_reg_write(T31_AE_WORD(T31_AE0_WINDOW, 4), reg4);
+            system_reg_write(T31_AE_WORD(T31_AE0_WINDOW, 5), reg5);
+            system_reg_write(T31_AE_WORD(T31_AE0_WINDOW, 6), reg6);
+            system_reg_write(T31_AE_WORD(T31_AE0_WINDOW, 7), reg7);
+            system_reg_write(T31_AE_WORD(T31_AE0_WINDOW, 8), reg8);
         }
-        system_reg_write_ae(1, 0xa028, reg9);
+        system_reg_write_ae(1, T31_AE_WORD(T31_AE0_WINDOW, 9), reg9);
     } else if (ae_index == 1) {
         if (!shortcut) {
-            system_reg_write(0xa804, reg0);
-            system_reg_write(0xa808, reg1);
-            system_reg_write(0xa80c, reg2);
-            system_reg_write(0xa810, reg3);
-            system_reg_write(0xa814, reg4);
-            system_reg_write(0xa818, reg5);
-            system_reg_write(0xa81c, reg6);
-            system_reg_write(0xa820, reg7);
-            system_reg_write(0xa824, reg8);
+            system_reg_write(T31_AE_WORD(T31_AE1_WINDOW, 0), reg0);
+            system_reg_write(T31_AE_WORD(T31_AE1_WINDOW, 1), reg1);
+            system_reg_write(T31_AE_WORD(T31_AE1_WINDOW, 2), reg2);
+            system_reg_write(T31_AE_WORD(T31_AE1_WINDOW, 3), reg3);
+            system_reg_write(T31_AE_WORD(T31_AE1_WINDOW, 4), reg4);
+            system_reg_write(T31_AE_WORD(T31_AE1_WINDOW, 5), reg5);
+            system_reg_write(T31_AE_WORD(T31_AE1_WINDOW, 6), reg6);
+            system_reg_write(T31_AE_WORD(T31_AE1_WINDOW, 7), reg7);
+            system_reg_write(T31_AE_WORD(T31_AE1_WINDOW, 8), reg8);
         }
-        system_reg_write_ae(2, 0xa828, reg9);
+        system_reg_write_ae(2, T31_AE_WORD(T31_AE1_WINDOW, 9), reg9);
     } else {
         return -EINVAL;
     }
@@ -22651,63 +22651,81 @@ static uint32_t tisp_simple_intp(int gain_hi, int gain_lo, const uint32_t *array
 /* Sharpening state cache - Binary Ninja reference */
 static uint32_t data_9a920 = 0xFFFFFFFF;
 
-/* OEM EXACT: tiziano_sharpen_params_refresh — load sharpen arrays from tuning bin.
- * Sharpening tuning data starts at offset 0x9D58 in the parameter block.
- * Computed: OEM abs 0x8e868 - tparams_base 0x84B10 = 0x9D58. */
+struct t31_sharpen_tuning_image {
+    u8 reserved[0x9d58];
+    uint32_t out_opt, sl_exp_thres[9], sl_exp_num[9], std_cfg[2];
+    uint32_t uu_min_stren[9], uu_min_thres[9], uu_thres[9];
+    uint32_t mv_uu_thres[9], mv_uu_stren[9], uu_stren[9];
+    uint32_t uu_par_cfg[4], fl_std_thres[9], mv_fl_std_thres[9];
+    uint32_t fl_thres[9], fl_min_thres[9], mv_fl_thres[9], mv_fl_min_thres[9];
+    uint32_t fl_par_cfg[2], v2_win5_thres[9], v1_v2_coef_par_cfg[12];
+    uint32_t w_b_ll_par_cfg[9], uu_np[16], w_wei_np[16], b_wei_np[16];
+    uint32_t w_sl_stren_0[9], w_sl_stren_1[9], w_sl_stren_2[9], w_sl_stren_3[9];
+    uint32_t b_sl_stren_0[9], b_sl_stren_1[9], b_sl_stren_2[9], b_sl_stren_3[9];
+    uint32_t uu_sl_0[9], uu_sl_1[9], uu_sl_2[9], uu_sl_3[9];
+    uint32_t fl_sl_0[9], fl_sl_1[9], fl_sl_2[9], uu_thres_wdr[9];
+    uint32_t w_sl_stren_0_wdr[9], w_sl_stren_1_wdr[9], w_sl_stren_2_wdr[9];
+    uint32_t w_sl_stren_3_wdr[9], b_sl_stren_0_wdr[9], b_sl_stren_1_wdr[9];
+    uint32_t b_sl_stren_2_wdr[9], b_sl_stren_3_wdr[9], fl_sl_3[9];
+};
+
+/* OEM EXACT: tiziano_sharpen_params_refresh — copy the sharpen tables out of
+ * the selected tuning bank; their layout is t31_sharpen_tuning_image. */
 void tiziano_sharpen_params_refresh(void)
 {
-    const u8 *params = (const u8 *)(tparams_active ? tparams_active : tparams_day);
-    if (!params) return;
+    const struct t31_sharpen_tuning_image *tuning =
+        (const void *)(tparams_active ? tparams_active : tparams_day);
+    if (!tuning) return;
 
-    memcpy(&y_sp_out_opt_array,           params + 0x9D58, 4);
-    memcpy(y_sp_sl_exp_thres_array,       params + 0x9D5C, 0x24);
-    memcpy(y_sp_sl_exp_num_array,         params + 0x9D80, 0x24);
-    memcpy(y_sp_std_cfg_array,            params + 0x9DA4, 8);
-    memcpy(y_sp_uu_min_stren_array,       params + 0x9DAC, 0x24);
-    memcpy(y_sp_uu_min_thres_array,       params + 0x9DD0, 0x24);
-    memcpy(y_sp_uu_thres_array,           params + 0x9DF4, 0x24);
-    memcpy(y_sp_mv_uu_thres_array,        params + 0x9E18, 0x24);
-    memcpy(y_sp_mv_uu_stren_array,        params + 0x9E3C, 0x24);
-    memcpy(y_sp_uu_stren_array,           params + 0x9E60, 0x24);
-    memcpy(y_sp_uu_par_cfg_array,         params + 0x9E84, 0x10);
-    memcpy(y_sp_fl_std_thres_array,       params + 0x9E94, 0x24);
-    memcpy(y_sp_mv_fl_std_thres_array,    params + 0x9EB8, 0x24);
-    memcpy(y_sp_fl_thres_array,           params + 0x9EDC, 0x24);
-    memcpy(y_sp_fl_min_thres_array,       params + 0x9F00, 0x24);
-    memcpy(y_sp_mv_fl_thres_array,        params + 0x9F24, 0x24);
-    memcpy(y_sp_mv_fl_min_thres_array,    params + 0x9F48, 0x24);
-    memcpy(y_sp_fl_par_cfg_array,         params + 0x9F6C, 8);
-    memcpy(y_sp_v2_win5_thres_array,      params + 0x9F74, 0x24);
-    memcpy(y_sp_v1_v2_coef_par_cfg_array, params + 0x9F98, 0x30);
-    memcpy(y_sp_w_b_ll_par_cfg_array,     params + 0x9FC8, 0x24);
-    memcpy(y_sp_uu_np_array,              params + 0x9FEC, 0x40);
-    memcpy(y_sp_w_wei_np_array,           params + 0xA02C, 0x40);
-    memcpy(y_sp_b_wei_np_array,           params + 0xA06C, 0x40);
-    memcpy(y_sp_w_sl_stren_0_array,       params + 0xA0AC, 0x24);
-    memcpy(y_sp_w_sl_stren_1_array,       params + 0xA0D0, 0x24);
-    memcpy(y_sp_w_sl_stren_2_array,       params + 0xA0F4, 0x24);
-    memcpy(y_sp_w_sl_stren_3_array,       params + 0xA118, 0x24);
-    memcpy(y_sp_b_sl_stren_0_array,       params + 0xA13C, 0x24);
-    memcpy(y_sp_b_sl_stren_1_array,       params + 0xA160, 0x24);
-    memcpy(y_sp_b_sl_stren_2_array,       params + 0xA184, 0x24);
-    memcpy(y_sp_b_sl_stren_3_array,       params + 0xA1A8, 0x24);
-    memcpy(y_sp_uu_sl_0_array,            params + 0xA1CC, 0x24);
-    memcpy(y_sp_uu_sl_1_array,            params + 0xA1F0, 0x24);
-    memcpy(y_sp_uu_sl_2_array,            params + 0xA214, 0x24);
-    memcpy(y_sp_uu_sl_3_array,            params + 0xA238, 0x24);
-    memcpy(y_sp_fl_sl_0_array,            params + 0xA25C, 0x24);
-    memcpy(y_sp_fl_sl_1_array,            params + 0xA280, 0x24);
-    memcpy(y_sp_fl_sl_2_array,            params + 0xA2A4, 0x24);
-    memcpy(y_sp_uu_thres_wdr_array,       params + 0xA2C8, 0x24);
-    memcpy(y_sp_w_sl_stren_0_wdr_array,   params + 0xA2EC, 0x24);
-    memcpy(y_sp_w_sl_stren_1_wdr_array,   params + 0xA310, 0x24);
-    memcpy(y_sp_w_sl_stren_2_wdr_array,   params + 0xA334, 0x24);
-    memcpy(y_sp_w_sl_stren_3_wdr_array,   params + 0xA358, 0x24);
-    memcpy(y_sp_b_sl_stren_0_wdr_array,   params + 0xA37C, 0x24);
-    memcpy(y_sp_b_sl_stren_1_wdr_array,   params + 0xA3A0, 0x24);
-    memcpy(y_sp_b_sl_stren_2_wdr_array,   params + 0xA3C4, 0x24);
-    memcpy(y_sp_b_sl_stren_3_wdr_array,   params + 0xA3E8, 0x24);
-    memcpy(y_sp_fl_sl_3_array,            params + 0xA40C, 0x24);
+    memcpy(&y_sp_out_opt_array,           &tuning->out_opt,           sizeof(tuning->out_opt));
+    memcpy(y_sp_sl_exp_thres_array,       tuning->sl_exp_thres,       sizeof(tuning->sl_exp_thres));
+    memcpy(y_sp_sl_exp_num_array,         tuning->sl_exp_num,         sizeof(tuning->sl_exp_num));
+    memcpy(y_sp_std_cfg_array,            tuning->std_cfg,            sizeof(tuning->std_cfg));
+    memcpy(y_sp_uu_min_stren_array,       tuning->uu_min_stren,       sizeof(tuning->uu_min_stren));
+    memcpy(y_sp_uu_min_thres_array,       tuning->uu_min_thres,       sizeof(tuning->uu_min_thres));
+    memcpy(y_sp_uu_thres_array,           tuning->uu_thres,           sizeof(tuning->uu_thres));
+    memcpy(y_sp_mv_uu_thres_array,        tuning->mv_uu_thres,        sizeof(tuning->mv_uu_thres));
+    memcpy(y_sp_mv_uu_stren_array,        tuning->mv_uu_stren,        sizeof(tuning->mv_uu_stren));
+    memcpy(y_sp_uu_stren_array,           tuning->uu_stren,           sizeof(tuning->uu_stren));
+    memcpy(y_sp_uu_par_cfg_array,         tuning->uu_par_cfg,         sizeof(tuning->uu_par_cfg));
+    memcpy(y_sp_fl_std_thres_array,       tuning->fl_std_thres,       sizeof(tuning->fl_std_thres));
+    memcpy(y_sp_mv_fl_std_thres_array,    tuning->mv_fl_std_thres,    sizeof(tuning->mv_fl_std_thres));
+    memcpy(y_sp_fl_thres_array,           tuning->fl_thres,           sizeof(tuning->fl_thres));
+    memcpy(y_sp_fl_min_thres_array,       tuning->fl_min_thres,       sizeof(tuning->fl_min_thres));
+    memcpy(y_sp_mv_fl_thres_array,        tuning->mv_fl_thres,        sizeof(tuning->mv_fl_thres));
+    memcpy(y_sp_mv_fl_min_thres_array,    tuning->mv_fl_min_thres,    sizeof(tuning->mv_fl_min_thres));
+    memcpy(y_sp_fl_par_cfg_array,         tuning->fl_par_cfg,         sizeof(tuning->fl_par_cfg));
+    memcpy(y_sp_v2_win5_thres_array,      tuning->v2_win5_thres,      sizeof(tuning->v2_win5_thres));
+    memcpy(y_sp_v1_v2_coef_par_cfg_array, tuning->v1_v2_coef_par_cfg, sizeof(tuning->v1_v2_coef_par_cfg));
+    memcpy(y_sp_w_b_ll_par_cfg_array,     tuning->w_b_ll_par_cfg,     sizeof(tuning->w_b_ll_par_cfg));
+    memcpy(y_sp_uu_np_array,              tuning->uu_np,              sizeof(tuning->uu_np));
+    memcpy(y_sp_w_wei_np_array,           tuning->w_wei_np,           sizeof(tuning->w_wei_np));
+    memcpy(y_sp_b_wei_np_array,           tuning->b_wei_np,           sizeof(tuning->b_wei_np));
+    memcpy(y_sp_w_sl_stren_0_array,       tuning->w_sl_stren_0,       sizeof(tuning->w_sl_stren_0));
+    memcpy(y_sp_w_sl_stren_1_array,       tuning->w_sl_stren_1,       sizeof(tuning->w_sl_stren_1));
+    memcpy(y_sp_w_sl_stren_2_array,       tuning->w_sl_stren_2,       sizeof(tuning->w_sl_stren_2));
+    memcpy(y_sp_w_sl_stren_3_array,       tuning->w_sl_stren_3,       sizeof(tuning->w_sl_stren_3));
+    memcpy(y_sp_b_sl_stren_0_array,       tuning->b_sl_stren_0,       sizeof(tuning->b_sl_stren_0));
+    memcpy(y_sp_b_sl_stren_1_array,       tuning->b_sl_stren_1,       sizeof(tuning->b_sl_stren_1));
+    memcpy(y_sp_b_sl_stren_2_array,       tuning->b_sl_stren_2,       sizeof(tuning->b_sl_stren_2));
+    memcpy(y_sp_b_sl_stren_3_array,       tuning->b_sl_stren_3,       sizeof(tuning->b_sl_stren_3));
+    memcpy(y_sp_uu_sl_0_array,            tuning->uu_sl_0,            sizeof(tuning->uu_sl_0));
+    memcpy(y_sp_uu_sl_1_array,            tuning->uu_sl_1,            sizeof(tuning->uu_sl_1));
+    memcpy(y_sp_uu_sl_2_array,            tuning->uu_sl_2,            sizeof(tuning->uu_sl_2));
+    memcpy(y_sp_uu_sl_3_array,            tuning->uu_sl_3,            sizeof(tuning->uu_sl_3));
+    memcpy(y_sp_fl_sl_0_array,            tuning->fl_sl_0,            sizeof(tuning->fl_sl_0));
+    memcpy(y_sp_fl_sl_1_array,            tuning->fl_sl_1,            sizeof(tuning->fl_sl_1));
+    memcpy(y_sp_fl_sl_2_array,            tuning->fl_sl_2,            sizeof(tuning->fl_sl_2));
+    memcpy(y_sp_uu_thres_wdr_array,       tuning->uu_thres_wdr,       sizeof(tuning->uu_thres_wdr));
+    memcpy(y_sp_w_sl_stren_0_wdr_array,   tuning->w_sl_stren_0_wdr,   sizeof(tuning->w_sl_stren_0_wdr));
+    memcpy(y_sp_w_sl_stren_1_wdr_array,   tuning->w_sl_stren_1_wdr,   sizeof(tuning->w_sl_stren_1_wdr));
+    memcpy(y_sp_w_sl_stren_2_wdr_array,   tuning->w_sl_stren_2_wdr,   sizeof(tuning->w_sl_stren_2_wdr));
+    memcpy(y_sp_w_sl_stren_3_wdr_array,   tuning->w_sl_stren_3_wdr,   sizeof(tuning->w_sl_stren_3_wdr));
+    memcpy(y_sp_b_sl_stren_0_wdr_array,   tuning->b_sl_stren_0_wdr,   sizeof(tuning->b_sl_stren_0_wdr));
+    memcpy(y_sp_b_sl_stren_1_wdr_array,   tuning->b_sl_stren_1_wdr,   sizeof(tuning->b_sl_stren_1_wdr));
+    memcpy(y_sp_b_sl_stren_2_wdr_array,   tuning->b_sl_stren_2_wdr,   sizeof(tuning->b_sl_stren_2_wdr));
+    memcpy(y_sp_b_sl_stren_3_wdr_array,   tuning->b_sl_stren_3_wdr,   sizeof(tuning->b_sl_stren_3_wdr));
+    memcpy(y_sp_fl_sl_3_array,            tuning->fl_sl_3,            sizeof(tuning->fl_sl_3));
 }
 
 /* OEM EXACT: tisp_sharpen_intp — interpolate all sharpen arrays based on gain value.
@@ -22716,7 +22734,6 @@ static int tisp_sharpen_intp(uint32_t arg1)
 {
     int gain_hi = arg1 >> 16;
     int gain_lo = arg1 & 0xffff;
-
     y_sp_sl_exp_thres_intp    = tisp_simple_intp(gain_hi, gain_lo, y_sp_sl_exp_thres_array);
     y_sp_sl_exp_num_intp      = tisp_simple_intp(gain_hi, gain_lo, y_sp_sl_exp_num_array);
     y_sp_uu_min_stren_intp    = tisp_simple_intp(gain_hi, gain_lo, y_sp_uu_min_stren_array);
@@ -22912,7 +22929,6 @@ static int tisp_sharpen_intp_reg_refresh(void)
 int tisp_sharpen_par_refresh(uint32_t ev_value, uint32_t threshold, int enable_write)
 {
     uint32_t prev_value = data_9a920;
-
     if (prev_value != 0xFFFFFFFF) {
         uint32_t diff = (prev_value >= ev_value) ? (prev_value - ev_value) : (ev_value - prev_value);
         if (diff >= threshold) {
@@ -22923,10 +22939,8 @@ int tisp_sharpen_par_refresh(uint32_t ev_value, uint32_t threshold, int enable_w
         data_9a920 = ev_value;
         tisp_sharpen_all_reg_refresh();
     }
-
     if (enable_write == 1)
         system_reg_write(0x7090, 1);
-
     return 0;
 }
 
@@ -22960,11 +22974,9 @@ int tiziano_sharpen_init(void)
         y_sp_b_sl_stren_3_array_now = y_sp_b_sl_stren_3_array;
         pr_info("tiziano_sharpen_init: Using linear sharpening parameters\n");
     }
-
     /* Binary Ninja: Initialize state and refresh parameters */
     data_9a920 = 0xFFFFFFFF;
     tiziano_sharpen_params_refresh();
-
     /* Binary Ninja: Initial parameter refresh with enable
      * OEM passes gain=0x10000 (1.0 in Q16 fixed-point) for both args */
     ret = tisp_sharpen_par_refresh(0x10000, 0x10000, 1);
@@ -22972,7 +22984,6 @@ int tiziano_sharpen_init(void)
         pr_err("tiziano_sharpen_init: Failed to refresh sharpening parameters: %d\n", ret);
         return ret;
     }
-
     pr_info("tiziano_sharpen_init: Sharpening initialized successfully\n");
     return 0;
 }
@@ -23002,14 +23013,11 @@ void tiziano_sdns_params_refresh(void)
 {
     const u8 *params = (const u8 *)(tparams_active ? tparams_active : tparams_day);
     const u8 *cursor;
-
     if (!params || !tuning_bin_loaded) {
         pr_debug("tiziano_sdns_params_refresh: no tuning bin, keeping current SDNS defaults\n");
         return;
     }
-
     cursor = params + SDNS_TPARAMS_OFFSET;
-
 #define SDNS_REFRESH_ENTRY(_name, _size) \
     do { \
         memcpy(&(_name), cursor, (_size)); \
@@ -23017,7 +23025,6 @@ void tiziano_sdns_params_refresh(void)
     } while (0);
 #include "tx_isp_tuning_sdns_refresh.inc"
 #undef SDNS_REFRESH_ENTRY
-
     /* Fresh bank values: this is the SetSinterStrength source. */
     tisp_sdns_ratio_capture(NULL);
 
@@ -23035,12 +23042,10 @@ static void tisp_sdns_intp(uint32_t gain)
     sdns_grad_zy_thres_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_grad_zy_thres_array_now);
     sdns_std_thr1_intp      = tisp_simple_intp(gain_hi, gain_lo, sdns_std_thr1_array_now);
     sdns_std_thr2_intp      = tisp_simple_intp(gain_hi, gain_lo, sdns_std_thr2_array_now);
-
     sdns_mv_num_thr_5x5_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_mv_num_thr_5x5_array_now);
     sdns_mv_num_thr_7x7_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_mv_num_thr_7x7_array_now);
     sdns_mv_num_thr_9x9_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_mv_num_thr_9x9_array_now);
     sdns_mv_num_thr_11x11_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_mv_num_thr_11x11_array_now);
-
     sdns_h_s_1_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_h_s_1_array_now);
     sdns_h_s_2_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_h_s_2_array_now);
     sdns_h_s_3_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_h_s_3_array_now);
@@ -23057,7 +23062,6 @@ static void tisp_sdns_intp(uint32_t gain)
     sdns_h_s_14_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_h_s_14_array_now);
     sdns_h_s_15_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_h_s_15_array_now);
     sdns_h_s_16_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_h_s_16_array_now);
-
     sdns_h_mv_1_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_h_mv_1_array_now);
     sdns_h_mv_2_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_h_mv_2_array_now);
     sdns_h_mv_3_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_h_mv_3_array_now);
@@ -23074,17 +23078,14 @@ static void tisp_sdns_intp(uint32_t gain)
     sdns_h_mv_14_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_h_mv_14_array_now);
     sdns_h_mv_15_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_h_mv_15_array_now);
     sdns_h_mv_16_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_h_mv_16_array_now);
-
     sdns_dark_thres_intp      = tisp_simple_intp(gain_hi, gain_lo, sdns_dark_thres_array_now);
     sdns_light_thres_intp     = tisp_simple_intp(gain_hi, gain_lo, sdns_light_thres_array_now);
     sdns_sharpen_tt_opt_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_sharpen_tt_opt_array_now);
     sdns_ave_thres_intp       = tisp_simple_intp(gain_hi, gain_lo, sdns_ave_thres_array_now);
-
     sdns_sp_uu_thres_intp     = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_uu_thres_array_now);
     sdns_sp_uu_stren_intp     = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_uu_stren_array_now);
     sdns_sp_mv_uu_thres_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_mv_uu_thres_array_now);
     sdns_sp_mv_uu_stren_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_mv_uu_stren_array_now);
-
     sdns_sp_d_v2_win5_thres_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_d_v2_win5_thres_array_now);
     sdns_sp_d_w_sp_stren_0_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_d_w_sp_stren_0_array_now);
     sdns_sp_d_w_sp_stren_1_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_d_w_sp_stren_1_array_now);
@@ -23096,7 +23097,6 @@ static void tisp_sdns_intp(uint32_t gain)
     sdns_sp_d_b_sp_stren_3_intp  = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_d_b_sp_stren_3_array_now);
     sdns_sp_d_flat_thres_intp    = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_d_flat_thres_array_now);
     sdns_sp_d_flat_stren_intp    = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_d_flat_stren_array_now);
-
     sdns_sp_ud_w_sp_stren_0_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_ud_w_sp_stren_0_array_now);
     sdns_sp_ud_w_sp_stren_1_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_ud_w_sp_stren_1_array_now);
     sdns_sp_ud_w_sp_stren_2_intp = tisp_simple_intp(gain_hi, gain_lo, sdns_sp_ud_w_sp_stren_2_array_now);
@@ -24724,49 +24724,63 @@ static uint32_t ctr_eh_thres_intp;
 /* DPC commit register — OEM: system_reg_write(0x2898, 1) */
 #define DPC_REG_COMMIT  0x2898
 
-/* OEM EXACT: tiziano_dpc_params_refresh — memcpy tuning arrays from param block.
- * OEM copies from binary tuning data offsets into the global arrays.
- * Computed: OEM base for DPC params is at tparams + 0xA430. */
+struct t31_dpc_tuning_image {
+    u8 reserved[0xa430];
+    uint32_t ctr_md_np[16], ctr_std_np[16], dpc_s_con_par[5];
+    uint32_t dpc_d_m1_fthres[9], dpc_d_m1_dthres[9], dpc_d_m1_con_par[3];
+    uint32_t dpc_d_m2_level[9], dpc_d_m2_hthres[9], dpc_d_m2_lthres[9];
+    uint32_t dpc_d_m2_p0_d1_thres[9], dpc_d_m2_p1_d1_thres[9], dpc_d_m2_p2_d1_thres[9];
+    uint32_t dpc_d_m2_p3_d1_thres[9], dpc_d_m2_p0_d2_thres[9], dpc_d_m2_p1_d2_thres[9];
+    uint32_t dpc_d_m2_p2_d2_thres[9], dpc_d_m2_p3_d2_thres[9], dpc_d_m2_con_par[5];
+    uint32_t dpc_d_m3_fthres[9], dpc_d_m3_dthres[9], dpc_d_m3_con_par[4];
+    uint32_t dpc_d_cor_par[11], ctr_stren[9], ctr_md_thres[9], ctr_el_thres[9], ctr_eh_thres[9];
+    uint32_t dpc_d_m1_fthres_wdr[9], dpc_d_m1_dthres_wdr[9], dpc_d_m3_fthres_wdr[9];
+    uint32_t dpc_d_m3_dthres_wdr[9], ctr_con_par[7];
+};
+
+/* OEM EXACT: tiziano_dpc_params_refresh — copy the DPC tables out of the
+ * selected tuning bank; their layout is t31_dpc_tuning_image. */
 void tiziano_dpc_params_refresh(void)
 {
-    const u8 *params = (const u8 *)(tparams_active ? tparams_active : tparams_day);
-    if (!params) {
+    const struct t31_dpc_tuning_image *tuning =
+        (const void *)(tparams_active ? tparams_active : tparams_day);
+
+    if (!tuning) {
         pr_debug("tiziano_dpc_params_refresh: no tuning data available\n");
         return;
     }
 
-    /* OEM offset: 0x8ef40 - tparams_base 0x84B10 = 0xA430 */
-    memcpy(&ctr_md_np_array,           params + 0xA430, 0x40);
-    memcpy(&ctr_std_np_array,          params + 0xA470, 0x40);
-    memcpy(&dpc_s_con_par_array,       params + 0xA4B0, 0x14);
-    memcpy(&dpc_d_m1_fthres_array,     params + 0xA4C4, 0x24);
-    memcpy(&dpc_d_m1_dthres_array,     params + 0xA4E8, 0x24);
-    memcpy(&dpc_d_m1_con_par_array,    params + 0xA50C, 0x0c);
-    memcpy(&dpc_d_m2_level_array,      params + 0xA518, 0x24);
-    memcpy(&dpc_d_m2_hthres_array,     params + 0xA53C, 0x24);
-    memcpy(&dpc_d_m2_lthres_array,     params + 0xA560, 0x24);
-    memcpy(&dpc_d_m2_p0_d1_thres_array, params + 0xA584, 0x24);
-    memcpy(&dpc_d_m2_p1_d1_thres_array, params + 0xA5A8, 0x24);
-    memcpy(&dpc_d_m2_p2_d1_thres_array, params + 0xA5CC, 0x24);
-    memcpy(&dpc_d_m2_p3_d1_thres_array, params + 0xA5F0, 0x24);
-    memcpy(&dpc_d_m2_p0_d2_thres_array, params + 0xA614, 0x24);
-    memcpy(&dpc_d_m2_p1_d2_thres_array, params + 0xA638, 0x24);
-    memcpy(&dpc_d_m2_p2_d2_thres_array, params + 0xA65C, 0x24);
-    memcpy(&dpc_d_m2_p3_d2_thres_array, params + 0xA680, 0x24);
-    memcpy(&dpc_d_m2_con_par_array,    params + 0xA6A4, 0x14);
-    memcpy(&dpc_d_m3_fthres_array,     params + 0xA6B8, 0x24);
-    memcpy(&dpc_d_m3_dthres_array,     params + 0xA6DC, 0x24);
-    memcpy(&dpc_d_m3_con_par_array,    params + 0xA700, 0x10);
-    memcpy(&dpc_d_cor_par_array,       params + 0xA710, 0x2c);
-    memcpy(&ctr_stren_array,           params + 0xA73C, 0x24);
-    memcpy(&ctr_md_thres_array,        params + 0xA760, 0x24);
-    memcpy(&ctr_el_thres_array,        params + 0xA784, 0x24);
-    memcpy(&ctr_eh_thres_array,        params + 0xA7A8, 0x24);
-    memcpy(&dpc_d_m1_fthres_wdr_array, params + 0xA7CC, 0x24);
-    memcpy(&dpc_d_m1_dthres_wdr_array, params + 0xA7F0, 0x24);
-    memcpy(&dpc_d_m3_fthres_wdr_array, params + 0xA814, 0x24);
-    memcpy(&dpc_d_m3_dthres_wdr_array, params + 0xA838, 0x24);
-    memcpy(&ctr_con_par_array,         params + 0xA85C, 0x1c);
+    memcpy(&ctr_md_np_array,           tuning->ctr_md_np,           sizeof(tuning->ctr_md_np));
+    memcpy(&ctr_std_np_array,          tuning->ctr_std_np,          sizeof(tuning->ctr_std_np));
+    memcpy(&dpc_s_con_par_array,       tuning->dpc_s_con_par,       sizeof(tuning->dpc_s_con_par));
+    memcpy(&dpc_d_m1_fthres_array,     tuning->dpc_d_m1_fthres,     sizeof(tuning->dpc_d_m1_fthres));
+    memcpy(&dpc_d_m1_dthres_array,     tuning->dpc_d_m1_dthres,     sizeof(tuning->dpc_d_m1_dthres));
+    memcpy(&dpc_d_m1_con_par_array,    tuning->dpc_d_m1_con_par,    sizeof(tuning->dpc_d_m1_con_par));
+    memcpy(&dpc_d_m2_level_array,      tuning->dpc_d_m2_level,      sizeof(tuning->dpc_d_m2_level));
+    memcpy(&dpc_d_m2_hthres_array,     tuning->dpc_d_m2_hthres,     sizeof(tuning->dpc_d_m2_hthres));
+    memcpy(&dpc_d_m2_lthres_array,     tuning->dpc_d_m2_lthres,     sizeof(tuning->dpc_d_m2_lthres));
+    memcpy(&dpc_d_m2_p0_d1_thres_array, tuning->dpc_d_m2_p0_d1_thres, sizeof(tuning->dpc_d_m2_p0_d1_thres));
+    memcpy(&dpc_d_m2_p1_d1_thres_array, tuning->dpc_d_m2_p1_d1_thres, sizeof(tuning->dpc_d_m2_p1_d1_thres));
+    memcpy(&dpc_d_m2_p2_d1_thres_array, tuning->dpc_d_m2_p2_d1_thres, sizeof(tuning->dpc_d_m2_p2_d1_thres));
+    memcpy(&dpc_d_m2_p3_d1_thres_array, tuning->dpc_d_m2_p3_d1_thres, sizeof(tuning->dpc_d_m2_p3_d1_thres));
+    memcpy(&dpc_d_m2_p0_d2_thres_array, tuning->dpc_d_m2_p0_d2_thres, sizeof(tuning->dpc_d_m2_p0_d2_thres));
+    memcpy(&dpc_d_m2_p1_d2_thres_array, tuning->dpc_d_m2_p1_d2_thres, sizeof(tuning->dpc_d_m2_p1_d2_thres));
+    memcpy(&dpc_d_m2_p2_d2_thres_array, tuning->dpc_d_m2_p2_d2_thres, sizeof(tuning->dpc_d_m2_p2_d2_thres));
+    memcpy(&dpc_d_m2_p3_d2_thres_array, tuning->dpc_d_m2_p3_d2_thres, sizeof(tuning->dpc_d_m2_p3_d2_thres));
+    memcpy(&dpc_d_m2_con_par_array,    tuning->dpc_d_m2_con_par,    sizeof(tuning->dpc_d_m2_con_par));
+    memcpy(&dpc_d_m3_fthres_array,     tuning->dpc_d_m3_fthres,     sizeof(tuning->dpc_d_m3_fthres));
+    memcpy(&dpc_d_m3_dthres_array,     tuning->dpc_d_m3_dthres,     sizeof(tuning->dpc_d_m3_dthres));
+    memcpy(&dpc_d_m3_con_par_array,    tuning->dpc_d_m3_con_par,    sizeof(tuning->dpc_d_m3_con_par));
+    memcpy(&dpc_d_cor_par_array,       tuning->dpc_d_cor_par,       sizeof(tuning->dpc_d_cor_par));
+    memcpy(&ctr_stren_array,           tuning->ctr_stren,           sizeof(tuning->ctr_stren));
+    memcpy(&ctr_md_thres_array,        tuning->ctr_md_thres,        sizeof(tuning->ctr_md_thres));
+    memcpy(&ctr_el_thres_array,        tuning->ctr_el_thres,        sizeof(tuning->ctr_el_thres));
+    memcpy(&ctr_eh_thres_array,        tuning->ctr_eh_thres,        sizeof(tuning->ctr_eh_thres));
+    memcpy(&dpc_d_m1_fthres_wdr_array, tuning->dpc_d_m1_fthres_wdr, sizeof(tuning->dpc_d_m1_fthres_wdr));
+    memcpy(&dpc_d_m1_dthres_wdr_array, tuning->dpc_d_m1_dthres_wdr, sizeof(tuning->dpc_d_m1_dthres_wdr));
+    memcpy(&dpc_d_m3_fthres_wdr_array, tuning->dpc_d_m3_fthres_wdr, sizeof(tuning->dpc_d_m3_fthres_wdr));
+    memcpy(&dpc_d_m3_dthres_wdr_array, tuning->dpc_d_m3_dthres_wdr, sizeof(tuning->dpc_d_m3_dthres_wdr));
+    memcpy(&ctr_con_par_array,         tuning->ctr_con_par,         sizeof(tuning->ctr_con_par));
 
     pr_debug("tiziano_dpc_params_refresh: DPC parameters loaded from tuning data\n");
 
@@ -24776,7 +24790,6 @@ void tiziano_dpc_params_refresh(void)
     memcpy(dpc_base_m3_fthres, dpc_d_m3_fthres_array, 9 * sizeof(u32));
     memcpy(dpc_base_m3_dthres, dpc_d_m3_dthres_array, 9 * sizeof(u32));
     dpc_base_saved = 1;
-
     /* OEM EXACT: re-apply DPC strength if it was changed from default (0x80).
      * Without this, freshly loaded arrays won't be re-interpolated. */
     if (dpc_ratio != 0x80)
@@ -24790,9 +24803,7 @@ void tiziano_dpc_params_refresh(void)
 static void tisp_s_dpc_str_internal(uint32_t strength)
 {
     int i;
-
     dpc_ratio = strength;
-
     if (!dpc_base_saved) {
         memcpy(dpc_base_m1_fthres, dpc_d_m1_fthres_array, 9 * sizeof(u32));
         memcpy(dpc_base_m1_dthres, dpc_d_m1_dthres_array, 9 * sizeof(u32));
@@ -24800,7 +24811,6 @@ static void tisp_s_dpc_str_internal(uint32_t strength)
         memcpy(dpc_base_m3_dthres, dpc_d_m3_dthres_array, 9 * sizeof(u32));
         dpc_base_saved = 1;
     }
-
     for (i = 0; i < 9; i++) {
         if (strength >= 0x81) {
             /* Upper half: interpolate fthres toward 0x4b0, dthres toward 5 */
@@ -24825,7 +24835,6 @@ static void tisp_s_dpc_str_internal(uint32_t strength)
                 strength + 0x1f400) >> 7;
         }
     }
-
     tisp_dpc_all_reg_refresh(data_9ab10 + 0x200);
 }
 
@@ -24848,7 +24857,6 @@ static void tisp_dpc_intp(uint32_t gain)
 {
     int hi = gain >> 16;
     int lo = gain & 0xffff;
-
     dpc_d_m1_fthres_intp       = tisp_simple_intp(hi, lo, dpc_d_m1_fthres_array_now);
     dpc_d_m1_dthres_intp       = tisp_simple_intp(hi, lo, dpc_d_m1_dthres_array_now);
     dpc_d_m2_level_intp        = tisp_simple_intp(hi, lo, dpc_d_m2_level_array);
@@ -24907,11 +24915,9 @@ static void tisp_dpc_s_par_cfg(void)
 static void tisp_dpc_d_m1_par_cfg(void)
 {
     int32_t margin = (int32_t)dpc_d_m1_con_par_array[2];
-
     int32_t d_clamped;
     int32_t f_clamped;
     system_reg_write(0x2838, dpc_d_m1_dthres_intp << 0x10 | dpc_d_m1_fthres_intp);
-
     d_clamped = (int32_t)dpc_d_m1_dthres_intp - margin;
     f_clamped = (int32_t)dpc_d_m1_fthres_intp - margin;
     /* OEM does not clamp to 0 for m1, just subtracts directly */
@@ -24927,7 +24933,6 @@ static void tisp_dpc_d_m2_par_cfg(void)
     uint32_t lane_mask, enable_mask;
     int32_t margin = (int32_t)dpc_d_m2_con_par_array[4];
     int32_t hi, lo;
-
     /* OEM: build 32-bit DPC method-2 enable bit field from level.
      * Level N enables the taps whose triangular position index is < N. */
     if (level == 0) {
@@ -24940,7 +24945,6 @@ static void tisp_dpc_d_m2_par_cfg(void)
         en_l4 = (level != 3) ? 1 : 0;
         en_l3 = 1; en_l2 = 1; en_l1 = 1;
     }
-
     lane_mask = en_l1 | en_l2 << 1 | en_l3 << 2 | en_l4 << 3
               | en_l2 << 4 | en_l3 << 5 | en_l4 << 6
               | en_l3 << 8 | en_l4 << 9;
@@ -24950,7 +24954,6 @@ static void tisp_dpc_d_m2_par_cfg(void)
                 | en_l4 << 0x13 | en_l2 << 0x14 | en_l3 << 0x15 | en_l4 << 0x16
                 | en_l3 << 0x18 | en_l4 << 0x19 | en_l4 << 0x1c;
     system_reg_write(0x280c, enable_mask);
-
     /* Write each raw threshold pair, then the same pair reduced by the
      * correction margin (clamped at zero at the low end), to the full and
      * the shadow register respectively. The five pairs are, in hardware
@@ -24965,7 +24968,6 @@ static void tisp_dpc_d_m2_par_cfg(void)
         if (lo < 0) lo = 0; \
         system_reg_write((shadow_reg), (uint32_t)hi << 0x10 | (uint32_t)lo); \
     } while (0)
-
     /* high/low detection thresholds */
     DPC_M2_THRES_PAIR(0x283c, 0x2820,
                       dpc_d_m2_hthres_intp, dpc_d_m2_lthres_intp);
@@ -24982,7 +24984,6 @@ static void tisp_dpc_d_m2_par_cfg(void)
     DPC_M2_THRES_PAIR(0x284c, 0x2830,
                       dpc_d_m2_p3_d2_thres_intp, dpc_d_m2_p2_d2_thres_intp);
 #undef DPC_M2_THRES_PAIR
-
     system_reg_write(0x2808, dpc_d_m2_con_par_array[0] << 8 | dpc_d_m3_con_par_array[0] << 0x10
                      | dpc_d_m1_con_par_array[0] | dpc_d_m2_con_par_array[1] << 0x18);
     system_reg_write(0x2818, dpc_d_m2_con_par_array[3] << 0x10 | dpc_d_m2_con_par_array[2]);
@@ -24992,7 +24993,6 @@ static void tisp_dpc_d_m2_par_cfg(void)
 static void tisp_dpc_d_m3_par_cfg(void)
 {
     int32_t margin = (int32_t)dpc_d_m3_con_par_array[3];
-
     int32_t d;
     int32_t f;
     system_reg_write(0x2850, dpc_d_m3_dthres_intp << 0x10 | dpc_d_m3_fthres_intp);
@@ -27945,19 +27945,19 @@ EXPORT_SYMBOL(printf_func0);
 
 /* OEM: printf_func1 — AE1 statistics debug print (rate-limited).
  * Same as printf_func0 but for AE engine 1. */
-int printf_func1(int arg1, int arg2)
+int printf_func1(int first_stat, int last_stat)
 {
-	static uint32_t IntNum_1 = 0;
-	uint32_t cnt = IntNum_1;
-	int result;
+	static uint32_t ae1_print_calls = 0;
+	uint32_t count = ae1_print_calls;
+	int dump_allowed;
 
-	IntNum_1 = cnt + 1;
-	result = (cnt < 0x88b8) ? 1 : 0;
+	ae1_print_calls = count + 1;
+	dump_allowed = (count < 35000);
 
-	if (result != 0)
-		pr_debug("AE1 Current IntNum %d\n", cnt + 1);
+	if (dump_allowed)
+		pr_debug("AE1 Current IntNum %d\n", count + 1);
 
-	return result;
+	return dump_allowed;
 }
 EXPORT_SYMBOL(printf_func1);
 

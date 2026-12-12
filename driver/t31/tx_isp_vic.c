@@ -2320,22 +2320,24 @@ int dump_isp_vic_frd_open(struct inode *inode, struct file *file)
     return single_open_size(file, isp_vic_frd_show, PDE_DATA(inode), 0x400);
 }
 
-/* vic_mdma_enable — OEM EXACT: programs VIC MDMA for snapshot capture.
- *
- * OEM signature: vic_mdma_enable(vic_dev, channel, dual_ch, num_frames, buf_phys, fmt)
- *   channel  — always 0 for us
- *   dual_ch  — 1 when sensor attr indicates dual-channel raw
- *   num_frames — number of frames to capture
- *   buf_phys — physical address of the capture buffer
- *   fmt      — 0 for raw, 7 for NV12
- */
+/* VIC MDMA snapshot register offsets. */
+#define VIC_MDMA_CTRL          0x300
+#define VIC_MDMA_FRAME_SIZE    0x304
+#define VIC_MDMA_ENABLE        0x308
+#define VIC_MDMA_Y_STRIDE      0x310
+#define VIC_MDMA_UV_STRIDE     0x314
+#define VIC_MDMA_Y_BANK        0x318
+#define VIC_MDMA_NV12_UV_BANK  0x32c
+#define VIC_MDMA_CH1_BANK      0x340
+
+/* vic_mdma_enable — OEM EXACT: program VIC MDMA for snapshot capture. */
 static void vic_mdma_enable(struct tx_isp_vic_device *vic_dev, int channel,
 			    int dual_ch, u32 num_frames, u32 buf_phys, int fmt)
 {
 	void __iomem *regs = vic_raw_regs_get(vic_dev);
 	u32 width  = vic_dev->width;
 	u32 height = vic_dev->height;
-	u32 stride, frame_size, dbl_frame;
+	u32 stride, frame_size, dual_frame_size;
 	u32 ctrl;
 	int i;
 
@@ -2350,7 +2352,7 @@ static void vic_mdma_enable(struct tx_isp_vic_device *vic_dev, int channel,
 		stride <<= 1;
 
 	frame_size = stride * height;
-	dbl_frame  = frame_size << 1;   /* 2 × frame_size for dual-channel spacing */
+	dual_frame_size = frame_size << 1;  /* 2 × frame_size for dual-channel spacing */
 
 	/* Reset global snapshot counters (OEM globals) */
 	vic_mdma_ch0_set_buff_index = 4;
@@ -2359,64 +2361,62 @@ static void vic_mdma_enable(struct tx_isp_vic_device *vic_dev, int channel,
 	vic_mdma_ch1_sub_get_num    = dual_ch ? num_frames : 0;
 
 	/* Program MDMA config registers */
-	writel(1, regs + 0x308);                           /* MDMA enable */
-	writel((width << 16) | height, regs + 0x304);      /* frame size */
-	writel(stride, regs + 0x310);                      /* Y stride */
-	writel(stride, regs + 0x314);                      /* UV stride */
+	writel(1, regs + VIC_MDMA_ENABLE);                        /* MDMA enable */
+	writel((width << 16) | height, regs + VIC_MDMA_FRAME_SIZE); /* frame size */
+	writel(stride, regs + VIC_MDMA_Y_STRIDE);                 /* Y stride */
+	writel(stride, regs + VIC_MDMA_UV_STRIDE);                /* UV stride */
 
-	/* Program Y-plane bank addresses (0x318-0x328) */
+	/* Program the five Y-plane bank address registers */
 	if (dual_ch == 0) {
 		/* Single channel: banks spaced at frame_size */
 		u32 addr = buf_phys;
 		for (i = 0; i < 5; i++) {
-			writel(addr, regs + 0x318 + i * 4);
+			writel(addr, regs + VIC_MDMA_Y_BANK + i * 4);
 			addr += frame_size;
 		}
 	} else {
 		/* Dual channel: banks spaced at 2×frame_size */
 		u32 addr = buf_phys;
 		for (i = 0; i < 5; i++) {
-			writel(addr, regs + 0x318 + i * 4);
-			addr += dbl_frame;
+			writel(addr, regs + VIC_MDMA_Y_BANK + i * 4);
+			addr += dual_frame_size;
 		}
 	}
 
-	/* Program UV/CH1 bank addresses (0x340-0x350) */
+	/* Program the five UV/CH1 bank address registers */
 	{
 		u32 uv_base = buf_phys + frame_size;
-		u32 uv_step = dbl_frame;
+		u32 uv_step = dual_frame_size;
 		for (i = 0; i < 5; i++) {
-			writel(uv_base, regs + 0x340 + i * 4);
+			writel(uv_base, regs + VIC_MDMA_CH1_BANK + i * 4);
 			uv_base += uv_step;
 		}
 	}
 
-	/* For NV12 (fmt==7), also program UV bank addresses at 0x32c-0x33c */
+	/* NV12 (fmt == 7) also scans the UV plane from its own bank window. */
 	if (fmt == 7) {
 		u32 uv_base = buf_phys + frame_size;
-		u32 uv_step = dbl_frame;
+		u32 uv_step = dual_frame_size;
 		for (i = 0; i < 5; i++) {
-			writel(uv_base, regs + 0x32c + i * 4);
+			writel(uv_base, regs + VIC_MDMA_NV12_UV_BANK + i * 4);
 			uv_base += uv_step;
 		}
 	}
 
-	/* Program control register 0x300 */
+	/* Program the MDMA control register */
 	if (num_frames < 8)
 		ctrl = (num_frames << 16) | 0x80000020 | (u32)fmt;
 	else
 		ctrl = 0x80080020 | (u32)fmt;
 
-	writel(ctrl, regs + 0x300);
+	writel(ctrl, regs + VIC_MDMA_CTRL);
 	wmb();
 
 	pr_info("vic_mdma_enable: ctrl=0x%x stride=%u frame=%u fmt=%d nframes=%u buf=0x%x\n",
 		ctrl, stride, frame_size, fmt, num_frames, buf_phys);
 }
-
 /* Static command buffer for short commands (OEM: vic_cmd_buf, 0x21 bytes) */
 static char vic_cmd_buf[0x21];
-
 /* isp_vic_cmd_set — OEM EXACT: proc write handler for /proc/jz/isp/isp-w02.
  *
  * Accepts "snapraw [N]", "saveraw [N]", or "help".

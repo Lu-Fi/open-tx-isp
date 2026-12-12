@@ -1115,6 +1115,25 @@ int tx_isp_csi_remove(struct platform_device *pdev)
     return 0;
 }
 
+/* DesignWare CSI host and ISP wrapper register offsets used by the dump. */
+#define CSI_HOST_VERSION       0x00
+#define CSI_HOST_N_LANES       0x04
+#define CSI_HOST_PHY_SHUTDOWNZ 0x08
+#define CSI_HOST_DPHY_RSTZ     0x0c
+#define CSI_HOST_CSI2_RESETN   0x10
+#define CSI_HOST_PHY_STATE     0x14
+#define CSI_HOST_ERR1          0x20
+#define CSI_HOST_ERR2          0x24
+#define CSI_HOST_CTRL          0x40
+#define CSI_WRAP_TIMING        0x000
+#define CSI_WRAP_UNKNOWN_080   0x080   /* OEM dump prints this word as "???" */
+#define CSI_WRAP_CFG0          0x110
+#define CSI_WRAP_CFG1          0x114
+#define CSI_WRAP_LANES         0x128
+#define CSI_WRAP_RATE0         0x160
+#define CSI_WRAP_RATE1         0x1e0
+#define CSI_WRAP_RATE2         0x260
+
 /* CSI register dump function for debugging */
 void dump_csi_reg(struct tx_isp_subdev *sd)
 {
@@ -1132,7 +1151,6 @@ void dump_csi_reg(struct tx_isp_subdev *sd)
         return;
     }
 
-    /* CRITICAL FIX: Use safe struct member access instead of dangerous offset 0x13c */
     csi_base = csi_dev->csi_regs;
     if (!csi_base) {
         pr_err("dump_csi_reg: csi_base is NULL\n");
@@ -1140,30 +1158,30 @@ void dump_csi_reg(struct tx_isp_subdev *sd)
     }
 
     pr_info("=== CSI Register Dump (Basic + Wrapper) ===\n");
-    /* DesignWare CSI host registers (mainline) or legacy CSI resource. */
-    pr_info("[BASIC] VERSION (0x00):      0x%08x\n", readl(csi_base + 0x00));
-    pr_info("[BASIC] N_LANES (0x04):      0x%08x\n", readl(csi_base + 0x04));
-    pr_info("[BASIC] PHY_SHUTDOWNZ (0x08): 0x%08x\n", readl(csi_base + 0x08));
-    pr_info("[BASIC] DPHY_RSTZ (0x0C):     0x%08x\n", readl(csi_base + 0x0C));
-    pr_info("[BASIC] CSI2_RESETN (0x10):   0x%08x\n", readl(csi_base + 0x10));
-    pr_info("[BASIC] PHY_STATE (0x14):     0x%08x\n", readl(csi_base + 0x14));
-    pr_info("[BASIC] ERR1 (0x20):          0x%08x\n", readl(csi_base + 0x20));
-    pr_info("[BASIC] ERR2 (0x24):          0x%08x\n", readl(csi_base + 0x24));
-    pr_info("[BASIC] CSI_CTRL (0x40):      0x%08x\n", readl(csi_base + 0x40));
+    /* DesignWare CSI host register words. */
+    pr_info("[BASIC] VERSION (0x00):      0x%08x\n", readl(csi_base + CSI_HOST_VERSION));
+    pr_info("[BASIC] N_LANES (0x04):      0x%08x\n", readl(csi_base + CSI_HOST_N_LANES));
+    pr_info("[BASIC] PHY_SHUTDOWNZ (0x08): 0x%08x\n", readl(csi_base + CSI_HOST_PHY_SHUTDOWNZ));
+    pr_info("[BASIC] DPHY_RSTZ (0x0C):     0x%08x\n", readl(csi_base + CSI_HOST_DPHY_RSTZ));
+    pr_info("[BASIC] CSI2_RESETN (0x10):   0x%08x\n", readl(csi_base + CSI_HOST_CSI2_RESETN));
+    pr_info("[BASIC] PHY_STATE (0x14):     0x%08x\n", readl(csi_base + CSI_HOST_PHY_STATE));
+    pr_info("[BASIC] ERR1 (0x20):          0x%08x\n", readl(csi_base + CSI_HOST_ERR1));
+    pr_info("[BASIC] ERR2 (0x24):          0x%08x\n", readl(csi_base + CSI_HOST_ERR2));
+    pr_info("[BASIC] CSI_CTRL (0x40):      0x%08x\n", readl(csi_base + CSI_HOST_CTRL));
 
-    /* BN +0x13c slot (ISP core wrapper/config mapping) */
+    /* ISP-side wrapper window behind the CSI device's wrapper slot. */
     {
         void __iomem *isp_csi_regs = csi_get_wrapper_regs(csi_dev);
 
         if (isp_csi_regs) {
-            pr_info("[ISP  ] TIMING (0x000):     0x%08x\n", readl(isp_csi_regs + 0x000));
-            pr_info("[ISP  ] ???    (0x080):     0x%08x\n", readl(isp_csi_regs + 0x080));
-            pr_info("[ISP  ] CFG0   (0x110):     0x%08x\n", readl(isp_csi_regs + 0x110));
-            pr_info("[ISP  ] CFG1   (0x114):     0x%08x\n", readl(isp_csi_regs + 0x114));
-            pr_info("[ISP  ] LANES  (0x128):     0x%08x\n", readl(isp_csi_regs + 0x128));
-            pr_info("[ISP  ] RATE0  (0x160):     0x%08x\n", readl(isp_csi_regs + 0x160));
-            pr_info("[ISP  ] RATE1  (0x1E0):     0x%08x\n", readl(isp_csi_regs + 0x1e0));
-            pr_info("[ISP  ] RATE2  (0x260):     0x%08x\n", readl(isp_csi_regs + 0x260));
+            pr_info("[ISP  ] TIMING (0x000):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_TIMING));
+            pr_info("[ISP  ] ???    (0x080):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_UNKNOWN_080));
+            pr_info("[ISP  ] CFG0   (0x110):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_CFG0));
+            pr_info("[ISP  ] CFG1   (0x114):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_CFG1));
+            pr_info("[ISP  ] LANES  (0x128):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_LANES));
+            pr_info("[ISP  ] RATE0  (0x160):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_RATE0));
+            pr_info("[ISP  ] RATE1  (0x1E0):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_RATE1));
+            pr_info("[ISP  ] RATE2  (0x260):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_RATE2));
         } else {
             pr_info("[SLOT ] +0x13c is NULL\n");
         }

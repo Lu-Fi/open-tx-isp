@@ -2218,81 +2218,81 @@ void system_reg_write_ae(u32 ae_id, u32 reg, u32 value)
     system_reg_write(reg, value);
 }
 
-/* system_reg_write_af - EXACT Binary Ninja decompiled implementation */
-void system_reg_write_af(u32 arg1, u32 arg2, u32 arg3)
+/* system_reg_write_af - latch the AF block window (selector 1), then write. */
+void system_reg_write_af(u32 af_id, u32 reg, u32 value)
 {
-    /* Binary Ninja decompiled code:
-     * if (arg1 == 1)
+    /* OEM Binary Ninja:
+     * if (af_id == 1)
      *     system_reg_write(0xb800, 1)
      *
-     * return system_reg_write(arg2, arg3) __tailcall
+     * return system_reg_write(reg, value) __tailcall
      */
 
-    if (arg1 == 1) {
+    if (af_id == 1) {
         system_reg_write(0xb800, 1);  /* Enable AF block */
     }
 
-    /* Tailcall to system_reg_write with remaining args */
-    system_reg_write(arg2, arg3);
+    /* Tailcall to system_reg_write with the register/value pair */
+    system_reg_write(reg, value);
 }
 
-/* system_reg_write_awb - EXACT Binary Ninja decompiled implementation */
-void system_reg_write_awb(u32 arg1, u32 arg2, u32 arg3)
-{
-    /* Binary Ninja decompiled code:
-     * if (arg1 == 1)
-     *     system_reg_write(0xb000, 1)
-     * else if (arg1 == 2)
-     *     system_reg_write(0x1800, 1)
-     *
-     * return system_reg_write(arg2, arg3) __tailcall
-     */
+#define T31_AWB0_WINDOW 0xb000
+#define T31_AWB1_WINDOW 0x1800
 
-    if (arg1 == 1) {
-        system_reg_write(0xb000, 1);  /* Enable AWB block 1 */
-    } else if (arg1 == 2) {
-        system_reg_write(0x1800, 1);  /* Enable AWB block 2 */
+/* system_reg_write_awb - latch the AWB window for selector 1 or 2, then write.
+ *
+ * Selector 1 latches the AWB0 window, selector 2 the AWB1 window; any other
+ * selector writes the register directly. The AWB block latches the pending
+ * register update on the window write, so the actual register write must
+ * follow it.
+ */
+void system_reg_write_awb(u32 awb_id, u32 reg, u32 value)
+{
+    if (awb_id == 1) {
+        system_reg_write(T31_AWB0_WINDOW, 1);  /* Enable AWB block 1 */
+    } else if (awb_id == 2) {
+        system_reg_write(T31_AWB1_WINDOW, 1);  /* Enable AWB block 2 */
     }
 
-    /* Tailcall to system_reg_write with remaining args */
-    system_reg_write(arg2, arg3);
+    /* Tailcall to system_reg_write with the register/value pair */
+    system_reg_write(reg, value);
 }
 
-/* system_reg_write_clm - EXACT Binary Ninja decompiled implementation */
-void system_reg_write_clm(u32 arg1, u32 arg2, u32 arg3)
-{
-    /* Binary Ninja decompiled code:
-     * if (arg1 == 1)
-     *     system_reg_write(0x6800, 1)
-     *
-     * return system_reg_write(arg2, arg3) __tailcall
-     */
+#define T31_CLM_WINDOW 0x6800
 
-    if (arg1 == 1) {
-        system_reg_write(0x6800, 1);  /* Enable CLM block */
+/* system_reg_write_clm - latch the CLM window (selector 1), then write.
+ *
+ * A selector of 1 latches the CLM enable window before the actual register
+ * write, so the block picks up the pending register update; any other
+ * selector writes the register directly.
+ */
+void system_reg_write_clm(u32 clm_id, u32 reg, u32 value)
+{
+    if (clm_id == 1) {
+        system_reg_write(T31_CLM_WINDOW, 1);  /* Enable CLM block */
     }
 
-    /* Tailcall to system_reg_write with remaining args */
-    system_reg_write(arg2, arg3);
+    /* Tailcall to system_reg_write with the register/value pair */
+    system_reg_write(reg, value);
 }
 
-/* system_reg_write_gb - Gate write for GB double-buffered registers.
- * OEM uses same pattern as system_reg_write_gib: function calls, not direct stores. */
-void system_reg_write_gb(u32 arg1, u32 arg2, u32 arg3)
+/* system_reg_write_gb - gate write for GB double-buffered registers.
+ * A selector of 1 latches the GIB window before the actual register write. */
+void system_reg_write_gb(u32 gb_id, u32 reg, u32 value)
 {
-    if (arg1 == 1)
-        system_reg_write(0x1070, 1);
+    if (gb_id == 1)
+        system_reg_write(T31_GIB_WINDOW, 1);
 
-    system_reg_write(arg2, arg3);
+    system_reg_write(reg, value);
 }
 
-/* system_reg_write_gib - Gate write for GIB double-buffered registers. */
-void system_reg_write_gib(u32 arg1, u32 arg2, u32 arg3)
+/* system_reg_write_gib - gate write for GIB buffers (selector 1 latches the window). */
+void system_reg_write_gib(u32 gib_id, u32 reg, u32 value)
 {
-    if (arg1 == 1)
-        system_reg_write(0x1070, 1);
+    if (gib_id == 1)
+        system_reg_write(T31_GIB_WINDOW, 1);
 
-    system_reg_write(arg2, arg3);
+    system_reg_write(reg, value);
 }
 
 /* Forward declarations for sensor control functions */
