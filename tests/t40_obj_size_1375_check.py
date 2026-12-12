@@ -46,6 +46,7 @@ VENDOR = {
     "tparams_night": 8,
     "tparams_status": 8,
     "tsbin": 8,
+    "wdr_init": 8,
     "width_adr": 8,
 }
 ES = {'uintptr_t': 4, 'uint32_t': 4, 'int32_t': 4, 'int': 4, 'uint16_t': 2, 'uint8_t': 1, 'char': 1, 'unsigned char': 1}

@@ -4,6 +4,19 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-12: T40 live out-of-object stores, part 2 (openimp #1375)
+
+- T40 #1375: the last seven reachable functions that stored outside their objects (flowscan of audit/oob-t21) now use the vendor objects (vendor tx-isp-t40.ko md5 e64d88e9 for every address below). Host and Unicorn tested, not yet on a device.
+  - `lsc_remove` (0x38608) clears the LSC runtime state of both sensors (cadence reference, write counter, and the ct/gain/flag/wdr state of the writer contexts). The lift wrote 12 stores at `_bss_start` + 16848..16892 (32 bytes off and on the wrong base), 18+ bytes past the 16-byte object.
+  - `tisp_slake_all` (0x1d348) clears `wdr_init[1]` / `adr_init[1]`, not `isp_memopt` + 27268 / 27236. `wdr_init` is now 8 bytes, the vendor size.
+  - `tisp_gamma_deinit` (0x49888) frees the gamma ctx words and the ctx from `gamma_para[ch]` (our `t40_gamma_ctx_tab`) and clears the slot. It used to clear a word 68 KB past `data_a8690`; that unused 16 KB object is gone.
+  - `tisp_lce_top_change_state` (0x4c500) writes `lce_data_refresh_flag[ch]` = 3/4 and tail-calls `tisp_lce_curve_init_default` like the vendor. The lift stored 69 KB past the flag and looped forever when the tool state was 1.
+  - `tisp_set_csc_version`: the `t40_c2_stray` module parameter is removed. It was the bisect switch that brought back the old store 85 KB past `isp_memopt`.
+  - `tiziano_adr_stat_calc` (0x5655c) is rewritten readable from the vendor: it works on `*adr_main/sec_stat_info` with `width_adr/height_adr[ch]`. The lift used `_bss_start` + 17820.. as the buffer and wrote up to 2.5 KB past it, at odd offsets. `tiziano_adr_ev_func` (0x59220) now uses `adr_ev_top[ch]`, `adr_ev[ch]` and `adr_ev_changed[ch]`, not `isp_memopt` + 17936/17944 words or `adr_ev_changed` + 17892 words, and it passes the EV of the 0x59748 call correctly. The two ADR functions run only with `t40_adr_on=0` or `t40_gates_oem_offset=0`.
+  - flowscan: 0 live hits (50 before part 2). The 27 hits left are all in unreachable functions.
+  - Pinned + normalised compare: 2171 SAME. The DIFFs are only the 7 functions above, plus `tisp_s_module_control` (register allocation only, the same calls) and the new `t40_writer_lsc_clear_state`.
+  - Guards: `tests/t40_oob_1375b_check.py --mutate` (8 mutations caught), `t40_obj_size_1375_check` (+ `wdr_init`), and `t40_oob_1375_oracle`. The oracle runs `tools/ko_emu/oracle_t40_oob_1375.py`: vendor and ours give equal buffers for stat_calc/ev_func, every store stays inside its object, and the pre-fix object fails 6 of the 7 functions.
+
 ## 2026-12-12: T21 out-of-bounds stores found by the #1083 OOB audit (openimp #1371, #1372, #1374)
 
 - T21 #1371: `gib_deir_r/g/b` are 33-word arrays like the vendor (.bss 0x600c/0x6090/0x6114, 132 B each); as single words `tiziano_gib_deir_interpolate` wrote 128 B past each into the demosaic parameters whenever a sensor bin enables DEIR (jxf23: off). Only the object sizes change.

@@ -476,8 +476,6 @@ t40 tisp_lce_seco_process step 1 unreach
 t40 tisp_lce_tgain_update tailcall 1 dead #189 T40: reached only through the lifted tisp events 6..13 (tisp_main_long_tgain_update / ev_update, skipped by default: t40_ev_updates=0) and the lifted module inits (enable_tisp_main_init_color_inits=0); the live EV/CT chains are the hand-written t40_vawb / t40_bcsh / t40_vct code. Lost tail call confirmed against libt40-firmware, not fixed
 t40 tisp_lce_tool_to_awdr off 55 unreach
 t40 tisp_lce_tool_to_awdr step 2 unreach
-t40 tisp_lce_top_change_state off 1 layout #189 T40 triage 2: lce_data_refresh_flag[ch] is written at &lce_data_refresh_flag + 17288 (stray anchor) and the OEM tail call tisp_lce_curve_init_default is still lost (falls into the main/sec branch); guarded by T40-LCE-TOP-GUARD, hand LCE (t40_lce_on=Y) owns the state
-t40 tisp_lce_top_change_state tailcall 1 shim #189 T40: lost tail call tisp_lce_curve_init_default(ch) (+ the flag store in its delay slot); the function returns at once unless the lifted LCE tool_para exists (T40-LCE-TOP-GUARD: hand LCE active), and the typed-pointer step in its flag address is open as well
 t40 tisp_lce_wdr_en tailcall 1 unreach
 t40 tisp_lsc_hvflip tailcall 1 ok #189 T40: confirmed lost tail call tisp_lsc_mirror_flip(a0..a3, arg4); the callee is a REGTRACE_KERNEL_TREE_BUILD stub returning 0 (LSC flip is the hand-written lsc_lit code), so restoring it changes nothing
 t40 tisp_lsc_init step 1 shim #189 T40 triage 2: enable_lsc_lit=Y on the image (hand LSC); lifted LSC init only with enable_lsc_lit=0, anchors &sclk_name - 16492 / &isp_memopt + 16880
@@ -529,8 +527,6 @@ t40 tisp_s_mdns_ratio var 2 unreach
 t40 tisp_s_statis_config_attr off 1 ok #189 T40 triage 2: `s3 = s0 + 20` is a dead store (int* arg element step, s3 never read)
 t40 tisp_sdns_wdr_en off 248 unreach
 t40 tisp_sdns_wdr_en step 2 unreach
-t40 tisp_set_csc_version step 1 ok #189 T40 triage 2: the stray `isp_memopt + 21344 words` store is only compiled in behind t40_c2_stray (bisect switch, default 0); the real state is t40_csc_state
-t40 tisp_slake_all step 2 dead #189 T40 triage 2: t40_rmmod_skip_slake=Y on the image; also lost tail (OEM frees the WDR buffers) and isp_memopt+6816 anchors
 t40 tisp_slake_all tailcall 1 shim #189 T40: confirmed lost tail call tisp_wdr_process_deinit() (WDR buffers only, linear sensors never allocate them); the lifted callee frees private_kfree(NULL) pointers: rewrite it before restoring the tail
 t40 tisp_tstp_mark1_func off 2 unreach
 t40 tisp_tstp_mark1_func step 8 unreach
@@ -578,11 +574,9 @@ t40 tiziano_adr_5x5_out loop 1 unreach
 t40 tiziano_adr_5x5_out step 5 unreach
 t40 tiziano_adr_ev_func ctr 2 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
 t40 tiziano_adr_ev_func loop 2 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
-t40 tiziano_adr_ev_func step 6 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
-t40 tiziano_adr_ev_func var 1 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
+t40 tiziano_adr_ev_func step 4 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
 t40 tiziano_adr_sec_interrupt_static loop 1 unreach
 t40 tiziano_adr_sec_interrupt_static step 8 unreach
-t40 tiziano_adr_stat_calc unal 1 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
 t40 tiziano_load_custom step 23 unreach
 t40 tiziano_save_to_local var 4 unreach
 t40 tx_isp_create_graph_and_nodes loop 1 unreach

@@ -1083,7 +1083,8 @@ static uintptr_t wdr_cnt;
 static uintptr_t wdr_ev_changed;
 static uintptr_t wdr_frm_num;
 static uintptr_t wdr_fus_par01_tmp;
-static uintptr_t wdr_init;
+static uintptr_t wdr_init_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
+#define wdr_init (wdr_init_storage[0])
 static uintptr_t wdr_sum_block;
 static uintptr_t width_adr_storage[2] __attribute__((aligned(4)));   /* #1375: vendor object size 8 */
 #define width_adr (width_adr_storage[0])
@@ -1610,7 +1611,6 @@ static inline uint32_t _setRightPart32(uint32_t val)
     return val;
 }
 static unsigned char data_a8698[16384];
-static unsigned char data_a8690[16384];
 static unsigned char __attribute__((aligned(4))) static_hdr_gamma[260] = {
     0x00, 0x00, 0x90, 0x00, 0x20, 0x01, 0x9c, 0x01, 0x0e, 0x02, 0x71, 0x02, 0xca, 0x02, 0x1c, 0x03, 
     0x67, 0x03, 0xad, 0x03, 0xef, 0x03, 0x2e, 0x04, 0x69, 0x04, 0xa2, 0x04, 0xd8, 0x04, 0x0d, 0x05, 
@@ -7509,8 +7509,6 @@ static void t40_vtrack_free_all(void)
     t40_vtrack_live = 0;
 }
 /* bisect switches for the no-frames hunt (2026-10-24): 1 = also do the OEM-lift stray store of the CSC standard */
-static unsigned int t40_c2_stray T40C2;
-module_param(t40_c2_stray, uint, 0644);
 static unsigned int t40_c2_flip T40C2 = 0;   /* 1 = sensor flip hooks on (experimental: sc830ai frames unchanged, may freeze; vendor ignores sensor flip modes) */
 module_param(t40_c2_flip, uint, 0644);
 static unsigned int t40_csc_unsafe;  /* 1: allow the broken lifted CSC and CCM get/set (debug only) */
@@ -54978,15 +54976,12 @@ int32_t tisp_slake_all(void)
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(68);
 
     s0 = v0;
-    v0 = (uintptr_t *)&isp_memopt;
-
-    *(uint32_t *)((char *)((char *)&wdr_init)) = 0;
-    v0 = v0 + 6816;
-    *(uint32_t *)((char *)v0 + 4) = 0;
-    v0 = (uintptr_t *)&isp_memopt;
-    *(uint32_t *)((char *)((char *)&adr_init)) = 0;
-    v0 = v0 + 6808;
-    *(uint32_t *)((char *)v0 + 4) = 0;
+    /* OEM 0x1d348..0x1d35c: wdr_init[0..1] = 0, adr_init[0..1] = 0.  The lift kept the %lo of both objects as
+       word offsets from isp_memopt (+27268 / +27236 bytes) for the [1] stores (openimp #1375). */
+    wdr_init_storage[0] = 0;
+    wdr_init_storage[1] = 0;
+    adr_init_storage[0] = 0;
+    adr_init_storage[1] = 0;
     v0 = (uintptr_t)s1 & 16;
 
     int _bc_v0_5 = v0 == 0;
@@ -68467,33 +68462,21 @@ int32_t tisp_lsc_deinit(uint32_t channel)
     return 0;
 }
 
-/* OEM lsc_remove (ko 0x37be8) */
+/* OEM lsc_remove (ko 0x37be8; e64d88e9 ko 0x38608): clears the LSC runtime state of both sensors -
+ * lsc_ct (u16[2]), lsc_ct_flag (u8[2]), lsc_gain (u32[2]), lsc_wdr_en (u8[2]), lsc_lut_write_times (u8[2])
+ * and lsc_frm_num_saved (u64[2]); lsc_mirror_en / lsc_flip_en stay.  The lift kept the %lo of those
+ * objects as offsets from _bss_start (+16848..+16892, 32 bytes drifted, +4/+8/+12 on the wrong base) and
+ * cleared 12 bytes inside and 18+ bytes past the 16-byte _bss_start (openimp #1375).  Here the state lives
+ * in the legacy statics and in the LSC writer (cadence/counter arrays, part[STATE] of each context). */
+static void t40_writer_lsc_clear_state(void);
 int lsc_remove(struct platform_device *pdev)
 {
-    volatile char *p1 = _bss_start + 16892;
-    volatile char *p2 = _bss_start + 16888;
-    volatile char *p3 = _bss_start + 16880;
-    volatile char *p4 = _bss_start + 4;
-    volatile char *p5 = _bss_start + 16876;
-    volatile char *p6 = _bss_start + 16864;
-    volatile char *p7 = _bss_start + 16848;
-    volatile char *p8 = _bss_start + 16852;
-    volatile char *p9 = _bss_start + 8;
-    volatile char *p10 = _bss_start + 12;
-    
-    *p1 = 0;
-    *p2 = 0;
-    *p3 = 0;
-    *p4 = 0;
-    *p5 = 0;
-    *p6 = 0;
-    *p7 = 0;
-    *p8 = 0;
-    *p9 = 0;
-    *p10 = 0;
-    
-    __builtin_memset(p7, 0, 0x12);
-    return (int32_t)p7;
+    (void)pdev;
+    lsc_frm_num_saved[0] = 0;
+    lsc_frm_num_saved[1] = 0;
+    *(uint16_t *)(void *)&lsc_lut_write_times = 0;
+    t40_writer_lsc_clear_state();
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037c6c origin=fragment_seed original=tisp_lsc_get_wlut_times */
@@ -78148,6 +78131,23 @@ static int t40_writer_lsc_stop(unsigned int sensor)
     return 0;
 }
 
+/* lsc_remove: OEM ct / ct_flag / gain / wdr_en / write counter / cadence reference of both sensors = 0. */
+static void t40_writer_lsc_clear_state(void)
+{
+    unsigned int sensor;
+
+    mutex_lock(&t40_writer_context_mutex);
+    for (sensor = 0; sensor < 2U; sensor++) {
+        struct t40_writer_context *p = t40_writer_lsc_para[sensor];
+
+        t40_writer_lsc_saved[sensor] = 0;
+        t40_writer_lsc_times[sensor] = 0;
+        if (p && p->part[T40_WRITER_LSC_STATE])
+            memset(p->part[T40_WRITER_LSC_STATE], 0, 8);
+    }
+    mutex_unlock(&t40_writer_context_mutex);
+}
+
 /*
  * Opt-in control surface, mirroring t40_writer_clm_control().
  *   0 real_write_lut     1 get frequency    2 set frequency
@@ -78632,25 +78632,25 @@ int32_t tisp_gamma_dn_params_refresh(uint32_t vinum)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000048e68 origin=fragment_seed original=tisp_gamma_deinit */
 int32_t tisp_gamma_deinit(uint32_t channel)
 {
-    uintptr_t *table;
-    uint32_t byte_offset;
-    struct t40_gamma_ctx_view **slot;
+    uint32_t *ctx;
+    unsigned int i;
 
     if (regtrace_isr_oem_hw_refresh) { return t40_writer_gamma_stop(channel); }
 
     /*
-     * Lift bug: all six private_kfree() arguments were lost (each call passes
-     * NULL and folds away), so the context fields are not released here and
-     * only the table slot is cleared.  The OEM frees the parameter buffer, the
-     * write LUT, the API LUT, the attribute block and the context itself;
-     * restoring those frees would change .text.
+     * OEM 0x49888 (e64d88e9 ko): ctx = gamma_para[channel]; if set, private_kfree() each non-NULL word
+     * ctx[0..4] (LUT params, -, write LUT, API LUT, attr), then ctx itself, and clear the slot.  The lift
+     * lost the free arguments and cleared &data_a8690 + 17184 words + channel * 4, 68 KB past the 16 KB
+     * object (openimp #1375); the ctx table here is t40_gamma_ctx_tab (T40_GAMMA_CTX_BASE).
      */
-    table = (uintptr_t *)&data_a8690 + 17184;
-    byte_offset = channel << 2;
-    slot = (struct t40_gamma_ctx_view **)((uintptr_t)table + byte_offset);
-    if (*slot)
-        *slot = NULL;
-
+    ctx = (uint32_t *)(uintptr_t)t40_gamma_ctx_tab[channel];
+    if (!ctx)
+        return 0;
+    for (i = 0; i < 5U; i++)
+        if (ctx[i])
+            private_kfree((void *)(uintptr_t)ctx[i]);
+    private_kfree(ctx);
+    t40_gamma_ctx_tab[channel] = 0;
     return 0;
 }
 
@@ -81865,55 +81865,29 @@ tisp_lce_curve_init_default0x150:
     return 0;
 }
 
-/* OEM .bss layout: the third word of an LCE tool block is its ready state, and
- * the per-channel refresh words follow lce_data_refresh_flag. */
-#define T40_LCE_TOOL_STATE_WORD 2
-#define T40_LCE_REFRESH_STATE_WORDS 17288
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000004bae0 origin=fragment_seed original=tisp_lce_top_change_state */
+/* OEM tisp_lce_top_change_state (e64d88e9 ko 0x4c500): tool = channel ? lce_seco_tool_para : lce_main_tool_para;
+ * if tool word 2 (ready state) == 1: lce_data_refresh_flag[channel] = 3 and tail call
+ * tisp_lce_curve_init_default(channel) (`jr.hb t9`, the store in its delay slot); else the flag = 4.
+ * The lift wrote the flag at &lce_data_refresh_flag + 17288 words (69 KB past the 8-byte object), lost the
+ * tail call and looped back into the main branch, an endless loop for a ready main tool (openimp #1375). */
 int64_t tisp_lce_top_change_state(uint32_t channel)
 {
-    uint32_t *channel_offset = 0;
-    uint32_t *expected_state = 0;
-    uint32_t *state = 0;
-    uintptr_t *tool_para = 0;
-    uint32_t *refresh_base = 0;
+    const uint32_t *tool = (const uint32_t *)(uintptr_t)(channel ? lce_seco_tool_para : lce_main_tool_para);
+    uintptr_t *flag = &lce_data_refresh_flag_storage[channel];
 
     /* T40-LCE-TOP-GUARD: the tool_para block exists only once the LCE module is initialised
      * (t40_lce_on); without it every SetModuleControl faulted here (BadVA 8, Eufy agg43d 2026-10-24). */
-    if (!(channel ? *(uint32_t *)((char *)&lce_seco_tool_para)
-                  : *(uint32_t *)((char *)&lce_main_tool_para)))
+    if (!tool)
         return 0;
-
-    if (channel == 0)
-        goto load_main_tool_para;
-
-    tool_para = (uintptr_t *)&lce_seco_tool_para;
-    tool_para = (uintptr_t *)*(uint32_t *)((char *)&lce_seco_tool_para);
-
-check_state:
-    state = (uint32_t *)*(uint32_t *)(tool_para + T40_LCE_TOOL_STATE_WORD);
-    refresh_base = (uint32_t *)&lce_data_refresh_flag;
-    channel_offset = (uint32_t *)(channel << 2);
-    /* the OEM reuses the tool pointer for the per-channel refresh slot */
-    tool_para = (uintptr_t *)(refresh_base + T40_LCE_REFRESH_STATE_WORDS);
-    expected_state = (uint32_t *)1;
-
-    tool_para = (uintptr_t *)((uintptr_t)tool_para + (uintptr_t)channel_offset);
-    if (state != expected_state)
-        goto store_not_ready;
-
-    *(uint32_t *)tool_para = 3;
-
-load_main_tool_para:
-    tool_para = (uintptr_t *)&lce_main_tool_para;
-    tool_para = (uintptr_t *)*(uint32_t *)((char *)&lce_main_tool_para);
-    goto check_state;
-
-store_not_ready:
-    *(uint32_t *)tool_para = 4;
-
-    return ((int64_t)4 << 32) | (uint32_t)tool_para;
+    if (tool[2] == 1U) {
+        *flag = 3;
+        /* the curve reset writes into the save block: skip it while that block is not allocated */
+        if (!(channel ? lce_seco_save_para : lce_main_save_para))
+            return 0;
+        return tisp_lce_curve_init_default(channel);
+    }
+    *flag = 4;
+    return ((int64_t)4 << 32) | (uint32_t)(uintptr_t)flag;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004bb38 origin=fragment_seed original=tisp_lce_tgain_interp_strength */
@@ -88727,83 +88701,54 @@ int32_t tiziano_adr_main_interrupt_static(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000055b3c origin=model_output original=tiziano_adr_stat_calc */
+/*
+ * OEM tiziano_adr_stat_calc (e64d88e9 ko 0x5655c, 160 instructions), the same normalisation as the hand ADR
+ * t40_adr_stat_calc (tx_isp_t40_adr.h) on the lifted chain's buffers: s = adr_{main,sec}_stat_info (10056 B),
+ * n = width_adr[v] * height_adr[v] / 4 (>= 5120), nb = n / 24 (all divisions signed like the OEM `div`).
+ * The lift took &_bss_start + 17820/17824 as the buffer (no dereference) and +17904/+17912 as width/height,
+ * read and wrote up to 2.5 KB past the 16-byte object, and stored at odd offsets (+0x487) (openimp #1375).
+ * Returns nb (OEM v0).
+ */
 int32_t tiziano_adr_stat_calc(int32_t arg1)
 {
-    int32_t *i_2;
-    int32_t *data_a8910 = (int32_t *)(_bss_start + 17820);
-    int32_t *data_a890c = (int32_t *)(_bss_start + 17824);
-    int32_t *data_a8968 = (int32_t *)(_bss_start + 17904);
-    int32_t *data_a8960 = (int32_t *)(_bss_start + 17912);
-    
-    if (arg1 == 0)
-        i_2 = data_a8910;
-    else
-        i_2 = data_a890c;
-    
-    int32_t *a0_2 = 0;
-    uintptr_t a2 = 0;
-    int32_t a1_2 = data_a8968[arg1] * data_a8960[arg1] / 4;
-    
-    if (a1_2 < 0x1400)
-        a1_2 = 0x1400;
-    
-    int32_t *result = a1_2 / 0x18;
-    /* Cast to char* for byte arithmetic, then cast back to int32_t* */
-    int32_t *loop_ptr = (int32_t *)((char *)i_2 + 0x530);
-    
-    do {
-        int32_t t1_1 = *loop_ptr;
-        int32_t t0_1 = ((int32_t *)((char *)loop_ptr + 0x60))[0];
-        a2 = (void *)(uintptr_t)((uintptr_t)a2 + (t1_1));
-        ((int32_t *)((char *)loop_ptr + 0x470))[0] = ((int32_t *)((char *)loop_ptr + 0x30))[0];
-        int32_t t3_2 = ((int32_t *)((char *)loop_ptr + 0x48))[0];
-        a0_2 = (void *)(uintptr_t)((uintptr_t)a0_2 + (t0_1));
-        loop_ptr = (int32_t *)((char *)loop_ptr + 4);
-        ((int32_t *)((char *)loop_ptr + 0x487))[0] = t3_2;
-        ((int32_t *)((uintptr_t)loop_ptr + 0x43f))[0] = t1_1 / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)loop_ptr + 0x457))[0] = t0_1 / (uintptr_t)result;
-    } while (loop_ptr != (int32_t *)((char *)i_2 + 0x548));
-    
-    int32_t *i_1 = i_2;
-    ((int32_t *)((uintptr_t)i_2 + 0x9d0))[0] = (uintptr_t)a2 / a1_2;
-    ((int32_t *)((uintptr_t)i_2 + 0x9d1))[0] = (uintptr_t)a0_2 / a1_2;
-    int32_t *a0_4 = 0;
-    
-    do {
-        int32_t a2_2 = *i_1;
-        i_1 = (int32_t *)((char *)i_1 + 4);
-        a0_4 = (void *)(uintptr_t)((uintptr_t)a0_4 + (a2_2));
-        
-        if (a0_4 >= a1_2)
-            a0_4 = a1_2;
-        
-        ((int32_t *)((uintptr_t)i_1 + 0x58f))[0] = (((uintptr_t)a0_4 << 8) / (a1_2 >> 8)) * 0x2710 / 0x10000;
-    } while (i_1 != (int32_t *)((char *)i_2 + 0x200));
-    
-    int32_t *a0_5 = (int32_t *)((char *)i_2 + 0x3e0);
-    int32_t *a3 = a0_5;
-    
-    do {
-        int32_t a2_8 = *i_1;
-        i_1 = (int32_t *)((char *)i_1 + 0x14);
-        a0_5 = (int32_t *)((char *)a0_5 + 0x38);
-        ((int32_t *)((uintptr_t)a0_5 - 0x38))[0] = 0x2710 * a2_8 / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0x34))[0] = 0x2710 * ((int32_t *)((uintptr_t)i_1 - 0x4c))[0] / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0x30))[0] = (((int32_t *)((uintptr_t)i_1 - 0x48))[0] + ((int32_t *)((uintptr_t)i_1 - 0x44))[0]) * 0x2710 / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0x2c))[0] = (((int32_t *)((uintptr_t)i_1 - 0x40))[0] + ((int32_t *)((uintptr_t)i_1 - 0x3c))[0]) * 0x2710 / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0x28))[0] = (((int32_t *)((uintptr_t)i_1 - 0x38))[0] + ((int32_t *)((uintptr_t)i_1 - 0x34))[0]) * 0x2710 / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0x24))[0] = 0x2710 * ((int32_t *)((uintptr_t)i_1 - 0x30))[0] / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0x20))[0] = 0x2710 * ((int32_t *)((uintptr_t)i_1 - 0x2c))[0] / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0x1c))[0] = (((int32_t *)((uintptr_t)i_1 - 0x28))[0] + ((int32_t *)((uintptr_t)i_1 - 0x24))[0]) * 0x2710 / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0x18))[0] = 0x2710 * ((int32_t *)((uintptr_t)i_1 - 0x20))[0] / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0x14))[0] = (((int32_t *)((uintptr_t)i_1 - 0x1c))[0] + ((int32_t *)((uintptr_t)i_1 - 0x18))[0]) * 0x2710 / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0x10))[0] = 0x2710 * ((int32_t *)((uintptr_t)i_1 - 0x14))[0] / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 0xc))[0] = (((int32_t *)((uintptr_t)i_1 - 0x10))[0] + ((int32_t *)((uintptr_t)i_1 - 0xc))[0]) * 0x2710 / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 8))[0] = 0x2710 * ((int32_t *)((uintptr_t)i_1 - 8))[0] / (uintptr_t)result;
-        ((int32_t *)((uintptr_t)a0_5 - 4))[0] = 0x2710 * ((int32_t *)((uintptr_t)i_1 - 4))[0] / (uintptr_t)result;
-    } while (i_1 != a3);
-    
-    return result;
+    static const uint8_t pairs[14][2] = { { 0, 0 }, { 1, 1 }, { 2, 3 }, { 4, 5 }, { 6, 7 }, { 8, 8 }, { 9, 9 },
+                                          { 10, 11 }, { 12, 12 }, { 13, 14 }, { 15, 15 }, { 16, 17 }, { 18, 18 },
+                                          { 19, 19 } };
+    int32_t *s = (int32_t *)(uintptr_t)(arg1 ? adr_sec_stat_info : adr_main_stat_info);
+    int32_t n = (int32_t)(width_adr_storage[arg1] * height_adr_storage[arg1]) / 4, nb, acc = 0, i, b;
+    uint32_t sa = 0, sb = 0;
+
+    if (n < 5120)
+        n = 5120;
+    nb = n / 24;
+    for (i = 0; i < 24; i++) {
+        int32_t va = s[ADR_S_A / 4 + i], vb = s[ADR_S_B / 4 + i];
+
+        sa += va;
+        sb += vb;
+        s[ADR_S_C2 / 4 + i] = s[ADR_S_C / 4 + i];
+        s[ADR_S_D2 / 4 + i] = s[ADR_S_D / 4 + i];
+        s[ADR_S_AN / 4 + i] = va / nb;
+        s[ADR_S_BN / 4 + i] = vb / nb;
+    }
+    s[ADR_S_MEAN / 4] = (int32_t)sa / n;
+    s[ADR_S_MEAN / 4 + 1] = (int32_t)sb / n;
+    for (i = 0; i < 512; i++) {
+        acc += s[ADR_S_HIST / 4 + i];
+        if (acc >= n)
+            acc = n;
+        s[ADR_S_CDF / 4 + i] = (int32_t)((uint32_t)((acc << 8) / (n >> 8)) * 10000U) / 0x10000;
+    }
+    for (b = 0; b < 24; b++) {
+        const int32_t *h = s + ADR_S_BLK / 4 + 20 * b;
+
+        for (i = 0; i < 14; i++) {
+            int32_t v = h[pairs[i][0]] + (pairs[i][1] != pairs[i][0] ? h[pairs[i][1]] : 0);
+
+            s[ADR_S_BLKN / 4 + 14 * b + i] = (int32_t)((uint32_t)v * 10000U) / nb;
+        }
+    }
+    return nb;
 }
 
 /*
@@ -89900,20 +89845,14 @@ int16_t* tiziano_adr_ev_func(uint32_t a0)
     t3 = *(uint32_t *)((char *)((char *)&adr_sec_soft_para));
 
 tiziano_adr_ev_func0x18:
-    v0 = (uintptr_t *)&isp_memopt;
+    /* OEM 0x59220..0x59254 (e64d88e9 ko): adr_ev[a0] = adr_ev_top[a0]; t7 = &adr_ev; read the u16
+       adr_ev_changed[a0].  The lift used isp_memopt + 17936 / 17944 words and adr_ev_changed + 17892 words
+       (70 KB past both objects, openimp #1375). */
     t8 = a0 << 2;
-    v0 = v0 + 17936;
-    v0 = (uintptr_t)t8 + (uintptr_t)v0;
-
-    t5 = *(uint32_t *)((char *)v0 + 0);
-    t7 = (uintptr_t)&isp_memopt;
-    t7 = t7 + 17944;
-    v0 = t8 + t7;
-    v1 = (int32_t *)&adr_ev_changed;
-    *(uint32_t *)((char *)v0 + 0) = t5;
-    v1 = v1 + 17892;
-    v0 = a0 << 1;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
+    t5 = adr_ev_top[a0];
+    t7 = (uintptr_t)adr_ev;
+    adr_ev[a0] = t5;
+    v0 = (uintptr_t *)((uint16_t *)(void *)&adr_ev_changed + a0);
     a1 = *(uint16_t *)((char *)v0 + 0);
     v1 = 1;
 
@@ -90142,7 +90081,8 @@ tiziano_adr_ev_func0x51c:
 
     t7 = t7 + (uintptr_t)t8;
     t6 = *(uint32_t *)((char *)(t7) + 0);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(*(uint32_t *)((char *)(t7 + (uintptr_t)t8) + 0), *(uint32_t *)((char *)((uintptr_t)t4) + 20), *(uint32_t *)((char *)((uintptr_t)t4) + 120), 11);
+    /* OEM 0x59744/0x59748: addu t7,t7,t8; lw t6,0(t7) - the EV argument is t6 (the lift added t8 twice) */
+    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t6, *(uint32_t *)((char *)((uintptr_t)t4) + 20), *(uint32_t *)((char *)((uintptr_t)t4) + 120), 11);
 
     *(uint16_t *)((char *)t9 + 0) = v0;
     v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)ispint_adr_32)(t6, *(uint32_t *)((char *)(t4) + 20), *(uint32_t *)((char *)(t4) + 124), 11);
@@ -101752,7 +101692,8 @@ int32_t tisp_set_csc_version(uint32_t vinum, uint32_t standard)
      * (BT601 full / BT601 limited / BT709 full / BT709 limited) program CSC registers +0x10/+0x14/+0x18/+0x20/
      * +0x30 of base (vinum + 416) << 7 and store the standard in csc_attr[vinum] word 0; others print and
      * return -1.  The lift lost the << 7 of the base for most writes (stray writes to ISP registers around
-     * 0x1a0..0x1d0) and stored the standard 85 KB past isp_memopt (t40_c2_stray keeps that for bisects). */
+     * 0x1a0..0x1d0) and stored the standard 85 KB past isp_memopt (the t40_c2_stray bisect switch for that store is gone,
+     * openimp #1375); OEM csc_attr_inter[vinum] (92 B each) = t40_csc_state[vinum]. */
     static uint32_t tbl[4][5] T40C2 = {
         { 0x07596532U, 0x20054cadU, 0x0536b600U, 0x8000U, 0xff00ff00U },   /* 0 BT601 full */
         { 0x06481107U, 0x1c24a898U, 0x0495e5c2U, 0x8010U, 0xeb10f010U },   /* 1 BT601 limited */
@@ -101770,11 +101711,6 @@ int32_t tisp_set_csc_version(uint32_t vinum, uint32_t standard)
     (void)system_reg_write(base + 24U, tbl[standard][2]);
     (void)system_reg_write(base + 32U, tbl[standard][3]);
     (void)system_reg_write(base + 48U, tbl[standard][4]);
-    if (t40_c2_stray) {   /* the original lift: store into unrelated module data */
-        uintptr_t *vv = (uintptr_t *)&isp_memopt;
-        vv = vv + 21344;
-        *(uint32_t *)((char *)((uintptr_t)vinum * 92U + (uintptr_t)vv)) = standard;
-    }
     if (vinum < 2U) {
         memset(t40_csc_state[vinum], 0, sizeof(t40_csc_state[0]));
         *(uint32_t *)t40_csc_state[vinum] = standard;
