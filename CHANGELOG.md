@@ -16,6 +16,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Seen on .136 (T32 PRJ007, 2026-12-12): `S95timps stop` hung for good (timpsd in `flush_work`, kworker in `t32_pf_gamma_ev`, isp-m0 readers in `t32_aec_api_get`); planned reboot. Cause: `t32_pf_stop` -> `pf_free_locked` (pf_lock) -> `ae_free` -> `t32_aec_detach` -> `cancel_work_sync(&aec_ev_work)`, while that work runs the AE events under aec_lock and event 6 -> `tisp_gamma_ev_update` -> `t32_pf_gamma_ev` takes pf_lock (wired by 695a8720c, #1341). Same inversion while streaming: `pf_work_fn` (pf_lock) -> `t32_aec_tgain` (aec_lock). The vendor runs these events in one event thread, without this nesting.
 - Fix: lock order aec_lock -> pf_lock. `t32_pf_reset` / `t32_pf_stop` / `t32_pf_exit` / `t32_pf_attach_ae` detach the per-frame AE before they take pf_lock; `t32_aec_detach` is a no-op when not attached (the call from `ae_free` under pf_lock); `t32_aec_tgain` reads the gain words lock-free. No change to the AE / block arithmetic.
 - Host: `t32_pf_aec_lock_1352_check` (detach before pf_lock in the 4 paths, idempotent detach, lock-free tgain, no aec_lock-taking function of tx_isp_t32_ae.c under pf_lock; 4/4 mutations). Device: see #1352.
+## 2026-12-12: T40 day/night bank switch refreshes the HLDC record like stock (openimp #1212)
+
+- Vendor tisp_day_or_night_s_ctrl (T40 1.3.1 ko 0x711dc..0x711ec) calls tisp_hldc_dn_params_refresh while TOP bit 20 is clear; the open switch kept the record of the first bank. New `t40_dn_hldc` (default 1, 0 = old) reloads the 32-byte record from the new bank (counters `t40_dn_hldc_calls`, `t40_dn_hldc_sum`).
+- Remaining steps checked and left as is: AF (block is never initialised in the open driver, a refresh would touch unused state), gamma (open soft gamma re-reads the 620-byte section from the new bank at every switch and re-interpolates by EV), WDR branch (wdr+blc refresh; no WDR sensor mode on T40 yet).
+- Device: Eufy .184 (sc830ai) has HLDC bypassed (TOP 0x7fd0000d bit 20 set) in both banks, so the new step stays idle there (calls 0 over 4 switches, 0 oops, stock restored); effect not device-proven on a sensor with HLDC on (no such cam).
 
 ## 2026-12-12: T30 isp/i2c bus sample callbacks are real functions (openimp #1304, lift fix)
 

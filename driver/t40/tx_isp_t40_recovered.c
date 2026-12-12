@@ -21486,6 +21486,13 @@ static bool t40_dn_gib = true;
 module_param(t40_dn_gib, bool, 0644);
 static uint t40_dn_gib_calls;
 module_param(t40_dn_gib_calls, uint, 0444);
+/* #1212: 1 (default) = HLDC record reload from the new bank at a day/night switch like stock; 0 = old behaviour (A/B) */
+static bool t40_dn_hldc = true;
+module_param(t40_dn_hldc, bool, 0644);
+static uint t40_dn_hldc_calls;
+module_param(t40_dn_hldc_calls, uint, 0444);
+static uint t40_dn_hldc_sum;	/* byte sum of the 32-byte HLDC record after the last refresh (device proof) */
+module_param(t40_dn_hldc_sum, uint, 0444);
 
 static int regtrace_t40_refresh_daynight_pipeline(void)
 {
@@ -21614,6 +21621,22 @@ static int regtrace_t40_refresh_daynight_pipeline(void)
     }
     if (regtrace_enable_ydns)
         REGTRACE_T40_DN_STEP(tisp_ydns_main_init());
+    /*
+     * #1212: OEM tisp_day_or_night_s_ctrl (vendor tx-isp-t40.ko 0x711dc..0x711ec) calls tisp_hldc_dn_params_refresh(sensor)
+     * (= tiziano_hldc_params_refresh, 32-byte record from the new bank +0x18654, no register write) while TOP bit 20
+     * (HLDC bypass) is clear. The open switch kept the record of the bank the ISP was initialised with.
+     */
+    if (READ_ONCE(t40_dn_hldc) && main_hldc_para && !(regtrace_t40_quality_top40_final & BIT(20))) {
+        const uint8_t *rec = (const uint8_t *)(uintptr_t)main_hldc_para;
+        uint32_t sum = 0;
+        unsigned int i;
+
+        REGTRACE_T40_DN_STEP(tisp_hldc_dn_params_refresh(0));
+        for (i = 0; i < 32U; i++)
+            sum += rec[i];
+        t40_dn_hldc_sum = sum;
+        t40_dn_hldc_calls++;
+    }
     /* OEM tisp_day_or_night_s_ctrl also refreshes ADR from the new bank */
     if (regtrace_t40_adr_active)
         REGTRACE_T40_DN_STEP(t40_adr_dn_refresh());
