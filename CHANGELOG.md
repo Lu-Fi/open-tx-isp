@@ -127,6 +127,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-13: `make -C tests check-par` (parallel check)
 
 - New target runs the same tests/targets/summary as `check` with `CHECK_JOBS` (default 8) at a time; per-item output is printed in `check` order; `SERIAL_TESTS` runs afterwards one by one. `check` unchanged. See `tests/README.check-par.md`.
+## 2026-12-12: T40 unreachable lifted functions removed, batch 2 (openimp #539)
+
+- T40: 154 more lifted functions that no build variant reaches (-fno-inline reference graphs, default and all-options) are removed from `driver/t40/tx_isp_t40_recovered.c` (-14024 lines). Batch 1 had kept every dead function whose name appears in a multi-line comment of kept code; those comments do not hold code. The 70 class-b functions of #1384 (vendor caller live in ours) stay for their per-row check. `csi_cmd_buf` is marked used (its only user takes it by `la`).
+  - Pinned + normalised compare, default and all-options: 156 ONLYOLD, 0 new undefined symbols; 5 functions DIFF only by IPA / partial-inlining decisions (0 DIFF with -fno-inline -fno-ipa-cp -fno-partial-inlining -fno-ipa-sra -fno-ipa-icf).
+  - Size (Kbuild flags, tx_isp_t40_recovered.o): text 706164 -> 652376, bss 526752 -> 427312 (vendor ko text 551729).
+  - Tests: the #1138 print-tail rows of the removed ispcore_pad_event_handle / tisp_ae_{main,sec}_s_min / printf_func_{long,short} and the tisp_awb_sec_process wake check are dropped; 158 t40 rows of removed functions leave lifted_ptr_scale_baseline.txt.
 
 ## 2026-12-13: T41 dead lifted tx_isp_core_ops_g_ctrl removed (openimp #1410)
 

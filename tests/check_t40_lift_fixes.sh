@@ -11,7 +11,7 @@
 # 5. #1119 a successful sensor stream on/off sets the VIN state word vin + 0x138 + vinum * 4 to 4 / 3 (OEM vin_s_stream
 #    0x16e74; isp-w00 prints the sensor lines only at 4) and vin + 0x38 holds the isp-w00 fops (OEM 0x7628).
 # 6. #1119 option b (beyond vendor, user OK): isp-fs prints the open frame ring counters (display only).
-# 7. #1138 the 19 print tails (stock 0x2be4 .. 0x79fdc) pass the stock format, __func__, literal OEM line and all
+# 7. #1138 the print tails (stock 0x2be4 .. 0x79fdc) pass the stock format, __func__, literal OEM line and all
 #    arguments on every entry path (strings in .rodata.t40_1138).
 # --mutate: each check must also fail on a one-line mutation of the source.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
@@ -69,6 +69,8 @@ import re,sys
 src=open(sys.argv[1]).read()
 S={m.group(1):''.join(re.findall(r'"((?:[^"\\]|\\.)*)"',m.group(2))).encode().decode('unicode_escape')
    for m in re.finditer(r'static const char (t40_1138_\d+)\[\][^=]*=\s*((?:"(?:[^"\\]|\\.)*"\s*)+);',src)}
+# ispcore_pad_event_handle (rows 1337/2147/2162/2167 and its tail) , tisp_ae_{main,sec}_s_min and printf_func_{long,short} were removed as unreachable (openimp #539, the
+# open regtrace_ispcore_pad_event_handle is installed instead)
 ROWS=[
   ("[ %s:%d ] VIC failed to config DVP SONY mode!(10bits-sensor)\n", 361),
   ("[ %s:%d ] VIC failed to config DVP mode!(10bits-sensor)\n", 370),
@@ -83,14 +85,10 @@ ROWS=[
   ("[%s %d] Failed to copy to user\n", 581),
   ("[%s %d] Memory allocation failed\n", 555),
   ("[%s %d] The parameter from user is invalid!\n", 509),
-  ("[%s %d] [ %s:%d ] Can not support this output format!!!\n", 2147),
-  ("[%s %d] [ %s:%d ] Can not support this output format!!!\n", 2162),
   ("[%s %d] [ %s:%d ] Failed to acquire subdev %s, deferring probe\n", 106),
   ("[%s %d] [ %s:%d ] Failed to get I2C adapter %d, deferring probe\n", 95),
   ("[%s %d] [ %s:%d ] The camera is not activated!!!\n", 1193),
   ("[%s %d] [ %s:%d ] copy error!!!\n", 1183),
-  ("[%s %d] [error] [ %s:%d ] not support this format\n", 1337),
-  ("[%s %d] [error] [ %s:%d ] not support this format\n", 2167),
   ("[%s %d] reqbufs: the memory type isn't userptr!\n", 539),
   ("func is %s,line is %d,snap paddr is 0x%x,imagesize is %d,width is %d,hegiht is %d,size is %d, addr is 0x%x,0x%x\n", 2365)]
 fns=[(m.start(),m.group(1)) for m in re.finditer(r'^[a-z][\w \*]*?\b(\w+)\([^;{]*\)\s*\n\{',src,re.M)]
@@ -105,8 +103,8 @@ for fmt,line in ROWS:
     if not any(re.search(r'\ba3 = %d;'%line,b) for b in bs): print('#1138 %r: stock line %d not set'%(fmt[:40],line)); bad=1
 # a1-variable tails: arguments per tail call (stock conversions of the formats of its entry paths, OEM jalr order)
 NARG={'tx_isp_vic_start':[2,2],'isp_vic_cmd_set':[0,9],'subdev_sensor_ops_ioctl':[5,2],'tx_isp_switch_bin_isra_22':[4],
- 'frame_channel_vidioc_get_fmt':[2],'frame_channel_reqbufs':[2,2],'printf_func_long':[0],
- 'printf_func_short':[0],'tisp_ae_main_s_min':[4],'tisp_ae_sec_s_min':[4],'ispcore_pad_event_handle':[4],'ispcore_activate_module':[0]}
+ 'frame_channel_vidioc_get_fmt':[2],'frame_channel_reqbufs':[2,2],
+ 'ispcore_activate_module':[0]}
 got={}
 for st,fn in fns:
     c=[m.group(2).count('(uintptr_t)') for m in re.finditer(r'isp_printf\((\d), \(const char \*\)\(uintptr_t\)a1((?:, [^;]*?)?)\);',body(st))]

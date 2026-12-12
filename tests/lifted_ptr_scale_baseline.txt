@@ -244,11 +244,6 @@ t23 vic_sensor_ops_ioctl step 4 dead #189 T23 pass 5: dead - sensor ops slot onl
 t30 cmos_long_exposure_update unal 2 ok #375: `(uint32_t *)((char *)dev + 0x56)` is the callback argument, not a load (OEM 25df4 addiu a1,a1,86)
 t30 dis_update_stats step 1 ok #375: `dst += 6` on int32_t * = OEM piVar5 + 6 (24 bytes); the function itself was fixed (0x1f00 mask, event owner)
 t30 ispcore_irq_thread_handle_body step 1 ok #375: hand-written, `entry += 2` on uint32_t * = OEM piVar3 + 2 (8 bytes)
-t40 Tisp_lce_soft ctr 1 unreach
-t40 Tisp_lce_soft loop 7 unreach
-t40 Tisp_lce_soft off 9 unreach
-t40 Tisp_lce_soft step 19 unreach
-t40 Tisp_lce_soft var 5 unreach
 t40 Tiziano_adr_fpga ctr 58 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
 t40 Tiziano_adr_fpga loop 43 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
 t40 Tiziano_adr_fpga off 17 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
@@ -265,23 +260,12 @@ t40 Tiziano_wdr_fusion_fpga loop 55 unreach
 t40 Tiziano_wdr_fusion_fpga off 24 unreach
 t40 Tiziano_wdr_fusion_fpga step 124 unreach
 t40 Tiziano_wdr_fusion_fpga var 46 unreach
-t40 defog_count_weight35abc ctr 1 unreach
-t40 defog_count_weight35abc loop 3 unreach
-t40 defog_count_weight35abc off 6 unreach
-t40 defog_count_weight35abc step 18 unreach
-t40 defog_count_weight35abc tailcall 1 unreach
-t40 defog_count_weight35abc var 8 unreach
-t40 dump_csi_reg tailcall 1 unreach
-t40 fix_point_intp off 2 unreach
 t40 frame_channel_reqbufs loop 1 unreach
 t40 frame_channel_reqbufs off 3 unreach
 t40 frame_channel_reqbufs step 5 unreach
 t40 frame_channel_vidioc_get_fmt step 2 unreach
 t40 func_adr_map_curve1 step 1 shim #189 T40 triage 2: t40_adr_on=Y on the image (hand ADR, tx_isp_t40_adr.h, bit-exact); the lifted ADR chain (tisp_adr_main_process -> tiziano_adr_algorithm -> Tiziano_adr_fpga) runs only with t40_adr_on=0 and still carries typed-pointer strides, isp_memopt/__param_str anchors and (stat_calc) an odd-address store at +0x487 where the OEM index is 0x488: rewrite before that mode is enabled
 t40 func_adr_pars_display step 2 unreach
-t40 get_distance_1dim step 2 unreach
-t40 isp_csi_cmd_set loop 1 unreach
-t40 isp_csi_cmd_set step 3 unreach
 t40 isp_info_show_isra_4 ctr 3 layout #189 T40 triage 2: debug proc show, reads at &isp_memopt + 22004.. (stray anchor, print only)
 t40 isp_info_show_isra_4 loop 6 layout #189 T40 triage 2: debug proc show, reads at &isp_memopt + 22004.. (stray anchor, print only)
 t40 isp_info_show_isra_4 off 2 layout #189 T40 triage 2: debug proc show, reads at &isp_memopt + 22004.. (stray anchor, print only)
@@ -292,11 +276,6 @@ t40 isp_vic_cmd_set loop 4 unreach #189: no caller; vic cmd path is hand-written
 t40 isp_vic_cmd_set off 3 unreach #189: no caller; vic cmd path is hand-written
 t40 isp_vic_cmd_set step 9 unreach #189: no caller; vic cmd path is hand-written
 t40 isp_vic_cmd_set var 2 unreach
-t40 ispcore_pad_event_handle ctr 25 shim #189: replaced at runtime by hand-written regtrace_ispcore_pad_event_handle (installed by tx_isp_core_probe); lifted body unreferenced
-t40 ispcore_pad_event_handle loop 47 shim #189: replaced at runtime by hand-written regtrace_ispcore_pad_event_handle (installed by tx_isp_core_probe); lifted body unreferenced
-t40 ispcore_pad_event_handle off 8 shim #189: replaced at runtime by hand-written regtrace_ispcore_pad_event_handle (installed by tx_isp_core_probe); lifted body unreferenced
-t40 ispcore_pad_event_handle step 14 shim #189: replaced at runtime by hand-written regtrace_ispcore_pad_event_handle (installed by tx_isp_core_probe); lifted body unreferenced
-t40 ispcore_pad_event_handle var 19 unreach
 t40 ispcore_s_wdr_en tailcall 1 shim #189 T40: confirmed lost tail call to tisp_s_wdr_en(vinum, enable, bayer) (libt40-firmware). Reached only by the WDR-enable ioctl (linear sensor on the test board); restoring it runs the lifted WDR switch (tisp_s_wdr_en -> tisp_ae_wdr_en, never run on T40): needs a QEMU case first
 t40 ispcore_video_s_stream ctr 1 shim OEM 0xd8 channel stride vs lifted x4 stride never meets 1296 (stream-off loop); core skipped by regtrace_slot_is_core
 t40 ispcore_video_s_stream loop 3 shim OEM 0xd8 channel stride vs lifted x4 stride never meets 1296 (stream-off loop); core skipped by regtrace_slot_is_core
@@ -306,48 +285,13 @@ t40 ispvic_frame_get_raw loop 1 layout #189 T40 triage 2: the vic device pointer
 t40 ispvic_frame_get_raw off 5 layout #189 T40 triage 2: the vic device pointer is read from &mips_dma_map_ops (stray anchor) and the function is only reached through vic_sensor_ops_ioctl cases the live build does not send
 t40 ispvic_frame_get_raw step 1 layout #189 T40 triage 2: the vic device pointer is read from &mips_dma_map_ops (stray anchor) and the function is only reached through vic_sensor_ops_ioctl cases the live build does not send
 t40 ispvic_frame_get_raw var 3 layout #189 T40 triage 2: the vic device pointer is read from &mips_dma_map_ops (stray anchor) and the function is only reached through vic_sensor_ops_ioctl cases the live build does not send
-t40 lce_head_tail_search step 2 unreach
-t40 lce_hist_filter_and_judge loop 2 unreach
-t40 lce_hist_filter_and_judge off 1 unreach
-t40 lce_hist_filter_and_judge step 9 unreach
-t40 lce_hist_filter_and_judge var 2 unreach
-t40 lce_hist_method ctr 1 unreach
-t40 lce_hist_method loop 2 unreach
-t40 lce_hist_method off 1 unreach
-t40 lce_hist_method step 12 unreach
-t40 lce_hist_method var 7 unreach
-t40 lce_light_lock_adjust_hist loop 2 unreach
-t40 lce_light_lock_adjust_hist off 3 unreach
-t40 lce_light_lock_adjust_hist step 6 unreach
-t40 lce_light_lock_adjust_hist tailcall 1 unreach
-t40 lce_light_lock_adjust_hist var 2 unreach
-t40 lce_self_light_correct ctr 1 unreach
-t40 lce_self_light_correct loop 4 unreach
-t40 lce_self_light_correct off 2 unreach
-t40 lce_self_light_correct step 16 unreach
-t40 lce_self_light_correct var 3 unreach
-t40 lce_std_hist_transform step 3 unreach
-t40 printf_func_long ctr 1 unreach
-t40 printf_func_long loop 2 unreach
-t40 printf_func_long off 4 unreach
-t40 printf_func_long step 3 unreach
-t40 printf_func_short loop 2 unreach
-t40 printf_func_short off 3 unreach
-t40 printf_func_short step 4 unreach
 t40 private_i2c_new_device tailcall 1 dead #189 T40: no symbol in the linked module (t40_func_cov.txt); sensor I2C clients come from the hand-written sensor layer
 t40 private_i2c_unregister_device tailcall 1 dead #189 T40: no symbol in the linked module (t40_func_cov.txt); sensor I2C clients come from the hand-written sensor layer
 t40 regtrace_t40_tuning_copy_ae_stats var 1 ok #189 T40 triage 2: hand-written; the typed pointers are real u32 arrays indexed in elements
 t40 sensor_alloc_integration_time var 1 unreach
 t40 sensor_alloc_integration_time_short var 1 unreach
-t40 sensor_set_integration_time var 1 unreach
-t40 table_intp step 1 unreach
-t40 tisp_adr_dn_params_refresh step 1 unreach
-t40 tisp_adr_dn_params_refresh tailcall 1 unreach
-t40 tisp_adr_dn_params_refresh var 2 unreach
 t40 tisp_adr_main_deinit tailcall 1 shim #189 T40: reached only from the lifted tisp_deinit, which is skipped by default (skip_tisp_deinit=1); the lifted body locks &isp_memopt and loses the tail mutex_unlock(adr_mlock); ADR is torn down by t40_adr_cleanup. Fix both before skip_tisp_deinit=0
 t40 tisp_ae_api_get_exp_list step 1 ok #189 T40 triage 2: hand-written; the typed pointers are real u32 arrays indexed in elements
-t40 tisp_ae_main_s_min step 1 unreach
-t40 tisp_ae_sec_s_min step 1 unreach
 t40 tisp_af_alogrithm ctr 1 unreach
 t40 tisp_af_alogrithm loop 1 unreach
 t40 tisp_af_alogrithm step 7 unreach
@@ -358,7 +302,6 @@ t40 tisp_af_main_interrupt_static step 1 unreach
 t40 tisp_af_param_array_set step 1 layout #189 T40 triage 2: AF context at &isp_memopt + 15044 / &pstMainAfOri + 15212 (stray anchors); AF params go through t40_tisp_set_par / hand code
 t40 tisp_af_sec_interrupt_static step 1 unreach
 t40 tisp_af_set_attr step 2 layout #189 T40 triage 2: AF context at &isp_memopt + 15044 / &pstMainAfOri + 15212 (stray anchors); AF params go through t40_tisp_set_par / hand code
-t40 tisp_af_set_attr_refresh step 2 unreach
 t40 tisp_bcsh_Tccm_Comp2Orig tailcall 1 dead #189 T40: reached only through the lifted tisp events 6..13 (tisp_main_long_tgain_update / ev_update, skipped by default: t40_ev_updates=0) and the lifted module inits (enable_tisp_main_init_color_inits=0); the live EV/CT chains are the hand-written t40_vawb / t40_bcsh / t40_vct code. Lost tail call confirmed against libt40-firmware, not fixed
 t40 tisp_bcsh_brightness tailcall 1 unreach
 t40 tisp_bcsh_contrast tailcall 1 unreach
@@ -375,79 +318,15 @@ t40 tisp_blc_ag_interp step 1 layout #189 T40 triage 2: s_blc_again at &s_blc_ag
 t40 tisp_blc_print_tool_para step 9 unreach
 t40 tisp_ccm_param_array_set step 1 layout #189 T40 triage 2: BCSH/CCM control blocks at pstSecBcshOri+18240 / pstMainCcmOri+19080 ... (stray anchors); the ioctl entries are hand-written in front (T40-CCM-SET, T40-CSC-BCSH)
 t40 tisp_ccm_set_attr step 3 layout #189 T40 triage 2: BCSH/CCM control blocks at pstSecBcshOri+18240 / pstMainCcmOri+19080 ... (stray anchors); the ioctl entries are hand-written in front (T40-CCM-SET, T40-CSC-BCSH)
-t40 tisp_channel_main_attr_set step 2 unreach
-t40 tisp_channel_main_attr_set var 1 unreach
-t40 tisp_channel_sec_attr_set step 2 unreach
-t40 tisp_channel_sec_attr_set var 1 unreach
-t40 tisp_clm_wdr_en step 15 unreach
-t40 tisp_defog_dn_params_refresh off 7 unreach
-t40 tisp_defog_dn_params_refresh step 1 unreach
 t40 tisp_defog_ev_update tailcall 1 dead #189 T40: reached only through the lifted tisp events 6..13 (tisp_main_long_tgain_update / ev_update, skipped by default: t40_ev_updates=0) and the lifted module inits (enable_tisp_main_init_color_inits=0); the live EV/CT chains are the hand-written t40_vawb / t40_bcsh / t40_vct code. Lost tail call confirmed against libt40-firmware, not fixed
-t40 tisp_defog_img_filter25 ctr 2 unreach
-t40 tisp_defog_img_filter25 loop 5 unreach
-t40 tisp_defog_img_filter25 step 8 unreach
-t40 tisp_defog_img_filter9 ctr 2 unreach
-t40 tisp_defog_img_filter9 loop 4 unreach
-t40 tisp_defog_img_filter9 step 7 unreach
-t40 tisp_defog_init argc 1 unreach
-t40 tisp_defog_init off 9 unreach
-t40 tisp_defog_init step 1 unreach
-t40 tisp_defog_init var 4 unreach
-t40 tisp_defog_main_interrupt_static off 1 unreach
-t40 tisp_defog_main_interrupt_static step 4 unreach
-t40 tisp_defog_max_filter ctr 2 unreach
-t40 tisp_defog_max_filter loop 3 unreach
-t40 tisp_defog_max_filter off 4 unreach
-t40 tisp_defog_max_filter step 6 unreach
-t40 tisp_defog_seco_interrupt_static off 1 unreach
-t40 tisp_defog_seco_interrupt_static step 4 unreach
-t40 tisp_defog_update_reg_para2 ctr 2 unreach
-t40 tisp_defog_update_reg_para2 loop 3 unreach
-t40 tisp_defog_update_reg_para2 off 5 unreach
-t40 tisp_defog_update_reg_para2 step 5 unreach
 t40 tisp_defog_wdr_choose_para off 30 unreach
 t40 tisp_defog_wdr_choose_para step 1 unreach
 t40 tisp_defog_wdr_en off 1 unreach
 t40 tisp_defog_wdr_en tailcall 1 unreach
-t40 tisp_defog_write_reg_para1 off 1 unreach
-t40 tisp_defog_write_reg_para1 tailcall 1 unreach
-t40 tisp_defog_write_reg_para2 off 2 unreach
-t40 tisp_defog_write_reg_para2 tailcall 1 unreach
-t40 tisp_defog_write_reg_para3 argc 1 unreach
-t40 tisp_defog_write_reg_para3 loop 1 unreach
-t40 tisp_defog_write_reg_para3 off 2 unreach
-t40 tisp_defog_write_reg_para3 step 5 unreach
-t40 tisp_defog_write_reg_para3 tailcall 1 unreach
-t40 tisp_dpc_all_reg_refresh tailcall 1 unreach
-t40 tisp_dpc_intp_reg_refresh tailcall 1 unreach
-t40 tisp_dpc_ref_reg_cfg unal 5 unreach
 t40 tisp_g_ae_step tailcall 1 unreach
 t40 tisp_gamma_wdr_en step 5 unreach
 t40 tisp_get_ae_tgain tailcall 1 unreach
-t40 tisp_gsm_dual_get_hist loop 1 unreach
-t40 tisp_gsm_dual_get_hist off 3 unreach
-t40 tisp_gsm_dual_get_hist step 3 unreach
-t40 tisp_gsm_dual_get_hist tailcall 1 unreach
-t40 tisp_gsm_interrupt_hist step 1 unreach
-t40 tisp_gsm_main_long_process_api loop 1 unreach
-t40 tisp_gsm_main_long_process_api step 4 unreach
-t40 tisp_gsm_main_long_process_api var 2 unreach
-t40 tisp_gsm_single_get_hist loop 1 unreach
-t40 tisp_gsm_single_get_hist off 2 unreach
-t40 tisp_gsm_single_get_hist step 2 unreach
-t40 tisp_gsm_single_get_hist tailcall 1 unreach
 t40 tisp_hldc_dn_params_refresh tailcall 1 unreach
-t40 tisp_lce_awdr_to_used loop 1 unreach
-t40 tisp_lce_awdr_to_used step 1 unreach
-t40 tisp_lce_awdr_to_used tailcall 1 unreach
-t40 tisp_lce_get_data loop 3 unreach
-t40 tisp_lce_get_data off 15 unreach
-t40 tisp_lce_get_data step 6 unreach
-t40 tisp_lce_get_data tailcall 1 unreach
-t40 tisp_lce_main_interrupt_static loop 1 unreach
-t40 tisp_lce_main_interrupt_static step 3 unreach
-t40 tisp_lce_main_process step 1 unreach
-t40 tisp_lce_seco_process step 1 unreach
 t40 tisp_lce_tgain_update tailcall 1 dead #189 T40: reached only through the lifted tisp events 6..13 (tisp_main_long_tgain_update / ev_update, skipped by default: t40_ev_updates=0) and the lifted module inits (enable_tisp_main_init_color_inits=0); the live EV/CT chains are the hand-written t40_vawb / t40_bcsh / t40_vct code. Lost tail call confirmed against libt40-firmware, not fixed
 t40 tisp_lce_tool_to_awdr off 55 unreach
 t40 tisp_lce_tool_to_awdr step 2 unreach
@@ -473,34 +352,17 @@ t40 tisp_mdns_start tailcall 1 dead #189 T40: no symbol; REGCALL_tisp_mdns_start
 t40 tisp_mdns_wdr_en off 162 unreach
 t40 tisp_mdns_wdr_en step 3 unreach
 t40 tisp_s_ae_step tailcall 1 unreach
-t40 tisp_s_defog_ratio loop 1 unreach
-t40 tisp_s_defog_ratio off 3 unreach
-t40 tisp_s_defog_ratio step 3 unreach
-t40 tisp_s_defog_ratio var 1 unreach
 t40 tisp_s_dpc_ratio ctr 1 unreach
 t40 tisp_s_dpc_ratio loop 1 unreach
 t40 tisp_s_dpc_ratio off 5 unreach
 t40 tisp_s_dpc_ratio step 3 unreach
 t40 tisp_s_dpc_ratio tailcall 1 unreach
 t40 tisp_s_dpc_ratio var 5 unreach
-t40 tisp_s_drc_ratio ctr 1 unreach
-t40 tisp_s_drc_ratio loop 1 unreach
-t40 tisp_s_drc_ratio off 14 unreach
-t40 tisp_s_drc_ratio step 2 unreach
-t40 tisp_s_drc_ratio tailcall 1 unreach
 t40 tisp_s_hldc_attr tailcall 1 shim #189 T40: confirmed lost tail call tisp_hldc_set_attr(ch, attr) (SetHLDC ctrl); the callee reads main_hldc_para/sec_hldc_para from the lifted HLDC init and never ran on T40: needs a QEMU case before the tail is restored
-t40 tisp_s_mdns_ratio ctr 1 unreach
-t40 tisp_s_mdns_ratio loop 1 unreach
-t40 tisp_s_mdns_ratio off 1 unreach
-t40 tisp_s_mdns_ratio step 2 unreach
-t40 tisp_s_mdns_ratio tailcall 1 unreach
-t40 tisp_s_mdns_ratio var 2 unreach
 t40 tisp_s_statis_config_attr off 1 ok #189 T40 triage 2: `s3 = s0 + 20` is a dead store (int* arg element step, s3 never read)
 t40 tisp_sdns_wdr_en off 248 unreach
 t40 tisp_sdns_wdr_en step 2 unreach
 t40 tisp_slake_all tailcall 1 shim #189 T40: confirmed lost tail call tisp_wdr_process_deinit() (WDR buffers only, linear sensors never allocate them); the lifted callee frees private_kfree(NULL) pointers: rewrite it before restoring the tail
-t40 tisp_tstp_mark1_func off 2 unreach
-t40 tisp_tstp_mark1_func step 8 unreach
 t40 tisp_wdr_default_reg_refresh step 1 unreach
 t40 tisp_wdr_degweight_ev off 1 unreach
 t40 tisp_wdr_degweight_ev var 1 unreach
@@ -526,9 +388,6 @@ t40 tisp_wdr_sec_short_ev_update step 1 layout #189 T40 triage 2: WDR context at
 t40 tisp_wdr_sec_short_tgain_update step 1 layout #189 T40 triage 2: WDR context at &deghost_en + 16932 / &isp_memopt + 16932 / &ev_wdr_s + 16960 (stray anchors); the linear sensor image never runs the WDR paths
 t40 tisp_wdr_softout_reg_refresh argc 1 unreach
 t40 tisp_wdr_softout_reg_refresh step 1 unreach
-t40 tisp_ydns_dn_params_refresh tailcall 1 unreach
-t40 tisp_ydns_intp_reg_refresh tailcall 1 unreach
-t40 tisp_ysp_dn_params_refresh tailcall 1 unreach
 t40 tisp_yuv_input_set_csc_version off 4 unreach
 t40 tiziano_adr_5x5_init loop 2 unreach
 t40 tiziano_adr_5x5_init off 2 unreach
@@ -980,7 +839,6 @@ t41 vic_mdma_irq_function tailcall 1 unreach
 t41 vic_mdma_irq_function var 5 unreach
 t41 video_input_cmd_set loop 4 unreach
 t41 video_input_cmd_set step 7 unreach
-t40 Tisp_lce_soft arity 7 unreach
 t40 Tiziano_adr_fpga arity 15 shim lifted ADR chain runs only with t40_adr_on=0 (default 1: C chain t40_adr_init); not entered in the default flow (#193)
 t40 Tiziano_wdr_deghost_fpga arity 6 unreach
 t40 Tiziano_wdr_fusion_fpga arity 26 unreach
@@ -990,11 +848,9 @@ t40 func_map_y_filter_sp arity 3 shim lifted ADR chain runs only with t40_adr_on
 t40 isp_i2c_new_subdev_board arity 1 dead only from the lifted subdev_sensor_ops_ioctl register case, which the open driver does not use (hand sensor registration); the OEM passes a1 through to request_module (#193)
 t40 isp_info_show_isra_4 arity 7 dead only reachable from isp_core_debug_show, which nothing registers; /proc/jz/isp/isp-m0 is hand-written (#193)
 t40 isp_vic_cmd_set arity 5 unreach
-t40 ispcore_pad_event_handle arity 15 unreach
 t40 sensor_alloc_integration_time arity 1 unreach
 t40 sensor_alloc_integration_time_short arity 1 unreach
 t40 sensor_set_mode arity 1 unreach
-t40 table_intp arity 1 unreach
 t40 tisp_bcsh_Tccm_RGB2YUV arity 1 shim event 13 / tisp_bcsh_ev_update path; the hand t40_bcsh chain is the default and events 6..13 are skipped (t40_ev_updates=0) (#193)
 t40 tisp_bcsh_ev_update_TransitParam arity 5 shim event 13 / tisp_bcsh_ev_update path; the hand t40_bcsh chain is the default and events 6..13 are skipped (t40_ev_updates=0) (#193)
 t40 tisp_blc_ae_write_dgain arity 1 dead the flagged call emits no code (behind an early return / compiled out); cnt_sec_init = 0 (#193)
@@ -1003,27 +859,13 @@ t40 tisp_blc_ag_short_frame_update arity 1 shim AE tgain events 6/10 are skipped
 t40 tisp_ccm_sec_ct_update arity 1 ok false positive: tisp_ccm_ev_ct_update takes (a0, a1) only (a2_unused/a3_unused); second-sensor events anyway (#193)
 t40 tisp_ccm_sec_ev_update arity 1 ok false positive: tisp_ccm_ev_ct_update takes (a0, a1) only (a2_unused/a3_unused); second-sensor events anyway (#193)
 t40 tisp_ccm_set_attr arity 1 shim only with t40_csc_unsafe=1; SetCCMAttr uses t40_ccm_attr_set_user (T40-CCM-SET); tisp_ccm_ev_ct_update ignores its a2/a3 (#193)
-t40 tisp_channel_main_attr_set arity 1 unreach
-t40 tisp_channel_sec_attr_set arity 1 unreach
-t40 tisp_defog_dn_params_refresh arity 1 unreach
-t40 tisp_defog_init arity 3 unreach
-t40 tisp_defog_update_trans_k arity 1 dead lifted defog is replaced by the C chain tx_isp_t40_defog.h; not entered (#193)
-t40 tisp_defog_write_reg_para3 arity 1 unreach
-t40 tisp_gsm_interrupt_hist arity 1 unreach
-t40 tisp_gsm_main_long_process_api arity 2 unreach
 t40 tisp_hldc_set_attr arity 3 unreach
-t40 tisp_s_defog_ratio arity 4 unreach
 t40 tisp_sec_init arity 2 dead the flagged call emits no code (behind an early return / compiled out); cnt_sec_init = 0 (#193)
 t40 tisp_set_wdr_output_mode arity 1 unreach
 t40 tisp_wdr_softout_reg_refresh arity 1 unreach
 t40 tiziano_adr_algorithm arity 2 shim lifted ADR chain runs only with t40_adr_on=0 (default 1: C chain t40_adr_init); not entered in the default flow (#193)
 t40 tiziano_isp_ccm_attr_g_ctrl_isra_31 arity 1 shim only with t40_csc_unsafe=1 (GetCCMAttr uses t40_ccm_attr_get_user otherwise) (#193)
-t40 tx_isp_ae_weight_g_attr_isra_48 arity 2 shim OEM mismatch confirmed (tisp_g_* takes the user buffer); the command is answered earlier by regtrace_t40_g_ctrl_attr, the wrapper is not entered (#193)
-t40 tx_isp_awb_attr_g_attr_isra_41 arity 2 shim OEM mismatch confirmed (tisp_g_* takes the user buffer); the command is answered earlier by regtrace_t40_g_ctrl_attr, the wrapper is not entered (#193)
-t40 tx_isp_awb_weight_g_attr_isra_40 arity 2 shim OEM mismatch confirmed (tisp_g_* takes the user buffer); the command is answered earlier by regtrace_t40_g_ctrl_attr, the wrapper is not entered (#193)
 t40 tx_isp_mask_g_attr_isra_35 arity 1 ok the T40-MASK-GET block returns before the lifted tail; the flagged call emits no code (compile line map, #193)
-t40 tx_isp_module_ratio_g_attr_isra_50 arity 1 shim OEM mismatch confirmed (tisp_g_* takes the user buffer); the command is answered earlier by regtrace_t40_g_ctrl_attr, the wrapper is not entered (#193)
-t40 tx_isp_statis_config_g_attr_isra_49 arity 2 shim OEM mismatch confirmed (tisp_g_* takes the user buffer); the command is answered earlier by regtrace_t40_g_ctrl_attr, the wrapper is not entered (#193)
 t40 tx_isp_video_link_stream arity 2 dead #199: both lifted jalr sites call video_ops[1] (link_stream); no OEM subdev fills that slot (vendor tx-isp-t40.ko relocations: vic/vin/csi/ispcore video_ops hold only [0] s_stream, ispcore also [2] link_setup), so the slot is NULL and the call is never made. Left as the counting no-op on purpose
 t40 video_input_cmd_set arity 3 unreach
 t23 tisp_ae_g_at_list step 1 ok typed int *out, out += 1 = 4 bytes = vendor arg2 += 4 (DeepSeek de-lift 2026-11-30, check-soc SAME)
