@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-12: T40 tisp_ae_params_refresh readable (openimp #539)
+
+- T40: `tisp_ae_params_refresh` (vendor 0x2357c in e64d88e9; AE init and WDR switch, live) is rewritten readable: the 47 tuning-bank blocks copied into the AE outer block are one table in the OEM order (3 of them only while the refresh-pending byte is 0 and the mode byte 1), then the zone step lists and the two tail copies. 422 lifted lines -> 55. No behaviour change (the lift was right, only unreadable).
+  - Unicorn (`tools/ko_emu/oracle_t40_ae_params_refresh.py`, memcpy order + every heap byte): vendor e64d88e9 and b311092b vs ours 0 mismatches in 1000 cases each; the old body also 0/50; 5 of 5 source mutants fail the oracle.
+  - Pinned + normalised compare, default and all-options builds: only this function DIFFs, no new undefined symbol.
+  - Guards: `tests/t40_ae_refresh_check.py --mutate` (4) and `t40_ae_refresh_oracle` (SKIP without T40_OEM_KO / T40_RECOVERED_O).
+
 ## 2026-12-12: T40 tx_isp_core_ops_s_ctrl readable and vendor-equal (openimp #1388, #539)
 
 - T40: `tx_isp_core_ops_s_ctrl` (vendor 0xba44 in e64d88e9, the S_CTRL dispatcher behind the isp-m0 tuning ioctl) is rewritten readable from the vendor: one switch over the control id, small helpers for the byte controls, hvflip, sensor fps and day/night; error messages carry the OEM function names and lines again (the lift printed "?"). The open differences are kept and listed in the function comment (autozoom refused, literal-state CCM/CSC unless `t40_csc_unsafe=1`, face AWB store, channel-0 AE scene / face AE / AE speed on the frame AE, WDR output mode flag, OSD counter guard, sensor flip profiles).

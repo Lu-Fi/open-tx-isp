@@ -55867,427 +55867,64 @@ int32_t tisp_ae_sec_deinit(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000022b5c origin=fragment_seed original=tisp_ae_params_refresh */
+/* AE parameter blocks of a tuning bank copied into the AE outer block (stMainAeOuter / stSecAeOuter), in the
+ * OEM order: {offset, length}, the same offset in the bank and in the outer block. */
+static const uint16_t t40_ae_refresh_head[][2] = { { 168, 80 }, { 248, 22 } };
+static const uint16_t t40_ae_refresh_once[][2] = { { 272, 24 }, { 296, 10 }, { 308, 60 } };
+static const uint16_t t40_ae_refresh_tab[][2] = {
+    { 368, 80 }, { 448, 40 }, { 488, 40 }, { 528, 40 }, { 568, 40 }, { 608, 40 }, { 0, 84 },
+    { 648, 22 }, { 670, 10 }, { 680, 8 }, { 688, 40 }, { 728, 40 }, { 768, 20 }, { 788, 12 }, { 800, 24 },
+    { 824, 44 }, { 868, 24 }, { 892, 16 }, { 908, 20 }, { 928, 225 }, { 1153, 225 }, { 1378, 225 },
+    { 1604, 400 }, { 2004, 400 }, { 84, 84 }, { 2404, 22 }, { 2426, 10 }, { 2436, 8 }, { 2444, 40 },
+    { 2484, 40 }, { 2524, 20 }, { 2544, 12 }, { 2556, 24 }, { 2580, 44 }, { 2624, 24 }, { 2648, 16 },
+    { 2664, 20 }, { 2684, 225 }, { 2909, 225 }, { 3134, 225 }, { 3360, 400 }, { 3760, 400 },
+};
+
+/*
+ * OEM tisp_ae_params_refresh (ko 0x2357c in e64d88e9, openimp #539): ctx = the AE ori pointer table
+ * (pstMainAeOri / pstSecAeOri), ch = sensor, bank = tuning bank + 128.  Copies the bank's AE blocks into the AE outer
+ * block of the channel; the three blocks 272/296/308 only while the "refresh pending" byte (*ctx[39]) is 0 and the
+ * mode byte (*ctx[43]) is 1, then the pending byte is cleared.  Afterwards the ROI step lists of the zone table
+ * (ctx[71], halfwords: 0 x0, 1 nx, 2 y0, 3 ny, 4.. y steps, 19.. x steps) are spread evenly over the half
+ * sensor size (ctx[15] halfwords 0 height, 1 width), the 225-byte zone weights ctx[84] -> ctx[17] and the word
+ * *ctx[80] -> ctx[18] + 40 are taken over.  Returns 0.
+ */
 int64_t tisp_ae_params_refresh(uintptr_t a0, uint32_t a1, uint32_t a2)
 {
-    uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t local_50 = 0;
-    uint32_t local_54 = 0;
-    uint32_t local_58 = 0;
-    uint32_t local_5c = 0;
-    uint32_t local_60 = 0;
-    uint32_t local_64 = 0;
-    uint32_t local_68 = 0;
-    uint32_t local_6c = 0;
-    uint32_t local_70 = 0;
-    uint32_t local_74 = 0;
-    uint32_t local_78 = 0;
-    uint32_t local_7c = 0;
-    uint32_t local_80 = 0;
-    uint32_t local_84 = 0;
-    uint32_t local_88 = 0;
-    uint32_t local_8c = 0;
-    uint32_t *local_90 = 0;
-    uint32_t *local_94 = 0;
-    uint32_t local_98 = 0;
-    uint32_t local_a0 = 0;
-    uint32_t local_a4 = 0;
-    uint32_t local_a8 = 0;
-    uint32_t local_ac = 0;
-    uint32_t *local_b0 = 0;
-    uint32_t local_b4 = 0;
-    uint32_t local_b8 = 0;
-    uint32_t local_bc = 0;
-    uint32_t local_c0 = 0;
-    uint32_t local_c4 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
-
-    v1 = a2 + 648;
-
-    local_10 = v1;
-    v1 = a2 + 670;
-    local_14 = v1;
-    v1 = a2 + 680;
-    local_18 = v1;
-    v1 = a2 + 688;
-    local_1c = v1;
-    v1 = a2 + 728;
-    local_20 = v1;
-    v1 = a2 + 768;
-    local_24 = v1;
-    v1 = a2 + 788;
-    local_28 = v1;
-    v1 = a2 + 800;
-    local_2c = v1;
-    v1 = a2 + 824;
-    local_30 = v1;
-    v1 = a2 + 868;
-    local_34 = v1;
-    v1 = a2 + 892;
-    local_38 = v1;
-    v1 = a2 + 908;
-    local_3c = v1;
-    v1 = a2 + 928;
-    local_40 = v1;
-    v1 = a2 + 1153;
-    local_44 = v1;
-    v1 = a2 + 1378;
-    local_48 = v1;
-    v1 = a2 + 1604;
-
-    local_4c = v1;
-    v1 = a2 + 2004;
-    local_50 = v1;
-    v1 = a2 + 84;
-    local_54 = v1;
-    v1 = a2 + 2404;
-    local_58 = v1;
-    v1 = a2 + 2426;
-    local_5c = v1;
-    v1 = a2 + 2436;
-    local_60 = v1;
-    v1 = a2 + 2444;
-    local_bc = s7;
-    local_b8 = s6;
-    local_b4 = s5;
-    local_b0 = s4;
-    local_ac = s3;
-    local_a8 = s2;
-    local_a4 = s1;
-    local_a0 = s0;
-    local_c4 = ra;
-    local_c0 = s8;
-    local_64 = v1;
-    v1 = a2 + 2484;
-    local_68 = v1;
-    v1 = a2 + 2524;
-    local_6c = v1;
-    v1 = a2 + 2544;
-    local_70 = v1;
-    v1 = a2 + 2556;
-
-    local_74 = v1;
-    v1 = a2 + 2580;
-    local_78 = v1;
-    v1 = a2 + 2624;
-    local_7c = v1;
-    v1 = a2 + 2648;
-    local_80 = v1;
-    v1 = a2 + 2664;
-    local_84 = v1;
-    v1 = a2 + 2684;
-    local_88 = v1;
-    v1 = a2 + 2909;
-    local_8c = v1;
-    v1 = a2 + 3134;
-    local_90 = v1;
-    v1 = a2 + 3360;
-    s0 = (uintptr_t *)&memcpy;
-    local_94 = v1;
-    v1 = a2 + 3760;
-    s1 = a0;
-    s2 = a2;
-    v0 = a2 + 168;
-    s7 = a2 + 368;
-    s6 = a2 + 448;
-    s5 = a2 + 488;
-    s4 = a2 + 528;
-    s3 = a2 + 568;
-
-    local_98 = v1;
-    if (a1 != 0) { goto tisp_ae_params_refresh0x600; }
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 168), (void *)(uintptr_t)v0, 80);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 248), (void *)(uintptr_t)(s2 + 248), 22);
-
-    v0 = *(uint32_t *)((char *)s1 + 156);
-    v0 = *(uint8_t *)((char *)v0 + 0);
-
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v0 = *(uint32_t *)((char *)s1 + 172);
-        a0 = *(uint8_t *)((char *)v0 + 0);
-        v0 = 1;
-
-        a2 = 24;
-        if (a0 != v0) { goto tisp_ae_params_refresh0x1f8; }
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 272), (void *)(uintptr_t)(s2 + 272), a2);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 296), (void *)(uintptr_t)(s2 + 296), 10);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 308), (void *)(uintptr_t)(s2 + 308), 60);
-
-    }
-tisp_ae_params_refresh0x1f8:
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)(s1) + 156)) + 0) = 0;
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 368), (void *)(uintptr_t)s7, 80);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 448), (void *)(uintptr_t)s6, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 488), (void *)(uintptr_t)s5, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 528), (void *)(uintptr_t)s4, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 568), (void *)(uintptr_t)s3, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 608), (void *)(uintptr_t)(s2 + 608), 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&stMainAeOuter))), (void *)(uintptr_t)s2, 84);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 648), (void *)(uintptr_t)local_10, 22);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 670), (void *)(uintptr_t)local_14, 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 680), (void *)(uintptr_t)local_18, 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 688), (void *)(uintptr_t)local_1c, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 728), (void *)(uintptr_t)local_20, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 768), (void *)(uintptr_t)local_24, 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 788), (void *)(uintptr_t)local_28, 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 800), (void *)(uintptr_t)local_2c, 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 824), (void *)(uintptr_t)local_30, 44);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 868), (void *)(uintptr_t)local_34, 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 892), (void *)(uintptr_t)local_38, 16);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 908), (void *)(uintptr_t)local_3c, 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 928), (void *)(uintptr_t)local_40, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 1153), (void *)(uintptr_t)local_44, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 1378), (void *)(uintptr_t)local_48, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 1604), (void *)(uintptr_t)local_4c, 400);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2004), (void *)(uintptr_t)local_50, 400);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 84), (void *)(uintptr_t)local_54, 84);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2404), (void *)(uintptr_t)local_58, 22);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2426), (void *)(uintptr_t)local_5c, 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2436), (void *)(uintptr_t)local_60, 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2444), (void *)(uintptr_t)local_64, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2484), (void *)(uintptr_t)local_68, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2524), (void *)(uintptr_t)local_6c, 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2544), (void *)(uintptr_t)local_70, 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2556), (void *)(uintptr_t)local_74, 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2580), (void *)(uintptr_t)local_78, 44);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2624), (void *)(uintptr_t)local_7c, 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2648), (void *)(uintptr_t)local_80, 16);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2664), (void *)(uintptr_t)local_84, 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2684), (void *)(uintptr_t)local_88, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 2909), (void *)(uintptr_t)local_8c, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 3134), (void *)(uintptr_t)local_90, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stMainAeOuter))) + 3360), (void *)(uintptr_t)local_94, 400);
-
-    a0 = *(uint32_t *)((char *)((char *)&stMainAeOuter));
-
-tisp_ae_params_refresh0x534:
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(a0 + 3760), (void *)(uintptr_t)local_98, 400);
-
-    /* #agg54: AE zone geometry, hand translation of OEM tisp_ae_params_refresh+0x544..0x5a8 with the
-     * loop bodies at +0x9c8 / +0x9ec (SDK 1.3.1 libt40-firmware.a 0x22610..0x22ad4).
-     * z = *(u16 **)(ctx+284) (zone table), r = *(u16 **)(ctx+60) (sensor width/height):
-     *   w = (r[0] - z[2] + 1) / 2;  for i < z[3]: z[4 + i]  = w / z[3]   (div v1,a2; sh a3,(i+4)*2)
-     *   h = (r[1] - z[0] + 1) / 2;  for j < z[1]: z[19 + j] = h / z[1]   (div v0,a1; sh a2,(j+19)*2)
-     * The lift kept v0/v1 as uintptr_t * locals, so "v1 - a0", "v1 + 1", "v0 + 1", "a2 = v1 + 19" and the
-     * loop step "v1 + 1" were scaled by 4: the column widths came from (r[0] - 4*z[2] + 4) / 2 and the
-     * row loop stored to z[76 + 4j] (past the 15+15 zone entries) every 4th j while z[19..] stayed stale. */
-    {
-        uint16_t *z = (uint16_t *)(uintptr_t)*(uint32_t *)((char *)s1 + 284);
-        const uint16_t *r = (const uint16_t *)(uintptr_t)*(uint32_t *)((char *)s1 + 60);
-        int32_t nx = z[3], ny = z[1], w, h, i;
-
-        w = ((int32_t)r[0] - (int32_t)z[2] + 1) / 2;
-        for (i = 0; i < nx; i++)
-            z[4 + i] = (uint16_t)(w / nx);
-        h = ((int32_t)r[1] - (int32_t)z[0] + 1) / 2;
-        for (i = 0; i < ny; i++)
-            z[19 + i] = (uint16_t)(h / ny);
-    }
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)(s1) + 68)), (void *)(uintptr_t)(*(uint32_t *)((char *)(s1) + 336)), 225);
-
-    v1 = *(uint32_t *)((char *)s1 + 320);
-    v0 = *(uint32_t *)((char *)s1 + 72);
-    v1 = *(uint32_t *)((char *)v1 + 0);
-    *(uint32_t *)((char *)v0 + 40) = v1;
-    ra = local_c4;
-    s8 = local_c0;
-    s7 = local_bc;
-    s6 = local_b8;
-    s5 = local_b4;
-    s4 = local_b0;
-    s3 = local_ac;
-    s2 = local_a8;
-    s1 = local_a4;
-    s0 = local_a0;
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_ae_params_refresh0x600:
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 168), (void *)(uintptr_t)v0, 80);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 248), (void *)(uintptr_t)(s2 + 248), 22);
-
-    v0 = *(uint32_t *)((char *)s1 + 156);
-    v0 = *(uint8_t *)((char *)v0 + 0);
-
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v0 = *(uint32_t *)((char *)s1 + 172);
-        a0 = *(uint8_t *)((char *)v0 + 0);
-        v0 = 1;
-
-        a2 = 24;
-        if (a0 != v0) { goto tisp_ae_params_refresh0x688; }
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 272), (void *)(uintptr_t)(s2 + 272), a2);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 296), (void *)(uintptr_t)(s2 + 296), 10);
-
-        v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 308), (void *)(uintptr_t)(s2 + 308), 60);
-
-    }
-tisp_ae_params_refresh0x688:
-    *(uint8_t *)((char *)(*(uint32_t *)((char *)(s1) + 156)) + 0) = 0;
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 368), (void *)(uintptr_t)s7, 80);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 448), (void *)(uintptr_t)s6, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 488), (void *)(uintptr_t)s5, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 528), (void *)(uintptr_t)s4, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 568), (void *)(uintptr_t)s3, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 608), (void *)(uintptr_t)(s2 + 608), 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&stSecAeOuter))), (void *)(uintptr_t)s2, 84);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 648), (void *)(uintptr_t)local_10, 22);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 670), (void *)(uintptr_t)local_14, 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 680), (void *)(uintptr_t)local_18, 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 688), (void *)(uintptr_t)local_1c, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 728), (void *)(uintptr_t)local_20, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 768), (void *)(uintptr_t)local_24, 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 788), (void *)(uintptr_t)local_28, 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 800), (void *)(uintptr_t)local_2c, 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 824), (void *)(uintptr_t)local_30, 44);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 868), (void *)(uintptr_t)local_34, 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 892), (void *)(uintptr_t)local_38, 16);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 908), (void *)(uintptr_t)local_3c, 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 928), (void *)(uintptr_t)local_40, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 1153), (void *)(uintptr_t)local_44, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 1378), (void *)(uintptr_t)local_48, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 1604), (void *)(uintptr_t)local_4c, 400);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2004), (void *)(uintptr_t)local_50, 400);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 84), (void *)(uintptr_t)local_54, 84);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2404), (void *)(uintptr_t)local_58, 22);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2426), (void *)(uintptr_t)local_5c, 10);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2436), (void *)(uintptr_t)local_60, 8);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2444), (void *)(uintptr_t)local_64, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2484), (void *)(uintptr_t)local_68, 40);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2524), (void *)(uintptr_t)local_6c, 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2544), (void *)(uintptr_t)local_70, 12);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2556), (void *)(uintptr_t)local_74, 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2580), (void *)(uintptr_t)local_78, 44);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2624), (void *)(uintptr_t)local_7c, 24);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2648), (void *)(uintptr_t)local_80, 16);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2664), (void *)(uintptr_t)local_84, 20);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2684), (void *)(uintptr_t)local_88, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 2909), (void *)(uintptr_t)local_8c, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 3134), (void *)(uintptr_t)local_90, 225);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)((*(uint32_t *)((char *)((char *)&stSecAeOuter))) + 3360), (void *)(uintptr_t)local_94, 400);
-
-    a0 = *(uint32_t *)((char *)((char *)&stSecAeOuter));
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_params_refresh", "0x534"); else { __lg--; goto tisp_ae_params_refresh0x534; } }
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    uint32_t *ctx = (uint32_t *)a0;
+    const uint8_t *bank = (const uint8_t *)(uintptr_t)a2;
+    const uint16_t *roi, *size;
+    int32_t x0, nx, y0, ny, w, span, i;
+    unsigned int k;
+
+    for (k = 0; k < ARRAY_SIZE(t40_ae_refresh_head); k++)
+        memcpy((uint8_t *)(a1 ? stSecAeOuter : stMainAeOuter) + t40_ae_refresh_head[k][0],
+               bank + t40_ae_refresh_head[k][0], t40_ae_refresh_head[k][1]);
+    if (*(uint8_t *)(uintptr_t)ctx[39] == 0 && *(uint8_t *)(uintptr_t)ctx[43] == 1)
+        for (k = 0; k < ARRAY_SIZE(t40_ae_refresh_once); k++)
+            memcpy((uint8_t *)(a1 ? stSecAeOuter : stMainAeOuter) + t40_ae_refresh_once[k][0],
+                   bank + t40_ae_refresh_once[k][0], t40_ae_refresh_once[k][1]);
+    *(uint8_t *)(uintptr_t)ctx[39] = 0;
+    for (k = 0; k < ARRAY_SIZE(t40_ae_refresh_tab); k++)
+        memcpy((uint8_t *)(a1 ? stSecAeOuter : stMainAeOuter) + t40_ae_refresh_tab[k][0],
+               bank + t40_ae_refresh_tab[k][0], t40_ae_refresh_tab[k][1]);
+
+    roi = (const uint16_t *)(uintptr_t)ctx[71];
+    size = (const uint16_t *)(uintptr_t)ctx[15];
+    x0 = roi[0];
+    nx = roi[1];
+    y0 = roi[2];
+    ny = roi[3];
+    span = ((int32_t)size[0] - y0 + 1) / 2;
+    w = size[1];
+    for (i = 0; i < ny; i++)
+        ((uint16_t *)(uintptr_t)ctx[71])[4 + i] = span / ny;
+    span = (w - x0 + 1) / 2;
+    for (i = 0; i < nx; i++)
+        ((uint16_t *)(uintptr_t)ctx[71])[19 + i] = span / nx;
+    memcpy((void *)(uintptr_t)ctx[17], (const void *)(uintptr_t)ctx[84], 225);
+    *(uint32_t *)((uint8_t *)(uintptr_t)ctx[18] + 40) = *(const uint32_t *)(uintptr_t)ctx[80];
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023568 origin=fragment_seed original=tisp_deflicker_expt */
