@@ -3204,14 +3204,14 @@ void private_spin_unlock_irqrestore(spinlock_t *lock, unsigned long flags)
 }
 
 /**
- * ispcore_frame_channel_streamoff - EXACT Binary Ninja implementation
- * This function handles channel stream off operations
+ * ispcore_frame_channel_streamoff - stop a channel's MSCA stream.
+ * Returns tisp_channel_stop()'s result (-ETIMEDOUT if the MSCA channel
+ * was still busy after ~3 s); the channel counts as stopped either way.
  */
-/* Returns tisp_channel_stop()'s result (-ETIMEDOUT if the MSCA channel
- * was still busy after ~3 s); the channel counts as stopped either way. */
-int ispcore_frame_channel_streamoff(int32_t* arg1)
+int ispcore_frame_channel_streamoff(struct tx_isp_channel_config *dispatch)
 {
-    struct tx_isp_channel_config *dispatch = (struct tx_isp_channel_config *)arg1;
+    /* The pad's event context carries this channel's config block.
+     * Keep the named fields; the OEM reaches it through event_priv. */
     struct tx_isp_dev *isp_dev = ourISPdev;
     extern int tisp_channel_stop(uint32_t channel_id);
     int ret = 0;
@@ -3241,16 +3241,16 @@ int ispcore_frame_channel_streamoff(int32_t* arg1)
 }
 
 /**
- * ispcore_frame_channel_dqbuf - EXACT Binary Ninja implementation
- * Simple function that sends event to remote
+ * ispcore_frame_channel_dqbuf - report a completed channel frame buffer
+ * The channel subdev dispatches TX_ISP_FRAME_EVENT_BUFFER_DONE with the
+ * completed buffer; the event return value is ignored.
  */
-int ispcore_frame_channel_dqbuf(void* arg1, void* arg2)
+int ispcore_frame_channel_dqbuf(struct tx_isp_subdev *sd, void *buffer)
 {
-    if (arg1 == 0)
+    if (!sd)
         return 0;
 
-    /* Use already-declared symbol; no need for local extern */
-    tx_isp_send_event_to_remote((struct tx_isp_subdev*)arg1, TX_ISP_FRAME_EVENT_BUFFER_DONE, arg2);
+    tx_isp_send_event_to_remote(sd, TX_ISP_FRAME_EVENT_BUFFER_DONE, buffer);
     return 0;
 }
 

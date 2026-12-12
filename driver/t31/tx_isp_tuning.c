@@ -15522,49 +15522,59 @@ static int tisp_rdns_awb_gain_updata(uint32_t gain_gr, uint32_t gain_gb)
     return 0;
 }
 
+/* Parameter image unpacked from the AWB statistics register block. */
+struct t31_awb_reg_par {
+    uint32_t reg0_bits10_0, reg0_bits15_12, reg0_bits26_16, reg0_bits31_28;
+    uint32_t table_lo[15], table_hi[15];
+    uint32_t reg9_bits11_0, reg9_bits27_16, reg10_bits11_0, reg10_bits27_16;
+    uint32_t reg11_bits15_0, reg11_bits31_16, reg12_bits15_0, reg12_bits31_16;
+    uint32_t reg13_bits7_0, reg13_bits15_8, reg13_bits19_16;
+};
+
 /* OEM EXACT: JZ_Isp_Awb_Reg2par — unpack AWB HW register block into parameter struct.
  * Decompiled from OEM at 0x17250. Complex bit-field extraction from AWB stat registers. */
 static int JZ_Isp_Awb_Reg2par(uint32_t *out, const uint32_t *regs)
 {
-    uint32_t r0 = regs[0];
+    struct t31_awb_reg_par *par = (struct t31_awb_reg_par *)(void *)out;
+    uint32_t r0 = regs[0], stat0 = regs[9], stat1 = regs[0xa], stat2 = regs[0xb];
+    uint32_t stat3 = regs[0xc], stat4 = regs[0xd];
     int i, j;
     uint32_t lo_vals[16], hi_vals[16];
 
-    /* Unpack 4 register pairs (regs[5..8]) into 16 7-bit values each */
+    /* Unpack 4 register pairs (regs[1..4] and regs[5..8]) into two 7-bit tables. */
     for (i = 0; i < 4; i++) {
-        uint32_t lo_word = regs[i + 5 - 4]; /* regs[1..4] adjusted */
+        uint32_t lo_word = regs[i + 1];
         uint32_t hi_word = regs[i + 5];
         for (j = 0; j < 4; j++) {
-            int shift = j * 8; /* 2-bit pairs, but 7-bit fields at 8-bit spacing */
+            int shift = j * 8;
             lo_vals[i * 4 + j] = (lo_word >> shift) & 0x7f;
             hi_vals[i * 4 + j] = (hi_word >> shift) & 0x7f;
         }
     }
 
-    out[3] = r0 >> 28;
-    out[0] = r0 & 0x7ff;
-    out[1] = (r0 >> 12) & 0xf;
-    out[2] = (r0 << 5) >> 21;
+    par->reg0_bits31_28 = r0 >> 28;
+    par->reg0_bits10_0 = r0 & 0x7ff;
+    par->reg0_bits15_12 = (r0 >> 12) & 0xf;
+    par->reg0_bits26_16 = (r0 << 5) >> 21;
 
     for (i = 0; i < 15; i++) {
-        out[4 + i] = lo_vals[i];
-        out[4 + 15 + i] = hi_vals[i];
+        par->table_lo[i] = lo_vals[i];
+        par->table_hi[i] = hi_vals[i];
     }
 
-    out[0x26] = regs[0xb] & 0xffff;
-    out[0x28] = regs[0xc] & 0xffff;
-    out[0x22] = regs[9] & 0xfff;
-    out[0x23] = (regs[9] >> 16) & 0xfff;
-    out[0x24] = regs[0xa] & 0xfff;
-    out[0x25] = (regs[0xa] >> 16) & 0xfff;
-    out[0x27] = regs[0xb] >> 16;
-    out[0x29] = regs[0xc] >> 16;
-    out[0x2a] = regs[0xd] & 0xff;
-    out[0x2b] = (regs[0xd] >> 8) & 0xff;
-    out[0x2c] = (regs[0xd] >> 16) & 0xf;
-    return out[0x2c];
+    par->reg11_bits15_0 = stat2 & 0xffff;
+    par->reg12_bits15_0 = stat3 & 0xffff;
+    par->reg9_bits11_0 = stat0 & 0xfff;
+    par->reg9_bits27_16 = (stat0 >> 16) & 0xfff;
+    par->reg10_bits11_0 = stat1 & 0xfff;
+    par->reg10_bits27_16 = (stat1 >> 16) & 0xfff;
+    par->reg11_bits31_16 = stat2 >> 16;
+    par->reg12_bits31_16 = stat3 >> 16;
+    par->reg13_bits7_0 = stat4 & 0xff;
+    par->reg13_bits15_8 = (stat4 >> 8) & 0xff;
+    par->reg13_bits19_16 = (stat4 >> 16) & 0xf;
+    return par->reg13_bits19_16;
 }
-
 /* OEM EXACT: tisp_s_awb_ct_trend — set AWB CT trend.
  * Decompiled from OEM at 0x63ac8. Copies the caller's 0x18-byte CT trend into the driver state. */
 int tisp_s_awb_ct_trend(void *ct_trend_in)
@@ -15572,7 +15582,6 @@ int tisp_s_awb_ct_trend(void *ct_trend_in)
     tisp_awb_set_ct_trend(ct_trend_in);
     return 0;
 }
-
 /* OEM EXACT: tisp_g_awb_ct_trend — get AWB CT trend.
  * Decompiled from OEM at 0x63b0c. Fills the 0x18-byte CT-trend result; returns 0. */
 int tisp_g_awb_ct_trend(void *ct_trend_out)
@@ -15580,7 +15589,6 @@ int tisp_g_awb_ct_trend(void *ct_trend_out)
     tisp_awb_get_ct_trend(ct_trend_out);
     return 0;
 }
-
 /* OEM EXACT: tisp_s_awb_cluster — set AWB cluster params.
  * Decompiled from OEM at 0x63a30. Copies the 0x28-byte block plus two ext words. */
 int tisp_s_awb_cluster(void *cluster_in, uint32_t ext1, uint32_t ext2)
@@ -15588,7 +15596,6 @@ int tisp_s_awb_cluster(void *cluster_in, uint32_t ext1, uint32_t ext2)
     tisp_awb_set_cluster_awb_params(cluster_in, ext1, ext2);
     return 0;
 }
-
 /* OEM EXACT: tisp_g_awb_cluster — get AWB cluster params.
  * Decompiled from OEM at 0x63aa0. Fills the 0x28-byte cluster result; returns 0. */
 int tisp_g_awb_cluster(void *cluster_out)
@@ -15596,7 +15603,6 @@ int tisp_g_awb_cluster(void *cluster_out)
     tisp_awb_get_cluster_awb_params(cluster_out);
     return 0;
 }
-
 /* OEM EXACT: tisp_s_wb_ct / tisp_g_wb_ct — set/get WB color temperature.
  * Decompiled from OEM at 0x63a08 / 0x639e0. `ct_in` points at a 4-byte WB colour temperature. */
 int tisp_s_wb_ct(void *ct_in)
@@ -15610,7 +15616,6 @@ int tisp_g_wb_ct(void *ct_out)
     tisp_awb_get_ct(ct_out);
     return 0;
 }
-
 /* OEM EXACT: tisp_cust_mode_g_ctrl — get custom tuning mode.
  * Decompiled from OEM at 0x62918. */
 int tisp_cust_mode_g_ctrl(void)
@@ -15620,14 +15625,12 @@ int tisp_cust_mode_g_ctrl(void)
 		return -1;
 	return cust_mode;
 }
-
 /* OEM EXACT: tisp_cust_mode_s_ctrl — set custom tuning mode.
  * Decompiled from OEM at 0x625ec. Switches tuning params between
  * day/night/custom and refreshes all DN-dependent blocks. */
 static int tisp_cust_mode_s_ctrl_locked(uint32_t mode)
 {
 	int ret;
-
     /* Stock returns -1 for any mode without a *-cust-t31.bin ("make sure
      * xxx-cust-t31.bin exist"), DISABLE included.  Beyond stock: DISABLE
      * while the custom bank is not active is a no-op returning 0, so a
@@ -15672,7 +15675,6 @@ static int tisp_cust_mode_s_ctrl_locked(uint32_t mode)
 	tisp_refresh_daynight_pipeline();
     return 0;
 }
-
 int tisp_cust_mode_s_ctrl(uint32_t mode)
 {
 	int ret;
@@ -15682,7 +15684,6 @@ int tisp_cust_mode_s_ctrl(uint32_t mode)
 	mutex_unlock(&tisp_bank_switch_lock);
 	return ret;
 }
-
 /* tisp_s_ae_attr_it - OEM tisp_s_ae_attr (0x63e4c): the current AE
  * control object with word 3 (integration time) and word 13 (pin the
  * integration time) replaced, applied through tisp_ae_manual_set. */
@@ -15695,7 +15696,6 @@ static int tisp_s_ae_attr_it(uint32_t it, uint32_t manual)
     w[13] = manual;
     return tisp_ae_manual_set(w);
 }
-
 /* apical_isp_expr_s_ctrl - SetExpr (0x8000025), OEM 0x566c.
  * IMPISPExpr.s_attr: { mode (0 auto, 1 manual), unit (0 lines, 1 us),
  * uint16 time }.  Microseconds are converted with the sensor's
@@ -20695,48 +20695,48 @@ static uint32_t lsc_gain_update_flag = 0;
 static uint32_t lsc_api_flag = 0;
 static int lsc_wdr_en = 0;
 
-/* tiziano_lsc_params_refresh - OEM EXACT: load LSC parameters from tuning bin.
- * Offsets from tparams_day base (0x84B10 in OEM binary):
- *   data_8a418  -> 0x30E0  (LSC LUT word count)
- *   lsc_mesh_scale -> 0x30E4
- *   data_8a414  -> 0x30E8  (reg 0x3804 high-half parameter)
- *   lsc_mesh_size -> 0x30EC (4 bytes) + 0x30F0 (4 bytes)
- *   data_8a400  -> 0x30F4 (A/T/D/Dmax CT threshold block)
- *   lsc_a_lut   -> 0x3104 (0x1FFC bytes)
- *   lsc_t_lut   -> 0x5100 (0x1FFC bytes)
- *   lsc_d_lut   -> 0x70FC (0x1FFC bytes)
- *   lsc_mesh_str -> 0x90F8 (0x24 bytes)
- *   lsc_mesh_str_wdr -> 0x911C (0x24 bytes)
- *   lsc_mean_en -> 0x9140 (4 bytes)
- */
+/* View of the LSC payload inside the selected tuning image. */
+struct t31_lsc_tuning_image {
+    u8 reserved[0x30e0];
+    uint32_t lut_count, mesh_scale, reg_3804_hi;
+    uint32_t mesh_size[2];
+    uint32_t ct_a, ct_t, ct_d, ct_dmax;
+    uint32_t a_lut[2047];
+    uint32_t t_lut[2047];
+    uint32_t d_lut[2047];
+    u8 mesh_str[0x24];
+    u8 mesh_str_wdr[0x24];
+    uint32_t mean_en;
+};
+
+/* tiziano_lsc_params_refresh - OEM EXACT: load LSC parameters from tuning bin. */
 void tiziano_lsc_params_refresh(void)
 {
     const u8 *p = (const u8 *)(tparams_active ? tparams_active : tparams_day);
-
     if (p && tuning_bin_loaded) {
+        const struct t31_lsc_tuning_image *tuning = (const void *)p;
         unsigned long flags;
 
         /* The bank holds the tables as calibrated; a sensor flip has to be
          * applied to them again (the OEM loses its turned copy here). */
         spin_lock_irqsave(&lsc_flip_lock, flags);
-        memcpy(&data_9a418, p + 0x30E0, 4);
-        memcpy(&lsc_mesh_scale, p + 0x30E4, 4);
-        memcpy(&data_9a414, p + 0x30E8, 4);
-        memcpy(lsc_mesh_size, p + 0x30EC, 8);  /* OEM loads 8 bytes: two u32s */
-        /* OEM data_8a400[4] at 0x30F4 = {A, T, D, Dmax} CT thresholds */
-        memcpy(&data_9a400, p + 0x30F4, 4);
-        memcpy(&data_9a404, p + 0x30F8, 4);
-        memcpy(&data_9a408, p + 0x30FC, 4);
-        memcpy(&data_9a40c, p + 0x3100, 4);
-        memcpy(lsc_a_lut, p + 0x3104, 0x1FFC);
-        memcpy(lsc_t_lut, p + 0x5100, 0x1FFC);
-        memcpy(lsc_d_lut, p + 0x70FC, 0x1FFC);
+        memcpy(&data_9a418, &tuning->lut_count, 4);
+        memcpy(&lsc_mesh_scale, &tuning->mesh_scale, 4);
+        memcpy(&data_9a414, &tuning->reg_3804_hi, 4);
+        memcpy(lsc_mesh_size, tuning->mesh_size, 8);
+        memcpy(&data_9a400, &tuning->ct_a, 4);
+        memcpy(&data_9a404, &tuning->ct_t, 4);
+        memcpy(&data_9a408, &tuning->ct_d, 4);
+        memcpy(&data_9a40c, &tuning->ct_dmax, 4);
+        memcpy(lsc_a_lut, tuning->a_lut, sizeof(lsc_a_lut));
+        memcpy(lsc_t_lut, tuning->t_lut, sizeof(lsc_t_lut));
+        memcpy(lsc_d_lut, tuning->d_lut, sizeof(lsc_d_lut));
         memset(lsc_flip_have, 0, sizeof(lsc_flip_have));
         tisp_lsc_flip_sync_locked();
         spin_unlock_irqrestore(&lsc_flip_lock, flags);
-        memcpy(lsc_mesh_str, p + 0x90F8, 0x24);
-        memcpy(lsc_mesh_str_wdr, p + 0x911C, 0x24);
-        memcpy(&lsc_mean_en, p + 0x9140, 4);
+        memcpy(lsc_mesh_str, tuning->mesh_str, sizeof(tuning->mesh_str));
+        memcpy(lsc_mesh_str_wdr, tuning->mesh_str_wdr, sizeof(tuning->mesh_str_wdr));
+        memcpy(&lsc_mean_en, &tuning->mean_en, 4);
         pr_info("tiziano_lsc_params_refresh: LOADED from bin - "
             "lut_count=%u mesh_scale=%u mesh_size=%u mean_en=%u reg_3804_hi=%u "
             "ct={%u,%u,%u,%u}\n",
@@ -27923,23 +27923,23 @@ static int defog_3x3_5x5_params_init(uint32_t width, uint32_t height)
 	return 0;
 }
 void tisp_s_wdr_init_en(int en) { (void)en; }
-/* OEM: printf_func0 — AE0 statistics debug print (rate-limited).
- * Prints AE zone statistics for AE engine 0.
- * arg1/arg2 specify the range of stat blocks to dump.
- * Rate-limited to first 35000 calls to avoid log flooding. */
-int printf_func0(int arg1, int arg2)
+/* OEM: printf_func0 — AE0 statistics debug print, rate-limited.
+ * Returns 1 while the first 35000 calls are still allowed to print, else 0.
+ * first_stat/last_stat are the stat-block range the OEM dump walks; this
+ * recovered unit only keeps the rate limiter. */
+int printf_func0(int first_stat, int last_stat)
 {
-	static uint32_t IntNum_0 = 0;
-	uint32_t cnt = IntNum_0;
-	int result;
+	static uint32_t ae0_print_calls = 0;
+	uint32_t count = ae0_print_calls;
+	int dump_allowed;
 
-	IntNum_0 = cnt + 1;
-	result = (cnt < 0x88b8) ? 1 : 0;
+	ae0_print_calls = count + 1;
+	dump_allowed = (count < 35000);
 
-	if (result != 0)
-		pr_debug("AE0 Current IntNum %d\n", cnt + 1);
+	if (dump_allowed)
+		pr_debug("AE0 Current IntNum %d\n", count + 1);
 
-	return result;
+	return dump_allowed;
 }
 EXPORT_SYMBOL(printf_func0);
 
@@ -27982,36 +27982,41 @@ static void tisp_ydns_intp(uint32_t gain)
     ydns_edge_thres_intp = tisp_simple_intp(gain_hi, gain_lo, ydns_edge_thres_array);
 }
 
-/* OEM EXACT: tiziano_ydns_params_refresh — load YDNS arrays from tuning data.
- * YDNS tuning data starts at offset 0x12600 in the parameter block. */
+/* OEM EXACT: load the YDNS tables from the tuning parameter block. */
 static void tiziano_ydns_params_refresh(void)
 {
+    struct t31_ydns_tuning_image {
+        u8 reserved[0x12600];
+        uint32_t edge_out, mv_thres0[9], mv_thres1[9], mv_thres2[9], fus_level[9], fus_min_thres[9];
+        uint32_t fus_max_thres[9], fus_sswei[9], fus_sewei[9], fus_mswei[9], fus_mewei[9];
+        uint32_t fus_uvwei[9], edge_wei[9], edge_div[9], edge_thres[9];
+    };
     const u8 *params = (const u8 *)(tparams_active ? tparams_active : tparams_day);
+    const struct t31_ydns_tuning_image *tuning;
     if (!params) return;
-    memcpy(&ydns_edge_out_array, params + 0x12600, 4);
-    memcpy(ydns_mv_thres0_array, params + 0x12604, 0x24);
-    memcpy(ydns_mv_thres1_array, params + 0x12628, 0x24);
-    memcpy(ydns_mv_thres2_array, params + 0x1264c, 0x24);
-    memcpy(ydns_fus_level_array, params + 0x12670, 0x24);
-    memcpy(ydns_fus_min_thres_array, params + 0x12694, 0x24);
-    memcpy(ydns_fus_max_thres_array, params + 0x126b8, 0x24);
-    memcpy(ydns_fus_sswei_array, params + 0x126dc, 0x24);
-    memcpy(ydns_fus_sewei_array, params + 0x12700, 0x24);
-    memcpy(ydns_fus_mswei_array, params + 0x12724, 0x24);
-    memcpy(ydns_fus_mewei_array, params + 0x12748, 0x24);
-    memcpy(ydns_fus_uvwei_array, params + 0x1276c, 0x24);
-    memcpy(ydns_edge_wei_array, params + 0x12790, 0x24);
-    memcpy(ydns_edge_div_array, params + 0x127b4, 0x24);
-    memcpy(ydns_edge_thres_array, params + 0x127d8, 0x24);
+    tuning = (const void *)params;
+    memcpy(&ydns_edge_out_array, &tuning->edge_out, sizeof(ydns_edge_out_array));
+    memcpy(ydns_mv_thres0_array, tuning->mv_thres0, sizeof(ydns_mv_thres0_array));
+    memcpy(ydns_mv_thres1_array, tuning->mv_thres1, sizeof(ydns_mv_thres1_array));
+    memcpy(ydns_mv_thres2_array, tuning->mv_thres2, sizeof(ydns_mv_thres2_array));
+    memcpy(ydns_fus_level_array, tuning->fus_level, sizeof(ydns_fus_level_array));
+    memcpy(ydns_fus_min_thres_array, tuning->fus_min_thres, sizeof(ydns_fus_min_thres_array));
+    memcpy(ydns_fus_max_thres_array, tuning->fus_max_thres, sizeof(ydns_fus_max_thres_array));
+    memcpy(ydns_fus_sswei_array, tuning->fus_sswei, sizeof(ydns_fus_sswei_array));
+    memcpy(ydns_fus_sewei_array, tuning->fus_sewei, sizeof(ydns_fus_sewei_array));
+    memcpy(ydns_fus_mswei_array, tuning->fus_mswei, sizeof(ydns_fus_mswei_array));
+    memcpy(ydns_fus_mewei_array, tuning->fus_mewei, sizeof(ydns_fus_mewei_array));
+    memcpy(ydns_fus_uvwei_array, tuning->fus_uvwei, sizeof(ydns_fus_uvwei_array));
+    memcpy(ydns_edge_wei_array, tuning->edge_wei, sizeof(ydns_edge_wei_array));
+    memcpy(ydns_edge_div_array, tuning->edge_div, sizeof(ydns_edge_div_array));
+    memcpy(ydns_edge_thres_array, tuning->edge_thres, sizeof(ydns_edge_thres_array));
 }
-
 /* OEM EXACT: tiziano_ydns_init — matches Binary Ninja decompilation */
 int tiziano_ydns_init(void)
 {
     pr_info("tiziano_ydns_init: Initializing YDNS processing (OEM EXACT)\n");
     ydns_gain_old = 0xffffffff;
     tiziano_ydns_params_refresh();
-
     /* Diagnostic: dump raw YDNS arrays loaded from tuning bin */
     pr_info("YDNS_RAW: edge_out=%u mv0=[%u,%u,%u,%u] fus_level=[%u,%u,%u,%u]\n",
         ydns_edge_out_array,
@@ -28033,7 +28038,6 @@ int tiziano_ydns_init(void)
     ydns_gain_old = 0x10000;
     return 0;
 }
-
 /* ===== RDNS (Raw Denoise) — OEM EXACT implementation ===== */
 static uint32_t rdns_oe_num_intp;
 static uint32_t rdns_gray_stren_intp;
@@ -28046,7 +28050,6 @@ static uint32_t rdns_text_g_thres_intp;
 static uint32_t rdns_flat_rb_thres_intp;
 static uint32_t rdns_text_rb_thres_intp;
 static uint32_t rdns_mv_text_thres_intp;
-
 /*
  * OEM copies the selected 0x137f0-byte IQ bank into its embedded tparams
  * object at +0x111c0.  The RDNS payload starts at tparams+0x246e8, making
@@ -28080,7 +28083,6 @@ static void tiziano_rdns_params_refresh(void)
     memcpy(rdns_text_base_thres_wdr_array,  p + 0x137c4, 0x24);
     memcpy(rdns_sl_par_cfg,                 p + 0x137e8, 8);
 }
-
 /* OEM: interpolate RDNS arrays based on gain */
 static void tisp_rdns_intp(uint32_t gain)
 {
@@ -28098,7 +28100,6 @@ static void tisp_rdns_intp(uint32_t gain)
     rdns_text_rb_thres_intp = tisp_simple_intp(hi, lo, (const u32 *)rdns_text_rb_thres_array);
     rdns_mv_text_thres_intp = tisp_simple_intp(hi, lo, (const u32 *)rdns_mv_text_thres_array);
 }
-
 /* OEM EXACT: write RDNS registers.
  * Register layout (verified from OEM decompilation):
  *   0x3000-0x3004: AWB gain (2 regs)
@@ -28112,7 +28113,6 @@ static void tisp_rdns_intp(uint32_t gain)
  *   0x30a8:        SL params
  *   0x30ac:        Commit trigger
  */
-
 static void tisp_rdns_all_reg_refresh(uint32_t gain)
 {
     const u32 *awb = (const u32 *)rdns_awb_gain_par_cfg_array;
@@ -33956,37 +33956,37 @@ static uint32_t tisp_set_sensor_analog_gain(uint32_t requested_gain)
  * Returns actual applied digital gain in linear Q10 format. */
 static uint32_t tisp_set_sensor_digital_gain_short(uint32_t requested_gain)
 {
-    uint32_t log_result, gain_param, v0_2, final_gain;
-    int16_t var_28 = 0;
+    uint32_t gain_log2, clipped_log2, gain_q16, final_gain;
+    int16_t dgain_code = 0;
 
     pr_debug("tisp_set_sensor_digital_gain_short: requested=0x%x\n", requested_gain);
 
     /* Convert Q10 linear to log2 Q16 */
-    log_result = tisp_log2_fixed_to_fixed(requested_gain << 6, 0x10, 0x10);
+    gain_log2 = tisp_log2_fixed_to_fixed(requested_gain << 6, 0x10, 0x10);
 
     /* Clip through sensor's alloc_dgain callback.
      * GC2053 may not have alloc_dgain, in which case we pass through. */
     if (ourISPdev && ourISPdev->sensor &&
         ourISPdev->sensor->attr.sensor_ctrl.alloc_dgain) {
-        unsigned int sensor_dgain = 0;
-        gain_param = ourISPdev->sensor->attr.sensor_ctrl.alloc_dgain(
-            log_result, TX_ISP_GAIN_FIXED_POINT, &sensor_dgain);
-        var_28 = (int16_t)sensor_dgain;
+        unsigned int dgain_register = 0;
+        clipped_log2 = ourISPdev->sensor->attr.sensor_ctrl.alloc_dgain(
+            gain_log2, TX_ISP_GAIN_FIXED_POINT, &dgain_register);
+        dgain_code = (int16_t)dgain_register;
     } else {
         /* No alloc_dgain: pass through unclipped */
-        gain_param = log_result;
+        clipped_log2 = gain_log2;
     }
 
     /* Convert clipped log2 back to linear */
-    v0_2 = tisp_math_exp2(gain_param, 0x10, 0x10);
+    gain_q16 = tisp_math_exp2(clipped_log2, 0x10, 0x10);
 
-    /* Write to sensor via set_digital_gain if available */
+    /* Latch the allocator's 16-bit dgain register code in the sensor state. */
     if (ourISPdev && ourISPdev->sensor) {
-        ourISPdev->sensor->attr.dgain = (uint32_t)(uint16_t)var_28;
+        ourISPdev->sensor->attr.dgain = (uint32_t)(uint16_t)dgain_code;
     }
 
     /* Return actual gain in Q10 */
-    final_gain = v0_2 >> 6;
+    final_gain = gain_q16 >> 6;
     pr_debug("tisp_set_sensor_digital_gain_short: actual=0x%x\n", final_gain);
     return final_gain;
 }

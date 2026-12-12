@@ -2192,30 +2192,30 @@ int frame_chan_event(void *priv, int event, void *data)
 }
 /* Review2 L14: internal, not exported. */
 
-/* system_reg_write_ae - EXACT Binary Ninja decompiled implementation */
-void system_reg_write_ae(u32 arg1, u32 arg2, u32 arg3)
-{
-    /* Binary Ninja decompiled code:
-     * if (arg1 == 1)
-     *     system_reg_write(0xa000, 1)
-     * else if (arg1 == 2)
-     *     system_reg_write(0xa800, 1)
-     * else if (arg1 == 3)
-     *     system_reg_write(0x1070, 1)
-     *
-     * return system_reg_write(arg2, arg3) __tailcall
-     */
+/*
+ * AE0/AE1 statistics and GIB window addresses, latched by the selector
+ * before the actual register write.
+ */
+#define T31_AE0_STATS_WINDOW 0xa000
+#define T31_AE1_STATS_WINDOW 0xa800
+#define T31_GIB_WINDOW       0x1070
 
-    if (arg1 == 1) {
-        system_reg_write(0xa000, 1);  /* Enable AE block 1 */
-    } else if (arg1 == 2) {
-        system_reg_write(0xa800, 1);  /* Enable AE block 2 */
-    } else if (arg1 == 3) {
-        system_reg_write(0x1070, 1);  /* Enable AE block 3 */
+/*
+ * system_reg_write_ae - write one AE/GIB register after latching its window.
+ * A selector of 1 or 2 latches the AE0/AE1 statistics window, selector 3 the
+ * GIB window; any other selector writes the register directly.
+ */
+void system_reg_write_ae(u32 ae_id, u32 reg, u32 value)
+{
+    if (ae_id == 1) {
+        system_reg_write(T31_AE0_STATS_WINDOW, 1);  /* Enable AE block 1 */
+    } else if (ae_id == 2) {
+        system_reg_write(T31_AE1_STATS_WINDOW, 1);  /* Enable AE block 2 */
+    } else if (ae_id == 3) {
+        system_reg_write(T31_GIB_WINDOW, 1);  /* Enable AE block 3 */
     }
 
-    /* Tailcall to system_reg_write with remaining args */
-    system_reg_write(arg2, arg3);
+    system_reg_write(reg, value);
 }
 
 /* system_reg_write_af - EXACT Binary Ninja decompiled implementation */
@@ -2401,79 +2401,79 @@ static int sensor_hw_reset_enable(void) {
     return 0;
 }
 
-/* OEM EXACT: sensor_alloc_analog_gain(gain, result_ptr)
- * Calls sensor's alloc_again(gain, 0x10, &out), stores (uint16_t)out at *result_ptr */
-static int sensor_alloc_analog_gain(int gain, void *arg2) {
-    unsigned int sensor_again = 0;
+/* OEM EXACT: sensor_alloc_analog_gain(gain, sensor_code_out)
+ * Calls sensor's alloc_again(gain, 0x10, &code), stores (uint16_t)code at *sensor_code_out */
+static int sensor_alloc_analog_gain(int gain, void *sensor_code_out) {
+    unsigned int sensor_code = 0;
     int ret = gain;
 
     if (ourISPdev && ourISPdev->sensor &&
         ourISPdev->sensor->attr.sensor_ctrl.alloc_again) {
-        ret = ourISPdev->sensor->attr.sensor_ctrl.alloc_again(gain, 0x10, &sensor_again);
+        ret = ourISPdev->sensor->attr.sensor_ctrl.alloc_again(gain, 0x10, &sensor_code);
     } else {
-        sensor_again = gain;
+        sensor_code = gain;
     }
-    if (arg2)
-        *(uint16_t *)arg2 = (uint16_t)sensor_again;
+    if (sensor_code_out)
+        *(uint16_t *)sensor_code_out = (uint16_t)sensor_code;
     return ret;
 }
 
-static int sensor_alloc_analog_gain_short(int gain, void *arg2) {
-    unsigned int sensor_again = 0;
+static int sensor_alloc_analog_gain_short(int gain, void *sensor_code_out) {
+    unsigned int sensor_code = 0;
     int ret = gain;
 
     if (ourISPdev && ourISPdev->sensor &&
         ourISPdev->sensor->attr.sensor_ctrl.alloc_again_short)
-        ret = ourISPdev->sensor->attr.sensor_ctrl.alloc_again_short(gain, 0x10, &sensor_again);
+        ret = ourISPdev->sensor->attr.sensor_ctrl.alloc_again_short(gain, 0x10, &sensor_code);
     else
-        sensor_again = gain;
-    if (arg2)
-        *(uint16_t *)((char *)arg2 + 0x0e) = (uint16_t)sensor_again;
+        sensor_code = gain;
+    if (sensor_code_out)   /* caller's short-exposure record: low halfword */
+        *(uint16_t *)((char *)sensor_code_out + 0x0e) = (uint16_t)sensor_code;
     return ret;
 }
 
-/* OEM EXACT: stores result at *(arg2 + 2) as uint16_t */
-static int sensor_alloc_digital_gain(int gain, void *arg2) {
-    unsigned int sensor_dgain = 0;
+/* OEM EXACT: sensor dgain allocator; caches the code at *(sensor_code_out + 2). */
+static int sensor_alloc_digital_gain(int gain, void *sensor_code_out) {
+    unsigned int sensor_code = 0;
     int ret = gain;
 
     if (ourISPdev && ourISPdev->sensor &&
         ourISPdev->sensor->attr.sensor_ctrl.alloc_dgain)
-        ret = ourISPdev->sensor->attr.sensor_ctrl.alloc_dgain(gain, 0x10, &sensor_dgain);
+        ret = ourISPdev->sensor->attr.sensor_ctrl.alloc_dgain(gain, 0x10, &sensor_code);
     else
-        sensor_dgain = gain;
-    if (arg2)
-        *(uint16_t *)((char *)arg2 + 2) = (uint16_t)sensor_dgain;
+        sensor_code = gain;
+    if (sensor_code_out)   /* caller's exposure record: dgain halfword */
+        *(uint16_t *)((char *)sensor_code_out + 2) = (uint16_t)sensor_code;
     return ret;
 }
 
-/* OEM EXACT: stores result at *(arg2 + 0x10) as uint16_t */
-static int sensor_alloc_integration_time(int time, void *arg2) {
-    unsigned int sensor_it = 0;
+/* OEM EXACT: caches the allocated long integration time in the caller's record. */
+static int sensor_alloc_integration_time(int time, void *sensor_time_out) {
+    unsigned int sensor_time = 0;
     int ret = time;
 
     if (ourISPdev && ourISPdev->sensor &&
         ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time) {
-        ret = ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time(time, 0, &sensor_it);
+        ret = ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time(time, 0, &sensor_time);
     } else {
-        sensor_it = time;
+        sensor_time = time;
     }
-    if (arg2)
-        *(uint16_t *)((char *)arg2 + 0x10) = (uint16_t)sensor_it;
+    if (sensor_time_out)   /* caller's exposure record: integration-time halfword */
+        *(uint16_t *)((char *)sensor_time_out + 0x10) = (uint16_t)sensor_time;
     return ret;
 }
 
-static int sensor_alloc_integration_time_short(int time, void *arg2) {
-    unsigned int sensor_it = 0;
+static int sensor_alloc_integration_time_short(int time, void *sensor_time_out) {
+    unsigned int sensor_time = 0;
     int ret = time;
 
     if (ourISPdev && ourISPdev->sensor &&
         ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time_short)
-        ret = ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time_short(time, 0, &sensor_it);
+        ret = ourISPdev->sensor->attr.sensor_ctrl.alloc_integration_time_short(time, 0, &sensor_time);
     else
-        sensor_it = time;
-    if (arg2)
-        *(uint16_t *)((char *)arg2 + 0x12) = (uint16_t)sensor_it;
+        sensor_time = time;
+    if (sensor_time_out)   /* caller's short-exposure record: time halfword */
+        *(uint16_t *)((char *)sensor_time_out + 0x12) = (uint16_t)sensor_time;
     return ret;
 }
 
@@ -8814,8 +8814,8 @@ static void tisp_set_sensor_integration_time_short(uint32_t integration_time)
     }
 }
 
-/* tisp_set_ae1_ag - Set AE analog gain */
-static void tisp_set_ae1_ag(uint32_t arg1, uint32_t arg2, uint32_t arg3, uint32_t arg4)
+/* tisp_set_ae1_ag - Set AE analog gain (the four arguments are unused by the OEM) */
+static void tisp_set_ae1_ag(uint32_t unused_a0, uint32_t unused_a1, uint32_t unused_a2, uint32_t unused_a3)
 {
     uint32_t gain_value;
     pr_debug("tisp_set_ae1_ag: Setting AE analog gain\n");
