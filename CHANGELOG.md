@@ -72,6 +72,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   - Unicorn (`tools/ko_emu/oracle_t40_g_ctrl.py`, every callee trapped, partial getter fills, 0xa5 stack): vendor e64d88e9 and b311092b vs ours 0 mismatches in 1240 cases each (31 vendor-equal ids incl. unknown ones, `t40_csc_unsafe=1`); the old body 48 mismatches in 320 cases; 8 of 8 source mutants fail the oracle.
   - Pinned + normalised compare, default and all-options builds: only `tx_isp_core_ops_g_ctrl` DIFFs (plus the 3 new static helpers), no new undefined symbol.
   - Guards: `tests/t40_g_ctrl_check.py --mutate` (6) and `t40_g_ctrl_oracle` (SKIP without T40_OEM_KO / T40_RECOVERED_O).
+## 2026-12-12: binary-oracle spec generator covers lifted code and more callee shapes (openimp #1291, #1411)
+
+- Tools only (tools/ko_emu), no driver behaviour change except a dead-code struct fix. `oracle_auto.py --machine` also proves lifted (status machine) functions of a unit against the vendor; the nightly passes it and books lifted + PROVEN functions in audit/delift/correct-unreadable.tsv.
+- specgen: ours-only void diagnostic hooks (`specgen_ours_nop.txt`, T41 heap/proc watchers) are a silent NOP on our side (spec `ONOP`); kernel math64 back ends (`__div64_32`, `div64_u64`, `div_u64`) run as exact HLE models; one-sided callee chains run to depth 6 / 64 functions (was 3 / 24); relocations parsed once per object (up to 4x faster).
+- oracle_auto: a function whose cases all fault on both sides is WEAK ("prefix only"), not PROVEN.
+- T23: `struct t23_core_device` gets the vendor's 0xd8..0xe7 gap (state at 0xe8, tx_isp_core_remove+0x424); the dead function's BUILD_BUG_ON had blocked the -fkeep-static-functions oracle build of tx_isp_t23_core (514 functions UNGEN NOOURS).
+- Generator census (`specgen_census.py`, specs generated, before -> after): T41 935 -> 996 (+281 lifted now run), T23 370 -> 819 (core unit 372 -> 804), T40 775 -> 791, T32 12 -> 12. First lifted T41 run (recovered.c, 382 functions): 13 PROVEN, 38 WEAK, 223 DEVIATION, 108 UNGEN. Self-test: tests/oracle_gen2_check.py (vendor == ours, 4 planted wrong functions die).
 
 ## 2026-12-12: T41 HLDC block initialised like the vendor; tisp_resume_all restores the saved list (openimp #1370)
 
