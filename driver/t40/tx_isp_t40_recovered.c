@@ -85880,118 +85880,118 @@ tisp_defog_init0x590:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000525fc origin=fragment_seed original=tisp_defog_deinit */
+/* Free one defog parameter block and clear its pointer (vendor: lw / beqz / jalr private_kfree / sw zero). */
+#define T40_DEFOG_FREE(slot) do { \
+        if (slot) { \
+            private_kfree((void *)(uintptr_t)(slot)); \
+            (slot) = 0; \
+        } \
+    } while (0)
 int32_t tisp_defog_deinit(uint32_t a0)
 {
-    uintptr_t *s0 = 0;
-    uintptr_t *v0 = 0;
-
-    if (a0 != 0) { goto tisp_defog_deinit0xa4; }
-
-    s0 = (uintptr_t *)&defog_main_tool_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&defog_main_tool_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&defog_main_tool_para)) = 0;
-
+    /* Vendor 0x5268c: channel 0 frees the main, any other channel the seco tool / soft / used / reg2 blocks.
+     * #1369: the lift cleared a word 17396 bytes behind defog_seco_reg2_para (the %lo of the symbol kept as an
+     * offset) instead of the pointer. */
+    if (a0 != 0) {
+        T40_DEFOG_FREE(defog_seco_tool_para);
+        T40_DEFOG_FREE(defog_seco_soft_para);
+        T40_DEFOG_FREE(defog_seco_used_para);
+        T40_DEFOG_FREE(defog_seco_reg2_para);
+    } else {
+        T40_DEFOG_FREE(defog_main_tool_para);
+        T40_DEFOG_FREE(defog_main_soft_para);
+        T40_DEFOG_FREE(defog_main_used_para);
+        T40_DEFOG_FREE(defog_main_reg2_para);
     }
-    s0 = (uintptr_t *)&defog_main_soft_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&defog_main_soft_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&defog_main_soft_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&defog_main_used_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&defog_main_used_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&defog_main_used_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&defog_main_reg2_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&defog_main_reg2_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&defog_main_reg2_para)) = 0;
-
-    }
-tisp_defog_deinit0x90:
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_defog_deinit0xa4:
-    s0 = (uintptr_t *)&defog_seco_tool_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&defog_seco_tool_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&defog_seco_tool_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&defog_seco_soft_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&defog_seco_soft_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&defog_seco_soft_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&defog_seco_used_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&defog_seco_used_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-        *(uint32_t *)((char *)((char *)&defog_seco_used_para)) = 0;
-
-    }
-    s0 = (uintptr_t *)&defog_seco_reg2_para;
-
-    a0 = *(uint32_t *)((char *)((char *)&defog_seco_reg2_para));
-
-    v0 = (uintptr_t *)&private_kfree;
-    if (a0 == 0) { goto tisp_defog_deinit0x90; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_kfree)(a0);
-
-    *(uint32_t *)((char *)s0 + 17396) = 0;
-    goto tisp_defog_deinit0x90;
-
     return 0;
 }
+#undef T40_DEFOG_FREE
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /*
  * Per-vinum defog WDR-enable fragment.  The lift bases its enable word on the
