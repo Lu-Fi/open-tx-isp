@@ -1,0 +1,87 @@
+s/uint32_t e = scale\[1\] \* evl\[k\] >> 7;/uint32_t e = scale[1] * evl[k] >> 6;/
+s/(fac\[k\] \* scale\[2\]) >> 14;/(fac[k] * scale[2]) >> 13;/
+s/evl\[k\] = e ? e : 1;/evl[k] = e;/
+s/atl\[k\] = a ? a : 1;/atl[k] = a;/
+s/if (scale\[0\] == 1) {/if (scale[0] != 0) {/
+s/\t\twmq\[k\] = wmq\[k + 1\];/\t\twmq[k] = wmq[k];/
+s/wmq\[14\] = wmean;/wmq[14] = 0;/
+s/^\t\t\tn = 15;$/\t\t\tn = 14;/
+s/num += (k + 1) \* wmq\[k\];/num += k * wmq[k];/
+s/ev_old = T23_AE_WORDS(oem_ae_ev_init_strict)\[0\] << sh;/ev_old = T23_AE_WORDS(oem_ae_ev_init_strict)[0];/
+s/^\t\t\tflag\[7\] = 0;/\t\t\tflag[7] = 2;/
+s/ev_mul = t23_fp_mult2_64(q, ev_old, ratio);/ev_mul = t23_fp_mult2_64(q, ev_old, ratio + 1);/
+s/if (ratio < tol\[0\] \&\& tol\[1\] < ratio)/if (ratio <= tol[0] \&\& tol[1] < ratio)/
+s/if (ratio < tol\[0\] \&\& tol\[1\] < ratio)/if (ratio < tol[0] \&\& tol[1] <= ratio)/
+s/if (mean < target - tol\[2\] || target + tol\[3\] < mean)/if (mean <= target - tol[2] || target + tol[3] < mean)/
+s/if (mean < target - tol\[2\] || target + tol\[3\] < mean)/if (mean < target - tol[2] || target + tol[3] <= mean)/
+s/if (flag\[5\] != 1) {/if (flag[5] != 0) {/
+s/^\tflag\[5\] = 0;/\tflag[5] = 2;/
+s/\t\tstable = stat1;/\t\tstable = 1;/
+s/uint32_t boost = dfk0 == 0 ? boost0 : boost1, f_hi, f_lo;/uint32_t boost = dfk0 == 1 ? boost0 : boost1, f_hi, f_lo;/
+s/if (dfk0 <= 1 \&\& (int32_t)boost > 0) {/if (dfk0 <= 2 \&\& (int32_t)boost > 0) {/
+s/if (dfk0 <= 1 \&\& (int32_t)boost > 0) {/if (dfk0 <= 1 \&\& boost > 0) {/
+s/\t\t\tif (step\[3\] < err)$/\t\t\tif (err < step[3])/
+s/f = one64 + t23_fp_mult3_64(q2, s64, err64, err64);/f = one64 + t23_fp_mult3_64(q2, s64, err64, s64);/
+s/if ((uint32_t)-step\[4\] < (uint32_t)-err)/if (step[4] < err)/
+s/(uint64_t)(one - err) << q);/(uint64_t)(one + err) << q);/
+s/f = one64 - t23_fp_mult2_64(q2, s64, err64);/f = one64 + t23_fp_mult2_64(q2, s64, err64);/
+s/if (f > one64 \&\& f < one64 + lim)/if (f >= one64 \&\& f < one64 + lim)/
+s/else if (f < one64 \&\& f > one64 - lim)/else if (f <= one64 \&\& f > one64 - lim)/
+s/ev_new = (x >> 32) || (uint32_t)x > one ? x : one;/ev_new = x ? x : one;/
+s/if (ev_new == ev_old \&\& flag\[6\] == 0 \&\& flag\[7\] != 0) {/if (ev_new == ev_old \&\& flag[7] != 0) {/
+s/^\tflag\[6\] = 0;/\tflag[6] = 3;/
+s/if (ctrls\[15\] > 1 || ctrls\[16\] > 1 || ctrls\[17\] > 1) {/if (ctrls[15] > 1 || ctrls[16] > 1) {/
+s/it = t23_ae_manual(it_min, ctrls\[3\], it_max);/it = t23_ae_manual(it_min, ctrls[3], it_min);/
+s/return lo < want ? (want < hi ? want : hi) : lo;/return want < hi ? want : hi;/
+s/\t\tif (m_it \&\& m_ag \&\& m_dg)$/\t\tif (m_it \&\& m_ag)/
+s/if (ev_new <= T23_M3(q, it << sh, ag, dg))/if (ev_new <= T23_M3(q, it, ag, dg))/
+s/dg = dg < dg_max ? dg : dg_max;/dg = dg;/
+s/ag = ag < ag_max ? ag : ag_max;/ag = ag_max;/
+s/it = x < it_max ? x : it_max;/it = x;/
+s/if (T23_M2(q, ag_max, dg_min) < r) {/if (T23_M2(q, ag_max, dg_max) < r) {/
+s/ag = (uint32_t)t23_fp_div_64(q, ev_new, T23_M2(q, it << sh, dg_min));/ag = (uint32_t)t23_fp_div_64(q, ev_new, T23_M2(q, it << sh, dg_max));/
+s/if (T23_M2(q, it_max << sh, dg_min) < r) {/if (T23_M2(q, it_max, dg_min) < r) {/
+s/it = (uint32_t)(t23_fp_div_64(q, ev_new, T23_M2(q, ag, dg_min)) >> q);/it = (uint32_t)t23_fp_div_64(q, ev_new, T23_M2(q, ag, dg_min));/
+s/uint32_t r = T23_DIV(q, (uint32_t)ev_new, dg);/uint32_t r = T23_DIV(q, (uint32_t)ev_new, ag);/
+s/it = (uint32_t)(t23_fp_div_64(q, ev_new, T23_M2(q, ag_min, dg)) >> q);/it = (uint32_t)(t23_fp_div_64(q, ev_new, T23_M2(q, ag_min, dg)) >> sh >> 1);/
+s/if (ev_new <= T23_M2(q, agdg, it_min << sh))/if (ev_new <= T23_M2(q, agdg, it_min))/
+s/it_top = T23_DIV(q, it_ref << sh, agdg);/it_top = T23_DIV(q, it_ref, agdg);/
+s/if (dfk0 == 0 || it_cap < lut\[0\] << sh) {/if (dfk0 == 0 || it_cap <= lut[0] << sh) {/
+s/\t\t\tif (tot <= it_cap) {/\t\t\tif (tot <= it_cap + one) {/
+s/if (it_top < (uint32_t)tot) {/if (it_top > (uint32_t)tot) {/
+s/if (agr < x) {/if (x < agr) {/
+s/dgq = T23_M2(q, agr, dgr) < x ? dgr : T23_DIV(q, x, agr);/dgq = T23_DIV(q, x, agr);/
+s/if (tot > T23_M2(q, it_cap, agr)) {/if (tot > T23_M2(q, it_cap, dgr)) {/
+s/if (t23_fp_mult3_64(q, it_cap, agr, dgr) < tot) {/if (t23_fp_mult3_64(q, it_cap, agr, agr) < tot) {/
+s/agq = (uint32_t)t23_fp_div_64(q, tot, it_cap);/agq = (uint32_t)t23_fp_div_64(q, tot, it_cap >> 1);/
+s/} else if (dfk0 != 1) {/} else if (dfk0 > 2) {/
+s/} else if (tot < (uint64_t)(lut\[0\] << sh)) {/} else if (tot < (uint64_t)(lut[1] << sh)) {/
+s/} else if (dfk1 == 1) {/} else if (dfk1 == 2) {/
+s/uint32_t r = T23_DIV(q, dfk2 << sh, target << sh);/uint32_t r = T23_DIV(q, dfk2 << sh, mean << sh);/
+s/\t\t\t\tif (flk < itq)$/\t\t\t\tif (itq < flk)/
+s/if (!((uint32_t)tot < itq)) {/if ((uint32_t)tot < itq) {/
+s/uint32_t node = T23_DIV(q, lut\[nodes\] << sh, it_min << sh);/uint32_t node = lut[nodes] << sh;/
+s/while ((20u << sh) + it_cap < node) {/while ((21u << sh) + it_cap < node) {/
+s/node = lut\[nodes\] << sh;\t/node = T23_DIV(q, lut[nodes] << sh, it_min << sh);\t/
+s/^\t\t\t\t\tnodes = 1;/\t\t\t\t\tnodes = 2;/
+s/if (tot < (uint64_t)(lut\[k\] << sh))/if (tot < (uint64_t)(lut[k + 1] << sh))/
+s/itq = lut\[k - 1\] << sh;/itq = lut[k] << sh;/
+s/\t\t\t\tif (dgr < dgq)$/\t\t\t\tif (dgq < dgr)/
+s/ag = T23_M2(q, agq, ag_min);/ag = T23_M2(q, agq, dg_min);/
+s/it = itq >> sh;/it = itq >> sh >> 1;/
+s/if (T23_M2(q, r0, th\[2\]) < r1 \&\& roi1 > 40)/if (T23_M2(q, r0, th[2]) < r1 \&\& roi1 >= 40)/
+s/mode = roi0 > 40;/mode = roi0 >= 40;/
+s/if (p4 < tail_lo) {/if (p4 <= tail_lo) {/
+s/} else if (p2 < tail_hi) {/} else if (p2 <= tail_hi) {/
+s/mode = T23_M2(q, r1, th\[1\]) < r0;/mode = T23_M2(q, r1, th[0]) < r0;/
+s/cnt = sat ? stat4 + (stat4 < 255) : 0;/cnt = sat ? stat4 + 1 : 0;/
+s/if (cnt == hold)/if (cnt >= hold)/
+s/return (uint64_t)cnt << 32 | arg\[6\];/return arg[6];/
+s/if (!stable \&\& stat1 != 1) {/if (!stable) {/
+s/^\tif (tune == 1)$/\tif (tune == 0)/
+s/^\tif (stat1 == 1)$/\tif (stat1 == 2)/
+s/T23_AE_WORDS(oem__ae_ev)\[1\] = (uint32_t)(ev_new >> 32);/T23_AE_WORDS(oem__ae_ev)[1] = 0;/
+s/ev_old = t23_fp_mult3_64(q, res\[1\], res\[2\], (uint64_t)res\[0\] << q);/ev_old = t23_fp_mult3_64(q, res[1], res[2], (uint64_t)(res[0] << sh));/
+s/x = t23_fp_mult2_64(q2, f, ev_old << q) >> q;/x = t23_fp_mult2_64(q2, f, ev_old << q) >> sh >> 1;/
+s/\t\t\tstk\[5\] = one;/\t\t\tstk[5] = q;/
+s/t23_ae_speed_tune(arg\[40\], /t23_ae_speed_tune(arg[39], /
