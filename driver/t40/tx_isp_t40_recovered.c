@@ -60736,67 +60736,50 @@ int64_t tisp_ae_main_init(uint32_t a0, uint32_t a1)
     uint8_t local_10[420] = {0};
     uint8_t local_1b4[152] = {0};
     uint32_t local_250 = 0;
-    uint32_t ra = 0;
-    uint32_t s3 = 0;
-    uint32_t s4 = 0;
-    uintptr_t *v0 = 0;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    void *mem = 0;
     uintptr_t v1 = 0;
-
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK entry a0=%u a1=%u\n", a0, a1);
-
-    s4 = a0;
-    s3 = a1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(17772);
-
-    *(uint32_t *)((char *)&stMainAeInter) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(4160);
-
-    *(uint32_t *)((char *)&stMainAeOuter) = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(612);
-
-    *(uint32_t *)((char *)((char *)&aeShowPar)) = v0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&stMainAeOuter))), 0, 4);
-
-    v0 = (uintptr_t *)memcpy((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&stMainAeInter))), stMainAeInterOri, 17772); /* OEM seeds from .data+0x5d3c, not .data base */
-
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)(*(uint32_t *)((char *)((char *)&aeShowPar))), 0, 612);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_params_transmit)(&pstMainAeOri, 0);
-
-    *(uint16_t *)((char *)(*(uint32_t *)((char *)&pstMainAeOri + 60)) + 0) = s4;
-    s4 = 37748736;
-    *(uint16_t *)((char *)(*(uint32_t *)((char *)&pstMainAeOri + 60)) + 2) = s3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(10864, 37748736 + 192);
-
-    *(uint32_t *)((char *)((char *)&fliker_info)) = v0;
-    v0 = (uintptr_t *)memset((void *)(uintptr_t)v0, 0, 10864);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(16, (uintptr_t)s4 | 192);
-
-    *(uint32_t *)((char *)((char *)&fliker_para)) = v0;
-    *(uint32_t *)((char *)v0 + 12) = 5;
-    *(uint32_t *)((char *)v0 + 8) = 14;
-    *(uint32_t *)((char *)v0 + 0) = 30;
-    *(uint32_t *)((char *)v0 + 4) = 30;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ae_params_refresh)(&pstMainAeOri, 0, (*(uint32_t *)((char *)((char *)&tparamsN))) + 128);
-
+    width = a0;
+    height = a1;
+    mem = (void *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(17772);   /* private_vmalloc(size) */
+    *(uint32_t *)&stMainAeInter = (uint32_t)(uintptr_t)mem;
+    mem = (void *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(4160);   /* private_vmalloc(size) */
+    *(uint32_t *)&stMainAeOuter = (uint32_t)(uintptr_t)mem;
+    mem = (void *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(612);   /* private_vmalloc(size) */
+    *(uint32_t *)&aeShowPar = (uint32_t)(uintptr_t)mem;
+    memset((void *)(uintptr_t)*(uint32_t *)&stMainAeOuter, 0, 4);
+    memcpy((void *)(uintptr_t)*(uint32_t *)&stMainAeInter, stMainAeInterOri, 17772); /* OEM seeds from .data+0x5d3c, not .data base */
+    memset((void *)(uintptr_t)*(uint32_t *)&aeShowPar, 0, 612);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_params_transmit)((uintptr_t)&pstMainAeOri, 0);
+    /* sensor size into the AE context (word at offset 60 -> u16 width, height) */
+    *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)&pstMainAeOri + 60) + 0) = width;
+    *(uint16_t *)(uintptr_t)(*(uint32_t *)((char *)&pstMainAeOri + 60) + 2) = height;
+    /* 0x24000c0 = GFP flags of the OEM kmalloc calls */
+    mem = (void *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(10864, 0x2400000 + 192);
+    *(uint32_t *)&fliker_info = (uint32_t)(uintptr_t)mem;
+    memset(mem, 0, 10864);
+    mem = (void *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_kmalloc)(16, 0x2400000 | 192);
+    *(uint32_t *)&fliker_para = (uint32_t)(uintptr_t)mem;
+    ((uint32_t *)mem)[3] = 5;
+    ((uint32_t *)mem)[2] = 14;
+    ((uint32_t *)mem)[0] = 30;
+    ((uint32_t *)mem)[1] = 30;
+    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_ae_params_refresh)(&pstMainAeOri, 0, (*(uint32_t *)((char *)((char *)&tparamsN))) + 128);
     /* #agg54: OEM tisp_ae_main_init copies tisp_par_info+0 (152 bytes) to sp+436 and sensor_ctrl_main+4 (420 bytes)
      * to sp+16 byte by byte (lbu/sb loop, addiu v0,v0,1; SDK 1.3.1). Both copies are write-only stack scratch.
      * The lift kept v0 as uintptr_t *, so the counter stepped by 4 and only every 4th byte was copied. */
     memcpy(local_1b4, (const uint8_t *)&tisp_par_info + 0, sizeof(local_1b4));
     memcpy(local_10, (const uint8_t *)&sensor_ctrl_main + 4, sizeof(local_10));
-
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK c1 sensor_inform\n");
-    v0 = (uintptr_t *)(uintptr_t)tisp_ae_sensor_inform(0, (uintptr_t)&pstMainAeOri, (uintptr_t)&tisp_ae_main_ctrls);
-
+    tisp_ae_sensor_inform(0, (uintptr_t)&pstMainAeOri, (uintptr_t)&tisp_ae_main_ctrls);
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK c2 deflicker_expt\n");
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_deflicker_expt)(0, &pstMainAeOri);
-
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_deflicker_expt)(0, &pstMainAeOri);
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK c3 init_par_calc\n");
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_init_par_calc)(0, &pstMainAeOri);
-
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_init_par_calc)(0, &pstMainAeOri);
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK c4 par_calc\n");
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_par_calc)(0, &pstMainAeOri);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_par_calc)(0, &pstMainAeOri);
     {   /* T40-AE-EVLIST-DIAG */
         const unsigned char *c = (const unsigned char *)&pstMainAeOri;
         unsigned int k;
@@ -60808,11 +60791,9 @@ int64_t tisp_ae_main_init(uint32_t a0, uint32_t a1)
                 printk(KERN_INFO "tx_isp_t40_recovered: AEEVLIST ctx+%u=%p (not a kernel ptr)\n", k, (void *)t);
         }
     }
-
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK c5 set_hardware_param\n");
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_set_hardware_param)(&pstMainAeOri, 0);
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ae_set_hardware_param)(&pstMainAeOri, 0);
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK c5done\n");
-
     v1 = *(uint32_t *)((char *)&pstMainAeOri + 288);
     v1 = v1 ? ((*(uint8_t *)((char *)v1 + 20)) + 1) : 1;
     /* T40-LAYOUT: removed byte writes to tx_isp_core_platform_device + 0x189/0x18a (inside the registered
@@ -60820,10 +60801,8 @@ int64_t tisp_ae_main_init(uint32_t a0, uint32_t a1)
      * next unregister/register oops (QEMU: BUG in kfree from dev_set_name on the 2nd insmod). */
     (void)v1;
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK pre-register (about to system_irq_func_set 4)\n");
-    v0 = (uintptr_t *)(uintptr_t)system_irq_func_set(5, (int32_t)(uintptr_t)&tisp_ae_main_interrupt_hist);
-
-    v0 = (uintptr_t *)(uintptr_t)system_irq_func_set(4, (int32_t)(uintptr_t)&tisp_ae_main_interrupt_static);
-
+    system_irq_func_set(5, (int32_t)(uintptr_t)&tisp_ae_main_interrupt_hist);
+    system_irq_func_set(4, (int32_t)(uintptr_t)&tisp_ae_main_interrupt_static);
     /* T40-DROP-OEM-AE: the OEM registers tisp_ae_main_process as event 1 here.  The lifted OEM AE was
      * never usable (oops in tisp_ae_long_tune2) and is removed; exposure is the frame-3A AE (ae_soft_*).
      * #82: event 1 = the open AE pass on the hardware statistics (OEM tune2 / alloc translations). */
@@ -60832,17 +60811,38 @@ int64_t tisp_ae_main_init(uint32_t a0, uint32_t a1)
     mutex_unlock(&t40_ae_pass_mutex);
     tisp_event_set_cb(0, 1, (int32_t)(uintptr_t)&t40_ae_main_process_open);
     printk(KERN_INFO "tx_isp_t40_recovered: AECHK registered irq_func_cb[4] OK\n");
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_lock_init)(&main_slock);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_lock_init)(&main_slock_hist);
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_lock_init)(&main_slock);
+    ((uintptr_t (*)(uintptr_t))(uintptr_t)private_spin_lock_init)(&main_slock_hist);
+    return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023e00 origin=fragment_seed original=tisp_ae_sec_init */
 int64_t tisp_ae_sec_init(uint32_t a0, uint32_t a1)
