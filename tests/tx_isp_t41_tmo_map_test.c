@@ -126,7 +126,7 @@ int main(void)
 	assert(output[5*375+162] == output[5*375+186]);
 	/* Rejection is atomic, including invalid values late in each buffer. */
 	memset(output, 0x5a, sizeof(output));
-	params[0x1739] = 2;
+	params[0x1739] = 3;
 	assert(t41_tmo_map(params, sizeof(params), 8, sums, counts, history, 0, output));
 	params[0x1739] = 0;
 	params[0x3a7+374] = 15;

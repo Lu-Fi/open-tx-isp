@@ -16,12 +16,166 @@
 #define T41_TMO_BINS 10U
 #define T41_TMO_SAMPLES (T41_TMO_TILES * T41_TMO_BINS)
 
+/*
+ * Kernel selection of stock tisp_tmo_fpga (tx-isp-t41.ko 4bf4e6fb 0x68990..
+ * 0x6902c, the scalar part before the MXU3 filter; openimp #1268).  The
+ * filter always reads the per-tile spatial / range kernel tables at
+ * p[0x230 + tile] / p[0x3a7 + tile]; the mode byte p[0x1739] only decides how
+ * they are filled first, in place:
+ *  - mode 2: per inner tile (rows 1..13, cols 1..23) from its histogram:
+ *    share of bins 0..6 and of bins 8..9 (percent), the number of bins with
+ *    more than 150 pixels, the mean luma (Q12) and the sum of the absolute
+ *    count differences to the 3x3 neighbourhood (>> 6), each mapped through
+ *    a piecewise-linear table of the bin; the border rows / columns copy the
+ *    next inner row / column;
+ *  - mode 1: every tile gets the constant kernels p[0x173b] / p[0x173a];
+ *  - any other mode: the tables are left as the bin holds them.
+ * tisp_tmo_interplate is a signed (x1 - x0) division, as stock.  Not
+ * defined by stock and not modelled: a value inside the range of a
+ * non-monotonic table that hits no segment (stock keeps a stale register;
+ * here the last value of that table), x1 == x0 (stock divides by 0; here
+ * y0) and a zero histogram total (stock divides by 0; here both shares 0).
+ */
+static inline int t41_tmo_lerp(int x0, int x1, int y0, int y1, int x)
+{
+	int dx = x1 - x0;
+
+	if (!dx)
+		return y0;	/* vendor: div by 0, unpredictable */
+	return (dx * y0 + (y1 - y0) * (x - x0) + (dx >> 1)) / dx;
+}
+
+/* 3-point table: below t[0] -> v[0]; t[0] <= x < t[1] and t[1] <= x < t[2] interpolate; else v[2] */
+static inline unsigned int t41_tmo_sel3(const unsigned char *t, const unsigned char *v, unsigned int x)
+{
+	if (x < t[0])
+		return v[0];
+	if (x < t[1])
+		return (unsigned int)t41_tmo_lerp(t[0], t[1], v[0], v[1], (int)x) & 0xff;
+	if (x < t[2])
+		return (unsigned int)t41_tmo_lerp(t[1], t[2], v[1], v[2], (int)x) & 0xff;
+	return v[2];
+}
+
+static inline void t41_tmo_select_kernels(unsigned char *p, unsigned int shift,
+		const unsigned int *sums, const unsigned int *counts)
+{
+	unsigned int row, col, i, nb = 0, k5 = 0;
+
+	if (p[0x1739] == 1) {
+		for (i = 0; i < T41_TMO_TILES; ++i) {
+			p[0x230 + i] = p[0x173b];
+			p[0x3a7 + i] = p[0x173a];
+		}
+		return;
+	}
+	if (p[0x1739] != 2)
+		return;
+	for (row = 1; row < T41_TMO_ROWS - 1; ++row) {
+		for (col = 1; col < T41_TMO_COLS - 1; ++col) {
+			unsigned int tile = row * T41_TMO_COLS + col;
+			const unsigned int *c = counts + tile * T41_TMO_BINS;
+			const unsigned int *sm = sums + tile * T41_TMO_BINS;
+			unsigned int lum = 0, diff = 0, lo = 0, hi = 0, total;
+			unsigned int pct_lo = 0, pct_hi = 0, k1, k2, k4;
+			unsigned int bin, n = 0;
+			int dy, dx;
+
+			for (bin = 0; bin < T41_TMO_BINS; ++bin) {
+				unsigned int v = c[bin], v16 = v & 0xffff;
+
+				lum += (bin * 819U * v + (sm[bin] << 9)) >> shift;
+				if (v16 > 150)
+					n = (n + 1) & 0xff;
+				for (dy = -1; dy <= 1; ++dy)
+					for (dx = -1; dx <= 1; ++dx) {
+						unsigned int o = counts[(tile + dy * (int)T41_TMO_COLS + dx) *
+									T41_TMO_BINS + bin] & 0xffff;
+
+						diff += (o > v16 ? o - v16 : v16 - o) & 0xffff;
+					}
+				if (bin <= 6)
+					lo += v16;
+				else if (bin >= 8)
+					hi += v16;
+			}
+			lum >>= 12;
+			diff >>= 6;
+			lo &= 0xffff;
+			hi &= 0xffff;
+			total = (lo + hi + (c[7] & 0xffff)) & 0xffff;
+			if (total) {
+				pct_lo = lo * 100 / total;
+				pct_hi = hi * 100 / total;
+			}
+			k1 = t41_tmo_sel3(p + 0x1717, p + 0x171d, pct_lo & 0xff);
+			k2 = t41_tmo_sel3(p + 0x171a, p + 0x1720, pct_hi & 0xff);
+			/* bright-bin count: two segments, every matching segment interpolates */
+			if (n < p[0x1723]) {
+				nb = p[0x172b];
+			} else if (n >= p[0x1725]) {
+				nb = p[0x172d];
+			} else {
+				for (i = 0; i < 2; ++i)
+					if (p[0x1723 + i] <= n && n < p[0x1724 + i])
+						nb = (unsigned int)t41_tmo_lerp(p[0x1723 + i], p[0x1724 + i],
+								p[0x172b + i], p[0x172c + i], (int)n) & 0xff;
+			}
+			/* luma: x <= t0 -> v0, t0 < x <= t1 / t1 < x <= t2 interpolate, else v2 */
+			if (lum <= p[0x1733])
+				k4 = p[0x1736];
+			else if (lum <= p[0x1734])
+				k4 = (unsigned int)t41_tmo_lerp(p[0x1733], p[0x1734], p[0x1736], p[0x1737], (int)lum) & 0xff;
+			else if (lum <= p[0x1735])
+				k4 = (unsigned int)t41_tmo_lerp(p[0x1734], p[0x1735], p[0x1737], p[0x1738], (int)lum) & 0xff;
+			else
+				k4 = p[0x1738];
+			/* neighbourhood difference: 8-point u16 table, values Q6 (x & 0x3fff) */
+			{
+				const unsigned char *tx = p + 0x1508, *ty = p + 0x1518;
+#define T41_TMO_U16(b, k) ((unsigned int)(b)[2 * (k)] | (unsigned int)(b)[2 * (k) + 1] << 8)
+				if (diff < T41_TMO_U16(tx, 0)) {
+					k5 = (T41_TMO_U16(ty, 0) & 0x3fff) >> 6;
+				} else if (diff >= T41_TMO_U16(tx, 7)) {
+					k5 = (T41_TMO_U16(ty, 7) & 0x3fff) >> 6;
+				} else {
+					for (i = 0; i < 7; ++i)
+						if (T41_TMO_U16(tx, i) <= diff && diff < T41_TMO_U16(tx, i + 1))
+							k5 = (unsigned int)((t41_tmo_lerp((int)T41_TMO_U16(tx, i),
+								(int)T41_TMO_U16(tx, i + 1), (int)T41_TMO_U16(ty, i),
+								(int)T41_TMO_U16(ty, i + 1), (int)diff) + 0x20) / 0x40) & 0xff;
+				}
+#undef T41_TMO_U16
+			}
+			p[0x230 + tile] = (unsigned char)k5;
+			p[0x3a7 + tile] = (unsigned char)((p[0x1715] * nb + p[0x1714] * ((k1 + k2 + 8) >> 4) +
+							   p[0x1716] * k4 + 8) >> 4);
+		}
+	}
+	for (i = 0; i < T41_TMO_COLS; ++i) {
+		unsigned char *q = p + 0x230 + i;
+
+		q[0] = q[0x19];
+		q[0x177] = q[0x190];
+		q[0x15e] = q[0x145];
+		q[0x2d5] = q[0x2bc];
+	}
+	for (i = 0; i < T41_TMO_ROWS; ++i) {
+		unsigned char *q = p + 0x230 + i * T41_TMO_COLS;
+
+		q[0] = q[1];
+		q[0x177] = q[0x178];
+		q[0x18] = q[0x17];
+		q[0x18f] = q[0x18e];
+	}
+}
+
 /* ISA-scalar translation of the H20250310a local histogram filter. Input
  * is tile-major, output is bin-major. All Q shifts, lane-width truncations,
  * zero padding and temporal rounding are deliberate. No sensor identity or
  * captured output is involved. Callers own serialization / complete frames.
- * Modes 0/1 select spatial/range kernels from calibration; mode 2's separate
- * adaptive kernel selector is not yet recovered and is rejected explicitly.
+ * Modes 0/1 select spatial/range kernels from calibration; mode 2 uses the
+ * tables t41_tmo_select_kernels() filled (stock tisp_tmo_fpga, #1268).
  */
 static inline int t41_tmo_map(const unsigned char *p, unsigned int bytes,
 		unsigned int shift, const unsigned int *sums,
@@ -31,10 +185,10 @@ static inline int t41_tmo_map(const unsigned char *p, unsigned int bytes,
 	unsigned int tile, bin, radius, mode;
 	if (!p || bytes != T41_TMO_PARAM_BYTES || !sums || !counts ||
 	    !previous || !out || out == sums || out == counts ||
-	    shift > 9 || p[0x1742] > 4 || p[0x1739] > 1 || p[0x173c] > 1)
+	    shift > 9 || p[0x1742] > 4 || p[0x1739] > 2 || p[0x173c] > 1)
 		return -1;
 	radius = p[0x1742];
-	mode = p[0x1739];
+	mode = p[0x1739] == 1;	/* 2: tables filled by t41_tmo_select_kernels (#1268) */
 	if (mode == 1 && (p[0x173b] > 10 || p[0x173a] > 14))
 		return -1;
 	for (tile = 0; tile < T41_TMO_TILES; ++tile) {
@@ -164,10 +318,10 @@ static inline int t41_tmo_map_fast(const unsigned char *p, unsigned int bytes,
 	unsigned int tile, bin, radius, mode, extra, a, ay, x, y, k;
 	if (!p || bytes != T41_TMO_PARAM_BYTES || !sums || !counts ||
 	    !previous || !out || out == sums || out == counts || !ws ||
-	    shift > 9 || p[0x1742] > 4 || p[0x1739] > 1 || p[0x173c] > 1)
+	    shift > 9 || p[0x1742] > 4 || p[0x1739] > 2 || p[0x173c] > 1)
 		return -1;
 	radius = p[0x1742];
-	mode = p[0x1739];
+	mode = p[0x1739] == 1;	/* 2: tables filled by t41_tmo_select_kernels (#1268) */
 	extra = radius == 4 ? 2 : 0;
 	if (mode == 1 && (p[0x173b] > 10 || p[0x173a] > 14))
 		return -1;

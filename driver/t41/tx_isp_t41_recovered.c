@@ -4580,7 +4580,7 @@ static const unsigned char __attribute__((aligned(4))) t41_ro_msca_normalized_10
     0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
     0x05, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00,
 };
-static const unsigned char __attribute__((aligned(4))) t41_ro_tmo_fpga_11932[20] = {
+static const unsigned char __attribute__((aligned(4), used)) t41_ro_tmo_fpga_11932[20] = {
     0x00, 0x00, 0x9a, 0x01, 0x33, 0x03, 0xcd, 0x04, 0x66, 0x06, 0x00, 0x08, 0x99, 0x09, 0x33, 0x0b,
     0xcc, 0x0c, 0x66, 0x0e,
 };
@@ -5196,7 +5196,8 @@ static unsigned char __attribute__((aligned(4))) CSC_BT601_FULL[92] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0xff, 0x00, 0xff, 0x00, 0x00, 
 };
 static int32_t tmo_count;
-static unsigned char __attribute__((aligned(4))) fstFrameFlag[14] = {
+/* own section (#1268): read by tisp_tmo_fpga now; keeps the .data layout of the other objects */
+static unsigned char __attribute__((aligned(4), section(".data..t41_1268"))) fstFrameFlag[14] = {
     0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 };
 static int32_t irq_count;
@@ -102209,34 +102210,45 @@ int32_t tisp_tmo_interplate(uint32_t x0, uint32_t x1, uint32_t y0, uint32_t y1, 
 }
 
 /*
- * OEM: tisp_tmo_fpga.  Incomplete recovery (openimp #1268): only the entry
- * of the OEM function is left - scratch clear, copy of the 20-byte rodata
- * table and the first row of ten zone pixel counts.  The zone loops and the
- * curve interpolation are not recovered (the running path is t41_tmo_frame).
- * The objects are real arrays now (vendor: 81-byte scratch, 20-byte table,
- * ten 16-bit counts); the lift made them one-word locals, so the clear and
- * the copy ran over the saved registers and one call returned to address 0.
+ * OEM: tisp_tmo_fpga (stock tx-isp-t41.ko 4bf4e6fb 0x68990, openimp #1268):
+ * kernel tables for mode 1 / 2 (t41_tmo_select_kernels, Unicorn oracle
+ * oracle_t41_tmo_select_1268.py), then the local histogram filter
+ * (t41_tmo_map, the scalar translation of the stock MXU3 filter) from
+ * statYSum / statYNum into statYOut with the temporal blend on
+ * statYNumLast, and statYOut copied to statYNumLast (15000 bytes), as stock.
+ * The filter needs the fixed 15 x 25 tile layout with 4 padding tiles; on
+ * another geometry or out-of-range tuning the map is not changed (stock
+ * reads past its kernel tables there).  Runs only with
+ * t41_safe_tuning_events=0 (tisp_tmo_process); the default path is
+ * t41_tmo_frame.
  */
 int32_t tisp_tmo_fpga(uint32_t channel)
 {
-    uint8_t scratch[81];
-    uint8_t table[20];
-    uint16_t row_counts[10];
-    const uint8_t *params;
-    uint32_t counts_addr;
-    uint16_t zone;
+    uint8_t *info, *params, *geometry;
+    uint32_t *sums, *counts, *out, *previous;
 
-    params = (const uint8_t *)(uintptr_t)*(uint32_t *)(uintptr_t)tmo_info[channel];
-    memset(scratch, 0, sizeof(scratch));
-    memcpy(table, t41_ro_tmo_fpga_11932, sizeof(table));	/* #1169: stock .rodata+11932 */
-
-    if (params[5945] == 2) {
-        counts_addr = statYNum + 1040;
-        for (zone = 0; zone != 10; zone++)
-            row_counts[zone] = *(const uint32_t *)(uintptr_t)(counts_addr + ((uint32_t)zone << 2));
+    info = (uint8_t *)(uintptr_t)tmo_info[channel];
+    if (!t41_kernel_data_ptr(info))
+        return 0;
+    params = (uint8_t *)(uintptr_t)*(uint32_t *)(void *)(info + 0);
+    geometry = (uint8_t *)(uintptr_t)*(uint32_t *)(void *)(info + 12);
+    out = (uint32_t *)(uintptr_t)statYOut;
+    previous = (uint32_t *)(uintptr_t)statYNumLast;
+    sums = (uint32_t *)(uintptr_t)statYSum;
+    counts = (uint32_t *)(uintptr_t)statYNum;
+    if (!t41_kernel_data_ptr(params) || !t41_kernel_data_ptr(geometry) ||
+        !t41_kernel_data_ptr(sums) || !t41_kernel_data_ptr(counts) ||
+        !t41_kernel_data_ptr(out) || !t41_kernel_data_ptr(previous))
+        return 0;
+    if (t41_tmo_le16(geometry) == T41_TMO_TILES && geometry[12] == T41_TMO_ROWS &&
+        geometry[13] == T41_TMO_COLS && geometry[15] == 4 &&
+        geometry[20] == T41_TMO_ROWS + 4 && geometry[21] == T41_TMO_COLS + 4 &&
+        geometry[22] <= 9) {
+        t41_tmo_select_kernels(params, geometry[22], sums, counts);
+        (void)t41_tmo_map(params, T41_TMO_PARAM_BYTES, geometry[22], sums, counts,
+                          previous, fstFrameFlag[0] != 0, out);
     }
-    (void)row_counts;
-
+    memcpy(previous, out, T41_TMO_SAMPLES * sizeof(*out));
     return 0;
 }
 
@@ -102755,6 +102767,8 @@ static int t41_tmo_frame(uint32_t ev, uint32_t gain, uint32_t sequence)
             t41_tmo_map_tick = 0;
             int used;
 
+            /* stock tisp_tmo_fpga: mode 1 / 2 fill the kernel tables first (#1268) */
+            t41_tmo_select_kernels(params, shift, sums, counts);
             T41_LS_TIME(T41_WT_TMO_MAP,
                 ret = t41_tmo_map_run(READ_ONCE(t41_tmo_map_impl), params,
                                       shift, sums, counts, previous,
@@ -102799,6 +102813,8 @@ static int t41_tmo_frame(uint32_t ev, uint32_t gain, uint32_t sequence)
     t41_tmo_state.first = 0;
     return t41_top_restore_bypass(BIT(22));
 }
+
+
 
 static void t41_tmo_exposure(uint32_t integration, uint32_t gain)
 {
@@ -102991,11 +103007,10 @@ int32_t tisp_tmo_process(uint32_t channel)
     uint8_t *runtime;
 
 #ifdef REGTRACE_KERNEL_TREE_BUILD
-    /* The recovered FPGA stage derives its controls from an incomplete
-     * cold-boot statistics history and immediately overwrites the matched
-     * profile with zeros.  Callback registration normally suppresses this
-     * event, but retain the guard at the writer itself so an alternate event
-     * route cannot silently undo the fail-safe stream-start transaction. */
+    /* The default TMO path is t41_tmo_frame.  With t41_safe_tuning_events=0
+     * the stock event 17 route runs tisp_tmo_fpga (kernel selection + map,
+     * re-recovered for #1268); the guard keeps the default path the only
+     * writer otherwise. */
     if (t41_safe_tuning_events)
         return 0;
 #endif

@@ -57,7 +57,7 @@ static inline void t41_tmo_mxu3_terms(const unsigned char *p,
 				      struct t41_tmo_mxu3_scratch *ws)
 {
 	unsigned char key[sizeof(ws->key)];
-	unsigned int radius = p[0x1742], mode = p[0x1739], chunk;
+	unsigned int radius = p[0x1742], mode = p[0x1739] == 1, chunk;
 
 	key[0] = mode;
 	key[1] = radius;
@@ -109,10 +109,10 @@ static inline int t41_tmo_map_mxu3(const unsigned char *p, unsigned int bytes,
 	unsigned int tile, bin, radius, mode, extra, x, y, chunk;
 	if (!p || bytes != T41_TMO_PARAM_BYTES || !sums || !counts ||
 	    !previous || !out || out == sums || out == counts || !ws ||
-	    shift > 9 || p[0x1742] > 4 || p[0x1739] > 1 || p[0x173c] > 1)
+	    shift > 9 || p[0x1742] > 4 || p[0x1739] > 2 || p[0x173c] > 1)
 		return -1;
 	radius = p[0x1742];
-	mode = p[0x1739];
+	mode = p[0x1739] == 1;	/* 2: tables filled by t41_tmo_select_kernels (#1268) */
 	extra = radius == 4 ? 2 : 0;
 	if (mode == 1 && (p[0x173b] > 10 || p[0x173a] > 14))
 		return -1;
