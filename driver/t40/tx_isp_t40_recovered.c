@@ -47878,110 +47878,110 @@ fs_core_ops_ioctl0x12c:
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010464 origin=fragment_seed original=fs_slake_module */
 int32_t fs_slake_module(uintptr_t a0)
 {
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uintptr_t a1 = 0;
-    uint32_t ra = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uint32_t s5 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    /* Vendor 0x104f4: stop the frame source.  fs: offset 276 channel array (900 bytes each), 280 channel
+     * count, 284 state (1 = slaked).  Channel: offset 40 misc device registered, 44 vb2 queue (536 its buffer
+     * count), 740 state (4 = streaming, 1 = slaked).  A NULL or error pointer is -EINVAL like the vendor
+     * (#1366: the lift returned 0 there). */
+    uint8_t *fs = (uint8_t *)a0, *chan;
+    int32_t i;
 
-    v0 = -22;
-    if (a0 == 0) { goto fs_slake_module0x100; }
-
-    v1 = a0 < -4095;
-
-    if (v1 == 0) { goto fs_slake_module0x100; }
-
-    a1 = *(uint32_t *)((char *)a0 + 284);
-    v1 = 1;
-
-    v0 = 0;
-    if (a1 == v1) { goto fs_slake_module0x100; }
-
-    s4 = 65536;
-    s3 = 65536;
-
-    local_28 = s5;
-    local_1c = s2;
-    local_18 = s1;
-    local_2c = ra;
-    local_14 = s0;
-    s1 = a0;
-    s2 = 0;
-    s3 = s3 - 2864;
-    s4 = s4 - 9164;
-    s5 = (uintptr_t)&private_misc_deregister;
-
-fs_slake_module0x60:
-    v0 = *(uint32_t *)((char *)s1 + 280);
-    v0 = s2 < v0;
-
-    s0 = 900;
-    if (v0 != 0) { goto fs_slake_module0xa0; }
-
-    v0 = 1;
-
-    *(uint32_t *)((char *)s1 + 284) = v0;
-    ra = local_2c;
-    s5 = local_28;
-    s4 = local_24;
-    s3 = local_20;
-    s2 = local_1c;
-    s1 = local_18;
-    s0 = local_14;
-    v0 = 0;
-
-    return (int32_t)v0;
-
-fs_slake_module0xa0:
-    v1 = (uintptr_t)s2 * (uintptr_t)s0;
-
-    v0 = *(uint32_t *)((char *)s1 + 276);
-    s0 = (uintptr_t)v1 + (uintptr_t)v0;
-    v1 = *(uint32_t *)((char *)s0 + 740);
-    v0 = 4;
-
-    if (LIFT_LIKELY(v1 == v0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__frame_channel_vb2_streamoff)(s0, *(uint32_t *)((char *)(s0) + 44));
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)__vb2_queue_free)(s0 + 44, *(uint32_t *)((char *)(s0) + 536));
-
+    if (!fs)
+        return -EINVAL;
+    if (!((uintptr_t)fs < (uintptr_t)-4095))
+        return -EINVAL;
+    if (*(uint32_t *)(fs + 284) == 1)
+        return 0;
+    for (i = 0; i < *(int32_t *)(fs + 280); i++) {
+        chan = (uint8_t *)(uintptr_t)(i * 900 + *(uint32_t *)(fs + 276));
+        if (*(uint32_t *)(chan + 740) == 4) {
+            __frame_channel_vb2_streamoff((uintptr_t)chan, *(uint32_t *)(chan + 44));
+            __vb2_queue_free((void *)(chan + 44), *(uint32_t *)(chan + 536));
+        }
+        if (*(uint32_t *)(chan + 40)) {
+            ((int32_t (*)(void *))(uintptr_t)private_misc_deregister)(chan);   /* the stock passes the misc device */
+            *(uint32_t *)(chan + 40) = 0;
+        }
+        *(uint32_t *)(chan + 740) = 1;
     }
-    v0 = *(uint32_t *)((char *)s0 + 40);
-
-    int _bc_v0_19 = v0 == 0;
-    v0 = 1;
-    if (LIFT_LIKELY(!_bc_v0_19)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_misc_deregister)(s0);
-
-        *(uint32_t *)((char *)s0 + 40) = 0;
-        v0 = 1;
-
-    }
-    *(uint32_t *)((char *)s0 + 740) = v0;
-
-    s2 = s2 + 1;
-    goto fs_slake_module0x60;
-
-fs_slake_module0x100:
-
-    /* asm: 10568:	00000000 	nop */
-
+    *(uint32_t *)(fs + 284) = 1;
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010570 origin=fragment_seed original=sensor_hw_reset_enable */
 /* OEM stub: the T40 firmware body is only "jr ra; move v0,zero" (return 0);
