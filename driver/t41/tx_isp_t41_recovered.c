@@ -1670,7 +1670,7 @@ MODULE_PARM_DESC(mdns_ref_hold, "bit 0: the MDNS writer keeps the reference fiel
  * ("not implemented") as before. */
 static bool t41_raw_ring = true;
 module_param(t41_raw_ring, bool, 0644);
-MODULE_PARM_DESC(t41_raw_ring, "serve the RAW ring controls 0x80000a7/0x80000a8 of IMP_ISP_RAW_RwControl (default 1; 0 answers -EPERM)");
+MODULE_PARM_DESC(t41_raw_ring, "serve the RAW controls 0x80000a7/0x80000a8 (IMP_ISP_RAW_RwControl) and 0x80000a9 (IMP_ISP_RAW_RowControl) (default 1; 0 answers -EPERM)");
 static unsigned int t41_raw_diag;	/* bring-up only: 1 no RDMA start, 2 no requeue, 4 ISR log */
 /* Beyond vendor (review 2026-11-11 F2, same class as the fd-release stop the
  * user approved for #320): the RAW disable waits at most this long for an
@@ -18415,6 +18415,7 @@ static int t41_tuning_csccr(unsigned int vinum, unsigned int is_get,
 static void t41_raw_note_owner(uintptr_t file);
 static void t41_raw_release(uintptr_t file);
 static int t41_raw_check_paddr(const uint32_t *u);
+static int t41_raw_ready(void);
 
 static int t41_tuning_raw_rw(uintptr_t file, const struct tx_isp_tuning_t41_control *request)
 {
@@ -18453,6 +18454,50 @@ static int t41_tuning_raw_rw(uintptr_t file, const struct tx_isp_tuning_t41_cont
     return 0;
 }
 
+/*
+ * RAW row control of IMP_ISP_RAW_RowControl (openimp #1385), as the OEM
+ * tx_isp_core_ops_s_ctrl case 0x80000a9 (tx-isp-t41.ko 1.2.5 0xa8a8): copy
+ * the 36-byte request, tisp_s_raw_row_control(); for mode 1 with the WDMA
+ * enabled (word 6 == 1) clear frame_done_cond and sleep (interruptible, no
+ * limit) until the next channel-0 frame done.  The control result is not
+ * returned (0 after a good copy, -ERESTARTSYS from the frame wait), as stock;
+ * no get (stock g_ctrl has no 0x80000a9).  Beyond vendor: no RAW state block
+ * (ISP not initialised) answers -ENODEV instead of a NULL dereference.  The
+ * control runs under the tuning mutex, the frame wait without it.
+ */
+#define T41_TUNING_RAW_ROW_CONTROL 0x080000a9U
+
+static int t41_tuning_raw_row(uintptr_t file, const struct tx_isp_tuning_t41_control *request)
+{
+    void __user *user = (void __user *)(uintptr_t)request->value_or_ptr;
+    uint32_t words[9];
+    long ret;
+
+    if (!READ_ONCE(t41_raw_ring)) {
+        pr_warn_ratelimited("tuning control 0x%x %s not implemented\n",
+                            request->id, request->is_get ? "get" : "set");
+        return -EPERM;
+    }
+    if (request->is_get)
+        return -EPERM;
+    if (!user || private_copy_from_user(words, user, sizeof(words)))
+        return -EFAULT;
+    mutex_lock(&t41_tuning_mutex);
+    ret = t41_raw_ready();
+    if (!ret) {
+        (void)tisp_s_raw_row_control(request->channel, (uintptr_t)words);
+        t41_raw_note_owner(file);
+    }
+    mutex_unlock(&t41_tuning_mutex);
+    if (ret)
+        return (int)ret;
+    if (words[0] != 1 || words[6] != 1)
+        return 0;
+    WRITE_ONCE(frame_done_cond, 0);
+    return wait_event_interruptible(*(wait_queue_head_t *)(void *)frame_done_wq,
+                                    READ_ONCE(frame_done_cond) == 1);
+}
+
 int64_t isp_core_tunning_unlocked_ioctl(uintptr_t filp_addr, uint32_t cmd_code, uint32_t arg_addr)
 {
     struct t41_switch_bin_post post;
@@ -18467,6 +18512,8 @@ int64_t isp_core_tunning_unlocked_ioctl(uintptr_t filp_addr, uint32_t cmd_code, 
             return t41_tuning_wait_frame_done(&request);
         if (request.id == T41_TUNING_RAW_RW_HANDLER && request.is_get == 1)
             return t41_tuning_raw_rw(filp_addr, &request);
+        if (request.id == T41_TUNING_RAW_ROW_CONTROL)
+            return t41_tuning_raw_row(filp_addr, &request);
         if (request.id == T41_TUNING_RAW_RW_CONTROL ||
             request.id == T41_TUNING_RAW_RW_HANDLER) {
             mutex_lock(&t41_tuning_mutex);
@@ -74614,105 +74661,68 @@ int64_t tisp_raw_set_rw_control(uint32_t chan_id, uintptr_t ctl_addr)
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006b808 origin=fragment_seed original=tisp_raw_set_row_control */
-int64_t tisp_raw_set_row_control(uint32_t a0, uintptr_t a1)
+/*
+ * OEM tisp_raw_set_row_control (tx-isp-t41.ko 1.2.5 md5 4bf4e6fb 0x6b848),
+ * openimp #1385.  ctrl is the 48-byte block of tisp_s_raw_row_control():
+ * [0] mode, [1..3] width/height/wdr, [4..7] RDMA {paddr, en, dtype, fmt},
+ * [8..11] WDMA {paddr, en, dtype, fmt}; the DMA helpers get ctrl + 4.
+ *   mode == rpars[1] (state unchanged): -1.
+ *   mode 0: RDMA/WDMA flags off, wait for an RDMA frame done, 100 ms,
+ *           0x21024 = 0, 0x801a8 = 0x4404 (WDR: 0x4410), rpars[1] = 0.
+ *   mode != 0, RDMA en: (already on: -1) tisp_ddr_to_isp_raw, rpars[2] = 1,
+ *           wait for the RDMA frame done, rpars[1] = mode, wait result.
+ *   mode != 0, WDMA en: (already on: -1) tisp_isp_to_ddr_raw, rpars[3] = 1,
+ *           rpars[1] = mode, 0.   Neither: rpars[1] = mode, 0.
+ * The waits go through t41_raw_wait() (the RAW ring's sleeper accounting,
+ * so tisp_deinit cannot free rpars under them); the mode 0 wait is bounded
+ * by t41_raw_disable_ms like the RAW ring disable (user OK #320, the OEM
+ * waits without a limit and a write-only session never gets an RDMA done).
+ */
+int64_t tisp_raw_set_row_control(uint32_t channel, uintptr_t ctrl_addr)
 {
-    uint32_t a2 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    const uint32_t *ctrl = (const uint32_t *)ctrl_addr;
+    long ret;
 
-    s2 = (unsigned int *)&rpars;
-
-    v0 = *(uint32_t *)((char *)((char *)&rpars));
-    v1 = *(uint32_t *)((char *)a1 + 0);
-    a2 = *(uint32_t *)((char *)v0 + 4);
-
-    s1 = -1;
-    if (v1 == a2) { goto tisp_raw_set_row_control0x8c; }
-
-    s0 = a1;
-    if (v1 == 0) { goto tisp_raw_set_row_control0xec; }
-
-    v1 = *(uint32_t *)((char *)a1 + 20);
-
-    if (v1 == 0) { goto tisp_raw_set_row_control0xb0; }
-
-    v0 = *(uint32_t *)((char *)v0 + 8);
-
-    int _bc_v1_8 = v1 == v0;
-    v0 = (unsigned int *)&tisp_ddr_to_isp_raw;
-    if (_bc_v1_8) { goto tisp_raw_set_row_control0x8c; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_ddr_to_isp_raw)(a0, a1 + 4); /* #1114: stock addiu a1,a1,4 in the delay slot */
-
-    *(uint32_t *)((char *)(*(uint32_t *)((char *)((char *)&rpars))) + 8) = 1;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_wait_for_completion_interruptible)((*(uint32_t *)((char *)((char *)&rpars))) + 16);
-
-    s1 = v0;
-
-tisp_raw_set_row_control0x80:
-    v1 = *(uint32_t *)((char *)s0 + 0);
-
-tisp_raw_set_row_control0x84:
-    v0 = *(uint32_t *)((char *)((char *)&rpars));
-    *(uint32_t *)((char *)v0 + 4) = v1;
-
-tisp_raw_set_row_control0x8c:
-
-    v0 = s1;
-
-    return (int64_t)v0;
-
-tisp_raw_set_row_control0xb0:
-    v1 = *(uint32_t *)((char *)a1 + 36);
-
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        v0 = *(uint32_t *)((char *)v0 + 12);
-
-        s1 = -1;
-        if (v1 == v0) { goto tisp_raw_set_row_control0x8c; }
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_isp_to_ddr_raw)(a0, a1 + 4); /* #1114: stock addiu a1,a1,4 in the delay slot */
-
-        v0 = *(uint32_t *)((char *)((char *)&rpars));
-        v1 = 1;
-        *(uint32_t *)((char *)v0 + 12) = v1;
-
+    if (t41_raw_ready())
+        return -ENODEV;
+    if (ctrl[0] == T41_RAW_RP(1))
+        return -1;
+    if (ctrl[0] == 0) {
+        T41_RAW_RP(2) = 0;
+        T41_RAW_RP(3) = 0;
+        ret = t41_raw_wait(16, READ_ONCE(t41_raw_disable_ms));
+        if (ret == -ETIMEDOUT)
+            printk(KERN_WARNING "t41: RAW row stop: no RDMA frame done in %u ms\n",
+                   t41_raw_disable_ms);
+        if (ret == -ENODEV)
+            return -ENODEV;
+        private_msleep(100);
+        system_reg_write(0x21024, 0);
+        system_reg_write(0x801a8, 0x4404);
+        if (ctrl[3])
+            system_reg_write(0x801a8, 0x4410);
+        T41_RAW_RP(1) = 0;
+        return ret;
     }
-    s1 = 0;
-    goto tisp_raw_set_row_control0x80;
-
-tisp_raw_set_row_control0xec:
-    *(uint32_t *)((char *)v0 + 8) = 0;
-    *(uint32_t *)((char *)v0 + 12) = 0;
-    s3 = (uintptr_t)&system_reg_write;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_wait_for_completion_interruptible)(v0 + 16);
-
-    s1 = v0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(100);
-
-    s4 = 524288;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(131072 + 4132, 0);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s4 + 424, 17412);
-
-    v0 = *(uint32_t *)((char *)s0 + 12);
-
-    a1 = 17424;
-    if (v0 == 0) { goto tisp_raw_set_row_control0x80; }
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s4 | 424, 17424);
-
-    v1 = *(uint32_t *)((char *)(s0) + 0);
-    goto tisp_raw_set_row_control0x84;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    if (ctrl[5]) {
+        if (ctrl[5] == T41_RAW_RP(2))
+            return -1;
+        tisp_ddr_to_isp_raw(channel, ctrl_addr + 4);
+        T41_RAW_RP(2) = 1;
+        ret = t41_raw_wait(16, 0);	/* RDMA done, OEM: no limit */
+        if (ret == -ENODEV)
+            return -ENODEV;
+        T41_RAW_RP(1) = ctrl[0];
+        return ret;
+    }
+    if (ctrl[9]) {
+        if (ctrl[9] == T41_RAW_RP(3))
+            return -1;
+        tisp_isp_to_ddr_raw(channel, ctrl_addr + 4);
+        T41_RAW_RP(3) = 1;
+    }
+    T41_RAW_RP(1) = ctrl[0];
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006b970 origin=fragment_seed original=lib_tisp_debug_info */
@@ -77839,30 +77849,35 @@ static int32_t t41_raw_teardown(void)
 }
 
 /*
- * Second 16-byte source window of the row-control request.  The recovered
- * binary reads it at its own request address, not at the wdma fields of the
- * (36-byte) user ioctl struct; keep that address for bit-exactness.
- */
-#define T41_RAW_ROW_REQUEST_WINDOW1 80
-
-/*
- * Build the row-control block handed to tisp_raw_set_row_control(): the
- * request's mode word followed by the request's two 16-byte windows.  Stock
- * also fills width/height/wdr from tisp_par_info, but the recovered body
- * never reads those words, so they do not reach the machine code.  Both
- * copies overlap the block start in the recovered stack layout, which is
- * what the callee over-reads.
+ * OEM tisp_s_raw_row_control (tx-isp-t41.ko 1.2.5 md5 4bf4e6fb 0x6e57c),
+ * openimp #1385: request = the 36-byte payload of tuning control 0x80000a9
+ * {mode, RDMA {paddr, en, dtype, fmt}, WDMA {paddr, en, dtype, fmt}}.  The
+ * block for tisp_raw_set_row_control() is {mode, tisp_par_info[0], [1],
+ * [30], RDMA, WDMA}; a zero RDMA/WDMA fmt becomes 32 (the OEM prints a
+ * debug line for any other value and keeps it).  The recovered body passed
+ * a stack local and read the WDMA window 80 bytes into the request.
  */
 int32_t tisp_s_raw_row_control(uint32_t channel, uintptr_t request)
 {
-    uint32_t mode = *(const uint32_t *)request;
-    uint32_t window0 = 0;
-    uint32_t window1 = 0;
+    const uint32_t *req = (const uint32_t *)request;
+    const uint32_t *par = (const uint32_t *)(void *)tisp_par_info_storage;
+    uint32_t ctrl[12];
 
-    memcpy(&window0, (const void *)(request + sizeof(mode)), 16);
-    memcpy(&window1,
-           (const void *)(request + T41_RAW_ROW_REQUEST_WINDOW1), 16);
-    return tisp_raw_set_row_control(channel, &mode);
+    ctrl[0] = req[0];
+    ctrl[1] = par[0];
+    ctrl[2] = par[1];
+    ctrl[3] = par[30];
+    memcpy(&ctrl[4], &req[1], 16);
+    memcpy(&ctrl[8], &req[5], 16);
+    if (ctrl[7] == 0)
+        ctrl[7] = 32;
+    else
+        isp_printf(2, "%s:%d rdma fmt %u\n", "tisp_s_raw_row_control", 1784, ctrl[7]);
+    if (ctrl[11] == 0)
+        ctrl[11] = 32;
+    else
+        isp_printf(2, "%s:%d wdma fmt %u\n", "tisp_s_raw_row_control", 1790, ctrl[11]);
+    return (int32_t)tisp_raw_set_row_control(channel, (uintptr_t)ctrl);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006e65c origin=fragment_seed original=tisp_g_coefft_wb */
