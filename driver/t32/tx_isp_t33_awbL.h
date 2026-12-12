@@ -86,15 +86,15 @@ static inline void t33_awbL_sat_weight(const struct t33_awbL_ops *o, const u8 *p
 {
 	const u32 rows = t33_aL_r16(par, 3186), cols = t33_aL_r16(par, 3190);
 	const u32 lim = t33_aL_r32(par, 4), sh = t33_aL_r16(par, 3306) & 31;
-	u32 idx, row, col, rowz = 0, off = 0, t3;
+	u32 idx, row, col, rowz = 0, off = 0, zone;
 
 	idx = o->reg_read(0x1608c) & 3;
 	for (row = 0; row < rows; row++) {
 		const u8 *zb = buf + idx * 29696U + ((cols & 1) ? 4 * row : 0);
 
-		t3 = rowz;
+		zone = rowz;
 		for (col = 0; col < cols; col++) {
-			const u8 *r = zb + ((t3 + off) & 0xffff) * 28;
+			const u8 *r = zb + ((zone + off) & 0xffff) * 28;
 			u32 wg = t33_aL_r32(r, 24), v = 1;
 
 			if (wg && lim < t33_aL_r16(r, 34)) {
@@ -117,8 +117,8 @@ static inline void t33_awbL_sat_weight(const struct t33_awbL_ops *o, const u8 *p
 					v = mn / den;
 				}
 			}
-			t33_aL_w32(out, 4 * t3, v);
-			t3 = (t3 + 1) & 0xffff;
+			t33_aL_w32(out, 4 * zone, v);
+			zone = (zone + 1) & 0xffff;
 		}
 		rowz = (rowz + 32) & 0xffff;
 		off = (off + ((cols - 32) & 0xffff)) & 0xffff;

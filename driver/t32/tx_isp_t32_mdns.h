@@ -2208,21 +2208,25 @@ static inline int t32_mdns_dn_params_refresh(struct t32_mdns_ctx *c, u8 ch, u8 *
 }
 
 /*
- * Replays the saved registers, then func_en and cmp_reg_write, and ends with
- * reg_cfg.  The vendor calls cmp_reg_write unconditionally; its result with
- * the compression off is not known here, so that case is refused (-1).
+ * Wake path: replays shadow group a (fifteen values, at the fixed addresses in
+ * wake_regs) and group b (six values), clears 0xd018, then func_en and
+ * cmp_reg_write; after that groups c (four), d (seventeen) and e (fifteen),
+ * reg_cfg, and the trigger.  The vendor calls cmp_reg_write unconditionally;
+ * its result with the compression off is not known here, so that case is
+ * refused (-1).
  */
 static inline int t32_mdns_wake_up(struct t32_mdns_ctx *c, const struct t32_mdns_shadow *sh,
 				   struct t32_front_write *w)
 {
-	static const u16 ra[15] = { 0xd02c, 0xd040, 0xd044, 0xd048, 0xd04c, 0xd050, 0xd054,
-				    0xd058, 0xd05c, 0xd080, 0xd084, 0xd088, 0xd08c, 0xd090, 0xdefc };
+	/* the register addresses shadow group a is replayed to, in order */
+	static const u16 wake_regs[15] = { 0xd02c, 0xd040, 0xd044, 0xd048, 0xd04c, 0xd050, 0xd054,
+					   0xd058, 0xd05c, 0xd080, 0xd084, 0xd088, 0xd08c, 0xd090, 0xdefc };
 	unsigned int n = 0, k;
 
 	if (!t32_mdns_cmp_on(c))
 		return -1;
 	for (k = 0; k < 15; k++)
-		T32_FWR(w, n, ra[k], sh->a[k]);
+		T32_FWR(w, n, wake_regs[k], sh->a[k]);
 	for (k = 0; k < 6; k++)
 		T32_FWR(w, n, 0xdf8c + 4 * k, sh->b[k]);
 	T32_FWR(w, n, 0xd018, 0);
@@ -2235,7 +2239,7 @@ static inline int t32_mdns_wake_up(struct t32_mdns_ctx *c, const struct t32_mdns
 	for (k = 0; k < 15; k++)
 		T32_FWR(w, n, 0xdce0 + 4 * k, sh->e[k]);
 	t32_mdns_regs(c->sec, c->val, c->width, c->height, w, &n);
-	T32_FWR(w, n, 0xd014, 1);
+	T32_FWR(w, n, T32_MDNS_TRIGGER, 1);
 	return (int)n;
 }
 

@@ -442,26 +442,27 @@ static inline t32_u64 t32_ae_lt_ent(const u8 *tab, u32 i, u32 sh)
 static inline u32 t32_ae_long_target(t32_u64 x, const u8 *tab, const u8 *y, u32 shift,
 				     const struct t32_ae_ops *ops)
 {
-	u32 sh = shift & 0xffff, s1 = 0;
+	u32 sh = shift & 0xffff, seg = 0;
 
 	if (!(t32_ae_lt_ent(tab, 0, sh) < x))
 		return t32_st16(y, 0);
 	if (!(x < t32_ae_lt_ent(tab, 14, sh)))
 		return t32_st16(y, 28);
+	/* walk up to the knot segment holding x; 15 knots, 14 is the last one */
 	for (;;) {
-		if (x < t32_ae_lt_ent(tab, s1, sh))
-			s1++;
-		else if (t32_ae_lt_ent(tab, s1 + 1, sh) < x)
-			s1++;
+		if (x < t32_ae_lt_ent(tab, seg, sh))
+			seg++;
+		else if (t32_ae_lt_ent(tab, seg + 1, sh) < x)
+			seg++;
 		else
 			break;
-		if (s1 == 14) {
-			s1 = 0;
+		if (seg == 14) {
+			seg = 0;
 			break;
 		}
 	}
-	return (u32)ops->bilinear(x >> sh, t32_ld64(tab, 8 * s1), t32_ld64(tab, 8 * s1 + 8),
-				  t32_st16(y, 2 * s1), t32_st16(y, 2 * s1 + 2));
+	return (u32)ops->bilinear(x >> sh, t32_ld64(tab, 8 * seg), t32_ld64(tab, 8 * seg + 8),
+				  t32_st16(y, 2 * seg), t32_st16(y, 2 * seg + 2));
 }
 
 /*

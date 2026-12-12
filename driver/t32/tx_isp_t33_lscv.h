@@ -56,6 +56,8 @@ struct t33_lsc_par {
 
 /* the section bytes the CT step reads */
 #define T33_LSC_SEC_CT_HYST	0x28	/* u16 hysteresis of every CT table */
+#define T33_LSC_SEC_CELL_H	0x58	/* u8 mesh cell height */
+#define T33_LSC_SEC_CELL_W	0x59	/* u8 mesh cell width */
 #define T33_LSC_SEC_SHIFT	0x5b	/* mesh shift */
 #define T33_LSC_SEC_TABLES	0x94	/* number of CT tables */
 
@@ -92,33 +94,35 @@ static inline void t33_lsc_ct_info(u32 *blk, struct t33_lsc *m, const u8 *tab, u
 static inline int t33_lsc_vinit(struct t33_lsc_vblk *b, struct t33_lsc *m, u8 *sec, const u8 *tab, u32 tabbytes,
 				u32 h, u32 w, u32 gain, u32 ct, u8 *lut, u32 lut_phys)
 {
-	u32 *v = b->blk, i, n = sec[0x94];
-	u8 *mi = (u8 *)b->mi;
+	struct t33_lsc_par *par = (struct t33_lsc_par *)b->par;
+	struct t33_lsc_mi *mi = (struct t33_lsc_mi *)(unsigned long)b->mi;
+	u32 *v = b->blk, i, n = sec[T33_LSC_SEC_TABLES];
 
 	memset(b, 0, sizeof(*b));
 	if (!n || n > 8 || tabbytes < n * T33_LSC_TABLE_BYTES)
 		return -1;
+	/* the vendor's lsc_para pointer words: section, parameters, mesh info, 0xc-byte block */
 	v[0] = (u32)(unsigned long)sec;
 	v[1] = (u32)(unsigned long)b->par;
 	v[2] = (u32)(unsigned long)b->mi;
 	v[3] = (u32)(unsigned long)b->w3;
-	b->par[0] = h;
-	b->par[1] = w;
-	b->par[2] = ct;
-	b->par[3] = 0xff;
-	b->par[5] = gain;
-	mi[0x13] = 0xff;
-	t33_lsc_mesh_check((int)h, (int)w, sec[0x58], sec[0x59], mi + 8, mi + 9, mi + 10, mi + 11, (u32 *)mi,
-			   mi + 0x15, (u32 *)(mi + 4));
-	if (!mi[0x15]) {
-		sec[0x58] = 0x50;
-		sec[0x59] = 0x50;
-		t33_lsc_mesh_check((int)h, (int)w, 0x50, 0x50, mi + 8, mi + 9, mi + 10, mi + 11, (u32 *)mi, mi + 0x15,
-				   (u32 *)(mi + 4));
+	par->height = h;
+	par->width = w;
+	par->ct = ct;
+	par->ct_zone = 0xff;
+	par->gain = gain;
+	mi->str_last = 0xff;
+	t33_lsc_mesh_check((int)h, (int)w, sec[T33_LSC_SEC_CELL_H], sec[T33_LSC_SEC_CELL_W],
+			   &mi->rem_h, &mi->rem_w, &mi->rows, &mi->cols, &mi->cells, &mi->valid, &mi->stride);
+	if (!mi->valid) {
+		sec[T33_LSC_SEC_CELL_H] = 0x50;
+		sec[T33_LSC_SEC_CELL_W] = 0x50;
+		t33_lsc_mesh_check((int)h, (int)w, 0x50, 0x50, &mi->rem_h, &mi->rem_w, &mi->rows, &mi->cols,
+				   &mi->cells, &mi->valid, &mi->stride);
 	}
-	b->mi[6] = (u32)(unsigned long)m->ct;
+	mi->ct = (u32)(unsigned long)m->ct;
 	for (i = 0; i < 6; i++)
-		b->mi[7 + i] = (u32)(unsigned long)m->pl[i];
+		mi->pl[i] = (u32)(unsigned long)m->pl[i];
 	for (i = 0; i < n; i++)
 		m->ct[i] = (u16)t32_tp_le16(tab + i * T33_LSC_TABLE_BYTES);
 	v[4] = (u32)(unsigned long)lut;	/* tisp_lsc_malloc_info */

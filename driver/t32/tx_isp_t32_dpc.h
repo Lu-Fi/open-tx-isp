@@ -27,6 +27,9 @@
 #define T32_DPC_VALUES		0xb4U
 #define T32_DPC_ID		0x0134da11U
 #define T32_DPC_MAX_WRITES	160
+#define T32_DPC_TABLES		106U	/* t32_dpc_map entries: the long exposure ones, then the short ones */
+#define T32_DPC_SHORT_FIRST	53U	/* first short exposure entry of t32_dpc_map */
+#define T32_DPC_TBL_BYTES	22U	/* one 11 point u16 table */
 
 /* { kind (8: u8, 16: u16), table offset in the section, byte offset in the value block } */
 static const u16 t32_dpc_map[106][3] = {
@@ -519,34 +522,39 @@ struct t32_dpc_ctx {
 	u32 arg;		/* stored by tisp_dpc_write_reg (+20) */
 	u8 wdr;			/* WDR enable byte, tisp_dpc_wdr_en (+8) */
 	u8 wide;		/* +9: vendor tisp_dpc_write_reg_other writes the extra words when set */
-	u8 tbl[88];		/* four 11 point u16 tables read by tisp_dpc_gain_interp (+24) */
+	u8 tbl[88];		/* 4 x 22 byte copies (map index 0 / 13 / 1 / 14) for tisp_dpc_gain_interp (+24) */
 };
 
-/* tisp_dpc_gain_interp: sel 0 the long exposure tables, sel 1 the short ones */
+/*
+ * tisp_dpc_gain_interp: sel 0 the long exposure tables, sel 1 the short ones.
+ * The tables of map index 0, 13, 1 and 14 come from the context copies that
+ * t32_dpc_dn_params_refresh makes in that order, not from the section.
+ */
 static inline void t32_dpc_gain_interp(struct t32_dpc_ctx *ctx, int sel)
 {
-	u32 g = sel ? ctx->gain1 : ctx->gain;
-	u32 ip = g >> 16, fp = g & 0xffff;
-	unsigned int k = sel ? 53 : 0, last = sel ? 106 : 53;
+	u32 gain = sel ? ctx->gain1 : ctx->gain;
+	u32 gain_int = gain >> 16, gain_frac = gain & 0xffff;
+	unsigned int k = sel ? T32_DPC_SHORT_FIRST : 0;
+	unsigned int end = sel ? T32_DPC_TABLES : T32_DPC_SHORT_FIRST;
 
-	for (; k < last; k++) {
+	for (; k < end; k++) {
 		const u8 *src = ctx->sec + t32_dpc_map[k][1];
 
 		/* the vendor reads these four tables from its context, not from the section */
 		if (k == 0)
 			src = ctx->tbl;
 		else if (k == 13)
-			src = ctx->tbl + 22;
+			src = ctx->tbl + T32_DPC_TBL_BYTES;
 		else if (k == 1)
-			src = ctx->tbl + 44;
+			src = ctx->tbl + 2 * T32_DPC_TBL_BYTES;
 		else if (k == 14)
-			src = ctx->tbl + 66;
+			src = ctx->tbl + 3 * T32_DPC_TBL_BYTES;
 		if (t32_dpc_map[k][0] == 16)
 			t32_tp_put16(ctx->o + t32_dpc_map[k][2],
-				     t32_tp_intp_u16(ip, fp, src));
+				     t32_tp_intp_u16(gain_int, gain_frac, src));
 		else
 			ctx->o[t32_dpc_map[k][2]] =
-				t32_tp_intp_u8(ip, fp, src);
+				t32_tp_intp_u8(gain_int, gain_frac, src);
 	}
 }
 

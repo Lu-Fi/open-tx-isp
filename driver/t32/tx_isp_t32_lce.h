@@ -67,20 +67,25 @@ static inline int t32_lce_exp(int x)
 	return acc;
 }
 
-/* tisp_lce_gauss_lpf: the 15 weights of a quadrant of the 9 x 9 kernel for strength sigma */
+/*
+ * tisp_lce_gauss_lpf: the 15 weights of the upper left quadrant of the 9 x 9
+ * kernel for strength sigma (at least 9).  The kernel is symmetric about the
+ * centre, so the quadrant's upper triangle (c >= r) is enough; out[] holds it
+ * centre first: out[0] is the centre weight, out[14] the far corner.
+ */
 static inline void t32_lce_lpf(u32 sigma, u16 out[15])
 {
 	static u32 w[9][9];
 	int dy, dx, tot = 0, r, c;
-	u32 s2, u6 = 0xe;
+	u32 sigma2, oi = 14;	/* out[] slot of w[r][r] (the diagonal): 14, 9, 5, 2, 0 */
 
 	if (sigma < 9)
 		sigma = 9;
-	s2 = sigma * sigma;
+	sigma2 = sigma * sigma;
 	for (dy = 0; dy < 9; dy++) {
 		for (dx = 0; dx < 9; dx++) {
 			u32 r2 = (u32)((dy - 4) * (dy - 4) + (dx - 4) * (dx - 4));
-			int e = t32_lce_exp((int)((r2 * 0x80000U + (s2 >> 1)) / s2));
+			int e = t32_lce_exp((int)((r2 * 0x80000U + (sigma2 >> 1)) / sigma2));
 			int v = e ? ((e >> 1) + 0x1000000) / e : 0;
 
 			w[dy][dx] = (u32)v;
@@ -91,9 +96,9 @@ static inline void t32_lce_lpf(u32 sigma, u16 out[15])
 		for (c = r; c < 5; c++) {
 			unsigned long long num = (unsigned long long)(long long)(int)w[r][c] << 16;
 
-			out[(r + u6 - c) & 0xff] = (u16)t32_tp_div64(num, (unsigned long long)(long long)tot);
+			out[(r + oi - c) & 0xff] = (u16)t32_tp_div64(num, (unsigned long long)(long long)tot);
 		}
-		u6 = (u6 + r - 5) & 0xff;
+		oi = (oi + r - 5) & 0xff;
 	}
 }
 

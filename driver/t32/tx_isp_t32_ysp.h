@@ -125,30 +125,76 @@ static inline void t32_ysp_recip_cap(u32 x, u32 *xs, u32 *r)
 #pragma GCC diagnostic ignored "-Wparentheses"
 #endif
 
+/*
+ * Section 21 seen by t32_ysp_noref: each field is one of the bytes the
+ * non-interpolated words are built from, the comment gives the register and
+ * the bits it lands in.  The gaps are read by t32_ysp_ref / t32_ysp_intp only.
+ */
+struct t32_ysp_noref_sec {
+	u8 gap_low[0x7ee];	/* 0x0000 .. 0x7ed: interpolated tables */
+	u8 f48_0;		/* 0x7ee -> 0x11048 bits 0-1 */
+	u8 f48_1;		/* 0x7ef -> 0x11048 bits 16-18 */
+	u8 f48_2;		/* 0x7f0 -> 0x11048 bits 20-21 */
+	u8 gap_7f1;		/* 0x7f1: unused here */
+	u8 f50_0;		/* 0x7f2 -> 0x11050 bits 0-1 */
+	u8 f50_1;		/* 0x7f3 -> 0x11050 bits 8-9 */
+	u8 f50_2;		/* 0x7f4 -> 0x11050 bits 16-17 */
+	u8 w_a0[4];		/* 0x7f5 -> 0x110a0, little endian */
+	u8 w_a4[4];		/* 0x7f9 -> 0x110a4, little endian */
+	u8 w_b0[4];		/* 0x7fd -> 0x110b0, little endian */
+	u8 w_b4[4];		/* 0x801 -> 0x110b4, little endian */
+	u8 gap_805;		/* 0x805: unused here */
+	u8 f5c_0;		/* 0x806 -> 0x1105c bits 0-1 */
+	u8 f5c_1;		/* 0x807 -> 0x1105c bits 4-7 */
+	u8 f5c_2;		/* 0x808 -> 0x1105c bits 8-9 */
+	u8 gap_809;		/* 0x809: unused here */
+	u8 f7c_hi;		/* 0x80a -> 0x1107c bits 16-20 */
+	u8 f80_0;		/* 0x80b -> 0x11080 bit 0 */
+	u8 f80_1;		/* 0x80c -> 0x11080 bits 4-5 */
+	u8 f80_2;		/* 0x80d -> 0x11080 bits 8-9 */
+	u8 f80_3;		/* 0x80e -> 0x11080 bits 12-13 */
+	u8 f1f0_0;		/* 0x80f -> 0x111f0 bits 0-7 */
+	u8 f1f0_1;		/* 0x810 -> 0x111f0 bit 16 */
+	u8 gap_811[0xb];	/* 0x811 .. 0x81b: unused here */
+	u8 f88_0;		/* 0x81c -> 0x11088 bits 0-4 */
+	u8 f88_1;		/* 0x81d -> 0x11088 bits 8-10 */
+	u8 f88_2;		/* 0x81e -> 0x11088 bits 12-14 */
+	u8 f8c_0;		/* 0x81f -> 0x1108c bits 0-2 */
+	u8 f8c_1;		/* 0x820 -> 0x1108c bits 4-6 */
+	u8 f8c_2;		/* 0x821 -> 0x1108c bits 8-10 */
+	u8 f8c_3;		/* 0x822 -> 0x1108c bits 12-14 */
+	u8 f8c_4;		/* 0x823 -> 0x1108c bits 16-19 */
+	u8 gap_824[0x205];	/* 0x824 .. 0xa28: unused here */
+	u8 w6c[2];		/* 0xa29 -> 0x1106c bits 0-15, little endian */
+	u8 w74[2];		/* 0xa2b -> 0x11074 bits 0-15, little endian */
+	u8 w7c[2];		/* 0xa2d -> 0x1107c bits 0-15, little endian */
+};
+
 /* tisp_ysp_noref_reg_cfg: the writes that do not depend on the interpolated values */
 static inline void t32_ysp_noref(u8 *sec, struct t32_front_write *w, unsigned int *np)
 {
+	const struct t32_ysp_noref_sec *s = (const struct t32_ysp_noref_sec *)sec;
 	unsigned int n = *np;
-	u32 uVar4;
+	u32 word;
 
-	T32_FWR(w, n, 0x11048, (sec[0x7ef] & 7) << 0x10 | (sec[0x7f0] & 3) << 0x14 |
-			sec[0x7ee] & 3);
-	T32_FWR(w, n, 0x11050, (sec[0x7f3] & 3) << 8 | (sec[0x7f4] & 3) << 0x10 | sec[0x7f2] & 3);
-	T32_FWR(w, n, 0x1105c, sec[0x806] & 3 | (u32)sec[0x808] << 8 | (sec[0x807] & 0xf) << 4);
-	T32_FWR(w, n, 0x1106c, (u32)sec[0xa2a] << 0x10 | (u32)sec[0xa29]);
-	T32_FWR(w, n, 0x11074, (u32)sec[0xa2c] << 0x10 | (u32)sec[0xa2b]);
-	T32_FWR(w, n, 0x1107c, (sec[0x80a] & 0x1f) << 0x10 | (u32)t32_tp_le16(sec + 0xa2d));
-	T32_FWR(w, n, 0x11080, (sec[0x80c] & 3) << 4 | (sec[0x80d] & 3) << 8 | sec[0x80b] & 1 |
-			(sec[0x80e] & 3) << 0xc);
-	T32_FWR(w, n, 0x11088, (sec[0x81d] & 7) << 8 | (sec[0x81e] & 7) << 0xc | sec[0x81c] & 0x1f);
-	T32_FWR(w, n, 0x1108c, (sec[0x820] & 7) << 4 | (sec[0x821] & 7) << 8 | sec[0x81f] & 7 |
-			(sec[0x822] & 7) << 0xc | (sec[0x823] & 0xf) << 0x10);
-	T32_FWR(w, n, 0x110a0, t32_front_le32(sec + 0x7f5));
-	T32_FWR(w, n, 0x110a4, t32_front_le32(sec + 0x7f9));
-	T32_FWR(w, n, 0x110b0, t32_front_le32(sec + 0x7fd));
-	T32_FWR(w, n, 0x110b4, t32_front_le32(sec + 0x801));
-	uVar4 = (sec[0x810] & 1) << 0x10 | (u32)sec[0x80f];
-	T32_FWR(w, n, 0x111f0, uVar4);
+	T32_FWR(w, n, 0x11048, (s->f48_1 & 7) << 0x10 | (s->f48_2 & 3) << 0x14 |
+			s->f48_0 & 3);
+	T32_FWR(w, n, 0x11050, (s->f50_1 & 3) << 8 | (s->f50_2 & 3) << 0x10 | s->f50_0 & 3);
+	T32_FWR(w, n, 0x1105c, s->f5c_0 & 3 | (u32)s->f5c_2 << 8 | (s->f5c_1 & 0xf) << 4);
+	T32_FWR(w, n, 0x1106c, (u32)s->w6c[1] << 0x10 | (u32)s->w6c[0]);
+	T32_FWR(w, n, 0x11074, (u32)s->w74[1] << 0x10 | (u32)s->w74[0]);
+	T32_FWR(w, n, 0x1107c, (s->f7c_hi & 0x1f) << 0x10 | (u32)t32_tp_le16(s->w7c));
+	T32_FWR(w, n, 0x11080, (s->f80_1 & 3) << 4 | (s->f80_2 & 3) << 8 | s->f80_0 & 1 |
+			(s->f80_3 & 3) << 0xc);
+	T32_FWR(w, n, 0x11088, (s->f88_1 & 7) << 8 | (s->f88_2 & 7) << 0xc | s->f88_0 & 0x1f);
+	T32_FWR(w, n, 0x1108c, (s->f8c_1 & 7) << 4 | (s->f8c_2 & 7) << 8 | s->f8c_0 & 7 |
+			(s->f8c_3 & 7) << 0xc | (s->f8c_4 & 0xf) << 0x10);
+	T32_FWR(w, n, 0x110a0, t32_front_le32(s->w_a0));
+	T32_FWR(w, n, 0x110a4, t32_front_le32(s->w_a4));
+	T32_FWR(w, n, 0x110b0, t32_front_le32(s->w_b0));
+	T32_FWR(w, n, 0x110b4, t32_front_le32(s->w_b4));
+	word = (s->f1f0_1 & 1) << 0x10 | (u32)s->f1f0_0;
+	T32_FWR(w, n, 0x111f0, word);
 	*np = n;
 }
 

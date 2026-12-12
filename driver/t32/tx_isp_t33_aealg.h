@@ -173,42 +173,54 @@ static inline unsigned int t33_ae_frame(struct t32_aec *a, struct t33_ae_front *
  * gives it to the analog gain (up to its maximum ratio, the rest to the
  * digital gain) with the digital gain at 1.0.
  */
-static inline void t33_aev_ev_alloc_calc(const u8 *T, u8 *B, u8 *R, u32 a2, u32 a3, u32 *o_a, u32 *o_b,
-					 u32 *o_c, u32 k50, const struct t32_aev_ops *ops)
-{
-	u32 sh = t32_st16(T, 1736), sx = sh & 31, sel, m, amax, lo, hi, s0, f, s1, s2;
-	u32 sA = t32_ld32(R, 608), sB = t32_ld32(R, 612), sC = t32_ld32(R, 620), sD = t32_ld32(R, 628);
-	u32 sE = t32_ld32(R, 624), sF = t32_ld32(R, 636);
-	t32_u64 xx;
+/* ae_cache selector bytes: one bit per component taken from the manual clamps */
+enum {
+	T33_AEV_R_MANUAL_IT = 1276,
+	T33_AEV_R_MANUAL_AG = 1277,
+	T33_AEV_R_MANUAL_DG = 1279,
+	T33_AEV_R_FORCE_MANUAL = 1284,
+};
 
-	t32_aev_ev_alloc_calc(T, B, R, a2, a3, o_a, o_b, o_c, k50, ops);
-	sel = (u32)R[1277] << 1 | (u32)R[1279] << 2 | R[1276];
-	if (R[1284] == 1 || (sel - 1 < 7) || t32_st16(T, 2920) == 1)
+static inline void t33_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *state, u32 ev_lo, u32 ev_hi,
+					 u32 *out_it, u32 *out_ag, u32 *out_dg, u32 target,
+					 const struct t32_aev_ops *ops)
+{
+	u32 sh = t32_st16(tune, T32_AEV_T_FRAC), sx = sh & 31, manual, gain_min, exposure_min, normalized_lo,
+	    normalized_hi, exposure, gain, dg_ratio, ag_ratio;
+	u32 it_min = t32_ld32(state, T32_AEV_ST_IT_MIN), ag_min = t32_ld32(state, T32_AEV_ST_AG_MIN),
+	    dg_min = t32_ld32(state, T32_AEV_ST_DG_MIN), ag_max = t32_ld32(state, T32_AEV_ST_AG_MAX);
+	u32 it_max = t32_ld32(state, T32_AEV_ST_IT_MAX), dg_max = t32_ld32(state, T32_AEV_ST_DG_MAX);
+	t32_u64 normalized;
+
+	t32_aev_ev_alloc_calc(tune, buf, state, ev_lo, ev_hi, out_it, out_ag, out_dg, target, ops);
+	manual = (u32)state[T33_AEV_R_MANUAL_AG] << 1 | (u32)state[T33_AEV_R_MANUAL_DG] << 2 |
+		 state[T33_AEV_R_MANUAL_IT];
+	if (state[T33_AEV_R_FORCE_MANUAL] == 1 || (manual - 1 < 7) || t32_st16(tune, T32_AEA_T_AFEN) == 1)
 		return;
-	m = ops->mult2_32(sh, sB, sC);
-	amax = sA << sx;
-	if (a3 == 0 && !(ops->mult2_32(sh, m, amax) < a2))
+	gain_min = ops->mult2_32(sh, ag_min, dg_min);
+	exposure_min = it_min << sx;
+	if (ev_hi == 0 && !(ops->mult2_32(sh, gain_min, exposure_min) < ev_lo))
 		return;
-	xx = ops->div64(sh, (t32_u64)a3 << 32 | a2, m);
-	lo = (u32)xx;
-	hi = (u32)(xx >> 32);
-	if (hi == 0 && lo < amax)
-		lo = amax;
-	s0 = sE << sx;
-	if (hi != 0 || s0 < lo)
+	normalized = ops->div64(sh, (t32_u64)ev_hi << 32 | ev_lo, gain_min);
+	normalized_lo = (u32)normalized;
+	normalized_hi = (u32)(normalized >> 32);
+	if (normalized_hi == 0 && normalized_lo < exposure_min)
+		normalized_lo = exposure_min;
+	exposure = it_max << sx;
+	if (normalized_hi != 0 || exposure < normalized_lo)
 		return;
-	s0 = t32_aev_lsr(lo, sh) << sx;
-	f = (u32)ops->div64(sh, lo, s0);
-	s2 = ops->div32(sh, sD, sB);
-	s1 = ops->div32(sh, sF, sC);
-	if (f <= s2) {
-		s2 = f;
-		s1 = 1U << sx;
-	} else if (f <= ops->mult2_32(sh, s2, s1)) {
-		s1 = ops->div32(sh, f, s2);
+	exposure = t32_aev_lsr(normalized_lo, sh) << sx;
+	gain = (u32)ops->div64(sh, normalized_lo, exposure);
+	ag_ratio = ops->div32(sh, ag_max, ag_min);
+	dg_ratio = ops->div32(sh, dg_max, dg_min);
+	if (gain <= ag_ratio) {
+		ag_ratio = gain;
+		dg_ratio = 1U << sx;
+	} else if (gain <= ops->mult2_32(sh, ag_ratio, dg_ratio)) {
+		dg_ratio = ops->div32(sh, gain, ag_ratio);
 	}
-	*o_b = ops->mult2_32(sh, s2, sB);
-	*o_c = ops->mult2_32(sh, s1, sC);
+	*out_ag = ops->mult2_32(sh, ag_ratio, ag_min);
+	*out_dg = ops->mult2_32(sh, dg_ratio, dg_min);
 }
 
 /*

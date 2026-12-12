@@ -15,32 +15,57 @@
 #define T33_DPC_SEC_WORD	0xaaU
 #define T33_DPC_GAIN_WORD	0xabU
 
-/* tisp_dpc_bin_para_update: the section's enable / mode bytes and the CTR / CAC words (bytes, s16, u16) */
+#define T33_DPC_SEC_CFG		0x4	/* 10 enable / mode bytes -> words 0x0..0x9 */
+#define T33_DPC_SEC_MODE	0x19	/* 7 CTR / CAC mode bytes -> words 0xb..0x11 */
+#define T33_DPC_SEC_LIMIT0	0x1c2	/* limit byte -> word 0x26, the low field of the 0x1c4 pair */
+#define T33_DPC_SEC_LIMIT1	0x1da	/* limit byte -> word 0x28, the low field of the 0x1dc pair */
+#define T33_DPC_SEC_LIMIT2	0x1f2	/* limit byte -> word 0x2a, the low field of the 0x1f4 pair */
+#define T33_DPC_SEC_CTR_CFG	0x20a	/* 3 CTR mode bytes -> words 0x2c..0x2e */
+#define T33_DPC_SEC_CAC_CFG	0x23a	/* 10 CAC bytes -> words 0x31..0x3a */
+#define T33_DPC_SEC_CAC_KNEE	0x244	/* 6 s16 CAC knee values -> words 0x3b..0x40 */
+#define T33_DPC_SEC_CAC_TAIL	0x250	/* u16, u16, 2 bytes, u16, byte -> words 0x41..0x46 */
+
+#define T33_DPC_W_CFG		0x0
+#define T33_DPC_W_MODE		0xb
+#define T33_DPC_W_LIMIT0	0x26
+#define T33_DPC_W_LIMIT1	0x28
+#define T33_DPC_W_LIMIT2	0x2a
+#define T33_DPC_W_CTR_CFG	0x2c
+#define T33_DPC_W_CAC_CFG	0x31
+#define T33_DPC_W_CAC_KNEE	0x3b
+#define T33_DPC_W_CAC_TAIL	0x41
+
+/*
+ * tisp_dpc_bin_para_update: the section's enable / mode bytes and the CTR / CAC words (bytes, s16, u16).
+ * The destination words are the dpcInfo block words the DPC / CTR / CAC parameter updates consume
+ * (the same mapping as the t33_dpc_bin table of tx_isp_t33_dpc.h).
+ */
 static inline void t33_dpc_bin_para_v(u32 *v)
 {
 	const u8 *s = (const u8 *)(unsigned long)v[T33_DPC_SEC_WORD];
 	unsigned int k;
 
 	for (k = 0; k < 10; k++)
-		v[k] = s[4 + k];
+		v[T33_DPC_W_CFG + k] = s[T33_DPC_SEC_CFG + k];
 	for (k = 0; k < 7; k++)
-		v[0xb + k] = s[0x19 + k];
-	v[0x26] = s[0x1c2];
-	v[0x28] = s[0x1da];
-	v[0x2a] = s[0x1f2];
-	v[0x2c] = s[0x20a];
-	v[0x2d] = s[0x20b];
-	v[0x2e] = s[0x20c];
+		v[T33_DPC_W_MODE + k] = s[T33_DPC_SEC_MODE + k];
+	v[T33_DPC_W_LIMIT0] = s[T33_DPC_SEC_LIMIT0];
+	v[T33_DPC_W_LIMIT1] = s[T33_DPC_SEC_LIMIT1];
+	v[T33_DPC_W_LIMIT2] = s[T33_DPC_SEC_LIMIT2];
+	v[T33_DPC_W_CTR_CFG] = s[T33_DPC_SEC_CTR_CFG];
+	v[T33_DPC_W_CTR_CFG + 1] = s[T33_DPC_SEC_CTR_CFG + 1];
+	v[T33_DPC_W_CTR_CFG + 2] = s[T33_DPC_SEC_CTR_CFG + 2];
 	for (k = 0; k < 10; k++)
-		v[0x31 + k] = s[0x23a + k];
+		v[T33_DPC_W_CAC_CFG + k] = s[T33_DPC_SEC_CAC_CFG + k];
 	for (k = 0; k < 6; k++)
-		v[0x3b + k] = (u32)(int)(s16)(s[0x244 + 2 * k] | s[0x245 + 2 * k] << 8);
-	v[0x41] = s[0x250] | s[0x251] << 8;
-	v[0x42] = s[0x252] | s[0x253] << 8;
-	v[0x43] = s[0x254];
-	v[0x44] = s[0x255];
-	v[0x45] = s[0x256] | s[0x257] << 8;
-	v[0x46] = s[0x258];
+		v[T33_DPC_W_CAC_KNEE + k] = (u32)(int)(s16)(s[T33_DPC_SEC_CAC_KNEE + 2 * k] |
+							  s[T33_DPC_SEC_CAC_KNEE + 1 + 2 * k] << 8);
+	v[T33_DPC_W_CAC_TAIL] = s[T33_DPC_SEC_CAC_TAIL] | s[T33_DPC_SEC_CAC_TAIL + 1] << 8;
+	v[T33_DPC_W_CAC_TAIL + 1] = s[T33_DPC_SEC_CAC_TAIL + 2] | s[T33_DPC_SEC_CAC_TAIL + 3] << 8;
+	v[T33_DPC_W_CAC_TAIL + 2] = s[T33_DPC_SEC_CAC_TAIL + 4];
+	v[T33_DPC_W_CAC_TAIL + 3] = s[T33_DPC_SEC_CAC_TAIL + 5];
+	v[T33_DPC_W_CAC_TAIL + 4] = s[T33_DPC_SEC_CAC_TAIL + 6] | s[T33_DPC_SEC_CAC_TAIL + 7] << 8;
+	v[T33_DPC_W_CAC_TAIL + 5] = s[T33_DPC_SEC_CAC_TAIL + 8];
 }
 
 /* func_dpc_para_update: the DPC copies, range limits and the correction level enables */

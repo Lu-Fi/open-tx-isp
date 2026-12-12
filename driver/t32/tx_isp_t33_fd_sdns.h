@@ -12,11 +12,12 @@
 #define T33_SDNS_ID	20
 
 struct t33_sdns_fd_ops {
-	int (*reg_write)(u32 ch, u32 mod, u32 reg, u32 val);
-	int (*dma_state)(u32 mod);
-	int (*cfg_trig)(u32 ch, u32 mod);
+	int (*reg_write)(u32 ch, u32 mod, u32 reg, u32 val);	/* tisp_reg_write_t33 */
+	int (*dma_state)(u32 mod);				/* tisp_rcfg_get_dma_state */
+	int (*cfg_trig)(u32 ch, u32 mod);			/* tisp_rcfg_module_cfg_trig */
 };
 
+/* register address (cfg mode 0) or list slot (cfg mode != 0) */
 static inline u32 t33_sdns_fd_reg(u32 cfg, u32 slot, u32 addr)
 {
 	return cfg ? slot : addr;
@@ -28,13 +29,15 @@ static inline u32 t33_sdns_fd_pack(u32 b0, u32 w1, u32 w2, u32 b3)
 }
 
 /*
- * init: stIspInitPar words; refresh: tispSdnsRefresh; cfg: sdnsCfgMode;
- * info: the per-channel sdnsInfo[ch] pointer.  Returns 1 like the vendor.
+ * init: stIspInitPar words; init[226] is its list-refresh mode word (1 = the
+ * lists are refreshed).  refresh: tispSdnsRefresh; cfg: sdnsCfgMode; infos[ch]:
+ * the channel's sdnsInfo block (words 17..35 are the values func_sdns_para_update
+ * copied).  Returns 1 like the vendor.
  */
-static inline int t33_sdns_frame_done(u32 a0, const u32 *init, u8 *refresh, u8 cfg,
+static inline int t33_sdns_frame_done(u32 chan, const u32 *init, u8 *refresh, u8 cfg,
 				      const u8 *const *infos, const struct t33_sdns_fd_ops *ops)
 {
-	u32 ch = a0 & 0xff;
+	u32 ch = chan & 0xff;
 	const u8 *inf;
 
 	if (init[226] != 1)

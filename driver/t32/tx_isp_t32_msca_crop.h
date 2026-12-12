@@ -75,13 +75,15 @@ static inline int t32_msca_api_crop(struct t32_msca_ch *c, u8 *sets, unsigned in
 }
 
 /*
- * tisp_msca_api_set_fcrop(ch, enable, a2, a3, a4, a5): with enable (low byte) set, every set gets
- * flag 1 and a3 / a2 / a4 / a5 at +22 / +24 / +26 / +28, then para_calc, curve_calc, init_chx_cfg,
- * the channel is marked pending and the kick is written.  Without enable the vendor only tail-calls
- * isp_printf (*msgs = 1).  Returns the number of writes.
+ * tisp_msca_api_set_fcrop(ch, enable, top, left, width, height): with enable (low byte) set, every
+ * set gets flag 1 and left / top / width / height at +22 / +24 / +26 / +28, then para_calc,
+ * curve_calc, init_chx_cfg, the channel is marked pending and the kick is written.  The word order
+ * is the 20 byte fcrop buffer of tisp_msca_api_get_fcrop / tisp_s_fcrop_control: enable, top, left,
+ * width, height.  Without enable the vendor only tail-calls isp_printf (*msgs = 1).  Returns the
+ * number of writes.
  */
 static inline int t32_msca_api_set_fcrop(struct t32_msca_ch *c, u8 *sets, unsigned int ch, u32 enable,
-					 u32 a2, u32 a3, u32 a4, u32 a5, int shadow,
+					 u32 top, u32 left, u32 width, u32 height, int shadow,
 					 struct t32_front_write *w, unsigned int *msgs)
 {
 	unsigned int set, n = 0;
@@ -95,10 +97,10 @@ static inline int t32_msca_api_set_fcrop(struct t32_msca_ch *c, u8 *sets, unsign
 		u8 *s = sets + set * T32_MSCA_SET_BYTES;
 
 		t32_msa_w16(s + 20, 1);
-		t32_msa_w16(s + 22, a3);
-		t32_msa_w16(s + 24, a2);
-		t32_msa_w16(s + 26, a4);
-		t32_msa_w16(s + 28, a5);
+		t32_msa_w16(s + 22, left);
+		t32_msa_w16(s + 24, top);
+		t32_msa_w16(s + 26, width);
+		t32_msa_w16(s + 28, height);
 		t32_msca_para_calc(c, sets, set);
 		t32_msca_curve_calc(c, sets, set);
 		t32_msca_init_chx_cfg_w(c, sets, set, w, &n);

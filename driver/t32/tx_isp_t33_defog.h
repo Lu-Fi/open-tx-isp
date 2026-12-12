@@ -115,31 +115,40 @@ static inline u32 t33_defog_b4(const u8 *p)
 	return (p[1] & 0x7fU) << 8 | (p[2] & 0x7fU) << 16 | (p[0] & 0x7fU) | (p[3] & 0x7fU) << 24;
 }
 
-/* tisp_defog_update_reg_para2 + tisp_defog_write_reg_para2 */
+/*
+ * tisp_defog_update_reg_para2 + tisp_defog_write_reg_para2: the two 17 byte
+ * tables at 0x18e / 0x1a0 scaled by their gain bytes at 0x18d / 0x19f into 7
+ * bit pairs, the 32 byte table at 0x16d scaled by 0x16c, the three 32 byte 7
+ * bit LUTs at 0x10b / 0x12b / 0x14c, the control lanes at 0x14b / 0x10a /
+ * 0x109 / 0xc2 and the 0x253 byte.
+ */
 static inline void t33_defog_para2(const u8 *sec, u32 *l)
 {
-	u32 w[17], a = sec[0x18d], b = sec[0x19f], x, y, k;
-	u8 s[32];
+	u32 pair[17], gain_a = sec[0x18d], gain_b = sec[0x19f], scaled_a, scaled_b, k;
+	u8 lut_c[32];
 
 	for (k = 0; k < 17; k++) {
-		x = a < 0x41 ? (sec[0x18e + k] * a) >> 6 : 0x7f - (((0x7f - sec[0x18e + k]) * (0x80 - a)) >> 6);
-		y = b < 0x41 ? (sec[0x1a0 + k] * b) >> 6 : 0x7f - (((0x7f - sec[0x1a0 + k]) * (0x80 - b)) >> 6);
-		w[k] = (y & 0x7f) << 7 | (x & 0x7f);
+		scaled_a = gain_a < 0x41 ? (sec[0x18e + k] * gain_a) >> 6 : 0x7f - (((0x7f - sec[0x18e + k]) * (0x80 - gain_a)) >> 6);
+		scaled_b = gain_b < 0x41 ? (sec[0x1a0 + k] * gain_b) >> 6 : 0x7f - (((0x7f - sec[0x1a0 + k]) * (0x80 - gain_b)) >> 6);
+		pair[k] = (scaled_b & 0x7f) << 7 | (scaled_a & 0x7f);
 	}
 	for (k = 0; k < 32; k++)
-		s[k] = (u8)(((sec[0x16d + k] * sec[0x16c]) & 0x3fff) >> 7);
+		lut_c[k] = (u8)(((sec[0x16d + k] * sec[0x16c]) & 0x3fff) >> 7);
+	/* 0x0a048: the control word */
 	T33_SW(l, 5, (S8(0x10a) & 0x3f) << 8 | (S8(0x109) & 0x3f) << 16 | (S8(0x14b) & 0x3f) | (S8(0xc2) & 1) << 24);
+	/* 0x0a160 / 0x0a180 / 0x0a1c4 / 0x0a1e4: four 8 word 7 bit groups */
 	for (k = 0; k < 8; k++) {
 		T33_SW(l, 0x60 + k, t33_defog_b4(sec + 0x10b + 4 * k));
 		T33_SW(l, 0x69 + k, t33_defog_b4(sec + 0x12b + 4 * k));
 		T33_SW(l, 0x7c + k, t33_defog_b4(sec + 0x14c + 4 * k));
-		T33_SW(l, 0x85 + k, t33_defog_b4(s + 4 * k));
+		T33_SW(l, 0x85 + k, t33_defog_b4(lut_c + 4 * k));
 	}
+	/* 0x0a1a0: eight pair words and the 0x0a1c0 tail */
 	for (k = 0; k < 8; k++)
-		T33_SW(l, 0x72 + k, (w[2 * k + 1] & 0x3fff) << 16 | (w[2 * k] & 0x3fff));
-	T33_SW(l, 0x7a, w[16] & 0x3fff);
-	T33_SW(l, 0xf, S8(0x253) & 0x1f);
-	T33_SW(l, 1, 0xf);
+		T33_SW(l, 0x72 + k, (pair[2 * k + 1] & 0x3fff) << 16 | (pair[2 * k] & 0x3fff));
+	T33_SW(l, 0x7a, pair[16] & 0x3fff);
+	T33_SW(l, 0xf, S8(0x253) & 0x1f);	/* 0x0a220 */
+	T33_SW(l, 1, 0xf);			/* 0x0a010 */
 }
 
 /* tisp_defog_write_reg_para3 at init: 180 entries 0x80 0x80 0x80 0 */

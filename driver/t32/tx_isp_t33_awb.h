@@ -126,35 +126,64 @@ static inline int t33_awb_init(const u8 *sec, u32 w, u32 h, u32 tgain, u32 stat,
 }
 
 /*
+ * AWB section words read by tisp_awb_set_gain's start path (IQ section 2):
+ * the start R / B balances and their calibration words, the start CT and the
+ * two CT thresholds that select one of the three offset pairs.  The T32
+ * module's struct t32_awb_par names the same section words.
+ */
+enum {
+	T33_AWB_SEC_WB_R	= 0x18,		/* start red balance */
+	T33_AWB_SEC_WB_B	= 0x1c,		/* start blue balance */
+	T33_AWB_SEC_CT		= 0x2c,		/* start colour temperature */
+	T33_AWB_SEC_CAL_R	= 0x34,		/* red calibration gain */
+	T33_AWB_SEC_CAL_B	= 0x38,		/* blue calibration gain */
+	T33_AWB_SEC_HOT_R	= 0xbf8,	/* offset pair for ct >= ct_hi */
+	T33_AWB_SEC_HOT_B	= 0xbfc,
+	T33_AWB_SEC_MID_R	= 0xc00,	/* offset pair for ct_lo < ct < ct_hi */
+	T33_AWB_SEC_MID_B	= 0xc04,
+	T33_AWB_SEC_COLD_R	= 0xc08,	/* offset pair for ct <= ct_lo */
+	T33_AWB_SEC_COLD_B	= 0xc0c,
+	T33_AWB_SEC_CT_LO	= 0xc10,	/* lower CT threshold */
+	T33_AWB_SEC_CT_HI	= 0xc14,	/* upper CT threshold */
+	T33_AWB_SEC_FP_SHIFT	= 0xcea,	/* fixed point shift (Q) */
+	T33_AWB_SEC_OUT_SHIFT	= 0xcec,	/* shift of the gain word */
+};
+
+/*
  * tisp_awb_set_gain's start path (AWB mode 0, no manual gain): the section's
  * start R / B gains, *r / *b in the AWBG word format.  last_ct: the CT of the
  * previous run (0 after init); the CT offsets change only on a 200 K step.
  */
 static inline void t33_awb_start_gain(const u8 *sec, u32 last_ct, u32 *r, u32 *b)
 {
-	u32 q = t33_awb_s16(sec, 0xcea), s = t33_awb_s16(sec, 0xcec), ct = t33_le32(sec + 0x2c);
-	u32 rr, bb, offr = T33_AWB_CT_OFF_INIT, offb = T33_AWB_CT_OFF_INIT, rnd = 1U << ((s - 1) & 31);
+	u32 fp_shift = t33_awb_s16(sec, T33_AWB_SEC_FP_SHIFT);
+	u32 out_shift = t33_awb_s16(sec, T33_AWB_SEC_OUT_SHIFT);
+	u32 ct = t33_le32(sec + T33_AWB_SEC_CT);
+	u32 r_gain, b_gain, off_r = T33_AWB_CT_OFF_INIT, off_b = T33_AWB_CT_OFF_INIT;
+	u32 round = 1U << ((out_shift - 1) & 31);
 
-	rr = (t33_fpm2_32(q, t33_le32(sec + 0x18) << (s & 31), t33_le32(sec + 0x34) << ((q - 10) & 31)) + rnd) >>
-	     (s & 31);
-	bb = (t33_fpm2_32(q, t33_le32(sec + 0x1c) << (s & 31), t33_le32(sec + 0x38) << ((q - 10) & 31)) + rnd) >>
-	     (s & 31);
+	r_gain = (t33_fpm2_32(fp_shift, t33_le32(sec + T33_AWB_SEC_WB_R) << (out_shift & 31),
+			      t33_le32(sec + T33_AWB_SEC_CAL_R) << ((fp_shift - 10) & 31)) + round) >>
+		 (out_shift & 31);
+	b_gain = (t33_fpm2_32(fp_shift, t33_le32(sec + T33_AWB_SEC_WB_B) << (out_shift & 31),
+			      t33_le32(sec + T33_AWB_SEC_CAL_B) << ((fp_shift - 10) & 31)) + round) >>
+		 (out_shift & 31);
 	if ((ct > last_ct ? ct - last_ct : last_ct - ct) >= 200) {
-		if (ct >= t33_le32(sec + 0xc14)) {
-			offr = t33_le32(sec + 0xbf8);
-			offb = t33_le32(sec + 0xbfc);
-		} else if (t33_le32(sec + 0xc10) < ct) {
-			offr = t33_le32(sec + 0xc00);
-			offb = t33_le32(sec + 0xc04);
+		if (ct >= t33_le32(sec + T33_AWB_SEC_CT_HI)) {
+			off_r = t33_le32(sec + T33_AWB_SEC_HOT_R);
+			off_b = t33_le32(sec + T33_AWB_SEC_HOT_B);
+		} else if (t33_le32(sec + T33_AWB_SEC_CT_LO) < ct) {
+			off_r = t33_le32(sec + T33_AWB_SEC_MID_R);
+			off_b = t33_le32(sec + T33_AWB_SEC_MID_B);
 		} else {
-			offr = t33_le32(sec + 0xc08);
-			offb = t33_le32(sec + 0xc0c);
+			off_r = t33_le32(sec + T33_AWB_SEC_COLD_R);
+			off_b = t33_le32(sec + T33_AWB_SEC_COLD_B);
 		}
 	}
-	rr = rr * 4 + offr - 0x400;
-	bb = bb * 4 + offb - 0x400;
-	*r = (rr > 0x3fff ? 0x3fff : rr) | 0x4000000;
-	*b = (bb > 0x3fff ? 0x3fff : bb) & 0xffff;	/* the vendor's 16 bit B word */
+	r_gain = r_gain * 4 + off_r - 0x400;
+	b_gain = b_gain * 4 + off_b - 0x400;
+	*r = (r_gain > 0x3fff ? 0x3fff : r_gain) | 0x4000000;
+	*b = (b_gain > 0x3fff ? 0x3fff : b_gain) & 0xffff;	/* the vendor's 16 bit B word */
 }
 
 /* AWBG list: R / B words from t33_awb_start_gain (or the AWB algorithm) */

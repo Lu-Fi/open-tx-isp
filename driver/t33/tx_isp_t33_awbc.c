@@ -285,13 +285,13 @@ void t33_awbc_kick(void)
 /*
  * AE events from the AE work (same ordered queue, after this frame's AWB
  * work as the vendor's event FIFO has them):
- *   6 (long EV, v0 / v1 = low / high word): tisp_long_ev_update ->
+ *   6 (long EV, value / extra = low / high word): tisp_long_ev_update ->
  *     tisp_awb_ev_update on an EV change;
- *   4 (long total gain, log2 Q16; v1 = force): tisp_long_tgain_update ->
+ *   4 (long total gain, log2 Q16; extra = force): tisp_long_tgain_update ->
  *     tisp_awb_tgain_update on a change: thresholds, list 29 words and
  *     tispAwbRefresh (list 29 at the next AWB interrupt).
  */
-void t33_awbc_ae_event(u32 type, u32 v0, u32 v1)
+void t33_awbc_ae_event(u32 event, u32 value, u32 extra)
 {
 	u8 slot[T33_AWB_TG_SLOTS];
 	u32 val[T33_AWB_TG_SLOTS];
@@ -300,19 +300,19 @@ void t33_awbc_ae_event(u32 type, u32 v0, u32 v1)
 	mutex_lock(&awbc_lock);
 	if (!ready)
 		goto out;
-	if (type == 6 && (v0 != ev_last[0] || v1 != ev_last[1])) {
-		t33_awb_ev_update(&ai.a, v0);
-		ev_last[0] = v0;
-		ev_last[1] = v1;
+	if (event == 6 && (value != ev_last[0] || extra != ev_last[1])) {
+		t33_awb_ev_update(&ai.a, value);
+		ev_last[0] = value;
+		ev_last[1] = extra;
 		awbc_st.ev_updates++;
-	} else if (type == 4 && (v0 != tgain_old || v1)) {
-		t33_awb_tgain_update(&ai.a, v0);
+	} else if (event == 4 && (value != tgain_old || extra)) {
+		t33_awb_tgain_update(&ai.a, value);
 		t33_awb_tg_slots(&ai.a, slot, val);
 		for (k = 0; k < T33_AWB_TG_SLOTS; k++)
 			t33_awb_list_slot(slot[k], val[k]);
 		t33_awb_list_slot(1, 1);	/* system_reg_set_awb_trig(1) */
 		t33_awb_list_refresh();
-		tgain_old = v0;
+		tgain_old = value;
 		awbc_st.tg_updates++;
 	}
 out:

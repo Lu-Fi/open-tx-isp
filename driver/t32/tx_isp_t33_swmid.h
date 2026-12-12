@@ -80,64 +80,122 @@ static inline int t33_ccm_switch_para(u32 idx, u8 *const *tp, u32 *const *ccm_pa
 	return 0;
 }
 
-/* tisp_csccr_switch_para */
-static inline int t33_csccr_switch_para(u32 a0, u8 *const *tp, u32 *const *csccr_info, const u8 *cfg_mode,
+#define T33_SWMID_CSCCR_SEC_OFF	17880U	/* tparamsP + X: the CSCCR IQ section (tx_isp_t33_initC.h) */
+
+/*
+ * tisp_csccr_switch_para: csccrInfo[] words 0 / 1 are the C / Y gain and the
+ * bytes 8 / 9 / 10 of word 2 the Y output minimum, input minimum and output
+ * range (the vendor layout, tx_isp_t32_hw.c t33_csccr_info_init).
+ */
+static inline int t33_csccr_switch_para(u32 ch, u8 *const *tp, u32 *const *csccr_info, const u8 *cfg_mode,
 					u8 *csccr_refresh)
 {
-	u32 idx = a0 & 0xff;
+	u32 idx = ch & 0xff;
 	u32 *info = csccr_info[idx];
 	u8 *sec;
-	u32 q0, q1, b8, b9, b10;
+	u32 c_gain, y_gain, y_out_min, y_in_min, y_out_range;
 
-	info[3] = t33_swmid_w(tp[idx] + 17880);
+	info[3] = t33_swmid_w(tp[idx] + T33_SWMID_CSCCR_SEC_OFF);
 	sec = t33_swmid_p(info[3]);
 	sec[14] = 1;
 	tisp_csccr_para_refresh_by_mode(sec[4], 0);
 	tisp_csccr_sync_api_para(idx, 1);
 	tisp_csccr_bin_par_update(idx);
 	info = csccr_info[idx];
-	q0 = (u16)info[0];
-	q1 = (u16)info[1];
-	b8 = info[2] & 0xff;
-	b9 = (info[2] >> 8) & 0xff;
-	b10 = (info[2] >> 16) & 0xff;
-	t33_swmid_reg_write(idx, 22, *cfg_mode ? 3 : 0x14040, q1 & 0x7ff);
-	t33_swmid_reg_write(idx, 22, *cfg_mode ? 4 : 0x14044, b10 << 8 | b8 << 16 | b9);
-	t33_swmid_reg_write(idx, 22, *cfg_mode ? 6 : 0x14050, q0 & 0x7ff);
+	c_gain = (u16)info[0];
+	y_gain = (u16)info[1];
+	y_out_min = info[2] & 0xff;
+	y_in_min = (info[2] >> 8) & 0xff;
+	y_out_range = (info[2] >> 16) & 0xff;
+	t33_swmid_reg_write(idx, 22, *cfg_mode ? 3 : 0x14040, y_gain & 0x7ff);
+	t33_swmid_reg_write(idx, 22, *cfg_mode ? 4 : 0x14044, y_out_range << 8 | y_out_min << 16 | y_in_min);
+	t33_swmid_reg_write(idx, 22, *cfg_mode ? 6 : 0x14050, c_gain & 0x7ff);
 	t33_swmid_reg_write(idx, 22, *cfg_mode ? 1 : 0x14010, 3);
 	*csccr_refresh = 1;
 	return 0;
 }
 
-/* tisp_defog_switch_para */
-static inline int t33_defog_switch_para(u32 a0, u32 *const *defog_info)
-{
-	u32 idx = a0 & 0xff;
-	u32 *info = defog_info[idx];
-	u8 *s0 = t33_swmid_p(info[3]);
-	u8 *zero = t33_swmid_p(info[4]);
-	u8 s5 = s0[433];
+/*
+ * tisp_defog_switch_para's layouts.  defog_info[ch] is the vendor's 56-byte
+ * block state (struct t32_defog_ctx in tx_isp_t32_defog.h); the section is
+ * T33 IQ section 14 (tx_isp_t33_defog.h): the EV word / first threshold
+ * table, the 24 + 31 position weights, sensor width / height, zoom and the
+ * five 32-byte interpolation maps.  The parameter block holds the four
+ * 180-byte output grids that tisp_defog_write_reg_para3 writes.
+ */
+enum {
+	T33_DEFOG_W_SEC = 3,		/* section copy */
+	T33_DEFOG_W_PAR = 4,		/* parameter / LUT block */
+	T33_DEFOG_W_EV = 6,		/* trans-k EV word */
+	T33_DEFOG_W_HEIGHT = 8,
+	T33_DEFOG_W_WIDTH = 9,
+	T33_DEFOG_GAIN_MODE = 48,	/* byte in the block state: section zoom */
+};
 
-	if (!(info[8] == t32_tp_le16(s0 + 192) && info[9] == t32_tp_le16(s0 + 190))) {
-		defog_count_weight35abc(idx, info[8], info[9], s5, s0 + 80, s0 + 128, s0 + 434, s0 + 466,
-					s0 + 498, s0 + 530, s0 + 562);
+enum {
+	T33_DEFOG_SEC_EV = 4,
+	T33_DEFOG_SEC_TBL = 8,		/* first threshold table */
+	T33_DEFOG_SEC_W24 = 0x50,	/* 24 x u16 position weights */
+	T33_DEFOG_SEC_W31 = 0x80,	/* 31 x u16 position weights */
+	T33_DEFOG_SEC_WIDTH = 0xbe,	/* LE16 */
+	T33_DEFOG_SEC_HEIGHT = 0xc0,	/* LE16 */
+	T33_DEFOG_SEC_CURVE = 0x104,	/* interpolated transmission curve */
+	T33_DEFOG_SEC_ZOOM = 0x1b1,	/* weight scale */
+	T33_DEFOG_SEC_WTBL0 = 0x1b2,	/* five interpolation maps */
+	T33_DEFOG_SEC_WTBL1 = 0x1d2,
+	T33_DEFOG_SEC_WTBL2 = 0x1f2,
+	T33_DEFOG_SEC_WTBL3 = 0x212,
+	T33_DEFOG_SEC_WTBL4 = 0x232,
+	T33_DEFOG_SEC_DESCENDING = 0x252,	/* descending EV flag */
+	T33_DEFOG_SEC_INTERP0 = 0x266,	/* five threshold tables */
+	T33_DEFOG_SEC_INTERP1 = 0x26f,
+	T33_DEFOG_SEC_INTERP2 = 0x278,
+	T33_DEFOG_SEC_INTERP3 = 0x281,
+	T33_DEFOG_SEC_INTERP4 = 0x28a,
+};
+
+enum {
+	T33_DEFOG_PAR_STRENGTH0 = 2458,	/* 3 x 180 byte strength grids */
+	T33_DEFOG_PAR_STRENGTH1 = 2638,
+	T33_DEFOG_PAR_STRENGTH2 = 2818,
+	T33_DEFOG_PAR_TRANS = 2998,	/* 180 byte transmission grid */
+};
+
+/* tisp_defog_switch_para */
+static inline int t33_defog_switch_para(u32 ch, u32 *const *defog_info)
+{
+	u32 idx = ch & 0xff;
+	u32 *info = defog_info[idx];
+	u8 *sec = t33_swmid_p(info[T33_DEFOG_W_SEC]);
+	u8 *par = t33_swmid_p(info[T33_DEFOG_W_PAR]);
+	u8 zoom = sec[T33_DEFOG_SEC_ZOOM];
+
+	if (!(info[T33_DEFOG_W_HEIGHT] == t32_tp_le16(sec + T33_DEFOG_SEC_HEIGHT) &&
+	      info[T33_DEFOG_W_WIDTH] == t32_tp_le16(sec + T33_DEFOG_SEC_WIDTH))) {
+		defog_count_weight35abc(idx, info[T33_DEFOG_W_HEIGHT], info[T33_DEFOG_W_WIDTH], zoom,
+					sec + T33_DEFOG_SEC_W24, sec + T33_DEFOG_SEC_W31,
+					sec + T33_DEFOG_SEC_WTBL0, sec + T33_DEFOG_SEC_WTBL1,
+					sec + T33_DEFOG_SEC_WTBL2, sec + T33_DEFOG_SEC_WTBL3,
+					sec + T33_DEFOG_SEC_WTBL4);
 		info = defog_info[idx];
-		t33_swmid_put16(s0 + 190, (u16)info[9]);
-		t33_swmid_put16(s0 + 192, (u16)info[8]);
+		t33_swmid_put16(sec + T33_DEFOG_SEC_WIDTH, (u16)info[T33_DEFOG_W_WIDTH]);
+		t33_swmid_put16(sec + T33_DEFOG_SEC_HEIGHT, (u16)info[T33_DEFOG_W_HEIGHT]);
 	}
 	info = defog_info[idx];
-	((u8 *)info)[48] = s5;
+	((u8 *)info)[T33_DEFOG_GAIN_MODE] = zoom;
 	tisp_defog_write_reg_para1(idx);
-	if (!s0[594])
-		t33_swmid_put32(s0 + 4, info[6]);
-	tisp_defog_interp_trans_k(idx, t33_le32(s0 + 4), s0 + 8, s0 + 614, s0 + 623, s0 + 632, s0 + 641,
-				  s0 + 650, s0 + 260);
+	if (!sec[T33_DEFOG_SEC_DESCENDING])
+		t33_swmid_put32(sec + T33_DEFOG_SEC_EV, info[T33_DEFOG_W_EV]);
+	tisp_defog_interp_trans_k(idx, t33_le32(sec + T33_DEFOG_SEC_EV), sec + T33_DEFOG_SEC_TBL,
+				  sec + T33_DEFOG_SEC_INTERP0, sec + T33_DEFOG_SEC_INTERP1,
+				  sec + T33_DEFOG_SEC_INTERP2, sec + T33_DEFOG_SEC_INTERP3,
+				  sec + T33_DEFOG_SEC_INTERP4, sec + T33_DEFOG_SEC_CURVE);
 	tisp_defog_update_reg_para2(idx);
 	tisp_defog_write_reg_para2(idx);
-	memset(zero + 2458, 128, 180);
-	memset(zero + 2638, 128, 180);
-	memset(zero + 2818, 128, 180);
-	memset(zero + 2998, 0, 180);
+	memset(par + T33_DEFOG_PAR_STRENGTH0, 128, 180);
+	memset(par + T33_DEFOG_PAR_STRENGTH1, 128, 180);
+	memset(par + T33_DEFOG_PAR_STRENGTH2, 128, 180);
+	memset(par + T33_DEFOG_PAR_TRANS, 0, 180);
 	tisp_defog_write_reg_para3(idx, 0);
 	return 0;
 }

@@ -30,43 +30,57 @@ static inline void t33_bcsh_get_new_para(u8 *sec, u8 *t)
 	t33_bcsh_new_para(sec, t);
 }
 
+/* BCSH section / state words used by the EV (BV) interpolation */
+enum {
+	T33_BCSH_SEC_BV_MODE = 0x4c0,	/* section: keep / interpolate BV, not EV */
+	T33_BCSH_SEC_HYSTERESIS = 0x64,	/* section: skip threshold of the kept value */
+	T33_BCSH_ST_EV_LO = 8,		/* state: kept EV, low word */
+	T33_BCSH_ST_EV_HI = 0xc,	/* state: kept EV, high word */
+	T33_BCSH_ST_BV_LO = 0x10,	/* state: kept BV, low word */
+	T33_BCSH_ST_BV_HI = 0x14,	/* state: kept BV, high word */
+};
+
 /*
  * tisp_bcsh_interp_by_ev: EV (or BV) interpolation and state update.
  * The original a1 is unused; the 64-bit value is a2:a3 (o32 ABI).
  */
 static inline int t33_bcsh_interp_by_ev(u32 ch, u32 unused, u32 ev_lo, u32 ev_hi, u32 force)
 {
-	u8 *st = bcsh_para[ch];
-	u8 *sec = *(u8 **)st;
+	u8 *state = bcsh_para[ch];
+	u8 *sec = *(u8 **)state;
 	unsigned long long ev = (unsigned long long)ev_hi << 32 | ev_lo;
-	unsigned long long d;
-	long long n, o;
-	u32 x;
+	unsigned long long distance;
+	long long new_value, kept_value;
+	u32 delta;
 
 	(void)unused;
-	if (sec[0x4c0]) {
-		n = (long long)(unsigned long long)ev_lo;
-		o = (long long)((unsigned long long)t33_le32(st + 0x14) << 32 | t33_le32(st + 0x10));
+	if (sec[T33_BCSH_SEC_BV_MODE]) {
+		new_value = (long long)(unsigned long long)ev_lo;
+		kept_value = (long long)((unsigned long long)t33_le32(state + T33_BCSH_ST_BV_HI) << 32 |
+					 t33_le32(state + T33_BCSH_ST_BV_LO));
 	} else {
-		n = (long long)((unsigned long long)ev_hi << 32 | ev_lo);
-		o = (long long)((unsigned long long)t33_le32(st + 0xc) << 32 | t33_le32(st + 8));
+		new_value = (long long)((unsigned long long)ev_hi << 32 | ev_lo);
+		kept_value = (long long)((unsigned long long)t33_le32(state + T33_BCSH_ST_EV_HI) << 32 |
+					 t33_le32(state + T33_BCSH_ST_EV_LO));
 	}
-	d = n < o ? (unsigned long long)o - (unsigned long long)n : (unsigned long long)n - (unsigned long long)o;
-	if (sec[0x4c0])
-		x = (u32)(d >> 32) ? 0xffffffffU : (u32)d;
+	distance = new_value < kept_value ?
+		   (unsigned long long)kept_value - (unsigned long long)new_value :
+		   (unsigned long long)new_value - (unsigned long long)kept_value;
+	if (sec[T33_BCSH_SEC_BV_MODE])
+		delta = (u32)(distance >> 32) ? 0xffffffffU : (u32)distance;
 	else
-		x = (int)(u32)(d >> 32) < 1 ? (u32)d : 0xffffffffU;
+		delta = (int)(u32)(distance >> 32) < 1 ? (u32)distance : 0xffffffffU;
 
-	if (!force && x <= t33_le32(sec + 0x64))
+	if (!force && delta <= t33_le32(sec + T33_BCSH_SEC_HYSTERESIS))
 		return 1;
 
-	t33_bcsh_ev(st, sec, ev);
-	if (sec[0x4c0]) {
-		t32_bcsh_p32(st, 0x10, ev_lo);
-		t32_bcsh_p32(st, 0x14, ev_hi);
+	t33_bcsh_ev(state, sec, ev);
+	if (sec[T33_BCSH_SEC_BV_MODE]) {
+		t32_bcsh_p32(state, T33_BCSH_ST_BV_LO, ev_lo);
+		t32_bcsh_p32(state, T33_BCSH_ST_BV_HI, ev_hi);
 	} else {
-		t32_bcsh_p32(st, 8, ev_lo);
-		t32_bcsh_p32(st, 0xc, ev_hi);
+		t32_bcsh_p32(state, T33_BCSH_ST_EV_LO, ev_lo);
+		t32_bcsh_p32(state, T33_BCSH_ST_EV_HI, ev_hi);
 	}
 	return 0;
 }

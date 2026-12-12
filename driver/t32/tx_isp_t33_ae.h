@@ -18,9 +18,18 @@
 #define T33_MOD_AE		30
 #define T33_MOD_DG		5
 #define T33_SEC_AE		1
+/* the AE section's hardware words (one le16 each, read by t33_ae_init) */
+#define T33_AE_SEC_Y0		0xad0U		/* zone grid start y */
+#define T33_AE_SEC_X0		0xad4U		/* zone grid start x */
+#define T33_AE_SEC_HIST_THR	0xad8U		/* histogram threshold byte */
+#define T33_AE_SEC_LUMA_LIM	0xadaU		/* luma limit word */
 #define T33_AE_SEC_MIN		0xadcU		/* the hardware words read up to 0xadb */
+#define T33_AE_ZONES		30		/* 30 x 30 zone grid over the picture */
+#define T33_AE_SETS		4		/* 4 statistics and 4 histogram buffers, 4 - 1 in use */
 #define T33_AE_STAT_BYTES	0x4000U		/* 4 x 0x1000 zone statistics */
+#define T33_AE_STAT_STRIDE	(T33_AE_STAT_BYTES / T33_AE_SETS)	/* one set's stride */
 #define T33_AE_HIST_BYTES	0x2000U		/* 4 x 0x800 histograms */
+#define T33_AE_HIST_STRIDE	(T33_AE_HIST_BYTES / T33_AE_SETS)	/* one set's stride */
 #define T33_AE_DG_INIT		0x400U
 
 static const struct t33_tcmd t33_ae_tmpl[] = {
@@ -39,22 +48,23 @@ static const struct t33_tcmd t33_dg_tmpl[] = {
 static inline int t33_ae_init(const u8 *sec, u32 w, u32 h, u32 stat, u32 hist, u32 *l, u32 cap)
 {
 	int len = t33_rcfg_tmpl_init(l, cap, t33_ae_tmpl, ARRAY_SIZE(t33_ae_tmpl));
-	u32 y0 = t32_tp_le16(sec + 0xad0), x0 = t32_tp_le16(sec + 0xad4), lum = t32_tp_le16(sec + 0xada);
-	u32 zx = (u32)((int)(w - x0 + 1) / 0x1e), zy = (u32)((int)(h - y0 + 1) / 0x1e), k;
+	u32 y0 = t32_tp_le16(sec + T33_AE_SEC_Y0), x0 = t32_tp_le16(sec + T33_AE_SEC_X0);
+	u32 lum = t32_tp_le16(sec + T33_AE_SEC_LUMA_LIM);
+	u32 zx = (u32)((int)(w - x0 + 1) / T33_AE_ZONES), zy = (u32)((int)(h - y0 + 1) / T33_AE_ZONES), k;
 
 	if (len <= 0)
 		return len;
 	if (lum < 0xff)
 		lum = 0xff;
 	/* tisp_ae_malloc_info: 4 statistics and 4 histogram buffers, 4 - 1 in use */
-	for (k = 0; k < 4; k++) {
-		T33_SW(l, 7 + k, stat + 0x1000 * k);
-		T33_SW(l, 11 + k, hist + 0x800 * k);
+	for (k = 0; k < T33_AE_SETS; k++) {
+		T33_SW(l, 7 + k, stat + T33_AE_STAT_STRIDE * k);
+		T33_SW(l, 11 + k, hist + T33_AE_HIST_STRIDE * k);
 	}
 	/* tisp_normal_ae_init's hardware words, tisp_ae_reg_write */
 	T33_SW(l, 3, (x0 & 0xfff) << 16 | (y0 & 0xfff));
 	T33_SW(l, 4, (zy & 0xff) << 16 | (zx & 0xff));
-	T33_SW(l, 6, ((lum * 2 / 3) & 0xff) << 8 | sec[0xad8] | 0x110000);
+	T33_SW(l, 6, ((lum * 2 / 3) & 0xff) << 8 | sec[T33_AE_SEC_HIST_THR] | 0x110000);
 	T33_SW(l, 0xf, 3 | 0x10010000 | 3 << 4);
 	T33_SW(l, 1, 1);
 	return len;

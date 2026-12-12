@@ -1118,35 +1118,37 @@ static inline void t32_tmo_adr_gauss_local(int *out, const u8 *ctx, s16 *cache, 
 }
 
 /*
- * tisp_tmo_adr_local_info (p0, p1, p2, p3, p4): a 10000 scaled value of a gaussian in the difference d = p1 - s, s = max(p4, 1) (p3 for
- * p1 < s, p2 for p1 >= s as the sigma, e = exp(-d^2 / (2 sigma^2)) in the fixed point steps of gauss_local), centre p0:
- * p1 < s: p0 * 65536 / e >> 16; else (p0 * 65536 - p0 * 65536 / e >> 16) + p0, limited to 10000, then * 1024 / 0x19000 (rounded, >> 10).
+ * tisp_tmo_adr_local_info (centre, value, sigma_hi, sigma_lo, base): a 10000 scaled value of a gaussian
+ * in the difference d = value - s, s = max(base, 1) (sigma_lo for value < s, sigma_hi for value >= s as
+ * the sigma, e = exp(-d^2 / (2 sigma^2)) in the fixed point steps of gauss_local), centre:
+ * value < s: centre * 65536 / e >> 16; else (centre * 65536 - centre * 65536 / e >> 16) + centre,
+ * limited to 10000, then * 1024 / 0x19000 (rounded, >> 10).
  * A zero sigma / exp2 result is a vendor division by zero (not handled; the call sites never pass one).
  */
-static inline int t32_tmo_adr_local_info(u32 p0, u32 p1, u32 p2, u32 p3, u32 p4, t32_tmo_exp2_fn exp2)
+static inline int t32_tmo_adr_local_info(u32 centre, u32 value, u32 sigma_hi, u32 sigma_lo, u32 base, t32_tmo_exp2_fn exp2)
 {
-	u32 K = t32_awb_fixdiv(16, 0x385b0000U, 0x27100000U), s = (int)p4 > 0 ? p4 : 1U, s2 = p0 << 16, d, sg, m, e, r;
-	int a1;
+	u32 inv_ln2 = t32_awb_fixdiv(16, 0x385b0000U, 0x27100000U), s = (int)base > 0 ? base : 1U, s2 = centre << 16, d, sg, m, e, r;
+	int out;
 
-	if ((int)p1 < (int)s) {
-		d = s - p1;
-		sg = p3;
+	if ((int)value < (int)s) {
+		d = s - value;
+		sg = sigma_lo;
 	} else {
-		d = p1 - s;
-		sg = p2;
+		d = value - s;
+		sg = sigma_hi;
 	}
 	d = d * d;
 	d = (int)d < 0x3ffffd ? d : 0x3ffffcU;
-	m = t32_awb_fixmul(16, t32_awb_fixdiv(10, d << 10, (2U * sg * sg) << 10) << 6, K);
+	m = t32_awb_fixmul(16, t32_awb_fixdiv(10, d << 10, (2U * sg * sg) << 10) << 6, inv_ln2);
 	m = (int)m < 0xf0000 ? m : 0xeffffU;
 	e = exp2(m, 16, 16);
 	r = t32_awb_fixdiv(16, s2, e);
-	if ((int)p1 < (int)s)
-		a1 = (int)r >> 16;
+	if ((int)value < (int)s)
+		out = (int)r >> 16;
 	else
-		a1 = ((int)(s2 - r) >> 16) + (int)p0;
-	a1 = a1 < 10001 ? a1 : 10000;
-	return ((int)t32_awb_fixdiv(10, (u32)a1 << 10, 0x19000U) + 512) >> 10;
+		out = ((int)(s2 - r) >> 16) + (int)centre;
+	out = out < 10001 ? out : 10000;
+	return ((int)t32_awb_fixdiv(10, (u32)out << 10, 0x19000U) + 512) >> 10;
 }
 
 /*
@@ -1701,29 +1703,29 @@ struct t32_tmo_set_env {
 };
 
 /*
- * The refresh the two setters end with: s4 = ctx byte 10042 (read first); tmo_params_hard_refresh, dark_ctr_interp (st + 238),
- * satcurve_ev_interp, the adr default register refresh and lcac_no_refresh.  s4 == 1: ev_interp, tmo default register
- * refresh, the ramY refresh (vi1 when d03a0 == 1, else vi0), and a record byte 52 == 0 clears the u16 at +50.  s4 == 0:
- * the channel's pending flag and e3520 = 1, adr_hardpars_ctl, adr_reg_write_sometimes, adr_gauss_local (e31b0).  Other
- * s4: nothing.  At the end record byte 52 = stat byte 385.  Dropped: the vendor's isp_printf (s4 == 0 only).
+ * The refresh the two setters end with: mode = ctx byte 10042 (read first); tmo_params_hard_refresh, dark_ctr_interp (st + 238),
+ * satcurve_ev_interp, the adr default register refresh and lcac_no_refresh.  mode == 1 (TMO path): ev_interp, tmo default register
+ * refresh, the ramY refresh (vi1 when d03a0 == 1, else vi0), and a record byte 52 == 0 clears the u16 at +50.  mode == 0 (ADR
+ * path): the channel's pending flag and e3520 = 1, adr_hardpars_ctl, adr_reg_write_sometimes, adr_gauss_local (e31b0).  Other
+ * mode values: nothing.  At the end record byte 52 = stat byte 385.  Dropped: the vendor's isp_printf (mode == 0 only).
  */
 static inline void t32_tmo_set_refresh(struct t32_tmo_set_env *e, int ch)
 {
 	struct t32_tmo_rec *r = e->r;
-	u8 s4 = r->ctx[10042];
+	u8 mode = r->ctx[10042];
 
 	t32_tmo_params_hard_refresh(r->ctx, r->st);
 	t32_tmo_dark_ctr_interp(r->ctx, (struct t32_tmo_dark_out *)(r->st + 238), r->ev0, r->ev1, r->ev1m);
 	t32_tmo_satcurve_ev_interp(r->ctx, r->st, r->ev0, r->ev1, r->ev1m);
 	e->hook(e->cb, 0, ch);
 	e->hook(e->cb, 1, ch);
-	if (s4 == 1) {
+	if (mode == 1) {
 		t32_tmo_ev_interp(r);
 		e->hook(e->cb, 2, ch);
-		e->hook(e->cb, e->d03a0 != s4 ? 4 : 3, ch);
+		e->hook(e->cb, e->d03a0 != mode ? 4 : 3, ch);
 		if (*e->rec52 == 0)
 			*e->rec50 = 0;
-	} else if (s4 == 0) {
+	} else if (mode == 0) {
 		*e->pend = 1;
 		*e->e3520 = 1;
 		t32_tmo_adr_hardpars_ctl(r->ctx, e->hard_tab, e->e3518);

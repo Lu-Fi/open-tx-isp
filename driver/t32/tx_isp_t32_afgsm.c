@@ -130,23 +130,23 @@ void t32_afgsm_irq(u32 sta, u32 sta3)
 {
 	struct t32_front_write w[8];
 	unsigned long f;
-	u32 s0 = 0, s3 = 0;
+	u32 active = 0, sys_irq = 0;
 
 	if (!(sta & ((1U << T32_AFG_IRQ_AF) | (1U << T32_AFG_IRQ_GSM))) && !(sta3 & (1U << 31)))
 		return;
 	spin_lock_irqsave(&afg_lock, f);
 	if (af_live && t32_pp_on(T32_PP_AF))
-		s0 |= sta & (1U << T32_AFG_IRQ_AF);
+		active |= sta & (1U << T32_AFG_IRQ_AF);
 	if (gsm_live && t32_pp_on(T32_PP_GSM)) {
-		s0 |= sta & (1U << T32_AFG_IRQ_GSM);
-		s3 = sta3 & (1U << 31);
+		active |= sta & (1U << T32_AFG_IRQ_GSM);
+		sys_irq = sta3 & (1U << 31);
 	}
-	if (s0 & (1U << T32_AFG_IRQ_AF))
+	if (active & (1U << T32_AFG_IRQ_AF))
 		t32_afg_stats.af_irqs++;
-	if (s0 & (1U << T32_AFG_IRQ_GSM))
+	if (active & (1U << T32_AFG_IRQ_GSM))
 		t32_afg_stats.gsm_irqs++;
-	if (s0 | s3)
-		flush(w, t32_afg_irq(g, s0, s3, 0, drv_rd, drv_gpush, w));
+	if (active | sys_irq)
+		flush(w, t32_afg_irq(g, active, sys_irq, 0, drv_rd, drv_gpush, w));
 	spin_unlock_irqrestore(&afg_lock, f);
 }
 

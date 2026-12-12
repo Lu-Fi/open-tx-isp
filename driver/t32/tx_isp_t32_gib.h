@@ -89,7 +89,7 @@ static inline void t32_gib_slope(const u8 *xs, const u8 *ys, u8 *out)
 	u32 x0 = t32_tp_le16(xs), x1 = t32_tp_le16(xs + 2), x2 = t32_tp_le16(xs + 4), x3 = t32_tp_le16(xs + 6);
 	u32 x4 = t32_tp_le16(xs + 8), y0 = t32_tp_le16(ys), y1 = t32_tp_le16(ys + 2), y2 = t32_tp_le16(ys + 4);
 	u32 y3 = t32_tp_le16(ys + 6), y4 = t32_tp_le16(ys + 8);
-	u32 s0, s1, s2, s3;
+	u32 slope0, slope1, slope2, slope3;
 
 	t32_tp_put16(out, 0);
 	t32_tp_put16(out + 2, 0);
@@ -99,14 +99,14 @@ static inline void t32_gib_slope(const u8 *xs, const u8 *ys, u8 *out)
 		return;
 	if (y1 < y0 || y2 < y1 || y3 < y2 || y3 > y4)
 		return;
-	s0 = t32_gib_div((int)((y1 - y0) * 0x100), (int)(x1 - x0));
-	s1 = t32_gib_div((int)((y2 - y1) * 0x100), (int)(x2 - x1));
-	s2 = t32_gib_div((int)((y3 - y2) * 0x100), (int)(x3 - x2));
-	s3 = t32_gib_div((int)((y4 - y3) * 0x100), (int)(x4 - x3));
-	t32_tp_put16(out, (s0 & 0xffff) > 0xfff ? 0xfff : s0);
-	t32_tp_put16(out + 2, (s1 & 0xffff) > 0xfff ? 0xfff : s1);
-	t32_tp_put16(out + 4, (s2 & 0xffff) > 0xfff ? 0xfff : s2);
-	t32_tp_put16(out + 6, (s3 & 0xffff) > 0xfff ? 0xfff : s3);
+	slope0 = t32_gib_div((int)((y1 - y0) * 0x100), (int)(x1 - x0));
+	slope1 = t32_gib_div((int)((y2 - y1) * 0x100), (int)(x2 - x1));
+	slope2 = t32_gib_div((int)((y3 - y2) * 0x100), (int)(x3 - x2));
+	slope3 = t32_gib_div((int)((y4 - y3) * 0x100), (int)(x4 - x3));
+	t32_tp_put16(out, (slope0 & 0xffff) > 0xfff ? 0xfff : slope0);
+	t32_tp_put16(out + 2, (slope1 & 0xffff) > 0xfff ? 0xfff : slope1);
+	t32_tp_put16(out + 4, (slope2 & 0xffff) > 0xfff ? 0xfff : slope2);
+	t32_tp_put16(out + 6, (slope3 & 0xffff) > 0xfff ? 0xfff : slope3);
 }
 
 /* the largest of five black levels and the matching 0x4a / 0x56 word */
