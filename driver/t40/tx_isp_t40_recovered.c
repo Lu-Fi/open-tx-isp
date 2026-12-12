@@ -40210,380 +40210,179 @@ static void t40_faceawb_get(int ch, u32 *attr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000b024 origin=fragment_seed original=tx_isp_core_ops_s_ctrl */
-#line 44098
-int tx_isp_core_ops_s_ctrl(void *arg1, void **arg2, int *arg3, int arg4)
+/* Per-channel control record of the tuning block (arg2 of tx_isp_core_ops_s_ctrl): word 0 is the core device,
+ * channel vin's record starts at +0x20 * vin: +0x10 contrast, +0x11 saturation, +0x12 brightness, +0x13 sharpness,
+ * +0x14 hue (bytes), +0x18 fps, +0x1c hvflip mode, +0x20 day/night (words; +0x20 is also the antiflicker argument). */
+#define T40_TCTL_U8(t, vin, off)  (*((uint8_t *)(t) + 0x20 * (vin) + (off)))
+#define T40_TCTL_U32(t, vin, off) (*(uint32_t *)((char *)(t) + 0x20 * (vin) + (off)))
+/* sensor table of the core device (core + 0x10c): channel record 0x60 bytes (+0x178 width, +0x17c height,
+ * +0x180 fps, +0x194 shvflip), flip request pair at +0x328 + 0x48 * vin, day/night pending word (vin + 0xb4) */
+#define T40_SENS_U32(s, vin, off) (*(uint32_t *)((char *)(s) + 0x60 * (vin) + (off)))
+
+static int t40_s_ctrl_copy_err(const char *fmt, const char *fn, int line, int ret)
 {
-    int *v1 = *arg3;
-    /*
-     * T40-STACK-FRAMES (s_ctrl): the OEM slot sp+0x88 is the start of a WHOLE
-     * user struct - every copy_from_user(&var_88, ..., N) below copies up to
-     * 0x5c bytes (N = 1..0x5c) into it.  As a lone 4-byte scalar the compiler
-     * placed it right below the callee-saved registers, so the antiflicker
-     * SET (CID 0x8000026, 8 bytes {mode, freq}) overwrote the saved s0 with
-     * freq: the caller (isp-m0 tuning ioctl) got s0 = 60 back and oopsed at
-     * BadVA 0x4890 (timps start on the Eufy T40XP, 2026-10-24).  Back the
-     * slot with a 0x60-byte frame; var_88 keeps its OEM type so every
-     * existing &var_88 / *(int *)&var_88 use stays unchanged; the OEM
-     * var_84 word (the struct's second member) is __sframe[1].
-     */
-    uint32_t __sframe[0x18];
-#define var_88 (*(char **)__sframe)
-    const char *a2_2;
-    int *s1_1;
-    int *var_2c;
-    char *s3_2;
+    isp_printf(2, fmt, fn, line, fn, line);
+    return ret;
+}
+#define T40_CFU_ERR(fn, line, ret)  t40_s_ctrl_copy_err("[%s %d] [ %s:%d ] copy error!!!\n", fn, line, ret)
+#define T40_CFU_ERR2(fn, line, ret) t40_s_ctrl_copy_err("[%s %d] [ %s:%d] copy error!!!\n", fn, line, ret)
 
-    if (v1 == 0x8000077) {
-        /* AutoZoom SET: the recovered tisp_s_autozoom_control lost the
-         * &mscaler_s0 relocation (v1 = 0) and scales byte offsets by 4, so
-         * it oopsed (Eufy 10-18, store to 0x48); the open MSCA path
-         * (regtrace) does not read the window either.  Refused until a real
-         * implementation exists; libimp returns -1. */
-        return t40_az_set((uint32_t)(uintptr_t)arg1,
-                          (const void __user *)(uintptr_t)arg3[1]);
+/* one-byte user control (contrast / saturation / brightness / sharpness / hue): set it and keep the byte */
+static int t40_s_ctrl_u8(uint32_t vin, void **tuning, uintptr_t user, int32_t (*set)(uint32_t, uint32_t),
+                         unsigned int off, const char *fn, int line)
+{
+    uint8_t v = 0;
+    int ret = copy_from_user(&v, (const void __user *)user, 1);
+
+    if (ret)
+        return T40_CFU_ERR(fn, line, ret);
+    set(vin, v);
+    T40_TCTL_U8(tuning, vin, off) = v;
+    return 0;
+}
+
+/* OEM tx_isp_hvflip_s_attr (inlined, 0x8000073): modes 0..3 mirror/flip in the ISP, 4..6 also the LSC table,
+ * 7..8 the sensor; 4..8 need a sensor that flips (OEM shvflip == 1; open: also a sensor with a register profile,
+ * T40-SENSOR-FLIP, which then gets the request directly). */
+static int t40_s_ctrl_hvflip(uint32_t vin, void **tuning, uintptr_t user)
+{
+    char *sens = *(char **)((char *)tuning[0] + 0x10c);
+    uint32_t w = T40_SENS_U32(sens, vin, 0x178), h = T40_SENS_U32(sens, vin, 0x17c);
+    uint32_t *req = (uint32_t *)(sens + 0x48 * vin + 0x328);
+    uint32_t mode;
+    int ret = copy_from_user(&mode, (const void __user *)user, 4);
+
+    if (ret)
+        return T40_CFU_ERR("tx_isp_hvflip_s_attr", 0xf7, ret);
+    if (mode >= 4 && mode <= 8 && !t40_sensor_flip_capable(T40_SENS_U32(sens, vin, 0x194))) {
+        T40_TCTL_U32(tuning, vin, 0x1c) = 0;
+        isp_printf(1, "[%s:%d] The Sensor does not support the mirror and flip mode, shvflip:%d!!\n",
+                   "tx_isp_hvflip_s_attr", 0x139, T40_SENS_U32(sens, vin, 0x194));
+        return -1;
     }
-    if (v1 == 0x8000077 + 0x10000000) {   /* old recovered path, unreachable */
-        int v0_54 = copy_from_user(&var_88, (void __user *)arg3[1], 0x3c);
-        s1_1 = v0_54;
-
-        if (v0_54 == 0) {
-            tisp_s_autozoom_control(arg1, &var_88);
-            return s1_1;
+    if (mode <= 3) {
+        tisp_hv_flip_enable(vin, mode & 0xff);
+        if (t40_sensor_flip_capable(T40_SENS_U32(sens, vin, 0x194))) {
+            req[0] = 1;
+            req[1] = 0;
+            t40_sensor_flip_direct(req, 0);
         }
-
-        a2_2 = "tx_isp_autozoom_s_attr";
-        goto label_b3e8;
+    } else if (mode <= 6) {
+        tisp_hv_flip_enable(vin, 0);
+        tisp_lsc_hvflip(vin, w, h, mode != 4, mode != 5);
+        req[0] = 1;
+        req[1] = mode - 3;
+        t40_sensor_flip_direct(req, mode - 3);
+    } else if (mode <= 8) {
+        tisp_hv_flip_enable(vin, (mode - 6) & 0xff);
+        req[0] = 1;
+        req[1] = mode == 7 ? 2 : 1;
+        t40_sensor_flip_direct(req, req[1]);
+    } else {
+        isp_printf(1, "[%s:%d] This mode is not supported!\n", "tx_isp_hvflip_s_attr", 0x129);
     }
+    T40_TCTL_U32(tuning, vin, 0x1c) = mode;
+    return 0;
+}
 
-    if ((unsigned int)v1 >= 0x8000078) {
-        if (v1 == 0x8000098) {
-            int v0_62 = copy_from_user(&var_88, (void __user *)arg3[1], 3);
-            s1_1 = v0_62;
+/* OEM sensor fps set (inlined, 0x8000070): sensor ioctl 0x200000a {vin, fps} through core + 0x80, then the ISP */
+static int t40_s_ctrl_fps(uint32_t vin, void **tuning, uint32_t fps)
+{
+    char *core = (char *)tuning[0];
+    int (*ioctl)(void *, int, void *);
+    uint32_t arg[2];
+    int ret;
 
-            if (v0_62 == 0) {
-                return tisp_s_fixed_contrast_attr(arg1, &var_88);
-            }
-
-            a2_2 = "tx_isp_fixed_contrast_s_attr";
-            goto label_b280;
-        }
-
-        if ((unsigned int)v1 < 0x8000099) {
-            if (v1 == 0x8000093) {
-                int a1_28 = arg3[1];
-                var_88[0] = 0;
-                int v0_36 = copy_from_user(&var_88, (void __user *)a1_28, 1);
-                s1_1 = v0_36;
-
-                if (v0_36 == 0) {
-                    tisp_set_sharpness(arg1, (int)var_88);
-                    *(char *)((char **)arg2 + (int)arg1 * 8 + 0x13 / sizeof(char *)) = (uintptr_t)var_88;
-                    return s1_1;
-                }
-
-                a2_2 = "tx_isp_sharp_s_control";
-                goto label_b3e8;
-            }
-
-            if ((unsigned int)v1 < 0x8000094) {
-                if (v1 == 0x8000081) {
-                    int a1_14 = arg3[1];
-                    var_88[0] = 0;
-                    int v0_11 = copy_from_user(&var_88, (void __user *)a1_14, 1);
-                    s1_1 = v0_11;
-
-                    if (v0_11 == 0) {
-                        tisp_set_bcsh_hue(arg1, (int)var_88);
-                        ((char **)arg2)[(int)arg1 * 8 + 5] = (void *)(unsigned char)(uintptr_t)var_88;
-                        return s1_1;
-                    }
-
-                    a2_2 = "tx_isp_bcsh_hue_s_ctrl";
-                    goto label_b3e8;
-                }
-
-                if (v1 == 0x8000092) {
-                    int a1_24 = arg3[1];
-                    var_88[0] = 0;
-                    int v0_32 = copy_from_user(&var_88, (void __user *)a1_24, 1);
-                    s1_1 = v0_32;
-
-                    if (v0_32 == 0) {
-                        tisp_set_brightness(arg1, var_88);
-                        *(char *)((char **)arg2 + (int)arg1 * 8 + 0x12 / sizeof(char *)) = (uintptr_t)var_88;
-                        return s1_1;
-                    }
-
-                    a2_2 = "tx_isp_bright_s_control";
-                    goto label_b3e8;
-                }
-
-                if (v1 != 0x8000080) {
-                    return -1;
-                }
-
-                /* T40-CCM-SET: the lifted tisp_ccm_set_attr memcpys 40 bytes into the 4-byte ccm_main_ctrl; use the
-                 * literal-state implementation (t40_ccm_attr_set) unless t40_csc_unsafe asks for the lift */
-                if (!t40_csc_unsafe)
-                    return t40_ccm_attr_set_user(arg1, (uintptr_t)arg3[1]);
-                int v0_5 = copy_from_user(&var_88, (void __user *)arg3[1], 0x28);
-                s1_1 = v0_5;
-
-                if (v0_5 == 0) {
-                    tisp_s_ccm_attr(arg1, &var_88);
-                    return 0;
-                }
-
-                a2_2 = "tiziano_isp_ccm_attr_s_ctrl";
-                goto label_b3e8;
-            }
-
-            if (v1 == 0x8000095) {
-                int a1_26 = arg3[1];
-                var_88[0] = 0;
-                int v0_34 = copy_from_user(&var_88, (void __user *)a1_26, 1);
-                s1_1 = v0_34;
-
-                if (v0_34 == 0) {
-                    tisp_set_contrast(arg1, var_88);
-                    ((char **)arg2)[(int)arg1 * 8 + 4] = (void *)(unsigned char)(uintptr_t)var_88;
-                    return s1_1;
-                }
-
-                a2_2 = "tx_isp_contrast_s_control";
-                goto label_b3e8;
-            }
-
-            if ((unsigned int)v1 < 0x8000095) {
-                int a1_22 = arg3[1];
-                var_88[0] = 0;
-                int v0_30 = copy_from_user(&var_88, (void __user *)a1_22, 1);
-                s1_1 = v0_30;
-
-                if (v0_30 == 0) {
-                    tisp_set_saturation(arg1, var_88);
-                    *(char *)((char **)arg2 + (int)arg1 * 8 + 0x11 / sizeof(char *)) = (uintptr_t)var_88;
-                    return s1_1;
-                }
-
-                a2_2 = "tx_isp_sat_s_control";
-                goto label_b3e8;
-            }
-
-            if (v1 == 0x8000096) {
-                /* T40-CSC-SET: the lifted tisp_csc_set_attr copies 92 bytes over the isp_memopt
-                 * module parameter (an int) and its set_csc_version tail call is lost. */
-                /* the T40 libimp wire block is 64 bytes (gamut, 9 words, offset[2], clip[4]); the OEM kernel reads
-                 * 92 from the caller's stack.  Read 64, the rest of the attribute is unused. */
-                if (!t40_csc_unsafe)
-                    return t40_csc_attr_set_user(arg1, (uintptr_t)arg3[1]);
-                int v0_49 = copy_from_user(&var_88, (void __user *)arg3[1], 0x5c);
-                s1_1 = v0_49;
-
-                if (v0_49 == 0) {
-                    return tisp_set_csc_attr(arg1, &var_88);
-                }
-
-                a2_2 = "tx_isp_csc_s_attr";
-                goto label_b3e8;
-            }
-
-            if (v1 != 0x8000097) {
-                return -1;
-            }
-
-            int s2_1 = *(int *)((char *)*arg2 + 0x10c);   /* T40-OSD-S: OEM a7b4: lw v0,0(s2); lw s2,268(v0) = *(*arg2 + 0x10c), not arg2 + 0x10c */
-            int v0_7 = copy_from_user(&var_88, (void __user *)arg3[1], 0xa);
-            s1_1 = v0_7;
-
-            if (v0_7 != 0) {
-                a2_2 = "tx_isp_hldc_s_attr";
-                goto label_b280;
-            }
-
-            /* OEM 0xbe30..0xbe58: width/height of the attribute (+2/+4) are replaced by the ISP input size of
-             * this sensor (words +376/+380 of its 0x60 record) before tisp_s_hldc_attr(vin, &attr); the lift
-             * stored them into unrelated locals (#432) */
-            {
-                const char *v0_60 = (const char *)s2_1 + (int)arg1 * 0x60;
-                int16_t wh[2];
-
-                wh[0] = (int16_t)*(const int32_t *)(v0_60 + 0x178);
-                wh[1] = (int16_t)*(const int32_t *)(v0_60 + 0x17c);
-                memcpy((char *)__sframe + 2, wh, sizeof(wh));
-            }
-            tisp_s_hldc_attr((uint32_t)(uintptr_t)arg1, (uintptr_t)__sframe);
-            tisp_g_module_control(arg1, &var_2c);
-            int a1_35 = (uintptr_t)var_2c & 0xffefffff;
-            var_2c = a1_35;
-            tisp_s_module_control(arg1, a1_35);
-            return s1_1;
-        }
-
-        if (v1 == 0x80000a1) {
-            return tx_isp_osd_s_attr_isra_10(arg1, (uintptr_t)*arg2, (uintptr_t)&arg3[1]);
-        }
-
-        if ((unsigned int)v1 < 0x80000a2) {
-            if (v1 == 0x800009a) {
-                /* T40-AE-API: SetAeSpeed {u16 step_s (lowering), u16 step_d (raising)} drives the
-                 * frame AE step size (128 = default speed, 1/8x..8x); the lifted OEM setter was an
-                 * empty tail call. */
-                uint16_t sp[2];
-
-                if (copy_from_user(sp, (void __user *)arg3[1], sizeof(sp)))
-                    return -EFAULT;
-                if ((uintptr_t)arg1 != 0)
-                    return -EINVAL;
-                if (!sp[0] || !sp[1] || sp[0] > 8U * T40_AE_SPEED_NEUTRAL || sp[1] > 8U * T40_AE_SPEED_NEUTRAL)
-                    return -EINVAL;
-                WRITE_ONCE(t40_ae_speed[0], sp[0]);
-                WRITE_ONCE(t40_ae_speed[1], sp[1]);
-                return 0;
-            }
-
-            if ((unsigned int)v1 < 0x800009a) {
-                return tx_isp_ae_s_explist_isra_28(arg1, arg3[1]);
-            }
-
-            if (v1 != 0x800009b) {
-                if (v1 != 0x80000a0) {
-                    return -1;
-                }
-
-                return tx_isp_draw_s_attr_isra_12(arg1, (uintptr_t)*arg2, (uintptr_t)&arg3[1]);
-            }
-
-            int v0_64 = copy_from_user(&var_88, (void __user *)arg3[1], 6);
-            s1_1 = v0_64;
-
-            if (v0_64 == 0)
-                return tisp_s_coefft_wb(arg1, (uintptr_t)&var_88);
-
-            a2_2 = "tx_isp_coefft_s_wb";
-            goto label_b3e8;
-        }
-
-        if (v1 == 0x80000a4) {
-            return tx_isp_module_ratio_s_attr_isra_7(arg1, arg3[1]);
-        }
-
-        int arg4_cond = (unsigned int)v1 < 0x80000a5 ? 1 : 0;
-
-        if (arg4_cond != 0) {
-            if (v1 != 0x80000a2) {
-                return -1;
-            }
-
-            void *s2_2 = *(void **)((char *)*arg2 + 0x10c);   /* T40-OSD-S: OEM a7b4: lw v0,0(s2); lw s2,268(v0) = *(*arg2 + 0x10c), not arg2 + 0x10c */
-            memset(&var_88, 0, 0x2c);
-            int v0_9 = copy_from_user(&var_88, (void __user *)arg3[1], 0x2c);
-            s1_1 = v0_9;
-
-            if (v0_9 != 0) {
-                a2_2 = "tx_isp_single_osd_s_attr";
-                goto label_b3e8;
-            }
-
-            int v0_56 = tisp_s_osd_single_attr(arg1, &var_88);
-
-            if (v0_56 == 0) {   /* M1: slot table may not exist yet, sensor index from the ioctl */
-                u32 *cnt = t40_osd_counter(regtrace_is_kernel_ptr(s2_2) ? s2_2 : NULL, (u32)(uintptr_t)arg1, 656);
-
-                if (cnt)
-                    *cnt = 1;
-            }
-
-            return v0_56;
-        }
-
-        if (v1 == 0x80000a5) {
-            return tx_isp_switch_bin_isra_22(arg1, (uintptr_t)*arg2, arg3[1]);
-        }
-
-        if (v1 != 0x80000a6) {
-            return -1;
-        }
-
-        copy_from_user(&var_88, (void __user *)arg3[1], 0xc);
-        char *a1_13 = &var_88;
-        void *a0_8 = arg1;
-        int (*v0_10)(int, int *) = tisp_set_scaler_level_control;
-        return v0_10((int)a0_8, (int *)a1_13);
-    }
-
-    if (v1 == 0x8000026) {
-        int v0_52 = copy_from_user(&var_88, (void __user *)arg3[1], 8);
-        s1_1 = v0_52;
-
-        if (v0_52 == 0) {
-            tisp_s_antiflick(arg1, &var_88, ((int **)arg2)[(int)arg1 * 8 + 8]);
+    if (fps == T40_SENS_U32(*(char **)(core + 0x10c), vin, 0x180))
+        return 0;
+    arg[0] = vin;
+    arg[1] = fps;
+    if (!core) {
+        ret = -2;
+    } else if (!(ioctl = *(int (**)(void *, int, void *))(core + 0x80))) {
+        ret = -ENOIOCTLCMD;
+    } else {
+        ret = ioctl(core, 0x200000a, arg);
+        if (!ret) {
+            tisp_set_fps(vin, fps);
+            T40_TCTL_U32(tuning, vin, 0x18) = fps;
             return 0;
         }
-
-        a2_2 = "tx_isp_flicker_s_attr";
-        goto label_b3e8;
     }
+    isp_printf(1, "Failed to set sensor fps=%u, ret=%d\n", fps, ret);
+    return ret;
+}
 
-    if ((unsigned int)v1 < 0x8000027) {
-        if (v1 == 0x8000014) {
-            int v0_59 = copy_from_user(&var_88, (void __user *)arg3[1], 0x18);
-            s1_1 = v0_59;
+/* OEM tx_isp_day_or_night_s_ctrl (inlined, 0x8000071): a changed mode is stored, flagged for the frame-done
+ * path and waited for */
+static int t40_s_ctrl_day_night(uint32_t vin, void **tuning, uintptr_t user)
+{
+    char *sens = *(char **)((char *)tuning[0] + 0x10c);
+    uint32_t cnt[2] = { 0, 0 };
+    uint32_t dn;
+    int ret = copy_from_user(&dn, (const void __user *)user, 4);
 
-            if (v0_59 == 0) {
-                t40_faceawb_set((int)(uintptr_t)arg1, (const u32 *)&var_88);
-                return 0;
-            }
+    if (ret)
+        return T40_CFU_ERR("tx_isp_day_or_night_s_ctrl", 0x182, ret);
+    isp_printf(0, "%s:%d:@@@@ vinum is %d, dn is %d, ctrl is %d\n", "tx_isp_day_or_night_s_ctrl", 0x184,
+               vin, dn, T40_TCTL_U32(tuning, vin, 0x20));
+    if (T40_TCTL_U32(tuning, vin, 0x20) == dn)
+        return 0;
+    T40_TCTL_U32(tuning, vin, 0x20) = dn;
+    *(uint32_t *)(sens + 4 * (vin + 0xb4)) = 1;
+    return isp_frame_done_wait(vin, 10, (uintptr_t)cnt, 0);
+}
 
-            a2_2 = "tx_isp_faceawb_s_attr";
-            goto label_b3e8;
-        }
+/*
+ * OEM tx_isp_core_ops_s_ctrl (ko 0xba44 in e64d88e9, openimp #539): set control ctrl[0] = id with ctrl[1] = value
+ * or user pointer for channel vin (arg1); tuning (arg2) is the tuning block (word 0 = core device).  Each struct
+ * control is copied from user space into one frame block (largest 0x5c bytes) and handed to its tisp_* setter; a
+ * failed copy is logged with the OEM function name and line and its byte count returned.  Unknown ids: -1.
+ * Open differences (kept from the former body, each documented at its helper):
+ *  - 0x8000077 autozoom refused (t40_az_set), 0x8000080 CCM / 0x8000096 CSC through the literal-state
+ *    implementations unless t40_csc_unsafe=1, 0x8000014 face AWB stored per channel (OEM setter empty);
+ *  - channel 0: 0x8000024 AE scene, 0x8000035 face AE and 0x800009a AE speed drive the frame AE (T40-AE-API);
+ *  - 0x8000054 WDR output mode is a stored flag (T40-WDR-OUTMODE-SHADOW), 0x80000a2 sets the OSD counter only
+ *    when the slot table exists, 0x8000073 also flips sensors with a register profile (T40-SENSOR-FLIP).
+ * Replaces a lift that zeroed the byte controls through an uninitialised pointer (store to a stack value),
+ * stored contrast / hue as words and sharpness / brightness / saturation at +0x10, called tisp_s_autozoom_control
+ * for id 0x18000077, called tisp_hv_flip_enable with an unset mask for modes >= 9, returned 0 with an unset mode
+ * for flip modes on a sensor without flip, returned -33 instead of -ENOIOCTLCMD and ignored the sensor fps
+ * result, and dropped the error returns of the antiflicker, CCM, face AE and RGB offset setters.
+ */
+int tx_isp_core_ops_s_ctrl(void *arg1, void **arg2, int *arg3, int arg4)
+{
+    uint32_t vin = (uint32_t)(uintptr_t)arg1;
+    void **tuning = arg2;
+    uint32_t id = (uint32_t)arg3[0];
+    uintptr_t user = (uint32_t)arg3[1];
+    uint32_t buf[0x18];     /* OEM sp+0x88 block: up to 0x5c bytes of user attribute */
+    uint32_t mc;
+    int ret;
 
-        if ((unsigned int)v1 < 0x8000015) {
-            if (v1 == 0x8000010) {
-                return tx_isp_awb_attr_s_attr_isra_15(arg1, arg3[1]);
-            }
-
-            if (v1 == 0x8000012) {
-                return tx_isp_awb_weight_s_attr_isra_14(arg1, arg3[1]);
-            }
-
-            if (v1 != 0x8000000) {
-                return -1;
-            }
-
-            return tx_isp_statis_config_s_attr_isra_19(arg1, arg3[1]);
-        }
-
-        if (v1 == 0x8000023) {
-            return tx_isp_ae_expoinfo_s_attr_isra_17(arg1, arg3[1]);
-        }
-
-        if ((unsigned int)v1 < 0x8000024) {
-            if (v1 == 0x8000021) {
-                return tx_isp_ae_weight_s_attr_isra_18(arg1, arg3[1]);
-            }
-
-            return -1;
-        }
-
-        if (v1 != 0x8000024) {
-            if (v1 != 0x8000025) {
-                return -1;
-            }
-
-            return tx_isp_gamma_s_attr_isra_6(arg1, arg3[1]);
-        }
-
-        int v0_57 = copy_from_user(&var_88, (void __user *)arg3[1], 0x34);
-        s1_1 = v0_57;
-
-        if (v0_57 != 0) {
-            a2_2 = "tx_isp_ae_scence_s_attr";
-            goto label_b3e8;
-        }
-
-        if (arg1 == 0) {
+    (void)arg4;
+    switch (id) {
+    case 0x8000000:
+        return tx_isp_statis_config_s_attr_isra_19(vin, user);
+    case 0x8000010:
+        return tx_isp_awb_attr_s_attr_isra_15(vin, user);
+    case 0x8000012:
+        return tx_isp_awb_weight_s_attr_isra_14(vin, user);
+    case 0x8000014:
+        ret = copy_from_user(buf, (const void __user *)user, 0x18);
+        if (ret)
+            return T40_CFU_ERR("tx_isp_faceawb_s_attr", 0x48c, ret);
+        t40_faceawb_set((int)vin, buf);
+        return 0;
+    case 0x8000021:
+        return tx_isp_ae_weight_s_attr_isra_18(vin, user);
+    case 0x8000023:
+        return tx_isp_ae_expoinfo_s_attr_isra_17(vin, user);
+    case 0x8000024:
+        ret = copy_from_user(buf, (const void __user *)user, 0x34);
+        if (ret)
+            return T40_CFU_ERR("tx_isp_ae_scence_s_attr", 0x38e, ret);
+        if (vin == 0) {
             /* T40-AE-API: OEM tisp_s_ae_scence_attr semantics on the frame AE (AeTargetComp:
              * DISABLE -> 128, ROI/GLOBAL -> comp, AUTO keeps; HLC/BLC strength 0..10 meter the
              * zones, tx_isp_t40_ae_api.h).  The lifted OEM setter only fed the removed OEM AE. */
@@ -40593,7 +40392,7 @@ int tx_isp_core_ops_s_ctrl(void *arg1, void **arg2, int *arg3, int arg4)
 
             spin_lock_irqsave(&t40_ae_api_lock, flags);
             sc = t40_ae_sc;
-            r = t40_ae_scence_parse((const uint8_t *)&var_88, &sc);
+            r = t40_ae_scence_parse((const uint8_t *)buf, &sc);
             if (!r)
                 t40_ae_sc = sc;
             spin_unlock_irqrestore(&t40_ae_api_lock, flags);
@@ -40605,263 +40404,188 @@ int tx_isp_core_ops_s_ctrl(void *arg1, void **arg2, int *arg3, int arg4)
                    regtrace_t40_frame_3a_target_eff());
             return 0;
         }
-        tisp_s_ae_scence_attr(arg1, &var_88);
-        return s1_1;
-    }
-
-    if (v1 == 0x8000070) {
-        void *a0_25 = *arg2;
-        s3_2 = (char *)arg3[1];
-        s1_1 = 0;
-
-        /* T40-0x10C (#139b): OEM adb4/adbc: lw a0,0(s2); lw v1,268(a0) = *(*arg2 + 0x10c).  Unreached: the isp-m0
-         * tuning ioctl answers 0x8000070 (regtrace_t40_sensor_fps_set) before this dispatcher. */
-        if ((uintptr_t)s3_2 != *(char **)((char *)*(int **)((char *)*arg2 + 0x10c) + (int)arg1 * 0x60 + 0x180)) {
-            *(int *)&var_88 = (int)arg1;
-            __sframe[1] = (uint32_t)(uintptr_t)s3_2;   /* OEM var_84: the fps word the sensor ioctl reads at +4 */
-
-            if (a0_25 == 0) {
-                s1_1 = -2;
-                goto label_b8bc;
-            } else {
-                void (*v0_40)(void *, int, void *) = *(void (**)(void *, int, void *))((char *)a0_25 + 0x80);
-
-                if (v0_40 == 0) {
-                    s1_1 = -33;
-                    goto label_b8bc;
-                }
-
-                v0_40(a0_25, 0x200000a, &var_88);
-                s1_1 = 0;
-
-                tisp_set_fps(arg1, s3_2);
-                ((int **)arg2)[(int)arg1 * 8 + 6] = (int)(long)(uintptr_t)s3_2;
-            }
-        }
-
-        return s1_1;
-    }
-
-    if ((unsigned int)v1 >= 0x8000071) {
-        if (v1 == 0x8000072) {
-            int v0_48 = copy_from_user(&var_88, (void __user *)arg3[1], 4);
-            s1_1 = v0_48;
-
-            if (v0_48 == 0) {
-                tisp_s_module_control(arg1, *(int *)&var_88);
-                return s1_1;
-            }
-
-            a2_2 = "tx_isp_module_s_attr";
-            goto label_b3e8;
-        }
-
-        if ((unsigned int)v1 < 0x8000072) {
-            void *s4_2 = *(void **)((char *)*arg2 + 0x10c);   /* T40-0x10C (#139b): OEM ae54/ae60 *(*arg2 + 0x10c); unreached (0x8000071 = running mode, answered before) */
-            *(int *)&var_88 = 0;
-            __sframe[1] = 0;   /* OEM var_84 */
-            s1_1 = copy_from_user(&var_2c, (void __user *)arg3[1], 4);
-
-            if (s1_1 != 0) {
-                isp_printf(2, "[%s %d] [ %s:%d ] copy error!!!\n", "tx_isp_day_or_night_s_ctrl", __LINE__, "tx_isp_day_or_night_s_ctrl", __LINE__);
-                return s1_1;
-            }
-
-            void *s5_3 = &((char **)arg2)[(int)arg1 * 8];
-            int var_90_1 = *(int *)((char *)s5_3 + 0x20);
-            isp_printf(0, "%s:%d:@@@@ vinum is %d, dn is %d, ctrl is %d\n", "tx_isp_day_or_night_s_ctrl", __LINE__, 0, 0, 0);
-            int v0_44 = var_2c;
-
-            if (*(int *)((char *)s5_3 + 0x20) == v0_44) {
-                return s1_1;
-            }
-
-            *(int *)((char *)s5_3 + 0x20) = v0_44;
-            *(int *)((uintptr_t)s4_2 + ((int)arg1 + 0xb4) * 4) = 1;
-            return isp_frame_done_wait(arg1, 0xa, &var_88, 0);
-        }
-
-        if (v1 != 0x8000073) {
-            if (v1 != 0x8000074) {
-                return -1;
-            }
-
-            return tx_isp_mask_s_attr_isra_9(arg1, (uintptr_t)*arg2, arg3[1]);
-        }
-
-        /* OEM b440: load the core device from tuning[0], then +0x10c. */
-        int s3_1 = *(int *)((char *)*arg2 + 0x10c);
-        void *v0_15 = (void *)((char *)s3_1 + (int)arg1 * 0x60);
-        unsigned int s5_1 = *(unsigned int *)(v0_15 + 0x178);
-        unsigned int s6_1 = *(unsigned int *)(v0_15 + 0x17c);
-        int v0_16 = copy_from_user(&var_88, (void __user *)arg3[1], 4);
-        s1_1 = v0_16;
-
-        if (v0_16 != 0) {
-            a2_2 = "tx_isp_hvflip_s_attr";
-            goto label_b3e8;
-        }
-
-        int a1_17 = *(int *)&var_88;
-        int v0_22;
-        int a1_18;
-
-        if ((unsigned int)a1_17 >= 9) {
-            isp_printf(1, "[%s:%d] This mode is not supported!\n", "tx_isp_hvflip_s_attr", __LINE__);
-            v0_22 = *(int *)&var_88;
-        } else {
-            switch (a1_17) {
-            case 0:
-                a1_18 = 0;
-                goto label_b4d0;
-            case 1:
-            case 2:
-            case 3:
-                a1_18 = a1_17 & 0xff;
-                goto label_b4d0;
-            case 4:
-            case 5:
-            case 6:
-                int s7_1 = *(int *)(v0_15 + 0x194);
-
-                if (!t40_sensor_flip_capable((unsigned int)s7_1)) {   /* T40-SENSOR-FLIP */
-                    goto label_b660;
-                }
-                s7_1 = 1;
-
-                tisp_hv_flip_enable(arg1, 0);
-                int v1_5 = *(int *)&var_88;
-                int var_98_6;
-                int *a3;
-
-                if (v1_5 == 4) {
-                    var_98_6 = s7_1;
-                    a3 = 0;
-                } else if (v1_5 == 5) {
-                    var_98_6 = 0;
-                    a3 = 1;
-                } else if (v1_5 != 6) {
-                    var_98_6 = 0;
-                    a3 = 0;
-                } else {
-                    var_98_6 = s7_1;
-                    a3 = 1;
-                }
-
-                tisp_lsc_hvflip(arg1, s5_1, s6_1, a3, var_98_6);
-                void *s0_3 = (void *)((char *)s3_1 + (int)arg1 * 0x48);
-                *(int *)(s0_3 + 0x328) = 1;
-                *(int *)(s0_3 + 0x32c) = *(int *)&var_88 - 3;
-                t40_sensor_flip_direct(s0_3 + 0x328, *(int *)&var_88 - 3);   /* T40-SENSOR-FLIP */
-                v0_22 = *(int *)&var_88;
-                break;
-            case 7:
-            case 8:
-                int s5_2 = *(int *)(v0_15 + 0x194);
-
-                if (!t40_sensor_flip_capable((unsigned int)s5_2)) {   /* T40-SENSOR-FLIP */
-                    goto label_b660;
-                }
-                s5_2 = 1;
-
-                tisp_hv_flip_enable(arg1, (int)((unsigned char)*(int *)&var_88 - 6));
-                void *s0_4 = (void *)((char *)s3_1 + (int)arg1 * 0x48);
-                *(int *)(s0_4 + 0x328) = s5_2;
-
-                if (*(int *)&var_88 == 7) {
-                    s5_2 = 2;
-                }
-
-                *(int *)(s0_4 + 0x32c) = s5_2;
-                t40_sensor_flip_direct(s0_4 + 0x328, s5_2);   /* T40-SENSOR-FLIP */
-                v0_22 = *(int *)&var_88;
-                break;
-            default:
-                goto label_b660;
-            }
-        }
-
-label_b4d0:
-        tisp_hv_flip_enable(arg1, a1_18);
-        int v1_3 = *(int *)((char *)s3_1 + (int)arg1 * 0x60 + 0x194);
-        v0_22 = *(int *)&var_88;
-
-        if (t40_sensor_flip_capable((unsigned int)v1_3)) {   /* T40-SENSOR-FLIP */
-            v1_3 = 1;
-            void *s0_2 = (void *)((char *)s3_1 + (int)arg1 * 0x48);
-            *(int *)(s0_2 + 0x328) = v1_3;
-            *(int *)(s0_2 + 0x32c) = 0;
-            t40_sensor_flip_direct(s0_2 + 0x328, 0);   /* T40-SENSOR-FLIP */
-            v0_22 = *(int *)&var_88;
-        }
-
-label_b660:
-        ((int **)arg2)[(int)arg1 * 8 + 7] = v0_22;
-        return s1_1;
-    }
-
-    if (v1 == 0x8000035) {
-        int v0_58 = copy_from_user(&var_88, (void __user *)arg3[1], 0x18);
-        s1_1 = v0_58;
-
-        if (v0_58 == 0) {
+        tisp_s_ae_scence_attr(vin, (uintptr_t)buf);
+        return 0;
+    case 0x8000025:
+        return tx_isp_gamma_s_attr_isra_6(vin, user);
+    case 0x8000026:
+        ret = copy_from_user(buf, (const void __user *)user, 8);
+        if (ret)
+            return T40_CFU_ERR("tx_isp_flicker_s_attr", 0x222, ret);
+        ret = (int)tisp_s_antiflick(vin, (uintptr_t)buf, T40_TCTL_U32(tuning, vin, 0x20));
+        if (ret)
+            isp_printf(1, "[ %s:%d ] set control failed!!!\n", "tx_isp_flicker_s_attr", 0x226);
+        return ret;
+    case 0x8000032:
+        return tx_isp_af_weight_s_attr_isra_13(vin, user);
+    case 0x8000035:
+        ret = copy_from_user(buf, (const void __user *)user, 0x18);
+        if (ret)
+            return T40_CFU_ERR("tx_isp_faceae_s_attr", 0x468, ret);
+        if (vin == 0) {
             /* T40-AE-API: SetFaceAe {enable, left, top, right, bottom, target}: the frame AE meters the
              * face zones and regulates them to target (1..255 luma, 0 = the AE target); rectangle in
              * pixels of the main stream.  Read back as set. */
-            if ((uintptr_t)arg1 == 0) {
-                const uint32_t *f = (const uint32_t *)&var_88;
-                unsigned long flags;
+            const uint32_t *f = buf;
+            unsigned long flags;
 
-                if (f[0] > 1U || (f[0] == 1U && (f[3] <= f[1] || f[4] <= f[2] || f[5] > 255U)))
-                    return -EINVAL;
-                spin_lock_irqsave(&t40_ae_api_lock, flags);
-                memcpy(t40_ae_face, &var_88, sizeof(t40_ae_face));
-                spin_unlock_irqrestore(&t40_ae_api_lock, flags);
-                return 0;
-            }
-            tisp_ae_face_set(arg1, &var_88);
+            if (f[0] > 1U || (f[0] == 1U && (f[3] <= f[1] || f[4] <= f[2] || f[5] > 255U)))
+                return -EINVAL;
+            spin_lock_irqsave(&t40_ae_api_lock, flags);
+            memcpy(t40_ae_face, buf, sizeof(t40_ae_face));
+            spin_unlock_irqrestore(&t40_ae_api_lock, flags);
             return 0;
         }
+        ret = tisp_ae_face_set(vin, (uintptr_t)buf);
+        if (ret)
+            isp_printf(1, "[ %s:%d ] set ae face failed!!!\n", "tx_isp_faceae_s_attr", 0x46c);
+        return ret;
+    case 0x8000054: {
+        /* T40-WDR-OUTMODE-SHADOW: the lifted tisp_set_wdr_output_mode walks the WDR parameter array
+         * (null on a linear sensor, oops at tisp_wdr_param_array_get on the Eufy sc830ai 2026-10-24).
+         * Like the vendor on a linear sensor the mode is a stored flag. */
+        u32 wm = 0;
 
-        a2_2 = "tx_isp_faceae_s_attr";
-        goto label_b3e8;
-    }
-
-    if (v1 != 0x8000054) {
-        if (v1 != 0x8000032) {
-            return -1;
-        }
-
-            return tx_isp_af_weight_s_attr_isra_13(arg1, arg3[1]);
-    }
-
-    /* T40-WDR-OUTMODE-SHADOW: the lifted tisp_set_wdr_output_mode walks the WDR parameter array
-     * (null on a linear sensor, oops at tisp_wdr_param_array_get on the Eufy sc830ai 2026-10-24).
-     * Like the vendor on a linear sensor the mode is a stored flag. */
-    {
-        u32 wm = 0, vi = (u32)(uintptr_t)arg1;
-
-        if (copy_from_user(&wm, (void __user *)arg3[1], 4))
+        if (copy_from_user(&wm, (const void __user *)user, 4))
             return -EFAULT;
-        if (wm > 2 || vi > 1)
+        if (wm > 2 || vin > 1)
             return -EINVAL;
-        t40_wdr_out_mode[vi] = wm;
+        t40_wdr_out_mode[vin] = wm;
         return 0;
     }
+    case 0x8000070:
+        return t40_s_ctrl_fps(vin, tuning, (uint32_t)user);
+    case 0x8000071:
+        return t40_s_ctrl_day_night(vin, tuning, user);
+    case 0x8000072:
+        ret = copy_from_user(buf, (const void __user *)user, 4);
+        if (ret)
+            return T40_CFU_ERR("tx_isp_module_s_attr", 0x155, ret);
+        tisp_s_module_control(vin, buf[0]);
+        return 0;
+    case 0x8000073:
+        return t40_s_ctrl_hvflip(vin, tuning, user);
+    case 0x8000074:
+        return tx_isp_mask_s_attr_isra_9(vin, (uintptr_t)tuning[0], user);
+    case 0x8000077:
+        /* AutoZoom SET: the recovered tisp_s_autozoom_control lost the &mscaler_s0 relocation and scales
+         * byte offsets by 4 (oops, Eufy 10-18); the open MSCA path (regtrace) does not read the window
+         * either.  Refused until a real implementation exists; libimp returns -1. */
+        return t40_az_set(vin, (const void __user *)user);
+    case 0x8000080:
+        /* T40-CCM-SET: the lifted tisp_ccm_set_attr memcpys 40 bytes into the 4-byte ccm_main_ctrl; use the
+         * literal-state implementation (t40_ccm_attr_set) unless t40_csc_unsafe asks for the lift */
+        if (!t40_csc_unsafe)
+            return t40_ccm_attr_set_user(vin, user);
+        ret = copy_from_user(buf, (const void __user *)user, 0x28);
+        if (ret)
+            return T40_CFU_ERR("tiziano_isp_ccm_attr_s_ctrl", 0x1ce, ret);
+        ret = tisp_s_ccm_attr(vin, (uintptr_t)buf);
+        if (ret)
+            isp_printf(1, "[ %s:%d ] set ccm attr failed!!!\n", "tiziano_isp_ccm_attr_s_ctrl", 0x1d2);
+        return ret;
+    case 0x8000081:
+        return t40_s_ctrl_u8(vin, tuning, user, tisp_set_bcsh_hue, 0x14, "tx_isp_bcsh_hue_s_ctrl", 0x145);
+    case 0x8000092:
+        return t40_s_ctrl_u8(vin, tuning, user, tisp_set_brightness, 0x12, "tx_isp_bright_s_control", 0xbb);
+    case 0x8000093:
+        return t40_s_ctrl_u8(vin, tuning, user, tisp_set_sharpness, 0x13, "tx_isp_sharp_s_control", 0x9b);
+    case 0x8000094:
+        return t40_s_ctrl_u8(vin, tuning, user, tisp_set_saturation, 0x11, "tx_isp_sat_s_control", 0xab);
+    case 0x8000095:
+        return t40_s_ctrl_u8(vin, tuning, user, tisp_set_contrast, 0x10, "tx_isp_contrast_s_control", 0xcb);
+    case 0x8000096:
+        /* T40-CSC-SET: the lifted tisp_csc_set_attr copies 92 bytes over the isp_memopt module parameter (an
+         * int) and its set_csc_version tail call is lost; the T40 libimp wire block is 64 bytes (gamut, 9
+         * words, offset[2], clip[4]), the OEM kernel reads 92 from the caller's stack. */
+        if (!t40_csc_unsafe)
+            return t40_csc_attr_set_user(vin, user);
+        ret = copy_from_user(buf, (const void __user *)user, 0x5c);
+        if (ret)
+            return T40_CFU_ERR("tx_isp_csc_s_attr", 0x1a5, ret);
+        return tisp_set_csc_attr(vin, (uintptr_t)buf);
+    case 0x8000097: {
+        /* OEM 0xbe30..0xbe58: width/height of the attribute (+2/+4) are replaced by the ISP input size of this
+         * sensor before tisp_s_hldc_attr; then module bit 20 is cleared */
+        char *sens = *(char **)((char *)tuning[0] + 0x10c);
+        int16_t wh[2];
 
-label_b3e8:
-    isp_printf(2, "[%s %d] [ %s:%d ] copy error!!!\n", "?", __LINE__, "?", __LINE__);
-    return s1_1;
+        ret = copy_from_user(buf, (const void __user *)user, 10);
+        if (ret)
+            return T40_CFU_ERR2("tx_isp_hldc_s_attr", 0x4dd, ret);
+        wh[0] = (int16_t)T40_SENS_U32(sens, vin, 0x178);
+        wh[1] = (int16_t)T40_SENS_U32(sens, vin, 0x17c);
+        memcpy((char *)buf + 2, wh, sizeof(wh));
+        tisp_s_hldc_attr(vin, (uintptr_t)buf);
+        tisp_g_module_control(vin, (int32_t *)&mc);
+        tisp_s_module_control(vin, mc & 0xffefffff);
+        return 0;
+    }
+    case 0x8000098:
+        ret = copy_from_user(buf, (const void __user *)user, 3);
+        if (ret)
+            return T40_CFU_ERR2("tx_isp_fixed_contrast_s_attr", 0x4ff, ret);
+        return tisp_s_fixed_contrast_attr(vin, (uintptr_t)buf);
+    case 0x8000099:
+        return tx_isp_ae_s_explist_isra_28(vin, user);
+    case 0x800009a: {
+        /* T40-AE-API: SetAeSpeed {u16 step_s (lowering), u16 step_d (raising)} drives the frame AE step size
+         * (128 = default speed, 1/8x..8x); the lifted OEM setter was an empty tail call. */
+        uint16_t sp[2];
 
-label_b280:
-    isp_printf(2, "[%s %d] [ %s:%d] copy error!!!\n", "?", __LINE__, "?", __LINE__);
-    return s1_1;
+        if (copy_from_user(sp, (const void __user *)user, sizeof(sp)))
+            return -EFAULT;
+        if (vin != 0)
+            return -EINVAL;
+        if (!sp[0] || !sp[1] || sp[0] > 8U * T40_AE_SPEED_NEUTRAL || sp[1] > 8U * T40_AE_SPEED_NEUTRAL)
+            return -EINVAL;
+        WRITE_ONCE(t40_ae_speed[0], sp[0]);
+        WRITE_ONCE(t40_ae_speed[1], sp[1]);
+        return 0;
+    }
+    case 0x800009b:
+        ret = copy_from_user(buf, (const void __user *)user, 6);
+        if (ret)
+            return T40_CFU_ERR("tx_isp_coefft_s_wb", 0x561, ret);
+        ret = tisp_s_coefft_wb(vin, (uintptr_t)buf);
+        if (ret)
+            isp_printf(1, "[ %s:%d ] set rgb offset failed!!!\n", "tx_isp_coefft_s_wb", 0x565);
+        return ret;
+    case 0x80000a0:
+        return tx_isp_draw_s_attr_isra_12(vin, (uintptr_t)tuning[0], (uintptr_t)&arg3[1]);
+    case 0x80000a1:
+        return tx_isp_osd_s_attr_isra_10(vin, (uintptr_t)tuning[0], (uintptr_t)&arg3[1]);
+    case 0x80000a2: {
+        void *sens = *(void **)((char *)tuning[0] + 0x10c);
 
-label_b8bc:
-    isp_printf(1, "Failed to set sensor fps=%u, ret=%d\n", (unsigned int)(long)s3_2, 0);
-    return s1_1;
-#undef var_88
+        memset(buf, 0, 0x2c);
+        ret = copy_from_user(buf, (const void __user *)user, 0x2c);
+        if (ret)
+            return T40_CFU_ERR("tx_isp_single_osd_s_attr", 0x28a, ret);
+        ret = tisp_s_osd_single_attr(vin, (uintptr_t)buf);
+        if (ret == 0) {   /* M1: slot table may not exist yet, sensor index from the ioctl */
+            u32 *cnt = t40_osd_counter(regtrace_is_kernel_ptr(sens) ? sens : NULL, vin, 656);
+
+            if (cnt)
+                *cnt = 1;
+        }
+        return ret;
+    }
+    case 0x80000a4:
+        return tx_isp_module_ratio_s_attr_isra_7(vin, user);
+    case 0x80000a5:
+        return tx_isp_switch_bin_isra_22(vin, (uintptr_t)tuning[0], user);
+    case 0x80000a6:
+        copy_from_user(buf, (const void __user *)user, 0xc);
+        tisp_set_scaler_level_control(vin, (uintptr_t)buf);
+        return 0;
+    default:
+        return -1;
+    }
 }
+#undef T40_CFU_ERR
+#undef T40_CFU_ERR2
+#line 44749
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000bf14 origin=fragment_seed original=tx_isp_core_ops_g_ctrl */
 #line 44751
