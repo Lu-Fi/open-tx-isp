@@ -7866,14 +7866,14 @@ int32_t tisp_ysp_sec_init(void);
 int32_t tisp_ysp_dn_params_refresh(uint32_t a0);
 int64_t tisp_ysp_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf);
 int32_t tisp_ysp_param_array_set(uint32_t a0, uint32_t a1);
-uint32_t tisp_bcsh_StrenCal_part_0(int32_t x, int32_t x_min, int32_t x_max, int32_t y, int32_t y_min);
+uint32_t tisp_bcsh_StrenCal_part_0(int32_t x, int32_t x_min, int32_t x_max, int32_t y, int32_t y_end);
 int32_t tisp_bcsh_main_deinit(void);
 int32_t tisp_bcsh_sec_deinit(void);
 int32_t tisp_bcsh_params_refresh(void *arg1, void *arg2, int32_t arg3);
 uint32_t tisp_bcsh_StrenCal(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4, int32_t arg5, int32_t arg6);
 int64_t tisp_bcsh_Toffset_RGBYUV(uintptr_t out_addr, uintptr_t matrix_addr, uintptr_t rgb_addr);
-int32_t tisp_bcsh_Toffset_RGB2YUV(uintptr_t out_addr, uintptr_t vec_addr, uintptr_t matrix_addr);
-int64_t tisp_bcsh_ev_update_TransitParam(uintptr_t a0, uintptr_t a1);
+void tisp_bcsh_Toffset_RGB2YUV(uintptr_t out_addr, uintptr_t vec_addr, uintptr_t matrix_addr);
+void tisp_bcsh_ev_update_TransitParam(uintptr_t ctx_addr, uintptr_t vinum);
 int32_t tisp_bcsh_ev_set_parameter(uintptr_t ctx_addr, uint32_t vinum);
 int32_t tisp_bcsh_ev_update(uintptr_t ctx_addr, uintptr_t vinum);
 int32_t tisp_bcsh_reg2para(int32_t *para, int32_t *reg);
@@ -91579,44 +91579,30 @@ int32_t tisp_ysp_param_array_set(uint32_t bank, uint32_t src_addr)
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000678b0 origin=model_output original=tisp_bcsh_StrenCal.part.0 */
 /*
- * Scaled-distance helper of the BCSH strength calculation: returns
- * |x - x_min| * |y - y_min| / |x_min - x_max|.  The callers pass
- * (value, 0, 128, 0, previous), i.e. value * previous / 128.  The three
- * magnitudes stay in word-pointer locals because the recovered body kept
- * them that way; the pointer typing is what reproduces the baseline
- * mul/divu instruction order.
+ * OEM tisp_bcsh_StrenCal.part.0 (ko 0x682d0 in e64d88e9): strength of a user control x over [x_min, x_max],
+ * starting at y and moving by |y - y_end| scaled with the distance of x from x_min (32-bit wrap):
+ * (|x_min - x_max| * y + |x - x_min| * |y - y_end|) / |x_min - x_max|.  The callers' ranges are never empty.
+ * The former body dropped the "|x_min - x_max| * y" term (only right for y == 0).
  */
-uint32_t tisp_bcsh_StrenCal_part_0(int32_t x, int32_t x_min, int32_t x_max,
-                                   int32_t y, int32_t y_min)
+uint32_t tisp_bcsh_StrenCal_part_0(int32_t x, int32_t x_min, int32_t x_max, int32_t y, int32_t y_end)
 {
-    int32_t *dx;
-    int32_t *dx_range;
-    int32_t *dy;
+    uint32_t dx = (uint32_t)x_min < (uint32_t)x ? (uint32_t)x - x_min : (uint32_t)x_min - x;
+    uint32_t range = (uint32_t)x_min < (uint32_t)x_max ? (uint32_t)x_max - x_min : (uint32_t)x_min - x_max;
+    uint32_t dy = (uint32_t)y < (uint32_t)y_end ? (uint32_t)y_end - y : (uint32_t)y - y_end;
 
-    /* |x - x_min| */
-    if ((uint32_t)x_min < (uint32_t)x) {
-        dx = x - x_min;
-    } else {
-        dx = x_min - x;
-    }
+    return (range * (uint32_t)y + dx * dy) / range;
+}
 
-    /* |x_min - x_max|: the denominator of the normalised distance. */
-    if ((uint32_t)x_min < (uint32_t)x_max) {
-        dx_range = x_min - x_max;
-    } else {
-        dx_range = x_max - x_min;
-    }
+/* OEM tisp_bcsh_StrenCal with a non-zero last argument (ko 0x68d04): the same curve measured from x_max and
+ * starting at y_end: (|x_min - x_max| * y_end + |x - x_max| * |y - y_end|) / |x_min - x_max|.  (With 0 the OEM
+ * tail-jumps to the .part.0 form.)  TransitParam only uses this form. */
+static uint32_t t40_bcsh_strencal_hi(uint32_t x, uint32_t x_min, uint32_t x_max, uint32_t y, uint32_t y_end)
+{
+    uint32_t dx = x < x_max ? x_max - x : x - x_max;
+    uint32_t range = x_min < x_max ? x_max - x_min : x_min - x_max;
+    uint32_t dy = y < y_end ? y_end - y : y - y_end;
 
-    /* |y - y_min| */
-    if ((uint32_t)y < (uint32_t)y_min) {
-        dy = y_min - y;
-    } else {
-        dy = y - y_min;
-    }
-
-    uint32_t result = (uint32_t)dx * (uint32_t)dy;
-
-    return result / (uintptr_t)dx_range;
+    return (range * y_end + dx * dy) / range;
 }
 
 
@@ -91775,602 +91761,79 @@ uint32_t tisp_bcsh_StrenCal(int32_t arg1, int32_t arg2, int32_t arg3, int32_t ar
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068360 origin=fragment_seed original=tisp_bcsh_Toffset_RGBYUV */
 int64_t tisp_bcsh_Toffset_RGBYUV(uintptr_t out_addr, uintptr_t matrix_addr, uintptr_t rgb_addr)
 {
-    /* Hand translation of OEM tisp_bcsh_Toffset_RGBYUV (Eufy ko 0x68520, 624 bytes): out[3] = matrix[3x3] x rgb[3] in sign/magnitude
-     * form, out = sign * (|acc| >> 6).  OEM converts 9 entries of both arrays; only rgb[0..2] are used.  The fragment lift
-     * crashed with an unaligned store to address 1 (MT87, bcsh_main_init -> ev_update -> TransitParam -> RGB2YUV). */
-    int32_t *out = (int32_t *)out_addr, *matrix = (int32_t *)matrix_addr, *rgb = (int32_t *)rgb_addr;
-    int32_t msgn[9], vsgn[9]; uint32_t mmag[9], vmag[9];
-    int i, r;
+    /* OEM tisp_bcsh_Toffset_RGBYUV (ko 0x68d80 in e64d88e9): out[3] = matrix[3x3] x rgb[3] in sign/magnitude form.
+     * Both arrays are split into sign and magnitude (9 entries each, rgb[3..8] unused); each product is
+     * sign(m) * sign(v) * fix_point_mult2_32(16, |m|, |v| << 6), the row sum is divided by 64 rounding towards 0.
+     * The former body passed the matrix sign instead of its magnitude to fix_point_mult2_32. */
+    int32_t *out = (int32_t *)out_addr;
+    const int32_t *matrix = (const int32_t *)matrix_addr, *rgb = (const int32_t *)rgb_addr;
+    int32_t msgn[9], vsgn[9];
+    uint32_t mmag[9], vmag[9];
+    int i, r, k;
+
     for (i = 0; i < 9; i++) {
-        msgn[i] = (matrix[i] < 0) ? -1 : 1; mmag[i] = (uint32_t)((matrix[i] < 0) ? -matrix[i] : matrix[i]);
-        vsgn[i] = (rgb[i] < 0) ? -1 : 1; vmag[i] = (uint32_t)((rgb[i] < 0) ? -rgb[i] : rgb[i]);
+        msgn[i] = matrix[i] < 0 ? -1 : 1;
+        mmag[i] = matrix[i] < 0 ? 0U - (uint32_t)matrix[i] : (uint32_t)matrix[i];
+    }
+    for (i = 0; i < 9; i++) {
+        vsgn[i] = rgb[i] < 0 ? -1 : 1;
+        vmag[i] = rgb[i] < 0 ? 0U - (uint32_t)rgb[i] : (uint32_t)rgb[i];
     }
     for (r = 0; r < 3; r++) {
-        uint32_t acc = 0; int k;
-        for (k = 0; k < 3; k++) {
-            uint32_t f = (uint32_t)fix_point_mult2_32(16, msgn[r * 3 + k], (int32_t)(vmag[k] << 6));
-            acc += ((uint32_t)vsgn[k] * mmag[r * 3 + k]) * f;
-        }
-        { int32_t x = (int32_t)acc; out[r] = (x < 0) ? -((-x) >> 6) : (x >> 6); }
+        uint32_t acc = 0;
+
+        for (k = 0; k < 3; k++)
+            acc += (uint32_t)(vsgn[k] * msgn[r * 3 + k]) *
+                   (uint32_t)fix_point_mult2_32(16, (int32_t)mmag[r * 3 + k], (int32_t)(vmag[k] << 6));
+        out[r] = (int32_t)acc < 0 ? -((int32_t)(0U - acc) >> 6) : (int32_t)acc >> 6;
     }
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000685d0 origin=fragment_seed original=tisp_bcsh_Toffset_RGB2YUV */
-int32_t tisp_bcsh_Toffset_RGB2YUV(uintptr_t out_addr, uintptr_t vec_addr, uintptr_t matrix_addr)
+void tisp_bcsh_Toffset_RGB2YUV(uintptr_t out_addr, uintptr_t vec_addr, uintptr_t matrix_addr)
 {
-    /* One biased offset vector through the colour matrix: the first component
-     * is shifted down by the 0x400 bias, only the matrix's first result is
-     * used and shifted back up, and the two chroma outputs stay at the bias.
-     * Keep the helper's two-word stack block shape. */
-    uint32_t luma = 0;
-    uint32_t vec = *(const uint32_t *)vec_addr - 0x400;
-
-    tisp_bcsh_Toffset_RGBYUV((uintptr_t)&luma, matrix_addr, (uintptr_t)&vec);
-
-    ((uint32_t *)out_addr)[0] = luma + 0x400;
-    ((uint32_t *)out_addr)[1] = 0x400;
-    ((uint32_t *)out_addr)[2] = 0x400;
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000068660 origin=fragment_seed original=tisp_bcsh_ev_update_TransitParam */
-int64_t tisp_bcsh_ev_update_TransitParam(uintptr_t a0, uintptr_t a1)
-{
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t *local_24 = 0;
-    uint32_t local_28 = 0;
-    uint32_t local_2c = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t local_3c = 0;
-    uint32_t local_40 = 0;
-    uintptr_t a2 = 0;
-    uintptr_t a3 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t s6 = 0;
-    uintptr_t s7 = 0;
-    uintptr_t s8 = 0;
-    uint32_t t0 = 0;
-    uintptr_t t1 = 0;
-    uintptr_t t2 = 0;
-    uintptr_t t3 = 0;
-    uintptr_t t4 = 0;
-    uintptr_t t5 = 0;
-    uintptr_t t6 = 0;
-    uint32_t t7 = 0;
-    uintptr_t t8 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
-
-    v1 = *(uint32_t *)((char *)a0 + 0);
-    s2 = a1;
-    a1 = *(uint32_t *)((char *)a0 + 92);
-    local_20 = v1;
-    v1 = *(uint32_t *)((char *)a0 + 192);
-    t3 = *(uint32_t *)((char *)a1 + 0);
-    a1 = *(uint32_t *)((char *)a0 + 184);
-    t1 = *(uint8_t *)((char *)v1 + 0);
-    v1 = *(uint32_t *)((char *)a0 + 56);
-    t2 = *(uint8_t *)((char *)a1 + 0);
-    a1 = *(uint32_t *)((char *)a0 + 188);
-    local_24 = v1;
-    v1 = *(uint32_t *)((char *)a0 + 60);
-    v0 = *(uint32_t *)((char *)a0 + 80);
-    s7 = *(uint32_t *)((char *)a0 + 84);
-    s4 = *(uint32_t *)((char *)a0 + 68);
-    s8 = *(uint32_t *)((char *)a0 + 76);
-    t5 = *(uint32_t *)((char *)a0 + 276);
-    t6 = *(uint32_t *)((char *)a0 + 16);
-    s5 = *(uint32_t *)((char *)a0 + 252);
-    s0 = *(uint8_t *)((char *)a1 + 0);
-    local_28 = v1;
-    v1 = *(uint32_t *)((char *)a0 + 64);
-    s1 = *(uint32_t *)((char *)a0 + 228);
-    s3 = *(uint32_t *)((char *)a0 + 72);
-    local_2c = v1;
-    v1 = *(uint32_t *)((char *)a0 + 8);
-    s6 = *(uint32_t *)((char *)a0 + 208);
-    local_3c = v1;
-    v1 = *(uint32_t *)((char *)a0 + 212);
-
-    local_18 = v1;
-    v1 = *(uint32_t *)((char *)a0 + 216);
-    local_1c = v1;
-    v1 = *(uint32_t *)((char *)a0 + 44);
-    local_30 = v1;
-    v1 = *(uint32_t *)((char *)a0 + 48);
-    local_34 = v1;
-    v1 = *(uint32_t *)((char *)a0 + 52);
-    local_38 = v1;
-    v1 = local_20;
-    a0 = *(uint16_t *)((char *)v1 + 0);
-    *(uint32_t *)((char *)v0 + 0) = a0;
-    a0 = 1024;
-    *(uint32_t *)((char *)v0 + 4) = a0;
-    *(uint32_t *)((char *)v0 + 8) = a0;
-
-    /* asm: 68740:	7c091420 	seb	v0,t1 */
-
-    t4 = 393216;
-    if (v0 < 0) { goto tisp_bcsh_ev_update_TransitParam0x404; }
-
-    local_10 = *(uint32_t *)((char *)(s4) + 0);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_StrenCal_part_0)(t1, 0, 128, 0);
-
-    *(uint32_t *)((char *)s4 + 0) = v0;
-    local_10 = *(uint32_t *)((char *)(s4) + 4);
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t1), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-    *(uint32_t *)((char *)s4 + 4) = v0;
-    local_10 = *(uint32_t *)((char *)(s4) + 8);
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t1), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-    *(uint32_t *)((char *)s4 + 8) = v0;
-    v0 = *(uint32_t *)((char *)s4 + 12);
-    a3 = 0;
-    a2 = 128;
-    local_10 = v0;
-    a1 = 0;
-
-tisp_bcsh_ev_update_TransitParam0x164:
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t1), (int32_t)(uintptr_t)(a1), (int32_t)(uintptr_t)(a2), (int32_t)(uintptr_t)(a3), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-    *(uint32_t *)((char *)s4 + 12) = v0;
-
-tisp_bcsh_ev_update_TransitParam0x170:
-    t3 = (uintptr_t)t2 * (uintptr_t)t3;
-    v0 = 1900;
-    t3 = (uintptr_t)t3 >> 7;
-    a0 = t3 < 1901;
-    if (a0 != 0) { v0 = t3; }
-
-    local_40 = v0;
-
-    /* asm: 687e8:	7c0a1420 	seb	v0,t2 */
-
-    t1 = 393216;
-    if (LIFT_LIKELY(!(v0 < 0))) {
-
-        local_10 = *(uint32_t *)((char *)(s4) + 0);
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_StrenCal_part_0)(t2, 0, 128, 0);
-
-        *(uint32_t *)((char *)s4 + 0) = v0;
-        local_10 = *(uint32_t *)((char *)(s4) + 4);
-        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t2), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-        *(uint32_t *)((char *)s4 + 4) = v0;
-        local_10 = *(uint32_t *)((char *)(s4) + 8);
-        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t2), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-        *(uint32_t *)((char *)s4 + 8) = v0;
-        local_10 = *(uint32_t *)((char *)(s4) + 12);
-        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t2), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-        *(uint32_t *)((char *)s4 + 12) = v0;
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_Toffset_RGB2YUV)(s8, t5, t6);
-
-    v1 = local_20;
-    v0 = *(uint32_t *)((char *)s8 + 0);
-    a0 = *(uint16_t *)((char *)v1 + 2);
-    v1 = local_40;
-    v0 = v0 - 2048;
-    v0 = v0 + a0;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)s7 + 0) = v0;
-    v0 = *(uint32_t *)((char *)s8 + 4);
-    *(uint32_t *)((char *)s7 + 4) = v0;
-    v0 = *(uint32_t *)((char *)s8 + 8);
-    *(uint32_t *)((char *)s7 + 8) = v0;
-    v0 = *(uint32_t *)((char *)s5 + 0);
-    a3 = *(uint32_t *)((char *)s5 + 4);
-    s8 = *(uint32_t *)((char *)s5 + 8);
-    t4 = *(uint32_t *)((char *)s5 + 12);
-
-    t7 = *(uint32_t *)((char *)(s5) + 16);
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = 128;
-
-        t5 = 393216;
-        if (s0 != v0) { goto tisp_bcsh_ev_update_TransitParam0x480; }
-
-    }
-    s7 = a3;
-
-tisp_bcsh_ev_update_TransitParam0x288:
-    v0 = ((char *)&s_bcsh_mjpeg_mode);
-
-    v0 = *(uint8_t *)((char *)v0 + 0);
-    a0 = 1;
-    *(uint32_t *)((char *)s5 + 4) = s7;
-    *(uint32_t *)((char *)s5 + 8) = s8;
-    *(uint32_t *)((char *)s5 + 12) = t4;
-
-    *(uint32_t *)((char *)s5 + 16) = t7;
-    if (LIFT_LIKELY(v0 == a0)) {
-
-        *(uint32_t *)((char *)s5 + 0) = v0;
-        v0 = (uintptr_t *)(uintptr_t)t40_bcsh_mjpeg_y_low[(uintptr_t)s2 & 1];   /* #140: OEM s_bcsh_mjpeg_y_range_low[ch] (.bss+0x4978) */
-        *(uint32_t *)((char *)s5 + 12) = 0;
-        v0 = (uintptr_t)v0 << 2;
-        *(uint32_t *)((char *)s5 + 4) = v0;
-        v0 = (uintptr_t *)(uintptr_t)t40_bcsh_mjpeg_y_high[(uintptr_t)s2 & 1];   /* #140: OEM s_bcsh_mjpeg_y_range_high[ch] (.data+0x2cef0) */
-        v0 = (uintptr_t)v0 << 2;
-        v0 = v0 + 3;
-        *(uint32_t *)((char *)s5 + 8) = v0;
-        v0 = 1023;
-        *(uint32_t *)((char *)s5 + 16) = v0;
-
-    }
-    a0 = *(uint32_t *)((char *)s5 + 4);
-
-    v1 = local_24;
-    if (a0 != 0) { goto tisp_bcsh_ev_update_TransitParam0x648; }
-
-    v0 = local_24;
-    *(uint32_t *)((char *)v0 + 0) = 0;
-
-tisp_bcsh_ev_update_TransitParam0x308:
-    a2 = *(uint32_t *)((char *)s5 + 4);
-    a0 = *(uint32_t *)((char *)s5 + 8);
-    v0 = a2 < a0;
-
-    int _bc_v0_34 = v0 != 0;
-    v0 = local_28;
-    if (_bc_v0_34) { goto tisp_bcsh_ev_update_TransitParam0x660; }
-
-    *(uint32_t *)((char *)s5 + 4) = a0;
-    *(uint32_t *)((char *)v0 + 0) = 0;
-
-tisp_bcsh_ev_update_TransitParam0x324:
-    v0 = local_3c;
-    a1 = *(uint32_t *)((char *)s5 + 8);
-    a0 = *(uint16_t *)((char *)v0 + 2);
-    v0 = a1 < a0;
-
-    int _bc_v0_37 = v0 != 0;
-    v0 = local_2c;
-    if (_bc_v0_37) { goto tisp_bcsh_ev_update_TransitParam0x69c; }
-
-    *(uint32_t *)((char *)s5 + 8) = a0;
-    *(uint32_t *)((char *)v0 + 0) = 0;
-
-tisp_bcsh_ev_update_TransitParam0x344:
-    a3 = *(uint32_t *)((char *)s1 + 4);
-    v0 = *(uint32_t *)((char *)s1 + 8);
-    a0 = a3 < v0;
-
-    if (a0 != 0) { goto tisp_bcsh_ev_update_TransitParam0x6d4; }
-
-    *(uint32_t *)((char *)s1 + 4) = v0;
-    *(uint32_t *)((char *)s3 + 0) = 0;
-    *(uint32_t *)((char *)s3 + 4) = 0;
-
-tisp_bcsh_ev_update_TransitParam0x364:
-    v1 = *(uint16_t *)((char *)s6 + 2);
-    v0 = *(uint16_t *)((char *)s6 + 4);
-    a0 = v1 < v0;
-
-    if (a0 != 0) { goto tisp_bcsh_ev_update_TransitParam0x73c; }
-
-    *(uint16_t *)((char *)s6 + 2) = v0;
-    v0 = local_30;
-    *(uint32_t *)((char *)v0 + 0) = 0;
-
-tisp_bcsh_ev_update_TransitParam0x384:
-    v0 = local_18;
-    v1 = *(uint16_t *)((char *)v0 + 2);
-    v0 = *(uint16_t *)((char *)v0 + 4);
-    a0 = v1 < v0;
-
-    if (a0 != 0) { goto tisp_bcsh_ev_update_TransitParam0x758; }
-
-    v1 = local_18;
-    *(uint16_t *)((char *)v1 + 2) = v0;
-    v0 = local_34;
-    *(uint32_t *)((char *)v0 + 0) = 0;
-
-tisp_bcsh_ev_update_TransitParam0x3ac:
-    v0 = local_1c;
-    v1 = *(uint16_t *)((char *)v0 + 2);
-    v0 = *(uint16_t *)((char *)v0 + 4);
-    a0 = v1 < v0;
-
-    if (a0 != 0) { goto tisp_bcsh_ev_update_TransitParam0x774; }
-
-    v1 = local_1c;
-    *(uint16_t *)((char *)v1 + 2) = v0;
-    v0 = local_38;
-    *(uint32_t *)((char *)v0 + 0) = 0;
-
-tisp_bcsh_ev_update_TransitParam0x3d4:
-    return (int64_t)v0;
-
-tisp_bcsh_ev_update_TransitParam0x404:
-    v0 = 128;
-
-    t7 = 6144;
-    if (t1 == v0) { goto tisp_bcsh_ev_update_TransitParam0x170; }
-
-    local_10 = t7;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_StrenCal_part_0)(t1, 128, 256, *(uint32_t *)((char *)(s4) + 0));
-
-    *(uint32_t *)((char *)s4 + 0) = v0;
-    local_10 = t7;
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t1), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(256), (int32_t)(uintptr_t)(*(uint32_t *)((char *)(s4) + 4)), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-    *(uint32_t *)((char *)s4 + 4) = v0;
-    local_10 = t7;
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(t1), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(256), (int32_t)(uintptr_t)(*(uint32_t *)((char *)(s4) + 8)), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-    *(uint32_t *)((char *)s4 + 8) = v0;
-    a3 = *(uint32_t *)((char *)s4 + 12);
-    a2 = 256;
-    local_10 = t7;
-
-    a1 = 128;
-    goto tisp_bcsh_ev_update_TransitParam0x164;
-
-tisp_bcsh_ev_update_TransitParam0x480:
-    t6 = (uint32_t *)&tisp_bcsh_StrenCal;
-
-    /* asm: 68ae4:	7c101420 	seb	v0,s0 */
-
-    t5 = t5 + 30896;
-
-    t6 = (uint32_t *)&tisp_bcsh_StrenCal;
-    if (LIFT_LIKELY(!(v0 < 0))) {
-
-        v0 = t4 < t7;
-
-        t8 = t7 - (uintptr_t)t4;
-        if (LIFT_LIKELY(v0 == 0)) {
-
-            t8 = t4 - t7;
-
-        }
-        local_10 = a3;
-        t8 = (uintptr_t)t8 >> 1;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_StrenCal_part_0)(s0, 0, 128, 0);
-
-        t2 = 1;
-        local_14 = t2;
-        local_20 = t2;
-        s7 = v0;
-        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(1023), (int32_t)(uintptr_t)(local_10), (int32_t)(uintptr_t)(local_14));   /* T40-STACKARGS: OEM jalr t6 = tisp_bcsh_StrenCal(a0..a3, 16(sp), 20(sp)) */
-
-        t2 = local_20;
-        t8 = (uintptr_t)t8 + (uintptr_t)t4;
-        local_14 = t2;
-        local_10 = t4;
-        s8 = v0;
-        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal((int32_t)(uintptr_t)((uintptr_t)s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)((uintptr_t)t8 + (uintptr_t)t4), (int32_t)(uintptr_t)(local_10), (int32_t)(uintptr_t)(local_14));   /* T40-STACKARGS: OEM jalr t6 = tisp_bcsh_StrenCal(a0..a3, 16(sp), 20(sp)) */
-
-        local_10 = t7;
-        t4 = v0;
-        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-        t7 = v0;
-        local_10 = *(uint32_t *)((char *)(s4) + 0);
-        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-        *(uint32_t *)((char *)s4 + 0) = v0;
-        local_10 = *(uint32_t *)((char *)(s4) + 4);
-        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-        *(uint32_t *)((char *)s4 + 4) = v0;
-        local_10 = *(uint32_t *)((char *)(s4) + 8);
-        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-        *(uint32_t *)((char *)s4 + 8) = v0;
-        local_10 = *(uint32_t *)((char *)(s4) + 12);
-        v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(0), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-        *(uint32_t *)((char *)s4 + 12) = v0;
-        goto tisp_bcsh_ev_update_TransitParam0x288;
-
-    }
-    v0 = a3 < s8;
-
-    t2 = s8 - (uintptr_t)a3;
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        t2 = a3 - s8;
-
-    }
-    t2 = (uintptr_t)t2 >> 1;
-    t2 = (uintptr_t)t2 + (uintptr_t)a3;
-    local_10 = t2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_StrenCal_part_0)(s0, 128, 255);
-
-    t8 = 1;
-    local_14 = t8;
-    local_10 = t2;
-    s7 = v0;
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(255), (int32_t)(uintptr_t)(s8), (int32_t)(uintptr_t)(local_10), (int32_t)(uintptr_t)(local_14));   /* T40-STACKARGS: OEM jalr t6 = tisp_bcsh_StrenCal(a0..a3, 16(sp), 20(sp)) */
-
-    local_14 = t8;
-    local_10 = 0;
-    s8 = v0;
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(255), (int32_t)(uintptr_t)(t4), (int32_t)(uintptr_t)(local_10), (int32_t)(uintptr_t)(local_14));   /* T40-STACKARGS: OEM jalr t6 = tisp_bcsh_StrenCal(a0..a3, 16(sp), 20(sp)) */
-
-    t4 = v0;
-    local_10 = 1023;
-    v0 = (uintptr_t *)(uintptr_t)tisp_bcsh_StrenCal_part_0((int32_t)(uintptr_t)(s0), (int32_t)(uintptr_t)(128), (int32_t)(uintptr_t)(255), (int32_t)(uintptr_t)(t7), (int32_t)(uintptr_t)(local_10));   /* T40-JALR-RESOLVE: OEM jalr t1/t4/t5 = tisp_bcsh_StrenCal.part.0 (5th arg = 16(sp)) */
-
-    t7 = v0;
-    goto tisp_bcsh_ev_update_TransitParam0x288;
-
-tisp_bcsh_ev_update_TransitParam0x648:
-    v0 = *(uint32_t *)((char *)s5 + 12);
-    v0 = (uintptr_t)v0 << 10;
-
-    /* asm: 68cb0:	0044001b 	divu	zero,v0,a0 */
-
-    /* asm: 68cb4:	00001012 	mflo	v0 */
-
-    *(uint32_t *)((char *)v1 + 0) = v0;
-    goto tisp_bcsh_ev_update_TransitParam0x308;
-
-tisp_bcsh_ev_update_TransitParam0x660:
-    a1 = *(uint32_t *)((char *)s5 + 16);
-    v0 = *(uint32_t *)((char *)s5 + 12);
-    a3 = v0 < a1;
-
-    if (a3 == 0) { goto tisp_bcsh_ev_update_TransitParam0x694; }
-
-    v0 = a1 - (uintptr_t)v0;
-
-tisp_bcsh_ev_update_TransitParam0x678:
-    v0 = (uintptr_t)v0 << 10;
-    a0 = a0 - (uintptr_t)a2;
-
-    /* asm: 68ce0:	0044001b 	divu	zero,v0,a0 */
-
-    v1 = local_28;
-
-    *(uint32_t *)((char *)v1 + 0) = v0;
-    goto tisp_bcsh_ev_update_TransitParam0x324;
-
-tisp_bcsh_ev_update_TransitParam0x694:
-    v0 = v0 - a1;
-    goto tisp_bcsh_ev_update_TransitParam0x678;
-
-tisp_bcsh_ev_update_TransitParam0x69c:
-    v0 = *(uint32_t *)((char *)s5 + 16);
-    a2 = v0 < a0;
-
-    if (a2 == 0) { goto tisp_bcsh_ev_update_TransitParam0x6cc; }
-
-    v0 = a0 - (uintptr_t)v0;
-
-tisp_bcsh_ev_update_TransitParam0x6b0:
-    v0 = (uintptr_t)v0 << 10;
-    a0 = a0 - a1;
-
-    /* asm: 68d18:	0044001b 	divu	zero,v0,a0 */
-
-    v1 = local_2c;
-
-    *(uint32_t *)((char *)v1 + 0) = v0;
-    goto tisp_bcsh_ev_update_TransitParam0x344;
-
-tisp_bcsh_ev_update_TransitParam0x6cc:
-    v0 = v0 - a0;
-    goto tisp_bcsh_ev_update_TransitParam0x6b0;
-
-tisp_bcsh_ev_update_TransitParam0x6d4:
-    a2 = *(uint32_t *)((char *)s4 + 4);
-    a1 = *(uint32_t *)((char *)s4 + 0);
-    t0 = a1 < a2;
-
-    a0 = a1 - (uintptr_t)a2;
-    if (LIFT_LIKELY(t0 != 0)) {
-
-        a0 = a2 - a1;
-
-    }
-    v0 = (uintptr_t)v0 - (uintptr_t)a3;
-
-    /* asm: 68d50:	0082001b 	divu	zero,a0,v0 */
-
-    /* asm: 68d54:	00002012 	mflo	a0 */
-
-    *(uint32_t *)((char *)s3 + 0) = a0;
-    a0 = *(uint32_t *)((char *)s4 + 12);
-    v1 = *(uint32_t *)((char *)s4 + 8);
-    a1 = v1 < a0;
-
-    v0 = v1 - a0;
-    if (LIFT_LIKELY(a1 != 0)) {
-
-        v0 = a0 - (uintptr_t)v1;
-
-    }
-    a1 = *(uint32_t *)((char *)s1 + 8);
-    a0 = *(uint32_t *)((char *)s1 + 4);
-    a2 = a0 < a1;
-
-    v1 = a0 - a1;
-    if (LIFT_LIKELY(a2 != 0)) {
-
-        v1 = a1 - a0;
-
-    }
-    /* asm: 68d8c:	0043001b 	divu	zero,v0,v1 */
-
-    /* asm: 68d90:	00001012 	mflo	v0 */
-
-    *(uint32_t *)((char *)s3 + 4) = v0;
-    goto tisp_bcsh_ev_update_TransitParam0x364;
-
-tisp_bcsh_ev_update_TransitParam0x73c:
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    v1 = 1024;
-
-    /* asm: 68da4:	0062001a 	div	zero,v1,v0 */
-
-    v0 = local_30;
-
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    goto tisp_bcsh_ev_update_TransitParam0x384;
-
-tisp_bcsh_ev_update_TransitParam0x758:
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    v1 = 1024;
-
-    /* asm: 68dc0:	0062001a 	div	zero,v1,v0 */
-
-    v0 = local_34;
-
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    goto tisp_bcsh_ev_update_TransitParam0x3ac;
-
-tisp_bcsh_ev_update_TransitParam0x774:
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    v1 = 1024;
-
-    /* asm: 68ddc:	0062001a 	div	zero,v1,v0 */
-
-    v0 = local_38;
-
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    goto tisp_bcsh_ev_update_TransitParam0x3d4;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    /* OEM tisp_bcsh_Toffset_RGB2YUV (ko 0x68ff0 in e64d88e9): the offset vector without its 0x400 bias through
+     * the colour matrix (tisp_bcsh_Toffset_RGBYUV, 3 result words), the bias added back to all three.  The
+     * helper reads 9 vector words (only 0..2 used), so the block is 9 words.  The former body passed a one-word
+     * result: the helper's 3 stores overwrote the saved s0/ra of this frame (crash on return), and the two
+     * chroma words were left at the bias. */
+    const uint32_t *vec = (const uint32_t *)vec_addr;
+    uint32_t *out = (uint32_t *)out_addr;
+    int32_t res[3] = { 0, 0, 0 };
+    int32_t v[9] = { 0 };
+    unsigned int i;
+
+    for (i = 0; i < 3; i++)
+        v[i] = vec[i] - 0x400;
+    tisp_bcsh_Toffset_RGBYUV((uintptr_t)res, matrix_addr, (uintptr_t)v);
+    for (i = 0; i < 3; i++)
+        out[i] = res[i] + 0x400;
 }
 
 /* Named view of the BCSH context words that tisp_bcsh_ev_update and tisp_bcsh_ev_set_parameter use: the EV,
  * the 9 EV nodes, the per-node parameter lists (9 entries each), the slots their EV-interpolated values go to,
  * and the other parameter words of the BCSH register block (0x11000, second sensor 0x11100). */
 struct t40_bcsh_ev_view {
-    uint8_t reserved_000[0x04];
+    uint16_t *yoff16;           /* +0x00: Y offset halfwords 0 (lo3[0]) and 1 (hi3[0]) */
     uint16_t *pair16[3];        /* +0x04 .. +0x0c: 4 halfwords each, registers +0x00 .. +0x14 */
-    uint8_t reserved_010[0x1c];
+    uint32_t *matrix;           /* +0x10: RGB->YUV matrix of tisp_bcsh_Toffset_RGB2YUV */
+    uint8_t reserved_014[0x18];
     uint32_t *hi_word[6];       /* +0x2c .. +0x40: one word each, high halves of registers +0x3c .. +0x58 */
     uint32_t *out_a;            /* +0x44: words 0..3 from list_a[0..3] */
     uint32_t *w48;              /* +0x48: 2 words, register +0x64 */
-    uint8_t reserved_04c[0x04];
+    uint32_t *off_yuv;          /* +0x4c: 3 words, tisp_bcsh_Toffset_RGB2YUV result */
     uint32_t *lo3;              /* +0x50: 3 words, low halves of registers +0x18 .. +0x20 */
     uint32_t *hi3;              /* +0x54: 3 words, high halves of registers +0x18 .. +0x20 */
     uint8_t reserved_058[0x04];
     uint32_t *out_c;            /* +0x5c: one word from list_c */
     uint8_t reserved_060[0x38];
     uint32_t *ev;               /* +0x98 */
-    uint8_t reserved_09c[0x34];
+    uint8_t reserved_09c[0x1c];
+    uint8_t *bri8;              /* +0xb8: user brightness */
+    uint8_t *con8;              /* +0xbc: user contrast */
+    uint8_t *sat8;              /* +0xc0: user saturation */
+    uint8_t reserved_0c4[0x0c];
     uint16_t *trip16[2];        /* +0xd0, +0xd4: 3 halfwords each */
     uint16_t *out16;            /* +0xd8: halfword 0; halfwords 1 and 2 from list16[0..1] */
     uint16_t *list16[2];        /* +0xdc, +0xe0 */
@@ -92380,6 +91843,7 @@ struct t40_bcsh_ev_view {
     uint32_t *out_b;            /* +0xfc: word 0; words 1..4 from list_b[0..3] */
     uint32_t *list_b[4];        /* +0x100 .. +0x10c */
     uint32_t *list_c;           /* +0x110 */
+    uint32_t *vec;              /* +0x114: offset vector of tisp_bcsh_Toffset_RGB2YUV */
 };
 
 static uint32_t t40_bcsh_pack(uint32_t hi, uint32_t lo)
@@ -92450,6 +91914,126 @@ static uint32_t t40_bcsh_ev_intp(uint32_t ev, const uint32_t *node, uint32_t i, 
     return y0 + dx * (y1 - y0) / span;
 }
 
+static uint32_t t40_bcsh_absdiff_u32(uint32_t a, uint32_t b)
+{
+    return a < b ? b - a : a - b;
+}
+
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000068660 origin=fragment_seed original=tisp_bcsh_ev_update_TransitParam */
+/*
+ * OEM tisp_bcsh_ev_update_TransitParam (ko 0x69080 in e64d88e9, openimp #539): apply the user saturation,
+ * brightness and contrast bytes to the EV-interpolated BCSH words, then derive the curve slopes.
+ *  - offsets: lo3 = {Y offset, 1024, 1024}; saturation scales the 4 gains (below 128 towards 0, above 128
+ *    towards 6144); brightness below 128 scales them towards 0 and adds bri * bri_gain >> 7 (max 1900) to the
+ *    RGB->YUV luma offset (tisp_bcsh_Toffset_RGB2YUV) in hi3.
+ *  - contrast (only when curve[0] is set and contrast != 128) moves the 4 luma curve points
+ *    (tisp_bcsh_StrenCal.part.0, and tisp_bcsh_StrenCal(.., 1) = t40_bcsh_strencal_hi); contrast below 128
+ *    also scales the gains.  The OEM passes the y3 midpoint as y of the last point too (a3 still holds it
+ *    after the previous call); that is kept.
+ *  - MJPEG full range (s_bcsh_mjpeg_mode[ch] == 1) replaces the curve by the channel's Y range.
+ *  - slopes: curve, clip (pair16[1][1]), gain range and the three triplet ranges; an empty range clamps its
+ *    lower end and gives slope 0.  A range read is repeated after the first gain slope store like the OEM.
+ * Replaces a lift that read the context words in a different order and, on contexts that are not the BCSH
+ * block, dereferenced unmapped words.  Only reached through tisp_bcsh_ev_update (t40_csc_unsafe=1 path).
+ */
+void tisp_bcsh_ev_update_TransitParam(uintptr_t ctx_addr, uintptr_t vinum)
+{
+    struct t40_bcsh_ev_view *ctx = (struct t40_bcsh_ev_view *)ctx_addr;
+    uint32_t *gain = ctx->out_a, *curve = ctx->out_b, *off = ctx->off_yuv, *rng = ctx->we4;
+    uint16_t *yoff = ctx->yoff16;
+    uint32_t bri_gain = *ctx->out_c;
+    uint32_t sat = *ctx->sat8, bri = *ctx->bri8, con = *ctx->con8;
+    uint32_t y1, y2, y3, y4, mid, bri_off, clip;
+    unsigned int ch = vinum & 1;
+    unsigned int j;
+
+    ctx->lo3[0] = yoff[0];
+    ctx->lo3[1] = 1024;
+    ctx->lo3[2] = 1024;
+    if (sat < 128) {
+        for (j = 0; j < 4; j++)
+            gain[j] = tisp_bcsh_StrenCal_part_0(sat, 0, 128, 0, gain[j]);
+    } else if (sat != 128) {
+        for (j = 0; j < 4; j++)
+            gain[j] = tisp_bcsh_StrenCal_part_0(sat, 128, 256, gain[j], 6144);
+    }
+    bri_off = bri * bri_gain >> 7;
+    if (bri_off > 1900)
+        bri_off = 1900;
+    if (bri < 128)
+        for (j = 0; j < 4; j++)
+            gain[j] = tisp_bcsh_StrenCal_part_0(bri, 0, 128, 0, gain[j]);
+    tisp_bcsh_Toffset_RGB2YUV((uintptr_t)off, (uintptr_t)ctx->vec, (uintptr_t)ctx->matrix);
+    ctx->hi3[0] = off[0] - 0x800 + yoff[1] + bri_off;
+    ctx->hi3[1] = off[1];
+    ctx->hi3[2] = off[2];
+
+    y1 = curve[1];
+    y2 = curve[2];
+    y3 = curve[3];
+    y4 = curve[4];
+    if (curve[0] && con != 128) {
+        if (con < 128) {
+            mid = (t40_bcsh_absdiff_u32(y3, y4) >> 1) + y3;
+            y1 = tisp_bcsh_StrenCal_part_0(con, 0, 128, 0, y1);
+            y2 = t40_bcsh_strencal_hi(con, 0, 128, 1023, y2);
+            y3 = t40_bcsh_strencal_hi(con, 0, 128, mid, y3);
+            y4 = tisp_bcsh_StrenCal_part_0(con, 0, 128, mid, y4);
+            for (j = 0; j < 4; j++)
+                gain[j] = tisp_bcsh_StrenCal_part_0(con, 0, 128, 0, gain[j]);
+        } else {
+            mid = (t40_bcsh_absdiff_u32(y1, y2) >> 1) + y1;
+            y1 = tisp_bcsh_StrenCal_part_0(con, 128, 255, y1, mid);
+            y2 = t40_bcsh_strencal_hi(con, 128, 255, y2, mid);
+            y3 = t40_bcsh_strencal_hi(con, 128, 255, y3, 0);
+            y4 = tisp_bcsh_StrenCal_part_0(con, 128, 255, y4, 1023);
+        }
+    }
+    curve[1] = y1;
+    curve[2] = y2;
+    curve[3] = y3;
+    curve[4] = y4;
+    if (((uint8_t *)&s_bcsh_mjpeg_mode)[ch] == 1) {
+        curve[0] = 1;
+        curve[3] = 0;
+        curve[1] = (uint32_t)t40_bcsh_mjpeg_y_low[ch] << 2;
+        curve[2] = ((uint32_t)t40_bcsh_mjpeg_y_high[ch] << 2) + 3;
+        curve[4] = 1023;
+    }
+
+    *ctx->hi_word[3] = curve[1] ? (curve[3] << 10) / curve[1] : 0;
+    if (curve[1] < curve[2]) {
+        *ctx->hi_word[4] = (t40_bcsh_absdiff_u32(curve[3], curve[4]) << 10) / (curve[2] - curve[1]);
+    } else {
+        curve[1] = curve[2];
+        *ctx->hi_word[4] = 0;
+    }
+    clip = ctx->pair16[1][1];
+    if (curve[2] < clip) {
+        *ctx->hi_word[5] = (t40_bcsh_absdiff_u32(curve[4], clip) << 10) / (clip - curve[2]);
+    } else {
+        curve[2] = clip;
+        *ctx->hi_word[5] = 0;
+    }
+    if (rng[1] < rng[2]) {
+        ctx->w48[0] = t40_bcsh_absdiff_u32(gain[0], gain[1]) / (rng[2] - rng[1]);
+        ctx->w48[1] = t40_bcsh_absdiff_u32(gain[2], gain[3]) / t40_bcsh_absdiff_u32(rng[1], rng[2]);
+    } else {
+        rng[1] = rng[2];
+        ctx->w48[0] = 0;
+        ctx->w48[1] = 0;
+    }
+    for (j = 0; j < 3; j++) {
+        uint16_t *t = j < 2 ? ctx->trip16[j] : ctx->out16;
+
+        if (t[1] < t[2]) {
+            *ctx->hi_word[j] = 1024 / (int32_t)(t[2] - t[1]);
+        } else {
+            t[1] = t[2];
+            *ctx->hi_word[j] = 0;
+        }
+    }
+}
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006929c origin=fragment_seed original=tisp_bcsh_ev_update */
 /*
  * OEM tisp_bcsh_ev_update (ko 0x69cbc in e64d88e9, openimp #539): interpolate the BCSH parameter lists at the

@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-12: T40 BCSH TransitParam readable, three helpers vendor-equal (openimp #1387, #539)
+
+- T40: `tisp_bcsh_ev_update_TransitParam` (vendor 0x69080 in e64d88e9) is rewritten readable from the vendor instructions (saturation / brightness / contrast on the EV-interpolated BCSH words, MJPEG full range, curve / gain / triplet slopes; `struct t40_bcsh_ev_view` names the remaining context words). The OEM passes the y3 midpoint to the last contrast point (a3 left over), kept.
+- #1387: `tisp_bcsh_Toffset_RGB2YUV` passed a one-word result to `tisp_bcsh_Toffset_RGBYUV` (its 3 stores overwrote the saved s0/ra: crash on return) and left the chroma words at the bias; `tisp_bcsh_Toffset_RGBYUV` passed the matrix sign instead of its magnitude to `fix_point_mult2_32`; `tisp_bcsh_StrenCal_part_0` dropped the `|x_min - x_max| * y` term. All three vendor-equal now. Only reached with `t40_csc_unsafe=1` (default 0): no default runtime change.
+  - Unicorn (`tools/ko_emu/oracle_t40_bcsh_transit.py`, vendor e64d88e9 and b311092b): 0 mismatches in 1000 cases with the modules' own callees and 1000 with the callees trapped; `oracle_t40_bcsh_ev_update.py --with-transit` 0/500 (before: emulator crash); 6 of 6 source mutants fail the oracle.
+  - Pinned + normalised compare, default and all-options builds: only these 4 functions DIFF plus 2 new statics, no new undefined symbol.
+  - Guards: `tests/t40_bcsh_transit_check.py --mutate` (6) and `t40_bcsh_transit_oracle` (SKIP without T40_OEM_KO). 5 fixed `t40_callarg_baseline.txt` rows removed.
+  - `tisp_bcsh_StrenCal` (lifted, hard-coded jump) has no caller left; it stays for the de-lift queue.
+
 ## 2026-12-12: T40 unreachable lifted code, removal batch 1 (openimp #539)
 
 - T40: 244 lifted functions of `tx_isp_t40_recovered.c` that no build variant reaches (classes a/c/d, 4933 source lines, 16.4 KB of -Os code) are removed; list in `driver/t40/audit/removed_unreachable.tsv`, proof method in `driver/t40/audit/README.md`. Class b (a vendor caller is live in ours, 70 functions) is kept and listed as possible gaps in openimp #1384.
