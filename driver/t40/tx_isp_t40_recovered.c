@@ -67293,69 +67293,69 @@ int32_t *tisp_awb_algo_init(int32_t bank, int32_t enable, int32_t pack_addr)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034e70 origin=fragment_seed original=tisp_awb_algo_handle */
 int32_t tisp_awb_algo_handle(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *local_20 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    /* Custom AWB algorithm result.  a1: offset 8 = valid (1), 12 = R gain, 16 = B gain, 20 = CT. */
+    uint32_t valid = *(uint32_t *)(a1 + 8);
+    uint32_t rg, bg, ct;
+    int32_t ret;
 
-    v0 = *(uint32_t *)((char *)a1 + 8);
-    v1 = 1;
-
-    if (LIFT_LIKELY(v0 == v1)) {
-
-        local_10 = v0;
-        local_14 = *(uint32_t *)((char *)(a1) + 12);
-        local_18 = *(uint32_t *)((char *)(a1) + 16);
-        local_20 = *(uint32_t *)((char *)(a1) + 20);
-        {
-            /* OEM 0x343f8..0x3442c: tisp_s_awb_attr(a0, a1 = sp+16), an 84-byte
-             * frame struct: +0 = 1 (a1[8]), +4 = a1[12], +8 = a1[16], +12 = 0,
-             * +16 = a1[20], +20 = 0, +64 = 0 (sw zero,80(sp)); the rest is
-             * uninitialised stack in OEM and zero here.  tisp_s_awb_attr reads
-             * +0/+4/+8/+12/+16/+20/+64 and passes +68 on. */
-            uint32_t awb_attr[21] = { 0 };
-
-            awb_attr[0] = (uint32_t)(uintptr_t)local_10;
-            awb_attr[1] = (uint32_t)(uintptr_t)local_14;
-            awb_attr[2] = (uint32_t)(uintptr_t)local_18;
-            awb_attr[4] = (uint32_t)(uintptr_t)local_20;
-            v0 = (uintptr_t *)(uintptr_t)tisp_s_awb_attr(a0, (uintptr_t)awb_attr);
-            /* #65: the white balance of this driver is its own control plane (manual mode + gains -> WBG, the path of
-             * IMP_ISP_Tuning_SetAwbAttr); the OEM AWB context set by tisp_s_awb_attr is not what drives the picture.  Zero gains are
-             * ignored, gains are limited like SetAwbAttr (<= 0x3fff). */
-            {
-                uint32_t rg = (uint32_t)(uintptr_t)local_14, bg = (uint32_t)(uintptr_t)local_18;
-
-                if (a0 == 0 && rg && bg && rg <= 0x3fffU && bg <= 0x3fffU) {
-                    mutex_lock(&regtrace_t40_running_mode_lock);
-                    if (!READ_ONCE(t40_awb_algo_manual)) {   /* M4: first result: remember the application's white balance */
-                        t40_awb_algo_saved[0] = READ_ONCE(regtrace_awb_control_mode);
-                        t40_awb_algo_saved[1] = READ_ONCE(regtrace_awb_manual_rgain);
-                        t40_awb_algo_saved[2] = READ_ONCE(regtrace_awb_manual_bgain);
-                    }
-                    WRITE_ONCE(regtrace_awb_control_mode, 1U);
-                    WRITE_ONCE(regtrace_awb_manual_rgain, rg);
-                    WRITE_ONCE(regtrace_awb_manual_bgain, bg);
-                    WRITE_ONCE(regtrace_awb_grayworld_last_rgain, rg);
-                    WRITE_ONCE(regtrace_awb_grayworld_last_bgain, bg);
-                    WRITE_ONCE(t40_awb_algo_manual, 1);
-                    if (!READ_ONCE(regtrace_running_mode))
-                        regtrace_awb_grayworld_apply(rg, bg);
-                    mutex_unlock(&regtrace_t40_running_mode_lock);
-                }
+    if (valid != 1)
+        return 0;
+    rg = *(uint32_t *)(a1 + 12);
+    bg = *(uint32_t *)(a1 + 16);
+    ct = *(uint32_t *)(a1 + 20);
+    {
+        /* OEM 0x343f8..0x3442c: tisp_s_awb_attr(a0, a1 = sp+16), an 84-byte
+         * frame struct: +0 = 1 (a1[8]), +4 = a1[12], +8 = a1[16], +12 = 0,
+         * +16 = a1[20], +20 = 0, +64 = 0 (sw zero,80(sp)); the rest is
+         * uninitialised stack in OEM and zero here.  tisp_s_awb_attr reads
+         * +0/+4/+8/+12/+16/+20/+64 and passes +68 on. */
+        uint32_t awb_attr[21] = { 0 };
+        awb_attr[0] = valid;
+        awb_attr[1] = rg;
+        awb_attr[2] = bg;
+        awb_attr[4] = ct;
+        ret = tisp_s_awb_attr(a0, (uintptr_t)awb_attr);
+        /* #65: the white balance of this driver is its own control plane (manual mode + gains -> WBG, the path of
+         * IMP_ISP_Tuning_SetAwbAttr); the OEM AWB context set by tisp_s_awb_attr is not what drives the picture.  Zero gains are
+         * ignored, gains are limited like SetAwbAttr (<= 0x3fff). */
+        if (a0 == 0 && rg && bg && rg <= 0x3fffU && bg <= 0x3fffU) {
+            mutex_lock(&regtrace_t40_running_mode_lock);
+            if (!READ_ONCE(t40_awb_algo_manual)) {   /* M4: first result: remember the application's white balance */
+                t40_awb_algo_saved[0] = READ_ONCE(regtrace_awb_control_mode);
+                t40_awb_algo_saved[1] = READ_ONCE(regtrace_awb_manual_rgain);
+                t40_awb_algo_saved[2] = READ_ONCE(regtrace_awb_manual_bgain);
             }
+            WRITE_ONCE(regtrace_awb_control_mode, 1U);
+            WRITE_ONCE(regtrace_awb_manual_rgain, rg);
+            WRITE_ONCE(regtrace_awb_manual_bgain, bg);
+            WRITE_ONCE(regtrace_awb_grayworld_last_rgain, rg);
+            WRITE_ONCE(regtrace_awb_grayworld_last_bgain, bg);
+            WRITE_ONCE(t40_awb_algo_manual, 1);
+            if (!READ_ONCE(regtrace_running_mode))
+                regtrace_awb_grayworld_apply(rg, bg);
+            mutex_unlock(&regtrace_t40_running_mode_lock);
         }
-
-        return (int32_t)v0;
-
     }
-
-    /* asm: 34ed0:	00000000 	nop */
-
-    return 0;
+    return ret;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* OEM tisp_awb_algo_deinit_internal (ko 0x34ed4) */
 int32_t tisp_awb_algo_deinit_internal(int32_t arg1)
