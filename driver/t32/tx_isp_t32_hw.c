@@ -343,6 +343,7 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 		}
 		t32_tunctl_frame_done(0);	/* isp_frame_done_wakeup (tuning id 0x08000091) */
 		t33_flip_kick();		/* ispcore_irq_fd_work0: pending sensor flip (#669) */
+		t33_aec_frame_done();		/* ispcore_irq_fd_work0: queued sensor exposure, expo_fs 0 (#1333) */
 #else
 		t32_tunctl_frame_done(0);	/* isp_frame_done_wakeup (tuning id 0x08000091) */
 		t33_flip_kick();		/* ispcore_irq_fd_work0: pending sensor flip (#689) */
@@ -505,6 +506,11 @@ static irqreturn_t t32_vic_irq(int irq, void *dev)
 		t32_vic_err_restart();
 #endif
 	t33_vic_hold_tick(s0);		/* the sensor flip's VIC hold (T33 #669, T32 #689) */
+#ifdef TX_ISP_T33
+	/* vendor isp_vic_interrupt_service_routine 0x289c..0x2a2c: VIC 0 frame start, frame index 0 -> fs_work0 */
+	if ((s0 & 0x10) && !(readl(isp_base + T32_VIC_BASE(0) + 0x20c) & 7))
+		t33_aec_frame_start();	/* the queued sensor exposure, expo_fs 1 (openimp #1333) */
+#endif
 #ifndef TX_ISP_T33
 	/* vendor isp_vic_interrupt_service_routine 0x1eb0..0x1f48: VIC 0 frame start, frame index 0 -> fs_work_comp */
 	if ((s0 & 0x10) && !(readl(isp_base + T32_VIC_BASE(0) + 0x20c) & 7))

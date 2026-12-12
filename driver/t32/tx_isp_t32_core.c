@@ -1852,6 +1852,18 @@ int t32_core_sensor_expo(u32 packed)
 	return ioctl(vi->sd, T32_EVENT_SENSOR_EXPO, &sv);
 }
 
+#ifdef TX_ISP_T33
+/* sensor attribute word expo_fs (+256, vendor "Expo Fs"): 1 = exposure at the frame start, 0 = at the frame done (#1333) */
+int t32_core_sensor_expo_fs(void)
+{
+	struct t32_vi *vi = &core.vi[0];
+	const u8 *vin = vi->registered && vi->sd ? (const u8 *)vi->sd + T32_SENSOR_VIDEO : NULL;
+	const u8 *attr = vin ? *(const u8 *const *)(vin + T32_VIDEO_ATTR) : NULL;
+
+	return attr ? (int)*(const u32 *)(attr + 0x100) : -1;
+}
+#endif
+
 /*
  * sensor mirror / flip (TX_ISP_EVENT_SENSOR_FLIP 0x2000010, vendor tx_isp_core_shvflip through
  * ispcore_sensor_ops_ioctl): arg { ch, &msg }, msg[0] = mode (0 normal, 1 mirror, 2 flip,

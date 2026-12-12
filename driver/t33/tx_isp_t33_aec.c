@@ -10,9 +10,10 @@
  * The algorithm is the T32 port (tx_isp_t32_aechain.h and the headers it
  * includes, from claude/t32-ds-batch; Matt Davis' recovered C, PR #15).
  * The sensor gets the integration time and again packed (it | again << 16,
- * TX_ISP_EVENT_SENSOR_EXPO) once per change after the frame, as the vendor
- * sensor_set_integration_time / sensor_set_analog_gain mark them for its
- * frame-done sensor update.  Events 4 (long total gain) and 6 (long EV)
+ * TX_ISP_EVENT_SENSOR_EXPO): the AE work queues it once per change and it
+ * goes out at the vendor's point, the next frame done for a sensor with
+ * expo_fs 0 (cv2005) or the next frame start for expo_fs 1 (openimp #1333,
+ * aec_expo_* below).  Events 4 (long total gain) and 6 (long EV)
  * go to the AWB (tisp_awb_tgain_update / tisp_awb_ev_update); the AE and
  * AWB works share one ordered queue like the vendor's event thread.  The
  * other gain / EV follow-ups (DPC, CCM, BCSH, ...) are not wired yet.
@@ -118,6 +119,7 @@ static struct {
 	u32 frames, writes, dg_sets, expo_sets, expo_fail, fps_sets, events, irq5, dn_refresh, syncs;
 	u32 tisp_fps, tisp_fps_list, tisp_fps_bad;	/* tisp_set_fps runs / EXP LIST refusals / fps get wrong (#725) */
 	u32 tgain, ev_lo, ev_hi, bv, dg, mean, target;
+	u32 expo_queued, expo_fd, expo_fs;	/* queued words, sent at frame done / frame start (#1333) */
 } st;
 
 /* the T32 AE register reads on the T33: DG words of list 5 (0x4060 / 0x4064) */
@@ -402,6 +404,72 @@ static void aec_free(void)
 	memset(&aec, 0, sizeof(aec));
 }
 
+/*
+ * Sensor exposure at the vendor's point (openimp #1333), module vendor tx-isp-t33.ko (md5 3028d4ac):
+ * sensor_set_integration_time (0x13b08) / sensor_set_analog_gain (0x13c30) only store the packed word
+ * it | again << 16 in the core's sensor control list (base +1300, 12 entries of flag / value; the packed
+ * entry 6 = +1348 / +1352).  ispcore_irq_fd_work0 (0x102f40, queued on system_wq by
+ * ispcore_interrupt_service_routine at the frame done, 0xff180) sends the pending entries when the sensor
+ * attribute word expo_fs (+256, "Expo Fs" of /proc/jz/isp/isp-m0) is 0 (0x103088..0x1030b8: bnez -> skip);
+ * ispcore_irq_fs_work0 (0x102800, VIC frame start) sends them when it is 1 (0x10291c..0x102924).  Entry 5
+ * (the flip, +1340) is skipped by both, it has its own frame-done path (t33_flip_kick).  The cv2005 ko
+ * sets expo_fs 0: frame done.  Writing from the AE work instead hit the sensor at a random point of the
+ * frame (as #1327 on the T32).
+ */
+static DEFINE_SPINLOCK(aec_expo_lock);
+static u32 aec_expo_val;
+static bool aec_expo_pend;
+
+static void aec_expo_queue(u32 packed)
+{
+	unsigned long fl;
+
+	spin_lock_irqsave(&aec_expo_lock, fl);
+	aec_expo_val = packed;
+	aec_expo_pend = true;
+	spin_unlock_irqrestore(&aec_expo_lock, fl);
+	st.expo_queued++;
+}
+
+static void aec_expo_work_fn(struct work_struct *w)
+{
+	unsigned long fl;
+	bool pend;
+	u32 v;
+
+	(void)w;
+	spin_lock_irqsave(&aec_expo_lock, fl);
+	pend = aec_expo_pend;
+	v = aec_expo_val;
+	aec_expo_pend = false;
+	spin_unlock_irqrestore(&aec_expo_lock, fl);
+	if (!pend || !ACCESS_ONCE(ready))
+		return;
+	if (!t32_core_sensor_expo(v))
+		st.expo_sets++;
+	else
+		st.expo_fail++;
+}
+static DECLARE_WORK(aec_expo_work, aec_expo_work_fn);
+
+/* ISP frame done (status bit 0): ispcore_irq_fd_work0 for expo_fs 0 */
+void t33_aec_frame_done(void)
+{
+	if (ACCESS_ONCE(aec_expo_pend) && ACCESS_ONCE(ready) && t32_core_sensor_expo_fs() == 0) {
+		st.expo_fd++;
+		schedule_work(&aec_expo_work);
+	}
+}
+
+/* VIC 0 frame start, frame index 0: ispcore_irq_fs_work0 for expo_fs 1 */
+void t33_aec_frame_start(void)
+{
+	if (ACCESS_ONCE(aec_expo_pend) && ACCESS_ONCE(ready) && t32_core_sensor_expo_fs() == 1) {
+		st.expo_fs++;
+		schedule_work(&aec_expo_work);
+	}
+}
+
 static void aec_work_fn(struct work_struct *w)
 {
 	unsigned int n;
@@ -449,12 +517,8 @@ static void aec_work_fn(struct work_struct *w)
 			t32_ld32(aec.b.R, 576), t32_ld32(aec.b.R, 580), t32_ld32(aec.b.R, 588), packed, st.dg,
 			st.ev_hi, st.ev_lo);
 	if (t32_ld32(aec.b.R, T33_AEW_READY) == 1 && aec_it && packed != aec_sent) {
-		if (!t32_core_sensor_expo(packed)) {
-			aec_sent = packed;
-			st.expo_sets++;
-		} else {
-			st.expo_fail++;
-		}
+		aec_expo_queue(packed);	/* sent at the next frame done / start (#1333) */
+		aec_sent = packed;
 	}
 	mutex_unlock(&aec_lock);
 	t33_calgo_ae_tick();	/* a custom AE library (#805): the statistics of this frame are ready */
@@ -534,6 +598,8 @@ void t33_aec_detach(void)
 {
 	ACCESS_ONCE(ready) = false;
 	cancel_work_sync(&aec_work);
+	cancel_work_sync(&aec_expo_work);	/* after the AE work: nothing queues any more; a pending word is dropped */
+	aec_expo_pend = false;
 	wait_event(aec_api_wq, !ACCESS_ONCE(aec_api_busy));	/* a tuning call may be in t32_aec_api_sleep */
 	mutex_lock(&aec_lock);
 	aec_free();
@@ -833,6 +899,8 @@ void t33_aec_show(struct seq_file *m)
 		   ready ? "on" : "off", st.frames, st.irq5, aec.b.R ? t32_ld32(aec.b.R, T33_AEW_READY) : 0, st.writes,
 		   st.dg_sets, st.dg, st.expo_sets,
 		   st.expo_fail, st.fps_sets, st.events, st.dn_refresh, st.syncs);
+	seq_printf(m, "t33 ae: expo queued %u frame-done %u frame-start %u (expo_fs %d)\n",
+		   st.expo_queued, st.expo_fd, st.expo_fs, t32_core_sensor_expo_fs());	/* #1333 */
 	seq_printf(m, "t33 ae: tisp_set_fps %u (exp list %u, fps get wrong %u) sensor fps word 0x%x\n",
 		   st.tisp_fps, st.tisp_fps_list, st.tisp_fps_bad, t32_ld32(sblk, 0x38));
 	seq_printf(m, "t33 ae: antiflick %u (on %u sel %u hz %u) face %u (en %u roi %u %u %u %u target %u)\n",

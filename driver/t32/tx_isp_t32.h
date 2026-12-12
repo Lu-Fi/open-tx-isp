@@ -36,6 +36,7 @@ int t32_core_iq_bin(const u8 **bin, u32 *bytes);
 int t32_core_sensor_mbus(u32 *code);
 int t32_core_clk_active(void);
 int t32_core_sensor_expo(u32 packed);
+int t32_core_sensor_expo_fs(void);	/* sensor attribute expo_fs (+256), -1 without a sensor (openimp #1333) */
 u32 t32_core_sensor_vts(void);
 int t32_core_sensor_ae_src(const u8 **video_in, const u8 **attr);
 u32 t32_core_sensor_alloc_again(u32 log2_q16, u32 *reg);
@@ -375,6 +376,8 @@ void t33_aec_sensor_sync(void);
 int t33_aec_tisp_set_fps(u32 ch, u32 fps);	/* tisp_set_fps on the live T33 AE (openimp #725) */
 void t33_aec_irq4(u32 idx);
 void t33_aec_irq5(u32 idx);
+void t33_aec_frame_done(void);	/* ISP frame done: queued sensor exposure, expo_fs 0 (openimp #1333) */
+void t33_aec_frame_start(void);	/* VIC 0 frame start: queued sensor exposure, expo_fs 1 (openimp #1333) */
 int t33_aec_malloc_info(u32 *list, unsigned long stat, unsigned long hist);	/* tisp_ae_malloc_info */
 void t33_aec_switch_sec(const u8 *sec, u32 len);	/* bin switch: the new AE section */
 int t33_aec_dn_par_refresh(u32 ch);			/* normal_ae_dn_par_refresh */
