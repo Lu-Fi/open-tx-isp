@@ -45,7 +45,7 @@ check() {
 	echo "$b" | grep -q 'tisp_ae_set_hardware_param(0);' && echo "$b" | grep -q 'vae_tisp_ae_clac_deflicker_cfg(0,' &&
 		echo "$b" | grep -q 'cache\[1281\] = 1;' && echo "$b" | grep -q 't41_dfg_dn_params_refresh(0, p & 1, par\[0\], par\[1\]);' ||
 		{ echo "check_t41_dn_refresh_1364: AE/defog dn part missing"; return 1; }
-	grep -q 'WRITE_ONCE(t41_dn_frame_pending, BIT(31) | mode);' "$1" && grep -q '^static int t41_dn_bank = 0x1fffff;' "$1" ||
+	grep -q 'WRITE_ONCE(t41_dn_frame_pending, BIT(31) | mode);' "$1" && grep -q '^static int t41_dn_bank = 0x3fffff;' "$1" ||
 		{ echo "check_t41_dn_refresh_1364: bank worker does not hand the AE/defog part over"; return 1; }
 	fn "$1" 'int64_t tisp_ae_set_hardware_param(uint32_t channel)' | grep -q '(int32_t)horizontal_offset) /' ||
 		{ echo "check_t41_dn_refresh_1364: AE grid step not signed"; return 1; }
@@ -61,7 +61,7 @@ if [ $mut = 1 ]; then
 		's/return tisp_ccm_dn_params_refresh(channel);/return 0;/' \
 		's/^	t41_dfg_wdr_en(ch, en);/	tisp_defog_wdr_en(ch, en);/' \
 		's/	cache\[1281\] = 1;/	(void)cache;/' \
-		's/^static int t41_dn_bank = 0x1fffff;/static int t41_dn_bank = 0xfffff;/'; do
+		's/^static int t41_dn_bank = 0x3fffff;/static int t41_dn_bank = 0x2fffff;/'; do
 		sed "$m" "$f" > "$tmp/tx_isp_t41_recovered.c"
 		cmp -s "$f" "$tmp/tx_isp_t41_recovered.c" && { echo "check_t41_dn_refresh_1364: mutation did not apply: $m"; rm -rf "$tmp"; exit 1; }
 		if check "$tmp/tx_isp_t41_recovered.c" >/dev/null; then echo "check_t41_dn_refresh_1364: mutation not detected: $m"; rm -rf "$tmp"; exit 1; fi

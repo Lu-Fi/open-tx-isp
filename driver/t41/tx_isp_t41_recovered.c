@@ -19367,9 +19367,9 @@ static void t41_csccr_select_bank(const unsigned char *params)
  * module paths: TOP/CCM/CLM/BCSH/gamma/NR/YSP/LSC/ADR/DMSC/DPC/LCE/TMO re-read their
  * tables from the new bank.  Bit n of t41_dn_bank enables step n.
  */
-static int t41_dn_bank = 0x1fffff;
+static int t41_dn_bank = 0x3fffff;
 module_param(t41_dn_bank, int, 0644);
-MODULE_PARM_DESC(t41_dn_bank, "night/day parameter bank switch steps (bit0 copy, 1 awb, 2 lsc, 3 adr, 4 dmsc, 5 gamma, 6 ccm, 7 bcsh, 8 clm, 9 ysp, 10 mdns, 11 ydns, 12 cdns, 13 sdns, 14 lce, 15 dpc, 16 tmo, 17 blc, 18 csc-cr range, 19 gib, 20 ae + defog at the next AE frame); 0 = off");
+MODULE_PARM_DESC(t41_dn_bank, "night/day parameter bank switch steps (bit0 copy, 1 awb, 2 lsc, 3 adr, 4 dmsc, 5 gamma, 6 ccm, 7 bcsh, 8 clm, 9 ysp, 10 mdns, 11 ydns, 12 cdns, 13 sdns, 14 lce, 15 dpc, 16 tmo, 17 blc, 18 csc-cr range, 19 gib, 20 ae + defog at the next AE frame, 21 hldc); 0 = off");
 static u32 t41_dn_frame_pending;	/* BIT(31) | mode: AE + defog part, AE frame worker */
 static unsigned int t41_clm;
 static void t41_clm_frame(unsigned int ct);
@@ -19447,6 +19447,8 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 		T41_DN_STEP(10, tisp_mdns_dn_params_refresh(0, mode));
 	T41_DN_STEP(11, tisp_ydns_dn_params_refresh(0));
 	T41_DN_STEP(12, tisp_cdns_dn_params_refresh(0));
+	/* #1370: stock runs tisp_hldc_dn_params_refresh right after CDNS */
+	T41_DN_STEP(21, tisp_hldc_dn_params_refresh(0));
 	T41_DN_STEP(13, tisp_sdns_dn_params_refresh(0));
 	T41_DN_STEP(14, tisp_lce_dn_params_refresh(0));
 	T41_DN_STEP(15, tisp_dpc_dn_params_refresh(0, mode));
@@ -38287,126 +38289,52 @@ int64_t tisp_suspend_all(uint32_t a0)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001f744 origin=fragment_seed original=tisp_resume_all */
+/*
+ * openimp #1370: readable, vendor-equal (vendor tx-isp-t41.ko 4bf4e6fb tisp_resume_all 0x2f784).
+ * The size callbacks of the 28 tpm_cb entries {size, save, restore} give the register count of the
+ * list tisp_suspend_all saved (+123 core registers); every {address, value} pair is written back,
+ * then the restore callbacks run with a cursor at the list start, the ISP update is triggered and the
+ * list is freed.  Without a list stock only logs.  The lift wrote pairs 1..size (the index was
+ * incremented before the address was taken): pair 0 was lost and one pair past the list was read.
+ * Returns the sum of the callback results (-14 per missing callback).
+ */
 int32_t tisp_resume_all(uint32_t a0)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_44 = 0;
-    uint32_t a1 = 0;
-    uint32_t ra = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+	uint32_t *tcb = (uint32_t *)(void *)tpm_cb_storage;
+	uint32_t size = 0;
+	uint32_t *list;
+	uint32_t *cur;
+	int32_t ret = 0;
+	uint32_t i;
 
-    a1 = (uintptr_t)t41_1144_5;
+	/* #1131: stock tx-isp-t41.ko 0x1f788..0x1f7dc isp_printf(0, $LC5, .rodata+6840, 713) */
+	__asm__ volatile("" : : "r"((uintptr_t)(&LC5)));
+	isp_printf(0, t41_pf_213, t41_pf_210, 713);
 
-    s4 = (unsigned int *)&isp_printf;
-    s0 = (unsigned int *)&__pow2_lut;
-    s1 = (uint32_t *)&tpm_cb;
-    local_44 = ra;
-    s3 = a0;
-    a0 = 0;
-    local_1c = 0;
+	for (i = 0; i < 28; i++) {
+		int32_t (*fn)(uint32_t, uint32_t *) = (int32_t (*)(uint32_t, uint32_t *))(uintptr_t)tcb[i * 3];
 
-    s2 = 0;
-    /* #1131: stock tx-isp-t41.ko 0x1f788..0x1f7dc isp_printf(0, $LC5, .rodata+6840, 713) */
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC5))); isp_printf(0, t41_pf_213, t41_pf_210, 713); });
+		ret += fn ? fn(a0, &size) : -14;
+	}
+	size += 123;
+	list = (uint32_t *)(uintptr_t)reg_list;
+	if (!list) {
+		isp_printf(2, t41_pf_212, t41_pf_210, 738, t41_pf_210, 738);
+		return ret;
+	}
+	for (i = 0; i < size; i++)
+		system_reg_write(list[i * 2], list[i * 2 + 1]);
+	cur = list;
+	for (i = 0; i < 28; i++) {
+		int32_t (*fn)(uint32_t, uint32_t **) = (int32_t (*)(uint32_t, uint32_t **))(uintptr_t)tcb[i * 3 + 2];
 
-    s6 = 0;
-    s5 = s1;
-    s7 = 28;
-
-tisp_resume_all0x6c:
-    v1 = *(uint32_t *)((char *)s1 + 0);
-
-    v0 = -14;
-    if (v1 == 0) { goto tisp_resume_all0x84; }
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v1)   /* openimp #1114: stock 0x1d610/0x1d67c jalr v1 */(s3, &local_1c);
-
-tisp_resume_all0x84:
-    s6 = (uintptr_t)s6 + 1;
-    s2 = (uintptr_t)s2 + (uintptr_t)v0;
-
-    s1 = (uintptr_t)s1 + 12;
-    if (s6 != s7) { goto tisp_resume_all0x6c; }
-
-    v0 = local_1c;
-    s1 = (uint32_t *)&reg_list;
-    v0 = (uintptr_t)v0 + 123;
-    local_1c = v0;
-    v0 = *(uint32_t *)((char *)((char *)&reg_list));
-
-    s6 = 0;
-    if (v0 == 0) { goto tisp_resume_all0x170; }
-
-    s0 = 0x0;
-
-    v1 = local_1c;
-
-tisp_resume_all0xbc:
-    v1 = s6 < v1;
-
-    v0 = *(uint32_t *)((char *)((char *)&reg_list));
-    if (v1 != 0) { goto tisp_resume_all0x150; }
-
-    local_18 = v0;
-    s0 = 0;
-    s4 = 336;
-
-    do {
-        v0 = s5 + (uintptr_t)s0;
-
-        v1 = *(uint32_t *)((char *)v0 + 8);
-
-        v0 = -14;
-        if (LIFT_LIKELY(v1 != 0)) {
-
-            v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)v1)   /* openimp #1114: stock 0x1d610/0x1d67c jalr v1 */(s3, &local_18);
-
-        }
-        s0 = (uintptr_t)s0 + 12;
-
-        s2 = (uintptr_t)s2 + (uintptr_t)v0;
-    } while (LIFT_UNLIKELY(s0 != s4));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_ipc_triger)(a0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(*(uint32_t *)((char *)((char *)&reg_list)));
-
-    *(uint32_t *)((char *)((char *)&reg_list)) = 0;
-    ra = local_44;
-
-tisp_resume_all0x124:
-    v0 = s2;
-
-    return (int32_t)v0;
-
-tisp_resume_all0x150:
-    s6 = s6 + 1;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(*(uint32_t *)((char *)((uintptr_t)v0 + ((uintptr_t)s6 << 3)) + 0), *(uint32_t *)((char *)((uintptr_t)v0 + ((uintptr_t)s6 << 3)) + 4));
-
-    v1 = local_1c;
-    goto tisp_resume_all0xbc;
-
-tisp_resume_all0x170:
-    ;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)(uintptr_t)isp_printf(2, t41_pf_212, t41_pf_210, 738, t41_pf_210, 738);
-
-    goto tisp_resume_all0x124;
-
-    return 0;
+		ret += fn ? fn(a0, &cur) : -14;
+	}
+	tisp_ipc_triger();
+	private_vfree(list);
+	reg_list = 0;
+	return ret;
 }
-
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001f8e8 origin=fragment_seed original=tisp_deinit */
 int tisp_deinit(int channel)
 {
@@ -66210,116 +66138,175 @@ int32_t tisp_bcsh_api_set_offset_rgb(uint32_t channel, uintptr_t in_buf)
     return -EOPNOTSUPP;
 }
 
+/*
+ * HLDC block (openimp #1370), readable and vendor-equal (tx-isp-t41.ko 4bf4e6fb:
+ * tisp_hldc_init 0x6eb5c, _deinit 0x6ec8c, _write_reg 0x6ea3c, _pm_get_regsize
+ * 0x6e970, _pm_suspend 0x6e9b4, _pm_resume 0x6e984, _dn_params_refresh 0x6ed10,
+ * _param_array_get/set 0x6ed38/0x6ed94).  Stock tisp_init calls tisp_hldc_init
+ * after GSM: a 16-byte state {u32 record, u16 128, u16 width, u16 height,
+ * u16 width/2, u16 height/2, u8 0} whose record points at the 32-byte HLDC
+ * parameter record of the live bank (tparamsP + 0x17bc8), the record goes to
+ * the HLDC window 0x15000..0x15028 (signed 16-bit fields, pairs packed
+ * lo | hi << 16), 0x15044 = 3 latches it, TOP 0x360 gets 0x20220721 and the
+ * PM hooks take tpm_cb entry 22 (17 registers 0x15000..0x15040).  The day/night
+ * switch rewrites the record from the new bank (t41_dn_bank_workfn step 21).
+ * The open init was a "safe disabled" stub, so the block kept its reset state
+ * and the tuning get/set dereferenced a NULL state.  Beyond stock: a missing
+ * state or parameter image is refused instead of dereferenced.
+ */
+#define T41_HLDC_RECORD_OFF	0x17bc8U
+#define T41_HLDC_RECORD_SIZE	32U
+#define T41_HLDC_PM_SLOT	(264U / sizeof(uint32_t))
+
+struct t41_hldc_state {
+    const int16_t *record;	/* 32-byte record in the live tparamsP bank */
+    uint16_t strength;		/* 128 */
+    uint16_t width;
+    uint16_t height;
+    uint16_t half_width;
+    uint16_t half_height;
+    uint8_t flag;
+};
+
+static struct t41_hldc_state *t41_hldc_get(uint32_t channel)
+{
+    if (channel >= ARRAY_SIZE(hldc_info))
+        return NULL;
+    return (struct t41_hldc_state *)(uintptr_t)hldc_info[channel];
+}
+
+static inline uint32_t t41_hldc_pair(const int16_t *r, unsigned int lo)
+{
+    return (uint32_t)((int32_t)r[lo + 1] << 16 | (int32_t)r[lo]);
+}
+
+int32_t tisp_hldc_pm_get_regsize(uint32_t unused, uint32_t *regsize)
+{
+    (void)unused;
+    *regsize += 17;
+    return 0;
+}
+
+int32_t tisp_hldc_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
+{
+    (void)unused;
+    t41_pm_dump_regs(cursor_addr, 0x15000, 0x15044);
+    return 0;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e944 origin=fragment_seed original=tisp_hldc_pm_resume */
 int32_t tisp_hldc_pm_resume(void)
 {
-    uintptr_t *ret = 0;
-
-    ret = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(65536 + 20548, 3);
-
-    ret = 0;
-
+    system_reg_write(0x15044, 3);
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005e9fc origin=fragment_seed original=tisp_hldc_write_reg */
 int32_t tisp_hldc_write_reg(uint32_t channel)
 {
-    uint16_t *params = 0;
-    uint32_t *isp_base = 0;
+    struct t41_hldc_state *st = t41_hldc_get(channel);
+    const int16_t *r;
 
-    /* The channel context's first word points at the HLDC parameter block of
-     * 16-bit fields; they are written to the HLDC register window at 0x15000
-     * (paired fields packed low | high << 16). */
-    isp_base = 65536;
-    params = *(uint32_t *)((char *)(*(uint32_t *)((char *)((channel << 2) + (uintptr_t)&hldc_info) + 0)) + 0);
-    system_reg_write(65536 + 20480, (params[1] << 16) | params[0]);
-    system_reg_write((uintptr_t)isp_base + 20484, (params[3] << 16) | params[2]);
-    system_reg_write((uintptr_t)isp_base + 20488, (params[5] << 16) | params[4]);
-    system_reg_write((uintptr_t)isp_base + 20492, params[6]);
-    system_reg_write((uintptr_t)isp_base + 20496, params[7]);
-    system_reg_write((uintptr_t)isp_base + 20500, params[8]);
-    system_reg_write((uintptr_t)isp_base + 20504, params[9]);
-    system_reg_write((uintptr_t)isp_base + 20508, (params[11] << 16) | params[10]);
-    system_reg_write((uintptr_t)isp_base + 20512, (params[13] << 16) | params[12]);
-    system_reg_write((uintptr_t)isp_base + 20516, params[14]);
-    system_reg_write((uintptr_t)isp_base + 20520, params[15]);
-    system_reg_write((uintptr_t)isp_base + 20548, 3);
-
+    if (!st || !st->record)
+        return -EINVAL;
+    r = st->record;
+    system_reg_write(0x15000, t41_hldc_pair(r, 0));
+    system_reg_write(0x15004, t41_hldc_pair(r, 2));
+    system_reg_write(0x15008, t41_hldc_pair(r, 4));
+    system_reg_write(0x1500c, (uint32_t)(int32_t)r[6]);
+    system_reg_write(0x15010, (uint32_t)(int32_t)r[7]);
+    system_reg_write(0x15014, (uint32_t)(int32_t)r[8]);
+    system_reg_write(0x15018, (uint32_t)(int32_t)r[9]);
+    system_reg_write(0x1501c, t41_hldc_pair(r, 10));
+    system_reg_write(0x15020, t41_hldc_pair(r, 12));
+    system_reg_write(0x15024, (uint32_t)(int32_t)r[14]);
+    system_reg_write(0x15028, (uint32_t)(int32_t)r[15]);
+    system_reg_write(0x15044, 3);
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005eb1c origin=fragment_seed original=tisp_hldc_init */
 int32_t tisp_hldc_init(uint32_t a0, uintptr_t a1)
 {
-    uint32_t *tpm;
+    uint32_t *tpm = (uint32_t *)(void *)tpm_cb_storage;
+    const int32_t *size = (const int32_t *)(uintptr_t)a1;	/* tisp_par_info: width, height */
+    uint32_t params;
+    struct t41_hldc_state *st;
 
-    if (a0 >= 2)
+    if (a0 >= ARRAY_SIZE(hldc_info) || !size)
         return -EINVAL;
-
-    (void)a1;
-    tpm = (uint32_t *)(void *)tpm_cb_storage;
-    tpm[264 / sizeof(uint32_t)] = 0;
-    tpm[268 / sizeof(uint32_t)] = 0;
-    tpm[272 / sizeof(uint32_t)] = 0;
-
-    t41_note(
-           "t41: hldc-init safe disabled channel=%u\n", a0);
+    params = ((const uint32_t *)(void *)tparamsP_storage)[a0];
+    if (!t41_kernel_data_ptr((void *)(uintptr_t)params))
+        return -EINVAL;
+    if (hldc_info[a0])
+        tisp_hldc_deinit(a0);
+    st = private_kmalloc(sizeof(*st), GFP_KERNEL);
+    if (!st)
+        return -ENOMEM;
+    memset(st, 0, sizeof(*st));
+    st->record = (const int16_t *)(uintptr_t)(params + T41_HLDC_RECORD_OFF);
+    st->strength = 128;
+    st->width = (uint16_t)size[0];
+    st->height = (uint16_t)size[1];
+    st->half_width = (uint16_t)(size[0] >> 1);
+    st->half_height = (uint16_t)(size[1] >> 1);
+    st->flag = 0;
+    hldc_info[a0] = (uint32_t)(uintptr_t)st;
+    tisp_hldc_write_reg(a0);
+    system_reg_write(0x360, 0x20220721);
+    tpm[T41_HLDC_PM_SLOT] = (uint32_t)(uintptr_t)tisp_hldc_pm_get_regsize;
+    tpm[T41_HLDC_PM_SLOT + 1] = (uint32_t)(uintptr_t)tisp_hldc_pm_suspend;
+    tpm[T41_HLDC_PM_SLOT + 2] = (uint32_t)(uintptr_t)tisp_hldc_pm_resume;
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005ec4c origin=fragment_seed original=tisp_hldc_deinit */
 int32_t tisp_hldc_deinit(uint32_t a0)
 {
-    t41_heapwatch_mark("tisp_hldc_deinit");
     uint32_t *tpm = (uint32_t *)(void *)tpm_cb_storage;
 
-    if (a0 >= 2)
+    t41_heapwatch_mark("tisp_hldc_deinit");
+    if (a0 >= ARRAY_SIZE(hldc_info))
         return -EINVAL;
-
-    tpm[264 / sizeof(uint32_t)] = 0;
-    tpm[268 / sizeof(uint32_t)] = 0;
-    tpm[272 / sizeof(uint32_t)] = 0;
-    t41_note(
-           "t41: hldc-deinit safe channel=%u\n", a0);
+    if (hldc_info[a0]) {
+        private_kfree((void *)(uintptr_t)hldc_info[a0]);
+        hldc_info[a0] = 0;
+    }
+    tpm[T41_HLDC_PM_SLOT] = 0;
+    tpm[T41_HLDC_PM_SLOT + 1] = 0;
+    tpm[T41_HLDC_PM_SLOT + 2] = 0;
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005ecd0 origin=fragment_seed original=tisp_hldc_dn_params_refresh */
-/* Push the channel's HLDC parameters to the register window; the helper's
- * result is discarded and the OEM wrapper always reports success. */
+/* Rewrite the record of the (new) live bank; stock ignores the result. */
 int32_t tisp_hldc_dn_params_refresh(uint32_t channel)
 {
-    (void)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_hldc_write_reg)(channel);
-
+    tisp_hldc_write_reg(channel);
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005ecf8 origin=fragment_seed original=tisp_hldc_param_array_get */
 int32_t tisp_hldc_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_buf)
 {
-    /* Channel table entries point at the per-channel context; its first word
-     * is the channel's 32-byte HLDC parameter block. */
-    uint8_t *hldc_params = *(uint8_t **)(void *)((uint32_t *)&hldc_info)[channel];
+    struct t41_hldc_state *st = t41_hldc_get(channel);
 
-    memcpy(out_buf, hldc_params, 8 * sizeof(uint32_t));
-    *size_buf = 8 * sizeof(uint32_t);
+    if (!st || !st->record)
+        return -EINVAL;
+    memcpy(out_buf, st->record, T41_HLDC_RECORD_SIZE);
+    *size_buf = T41_HLDC_RECORD_SIZE;
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005ed54 origin=fragment_seed original=tisp_hldc_param_array_set */
 int32_t tisp_hldc_param_array_set(uint32_t channel, const void *in_buf)
 {
-    uintptr_t *discarded_result = 0;
+    struct t41_hldc_state *st = t41_hldc_get(channel);
 
-    /* Channel table: each entry points at the channel's HLDC block pointer. */
-    uint8_t *hldc = *(uint8_t **)(void *)((uint32_t *)&hldc_info)[channel];
-
-    /* HLDC keeps one 32-byte parameter block per channel.  The OEM wrapper
-     * discards the register-write helper's result and always returns 0. */
-    memcpy(hldc, in_buf, 8 * sizeof(uint32_t));
-    discarded_result = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_hldc_write_reg)(channel);
-    discarded_result = 0;
+    if (!st || !st->record)
+        return -EINVAL;
+    memcpy((void *)st->record, in_buf, T41_HLDC_RECORD_SIZE);
+    tisp_hldc_write_reg(channel);
     return 0;
 }
 
