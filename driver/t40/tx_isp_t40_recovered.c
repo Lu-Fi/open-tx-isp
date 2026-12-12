@@ -13081,6 +13081,53 @@ static void t40_pset_clear(void)
     mutex_unlock(&t40_pset_lock);
 }
 
+/*
+ * openimp #1360: a get before the session's block init answers from the kept sets: the last set of the same
+ * id and channel, for the ids whose get struct is the set struct (sizes from the OEM g_ctrl / s_ctrl copies).
+ * Not the vendor's live context (the init is not moved to the core init): read-after-write only; a never-set
+ * id keeps the old answer.  Returns 1 when answered (*ret set).
+ */
+static u32 t40_pset_get_size(u32 id)
+{
+    switch (id) {
+    case 0x08000014U: case 0x08000035U: return 0x18;   /* face AWB / face AE */
+    case 0x08000024U: return 0x34;                     /* AE scene */
+    case 0x08000025U: return 264;                      /* gamma */
+    case 0x08000054U: case 0x0800009aU: return 4;      /* WDR output mode, AE step */
+    case 0x08000097U: return 10;                       /* HLDC */
+    case 0x0800009bU: return 6;                        /* WB coefficients */
+    case 0x080000a4U: return 128;                      /* module ratio */
+    default: return 0;
+    }
+}
+
+static int t40_pset_get(const struct regtrace_isp_m0_tuning_ctrl *c, long *ret)
+{
+    u32 sz = t40_pset_get_size(c->id), i;
+    u8 *buf;
+    int found = 0;
+
+    if (c->dir != 1 || !sz || READ_ONCE(regtrace_isp_block_init_ran) || READ_ONCE(t40_pset_replayer) == current)
+        return 0;
+    buf = kmalloc(sz, GFP_KERNEL);
+    if (!buf)
+        return 0;
+    mutex_lock(&t40_pset_lock);
+    for (i = t40_pset_n; i-- > 0; ) {
+        if (t40_pset_log[i].c.id == c->id && t40_pset_log[i].c.vinum == c->vinum &&
+            t40_pset_log[i].d && t40_pset_log[i].len >= sz) {
+            memcpy(buf, t40_pset_log[i].d, sz);
+            found = 1;
+            break;
+        }
+    }
+    mutex_unlock(&t40_pset_lock);
+    if (found)
+        *ret = copy_to_user((void __user *)(uintptr_t)(uint32_t)c->value, buf, sz) ? -EFAULT : 0;
+    kfree(buf);
+    return found;
+}
+
 /* after the block init of the session: the kept sets in order, through the tuning ioctl */
 static void t40_pset_replay(const char *where)
 {
@@ -21431,6 +21478,8 @@ static long regtrace_isp_m0_default_tuning_ioctl(unsigned int cmd, unsigned long
     pset = t40_pset_wanted(&ctrl);   /* #1360: a set before the session's block init is kept */
     if (pset)
         t40_pset_record(&ctrl);
+    else if (t40_pset_get(&ctrl, &ret))   /* #1360: and read back by a get of the same window */
+        return ret;
     core = regtrace_resolve_core_dev();
     tuning = regtrace_is_kernel_ptr((void *)core) ? regtrace_get_u32(core, 992) : 0;
     if (!regtrace_is_kernel_ptr((void *)tuning)) {

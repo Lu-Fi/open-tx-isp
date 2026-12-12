@@ -7,6 +7,8 @@
 # the same ioctl after the block init (stream on and the delayed frame-done work), the replay does not record
 # itself, the last tx-isp close clears the log.  T31 / T21 / T30 / T41: the context is built in
 # ispcore_core_ops_init like the vendor (T31 once per init flag, T21/T30/T41 in the vendor core ops slot).
+# Gets of that window read the last kept set of the same id back (t40_pset_get; read-after-write only, not the
+# vendor's live context: the block init is not moved to the core init).
 # --mutate: each listed mutation must fail the guard.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 d=${1:-$(dirname "$0")/../driver}
@@ -31,6 +33,13 @@ run() {
 	grep -q '^    t40_pset_replay("frame-done-work");' "$c" || { echo "$F: T40 no replay after the delayed block init"; return 1; }
 	awk '/^static int regtrace_tx_isp_release\(/ {p=1} p{print} p&&/^}/{exit}' "$c" | grep -q 't40_pset_clear();' \
 		|| { echo "$F: T40 log not cleared at the last close"; return 1; }
+	# T40 gets of the same window read the last set back (read-after-write, not the vendor's live context)
+	echo "$io" | grep -A1 'else if (t40_pset_get(&ctrl, &ret))' | grep -q 'return ret;' || { echo "$F: T40 early get does not read the kept sets"; return 1; }
+	g=$(awk '/^static int t40_pset_get\(/ {p=1} p{print} p&&/^}/{exit}' "$c")
+	echo "$g" | grep -q 'for (i = t40_pset_n; i-- > 0; ) {' || { echo "$F: T40 early get not from the last set"; return 1; }
+	echo "$g" | grep -q 't40_pset_log\[i\].c.vinum == c->vinum' || { echo "$F: T40 early get ignores the channel"; return 1; }
+	echo "$g" | grep -q 't40_pset_log\[i\].len >= sz' || { echo "$F: T40 early get copies a short set"; return 1; }
+	awk '/^static u32 t40_pset_get_size\(/ {p=1} p{print} p&&/^}/{exit}' "$c" | grep -q 'case 0x08000024U: return 0x34;' || { echo "$F: T40 early get size table changed"; return 1; }
 	# the other SoCs: context built at core init, as the vendor
 	grep -q 'if (!tisp_initialized) {' "$1/t31/tx_isp_core.c" && grep -q 'ret = tisp_init(&sensor_info, isp_dev->sensor_name);' "$1/t31/tx_isp_core.c" \
 		|| { echo "$F: T31 tisp_init no longer once per core init"; return 1; }
@@ -58,6 +67,9 @@ for m in 't40/tx_isp_t40_recovered.c@    if (pset)
 	 't40/tx_isp_t40_recovered.c@        t40_pset_replay("streamon");@        ;' \
 	 't40/tx_isp_t40_recovered.c@    t40_pset_replay("frame-done-work");@    ;' \
 	 't40/tx_isp_t40_recovered.c@        t40_pset_clear();   /* #1360@        ;   /* #1360' \
+	 't40/tx_isp_t40_recovered.c@    for (i = t40_pset_n; i-- > 0; ) {@    for (i = 0; i < t40_pset_n; i++) {' \
+	 't40/tx_isp_t40_recovered.c@            t40_pset_log[i].d && t40_pset_log[i].len >= sz) {@            t40_pset_log[i].d) {' \
+	 't40/tx_isp_t40_recovered.c@    case 0x08000024U: return 0x34;@    case 0x08000024U: return 0x38;' \
 	 't31/tx_isp_core.c@            if (!tisp_initialized) {@            if (1) {' \
 	 't41/tx_isp_t41_recovered.c@ispcore_subdev_core_ops + 0x4) = (const void *)&ispcore_core_ops_init;@ispcore_subdev_core_ops + 0x4) = (const void *)0;'; do
 	for s in t40 t31 t21 t30 t41; do mkdir -p "$T/$s"; done
@@ -69,4 +81,4 @@ for m in 't40/tx_isp_t40_recovered.c@    if (pset)
 	run "$T" >/dev/null && { echo "$F: mutation survived: $from"; exit 1; }
 	n=$((n + 1))
 done
-echo "$F: --mutate ok ($n/10)"
+echo "$F: --mutate ok ($n/13)"
