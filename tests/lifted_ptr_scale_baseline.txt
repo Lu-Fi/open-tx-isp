@@ -664,7 +664,6 @@ t41 isp_core_debug_show off 1 unreach
 t41 isp_core_debug_show step 1 unreach
 t41 isp_core_debug_show tailcall 1 unreach
 t41 isp_core_debug_show var 2 unreach
-t41 isp_core_tuning_clear var 1 unreach
 t41 isp_framesource_show_lifted step 1 dead #1103: lifted copy kept unused for the recovered .rodata layout; the readable isp_framesource_show is the one wired
 t41 isp_save_cmd_set ctr 2 unreach
 t41 isp_save_cmd_set loop 3 unreach
@@ -678,7 +677,6 @@ t41 isp_vic_frd_show off 1 unreach
 t41 isp_vic_frd_show step 1 unreach
 t41 ispcore_s_wdr_en tailcall 0 fixed #1137: tail call to the readable tisp_s_wdr_en restored (stock 0x73f20..0x73f44), host trace check t41_wdr_en_host.sh
 t41 ispint_adr_16 step 3 unreach
-t41 ispint_adr_32 step 2 unreach
 t41 ispint_adr_64 step 5 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 ispint_adr_64 var 2 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 lce_16bit_data_converge step 1 unreach
@@ -710,15 +708,9 @@ t41 proc_ivdc_open tailcall 1 unreach
 t41 proc_ivdc_writel loop 2 unreach
 t41 proc_ivdc_writel off 3 unreach
 t41 proc_ivdc_writel step 11 unreach
-t41 sub_69320 step 3 unreach
-t41 sub_69320 var 5 unreach
-t41 sub_6ae0c tailcall 1 unreach
 t41 sub_6aef0 tailcall 1 unreach
 t41 sub_740c0 step 1 unreach
 t41 sub_740c0 var 2 unreach
-t41 sub_74114 loop 2 unreach
-t41 sub_74114 off 1 unreach
-t41 sub_74114 step 3 unreach
 t41 subsection_up ctr 3 unreach
 t41 subsection_up loop 3 unreach
 t41 subsection_up off 2 unreach
@@ -792,7 +784,6 @@ t41 tisp_ae_set_ev_list loop 1 unreach
 t41 tisp_ae_set_ev_list off 1 unreach
 t41 tisp_ae_set_ev_list step 2 unreach
 t41 tisp_ae_set_ev_list var 1 unreach
-t41 tisp_ae_set_fps tailcall 1 unreach
 t41 tisp_ae_sort_H2L loop 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_ae_sort_H2L step 4 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_af_alogrithm ctr 5 unreach
@@ -809,7 +800,6 @@ t41 tisp_af_get_statistics off 7 unreach
 t41 tisp_af_get_statistics step 3 unreach
 t41 tisp_af_get_statistics tailcall 1 unreach
 t41 tisp_af_get_statistics var 9 unreach
-t41 tisp_af_pm_get_regsize step 1 unreach
 t41 tisp_af_pm_suspend loop 1 unreach
 t41 tisp_af_pm_suspend off 1 unreach
 t41 tisp_af_pm_suspend step 1 unreach
@@ -866,7 +856,6 @@ t41 tisp_bcsh_interp_by_ct step 3 dead #189 T41 triage: only reached via tisp_bc
 t41 tisp_bcsh_interp_by_ct var 1 dead #189 T41 triage: only reached via tisp_bcsh_wdr_en (WDR-sensor tisp_init only; now a KERNEL_TREE stub, its lifted body used ivdc_threshold_line as the bcsh_info slot table and stored at address 335) and tisp_bcsh_ct/ev_update (lifted AE/AWB, suppressed); QEMU coverage 0
 t41 tisp_bcsh_interp_by_ev step 3 dead #189 T41 triage: only reached via tisp_bcsh_wdr_en (WDR-sensor tisp_init only; now a KERNEL_TREE stub, its lifted body used ivdc_threshold_line as the bcsh_info slot table and stored at address 335) and tisp_bcsh_ct/ev_update (lifted AE/AWB, suppressed); QEMU coverage 0
 t41 tisp_bcsh_itp var 1 dead #189 T41 triage: only reached via tisp_bcsh_wdr_en (WDR-sensor tisp_init only; now a KERNEL_TREE stub, its lifted body used ivdc_threshold_line as the bcsh_info slot table and stored at address 335) and tisp_bcsh_ct/ev_update (lifted AE/AWB, suppressed); QEMU coverage 0
-t41 tisp_bcsh_pm_get_regsize step 1 unreach
 t41 tisp_bcsh_pm_suspend loop 1 unreach
 t41 tisp_bcsh_pm_suspend off 2 unreach
 t41 tisp_bcsh_pm_suspend step 1 unreach
@@ -883,12 +872,10 @@ t41 tisp_ccm_matrix_trans_by_sat off 4 unreach
 t41 tisp_ccm_matrix_trans_by_sat step 4 unreach
 t41 tisp_ccm_matrix_trans_by_sat tailcall 1 unreach
 t41 tisp_ccm_matrix_trans_by_sat var 1 unreach
-t41 tisp_ccm_pm_get_regsize step 1 unreach
 t41 tisp_ccm_pm_suspend loop 1 unreach
 t41 tisp_ccm_pm_suspend step 1 unreach
 t41 tisp_ccm_write_reg step 2 unreach
 t41 tisp_ccm_write_reg var 1 unreach
-t41 tisp_cdns_pm_get_regsize step 1 unreach
 t41 tisp_cdns_pm_suspend loop 1 unreach
 t41 tisp_cdns_pm_suspend off 1 unreach
 t41 tisp_cdns_pm_suspend step 2 unreach
@@ -897,7 +884,6 @@ t41 tisp_clm_ct_interp loop 1 unreach
 t41 tisp_clm_ct_interp off 3 unreach
 t41 tisp_clm_ct_interp step 6 unreach
 t41 tisp_clm_ct_interp var 3 unreach
-t41 tisp_clm_pm_get_regsize step 1 unreach
 t41 tisp_clm_pm_suspend loop 1 unreach
 t41 tisp_clm_pm_suspend off 2 unreach
 t41 tisp_clm_pm_suspend step 1 unreach
@@ -970,14 +956,11 @@ t41 tisp_g_module_attr step 6 unreach
 t41 tisp_g_module_ratio_attr var 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_g_raw_rw_handler tailcall 1 unreach
 t41 tisp_gamma_set_attr var 5 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
-t41 tisp_get_ae_tgain tailcall 1 unreach
-t41 tisp_get_bin_version tailcall 1 unreach
 t41 tisp_get_csc_attr tailcall 1 unreach
 t41 tisp_hldc_calc_para off 3 unreach
 t41 tisp_hldc_calc_para step 1 unreach
 t41 tisp_hldc_para_validity_judge step 1 unreach
 t41 tisp_hldc_para_validity_judge var 4 unreach
-t41 tisp_hldc_pm_get_regsize step 1 unreach
 t41 tisp_hldc_pm_suspend loop 1 unreach
 t41 tisp_hldc_pm_suspend off 2 unreach
 t41 tisp_hldc_pm_suspend step 1 unreach
@@ -1000,7 +983,6 @@ t41 tisp_ldc_param_array_set tailcall 1 unreach
 t41 tisp_lsc_itp var 1 unreach
 t41 tisp_mdns_api_ai_par_push off 2 unreach
 t41 tisp_mdns_api_ai_par_push step 1 unreach
-t41 tisp_mdns_pm_get_regsize step 1 unreach
 t41 tisp_mdns_pm_suspend ctr 1 unreach
 t41 tisp_mdns_pm_suspend loop 1 unreach
 t41 tisp_mdns_pm_suspend step 1 unreach
@@ -1057,12 +1039,9 @@ t41 tisp_reg_map_get var 1 unreach
 t41 tisp_reg_map_set argc 2 unreach
 t41 tisp_resume_all loop 1 dead #189 T41 (vendor41 compared): PM suspend/resume chain tx_isp_pm_ops -> ispcore_suspend_module -> tisp_suspend_all; no suspend happens on the cameras. The lift cannot work as it stands: the 28 tpm_cb save/restore callbacks are dispatched through t41_unresolved_jalr, the reg_list store goes to `*(0 + 5552)` (anchor lost, kernel oops on the first call) and the register save loop steps use typed pointers. A faithful port needs the tpm_cb table of the module inits first, not a one-line fix
 t41 tisp_resume_all step 1 dead #189 T41 (vendor41 compared): PM suspend/resume chain tx_isp_pm_ops -> ispcore_suspend_module -> tisp_suspend_all; no suspend happens on the cameras. The lift cannot work as it stands: the 28 tpm_cb save/restore callbacks are dispatched through t41_unresolved_jalr, the reg_list store goes to `*(0 + 5552)` (anchor lost, kernel oops on the first call) and the register save loop steps use typed pointers. A faithful port needs the tpm_cb table of the module inits first, not a one-line fix
-t41 tisp_s_ae_converge_step tailcall 1 unreach
 t41 tisp_s_ae_explist tailcall 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_s_autozoom_control step 1 unreach
 t41 tisp_s_awb_converge_step tailcall 1 unreach
-t41 tisp_s_coefft_wb tailcall 1 unreach
-t41 tisp_s_csccr_mode tailcall 1 unreach
 t41 tisp_s_defog_ratio loop 1 unreach
 t41 tisp_s_defog_ratio off 7 unreach
 t41 tisp_s_defog_ratio step 3 unreach
@@ -1077,7 +1056,6 @@ t41 tisp_s_drc_ratio step 2 dead #189 T41 triage: reached only through callbacks
 t41 tisp_s_drc_ratio tailcall 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_s_drc_ratio var 2 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_s_face_ae_weiget tailcall 1 unreach
-t41 tisp_s_gib_blc tailcall 1 unreach
 t41 tisp_s_module_attr step 6 unreach
 t41 tisp_s_module_control tailcall 1 unreach
 t41 tisp_s_module_control var 1 unreach
@@ -1093,12 +1071,9 @@ t41 tisp_s_raw_rw_control_internal step 1 unreach
 t41 tisp_s_raw_rw_handler tailcall 1 unreach
 t41 tisp_s_statis_config_attr off 1 unreach
 t41 tisp_s_wdr_en_lifted argc 2 dead #1137: unused copy of the lifted body (kept for the .bss/.rodata layout); tisp_s_wdr_en is readable from stock 0x6c850
-t41 tisp_sdns_pm_get_regsize step 1 unreach
 t41 tisp_sdns_pm_suspend loop 2 unreach
 t41 tisp_sdns_pm_suspend off 2 unreach
 t41 tisp_sdns_pm_suspend step 4 unreach
-t41 tisp_sdns_reg_trig tailcall 1 unreach
-t41 tisp_set_scaler_level tailcall 1 unreach
 t41 tisp_set_scaler_level_control_set argc 2 unreach
 t41 tisp_set_scaler_level_control_set var 2 unreach
 t41 tisp_slake_all tailcall 1 shim #189 T41: lost tail call tisp_wdr_process_deinit (frees the WDR sum/rate buffers, which only the WDR-sensor path allocates): linear sensors unaffected, WDR sensors would leak on unload
@@ -1112,7 +1087,6 @@ t41 tisp_tmo_get_data loop 1 unreach
 t41 tisp_tmo_get_data step 1 unreach
 t41 tisp_top_dn_params_refresh tailcall 1 shim #189 T41: confirmed (typed st_top_cfg + 33*a0 stepped x4, lost tail memcpy(&st_top_cfg[a0], tparamsP[a0]+4, 32)); only via tisp_day_or_night_event (QEMU coverage 0; event 18 suppressed, the hand-written dn bank worker applies the bank); fix before enabling the lifted DN event
 t41 tisp_top_dn_params_refresh var 2 shim #189 T41: confirmed (typed st_top_cfg + 33*a0 stepped x4, lost tail memcpy(&st_top_cfg[a0], tparamsP[a0]+4, 32)); only via tisp_day_or_night_event (QEMU coverage 0; event 18 suppressed, the hand-written dn bank worker applies the bank); fix before enabling the lifted DN event
-t41 tisp_top_par_reg_cfg tailcall 1 unreach
 t41 tisp_top_param_array_set tailcall 1 unreach
 t41 tisp_top_write_bypass argc 1 unreach
 t41 tisp_top_write_bypass loop 2 unreach
@@ -1131,25 +1105,18 @@ t41 tisp_vic_mmap off 1 unreach
 t41 tisp_wdr_degweight_ev off 1 unreach
 t41 tisp_wdr_degweight_ev var 1 unreach
 t41 tisp_wdr_dn_params_refresh tailcall 1 unreach
-t41 tisp_wdr_getVar loop 1 unreach
-t41 tisp_wdr_getVar step 3 unreach
 t41 tisp_wdr_get_data tailcall 1 dead #189 T41 triage: WDR-sensor path only, QEMU coverage 0
 t41 tisp_wdr_get_lum_s off 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_wdr_paixu step 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_wdr_paixu tailcall 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_wdr_paixu_part_1 step 2 dead #189 T41 triage: WDR-sensor path only (tisp_wdr_init/process; no WDR T41 camera), QEMU coverage 0
-t41 tisp_wdr_quicksort off 2 unreach
-t41 tisp_wdr_quicksort step 3 unreach
 t41 tisp_wdr_softout_reg_refresh argc 4 dead #189 T41 triage: WDR-sensor path only (tisp_wdr_init/process; no WDR T41 camera), QEMU coverage 0
 t41 tisp_wdr_softout_reg_refresh loop 10 dead #189 T41 triage: WDR-sensor path only (tisp_wdr_init/process; no WDR T41 camera), QEMU coverage 0
 t41 tisp_wdr_softout_reg_refresh off 25 dead #189 T41 triage: WDR-sensor path only (tisp_wdr_init/process; no WDR T41 camera), QEMU coverage 0
 t41 tisp_wdr_softout_reg_refresh step 11 dead #189 T41 triage: WDR-sensor path only (tisp_wdr_init/process; no WDR T41 camera), QEMU coverage 0
-t41 tisp_ydns_pm_get_regsize step 1 unreach
 t41 tisp_ydns_pm_suspend loop 1 unreach
 t41 tisp_ydns_pm_suspend off 1 unreach
 t41 tisp_ydns_pm_suspend step 1 unreach
-t41 tisp_ydns_reg_trig tailcall 1 unreach
-t41 tisp_ysp_pm_get_regsize step 1 unreach
 t41 tisp_ysp_pm_suspend loop 2 unreach
 t41 tisp_ysp_pm_suspend off 2 unreach
 t41 tisp_ysp_pm_suspend step 4 unreach
