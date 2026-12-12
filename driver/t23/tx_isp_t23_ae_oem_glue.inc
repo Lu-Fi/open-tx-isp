@@ -856,7 +856,7 @@ static void t23_aelift_start(void)
 	uint32_t it = t23_aelift_it, again = t23_aelift_again;
 	struct regtrace_t23_ev_info evi = { 0 };
 	unsigned long flags;
-	bool resume;
+	bool resume, fresh;
 	int ret;
 
 	if (!regtrace_t23_source_ae_oem)
@@ -865,6 +865,7 @@ static void t23_aelift_start(void)
 	flush_work(&t23_aelift_work);
 	if (!t23_aelift_saved)
 		t23_aelift_saved = kmalloc(T23_AELIFT_STATE_BYTES, GFP_KERNEL);
+	fresh = t23_aelift_new_session;	/* first start after the first open of a session (#749) */
 	resume = !t23_aelift_new_session &&
 		 t23_aelift_inited && t23_aelift_saved && it && again &&
 		 width == t23_aelift_init_w && height == t23_aelift_init_h &&
@@ -882,11 +883,13 @@ static void t23_aelift_start(void)
 	}
 	if (!ret && resume)
 		t23_aelift_state_copy(false);
-	/* #749 (beyond vendor, user decision 2026-11-21): a fresh ISP start runs the AE in auto.  The resumed
-	 * state would bring back a manual AE (SetAeAttr / SetAeFreeze) of the previous streamer run: clear the
-	 * freeze / it / again / dgain / ISP-dgain manual words of the long (0, 15, 16, 17, 38) and the short
-	 * frame (26, 18, 19, 28, 39), see t23x_ae_manual_set; the manual values stay (unused). */
-	if (!ret) {
+	/* #749 (beyond vendor, user decisions 2026-11-21 / 2026-12-12): the first stream start of a NEW tx-isp
+	 * session (first open after the last close: a new or restarted streamer process) runs the AE in auto.
+	 * The resumed state would bring back a manual AE (SetAeAttr / SetAeFreeze) of the previous, possibly
+	 * crashed streamer run: clear the freeze / it / again / dgain / ISP-dgain manual words of the long
+	 * (0, 15, 16, 17, 38) and the short frame (26, 18, 19, 28, 39), see t23x_ae_manual_set; the manual
+	 * values stay (unused).  A stream restart inside the same session keeps the manual AE. */
+	if (!ret && fresh) {
 		static const uint8_t man[] = { 0, 15, 16, 17, 38, 26, 18, 19, 28, 39 };
 		uint32_t *c = (uint32_t *)(void *)oem_tisp_ae_ctrls;
 		unsigned int k;
