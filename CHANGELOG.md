@@ -6,7 +6,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-12: T23 manual AE is cleared only by a new ISP session (openimp #749, user decision "only the previous run")
 
-- T23: the #749 clear of the manual AE words (freeze / it / again / dgain / ISP dgain, long and short frame) in `t23_aelift_start` now runs only at the first stream start after the first `/dev/tx-isp` open of a session (`t23_aelift_new_session`, set at the first open after the last close: a new or restarted streamer process, leftovers of a crashed run). A stream restart inside the same session keeps a manual AE. Guard `tests/check_t23_749_session_clear.sh --mutate` (7 mutations).
+- T23: the #749 clear of the manual AE words (freeze / it / again / dgain / ISP dgain, long and short frame) in `t23_aelift_start` now runs only at the first stream start after the first `/dev/tx-isp` open of a session (`t23_aelift_new_session`, set at the first open after the last close: a new or restarted streamer process, leftovers of a crashed run). A stream restart inside the same session keeps a manual AE. Guard `tests/check_t23_749_session_clear.sh --mutate` (7 mutations). Device T23 .30 (runtime ko): manual IT 600 / AG 4096 kept over a timps restart while another process keeps `/dev/tx-isp` open (same session); after the last close and a new timps the AE is auto again; restored, snapshot 200.
 
 ## 2026-12-12: T40 tuning sets made before stream-on are kept; cross-SoC check of #1358 (openimp #1360)
 
