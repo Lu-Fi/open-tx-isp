@@ -11,6 +11,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-12: T41 native AWB is the only AWB path; the bring-up switch t41_native_awb is gone (openimp #1362)
 
 - T41: `t41_native_awb` was a never-written static (1) with a bring-up module parameter (`TX_ISP_T41_BRINGUP_PARAMS=y`). In that build it could be set to 0, and the 41 lifted vendor fallbacks behind it ran, at least `tisp_awb_set_mode` dereferencing the absolute vendor address of awb_info (0x76f20 + 0x1c90): an oops instead of a fallback. It is now the constant 1, so the fallbacks fold away in every build. Default build: same runtime behaviour (the variable was never written); GCC kept part of the dead fallback code before (check-soc: 7 dead AWB helpers + 3 tuning helpers drop out, 758 of 767 DIFF shape-same, the 9 others are the callers where the dead branch is folded now; object 1411328 -> 1409440 bytes). The fallback source text is kept for the de-lift removal tooling (tests/t41_lift_1312_host still exercises one of them by name).
+## 2026-12-12: T21 OEM layer logs with the vendor strings (openimp #1373)
+
+- T21: `driver/t21/tx_isp_t21_adr_oem.inc` passed 18 empty one-byte placeholders (`oem__LCnn`) as the isp_printf format of 28 lifted call sites (AE max again range, s_ctrl/g_ctrl failures, AE/AF weight and ROI errors, kmalloc failures, Hilight depress / weight get errors) and in its 30-entry vendor-address table, so every OEM-layer log printed an empty line. Each site and table entry now uses the vendor string at its own .rodata.str1.4 offset (`oem_str_<offset>`, vendor tx-isp-t21.ko 61a560d5; the placeholder names were ambiguous, e.g. LC1 stood for 0x7f8 and 0x216c, so every site was resolved through the LC symbol of its vendor function's relocation). Table sizes are the string lengths. Behaviour otherwise unchanged.
+- Guard: `tests/check_t21_oem_strings_1373.sh` (no placeholder left, every string defined, non-empty, used, table address/size consistent). T23 `ae_oem.inc` placeholders are left to the T23 OEM-layer work.
 
 ## 2026-12-12: T41 HLDC block initialised like the vendor; tisp_resume_all restores the saved list (openimp #1370)
 
