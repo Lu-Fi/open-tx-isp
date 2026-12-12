@@ -54155,7 +54155,7 @@ int32_t tisp_ctr_par_cfg(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000028890 origin=fragment_seed original=tisp_dpc_intp */
 int32_t tisp_dpc_intp(uint32_t ctx)
 {
-	int32_t hi = ctx >> 16;
+	int32_t hi = (int32_t)ctx >> 16;	/* OEM sra (openimp #1397) */
 	int32_t lo = ctx & 0xffffU;
 
 	dpc_d_m1_fthres_intp = tisp_simple_intp(hi, lo,
@@ -54652,7 +54652,7 @@ int32_t tisp_ydns_param_cfg(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029ae8 origin=fragment_seed original=tisp_ydns_intp */
 int32_t tisp_ydns_intp(uint32_t ctx)
 {
-    uint32_t hi = ctx >> 16;
+    uint32_t hi = (uint32_t)((int32_t)ctx >> 16);	/* OEM sra (openimp #1397) */
     uint32_t lo = ctx & 0xffffU;
 
     ydns_mv_thres0_intp = tisp_simple_intp(hi, lo, ydns_mv_thres0_array);
@@ -56445,8 +56445,9 @@ int32_t tiziano_adr_5x5_param_distance(int32_t cx, int32_t cy, int32_t x, int32_
     uint32_t dist_sq = (uint32_t)(dx * dx + dy * dy);
     int i;
 
+    /* OEM 0x31748: signed compare (slt) of lut[i] against the distance */
     for (i = 30; i >= 0; --i)
-        if (dist_lut[i] >= dist_sq)
+        if ((int32_t)dist_lut[i] >= (int32_t)dist_sq)
             return i + 1;
     return 0;
 }
@@ -62435,7 +62436,7 @@ int32_t tiziano_sdns_dn_params_refresh(void)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000041730 origin=fragment_seed original=tisp_sharpen_intp */
 int32_t tisp_sharpen_intp(uint32_t ctx)
 {
-    int hi = ctx >> 16;
+    int hi = (int32_t)ctx >> 16;	/* OEM sra (openimp #1397) */
     int lo = ctx & 0xffff;
     y_sp_sl_exp_thres_intp = tisp_simple_intp(hi, lo, y_sp_sl_exp_thres_array);
     y_sp_sl_exp_num_intp = tisp_simple_intp(hi, lo, y_sp_sl_exp_num_array);
@@ -71629,7 +71630,7 @@ int32_t tisp_dmsc_ref_reg_cfg(void)
 int32_t tisp_dmsc_intp(uint32_t ctx)
 {
     uint32_t gain_q16 = ctx;
-    uint32_t gain_index = gain_q16 >> 16;
+    uint32_t gain_index = (uint32_t)((int32_t)gain_q16 >> 16);	/* OEM sra (openimp #1397) */
     uint32_t gain_fraction = gain_q16 & 0xffffU;
 
 #define REGTRACE_T23_DMSC_INTERPOLATE(destination, curve) \
@@ -73875,7 +73876,7 @@ int32_t tisp_mdns_par_refresh(uint32_t interp_key, uint32_t threshold)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005b028 origin=model_output original=tisp_mdns_bypass */
 int32_t tisp_mdns_bypass(int32_t ctx)
 {
-	tisp_mdns_top_func_cfg(ctx < 1 ? 1 : 0);
+	tisp_mdns_top_func_cfg(ctx == 0);	/* OEM sltiu a0,a0,1 (openimp #1397) */
 	tisp_mdns_top_func_refresh();
 	tisp_mdns_reg_trigger();
 	return 0;
@@ -78589,7 +78590,7 @@ int tisp_g_Hilightdepress(uint32_t *out)
         return -EINVAL;
     tisp_api_ae_scene_pare_get(0, (uintptr_t)params, (uintptr_t)&size);
     if (size != sizeof(_scene_para))
-        return -EINVAL;
+        return -1;	/* OEM li v0,-1 (openimp #1398) */
     *out = params[0] && params[6] != 1 ? params[6] - 1 : 0;
     return 0;
 }
@@ -78620,7 +78621,7 @@ int tisp_g_BacklightComp(uint32_t *out)
         return -EINVAL;
     tisp_api_ae_scene_pare_get(0, (uintptr_t)params, (uintptr_t)&size);
     if (size != sizeof(_scene_para))
-        return -EINVAL;
+        return -1;	/* OEM li v0,-1 (openimp #1398) */
     *out = params[0] && params[5] != 1 ? params[5] - 1 : 0;
     return 0;
 }

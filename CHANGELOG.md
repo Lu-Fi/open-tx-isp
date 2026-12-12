@@ -20,6 +20,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T41 `tisp_g_mscaler_mask_block_attr` (stock 0x6cfd0): request layout as stock (mask_en +2 always cleared, Y/U/V at +0x13..+0x15, a disabled slot reads back a zero window); the lift wrote Y/U/V at +0x4c..+0x57.
 - Oracle tool: `specgen.py mutate` no longer mutates numbers/operators inside comments (they were booked as alive mutants).
 - Evidence: binary oracle (`oracle_auto.py`, stock tx-isp-t41.ko) PROVEN for tisp_lsc_gain_update (2/2 mutants), tisp_g_af_metric_attr (4/4), tisp_g_module_control and api_ae_get_hist_bin (channel 0..1 hand spec, 1/1); tisp_g_mscaler_mask_block_attr 2/300 left, both with an out-of-range channel byte. Not device-tested.
+## 2026-12-12: T23 oracle triage fixes: signed gain index in the DPC/YDNS/sharpen/DMSC interpolation, MDNS bypass, ADR 5x5 distance, scene getters status (openimp #1397, #1398)
+
+- T23 `tisp_dpc_intp`, `tisp_ydns_intp`, `tisp_sharpen_intp`, `tisp_dmsc_intp`: the gain index is `(int32_t)gain >> 16` like stock (`sra`); the lift shifted unsigned (differs for gains >= 0x80000000).
+- T23 `tisp_mdns_bypass` (stock 0x5b028): top function cfg gets `ctx == 0` (`sltiu`); the lift used a signed `ctx < 1`.
+- T23 `tiziano_adr_5x5_param_distance` (stock 0x31748): signed compare of the LUT entry against the squared distance (`slt`).
+- T23 `tisp_g_Hilightdepress` / `tisp_g_BacklightComp`: a scene-parameter size other than 44 returns -1 like stock (was -EINVAL); the open signature (reply pointer first) is kept.
+- Evidence: binary oracle (`oracle_auto.py`, stock tx-isp-t23.ko) PROVEN for the four intp functions, tisp_mdns_bypass and tiziano_adr_5x5_param_distance (the alive mutants were sites inside comments, fixed in the mutator on claude/fix-oracle-t41-1212, or the sign-symmetric `x >= cx` swap). Not device-tested.
 
 ## 2026-12-12: T41 RAW row control (IMP_ISP_RAW_RowControl, control 0x80000a9) served like the vendor (openimp #1385)
 
