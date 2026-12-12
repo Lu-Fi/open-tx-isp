@@ -9490,7 +9490,6 @@ int64_t tisp_vic_mmap(uint32_t a0, uintptr_t a1)
     uintptr_t *s2 = 0;
     uintptr_t s3 = 0;
     uint32_t *s4 = 0;
-    uintptr_t s5 = 0;
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 
@@ -11872,7 +11871,6 @@ int64_t video_input_cmd_set(uintptr_t a0, uint32_t a1, uint32_t a2)
     uintptr_t *s4 = 0;
     uintptr_t s5 = 0;
     uint32_t *s6 = 0;
-    uint32_t s7 = 0;
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
@@ -13940,13 +13938,9 @@ struct t41_csi_error_regs {
 #line 16387
 void check_csi_error(void)
 {
-    uint32_t *unused_10 = 0;
-    uint32_t unused_14 = 0;
-    uint32_t *unused_18 = 0;
     uint32_t unused_1c = 0;
     uint32_t *unused_20 = 0;
     uint32_t unused_24 = 0;
-    uint32_t *arg0 = 0;
     uint32_t arg1 = 0;
     uint32_t err1 = 0;
     uint32_t unused_ra = 0;
@@ -44895,7 +44889,6 @@ int32_t tisp_ae_api_get_luma(int32_t chan_id, uint8_t* luma_out)
 int32_t* tisp_ae_api_get_antiflick(uint32_t a0, uintptr_t a1)
 {
     uint32_t a2 = 0;
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
@@ -50837,7 +50830,6 @@ uint16_t tisp_awb_ev_update_Ywgt(uint32_t a0)
     uintptr_t a1 = 0;
     uintptr_t a2 = 0;
     uint32_t *a3 = 0;
-    uint32_t ra = 0;
     uintptr_t t0 = 0;
     uintptr_t *t1 = 0;
     uint32_t *t2 = 0;
@@ -54317,7 +54309,6 @@ int64_t tisp_wdr_getVar(uintptr_t tbl)
 int64_t tisp_wdr_get_lum_s(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4)
 {
     uint32_t *local_10 = 0;
-    uint32_t ra = 0;
     uintptr_t t0 = 0;
     uintptr_t *t1 = 0;
     uint32_t *t2 = 0;
@@ -59811,17 +59802,6 @@ int32_t tisp_dmsc_refresh(uint32_t channel, uint32_t gain)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000422bc origin=fragment_seed original=tisp_dmsc_init */
 int32_t tisp_dmsc_init(uint32_t a0)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t *local_28 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
 
     {
         uint8_t *info;
@@ -60329,14 +60309,6 @@ int32_t tisp_gamma_dn_params_refresh(uint32_t channel, uint32_t mode)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042cf4 origin=fragment_seed original=tisp_gamma_init */
 int32_t tisp_gamma_init(uint32_t a0)
 {
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
 
     {
         uint8_t *info;
@@ -67436,7 +67408,6 @@ tiziano_adr_5x5_init0x5fc:
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004e824 origin=fragment_seed original=tiziano_adr_base_pars */
 void* tiziano_adr_base_pars(uint32_t a0, uint32_t a1, uint32_t a2)
 {
-    int *i = 0;
     uint32_t *s0;
     uint32_t *s1;
     uint32_t *s2;
@@ -72023,10 +71994,6 @@ int64_t tisp_mdns_reg_cfg_equation_smp(uint32_t start_idx, uint32_t end_idx, uin
     uintptr_t lo_idx = 0;
     uintptr_t *max_idx = 0;
     /* Lifted temporaries without any use; kept so SSA numbering stays identical to the reference build. */
-    uintptr_t *unused_t2 = 0;
-    uintptr_t *unused_t3 = 0;
-    uintptr_t *unused_t4 = 0;
-    uintptr_t *unused_t5 = 0;
     uint32_t delta = 0;
     uintptr_t *tmp0 = 0;
     uintptr_t *tmp1 = 0;
@@ -83725,22 +83692,6 @@ static inline void t41_tmo_ram_data(void __iomem *regs, uint32_t reg,
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000069570 origin=fragment_seed original=tisp_tmo_ram_reg_refresh */
 int32_t tisp_tmo_ram_reg_refresh(uint32_t a0)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_14 = 0;
-    uint32_t *local_18 = 0;
-    uintptr_t a2 = 0;
-    uint32_t *a3 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
 
     {
         uint8_t *info;
@@ -91736,10 +91687,6 @@ int64_t isp_mbus_to_bayer_isra_1(uintptr_t a0, uint32_t a1, uint32_t a2)
     uint32_t *local_10 = 0;
     uint32_t local_14 = 0;
     uint32_t *local_18 = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_24 = 0;
-    uint32_t *a3 = 0;
-    uint32_t ra = 0;
     uintptr_t *s0 = 0;
     uintptr_t v0 = 0;
     uint32_t *v1 = 0;
@@ -95332,7 +95279,6 @@ int32_t ispcore_s_wdr_en(uintptr_t a0, uintptr_t a1)
 {
     uint32_t *s0 = 0;
     uint32_t *s1 = 0;
-    uint32_t *t9 = 0;
     uintptr_t *v0 = 0;
     uint32_t *v1 = 0;
 

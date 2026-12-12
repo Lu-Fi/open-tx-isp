@@ -49328,7 +49328,6 @@ int64_t isp_subdev_init_clks(uintptr_t sd_addr, uintptr_t clk_info_addr)
     unsigned char *clk_info = (unsigned char *)(uintptr_t)clk_info_addr;
     unsigned int clk_num;
     struct clk **clks;
-    uintptr_t clk_addr;
     struct device *dev;
     unsigned int i;
     int ret = 0;
@@ -49409,7 +49408,6 @@ int32_t isp_subdev_release_clks(void *sd_arg)
 {
     unsigned char *sd = (unsigned char *)sd_arg;
     struct clk **clks;
-    uintptr_t clk_addr;
     struct device *dev;
     unsigned int clk_num;
     unsigned int i;
@@ -56705,7 +56703,6 @@ int32_t tisp_hardware_reg_refresh(uintptr_t a0)
     uint32_t local_28 = 0;
     uint32_t local_2c = 0;
     uint32_t local_30 = 0;
-    uint32_t *a1 = 0;
     uintptr_t *s0 = 0;
     uintptr_t *s1 = 0;
     uintptr_t *s2 = 0;
@@ -57405,7 +57402,6 @@ static void regtrace_loopguard(const char *fn, const char *lbl)
 int64_t tisp_ae_params_transmit(uintptr_t a0, uint32_t a1)
 {
     uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
-    uint32_t ra = 0;
     uintptr_t v0 = 0;
     uintptr_t v1 = 0;
 
@@ -61442,7 +61438,6 @@ int64_t tisp_ae_main_mean_update(uintptr_t a0, uintptr_t a1)
     uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
     uintptr_t a2 = 0;
     uintptr_t a3 = 0;
-    uint32_t ra = 0;
     uint32_t t0 = 0;
     uintptr_t t1 = 0;
     uintptr_t t2 = 0;
@@ -62095,7 +62090,6 @@ int64_t tisp_ae_sec_mean_update(uintptr_t a0, uintptr_t a1)
     uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
     uintptr_t a2 = 0;
     uintptr_t a3 = 0;
-    uint32_t ra = 0;
     uint32_t t0 = 0;
     uintptr_t t1 = 0;
     uintptr_t t2 = 0;
@@ -63689,7 +63683,6 @@ tisp_af_set_hardware_param0x9b4:
 int64_t tisp_af_set_attr_refresh(uint32_t a0)
 {
     uint32_t *a1 = 0;
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
@@ -68847,7 +68840,6 @@ uint32_t tisp_wdr_getVar(int16_t *hist)
 int64_t tisp_wdr_get_lum_s(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4)
 {
     uint32_t *local_10 = 0;
-    uint32_t ra = 0;
     uintptr_t t0 = 0;
     uintptr_t *t1 = 0;
     uint32_t *t2 = 0;
@@ -78160,7 +78152,6 @@ int32_t tisp_gamma_real_write_lut(uint32_t a0)
     uintptr_t s7 = 0;
     uint32_t s8 = 0;
     uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
 
     v0 = 1;
 
@@ -84347,7 +84338,6 @@ char *tisp_defog_interp_trans_k(int32_t ev, int32_t *thr, char *tab_a, char *tab
 int64_t tisp_defog_wdr_choose_para(uint32_t a0)
 {
     uint32_t *a1 = 0;
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
@@ -88102,7 +88092,6 @@ int32_t func_adr_reg_write_one(uint32_t a0)
     uint32_t *s3 = 0;
     uint32_t t9 = 0;
     uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
 
     return regtrace_enable_adr_reg_writes ?
         regtrace_func_adr_reg_write_one(a0) : 0;
@@ -88171,7 +88160,6 @@ int32_t func_adr_reg_write_5x5(uint32_t a0)
     uint32_t s7 = 0;
     uint32_t t9 = 0;
     uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
 
     return regtrace_enable_adr_reg_writes ?
         regtrace_func_adr_reg_write_5x5(a0) : 0;
@@ -88469,7 +88457,6 @@ int32_t func_adr_reg_write_every(uint32_t a0)
     uint32_t s6 = 0;
     uint32_t s7 = 0;
     uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
 
     return regtrace_enable_adr_reg_writes ?
         regtrace_func_adr_reg_write_every(a0) : 0;
@@ -88559,8 +88546,6 @@ int32_t tiziano_adr_read_data(int32_t *arg1, int32_t arg2)
     void *t1, *t4, *t5;
     int32_t j;
     int32_t *a2;
-    int32_t *v0;
-    int32_t *v1;
     
     if (arg2 == 0) {
         a3 = (void *)data_a8910;
@@ -89182,7 +89167,6 @@ int32_t func_local_info(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint
     uint32_t s7 = 0;
     uint32_t s8 = 0;
     uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
 
     s0 = local_48;
     s6 = a1;
@@ -89252,14 +89236,6 @@ int32_t func_gauss_local(int32_t *arg1, int32_t arg2)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000572a0 origin=fragment_seed original=tisp_adr_linear_switch */
 int32_t tisp_adr_linear_switch(uint32_t a0, uint32_t a1)
 {
-    uint32_t *a2 = 0;
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
 
     if (a0 >= ARRAY_SIZE(regtrace_adr_linear_mode))
         return -EINVAL;
@@ -91212,7 +91188,6 @@ int64_t Tiziano_adr_fpga(uintptr_t a0, uint32_t a1)
     uint32_t local_3e0 = 0;
     uintptr_t a2 = 0; /* byte arithmetic like the vendor asm (was a typed pointer: += n scaled by sizeof) */
     uintptr_t a3 = 0; /* byte arithmetic like the vendor asm (was a typed pointer: += n scaled by sizeof) */
-    uint32_t ra = 0;
     uintptr_t s0 = 0; /* byte arithmetic like the vendor asm (was a typed pointer: += n scaled by sizeof) */
     uintptr_t s1 = 0; /* byte arithmetic like the vendor asm (was a typed pointer: += n scaled by sizeof) */
     uintptr_t s2 = 0; /* byte arithmetic like the vendor asm (was a typed pointer: += n scaled by sizeof) */
@@ -94962,7 +94937,6 @@ int32_t tisp_sdns_intp(uint32_t bank, uint32_t gain_pos)
 int64_t tisp_sdns_wdr_en(uint32_t a0, uint32_t a1)
 {
     uint32_t *a2 = 0;
-    uint32_t ra = 0;
     uintptr_t *v0 = 0;
     uintptr_t *v1 = 0;
 
@@ -103394,7 +103368,6 @@ int tisp_s_statis_config_attr(int arg1, int *arg2)
     int *s1;
     int *s2;
     char stack_buf[120];
-    int *v0;
     int *v1;
 
     s1 = arg1;
