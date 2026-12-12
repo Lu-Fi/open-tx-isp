@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-12: T40 tisp_set_fps vendor-equal (openimp #1365, #539)
+
+- T40 #1365: `tisp_set_fps` (vendor 0x7206c in b311092b, 0x729fc in e64d88e9) is rewritten readable from the vendor. It passes `(num / den) & 0xff` to the sensor `fps_control` callback (sensor-control slot +0x194), copies the returned fps word and the frame size / integration limits of the filled state block into `tisp_par_info[ch]` (+44 .. +84), and re-tunes the AE deflicker table when an antiflicker frequency is set; a callback error prints "fps get wrong!" and returns -1. The lift passed `num & 0xff`, called the first word of `sensor_ctrl_main` and stored zeros. The only caller is the SetSensorFPS branch of `tx_isp_core_ops_s_ctrl`, which the isp-m0 tuning ioctl answers first today (no runtime change, not device-run).
+  - Pinned + normalised compare (default and all-options builds): 2179 SAME, only `tisp_set_fps` DIFF.
+  - Guards: `tests/t40_set_fps_1365_check.py --mutate` (4 mutations caught) and `t40_set_fps_1365_oracle` (`tools/ko_emu/oracle_t40_set_fps_1365.py`, Unicorn vendor vs ours, SKIP without T40_OEM_KO/T40_RECOVERED_O): 0 mismatches in 400 cases against both vendor kos; the pre-fix object fails 400/400.
+
 ## 2026-12-12: T40 live out-of-object stores, part 2 (openimp #1375)
 
 - T40 #1375: the last seven reachable functions that stored outside their objects (flowscan of audit/oob-t21) now use the vendor objects (vendor tx-isp-t40.ko md5 e64d88e9 for every address below). Host and Unicorn tested, not yet on a device.

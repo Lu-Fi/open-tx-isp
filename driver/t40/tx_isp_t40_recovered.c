@@ -8228,7 +8228,7 @@ int32_t tisp_s_module_control(uint32_t a0, uint32_t a1);
 int32_t tisp_g_module_control(int32_t arg1, int32_t *arg2);
 int32_t tisp_hv_flip_enable(uint32_t msca, uint32_t mask);
 int tisp_hv_flip_get(void);
-int64_t tisp_set_fps(uint32_t a0, uint32_t a1);
+int32_t tisp_set_fps(uint32_t channel, uint32_t fps);
 int32_t tisp_set_brightness(uint32_t channel, uint32_t value);
 int32_t tisp_set_sharpness(uint32_t channel, uint32_t value);
 int32_t tisp_set_saturation(uint32_t channel, uint32_t value);
@@ -102057,79 +102057,49 @@ int tisp_hv_flip_get(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000071fdc origin=fragment_seed original=tisp_set_fps */
-int64_t tisp_set_fps(uint32_t a0, uint32_t a1)
+/*
+ * OEM tisp_set_fps (ko 0x7206c, 0x729fc in e64d88e9; openimp #1365): the fps_control callback (slot +0x194)
+ * gets the integer rate (num / den) & 0xff and fills a sensor mode state block (channel at +0x0c); the
+ * returned fps word and the block's frame size / integration limits go into tisp_par_info[channel], and with
+ * an antiflicker frequency set (tisp_tattr byte per channel, written by tisp_s_antiflick) the AE deflicker
+ * table is re-tuned.  Callback error: "fps get wrong!" and -1.  The lift passed num & 0xff, called the first
+ * word of sensor_ctrl_main and stored zeros (the block was split into separate zero locals).
+ */
+int32_t tisp_set_fps(uint32_t channel, uint32_t fps)
 {
-    uint32_t *local_18 = 0;
-    uint32_t local_1a = 0;
-    uint32_t local_1c = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t local_54 = 0;
-    uint32_t local_70 = 0;
-    uint32_t local_74 = 0;
-    uintptr_t a2 = 0;
-    uintptr_t a3 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    const struct t40_sensor_ctrl_ops *ops =
+        (const struct t40_sensor_ctrl_ops *)((uintptr_t)&sensor_ctrl_main + 0x144);
+    int32_t (*fps_control)(uint32_t, struct t40_sensor_mode_state *) =
+        (int32_t (*)(uint32_t, struct t40_sensor_mode_state *))ops->fps_control;
+    struct t40_sensor_mode_state st;
+    uint8_t *par;
+    uint8_t freq;
+    int32_t ret;
 
-    s0 = a0;
-    s1 = *(uint32_t *)((char *)((char *)&tisp_tattr));
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)sensor_ctrl_main)((uintptr_t *)((uintptr_t)a1 >> 16 & 255), &local_18);
+    st.channel = channel;
+    ret = fps_control((uint32_t)(((int32_t)fps >> 16) / (int32_t)(fps & 0xffffU)) & 0xffU, &st);
+    if (ret < 0) {
+        isp_printf(2, t40_pf_75, t40_pf_76, 359);   /* "[%s %d] fps get wrong!" */
+        return -1;
+    }
 
-    v1 = (int32_t *)&tisp_par_info;
-    if (v0 >= 0) { goto tisp_set_fps0x8c; }
+    par = (uint8_t *)&tisp_par_info + channel * 152U;
+    *(uint32_t *)(par + 44) = (uint32_t)ret;
+    *(uint16_t *)(par + 56) = (uint16_t)st.min_integration_time;
+    *(uint16_t *)(par + 58) = (uint16_t)st.min_integration_time;
+    *(uint16_t *)(par + 62) = (uint16_t)st.integration_time_limit;
+    *(uint16_t *)(par + 60) = (uint16_t)st.max_integration_time;
+    *(uint16_t *)(par + 72) = (uint16_t)st.max_integration_time;
+    *(uint16_t *)(par + 68) = st.total_width;
+    *(uint16_t *)(par + 70) = st.total_height;
+    *(uint16_t *)(par + 82) = (uint16_t)st.min_integration_time_short;
+    *(uint16_t *)(par + 84) = (uint16_t)st.max_integration_time_short;
 
-    { __asm__ volatile("" : : "r"(&LC4), "r"(&__param_str_isp_dual_buf)); v0 = (uintptr_t *)(uintptr_t)isp_printf(2, t40_pf_75, t40_pf_76, 359); }
-
-    s1 = -1;
-
-tisp_set_fps0x74:
-    return (int64_t)v0;
-
-tisp_set_fps0x78:
-    v0 = s1;
-
-    return (int64_t)v0;
-
-tisp_set_fps0x8c:
-    a2 = v0;
-    v0 = v1;
-    v1 = 152;
-    a0 = (uintptr_t)s0 * (uintptr_t)v1;
-
-    a3 = local_1c;
-    v1 = a0 + (uintptr_t)v0;
-    v0 = local_48;
-    a0 = local_54;
-    *(uint32_t *)((char *)v1 + 44) = a2;
-    *(uint16_t *)((char *)v1 + 56) = v0;
-    *(uint16_t *)((char *)v1 + 58) = v0;
-    v0 = local_4c;
-    *(uint16_t *)((char *)v1 + 62) = a0;
-    a0 = local_1a;
-    *(uint16_t *)((char *)v1 + 60) = v0;
-    *(uint16_t *)((char *)v1 + 72) = v0;
-    v0 = local_70;
-    *(uint16_t *)((char *)v1 + 68) = a0;
-    *(uint16_t *)((char *)v1 + 70) = a3;
-    *(uint16_t *)((char *)v1 + 82) = v0;
-    v0 = local_74;
-    *(uint16_t *)((char *)v1 + 84) = v0;
-    v0 = s0 + 400;
-    v0 = (uintptr_t)v0 << 3;
-    s1 = (uintptr_t)s1 + (uintptr_t)v0;
-    a1 = *(uint8_t *)((char *)s1 + 8);
-
-    s1 = 0;
-    if (a1 == 0) { goto tisp_set_fps0x74; }
-
-    v0 = (uintptr_t *)(uintptr_t)tisp_ae_long_deflicker_tune((uint32_t)(uintptr_t)s0, (uint32_t)a1, (uint32_t)(uintptr_t)a2, (uint32_t)(uintptr_t)a3 & 0xffffU, (uint32_t)(uintptr_t)a0 & 0xffffU); /* OEM 0x71648: a1=flag byte, a2=cb result, a3=lhu 28(sp), arg4=lhu 26(sp) */
-
-    goto tisp_set_fps0x78;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    freq = *(uint8_t *)((uintptr_t)tisp_tattr + ((channel + 400U) << 3) + 8);
+    if (freq == 0)
+        return 0;
+    tisp_ae_long_deflicker_tune(channel, freq, (uint32_t)ret, st.total_height, st.total_width);
+    return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000720f4 origin=fragment_seed original=tisp_set_brightness */
