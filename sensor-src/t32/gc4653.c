@@ -821,12 +821,24 @@ static int sensor_set_attr(struct tx_isp_subdev *sd, struct tx_isp_sensor_win_se
 	sensor->video.vi_max_height = wsize->height;
 	sensor->video.mbus.width = wsize->width;
 	sensor->video.mbus.height = wsize->height;
-	sensor->video.mbus.code = wsize->mbus_code;
 	sensor->video.mbus.field = TISP_FIELD_NONE;
 	sensor->video.mbus.colorspace = wsize->colorspace;
-	sensor->video.fps.value = wsize->fps;
+	sensor->video.fps.min = 1 << 16 | 1;
 
 	return 0;
+}
+
+/*
+ * Mode words the module vendor ko (ca291442) writes only at init / probe
+ * (.text 0x378-0x394, 0x918-0x934), never in attr_set (0x2e4): set_fps owns
+ * fps.value afterwards; a flip or set_mode must not reset it (openimp #1355).
+ */
+static void sensor_set_mode_words(struct tx_isp_sensor *sensor)
+{
+	sensor->video.mbus.code = wsize->mbus_code;
+	sensor->video.fps.value = wsize->fps;
+	sensor->video.fps.max = wsize->fps;
+	sensor->video.fps.apply_delay = 1;
 }
 
 static int sensor_init(struct tx_isp_subdev *sd, struct tx_isp_initarg *init) {
@@ -836,6 +848,7 @@ static int sensor_init(struct tx_isp_subdev *sd, struct tx_isp_initarg *init) {
 	if (!init->enable)
 		return ISP_SUCCESS;
 
+	sensor_set_mode_words(sensor);
 	sensor_set_attr(sd, wsize);
 	sensor->video.state = TX_ISP_MODULE_DEINIT;
 	ret = tx_isp_call_subdev_notify(sd, TX_ISP_EVENT_SYNC_SENSOR_ATTR, &sensor->video);
@@ -1077,6 +1090,7 @@ static int sensor_attr_check(struct tx_isp_subdev *sd) {
 	reset_gpio = info->rst_gpio;
 	pwdn_gpio = info->pwdn_gpio;
 
+	sensor_set_mode_words(sensor);
 	sensor_set_attr(sd, wsize);
 	sensor->priv = wsize;
 
@@ -1186,6 +1200,7 @@ static int sensor_set_wdr_stop(struct tx_isp_subdev *sd, int wdr_en) {
 		return -1;
 	}
 
+	sensor_set_mode_words(sensor);	/* new window and its fps (the module vendor ko has no wdr_stop) */
 	sensor_set_attr(sd, wsize);
 	ret = tx_isp_call_subdev_notify(sd, TX_ISP_EVENT_SYNC_SENSOR_ATTR, &sensor->video);
 	return ret;

@@ -29,4 +29,17 @@ grep -q 'private_clk_set_rate(sensor->mclk, 24000000);' "$f" || fail "MCLK is no
 grep -q '^#define SENSOR_SUPPORT_30FPS_SCLK (1600 \* 1500 \* 30)' "$f" || fail "linear sclk is not 1600 * 1500 * 30"
 grep -q 'hts = ((hts & 0x0f) << 8) | tmp;' "$f" || fail "linear set_fps hts is not 0x0342[3:0] 0x0343"
 grep -q 'sensor_attr.total_height = 1920;' "$f" && fail "linear total height 1920 (T40 timing, vendor 1500)"
+# fps words like the module vendor ko (ca291442, #1355): attr_set (0x2e4, used by set_mode / hvflip) writes fps.min = 1/1 and
+# never fps.value / mbus.code; init (0x378) and probe (0x918) write code, fps.value = fps.max = window fps, apply_delay 1.
+# A flip after set_fps reset video.fps to 30/1 before (GetSensorFPS 30/1 while the sensor ran 25 fps).
+body() { awk -v n="$1" '$0 ~ "^static (int|void) " n "\\("{p=1} p{print} p&&/^}/{exit}' "$f"; }
+sa=$(body sensor_set_attr); mw=$(body sensor_set_mode_words)
+[ -n "$sa" ] && [ -n "$mw" ] || fail "sensor_set_attr / sensor_set_mode_words not found"
+echo "$sa" | grep -q 'fps.value\|mbus.code' && fail "sensor_set_attr writes fps.value or mbus.code (vendor attr_set does not, #1355)"
+echo "$sa" | grep -q 'video.fps.min = 1 << 16 | 1;' || fail "sensor_set_attr does not set fps.min = 1/1 (vendor 0x10001)"
+for w in 'mbus.code = wsize->mbus_code;' 'fps.value = wsize->fps;' 'fps.max = wsize->fps;' 'fps.apply_delay = 1;'; do
+	echo "$mw" | grep -qF "$w" || fail "sensor_set_mode_words lacks '$w'"
+done
+[ "$(body sensor_init | grep -c 'sensor_set_mode_words(sensor);')" = 1 ] || fail "sensor_init does not set the mode words"
+[ "$(grep -c 'sensor_set_mode_words(sensor);' "$f")" -ge 2 ] || fail "probe does not set the mode words"
 echo "check_t32_gc4653_port: ok"
