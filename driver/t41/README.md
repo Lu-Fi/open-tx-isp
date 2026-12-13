@@ -1193,11 +1193,24 @@ ISP-device ioctls (all follow the 1.2.5 `tx_isp_unlocked_ioctl`,
   and none targets a `proc_dir_entry` or `file_operations`. The proc oops
   cause is still open. GCC reorders the recovered statics after most code
   changes, so anchor-relative recovered accesses hit different neighbours
-  in every build. WDR fusion is refused unless `t41_wdr_fusion_unsafe=1`.
-  `Tiziano_wdr_fusion_fpga` is the one T41 function left with zero-base
-  accesses (tests/ko_zerobase_baseline_t41.txt): not reachable with the
-  default parameter, and only on WDR sensor modes (none on our T41
-  cameras); open item, a full de-lift (openimp #1213).
+  in every build. Since 2026-12-13 (openimp #1407) `Tiziano_wdr_fusion_fpga`
+  is readable C (`tx_isp_t41_wdr_fusion.h`, with its helpers
+  `tisp_wdr_interplate`, which returned 0 before, and `tisp_wdr_get_lum_s`) and
+  runs like the vendor whenever `tisp_wdr_process` runs (WDR sensor modes
+  only; event 13, still suppressed by the default `t41_safe_tuning_events=1`
+  until the deghost below is rebuilt); the insmod parameter
+  `t41_wdr_fusion_unsafe` is gone. Oracle-proven,
+  not bit-exact: `tests/t41_wdr_fusion_1407_oracle.sh` (Unicorn, vendor ko,
+  2000+ cases incl. the WDR blocks of the T41 tuning bins) and
+  `tests/t41_wdr_fusion_1407.sh --mutate` (host, frozen vendor results).
+  Two differences, both where the vendor is undefined or crashes: the two
+  statistics buffers are 510 bytes, cleared (vendor 450: sort lengths
+  226..255 sum stale slab bytes), and a failed kmalloc returns before any
+  write (vendor: NULL dereference). Needs the `tisp_wdr_paixu` rewrite of
+  #1407 (claude/1407-wdr-1213) for vendor results. Not device-tested (no
+  T41 camera runs a WDR mode yet). WDR on T41 is still not safe with
+  `t41_safe_tuning_events=0`: the lifted `Tiziano_wdr_deghost_fpga` uses the
+  channel number as a pointer (openimp #1427).
 - **Device run 2026-10-12 (reload-fix module, 50 reload cycles, heap_watch=1
   heap_decoys=32).** No oops, no open framechan fds before any rmmod, snapshot
   200 after every cycle, `proc_watch_hits` and `heap_watch_hits` stayed 0. In 10

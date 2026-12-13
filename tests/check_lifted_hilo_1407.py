@@ -57,7 +57,7 @@ need = {'t40': ['LIFT_DIV_LO(v0, v1)); /* #1407: vendor 0x1fcc', 'LIFT_DIVU_HI(a
                 'int32_t sa[9], sb[9], sc[9], st[3], so[9];'],
         't23': ['if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0x7c0; }'],
         't41': ['int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t force)',
-                'tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0);', 'LIFT_MADD_LO(lo, a0, v0)', 'return tisp_awb_set_lum_th_freq(channel); /* #1418'],}
+                'tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0);', 'return tisp_awb_set_lum_th_freq(channel); /* #1418'],}  # tisp_wdr_get_lum_s: readable C since #1407 (tx_isp_t41_wdr_fusion.h)
 for soc, keys in need.items():
     for k in keys:
         if k not in texts[soc]: print('FAIL %s: fixed site missing: %s' % (soc, k)); ok = False

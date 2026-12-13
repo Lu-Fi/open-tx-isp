@@ -1,6 +1,6 @@
 # check_ioctl_ptr_scale.py --call-args baseline for driver/t41/tx_isp_t41_recovered.c (openimp #1114).
 # Remaining findings after the 2026-12-01 lost-argument batch: dead lifted tails (compiled out after a readable
-# return), the vendor AE / WDR-fusion bodies that are off by default (t41_safe_ae_controller, t41_wdr_fusion_unsafe),
+# return), the vendor AE body that is off by default (t41_safe_ae_controller; the WDR fusion is readable C since #1407),
 # calls through t41_unresolved_jalr in dead code (the 15 live ops-pointer sites are resolved, #1114 batch 2), and the typed-pointer (scaled) class.  Triage per site: tests/t41_callarg_triage.txt.
 # Only NEW findings fail make check; a fixed site leaves a stale entry (regenerate with --write-baseline).
 # 2026-12-02 (#1137): the tisp_s_wdr_en findings belong to the unused tisp_s_wdr_en_lifted copy.
@@ -20,16 +20,6 @@ argc Tiziano_defog_soft tisp_defog_img_filter25 1/3
 argc Tiziano_defog_soft tisp_defog_img_filter25 1/3
 argc Tiziano_defog_soft tisp_defog_img_filter25 2/3
 argc Tiziano_defog_soft tisp_defog_img_filter9 1/3
-argc Tiziano_wdr_fusion_fpga tisp_tmo_timeratio_curve_adjust 4/8
-argc Tiziano_wdr_fusion_fpga tisp_wdr_get_lum_s 4/5
-argc Tiziano_wdr_fusion_fpga tisp_wdr_get_lum_s 4/5
-argc Tiziano_wdr_fusion_fpga tisp_wdr_get_lum_s 4/5
-argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 1/5
-argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 1/5
-argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 1/5
-argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 1/5
-argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 1/5
-argc Tiziano_wdr_fusion_fpga tisp_wdr_interplate 4/5
 argc aisp_core_tunning_unlocked_ioctl isp_core_tunning_default_ioctl_isra_80 1/2
 argc api_ae_get_exprinfo_attr tisp_log2_fixed_to_fixed 1/3
 argc fix_point_mult3 fix_point_mult2 1/6
