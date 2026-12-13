@@ -80,6 +80,5 @@ tiziano_csccr_init dead
 tiziano_defog_algorithm dead
 tiziano_defog_init dead
 tiziano_load_parameters dead
-tx_isp_csi_probe dead
 tx_isp_vic_probe dead
 tx_isp_video_link_destroy_isra_9 dead
