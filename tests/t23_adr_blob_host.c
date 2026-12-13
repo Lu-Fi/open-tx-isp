@@ -67,8 +67,11 @@ int main(int argc, char **argv)
 	uint32_t nptr = 0, k;
 	int has_ctl = 0;
 
-	oemd_blob_data_2c120 = mmap(NULL, DSZ + BSZ, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
-	if (oemd_blob_data_2c120 == MAP_FAILED) { perror("mmap"); return 2; }
+	/* fixed address: dump() classifies written words by the blob address, so an ASLR-random MAP_32BIT base made a
+	 * random written word fall into the blob range now and then (~7 % of runs failed one state; tools/lab/LESSONS.md) */
+	oemd_blob_data_2c120 = mmap((void *)0x40000000UL, DSZ + BSZ, PROT_READ | PROT_WRITE,
+				    MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+	if (oemd_blob_data_2c120 != (void *)0x40000000UL) { perror("mmap 0x40000000"); return 2; }
 	oemd_blob_bss_10a30 = oemd_blob_data_2c120 + DSZ;
 	if (argc > 1 && !strcmp(argv[1], "tiziano_adr_params_init")) { fn = LD_tiziano_adr_params_init; ctl_off = 0x13e90 - 0x10a30; has_ctl = 1; }
 	else if (argc > 1 && !strcmp(argv[1], "tiziano_defog_params_init")) { fn = LD_tiziano_defog_params_init; ctl_off = 0; nptr = 2; }

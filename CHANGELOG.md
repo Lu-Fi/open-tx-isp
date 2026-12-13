@@ -12,6 +12,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Evidence: `tisp_bcsh_interp_by_ct` Unicorn oracle vendor vs ours 4000 cases 0 mismatches, 56/58 branch directions, a mutant without the sign-dependent rounding dies (148/1000) (`tests/t41_bcsh_ct_1407_oracle.sh`). Other sites: per-site vendor instruction windows (div .. mflo/mfhi, no branch, label or HI/LO write between; destination not touched between).
 - Guard: `tests/check_lifted_hilo_1407.py --mutate` (make `lifted_hilo_1407_check`): no such asm comment in any T40/T41 function outside `tests/lifted_hilo_1407_allow.txt` (dead functions, and pending live ones: T40 lifted `Tiziano_adr_fpga` + `func_map_y_filter_sp`, reached only with `t40_adr_on=0`; T41 `Tiziano_wdr_fusion_fpga`, WDR mode only).
 - Follow-ups: openimp #1418 (16 live lifted functions lost a `jr.hb` tail call), #1419 (T40 lifted `tisp_bcsh_Tccm_RGBYUV` stack overrun, unsigned < 0 tests, missing 5th argument).
+## 2026-12-13: t23_adr_blob_check deterministic (openimp #1421)
+
+- `tests/t23_adr_blob_host.c` mapped the OEM blobs at an ASLR-random MAP_32BIT base, but its dump classifies written words by the blob address: ~7 % of runs failed one state (3/40 reproduced, 0/40 with `setarch -R`). The blobs are mapped at the fixed 0x40000000 now (MAP_FIXED_NOREPLACE, exit 2 if taken): 0/50 failures. Test-only change.
+
 ## 2026-12-13: T23 OEM ADR/defog blob gets the stock load-time pointers (openimp #1413)
 
 - `oemd_blob_data_2c120` (driver/t23/tx_isp_t23_adr_oem.inc) is a byte copy of stock tx-isp-t23.ko .data 0x2c120.., but stock initialises 20 of its words through .rel.data (R_MIPS_32): the 11 ADR `*_now` pointers 0x2ee98..0x2eec0 and the defog `*_now` pointers 0x2f8b0..0x2f8d0. Our image held the raw addends (0x32cbc / 0), so a reader before `tiziano_adr_init` / `tiziano_defog_init` (latent: e.g. a strength ioctl after a half-failed tisp_init) would have dereferenced them. `t23_adrlift_blob_relocate` (tx_isp_t23_adr_oem_glue.inc) now writes the real addresses inside the two blobs once at module init (`tx_isp_init`), like the loader.
