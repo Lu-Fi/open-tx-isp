@@ -18,6 +18,8 @@ Domains (counted, not compared): div0 = a vendor div / divu with a zero divisor 
 oob = the vendor subsection read a histogram bin outside 0..511 (unchecked index, out-of-bounds read), knot-1 = a
 vendor knot search matched the first knot and read the word in front of the knot table (layout-dependent),
 max_insns, both-stop (both sides fault on a random pointer word), prep-stop.
+Counted and compared: uninit-read = a vendor function read a word of its own frame before writing it (both frames are
+zeroed at entry; the vendor Tiziano_defog_fpga gets the lift's s4 = 0, openimp #1440, see UREG).
 Coverage: vendor instructions executed per function of COVER.  Nothing of the vendor module is stored here.
 Debug (env): ORACLE_TRACE=1 (stop pc per side), COVMAP=1 (never-run vendor ranges), DUMPO=name:word:count,
 ONLY=n,.. (FUNC only in these states, same random stream), PRINT_FN=f,g (callee entry arguments), STATS=a,b (other statistics objects), COVOUT=file.
@@ -27,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ko_emu import KoEmu, _q, _arg64b, _ret64
 from unicorn import UC_HOOK_CODE
 from unicorn.mips_const import (UC_MIPS_REG_0, UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3,
-                                UC_MIPS_REG_PC, UC_MIPS_REG_RA, UC_MIPS_REG_V0, UC_MIPS_REG_V1, UC_MIPS_REG_SP, UC_MIPS_REG_S8)
+                                UC_MIPS_REG_PC, UC_MIPS_REG_RA, UC_MIPS_REG_V0, UC_MIPS_REG_V1, UC_MIPS_REG_SP, UC_MIPS_REG_S8, UC_MIPS_REG_S4)
 
 MODES = [(1920, 1080), (1280, 720), (2048, 1536), (2304, 1296), (2560, 1440), (2592, 1944), (1440, 1080), (1008, 1008),
          (1296, 1296), (1536, 1536), (1728, 972), (1760, 990), (640, 360), (1280, 960)]
@@ -182,6 +184,60 @@ if os.environ.get("PRINT_FN"):     # debug: entry a1..a3 + o32 stack words 4..8 
                     except Exception: cr.append("-")
                 print("F %s %s %s crc %s" % (_fn, "VO"[e is O], [norm(e, x) for x in g[1:] + st_], " ".join(cr)), flush=True)
             _ad = e.symaddr[_fn if e is V else "L_" + _fn]; e.uc.hook_add(UC_HOOK_CODE, _pe, None, _ad, _ad)
+# uninit (openimp #1440): a vendor function of COVER can read a word of its own stack frame that this call has not
+# written (an uninitialised local: the vendor result depends on stack garbage, ours on the lift's static frame, e.g.
+# Tiziano_defog_fpga frame word 188 at 0x162f4 / 0x160cc in the first block).  Both sides get the same garbage: the
+# vendor frame is zeroed at the entry of the function and our static frame of the same size (frame.N of L_<fn>) at
+# the entry of L_<fn>; the states with such a read are counted as "uninit-read" and compared.  Loads / stores are
+# decoded in a code hook (no mem hooks: Unicorn re-executes delay-slot stores); memcpy / memset (HLE) mark their
+# destination.  UNINIT=f,g overrides the function list, UNINIT_SHOW=1 prints frame word + pc, NOZERO=1 = old harness.
+UNIF = [False]; UNI = {}
+_RG = [getattr(__import__("unicorn.mips_const", fromlist=["x"]), "UC_MIPS_REG_%d" % r) for r in range(32)]
+def _umark(a0, n):
+    if "lo" in UNI:
+        for x in range(a0 & ~3, a0 + n, 4):
+            if UNI["lo"] <= x < UNI["hi"]: UNI["w"].add(x - UNI["lo"])
+for _uf in (os.environ["UNINIT"].split(",") if os.environ.get("UNINIT") else COVER):
+    _ua, _un = VSYM[_uf]; _p0 = struct.unpack("<I", V.uc.mem_read(_vt + _ua, 4))[0]
+    if _p0 >> 16 != 0x27bd or not (_p0 & 0x8000): continue          # no addiu sp,sp,-N prologue: no frame
+    _fs = 0x10000 - (_p0 & 0xffff)
+    def _ue(uc, ad, sz, ud, fs=_fs):
+        f = V.get_reg(UC_MIPS_REG_SP) - fs; UNI.update(lo=f, hi=f + fs, w=set())
+        if not os.environ.get("NOZERO"): V.write(f, bytes(fs))
+    V.uc.hook_add(UC_HOOK_CODE, _ue, None, _vt + _ua, _vt + _ua)
+    _of = [(O.symaddr["%s@%x" % (x.name, x["st_value"])], x["st_size"]) for x in O.elf.get_section_by_name(".symtab").iter_symbols()
+           if x.name.startswith("frame.") and x["st_info"]["type"] == "STT_OBJECT" and x["st_size"] == _fs]
+    if os.environ.get("UNINIT_SHOW"): print("uninit: %s frame %d, ours %s" % (_uf, _fs, _of), flush=True)
+    if len(_of) == 1 and "L_" + _uf in O.symaddr and not os.environ.get("NOZERO"):
+        O.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud, f=_of[0]: O.write(f[0], bytes(f[1])), None,
+                      O.symaddr["L_" + _uf], O.symaddr["L_" + _uf])
+    def _ui(uc, ad, sz, ud):
+        iw = struct.unpack("<I", uc.mem_read(ad, 4))[0]; op = iw >> 26
+        if op not in (0x20, 0x21, 0x23, 0x24, 0x25, 0x28, 0x29, 0x2b) or "lo" not in UNI: return
+        x = (V.get_reg(_RG[(iw >> 21) & 31]) + (iw & 0xffff) - ((iw & 0x8000) << 1)) & 0xffffffff
+        if op >= 0x28: _umark(x, 1); return
+        if UNI["lo"] <= x < UNI["hi"] and (x - UNI["lo"]) & ~3 not in UNI["w"]:
+            if os.environ.get("UNINIT_SHOW") and not UNIF[0]:
+                print("uninit: frame word %d read at %#x before written" % ((x - UNI["lo"]) & ~3, ad - _vt), flush=True)
+            UNIF[0] = True
+    V.uc.hook_add(UC_HOOK_CODE, _ui, None, _vt + _ua, _vt + _ua + _un - 1)
+# Uninitialised register (openimp #1440): the vendor Tiziano_defog_fpga reads s4 in the first block before writing it,
+# so it sees the caller's s4 = %hi(defog_block_air_light_g) (tiziano_defog_algorithm 0x25320 move s4,a2; the %lo is
+# added after the call at 0x25378), i.e. bits of the module load address.  Our lift starts r_s4 at 0.  The harness
+# gives the vendor the lift's 0 right after its prologue saved the caller's s4 (0x15bf0 sw s4,248(sp)), so the
+# caller still gets its own s4 back.  NOSREG=1 = old harness.
+UREG = {"Tiziano_defog_fpga": ((0x15bf4 - 0x15bb0, UC_MIPS_REG_S4),)}    # (offset behind the save, reg)
+for _uf, _rl in UREG.items():
+    if _uf not in VSYM or os.environ.get("NOSREG"): continue
+    for _off, _rg in _rl:
+        _ua = VSYM[_uf][0] + _off - 4
+        if struct.unpack("<I", V.uc.mem_read(_vt + _ua, 4))[0] != 0xafb400f8:
+            sys.exit("oracle: %s+%#x is not sw s4,248(sp)" % (_uf, _off - 4))
+        V.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud, r=_rg: V.set_reg(r, 0), None, _vt + _ua + 4, _vt + _ua + 4)
+for _nm in ("memcpy", "memset"):
+    if _nm in V.stubs:
+        V.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: _umark(V.get_reg(UC_MIPS_REG_A0), V.get_reg(UC_MIPS_REG_A2)),
+                      None, V.stubs[_nm], V.stubs[_nm])
 stk = O.alloc(64, bytes(64))
 MARK = {id(e): e.heap_ptr for e in (V, O)}
 X = [a.seed or 1]
@@ -204,7 +260,7 @@ def isptr(e, w): return isinstance(norm(e, w), tuple)
 bad = 0; cv = {}; stops = {}
 TPW = TPO[3] // 4; TPB = TP_BIN // 4
 for n in range(a.n):
-    DIV0[0] = False; OOB[0] = False; KNOT[0] = False; RD[0] = nx()
+    DIV0[0] = False; OOB[0] = False; KNOT[0] = False; UNIF[0] = False; RD[0] = nx()
     img = {o[0]: [word() for _ in range(o[3] // 4)] for o in OBJ}
     tp = img["tparams"]
     if BINW:
@@ -276,6 +332,7 @@ for n in range(a.n):
         cv["oob"] = cv.get("oob", 0) + 1; continue
     if KNOT[0]:
         cv["knot-1"] = cv.get("knot-1", 0) + 1; continue
+    if UNIF[0]: cv["uninit-read"] = cv.get("uninit-read", 0) + 1
     if "max_insns" in (res[0][0], res[1][0]):
         cv["max_insns"] = cv.get("max_insns", 0) + 1; continue
     if res[0][0] is not None and res[1][0] is not None:
