@@ -40124,34 +40124,86 @@ int32_t __enqueue_in_driver(uintptr_t vb)
 }
 
 /*
+ * openimp #1173: 32-bit list and buffer record views used by the frame-channel
+ * VB2 queue.  The queue is embedded in a frame channel as its v4l2 type field;
+ * its layout follows the vendor record: buffer pointer array and num_buffers,
+ * queued list and count, done list and count, done wait queue, streaming flag
+ * word and the remote pad.
+ */
+struct t23_vb2_list {
+    uint32_t next;
+    uint32_t prev;
+};
+
+struct t23_vb2_queue_view {
+    uint8_t reserved_000[0xe8];
+    uint32_t buffers[64];
+    uint32_t num_buffers;
+    struct t23_vb2_list queued;
+    uint32_t queued_count;
+    struct t23_vb2_list done;
+    uint32_t done_count;                /* the vendor also locks this word */
+    uint8_t done_wait[8];               /* wait_queue_head_t */
+    uint32_t streaming;
+    uint8_t reserved_210[0x88];
+    uint32_t remote_pad;
+};
+
+struct t23_vb2_buffer_view {
+    uint8_t reserved_000[0x48];
+    uint32_t state;
+};
+
+/*
  * openimp #1173: vendor __vb2_queue_cancel(q) (tx-isp-t23.ko 7695c89c, nm 0xd46c, 67 insns), fresh lift
- * (was a compile stub).  q = chan + 0x24: a streaming queue tells the pad (q +0x298) event 0x3000004, the
- * streaming bit (byte q +0x20c) is cleared, queued (q +0x1ec) and done (q +0x1f8) lists are emptied, the
- * queued (q +0x1dc) and done (q +0x200) counts zeroed, the pad gets 0x3000008, done waiters (q +0x204)
- * are woken and every buffer record's state (+0x48) becomes 0 (DEQUEUED).
+ * (was a compile stub).  q is the VB2-style queue embedded in a frame channel.  A streaming queue tells the
+ * remote pad event 0x3000004, clears its streaming bit, empties the queued and done lists and their counts,
+ * tells the pad 0x3000008, wakes the done waiters and marks every buffer record DEQUEUED.  The vendor
+ * resets done_count while holding that same word as the done lock; kept as-is.
  */
 void __vb2_queue_cancel(uintptr_t q)
 {
+	struct t23_vb2_queue_view *queue = (struct t23_vb2_queue_view *)q;
+	struct t23_vb2_buffer_view *buffer;
+	uintptr_t queued_head, done_head;
 	unsigned long flags = 0;
 	uint32_t i;
 
+	BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, num_buffers) != 0x1e8);
+	BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, queued) != 0x1ec);
+	BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, queued_count) != 0x1f4);
+	BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, done) != 0x1f8);
+	BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, done_count) != 0x200);
+	BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, done_wait) != 0x204);
+	BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, streaming) != 0x20c);
+	BUILD_BUG_ON(offsetof(struct t23_vb2_queue_view, remote_pad) != 0x298);
+	BUILD_BUG_ON(offsetof(struct t23_vb2_buffer_view, state) != 0x48);
+
 	if (FC_BAD(q))
 		return;
-	if (FC32(q, 0x20c) & 1)
-		tx_isp_send_event_to_remote((void *)FC32(q, 0x298), 0x3000004, NULL);
-	FC8(q, 0x20c) &= 0xfe;
-	FC32(q, 0x1ec) = q + 0x1ec;
-	FC32(q, 0x1f0) = q + 0x1ec;
-	__private_spin_lock_irqsave((void *)(q + 0x200), &flags);
-	FC32(q, 0x1f8) = q + 0x1f8;
-	FC32(q, 0x1fc) = q + 0x1f8;
-	FC32(q, 0x1f4) = 0;
-	FC32(q, 0x200) = 0;
-	private_spin_unlock_irqrestore((void *)(q + 0x200), flags);
-	tx_isp_send_event_to_remote((void *)FC32(q, 0x298), 0x3000008, NULL);
-	private_wake_up_all((wait_queue_head_t *)(q + 0x204));
-	for (i = 0; i < FC32(q, 0x1e8); i++)
-		FC32(FC32(q, 0xe8 + 4 * i), 0x48) = 0;
+
+	if (queue->streaming & 1)
+		tx_isp_send_event_to_remote((void *)(uintptr_t)queue->remote_pad,
+					    0x3000004, NULL);
+
+	*(uint8_t *)&queue->streaming &= 0xfe;
+	queued_head = q + offsetof(struct t23_vb2_queue_view, queued);
+	*(uint32_t *)queued_head = (uint32_t)queued_head;
+	queue->queued.prev = (uint32_t)queued_head;
+	__private_spin_lock_irqsave((spinlock_t *)&queue->done_count, &flags);
+	done_head = q + offsetof(struct t23_vb2_queue_view, done);
+	*(uint32_t *)done_head = (uint32_t)done_head;
+	queue->done.prev = (uint32_t)done_head;
+	queue->queued_count = 0;
+	queue->done_count = 0;
+	private_spin_unlock_irqrestore((spinlock_t *)&queue->done_count, flags);
+	tx_isp_send_event_to_remote((void *)(uintptr_t)queue->remote_pad,
+				    0x3000008, NULL);
+	private_wake_up_all((wait_queue_head_t *)queue->done_wait);
+	for (i = 0; i < queue->num_buffers; i++) {
+		buffer = (struct t23_vb2_buffer_view *)(uintptr_t)queue->buffers[i];
+		buffer->state = 0;
+	}
 }
 
 /*
@@ -71467,35 +71519,39 @@ static int32_t tisp_csccr_sync_api_para(uint32_t direction)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004e934 origin=fragment_seed original=tiziano_csccr_init */
+/*
+ * openimp #6: the stock tiziano_csccr_init publishes the working,
+ * coefficient and API blocks through csccr_para_test, then copies the CSCCR
+ * default parameter bytes from the tuning default table in front of tparams
+ * (the table has one parameter per 32-bit word, and the reserved bytes 9/10
+ * stay zero).  Finally it runs the mode refresh / derive / write chain and
+ * stamps the CSCCR block version.
+ */
 static int32_t tiziano_csccr_init(void)
 {
-    uint8_t *bp = csccr_bp;
-    const uint8_t *tp = tparams;
+    struct t23_csccr_blocks *const blocks =
+        (struct t23_csccr_blocks *)(void *)csccr_para_test;
+    const uint8_t *const tp = tparams;
+    /* stock CSCCR default table: one parameter byte per 32-bit word */
+    const uint32_t *const defaults = (const uint32_t *)(tp - 30612);
+    uint8_t *const bp = csccr_bp;
 
-    /*
-     * openimp #6: stock tiziano_csccr_init (0x4e6f4): csccr_para_test[0..2] =
-     * &csccr_bp / &csccr_cp / &csccr_ap (.data 0x34900 / 0x348e4 / 0x348f4),
-     * then csccr_bp[0..12] from the tparams words at -30612.. (bytes 9/10 = 0)
-     * and the mode refresh / update / write chain, finally reg 0xc000.  The
-     * recovered code stored them through ivdc_mem_line / direct_mode /
-     * ivdc_threshold_line + n.
-     */
-    ((uint32_t *)csccr_para_test)[0] = (uintptr_t)csccr_bp;
-    ((uint32_t *)csccr_para_test)[1] = (uintptr_t)csccr_cp;
-    ((uint32_t *)csccr_para_test)[2] = (uintptr_t)csccr_ap;
-    bp[1] = *(const uint32_t *)(tp - 30608);
-    bp[0] = *(const uint32_t *)(tp - 30612);
-    bp[2] = *(const uint32_t *)(tp - 30604);
-    bp[3] = *(const uint32_t *)(tp - 30600);
-    bp[4] = *(const uint32_t *)(tp - 30596);
+    blocks->bp = csccr_bp;
+    blocks->cp = csccr_cp;
+    blocks->ap = csccr_ap;
+    bp[1] = (uint8_t)defaults[1];
+    bp[0] = (uint8_t)defaults[0];
+    bp[2] = (uint8_t)defaults[2];
+    bp[3] = (uint8_t)defaults[3];
+    bp[4] = (uint8_t)defaults[4];
     bp[9] = 0;
-    bp[5] = *(const uint32_t *)(tp - 30592);
+    bp[5] = (uint8_t)defaults[5];
     bp[10] = 0;
-    bp[6] = *(const uint32_t *)(tp - 30588);
-    bp[7] = *(const uint32_t *)(tp - 30584);
-    bp[8] = *(const uint32_t *)(tp - 30580);
-    bp[11] = *(const uint32_t *)(tp - 30568);
-    bp[12] = *(const uint32_t *)(tp - 30564);
+    bp[6] = (uint8_t)defaults[6];
+    bp[7] = (uint8_t)defaults[7];
+    bp[8] = (uint8_t)defaults[8];
+    bp[11] = (uint8_t)defaults[11];
+    bp[12] = (uint8_t)defaults[12];
 
     tisp_csccr_para_refresh_by_mode(bp[0], 0, 0);
     tisp_csccr_update_para();

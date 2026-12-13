@@ -10513,38 +10513,36 @@ L_36da0:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_defog_itp(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * Vendor defog_itp: interpolates the defog strength curve.  Below 128 the
+ * strength blends `param` with 100 using 7 fractional bits; at or above 128
+ * it blends `param` towards max_val * 100 / 255, weighted by strength - 128,
+ * using 8 fractional bits.  The vendor returns 128 - strength in the high
+ * word on the low path and 0 on the high path; callers only use the low word.
+ */
+static noinline uint64_t
+LD_defog_itp(uint32_t strength, uint32_t max_val, uint32_t param,
+	    uint32_t unused_a3, uint32_t unused_csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)((int32_t)r_a0 < 128);
-	{ int c_ = (r_v0 != 0u);
-	{ int64_t p = (int64_t)(int32_t)r_a0 * (int32_t)r_a2; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	if (c_) goto L_3abb4; }
-	r_v0 = (uint32_t)(0u + (uint32_t)100);
-	r_a1 = (uint32_t)(r_a1 * r_v0);
-	r_t0 = (uint32_t)(0u + (uint32_t)255);
-	if (r_t0) { r_lo = (uint32_t)((int32_t)r_a1 / (int32_t)r_t0); r_hi = (uint32_t)((int32_t)r_a1 % (int32_t)r_t0); }
-	r_a3 = (uint32_t)(0u + (uint32_t)384);
-	r_a3 = (uint32_t)(r_a3 - r_a0);
-	r_v0 = (uint32_t)(r_a0 + (uint32_t)-128);
-	r_a1 = (uint32_t)(r_lo);
-	{ int64_t p = (int64_t)(int32_t)r_a3 * (int32_t)r_a2; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	{ int64_t p = (int64_t)(((uint64_t)r_hi << 32) | r_lo) + (int64_t)(int32_t)r_a1 * (int32_t)r_v0; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	r_v0 = (uint32_t)(r_lo);
-	r_v0 = (uint32_t)((int32_t)r_v0 >> 8);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-L_3abb4:
-	r_v1 = (uint32_t)(0u + (uint32_t)128);
-	r_v1 = (uint32_t)(r_v1 - r_a0);
-	r_v0 = (uint32_t)(0u + (uint32_t)100);
-	{ int64_t p = (int64_t)(((uint64_t)r_hi << 32) | r_lo) + (int64_t)(int32_t)r_v1 * (int32_t)r_v0; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	r_v0 = (uint32_t)(r_lo);
-	r_v0 = (uint32_t)((int32_t)r_v0 >> 7);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	int32_t over = (int32_t)strength - 128;
+	int32_t under;
+	int32_t itp;
+	int64_t blend;
+
+	if ((int32_t)strength < 128) {
+		under = 128 - (int32_t)strength;
+		blend = (int64_t)under * 100 +
+			(int64_t)(int32_t)strength * (int32_t)param;
+		itp = (int32_t)(uint32_t)blend >> 7;
+
+		return ((uint64_t)(uint32_t)under << 32) | (uint32_t)itp;
+	}
+
+	blend = (int64_t)((int32_t)max_val * 100 / 255) * over +
+		(int64_t)(int32_t)(384 - strength) * (int32_t)param;
+	itp = (int32_t)(uint32_t)blend >> 8;
+
+	return (uint32_t)itp;
 }
 
 static noinline uint64_t LD_tiziano_adr_gamma_refresh(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -15860,30 +15858,53 @@ static noinline uint64_t LD_subsection(uint32_t r_a0, uint32_t r_a1, uint32_t r_
 	return (uint64_t)(uint32_t)o8 << 32 | (uint32_t)out[8];
 }
 
-static noinline uint64_t LD_fix_point_mult2_32(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * Vendor fix_point_mult2_32: Q<point_pos> product of two 32-bit values.
+ * The fractional limbs are multiplied in the vendor's 32-bit split form (the
+ * same split as tx_isp_fixmul_wrapped_u32_unchecked()); a3 is only scratch and
+ * csp is unused.  The stock routine also returns the fractional mask in the
+ * high word, which none of its callers look at.
+ */
+static noinline uint64_t
+LD_fix_point_mult2_32(uint32_t point_pos, uint32_t first, uint32_t second,
+		      uint32_t unused_a3, uint32_t unused_csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0u - r_a0);
-	r_v1 = (uint32_t)(0u + (uint32_t)-1);
-	r_v1 = (uint32_t)(r_v1 >> (r_v0 & 31));
-	r_a3 = (uint32_t)(r_a1 >> (r_a0 & 31));
-	r_t0 = (uint32_t)(r_a2 >> (r_a0 & 31));
-	r_a1 = (uint32_t)(r_v1 & r_a1);
-	r_v0 = (uint32_t)(r_a3 * r_t0);
-	{ int64_t p = (int64_t)(int32_t)r_a1 * (int32_t)r_t0; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	r_a2 = (uint32_t)(r_v1 & r_a2);
-	{ int64_t p = (int64_t)(((uint64_t)r_hi << 32) | r_lo) + (int64_t)(int32_t)r_a3 * (int32_t)r_a2; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	r_v0 = (uint32_t)(r_v0 << (r_a0 & 31));
-	r_a3 = (uint32_t)(r_lo);
-	r_a1 = (uint32_t)(r_a1 * r_a2);
-	r_v0 = (uint32_t)(r_a3 + r_v0);
-	r_a1 = (uint32_t)(r_a1 >> (r_a0 & 31));
-	r_v0 = (uint32_t)(r_v0 + r_a1);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t neg_point_pos;
+	uint32_t frac_mask;
+	uint32_t first_integer, second_integer;
+	uint32_t first_fraction, second_fraction;
+	uint32_t integer_product, fraction_product;
+	uint32_t cross_low, cross_high, cross_pair_low;
+
+	neg_point_pos = 0u - point_pos;
+	frac_mask = 0xffffffffu;
+	frac_mask >>= neg_point_pos & 31;
+	first_integer = first >> (point_pos & 31);
+	second_integer = second >> (point_pos & 31);
+	first_fraction = frac_mask & first;
+	integer_product = first_integer * second_integer;
+	{
+		int64_t p = (int64_t)(int32_t)first_fraction * (int32_t)second_integer;
+
+		cross_pair_low = (uint32_t)p;
+		cross_high = (uint32_t)((uint64_t)p >> 32);
+	}
+	second_fraction = frac_mask & second;
+	{
+		int64_t p = (int64_t)(((uint64_t)cross_high << 32) | cross_pair_low) +
+			    (int64_t)(int32_t)first_integer * (int32_t)second_fraction;
+
+		cross_pair_low = (uint32_t)p;
+		cross_high = (uint32_t)((uint64_t)p >> 32);
+	}
+	integer_product <<= point_pos & 31;
+	cross_low = cross_pair_low;
+	fraction_product = first_fraction * second_fraction;
+	integer_product = cross_low + integer_product;
+	fraction_product >>= point_pos & 31;
+	integer_product += fraction_product;
+
+	return ((uint64_t)frac_mask << 32) | integer_product;
 }
 
 static noinline uint64_t LD_tisp_math_exp2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
