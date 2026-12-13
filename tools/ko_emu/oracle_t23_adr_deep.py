@@ -13,16 +13,18 @@ both blobs, the tparams slice, the call log, v0.  Coverage: share of the vendor 
 --bin FILE: the tparams slice from the day bank of a real T23 tuning bin (--perturb: share of random words), --redraw:
 re-draw probability of the prep image words.  States where a stock subsection bin index leaves the 512 bins are counted
 as "clamp" (our #1391 guard, beyond vendor) and not compared; states whose prep init stopped count as "prep-stop".
-Debug (env): ORACLE_TRACE=1 (stop pc per side), TRACE_FN=f,g (log callee entries + returns), WATCH=data:0x2d60,..
-(log stores to blob words).  Note (openimp #539, 2026-12-13): memory-write hooks (WATCH) change which states differ,
-so treat WATCH results as hints only.
+Debug (env): ORACLE_TRACE=1 (stop pc per side), TRACE_FN=f,g (log callee entries + returns; return hooks can break our side),
+DUMPW=data:0x2d54:9 (print blob words per state and side), PRINT_FN=f,g (callee entry arguments + blob words that
+differ at its entry).  WATCH is refused: memory-write hooks make Unicorn 2.1 re-execute delay-slot stores (#1429).
+Domains (counted, not compared): div0 (a vendor div / divu by zero ran, undefined result, #1429), clamp (#1391),
+both-stop, max_insns, prep-stop (incl. a prep that reached the instruction cap: emu_start(count=) ends silently).
 Nothing of the vendor module is stored here.
 """
 import argparse, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ko_emu import KoEmu
 from unicorn import UC_HOOK_CODE
-from unicorn.mips_const import (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3, UC_MIPS_REG_PC,
+from unicorn.mips_const import (UC_MIPS_REG_0, UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3, UC_MIPS_REG_PC,
                                 UC_MIPS_REG_RA, UC_MIPS_REG_V0, UC_MIPS_REG_V1, UC_MIPS_REG_SP, UC_MIPS_REG_FP)
 
 RANGES = (("data", 0x2c120, 28064, "oemd_blob_data_2c120"), ("bss", 0x10a30, 19216, "oemd_blob_bss_10a30"))
@@ -38,8 +40,9 @@ ADR_NOW = [("data", now, [(("data" if lin >= 0x2c120 else "bss"), lin), ("bss", 
     (0x2eea0, 0x13d94, 0x13b98), (0x2ee9c, 0x13d70, 0x13b74), (0x2ee98, 0x13d4c, 0x13b50))]    # ADR *_now: linear / WDR table
 FUNCS = {
     "tiziano_adr_init": (["rnd", "mode"], (0x26800, 0x1600), ADR_NOW, [("tp", 0x278fc), ("bss", 0x13e90)]),   # tool ctl[0], adr_wdr_en
-    "tiziano_adr_algorithm": ([], (0x26800, 0x1600), [], [("tp", 0x278fc)]),
+    "tiziano_adr_algorithm": ([], (0x26800, 0x1600), [], [("tp", 0x278fc), ("tp", 0x27908)]),   # tool ctl[0], ctl[3] (ctc kneepoints)
     "tisp_defog_soft_process": ([], (0x26800, 0x1600), [], []),
+    "tiziano_adr_5x5_param": ([], (0x26800, 0x1600), [], []),
     "tiziano_defog_init": (["rnd", "mode"], (0x26800, 0x1600), [("data", 0x2f8b0, [("data", 0x32cbc), ("bss", 0x154d0)]),
                                                                 ("data", 0x2f8b4, [("data", 0x32d60), ("bss", 0x13f00)])], []),
 }
@@ -50,7 +53,7 @@ NOCMP = ("system_irq_func_set", "tisp_event_set_cb")
 # FUNC -> prep: state = module image after the real init (prep FUNC with a sensor mode, both sides), then every
 # non-pointer word of both blobs re-drawn with probability 1/2 (pointer words kept: a word that normalises to a blob /
 # heap / code address on either side)
-PREP = {"tiziano_adr_algorithm": "tiziano_adr_init", "Tiziano_adr_fpga": "tiziano_adr_init",
+PREP = {"tiziano_adr_algorithm": "tiziano_adr_init", "tiziano_adr_5x5_param": "tiziano_adr_init", "Tiziano_adr_fpga": "tiziano_adr_init",
         "tisp_defog_soft_process": "tiziano_defog_init", "tiziano_defog_algorithm": "tiziano_defog_init"}
 TRAPS = ("system_reg_write", "system_reg_read", "tisp_event_set_cb", "tisp_event_push", "system_irq_func_set",
          "private_dma_cache_sync", "isp_printf")
@@ -156,6 +159,17 @@ for _pc, _rg in ((0x2a780, UC_MIPS_REG_V0), (0x2a8b8, UC_MIPS_REG_V0), (0x2aa1c,
         d = (V.get_reg(_rg) - bins) & 0xffffffff
         if d >= 512 * 4: OOB[0] = True
     V.uc.hook_add(UC_HOOK_CODE, _bin, None, _vt + _pc, _vt + _pc)
+# openimp #1429: a vendor div / divu by zero has no defined result (MIPS: LO/HI unpredictable; Unicorn gives x / 1, the
+# hardware something else); every div / divu of the vendor .text flags a zero divisor, such a state is counted as "div0"
+# and not compared (same rule as diff_ae_leaf.py)
+DIV0 = [False]
+_tx = V.elf.get_section_by_name(".text").data()
+for _i in range(0, len(_tx), 4):
+    _w = struct.unpack_from("<I", _tx, _i)[0]
+    if _w >> 26 == 0 and (_w & 0x3f) in (0x1a, 0x1b) and (_w >> 6) & 0x3ff == 0:      # div / divu rs, rt
+        def _d0(uc, ad, sz, ud, _rt=(_w >> 16) & 31):
+            if _rt == 0 or V.uc.reg_read(UC_MIPS_REG_0 + _rt) == 0: DIV0[0] = True
+        V.uc.hook_add(UC_HOOK_CODE, _d0, None, _vt + _i, _vt + _i)
 if os.environ.get("TRACE_FN"):     # log the entry of these callees (a0..a3, o32 stack words 4..8, normalised) on both sides
     for _fn in os.environ["TRACE_FN"].split(","):
         for e in (V, O):
@@ -175,15 +189,22 @@ if os.environ.get("TRACE_FN"):     # log the entry of these callees (a0..a3, o32
                     e.uc.hook_del(hd[0])
                 hd.append(e.uc.hook_add(UC_HOOK_CODE, _ret, None, ra, ra))
             ad = e.symaddr[_fn if e is V else "LD_" + _fn]; e.uc.hook_add(UC_HOOK_CODE, _ent, None, ad, ad)
-if os.environ.get("WATCH"):       # WATCH=data:0x2d60,...: log every store to these blob words (function, value) on both sides
-    from unicorn import UC_HOOK_MEM_WRITE
-    for _w in os.environ["WATCH"].split(","):
-        _r, _o = _w.split(":"); _o = int(_o, 0)
+SNAP = {}
+if os.environ.get("PRINT_FN"):     # print the entry a0..a3 + o32 stack words 4..7 of these callees (stdout only, not compared)
+    for _fn in os.environ["PRINT_FN"].split(","):
         for e in (V, O):
-            def _st(uc, acc, ad, sz, val, ud, e=e, _w=_w):
-                pc = e.get_reg(UC_MIPS_REG_PC); fa = max((x for x in CODE[id(e)] if x <= pc), default=0)
-                LOG[id(e)].append(("W" + _w, CODE[id(e)].get(fa, "?"), val & 0xffffffff))
-            ad = base[id(e)][_r] + _o; e.uc.hook_add(UC_HOOK_MEM_WRITE, _st, None, ad, ad + 3)
+            def _pe(uc, ad, sz, ud, e=e, _fn=_fn):
+                g = [e.get_reg(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)]
+                sp = e.get_reg(UC_MIPS_REG_SP); fr = sp if e is V else struct.unpack("<I", e.read(sp + 16, 4))[0]
+                print("F %s %s %s" % (_fn, "VO"[e is O], [norm(e, x) for x in g + list(struct.unpack("<4I", e.read(fr + 16, 16)))]), flush=True)
+                SNAP[id(e)] = {r: struct.unpack("<%dI" % (size[r] // 4), e.read(base[id(e)][r], size[r])) for r in size}
+                if id(V) in SNAP and id(O) in SNAP:      # both sides reached FUNC: blob words that differ at its entry
+                    d_ = ["%s+%#x %s/%s" % (r, 4 * i, norm(V, x), norm(O, y)) for r in size for i, (x, y) in
+                          enumerate(zip(SNAP[id(V)][r], SNAP[id(O)][r])) if x != y and norm(V, x) != norm(O, y)]
+                    print("F %s entry: %d words differ: %s" % (_fn, len(d_), "; ".join(d_[:12])), flush=True); SNAP.clear()
+            e.uc.hook_add(UC_HOOK_CODE, _pe, None, e.symaddr[_fn if e is V else "LD_" + _fn], e.symaddr[_fn if e is V else "LD_" + _fn])
+if os.environ.get("WATCH"):       # removed (openimp #1429): a UC_HOOK_MEM_WRITE makes Unicorn 2.1 re-execute stores in
+    sys.exit("oracle: WATCH is gone - memory-write hooks re-execute delay-slot stores (#1429); use DUMPW / PRINT_FN")   # delay slots
 SEEN = set()
 V.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: SEEN.add(ad), None, FN[id(V)], FN[id(V)] + VSIZE - 1)
 stk = O.alloc(64, bytes(64))
@@ -217,13 +238,14 @@ for n in range(a.n):
         v = (0, 1, nx())[(n // 4 + k) % 3]
         if r == "tp": tpi[(off - TPS[0]) // 4] = v
         else: img[r][(off - ROFF[r]) // 4] = v
+    DIV0[0] = False
     if a.func in PREP:
         pa = [nx()] + list(MODES[n % len(MODES)]); pim = {}; PSTOP = [False]
         for e in (V, O):
             for r in size: e.write(base[id(e)][r], struct.pack("<%dI" % (size[r] // 4), *INIT[id(e)][r]))
             e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi)); e.heap_ptr = MARK[id(e)]
             pr = e.call(PREP[a.func], *pa) if e is V else e.call("LD_" + PREP[a.func], *(pa + [0]), stack_args=(stk,))
-            if pr.stop: PSTOP[0] = True
+            if pr.stop or pr.insns >= e.max_insns: PSTOP[0] = True      # emu_start(count=) ends silently at the cap (#1429)
             pim[id(e)] = {r: list(struct.unpack("<%dI" % (size[r] // 4), e.read(base[id(e)][r], size[r]))) for r in size}
         for r in size:
             for i in range(size[r] // 4):
@@ -250,6 +272,9 @@ for n in range(a.n):
         LOG[id(e)] = [x for x in LOG[id(e)] if x[0] not in NOCMP]
         v0n = norm(e, r_.v0)
         res.append((r_.stop or ("max_insns" if r_.insns >= e.max_insns else None), out, tpo, list(LOG[id(e)]), v0n)); IM[id(e)] = im
+        if os.environ.get("DUMPW"):      # DUMPW=data:0x2d54:9: print these blob words per state and side
+            _r, _o, _k = os.environ["DUMPW"].split(":"); _o = int(_o, 0) // 4
+            print("dump %d %s %s" % (n, "VO"[e is O], " ".join("%x" % out[_r][_o + i][0] for i in range(int(_k)))), flush=True)
         if os.environ.get("ORACLE_TRACE"):
             pc = e.get_reg(UC_MIPS_REG_PC); fa = max((x for x in CODE[id(e)] if x <= pc), default=0)
             print("case %d %s: %d insns, stop %s, %d calls, pc %s+%#x" % (n, "VO"[e is O], r_.insns, r_.stop, len(LOG[id(e)]),
@@ -259,8 +284,12 @@ for n in range(a.n):
         if res[k][0] is not None: stops["%s:%s" % ("VO"[k], res[k][0])] = stops.get("%s:%s" % ("VO"[k], res[k][0]), 0) + 1
     if a.func in PREP and PSTOP[0]:
         cv["prep-stop"] = cv.get("prep-stop", 0) + 1; continue  # the prep init did not finish on one side: states differ
+    if DIV0[0]:
+        cv["div0"] = cv.get("div0", 0) + 1; continue      # vendor divided by zero (prep or FUNC): undefined, not compared
     if OOB[0]:
         cv["clamp"] = cv.get("clamp", 0) + 1; continue      # stock bin index out of range: #1391 clamp domain
+    if res[0][0] is not None and res[1][0] is not None and "max_insns" not in (res[0][0], res[1][0]):
+        cv["both-stop"] = cv.get("both-stop", 0) + 1; continue     # both sides fault (random pointer word): counted, not compared
     if "max_insns" in (res[0][0], res[1][0]):
         cv["max_insns"] = cv.get("max_insns", 0) + 1; continue     # runaway loop on random tables: not compared, counted
     weq = all(x[0] == y[0] or x[1] == y[1] for r in size for x, y in zip(res[0][1][r], res[1][1][r]))
@@ -277,7 +306,15 @@ for n in range(a.n):
                   n, ["%x" % x for x in args], res[0][0], res[1][0], len(lv), len(lo), j, lv[j] if j < len(lv) else "-",
                   lo[j] if j < len(lo) else "-", res[0][4], res[1][4], len(d), "; ".join(d[:6])))
 miss = sorted(set(range(FN[id(V)], FN[id(V)] + VSIZE, 4)) - SEEN)
+if os.environ.get("COVMAP"):      # never-run vendor ranges (module .text offsets)
+    _o = V.symaddr[a.func] - V.secbase[secidx[".text"]] - FN[id(V)]; _rr = []
+    for x in miss:
+        if _rr and x == _rr[-1][1] + 4: _rr[-1][1] = x
+        else: _rr.append([x, x])
+    print("never run:", " ".join("%x-%x" % (b + _o, c + _o) for b, c in _rr))
 print("oracle_t23_adr_deep %s: %d cases, %d mismatches; vendor insns run %d/%d; never run: %s; coverage %s; stops %s" % (
       a.func, a.n, bad, len(SEEN), VSIZE // 4, " ".join("%x" % (x - FN[id(V)] + V.symaddr[a.func] - V.secbase[secidx[".text"]]) for x in miss[:10]) or "-",
       " ".join("%s:%d" % kv for kv in sorted(cv.items())), stops or "-"))
+if os.environ.get("COVOUT"):      # executed vendor instruction addresses (module .text offsets), for merging shards
+    open(os.environ["COVOUT"], "w").write("".join("%x\n" % (x - V.secbase[secidx[".text"]]) for x in sorted(SEEN)))
 sys.exit(1 if bad else 0)
