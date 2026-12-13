@@ -19706,7 +19706,7 @@ static long regtrace_tx_isp_sensor_register_ioctl(unsigned long arg)
             sizeof(board_info.type));
     board_info.addr = sensor_info.i2c.addr;
     /* #1430: another sensor (type/address/adapter) gets its own client like the OEM; the old one goes
-     * first (one sensor per vinum here), never under a running stream. */
+     * first (one sensor per vinum here), never under a running stream: beyond vendor (user OK 2026-12-13). */
     if (regtrace_sensor_client &&
         !regtrace_t40_sensor_client_is(regtrace_sensor_client, board_info.type, board_info.addr,
                                        sensor_info.i2c.i2c_adapter_id)) {

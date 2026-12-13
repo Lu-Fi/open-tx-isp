@@ -1067,3 +1067,21 @@ format: `Antiflicker : %s freq: %d` and `Antiflicker nodes: %d: step : ` + `%d. 
 `tisp_get_antiflicker_step`). Device 2026-12-05 Eufy T40XP, runtime ko: `Antiflicker : normal freq: 50`,
 `Antiflicker nodes: 5: step : 450. 900. 1350. 1800. 2250.` (the mains-locked ladder of #494).
 Guard: `tests/check_t40_isp_info_1218.sh`.
+
+## Not ported: IMP_ISP_Bypass_Bind (openimp #1431)
+
+IMP_ISP_Bypass_Bind on T40: return value only, no effect (openimp #1431). The bypass ioctl
+(0xc0045431) stores the per-channel bypass bytes at core +0x534 + ch * 4 like the vendor, but the
+hand-written set_fmt path never reads them and never sends PIPO 0x3000009, so a bypass channel stays a
+normal ISP channel (no VIC MDMA frames). Vendor flow for a later port (tx-isp-t40.ko e64d88e9):
+`ispcore_pad_event_handle` 0x88888 event 0x3000002 fills the 0x30-byte pipe request at core +0x3e4 +
+ch * 0x30 and sends 0x3000009; `vic_core_ops_ioctl` -> `tx_isp_subdev_pipo` (present here) installs
+`ispvic_frame_channel_qbuf/_clearbuf/_s_stream`; missing are the sender, the framechan bypass
+branches and the VIC MDMA channel completion. Default streams do not use this path (vendor neither).
+
+## Sensor i2c client lifetime (openimp #1430)
+
+The sensor i2c client follows the vendor `subdev_sensor_ops_ioctl` (0x181d0): RELEASE_SENSOR
+0x80645406 unregisters it, a failed register unregisters it, the same sensor reuses it. Beyond vendor
+(user OK 2026-12-13, docs/BEYOND_VENDOR.md): another sensor replaces the one client, refused while a
+stream runs.
