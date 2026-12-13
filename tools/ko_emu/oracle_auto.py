@@ -57,7 +57,7 @@ def one(a, f, obj, wd):
         rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'gen', '--ko', a.ko, '--obj', obj, '--src', f['src'], '--func', fn,
                       '--line', str(line), '--out', sp])
     if rc:
-        return [fn, 'UNGEN', 0, 0, 0, 0, '-', out.strip().replace('\t', ' ')[:160]]
+        return [fn, 'UNGEN', 0, 0, 0, 0, '-', ' '.join(out.split())[:200]]     # one line (a traceback kept its newlines)
     spec = open(sp).read()
     rc, out = run_oracle(a, obj, sp, a.n)
     m = re.search(r'coverage \S+: (\d+)/(\d+) branch directions', out); c = (m.group(2), m.group(1), '0', '0') if m else ('0', '0', '0', '0')   # (directions, seen)
@@ -66,9 +66,30 @@ def one(a, f, obj, wd):
     if rc != 0:
         first = next((x for x in out.split('\n') if x.startswith('MISMATCH') or 'error' in x), out.strip()[-160:])
         return [fn, 'DEVIATION' if rc == 1 else 'UNGEN', cases.group(1) if cases else 0, c[0], c[1], c[2], '-',
-                ('%s/%s mismatches; ' % (cases.group(2), cases.group(1)) if cases else '') + first[:200]]
+                ' '.join((('%s/%s mismatches; ' % (cases.group(2), cases.group(1)) if cases else '') + first[:200]).split())]
     empty = spec.split('\n')[0].split()[2] == 'none' and 'buf:' not in spec and 'CALLS' not in spec and 'GLOBAL' not in spec and 'REGWIN' not in spec
     return [fn, 'EQUAL', cases.group(1), c[0], c[1], c[2], '0/0', ('empty compare' if empty else '') + (' faults=%d' % fl if fl else '')]
+
+
+def select_rows(rows, machine, all_, only):
+    """inventory rows to run: never 'machine' (lifted) ones unless --machine; readable (or all with --all); --only limits"""
+    return [r for r in rows if (machine or r['status'] != 'machine') and (all_ or r['status'] == 'readable' or r['function'] in only)
+            and (not only or r['function'] in only)]
+
+
+def weak_lifted(r):
+    """why a PROVEN result row of a lifted function misses the bar (None = it passes): branch directions seen >= 50 %,
+    non-faulting cases >= 50 %, dead mutants >= half"""
+    tot, seen, cases = int(r[3] or 0), int(r[4] or 0), int(r[2] or 0)
+    d, n = (int(x) for x in str(r[6]).split('/')) if '/' in str(r[6]) else (0, 0)
+    fm = re.search(r'faults=(\d+)', str(r[7])); fl = int(fm.group(1)) if fm else 0
+    if tot and seen * 2 < tot:
+        return 'coverage %d/%d' % (seen, tot)
+    if cases and fl * 2 > cases:
+        return 'faults %d/%d' % (fl, cases)
+    if n and d * 2 < n:
+        return 'mutants %d/%d' % (d, n)
+    return None
 
 
 def main():
@@ -97,7 +118,7 @@ def main():
         rg = def_range(stext, r['function'], int(r['line']))     # (never a prototype line, openimp #1291)
         return dict(r, line=str(rg[0] + 1), lines=str(rg[1] - rg[0] + 1)) if rg else r
     rows = [fixline(r) for r in rows]
-    rows = [dict(r, src=src) for r in rows if ((a.machine or r['status'] != 'machine') and (a.all or r['status'] == 'readable' or r['function'] in only)) and (not only or r['function'] in only)]
+    rows = [dict(r, src=src) for r in select_rows(rows, a.machine, a.all, only)]
     obj = build_obj(a, a.tree, a.work, a.unit); wd = '%s/%s.specs' % (a.work, a.unit); os.makedirs(wd, exist_ok=True)
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         res = {r[0]: r for r in ex.map(lambda f: one(a, f, obj, wd), rows)}
@@ -240,6 +261,20 @@ def main():
             # byte flag packed at the wrong end of its word), not a proof
             if a.hand and r[1] == 'PROVEN' and str(r[3]).isdigit() and str(r[4]).isdigit() and int(r[4]) * 4 < int(r[3]):
                 r[1] = 'WEAK'; r[7] = (r[7] + ' low-coverage').strip()
+    # lifted (status machine) functions (Fable review 2026-12-13, #1291): equality plus one dead mutant is not enough for
+    # code nobody has read; PROVEN needs >= 50 % of the vendor branch directions seen, >= 50 % non-faulting cases and at
+    # least half of the mutants dead, else WEAK
+    for r in res.values():
+        if r[1] == 'PROVEN' and not r[7].startswith('via callers') and byname.get(r[0], {}).get('status') == 'machine':
+            why = weak_lifted(r)
+            if why:
+                r[1] = 'WEAK'; r[7] = (r[7] + ' lifted bar: %s: not booked' % why).strip()
+    # 'via callers' credit only from a killer caller that is PROVEN itself (after every bar above)
+    for r in res.values():
+        if r[1] == 'PROVEN' and r[7].startswith('via callers'):
+            ks = re.match(r'via callers (\S+)', r[7]).group(1).split(',')
+            if not any(res.get(k, [0, ''])[1] == 'PROVEN' for k in ks):
+                r[1] = 'WEAK'; r[7] += ' (no killer caller is PROVEN): not booked'
     with open('%s/%s.result.tsv' % (a.work, a.unit), 'w') as fh:
         for r in res.values():
             fh.write('\t'.join(str(x) for x in r) + '\n')
