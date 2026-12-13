@@ -127,6 +127,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-13: `make -C tests check-par` (parallel check)
 
 - New target runs the same tests/targets/summary as `check` with `CHECK_JOBS` (default 8) at a time; per-item output is printed in `check` order; `SERIAL_TESTS` runs afterwards one by one. `check` unchanged. See `tests/README.check-par.md`.
+## 2026-12-13: T40 old lifted ADR path removed, `t40_adr_on` and `enable_adr_process_work` gone (openimp #539, #1407, #1375)
+
+- The readable C ADR in `tx_isp_t40_adr.h` is the only ADR path. Module parameters `t40_adr_on` (default 1) and `enable_adr_process_work` (default 0) are removed; block init runs `t40_adr_init` whenever `t40_gates_oem_offset=1`. The lifted ADR chain that only the old branch reached is deleted (25 functions, -3946 lines): `tisp_adr_main_init` (+ kernel-tree port helpers), `tiziano_adr_main_interrupt_static`, `tisp_adr_main_process` with `tiziano_adr_algorithm`, `Tiziano_adr_fpga`, `func_map_y_filter(_sp)`, `tiziano_adr_{stat_calc,ev_func,tgain_func,read_data}` and their ADR-only helpers; the `adr_work=` field of the debug proc line is gone. Kept: `tisp_adr_param_array_set` (live tuning path) and `tiziano_adr_hardpars_ctl`.
+- Size (Kbuild flags): text 653152 -> 635937, data 122069 -> 120101, bss 427312 -> 410736; no new undefined symbol.
+
 ## 2026-12-12: T40 object oracles run in check-oracles (openimp #539)
 
 - tests: the 7 Unicorn oracles on the T40 object of the tree (t40_oob_1375, t40_set_fps_1365, t40_bcsh_ev_1383, t40_bcsh_transit, t40_s_ctrl, t40_ae_refresh, t40_g_ctrl) are part of `make check-oracles` (strict: a SKIP fails). With `T40_KBUILD_CMD` (the `.tx_isp_t40_recovered.o.cmd` of a thingino T40 build, relocated copies work) check-oracles builds the inputs from this tree with `tests/t40_recovered_o.sh`: `T40_RECOVERED_O` (plain Kbuild flags) and `T40_RECOVERED_NOINL_O` (plus -fno-inline / no IPA propagation, now the input of the two dispatcher oracles; the leaf oracles need the plain object). Run on fa390469d against vendor e64d88e9: 7 of 7 ran and passed (default N).

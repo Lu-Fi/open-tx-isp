@@ -1478,9 +1478,6 @@ static void t40_adr_ev_func(struct t40_adr_ctx *c)
 
 /* ---- driver hooks ---- */
 
-static bool regtrace_t40_adr_on = true;
-module_param_named(t40_adr_on, regtrace_t40_adr_on, bool, 0644);
-MODULE_PARM_DESC(t40_adr_on, "1 (with t40_gates_oem_offset=1) runs the ADR chain and clears TOP bit 7 after a successful init (default 1)");
 static bool regtrace_t40_adr_active T40C2;
 static unsigned int t40_adr_blocked T40C2;	/* forced statistics fan-out calls not run (ADR runs on its own bit 9) */
 t40_bringup_param_named(adr_forced_blocked, t40_adr_blocked, uint, 0444);
