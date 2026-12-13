@@ -71402,126 +71402,133 @@ int32_t tisp_dpc_noref_reg_cfg(int32_t arg1)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000437b4 origin=model_output original=tisp_dpc_ref_reg_cfg */
-int32_t tisp_dpc_ref_reg_cfg(int32_t arg1)
+static inline __attribute__((always_inline)) uint32_t dpc_ref_rd32(const void *base, uint32_t off)
 {
-    uint32_t *s0;
-    void *s3;
-    void *s4;
-    int32_t *s1;
-    uint32_t *v1;
-    uint32_t a1_5;
-    uint32_t *v1_1;
-    uint32_t a0_3;
-    uint32_t *a1_7;
-    uint32_t *a2;
-    uint32_t v0_11;
-    uint32_t v0_19;
-    uint32_t *v1_4;
-    uint32_t v1_5;
-    uint32_t v1_6;
-    uint32_t *v1_7;
-    uint32_t v1_8;
-    uint32_t v1_9;
-    void *v1_10;
+    return *(const uint32_t *)((const char *)base + off);
+}
 
-    /* Initialize pointers based on arg1 */
-    if (arg1 == 0) {
-        s0 = (uint32_t *)data_a8654;
-        s3 = (void *)data_a8664;
-        s4 = (void *)data_a865c;
+/* OEM: tisp_dpc_ref_reg_cfg */
+int32_t tisp_dpc_ref_reg_cfg(int32_t vinum)
+{
+    const unsigned char *cfg;
+    const unsigned char *view_a;
+    const unsigned char *view_b;
+    uint32_t reg_base;
+    uint32_t lim;
+    uint32_t mode;
+    /* Pointer-typed on purpose: keeps the compiled 0..3 lookup tables as word tables (SAME). */
+    void *p_ge3;
+    uint32_t ge2;
+    void *p_eq3;
+    void *p_ge1;
+    uint32_t ge1;
+    uint32_t ge3;
+    uint32_t eq3;
+    uint32_t ctrl;
+    const unsigned char *bytes;
+
+    if (vinum == 0) {
+        cfg = data_a8654;
+        view_a = data_a8664;
+        view_b = data_a865c;
     } else {
-        s0 = (uint32_t *)data_a8650;
-        s3 = (void *)data_a8660;
-        s4 = (void *)data_a8658;
+        cfg = data_a8650;
+        view_a = data_a8660;
+        view_b = data_a8658;
     }
 
-    /* First system register operations */
-    _setLeftPart32(s0[2]);
-    s1 = (arg1 + 0x70) << 8;
-    system_reg_write(s1 + 0x38, _setRightPart32(s0[2]));
-    
-    v1 = *(uint32_t *)((char *)s3 + 0x18);
-    system_reg_write((uintptr_t)s1 + 0x1c, ((*(uint32_t *)((uintptr_t)s0 + 0xa) - (uintptr_t)v1) << 0x10) | (s0[2] - (uintptr_t)v1));
-    
-    a1_5 = *(uint8_t *)((char *)s0 + 0xc);
-    
-    /* Complex conditional logic based on a1_5 */
-    if (a1_5 == 0) {
-        a1_7 = 0;
-        v1_1 = 0;
-        a0_3 = 0;
-        a2 = 0;
+    reg_base = ((uint32_t)vinum + 0x70) << 8;
+
+    system_reg_write(reg_base + 0xe0, dpc_ref_rd32(cfg, 8));
+
+    lim = dpc_ref_rd32(view_a, 0x18);
+    system_reg_write(reg_base + 0x1c,
+                     ((dpc_ref_rd32(cfg, 0xa) - lim) << 0x10) | (dpc_ref_rd32(cfg, 8) - lim));
+
+    mode = cfg[0xc];
+
+    if (mode == 0) {
+        p_eq3 = NULL;
+        p_ge3 = NULL;
+        ge2 = 0;
+        p_ge1 = NULL;
     } else {
-        if (a1_5 == 1) {
-            a1_7 = 0;
-            v1_1 = 0;
-            a0_3 = 0;
+        if (mode == 1) {
+            p_eq3 = NULL;
+            p_ge3 = NULL;
+            ge2 = 0;
         } else {
-            if (a1_5 == 2) {
-                a1_7 = 0;
-                v1_1 = 0;
+            if (mode == 2) {
+                p_eq3 = NULL;
+                p_ge3 = NULL;
             } else {
-                a1_7 = ((a1_5 ^ 3) < 1) ? 1 : 0;
-                v1_1 = 1;
+                p_eq3 = (void *)(uintptr_t)(mode == 3 ? 1 : 0);
+                p_ge3 = (void *)1;
             }
-            a0_3 = 1;
+            ge2 = 1;
         }
-        a2 = 1;
+        p_ge1 = (void *)1;
     }
 
-    /* Build v0_11 and v0_19 bit fields */
-    v0_11 = (a0_3 << 1) | ((uintptr_t)v1_1 << 2) | (uintptr_t)a2 | ((uintptr_t)a1_7 << 3) | (a0_3 << 4) | ((uintptr_t)v1_1 << 5) | ((uintptr_t)a1_7 << 6) | ((uintptr_t)v1_1 << 8) | ((uintptr_t)a1_7 << 9);
-    v0_19 = v0_11 | ((uintptr_t)a1_7 << 0xc) | ((uintptr_t)a2 << 0x10) | (a0_3 << 0x11) | ((uintptr_t)v1_1 << 0x12) | ((uintptr_t)a1_7 << 0x13) | (a0_3 << 0x14) | ((uintptr_t)v1_1 << 0x15) | ((uintptr_t)a1_7 << 0x16);
-    
-    system_reg_write((uintptr_t)s1 + 0xc, v0_19 | ((uintptr_t)v1_1 << 0x18) | ((uintptr_t)a1_7 << 0x19) | ((uintptr_t)a1_7 << 0x1c));
-    system_reg_write((uintptr_t)s1 + 0x3c, (*(uint32_t *)((uintptr_t)s0 + 0xe) << 0x10) | s0[4]);
-    
-    v1_4 = *(uint32_t *)((char *)s3 + 0x1a);
-    system_reg_write((uintptr_t)s1 + 0x20, ((*(uint32_t *)((uintptr_t)s0 + 0xe) - (uintptr_t)v1_4) << 0x10) | (s0[4] - (uintptr_t)v1_4));
-    
-    _setLeftPart32(*(uint32_t *)((char *)s0 + 0x12));
-    system_reg_write(s1 + 0x40, _setRightPart32(*(uint32_t *)((char *)s0 + 0x12)));
-    
-    v1_5 = *(uint32_t *)((char *)s3 + 0x1a);
-    system_reg_write((uintptr_t)s1 + 0x24, ((s0[5] - v1_5) << 0x10) | (*(uint32_t *)((uintptr_t)s0 + 0x12) - v1_5));
-    
-    _setLeftPart32(*(uint32_t *)((char *)s0 + 0x16));
-    system_reg_write(s1 + 0x44, _setRightPart32(*(uint32_t *)((char *)s0 + 0x16)));
-    
-    v1_6 = *(uint32_t *)((char *)s3 + 0x1a);
-    system_reg_write((uintptr_t)s1 + 0x28, ((s0[6] - v1_6) << 0x10) | (*(uint32_t *)((uintptr_t)s0 + 0x16) - v1_6));
-    
-    _setLeftPart32(*(uint32_t *)((char *)s0 + 0x1a));
-    system_reg_write(s1 + 0x48, _setRightPart32(*(uint32_t *)((char *)s0 + 0x1a)));
-    
-    v1_7 = *(uint32_t *)((char *)s3 + 0x1a);
-    system_reg_write((uintptr_t)s1 + 0x2c, ((s0[7] - (uintptr_t)v1_7) << 0x10) | (*(uint32_t *)((uintptr_t)s0 + 0x1a) - (uintptr_t)v1_7));
-    
-    _setLeftPart32(*(uint32_t *)((char *)s0 + 0x1e));
-    system_reg_write(s1 + 0x4c, _setRightPart32(*(uint32_t *)((char *)s0 + 0x1e)));
-    
-    v1_8 = *(uint32_t *)((char *)s3 + 0x1a);
-    system_reg_write((uintptr_t)s1 + 0x30, ((s0[8] - v1_8) << 0x10) | (*(uint32_t *)((uintptr_t)s0 + 0x1e) - v1_8));
-    
-    _setLeftPart32(*(uint32_t *)((char *)s0 + 0x22));
-    system_reg_write(s1 + 0x50, _setRightPart32(*(uint32_t *)((char *)s0 + 0x22)));
-    
-    v1_9 = *(uint32_t *)((char *)s3 + 0x1c);
-    system_reg_write((uintptr_t)s1 + 0x34, ((s0[9] - v1_9) << 0x10) | (*(uint32_t *)((uintptr_t)s0 + 0x22) - v1_9));
-    
-    system_reg_write((uintptr_t)s1 + 0x54, (*(uint32_t *)((uintptr_t)s4 + 8)) | (s0[0xa] << 0x10));
-    
-    v1_10 = *(void **)((char *)s4 + 8);
-    system_reg_write((uintptr_t)s1 + 0x58, (s0[0xa] << 0x10) | (*(uint8_t *)((uintptr_t)v1_10 + 1)) | (*(uint8_t *)((uintptr_t)v1_10 + 2) << 8));
-    
-    _setLeftPart32(*(uint32_t *)((char *)s0 + 0x2a));
-    system_reg_write(s1 + 0x60, _setRightPart32(*(uint32_t *)((char *)s0 + 0x2a)));
-    
-    system_reg_write((uintptr_t)s1 + 0x84, (*(uint16_t *)((uintptr_t)s0 + 6) << 0xc) | (*(uint8_t *)((uintptr_t)s3 + 9) << 0x18) | s0[1]);
-    
-    _setLeftPart32(*s0);
-    return system_reg_write(s1 + 0xa0, _setRightPart32(*s0));
+    ge1 = (uintptr_t)p_ge1;
+    ge3 = (uintptr_t)p_ge3;
+    eq3 = (uintptr_t)p_eq3;
+
+    ctrl = (ge2 << 1) | (ge3 << 2) | ge1 | (eq3 << 3) | (ge2 << 4) | (ge3 << 5) |
+           (eq3 << 6) | (ge3 << 8) | (eq3 << 9);
+    ctrl = ctrl | (eq3 << 0xc) | (ge1 << 0x10) | (ge2 << 0x11) | (ge3 << 0x12) |
+           (eq3 << 0x13) | (ge2 << 0x14) | (ge3 << 0x15) | (eq3 << 0x16);
+    system_reg_write(reg_base + 0xc, ctrl | (ge3 << 0x18) | (eq3 << 0x19) | (eq3 << 0x1c));
+
+    system_reg_write(reg_base + 0x3c, (dpc_ref_rd32(cfg, 0xe) << 0x10) | dpc_ref_rd32(cfg, 0x10));
+
+    lim = dpc_ref_rd32(view_a, 0x1a);
+    system_reg_write(reg_base + 0x20,
+                     ((dpc_ref_rd32(cfg, 0xe) - lim) << 0x10) | (dpc_ref_rd32(cfg, 0x10) - lim));
+
+    system_reg_write(reg_base + 0x100, dpc_ref_rd32(cfg, 0x12));
+
+    lim = dpc_ref_rd32(view_a, 0x1a);
+    system_reg_write(reg_base + 0x24,
+                     ((dpc_ref_rd32(cfg, 0x14) - lim) << 0x10) | (dpc_ref_rd32(cfg, 0x12) - lim));
+
+    system_reg_write(reg_base + 0x110, dpc_ref_rd32(cfg, 0x16));
+
+    lim = dpc_ref_rd32(view_a, 0x1a);
+    system_reg_write(reg_base + 0x28,
+                     ((dpc_ref_rd32(cfg, 0x18) - lim) << 0x10) | (dpc_ref_rd32(cfg, 0x16) - lim));
+
+    system_reg_write(reg_base + 0x120, dpc_ref_rd32(cfg, 0x1a));
+
+    lim = dpc_ref_rd32(view_a, 0x1a);
+    system_reg_write(reg_base + 0x2c,
+                     ((dpc_ref_rd32(cfg, 0x1c) - lim) << 0x10) | (dpc_ref_rd32(cfg, 0x1a) - lim));
+
+    system_reg_write(reg_base + 0x130, dpc_ref_rd32(cfg, 0x1e));
+
+    lim = dpc_ref_rd32(view_a, 0x1a);
+    system_reg_write(reg_base + 0x30,
+                     ((dpc_ref_rd32(cfg, 0x20) - lim) << 0x10) | (dpc_ref_rd32(cfg, 0x1e) - lim));
+
+    system_reg_write(reg_base + 0x140, dpc_ref_rd32(cfg, 0x22));
+
+    lim = dpc_ref_rd32(view_a, 0x1c);
+    system_reg_write(reg_base + 0x34,
+                     ((dpc_ref_rd32(cfg, 0x24) - lim) << 0x10) | (dpc_ref_rd32(cfg, 0x22) - lim));
+
+    system_reg_write(reg_base + 0x54, dpc_ref_rd32(view_b, 8) | (dpc_ref_rd32(cfg, 0x28) << 0x10));
+
+    bytes = *(const unsigned char * const *)(view_b + 8);
+    system_reg_write(reg_base + 0x58,
+                     (dpc_ref_rd32(cfg, 0x28) << 0x10) | bytes[1] | (bytes[2] << 8));
+
+    system_reg_write(reg_base + 0x180, dpc_ref_rd32(cfg, 0x2a));
+
+    system_reg_write(reg_base + 0x84,
+                     (*(const uint16_t *)(cfg + 6) << 0xc) | (view_a[9] << 0x18) |
+                     dpc_ref_rd32(cfg, 4));
+
+    return system_reg_write(reg_base + 0x280, dpc_ref_rd32(cfg, 0));
 }
 
 /* OEM tisp_dpc_reg_trig (ko 0x43b34) */
