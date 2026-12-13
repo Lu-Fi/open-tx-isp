@@ -129,6 +129,36 @@ static noinline void t23_adrlift_slab_free(const void *p)
 #undef kmem_cache_alloc
 #undef kfree
 
+/*
+ * Load-time pointers of the OEM .data blob (openimp #1413).  Stock
+ * tx-isp-t23.ko initialises these 20 words through .rel.data (R_MIPS_32):
+ * the ADR *_now / defog *_now pointers.  The byte image holds only the raw
+ * addends, so they are set here once at module init like the loader does:
+ * {stock word address, target} with the target a stock .data (>= 0x2c120)
+ * or .bss (< 0x2c120) address inside the two blobs.
+ */
+static const uint32_t t23_adrlift_blob_rel[20][2] = {
+	{ 0x2ee98, 0x13d4c }, { 0x2ee9c, 0x13d70 }, { 0x2eea0, 0x13d94 }, { 0x2eea4, 0x13db8 },
+	{ 0x2eea8, 0x13ddc }, { 0x2eeac, 0x13e00 }, { 0x2eeb0, 0x13e24 }, { 0x2eeb4, 0x2eec4 },
+	{ 0x2eeb8, 0x2eef0 }, { 0x2eebc, 0x2ef2c }, { 0x2eec0, 0x2efa0 }, { 0x2f8b0, 0x32cbc },
+	{ 0x2f8b4, 0x32d60 }, { 0x2f8b8, 0x32db4 }, { 0x2f8bc, 0x13f54 }, { 0x2f8c0, 0x13f78 },
+	{ 0x2f8c4, 0x13f9c }, { 0x2f8c8, 0x13fc0 }, { 0x2f8cc, 0x13fe4 }, { 0x2f8d0, 0x14008 },
+};
+
+static noinline __used void t23_adrlift_blob_relocate(void)
+{
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(t23_adrlift_blob_rel); i++) {
+		uint32_t at = t23_adrlift_blob_rel[i][0], to = t23_adrlift_blob_rel[i][1];
+		uint8_t *dst = to >= 0x2c120U ? oemd_blob_data_2c120 + (to - 0x2c120U)
+					      : oemd_blob_bss_10a30 + (to - 0x10a30U);
+
+		*(uint32_t *)(void *)(oemd_blob_data_2c120 + (at - 0x2c120U)) =
+			(uint32_t)(uintptr_t)dst;
+	}
+}
+
 /* ---- runtime (source_adr_oem=1) --------------------------------------- */
 
 static DEFINE_MUTEX(t23_adrlift_mutex);

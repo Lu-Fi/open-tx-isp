@@ -43138,6 +43138,7 @@ int32_t tx_isp_init(void)
     int32_t interface;
     int32_t status;
 
+    t23_adrlift_blob_relocate();	/* OEM .rel.data of the ADR/defog blob (openimp #1413) */
     interface = private_driver_get_interface();
     if (interface != 0) {
         isp_printf(1, "Failed to insmod isp driver!\n", interface);

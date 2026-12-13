@@ -72,18 +72,25 @@ for e, strip in ((V, ""), (O, "LD_")):
 VTXT = {}
 for sy in V.elf.get_section_by_name(".symtab").iter_symbols():
     if sy["st_info"]["type"] == "STT_FUNC" and sy["st_shndx"] == secidx[".text"]: VTXT.setdefault(sy["st_value"], sy.name)
+# our module init runs t23_adrlift_blob_relocate (the OEM .rel.data pointer initializers of the blob, openimp #1413)
+O.call("t23_adrlift_blob_relocate")
 INIT = {id(e): {r: list(struct.unpack("<%dI" % (size[r] // 4), e.read(base[id(e)][r], size[r]))) for r in size} for e in (V, O)}
-# the vendor .data pointer initializers inside the blob (REL relocations): our blob image holds the raw addends there
-# (openimp #1413); the prep state gives ours the real addresses like a correct static initializer
+# every vendor .data pointer initializer inside the blob must hold the matching address of ours (same target region +
+# offset); the vendor side gets its loader-applied values from KoEmu
 from elftools.elf.relocation import RelocationSection
-_rs = V.elf.get_section_by_name(".rel.data"); _st = V.elf.get_section(_rs["sh_link"])
+_rs = V.elf.get_section_by_name(".rel.data"); _st = V.elf.get_section(_rs["sh_link"]); _nrel = 0
+_raw = V.elf.get_section_by_name(".data").data()
 for _r in _rs.iter_relocations():
     _o = _r["r_offset"]
     if not RANGES[0][1] <= _o < RANGES[0][1] + RANGES[0][2]: continue
     _sy = _st.get_symbol(_r["r_info_sym"]); _sh = _sy["st_shndx"]; _sec = V.elf.get_section(_sh).name if isinstance(_sh, int) else ""
-    _t = _sy["st_value"] + (INIT[id(O)]["data"][(_o - RANGES[0][1]) // 4] if _sy["st_info"]["type"] == "STT_SECTION" else 0)
+    _t = _sy["st_value"] + (struct.unpack_from("<I", _raw, _o)[0] if _sy["st_info"]["type"] == "STT_SECTION" else 0)
     _rg = "data" if _sec == ".data" else "bss" if _sec == ".bss" else None
-    if _rg and ROFF[_rg] <= _t < ROFF[_rg] + size[_rg]: INIT[id(O)]["data"][(_o - RANGES[0][1]) // 4] = base[id(O)][_rg] + _t - ROFF[_rg]
+    _want = base[id(O)][_rg] + _t - ROFF[_rg] if _rg and ROFF[_rg] <= _t < ROFF[_rg] + size[_rg] else None
+    _have = INIT[id(O)]["data"][(_o - RANGES[0][1]) // 4]
+    if _want is None or _have != _want:
+        sys.exit("oracle_t23_adr_deep: blob word %#x (.rel.data) holds %#x, want %s (openimp #1413)" % (_o, _have, _want and hex(_want)))
+    _nrel += 1
 def norm(e, w):
     for r in size:
         b = base[id(e)][r]
