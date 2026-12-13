@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""oracle_fncache.py: per-function result cache of oracle_auto.py (openimp #1291, 2026-12-13).
+
+A unit (driver/<soc>/<unit>.c) that changed is re-proven only for the functions whose KEY changed.  The key of a
+function is a hash of
+  - its own normalised definition (comments dropped, whitespace collapsed, the number of '/* asm:' comments kept: the
+    #1294 lost-asm guard reads them),
+  - every top-level item of the unit it reaches transitively by name: the functions it calls or takes the address of,
+    the globals/tables it reads (with their initialisers, whose names are followed too), the macros, types and enums of
+    the unit it uses (#define lines inside function bodies included),
+  - every other preprocessor line of the unit in order (#include, #if/#else/#endif ...: they can change what compiles),
+  - its start line when the body names __LINE__/WARN*/BUG* (line numbers are compiled in),
+  - BASE: tools/ko_emu, driver/common, the non-.c files of driver/<soc> (headers, .inc), the vendor ko, the object
+    flags of this run and the oracle options (see base_key in oracle_auto.py).
+A unit the splitter cannot parse (unbalanced braces) gives no keys: everything is re-run.
+"""
+import hashlib, re
+
+KEYWORDS = set('''auto break case char const continue default do double else enum extern float for goto if inline int long
+register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while _Bool
+__attribute__ __inline __inline__ __volatile__ asm __asm__ typeof __typeof__ noinline notrace'''.split())
+STORAGE = {'static', 'extern', 'const', 'inline', 'volatile', '__inline', '__inline__', 'register', 'noinline', 'notrace'}
+ID = re.compile(r'\b[A-Za-z_]\w*\b')
+# parameter types of file-scope macro statements (module_param(x, uint, 0644)): not names the statement defines
+TYPEWORDS = set('uint ulong ushort bool invbool charp byte short long int u8 u16 u32 u64 s8 s16 s32 s64 hexint'.split())
+# tokens of the normalised text: literals keep their spaces, everything else is whitespace-insensitive
+TOK = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|\w+|[^\s\w]')
+LINEDEP = re.compile(r'__LINE__|\bWARN|\bBUG')
+
+
+def h(s):
+    return hashlib.sha1(s.encode('utf-8', 'replace')).hexdigest()
+
+
+def scrub(text):
+    """(nocom, blank): same length as TEXT; nocom = comments replaced by spaces (newlines kept), blank = also the
+    contents of string and char literals blanked (for structure and identifier scans)"""
+    nc, bl = list(text), list(text); i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == '/' and i + 1 < n and text[i + 1] in '/*':
+            j = text.find('\n', i) if text[i + 1] == '/' else text.find('*/', i + 2)
+            j = n if j < 0 else (j if text[i + 1] == '/' else j + 2)
+            for k in range(i, j):
+                if text[k] != '\n':
+                    nc[k] = bl[k] = ' '
+            i = j
+        elif c in '"\'':
+            j = i + 1
+            while j < n and text[j] != c and text[j] != '\n':
+                j += 2 if text[j] == '\\' else 1
+            for k in range(i + 1, min(j, n)):
+                bl[k] = ' '
+            i = j + 1
+        else:
+            i += 1
+    return ''.join(nc), ''.join(bl)
+
+
+def _header_name(hdr):
+    """function name of a definition header (blank text before its body brace)"""
+    hdr = re.sub(r'__attribute__\s*\(\(.*?\)\)', ' ', hdr, flags=re.S)
+    depth = 0
+    for m in re.finditer(r'[()]|[A-Za-z_]\w*', hdr):
+        t = m.group(0)
+        if t == '(':
+            depth += 1
+        elif t == ')':
+            depth -= 1
+        elif depth == 0:
+            nxt = hdr[m.end():].lstrip()
+            if nxt.startswith('(') and t not in KEYWORDS:
+                return t
+    return None
+
+
+def _strip_groups(s, o, c):
+    out, d = [], 0
+    for ch in s:
+        if ch == o:
+            d += 1
+        elif ch == c:
+            d = max(0, d - 1)
+        elif d == 0:
+            out.append(ch)
+    return ''.join(out)
+
+
+def decl_names(bl):
+    """names a non-function top-level item defines (blank text); empty = unknown"""
+    m = re.match(r'\s*#\s*define\s+([A-Za-z_]\w*)', bl)
+    if m:
+        return {m.group(1)}
+    if bl.lstrip().startswith('#'):
+        return set()
+    names = {m.group(2) for m in re.finditer(r'\b(struct|union|enum)\s+([A-Za-z_]\w*)\s*\{', bl)}
+    for m in re.finditer(r'\benum\b[^{;]*\{([^}]*)\}', bl):
+        names |= {x.group(1) for x in (re.match(r'\s*([A-Za-z_]\w*)', p) for p in m.group(1).split(',')) if x}
+    t = _strip_groups(re.sub(r'__attribute__\s*\(\(.*?\)\)', ' ', bl, flags=re.S), '{', '}').rstrip().rstrip(';')
+    pieces, d, cur = [], 0, ''
+    for ch in t:                       # depth-0 commas separate declarators
+        d += {'(': 1, ')': -1}.get(ch, 0)
+        if ch == ',' and d == 0:
+            pieces.append(cur); cur = ''
+        else:
+            cur += ch
+    pieces.append(cur)
+    for p in pieces:
+        p = p.split('=')[0] if '=' in _strip_groups(p, '(', ')') else p
+        p = _strip_groups(p, '[', ']')
+        fp = re.match(r'[^(]*\(\s*\*\s*([A-Za-z_]\w*)', p)
+        if fp:                          # (*name)(...) / (*name)[..]
+            names.add(fp.group(1)); continue
+        if '(' in p:
+            pre = p[:p.index('(')]
+            words = [w for w in ID.findall(pre) if w not in STORAGE]
+            if len(words) <= 1:         # a macro statement at file scope (DEFINE_MUTEX(x), EXPORT_SYMBOL(f)): all names
+                names |= set(ID.findall(p)[1:]) - KEYWORDS - TYPEWORDS; continue
+            names.add(words[-1]); continue
+        words = [w for w in ID.findall(p) if w not in KEYWORDS]
+        if words:
+            names.add(words[-1])
+    return names - KEYWORDS
+
+
+def split_items(text):
+    """top-level items of a C unit: list of dicts kind ('func'|'decl'|'pp'), name(s), start line, norm text, refs.
+    None when braces/parens do not balance (the caller then re-runs everything)."""
+    nc, bl = scrub(text); n = len(text); items = []; i = 0
+    import bisect
+    nls = [m.start() for m in re.finditer('\n', text)]
+
+    def add(s, e, kind, name=None):
+        b = bl[s:e]; norm = ' '.join(TOK.findall(nc[s:e]))
+        asm = text[s:e].count('/* asm:')
+        it = dict(kind=kind, name=name, line=bisect.bisect_left(nls, s) + 1, norm=norm + (' #asm=%d' % asm if asm else ''),
+                  refs=set(ID.findall(b)) - KEYWORDS, linedep=bool(LINEDEP.search(b)))
+        if kind == 'func':
+            it['defines'] = {name} | set(re.findall(r'#\s*define\s+([A-Za-z_]\w*)', b))
+        elif kind == 'pp':
+            it['defines'] = decl_names(b)
+        else:
+            it['defines'] = decl_names(b)
+        items.append(it)
+    while i < n:
+        while i < n and bl[i].isspace():
+            i += 1
+        if i >= n:
+            break
+        s = i
+        if bl[i] == '#':
+            while True:
+                j = bl.find('\n', i)
+                j = n if j < 0 else j
+                if bl[i:j].rstrip().endswith('\\') and j < n:
+                    i = j + 1; continue
+                break
+            add(s, j, 'pp'); i = j; continue
+        depth = par = 0; brace0 = None; kind = None
+        while i < n:
+            c = bl[i]
+            if c == '(':
+                par += 1
+            elif c == ')':
+                par -= 1
+                if par < 0:
+                    return None
+            elif c == '{':
+                if depth == 0 and brace0 is None:
+                    brace0 = i
+                depth += 1
+            elif c == '}':
+                depth -= 1
+                if depth < 0:
+                    return None
+                if depth == 0 and par == 0:
+                    hdr = bl[s:brace0]
+                    if '=' not in _strip_groups(hdr, '(', ')') and not re.search(r'\b(struct|union|enum)\b[^()]*$', hdr) \
+                            and re.sub(r'__attribute__\s*\(\(.*?\)\)|\b__\w+\b|\bnotrace\b|\bnoinline\b', '', hdr, flags=re.S).rstrip().endswith(')'):
+                        i += 1; kind = 'func'; break
+            elif c == ';' and depth == 0 and par == 0:
+                i += 1; kind = 'decl'; break
+            i += 1
+        if kind is None:                    # trailing text without ';' (a macro line at the end)
+            if depth or par:
+                return None
+            if bl[s:i].strip():
+                add(s, i, 'decl')
+            continue
+        if kind == 'func':
+            add(s, i, 'func', _header_name(bl[s:brace0]))
+        else:
+            add(s, i, 'decl')
+    return items
+
+
+def function_keys(text, base, wanted=None):
+    """{function: key} for every function definition of TEXT (or only WANTED); None when the unit does not parse"""
+    items = split_items(text)
+    if items is None:
+        return None
+    by_name, misc, funcs = {}, [], {}
+    for idx, it in enumerate(items):
+        it['h'] = int(h(it['norm']), 16)
+        if it['kind'] in ('pp', 'decl') and not it['defines']:
+            misc.append('%x' % it['h'])
+        for nm in it['defines']:
+            by_name.setdefault(nm, []).append(idx)
+        if it['kind'] == 'func' and it['name']:
+            funcs.setdefault(it['name'], []).append(idx)
+    mh = h(' '.join(misc))
+    adj = [sorted({y for r in it['refs'] for y in by_name.get(r, ())}) for it in items]
+    reach = _reach(adj)
+    keys = {}
+    for fn, idxs in funcs.items():
+        if wanted is not None and fn not in wanted:
+            continue
+        m = 0
+        for x in idxs:
+            m |= reach[x]
+        tot, x = 0, 0
+        while m:                                  # sum (not xor: equal items must not cancel) of the reached item hashes
+            low = m & -m; b = low.bit_length() - 1; tot += items[b]['h']; m ^= low
+        extra = ' '.join('L%d' % items[x]['line'] for x in idxs if items[x]['linedep'])
+        keys[fn] = h('\n'.join([base, mh, extra, '%x' % tot]))[:20]
+    return keys
+
+
+def _reach(adj):
+    """bitmask of the items reachable from every item (itself included): iterative Tarjan SCC, condensed in reverse
+    topological order"""
+    n = len(adj); index = [None] * n; low = [0] * n; onst = [False] * n; st = []; comp = [None] * n; comps = []; c = 0
+    for root in range(n):
+        if index[root] is not None:
+            continue
+        work = [(root, 0)]
+        while work:
+            v, pi = work.pop()
+            if pi == 0:
+                index[v] = low[v] = c; c += 1; st.append(v); onst[v] = True
+            recurse = False
+            for k in range(pi, len(adj[v])):
+                w = adj[v][k]
+                if index[w] is None:
+                    work.append((v, k + 1)); work.append((w, 0)); recurse = True; break
+                if onst[w]:
+                    low[v] = min(low[v], index[w])
+            if recurse:
+                continue
+            if low[v] == index[v]:
+                mem = []
+                while True:
+                    w = st.pop(); onst[w] = False; comp[w] = len(comps); mem.append(w)
+                    if w == v:
+                        break
+                comps.append(mem)
+            if work:
+                u = work[-1][0]; low[u] = min(low[u], low[v])
+    cm = [0] * len(comps)        # Tarjan emits SCCs in reverse topological order: successors first
+    for ci, mem in enumerate(comps):
+        m = 0
+        for v in mem:
+            m |= 1 << v
+            for w in adj[v]:
+                if comp[w] != ci:
+                    m |= cm[comp[w]]
+        cm[ci] = m
+    return [cm[comp[v]] for v in range(n)]
+
+
+def shift_note(note, delta):
+    """move the 'alive:LINE:' site numbers of a reused row by DELTA lines (the function moved in the unit)"""
+    if not delta:
+        return note
+    return re.sub(r'alive:(\d+):', lambda m: 'alive:%d:' % (int(m.group(1)) + delta), note)
+
+
+def load(path):
+    """cache TSV -> {function: (key, line, runo set, row list)}"""
+    out = {}
+    try:
+        fh = open(path)
+    except OSError:
+        return out
+    for ln in fh:
+        p = ln.rstrip('\n').split('\t')
+        if len(p) < 4 + 8:
+            continue
+        out[p[0]] = (p[1], int(p[2]), set(filter(None, p[3].split(','))), p[4:])
+    return out
+
+
+def save(path, entries):
+    """entries: {function: (key, line, runo set, row list)}; written atomically"""
+    tmp = path + '.new'
+    with open(tmp, 'w') as fh:
+        for fn in sorted(entries):
+            k, line, runo, row = entries[fn]
+            fh.write('\t'.join([fn, k, str(line), ','.join(sorted(runo))] + [str(x) for x in row]) + '\n')
+    import os
+    os.replace(tmp, path)
+
+
+def plan(keys, prev, fns):
+    """functions of FNS to re-run: no key, new, changed key, or a TIMEOUT row; plus, along the previous '# RUN-OURS'
+    edges, the helpers that run inside a re-run spec and the callers whose specs ran a re-run helper (a helper's
+    verdict comes from its callers' specs), to a fixpoint"""
+    rerun = {f for f in fns if keys is None or keys.get(f) is None or f not in prev or prev[f][0] != keys[f]
+             or 'TIMEOUT' in prev[f][3][7]}
+    return close(rerun, {f: prev[f][2] for f in prev}, fns)
+
+
+def close(rerun, runo, fns):
+    rerun = set(rerun); fns = set(fns)
+    while True:
+        add = set()
+        for c, hs in runo.items():
+            if c in rerun:
+                add |= hs & fns
+            elif c in fns and hs & rerun:
+                add.add(c)
+        if add <= rerun:
+            return rerun
+        rerun |= add

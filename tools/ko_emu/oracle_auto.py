@@ -35,7 +35,7 @@ def build_obj(a, tree, work, unit):
         env = dict(os.environ, FILE=unit, WT=tree, WORK=work, MKBASE='1', CPUS=a.cpus)
         rc, out = sh(['bash', a.check_soc, a.soc], env)
         if not rc and os.path.exists(o):
-            print('unit object flags: %s' % (fl or 'plain'))
+            print('unit object flags: %s' % (fl or 'plain')); a.obj_flags = fl or 'plain'
             break
     if rc or not os.path.exists(o):
         print('build failed', unit, out[-400:]); sys.exit(2)
@@ -92,6 +92,36 @@ def weak_lifted(r):
     return None
 
 
+def fn_keys(a, src, rows):
+    """{function: per-function cache key} (oracle_fncache.function_keys) or None when the unit does not parse.  BASE =
+    the oracle tools, driver/common, the non-.c files of driver/<soc>, check-soc.sh, the vendor ko, the object flags of
+    this run and every option that changes a row; per function its inventory status and hand spec"""
+    import hashlib, oracle_fncache as fc
+    hs = hashlib.sha1()
+    files = sorted(os.path.join(HERE, f) for f in os.listdir(HERE) if f.endswith(('.py', '.tsv', '.txt')))
+    for d in ('%s/driver/common' % a.tree,):
+        for root, _ds, fs in os.walk(d):
+            files += sorted(os.path.join(root, f) for f in fs)
+    sd = '%s/driver/%s' % (a.tree, a.soc)
+    files += sorted(os.path.join(sd, f) for f in os.listdir(sd) if not f.endswith('.c') and os.path.isfile(os.path.join(sd, f)))
+    for f in files + [a.check_soc, a.ko]:
+        hs.update(os.path.basename(f).encode()); hs.update(open(f, 'rb').read() if os.path.exists(f) else b'-')
+    hs.update(repr((a.soc, a.unit, a.n, a.mut, a.max_insns, a.machine, a.all, a.keep_static, getattr(a, 'obj_flags', '?'))).encode())
+    base = hs.hexdigest()
+    keys = fc.function_keys(open(src, errors='replace').read(), base, {r['function'] for r in rows})
+    if keys is None:
+        return None
+    out = {}
+    for r in rows:
+        fn = r['function']
+        if fn not in keys:
+            continue
+        hp = '%s/%s.spec' % (a.hand, fn) if a.hand else ''
+        extra = r['status'] + (open(hp).read() if hp and os.path.exists(hp) else '')
+        out[fn] = hashlib.sha1((keys[fn] + extra).encode()).hexdigest()[:20]
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     for k in ('soc', 'unit', 'ko', 'tree', 'inventory', 'work'):
@@ -103,6 +133,11 @@ def main():
     ap.add_argument('--only', default=''); ap.add_argument('--all', action='store_true'); ap.add_argument('--cpus', default='4-15')
     ap.add_argument('--machine', action='store_true', help='also lifted (status machine) functions of the unit .c: prove the '
                     'existing lifted code against the vendor before it is rewritten (openimp #1291)')
+    ap.add_argument('--fncache', default='', help='per-function result cache TSV (oracle_fncache.py): only functions whose '
+                    'key (own body + reached unit items + tools/headers/ko/options) changed are run, the others keep their '
+                    'last complete row; the file is rewritten after a complete run (openimp #1291)')
+    ap.add_argument('--fn-batch', dest='fn_batch', type=int, default=0, help='with --fncache: prove the functions to run '
+                    'in batches of N (cache saved after each batch); 0 = one batch')
     ap.add_argument('--no-keep-static', dest='keep_static', action='store_false', help='plain unit flags (no -fkeep-static-functions)')
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -120,166 +155,216 @@ def main():
     rows = [fixline(r) for r in rows]
     rows = [dict(r, src=src) for r in select_rows(rows, a.machine, a.all, only)]
     obj = build_obj(a, a.tree, a.work, a.unit); wd = '%s/%s.specs' % (a.work, a.unit); os.makedirs(wd, exist_ok=True)
-    with cf.ThreadPoolExecutor(a.jobs) as ex:
-        res = {r[0]: r for r in ex.map(lambda f: one(a, f, obj, wd), rows)}
-    byname = {f['function']: f for f in rows}
-    # mutant rounds: one compile per round, every EQUAL function mutated at its k-th site
-    def mutant_obj(k, todo, tag=''):
-        """compile the unit with every function of TODO mutated at its k-th site: (object, [(fn, site)]) or (None, [])"""
-        mt = '%s/m%s%d' % (a.work, tag, k); shutil.rmtree(mt, ignore_errors=True); os.makedirs(mt)
-        for e in os.listdir(a.tree):
-            if e != 'driver':
-                os.symlink(os.path.join(a.tree, e), os.path.join(mt, e))
-        shutil.copytree(os.path.join(a.tree, 'driver'), os.path.join(mt, 'driver'), symlinks=True)
-        msrc = '%s/driver/%s/%s.c' % (mt, a.soc, a.unit); text = open(src, errors='replace').read().split('\n'); tmp = '%s/m.tmp.c' % mt
-        shutil.copy(src, tmp); done = []
-        for fn in sorted(todo, key=lambda x: -int(byname[x]['line'])):     # bottom-up: line numbers stay valid
-            f = byname[fn]
-            rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'mutate', '--src', tmp, '--func', fn, '--line', f['line'],
-                          '--lines', f['lines'], '--k', str(k), '--n', str(a.mut), '--out', tmp + '.o'])
-            if rc == 0:
-                shutil.move(tmp + '.o', tmp); done.append((fn, out.strip()))
-        orig = text; mo = '%s/w/%s/%s.base.o' % (mt, a.soc, a.unit); lines_now = open(tmp, errors='replace').read().split('\n')
-        for attempt in range(16):       # a mutant that does not compile is reverted line by line (errors name the lines)
-            open(msrc, 'w').write('\n'.join(lines_now))
-            env = dict(os.environ, FILE=a.unit, WT=mt, WORK=mt + '/w', MKBASE='1', CPUS=a.cpus)
-            if os.path.exists(mo):
-                os.remove(mo)
-            rc, out = sh(['bash', a.check_soc, a.soc], env)
-            if os.path.exists(mo):
-                break
-            bad = {int(x) for x in re.findall(r'%s\.c:(\d+):\d+: error' % re.escape(a.unit), out)}
-            mutated = {int(d.split(':')[0]) for _fn, d in done}
-            # a failed BUILD_BUG_ON names no source line (the assert symbol carries __COUNTER__), only "In function 'F'":
-            # revert the mutants of F
-            for fx in re.findall(r"In function .(\w+).:", out):
-                bad |= {int(d.split(':')[0]) for fn_, d in done if fn_ == fx}
-            if not bad & mutated and done:
-                # the error does not name a mutated line (a BUILD_BUG_ON / static_assert elsewhere fails because a
-                # mutant changed a constant it checks, T21 2026-12-05: 3 of 4 rounds lost): revert half the mutants
-                bad = set(sorted(mutated)[:max(1, len(mutated) // 2)])
-            elif not bad:
-                break
-            for ln in bad:
-                lines_now[ln - 1] = orig[ln - 1]
-            done = [(fn, d) for fn, d in done if int(d.split(':')[0]) not in bad]
-        if not os.path.exists(mo):
-            print('mutant round %s%d does not build: %s' % (tag, k, out[-300:])); return None, []
-        return mo, done
+    allrows = rows; reused = {}; fkeys = None
+    if a.fncache:          # per-function cache (openimp #1291): run only the functions whose key changed
+        import oracle_fncache as fc
+        fkeys = fn_keys(a, src, allrows)
+        prev = fc.load(a.fncache)
+        rerun = fc.plan(fkeys, prev, [r['function'] for r in allrows])
+        for r in allrows:
+            fn = r['function']
+            if fn not in rerun:
+                k, ln, ro, row = prev[fn]
+                reused[fn] = (fkeys[fn], int(r['line']), ro, row[:7] + [fc.shift_note(row[7], int(r['line']) - ln)])
+        rows = [r for r in allrows if r['function'] in rerun]
+        print('fncache: %d functions reused, %d to run%s' % (len(reused), len(rows), '' if fkeys is not None else ' (unit does not parse: all)'))
 
-    # '# RUN-OURS' of every vendor-equal spec: functions of our unit that run inside another function's spec.  They are
-    # never mutated together with the functions whose specs run them (a caller's spec would die of the helper's mutant
-    # and credit the caller): main rounds leave them out, helpers-only rounds below mutate them (openimp #1291).
-    runo = {}
-    for fn, r in res.items():
-        if r[1] == 'EQUAL':
-            runo[fn] = {h for ln in open('%s/%s.spec' % (wd, fn)) if ln.startswith('# RUN-OURS ') for h in ln.split()[2:]}
-    helpers = set().union(*runo.values()) if runo else set()
-    for k in range(a.mut):
-        todo = [fn for fn, r in res.items() if r[1] == 'EQUAL' and fn not in helpers]
-        if not todo:
-            break
-        mo, done = mutant_obj(k, todo)
-        if mo is None:
-            continue
+    def spec_runo(fn):
+        p = '%s/%s.spec' % (wd, fn)
+        return {h for ln in open(p) if ln.startswith('# RUN-OURS ') for h in ln.split()[2:]} if os.path.exists(p) else set()
+    pending = set()
 
-        def runm(item):
-            fn, desc = item
-            rc, out = run_oracle(a, mo, '%s/%s.spec' % (wd, fn), 200)
-            return fn, rc == 1, desc
+    def prove(rows):
+        """generate + compare + mutant rounds + bars for ROWS: {function: final row}"""
         with cf.ThreadPoolExecutor(a.jobs) as ex:
-            for fn, dead, desc in ex.map(runm, done):
-                r = res[fn]; d, n = (int(x) for x in r[6].split('/')); r[6] = '%d/%d' % (d + dead, n + 1)
-                if not dead:
-                    r[7] = (r[7] + ' alive:' + desc).strip()
-    # helpers-only rounds: an ours-only helper (UNGEN NOVENDOR, the vendor inlined it) or a function of the unit that
-    # runs inside another spec is mutated alone (with other helpers, never with its callers); a kill counts only from a
-    # spec that runs no OTHER helper mutated in that round (its own spec, or a caller's).  An ours-only helper killed
-    # through a caller is PROVEN 'via callers'.
-    callers = {}
-    for c, hs in runo.items():
-        for h in hs:
-            callers.setdefault(h, []).append(c)
-    via = {h: sorted(cs)[:4] for h, cs in callers.items() if h in res and h in byname and
-           (res[h][1] == 'EQUAL' or (res[h][1] == 'UNGEN' and res[h][7].startswith('NOVENDOR')))}
-    vstat = {h: [0, 0, []] for h in via if res[h][1] != 'EQUAL'}
-    for k in range(a.mut if via else 0):
-        mo, done = mutant_obj(k, list(via), 'v')
-        if mo is None:
-            continue
-        mut = {fn for fn, _d in done}
+            res = {r[0]: r for r in ex.map(lambda f: one(a, f, obj, wd), rows)}
+        while a.fncache:          # a spec of a re-run function runs a reused helper (or the reverse): that one runs too
+            ro = {fn: (spec_runo(fn) if res[fn][1] == 'EQUAL' else set()) for fn in res}
+            ro.update({fn: e[2] for fn, e in reused.items()})
+            more = fc.close(set(res), ro, [r['function'] for r in allrows]) - set(res)
+            if not more:
+                break
+            print('fncache: %d more (RUN-OURS edges): %s' % (len(more), ','.join(sorted(more))[:200]))
+            for fn in more:
+                reused.pop(fn, None); pending.discard(fn)
+            add = [r for r in allrows if r['function'] in more]; rows += add
+            with cf.ThreadPoolExecutor(a.jobs) as ex:
+                res.update({r[0]: r for r in ex.map(lambda f: one(a, f, obj, wd), add)})
+        byname = {f['function']: f for f in rows}
+        # mutant rounds: one compile per round, every EQUAL function mutated at its k-th site
+        def mutant_obj(k, todo, tag=''):
+            """compile the unit with every function of TODO mutated at its k-th site: (object, [(fn, site)]) or (None, [])"""
+            mt = '%s/m%s%d' % (a.work, tag, k); shutil.rmtree(mt, ignore_errors=True); os.makedirs(mt)
+            for e in os.listdir(a.tree):
+                if e != 'driver':
+                    os.symlink(os.path.join(a.tree, e), os.path.join(mt, e))
+            shutil.copytree(os.path.join(a.tree, 'driver'), os.path.join(mt, 'driver'), symlinks=True)
+            msrc = '%s/driver/%s/%s.c' % (mt, a.soc, a.unit); text = open(src, errors='replace').read().split('\n'); tmp = '%s/m.tmp.c' % mt
+            shutil.copy(src, tmp); done = []
+            for fn in sorted(todo, key=lambda x: -int(byname[x]['line'])):     # bottom-up: line numbers stay valid
+                f = byname[fn]
+                rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'mutate', '--src', tmp, '--func', fn, '--line', f['line'],
+                              '--lines', f['lines'], '--k', str(k), '--n', str(a.mut), '--out', tmp + '.o'])
+                if rc == 0:
+                    shutil.move(tmp + '.o', tmp); done.append((fn, out.strip()))
+            orig = text; mo = '%s/w/%s/%s.base.o' % (mt, a.soc, a.unit); lines_now = open(tmp, errors='replace').read().split('\n')
+            for attempt in range(16):       # a mutant that does not compile is reverted line by line (errors name the lines)
+                open(msrc, 'w').write('\n'.join(lines_now))
+                env = dict(os.environ, FILE=a.unit, WT=mt, WORK=mt + '/w', MKBASE='1', CPUS=a.cpus)
+                if os.path.exists(mo):
+                    os.remove(mo)
+                rc, out = sh(['bash', a.check_soc, a.soc], env)
+                if os.path.exists(mo):
+                    break
+                bad = {int(x) for x in re.findall(r'%s\.c:(\d+):\d+: error' % re.escape(a.unit), out)}
+                mutated = {int(d.split(':')[0]) for _fn, d in done}
+                # a failed BUILD_BUG_ON names no source line (the assert symbol carries __COUNTER__), only "In function 'F'":
+                # revert the mutants of F
+                for fx in re.findall(r"In function .(\w+).:", out):
+                    bad |= {int(d.split(':')[0]) for fn_, d in done if fn_ == fx}
+                if not bad & mutated and done:
+                    # the error does not name a mutated line (a BUILD_BUG_ON / static_assert elsewhere fails because a
+                    # mutant changed a constant it checks, T21 2026-12-05: 3 of 4 rounds lost): revert half the mutants
+                    bad = set(sorted(mutated)[:max(1, len(mutated) // 2)])
+                elif not bad:
+                    break
+                for ln in bad:
+                    lines_now[ln - 1] = orig[ln - 1]
+                done = [(fn, d) for fn, d in done if int(d.split(':')[0]) not in bad]
+            if not os.path.exists(mo):
+                print('mutant round %s%d does not build: %s' % (tag, k, out[-300:])); return None, []
+            return mo, done
 
-        def runv(item):
-            h, desc = item
-            for c in ([h] if res[h][1] == 'EQUAL' else []) + via[h]:
-                if (c != h and c in mut) or (runo.get(c, set()) & (mut - {h})):
-                    continue          # this spec also runs another mutant of the round: no evidence for h
-                rc, out = run_oracle(a, mo, '%s/%s.spec' % (wd, c), 200)
-                if rc == 1:
-                    return h, c, desc
-            return h, None, desc
-        with cf.ThreadPoolExecutor(a.jobs) as ex:
-            for h, killer, desc in ex.map(runv, done):
-                if h in vstat:
-                    vstat[h][1] += 1
-                    if killer:
-                        vstat[h][0] += 1; vstat[h][2].append(killer)
-                    else:
-                        res[h][7] = (res[h][7] + ' alive:' + desc).strip()
-                else:                  # a vendor-equal function: its mutant score as in the main rounds
-                    r = res[h]; d, n = (int(x) for x in r[6].split('/')); r[6] = '%d/%d' % (d + bool(killer), n + 1)
-                    if not killer:
+        # '# RUN-OURS' of every vendor-equal spec: functions of our unit that run inside another function's spec.  They are
+        # never mutated together with the functions whose specs run them (a caller's spec would die of the helper's mutant
+        # and credit the caller): main rounds leave them out, helpers-only rounds below mutate them (openimp #1291).
+        runo = {}
+        for fn, r in res.items():
+            if r[1] == 'EQUAL':
+                runo[fn] = {h for ln in open('%s/%s.spec' % (wd, fn)) if ln.startswith('# RUN-OURS ') for h in ln.split()[2:]}
+        helpers = set().union(*runo.values()) if runo else set()
+        for k in range(a.mut):
+            todo = [fn for fn, r in res.items() if r[1] == 'EQUAL' and fn not in helpers]
+            if not todo:
+                break
+            mo, done = mutant_obj(k, todo)
+            if mo is None:
+                continue
+
+            def runm(item):
+                fn, desc = item
+                rc, out = run_oracle(a, mo, '%s/%s.spec' % (wd, fn), 200)
+                return fn, rc == 1, desc
+            with cf.ThreadPoolExecutor(a.jobs) as ex:
+                for fn, dead, desc in ex.map(runm, done):
+                    r = res[fn]; d, n = (int(x) for x in r[6].split('/')); r[6] = '%d/%d' % (d + dead, n + 1)
+                    if not dead:
                         r[7] = (r[7] + ' alive:' + desc).strip()
-    for h, (d, n, killers) in vstat.items():
-        if d:
-            res[h] = [h, 'PROVEN', 0, 0, 0, 0, '%d/%d' % (d, n), 'via callers %s (ours-only helper, no vendor function)' % ','.join(sorted(set(killers)))]
-        elif n:
-            res[h][7] = (res[h][7] + ' (via callers %s: %d mutants, none dead)' % (','.join(via[h]), n)).strip()
-    # guard (openimp #1294): a function whose lifted body keeps vendor instructions only as '/* asm: */' comments is not
-    # the vendor code; it is never booked PROVEN (neither itself nor a helper credited through it), whatever the compare says
-    def lost_asm(fn):
-        f = byname.get(fn)
-        return sum(l.count('/* asm:') for l in stext[int(f['line']) - 1:int(f['line']) - 1 + int(f['lines'])]) if f else 0
-    for h, r in res.items():
-        if r[1] == 'PROVEN' and r[7].startswith('via callers'):
-            bad = [c for c in [h] + via.get(h, []) if lost_asm(c)]
-            if bad:
-                r[1] = 'WEAK'; r[7] += ' lost-asm in %s (openimp #1294): not booked' % ','.join(bad)
-    for r in res.values():
-        if r[1] == 'EQUAL' and lost_asm(r[0]):
-            r[1] = 'WEAK'; r[7] = (r[7] + ' lost-asm=%d (openimp #1294): not booked' % lost_asm(r[0])).strip(); continue
-        if r[1] == 'DEVIATION' and lost_asm(r[0]):
-            r[7] = 'LOST_ASM=%d lift bug (openimp #1294); ' % lost_asm(r[0]) + r[7]
-        if r[1] == 'EQUAL':
-            d = int(r[6].split('/')[0]); r[1] = 'PROVEN' if d >= 1 and 'empty' not in r[7] else 'WEAK'
-            # every case faulted on both sides at the same place (--faultequal): only the code before the fault was
-            # compared, the rest of the function never ran: not a proof (openimp #1291, 15 of 28 T41 lifted 'PROVEN')
-            fm = re.search(r'faults=(\d+)', r[7])
-            if r[1] == 'PROVEN' and fm and int(fm.group(1)) >= int(r[2] or 0) > 0:
-                r[1] = 'WEAK'; r[7] += ' all cases fault (prefix only): not booked'
-            # hand specs (#1173): a state spec that drives < 1/4 of the vendor branches both ways is a spec fault (e.g. a
-            # byte flag packed at the wrong end of its word), not a proof
-            if a.hand and r[1] == 'PROVEN' and str(r[3]).isdigit() and str(r[4]).isdigit() and int(r[4]) * 4 < int(r[3]):
-                r[1] = 'WEAK'; r[7] = (r[7] + ' low-coverage').strip()
-    # lifted (status machine) functions (Fable review 2026-12-13, #1291): equality plus one dead mutant is not enough for
-    # code nobody has read; PROVEN needs >= 50 % of the vendor branch directions seen, >= 50 % non-faulting cases and at
-    # least half of the mutants dead, else WEAK
-    for r in res.values():
-        if r[1] == 'PROVEN' and not r[7].startswith('via callers') and byname.get(r[0], {}).get('status') == 'machine':
-            why = weak_lifted(r)
-            if why:
-                r[1] = 'WEAK'; r[7] = (r[7] + ' lifted bar: %s: not booked' % why).strip()
-    # 'via callers' credit only from a killer caller that is PROVEN itself (after every bar above)
-    for r in res.values():
-        if r[1] == 'PROVEN' and r[7].startswith('via callers'):
-            ks = re.match(r'via callers (\S+)', r[7]).group(1).split(',')
-            if not any(res.get(k, [0, ''])[1] == 'PROVEN' for k in ks):
-                r[1] = 'WEAK'; r[7] += ' (no killer caller is PROVEN): not booked'
-    with open('%s/%s.result.tsv' % (a.work, a.unit), 'w') as fh:
+        # helpers-only rounds: an ours-only helper (UNGEN NOVENDOR, the vendor inlined it) or a function of the unit that
+        # runs inside another spec is mutated alone (with other helpers, never with its callers); a kill counts only from a
+        # spec that runs no OTHER helper mutated in that round (its own spec, or a caller's).  An ours-only helper killed
+        # through a caller is PROVEN 'via callers'.
+        callers = {}
+        for c, hs in runo.items():
+            for h in hs:
+                callers.setdefault(h, []).append(c)
+        via = {h: sorted(cs)[:4] for h, cs in callers.items() if h in res and h in byname and
+               (res[h][1] == 'EQUAL' or (res[h][1] == 'UNGEN' and res[h][7].startswith('NOVENDOR')))}
+        vstat = {h: [0, 0, []] for h in via if res[h][1] != 'EQUAL'}
+        for k in range(a.mut if via else 0):
+            mo, done = mutant_obj(k, list(via), 'v')
+            if mo is None:
+                continue
+            mut = {fn for fn, _d in done}
+
+            def runv(item):
+                h, desc = item
+                for c in ([h] if res[h][1] == 'EQUAL' else []) + via[h]:
+                    if (c != h and c in mut) or (runo.get(c, set()) & (mut - {h})):
+                        continue          # this spec also runs another mutant of the round: no evidence for h
+                    rc, out = run_oracle(a, mo, '%s/%s.spec' % (wd, c), 200)
+                    if rc == 1:
+                        return h, c, desc
+                return h, None, desc
+            with cf.ThreadPoolExecutor(a.jobs) as ex:
+                for h, killer, desc in ex.map(runv, done):
+                    if h in vstat:
+                        vstat[h][1] += 1
+                        if killer:
+                            vstat[h][0] += 1; vstat[h][2].append(killer)
+                        else:
+                            res[h][7] = (res[h][7] + ' alive:' + desc).strip()
+                    else:                  # a vendor-equal function: its mutant score as in the main rounds
+                        r = res[h]; d, n = (int(x) for x in r[6].split('/')); r[6] = '%d/%d' % (d + bool(killer), n + 1)
+                        if not killer:
+                            r[7] = (r[7] + ' alive:' + desc).strip()
+        for h, (d, n, killers) in vstat.items():
+            if d:
+                res[h] = [h, 'PROVEN', 0, 0, 0, 0, '%d/%d' % (d, n), 'via callers %s (ours-only helper, no vendor function)' % ','.join(sorted(set(killers)))]
+            elif n:
+                res[h][7] = (res[h][7] + ' (via callers %s: %d mutants, none dead)' % (','.join(via[h]), n)).strip()
+        # guard (openimp #1294): a function whose lifted body keeps vendor instructions only as '/* asm: */' comments is not
+        # the vendor code; it is never booked PROVEN (neither itself nor a helper credited through it), whatever the compare says
+        def lost_asm(fn):
+            f = byname.get(fn)
+            return sum(l.count('/* asm:') for l in stext[int(f['line']) - 1:int(f['line']) - 1 + int(f['lines'])]) if f else 0
+        for h, r in res.items():
+            if r[1] == 'PROVEN' and r[7].startswith('via callers'):
+                bad = [c for c in [h] + via.get(h, []) if lost_asm(c)]
+                if bad:
+                    r[1] = 'WEAK'; r[7] += ' lost-asm in %s (openimp #1294): not booked' % ','.join(bad)
         for r in res.values():
+            if r[1] == 'EQUAL' and lost_asm(r[0]):
+                r[1] = 'WEAK'; r[7] = (r[7] + ' lost-asm=%d (openimp #1294): not booked' % lost_asm(r[0])).strip(); continue
+            if r[1] == 'DEVIATION' and lost_asm(r[0]):
+                r[7] = 'LOST_ASM=%d lift bug (openimp #1294); ' % lost_asm(r[0]) + r[7]
+            if r[1] == 'EQUAL':
+                d = int(r[6].split('/')[0]); r[1] = 'PROVEN' if d >= 1 and 'empty' not in r[7] else 'WEAK'
+                # every case faulted on both sides at the same place (--faultequal): only the code before the fault was
+                # compared, the rest of the function never ran: not a proof (openimp #1291, 15 of 28 T41 lifted 'PROVEN')
+                fm = re.search(r'faults=(\d+)', r[7])
+                if r[1] == 'PROVEN' and fm and int(fm.group(1)) >= int(r[2] or 0) > 0:
+                    r[1] = 'WEAK'; r[7] += ' all cases fault (prefix only): not booked'
+                # hand specs (#1173): a state spec that drives < 1/4 of the vendor branches both ways is a spec fault (e.g. a
+                # byte flag packed at the wrong end of its word), not a proof
+                if a.hand and r[1] == 'PROVEN' and str(r[3]).isdigit() and str(r[4]).isdigit() and int(r[4]) * 4 < int(r[3]):
+                    r[1] = 'WEAK'; r[7] = (r[7] + ' low-coverage').strip()
+        # lifted (status machine) functions (Fable review 2026-12-13, #1291): equality plus one dead mutant is not enough for
+        # code nobody has read; PROVEN needs >= 50 % of the vendor branch directions seen, >= 50 % non-faulting cases and at
+        # least half of the mutants dead, else WEAK
+        for r in res.values():
+            if r[1] == 'PROVEN' and not r[7].startswith('via callers') and byname.get(r[0], {}).get('status') == 'machine':
+                why = weak_lifted(r)
+                if why:
+                    r[1] = 'WEAK'; r[7] = (r[7] + ' lifted bar: %s: not booked' % why).strip()
+        # 'via callers' credit only from a killer caller that is PROVEN itself (after every bar above)
+        for r in res.values():
+            if r[1] == 'PROVEN' and r[7].startswith('via callers'):
+                ks = re.match(r'via callers (\S+)', r[7]).group(1).split(',')
+                if not any((res[k] if k in res else reused[k][3] if k in reused else [0, ''])[1] == 'PROVEN' for k in ks):
+                    r[1] = 'WEAK'; r[7] += ' (no killer caller is PROVEN): not booked'
+        return res
+
+    if not a.fncache:
+        out = list(prove(rows).values())
+    else:                  # batches of --fn-batch functions; the cache is saved after each batch (a run cut by the window
+        rowby = {r['function']: r for r in allrows}   # keeps the finished batches for the next run)
+        pending = {r['function'] for r in rows}; nb = a.fn_batch or len(rows) or 1
+        while pending:
+            batch = [r for r in rows if r['function'] in pending][:nb]
+            pending -= {r['function'] for r in batch}
+            for fn, row in prove(batch).items():
+                reused[fn] = ((fkeys or {}).get(fn) or '-', int(rowby[fn]['line']),
+                              spec_runo(fn) if row[1] in ('EQUAL', 'PROVEN', 'WEAK') else set(), [str(x) for x in row])
+            fc.save(a.fncache, reused)
+            print('fncache: batch done, %d rows cached, %d functions left' % (len(reused), len(pending)), flush=True)
+        fc.save(a.fncache, reused)
+        out = [reused[r['function']][3] for r in allrows if r['function'] in reused]
+    with open('%s/%s.result.tsv' % (a.work, a.unit), 'w') as fh:
+        for r in out:
             fh.write('\t'.join(str(x) for x in r) + '\n')
     from collections import Counter
-    print(a.unit, dict(Counter(r[1] for r in res.values())))
+    print(a.unit, dict(Counter(r[1] for r in out)))
 
 
 if __name__ == '__main__':
