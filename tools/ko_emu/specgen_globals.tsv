@@ -2,7 +2,7 @@
 # ptr:  a 4-byte pointer global whose pointee the function reads: it points to <bytes> random bytes (same on both sides)
 # size: a table bigger than the 4096-byte cap that the function reads/writes past the cap: seed/compare up to <bytes>
 #       (min with both symbol sizes)
-tparams	size	0x15380	# T21/T23 tuning bank array (tiziano_*_params_refresh copy from offsets up to 0x15380)
+tparams	size	0x28944	# T21/T23 tuning bank array, whole T23 object (tiziano_bcsh_params_refresh reads +0x28258, openimp #1417; min() with both object sizes)
 tparams_night	ptr	0x137f0	# T31 night tuning bank pointer
 tparams_active	ptr	0x137f0	# T31 active bank pointer (ours; vendor reads tparams_day/night)
 tuning_bin_loaded	set	1	# T31 ours-only guard: a tuning bin is loaded (refresh functions copy from the bank only then)

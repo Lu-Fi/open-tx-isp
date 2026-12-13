@@ -53515,7 +53515,7 @@ int32_t tisp_bcsh_ct_update(uintptr_t ignored, uint32_t ct)
  * unit, so GCC drops it.
  */
 /* BCSH tuning blob layout (t31 twin: BCSH_TPARAMS_*_OFF in tx_isp_tuning.c,
- * here relative to the 0x418-byte block read from REGTRACE_T23_BCSH_TUNING_OFFSET). */
+ * here relative to the 0x418-byte BCSH block of the active bank, stock tparams + 0x28258). */
 #define BCSH_TPARAMS_CCM_D2_OFF         0x000
 #define BCSH_TPARAMS_CCM_D_OFF          0x024
 #define BCSH_TPARAMS_CCM_T_OFF          0x048
@@ -53561,25 +53561,11 @@ int32_t tisp_bcsh_ct_update(uintptr_t ignored, uint32_t ct)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026c74 origin=fragment_seed original=tiziano_bcsh_params_refresh */
 void tiziano_bcsh_params_refresh(void)
 {
-    const unsigned char *params;
-    int ret;
-
-    params = private_vmalloc(REGTRACE_T23_BCSH_TUNING_SIZE);
-    if (!params) {
-        regtrace_t23_source_bcsh_tuning_status = -ENOMEM;
-        return;
-    }
-    ret = regtrace_t23_read_tuning_data(REGTRACE_T23_BCSH_TUNING_OFFSET,
-                                        params,
-                                        REGTRACE_T23_BCSH_TUNING_SIZE);
-    if (ret) {
-        printk(KERN_ERR
-               "t23: BCSH tuning refresh failed path=%s ret=%d\n",
-               regtrace_t23_source_core_tuning_path, ret);
-        regtrace_t23_source_bcsh_tuning_status = ret;
-        private_vfree((void *)params);
-        return;
-    }
+    /* OEM 0x26c74: copy from the active bank in tparams (stock tparams +
+     * 0x28258 = bank + 0x15158), not from the tuning file (openimp #1417):
+     * after a day/night switch this is the night bank like on the vendor. */
+    const unsigned char *params = tparams + T23_TPARAMS_ACTIVE_OFFSET +
+        (REGTRACE_T23_BCSH_TUNING_OFFSET - T23_IQ_HEADER_SIZE);
 
     if (bcsh_ctrl[0] == 0) {
         memcpy(tisp_BCSH_au32CCMMatrix_d2, params + BCSH_TPARAMS_CCM_D2_OFF, 0x24);
@@ -53626,7 +53612,6 @@ void tiziano_bcsh_params_refresh(void)
     memcpy(MMatrix, params + BCSH_TPARAMS_MMATRIX_OFF, 0x24);
     memcpy(MinvMatrix, params + BCSH_TPARAMS_MINVMATRIX_OFF, 0x24);
     memcpy(tisp_BCSH_au32clip2, params + BCSH_TPARAMS_CLIP2_OFF, 0x10);
-    private_vfree((void *)params);
     regtrace_t23_source_bcsh_tuning_status = 0;
 }
 
