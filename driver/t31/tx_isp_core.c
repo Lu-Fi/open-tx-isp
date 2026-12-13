@@ -3752,34 +3752,34 @@ int tisp_s_fcrop_control(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4,
 EXPORT_SYMBOL(tisp_s_fcrop_control);
 
 /**
- * tisp_g_fcrop_control - EXACT Binary Ninja implementation
- * Get frame crop control parameters
+ * tisp_g_fcrop_control - get the front-crop rectangle (IMPISPFrontCrop order:
+ * enable, top, left, width, height).
  */
-int tisp_g_fcrop_control(char* arg1)
+int tisp_g_fcrop_control(char *out_buf)
 {
-    /* OEM stores whole words (sw) for fields 1..4 and a byte (sb) for the
-     * enable flag; callers pass a zeroed u32[5] buffer. */
-    u32 *out = (u32 *)arg1;
+    /* OEM stores whole words for fields 1..4 and a byte for enable; callers pass zeroed u32[5]. */
+    struct t31_fcrop_result { u8 enable, padding[3]; u32 top, left, width, height; };
+    struct t31_fcrop_result *out = (struct t31_fcrop_result *)out_buf;
     int32_t result;
 
     if (data_b2e04 != 1) {
         u32 isp_w;
 
         memcpy(&isp_w, tispinfo, sizeof(isp_w)); /* OEM: ISP input width */
-        *arg1 = 0;
-        out[1] = 0;
-        out[2] = 0;
-        out[3] = isp_w;
+        out->enable = 0;
+        out->top = 0;
+        out->left = 0;
+        out->width = isp_w;
         result = data_b2f34;
     } else {
-        *arg1 = 1;
-        out[1] = data_b2e0c;   /* top  (ds0_attr word 10) */
-        out[2] = data_b2e08;   /* left (ds0_attr word 9)  */
-        out[3] = data_b2e10;   /* width */
-        result = data_b2e14;   /* height */
+        out->enable = 1;
+        out->top = data_b2e0c;    /* top  (ds0_attr word 10) */
+        out->left = data_b2e08;   /* left (ds0_attr word 9)  */
+        out->width = data_b2e10;  /* width */
+        result = data_b2e14;      /* height */
     }
 
-    out[4] = result;
+    out->height = result;
     return result;
 }
 EXPORT_SYMBOL(tisp_g_fcrop_control);

@@ -421,19 +421,19 @@ int tx_isp_vin_disable_irq(struct tx_isp_vin_device *vin)
  * ======================================================================== */
 
 /**
- * tx_isp_vin_init - EXACT Binary Ninja implementation (000133c4)
- * @arg1: VIN device pointer (equivalent to sd->isp->vin_dev)
- * @arg2: Enable/disable flag
+ * tx_isp_vin_init - init or activate the VIN module and its active sensor
+ * @vin_dev: VIN device pointer (equivalent to sd->isp->vin_dev)
+ * @enable: enable/disable flag forwarded to the sensor core init
  *
- * This is the EXACT Binary Ninja implementation that was missing!
+ * Binary Ninja reconstruction of the OEM T31 handler (0x133c4).
  */
-int tx_isp_vin_init(void* arg1, int32_t arg2)
+int tx_isp_vin_init(void* vin_dev, int32_t enable)
 {
-    struct tx_isp_vin_device *vin = arg1;
+    struct tx_isp_vin_device *vin = vin_dev;
     struct tx_isp_sensor *sensor;
     int32_t result;
 
-    mcp_log_info("tx_isp_vin_init: EXACT Binary Ninja implementation", arg2);
+    mcp_log_info("tx_isp_vin_init: EXACT Binary Ninja implementation", enable);
 
     if (!vin)
         return -EINVAL;
@@ -446,12 +446,12 @@ int tx_isp_vin_init(void* arg1, int32_t arg2)
                !sensor->sd.ops->core->init) {
         result = 0;
     } else {
-        result = sensor->sd.ops->core->init(&sensor->sd, arg2);
+        result = sensor->sd.ops->core->init(&sensor->sd, enable);
         if (result == -ENOIOCTLCMD)
             result = 0;
     }
 
-    vin->state = arg2 ? TX_ISP_MODULE_INIT : TX_ISP_MODULE_ACTIVATE;
+    vin->state = enable ? TX_ISP_MODULE_INIT : TX_ISP_MODULE_ACTIVATE;
     mcp_log_info("tx_isp_vin_init: *** VIN STATE SET ***", vin->state);
     mcp_log_info("tx_isp_vin_init: EXACT Binary Ninja result", result);
     return result;
@@ -537,39 +537,35 @@ int vin_s_stream(struct tx_isp_subdev *sd, int enable)
 }
 
 /**
- * tx_isp_vin_activate_subdev - EXACT Binary Ninja implementation (00013350)
- * @arg1: VIN device pointer
+ * tx_isp_vin_activate_subdev - activate a slaked VIN subdevice
+ * @dev: VIN device pointer
  *
- * This is the EXACT Binary Ninja implementation that was missing!
+ * Advances a slaked module to the active state under the VIN mutex and
+ * increments the reference count.
  */
-int tx_isp_vin_activate_subdev(void* arg1)
+int tx_isp_vin_activate_subdev(void* dev)
 {
-    struct tx_isp_vin_device *vin_dev = arg1;
-    
+    struct tx_isp_vin_device *vin_dev = dev;
+
     mcp_log_info("tx_isp_vin_activate_subdev: EXACT Binary Ninja implementation", 0);
-    
+
     if (!vin_dev) {
         mcp_log_error("tx_isp_vin_activate_subdev: no VIN device available", 0);
         return -ENODEV;
     }
-    
-    /* Binary Ninja: private_mutex_lock(arg1 + 0xe8) */
+
     mutex_lock(&vin_dev->mlock);
-    
-    /* Binary Ninja: if (*(arg1 + 0xf4) == 1) *(arg1 + 0xf4) = 2 */
-    if (vin_dev->state == 1) {
-        vin_dev->state = 2;
+
+    if (vin_dev->state == TX_ISP_MODULE_SLAKE) {
+        vin_dev->state = TX_ISP_MODULE_ACTIVATE;
         mcp_log_info("tx_isp_vin_activate_subdev: state changed from 1 to 2", vin_dev->state);
     }
-    
-    /* Binary Ninja: private_mutex_unlock(arg1 + 0xe8) */
+
     mutex_unlock(&vin_dev->mlock);
-    
-    /* Binary Ninja: *(arg1 + 0xf8) += 1 */
+
     vin_dev->refcnt += 1;
     mcp_log_info("tx_isp_vin_activate_subdev: refcnt incremented", vin_dev->refcnt);
-    
-    /* Binary Ninja: return 0 */
+
     return 0;
 }
 

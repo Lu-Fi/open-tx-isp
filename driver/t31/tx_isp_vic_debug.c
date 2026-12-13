@@ -235,6 +235,19 @@ int tx_isp_mipi_phy_status_check(struct tx_isp_dev *isp_dev)
 }
 EXPORT_SYMBOL(tx_isp_mipi_phy_status_check);
 
+/* VIC register-bank offsets read by the debug dump below. */
+#define VIC_DBG_CTRL       0x00
+#define VIC_DBG_STATUS     0x04
+#define VIC_DBG_CONFIG     0x0c
+#define VIC_DBG_SIZE       0x10
+#define VIC_DBG_STRIDE     0x14
+#define VIC_DBG_INT_EN     0x1e0
+#define VIC_DBG_INT_MASK   0x1e8
+#define VIC_DBG_INT_STAT   0x1f0
+#define VIC_DBG_BUFFER0    0x380
+#define VIC_DBG_BUFFER1    0x384
+#define VIC_DBG_BUFFER2    0x388
+
 /**
  * tx_isp_vic_register_dump - Dump VIC registers for debugging
  */
@@ -250,17 +263,17 @@ void tx_isp_vic_register_dump(struct tx_isp_dev *isp_dev)
     vic_regs = isp_dev->vic_regs;
     
     pr_info("*** VIC Register Dump ***\n");
-    pr_info("VIC_CTRL (0x00):     0x%08x\n", readl(vic_regs + 0x0));
-    pr_info("VIC_STATUS (0x04):   0x%08x\n", readl(vic_regs + 0x4));
-    pr_info("VIC_CONFIG (0x0C):   0x%08x\n", readl(vic_regs + 0xc));
-    pr_info("VIC_SIZE (0x10):     0x%08x\n", readl(vic_regs + 0x10));
-    pr_info("VIC_STRIDE (0x14):   0x%08x\n", readl(vic_regs + 0x14));
-    pr_info("VIC_INT_EN (0x1E0):  0x%08x\n", readl(vic_regs + 0x1e0));
-    pr_info("VIC_INT_MASK (0x1E8): 0x%08x\n", readl(vic_regs + 0x1e8));
-    pr_info("VIC_INT_STAT (0x1F0): 0x%08x\n", readl(vic_regs + 0x1f0));
-    pr_info("VIC_BUFFER0 (0x380): 0x%08x\n", readl(vic_regs + 0x380));
-    pr_info("VIC_BUFFER1 (0x384): 0x%08x\n", readl(vic_regs + 0x384));
-    pr_info("VIC_BUFFER2 (0x388): 0x%08x\n", readl(vic_regs + 0x388));
+    pr_info("VIC_CTRL (0x00):     0x%08x\n", readl(vic_regs + VIC_DBG_CTRL));
+    pr_info("VIC_STATUS (0x04):   0x%08x\n", readl(vic_regs + VIC_DBG_STATUS));
+    pr_info("VIC_CONFIG (0x0C):   0x%08x\n", readl(vic_regs + VIC_DBG_CONFIG));
+    pr_info("VIC_SIZE (0x10):     0x%08x\n", readl(vic_regs + VIC_DBG_SIZE));
+    pr_info("VIC_STRIDE (0x14):   0x%08x\n", readl(vic_regs + VIC_DBG_STRIDE));
+    pr_info("VIC_INT_EN (0x1E0):  0x%08x\n", readl(vic_regs + VIC_DBG_INT_EN));
+    pr_info("VIC_INT_MASK (0x1E8): 0x%08x\n", readl(vic_regs + VIC_DBG_INT_MASK));
+    pr_info("VIC_INT_STAT (0x1F0): 0x%08x\n", readl(vic_regs + VIC_DBG_INT_STAT));
+    pr_info("VIC_BUFFER0 (0x380): 0x%08x\n", readl(vic_regs + VIC_DBG_BUFFER0));
+    pr_info("VIC_BUFFER1 (0x384): 0x%08x\n", readl(vic_regs + VIC_DBG_BUFFER1));
+    pr_info("VIC_BUFFER2 (0x388): 0x%08x\n", readl(vic_regs + VIC_DBG_BUFFER2));
     pr_info("*** End VIC Register Dump ***\n");
 }
 EXPORT_SYMBOL(tx_isp_vic_register_dump);

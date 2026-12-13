@@ -22729,11 +22729,11 @@ void tiziano_sharpen_params_refresh(void)
 }
 
 /* OEM EXACT: tisp_sharpen_intp — interpolate all sharpen arrays based on gain value.
- * arg1 encodes gain_hi in upper 16 bits, gain_lo in lower 16 bits. */
-static int tisp_sharpen_intp(uint32_t arg1)
+ * packed_gain encodes gain_hi in upper 16 bits, gain_lo in lower 16 bits. */
+static int tisp_sharpen_intp(uint32_t packed_gain)
 {
-    int gain_hi = arg1 >> 16;
-    int gain_lo = arg1 & 0xffff;
+    int gain_hi = packed_gain >> 16;
+    int gain_lo = packed_gain & 0xffff;
     y_sp_sl_exp_thres_intp    = tisp_simple_intp(gain_hi, gain_lo, y_sp_sl_exp_thres_array);
     y_sp_sl_exp_num_intp      = tisp_simple_intp(gain_hi, gain_lo, y_sp_sl_exp_num_array);
     y_sp_uu_min_stren_intp    = tisp_simple_intp(gain_hi, gain_lo, y_sp_uu_min_stren_array);
@@ -28050,38 +28050,38 @@ static uint32_t rdns_text_g_thres_intp;
 static uint32_t rdns_flat_rb_thres_intp;
 static uint32_t rdns_text_rb_thres_intp;
 static uint32_t rdns_mv_text_thres_intp;
-/*
- * OEM copies the selected 0x137f0-byte IQ bank into its embedded tparams
- * object at +0x111c0.  The RDNS payload starts at tparams+0x246e8, making
- * the bank-relative offset 0x13528.  Do not drop the high 0x10000: the
- * resulting 0x3528 address is in the LSC mesh and programs destructive
- * noise thresholds into the raw denoiser.
- */
+/* OEM EXACT: RDNS tables loaded from the start of the RDNS tuning bank. */
 static void tiziano_rdns_params_refresh(void)
 {
-    const u8 *p = (const u8 *)(tparams_active ? tparams_active : tparams_day);
-    if (!p || !tuning_bin_loaded) return;
-    memcpy(rdns_out_opt_array,              p + 0x13528, 4);
-    memcpy(rdns_awb_gain_par_cfg_array,     p + 0x1352c, 0x10);
-    memcpy(rdns_oe_num_array,               p + 0x1353c, 0x24);
-    memcpy(rdns_opt_cfg_array,              p + 0x13560, 0x14);
-    memcpy(rdns_gray_stren_array,           p + 0x13574, 0x24);
-    memcpy(rdns_slope_par_cfg_array,        p + 0x13598, 8);
-    memcpy(rdns_gray_std_thres_array,       p + 0x135a0, 0x24);
-    memcpy(rdns_text_base_thres_array,      p + 0x135c4, 0x24);
-    memcpy(rdns_filter_sat_thres_array,     p + 0x135e8, 0x24);
-    memcpy(rdns_oe_thres_array,             p + 0x1360c, 0x24);
-    memcpy(rdns_flat_g_thres_array,         p + 0x13630, 0x24);
-    memcpy(rdns_text_g_thres_array,         p + 0x13654, 0x24);
-    memcpy(rdns_flat_rb_thres_array,        p + 0x13678, 0x24);
-    memcpy(rdns_text_rb_thres_array,        p + 0x1369c, 0x24);
-    memcpy(rdns_gray_np_array,              p + 0x136c0, 0x20);
-    memcpy(rdns_text_np_array,              p + 0x136e0, 0x40);
-    memcpy(rdns_lum_np_array,               p + 0x13720, 0x40);
-    memcpy(rdns_std_np_array,               p + 0x13760, 0x40);
-    memcpy(rdns_mv_text_thres_array,        p + 0x137a0, 0x24);
-    memcpy(rdns_text_base_thres_wdr_array,  p + 0x137c4, 0x24);
-    memcpy(rdns_sl_par_cfg,                 p + 0x137e8, 8);
+    struct t31_rdns_tuning_image {
+        u8 reserved[0x13528], out_opt[4]; u32 awb_gain_par_cfg[4], oe_num[9], opt_cfg[5], gray_stren[9];
+        u32 slope_par_cfg[2], gray_std_thres[9], text_base_thres[9], filter_sat_thres[9], oe_thres[9], flat_g_thres[9];
+        u32 text_g_thres[9], flat_rb_thres[9], text_rb_thres[9], gray_np[8], text_np[16], lum_np[16];
+        u32 std_np[16], mv_text_thres[9], text_base_thres_wdr[9], sl_par_cfg[2];
+    };
+    const struct t31_rdns_tuning_image *tuning = (const void *)(tparams_active ? tparams_active : tparams_day);
+    if (!tuning || !tuning_bin_loaded) return;
+    memcpy(rdns_out_opt_array, &tuning->out_opt, sizeof(rdns_out_opt_array));
+    memcpy(rdns_awb_gain_par_cfg_array, tuning->awb_gain_par_cfg, sizeof(rdns_awb_gain_par_cfg_array));
+    memcpy(rdns_oe_num_array, tuning->oe_num, sizeof(rdns_oe_num_array));
+    memcpy(rdns_opt_cfg_array, tuning->opt_cfg, sizeof(rdns_opt_cfg_array));
+    memcpy(rdns_gray_stren_array, tuning->gray_stren, sizeof(rdns_gray_stren_array));
+    memcpy(rdns_slope_par_cfg_array, tuning->slope_par_cfg, sizeof(rdns_slope_par_cfg_array));
+    memcpy(rdns_gray_std_thres_array, tuning->gray_std_thres, sizeof(rdns_gray_std_thres_array));
+    memcpy(rdns_text_base_thres_array, tuning->text_base_thres, sizeof(rdns_text_base_thres_array));
+    memcpy(rdns_filter_sat_thres_array, tuning->filter_sat_thres, sizeof(rdns_filter_sat_thres_array));
+    memcpy(rdns_oe_thres_array, tuning->oe_thres, sizeof(rdns_oe_thres_array));
+    memcpy(rdns_flat_g_thres_array, tuning->flat_g_thres, sizeof(rdns_flat_g_thres_array));
+    memcpy(rdns_text_g_thres_array, tuning->text_g_thres, sizeof(rdns_text_g_thres_array));
+    memcpy(rdns_flat_rb_thres_array, tuning->flat_rb_thres, sizeof(rdns_flat_rb_thres_array));
+    memcpy(rdns_text_rb_thres_array, tuning->text_rb_thres, sizeof(rdns_text_rb_thres_array));
+    memcpy(rdns_gray_np_array, tuning->gray_np, sizeof(rdns_gray_np_array));
+    memcpy(rdns_text_np_array, tuning->text_np, sizeof(rdns_text_np_array));
+    memcpy(rdns_lum_np_array, tuning->lum_np, sizeof(rdns_lum_np_array));
+    memcpy(rdns_std_np_array, tuning->std_np, sizeof(rdns_std_np_array));
+    memcpy(rdns_mv_text_thres_array, tuning->mv_text_thres, sizeof(rdns_mv_text_thres_array));
+    memcpy(rdns_text_base_thres_wdr_array, tuning->text_base_thres_wdr, sizeof(rdns_text_base_thres_wdr_array));
+    memcpy(rdns_sl_par_cfg, tuning->sl_par_cfg, sizeof(rdns_sl_par_cfg));
 }
 /* OEM: interpolate RDNS arrays based on gain */
 static void tisp_rdns_intp(uint32_t gain)
@@ -33169,39 +33169,48 @@ int tisp_ae_get_antiflicker_step(uint32_t *lut, uint32_t *count)
     return 0;
 }
 
+/* Parameter image unpacked from the AE statistics register block. */
+struct t31_ae_reg_par {
+    uint32_t reg0_bits10_0, reg0_bits15_12, reg0_bits26_16, reg0_bits31_28;
+    uint32_t col_spacing[15], row_spacing[15];
+    uint32_t reg9_bits7_0, reg9_bits15_8, reg9_bits19_16, reg9_bits23_20;
+};
+
 /* OEM EXACT: JZ_Isp_Ae_Reg2par (0x4e9a0) — unpack AE register values to params */
 int JZ_Isp_Ae_Reg2par(uint32_t *out, uint32_t *regs)
 {
+    struct t31_ae_reg_par *par = (struct t31_ae_reg_par *)(void *)out;
     uint32_t r0 = regs[0];
     uint32_t r9 = regs[9];
-    uint32_t row_data[16], col_data[16];
+    uint32_t col_spacing[16], row_spacing[16];
     int i, j;
 
+    /* regs[1..4] and regs[5..8] hold the two banks of grid data. */
     for (i = 0; i < 4; i++) {
-        uint32_t rv = regs[i + 5 - 4]; /* rows */
-        uint32_t cv = regs[i + 5];     /* cols */
+        uint32_t col_word = regs[i + 1];
+        uint32_t row_word = regs[i + 5];
         for (j = 0; j < 4; j++) {
             int shift = j * 2;
-            row_data[i * 4 + j] = (rv >> shift) & 0x7f;
-            col_data[i * 4 + j] = (cv >> shift) & 0x7f;
+            col_spacing[i * 4 + j] = (col_word >> shift) & 0x7f;
+            row_spacing[i * 4 + j] = (row_word >> shift) & 0x7f;
         }
     }
 
-    out[0] = r0 & 0x7ff;                     /* bits [10:0]  = 11 bits */
-    out[1] = (r0 >> 12) & 0xf;                /* bits [15:12] = 4 bits  */
-    out[2] = (r0 << 5) >> 21;                 /* bits [26:16] = 11 bits */
-    out[3] = r0 >> 28;                        /* bits [31:28] = 4 bits  */
+    par->reg0_bits10_0 = r0 & 0x7ff;
+    par->reg0_bits15_12 = (r0 >> 12) & 0xf;
+    par->reg0_bits26_16 = (r0 << 5) >> 21;
+    par->reg0_bits31_28 = r0 >> 28;
 
     for (i = 0; i < 15; i++) {
-        out[4 + i] = row_data[i];
-        out[4 + 15 + i] = col_data[i];
+        par->col_spacing[i] = col_spacing[i];
+        par->row_spacing[i] = row_spacing[i];
     }
 
-    out[0x22] = r9 & 0xff;
-    out[0x23] = (r9 >> 8) & 0xff;
-    out[0x24] = (r9 >> 16) & 0xf;
-    out[0x25] = (r9 >> 20) & 0xf;
-    return out[0x25];
+    par->reg9_bits7_0 = r9 & 0xff;
+    par->reg9_bits15_8 = (r9 >> 8) & 0xff;
+    par->reg9_bits19_16 = (r9 >> 16) & 0xf;
+    par->reg9_bits23_20 = (r9 >> 20) & 0xf;
+    return par->reg9_bits23_20;
 }
 
 /* OEM EXACT: tisp_ae_deinit (0x55ba0) */
@@ -33211,20 +33220,17 @@ int tisp_ae_deinit(void)
         ta_custom_en = 0;
     return 0;
 }
-
 /* OEM EXACT: tisp_ae_algo_deinit (0x66194) — tail-calls tisp_ae_deinit */
 int tisp_ae_algo_deinit(void)
 {
     return tisp_ae_deinit();
 }
-
 /* OEM EXACT: tisp_ae_g_comp (0x54c78) */
 int tisp_ae_g_comp(uint32_t *out)
 {
     *out = ae_comp_x & 0xff;
     return *out;
 }
-
 /* OEM EXACT: tisp_ae_g_min (0x512a8) */
 int tisp_ae_g_min(uint32_t *out)
 {
@@ -33234,7 +33240,6 @@ int tisp_ae_g_min(uint32_t *out)
     out[1] = ae_exp_th.data[5];
     return 0;
 }
-
 /* OEM EXACT: tisp_ae_s_min (0x512d0) */
 int tisp_ae_s_min(uint32_t it_min, uint32_t ag_min, uint32_t it_short_min, uint32_t ag_short_min)
 {
@@ -33268,14 +33273,12 @@ int tisp_ae_s_min(uint32_t it_min, uint32_t ag_min, uint32_t it_short_min, uint3
     data_a0dfc = 0;
     return 0;
 }
-
 /* OEM EXACT: tisp_ae_g_at_list (0x53048) — copies ae_at_list to output */
 int tisp_ae_g_at_list(uint32_t *out)
 {
     memcpy(out, ae_at_list.data, 0x28);
     return 0;
 }
-
 /* OEM EXACT: tisp_ae_s_at_list (0x52ff0) — sets ae_at_list from input */
 int tisp_ae_s_at_list(uint32_t *in)
 {
@@ -33285,7 +33288,6 @@ int tisp_ae_s_at_list(uint32_t *in)
     data_a0df4 = 1;
     return 0;
 }
-
 /* OEM EXACT: tisp_g_ae_attr (0x63f00) */
 int tisp_g_ae_attr(uint32_t *out)
 {
@@ -33296,7 +33298,6 @@ int tisp_g_ae_attr(uint32_t *out)
     out[0xc] = buf[13];
     return 0;
 }
-
 /* OEM EXACT: tisp_s_aezone_weight (0x6356c) */
 /* OEM EXACT: tisp_ae_trig (0x55b34) — trigger AE recalculation */
 static void tisp_ae_trig(void)
@@ -33308,7 +33309,6 @@ static void tisp_ae_trig(void)
     tiziano_ae_set_hardware_param(0, (void *)&_ae_parameter, 1);
     tiziano_ae_set_hardware_param(1, (void *)&_ae_parameter, 1);
 }
-
 int tisp_s_aezone_weight(uint32_t *weights)
 {
     int sz = 0x384;

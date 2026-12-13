@@ -2904,15 +2904,15 @@ int tx_isp_vic_slake_subdev(struct tx_isp_subdev *sd)
     return 0;
 }
 
-/* VIC PIPO MDMA Enable function - OEM HLIL: uses *(arg1 + 0xb8) for all writes.
- *
- * OEM vic_pipo_mdma_enable only sets stride/size/enable config registers.
- * VIC MDMA bank addresses (0x318+) are initialized to 0 during pipo init
- * and managed internally by the VIC IRQ handler / pipo mechanism.
- * User buffer addresses go to MSCA output registers (0x996c/0x9984) only.
+/* VIC PIPO MDMA enable: programs the MDMA output engine for the pipo path
+ * through the canonical VIC register bank resolved by vic_raw_regs_get().
+ * Only the enable, frame-size and the two stride registers are written; the
+ * per-bank MDMA address registers (the VIC_MDMA_Y_BANK window) stay at zero
+ * here (pipo init owns them, the pipo IRQ path advances them), and user
+ * buffer addresses go to the MSCA output registers only.
  */
 /* OEM EXACT: vic_pipo_mdma_enable
- * Just programs 4 MDMA config registers. stride = width << 1 always.
+ * Four MDMA config writes; stride is always width << 1.
  */
 static void vic_pipo_mdma_enable(struct tx_isp_vic_device *vic_dev)
 {
@@ -2934,15 +2934,15 @@ static void vic_pipo_mdma_enable(struct tx_isp_vic_device *vic_dev)
     }
     stride = width << 1;
 
-    writel(1, vic_base + 0x308);
-    writel((width << 16) | height, vic_base + 0x304);
-    writel(stride, vic_base + 0x310);
-    writel(stride, vic_base + 0x314);
+    writel(1, vic_base + VIC_MDMA_ENABLE);
+    writel((width << 16) | height, vic_base + VIC_MDMA_FRAME_SIZE);
+    writel(stride, vic_base + VIC_MDMA_Y_STRIDE);
+    writel(stride, vic_base + VIC_MDMA_UV_STRIDE);
 }
 
-/* ISPVIC Frame Channel S_Stream - OEM HLIL EXACT Implementation
- * OEM: $s0 = *(arg1 + 0xd4)   -- vic_dev self pointer
- * OEM: *(*($s0 + 0xb8) + 0x300) = ctrl   -- uses raw +0xb8 slot
+/* ISPVIC frame-channel stream on/off — start or stop the VIC MDMA engine.
+ * The register bank comes from vic_raw_regs_get(); the current state and
+ * the active-buffer count are named fields of the VIC private object.
  */
 /* OEM EXACT: ispvic_frame_channel_s_stream
  * Simple enable/disable of VIC MDMA. No deferred logic, no MSCA seed.
@@ -2950,7 +2950,7 @@ static void vic_pipo_mdma_enable(struct tx_isp_vic_device *vic_dev)
 int ispvic_frame_channel_s_stream(struct tx_isp_vic_device *vic_dev, int enable)
 {
     void __iomem *vic_base;
-    int32_t var_18 = 0;
+    unsigned long irq_flags = 0;
 
     if (!vic_dev) {
         pr_err("%s[%d]: invalid parameter\n", "ispvic_frame_channel_s_stream", __LINE__);
@@ -2962,27 +2962,27 @@ int ispvic_frame_channel_s_stream(struct tx_isp_vic_device *vic_dev, int enable)
 
     vic_base = vic_raw_regs_get(vic_dev);
 
-    /* OEM: if (arg2 == *(s0 + 0x210)) return 0 */
+    /* OEM: return early when the request matches the current stream state. */
     if (enable == vic_dev->stream_state)
         return 0;
 
-    __private_spin_lock_irqsave(&vic_dev->buffer_mgmt_lock, &var_18);
+    __private_spin_lock_irqsave(&vic_dev->buffer_mgmt_lock, &irq_flags);
 
     if (enable == 0) {
-        /* OEM: *(vic_base + 0x300) = 0, stream_state = 0 */
+        /* OEM: clear the DMA control register, then mark the stream stopped. */
         if (vic_base)
-            writel(0, vic_base + 0x300);
+            writel(0, vic_base + VIC_MDMA_CTRL);
         vic_dev->stream_state = 0;
     } else {
-        /* OEM: vic_pipo_mdma_enable, then write ctrl to 0x300, stream_state = 1 */
+        /* OEM: program the pipo MDMA path, then write the control word and mark streaming. */
         vic_pipo_mdma_enable(vic_dev);
         if (vic_base)
             writel((vic_dev->active_buffer_count << 16) | 0x80000020,
-                   vic_base + 0x300);
+                   vic_base + VIC_MDMA_CTRL);
         vic_dev->stream_state = 1;
     }
 
-    private_spin_unlock_irqrestore(&vic_dev->buffer_mgmt_lock, var_18);
+    private_spin_unlock_irqrestore(&vic_dev->buffer_mgmt_lock, irq_flags);
     return 0;
 }
 
