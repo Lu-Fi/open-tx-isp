@@ -6515,8 +6515,7 @@ static unsigned char tmp_isp_param[277 * sizeof(uint32_t)]
 #define tx_isp_video_link_destroy tx_isp_video_link_destroy_isra_0
 #define apical_program_interrupt_event apical_program_interrupt_event_part_0
 #define AWB_mesh AWB_mesh_isra_1
-int32_t tx_isp_release_device(void);
-int64_t vin_vic_core_ops_ioctl(uintptr_t a0, uint32_t a1);
+int64_t vin_vic_core_ops_ioctl(uintptr_t a0, uint32_t a1, void *a2);
 int vic_core_ops_ioctl(void *file, unsigned int cmd, unsigned int arg);
 struct tx_isp_t30_vic_device;
 int tx_isp_vic_start(struct tx_isp_t30_vic_device *vsd);
@@ -8068,25 +8067,19 @@ static struct miscdevice misc_dev = {
     .name = "dev",
     .fops = &isp_core_tunning_fops,
 };
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000000000 origin=fragment_seed original=tx_isp_release_device */
-int32_t tx_isp_release_device(void)
-{
-    /* asm: 4:	00000000 	nop */
-
-    return 0;
-}
-
-/* Words of the subdev read by vin_vic_core_ops_ioctl (offsets from the OEM binary). */
+/* OEM vic_core_ops_ioctl (vendor 0x10): forwards core events to the subdev's own ops.
+ * 0x01000000: core ops [+4] (init) called with (sd, *arg); 0x01000001: sensor ops [+4]
+ * (sync_sensor_attr) called with (sd, arg).  -ENOIOCTLCMD from the callee becomes 0. */
 struct vin_vic_cb_ops_view {
 	uint32_t unknown_00;
-	void *cb_04;                               /* +0x04: only tested for NULL */
+	int (*cb_04)(void *sd, long arg);
 };
 
 struct vin_vic_subdev_ops_view {
-	struct vin_vic_cb_ops_view *ops_00;        /* +0x00: used for cmd 0x01000000 */
+	struct vin_vic_cb_ops_view *core;          /* +0x00 */
 	uint32_t unknown_04;
 	uint32_t unknown_08;
-	struct vin_vic_cb_ops_view *ops_0c;        /* +0x0c: used for cmd 0x01000001 */
+	struct vin_vic_cb_ops_view *sensor;        /* +0x0c */
 };
 
 struct vin_vic_subdev_view {
@@ -8094,48 +8087,28 @@ struct vin_vic_subdev_view {
 	struct vin_vic_subdev_ops_view *ops;       /* +0xc4 */
 };
 
-/* OEM: vic_core_ops_ioctl */
-int64_t vin_vic_core_ops_ioctl(uintptr_t sd_addr, uint32_t cmd)
+int64_t vin_vic_core_ops_ioctl(uintptr_t sd_addr, uint32_t cmd, void *arg)
 {
 	const struct vin_vic_subdev_view *sd = (const struct vin_vic_subdev_view *)sd_addr;
 	const struct vin_vic_cb_ops_view *ops;
+	long a1;
 	int32_t ret;
 
-	if (cmd == 0x01000000)
-		goto cmd_ops_00;
-
-	/* any other command except 0x01000001 returns 0 */
-	ret = 0;
-	if (cmd != 0x01000001)
-		goto out;
-	ret = -19; /* -ENODEV when sd is NULL */
-	if (sd != NULL)
-		goto cmd_ops_0c;
-out:
-	return ret;
-
-cmd_ops_0c:
-	ops = sd->ops->ops_0c;
-	if (ops == NULL) {
-no_handler:
-		ret = 0;
-		goto out;
-	}
-	if (ops->cb_04 == NULL)
-		goto no_handler;
-call_handler:
-	/* Cast through uintptr_t kept: it yields the OEM indirect call (jalr) needed for SAME. */
-	ret = ((int32_t (*)(const void *))(uintptr_t)tx_isp_release_device)(sd);
-	goto out;
-
-cmd_ops_00:
-	ret = -19; /* -ENODEV when sd is NULL */
+	if (cmd != 0x01000000 && cmd != 0x01000001)
+		return 0;
 	if (sd == NULL)
-		goto out;
-	ops = sd->ops->ops_00;
+		return -19; /* -ENODEV */
+	if (cmd == 0x01000000) {
+		ops = sd->ops->core;
+		a1 = *(int *)arg;
+	} else {
+		ops = sd->ops->sensor;
+		a1 = (long)arg;
+	}
 	if (ops == NULL || ops->cb_04 == NULL)
-		goto no_handler;
-	goto call_handler;
+		return 0;
+	ret = ops->cb_04((void *)sd, a1);
+	return ret == -515 ? 0 : ret; /* -ENOIOCTLCMD */
 }
 
 /*
@@ -16251,16 +16224,17 @@ struct tx_isp_t30_sensor_mode_info {
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010b54 origin=fragment_seed original=sensor_set_mode */
 uint32_t sensor_set_mode(uint32_t a0, uint32_t a1, uintptr_t a2)
 {
-    uint32_t *local_10 = 0;
+    /* beyond vendor (user OK 2026-12-13): the vendor writes only the low byte of this word and the
+     * sensor RESIZE handlers read all of it; we send a fully defined value. */
+    uint32_t local_10 = 0;
+    int32_t (*notify)(void *, uint32_t, void *);
     uint32_t *local_18 = 0;
     uintptr_t *s0 = 0;
     uint32_t *s1 = 0;
     uintptr_t *s2 = 0;
     uintptr_t *v0 = 0;
 
-    v0 = 1;
-
-    local_10 = v0;
+    local_10 = 1;
     a0 = *(uint32_t *)((char *)((char *)&ispcore));
     s2 = *(uint32_t *)((char *)a0 + 288);
     s1 = a1;
@@ -16277,11 +16251,12 @@ uint32_t sensor_set_mode(uint32_t a0, uint32_t a1, uintptr_t a2)
 
         v0 = *(uint32_t *)((char *)a0 + 124);
 
-        a1 = 33554432;
         if (v0 == 0) { goto sensor_set_mode0x70; }
 
         local_18 = a0;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tx_isp_release_device)(a0, a1 + 11, &local_10);
+        /* OEM: core->notify(core, 0x200000b, &mode), vendor 0x10bb4 (jalr) */
+        notify = (int32_t (*)(void *, uint32_t, void *))(uintptr_t)v0;
+        v0 = (uintptr_t *)(uintptr_t)notify((void *)a0, 0x200000b, &local_10);
 
         a0 = local_18;
         if (v0 == 0) { goto sensor_set_mode0xc4; }

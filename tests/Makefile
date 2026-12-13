@@ -3308,3 +3308,6 @@ t40_tccm_1419_oracle:
 
 t30_ioctl_1423_check:
 	sh ./check_t30_ioctl_1423.sh --mutate ../driver/t30
+
+t30_vic_ioctl_1423_check:
+	sh ./check_t30_vic_ioctl_1423.sh --mutate ../driver/t30

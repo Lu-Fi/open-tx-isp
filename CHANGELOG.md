@@ -25,6 +25,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `tools/oem_reach.py` builds the real call graph of a lifted OEM layer (`L_`/`LA_`/`LD_` functions): named calls, `&fn` and stock-address constants that `lift_xlate` maps at run time, roots = callers in the rest of the driver (comments stripped); `tools/oem_reach_vendor.py` cross-checks it with the relocation graph of the stock ko. T21 `tx_isp_t21_adr_oem.inc`: 123 of 126 live, vendor graph identical. T23 `tx_isp_t23_adr_oem.inc` 49/49 and `tx_isp_t23_ae_oem.inc` 43/43 live.
 - Removed (dead, T21): `L_tisp_adr_ev_update` (stock tx-isp-t21.ko 0x26cb0), `L_tisp_awb_ev_update` (0x101e8), `L_tisp_defog_ev_update` (0x24a80) and their `L_dispatch` entries; the only stock caller `tisp_ev_update` runs the readable C versions. Pinned-layout compare: 713 SAME, 1 DIFF (`L_dispatch`), 3 removed; text 313283 -> 312991 bytes. Host-tested only.
+## 2026-12-13: T30 vin_vic_core_ops_ioctl and sensor_set_mode call the real callbacks (openimp #1423)
+
+- `vin_vic_core_ops_ioctl` (vendor 0x10) called the `tx_isp_release_device` lift stub instead of the subdev callback: 0x01000000 now calls core->init(sd, *arg) (deinit of the previous sensor on a switch) and 0x01000001 sensor->sync_sensor_attr(sd, arg); -ENOIOCTLCMD becomes 0 like the vendor. `sensor_set_mode` (vendor 0x10b54) now really calls core->notify(core, 0x200000b, &mode); beyond vendor (user OK 2026-12-13): the mode word is a defined int instead of the vendor's uninitialised stack bytes. Stub removed. Guard tests/check_t30_vic_ioctl_1423.sh (host oracle + mutants). Device proof owed (T30).
 
 ## 2026-12-13: T40/T41 lifted div/mflo, madd, seh/seb, negu, lwl/lwr computed again (openimp #1407)
 
