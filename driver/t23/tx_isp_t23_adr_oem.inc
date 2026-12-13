@@ -1206,42 +1206,48 @@ L_3539c:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_tiziano_adr_dn_params_refresh(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * Stock tiziano_adr_dn_params_refresh: refresh the OEM ADR parameter tables,
+ * then reinitialise the ADR state.  Both calls receive the same o32 argument
+ * frame; the stock code leaves the old return-address slot zeroed in it.
+ */
+static noinline uint64_t LD_tiziano_adr_dn_params_refresh(uint32_t unused0,
+		uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t csp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_adr_params_refresh + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	{ uint64_t q_ = LD_tiziano_adr_params_refresh(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_adr_params_init + 0))) + 0u)));
-	{ uint64_t q_ = LD_tiziano_adr_params_init(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+
+	(void)csp;
+	/* Stock stores zero in the outgoing frame's saved-RA slot. */
+	*(volatile uint32_t *)(uintptr_t)(sp_base + 20) = 0;
+	(void)LD_tiziano_adr_params_refresh(unused0, unused1, unused2, unused3,
+					   sp_base);
+	return LD_tiziano_adr_params_init(unused0, unused1, unused2, unused3,
+					  sp_base);
 }
 
-static noinline uint64_t LD_tisp_adr_ev_update(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Event-pending flag and packed event word of the stock ADR data image. */
+#define T23_ADR_EV_CHANGED_OFF 13400U
+#define T23_ADR_EV_NOW_OFF     13404U
+
+/*
+ * Stock tisp_adr_ev_update: latch the packed ADR event for the OEM ADR
+ * algorithm.  The event word is assembled from the two halves of the 64-bit
+ * IT x gain EV sample (aux_ev << 22 | ev >> 10); the algorithm clears the
+ * pending flag when it consumes the event.  The lifted 64-bit return keeps
+ * the stock leftover v1 = 1 with v0 = 0; callers only use the low word.
+ */
+static noinline uint64_t LD_tisp_adr_ev_update(uint32_t ev, uint32_t aux_ev,
+					       uint32_t unused2, uint32_t unused3,
+					       uint32_t csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v1 = (uint32_t)(0u + (uint32_t)1);
-	r_v0 = (uint32_t)(0x19010000u);
-	r_a1 = (uint32_t)(r_a1 << 22);
-	r_a0 = (uint32_t)(r_a0 >> 10);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13400u)) = r_v1;
-	r_a0 = (uint32_t)(r_a1 | r_a0);
-	r_v0 = (uint32_t)(0x19010000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13404u)) = r_a0;
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t adr_image = (uint32_t)(uintptr_t)oemd_blob_bss_10a30;
+	uint32_t ev_now = (aux_ev << 22) | (ev >> 10);
+
+	(void)unused2; (void)unused3; (void)csp;
+	*(uint32_t *)(uintptr_t)(adr_image + T23_ADR_EV_CHANGED_OFF) = 1;
+	*(uint32_t *)(uintptr_t)(adr_image + T23_ADR_EV_NOW_OFF) = ev_now;
+	return 0x100000000ULL;
 }
 
 static noinline uint64_t LD_tiziano_adr_interrupt_static(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -2312,17 +2318,26 @@ L_33d00:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_tisp_g_adr_str_internal(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Word of the stock ADR data image (same field as adr_ratio in tx_isp_t23_core.c). */
+#define T23_ADR_DATA_RATIO_OFF 14208U
+
+/*
+ * Stock tisp_g_adr_str_internal: hand the ADR strength ratio back through
+ * strength_out and as the return value.  The OEM setter
+ * LD_tisp_s_adr_str_internal stores the same data-image word; the writable
+ * fallback keeps adr_ratio in tx_isp_t23_core.c.
+ */
+static noinline uint64_t LD_tisp_g_adr_str_internal(uint32_t context,
+						    uint32_t strength_out,
+						    uint32_t unused2,
+						    uint32_t unused3,
+						    uint32_t csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 14208u)));
-	*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)0) = r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t ratio = *(const uint32_t *)(const void *)(oemd_blob_data_2c120 + T23_ADR_DATA_RATIO_OFF);
+
+	(void)context; (void)unused2; (void)unused3; (void)csp;
+	*(uint32_t *)(uintptr_t)strength_out = ratio;
+	return ratio;
 }
 
 static noinline uint64_t LD_tiziano_defog_init(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -3579,42 +3594,50 @@ L_39fc8:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_tiziano_defog_dn_params_refresh(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * Stock tiziano_defog_dn_params_refresh: refresh the OEM defog parameter
+ * tables, reinitialise the defog state and rewrite its registers.  All three
+ * calls receive the same o32 argument frame; the stock code leaves the old
+ * return-address slot zeroed in it.
+ */
+static noinline uint64_t LD_tiziano_defog_dn_params_refresh(uint32_t unused0,
+		uint32_t unused1, uint32_t unused2, uint32_t unused3, uint32_t csp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2040000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_params_refresh + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	{ uint64_t q_ = LD_tiziano_defog_params_refresh(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_params_init + 0))) + 0u)));
-	{ uint64_t q_ = LD_tiziano_defog_params_init(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_set_reg_params + 0))) + 0u)));
-	{ uint64_t q_ = LD_tiziano_defog_set_reg_params(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint64_t result;
+
+	(void)csp;
+	/* Stock stores zero in the outgoing frame's saved-RA slot. */
+	*(volatile uint32_t *)(uintptr_t)(sp_base + 20) = 0;
+	(void)LD_tiziano_defog_params_refresh(unused0, unused1, unused2, unused3,
+					      sp_base);
+	(void)LD_tiziano_defog_params_init(unused0, unused1, unused2, unused3,
+					   sp_base);
+	result = LD_tiziano_defog_set_reg_params(unused0, unused1, unused2,
+						 unused3, sp_base);
+	/* Stock returns the last call's high word with a zero low word. */
+	return result & 0xffffffff00000000ULL;
 }
 
-static noinline uint64_t LD_tisp_defog_ev_update(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Event word of the stock ADR BSS image (defog_ev_now in tx_isp_t23_core.c). */
+#define T23_ADR_DEFOG_EV_OFF 19212U
+
+/*
+ * Stock tisp_defog_ev_update: pack the frame event and its auxiliary value
+ * into the defog event word of the stock data image.  The readable wrapper
+ * keeps the same field as defog_ev_now and only calls this body when the
+ * stock ADR/defog path is selected.
+ */
+static noinline uint64_t LD_tisp_defog_ev_update(uint32_t ev, uint32_t aux_ev,
+						 uint32_t unused2, uint32_t unused3,
+						 uint32_t csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_a1 = (uint32_t)(r_a1 << 22);
-	r_a0 = (uint32_t)(r_a0 >> 10);
-	r_a0 = (uint32_t)(r_a1 | r_a0);
-	r_v0 = (uint32_t)(0x19010000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 19212u)) = r_a0;
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t defog_ev = (aux_ev << 22) | (ev >> 10);
+
+	(void)unused2; (void)unused3; (void)csp;
+	*(uint32_t *)(uintptr_t)(oemd_blob_bss_10a30 + T23_ADR_DEFOG_EV_OFF) = defog_ev;
+	return 0;
 }
 
 static noinline uint64_t LD_tiziano_defog_interrupt_static(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -3724,20 +3747,27 @@ L_3573c:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_tisp_defog_process(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Saved-return slot of the stock stack frame passed to the OEM algorithm. */
+#define T23_ADRLIFT_FRAME_RA_OFF 20U
+
+/*
+ * Stock tisp_defog_process: run the defog algorithm for the event callback
+ * and report only its high result word (the stock callback's return value is
+ * not used).  The OEM call keeps the stock stack-context argument: its frame
+ * and the cleared saved-return slot are still passed to the algorithm.
+ */
+static noinline uint64_t LD_tisp_defog_process(uint32_t unused0, uint32_t unused1,
+					       uint32_t unused2, uint32_t unused3,
+					       uint32_t csp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_algorithm + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	{ uint64_t q_ = LD_tiziano_defog_algorithm(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t stack_context[6] __aligned(8);
+	uint32_t stack_base = (uint32_t)(uintptr_t)stack_context;
+	uint64_t result;
+
+	(void)csp;
+	*(uint32_t *)(uintptr_t)(stack_base + T23_ADRLIFT_FRAME_RA_OFF) = 0;
+	result = LD_tiziano_defog_algorithm(unused0, unused1, unused2, unused3, stack_base);
+	return result & 0xffffffff00000000ULL;
 }
 
 static noinline uint64_t LD_tisp_defog_param_array_get(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -4548,17 +4578,27 @@ L_3ad28:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_tisp_g_defog_str_internal(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Word of the stock ADR data image holding the defog strength. */
+#define T23_ADR_DATA_DEFOG_STRENGTH_OFF 28060U
+
+/*
+ * Stock tisp_g_defog_str_internal: hand the defog strength back through
+ * strength_out (one byte, like the OEM store) and the data-image word as the
+ * return value (the wrapper uses its low byte).  The OEM setter
+ * LD_tisp_s_defog_str_internal stores the same word; the writable fallback
+ * keeps the byte in the tparams defog view.
+ */
+static noinline uint64_t LD_tisp_g_defog_str_internal(uint32_t context,
+						      uint32_t strength_out,
+						      uint32_t unused2,
+						      uint32_t unused3,
+						      uint32_t csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 28060u)));
-	*(uint8_t *)(uintptr_t)(r_a1 + (uint32_t)0) = (uint8_t)r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t strength = *(const uint32_t *)(const void *)(oemd_blob_data_2c120 + T23_ADR_DATA_DEFOG_STRENGTH_OFF);
+
+	(void)context; (void)unused2; (void)unused3; (void)csp;
+	*(uint8_t *)(uintptr_t)strength_out = (uint8_t)strength;
+	return strength;
 }
 
 static noinline uint64_t LD_tiziano_adr_params_refresh(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
