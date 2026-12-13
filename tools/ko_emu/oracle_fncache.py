@@ -146,6 +146,7 @@ def _fragment(path, incdirs, depth=0):
 
 
 LAST_FAIL = ['']
+LAST_FILES = [set()]
 
 
 def _fail(path, text, pos, why):
@@ -335,7 +336,10 @@ def split_items(text, path=None, incdirs=(), _seen=None, _ctx=()):
 def function_keys(text, base, wanted=None, path=None, incdirs=()):
     """{function: key} for every function definition of TEXT (or only WANTED); None when the unit does not parse.
     PATH/INCDIRS: follow the unit's #includes inside the tree (split_items)"""
-    items = split_items(text, path, incdirs)
+    import os
+    seen = {os.path.abspath(path)} if path else set()
+    items = split_items(text, path, incdirs, seen)
+    LAST_FILES[0] = {os.path.realpath(x) for x in seen}      # files whose items are keyed per function
     if items is None:
         return None
     by_name, misc, funcs = {}, [], {}

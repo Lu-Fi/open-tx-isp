@@ -30,12 +30,18 @@ def build_obj(a, tree, work, unit):
     # -fkeep-static-functions (openimp #1291): a static function gcc inlined everywhere keeps an out-of-line copy, so
     # its C can be compared with the vendor function (was UNGEN NOOURS).  Units whose dead code does not build that way
     # (stale BUILD_BUG_ON in never-emitted functions) fall back to the plain flags.  Mutant objects use the same flags.
+    dep = '%s/%s/%s.base.d' % (work, a.soc, unit); a.depfile = dep
     for fl in (['-fkeep-static-functions'] if a.keep_static else []) + ['']:
-        os.environ['ORACLE_CFLAGS'] = fl
+        if os.path.exists(dep):
+            os.remove(dep)
+        # -MD (openimp #1428): the dependency list of the real compile; fn_keys hashes every file of it that the
+        # per-function keys do not cover (kernel/SDK headers, includes the splitter cannot follow)
+        os.environ['ORACLE_CFLAGS'] = (fl + ' -MD -MF ' + dep).strip()
         env = dict(os.environ, FILE=unit, WT=tree, WORK=work, MKBASE='1', CPUS=a.cpus)
         rc, out = sh(['bash', a.check_soc, a.soc], env)
         if not rc and os.path.exists(o):
             print('unit object flags: %s' % (fl or 'plain')); a.obj_flags = fl or 'plain'
+            os.environ['ORACLE_CFLAGS'] = fl          # mutant objects: same flags, no dependency file
             break
     if rc or not os.path.exists(o):
         print('build failed', unit, out[-400:]); sys.exit(2)
@@ -132,6 +138,19 @@ def fn_keys(a, src, rows):
     keys = fc.function_keys(forced + open(src, errors='replace').read(), base, {r['function'] for r in rows}, src, incdirs)
     if keys is None:
         return None
+    # every other file of the compile's dependency list goes into the base (#1428); no list = no reuse
+    dep = getattr(a, 'depfile', '')
+    if not dep or not os.path.exists(dep):
+        print('fncache: no dependency file %s: all functions run' % dep); return None
+    kd = (re.search(r"KDIR='([^']+)'", cct) or re.search(r'KDIR=(\S+)', cct))
+    kd = kd.group(1) if kd else os.path.dirname(src)
+    words = open(dep, errors='replace').read().replace('\\\n', ' ').split()
+    files = sorted({os.path.realpath(os.path.join(kd, w)) for w in words[1:] if not w.endswith(':')} - fc.LAST_FILES[0])
+    hd = hashlib.sha1()
+    for f in files:
+        hd.update(f.replace(a.tree, '@WT@').encode()); hd.update(open(f, 'rb').read() if os.path.exists(f) else b'-')
+    keys = {fn: hashlib.sha1((k + hd.hexdigest()).encode()).hexdigest()[:20] for fn, k in keys.items()}
+    print('fncache: %d dependency files outside the per-function keys' % len(files))
     out = {}
     for r in rows:
         fn = r['function']
@@ -188,7 +207,7 @@ def main():
                 k, ln, ro, row = prev[fn]
                 reused[fn] = (fkeys[fn], int(r['line']), ro, row[:7] + [fc.shift_note(row[7], int(r['line']) - ln)])
         rows = [r for r in allrows if r['function'] in rerun]
-        print('fncache: %d functions reused, %d to run%s' % (len(reused), len(rows), '' if fkeys is not None else ' (unit does not parse: all)'))
+        print('fncache: %d functions reused, %d to run%s' % (len(reused), len(rows), '' if fkeys is not None else ' (unit does not parse: all; %s)' % fc.LAST_FAIL[0]))
 
     def spec_runo(fn):
         p = '%s/%s.spec' % (wd, fn)

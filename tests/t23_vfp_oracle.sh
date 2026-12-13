@@ -14,6 +14,12 @@ if [ ! -r "$KO" ] || [ ! -r "$OBJ" ] || ! python3 -c 'import unicorn, elftools' 
 	echo "t23_vfp_oracle: SKIP (T23_VFP_KO / T23_VFP_OBJ / unicorn missing)"
 	[ -z "$T40_ORACLE_STRICT" ] || exit 1; exit 0
 fi
+# guard (2026-12-13, fncache worker): a single unit object (e.g. tx_isp_t23_core.base.o of oracle_auto) lacks the globals
+# of the other units ('global ivdc_vb_type missing') and failed every spec: the specs need the whole module object
+if command -v python3 >/dev/null && ! python3 -c 'import sys; from elftools.elf.elffile import ELFFile; e = ELFFile(open(sys.argv[1], "rb")); s = e.get_section_by_name(".symtab"); sys.exit(0 if s and s.get_symbol_by_name("ivdc_vb_type") else 1)' "$OBJ" 2>/dev/null; then
+	echo "t23_vfp_oracle: SKIP (T23_VFP_OBJ $OBJ is not the whole T23 module object: no ivdc_vb_type)"
+	[ -z "$T40_ORACLE_STRICT" ] || exit 1; exit 0
+fi
 fail=0
 for s in "$HERE"/t23_vfp_oracle/*.spec; do
 	out=$(python3 "$PY" "$KO" "$OBJ" "$s" --n 300 --faultequal --max-insns 300000 2>&1); rc=$?
