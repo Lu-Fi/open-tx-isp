@@ -1,2 +1,3 @@
 # function<TAB>arg kinds (t33_binoracle spec syntax) for what the callers can pass; each line says why (openimp #1051)
 tisp_channel_attr_set	r:0:2 pbuf:512	# channel 0..2: tx_isp_frame_chan / ioctl layer; ours refuses channel > 2 (guard), the vendor does not look
+tisp_mdns_deinit	r:0:0	# channel 0 only: ours keeps one MDNS state (init refuses channel != 0) and returns -EINVAL for channel != 0; the vendor mdns_info is one word too and its mdns_info[channel] reads the next .bss objects (ydns_info at channel 2), openimp #1416

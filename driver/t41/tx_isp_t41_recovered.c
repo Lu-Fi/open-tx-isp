@@ -55057,6 +55057,8 @@ int32_t tisp_mdns_deinit(int32_t arg1)
     uint8_t *info;
     uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
 
+    /* Single MDNS state (vendor mdns_info is one word too; its
+     * mdns_info[channel] reads the next .bss objects for channel != 0). */
     if (arg1 != 0)
         return -EINVAL;
 
@@ -55064,8 +55066,10 @@ int32_t tisp_mdns_deinit(int32_t arg1)
     if (info) {
         uint32_t runtime = *(uint32_t *)(void *)(info + 4);
 
-        if (runtime)
+        if (runtime) {
             private_vfree((void *)(uintptr_t)runtime);
+            *(uint32_t *)(void *)(info + 4) = 0;
+        }
         private_kfree(info);
         mdns_info = 0;
     }
