@@ -71980,8 +71980,14 @@ int32_t tiziano_adr_params_refresh(int32_t channel)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000053cd8 origin=model_output original=tiziano_adr_hardpars_ctl */
-int32_t tiziano_adr_hardpars_ctl(int32_t arg1)
+struct adr_hardpars_view {
+    uint8_t pad_00[0xc0];
+    int32_t *ptr_c0;
+    int32_t *ptr_c4;
+};
+
+/* OEM: tiziano_adr_hardpars_ctl */
+int32_t tiziano_adr_hardpars_ctl(int32_t vinum)
 {
     uintptr_t *dst;
     struct adr_hardpars_view *cfg;
