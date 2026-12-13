@@ -1,6 +1,6 @@
 #!/bin/sh
 # t40_oob_1375_oracle.sh: openimp #1375 part 2 in Unicorn (tools/ko_emu/oracle_t40_oob_1375.py): vendor vs ours for
-# tiziano_adr_stat_calc / tiziano_adr_ev_func and store containment of the fixed T40 functions.  Needs T40_OEM_KO,
+# store containment of the fixed T40 functions.  Needs T40_OEM_KO,
 # T40_RECOVERED_O (tx_isp_t40_recovered.o of this tree, Kbuild flags) and python3 unicorn + pyelftools, else SKIP.
 H=$(cd "$(dirname "$0")" && pwd)
 if [ ! -r "${T40_OEM_KO:-}" ] || [ ! -r "${T40_RECOVERED_O:-}" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then

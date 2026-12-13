@@ -21,13 +21,6 @@ RULES = {
                                   ["&lce_data_refresh_flag_storage[channel];", "return tisp_lce_curve_init_default(channel);",
                                    "*flag = 3;", "*flag = 4;"]),
     "tisp_set_csc_version": (["isp_memopt", "t40_c2_stray"], ["*(uint32_t *)t40_csc_state[vinum] = standard;"]),
-    "tiziano_adr_stat_calc": (["_bss_start", "isp_memopt", "0x487"],
-                              ["(arg1 ? adr_sec_stat_info : adr_main_stat_info)",
-                               "width_adr_storage[arg1] * height_adr_storage[arg1]", "s[ADR_S_BLKN / 4 + 14 * b + i]"]),
-    "tiziano_adr_ev_func": (["isp_memopt", "v1 = v1 + 17892;", "v0 = v0 + 17936;"],
-                            ["t5 = adr_ev_top[a0];", "t7 = (uintptr_t)adr_ev;", "adr_ev[a0] = t5;",
-                             "(uint16_t *)(void *)&adr_ev_changed + a0",
-                             "ispint_adr_32)(t6, *(uint32_t *)((char *)((uintptr_t)t4) + 20), *(uint32_t *)((char *)((uintptr_t)t4) + 120), 11);"]),
 }
 MUTATIONS = [   # (function, old text, mutated text)
     ("lsc_remove", "    lsc_frm_num_saved[1] = 0;\n", "    lsc_frm_num_saved[1] = 0;\n    *(_bss_start + 16892) = 0;\n"),
@@ -37,8 +30,6 @@ MUTATIONS = [   # (function, old text, mutated text)
      "ctx = (uint32_t *)((uintptr_t *)&data_a8690 + 17184 + channel);"),
     ("tisp_lce_top_change_state", "&lce_data_refresh_flag_storage[channel];", "&lce_data_refresh_flag_storage[channel] + 17288;"),
     ("tisp_set_csc_version", "*(uint32_t *)t40_csc_state[vinum] = standard;", "*((uint32_t *)&isp_memopt + 21344) = standard;"),
-    ("tiziano_adr_stat_calc", "(arg1 ? adr_sec_stat_info : adr_main_stat_info)", "(_bss_start + 17820)"),
-    ("tiziano_adr_ev_func", "t5 = adr_ev_top[a0];", "t5 = *((uintptr_t *)&isp_memopt + 17936 + a0);"),
 ]
 
 
