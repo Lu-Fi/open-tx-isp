@@ -178,3 +178,15 @@ firmware loop.
 
 See `COMPARATIVE_ANALYSIS.md` for the cross-generation measurements and the
 next extraction candidates.
+
+### OEM-layer reachability (openimp #539, 2026-12-13)
+
+`tx_isp_t21_adr_oem.inc` runs the lifted stock code with an emulated o32
+calling convention; indirect calls go through `L_dispatch`, and some call
+targets are stock addresses that `lift_xlate` maps at run time. The real call
+graph (named calls, `&L_*` and stock-address constants per function, cross-checked
+against the relocation graph of the stock tx-isp-t21.ko) has 123 live lifted
+functions. Removed as dead: `L_tisp_adr_ev_update` (stock tx-isp-t21.ko .text 0x26cb0),
+`L_tisp_awb_ev_update` (0x101e8), `L_tisp_defog_ev_update` (0x24a80); their
+only stock caller `tisp_ev_update` runs the readable C versions in
+`tx_isp_t21_recovered.c`. Restore with `git show <commit>^:driver/t21/tx_isp_t21_adr_oem.inc`.
