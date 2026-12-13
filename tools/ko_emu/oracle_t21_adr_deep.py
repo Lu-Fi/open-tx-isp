@@ -242,6 +242,10 @@ for n in range(a.n):
             elif o in STATS or nx() % a.redraw == 0: ws.append(word())
             else: ws.append(wv)
         st[o[0]] = ws
+    for nm, nv in (("adr_ev_list", "tisp_adr_ev_now"), ("defog_ev_list", "tisp_defog_ev_now")):
+        if n % 4 == 2 and nm in st and nv in st:     # every 4th state: a sorted EV list with an equal knot pair, EV near it
+            ev_ = sorted(nx() >> (nx() % 24) for _ in range(9)); j_ = 1 + nx() % 8; ev_[j_] = ev_[j_ - 1]
+            st[nm] = ev_; st[nv][0] = ev_[j_] + (nx() % 3) - 1 & 0xffffffff
     for k, (nm, i) in enumerate(CTRL):
         if nm in st: st[nm][i] = (0, 1, nx())[(n // 4 + k) % 3]
     if ONLY is not None and n not in ONLY: continue
@@ -250,6 +254,9 @@ for n in range(a.n):
         im = {o[0]: [pim[id(e)][o[0]][i] if w is None else w for i, w in enumerate(st[o[0]])] for o in OBJ}
         for o in OBJ: wr(e, o, im[o[0]])
         LOG[id(e)] = []; e.heap_ptr = HP[id(e)]
+        if os.environ.get("STACKFILL"):      # debug: fill the emulated stack below the call frame (uninitialised-read test)
+            from ko_emu import STACK_TOP
+            e.write(STACK_TOP - 0x9000, bytes([int(os.environ["STACKFILL"], 0)]) * 0x8000)
         r_ = e.call(a.func) if e is V else e.call("L_" + a.func, 0, 0, 0, 0, stack_args=(stk,))
         out = {o[0]: rd(e, o) for o in OBJ}
         res.append((r_.stop or ("max_insns" if r_.insns >= e.max_insns else None), out, [x for x in LOG[id(e)] if x[0] not in NOCMP]))
