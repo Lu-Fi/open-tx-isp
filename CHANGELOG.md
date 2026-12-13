@@ -37,6 +37,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   `apical_cmd_process` ignored the result of `apical_api_read_buffer` (vendor clears the pending buffer size when it returned non-zero, 0x17ff8) and read register 0x204c once instead of twice for the payload index (commands 9 and 10);
   `iridix_update` sign-extended the 16-bit strength in its return value (vendor returns the full value; the stored halfword is unchanged).
 - Evidence: Unicorn oracle vendor vs ours, new blocks `tests/t10_binoracle/p1393a..e` (hand specs with valid contexts, tables and per-case stub values; every listed mutant dies) and generated `gen10` / `gen20` blocks; the old code fails every block (or hangs: the pointer counters). Not changed: `calc_fe_lut_output`, `antifog_mode`, `noise_reduction_fsm_process_event`, `apical_fw_interrupts_init` (equal, only the handler function-pointer values differ), `apical_interrupt_frame_end` (the #540 guard, now listed in `docs/BEYOND_VENDOR.md`), `sensor_load_array_sequence` (static, no caller in ours or the vendor module).
+## 2026-12-13: T21 MDNS and defog table uploads as readable C (openimp #539)
+
+- `tisp_mdns_y_2d_param_cfg`, `tisp_mdns_y_3d_param_cfg`, `tisp_mdns_c_3d_param_cfg` (tx-isp-t21.ko 0x1daf4 / 0x1d220 / 0x1eb7c) and `tiziano_defog_params_init` (0x25498): 1708 lifted lines replaced by small packing helpers (strength-scaled byte quads / u16 pairs, window words, nibble words, the SAD curve and slopes; defog u16 pairs, 5-bit weight LUTs, curve bytes, block tables, working copies). Fields are ORed without masking like the stock code; the existing beyond-vendor zero-divisor guard of the SAD slope is kept.
+- Oracle-proven, not bit-exact: Unicorn oracle 300 states each, 0 mismatches before and after; `oracle_auto.py` PROVEN with 4/4 mutants killed. Guard `tests/check_bigI_t21_1213.sh` (source forms, 6 mutants, oracle with T21_OEM_KO + T21_RECOVERED_O).
 
 ## 2026-12-13: T23 lifted HI/LO sites triaged, s_ctrl/g_ctrl jump tables (openimp #1420)
 

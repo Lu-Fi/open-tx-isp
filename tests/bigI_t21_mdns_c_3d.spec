@@ -1,0 +1,13 @@
+tisp_mdns_c_3d_param_cfg tisp_mdns_c_3d_param_cfg v0 
+CALLS system_reg_write:2
+KEEPV1
+GLOBAL mdns_c_sta_stren_intp mdns_c_sta_stren_intp 4
+GLOBAL mdns_c_sta_npv_array mdns_c_sta_npv_array 128
+GLOBAL mdns_c_pbt_stren_intp mdns_c_pbt_stren_intp 4
+GLOBAL mdns_c_pbt_npv_array mdns_c_pbt_npv_array 128
+GLOBAL mdns_c_sad_npv_array mdns_c_sad_npv_array 16
+GLOBAL mdns_c_sad_stren_intp mdns_c_sad_stren_intp 4
+GLOBAL mdns_c_sad_win_opt_intp mdns_c_sad_win_opt_intp 4
+GLOBAL mdns_c_sad_thres_intp mdns_c_sad_thres_intp 4
+GLOBAL mdns_c_ref_wei_max_intp mdns_c_ref_wei_max_intp 4
+GLOBAL mdns_c_ref_wei_min_intp mdns_c_ref_wei_min_intp 4

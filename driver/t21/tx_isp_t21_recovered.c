@@ -21498,1013 +21498,131 @@ static inline uint32_t mdns_sad_slope(uint32_t diff, uint32_t sad_thres)
 	return den ? (diff << 3) / den : 0;
 }
 
+/*
+ * Packing helpers of stock tisp_mdns_{y,c}_{2d,3d}_param_cfg (oem-t21.ko
+ * 0x1daf4 / 0x1d220 / 0x1eb7c).  The stock code multiplies each tuning
+ * value by its strength and ORs the products into their fields without
+ * masking, so an oversized product spills into the next field: kept.
+ */
+static void mdns_write_quads(uint32_t reg, uint32_t stren, const unsigned char *tab, unsigned int n)
+{
+	const uint32_t *v = (const uint32_t *)tab;
+	unsigned int i;
+
+	for (i = 0; i < n; i += 4, reg += 4)
+		system_reg_write(reg, stren * v[i] | (stren * v[i + 1]) << 8 |
+				      (stren * v[i + 2]) << 16 | (stren * v[i + 3]) << 24);
+}
+
+static void mdns_write_pairs(uint32_t reg, uint32_t stren, const unsigned char *tab, unsigned int n)
+{
+	const uint32_t *v = (const uint32_t *)tab;
+	unsigned int i;
+
+	for (i = 0; i < n; i += 2, reg += 4)
+		system_reg_write(reg, stren * v[i] | (stren * v[i + 1]) << 16);
+}
+
+static uint32_t mdns_y_win_word(uint32_t bhold, uint32_t sego, uint32_t ewin, uint32_t iwin, uint32_t bwin)
+{
+	return bhold << 28 | sego << 24 | ewin << 16 | iwin << 8 | bwin;
+}
+
+static uint32_t mdns_nibbles(uint32_t n0, uint32_t n1, uint32_t n2, uint32_t n3,
+			     uint32_t n4, uint32_t n5, uint32_t n6, uint32_t n7)
+{
+	return n7 << 28 | n6 << 24 | n5 << 20 | n4 << 16 | n3 << 12 | n2 << 8 | n1 << 4 | n0;
+}
+
+/* window weight and option, each twice: wei << 24 | opt << 16 | wei << 8 | opt */
+static uint32_t mdns_win_wei(uint32_t wei, uint32_t opt)
+{
+	return wei << 24 | opt << 16 | wei << 8 | opt;
+}
+
+/* SAD threshold word and the two fixed words after it */
+static void mdns_write_sad_thres(uint32_t reg, uint32_t thres)
+{
+	system_reg_write(reg, (thres + 10) << 16 | thres);
+	system_reg_write(reg + 4, 400 << 16 | 300);
+	system_reg_write(reg + 8, 510);
+}
+
+/* SAD curve: 4 points (strength-scaled), reference weights, 4 slopes */
+static void mdns_write_sad(uint32_t reg, uint32_t wei_reg, uint32_t stren, const unsigned char *tab,
+			   uint32_t wei_max, uint32_t wei_min, uint32_t thres)
+{
+	const uint32_t *v = (const uint32_t *)tab;
+	uint32_t s0 = stren * v[0], s1 = stren * v[1], s2 = stren * v[2], s3 = stren * v[3];
+
+	system_reg_write(reg, s1 << 16 | s0);
+	system_reg_write(reg + 4, s3 << 16 | s2);
+	system_reg_write(wei_reg, wei_max << 16 | wei_min);
+	system_reg_write(reg + 8, mdns_sad_slope(s1 - s2, thres) << 16 | ((s0 - s1) << 3) / 10);
+	system_reg_write(reg + 12, ((s3 << 3) / 110) << 16 | ((s2 - s3) << 3) / 100);
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001db00 origin=fragment_seed original=tisp_mdns_y_3d_param_cfg */
 int32_t tisp_mdns_y_3d_param_cfg(void)
 {
-    uint32_t val22 = 0;
-    uint32_t val23 = 0;
-    uint32_t val24 = 0;
-    uint32_t val25 = 0;
-    uint32_t val26 = 0;
-    uint32_t val27 = 0;
-    uint32_t val28 = 0;
-    uint32_t val29 = 0;
-    uint32_t val30 = 0;
-    uint32_t val31 = 0;
-    uint32_t val32 = 0;
-    uint32_t val33 = 0;
-    uint32_t val34 = 0;
-    uint32_t val35 = 0;
-    uint32_t val36 = 0;
-    uint32_t val37 = 0;
-    uint32_t val38 = 0;
-    uint32_t val39 = 0;
-    uint32_t val40 = 0;
-    uint32_t val41 = 0;
-    uint32_t val42 = 0;
-    uint32_t val43 = 0;
-    uint32_t val44 = 0;
-    uint32_t val45 = 0;
-    uint32_t val46 = 0;
-    uint32_t val47 = 0;
-    uint32_t val48 = 0;
-    uint32_t val49 = 0;
-    uint32_t val50 = 0;
-    uint32_t val51 = 0;
-    uint32_t val52 = 0;
-    uint32_t val53 = 0;
-    uint32_t val54 = 0;
-    uint32_t val55 = 0;
-    uint32_t val56 = 0;
-    uint32_t *ptr21 = 0;
-    uint32_t val57 = 0;
-    uint32_t val58 = 0;
-    uint32_t word7 = 0;
-    uint32_t word8 = 0;
-    uint32_t *word9 = 0;
-    uint32_t word10 = 0;
-    uint32_t word11 = 0;
-    uint32_t word12 = 0;
-    uint32_t word13 = 0;
-    uint32_t *word14 = 0;
-    uint32_t word15 = 0;
-    uint32_t word16 = 0;
-    uint32_t word17 = 0;
-    uint32_t word18 = 0;
-    uint32_t *word19 = 0;
-    uint32_t word20 = 0;
-    uint32_t word21 = 0;
-    uint32_t word22 = 0;
-    uint32_t word23 = 0;
-    uint32_t *word24 = 0;
-    uint32_t word25 = 0;
-    uint32_t word26 = 0;
-    uint32_t word27 = 0;
-    uint32_t word28 = 0;
-    uint32_t *word29 = 0;
-    uint32_t word30 = 0;
-    uintptr_t *val59 = 0;
-    uint32_t word31 = 0;
-    uint32_t word32 = 0;
-    uint32_t word33 = 0;
-    uint32_t word34 = 0;
-    uintptr_t word35 = 0;
-    uint32_t word36 = 0;
-    uint32_t word37 = 0;
-    uint32_t word38 = 0;
-    uint32_t word39 = 0;
-    uintptr_t word40 = 0;
-    uint32_t word41 = 0;
-    uint32_t word42 = 0;
-    uint32_t word43 = 0;
-    uint32_t word44 = 0;
-    uint32_t word45 = 0;
-    uint32_t word46 = 0;
-    uint32_t word47 = 0;
-    uint32_t word48 = 0;
-    uint32_t word49 = 0;
-    uint32_t word50 = 0;
-    uint32_t word51 = 0;
-    uint32_t word52 = 0;
-    uintptr_t *word53 = 0;
-    uintptr_t word54 = 0;
-
-    word54 = (uintptr_t)&mdns_y_sta_npv_array;
-
-    word50 = *(uint32_t *)((char *)((char *)&mdns_y_sta_npv_array));
-    word53 = (uintptr_t *)&mdns_y_sta_stren_intp;
-    word53 = *(uint32_t *)((char *)((char *)&mdns_y_sta_stren_intp));
-    val59 = *(uint32_t *)((char *)word54 + 36);
-    word51 = *(uint32_t *)((char *)word54 + 4);
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 44);
-    val22 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 48);
-    val23 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 52);
-    val24 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 56);
-    val25 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 60);
-
-    val26 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    word48 = *(uint32_t *)((char *)word54 + 8);
-    word49 = *(uint32_t *)((char *)word54 + 12);
-    word46 = *(uint32_t *)((char *)word54 + 16);
-    word47 = *(uint32_t *)((char *)word54 + 20);
-    word44 = *(uint32_t *)((char *)word54 + 24);
-    word45 = *(uint32_t *)((char *)word54 + 28);
-    word43 = *(uint32_t *)((char *)word54 + 32);
-    word52 = *(uint32_t *)((char *)word54 + 40);
-    val27 = word31;
-    val59 = *(uint32_t *)((char *)word54 + 64);
-    word52 = (uintptr_t)word53 * word52;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 68);
-    val28 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 72);
-    val29 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 76);
-    val30 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 80);
-    val31 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 84);
-    val32 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 88);
-
-    val33 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 92);
-    val34 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 96);
-    val35 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 100);
-    val36 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 104);
-    val37 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 108);
-    val38 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 112);
-    val39 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 116);
-    val40 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = *(uint32_t *)((char *)word54 + 120);
-    word54 = *(uint32_t *)((char *)word54 + 124);
-    val41 = word31;
-    word31 = (uintptr_t)word53 * (uintptr_t)val59;
-    val59 = (uintptr_t)word53 * word54;
-    word43 = (uintptr_t)word53 * word43;
-    word44 = (uintptr_t)word53 * word44;
-
-    word45 = (uintptr_t)word53 * word45;
-    word46 = (uintptr_t)word53 * word46;
-    word47 = (uintptr_t)word53 * word47;
-    word48 = (uintptr_t)word53 * word48;
-    word49 = (uintptr_t)word53 * word49;
-    word50 = (uintptr_t)word53 * word50;
-    word51 = (uintptr_t)word53 * word51;
-
-    val43 = val59;
-    word53 = (uintptr_t *)&mdns_y_pbt_stren_intp;
-    val59 = (uint32_t *)&mdns_y_pbt_npv_array;
-    word53 = *(uint32_t *)((char *)((char *)&mdns_y_pbt_stren_intp));
-    word54 = *(uint32_t *)((char *)((char *)&mdns_y_pbt_npv_array));
-    val42 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    val44 = word31;
-    word54 = *(uint32_t *)((char *)val59 + 4);
-    word40 = (uintptr_t)&mdns_y_sad_thres_intp;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 8);
-    val45 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 12);
-    val46 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 16);
-    val47 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 20);
-    val48 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 24);
-    val49 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 28);
-    val50 = word31;
-    word31 = (uintptr_t)word53 * word54;
-
-    word54 = *(uint32_t *)((char *)val59 + 32);
-    val51 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 36);
-    val52 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 40);
-    val53 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 44);
-    val54 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 48);
-    val55 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 52);
-    val56 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 56);
-    ptr21 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 60);
-    val57 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 64);
-    val58 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 68);
-    word7 = word31;
-    word31 = (uintptr_t)word53 * word54;
-
-    word8 = word31;
-    word54 = *(uint32_t *)((char *)val59 + 72);
-    word33 = *(uint32_t *)((char *)val59 + 104);
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 76);
-    word9 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 80);
-    word10 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 84);
-    word11 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 88);
-    word12 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 92);
-    word13 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 96);
-    word14 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 100);
-    word15 = word31;
-    word31 = (uintptr_t)word53 * word54;
-    word54 = *(uint32_t *)((char *)val59 + 108);
-    word32 = *(uint32_t *)((char *)val59 + 116);
-    word41 = *(uint32_t *)((char *)val59 + 120);
-    word42 = *(uint32_t *)((char *)val59 + 124);
-    word16 = word31;
-
-    word31 = (uintptr_t)word53 * word54;
-
-    word54 = *(uint32_t *)((char *)val59 + 112);
-    val59 = (uint32_t *)&mdns_y_sad_npv_array;
-    word33 = (uintptr_t)word53 * word33;
-    word54 = (uintptr_t)word53 * word54;
-    word32 = (uintptr_t)word53 * word32;
-    word41 = (uintptr_t)word53 * word41;
-    word42 = (uintptr_t)word53 * word42;
-    word39 = *(uint32_t *)((char *)((char *)&mdns_y_sad_npv_array));
-    word53 = (uintptr_t *)&mdns_y_sad_stren_intp;
-    word53 = *(uint32_t *)((char *)((char *)&mdns_y_sad_stren_intp));
-    word38 = *(uint32_t *)((char *)val59 + 4);
-    word36 = *(uint32_t *)((char *)val59 + 8);
-    word37 = *(uint32_t *)((char *)val59 + 12);
-    word39 = (uintptr_t)word53 * word39;
-    word38 = (uintptr_t)word53 * word38;
-    val59 = (uint32_t *)&mdns_y_sad_win_opt_intp;
-    word36 = (uintptr_t)word53 * word36;
-    word37 = (uintptr_t)word53 * word37;
-    word53 = (uintptr_t *)&mdns_y_sad_win_wei_intp;
-    val59 = *(uint32_t *)((char *)((char *)&mdns_y_sad_win_opt_intp));
-    word53 = *(uint32_t *)((char *)((char *)&mdns_y_sad_win_wei_intp));
-    word17 = word31;
-    word34 = (uintptr_t)word53 << 24;
-    word31 = (uintptr_t)val59 << 16;
-    word31 = word34 | word31;
-    word31 = word31 | (uintptr_t)val59;
-    word53 = (uintptr_t)word53 << 8;
-    word34 = (uintptr_t)&system_reg_write;
-
-    word29 = word54;
-    word30 = word32;
-    word28 = word33;
-    word26 = word43;
-    word27 = word52;
-    word24 = word44;
-    word25 = word45;
-    word22 = word46;
-    word23 = word47;
-    word20 = word48;
-    word21 = word49;
-    word18 = word50;
-    word19 = word51;
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7232, word31 | (uintptr_t)word53, word32, word33);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7392, (((*(uint32_t *)((char *)(uintptr_t)&mdns_y_sad_thres_intp)) + 10) << 16) | (*(uint32_t *)((char *)(uintptr_t)&mdns_y_sad_thres_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7396, 26214400 + 300);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7400, 510);
-
-    word35 = (*(uint32_t *)((char *)(uintptr_t)&mdns_y_sta_win_wei_intp)) << 24;
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7028, ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_sta_win_wei_intp)) << 24) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_sta_win_opt_intp)) << 16) | (*(uint32_t *)((char *)(uintptr_t)&mdns_y_sta_win_opt_intp)) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_sta_win_wei_intp)) << 8));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7040, *(uint32_t *)((char *)((char *)&mdns_y_sta_mx_num_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7056, *(uint32_t *)((char *)((char *)&mdns_y_sta_mv_num_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7060, *(uint32_t *)((char *)((char *)&mdns_y_sta_mv_num_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7064, *(uint32_t *)((char *)((char *)&mdns_y_sta_mv_num_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7068, *(uint32_t *)((char *)((char *)&mdns_y_sta_mv_num_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7044, *(uint32_t *)((char *)((char *)&mdns_y_sta_thres_intp)));
-
-    word35 = (*(uint32_t *)((char *)(uintptr_t)&mdns_y_pbt_win_wei_intp)) << 24;
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7092, ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_pbt_win_wei_intp)) << 24) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_pbt_win_opt_intp)) << 16) | (*(uint32_t *)((char *)(uintptr_t)&mdns_y_pbt_win_opt_intp)) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_pbt_win_wei_intp)) << 8));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7104, *(uint32_t *)((char *)((char *)&mdns_y_pbt_mx_num_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7120, *(uint32_t *)((char *)((char *)&mdns_y_pbt_mv_num_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7124, *(uint32_t *)((char *)((char *)&mdns_y_pbt_mv_num_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7128, *(uint32_t *)((char *)((char *)&mdns_y_pbt_mv_num_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7132, *(uint32_t *)((char *)((char *)&mdns_y_pbt_mv_num_intp)));
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7108, *(uint32_t *)((char *)((char *)&mdns_y_pbt_thres_intp)));
-
-    word51 = word19;
-    word50 = word18;
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7248, ((uintptr_t)word19 << 16) | word18);
-
-    word49 = word21;
-    word48 = word20;
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7252, (word21 << 16) | word20);
-
-    word47 = word23;
-    word46 = word22;
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7256, (word23 << 16) | word22);
-
-    word45 = word25;
-    word44 = word24;
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7260, (word25 << 16) | (uintptr_t)word24);
-
-    word43 = word26;
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7264, (val22 << 16) | word26);
-
-    word52 = word27;
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7268, (val23 << 16) | word27);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7272, (val25 << 16) | val24);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7276, (val27 << 16) | val26);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7280, (val29 << 16) | val28);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7284, (val31 << 16) | val30);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7288, (val33 << 16) | val32);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7292, (val35 << 16) | val34);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7296, (val37 << 16) | val36);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7300, (val39 << 16) | val38);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7304, (val41 << 16) | val40);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7308, (val43 << 16) | val42);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7312, (val45 << 16) | val44);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7316, (val47 << 16) | val46);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7320, (val49 << 16) | val48);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7324, (val51 << 16) | val50);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7328, (val53 << 16) | val52);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7332, (val55 << 16) | val54);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7336, ((uintptr_t)ptr21 << 16) | val56);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7340, (val58 << 16) | val57);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7344, (word8 << 16) | word7);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7348, (word10 << 16) | (uintptr_t)word9);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7352, (word12 << 16) | word11);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7356, ((uintptr_t)word14 << 16) | word13);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7360, (word16 << 16) | word15);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7364, (word17 << 16) | word28);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7368, (word30 << 16) | (uintptr_t)word29, word30);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7372, (word42 << 16) | word41);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7404, (word38 << 16) | word39);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7408, (word37 << 16) | word36);
-
-    word53 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7388, ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_ref_wei_max_intp)) << 16) | (*(uint32_t *)((char *)(uintptr_t)&mdns_y_ref_wei_min_intp)));
-
-    system_reg_write(0x1cf4,
-		(mdns_sad_slope(word38 - word36, mdns_y_sad_thres_intp) << 16) |
-		(((word39 - word38) << 3) / 10));
-
-    system_reg_write(0x1cf8,
-		(((word37 << 3) / 110) << 16) |
-		(((word36 - word37) << 3) / 100));
-
-    word53 = 0;
-
-    return 0;
+	system_reg_write(0x1c40, mdns_win_wei(mdns_y_sad_win_wei_intp, mdns_y_sad_win_opt_intp));
+	mdns_write_sad_thres(0x1ce0, mdns_y_sad_thres_intp);
+	system_reg_write(0x1b74, mdns_win_wei(mdns_y_sta_win_wei_intp, mdns_y_sta_win_opt_intp));
+	system_reg_write(0x1b80, mdns_y_sta_mx_num_intp);
+	system_reg_write(0x1b90, mdns_y_sta_mv_num_intp);
+	system_reg_write(0x1b94, mdns_y_sta_mv_num_intp);
+	system_reg_write(0x1b98, mdns_y_sta_mv_num_intp);
+	system_reg_write(0x1b9c, mdns_y_sta_mv_num_intp);
+	system_reg_write(0x1b84, mdns_y_sta_thres_intp);
+	system_reg_write(0x1bb4, mdns_win_wei(mdns_y_pbt_win_wei_intp, mdns_y_pbt_win_opt_intp));
+	system_reg_write(0x1bc0, mdns_y_pbt_mx_num_intp);
+	system_reg_write(0x1bd0, mdns_y_pbt_mv_num_intp);
+	system_reg_write(0x1bd4, mdns_y_pbt_mv_num_intp);
+	system_reg_write(0x1bd8, mdns_y_pbt_mv_num_intp);
+	system_reg_write(0x1bdc, mdns_y_pbt_mv_num_intp);
+	system_reg_write(0x1bc4, mdns_y_pbt_thres_intp);
+	mdns_write_pairs(0x1c50, mdns_y_sta_stren_intp, mdns_y_sta_npv_array, 32);
+	mdns_write_pairs(0x1c90, mdns_y_pbt_stren_intp, mdns_y_pbt_npv_array, 32);
+	mdns_write_sad(0x1cec, 0x1cdc, mdns_y_sad_stren_intp, mdns_y_sad_npv_array,
+		       mdns_y_ref_wei_max_intp, mdns_y_ref_wei_min_intp, mdns_y_sad_thres_intp);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e3d4 origin=fragment_seed original=tisp_mdns_y_2d_param_cfg */
 int32_t tisp_mdns_y_2d_param_cfg(void)
 {
-    uint32_t val60 = 0;
-    uint32_t val61 = 0;
-    uint32_t val62 = 0;
-    uint32_t val63 = 0;
-    uint32_t val64 = 0;
-    uint32_t val65 = 0;
-    uint32_t val66 = 0;
-    uint32_t val67 = 0;
-    uint32_t val68 = 0;
-    uint32_t val69 = 0;
-    uint32_t val70 = 0;
-    uint32_t val71 = 0;
-    uint32_t val72 = 0;
-    uint32_t val73 = 0;
-    uint32_t val74 = 0;
-    uint32_t val75 = 0;
-    uint32_t val76 = 0;
-    uint32_t val77 = 0;
-    uint32_t val78 = 0;
-    uint32_t val79 = 0;
-    uint32_t val80 = 0;
-    uint32_t val81 = 0;
-    uint32_t val82 = 0;
-    uint32_t val83 = 0;
-    uint32_t val84 = 0;
-    uint32_t val85 = 0;
-    uint32_t val86 = 0;
-    uint32_t val87 = 0;
-    uint32_t val88 = 0;
-    uint32_t val89 = 0;
-    uint32_t val90 = 0;
-    uint32_t val91 = 0;
-    uint32_t val92 = 0;
-    uint32_t val93 = 0;
-    uint32_t val94 = 0;
-    uint32_t *ptr22 = 0;
-    uint32_t val95 = 0;
-    uint32_t val96 = 0;
-    uint32_t word55 = 0;
-    uint32_t word56 = 0;
-    uint32_t *word57 = 0;
-    uint32_t word58 = 0;
-    uint32_t word59 = 0;
-    uint32_t word60 = 0;
-    uint32_t word61 = 0;
-    uint32_t *word62 = 0;
-    uint32_t word63 = 0;
-    uint32_t word64 = 0;
-    uint32_t word65 = 0;
-    uint32_t word66 = 0;
-    uint32_t *word67 = 0;
-    uint32_t word68 = 0;
-    uint32_t word69 = 0;
-    uint32_t word70 = 0;
-    uint32_t word71 = 0;
-    uint32_t *word72 = 0;
-    uintptr_t *val97 = 0;
-    uint32_t word73 = 0;
-    uint32_t word74 = 0;
-    uint32_t word75 = 0;
-    uint32_t word76 = 0;
-    uint32_t word77 = 0;
-    uint32_t word78 = 0;
-    uint32_t word79 = 0;
-    uint32_t word80 = 0;
-    uint32_t word81 = 0;
-    uint32_t word82 = 0;
-    uint32_t word83 = 0;
-    uint32_t word84 = 0;
-    uint32_t word85 = 0;
-    uint32_t word86 = 0;
-    uint32_t word87 = 0;
-    uint32_t word88 = 0;
-    uint32_t word89 = 0;
-    uint32_t word90 = 0;
-    uint32_t word91 = 0;
-    uint32_t word92 = 0;
-    uint32_t word93 = 0;
-    uint32_t word94 = 0;
-    uintptr_t *word95 = 0;
-    uintptr_t word96 = 0;
-
-    word96 = (uintptr_t)&mdns_y_cs_npv_array;
-
-    word92 = *(uint32_t *)((char *)((char *)&mdns_y_cs_npv_array));
-    word95 = (uintptr_t *)&mdns_y_cs_stren_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_cs_stren_intp));
-    val97 = *(uint32_t *)((char *)word96 + 32);
-    word91 = *(uint32_t *)((char *)word96 + 4);
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 36);
-    val60 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 48);
-    val61 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 52);
-    val62 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    word93 = *(uint32_t *)((char *)word96 + 8);
-    val97 = *(uint32_t *)((char *)word96 + 56);
-    word94 = *(uint32_t *)((char *)word96 + 12);
-    word88 = *(uint32_t *)((char *)word96 + 16);
-
-    word87 = *(uint32_t *)((char *)word96 + 20);
-    word89 = *(uint32_t *)((char *)word96 + 24);
-    word90 = *(uint32_t *)((char *)word96 + 28);
-    word85 = *(uint32_t *)((char *)word96 + 40);
-    word86 = *(uint32_t *)((char *)word96 + 44);
-    word96 = *(uint32_t *)((char *)word96 + 60);
-    val63 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = (uintptr_t)word95 * word96;
-    word85 = (uintptr_t)word95 * word85;
-    word86 = (uintptr_t)word95 * word86;
-    word88 = (uintptr_t)word95 * word88;
-    word87 = (uintptr_t)word95 * word87;
-    word89 = (uintptr_t)word95 * word89;
-    word90 = (uintptr_t)word95 * word90;
-    word92 = (uintptr_t)word95 * word92;
-    word91 = (uintptr_t)word95 * word91;
-    word93 = (uintptr_t)word95 * word93;
-    word94 = (uintptr_t)word95 * word94;
-    word96 = (uintptr_t)&mdns_y_rs_npv_array;
-    word95 = (uintptr_t *)&mdns_y_rs_stren_intp;
-    val64 = word73;
-    val65 = val97;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_rs_stren_intp));
-    val97 = *(uint32_t *)((char *)((char *)&mdns_y_rs_npv_array));
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 4);
-    val66 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-
-    val97 = *(uint32_t *)((char *)word96 + 8);
-    val67 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 12);
-    val68 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 16);
-    val69 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 20);
-    val70 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 24);
-    val71 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 28);
-    val72 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 32);
-    val73 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 36);
-    val74 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 40);
-    val75 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 44);
-    val76 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-
-    val97 = *(uint32_t *)((char *)word96 + 48);
-    val77 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 52);
-    val78 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 56);
-    word96 = *(uint32_t *)((char *)word96 + 60);
-    val79 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = (uintptr_t)word95 * word96;
-    word96 = (uintptr_t)&mdns_y_cm_npv_array;
-    word95 = (uintptr_t *)&mdns_y_cm_stren_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_cm_stren_intp));
-    val81 = val97;
-    val97 = *(uint32_t *)((char *)((char *)&mdns_y_cm_npv_array));
-    val80 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val82 = word73;
-    val97 = *(uint32_t *)((char *)word96 + 4);
-    word76 = (uintptr_t)&system_reg_write;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 8);
-    val83 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 12);
-    val84 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 16);
-
-    val85 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 20);
-    val86 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 24);
-    val87 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 28);
-    val88 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 32);
-    val89 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 36);
-    val90 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 40);
-    val91 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 44);
-    val92 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 48);
-    val93 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 52);
-    val94 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = *(uint32_t *)((char *)word96 + 56);
-
-    word96 = *(uint32_t *)((char *)word96 + 60);
-    ptr22 = word73;
-    word73 = (uintptr_t)word95 * (uintptr_t)val97;
-    val97 = (uintptr_t)word95 * word96;
-    word95 = (uintptr_t *)&mdns_y_rm_stren_intp;
-    val96 = val97;
-    val97 = (uint32_t *)&mdns_y_rm_npv_array;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_rm_stren_intp));
-    word96 = *(uint32_t *)((char *)((char *)&mdns_y_rm_npv_array));
-    val95 = word73;
-    word73 = (uintptr_t)word95 * word96;
-    word96 = *(uint32_t *)((char *)val97 + 4);
-    word55 = word73;
-    word73 = (uintptr_t)word95 * word96;
-    word56 = word73;
-    word96 = *(uint32_t *)((char *)val97 + 16);
-    word74 = *(uint32_t *)((char *)val97 + 8);
-    word73 = (uintptr_t)word95 * word96;
-    word96 = *(uint32_t *)((char *)val97 + 20);
-    word57 = word73;
-    word73 = (uintptr_t)word95 * word96;
-    word96 = *(uint32_t *)((char *)val97 + 24);
-    word58 = word73;
-    word73 = (uintptr_t)word95 * word96;
-    word75 = *(uint32_t *)((char *)val97 + 12);
-    word96 = *(uint32_t *)((char *)val97 + 28);
-    word82 = *(uint32_t *)((char *)val97 + 32);
-    word81 = *(uint32_t *)((char *)val97 + 36);
-
-    word83 = *(uint32_t *)((char *)val97 + 40);
-    word84 = *(uint32_t *)((char *)val97 + 44);
-    word78 = *(uint32_t *)((char *)val97 + 48);
-    word77 = *(uint32_t *)((char *)val97 + 52);
-    word79 = *(uint32_t *)((char *)val97 + 56);
-    word80 = *(uint32_t *)((char *)val97 + 60);
-    word96 = (uintptr_t)word95 * word96;
-    word74 = (uintptr_t)word95 * word74;
-    word75 = (uintptr_t)word95 * word75;
-    word81 = (uintptr_t)word95 * word81;
-    word77 = (uintptr_t)word95 * word77;
-    word82 = (uintptr_t)word95 * word82;
-    word83 = (uintptr_t)word95 * word83;
-    word84 = (uintptr_t)word95 * word84;
-    word78 = (uintptr_t)word95 * word78;
-    word79 = (uintptr_t)word95 * word79;
-    word80 = (uintptr_t)word95 * word80;
-    word95 = (uintptr_t *)&mdns_y_edge_type_array;
-    word59 = word73;
-    word73 = *(uint32_t *)((char *)((char *)&mdns_y_edge_type_array));
-    word95 = (uintptr_t *)&mdns_y_edge_win_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_edge_win_intp));
-    word73 = word73 << 16;
-    val97 = 7140;
-    word73 = word73 | (uintptr_t)word95;
-    word72 = word96;
-    word70 = word74;
-    word71 = word75;
-    word68 = word85;
-    word69 = word86;
-
-    word65 = word87;
-    word64 = word88;
-    word66 = word89;
-    word67 = word90;
-    word61 = word91;
-    word60 = word92;
-    word62 = word93;
-    word63 = word94;
-    system_reg_write(0x1be4,
-		((uint32_t)mdns_y_edge_type_array << 16) |
-		(uint32_t)mdns_y_edge_win_intp);
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7144, *(uint32_t *)((char *)((char *)&mdns_y_bi_thres_intp)));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7148, 0);
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7420, *(uint32_t *)((char *)((char *)&mdns_y_smj_thres_intp)));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7464, *(uint32_t *)((char *)((char *)&mdns_y_shp_swei_intp)));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7508, *(uint32_t *)((char *)((char *)&mdns_y_shp_mwei_intp)));
-
-    word95 = (uintptr_t *)&mdns_y_cs_bhold_intp;
-
-    word84 = word84 << 24;
-    word83 = word83 << 16;
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7424, ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_cs_bhold_intp)) << 28) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_cs_sego_intp)) << 24) | (*(uint32_t *)((char *)(uintptr_t)&mdns_y_cs_bwin_intp)) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_cs_ewin_intp)) << 16) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_cs_iwin_intp)) << 8));
-
-    word95 = (uintptr_t *)&mdns_y_rs_bhold_intp;
-
-    word83 = word84 | word83;
-    word82 = word83 | word82;
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7444, ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_rs_bhold_intp)) << 28) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_rs_sego_intp)) << 24) | (*(uint32_t *)((char *)(uintptr_t)&mdns_y_rs_bwin_intp)) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_rs_ewin_intp)) << 16) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_rs_iwin_intp)) << 8));
-
-    word95 = (uintptr_t *)&mdns_y_cm_bhold_intp;
-
-    word80 = word80 << 24;
-    word79 = word79 << 16;
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7468, ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_cm_bhold_intp)) << 28) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_cm_sego_intp)) << 24) | (*(uint32_t *)((char *)(uintptr_t)&mdns_y_cm_bwin_intp)) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_cm_ewin_intp)) << 16) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_cm_iwin_intp)) << 8));
-
-    word95 = (uintptr_t *)&mdns_y_rm_bhold_intp;
-
-    word79 = word80 | word79;
-    word78 = word79 | word78;
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7488, ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_rm_bhold_intp)) << 28) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_rm_sego_intp)) << 24) | (*(uint32_t *)((char *)(uintptr_t)&mdns_y_rm_bwin_intp)) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_rm_ewin_intp)) << 16) | ((*(uint32_t *)((char *)(uintptr_t)&mdns_y_rm_iwin_intp)) << 8));
-
-    word94 = word63;
-    word93 = word62;
-    word91 = word61;
-    word94 = word94 << 24;
-    word92 = word60;
-    word93 = word93 << 16;
-    word93 = word94 | word93;
-    word92 = word93 | word92;
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7428, ((word63 << 24) | ((uintptr_t)word62 << 16) | word60) | (word61 << 8));
-
-    word90 = word67;
-    word89 = word66;
-    word87 = word65;
-    word90 = word90 << 24;
-    word88 = word64;
-    word89 = word89 << 16;
-    word89 = word90 | word89;
-    word88 = word89 | word88;
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7432, (((uintptr_t)word67 << 24) | (word66 << 16) | word64) | (word65 << 8));
-
-    word86 = word69;
-    word85 = word68;
-    word85 = word85 << 16;
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7436, ((word69 << 24) | (word68 << 16) | val60) | (val61 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7440, ((val65 << 24) | (val64 << 16) | val62) | (val63 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7448, ((val69 << 24) | (val68 << 16) | val66) | (val67 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7452, ((val73 << 24) | (val72 << 16) | val70) | (val71 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7456, ((val77 << 24) | (val76 << 16) | val74) | (val75 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7460, ((val81 << 24) | (val80 << 16) | val78) | (val79 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7472, ((val85 << 24) | (val84 << 16) | val82) | (val83 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7476, ((val89 << 24) | (val88 << 16) | val86) | (val87 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7480, ((val93 << 24) | (val92 << 16) | val90) | (val91 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7484, ((val96 << 24) | (val95 << 16) | val94) | ((uintptr_t)ptr22 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7492, ((word71 << 24) | (word70 << 16) | word55) | (word56 << 8), word70 << 16, word71);
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7496, (((uintptr_t)word72 << 24) | (word59 << 16) | (uintptr_t)word57) | (word58 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7500, word82 | (word81 << 8));
-
-    word95 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7504, word78 | (word77 << 8));
-
-    word95 = (uintptr_t *)&mdns_y_shp_c_7_npv_intp;
-
-    word73 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_7_npv_intp));
-    word95 = (uintptr_t *)&mdns_y_shp_c_6_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_6_npv_intp));
-    word73 = word73 << 28;
-    word95 = (uintptr_t)word95 << 24;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_0_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_0_npv_intp));
-    val97 = 7512;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_5_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_5_npv_intp));
-    word95 = (uintptr_t)word95 << 20;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_4_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_4_npv_intp));
-    word95 = (uintptr_t)word95 << 16;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_3_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_3_npv_intp));
-    word95 = (uintptr_t)word95 << 12;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_2_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_2_npv_intp));
-    word95 = (uintptr_t)word95 << 8;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_1_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_1_npv_intp));
-    word95 = (uintptr_t)word95 << 4;
-
-    system_reg_write(0x1d58,
-		((uint32_t)mdns_y_shp_c_7_npv_intp << 28) |
-		((uint32_t)mdns_y_shp_c_6_npv_intp << 24) |
-		((uint32_t)mdns_y_shp_c_5_npv_intp << 20) |
-		((uint32_t)mdns_y_shp_c_4_npv_intp << 16) |
-		((uint32_t)mdns_y_shp_c_3_npv_intp << 12) |
-		((uint32_t)mdns_y_shp_c_2_npv_intp << 8) |
-		((uint32_t)mdns_y_shp_c_1_npv_intp << 4) |
-		(uint32_t)mdns_y_shp_c_0_npv_intp);
-
-    word95 = (uintptr_t *)&mdns_y_shp_c_f_npv_intp;
-
-    word73 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_f_npv_intp));
-    word95 = (uintptr_t *)&mdns_y_shp_c_e_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_e_npv_intp));
-    word73 = word73 << 28;
-    word95 = (uintptr_t)word95 << 24;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_8_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_8_npv_intp));
-    val97 = 7516;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_d_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_d_npv_intp));
-    word95 = (uintptr_t)word95 << 20;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_c_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_c_npv_intp));
-    word95 = (uintptr_t)word95 << 16;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_b_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_b_npv_intp));
-    word95 = (uintptr_t)word95 << 12;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_a_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_a_npv_intp));
-    word95 = (uintptr_t)word95 << 8;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_c_9_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_c_9_npv_intp));
-    word95 = (uintptr_t)word95 << 4;
-
-    system_reg_write(0x1d5c,
-		((uint32_t)mdns_y_shp_c_f_npv_intp << 28) |
-		((uint32_t)mdns_y_shp_c_e_npv_intp << 24) |
-		((uint32_t)mdns_y_shp_c_d_npv_intp << 20) |
-		((uint32_t)mdns_y_shp_c_c_npv_intp << 16) |
-		((uint32_t)mdns_y_shp_c_b_npv_intp << 12) |
-		((uint32_t)mdns_y_shp_c_a_npv_intp << 8) |
-		((uint32_t)mdns_y_shp_c_9_npv_intp << 4) |
-		(uint32_t)mdns_y_shp_c_8_npv_intp);
-
-    word95 = (uintptr_t *)&mdns_y_shp_r_7_npv_intp;
-
-    word73 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_7_npv_intp));
-    word95 = (uintptr_t *)&mdns_y_shp_r_6_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_6_npv_intp));
-    word73 = word73 << 28;
-    word95 = (uintptr_t)word95 << 24;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_0_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_0_npv_intp));
-    val97 = 7520;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_5_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_5_npv_intp));
-    word95 = (uintptr_t)word95 << 20;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_4_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_4_npv_intp));
-    word95 = (uintptr_t)word95 << 16;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_3_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_3_npv_intp));
-    word95 = (uintptr_t)word95 << 12;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_2_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_2_npv_intp));
-    word95 = (uintptr_t)word95 << 8;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_1_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_1_npv_intp));
-    word95 = (uintptr_t)word95 << 4;
-
-    system_reg_write(0x1d60,
-		((uint32_t)mdns_y_shp_r_7_npv_intp << 28) |
-		((uint32_t)mdns_y_shp_r_6_npv_intp << 24) |
-		((uint32_t)mdns_y_shp_r_5_npv_intp << 20) |
-		((uint32_t)mdns_y_shp_r_4_npv_intp << 16) |
-		((uint32_t)mdns_y_shp_r_3_npv_intp << 12) |
-		((uint32_t)mdns_y_shp_r_2_npv_intp << 8) |
-		((uint32_t)mdns_y_shp_r_1_npv_intp << 4) |
-		(uint32_t)mdns_y_shp_r_0_npv_intp);
-
-    word95 = (uintptr_t *)&mdns_y_shp_r_f_npv_intp;
-
-    word73 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_f_npv_intp));
-    word95 = (uintptr_t *)&mdns_y_shp_r_e_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_e_npv_intp));
-    word73 = word73 << 28;
-    word95 = (uintptr_t)word95 << 24;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_8_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_8_npv_intp));
-    val97 = 7524;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_d_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_d_npv_intp));
-    word95 = (uintptr_t)word95 << 20;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_c_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_c_npv_intp));
-    word95 = (uintptr_t)word95 << 16;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_b_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_b_npv_intp));
-    word95 = (uintptr_t)word95 << 12;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_a_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_a_npv_intp));
-    word95 = (uintptr_t)word95 << 8;
-    word73 = word73 | (uintptr_t)word95;
-    word95 = (uintptr_t *)&mdns_y_shp_r_9_npv_intp;
-    word95 = *(uint32_t *)((char *)((char *)&mdns_y_shp_r_9_npv_intp));
-    word95 = (uintptr_t)word95 << 4;
-
-    system_reg_write(0x1d64,
-		((uint32_t)mdns_y_shp_r_f_npv_intp << 28) |
-		((uint32_t)mdns_y_shp_r_e_npv_intp << 24) |
-		((uint32_t)mdns_y_shp_r_d_npv_intp << 20) |
-		((uint32_t)mdns_y_shp_r_c_npv_intp << 16) |
-		((uint32_t)mdns_y_shp_r_b_npv_intp << 12) |
-		((uint32_t)mdns_y_shp_r_a_npv_intp << 8) |
-		((uint32_t)mdns_y_shp_r_9_npv_intp << 4) |
-		(uint32_t)mdns_y_shp_r_8_npv_intp);
-
-    word95 = 0;
-
-    return 0;
+	system_reg_write(0x1be4, (uint32_t)mdns_y_edge_type_array << 16 |
+				 (uint32_t)mdns_y_edge_win_intp);
+	system_reg_write(0x1be8, mdns_y_bi_thres_intp);
+	system_reg_write(0x1bec, 0);
+	system_reg_write(0x1cfc, mdns_y_smj_thres_intp);
+	system_reg_write(0x1d28, mdns_y_shp_swei_intp);
+	system_reg_write(0x1d54, mdns_y_shp_mwei_intp);
+	system_reg_write(0x1d00, mdns_y_win_word(mdns_y_cs_bhold_intp, mdns_y_cs_sego_intp,
+		mdns_y_cs_ewin_intp, mdns_y_cs_iwin_intp, mdns_y_cs_bwin_intp));
+	system_reg_write(0x1d14, mdns_y_win_word(mdns_y_rs_bhold_intp, mdns_y_rs_sego_intp,
+		mdns_y_rs_ewin_intp, mdns_y_rs_iwin_intp, mdns_y_rs_bwin_intp));
+	system_reg_write(0x1d2c, mdns_y_win_word(mdns_y_cm_bhold_intp, mdns_y_cm_sego_intp,
+		mdns_y_cm_ewin_intp, mdns_y_cm_iwin_intp, mdns_y_cm_bwin_intp));
+	system_reg_write(0x1d40, mdns_y_win_word(mdns_y_rm_bhold_intp, mdns_y_rm_sego_intp,
+		mdns_y_rm_ewin_intp, mdns_y_rm_iwin_intp, mdns_y_rm_bwin_intp));
+	mdns_write_quads(0x1d04, mdns_y_cs_stren_intp, mdns_y_cs_npv_array, 16);
+	mdns_write_quads(0x1d18, mdns_y_rs_stren_intp, mdns_y_rs_npv_array, 16);
+	mdns_write_quads(0x1d30, mdns_y_cm_stren_intp, mdns_y_cm_npv_array, 16);
+	mdns_write_quads(0x1d44, mdns_y_rm_stren_intp, mdns_y_rm_npv_array, 16);
+	system_reg_write(0x1d58, mdns_nibbles(mdns_y_shp_c_0_npv_intp, mdns_y_shp_c_1_npv_intp,
+		mdns_y_shp_c_2_npv_intp, mdns_y_shp_c_3_npv_intp, mdns_y_shp_c_4_npv_intp,
+		mdns_y_shp_c_5_npv_intp, mdns_y_shp_c_6_npv_intp, mdns_y_shp_c_7_npv_intp));
+	system_reg_write(0x1d5c, mdns_nibbles(mdns_y_shp_c_8_npv_intp, mdns_y_shp_c_9_npv_intp,
+		mdns_y_shp_c_a_npv_intp, mdns_y_shp_c_b_npv_intp, mdns_y_shp_c_c_npv_intp,
+		mdns_y_shp_c_d_npv_intp, mdns_y_shp_c_e_npv_intp, mdns_y_shp_c_f_npv_intp));
+	system_reg_write(0x1d60, mdns_nibbles(mdns_y_shp_r_0_npv_intp, mdns_y_shp_r_1_npv_intp,
+		mdns_y_shp_r_2_npv_intp, mdns_y_shp_r_3_npv_intp, mdns_y_shp_r_4_npv_intp,
+		mdns_y_shp_r_5_npv_intp, mdns_y_shp_r_6_npv_intp, mdns_y_shp_r_7_npv_intp));
+	system_reg_write(0x1d64, mdns_nibbles(mdns_y_shp_r_8_npv_intp, mdns_y_shp_r_9_npv_intp,
+		mdns_y_shp_r_a_npv_intp, mdns_y_shp_r_b_npv_intp, mdns_y_shp_r_c_npv_intp,
+		mdns_y_shp_r_d_npv_intp, mdns_y_shp_r_e_npv_intp, mdns_y_shp_r_f_npv_intp));
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ede8 origin=model_output original=tisp_mdns_y_adj_param_cfg */
@@ -22682,413 +21800,13 @@ int32_t tisp_mdns_y_adj_param_cfg(void)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001f45c origin=fragment_seed original=tisp_mdns_c_3d_param_cfg */
 int32_t tisp_mdns_c_3d_param_cfg(void)
 {
-    uint32_t val98 = 0;
-    uint32_t val99 = 0;
-    uint32_t val100 = 0;
-    uint32_t val101 = 0;
-    uint32_t val102 = 0;
-    uint32_t val103 = 0;
-    uint32_t val104 = 0;
-    uint32_t val105 = 0;
-    uint32_t val106 = 0;
-    uint32_t val107 = 0;
-    uint32_t val108 = 0;
-    uint32_t val109 = 0;
-    uint32_t val110 = 0;
-    uint32_t val111 = 0;
-    uint32_t val112 = 0;
-    uint32_t val113 = 0;
-    uint32_t val114 = 0;
-    uint32_t val115 = 0;
-    uint32_t val116 = 0;
-    uint32_t val117 = 0;
-    uint32_t val118 = 0;
-    uint32_t val119 = 0;
-    uint32_t val120 = 0;
-    uint32_t val121 = 0;
-    uint32_t val122 = 0;
-    uint32_t val123 = 0;
-    uint32_t val124 = 0;
-    uint32_t val125 = 0;
-    uint32_t val126 = 0;
-    uint32_t val127 = 0;
-    uint32_t val128 = 0;
-    uint32_t val129 = 0;
-    uint32_t val130 = 0;
-    uint32_t val131 = 0;
-    uint32_t val132 = 0;
-    uint32_t *ptr23 = 0;
-    uint32_t val133 = 0;
-    uint32_t val134 = 0;
-    uint32_t word97 = 0;
-    uint32_t word98 = 0;
-    uint32_t *word99 = 0;
-    uint32_t word100 = 0;
-    uint32_t word101 = 0;
-    uint32_t word102 = 0;
-    uint32_t word103 = 0;
-    uint32_t *word104 = 0;
-    uint32_t word105 = 0;
-    uint32_t word106 = 0;
-    uint32_t word107 = 0;
-    uint32_t word108 = 0;
-    uint32_t *word109 = 0;
-    uint32_t word110 = 0;
-    uint32_t word111 = 0;
-    uint32_t word112 = 0;
-    uint32_t word113 = 0;
-    uint32_t *word114 = 0;
-    uint32_t word115 = 0;
-    uint32_t word116 = 0;
-    uint32_t word117 = 0;
-    uint32_t word118 = 0;
-    uint32_t *word119 = 0;
-    uintptr_t *val135 = 0;
-    uint32_t word120 = 0;
-    uint32_t word121 = 0;
-    uint32_t word122 = 0;
-    uint32_t word123 = 0;
-    uint32_t word124 = 0;
-    uint32_t word125 = 0;
-    uint32_t word126 = 0;
-    uint32_t word127 = 0;
-    uintptr_t word128 = 0;
-    uint32_t word129 = 0;
-    uint32_t word130 = 0;
-    uint32_t word131 = 0;
-    uint32_t word132 = 0;
-    uint32_t word133 = 0;
-    uint32_t word134 = 0;
-    uint32_t word135 = 0;
-    uint32_t word136 = 0;
-    uint32_t word137 = 0;
-    uint32_t word138 = 0;
-    uint32_t word139 = 0;
-    uint32_t word140 = 0;
-    uint32_t word141 = 0;
-    uintptr_t *word142 = 0;
-    uintptr_t word143 = 0;
-
-    word143 = (uintptr_t)&mdns_c_sta_npv_array;
-
-    word140 = *(uint32_t *)((char *)((char *)&mdns_c_sta_npv_array));
-    word142 = (uintptr_t *)&mdns_c_sta_stren_intp;
-    word142 = *(uint32_t *)((char *)((char *)&mdns_c_sta_stren_intp));
-    val135 = *(uint32_t *)((char *)word143 + 40);
-    word141 = *(uint32_t *)((char *)word143 + 4);
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 44);
-    val98 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 48);
-    val99 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 52);
-    val100 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 56);
-    val101 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 60);
-
-    val102 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    word138 = *(uint32_t *)((char *)word143 + 8);
-    word139 = *(uint32_t *)((char *)word143 + 12);
-    word136 = *(uint32_t *)((char *)word143 + 16);
-    word137 = *(uint32_t *)((char *)word143 + 20);
-    word134 = *(uint32_t *)((char *)word143 + 24);
-    word135 = *(uint32_t *)((char *)word143 + 28);
-    word132 = *(uint32_t *)((char *)word143 + 32);
-    word133 = *(uint32_t *)((char *)word143 + 36);
-    val103 = word120;
-    val135 = *(uint32_t *)((char *)word143 + 64);
-    word132 = (uintptr_t)word142 * word132;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 68);
-    val104 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 72);
-    val105 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 76);
-    val106 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 80);
-    val107 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 84);
-    val108 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 88);
-
-    val109 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 92);
-    val110 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 96);
-    val111 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 100);
-    val112 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 104);
-    val113 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 108);
-    val114 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 112);
-    val115 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 116);
-    val116 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = *(uint32_t *)((char *)word143 + 120);
-    word143 = *(uint32_t *)((char *)word143 + 124);
-    val117 = word120;
-    word120 = (uintptr_t)word142 * (uintptr_t)val135;
-    val135 = (uintptr_t)word142 * word143;
-    word133 = (uintptr_t)word142 * word133;
-    word134 = (uintptr_t)word142 * word134;
-
-    word135 = (uintptr_t)word142 * word135;
-    word136 = (uintptr_t)word142 * word136;
-    word137 = (uintptr_t)word142 * word137;
-    word138 = (uintptr_t)word142 * word138;
-    word139 = (uintptr_t)word142 * word139;
-    word140 = (uintptr_t)word142 * word140;
-    word141 = (uintptr_t)word142 * word141;
-
-    val119 = val135;
-    word142 = (uintptr_t *)&mdns_c_pbt_stren_intp;
-    val135 = (uint32_t *)&mdns_c_pbt_npv_array;
-    word142 = *(uint32_t *)((char *)((char *)&mdns_c_pbt_stren_intp));
-    word143 = *(uint32_t *)((char *)((char *)&mdns_c_pbt_npv_array));
-    val118 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    val120 = word120;
-    word143 = *(uint32_t *)((char *)val135 + 4);
-    word123 = (uintptr_t)&system_reg_write;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 8);
-    val121 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 12);
-    val122 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 16);
-    val123 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 20);
-    val124 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 24);
-    val125 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 28);
-    val126 = word120;
-    word120 = (uintptr_t)word142 * word143;
-
-    word143 = *(uint32_t *)((char *)val135 + 32);
-    val127 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 36);
-    val128 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 40);
-    val129 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 44);
-    val130 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 48);
-    val131 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 52);
-    val132 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 56);
-    ptr23 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 60);
-    val133 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 64);
-    val134 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 68);
-    word97 = word120;
-    word120 = (uintptr_t)word142 * word143;
-
-    word98 = word120;
-    word143 = *(uint32_t *)((char *)val135 + 72);
-    word122 = *(uint32_t *)((char *)val135 + 96);
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 76);
-    word99 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 80);
-    word100 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 84);
-    word101 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 88);
-    word102 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 92);
-    word103 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 100);
-    word104 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 108);
-    word121 = *(uint32_t *)((char *)val135 + 104);
-    word131 = *(uint32_t *)((char *)val135 + 112);
-    word129 = *(uint32_t *)((char *)val135 + 120);
-    word130 = *(uint32_t *)((char *)val135 + 124);
-    word105 = word120;
-    word120 = (uintptr_t)word142 * word143;
-    word143 = *(uint32_t *)((char *)val135 + 116);
-
-    val135 = (uint32_t *)&mdns_c_sad_npv_array;
-    word121 = (uintptr_t)word142 * word121;
-    word143 = (uintptr_t)word142 * word143;
-    word122 = (uintptr_t)word142 * word122;
-    word131 = (uintptr_t)word142 * word131;
-    word129 = (uintptr_t)word142 * word129;
-    word130 = (uintptr_t)word142 * word130;
-
-    word127 = *(uint32_t *)((char *)((char *)&mdns_c_sad_npv_array));
-    word142 = (uintptr_t *)&mdns_c_sad_stren_intp;
-    word126 = *(uint32_t *)((char *)val135 + 4);
-    word124 = *(uint32_t *)((char *)val135 + 8);
-    word125 = *(uint32_t *)((char *)val135 + 12);
-    word142 = *(uint32_t *)((char *)((char *)&mdns_c_sad_stren_intp));
-    word106 = word120;
-    word127 = (uintptr_t)word142 * word127;
-    word126 = (uintptr_t)word142 * word126;
-    word124 = (uintptr_t)word142 * word124;
-    word125 = (uintptr_t)word142 * word125;
-    word142 = (uintptr_t *)&mdns_c_sad_win_opt_intp;
-    word120 = *(uint32_t *)((char *)((char *)&mdns_c_sad_win_opt_intp));
-    word128 = (uintptr_t)&mdns_c_sad_thres_intp;
-    val135 = 7556;
-    word119 = word143;
-    word118 = word121;
-    word117 = word122;
-    word115 = word132;
-    word116 = word133;
-    word113 = word134;
-    word114 = word135;
-    word111 = word136;
-    word112 = word137;
-    word109 = word138;
-    word110 = word139;
-    word107 = word140;
-
-    word108 = word141;
-    system_reg_write(0x1d84, (uint32_t)mdns_c_sad_win_opt_intp);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7744, (((*(uint32_t *)((char *)(uintptr_t)&mdns_c_sad_thres_intp)) + 10) << 16) | (*(uint32_t *)((char *)(uintptr_t)&mdns_c_sad_thres_intp)));
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7748, 26214400 + 300);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)system_reg_write)(7752, 510);
-
-    word141 = word108;
-    word140 = word107;
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7600, (word108 << 16) | word107);
-
-    word139 = word110;
-    word138 = word109;
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7604, (word110 << 16) | (uintptr_t)word109);
-
-    word137 = word112;
-    word136 = word111;
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7608, (word112 << 16) | word111);
-
-    word135 = word114;
-    word134 = word113;
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7612, ((uintptr_t)word114 << 16) | word113);
-
-    word133 = word116;
-    word132 = word115;
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7616, (word116 << 16) | word115);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7620, (val99 << 16) | val98);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7624, (val101 << 16) | val100);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7628, (val103 << 16) | val102);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7632, (val105 << 16) | val104);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7636, (val107 << 16) | val106);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7640, (val109 << 16) | val108);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7644, (val111 << 16) | val110);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7648, (val113 << 16) | val112);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7652, (val115 << 16) | val114);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7656, (val117 << 16) | val116);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7660, (val119 << 16) | val118);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7664, (val121 << 16) | val120);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7668, (val123 << 16) | val122);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7672, (val125 << 16) | val124);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7676, (val127 << 16) | val126);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7680, (val129 << 16) | val128);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7684, (val131 << 16) | val130);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7688, ((uintptr_t)ptr23 << 16) | val132);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7692, (val134 << 16) | val133);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7696, (word98 << 16) | word97);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7700, (word100 << 16) | (uintptr_t)word99);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7704, (word102 << 16) | word101);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7708, ((uintptr_t)word104 << 16) | word103);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7712, (word105 << 16) | word117);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7716, (word106 << 16) | word118, word118);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7720, ((uintptr_t)word119 << 16) | word131);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7724, (word130 << 16) | word129);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7756, (word126 << 16) | word127);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7760, (word125 << 16) | word124);
-
-    word142 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(7736, ((*(uint32_t *)((char *)(uintptr_t)&mdns_c_ref_wei_max_intp)) << 16) | (*(uint32_t *)((char *)(uintptr_t)&mdns_c_ref_wei_min_intp)));
-
-    system_reg_write(0x1e54,
-		(mdns_sad_slope(word126 - word124, mdns_c_sad_thres_intp) << 16) |
-		(((word127 - word126) << 3) / 10));
-
-    system_reg_write(0x1e58,
-		(((word125 << 3) / 110) << 16) |
-		(((word124 - word125) << 3) / 100));
-
-    word142 = 0;
-
-    return 0;
+	system_reg_write(0x1d84, mdns_c_sad_win_opt_intp);
+	mdns_write_sad_thres(0x1e40, mdns_c_sad_thres_intp);
+	mdns_write_pairs(0x1db0, mdns_c_sta_stren_intp, mdns_c_sta_npv_array, 32);
+	mdns_write_pairs(0x1df0, mdns_c_pbt_stren_intp, mdns_c_pbt_npv_array, 32);
+	mdns_write_sad(0x1e4c, 0x1e38, mdns_c_sad_stren_intp, mdns_c_sad_npv_array,
+		       mdns_c_ref_wei_max_intp, mdns_c_ref_wei_min_intp, mdns_c_sad_thres_intp);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001fc00 origin=model_output original=tisp_mdns_c_2d_param_cfg */
@@ -25135,298 +23853,104 @@ int32_t tisp_defog_process(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000025d78 origin=fragment_seed original=tiziano_defog_params_init */
+/*
+ * Defog tuning upload (stock tiziano_defog_params_init, oem-t21.ko 0x25498):
+ * the centre-weight distance tables as u16 pairs, the five 32-entry weight
+ * LUTs as 5-bit fields, the colour / dark / exposure curves as byte fields,
+ * the 20 x 10 block tables at 0x9000, then the working copies of the
+ * transmit / detail / colour-variance curves and the soft parameters.
+ * Fields are ORed without masking like the stock code.
+ */
+static void defog_write_u16_pairs(uint32_t reg, const unsigned char *tab, unsigned int n)
+{
+	const uint32_t *v = (const uint32_t *)tab;
+	unsigned int i;
+
+	for (i = 0; i + 1 < n; i += 2, reg += 4)
+		system_reg_write(reg, v[i + 1] << 16 | v[i]);
+	if (i < n)
+		system_reg_write(reg, v[i]);
+}
+
+static void defog_write_weightlut(uint32_t reg, const unsigned char *tab)
+{
+	const uint32_t *v = (const uint32_t *)tab;
+	unsigned int i;
+
+	for (i = 0; i < 30; i += 6, reg += 4)
+		system_reg_write(reg, v[i + 5] << 25 | v[i + 4] << 20 | v[i + 3] << 15 |
+				      v[i + 2] << 10 | v[i + 1] << 5 | v[i]);
+	system_reg_write(reg, v[31] << 5 | v[30]);
+}
+
+static uint32_t defog_bytes4(const uint32_t *v)
+{
+	return v[3] << 24 | v[2] << 16 | v[1] << 8 | v[0];
+}
+
+/* 14-word colour / dark curve: two byte quads, a u16 pair, a byte quad */
+static void defog_write_ct_curve(uint32_t reg, const unsigned char *tab)
+{
+	const uint32_t *v = (const uint32_t *)tab;
+
+	system_reg_write(reg, defog_bytes4(v));
+	system_reg_write(reg + 4, defog_bytes4(v + 5));
+	system_reg_write(reg + 8, v[9] << 16 | v[4]);
+	system_reg_write(reg + 12, defog_bytes4(v + 10));
+}
+
+/* 11-word exposure weight curve: two byte quads and three bytes */
+static void defog_write_w_curve(uint32_t reg, const unsigned char *tab)
+{
+	const uint32_t *v = (const uint32_t *)tab;
+
+	system_reg_write(reg, defog_bytes4(v));
+	system_reg_write(reg + 4, defog_bytes4(v + 4));
+	system_reg_write(reg + 8, v[10] << 16 | v[9] << 8 | v[8]);
+}
+
+static void defog_copy_words(void *dst, const void *src, unsigned int n)
+{
+	uint32_t *d = dst;
+	const uint32_t *s = src;
+
+	while (n--)
+		*d++ = *s++;
+}
+
 int32_t tiziano_defog_params_init(void)
 {
-    uint32_t val136 = 0;
-    uint32_t val137 = 0;
-    uint32_t val138 = 0;
-    uint32_t val139 = 0;
-    uint32_t val140 = 0;
-    uint32_t val141 = 0;
-    uint32_t val142 = 0;
-    uint32_t *ptr24 = 0;
-    uint32_t val143 = 0;
-    uint32_t val144 = 0;
-    uintptr_t ptr25 = 0;
-    uint32_t val145 = 0;
-    uint32_t val146 = 0;
-    uint32_t val147 = 0;
-    uint32_t val148 = 0;
-    uint32_t val149 = 0;
-    uintptr_t *ptr26 = 0;
-    uintptr_t ptr27 = 0;
-
-    val145 = (uintptr_t)&system_reg_write;
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4944, ((*(uint32_t *)((char *)((char *)&param_defog_cent3_w_dis_array + 0x4))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_cent3_w_dis_array)));
-	ptr25 = (uintptr_t)&param_defog_cent3_w_dis_array;
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4948, ((*(uint32_t *)((char *)(ptr25) + 12)) << 16) | (*(uint32_t *)((char *)(ptr25) + 8)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4952, ((*(uint32_t *)((char *)(ptr25) + 20)) << 16) | (*(uint32_t *)((char *)(ptr25) + 16)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4956, ((*(uint32_t *)((char *)(ptr25) + 28)) << 16) | (*(uint32_t *)((char *)(ptr25) + 24)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4960, ((*(uint32_t *)((char *)(ptr25) + 36)) << 16) | (*(uint32_t *)((char *)(ptr25) + 32)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4964, ((*(uint32_t *)((char *)(ptr25) + 44)) << 16) | (*(uint32_t *)((char *)(ptr25) + 40)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4968, ((*(uint32_t *)((char *)(ptr25) + 52)) << 16) | (*(uint32_t *)((char *)(ptr25) + 48)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4972, ((*(uint32_t *)((char *)(ptr25) + 60)) << 16) | (*(uint32_t *)((char *)(ptr25) + 56)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4976, ((*(uint32_t *)((char *)(ptr25) + 68)) << 16) | (*(uint32_t *)((char *)(ptr25) + 64)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4980, ((*(uint32_t *)((char *)(ptr25) + 76)) << 16) | (*(uint32_t *)((char *)(ptr25) + 72)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4984, ((*(uint32_t *)((char *)(ptr25) + 84)) << 16) | (*(uint32_t *)((char *)(ptr25) + 80)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4988, ((*(uint32_t *)((char *)(ptr25) + 92)) << 16) | (*(uint32_t *)((char *)(ptr25) + 88)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4992, ((*(uint32_t *)((char *)((char *)&param_defog_cent5_w_dis_array + 0x4))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_cent5_w_dis_array)));
-	ptr25 = (uintptr_t)&param_defog_cent5_w_dis_array;
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4996, ((*(uint32_t *)((char *)(ptr25) + 12)) << 16) | (*(uint32_t *)((char *)(ptr25) + 8)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5000, ((*(uint32_t *)((char *)(ptr25) + 20)) << 16) | (*(uint32_t *)((char *)(ptr25) + 16)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5004, ((*(uint32_t *)((char *)(ptr25) + 28)) << 16) | (*(uint32_t *)((char *)(ptr25) + 24)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5008, ((*(uint32_t *)((char *)(ptr25) + 36)) << 16) | (*(uint32_t *)((char *)(ptr25) + 32)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5012, ((*(uint32_t *)((char *)(ptr25) + 44)) << 16) | (*(uint32_t *)((char *)(ptr25) + 40)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5016, ((*(uint32_t *)((char *)(ptr25) + 52)) << 16) | (*(uint32_t *)((char *)(ptr25) + 48)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5020, ((*(uint32_t *)((char *)(ptr25) + 60)) << 16) | (*(uint32_t *)((char *)(ptr25) + 56)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5024, ((*(uint32_t *)((char *)(ptr25) + 68)) << 16) | (*(uint32_t *)((char *)(ptr25) + 64)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5028, ((*(uint32_t *)((char *)(ptr25) + 76)) << 16) | (*(uint32_t *)((char *)(ptr25) + 72)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5032, ((*(uint32_t *)((char *)(ptr25) + 84)) << 16) | (*(uint32_t *)((char *)(ptr25) + 80)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5036, ((*(uint32_t *)((char *)(ptr25) + 92)) << 16) | (*(uint32_t *)((char *)(ptr25) + 88)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5040, ((*(uint32_t *)((char *)(ptr25) + 100)) << 16) | (*(uint32_t *)((char *)(ptr25) + 96)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5044, ((*(uint32_t *)((char *)(ptr25) + 108)) << 16) | (*(uint32_t *)((char *)(ptr25) + 104)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5048, ((*(uint32_t *)((char *)(ptr25) + 116)) << 16) | (*(uint32_t *)((char *)(ptr25) + 112)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5052, *(uint32_t *)((char *)(ptr25) + 120));
-
-    ptr26 = 0x0;
-
-	ptr25 = (uintptr_t)&param_defog_weightlut02;
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5056, ((*(uint32_t *)((char *)(ptr25) + 20)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 16)) << 20) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_weightlut02)) | ((*(uint32_t *)((char *)(ptr25) + 12)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 8)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 4)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5060, ((*(uint32_t *)((char *)(ptr25) + 44)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 40)) << 20) | (*(uint32_t *)((char *)(ptr25) + 24)) | ((*(uint32_t *)((char *)(ptr25) + 36)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 32)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 28)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5064, ((*(uint32_t *)((char *)(ptr25) + 68)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 64)) << 20) | (*(uint32_t *)((char *)(ptr25) + 48)) | ((*(uint32_t *)((char *)(ptr25) + 60)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 56)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 52)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5068, ((*(uint32_t *)((char *)(ptr25) + 92)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 88)) << 20) | (*(uint32_t *)((char *)(ptr25) + 72)) | ((*(uint32_t *)((char *)(ptr25) + 84)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 80)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 76)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5072, ((*(uint32_t *)((char *)(ptr25) + 116)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 112)) << 20) | (*(uint32_t *)((char *)(ptr25) + 96)) | ((*(uint32_t *)((char *)(ptr25) + 108)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 104)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 100)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5076, ((*(uint32_t *)((char *)(ptr25) + 124)) << 5) | (*(uint32_t *)((char *)(ptr25) + 120)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5088, ((*(uint32_t *)((char *)((char *)&param_defog_weightlut20 + 0x14))) << 25) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut20 + 0x10))) << 20) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_weightlut20)) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut20 + 0xc))) << 15) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut20 + 0x8))) << 10) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut20 + 0x4))) << 5));
-	ptr25 = (uintptr_t)&param_defog_weightlut20;
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5092, ((*(uint32_t *)((char *)(ptr25) + 44)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 40)) << 20) | (*(uint32_t *)((char *)(ptr25) + 24)) | ((*(uint32_t *)((char *)(ptr25) + 36)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 32)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 28)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5096, ((*(uint32_t *)((char *)(ptr25) + 68)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 64)) << 20) | (*(uint32_t *)((char *)(ptr25) + 48)) | ((*(uint32_t *)((char *)(ptr25) + 60)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 56)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 52)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5100, ((*(uint32_t *)((char *)(ptr25) + 92)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 88)) << 20) | (*(uint32_t *)((char *)(ptr25) + 72)) | ((*(uint32_t *)((char *)(ptr25) + 84)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 80)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 76)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5104, ((*(uint32_t *)((char *)(ptr25) + 116)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 112)) << 20) | (*(uint32_t *)((char *)(ptr25) + 96)) | ((*(uint32_t *)((char *)(ptr25) + 108)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 104)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 100)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5108, ((*(uint32_t *)((char *)(ptr25) + 124)) << 5) | (*(uint32_t *)((char *)(ptr25) + 120)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5120, ((*(uint32_t *)((char *)((char *)&param_defog_weightlut21 + 0x14))) << 25) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut21 + 0x10))) << 20) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_weightlut21)) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut21 + 0xc))) << 15) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut21 + 0x8))) << 10) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut21 + 0x4))) << 5));
-	ptr25 = (uintptr_t)&param_defog_weightlut21;
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5124, ((*(uint32_t *)((char *)(ptr25) + 44)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 40)) << 20) | (*(uint32_t *)((char *)(ptr25) + 24)) | ((*(uint32_t *)((char *)(ptr25) + 36)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 32)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 28)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5128, ((*(uint32_t *)((char *)(ptr25) + 68)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 64)) << 20) | (*(uint32_t *)((char *)(ptr25) + 48)) | ((*(uint32_t *)((char *)(ptr25) + 60)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 56)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 52)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5132, ((*(uint32_t *)((char *)(ptr25) + 92)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 88)) << 20) | (*(uint32_t *)((char *)(ptr25) + 72)) | ((*(uint32_t *)((char *)(ptr25) + 84)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 80)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 76)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5136, ((*(uint32_t *)((char *)(ptr25) + 116)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 112)) << 20) | (*(uint32_t *)((char *)(ptr25) + 96)) | ((*(uint32_t *)((char *)(ptr25) + 108)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 104)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 100)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5140, ((*(uint32_t *)((char *)(ptr25) + 124)) << 5) | (*(uint32_t *)((char *)(ptr25) + 120)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5152, ((*(uint32_t *)((char *)((char *)&param_defog_weightlut12 + 0x14))) << 25) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut12 + 0x10))) << 20) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_weightlut12)) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut12 + 0xc))) << 15) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut12 + 0x8))) << 10) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut12 + 0x4))) << 5));
-	ptr25 = (uintptr_t)&param_defog_weightlut12;
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5156, ((*(uint32_t *)((char *)(ptr25) + 44)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 40)) << 20) | (*(uint32_t *)((char *)(ptr25) + 24)) | ((*(uint32_t *)((char *)(ptr25) + 36)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 32)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 28)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5160, ((*(uint32_t *)((char *)(ptr25) + 68)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 64)) << 20) | (*(uint32_t *)((char *)(ptr25) + 48)) | ((*(uint32_t *)((char *)(ptr25) + 60)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 56)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 52)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5164, ((*(uint32_t *)((char *)(ptr25) + 92)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 88)) << 20) | (*(uint32_t *)((char *)(ptr25) + 72)) | ((*(uint32_t *)((char *)(ptr25) + 84)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 80)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 76)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5168, ((*(uint32_t *)((char *)(ptr25) + 116)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 112)) << 20) | (*(uint32_t *)((char *)(ptr25) + 96)) | ((*(uint32_t *)((char *)(ptr25) + 108)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 104)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 100)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5172, ((*(uint32_t *)((char *)(ptr25) + 124)) << 5) | (*(uint32_t *)((char *)(ptr25) + 120)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5184, ((*(uint32_t *)((char *)((char *)&param_defog_weightlut22 + 0x14))) << 25) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut22 + 0x10))) << 20) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_weightlut22)) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut22 + 0xc))) << 15) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut22 + 0x8))) << 10) | ((*(uint32_t *)((char *)((char *)&param_defog_weightlut22 + 0x4))) << 5));
-	ptr25 = (uintptr_t)&param_defog_weightlut22;
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5188, ((*(uint32_t *)((char *)(ptr25) + 44)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 40)) << 20) | (*(uint32_t *)((char *)(ptr25) + 24)) | ((*(uint32_t *)((char *)(ptr25) + 36)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 32)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 28)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5192, ((*(uint32_t *)((char *)(ptr25) + 68)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 64)) << 20) | (*(uint32_t *)((char *)(ptr25) + 48)) | ((*(uint32_t *)((char *)(ptr25) + 60)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 56)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 52)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5196, ((*(uint32_t *)((char *)(ptr25) + 92)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 88)) << 20) | (*(uint32_t *)((char *)(ptr25) + 72)) | ((*(uint32_t *)((char *)(ptr25) + 84)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 80)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 76)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5200, ((*(uint32_t *)((char *)(ptr25) + 116)) << 25) | ((*(uint32_t *)((char *)(ptr25) + 112)) << 20) | (*(uint32_t *)((char *)(ptr25) + 96)) | ((*(uint32_t *)((char *)(ptr25) + 108)) << 15) | ((*(uint32_t *)((char *)(ptr25) + 104)) << 10) | ((*(uint32_t *)((char *)(ptr25) + 100)) << 5));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5204, ((*(uint32_t *)((char *)(ptr25) + 124)) << 5) | (*(uint32_t *)((char *)(ptr25) + 120)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5264, ((*(uint32_t *)((char *)((char *)&param_defog_col_ct_array + 0xc))) << 24) | ((*(uint32_t *)((char *)((char *)&param_defog_col_ct_array + 0x8))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_col_ct_array)) | ((*(uint32_t *)((char *)((char *)&param_defog_col_ct_array + 0x4))) << 8));
-	ptr25 = (uintptr_t)&param_defog_col_ct_array;
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5268, ((*(uint32_t *)((char *)(ptr25) + 32)) << 24) | ((*(uint32_t *)((char *)(ptr25) + 28)) << 16) | (*(uint32_t *)((char *)(ptr25) + 20)) | ((*(uint32_t *)((char *)(ptr25) + 24)) << 8));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5272, ((*(uint32_t *)((char *)(ptr25) + 36)) << 16) | (*(uint32_t *)((char *)(ptr25) + 16)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5276, ((*(uint32_t *)((char *)(ptr25) + 52)) << 24) | ((*(uint32_t *)((char *)(ptr25) + 48)) << 16) | (*(uint32_t *)((char *)(ptr25) + 40)) | ((*(uint32_t *)((char *)(ptr25) + 44)) << 8));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5280, ((*(uint32_t *)((char *)((char *)&param_defog_dark_ct_array + 0xc))) << 24) | ((*(uint32_t *)((char *)((char *)&param_defog_dark_ct_array + 0x8))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_dark_ct_array)) | ((*(uint32_t *)((char *)((char *)&param_defog_dark_ct_array + 0x4))) << 8));
-	ptr25 = (uintptr_t)&param_defog_dark_ct_array;
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5284, ((*(uint32_t *)((char *)(ptr25) + 32)) << 24) | ((*(uint32_t *)((char *)(ptr25) + 28)) << 16) | (*(uint32_t *)((char *)(ptr25) + 20)) | ((*(uint32_t *)((char *)(ptr25) + 24)) << 8));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5288, ((*(uint32_t *)((char *)(ptr25) + 36)) << 16) | (*(uint32_t *)((char *)(ptr25) + 16)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5292, ((*(uint32_t *)((char *)(ptr25) + 52)) << 24) | ((*(uint32_t *)((char *)(ptr25) + 48)) << 16) | (*(uint32_t *)((char *)(ptr25) + 40)) | ((*(uint32_t *)((char *)(ptr25) + 44)) << 8));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5296, ((*(uint32_t *)((char *)((char *)&param_defog_over_expo_w_array + 0xc))) << 24) | ((*(uint32_t *)((char *)((char *)&param_defog_over_expo_w_array + 0x8))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_over_expo_w_array)) | ((*(uint32_t *)((char *)((char *)&param_defog_over_expo_w_array + 0x4))) << 8));
-	ptr25 = (uintptr_t)&param_defog_over_expo_w_array;
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5300, ((*(uint32_t *)((char *)(ptr25) + 28)) << 24) | ((*(uint32_t *)((char *)(ptr25) + 24)) << 16) | (*(uint32_t *)((char *)(ptr25) + 16)) | ((*(uint32_t *)((char *)(ptr25) + 20)) << 8));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5304, ((*(uint32_t *)((char *)(ptr25) + 40)) << 16) | ((*(uint32_t *)((char *)(ptr25) + 36)) << 8) | (*(uint32_t *)((char *)(ptr25) + 32)));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5312, ((*(uint32_t *)((char *)((char *)&param_defog_dark_spe_w_array + 0xc))) << 24) | ((*(uint32_t *)((char *)((char *)&param_defog_dark_spe_w_array + 0x8))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_dark_spe_w_array)) | ((*(uint32_t *)((char *)((char *)&param_defog_dark_spe_w_array + 0x4))) << 8));
-	ptr25 = (uintptr_t)&param_defog_dark_spe_w_array;
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5316, ((*(uint32_t *)((char *)(ptr25) + 28)) << 24) | ((*(uint32_t *)((char *)(ptr25) + 24)) << 16) | (*(uint32_t *)((char *)(ptr25) + 16)) | ((*(uint32_t *)((char *)(ptr25) + 20)) << 8));
-
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5320, ((*(uint32_t *)((char *)(ptr25) + 40)) << 16) | ((*(uint32_t *)((char *)(ptr25) + 36)) << 8) | (*(uint32_t *)((char *)(ptr25) + 32)));
-
-	val149 = (uintptr_t)&defog_block_air_light_r;
-	val148 = (uintptr_t)&defog_block_air_light_g;
-	val147 = (uintptr_t)&defog_block_transmit_t;
-	val146 = (uintptr_t)&defog_block_air_light_b;
-    ptr25 = 4294901760;
-    ptr26 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(5248, ((*(uint32_t *)((char *)((char *)&param_defog_ct_par_array + 0xc))) << 24) | ((*(uint32_t *)((char *)((char *)&param_defog_ct_par_array + 0x8))) << 16) | (*(uint32_t *)((char *)(uintptr_t)&param_defog_ct_par_array)) | ((*(uint32_t *)((char *)((char *)&param_defog_ct_par_array + 0x4))) << 8));
-
-    /* Upload the 20 x 10 defog block tables to 0x9000..0x931c. */
-    for (val144 = 0; val144 < sizeof(defog_block_air_light_r); val144 += 4) {
-	system_reg_write(0x9000 + val144,
-		(*(uint32_t *)(defog_block_air_light_r + val144) << 24) |
-		(*(uint32_t *)(defog_block_air_light_g + val144) << 16) |
-		 *(uint32_t *)(defog_block_transmit_t + val144) |
-		(*(uint32_t *)(defog_block_air_light_b + val144) << 8));
-    }
-
-    ptr26 = (uintptr_t *)&param_defog_blk_trans_array;
-
-    ptr24 = *(uint32_t *)((char *)((char *)&param_defog_blk_trans_array));
-    ptr27 = (uintptr_t)&defog_defog_block_t_x;
-    *(uint32_t *)((char *)((char *)&defog_defog_block_t_x)) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 4);
-    *(uint32_t *)((char *)ptr27 + 4) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 8);
-    *(uint32_t *)((char *)ptr27 + 8) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 12);
-    *(uint32_t *)((char *)ptr27 + 12) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 16);
-    *(uint32_t *)((char *)ptr27 + 16) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 20);
-    ptr27 = (uintptr_t)&defog_defog_block_t_y;
-    *(uint32_t *)((char *)((char *)&defog_defog_block_t_y)) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 24);
-    *(uint32_t *)((char *)ptr27 + 4) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 28);
-    *(uint32_t *)((char *)ptr27 + 8) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 32);
-    ptr26 = *(uint32_t *)((char *)ptr26 + 36);
-    *(uint32_t *)((char *)ptr27 + 12) = ptr24;
-    *(uint32_t *)((char *)ptr27 + 16) = ptr26;
-    ptr26 = (uintptr_t *)&param_defog_detail_ct_array;
-    ptr24 = *(uint32_t *)((char *)((char *)&param_defog_detail_ct_array));
-    ptr27 = (uintptr_t)&defog_detail_x;
-    *(uint32_t *)((char *)((char *)&defog_detail_x)) = ptr24;
-
-    ptr24 = *(uint32_t *)((char *)ptr26 + 4);
-    *(uint32_t *)((char *)ptr27 + 4) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 8);
-    *(uint32_t *)((char *)ptr27 + 8) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 12);
-    *(uint32_t *)((char *)ptr27 + 12) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 16);
-    *(uint32_t *)((char *)ptr27 + 16) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 20);
-    ptr27 = (uintptr_t)&defog_detail_y;
-    *(uint32_t *)((char *)((char *)&defog_detail_y)) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 24);
-    *(uint32_t *)((char *)ptr27 + 4) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 28);
-    *(uint32_t *)((char *)ptr27 + 8) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 32);
-    ptr26 = *(uint32_t *)((char *)ptr26 + 36);
-    *(uint32_t *)((char *)ptr27 + 12) = ptr24;
-    *(uint32_t *)((char *)ptr27 + 16) = ptr26;
-    ptr26 = (uintptr_t *)&param_defog_col_var_array;
-    ptr24 = *(uint32_t *)((char *)((char *)&param_defog_col_var_array));
-    ptr27 = (uintptr_t)&defog_color_var_x;
-    *(uint32_t *)((char *)((char *)&defog_color_var_x)) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 4);
-    *(uint32_t *)((char *)ptr27 + 4) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 8);
-
-    *(uint32_t *)((char *)ptr27 + 8) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 12);
-    *(uint32_t *)((char *)ptr27 + 12) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 16);
-    *(uint32_t *)((char *)ptr27 + 16) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 20);
-    ptr27 = (uintptr_t)&defog_color_var_y;
-    *(uint32_t *)((char *)((char *)&defog_color_var_y)) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 24);
-    *(uint32_t *)((char *)ptr27 + 4) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 28);
-    *(uint32_t *)((char *)ptr27 + 8) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr26 + 32);
-    ptr26 = *(uint32_t *)((char *)ptr26 + 36);
-    *(uint32_t *)((char *)ptr27 + 12) = ptr24;
-    *(uint32_t *)((char *)ptr27 + 16) = ptr26;
-    ptr27 = (uintptr_t)&param_defog_soft_ct_par_array;
-    ptr24 = *(uint32_t *)((char *)((char *)&param_defog_soft_ct_par_array));
-    ptr26 = (uintptr_t *)&defog_fpga_para;
-    *(uint32_t *)((char *)ptr26 + 8) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr27 + 4);
-    *(uint32_t *)((char *)ptr26 + 12) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr27 + 8);
-    *(uint32_t *)((char *)ptr26 + 16) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr27 + 12);
-    *(uint32_t *)((char *)ptr26 + 20) = ptr24;
-    ptr24 = *(uint32_t *)((char *)ptr27 + 16);
-
-    ptr27 = *(uint32_t *)((char *)ptr27 + 20);
-    *(uint32_t *)((char *)ptr26 + 24) = ptr24;
-    *(uint32_t *)((char *)ptr26 + 28) = ptr27;
-    val149 = val142;
-    val148 = val141;
-    val147 = val140;
-    val146 = val139;
-    val145 = val138;
-    ptr25 = val137;
-    val144 = val136;
-    ptr26 = 0;
-
-    return 0;
+	unsigned int i;
+
+	defog_write_u16_pairs(0x1350, param_defog_cent3_w_dis_array, 24);
+	defog_write_u16_pairs(0x1380, param_defog_cent5_w_dis_array, 31);
+	defog_write_weightlut(0x13c0, param_defog_weightlut02);
+	defog_write_weightlut(0x13e0, param_defog_weightlut20);
+	defog_write_weightlut(0x1400, param_defog_weightlut21);
+	defog_write_weightlut(0x1420, param_defog_weightlut12);
+	defog_write_weightlut(0x1440, param_defog_weightlut22);
+	defog_write_ct_curve(0x1490, param_defog_col_ct_array);
+	defog_write_ct_curve(0x14a0, param_defog_dark_ct_array);
+	defog_write_w_curve(0x14b0, param_defog_over_expo_w_array);
+	defog_write_w_curve(0x14c0, param_defog_dark_spe_w_array);
+	system_reg_write(0x1480, defog_bytes4((const uint32_t *)param_defog_ct_par_array));
+
+	/* the 20 x 10 block tables: air light r, g, b and transmission */
+	for (i = 0; i < sizeof(defog_block_air_light_r); i += 4)
+		system_reg_write(0x9000 + i,
+			*(uint32_t *)(defog_block_air_light_r + i) << 24 |
+			*(uint32_t *)(defog_block_air_light_g + i) << 16 |
+			*(uint32_t *)(defog_block_air_light_b + i) << 8 |
+			*(uint32_t *)(defog_block_transmit_t + i));
+
+	defog_copy_words(defog_defog_block_t_x, param_defog_blk_trans_array, 5);
+	defog_copy_words(defog_defog_block_t_y, param_defog_blk_trans_array + 20, 5);
+	defog_copy_words(defog_detail_x, param_defog_detail_ct_array, 5);
+	defog_copy_words(defog_detail_y, param_defog_detail_ct_array + 20, 5);
+	defog_copy_words(defog_color_var_x, param_defog_col_var_array, 5);
+	defog_copy_words(defog_color_var_y, param_defog_col_var_array + 20, 5);
+	defog_copy_words(&defog_fpga_para[2], param_defog_soft_ct_par_array, 6);
+	return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026cd4 origin=model_output original=tiziano_defog_params_refresh */
