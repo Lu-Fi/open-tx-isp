@@ -177,7 +177,9 @@ static int lsc_lit_valid_judge(uint32_t height, uint32_t width,
 	return 1;
 }
 
-/* OEM tisp_lsc_tool_to_awdr tail: nodes = lut words / 3 */
+/* OEM tisp_lsc_tool_to_awdr tail: nodes = lut words / 3.  Out of line like
+ * the OEM call (mirror/flip oracle, openimp #1408). */
+static noinline void lsc_lit_refresh_nodes(struct lsc_lit_bank *b);
 static void lsc_lit_refresh_nodes(struct lsc_lit_bank *b)
 {
 	*(uint16_t *)(b->real + LSC_LIT_R_NODES) = lsc_lit_t16(b, LSC_LIT_T_WORDS) / 3;
@@ -494,6 +496,132 @@ static void __maybe_unused regtrace_lsc_lit_gain_update(uint32_t bank, uint32_t 
 		return;
 	if (lsc_lit_interp_by_gain(bank, gain, 0) == 0)
 		lsc_lit_write_reg(bank);
+}
+
+/*
+ * OEM lsc_mirror_en / lsc_flip_en (u8 per bank): orientation the tool LUTs
+ * are in.  Like the OEM, neither init nor lsc_remove clears them.
+ */
+static uint8_t lsc_lit_mirror_en[2];
+static uint8_t lsc_lit_flip_en[2];
+
+/* OEM tisp_lsc_upside_down_lut(lut, rows, stride): swap row i with row
+ * rows-1-i; a row is stride / 2 cell pairs of 3 words (stride * 6 bytes). */
+static int lsc_lit_upside_down_lut(uint8_t *lut, int32_t rows, int32_t stride)
+{
+	uint32_t row = (uint32_t)stride * 6;
+	uint8_t *top = lut, *bottom, *tmp;
+	int32_t i;
+
+	tmp = vmalloc(row);
+	if (!tmp)
+		return -ENOMEM;
+	memset(tmp, 0, row);
+	bottom = lut + (uint32_t)(rows - 1) * row;
+	for (i = 0; i != (rows >> 1); i++) {
+		memcpy(tmp, top, row);
+		memmove(top, bottom, row);
+		memcpy(bottom, tmp, row);
+		top += row;
+		bottom -= row;
+	}
+	vfree(tmp);
+	return 0;
+}
+
+/* OEM tisp_lsc_lut_mirror_exchange(lut, a, b, sel_a, sel_b): swap the 12-bit
+ * value sel_a (0 = bits 0..11, 1 = bits 12..23) of word a with value sel_b of
+ * word b; both words keep their other value and are cut to 24 bits.  Both
+ * words are loaded before the stores (a == b is possible). */
+static void lsc_lit_lut_mirror_exchange(uint32_t *lut, uint32_t a, uint32_t b,
+					uint32_t sel_a, uint32_t sel_b)
+{
+	uint32_t wa = lut[a], wb = lut[b];
+	uint32_t sa = (sel_a * 12) & 31, sb = (sel_b * 12) & 31;
+	uint32_t va = (wa >> sa) & 0xfff, vb = (wb >> sb) & 0xfff;
+	uint32_t keep_a = wa & (0xfffU << (((1 - sel_a) * 12) & 31));
+	uint32_t keep_b = wb & (0xfffU << (((1 - sel_b) * 12) & 31));
+
+	lut[a] = ((vb << sa) | keep_a) & 0xffffff;
+	lut[b] = ((va << sb) | keep_b) & 0xffffff;
+}
+
+/*
+ * OEM tisp_lsc_mirror_flip(bank, width, height, flip, mirror) (b311092b
+ * 0x37f1c; tisp_lsc_hvflip tail-calls it): bring the three tool LUTs into the
+ * requested orientation, then rebuild the real LUT like tisp_lsc_wdr_en.  The
+ * OEM hands lsc_ct to interp_by_gain as well (0x38150 lhu a2,0(s0)); the
+ * per-frame gain update restores the gain afterwards.  Status bit 1 of
+ * (bank + 16) << 2 set: only the layout check runs.
+ */
+static int regtrace_lsc_lit_mirror_flip(uint32_t bank, uint32_t width,
+					uint32_t height, uint32_t flip,
+					uint32_t mirror)
+{
+	static const uint32_t lut_off[3] = {
+		LSC_LIT_T_LUT0, LSC_LIT_T_LUT1, LSC_LIT_T_LUT2,
+	};
+	struct lsc_lit_bank *b;
+	int32_t rows, cols, stride, half, r, c0, c1, ia, ib;
+	uint32_t cell_w, cell_h, status, ct, i;
+	uint8_t old_flip, old_mirror;
+	int judge;
+
+	if (bank > 1 || !lsc_lit_banks[bank].alive)
+		return -EINVAL;
+	b = &lsc_lit_banks[bank];
+	cell_h = lsc_lit_t16(b, LSC_LIT_T_CELL_H);
+	cell_w = lsc_lit_t16(b, LSC_LIT_T_CELL_W);
+	old_flip = lsc_lit_flip_en[bank];
+	old_mirror = lsc_lit_mirror_en[bank];
+	status = (uint32_t)system_reg_read((bank + 16) << 2);
+	judge = lsc_lit_valid_judge(height, width, cell_h, cell_w,
+				    lsc_lit_t16(b, LSC_LIT_T_COUNT));
+	if (status & 2) {
+		if (judge < 0) {
+			isp_printf(1, "lsc mirror/flip: layout check failed\n");
+			return -1;
+		}
+		return 0;
+	}
+	if (judge < 0) {
+		isp_printf(2, "%s:%d: layout check failed\n", "tisp_lsc_mirror_flip", 838);
+		return -1;
+	}
+	rows = (int32_t)height / (int32_t)cell_h + 1 + ((int32_t)height % (int32_t)cell_h > 0);
+	cols = (int32_t)width / (int32_t)cell_w + 1 + ((int32_t)width % (int32_t)cell_w > 0);
+	stride = (cols + 1) & -2;
+	lsc_lit_flip_en[bank] = (uint8_t)flip;
+	lsc_lit_mirror_en[bank] = (uint8_t)mirror;
+	if (old_flip == (uint8_t)flip && old_mirror == (uint8_t)mirror)
+		return 0;
+	if (old_flip != (uint8_t)flip)
+		for (i = 0; i < 3; i++)
+			lsc_lit_upside_down_lut(b->tool + lut_off[i], rows, stride);
+	if (old_mirror != (uint8_t)mirror) {
+		half = cols >> 1;
+		for (r = 0; r < rows; r++)
+			for (c0 = 0, c1 = cols - 1; c0 < half; c0++, c1--) {
+				ia = (c0 + r * stride) / 2 * 3;
+				ib = (c1 + r * stride) / 2 * 3;
+				for (i = 0; i < 3; i++) {
+					uint32_t *lut = (uint32_t *)(b->tool + lut_off[i]);
+
+					lsc_lit_lut_mirror_exchange(lut, ia, ib, c0 & 1, c1 & 1);
+					lsc_lit_lut_mirror_exchange(lut, ia + 2, ib + 2, c0 & 1, c1 & 1);
+					lsc_lit_lut_mirror_exchange(lut, ia + 1, ib + 1, c0 & 1, c1 & 1);
+				}
+			}
+	}
+	/* tisp_lsc_tool_to_awdr, interp_by_ct / _by_gain (both get lsc_ct,
+	 * force 1), write_reg; prepare_write_lut = the lit immediate flush */
+	lsc_lit_refresh_nodes(b);
+	ct = b->last_ct;
+	(void)lsc_lit_interp_by_ct(bank, ct, 1);
+	(void)lsc_lit_interp_by_gain(bank, ct, 1);
+	lsc_lit_write_reg(bank);
+	lsc_lit_real_write_lut(bank);
+	return 0;
 }
 
 static void regtrace_lsc_lit_cleanup(void)

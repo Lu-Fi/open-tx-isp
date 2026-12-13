@@ -41625,13 +41625,13 @@ static void regtrace_frame_done_tuning_follow(void)
      * deliberately drives DNS at 196608).
      */
     if (regtrace_enable_lsc_lit) {
-        static uint32_t lsc_gain_applied;
         static uint32_t lsc_ct_applied;
 
-        if (regtrace_lsc_lit_gain != lsc_gain_applied) {
-            lsc_gain_applied = regtrace_lsc_lit_gain;
-            regtrace_lsc_lit_gain_update(0, lsc_gain_applied);
-        }
+        /* every frame like OEM tisp_lsc_gain_update (its own deadband
+         * decides); also restores the gain after a mirror/flip, which
+         * hands lsc_ct to interp_by_gain like the OEM (openimp #1408)
+         */
+        regtrace_lsc_lit_gain_update(0, regtrace_lsc_lit_gain);
 
         /*
          * With WB-derived CT tracking disabled, lsc_lit_ct is the
@@ -96143,15 +96143,15 @@ int32_t tisp_s_fixed_contrast_attr(uintptr_t bank, uintptr_t range_bytes)
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000759a0 origin=fragment_seed original=tisp_lsc_hvflip */
 int32_t tisp_lsc_hvflip(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
 {
-    uint32_t t9 = 0;
+    /*
+     * OEM: tail call tisp_lsc_mirror_flip(a0, a1, a2, a3, arg4) (openimp #1408);
+     * the live LSC state is the lit chain.  The body keeps the old line
+     * count: later functions pass __LINE__.
+     */
 
-    t9 = 0x0;
-
-    /* asm: 759a8:	03200408 	jr.hb	t9 */
-
-    /* asm: 759ac:	00000000 	nop */
-
-    return 0;
+    if (!regtrace_enable_lsc_lit)
+        return 0;
+    return regtrace_lsc_lit_mirror_flip(a0, a1, a2, a3, arg4);
 }
 
 
