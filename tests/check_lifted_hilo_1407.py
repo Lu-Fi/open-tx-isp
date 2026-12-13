@@ -11,7 +11,7 @@ import os, re, sys
 mut = '--mutate' in sys.argv; args = [a for a in sys.argv[1:] if a != '--mutate']
 d = args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'driver')
 allow_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lifted_hilo_1407_allow.txt')
-OPS = r'(?:divu?|mflo|mfhi|multu?|maddu?|msubu?|mtlo|mthi|seh|seb|negu|lwl|lwr|jr\.hb|jr(?=\s+(?!ra\b)\w))'
+OPS = r'(?:divu?|mflo|mfhi|multu?|maddu?|msubu?|mtlo|mthi|seh|seb|negu|lwl|lwr|beql|bnel|beqzl|bnezl|blezl|bgtzl|bltzl|bgezl|jr\.hb|jr(?=\s+(?!ra\b)\w))'
 PAT = re.compile(r'/\* asm:\s*[0-9a-f]+:\s*[0-9a-f]+\s+' + OPS + r'\b')
 FDEF = re.compile(r'^[A-Za-z_][\w \t\*]*?\b(\w+)\s*\(')
 

@@ -28828,165 +28828,61 @@ int tx_isp_vic_activate_subdev(struct tx_isp_subdev *sd)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000142c origin=fragment_seed original=vic_sensor_ops_ioctl */
+/* OEM vic_sensor_ops_ioctl (vendor tx-isp-t23.ko 0x142c, openimp #1424).  The lift kept the three branch-likely
+ * branches only as asm comments and replaced the jump table (.rodata+0x130, a1 - 0x200000c, 13 entries) by a
+ * switch that was shifted by two and returned -ENOSYS for every command.  sd -> vic (sd+212); 0x200000c / 0x200000f
+ * start the VIC, 0x200000e / 0x2000013 store the VIC state word (vic+184), 0x2000017 requests (or, with a non-zero
+ * flag at +40, frees) the ten "vic_done_gpio%d" GPIOs of the table a2, 0x2000018 stores the 42-byte GPIO table. */
 int32_t vic_sensor_ops_ioctl(uintptr_t a0, uint32_t a1, uintptr_t a2)
 {
-    char local_10[20];  /* stock sp+16, 20-byte gpio label (was a 4-byte pointer: snprintf overflowed the stack, openimp #1082) */
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t *s5 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t v1 = 0;
+    char local_10[20];  /* stock sp+16, 20-byte gpio label (openimp #1082) */
+    uintptr_t vic;
+    uint16_t *g = (uint16_t *)a2;
+    int32_t ret;
+    uint32_t i;
 
-    v0 = 0;
-
-    if (a0 == 0) { goto vic_sensor_ops_ioctl0x1b4; }
-
-    v1 = a0 < -4095;
-
-    /* asm: 1458:	50600062 	beqzl	v1,15e4 <vic_sensor_ops_ioctl+0x1b8> */
-
-    a0 = *(uint32_t *)((char *)a0 + 212);
-
-    v1 = a0 < -4095;
-    if (a0 == 0) { goto vic_sensor_ops_ioctl0x1b4; }
-
-    if (v1 == 0) { goto vic_sensor_ops_ioctl0x1b8; }
-
-    v0 = 0xfdfffff4;
-
-    int _bc_v1_11 = v1 != 0;
-    v1 = 0;
-    if (_bc_v1_11) { goto vic_sensor_ops_ioctl0x68; }
-
-vic_sensor_ops_ioctl0x60:
-    v0 = 0;
-    goto vic_sensor_ops_ioctl0x1b4;
-
-vic_sensor_ops_ioctl0x68:
-    v0 = (uintptr_t)v0 << 2;
-    v1 = v1 + 304;
-    v0 = v1 + (uintptr_t)v0;
-
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
+    if (a0 == 0 || a0 >= (uintptr_t)-4095)
+        return 0;
+    vic = *(uint32_t *)((char *)a0 + 212);
+    if (vic == 0 || vic >= (uintptr_t)-4095)
+        return 0;
     switch (a1) {
-        case 0x200000e: return -ENOSYS; /* inline case at 0x14b8 */
-        case 0x200000f: return -ENOSYS; /* inline case at 0x148c */
-        case 0x2000010: return -ENOSYS; /* inline case at 0x14ac */
-        case 0x2000011: return -ENOSYS; /* inline case at 0x14b8 */
-        case 0x2000012: return -ENOSYS; /* inline case at 0x148c */
-        case 0x2000013: return -ENOSYS; /* inline case at 0x148c */
-        case 0x2000014: return -ENOSYS; /* inline case at 0x148c */
-        case 0x2000015: return -ENOSYS; /* inline case at 0x14d0 */
-        case 0x2000016: return -ENOSYS; /* inline case at 0x148c */
-        case 0x2000017: return -ENOSYS; /* inline case at 0x148c */
-        case 0x2000018: return -ENOSYS; /* inline case at 0x148c */
-        case 0x2000019: return -ENOSYS; /* inline case at 0x14ec */
-        case 0x200001a: return -ENOSYS; /* inline case at 0x15b4 */
-        default: return -1;
+    case 0x200000c:
+    case 0x200000f:
+        return tx_isp_vic_start((void *)vic);
+    case 0x200000e:
+        **(uint32_t **)((char *)vic + 184) = 16;
+        return 0;
+    case 0x2000013:
+        **(uint32_t **)((char *)vic + 184) = 0;
+        **(uint32_t **)((char *)vic + 184) = 4;
+        return 0;
+    case 0x2000017:
+        if (g[20] != 0) {
+            /* free path (vendor 0x1580..0x15a8, bnel back edge) */
+            for (i = 0; i < 10 && g[i] != 255; i++)
+                private_gpio_free(g[i]);
+            return 0;
+        }
+        /* request path (vendor 0x14f4..0x1578, beqzl at 0x1544) */
+        for (i = 0; i < 10; i++) {
+            if (g[i] == 255)
+                return 0;
+            snprintf(local_10, 20, "vic_done_gpio%d", (int)i);
+            if (private_gpio_request(g[i], local_10) == 0) {
+                ret = private_gpio_direction_output(g[i], g[i + 10]);
+                if (ret < 0)
+                    return -1;
+            }
+        }
+        return 0;
+    case 0x2000018:
+        *(uint32_t *)((char *)&gpio_switch_state) = 1;
+        memcpy((void *)gpio_info, (void *)a2, 42);
+        return 0;
+    default:
+        return 0;
     }
-
-    v0 = *(uint32_t *)((char *)a0 + 184);
-
-    v1 = 16;
-    goto vic_sensor_ops_ioctl0xb4;
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tx_isp_vic_start)(a0);
-
-    goto vic_sensor_ops_ioctl0x1b8;
-
-    v0 = *(uint32_t *)((char *)a0 + 184);
-    v1 = 4;
-    *(uint32_t *)((char *)v0 + 0) = 0;
-    v0 = *(uint32_t *)((char *)a0 + 184);
-
-vic_sensor_ops_ioctl0xb4:
-    *(uint32_t *)((char *)v0 + 0) = v1;
-
-    v0 = 0;
-    goto vic_sensor_ops_ioctl0x1b4;
-
-    v0 = *(uint16_t *)((char *)a1 + 40);
-
-    s0 = a1;
-    if (v0 != 0) { goto vic_sensor_ops_ioctl0x154; }
-
-    s2 = (uintptr_t *)"vic_done_gpio%d";
-    s1 = 0;
-    s4 = (uintptr_t *)&snprintf;
-    s5 = (uintptr_t *)&private_gpio_request;
-    s3 = (uintptr_t *)&private_gpio_direction_output;
-
-vic_sensor_ops_ioctl0xe4:
-    v1 = *(uint16_t *)((char *)s0 + 0);
-    v0 = 255;
-
-    a1 = 20;
-    if (v1 == v0) { goto vic_sensor_ops_ioctl0x60; }
-
-    /* stock @0x12e0: snprintf(buf, 20, "vic_done_gpio%d", index) (openimp #1082) */
-    v0 = (uintptr_t *)snprintf(local_10, a1, "vic_done_gpio%d", (int)(uintptr_t)s1);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_gpio_request)(*(uint16_t *)((char *)(s0) + 0), local_10);
-
-    /* asm: 1544:	50400007 	beqzl	v0,1564 <vic_sensor_ops_ioctl+0x138> */
-
-    a1 = *(uint16_t *)((char *)s0 + 20);
-    s1 = s1 + 1;
-
-    do {
-        v0 = 10;
-
-        s0 = s0 + 2;
-        if (s1 != v0) { goto vic_sensor_ops_ioctl0xe4; }
-
-        v0 = 0;
-        goto vic_sensor_ops_ioctl0x1b4;
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_gpio_direction_output)(*(uint16_t *)((char *)(s0) + 0));
-
-        s1 = s1 + 1;
-    } while (LIFT_UNLIKELY(v0 >= 0));
-
-    v0 = -1;
-    goto vic_sensor_ops_ioctl0x1b4;
-
-vic_sensor_ops_ioctl0x154:
-    s1 = a1 + 20;
-    s3 = 255;
-    s2 = (uintptr_t *)&private_gpio_free;
-
-    a0 = *(uint16_t *)((char *)s0 + 0);
-
-    v0 = 0;
-    if (LIFT_LIKELY(a0 != s3)) {
-
-        s0 = s0 + 2;
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_gpio_free)(a0);
-
-        /* asm: 15a4:	5611fffa 	bnel	s0,s1,1590 <vic_sensor_ops_ioctl+0x164> */
-
-        a0 = *(uint16_t *)((char *)s0 + 0);
-
-        v0 = 0;
-        goto vic_sensor_ops_ioctl0x1b4;
-
-        *(uint32_t *)((char *)((char *)&gpio_switch_state)) = 1;
-        v0 = (uintptr_t *)memcpy((void *)(uint32_t *)&gpio_info, (void *)(uintptr_t)a1, 42);
-
-        v0 = 0;
-        goto vic_sensor_ops_ioctl0x1b4;
-
-    }
-vic_sensor_ops_ioctl0x1b4:
-    return (int32_t)v0;
-
-vic_sensor_ops_ioctl0x1b8:
-
-    return 0;
 }
 
 /*

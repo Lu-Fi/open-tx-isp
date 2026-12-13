@@ -82,14 +82,39 @@ t41 tisp_set_scaler_level_control_set 13 dead
 t41 tisp_slake_all 1 dead
 t41 tisp_top_param_array_set 1 dead
 t41 tisp_top_write_bypass 2 dead
-t23 JZ_Isp_Awb 12 dead
-t23 Tiziano_ae0_fpga 4 dead
-t23 ae0_tune2 4 dead
+t23 JZ_Isp_Awb 20 dead
+t23 Tiziano_ae0_fpga 5 dead
+t23 ae0_tune2 38 dead
 t23 ae0_weight_mean2 17 dead
 t23 fix_point_mult2_64 3 dead
-t23 ivdc_pad_event_handle 2 dead (not emitted: unused static)
-t23 tisp_ae1_expt 3 dead (not emitted: unused static)
+t23 ivdc_pad_event_handle 13 dead (not emitted: unused static)
+t23 tisp_ae1_expt 8 dead (not emitted: unused static)
 t23 tiziano_ae_params_refresh 4 dead (not emitted: unused static)
 t23 tiziano_defog_init 2 dead
 t40 private_i2c_new_device 1 dead
 t40 private_i2c_unregister_device 1 dead
+t23 JZ_Isp_Awb_Awbg2reg 1 dead
+t23 JZ_Isp_Get_Awb_Statistics 1 dead
+t23 __attribute__ 1 dead (not emitted: unused static)
+t23 apical_isp_autozoom_s_attr_isra_28 1 live, open: openimp #1426
+t23 apical_isp_core_ops_g_ctrl 18 live entry, lifted goto body unreachable behind the readable front switch (#1294 static guard)
+t23 apical_isp_core_ops_s_ctrl 35 live entry, lifted goto body unreachable behind the readable front switch (#1294 static guard)
+t23 isp_csi_show 1 dead (not emitted: unused static)
+t23 isp_framesource_show 5 dead (not emitted: unused static)
+t23 isp_vic_cmd_set 2 dead (not emitted: unused static)
+t23 ivdc_core_ops_init 2 live, open: openimp #1426
+t23 proc_ivdc_writel 2 dead (not emitted: unused static)
+t23 subdev_sensor_ops_set_input 2 dead (not emitted: unused static)
+t23 tisp_ae0_ctrls_update 4 dead
+t23 tisp_ae0_get_hist 5 dead
+t23 tisp_ae0_process_impl 2 dead
+t23 tisp_ae_param_array_set 4 dead (not emitted: unused static)
+t23 tisp_lsc_judge_ct_update_flag 3 dead (not emitted: unused static)
+t23 tisp_msca_ch_curve_write_generated_unused 1 dead (not emitted: unused static)
+t23 tisp_s_draw_block_attr 1 live, open: openimp #1426
+t23 tisp_s_osd_block_attr 2 dead (not emitted: unused static)
+t23 tisp_vic_ctrl_ioctl 6 dead (not emitted: unused static)
+t23 tiziano_ae_para_addr 1 dead (not emitted: unused static)
+t23 tiziano_defog_algorithm 3 dead
+t23 tiziano_load_parameters 2 dead (not emitted: unused static)
+t23 vic_core_ops_ioctl_1 1 dead (not emitted: unused static)

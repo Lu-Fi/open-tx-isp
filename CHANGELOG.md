@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-13: T23 vic_sensor_ops_ioctl rewritten from the vendor (openimp #1424)
+
+- The lifted `vic_sensor_ops_ioctl` (VIC sensor ops, stock tx-isp-t23.ko 8237acb1 0x142c) kept its three branch-likely branches only as asm comments and replaced the command jump table (.rodata+0x130, a1 - 0x200000c) by a switch shifted by two that returned -ENOSYS for every command. Readable C now: 0x200000c / 0x200000f start the VIC (`tx_isp_vic_start`), 0x200000e / 0x2000013 store the VIC state word, 0x2000017 requests (or frees) the ten `vic_done_gpio%d` GPIOs, 0x2000018 stores the 42-byte GPIO table, others return 0. This is a runtime change on T23 (commands that were refused now act like the vendor). Not device-tested: proof owed on the T23 test cam.
+- Evidence: Unicorn oracle vendor vs ours 2000 cases 0 mismatches, 20/24 branch directions (the NULL / IS_ERR subdevice checks are not drawn), a mutant (direction value) dies 27/1000; `tests/t23_vsio_1424_oracle.sh` (needs T23_OEM_KO / T23_CORE_O).
+- Guard `tests/check_lifted_hilo_1407.py` now also counts branch-likely asm comments; three more live T23 sites are listed as open (openimp #1426).
+
 ## 2026-12-13: T23 lifted HI/LO sites triaged, s_ctrl/g_ctrl jump tables (openimp #1420)
 
 - The 51 div/divu/madd/mflo/mtlo asm comments in `driver/t23/tx_isp_t23_core.c` are all in dead code: `.isra` lifted copies that no build variant calls (ae0_tune2, ae0_weight_mean2, Tiziano_ae0_fpga, JZ_Isp_Awb, fix_point_mult2_64, tiziano_defog_init) or unused statics the compiler does not emit (ivdc_pad_event_handle, tisp_ae1_expt, tiziano_ae_params_refresh); they are allow-listed as dead for the removal batches.
