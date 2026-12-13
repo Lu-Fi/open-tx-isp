@@ -394,3 +394,4 @@ tx_isp_core_ops_s_ctrl	0x9504	166	c
 tx_isp_set_default_bin_path_isra_16	0x13e98	36	c
 tx_isp_get_ae_algo_handle_isra_21	0x13f7c	99	c
 tx_isp_set_ae_algo_open_isra_23	0x14118	118	c
+tisp_dmsc_sharpness_set	0x42740	26	a

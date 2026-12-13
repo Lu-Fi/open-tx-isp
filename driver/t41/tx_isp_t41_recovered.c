@@ -5320,7 +5320,6 @@ int32_t tisp_dmsc_deinit(int32_t channel);
 int32_t tisp_dmsc_dn_params_refresh(uint32_t channel);
 int32_t tisp_dmsc_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_buf);
 int64_t tisp_dmsc_param_array_set(uint32_t a0, uint32_t a1);
-int32_t tisp_dmsc_sharpness_set(uint32_t channel, uint32_t sharpness);
 int32_t tisp_gamma_pm_get_regsize(void);
 int32_t tisp_gamma_pm_suspend(void);
 int32_t tisp_gamma_write_lut_rgb(uint32_t a0);
@@ -43321,33 +43320,6 @@ tisp_dmsc_param_array_set0xc0:
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000042700 origin=fragment_seed original=tisp_dmsc_sharpness_set */
-int32_t tisp_dmsc_sharpness_set(uint32_t channel, uint32_t sharpness)
-{
-    struct t41_dmsc_info *info;
-    uint32_t gain_q16;
-    int ret;
-
-    if (channel >= ARRAY_SIZE(dmsc_info) || !dmsc_info[channel])
-        return -EINVAL;
-    info = (struct t41_dmsc_info *)(uintptr_t)dmsc_info[channel];
-    if (!t41_kernel_data_ptr(info))
-        return -ENODEV;
-
-    /*
-     * The stock function is a tail call: store the requested strength in
-     * the per-channel info record, then rebuild the DMSC bank at its last
-     * interpolation position.  The recovered fragment retained the store
-     * but lost the jr.hb target, leaving the public sharpness control
-     * disconnected.
-     */
-    info->sharpness = sharpness & 0xffU;
-    gain_q16 = info->gain;
-    ret = tisp_dmsc_all_reg_refresh(channel, gain_q16);
-
-    return ret;
-}
-
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042730 origin=fragment_seed original=tisp_gamma_pm_get_regsize */
 int32_t tisp_gamma_pm_get_regsize(void)
 {
@@ -62055,24 +62027,25 @@ int32_t tisp_set_brightness(uint32_t channel, uint32_t value)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c528 origin=fragment_seed original=tisp_set_sharpness */
+/*
+ * OEM tisp_set_sharpness (tx-isp-t41.ko 0x6c568): store the attribute byte, then
+ * tisp_ysp_sharpness_set(channel, value) scales the YSP strength bytes from the saved
+ * calibration and refreshes the YSP registers (openimp #1380; the lift drove the DMSC
+ * detail curves instead).  t41_tmo_map_lock: the TMO worker refreshes YSP per frame.
+ */
 int32_t tisp_set_sharpness(uint32_t channel, uint32_t value)
 {
-    uint8_t *attrs;
+    uint8_t *attrs = (uint8_t *)(uintptr_t)tisp_tattr;
+    int32_t ret;
 
-    if (channel >= ARRAY_SIZE(dmsc_info))
-        return -EINVAL;
-    attrs = (uint8_t *)(uintptr_t)
-        *(uint32_t *)(void *)&tisp_tattr;
+    if (channel != 0)
+        return -EINVAL;	/* one ISP channel: the vendor writes past the attributes */
     if (t41_kernel_data_ptr(attrs))
-        attrs[channel + 6U] = value & 0xffU;
-
-    /*
-     * T23 and T31 both implement the user-visible sharpness control in the
-     * demosaic detail curves.  T41's recovered YSP tail call writes a damaged
-     * workspace and can assert the YSP bypass without updating its bank.
-     * The exact DMSC setter above owns a complete, live writer instead.
-     */
-    return tisp_dmsc_sharpness_set(channel, value);
+        attrs[channel + 6U] = value;
+    mutex_lock(&t41_tmo_map_lock);
+    ret = tisp_ysp_sharpness_set(channel, value);
+    mutex_unlock(&t41_tmo_map_lock);
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006c544 origin=fragment_seed original=tisp_set_saturation */

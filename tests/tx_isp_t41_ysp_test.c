@@ -38,6 +38,27 @@ int main(void)
 			assert(((word>>((k%4)*8))&255)==(unsigned int)expected);
 		}
 	}
+	{	/* #1380: SetSharpness -> stock tisp_ysp_sharpness_set 0x5c088 (model from the vendor code, char arithmetic) */
+		static unsigned char orig[T41_YSP_PARAM_BYTES], live[T41_YSP_PARAM_BYTES], keep[T41_YSP_PARAM_BYTES];
+		unsigned int v, j;
+		for (j = 0; j < sizeof(orig); j++) { orig[j] = (unsigned char)(j * 37 + 11); live[j] = (unsigned char)(j ^ 0x5a); }
+		for (j = 0; j < 352; j++) orig[0x70c + j] = (unsigned char)j;	/* every byte value 0..255 */
+		for (v = 0; v <= 256; v++) {
+			memcpy(keep, live, sizeof(live));
+			if (v > 255) { assert(t41_ysp_strength(orig, sizeof(orig), live, sizeof(live), v) < 0); continue; }
+			assert(t41_ysp_strength(orig, sizeof(orig), live, sizeof(live), v) == 0);
+			for (j = 0; j < sizeof(live); j++) {
+				unsigned char b = orig[j], want;
+				if (j < 0x70c || j >= 0x70c + 352) { assert(live[j] == keep[j]); continue; }
+				if ((int)v < 0x81) want = (unsigned char)((int)(v * (unsigned int)b) >> 7);
+				else want = (unsigned char)(b + (unsigned char)((int)((0xff - (unsigned int)b) * (v - 0x80)) >> 7));
+				assert(live[j] == want);
+			}
+		}
+		assert(t41_ysp_strength(orig, sizeof(orig), live, sizeof(live), 128) == 0 && memcmp(live + 0x70c, orig + 0x70c, 352) == 0);
+		assert(t41_ysp_strength(NULL, sizeof(orig), live, sizeof(live), 1) < 0);
+		assert(t41_ysp_strength(orig, T41_YSP_PARAM_BYTES - 1, live, sizeof(live), 1) < 0);
+	}
 	puts("t41 YSP interpolation, ramps, packing, unaligned buffers and bounds: ok");
 	return 0;
 }
