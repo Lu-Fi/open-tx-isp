@@ -29664,9 +29664,7 @@ tisp_params_copy0xde0:
     v0 = (uintptr_t)v0 + 32708;
     a2 = 0;
 
-    /* asm: 1ed18:	03200408 	jr.hb	t9 */
-
-    a0 = a0 + (uintptr_t)v0;
+    return (int32_t)(uintptr_t)memcpy((void *)(uintptr_t)(a0 + (uintptr_t)v0), (void *)(uintptr_t)a1, (size_t)a2); /* #1418: vendor 0x1ed58 jr.hb t9 = memcpy tail call (a0 += v0 in the delay slot) */
 
 tisp_params_copy0xe34:
     if (s2 != 0) { goto tisp_params_copy0x9c; }
@@ -38924,9 +38922,7 @@ int32_t tisp_awb_tgain_update(uint32_t channel, uint32_t unused1, uint32_t tgain
 
     t9 = 0x0;
 
-    /* asm: 32180:	03200408 	jr.hb	t9 */
-
-    /* asm: 32184:	27bd0018 	addiu	sp,sp,24 */
+    return tisp_awb_set_lum_th_freq(channel); /* #1418: vendor 0x321c0 jr.hb t9 = tisp_awb_set_lum_th_freq tail call (the lift lost t9) */
 
     return 0;
 }
@@ -41542,9 +41538,7 @@ tisp_wdr_paixu0x14:
 tisp_wdr_paixu0x24:
     t9 = 0x36f58;
 
-    /* asm: 37b88:	03200408 	jr.hb	t9 */
-
-    /* asm: 37b8c:	00000000 	nop */
+    return tisp_wdr_paixu_part_1(a0, a1); /* #1418: vendor 0x37bc8 jr.hb t9 = tisp_wdr_paixu.part.1 tail call */
 
 tisp_wdr_paixu0x34:
     v0 = (uintptr_t)v0 & 255;
@@ -54176,9 +54170,7 @@ tisp_s_mdns_ratio0x1b0:
     a1 = *(uint32_t *)((char *)v0 + 8);
     t9 = (uint32_t *)&tisp_mdns_refresh;
 
-    /* asm: 56c4c:	03200408 	jr.hb	t9 */
-
-    /* asm: 56c50:	27bd0030 	addiu	sp,sp,48 */
+    return tisp_mdns_refresh((uint32_t)(uintptr_t)a0, (uint32_t)(uintptr_t)a1); /* #1418: vendor 0x56c8c jr.hb t9 = tisp_mdns_refresh tail call */
 
 tisp_s_mdns_ratio0x1f0:
     v0 = (unsigned int *)&tparams_day;
@@ -60716,9 +60708,9 @@ int32_t tisp_tstp_reg_cfg(void)
     s2 = local_1c;
     a1 = a1 & 3;
 
-    /* asm: 64108:	03200408 	jr.hb	t9 */
+    /* vendor asm, translated below (#1418 checked): 64108:	03200408 	jr.hb	t9 */
 
-    /* asm: 6410c:	27bd0030 	addiu	sp,sp,48 */
+    /* vendor asm, translated below (#1418 checked): 6410c:	27bd0030 	addiu	sp,sp,48 */
 
     /* stock tail call: *(regbase + 0x600a8) = main_tstp[0x26 words].u16 & 3 (system_reg_write(0x600a8, ...)); the lift dropped
      * the `jr t9` (#189) */
@@ -62799,9 +62791,9 @@ int32_t tisp_csccr_default_mode(void)
 
     system_reg_write(T41_CSCCR_REG_BASE + T41_CSCCR_CONTROL, 1);
 
-    /* asm: 67280:	03200408 	jr.hb	t9 */
+    /* vendor asm, translated below (#1418 checked): 67280:	03200408 	jr.hb	t9 */
 
-    /* asm: 67284:	27bd0020 	addiu	sp,sp,32 */
+    /* vendor asm, translated below (#1418 checked): 67284:	27bd0020 	addiu	sp,sp,32 */
 
     /* stock tail call: system_reg_write(0xf0010, 1) */
     t41_csccr_request_update();
@@ -62820,9 +62812,9 @@ int32_t tisp_csccr_range_stretch_mode(void)
 
     system_reg_write(T41_CSCCR_REG_BASE + T41_CSCCR_CONTROL, 1);
 
-    /* asm: 672f4:	03200408 	jr.hb	t9 */
+    /* vendor asm, translated below (#1418 checked): 672f4:	03200408 	jr.hb	t9 */
 
-    /* asm: 672f8:	27bd0020 	addiu	sp,sp,32 */
+    /* vendor asm, translated below (#1418 checked): 672f8:	27bd0020 	addiu	sp,sp,32 */
 
     /* stock tail call: system_reg_write(0xf0010, 1) */
     t41_csccr_request_update();
@@ -62841,9 +62833,9 @@ int32_t tisp_csccr_range_compress_mode(void)
 
     system_reg_write(T41_CSCCR_REG_BASE + T41_CSCCR_CONTROL, 1);
 
-    /* asm: 6736c:	03200408 	jr.hb	t9 */
+    /* vendor asm, translated below (#1418 checked): 6736c:	03200408 	jr.hb	t9 */
 
-    /* asm: 67370:	27bd0020 	addiu	sp,sp,32 */
+    /* vendor asm, translated below (#1418 checked): 67370:	27bd0020 	addiu	sp,sp,32 */
 
     /* stock tail call: system_reg_write(0xf0010, 1) */
     t41_csccr_request_update();

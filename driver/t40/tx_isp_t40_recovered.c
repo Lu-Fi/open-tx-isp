@@ -33516,9 +33516,7 @@ vic_mdma_irq_function10x39c:
     t9 = (uintptr_t)&isp_printf;
     a0 = 0;
 
-    /* asm: 470c:	03200408 	jr.hb	t9 */
-
-    /* asm: 4710:	27bd0060 	addiu	sp,sp,96 */
+    LIFT_SET(v0, isp_printf(0, "busy_buf null; busy_buf_count= %d\n", a2)); return (void *)v0; /* #1418: vendor 0x479c jr.hb t9 = isp_printf tail call */
 
 vic_mdma_irq_function10x3e4:
     a0 = a0 + 16582;
@@ -33617,9 +33615,7 @@ vic_mdma_irq_function10x4d0:
 
     t9 = 0x0;
 
-    /* asm: 4858:	03200408 	jr.hb	t9 */
-
-    /* asm: 485c:	27bd0060 	addiu	sp,sp,96 */
+    ((void (*)(uintptr_t))(uintptr_t)private_complete)((uintptr_t)a0); return (void *)v0; /* #1418: vendor 0x48e8 jr.hb t9 = private_complete tail call (the lift lost t9) */
 
 vic_mdma_irq_function10x530:
     v0 = 1;
@@ -33929,9 +33925,7 @@ vic_mdma_irq_function20x3a4:
     t9 = (uintptr_t)&isp_printf;
     a0 = 0;
 
-    /* asm: 4cb0:	03200408 	jr.hb	t9 */
-
-    /* asm: 4cb4:	27bd0060 	addiu	sp,sp,96 */
+    LIFT_SET(v0, isp_printf(0, "busy_buf null; busy_buf_count= %d\n", a2)); return (void *)v0; /* #1418: vendor 0x4d40 jr.hb t9 = isp_printf tail call */
 
 vic_mdma_irq_function20x3ec:
     a1 = 32966;
@@ -34031,9 +34025,7 @@ vic_mdma_irq_function20x4e0:
 
     t9 = 0x0;
 
-    /* asm: 4e04:	03200408 	jr.hb	t9 */
-
-    /* asm: 4e08:	27bd0060 	addiu	sp,sp,96 */
+    ((void (*)(uintptr_t))(uintptr_t)private_complete)((uintptr_t)a0); return (void *)v0; /* #1418: vendor 0x4e94 jr.hb t9 = private_complete tail call (the lift lost t9) */
 
 vic_mdma_irq_function20x540:
     v0 = 1;
@@ -49502,10 +49494,10 @@ tx_isp_unlocked_ioctl0x1c70:
     int _bc_v1_529 = v1 == 0;
     v1 = (uintptr_t)v0 << 2;
     if (LIFT_LIKELY(!_bc_v1_529)) {
-        v0 = 0xd10;
-        v0 = *(uint32_t *)((char *)v0 + 0);
-        /* asm: 13fec:	00400408 	jr.hb	v0 */
-        /* asm: 13ff0:	00000000 	nop */
+        /* #1418: vendor 0x1406c..0x1407c jr.hb through the .rodata+0xd30 table (dual-buffer mode s6+748):
+         * 0, 1 -> 0x14440 (s0 = 0, out), 2 -> 0x14084 (below), 3 -> 0x140e8, 4 -> 0x14214; the lift read 0xd10. */
+        switch ((uint32_t)(uintptr_t)v0) {
+        case 2: break; case 3: goto t40_ioctl_dualbuf_mode3; case 4: goto t40_ioctl_dualbuf_mode4; default: s0 = 0; goto out; }
         v0 = (*__p_28);
         a1 = 0;
         if (LIFT_LIKELY(v0 != 0)) {
@@ -49520,6 +49512,7 @@ tx_isp_unlocked_ioctl0x1c70:
         v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4120, 0); /* #agg50: OEM passes a1=0 (0x1356c) here (the lift dropped it) */
         s0 = 0;
         goto out;
+t40_ioctl_dualbuf_mode3: /* vendor 0x140e8 */
         v0 = *(uint32_t *)((char *)s6 + 324);
         s0 = 10;
         a0 = 12;
@@ -49563,6 +49556,7 @@ tx_isp_unlocked_ioctl0x1c70:
         v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(4136, 12288);
         s0 = 0;
         goto out;
+t40_ioctl_dualbuf_mode4: /* vendor 0x14214 */
         s3 = *(uint32_t *)((char *)s6 + 324);
         s0 = 12;
         s8 = 10;
@@ -76712,9 +76706,9 @@ tisp_lce_curve_init_default0x28:
 
     a2 = 1024;
 
-    /* asm: 4bacc:	03200408 	jr.hb	t9 */
+    /* vendor asm, translated below (#1418 checked): 4bacc:	03200408 	jr.hb	t9 */
 
-    /* asm: 4bad0:	27bd0028 	addiu	sp,sp,40 */
+    /* vendor asm, translated below (#1418 checked): 4bad0:	27bd0028 	addiu	sp,sp,40 */
     /* stock tail call: memcpy(s0 + 11828, s2, 1024) (#189: the lift dropped the `jr t9` (t9 = memcpy), so the last 1 KB copy never ran and the code fell through into the sec/main branch below) */
     memcpy((void *)a0, (void *)a1, (size_t)a2);
     return 0;
@@ -82045,9 +82039,7 @@ int32_t tisp_adr_main_deinit(void)
 
     t9 = 0x0;
 
-    /* asm: 54640:	03200408 	jr.hb	t9 */
-
-    /* asm: 54644:	27bd0020 	addiu	sp,sp,32 */
+    ((void (*)(uintptr_t))(uintptr_t)private_mutex_unlock)((uintptr_t)a0); /* #1418: vendor 0x546d0 jr.hb t9 = mutex_unlock tail call (the lift lost t9) */
 
     return 0;
 }
@@ -82504,9 +82496,7 @@ func_adr_reg_write_one0x24:
     s1 = local_18;
     a1 = (uintptr_t)a1 & 8191;
 
-    /* asm: 54b14:	03200408 	jr.hb	t9 */
-
-    /* asm: 54b18:	27bd0028 	addiu	sp,sp,40 */
+    system_reg_write((uint32_t)(uintptr_t)a0, (uint32_t)(uintptr_t)a1); return 0; /* #1418: vendor 0x54ba4 jr.hb t9 = system_reg_write (s1) tail call */
 
 func_adr_reg_write_one0x130:
     v0 = (uintptr_t *)&adr_main_hard_base;
@@ -90468,520 +90458,86 @@ label_69bdc:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000069de4 origin=fragment_seed original=tisp_bcsh_Tccm_RGBYUV */
+/* OEM tisp_bcsh_Tccm_RGBYUV (vendor tx-isp-t40.ko 0x69e74, openimp #1419; the lifted body kept the three 9-entry
+ * sign/magnitude stack arrays as scalar locals (stack overrun), tested unsigned values for < 0 and lost the hue
+ * quotients).  out = A * B * C in s16.6 fixed point (every product by fix_point_mult2_32(16, |x|, |y|) with the
+ * signs multiplied apart; stage one shifts |B| left by 6), then the hue rotation by the 5th argument (lbu: 60 =
+ * none) mixes rows 1 and 2, and every entry is shifted right by 6 rounding toward zero.  Returns the last entry. */
+static void t40_tccm_split(int32_t *sign, uint32_t *mag, const int32_t *v, int n)
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        sign[i] = v[i] < 0 ? -1 : 1;
+        mag[i] = v[i] < 0 ? -(uint32_t)v[i] : (uint32_t)v[i];
+    }
+}
+
 int64_t tisp_bcsh_Tccm_RGBYUV(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uint32_t arg4)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_58 = 0;
-    uint32_t local_5c = 0;
-    uint32_t local_60 = 0;
-    uint32_t local_64 = 0;
-    uint32_t local_68 = 0;
-    uint32_t local_6c = 0;
-    uint32_t local_70 = 0;
-    uint32_t local_74 = 0;
-    uint32_t local_78 = 0;
-    uint32_t local_7c = 0;
-    uint32_t local_80 = 0;
-    uint32_t local_84 = 0;
-    uint32_t local_88 = 0;
-    uint32_t local_8c = 0;
-    uint32_t *local_90 = 0;
-    uint32_t *local_94 = 0;
-    uint32_t local_98 = 0;
-    uint32_t local_9c = 0;
-    uint32_t local_a0 = 0;
-    uint32_t local_a4 = 0;
-    uint32_t local_a8 = 0;
-    uint32_t local_ac = 0;
-    uint32_t *local_b0 = 0;
-    uint32_t local_b4 = 0;
-    uint32_t local_b8 = 0;
-    uint32_t local_bc = 0;
-    uint32_t local_c0 = 0;
-    uint32_t local_c4 = 0;
-    uint32_t local_c8 = 0;
-    uint32_t local_cc = 0;
-    uint32_t local_d0 = 0;
-    uint32_t local_d4 = 0;
-    uint32_t local_d8 = 0;
-    uint32_t local_dc = 0;
-    uint32_t local_e0 = 0;
-    uint32_t local_e4 = 0;
-    uint32_t local_e8 = 0;
-    uint32_t local_130 = 0;
-    uint32_t local_134 = 0;
-    uint32_t local_138 = 0;
-    uint32_t local_13c = 0;
-    uint32_t local_140 = 0;
-    uint32_t local_144 = 0;
-    uint32_t local_148 = 0;
-    uint32_t local_14c = 0;
-    uint32_t local_150 = 0;
-    uint32_t local_154 = 0;
-    uint32_t local_158 = 0;
-    uint32_t local_15c = 0;
-    uint32_t local_160 = 0;
-    uint32_t local_1a0 = 0;
-    uintptr_t s0 = 0;
-    uintptr_t s1 = 0;
-    uintptr_t s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t s6 = 0;
-    uint32_t s7 = 0;
-    uintptr_t s8 = 0;
-    uintptr_t t0 = 0;
-    uintptr_t t1 = 0;
-    uintptr_t t2 = 0;
-    uintptr_t t3 = 0;
-    uintptr_t t5 = 0;
-    uintptr_t t6 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
-
-    s1 = local_1a0;
-    s4 = (uintptr_t *)&local_e8;
-    s3 = a0;
-    a0 = a1 + 36;
-    v0 = s4;
-    t0 = -1;
-    t1 = 1;
-
-tisp_bcsh_Tccm_RGBYUV0x48:
-    v1 = *(uint32_t *)((char *)a1 + 0);
-
-    if (v1 < 0) { goto tisp_bcsh_Tccm_RGBYUV0x5b8; }
-
-    *(uint32_t *)((char *)v0 + 0) = t1;
-
-tisp_bcsh_Tccm_RGBYUV0x58:
-    a1 = a1 + 4;
-
-    *(uint32_t *)((char *)v0 + 4) = v1;
-
-    v0 = v0 + 8;
-    if (a0 != a1) { goto tisp_bcsh_Tccm_RGBYUV0x48; }
-
-    v0 = (uintptr_t *)&local_a0;
-    a0 = a2 + 36;
-    a1 = -1;
-    t0 = 1;
-
-tisp_bcsh_Tccm_RGBYUV0x78:
-    v1 = *(uint32_t *)((char *)a2 + 0);
-
-    if (v1 < 0) { goto tisp_bcsh_Tccm_RGBYUV0x5c4; }
-
-    *(uint32_t *)((char *)v0 + 0) = t0;
-
-tisp_bcsh_Tccm_RGBYUV0x88:
-    a2 = a2 + 4;
-
-    *(uint32_t *)((char *)v0 + 4) = v1;
-
-    v0 = v0 + 8;
-    if (a0 != a2) { goto tisp_bcsh_Tccm_RGBYUV0x78; }
-
-    v0 = (uintptr_t *)&local_58;
-    a0 = a3 + 36;
-    a1 = -1;
-    a2 = 1;
-
-tisp_bcsh_Tccm_RGBYUV0xa8:
-    v1 = *(uint32_t *)((char *)a3 + 0);
-
-    if (v1 < 0) { goto tisp_bcsh_Tccm_RGBYUV0x5d0; }
-
-    *(uint32_t *)((char *)v0 + 0) = a2;
-
-tisp_bcsh_Tccm_RGBYUV0xb8:
-    a3 = a3 + 4;
-
-    *(uint32_t *)((char *)v0 + 4) = v1;
-
-    v0 = v0 + 8;
-    if (a0 != a3) { goto tisp_bcsh_Tccm_RGBYUV0xa8; }
-
-    v0 = s3 + 36;
-    s0 = (uintptr_t *)&fix_point_mult2_32;
-    s2 = s3;
-    local_148 = v0;
-    s5 = s3;
-
-tisp_bcsh_Tccm_RGBYUV0xe0:
-    t1 = local_a0;
-    t5 = *(uint32_t *)((char *)(s4) + 4);
-    s6 = (*(uint32_t *)((char *)((uintptr_t)s4) + 0)) * (uintptr_t)t1;
-    local_160 = *(uint32_t *)((char *)(s4) + 0);
-    local_15c = t5;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, *(uint32_t *)((char *)((uintptr_t)s4) + 4), local_a4 << 6);
-
-    t0 = *(uint32_t *)((char *)(s4) + 8);
-    t6 = local_b8;
-    s8 = *(uint32_t *)((char *)(s4) + 12);
-    local_154 = t0;
-    t1 = s6 * (uintptr_t)v0;
-    s6 = t0 * (uintptr_t)t6;
-    local_158 = t1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s8, local_bc << 6);
-
-    s7 = *(uint32_t *)((char *)(s4) + 16);
-    t2 = local_d0;
-    t6 = s6 * (uintptr_t)v0;
-    s6 = *(uint32_t *)((char *)(s4) + 20);
-    t2 = s7 * (uintptr_t)t2;
-    local_150 = t6;
-    local_14c = t2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s6, local_d4 << 6);
-
-    t2 = local_14c;
-    t6 = local_150;
-    t1 = local_158;
-    t5 = local_15c;
-    t1 = (uintptr_t)t1 + (uintptr_t)t6;
-    t1 = local_a8;
-    *(uint32_t *)((char *)s5 + 0) = (((uintptr_t)t2 * (uintptr_t)v0) + (uintptr_t)t1);
-    t1 = local_160 * (uintptr_t)t1;
-    local_14c = t1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, local_15c, local_ac << 6);
-
-    t0 = local_154;
-    t1 = local_14c;
-    t6 = local_c0;
-    t1 = (uintptr_t)t1 * (uintptr_t)v0;
-    t6 = t0 * (uintptr_t)t6;
-    local_158 = t1;
-    local_14c = t6;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s8, local_c4 << 6);
-
-    t6 = local_14c;
-    t2 = local_d8;
-    t6 = (uintptr_t)t6 * (uintptr_t)v0;
-    t2 = s7 * (uintptr_t)t2;
-    local_150 = t6;
-    local_14c = t2;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s6, local_dc << 6);
-
-    t2 = local_14c;
-    t6 = local_150;
-    t1 = local_158;
-    t5 = local_15c;
-    t1 = (uintptr_t)t1 + (uintptr_t)t6;
-    *(uint32_t *)((char *)s5 + 4) = (((uintptr_t)t2 * (uintptr_t)v0) + (uintptr_t)t1);
-    local_14c = local_160 * (uintptr_t)local_b0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, local_15c, local_b4 << 6);
-
-    t0 = local_154;
-    t0 = t0 * local_c8;
-    local_150 = local_14c * (uintptr_t)v0;
-    local_14c = t0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s8, local_cc << 6);
-
-    t0 = local_14c;
-    s8 = t0 * (uintptr_t)v0;
-    s7 = s7 * local_e0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s6, local_e4 << 6);
-
-    v1 = local_150;
-    a1 = s5;
-    a2 = 3;
-    v1 = v1 + s8;
-    a0 = s7 * (uintptr_t)v0;
-    v0 = (uintptr_t *)&local_130;
-    v1 = a0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)s5 + 8) = v1;
-    a0 = 0;
-
-tisp_bcsh_Tccm_RGBYUV0x2c8:
-    v1 = *(uint32_t *)((char *)a1 + 0);
-
-    a3 = 1;
-    if (v1 < 0) { goto tisp_bcsh_Tccm_RGBYUV0x5dc; }
-
-    *(uint32_t *)((char *)v0 + 0) = a3;
-
-tisp_bcsh_Tccm_RGBYUV0x2d8:
-    a0 = a0 + 1;
-
-    *(uint32_t *)((char *)v0 + 4) = v1;
-    a1 = a1 + 4;
-
-    v0 = v0 + 8;
-    if (a0 != a2) { goto tisp_bcsh_Tccm_RGBYUV0x2c8; }
-
-    t5 = local_134;
-    t0 = local_130;
-    t3 = local_58;
-    s6 = t0 * (uintptr_t)t3;
-    local_15c = t0;
-    local_158 = t5;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, local_134, local_5c);
-
-    t3 = local_70;
-    s8 = local_13c;
-    local_154 = local_138;
-    s5 = s5 + 12;
-    s4 = s4 + 24;
-    s7 = local_138 * (uintptr_t)t3;
-    s6 = s6 * (uintptr_t)v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s8, local_74, local_138);
-
-    t1 = local_88;
-    s7 = local_140;
-    t1 = s7 * (uintptr_t)t1;
-    t3 = (s7 * (uintptr_t)v0) + s6;
-    s6 = local_144;
-    local_150 = t3;
-    local_14c = t1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s6, local_8c);
-
-    t1 = local_14c;
-    t3 = local_150;
-    t0 = local_15c;
-    t5 = local_158;
-    t3 = local_60;
-    *(uint32_t *)((char *)s5 + -12) = (((uintptr_t)t1 * (uintptr_t)v0) + (uintptr_t)t3);
-    t3 = t0 * (uintptr_t)t3;
-    local_14c = t3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, local_158, local_64);
-
-    t3 = local_14c;
-    t1 = (uintptr_t)t3 * (uintptr_t)v0;
-    t3 = local_78;
-    t3 = local_154 * (uintptr_t)t3;
-    local_150 = t1;
-    local_14c = t3;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s8, local_7c, local_154);
-
-    t3 = local_14c;
-    t1 = local_150;
-    t3 = ((uintptr_t)t3 * (uintptr_t)v0) + (uintptr_t)t1;
-    t1 = local_90;
-    local_150 = t3;
-    t1 = s7 * (uintptr_t)t1;
-    local_14c = t1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s6, local_94);
-
-    t1 = local_14c;
-    t3 = local_150;
-    t0 = local_15c;
-    t5 = local_158;
-    *(uint32_t *)((char *)s5 + -8) = (((uintptr_t)t1 * (uintptr_t)v0) + (uintptr_t)t3);
-    t0 = t0 * local_68;
-    local_14c = t0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, local_158, local_6c);
-
-    t0 = local_14c;
-    t0 = t0 * (uintptr_t)v0;
-    local_150 = t0;
-    local_14c = local_154 * local_80;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s8, local_84, local_154 * local_80);
-
-    t0 = local_150;
-    local_150 = (local_14c * (uintptr_t)v0) + t0;
-    local_14c = s7 * local_98;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s6, local_9c, (local_14c * (uintptr_t)v0) + local_150);
-
-    v1 = local_14c;
-    a3 = local_150;
-    a0 = (uintptr_t)v1 * (uintptr_t)v0;
-    v0 = a0 + a3;
-    *(uint32_t *)((char *)s5 + -4) = v0;
-    v0 = local_148;
-
-    int _bc_v0_49 = v0 != s5;
-    v0 = 60;
-    if (_bc_v0_49) { goto tisp_bcsh_Tccm_RGBYUV0xe0; }
-
-    v1 = s1 < 61;
-    if (s1 == v0) { goto tisp_bcsh_Tccm_RGBYUV0x618; }
-
-    s4 = (uintptr_t)s1 << 15;
-    if (v1 != 0) { goto tisp_bcsh_Tccm_RGBYUV0x5ec; }
-
-    s1 = s1 - 60;
-    s4 = (uintptr_t)s1 << 15;
-
-    LIFT_SET(s4, LIFT_DIVU_LO(s4, v0)); /* #1407: vendor 0x6a348 divu s4,v0; 0x6a354 mflo s4 */
-
-    v1 = 65536;
-    s7 = 1;
-    s4 = (uintptr_t)v1 - (uintptr_t)s4;
-    v1 = 56756;
-    s1 = (uintptr_t)s1 * (uintptr_t)v1;
-
-    LIFT_SET(s1, LIFT_DIVU_LO(s1, v0)); /* #1407: vendor 0x6a364 divu s1,v0; 0x6a368 mflo s1 */
-
-
-
-tisp_bcsh_Tccm_RGBYUV0x4f8:
-    s6 = (uintptr_t)&local_10;
-    v0 = s6;
-    s8 = s3;
-    a1 = -1;
-    a2 = 1;
-
-tisp_bcsh_Tccm_RGBYUV0x50c:
-    a0 = *(uint32_t *)((char *)s8 + 0);
-
-    if (a0 < 0) { goto tisp_bcsh_Tccm_RGBYUV0x628; }
-
-    *(uint32_t *)((char *)v0 + 0) = a2;
-
-tisp_bcsh_Tccm_RGBYUV0x51c:
-    s8 = s8 + 4;
-
-    *(uint32_t *)((char *)v0 + 4) = a0;
-
-    v0 = v0 + 8;
-    if (s5 != s8) { goto tisp_bcsh_Tccm_RGBYUV0x50c; }
-
-    LIFT_SET(v0, -(uint32_t)s7); /* #1407: vendor 0x6a3a0 negu v0,s7 */
-
-    t0 = s3;
-
-    local_148 = v0;
-    s3 = 0;
-
-tisp_bcsh_Tccm_RGBYUV0x53c:
-    v0 = s3 < 3;
-
-    s5 = *(uint32_t *)((char *)s6 + 0);
-
-    t2 = *(uint32_t *)((char *)(s6) + 4);
-    if (v0 == 0) { goto tisp_bcsh_Tccm_RGBYUV0x634; }
-
-    s5 = s5 * (uintptr_t)t2;
-
-    *(uint32_t *)((char *)t0 + 0) = s5;
-
-tisp_bcsh_Tccm_RGBYUV0x554:
-    s3 = s3 + 1;
-    v0 = 9;
-    s6 = s6 + 8;
-
-    t0 = t0 + 4;
-    if (s3 != v0) { goto tisp_bcsh_Tccm_RGBYUV0x53c; }
-
-tisp_bcsh_Tccm_RGBYUV0x568:
-    v0 = *(uint32_t *)((char *)s2 + 0);
-
-    if ((int32_t)v0 < 0) { goto tisp_bcsh_Tccm_RGBYUV0x6e0; } /* #1407: vendor 0x6a3e0 bltz (signed) */
-    LIFT_SET(v0, (int32_t)v0 >> 6); /* vendor 0x6a3e8 sra */
-tisp_bcsh_Tccm_RGBYUV0x578:
-    *(uint32_t *)((char *)s2 + 0) = v0;
-    s2 = s2 + 4;
-
-    if (s8 != s2) { goto tisp_bcsh_Tccm_RGBYUV0x568; }
-
-    return (int64_t)v0;
-
-tisp_bcsh_Tccm_RGBYUV0x5b8:
-    *(uint32_t *)((char *)v0 + 0) = t0;
-
-    goto tisp_bcsh_Tccm_RGBYUV0x58;
-
-tisp_bcsh_Tccm_RGBYUV0x5c4:
-    *(uint32_t *)((char *)v0 + 0) = a1;
-
-    goto tisp_bcsh_Tccm_RGBYUV0x88;
-
-tisp_bcsh_Tccm_RGBYUV0x5d0:
-    *(uint32_t *)((char *)v0 + 0) = a1;
-
-    goto tisp_bcsh_Tccm_RGBYUV0xb8;
-
-tisp_bcsh_Tccm_RGBYUV0x5dc:
-    a3 = -1;
-
-    *(uint32_t *)((char *)v0 + 0) = a3;
-
-    goto tisp_bcsh_Tccm_RGBYUV0x2d8;
-
-tisp_bcsh_Tccm_RGBYUV0x5ec:
-    LIFT_SET(s4, LIFT_DIVU_LO(s4, v0)); /* #1407: vendor 0x6a460 divu s4,v0; 0x6a46c mflo s4 */
-
-    v1 = 32768;
-    s7 = -1;
-    s4 = (uintptr_t)s4 + (uintptr_t)v1;
-    v1 = 56756;
-    s1 = (uintptr_t)s1 * (uintptr_t)v1;
-
-    LIFT_SET(s1, LIFT_DIVU_LO(s1, v0)); /* #1407: vendor 0x6a47c divu s1,v0; 0x6a480 mflo s1 */
-
-
-
-    s1 = (uintptr_t)v1 - (uintptr_t)s1;
-    goto tisp_bcsh_Tccm_RGBYUV0x4f8;
-
-tisp_bcsh_Tccm_RGBYUV0x618:
-    s1 = 0;
-    s7 = 1;
-
-    s4 = 65536;
-    goto tisp_bcsh_Tccm_RGBYUV0x4f8;
-
-tisp_bcsh_Tccm_RGBYUV0x628:
-    *(uint32_t *)((char *)v0 + 0) = a1;
-
-    goto tisp_bcsh_Tccm_RGBYUV0x51c;
-
-tisp_bcsh_Tccm_RGBYUV0x634:
-    v0 = s3 < 6;
-
-    int _bc_v0_99 = v0 == 0;
-    v0 = local_148;
-    if (_bc_v0_99) { goto tisp_bcsh_Tccm_RGBYUV0x68c; }
-
-    local_150 = t0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s4, t2);
-
-    t1 = *(uint32_t *)((char *)(s6) + 24);
-    t1 = s7 * (uintptr_t)t1;
-    s5 = (uintptr_t)v0 * s5;
-    local_14c = t1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s1, *(uint32_t *)((char *)(s6) + 28));
-
-    t1 = local_14c;
-    v1 = (uintptr_t)t1 * (uintptr_t)v0;
-    v0 = v1 + s5;
-
-tisp_bcsh_Tccm_RGBYUV0x680:
-    t0 = local_150;
-
-    *(uint32_t *)((char *)t0 + 0) = v0;
-    goto tisp_bcsh_Tccm_RGBYUV0x554;
-
-tisp_bcsh_Tccm_RGBYUV0x68c:
-    t1 = *(uint32_t *)((char *)(s6) + -24);
-    t1 = (uintptr_t)v0 * (uintptr_t)t1;
-    local_154 = t2;
-    local_150 = t0;
-    local_14c = t1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s1, *(uint32_t *)((char *)(s6) + -20));
-
-    t1 = local_14c;
-    t2 = local_154;
-    t1 = (uintptr_t)t1 * (uintptr_t)v0;
-    local_14c = t1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)fix_point_mult2_32)(16, s4, local_154);
-
-    v1 = (uintptr_t)v0 * s5;
-
-    t1 = local_14c;
-
-    v0 = (uintptr_t)v1 + (uintptr_t)t1;
-    goto tisp_bcsh_Tccm_RGBYUV0x680;
-
-tisp_bcsh_Tccm_RGBYUV0x6e0:
-    /* #1407: vendor 0x6a554..0x6a560 negu; sra 6; negu (delay slot): round toward zero */
-    LIFT_SET(v0, -(uint32_t)v0);
-    LIFT_SET(v0, (int32_t)v0 >> 6);
-    LIFT_SET(v0, -(uint32_t)v0);
-    goto tisp_bcsh_Tccm_RGBYUV0x578;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    int32_t *out = (int32_t *)a0;
+    int32_t sa[9], sb[9], sc[9], st[3], so[9];
+    uint32_t ma[9], mb[9], mc[9], mt[3], mo[9];
+    uint32_t hue = arg4 & 0xff, cosv, sinv, acc;
+    int32_t hs, v = 0;
+    int i, j, k;
+
+    t40_tccm_split(sa, ma, (const int32_t *)a1, 9);
+    t40_tccm_split(sb, mb, (const int32_t *)a2, 9);
+    t40_tccm_split(sc, mc, (const int32_t *)a3, 9);
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < 3; j++) {
+            acc = 0;
+            for (k = 0; k < 3; k++)
+                acc += (uint32_t)(sa[3 * i + k] * sb[3 * k + j]) *
+                       (uint32_t)fix_point_mult2_32(16, (int32_t)ma[3 * i + k], (int32_t)(mb[3 * k + j] << 6));
+            out[3 * i + j] = (int32_t)acc;
+        }
+        t40_tccm_split(st, mt, out + 3 * i, 3);
+        for (j = 0; j < 3; j++) {
+            acc = 0;
+            for (k = 0; k < 3; k++)
+                acc += (uint32_t)(st[k] * sc[3 * k + j]) *
+                       (uint32_t)fix_point_mult2_32(16, (int32_t)mt[k], (int32_t)mc[3 * k + j]);
+            out[3 * i + j] = (int32_t)acc;
+        }
+    }
+    /* hue: cos/sin by linear segments in 16.16 (vendor 0x6a32c..0x6a498) */
+    if (hue == 60) {
+        sinv = 0; hs = 1; cosv = 0x10000;
+    } else if (hue < 61) {
+        cosv = (hue << 15) / 60 + 0x8000;
+        hs = -1;
+        sinv = 0xddb4 - hue * 0xddb4 / 60;
+    } else {
+        hue -= 60;
+        cosv = 0x10000 - (hue << 15) / 60;
+        hs = 1;
+        sinv = hue * 0xddb4 / 60;
+    }
+    t40_tccm_split(so, mo, out, 9);
+    for (i = 0; i < 9; i++) {
+        if (i < 3)
+            out[i] = (int32_t)((uint32_t)so[i] * mo[i]);
+        else if (i < 6) {
+            uint32_t c = (uint32_t)fix_point_mult2_32(16, (int32_t)cosv, (int32_t)mo[i]) * (uint32_t)so[i];
+
+            out[i] = (int32_t)(c + (uint32_t)(hs * so[i + 3]) * (uint32_t)fix_point_mult2_32(16, (int32_t)sinv, (int32_t)mo[i + 3]));
+        } else {
+            uint32_t t = (uint32_t)(-hs * so[i - 3]) * (uint32_t)fix_point_mult2_32(16, (int32_t)sinv, (int32_t)mo[i - 3]);
+
+            out[i] = (int32_t)((uint32_t)fix_point_mult2_32(16, (int32_t)cosv, (int32_t)mo[i]) * (uint32_t)so[i] + t);
+        }
+    }
+    for (i = 0; i < 9; i++) {
+        v = out[i];
+        if (v < 0)
+            v = (int32_t)(0u - (uint32_t)((int32_t)(0u - (uint32_t)v) >> 6));   /* negu; sra 6; negu */
+        else
+            v >>= 6;
+        out[i] = v;
+    }
+    return (int64_t)(uint32_t)v;
 }
 
 /* OEM tisp_bcsh_para2reg: converts one 9-word BCSH parameter matrix to the
@@ -91018,27 +90574,18 @@ struct t40_bcsh_tccm_view {
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006a500 origin=fragment_seed original=tisp_bcsh_Tccm_RGB2YUV */
 int32_t tisp_bcsh_Tccm_RGB2YUV(uintptr_t table)
 {
+    /* OEM 0x6a590 (#1419): the 9-word start matrix from .rodata+8612 into a 36-byte buffer (the lift copied 36
+     * bytes of __param_str_isp_dual_buf into a 4-byte local), then Tccm(buf, M, CT CCM, Minv, hue byte at
+     * *ctx[25]) and the register form. */
+    static const int32_t t40_tccm_start[9] = { 1025, -508, -269, -2, 2309, 351, -2, 753, 2715 };
     struct t40_bcsh_tccm_view *ctx = (struct t40_bcsh_tccm_view *)table;
-    uint32_t hmatrix = 0;
-    uint32_t *ct_ccm = 0;
-    uint32_t *m_matrix = 0;
-    uint32_t *minv_matrix = 0;
-    uint32_t *hmatrix_reg = 0;
-    uintptr_t *call_result = 0;
+    int32_t hmatrix[9];
+    uint32_t hue = *(uint8_t *)(uintptr_t)((uint32_t *)table)[25];
 
-    ct_ccm = ctx->ct_ccm;
-    m_matrix = ctx->m_matrix;
-    minv_matrix = ctx->minv_matrix;
-    hmatrix_reg = ctx->hmatrix_reg;
-    call_result = (uintptr_t *)memcpy((void *)(uintptr_t)&hmatrix, (void *)(uintptr_t)&__param_str_isp_dual_buf, 36);
-
-    /* The vendor helper reads only four arguments (the fifth prototype slot is
-     * unused), so call it through a four-argument pointer. */
-    call_result = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_Tccm_RGBYUV)(&hmatrix, m_matrix, ct_ccm, minv_matrix);
-
-    call_result = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_bcsh_para2reg)(hmatrix_reg, (int32_t *)&hmatrix);
-
-    (void)call_result;
+    memcpy(hmatrix, t40_tccm_start, sizeof(hmatrix));
+    tisp_bcsh_Tccm_RGBYUV((uintptr_t)hmatrix, (uintptr_t)ctx->m_matrix, (uintptr_t)ctx->ct_ccm,
+                          (uintptr_t)ctx->minv_matrix, hue);
+    tisp_bcsh_para2reg(ctx->hmatrix_reg, hmatrix);
     return 0;
 }
 
@@ -93871,7 +93418,7 @@ int32_t tisp_csc_set_attr(uint32_t a0, uintptr_t a1)
     t9 = (uintptr_t)&tisp_set_csc_version;
     if (LIFT_LIKELY(v0 != v1)) {
 
-        /* asm: 714ec:	03200408 	jr.hb	t9 */
+        /* vendor asm, translated below (#1418 checked): 714ec:	03200408 	jr.hb	t9 */
 
         a1 = v0;
         /* stock tail call: tisp_set_csc_version(a0, *a1) for every mode != 4 (the lift dropped the `jr t9`, so a mode != 4 request fell through into the mode-4 matrix body) (#189) */
@@ -94100,9 +93647,9 @@ tisp_s_module_control0x128:
 
     t9 = 0x0;
 
-    /* asm: 71ec0:	03200408 	jr.hb	t9 */
+    /* vendor asm, translated below (#1418 checked): 71ec0:	03200408 	jr.hb	t9 */
 
-    /* asm: 71ec4:	27bd0030 	addiu	sp,sp,48 */
+    /* vendor asm, translated below (#1418 checked): 71ec4:	27bd0030 	addiu	sp,sp,48 */
 
     /* stock tail call: tisp_mdns_reg_trig(a0) = system_reg_write((a0 + 30) << 11 | 4, 1) (a0 = s1); only after a changed bit 13 (MDNS enable) (#189) */
     system_reg_write(((uintptr_t)s1 + 30) * 2048 + 4, 1);

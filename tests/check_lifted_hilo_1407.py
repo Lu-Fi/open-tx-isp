@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_lifted_hilo_1407.py [--mutate] [driver]   (Lu-Fi/openimp #1407)
 Source guard: the machine lift of the T40/T41 units left MIPS HI/LO and sign/unaligned steps (div, divu, mflo, mfhi,
-mult, madd, msub, mtlo, mthi, seh, seb, negu, lwl, lwr) as `/* asm: ... */` comments, so quotients, remainders,
+mult, madd, msub, mtlo, mthi, seh, seb, negu, lwl, lwr) and tail calls (jr.hb, openimp #1418) as `/* asm: ... */` comments, so quotients, remainders,
 products, sign extensions and unaligned loads were never computed.  Fixed sites use the tx_isp_lift_div.h macros from
 the vendor instruction sequence.  A function may keep such comments only if it is listed in
 tests/lifted_hilo_1407_allow.txt ("<soc> <function> <max sites> <reason>": dead code awaiting removal, or a live
@@ -11,7 +11,7 @@ import os, re, sys
 mut = '--mutate' in sys.argv; args = [a for a in sys.argv[1:] if a != '--mutate']
 d = args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'driver')
 allow_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lifted_hilo_1407_allow.txt')
-OPS = r'(?:divu?|mflo|mfhi|multu?|maddu?|msubu?|mtlo|mthi|seh|seb|negu|lwl|lwr)'
+OPS = r'(?:divu?|mflo|mfhi|multu?|maddu?|msubu?|mtlo|mthi|seh|seb|negu|lwl|lwr|jr\.hb)'
 PAT = re.compile(r'/\* asm:\s*[0-9a-f]+:\s*[0-9a-f]+\s+' + OPS + r'\b')
 FDEF = re.compile(r'^[A-Za-z_][\w \t\*]*?\b(\w+)\s*\(')
 
@@ -50,9 +50,12 @@ for soc in ('t40', 't41'):
     p = os.path.join(d, soc, 'tx_isp_%s_recovered.c' % soc); texts[soc] = open(p).read()
     ok &= check(soc, texts[soc])
 # the fixed sites keep their macros
-need = {'t40': ['LIFT_DIV_LO(v0, v1)); /* #1407: vendor 0x1fcc', 'LIFT_DIVU_HI(a1, v0)); /* #1407: vendor 0x4824'],
+need = {'t40': ['LIFT_DIV_LO(v0, v1)); /* #1407: vendor 0x1fcc', 'LIFT_DIVU_HI(a1, v0)); /* #1407: vendor 0x4824',
+                'case 2: break; case 3: goto t40_ioctl_dualbuf_mode3; case 4: goto t40_ioctl_dualbuf_mode4; default: s0 = 0; goto out; }',
+                'private_complete)((uintptr_t)a0); return (void *)v0; /* #1418: vendor 0x48e8',
+                'int32_t sa[9], sb[9], sc[9], st[3], so[9];'],
         't41': ['int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t force)',
-                'tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0);', 'LIFT_MADD_LO(lo, a0, v0)']}
+                'tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0);', 'LIFT_MADD_LO(lo, a0, v0)', 'return tisp_awb_set_lum_th_freq(channel); /* #1418'],}
 for soc, keys in need.items():
     for k in keys:
         if k not in texts[soc]: print('FAIL %s: fixed site missing: %s' % (soc, k)); ok = False
