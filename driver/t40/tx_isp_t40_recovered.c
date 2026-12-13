@@ -51890,131 +51890,56 @@ int32_t tisp_activate_all(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001c8f4 origin=fragment_seed original=tisp_slake_all */
+/* OEM: tisp_slake_all */
 int32_t tisp_slake_all(void)
 {
-    uint32_t *a0 = 0;
-    uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t reg_40 = system_reg_read(0x40);
+    uint32_t reg_44 = system_reg_read(0x44);
+    uint32_t adr_bit;
+    uint32_t gib_bit;
+    uint32_t lsc_bit;
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(64);
-
-    s1 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(68);
-
-    s0 = v0;
     /* OEM 0x1d348..0x1d35c: wdr_init[0..1] = 0, adr_init[0..1] = 0.  The lift kept the %lo of both objects as
        word offsets from isp_memopt (+27268 / +27236 bytes) for the [1] stores (openimp #1375). */
     wdr_init_storage[0] = 0;
     wdr_init_storage[1] = 0;
     adr_init_storage[0] = 0;
     adr_init_storage[1] = 0;
-    v0 = (uintptr_t)s1 & 16;
 
-    int _bc_v0_5 = v0 == 0;
-    v0 = (uintptr_t)s0 & 16;
-    if (LIFT_LIKELY(!_bc_v0_5)) {
+    if (!(reg_40 & 0x10) || !(reg_44 & 0x10))
+        dpc_remove(NULL);
 
-        int _bc_v0_6 = v0 != 0;
-        v0 = 2097152;
-        if (_bc_v0_6) { goto tisp_slake_all0x78; }
+    if (!(reg_40 & 0x200000) || !(reg_44 & 0x200000))
+        tisp_lce_remove(NULL);
 
+    /* The bit of reg 0x40 tested by the next step is taken on both paths
+       (the OEM code computes it in the branch delay slot). */
+    if ((reg_40 & 0x80000) && (reg_44 & 0x80000)) {
+        adr_bit = reg_40 & 0x80;
+    } else {
+        cdns_remove(NULL);
+        adr_bit = reg_40 & 0x80;
     }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)dpc_remove)(a0);
 
-    v0 = 2097152;
-
-tisp_slake_all0x78:
-    v1 = (uintptr_t)s1 & (uintptr_t)v0;
-
-    v0 = (uintptr_t)s0 & (uintptr_t)v0;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        int _bc_v0_11 = v0 != 0;
-        v0 = 524288;
-        if (_bc_v0_11) { goto tisp_slake_all0xa0; }
-
+    if (adr_bit && (reg_44 & 0x80)) {
+        gib_bit = reg_40 & 0x20;
+    } else {
+        adr_remove(NULL);
+        gib_bit = reg_40 & 0x20;
     }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_lce_remove)(a0);
 
-    v0 = 524288;
-
-tisp_slake_all0xa0:
-    v1 = (uintptr_t)s1 & (uintptr_t)v0;
-
-    v0 = (uintptr_t)s0 & (uintptr_t)v0;
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        int _bc_v0_16 = v0 != 0;
-        v0 = (uintptr_t)s1 & 128;
-        if (_bc_v0_16) { goto tisp_slake_all0xc8; }
-
+    if (gib_bit && (reg_44 & 0x20)) {
+        lsc_bit = reg_40 & 0x2;
+    } else {
+        gib_remove(NULL);
+        lsc_bit = reg_40 & 0x2;
     }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)cdns_remove)(a0);
 
-    v0 = (uintptr_t)s1 & 128;
+    if (!lsc_bit || !(reg_44 & 0x2))
+        lsc_remove(NULL);
 
-tisp_slake_all0xc8:
-    int _bc_v0_19 = v0 == 0;
-    v0 = (uintptr_t)s0 & 128;
-    if (LIFT_LIKELY(!_bc_v0_19)) {
-
-        int _bc_v0_20 = v0 != 0;
-        v0 = (uintptr_t)s1 & 32;
-        if (_bc_v0_20) { goto tisp_slake_all0xec; }
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)adr_remove)(a0);
-
-    v0 = (uintptr_t)s1 & 32;
-
-tisp_slake_all0xec:
-    int _bc_v0_23 = v0 == 0;
-    v0 = (uintptr_t)s0 & 32;
-    if (LIFT_LIKELY(!_bc_v0_23)) {
-
-        int _bc_v0_24 = v0 != 0;
-        v0 = (uintptr_t)s1 & 2;
-        if (_bc_v0_24) { goto tisp_slake_all0x110; }
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)gib_remove)(a0);
-
-    v0 = (uintptr_t)s1 & 2;
-
-tisp_slake_all0x110:
-    int _bc_v0_27 = v0 == 0;
-    v0 = (uintptr_t)s0 & 2;
-    if (LIFT_LIKELY(!_bc_v0_27)) {
-
-        if (v0 != 0) { goto tisp_slake_all0x130; }
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)lsc_remove)(a0);
-
-tisp_slake_all0x130:
-    s1 = (uintptr_t)s1 & 1024;
-
-    s0 = (uintptr_t)s0 & 1024;
-    if (LIFT_LIKELY(s1 != 0)) {
-
-        if (s0 != 0) { goto tisp_slake_all0x158; }
-
-    }
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)gamma_remove)(a0);
-
-    return (int32_t)v0;
-
-tisp_slake_all0x158:
-
-    t9 = 0x0;
-
-    /* asm: 1ca5c:	03200408 	jr.hb	t9 */
-
-    /* asm: 1ca60:	27bd0020 	addiu	sp,sp,32 */
+    if (!(reg_40 & 0x400) || !(reg_44 & 0x400))
+        return gamma_remove(NULL);
 
     return 0;
 }
