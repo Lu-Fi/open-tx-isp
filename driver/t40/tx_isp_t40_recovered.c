@@ -51384,11 +51384,11 @@ static void t40_tisp_set_par(uint32_t *p)
 
     if (t40_tisp_par_absent(p[0], s))
         return;
-    /* Only the setters checked against the OEM and run in QEMU (BLC 1, GIB 5) are enabled.  The others copy the
+    /* Only the setters checked against the OEM (BLC 1, GIB 5 in QEMU; ADR 6 oracle-proven, #1422) are enabled.  The others copy the
      * block in and then call the module refresh with a gain taken from `&sclk_name + vinum * 4` (a wrong-relocation
      * anchor of the lift: BadVA 0xa8a1d in tisp_mdns refresh, QEMU 2026-10-31) or run lifted writers that have not
      * been reviewed; they stay off until the module is re-translated (#140). */
-    if (p[0] != 0x01 && p[0] != 0x05) {
+    if (p[0] != 0x01 && p[0] != 0x05 && p[0] != 0x06) {
         static bool warned[0x20];
 
         if (p[0] < ARRAY_SIZE(warned) && !warned[p[0]]) {
@@ -86952,27 +86952,15 @@ int64_t tisp_adr_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t siz
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005c6e8 origin=fragment_seed original=tisp_adr_param_array_set */
+/* OEM tisp_adr_param_array_set (ko 0x5c778): copy the 5108-byte block into main_adr_paras / sec_adr_paras,
+ * set adr_ev_changed[v] and adr_tgain_changed[v], refresh (wal pointers, hard parameters, control registers,
+ * local Gauss weights), return 0.  #1422: the main block is the C ADR state (t40_adr_param_set,
+ * tx_isp_t40_adr.h; the lift flagged isp_memopt + v * 8 instead of the two update flags); no second sensor
+ * (sec_adr_paras stays NULL, the /dev/tisp NULL-block test answers it). */
 int32_t tisp_adr_param_array_set(uint32_t vinum, uint32_t in_buf)
 {
-    uintptr_t dst;
-
     if (vinum == 0)
-        dst = *(uint32_t *)((char *)&main_adr_paras);
-    else
-        dst = *(uint32_t *)((char *)&sec_adr_paras);
-
-    memcpy((void *)dst, (const void *)(uintptr_t)in_buf, 5108);
-
-    /* Flag the channel's ADR parameter block as refreshed.  The OEM keeps the
-     * per-channel flags at the isp_memopt layout anchor. */
-    *(uint16_t *)((char *)&isp_memopt + vinum * 8) = 1;
-
-    regtrace_tiziano_adr_wal_para_refresh(vinum);
-    tiziano_adr_hardpars_ctl(vinum);
-    func_adr_reg_write_sometimes(vinum);
-    func_gauss_local((int32_t *)adr_gauss_local, vinum);
-
+        return t40_adr_param_set((const void *)(uintptr_t)in_buf);
     return 0;
 }
 

@@ -1648,6 +1648,102 @@ static int t40_adr_dn_refresh(void)
 	return 0;
 }
 
+/* OEM tiziano_adr_hardpars_ctl (0x53d68): the hard parameters of the curve mode
+ * top[49][0] (2, 1, other: base knots + five 12-knot tables of .rodata), the two
+ * strengths top[48][0..1] clamped to 0..128 and copied with [2..3] to hp[0][6..9],
+ * and the 18-knot curve hp[12] (piecewise linear over top[49][2..9], else 0x400) */
+static void t40_adr_hardpars_ctl(struct t40_adr_ctx *c)
+{
+	static const int16_t tab[11][12] = {
+		{ 0, 169, 194, 210, 223, 233, 242, 249, 256, 294, 338, 388 },
+		{ 0, 111, 147, 173, 194, 212, 228, 243, 256, 338, 446, 588 },
+		{ 0, 74, 111, 142, 169, 193, 215, 236, 256, 388, 588, 891 },
+		{ 0, 60, 97, 129, 158, 184, 209, 233, 256, 416, 676, 1097 },
+		{ 0, 49, 84, 117, 147, 176, 203, 230, 256, 446, 776, 1351 },
+		{ 0, 32, 64, 96, 128, 160, 192, 224, 256, 512, 1024, 2048 },
+		{ 0, 21, 49, 79, 111, 146, 181, 218, 256, 588, 1351, 3104 },
+		{ 0, 17, 42, 72, 104, 139, 176, 215, 256, 630, 1552, 3822 },
+		{ 0, 14, 37, 65, 97, 133, 171, 212, 256, 676, 1783, 4705 },
+		{ 0, 9, 28, 53, 84, 121, 162, 207, 256, 776, 2353, 7132 },
+		{ 0, 6, 21, 44, 74, 110, 153, 201, 256, 891, 3104, 10809 },
+	};
+	static const int16_t base[3][6] = {
+		{ 320, 614, 819, 1024, 1229, 1434 },	/* other modes */
+		{ 213, 410, 717, 1024, 1331, 1638 },	/* mode 1 */
+		{ 160, 205, 614, 1024, 1434, 1843 },	/* mode 2 */
+	};
+	static const uint8_t sel[3][5] = { { 2, 4, 5, 6, 8 }, { 1, 3, 5, 7, 9 }, { 0, 2, 5, 8, 10 } };
+	int16_t *h0 = ADR_P16(c->hp[0]), *st = ADR_P16(c->top[48]), *k = ADR_P16(c->hp[12]);
+	const int16_t *x = ADR_P16(c->top[49]);
+	int m = x[0] == 2 ? 2 : x[0] == 1 ? 1 : 0, i, j;
+
+	t40_adr_ctc1_changed = 1;
+	for (i = 0; i < 6; i++)
+		h0[i] = base[m][i];
+	for (i = 0; i < 12; i++)
+		for (j = 0; j < 5; j++)
+			ADR_P16(c->hp[6 + j])[i] = tab[sel[m][j]][i];
+	for (i = 0; i < 2; i++)
+		st[i] = st[i] < 0 ? 0 : st[i] > 128 ? 128 : st[i];
+	for (i = 0; i < 4; i++)
+		h0[6 + i] = st[i];
+	if (x[1] != 1) {
+		for (i = 0; i < 18; i++)
+			k[i] = 0x400;
+		return;
+	}
+	for (i = 0; i < 18; i++) {
+		int16_t num, dy, q;
+		int32_t den;
+
+		if (i <= x[2]) {
+			k[i] = x[6];
+			continue;
+		}
+		if (i <= x[3]) {
+			num = i - x[2];
+			den = (int16_t)(x[3] - x[2]);
+			dy = x[7] - x[6];
+		} else if (i <= x[4]) {
+			num = i - x[3];
+			den = (int16_t)(x[4] - x[3]);
+			dy = x[8] - x[7];
+		} else if (i <= x[5]) {
+			num = i - x[4];
+			den = (int16_t)(x[5] - x[4]);
+			dy = x[9] - x[8];
+		} else {
+			num = 1;
+			den = 0;
+			dy = 0;
+		}
+		q = den ? (int16_t)(dy / den) : 0;
+		/* round up when the remainder reaches the step position */
+		k[i] = q + k[i - 1] + (num <= (int16_t)(dy - q * den));
+	}
+}
+
+/* OEM tisp_adr_param_array_set (0x5c778) for sensor 0: the new block, both update
+ * flags, tiziano_adr_wal_para_refresh (the pointer tables already point into par),
+ * the hard parameters, the control registers and the local Gauss weights */
+static int t40_adr_param_set(const void *in)
+{
+	struct t40_adr_ctx *c;
+
+	mutex_lock(&t40_adr_lock);
+	c = t40_adr;
+	if (c) {
+		memcpy(c->par, in, T40_ADR_PAR_BYTES);
+		t40_adr_ev_changed = 1;
+		t40_adr_tgain_changed = 1;
+		t40_adr_hardpars_ctl(c);
+		t40_adr_write_ctl(c);
+		t40_adr_gauss_local(t40_adr_gauss_w, t40_adr_gauss_old, ADR_F16(c, 34));
+	}
+	mutex_unlock(&t40_adr_lock);
+	return 0;
+}
+
 /* OEM tisp_main_long_ev_update -> tisp_adr_ev_update: ev = IT x gain (Q10), kept >> 10 */
 static void t40_adr_ev_update(uint64_t ev_q10)
 {
