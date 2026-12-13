@@ -4,6 +4,15 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-13: T41 day/night switch review lows (openimp #1425) and tisp_wdr_paixu (openimp #1407)
+
+- L1: the day/night bank worker now latches the POS word of the new bank like stock tisp_day_or_night_event (a7149dfe 0x6bb0c..0x6bb68: bits from bank bytes 36..67, `pos_value` + byte `pos_en` = 1 when the bank word +0x17fe8 is 1; written to reg 0x6c on the next frame). No change with the sc5336 T41 bin (flag word is not 1).
+- L2: `t41_tmo_stream_stop` (also reached from `tisp_deinit`) clears `t41_dn_frame_pending`, so a switch just before a stop no longer runs the AE/defog refresh of the old bank after the next init.
+- L6: a forced CLM refresh (day/night) reloads the CSC parameters (`tisp_csc_api_get` + `write_csc_para`, stock 0x64fa4) also before the first CLM frame (CT unset); the CT interpolation stays skipped for an unset CT (guard kept, beyond vendor).
+- L3 (defog dn refresh only with the vendor AE), L4 (AE/defog part one frame later, outside the event thread) and L5 (st_top_cfg holds the raw bank word, the live 0x40 the merged word; read-back only) stay as documented: no trivial vendor-equal change without moving the work into the event thread.
+- `tisp_wdr_paixu` / `tisp_wdr_paixu.part.1` (WDR fusion table sort, stock 0x37b9c / 0x36f98) rewritten: the old C stepped 4 entries per compare and wrapped the pass counter at 8 bits (588/600 oracle mismatches); now oracle-equal (see the #1407 comment). Not device-tested (no WDR sensor).
+- Guard `tests/check_t41_dn_1425.py --mutate` (make `t41_dn_1425_check`).
+
 ## 2026-12-13: T23 vic_sensor_ops_ioctl rewritten from the vendor (openimp #1424)
 
 - The lifted `vic_sensor_ops_ioctl` (VIC sensor ops, stock tx-isp-t23.ko 8237acb1 0x142c) kept its three branch-likely branches only as asm comments and replaced the command jump table (.rodata+0x130, a1 - 0x200000c) by a switch shifted by two that returned -ENOSYS for every command. Readable C now: 0x200000c / 0x200000f start the VIC (`tx_isp_vic_start`), 0x200000e / 0x2000013 store the VIC state word, 0x2000017 requests (or frees) the ten `vic_done_gpio%d` GPIOs, 0x2000018 stores the 42-byte GPIO table, others return 0. This is a runtime change on T23 (commands that were refused now act like the vendor). Not device-tested: proof owed on the T23 test cam.

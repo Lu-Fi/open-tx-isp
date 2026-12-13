@@ -16304,6 +16304,20 @@ static void t41_dn_bank_workfn(struct work_struct *work)
 		ret = tisp_params_copy(0, bank, global_wdr_en, 0,
 				       ((unsigned char *)&dnw)[mode ? 3 : 1]);
 		memcpy(dst, keep, sizeof(keep));
+		{
+			/* #1425 L1: stock 0x6bb0c..0x6bb68: POS word from bytes 36..67 of
+			 * the copied bank, latched for the next frame (reg 0x6c) when the
+			 * bank word +0x17fe8 is 1 */
+			const uint8_t *p = (const uint8_t *)(uintptr_t)tparamsP;
+			uint32_t pos = 0, i;
+
+			for (i = 0; i < 32; i++)
+				pos = (pos & ~(1U << i)) + ((uint32_t)p[36 + i] << i);
+			if (*(const int32_t *)(const void *)(p + 0x17fe8) == 1) {
+				pos_value = pos;
+				*(uint8_t *)&pos_en = 1;
+			}
+		}
 		if (ret > 0)	/* stock copy returns a positive count */
 			ret = 0;
 		/* stock: tisp_top_dn_params_refresh right after the CSC-CR pick */
@@ -41047,39 +41061,30 @@ int32_t tisp_wdr_pm_suspend(uint32_t module, uintptr_t save_ptr)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000036f58 origin=fragment_seed original=tisp_wdr_paixu.part.1 */
-/* OEM tisp_wdr_paixu.part.1: the selection pass of the WDR table sort.
- * Each pass starts at element (pass & 0xff) and strides through the table
- * four 16-bit entries at a time, keeping the larger value of every
- * comparison in the destination slot of the current row.  Both counters
- * wrap at eight bits. */
+/* OEM tisp_wdr_paixu.part.1 (vendor tx-isp-t41.ko 0x36f98, openimp #1407): descending selection sort of the
+ * 225-entry u16 table, `passes` passes.  Pass i (counted from 1) compares slot i-1 with every entry from i & 0xff
+ * to 224 and keeps the larger one in slot i-1.  Returns passes + 1.  (The old C stepped 4 entries at a time and
+ * wrapped the pass counter at 8 bits.) */
 int64_t tisp_wdr_paixu_part_1(uintptr_t table, uint32_t passes)
 {
-    uint16_t *dest = (uint16_t *)table;
-    uint16_t *scan;
-    uint32_t pass = 0;
-    uint32_t row;
-    uint16_t scan_value;
-    uint16_t dest_value;
+    uint16_t *t = (uint16_t *)table, *dest = t, a, b;
+    uint32_t i = 0, j;
 
     for (;;) {
-        if (pass == passes)
-            return (int64_t)(pass + 1);
-        pass = (pass + 1) & 0xff;
-        scan = (uint16_t *)(table + (pass << 1));
-        row = pass;
-        for (;;) {
-            if (row >= 225)
-                break;
-            scan_value = scan[0];
-            dest_value = dest[0];
-            if (dest_value < scan_value) {
-                dest[0] = scan_value;
-                scan[0] = dest_value;
+        int more = i != passes;
+
+        i++;
+        if (!more)
+            return (int64_t)i;
+        for (j = i & 0xff; j < 225; j++) {
+            a = t[j];
+            b = *dest;
+            if (b < a) {
+                *dest = a;
+                t[j] = b;
             }
-            row = (row + 1) & 0xff;
-            scan += 4;
         }
-        dest += 4;
+        dest++;
     }
 }
 
@@ -41470,70 +41475,31 @@ tisp_wdr_get_lum_s0x11c:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037b5c origin=fragment_seed original=tisp_wdr_paixu */
+/* OEM tisp_wdr_paixu (vendor 0x37b9c, openimp #1407): order != 0: ascending selection sort of the 225-entry u16
+ * table (same loop as part.1 with the comparison reversed); order == 0: tail call to part.1 (descending). */
 int64_t tisp_wdr_paixu(uintptr_t a0, uint32_t a1, uint32_t a2)
 {
-    uint32_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint16_t *t = (uint16_t *)a0, *dest = t, a, b;
+    uint32_t i = 0, j;
 
-    a3 = a0;
+    if (a2 == 0)
+        return tisp_wdr_paixu_part_1(a0, a1);
+    for (;;) {
+        int more = i != a1;
 
-    t1 = a1;
-    if (a2 == 0) { goto tisp_wdr_paixu0x24; }
-
-    a1 = a0;
-    v0 = 0;
-
-tisp_wdr_paixu0x14:
-    int _bc_v0_3 = v0 != t1;
-    v0 = (uintptr_t)v0 + 1;
-    if (_bc_v0_3) { goto tisp_wdr_paixu0x34; }
-
-    return (int64_t)v0;
-
-    /* asm: 37b7c:	00000000 	nop */
-
-tisp_wdr_paixu0x24:
-    t9 = 0x36f58;
-
-    return tisp_wdr_paixu_part_1(a0, a1); /* #1418: vendor 0x37bc8 jr.hb t9 = tisp_wdr_paixu.part.1 tail call */
-
-tisp_wdr_paixu0x34:
-    v0 = (uintptr_t)v0 & 255;
-    v1 = (uintptr_t)v0 << 1;
-    v1 = (uintptr_t)a3 + (uintptr_t)v1;
-    a0 = v0;
-
-tisp_wdr_paixu0x44:
-    a2 = a0 < 225;
-
-    if (a2 != 0) { goto tisp_wdr_paixu0x58; }
-
-    a1 = a1 + 2;
-    goto tisp_wdr_paixu0x14;
-
-tisp_wdr_paixu0x58:
-    t0 = *(uint16_t *)((char *)v1 + 0);
-    a2 = *(uint16_t *)((char *)a1 + 0);
-    t2 = t0 < a2;
-
-    if (t2 == 0) { goto tisp_wdr_paixu0x74; }
-
-    *(uint16_t *)((char *)a1 + 0) = t0;
-    *(uint16_t *)((char *)v1 + 0) = a2;
-
-tisp_wdr_paixu0x74:
-    a0 = a0 + 1;
-    a0 = a0 & 255;
-
-    v1 = v1 + 2;
-    goto tisp_wdr_paixu0x44;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+        i++;
+        if (!more)
+            return (int64_t)i;
+        for (j = i & 0xff; j < 225; j++) {
+            a = t[j];
+            b = *dest;
+            if (a < b) {
+                *dest = a;
+                t[j] = b;
+            }
+        }
+        dest++;
+    }
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000037be0 origin=fragment_seed original=Tiziano_wdr_fusion_fpga */
@@ -61280,8 +61246,18 @@ static void t41_clm_vendor_load(unsigned int ct, int force)
 	if (!t41_kernel_data_ptr(info) ||
 	    !t41_kernel_data_ptr((void *)(uintptr_t)*(uint32_t *)(void *)info))
 		return;
-	if (!ct || ct > 100000)
+	if (!ct || ct > 100000) {
+		/* #1425 L6: the stock dn refresh (0x64fa4) always reloads the CSC
+		 * parameters; only the CT interpolation stays skipped for an unset
+		 * CT (guard kept, beyond vendor) */
+		if (force) {
+			mutex_lock(&t41_clm_lock);
+			tisp_csc_api_get(0, (uint32_t)(uintptr_t)(info + 4));
+			vae_tisp_clm_write_csc_para(0, 0, 0, 0, (u32)(uintptr_t)area);
+			mutex_unlock(&t41_clm_lock);
+		}
 		return;
+	}
 	mutex_lock(&t41_clm_lock);
 	if (force) {
 		tisp_csc_api_get(0, (uint32_t)(uintptr_t)(info + 4));
@@ -64239,6 +64215,9 @@ static void t41_tmo_stream_stop(void)
     spin_unlock_irqrestore(&t41_tmo_state_lock, flags);
     cancel_work_sync(&t41_tmo_work);
     cancel_work_sync(&t41_dn_bank_work);
+    /* #1425 L2: a switch handed to the AE frame worker must not survive the
+     * stop (also tisp_deinit): the stock runs that part in the event itself */
+    WRITE_ONCE(t41_dn_frame_pending, 0);
 }
 
 static void t41_tmo_stream_start(void)
