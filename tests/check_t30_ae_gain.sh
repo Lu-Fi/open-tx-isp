@@ -13,7 +13,8 @@ f=$d/tx_isp_t30_recovered.c
 [ -f "$f" ] || { echo "usage: $0 [driver/t30]" >&2; exit 2; }
 fail=0
 chk() { grep -q -- "$1" "$f" || { echo "check_t30_ae_gain: missing: $2"; fail=1; }; }
-s=$(grep -n '^int32_t apical_fw_init(int32_t \*arg1)$' "$f" | cut -d: -f1)
+s=$(grep -n '^int32_t apical_fw_init(int32_t \*[A-Za-z0-9_]*)$' "$f" | cut -d: -f1)	# any argument name (openimp #1438)
+[ -n "$s" ] || { echo "check_t30_ae_gain: apical_fw_init definition not found"; exit 1; }
 e=$(awk -v s="$s" 'NR>s && /^}/ {print NR; exit}' "$f")
 r=$(grep -n 'memset(&tx_isp_t30_simple_3a, 0, sizeof(tx_isp_t30_simple_3a));' "$f" | awk -F: -v s="$s" -v e="$e" '$1>s && $1<e {print $1; exit}')
 [ -n "$r" ] || { echo "check_t30_ae_gain: compact 3A not cleared in apical_fw_init"; fail=1; }

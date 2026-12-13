@@ -47,6 +47,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `tools/oem_reach.py` builds the real call graph of a lifted OEM layer (`L_`/`LA_`/`LD_` functions): named calls, `&fn` and stock-address constants that `lift_xlate` maps at run time, roots = callers in the rest of the driver (comments stripped); `tools/oem_reach_vendor.py` cross-checks it with the relocation graph of the stock ko. T21 `tx_isp_t21_adr_oem.inc`: 123 of 126 live, vendor graph identical. T23 `tx_isp_t23_adr_oem.inc` 49/49 and `tx_isp_t23_ae_oem.inc` 43/43 live.
 - Removed (dead, T21): `L_tisp_adr_ev_update` (stock tx-isp-t21.ko 0x26cb0), `L_tisp_awb_ev_update` (0x101e8), `L_tisp_defog_ev_update` (0x24a80) and their `L_dispatch` entries; the only stock caller `tisp_ev_update` runs the readable C versions. Pinned-layout compare: 713 SAME, 1 DIFF (`L_dispatch`), 3 removed; text 313283 -> 312991 bytes. Host-tested only.
+## 2026-12-13: tests: t30_ae_gain_check finds apical_fw_init again and runs in make check (openimp #1438)
+
+- `tests/check_t30_ae_gain.sh` looked for `apical_fw_init(int32_t *arg1)`; the T30 de-lift renamed the argument (`ctx`), so the guard failed, and the target was not in `CHECK_TARGETS`. It now matches any argument name, fails loudly when the function is missing, and is part of `make check`.
+
 ## 2026-12-13: T30/T21 oracle triage fixes, second round (openimp #1400, #1401, #1402, #1396)
 
 - T30 `get_quantised_long_integration_time` (stock 0x25cf4): clamps the long integration time to [sensor minimum, limit] with unsigned compares; a time below the minimum was passed on unchanged.
