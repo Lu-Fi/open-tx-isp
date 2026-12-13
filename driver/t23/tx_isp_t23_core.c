@@ -34129,14 +34129,9 @@ apical_isp_core_ops_s_ctrl0xaa8:
     val1 = (uintptr_t)val0 << 2;
     if (LIFT_LIKELY(!_bc_v1_335)) {
 
-        val0 = 0x310;
-
-        val0 = *(uint32_t *)((char *)val0 + 0);
-
-        /* asm: 7350:	00400008 	jr	val0 */
-        /* asm: 7354:	00000000 	nop */
-
-        val0 = 2;
+        /* openimp #1420: vendor 0x7340..0x7350 jr through .rodata+0x310: every entry (0x73b0, 0x73b8,
+         * 0x7358..0x7390) sets v0 = the index 0..9, so val0 keeps loc_4d0; the lift read address 0x310 and
+         * stored 2 for every index. */
         goto apical_isp_core_ops_s_ctrl0xb68;
 
         val0 = 3;
@@ -36434,16 +36429,9 @@ apical_isp_core_ops_g_ctrl0x74c:
     v1 = (uintptr_t)v0 << 2;
     if (_bc_v1_241) { goto apical_isp_core_ops_g_ctrl0x7c8; }
 
-    /* fragment 242: ConstantLoad */
-    v0 = 0x338;
-
-    /* fragment 243: MemoryAccess */
-    v0 = *(uint32_t *)((char *)v0 + 0);
-
-    /* fragment 244: IndirectTailCall */
-    /* unmatched fragment 244 (IndirectTailCall): indirect tail call target register v0 has no known symbol */
-    /* asm: 9270:	00400008 	jr	v0 */
-    /* asm: 9274:	00000000 	nop */
+    /* openimp #1420: vendor 0x9260..0x9270 jr through .rodata+0x338: entry 0 (0x9278) stores 0, entries
+     * 1..9 (0x9280..0x92c0) store the index at 0x92c4; the lift read address 0x338 and always stored 0. */
+    if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0x7c0; }
 
     /* fragment 245: Branch */
     local_a0 = 0;

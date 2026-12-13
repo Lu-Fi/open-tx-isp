@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-13: T23 lifted HI/LO sites triaged, s_ctrl/g_ctrl jump tables (openimp #1420)
+
+- The 51 div/divu/madd/mflo/mtlo asm comments in `driver/t23/tx_isp_t23_core.c` are all in dead code: `.isra` lifted copies that no build variant calls (ae0_tune2, ae0_weight_mean2, Tiziano_ae0_fpga, JZ_Isp_Awb, fix_point_mult2_64, tiziano_defog_init) or unused statics the compiler does not emit (ivdc_pad_event_handle, tisp_ae1_expt, tiziano_ae_params_refresh); they are allow-listed as dead for the removal batches.
+- The two live sites were jump tables: `apical_isp_core_ops_s_ctrl` (vendor 0x7340, .rodata+0x310) and `apical_isp_core_ops_g_ctrl` (0x9260, .rodata+0x338) read address 0x310 / 0x338 and then used one fixed case; every vendor entry maps index n (0..9) to n, now done directly. Both lifted goto graphs stay unreachable behind the readable front switch (#1294 static guard), so no runtime change is expected. Not device-tested.
+- Guard `tests/check_lifted_hilo_1407.py` now covers `tx_isp_t23_core.c` and any indirect `jr` (not `jr ra`) comment.
+
 ## 2026-12-13: T40 tisp_bcsh_Tccm_RGBYUV / tisp_bcsh_Tccm_RGB2YUV rewritten from the vendor (openimp #1419)
 
 - The lifted `tisp_bcsh_Tccm_RGBYUV` (BCSH hue/CT colour matrix) kept the vendor's three 9-entry sign/magnitude stack arrays as scalar locals (72-byte writes through a 4-byte local: stack overrun), tested unsigned values for < 0 and lost the hue quotients; its caller `tisp_bcsh_Tccm_RGB2YUV` copied 36 bytes of `__param_str_isp_dual_buf` into a 4-byte local and did not pass the hue byte (5th argument). Both are readable C from stock tx-isp-t40.ko b311092b (0x69e74, 0x6a590): out = A*B*C with fix_point_mult2_32 products, hue rotation (linear cos/sin segments), shift by 6 rounding toward zero; the start matrix is the vendor .rodata+8612 table. Not device-tested.

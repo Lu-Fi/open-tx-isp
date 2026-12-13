@@ -82,3 +82,14 @@ t41 tisp_set_scaler_level_control_set 13 dead
 t41 tisp_slake_all 1 dead
 t41 tisp_top_param_array_set 1 dead
 t41 tisp_top_write_bypass 2 dead
+t23 JZ_Isp_Awb 12 dead
+t23 Tiziano_ae0_fpga 4 dead
+t23 ae0_tune2 4 dead
+t23 ae0_weight_mean2 17 dead
+t23 fix_point_mult2_64 3 dead
+t23 ivdc_pad_event_handle 2 dead (not emitted: unused static)
+t23 tisp_ae1_expt 3 dead (not emitted: unused static)
+t23 tiziano_ae_params_refresh 4 dead (not emitted: unused static)
+t23 tiziano_defog_init 2 dead
+t40 private_i2c_new_device 1 dead
+t40 private_i2c_unregister_device 1 dead

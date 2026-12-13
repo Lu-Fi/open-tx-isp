@@ -11,7 +11,7 @@ import os, re, sys
 mut = '--mutate' in sys.argv; args = [a for a in sys.argv[1:] if a != '--mutate']
 d = args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'driver')
 allow_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lifted_hilo_1407_allow.txt')
-OPS = r'(?:divu?|mflo|mfhi|multu?|maddu?|msubu?|mtlo|mthi|seh|seb|negu|lwl|lwr|jr\.hb)'
+OPS = r'(?:divu?|mflo|mfhi|multu?|maddu?|msubu?|mtlo|mthi|seh|seb|negu|lwl|lwr|jr\.hb|jr(?=\s+(?!ra\b)\w))'
 PAT = re.compile(r'/\* asm:\s*[0-9a-f]+:\s*[0-9a-f]+\s+' + OPS + r'\b')
 FDEF = re.compile(r'^[A-Za-z_][\w \t\*]*?\b(\w+)\s*\(')
 
@@ -46,14 +46,16 @@ def check(soc, text, quiet=False):
     return not bad
 
 ok = True; texts = {}
-for soc in ('t40', 't41'):
-    p = os.path.join(d, soc, 'tx_isp_%s_recovered.c' % soc); texts[soc] = open(p).read()
+UNIT = {'t40': 'tx_isp_t40_recovered', 't41': 'tx_isp_t41_recovered', 't23': 'tx_isp_t23_core'}
+for soc in ('t40', 't41', 't23'):
+    p = os.path.join(d, soc, UNIT[soc] + '.c'); texts[soc] = open(p).read()
     ok &= check(soc, texts[soc])
 # the fixed sites keep their macros
 need = {'t40': ['LIFT_DIV_LO(v0, v1)); /* #1407: vendor 0x1fcc', 'LIFT_DIVU_HI(a1, v0)); /* #1407: vendor 0x4824',
                 'case 2: break; case 3: goto t40_ioctl_dualbuf_mode3; case 4: goto t40_ioctl_dualbuf_mode4; default: s0 = 0; goto out; }',
                 'private_complete)((uintptr_t)a0); return (void *)v0; /* #1418: vendor 0x48e8',
                 'int32_t sa[9], sb[9], sc[9], st[3], so[9];'],
+        't23': ['if (v0 != 0) { goto apical_isp_core_ops_g_ctrl0x7c0; }'],
         't41': ['int64_t tisp_bcsh_interp_by_ct(uint32_t vinum, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t force)',
                 'tisp_bcsh_interp_by_ct(channel, x, ct, ct2, 0);', 'LIFT_MADD_LO(lo, a0, v0)', 'return tisp_awb_set_lum_th_freq(channel); /* #1418'],}
 for soc, keys in need.items():
