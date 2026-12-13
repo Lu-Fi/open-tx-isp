@@ -43,6 +43,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-13: T30 vin_vic_core_ops_ioctl and sensor_set_mode call the real callbacks (openimp #1423)
 
 - `vin_vic_core_ops_ioctl` (vendor 0x10) called the `tx_isp_release_device` lift stub instead of the subdev callback: 0x01000000 now calls core->init(sd, *arg) (deinit of the previous sensor on a switch) and 0x01000001 sensor->sync_sensor_attr(sd, arg); -ENOIOCTLCMD becomes 0 like the vendor. `sensor_set_mode` (vendor 0x10b54) now really calls core->notify(core, 0x200000b, &mode); beyond vendor (user OK 2026-12-13): the mode word is a defined int instead of the vendor's uninitialised stack bytes. Stub removed. Guard tests/check_t30_vic_ioctl_1423.sh (host oracle + mutants). Device proof owed (T30).
+## 2026-12-13: T40 /dev/tisp ADR get reads the C ADR parameter block (openimp #1422)
+
+- Debug build only (`TX_ISP_T40_TISP_PAR=y`, `t40_tisp_par=1`): `tisp_adr_param_array_get` (vendor 0x5c68c: 5108 bytes + size) copies `t40_adr->par` of the readable C ADR for sensor 0 under `t40_adr_lock`; the NULL-block test of the /dev/tisp node checks `t40_adr` instead of the never-allocated `main_adr_paras`. Before, every ADR get answered length 0. The NULL write named in #1422 was not reachable (NULL-block test, set id 6 gated off by #139); the ADR set stays gated off (a vendor-equal set needs `tiziano_adr_hardpars_ctl`, not in the C ADR).
+- Evidence: check-soc t40 1 DIFF (`tisp_adr_param_array_get`) 1258 SAME; debug variant compiles; `tests/check_t40_adr_par_1422.sh` fails on the old code, 4/4 mutants die. Not device-tested (debug-build node).
 
 ## 2026-12-13: T40/T41 lifted div/mflo, madd, seh/seb, negu, lwl/lwr computed again (openimp #1407)
 
