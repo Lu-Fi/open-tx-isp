@@ -51309,7 +51309,7 @@ static const uintptr_t *t40_tisp_par_block(uint32_t id, uint32_t sensor)
 {
     switch (id) {
     case 0x04: return sensor ? &sec_dpc : &main_dpc;
-    case 0x06: return sensor ? &sec_adr_paras : &main_adr_paras;
+    case 0x06: return &sec_adr_paras;	/* main block: C ADR state, t40_tisp_par_absent (#1422) */
     case 0x07: return sensor ? &sec_dmsc : &main_dmsc;
     case 0x08: return sensor ? &stSecCcmOuter : &stMainCcmOuter;
     case 0x0c: return sensor ? &sec_mdns : &main_mdns;
@@ -51327,8 +51327,12 @@ static const uintptr_t *t40_tisp_par_block(uint32_t id, uint32_t sensor)
 
 static bool t40_tisp_par_absent(uint32_t id, uint32_t sensor)
 {
-    const uintptr_t *blk = t40_tisp_par_block(id, sensor > 1 ? 1 : sensor);
+    const uintptr_t *blk;
 
+    /* #1422: the main ADR parameters (OEM main_adr_paras) live in the C ADR state */
+    if (id == 0x06 && !sensor)
+        return !READ_ONCE(t40_adr);
+    blk = t40_tisp_par_block(id, sensor > 1 ? 1 : sensor);
     return blk && !*blk;
 }
 
@@ -86928,14 +86932,22 @@ static uint32_t t40_adr_sec_frames;
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005c68c origin=fragment_seed original=tisp_adr_param_array_get */
 int64_t tisp_adr_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf)
 {
-    uintptr_t src;
+    /* OEM 0x5c68c: copy the 5108-byte ADR parameter block (main_adr_paras / sec_adr_paras) and its size.
+     * #1422: the main block is t40_adr->par of the C ADR (tx_isp_t40_adr.h); main_adr_paras is never
+     * allocated on this driver.  The lock keeps t40_adr_cleanup from freeing it during the copy. */
+    if (vinum == 0) {
+        uint32_t n = 0;
 
-    if (vinum == 0)
-        src = main_adr_paras;
-    else
-        src = sec_adr_paras;
-
-    memcpy((void *)(uintptr_t)out_buf, (const void *)src, 5108);
+        mutex_lock(&t40_adr_lock);
+        if (t40_adr) {
+            memcpy((void *)(uintptr_t)out_buf, t40_adr->par, T40_ADR_PAR_BYTES);
+            n = T40_ADR_PAR_BYTES;
+        }
+        mutex_unlock(&t40_adr_lock);
+        *(uint32_t *)size_buf = n;
+        return 0;
+    }
+    memcpy((void *)(uintptr_t)out_buf, (const void *)sec_adr_paras, 5108);
     *(uint32_t *)size_buf = 5108;
     return 0;
 }
