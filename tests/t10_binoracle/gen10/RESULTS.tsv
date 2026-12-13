@@ -3,3 +3,5 @@ sharpening_fsm_clear	booked	br 0/0 insn 25/25	100.0	6/6	mutants 6/6 (return valu
 general_fsm_clear	booked	br 0/0 insn 13/13	100.0	6/6	mutants 6/6 (return value ignored: vendor v0 is leftover, ours constant)
 dis_fsm_clear	booked	br 0/0 insn 9/9	100.0	6/6	mutants 6/6 (return value ignored: vendor v0 is leftover, ours constant)
 validate_motion_vectors	booked	br 10/12 insn 63/63	83.3	6/7	mutants 6/7
+iridix_update	weakcov	br 4/4 insn 43/43	100.0	2/14	accepted, all 2 listed mutants die (caught 2 survived 12 (pool 23))
+isp_io_read_sample	booked	br 10/12 insn 35/39	83.3	6/6	mutants 6/6

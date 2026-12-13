@@ -25,6 +25,18 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The lifted `vic_sensor_ops_ioctl` (VIC sensor ops, stock tx-isp-t23.ko 8237acb1 0x142c) kept its three branch-likely branches only as asm comments and replaced the command jump table (.rodata+0x130, a1 - 0x200000c) by a switch shifted by two that returned -ENOSYS for every command. Readable C now: 0x200000c / 0x200000f start the VIC (`tx_isp_vic_start`), 0x200000e / 0x2000013 store the VIC state word, 0x2000017 requests (or frees) the ten `vic_done_gpio%d` GPIOs, 0x2000018 stores the 42-byte GPIO table, others return 0. This is a runtime change on T23 (commands that were refused now act like the vendor). Not device-tested: proof owed on the T23 test cam.
 - Evidence: Unicorn oracle vendor vs ours 2000 cases 0 mismatches, 20/24 branch directions (the NULL / IS_ERR subdevice checks are not drawn), a mutant (direction value) dies 27/1000; `tests/t23_vsio_1424_oracle.sh` (needs T23_OEM_KO / T23_CORE_O).
 - Guard `tests/check_lifted_hilo_1407.py` now also counts branch-likely asm comments; three more live T23 sites are listed as open (openimp #1426).
+## 2026-12-13: T10/T20 apical firmware: 9 functions equal to the vendor again, oracle-proven (openimp #1393, #1394, #1395)
+
+- The shared T10/T20 firmware file (`driver/t20/tx_isp_t20_firmware.c`) differed from the vendor in 9 live functions (binary oracle, vendor `tx-isp-t10.ko` / `tx-isp-t20.ko`):
+  `sensor_fsm_switch_state` fell through to `return 5` for every new state below 3 (vendor returns 2, or 1 / the event result for state 2; the states compare unsigned);
+  `apical_sbus_write_data_u32` and `get_gmv_gauss_method_fast_v1` used a pointer-typed counter (`i++` stepped 4), so the aligned path returned `count * 16` and the loops ran with the wrong stride; the GMV scores also compared signed (vendor `sltu`);
+  `iridix_fsm_process_interrupt` averaged the strength with signed divisions (vendor `divu`);
+  `isp_io_read_sample` returned -1 for sizes other than 1/2/4 (vendor reads 32 bit, unaligned unchecked, size is the low byte);
+  `histogramspace_to_gamma_space` read the calibration length once (vendor 0x2e370.. reads it again for every use, 3 calls on the divide path);
+  `iridix_init_pre_post_gamma` hoisted the table pointers and the loop bound out of the loops and read 32-bit table entries as words (vendor refetches both per node and loads the low halfword, `lhu` at 0x208b0);
+  `apical_cmd_process` ignored the result of `apical_api_read_buffer` (vendor clears the pending buffer size when it returned non-zero, 0x17ff8) and read register 0x204c once instead of twice for the payload index (commands 9 and 10);
+  `iridix_update` sign-extended the 16-bit strength in its return value (vendor returns the full value; the stored halfword is unchanged).
+- Evidence: Unicorn oracle vendor vs ours, new blocks `tests/t10_binoracle/p1393a..e` (hand specs with valid contexts, tables and per-case stub values; every listed mutant dies) and generated `gen10` / `gen20` blocks; the old code fails every block (or hangs: the pointer counters). Not changed: `calc_fe_lut_output`, `antifog_mode`, `noise_reduction_fsm_process_event`, `apical_fw_interrupts_init` (equal, only the handler function-pointer values differ), `apical_interrupt_frame_end` (the #540 guard, now listed in `docs/BEYOND_VENDOR.md`), `sensor_load_array_sequence` (static, no caller in ours or the vendor module).
 
 ## 2026-12-13: T23 lifted HI/LO sites triaged, s_ctrl/g_ctrl jump tables (openimp #1420)
 

@@ -3806,7 +3806,7 @@ int32_t isp_io_write_sample(int32_t bus, int32_t addr, int32_t value, char sampl
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001794c origin=model_output original=isp_io_read_sample */
 uint32_t isp_io_read_sample(int32_t unused_dev, int32_t addr, char sample_size)
 {
-    uint32_t size = (uint32_t)sample_size;
+    uint32_t size = (uint8_t)sample_size;
 
     if (size == 2) {
         if (addr & 1)
@@ -3823,10 +3823,8 @@ uint32_t isp_io_read_sample(int32_t unused_dev, int32_t addr, char sample_size)
     if (size == 1)
         return APICAL_READ_8(addr);
 
-    if (size == 2)
-        return APICAL_READ_16(addr);
-
-    return 0xffffffff;
+    /* any other size: 32-bit read, unaligned address unchecked (vendor 0x168ec) */
+    return APICAL_READ_32(addr);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000179e8 origin=model_output original=apical_sbus_isp_init */
@@ -4602,7 +4600,8 @@ int32_t apical_cmd_process(void)
 	cmd = APICAL_READ_32(0x2048) & 0xff;
 
 	if (cmd >= 14) {
-		apical_api_read_buffer(api_buffer);
+		if (apical_api_read_buffer(api_buffer))
+			apical_api_buffer_data_size = 0;
 		return 0x50000;
 	}
 
@@ -4669,8 +4668,9 @@ int32_t apical_cmd_process(void)
 		}
 		break;
 	case 9:
+		/* the vendor reads the register twice: bits 8..15 of the first, 16..23 of the second (0x17e50, 0x17eb4) */
 		reg_val = APICAL_READ_32(0x204c);
-		idx = ((reg_val >> 16) & 0xff) | (reg_val & 0xff00);
+		idx = ((APICAL_READ_32(0x204c) >> 16) & 0xff) | (reg_val & 0xff00);
 		limit = (api_data_size + 3) >> 2;
 		if (idx >= limit) {
 			reg_val = APICAL_READ_32(0x2048);
@@ -4682,8 +4682,9 @@ int32_t apical_cmd_process(void)
 		}
 		break;
 	case 0xa:
+		/* the vendor reads the register twice: bits 8..15 of the first, 16..23 of the second (0x17e50, 0x17eb4) */
 		reg_val = APICAL_READ_32(0x204c);
-		idx = ((reg_val >> 16) & 0xff) | (reg_val & 0xff00);
+		idx = ((APICAL_READ_32(0x204c) >> 16) & 0xff) | (reg_val & 0xff00);
 		limit = (api_data_size + 3) >> 2;
 		if (idx >= limit) {
 			reg_val = APICAL_READ_32(0x2048);
@@ -4721,7 +4722,9 @@ int32_t apical_cmd_process(void)
 		break;
 	}
 
-	apical_api_read_buffer(api_buffer);
+	/* a non-empty read-out consumes the pending buffer size (vendor 0x17ff8) */
+	if (apical_api_read_buffer(api_buffer))
+		apical_api_buffer_data_size = 0;
 
 	return 0x50000;
 }
@@ -10685,11 +10688,11 @@ void iridix_fsm_process_interrupt(struct t20_fsm_iridix *fsm, char irq)
 	int32_t exp_delta;
 	int32_t strength;
 	uint32_t cur_reg;
-	int32_t avg_frames;
-	int32_t average_q8;
+	uint32_t avg_frames;
+	uint32_t average_q8;
 	uint16_t target_strength_q8;
-	int32_t old_sum;
-	int32_t new_sum;
+	uint32_t old_sum;
+	uint32_t new_sum;
 	int32_t cur_lo;
 
 	/* OEM 0x21740 handles Iridix commits only on frame-start IRQ 0. */
@@ -10722,6 +10725,7 @@ void iridix_fsm_process_interrupt(struct t20_fsm_iridix *fsm, char irq)
 	avg_frames = *(uint8_t *)_GET_UCHAR_PTR(0x107);
 	average_q8 = target_strength_q8;
 
+	/* unsigned like the vendor (divu at 0x20774) */
 	if (avg_frames >= 2) {
 		old_sum = fsm->strength_acc;
 		new_sum = target_strength_q8 + old_sum - (old_sum / avg_frames);
@@ -10745,8 +10749,6 @@ void iridix_fsm_process_interrupt(struct t20_fsm_iridix *fsm, char irq)
 int32_t iridix_init_pre_post_gamma(struct t20_fsm_iridix *fsm)
 {
 	uint32_t width;
-	uint32_t len_cc;
-	uint32_t len_cb;
 	uint32_t i;
 	uint32_t j;
 	uint32_t lut_value;
@@ -10764,49 +10766,44 @@ int32_t iridix_init_pre_post_gamma(struct t20_fsm_iridix *fsm)
 
 	width = _GET_WIDTH(T20_CAL_IRIDIX_REC709TORGB);
 
+	/* Like the vendor, the loop bound and the table pointers are fetched again on every node (0x20ab8, 0x208dc). */
 	if (width == 4) {
-		lut_cc32 = _GET_UINT_PTR(T20_CAL_IRIDIX_REC709TORGB);
-		len_cc = _GET_LEN(T20_CAL_IRIDIX_REC709TORGB);
-		i = 0;
-		while (i < len_cc) {
-			lut_value = *(uint32_t *)(lut_cc32 + ((uintptr_t)i << 2));
+		/* 32-bit entries: the vendor loads the low halfword only (lhu at 0x208b0) */
+		for (i = 0; i < (uint32_t)_GET_LEN(T20_CAL_IRIDIX_REC709TORGB); i++) {
+			lut_cc32 = _GET_UINT_PTR(T20_CAL_IRIDIX_REC709TORGB);
+			lut_value = *(uint16_t *)(lut_cc32 + ((uintptr_t)i << 2));
 			APICAL_WRITE_32(0x1c20, (uintptr_t)i & 0xff);
 			APICAL_WRITE_32(0x1c24, lut_value);
-			i++;
 		}
 
-		lut_cb32 = _GET_UINT_PTR(T20_CAL_IRIDIX_RGB2REC709);
-		len_cb = _GET_LEN(T20_CAL_IRIDIX_RGB2REC709);
-		j = 0;
-		while (j < len_cb) {
-			lut_value = *(uint32_t *)(lut_cb32 + (j << 2));
+		for (j = 0; j < (uint32_t)_GET_LEN(T20_CAL_IRIDIX_RGB2REC709); j++) {
+			lut_cb32 = _GET_UINT_PTR(T20_CAL_IRIDIX_RGB2REC709);
+			lut_value = *(uint16_t *)(lut_cb32 + (j << 2));
 			APICAL_WRITE_32(0x1c30, j & 0xff);
 			APICAL_WRITE_32(0x1c34, lut_value);
-			j++;
 		}
 	} else {
-		lut_cc16 = _GET_USHORT_PTR(T20_CAL_IRIDIX_REC709TORGB);
-		lut_cb16 = _GET_USHORT_PTR(T20_CAL_IRIDIX_RGB2REC709);
-		len_cb = _GET_LEN(T20_CAL_IRIDIX_RGB2REC709);
-		i = 0;
-		while (i < len_cb) {
+		for (i = 0; i < (uint32_t)_GET_LEN(T20_CAL_IRIDIX_RGB2REC709); i++) {
 			mode = ((struct t20_isp_ctx *)(uintptr_t)fsm->hdr.isp)
 				->general.wdr_mode - 1;
 			node_offset = (uintptr_t)i << 1;
 			if (mode >= 2) {
+				lut_cc16 = _GET_USHORT_PTR(T20_CAL_IRIDIX_REC709TORGB);
 				lut_value = *(uint16_t *)(lut_cc16 + node_offset);
 				APICAL_WRITE_32(0x1c20, (uintptr_t)i & 0xff);
 				APICAL_WRITE_32(0x1c24, lut_value);
+				lut_cb16 = _GET_USHORT_PTR(T20_CAL_IRIDIX_RGB2REC709);
 				gamma_value = *(uint16_t *)(lut_cb16 + node_offset) >> 4;
 			} else {
+				lut_cc16 = _GET_USHORT_PTR(T20_CAL_IRIDIX_REC709TORGB);
 				lut_value = sqrt32(*(uint16_t *)(lut_cc16 + node_offset) << 0x10);
 				APICAL_WRITE_32(0x1c20, (uintptr_t)i & 0xff);
 				APICAL_WRITE_32(0x1c24, lut_value);
+				lut_cb16 = _GET_USHORT_PTR(T20_CAL_IRIDIX_RGB2REC709);
 				gamma_value = sqrt32(*(uint16_t *)(lut_cb16 + node_offset) << 8);
 			}
 			APICAL_WRITE_32(0x1c30, (uintptr_t)i & 0xff);
 			APICAL_WRITE_32(0x1c34, gamma_value);
-			i++;
 		}
 	}
 
@@ -11103,7 +11100,7 @@ unsigned int iridix_control_strength_calculate(int32_t * fsm) {
 int32_t iridix_update(int32_t *fsm)
 {
 
-    int32_t result;
+    uint32_t result;
     uint32_t val;
 
     /* Beyond vendor: pending safe anti-fog request (see t20_antifog_apply). */
@@ -11115,15 +11112,15 @@ int32_t iridix_update(int32_t *fsm)
         stab.global_iridix_strength_target = (uint8_t)(val >> 8);
     }
 
-    result = (int16_t)val;
+    result = val;	/* full 32-bit value like the vendor (0x21110-0x21148), no 16-bit sign extension */
 
     uint32_t min_strength = (uint32_t)stab.global_minimum_iridix_strength << 8;
-    if ((uint32_t)result < (min_strength & 0xff00))
-        result = (int16_t)min_strength;
+    if (result < (min_strength & 0xff00))
+        result = min_strength;
 
     uint32_t max_strength = (uint32_t)stab.global_maximum_iridix_strength << 8;
     if ((max_strength & 0xff00) < (uint32_t)(uint16_t)result)
-        result = (int16_t)max_strength;
+        result = max_strength;
 
     /* Beyond vendor: DRC ratio on the auto strength (see t20_drc_ratio). */
     if (!stab.global_manual_iridix && t20_drc_ratio != 128) {
@@ -11133,15 +11130,15 @@ int32_t iridix_update(int32_t *fsm)
             strength = (strength * t20_drc_ratio) >> 7;
         else if (strength < 0xff00)
             strength += ((0xff00 - strength) * (t20_drc_ratio - 128)) / 127;
-        result = (int16_t)(strength > 0xff00 ? 0xff00 : strength);
+        result = strength > 0xff00 ? 0xff00 : strength;
     }
     /* Beyond vendor: defog strength floor (see t2x_defog_apply()). */
     if (!stab.global_manual_iridix && t20_defog_floor &&
         (uint32_t)(uint16_t)result < (t20_defog_floor << 8))
-        result = (int16_t)(t20_defog_floor << 8);
+        result = t20_defog_floor << 8;
 
     *(int16_t *)((char *)fsm + 0x10) = (int16_t)result;
-    return result;
+    return (int32_t)result;
 }
 
 /* register offsets inside the block of one pipe (FR 0x4c0, DS1 0x600, DS2 0x700) */
@@ -13735,24 +13732,27 @@ uint32_t sensor_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 
 	fsm->hdr.state = new_state;
 
-	if (old_state >= 3) {
+	if ((uint32_t)old_state >= 3) {
 		if (old_state == 3)
 			sensor_stop_calibrate();
-		if (new_state < 3) {
+		if ((uint32_t)new_state < 3) {
 			apical_isp_raise_event(fsm->hdr.isp, 0x10);
 			result = 2;
 		} else {
 			result = 3;
 		}
-	} else if (new_state < 3) {
+	} else if ((uint32_t)new_state < 3) {
 		result = 2;
 	} else {
 		apical_isp_raise_event(fsm->hdr.isp, 0xf);
 		result = 3;
 	}
 
-	if (new_state == 2) {
+	if ((uint32_t)new_state < 3) {
 		uint8_t count;
+
+		if (new_state != 2)
+			return result;
 
 		sensor_update_black(fsm_ptr);
 		count = fsm->calibrate_count_de;
@@ -13766,6 +13766,7 @@ uint32_t sensor_fsm_switch_state(int32_t *fsm_ptr, int32_t new_state)
 			result = apical_isp_raise_event(fsm->hdr.isp, 0x11);
 			fsm->field_f0 = 0;
 		}
+		return result;
 	}
 
 	if (new_state == 3) {
@@ -15758,7 +15759,7 @@ int32_t apical_sbus_write_data_u32(uint32_t *dev, uint32_t reg, void *buf, int32
 {
 	uint32_t flags = *dev;
 	uint32_t step;
-	int32_t *i;	/* pointer-typed counter as in the OEM code */
+	int32_t i;
 	uint32_t result;
 
 	if ((flags & 0x80) == 0) {
@@ -15786,7 +15787,7 @@ int32_t apical_sbus_write_data_u32(uint32_t *dev, uint32_t reg, void *buf, int32
 			reg += step;
 			i++;
 		}
-		result = (uintptr_t)i << 2;
+		result = (uint32_t)i << 2;
 	}
 
 	return (int32_t)result;
@@ -19435,16 +19436,16 @@ uint32_t histogramspace_to_gamma_space(int32_t value)
 	int32_t quotient;
 	uint32_t result;
 
+	/* the vendor reads the length again for every use (0x2e370, 0x2e380, 0x2e398, 0x2e3d0, 0x2e3e8) */
 	len = _GET_LEN(11);
 	if (len != 0) {
-		len_minus_1 = len - 1;
+		len_minus_1 = _GET_LEN(11) - 1;
 		if ((uint32_t)len_minus_1 < 257) {
+			len_minus_1 = _GET_LEN(11) - 1;
 			divisor = 256 / len_minus_1;
-			if (divisor != 0) {
-				quotient = value / (int32_t)(divisor & 0xff);
-				result = (uint32_t)quotient & 0xffff;
-				return result;
-			}
+			quotient = value / (int32_t)(divisor & 0xff);
+			result = (uint32_t)quotient & 0xffff;
+			return result;
 		}
 	}
 
@@ -19453,6 +19454,7 @@ uint32_t histogramspace_to_gamma_space(int32_t value)
 	if ((uint32_t)len_minus_1 < 257)
 		return 0;
 
+	len = _GET_LEN(11);
 	result = (uint32_t)value * (uint32_t)((len >> 8) & 0xff);
 	return result & 0xffff;
 }
@@ -20630,11 +20632,11 @@ static int32_t get_gmv_gauss_method_fast_v1(void *dis, int32_t *entries, int32_t
     int32_t total;
     int32_t *row;
     int32_t *best_row;
-    int32_t best_score;
+    uint32_t best_score;
     int32_t best_idx;
-    int32_t *i;
+    int32_t i;
     int32_t j;
-    int32_t score;
+    uint32_t score;
     int32_t dx;
     int32_t dy;
     int32_t *other;
@@ -20649,7 +20651,8 @@ static int32_t get_gmv_gauss_method_fast_v1(void *dis, int32_t *entries, int32_t
     best_idx = -1;
     exp_table = (int32_t *)((char *)dis + 0xfc);
 
-    for (i = 0; (uintptr_t)i != total; i += 1) {
+    /* i and j count entries (the vendor compares them unsigned: 0x30040/0x3005c); scores compare unsigned (0x30048) */
+    for (i = 0; i != total; i++) {
         int32_t cx = row[0];
         int32_t cy = row[1];
 
@@ -20657,15 +20660,13 @@ static int32_t get_gmv_gauss_method_fast_v1(void *dis, int32_t *entries, int32_t
             other = entries;
             score = 0;
 
-            for (j = 0; j != total; j += 1) {
-                if (other[5] == 0) {
-                    other = &other[6];
-                } else {
+            for (j = 0; j != total; j++) {
+                if (other[5] != 0) {
                     dx = cx - other[0];
                     dy = cy - other[1];
                     score += get_exp(dx * dx + dy * dy, (uintptr_t)exp_table);
-                    other = &other[6];
                 }
+                other = &other[6];
             }
 
             if (best_score < score) {
@@ -20677,12 +20678,12 @@ static int32_t get_gmv_gauss_method_fast_v1(void *dis, int32_t *entries, int32_t
     }
 
     if (best_idx == -1) {
-        ((void **)gmv)[0] = 0;
-        ((void **)gmv)[1] = 0;
+        gmv[0] = 0;
+        gmv[1] = 0;
     } else {
         best_row = &entries[best_idx * 6];
-        ((void **)gmv)[0] = best_row[0];
-        ((void **)gmv)[1] = best_row[1];
+        gmv[0] = best_row[0];
+        gmv[1] = best_row[1];
     }
 
     return 0;
