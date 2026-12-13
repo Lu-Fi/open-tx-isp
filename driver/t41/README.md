@@ -1209,7 +1209,7 @@ ISP-device ioctls (all follow the 1.2.5 `tx_isp_unlocked_ioctl`,
   write (vendor: NULL dereference). Needs the `tisp_wdr_paixu` rewrite of
   #1407 (claude/1407-wdr-1213) for vendor results. Not device-tested (no
   T41 camera runs a WDR mode yet). WDR on T41 is still not safe with
-  `t41_safe_tuning_events=0` until openimp #1432 (below).
+  `t41_safe_tuning_events=0` until openimp #1432 (below; done).
 - **WDR deghost (openimp #1427, 2026-12-13).** `Tiziano_wdr_deghost_fpga`
   (stock a7149dfe 0x39e74) and its helpers `tisp_wdr_degweight_ev` /
   `tisp_wdr_getVar` are readable C of the vendor functions in
@@ -1220,10 +1220,29 @@ ISP-device ioctls (all follow the 1.2.5 `tx_isp_unlocked_ioctl`,
   `tests/t41_wdr_deghost_1427.sh --mutate` (host, 2000 frozen vendor
   results, 10 mutants). Beyond vendor (user OK 2026-12-13): a failed
   kmalloc frees all buffers and keeps the last frame's curves (vendor: NULL
-  dereference). Event 13 stays suppressed by default: the fusion's
-  `tisp_tmo_timeratio_curve_adjust` (still a lift), `tisp_tmo_ev_interp`
-  and `tisp_wdr_params_hard_refresh` are not vendor-proven yet (#1432).
-  Not device-tested.
+  dereference). Not device-tested.
+- **WDR event 13 runs like the vendor (openimp #1432 / #1433, 2026-12-13).**
+  `tisp_tmo_timeratio_curve_adjust` (was a lift with absolute vendor
+  addresses as tables: oops), `tisp_tmo_ev_interp` (rejected TMO mode 1,
+  which the vendor implements) and `tisp_tmo_detailen_ev_interp` are readable
+  C of the vendor functions in `tx_isp_t41_tmo_tr.h`; `tisp_wdr_params_hard_refresh`
+  matched the vendor already. `tisp_wdr_interrupt_static` queued event 13
+  only with the deghost-enable byte set, which only event 13 itself sets:
+  WDR never ran (#1433); it now queues it on every WDR IRQ like the vendor
+  (bank masked to 0..3, the IRQ channel's record, a missing one skipped).
+  `t41_safe_tuning_events=1` now drops the callbacks of
+  `t41_safe_tuning_mask` (default 0x79000: events 12, 15-18); event 13
+  (`tisp_wdr_process`) is registered by default, since every handler on
+  its path is vendor-oracle-proven (wdr_process #1165, deghost #1427,
+  fusion + paixu #1407/#1425, softout #1109, the TMO trio and
+  params_hard_refresh here). Oracle-proven, not bit-exact:
+  `tests/t41_ev13_1432_oracle.sh` (Unicorn, 2400 TMO cases incl. the TMO
+  blocks of the tuning bins, 2400 params_hard_refresh, 1600 IRQ cases,
+  699/699 vendor instructions) and `tests/t41_ev13_1432.sh --mutate`
+  (host, 2000 frozen vendor results, 9 mutants, mask/IRQ source guard).
+  `tisp_tmo_ev_interp` and `tisp_tmo_detailen_ev_interp` keep the old
+  channel/NULL checks; their return is 0 (vendor detailen: 256, unused).
+  Not device-tested (needs a WDR sensor mode, .32 gc5603).
 - **Device run 2026-10-12 (reload-fix module, 50 reload cycles, heap_watch=1
   heap_decoys=32).** No oops, no open framechan fds before any rmmod, snapshot
   200 after every cycle, `proc_watch_hits` and `heap_watch_hits` stayed 0. In 10

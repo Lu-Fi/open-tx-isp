@@ -433,7 +433,16 @@ module_param(t41_checkpoint_start, uint, 0);
 static int t41_safe_tuning_events = 1;
 t41_bringup_param(t41_safe_tuning_events, int, 0);
 t41_bringup_param_desc(t41_safe_tuning_events,
-		 "suppress recovered AE/AWB/AF/WDR/GSM/TMO/day-night callbacks");
+		 "suppress the tuning-event callbacks of t41_safe_tuning_mask (0: none)");
+/* Events whose callbacks tisp_event_set_cb drops while t41_safe_tuning_events
+ * is set (bit n = event n): 12 AWB, 15, 16 GSM, 17 TMO, 18 day/night.  Event 13
+ * (tisp_wdr_process) runs like the vendor since every handler on its path is
+ * vendor-oracle-proven (openimp #1432); add BIT(13) (0x7b000) to block it. */
+#define T41_SAFE_TUNING_MASK_DEFAULT	(BIT(12) | BIT(15) | BIT(16) | BIT(17) | BIT(18))
+static uint t41_safe_tuning_mask = T41_SAFE_TUNING_MASK_DEFAULT;
+t41_bringup_param(t41_safe_tuning_mask, uint, 0);
+t41_bringup_param_desc(t41_safe_tuning_mask,
+		 "tuning events suppressed with t41_safe_tuning_events=1, bit n = event n (default 0x79000: 12, 15-18)");
 
 /* The recovered vendor AE algorithm still contains unresolved legacy-BSS
  * arithmetic.  Keep event 1 live with a small controller whose inputs and
@@ -5633,7 +5642,8 @@ int32_t tisp_tmo_gain_update(uint32_t channel, uint32_t unused, uint32_t gain);
 int32_t tisp_tmo_detailen_ev_interp(int32_t arg1);
 int64_t tisp_tmo_ev_interp(uint32_t channel);
 int32_t tisp_tmo_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, uint32_t ev_hi);
-int32_t tisp_tmo_timeratio_curve_adjust(int32_t arg1, int32_t arg2, int32_t arg3, uint32_t arg4, char arg5, char arg6, char arg7, int16_t arg8);
+int32_t tisp_tmo_timeratio_curve_adjust(uint32_t ch, uint32_t ratio, uint32_t mode, uint32_t en, u8 lim, u8 nsm,
+					u8 manual, u16 man_gain);
 int32_t tisp_tmo_interplate(uint32_t x0, uint32_t x1, uint32_t y0, uint32_t y1, uint32_t x);
 int32_t tisp_tmo_fpga(uint32_t channel);
 int32_t tisp_tmo_ram_reg_refresh(uint32_t a0);
@@ -31478,9 +31488,8 @@ int32_t tisp_event_set_cb(int32_t channel, int32_t event, int32_t callback)
         callback = (int)(uintptr_t)t41_vae_calc_process;
     else if (event == 1 && callback)
         callback = (int)(uintptr_t)t41_safe_ae_calc_process;
-    if (t41_safe_tuning_events && callback &&
-        (event == 12 || event == 13 || event == 15 ||
-         event == 16 || event == 17 || event == 18)) {
+    if (t41_safe_tuning_events && callback && event < 32 &&
+        (t41_safe_tuning_mask & BIT(event))) {
         t41_note(
                "t41: tuning-event callback suppressed "
                "channel=%d event=%d callback=%p\n",
@@ -41632,42 +41641,29 @@ struct t41_wdr_irq_entry {
     uint32_t runtime;               /* runtime/hardware-output block */
 };
 
-/* Runtime block byte mirrored from the parameter block's deghost enable. */
-struct t41_wdr_irq_runtime {
-    uint8_t reserved[1031];
-    uint8_t deghost_en;             /* statistics only valid when set */
-};
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000003c4bc origin=fragment_seed original=tisp_wdr_interrupt_static */
+/*
+ * OEM tisp_wdr_interrupt_static (a7149dfe 0x3c4fc, openimp #1433 / #1432): WDR statistics
+ * IRQ.  Syncs the statistics bank the hardware names (reg 0x6030) of the banked
+ * DMA buffer (wdr_info[ch] + 4), unpacks it (tisp_wdr_get_data) and queues event
+ * 13 (tisp_wdr_process) on every interrupt, like the vendor.  (The old body only
+ * queued it with runtime byte 1031 (deghost enable) set, which only
+ * tisp_wdr_process itself sets after tisp_wdr_init cleared it: event 13 never ran.)
+ * Beyond vendor (user OK 2026-12-13): the bank is masked to 0..3 (vendor: unmasked,
+ * a larger value reads past the 4 x 6144 byte buffer); the record of the IRQ's
+ * channel is used and a missing one is skipped (vendor: always wdr_info[0], no check).
+ */
 int32_t tisp_wdr_interrupt_static(uint32_t channel)
 {
-    enum {
-        WDR_STAT_BANK_REG = 24624,
-        WDR_STAT_BANK_BYTES = 6144,
-        WDR_STAT_BYTES = 6144,
-    };
-    struct t41_wdr_irq_entry *info;
-    struct t41_wdr_irq_runtime *runtime;
-    uint32_t bank;
-    uint32_t bank_offset;
-    /* tisp_event_push header: link[2], event id 13, reserved. */
+    /* tisp_event_push node: link[2], event id 13, reserved */
     uint32_t event[4] = { 0, 0, 13, 0 };
+    uint32_t dma, off;
 
-    if (channel >= ARRAY_SIZE(wdr_info))
+    off = (system_reg_read(0x6030) & 3) * 6144;
+    if (channel >= ARRAY_SIZE(wdr_info) || !wdr_info[channel])
         return 1;
-    info = (struct t41_wdr_irq_entry *)(uintptr_t)wdr_info[channel];
-    if (!info)
-        return 1;
-    runtime = (struct t41_wdr_irq_runtime *)(uintptr_t)info->runtime;
-    if (!runtime || !runtime->deghost_en)
-        return 1;
-
-    bank = system_reg_read(WDR_STAT_BANK_REG) & 3;
-    bank_offset = bank * WDR_STAT_BANK_BYTES;
-    private_dma_cache_sync(NULL,
-        (void *)(uintptr_t)(info->dma_buffer + bank_offset),
-        WDR_STAT_BYTES, 0);
-    tisp_wdr_get_data(channel, info->dma_buffer + bank_offset);
+    dma = ((struct t41_wdr_irq_entry *)(uintptr_t)wdr_info[channel])->dma_buffer;
+    private_dma_cache_sync(NULL, (void *)(uintptr_t)(dma + off), 6144, 0);
+    tisp_wdr_get_data(channel, dma + off);
     tisp_event_push(0, (uintptr_t)event);
     return 1;
 }
@@ -59832,62 +59828,8 @@ int32_t tisp_tmo_gain_update(uint32_t channel, uint32_t unused, uint32_t gain)
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000067f90 origin=model_output original=tisp_tmo_detailen_ev_interp */
-int32_t tisp_tmo_detailen_ev_interp(int32_t chan_id)
-{
-    static const uint16_t signed_offsets[8] = {
-        5956, 5967, 5978, 5989, 6000, 6011, 6022, 6033,
-    };
-    static const uint16_t unsigned_offsets[6] = {
-        5826, 5837, 5848, 5859, 5870, 5881,
-    };
-    uint8_t *info;
-    uint8_t *params;
-    uint8_t *runtime;
-    uint32_t ev;
-    uint32_t force_last;
-    uint32_t weight = 256;
-    unsigned int index = 0;
-    unsigned int i;
-
-    if (chan_id < 0 || chan_id >= 2)
-        return -EINVAL;
-    info = (uint8_t *)(uintptr_t)tmo_info[chan_id];
-    if (!info)
-        return -EINVAL;
-    params = (uint8_t *)(uintptr_t)*(uint32_t *)(void *)info;
-    runtime = (uint8_t *)(uintptr_t)*(uint32_t *)(void *)(info + 8);
-    ev = *(uint32_t *)(void *)(info + 32);
-    force_last = *(uint32_t *)(void *)(info + 36);
-    if (!params || !runtime)
-        return -EINVAL;
-
-    if (force_last || ev >= *(uint32_t *)(void *)(params + 1348)) {
-        index = 9;
-    } else if (ev < *(uint32_t *)(void *)(params + 1312)) {
-        index = 0;
-    } else {
-        for (index = 0; index < 9; ++index) {
-            uint32_t low = *(uint32_t *)(void *)(params + 1312 + index * 4);
-            uint32_t high = *(uint32_t *)(void *)(params + 1316 + index * 4);
-
-            if (ev < high) {
-                weight = high == low ? 256 : ((high - ev) << 8) / (high - low);
-                break;
-            }
-        }
-    }
-
-    for (i = 0; i < ARRAY_SIZE(signed_offsets); ++i)
-        runtime[752 + i] = interp_signed(params[signed_offsets[i] + index + 1],
-                                         params[signed_offsets[i] + index],
-                                         weight);
-    for (i = 0; i < ARRAY_SIZE(unsigned_offsets); ++i)
-        runtime[768 + i] = interp_unsigned(params[unsigned_offsets[i] + index + 1],
-                                           params[unsigned_offsets[i] + index],
-                                           weight);
-    return 0;
-}
+/* tisp_tmo_detailen_ev_interp, tisp_tmo_ev_interp, tisp_tmo_timeratio_curve_adjust:
+ * driver/t41/tx_isp_t41_tmo_tr.h (openimp #1432), included below */
 /*
  * TMO per-channel context (tmo_info[channel]) shared by the EV interpolation
  * and the AE EV fan-out: word 0 is the 6044-byte parameter block, word 1 the
@@ -59902,37 +59844,6 @@ struct t41_tmo_ev_shadow {
     uint32_t force_last;
 };
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000068260 origin=fragment_seed original=tisp_tmo_ev_interp */
-int64_t tisp_tmo_ev_interp(uint32_t channel)
-{
-    struct t41_tmo_ev_shadow *ctx;
-    uint8_t *params;
-    uint16_t *output;
-    uint32_t ev;
-
-    enum {
-        T41_TMO_MODE_OFFSET = 0x55c,    /* 0 = EV interpolation, 1 = OEM curve */
-        T41_TMO_DETAIL_EN_OFFSET = 480, /* enable the detail EV curve */
-    };
-
-    if (channel >= 2 || !tmo_info[channel])
-        return -EINVAL;
-    ctx = (struct t41_tmo_ev_shadow *)(uintptr_t)tmo_info[channel];
-    params = (uint8_t *)(uintptr_t)ctx->params;
-    output = (uint16_t *)(uintptr_t)ctx->output;
-    if (!params || !output)
-        return -EINVAL;
-    /* Mode 1 blends with an OEM driver curve; it is not mode-0 EV
-     * interpolation. Reject it until that algorithm is implemented. */
-    if (t41_tmo_le16(params + T41_TMO_MODE_OFFSET))
-        return -EOPNOTSUPP;
-    ev = ctx->force_last ? ~0U : ctx->ev;
-    if (t41_tmo_curve(params, T41_TMO_PARAM_BYTES, ev, output))
-        return -EINVAL;
-    if (t41_tmo_le16(params + T41_TMO_DETAIL_EN_OFFSET) == 1)
-        return tisp_tmo_detailen_ev_interp(channel);
-    return 0;
-}
 
 /* OEM tisp_tmo_ev_update: OEM argument 2 is not used by the body. */
 int32_t tisp_tmo_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, uint32_t ev_hi)
@@ -59954,150 +59865,8 @@ int32_t tisp_tmo_ev_update(uint32_t channel, uint32_t unused, uint32_t ev_lo, ui
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000068600 origin=fragment_seed original=tisp_tmo_timeratio_curve_adjust */
-int32_t tisp_tmo_timeratio_curve_adjust(int32_t arg1, int32_t arg2, int32_t arg3, uint32_t arg4, char arg5, char arg6, char arg7, int16_t arg8)
-{
-    int *i = 0;
-    int *i_2 = 0;
-    uint32_t *i_1 = arg4;
-    uint32_t s1 = (uint32_t)(uint8_t)arg6;
-    uint32_t a3 = (uint32_t)(uint8_t)arg7;
-    uint32_t *v0_3;
-
-    if ((uint32_t)arg2 >= 0x501) {
-        v0_3 = 0x9c4;
-        if ((uint32_t)arg2 < 0xa01) {
-            int32_t tmp = (int32_t)arg2 * -140;
-            v0_3 = (tmp / 256) + 3400;
-        }
-    } else {
-        v0_3 = ((uintptr_t)((int32_t)arg2 * 140) >> 8) + 2000;
-    }
-
-    if (a3 == 1) {
-        v0_3 = (uint32_t *)(uint16_t)arg8;
-    }
-
-    int32_t *result;
-
-    if ((uintptr_t)i_1 != 1 || arg3 != 3 || ((uint32_t)(uint8_t)arg5 << 5) < (uint32_t)arg2) {
-        result = 0x90000;
-        if (timeratio_curve_adjust_flag == 1) {
-            result = tisp_tmo_ev_interp(arg1);
-        }
-        timeratio_curve_adjust_flag = 0;
-    } else {
-        uint16_t a1_1 = (uint16_t)(((uint32_t)arg2 * (uintptr_t)v0_3) >> 8);
-        uint32_t t1_1 = (uint32_t)a1_1;
-        uint32_t *s2_1 = 0;
-
-        if (t1_1 >= 2) {
-            int16_t *v1_5 = (int16_t *)0x68930;
-            uint32_t t2_1 = 0;
-
-            while (1) {
-                s2_1 = 0;
-                if (t2_1 == 0xb2) {
-                    break;
-                }
-                uint32_t t3_1 = (uint32_t)(uint16_t)*v1_5;
-                if (t3_1 < t1_1) {
-                    uint32_t a2_1 = (uint32_t)(uint16_t)v1_5[1];
-                    if (a2_1 >= t1_1) {
-                        uint32_t t4_2 = (uint32_t)(uint16_t)*((int16_t *)((char *)0x687c8 + (t2_1 << 1)));
-                        int32_t lo_3, hi_3;
-                        int32_t diff1 = (int32_t)(a2_1 - t3_1);
-                        int32_t diff2 = (int32_t)((uint32_t)(uint16_t)*(uintptr_t *)((uintptr_t)((char *)0x687c8 + ((t2_1 + 1) << 1))) - t4_2);
-                        int32_t diff3 = (int32_t)(a1_1 - t3_1);
-                        __asm__ __volatile__("mult %0, %1" : : "r"(diff1), "r"(t4_2));
-                        __asm__ __volatile__("madd %0, %1" : : "r"(diff2), "r"(diff3));
-                        lo_3 = (diff1 * (int32_t)t4_2) + (diff2 * diff3);
-                        uint32_t div_denom = (uint32_t)(uint8_t)*((uint8_t *)((char *)0x686fc + ((uint32_t)(uint8_t)*(uintptr_t *)((uintptr_t)((char *)0x68714 + t2_1)) << 1)));
-                        s2_1 = (uint32_t)(uint16_t)(lo_3 / div_denom);
-                        break;
-                    }
-                }
-                t2_1 += 1;
-                v1_5 = &v1_5[1];
-            }
-        }
-
-        uint8_t *s3_1 = (uint8_t *)((char *)arg1 + 4);
-
-        if (a3 == 1) {
-            tisp_tmo_ev_interp(arg1);
-        }
-
-        int32_t *i = 0;
-        int16_t *v0_15 = (int16_t *)0x68568;
-        int16_t *a0 = (int16_t *)0x68568;
-
-        do {
-            if ((uint32_t)(uint16_t)*a0 >= s2_1) {
-                ((void **)(uintptr_t)s3_1)[(uintptr_t)i] = 0x1fff;
-            }
-            i = (void *)(uintptr_t)((uintptr_t)i + (2));
-            a0 = (int16_t *)((char *)0x68568 + (uintptr_t)i);
-        } while (i != 0x192);
-
-        uint32_t *i_2 = i_1;
-        uint32_t a0_6;
-
-        while (1) {
-            uint16_t a0_4;
-            if ((uint32_t)(uint16_t)v0_15[1] < s2_1) {
-                a0_4 = (uint16_t)((uintptr_t)i_2 + 1);
-            } else {
-                a0_4 = (uint16_t)((uintptr_t)i_2 + 1);
-                if ((uint32_t)(uint16_t)*v0_15 < s2_1) {
-                    a0_6 = (uint32_t)(a0_4 - 1);
-                    break;
-                }
-            }
-            i_2 = (uint32_t *)(uint8_t)a0_4;
-            v0_15 = &v0_15[1];
-            if (i_2 == 0xc9) {
-                a0_6 = 0;
-                break;
-            }
-        }
-
-        uint16_t v0_18;
-        uint32_t v1_21;
-
-        if ((a0_6 - 6) >= 7) {
-            int32_t v0_22 = 1;
-            if (a0_6 >= 6) {
-                v0_22 = 10;
-            }
-            v1_21 = v0_22;
-            v0_18 = s1;
-            if (a0_6 >= 3) {
-                goto label_68810;
-            }
-        } else {
-            v1_21 = ((a0_6 - 2) >> 1) & 0xffff;
-            v0_18 = s1;
-        }
-    label_68810:
-        uint32_t v0_19 = (uint32_t)v0_18;
-        if (v1_21 < s1) {
-            v0_19 = (int32_t *)(uint16_t)v1_21;
-        }
-
-        while (i_1 < (int32_t)(v0_19 + 1)) {
-            uint32_t a3_1 = (uint32_t)(uint16_t)*((int16_t *)((uintptr_t)s3_1 + ((a0_6 - v0_19) << 1) - 2));
-            int32_t a1_4 = (0x1fff - (int32_t)a3_1) * ((int32_t)v0_19 + 1 - (uintptr_t)i_1);
-            int16_t *a2_5 = (int16_t *)((uintptr_t)s3_1 + ((a0_6 - (uintptr_t)i_1) << 1));
-            i_1 = (uintptr_t)(uint8_t)((uintptr_t)i_1 + 1);
-            *a2_5 = (int16_t)((int32_t)a3_1 + (a1_4 / ((int32_t)v0_19 + 1)));
-        }
-        result = 0x90000;
-        timeratio_curve_adjust_flag = 1;
-    }
-
-    return result;
-}
+/* readable C of the vendor TMO EV interpolation and WDR curve adjust (openimp #1432) */
+#include "tx_isp_t41_tmo_tr.h"
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000068908 origin=fragment_seed original=tisp_tmo_absfun */
 /*
