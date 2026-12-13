@@ -3,3 +3,5 @@
 tisp_awb_set_ct tisp_awb_algo_init tiziano_ae_s_ev_start tisp_ae_deinit tisp_ae_g_comp tisp_g_adr_str_internal
 tisp_g_defog_str_internal vic_framedone_irq_function
 tisp_bcsh_get_attr tisp_ccm_get_attr   # tail-call memcpy: $v0 = the destination pointer
+cmos_calc_target_gain awb_normalise cmos_update_exposure_partitioning_lut matrix_compute_hue_saturation   # T30 apical void (openimp #1400): callers overwrite $v0 (cmos_fsm_switch_state 0x2da20 li v0,4), AWB_fsm_switch_state tail-call, matrix_yuv_recompute
+cmos_fsm_switch_state _update_ds   # T30 apical void (openimp #1400/#1402): callers overwrite $v0 (crop_fsm 0x28dfc lui v0)

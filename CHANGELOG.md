@@ -47,6 +47,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `tools/oem_reach.py` builds the real call graph of a lifted OEM layer (`L_`/`LA_`/`LD_` functions): named calls, `&fn` and stock-address constants that `lift_xlate` maps at run time, roots = callers in the rest of the driver (comments stripped); `tools/oem_reach_vendor.py` cross-checks it with the relocation graph of the stock ko. T21 `tx_isp_t21_adr_oem.inc`: 123 of 126 live, vendor graph identical. T23 `tx_isp_t23_adr_oem.inc` 49/49 and `tx_isp_t23_ae_oem.inc` 43/43 live.
 - Removed (dead, T21): `L_tisp_adr_ev_update` (stock tx-isp-t21.ko 0x26cb0), `L_tisp_awb_ev_update` (0x101e8), `L_tisp_defog_ev_update` (0x24a80) and their `L_dispatch` entries; the only stock caller `tisp_ev_update` runs the readable C versions. Pinned-layout compare: 713 SAME, 1 DIFF (`L_dispatch`), 3 removed; text 313283 -> 312991 bytes. Host-tested only.
+## 2026-12-13: T30/T21 oracle triage fixes, second round (openimp #1400, #1401, #1402, #1396)
+
+- T30 `get_quantised_long_integration_time` (stock 0x25cf4): clamps the long integration time to [sensor minimum, limit] with unsigned compares; a time below the minimum was passed on unchanged.
+- T30 `cmos_calc_target_gain` (stock 0x25e50): a negative target gain (log2) is clamped to 0 before it is stored (`slti`/`movn`); the readable rewrite had kept the dead clamp of the lift (pointer compare) and dropped it.
+- T30 `cmos_update_exposure_partitioning_lut` (stock 0x24c2c): the integration-time slot takes the unsigned max of the converted lines and the sensor minimum (`sltu`).
+- T30 `selftest_calibration_revision` (stock 0x204d4): revision = calibration date << 8 | the `sensor_no` byte << 24 (was the low byte of the array address).
+- T30 `af_roi` (stock 0x21490): an empty AF window returns status 5 (FAIL) with result 1 (was 0); 32-bit return.
+- T30 `__vb2_queue_free` (stock 0x176a0): frees the last `count` buffers without the lift's clamp (every caller passes `num_buffers`, no behaviour change).
+- T30 `_update_ds` (stock tx-isp-t30.ko 0x28320): the crop clamps (`x + w > width`) and the filter-step choice (`width < 3 * scaled`) compare the zero-extended halfwords as int (`slt`, the lift wrapped them to 16 bits), and the DS1 scaler ratios (0x658/0x660) divide unsigned (`divu`).
+- T30 `compute_transfrom_matrix` takes the gain byte zero-extended like stock `matrix_yuv_recompute` passes it (callee masks it, no value change); `mesh_AWB_getKnownSourceLight_weight_LUT` reads `_GET_LEN(226)` before the window test like stock 0x329b0.
+- T21 `tisp_dpc_d_par_cfg` (stock tx-isp-t21.ko 0x23304): register 0x214 scales the m2 gain word signed (`sra`).
+- Evidence: binary oracle (tools/ko_emu/oracle_auto.py, 300 cases + mutants) vendor vs ours, see openimp #1400/#1401/#1402/#1396; guard `tests/oracle_fix_1400_check.py --mutate` (make `oracle_fix_1400_check`, 21 checks incl. the 2026-12-12 round, every reverted function detected); check-soc pinned: only the intended T30 functions and T21 `tisp_dpc_d_par_cfg` differ. Not device-tested.
+
 ## 2026-12-13: T30 vin_vic_core_ops_ioctl and sensor_set_mode call the real callbacks (openimp #1423)
 
 - `vin_vic_core_ops_ioctl` (vendor 0x10) called the `tx_isp_release_device` lift stub instead of the subdev callback: 0x01000000 now calls core->init(sd, *arg) (deinit of the previous sensor on a switch) and 0x01000001 sensor->sync_sensor_attr(sd, arg); -ENOIOCTLCMD becomes 0 like the vendor. `sensor_set_mode` (vendor 0x10b54) now really calls core->notify(core, 0x200000b, &mode); beyond vendor (user OK 2026-12-13): the mode word is a defined int instead of the vendor's uninitialised stack bytes. Stub removed. Guard tests/check_t30_vic_ioctl_1423.sh (host oracle + mutants). Device proof owed (T30).

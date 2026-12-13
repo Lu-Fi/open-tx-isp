@@ -24338,7 +24338,7 @@ int32_t tisp_dpc_d_par_cfg(void)
 	system_reg_write(0x210, ((int32_t)(255 * m1_gain) >> 4) << 16 |
 			((int32_t)(255 * m2_gain) >> 4));
 
-	en_l4 = (uint32_t *)((uintptr_t)(31 * m2_gain) >> 4);
+	en_l4 = (uint32_t *)(uintptr_t)((int32_t)(31 * m2_gain) >> 4);	/* OEM sra (openimp #1396) */
 	system_reg_write(0x214, ((int32_t)(255 * m1_gain) >> 4) << 16 |
 			((int32_t)(63 * m1_gain) >> 4) << 10 |
 			(uintptr_t)en_l4 | ((uintptr_t)en_l4 << 5));

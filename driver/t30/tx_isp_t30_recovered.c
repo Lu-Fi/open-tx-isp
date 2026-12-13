@@ -2318,8 +2318,8 @@ static unsigned char __attribute__((aligned(4))) cos_table[180] = {
     0x3b, 0x02, 0x1d, 0x01,
 };
 static unsigned char apical_ext_sytem_mem[248];
-static uintptr_t sensor_calibration_date;
-static unsigned char __attribute__((aligned(4))) sensor_no[1] = {
+static uintptr_t sensor_calibration_date;	/* OEM .rodata 0x1a60: 0 */
+static unsigned char __attribute__((aligned(4))) sensor_no[1] = {	/* OEM .rodata 0x1a62 */
     0x04,
 };
 typedef int32_t (*sensor_fps_fn_t)(void *a, int32_t b, void *c);
@@ -7081,7 +7081,7 @@ int32_t histogram_lum(uintptr_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
 int32_t af_mode(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
 int32_t af_range_low(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
 int32_t af_range_high(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
-int64_t af_roi(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
+int32_t af_roi(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
 int32_t af_status(uint32_t a0, uint32_t a1, uint32_t a2, uintptr_t a3);
 int32_t ae_mode(void *ctx, int32_t value, char direction, int32_t *result);
 int32_t ae_split_preset(void *arg1, int32_t arg2, char arg3, int32_t *arg4);
@@ -7207,7 +7207,7 @@ int32_t general_fsm_process_interrupt(int32_t *arg1, char arg2);
 uint32_t calc_fe_lut_output(int32_t *arg1, int16_t arg2);
 int16_t * matrix_compute_hue_saturation(int32_t arg1, int16_t *arg2);
 int32_t update_composite_matrix(void *src_matrix, void *dst_matrix);
-uint32_t compute_transfrom_matrix(void *arg1, void *arg2, char arg3);
+uint32_t compute_transfrom_matrix(void *arg1, void *arg2, uint8_t arg3);
 int32_t matrix_yuv_recompute(void *arg1);
 int32_t matrix_yuv_coefft_write_to_hardware(void *arg1);
 int32_t matrix_yuv_update(void *arg1);
@@ -20365,23 +20365,19 @@ int mscaler_activate_module(void *ctx)
 void *__vb2_queue_free(void *ctx, int32_t value)
 {
 	struct tx_isp_t30_fs_queue *queue = ctx;
-	unsigned int buffers;
-	unsigned int first;
 	unsigned int index;
 
-	if (IS_ERR_OR_NULL(queue))
-		return NULL;
-
-	/* OEM __vb2_queue_free(), expressed through the recovered queue type. */
-	buffers = value < 0 ? 0 : (unsigned int)value;
-	if (buffers > queue->num_buffers)
-		buffers = queue->num_buffers;
-	first = queue->num_buffers - buffers;
-	for (index = first; index < queue->num_buffers; index++) {
+	/*
+	 * OEM 0x176a0 (openimp #1401): free the last `value` buffers and
+	 * drop them from num_buffers, no clamp (every caller passes
+	 * queue.num_buffers).
+	 */
+	for (index = queue->num_buffers - (unsigned int)value;
+	     index < queue->num_buffers; index++) {
 		kfree(queue->bufs[index]);
 		queue->bufs[index] = NULL;
 	}
-	queue->num_buffers -= buffers;
+	queue->num_buffers -= (unsigned int)value;
 	INIT_LIST_HEAD(&queue->queued_list);
 
 	return &queue->queued_list;
@@ -27192,12 +27188,11 @@ int32_t selftest_calibration_revision(int32_t unused_ctx, int32_t unused_value,
 	if (direction != 1)
 		return 2;
 	/*
-	 * Keep the lifted baseline expression: sensor_calibration_date is
-	 * zero-initialised, and sensor_no contributes the address of the
-	 * array (array decay), not the stored byte.
+	 * OEM 0x204d4 (openimp #1402): lhu sensor_calibration_date << 8 |
+	 * lbu sensor_no << 24 (the stored byte, not the array address).
 	 */
-	*revision = ((int32_t)sensor_calibration_date << 8) |
-		    ((int32_t)(uintptr_t)sensor_no << 24);
+	*revision = (int32_t)(((uint32_t)*(volatile uint16_t *)&sensor_calibration_date << 8) |
+			      ((uint32_t)*(volatile uint8_t *)sensor_no << 24));
 	return 0;
 }
 
@@ -28006,22 +28001,23 @@ int32_t af_range_high(uint32_t ctx, uint32_t value, uint32_t direction, uintptr_
  * the T20 twin documents the OEM status 5 for that store, so keep the
  * lift's behaviour until the OEM binary is re-checked.
  */
-int64_t af_roi(uint32_t ctx_addr, uint32_t roi, uint32_t direction, uintptr_t ret_addr)
+int32_t af_roi(uint32_t ctx_addr, uint32_t roi, uint32_t direction, uintptr_t ret_addr)
 {
+	/*
+	 * OEM 0x21490 (openimp #1401): SET only checks the window (x1 < x2,
+	 * y1 < y2), an empty window gives result 1 and status 5 (FAIL);
+	 * GET 0, other directions 2.
+	 */
 	uint32_t dir = direction & 255;
-	uint32_t status;
 
+	(void)ctx_addr;
 	if (dir != 0)
-		status = dir == 1 ? 0 : 2;
-	else if ((roi >> 24) < ((roi >> 8) & 255) &&
-		 (roi & 255) > ((roi >> 16) & 255))
-		status = 0;
-	else {
-		*(uint32_t *)ret_addr = 1;
-		status = 0;
-	}
-
-	return ((int64_t)status << 32) | status;
+		return dir == 1 ? 0 : 2;
+	if ((roi >> 24) < ((roi >> 8) & 255) &&
+	    (roi & 255) > ((roi >> 16) & 255))
+		return 0;
+	*(uint32_t *)ret_addr = 1;
+	return 5;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000021dd4 origin=fragment_seed original=af_status */
@@ -30604,14 +30600,15 @@ int32_t cmos_update_exposure_partitioning_lut(int32_t *cmos_words)
 			limit = value ?
 				log2_fixed_to_fixed(value, 0, 16) : total_log2;
 		} else if (value) {
-			int32_t lines = (int32_t)
+			uint32_t lines = (uint32_t)
 				cmos_convert_integration_time_ms2lines(cmos_words, value);
-			int32_t min_lines = (int32_t)
+			uint32_t min_lines = (uint32_t)
 				isp->sensor.ctrl.param.integration_time_min;
 
+			/* OEM 0x24ce4 sltu: unsigned max (openimp #1401) */
 			if (min_lines < lines)
 				min_lines = lines;
-			limit = log2_fixed_to_fixed(min_lines, 0, 16);
+			limit = log2_fixed_to_fixed((int32_t)min_lines, 0, 16);
 		} else {
 			limit = log2_fixed_to_fixed(
 				(int32_t)isp->sensor.ctrl.param.integration_time_limit,
@@ -31194,16 +31191,20 @@ int32_t get_quantised_integration_time(uint32_t *cmos_words, uint32_t time)
 int32_t get_quantised_long_integration_time(int32_t *cmos_words, int32_t time,
 					    int32_t limit)
 {
+	/*
+	 * OEM 0x25cf4 (openimp #1401): clamp to [min, limit] with unsigned
+	 * compares (sltu); a time below the sensor minimum becomes the minimum.
+	 */
 	int32_t *isp = *(int32_t **)cmos_words;
-	int32_t min_time = isp[27];	/* ISP + 0x6c: sensor integration_time_min */
-	int32_t value = time;
+	uint32_t min_time = (uint32_t)isp[27];	/* ISP + 0x6c: sensor integration_time_min */
+	uint32_t value = (uint32_t)time;
 
-	if (value >= min_time) {
-		if (value >= limit)
-			value = limit;
-	}
+	if (value < min_time)
+		value = min_time;
+	else if (value >= (uint32_t)limit)
+		value = (uint32_t)limit;
 
-	return get_quantised_integration_time(cmos_words, value);
+	return get_quantised_integration_time(cmos_words, (int32_t)value);
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000026604 origin=model_output original=cmos_antiflicker_update */
@@ -31308,8 +31309,9 @@ int32_t cmos_calc_target_gain(void *ctx)
 		result = log2_fixed_to_fixed((int32_t)fsm->field_14, 8, 0x10);
 	}
 
-	/* The OEM build has no negative clamp here (unlike the T20 twin); the
-	 * lift's pointer-typed result made its `if (result < 0)` dead code. */
+	/* OEM 0x25eac (openimp #1400): slti/movn clamps a negative target to 0. */
+	if (result < 0)
+		result = 0;
 	prev_gain = (int32_t)fsm->target_gain_log2;
 	fsm->target_gain_log2 = result;
 	delta = result - prev_gain;
@@ -32462,14 +32464,14 @@ uint32_t _update_ds(struct t20_fsm_crop *fsm)
 			x = win->x;
 		}
 
-		if ((int16_t)width >= (int16_t)(x + win->width))
+		if ((int32_t)width >= (int32_t)x + win->width)	/* OEM slt on lhu values */
 			y_clamped = win->y;
 		else {
 			win->width = width - x;
 			y_clamped = win->y;
 		}
 
-		if ((int16_t)height < (int16_t)(y_clamped + win->height))
+		if ((int32_t)height < (int32_t)y_clamped + win->height)
 			win->height = height - y_clamped;
 
 		APICAL_WRITE_32(0x604, (APICAL_READ_32(0x604) & 0xffff0000) | x);
@@ -32509,10 +32511,10 @@ uint32_t _update_ds(struct t20_fsm_crop *fsm)
 
 				if (width < 4096) {
 					ratio_reg = APICAL_READ_32(0x658) & 0xff000000;
-					h_ratio = (width << 0x14) / scaled_width;
+					h_ratio = ((uint32_t)width << 0x14) / scaled_width;	/* OEM divu (openimp #1402) */
 				} else {
 					ratio_reg = APICAL_READ_32(0x658) & 0xff000000;
-					uint32_t ratio_shift = (width << 0x12) / scaled_width;
+					uint32_t ratio_shift = ((uint32_t)width << 0x12) / scaled_width;
 					h_ratio = ratio_shift << 2;
 				}
 
@@ -32523,10 +32525,10 @@ uint32_t _update_ds(struct t20_fsm_crop *fsm)
 
 				if (height < 4096) {
 					v_ratio_reg = APICAL_READ_32(0x660) & 0xff000000;
-					v_ratio = ((height << 0x14) / scaled_height) & 0xffffff;
+					v_ratio = (((uint32_t)height << 0x14) / scaled_height) & 0xffffff;
 				} else {
 					v_ratio_reg = APICAL_READ_32(0x660) & 0xff000000;
-					v_ratio = ((height << 0x12) / scaled_height) << 2 & 0xffffff;
+					v_ratio = (((uint32_t)height << 0x12) / scaled_height) << 2 & 0xffffff;
 				}
 
 				APICAL_WRITE_32(0x660, v_ratio_reg | v_ratio);
@@ -32534,7 +32536,7 @@ uint32_t _update_ds(struct t20_fsm_crop *fsm)
 				uint16_t filter_width = fsm->ds1.scaled_width;
 				uint32_t h_filter;
 
-				if ((int16_t)width < (int16_t)(filter_width * 3)) {
+				if ((int32_t)width < (int32_t)filter_width * 3) {
 					int32_t h_filter_reg = APICAL_READ_32(0x65c);
 					int32_t h_filter_step = ((int32_t)(width << 1)) / filter_width;
 					h_filter = (h_filter_reg & 0xfffffff0) | ((h_filter_step - 2) & 0xf);
@@ -32547,7 +32549,7 @@ uint32_t _update_ds(struct t20_fsm_crop *fsm)
 				uint16_t filter_height = fsm->ds1.scaled_height;
 				uint32_t v_filter;
 
-				if ((int16_t)height < (int16_t)(filter_height * 3)) {
+				if ((int32_t)height < (int32_t)filter_height * 3) {
 					int32_t v_filter_reg = APICAL_READ_32(0x664);
 					int32_t v_filter_step = ((int32_t)(height << 1)) / filter_height;
 					v_filter = (v_filter_reg & 0xfffffff0) | ((v_filter_step - 2) & 0xf);
@@ -33416,7 +33418,7 @@ int32_t update_composite_matrix(void *src_matrix, void *dst_matrix)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002abb8 origin=model_output original=compute_transfrom_matrix */
-uint32_t compute_transfrom_matrix(void *obj, void *val, char dir)
+uint32_t compute_transfrom_matrix(void *obj, void *val, uint8_t dir)
 {
 	uint8_t *base = obj;
 	int16_t *dst = val;
@@ -37590,11 +37592,12 @@ int32_t mesh_AWB_getKnownSourceLight_weight_LUT(int32_t unused, int16_t rg_in, i
      */
     int32_t rg = (uint16_t)rg_in;
     int32_t bg = (uint16_t)bg_in;
+    uint32_t len = (uint32_t)_GET_LEN(226);	/* OEM reads it before the window test */
     uint32_t step;
 
     if (!(source_rg - 30 <= rg && rg <= source_rg + 30 && source_bg - 30 <= bg && bg <= source_bg + 30))
         return 0;
-    step = 60U / ((uint32_t)_GET_LEN(226) - 1);
+    step = 60U / (len - 1);
     return AWB_mesh_LUT(unused, rg, bg, (int16_t)(source_rg - 30), (int16_t)(source_rg + 30), (int16_t)step,
                         (int16_t)(source_bg - 30), (int16_t)(source_bg + 30), (int16_t)step,
                         (void *)(uintptr_t)_GET_USHORT_PTR(217));
