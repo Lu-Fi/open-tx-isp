@@ -32253,83 +32253,42 @@ static int32_t apical_isp_autozoom_s_attr_isra_28(uintptr_t a0) __asm__("apical_
 #endif
 static int32_t apical_isp_autozoom_s_attr_isra_28(uintptr_t ctx)
 {
-    uint32_t *loc_10 = 0;
-    uint32_t loc_74 = 0;
-    uint32_t loc_78 = 0;
-    uint32_t loc_7c = 0;
-    uint32_t loc_80 = 0;
-    uint32_t loc_84 = 0;
-    uint32_t loc_88 = 0;
-    uint32_t loc_8c = 0;
-    uint32_t loc_90 = 0;
-    uint32_t loc_94 = 0;
-    uint32_t *direction = 0;
-    uint32_t *result = 0;
-    uintptr_t *sv0 = 0;
-    uint32_t *tmp0 = 0;
-    uint32_t tmp1 = 0;
-    uint32_t tmp2 = 0;
-    uint32_t *tmp3 = 0;
-    uint32_t *tmp4 = 0;
-    uint32_t tmp5 = 0;
-    uint32_t *tmp6 = 0;
-    uint32_t tmp7 = 0;
-    uintptr_t *val0 = 0;
-    uint32_t val1 = 0;
+    /* stock frame @0x5e48: sp+16 = 100-byte autozoom control block, sp+116 = 36-byte user attr (openimp #1426) */
+    uint32_t zoom[25];
+    uint32_t attr[9];
+    uint32_t i;
+    int32_t ret;
 
-    sv0 = ctx;
-    val0 = (uintptr_t *)memset((void *)(uint32_t *)&loc_10, 0, 100);
-
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)(&loc_74, *(uint32_t *)((char *)(sv0) + 0), 36);
-
-    sv0 = val0;
-    if (LIFT_LIKELY(val0 != 0)) {
-
-        { __asm__ volatile("" : : "r"(&LC3)); val0 = (uintptr_t *)isp_printf(2, t23_pf_81, t23_pf_105, 2212); }
-
-        goto apical_isp_autozoom_s_attr_isra_280x108;
-
+    memset(zoom, 0, sizeof(zoom));
+    ret = (int32_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_copy_from_user)((uintptr_t)attr, *(uint32_t *)((char *)ctx + 0), 36);
+    if (ret != 0) {
+        { __asm__ volatile("" : : "r"(&LC3)); isp_printf(2, t23_pf_81, t23_pf_105, 2212); }
+        /* stock @0x5f50: returns the copy_from_user result */
+        return ret;
     }
-    direction = loc_74;
-    ctx = loc_10;
-    tmp0 = loc_84;
-    tmp1 = loc_88;
-    tmp2 = loc_8c;
-    tmp3 = loc_90;
-    tmp4 = loc_94;
-    tmp5 = loc_7c;
-    tmp6 = loc_80;
-    tmp7 = loc_78;
-    val0 = (uintptr_t *)&loc_10;
-    val1 = 0;
-    result = 3;
 
-    do {
-        /* asm: 5ef4:	54c3000b 	bnel	direction,val1,5f24 <apical_isp_autozoom_s_attr.isra.28+0xdc> */
+    /* stock @0x5ef4 (bnel): only window entry attr[0] gets the zoom fields, the others get 0 at +40 */
+    for (i = 0; i < 3; i++) {
+        uint32_t *e = zoom + i;
 
-        *(uint32_t *)((char *)val0 + 40) = 0;
-        *(uint32_t *)((char *)val0 + 40) = tmp0;
-        *(uint32_t *)((char *)val0 + 52) = tmp1;
-        *(uint32_t *)((char *)val0 + 64) = tmp2;
-        *(uint32_t *)((char *)val0 + 76) = tmp3;
-        *(uint32_t *)((char *)val0 + 88) = tmp4;
-        *(uint32_t *)((char *)val0 + 16) = tmp5;
-        *(uint32_t *)((char *)val0 + 28) = tmp6;
-        *(uint32_t *)((char *)val0 + 4) = tmp7;
-        ctx = direction;
-        val1 = val1 + 1;
+        if (attr[0] != i) {
+            e[10] = 0;
+            continue;
+        }
+        e[10] = attr[4];
+        e[13] = attr[5];
+        e[16] = attr[6];
+        e[19] = attr[7];
+        e[22] = attr[8];
+        e[4] = attr[2];
+        e[7] = attr[3];
+        e[1] = attr[1];
+        /* stock @0x5f30 bnezl: zoom[0] = the matched channel (stays 0 otherwise) */
+        zoom[0] = attr[0];
+    }
+    ((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_s_autozoom_control)(0, (uintptr_t)zoom);
 
-        val0 = val0 + 4;
-    } while (LIFT_UNLIKELY(val1 != result));
-
-    loc_10 = ctx;
-    val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)tisp_s_autozoom_control)(0, &loc_10);
-
-    return (int32_t)val0;
-
-apical_isp_autozoom_s_attr_isra_280x108:
-    val0 = sv0;
-
+    /* stock @0x5f50: returns s0 (0 here), not the control result */
     return 0;
 }
 
@@ -38993,24 +38952,13 @@ uint32_t ivdc_core_ops_init(uintptr_t ctx, uint32_t value, uint32_t direction)
     uintptr_t *val0 = 0;
     uintptr_t val1 = 0;
 
-    if (LIFT_LIKELY(ctx != 0)) {
-
-        val0 = ctx < -4095;
-
-        /* asm: c404:	50400008 	beqzl	val0,c428 <ivdc_core_ops_init+0x38> */
-
-        value = (uint32_t *)"The parameter is invalid!\n";
-
-        sv0 = *(uint32_t *)((char *)ctx + 212);
-
-        /* asm: c410:	52000005 	beqzl	sv0,c428 <ivdc_core_ops_init+0x38> */
-
-        value = (uint32_t *)"The parameter is invalid!\n";
-        val0 = sv0 < -4095;
-
-        result = 3006267392;
-        if (val0 != 0) { goto ivdc_core_ops_init0x54; }
-
+    /* stock @0xc3f8..0xc41c: NULL / IS_ERR checks of ctx and ctx->+212 (beqzl, openimp #1426) */
+    if (ctx != 0 && ctx < (uintptr_t)-4095) {
+        sv0 = (uintptr_t *)*(uint32_t *)((char *)ctx + 212);
+        if (sv0 != 0 && (uintptr_t)sv0 < (uintptr_t)-4095) {
+            result = (uintptr_t *)3006267392u;
+            goto ivdc_core_ops_init0x54;
+        }
     }
     val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(2, "The parameter is invalid!\n");
 
@@ -39031,9 +38979,9 @@ ivdc_core_ops_init0x54:
     val0 = 0;
     if (val1 == ctx) { goto ivdc_core_ops_init0x11c; }
 
-    val1 = (uintptr_t)&direct_mode;
+    val1 = (uintptr_t)&t23_ivdc_direct_mode;
 
-    val0 = *(uint32_t *)((char *)((char *)&direct_mode));
+    val0 = *(uint32_t *)((char *)((char *)&t23_ivdc_direct_mode));
 
     ctx = val1;
     if (LIFT_LIKELY(val0 == 0)) {
@@ -39060,7 +39008,7 @@ ivdc_core_ops_init0xc0:
     val0 = *(uint32_t *)((char *)val1 + 0);
     val0 = (uintptr_t)val0 & 1;
 
-    direction = *(uint32_t *)((char *)((char *)&direct_mode));
+    direction = *(uint32_t *)((char *)((char *)&t23_ivdc_direct_mode));
     if (LIFT_LIKELY(val0 != 0)) {
 
         *(uint32_t *)((char *)val1 + 112) = value;
@@ -42512,7 +42460,7 @@ static int32_t tx_isp_video_link_destroy_isra_9(uintptr_t isp_dev)
     if (isp->active_link < 0)
         return 0;
 
-    if (direct_mode)
+    if (t23_ivdc_direct_mode)
         isp->active_link = 2;
 
     entry = &table[isp->active_link];
@@ -43466,10 +43414,8 @@ int32_t tisp_channel_start(int32_t channel)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000016804 origin=model_output original=tisp_channel_main_stop */
 static int32_t tisp_channel_main_stop(int32_t channel)
 {
-	/* the first word of the channel's scaler state is the main-channel run flag */
-	int32_t offset = channel * T23_MSCALER_CH_STRIDE;
-
-	*(int32_t *)(offset + (int32_t)&mscaler) = 0;
+	/* stock @0x16818: sb zero at +12, the run byte tisp_channel_start sets (openimp #1398) */
+	*(uint8_t *)(mscaler + channel * T23_MSCALER_CH_STRIDE + T23_MSCALER_CH_RUN_OFF) = 0;
 	return 0;
 }
 
@@ -50185,13 +50131,6 @@ static int32_t tisp_awb_get_frz(uint32_t obj, uintptr_t val)
     return value;
 }
 
-/* First three words of tisp_wb_attr, written by tisp_s_wb_mode. */
-struct t23_wb_mode_attr {
-    uint32_t mode;
-    uint32_t gain_gr;
-    uint32_t gain_gb;
-};
-
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000205f4 origin=fragment_seed original=tisp_s_wb_mode */
 int32_t tisp_s_wb_mode(uint32_t mode, uint32_t gain_gr, uint32_t gain_gb)
 {
@@ -50204,21 +50143,26 @@ int32_t tisp_s_wb_mode(uint32_t mode, uint32_t gain_gr, uint32_t gain_gb)
         { 0x1d4, 0x117 },
         { 0x0f0, 0x178 },
     };
-    struct t23_wb_mode_attr wb = { mode, gain_gr, gain_gb };
+    uint32_t *wb = (uint32_t *)(void *)tisp_wb_attr;
 
+    /* stock @0x205f4 jump table (openimp #1398): mode 0 stores only the mode, 1 and 9 the caller's gains,
+     * 2..8 the presets; mode >= 10 is refused without touching tisp_wb_attr; awb_moa = 1 on every path */
     if (mode >= 10U) {
         isp_printf(2, "%s:%d::Can not support this mode!!!\n",
                    "tisp_s_wb_mode", 1367);
-        return 0;
+    } else {
+        wb[0] = mode;
+        if (mode == 1U || mode == 9U) {
+            wb[1] = gain_gr;
+            wb[2] = gain_gb;
+        } else if (mode >= 2U) {
+            wb[1] = presets[mode - 2U][0];
+            wb[2] = presets[mode - 2U][1];
+        }
+        ACCESS_ONCE(regtrace_t23_source_wb_mode_rg) = wb[1];
+        ACCESS_ONCE(regtrace_t23_source_wb_mode_bg) = wb[2];
+        ACCESS_ONCE(regtrace_t23_source_wb_mode) = mode;
     }
-    if (mode >= 2U && mode <= 8U) {
-        wb.gain_gr = presets[mode - 2U][0];
-        wb.gain_gb = presets[mode - 2U][1];
-    }
-    memcpy(tisp_wb_attr, &wb, sizeof(wb));
-    ACCESS_ONCE(regtrace_t23_source_wb_mode_rg) = wb.gain_gr;
-    ACCESS_ONCE(regtrace_t23_source_wb_mode_bg) = wb.gain_gb;
-    ACCESS_ONCE(regtrace_t23_source_wb_mode) = mode;
     ACCESS_ONCE(awb_moa) = 1U;
 
     return 0;
@@ -50680,32 +50624,34 @@ int32_t tisp_lsc_lut_valid_judge(uint32_t height, uint32_t width,
         if (mesh_width == supported_mesh_sizes[i])
             width_valid = true;
     }
-    if (!height_valid || !width_valid || !stride) {
+    /* stock @0x212c0..0x212ec: one of the two cell sizes in the list is enough, no stride check; status -1 on
+     * every error path (@0x213a4, openimp #1398).  Beyond vendor (user OK 2026-12-13): a zero cell size is refused,
+     * the vendor divides by it. */
+    if ((!height_valid && !width_valid) || !mesh_height || !mesh_width) {
         isp_printf(1,
                    "\n---- [func:%s] LSC mesh size is error ----\n",
                    "tisp_lsc_lut_valid_judge");
-        return -EINVAL;
+        return -1;
     }
 
-    rows = height / mesh_height + 1U;
-    if (height % mesh_height)
-        rows++;
-    cols = width / mesh_width + 1U;
-    if (width % mesh_width)
-        cols++;
-    cols_padded = cols + (cols & 1U);
+    /* stock @0x212f4..0x2134c: u16 quotients / counts (andi 0xffff) */
+    rows = ((height / mesh_height) & 0xffffU) + ((height % mesh_height) & 0xffffU ? 2U : 1U);
+    rows &= 0xffffU;
+    cols = ((width / mesh_width) & 0xffffU) + ((width % mesh_width) & 0xffffU ? 2U : 1U);
+    cols &= 0xffffU;
+    cols_padded = (cols + (cols & 1U)) & 0xffffU;
 
     if (cols_padded != stride * 2U) {
         isp_printf(1,
                    "\n---- [func:%s] LSC mesh line offset is error ----\n",
                    "tisp_lsc_lut_valid_judge");
-        return -EINVAL;
+        return -1;
     }
-    if (rows * stride >= 1153U) {
+    if (((rows * stride) & 0xffffU) >= 1153U) {
         isp_printf(1,
                    "\n---- [func:%s] LSC mesh lut size is error ----\n",
                    "tisp_lsc_lut_valid_judge");
-        return -EINVAL;
+        return -1;
     }
     return 1;
 
@@ -52601,19 +52547,20 @@ int32_t tiziano_bcsh_Toffset_RGBYUV(int32_t *out, int32_t *matrix, int32_t *rgb)
 			(int32_t)(-(uint32_t)value) : value;
 	}
 
+	/* stock @0x255a8..0x2570c: fix_point_mult2_32(16, |m|, |rgb| << 6) per term (openimp #1399) */
 	for (channel = 0; channel < 3; channel++) {
 		int base = channel * 3;
 
 		result =
 			rgb_sign_mag[0] * matrix_sign_mag[(base + 0) * 2] *
-			regtrace_t23_bcsh_fixmul(matrix_sign_mag[(base + 0) * 2 + 1],
-						 rgb_sign_mag[1], 10) +
+			fix_point_mult2_32(16, matrix_sign_mag[(base + 0) * 2 + 1],
+					   (int32_t)((uint32_t)rgb_sign_mag[1] << 6)) +
 			rgb_sign_mag[2] * matrix_sign_mag[(base + 1) * 2] *
-			regtrace_t23_bcsh_fixmul(matrix_sign_mag[(base + 1) * 2 + 1],
-						 rgb_sign_mag[3], 10) +
+			fix_point_mult2_32(16, matrix_sign_mag[(base + 1) * 2 + 1],
+					   (int32_t)((uint32_t)rgb_sign_mag[3] << 6)) +
 			rgb_sign_mag[4] * matrix_sign_mag[(base + 2) * 2] *
-			regtrace_t23_bcsh_fixmul(matrix_sign_mag[(base + 2) * 2 + 1],
-						 rgb_sign_mag[5], 10);
+			fix_point_mult2_32(16, matrix_sign_mag[(base + 2) * 2 + 1],
+					   (int32_t)((uint32_t)rgb_sign_mag[5] << 6));
 		out[channel] = regtrace_t23_bcsh_shift6(result);
 	}
 	return out[2];
@@ -53483,7 +53430,8 @@ int32_t tisp_dpc_s_par_cfg(void)
 	uint32_t irq_mask;
 	unsigned int i;
 
-	if (cfg[4] >= 10U)
+	/* stock @0x2815c / 0x28208: signed slti / slt on the count (openimp #1397) */
+	if ((int32_t)cfg[4] >= 10)
 		cfg[4] = 9U;
 	system_reg_write(0x2800U,
 		cfg[0] | cfg[2] << 8 | cfg[3] << 12 | cfg[4] << 16);
@@ -53491,7 +53439,7 @@ int32_t tisp_dpc_s_par_cfg(void)
 	irq_mask = system_reg_read(0x30U);
 	system_reg_write(0x30U, irq_mask & ~BIT(4));
 	if (cfg[0] == 1U) {
-		for (i = 0; i < cfg[4]; i++)
+		for (i = 0; (int32_t)i < (int32_t)cfg[4]; i++)
 			system_reg_write(0x20000U + i * 4U,
 				m1_static[i] | m3_static[i] << 12);
 		system_reg_write(0x30U, irq_mask);
@@ -53507,9 +53455,10 @@ int32_t tisp_dpc_d_m1_par_cfg(void)
 
 	system_reg_write(0x2838U,
 		dpc_d_m1_dthres_intp << 16 | dpc_d_m1_fthres_intp);
+	/* stock @0x282c8..0x282d4: no 16-bit mask on the low half (openimp #1397) */
 	system_reg_write(0x281cU,
 		(dpc_d_m1_dthres_intp - margin) << 16 |
-		((dpc_d_m1_fthres_intp - margin) & 0xffffU));
+		(dpc_d_m1_fthres_intp - margin));
 	return 0;
 }
 
@@ -58986,14 +58935,15 @@ int32_t tiziano_set_parameter_clm(void)
                 (int32_t)(uintptr_t)tiziano_clm_h_reg);
     system_reg_write_clm(1, 0x6804, (int32_t)tiziano_clm_lut_shift);
 
-    for (i = 0; i < sizeof(tiziano_clm_h_reg) / sizeof(*h_reg); ++i) {
-        uint32_t offset = i * sizeof(*h_reg);
-
-        system_reg_write(0x60000U + offset, h_reg[i]);
-        system_reg_write(0x68000U + offset, h_reg[i]);
-        system_reg_write(0x70000U + offset, s_reg[i]);
-        system_reg_write(0x78000U + offset, s_reg[i]);
-    }
+    /* stock @0x3b0f8..0x3b1a0: four passes of 420 words each, 0x60000 / 0x68000 = h, 0x70000 / 0x78000 = s (openimp #1397) */
+    for (i = 0; i < sizeof(tiziano_clm_h_reg) / sizeof(*h_reg); ++i)
+        system_reg_write(0x60000U + i * 4U, h_reg[i]);
+    for (i = 0; i < sizeof(tiziano_clm_h_reg) / sizeof(*h_reg); ++i)
+        system_reg_write(0x68000U + i * 4U, h_reg[i]);
+    for (i = 0; i < sizeof(tiziano_clm_s_reg) / sizeof(*s_reg); ++i)
+        system_reg_write(0x70000U + i * 4U, s_reg[i]);
+    for (i = 0; i < sizeof(tiziano_clm_s_reg) / sizeof(*s_reg); ++i)
+        system_reg_write(0x78000U + i * 4U, s_reg[i]);
 
     return 0;
 }
@@ -62050,14 +62000,16 @@ int32_t tisp_y_sp_uu_w_b_wei_cfg(void)
 {
     unsigned int i;
 
-    for (i = 0; i < 4U; ++i) {
+    /* stock @0x41e58: all four uu words, then w, then b (openimp #1397) */
+    for (i = 0; i < 4U; ++i)
         system_reg_write(0x7038U + i * 4U,
                          regtrace_t23_sharpen_pack8(y_sp_uu_np_array, i * 4U));
+    for (i = 0; i < 4U; ++i)
         system_reg_write(0x7048U + i * 4U,
                          regtrace_t23_sharpen_pack8(y_sp_w_wei_np_array, i * 4U));
+    for (i = 0; i < 4U; ++i)
         system_reg_write(0x7058U + i * 4U,
                          regtrace_t23_sharpen_pack8(y_sp_b_wei_np_array, i * 4U));
-    }
     return 0;
 }
 
@@ -80046,9 +79998,9 @@ int32_t tisp_s_draw_block_attr(uint32_t ctx, uintptr_t value)
             goto tisp_s_draw_block_attr0x1c0;
 
         }
-        /* asm: 67e98:	54c0002f 	bnezl	direction,67f58 <tisp_s_draw_block_attr+0x1c4> */
-
-        ctx = *(uint8_t *)((char *)value + 0);
+        /* stock @0x67e98 bnezl (openimp #1426): modes other than 0/1/2 only set the enable bit */
+        if (direction != 0)
+            goto tisp_s_draw_block_attr0x1c0;
 
     }
     direction = *(uint8_t *)((char *)value + 22);
