@@ -134,6 +134,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 ## 2026-12-12: T40 unreachable lifted functions removed, batch 2 (openimp #539)
 
+- Merged onto next: guards of removed dead functions updated (t40_hardcoded_anchor_check lce/ydns/ysp entries, crosssdk X3 defog_count_weight35abc, t40_wdr_minmax_1302_check dropped with tisp_wdr_min/max/absfun, lifted_ptr_scale expect-clean list). The DeepSeek de-lifts of dead tisp_dpc_ref_reg_cfg / tisp_lce_main_interrupt_static / tiziano_adr_hardpars_ctl on next went with the removal.
 - T40: 154 more lifted functions that no build variant reaches (-fno-inline reference graphs, default and all-options) are removed from `driver/t40/tx_isp_t40_recovered.c` (-14024 lines). Batch 1 had kept every dead function whose name appears in a multi-line comment of kept code; those comments do not hold code. The 70 class-b functions of #1384 (vendor caller live in ours) stay for their per-row check. `csi_cmd_buf` is marked used (its only user takes it by `la`).
   - Pinned + normalised compare, default and all-options: 156 ONLYOLD, 0 new undefined symbols; 5 functions DIFF only by IPA / partial-inlining decisions (0 DIFF with -fno-inline -fno-ipa-cp -fno-partial-inlining -fno-ipa-sra -fno-ipa-icf).
   - Size (Kbuild flags, tx_isp_t40_recovered.o): text 706164 -> 652376, bss 526752 -> 427312 (vendor ko text 551729).

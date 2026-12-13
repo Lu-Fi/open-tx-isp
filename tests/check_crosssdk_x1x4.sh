@@ -3,7 +3,7 @@
 # Host test of the cross-SDK guards, run on the real source text of the driver functions:
 #   X1 T40 tisp_code_destroy_tuning_node: no device_destroy/class_destroy when cls == NULL
 #   X2 T40 tisp_wdr_interplate: x1 == x0 returns y0 (no SIGFPE); other inputs = vendor arithmetic
-#   X3 T40 defog_count_weight35abc: one NULL of the 13 allocations frees the rest and returns -1
+#   X3 T40 defog_count_weight35abc: one NULL of the 13 allocations frees the rest and returns -1 (removed: dead on T40, openimp #539)
 #   X4 T23 tisp_msca_init: a failed allocation frees the earlier blocks and returns -ENOMEM
 # --mutate removes each guard from the extracted text and requires the matching case to FAIL.
 d=$(dirname "$0")/../driver
@@ -70,34 +70,6 @@ int main(void) {
 EOC
 }
 check x2 '/if (dx == 0)/{N;d}'
-# ---- X3: the guard block of defog_count_weight35abc (13 allocation results) ----
-fn "$d/t40/tx_isp_t40_recovered.c" '^int64_t defog_count_weight35abc[(]' | awk '/BEYOND VENDOR [(]openimp #1044/{p=1} p{print} p&&/return -1;/{getline; print; exit}' > "$t/x3.fn"
-build_x3() { cat > "$t/x3.c" <<EOC
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-static int freed[16], nfree; static void *ptrs[13];
-static void private_kfree(void *p) { if (p) { int i; for (i = 0; i < 13; i++) if (ptrs[i] == p) freed[i]++; nfree++; } }
-static int64_t g(int nullidx) {
-  static char blk[13][8]; int i; uintptr_t v[13];
-  uintptr_t s8, s7, s6, s5, s4, s3, local_140, local_144, local_148, local_14c, local_150, local_154, s2;
-  for (i = 0; i < 13; i++) { v[i] = (uintptr_t)blk[i]; ptrs[i] = blk[i]; if (i == nullidx) v[i] = 0; }
-  s8=v[0]; s7=v[1]; s6=v[2]; s5=v[3]; s4=v[4]; s3=v[5]; local_140=v[6]; local_144=v[7]; local_148=v[8]; local_14c=v[9]; local_150=v[10]; local_154=v[11]; s2=v[12];
-  #include "$1"
-  return 1;   /* guard passed: normal path continues */
-}
-int main(void) {
-  int i, k;
-  if (g(-1) != 1 || nfree) return 1;             /* all allocated: falls through, nothing freed */
-  for (k = 0; k < 13; k++) {
-    for (i = 0; i < 13; i++) freed[i] = 0; nfree = 0;
-    if (g(k) != -1) return 2;
-    for (i = 0; i < 13; i++) if (freed[i] != (i != k)) return 3;   /* every non-NULL block freed once */
-  }
-  return 0; }
-EOC
-}
-check x3 's/if (!s8 ||/if (0 ||/'
 # ---- X4 ----
 fn "$d/t23/tx_isp_t23_core.c" '^static int32_t tisp_msca_init[(]' > "$t/x4.fn"
 build_x4() { cat > "$t/x4.c" <<EOC
