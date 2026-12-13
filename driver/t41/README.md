@@ -1209,8 +1209,21 @@ ISP-device ioctls (all follow the 1.2.5 `tx_isp_unlocked_ioctl`,
   write (vendor: NULL dereference). Needs the `tisp_wdr_paixu` rewrite of
   #1407 (claude/1407-wdr-1213) for vendor results. Not device-tested (no
   T41 camera runs a WDR mode yet). WDR on T41 is still not safe with
-  `t41_safe_tuning_events=0`: the lifted `Tiziano_wdr_deghost_fpga` uses the
-  channel number as a pointer (openimp #1427).
+  `t41_safe_tuning_events=0` until openimp #1432 (below).
+- **WDR deghost (openimp #1427, 2026-12-13).** `Tiziano_wdr_deghost_fpga`
+  (stock a7149dfe 0x39e74) and its helpers `tisp_wdr_degweight_ev` /
+  `tisp_wdr_getVar` are readable C of the vendor functions in
+  `tx_isp_t41_wdr_deghost.h` (the old lift used the channel number as a
+  pointer: NULL+0x14 oops on WDR with deghost). Oracle-proven, not
+  bit-exact: `tests/t41_wdr_deghost_1427_oracle.sh` (Unicorn, 2400 cases,
+  827/827 vendor instructions incl. the helpers) and
+  `tests/t41_wdr_deghost_1427.sh --mutate` (host, 2000 frozen vendor
+  results, 10 mutants). Beyond vendor (user OK 2026-12-13): a failed
+  kmalloc frees all buffers and keeps the last frame's curves (vendor: NULL
+  dereference). Event 13 stays suppressed by default: the fusion's
+  `tisp_tmo_timeratio_curve_adjust` (still a lift), `tisp_tmo_ev_interp`
+  and `tisp_wdr_params_hard_refresh` are not vendor-proven yet (#1432).
+  Not device-tested.
 - **Device run 2026-10-12 (reload-fix module, 50 reload cycles, heap_watch=1
   heap_decoys=32).** No oops, no open framechan fds before any rmmod, snapshot
   200 after every cycle, `proc_watch_hits` and `heap_watch_hits` stayed 0. In 10
