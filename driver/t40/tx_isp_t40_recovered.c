@@ -10,6 +10,7 @@
 #include "../include/tx_isp/tx_isp_subdev_abi.h"
 #include "../include/tx_isp/tx_isp_tuning_abi.h"
 #include "../include/tx_isp/tx_isp_lift_hint.h"
+#include "../include/tx_isp/tx_isp_lift_div.h"
 #include "tx_isp_t40_subdev.h"
 #define TX_LS_STORAGE
 #include "tx_isp_t40_load_stats.h"
@@ -31059,7 +31060,7 @@ tx_isp_vic_start0x374:
 
         v1 = 8000;
 
-        /* asm: 1f3c:	0043001a 	div	zero,v0,v1 */
+        LIFT_SET(v1, LIFT_DIV_LO(v0, v1)); /* #1407: vendor 0x1fcc div v0,v1; 0x1fdc mflo v1 */
 
         a1 = *(uint32_t *)((char *)s0 + 232);
         a0 = s1 + 916;
@@ -31067,7 +31068,7 @@ tx_isp_vic_start0x374:
         *(uint32_t *)((char *)a0 + 0) = v1;
         v1 = 16000;
 
-        /* asm: 1f58:	0043001a 	div	zero,v0,v1 */
+        LIFT_SET(v0, LIFT_DIV_LO(v0, v1)); /* #1407: vendor 0x1fe8 div v0,v1; 0x1ff8 mflo v0 */
 
         a0 = *(uint32_t *)((char *)s0 + 232);
         v1 = s1 + 920;
@@ -33568,7 +33569,7 @@ vic_mdma_irq_function10x404:
     a1 = v0 + 1;
     v0 = 5;
 
-    /* asm: 4794:	00a2001b 	divu	zero,a1,v0 */
+    LIFT_SET(v0, LIFT_DIVU_HI(a1, v0)); /* #1407: vendor 0x4824 divu a1,v0; 0x482c mfhi v0 */
 
     a0 = a0 + (uintptr_t)t1;
 
@@ -33643,7 +33644,7 @@ vic_mdma_irq_function10x530:
     a1 = v0 + 1;
     v0 = 5;
 
-    /* asm: 489c:	00a2001b 	divu	zero,a1,v0 */
+    LIFT_SET(v0, LIFT_DIVU_HI(a1, v0)); /* #1407: vendor 0x492c divu a1,v0; 0x4934 mfhi v0 */
 
     a0 = a0 + (uintptr_t)t3;
 
@@ -33979,7 +33980,7 @@ vic_mdma_irq_function20x410:
     a3 = a1 + (uintptr_t)t2;
     a1 = a1 + 1;
 
-    /* asm: 4d30:	00a2001b 	divu	zero,a1,v0 */
+    LIFT_SET(v0, LIFT_DIVU_HI(a1, v0)); /* #1407: vendor 0x4dc0 divu a1,v0; 0x4dd8 mfhi v0 */
 
     t1 = *(uint32_t *)((char *)s7 + 232);
     a3 = (uintptr_t)a3 << 2;
@@ -34054,7 +34055,7 @@ vic_mdma_irq_function20x540:
     a3 = a1 + (uintptr_t)t3;
     a1 = a1 + 1;
 
-    /* asm: 4e3c:	00a2001b 	divu	zero,a1,v0 */
+    LIFT_SET(v0, LIFT_DIVU_HI(a1, v0)); /* #1407: vendor 0x4ecc divu a1,v0; 0x4ee4 mfhi v0 */
 
     t1 = *(uint32_t *)((char *)s7 + 232);
     a3 = (uintptr_t)a3 << 2;
@@ -49537,7 +49538,7 @@ tx_isp_unlocked_ioctl0x1c70:
         v0 = *(uint16_t *)((char *)((char *)&isp_dual_buf));
         s0 = (uintptr_t)s0 * (uintptr_t)v0;
         v0 = *(uint16_t *)((char *)s4 + 2);
-        /* asm: 140a4:	0202001b 	divu	zero,s0,v0 */
+        LIFT_SET(s0, LIFT_DIVU_LO(s0, v0)); /* #1407: vendor 0x14134 divu s0,v0; 0x1413c mflo s0 */
         v0 = (*__p_28);
         a1 = (*__p_24);
         if (LIFT_LIKELY(s0 != v0)) {
@@ -49692,8 +49693,8 @@ tx_isp_unlocked_ioctl0x2160:
     a0 = *(uint16_t *)((char *)((char *)&isp_dual_buf));
     v1 = *(uint16_t *)((char *)v1 + 2);
     v0 = (uintptr_t)v0 * a0;
-    /* asm: 144bc:	0043001b 	divu	zero,v0,v1 */
-    /* asm: 144c0:	00001012 	mflo	v0 */
+    LIFT_SET(v0, LIFT_DIVU_LO(v0, v1)); /* #1407: vendor 0x1454c divu v0,v1; 0x14550 mflo v0 */
+
 tx_isp_unlocked_ioctl0x21bc:
     (*__p_28) = v0;
 tx_isp_unlocked_ioctl0x21c0:
@@ -49733,7 +49734,7 @@ tx_isp_unlocked_ioctl0x2218:
     a0 = a0 * (uintptr_t)v0;
     a1 = *(uint32_t *)((char *)a2 + 472);
     a2 = *(uint32_t *)((char *)a2 + 476);
-    /* asm: 14590:	0087001b 	divu	zero,a0,a3 */
+    LIFT_SET(a0, LIFT_DIVU_LO(a0, a3)); /* #1407: vendor 0x14620 divu a0,a3; 0x14624 mflo a0 */
     a1 = a1 * a2;
     v1 = a1 * (uintptr_t)t1;
     a1 = a1 >> 5;
@@ -49742,8 +49743,8 @@ tx_isp_unlocked_ioctl0x2218:
     v1 = (uintptr_t *)((uintptr_t)v1 + (uintptr_t)a1);  /* byte addu (OEM), not typed-pointer scale (#145) */
     v1 = (uintptr_t)v1 & t0;
     v0 = (uintptr_t)v1 * (uintptr_t)v0;
-    /* asm: 145b8:	0047001b 	divu	zero,v0,a3 */
-    /* asm: 145bc:	00001012 	mflo	v0 */
+    LIFT_SET(v0, LIFT_DIVU_LO(v0, a3)); /* #1407: vendor 0x14648 divu v0,a3; 0x1464c mflo v0 */
+
     v0 = (uintptr_t *)((uintptr_t)v0 + (uintptr_t)a0);  /* byte addu (OEM), not typed-pointer scale (#145) */
     goto tx_isp_unlocked_ioctl0x21bc;
 tx_isp_unlocked_ioctl0x22c0:
@@ -56093,8 +56094,8 @@ tisp_ae_set_hardware_param0x2e0:
     a1 = a1 << 1;
     a3 = 3;
 
-    /* asm: 23a90:	00a7001a 	div	zero,a1,a3 */
-    a1 /= 3U; /* OEM 1.3.1 0x23000/0x23008: div + mflo. */
+    /* vendor asm, translated (#1407 checked): 23a90:	00a7001a 	div	zero,a1,a3 */
+    LIFT_SET(a1, LIFT_DIV_LO(a1, a3)); /* #1407: vendor 0x23b20 div a1,a3 (signed); 0x23b28 mflo a1 */
 
     v1 = (uintptr_t)a2 | (uintptr_t)v1;
     a1 = a1 << 8;
@@ -73666,7 +73667,7 @@ tisp_gamma_interp_by_ev0x88:
     v1 = a1 + (uintptr_t)v1;
     v1 = (uintptr_t)a0 ? (uintptr_t)v1 / (uintptr_t)a0 : 0;   /* T40-DIV-RESTORE: OEM 0x48b78 divu zero,v1,a0 ; mflo v1 - the lift dropped the division, so the blended gamma weight was written unscaled (heap corruption via the gamma LUT writers, N6/MT85) */
 
-    /* asm: 48878:	0064001b 	divu	zero,v1,a0 */
+    /* vendor asm, translated (#1407 checked): 48878:	0064001b 	divu	zero,v1,a0 */
 
     goto tisp_gamma_interp_by_ev0x60;
 
@@ -90997,7 +90998,7 @@ tisp_bcsh_Tccm_RGBYUV0x2d8:
     s1 = s1 - 60;
     s4 = (uintptr_t)s1 << 15;
 
-    /* asm: 6a2b8:	0282001b 	divu	zero,s4,v0 */
+    LIFT_SET(s4, LIFT_DIVU_LO(s4, v0)); /* #1407: vendor 0x6a348 divu s4,v0; 0x6a354 mflo s4 */
 
     v1 = 65536;
     s7 = 1;
@@ -91005,9 +91006,9 @@ tisp_bcsh_Tccm_RGBYUV0x2d8:
     v1 = 56756;
     s1 = (uintptr_t)s1 * (uintptr_t)v1;
 
-    /* asm: 6a2d4:	0222001b 	divu	zero,s1,v0 */
+    LIFT_SET(s1, LIFT_DIVU_LO(s1, v0)); /* #1407: vendor 0x6a364 divu s1,v0; 0x6a368 mflo s1 */
 
-    /* asm: 6a2d8:	00008812 	mflo	s1 */
+
 
 tisp_bcsh_Tccm_RGBYUV0x4f8:
     s6 = (uintptr_t)&local_10;
@@ -91031,7 +91032,7 @@ tisp_bcsh_Tccm_RGBYUV0x51c:
     v0 = v0 + 8;
     if (s5 != s8) { goto tisp_bcsh_Tccm_RGBYUV0x50c; }
 
-    /* asm: 6a310:	00171023 	negu	v0,s7 */
+    LIFT_SET(v0, -(uint32_t)s7); /* #1407: vendor 0x6a3a0 negu v0,s7 */
 
     t0 = s3;
 
@@ -91061,10 +91062,8 @@ tisp_bcsh_Tccm_RGBYUV0x554:
 tisp_bcsh_Tccm_RGBYUV0x568:
     v0 = *(uint32_t *)((char *)s2 + 0);
 
-    if (v0 < 0) { goto tisp_bcsh_Tccm_RGBYUV0x6e0; }
-
-    v0 = (uintptr_t *)((uintptr_t)v0 >> 6);
-
+    if ((int32_t)v0 < 0) { goto tisp_bcsh_Tccm_RGBYUV0x6e0; } /* #1407: vendor 0x6a3e0 bltz (signed) */
+    LIFT_SET(v0, (int32_t)v0 >> 6); /* vendor 0x6a3e8 sra */
 tisp_bcsh_Tccm_RGBYUV0x578:
     *(uint32_t *)((char *)s2 + 0) = v0;
     s2 = s2 + 4;
@@ -91096,7 +91095,7 @@ tisp_bcsh_Tccm_RGBYUV0x5dc:
     goto tisp_bcsh_Tccm_RGBYUV0x2d8;
 
 tisp_bcsh_Tccm_RGBYUV0x5ec:
-    /* asm: 6a3d0:	0282001b 	divu	zero,s4,v0 */
+    LIFT_SET(s4, LIFT_DIVU_LO(s4, v0)); /* #1407: vendor 0x6a460 divu s4,v0; 0x6a46c mflo s4 */
 
     v1 = 32768;
     s7 = -1;
@@ -91104,9 +91103,9 @@ tisp_bcsh_Tccm_RGBYUV0x5ec:
     v1 = 56756;
     s1 = (uintptr_t)s1 * (uintptr_t)v1;
 
-    /* asm: 6a3ec:	0222001b 	divu	zero,s1,v0 */
+    LIFT_SET(s1, LIFT_DIVU_LO(s1, v0)); /* #1407: vendor 0x6a47c divu s1,v0; 0x6a480 mflo s1 */
 
-    /* asm: 6a3f0:	00008812 	mflo	s1 */
+
 
     s1 = (uintptr_t)v1 - (uintptr_t)s1;
     goto tisp_bcsh_Tccm_RGBYUV0x4f8;
@@ -91171,10 +91170,10 @@ tisp_bcsh_Tccm_RGBYUV0x68c:
     goto tisp_bcsh_Tccm_RGBYUV0x680;
 
 tisp_bcsh_Tccm_RGBYUV0x6e0:
-    /* asm: 6a4c4:	00021023 	negu	v0,v0 */
-
-    v0 = (uintptr_t *)((uintptr_t)v0 >> 6);
-
+    /* #1407: vendor 0x6a554..0x6a560 negu; sra 6; negu (delay slot): round toward zero */
+    LIFT_SET(v0, -(uint32_t)v0);
+    LIFT_SET(v0, (int32_t)v0 >> 6);
+    LIFT_SET(v0, -(uint32_t)v0);
     goto tisp_bcsh_Tccm_RGBYUV0x578;
 
     return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
@@ -103343,7 +103342,7 @@ ispcore_interrupt_service_routine0x24c:
     v0 = *(uint8_t *)((char *)v0 + 209);
     s6 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
 
-    /* asm: 7b75c:	0044001b 	divu	zero,v0,a0 */
+    /* vendor asm, translated (#1407 checked): 7b75c:	0044001b 	divu	zero,v0,a0 */
     /* T40-ISR-FIFO-DIV: divu v0,a0 (testimage 0x7c17c): mfhi -> local_48, mflo -> local_44 */
     v1 = a0 ? (uintptr_t)v0 / (uintptr_t)a0 : 0;
     v0 = a0 ? (uintptr_t)v0 % (uintptr_t)a0 : 0;
@@ -103498,7 +103497,7 @@ ispcore_interrupt_service_routine0x5a0:
             a0 = 3;
             v1 = *(uint8_t *)((char *)s4 + 428);
 
-            /* asm: 7b8d4:	02e4001b 	divu	zero,s7,a0 */
+            /* vendor asm, translated (#1407 checked): 7b8d4:	02e4001b 	divu	zero,s7,a0 */
             /* T40-ISR-FIFO-DIV: divu s7,a0 (testimage 0x7c2f4): mfhi s5 -> local_44, mflo s7 */
             s5 = a0 ? (uintptr_t)s7 % (uintptr_t)a0 : 0;
             s7 = a0 ? (uintptr_t)s7 / (uintptr_t)a0 : 0;
@@ -103645,7 +103644,7 @@ ispcore_interrupt_service_routine0x77c:
     a0 = 3;
     s5 = (uintptr_t)&Tzn_Msca_addr_fifo_read;
 
-    /* asm: 7bab4:	0044001b 	divu	zero,v0,a0 */
+    /* vendor asm, translated (#1407 checked): 7bab4:	0044001b 	divu	zero,v0,a0 */
     /* T40-ISR-FIFO-DIV: divu v0,a0 (testimage 0x7c4d4): mfhi -> local_48, mflo -> local_44 */
     v1 = a0 ? (uintptr_t)v0 / (uintptr_t)a0 : 0;
     v0 = a0 ? (uintptr_t)v0 % (uintptr_t)a0 : 0;
@@ -103772,7 +103771,7 @@ ispcore_interrupt_service_routine0x8ec:
             a1 = 3;
             v1 = *(uint8_t *)((char *)s4 + 1076);
 
-            /* asm: 7bc20:	02e5001b 	divu	zero,s7,a1 */
+            /* vendor asm, translated (#1407 checked): 7bc20:	02e5001b 	divu	zero,s7,a1 */
             /* T40-ISR-FIFO-DIV: divu s7,a1 (testimage 0x7c640): mfhi s5 -> local_40, mflo s7 */
             s5 = a1 ? (uintptr_t)s7 % (uintptr_t)a1 : 0;
             s7 = a1 ? (uintptr_t)s7 / (uintptr_t)a1 : 0;

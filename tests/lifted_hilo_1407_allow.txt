@@ -1,0 +1,57 @@
+# openimp #1407 allow-list: "<soc> <function> <max asm HI/LO comments> <reason>" (see check_lifted_hilo_1407.py)
+# dead = no caller in any build variant (live.py on -ffunction-sections -fno-inline objects, default + all options):
+#   removal batches delete them; pending = live, open work (#1407 follow-up)
+t40 Tisp_lce_soft 4 dead
+t40 Tiziano_adr_fpga 51 pending: lifted ADR, only with t40_adr_on=0 (default C ADR tx_isp_t40_adr.h)
+t40 Tiziano_wdr_deghost_fpga 13 dead
+t40 Tiziano_wdr_fusion_fpga 84 dead
+t40 defog_count_weight35abc 3 dead
+t40 func_map_y_filter_sp 9 pending: callee of the lifted Tiziano_adr_fpga only
+t40 isp_vic_cmd_set 1 dead
+t40 lce_hist_filter_and_judge 5 dead
+t40 lce_hist_method 9 dead
+t40 lce_light_lock_adjust_hist 2 dead
+t40 lce_self_light_correct 5 dead
+t40 tisp_ae_main_mean_update 2 dead
+t40 tisp_ae_sec_mean_update 2 dead
+t40 tisp_af_params_refresh 2 dead
+t40 tisp_defog_img_filter25 2 dead
+t40 tisp_defog_img_filter9 3 dead
+t40 tisp_defog_init 6 dead
+t40 tisp_defog_max_filter 1 dead
+t40 tisp_s_dpc_ratio 2 dead
+t40 tisp_s_drc_ratio 26 dead
+t40 tisp_wdr_degweight_ev 4 dead
+t40 tisp_wdr_get_lum_s 4 dead
+t40 tisp_wdr_main_init 2 dead
+t40 tisp_wdr_softout_reg_refresh 1 dead
+t41 Tiziano_defog_soft 12 dead
+t41 Tiziano_wdr_fusion_fpga 64 pending: WDR fusion (WDR mode only)
+t41 defog_wei_interpcot 1 dead
+t41 frame_chan_event_legacy 2 not built (not in the object)
+t41 ispint_adr_64 3 dead
+t41 lce_hist_filter_and_judge 5 dead
+t41 lce_hist_method 9 dead
+t41 tisp_ae_api_get_scene_luma 2 dead
+t41 tisp_af_alogrithm 1 dead
+t41 tisp_awb_ct_detect 78 dead
+t41 tisp_awb_ev_update_Ywgt 12 dead
+t41 tisp_awb_get_statistics 1 dead
+t41 tisp_awb_long_alogrithm 54 dead
+t41 tisp_awb_long_par_update 17 dead
+t41 tisp_bcsh_H_adjust 9 dead
+t41 tisp_ccm_interp_by_ct 6 dead
+t41 tisp_ccm_interp_by_ev 2 dead
+t41 tisp_csccr_api_set 2 dead
+t41 tisp_defog_img_filter25 2 dead
+t41 tisp_defog_img_filter9 3 dead
+t41 tisp_defog_strength_itp 1 dead
+t41 tisp_lce_get_show_data 16 dead
+t41 tisp_msca_curve_calc 12 dead
+t41 tisp_msca_init_chx_cfg 16 dead
+t41 tisp_msca_normalized 3 dead
+t41 tisp_msca_para_calc 34 dead
+t41 tisp_msca_set_line 12 dead
+t41 tisp_s_dpc_ratio 4 dead
+t41 tisp_s_drc_ratio 13 dead
+t41 tisp_set_scaler_level_control_set 13 dead
