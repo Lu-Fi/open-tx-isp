@@ -6,6 +6,9 @@
 # This guard keeps them out: none of the names below may be defined or called
 # in driver/t41/*.c / *.h (comments do not count).  With T41_RECOVERED_O and
 # NM set, the symbols must not be in the built object either.
+#  #1414: the OEM tuning cluster left after #1410: tx_isp_core_ops_s_ctrl and
+#         the tx_isp_*_g_* / *_s_* isra helpers (no caller; /dev/isp-m0 runs
+#         the typed handlers of isp_core_tunning_unlocked_ioctl).
 #  #1415: the lifted vendor AWB colour-temperature chain behind
 #         tisp_awb_long_alogrithm (the native AWB is the only path since
 #         openimp #1362); ISPAWBInterpolation2 ignored stack args 4..6 there.
@@ -18,7 +21,16 @@ f=$d/tx_isp_t41_recovered.c
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 DEAD='tisp_awb_long_alogrithm tisp_awb_ct_detect Tiziano_Awb_Ct_Detect_GrayWorld
  Tiziano_Awb_Ct_Detect_GrayWorld_mode Tiziano_Awb_Ct_Cal ISPAWBInterpolation1
- ISPAWBInterpolation2 func_zone_ct_weight'
+ ISPAWBInterpolation2 func_zone_ct_weight
+ tx_isp_ae_expoinfo_g_attr_isra_55 tx_isp_ae_expoinfo_s_attr_isra_20 tx_isp_ae_g_at_list_isra_70
+ tx_isp_ae_g_ev_list_isra_69 tx_isp_ae_g_explist_isra_63 tx_isp_ae_s_explist_isra_24
+ tx_isp_ae_weight_g_attr_isra_58 tx_isp_ae_weight_s_attr_isra_21 tx_isp_af_weight_g_attr_isra_49
+ tx_isp_af_weight_s_attr_isra_16 tx_isp_ai_g_ratio_table_isra_75 tx_isp_awb_attr_g_attr_isra_51
+ tx_isp_awb_weight_g_attr_isra_50 tx_isp_awb_weight_s_attr_isra_17 tx_isp_core_ops_s_ctrl
+ tx_isp_gamma_g_attr_isra_42 tx_isp_gamma_s_attr_isra_9 tx_isp_get_ae_algo_handle_isra_21
+ tx_isp_module_ratio_g_attr_isra_60 tx_isp_module_ratio_s_attr_isra_10
+ tx_isp_set_ae_algo_open_isra_23 tx_isp_set_default_bin_path_isra_16 tx_isp_switch_bin_isra_78
+ tx_isp_tmo_g_curve_isra_72 tx_isp_tmo_s_curve_isra_34'
 re=$(echo $DEAD | sed 's/ /|/g')
 run() {  # $1 = driver dir
 	if cat "$1"/*.c "$1"/*.h 2>/dev/null |

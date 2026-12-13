@@ -1326,3 +1326,13 @@ reachable in this driver but are real features are kept (issues #1364, #1370).
   root. The lift was wrong as well (`ISPAWBInterpolation2` ignored the stack arguments 4..6
   and computed with NULL bases, `func_zone_ct_weight` compiled to an endless loop).
   Guard: `tests/check_t41_dead_lift.sh --mutate`.
+
+- 2026-12-13, openimp #1414: the rest of the OEM tuning cluster left after #1410 (25 functions,
+  ~1100 lines, class c): `tx_isp_core_ops_s_ctrl` (stock 0x9504) and the `tx_isp_*_g_*` /
+  `tx_isp_*_s_*` isra helpers (gamma, af/awb/ae weight, awb attr, ae expoinfo / explist / ev and
+  at lists, module ratio, tmo curve, ai ratio table, switch bin, default bin path, ae algo
+  open/handle). No caller in any variant; `/dev/isp-m0` tuning runs the typed handlers of
+  `isp_core_tunning_unlocked_ioctl`. Seven g-side helpers held 1-argument getter casts (#1410
+  class). The `tisp_*` functions only these helpers called (e.g. `tisp_s_module_ratio_attr`,
+  `tisp_switch_bin`, `tisp_ae_algo_init`) are kept: vendor features, see the issue.
+  Guard: `tests/check_t41_dead_lift.sh --mutate`.

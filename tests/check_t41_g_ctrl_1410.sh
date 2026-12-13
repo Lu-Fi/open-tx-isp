@@ -22,10 +22,8 @@ d=${1:-$(dirname "$0")/../driver/t41}
 f=$d/tx_isp_t41_recovered.c
 [ -f "$f" ] || { echo "usage: $0 [--mutate] [driver/t41]" >&2; exit 2; }
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-# dead lifted helpers that still hold 1-arg getter casts (follow-up removal issue, see CHANGELOG #1410)
-DEAD='tx_isp_gamma_g_attr_isra_42 tx_isp_af_weight_g_attr_isra_49 tx_isp_awb_weight_g_attr_isra_50
- tx_isp_awb_attr_g_attr_isra_51 tx_isp_ae_expoinfo_g_attr_isra_55 tx_isp_ae_weight_g_attr_isra_58
- tx_isp_tmo_g_curve_isra_72'
+# dead lifted helpers that held 1-arg getter casts: removed (openimp #1414, tests/check_t41_dead_lift.sh)
+DEAD=''
 run() {  # $1 = driver dir
 	r=$1/tx_isp_t41_recovered.c
 	if grep -nE '\b(tx_isp_core_ops_g_ctrl|isp_core_tunning_default_ioctl(_isra_80)?)[[:space:]]*\(' "$1"/*.c |
