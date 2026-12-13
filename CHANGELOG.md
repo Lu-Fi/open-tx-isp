@@ -124,6 +124,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T23: dead lifted procfs/probe bodies removed (444 lines): `tx_isp_csi_probe` (vendor 0x4fe0), `dump_isp_csi_open` (0x51f8), `isp_csi_show` (0x5240), `dump_isp_framesource_open` (0xdb54), `isp_framesource_show` (0xdb9c). All static without a caller since #1103 (the live nodes use the readable `t23_*` show/open functions, the csi probe is `regtrace_tx_isp_csi_probe`). Evidence: check-soc 935 SAME (none of them was emitted).
 - T30 `find_subdev_link_pad` (vendor 0x1999c): the machine-lifted `#ifndef TX_ISP_T30_SHARED_SUBDEV` body (90 lines) was never built (Kbuild always defines the switch); removed, the shared resolver wrapper stays. Evidence: pinned-layout normcmp all SAME for this change.
 - T30 `tx_isp_unlocked_ioctl` (vendor 0x19f28): the ~760-line machine-lifted dispatch tail was unreachable. The OEM function knows 13 commands and `tx_isp_t30_sensor_ioctl` / `tx_isp_t30_video_ioctl` serve all of them first; every other command returns 0 like the OEM default. The dead tail also held 6 lift stubs (sensor events sent to `tx_isp_release_device` instead of the subdev ioctl, openimp #1423). Evidence: pinned-layout normcmp 1 DIFF (only this function) / 848 SAME, data symbols unchanged, text -2480 bytes. Guard `tests/check_t30_ioctl_1423.sh --mutate`.
+## 2026-12-13: `make -C tests check-par` (parallel check)
+
+- New target runs the same tests/targets/summary as `check` with `CHECK_JOBS` (default 8) at a time; per-item output is printed in `check` order; `SERIAL_TESTS` runs afterwards one by one. `check` unchanged. See `tests/README.check-par.md`.
 
 ## 2026-12-13: T41 dead lifted tx_isp_core_ops_g_ctrl removed (openimp #1410)
 
