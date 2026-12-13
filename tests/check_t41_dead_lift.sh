@@ -1,0 +1,59 @@
+#!/bin/sh
+# check_t41_dead_lift.sh [--mutate] [driver/t41]   (openimp #1415 #1414)
+#
+# Dead machine-lifted T41 functions removed under the de-lift removal gates
+# (no caller in the default or all-options object, no indirect reference).
+# This guard keeps them out: none of the names below may be defined or called
+# in driver/t41/*.c / *.h (comments do not count).  With T41_RECOVERED_O and
+# NM set, the symbols must not be in the built object either.
+#  #1415: the lifted vendor AWB colour-temperature chain behind
+#         tisp_awb_long_alogrithm (the native AWB is the only path since
+#         openimp #1362); ISPAWBInterpolation2 ignored stack args 4..6 there.
+# --mutate: a revived definition or a new call must fail.
+# Exit 0 = ok, 1 = violation.
+mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
+d=${1:-$(dirname "$0")/../driver/t41}
+f=$d/tx_isp_t41_recovered.c
+[ -f "$f" ] || { echo "usage: $0 [--mutate] [driver/t41]" >&2; exit 2; }
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+DEAD='tisp_awb_long_alogrithm tisp_awb_ct_detect Tiziano_Awb_Ct_Detect_GrayWorld
+ Tiziano_Awb_Ct_Detect_GrayWorld_mode Tiziano_Awb_Ct_Cal ISPAWBInterpolation1
+ ISPAWBInterpolation2 func_zone_ct_weight'
+re=$(echo $DEAD | sed 's/ /|/g')
+run() {  # $1 = driver dir
+	if cat "$1"/*.c "$1"/*.h 2>/dev/null |
+		sed -e 's#//.*##' -e 's#/\*.*\*/##g' |
+		awk '/\/\*/ {c=1} !c {print} /\*\// {c=0}' |
+		grep -qE "(^|[^A-Za-z0-9_])($re)([^A-Za-z0-9_]|$)"; then
+		echo "check_t41_dead_lift: a removed dead lifted function is back:"
+		cat "$1"/*.c "$1"/*.h 2>/dev/null | sed -e 's#//.*##' -e 's#/\*.*\*/##g' |
+			awk '/\/\*/ {c=1} !c {print} /\*\// {c=0}' |
+			grep -oE "(^|[^A-Za-z0-9_])($re)([^A-Za-z0-9_]|$)" | sort -u | head -5
+		return 1
+	fi
+	if [ -n "${T41_RECOVERED_O:-}" ] && [ -f "$T41_RECOVERED_O" ]; then
+		${NM:-nm} "$T41_RECOVERED_O" 2>/dev/null | grep -qE " ($re)(\.[a-z0-9.]+)?$" &&
+			{ echo "check_t41_dead_lift: symbol in $T41_RECOVERED_O"; return 1; }
+	fi
+	return 0
+}
+run "$d" || exit 1
+if [ $mut = 1 ]; then
+	m=0; n=0
+	mutant() {  # $1 = name, stdin = sed script applied to tx_isp_t41_recovered.c
+		n=$((n + 1)); rm -rf "$W/d"; mkdir "$W/d"; cp "$d"/*.h "$W/d/" 2>/dev/null
+		sed -f /dev/stdin "$f" > "$W/d/tx_isp_t41_recovered.c"
+		if run "$W/d" > /dev/null; then echo "check_t41_dead_lift: mutant '$1' survived"; m=1; fi
+	}
+	mutant revive <<'EOF'
+/^int32_t tisp_long_again_update(void);$/a\
+int64_t ISPAWBInterpolation2(uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5, uint32_t a6) { return 0; }
+EOF
+	mutant call <<'EOF'
+0,/^int64_t tisp_awb_process(uint32_t channel)$/s/^int64_t tisp_awb_process(uint32_t channel)$/extern int64_t tisp_awb_ct_detect(uintptr_t, uintptr_t, uint32_t);\nint64_t tisp_awb_process(uint32_t channel)/
+EOF
+	[ $m = 0 ] || exit 1
+	echo "check_t41_dead_lift: ok ($n/$n mutants killed)"
+	exit 0
+fi
+echo "check_t41_dead_lift: ok"

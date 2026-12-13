@@ -12,6 +12,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Evidence: `tisp_bcsh_interp_by_ct` Unicorn oracle vendor vs ours 4000 cases 0 mismatches, 56/58 branch directions, a mutant without the sign-dependent rounding dies (148/1000) (`tests/t41_bcsh_ct_1407_oracle.sh`). Other sites: per-site vendor instruction windows (div .. mflo/mfhi, no branch, label or HI/LO write between; destination not touched between).
 - Guard: `tests/check_lifted_hilo_1407.py --mutate` (make `lifted_hilo_1407_check`): no such asm comment in any T40/T41 function outside `tests/lifted_hilo_1407_allow.txt` (dead functions, and pending live ones: T40 lifted `Tiziano_adr_fpga` + `func_map_y_filter_sp`, reached only with `t40_adr_on=0`; T41 `Tiziano_wdr_fusion_fpga`, WDR mode only).
 - Follow-ups: openimp #1418 (16 live lifted functions lost a `jr.hb` tail call), #1419 (T40 lifted `tisp_bcsh_Tccm_RGBYUV` stack overrun, unsigned < 0 tests, missing 5th argument).
+## 2026-12-13: T41 dead lifted AWB colour-temperature chain removed (openimp #1415)
+
+- The lifted `ISPAWBInterpolation2` (stock tx-isp-t41.ko 0x19c84) ignored its stack arguments 4..6 and computed with NULL bases; it is not live: its only callers `tisp_awb_ct_detect` / `Tiziano_Awb_Ct_Cal` sit under the lifted `tisp_awb_long_alogrithm` (stock 0x30898), which has no caller in any build variant (no relocation in the default or all-options object, no indirect reference) because the native AWB (`tx_isp_t41_awb_long.h`) is the only AWB path since openimp #1362. Dead code is removed, not translated (de-lift order): 8 functions, ~5800 lines (`driver/t41/audit/removed_unreachable.tsv`, class a). `func_zone_ct_weight` in that chain had compiled to an endless loop.
+- Evidence: pinned-layout normcmp base caa37ce39 vs new, default and all-options (V4L2, TMO selftest, load stats): 0 DIFF, 9 ONLYOLD (the 8 functions + `ISPAWBInterpolation1.constprop.0`), 1636 / 1639 SAME; no new undefined symbol; text 924661 -> 916005 bytes (data/bss unchanged). Not device-tested (no behaviour change: removed code was unreachable).
+- Guard: `tests/check_t41_dead_lift.sh --mutate` (make target `t41_dead_lift_check`): none of the removed names may be defined or called in driver/t41 (2/2 mutants killed).
 
 ## 2026-12-13: T41 dead lifted tx_isp_core_ops_g_ctrl removed (openimp #1410)
 

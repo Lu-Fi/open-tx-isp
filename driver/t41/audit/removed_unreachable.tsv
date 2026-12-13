@@ -361,3 +361,11 @@ tisp_adr_process_func	0x53550	6	c
 tisp_mdns_reg_cfg_equation_smp	0x53e18	312	c
 tisp_mdns_reg_cfg_equation_dif	0x540cc	191	d
 tisp_ccm_write_reg	0x65c28	62	d
+ISPAWBInterpolation1	0x19bd0	21	a
+ISPAWBInterpolation2	0x19c84	21	a
+func_zone_ct_weight	0x19d2c	12	a
+Tiziano_Awb_Ct_Cal	0x19dd4	254	a
+Tiziano_Awb_Ct_Detect_GrayWorld_mode	0x1a10c	237	a
+Tiziano_Awb_Ct_Detect_GrayWorld	0x1a7c0	26	a
+tisp_awb_ct_detect	0x1a870	4094	a
+tisp_awb_long_alogrithm	0x30898	1159	a

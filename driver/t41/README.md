@@ -1317,3 +1317,12 @@ whose names nothing else uses were removed from `tx_isp_t41_recovered.c` (list w
 class: `audit/removed_unreachable.tsv`; the commit that removed them is the one that added the rows). To restore one:
 `git show <commit>^:driver/t41/tx_isp_t41_recovered.c` and copy the function back. Vendor paths that are not
 reachable in this driver but are real features are kept (issues #1364, #1370).
+
+- 2026-12-13, openimp #1415: the lifted vendor AWB colour-temperature chain behind
+  `tisp_awb_long_alogrithm` (stock 0x30898): `tisp_awb_ct_detect`,
+  `Tiziano_Awb_Ct_Detect_GrayWorld(_mode)`, `Tiziano_Awb_Ct_Cal`, `ISPAWBInterpolation1/2`,
+  `func_zone_ct_weight` (8 functions, ~5800 lines, class a). The native AWB
+  (`tx_isp_t41_awb_long.h`, the only AWB path since #1362) replaces it; nothing called the
+  root. The lift was wrong as well (`ISPAWBInterpolation2` ignored the stack arguments 4..6
+  and computed with NULL bases, `func_zone_ct_weight` compiled to an endless loop).
+  Guard: `tests/check_t41_dead_lift.sh --mutate`.
