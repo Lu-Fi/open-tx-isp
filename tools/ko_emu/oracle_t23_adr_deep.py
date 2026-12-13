@@ -10,6 +10,12 @@ Trapped on both sides (logged with normalised arguments: code addresses by funct
 system_reg_write, system_reg_read (returns a per-call pseudo-random word), tisp_event_set_cb, tisp_event_push,
 system_irq_func_set, private_dma_cache_sync, isp_printf (format string).  memcpy / memset run as HLE.  Compared:
 both blobs, the tparams slice, the call log, v0.  Coverage: share of the vendor instructions executed.
+--bin FILE: the tparams slice from the day bank of a real T23 tuning bin (--perturb: share of random words), --redraw:
+re-draw probability of the prep image words.  States where a stock subsection bin index leaves the 512 bins are counted
+as "clamp" (our #1391 guard, beyond vendor) and not compared; states whose prep init stopped count as "prep-stop".
+Debug (env): ORACLE_TRACE=1 (stop pc per side), TRACE_FN=f,g (log callee entries + returns), WATCH=data:0x2d60,..
+(log stores to blob words).  Note (openimp #539, 2026-12-13): memory-write hooks (WATCH) change which states differ,
+so treat WATCH results as hints only.
 Nothing of the vendor module is stored here.
 """
 import argparse, os, struct, sys
@@ -17,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ko_emu import KoEmu
 from unicorn import UC_HOOK_CODE
 from unicorn.mips_const import (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3, UC_MIPS_REG_PC,
-                                UC_MIPS_REG_RA, UC_MIPS_REG_V0, UC_MIPS_REG_V1)
+                                UC_MIPS_REG_RA, UC_MIPS_REG_V0, UC_MIPS_REG_V1, UC_MIPS_REG_SP, UC_MIPS_REG_FP)
 
 RANGES = (("data", 0x2c120, 28064, "oemd_blob_data_2c120"), ("bss", 0x10a30, 19216, "oemd_blob_bss_10a30"))
 MODES = [(1920, 1080), (1280, 720), (2048, 1536), (2304, 1296), (2560, 1440), (2592, 1944), (2880, 1620), (1440, 1080),
@@ -51,6 +57,9 @@ TRAPS = ("system_reg_write", "system_reg_read", "tisp_event_set_cb", "tisp_event
 ap = argparse.ArgumentParser(); ap.add_argument("vendor"); ap.add_argument("ours"); ap.add_argument("func")
 ap.add_argument("--n", type=int, default=1000); ap.add_argument("--seed", type=int, default=539)
 ap.add_argument("--show", type=int, default=3)
+ap.add_argument("--bin", default=None, help="T23 sensor tuning bin: tparams slice from its day bank instead of random words")
+ap.add_argument("--redraw", type=int, default=2, help="prep image: re-draw a non-pointer word with probability 1/REDRAW")
+ap.add_argument("--perturb", type=int, default=8, help="--bin: replace a tparams word by a random one with probability 1/PERTURB")
 a = ap.parse_args()
 ARGS, TPS, PTRS, CTRL = FUNCS[a.func]
 ROFF = {r: o for r, o, _, _ in RANGES}; size = {r: n for r, _, n, _ in RANGES}
@@ -136,6 +145,45 @@ for e in (V, O):
     e.hle["div_u64"] = lambda e: _ret64(_q(e) // e.get_reg(UC_MIPS_REG_A2) if e.get_reg(UC_MIPS_REG_A2) else 0)
     for nm in ("vmalloc", "private_vmalloc", "kmalloc", "__kmalloc", "private_kmalloc"): e.hle[nm] = valloc
     for nm in ("vfree", "private_vfree", "kfree", "private_kfree"): e.hle[nm] = lambda e: 0
+# openimp #1391 (beyond vendor, user OK 2026-12-12): our subsection clamps its histogram bin index to 0..511, the stock
+# does not.  The four stock bin loads (subsection 0x2a780 / 0x2a8b8 / 0x2aa1c / 0x2aa20) flag a state whose index
+# leaves the 512 bins; such a state is counted as "clamp" and not compared (outside the vendor-defined domain).
+OOB = [False]
+_vt = V.secbase[secidx[".text"]]
+for _pc, _rg in ((0x2a780, UC_MIPS_REG_V0), (0x2a8b8, UC_MIPS_REG_V0), (0x2aa1c, UC_MIPS_REG_FP), (0x2aa20, UC_MIPS_REG_V0)):
+    def _bin(uc, ad, sz, ud, _rg=_rg):
+        bins = struct.unpack("<I", V.read(V.get_reg(UC_MIPS_REG_SP) + 112, 4))[0]
+        d = (V.get_reg(_rg) - bins) & 0xffffffff
+        if d >= 512 * 4: OOB[0] = True
+    V.uc.hook_add(UC_HOOK_CODE, _bin, None, _vt + _pc, _vt + _pc)
+if os.environ.get("TRACE_FN"):     # log the entry of these callees (a0..a3, o32 stack words 4..8, normalised) on both sides
+    for _fn in os.environ["TRACE_FN"].split(","):
+        for e in (V, O):
+            def _ent(uc, ad, sz, ud, e=e, _fn=_fn):
+                g = [e.get_reg(r) for r in (UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2, UC_MIPS_REG_A3)]
+                sp = e.get_reg(UC_MIPS_REG_SP); fr = sp if e is V else struct.unpack("<I", e.read(sp + 16, 4))[0]
+                st = list(struct.unpack("<5I", e.read(fr + 16, 20)))
+                cr = ()
+                if _fn == "subsection":     # content of knot_x / knot_y (a2 / a3, 129 s16) and the 512 bins (stack word 4)
+                    import zlib
+                    cr = tuple(zlib.crc32(bytes(e.read(p_, n_))) for p_, n_ in ((g[2], 258), (g[3], 258), (st[0], 2048)))
+                LOG[id(e)].append(("@" + _fn,) + tuple(norm(e, x) for x in g[1:] + st) + cr)      # a0: out buffer on the stack
+                ra = e.get_reg(UC_MIPS_REG_RA); hd = []
+                def _ret(uc, ad2, sz2, ud2, e=e, _fn=_fn, a0=g[0], hd=hd):
+                    o = tuple(struct.unpack("<9i", e.read(a0, 36))) if _fn == "subsection" else ()
+                    LOG[id(e)].append(("<" + _fn, e.get_reg(UC_MIPS_REG_V0), e.get_reg(UC_MIPS_REG_V1) if _fn != "subsection" else 0) + o)
+                    e.uc.hook_del(hd[0])
+                hd.append(e.uc.hook_add(UC_HOOK_CODE, _ret, None, ra, ra))
+            ad = e.symaddr[_fn if e is V else "LD_" + _fn]; e.uc.hook_add(UC_HOOK_CODE, _ent, None, ad, ad)
+if os.environ.get("WATCH"):       # WATCH=data:0x2d60,...: log every store to these blob words (function, value) on both sides
+    from unicorn import UC_HOOK_MEM_WRITE
+    for _w in os.environ["WATCH"].split(","):
+        _r, _o = _w.split(":"); _o = int(_o, 0)
+        for e in (V, O):
+            def _st(uc, acc, ad, sz, val, ud, e=e, _w=_w):
+                pc = e.get_reg(UC_MIPS_REG_PC); fa = max((x for x in CODE[id(e)] if x <= pc), default=0)
+                LOG[id(e)].append(("W" + _w, CODE[id(e)].get(fa, "?"), val & 0xffffffff))
+            ad = base[id(e)][_r] + _o; e.uc.hook_add(UC_HOOK_MEM_WRITE, _st, None, ad, ad + 3)
 SEEN = set()
 V.uc.hook_add(UC_HOOK_CODE, lambda uc, ad, sz, ud: SEEN.add(ad), None, FN[id(V)], FN[id(V)] + VSIZE - 1)
 stk = O.alloc(64, bytes(64))
@@ -148,9 +196,16 @@ def word():
     if (x & 15) < 13: return nx()
     k = (x >> 4) % 5
     return nx() & 0xff if k == 4 else (0, 1, 0xffffffff, 0x80000000)[k]
+BINW = None
+if a.bin:
+    _b = open(a.bin, "rb").read()[0x18 + TPS[0] - 0x13100:][:TPS[1]]
+    if len(_b) != TPS[1]: sys.exit("oracle: %s too short for the tparams slice" % a.bin)
+    BINW = list(struct.unpack("<%dI" % (TPS[1] // 4), _b))
 bad = 0; cv = {}; stops = {}
 for n in range(a.n):
     img = {r: [word() for _ in range(size[r] // 4)] for r in size}; tpi = [word() for _ in range(TPS[1] // 4)]
+    if BINW:      # day bank of a real tuning bin, a few words replaced (file offset = 0x18 header + tparams offset - 0x13100)
+        tpi = [w if nx() % a.perturb else t for w, t in zip(BINW, tpi)]
     args = []
     for k in ARGS:
         if k == "mode":
@@ -163,19 +218,20 @@ for n in range(a.n):
         if r == "tp": tpi[(off - TPS[0]) // 4] = v
         else: img[r][(off - ROFF[r]) // 4] = v
     if a.func in PREP:
-        pa = [nx()] + list(MODES[n % len(MODES)]); pim = {}
+        pa = [nx()] + list(MODES[n % len(MODES)]); pim = {}; PSTOP = [False]
         for e in (V, O):
             for r in size: e.write(base[id(e)][r], struct.pack("<%dI" % (size[r] // 4), *INIT[id(e)][r]))
             e.write(TP[id(e)], struct.pack("<%dI" % len(tpi), *tpi)); e.heap_ptr = MARK[id(e)]
             pr = e.call(PREP[a.func], *pa) if e is V else e.call("LD_" + PREP[a.func], *(pa + [0]), stack_args=(stk,))
+            if pr.stop: PSTOP[0] = True
             pim[id(e)] = {r: list(struct.unpack("<%dI" % (size[r] // 4), e.read(base[id(e)][r], size[r]))) for r in size}
         for r in size:
             for i in range(size[r] // 4):
                 wv, wo = pim[id(V)][r][i], pim[id(O)][r][i]
                 if isinstance(norm(V, wv), tuple) or isinstance(norm(O, wo), tuple) or wv != wo: img[r][i] = None
-                elif not nx() & 1: img[r][i] = wv          # else: keep the random word of this state
+                elif nx() % a.redraw: img[r][i] = wv       # else: keep the random word of this state
         HP = {id(e): e.heap_ptr for e in (V, O)}
-    res = []
+    res = []; OOB[0] = False; IM = {}
     for e in (V, O):
         im = {r: list(img[r]) for r in size}; psl = set()
         if a.func in PREP:
@@ -193,19 +249,29 @@ for n in range(a.n):
         tpo = list(struct.unpack("<%dI" % len(tpi), e.read(TP[id(e)], TPS[1])))
         LOG[id(e)] = [x for x in LOG[id(e)] if x[0] not in NOCMP]
         v0n = norm(e, r_.v0)
-        res.append((r_.stop or ("max_insns" if r_.insns >= e.max_insns else None), out, tpo, list(LOG[id(e)]), v0n))
-        if os.environ.get("ORACLE_TRACE"): print("case %d %s: %d insns, stop %s, %d calls" % (n, "VO"[e is O], r_.insns, r_.stop, len(LOG[id(e)])), flush=True)
+        res.append((r_.stop or ("max_insns" if r_.insns >= e.max_insns else None), out, tpo, list(LOG[id(e)]), v0n)); IM[id(e)] = im
+        if os.environ.get("ORACLE_TRACE"):
+            pc = e.get_reg(UC_MIPS_REG_PC); fa = max((x for x in CODE[id(e)] if x <= pc), default=0)
+            print("case %d %s: %d insns, stop %s, %d calls, pc %s+%#x" % (n, "VO"[e is O], r_.insns, r_.stop, len(LOG[id(e)]),
+                  CODE[id(e)].get(fa, "?"), pc - fa), flush=True)
     key = "mode" if n % 4 else "rndsize"; cv[key] = cv.get(key, 0) + 1
     for k in (0, 1):
         if res[k][0] is not None: stops["%s:%s" % ("VO"[k], res[k][0])] = stops.get("%s:%s" % ("VO"[k], res[k][0]), 0) + 1
+    if a.func in PREP and PSTOP[0]:
+        cv["prep-stop"] = cv.get("prep-stop", 0) + 1; continue  # the prep init did not finish on one side: states differ
+    if OOB[0]:
+        cv["clamp"] = cv.get("clamp", 0) + 1; continue      # stock bin index out of range: #1391 clamp domain
     if "max_insns" in (res[0][0], res[1][0]):
         cv["max_insns"] = cv.get("max_insns", 0) + 1; continue     # runaway loop on random tables: not compared, counted
     weq = all(x[0] == y[0] or x[1] == y[1] for r in size for x, y in zip(res[0][1][r], res[1][1][r]))
     if not weq or res[0][2:] != res[1][2:] or (res[0][0] is None) != (res[1][0] is None):
         bad += 1
         if bad <= a.show:
-            d = ["%s+%#x v=%s o=%s" % (r, i * 4, x[1], y[1]) for r in size for i, (x, y) in enumerate(zip(res[0][1][r], res[1][1][r])) if x[0] != y[0] and x[1] != y[1]]
+            d = ["%s+%#x v=%s o=%s (in %s/%s)" % (r, i * 4, x[1], y[1], norm(V, IM[id(V)][r][i]), norm(O, IM[id(O)][r][i])) for r in size for i, (x, y) in enumerate(zip(res[0][1][r], res[1][1][r])) if x[0] != y[0] and x[1] != y[1]]
             d += ["tp+%#x v=%x o=%x" % (TPS[0] + 4 * i, x, y) for i, (x, y) in enumerate(zip(res[0][2], res[1][2])) if x != y]
+            ind = ["%s+%#x %s/%s" % (r, i * 4, norm(V, x), norm(O, y)) for r in size for i, (x, y) in enumerate(zip(IM[id(V)][r], IM[id(O)][r]))
+                   if x != y and norm(V, x) != norm(O, y)]
+            print("  case %d: %d input words differ V/O after prep: %s" % (n, len(ind), "; ".join(ind[:8])))
             lv, lo = res[0][3], res[1][3]; j = next((i for i in range(min(len(lv), len(lo))) if lv[i] != lo[i]), min(len(lv), len(lo)))
             print("case %d args %s: stop %s/%s; log %d/%d first diff @%d v=%s o=%s; v0 %s/%s; %d words differ: %s" % (
                   n, ["%x" % x for x in args], res[0][0], res[1][0], len(lv), len(lo), j, lv[j] if j < len(lv) else "-",

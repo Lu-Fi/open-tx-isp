@@ -140,6 +140,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Beyond vendor (user OK 2026-12-13): `tisp_lsc_lut_valid_judge` refuses a zero cell size (the vendor divides by it), docs/BEYOND_VENDOR.md.
 - Kept by decision: `tisp_mdns_all/intp_reg_refresh` keep the T31-reference MDNS writers (mdns_ref_hold); `tisp_bcsh_ev_update` equal in effect (oracle-triage-known.tsv).
 - Evidence: Unicorn oracles vs the vendor 0 mismatches (tests/t23_bl_1426_oracle.sh 2000 cases per spec, tests/t23_oracle_1397_oracle.sh 1000 per function); origin/next before the fix: 83-1000 mismatches per function, the old autozoom crashes the harness; 3/4 oracle mutants killed (the 4th was equivalent and is gone); host guard tests/check_t23_oracle_1426.py (8 functions + host run of the LSC check incl. the zero cell, 16/16 mutations killed). Not device-tested.
+- `tools/ko_emu/oracle_t23_adr_deep.py`: `--bin` (tparams from a real tuning bin), `--redraw`, `--perturb`; states where the stock subsection bin index leaves the 512 bins are counted as `clamp` (our #1391 guard) and not compared, prep-init stops as `prep-stop`; debug env TRACE_FN / WATCH / ORACLE_TRACE. Default runs unchanged (defog_init 12/0, adr_init with the sc2336 bin 18/0). `tiziano_adr_algorithm` is not yet a verdict: 2 of 8 compared states differ in `ctc_kneepoint_y` with identical callee arguments (open, #539).
 
 ## 2026-12-13: T40/T41 lifted div/mflo, madd, seh/seb, negu, lwl/lwr computed again (openimp #1407)
 
