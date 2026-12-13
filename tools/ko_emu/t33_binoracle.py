@@ -60,6 +60,11 @@ SPEC: one function per line (from the block's .conf, FUNCS=):
   MAP ADDR SIZE [OFF=V1,V2..]..  (line) map SIZE zero bytes at the fixed address ADDR on both sides (KSEG1 reads of a buffer
                                 address: unicorn translates KSEG0/1, so 0x1000 serves 0xa0001000); the LE u32 at each OFF one of the values per case;
                                 compared after the call
+  FN NAME ...                   (line) extra fn: callback names (CALLS entries) without an fn: argument: their code addresses
+                                0x70000f00 + 0x10 * i (i = index in the sorted list of all fn names) may be used as
+                                word values in st / nest blocks (callbacks a function loads from a struct)
+  GP ADDR                       (line) $gp = ADDR on both sides (kernel current_thread_info(): flags +8, preempt_count +20 on MIPS);
+                                map the thread_info with a MAP window at ADDR so it is compared after the call
   KEEPV1                        (line) CALLS stubs keep $v1 (ours may hold a value in $v1 across a call into the unit: -fipa-ra)
   POLL ADDR N1,N2..              (line) a status word inside a MAP window: the first N reads of a case (N one of the values)
                                 see 0, later ones 1 (FIFO-empty / done polls that a callee would change on hardware)
@@ -93,7 +98,9 @@ M32 = 0xffffffff
 
 
 def _r(e, n):
-    from unicorn.mips_const import UC_MIPS_REG_A0
+    from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_SP
+    if n >= 4:      # o32: argument words 5.. are on the caller's stack at sp + 16 (UC_MIPS_REG_A0 + 4 would be $t0)
+        return struct.unpack('<I', bytes(e.read(e.get_reg(UC_MIPS_REG_SP) + 4 * n, 4)))[0]
     return e.get_reg(UC_MIPS_REG_A0 + n)
 
 
@@ -253,6 +260,10 @@ def parse(path):
                 ptrsyms.append((v, o or v, int(sz, 0) if sz else 1))
         elif t[0] == 'KEEPV1':
             keepv1['on'] = True
+        elif t[0] == 'GP':
+            kmaps['gp'] = int(t[1], 0)
+        elif t[0] == 'FN':
+            kmaps.setdefault('fn', set()).update(t[1:])
         elif t[0] == 'POLL':
             polls['l'].append((int(t[1], 0), [int(v, 0) for v in t[2].split(',')]))
         elif t[0] == 'MAP':
@@ -508,6 +519,7 @@ def run_one(e, fn, args, gl_init, gl_syms, gl_ptrs=(), vendor=False):
         data = bytes(data)
         ad = e.alloc(len(data) + 16, data + bytes(16)); ptrs.append((ad, len(data)))
         e.write(e.addr(sym) + off, struct.pack('<I', ad))
+    if kmaps.get('gp'): e.gp = kmaps['gp']
     r = e.call(fn, *words[:4], stack_args=words[4:])
     bufs = [e.read(a, n + 16) for a, n in ptrs] + [e.read(ka, kn) for ka, kn, _ in kmaps['l']] + [e.read(ad, n) for ad, n in allocd]
     gls = [e.read(e.addr(sym), size) for sym, size in gl_syms]
@@ -668,7 +680,7 @@ def main():
     except Exception as ex:  # noqa: BLE001
         print('t33_binoracle: setup error: %s' % ex); return 2
     from unicorn.mips_const import UC_MIPS_REG_A0 as A0
-    fnames = sorted({t[3:] for _f in fns for t in _f[3] if t.startswith('fn:')})
+    fnames = sorted({t[3:] for _f in fns for t in _f[3] if t.startswith('fn:')} | kmaps.get('fn', set()))
     for emu in (oem, our):
         for i, n in enumerate(fnames):          # fn: callbacks at one fixed address in the stub page on both sides
             emu.fnaddr = getattr(emu, 'fnaddr', {}); emu.fnaddr[n] = 0x70000f00 + 0x10 * i; emu.stubname[emu.fnaddr[n]] = n

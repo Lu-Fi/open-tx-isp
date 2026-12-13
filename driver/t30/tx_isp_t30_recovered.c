@@ -8418,69 +8418,56 @@ int32_t isp_vic_interrupt_service_routine(uintptr_t ctx)
 	return tx_isp_t30_vic_interrupt((void *)ctx);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000007d4 origin=fragment_seed original=tx_isp_vic_probe */
+/* VIC device tail set up by tx_isp_vic_probe (OEM tx-isp-vic.c). */
+struct tx_isp_t30_vic_probe_view {
+	struct tx_isp_t30_vic_slake_view base;	/* state 0x124, mlock 0x12c */
+	/* OEM offsets: its kernel's mutex is 0x18 bytes, ours may be smaller */
+	uint8_t pad_snap_comp[0x144 - 0x12c - sizeof(struct mutex)];
+	struct completion snap_comp;		/* 0x144 */
+	uint8_t pad_snap_mlock[0x150 - 0x144 - sizeof(struct completion)];
+	struct mutex snap_mlock;		/* 0x150 */
+};
+
+/* OEM tx_isp_vic_probe (vendor 0x7d4) */
 int tx_isp_vic_probe(struct platform_device *pdev)
 {
-    uintptr_t a0 = (uintptr_t)pdev;
+	struct tx_isp_t30_vic_probe_view *vsd;
+	const struct tx_isp_t30_descriptor *desc;
+	int ret;
 
-    uint32_t *local_10 = 0;
-    uint32_t a2 = 0;
-    char *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_vic_probe_view, base.vic.state) != 0x124);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_vic_probe_view, base.state_lock) != 0x12c);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_vic_probe_view, snap_comp) != 0x144);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_vic_probe_view, snap_mlock) != 0x150);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_subdev, module.debug_ops) != 0x34);
+	BUILD_BUG_ON(offsetof(struct platform_device, dev.platform_data) != 88);
 
-    s1 = a0;
-    v0 = (uintptr_t *)kmem_cache_alloc((void *)(int32_t *)(*(uint32_t *)((char *)&kmalloc_caches + 36)), 32976);
+	vsd = kmem_cache_alloc(kmalloc_caches[9], GFP_KERNEL | __GFP_ZERO);
+	if (!vsd) {
+		isp_printf(2, "Failed to allocate vic device\n",
+			   (uintptr_t)&tx_isp_platform_device);	/* #369 "%s" arg a2 */
+		return -1;
+	}
 
-    a2 = (uintptr_t)&tx_isp_platform_device;
-    if (v0 != 0) { goto tx_isp_vic_probe0x6c; }
+	desc = pdev->dev.platform_data;
+	ret = tx_isp_subdev_init(pdev, &vsd->base.vic.sd, &vic_subdev_ops);
+	if (ret) {
+		isp_printf(2, "Failed to init isp module(%d.%d)\n",
+			   desc->parentid, desc->unitid);
+		kfree(vsd);
+		return -12;
+	}
 
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, "Failed to allocate vic device\n", (uintptr_t)a2);	/* #369 "%s" arg a2 */
-
-    v0 = -1;
-
-tx_isp_vic_probe0x54:
-    return (int)v0;
-
-tx_isp_vic_probe0x6c:
-    s0 = v0;
-    s2 = *(uint32_t *)((char *)(s1) + 88);
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(int32_t *)tx_isp_subdev_init)(s1, v0, &vic_subdev_ops); /* OEM tx-isp-vic.c */
-
-    v1 = (uintptr_t)&private_platform_set_drvdata;
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)isp_printf)(2, "Failed to init isp module(%d.%d)\n", *(uint8_t *)((char *)(s2) + 2), *(uint8_t *)((char *)(s2) + 3));
-
-        kfree((void *)(uintptr_t)s0);
-
-        v0 = -12;
-        goto tx_isp_vic_probe0x54;
-
-    }
-    local_10 = v0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)private_platform_set_drvdata)(s1, s0);
-
-    *(uint32_t *)((char *)s0 + 52) = (uintptr_t)&isp_vic_frd_fops;
-    __mutex_init((void *)(uintptr_t)(s0 + 300), "(&vsd->mlock)", (void *)(uintptr_t)0);
-
-    __mutex_init((void *)(uintptr_t)(s0 + 336), "(&vsd->snap_mlock)", (void *)(uintptr_t)0);
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_init_completion)(s0 + 324);
-
-    v1 = 1;
-
-    *(uint32_t *)((char *)s0 + 292) = v1;
-    v0 = local_10;
-    *(uint32_t *)((char *)s0 + 212) = s0;
-
-    *(void **)dump_vsd = s0;
-	tx_isp_t30_vic_sd = (struct tx_isp_t30_subdev *)s0;
-    goto tx_isp_vic_probe0x54;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+	private_platform_set_drvdata(pdev, vsd);
+	vsd->base.vic.sd.module.debug_ops = &isp_vic_frd_fops;
+	__mutex_init(&vsd->base.state_lock, "(&vsd->mlock)", NULL);
+	__mutex_init(&vsd->snap_mlock, "(&vsd->snap_mlock)", NULL);
+	private_init_completion(&vsd->snap_comp);
+	vsd->base.vic.state = 1;
+	vsd->base.vic.sd.dev_priv = vsd;
+	*(void **)dump_vsd = vsd;
+	tx_isp_t30_vic_sd = &vsd->base.vic.sd;
+	return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000cfc origin=model_output original=vic_sensor_ops_sync_sensor_attr */
@@ -18497,7 +18484,7 @@ ldc_core_ops_init0x230:
     if (a2 == v0 && s1 == 0) { goto ldc_core_ops_init0x2b0; }	/* header size matches and the file is < 4 GiB */
 
 ldc_core_ops_init0x284:
-    printk("%s", "flags is error; LDC will use default parameter!\n");
+    printk("flags is error; LDC will use default parameter!\n");	/* OEM: the message is the format */
 
 ldc_core_ops_init0x298:
     kfree((void *)(uintptr_t)(*(uint32_t *)((char *)(s0) + 508)));
@@ -18522,7 +18509,7 @@ ldc_core_ops_init0x2d0:
 
     if (v1 == v0) { goto ldc_core_ops_init0x324; }
 
-    printk("%s", "crc is error; LDC will use default parameter!\n");
+    printk("crc is error; LDC will use default parameter!\n");
 
     *(uint32_t *)((char *)s4 + 0) = 0;	/* s4 = &ldc_user_params */
     goto ldc_core_ops_init0x298;
@@ -30909,11 +30896,14 @@ uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
 		var_48 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, 1))->exposure_ratio;
 
 		/* OEM 0x252e4..0x25334: register 0x400a4 (lui 0x4 | 0xa4); the lift used a data address and lost both masks */
-		reg_val = (uint32_t)APICAL_READ_32(0x400a4);
-		if (APICAL_READ_32(0x7c) & 1)
+		/* OEM 0x252e8: the mode word 0x7c is read before 0x400a4 */
+		if (APICAL_READ_32(0x7c) & 1) {
+			reg_val = (uint32_t)APICAL_READ_32(0x400a4);
 			APICAL_WRITE_32(0x400a4, (reg_val & 0xffff) | ((uint32_t)exp_set_1 << 0x10));
-		else
+		} else {
+			reg_val = (uint32_t)APICAL_READ_32(0x400a4);
 			APICAL_WRITE_32(0x400a4, (reg_val & 0xffff0000u) | ((uint32_t)(uint16_t)exp_set_1));
+		}
 		var_44 = exp_set_1;
 	} else {
 		int32_t exp_set_2 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, (int32_t)idx_7e))->integration_time;
