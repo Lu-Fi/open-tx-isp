@@ -106,7 +106,9 @@ static void c_apply_hue(uint8_t hue)
     t40_bcsh.in[BI_HUE_RAW] = hue; t40_bcsh.in[BI_BUSY] = 0;
 }
 
-enum { S_INIT, S_EV, S_CT, S_BRI, S_CON, S_SAT, S_HUE, S_CSC, S_EVUPD, S_CTUPD, S_MEV, S_MCT };
+enum { S_INIT, S_EV, S_CT, S_BRI, S_CON, S_SAT, S_HUE, S_CSC, S_EVUPD, S_CTUPD, S_MEV, S_MCT, S_MJPEG };
+/* S_MJPEG v = mode | low << 8 | high << 16: OEM tisp_bcsh_set_mjpeg_contrast (stores, ev_update, ct_update;
+ * driver tisp_s_fixed_contrast_attr, openimp #1409) */
 static unsigned step(int what, uint32_t v, uint8_t *bank, const char *tag)
 {
     struct wr *a, *b; unsigned na, nb;
@@ -123,6 +125,8 @@ static unsigned step(int what, uint32_t v, uint8_t *bank, const char *tag)
     case S_CTUPD: tisp_bcsh_ct_update_lit((uint32_t)(uintptr_t)pstMainBcshOri_lit, v); break;
     case S_MEV: lit_main_ev(v); break;
     case S_MCT: lit_main_ct(v); break;
+    case S_MJPEG: s_bcsh_mjpeg_mode_lit[0] = v; s_bcsh_mjpeg_y_range_low_lit[0] = v >> 8; s_bcsh_mjpeg_y_range_high_lit[0] = v >> 16;
+        tisp_bcsh_ev_update_lit((uint32_t)(uintptr_t)pstMainBcshOri_lit, 0); tisp_bcsh_ct_update_lit((uint32_t)(uintptr_t)pstMainBcshOri_lit, 0); break;
     }
     a = snap(&na);
     switch (what) {
@@ -137,6 +141,8 @@ static unsigned step(int what, uint32_t v, uint8_t *bank, const char *tag)
     case S_CTUPD: t40_bcsh_ct_update(v); break;
     case S_MEV: t40_bcsh_main_ev_update(v); break;
     case S_MCT: t40_bcsh_main_ct_update(v); break;
+    case S_MJPEG: t40_bcsh.mjpeg_mode[0] = v; t40_bcsh.mjpeg_y_low[0] = v >> 8; t40_bcsh.mjpeg_y_high[0] = v >> 16;
+        t40_bcsh_ev_update(0); t40_bcsh_ct_update(0); break;
     }
     b = snap(&nb);
     return compare(tag, a, na, b, nb);
@@ -272,6 +278,7 @@ static int chain_main(int argc, char **argv)
                     else if (w == 2) bad += step(S_MEV, rnd() % 2 ? ev_last + d : ev_last - d, bank_of(bin, night), tag);	/* exactly the threshold */
                     else bad += step(S_MCT, rnd() % 2 ? ct_last + d : ct_last - d, bank_of(bin, night), tag);
                 }
+                else if (r == 15) bad += step(S_MJPEG, rnd() % 3 | (rnd() % 256) << 8 | (rnd() % 256) << 16, bank_of(bin, night), tag);
                 else bad += step(S_EVUPD, 0, bank_of(bin, night), tag);
             }
             LIT_IN[BI_WDR] = t40_bcsh.in[BI_WDR] = 0; LIT_IN[BI_USER_CCM_EN] = t40_bcsh.in[BI_USER_CCM_EN] = 0;
@@ -290,6 +297,7 @@ static int chain_main(int argc, char **argv)
         /* back to a sane state for the next bin */
         memset(LIT_IN + BI_BRIGHTNESS, 128, 3); memcpy(t40_bcsh.in + BI_BRIGHTNESS, LIT_IN + BI_BRIGHTNESS, 3);
         LIT_IN[BI_WDR] = t40_bcsh.in[BI_WDR] = 0; LIT_IN[BI_USER_CCM_EN] = t40_bcsh.in[BI_USER_CCM_EN] = 0;
+        bad += step(S_MJPEG, 0xff0000, bank_of(bin, night), "mjpeg off");
         printf("%s: %s\n", argv[k], bad ? "DIFF" : "bit-exact");
         total += bad;
     }

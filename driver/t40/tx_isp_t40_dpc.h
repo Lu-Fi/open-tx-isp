@@ -257,6 +257,69 @@ static void t40_dpc_refresh(uint32_t tgain)
 	t40_dpc_gain_refresh(&t40_dpc, tgain);
 }
 
+static inline void t40_dpc_put16(uint8_t *p, uint32_t v)
+{
+	p[0] = (uint8_t)v;
+	p[1] = (uint8_t)(v >> 8);
+}
+
+/*
+ * OEM tisp_s_dpc_ratio loop (b311092b 0x445cc..0x44774): scale knot k of
+ * tables 4, 17 (strength, at least 5 when weakened) and 5, 18 (towards 1000)
+ * from the bank's linear tables by the IMP ratio v (128 = bank values).
+ * Above 128 the OEM stores the table 17 result into table 18 (0x447f4
+ * lw s6,84(s0)) and then overwrites it with the table 18 result, so table 17
+ * keeps its value; kept as is.
+ */
+static noinline void t40_dpc_ratio_apply(const uint8_t *bank, uint8_t *t4,
+					 uint8_t *t5, uint8_t *t17,
+					 uint8_t *t18, uint32_t v);
+static void t40_dpc_ratio_apply(const uint8_t *bank, uint8_t *t4,
+				uint8_t *t5, uint8_t *t17, uint8_t *t18,
+				uint32_t v)
+{
+	const uint8_t *src = bank + T40_DPC_PAR_OFFSET;
+	unsigned int k;
+
+	for (k = 0; k < 11; k++) {
+		uint32_t a = t40_dpc_le16(src + t40_dpc_tab_lin[4] + 2 * k);
+		uint32_t b = t40_dpc_le16(src + t40_dpc_tab_lin[17] + 2 * k);
+		uint32_t c = t40_dpc_le16(src + t40_dpc_tab_lin[5] + 2 * k);
+		uint32_t d = t40_dpc_le16(src + t40_dpc_tab_lin[18] + 2 * k);
+
+		if (v < 129) {
+			t40_dpc_put16(t4 + 2 * k, (uint32_t)((int32_t)(v * a) >> 7));
+			if (t40_dpc_le16(t4 + 2 * k) < 5)
+				t40_dpc_put16(t4 + 2 * k, 5);
+			t40_dpc_put16(t17 + 2 * k, (uint32_t)((int32_t)(b * v) >> 7));
+			if (t40_dpc_le16(t17 + 2 * k) < 5)
+				t40_dpc_put16(t17 + 2 * k, 5);
+			t40_dpc_put16(t5 + 2 * k, (uint32_t)((int32_t)(c * v + 0x1f400U - 1000U * v) >> 7));
+			t40_dpc_put16(t18 + 2 * k, (uint32_t)((int32_t)(d * v + 0x1f400U - 1000U * v) >> 7));
+		} else {
+			t40_dpc_put16(t4 + 2 * k, a + (uint32_t)((int32_t)((1200U - a) * (v - 128)) / 128));
+			t40_dpc_put16(t18 + 2 * k, b + (uint32_t)((int32_t)((1200U - b) * (v - 128)) / 128));
+			t40_dpc_put16(t5 + 2 * k, (uint32_t)((int32_t)(c * (256 - v) + 5 * v - 640) >> 7));
+			t40_dpc_put16(t18 + 2 * k, (uint32_t)((int32_t)(d * (256 - v) + 5 * v - 640) >> 7));
+		}
+	}
+}
+
+/* OEM tisp_s_dpc_ratio(sensor): ratio v (tuning +856 enable, +860 ratio),
+ * then tisp_dpc_refresh(sensor, gain_old) */
+static int t40_dpc_ratio(uint32_t v)
+{
+	struct t40_dpc_state *d = &t40_dpc;
+	const uint8_t *bank = (const uint8_t *)(uintptr_t)tparamsN[0];
+
+	if (!regtrace_t40_dpc_active || !bank)
+		return -EAGAIN;
+	t40_dpc_ratio_apply(bank, (uint8_t *)d->tab[4], (uint8_t *)d->tab[5],
+			    (uint8_t *)d->tab[17], (uint8_t *)d->tab[18], v);
+	t40_dpc_gain_refresh(d, d->gain_old);
+	return 0;
+}
+
 static void t40_dpc_cleanup(void)
 {
 	if (!regtrace_t40_dpc_active)

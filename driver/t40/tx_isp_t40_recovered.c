@@ -71832,211 +71832,16 @@ int dpc_remove(struct platform_device *pdev)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004453c origin=fragment_seed original=tisp_s_dpc_ratio */
 int32_t tisp_s_dpc_ratio(uint32_t a0)
 {
-    uint32_t *local_10 = 0;
-    uintptr_t *a1 = 0;
-    uintptr_t *a2 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uintptr_t *s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t s6 = 0;
-    uintptr_t s7 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uintptr_t *t5 = 0;
-    uintptr_t *t6 = 0;
-    uint32_t t7 = 0;
-    uint32_t *t8 = 0;
-    uint32_t t9 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    /* OEM 0x445cc on the C DPC state (openimp #1409): entry 3 (dpc) of the
+     * module ratio block, 128 when disabled. */
+    uint8_t *t = (uint8_t *)(uintptr_t)*(uint32_t *)&tisp_tattr;
 
-    if (a0 == 0) { goto tisp_s_dpc_ratio0x1f4; }
-
-    v0 = (uintptr_t *)&isp_memopt;
-    s0 = *(uint32_t *)((char *)((char *)&sec_dpc_comb));
-
-tisp_s_dpc_ratio0x38:
-    local_10 = a0;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_get_tuning)(a0);
-
-    a0 = local_10;
-    v1 = a0 << 7;
-    v0 = (uintptr_t)v0 + (uintptr_t)v1;
-    a1 = *(uint32_t *)((char *)v0 + 856);
-
-    v1 = 128;
-    if (LIFT_LIKELY(a1 != 0)) {
-
-        v1 = *(uint8_t *)((char *)v0 + 860);
-
-    }
-    t0 = -1000;
-    t0 = (uintptr_t)v1 * t0;
-    v0 = (uintptr_t *)&tparamsN;
-    t6 = a0 << 2;
-    t1 = (uintptr_t)v1 << 2;
-    v0 = (uintptr_t)t6 + (uintptr_t)v0;
-    t3 = 256;
-    t4 = 65536;
-    t1 = (uintptr_t)t1 + (uintptr_t)v1;
-    a3 = 0;
-    s2 = v1 < 129;
-    t7 = v1 - 128;
-    t8 = 1200;
-    t2 = 128;
-    t3 = (uintptr_t)t3 - (uintptr_t)v1;
-    t5 = v0;
-    t4 = (uintptr_t)t4 | 62464;
-    t9 = 5;
-    s1 = 11;
-
-tisp_s_dpc_ratio0xb4:
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    s3 = a3 + 6036;
-    s7 = *(uint32_t *)((char *)s0 + 28);
-    s3 = (uintptr_t)s3 << 1;
-    a2 = (uintptr_t)a2 + (uintptr_t)s3;
-    a1 = (uintptr_t)a3 << 1;
-    a2 = *(uint16_t *)((char *)a2 + 6);
-    s7 = s7 + (uintptr_t)a1;
-    s5 = a3 + 6176;
-    s4 = a3 + 6048;
-
-    s3 = a3 + 6188;
-    if (s2 == 0) { goto tisp_s_dpc_ratio0x200; }
-
-    a2 = (uintptr_t)v1 * (uintptr_t)a2;
-    a2 = (uintptr_t)a2 >> 7;
-
-    *(uint16_t *)((char *)s7 + 0) = a2;
-    a2 = *(uint32_t *)((char *)s0 + 28);
-    a2 = (uintptr_t)a2 + (uintptr_t)a1;
-    s6 = *(uint16_t *)((char *)a2 + 0);
-    s6 = s6 < 5;
-
-    if (LIFT_LIKELY(s6 != 0)) {
-
-        *(uint16_t *)((char *)a2 + 0) = t9;
-
-    }
-    a2 = *(uint32_t *)((char *)t5 + 0);
-    s5 = s5 << 1;
-    s6 = *(uint32_t *)((char *)s0 + 80);
-    s5 = a2 + s5;
-    a2 = *(uint16_t *)((char *)s5 + 2);
-    s6 = s6 + (uintptr_t)a1;
-    a2 = (uintptr_t)a2 * (uintptr_t)v1;
-    a2 = (uintptr_t)a2 >> 7;
-    *(uint16_t *)((char *)s6 + 0) = a2;
-    a2 = *(uint32_t *)((char *)s0 + 80);
-    a2 = (uintptr_t)a2 + (uintptr_t)a1;
-    s5 = *(uint16_t *)((char *)a2 + 0);
-    s5 = s5 < 5;
-
-    if (LIFT_LIKELY(s5 != 0)) {
-
-        *(uint16_t *)((char *)a2 + 0) = t9;
-
-    }
-    a2 = *(uint32_t *)((char *)t5 + 0);
-    s4 = (uintptr_t)s4 << 1;
-    s5 = *(uint32_t *)((char *)s0 + 32);
-    s4 = (uintptr_t)a2 + (uintptr_t)s4;
-    a2 = *(uint16_t *)((char *)s4 + 4);
-    s5 = s5 + (uintptr_t)a1;
-    s3 = (uintptr_t)s3 << 1;
-    s4 = (uintptr_t)a2 * (uintptr_t)v1;
-    a2 = (uintptr_t)s4 + (uintptr_t)t4;
-    a2 = a2 + t0;
-    a2 = (uintptr_t)a2 >> 7;
-    *(uint16_t *)((char *)s5 + 0) = a2;
-    a2 = *(uint32_t *)((char *)s0 + 84);
-    a1 = (uintptr_t)a2 + (uintptr_t)a1;
-    a2 = *(uint32_t *)((char *)t5 + 0);
-    s3 = (uintptr_t)a2 + (uintptr_t)s3;
-    a2 = *(uint16_t *)((char *)s3 + 0);
-    s3 = (uintptr_t)a2 * (uintptr_t)v1;
-    a2 = (uintptr_t)s3 + (uintptr_t)t4;
-    a2 = a2 + t0;
-
-tisp_s_dpc_ratio0x19c:
-    a2 = (uintptr_t)a2 >> 7;
-    a3 = a3 + 1;
-
-    *(uint16_t *)((char *)a1 + 0) = a2;
-    if (a3 != s1) { goto tisp_s_dpc_ratio0xb4; }
-
-    v0 = ((char *)&gain_old);
-
-    a1 = *(uint32_t *)((char *)t6 + 0);
-    t9 = (uintptr_t)&tisp_dpc_refresh;
-
-    /* asm: 44728:	03200408 	jr.hb	t9 */
-
-    /* asm: 4472c:	27bd0040 	addiu	sp,sp,64 */
-
-tisp_s_dpc_ratio0x1f4:
-    v0 = (uintptr_t *)&isp_memopt;
-
-    s0 = *(uint32_t *)((char *)((char *)&main_dpc_comb));
-    goto tisp_s_dpc_ratio0x38;
-
-tisp_s_dpc_ratio0x200:
-    s6 = (uintptr_t)t8 - (uintptr_t)a2;
-    s6 = s6 * t7;
-    s5 = s5 << 1;
-    s4 = (uintptr_t)s4 << 1;
-    s3 = (uintptr_t)s3 << 1;
-
-    /* asm: 44750:	02ca001a 	div	zero,s6,t2 */
-
-    s6 = a2 + s6;
-
-    *(uint16_t *)((char *)s7 + 0) = s6;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    s6 = *(uint32_t *)((char *)s0 + 84);
-    s5 = a2 + s5;
-    s5 = *(uint16_t *)((char *)s5 + 2);
-    s6 = s6 + (uintptr_t)a1;
-    a2 = t8 - s5;
-    a2 = (uintptr_t)a2 * t7;
-
-    /* asm: 4477c:	00ca001a 	div	zero,a2,t2 */
-
-    a2 = s5 + (uintptr_t)a2;
-
-    *(uint16_t *)((char *)s6 + 0) = a2;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    s5 = *(uint32_t *)((char *)s0 + 32);
-    s4 = (uintptr_t)a2 + (uintptr_t)s4;
-    a2 = *(uint16_t *)((char *)s4 + 4);
-    s5 = s5 + (uintptr_t)a1;
-    s4 = (uintptr_t)a2 * (uintptr_t)t3;
-    a2 = (uintptr_t)s4 + (uintptr_t)t1;
-    a2 = a2 - 640;
-    a2 = (uintptr_t)a2 >> 7;
-    *(uint16_t *)((char *)s5 + 0) = a2;
-    a2 = *(uint32_t *)((char *)s0 + 84);
-    a1 = (uintptr_t)a2 + (uintptr_t)a1;
-    a2 = *(uint32_t *)((char *)v0 + 0);
-    s3 = (uintptr_t)a2 + (uintptr_t)s3;
-    a2 = *(uint16_t *)((char *)s3 + 0);
-    s3 = (uintptr_t)a2 * (uintptr_t)t3;
-    a2 = (uintptr_t)s3 + (uintptr_t)t1;
-
-    a2 = a2 - 640;
-    goto tisp_s_dpc_ratio0x19c;
-
-    return 0;
+    if (a0 != 0 || !regtrace_is_kernel_ptr(t))
+        return -EINVAL;
+    return t40_dpc_ratio(*(uint32_t *)(t + 856) ? t[860] : 128);
 }
 
+#line 87571
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000447e0 origin=fragment_seed original=tisp_dmsc_noref_reg_cfg */
 /*
  * T40-AGG52-DMSC: hand translation of the OEM DMSC reg_cfg/refresh chain (SDK 1.3.1
@@ -95722,9 +95527,8 @@ int32_t tisp_s_module_ratio_attr(uint32_t ratio_bank, uintptr_t attr_addr)
     /* T40-MODULE-RATIO: hand translation of OEM tisp_s_module_ratio_attr (Eufy 0x74cd0): 5 entries
      * {u32 enable, u8 ratio} (sdns, mdns, drc, dpc, defog) cached at tattr + vinum * 128 + 832;
      * an entry is applied only when it changed.  The lift left the index uninitialised and sent
-     * every entry to the sdns/mdns setter.  sdns/mdns(temper)/drc/defog are applied on the literal
-     * states; the dpc ratio setter is still a lifted body with isp_memopt-relative tables and is
-     * not called (the value is cached, GetModule_Ratio returns it). */
+     * every entry to the sdns/mdns setter.  sdns/mdns(temper)/drc/dpc/defog are applied on the
+     * literal / C states (dpc: openimp #1409). */
     uint8_t *t = (uint8_t *)(uintptr_t)*(uint32_t *)&tisp_tattr;
     const uint8_t *A = (const uint8_t *)attr_addr;
     uint32_t i;
@@ -95758,6 +95562,11 @@ int32_t tisp_s_module_ratio_attr(uint32_t ratio_bank, uintptr_t attr_addr)
             int dret = t40_adr_drc_ratio();
 
             isp_printf(1, "%s: drc ratio %u -> adr ret=%d\n", "tisp_s_module_ratio_attr", r, dret);
+        } else if (i == 3 && ratio_bank == 0) {
+            /* DPC ratio -> OEM tisp_s_dpc_ratio on the C DPC state (openimp #1409) */
+            int pret = tisp_s_dpc_ratio(ratio_bank);
+
+            isp_printf(1, "%s: dpc ratio %u -> dpc ret=%d\n", "tisp_s_module_ratio_attr", r, pret);
         } else if (i == 4 && ratio_bank == 0) {
             /* defog ratio -> tisp_s_defog_ratio (tx_isp_t40_defog.h) */
             int fret = t40_defog_ratio();
@@ -95769,6 +95578,7 @@ int32_t tisp_s_module_ratio_attr(uint32_t ratio_bank, uintptr_t attr_addr)
     return 0;
 }
 
+#line 131685
 /* OEM tisp_g_module_ratio_attr (ko 0x75164) */
 int32_t tisp_g_module_ratio_attr(int32_t vinum, int32_t buf)
 {
@@ -96131,15 +95941,26 @@ int32_t tisp_g_hldc_attr(int32_t vinum, int32_t buf)
 /* OEM: tisp_s_fixed_contrast_attr */
 int32_t tisp_s_fixed_contrast_attr(uintptr_t bank, uintptr_t range_bytes)
 {
-    /* #189 pass 4: stock tail call is tisp_bcsh_set_mjpeg_contrast(bank, range_bytes[0], range_bytes[1], range_bytes[2]) (the lift dropped the `jr t9`), but that callee runs the
-     * dead lifted tisp_bcsh_ev_update on pstMainBcshOri (the live BCSH chain is the hand-written t40_bcsh code, the lifted EV state is never set up):
-     * restoring the tail oopsed on the camera (NULL deref in tisp_bcsh_ev_update, apitest SetFixedContraster). Left as a shim until the hand t40_bcsh
-     * code consumes the MJPEG range; the three range bytes are not stored. */
-    (void)bank;
-    (void)range_bytes;
+    /* OEM tail call tisp_bcsh_set_mjpeg_contrast(bank, b[0], b[1], b[2]) (0x6b248) on the live C BCSH
+     * state (openimp #1409): MJPEG mode / Y range low / high of the bank, then ev_update + ct_update;
+     * the OEM returns 0.  Only bank 0 is driven here (the second BCSH unit is not), bank 1 is stored. */
+    const uint8_t *b = (const uint8_t *)range_bytes;
+
+    if (bank > 1 || !b)
+        return -EINVAL;
+    mutex_lock(&regtrace_t40_running_mode_lock);
+    t40_bcsh.mjpeg_mode[bank] = b[0];
+    t40_bcsh.mjpeg_y_low[bank] = b[1];
+    t40_bcsh.mjpeg_y_high[bank] = b[2];
+    if (bank == 0 && t40_bcsh.ready) {
+        t40_bcsh_ev_update(0);
+        t40_bcsh_ct_update(0);
+    }
+    mutex_unlock(&regtrace_t40_running_mode_lock);
     return 0;
 }
 
+#line 132258
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000759a0 origin=fragment_seed original=tisp_lsc_hvflip */
 int32_t tisp_lsc_hvflip(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t arg4)
 {

@@ -28,6 +28,9 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef int32_t 
 #define t40_bringup_param_array_named(...)
 #define t40_bringup_param_cb(...)
 #define t40_bringup_parm_desc(...)
+#ifndef noinline
+#define noinline __attribute__((noinline))
+#endif
 #define KERN_INFO ""
 #define KERN_ERR ""
 #define KERN_WARNING ""
