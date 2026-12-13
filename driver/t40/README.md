@@ -927,7 +927,7 @@ Exposure split (#84, 2026-11-06): after each frame-AE step the exposure is re-sp
 integration time = highest antiflicker rung <= max_it + 20 lines (clamped to max_it, Eufy 50 Hz 2241 instead of
 1800), analog gain index = the rest, ISP digital gain only the remainder below one analog step (or the rest above
 max_again). Exposure-neutral, at most one analog index per sample, IT only upwards, off with manual gains or a
-frozen AE. `t40_ae_split_legacy=1` restores the old path-dependent split for A/B; `t40_ae_split_moves` counts
+frozen AE. the old path-dependent split (former `t40_ae_split_legacy`) is gone; `t40_ae_split_moves` counts
 re-splits.
 
 AE target and metering (#84, 2026-11-06, `tx_isp_t40_ae_target.h`): the fixed frame target 122 on the output-Y mean

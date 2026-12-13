@@ -1189,18 +1189,10 @@ t41_bringup_param_desc(t41_safe_awb_bank,
 static void t41_safe_awb_workfn(struct work_struct *work);
 static DECLARE_WORK(t41_safe_awb_work, t41_safe_awb_workfn);
 static uint32_t t41_safe_gain_last_q16 = ~0U;
-static int t41_stock_awb_stats_profile = -1;
-module_param(t41_stock_awb_stats_profile, int, 0644);
-MODULE_PARM_DESC(t41_stock_awb_stats_profile,
-		 "nonpositive reapplies calibration-driven AWB setup after stream reset (legacy name)");
 static int t41_stock_dmsc_profile = -1;
 t41_bringup_param(t41_stock_dmsc_profile, int, 0644);
 t41_bringup_param_desc(t41_stock_dmsc_profile,
 		 "nonpositive reapplies calibration-driven DMSC after stream reset (legacy name)");
-static int t41_stock_dpc_profile = -1;
-module_param(t41_stock_dpc_profile, int, 0644);
-MODULE_PARM_DESC(t41_stock_dpc_profile,
-		 "nonpositive reapplies calibration-driven DPC after stream reset (legacy name)");
 static int t41_stock_ysp_profile = -1;
 t41_bringup_param(t41_stock_ysp_profile, int, 0644);
 t41_bringup_param_desc(t41_stock_ysp_profile,
@@ -1213,10 +1205,6 @@ static int t41_stock_spatial_profile = -1;
 t41_bringup_param(t41_stock_spatial_profile, int, 0644);
 t41_bringup_param_desc(t41_stock_spatial_profile,
 		 "nonpositive restores calibrated spatial blocks after stream reset (legacy name)");
-static int t41_stock_lce_ram_profile = -1;
-module_param(t41_stock_lce_ram_profile, int, 0644);
-MODULE_PARM_DESC(t41_stock_lce_ram_profile,
-		 "nonpositive enables calibrated histogram-driven LCE (legacy name)");
 static DEFINE_MUTEX(t41_lce_lock);
 static spinlock_t t41_lce_stats_lock __section(".data") =
     __SPIN_LOCK_UNLOCKED(t41_lce_stats_lock);
@@ -13919,7 +13907,7 @@ static u8 *t41_dpc_ratio_params(void)
 
 static bool t41_dpc_ratio_ready(void)
 {
-    return t41_dpc_ratio_params() && t41_stock_dpc_profile <= 0;
+    return t41_dpc_ratio_params();
 }
 
 static int t41_dpc_ratio_apply(unsigned int ratio)
@@ -23689,7 +23677,7 @@ static void t41_apply_stock_awb_stats_profile(void)
 
     /* Compatibility selector, no captured register image. Reapply only
      * writer-owned setup/thresholds; do not reset the running DMA ring. */
-    if (t41_stock_awb_stats_profile > 0 || !awb_info[0])
+    if (!awb_info[0])
         return;
     info = (uint8_t *)(uintptr_t)awb_info[0];
     if (!t41_kernel_data_ptr(info))
@@ -24198,8 +24186,6 @@ static void t41_apply_stock_dpc_profile(void)
 {
     /* Compatibility selector now refreshes calibrated writer-owned fields.
      * 0x7098 was in the captured delta but is not owned by the OEM writers. */
-    if (t41_stock_dpc_profile > 0)
-        return;
     t41_dpc_error = tisp_dpc_write_reg_part_0(0);
 }
 
@@ -24275,7 +24261,7 @@ static int t41_lce_frame(uint32_t gain)
     int ret = -ENODEV;
     mutex_lock(&t41_lce_lock);
     s = t41_lce_object();
-    if (!s || t41_stock_lce_ram_profile > 0)
+    if (!s)
         goto done;
     old = t41_tmo_le32(s + 0x5900);
     if ((gain > old ? gain - old : old - gain) >= 128) {
@@ -24359,7 +24345,7 @@ static void t41_apply_stock_lce_ram_profile(void)
     unsigned int i;
     mutex_lock(&t41_lce_lock);
     s = t41_lce_object();
-    if (!s || t41_stock_lce_ram_profile > 0)
+    if (!s)
         goto done;
     t41_lce_error = t41_lce_geometry(s, T41_LCE_STATE_BYTES,
         t41_tmo_le16(s + 0x592a) + 1, t41_tmo_le16(s + 0x5916) + 1, words);
@@ -64213,7 +64199,7 @@ static void t41_tmo_workfn(struct work_struct *work)
         T41_LS_TIME(T41_WT_CDNS, t41_cdns_error = tisp_cdns_refresh(0, gain));
     if (t41_mdns_buf_info[0].paddr && gain != t41_mdns_gain)
         T41_LS_TIME(T41_WT_MDNS, t41_mdns_error = tisp_mdns_refresh(0, gain));
-    if (t41_stock_dpc_profile <= 0 && gain != t41_dpc_gain) {
+    if (gain != t41_dpc_gain) {
         T41_LS_TIME(T41_WT_DPC, t41_dpc_error = tisp_dpc_l_gain_update(0, 0, gain));
         if (!t41_dpc_error)
             t41_dpc_gain = gain;
@@ -75379,7 +75365,7 @@ int64_t ispcore_interrupt_service_routine(uintptr_t a0)
         }
 
         t41_isr_t0 = t41_work_begin();
-        if (t41_isr_dispatch != 1 && (status0 & BIT(8)) && t41_stock_lce_ram_profile <= 0) {
+        if (t41_isr_dispatch != 1 && (status0 & BIT(8))) {
             int32_t callback = READ_ONCE(irq_func_cb[8]);
             t41_isr_counts[8]++;
             int64_t callback_ret = -ENODEV;

@@ -100,7 +100,7 @@ offsets, discarded packed LWL/LWR threshold loads, and lost the integer part
 of gain in the first threshold interpolation. Sources: H20250310a
 `tisp_awb_set_hardware_param` 0x2f9c4, `set_regional_threshold` 0x2f744,
 `set_lum_th_freq` 0x2f8d0. The legacy `t41_stock_awb_stats_profile` selector
-now controls a calibration-driven refresh, not a captured six-word array.
+is removed; the calibration-driven refresh always runs, not a captured six-word array.
 The DMA ring is not reset during that post-stream refresh.
 
 The portable AWB writer helper takes calibration bytes and log2 gain as

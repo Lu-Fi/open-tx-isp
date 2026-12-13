@@ -39,8 +39,8 @@ spinlock. The drained frame worker takes a private snapshot and runs the
 algorithm under an LCE mutex; it does not run histogram processing in IRQ
 context or allocate per frame. Calibration replacement, gain changes,
 WDR/day-night refresh, initialization and teardown use checked ownership.
-The historical `t41_stock_lce_ram_profile` parameter now selects the native
-path. Read-only `t41_lce_error`, `t41_lce_gain` and `t41_lce_frames` expose
+The historical `t41_stock_lce_ram_profile` parameter is removed; the native
+path is the only one. Read-only `t41_lce_error`, `t41_lce_gain` and `t41_lce_frames` expose
 progress. Missing statistics return EAGAIN without uploading an empty map.
 
 Reproduction:

@@ -15,8 +15,7 @@ none of these OEM writers owns that address.
 The kernel validates calibration/runtime pointers and propagates errors.
 The stream-lifetime-locked tone worker updates the long bank when realized
 sensor gain changes, exposing `t41_dpc_gain` and `t41_dpc_error`. The legacy
-`t41_stock_dpc_profile` name remains compatible but selects a calibration
-refresh, not a captured profile.
+`t41_stock_dpc_profile` parameter is removed; the calibration refresh always runs.
 
 Reproduction:
 

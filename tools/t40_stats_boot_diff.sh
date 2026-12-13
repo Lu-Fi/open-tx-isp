@@ -147,7 +147,6 @@ run_attempt() {
 		ENABLE_AWB_SET_GAIN="${ENABLE_AWB_SET_GAIN:-0}" \
 		AWB_MAIN_INIT_STAGE_LIMIT="${AWB_MAIN_INIT_STAGE_LIMIT:-4}" \
 		ENABLE_AWB_GRAYWORLD="${ENABLE_AWB_GRAYWORLD:-0}" \
-		ENABLE_AE_SOFT=0 \
 		ENABLE_FRAME_3A=0 \
 		ENABLE_AE_SENSOR_APPLY=1 \
 		AE_SENSOR_APPLY_FORCE_PACKED="${AE_SENSOR_APPLY_FORCE_PACKED:-0}" \
@@ -173,7 +172,6 @@ run_attempt() {
 		ENABLE_YDNS="${ENABLE_YDNS:-1}" \
 		ENABLE_YSP="${ENABLE_YSP:-1}" \
 		ENABLE_CCM="${ENABLE_CCM:-1}" \
-		ENABLE_GIB_BLC="${ENABLE_GIB_BLC:-1}" \
 		ENABLE_LSC_LIT="${ENABLE_LSC_LIT:-1}" \
 		LSC_LIT_CT="${LSC_LIT_CT:-3300}" \
 		./tools/t40_safe_qbuf_dump_probe.sh "$log" >"$log/wrapper.out" 2>"$log/wrapper.err" || true

@@ -8768,8 +8768,6 @@ static uint32_t regtrace_awb_grayworld_last_bgain = 0x666;
  * mean luma measured from the same AWB stats records (G-channel per-pixel
  * mean, ~10-bit scale). Requires enable_ae_sensor_apply=1.
  */
-static bool regtrace_enable_ae_soft;
-static uint regtrace_ae_soft_target = 140;
 /* Keep completed-frame AE close to its luma target.  A 16-level deadband
  * accepted the full 94..126 swing around target 110 and left daylight scenes
  * visibly pumping between under- and overexposure. */
@@ -8822,7 +8820,6 @@ static uint32_t regtrace_t40_ae_isp_dgain_log2(void)
 static uint regtrace_ae_soft_cur_it = 1919;
 static uint regtrace_ae_soft_cur_again;
 static uint32_t regtrace_ae_soft_updates;
-static uint32_t regtrace_ae_soft_last_mean;
 /*
  * Frame-sampled 3A: measures the completed output frame (NV12 Y plane for
  * exposure, UV plane for white-balance trim) from the frame-done workqueue.
@@ -8833,11 +8830,8 @@ static bool regtrace_enable_frame_3a;
 static bool regtrace_enable_soft_gamma;
 static bool regtrace_t40_gamma_from_bin = true;
 static bool regtrace_enable_ydns;
-static bool regtrace_enable_gib_blc;
 /*
- * Source-derived T40 raw-domain calibration.  The old enable_gib_blc knob
- * below is retained only for reproducibility: it writes an artificial core
- * pedestal that is zero in the stock image.  These two literal paths instead
+ * Source-derived T40 raw-domain calibration.  These two literal paths
  * consume the OEM BLC/GIB tables at tparamsN+0x2350/+0xd610 and program the
  * actual T40 units at 0x2000/0x8000.
  */
@@ -8928,7 +8922,6 @@ static uint regtrace_ysp_gain_ev;
 static uint32_t regtrace_ysp_gain_ev_now;
 /* debug: bitmap of 32-bit words written in the MDNS unit window 0xF000-0xF3FF */
 static uint regtrace_mdns_wr_bitmap[8];
-static uint regtrace_gib_blc_offset = 0x100;
 /* userspace 3A: gains written here (0644) are applied on change from frame-done */
 static uint regtrace_awb_manual_rgain;
 static uint regtrace_awb_manual_bgain;
@@ -9031,10 +9024,6 @@ static bool t40_ae_af_night_bin T40C2 = true;
 module_param_named(t40_ae_af_night_bin, t40_ae_af_night_bin, bool, 0644);
 static uint t40_ae_af_step_now T40C2;          /* integration lines per half mains period in use, 0 = off */
 module_param_named(t40_ae_af_step_now, t40_ae_af_step_now, uint, 0444);
-/* #84: 1 = the pre-#84 exposure split (IT cap on the rung below max_it, no re-split) for A/B runs; 0 = the OEM
- * tisp_ae_long_tune2 split (t40_ae_af_it_cap, t40_ae_oem_split in tx_isp_t40_ae_api.h) */
-static uint t40_ae_split_legacy T40C2;
-module_param_named(t40_ae_split_legacy, t40_ae_split_legacy, uint, 0644);
 static uint t40_ae_split_moves T40C2;          /* exposure-neutral OEM re-splits done (diagnostic) */
 module_param_named(t40_ae_split_moves, t40_ae_split_moves, uint, 0444);
 /* #239: OEM fine convergence on the linear luma (t40_ae_oem_fine_trim); 0 = off (A/B), trims = moves done */
@@ -9714,7 +9703,6 @@ module_param_named(enable_awb_set_gain, regtrace_enable_awb_set_gain, bool, 0644
 module_param_named(enable_soft_gamma, regtrace_enable_soft_gamma, bool, 0644);
 module_param_named(t40_gamma_from_bin, regtrace_t40_gamma_from_bin, bool, 0644);
 module_param_named(enable_ydns, regtrace_enable_ydns, bool, 0644);
-module_param_named(enable_gib_blc, regtrace_enable_gib_blc, bool, 0644);
 module_param_named(enable_blc_lit, regtrace_enable_blc_lit, bool, 0644);
 module_param_named(blc_lit_gain, regtrace_blc_lit_gain, uint, 0644);
 module_param_named(blc_lit_gain_now, regtrace_blc_lit_gain_now, uint, 0444);
@@ -9761,7 +9749,6 @@ module_param_named(ysp_gain_ev, regtrace_ysp_gain_ev, uint, 0644);
 t40_bringup_param_named(ysp_ev_applied, regtrace_ysp_ev_applied, uint, 0444);
 module_param_named(ysp_gain_ev_now, regtrace_ysp_gain_ev_now, uint, 0444);
 module_param_array_named(mdns_wr_bitmap, regtrace_mdns_wr_bitmap, uint, NULL, 0444);
-module_param_named(gib_blc_offset, regtrace_gib_blc_offset, uint, 0644);
 module_param_named(enable_awb_grayworld, regtrace_enable_awb_grayworld, bool, 0644);
 t40_bringup_param_named(awb_grayworld_interval, regtrace_awb_grayworld_interval, uint, 0644);
 t40_bringup_param_named(awb_grayworld_updates, regtrace_awb_grayworld_updates, uint, 0444);
@@ -9770,15 +9757,12 @@ module_param_named(awb_grayworld_last_rgain, regtrace_awb_grayworld_last_rgain, 
 module_param_named(awb_grayworld_last_bgain, regtrace_awb_grayworld_last_bgain, uint, 0444);
 module_param_named(awb_grayworld_rbias, regtrace_awb_grayworld_rbias, uint, 0644);
 module_param_named(awb_grayworld_bbias, regtrace_awb_grayworld_bbias, uint, 0644);
-module_param_named(enable_ae_soft, regtrace_enable_ae_soft, bool, 0644);
-module_param_named(ae_soft_target, regtrace_ae_soft_target, uint, 0644);
 t40_bringup_param_named(ae_soft_hyst, regtrace_ae_soft_hyst, uint, 0644);
 t40_bringup_param_named(ae_soft_min_it, regtrace_ae_soft_min_it, uint, 0644);
 t40_bringup_param_named(ae_soft_max_it, regtrace_ae_soft_max_it, uint, 0644);
 t40_bringup_param_named(ae_soft_cur_it, regtrace_ae_soft_cur_it, uint, 0444);
 t40_bringup_param_named(ae_soft_cur_again, regtrace_ae_soft_cur_again, uint, 0444);
 module_param_named(ae_soft_updates, regtrace_ae_soft_updates, uint, 0444);
-t40_bringup_param_named(ae_soft_last_mean, regtrace_ae_soft_last_mean, uint, 0444);
 module_param_named(enable_frame_3a, regtrace_enable_frame_3a, bool, 0644);
 module_param_named(ae_isp_dgain_max, regtrace_ae_isp_dgain_max, uint, 0644);
 t40_bringup_param_named(ae_isp_dgain_cur, regtrace_ae_isp_dgain_cur, uint, 0444);
@@ -12674,20 +12658,6 @@ static int regtrace_isp_block_init_once(const char *where)
 
         printk(KERN_INFO "tx_isp_t40_recovered: isp-block-init mdns ret=%d\n",
                mdns_ret);
-    }
-
-    if (regtrace_enable_gib_blc) {
-        /*
-         * Retained only to reproduce the early soft-pedestal experiment.
-         * Stock has zeros here; enable_blc_lit/enable_gib_lit are the
-         * source-derived replacements and should be used for quality work.
-         */
-        (void)system_reg_write(0x1030, regtrace_gib_blc_offset);
-        (void)system_reg_write(0x1034, regtrace_gib_blc_offset);
-        (void)system_reg_write(0x1038, regtrace_gib_blc_offset);
-        (void)system_reg_write(0x103c, regtrace_gib_blc_offset);
-        printk(KERN_INFO "tx_isp_t40_recovered: gib-blc offsets=0x%x\n",
-               regtrace_gib_blc_offset);
     }
 
     /*
@@ -61439,7 +61409,7 @@ ae_meter:
         struct t40_ae_expr ex;
         uint32_t man_it, man_ag, min_again, it_cap, it_floor, af_step, speed;
         bool af_normal = false, it_fixed, ag_fixed, dg_fixed, up, it_down = false;
-        bool oem_split = !READ_ONCE(t40_ae_split_legacy), oem_step, oem_dg_write = false;
+        bool oem_step, oem_dg_write = false;
         /* #219 C1: rung trades in the gain the sensor applies */
         uint32_t (*trade_gain)(uint32_t) = READ_ONCE(t40_ae_trade_sensor_gain) ?
                                           t40_ae_trade_log2_gain : regtrace_t40_again_log2_gain;
@@ -61459,7 +61429,7 @@ ae_meter:
             af_step = 0;
         /* #84: OEM ceiling = highest rung <= max_it + 20, clamped to max_it (Eufy 50 Hz: 2241, legacy 1800) */
         it_cap = !af_step ? max_it :
-                 oem_split ? t40_ae_af_it_cap(max_it, af_step) : t40_ae_af_floor(max_it, af_step);
+                 t40_ae_af_it_cap(max_it, af_step);
         it_floor = (af_step && af_normal) ? af_step : regtrace_ae_soft_min_it;
         WRITE_ONCE(t40_ae_af_step_now, af_step);
         if (trade_gain == t40_ae_trade_log2_gain)
@@ -61557,7 +61527,7 @@ ae_meter:
          * AE statistics frame (zone interrupt count); a new target (AeTargetComp), a bank switch (day / night) or a
          * restart after a frozen / ladder phase is the OEM refresh (s[0x26] / s[0x29]).
          */
-        oem_step = READ_ONCE(t40_ae_oem_step) && oem_split && READ_ONCE(t40_ae_oem_live) &&
+        oem_step = READ_ONCE(t40_ae_oem_step) && READ_ONCE(t40_ae_oem_live) &&
                    READ_ONCE(t40_ae_oem_hw);
         if (oem_step) {
             /* #82: with the interrupt-driven AE one step per histogram interrupt (OEM event 1), else per zone IRQ */
@@ -61772,7 +61742,7 @@ ae_meter:
          * the path (analog-only rung trade, ISP dgain ratchet).  Not with manual gains or a frozen AE; IT stays
          * when it is manual or stepped down in this sample (the next sample lowers the gain first).
          */
-        if (!oem_step && oem_split && !ex.freeze && !ag_fixed && !dg_fixed &&
+        if (!oem_step && !ex.freeze && !ag_fixed && !dg_fixed &&
             t40_ae_oem_split(&it, &again, &dgain, af_step, max_it,
                              min_again, max_again, dgain_max, !it_fixed && !it_down,
                              regtrace_t40_again_log2_gain)) {
@@ -61997,54 +61967,6 @@ static void regtrace_awb_grayworld_update(void)
     regtrace_awb_grayworld_updates++;
 
     regtrace_awb_grayworld_apply(rgain, bgain);
-
-    if (regtrace_enable_ae_soft && pixels) {
-        uint32_t mean = (uint32_t)div64_u64(raw_gs, pixels);
-        uint32_t it = regtrace_ae_soft_cur_it;
-        uint32_t again = regtrace_ae_soft_cur_again;
-        uint32_t max_again = regtrace_t40_ae_max_again_index();
-        bool changed = false;
-
-        regtrace_ae_soft_last_mean = mean;
-        /* only step every 4th gain update to let exposure settle */
-        if ((regtrace_awb_grayworld_updates & 3U) == 0) {
-            if (mean + regtrace_ae_soft_hyst < regtrace_ae_soft_target) {
-                if (it < regtrace_ae_soft_max_it) {
-                    it = it + it / 4 + 8;
-                    if (it > regtrace_ae_soft_max_it)
-                        it = regtrace_ae_soft_max_it;
-                    changed = true;
-                } else if (again < max_again) {
-                    again = min_t(uint32_t, again + T40_AE_AGAIN_COARSE, max_again);   /* #483: ~1.17x step */
-                    changed = true;
-                }
-            } else if (mean > regtrace_ae_soft_target + regtrace_ae_soft_hyst) {
-                if (again > 0) {
-                    again = again > T40_AE_AGAIN_COARSE ? again - T40_AE_AGAIN_COARSE : 0U;
-                    changed = true;
-                } else if (it > regtrace_ae_soft_min_it) {
-                    it = it - it / 4;
-                    if (it < regtrace_ae_soft_min_it)
-                        it = regtrace_ae_soft_min_it;
-                    changed = true;
-                }
-            }
-            if (changed) {
-                regtrace_ae_soft_cur_it = it;
-                regtrace_ae_soft_cur_again = again;
-                regtrace_ae_sensor_apply_force_packed =
-                    (again << 16) | (it & 0xffffU);
-                t40_ae_sq.n = 0;   /* #82 */
-                regtrace_gc4653_tuning_again_update(again);
-                regtrace_ae_soft_updates++;
-                if (regtrace_ae_soft_updates <= 8 ||
-                    (regtrace_ae_soft_updates & 0x1fU) == 0)
-                    printk(KERN_INFO "tx_isp_t40_recovered: ae-soft update#%u mean=%u target=%u it=%u again=%u\n",
-                           regtrace_ae_soft_updates, mean,
-                           regtrace_ae_soft_target, it, again);
-            }
-        }
-    }
 
     if (regtrace_awb_grayworld_updates <= 4 ||
         (regtrace_awb_grayworld_updates & 0x3fU) == 0)
