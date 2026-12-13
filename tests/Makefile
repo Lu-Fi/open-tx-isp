@@ -2037,7 +2037,7 @@ lifted_ptr_scale_check:
 	@# #189 postret: OEM `jr ra` delay-slot statements restored in front of the return (class postret only)
 	python3 ./lifted_ptr_scale_check.py --expect-clean t40:pop_buffer_fifo:postret t40:tisp_ae_main_mean_update:postret \
 		t40:tisp_ae_params_transmit:postret t40:tisp_ae_sec_mean_update:postret t40:tisp_awb_set_statis_localtion:postret \
-		t41:api_ae_set_exprinfo_attr:postret t41:tisp_msca_ch_curve_write:postret t41:tisp_wdr_get_lum_s:postret t41:vic_core_ops_init:postret \
+		t41:api_ae_set_exprinfo_attr:postret t41:tisp_msca_ch_curve_write:postret t41:vic_core_ops_init:postret \
 		t40:tisp_defog_wdr_choose_para:postret \
 
 		t41:api_ae_set_exprinfo_attr:postret t41:tisp_msca_ch_curve_write:postret t41:vic_core_ops_init:postret \

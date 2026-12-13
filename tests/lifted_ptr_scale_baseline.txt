@@ -800,7 +800,6 @@ t41 tisp_vic_mmap off 1 unreach
 t41 tisp_wdr_degweight_ev off 1 unreach
 t41 tisp_wdr_degweight_ev var 1 unreach
 t41 tisp_wdr_get_data tailcall 1 dead #189 T41 triage: WDR-sensor path only, QEMU coverage 0
-t41 tisp_wdr_get_lum_s off 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_wdr_paixu step 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_wdr_paixu tailcall 1 dead #189 T41 triage: reached only through callbacks that t41_safe_tuning_events=1 suppresses (tisp_event_set_cb events 12/13/15/16/17/18; event 1 is rebound to the vendor-AE/safe controller) or through lifted tuning ioctl handlers that the hand-written typed dispatchers never reach; QEMU T41 TB coverage 0 / not linked (gc-sections)
 t41 tisp_wdr_paixu_part_1 step 2 dead #189 T41 triage: WDR-sensor path only (tisp_wdr_init/process; no WDR T41 camera), QEMU coverage 0
