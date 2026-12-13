@@ -25,6 +25,7 @@ ID = re.compile(r'\b[A-Za-z_]\w*\b')
 TYPEWORDS = set('uint ulong ushort bool invbool charp byte short long int u8 u16 u32 u64 s8 s16 s32 s64 hexint'.split())
 # tokens of the normalised text: literals keep their spaces, everything else is whitespace-insensitive
 TOK = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|\w+|[^\s\w]')
+TYPELIKE = re.compile(r'^(?:\w+_t|__[us]\d+|[us]\d+)$')     # int32_t, size_t, __u32 ... passed to a macro statement
 LINEDEP = re.compile(r'__LINE__|\bWARN|\bBUG')
 
 
@@ -115,7 +116,7 @@ def decl_names(bl):
             pre = p[:p.index('(')]
             words = [w for w in ID.findall(pre) if w not in STORAGE]
             if len(words) <= 1:         # a macro statement at file scope (DEFINE_MUTEX(x), EXPORT_SYMBOL(f)): all names
-                names |= set(ID.findall(p)[1:]) - KEYWORDS - TYPEWORDS; continue
+                names |= {w for w in ID.findall(p)[1:] if not TYPELIKE.match(w)} - KEYWORDS - TYPEWORDS; continue
             names.add(words[-1]); continue
         words = [w for w in ID.findall(p) if w not in KEYWORDS]
         if words:
@@ -123,25 +124,124 @@ def decl_names(bl):
     return names - KEYWORDS
 
 
-def split_items(text):
+INC = re.compile(r'#\s*include\s*["<]([^">]+)[">]')
+
+
+def resolve(name, cur, incdirs):
+    """an #include NAME of file CUR inside the tree (CUR's directory first, then INCDIRS), else None"""
+    import os
+    for d in ([os.path.dirname(cur)] if cur else []) + list(incdirs):
+        p = os.path.normpath(os.path.join(d, name))
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def _fragment(path, incdirs, depth=0):
+    """text of an #include inside a function body, its own #includes expanded (comments kept for the asm count)"""
+    t = open(path, errors='replace').read()
+    if depth > 8:
+        return t
+    return INC.sub(lambda m: (lambda p: _fragment(p, incdirs, depth + 1) if p else m.group(0))(resolve(m.group(1), path, incdirs)), t)
+
+
+LAST_FAIL = ['']
+
+
+def _fail(path, text, pos, why):
+    """record why a file does not split (LAST_FAIL[0], printed by oracle_auto) and return None"""
+    LAST_FAIL[0] = '%s:%d: %s' % (path or '<text>', text.count('\n', 0, pos) + 1, why)
+    return None
+
+
+def _skip_branch(bl, pos):
+    """end of the #endif line that closes the conditional whose #else/#elif line ends at POS (nesting aware), -1 = none"""
+    lvl = 0
+    for m in re.compile(r'\n[ \t]*#[ \t]*(\w+)[^\n]*').finditer(bl, pos):
+        w = m.group(1)
+        if w in ('if', 'ifdef', 'ifndef'):
+            lvl += 1
+        elif w == 'endif':
+            if lvl == 0:
+                return m.end()
+            lvl -= 1
+    return -1
+
+
+def split_items(text, path=None, incdirs=(), _seen=None, _ctx=()):
     """top-level items of a C unit: list of dicts kind ('func'|'decl'|'pp'), name(s), start line, norm text, refs.
-    None when braces/parens do not balance (the caller then re-runs everything)."""
+    None when braces/parens or #if/#endif do not balance (the caller then re-runs everything).
+    Every item carries the stack of top-level #if/#ifdef/#elif/#else lines around it (its hash and its names: a changed
+    condition re-runs what it encloses, not the whole unit).  #undef X counts as an item of X, #line N as an item of the
+    pseudo name __LINE__ (followed by functions that use __LINE__/WARN/BUG).  With PATH the unit's #includes that resolve
+    inside the tree (PATH's directory, INCDIRS) join the items: a top-level #include adds the items of that file (once,
+    under the conditions around the #include; a file that does not split becomes one item every key depends on), an
+    #include inside a function body (.inc fragments) adds the fragment's text to that function.  Only the other
+    preprocessor lines (an #include outside the tree, #pragma, #error ...) are 'misc' (in every key)."""
     nc, bl = scrub(text); n = len(text); items = []; i = 0
-    import bisect
+    import bisect, os
     nls = [m.start() for m in re.finditer('\n', text)]
+    seen = _seen if _seen is not None else {os.path.abspath(path)} if path else set()
+    tag = os.path.basename(path) if path else ''
+    cond = []                       # open #if groups of this file: list of their directive lines so far
+
+    def ctx():
+        return tuple(_ctx) + tuple(' | '.join(g) for g in cond)
 
     def add(s, e, kind, name=None):
-        b = bl[s:e]; norm = ' '.join(TOK.findall(nc[s:e]))
-        asm = text[s:e].count('/* asm:')
-        it = dict(kind=kind, name=name, line=bisect.bisect_left(nls, s) + 1, norm=norm + (' #asm=%d' % asm if asm else ''),
-                  refs=set(ID.findall(b)) - KEYWORDS, linedep=bool(LINEDEP.search(b)))
+        b = bl[s:e]; norm = ' '.join(TOK.findall(nc[s:e])); raw = text[s:e]
+        if path and kind != 'pp':
+            for m in INC.finditer(nc[s:e]):
+                p = resolve(m.group(1), path, incdirs)
+                if p:
+                    frag = _fragment(p, incdirs); fnc, fbl = scrub(frag)
+                    norm += ' @%s: %s' % (m.group(1), ' '.join(TOK.findall(fnc))); b += '\n' + fbl; raw += frag
+        asm = raw.count('/* asm:')
+        c = ctx()
+        it = dict(kind=kind, name=name, line=bisect.bisect_left(nls, s) + 1,
+                  norm=norm + (' #asm=%d' % asm if asm else '') + (' ?' + ' ?'.join(c) if c else ''),
+                  refs=(set(ID.findall(b)) | {w for x in c for w in ID.findall(x)}) - KEYWORDS, linedep=bool(LINEDEP.search(b)), file=tag)
+        if it['linedep']:
+            it['refs'].add('__LINE__')
         if kind == 'func':
             it['defines'] = {name} | set(re.findall(r'#\s*define\s+([A-Za-z_]\w*)', b))
-        elif kind == 'pp':
-            it['defines'] = decl_names(b)
         else:
             it['defines'] = decl_names(b)
         items.append(it)
+        return it
+
+    def pp(s, e):
+        """one top-level preprocessor line: False when the #if/#endif structure breaks"""
+        d = ' '.join(TOK.findall(nc[s:e])); m = re.match(r'#\s*(\w+)', d); w = m.group(1) if m else ''
+        if w in ('if', 'ifdef', 'ifndef'):
+            cond.append([d]); return True
+        if w in ('elif', 'else'):
+            if not cond:
+                return False
+            cond[-1].append(d); return True
+        if w == 'endif':
+            if not cond:
+                return False
+            cond.pop(); return True
+        it = add(s, e, 'pp')
+        if w == 'undef':
+            it['defines'] = set(ID.findall(d)[1:2])
+        elif w == 'line':
+            it['defines'] = {'__LINE__'}
+        mi = INC.match(nc[s:e].strip()) if w == 'include' and path else None
+        if mi:
+            p = resolve(mi.group(1), path, incdirs)
+            if p:
+                it['defines'] = {'__include__'}        # an in-tree header: its items stand for it, the line is no misc
+            if p and os.path.abspath(p) not in seen:
+                seen.add(os.path.abspath(p)); t2 = open(p, errors='replace').read()
+                sub = split_items(t2, p, incdirs, seen, ctx())
+                if sub is None:     # an unsplittable header: one item in every key
+                    items.append(dict(kind='pp', name=None, line=1, norm='@%s %s' % (mi.group(1), ' '.join(TOK.findall(scrub(t2)[0]))),
+                                      refs=set(), linedep=False, file=os.path.basename(p), defines=set()))
+                else:
+                    items.extend(sub)
+        return True
     while i < n:
         while i < n and bl[i].isspace():
             i += 1
@@ -155,16 +255,52 @@ def split_items(text):
                 if bl[i:j].rstrip().endswith('\\') and j < n:
                     i = j + 1; continue
                 break
-            add(s, j, 'pp'); i = j; continue
-        depth = par = 0; brace0 = None; kind = None
+            if not pp(s, j):
+                return _fail(path, text, s, '#else/#endif without #if')
+            i = j; continue
+        depth = par = 0; brace0 = None; kind = None; lcond = []
         while i < n:
             c = bl[i]
+            if c == '\n':
+                k = i + 1           # a conditional around a function header ('#ifdef X / f1(..) / #else / f2(..) / #endif {')
+                while k < n and bl[k] in ' \t':
+                    k += 1
+                if k < n and bl[k] == '#':
+                    j = k
+                    while True:
+                        j2 = bl.find('\n', j); j2 = n if j2 < 0 else j2
+                        if bl[j:j2].rstrip().endswith('\\') and j2 < n:
+                            j = j2 + 1; continue
+                        break
+                    d = ' '.join(TOK.findall(nc[k:j2])); w = (re.match(r'#\s*(\w+)', d) or re.match('()', '')).group(1)
+                    if depth == 0 and par == 0 and not lcond and w in ('elif', 'else', 'endif'):
+                        if not cond:                 # closes a top-level #if opened before the item
+                            return _fail(path, text, k, '#%s without #if inside an item' % w)
+                        cond.pop() if w == 'endif' else cond[-1].append(d)
+                    elif not lcond and w in ('elif', 'else', 'endif'):
+                        if not cond:                 # a top-level #if opened before the item, branching inside it
+                            return _fail(path, text, k, '#%s without #if inside an item' % w)
+                        if w != 'endif':
+                            j2 = _skip_branch(bl, j2)
+                            if j2 < 0:
+                                return _fail(path, text, k, 'unclosed #if inside an item')
+                        cond.pop()
+                    elif w in ('if', 'ifdef', 'ifndef'):
+                        lcond.append(d)
+                    elif w in ('elif', 'else') and lcond:
+                        j2 = _skip_branch(bl, j2)    # braces of the other branches do not count ('#if A { #else { #endif')
+                        if j2 < 0:
+                            return _fail(path, text, k, 'unclosed #if inside an item')
+                        lcond.pop()
+                    elif w == 'endif' and lcond:
+                        lcond.pop()
+                    i = j2; continue
             if c == '(':
                 par += 1
             elif c == ')':
                 par -= 1
                 if par < 0:
-                    return None
+                    return _fail(path, text, i, 'unbalanced )')
             elif c == '{':
                 if depth == 0 and brace0 is None:
                     brace0 = i
@@ -172,9 +308,9 @@ def split_items(text):
             elif c == '}':
                 depth -= 1
                 if depth < 0:
-                    return None
+                    return _fail(path, text, i, 'unbalanced }')
                 if depth == 0 and par == 0:
-                    hdr = bl[s:brace0]
+                    hdr = re.sub(r'\n[ \t]*#[^\n]*', '\n', bl[s:brace0])      # without #if lines inside the header
                     if '=' not in _strip_groups(hdr, '(', ')') and not re.search(r'\b(struct|union|enum)\b[^()]*$', hdr) \
                             and re.sub(r'__attribute__\s*\(\(.*?\)\)|\b__\w+\b|\bnotrace\b|\bnoinline\b', '', hdr, flags=re.S).rstrip().endswith(')'):
                         i += 1; kind = 'func'; break
@@ -183,20 +319,23 @@ def split_items(text):
             i += 1
         if kind is None:                    # trailing text without ';' (a macro line at the end)
             if depth or par:
-                return None
+                return _fail(path, text, s, 'unclosed item')
             if bl[s:i].strip():
                 add(s, i, 'decl')
             continue
         if kind == 'func':
-            add(s, i, 'func', _header_name(bl[s:brace0]))
+            it = add(s, i, 'func', _header_name(re.split(r'\n[ \t]*#[^\n]*', bl[s:brace0])[0]))
+            alt = {_header_name(seg) for seg in re.split(r'\n[ \t]*#[^\n]*', bl[s:brace0])} - {None}
+            it['fnames'] = {it['name']} | alt; it['defines'] |= alt
         else:
             add(s, i, 'decl')
-    return items
+    return _fail(path, text, n, 'unclosed #if: %s' % cond[-1][0][:60]) if cond else items
 
 
-def function_keys(text, base, wanted=None):
-    """{function: key} for every function definition of TEXT (or only WANTED); None when the unit does not parse"""
-    items = split_items(text)
+def function_keys(text, base, wanted=None, path=None, incdirs=()):
+    """{function: key} for every function definition of TEXT (or only WANTED); None when the unit does not parse.
+    PATH/INCDIRS: follow the unit's #includes inside the tree (split_items)"""
+    items = split_items(text, path, incdirs)
     if items is None:
         return None
     by_name, misc, funcs = {}, [], {}
@@ -207,7 +346,8 @@ def function_keys(text, base, wanted=None):
         for nm in it['defines']:
             by_name.setdefault(nm, []).append(idx)
         if it['kind'] == 'func' and it['name']:
-            funcs.setdefault(it['name'], []).append(idx)
+            for nm in it.get('fnames', {it['name']}):
+                funcs.setdefault(nm, []).append(idx)
     mh = h(' '.join(misc))
     adj = [sorted({y for r in it['refs'] for y in by_name.get(r, ())}) for it in items]
     reach = _reach(adj)
@@ -221,7 +361,7 @@ def function_keys(text, base, wanted=None):
         tot, x = 0, 0
         while m:                                  # sum (not xor: equal items must not cancel) of the reached item hashes
             low = m & -m; b = low.bit_length() - 1; tot += items[b]['h']; m ^= low
-        extra = ' '.join('L%d' % items[x]['line'] for x in idxs if items[x]['linedep'])
+        extra = ' '.join('L%s:%d' % (items[x]['file'], items[x]['line']) for x in idxs if items[x]['linedep'])
         keys[fn] = h('\n'.join([base, mh, extra, '%x' % tot]))[:20]
     return keys
 

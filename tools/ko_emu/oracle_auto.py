@@ -92,23 +92,44 @@ def weak_lifted(r):
     return None
 
 
+def tool_deps(here=HERE):
+    """files of tools/ko_emu a proof depends on: the import closure of oracle_auto/specgen/t33_binoracle/oracle_fncache
+    plus every data file (*.tsv, *.txt).  The other diff_*/oracle_* scripts do not change a row (openimp #1291)."""
+    mods = {f[:-3] for f in os.listdir(here) if f.endswith('.py')}; seen = set()
+    todo = ['oracle_auto', 'specgen', 't33_binoracle', 'oracle_fncache']
+    while todo:
+        m = todo.pop()
+        if m in seen or m not in mods:
+            continue
+        seen.add(m); t = open(os.path.join(here, m + '.py'), errors='replace').read()
+        for x in re.findall(r'(?m)^\s*(?:from\s+(\w+)\s+import|import\s+([\w, ]+))', t):
+            todo += (x[0] or x[1]).replace(' ', '').split(',')
+        todo += [x[:-3] for x in re.findall(r"""['"](\w+\.py)['"]""", t)]
+    return sorted([os.path.join(here, m + '.py') for m in seen] +
+                  [os.path.join(here, f) for f in os.listdir(here) if f.endswith(('.tsv', '.txt'))])
+
+
 def fn_keys(a, src, rows):
-    """{function: per-function cache key} (oracle_fncache.function_keys) or None when the unit does not parse.  BASE =
-    the oracle tools, driver/common, the non-.c files of driver/<soc>, check-soc.sh, the vendor ko, the object flags of
-    this run and every option that changes a row; per function its inventory status and hand spec"""
+    """{function: per-function cache key} (oracle_fncache.function_keys) or None when the unit does not parse.  The unit's
+    #includes inside the tree (incl. the -include/-I of the SoC's compile line) are followed per function.  BASE = the
+    oracle tools (tool_deps), check-soc.sh, the compile line, the SDK pin, the vendor ko, the object flags of this run
+    and every option that changes a row; per function its inventory status and hand spec (openimp #1291)"""
     import hashlib, oracle_fncache as fc
     hs = hashlib.sha1()
-    files = sorted(os.path.join(HERE, f) for f in os.listdir(HERE) if f.endswith(('.py', '.tsv', '.txt')))
-    for d in ('%s/driver/common' % a.tree,):
-        for root, _ds, fs in os.walk(d):
-            files += sorted(os.path.join(root, f) for f in fs)
-    sd = '%s/driver/%s' % (a.tree, a.soc)
-    files += sorted(os.path.join(sd, f) for f in os.listdir(sd) if not f.endswith('.c') and os.path.isfile(os.path.join(sd, f)))
-    for f in files + [a.check_soc, a.ko]:
+    cc = os.path.join(os.path.dirname(os.path.abspath(a.check_soc)), 'toolchain-ref', 'cc', a.soc + '.cc')
+    cct = open(cc, errors='replace').read() if os.path.exists(cc) else ''
+    for f in tool_deps() + [a.check_soc, cc, a.ko]:
         hs.update(os.path.basename(f).encode()); hs.update(open(f, 'rb').read() if os.path.exists(f) else b'-')
-    hs.update(repr((a.soc, a.unit, a.n, a.mut, a.max_insns, a.machine, a.all, a.keep_static, getattr(a, 'obj_flags', '?'))).encode())
+    sdk = sh(['git', '-C', os.path.join(a.tree, 'external', 'ingenic-sdk'), 'rev-parse', 'HEAD'], timeout=30)[1].strip()
+    hs.update(repr((a.soc, a.unit, a.n, a.mut, a.max_insns, a.machine, a.all, a.keep_static, getattr(a, 'obj_flags', '?'), sdk[:40])).encode())
     base = hs.hexdigest()
-    keys = fc.function_keys(open(src, errors='replace').read(), base, {r['function'] for r in rows})
+    sd = os.path.join(a.tree, 'driver', a.soc)
+    incdirs = [p.replace('@WT@', a.tree) for p in re.findall(r'-I\s*(@WT@\S+)', cct)] + \
+        [sd, os.path.join(sd, 'include'), os.path.join(a.tree, 'driver', 'include'), os.path.join(a.tree, 'driver', 'common'),
+         os.path.join(a.tree, 'driver')]
+    forced = ''.join('#include "%s"\n' % os.path.relpath(p.replace('@WT@', a.tree), os.path.dirname(src))   # path-free key
+                     for p in re.findall(r'-include\s+(@WT@\S+)', cct))
+    keys = fc.function_keys(forced + open(src, errors='replace').read(), base, {r['function'] for r in rows}, src, incdirs)
     if keys is None:
         return None
     out = {}

@@ -75,6 +75,19 @@ moved = UNIT.replace('int solo_f(void)', '/* one\n two\n three */\nint solo_f(vo
 expect('move down (no __LINE__)', UNIT.replace('int tab_d', '\n\n\nint tab_d'), ['line_j'])
 expect('moved after comment', moved, [])
 expect('string contents', UNIT.replace('"leaf_c } {"', '"other"'), ['solo_f'])
+expect('new #if around one func', UNIT.replace('int solo_f(void)', '#ifdef CONFIG_FOO\nint solo_f(void)') + '#endif\n', ['solo_f'])
+expect('#line before line_j', UNIT.replace('int line_j', '#line 900\nint line_j'), ['line_j'])
+expect('#undef of a macro', UNIT.replace('int mac_e', '#undef K_MUL\n#define K_MUL 3\nint mac_e'), ['line_j', 'mac_e'])
+CH = UNIT + '#ifdef STATS\nstatic int body_x(int a)\n#else\nint isr_x(int a)\n#endif\n{\n\treturn leaf_c(a);\n}\n'
+kc = fc.function_keys(CH, 'b')
+if not kc or 'isr_x' not in kc or 'body_x' not in kc:
+    fails.append('#ifdef around a function header: names %s' % sorted(kc or []))
+else:
+    expect('callee of #if-header func', CH.replace('return x + 1;', 'return x + 2;'), ['leaf_c', 'mid_b', 'top_a', 'ops_i', 'body_x', 'isr_x'], CH)
+CI = UNIT + '#ifdef V4L2\nstatic struct ctx cfg = {\n#else\nstatic const struct ctx cfg = {\n#endif\n\t.v = 1,\n};\nint use_cfg(void) { return cfg.v; }\n'
+expect('#ifdef around an initialiser', CI.replace('.v = 1', '.v = 2'), ['use_cfg'], CI)
+if fc.function_keys(UNIT + '#endif\n', 'b') is not None:
+    fails.append('a stray #endif must give None (re-run all)')
 expect('new unrelated function', UNIT + 'int new_k(void) { return 1; }\n', [])
 if fc.function_keys(UNIT.replace('static int mid_b(int x) {', 'static int mid_b(int x) {{'), 'b') is not None:
     fails.append('unbalanced braces must give None (re-run all)')
@@ -99,6 +112,43 @@ if fc.plan(None, prev, list(k0)) != set(k0):
 if fc.shift_note('x alive:40: a -> b alive:7: c', 3) != 'x alive:43: a -> b alive:10: c':
     fails.append('shift_note')
 print('ok  plan / RUN-OURS closure / shift_note' if not fails else '')
+# #includes inside the tree: header items join the graph, an .inc inside a body belongs to that function
+import shutil, tempfile
+tmp = tempfile.mkdtemp(prefix='fncache_check.')
+try:
+    os.makedirs(tmp + '/include')
+    files = {'include/hdr.h': '#ifndef HDR_H\n#define HDR_H\n#define H_GAIN 2\nstruct hs { int a; };\n'
+                              'static inline int h_inl(int x) { return x * H_GAIN; }\n#endif\n',
+             'body.inc': '\tv += 3;\n',
+             'u.c': '#include "include/hdr.h"\n#include <linux/kernel.h>\nint use_inl(int x) { return h_inl(x); }\n'
+                    'int use_struct(struct hs *p) { return p->a; }\nint use_inc(int v)\n{\n#include "body.inc"\n\treturn v;\n}\n'
+                    'int plain(void) { return 1; }\n'}
+
+    def ukeys(patch=None):
+        for f, t in files.items():
+            open('%s/%s' % (tmp, f), 'w').write(patch(f, t) if patch else t)
+        return fc.function_keys(open(tmp + '/u.c').read(), 'base', None, tmp + '/u.c', [tmp + '/include'])
+    h0 = ukeys()
+    for name, patch, want in (
+            ('header macro', lambda f, t: t.replace('H_GAIN 2', 'H_GAIN 3'), ['h_inl', 'use_inl']),
+            ('header struct', lambda f, t: t.replace('int a;', 'int z; int a;'), ['use_struct']),
+            ('header comment', lambda f, t: t.replace('#endif', '/* x */\n#endif'), []),
+            ('body .inc', lambda f, t: t.replace('v += 3', 'v += 4'), ['use_inc'])):
+        got = changed(h0, ukeys(patch))
+        if got != want:
+            fails.append('%s: changed %s, expected %s' % (name, got, want))
+        else:
+            print('ok  %-28s -> %s' % (name, ','.join(got) or '(none)'))
+finally:
+    shutil.rmtree(tmp)
+# the base of the keys hashes only the tools a row depends on (not every diff_*.py of tools/ko_emu)
+sys.argv = ['x']
+import oracle_auto
+deps = [os.path.basename(p) for p in oracle_auto.tool_deps()]
+if 'specgen.py' not in deps or 't33_binoracle.py' not in deps or any(d.startswith('diff_') for d in deps):
+    fails.append('tool_deps %s' % deps)
+else:
+    print('ok  tool deps                    -> %d files' % len(deps))
 if fails:
     print('FAIL\n  ' + '\n  '.join(fails)); sys.exit(1)
 print('oracle_fncache_check: PASS')
