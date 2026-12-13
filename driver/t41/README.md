@@ -1381,3 +1381,17 @@ reachable in this driver but are real features are kept (issues #1364, #1370).
   class). The `tisp_*` functions only these helpers called (e.g. `tisp_s_module_ratio_attr`,
   `tisp_switch_bin`, `tisp_ae_algo_init`) are kept: vendor features, see the issue.
   Guard: `tests/check_t41_dead_lift.sh --mutate`.
+
+## Vendor paths without an open caller (openimp #1370)
+
+Checked against tx-isp-t41.ko 4bf4e6fb / a7149dfe and the T41 1.2.5 libimp.a (2026-12-12/13):
+
+| vendor path | vendor caller | here |
+|---|---|---|
+| HLDC init / deinit / write_reg / param_array / dn refresh | `tisp_init`, day/night event | vendor-equal since #1370 (oracles in `tests/check_t41_hldc_1370.sh`) |
+| `tisp_suspend_all` / `tisp_resume_all` + block PM hooks | subdev PM ops (system suspend) only, no libimp API | vendor-equal `tisp_resume_all`; cameras never suspend, no device test |
+| IR frame channel ops (frame channel index 3, `tisp_msca_addr_ir_fifo_write`) | `tx_isp_core_probe` (core+0x288..0x2a0) | not implemented: IR-scaler output of RGB-IR / deir sensors; no fleet sensor is RGB-IR and no streamer config opens FS channel 3. Becomes a gap issue if the vendor stack delivers channel-3 frames on a T41 camera |
+| `tisp_isp_to_ddr_raw` (RAW row control 0x80000a9) | `IMP_ISP_RAW_RowControl` (debug API) | missing, openimp #1385 |
+| `tisp_get_lsc_error` | `/proc/jz/isp/isp-m0` "LSC ERROR" row only | not needed (native LSC has no error byte) |
+| `tisp_top_update_pos`, `tx_isp_release_ldc_device` | none / empty in the vendor | dead |
+| `tisp_adr_deinit` | `tisp_deinit` | `t41_native_adr_deinit` |
