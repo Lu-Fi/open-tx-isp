@@ -77,6 +77,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Guard: `tests/check_t41_dead_lift.sh --mutate` (make target `t41_dead_lift_check`): none of the removed names may be defined or called in driver/t41 (2/2 mutants killed).
 ## 2026-12-13: big lifted functions, T30/T31/T23/T21 (openimp #539, branch claude/big-1213)
 
+- T30 `find_subdev_link_pad` (vendor 0x1999c): the machine-lifted `#ifndef TX_ISP_T30_SHARED_SUBDEV` body (90 lines) was never built (Kbuild always defines the switch); removed, the shared resolver wrapper stays. Evidence: pinned-layout normcmp all SAME for this change.
 - T30 `tx_isp_unlocked_ioctl` (vendor 0x19f28): the ~760-line machine-lifted dispatch tail was unreachable. The OEM function knows 13 commands and `tx_isp_t30_sensor_ioctl` / `tx_isp_t30_video_ioctl` serve all of them first; every other command returns 0 like the OEM default. The dead tail also held 6 lift stubs (sensor events sent to `tx_isp_release_device` instead of the subdev ioctl, openimp #1423). Evidence: pinned-layout normcmp 1 DIFF (only this function) / 848 SAME, data symbols unchanged, text -2480 bytes. Guard `tests/check_t30_ioctl_1423.sh --mutate`.
 
 ## 2026-12-13: T41 dead lifted tx_isp_core_ops_g_ctrl removed (openimp #1410)

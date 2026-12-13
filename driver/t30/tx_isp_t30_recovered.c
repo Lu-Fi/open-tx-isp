@@ -6866,11 +6866,7 @@ int32_t tx_isp_video_s_stream(void *arg1, int32_t arg2);
 int32_t tx_isp_video_link_stream(void *arg1, int32_t arg2);
 int tx_isp_open(struct inode *inode, struct file *file);
 int32_t tx_isp_notify(void *module, uint32_t event, void *data);
-#ifdef TX_ISP_T30_SHARED_SUBDEV
 void *find_subdev_link_pad(void *graph, void *descriptor);
-#else
-int64_t find_subdev_link_pad(uintptr_t a0, uintptr_t a1);
-#endif
 int64_t isp_subdev_init_clks(uintptr_t a0, uintptr_t a1);
 void * tx_isp_unregister_platforms(int32_t *arg1);
 #ifndef REGTRACE_KERNEL_TREE_BUILD
@@ -22836,103 +22832,7 @@ int32_t tx_isp_notify(void *module, uint32_t event, void *data)
 	return ret;
 }
 
-#ifndef TX_ISP_T30_SHARED_SUBDEV
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001999c origin=fragment_seed original=find_subdev_link_pad */
-int64_t find_subdev_link_pad(uintptr_t a0, uintptr_t a1)
-{
-    uintptr_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t at = 0;
-    uint32_t t0 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t v1 = 0;
-
-    a3 = a0 + 56;
-    a0 = a0 + 120;
-
-find_subdev_link_pad0x8:
-    v1 = *(uint32_t *)((char *)a3 + 0);
-
-    if (v1 == 0) { goto find_subdev_link_pad0x48; }
-
-    v0 = *(uint32_t *)((char *)v1 + 8);
-    a2 = *(uint32_t *)((char *)a1 + 0);
-    t0 = *(uint8_t *)((char *)v0 + 0);
-
-find_subdev_link_pad0x20:
-    at = *(uint8_t *)((char *)a2 + 0);
-    v0 = v0 + 1;
-
-    a2 = a2 + 1;
-    if (LIFT_LIKELY(at == t0)) {
-
-        int _bc_t0_6 = t0 != 0;
-        t0 = *(uint8_t *)((char *)(v0) + 0);
-        if (_bc_t0_6) { goto find_subdev_link_pad0x20; }
-
-        t0 = at;
-
-    }
-    t0 = t0 - at;
-
-    if (t0 == 0) { goto find_subdev_link_pad0xb4; }
-
-find_subdev_link_pad0x48:
-    a3 = a3 + 4;
-
-    v0 = 0;
-    if (a3 != a0) { goto find_subdev_link_pad0x8; }
-
-    return (int64_t)v0;
-
-    /* asm: 199f4:	00000000 	nop */
-
-find_subdev_link_pad0x5c:
-    a0 = 2;
-
-    if (LIFT_LIKELY(v0 == a0)) {
-
-        v0 = *(uint8_t *)((char *)a1 + 5);
-        a0 = *(uint16_t *)((char *)v1 + 200);
-        a0 = v0 < a0;
-
-        if (a0 == 0) { goto find_subdev_link_pad0x84; }
-
-        v1 = *(uint32_t *)((char *)(v1) + 204);
-        goto find_subdev_link_pad0xdc;
-
-    }
-find_subdev_link_pad0x84:
-
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(int32_t *)isp_printf)(2, "Can't find the matched pad!\n");
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-find_subdev_link_pad0xb4:
-    v0 = *(uint8_t *)((char *)a1 + 4);
-    a0 = 1;
-
-    if (v0 != a0) { goto find_subdev_link_pad0x5c; }
-
-    v0 = *(uint8_t *)((char *)a1 + 5);
-    a0 = *(uint16_t *)((char *)v1 + 202);
-    a0 = v0 < a0;
-
-    if (a0 == 0) { goto find_subdev_link_pad0x84; }
-
-    v1 = *(uint32_t *)((char *)v1 + 208);
-
-find_subdev_link_pad0xdc:
-    a0 = 36;
-    a1 = (uintptr_t)v0 * a0;
-
-    v0 = a1 + v1;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
-}
-#else
+/* OEM find_subdev_link_pad (vendor 0x1999c), shared resolver (tx_isp_t30_subdev.c) */
 void *find_subdev_link_pad(void *graph, void *descriptor)
 {
 	enum tx_isp_subdev_resolve_status status;
@@ -22940,7 +22840,6 @@ void *find_subdev_link_pad(void *graph, void *descriptor)
 	return (void *)tx_isp_t30_resolve_link_pad(
 		(unsigned long)graph, (unsigned long)descriptor, &status);
 }
-#endif /* TX_ISP_T30_SHARED_SUBDEV */
 
 #line 26316
 int64_t isp_subdev_init_clks(uintptr_t subdev, uintptr_t clock_info)
