@@ -135,8 +135,12 @@ class KoEmu:
         self.heap_ptr = (self.heap_ptr + align - 1) & ~(align - 1); a = self.heap_ptr; self.heap_ptr += n
         if data is not None: self.uc.mem_write(a, bytes(data))
         return a
-    def read(self, a, n): return bytes(self.uc.mem_read(a, n))
-    def write(self, a, d): self.uc.mem_write(a, bytes(d))
+    # KSEG0/KSEG1 (0x80000000..0xbfffffff) are unmapped windows onto the low 512 MB: the CPU translates them, host-side
+    # reads/writes (HLE memcpy, CALLS fills, buffer compares) do the same, so a MAP window serves kernel pointers (bigI #1399)
+    @staticmethod
+    def _phys(a): return a & 0x1fffffff if 0x80000000 <= a < 0xc0000000 else a
+    def read(self, a, n): return bytes(self.uc.mem_read(self._phys(a), n))
+    def write(self, a, d): self.uc.mem_write(self._phys(a), bytes(d))
     def where(self, a):
         """map an address back to  section+offset  /  nearest symbol"""
         for i, b in self.secbase.items():

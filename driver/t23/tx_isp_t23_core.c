@@ -24539,7 +24539,7 @@ int tiziano_ccm_params_refresh(void);
 static int32_t tisp_ccm_wdr_en(void);
 int32_t tiziano_ccm_dn_params_refresh(void);
 static int32_t tiziano_ccm_init(void);
-static int32_t tisp_ccm_get_attr(void *a0, void *a1, void *a2, void *a3, void *a4, void *a5);
+static void *tisp_ccm_get_attr(uintptr_t context, void *out);
 struct t23_ccm_attr;
 static char *tisp_ccm_set_attr(uint32_t context, const struct t23_ccm_attr *attr);
 static int32_t tisp_ccm_param_array_get(uint32_t param_id, void *out_buf,
@@ -38721,227 +38721,40 @@ struct t23_ivdc_isr_subdev {
 _Static_assert(offsetof(struct t23_ivdc_isr_regs, int_clear) == 84, "t23_ivdc_isr_regs");
 _Static_assert(offsetof(struct t23_ivdc_isr_dev, regs) == 220, "t23_ivdc_isr_dev");
 _Static_assert(offsetof(struct t23_ivdc_isr_subdev, dev) == 212, "t23_ivdc_isr_subdev");
+/*
+ * IVDC interrupt (stock 0xc1c4): acknowledge the status word and count each
+ * event in its stock counter; a DMA frame done also completes the waiter
+ * at dev + 0x188 and logs.  Always IRQ_HANDLED (openimp #1082).
+ */
 int32_t ivdc_core_interrupt_service_routine(uintptr_t ctx, uintptr_t value)
 {
-    uintptr_t *val0 = 0;
-    uintptr_t val1 = 0;
+    uintptr_t dev = ((struct t23_ivdc_isr_subdev *)ctx)->dev;
+    struct t23_ivdc_isr_regs *regs = (void *)(uintptr_t)((struct t23_ivdc_isr_dev *)dev)->regs;
+    uint32_t st = regs->int_status;
 
-    ctx = ((struct t23_ivdc_isr_subdev *)ctx)->dev;
-    val1 = ((struct t23_ivdc_isr_dev *)ctx)->regs;
-    val0 = ((struct t23_ivdc_isr_regs *)val1)->int_status;
-    ((struct t23_ivdc_isr_regs *)val1)->int_clear = val0;
-    val1 = (uintptr_t)val0 & 8;
-
-    int _bc_v1_1 = val1 == 0;
-    val1 = (uintptr_t)val0 & 4;
-    if (LIFT_LIKELY(!_bc_v1_1)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&ivdc_fifo_c_overflow));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&ivdc_fifo_c_overflow)) = val1;
-        val1 = (uintptr_t)val0 & 4;
-
+    (void)value;
+    regs->int_clear = st;
+    if (st & 0x00000008U) ivdc_fifo_c_overflow++;
+    if (st & 0x00000004U) ivdc_fifo_y_overflow++;
+    if (st & 0x00000002U) ivdc_ddr_c_overflow++;
+    if (st & 0x00000001U) ivdc_ddr_y_overflow++;
+    if (st & 0x00010000U) isp_frm_done++;
+    if (st & 0x00020000U) isp_frm_start++;
+    if (st & 0x00040000U) vpu0_end++;
+    if (st & 0x00004000U) vpu0_half_end++;
+    if (st & 0x00080000U) vpu1_end++;
+    if (st & 0x00008000U) vpu1_half_end++;
+    if (st & 0x04000000U) vpu_err++;
+    if (st & 0x00000080U) isp_rst++;
+    if (st & 0x00000040U) isp_frm_err++;
+    if (st & 0x00000020U) vpu_stop_over++;
+    if (st & 0x00000010U) vpu_discard_over++;
+    if (st & 0x00400000U) {
+        ++*(uint32_t *)ivdc_dma_done;
+        private_complete((struct completion *)(dev + 0x188));
+        isp_printf(1, "### IVDC ISP Dma Frame Done! ###\n");
     }
-    int _bc_v1_4 = val1 == 0;
-    val1 = (uintptr_t)val0 & 2;
-    if (LIFT_LIKELY(!_bc_v1_4)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&ivdc_fifo_y_overflow));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&ivdc_fifo_y_overflow)) = val1;
-        val1 = (uintptr_t)val0 & 2;
-
-    }
-    int _bc_v1_7 = val1 == 0;
-    val1 = (uintptr_t)val0 & 1;
-    if (LIFT_LIKELY(!_bc_v1_7)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&ivdc_ddr_c_overflow));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&ivdc_ddr_c_overflow)) = val1;
-        val1 = (uintptr_t)val0 & 1;
-
-    }
-    int _bc_v1_10 = val1 == 0;
-    val1 = 65536;
-    if (LIFT_LIKELY(!_bc_v1_10)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&ivdc_ddr_y_overflow));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&ivdc_ddr_y_overflow)) = val1;
-        val1 = 65536;
-
-    }
-    val1 = (uintptr_t)val0 & val1;
-
-    int _bc_v1_14 = val1 == 0;
-    val1 = 131072;
-    if (LIFT_LIKELY(!_bc_v1_14)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&isp_frm_done));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&isp_frm_done)) = val1;
-        val1 = 131072;
-
-    }
-    val1 = (uintptr_t)val0 & val1;
-
-    int _bc_v1_18 = val1 == 0;
-    val1 = 262144;
-    if (LIFT_LIKELY(!_bc_v1_18)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&isp_frm_start));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&isp_frm_start)) = val1;
-        val1 = 262144;
-
-    }
-    val1 = (uintptr_t)val0 & val1;
-
-    int _bc_v1_22 = val1 == 0;
-    val1 = (uintptr_t)val0 & 16384;
-    if (LIFT_LIKELY(!_bc_v1_22)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&vpu0_end));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&vpu0_end)) = val1;
-        val1 = (uintptr_t)val0 & 16384;
-
-    }
-    int _bc_v1_25 = val1 == 0;
-    val1 = 524288;
-    if (LIFT_LIKELY(!_bc_v1_25)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&vpu0_half_end));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&vpu0_half_end)) = val1;
-        val1 = 524288;
-
-    }
-    val1 = (uintptr_t)val0 & val1;
-
-    int _bc_v1_29 = val1 == 0;
-    val1 = (uintptr_t)val0 & 32768;
-    if (LIFT_LIKELY(!_bc_v1_29)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&vpu1_end));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&vpu1_end)) = val1;
-        val1 = (uintptr_t)val0 & 32768;
-
-    }
-    int _bc_v1_32 = val1 == 0;
-    val1 = 67108864;
-    if (LIFT_LIKELY(!_bc_v1_32)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&vpu1_half_end));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&vpu1_half_end)) = val1;
-        val1 = 67108864;
-
-    }
-    val1 = (uintptr_t)val0 & val1;
-
-    int _bc_v1_36 = val1 == 0;
-    val1 = (uintptr_t)val0 & 128;
-    if (LIFT_LIKELY(!_bc_v1_36)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&vpu_err));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&vpu_err)) = val1;
-        val1 = (uintptr_t)val0 & 128;
-
-    }
-    int _bc_v1_39 = val1 == 0;
-    val1 = (uintptr_t)val0 & 64;
-    if (LIFT_LIKELY(!_bc_v1_39)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&isp_rst));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&isp_rst)) = val1;
-        val1 = (uintptr_t)val0 & 64;
-
-    }
-    int _bc_v1_42 = val1 == 0;
-    val1 = (uintptr_t)val0 & 32;
-    if (LIFT_LIKELY(!_bc_v1_42)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&isp_frm_err));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&isp_frm_err)) = val1;
-        val1 = (uintptr_t)val0 & 32;
-
-    }
-    int _bc_v1_45 = val1 == 0;
-    val1 = (uintptr_t)val0 & 16;
-    if (LIFT_LIKELY(!_bc_v1_45)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&vpu_stop_over));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&vpu_stop_over)) = val1;
-        val1 = (uintptr_t)val0 & 16;
-
-    }
-    int _bc_v1_48 = val1 == 0;
-    val1 = 4194304;
-    if (LIFT_LIKELY(!_bc_v1_48)) {
-
-        value = (uint32_t *)&ivdc_threshold_line;
-
-        val1 = *(uint32_t *)((char *)((char *)&vpu_discard_over));
-        val1 = val1 + 1;
-        *(uint32_t *)((char *)((char *)&vpu_discard_over)) = val1;
-        val1 = 4194304;
-
-    }
-    val0 = (uintptr_t)val0 & val1;
-
-    val1 = (uintptr_t)&ivdc_threshold_line;
-    if (LIFT_LIKELY(val0 != 0)) {
-
-        *(uint32_t *)((char *)&ivdc_dma_done) = ((*(uint32_t *)((char *)((char *)&ivdc_dma_done))) + 1);
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_complete)(ctx + 392);
-
-        val0 = (uintptr_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uint32_t *)isp_printf)(1, "### IVDC ISP Dma Frame Done! ###\n");
-
-        val0 = 1;
-
-        return (int32_t)val0;
-
-    }
-
-    /* stock @0xc1a8: returns 1 (IRQ_HANDLED) on this path too (openimp #1082) */
-    val0 = 1;
-
-    return (int32_t)val0;
+    return 1;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000c3f0 origin=fragment_seed original=ivdc_core_ops_init */
@@ -51835,10 +51648,11 @@ static int32_t tiziano_ccm_init(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000236e4 origin=model_output original=tisp_ccm_get_attr */
-static int32_t tisp_ccm_get_attr(void *ctx, void *value, void *direction, void *result, void *a4, void *a5)
+/* GetCCMAttr: the last 40-byte payload of tisp_ccm_set_attr (stock 0x236e4 tail-calls memcpy from ccm_ctrl). */
+static void *tisp_ccm_get_attr(uintptr_t context, void *out)
 {
-    /* one-off compile triage stub for malformed recovered body */
-    return 0;
+    (void)context;
+    return memcpy(out, ccm_ctrl, sizeof(ccm_ctrl));
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000023700 origin=fragment_seed original=tisp_ccm_set_attr */
@@ -78440,11 +78254,11 @@ int tisp_g_ccm_attr(uintptr_t context, void *out)
     uint8_t bcsh_attr[0x28];
 
     if ((reg_0c & 0x10000) != 0) {
-        tisp_ccm_get_attr((void *)context, out, NULL, NULL, NULL, NULL);
+        tisp_ccm_get_attr(context, out);
     } else if ((reg_0c & 0x200) != 0) {
         tisp_bcsh_get_attr(context, out);
     } else {
-        tisp_ccm_get_attr((void *)context, out, NULL, NULL, NULL, NULL);
+        tisp_ccm_get_attr(context, out);
         tisp_bcsh_get_attr(context, bcsh_attr);
         if ((int8_t)bcsh_attr[1] == 1 &&
             regtrace_t23_valid_ptr((uintptr_t)out))
@@ -79462,158 +79276,93 @@ int32_t tisp_lsc_hvflip(uint32_t unused, uint32_t width, uint32_t height,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000677dc origin=fragment_seed original=tisp_s_mscaler_mask_block_attr */
+/*
+ * Set/GetMaskBlock attribute (IMPISPMaskBlockAttr): chx, pinum, mask_en,
+ * top, left, width, height, mask_type (not stored), 3 colour bytes.
+ * Block chx * 4 + pinum of the mscaler image (see tx_isp_t23_osd.h):
+ * enable, left, top, width, height, colour; the setter marks the block
+ * dirty for tisp_msca_api_set_mask.  Stock 0x677dc / 0x67910; the stock
+ * getter always reports mask_en 0 (kept).
+ */
+struct t23_mask_attr {
+    uint8_t chx;                    /* 0x00 */
+    uint8_t pinum;                  /* 0x01 */
+    uint8_t mask_en;                /* 0x02 */
+    uint8_t reserved_03;
+    uint16_t top;                   /* 0x04 */
+    uint16_t left;                  /* 0x06 */
+    uint16_t width;                 /* 0x08 */
+    uint16_t height;                /* 0x0a */
+    uint32_t mask_type;             /* 0x0c */
+    uint8_t colour[3];              /* 0x10: bits 23..16, 15..8, 7..0 */
+};
+
+struct t23_mask_block {
+    uint8_t enable;                 /* 0x00 */
+    uint8_t reserved_01;
+    uint16_t left;                  /* 0x02 */
+    uint16_t top;                   /* 0x04 */
+    uint16_t width;                 /* 0x06 */
+    uint16_t height;                /* 0x08 */
+    uint16_t reserved_0a;
+    uint32_t colour;                /* 0x0c */
+};
+
+static struct t23_mask_block *t23_mask_attr_block(const struct t23_mask_attr *attr)
+{
+    BUILD_BUG_ON(sizeof(struct t23_mask_block) != T23_MASK_STRIDE);
+    BUILD_BUG_ON(offsetof(struct t23_mask_attr, colour) != 0x10);
+    return (struct t23_mask_block *)(mscaler + T23_MASK_OFF +
+        T23_MASK_STRIDE * (attr->chx * T23_MASK_PER_CHANNEL + attr->pinum));
+}
+
 int32_t tisp_s_mscaler_mask_block_attr(uint32_t ctx, uintptr_t value)
 {
-    uint32_t *direction = 0;
-    uint32_t *result = 0;
-    uintptr_t *val0 = 0;
-    uint32_t val1 = 0;
+    const struct t23_mask_attr *attr = (const void *)value;
+    struct t23_mask_block *blk = t23_mask_attr_block(attr);
+    unsigned int idx = attr->chx * T23_MASK_PER_CHANNEL + attr->pinum;
+    uint32_t *dirty = (uint32_t *)(mscaler + T23_MASK_DIRTY_OFF);
 
-    result = *(uint8_t *)((char *)value + 2);
-    ctx = (uintptr_t *)&mscaler;
-    val1 = 1;
-    val0 = *(uint8_t *)((char *)value + 0);
-    direction = *(uint8_t *)((char *)value + 1);
-
-    ctx = (uintptr_t *)&mscaler;
-    if (LIFT_LIKELY(result == val1)) {
-
-        val1 = (uintptr_t)val0 << 2;
-        val0 = val1 + (uintptr_t)direction;
-        val0 = (uintptr_t)val0 << 4;
-        val0 = ctx + (uintptr_t)val0;
-
-        *(uint8_t *)((char *)val0 + 1836) = result;
-        val0 = *(uint8_t *)((char *)value + 0);
-        direction = *(uint8_t *)((char *)value + 1);
-        val0 = (uintptr_t)val0 << 2;
-        val0 = (uintptr_t)val0 + (uintptr_t)direction;
-        val1 = *(uint16_t *)((char *)value + 4);
-        val0 = (uintptr_t)val0 << 4;
-        val0 = ctx + (uintptr_t)val0;
-        *(uint16_t *)((char *)val0 + 1840) = val1;
-        val0 = *(uint8_t *)((char *)value + 0);
-        direction = *(uint8_t *)((char *)value + 1);
-        val0 = (uintptr_t)val0 << 2;
-        val0 = (uintptr_t)val0 + (uintptr_t)direction;
-        val1 = *(uint16_t *)((char *)value + 6);
-        val0 = (uintptr_t)val0 << 4;
-        val0 = ctx + (uintptr_t)val0;
-        *(uint16_t *)((char *)val0 + 1838) = val1;
-        val0 = *(uint8_t *)((char *)value + 0);
-        direction = *(uint8_t *)((char *)value + 1);
-        val0 = (uintptr_t)val0 << 2;
-        val0 = (uintptr_t)val0 + (uintptr_t)direction;
-        val1 = *(uint16_t *)((char *)value + 8);
-        val0 = (uintptr_t)val0 << 4;
-        val0 = ctx + (uintptr_t)val0;
-        *(uint16_t *)((char *)val0 + 1842) = val1;
-        val0 = *(uint8_t *)((char *)value + 0);
-        direction = *(uint8_t *)((char *)value + 1);
-        val0 = (uintptr_t)val0 << 2;
-        val0 = (uintptr_t)val0 + (uintptr_t)direction;
-        val0 = val0 + 115;
-
-        val1 = *(uint16_t *)((char *)value + 10);
-        val0 = (uintptr_t)val0 << 4;
-        val0 = ctx + (uintptr_t)val0;
-        *(uint16_t *)((char *)val0 + 4) = val1;
-        val0 = *(uint8_t *)((char *)value + 0);
-        val1 = *(uint8_t *)((char *)value + 1);
-        val0 = (uintptr_t)val0 << 2;
-        val0 = val0 + val1;
-        val1 = *(uint8_t *)((char *)value + 16);
-        val0 = val0 + 115;
-        direction = val1 << 16;
-        val1 = *(uint8_t *)((char *)value + 17);
-        val0 = (uintptr_t)val0 << 4;
-        val1 = val1 << 8;
-        val1 = (uintptr_t)direction | val1;
-        direction = *(uint8_t *)((char *)value + 18);
-        val0 = ctx + (uintptr_t)val0;
-        val1 = val1 | (uintptr_t)direction;
-
-        *(uint32_t *)((char *)val0 + 8) = val1;
-        goto tisp_s_mscaler_mask_block_attr0x108;
-
+    (void)ctx;
+    if (attr->mask_en == 1) {
+        blk->enable = 1;
+        blk->top = attr->top;
+        blk->left = attr->left;
+        blk->width = attr->width;
+        blk->height = attr->height;
+        blk->colour = attr->colour[0] << 16 | attr->colour[1] << 8 | attr->colour[2];
+    } else {
+        blk->enable = 0;
     }
-    val0 = (uintptr_t)val0 << 2;
-    val0 = (uintptr_t)val0 + (uintptr_t)direction;
-    val0 = (uintptr_t)val0 << 4;
-    val0 = ctx + (uintptr_t)val0;
-
-    *(uint8_t *)((char *)val0 + 1836) = 0;
-
-tisp_s_mscaler_mask_block_attr0x108:
-    val0 = *(uint8_t *)((char *)value + 0);
-    val1 = *(uint8_t *)((char *)value + 1);
-    val0 = (uintptr_t)val0 << 2;
-    val0 = val0 + val1;
-    val1 = 1;
-    val0 = val1 << (uintptr_t)val0;
-    val1 = *(uint32_t *)((char *)ctx + 2308);
-    val0 = (uintptr_t)val0 | val1;
-    *(uint32_t *)((char *)ctx + 2308) = val0;
-
-    val0 = 0;
-
+    *dirty |= 1U << (idx & 31);     /* sllv */
     return 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000067910 origin=fragment_seed original=tisp_g_mscaler_mask_block_attr */
 int32_t tisp_g_mscaler_mask_block_attr(uint32_t ctx, uintptr_t value)
 {
-    uint32_t *direction = 0;
-    uint32_t *result = 0;
-    uintptr_t *val0 = 0;
-    uint32_t val1 = 0;
+    struct t23_mask_attr *attr = (void *)value;
+    const struct t23_mask_block *blk = t23_mask_attr_block(attr);
 
-    val0 = *(uint8_t *)((char *)value + 0);
-    val1 = *(uint8_t *)((char *)value + 1);
-    val0 = (uintptr_t)val0 << 2;
-    val0 = val0 + val1;
-    val1 = (uintptr_t)&mscaler;
-    ctx = (uintptr_t)val0 << 4;
-    ctx = val1 + ctx;
-    result = *(uint8_t *)((char *)ctx + 1836);
-    direction = 1;
-
-    *(uint8_t *)((char *)value + 2) = 0;
-    if (LIFT_LIKELY(result == direction)) {
-
-        direction = *(uint16_t *)((char *)ctx + 1840);
-        val0 = val0 + 115;
-        *(uint16_t *)((char *)value + 4) = direction;
-        direction = *(uint16_t *)((char *)ctx + 1838);
-        val0 = (uintptr_t)val0 << 4;
-        *(uint16_t *)((char *)value + 6) = direction;
-        ctx = *(uint16_t *)((char *)ctx + 1842);
-        val0 = val1 + (uintptr_t)val0;
-        *(uint16_t *)((char *)value + 8) = ctx;
-        val1 = *(uint16_t *)((char *)val0 + 4);
-        *(uint16_t *)((char *)value + 10) = val1;
-        val1 = *(uint8_t *)((char *)val0 + 10);
-        *(uint8_t *)((char *)value + 16) = val1;
-        val1 = *(uint8_t *)((char *)val0 + 9);
-        *(uint8_t *)((char *)value + 17) = val1;
-        val0 = *(uint32_t *)((char *)val0 + 8);
-
-        *(uint8_t *)((char *)value + 18) = val0;
-        goto tisp_g_mscaler_mask_block_attr0x94;
-
+    (void)ctx;
+    attr->mask_en = 0;
+    if (blk->enable == 1) {
+        attr->top = blk->top;
+        attr->left = blk->left;
+        attr->width = blk->width;
+        attr->height = blk->height;
+        attr->colour[0] = blk->colour >> 16;
+        attr->colour[1] = blk->colour >> 8;
+        attr->colour[2] = blk->colour;
+    } else {
+        attr->top = 0;
+        attr->left = 0;
+        attr->width = 0;
+        attr->height = 0;
+        attr->colour[0] = 0;
+        attr->colour[1] = 0;
+        attr->colour[2] = 0;
     }
-    *(uint16_t *)((char *)value + 4) = 0;
-    *(uint16_t *)((char *)value + 6) = 0;
-    *(uint16_t *)((char *)value + 8) = 0;
-    *(uint16_t *)((char *)value + 10) = 0;
-    *(uint8_t *)((char *)value + 16) = 0;
-    *(uint8_t *)((char *)value + 17) = 0;
-    *(uint8_t *)((char *)value + 18) = 0;
-
-tisp_g_mscaler_mask_block_attr0x94:
-
-    val0 = 0;
-
     return 0;
 }
 
