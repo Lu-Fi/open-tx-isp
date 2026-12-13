@@ -28,7 +28,7 @@ with cleaner unload/reload, checked inputs and less memory.
 
 It works with Ingenic's unmodified `libimp.so` and with the open replacement
 [OpenIMP](https://github.com/opensensor/openimp). Open stack = open-tx-isp + OpenIMP + a camera application. The `aperto` branch carries the released open stack on top of the original `main` line; see
-[Branches and releases](#branches-and-releases). Current development happens daily on [Lu-Fi `next`](https://github.com/Lu-Fi/open-tx-isp/tree/next); since RC3 it gained light-box gate runs per SoC, the T32/T33 drivers on real modules and the OIMP Plus image features (see [CHANGELOG.md](CHANGELOG.md)).
+[Branches and releases](#branches-and-releases). Current development happens daily on [Lu-Fi `next`](https://github.com/Lu-Fi/open-tx-isp/tree/next); since RC3 it gained light-box gate runs per SoC, the T32/T33 drivers on real modules, the OIMP Plus image features and the Release 1 soak gate (a completed clean 72 h soak passes for good since 2026-12-11; five of ten SoCs have a green light-box run plus soak as of 2026-12-13, Release 1 is not tagged yet; see [CHANGELOG.md](CHANGELOG.md)).
 
 This is a reverse-engineering and compatibility effort, not a greenfield pipeline: OEM binary
 analysis, `libimp` ABI work and recovery of tuning data.
@@ -50,7 +50,7 @@ analysis, `libimp` ABI work and recovery of tuning data.
 | T32 | Release 1 gate SoC (no RC3). Open driver `driver/t32` runs on the PRJ007 module (gc4653) since 2026-11-24; sensor port with the vendor stream-on/off lists, integration and gain limits and online-LDC reset on the last close like the vendor (#923 #924 #926, merged, device proof pending); light box and 72 h run open. See [driver/t32/README.md](driver/t32/README.md). |
 | T33 | Release 1 gate SoC (no RC3). Open driver `driver/t33` runs on a T33L module since 2026-11-14; vendor-ko again table order patched like SDK 2.1.0 (#925), stream-on register-list wait like SDK 2.1.0 (#927), online-LDC reset (#926), frame-drop-once ioctls (#929); light box and 72 h run open. See [driver/t33/README.md](driver/t33/README.md). |
 
-**Completeness** of the vendor API on 2026-11-22 (vendor IMP/SU functions that work, from the "All areas" coverage summary of the OpenIMP feature matrix): T10 328/331 (99.1 %), T20 328/331 (99.1 %), T21 332/335 (99.1 %), T23 456/459 (99.3 %), T30 350/352 (99.4 %), T31 399/401 (99.5 %), T40 387/389 (99.5 %), T41 417/427 (97.7 %); in development: T33 468/571, T32 4/610 (QEMU only). Table: [OpenIMP README, Completeness](https://github.com/Lu-Fi/openimp/blob/next/README.md#completeness).
+**Completeness** of the vendor API on 2026-12-13 (vendor IMP/SU functions that work, from the "All areas" coverage summary of the OpenIMP feature matrix): T10 331/331, T20 331/331, T21 335/335, T23 459/459, T30 352/352, T31 401/401, T32 603/603, T33 573/573, T40 389/389, T41 427/427 (100.0 % each; round-trip-only cells are counted as working and listed in the matrix). Table: [OpenIMP README, Completeness](https://github.com/Lu-Fi/openimp/blob/next/README.md#completeness).
 
 Per feature and SoC:
 the **[website](https://lu-fi.github.io/openimp/)** (status per SoC, light-box protocols open vs vendor, trend per camera), the rendered **[feature matrix](https://lu-fi.github.io/openimp/feature-matrix.html)** (source: [FEATURE_MATRIX](https://github.com/Lu-Fi/openimp/blob/next/docs/FEATURE_MATRIX.md)).
