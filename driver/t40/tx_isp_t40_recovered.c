@@ -13046,6 +13046,9 @@ static void t40_isp_proc_more_remove(void);
 static void *regtrace_sensor_subdev;
 static void *regtrace_sensor_ops;
 static struct i2c_client *regtrace_sensor_client;
+static char regtrace_sensor_client_name[32];   /* #1430: registered sensor (OEM list entry +0x128 name) */
+static int regtrace_sensor_client_adapter;     /* #1430: adapter id the client was requested on */
+static bool regtrace_t40_sensor_streaming(void);
 static int regtrace_sensor_i2c_adapter_fallback = 1;
 t40_bringup_param_named(sensor_i2c_adapter_fallback,
                    regtrace_sensor_i2c_adapter_fallback, int, 0644);
@@ -19621,6 +19624,53 @@ static struct i2c_client *regtrace_t40_adopt_stale_client(struct i2c_adapter *ad
     return client;
 }
 
+/* #1430: OEM subdev_sensor_ops_ioctl (0x181d0) creates the sensor i2c client on every REGISTER_SENSOR
+ * (isp_i2c_new_subdev_board 0x17fb8), unregisters it when the register fails (0x184dc) and on
+ * RELEASE_SENSOR (case 0x2000001, private_i2c_unregister_device).  One client here: it is reused only
+ * for the same sensor (type, address, adapter); the sensor module's remove runs inside the unregister
+ * and drops the subdev (tx_isp_subdev_deinit -> regtrace_release_sensor_subdev). */
+static void regtrace_t40_drop_sensor_client(const char *why)
+{
+    struct i2c_client *client = regtrace_sensor_client;
+
+    if (!client)
+        return;
+    regtrace_sensor_client = NULL;
+    regtrace_sensor_client_name[0] = 0;
+    printk(KERN_INFO "tx_isp_t40_recovered: releasing sensor i2c client %s addr=0x%x (%s)\n",
+           client->name, client->addr, why);
+    i2c_unregister_device(client);
+}
+
+static bool regtrace_t40_sensor_client_is(const struct i2c_client *client, const char *type,
+                                          unsigned short addr, int adapter_id)
+{
+    return client->addr == addr && regtrace_sensor_client_adapter == adapter_id &&
+        !strncmp(client->name, type, I2C_NAME_SIZE);
+}
+
+/* #1430: RELEASE_SENSOR 0x80645406 (OEM tx_isp_sensor_release_sensor 0x11580 -> case 0x2000001):
+ * no registered sensor of that name -> 0; the active (streaming) sensor -> -EINVAL ("the sensor is
+ * active, please stop it firstly"); else unregister its i2c client. */
+static long regtrace_tx_isp_sensor_release_ioctl(unsigned long arg)
+{
+    struct regtrace_tx_isp_sensor_register_info sensor_info;
+
+    memset(&sensor_info, 0, sizeof(sensor_info));
+    if (copy_from_user(&sensor_info, (const void __user *)(uintptr_t)arg, sizeof(sensor_info)))
+        return -EFAULT;
+    if (!regtrace_sensor_client ||
+        strncmp(sensor_info.name, regtrace_sensor_client_name, sizeof(sensor_info.name)))
+        return 0;
+    if (regtrace_t40_sensor_streaming()) {
+        printk(KERN_INFO "tx_isp_t40_recovered: release sensor %.*s: the sensor is active, stop it first\n",
+               32, sensor_info.name);
+        return -EINVAL;
+    }
+    regtrace_t40_drop_sensor_client("release sensor");
+    return 0;
+}
+
 static long regtrace_tx_isp_sensor_register_ioctl(unsigned long arg)
 {
     struct regtrace_tx_isp_sensor_register_info sensor_info;
@@ -19650,12 +19700,25 @@ static long regtrace_tx_isp_sensor_register_ioctl(unsigned long arg)
     printk(KERN_INFO "tx_isp_t40_recovered: tuning bin for %s: %s\n",
            regtrace_t40_sensor_reg_name, regtrace_t40_resolve_bin_path());
 
+    memset(&board_info, 0, sizeof(board_info));
+    strlcpy(board_info.type,
+            sensor_info.i2c.type[0] ? sensor_info.i2c.type : sensor_info.name,
+            sizeof(board_info.type));
+    board_info.addr = sensor_info.i2c.addr;
+    /* #1430: another sensor (type/address/adapter) gets its own client like the OEM; the old one goes
+     * first (one sensor per vinum here), never under a running stream. */
+    if (regtrace_sensor_client &&
+        !regtrace_t40_sensor_client_is(regtrace_sensor_client, board_info.type, board_info.addr,
+                                       sensor_info.i2c.i2c_adapter_id)) {
+        if (regtrace_t40_sensor_streaming()) {
+            printk(KERN_ERR "tx_isp_t40_recovered: sensor register %s: sensor %s is active, stop it first\n",
+                   board_info.type, regtrace_sensor_client->name);
+            return -EINVAL;
+        }
+        regtrace_t40_drop_sensor_client("another sensor registers");
+    }
+
     if (!regtrace_sensor_client) {
-        memset(&board_info, 0, sizeof(board_info));
-        strlcpy(board_info.type,
-                sensor_info.i2c.type[0] ? sensor_info.i2c.type : sensor_info.name,
-                sizeof(board_info.type));
-        board_info.addr = sensor_info.i2c.addr;
 
         adapter = i2c_get_adapter(sensor_info.i2c.i2c_adapter_id);
         if (!adapter && regtrace_sensor_i2c_adapter_fallback >= 0 &&
@@ -19672,6 +19735,7 @@ static long regtrace_tx_isp_sensor_register_ioctl(unsigned long arg)
             return -ENODEV;
         }
 
+        regtrace_sensor_client_adapter = sensor_info.i2c.i2c_adapter_id;
         regtrace_sensor_client = i2c_new_device(adapter, &board_info);
         if (!regtrace_sensor_client) {
             regtrace_sensor_client = regtrace_t40_adopt_stale_client(adapter, &board_info);
@@ -19694,6 +19758,7 @@ static long regtrace_tx_isp_sensor_register_ioctl(unsigned long arg)
 
     if (!regtrace_sensor_subdev) {
         printk(KERN_ERR "tx_isp_t40_recovered: sensor client exists but no tx_isp_subdev_init capture occurred\n");
+        regtrace_t40_drop_sensor_client("no sensor driver bound");   /* #1430: OEM 0x17fb8 */
         return -ENODEV;
     }
 
@@ -19701,8 +19766,10 @@ static long regtrace_tx_isp_sensor_register_ioctl(unsigned long arg)
     regtrace_seed_sensor_register_info(&sensor_info);
     ret = regtrace_sensor_call_g_chip_ident();
     if (ret) {
+        regtrace_t40_drop_sensor_client("g_chip_ident failed");      /* #1430: OEM 0x184dc */
         return ret;
     }
+    strlcpy(regtrace_sensor_client_name, sensor_info.name, sizeof(regtrace_sensor_client_name));
 
     printk(KERN_INFO "tx_isp_t40_recovered: sensor %.*s added via subdev=%p client=%p\n",
            32, sensor_info.name, regtrace_sensor_subdev, regtrace_sensor_client);
@@ -20057,6 +20124,11 @@ static long regtrace_tx_isp_ioctl(struct file *file, unsigned int cmd, unsigned 
     }
     if (cmd == 0x80645405) {
         ret = regtrace_tx_isp_sensor_register_ioctl(arg);
+        printk(KERN_INFO "tx_isp_t40_recovered: tx-isp ioctl cmd=0x%x ret=%ld\n", cmd, ret);
+        return ret;
+    }
+    if (cmd == 0x80645406) {   /* #1430: RELEASE_SENSOR */
+        ret = regtrace_tx_isp_sensor_release_ioctl(arg);
         printk(KERN_INFO "tx_isp_t40_recovered: tx-isp ioctl cmd=0x%x ret=%ld\n", cmd, ret);
         return ret;
     }
@@ -23046,6 +23118,11 @@ static int regtrace_vinum_csi_refcnt[2];
 static int regtrace_vinum_vic_refcnt[2];
 static bool regtrace_t40_sensor_stream_off_on_stop = true;
 module_param_named(t40_sensor_stream_off_on_stop, regtrace_t40_sensor_stream_off_on_stop, bool, 0644);
+
+static bool regtrace_t40_sensor_streaming(void)
+{
+    return regtrace_vinum_vic_refcnt[0] > 0 || regtrace_vinum_vic_refcnt[1] > 0;
+}
 
 static long regtrace_framechan_call_vic_stream(int channel, int enable)
 {
@@ -86545,11 +86622,7 @@ void tx_isp_t40_core_exit(void)
     /* The sensor i2c client created by SENSOR_REGISTER was never destroyed: after a reload the
      * next register failed with -EBUSY and only worked because the reloaded sensor module bound
      * the stale client.  The sensor modules are gone by now (they depend on this module). */
-    if (regtrace_sensor_client) {
-        printk(KERN_INFO "tx_isp_t40_recovered: releasing sensor i2c client %p\n", regtrace_sensor_client);
-        i2c_unregister_device(regtrace_sensor_client);
-        regtrace_sensor_client = NULL;
-    }
+    regtrace_t40_drop_sensor_client("module exit");
     t40_vtrack_free_all();
     /* #152: gate the ISP/CSI clocks (and any MCLK a sensor left on) like the OEM subdev_deinit */
     t40_clk_release_all();
