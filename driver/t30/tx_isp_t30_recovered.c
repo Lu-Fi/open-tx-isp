@@ -11514,6 +11514,7 @@ apical_isp_core_ops_g_ctrl0x13b0:
 #include "tx_isp_t30_gamma_plus.h"
 #include "tx_isp_t30_awb_x.h"	/* AWB study #1133 A' (line-neutral, default off) */
 #include "tx_isp_t30_tuning_ctl.h"
+#include "tx_isp_t30_ctrl_blocks.h"
 
 static int tx_isp_t30_tuning_set_isp_process(
 	struct tx_isp_t30_core_tuning_view *core, int enable)
@@ -11689,7 +11690,9 @@ static long tx_isp_t30_core_s_ctrl(void *arg, struct v4l2_control *c)
 		}
 		ret = 0;
 	} else {
-		ret = tx_isp_t30_tuning_ctl_set(tuning, core, c);
+		ret = tx_isp_t30_ctrl_set_blocks(tuning, c);
+		if (ret == TCTL_UNHANDLED)
+			ret = tx_isp_t30_tuning_ctl_set(tuning, core, c);
 		if (ret == TCTL_UNHANDLED)
 			ret = apical_isp_core_ops_s_ctrl((void **)tuning,
 				(int32_t *)c, 0);
