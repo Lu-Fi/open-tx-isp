@@ -309,7 +309,7 @@ static int tiziano_s_wb_algo(uint32_t mode);
 int tisp_s_awb_algo(uint32_t mode);
 int tisp_set_bcsh_fixed_contrast(const uint8_t *cfg);
 int tisp_s_wb_frz(void *in_buf);
-int tisp_g_wb_frz(void *out_buf);
+#line 313
 static int tisp_s_wb_mode(uint32_t mode, uint32_t gain_gr, uint32_t gain_gb);
 static int tisp_g_wb_mode(void *out_buf);
 static u32 tisp_g_wb_stats_packed(void);
@@ -734,14 +734,7 @@ static int32_t tiziano_MinvMatrix[9] = {
 static uint32_t s_bcsh_ct_override = 0;
 static int s_bcsh_ct_override_valid = 0;
 
-void tiziano_set_bcsh_matrix(const int32_t *m)
-{
-	int i;
-	if (!m) return;
-	for (i = 0; i < 9; ++i)
-		tiziano_MMatrix[i] = m[i];
-}
-
+#line 745
 /* OEM-shaped: fixed-point RGB->YUV offset multiply with sign handling */
 int tiziano_bcsh_Toffset_RGBYUV(int32_t out[3], const int32_t *M, const int32_t in[3])
 {
@@ -2619,10 +2612,7 @@ MODULE_PARM_DESC(t31_runtime_trace, "enable T31 runtime informational logging");
  * during streaming, potentially glitching GIB/MDNS block activation. */
 
 /* Passthrough — OEM doesn't filter bypass */
-u32 tisp_enforce_block_whitelist(u32 bypass_val)
-{
-	return bypass_val;
-}
+#line 2626
 EXPORT_SYMBOL(tisp_enforce_block_whitelist);
 
 static u32 tisp_compute_top_bypass_from_params(int wdr_enable)
@@ -3270,7 +3260,7 @@ int tisp_ae_param_array_get(int param_type, void *buffer, int *size);
 int tisp_ae_get_hist_custome(void *buffer);
 int apical_isp_max_again_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl);
 int apical_isp_max_dgain_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl);
-int tisp_g_af_zone(void);
+#line 3274
 int apical_isp_ae_g_roi(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl);
 int tisp_get_defog_strength(uint32_t *value);
 int tisp_g_dpc_strength(uint32_t *value);
@@ -3280,7 +3270,7 @@ int apical_isp_af_zone_g_ctrl(struct tx_isp_dev *dev, struct isp_core_ctrl *ctrl
 
 /* Forward declarations for file operations */
 int tisp_code_tuning_open(struct inode *inode, struct file *file);
-int tisp_code_tuning_release(struct inode *inode, struct file *file);
+#line 3284
 long tisp_code_tuning_ioctl(struct file *file, unsigned int cmd, unsigned long arg);
 
 /* System register access functions - use external from tx_isp_module.c */
@@ -7863,23 +7853,7 @@ static void update_af_zone_data(struct af_zone_info *info)
            sizeof(uint32_t) * MAX_AF_ZONES);
 }
 
-int tisp_af_get_zone(void)
-{
-    int i;
-    u32 reg_val;
-
-    // Read zone metrics from hardware registers
-    for (i = 0; i < MAX_AF_ZONES; i++) {
-        reg_val = system_reg_read(ISP_AF_ZONE_BASE + (i * 4));
-        af_zone_data.zone_metrics[i] = reg_val;
-    }
-
-    // Read AF status
-    af_zone_data.status = system_reg_read(ISP_AF_ZONE_BASE + 0x40);
-
-    return 0;
-}
-
+#line 7883
 // Update the AF zone get function
 /* Forward declarations needed by g_ctrl/s_ctrl before main declaration block */
 int tisp_s_ae_it_max(uint32_t it_max);
@@ -9435,14 +9409,14 @@ int tisp_g_wdr_en(void *out_buf);
 int tisp_gb_param_array_get(int param_id, void *out_buf, int *size_buf);
 int tisp_lsc_param_array_get(int param_id, void *out_buf, int *size_buf);
 int tisp_wdr_param_array_get(int param_id, void *out_buf, int *size_buf);
-int tisp_wdr_param_array_get_extended(int param_id, void *out_buf, int *size_buf);
+#line 9439
 int tisp_dpc_param_array_get(int param_id, void *out_buf, int *size_buf);
 int tisp_gib_param_array_get(int param_id, void *out_buf, int *size_buf);
 
 /* Missing AE/AF zone functions - Binary Ninja reference implementations needed */
 int tisp_g_ae_zone(void *buffer);
 int tisp_ae_get_y_zone(void *buffer);
-int tisp_af_get_zone(void);
+#line 9446
 
 /* Forward declarations for DPC arrays defined later in the file */
 extern uint32_t dpc_d_m1_fthres_array[16];
@@ -10237,24 +10211,7 @@ long tisp_code_tuning_ioctl(struct file *file, unsigned int cmd, unsigned long a
 EXPORT_SYMBOL(tisp_code_tuning_ioctl);
 
 /* tisp_code_tuning_release - EXACT Binary Ninja reference implementation */
-int tisp_code_tuning_release(struct inode *inode, struct file *file)
-{
-    /* Binary Ninja: private_kfree(tisp_par_ioctl)
-     * tisp_par_ioctl = 0
-     * return 0 */
-
-    pr_info("tisp_code_tuning_release: Releasing tuning interface\n");
-
-    /* Free the per-file buffer first (authoritative owner) */
-    if (file && file->private_data) {
-        void *buf = file->private_data;
-        kfree(buf);
-        file->private_data = NULL;
-        pr_info("tisp_code_tuning_release: Freed file-private tuning buffer\n");
-    }
-
-    return 0;
-}
+#line 10258
 EXPORT_SYMBOL(tisp_code_tuning_release);
 
 /* apical_isp_ae_g_roi.isra.77 - get the 15x15 AE ROI weight map as one byte per zone. */
@@ -10564,11 +10521,7 @@ int tisp_wdr_param_array_get(int param_id, void *out_buf, int *size_buf)
 }
 
 /* tisp_wdr_param_array_get_extended - Handle remaining WDR parameter cases */
-int tisp_wdr_param_array_get_extended(int param_id, void *out_buf, int *size_buf)
-{
-    return t31_wdr_param_get(param_id, out_buf, size_buf);
-}
-
+#line 10572
 /* tisp_dpc_param_array_get - Binary Ninja EXACT implementation */
 int tisp_dpc_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
@@ -11788,17 +11741,7 @@ int tisp_defog_set_frame_geometry(uint32_t width, uint32_t height)
 }
 
 /* API to connect runtime stats into the block grid */
-int tisp_defog_update_block_stats(const uint8_t *r, const uint8_t *g, const uint8_t *b, const uint8_t *t, size_t len)
-{
-    if (!r || !g || !b || !t) return -EINVAL;
-    if (len != 0x2d0) return -EINVAL;
-    memcpy(defog_block_air_light_r, r, len);
-    memcpy(defog_block_air_light_g, g, len);
-    memcpy(defog_block_air_light_b, b, len);
-    memcpy(defog_block_transmit_t,   t, len);
-    return tiziano_defog_set_reg_params();
-}
-
+#line 11802
 
 /* NOW pointers reseated by tisp_defog_wdr_en.
  *
@@ -12213,26 +12156,7 @@ static void tiziano_defog_params_init(void)
 typedef int (*defog_stats_provider_fn)(uint8_t *r, uint8_t *g, uint8_t *b, uint8_t *t, size_t len);
 static defog_stats_provider_fn defog_stats_provider = NULL;
 
-int tisp_defog_register_stats_provider(defog_stats_provider_fn fn)
-{
-    defog_stats_provider = fn;
-    return 0;
-}
-
-void tisp_defog_on_frame(void)
-{
-    /* If a provider is registered, pull fresh stats and update; otherwise re-push current */
-    if (defog_stats_provider) {
-        uint8_t rb[0x2d0], gb[0x2d0], bb[0x2d0], tb[0x2d0];
-        if (defog_stats_provider(rb, gb, bb, tb, sizeof(rb)) == 0) {
-            tisp_defog_update_block_stats(rb, gb, bb, tb, sizeof(rb));
-            return;
-        }
-    }
-    /* Fallback: reprogram the current grid values */
-    tiziano_defog_set_reg_params();
-}
-
+#line 12236
 
 int tisp_defog_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
@@ -14000,25 +13924,7 @@ int tiziano_awb_dn_params_refresh(void)
 	return ret;
 }
 
-int tiziano_awb_stream_start_refresh(void)
-{
-	int ret;
-
-	if (awb_frz != 0)
-		return 0;
-
-	pr_info("tiziano_awb_stream_start_refresh: re-applying AWB hardware params on stream enable\n");
-	awb_irq_diag_armed = 1;
-	awb_transition_diag_frames = 4;
-	tiziano_awb_dump_producer_state("stream-before-hw");
-	ret = tiziano_awb_set_hardware_param();
-	if (ret == 0) {
-		tiziano_awb_dump_producer_state("stream-after-hw");
-		return 0;
-	}
-	return ret;
-}
-
+#line 14022
 int tisp_awb_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
     void *src;
@@ -14806,13 +14712,7 @@ int tisp_dn_mode_get(void *mode_buf, void *size_buf)
 }
 
 /* tisp_g_af_zone - Binary Ninja EXACT implementation */
-int tisp_g_af_zone(void)
-{
-    /* Binary Ninja: tisp_af_get_zone(); return 0 */
-    tisp_af_get_zone();
-    return 0;
-}
-
+#line 14816
 /* Export symbols for kernel module loading */
 
 /* tisp_lsc_param_array_set - Binary Ninja EXACT mirror of GET mapping */
@@ -15267,13 +15167,7 @@ int tisp_awb_set_frz(void *in_buf)
     return 0;
 }
 
-int tisp_awb_get_frz(void *out_buf)
-{
-    if (!out_buf) return -EINVAL;
-    *(uint8_t *)out_buf = awb_frz;
-    return awb_frz;
-}
-
+#line 15277
 int tisp_awb_set_ct_trend(void *in_buf)
 {
     if (!in_buf) return -EINVAL;
@@ -15317,11 +15211,7 @@ int tisp_s_wb_frz(void *in_buf)
 	return tisp_awb_set_frz(in_buf);
 }
 
-int tisp_g_wb_frz(void *out_buf)
-{
-	return tisp_awb_get_frz(out_buf);
-}
-
+#line 15325
 int tisp_awb_set_ct(void *in_buf)
 {
     if (!in_buf) return -EINVAL;
@@ -15432,11 +15322,7 @@ int tiziano_s_awb_start(uint32_t gain0, uint32_t gain1)
 	return Tiziano_awb_set_gain(_awb_mf_para, _AwbPointPos[0], _wb_static);
 }
 
-int tisp_s_awb_start(uint32_t gain0, uint32_t gain1)
-{
-	return tiziano_s_awb_start(gain0, gain1);
-}
-
+#line 15440
 int tiziano_g_awb_start(uint32_t *gains)
 {
 	const uint32_t *mf = (const uint32_t *)_awb_mf_para;
@@ -16116,27 +16002,9 @@ int tisp_g_aeroi_weight(void *buffer)
 }
 
 /* tisp_g_ae_zone_internal - EXACT Binary Ninja reference implementation */
-int tisp_g_ae_zone_internal(void *buffer)
-{
-    /* Binary Ninja: tisp_ae_get_y_zone(arg1); return 0 */
-
-    pr_debug("tisp_g_ae_zone_internal: entry, buffer=%p\n", buffer);
-
-    tisp_ae_get_y_zone(buffer);
-    return 0;
-}
-
+#line 16129
 /* tisp_g_af_zone_buffer - wrapper function for buffer-based calls */
-int tisp_g_af_zone_buffer(void *buffer)
-{
-    /* Binary Ninja: tisp_af_get_zone(); return 0 */
-
-    pr_debug("tisp_g_af_zone_buffer: entry, buffer=%p\n", buffer);
-
-    tisp_af_get_zone();  // Binary Ninja: function takes no parameters
-    return 0;
-}
-
+#line 16140
 /* tisp_g_aezone_weight — read the AE 15x15 zone-weight table. */
 int tisp_g_aezone_weight(void *buffer)
 {
@@ -16440,12 +16308,7 @@ int tisp_get_brightness(uint32_t *v) { if (v && ourISPdev && ourISPdev->tuning_d
 int tisp_get_contrast(uint32_t *v) { if (v && ourISPdev && ourISPdev->tuning_data) { *v = ourISPdev->tuning_data->bcsh_contrast; return 0; } return -EINVAL; }
 int tisp_get_saturation(uint32_t *v) { if (v && ourISPdev && ourISPdev->tuning_data) { *v = ourISPdev->tuning_data->bcsh_saturation; return 0; } return -EINVAL; }
 int tisp_get_sharpness(uint32_t *v) { if (v) { *v = tisp_dmsc_sharpness_get(); return 0; } return -EINVAL; }
-int tisp_set_bcsh_hue(uint32_t value)
-{
-    tisp_bcsh_s_hue((uint8_t)value);
-    return 0;
-}
-
+#line 16449
 int tisp_set_bcsh_fixed_contrast(const uint8_t *cfg)
 {
     if (!cfg)
@@ -16801,11 +16664,7 @@ int tisp_ydns_gain_update(uint32_t gain)
 
 /* OEM EXACT: tisp_set_sensor_digital_gain — wrapper for digital gain set.
  * Decompiled from OEM at 0x4e990. Tail-calls tisp_set_sensor_digital_gain_short. */
-int tisp_set_sensor_digital_gain(int gain)
-{
-    return tisp_set_sensor_digital_gain_short(gain);
-}
-
+#line 16809
 /* OEM EXACT: tisp_rdns_gain_update — wrapper for RDNS gain refresh.
  * Decompiled from OEM at 0x59360. */
 int tisp_rdns_gain_update(uint32_t gain)
@@ -21147,11 +21006,7 @@ static void tisp_ccm_force_update(void)
 }
 
 /* tisp_ccm_is_initialized - Check if CCM system is ready */
-int tisp_ccm_is_initialized(void)
-{
-    return (tiziano_ccm_a_now != NULL && cm_ev_list_now != NULL && cm_sat_list_now != NULL);
-}
-
+#line 21155
 /* tiziano_ccm_lut_parameter — write the nine CCM coefficients and DP settings to hardware */
 static int tiziano_ccm_lut_parameter(int32_t *ccm_data)
 {
@@ -21920,10 +21775,7 @@ static int tisp_dmsc_all_reg_refresh(u32 gain);
  * CFA routing belongs to the ISP input path.  Rewriting its low bits from the
  * media-bus format selects diagnostic edge/noise outputs (SC2336 stock=0).
  */
-int tisp_dmsc_reprogram_sensor_cfa(void)
-{
-	return 0;
-}
+#line 21927
 EXPORT_SYMBOL(tisp_dmsc_reprogram_sensor_cfa);
 
 static inline int dmsc_param_idx(int param_id)
@@ -24420,87 +24272,7 @@ int tiziano_mdns_init(uint32_t width, uint32_t height)
  * register block has been written with valid frame buffer addresses.
  * This completes the deferred MDNS enable that tiziano_mdns_init() skipped.
  */
-void tisp_mdns_enable_after_dma(void)
-{
-	if (!mdns_hw_enabled) {
-		if (tisp_force_bypass_mdns) {
-			pr_info("tisp_mdns_enable_after_dma: SKIPPED — force_bypass_mdns=1\n");
-			return;
-		}
-		/* OEM: MDNS always enabled after DMA — no whitelist gating */
-		tisp_mdns_par_refresh(0x10000, 0x10000);
-		tisp_mdns_bypass(0);
-		{
-			u32 bypass = system_reg_read(0xc);
-			bypass &= ~0x10000;
-			/* OEM: no whitelist */
-			system_reg_write(0xc, bypass);
-		}
-		mdns_hw_enabled = 1;
-		pr_info("tisp_mdns_enable_after_dma: MDNS enabled (bit 16 added to whitelist)\n");
-
-		/* PINK_DIAG: dump MDNS chroma config + raw arrays right after enable.
-		 * Use this to find why MDNS produces a pink/magenta color cast. */
-		pr_info("MDNS_PINK_DIAG: top en arrays "
-			"y_filt=%u y_sf_cur=%u y_sf_ref=%u "
-			"uv_filt=%u uv_sf_cur=%u uv_sf_ref=%u\n",
-			mdns_y_filter_en_array, mdns_y_sf_cur_en_array,
-			mdns_y_sf_ref_en_array, mdns_uv_filter_en_array,
-			mdns_uv_sf_cur_en_array, mdns_uv_sf_ref_en_array);
-		pr_info("MDNS_PINK_DIAG: sat_lmt_thres[0..2]=%u %u %u "
-			"sat_lmt_stren[0..2]=%u %u %u sat_nml_stren[0..2]=%u %u %u\n",
-			mdns_c_sat_lmt_thres_array[0], mdns_c_sat_lmt_thres_array[1],
-			mdns_c_sat_lmt_thres_array[2],
-			mdns_c_sat_lmt_stren_array[0], mdns_c_sat_lmt_stren_array[1],
-			mdns_c_sat_lmt_stren_array[2],
-			mdns_c_sat_nml_stren_array[0], mdns_c_sat_nml_stren_array[1],
-			mdns_c_sat_nml_stren_array[2]);
-		pr_info("MDNS_PINK_DIAG: intp values lmt_thres=%u lmt_stren=%u nml_stren=%u\n",
-			mdns_c_sat_lmt_thres_intp, mdns_c_sat_lmt_stren_intp,
-			mdns_c_sat_nml_stren_intp);
-		pr_info("MDNS_PINK_DIAG: median_smj_thres=%u median_edg_thres=%u "
-			"cur_lmt_op_en=%u cur_lmt_wei=%u ref_lmt_op_en=%u ref_lmt_wei=%u\n",
-			mdns_c_median_smj_thres_intp, mdns_c_median_edg_thres_intp,
-			mdns_c_median_cur_lmt_op_en_intp, mdns_c_median_cur_lmt_wei_intp,
-			mdns_c_median_ref_lmt_op_en_intp, mdns_c_median_ref_lmt_wei_intp);
-		pr_info("MDNS_PINK_DIAG: bgm cur_src=%u ref_src=%u inter_en=%u "
-			"false_thres=%u false_step=%u win_opt=%u\n",
-			mdns_c_bgm_cur_src_intp, mdns_c_bgm_ref_src_intp,
-			mdns_bgm_inter_en_array, mdns_c_bgm_false_thres_intp,
-			mdns_c_bgm_false_step_intp, mdns_c_bgm_win_opt_intp);
-		pr_info("MDNS_PINK_DIAG: regs 0x7810=0x%08x 0x7814=0x%08x 0x7808=0x%08x "
-			"0x7a74=0x%08x 0x7a80=0x%08x 0x7aec=0x%08x\n",
-			system_reg_read(0x7810), system_reg_read(0x7814),
-			system_reg_read(0x7808), system_reg_read(0x7a74),
-			system_reg_read(0x7a80), system_reg_read(0x7aec));
-		pr_info("MDNS_PINK_DIAG: regs 0x7ad8=0x%08x 0x7adc=0x%08x 0x7ae0=0x%08x "
-			"0x7ae4=0x%08x 0x7ae8=0x%08x 0x7c=0x%08x\n",
-			system_reg_read(0x7ad8), system_reg_read(0x7adc),
-			system_reg_read(0x7ae0), system_reg_read(0x7ae4),
-			system_reg_read(0x7ae8), system_reg_read(0xc));
-		pr_info("MDNS_PINK_DIAG: regs 0x7820=0x%08x 0x7824=0x%08x "
-			"0x7830=0x%08x 0x7858=0x%08x 0x7860=0x%08x\n",
-			system_reg_read(0x7820), system_reg_read(0x7824),
-			system_reg_read(0x7830), system_reg_read(0x7858),
-			system_reg_read(0x7860));
-		/* BCSH HMatrix is the suspected real cause of pink tint per
-		 * memory note project_bcsh_hmatrix_bug.md. Dump 0x8024-0x8038
-		 * here so we can compare against OEM expected values. */
-		pr_info("MDNS_PINK_DIAG: BCSH_HMATRIX 0x8024=0x%08x 0x8028=0x%08x "
-			"0x802c=0x%08x 0x8030=0x%08x 0x8034=0x%08x 0x8038=0x%08x\n",
-			system_reg_read(0x8024), system_reg_read(0x8028),
-			system_reg_read(0x802c), system_reg_read(0x8030),
-			system_reg_read(0x8034), system_reg_read(0x8038));
-		pr_info("MDNS_PINK_DIAG: BCSH_OFF 0x8018=0x%08x 0x801c=0x%08x 0x8020=0x%08x "
-			"BCSH_SAT 0x806c=0x%08x 0x8070=0x%08x\n",
-			system_reg_read(0x8018), system_reg_read(0x801c),
-			system_reg_read(0x8020), system_reg_read(0x806c),
-			system_reg_read(0x8070));
-		pr_info("MDNS_PINK_DIAG: WB 0x1804=0x%08x 0x1808=0x%08x 0x180c=0x%08x 0x1810=0x%08x\n",
-			system_reg_read(0x1804), system_reg_read(0x1808),
-			system_reg_read(0x180c), system_reg_read(0x1810));
-	}
-}
+#line 24504
 EXPORT_SYMBOL(tisp_mdns_enable_after_dma);
 
 /* OEM EXACT: tiziano_mdns_dn_params_refresh — Day/Night transition handler.
@@ -25176,15 +24948,7 @@ static int tisp_hldc_apply_par_array(void)
     return 0;
 }
 
-/* OEM EXACT: tisp_hldc_par_refresh */
-int tisp_hldc_par_refresh(int enable_write)
-{
-    tisp_hldc_con_par_cfg();
-    if (enable_write == 1)
-        system_reg_write(0x9044, 3);
-    return 0;
-}
-
+#line 25188
 int tiziano_hldc_init(void)
 {
     int ret;
@@ -27369,12 +27133,7 @@ static void tisp_mirror_enable(u8 mode)
 	pr_debug("tisp_mirror_enable: mode=0x%x\n", mode);
 }
 
-/* OEM: tisp_hv_flip_get — get current H/V flip state */
-int tisp_hv_flip_get(void)
-{
-	return 0; /* No flip by default */
-}
-
+#line 27378
 /* OEM EXACT: tisp_deinit_free — free ISP DMA buffers on deinit */
 void tx_isp_t31_wdr_stop(void)
 {
