@@ -46,9 +46,12 @@ done
 # AWB_CWF_SHIFT has a setter arm (vendor apical_isp_awb_cwf_s_shift writes the light source table)
 a=$(awk '/^static int tx_isp_t30_tuning_ctl_set/{g=1} g&&/case 0x08000001:/{n++} END{print n+0}' "$c")
 [ "$a" -ge 1 ] || { echo "check_t30_tuning_ctl: no setter arm for 0x08000001"; fail=1; }
-# the ioctl asks the handlers first, at all four sites
-n=$(grep -c "tx_isp_t30_tuning_ctl_\(get\|set\)(" "$r")
-[ "$n" -ge 4 ] || { echo "check_t30_tuning_ctl: tuning ioctl calls the handlers $n times (want 4)"; fail=1; }
+# the s_ctrl / g_ctrl units ask the handlers before the lifted switch, and the ioctl sends all four sites
+# (S_CTRL, G_CTRL, 12-byte set / get) through the units (openimp #539, OEM 0x9ddc)
+n=$(grep -c "ret = tx_isp_t30_tuning_ctl_\(get\|set\)(tuning, core, c)" "$r")
+[ "$n" -ge 2 ] || { echo "check_t30_tuning_ctl: s_ctrl/g_ctrl units call the handlers $n times (want 2)"; fail=1; }
+n=$(grep -c "ret = tx_isp_t30_core_\(g\|s\)_ctrl(tuning," "$r")
+[ "$n" -ge 4 ] || { echo "check_t30_tuning_ctl: tuning ioctl calls the units $n times (want 4)"; fail=1; }
 # lifted fixes
 # (raw form, or the typed view field since the #1288 de-lift of set_sensor_fps)
 { grep -qF 'fn = *(sensor_fps_fn_t *)((uint8_t *)ctx + 0xcc);' "$r" ||

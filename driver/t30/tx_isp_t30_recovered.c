@@ -11755,8 +11755,7 @@ static long tx_isp_t30_core_g_ctrl(void *arg, struct v4l2_control *c)
 				   c->value,
 				   blk, sizeof(blk)) ? -EFAULT : 0;
 	} else {
-		ret = tx_isp_t30_tuning_ctl_get(tuning, core,
-				c);
+		ret = tx_isp_t30_tuning_ctl_get(tuning, core, c);
 		if (ret == TCTL_UNHANDLED)
 			ret = apical_isp_core_ops_g_ctrl((uintptr_t)tuning,
 				(uintptr_t)c);

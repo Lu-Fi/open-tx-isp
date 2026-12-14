@@ -32,7 +32,7 @@ if [ -r "$SDK/include/apical-isp/apical.h" ]; then
 	[ "$o" = "11 46 47 48" ] && echo "check_t30_temper: SDK system_tab offsets $o ok" || { echo "check_t30_temper: SDK offsets '$o' != 11 46 47 48"; fail=1; }
 else echo "check_t30_temper: SDK offset part SKIP (no T30 SDK header)"; fi
 f=$d/tx_isp_t30_recovered.c
-for c in 't30_temper_s_attr_stab(stab, temper_attr.mode,' 't30_temper_g_attr(stab, APICAL_READ_32(0x0040), &tmode, &tstr);' 'default_control.control.id == 0x08000084'; do
+for c in 't30_temper_s_attr_stab(stab, temper_attr.mode,' 't30_temper_g_attr(stab, APICAL_READ_32(0x0040), &tmode, &tstr);' '} else if (c->id == 0x08000084) {'; do
 	grep -qF -- "$c" "$f" || { echo "check_t30_temper: missing in driver: $c"; fail=1; }
 done
 # #236: disable_all_frame_buffers must read-modify-write 0xa00 itself (vendor ko 0x1b880 `li a0,2560`), never
