@@ -61091,83 +61091,64 @@ int32_t tisp_raw_deinit(void)
     return t41_raw_teardown();	/* review 2026-11-11 F1, see below */
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006b2c0 origin=fragment_seed original=tisp_ddr_to_isp_raw */
-int32_t tisp_ddr_to_isp_raw(uint32_t a0, uintptr_t a1)
+/* Descriptor view; field meanings are unknown, names are byte offsets. */
+struct t41_ddr_isp_raw_desc {
+    uint32_t w00;
+    uint32_t w04;
+    uint32_t sel08;
+    uint32_t w0c;
+    uint32_t w10;
+    uint32_t w14;
+    uint32_t w18;
+};
+
+/* OEM: tisp_ddr_to_isp_raw */
+int32_t tisp_ddr_to_isp_raw(uint32_t unused, uintptr_t desc_addr)
 {
-    uint32_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t s2 = 0;   /* T41-RDMA: was uintptr_t *: s2 + 4104 etc. scaled by 4 (0x24020 instead of 0x21008) */
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    struct t41_ddr_isp_raw_desc *desc = (struct t41_ddr_isp_raw_desc *)desc_addr;
+    uint32_t *rp;
+    uintptr_t base;
+    uint32_t reg;
+    uint32_t val;
 
-    v0 = (unsigned int *)&rpars;
-
-    v1 = *(uint32_t *)((char *)((char *)&rpars));
-    v1 = *(uint32_t *)((char *)v1 + 4);
-    s0 = (unsigned int *)&system_reg_write;
-    s1 = a1;
-    s2 = (uintptr_t)v0;
-
-    s0 = (unsigned int *)&system_reg_write;
-    if (LIFT_LIKELY(v1 == 0)) {
-
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(524288 + 424, 17476);
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1000);
-
+    rp = (uint32_t *)(uintptr_t)*(uint32_t *)&rpars;
+    if (rp[1] == 0) {
+        system_reg_write(0x80000 + 0x1a8, 0x4444);
+        private_msleep(1000);
     }
-    v0 = *(uint32_t *)((char *)((char *)&rpars));
-    v0 = *(uint32_t *)((char *)v0 + 8);
 
-    if (LIFT_LIKELY(v0 == 0)) {
-
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(131072 + 4100, 1);
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_msleep)(1000);
-
+    rp = (uint32_t *)(uintptr_t)*(uint32_t *)&rpars;
+    if (rp[2] == 0) {
+        system_reg_write(0x20000 + 0x1004, 1);
+        private_msleep(1000);
     }
-    v0 = *(uint32_t *)((char *)s1 + 8);
-    s2 = 131072;
-    a1 = *(uint32_t *)((char *)s1 + 24);
 
-    a0 = s2 + 4132;
-    if (v0 == 0) { goto tisp_ddr_to_isp_raw0x138; }
+    /* T41-RDMA: register offsets are byte offsets from 0x20000 (not scaled by 4) */
+    base = 0x20000;
+    val = desc->w18;
+    reg = base + 0x1024;
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)a0, (uintptr_t)a1);   /* T41-RDMA: value argument was dropped (OEM a1) */
+    if (desc->sel08 == 0) {
+        system_reg_write(reg, val);
+        system_reg_write(base + 0x1008, desc->w14);
+        system_reg_write(base + 0x1014, desc->w00 * desc->w14);
+        reg = base + 0x100c;
+        val = desc->w0c;
+    } else {
+        system_reg_write(reg, val);
+        system_reg_write(base + 0x1008, desc->w14 + 6);
+        system_reg_write(base + 0x1014, (desc->w14 + 1) * desc->w00);
+        system_reg_write(base + 0x100c, desc->w0c);
+        system_reg_write(base + 0x1018, (desc->w14 + 1) * desc->w00);
+        reg = base + 0x1010;
+        val = desc->w0c;
+    }
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2 + 4104, (*(uint32_t *)((char *)(s1) + 20)) + 6);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 4116, ((*(uint32_t *)((char *)((uintptr_t)s1) + 20)) + 1) * (*(uint32_t *)((char *)((uintptr_t)s1) + 0)));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2 + 4108, *(uint32_t *)((char *)(s1) + 12));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 4120, ((*(uint32_t *)((char *)((uintptr_t)s1) + 20)) + 1) * (*(uint32_t *)((char *)((uintptr_t)s1) + 0)));
-
-    a1 = *(uint32_t *)((char *)s1 + 12);
-    a0 = s2 + 4112;
-
-tisp_ddr_to_isp_raw0xf4:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)a0, (uintptr_t)a1);   /* T41-RDMA: value argument was dropped (OEM a1) */
+    system_reg_write(reg, val);   /* T41-RDMA: value argument was dropped (OEM a1) */
 
     /* Was LC1 (six conversions) with two arguments: "%s" read an
      * undefined vararg. */
     printk_ratelimited(KERN_WARNING "t41: ddr to isp raw: invalid state\n");
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tisp_ddr_to_isp_raw0x138:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)a0, (uintptr_t)a1);   /* T41-RDMA: value argument was dropped (OEM a1) */
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s2 + 4104, *(uint32_t *)((char *)(s1) + 20));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s2 + 4116, (*(uint32_t *)((char *)((uintptr_t)s1) + 0)) * (*(uint32_t *)((char *)((uintptr_t)s1) + 20)));
-
-    a1 = *(uint32_t *)((char *)s1 + 12);
-
-    a0 = s2 + 4108;
-    goto tisp_ddr_to_isp_raw0xf4;
 
     return 0;
 }
