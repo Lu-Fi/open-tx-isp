@@ -15,7 +15,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `fd-sdns` mutation 10 (`init[226]`) matched the comment of the header first, so the mutant never changed code and "survived"; it now reads `init[226] != 1`.
 - `tests/t33_binoracle/run.sh`: mutants run with `--stop-first` (a detected mutant stops at its first mismatch instead of running all cases); TIMEOUT blocks were the 2000-case compare plus up to 14 full 400-case mutant runs at ~0.1 s per case, not an emulator runaway.
 - New static guard `make -C tests t33_mutation_audit` (`tests/t33_binoracle/mutation_audit.py`): every mutation text of every block must exist in its header and not first sit in a comment; fails on the old specs (47 bad).
-- Found by the first run of block `rdnspar`: a real mismatch of `func_rdns_para_update` (4/2000), see openimp #1448.
+- Found by the first run of block `rdnspar`: a real mismatch of `func_rdns_para_update` (4/2000, openimp #1448). Cause: the de-lift of `t33_rdns_para` (39873cd37) typed `t33_rdns_str_q[0xbc]` as 1341 instead of 1342. Fixed in `driver/t32/tx_isp_t33_rdns.h` (separate commit); `run.sh rdnspar`: 6000 cases, 0 mismatches, 9/9 mutants die.
+- `i9F`: the arena probe in the block spec missed run_one's `current_thread_info` block (+0x40, #1051), so none of the seeded AWB state bytes hit their slot and the `st[38057] && st[0x10438]` mutant survived; fixed, branch coverage +0x4d0T/+0x4dcT now reached, 0 mismatches, 21/21 mutants die.
+- Case counts for the heavy blocks (about 0.4 to 2.2 s per case): `i9F` N=500 / MUT_N=100, `awbQ` N=200 / MUT_N=30, `swmid` N=500 / MUT_N=60; `gammaev.sh` mutants use `--stop-first` (new option of `diff_t33_gammaev.py`). Measured under load with 5 blocks in parallel: i9B 945 s, gammav 1731 s, i9E 1770 s, i9F 1986 s, gammaev 579 s, swmid 646 s, awbQ 650 s (all below the 2400 s block cap; the 2000-case compares of i9B/i9E/gammav are unchanged).
 
 ## 2026-12-13: T40 sensor i2c client lifetime like the vendor (openimp #1430)
 
