@@ -3120,7 +3120,7 @@ static int tisp_mdns_all_reg_refresh(uint32_t interp_key);
 static int tisp_mdns_reg_trigger(void);
 int tisp_mdns_refresh(uint32_t gain);
 int tisp_dpc_refresh(uint32_t gain);
-int tisp_ydns_refresh(uint32_t gain);
+#line 3134
 
 
 
@@ -3166,7 +3166,7 @@ int tiziano_hldc_init(void);
 int tiziano_defog_init(uint32_t width, uint32_t height);
 int tiziano_adr_init(uint32_t width, uint32_t height);
 int tiziano_af_init(uint32_t height, uint32_t width);
-void tiziano_af_set_hardware_param(void);
+#line 3180
 int tiziano_bcsh_init(void);
 int tiziano_ydns_init(void);
 int tiziano_rdns_init(void);
@@ -7873,7 +7873,7 @@ static void tisp_ydns_par_refresh(uint32_t gain);
 int tiziano_ae_dn_params_refresh(void);
 void tiziano_adr_dn_params_refresh(void);
 void tiziano_af_dn_params_refresh(void);
-int tisp_s_ae_attr(void *ae_attr_data);
+#line 7903
 int tiziano_deflicker_expt(uint32_t flicker_t, uint32_t param2, uint32_t param3, uint32_t param4, uint32_t *lut_array, uint32_t *nodes_count);
 static int tiziano_deflicker_expt_tune(uint32_t a, uint32_t b,
                                        uint32_t c, uint32_t d);
@@ -9477,7 +9477,7 @@ int tisp_ccm_param_array_get(int param_id, void *out_buf, int *size_buf);
 int tisp_gb_param_array_set(int param_id, void *in_buf, int *size_buf);
 int tisp_lsc_param_array_set(int param_id, void *in_buf, int *size_buf);
 int tisp_wdr_param_array_set(int param_id, void *in_buf, int *size_buf);
-int tisp_wdr_param_array_set_extended(int param_id, void *in_buf, int *size_buf);
+#line 9507
 
 /* Prototypes for newly added SET array helpers */
 int tisp_gib_param_array_set(int param_id, void *in_buf, int *size_buf);
@@ -27167,14 +27167,7 @@ void tisp_deinit_free(void)
     mscaler_mask_saved = NULL;
 }
 
-/* OEM EXACT: tisp_event_exit (0x1708c) — shutdown event system */
-int tisp_event_exit(void)
-{
-	struct tisp_event_record ev = {0};
-	tisp_event_push(&ev);
-	return 0;
-}
-
+#line 27419
 /* OEM: check_vic_error (0x13ec) — check and log VIC errors */
 static void check_vic_error(void)
 {
@@ -27686,38 +27679,12 @@ void tisp_s_wdr_init_en(int en) { (void)en; }
  * Returns 1 while the first 35000 calls are still allowed to print, else 0.
  * first_stat/last_stat are the stat-block range the OEM dump walks; this
  * recovered unit only keeps the rate limiter. */
-int printf_func0(int first_stat, int last_stat)
-{
-	static uint32_t ae0_print_calls = 0;
-	uint32_t count = ae0_print_calls;
-	int dump_allowed;
-
-	ae0_print_calls = count + 1;
-	dump_allowed = (count < 35000);
-
-	if (dump_allowed)
-		pr_debug("AE0 Current IntNum %d\n", count + 1);
-
-	return dump_allowed;
-}
+#line 27944
 EXPORT_SYMBOL(printf_func0);
 
 /* OEM: printf_func1 — AE1 statistics debug print (rate-limited).
  * Same as printf_func0 but for AE engine 1. */
-int printf_func1(int first_stat, int last_stat)
-{
-	static uint32_t ae1_print_calls = 0;
-	uint32_t count = ae1_print_calls;
-	int dump_allowed;
-
-	ae1_print_calls = count + 1;
-	dump_allowed = (count < 35000);
-
-	if (dump_allowed)
-		pr_debug("AE1 Current IntNum %d\n", count + 1);
-
-	return dump_allowed;
-}
+#line 27962
 EXPORT_SYMBOL(printf_func1);
 
 /* OEM EXACT: tisp_ydns_intp — interpolate all YDNS arrays based on gain */
@@ -28418,11 +28385,7 @@ int tisp_event_init(void)
 }
 
 /* ISP event processing for frame events */
-int isp_trigger_event(int event_id)
-{
-    pr_debug("isp_trigger_event: Triggering event %d\n", event_id);
-    return isp_event_dispatcher(event_id);
-}
+#line 28667
 EXPORT_SYMBOL(isp_trigger_event);
 
 /* tisp_event_process - OEM-matched: wait for event, dispatch callback */
@@ -28553,89 +28516,15 @@ int tisp_event_process_thread(void *data)
 EXPORT_SYMBOL(tisp_event_process_thread);
 
 /* Setup ISP interrupt handling */
-int isp_setup_irq_handling(struct tx_isp_dev *dev)
-{
-    int ret;
-
-    pr_info("isp_setup_irq_handling: Setting up ISP interrupt handling\n");
-
-    if (!dev) {
-        pr_err("isp_setup_irq_handling: Invalid device\n");
-        return -EINVAL;
-    }
-
-    /* Initialize event system first */
-    ret = tisp_event_init();
-    if (ret) {
-        pr_err("isp_setup_irq_handling: Failed to initialize event system: %d\n", ret);
-        return ret;
-    }
-
-    /* Enable basic ISP interrupts */
-    if (dev->core_regs) {
-        writel(0xFFFFFFFF, ourISPdev->core_regs + 0x44); /* Enable all ISP interrupts */
-        pr_info("isp_setup_irq_handling: ISP interrupts enabled\n");
-    }
-
-    pr_info("isp_setup_irq_handling: ISP interrupt handling setup complete\n");
-    return 0;
-}
+#line 28824
 EXPORT_SYMBOL(isp_setup_irq_handling);
 
 /* Cleanup ISP interrupt handling */
-void isp_cleanup_irq_handling(struct tx_isp_dev *dev)
-{
-    unsigned long flags;
-
-    pr_info("isp_cleanup_irq_handling: Cleaning up ISP interrupt handling\n");
-
-    if (!dev) {
-        return;
-    }
-
-    /* Disable ISP interrupts */
-    if (dev->core_regs) {
-        writel(0, ourISPdev->core_regs + 0x44); /* Disable all ISP interrupts */
-    }
-
-    /* Free interrupt */
-    if (dev->isp_irq > 0) {
-        free_irq(dev->isp_irq, dev);
-        pr_info("isp_cleanup_irq_handling: IRQ %d freed\n", ourISPdev->isp_irq);
-    }
-
-    /* Stop event processing thread */
-    if (tisp_event_thread) {
-        pr_info("isp_cleanup_irq_handling: Stopping event processing thread\n");
-        kthread_stop(tisp_event_thread);
-        tisp_event_thread = NULL;
-    }
-
-    /* Clear callback arrays */
-    if (isp_irq_initialized) {
-        spin_lock_irqsave(&isp_irq_lock, flags);
-        memset(cb, 0, sizeof(cb));
-        spin_unlock_irqrestore(&isp_irq_lock, flags);
-    }
-
-    pr_info("isp_cleanup_irq_handling: Cleanup complete\n");
-}
+#line 28864
 EXPORT_SYMBOL(isp_cleanup_irq_handling);
 
 /* tisp_event_cleanup - Clean up event processing thread and resources */
-void tisp_event_cleanup(void)
-{
-    pr_info("tisp_event_cleanup: Cleaning up event processing system\n");
-
-    /* Stop event processing thread */
-    if (tisp_event_thread) {
-        pr_info("tisp_event_cleanup: Stopping event processing thread\n");
-        kthread_stop(tisp_event_thread);
-        tisp_event_thread = NULL;
-    }
-
-    pr_info("tisp_event_cleanup: Event processing cleanup complete\n");
-}
+#line 28880
 EXPORT_SYMBOL(tisp_event_cleanup);
 
 /**************** Parameter operation init (align with BN) ****************/
@@ -28932,13 +28821,7 @@ int tisp_param_operate_init(void)
 
 
 /* Update functions for event callbacks - Enhanced implementations */
-/* OEM EXACT: tisp_ydns_refresh — simple wrapper */
-int tisp_ydns_refresh(uint32_t gain)
-{
-    tisp_ydns_par_refresh(gain);
-    return 0;
-}
-
+#line 29183
 /* OEM EXACT: tisp_ydns_all_reg_refresh — full YDNS register write */
 static int tisp_ydns_all_reg_refresh(uint32_t gain)
 {
@@ -29212,75 +29095,7 @@ int tisp_ae_ir_update(uint32_t ir_val)
 }
 
 /* tiziano_init_all_pipeline_components - Complete ISP pipeline initialization */
-int tiziano_init_all_pipeline_components(uint32_t width, uint32_t height, uint32_t fps, int wdr_mode)
-{
-    int param_init_ret;
-    pr_info("*** INITIALIZING ALL TIZIANO ISP PIPELINE COMPONENTS ***\n");
-    pr_info("Resolution: %dx%d, FPS: %d, WDR mode: %d\n", width, height, fps, wdr_mode);
-
-    /* Binary Ninja tisp_init sequence - initialize all components */
-    tiziano_ae_init(height, width, fps);
-    tiziano_awb_init(height, width);
-    tiziano_gamma_init(width, height, fps);
-    tiziano_gib_init();
-    tiziano_lsc_init();
-    tiziano_ccm_init();
-    tiziano_dmsc_init();
-    tiziano_sharpen_init();
-    tiziano_sdns_init();
-    tiziano_mdns_init(width, height);
-    tiziano_clm_init();
-    tiziano_dpc_init();
-    tiziano_hldc_init();
-    tiziano_defog_init(width, height);
-    tiziano_adr_init(width, height);
-    tiziano_af_init(height, width);
-    tiziano_bcsh_init();
-    tiziano_ydns_init();
-    tiziano_rdns_init();
-
-    /* WDR-specific initialization if WDR mode is enabled */
-    if (wdr_mode != 0) {
-        pr_info("*** INITIALIZING WDR-SPECIFIC COMPONENTS ***\n");
-        tisp_gb_init();
-        tisp_dpc_wdr_en(1);
-        tisp_lsc_wdr_en(1);
-        tisp_gamma_wdr_en(1);
-        tisp_sharpen_wdr_en(1);
-        tisp_ccm_wdr_en(1);
-        tisp_bcsh_wdr_en(1);
-        tisp_rdns_wdr_en(1);
-        tisp_adr_wdr_en(1);
-        tisp_defog_wdr_en(1);
-        tisp_mdns_wdr_en(1);
-        tisp_dmsc_wdr_en(1);
-        tisp_ae_wdr_en(1);
-        tisp_sdns_wdr_en(1);
-        pr_info("*** WDR COMPONENTS INITIALIZED ***\n");
-    }
-
-    /* Event system initialization */
-    pr_info("*** INITIALIZING ISP EVENT SYSTEM ***\n");
-    tisp_event_init();
-    tisp_event_set_cb(4, tisp_tgain_update);
-    tisp_event_set_cb(5, tisp_again_update);
-    tisp_event_set_cb(7, tisp_ev_update);
-    tisp_event_set_cb(9, tisp_ct_update);
-    tisp_event_set_cb(8, tisp_ae_ir_update);
-
-    /* Parameter operation initialization */
-    param_init_ret = tisp_param_operate_init();
-    if (param_init_ret != 0) {
-        pr_err("tisp_param_operate_init failed: %d\n", param_init_ret);
-        return param_init_ret;
-    }
-
-    /* Seed BCSH with neutral daylight CT before AWB converges */
-    tisp_ct_update(5000);
-
-    pr_info("*** ALL TIZIANO ISP PIPELINE COMPONENTS INITIALIZED SUCCESSFULLY ***\n");
-    return 0;
-}
+#line 29525
 EXPORT_SYMBOL(tiziano_init_all_pipeline_components);
 
 /* ============================================================
@@ -29761,11 +29576,7 @@ int Tiziano_ae0_fpga(void)
 
 /* OEM: Tiziano_ae1_fpga — AE1 processing (WDR mode).
  * OEM at 0x5227c. Only used in WDR mode. */
-int Tiziano_ae1_fpga(void)
-{
-    return 0;
-}
-
+#line 30010
 
 /* OEM: tiziano_adr_5x5_param_distance — ADR spatial distance calculation.
  * OEM at 0x4ac44. Computes distance index from center coordinates. */
@@ -29994,32 +29805,13 @@ EXPORT_SYMBOL(tiziano_wdr_soft_para_out);
  * Validates ISP state (must be initialized), enables tuning,
  * clears frame_done counters, and resets the tuning buffer pointer.
  * OEM offset 0x40c4 holds a state variable: 2=initialized, 3=tuning active. */
-int isp_core_tunning_open(struct inode *inode, struct file *file)
-{
-	struct tx_isp_dev *isp = ourISPdev;
-
-	if (!isp) {
-		pr_err("isp_core_tunning_open: No ISP device\n");
-		return -1;
-	}
-
-	/* OEM: enable tuning (state -> 3) */
-	isp->tuning_enabled = 1;
-	pr_debug("isp_core_tunning_open: Tuning opened\n");
-	return 0;
-}
+#line 30252
 EXPORT_SYMBOL(isp_core_tunning_open);
 
 /* OEM: isp_core_tunning_release — release handler for /dev/isp-m0 tuning device.
  * Transitions state back to initialized. If a tuning buffer was allocated,
  * it is freed first. */
-int isp_core_tunning_release(struct inode *inode, struct file *file)
-{
-	pr_debug("##### %s %d #####\n", "isp_core_tunning_release", __LINE__);
-
-	/* OEM: state back to 2 (initialized) — we keep tuning enabled */
-	return 0;
-}
+#line 30264
 EXPORT_SYMBOL(isp_core_tunning_release);
 
 /* OEM isp_tunning_read (0x1273c): read handler of /dev/isp-m0.  A non-blocking file or no pending
@@ -31956,55 +31748,11 @@ int tisp_s_adr_str_internal(int strength)
 EXPORT_SYMBOL(tisp_s_adr_str_internal);
 
 /* tisp_s_ae_at_list - AE auto-target list control */
-int tisp_s_ae_at_list(uint32_t *target_list)
-{
-    if (!target_list)
-        return -EINVAL;
-
-    return tisp_ae_s_at_list(target_list);
-}
+#line 32207
 EXPORT_SYMBOL(tisp_s_ae_at_list);
 
 /* tisp_s_ae_attr - AE attribute control */
-int tisp_s_ae_attr(void *ae_attr_data)
-{
-    uint8_t param_buffer[0x98];
-
-    pr_info("tisp_s_ae_attr: Setting AE attributes\n");
-
-    if (!ae_attr_data) {
-        pr_err("tisp_s_ae_attr: NULL AE attribute data\n");
-        return -EINVAL;
-    }
-
-    /* Stage the OEM AE parameter block (0x98 bytes).  The OEM hands the
-     * staged block, the block length and two adjacent control words to
-     * tisp_ae_manual_set(); this port has no manual-set backend, so the
-     * staged block is built and dropped.  The memset/memcpy calls are
-     * kept because they are the OEM object code for the staging.
-     * The block itself has no reader in this port.
-     */
-
-    /* Initialize parameter buffer */
-    memset(param_buffer, 0, sizeof(param_buffer));
-
-    /* Copy from WDR strength array if available */
-    if (dmsc_sp_d_w_stren_wdr_array) {
-        memcpy(param_buffer, dmsc_sp_d_w_stren_wdr_array, sizeof(param_buffer));
-    }
-
-    /* The 0x88-byte AE attribute payload (ae_attr_data) is not consumed
-     * by this port.  The OEM copied it into its own stack block whose
-     * content was write-only, so that block and its copy loop exist
-     * only as dead lifter output; they have been dropped here.
-     * The object code never reads either buffer.
-     */
-
-    /* Apply AE manual settings - simplified implementation */
-    pr_info("tisp_s_ae_attr: Applied AE attribute settings\n");
-
-    return 0;
-}
+#line 32249
 EXPORT_SYMBOL(tisp_s_ae_attr);
 
 /* tisp_s_ae_hist - SetAeHist (0x800002e).
@@ -32169,76 +31917,9 @@ void *isp_core_tuning_init(void *arg1)
 EXPORT_SYMBOL(isp_core_tuning_init);
 
 /* Binary Ninja: dump_vic_reg() - EXACT implementation */
-int dump_vic_reg(void)
-{
-    struct tx_isp_dev *isp_dev = ourISPdev;
-    void __iomem *vic_regs;
-    int result = 0;
-
-    if (!isp_dev || !isp_dev->vic_regs) {
-        pr_err("dump_vic_reg: No VIC registers available\n");
-        return -EINVAL;
-    }
-
-    vic_regs = isp_dev->vic_regs;
-
-    /* Binary Ninja EXACT: for (int32_t i = 0; i != 0x1b4; i += 4) */
-    for (int i = 0; i != 0x1b4; i += 4) {
-        u32 reg_value = readl(vic_regs + i);
-        pr_info("register is 0x%x, value is 0x%x\n", i, reg_value);
-
-        /* Check for critical error registers */
-        if (i == 0x84c && reg_value != 0) {
-            pr_err("*** VIC ERROR: Register 0x84c = 0x%x (should be 0) ***\n", reg_value);
-        }
-    }
-
-    return result;
-}
-
+#line 32440
 /* Binary Ninja: check_csi_error() - EXACT implementation */
-void check_csi_error(void)
-{
-    struct tx_isp_dev *isp_dev = ourISPdev;
-    struct tx_isp_csi_device *csi_dev;
-    void __iomem *csi_regs;
-
-    if (!isp_dev || !isp_dev->csi_dev) {
-        pr_err("check_csi_error: No CSI device available\n");
-        return;
-    }
-
-    csi_dev = (struct tx_isp_csi_device *)isp_dev->csi_dev;
-
-    /* Binary Ninja EXACT: while (true) */
-    while (1) {
-        /* dump_csi_reg(dump_csd) */
-        extern void dump_csi_reg(struct tx_isp_subdev *sd);
-        dump_csi_reg(&csi_dev->sd);
-
-        /* Binary Ninja: void* $v0_2 = *(dump_csd + 0xb8) */
-        csi_regs = csi_dev->csi_regs;
-        if (csi_regs) {
-            /* Binary Ninja: int32_t $a2_1 = *($v0_2 + 0x20) */
-            u32 csi_err1 = readl(csi_regs + 0x20);
-            /* Binary Ninja: int32_t $s3_1 = *($v0_2 + 0x24) */
-            u32 csi_err2 = readl(csi_regs + 0x24);
-
-            /* Binary Ninja: if ($a2_1 != 0) isp_printf(0, "snapraw", $a2_1) */
-            if (csi_err1 != 0) {
-                pr_err("CSI Error 1 (0x20): 0x%x\n", csi_err1);
-            }
-
-            /* Binary Ninja: if ($s3_1 != 0) isp_printf(...) */
-            if (csi_err2 != 0) {
-                pr_err("CSI Error 2 (0x24): 0x%x\n", csi_err2);
-            }
-        }
-
-        msleep(100); /* Add delay to prevent log spam */
-    }
-}
-
+#line 32483
 /* ===== REMAINING MISSING SYMBOL IMPLEMENTATIONS - Binary Ninja EXACT ===== */
 
 /* ae0_interrupt_hist — unpack the selected AE0 histogram DMA bank, then queue event 1. */
@@ -32899,25 +32580,7 @@ uint32_t AePweightCalculate(uint32_t q, uint32_t ev, uint32_t ag, uint32_t dg)
         ag << qm);
 }
 
-/* OEM EXACT: ae1_weight_mean2 (0x521c8) — weighted mean for AE1 zones */
-void ae1_weight_mean2(uint32_t *r, uint32_t *g, uint32_t *b, uint32_t *out, uint32_t *params)
-{
-    int rows = params[1];
-    int cols = params[3];
-    uint32_t *wt = params + 0x13;
-    int row, col, idx;
-    uint32_t divisor;
-
-    for (row = 0; row < rows; row++) {
-        for (col = 0; col < cols; col++) {
-            idx = row * cols + col;
-            divisor = params[4 + col] * wt[row];
-            if (divisor == 0) divisor = 1;
-            out[idx] = (r[idx] + g[idx] + b[idx]) / divisor;
-        }
-    }
-}
-
+#line 33162
 /* OEM EXACT: tisp_ae_get_antiflicker_step (0x554dc) */
 int tisp_ae_get_antiflicker_step(uint32_t *lut, uint32_t *count)
 {
@@ -32935,43 +32598,7 @@ struct t31_ae_reg_par {
     uint32_t reg9_bits7_0, reg9_bits15_8, reg9_bits19_16, reg9_bits23_20;
 };
 
-/* OEM EXACT: JZ_Isp_Ae_Reg2par (0x4e9a0) — unpack AE register values to params */
-int JZ_Isp_Ae_Reg2par(uint32_t *out, uint32_t *regs)
-{
-    struct t31_ae_reg_par *par = (struct t31_ae_reg_par *)(void *)out;
-    uint32_t r0 = regs[0];
-    uint32_t r9 = regs[9];
-    uint32_t col_spacing[16], row_spacing[16];
-    int i, j;
-
-    /* regs[1..4] and regs[5..8] hold the two banks of grid data. */
-    for (i = 0; i < 4; i++) {
-        uint32_t col_word = regs[i + 1];
-        uint32_t row_word = regs[i + 5];
-        for (j = 0; j < 4; j++) {
-            int shift = j * 2;
-            col_spacing[i * 4 + j] = (col_word >> shift) & 0x7f;
-            row_spacing[i * 4 + j] = (row_word >> shift) & 0x7f;
-        }
-    }
-
-    par->reg0_bits10_0 = r0 & 0x7ff;
-    par->reg0_bits15_12 = (r0 >> 12) & 0xf;
-    par->reg0_bits26_16 = (r0 << 5) >> 21;
-    par->reg0_bits31_28 = r0 >> 28;
-
-    for (i = 0; i < 15; i++) {
-        par->col_spacing[i] = col_spacing[i];
-        par->row_spacing[i] = row_spacing[i];
-    }
-
-    par->reg9_bits7_0 = r9 & 0xff;
-    par->reg9_bits15_8 = (r9 >> 8) & 0xff;
-    par->reg9_bits19_16 = (r9 >> 16) & 0xf;
-    par->reg9_bits23_20 = (r9 >> 20) & 0xf;
-    return par->reg9_bits23_20;
-}
-
+#line 33216
 /* OEM EXACT: tisp_ae_deinit (0x55ba0) */
 int tisp_ae_deinit(void)
 {
@@ -33047,16 +32674,7 @@ int tisp_ae_s_at_list(uint32_t *in)
     data_a0df4 = 1;
     return 0;
 }
-/* OEM EXACT: tisp_g_ae_attr (0x63f00) */
-int tisp_g_ae_attr(uint32_t *out)
-{
-    uint32_t buf[40];
-    tisp_get_ae_attr(buf);
-    /* OEM 0x63f00: integration time (word 3) and its pin flag (word 13) */
-    out[0] = buf[3];
-    out[0xc] = buf[13];
-    return 0;
-}
+#line 33301
 /* OEM EXACT: tisp_s_aezone_weight (0x6356c) */
 /* OEM EXACT: tisp_ae_trig (0x55b34) — trigger AE recalculation */
 static void tisp_ae_trig(void)
@@ -33111,24 +32729,7 @@ int tisp_s_aeroi_weight(uint32_t *roi)
 
 /* OEM EXACT: tisp_wdr_rx_ae1_infm (0x5c7e8) */
 
-int tisp_wdr_rx_ae1_infm(uint32_t *hist, uint32_t *block_mean)
-{
-    unsigned long flags;
-    if (!hist || !block_mean)
-        return -EINVAL;
-    spin_lock_irqsave(&wdr_stats_lock, flags);
-    /* OEM also copies hist into wdr_hist_Y1 (0x5c810); nothing reads it. */
-    memcpy(wdr_block_mean1, block_mean, sizeof(wdr_block_mean1));
-    spin_unlock_irqrestore(&wdr_stats_lock, flags);
-    return 0;
-}
-
-/* OEM EXACT: tisp_wdr_rx_ae1_dms (0x5c8b8) — stub, returns 0 */
-int tisp_wdr_rx_ae1_dms(uint32_t *r, uint32_t *g, uint32_t *b, uint32_t *params)
-{
-    return 0;
-}
-
+#line 33373
 /* tisp_ae_algo_init (OEM 0x55bbc): custom AE library on/off; on: the
  * IMPISPAeInitAttr after the {cookie, num} header from the AE state.  OEM
  * words without a counterpart in this driver: the sensor limits instead
@@ -34067,11 +33668,7 @@ static int data_b2f08(uint32_t param, int flag)
 
 
 /* Top-level definitions moved from accidental nesting: */
-int tisp_wdr_param_array_set_extended(int param_id, void *in_buf, int *size_buf)
-{
-    return t31_wdr_param_set(param_id, in_buf, size_buf);
-}
-
+#line 34316
 int tisp_gib_param_array_get(int param_id, void *out_buf, int *size_buf)
 {
 	const void *src = NULL;
