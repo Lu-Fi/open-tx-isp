@@ -59,26 +59,14 @@
 #endif
 #include <asm/uaccess.h>
 
-#ifdef TX_ISP_T30_SHARED_SINFO
 #include "../include/tx_isp/tx_isp_sinfo.h"
-#endif
-#ifdef TX_ISP_T30_SHARED_SUBDEV
 #include "tx_isp_t30_subdev.h"
-#endif
-#ifdef TX_ISP_T30_SHARED_MATH
 #include "tx_isp_t30_math.h"
-#endif
 #include "../include/tx_isp/tx_isp_exposure.h"
-#ifdef TX_ISP_T30_SHARED_FRAME
 #include "../include/tx_isp/tx_isp_frame_channel.h"
 #include "tx_isp_t30_frame.h"
-#endif
-#ifdef TX_ISP_T30_SHARED_IO
 #include "tx_isp_t30_io.h"
-#endif
-#ifdef TX_ISP_T30_SHARED_VIDEOBUF
 #include "tx_isp_t30_videobuf.h"
-#endif
 #include "tx_isp_t30_v4l2.h"
 #include "tx_isp_t30_stab.h"
 #include "tx_isp_t30_gctrl.h"
@@ -1601,9 +1589,6 @@ struct _get_size_entry {
  * The lift kept it as "tx_isp_customer_parameter + 0x1a80" of a 4-byte object, i.e. a store 0x1a80 bytes past it
  * (into isp_kfifo_out in the built ko); it is its own variable now. */
 static uint32_t tx_isp_t30_customer;
-#ifndef TX_ISP_T30_SHARED_IO
-static void *apical_io_base;
-#endif
 static void *ispcore;
 
 /*
@@ -2224,16 +2209,6 @@ static unsigned char __attribute__((aligned(4))) configs[36] = {
     0x00, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00,
 };
-#ifndef TX_ISP_T30_SHARED_SINFO
-static unsigned char __attribute__((aligned(4))) sinfo_key_name[72] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-static uintptr_t sinfo_root;
-#endif
 struct stab_t {
     uint8_t  b0;
     uint8_t  b1;
@@ -3544,11 +3519,6 @@ static unsigned char __attribute__((aligned(4))) link1[112] = {
     0x00, 0x00, 0x00, 0x00, 0x02, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x02, 0x00, 0x00,
     0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
-#ifndef TX_ISP_T30_SHARED_SINFO
-static unsigned char __attribute__((aligned(4))) sinfo_lock[16] = {
-    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-};
-#endif
 
 /* WHOLE_DRIVER_RECOVERED_GLOBALS */
 static struct file_operations isp_csi_fops;
@@ -6272,9 +6242,6 @@ static struct tx_isp_t30_frame_channel_format tx_isp_t30_isp_output_fmt[] = {
 #include "tx_isp_t30_mscaler_coe.h"
 #include "tx_isp_t30_isp_config_seq.h"
 static const u8 tx_isp_t30_isp_sequence[] = SENSOR_ISP_SEQUENCE_DEFAULT;
-#ifndef TX_ISP_T30_SHARED_SINFO
-static unsigned char sinfo_slots[652];
-#endif
 static uintptr_t gb_avg;
 static unsigned char __fw[12240];
 /* Offsets from the OEM __fw symbol at Binary Ninja address 0x50c00. */
@@ -6678,15 +6645,6 @@ int32_t init_tx_isp_customer_parameter(uint32_t arg1);
 int32_t init_sensor_interface(void);
 int32_t reset_sensor_interface(void);
 int32_t load_sensor_interface(void);
-#ifndef TX_ISP_T30_SHARED_IO
-void system_isp_set_base_address(void *address);
-uint32_t system_isp_read_32(uint32_t address);
-uint16_t system_isp_read_16(uint32_t address);
-uint8_t system_isp_read_8(uint32_t address);
-void *system_isp_write_32(uint32_t address, uint32_t value);
-void *system_isp_write_16(uint32_t address, uint16_t value);
-void *system_isp_write_8(uint32_t address, uint8_t value);
-#endif
 int32_t spi_rw32(void);
 int32_t spi_rw48(void);
 int32_t spi_init_access(void);
@@ -6717,9 +6675,6 @@ int32_t sensor_end_changes(void);
 int32_t sensor_hw_reset_disable(void);
 int sensor_init(void *arg1);
 int32_t apical_sensor_early_init(uint32_t arg1);
-#ifndef TX_ISP_T30_SHARED_MATH
-uint32_t private_math_exp2(int32_t arg1, int32_t arg2, int32_t arg3);
-#endif
 int private_clk_enable(struct clk *clk);
 void private_clk_disable(struct clk *clk);
 void private_clk_put(struct clk *clk);
@@ -6736,14 +6691,6 @@ int private_jzgpio_set_func(int port, int func, unsigned long pins);
 void private_msleep(unsigned int msecs);
 bool private_capable(int cap);
 int32_t private_driver_get_interface(void);
-#ifndef TX_ISP_T30_SHARED_MATH
-uint32_t private_leading_one_position(uint32_t arg1);
-uint32_t private_log2_int_to_fixed(uint32_t arg1);
-int32_t private_log2_fixed_to_fixed(uint32_t arg1, int32_t arg2, int32_t arg3);
-int32_t private_leading_one_position_64(uint32_t a0, uint32_t a1);
-int32_t private_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, int32_t arg3, int32_t arg4);
-int32_t private_log2_fixed_to_fixed_64(uint32_t value_lo, uint32_t value_hi, int32_t input_precision, int32_t output_precision);
-#endif
 int private_platform_driver_register(struct platform_driver *drv);
 void private_platform_driver_unregister(struct platform_driver *drv);
 void private_platform_set_drvdata(struct platform_device *pdev, void *data);
@@ -6893,19 +6840,6 @@ int tx_isp_subdev_init(struct platform_device *pdev, void *subdev, void *ops);
 void tx_isp_subdev_deinit(void *subdev);
 int tx_isp_create_graph_and_nodes(struct tx_isp_t30_device *ispdev);
 int tx_isp_probe(struct platform_device *pdev);
-#ifndef TX_ISP_T30_SHARED_SINFO
-int32_t sinfo_open(int32_t arg1, int32_t arg2);
-int32_t sinfo_count_open(void);
-int sinfo_count_show(struct seq_file *seq);
-int32_t tx_isp_sinfo_driver_del(uint32_t arg1);
-void tx_isp_sinfo_sensor_unbind(int32_t sensor_id);
-int32_t sinfo_slot_publish(void *arg1, int32_t arg2);
-int32_t tx_isp_sinfo_driver_add(void *arg1, int16_t arg2, int32_t arg3);
-int32_t tx_isp_sinfo_sensor_bind(uint32_t a0, uint32_t a1);
-int sinfo_show(struct seq_file *seq);
-int32_t tx_isp_sinfo_init(void);
-void* tx_isp_sinfo_exit(void);
-#endif
 int32_t disable_all_frame_buffers(void);
 int32_t apical_get_fw(void);
 int32_t apical_init_calibrations(int32_t arg1);
@@ -6947,29 +6881,6 @@ int32_t apical_fw_process(int32_t *fw_ctx);
 uint32_t apical_fw_raise_event(void *arg1, int32_t arg2);
 int32_t apical_interrupt_frame_end(int32_t *arg1);
 uint32_t apical_isp_raise_event(void *arg1, int32_t arg2);
-#ifndef TX_ISP_T30_SHARED_MATH
-uint32_t calc_modulation_u16(uint16_t val, uint16_t *table, int32_t count);
-uint32_t calc_modulation_u32(uint32_t arg1, int32_t *arg2, uint32_t arg3);
-uint32_t calc_scaled_modulation_u16(int16_t arg1, int16_t arg2, int16_t arg3, int16_t *arg4, int32_t arg5);
-uint32_t calc_equidistant_modulation_u16(uint16_t pos, uint16_t *table, uint16_t len);
-uint32_t calc_equidistant_modulation_u32(uint32_t arg1, uint32_t *arg2, uint32_t arg3);
-uint32_t calc_inv_equidistant_modulation_u16(uint16_t value, uint16_t *table, uint16_t count);
-uint32_t calc_inv_equidistant_modulation_u32(uint32_t a0, uint32_t *a1, uint32_t a2);
-int32_t leading_one_position(uint32_t value);
-int32_t log2_int_to_fixed(uint32_t arg1, char arg2, char arg3);
-int32_t log2_fixed_to_fixed(uint32_t arg1, int32_t arg2, char arg3);
-uint32_t math_exp2(int32_t arg1, char arg2, char arg3);
-int32_t sqrt32(int32_t arg1);
-int32_t sqrt16(int16_t arg1);
-uint32_t log16(uint32_t arg1);
-int32_t multiplication_fixed_to_fixed(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4);
-int32_t math_log2(uint32_t arg1, char arg2, char arg3);
-int32_t solving_lin_equation_a(int32_t a, int32_t b, int32_t c, int32_t d, int16_t e);
-int32_t solving_lin_equation_b(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4);
-int32_t div_fixed(int32_t arg1, int32_t arg2, int32_t arg3);
-int32_t solving_nth_root_045(int32_t arg1, int32_t arg2);
-int32_t line_offset(uint32_t a0, uint32_t a1);
-#endif
 uint32_t apical_event_queue_push(int32_t *arg1, char arg2);
 struct tx_isp_t30_loop_buffer;
 uint32_t apical_event_queue_pop(struct tx_isp_t30_loop_buffer *queue);
@@ -7409,23 +7320,6 @@ static void regtrace_patch_relocated_data(void)
     *(const void **)((char *)configs + 0x0) = (const void *)&link1;
     *(const void **)((char *)configs + 0x8) = (const void *)&link2;
     *(const void **)((char *)configs + 0x10) = (const void *)&link3;
-#ifndef TX_ISP_T30_SHARED_SINFO
-    *(const void **)((char *)sinfo_key_name + 0x0) = (const void *)"name";
-    *(const void **)((char *)sinfo_key_name + 0x4) = (const void *)"chip_id";
-    *(const void **)((char *)sinfo_key_name + 0x8) = (const void *)"i2c_addr";
-    *(const void **)((char *)sinfo_key_name + 0xc) = (const void *)"i2c_adapter";
-    *(const void **)((char *)sinfo_key_name + 0x10) = (const void *)"width";
-    *(const void **)((char *)sinfo_key_name + 0x14) = (const void *)"height";
-    *(const void **)((char *)sinfo_key_name + 0x18) = (const void *)"fps";
-    *(const void **)((char *)sinfo_key_name + 0x1c) = (const void *)"status";
-    *(const void **)((char *)sinfo_key_name + 0x20) = (const void *)"min_fps";
-    *(const void **)((char *)sinfo_key_name + 0x24) = (const void *)"max_fps";
-    *(const void **)((char *)sinfo_key_name + 0x28) = (const void *)"mclk";
-    *(const void **)((char *)sinfo_key_name + 0x2c) = (const void *)"boot";
-    *(const void **)((char *)sinfo_key_name + 0x30) = (const void *)"video_interface";
-    *(const void **)((char *)sinfo_key_name + 0x34) = (const void *)"rst_gpio";
-    *(const void **)((char *)sinfo_key_name + 0x38) = (const void *)"pwdn_gpio";
-#endif
     *(const void **)((char *)tx_isp_devices + 0x0) = (const void *)&tx_isp_core_platform_device;
     *(const void **)((char *)tx_isp_devices + 0x4) = (const void *)&tx_isp_vic_platform_device;
     *(const void **)((char *)tx_isp_devices + 0x8) = (const void *)&tx_isp_csi_platform_device;
@@ -7815,10 +7709,6 @@ static void regtrace_patch_relocated_data(void)
     *(const void **)((char *)link1 + 0x44) = (const void *)"isp-fs";
     *(const void **)((char *)link1 + 0x50) = (const void *)"isp-m3";
     *(const void **)((char *)link1 + 0x58) = (const void *)"isp-fs";
-#ifndef TX_ISP_T30_SHARED_SINFO
-    *(const void **)((char *)sinfo_lock + 0x4) = (const void *)((char *)((char *)&sinfo_lock + 0x4));
-    *(const void **)((char *)sinfo_lock + 0x8) = (const void *)((char *)((char *)&sinfo_lock + 0x4));
-#endif
 }
 
 static struct file_operations isp_core_tunning_fops = {
@@ -7848,16 +7738,6 @@ static struct file_operations ncu_proc_fops = {
     .read = (ssize_t (*)(struct file *, char __user *, size_t, loff_t *))seq_read,
     .release = (int (*)(struct inode *, struct file *))single_release,
 };
-#ifndef TX_ISP_T30_SHARED_SINFO
-static struct file_operations sinfo_count_fops = {
-    .owner = THIS_MODULE,
-    .open = (int (*)(struct inode *, struct file *))sinfo_count_open,
-};
-static struct file_operations sinfo_fops = {
-    .owner = THIS_MODULE,
-    .open = (int (*)(struct inode *, struct file *))sinfo_open,
-};
-#endif
 static struct file_operations tx_isp_fops = {
     .owner = THIS_MODULE,
     .unlocked_ioctl = (long (*)(struct file *, unsigned int, unsigned long))tx_isp_unlocked_ioctl,
@@ -15791,60 +15671,6 @@ int32_t load_sensor_interface(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000106f0 origin=model_output original=system_isp_set_base_address */
-#ifndef TX_ISP_T30_SHARED_IO
-void system_isp_set_base_address(void *address)
-{
-	apical_io_base = address;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000106fc origin=model_output original=system_isp_read_32 */
-uint32_t system_isp_read_32(uint32_t address)
-{
-	return *(volatile uint32_t *)((char *)apical_io_base + address);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010714 origin=model_output original=system_isp_read_16 */
-uint16_t system_isp_read_16(uint32_t address)
-{
-	return *(volatile uint16_t *)((char *)apical_io_base + address);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001072c origin=model_output original=system_isp_read_8 */
-uint8_t system_isp_read_8(uint32_t address)
-{
-	return *(volatile uint8_t *)((char *)apical_io_base + address);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010744 origin=model_output original=system_isp_write_32 */
-void *system_isp_write_32(uint32_t address, uint32_t value)
-{
-	volatile uint32_t *target =
-		(volatile uint32_t *)((char *)apical_io_base + address);
-
-	*target = value;
-	return (void *)target;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001075c origin=model_output original=system_isp_write_16 */
-void *system_isp_write_16(uint32_t address, uint16_t value)
-{
-	volatile uint16_t *target =
-		(volatile uint16_t *)((char *)apical_io_base + address);
-
-	*target = value;
-	return (void *)target;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000010774 origin=model_output original=system_isp_write_8 */
-void *system_isp_write_8(uint32_t address, uint8_t value)
-{
-	volatile uint8_t *target =
-		(volatile uint8_t *)((char *)apical_io_base + address);
-
-	*target = value;
-	return (void *)target;
-}
-#endif /* !TX_ISP_T30_SHARED_IO */
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000010790 origin=fragment_seed original=spi_rw32 */
 int32_t spi_rw32(void)
@@ -16463,40 +16289,6 @@ int32_t apical_sensor_early_init(uint32_t ctx)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000112f0 origin=model_output original=private_math_exp2 */
-#ifndef TX_ISP_T30_SHARED_MATH
-uint32_t private_math_exp2(int32_t arg1, int32_t arg2, int32_t arg3)
-{
-    extern uint32_t __lshrdi3(uint32_t lo, uint32_t hi);
-
-    uint32_t mask = ((1u << (arg2 & 0x1f)) - 1u) & (uint32_t)arg1;
-    uint32_t shift = 0x1eu - (uint32_t)arg3 - ((uint32_t)arg1 >> (arg2 & 0x1f));
-
-    if ((uint32_t)arg2 < 6u) {
-        uint32_t idx = mask << ((5u - (uint32_t)arg2) & 0x1f);
-        uint32_t val = __pow2_lut[idx << 2];
-        return val >> (shift & 0x1f);
-    }
-
-    uint32_t a2 = (uint32_t)arg2 - 5u;
-    uint32_t a0_1 = mask >> (a2 & 0x1f);
-    uint32_t s1_1 = __pow2_lut[a0_1 << 2];
-    uint32_t a0_2 = a0_1 + 1u;
-    uint32_t v0_8 = __pow2_lut[a0_2 << 2];
-    uint32_t a3_1 = 1u << (a2 & 0x1f);
-    uint32_t a3_2 = a3_1 - 1u;
-    uint32_t v0_9 = v0_8 - s1_1;
-    uint32_t a3_3 = a3_2 & mask;
-
-    uint64_t prod = (uint64_t)v0_9 * (uint64_t)a3_3;
-    uint32_t lo = (uint32_t)prod;
-    uint32_t hi = (uint32_t)(prod >> 32);
-
-    uint32_t lshr = __lshrdi3(lo, hi);
-    uint32_t s1_2 = s1_1 + lshr;
-
-    return s1_2 >> (shift & 0x1f);
-}
-#endif
 
 int private_clk_enable(struct clk *clk)
 {
@@ -16625,205 +16417,6 @@ do_printk:
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000011554 origin=model_output original=private_leading_one_position */
-#ifndef TX_ISP_T30_SHARED_MATH
-uint32_t private_leading_one_position(uint32_t arg1)
-{
-	uint32_t *result;
-
-	if (arg1 < 0x10000) {
-		arg1 >>= 16;
-		result = 0;
-	} else {
-		arg1 >>= 16;
-		result = 16;
-	}
-
-	if (arg1 < 0x100) {
-		arg1 >>= 8;
-	} else {
-		arg1 >>= 8;
-		result = (void *)(uintptr_t)((uintptr_t)result + (8));
-	}
-
-	if (arg1 >= 0x10) {
-		arg1 >>= 4;
-		result = (uintptr_t)(uint8_t)(result + 4);
-	}
-
-	if (arg1 >= 4) {
-		arg1 >>= 2;
-		result = (uintptr_t)(uint8_t)(result + 2);
-	}
-
-	if (arg1 >= 2)
-		return (uint32_t)(uint8_t)(result + 1);
-
-	return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000115c4 origin=model_output original=private_log2_int_to_fixed */
-uint32_t private_log2_int_to_fixed(uint32_t arg1)
-{
-    if (arg1 == 0)
-        return arg1;
-
-    uint32_t pos, frac, mantissa, iters;
-    ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))private_leading_one_position)((uintptr_t)(arg1), (uintptr_t)(&pos), (uintptr_t)(&frac), (uintptr_t)(&mantissa), (uintptr_t)(&iters));
-
-    int32_t a0;
-    if (pos >= 16)
-        a0 = (int32_t)(mantissa >> (pos - 15));
-    else
-        a0 = (int32_t)(mantissa << (15 - pos));
-
-    int32_t v1 = 0;
-    int32_t *i = 0;
-
-    while (i < (int32_t)iters) {
-        int32_t *a3 = a0 * a0;
-        v1 <<= 1;
-        a0 = (int32_t)((uint32_t)a3 >> 15);
-        if (a3 < 0) {
-            v1 += 1;
-            a0 = (int32_t)((uint32_t)a3 >> 16);
-        }
-        i = (void *)(uintptr_t)((uintptr_t)i + (1));
-    }
-
-    uint32_t result = ((pos << (iters & 0x1f)) + (uint32_t)v1) << (frac & 0x1f) | ((uint32_t)a0 & 0x7fff) >> (15 - (frac & 0x1f));
-    return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001166c origin=model_output original=private_log2_fixed_to_fixed */
-int32_t private_log2_fixed_to_fixed(uint32_t arg1, int32_t arg2, int32_t arg3)
-{
-	int32_t shift = arg2;
-	uint32_t shifted = arg1 << shift;
-	int32_t result = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))private_log2_int_to_fixed)((uintptr_t)(arg1), (uintptr_t)(arg2), (uintptr_t)(0));
-	return result - (int32_t)shifted;
-}
-
-/* OEM: private_leading_one_position_64 */
-int32_t private_leading_one_position_64(uint32_t value_lo, uint32_t value_hi)
-{
-    uint32_t value = value_lo;
-    int32_t position = 0;
-
-    if (value_hi != 0) {
-        value = value_hi;
-        position = 32;
-    }
-
-    if (value >= (1U << 16)) {
-        value >>= 16;
-        position += 16;
-    }
-
-    if (value >= (1U << 8)) {
-        value >>= 8;
-        position += 8;
-    }
-
-    if (value >= (1U << 4)) {
-        value >>= 4;
-        position += 4;
-    }
-
-    if (value >= (1U << 2)) {
-        value >>= 2;
-        position += 2;
-    }
-
-    if (value >= (1U << 1))
-        position++;
-
-    return position;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000011710 origin=model_output original=private_log2_int_to_fixed_64 */
-int32_t private_log2_int_to_fixed_64(uint32_t arg1, uint32_t arg2, int32_t arg3, int32_t arg4)
-{
-	uint32_t lo, hi;
-	int32_t pos;
-	uint32_t frac_lo, frac_hi;
-	int32_t int_lo, int_hi;
-	int32_t carry;
-	int32_t *i;
-
-	if ((arg1 | arg2) == 0)
-		return 0;
-
-	pos = private_leading_one_position_64(arg1, arg2);
-
-	if (pos < 16) {
-		__ashldi3(&frac_lo, &frac_hi, arg1, arg2, 15 - pos);
-	} else {
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))__lshrdi3)((uintptr_t)(&frac_lo), (uintptr_t)(&frac_hi), (uintptr_t)(arg1), (uintptr_t)(arg2), (uintptr_t)(pos - 15));
-	}
-
-	int_lo = 0;
-	int_hi = 0;
-	carry = 0;
-
-	for (i = 0; i < arg3; i++) {
-		uint32_t mul_lo, mul_hi;
-		uint32_t prod_lo, prod_hi;
-		uint32_t carry_bit;
-		uint32_t sum_lo, sum_hi;
-
-		__asm__ __volatile__("multu %0, %0\n\tmflo %1\n\tmfhi %2"
-			     : "=&r"(mul_lo), "=&r"(mul_hi), "=r"(prod_lo)
-			     : "0"(frac_lo));
-		prod_hi = mul_hi;
-		prod_lo = mul_lo;
-
-		sum_lo = (uint32_t)int_lo << 1;
-		sum_hi = (uint32_t)int_hi << 1;
-		carry_bit = (uint32_t)int_lo >> 31;
-
-		prod_lo = (prod_lo << 1) + prod_hi;
-		prod_hi = (prod_hi << 1) + carry_bit;
-
-		if (prod_lo == 0) {
-			frac_lo = prod_lo >> 15;
-		}
-		int32_t signed_prod_lo = (int32_t)prod_lo;
-
-		if (prod_lo == 0) {
-			frac_lo = prod_lo >> 15;
-		}
-
-		if (signed_prod_lo >= 0) {
-			frac_hi = 0;
-		} else {
-			carry = (int32_t)((uint32_t)(sum_lo + 1 < sum_lo) + (uint32_t)carry);
-			frac_lo = (prod_lo << 16) + (prod_lo >> 16);
-			int_lo += 1;
-			frac_hi = prod_lo >> 16;
-		}
-			frac_hi = prod_lo >> 16;
-		}
-
-	__ashldi3(&lo, &hi, int_lo, int_hi, arg4);
-	((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t))__lshrdi3)((uintptr_t)(&lo), (uintptr_t)(&hi), (uintptr_t)(frac_lo & 0x7fff), (uintptr_t)(0), (uintptr_t)(15 - arg4));
-	return lo | hi;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001187c origin=model_output original=private_log2_fixed_to_fixed_64 */
-/*
- * Fixed-point log2 of the 64-bit value value_hi:value_lo, returned in
- * Q(output_precision).  input_precision re-bases the result by shifting it
- * left output_precision bits: log2(value) - input_precision.  Same as the
- * T23 twin private_log2_fixed_to_fixed_64().
- */
-int32_t private_log2_fixed_to_fixed_64(uint32_t value_lo, uint32_t value_hi, int32_t input_precision, int32_t output_precision)
-{
-	uint32_t out_bits = (uint8_t)output_precision;
-
-	return private_log2_int_to_fixed_64(value_lo, value_hi, output_precision, 0) -
-	       (input_precision << (out_bits & 0x1f));
-}
-#endif
 
 int private_platform_driver_register(struct platform_driver *drv)
 {
@@ -20370,46 +19963,6 @@ int frame_channel_open(int fd, void *file)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000017c20 origin=model_output original=__fill_v4l2_buffer */
-#ifndef TX_ISP_T30_SHARED_FRAME
-int32_t __fill_v4l2_buffer(void *arg1, void *arg2)
-{
-	uint32_t *src = (uint32_t *)arg1;
-	uint32_t *dst = (uint32_t *)arg2;
-	uint32_t *s1;
-	uint32_t *result;
-	uint32_t state;
-
-	s1 = (uint32_t *)src[0x44 / 4];
-	memcpy(dst, src, 52);
-	((void **)(uintptr_t)dst)[0x3c / 4] = src[0x3c / 4];
-	((void **)(uintptr_t)dst)[0x40 / 4] = src[0x40 / 4];
-
-	result = dst[0x0c / 4] & 0xffff1bb8;
-	((void **)(uintptr_t)dst)[0x0c / 4] = (uintptr_t)result;
-	result = (void *)(uintptr_t)((uintptr_t)result | (s1[0x14 / 4]));
-	((void **)(uintptr_t)dst)[0x0c / 4] = (uintptr_t)result;
-
-	state = src[0x48 / 4];
-
-	if (state == 4) {
-		result = (void *)(uintptr_t)((uintptr_t)result | (4));
-		((void **)(uintptr_t)dst)[0x0c / 4] = (uintptr_t)result;
-	} else if (state >= 5) {
-		if (state == 5) {
-			result = (void *)(uintptr_t)((uintptr_t)result | (4));
-			((void **)(uintptr_t)dst)[0x0c / 4] = (uintptr_t)result;
-		} else {
-			result = (void *)(uintptr_t)((uintptr_t)result | (0x40));
-			((void **)(uintptr_t)dst)[0x0c / 4] = (uintptr_t)result;
-		}
-	} else if ((state & 0xfffffffd) != 0) {
-		result = (void *)(uintptr_t)((uintptr_t)result | (2));
-		((void **)(uintptr_t)dst)[0x0c / 4] = (uintptr_t)result;
-	}
-
-	return result;
-}
-#endif
 
 int32_t fs_activate_module(void *ctx)
 {
@@ -22937,7 +22490,6 @@ int32_t subdev_video_destroy_link_isra_0(void *link) __asm__("subdev_video_destr
 #endif
 int32_t subdev_video_destroy_link_isra_0(void *link)
 {
-#ifdef TX_ISP_T30_SHARED_SUBDEV
 	struct tx_isp_t30_subdev_link *subdev_link = link;
 	unsigned int source;
 	unsigned int reverse;
@@ -22956,33 +22508,6 @@ int32_t subdev_video_destroy_link_isra_0(void *link)
 		((struct tx_isp_t30_subdev_pad *)(uintptr_t)sink)->state =
 			TX_ISP_ABI_PADSTATE_FREE;
 	return 0;
-#else
-	struct tx_isp_t30_subdev_link *subdev_link = link;
-	struct tx_isp_t30_subdev_pad *source;
-	struct tx_isp_t30_subdev_link *reverse;
-	struct tx_isp_t30_subdev_pad *sink;
-
-	if (!subdev_link || !subdev_link->flag)
-		return 0;
-	source = subdev_link->source;
-	sink = subdev_link->sink;
-	reverse = subdev_link->reverse;
-	subdev_link->source = NULL;
-	subdev_link->sink = NULL;
-	subdev_link->reverse = NULL;
-	subdev_link->flag = 0;
-	if (source)
-		source->state = TX_ISP_ABI_PADSTATE_FREE;
-	if (reverse) {
-		reverse->source = NULL;
-		reverse->sink = NULL;
-		reverse->reverse = NULL;
-		reverse->flag = 0;
-	}
-	if (sink)
-		sink->state = TX_ISP_ABI_PADSTATE_FREE;
-	return 0;
-#endif
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000019d88 origin=model_output original=tx_isp_video_link_destroy.isra.0 */
@@ -23663,17 +23188,14 @@ int tx_isp_reg_set(struct tx_isp_t30_subdev *sd, int reg, int start, int end,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ab58 origin=model_output original=tx_isp_send_event_to_remote */
-#ifdef TX_ISP_T30_SHARED_SUBDEV
 static int tx_isp_t30_remote_pointer_valid(unsigned long address)
 {
 	return address >= 0x80000000UL && address < 0xfffff001UL &&
 	       !(address & (sizeof(unsigned int) - 1));
 }
-#endif
 
 int32_t tx_isp_send_event_to_remote(void *pad, uint32_t event, void *data)
 {
-#ifdef TX_ISP_T30_SHARED_SUBDEV
 	struct tx_isp_remote_event_target target;
 	enum tx_isp_remote_event_status status;
 
@@ -23683,20 +23205,6 @@ int32_t tx_isp_send_event_to_remote(void *pad, uint32_t event, void *data)
 		return -ENOIOCTLCMD;
 	return ((tx_isp_remote_event_handler)(uintptr_t)target.handler)(
 		target.pad, event, data);
-#else
-	void *a0;
-	int32_t (*fn)(int);
-
-	if (pad != 0) {
-		a0 = *(void **)(pad + 0xc);
-		if (a0 != 0) {
-			fn = *(void (**)(int))(a0 + 0x1c);
-			if (fn != 0)
-				return fn(0);
-		}
-	}
-	return -515;
-#endif
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001ab88 origin=model_output original=tx_isp_module_init */
@@ -24150,378 +23658,6 @@ failed_alloc:
 	return ret;
 }
 
-#ifndef TX_ISP_T30_SHARED_SINFO
-/*
- * Keep the raw recovery candidates available for binary-audit provenance.
- * The kernel build uses the checked shared registry in tx_isp_t30_sinfo.c.
- */
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001b880 origin=model_output original=sinfo_open */
-int32_t sinfo_open(int32_t arg1, int32_t arg2)
-{
-    return single_open(arg2, sinfo_show, PDE_DATA(arg1));
-}
-
-/* OEM: sinfo_count_open */
-int32_t sinfo_count_open(void)
-{
-    /* LIFT-BUG: the file argument and the show-callback relocation were lost in the lift */
-    int (*show)(struct seq_file *, void *) =
-        (int (*)(struct seq_file *, void *))(uintptr_t)(131072 - 18208);
-
-    return single_open(NULL, show, NULL);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001b8e0 origin=model_output original=sinfo_count_show */
-int sinfo_count_show(struct seq_file *seq)
-{
-	unsigned int index;
-	unsigned int count = 0;
-
-	mutex_lock(&spin_lock);
-	for (index = 0; index < 4; index++) {
-		if (sinfo_slots[index * 160])
-			count++;
-	}
-	mutex_unlock(&spin_lock);
-	seq_printf(seq, "%u\n", count);
-	return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001b96c origin=model_output original=tx_isp_sinfo_driver_del */
-int32_t tx_isp_sinfo_driver_del(uint32_t arg1)
-{
-    uint8_t *slot;
-    uint8_t *end;
-    uint32_t proc_root;
-
-    mutex_lock((void *)&sinfo_lock);
-
-    slot = (uint8_t *)&sinfo_slots;
-    end = slot + 640;
-
-    do {
-        if (*slot != 0 && *(uint32_t *)(slot + 4) == arg1) {
-            proc_root = *(uint32_t *)(slot + 0x14);
-            if (proc_root != 0) {
-                remove_proc_subtree((void *)(slot + 0x18), (void *)&sinfo_root);
-                *(uint32_t *)(slot + 0x14) = 0;
-            }
-            *slot = 0;
-            *(uint32_t *)(slot + 4) = 0;
-            *(uint32_t *)(slot + 8) = 0;
-            *(uint32_t *)(slot + 0x10) = 0;
-        }
-        slot = (void *)(uintptr_t)((uintptr_t)slot + (160));
-    } while (slot != end);
-
-    mutex_unlock((void *)&sinfo_lock);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001ba24 origin=model_output original=tx_isp_sinfo_sensor_unbind */
-void tx_isp_sinfo_sensor_unbind(int32_t sensor_id)
-{
-    int *i = 0;
-    if (sensor_id == 0)
-        return;
-
-    mutex_lock(&spin_lock);
-
-    for (char *i = (char *)&sinfo_show; (uintptr_t)i != (char *)&sinfo_show + 0x500; i = (uintptr_t)i + 0xa0) {
-        if (*(uint8_t *)i != 0 && sensor_id == *(int32_t *)(i + 0x10))
-            *(int32_t *)((char *)&gb_avg) = 0;
-    }
-
-    mutex_unlock(&spin_lock);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001baac origin=model_output original=sinfo_slot_publish */
-int32_t sinfo_slot_publish(void *arg1, int32_t arg2)
-{
-    char *name = (char *)arg1 + 0x18;
-    struct proc_dir_entry *pde;
-    int32_t *result;
-    int32_t *i;
-    void **data_ptr;
-    const char **key_ptr;
-
-    snprintf(name, 0x10, "sensor%d", arg2);
-    pde = proc_mkdir(name, sinfo_root);
-    *(struct proc_dir_entry **)((char *)arg1 + 0x14) = pde;
-    result = (int32_t *)(uintptr_t)pde;
-
-    if (result != 0) {
-        data_ptr = (void **)((char *)arg1 + 0x28);
-        key_ptr = sinfo_key_name;
-
-        for (i = 0; i != 0xf; i++) {
-            if (i >= 8) {
-                *data_ptr = arg1;
-                ((uint32_t *)data_ptr)[1] = (uint32_t)i;
-                result = (int32_t *)(uintptr_t)proc_create_data(*key_ptr, 0x124,
-                    *(struct proc_dir_entry **)((char *)arg1 + 0x14),
-                    NULL, NULL);
-            }
-            data_ptr = (void *)(uintptr_t)((uintptr_t)data_ptr + (2));
-            key_ptr++;
-        }
-    }
-
-    return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001bb98 origin=model_output original=tx_isp_sinfo_driver_add */
-int32_t tx_isp_sinfo_driver_add(void *arg1, int16_t arg2, int32_t arg3)
-{
-    int32_t *i;
-    char *slot;
-
-    if (arg1 == 0 || sinfo_show == 0)
-        return -22;
-
-    mutex_lock(&spin_lock);
-
-    slot = (char *)&sinfo_show;
-    i = 0;
-
-    while (i != 4) {
-        if (*slot == 0) {
-            *slot = 1;
-            *(int16_t *)(slot + 0xc) = arg2;
-            *(void **)(slot + 4) = arg1;
-            *(int32_t *)(slot + 8) = arg3;
-            *(int32_t *)(slot + 0x10) = 0;
-            sinfo_slot_publish(slot, i);
-            break;
-        }
-        slot = (void *)(uintptr_t)((uintptr_t)slot + (0xa0));
-        i++;
-    }
-
-    mutex_unlock(&spin_lock);
-
-    if (i != 4)
-        return 0;
-
-    ((uintptr_t (*)(uintptr_t, uintptr_t))printk)((uintptr_t)("%s\n"), (uintptr_t)(*(int32_t *)((char *)arg1 + 0x24)));
-    return -28;
-}
-
-/* Slot layout seen by tx_isp_sinfo_sensor_bind (160 bytes per slot, 4 slots). */
-struct sinfo_bind_slot_view {
-    uint8_t used;
-    uint8_t pad1[3];
-    uint32_t word4;
-    uint32_t key;
-    uint16_t half12;
-    uint16_t pad14;
-    uint32_t owner;
-    uint8_t rest[140];
-};
-
-/* OEM: tx_isp_sinfo_sensor_bind */
-int32_t tx_isp_sinfo_sensor_bind(uint32_t sinfo, uint32_t key)
-{
-    struct sinfo_bind_slot_view *slots = (struct sinfo_bind_slot_view *)sinfo_slots;
-    struct sinfo_bind_slot_view *src = 0;
-    uint32_t word4 = 0;
-    uint16_t half12 = 0;
-    int32_t i;
-    int32_t free_idx;
-
-    if (sinfo == 0)
-        return -22;
-
-    mutex_lock((void *)(uintptr_t)&tx_isp_platform_device);
-
-    /* An existing slot for this key without an owner just gets the owner. */
-    for (i = 0; i < 4; i++) {
-        if (slots[i].used != 0 && slots[i].key == key && slots[i].owner == 0) {
-            slots[i].owner = sinfo;
-            mutex_unlock((void *)(uintptr_t)&tx_isp_platform_device);
-            return 0;
-        }
-    }
-
-    /* First free slot. */
-    for (free_idx = 0; free_idx < 4; free_idx++) {
-        if (slots[free_idx].used == 0)
-            break;
-    }
-    if (free_idx == 4) {
-        mutex_unlock((void *)(uintptr_t)&tx_isp_platform_device);
-        return 0;
-    }
-
-    /* Another slot with the same key supplies word4 and half12. */
-    for (i = 0; i < 4; i++) {
-        if (slots[i].used != 0 && slots[i].key == key) {
-            src = &slots[i];
-            break;
-        }
-    }
-
-    slots[free_idx].used = 1;
-    if (src != 0)
-        word4 = src->word4;
-
-    slots[free_idx].word4 = word4;
-    slots[free_idx].key = key;
-    if (src != 0)
-        half12 = src->half12;
-    slots[free_idx].half12 = half12;
-    slots[free_idx].owner = sinfo;
-
-    sinfo_slot_publish(&slots[free_idx], free_idx);	/* #369 slot index free_idx (as tx_isp_sinfo_driver_add) */
-
-    mutex_unlock((void *)(uintptr_t)&tx_isp_platform_device);
-    return 0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001be64 origin=model_output original=sinfo_show */
-int sinfo_show(struct seq_file *seq)
-{
-	void *sinfo = *(void **)((char *)seq + 0x3c);
-	void *dev = *(void **)sinfo;
-	uint32_t idx;
-	void *hw;
-	void *reg;
-	uint32_t val;
-	uint32_t divisor;
-	uint32_t quotient;
-	const char *status;
-
-	mutex_lock(&spin_lock);
-
-	if (*(uint8_t *)dev == 0)
-		goto out;
-
-	hw = *(void **)((char *)dev + 0x10);
-	reg = NULL;
-	if (hw != NULL) {
-		reg = *(void **)((char *)hw + 0x200);
-	}
-
-	idx = *(uint32_t *)((char *)sinfo + 4);
-	if (idx >= 8)
-		goto out;
-
-	switch (idx) {
-	case 0:
-		val = 0;
-		if (reg != NULL)
-			val = *(uint32_t *)reg;
-		if (reg == NULL || val == 0) {
-			void *alt = *(void **)((char *)dev + 4);
-			if (alt != NULL)
-				val = *(uint32_t *)((char *)alt + 0x24);
-		}
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(seq), (uintptr_t)("%u\n"), (uintptr_t)(val));
-		break;
-	case 1:
-		if (reg != NULL)
-			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(seq), (uintptr_t)("0x%x\n"), (uintptr_t)(*(uint32_t *)((char *)reg + 4)));
-		break;
-	case 2:
-		if (hw != NULL) {
-			void *clk = *(void **)((char *)hw + 0xd4);
-			if (clk != NULL)
-				val = *(uint16_t *)((char *)clk + 2);
-			else
-				val = *(uint16_t *)((char *)dev + 0xc);
-		} else {
-			val = *(uint16_t *)((char *)dev + 0xc);
-		}
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(seq), (uintptr_t)("0x%x\n"), (uintptr_t)(val));
-		break;
-	case 3:
-		if (hw != NULL) {
-			void *clk = *(void **)((char *)hw + 0xd4);
-			val = 0;
-			if (clk != NULL) {
-				void *sub = *(void **)((char *)clk + 0x18);
-				if (sub != NULL)
-					val = *(uint32_t *)((char *)sub + 0xe0);
-			}
-		} else {
-			val = 0;
-		}
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(seq), (uintptr_t)("%u\n"), (uintptr_t)(val));
-		break;
-	case 4:
-		if (hw != NULL)
-			val = *(uint32_t *)((char *)hw + 0x1cc);
-		else
-			val = 0;
-		if (val != 0)
-			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(seq), (uintptr_t)("%u\n"), (uintptr_t)(val));
-		break;
-	case 5:
-		if (hw != NULL)
-			val = *(uint32_t *)((char *)hw + 0x1d0);
-		else
-			val = 0;
-		if (val != 0)
-			((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(seq), (uintptr_t)("%u\n"), (uintptr_t)(val));
-		break;
-	case 6:
-		if (hw != NULL) {
-			uint32_t rate = *(uint32_t *)((char *)hw + 0x20c);
-			if (rate != 0) {
-				divisor = rate & 0xffff;
-				if (divisor == 0)
-					divisor = 1;
-				quotient = (rate >> 16) / divisor;
-				((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(seq), (uintptr_t)("%u\n"), (uintptr_t)(quotient));
-			}
-		}
-		break;
-	case 7:
-		status = "active";
-		if (hw == NULL)
-			status = "loaded";
-		((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))seq_printf)((uintptr_t)(seq), (uintptr_t)("%s\n"), (uintptr_t)(status));
-		break;
-	}
-
-out:
-	mutex_unlock(&spin_lock);
-	return 0;
-}
-
-/* OEM: tx_isp_sinfo_init */
-int32_t tx_isp_sinfo_init(void)
-{
-    struct proc_dir_entry *dir;
-
-    dir = proc_mkdir((const char *)&LC8, NULL);
-    *(uint32_t *)((char *)&vic_cmd_buf + 15888) = (uint32_t)(uintptr_t)dir;
-    if (dir == NULL)
-        return printk("%s", (const char *)&LC9);
-
-    proc_create_data((const char *)&LC10, 292, dir,
-                     (const struct file_operations *)(uintptr_t)2944, NULL);
-    return 0;
-}
-
-/* OEM: tx_isp_sinfo_exit */
-void* tx_isp_sinfo_exit(void)
-{
-    void *ret;
-
-    mutex_lock((void *)(uintptr_t)&tx_isp_platform_device);
-    memset((void *)(int32_t *)&vic_cmd_buf, 0, 640);
-    mutex_unlock((void *)(uintptr_t)&tx_isp_platform_device);
-
-    ret = (void *)&remove_proc_subtree;
-    if (sinfo_root != 0) {
-        ret = (void *)(uintptr_t)remove_proc_subtree((const char *)(int32_t *)&LC8, (void *)(uintptr_t)0);
-        sinfo_root = 0;
-    }
-
-    return ret;
-}
-#endif /* !TX_ISP_T30_SHARED_SINFO */
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001c160 origin=model_output original=disable_all_frame_buffers */
 int32_t disable_all_frame_buffers(void)
@@ -25288,643 +24424,6 @@ uint32_t apical_isp_raise_event(void *isp_ctx, int32_t event)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001d240 origin=model_output original=calc_modulation_u16 */
-#ifndef TX_ISP_T30_SHARED_MATH
-uint32_t calc_modulation_u16(uint16_t val, uint16_t *table, int32_t count)
-{
-    uint32_t uval = (uint32_t)val;
-    uint32_t first = (uint32_t)table[0];
-
-    if (first < uval) {
-        uint32_t last = (uint32_t)table[1];
-        return last;
-    }
-
-    int32_t idx = count - 1;
-    uint32_t last_val = (uint32_t)table[idx * 2];
-
-    if (uval >= last_val) {
-        uint32_t result = (uint32_t)table[idx * 2 + 1];
-        return result;
-    }
-
-    int32_t *i = 1;
-    while (i < count) {
-        uint32_t cur = (uint32_t)table[(uintptr_t)i * 2];
-        if (uval < cur)
-            break;
-        i++;
-    }
-
-    uint32_t hi_val = (uint32_t)table[(uintptr_t)i * 2];
-    uint32_t lo_val = (uint32_t)table[((uintptr_t)i - 1) * 2];
-    uint32_t hi_frac = (uint32_t)table[(uintptr_t)i * 2 + 1];
-    uint32_t lo_frac = (uint32_t)table[((uintptr_t)i - 1) * 2 + 1];
-
-    if (hi_val == lo_val)
-        return hi_frac;
-
-    int32_t num = (int32_t)((uval - lo_val) << 8);
-    int32_t den = (int32_t)(hi_val - lo_val);
-    int32_t t = num / den;
-
-    int64_t result = (int64_t)lo_frac * t + (int64_t)hi_frac * (256 - t);
-    return (uint32_t)((int32_t)(result >> 8) & 0xFFFF);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001d314 origin=model_output original=calc_modulation_u32 */
-uint32_t calc_modulation_u32(uint32_t arg1, int32_t *arg2, uint32_t arg3)
-{
-    if ((uint32_t)*arg2 >= arg1)
-        return (uint32_t)arg2[1];
-
-    int32_t *ptr = &arg2[(int32_t)(arg3 - 1) * 2];
-
-    if (arg1 >= (uint32_t)*ptr)
-        return (uint32_t)ptr[1];
-
-    uint32_t *i = 1;
-    uint32_t idx;
-    uint32_t offset;
-
-    while (1) {
-        if ((int32_t)i >= (int32_t)arg3) {
-            idx = i - 1;
-            offset = (uintptr_t)i << 3;
-            break;
-        }
-        if (arg1 < (uint32_t)arg2[(uintptr_t)i * 2]) {
-            idx = i - 1;
-            offset = (uintptr_t)i << 3;
-            break;
-        }
-        i++;
-    }
-
-    int32_t *hi_ptr = arg2 + offset;
-    int32_t *lo_ptr = &arg2[idx * 2];
-    int32_t hi_val = *hi_ptr;
-    int32_t lo_val = *lo_ptr;
-
-    if (hi_val == lo_val)
-        return (uint32_t)hi_ptr[1];
-
-    int32_t diff = hi_val - lo_val;
-    uint32_t num = (arg1 - (uint32_t)lo_val) << 8;
-    uint32_t q = num / (uint32_t)diff;
-
-    return (uint32_t)(((int64_t)q * (int64_t)hi_ptr[1] + (int64_t)(256 - q) * (int64_t)lo_ptr[1]) >> 8);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001d3e8 origin=model_output original=calc_scaled_modulation_u16 */
-uint32_t calc_scaled_modulation_u16(int16_t arg1, int16_t arg2, int16_t arg3, int16_t *arg4, int32_t arg5)
-{
-    uint32_t v0 = (uint32_t)(uint16_t)arg2;
-    uint32_t a1 = (uint32_t)(uint16_t)arg4[0];
-    uint32_t a0 = (uint32_t)(uint16_t)arg1;
-    uint32_t a2 = (uint32_t)(uint16_t)arg3;
-
-    if (a1 >= a0)
-        return v0;
-
-    int16_t *v1_3 = &arg4[(arg5 - 1) * 2];
-    uint32_t t4_1 = (uint32_t)(uint16_t)*v1_3;
-
-    if (a0 >= t4_1)
-        return a2;
-
-    uint32_t t2_1 = (uint32_t)(uint16_t)arg4[1];
-    if (t2_1 == 0)
-        return 0;
-
-    uint32_t t1_2 = (uint32_t)(uint16_t)v1_3[1];
-    if (t1_2 == 0)
-        return 0;
-
-    if (t4_1 == a1)
-        return 0;
-
-    int32_t v1_4 = 1;
-    int32_t t3_1 = (v1_4 < arg5) ? 1 : 0;
-    int32_t t0_1;
-
-    while (1) {
-        if (t3_1 == 0) {
-            t0_1 = v1_4 << 2;
-            break;
-        }
-        if (a0 < (uint32_t)(uint16_t)arg4[v1_4 * 2]) {
-            t0_1 = v1_4 << 2;
-            break;
-        }
-        v1_4 += 1;
-        t3_1 = (v1_4 < arg5) ? 1 : 0;
-    }
-
-    int16_t *t0_2 = arg4 + t0_1;
-    int16_t *a3 = &arg4[(v1_4 - 1) * 2];
-    uint32_t t5_1 = (uint32_t)(uint16_t)*t0_2;
-    uint32_t t3_5 = (uint32_t)(uint16_t)*a3;
-
-    if (t5_1 == t3_5)
-        return (uint32_t)(uint16_t)t0_2[1];
-
-    uint32_t t4_2 = t4_1 - a1;
-    int32_t lo_1 = (((int32_t)(a0 - a1) << 8) / (int32_t)t4_2);
-    if (t4_2 == 0)
-        return 0;
-
-    uint32_t t3_7 = t5_1 - t3_5;
-    int32_t lo_2 = (((int32_t)(a0 - t3_5) << 8) / (int32_t)t3_7);
-    if (t3_7 == 0)
-        return 0;
-
-    uint32_t lo_3 = ((v0 << 8) / t2_1);
-    if (t2_1 == 0)
-        return 0;
-    if (t1_2 == 0)
-        return 0;
-
-    int64_t hi6_lo6 = (int64_t)lo_1 * ((int64_t)((a2 << 8) / t1_2)) + (int64_t)(256 - lo_1) * (int64_t)lo_3;
-    int32_t lo_6 = (int32_t)(hi6_lo6 & 0xFFFFFFFF);
-
-    int64_t hi8_lo8 = (int64_t)(uint32_t)(uint16_t)a3[1] * (int64_t)(256 - lo_2) + (int64_t)(uint32_t)(uint16_t)t0_2[1] * (int64_t)lo_2;
-    int32_t lo_8 = (int32_t)(hi8_lo8 & 0xFFFFFFFF);
-
-    return ((uint32_t)lo_6 >> 8) * (uint32_t)lo_8 >> 16;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001d544 origin=model_output original=calc_equidistant_modulation_u16 */
-uint32_t calc_equidistant_modulation_u16(uint16_t pos, uint16_t *table, uint16_t len)
-{
-    uint32_t *p = pos & 0xffff;
-    uint32_t l = len & 0xffff;
-
-    if (p == 0)
-        return (uint32_t)*table;
-
-    if (p == 0xffff) {
-        uint32_t idx = (l - 1) * 2;
-        return (uint32_t)table[idx / 2];
-    }
-
-    if (l == 1)
-        return (uint32_t)*table;
-
-    uint32_t denom = l - 1;
-    uint32_t step = 0x10000 / denom;
-    uint32_t seg = step & 0xffff;
-
-    if (seg == 0)
-        return (uint32_t)*table;
-
-    uint32_t idx = (uintptr_t)p / seg;
-    uint32_t rem = (uintptr_t)p - idx * seg;
-    uint32_t frac = (rem << 8) / seg;
-    uint32_t f = frac & 0xffff;
-
-    uint32_t lo = (uint32_t)table[idx];
-    uint32_t hi = (uint32_t)table[idx + 1];
-
-    int32_t result = (int32_t)(lo * f + hi * (256 - f));
-    if (result < 0)
-        result += 255;
-
-    return (uint32_t)((uint16_t)(result >> 8));
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001d624 origin=model_output original=calc_equidistant_modulation_u32 */
-uint32_t calc_equidistant_modulation_u32(uint32_t arg1, uint32_t *arg2, uint32_t arg3)
-{
-    if (arg1 == 0)
-        return *arg2;
-    if (arg1 == 0xffff) {
-        arg2 = &arg2[arg3 - 1];
-        return *arg2;
-    }
-    if (arg3 == 1)
-        return *arg2;
-    {
-        uint32_t denom = 0x10000 / (arg3 - 1);
-        if (denom == 0)
-            return *arg2;
-        uint32_t idx = arg1 / denom;
-        uint32_t rem = arg1 - idx * denom;
-        uint32_t frac = (rem << 8) / denom;
-        uint32_t lo = arg2[idx];
-        uint32_t hi = arg2[idx + 1];
-        uint32_t result = (uint32_t)((uint64_t)frac * hi + (uint64_t)(256 - frac) * lo) >> 8;
-        return result;
-    }
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001d6cc origin=model_output original=calc_inv_equidistant_modulation_u16 */
-uint32_t calc_inv_equidistant_modulation_u16(uint16_t value, uint16_t *table, uint16_t count)
-{
-    uint32_t *result;
-    uint32_t idx;
-    uint32_t prev_idx;
-    uint32_t cur_val;
-    uint32_t prev_val;
-    uint32_t step;
-    uint32_t diff;
-    int32_t scaled;
-    uint32_t frac;
-    uint32_t whole;
-    int64_t acc;
-    int32_t acc_lo;
-
-    value = value & 0xffff;
-    count = count & 0xffff;
-
-    if ((uint32_t)table[0] < (uint32_t)value) {
-        result = 0;
-        return result;
-    }
-
-    if ((uint32_t)value < (uint32_t)table[count - 1]) {
-        result = 0xffff;
-    } else {
-        result = 0;
-        return result;
-    }
-
-    idx = 1;
-    if (count == 1) {
-        return 0;
-    }
-
-    while (idx < count) {
-        if ((uint32_t)value < (uint32_t)table[idx])
-            break;
-        idx++;
-    }
-
-    prev_idx = idx - 1;
-    step = 0x10000 / prev_idx;
-
-    cur_val = table[idx];
-    prev_val = table[prev_idx];
-
-    if (cur_val == prev_val) {
-        result = (uintptr_t)(step * idx) & 0xffff;
-        return result;
-    }
-
-    diff = cur_val - prev_val;
-    scaled = (int32_t)(((int32_t)(value - prev_val) << 8) / (int32_t)diff);
-    frac = scaled & 0xffff;
-    whole = (uint32_t)step;
-
-    acc = (int64_t)whole * (int64_t)(idx - 1) * (int64_t)(256 - frac)
-        + (int64_t)whole * (int64_t)idx * (int64_t)frac;
-    acc_lo = (int32_t)acc;
-
-    if (acc_lo < 0)
-        acc_lo += 255;
-
-    result = (uintptr_t)((uint32_t)acc_lo >> 8) & 0xffff;
-    return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001d7f0 origin=model_output original=calc_inv_equidistant_modulation_u32 */
-uint32_t calc_inv_equidistant_modulation_u32(uint32_t a0, uint32_t *a1, uint32_t a2)
-{
-    uint32_t *result;
-    uint32_t idx;
-    uint32_t denom;
-    uint32_t scale;
-    uint32_t *cur;
-    uint32_t *prev;
-    uint32_t diff;
-    uint32_t frac;
-    uint32_t num;
-    uint32_t lo;
-
-    if (!(a1[0] < a0))
-        return 0;
-
-    if (!(a0 < a1[a2 - 1]))
-        return 0xffff;
-
-    if (a2 == 1)
-        return 0;
-
-    idx = 1;
-    while (idx < a2) {
-        if (a0 < a1[idx])
-            break;
-        idx++;
-    }
-
-    denom = a2 - 1;
-    scale = 0x10000 / denom;
-
-    cur = a1[idx];
-    prev = a1[idx - 1];
-    result = idx * scale;
-
-    if (cur != prev) {
-        diff = (uintptr_t)cur - (uintptr_t)prev;
-        frac = ((a0 - (uintptr_t)prev) << 8) / diff;
-        num = 256 - frac;
-        lo = (uint32_t)((uint64_t)frac * idx + (uint64_t)num * (idx - 1));
-        return (uint32_t)(((uint64_t)lo * scale) >> 8);
-    }
-
-    return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001d8e0 origin=model_output original=leading_one_position */
-int32_t leading_one_position(uint32_t value)
-{
-	int32_t *result;
-
-	if (value < 0x10000) {
-		result = 0;
-	} else {
-		value >>= 16;
-		result = 16;
-	}
-
-	if (value >= 0x100) {
-		value >>= 8;
-		result = (void *)(uintptr_t)((uintptr_t)result + (8));
-	} else if (value >= 0x10) {
-		value >>= 4;
-		result = (void *)(uintptr_t)((uintptr_t)result + (4));
-	} else if (value >= 4) {
-		value >>= 2;
-		result = (void *)(uintptr_t)((uintptr_t)result + (2));
-	} else if (value >= 2) {
-		result = (void *)(uintptr_t)((uintptr_t)result + (1));
-	}
-
-	return (uintptr_t)result & 0xff;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001d95c origin=model_output original=log2_int_to_fixed */
-int32_t log2_int_to_fixed(uint32_t arg1, char arg2, char arg3)
-{
-	uint32_t s1 = (uint8_t)arg2;
-	uint32_t s2 = (uint8_t)arg3;
-	int32_t pos;
-	uint32_t mant;
-	int32_t frac = 0;
-	int32_t *i;
-	int32_t sq;
-
-	if (arg1 == 0)
-		return 0;
-
-	pos = leading_one_position(arg1);
-
-	if (pos >= 0x10)
-		mant = arg1 >> ((pos - 0xf) & 0x1f);
-	else
-		mant = arg1 << ((0xf - pos) & 0x1f);
-
-	for (i = 0; i < (int32_t)s1; i++) {
-		sq = (int32_t)mant * (int32_t)mant;
-		frac <<= 1;
-		if (sq >= 0)
-			mant = (uint32_t)sq >> 0xf;
-		else {
-			frac += 1;
-			mant = (uint32_t)sq >> 0x10;
-		}
-	}
-
-	return (int32_t)(((mant & 0x7fff) >> ((0xf - s2) & 0x1f)) |
-			((uint32_t)(frac + (pos << (s1 & 0x1f))) << (s2 & 0x1f)));
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001da1c origin=model_output original=log2_fixed_to_fixed */
-int32_t log2_fixed_to_fixed(uint32_t arg1, int32_t arg2, char arg3)
-{
-	uint32_t frac = (uint32_t)arg3 & 0xff;
-	int32_t *result;
-
-	result = log2_int_to_fixed(arg1, (int32_t *)frac, 0);
-	result = (void *)(uintptr_t)((uintptr_t)result - (arg2 << (frac & 0x1f)));
-
-	return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001da64 origin=model_output original=math_exp2 */
-uint32_t math_exp2(int32_t arg1, char arg2, char arg3)
-{
-    extern uint32_t __lshrdi3(uint32_t lo, uint32_t hi);
-
-    uint32_t shift = (uint32_t)(uint8_t)arg2;
-    uint32_t mask = ((1u << (shift & 0x1f)) - 1u) & (uint32_t)arg1;
-    uint32_t s1 = (uint32_t)arg1 >> (shift & 0x1f);
-    uint32_t s0 = (uint32_t)(uint8_t)arg3;
-    uint32_t *result;
-    uint32_t final_shift;
-
-    if (shift >= 6) {
-        uint32_t a2 = shift - 5;
-        uint32_t t0 = mask >> (a2 & 0x1f);
-        uint32_t lo;
-        uint32_t hi;
-        uint32_t s2 = _pow2_lut[t0 << 2];
-        uint32_t frac = ((1u << (a2 & 0x1f)) - 1u) & mask;
-        uint32_t diff = _pow2_lut[((t0 + 1) << 2)] - s2;
-        uint64_t prod = (uint64_t)diff * (uint64_t)frac;
-        lo = (uint32_t)prod;
-        hi = (uint32_t)(prod >> 32);
-        result = s2 + __lshrdi3(lo, hi);
-        final_shift = 30 - s1 - s0;
-    } else {
-        uint32_t *a1 = 5 - shift;
-        uint32_t idx = (mask << ((uintptr_t)a1 & 0x1f)) << 2;
-        result = _pow2_lut[idx];
-        final_shift = 30 - s1 - s0;
-    }
-
-    return (uintptr_t)result >> (final_shift & 0x1f);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001db48 origin=model_output original=sqrt32 */
-int32_t sqrt32(int32_t arg1)
-{
-	int32_t *i = 0;
-	int32_t *result = 0;
-	int32_t candidate;
-
-	do {
-		candidate = (0x8000u >> ((uintptr_t)i & 0x1f)) + (uintptr_t)result;
-		i = (void *)(uintptr_t)((uintptr_t)i + (1));
-		if ((uint32_t)arg1 < (uint32_t)(candidate * candidate))
-			result = candidate & 0xffff;
-	} while (i != 0x10);
-
-	return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001db80 origin=model_output original=sqrt16 */
-int32_t sqrt16(int16_t arg1)
-{
-	int32_t *i = 0;
-	int32_t *result = 0;
-	int32_t x = arg1 & 0xffff;
-
-	do {
-		int32_t guess = (uintptr_t)result + (128 >> (uintptr_t)i);
-		int32_t cmp = x < guess * guess;
-		result = guess & 0xff;
-		i = (void *)(uintptr_t)((uintptr_t)i + (1));
-		if (cmp)
-			result = guess & 0xff;
-	} while (i != 8);
-
-	return result;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001dbbc origin=model_output original=log16 */
-uint32_t log16(uint32_t arg1)
-{
-	uint32_t a0 = arg1 & 0xffff;
-	uint32_t a2 = a0 << 4;
-	uint32_t v1 = 0;
-	uint32_t *v0 = 0;
-	uint32_t t0 = 1;
-	uint32_t *a3 = 16;
-	uint32_t *a1;
-	uint32_t t2;
-	uint32_t t1;
-	uint32_t lo;
-
-	a1 = t0 << v1;
-	while (1) {
-		t2 = (int32_t)a1 < (int32_t)a0;
-		if (t2) {
-			t1 = v1 & 0xff;
-			lo = (uint32_t)((int32_t)a2 / (int32_t)a1);
-			v0 = (t1 << 4) - 16 + lo;
-			v0 = (void *)(int32_t *)((uintptr_t)v0 & (0xff));
-		}
-		v1++;
-		if (v1 == a3)
-			break;
-		a1 = t0 << v1;
-	}
-	return v0;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001dc18 origin=model_output original=multiplication_fixed_to_fixed */
-int32_t multiplication_fixed_to_fixed(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4)
-{
-	uint32_t lo;
-	uint32_t hi;
-	uint32_t *result;
-	uint64_t product;
-
-	product = (uint64_t)(uint32_t)arg2 * (uint32_t)arg1;
-	lo = (uint32_t)product;
-	hi = (uint32_t)(product >> 32);
-
-	/* Force non-tail-call: use volatile to prevent optimization */
-	volatile uint32_t sink = (uint32_t)arg3;
-	result = ((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))__lshrdi3)((uintptr_t)(lo), (uintptr_t)(hi), (uintptr_t)((int32_t *)arg4));
-	sink = result;
-	return (int32_t)sink;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001dc48 origin=model_output original=math_log2 */
-int32_t math_log2(uint32_t arg1, char arg2, char arg3)
-{
-	uint32_t s1 = (uint32_t)(uint8_t)arg2;
-	uint32_t s2 = (uint32_t)(uint8_t)arg3;
-	int32_t *v0;
-	int32_t v1;
-	int32_t a0;
-	int32_t *i;
-
-	if (arg1 == 0)
-		return 0;
-
-	v0 = leading_one_position(arg1);
-	a0 = arg1;
-
-	if (v0 >= 0x10)
-		a0 = a0 >> (((uintptr_t)v0 - 0xf) & 0x1f);
-	else
-		a0 = a0 << ((0xf - (uintptr_t)v0) & 0x1f);
-
-	v1 = 0;
-
-	for (i = 0; i < (int32_t)s1; i++) {
-		a0 = a0 * a0;
-		v1 <<= 1;
-		if (a0 >= 0)
-			a0 = a0 >> 0xf;
-		else {
-			v1 += 1;
-			a0 = a0 >> 0x10;
-		}
-	}
-
-	v0 = (uintptr_t)v0 << (s1 & 0x1f);
-	v1 = v1 + (uintptr_t)v0;
-	a0 = (a0 & 0x7fff) >> ((0xf - s2) & 0x1f);
-	v1 = v1 << (s2 & 0x1f);
-	return a0 | v1;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001dd08 origin=model_output original=solving_lin_equation_a */
-int32_t solving_lin_equation_a(int32_t a, int32_t b, int32_t c, int32_t d, int16_t e)
-{
-    if (c == d)
-        return c;
-    int32_t num = (a - b) << (e & 0x1f);
-    int32_t den = c - d;
-    if (den == 0)
-        __builtin_trap();
-    return num / den;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001dd34 origin=model_output original=solving_lin_equation_b */
-int32_t solving_lin_equation_b(int32_t arg1, int32_t arg2, int32_t arg3, int32_t arg4)
-{
-	return (arg1 << (arg4 & 0x1f)) - arg2 * arg3;
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001dd44 origin=model_output original=div_fixed */
-int32_t div_fixed(int32_t arg1, int32_t arg2, int32_t arg3)
-{
-    int32_t shift = (arg3 << 0x10) >> 0x10;
-
-    if (arg2 == 0)
-        return arg1 << (shift & 0x1f);
-
-    uint64_t val = (uint64_t)arg1 << shift;
-    return div64_u64(val, arg2);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001dda4 origin=model_output original=solving_nth_root_045 */
-int32_t solving_nth_root_045(int32_t arg1, int32_t arg2)
-{
-	int32_t n = (arg2 << 16) >> 16;
-	int32_t x = arg1 << n;
-	return (1 << n) + (x >> 2) - (x >> 4);
-}
-
-/* WHOLE_DRIVER_CANDIDATE fn_000000000001ddcc origin=fragment_seed original=line_offset */
-int32_t line_offset(uint32_t a0, uint32_t a1)
-{
-    uintptr_t *v0 = 0;
-
-    a1 = a1 & 255;
-    a0 = a0 & 65535;
-    a0 = a1 * a0;
-    v0 = a0 + 127;
-
-    v0 = (uintptr_t)v0 & 65408;
-
-    return 0;
-}
-#endif
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000001e010 origin=model_output original=apical_event_queue_push */
 uint32_t apical_event_queue_push(int32_t *queue_ptr, char event)
@@ -36426,16 +34925,9 @@ static u32 tx_isp_t30_ae_hist_raw[256];
 
 static void tx_isp_t30_ae_snapshot_histogram(void)
 {
-#ifdef TX_ISP_T30_SHARED_IO
 	/* one tight -Os loop (vendor entry ~70 us), not 256 -O0 calls */
 	system_isp_read_block_32(0x10000, tx_isp_t30_ae_hist_raw,
 				 ARRAY_SIZE(tx_isp_t30_ae_hist_raw));
-#else
-	u32 i;
-
-	for (i = 0; i < 256; i++)
-		tx_isp_t30_ae_hist_raw[i] = APICAL_READ_32(0x10000 + i * sizeof(u32));
-#endif
 }
 
 static u32 tx_isp_t30_decode_histogram_bin(u32 raw)

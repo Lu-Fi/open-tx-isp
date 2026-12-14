@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-14: T30 de-lift: 1508 lines of source-dead lifted code removed (openimp #539)
+
+- `tx_isp_t30_recovered.c`: the `#ifndef TX_ISP_T30_SHARED_*` blocks (lifted copies of the sinfo/subdev/math/frame/io code, replaced by the shared units) and the always-true `#ifdef` guards are resolved; `driver/t30/Kbuild` defines all six macros unconditionally. Bit-exact: `check-soc-wt.sh t30` 860 SAME, same function count; no behaviour change. 23 targeted T30 guards green.
+
 ## 2026-12-14: T10/T20 day/night switch no longer allocates with IRQs off (openimp #1449)
 
 - `apical_isp_day_or_night_s_ctrl_internal` runs the table switch under `local_irq_save` (#1089, as the vendor does from the frame-end IRQ), but inside it `apical_isp_nr_reapply` (beyond-vendor sinter/temper ratio, 3a6f227d4) did `kmalloc(GFP_KERNEL)` whenever a strength ratio was set: `BUG: sleeping function called from invalid context ... irqs_disabled(): 1` in the day/night work on the T20 DEBUG_ATOMIC_SLEEP image (2x per boot). The vendor `tx-isp-t20.ko` `apical_isp_day_or_night_s_ctrl_internal` (0x9d78) makes no allocation (callees: isp_printf, printk, dev_get_drvdata, APICAL_READ/WRITE_32, apical_command, apical_api_calibration).
