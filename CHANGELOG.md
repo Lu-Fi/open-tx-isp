@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-14: T33 drops the per-frame statistics summary pass (openimp #1322)
+
+- The T33 interrupt handler scheduled `t33_stats_work` on every AWB / AE / AE-histogram interrupt: a bring-up summary for the proc file (#389) that read up to 32 x 32 AWB zones, 15 x 15 AE zones and the 256-bin histogram byte by byte through KSEG1 (uncached). The vendor tx-isp-t33.ko has no such pass (its `tisp_awb_interrupt_static` / `tisp_ae_interrupt_static` only read the buffer index and push the event); the summary only feeds `/proc/jz/isp/isp-m0`.
+- Fix: the interrupt latches the two buffer index registers (0x1608c / 0x1708c); the summary is computed on a proc read (`t33_stats_sample` from `t33_stats_show`). Proc line format unchanged; the frame counters now count proc samples. No ISP behaviour change; T32 objects unchanged (check-soc t32 all SAME).
+- Guard: `tests/check_t33_stats_perframe.sh` (`make t33_stats_perframe_check`): no stats work, the sampler only called from the proc show; fails on the old code and on a mutant that calls it from the IRQ. Device CPU proof on the T33L owed (DEVICE_PROOFS_OWED.md).
 ## 2026-12-14: T30 de-lift: 1508 lines of source-dead lifted code removed (openimp #539)
 
 - `tx_isp_t30_recovered.c`: the `#ifndef TX_ISP_T30_SHARED_*` blocks (lifted copies of the sinfo/subdev/math/frame/io code, replaced by the shared units) and the always-true `#ifdef` guards are resolved; `driver/t30/Kbuild` defines all six macros unconditionally. Bit-exact: `check-soc-wt.sh t30` 860 SAME, same function count; no behaviour change. 23 targeted T30 guards green.

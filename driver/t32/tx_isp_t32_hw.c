@@ -109,7 +109,8 @@ static void t33_lcepf_ev(u32 lo, u32 hi, u32 bv);
 
 static void t32_bringup_ae_kick(void);
 #ifdef TX_ISP_T33
-static struct work_struct t33_stats_w;
+static u32 t33_st_awb_reg, t33_st_ae_reg;	/* buffer index registers at the last AWB / AE interrupt */
+static bool t33_st_irq;
 static struct work_struct t33_af_w;
 static void t33_af_show(struct seq_file *m);
 #define T33_INT_AF	(1U << 6)
@@ -380,8 +381,13 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 		t32_pf_kick();
 	}
 #ifdef TX_ISP_T33
+	/* index registers for the proc read-out only; no per-frame statistics pass (the vendor has none, #1322) */
+	if (sta & T32_INT_AWB)
+		WRITE_ONCE(t33_st_awb_reg, isp_rd(T33_AWB_IDX_REG));
+	if (sta & (T32_INT_AE | T32_INT_AE_HIST))
+		WRITE_ONCE(t33_st_ae_reg, isp_rd(T33_AE_IDX_REG));
 	if (sta & (T32_INT_AWB | T32_INT_AE | T32_INT_AE_HIST))
-		schedule_work(&t33_stats_w);
+		WRITE_ONCE(t33_st_irq, true);
 	if (sta & T33_INT_AF) {		/* system irq 6: tisp_af_interrupt_static -> event 15 (#437) */
 		t32_afg_stats.af_irqs++;
 		schedule_work(&t33_af_w);
@@ -2421,17 +2427,19 @@ static const u8 *t33_stat_va(unsigned long pages, u32 off)
 
 /*
  * The statistics frames the engines finished, read as the vendor's
- * interrupt handlers pick them (current buffer from 0x1608c / 0x1708c);
- * the AE / AWB algorithms will run on them (openimp #389).
+ * interrupt handlers pick them (current buffer from 0x1608c / 0x1708c,
+ * latched at the last interrupt), for the proc file only (openimp #389).
+ * Read on demand: a per-frame pass over the uncached buffers cost several
+ * % CPU on the T33 and the vendor runs none (openimp #1322).
  */
-static void t33_stats_work(struct work_struct *w)
+static void t33_stats_sample(void)
 {
 	struct t33_awb_sum as;
 	struct t33_ae_sum es;
 	u32 idx, tag, m16;
 
 	if (t33_awb_stat_pages && t33_awb_rows) {
-		idx = t33_awb_buf_idx(isp_rd(T33_AWB_IDX_REG));
+		idx = t33_awb_buf_idx(READ_ONCE(t33_st_awb_reg));
 		if (!t33_awb_read(t33_stat_va(t33_awb_stat_pages, idx * T33_AWB_STAT_ONE), T33_AWB_STAT_ONE,
 				  t33_awb_rows, t33_awb_cols, &as)) {
 			t33_st.awb = as;
@@ -2441,7 +2449,7 @@ static void t33_stats_work(struct work_struct *w)
 		}
 	}
 	if (t33_ae_stat_pages && t33_ae_rows) {
-		idx = isp_rd(T33_AE_IDX_REG);
+		idx = READ_ONCE(t33_st_ae_reg);
 		if (!t33_ae_read(t33_stat_va(t33_ae_stat_pages, t33_ae_zbuf_idx(idx) * T33_AE_ZBUF_BYTES),
 				 t33_ae_rows, t33_ae_cols, &es)) {
 			t33_st.ae = es;
@@ -2459,7 +2467,6 @@ static void t33_stats_work(struct work_struct *w)
 		}
 	}
 }
-static DECLARE_WORK(t33_stats_w, t33_stats_work);
 #endif /* TX_ISP_T33 */
 
 /*
@@ -2984,6 +2991,8 @@ void t33_stats_show(struct seq_file *m)
 		   t33_flip_st.stop_releases);
 	seq_printf(m, "t33 binsw: calls %u holds %u ipc waits %u timeouts %u\n", t33_binsw_st.calls,
 		   t33_binsw_st.holds, t33_binsw_st.ipc_waits, t33_binsw_st.ipc_timeouts);
+	if (READ_ONCE(t33_st_irq))
+		t33_stats_sample();
 	seq_printf(m, "t33 statistics: awb %u (bad %u) grid %ux%u white %u/%u rg %u bg %u tag %u\n",
 		   t33_st.awb_frames, t33_st.awb_bad, t33_awb_cols, t33_awb_rows, t33_st.awb.white,
 		   t33_st.awb.zones, t33_st.awb.rg, t33_st.awb.bg, t33_st.awb.tag);
@@ -6393,7 +6402,6 @@ void t32_hw_exit(void)
 	t33_vic_hold = 0;
 #endif
 #ifdef TX_ISP_T33
-	cancel_work_sync(&t33_stats_w);	/* it reads registers and the statistics buffers */
 	cancel_work_sync(&t33_af_w);	/* it reads the AF statistics buffer */
 	cancel_work_sync(&t33_flip_w);	/* it writes VIC registers and the sensor */
 	t33_flip_pend = 0;
