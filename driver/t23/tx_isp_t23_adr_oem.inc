@@ -15710,57 +15710,83 @@ L_36afc:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_fix_point_div_32(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Stock address-map entry of the 64-bit shift helper used by the tail. */
+#define T23_LD_ASHLDI3_VA 0xe0000030u
+
+/*
+ * Stack frame of the OEM fix_point_div_32 routine: the last two words are
+ * the dead save slots the lifted prologue clears.
+ */
+struct ld_fix_point_div_frame {
+	uint32_t scratch[4];
+	uint32_t saved_s0;
+	uint32_t saved_ra;
+};
+
+/*
+ * Vendor fix_point_div_32: fixed-point divide of numerator by denominator
+ * with point_pos fractional bits.  A zero denominator skips the initial
+ * divide (quotient stays 0, leaving the numerator as remainder); the
+ * long-division loop shifts remainder and fraction left, subtracting the
+ * denominator when it is smaller, and stops early when they are equal
+ * (shifting the accumulated fraction into place).  The final 64-bit quotient
+ * shift goes through the stock __ashldi3 entry, looked up through
+ * liftd_xlate() (the lookup call is part of the lifted machine code and
+ * stays); its low word is ORed with the fraction bits.  a3 and csp are
+ * unused.
+ */
+static noinline uint64_t LD_fix_point_div_32(uint32_t point_pos, uint32_t numerator,
+					     uint32_t denominator, uint32_t unused_a3,
+					     uint32_t unused_csp)
 {
-	uint32_t frame[6] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	if (r_a2) { r_lo = r_a1 / r_a2; r_hi = r_a1 % r_a2; }
-	r_v1 = (uint32_t)(r_a0 | 0u);
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	r_s0 = (uint32_t)(0u | 0u);
-	r_a0 = (uint32_t)(r_lo);
-	r_v0 = (uint32_t)(r_a2 * r_a0);
-	r_a1 = (uint32_t)(r_a1 - r_v0);
-	r_v0 = (uint32_t)(0u | 0u);
-L_13afc:
-	if (r_v0 == r_v1) {
-	r_v0 = (uint32_t)(0xe0000000u);
-	goto L_13b48; }
-	r_a1 = (uint32_t)(r_a1 << 1);
-	r_a3 = (uint32_t)(r_a2 < r_a1);
-	{ int c_ = (r_a3 == 0u);
-	r_s0 = (uint32_t)(r_s0 << 1);
-	if (c_) goto L_13b20; }
-	r_s0 = (uint32_t)(r_s0 | 0x1);
-	r_a1 = (uint32_t)(r_a1 - r_a2);
-	goto L_13b3c;
-L_13b20:
-	if (r_a2 != r_a1) {
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)1);
-	goto L_13afc; }
-	r_a1 = (uint32_t)(r_v1 + (uint32_t)-1);
-	r_s0 = (uint32_t)(r_s0 | 0x1);
-	r_v0 = (uint32_t)(r_a1 - r_v0);
-	r_s0 = (uint32_t)(r_s0 << (r_v0 & 31));
-	goto L_13b44;
-L_13b3c:
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)1);
-	goto L_13afc;
-L_13b44:
-	r_v0 = (uint32_t)(0xe0000000u);
-L_13b48:
-	r_a2 = (uint32_t)(r_v1 | 0u);
-	r_v0 = (uint32_t)(LIFTD_XLATE(r_v0 + (uint32_t)48));
-	r_a1 = (uint32_t)(0u | 0u);
-	{ uint64_t v_ = (((uint64_t)r_a1 << 32) | r_a0) << (r_a2 & 63); r_v0 = (uint32_t)v_; r_v1 = (uint32_t)(v_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_v0 = (uint32_t)(r_s0 | r_v0);
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct ld_fix_point_div_frame frame __aligned(8);
+	uint32_t frame_va = (uint32_t)(uintptr_t)&frame;
+	uint32_t quotient = 0;
+	uint32_t remainder;
+	uint32_t fraction = 0;
+	uint32_t i = 0;
+	uint64_t shifted;
+
+	(void)unused_a3;
+	(void)unused_csp;
+
+	if (denominator)
+		quotient = numerator / denominator;
+
+	/* Stock save slots: cleared with byte-address stores through frame_va. */
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_fix_point_div_frame, saved_s0)) = 0;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_fix_point_div_frame, saved_ra)) = 0;
+
+	remainder = numerator - denominator * quotient;
+
+	while (i != point_pos) {
+		remainder <<= 1;
+		fraction <<= 1;
+		if (denominator >= remainder) {
+			if (denominator == remainder) {
+				fraction |= 1;
+				fraction <<= (point_pos - 1 - i) & 31;
+				break;
+			}
+			i++;
+			continue;
+		}
+		fraction |= 1;
+		remainder -= denominator;
+		i++;
+	}
+
+	(void)LIFTD_XLATE(T23_LD_ASHLDI3_VA);
+	shifted = (uint64_t)quotient << (point_pos & 63);
+	{
+		uint32_t lo = (uint32_t)shifted;
+		uint32_t hi = (uint32_t)(shifted >> 32);
+
+		lo = fraction | lo;
+		return ((uint64_t)hi << 32) | lo;
+	}
 }
 
 /*
