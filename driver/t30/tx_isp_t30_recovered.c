@@ -7066,7 +7066,7 @@ int32_t cmos_get_lines_per_second(int32_t *arg1);
 void * cmos_get_frame_exposure_set(void *arg1, int32_t arg2);
 uint32_t cmos_update_exposure_history(int32_t *arg1);
 uint32_t cmos_move_exposure_history(uint32_t *arg1);
-uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2);
+uint32_t cmos_fsm_process_interrupt(int32_t *cmos_words, char irq_source);
 int cmos_inttime_update(int32_t *arg1);
 int32_t cmos_analog_gain_update(int32_t *arg1);
 uint32_t cmos_digital_gain_update(int32_t *arg1);
@@ -29268,188 +29268,203 @@ uint32_t cmos_move_exposure_history(uint32_t *ctx)
 	return result;
 }
 
-/* OEM cmos_fsm_process_interrupt (ko 0x25b1c); register/field accesses converted to named struct fields */
-uint32_t cmos_fsm_process_interrupt(int32_t *arg1, char arg2)
+/*
+ * general.wdr_mode read through plain (signed) char: same value, but this
+ * unit's reference build tests the mode on a signed byte (bit-exact).
+ */
+static __always_inline uint32_t t30_cmos_wdr_mode(const struct t20_isp_ctx *isp)
 {
-	uint32_t *result = 7;
-	struct t20_fsm_cmos *cmos = (struct t20_fsm_cmos *)arg1;
-	void *s1 = *(void **)arg1;
-	uint32_t a1 = (uint32_t)(uint8_t)arg2;
+	return (uint8_t)*(const char *)&isp->general.wdr_mode;
+}
 
-	if (a1 == 0) {
-		uint32_t sensor_val = (uint32_t)(uint8_t)((char *)s1)[0x1524];
-		int32_t exp_arg = cmos->frame_update.isp_dgain;
-		char exp_shift;
+/* math_exp2() input precision of the Q16 log2 gains: 17 in WDR modes 1/2, else 16. */
+static __always_inline char t30_cmos_gain_precision(uint32_t wdr_mode)
+{
+	if ((wdr_mode - 1) < 2)
+		return 0x11;
+	return 0x10;
+}
+
+/* awb.wb_log2[4 - n], n = 4..1; integer address arithmetic keeps the reference loop shape. */
+#define T30_CMOS_WB_LOG2_FROM_END(isp, n) \
+	(*(const int32_t *)((uintptr_t)(isp) + \
+			    __builtin_offsetof(struct t20_isp_ctx, awb.wb_log2[4]) + \
+			    (uintptr_t)(n) * -4))
+
+/*
+ * OEM cmos_fsm_process_interrupt (ko 0x25b1c).
+ * Source 0 (frame end): ISP digital gain, white-balance gains and exposure
+ * ratio go to the ISP registers.  Source 7 (frame start): the exposure set
+ * that is due now goes to the sensor and into cmos->frame_update.
+ */
+uint32_t cmos_fsm_process_interrupt(int32_t *cmos_words, char irq_source)
+{
+	struct t20_fsm_cmos *cmos = (struct t20_fsm_cmos *)cmos_words;
+	struct t20_isp_ctx *isp = cmos->hdr.isp;
+	uint32_t source = (uint8_t)irq_source;
+
+	if (source == 0) {
+		uint32_t wdr_mode = t30_cmos_wdr_mode(isp);
+		int32_t isp_dgain_log2 = cmos->frame_update.isp_dgain;
+		struct t20_exposure_set *now;
+		uint32_t isp_dgain;
+		uint32_t over_sensor_max;
+		uint16_t wb_gain[4];
+		int i;
 
 		/* Compact AE owns this value instead of the CMOS history ring. */
 		if (simple_3a)
-			exp_arg = tx_isp_t30_simple_3a.isp_digital_gain_log2;
+			isp_dgain_log2 = tx_isp_t30_simple_3a.isp_digital_gain_log2;
 
-		if ((sensor_val - 1) < 2)
-			exp_shift = 0x11;
-		else
-			exp_shift = 0x10;
+		isp_dgain = math_exp2(isp_dgain_log2, t30_cmos_gain_precision(wdr_mode), 8);
+		APICAL_WRITE_32(0x1a0, (APICAL_READ_32(0x1a0) & 0xfffff000) | (isp_dgain & 0xfff));
 
-		uint32_t exp_val = math_exp2(exp_arg, exp_shift, 8);
-		APICAL_WRITE_32(0x1a0, (APICAL_READ_32(0x1a0) & 0xfffff000) | (exp_val & 0xfff));
-
-		uint16_t exp_table[4];
-		int i;
+		/* White-balance gains: Q16 log2 -> Q8, clamped to 12 bits. */
 		for (i = 4; i != 0; i--) {
-			int32_t tbl_val = *(int32_t *)((uintptr_t)s1 + 0x748 + ((uintptr_t)i * -4) + 0x770);
-			char tbl_shift;
-			uint32_t sv = (uint32_t)(uint8_t)((char *)s1)[0x1524];
-			if ((sv - 1) < 2)
-				tbl_shift = 0x11;
-			else
-				tbl_shift = 0x10;
-			uint32_t ev = math_exp2(tbl_val, tbl_shift, 8);
-			uint16_t v = (uint16_t)(ev & 0xffff);
-			if (ev >= 0x1000)
-				v = 0xfff;
-			/* OEM fills the four consecutive u16 stack slots in order. */
-			exp_table[4 - i] = v;
+			int32_t gain_log2 = T30_CMOS_WB_LOG2_FROM_END(isp, i);
+			uint32_t gain = math_exp2(gain_log2,
+						  t30_cmos_gain_precision(t30_cmos_wdr_mode(isp)), 8);
+			uint16_t clamped = gain;
+
+			if (gain >= 0x1000)
+				clamped = 0xfff;
+			wb_gain[4 - i] = clamped;
 		}
 
-		uint32_t sv2 = (uint32_t)(uint8_t)((char *)s1)[0x1524];
-		if ((sv2 - 1) < 3) {
-			int16_t mod_vals[4];
-			mod_vals[0] = (int16_t)APICAL_READ_32(0x310) & 0xfff;
-			mod_vals[1] = (int16_t)APICAL_READ_32(0x314) & 0xfff;
-			mod_vals[2] = (int16_t)APICAL_READ_32(0x318) & 0xfff;
-			mod_vals[3] = (int16_t)APICAL_READ_32(0x31c) & 0xfff;
+		/* WDR modes 1..3: scale each gain by 0xfff / (0xfff - black level). */
+		wdr_mode = t30_cmos_wdr_mode(isp);
+		if ((wdr_mode - 1) < 3) {
+			int16_t black[4];
+			int ofs;	/* byte offset into black[] / wb_gain[], as in the reference loop */
 
-			int j;
-			for (j = 0; j != 8; j += 2) {
-				uint32_t mv = (uint32_t)(uint16_t)mod_vals[j / 2];
-				uint32_t denom = 0xfff - mv;
-				if (denom == 0)
+			black[0] = APICAL_READ_32(0x310) & 0xfff;
+			black[1] = APICAL_READ_32(0x314) & 0xfff;
+			black[2] = APICAL_READ_32(0x318) & 0xfff;
+			black[3] = APICAL_READ_32(0x31c) & 0xfff;
+
+			for (ofs = 0; ofs != 8; ofs += 2) {
+				uint32_t level = (uint16_t)black[ofs / 2];
+				uint32_t range = 0xfff - level;
+
+				if (range == 0)
 					__builtin_trap();
-				uint32_t scaled = (0xfff00u / denom * (uint32_t)(uint16_t)exp_table[j / 2]) >> 8;
-				exp_table[j / 2] = (uint16_t)scaled;
+				wb_gain[ofs / 2] = (0xfff00u / range * wb_gain[ofs / 2]) >> 8;
 			}
 		}
 
-		APICAL_WRITE_32(0x300, (APICAL_READ_32(0x300) & 0xfffff000) | ((uint32_t)(uint16_t)exp_table[0] & 0xfff));
-		APICAL_WRITE_32(0x304, (APICAL_READ_32(0x304) & 0xfffff000) | ((uint32_t)(uint16_t)exp_table[1] & 0xfff));
-		APICAL_WRITE_32(0x308, (APICAL_READ_32(0x308) & 0xfffff000) | ((uint32_t)(uint16_t)exp_table[2] & 0xfff));
-		APICAL_WRITE_32(0x30c, (APICAL_READ_32(0x30c) & 0xfffff000) | ((uint32_t)(uint16_t)exp_table[3] & 0xfff));
+		APICAL_WRITE_32(0x300, (APICAL_READ_32(0x300) & 0xfffff000) | (wb_gain[0] & 0xfff));
+		APICAL_WRITE_32(0x304, (APICAL_READ_32(0x304) & 0xfffff000) | (wb_gain[1] & 0xfff));
+		APICAL_WRITE_32(0x308, (APICAL_READ_32(0x308) & 0xfffff000) | (wb_gain[2] & 0xfff));
+		APICAL_WRITE_32(0x30c, (APICAL_READ_32(0x30c) & 0xfffff000) | (wb_gain[3] & 0xfff));
 
-		uint32_t sv3 = (uint32_t)(uint8_t)((char *)s1)[0x1524];
-		if (sv3 == 1 || sv3 == 3) {
-			int32_t field_5c = cmos->frame_update.exposure_ratio;
-			APICAL_WRITE_32(0x24c, (APICAL_READ_32(0x24c) & 0xfffff000) | (field_5c & 0xfff));
-			/* OEM 0x25744..0x25764: register 0x400ac (lui 0x4 | 0xac; the lift turned it into a data address) */
-			APICAL_WRITE_32(0x400ac, (APICAL_READ_32(0x400ac) & 0xffff) | ((uint32_t)(uint16_t)field_5c << 0x10));
+		wdr_mode = t30_cmos_wdr_mode(isp);
+		if (wdr_mode == 1 || wdr_mode == 3) {
+			int32_t ratio = cmos->frame_update.exposure_ratio;
+
+			APICAL_WRITE_32(0x24c, (ratio & 0xfff) | (APICAL_READ_32(0x24c) & 0xfffff000));
+			/* OEM 0x25744..0x25764: register 0x400ac, high half */
+			APICAL_WRITE_32(0x400ac, (APICAL_READ_32(0x400ac) & 0xffff) | ((uint32_t)(uint16_t)ratio << 16));
 		}
 
-		int32_t exp_set_val = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, 0))->integration_time;
-		int32_t field_70 = *(int32_t *)((char *)s1 + 0x70);
-		uint32_t cmp = (uint32_t)field_70 < (uint32_t)exp_set_val;
-		return _process_fps_cnt((uintptr_t)&cmos->fps_cnt, cmp ^ 1);
+		/* The frame period is only averaged while the integration time fits the sensor maximum. */
+		now = cmos_get_frame_exposure_set(cmos_words, 0);
+		over_sensor_max = isp->sensor.ctrl.param.integration_time_max < (uint32_t)now->integration_time;
+
+		return _process_fps_cnt((uintptr_t)&cmos->fps_cnt, over_sensor_max ^ 1);
 	}
 
-	if (a1 != 7)
-		return result;
+	if (source != 7)
+		return 7;
 
-	cmos_move_exposure_history(arg1);
+	cmos_move_exposure_history(cmos_words);
 
-	uint32_t sensor_val2 = (uint32_t)(uint8_t)((char *)s1)[0x1524];
-	uint32_t idx_7e = (uint32_t)(uint8_t)((char *)s1)[0x7e];
-	int32_t var_58;
-	int32_t var_48;
-	int32_t var_44;
-	uint32_t reg_val;
+	struct t20_sensor_control *sensor = &isp->sensor.ctrl;
+	uint32_t wdr_mode = t30_cmos_wdr_mode(isp);
+	int32_t time_delay = sensor->param.integration_time_apply_delay;
+	int32_t again_delay;
+	int32_t dgain_delay;
+	int32_t integration_time;
+	int32_t exposure_ratio;
+	struct t20_exposure_set *set;
 
-	if (sensor_val2 == 1 || sensor_val2 == 3) {
-		int32_t exp_set_1 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, (int32_t)idx_7e))->integration_time_long;
-		var_58 = exp_set_1;
-		var_48 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, 1))->exposure_ratio;
+	/* Register 0x400a4 carries the integration time; in WDR bit 0 of mode word 0x7c picks the half. */
+	if (wdr_mode == 1 || wdr_mode == 3) {
+		set = cmos_get_frame_exposure_set(cmos_words, time_delay);
+		integration_time = set->integration_time_long;
+		set = cmos_get_frame_exposure_set(cmos_words, 1);
+		exposure_ratio = set->exposure_ratio;
 
-		/* OEM 0x252e4..0x25334: register 0x400a4 (lui 0x4 | 0xa4); the lift used a data address and lost both masks */
 		/* OEM 0x252e8: the mode word 0x7c is read before 0x400a4 */
 		if (APICAL_READ_32(0x7c) & 1) {
-			reg_val = (uint32_t)APICAL_READ_32(0x400a4);
-			APICAL_WRITE_32(0x400a4, (reg_val & 0xffff) | ((uint32_t)exp_set_1 << 0x10));
+			APICAL_WRITE_32(0x400a4, ((uint32_t)APICAL_READ_32(0x400a4) & 0xffff) |
+						 ((uint32_t)integration_time << 16));
 		} else {
-			reg_val = (uint32_t)APICAL_READ_32(0x400a4);
-			APICAL_WRITE_32(0x400a4, (reg_val & 0xffff0000u) | ((uint32_t)(uint16_t)exp_set_1));
+			APICAL_WRITE_32(0x400a4, ((uint32_t)APICAL_READ_32(0x400a4) & 0xffff0000u) |
+						 (uint16_t)integration_time);
 		}
-		var_44 = exp_set_1;
 	} else {
-		int32_t exp_set_2 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, (int32_t)idx_7e))->integration_time;
-		var_58 = exp_set_2;
-		/* OEM 0x25344..0x25370: register 0x400a4 high half = integration time (linear) */
-		APICAL_WRITE_32(0x400a4, ((uint32_t)APICAL_READ_32(0x400a4) & 0xffff) | ((uint32_t)exp_set_2 << 0x10));
-		var_44 = exp_set_2;
-		var_48 = 0x40;
+		set = cmos_get_frame_exposure_set(cmos_words, time_delay);
+		integration_time = set->integration_time;
+		APICAL_WRITE_32(0x400a4, ((uint32_t)APICAL_READ_32(0x400a4) & 0xffff) |
+					 ((uint32_t)integration_time << 16));
+		exposure_ratio = 0x40;
 	}
 
-	int32_t idx_7f = (int32_t)(uint8_t)((char *)s1)[0x7f];
-	int32_t idx_80 = (int32_t)(uint8_t)((char *)s1)[0x80];
-	int32_t var_54 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, idx_7f))->again_reg;
-	int32_t var_50 = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, idx_80))->dgain_reg;
-	int32_t var_4c = ((struct t20_exposure_set *)cmos_get_frame_exposure_set(arg1, 1))->isp_dgain;
+	/* Each sensor value is taken from the ring entry its apply delay points at. */
+	again_delay = sensor->param.analog_gain_apply_delay;
+	dgain_delay = sensor->param.digital_gain_apply_delay;
+	set = cmos_get_frame_exposure_set(cmos_words, again_delay);
+	int32_t again_reg = set->again_reg;
+	set = cmos_get_frame_exposure_set(cmos_words, dgain_delay);
+	int32_t dgain_reg = set->dgain_reg;
+	set = cmos_get_frame_exposure_set(cmos_words, 1);
+	int32_t isp_dgain = set->isp_dgain;
+
+	/* #620: the OEM stores the six frame values as one block (ko 0x253bc). */
+	struct t20_cmos_frame_update update = {
+		.integration_time = integration_time,
+		.again_reg = again_reg,
+		.dgain_reg = dgain_reg,
+		.isp_dgain = isp_dgain,
+		.exposure_ratio = exposure_ratio,
+		.integration_time_long = integration_time,
+	};
+
+	memcpy(&cmos->frame_update, &update, sizeof(update));
 
 	/*
-	 * #620: the OEM (SDK ko 0x253bc: addiu a0,s0,76; addiu a1,sp,16;
-	 * li a2,24) stores the six frame values from one stack block (time,
-	 * again, dgain, isp gain, long time, short time) to cmos offsets 0x4c..0x63,
-	 * so cmos offset 0x58 is the ISP gain that source 0 writes to register 0x1a0.
-	 * The lift copied to +0x54 and from &var_58 alone, relying on six
-	 * separate locals being laid out in that order (device: 0x1a0 = 0).
+	 * #620, OEM 0x253d8..0x25400: with system item 0 set (== 1) the sensor
+	 * is only programmed in WDR mode 1.
 	 */
-	{
-		int32_t frame_set[6] = { var_58, var_54, var_50, var_4c, var_48, var_44 };
+	if (stab[0] != 1 || t30_cmos_wdr_mode(isp) == 1) {
+		sensor->start_changes(&sensor->sbus, &sensor->param.sensor_ctx);
+		sensor->set_integration_time(&sensor->sbus, integration_time, &sensor->param);
+		sensor->set_analog_gain(&sensor->sbus, again_reg, &sensor->param.sensor_ctx);
 
-		memcpy(&cmos->frame_update, frame_set, sizeof(frame_set));
+		isp->sensor.black_again_log2 = cmos->sensor_again_log2 >> 12;
+		isp->sensor.black_again_reg = again_reg;
+		sensor_update_black((int32_t *)&isp->sensor);
+
+		sensor->set_digital_gain(&sensor->sbus, dgain_reg, &sensor->param.sensor_ctx);
+		sensor->end_changes(&sensor->sbus, &sensor->param.sensor_ctx);
 	}
-
-	uint8_t stab_val = stab[0];	/* #620: OEM lbu 0(stab); the lift took the low byte of the address */
-	void *s2_3 = (char *)s1 + 0x34;
 
 	/*
-	 * #620: OEM 0x253d8..0x25400: with system item 0 set (== 1) the sensor
-	 * callbacks only run in mode 1; otherwise they are skipped (the lift
-	 * called them in every mode).
+	 * Anti-flicker frequency (item 52, Hz << 8) only while item 13 enables it.
+	 * Pointer-typed on purpose: GCC orders the compare operands by it, as in
+	 * the reference build (bit-exact).
 	 */
-	if (stab_val == 1 &&
-	    (uint32_t)(uint8_t)((char *)s1)[0x1524] != (uint32_t)stab_val)
-		goto skip_callbacks;
+	const void *freq = (const void *)(uintptr_t)(stab[52] << 8);
 
-	{
-		void (*cb_ac)(void *, void *) = *(void (**)(void *, void *))((char *)s1 + 0xac);
-		cb_ac(s2_3, (char *)s1 + 0x56);
-
-		void (*cb_a8)(void *, uint32_t, void *) = *(void (**)(void *, uint32_t, void *))((char *)s1 + 0xa8);
-		cb_a8(s2_3, (uint32_t)(uint16_t)var_58, (char *)s1 + 0x4c);
-
-		void (*cb_b4)(void *, int32_t, void *) = *(void (**)(void *, int32_t, void *))((char *)s1 + 0xb4);
-		cb_b4(s2_3, var_54, (char *)s1 + 0x56);
-
-		*(int32_t *)((uintptr_t)s1 + 0xf8) = cmos->sensor_again_log2 >> 0xc;
-		*(int32_t *)((char *)s1 + 0xf4) = var_54;
-
-		sensor_update_black((int32_t *)((char *)s1 + 0xc));
-
-		void (*cb_b8)(void *, int32_t, void *) = *(void (**)(void *, int32_t, void *))((char *)s1 + 0xb8);
-		cb_b8(s2_3, var_50, (char *)s1 + 0x56);
-
-		void (*cb_b0)(void *, void *) = *(void (**)(void *, void *))((char *)s1 + 0xb0);
-		cb_b0(s2_3, (char *)s1 + 0x56);
-	}
-
-skip_callbacks:
-	result = (uintptr_t)stab[52] << 8;
 	if (stab[13] == 0)
-		result = 0;
+		freq = NULL;
 
-	if (result != (uint32_t)(uint16_t)cmos->antiflicker_freq) {
-		cmos->antiflicker_freq = (uint16_t)result;
-		return apical_isp_raise_event(*(void **)arg1, 2);
+	if (freq != (const void *)(uintptr_t)cmos->antiflicker_freq) {
+		cmos->antiflicker_freq = (uintptr_t)freq;
+		return apical_isp_raise_event(cmos->hdr.isp, 2);
 	}
 
-	return result;
+	return (uintptr_t)freq;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000260d4 origin=model_output original=cmos_inttime_update */

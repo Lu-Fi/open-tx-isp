@@ -7,6 +7,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-14: T30 de-lift: 1508 lines of source-dead lifted code removed (openimp #539)
 
 - `tx_isp_t30_recovered.c`: the `#ifndef TX_ISP_T30_SHARED_*` blocks (lifted copies of the sinfo/subdev/math/frame/io code, replaced by the shared units) and the always-true `#ifdef` guards are resolved; `driver/t30/Kbuild` defines all six macros unconditionally. Bit-exact: `check-soc-wt.sh t30` 860 SAME, same function count; no behaviour change. 23 targeted T30 guards green.
+## 2026-12-15: T30 `cmos_fsm_process_interrupt` readable, bit-exact (openimp #539)
+
+- `driver/t30/tx_isp_t30_recovered.c`: the machine-lifted CMOS FSM interrupt handler (frame end: ISP digital gain, white-balance gains, exposure ratio; frame start: exposure set to the sensor) now uses `struct t20_isp_ctx` / `t20_fsm_cmos` / `t20_sensor_control` fields and named locals instead of raw offsets. No behaviour change.
+- Proof: object compare of the whole unit, 860 of 860 functions identical machine code (`check-soc-wt.sh t30`), same undefined symbols and section sizes. Guards `check_bigI_t30_1213` (8/8 mutants), `lifted_ptr_class_check`, `lifted_ptr_scale_check` and the T30 checks pass.
+- Four small forms are kept only because this compiler needs them for identical code (commented in the source): mode byte read through plain `char`, integer address arithmetic in the gain loop, a byte-offset loop for the black-level scaling, a pointer-typed anti-flicker temporary.
 
 ## 2026-12-14: T10/T20 day/night switch no longer allocates with IRQs off (openimp #1449)
 
