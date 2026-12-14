@@ -16,6 +16,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - The T33 interrupt handler scheduled `t33_stats_work` on every AWB / AE / AE-histogram interrupt: a bring-up summary for the proc file (#389) that read up to 32 x 32 AWB zones, 15 x 15 AE zones and the 256-bin histogram byte by byte through KSEG1 (uncached). The vendor tx-isp-t33.ko has no such pass (its `tisp_awb_interrupt_static` / `tisp_ae_interrupt_static` only read the buffer index and push the event); the summary only feeds `/proc/jz/isp/isp-m0`.
 - Fix: the interrupt latches the two buffer index registers (0x1608c / 0x1708c); the summary is computed on a proc read (`t33_stats_sample` from `t33_stats_show`). Proc line format unchanged; the frame counters now count proc samples. No ISP behaviour change; T32 objects unchanged (check-soc t32 all SAME).
 - Guard: `tests/check_t33_stats_perframe.sh` (`make t33_stats_perframe_check`): no stats work, the sampler only called from the proc show; fails on the old code and on a mutant that calls it from the IRQ. Device CPU proof on the T33L owed (DEVICE_PROOFS_OWED.md).
+## 2026-12-14: T33 bin switch keeps the LSC mirror / flip (openimp #1463)
+
+- Beyond vendor (user OK 2026-12-14): a day / night bin switch rebuilt the LSC tables unflipped (as the vendor `tisp_lsc_switch_para`) while the sensor stayed mirrored / flipped; `t33_sw_tone` now re-applies the orientation the old tables carried. `lsc_sw_keep=1` keeps the vendor behaviour. TMO needs no change (the switch does not rebuild its V table). Guard `make -C tests t33_lscsw_1463_check`. Host proof only (PRJ008 bypasses LSC).
+
 ## 2026-12-14: T30 de-lift: 1508 lines of source-dead lifted code removed (openimp #539)
 
 - `tx_isp_t30_recovered.c`: the `#ifndef TX_ISP_T30_SHARED_*` blocks (lifted copies of the sinfo/subdev/math/frame/io code, replaced by the shared units) and the always-true `#ifdef` guards are resolved; `driver/t30/Kbuild` defines all six macros unconditionally. Bit-exact: `check-soc-wt.sh t30` 860 SAME, same function count; no behaviour change. 23 targeted T30 guards green.
