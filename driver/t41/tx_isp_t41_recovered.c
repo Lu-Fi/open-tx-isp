@@ -20207,8 +20207,45 @@ frame_channel_release0x64:
     return 0;
 }
 
+/* Layout views for the fields of the channel / buffer descriptor touched by REQBUFS. */
+struct t41_reqbufs_channel {
+    uint8_t  pad_00[0x2c];
+    uint32_t queue_word;            /* +0x2c, queue object starts here */
+    uint8_t  pad_30[0x10];
+    uint32_t buffer_size;           /* +0x40 */
+    uint32_t word_44;               /* unknown */
+    uint32_t memory;                /* +0x48 */
+    uint32_t active_word;           /* +0x4c */
+    uint8_t  active_block[0x30];    /* +0x50 */
+    uint8_t  pad_80[0x98];
+    void    *buffers[64];           /* +0x118 */
+    uint32_t buffer_count;          /* +0x218 */
+    uint8_t  pad_21c[0x34];
+    uint8_t  flags;                 /* +0x250, bit0 set -> busy */
+    uint8_t  pad_251[3];
+    uint32_t pending_word;          /* +0x254 */
+    uint8_t  pending_block[0x30];   /* +0x258 */
+    uint8_t  pad_288[0x50];
+    void    *remote;                /* +0x2d8 */
+    uint32_t channel_id;            /* +0x2dc */
+};
+
+struct t41_reqbufs_buffer {
+    uint32_t index;                 /* +0x00 */
+    uint32_t queue_word;            /* +0x04 */
+    uint8_t  pad_08[0x28];
+    uint32_t memory;                /* +0x30 */
+    uint8_t  pad_34[8];
+    void    *reserved;              /* +0x3c */
+    uint32_t word_40;               /* unknown */
+    void    *queue;                 /* +0x44 */
+    uint32_t word_48;               /* +0x48 */
+};
+
+/* OEM: t41_frame_channel_reqbufs_clean */
 int t41_frame_channel_reqbufs_clean(void *channel, void __user *user_req)
 {
+    struct t41_reqbufs_channel *ch = channel;
     uint32_t req[TX_ISP_FRAME_REQUEST_WORD_COUNT_TOTAL];
     uint32_t requested;
     uint32_t old_count;
@@ -20221,28 +20258,27 @@ int t41_frame_channel_reqbufs_clean(void *channel, void __user *user_req)
         return -EINVAL;
     if (private_copy_from_user(req, user_req, sizeof(req)))
         return -EFAULT;
-    if (*(uint8_t *)((char *)channel + 0x250) & 1)
+    if (ch->flags & 1)
         return -EBUSY;
 
-    old_count = *(uint32_t *)((char *)channel + 0x218);
+    old_count = ch->buffer_count;
     if (!req[TX_ISP_FRAME_REQUEST_WORD_COUNT] || old_count ||
-        req[TX_ISP_FRAME_REQUEST_WORD_MEMORY] != *(uint32_t *)((char *)channel + 0x48)) {
-        __vb2_queue_free((char *)channel + 0x2c, old_count);
+        req[TX_ISP_FRAME_REQUEST_WORD_MEMORY] != ch->memory) {
+        __vb2_queue_free(&ch->queue_word, old_count);
         if (!req[TX_ISP_FRAME_REQUEST_WORD_COUNT]) {
             req[TX_ISP_FRAME_REQUEST_WORD_COUNT] = 0;
             return private_copy_to_user(user_req, req, sizeof(req)) ?
                 -EFAULT : 0;
         }
     }
-    if (req[TX_ISP_FRAME_REQUEST_WORD_MEMORY] != *(uint32_t *)((char *)channel + 0x48))
+    if (req[TX_ISP_FRAME_REQUEST_WORD_MEMORY] != ch->memory)
         return -EINVAL;
 
     requested = req[TX_ISP_FRAME_REQUEST_WORD_COUNT] > 64 ? 64 : req[TX_ISP_FRAME_REQUEST_WORD_COUNT];
-    buffer_size = *(uint32_t *)((char *)channel + 0x40);
+    buffer_size = ch->buffer_size;
     for (index = 0; index < requested; index++) {
-        char *buffer = private_kmalloc(buffer_size, 0x24000c0);
+        struct t41_reqbufs_buffer *buffer = private_kmalloc(buffer_size, 0x24000c0);
         void *reserved;
-        void **slot;
 
         if (!buffer)
             break;
@@ -20253,55 +20289,46 @@ int t41_frame_channel_reqbufs_clean(void *channel, void __user *user_req)
             break;
         }
         memset(reserved, 0, 12);
-        *(uint32_t *)(buffer + 0x00) = old_count + index;
-        *(uint32_t *)(buffer + 0x04) =
-            *(uint32_t *)((char *)channel + 0x2c);
-        *(uint32_t *)(buffer + 0x30) =
-            *(uint32_t *)((char *)channel + 0x48);
-        *(void **)(buffer + 0x3c) = reserved;
-        *(void **)(buffer + 0x44) = (char *)channel + 0x2c;
-        *(uint32_t *)(buffer + 0x48) = 0;
-        slot = (void **)((char *)channel + 0x118 +
-                         (old_count + index) * sizeof(void *));
-        *slot = buffer;
+        buffer->index = old_count + index;
+        buffer->queue_word = ch->queue_word;
+        buffer->memory = ch->memory;
+        buffer->reserved = reserved;
+        buffer->queue = &ch->queue_word;
+        buffer->word_48 = 0;
+        ch->buffers[old_count + index] = buffer;
         allocated++;
     }
     if (allocated != requested) {
         for (index = 0; index < allocated; index++) {
-            void **slot = (void **)((char *)channel + 0x118 +
-                                    (old_count + index) * sizeof(void *));
-            char *buffer = *slot;
+            struct t41_reqbufs_buffer *buffer = ch->buffers[old_count + index];
 
-            private_kfree(*(void **)(buffer + 0x3c));
+            private_kfree(buffer->reserved);
             private_kfree(buffer);
-            *slot = NULL;
+            ch->buffers[old_count + index] = NULL;
         }
         return -ENOMEM;
     }
 
-    *(uint32_t *)((char *)channel + 0x218) = old_count + allocated;
+    ch->buffer_count = old_count + allocated;
     req[TX_ISP_FRAME_REQUEST_WORD_COUNT] = allocated;
-    if (*(uint32_t *)((char *)channel + 0x2dc) == 0 && direct_mode)
+    if (ch->channel_id == 0 && direct_mode)
         g_banks_sum = allocated;
 
-    ret = tx_isp_send_event_to_remote(
-        *(void **)((char *)channel + 0x2d8), 0x03000009U, &allocated);
+    ret = tx_isp_send_event_to_remote(ch->remote, 0x03000009U, &allocated);
     if (ret && ret != -ENOIOCTLCMD)
         return ret;
-    ret = tx_isp_send_event_to_remote(
-        *(void **)((char *)channel + 0x2d8), 0x03000007U, &allocated);
+    ret = tx_isp_send_event_to_remote(ch->remote, 0x03000007U, &allocated);
     if (ret && ret != -ENOIOCTLCMD)
         return ret;
     if (private_copy_to_user(user_req, req, sizeof(req)))
         return -EFAULT;
 
-    *(uint32_t *)((char *)channel + 0x4c) =
-        *(uint32_t *)((char *)channel + 0x254);
-    memcpy((char *)channel + 0x50, (char *)channel + 0x258, 0x30);
+    ch->active_word = ch->pending_word;
+    memcpy(ch->active_block, ch->pending_block, 0x30);
     t41_note(
            "t41: reqbufs clean channel=%u count=%u "
            "type=%u memory=%u buffer_size=%u\n",
-           *(uint32_t *)((char *)channel + 0x2dc), allocated,
+           ch->channel_id, allocated,
            req[TX_ISP_FRAME_REQUEST_WORD_TYPE], req[TX_ISP_FRAME_REQUEST_WORD_MEMORY], buffer_size);
     return 0;
 }
@@ -20544,15 +20571,45 @@ int t41_frame_channel_qbuf_clean(void *channel, void __user *user_buf)
     return 0;
 }
 
+/* Channel fields touched by DQBUF; unnamed gaps are padding. */
+struct t41_dqbuf_chan {
+    uint8_t pad0[0x2c];
+    uint32_t type;                  /* +0x2c, compared with the user buffer type */
+    uint8_t pad1[0x14];
+    uint32_t frame_flags_src;       /* +0x44, input of the flags update */
+    uint8_t pad2[0x21c - 0x48];
+    struct list_head used;          /* +0x21c */
+    uint32_t used_count;            /* +0x224 */
+    struct list_head done;          /* +0x228 */
+    uint32_t done_lock;             /* +0x230 */
+    uint32_t done_count;            /* +0x234 */
+    uint8_t wait[0x250 - 0x238];    /* +0x238 wait_queue_head_t */
+    uint8_t stream_flags;           /* +0x250, bit 0 set while streaming */
+    uint8_t pad3[0x2dc - 0x251];
+    uint32_t word_2dc;              /* +0x2dc */
+    uint32_t used_lock;             /* +0x2e0 */
+};
+
+/* Frame buffer fields touched by DQBUF; the done node sits at +0x60. */
+struct t41_dqbuf_buf {
+    uint8_t pad0[0x3c];
+    uint32_t *reserved;             /* +0x3c */
+    uint32_t reserved_word;         /* +0x40 */
+    uint8_t pad1[4];
+    uint32_t state;                 /* +0x48 */
+    uint8_t pad2[0x58 - 0x4c];
+    struct list_head used_node;     /* +0x58 */
+    struct list_head done_node;     /* +0x60 */
+};
+
+/* OEM: t41_frame_channel_dqbuf_clean */
 int t41_frame_channel_dqbuf_clean(void *channel, void __user *user_buf)
 {
+    struct t41_dqbuf_chan *ch = channel;
+    struct t41_dqbuf_buf *buf;
+    struct list_head *node, *next, *prev;
     uint32_t vbuf[TX_ISP_FRAME_WORD_COUNT];
     uint32_t user_reserved2;
-    char *done_head;
-    char *node;
-    char *buffer;
-    char *next;
-    char *prev;
     unsigned long flags = 0;
     uint32_t state;
     int wait_ret;
@@ -20561,54 +20618,51 @@ int t41_frame_channel_dqbuf_clean(void *channel, void __user *user_buf)
         return -EINVAL;
     if (private_copy_from_user(vbuf, user_buf, sizeof(vbuf)))
         return -EFAULT;
-    if (vbuf[TX_ISP_FRAME_WORD_TYPE] != *(uint32_t *)((char *)channel + 0x2c))
+    if (vbuf[TX_ISP_FRAME_WORD_TYPE] != ch->type)
         return -EINVAL;
-    if (!(*(uint8_t *)((char *)channel + 0x250) & 1))
+    if (!(ch->stream_flags & 1))
         return -EINVAL;
 
-    done_head = (char *)channel + 0x228;
     /* Exact T41 and the working T40 queue both implement blocking DQBUF.
      * Raptor enters DQBUF roughly one frame period after STREAMON; returning
      * EAGAIN after a fixed 10 ms sleep races the first MSCA completion and
      * makes libimp permanently stop its frame-source worker. */
-    while (*(char **)done_head == done_head) {
-        if (!(*(uint8_t *)((char *)channel + 0x250) & 1))
+    while (ch->done.next == &ch->done) {
+        if (!(ch->stream_flags & 1))
             return -EINVAL;
         wait_ret = wait_event_interruptible(
-            *(wait_queue_head_t *)((char *)channel + 0x238),
-            *(char **)done_head != done_head ||
-            !(*(uint8_t *)((char *)channel + 0x250) & 1));
+            *(wait_queue_head_t *)ch->wait,
+            ch->done.next != &ch->done || !(ch->stream_flags & 1));
         if (wait_ret)
             return wait_ret;
     }
 
-    __private_spin_lock_irqsave(
-        (uint32_t)(uintptr_t)((char *)channel + 0x230),
-        (uintptr_t)&flags);
-    node = *(char **)done_head;
-    if (node == done_head) {
-        private_spin_unlock_irqrestore((char *)channel + 0x230, flags);
+    __private_spin_lock_irqsave((uint32_t)(uintptr_t)&ch->done_lock,
+                                (uintptr_t)&flags);
+    node = ch->done.next;
+    if (node == &ch->done) {
+        private_spin_unlock_irqrestore(&ch->done_lock, flags);
         return -EAGAIN;
     }
-    buffer = node - 0x60;
-    next = *(char **)node;
-    prev = *(char **)(node + 4);
-    *(char **)(next + 4) = prev;
-    *(char **)prev = next;
-    *(uintptr_t *)node = 0x100;
-    *(uintptr_t *)(node + 4) = 0x200;
-    if (*(uint32_t *)((char *)channel + 0x234))
-        (*(uint32_t *)((char *)channel + 0x234))--;
-    private_spin_unlock_irqrestore((char *)channel + 0x230, flags);
+    buf = container_of(node, struct t41_dqbuf_buf, done_node);
+    next = node->next;
+    prev = node->prev;
+    next->prev = prev;
+    prev->next = next;
+    node->next = (struct list_head *)0x100;
+    node->prev = (struct list_head *)0x200;
+    if (ch->done_count)
+        ch->done_count--;
+    private_spin_unlock_irqrestore(&ch->done_lock, flags);
 
-    if (!t41_kernel_data_ptr(buffer))
+    if (!t41_kernel_data_ptr(buf))
         return -EIO;
     user_reserved2 = vbuf[TX_ISP_FRAME_WORD_RESERVED2];
-    memcpy(vbuf, buffer, TX_ISP_FRAME_BUFFER_PREFIX_BYTES);
+    memcpy(vbuf, buf, TX_ISP_FRAME_BUFFER_PREFIX_BYTES);
     vbuf[TX_ISP_FRAME_WORD_RESERVED2] = user_reserved2;
-    vbuf[TX_ISP_FRAME_WORD_RESERVED] = *(uint32_t *)(buffer + 0x40);
+    vbuf[TX_ISP_FRAME_WORD_RESERVED] = buf->reserved_word;
     if (user_reserved2) {
-        uint32_t *reserved = *(uint32_t **)(buffer + 0x3c);
+        uint32_t *reserved = buf->reserved;
 
         if (!t41_kernel_data_ptr(reserved))
             return -EIO;
@@ -20617,80 +20671,105 @@ int t41_frame_channel_dqbuf_clean(void *channel, void __user *user_buf)
                                  reserved, 12))
             return -EFAULT;
     }
+    /* The shared helper preserves T41's state-specific flag policy. */
     TX_ISP_FRAME_FLAGS_T41_UPDATE(
         vbuf[TX_ISP_FRAME_WORD_FLAGS],
-        *(uint32_t *)((char *)channel + 0x44), state,
-        *(uint32_t *)(buffer + 0x48));
-    /* Keep this recovered source region at its original line count:
-     * downstream diagnostics embed __LINE__ values in module text. */
-    /* The shared helper preserves T41's state-specific flag policy. */
-    /* Queue ownership and buffer transitions remain local here. */
-    /* This final padding line protects the binary layout contract. */
+        ch->frame_flags_src, state,
+        buf->state);
 
-    *(uint32_t *)(buffer + 0x48) = 0;
-    if (*(uint32_t *)((char *)channel + 0x2dc) == 0 && direct_mode) {
-        void **tail;
+    buf->state = 0;
+    if (ch->word_2dc == 0 && direct_mode) {
+        struct list_head *tail;
 
-        __private_spin_lock_irqsave(
-            (uint32_t)(uintptr_t)((char *)channel + 0x2e0),
-            (uintptr_t)&flags);
-        *(uint32_t *)(buffer + 0x48) = 3;
-        tail = *(void ***)((char *)channel + 0x220);
-        *(void **)((char *)channel + 0x220) = buffer + 0x58;
-        *(void **)(buffer + 0x58) = (char *)channel + 0x21c;
-        *(void ***)(buffer + 0x5c) = tail;
-        *tail = buffer + 0x58;
-        (*(uint32_t *)((char *)channel + 0x224))++;
-        private_spin_unlock_irqrestore((char *)channel + 0x2e0, flags);
+        __private_spin_lock_irqsave((uint32_t)(uintptr_t)&ch->used_lock,
+                                    (uintptr_t)&flags);
+        buf->state = 3;
+        tail = ch->used.prev;
+        ch->used.prev = &buf->used_node;
+        buf->used_node.next = &ch->used;
+        buf->used_node.prev = tail;
+        tail->next = &buf->used_node;
+        ch->used_count++;
+        private_spin_unlock_irqrestore(&ch->used_lock, flags);
     }
 
     return private_copy_to_user(user_buf, vbuf, sizeof(vbuf)) ?
         -EFAULT : 0;
 }
 
+struct t41_streamon_node {
+    struct t41_streamon_node *next;
+    struct t41_streamon_node *prev;
+};
+
+/* Buffer view: state at +0x48, list node at +0x58. */
+struct t41_streamon_buf {
+    char pad0[0x48];
+    uint32_t state;
+    char pad1[0xc];
+    struct t41_streamon_node node;
+};
+
+/* Channel view: only the fields used by stream-on. */
+struct t41_streamon_chan {
+    char pad0[0x2c];
+    uint32_t queue_type;                /* +0x2c, also start of the vb2 queue */
+    char pad1[0x218 - 0x30];
+    uint32_t allocated;                 /* +0x218 */
+    struct t41_streamon_node head;      /* +0x21c */
+    uint32_t queued;                    /* +0x224 */
+    char pad2[0x250 - 0x228];
+    uint8_t flags;                      /* +0x250, bit 0 = streaming */
+    char pad3[0x2d8 - 0x251];
+    void *remote;                       /* +0x2d8 */
+    uint32_t id;                        /* +0x2dc */
+    char pad4[0x2f4 - 0x2e0];
+    uint32_t state;                     /* +0x2f4 */
+};
+
+/* OEM: t41_frame_channel_streamon_clean */
 int t41_frame_channel_streamon_clean(void *channel, void __user *user_type)
 {
+    struct t41_streamon_chan *ch = channel;
+    struct t41_streamon_node *node;
     uint32_t type;
-    char *node;
     unsigned int iteration = 0;
     int ret;
 
     if (!t41_kernel_data_ptr(channel) || !user_type)
         return -EINVAL;
-    if (*(uint32_t *)((char *)channel + 0x2f4) != 3)
+    if (ch->state != 3)
         return -EINVAL;
     if (private_copy_from_user(&type, user_type, sizeof(type)))
         return -EFAULT;
-    if (type != *(uint32_t *)((char *)channel + 0x2c))
+    if (type != ch->queue_type)
         return -EINVAL;
-    if (*(uint8_t *)((char *)channel + 0x250) & 1)
+    if (ch->flags & 1)
         return -EBUSY;
 
-    if (*(uint32_t *)((char *)channel + 0x2dc) < 31)
-        t41_late_link_replay_mask &=
-            ~(1U << *(uint32_t *)((char *)channel + 0x2dc));
+    if (ch->id < 31)
+        t41_late_link_replay_mask &= ~(1U << ch->id);
 
-    node = *(char **)((char *)channel + 0x21c);
+    node = ch->head.next;
     t41_note(
            "t41: streamon begin channel=%p id=%u "
            "head=%p first=%p queued=%u allocated=%u remote=%p\n",
-           channel, *(uint32_t *)((char *)channel + 0x2dc),
-           (char *)channel + 0x21c, node,
-           *(uint32_t *)((char *)channel + 0x224),
-           *(uint32_t *)((char *)channel + 0x218),
-           *(void **)((char *)channel + 0x2d8));
-    while (node != (char *)channel + 0x21c) {
-        char *buffer = node - 0x58;
+           channel, ch->id, &ch->head, node,
+           ch->queued, ch->allocated, ch->remote);
+    while (node != &ch->head) {
+        struct t41_streamon_buf *buffer =
+            (struct t41_streamon_buf *)((char *)node -
+                                        offsetof(struct t41_streamon_buf, node));
 
         t41_note(
                "t41: streamon enqueue iteration=%u "
                "node=%p buffer=%p next=%p state=%u\n",
-               iteration, node, buffer, *(void **)(buffer + 0x58),
-               *(uint32_t *)(buffer + 0x48));
+               iteration, node, buffer, buffer->node.next,
+               buffer->state);
         ret = __enqueue_in_driver((uintptr_t)buffer);
         if (ret)
             return ret;
-        node = *(char **)(buffer + 0x58);
+        node = buffer->node.next;
         iteration++;
     }
     t41_note(
@@ -20698,27 +20777,23 @@ int t41_frame_channel_streamon_clean(void *channel, void __user *user_type)
            iteration);
     t41_note(
            "t41: streamon remote event begin remote=%p\n",
-           *(void **)((char *)channel + 0x2d8));
+           ch->remote);
     ret = tx_isp_send_event_to_remote(
-        *(void **)((char *)channel + 0x2d8), TX_ISP_FRAME_EVENT_STREAM_ON, NULL);
+        ch->remote, TX_ISP_FRAME_EVENT_STREAM_ON, NULL);
     t41_note(
            "t41: streamon remote event returned ret=%d\n",
            ret);
     if (ret && ret != -ENOIOCTLCMD) {
-        __vb2_queue_cancel((char *)channel + 0x2c);
+        __vb2_queue_cancel((void *)&ch->queue_type);
         return ret;
     }
-    *(uint8_t *)((char *)channel + 0x250) |= 1;
-    *(uint32_t *)((char *)channel + 0x2f4) = 4;
-    if (*(uint32_t *)((char *)channel + 0x2dc) < 31 &&
-        t41_deferred_video_link < 0)
-        t41_late_link_replay_mask |=
-            1U << *(uint32_t *)((char *)channel + 0x2dc);
+    ch->flags |= 1;
+    ch->state = 4;
+    if (ch->id < 31 && t41_deferred_video_link < 0)
+        t41_late_link_replay_mask |= 1U << ch->id;
     t41_note(
            "t41: streamon clean channel=%u buffers=%u replay-mask=%#x\n",
-           *(uint32_t *)((char *)channel + 0x2dc),
-           *(uint32_t *)((char *)channel + 0x218),
-           t41_late_link_replay_mask);
+           ch->id, ch->allocated, t41_late_link_replay_mask);
 
     /* Raptor asks for the ISP->FrameSource graph before it creates and
      * enables frame-channel 0.  Connecting it at that earlier point makes
@@ -20728,8 +20803,7 @@ int t41_frame_channel_streamon_clean(void *channel, void __user *user_type)
      * Connect now, but deliberately do not replay the stream event here: the
      * first state-3 worker QBUF will seed the complete address ring and start
      * producers after the encoder receive loop is active. */
-    if (*(uint32_t *)((char *)channel + 0x2dc) == 0 &&
-        t41_deferred_video_link >= 0) {
+    if (ch->id == 0 && t41_deferred_video_link >= 0) {
         int link_ret = t41_setup_video_link_graph(
             t41_video_stream_owner,
             (unsigned int)t41_deferred_video_link);
@@ -55891,102 +55965,69 @@ tisp_msca_set_mask0x54:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000062ce4 origin=fragment_seed original=tisp_msca_cfg_shd_ram */
-int32_t tisp_msca_cfg_shd_ram(uint32_t arg1, uintptr_t arg2, uint32_t arg3)
+/* flag words of the config block read by tisp_msca_cfg_shd_ram(); the other bytes are unknown */
+struct msca_shd_cfg_view {
+    uint8_t unknown0[0xa54];
+    uint32_t osd_flag;   /* +0xa54: nonzero -> tisp_msca_set_osd() */
+    uint32_t mask_flag;  /* +0xa58: nonzero -> tisp_msca_set_mask() */
+    uint32_t line_flag;  /* +0xa5c: nonzero -> tisp_msca_set_line() */
+};
+
+/* Register accessors are called through these casted types: the direct calls change the
+ * register allocation and break the bit-exact match. */
+typedef uintptr_t (*msca_reg_read_fn)(uintptr_t reg);
+typedef uintptr_t (*msca_reg_write_fn)(uintptr_t reg, uintptr_t value);
+
+/* OEM: tisp_msca_cfg_shd_ram */
+int32_t tisp_msca_cfg_shd_ram(uint32_t chan, uintptr_t cfg_addr, uint32_t arg3)
 {
-    int16_t var_1c = 0;
-    uint32_t *var_20 = 0;
-    uint32_t *s0;
-    uint32_t *s1;
-    uint32_t *s2;
-    uint32_t s3;
-    uint32_t *s4;
+    const struct msca_shd_cfg_view *cfg = (const struct msca_shd_cfg_view *)cfg_addr;
+    int16_t ram_pos = 0;
+    unsigned long flags = 0;
+    uintptr_t lock;
+    uint32_t last_ret;
 
-    /* Prologue: save registers, setup stack */
-    s2 = 0xf8100;
-    s4 = arg1;
-    s1 = arg2;
-    s3 = arg3;
-    var_20 = 0;
-    var_1c = 0;
-
-    /* system_reg_read(0xf8100) */
-    s0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_read)(0xf8100);
-
-    /* Check if bit 2 is set */
-    if (((uintptr_t)s0 & 2) != 0) {
-        /* Error: SHD dma is busy */
-        isp_printf(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n", s3);
+    if ((((msca_reg_read_fn)(uintptr_t)system_reg_read)(0xf8100) & 2) != 0) {
+        isp_printf(1, "[Tzn Msca Err] : SHD dma is busy, write reg value is err\n", arg3);
         return -1;
     }
 
-    /* __private_spin_lock_irqsave(&msca_slock + (arg1 << 2), &var_20) */
-    s0 = (uintptr_t)&msca_slock + ((uintptr_t)s4 << 2);
-    __private_spin_lock_irqsave(s0, &var_20);
+    lock = (uintptr_t)&msca_slock + ((uintptr_t)chan << 2);
+    __private_spin_lock_irqsave(lock, (uintptr_t)&flags);
 
-    /* system_reg_write(0xf8000, 0x101) */
-    s2 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(0xf8000, 0x101);
+    ((msca_reg_write_fn)(uintptr_t)system_reg_write)(0xf8000, 0x101);
 
-    /* Check if (arg3 | 0x25) == 0 */
-    if ((s3 | 0x25) == 0) {
-        goto label_62e40;
+    last_ret = (uint32_t)tisp_msca_ch_curve_write(chan, (uintptr_t)&ram_pos);
+
+    if (cfg->osd_flag != 0) {
+        if ((uint16_t)ram_pos >= 0x201)
+            isp_printf(1, "[Tzn Msca Err] : The SHD RAM space is insufficient\n", last_ret);
+        else
+            last_ret = tisp_msca_set_osd((uintptr_t)&ram_pos, cfg_addr + 0x1cc0);
     }
 
-    /* Check if var_1c < 0x201 (513) */
-    if ((uint16_t)var_1c < 0x201) {
-        s2 = tisp_msca_ch_curve_write(s4, &var_1c);
+    if (cfg->mask_flag != 0) {
+        if ((uint16_t)ram_pos >= 0x201)
+            isp_printf(1, "[Tzn Msca Err] : The SHD RAM space is insufficient\n", last_ret);
+        else
+            last_ret = tisp_msca_set_mask((uintptr_t)&ram_pos, cfg_addr + 0x1cc0);
     }
 
-label_62e40:
-    /* Check if *(arg2 + 0xa54) == 0 */
-    if (*(uint32_t *)((char *)s1 + 0xa54) == 0) {
-        goto label_62e6c;
-    }
-
-    /* Check if var_1c >= 0x201 */
-    if ((uint16_t)var_1c >= 0x201) {
-        isp_printf(1, "[Tzn Msca Err] : The SHD RAM space is insufficient\n", s2);
+    if (cfg->line_flag != 0) {
+        if ((uint16_t)ram_pos >= 0x201)
+            isp_printf(1, "[Tzn Msca Err] : The SHD RAM space is insufficient\n", last_ret);
+        else
+            tisp_msca_set_line((uintptr_t)&ram_pos, cfg_addr + 0x1cc0);
     } else {
-        s2 = tisp_msca_set_osd(&var_1c, s1 + 0x730);
+        isp_printf(1, "[Tzn Msca Err] : The SHD RAM space is insufficient\n", last_ret);
     }
 
-label_62e6c:
-    /* Check if *(arg2 + 0xa58) == 0 */
-    if (*(uint32_t *)((char *)s1 + 0xa58) == 0) {
-        goto label_62e98;
-    }
+    ((msca_reg_write_fn)(uintptr_t)system_reg_write)(0xf8000, 0x1010102);
 
-    /* Check if var_1c >= 0x201 */
-    if ((uint16_t)var_1c >= 0x201) {
-        isp_printf(1, "[Tzn Msca Err] : The SHD RAM space is insufficient\n", s2);
-    } else {
-        s2 = tisp_msca_set_mask(&var_1c, s1 + 0x730);
-    }
+    if ((uint16_t)ram_pos >= 2)
+        ((msca_reg_write_fn)(uintptr_t)system_reg_write)(0xf8100, (((uintptr_t)ram_pos - 1) << 4) | 1);
 
-label_62e98:
-    /* Check if *(arg2 + 0xa5c) != 0 */
-    if (*(uint32_t *)((char *)s1 + 0xa5c) != 0) {
-        /* Check if var_1c >= 0x201 */
-        if ((uint16_t)var_1c >= 0x201) {
-            isp_printf(1, "[Tzn Msca Err] : The SHD RAM space is insufficient\n", s2);
-        } else {
-            tisp_msca_set_line(&var_1c, s1 + 0x730);
-        }
-    } else {
-        isp_printf(1, "[Tzn Msca Err] : The SHD RAM space is insufficient\n", s2);
-    }
-
-    /* system_reg_write(0xf8000, 0x1010102) */
-    s1 = (uint32_t *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(0xf8000, 0x1010102);
-
-    /* Check if var_1c >= 2 */
-    if ((uint16_t)var_1c >= 2) {
-        /* system_reg_write(0xf8100, (var_1c - 1) << 4 | 1) */
-        s2 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(0xf8100, ((uintptr_t)var_1c - 1) << 4 | 1);
-    }
-
-    /* private_spin_unlock_irqrestore(&msca_slock + (arg1 << 2), var_20) */
-    private_spin_unlock_irqrestore((void *)s0, (unsigned long)var_20);
+    private_spin_unlock_irqrestore((void *)lock, flags);
 
     return 0;
 }
