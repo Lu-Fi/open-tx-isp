@@ -23,6 +23,16 @@ chk $T23 'static unsigned int t23_gamma_ev_str\[TX_ISP_GAMMA_PLUS_KNOTS\] OIMP_G
 chk driver/t23/tx_isp_t23_ae_oem_glue.inc '	t23_gamma_plus_ev(q10, hi);'
 chk driver/t23/tx_isp_t23_tuning_ext.inc '	tx_isp_gamma_plus_fix(&t23_gamma_plus_st);'
 chk $T23 'pl = tx_isp_gamma_plus_lut(&t23_gamma_plus_st, (const void \*)lut, 0, lut == tiziano_gamma_lut, plus);'
+# T23: the hook sits in the live t23x_gamma, after the curve was validated (an invalid curve must not stop the law) and
+# before the curve is stored / programmed, exactly once
+EXT=$R/driver/t23/tx_isp_t23_tuning_ext.inc; [ -n "$GP_EXT" ] && EXT=$GP_EXT
+awk '/^static long t23x_gamma\(bool get/ { f = 1 } f { print } f && /^}/ { exit }' "$EXT" > /tmp/gp1163.$$
+a=$(grep -n 't23x_gamma_valid(lut)' /tmp/gp1163.$$ | head -1 | cut -d: -f1)
+b=$(grep -n 'tx_isp_gamma_plus_fix(&t23_gamma_plus_st)' /tmp/gp1163.$$ | head -1 | cut -d: -f1)
+c=$(grep -n 't23x_tparams_put(T23X_TP_GAMMA' /tmp/gp1163.$$ | head -1 | cut -d: -f1)
+n=$(grep -c 'tx_isp_gamma_plus_fix' /tmp/gp1163.$$); rm -f /tmp/gp1163.$$
+{ [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ "$n" = 1 ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ]; } ||
+	{ echo "FAIL t23x_gamma: gamma_plus_fix not exactly once between the curve check and the store (#1163)"; fail=1; }
 # the core must build warning-free on its own
 gcc -O1 -Wall -Wextra -Werror -fsyntax-only -x c "$R/$H" || fail=1
 [ $fail = 0 ] && echo "check_gamma_plus_1163: PASS" || { echo "check_gamma_plus_1163: FAIL"; exit 1; }

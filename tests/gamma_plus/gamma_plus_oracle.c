@@ -121,6 +121,22 @@ int main(void)
 		{ unsigned int b = st.bad, c = st.cur;
 		  CHECK(!tx_isp_gamma_plus_ev(&st, kk, ss, 1, 0) && st.bad == b + 1 && st.cur == c, "bad knots"); }
 	}
+	/* openimp #1163: user curve written while the law never ran (default strengths): nothing visible changes, the LUT
+	 * stays the user curve, the all-255 law still writes nothing */
+	{
+		struct tx_isp_gamma_plus st0;
+		unsigned int kk[10], sd[10];
+		for (i = 0; i < 10; ++i) { kk[i] = 1000u * (i + 1); sd[i] = 255; }
+		memset(&st0, 0, sizeof(st0));
+		for (i = 0; i < 129; ++i) c16[i] = (unsigned short)(i * 31);
+		CHECK(!tx_isp_gamma_plus_lut(&st0, c16, 0, 1, oup), "never-run LUT before fix");
+		tx_isp_gamma_plus_fix(&st0);
+		CHECK(!tx_isp_gamma_plus_lut(&st0, c16, 0, 1, oup), "never-run LUT after fix");
+		CHECK(!tx_isp_gamma_plus_ev(&st0, kk, sd, 5000u << 10, 0), "never-run ev wrote after fix");
+		CHECK(st0.fixed == 1 && st0.cur == 255 && st0.stops == 1, "never-run fix state");
+		tx_isp_gamma_plus_fix(&st0);
+		CHECK(st0.stops == 1, "stop counted twice");
+	}
 	printf("gamma_plus_oracle: %u cases, %d mismatches: %s\n", cases, fails, fails ? "FAIL" : "PASS");
 	return fails != 0;
 }
