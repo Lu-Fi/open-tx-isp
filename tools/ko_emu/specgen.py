@@ -548,7 +548,7 @@ def def_range(lines, func, hint=0):
     line made the old search take the prototype, and the mutants landed in whatever function followed it)."""
     rx = re.compile(r'^[A-Za-z_][^;{}()=]*\b%s\s*\(' % re.escape(func)); found = []
     for i, l in enumerate(lines):
-        if not rx.match(l):
+        if func not in l or not rx.match(l):      # (the name test first: 900 functions x 5000 lines, openimp #1452)
             continue
         tail = ' '.join(lines[i:i + 12]); k = tail.index('(', rx.match(l).end() - 1); depth = 0
         for q in range(k, len(tail)):
