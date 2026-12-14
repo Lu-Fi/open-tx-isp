@@ -154,27 +154,67 @@ static inline void t33_ccm_ks(u32 a, u32 b, u32 *val, u32 *shift)
 	*shift = (u32)(r >> 8) & 0xff;
 }
 
+/*
+ * Block words of t33_ccm_calc (u32 words of the 0x290-byte state): the
+ * matrix copy t33_ccm_ct fills at MATRIX_COPY and the four EV table groups
+ * at EV0_TABLE .. EV3_TABLE (12 words then 8 + 8 + 8) are copied into the
+ * calc words t33_ccm_store reads: the two CCM enables, the EV enables, the
+ * 3x3 matrix, the EV0 table and, for EV1 .. EV3, the four in / four out
+ * words and the three slope values / shifts t33_ccm_ks computes.
+ */
+enum {
+	T33_CCM_V_MATRIX_COPY	= 0x68,	/* 9 words (0x68 .. 0x70) */
+	T33_CCM_V_EV0_TABLE	= 0x72,	/* 12 words (0x72 .. 0x7d) */
+	T33_CCM_V_EV1_TABLE	= 0x7f,	/* 8 words: 4 in, 4 out (0x7f .. 0x86) */
+	T33_CCM_V_EV2_TABLE	= 0x88,	/* 8 words: 4 in, 4 out (0x88 .. 0x8f) */
+	T33_CCM_V_EV3_TABLE	= 0x91,	/* 8 words: 4 in, 4 out (0x91 .. 0x98) */
+	T33_CCM_V_CALC_EN0	= 6,	/* EN0 copy (list word 8 bit 16) */
+	T33_CCM_V_CALC_EN1	= 7,	/* EN1 copy (list word 8 bit 20) */
+	T33_CCM_V_CALC_MATRIX	= 0x11,	/* 9 matrix words (list words 3 .. 7) */
+	T33_CCM_V_CALC_EV0_EN	= 0x1a,	/* EV0 enable copy (list word 8 bit 24) */
+	T33_CCM_V_CALC_EV0	= 0x1b,	/* 12 EV0 words (list words 9 .. 11, 0x12, 0x13) */
+	T33_CCM_V_CALC_EV1_EN	= 0x27,	/* EV1 enable copy (list word 0xd bit 8) */
+	T33_CCM_V_CALC_EV1	= 0x28,	/* 8 EV1 words: 4 in, 4 out */
+	T33_CCM_V_CALC_EV1_VAL	= 0x30,	/* 3 slope values (list word 0xf) */
+	T33_CCM_V_CALC_EV1_SH	= 0x33,	/* 3 slope shifts (list word 0x23) */
+	T33_CCM_V_CALC_EV2_EN	= 0x36,	/* EV2 enable copy (list word 0xd bit 0) */
+	T33_CCM_V_CALC_EV2	= 0x37,	/* 8 EV2 words: 4 in, 4 out */
+	T33_CCM_V_CALC_EV2_VAL	= 0x3f,	/* 3 slope values (list word 0x11) */
+	T33_CCM_V_CALC_EV2_SH	= 0x42,	/* 3 slope shifts (list word 0x24) */
+	T33_CCM_V_CALC_EV3_EN	= 0x45,	/* EV3 enable copy (list word 0xd bit 4) */
+	T33_CCM_V_CALC_EV3	= 0x46,	/* 8 EV3 words: 4 in, 4 out */
+	T33_CCM_V_CALC_EV3_VAL	= 0x4e,	/* 3 slope values (list word 0x10) */
+	T33_CCM_V_CALC_EV3_SH	= 0x51,	/* 3 slope shifts (list word 0x22) */
+};
+
 /* tisp_ccm_calc_para_refresh */
 static inline void t33_ccm_calc(u32 *v)
 {
 	/* { first in, first out, value word, shift word } of the three slope sets */
-	static const u8 ks[3][4] = { { 0x28, 0x2c, 0x30, 0x33 }, { 0x37, 0x3b, 0x3f, 0x42 }, { 0x46, 0x4a, 0x4e, 0x51 } };
+	static const u8 ks[3][4] = {
+		{ T33_CCM_V_CALC_EV1, T33_CCM_V_CALC_EV1 + 4,
+		  T33_CCM_V_CALC_EV1_VAL, T33_CCM_V_CALC_EV1_SH },
+		{ T33_CCM_V_CALC_EV2, T33_CCM_V_CALC_EV2 + 4,
+		  T33_CCM_V_CALC_EV2_VAL, T33_CCM_V_CALC_EV2_SH },
+		{ T33_CCM_V_CALC_EV3, T33_CCM_V_CALC_EV3 + 4,
+		  T33_CCM_V_CALC_EV3_VAL, T33_CCM_V_CALC_EV3_SH },
+	};
 	unsigned int k, j;
 
-	v[6] = v[0x5d];
-	v[7] = v[0x5e];
+	v[T33_CCM_V_CALC_EN0] = v[T33_CCM_V_EN0];
+	v[T33_CCM_V_CALC_EN1] = v[T33_CCM_V_EN1];
 	for (k = 0; k < 9; k++)
-		v[0x11 + k] = v[0x68 + k];
-	v[0x1a] = v[0x71];
-	v[0x27] = v[0x7e];
-	v[0x36] = v[0x87];
-	v[0x45] = v[0x90];
+		v[T33_CCM_V_CALC_MATRIX + k] = v[T33_CCM_V_MATRIX_COPY + k];
+	v[T33_CCM_V_CALC_EV0_EN] = v[T33_CCM_V_EV0_EN];
+	v[T33_CCM_V_CALC_EV1_EN] = v[T33_CCM_V_EV1_EN];
+	v[T33_CCM_V_CALC_EV2_EN] = v[T33_CCM_V_EV2_EN];
+	v[T33_CCM_V_CALC_EV3_EN] = v[T33_CCM_V_EV3_EN];
 	for (k = 0; k < 12; k++)
-		v[0x1b + k] = v[0x72 + k];
+		v[T33_CCM_V_CALC_EV0 + k] = v[T33_CCM_V_EV0_TABLE + k];
 	for (k = 0; k < 8; k++) {
-		v[0x28 + k] = v[0x7f + k];
-		v[0x37 + k] = v[0x88 + k];
-		v[0x46 + k] = v[0x91 + k];
+		v[T33_CCM_V_CALC_EV1 + k] = v[T33_CCM_V_EV1_TABLE + k];
+		v[T33_CCM_V_CALC_EV2 + k] = v[T33_CCM_V_EV2_TABLE + k];
+		v[T33_CCM_V_CALC_EV3 + k] = v[T33_CCM_V_EV3_TABLE + k];
 	}
 	for (j = 0; j < 3; j++)
 		for (k = 0; k < 3; k++) {
@@ -196,43 +236,109 @@ static inline void t33_ccm_para(u32 *v, const u8 *sec)
 	t33_ccm_calc(v);
 }
 
-#define T33_CCM_P10(a, b)	((v[a] & 0x3ff) << 4 | (v[b] & 0x3ff) << 16)
-#define T33_CCM_B3(a, b, c)	((v[a] & 0xff) << 8 | (v[b] & 0xff) << 16 | (v[c] & 0xff))
-#define T33_CCM_S3(a, b, c)	((v[a] & 0xf) << 4 | (v[b] & 0xf) << 8 | (v[c] & 0xf))
+#define T33_CCM_PAIR10(a, b)		((v[a] & 0x3ff) << 4 | (v[b] & 0x3ff) << 16)
+#define T33_CCM_PACK_BYTES(a, b, c)	((v[a] & 0xff) << 8 | (v[b] & 0xff) << 16 | (v[c] & 0xff))
+#define T33_CCM_PACK_SHIFTS(a, b, c)	((v[a] & 0xf) << 4 | (v[b] & 0xf) << 8 | (v[c] & 0xf))
 
-/* tisp_ccm_write_reg(0): list stores (slots of t33_ccm_tmpl) */
+/*
+ * List 10 slots t33_ccm_store fills (slot s is list word s + 1 in the
+ * t33_ccm_tmpl layout): the 0x09010 update value, the 0x09040 block (the
+ * 3x3 matrix, the enable bits and the six low EV0 words), the 0x09084 EV
+ * enables, the 0x0907c slopes / EV0 tails, the 0x09088 EV in / out pairs
+ * (in this list order) and the 0x090b4 shifts.
+ */
+enum {
+	T33_CCM_L_UPDATE	= 1,	/* 0x09010 value */
+	T33_CCM_L_MATRIX	= 3,	/* five 14 bit pairs: matrix words 0-1 .. 6-7 */
+	T33_CCM_L_MATRIX_W8	= 7,	/* last matrix word */
+	T33_CCM_L_ENABLES	= 8,	/* EN0 bit 16, EN1 bit 20, EV0_EN bit 24 */
+	T33_CCM_L_EV0_PAIRS	= 9,	/* three 14 bit pairs: EV0 words 0-1 .. 4-5 */
+	T33_CCM_L_EV_ENABLES	= 0xd,	/* EV2 bit 0, EV3 bit 4, EV1 bit 8 */
+	T33_CCM_L_EV1_SLOPE	= 0xf,	/* EV1 slope values as bytes */
+	T33_CCM_L_EV3_SLOPE	= 0x10,	/* EV3 slope values as bytes */
+	T33_CCM_L_EV2_SLOPE	= 0x11,	/* EV2 slope values as bytes */
+	T33_CCM_L_EV0_TAIL0	= 0x12,	/* EV0 words 6-8 as bytes */
+	T33_CCM_L_EV0_TAIL1	= 0x13,	/* EV0 words 9-11 as bytes */
+	T33_CCM_L_EV2_IN23	= 0x15,	/* EV2 in words 2-3 as a 10 bit pair */
+	T33_CCM_L_EV2_OUT01	= 0x16,	/* EV2 out words 0-1 */
+	T33_CCM_L_EV2_OUT23	= 0x17,	/* EV2 out words 2-3 */
+	T33_CCM_L_EV2_IN01	= 0x18,	/* EV2 in words 0-1 */
+	T33_CCM_L_EV3_IN01	= 0x19,	/* EV3 in words 0-1 */
+	T33_CCM_L_EV3_IN23	= 0x1a,	/* EV3 in words 2-3 */
+	T33_CCM_L_EV3_OUT01	= 0x1b,	/* EV3 out words 0-1 */
+	T33_CCM_L_EV3_OUT23	= 0x1c,	/* EV3 out words 2-3 */
+	T33_CCM_L_EV1_IN23	= 0x1d,	/* EV1 in words 2-3 */
+	T33_CCM_L_EV1_OUT01	= 0x1e,	/* EV1 out words 0-1 */
+	T33_CCM_L_EV1_OUT23	= 0x1f,	/* EV1 out words 2-3 */
+	T33_CCM_L_EV1_IN01	= 0x20,	/* EV1 in words 0-1 */
+	T33_CCM_L_EV3_SH	= 0x22,	/* EV3 three 4 bit shifts */
+	T33_CCM_L_EV1_SH	= 0x23,	/* EV1 three 4 bit shifts */
+	T33_CCM_L_EV2_SH	= 0x24,	/* EV2 three 4 bit shifts */
+};
+
+/*
+ * tisp_ccm_write_reg(0): fill the list 10 slots of t33_ccm_tmpl from the
+ * calc block words: the 3x3 matrix, the enable word, the EV0 table, the EV
+ * tables and the slope value / shift words of EV1 .. EV3, then the update
+ * value.  EV table words 0 .. 3 are the four in knots, 4 .. 7 the four out
+ * knots (the 10 bit pairs below are packed in the order the list expects).
+ */
 static inline void t33_ccm_store(const u32 *v, u32 *l)
 {
 	unsigned int k;
 
 	for (k = 0; k < 4; k++)
-		T33_SW(l, 3 + k, (v[0x12 + 2 * k] & 0x3fff) << 16 | (v[0x11 + 2 * k] & 0x3fff));
-	T33_SW(l, 7, v[0x19] & 0x3fff);
+		T33_SW(l, T33_CCM_L_MATRIX + k,
+		       (v[T33_CCM_V_CALC_MATRIX + 2 * k + 1] & 0x3fff) << 16 |
+		       (v[T33_CCM_V_CALC_MATRIX + 2 * k] & 0x3fff));
+	T33_SW(l, T33_CCM_L_MATRIX_W8, v[T33_CCM_V_CALC_MATRIX + 8] & 0x3fff);
 	for (k = 0; k < 3; k++)
-		T33_SW(l, 9 + k, (v[0x1c + 2 * k] & 0x3fff) << 16 | (v[0x1b + 2 * k] & 0x3fff));
-	T33_SW(l, 0xf, T33_CCM_B3(0x31, 0x32, 0x30));
-	T33_SW(l, 0x10, T33_CCM_B3(0x4f, 0x50, 0x4e));
-	T33_SW(l, 0x11, T33_CCM_B3(0x40, 0x41, 0x3f));
-	T33_SW(l, 0x12, T33_CCM_B3(0x22, 0x23, 0x21));
-	T33_SW(l, 0x13, T33_CCM_B3(0x25, 0x26, 0x24));
-	T33_SW(l, 0xd, (v[0x45] & 1) << 4 | (v[0x27] & 1) << 8 | (v[0x36] & 1));
-	T33_SW(l, 0x15, T33_CCM_P10(0x39, 0x3a));
-	T33_SW(l, 0x16, T33_CCM_P10(0x3b, 0x3c));
-	T33_SW(l, 0x17, T33_CCM_P10(0x3d, 0x3e));
-	T33_SW(l, 0x18, T33_CCM_P10(0x37, 0x38));
-	T33_SW(l, 0x19, T33_CCM_P10(0x46, 0x47));
-	T33_SW(l, 0x1a, T33_CCM_P10(0x48, 0x49));
-	T33_SW(l, 0x1b, T33_CCM_P10(0x4a, 0x4b));
-	T33_SW(l, 0x1c, T33_CCM_P10(0x4c, 0x4d));
-	T33_SW(l, 0x1d, T33_CCM_P10(0x2a, 0x2b));
-	T33_SW(l, 0x1e, T33_CCM_P10(0x2c, 0x2d));
-	T33_SW(l, 0x1f, T33_CCM_P10(0x2e, 0x2f));
-	T33_SW(l, 0x20, T33_CCM_P10(0x28, 0x29));
-	T33_SW(l, 0x22, T33_CCM_S3(0x52, 0x53, 0x51));
-	T33_SW(l, 0x23, T33_CCM_S3(0x34, 0x35, 0x33));
-	T33_SW(l, 0x24, T33_CCM_S3(0x43, 0x44, 0x42));
-	T33_SW(l, 8, (v[6] & 1) << 16 | (v[7] & 1) << 20 | (v[0x1a] & 1) << 24);
-	T33_SW(l, 1, 1);
+		T33_SW(l, T33_CCM_L_EV0_PAIRS + k,
+		       (v[T33_CCM_V_CALC_EV0 + 2 * k + 1] & 0x3fff) << 16 |
+		       (v[T33_CCM_V_CALC_EV0 + 2 * k] & 0x3fff));
+	T33_SW(l, T33_CCM_L_EV1_SLOPE,
+	       T33_CCM_PACK_BYTES(T33_CCM_V_CALC_EV1_VAL + 1, T33_CCM_V_CALC_EV1_VAL + 2,
+				  T33_CCM_V_CALC_EV1_VAL));
+	T33_SW(l, T33_CCM_L_EV3_SLOPE,
+	       T33_CCM_PACK_BYTES(T33_CCM_V_CALC_EV3_VAL + 1, T33_CCM_V_CALC_EV3_VAL + 2,
+				  T33_CCM_V_CALC_EV3_VAL));
+	T33_SW(l, T33_CCM_L_EV2_SLOPE,
+	       T33_CCM_PACK_BYTES(T33_CCM_V_CALC_EV2_VAL + 1, T33_CCM_V_CALC_EV2_VAL + 2,
+				  T33_CCM_V_CALC_EV2_VAL));
+	T33_SW(l, T33_CCM_L_EV0_TAIL0,
+	       T33_CCM_PACK_BYTES(T33_CCM_V_CALC_EV0 + 7, T33_CCM_V_CALC_EV0 + 8,
+				  T33_CCM_V_CALC_EV0 + 6));
+	T33_SW(l, T33_CCM_L_EV0_TAIL1,
+	       T33_CCM_PACK_BYTES(T33_CCM_V_CALC_EV0 + 10, T33_CCM_V_CALC_EV0 + 11,
+				  T33_CCM_V_CALC_EV0 + 9));
+	T33_SW(l, T33_CCM_L_EV_ENABLES,
+	       (v[T33_CCM_V_CALC_EV3_EN] & 1) << 4 | (v[T33_CCM_V_CALC_EV1_EN] & 1) << 8 |
+	       (v[T33_CCM_V_CALC_EV2_EN] & 1));
+	T33_SW(l, T33_CCM_L_EV2_IN23, T33_CCM_PAIR10(T33_CCM_V_CALC_EV2 + 2, T33_CCM_V_CALC_EV2 + 3));
+	T33_SW(l, T33_CCM_L_EV2_OUT01, T33_CCM_PAIR10(T33_CCM_V_CALC_EV2 + 4, T33_CCM_V_CALC_EV2 + 5));
+	T33_SW(l, T33_CCM_L_EV2_OUT23, T33_CCM_PAIR10(T33_CCM_V_CALC_EV2 + 6, T33_CCM_V_CALC_EV2 + 7));
+	T33_SW(l, T33_CCM_L_EV2_IN01, T33_CCM_PAIR10(T33_CCM_V_CALC_EV2, T33_CCM_V_CALC_EV2 + 1));
+	T33_SW(l, T33_CCM_L_EV3_IN01, T33_CCM_PAIR10(T33_CCM_V_CALC_EV3, T33_CCM_V_CALC_EV3 + 1));
+	T33_SW(l, T33_CCM_L_EV3_IN23, T33_CCM_PAIR10(T33_CCM_V_CALC_EV3 + 2, T33_CCM_V_CALC_EV3 + 3));
+	T33_SW(l, T33_CCM_L_EV3_OUT01, T33_CCM_PAIR10(T33_CCM_V_CALC_EV3 + 4, T33_CCM_V_CALC_EV3 + 5));
+	T33_SW(l, T33_CCM_L_EV3_OUT23, T33_CCM_PAIR10(T33_CCM_V_CALC_EV3 + 6, T33_CCM_V_CALC_EV3 + 7));
+	T33_SW(l, T33_CCM_L_EV1_IN23, T33_CCM_PAIR10(T33_CCM_V_CALC_EV1 + 2, T33_CCM_V_CALC_EV1 + 3));
+	T33_SW(l, T33_CCM_L_EV1_OUT01, T33_CCM_PAIR10(T33_CCM_V_CALC_EV1 + 4, T33_CCM_V_CALC_EV1 + 5));
+	T33_SW(l, T33_CCM_L_EV1_OUT23, T33_CCM_PAIR10(T33_CCM_V_CALC_EV1 + 6, T33_CCM_V_CALC_EV1 + 7));
+	T33_SW(l, T33_CCM_L_EV1_IN01, T33_CCM_PAIR10(T33_CCM_V_CALC_EV1, T33_CCM_V_CALC_EV1 + 1));
+	T33_SW(l, T33_CCM_L_EV3_SH,
+	       T33_CCM_PACK_SHIFTS(T33_CCM_V_CALC_EV3_SH + 1, T33_CCM_V_CALC_EV3_SH + 2,
+				   T33_CCM_V_CALC_EV3_SH));
+	T33_SW(l, T33_CCM_L_EV1_SH,
+	       T33_CCM_PACK_SHIFTS(T33_CCM_V_CALC_EV1_SH + 1, T33_CCM_V_CALC_EV1_SH + 2,
+				   T33_CCM_V_CALC_EV1_SH));
+	T33_SW(l, T33_CCM_L_EV2_SH,
+	       T33_CCM_PACK_SHIFTS(T33_CCM_V_CALC_EV2_SH + 1, T33_CCM_V_CALC_EV2_SH + 2,
+				   T33_CCM_V_CALC_EV2_SH));
+	T33_SW(l, T33_CCM_L_ENABLES,
+	       (v[T33_CCM_V_CALC_EN0] & 1) << 16 | (v[T33_CCM_V_CALC_EN1] & 1) << 20 |
+	       (v[T33_CCM_V_CALC_EV0_EN] & 1) << 24);
+	T33_SW(l, T33_CCM_L_UPDATE, 1);
 }
 
 /*
@@ -263,9 +369,9 @@ static inline int t33_ccm_ev_update(u32 *v, const u8 *sec, u32 lo, u32 hi, u32 *
 	return 1;
 }
 
-#undef T33_CCM_P10
-#undef T33_CCM_B3
-#undef T33_CCM_S3
+#undef T33_CCM_PAIR10
+#undef T33_CCM_PACK_BYTES
+#undef T33_CCM_PACK_SHIFTS
 
 /*
  * Block init into list l (capacity cap words); sec: section 12, lut: its

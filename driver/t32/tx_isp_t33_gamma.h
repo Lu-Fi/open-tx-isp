@@ -28,6 +28,7 @@
 #define T33_GAMMA_API_B		0x43U
 #define T33_GAMMA_COPY_OUT	0x44U	/* 1: keep the blended curve as the API curve */
 #define T33_GAMMA_SAVE_PAYLOAD	0x45U	/* 1: the vendor copies the API curve into the bins (not done) */
+#define T33_GAMMA_SEC_CURVES	0x46U	/* number of 0x10a byte curve records in the payload */
 
 static const struct t33_tcmd t33_gamma_tmpl[] = {
 	{ 0x32040, 1, 0 }, { 0x32044, 128, 1 }, { 0x32040, 1, 0 }, { 0x32080, 1, 0 }, { 0x32084, 128, 1 },
@@ -71,26 +72,32 @@ static inline u32 t33_gamma_strength(const u8 *sec, u32 e)
 	return sec[0x41];
 }
 
-/* tisp_gamma_update_curve: the curve at EV e into c (0x81 u16) */
-static inline void t33_gamma_curve(const u8 *sec, const u8 *tab, u32 e, u16 *c)
+/*
+ * tisp_gamma_update_curve: the curve at EV e into out (T33_GAMMA_N u16).
+ * sec is section 13 (T33_GAMMA_ID, T33_GAMMA_SEC_CURVES curve records), tab
+ * its payload; each curve record is T33_GAMMA_N u16 samples followed by two
+ * s32 EV bounds.  The blend is between the stored curve and the one before
+ * it, over the gap from the previous upper to the current lower EV bound.
+ */
+static inline void t33_gamma_curve(const u8 *sec, const u8 *tab, u32 e, u16 *out)
 {
-	u32 n = sec[0x46], u, k, d, w;
+	u32 ncurves = sec[T33_GAMMA_SEC_CURVES], idx, k, span, w;
 	const u8 *src = tab;
 
 #define CV(p, i)	t32_tp_le16((p) + 2 * (i))
 	if (t33_le32(sec) >= T33_GAMMA_ID) {
-		for (u = 0; u < n; u++) {
-			src = tab + u * T33_GAMMA_CURVE_BYTES;
+		for (idx = 0; idx < ncurves; idx++) {
+			src = tab + idx * T33_GAMMA_CURVE_BYTES;
 			if ((int)e < t33_s32(src + 0x102)) {
-				if (u) {
+				if (idx) {
 					const u8 *prev = src - T33_GAMMA_CURVE_BYTES;
 
-					d = (u32)(t33_s32(src + 0x102) - t33_s32(prev + 0x106));
+					span = (u32)(t33_s32(src + 0x102) - t33_s32(prev + 0x106));
 					w = e - (u32)t33_s32(prev + 0x106);
-					if (!d)
+					if (!span)
 						return;
 					for (k = 0; k < T33_GAMMA_N; k++)
-						c[k] = (u16)((CV(src, k) * w + CV(prev, k) * (d - w) + (d >> 1)) / d);
+						out[k] = (u16)((CV(src, k) * w + CV(prev, k) * (span - w) + (span >> 1)) / span);
 					return;
 				}
 				break;
@@ -100,7 +107,7 @@ static inline void t33_gamma_curve(const u8 *sec, const u8 *tab, u32 e, u16 *c)
 		}
 	}
 	for (k = 0; k < T33_GAMMA_N; k++)
-		c[k] = (u16)CV(src, k);
+		out[k] = (u16)CV(src, k);
 #undef CV
 }
 

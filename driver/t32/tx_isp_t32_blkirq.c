@@ -184,41 +184,51 @@ void t32_blk_lce_detach(void)
 		t32_event_init(blk_q, 0);	/* drop events of the old state */
 }
 
+#define BLK_MX_FRAMES		2
+#define BLK_MX_HIST_BYTES	(576 * 64)	/* histogram area: 576 tiles x 32 u16 bins */
+#define BLK_MX_WORK		(T32_LCE_V4_PREV + 576 * 20)
+#define BLK_MX_SEED		0x1322u
+#define BLK_MX_PEAK		3000		/* the mixed frame adds this to one bin per tile */
+
 /*
  * MXU2 selftest of the v4 groups (#1322): t32_lce_v4 on the state's parameters and band table, two synthetic frames
- * (mixed / saturating histograms, random previous rows), scalar and MXU2; 1 when every work byte and the scratch match.
+ * (frame 0 mixed: 10-bit bins plus a peak in the tile-diagonal bin; frame 1 full 16-bit saturating; random bytes
+ * outside the histograms / previous rows), scalar and MXU2; 1 when every work byte and the scratch match.
  */
-#define BLK_MX_WORK (T32_LCE_V4_PREV + 576 * 20)
 static int blk_mx_selftest(const u8 *st)
 {
 	const u8 *par = st + T32_LCP_PARAMS;
-	u8 *a = vmalloc(BLK_MX_WORK), *b = vmalloc(BLK_MX_WORK);
-	struct t32_lce_v4_st *va = vmalloc(sizeof(*va)), *vb = vmalloc(sizeof(*vb));
-	u32 r = 0x1322u, i, f;
-	int ok = !!(a && b && va && vb) && t32_lce_v4_mx_ok(&t32_blk_tab) && t32_blk.ops->mxu_begin;
+	u8 *work_scalar = vmalloc(BLK_MX_WORK), *work_mxu = vmalloc(BLK_MX_WORK);
+	struct t32_lce_v4_st *st_scalar = vmalloc(sizeof(*st_scalar));
+	struct t32_lce_v4_st *st_mxu = vmalloc(sizeof(*st_mxu));
+	u32 rng = BLK_MX_SEED, off, frame;
+	int ok = !!(work_scalar && work_mxu && st_scalar && st_mxu) && t32_lce_v4_mx_ok(&t32_blk_tab) &&
+		 t32_blk.ops->mxu_begin;
 
-	for (f = 0; ok && f < 2; f++) {
-		int ra, rb;
+	for (frame = 0; ok && frame < BLK_MX_FRAMES; frame++) {
+		int rc_scalar, rc_mxu;
 
-		for (i = 0; i < BLK_MX_WORK; i += 2) {
-			u32 v;
+		for (off = 0; off < BLK_MX_WORK; off += 2) {
+			u32 val;
 
-			r ^= r << 13; r ^= r >> 17; r ^= r << 5;
-			v = i < 576 * 64 ? (f ? r & 0xffff : (r & 0x3ff) + ((i >> 1) % 32 == (i >> 6) % 32 ? 3000 : 0)) : r;
-			a[i] = (u8)v;
-			a[i + 1] = (u8)(v >> 8);
+			rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+			val = off < BLK_MX_HIST_BYTES ? (frame ? rng & 0xffff :
+				(rng & 0x3ff) + ((off >> 1) % 32 == (off >> 6) % 32 ? BLK_MX_PEAK : 0)) : rng;
+			work_scalar[off] = (u8)val;
+			work_scalar[off + 1] = (u8)(val >> 8);
 		}
-		memcpy(b, a, BLK_MX_WORK);
-		ra = t32_lce_v4(par, a, f ? 1 : 0, t32_blk.band, &t32_blk_v4_ops, va);
+		memcpy(work_mxu, work_scalar, BLK_MX_WORK);
+		rc_scalar = t32_lce_v4(par, work_scalar, frame ? 1 : 0, t32_blk.band, &t32_blk_v4_ops, st_scalar);
 		t32_blk.ops->mxu_begin();
-		rb = t32_lce_v4(par, b, f ? 1 : 0, t32_blk.band, &t32_blk_v4_ops_mx, vb);
+		rc_mxu = t32_lce_v4(par, work_mxu, frame ? 1 : 0, t32_blk.band, &t32_blk_v4_ops_mx, st_mxu);
 		t32_blk.ops->mxu_end();
-		ok = ra == rb && !memcmp(a, b, BLK_MX_WORK) && !memcmp(&va->s, &vb->s, sizeof(va->s));
+		ok = rc_scalar == rc_mxu && !memcmp(work_scalar, work_mxu, BLK_MX_WORK) &&
+		     !memcmp(&st_scalar->s, &st_mxu->s, sizeof(st_scalar->s));
 	}
-	vfree(a);
-	vfree(b);
-	vfree(va);
-	vfree(vb);
+	vfree(work_scalar);
+	vfree(work_mxu);
+	vfree(st_scalar);
+	vfree(st_mxu);
 	return ok;
 }
 

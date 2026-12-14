@@ -75,37 +75,95 @@ static const struct t33_vcopy t33_dpc_copy[] = {
 	{ 0xa8, 0x44, 0, 0 }, { 0xa9, 0x45, 0, 0 },
 };
 
-/* func_dpc_para_update: range limits and the correction level switch */
+/*
+ * dpcInfo block words t33_dpc_para reads and writes (u32 words of the
+ * T33_DPC_WORDS state).  t33_dpc_bin / t33_dpc_intp fill the interpolated
+ * threshold tables and the lower / upper range limits; t33_dpc_para combines
+ * them into the seven range pairs whose low / high halves t33_dpc_store packs
+ * into list words 10, 11, 36, 37, 39, 40 and 13, and into the correction
+ * level enables (bits of list word 6).
+ */
+enum {
+	T33_DPC_V_LEVEL		= 10,	/* correction level (section byte 0xe, 0..5) */
+	T33_DPC_V_RANGE_LO	= 0x20,	/* lower range limit */
+	T33_DPC_V_RANGE_HI	= 0x21,	/* upper range limit */
+	T33_DPC_V_R0_LO_BASE	= 0x12,
+	T33_DPC_V_R0_LO_OFF	= 0x14,
+	T33_DPC_V_R0_HI_BASE	= 0x15,
+	T33_DPC_V_R0_HI_OFF	= 0x13,
+	T33_DPC_V_R1_LO_BASE	= 0x16,
+	T33_DPC_V_R1_HI_BASE	= 0x17,
+	T33_DPC_V_R2_LO_BASE	= 0x18,
+	T33_DPC_V_R2_HI_BASE	= 0x19,
+	T33_DPC_V_R3_LO_BASE	= 0x1a,
+	T33_DPC_V_R3_HI_BASE	= 0x1b,
+	T33_DPC_V_R4_LO_BASE	= 0x1c,
+	T33_DPC_V_R4_HI_BASE	= 0x1d,
+	T33_DPC_V_R5_LO_BASE	= 0x1e,
+	T33_DPC_V_R5_HI_BASE	= 0x1f,
+	T33_DPC_V_R6_LO_BASE	= 0x22,
+	T33_DPC_V_R6_LO_OFF	= 0x24,
+	T33_DPC_V_R6_HI_BASE	= 0x25,
+	T33_DPC_V_R6_HI_OFF	= 0x23,
+	T33_DPC_V_R0_LO		= 0x6b,	/* list word 10 low 12 bits */
+	T33_DPC_V_R0_HI		= 0x6c,	/* list word 10 high 12 bits */
+	T33_DPC_V_R1_LO		= 0x6d,	/* list word 11 low 8 bits */
+	T33_DPC_V_R1_HI		= 0x6e,	/* list word 11 high 8 bits */
+	T33_DPC_V_R2_LO		= 0x6f,	/* list word 36 low 12 bits */
+	T33_DPC_V_R2_HI		= 0x70,	/* list word 36 high 12 bits */
+	T33_DPC_V_R3_LO		= 0x71,	/* list word 37 low 12 bits */
+	T33_DPC_V_R3_HI		= 0x72,	/* list word 37 high 12 bits */
+	T33_DPC_V_R4_LO		= 0x73,	/* list word 39 low 12 bits */
+	T33_DPC_V_R4_HI		= 0x74,	/* list word 39 high 12 bits */
+	T33_DPC_V_R5_LO		= 0x75,	/* list word 40 low 12 bits */
+	T33_DPC_V_R5_HI		= 0x76,	/* list word 40 high 12 bits */
+	T33_DPC_V_R6_LO		= 0x77,	/* list word 13 low 12 bits */
+	T33_DPC_V_R6_HI		= 0x78,	/* list word 13 high 12 bits */
+	T33_DPC_V_EN_L1		= 0x51,	/* list word 6 bit 0, at level >= 1 */
+	T33_DPC_V_EN_L2		= 0x52,	/* bit 1, at level >= 2 */
+	T33_DPC_V_EN_L3		= 0x53,	/* bit 2, at level >= 3 */
+	T33_DPC_V_EN_L4		= 0x54,	/* bit 3, at level >= 4 */
+	T33_DPC_V_EN_L2B	= 0x59,	/* bit 4, at level >= 2 */
+	T33_DPC_V_EN_L3B	= 0x5a,	/* bit 5, at level >= 3 */
+	T33_DPC_V_EN_L4B	= 0x5b,	/* bit 6, at level >= 4 */
+	T33_DPC_V_EN_L3C	= 0x5f,	/* bit 8, at level >= 3 */
+	T33_DPC_V_EN_L4C	= 0x60,	/* bit 9, at level >= 4 */
+	T33_DPC_V_EN_L4D	= 0x63,	/* bit 12, at level >= 4 */
+	T33_DPC_V_RANGE_BIAS	= 0x8b,	/* fixed 0x200 */
+};
+
+/* func_dpc_para_update: range limits and the correction level enables */
 static inline void t33_dpc_para(u32 *v)
 {
-	u32 lo = v[0x20], hi = v[0x21], lvl = v[10];
+	u32 limit_lo = v[T33_DPC_V_RANGE_LO], limit_hi = v[T33_DPC_V_RANGE_HI];
+	u32 level = v[T33_DPC_V_LEVEL];
 
-	v[0x72] = v[0x1b] - lo;
-	v[0x76] = v[0x1f] + hi;
-	v[0x6e] = v[0x17] + hi;
-	v[0x6b] = v[0x12] - v[0x14];
-	v[0x6d] = v[0x16] - lo;
-	v[0x6f] = v[0x18] - lo;
-	v[0x70] = v[0x19] - lo;
-	v[0x71] = v[0x1a] - lo;
-	v[0x73] = v[0x1c] + hi;
-	v[0x74] = v[0x1d] + hi;
-	v[0x75] = v[0x1e] + hi;
-	v[0x6c] = v[0x15] + v[0x13];
-	v[0x77] = v[0x22] - v[0x24];
-	v[0x78] = v[0x25] + v[0x23];
-	/* level 0..4 enables (81, 82, 83, 84, 89, 90, 91, 95, 96, 99) */
-	v[0x51] = lvl >= 1;
-	v[0x52] = lvl >= 2;
-	v[0x53] = lvl >= 3;
-	v[0x54] = lvl >= 4;
-	v[0x59] = lvl >= 2;
-	v[0x5a] = lvl >= 3;
-	v[0x5b] = lvl >= 4;
-	v[0x5f] = lvl >= 3;
-	v[0x60] = lvl >= 4;
-	v[99] = lvl >= 4;
-	v[0x8b] = 0x200;
+	v[T33_DPC_V_R3_HI] = v[T33_DPC_V_R3_HI_BASE] - limit_lo;
+	v[T33_DPC_V_R5_HI] = v[T33_DPC_V_R5_HI_BASE] + limit_hi;
+	v[T33_DPC_V_R1_HI] = v[T33_DPC_V_R1_HI_BASE] + limit_hi;
+	v[T33_DPC_V_R0_LO] = v[T33_DPC_V_R0_LO_BASE] - v[T33_DPC_V_R0_LO_OFF];
+	v[T33_DPC_V_R1_LO] = v[T33_DPC_V_R1_LO_BASE] - limit_lo;
+	v[T33_DPC_V_R2_LO] = v[T33_DPC_V_R2_LO_BASE] - limit_lo;
+	v[T33_DPC_V_R2_HI] = v[T33_DPC_V_R2_HI_BASE] - limit_lo;
+	v[T33_DPC_V_R3_LO] = v[T33_DPC_V_R3_LO_BASE] - limit_lo;
+	v[T33_DPC_V_R4_LO] = v[T33_DPC_V_R4_LO_BASE] + limit_hi;
+	v[T33_DPC_V_R4_HI] = v[T33_DPC_V_R4_HI_BASE] + limit_hi;
+	v[T33_DPC_V_R5_LO] = v[T33_DPC_V_R5_LO_BASE] + limit_hi;
+	v[T33_DPC_V_R0_HI] = v[T33_DPC_V_R0_HI_BASE] + v[T33_DPC_V_R0_HI_OFF];
+	v[T33_DPC_V_R6_LO] = v[T33_DPC_V_R6_LO_BASE] - v[T33_DPC_V_R6_LO_OFF];
+	v[T33_DPC_V_R6_HI] = v[T33_DPC_V_R6_HI_BASE] + v[T33_DPC_V_R6_HI_OFF];
+	/* level 0..4 enables (bits 0..3, 4..6, 8, 9, 12 of list word 6) */
+	v[T33_DPC_V_EN_L1] = level >= 1;
+	v[T33_DPC_V_EN_L2] = level >= 2;
+	v[T33_DPC_V_EN_L3] = level >= 3;
+	v[T33_DPC_V_EN_L4] = level >= 4;
+	v[T33_DPC_V_EN_L2B] = level >= 2;
+	v[T33_DPC_V_EN_L3B] = level >= 3;
+	v[T33_DPC_V_EN_L4B] = level >= 4;
+	v[T33_DPC_V_EN_L3C] = level >= 3;
+	v[T33_DPC_V_EN_L4C] = level >= 4;
+	v[T33_DPC_V_EN_L4D] = level >= 4;
+	v[T33_DPC_V_RANGE_BIAS] = 0x200;
 }
 
 /* tisp_dpc_init list stores (slots of t33_dpc_tmpl) */
