@@ -138,78 +138,12 @@ EXPORT_SYMBOL(tx_isp_create_vin_device);
  *
  * FIXED: T31-compatible hardware initialization that actually works
  */
-int tx_isp_vin_hw_init(struct tx_isp_vin_device *vin)
-{
-    u32 ctrl_val;
-    int ret = 0;
-
-    if (!vin || !vin->base) {
-        mcp_log_error("vin_hw_init: invalid device", 0);
-        return -EINVAL;
-    }
-
-    mcp_log_info("vin_hw_init: starting hardware initialization", 0);
-
-    /* CRITICAL FIX: VIN on T31 is part of ISP and may not have separate reset */
-    /* Instead of hardware reset, just configure the control register */
-    ctrl_val = VIN_CTRL_EN;
-    writel(ctrl_val, vin->base + VIN_CTRL);
-    mcp_log_info("vin_hw_init: basic control configured", ctrl_val);
-
-    /* Clear all interrupt status */
-    writel(0xFFFFFFFF, vin->base + VIN_INT_STATUS);
-    
-    /* Configure interrupt mask - enable frame end and error interrupts */
-    writel(VIN_INT_FRAME_END | VIN_INT_OVERFLOW | VIN_INT_SYNC_ERR | VIN_INT_DMA_ERR, 
-           vin->base + VIN_INT_MASK);
-    mcp_log_info("vin_hw_init: interrupts configured", VIN_INT_FRAME_END | VIN_INT_OVERFLOW);
-
-    /* Set default frame size */
-    writel((VIN_MIN_HEIGHT << 16) | VIN_MIN_WIDTH, vin->base + VIN_FRAME_SIZE);
-    mcp_log_info("vin_hw_init: default frame size set", (VIN_MIN_HEIGHT << 16) | VIN_MIN_WIDTH);
-
-    /* Set default format to YUV422 */
-    writel(VIN_FMT_YUV422, vin->base + VIN_FORMAT);
-    mcp_log_info("vin_hw_init: default format set", VIN_FMT_YUV422);
-
-    /* CRITICAL FIX: Don't fail if hardware doesn't respond immediately */
-    /* VIN on T31 may not be independently controllable - it's part of ISP */
-    ctrl_val = readl(vin->base + VIN_CTRL);
-    mcp_log_info("vin_hw_init: control register readback", ctrl_val);
-    
-    /* FIXED: Always return success for T31 VIN initialization */
-    /* The VIN hardware will be properly initialized when ISP core starts */
-    mcp_log_info("vin_hw_init: T31 VIN initialization complete", 0);
-    return 0;  /* Always succeed for T31 */
-}
-
+#line 186
 /**
  * tx_isp_vin_hw_deinit - Deinitialize VIN hardware
  * @vin: VIN device structure
  */
-int tx_isp_vin_hw_deinit(struct tx_isp_vin_device *vin)
-{
-    if (!vin || !vin->base) {
-        return -EINVAL;
-    }
-
-    mcp_log_info("vin_hw_deinit: starting hardware deinitialization", 0);
-
-    /* Disable all interrupts */
-    writel(0, vin->base + VIN_INT_MASK);
-    
-    /* Clear interrupt status */
-    writel(0xFFFFFFFF, vin->base + VIN_INT_STATUS);
-    
-    /* Stop and disable VIN */
-    writel(VIN_CTRL_STOP, vin->base + VIN_CTRL);
-    udelay(10);
-    writel(0, vin->base + VIN_CTRL);
-    
-    mcp_log_info("vin_hw_deinit: hardware deinitialization complete", 0);
-    return 0;
-}
-
+#line 213
 /* ========================================================================
  * VIN DMA Management Functions
  * ======================================================================== */
@@ -218,96 +152,12 @@ int tx_isp_vin_hw_deinit(struct tx_isp_vin_device *vin)
  * tx_isp_vin_setup_dma - Setup DMA buffers for VIN
  * @vin: VIN device structure
  */
-int tx_isp_vin_setup_dma(struct tx_isp_vin_device *vin)
-{
-    struct device *dev = NULL;
-    extern struct tx_isp_dev *ourISPdev;
-    
-    if (!vin) {
-        return -EINVAL;
-    }
-    
-    /* CRITICAL FIX: Use same DMA allocation pattern as VIC - use ourISPdev */
-    if (ourISPdev && ourISPdev->pdev) {
-        dev = &ourISPdev->pdev->dev;
-        mcp_log_info("vin_setup_dma: using ISP device for DMA (VIC pattern)", 0);
-    } else if (vin->sd.module.dev) {
-        dev = vin->sd.module.dev;
-        mcp_log_info("vin_setup_dma: using subdev device for DMA", 0);
-    }
-    
-    if (!dev) {
-        mcp_log_error("vin_setup_dma: no device available for DMA allocation", 0);
-        /* FALLBACK: Skip DMA allocation - VIN can work without it for basic operation */
-        mcp_log_info("vin_setup_dma: skipping DMA allocation - using no-DMA mode", 0);
-        vin->dma_virt = NULL;
-        vin->dma_addr = 0;
-        vin->dma_size = 0;
-        return 0; /* Return success to allow VIN initialization to continue */
-    }
-    
-    /* Calculate buffer size based on maximum resolution - same as VIC pattern */
-    vin->dma_size = VIN_BUFFER_SIZE;
-    
-    /* Allocate coherent DMA buffer using same pattern as VIC */
-    vin->dma_virt = dma_alloc_coherent(dev, vin->dma_size, &vin->dma_addr, GFP_KERNEL);
-    if (!vin->dma_virt) {
-        mcp_log_error("vin_setup_dma: failed to allocate DMA buffer", vin->dma_size);
-        /* FALLBACK: Continue without DMA buffer - same as VIC fallback */
-        mcp_log_info("vin_setup_dma: continuing without DMA buffer", 0);
-        vin->dma_size = 0;
-        vin->dma_addr = 0;
-        return 0; /* Return success to allow VIN initialization to continue */
-    }
-    
-    mcp_log_info("vin_setup_dma: DMA buffer allocated successfully", vin->dma_size);
-    mcp_log_info("vin_setup_dma: DMA physical address", (u32)vin->dma_addr);
-    
-    return 0;
-}
-
+#line 269
 /**
  * tx_isp_vin_cleanup_dma - Cleanup DMA buffers
  * @vin: VIN device structure
  */
-int tx_isp_vin_cleanup_dma(struct tx_isp_vin_device *vin)
-{
-    struct device *dev = NULL;
-    
-    if (!vin) {
-        return -EINVAL;
-    }
-    
-    /* Only cleanup if we have a DMA buffer allocated */
-    if (!vin->dma_virt || vin->dma_size == 0) {
-        mcp_log_info("vin_cleanup_dma: no DMA buffer to cleanup", 0);
-        return 0;
-    }
-    
-    /* CRITICAL FIX: Use same device that was used for allocation */
-    if (ourISPdev && ourISPdev->pdev) {
-        dev = &ourISPdev->pdev->dev;
-    } else if (vin->sd.module.dev) {
-        dev = vin->sd.module.dev;
-    }
-    
-    if (dev && vin->dma_virt) {
-        dma_free_coherent(dev, vin->dma_size, vin->dma_virt, vin->dma_addr);
-        vin->dma_virt = NULL;
-        vin->dma_addr = 0;
-        vin->dma_size = 0;
-        mcp_log_info("vin_cleanup_dma: DMA buffer freed", 0);
-    } else {
-        mcp_log_info("vin_cleanup_dma: no device available for DMA cleanup", 0);
-        /* Just clear the pointers */
-        vin->dma_virt = NULL;
-        vin->dma_addr = 0;
-        vin->dma_size = 0;
-    }
-    
-    return 0;
-}
-
+#line 311
 /* ========================================================================
  * VIN Interrupt Handling - DISABLED FOR T31
  * ======================================================================== */
@@ -332,44 +182,7 @@ int tx_isp_vin_cleanup_dma(struct tx_isp_vin_device *vin)
  * This function is called by the main ISP interrupt handler to process
  * VIN-specific interrupts. It does not register its own IRQ handler.
  */
-int tx_isp_vin_process_interrupts(struct tx_isp_vin_device *vin, u32 int_status)
-{
-    unsigned long flags;
-    
-    if (!vin) {
-        return -EINVAL;
-    }
-    
-    /* Only process if we have VIN-related interrupts */
-    if (!(int_status & (VIN_INT_FRAME_END | VIN_INT_OVERFLOW | VIN_INT_SYNC_ERR | VIN_INT_DMA_ERR))) {
-        return 0;
-    }
-    
-    spin_lock_irqsave(&vin->frame_lock, flags);
-    
-    if (int_status & VIN_INT_FRAME_END) {
-        vin->frame_count++;
-        complete(&vin->frame_complete);
-        mcp_log_info("vin_irq: frame end", vin->frame_count);
-    }
-    
-    if (int_status & VIN_INT_OVERFLOW) {
-        mcp_log_error("vin_irq: buffer overflow", int_status);
-    }
-    
-    if (int_status & VIN_INT_SYNC_ERR) {
-        mcp_log_error("vin_irq: sync error", int_status);
-    }
-    
-    if (int_status & VIN_INT_DMA_ERR) {
-        mcp_log_error("vin_irq: DMA error", int_status);
-    }
-    
-    spin_unlock_irqrestore(&vin->frame_lock, flags);
-    
-    return 1; /* Processed VIN interrupts */
-}
-
+#line 373
 /**
  * tx_isp_vin_enable_irq - Enable VIN interrupts (T31: No separate IRQ)
  * @vin: VIN device structure
@@ -377,45 +190,14 @@ int tx_isp_vin_process_interrupts(struct tx_isp_vin_device *vin, u32 int_status)
  * On T31, VIN interrupts are handled by the main ISP core interrupt handler.
  * This function just enables VIN interrupt generation in hardware.
  */
-int tx_isp_vin_enable_irq(struct tx_isp_vin_device *vin)
-{
-    if (!vin || !vin->base) {
-        return -EINVAL;
-    }
-    
-    /* CRITICAL FIX: Don't register separate IRQ handler for T31 VIN */
-    /* VIN interrupts are handled by ISP core IRQ handler */
-    mcp_log_info("vin_enable_irq: VIN interrupts handled by ISP core (no separate IRQ)", 0);
-    
-    /* Just enable VIN interrupt generation in hardware */
-    /* The ISP core interrupt handler will process them */
-    writel(VIN_INT_FRAME_END | VIN_INT_OVERFLOW | VIN_INT_SYNC_ERR | VIN_INT_DMA_ERR, 
-           vin->base + VIN_INT_MASK);
-    mcp_log_info("vin_enable_irq: VIN interrupt mask configured", VIN_INT_FRAME_END | VIN_INT_OVERFLOW);
-    
-    return 0;
-}
-
+#line 399
 /**
  * tx_isp_vin_disable_irq - Disable VIN interrupts (T31: No separate IRQ)
  * @vin: VIN device structure
  * 
  * On T31, just disable VIN interrupt generation in hardware.
  */
-int tx_isp_vin_disable_irq(struct tx_isp_vin_device *vin)
-{
-    if (!vin || !vin->base) {
-        return -EINVAL;
-    }
-    
-    /* CRITICAL FIX: Don't free IRQ that was never registered */
-    /* Just disable VIN interrupt generation in hardware */
-    writel(0, vin->base + VIN_INT_MASK);
-    mcp_log_info("vin_disable_irq: VIN interrupts disabled in hardware", 0);
-    
-    return 0;
-}
-
+#line 419
 /* ========================================================================
  * VIN Core Operations - Based on T30 Reference
  * ======================================================================== */
@@ -670,115 +452,17 @@ static int vic_core_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *
  * @sd: Subdev structure
  * @config: Format configuration
  */
-int tx_isp_vin_set_format(struct tx_isp_subdev *sd, struct tx_isp_config *config)
-{
-    struct tx_isp_vin_device *vin = sd_to_vin_device(sd);
-    u32 format = 0;
-
-    if (!vin || !config) {
-        return -EINVAL;
-    }
-
-    if (config->width < VIN_MIN_WIDTH || config->width > VIN_MAX_WIDTH ||
-        config->height < VIN_MIN_HEIGHT || config->height > VIN_MAX_HEIGHT) {
-        mcp_log_error("vin_set_format: invalid dimensions", 
-                      (config->height << 16) | config->width);
-        return -EINVAL;
-    }
-
-    mutex_lock(&vin->mlock);
-
-    /* Set frame size */
-    writel((config->height << 16) | config->width, vin->base + VIN_FRAME_SIZE);
-    mcp_log_info("vin_set_format: frame size set", (config->height << 16) | config->width);
-
-    /* Set format */
-    switch (config->format) {
-    case FMT_YUV422:
-        format = VIN_FMT_YUV422;
-        break;
-    case FMT_RGB888:
-        format = VIN_FMT_RGB888;
-        break;
-    case FMT_RAW8:
-        format = VIN_FMT_RAW8;
-        break;
-    case FMT_RAW10:
-        format = VIN_FMT_RAW10;
-        break;
-    case FMT_RAW12:
-        format = VIN_FMT_RAW12;
-        break;
-    default:
-        mutex_unlock(&vin->mlock);
-        mcp_log_error("vin_set_format: unsupported format", config->format);
-        return -EINVAL;
-    }
-    
-    writel(format, vin->base + VIN_FORMAT);
-    mcp_log_info("vin_set_format: format set", format);
-
-    /* Update device state */
-    vin->width = config->width;
-    vin->height = config->height;
-    vin->format = format;
-
-    mutex_unlock(&vin->mlock);
-    return 0;
-}
-
+#line 730
 /**
  * tx_isp_vin_start - Start VIN operation
  * @sd: Subdev structure
  */
-int tx_isp_vin_start(struct tx_isp_subdev *sd)
-{
-    struct tx_isp_vin_device *vin = sd_to_vin_device(sd);
-    u32 ctrl;
-
-    if (!vin) {
-        return -EINVAL;
-    }
-
-    mutex_lock(&vin->mlock);
-
-    /* Enable VIN */
-    ctrl = VIN_CTRL_EN | VIN_CTRL_START;
-    writel(ctrl, vin->base + VIN_CTRL);
-    mcp_log_info("vin_start: VIN started", ctrl);
-
-    mutex_unlock(&vin->mlock);
-    return 0;
-}
-
+#line 754
 /**
  * tx_isp_vin_stop - Stop VIN operation
  * @sd: Subdev structure
  */
-int tx_isp_vin_stop(struct tx_isp_subdev *sd)
-{
-    struct tx_isp_vin_device *vin = sd_to_vin_device(sd);
-
-    if (!vin) {
-        return -EINVAL;
-    }
-
-    mutex_lock(&vin->mlock);
-
-    /* Stop VIN */
-    writel(VIN_CTRL_STOP, vin->base + VIN_CTRL);
-    mcp_log_info("vin_stop: stop command issued", VIN_CTRL_STOP);
-
-    /* Wait for stop to complete */
-    while (readl(vin->base + VIN_STATUS) & STATUS_BUSY) {
-        udelay(10);
-    }
-
-    mcp_log_info("vin_stop: VIN stopped", 0);
-    mutex_unlock(&vin->mlock);
-    return 0;
-}
-
+#line 782
 /* ========================================================================
  * VIN Subdev Operations Structure
  * ======================================================================== */

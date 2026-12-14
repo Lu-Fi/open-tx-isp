@@ -139,102 +139,12 @@ static struct tx_isp_subdev_desc isp_subdev_descriptors[] = {
  * 
  * Returns: 0 on success, negative error code on failure
  */
-int tx_isp_subdev_register(struct tx_isp_subdev_desc *desc, 
-                          struct platform_device *pdev,
-                          void *driver_data)
-{
-    struct tx_isp_subdev_runtime *runtime;
-    int ret = 0;
-
-    if (!desc || !pdev) {
-        pr_err("tx_isp_subdev_register: Invalid parameters\n");
-        return -EINVAL;
-    }
-
-    mutex_lock(&subdev_registry_mutex);
-
-    if (subdev_count >= ISP_MAX_SUBDEVS) {
-        pr_err("tx_isp_subdev_register: Too many subdevices\n");
-        ret = -ENOSPC;
-        goto unlock;
-    }
-
-    /* Allocate runtime structure */
-    runtime = kzalloc(sizeof(*runtime), GFP_KERNEL);
-    if (!runtime) {
-        ret = -ENOMEM;
-        goto unlock;
-    }
-
-    /* Initialize runtime data */
-    runtime->desc = desc;
-    runtime->driver_data = driver_data;
-    runtime->initialized = false;
-
-    /* Update descriptor with platform device */
-    desc->pdev = pdev;
-
-    /* Set platform device driver data */
-    platform_set_drvdata(pdev, driver_data);
-
-    /* Add to registry */
-    subdev_registry[subdev_count] = runtime;
-    subdev_count++;
-
-    pr_info("tx_isp_subdev_register: Registered subdevice '%s' (type=%d, id=%d)\n",
-            desc->name, desc->type, desc->device_id);
-
-unlock:
-    mutex_unlock(&subdev_registry_mutex);
-    return ret;
-}
-
+#line 192
 /**
  * tx_isp_subdev_unregister - Unregister a subdevice
  * @pdev: Platform device to unregister
  */
-void tx_isp_subdev_unregister(struct platform_device *pdev)
-{
-    int i;
-
-    if (!pdev)
-        return;
-
-    mutex_lock(&subdev_registry_mutex);
-
-    for (i = 0; i < subdev_count; i++) {
-        if (subdev_registry[i] && subdev_registry[i]->desc->pdev == pdev) {
-            struct tx_isp_subdev_runtime *runtime = subdev_registry[i];
-
-            /* Cleanup misc device if created */
-            if (runtime->misc_dev) {
-                misc_deregister(runtime->misc_dev);
-                kfree(runtime->misc_dev->name);
-                kfree(runtime->misc_dev);
-            }
-
-            /* Cleanup proc entry if created */
-            if (runtime->proc_entry) {
-                proc_remove(runtime->proc_entry);
-            }
-
-            kfree(runtime);
-            subdev_registry[i] = NULL;
-
-            /* Compact the array */
-            for (int j = i; j < subdev_count - 1; j++) {
-                subdev_registry[j] = subdev_registry[j + 1];
-            }
-            subdev_count--;
-
-            pr_info("tx_isp_subdev_unregister: Unregistered subdevice\n");
-            break;
-        }
-    }
-
-    mutex_unlock(&subdev_registry_mutex);
-}
-
+#line 238
 /**
  * tx_isp_create_subdev_graph - Create ISP processing graph (refactored version)
  * @isp: ISP device
