@@ -188,7 +188,8 @@ def unit_rows(a, src, only=()):
     return [dict(r, src=src) for r in select_rows(rows, a.machine, a.all, only)]
 
 
-def main():
+def parse_args(argv=None):
+    """the command line of oracle_auto (the dry plan of the nightly builds the same namespace, openimp #1452)"""
     ap = argparse.ArgumentParser()
     for k in ('soc', 'unit', 'ko', 'tree', 'inventory', 'work'):
         ap.add_argument('--' + k, required=True)
@@ -205,7 +206,11 @@ def main():
     ap.add_argument('--fn-batch', dest='fn_batch', type=int, default=0, help='with --fncache: prove the functions to run '
                     'in batches of N (cache saved after each batch); 0 = one batch')
     ap.add_argument('--no-keep-static', dest='keep_static', action='store_false', help='plain unit flags (no -fkeep-static-functions)')
-    a = ap.parse_args()
+    return ap.parse_args(argv)
+
+
+def main():
+    a = parse_args()
     os.makedirs(a.work, exist_ok=True)
     src = '%s/driver/%s/%s.c' % (a.tree, a.soc, a.unit)
     only = set(filter(None, a.only.split(',')))
