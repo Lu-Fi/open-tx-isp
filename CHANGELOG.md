@@ -326,6 +326,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-14: T33 bin switch keeps the LSC mirror / flip (openimp #1463)
 
 - Beyond vendor (user OK 2026-12-14): a day / night bin switch rebuilt the LSC tables unflipped (as the vendor `tisp_lsc_switch_para`) while the sensor stayed mirrored / flipped; `t33_sw_tone` now re-applies the orientation the old tables carried. `lsc_sw_keep=1` keeps the vendor behaviour. TMO needs no change (the switch does not rebuild its V table). Guard `make -C tests t33_lscsw_1463_check`. Host proof only (PRJ008 bypasses LSC).
+- `AWB_fsm_switch_state`: the goto chain is now a plain list of `if (value == N)` entry actions on the FSM header struct. Two forms are kept for identical code and commented: `optimize("no-jump-tables")` on the function (GCC would build a `.rodata` jump table, which also shifted 45 other functions), and state 3 tested as `!= 3 goto` (block placement).
+- `apical_switch_wdr_mode`: 29 lifted temporaries and six hand-unrolled loops become one table-writer macro (16/32-bit tables), one packed-byte helper and five short blocks. The table writer is a macro because an inline function swapped a compare operand pair; the byte helper reads `bytes[index]` itself (passing the value changed register allocation).
 
 ## 2026-12-14: T30 de-lift: 1508 lines of source-dead lifted code removed (openimp #539)
 
