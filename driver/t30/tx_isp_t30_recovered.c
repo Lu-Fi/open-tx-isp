@@ -22722,9 +22722,27 @@ static ssize_t video_input_cmd_set(struct file *file, const char __user *ubuf,
 	return count;
 }
 
+/* VIC snapshot DMA registers (offsets from the subdev register base) */
+#define TX_ISP_T30_VIC_SNAP_CTRL	0x10000	/* bit 31 starts one capture, 0 stops */
+#define TX_ISP_T30_VIC_SNAP_SIZE	0x10004	/* width << 16 | height */
+#define TX_ISP_T30_VIC_SNAP_MODE	0x10008
+#define TX_ISP_T30_VIC_SNAP_STRIDE	0x10014	/* bytes per line */
+#define TX_ISP_T30_VIC_SNAP_ADDR	0x10018	/* physical buffer address */
+#define TX_ISP_T30_VIC_SNAP_MAX_WIDTH	2688
+
+/* snapraw fields of the VIC device (OEM offsets) */
+struct tx_isp_t30_vic_snap_view {
+	uint8_t vic[TX_ISP_T30_VIC_SNAP_BUF];
+	u32 paddr;			/* 0x13c: capture buffer, 0 = idle */
+	u32 vaddr;			/* 0x140: its KSEG0 address */
+	struct completion done;		/* 0x144: completed by the VIC ISR */
+};
+_Static_assert(offsetof(struct tx_isp_t30_vic_snap_view, done) == TX_ISP_T30_VIC_SNAP_COMP,
+	       "VIC snapraw completion");
+
 /*
  * #464: /proc/jz/isp/isp-w02 write, OEM isp_vic_cmd_set (0x924).  "snapraw"
- * takes one RAW frame through the VIC snapshot DMA (base + 0x10000..0x10018)
+ * takes one RAW frame through the VIC snapshot DMA (TX_ISP_T30_VIC_SNAP_*)
  * into an ISP reserved-memory buffer (isp_malloc_buffer, width * 2 * height,
  * width <= 0xa80) and writes it to /tmp/snap.raw.  The ISR (bit 26) stops
  * the DMA and completes vic+0x144.  Better than OEM: the wait has a 2 s
@@ -22737,10 +22755,11 @@ static ssize_t isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 {
 	struct seq_file *m = file->private_data;
 	struct tx_isp_t30_subdev *sd = m ? m->private : NULL;
-	char *vic = NULL;
+	struct tx_isp_t30_vic_device *vic = NULL;
+	struct tx_isp_t30_vic_snap_view *snap;
 	void __iomem *base;
 	char *buf;
-	u32 w, h, size, phys;
+	u32 width, height, size, phys;
 	int tries;
 	long r = 0;
 
@@ -22751,6 +22770,8 @@ static ssize_t isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 			seq_printf(m, "Can't ops the node!\n");
 		return -EINVAL;
 	}
+	snap = (struct tx_isp_t30_vic_snap_view *)vic;
+
 	if (count <= 0x20) {
 		buf = tx_isp_t30_vic_cmd_buf;
 	} else {
@@ -22766,57 +22787,60 @@ static ssize_t isp_vic_cmd_set(struct file *file, const char __user *ubuf,
 	buf[count] = '\0';
 	if (strncmp(buf, "snapraw", 7))
 		goto out;
+
 	base = sd->base;
-	w = *(u32 *)(vic + 0xdc);
-	h = *(u32 *)(vic + 0xe0);
-	if (w > 0xa80) {
-		seq_printf(m, "Can't output the width(%d)!\n", w);
+	width = vic->vin.mbus.width;
+	height = vic->vin.mbus.height;
+	if (width > TX_ISP_T30_VIC_SNAP_MAX_WIDTH) {
+		seq_printf(m, "Can't output the width(%d)!\n", width);
 		goto out;
 	}
-	if (*(u32 *)(vic + TX_ISP_T30_VIC_SNAP_BUF)) {
+	if (snap->paddr) {
 		seq_printf(m, "The node is busy!\n");
 		goto out;
 	}
-	size = w * 2 * h;
+	size = width * 2 * height;
 	phys = isp_malloc_buffer(size);
 	if (!phys) {
 		pr_info("tx-isp-t30: snapraw: no ISP reserved memory for %u bytes\n", size);
 		goto out;
 	}
-	*(u32 *)(vic + TX_ISP_T30_VIC_SNAP_BUF) = phys;
-	*(u32 *)(vic + TX_ISP_T30_VIC_SNAP_BUF + 4) = phys + 0x80000000u;
-	init_completion((struct completion *)(vic + TX_ISP_T30_VIC_SNAP_COMP));
-	__raw_writel(1, base + 0x10008);
-	__raw_writel(w << 16 | h, base + 0x10004);
-	__raw_writel(w * 2, base + 0x10014);
-	__raw_writel(phys, base + 0x10018);
-	__raw_writel(0x80000000u, base + 0x10000);
+	snap->paddr = phys;
+	snap->vaddr = phys + 0x80000000u;
+	init_completion(&snap->done);
+
+	__raw_writel(1, base + TX_ISP_T30_VIC_SNAP_MODE);
+	__raw_writel(width << 16 | height, base + TX_ISP_T30_VIC_SNAP_SIZE);
+	__raw_writel(width * 2, base + TX_ISP_T30_VIC_SNAP_STRIDE);
+	__raw_writel(phys, base + TX_ISP_T30_VIC_SNAP_ADDR);
+	__raw_writel(0x80000000u, base + TX_ISP_T30_VIC_SNAP_CTRL);
+
 	for (tries = 0; tries < 100; tries++) {
-		r = wait_for_completion_interruptible_timeout(
-			(struct completion *)(vic + TX_ISP_T30_VIC_SNAP_COMP), 2 * HZ);
+		r = wait_for_completion_interruptible_timeout(&snap->done, 2 * HZ);
 		if (r != 0)
 			break;
 		if (tries >= 2)	/* 3 x 2 s without a VIC snapshot interrupt */
 			break;
 	}
 	if (r > 0) {
-		struct file *fp = filp_open("/tmp/snap.raw", O_WRONLY | O_CREAT | O_TRUNC, 0766);
+		struct file *out_file = filp_open("/tmp/snap.raw", O_WRONLY | O_CREAT | O_TRUNC, 0766);
 
-		if (!IS_ERR(fp)) {
+		if (!IS_ERR(out_file)) {
 			mm_segment_t fs = get_fs();
 
 			set_fs(KERNEL_DS);
 			/* uncached KSEG1 alias: no stale cache lines of the DMA'd frame */
-			vfs_write(fp, (const char __user *)(phys | 0xa0000000u), size, &fp->f_pos);
+			vfs_write(out_file, (const char __user *)(phys | 0xa0000000u), size,
+				  &out_file->f_pos);
 			set_fs(fs);
-			filp_close(fp, NULL);
+			filp_close(out_file, NULL);
 		}
 	} else {
-		__raw_writel(0, base + 0x10000);
+		__raw_writel(0, base + TX_ISP_T30_VIC_SNAP_CTRL);
 		seq_printf(m, "snapraw timeout!\n");
 	}
 	isp_free_buffer(phys);
-	*(u32 *)(vic + TX_ISP_T30_VIC_SNAP_BUF) = 0;
+	snap->paddr = 0;
 out:
 	if (buf != tx_isp_t30_vic_cmd_buf)
 		kfree(buf);
