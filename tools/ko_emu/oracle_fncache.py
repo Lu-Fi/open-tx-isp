@@ -357,7 +357,16 @@ def function_keys(text, base, wanted=None, path=None, incdirs=(), parts=None):
     mh = h(' '.join(misc))
     adj = [sorted({y for r in it['refs'] for y in by_name.get(r, ())}) for it in items]
     reach = _reach(adj)
-    keys = {}
+    keys = {}; tabs = {}
+
+    def tbl(ci):          # sum of the item hashes of every bit pattern of byte CI of a reach mask (openimp #1452: speed)
+        t = tabs.get(ci)
+        if t is None:
+            t = tabs[ci] = [0] * 256
+            for v in range(1, 256):
+                lb = (v & -v).bit_length() - 1; k = ci * 8 + lb
+                t[v] = t[v & (v - 1)] + (items[k]['h'] if k < len(items) else 0)
+        return t
     for fn, idxs in funcs.items():
         if wanted is not None and fn not in wanted:
             continue
@@ -365,8 +374,8 @@ def function_keys(text, base, wanted=None, path=None, incdirs=(), parts=None):
         for x in idxs:
             m |= reach[x]
         tot, x = 0, 0
-        while m:                                  # sum (not xor: equal items must not cancel) of the reached item hashes
-            low = m & -m; b = low.bit_length() - 1; tot += items[b]['h']; m ^= low
+        for ci, byte in enumerate(m.to_bytes((m.bit_length() + 7) // 8, 'little')):   # sum (not xor: equal items must not
+            tot += tbl(ci)[byte]                                                         # cancel) of the reached item hashes
         extra = ' '.join('L%s:%d' % (items[x]['file'], items[x]['line']) for x in idxs if items[x]['linedep'])
         keys[fn] = h('\n'.join([base, mh, extra, '%x' % tot]))[:20]
         if parts is not None:
