@@ -18,6 +18,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Found by the first run of block `rdnspar`: a real mismatch of `func_rdns_para_update` (4/2000, openimp #1448). Cause: the de-lift of `t33_rdns_para` (39873cd37) typed `t33_rdns_str_q[0xbc]` as 1341 instead of 1342. Fixed in `driver/t32/tx_isp_t33_rdns.h` (separate commit); `run.sh rdnspar`: 6000 cases, 0 mismatches, 9/9 mutants die.
 - `i9F`: the arena probe in the block spec missed run_one's `current_thread_info` block (+0x40, #1051), so none of the seeded AWB state bytes hit their slot and the `st[38057] && st[0x10438]` mutant survived; fixed, branch coverage +0x4d0T/+0x4dcT now reached, 0 mismatches, 21/21 mutants die.
 - Case counts for the heavy blocks (about 0.4 to 2.2 s per case): `i9F` N=500 / MUT_N=100, `awbQ` N=200 / MUT_N=30, `swmid` N=500 / MUT_N=60; `gammaev.sh` mutants use `--stop-first` (new option of `diff_t33_gammaev.py`). Measured under load with 5 blocks in parallel: i9B 945 s, gammav 1731 s, i9E 1770 s, i9F 1986 s, gammaev 579 s, swmid 646 s, awbQ 650 s (all below the 2400 s block cap; the 2000-case compares of i9B/i9E/gammav are unchanged).
+## 2026-12-14: nightly binary oracle skips blocks that already passed (openimp #1450)
+
+- New `tools/ko_emu/oracle_blockcache.py`: a hand/generated oracle block (tests/<soc>_binoracle) that passed is not run again while its key is unchanged. Key = block conf (spec, FUNCS, MUTATIONS) + the oracle_fncache key of every firmware function the conf names and of the function each mutation text sits in (T10/T20 style blocks), or the SRC file + driver/<soc> (T31/T32/T33 hand blocks), + vendor ko, compiler, SDK pin, run.sh/harness files and the import closure of t33_binoracle.py.
+- Only passes are cached (pass line carries `cached key=.. proven=..`, so book/triage/dashboard still count it). Failed, SKIPped (no PASS line), new, changed and keyless blocks always run; `ORACLE_NOCACHE=1` forces a full run. A function no block covers changes no key.
+- Guard: `make -C tests oracle_blockcache_check` (unchanged skipped, touched callee/own body runs, failed/SKIP/new/changed conf run, comments no change, NOCACHE, harness change, SRC blocks).
 
 ## 2026-12-13: T40 sensor i2c client lifetime like the vendor (openimp #1430)
 
