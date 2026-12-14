@@ -36,23 +36,7 @@ EXPORT_SYMBOL(isp_frame_done_wakeup);
  * isp_frame_done_wait - OEM EXACT at 0x79dc
  * Wait for frame done with timeout, return counter values.
  */
-int isp_frame_done_wait(int timeout_ms)
-{
-    int ret;
-
-    ret = wait_event_timeout(frame_done_wait,
-                            frame_done_cond,
-                            msecs_to_jiffies(timeout_ms));
-
-    if (ret > 0) {
-        frame_done_cond = 0;
-        return 0;
-    } else if (ret == 0) {
-        return -ETIMEDOUT;
-    }
-
-    return ret;
-}
+#line 56
 EXPORT_SYMBOL(isp_frame_done_wait);
 
 /* OEM EXACT: Extended wait returning counters (used by ioctl 0x8000162) */
@@ -81,8 +65,5 @@ EXPORT_SYMBOL_GPL(isp_frame_done_wait_ex);
 /**
  * isp_frame_done_get_count - Get current frame done count
  */
-uint64_t isp_frame_done_get_count(void)
-{
-    return atomic64_read(&frame_done_cnt);
-}
+#line 88
 EXPORT_SYMBOL(isp_frame_done_get_count);

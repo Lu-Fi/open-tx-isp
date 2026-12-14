@@ -1795,7 +1795,7 @@ static int tx_isp_detect_and_register_sensors(struct tx_isp_dev *isp_dev);
 static int __submit_buffer_to_msca(int channel, u32 phys_addr);
 int tx_isp_core_wait_quiet(u32 frame_ms);
 
-void tx_isp_hardware_frame_done_handler(struct tx_isp_dev *isp_dev, int channel);
+#line 1799
 static int tx_isp_ispcore_activate_module_complete(struct tx_isp_dev *isp_dev);
 void __iomem *tx_isp_get_vic_primary_regs(void);
 extern int tx_isp_tuning_notify(struct tx_isp_dev *dev, uint32_t event);
@@ -4377,13 +4377,7 @@ EXPORT_SYMBOL(tx_isp_get_vic_primary_regs);
  * Completion ownership comes from the MSCA address FIFO in the core ISR.
  * This hook may wake control-path waiters, but it must not manufacture a
  * completed slot without the FIFO's physical address. */
-void tx_isp_hardware_frame_done_handler(struct tx_isp_dev *isp_dev, int channel)
-{
-    if (!isp_dev || channel < 0 || channel >= num_channels)
-        return;
-
-    wake_up_interruptible(&frame_channels[channel].state.frame_wait);
-}
+#line 4387
 EXPORT_SYMBOL(tx_isp_hardware_frame_done_handler);
 
 /* Frame channel implementations removed - handled by FS probe instead */
@@ -7432,36 +7426,7 @@ static void tx_isp_exit(void)
 
 
 /* VIC video streaming function - CRITICAL for register activity */
-int vic_video_s_stream(struct tx_isp_subdev *sd, int enable)
-{
-    struct tx_isp_dev *isp_dev;
-    struct tx_isp_vic_device *vic_dev;
-    int ret;
-
-    if (!sd) {
-        return -EINVAL;
-    }
-
-    isp_dev = ourISPdev;
-    if (!isp_dev || !isp_dev->vic_dev) {
-        return -EINVAL;
-    }
-
-    vic_dev = (struct tx_isp_vic_device *)isp_dev->vic_dev;
-
-    pr_info("*** VIC VIDEO STREAMING %s - THIS SHOULD TRIGGER REGISTER WRITES! ***\n",
-            enable ? "ENABLE" : "DISABLE");
-
-    if (enable) {
-        /* Call vic_core_s_stream which calls tx_isp_vic_start */
-        ret = vic_core_s_stream(sd, enable);
-        pr_info("*** VIC VIDEO STREAMING ENABLE RETURNED %d ***\n", ret);
-        return ret;
-    } else {
-        return vic_core_s_stream(sd, enable);
-    }
-}
-
+#line 7465
 /* vic_sensor_ops_ioctl - FIXED with proper struct member access */
 static int vic_sensor_ops_ioctl(struct tx_isp_subdev *sd, unsigned int cmd, void *arg)
 {
@@ -7884,78 +7849,7 @@ static int tx_isp_module_notify(struct tx_isp_module *module, unsigned int notif
 }
 
 /* VIC event handler function - handles ALL events including sensor registration */
-int vic_event_handler(void *subdev, int event_type, void *data)
-{
-    struct tx_isp_vic_device *vic_dev = (struct tx_isp_vic_device *)subdev;
-
-    if (!vic_dev) {
-        pr_err("vic_event_handler: Invalid VIC device\n");
-        return 0xfffffdfd;
-    }
-
-    pr_debug("*** vic_event_handler: Processing event 0x%x ***\n", event_type);
-
-    switch (event_type) {
-    case 0x200000c: { /* VIC sensor registration event - CRITICAL for tx_isp_vic_start! */
-        pr_info("*** VIC EVENT: SENSOR REGISTRATION (0x200000c) - CALLING vic_sensor_ops_ioctl ***\n");
-
-        /* Route to Binary Ninja vic_sensor_ops_ioctl implementation */
-        return vic_sensor_ops_ioctl(&vic_dev->sd, event_type, data);
-    }
-    case 0x200000f: { /* VIC sensor registration event alternate */
-        pr_info("*** VIC EVENT: SENSOR REGISTRATION (0x200000f) - CALLING vic_sensor_ops_ioctl ***\n");
-
-        /* Route to Binary Ninja vic_sensor_ops_ioctl implementation */
-        return vic_sensor_ops_ioctl(&vic_dev->sd, event_type, data);
-    }
-    case TX_ISP_EVENT_SYNC_SENSOR_ATTR: { /* TX_ISP_EVENT_SYNC_SENSOR_ATTR - CRITICAL sync sensor attributes */
-        pr_info("*** VIC EVENT: TX_ISP_EVENT_SYNC_SENSOR_ATTR - CALLING VIC NOTIFY HANDLER ***\n");
-
-        /* Route to VIC notify handler for sensor attribute sync */
-        return tx_isp_vic_notify(vic_dev, event_type, data);
-    }
-    case 0x3000008: { /* TX_ISP_EVENT_FRAME_QBUF - ONLY buffer programming, NO VIC restart! */
-        pr_debug("*** VIC EVENT: QBUF (0x3000008) - forwarding to vic_core_ops_ioctl ***\n");
-        return tx_isp_vic_reqbufs_event(&vic_dev->sd, data);
-    }
-    case TX_ISP_FRAME_EVENT_STREAM_ON: { /* TX_ISP_EVENT_FRAME_STREAMON - Start VIC streaming */
-        pr_info("*** VIC EVENT: STREAM_START (0x3000003) - ACTIVATING VIC HARDWARE (chn0 only) ***\n");
-
-        /* Only Channel 0 controls VIC RUN; other channels do not start hardware */
-        if (data) {
-            int ch = *(int *)data; /* if event carries channel, else assume 0 */
-            if (ch != 0) {
-                pr_info("*** VIC STREAMON: Ignored for channel %d (VIC is owned by ch0) ***\n", ch);
-                return 0;
-            }
-        }
-        /* Call Binary Ninja ispvic_frame_channel_s_stream implementation */
-        return ispvic_frame_channel_s_stream(vic_dev, 1);
-    }
-    case TX_ISP_FRAME_EVENT_STREAM_OFF: { /* TX_ISP_EVENT_STREAM_CANCEL - Stop VIC streaming */
-        pr_info("*** VIC EVENT: STREAM_STOP/CANCEL (0x3000004) - DEACTIVATING VIC HARDWARE ***\n");
-        return ispvic_frame_channel_s_stream(vic_dev, 0);
-    }
-    case TX_ISP_FRAME_EVENT_QUEUE_BUFFER: { /* Buffer enqueue event from __enqueue_in_driver */
-        pr_debug("*** VIC EVENT: BUFFER_ENQUEUE (0x3000005) ***\n");
-        /* Only Channel 0 programs VIC slots. Gate others to avoid wrong UV/stride. */
-        if (data) {
-            struct vic_buffer_entry *node = (struct vic_buffer_entry *)data;
-            pr_debug("*** VIC ENQUEUE: node.channel=%u idx=%u phys=0x%x ***\n", node->channel, node->buffer_index, node->buffer_addr);
-            if (node->channel != 0) {
-                pr_debug("*** VIC ENQUEUE: Skipping non-chn0 enqueue (channel=%u) ***\n", node->channel);
-                return 0; /* treat as handled to avoid retries */
-            }
-        }
-        /* Forward to VIC core so it can program slots via ispvic_frame_channel_qbuf */
-        return vic_core_ops_ioctl(&vic_dev->sd, TX_ISP_FRAME_EVENT_QUEUE_BUFFER, data);
-    }
-    default:
-        pr_info("*** vic_event_handler: UNHANDLED EVENT 0x%x - returning 0xfffffdfd ***\n", event_type);
-        return 0xfffffdfd;
-    }
-}
-
+#line 7959
 
 /* ispvic_frame_channel_qbuf - MIPS-SAFE implementation with alignment checks */
 static int ispvic_frame_channel_qbuf(struct tx_isp_vic_device *vic_dev, void *buffer)
@@ -8169,40 +8063,12 @@ static int __submit_buffer_to_msca(int channel, u32 phys_addr)
 }
 
 /* Wake up waiters when frame is ready - matches reference driver pattern */
-void frame_channel_wakeup_waiters(struct frame_channel_device *fcd)
-{
-    if (!fcd) {
-        return;
-    }
-
-    pr_debug("Channel %d: Waking up frame waiters\n", fcd->channel_num);
-
-    /* Route wakeups through the real completion path so DQBUF sees a
-     * deliverable buffer instead of a fabricated frame_ready bit.
-     */
-    if (frame_chan_event(fcd, TX_ISP_EVENT_FRAME_DQBUF, NULL) == 0)
-        pr_debug("Channel %d: Frame completion delivered\n", fcd->channel_num);
-}
-
+#line 8187
 /* Public function to wake up all streaming frame channels.
  * Do not synthesize completions here; only poke waiters so control paths can
  * re-check state without manufacturing a deliverable frame.
  */
-void tx_isp_wakeup_frame_channels(void)
-{
-    int i;
-
-    pr_debug("*** Poking streaming frame channels without synthetic completion ***\n");
-
-    for (i = 0; i < num_channels; i++) {
-        struct frame_channel_device *fcd = &frame_channels[i];
-        if (fcd && fcd->state.streaming) {
-            wake_up_interruptible(&fcd->state.frame_wait);
-            pr_debug("*** Poked channel %d waiters ***\n", i);
-        }
-    }
-}
-
+#line 8206
 
 
 /* Sensor subdev operation implementations - FIXED TO DELEGATE TO REAL SENSOR DRIVER */
@@ -9019,46 +8885,7 @@ int tisp_ae1_process(void)
 
 
 /* tx_isp_driver_graph_init - non-OEM global bring-up helper retained for reference */
-int tx_isp_driver_graph_init(struct tx_isp_dev *isp_dev)
-{
-    int ret;
-
-    pr_info("*** tx_isp_driver_graph_init: global bring-up helper ***\n");
-
-    /* CRITICAL FIX: Register platform drivers BEFORE registering platform devices */
-    pr_info("*** tx_isp_driver_graph_init: Registering subdev platform drivers FIRST ***\n");
-    ret = tx_isp_subdev_platform_init();
-    if (ret != 0) {
-        pr_err("Failed to register subdev platform drivers: %d\n", ret);
-        return ret;
-    }
-
-    /* Binary Ninja: Register misc device to create /dev/tx-isp */
-    ret = misc_register(&tx_isp_miscdev);
-    if (ret != 0) {
-        pr_err("Failed to register misc device: %d\n", ret);
-        tx_isp_subdev_platform_exit();  /* Cleanup platform drivers */
-        return ret;
-    }
-    pr_info("*** /dev/tx-isp CHARACTER DEVICE CREATED (minor=%d) ***\n", tx_isp_miscdev.minor);
-
-    /* Binary Ninja: Call tx_isp_create_graph_and_nodes() */
-    ret = tx_isp_create_graph_and_nodes(isp_dev);
-    if (ret != 0) {
-        pr_err("Failed to create graph and nodes: %d\n", ret);
-        misc_deregister(&tx_isp_miscdev);
-        tx_isp_subdev_platform_exit();  /* Cleanup platform drivers */
-        return ret;
-    }
-
-    /* VIC IRQ registration now happens immediately after device linking in auto-link function */
-    pr_info("*** tx_isp_driver_graph_init: VIC device linkage check - isp_dev->vic_dev = %p ***\n", isp_dev->vic_dev);
-
-
-    pr_info("*** tx_isp_driver_graph_init: helper complete ***\n");
-    return 0;
-}
-
+#line 9062
 /* tx_isp_module_deinit - stock 0xf708 does memset(sd, 0, 128) (the module header).
  * Not copied: our only caller is the tx_isp_subdev_init error path, where the
  * module header may still be referenced by the caller's cleanup (miscdev, name,
@@ -9143,32 +8970,7 @@ int subdev_sensor_ops_release_all_sensor(struct tx_isp_subdev *sd)
  *
  * This matches the VIDIOC_ENUMINPUT-like semantics used by libimp.
  */
-int subdev_sensor_ops_enum_input(struct tx_isp_subdev *sd, int *index_arg)
-{
-    struct registered_sensor *rs;
-    int idx = 0;
-    int target;
-
-    if (!sd || !index_arg)
-        return -EINVAL;
-
-    target = *index_arg;
-
-    mutex_lock(&sensor_list_mutex);
-    list_for_each_entry(rs, &sensor_list, list) {
-        if (idx == target) {
-            /* Found the requested sensor — return its index via the arg */
-            *index_arg = rs->index;
-            mutex_unlock(&sensor_list_mutex);
-            return 0;
-        }
-        idx++;
-    }
-    mutex_unlock(&sensor_list_mutex);
-
-    return -EINVAL;
-}
-
+#line 9172
 /*
  * tx_isp_release_device — platform device release callback.
  *
@@ -9209,11 +9011,7 @@ static int tx_isp_probe(struct platform_device *pdev)
  * standard kernel memory allocation (vmalloc/dma_alloc) instead, so this
  * is a compatibility stub that initializes the structure but does not
  * set up a custom allocator. */
-void *isp_mem_init(void)
-{
-    pr_debug("isp_mem_init: ISP memory pool initialized (stub — using kernel allocator)\n");
-    return NULL;
-}
+#line 9217
 EXPORT_SYMBOL(isp_mem_init);
 
 /* OEM: isp_subdev_release_clks — release ISP subdev clocks.

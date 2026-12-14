@@ -50,8 +50,7 @@ static void csi_write_file(const char *buf, size_t len);
 
 /* Forward declarations */
 int csi_core_ops_init(struct tx_isp_subdev *sd, int enable);
-int csi_set_on_lanes(struct tx_isp_csi_device *csi_dev, int lanes);
-void dump_csi_reg(struct tx_isp_subdev *sd);
+#line 55
 int tx_isp_csi_activate_subdev(struct tx_isp_subdev *sd);
 extern struct tx_isp_dev *ourISPdev;
 void __iomem *tx_isp_get_vic_primary_regs(void);
@@ -167,18 +166,7 @@ u32 vic_read32(u32 reg)
     return readl(tx_isp_vic_regs + reg);
 }
 
-void vic_write32(u32 reg, u32 val)
-{
-    if (!tx_isp_vic_regs) {
-        tx_isp_vic_regs = ioremap(0x10023000, 0x1000);
-        if (!tx_isp_vic_regs) {
-            pr_err("Failed to map VIC registers\n");
-            return;
-        }
-    }
-    writel(val, tx_isp_vic_regs + reg);
-}
-
+#line 182
 /* Wait for specific VIC/W01 phases observed on the working branch before BASIC writes.
  * Safe (read-only) and bounded wait. Targets: 0x230, 0x300, 0x330.
  */
@@ -218,18 +206,7 @@ static int __maybe_unused csi_wait_w01_phase(int timeout_ms)
 static void __iomem *tx_isp_csi_regs = NULL;
 static void __iomem *tx_cpm_regs = NULL;
 
-u32 csi_read32(u32 reg)
-{
-    if (!tx_isp_csi_regs) {
-        tx_isp_csi_regs = ioremap(TX_ISP_CSI_BASE, 0x1000);
-        if (!tx_isp_csi_regs) {
-            pr_err("Failed to map CSI registers\n");
-            return 0;
-        }
-    }
-    return readl(tx_isp_csi_regs + reg);
-}
-
+#line 233
 static inline u32 cpm_read32(u32 reg)
 {
     if (!tx_cpm_regs) {
@@ -240,18 +217,7 @@ static inline u32 cpm_read32(u32 reg)
     return readl(tx_cpm_regs + reg);
 }
 
-void csi_write32(u32 reg, u32 val)
-{
-    if (!tx_isp_csi_regs) {
-        tx_isp_csi_regs = ioremap(TX_ISP_CSI_BASE, 0x1000);
-        if (!tx_isp_csi_regs) {
-            pr_err("Failed to map CSI registers\n");
-            return;
-        }
-    }
-    writel(val, tx_isp_csi_regs + reg);
-}
-
+#line 255
 
 
 /* CSI interrupt handler */
@@ -376,117 +342,11 @@ static int csi_irq_registered;
 static int csi_irq_number;
 
 /* CSI start operation */
-int tx_isp_csi_start(struct tx_isp_subdev *sd)
-{
-    u32 ctrl;
-    int ret;
-    int irq;
-    struct platform_device *pdev;
-
-    if (!sd)
-        return -EINVAL;
-
-    mutex_lock(&container_of(sd, struct tx_isp_csi_device, sd)->mlock);
-
-    /* CRITICAL: Register CSI interrupt handler if not already registered */
-    if (!csi_irq_registered) {
-        /* nothing may be pending or unmasked while the handler goes in on
-         * the shared line: mask all sources, clear ERR1/ERR2 (#231 L4) */
-        void __iomem *base = container_of(sd, struct tx_isp_csi_device, sd)->csi_regs;
-
-        csi_write32(CSI_INT_MASK, 0xFFFFFFFF);
-        if (base) {
-            writel(readl(base + 0x20), base + 0x20);
-            writel(readl(base + 0x24), base + 0x24);
-        }
-        pdev = to_platform_device(sd->module.dev);
-        irq = platform_get_irq(pdev, 0);
-        if (irq < 0) {
-            pr_err("*** CSI INTERRUPT: Failed to resolve platform IRQ: %d ***\n", irq);
-            mutex_unlock(&container_of(sd, struct tx_isp_csi_device, sd)->mlock);
-            return irq;
-        }
-
-        ret = request_irq(irq, tx_isp_csi_irq_handler, IRQF_SHARED, "tx-isp-csi", sd);
-        if (ret == 0) {
-            pr_info("*** CSI INTERRUPT: Handler registered for IRQ %d ***\n", irq);
-            csi_irq_registered = 1;
-            csi_irq_number = irq;
-        } else {
-            pr_err("*** CSI INTERRUPT: Failed to register handler for IRQ %d: %d ***\n",
-                   irq, ret);
-        }
-    }
-
-    /* Enable CSI */
-    ctrl = csi_read32(CSI_CTRL);
-    ctrl |= CSI_CTRL_EN;
-    csi_write32(CSI_CTRL, ctrl);
-
-    /* Enable interrupts */
-    csi_write32(CSI_INT_MASK, ~(INT_ERROR | INT_FRAME_DONE));
-
-    pr_info("*** CSI INTERRUPT: CSI started with interrupts enabled (mask=0x%08x) ***\n",
-            ~(INT_ERROR | INT_FRAME_DONE));
-
-    mutex_unlock(&container_of(sd, struct tx_isp_csi_device, sd)->mlock);
-    return 0;
-}
-
+#line 436
 /* CSI stop operation */
-int tx_isp_csi_stop(struct tx_isp_subdev *sd)
-{
-    if (!sd)
-        return -EINVAL;
-
-    mutex_lock(&container_of(sd, struct tx_isp_csi_device, sd)->mlock);
-
-    /* Disable CSI */
-    csi_write32(CSI_CTRL, 0);
-
-    /* Mask all interrupts */
-    csi_write32(CSI_INT_MASK, 0xFFFFFFFF);
-
-    mutex_unlock(&container_of(sd, struct tx_isp_csi_device, sd)->mlock);
-    return 0;
-}
-
+#line 454
 /* CSI format configuration */
-int tx_isp_csi_set_format(struct tx_isp_subdev *sd, struct tx_isp_config *config)
-{
-    u32 ctrl;
-
-    if (!sd || !config)
-        return -EINVAL;
-
-    if (config->lane_num < CSI_MIN_LANES || config->lane_num > CSI_MAX_LANES)
-        return -EINVAL;
-
-    mutex_lock(&container_of(sd, struct tx_isp_csi_device, sd)->mlock);
-
-    /* Configure lane count */
-    ctrl = csi_read32(CSI_CTRL);
-    ctrl &= ~(3 << 2); /* Clear lane bits */
-    switch (config->lane_num) {
-    case 1:
-        ctrl |= CSI_CTRL_LANES_1;
-        break;
-    case 2:
-        ctrl |= CSI_CTRL_LANES_2;
-        break;
-    case 4:
-        ctrl |= CSI_CTRL_LANES_4;
-        break;
-    default:
-        mutex_unlock(&container_of(sd, struct tx_isp_csi_device, sd)->mlock);
-        return -EINVAL;
-    }
-    csi_write32(CSI_CTRL, ctrl);
-
-    mutex_unlock(&container_of(sd, struct tx_isp_csi_device, sd)->mlock);
-    return 0;
-}
-
+#line 490
 static struct tx_isp_sensor_attribute **csi_sensor_attr_slot(struct tx_isp_csi_device *csi_dev)
 {
     return (struct tx_isp_sensor_attribute **)((char *)csi_dev + CSI_RAW_SENSOR_ATTR_OFFSET);
@@ -901,26 +761,7 @@ int csi_core_ops_init(struct tx_isp_subdev *sd, int enable)
 
 /* csi_set_on_lanes - EXACT Binary Ninja implementation */
 /* csi_set_on_lanes - EXACT Binary Ninja implementation */
-int csi_set_on_lanes(struct tx_isp_csi_device *csi_dev, int lanes)
-{
-    void __iomem *csi_regs;
-    u32 reg_val;
-
-    /* Binary Ninja: isp_printf(0, "%s:----------> lane num: %d\n", "csi_set_on_lanes", lane_num) */
-    isp_printf(0, "%s:----------> lane num: %d\n", "csi_set_on_lanes", lanes);
-
-    csi_regs = csi_dev ? csi_dev->csi_regs : NULL;
-    if (!csi_regs)
-        return -EINVAL;
-
-    /* Program N_LANES = (lanes - 1) */
-    reg_val = readl(csi_regs + 0x04);
-    reg_val = (reg_val & ~0x3) | ((lanes - 1) & 0x3);
-    writel(reg_val, csi_regs + 0x04);
-
-    return 0;
-}
-
+#line 924
 /* CSI link setup stub - CSI doesn't need complex link management */
 static int csi_video_link_setup(struct tx_isp_subdev_pad *local,
                                   struct tx_isp_subdev_pad *remote,
@@ -1135,60 +976,7 @@ int tx_isp_csi_remove(struct platform_device *pdev)
 #define CSI_WRAP_RATE2         0x260
 
 /* CSI register dump function for debugging */
-void dump_csi_reg(struct tx_isp_subdev *sd)
-{
-    struct tx_isp_csi_device *csi_dev;
-    void __iomem *csi_base;
-
-    if (!sd) {
-        pr_err("dump_csi_reg: sd is NULL\n");
-        return;
-    }
-
-    csi_dev = ourISPdev->csi_dev;
-    if (!csi_dev) {
-        pr_err("dump_csi_reg: csi_dev is NULL\n");
-        return;
-    }
-
-    csi_base = csi_dev->csi_regs;
-    if (!csi_base) {
-        pr_err("dump_csi_reg: csi_base is NULL\n");
-        return;
-    }
-
-    pr_info("=== CSI Register Dump (Basic + Wrapper) ===\n");
-    /* DesignWare CSI host register words. */
-    pr_info("[BASIC] VERSION (0x00):      0x%08x\n", readl(csi_base + CSI_HOST_VERSION));
-    pr_info("[BASIC] N_LANES (0x04):      0x%08x\n", readl(csi_base + CSI_HOST_N_LANES));
-    pr_info("[BASIC] PHY_SHUTDOWNZ (0x08): 0x%08x\n", readl(csi_base + CSI_HOST_PHY_SHUTDOWNZ));
-    pr_info("[BASIC] DPHY_RSTZ (0x0C):     0x%08x\n", readl(csi_base + CSI_HOST_DPHY_RSTZ));
-    pr_info("[BASIC] CSI2_RESETN (0x10):   0x%08x\n", readl(csi_base + CSI_HOST_CSI2_RESETN));
-    pr_info("[BASIC] PHY_STATE (0x14):     0x%08x\n", readl(csi_base + CSI_HOST_PHY_STATE));
-    pr_info("[BASIC] ERR1 (0x20):          0x%08x\n", readl(csi_base + CSI_HOST_ERR1));
-    pr_info("[BASIC] ERR2 (0x24):          0x%08x\n", readl(csi_base + CSI_HOST_ERR2));
-    pr_info("[BASIC] CSI_CTRL (0x40):      0x%08x\n", readl(csi_base + CSI_HOST_CTRL));
-
-    /* ISP-side wrapper window behind the CSI device's wrapper slot. */
-    {
-        void __iomem *isp_csi_regs = csi_get_wrapper_regs(csi_dev);
-
-        if (isp_csi_regs) {
-            pr_info("[ISP  ] TIMING (0x000):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_TIMING));
-            pr_info("[ISP  ] ???    (0x080):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_UNKNOWN_080));
-            pr_info("[ISP  ] CFG0   (0x110):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_CFG0));
-            pr_info("[ISP  ] CFG1   (0x114):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_CFG1));
-            pr_info("[ISP  ] LANES  (0x128):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_LANES));
-            pr_info("[ISP  ] RATE0  (0x160):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_RATE0));
-            pr_info("[ISP  ] RATE1  (0x1E0):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_RATE1));
-            pr_info("[ISP  ] RATE2  (0x260):     0x%08x\n", readl(isp_csi_regs + CSI_WRAP_RATE2));
-        } else {
-            pr_info("[SLOT ] +0x13c is NULL\n");
-        }
-    }
-    pr_info("==========================================\n");
-}
-
+#line 1192
 /* Write buffer to file at csi_dump_path using kernel I/O (3.10 style) */
 static void csi_write_file(const char *buf, size_t len)
 {

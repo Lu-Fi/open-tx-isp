@@ -29,28 +29,5 @@
  * 
  * Returns the current value of the reset control register for debugging
  */
-u32 tx_isp_check_reset_status(void)
-{
-    void __iomem *reset_reg;
-    u32 reg_val;
-    
-    reset_reg = ioremap(TX_ISP_RESET_REG, 4);
-    if (!reset_reg) {
-        pr_err("tx_isp_check_reset_status: Failed to map reset register\n");
-        return 0;
-    }
-    
-    reg_val = readl(reset_reg);
-    iounmap(reset_reg);
-    
-    pr_info("*** TX ISP RESET STATUS: 0x%08x ***\n", reg_val);
-    pr_info("  Reset Trigger (bit 21): %s\n", 
-            (reg_val & TX_ISP_RESET_TRIGGER) ? "SET" : "CLEAR");
-    pr_info("  Hardware Ready (bit 20): %s\n", 
-            (reg_val & TX_ISP_RESET_READY) ? "READY" : "NOT READY");
-    pr_info("  Reset Complete (bit 22): %s\n", 
-            (reg_val & TX_ISP_RESET_COMPLETE) ? "SET" : "CLEAR");
-    
-    return reg_val;
-}
+#line 56
 EXPORT_SYMBOL_GPL(tx_isp_check_reset_status);

@@ -238,17 +238,10 @@ static int tx_isp_proc_fs_show(struct seq_file *m, void *v)
     return 0;
 }
 
-/* OEM-compat wrappers: isp_framesource_show and dump_isp_framesource_open */
-int isp_framesource_show(struct seq_file *m, void *v)
-{
-    return tx_isp_proc_fs_show(m, v);
-}
+#line 246
 EXPORT_SYMBOL_GPL(isp_framesource_show);
 
-int dump_isp_framesource_open(struct inode *inode, struct file *file)
-{
-    return single_open(file, isp_framesource_show, PDE_DATA(inode));
-}
+#line 252
 EXPORT_SYMBOL_GPL(dump_isp_framesource_open);
 
 
