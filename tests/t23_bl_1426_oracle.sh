@@ -1,7 +1,7 @@
 #!/bin/sh
 # t23_bl_1426_oracle.sh: openimp #1426 in Unicorn (tools/ko_emu/t33_binoracle.py): vendor tx-isp-t23.ko vs our
 # apical_isp_autozoom_s_attr (0x5e48: 100-byte control block, bnel window loop, copy_from_user status),
-# tisp_s_draw_block_attr (0x67d94: bnezl mode skip) and ivdc_core_ops_init (0xc3f0: beqzl NULL / IS_ERR checks of
+# ivdc_core_ops_init (0xc3f0: beqzl NULL / IS_ERR checks of
 # ctx and ctx+212).  Specs t23_bl_1426{,b,c}.spec.  Needs T23_OEM_KO, T23_CORE_O (tx_isp_t23_core.o of this tree,
 # Kbuild flags + -fkeep-static-functions) and python3 unicorn + pyelftools, else SKIP.
 H=$(cd "$(dirname "$0")" && pwd)

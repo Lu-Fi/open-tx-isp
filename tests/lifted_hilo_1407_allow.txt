@@ -110,7 +110,6 @@ t23 tisp_ae0_process_impl 2 dead
 t23 tisp_ae_param_array_set 4 dead (not emitted: unused static)
 t23 tisp_lsc_judge_ct_update_flag 3 dead (not emitted: unused static)
 t23 tisp_msca_ch_curve_write_generated_unused 1 dead (not emitted: unused static)
-t23 tisp_s_draw_block_attr 1 live, open: openimp #1426
 t23 tisp_s_osd_block_attr 2 dead (not emitted: unused static)
 t23 tisp_vic_ctrl_ioctl 6 dead (not emitted: unused static)
 t23 tiziano_ae_para_addr 1 dead (not emitted: unused static)

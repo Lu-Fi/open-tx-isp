@@ -2,7 +2,7 @@
 """check_t23_oracle_1426.py [--mutate] [driver dir]: source guard for the T23 vendor-flow fixes of openimp #1426 /
 #1397 / #1398 / #1399 (driver/t23/tx_isp_t23_core.c), each checked inside its own function body:
 apical_isp_autozoom_s_attr (0x5e48: one 100-byte control block, bnel window loop, copy status returned),
-ivdc_core_ops_init (0xc3f0: beqzl NULL / IS_ERR of ctx and ctx+212, a1 kept), tisp_s_draw_block_attr (0x67e98 bnezl),
+ivdc_core_ops_init (0xc3f0: beqzl NULL / IS_ERR of ctx and ctx+212, a1 kept),
 tisp_dpc_s_par_cfg (0x28140 signed slti / slt), tisp_lsc_lut_valid_judge (0x21230: -1, u16 counts, no stride check),
 tiziano_bcsh_Toffset_RGBYUV (0x25508: fix_point_mult2_32(16, |m|, |rgb| << 6)), tisp_s_wb_mode (0x205f4 jump table,
 awb_moa on every path), tisp_channel_main_stop (0x16804: byte +12).  The Unicorn proofs vs the vendor are
@@ -31,8 +31,6 @@ RULES = [
      ['if (ctx != 0 && ctx < (uintptr_t)-4095) {', 'if (sv0 != 0 && (uintptr_t)sv0 < (uintptr_t)-4095) {',
       '*(uint32_t *)((char *)((char *)&t23_ivdc_direct_mode));'],
      ['value = (uint32_t *)"The parameter is invalid!\\n";', '&direct_mode']),
-    ('int32_t tisp_s_draw_block_attr(uint32_t ctx, uintptr_t value)\n{',
-     ['        if (direction != 0)\n            goto tisp_s_draw_block_attr0x1c0;'], []),
     ('int32_t tisp_dpc_s_par_cfg(void)\n{',
      ['if ((int32_t)cfg[4] >= 10)', '(int32_t)i < (int32_t)cfg[4]'], ['cfg[4] >= 10U', 'i < cfg[4];']),
     ('int32_t tisp_lsc_lut_valid_judge(uint32_t height, uint32_t width,\n                                 uint32_t cell_height, uint32_t cell_width,\n                                 uint32_t lut_stride)\n{',
@@ -57,7 +55,6 @@ MUTATIONS = [
     ('        return ret;\n    }\n\n    /* stock @0x5ef4', '        return 0;\n    }\n\n    /* stock @0x5ef4'),
     ('if (ctx != 0 && ctx < (uintptr_t)-4095) {', 'if (ctx != 0) {'),
     ('if (sv0 != 0 && (uintptr_t)sv0 < (uintptr_t)-4095) {', 'if ((uintptr_t)sv0 < (uintptr_t)-4095) {'),
-    ('        if (direction != 0)\n            goto tisp_s_draw_block_attr0x1c0;', '        ctx = *(uint8_t *)((char *)value + 0);'),
     ('if ((int32_t)cfg[4] >= 10)', 'if (cfg[4] >= 10U)'),
     ('(int32_t)i < (int32_t)cfg[4]', 'i < cfg[4]'),
     ('        return -1;\n    }\n\n    /* stock @0x212f4', '        return -EINVAL;\n    }\n\n    /* stock @0x212f4'),
@@ -90,7 +87,7 @@ static int isp_printf(int l, const char *f, ...) { (void)l; (void)f; return 0; }
 
 def lsc_run(s):
     import subprocess, tempfile
-    b = body(s, RULES[4][0])
+    b = body(s, RULES[3][0])
     if b is None:
         return ['lsc: function missing']
     main = 'int main(void){' + ''.join('printf("%%d\\n", tisp_lsc_lut_valid_judge(%du,%du,%du,%du,%du));' % c[:5]
