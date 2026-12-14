@@ -22,7 +22,7 @@ if a not in t: sys.exit(1)
 open(p, 'w').write(t.replace(a, b, 1))
 PY
 	"$H/build_emu.sh" "$CC" "$H/gammaev.c" "$W/m.o" "$W/d" 2>/dev/null || { echo "t33_binoracle gammaev: mutation does not build: $a"; exit 1; }
-	if $PY "$KO" "$W/m.o" --n 600 > /dev/null; then
+	if $PY "$KO" "$W/m.o" --n 600 --stop-first > /dev/null; then
 		echo "t33_binoracle gammaev: mutation NOT detected: $a => $b"; NF=$((NF + 1))
 	else NM=$((NM + 1)); fi
 done <<'M'

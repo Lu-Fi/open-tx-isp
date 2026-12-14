@@ -15,6 +15,7 @@ from ko_emu import KoEmu  # noqa: E402
 from unicorn.mips_const import UC_MIPS_REG_A2, UC_MIPS_REG_A3, UC_MIPS_REG_V0  # noqa: E402
 
 ap = argparse.ArgumentParser(); ap.add_argument("oem"); ap.add_argument("our")
+ap.add_argument("--stop-first", action="store_true", help="exit at the first mismatch (mutant detection)")
 ap.add_argument("--n", type=int, default=2000); ap.add_argument("--seed", type=int, default=7)
 a = ap.parse_args(); rnd = random.Random(a.seed); M32 = 0xffffffff
 SEC, CV, NW = 0x48, 0x10a, 0x120
@@ -124,6 +125,8 @@ for case in range(a.n):
                 print("MISMATCH case %d sw %d %s: oem %s our %s (34 %d 42 %d 43 %d n %d e %#x)" % (
                     case, sw, k, str(bo[k])[:80], str(bu[k])[:80], sec[0x34], sec[0x42], sec[0x43], sec[0x46],
                     ((hi << 22) | (lo >> 10)) & M32))
+            if a.stop_first:
+                print("gammaev: stopped at first mismatch (case %d)" % case); sys.exit(1)
             break
 print("gammaev: %d cases, %d mismatches" % (a.n, FAIL))
 sys.exit(1 if FAIL else 0)
