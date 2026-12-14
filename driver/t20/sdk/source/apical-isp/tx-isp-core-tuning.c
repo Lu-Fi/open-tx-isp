@@ -705,8 +705,12 @@ static int apical_isp_nr_table_ok(const LookupTable *t)
 	       t->rows * t->cols >= 2;
 }
 
-/* After a bank reload: write bank * ratio back into the firmware LUT. */
-static void apical_isp_nr_reapply(LookupTable **table)
+/*
+ * After a bank reload: write bank * ratio back into the firmware LUT.
+ * openimp #1449: the day/night switch calls this with local IRQs off (the
+ * vendor runs that switch from the frame-end IRQ), so the caller picks gfp.
+ */
+static void apical_isp_nr_reapply(LookupTable **table, gfp_t gfp)
 {
 	static const unsigned int ids[2] = {
 		CALIBRATION_SINTER_STRENGTH_LINEAR, CALIBRATION_TEMPER_STRENGTH,
@@ -729,7 +733,7 @@ static void apical_isp_nr_reapply(LookupTable **table)
 			continue;
 		n = t->rows * t->cols;
 		size = n * 2;
-		buf = kmalloc(size, GFP_KERNEL);
+		buf = kmalloc(size, gfp);
 		if (!buf)
 			continue;
 		memcpy(buf, t->ptr, size);
@@ -797,7 +801,7 @@ static int apical_isp_drc_s_control(struct tx_isp_core_device *core, struct v4l2
 				printk("No this mode! Iridix set failure!\n");
 			}
 			stab.global_minimum_iridix_strength = *(uint8_t *)(table[_CALIBRATION_IRIDIX_MIN_MAX_STR]->ptr);
-			apical_isp_nr_reapply(table);
+			apical_isp_nr_reapply(table, GFP_KERNEL);
 		}
 set_drc_val:
 		apical_isp_top_bypass_iridix_write((drc->val == 5)?1:0);
@@ -2071,7 +2075,7 @@ int apical_isp_day_or_night_s_ctrl_internal(struct tx_isp_core_device *core)
 			stab.global_minimum_temper_strength = *((uint16_t *)(table[ _CALIBRATION_TEMPER_STRENGTH]->ptr) + 1);
 			stab.global_maximum_temper_strength = *((uint16_t *)(table[ _CALIBRATION_TEMPER_STRENGTH]->ptr) + table[_CALIBRATION_TEMPER_STRENGTH]->rows * table[_CALIBRATION_TEMPER_STRENGTH]->cols -1 );
 			stab.global_minimum_iridix_strength = *(uint8_t *)(table[_CALIBRATION_IRIDIX_MIN_MAX_STR]->ptr);
-			apical_isp_nr_reapply(table);
+			apical_isp_nr_reapply(table, GFP_ATOMIC);
 
 			spin_lock_irqsave(&t20_isp_top_lock, top_flags);
 			tmp_top = ((APICAL_READ_32(0x40) | top_set) & ~top_clr) | top_or;
