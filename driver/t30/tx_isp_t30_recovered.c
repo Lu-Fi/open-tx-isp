@@ -11574,6 +11574,193 @@ static void tx_isp_t30_trace_seq_regs(const char *where)
 	pr_debug("tx-isp-t30: seqregs %s:%s\n", where, line);
 }
 
+/*
+ * OEM apical_isp_core_ops_s_ctrl (0x6128) and apical_isp_core_ops_g_ctrl (0x8a14) as one unit each: the OEM
+ * tuning ioctl (0x9ddc) sends VIDIOC_S_CTRL / VIDIOC_G_CTRL and the 12-byte {direction, control} form through
+ * the same two functions, so every control id behaves the same on all three paths.  Ours: the private arms
+ * here, then the clean handlers of tx_isp_t30_tuning_ctl.h, then the lifted switch.  The core is found like
+ * the OEM does it: tuning + 0 is the core subdev, its dev_priv the core (OEM 0x68a8: lw (s0); lw 212(v0)).
+ */
+static noinline long tx_isp_t30_core_s_ctrl(void *arg, struct v4l2_control *c);
+static noinline long tx_isp_t30_core_g_ctrl(void *arg, struct v4l2_control *c);
+
+static struct tx_isp_t30_core_tuning_view *tx_isp_t30_tuning_core(void *tuning)
+{
+	struct tx_isp_t30_subdev *owner = *(struct tx_isp_t30_subdev **)tuning;
+
+	return owner->dev_priv;
+}
+
+static long tx_isp_t30_core_s_ctrl(void *arg, struct v4l2_control *c)
+{
+	struct tx_isp_t30_tuning_open_view *tuning = arg;
+	struct tx_isp_t30_core_tuning_view *core = tx_isp_t30_tuning_core(arg);
+	struct tx_isp_t30_core_video_view *video_core;
+	struct tx_isp_t30_temper_attr temper_attr;
+	u32 temper_ctrl;
+	u32 temper_fmt;
+	long ret;
+
+	if (c->id == 0x08000164) {
+		ret = tx_isp_t30_tuning_set_isp_process(core,
+				c->value);
+	} else if (c->id == 0x08000083) {
+		/*
+		 * IMAGE_TUNING_CID_TEMPER_ATTR.  Keep the userspace
+		 * pointer out of the recovered switch and apply the OEM
+		 * T30 register sequence through a layout-checked core view.
+		 */
+		BUILD_BUG_ON(sizeof(temper_attr) != 8);
+		BUILD_BUG_ON(offsetof(struct tx_isp_t30_core_video_view,
+				      control) != 0x140);
+		if (copy_from_user(&temper_attr,
+				   (void __user *)(uintptr_t)
+				   c->value,
+				   sizeof(temper_attr))) {
+			ret = -EFAULT;
+		} else if (temper_attr.mode < 0 ||
+			   temper_attr.mode > 2) {
+			ret = -EINVAL;
+		} else {
+			video_core = (void *)core;
+			if (temper_attr.mode) {
+				temper_ctrl = APICAL_READ_32(0x02c0);
+				temper_ctrl |= 0x00000080;
+				APICAL_WRITE_32(0x02c0, temper_ctrl);
+				APICAL_WRITE_32(0x0a10,
+					video_core->control.input_width);
+				APICAL_WRITE_32(0x0a14,
+					video_core->control.input_height);
+				APICAL_WRITE_32(0x0a24,
+					video_core->control.input_width * 4);
+			}
+			/* SDK apical_isp_temper_dns_s_attr: system-table items */
+			t30_temper_s_attr_stab(stab, temper_attr.mode,
+					       temper_attr.manual_strength,
+					       tuning->temper_max,
+					       tuning->temper_min);
+			temper_ctrl = APICAL_READ_32(0x0a28);
+			APICAL_WRITE_32(0x0a28, temper_ctrl | 1);
+			temper_ctrl = APICAL_READ_32(0x0040);
+			if (temper_attr.mode)
+				temper_ctrl &= ~0x00000400;
+			else
+				temper_ctrl |= 0x00000400;
+			APICAL_WRITE_32(0x0040, temper_ctrl);
+			temper_ctrl = APICAL_READ_32(0x02c0);
+			if (temper_attr.mode)
+				temper_ctrl |= 1;
+			else
+				temper_ctrl &= ~1U;
+			APICAL_WRITE_32(0x02c0, temper_ctrl);
+			pr_debug("tx-isp-t30: temper mode=%d strength=%u %ux%u\n",
+			       temper_attr.mode,
+			       temper_attr.manual_strength,
+			       video_core->control.input_width,
+			       video_core->control.input_height);
+			ret = 0;
+		}
+	} else if (c->id == 0x08000084) {
+		/*
+		 * IMAGE_TUNING_CID_TEMPER_BUF.  This is the exact OEM
+		 * apical_isp_temper_dns_s_buf() register sequence; the
+		 * recovered s_ctrl switch lost this private-control arm.
+		 */
+		if (c->value) {
+			tuning->temper_paddr =
+				c->value;
+			APICAL_WRITE_32(0x0a18,
+				c->value);
+			APICAL_WRITE_32(0x0a1c,
+				c->value);
+			tx_isp_t30_trace_seq_regs("temper_buf");
+			/*
+			 * #236: bits [3:0] (packing mode 5) come from the
+			 * ISP init sequence and are kept as in the vendor
+			 * arm; only the DMA enable bits change here.
+			 */
+			temper_fmt = APICAL_READ_32(0x0a00);
+			temper_ctrl = temper_fmt;
+			temper_ctrl &= ~0x03000000;
+			temper_ctrl |= 0x00030000;
+			APICAL_WRITE_32(0x0a00, temper_ctrl);
+			pr_debug("tx-isp-t30: temper_buf 0xa00 %#x -> %#x\n",
+			       temper_fmt, APICAL_READ_32(0x0a00));
+		}
+		ret = 0;
+	} else {
+		ret = tx_isp_t30_tuning_ctl_set(tuning, core, c);
+		if (ret == TCTL_UNHANDLED)
+			ret = apical_isp_core_ops_s_ctrl((void **)tuning,
+				(int32_t *)c, 0);
+	}
+	return ret;
+}
+
+static long tx_isp_t30_core_g_ctrl(void *arg, struct v4l2_control *c)
+{
+	struct tx_isp_t30_tuning_open_view *tuning = arg;
+	struct tx_isp_t30_core_tuning_view *core = tx_isp_t30_tuning_core(arg);
+	struct tx_isp_t30_system_gain_view *system_gain;
+	struct tx_isp_t30_temper_attr temper_attr;
+	long ret;
+
+	if (c->id == 0x08000027) {
+		BUILD_BUG_ON(sizeof(struct tx_isp_t30_system_gain_view) !=
+			     sizeof(stab));
+		system_gain = (void *)stab;
+		c->value = math_exp2(
+			system_gain->sensor_analog_gain +
+			system_gain->sensor_digital_gain +
+			system_gain->isp_digital_gain, 5, 8);
+		if (tx_isp_t30_total_gain_trace_count++ < 4)
+			pr_debug("tx-isp-t30: total gain a=%u d=%u isp=%u total=%d\n",
+			       system_gain->sensor_analog_gain,
+			       system_gain->sensor_digital_gain,
+			       system_gain->isp_digital_gain,
+			       c->value);
+		ret = 0;
+	} else if (c->id == 0x08000083) {
+		/*
+		 * IMAGE_TUNING_CID_TEMPER_ATTR get (SDK
+		 * apical_isp_temper_dns_g_attr): mode from the temper
+		 * bypass bit and the manual flag, strength = target.
+		 * The lifted g_ctrl switch has no arm for it.
+		 */
+		int tmode;
+		uint8_t tstr;
+
+		t30_temper_g_attr(stab, APICAL_READ_32(0x0040), &tmode, &tstr);
+		memset(&temper_attr, 0, sizeof(temper_attr));
+		temper_attr.mode = tmode;
+		temper_attr.manual_strength = tstr;
+		ret = copy_to_user((void __user *)(uintptr_t)
+				   c->value,
+				   &temper_attr, sizeof(temper_attr)) ? -EFAULT : 0;
+	} else if (c->id == 0x0800002c) {
+		/*
+		 * IMAGE_TUNING_CID_SYSTEM_TAB get (OEM apical_isp_stab_g_attr):
+		 * the system table, enable bytes 0.  The recovered g_ctrl
+		 * switch has no arm for it (-1), so the libimp's MoveState and
+		 * GetIntegrationTime never got the block.
+		 */
+		uint8_t blk[T30_STAB_BLOCK];
+
+		memset(blk, 0, sizeof(blk));
+		memcpy(blk, stab, T30_STAB_BYTES);
+		ret = copy_to_user((void __user *)(uintptr_t)
+				   c->value,
+				   blk, sizeof(blk)) ? -EFAULT : 0;
+	} else {
+		ret = tx_isp_t30_tuning_ctl_get(tuning, core,
+				c);
+		if (ret == TCTL_UNHANDLED)
+			ret = apical_isp_core_ops_g_ctrl((uintptr_t)tuning,
+				(uintptr_t)c);
+	}
+	return ret;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000009ddc origin=model_output original=isp_core_tunning_unlocked_ioctl */
 long isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
@@ -11588,11 +11775,6 @@ long isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd, unsign
 	struct tx_isp_t30_tuning_open_view *tuning;
 	struct v4l2_control control;
 	long ret;
-	u32 temper_ctrl;
-	u32 temper_fmt;
-	struct tx_isp_t30_temper_attr temper_attr;
-	struct tx_isp_t30_core_video_view *video_core;
-	struct tx_isp_t30_system_gain_view *system_gain;
 
 	if (!file || IS_ERR(file))
 		return -EINVAL;
@@ -11615,20 +11797,7 @@ long isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd, unsign
 				   sizeof(control)))
 			return -EFAULT;
 		tx_isp_t30_tuning_set_trace_count = 1;
-		ret = 0;
-		if (control.id == 0x08000164) {
-			/*
-			 * libimp stops and destroys the graph before this control, then
-			 * recreates it only when the control succeeds.
-			 */
-			ret = tx_isp_t30_tuning_set_isp_process(core,
-							 control.value);
-		} else {
-			ret = tx_isp_t30_tuning_ctl_set(tuning, core, &control);
-			if (ret == TCTL_UNHANDLED)
-				ret = apical_isp_core_ops_s_ctrl((void **)tuning,
-								  (int32_t *)&control, 0);
-		}
+		ret = tx_isp_t30_core_s_ctrl(tuning, &control);
 		if (ret)
 			pr_err("tx-isp-t30: tuning set id=%08x failed ret=%ld\n",
 			       control.id, ret);
@@ -11637,32 +11806,7 @@ long isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd, unsign
 		if (copy_from_user(&control, (void __user *)arg,
 				   sizeof(control)))
 			return -EFAULT;
-		if (control.id == 0x08000027) {
-			BUILD_BUG_ON(sizeof(struct tx_isp_t30_system_gain_view) !=
-				     sizeof(stab));
-			BUILD_BUG_ON(offsetof(struct tx_isp_t30_system_gain_view,
-					      sensor_analog_gain) != 0x1c);
-			BUILD_BUG_ON(offsetof(struct tx_isp_t30_system_gain_view,
-					      sensor_digital_gain) != 0x1e);
-			BUILD_BUG_ON(offsetof(struct tx_isp_t30_system_gain_view,
-					      isp_digital_gain) != 0x20);
-			system_gain = (void *)stab;
-			control.value = math_exp2(system_gain->sensor_analog_gain +
-					system_gain->sensor_digital_gain +
-					system_gain->isp_digital_gain, 5, 8);
-			if (tx_isp_t30_total_gain_trace_count++ < 4)
-				pr_debug("tx-isp-t30: total gain a=%u d=%u isp=%u total=%d\n",
-				       system_gain->sensor_analog_gain,
-				       system_gain->sensor_digital_gain,
-				       system_gain->isp_digital_gain,
-				       control.value);
-			ret = 0;
-		} else {
-			ret = tx_isp_t30_tuning_ctl_get(tuning, core, &control);
-			if (ret == TCTL_UNHANDLED)
-				ret = apical_isp_core_ops_g_ctrl((uintptr_t)tuning,
-							  (uintptr_t)&control);
-		}
+		ret = tx_isp_t30_core_g_ctrl(tuning, &control);
 		if (ret && ret != -ENOIOCTLCMD) {
 			pr_err("tx-isp-t30: tuning get id=%08x failed ret=%ld\n",
 			       control.id, ret);
@@ -11680,154 +11824,11 @@ long isp_core_tunning_unlocked_ioctl(struct file *file, unsigned int cmd, unsign
 		       default_control.direction, default_control.control.id,
 		       default_control.control.value);
 		if (default_control.direction == 0) {
-			if (default_control.control.id == 0x08000164) {
-				ret = tx_isp_t30_tuning_set_isp_process(core,
-						default_control.control.value);
-			} else if (default_control.control.id == 0x08000083) {
-				/*
-				 * IMAGE_TUNING_CID_TEMPER_ATTR.  Keep the userspace
-				 * pointer out of the recovered switch and apply the OEM
-				 * T30 register sequence through a layout-checked core view.
-				 */
-				BUILD_BUG_ON(sizeof(temper_attr) != 8);
-				BUILD_BUG_ON(offsetof(struct tx_isp_t30_core_video_view,
-						      control) != 0x140);
-				if (copy_from_user(&temper_attr,
-						   (void __user *)(uintptr_t)
-						   default_control.control.value,
-						   sizeof(temper_attr))) {
-					ret = -EFAULT;
-				} else if (temper_attr.mode < 0 ||
-					   temper_attr.mode > 2) {
-					ret = -EINVAL;
-				} else {
-					video_core = (void *)core;
-					if (temper_attr.mode) {
-						temper_ctrl = APICAL_READ_32(0x02c0);
-						temper_ctrl |= 0x00000080;
-						APICAL_WRITE_32(0x02c0, temper_ctrl);
-						APICAL_WRITE_32(0x0a10,
-							video_core->control.input_width);
-						APICAL_WRITE_32(0x0a14,
-							video_core->control.input_height);
-						APICAL_WRITE_32(0x0a24,
-							video_core->control.input_width * 4);
-					}
-					/* SDK apical_isp_temper_dns_s_attr: system-table items */
-					t30_temper_s_attr_stab(stab, temper_attr.mode,
-							       temper_attr.manual_strength,
-							       tuning->temper_max,
-							       tuning->temper_min);
-					temper_ctrl = APICAL_READ_32(0x0a28);
-					APICAL_WRITE_32(0x0a28, temper_ctrl | 1);
-					temper_ctrl = APICAL_READ_32(0x0040);
-					if (temper_attr.mode)
-						temper_ctrl &= ~0x00000400;
-					else
-						temper_ctrl |= 0x00000400;
-					APICAL_WRITE_32(0x0040, temper_ctrl);
-					temper_ctrl = APICAL_READ_32(0x02c0);
-					if (temper_attr.mode)
-						temper_ctrl |= 1;
-					else
-						temper_ctrl &= ~1U;
-					APICAL_WRITE_32(0x02c0, temper_ctrl);
-					pr_debug("tx-isp-t30: temper mode=%d strength=%u %ux%u\n",
-					       temper_attr.mode,
-					       temper_attr.manual_strength,
-					       video_core->control.input_width,
-					       video_core->control.input_height);
-					ret = 0;
-				}
-			} else if (default_control.control.id == 0x08000084) {
-				/*
-				 * IMAGE_TUNING_CID_TEMPER_BUF.  This is the exact OEM
-				 * apical_isp_temper_dns_s_buf() register sequence; the
-				 * recovered s_ctrl switch lost this private-control arm.
-				 */
-				if (default_control.control.value) {
-					tuning->temper_paddr =
-						default_control.control.value;
-					APICAL_WRITE_32(0x0a18,
-						default_control.control.value);
-					APICAL_WRITE_32(0x0a1c,
-						default_control.control.value);
-					tx_isp_t30_trace_seq_regs("temper_buf");
-					/*
-					 * #236: bits [3:0] (packing mode 5) come from the
-					 * ISP init sequence and are kept as in the vendor
-					 * arm; only the DMA enable bits change here.
-					 */
-					temper_fmt = APICAL_READ_32(0x0a00);
-					temper_ctrl = temper_fmt;
-					temper_ctrl &= ~0x03000000;
-					temper_ctrl |= 0x00030000;
-					APICAL_WRITE_32(0x0a00, temper_ctrl);
-					pr_debug("tx-isp-t30: temper_buf 0xa00 %#x -> %#x\n",
-					       temper_fmt, APICAL_READ_32(0x0a00));
-				}
-				ret = 0;
-			} else {
-				ret = tx_isp_t30_tuning_ctl_set(tuning, core,
-						&default_control.control);
-				if (ret == TCTL_UNHANDLED)
-					ret = apical_isp_core_ops_s_ctrl((void **)tuning,
-						(int32_t *)&default_control.control, 0);
-			}
+			ret = tx_isp_t30_core_s_ctrl(tuning,
+						     &default_control.control);
 		} else {
-			if (default_control.control.id == 0x08000027) {
-				BUILD_BUG_ON(sizeof(struct tx_isp_t30_system_gain_view) !=
-					     sizeof(stab));
-				system_gain = (void *)stab;
-				default_control.control.value = math_exp2(
-					system_gain->sensor_analog_gain +
-					system_gain->sensor_digital_gain +
-					system_gain->isp_digital_gain, 5, 8);
-				if (tx_isp_t30_total_gain_trace_count++ < 4)
-					pr_debug("tx-isp-t30: total gain a=%u d=%u isp=%u total=%d\n",
-					       system_gain->sensor_analog_gain,
-					       system_gain->sensor_digital_gain,
-					       system_gain->isp_digital_gain,
-					       default_control.control.value);
-				ret = 0;
-			} else if (default_control.control.id == 0x08000083) {
-				/*
-				 * IMAGE_TUNING_CID_TEMPER_ATTR get (SDK
-				 * apical_isp_temper_dns_g_attr): mode from the temper
-				 * bypass bit and the manual flag, strength = target.
-				 * The lifted g_ctrl switch has no arm for it.
-				 */
-				int tmode;
-				uint8_t tstr;
-
-				t30_temper_g_attr(stab, APICAL_READ_32(0x0040), &tmode, &tstr);
-				memset(&temper_attr, 0, sizeof(temper_attr));
-				temper_attr.mode = tmode;
-				temper_attr.manual_strength = tstr;
-				ret = copy_to_user((void __user *)(uintptr_t)
-						   default_control.control.value,
-						   &temper_attr, sizeof(temper_attr)) ? -EFAULT : 0;
-			} else if (default_control.control.id == 0x0800002c) {
-				/*
-				 * IMAGE_TUNING_CID_SYSTEM_TAB get (OEM apical_isp_stab_g_attr):
-				 * the system table, enable bytes 0.  The recovered g_ctrl
-				 * switch has no arm for it (-1), so the libimp's MoveState and
-				 * GetIntegrationTime never got the block.
-				 */
-				uint8_t blk[T30_STAB_BLOCK];
-
-				memset(blk, 0, sizeof(blk));
-				memcpy(blk, stab, T30_STAB_BYTES);
-				ret = copy_to_user((void __user *)(uintptr_t)
-						   default_control.control.value,
-						   blk, sizeof(blk)) ? -EFAULT : 0;
-			} else {
-				ret = tx_isp_t30_tuning_ctl_get(tuning, core,
-						&default_control.control);
-				if (ret == TCTL_UNHANDLED)
-					ret = apical_isp_core_ops_g_ctrl((uintptr_t)tuning,
-						(uintptr_t)&default_control.control);
-			}
+			ret = tx_isp_t30_core_g_ctrl(tuning,
+						     &default_control.control);
 			if (ret && ret != -ENOIOCTLCMD) {
 				pr_err("tx-isp-t30: tuning get id=%08x failed ret=%ld\n",
 				       default_control.control.id, ret);
