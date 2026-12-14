@@ -28,6 +28,11 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - T21 `L_subsection` clamps the ADR histogram bin index to 0..511 (the vendor 0x12d44 reads outside the bins for section points outside 0..4095). Beyond vendor, safety guard, user OK 2026-12-14, same as T23 #1391. Oracle: in-range states stay vendor-equal (`oracle_t21_subsec.py`, 87 of 1000 states read outside the bins, listed in `tests/t21_subsec_skip.txt`; 913 frozen, 0 mismatches); host guard runs those with the bins between PROT_NONE pages; 10/10 mutants.
 - T41 `tisp_ysp_sharpness_set` keeps its gain-0 guard while `info[2]` > 16<<16 (vendor passes `info[2]`): documented, no code change (#1436, user OK 2026-12-14).
 - T30 tuning `s_ctrl` / `g_ctrl`: the stricter returns (-EFAULT on a bad user pointer, anti-flicker >= 3 -> -EINVAL, EXPR unit != 1 sends e.time) are documented in `docs/BEYOND_VENDOR.md` and `driver/t30/README.md`; comments only (#1446 stays open for the other ids).
+## 2026-12-14: T23 dead lifted s_ctrl/g_ctrl tails and CCM / mask block helpers removed (openimp #539)
+
+- `apical_isp_core_ops_s_ctrl` / `g_ctrl` are called only for the seven image controls, which the switch in front of the lifted body handles; the unreached lifted tail (about 3500 lines, incl. the CCM attr and Set/GetMaskBlock controls) and 33 helpers only it called (with their dead trampolines) are gone (list, vendor addresses: `driver/t23/audit/removed_dead_1214.tsv`, restore note in `driver/t23/README.md`). tx_isp_t23_core.o text 590752 -> 580028, data -944, bss -1088 bytes.
+- Fix found on the way: the #1163 "a user curve stops the gamma EV law" hook sat in the dead `tisp_s_Gamma`; it is now in the live `t23x_gamma` (SetGamma), guard `check_gamma_plus_1163.sh` follows. Device proof owed.
+- Guards: `check_bigI_t23_1213.sh` keeps the IVDC ISR part (the ccm / mask specs went with the functions), `check_lifted_hilo_1407.py`, lifted_ptr_scale / lost_words / zero-base baselines updated. Not bit-exact work: only removal; the seven live controls are unchanged.
 
 ## 2026-12-13: T40 sensor i2c client lifetime like the vendor (openimp #1430)
 

@@ -54,12 +54,6 @@ t23 apical_isp_af_weight_s_attr_isra_49 step 1 dead #189 T23 pass 5: not linked 
 t23 apical_isp_af_weight_s_attr_isra_49 var 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 apical_isp_autozoom_g_attr_isra_71 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 apical_isp_autozoom_s_attr_isra_28 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 apical_isp_core_ops_g_ctrl off 67 shim #189 T23 triage: the hand-written switch in front handles every control id that regtrace_isp_m0_is_image_control lets through (brightness/contrast/saturation/sharpness/hue/hilight/backlight); the lifted compare chain (id base held in a typed pointer, v0 + 66 stepped x4) is not reachable for any other id
-t23 apical_isp_core_ops_g_ctrl step 24 shim #189 T23 triage: the hand-written switch in front handles every control id that regtrace_isp_m0_is_image_control lets through (brightness/contrast/saturation/sharpness/hue/hilight/backlight); the lifted compare chain (id base held in a typed pointer, v0 + 66 stepped x4) is not reachable for any other id
-t23 apical_isp_core_ops_g_ctrl var 1 shim #189 T23 triage: the hand-written switch in front handles every control id that regtrace_isp_m0_is_image_control lets through (brightness/contrast/saturation/sharpness/hue/hilight/backlight); the lifted compare chain (id base held in a typed pointer, v0 + 66 stepped x4) is not reachable for any other id
-t23 apical_isp_core_ops_s_ctrl off 43 shim #189 T23 triage: the hand-written switch in front handles every control id that regtrace_isp_m0_is_image_control lets through (brightness/contrast/saturation/sharpness/hue/hilight/backlight); the lifted compare chain (id base held in a typed pointer, v0 + 66 stepped x4) is not reachable for any other id
-t23 apical_isp_core_ops_s_ctrl step 31 shim #189 T23 triage: the hand-written switch in front handles every control id that regtrace_isp_m0_is_image_control lets through (brightness/contrast/saturation/sharpness/hue/hilight/backlight); the lifted compare chain (id base held in a typed pointer, v0 + 66 stepped x4) is not reachable for any other id
-t23 apical_isp_core_ops_s_ctrl var 1 shim #189 T23 triage: the hand-written switch in front handles every control id that regtrace_isp_m0_is_image_control lets through (brightness/contrast/saturation/sharpness/hue/hilight/backlight); the lifted compare chain (id base held in a typed pointer, v0 + 66 stepped x4) is not reachable for any other id
 t23 apical_isp_gamma_g_attr_isra_79 ctr 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 apical_isp_gamma_g_attr_isra_79 loop 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 apical_isp_gamma_g_attr_isra_79 step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
@@ -158,8 +152,6 @@ t23 tisp_defog_wdr_en step 2 dead #189 T23 pass 5: not linked - no symbol in the
 t23 tisp_dmsc_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_dpc_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_g_draw_block_attr var 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_g_mscaler_mask_block_attr step 1 dead #189 T23 pass 5: dead - only behind the apical_isp_core_ops_g_ctrl shim; tx_isp_t23_tuning_ext.h has the host-tested replacement
-t23 tisp_g_mscaler_mask_block_attr var 1 dead #189 T23 pass 5: dead - only behind the apical_isp_core_ops_g_ctrl shim; tx_isp_t23_tuning_ext.h has the host-tested replacement
 t23 tisp_gib_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_init unal 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_lsc_judge_ct_update_flag off 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
@@ -181,10 +173,6 @@ t23 tisp_msca_api_set_osd step 7 dead #189 T23 pass 5: dead - replaced by tx_isp
 t23 tisp_msca_deinit step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_msca_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_msca_scaling_algorithm argc 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_s_adr_str_internal ctr 1 dead #189 T23 pass 5: dead - only behind the s_ctrl shim; ADR runs the exact lift LD_tisp_s_adr_str_internal (source_adr_oem=1)
-t23 tisp_s_adr_str_internal loop 1 dead #189 T23 pass 5: dead - only behind the s_ctrl shim; ADR runs the exact lift LD_tisp_s_adr_str_internal (source_adr_oem=1)
-t23 tisp_s_adr_str_internal step 3 dead #189 T23 pass 5: dead - only behind the s_ctrl shim; ADR runs the exact lift LD_tisp_s_adr_str_internal (source_adr_oem=1)
-t23 tisp_s_adr_str_internal var 1 dead #189 T23 pass 5: dead - only behind the s_ctrl shim; ADR runs the exact lift LD_tisp_s_adr_str_internal (source_adr_oem=1)
 t23 tisp_s_ae_at_list step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_s_ae_it_max step 1 dead #189 T23 pass 5: dead - only behind the apical_isp_core_ops_s_ctrl shim; ae_runtime.inc handles AE_IT_MAX
 t23 tisp_s_af_attr step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
@@ -192,8 +180,6 @@ t23 tisp_s_af_weight step 1 dead #189 T23 pass 5: not linked - no symbol in the 
 t23 tisp_s_mdns_ratio ctr 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_s_mdns_ratio loop 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_s_mdns_ratio step 3 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
-t23 tisp_s_mscaler_mask_block_attr step 2 dead #189 T23 pass 5: dead - only behind the apical_isp_core_ops_s_ctrl shim; tx_isp_t23_tuning_ext.h has the host-tested replacement
-t23 tisp_s_mscaler_mask_block_attr var 2 dead #189 T23 pass 5: dead - only behind the apical_isp_core_ops_s_ctrl shim; tx_isp_t23_tuning_ext.h has the host-tested replacement
 t23 tisp_s_osd_block_attr var 17 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_sdns_param_array_get step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
 t23 tisp_set_ae1_ag step 1 dead #189 T23 pass 5: not linked - no symbol in the tx-isp-t23.ko built from this tree (compiled out or dropped by the linker), never runs
@@ -862,4 +848,3 @@ t40 tiziano_isp_ccm_attr_g_ctrl_isra_31 arity 1 shim only with t40_csc_unsafe=1 
 t40 tx_isp_mask_g_attr_isra_35 arity 1 ok the T40-MASK-GET block returns before the lifted tail; the flagged call emits no code (compile line map, #193)
 t40 tx_isp_video_link_stream arity 2 dead #199: both lifted jalr sites call video_ops[1] (link_stream); no OEM subdev fills that slot (vendor tx-isp-t40.ko relocations: vic/vin/csi/ispcore video_ops hold only [0] s_stream, ispcore also [2] link_setup), so the slot is NULL and the call is never made. Left as the counting no-op on purpose
 t40 video_input_cmd_set arity 3 unreach
-t23 tisp_ae_g_at_list step 1 ok typed int *out, out += 1 = 4 bytes = vendor arg2 += 4 (DeepSeek de-lift 2026-11-30, check-soc SAME)

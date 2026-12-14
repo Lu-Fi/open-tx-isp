@@ -1074,3 +1074,20 @@ stamped. Before, words 5/6 stayed 0. OpenIMP stamps frames in user space and doe
     clear `fs_chn0_paddr` / `fs_ncu_size`; module exit cancels the core ISR `fs_work`;
   - user opens of `/dev/tx-isp` and `/dev/framechan*` wait for the prime from module load on (12 s bound); a user
     that times out stops the prime, and the prime never starts under an open user session.
+
+## Removed dead lifted code (2026-12-14, openimp #539)
+
+The lifted `apical_isp_core_ops_s_ctrl` / `g_ctrl` are only called for the seven image controls
+(brightness, contrast, saturation, sharpness, hue, highlight depress, backlight compensation), which
+the hand-written switch in front of the lifted body handles completely. The lifted OEM tail behind
+the switch (CCM attr, SetMaskBlock / GetMaskBlock, AE/AWB, OSD, ADR, ... controls) and the 33 helpers
+only it called (and their dead trampolines) are removed; list with vendor addresses and line counts: `audit/removed_dead_1214.tsv`
+(restore from the parent of the commit that added it).
+Those controls are served by the regtrace path (`tx_isp_t23_tuning_ext.h` / `.inc`). Restore: `git show
+<commit>^:driver/t23/tx_isp_t23_core.c` has every removed body. Unknown controls now return -EINVAL (the
+callers never pass them). Kept although now unreferenced (own hand work or oracle/guard names them):
+`apical_isp_gamma_s_attr`, `tisp_hv_flip_enable`, `tisp_msca_api_set_mirr_flip`, `tisp_lsc_hvflip`,
+`apical_isp_sensor_hvflip_update`, `tisp_s_ae_it_max`, `fix_point_div_64`, `tisp_s_Gamma`, `tisp_api_gamma_param_set`, and helpers that
+still have older dead callers (`tisp_g_ev_attr`, `tisp_awb_get_ct_trend`, `tisp_g_awb_start`,
+`tisp_g_adr_str_internal`, `tisp_g_defog_str_internal`, `tiziano_g_awb_start`).
+Size of tx_isp_t23_core.o: text 590752 -> 580028, data 60045 -> 59101, bss 392884 -> 391796.

@@ -1004,6 +1004,7 @@ static long t23x_gamma(bool get, uint32_t uptr)
 		return ret;
 	if (t23x_gamma_valid(lut))
 		return -EINVAL;
+	tx_isp_gamma_plus_fix(&t23_gamma_plus_st);	/* #1163: a user curve stops the EV law */
 	t23x_tparams_put(T23X_TP_GAMMA, lut, sizeof(lut));
 	memcpy(tiziano_gamma_lut, lut, sizeof(lut));
 	if (regtrace_t23_source_gamma_tuning_init && regtrace_t23_core_started)

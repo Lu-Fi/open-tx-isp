@@ -1,0 +1,37 @@
+# Removed dead lifted T23 code (openimp #539). Columns: function, stock tx-isp-t23.ko address (- = our own helper), note.
+# Removed together with this file (git log -- this file); restore from its parent commit: git show <commit>^:driver/t23/tx_isp_t23_core.c
+t23_mask_attr_block	-	dead
+tisp_ae_g_at_list	0x48ce8	dead
+tisp_ae_set_hist_custome	0x44ef8	dead
+tisp_ae_state_get	0x4a154	dead
+tisp_awb_get_cluster_awb_params	0x2099c	dead
+tisp_awb_set_cluster_awb_params	0x20904	dead
+tisp_awb_set_ct_trend	0x209e8	dead
+tisp_bcsh_get_attr	0x27ccc	dead
+tisp_bcsh_g_rgb_coefft	0x27f18	dead
+tisp_ccm_get_attr	0x236e4	dead
+tisp_g_ae_at_list	0x668f8	dead
+tisp_g_awb_cluster	0x66534	dead
+tisp_g_ccm_attr	0x665cc	dead
+tisp_g_dpc_strength	0x66f58	dead
+tisp_get_ae_state	0x67550	dead
+tisp_get_csc_attr	0x67614	dead
+tisp_g_fcrop_control	0x66ef4	dead
+tisp_g_mscaler_mask_block_attr	0x67910	dead
+tisp_g_ncuinfo	0x65888	dead
+tisp_g_osd_attr	0x67a04	dead
+tisp_g_osd_block_attr	-	dead
+tisp_g_rgb_coefft	0x677bc	dead
+tisp_s_adr_str_internal	0x33b64	dead
+tisp_s_ae_hist	0x66828	dead
+tisp_s_awb_cluster	0x664cc	dead
+tisp_s_awb_ct_trend	0x6655c	dead
+tisp_s_awb_start	0x67048	dead
+tisp_s_dpc_strength	0x66f80	dead
+tisp_s_dpc_str_internal	0x29420	dead
+tisp_s_draw_block_attr	0x67d94	dead
+tisp_s_drc_strength	0x66fd0	dead
+tisp_s_mscaler_mask_block_attr	0x677dc	dead
+tiziano_s_awb_start	0x207d8	dead
+apical_isp_core_ops_s_ctrl (tail behind the 7-control switch)	0x6854	about 1750 lines
+apical_isp_core_ops_g_ctrl (tail behind the 7-control switch)	0x8b04	about 1770 lines

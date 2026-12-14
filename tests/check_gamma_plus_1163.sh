@@ -21,7 +21,7 @@ chk $T21 '	tx_isp_gamma_plus_fix(&t21_gamma_plus_st);'
 chk $T21 't21_gamma_word(lut\[i\], lut\[i + 1\], t21_colorfx);'
 chk $T23 'static unsigned int t23_gamma_ev_str\[TX_ISP_GAMMA_PLUS_KNOTS\] OIMP_GAM_DATA = TX_ISP_GAMMA_PLUS_STR_INIT;'
 chk driver/t23/tx_isp_t23_ae_oem_glue.inc '	t23_gamma_plus_ev(q10, hi);'
-chk $T23 '	tx_isp_gamma_plus_fix(&t23_gamma_plus_st);'
+chk driver/t23/tx_isp_t23_tuning_ext.inc '	tx_isp_gamma_plus_fix(&t23_gamma_plus_st);'
 chk $T23 'pl = tx_isp_gamma_plus_lut(&t23_gamma_plus_st, (const void \*)lut, 0, lut == tiziano_gamma_lut, plus);'
 # the core must build warning-free on its own
 gcc -O1 -Wall -Wextra -Werror -fsyntax-only -x c "$R/$H" || fail=1
