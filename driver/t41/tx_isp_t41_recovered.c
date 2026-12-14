@@ -51931,6 +51931,7 @@ int32_t tisp_ysp_sharpness_set(uint32_t chn, uint32_t strength)
                          (uint8_t *)(uintptr_t)info[0], T41_YSP_PARAM_BYTES, strength))
         return -EINVAL;
     *(uint32_t *)(void *)ysp_ratio = strength;
+    /* openimp #1436 (beyond vendor, user OK 2026-12-14): info[2] > 16<<16 (no frame yet) passes gain 0, the vendor passes info[2] */
     return t41_ysp_refresh_checked(chn, info[2] <= (16U << 16) ? info[2] : 0, 1);
 }
 

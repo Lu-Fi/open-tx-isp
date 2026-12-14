@@ -183,6 +183,13 @@ Temper (2026-11-07, #202): the 0x8000083 arm also writes the SDK system-table it
 target 46, max/min 47/48, `tx_isp_t30_temper.h`) and has a get arm; the 0x8000084 arm sets the Temper
 frame buffer. OpenIMP T30 enables Temper AUTO at EnableTuning as the vendor libimp does (stock 0x2c0 = 0x83).
 
+Deliberate differences from the vendor `s_ctrl` / `g_ctrl` (openimp #1446, user OK 2026-12-14,
+`docs/BEYOND_VENDOR.md`; the remaining per-id gaps stay open there):
+
+- a bad user pointer in an attribute control returns `-EFAULT`; the vendor returns 0 and ignores the copy failure;
+- `V4L2_CID_POWER_LINE_FREQUENCY` (anti-flicker) with a value >= 3 returns `-EINVAL`; the vendor returns 0;
+- `EXPR_ATTR` set with `unit != 1` in auto mode sends `e.time` as the integration time; the vendor sends 0.
+
 ## Validation boundary
 
 This remains recovery-grade code, but it is no longer static-only. The August

@@ -14101,6 +14101,14 @@ static __always_inline int32_t t21_adr_curve_inverse(const int32_t *knot_x, cons
  * stock starts the "no knot found" fallback from an uninitialised register;
  * here 0, as in the earlier lift.  Returns the stock's last value (out[6]).
  */
+/* openimp #1434 safety guard (beyond vendor, user OK 2026-12-14): the stock does
+ * not range-check its bin index; clamp it to the 512 bins (as T23, #1391) */
+#define T21_ADR_NBINS 512
+static inline int32_t t21_adr_bin_idx(int32_t idx)
+{
+	return idx < 0 ? 0 : idx > T21_ADR_NBINS - 1 ? T21_ADR_NBINS - 1 : idx;
+}
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012d44 origin=oracle_rewrite original=subsection */
 static noinline uint64_t L_subsection(uint32_t out_addr, uint32_t gain, uint32_t knot_x_addr, uint32_t knot_y_addr,
 				      uint32_t csp)
@@ -14123,7 +14131,7 @@ static noinline uint64_t L_subsection(uint32_t out_addr, uint32_t gain, uint32_t
 #define T21_ADR_MAP(value, base) \
 	((int32_t)L_subsection_map((uint32_t)(value), (uint32_t)(base), gain, knot_x_addr, (uint32_t)(uintptr_t)stk))
 #define T21_ADR_ROUND(v) t21_fp_asr((uint32_t)(v) + 512, q)
-#define T21_ADR_BIN(xv) bins[T21_ADR_ROUND(t21_fp_div(q, (xv), scale))]
+#define T21_ADR_BIN(xv) bins[t21_adr_bin_idx((int32_t)T21_ADR_ROUND(t21_fp_div(q, (xv), scale)))]
 
 	out[0] = 0;
 	out[8] = 4095;

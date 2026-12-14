@@ -1123,6 +1123,7 @@ static int tx_isp_t30_tuning_ctl_set(void *tuning, void *core,
 
 	switch (c->id) {
 	case V4L2_CID_POWER_LINE_FREQUENCY: {
+		/* openimp #1446: value >= 3 -> -EINVAL, the vendor returns 0 (BEYOND_VENDOR.md) */
 		int ret = tx_isp_t30_tuning_set_antiflicker(c->value);
 
 		if (!ret)
@@ -1244,6 +1245,7 @@ static int tx_isp_t30_tuning_ctl_set(void *tuning, void *core,
 		struct tctl_expr_set e;
 		u32 mode, it = 0;
 
+		/* openimp #1446 (BEYOND_VENDOR.md): bad user pointer -> -EFAULT (vendor 0); unit != 1 sends e.time (vendor 0) */
 		if (copy_from_user(&e, tctl_uptr(c->value), sizeof(e)))
 			return -EFAULT;
 		mode = e.mode == 0 ? 0 : 1;	/* ISP_CORE_EXPR_MODE_AUTO */
