@@ -333,9 +333,11 @@ def split_items(text, path=None, incdirs=(), _seen=None, _ctx=()):
     return _fail(path, text, n, 'unclosed #if: %s' % cond[-1][0][:60]) if cond else items
 
 
-def function_keys(text, base, wanted=None, path=None, incdirs=()):
+def function_keys(text, base, wanted=None, path=None, incdirs=(), parts=None):
     """{function: key} for every function definition of TEXT (or only WANTED); None when the unit does not parse.
-    PATH/INCDIRS: follow the unit's #includes inside the tree (split_items)"""
+    PATH/INCDIRS: follow the unit's #includes inside the tree (split_items).  PARTS (a dict, openimp #1452): filled with
+    {function: 'own:rest'} = the hash of the function's own items and of everything else the key hashes, so a later
+    run can tell WHY a key changed (own body or something it reaches)"""
     import os
     seen = {os.path.abspath(path)} if path else set()
     items = split_items(text, path, incdirs, seen)
@@ -367,6 +369,9 @@ def function_keys(text, base, wanted=None, path=None, incdirs=()):
             low = m & -m; b = low.bit_length() - 1; tot += items[b]['h']; m ^= low
         extra = ' '.join('L%s:%d' % (items[x]['file'], items[x]['line']) for x in idxs if items[x]['linedep'])
         keys[fn] = h('\n'.join([base, mh, extra, '%x' % tot]))[:20]
+        if parts is not None:
+            own = sum(items[x]['h'] for x in idxs)
+            parts[fn] = '%s:%s' % (h('%x' % own)[:10], h('\n'.join([mh, extra, '%x' % (tot - own)]))[:10])
     return keys
 
 
@@ -434,8 +439,10 @@ def load(path):
     return out
 
 
-def save(path, entries):
-    """entries: {function: (key, line, runo set, row list)}; written atomically"""
+def save(path, entries, parts=None):
+    """entries: {function: (key, line, runo set, row list)}; written atomically.  PARTS ({function: part string}, openimp
+    #1452): written to PATH.parts next to it (function, key, parts) so a later plan can name the reason of a re-run; the
+    main file keeps its format (old caches have no .parts file: the reason is then 'no_key')"""
     tmp = path + '.new'
     with open(tmp, 'w') as fh:
         for fn in sorted(entries):
@@ -443,15 +450,67 @@ def save(path, entries):
             fh.write('\t'.join([fn, k, str(line), ','.join(sorted(runo))] + [str(x) for x in row]) + '\n')
     import os
     os.replace(tmp, path)
+    if parts is not None:
+        tp = path + '.parts.new'
+        with open(tp, 'w') as fh:
+            for fn in sorted(entries):
+                if fn in parts:
+                    fh.write('\t'.join([fn, entries[fn][0], parts[fn]]) + '\n')
+        os.replace(tp, path + '.parts')
+
+
+def load_parts(path):
+    """{function: (key, part string)} of PATH.parts; {} when there is none (a cache written before #1452)"""
+    out = {}
+    try:
+        for ln in open(path + '.parts'):
+            p = ln.rstrip('\n').split('\t')
+            if len(p) >= 3:
+                out[p[0]] = (p[1], p[2])
+    except OSError:
+        pass
+    return out
+
+
+def plan_why(keys, prev, fns, kparts=None, pparts=None, bparts=None, unit_seen=True):
+    """{function: reason} of the functions of FNS to re-run (the SAME decision as plan(), which wraps this):
+    new | never_run | failed_last | code_changed | callee_changed | base_changed[what] | no_key.
+    KPARTS/PPARTS: parts of this run's / the cached keys (function_keys parts, load_parts); BPARTS: named base parts
+    {name: hash} of this run (the cached ones follow the '|' of the function's entry in PPARTS as name=hash,...).
+    never_run = the unit has no cache at all (UNIT_SEEN false), new = the unit has one but not this function."""
+    kparts = kparts or {}; pparts = pparts or {}; why = {}
+    for f in fns:
+        if keys is None or keys.get(f) is None:
+            why[f] = 'no_key'
+        elif f not in prev:
+            why[f] = 'new' if unit_seen else 'never_run'
+        elif 'TIMEOUT' in prev[f][3][7]:
+            why[f] = 'failed_last'
+        elif prev[f][0] != keys[f]:
+            pk = pparts.get(f)
+            if not pk or pk[0] != prev[f][0] or f not in kparts:
+                why[f] = 'no_key'
+                continue
+            old, bp = pk[1].split('|', 1) if '|' in pk[1] else (pk[1], '')
+            oo = old.split(':'); no = kparts[f].split(':')
+            changed = sorted(k for k, v in (bparts or {}).items() if dict(x.split('=', 1) for x in bp.split(',') if '=' in x).get(k) != v)
+            if changed:
+                why[f] = 'base_changed[%s]' % '/'.join(changed)
+            elif oo[0] != no[0] or oo[2:] != no[2:]:       # own body, or the inventory status / hand spec of the row
+                why[f] = 'code_changed'
+            else:
+                why[f] = 'callee_changed'
+    rerun = close(set(why), {f: prev[f][2] for f in prev}, fns)
+    for f in rerun - set(why):
+        why[f] = 'callee_changed'          # pulled in along a RUN-OURS edge of a re-run function
+    return why
 
 
 def plan(keys, prev, fns):
     """functions of FNS to re-run: no key, new, changed key, or a TIMEOUT row; plus, along the previous '# RUN-OURS'
     edges, the helpers that run inside a re-run spec and the callers whose specs ran a re-run helper (a helper's
     verdict comes from its callers' specs), to a fixpoint"""
-    rerun = {f for f in fns if keys is None or keys.get(f) is None or f not in prev or prev[f][0] != keys[f]
-             or 'TIMEOUT' in prev[f][3][7]}
-    return close(rerun, {f: prev[f][2] for f in prev}, fns)
+    return set(plan_why(keys, prev, fns))
 
 
 def close(rerun, runo, fns):

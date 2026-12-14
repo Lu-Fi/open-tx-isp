@@ -124,10 +124,15 @@ def fn_keys(a, src, rows):
     hs = hashlib.sha1()
     cc = os.path.join(os.path.dirname(os.path.abspath(a.check_soc)), 'toolchain-ref', 'cc', a.soc + '.cc')
     cct = open(cc, errors='replace').read() if os.path.exists(cc) else ''
+    bp = {}                      # named parts of the base (openimp #1452: the cache remembers them to explain a re-run)
     for f in tool_deps() + [a.check_soc, cc, a.ko]:
-        hs.update(os.path.basename(f).encode()); hs.update(open(f, 'rb').read() if os.path.exists(f) else b'-')
-    sdk = sh(['git', '-C', os.path.join(a.tree, 'external', 'ingenic-sdk'), 'rev-parse', 'HEAD'], timeout=30)[1].strip()
-    hs.update(repr((a.soc, a.unit, a.n, a.mut, a.max_insns, a.machine, a.all, a.keep_static, getattr(a, 'obj_flags', '?'), sdk[:40])).encode())
+        d = open(f, 'rb').read() if os.path.exists(f) else b'-'
+        hs.update(os.path.basename(f).encode()); hs.update(d)
+        nm = 'vendor-ko' if f == a.ko else 'harness' if f == a.check_soc else 'flags' if f == cc else 'tool'
+        bp[nm] = hashlib.sha1((bp.get(nm, '') + os.path.basename(f) + hashlib.sha1(d).hexdigest()).encode()).hexdigest()[:8]
+    sdk = getattr(a, 'sdk_pin', '') or sh(['git', '-C', os.path.join(a.tree, 'external', 'ingenic-sdk'), 'rev-parse', 'HEAD'], timeout=30)[1].strip()
+    opts = repr((a.soc, a.unit, a.n, a.mut, a.max_insns, a.machine, a.all, a.keep_static, getattr(a, 'obj_flags', '?'), sdk[:40]))
+    hs.update(opts.encode()); bp['flags'] = hashlib.sha1((bp.get('flags', '') + opts).encode()).hexdigest()[:8]
     base = hs.hexdigest()
     sd = os.path.join(a.tree, 'driver', a.soc)
     incdirs = [p.replace('@WT@', a.tree) for p in re.findall(r'-I\s*(@WT@\S+)', cct)] + \
@@ -135,7 +140,8 @@ def fn_keys(a, src, rows):
          os.path.join(a.tree, 'driver')]
     forced = ''.join('#include "%s"\n' % os.path.relpath(p.replace('@WT@', a.tree), os.path.dirname(src))   # path-free key
                      for p in re.findall(r'-include\s+(@WT@\S+)', cct))
-    keys = fc.function_keys(forced + open(src, errors='replace').read(), base, {r['function'] for r in rows}, src, incdirs)
+    kp = {}
+    keys = fc.function_keys(forced + open(src, errors='replace').read(), base, {r['function'] for r in rows}, src, incdirs, kp)
     if keys is None:
         return None
     # every other file of the compile's dependency list goes into the base (#1428); no list = no reuse
@@ -145,11 +151,15 @@ def fn_keys(a, src, rows):
     kd = (re.search(r"KDIR='([^']+)'", cct) or re.search(r'KDIR=(\S+)', cct))
     kd = kd.group(1) if kd else os.path.dirname(src)
     words = open(dep, errors='replace').read().replace('\\\n', ' ').split()
+    rm = getattr(a, 'dep_remap', None)      # dry plan: the list of the last run names that run's worktree
+    if rm:
+        words = [rm[1] + w[len(rm[0]):] if w.startswith(rm[0]) else w for w in words]
     files = sorted({os.path.realpath(os.path.join(kd, w)) for w in words[1:] if not w.endswith(':')} - fc.LAST_FILES[0])
     hd = hashlib.sha1()
     for f in files:
         hd.update(f.replace(a.tree, '@WT@').encode()); hd.update(open(f, 'rb').read() if os.path.exists(f) else b'-')
     keys = {fn: hashlib.sha1((k + hd.hexdigest()).encode()).hexdigest()[:20] for fn, k in keys.items()}
+    bp['headers'] = hd.hexdigest()[:8]
     print('fncache: %d dependency files outside the per-function keys' % len(files))
     out = {}
     for r in rows:
@@ -159,7 +169,23 @@ def fn_keys(a, src, rows):
         hp = '%s/%s.spec' % (a.hand, fn) if a.hand else ''
         extra = r['status'] + (open(hp).read() if hp and os.path.exists(hp) else '')
         out[fn] = hashlib.sha1((keys[fn] + extra).encode()).hexdigest()[:20]
+        kp[fn] += ':' + hashlib.sha1(extra.encode()).hexdigest()[:10]
+    a.kparts = {fn: kp[fn] for fn in out}; a.bparts = bp
     return out
+
+
+def unit_rows(a, src, only=()):
+    """inventory rows of the unit that oracle_auto proves (stale lines fixed, selection by --machine/--all/--only)"""
+    sys.path.insert(0, HERE)
+    from specgen import def_range
+    rows = [r for r in csv.DictReader(open(a.inventory), delimiter='\t') if r['file'].endswith('/%s.c' % a.unit)]
+    stext = open(src, errors='replace').read().split('\n')
+
+    def fixline(r):      # the inventory line is stale after edits of the unit (openimp #1051): the real definition
+        rg = def_range(stext, r['function'], int(r['line']))     # (never a prototype line, openimp #1291)
+        return dict(r, line=str(rg[0] + 1), lines=str(rg[1] - rg[0] + 1)) if rg else r
+    rows = [fixline(r) for r in rows]
+    return [dict(r, src=src) for r in select_rows(rows, a.machine, a.all, only)]
 
 
 def main():
@@ -182,25 +208,18 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     src = '%s/driver/%s/%s.c' % (a.tree, a.soc, a.unit)
-    rows = [r for r in csv.DictReader(open(a.inventory), delimiter='\t') if r['file'].endswith('/%s.c' % a.unit)]
     only = set(filter(None, a.only.split(',')))
     stext = open(src, errors='replace').read().split('\n')
-
     sys.path.insert(0, HERE)
-    from specgen import def_range
-
-    def fixline(r):      # the inventory line is stale after edits of the unit (openimp #1051): the real definition
-        rg = def_range(stext, r['function'], int(r['line']))     # (never a prototype line, openimp #1291)
-        return dict(r, line=str(rg[0] + 1), lines=str(rg[1] - rg[0] + 1)) if rg else r
-    rows = [fixline(r) for r in rows]
-    rows = [dict(r, src=src) for r in select_rows(rows, a.machine, a.all, only)]
+    allrows = unit_rows(a, src, only)
     obj = build_obj(a, a.tree, a.work, a.unit); wd = '%s/%s.specs' % (a.work, a.unit); os.makedirs(wd, exist_ok=True)
-    allrows = rows; reused = {}; fkeys = None
+    rows = allrows; reused = {}; fkeys = None
     if a.fncache:          # per-function cache (openimp #1291): run only the functions whose key changed
         import oracle_fncache as fc
         fkeys = fn_keys(a, src, allrows)
         prev = fc.load(a.fncache)
-        rerun = fc.plan(fkeys, prev, [r['function'] for r in allrows])
+        rerun = set(fc.plan_why(fkeys, prev, [r['function'] for r in allrows], getattr(a, 'kparts', None), fc.load_parts(a.fncache),
+                                getattr(a, 'bparts', None), bool(prev)))
         for r in allrows:
             fn = r['function']
             if fn not in rerun:
@@ -385,6 +404,9 @@ def main():
                     r[1] = 'WEAK'; r[7] += ' (no killer caller is PROVEN): not booked'
         return res
 
+    def fparts():    # per function: its key parts + the named base parts, so a later plan can say why a key changed
+        bs = ','.join('%s=%s' % kv for kv in sorted((getattr(a, 'bparts', None) or {}).items()))
+        return {fn: a.kparts[fn] + '|' + bs for fn in reused if fn in getattr(a, 'kparts', {})}
     if not a.fncache:
         out = list(prove(rows).values())
     else:                  # batches of --fn-batch functions; the cache is saved after each batch (a run cut by the window
@@ -396,9 +418,9 @@ def main():
             for fn, row in prove(batch).items():
                 reused[fn] = ((fkeys or {}).get(fn) or '-', int(rowby[fn]['line']),
                               spec_runo(fn) if row[1] in ('EQUAL', 'PROVEN', 'WEAK') else set(), [str(x) for x in row])
-            fc.save(a.fncache, reused)
+            fc.save(a.fncache, reused, fparts())
             print('fncache: batch done, %d rows cached, %d functions left' % (len(reused), len(pending)), flush=True)
-        fc.save(a.fncache, reused)
+        fc.save(a.fncache, reused, fparts())
         out = [reused[r['function']][3] for r in allrows if r['function'] in reused]
     with open('%s/%s.result.tsv' % (a.work, a.unit), 'w') as fh:
         for r in out:

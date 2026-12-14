@@ -75,20 +75,35 @@ def cc_version(cc):
         return 'cc?'
 
 
-def base_key(a):
+def base_parts(a):
+    """[(group, value)] the base of every block key, in hash order; groups (openimp #1452): vendor-ko, flags (compiler,
+    SDK pin, N/MUT_N), tool (tools/ko_emu closure), harness (test dir, t33_binoracle, t20_fw), headers (driver/common,
+    driver/include, non-.c of driver/<soc>)"""
     wt = a.wt; td = os.path.join(wt, 'tests', a.testdir)
     ko = hashlib.md5(open(a.ko, 'rb').read()).hexdigest() if os.path.exists(a.ko) else '-'
     ke = os.path.join(wt, 'tools', 'ko_emu')
     tools = ' '.join(f + ' ' + fsha(os.path.join(ke, f)) for f in tool_closure(ke))
     th = lambda r: '/' not in r and (r.endswith(('.sh', '.py', '.h')) or r in ('Makefile', 'globals.c'))
-    parts = [ko, os.path.basename(os.path.dirname(os.path.dirname(a.cc))), cc_version(a.cc), a.pin or '-',
-             os.environ.get('N', ''), os.environ.get('MUT_N', ''), tools,
-             tree_sha(td, th), tree_sha(os.path.join(wt, 'tests', 't33_binoracle'), th),
-             tree_sha(os.path.join(wt, 'tests', 't20_fw'), lambda r: True) if os.path.isdir(os.path.join(wt, 'tests', 't20_fw')) else '-',
-             tree_sha(os.path.join(wt, 'driver', 'common'), lambda r: True) if os.path.isdir(os.path.join(wt, 'driver', 'common')) else '-',
-             tree_sha(os.path.join(wt, 'driver', 'include'), lambda r: True) if os.path.isdir(os.path.join(wt, 'driver', 'include')) else '-',
-             tree_sha(os.path.join(wt, 'driver', a.soc), lambda r: not r.endswith('.c')) if os.path.isdir(os.path.join(wt, 'driver', a.soc)) else '-']
-    return sha(*parts)
+    return [('vendor-ko', ko), ('flags', os.path.basename(os.path.dirname(os.path.dirname(a.cc)))), ('flags', cc_version(a.cc)),
+            ('flags', a.pin or '-'), ('flags', os.environ.get('N', '')), ('flags', os.environ.get('MUT_N', '')), ('tool', tools),
+            ('harness', tree_sha(td, th)), ('harness', tree_sha(os.path.join(wt, 'tests', 't33_binoracle'), th)),
+            ('harness', tree_sha(os.path.join(wt, 'tests', 't20_fw'), lambda r: True) if os.path.isdir(os.path.join(wt, 'tests', 't20_fw')) else '-'),
+            ('headers', tree_sha(os.path.join(wt, 'driver', 'common'), lambda r: True) if os.path.isdir(os.path.join(wt, 'driver', 'common')) else '-'),
+            ('headers', tree_sha(os.path.join(wt, 'driver', 'include'), lambda r: True) if os.path.isdir(os.path.join(wt, 'driver', 'include')) else '-'),
+            ('headers', tree_sha(os.path.join(wt, 'driver', a.soc), lambda r: not r.endswith('.c')) if os.path.isdir(os.path.join(wt, 'driver', a.soc)) else '-')]
+
+
+def base_key(a, bp=None):
+    bp = bp or base_parts(a)
+    return sha(*[v for _, v in bp])
+
+
+def base_named(bp):
+    """{group: short hash} of base_parts"""
+    g = {}
+    for k, v in bp:
+        g.setdefault(k, []).append(v)
+    return {k: sha(*v)[:8] for k, v in g.items()}
 
 
 def mutations(conf_text):
@@ -107,7 +122,8 @@ class Fine:
         import oracle_fncache as fc, oracle_specgen as og
         self.text = open(p, errors='replace').read(); self.defs = og.c_defs(self.text)
         inc = [os.path.join(wt, d) for d in ('driver/t20', 'driver/include', 'driver/common')]
-        self.keys = fc.function_keys(self.text, 'blockcache', None, p, inc)
+        self.fparts = {}
+        self.keys = fc.function_keys(self.text, 'blockcache', None, p, inc, self.fparts)
         self.ok = self.keys is not None
 
     def covered(self, conf_text):
@@ -129,21 +145,62 @@ class Fine:
         return names or None
 
 
-def block_key(a, base, fine, b):
+def block_key(a, base, fine, b, parts=None):
+    """key of block B (None = no key); PARTS (a dict) is filled with the named parts the key is made of"""
     ct = open(os.path.join(a.wt, 'tests', a.testdir, b + '.conf'), errors='replace').read()
-    parts = [base, b, ct]
+    parts = {} if parts is None else parts
+    parts['conf'] = sha(ct)[:8]
+    ps = [base, b, ct]
     m = re.search(r'(?m)^SRC=(\S+)', ct)
     if m:                                    # hand block of its own .c: that file + the whole driver dir of the SoC
-        parts.append(fsha(os.path.join(a.wt, 'tests', a.testdir, m.group(1))))
-        parts.append(tree_sha(os.path.join(a.wt, 'driver', a.soc), lambda r: True))
+        parts['src'] = fsha(os.path.join(a.wt, 'tests', a.testdir, m.group(1)))[:8]
+        ps.append(fsha(os.path.join(a.wt, 'tests', a.testdir, m.group(1))))
+        ps.append(tree_sha(os.path.join(a.wt, 'driver', a.soc), lambda r: True)); parts['driver'] = ps[-1][:8]
     else:
         if fine is None or not fine.ok:
             return None
         cov = fine.covered(ct)
         if not cov:
             return None
-        parts += ['%s:%s' % (n, fine.keys[n]) for n in sorted(cov)]
-    return sha(*parts)[:20]
+        ps += ['%s:%s' % (n, fine.keys[n]) for n in sorted(cov)]
+        for n in sorted(cov):
+            parts['f:' + n] = fine.fparts[n].replace(':', '/')
+    return sha(*ps)[:20]
+
+
+def pstr(d):
+    return ','.join('%s=%s' % kv for kv in sorted(d.items()))
+
+
+def pdict(s):
+    return dict(x.split('=', 1) for x in s.split(',') if '=' in x)
+
+
+def why_rerun(cache, b, k, bnamed, parts, nocache):
+    """reason why block B runs ('' = cached pass); the SAME decision cmd_plan makes (openimp #1452).  new | never_run |
+    failed_last | no_key | base_changed[what] | code_changed | callee_changed"""
+    c = cache.get(b)
+    if nocache:
+        return 'base_changed[nocache]'
+    if not k:
+        return 'no_key'
+    if not c:
+        return 'new' if cache else 'never_run'
+    if c[2] != 'pass':
+        return 'failed_last'
+    if c[1] == k:
+        return ''
+    if len(c) < 5:
+        return 'no_key'                      # an entry written before #1452 has no parts: the cause is unknown
+    old = pdict(c[4]); full = dict(parts); full.update({'b:' + g: v for g, v in bnamed.items()})
+    chg = sorted(g[2:] for g in full if g.startswith('b:') and old.get(g) != full[g])
+    if chg:
+        return 'base_changed[%s]' % '/'.join(chg)
+    own = [n for n in full if n.startswith('f:') and old.get(n, '').split('/')[:1] != full[n].split('/')[:1]]
+    if own or any(old.get(n) is None for n in full if n.startswith('f:')) or old.get('conf') != full.get('conf') \
+            or old.get('src') != full.get('src') or old.get('driver') != full.get('driver'):
+        return 'code_changed'
+    return 'callee_changed'
 
 
 def load(path):
@@ -166,34 +223,49 @@ def save(path, ent):
     os.replace(tmp, path)
 
 
-def cmd_plan(a):
-    blocks = [x.strip() for x in open(a.list) if x.strip()]
-    nocache = a.nocache or bool(os.environ.get('ORACLE_NOCACHE'))
-    cache = load(a.cache); base = base_key(a)
+def decide(a, blocks, nocache, cache):
+    """[(block, key or None, parts, reason)] for BLOCKS: reason '' = cached pass, else why the block runs (see why_rerun).
+    cmd_plan and the read-only dry plan of the nightly (oracle_nightly_tools plan-dry) both call this."""
+    bp = base_parts(a); base = base_key(a, bp); bn = base_named(bp)
     fine = None
     try:
         fine = Fine(a.wt, a.soc)
     except Exception as e:
         print('blockcache: function keys unavailable (%s), SRC blocks only' % e, file=sys.stderr)
-    run, cached, keys = [], [], []
+    out = []
     for b in blocks:
+        parts = {}
         try:
-            k = block_key(a, base, fine, b)
+            k = block_key(a, base, fine, b, parts)
         except Exception as e:
             print('blockcache: no key for %s (%s)' % (b, e), file=sys.stderr); k = None
-        keys.append('%s\t%s' % (b, k or '-'))
-        c = cache.get(b)
-        if not nocache and k and c and c[1] == k and c[2] == 'pass':
-            cached.append('%s\tpass\tcached key=%s proven=%s' % (b, k, c[3]))
-        else:
+        out.append((b, k, parts, why_rerun(cache, b, k, bn, parts, nocache), bn))
+    return out
+
+
+def cmd_plan(a):
+    blocks = [x.strip() for x in open(a.list) if x.strip()]
+    nocache = a.nocache or bool(os.environ.get('ORACLE_NOCACHE'))
+    cache = load(a.cache)
+    run, cached, keys = [], [], []
+    for b, k, parts, why, bn in decide(a, blocks, nocache, cache):
+        keys.append('%s\t%s\t%s' % (b, k or '-', pstr(dict(parts, **{'b:' + g: v for g, v in bn.items()}))))
+        if why:
             run.append(b)
+        else:
+            cached.append('%s\tpass\tcached key=%s proven=%s' % (b, k, cache[b][3]))
     open(a.run, 'w').write(''.join(x + '\n' for x in run)); open(a.keys, 'w').write(''.join(x + '\n' for x in keys))
     open(a.cached, 'w').write(''.join(x + '\n' for x in cached))
     print('blockcache: %d blocks, %d cached pass (skipped), %d to run%s' % (len(blocks), len(cached), len(run), ' (NOCACHE)' if nocache else ''))
 
 
 def cmd_record(a):
-    keys = dict(x.rstrip('\n').split('\t', 1) for x in open(a.keys) if '\t' in x)
+    kp = {}
+    for x in open(a.keys):
+        c = x.rstrip('\n').split('\t')
+        if len(c) >= 2:
+            kp[c[0]] = (c[1], c[2] if len(c) > 2 else '')
+    keys = {b: v[0] for b, v in kp.items()}
     run = [x.strip() for x in open(a.run) if x.strip()]
     res = {}
     for ln in open(a.blocks):
@@ -206,9 +278,9 @@ def cmd_record(a):
         log = os.path.join(a.logdir, b.replace('/', '_') + '.log')
         txt = open(log, errors='replace').read() if os.path.exists(log) else ''
         if res.get(b) == 'pass' and k != '-' and re.search(r': PASS\s*$', txt, re.M):
-            cache[b] = [b, k, 'pass', day]; n += 1
+            cache[b] = [b, k, 'pass', day, kp.get(b, ('', ''))[1]]; n += 1
         else:
-            cache.pop(b, None)
+            cache[b] = [b, '-', 'fail', day, '']          # kept (openimp #1452) so a dry plan can say failed_last
     save(a.cache, cache)
     print('blockcache: %d passes recorded, %d entries' % (n, len(cache)))
 
