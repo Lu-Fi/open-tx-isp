@@ -21,6 +21,8 @@
 #define T30_AWBF_SEED		0x770
 
 /* AE fsm context */
+#define T30_AEF_TARGET_LOG2	0x10	/* ae_calculate_target result (Q16 log2 step) */
+#define T30_AEF_EXPOSURE_LOG2	0x14	/* current exposure, Q16 log2 */
 #define T30_AEF_HIST_WORDS	0x30
 #define T30_AEF_HIST_SUM	0x430
 #define T30_AEF_HIST_REQ	0x438

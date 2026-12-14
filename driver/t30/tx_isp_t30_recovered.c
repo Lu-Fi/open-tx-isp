@@ -35611,13 +35611,14 @@ uint32_t ae_calculate_exposure_ratio(int32_t *obj)
 void *ae_calculate_target(int32_t *obj)
 {
 	uintptr_t ctx = (uintptr_t)obj[0];
-	uint8_t mode = *(uint8_t *)(ctx + 0x1524);
-	const uint32_t *lut = (const uint32_t *)(uintptr_t)_GET_UINT_PTR(
+	uint8_t mode = *(uint8_t *)(ctx + T30_ISPC_WDR_MODE);
+	/* calibration 0x92: [1] = target mean, [2] = number of extra-weighted top bins */
+	const uint32_t *cal = (const uint32_t *)(uintptr_t)_GET_UINT_PTR(
 		_GET_HDR_TABLE_INDEX(0x92, mode));
-	const uint32_t *hist = (const uint32_t *)&obj[0x30 / 4];
-	uint32_t total = (uint32_t)obj[0x430 / 4];
+	const uint32_t *hist = (const uint32_t *)&obj[T30_AEF_HIST_WORDS / 4];
+	uint32_t total = (uint32_t)obj[T30_AEF_HIST_SUM / 4];
 	uint8_t comp = stab[53];
-	uint32_t split, i, t2, w, mean, exposure, len;
+	uint32_t split, i, bin2, weight, mean, exposure, len;
 	const uint32_t *pts;
 	const uint8_t *offs;
 	uint64_t sum = 0;
@@ -35626,32 +35627,43 @@ void *ae_calculate_target(int32_t *obj)
 
 	if (!total)
 		return NULL;
-	split = 256 - lut[2];
+
+	/*
+	 * Histogram mean in half-bin units (bin i counts as 2i + 1); the top
+	 * cal[2] bins get a growing extra weight.  bin2 is 2 * i kept as its
+	 * own counter (the compiler needs it for identical code).
+	 */
+	split = 256 - cal[2];
 	if ((uint32_t)(mode - 1) < 2) {
+		/* WDR modes 1/2: root of the mean square */
 		for (i = 0; i < split; i++) {
 			uint64_t odd = 2 * (uint64_t)i + 1;
 
 			sum += odd * odd * hist[i];
 		}
-		for (i = split, t2 = split << 1; i < 256; i++, t2 += 2) {
-			uint64_t odd = (uint64_t)t2 + 1;
+		for (i = split, bin2 = split << 1; i < 256; i++, bin2 += 2) {
+			uint64_t odd = (uint64_t)bin2 + 1;
 
-			w = (lut[2] - 254 + i) >> 1;
-			sum += odd * odd * hist[i] * w;
+			weight = (cal[2] - 254 + i) >> 1;
+			sum += odd * odd * hist[i] * weight;
 		}
 		mean = ((uint32_t)sqrt32((int32_t)(uint32_t)div64_u64(sum, total)) >> 1) & 0xffff;
 	} else {
 		for (i = 0; i < split; i++)
 			sum += (uint64_t)hist[i] * (2 * (uint64_t)i + 1);
-		for (i = split, t2 = split << 1; i < 256; i++, t2 += 2) {
-			w = (lut[2] - 254 + i) >> 1;
-			sum += (uint64_t)hist[i] * ((uint64_t)t2 + 1) * w;
+		for (i = split, bin2 = split << 1; i < 256; i++, bin2 += 2) {
+			weight = (cal[2] - 254 + i) >> 1;
+			sum += (uint64_t)hist[i] * ((uint64_t)bin2 + 1) * weight;
 		}
 		mean = (uint32_t)div64_u64(sum, (uint32_t)(total << 1));
 	}
-	step = log2_fixed_to_fixed(lut[1], 0, 16) - log2_fixed_to_fixed(mean, 0, 16) +
+
+	/* log2 distance to the target mean plus the user compensation (Q16, 128 = none) */
+	step = log2_fixed_to_fixed(cal[1], 0, 16) - log2_fixed_to_fixed(mean, 0, 16) +
 	       ((int32_t)comp - 128) * 2048;
-	exposure = math_exp2(obj[5], 16, 6);
+
+	/* exposure-dependent target offset: table 41 (u8) interpolated over the points of table 206 */
+	exposure = math_exp2(obj[T30_AEF_EXPOSURE_LOG2 / 4], 16, 6);
 	offs = (const uint8_t *)(uintptr_t)_GET_UCHAR_PTR(_GET_HDR_TABLE_INDEX(41, mode));
 	pts = (const uint32_t *)(uintptr_t)_GET_UINT_PTR(206);
 	if (pts[0] >= exposure) {
@@ -35674,7 +35686,7 @@ void *ae_calculate_target(int32_t *obj)
 			}
 		}
 	}
-	obj[4] = step + ((int32_t)off - 128) * 2048;
+	obj[T30_AEF_TARGET_LOG2 / 4] = step + ((int32_t)off - 128) * 2048;
 	return NULL;
 }
 
