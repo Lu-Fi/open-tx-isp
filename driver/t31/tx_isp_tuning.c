@@ -3925,6 +3925,20 @@ static uint32_t total_gain_old = 0;
 static uint32_t again_new = 0;
 static uint32_t again_old = 0;
 
+/*
+ * openimp #1462 (beyond vendor, user OK 2026-12-14): the vendor keeps total_gain_old / again_old / ev_last across
+ * streams (tx-isp-t31.ko .bss, written only by tisp_ae0_process_impl / tisp_ev_update) while tisp_init rebuilds the
+ * gain blocks at their init gain, so a stream that stays on the previous stream's gain never refreshes them.  The
+ * gates are invalidated at tisp_init; tgain_keep=1 keeps the vendor gates.  T31_GAIN_NONE: gains are << 6.
+ */
+#define T31_GAIN_NONE	0xffffffffU
+static unsigned int t31_tgain_keep;
+module_param_named(tgain_keep, t31_tgain_keep, uint, 0644);
+MODULE_PARM_DESC(tgain_keep, "1: keep the vendor last-gain / EV gates across streams (openimp #1462; default 0)");
+static unsigned int t31_blk_tgain = T31_GAIN_NONE;	/* last event-4 gain the blocks took (proof readout) */
+module_param_named(blk_tgain, t31_blk_tgain, uint, 0444);
+static bool t31_ev_stale;
+
 /* AE control state flags */
 static uint32_t _ae_ev = 0;        /* Current exposure value (output of ae0_tune2) */
 static uint32_t ae_scene_luma = 0;  /* Scene luminance output */
@@ -7147,6 +7161,12 @@ int tisp_init(void *sensor_info_arg, char *param_name)
     tiziano_bcsh_init();
     tiziano_ydns_init();
     tiziano_rdns_init();
+    /* #1462: the blocks hold init values now, the first AE gain / EV event must reach them */
+    if (!t31_tgain_keep) {
+        total_gain_old = T31_GAIN_NONE;
+        again_old = T31_GAIN_NONE;
+        t31_ev_stale = true;
+    }
 
     /* Binary Ninja: WDR initialization if enabled */
     if (wdr_enable) {
@@ -28931,6 +28951,7 @@ int tisp_tgain_update(uint32_t gain)
 
     if (ourISPdev && ourISPdev->tuning_data)
         ourISPdev->tuning_data->total_gain = gain;
+    WRITE_ONCE(t31_blk_tgain, gain);
 
     if (tgain_call_count < 5 || (tgain_call_count % 300) == 0)
         pr_info("tisp_tgain_update[%u]: gain=0x%x raw_correction_gain=0x%x\n",
@@ -29064,6 +29085,10 @@ int tisp_ev_update(uint32_t ev, uint32_t aux_ev)
     int ret;
 
     data_9a454 = ev;
+    if (t31_ev_stale) {	/* #1462: no EV seen since tisp_init */
+        t31_ev_stale = false;
+        ev_last[0] = ~ev;
+    }
     ret = t31_ev_update(ev, aux_ev, ev_last);
     t31_gamma_plus_ev(ev, aux_ev);
     return ret;
