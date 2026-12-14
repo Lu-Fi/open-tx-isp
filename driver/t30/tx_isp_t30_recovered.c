@@ -17589,59 +17589,53 @@ int ncu_activate_module(void *ctx)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000012e18 origin=model_output original=ncu_activate_module */
+/* OEM ncu_pad_event_handle GET_FORMAT (0x12f84): copy the frame format, 0 also without a buffer */
 static int tx_isp_t30_ncu_get_format(struct tx_isp_t30_subdev_pad *pad,
 				     void *data)
 {
 	struct tx_isp_t30_ncu_device *ncu;
 
-	if (!pad || IS_ERR(pad) || !data || IS_ERR(data))
-		return -EINVAL;
+	if (!data)
+		return 0;
 	ncu = pad->priv;
-	if (!ncu || IS_ERR(ncu))
-		return -EINVAL;
+	if (!ncu)
+		return 0;
 	memcpy(data, &ncu->fmt, sizeof(ncu->fmt));
 	return 0;
 }
 
+/* OEM ncu_pad_event_handle SET_FORMAT (0x12fec) */
 static int tx_isp_t30_ncu_set_format(struct tx_isp_t30_subdev_pad *pad,
 				     void *data)
 {
 	struct tx_isp_t30_frame_image_format *fmt = data;
+	struct tx_isp_t30_subdev *sd = pad->sd;
 	struct tx_isp_t30_ncu_device *ncu;
+	u8 *fourcc = (u8 *)&fmt->pix.pixelformat;
 	int ret;
 
 	BUILD_BUG_ON(sizeof(struct tx_isp_t30_frame_image_format) != 0x4c);
-	if (!pad || IS_ERR(pad) || !fmt || IS_ERR(fmt))
-		return -EINVAL;
-	ncu = pad->priv;
-	if (!ncu || IS_ERR(ncu) || pad->sd != &ncu->sd)
-		return -EINVAL;
-	if (pad->type == TX_ISP_ABI_PADTYPE_UNDEFINED)
-		return -EPERM;
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, vin.max_width) != 0x114);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, uv_offset) != 0x170);
 	if (pad->type != TX_ISP_ABI_PADTYPE_OUTPUT)
 		return 0;
 	if (fmt->pix.pixelformat != V4L2_PIX_FMT_NV12 &&
 	    fmt->pix.pixelformat != V4L2_PIX_FMT_NV21) {
-		pr_err("tx-isp-t30: NCU rejects format %08x\n",
-		       fmt->pix.pixelformat);
+		isp_printf(2, "%s can't support the fmt(%c%c%c%c)\n", sd->module.name,
+			   (s8)fourcc[0], (s8)fourcc[1], (s8)fourcc[2], (s8)fourcc[3]);
 		return -EINVAL;
 	}
-	ret = tx_isp_send_event_to_remote(ncu->sd.inpads,
-					  TX_ISP_FRAME_EVENT_SET_FORMAT, fmt);
+	ncu = pad->priv;
+	ret = tx_isp_send_event_to_remote(sd->inpads, TX_ISP_FRAME_EVENT_SET_FORMAT, fmt);
 	if (ret && ret != -ENOIOCTLCMD)
 		return ret;
-	if (fmt->pix.width > ncu->vin.max_width ||
-	    fmt->pix.height > ncu->vin.max_height) {
-		pr_err("tx-isp-t30: NCU resolution %ux%u exceeds sensor %ux%u\n",
-		       fmt->pix.width, fmt->pix.height,
-		       ncu->vin.max_width, ncu->vin.max_height);
+	if (ncu->vin.max_width < fmt->pix.width || ncu->vin.max_height < fmt->pix.height) {
+		isp_printf(2, "The resolution is invalid, set(%d*%d), sensor(%d*%d)\n",
+			   fmt->pix.width, fmt->pix.height, ncu->vin.max_width, ncu->vin.max_height);
 		return -EINVAL;
 	}
 	memcpy(&ncu->fmt, fmt, sizeof(ncu->fmt));
 	ncu->uv_offset = ncu->fmt.pix.width * ncu->fmt.pix.height;
-	pr_debug("tx-isp-t30: NCU format %ux%u fourcc=%08x\n",
-	       ncu->fmt.pix.width, ncu->fmt.pix.height,
-	       ncu->fmt.pix.pixelformat);
 	return 0;
 }
 
@@ -17651,9 +17645,10 @@ static void tx_isp_t30_ncu_writel(struct tx_isp_t30_ncu_device *ncu,
 	writel(value, (u8 __iomem *)ncu->sd.base + reg);
 }
 
+/* OEM ncu_pad_event_handle STREAM_ON (0x13114..0x1352c) */
 static int tx_isp_t30_ncu_stream_on(struct tx_isp_t30_subdev_pad *pad)
 {
-	struct tx_isp_t30_ncu_device *ncu;
+	struct tx_isp_t30_ncu_device *ncu = pad->priv;
 	struct tx_isp_t30_subdev_pad *inpad;
 	struct tx_isp_t30_irq_device *irqdev;
 	unsigned long flags;
@@ -17664,123 +17659,97 @@ static int tx_isp_t30_ncu_stream_on(struct tx_isp_t30_subdev_pad *pad)
 
 	BUILD_BUG_ON(sizeof(struct tx_isp_t30_ncu_device) != 0x1d0);
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, fmt) != 0x124);
+	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, ref_frame_addr) != 0x1a4);
 	BUILD_BUG_ON(offsetof(struct tx_isp_t30_ncu_device, mlock) != 0x1a8);
-	if (!pad || IS_ERR(pad))
-		return -EINVAL;
-	ncu = pad->priv;
-	if (!ncu || IS_ERR(ncu) || pad->sd != &ncu->sd ||
-	    !ncu->sd.inpads || IS_ERR(ncu->sd.inpads) || !ncu->sd.base)
-		return -EINVAL;
 	if (pad->type != TX_ISP_ABI_PADTYPE_OUTPUT)
 		return 0;
 	inpad = ncu->sd.inpads;
 	irqdev = &ncu->sd.irqdev;
 
 	private_mutex_lock(&ncu->mlock);
-	if (inpad->state != TX_ISP_ABI_PADSTATE_LINKED ||
-	    pad->state != TX_ISP_ABI_PADSTATE_LINKED) {
-		pr_err("tx-isp-t30: NCU stream requires linked pads (in=%u out=%u)\n",
-		       inpad->state, pad->state);
-		ret = -EPERM;
-		goto out_unlock;
+	if (inpad->state != TX_ISP_ABI_PADSTATE_LINKED || pad->state != inpad->state) {
+		isp_printf(2, "Please setup link firstly!\n");
+		private_mutex_unlock(&ncu->mlock);
+		return -1;
 	}
 	if (pad->link.flag & BIT(4)) {
-		pr_err("tx-isp-t30: NCU output link must be LFB\n");
-		ret = -EINVAL;
-		goto out_unlock;
+		isp_printf(2, "The link must be LFB!\n");
+		private_mutex_unlock(&ncu->mlock);
+		return -EINVAL;
 	}
 
-	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_Y_CURRENT_STRIDE,
-				ncu->fmt.pix.width);
-	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_UV_CURRENT_STRIDE,
-				ncu->fmt.pix.width);
-	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_Y_REFERENCE0_STRIDE,
-				ncu->fmt.pix.width);
-	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_UV_REFERENCE0_STRIDE,
-				ncu->fmt.pix.width);
-	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_Y_REFERENCE1_STRIDE,
-				ncu->fmt.pix.width);
-	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_UV_REFERENCE1_STRIDE,
-				ncu->fmt.pix.width);
+	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_Y_CURRENT_STRIDE, ncu->fmt.pix.width);
+	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_UV_CURRENT_STRIDE, ncu->fmt.pix.width);
+	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_Y_REFERENCE0_STRIDE, ncu->fmt.pix.width);
+	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_UV_REFERENCE0_STRIDE, ncu->fmt.pix.width);
+	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_Y_REFERENCE1_STRIDE, ncu->fmt.pix.width);
+	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_UV_REFERENCE1_STRIDE, ncu->fmt.pix.width);
 
-	if (inpad->link.flag & BIT(4)) {
-		if (!ncu->num_inbufs || !ncu->inbufs) {
-			pr_debug("tx-isp-t30: NCU DDR input has no isp_m2 buffers\n");
-			ret = -EINVAL;
-			goto out_unlock;
+	if (inpad->link.flag & BIT(4)) {	/* DDR input: queue the isp_m2 buffers to the source */
+		if (!ncu->num_inbufs) {
+			isp_printf(2, "Please config isp_m2_bufs when insmod driver!\n");
+			goto out_free_ref;
 		}
-		addr = isp_malloc_buffer(ncu->fmt.pix.sizeimage *
-					 ncu->num_inbufs);
+		addr = isp_malloc_buffer(ncu->num_inbufs * ncu->fmt.pix.sizeimage);
 		if (!addr) {
-			ret = -ENOMEM;
-			goto out_unlock;
+			isp_printf(2, "ispmem isn't enough!\n");
+			goto out_free_ref;
 		}
 		for (index = 0; index < ncu->num_inbufs; index++) {
 			INIT_LIST_HEAD(&ncu->inbufs[index].entry);
-			ncu->inbufs[index].addr = addr +
-				index * ncu->fmt.pix.sizeimage;
-			ret = tx_isp_send_event_to_remote(inpad,
-					TX_ISP_FRAME_EVENT_QUEUE_BUFFER,
-					&ncu->inbufs[index]);
+			ncu->inbufs[index].addr = index * ncu->fmt.pix.sizeimage + addr;
+			ret = tx_isp_send_event_to_remote(inpad, TX_ISP_FRAME_EVENT_QUEUE_BUFFER,
+							  &ncu->inbufs[index]);
 			if (ret && ret != -ENOIOCTLCMD)
 				goto failed_buffers;
 		}
-		ncu->buf_addr = addr;
 		control |= BIT(4);
+		ncu->buf_addr = addr;
+		tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_Y_CURRENT_STRIDE, ncu->fmt.pix.width);
+		tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_UV_CURRENT_STRIDE, ncu->fmt.pix.width);
 	}
 
 	tx_isp_reg_set(&ncu->sd, TX_ISP_T30_NCU_RESET, 0, 0, 0);
-	/*
-	 * Only bits 7:0 (input / output mode) belong to the driver, as in the
-	 * vendor ko (0x13300: tx_isp_reg_set(sd, 0x24, 0, 7, v)).  The denoise
-	 * enables in bits 31:8, the reference / statistics buffers (0x38..0xac)
-	 * and the per-gain parameters (0x180..0x400) are written by libimp
-	 * through /dev/mem from /etc/sensor/ncu_<sensor>.bin (vendor ncu_hal_*,
-	 * OpenIMP src/t30/t30_ncu.c, openimp #701) and must survive stream-on.
-	 */
-	tx_isp_reg_set(&ncu->sd, TX_ISP_T30_NCU_FUNCTION_CONTROL,
-			   0, 7, control);
+	/* bits 7:0 only: the denoise enables in 31:8 come from libimp (ncu_<sensor>.bin, openimp #701) */
+	tx_isp_reg_set(&ncu->sd, TX_ISP_T30_NCU_FUNCTION_CONTROL, 0, 7, control);
 	tx_isp_t30_ncu_writel(ncu, TX_ISP_T30_NCU_FRAME_SIZE,
-				(ncu->fmt.pix.height << 16) |
-				ncu->fmt.pix.width);
+			      (ncu->fmt.pix.height << 16) | ncu->fmt.pix.width);
 	tx_isp_reg_set(&ncu->sd, TX_ISP_T30_NCU_STOP, 0, 0, 0);
 	tx_isp_reg_set(&ncu->sd, TX_ISP_T30_NCU_START, 1, 1, 1);
 	tx_isp_reg_set(&ncu->sd, TX_ISP_T30_NCU_INT_CONTROL, 0, 0, 1);
 	tx_isp_reg_set(&ncu->sd, TX_ISP_T30_NCU_SREG_CONTROL, 0, 0, 1);
-	if (irqdev->irq && irqdev->enable_irq)
+	if (irqdev->irq)
 		irqdev->enable_irq(irqdev);
 
-	ret = tx_isp_send_event_to_remote(inpad,
-					  TX_ISP_FRAME_EVENT_STREAM_ON, NULL);
-	if (ret && ret != -ENOIOCTLCMD)
-		goto failed_stream;
+	ret = tx_isp_send_event_to_remote(inpad, TX_ISP_FRAME_EVENT_STREAM_ON, NULL);
+	if (ret && ret != -ENOIOCTLCMD) {
+		if (irqdev->irq)
+			irqdev->disable_irq(irqdev);
+		goto failed_buffers;
+	}
 
 	spin_lock_irqsave(&ncu->slock, flags);
 	inpad->state = TX_ISP_ABI_PADSTATE_STREAM;
 	pad->state = TX_ISP_ABI_PADSTATE_STREAM;
-	ncu->state = 4;
-	ncu->ms_flag = 0;
 	ncu->start_cnt = 0;
 	ncu->done_cnt = 0;
+	ncu->state = 4;
+	ncu->ms_flag = 0;
 	ncu->reset_cnt = 0;
-	spin_unlock_irqrestore(&ncu->slock, flags);
-	pr_debug("tx-isp-t30: NCU stream running %ux%u input=%08x output=%08x\n",
-	       ncu->fmt.pix.width, ncu->fmt.pix.height,
-	       inpad->link.flag, pad->link.flag);
+	private_spin_unlock_irqrestore(&ncu->slock, flags);
 	private_mutex_unlock(&ncu->mlock);
 	return 0;
 
-failed_stream:
-	if (irqdev->irq && irqdev->disable_irq)
-		irqdev->disable_irq(irqdev);
 failed_buffers:
-	if (addr) {
-		tx_isp_send_event_to_remote(inpad,
-					TX_ISP_T30_FRAME_EVENT_FREE_BUFFER, NULL);
+	if (ncu->num_inbufs) {
+		tx_isp_send_event_to_remote(inpad, TX_ISP_T30_FRAME_EVENT_FREE_BUFFER, NULL);
 		isp_free_buffer(addr);
-		ncu->buf_addr = 0;
 	}
-out_unlock:
+out_free_ref:
+	if (ncu->ref_frame_addr) {
+		isp_free_buffer(ncu->ref_frame_addr);
+		ncu->ref_frame_addr = 0;
+	}
 	private_mutex_unlock(&ncu->mlock);
 	return ret;
 }
@@ -17805,16 +17774,16 @@ int64_t ncu_pad_event_handle(uintptr_t a0, uint32_t a1, uintptr_t a2)
     uintptr_t *v0 = 0;
     uintptr_t v1 = 0;
 
+    v1 = *(uint8_t *)((char *)a0 + 5);
+
+    if (v1 == 0) { goto ncu_pad_event_handle0x70; }
+	/* OEM 0x12f40: the format and stream-on events need a typed pad (+5) too */
 	if (a1 == TX_ISP_FRAME_EVENT_GET_FORMAT)
 		return tx_isp_t30_ncu_get_format((void *)a0, (void *)a2);
 	if (a1 == TX_ISP_FRAME_EVENT_SET_FORMAT)
 		return tx_isp_t30_ncu_set_format((void *)a0, (void *)a2);
 	if (a1 == TX_ISP_FRAME_EVENT_STREAM_ON)
 		return tx_isp_t30_ncu_stream_on((void *)a0);
-
-    v1 = *(uint8_t *)((char *)a0 + 5);
-
-    if (v1 == 0) { goto ncu_pad_event_handle0x70; }
 
     /* Normalize the six contiguous frame-channel events. */
     a1 -= TX_ISP_FRAME_EVENT_GET_FORMAT;
