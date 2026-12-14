@@ -4902,6 +4902,18 @@ static noinline_for_stack void t33_swg_tmo(const u8 *sec, unsigned long long ev)
 #undef T33_TI
 #undef T33_TI16
 
+/*
+ * openimp #1463 (beyond vendor, user OK 2026-12-14): tisp_lsc_switch_para (tx-isp-t33.ko 3028d4ac 0x3f1fc) rebuilds
+ * the LSC tables from the bin unflipped and never calls tisp_lsc_mirror_flip, while the sensor keeps its mirror /
+ * flip: the shading is mirrored against the picture after a day / night bin switch.  The switch re-applies the
+ * orientation the old tables carried (t33_lsc_hvflip from 0, as the 0x73 control would).  The TMO V table needs
+ * nothing: tisp_tmo_switch_para (0xe5fe4) does not rebuild it (t33_tmo_flip_cur stays true).
+ * lsc_sw_keep=1 keeps the vendor's unflipped tables.
+ */
+static unsigned int t33_lsc_sw_keep;
+module_param_named(lsc_sw_keep, t33_lsc_sw_keep, uint, 0644);
+MODULE_PARM_DESC(lsc_sw_keep, "1: a bin switch leaves the LSC tables unflipped as the vendor (openimp #1463; default 0)");
+
 static noinline_for_stack void t33_sw_tone(const u8 *bin, u32 bytes, u32 width, u32 height, u32 gain, u32 ct, u32 lo,
 					   u32 hi)
 {
@@ -4919,13 +4931,18 @@ static noinline_for_stack void t33_sw_tone(const u8 *bin, u32 bytes, u32 width, 
 		unsigned long flags;
 
 		if (sec[0x94] && sec[0x94] <= 8 && tb >= sec[0x94] * T33_LSC_TABLE_BYTES) {
+			u8 mf;
+
 			local_irq_save(flags);
+			mf = t33_lsc_mf;	/* orientation of the old tables = the sensor's (#1463) */
 			memcpy(t33_lsc_sec, sec, sizeof(t33_lsc_sec));	/* the bin parse into tparamsP */
 			t33_lsc_tab = tab;
 			t33_lsc_mf = 0;		/* fresh tables (#728) */
 			t33_swg_tp8[0] = t33_lsc_sec - T33_TP_OFF_LSC;
 			t33_lsc_switch_para(0, t33_swg_tp8, lsc_para);
 			local_irq_restore(flags);
+			if (mf && !t33_lsc_sw_keep)
+				t33_lsc_hvflip(0, mf & 1U, (mf >> 1) & 1U);
 			t33_lsc_runs[1]++;
 			t33_gr_runs[T33_MOD_LSC]++;
 		}
