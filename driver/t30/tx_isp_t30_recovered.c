@@ -33468,56 +33468,56 @@ int32_t AWB_request_interrupt(int32_t *fsm, int32_t mask)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ebb8 origin=model_output original=AWB_fsm_switch_state */
+/*
+ * AWB state machine: enter state @value and run its entry action.
+ * Returns the old state when nothing changes or the state has no action.
+ *
+ * Two forms are forced by the compiler for identical machine code:
+ * - no-jump-tables: GCC turns this compare chain into a .rodata jump table;
+ *   the vendor code is a linear chain.
+ * - state 3 is tested as "!= 3 goto": only this form places its call block
+ *   behind the state 4 test like the vendor code.
+ */
+__attribute__((optimize("no-jump-tables")))
 int32_t AWB_fsm_switch_state(int32_t *ctx, int32_t value)
 {
-	int32_t result = ctx[1];
+	struct t20_fsm_hdr *fsm = t20_hdr(ctx);
+	int32_t old_state = fsm->state;
 
-	if (value == result)
-		return result;
+	if (value == old_state)
+		return old_state;
 
-	((void **)ctx)[1] = value;
+	fsm->state = value;
 
 	if (value == 0) {
 		awb_init(ctx);
 		return awb_coeffs_write();
 	}
 	if (value != 3)
-		goto check4;
+		goto not_3;
 	return awb_calc_avg_weighted_gr_gb(ctx);
-check4:
-	if (value != 4)
-		goto check5;
-	return awb_zones_calculate();
-check5:
-	if (value != 5)
-		goto check6;
-	return awb_process_temp_and_shift();
-check6:
-	if (value != 6)
-		goto check7;
-	return awb_update();
-check7:
-	if (value != 7)
-		goto check8;
-	awb_normalise(ctx);
-	return 0;
-check8:
-	if (value != 8)
-		goto check9;
-	AWB_request_interrupt(ctx, 1);
-	return apical_isp_raise_event(*ctx, 0);
-check9:
-	if (value != 9)
-		goto check10;
-	return awb_detect_light_source((uintptr_t)ctx);
-check10:
-	if (value != 10)
-		goto check11;
-	return awb_process_light_source(ctx);
-check11:
-	if (value != 11)
-		return result;
-	return AWB_request_interrupt(ctx, 16);
+not_3:
+	if (value == 4)
+		return awb_zones_calculate();
+	if (value == 5)
+		return awb_process_temp_and_shift();
+	if (value == 6)
+		return awb_update();
+	if (value == 7) {
+		awb_normalise(ctx);
+		return 0;
+	}
+	if (value == 8) {
+		AWB_request_interrupt(ctx, 1);
+		return apical_isp_raise_event(*ctx, 0);
+	}
+	if (value == 9)
+		return awb_detect_light_source((uintptr_t)ctx);
+	if (value == 10)
+		return awb_process_light_source(ctx);
+	if (value == 11)
+		return AWB_request_interrupt(ctx, 16);
+	return old_state;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ed00 origin=model_output original=AWB_fsm_process_state */

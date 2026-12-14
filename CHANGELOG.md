@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-15: T30 de-lift: five hard functions readable, bit-exact (openimp #539)
+
+Each function was rewritten from the machine-lifted text into readable C and proven by a whole-unit object compare (`check-soc-wt.sh t30`: 860 of 860 functions identical machine code, same undefined symbols and section sizes) plus the T30 guards. No behaviour change.
+
+- `AWB_fsm_switch_state`: the goto chain is now a plain list of `if (value == N)` entry actions on the FSM header struct. Two forms are kept for identical code and commented: `optimize("no-jump-tables")` on the function (GCC would build a `.rodata` jump table, which also shifted 45 other functions), and state 3 tested as `!= 3 goto` (block placement).
+
 ## 2026-12-14: T30 de-lift: 1508 lines of source-dead lifted code removed (openimp #539)
 
 - `tx_isp_t30_recovered.c`: the `#ifndef TX_ISP_T30_SHARED_*` blocks (lifted copies of the sinfo/subdev/math/frame/io code, replaced by the shared units) and the always-true `#ifdef` guards are resolved; `driver/t30/Kbuild` defines all six macros unconditionally. Bit-exact: `check-soc-wt.sh t30` 860 SAME, same function count; no behaviour change. 23 targeted T30 guards green.
