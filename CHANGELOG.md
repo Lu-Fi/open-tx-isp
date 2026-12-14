@@ -7,6 +7,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-14: T30 de-lift: 1508 lines of source-dead lifted code removed (openimp #539)
 
 - `tx_isp_t30_recovered.c`: the `#ifndef TX_ISP_T30_SHARED_*` blocks (lifted copies of the sinfo/subdev/math/frame/io code, replaced by the shared units) and the always-true `#ifdef` guards are resolved; `driver/t30/Kbuild` defines all six macros unconditionally. Bit-exact: `check-soc-wt.sh t30` 860 SAME, same function count; no behaviour change. 23 targeted T30 guards green.
+## 2026-12-14: T31 removes 142 unreachable lifted functions (openimp #539)
+
+- Functions no build variant reaches (livecount: no root, no relocation from a live function; exports, ops tables and test-named functions kept). Every surviving function compares equal to the pre-change object with the data layout pinned (`-fno-toplevel-reorder`, relocations normalised); `#line` keeps `__LINE__` values.
+- Functions whose removal moved an inlining/layout decision in a neighbour were kept. No behaviour change.
 
 ## 2026-12-14: T10/T20 day/night switch no longer allocates with IRQs off (openimp #1449)
 

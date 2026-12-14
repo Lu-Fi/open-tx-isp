@@ -771,7 +771,7 @@ void tisp_reset_initialization_flag(void)
     pr_info("tisp_reset_initialization_flag: ISP initialization flag reset\n");
 }
 EXPORT_SYMBOL(tisp_reset_initialization_flag);
-int isp_malloc_buffer(struct tx_isp_dev *isp, uint32_t size, void **virt_addr, dma_addr_t *phys_addr);
+#line 775
 static int isp_free_buffer(struct tx_isp_dev *isp, void *virt_addr, dma_addr_t phys_addr, uint32_t size);
 irqreturn_t ip_done_interrupt_static(int irq, void *dev_id);
 int system_irq_func_set(int index, irqreturn_t (*handler)(int irq, void *dev_id));
@@ -898,119 +898,20 @@ int mbus_to_bayer_write(u32 mbus_code)
  */
 /* OEM EXACT: check_state — validate subdev state (0xb68c).
  * Returns 0 if subdev is NULL or not ready, 1 if valid. */
-int check_state(void *sd)
-{
-    if (!sd)
-        return 0;
-    return 1;
-}
-
+#line 908
 void tisp_top_sel(void)
 {
 	system_reg_write(0xc, system_reg_read(0xc) | 0x80000000);
 }
 
 /* Core subdev operations implementations */
-int tx_isp_core_start(struct tx_isp_subdev *sd)
-{
-    struct tx_isp_dev *isp_dev;
-    int ret = 0;
-
-    if (!sd) {
-        pr_err("tx_isp_core_start: Invalid subdev\n");
-        return -EINVAL;
-    }
-
-    isp_dev = ourISPdev;
-    if (!isp_dev) {
-        pr_err("tx_isp_core_start: No ISP device\n");
-        return -EINVAL;
-    }
-
-    pr_info("*** tx_isp_core_start: Starting ISP core processing ***\n");
-
-    ret = tx_isp_core_ensure_powered(isp_dev, "tx_isp_core_start");
-    if (ret < 0)
-        return ret;
-
-    /* Set up pipeline if not already done */
-    if (isp_dev->state == ISP_PIPELINE_IDLE) {
-        ret = tx_isp_setup_pipeline(isp_dev);
-        if (ret < 0) {
-            pr_err("tx_isp_core_start: Failed to setup pipeline: %d\n", ret);
-            return ret;
-        }
-    }
-
-    /* Set pipeline to streaming state */
-    isp_dev->state = ISP_PIPELINE_STREAMING;
-
-    pr_info("*** tx_isp_core_start: ISP core started successfully ***\n");
-    return 0;
-}
+#line 951
 EXPORT_SYMBOL(tx_isp_core_start);
 
-int tx_isp_core_stop(struct tx_isp_subdev *sd)
-{
-    struct tx_isp_dev *isp_dev;
-
-    if (!sd) {
-        pr_err("tx_isp_core_stop: Invalid subdev\n");
-        return -EINVAL;
-    }
-
-    isp_dev = ourISPdev;
-    if (!isp_dev) {
-        pr_err("tx_isp_core_stop: No ISP device\n");
-        return -EINVAL;
-    }
-
-    /* Set pipeline to idle state */
-    isp_dev->state = ISP_PIPELINE_IDLE;
-
-    pr_info("*** tx_isp_core_stop: ISP core stopped successfully ***\n");
-    return 0;
-}
+#line 974
 EXPORT_SYMBOL(tx_isp_core_stop);
 
-int tx_isp_core_set_format(struct tx_isp_subdev *sd, struct tx_isp_config *config)
-{
-    struct tx_isp_dev *isp_dev;
-    int ret = 0;
-
-    if (!sd || !config) {
-        pr_err("tx_isp_core_set_format: Invalid parameters\n");
-        return -EINVAL;
-    }
-
-    isp_dev = ourISPdev;
-    if (!isp_dev) {
-        pr_err("tx_isp_core_set_format: No ISP device\n");
-        return -EINVAL;
-    }
-
-    pr_info("*** tx_isp_core_set_format: Setting format %dx%d ***\n",
-            config->width, config->height);
-
-    /* Store format configuration */
-    isp_dev->width = config->width;
-    isp_dev->height = config->height;
-    isp_dev->format = config->format;
-
-    /* Update sensor dimensions */
-    isp_dev->sensor_width = config->width;
-    isp_dev->sensor_height = config->height;
-
-    /* Configure format propagation through pipeline */
-    ret = tx_isp_configure_format_propagation(isp_dev);
-    if (ret < 0) {
-        pr_err("tx_isp_core_set_format: Failed to configure format propagation: %d\n", ret);
-        return ret;
-    }
-
-    pr_info("*** tx_isp_core_set_format: Format set successfully ***\n");
-    return 0;
-}
+#line 1014
 EXPORT_SYMBOL(tx_isp_core_set_format);
 
 /* Core subdev operations - matches the pattern used by other devices */
@@ -1844,46 +1745,13 @@ irqreturn_t ispcore_interrupt_service_routine(int irq, void *dev_id)
 }
 
 /* ISP interrupt handler - now calls the proper dispatch system */
-irqreturn_t tx_isp_core_irq_handle(int irq, void *dev_id)
-{
-    /* Forward to the proper ISP core interrupt service routine */
-    return ispcore_interrupt_service_routine(irq, dev_id);
-}
-
+#line 1853
 /* ISP interrupt thread handler - for threaded IRQ processing */
-irqreturn_t tx_isp_core_irq_thread_handle(int irq, void *dev_id)
-{
-    struct tx_isp_dev *isp_dev = dev_id;
-
-    pr_debug("*** isp_irq_thread_handle: Thread IRQ %d, dev_id=%p ***\n", irq, dev_id);
-
-    /* Handle any thread-level interrupt processing here */
-    /* For VIC, most processing is done in the main handler */
-
-    return IRQ_HANDLED;
-}
-
+#line 1866
 /* Core ISP interrupt handler - now calls the dispatch system */
-irqreturn_t tx_isp_core_irq_handler(int irq, void *dev_id)
-{
-    /* *** CRITICAL: Use dispatch system instead of direct handling *** */
-    pr_debug("*** tx_isp_core_irq_handler: Forwarding to dispatch system ***\n");
-    return tx_isp_core_irq_handle(irq, dev_id);
-}
+#line 1874
 
-
-void tx_isp_frame_chan_init(struct tx_isp_frame_channel *chan)
-{
-    /* Initialize channel state */
-    pr_info("Initializing frame channel\n");
-    if (chan) {
-        chan->active = false;
-        spin_lock_init(&chan->slock);
-        mutex_init(&chan->mlock);
-        init_completion(&chan->frame_done);
-    }
-}
-
+#line 1887
 
 /* tx_isp_frame_chan_deinit - Safe deinit for frame channel (OEM-compatible semantics) */
 void tx_isp_frame_chan_deinit(struct tx_isp_frame_channel *chan)
@@ -1918,23 +1786,11 @@ void tx_isp_frame_chan_deinit(struct tx_isp_frame_channel *chan)
 EXPORT_SYMBOL_GPL(tx_isp_frame_chan_deinit);
 
 /* isp_pre_frame_dequeue - Optional pre-dequeue delay (channel-aware) */
-int isp_pre_frame_dequeue(int channel)
-{
-    /* Follow module parameters if configured */
-    if (channel == 0 && isp_ch0_pre_dequeue_time > 0)
-        msleep(isp_ch0_pre_dequeue_time);
-
-    return 0;
-}
+#line 1929
 EXPORT_SYMBOL_GPL(isp_pre_frame_dequeue);
 
 /* isp_ch1_frame_dequeue_delay - Optional delay path for channel 1 */
-int isp_ch1_frame_dequeue_delay(void)
-{
-    if (isp_ch1_dequeue_delay_time > 0)
-        msleep(isp_ch1_dequeue_delay_time);
-    return 0;
-}
+#line 1938
 EXPORT_SYMBOL_GPL(isp_ch1_frame_dequeue_delay);
 
 
@@ -2896,42 +2752,7 @@ EXPORT_SYMBOL(ispcore_core_ops_init);
  * isp_malloc_buffer - FIXED: Use regular kernel memory instead of precious rmem
  * This prevents memory exhaustion by using abundant kernel memory instead of limited rmem
  */
-int isp_malloc_buffer(struct tx_isp_dev *isp, uint32_t size, void **virt_addr, dma_addr_t *phys_addr)
-{
-    void *virt;
-    dma_addr_t phys;
-
-    if (!isp || !virt_addr || !phys_addr || size == 0) {
-        pr_err("isp_malloc_buffer: Invalid parameters\n");
-        return -EINVAL;
-    }
-
-    pr_info("*** isp_malloc_buffer: FIXED - Using regular kernel memory instead of rmem ***\n");
-
-    /* FIXED: Use vmalloc instead of precious rmem - saves rmem for critical video buffers */
-    virt = vmalloc(size);
-    if (!virt) {
-        pr_err("*** isp_malloc_buffer: Failed to allocate %u bytes from kernel memory ***\n", size);
-        return -ENOMEM;
-    }
-
-    /* Clear the allocated memory */
-    memset(virt, 0, size);
-
-    /* Get physical address for DMA operations */
-    phys = virt_to_phys(virt);
-
-    *virt_addr = virt;
-    *phys_addr = phys;
-
-    pr_info("*** isp_malloc_buffer: FIXED - Allocated %u bytes from kernel memory ***\n", size);
-    pr_info("*** isp_malloc_buffer: virt=%p, phys=0x%08x (using vmalloc instead of rmem) ***\n",
-             virt, (uint32_t)phys);
-    pr_info("*** isp_malloc_buffer: This saves %u bytes of precious rmem for VBMPool0! ***\n", size);
-
-    return 0;
-}
-
+#line 2935
 /**
  * isp_free_buffer - Free buffer from reserved memory (rmem)
  */
@@ -3245,15 +3066,7 @@ int ispcore_frame_channel_streamoff(struct tx_isp_channel_config *dispatch)
  * The channel subdev dispatches TX_ISP_FRAME_EVENT_BUFFER_DONE with the
  * completed buffer; the event return value is ignored.
  */
-int ispcore_frame_channel_dqbuf(struct tx_isp_subdev *sd, void *buffer)
-{
-    if (!sd)
-        return 0;
-
-    tx_isp_send_event_to_remote(sd, TX_ISP_FRAME_EVENT_BUFFER_DONE, buffer);
-    return 0;
-}
-
+#line 3257
 /**
  * tisp_channel_attr_set - EXACT Binary Ninja implementation
  * Set channel attributes with validation and register configuration
@@ -4889,66 +4702,34 @@ void private_platform_set_drvdata(struct platform_device *pdev, void *data)
 }
 EXPORT_SYMBOL(private_platform_set_drvdata);
 
-void private_raw_mutex_init(struct mutex *lock, const char *name, struct lock_class_key *key)
-{
-    __mutex_init(lock, name, key);
-}
+#line 4896
 EXPORT_SYMBOL(private_raw_mutex_init);
 
-void private_mutex_init(struct mutex *mutex)
-{
-    mutex_init(mutex);
-}
+#line 4902
 EXPORT_SYMBOL(private_mutex_init);
 
-void private_free_irq(unsigned int irq, void *dev_id)
-{
-    free_irq(irq, dev_id);
-}
+#line 4908
 EXPORT_SYMBOL(private_free_irq);
 
-void * private_platform_get_drvdata(struct platform_device *dev)
-{
-    return platform_get_drvdata(dev);
-}
+#line 4914
 EXPORT_SYMBOL(private_platform_get_drvdata);
 
-struct resource * private_platform_get_resource(struct platform_device *dev,
-			       unsigned int type, unsigned int num)
-{
-    return platform_get_resource(dev, type, num);
-}
+#line 4921
 EXPORT_SYMBOL(private_platform_get_resource);
 
-int private_platform_get_irq(struct platform_device *dev, unsigned int num)
-{
-    return platform_get_irq(dev, num);
-}
+#line 4927
 EXPORT_SYMBOL(private_platform_get_irq);
 
-struct resource * private_request_mem_region(resource_size_t start, resource_size_t n,
-			   const char *name)
-{
-    return request_mem_region(start, n, name);
-}
+#line 4934
 EXPORT_SYMBOL(private_request_mem_region);
 
-void private_release_mem_region(resource_size_t start, resource_size_t n)
-{
-    release_mem_region(start, n);
-}
+#line 4940
 EXPORT_SYMBOL(private_release_mem_region);
 
-void __iomem * private_ioremap(phys_addr_t offset, unsigned long size)
-{
-    return ioremap(offset, size);
-}
+#line 4946
 EXPORT_SYMBOL(private_ioremap);
 
-void private_iounmap(const volatile void __iomem *addr)
-{
-    iounmap(addr);
-}
+#line 4952
 EXPORT_SYMBOL(private_iounmap);
 
 
@@ -4966,12 +4747,7 @@ void private_kfree(void *p)
     kfree(p);
 }
 
-void private_i2c_del_driver(struct i2c_driver *driver)
-{
-    i2c_del_driver(driver);
-    tx_isp_sinfo_driver_del(driver);
-}
-
+#line 4975
 int private_gpio_request(unsigned int gpio, const char *label)
 {
     return gpio_request(gpio, label);
@@ -5003,51 +4779,7 @@ void private_clk_disable(struct clk *clk)
 #endif
 }
 
-void *private_i2c_get_clientdata(const struct i2c_client *client)
-{
-    return i2c_get_clientdata(client);
-}
-
-bool private_capable(int cap)
-{
-    return capable(cap);
-}
-
-void private_i2c_set_clientdata(struct i2c_client *client, void *data)
-{
-    i2c_set_clientdata(client, data);
-}
-
-int private_i2c_transfer(struct i2c_adapter *adap, struct i2c_msg *msgs, int num)
-{
-    return i2c_transfer(adap, msgs, num);
-}
-
-int private_i2c_add_driver_addr(struct i2c_driver *driver,
-                                unsigned short default_i2c_addr)
-{
-    int ret;
-    int sinfo_ret;
-
-    /* Owner = the sensor module, so the sensor pins hold it (guard.h). */
-    ret = tx_isp_i2c_add_sensor_driver(driver);
-    if (ret)
-        return ret;
-
-    sinfo_ret = tx_isp_sinfo_driver_add(driver, default_i2c_addr,
-                                        driver->driver.owner);
-    if (sinfo_ret)
-        pr_warn("failed to publish sensor driver %s: %d\n",
-                driver->driver.name, sinfo_ret);
-
-    return 0;
-}
-
-int private_i2c_add_driver(struct i2c_driver *driver)
-{
-    return private_i2c_add_driver_addr(driver, 0);
-}
-
+#line 5051
 int private_gpio_direction_output(unsigned int gpio, int value)
 {
     return gpio_direction_output(gpio, value);
@@ -5068,16 +4800,7 @@ int private_clk_enable(struct clk *clk)
     return ret;
 }
 
-void private_clk_put(struct clk *clk)
-{
-    clk_put(clk);
-}
-
-int private_clk_set_rate(struct clk *clk, unsigned long rate)
-{
-    return clk_set_rate(clk, rate);
-}
-
+#line 5081
 int isp_printf(unsigned int level, unsigned char *fmt, ...)
 {
     struct va_format vaf;
@@ -5154,28 +4877,7 @@ EXPORT_SYMBOL(private_jzgpio_set_func);
 static struct jz_driver_common_interfaces *pfaces = NULL;
 
 
-int32_t private_driver_get_interface()
-{
-    struct jz_driver_common_interfaces *pfaces = NULL;  // Declare pfaces locally
-    int32_t result = private_get_driver_interface(&pfaces);  // Call the function with the address of pfaces
-
-    if (result != 0) {
-        // Handle error, pfaces should still be NULL if the function failed
-        return result;
-    }
-
-    // Proceed with further logic, now that pfaces is properly initialized
-    // Example: check flags or other interface fields
-    if (pfaces != NULL) {
-        // You can now access pfaces->flags_0, pfaces->flags_1, etc.
-        if (pfaces->flags_0 != pfaces->flags_1) {
-            ISP_ERROR("Mismatch between flags_0 and flags_1");
-            return -1;  // Some error condition
-        }
-    }
-
-    return 0;  // Success
-}
+#line 5179
 EXPORT_SYMBOL(private_driver_get_interface);
 __must_check int private_get_driver_interface(struct jz_driver_common_interfaces **pfaces)
 {
@@ -5404,19 +5106,7 @@ int tiziano_sync_sensor_attr(const struct tisp_sensor_info_blob *attr)
 EXPORT_SYMBOL(tiziano_sync_sensor_attr);
 
 /* private_dma_sync_single_for_device - EXACT Binary Ninja implementation with correct signature */
-void private_dma_sync_single_for_device(struct device *dev, dma_addr_t addr, size_t size, enum dma_data_direction dir)
-{
-    pr_debug("*** private_dma_sync_single_for_device: dev=%p, addr=0x%x, size=%zu ***\n",
-             dev, (uint32_t)addr, size);
-
-    /* Binary Ninja: if (arg1 != 0) result = *(arg1 + 0x80) */
-    if (dev != NULL) {
-        /* In the reference, this accesses a function pointer at offset 0x80 in the device structure */
-        /* For now, we'll use the standard Linux DMA sync function */
-        dma_sync_single_for_device(dev, addr, size, dir);
-        pr_debug("private_dma_sync_single_for_device: DMA sync completed\n");
-    }
-}
+#line 5420
 EXPORT_SYMBOL(private_dma_sync_single_for_device);
 
 /* private_dma_cache_sync - Fixed implementation using standard Linux DMA API */
@@ -5499,75 +5189,24 @@ static int isp_info_show(struct seq_file *m, void *v)
 /* OEM: isp_core_debug_show — proc show handler.
  * If isp_core_debug_type == 1, prints VB timing measurement.
  * Otherwise delegates to isp_info_show. */
-static int isp_core_debug_show(struct seq_file *m, void *v)
-{
-	if (isp_core_debug_type == 1) {
-		isp_core_debug_type = 0;
-		seq_printf(m, "vb measure pending\n");
-		return 0;
-	}
-
-	return isp_info_show(m, v);
-}
-
+#line 5513
 /* OEM: dump_isp_info_open — proc open for ISP info dump.
  * Uses single_open_size with isp_core_debug_show and 0x2000 buffer. */
-int dump_isp_info_open(struct inode *inode, struct file *file)
-{
-	return single_open_size(file, isp_core_debug_show, PDE_DATA(inode), 0x2000);
-}
+#line 5519
 EXPORT_SYMBOL(dump_isp_info_open);
 
 /* OEM: isp_csi_show — proc show for CSI state.
  * Reads CSI registers 0x20, 0x24, 0x14 and prints non-zero values. */
-static int isp_csi_show(struct seq_file *m, void *v)
-{
-	struct tx_isp_dev *isp = ourISPdev;
-	void __iomem *csi_regs;
-
-	if (!isp || !isp->csi_dev) {
-		pr_err("The parameter is invalid!\n");
-		return 0;
-	}
-
-	csi_regs = isp->csi_dev->csi_regs;
-	if (!csi_regs)
-		csi_regs = isp->csi_dev->sd.base;
-	if (!csi_regs || IS_ERR(csi_regs)) {
-		pr_err("The parameter is invalid!\n");
-		return 0;
-	}
-
-	{
-		u32 reg20 = readl(csi_regs + 0x20);
-		u32 reg24 = readl(csi_regs + 0x24);
-
-		if (reg20 != 0)
-			seq_printf(m, "0x0020 is  0x%08x\n", reg20);
-		if (reg24 != 0)
-			seq_printf(m, "0x0024 is  0x%08x\n", reg24);
-		if (reg20 != 0 || reg24 != 0)
-			seq_printf(m, "0x0014 is  0x%08x\n", readl(csi_regs + 0x14));
-	}
-
-	return 0;
-}
-
+#line 5556
 /* OEM: dump_isp_csi_open — proc open for CSI dump.
  * Uses single_open_size with isp_csi_show and 0x400 buffer. */
-int dump_isp_csi_open(struct inode *inode, struct file *file)
-{
-	return single_open_size(file, isp_csi_show, PDE_DATA(inode), 0x400);
-}
+#line 5562
 EXPORT_SYMBOL(dump_isp_csi_open);
 
 /* OEM: dump_msca_regs — dump MSCA register state.
  * In the OEM binary this is a pure function that just returns (no-op).
  * The MSCA registers are read through other paths. */
-int dump_msca_regs(void)
-{
-	return 0;
-}
+#line 5571
 EXPORT_SYMBOL(dump_msca_regs);
 
 /* OEM: video_input_cmd_show — proc show for VIN state.
