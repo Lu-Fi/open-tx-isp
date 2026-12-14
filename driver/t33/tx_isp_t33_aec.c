@@ -60,6 +60,7 @@
 #include "tx_isp_t33_i9J.h"
 #include "tx_isp_t32_aesns.h"
 #include "tx_isp_t32_libwrap.h"
+#include "tx_isp_t33_evlast.h"
 
 int isp_printf(unsigned int level, const char *fmt, ...);
 u32 t33_hw_rd(u32 reg);
@@ -71,6 +72,9 @@ extern u32 g_ae_contexts[4];				/* tx_isp_t32_hw.c (aeldc) */		/* ../t32/tx_isp_
 static unsigned int aec_trace;
 module_param(aec_trace, uint, 0644);
 MODULE_PARM_DESC(aec_trace, "T33 AE: log the first N AE frames (debug), default 0");
+unsigned int t33_tgain_keep;
+module_param_named(tgain_keep, t33_tgain_keep, uint, 0644);
+MODULE_PARM_DESC(tgain_keep, "T33: 1 = keep the last AE gain / EV gates across streams as the vendor (blocks can stay at the init gain, openimp #1454), default 0");
 
 static struct t32_aec aec;
 static struct t33_ae_front front;
@@ -82,8 +86,7 @@ static u8 aec_wsel[2];			/* vendor e1570[ch]: the two AE weight selectors */
 static unsigned int aec_api_busy;	/* tuning API calls on the blocks (t32_aec_api_get .. _put) */
 static DECLARE_WAIT_QUEUE_HEAD(aec_api_wq);
 static u32 aec_it, aec_ag, aec_sent;
-static u32 tgain_old;	/* tisp_long_tgain_update's last gain (vendor .bss, not reset per stream) */
-static u32 ev_last[2];	/* tisp_long_ev_update's last EV */
+static struct t33_evlast evl = T33_EVLAST_VENDOR_INIT;	/* tgain_old / ev_last; invalidated at attach (openimp #1454) */
 
 /* ---- the vendor module statics of the AE (channel 0 in use) ---- */
 #define T33_AEW_CTX		19968U	/* ae_contexts[ch]: the AE block of tisp_ae_init */
@@ -161,21 +164,18 @@ static void drv_event_run(const u32 *ev)
 	st.events++;
 	if (ev[2] == 4) {
 		st.tgain = ev[4];
-		if (ev[4] != tgain_old || ev[5]) {
+		if (t33_evlast_tgain(&evl, ev[4], ev[5])) {
 			t33_tgain_refresh(ev[4]);
 			t33_awbc_ae_event(4, ev[4], ev[5]);
-			tgain_old = ev[4];
 		}
 	}
 	if (ev[2] == 6) {
 		st.ev_lo = ev[4];
 		st.ev_hi = ev[5];
 		st.bv = ev[6];
-		if (ev[4] != ev_last[0] || ev[5] != ev_last[1]) {
+		if (t33_evlast_ev(&evl, ev[4], ev[5])) {
 			t33_awbc_ae_event(6, ev[4], ev[5]);
 			t33_ev_refresh(ev[4], ev[5], ev[6], ev[7]);
-			ev_last[0] = ev[4];
-			ev_last[1] = ev[5];
 		}
 	}
 }
@@ -644,6 +644,8 @@ int t33_aec_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *zb, 
 	mutex_lock(&aec_lock);
 	memset(&st, 0, sizeof(st));
 	memset(&front, 0, sizeof(front));
+	if (!t33_tgain_keep)
+		t33_evlast_reset(&evl);	/* the blocks were rebuilt at their init gain / EV */
 	if (len < T32_AEI_T_BYTES || !zb || !hb) {
 		ret = -EINVAL;
 		goto out;

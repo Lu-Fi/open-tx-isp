@@ -390,6 +390,7 @@ int t33_aec_api_i9j(u32 ch, u32 which, void *buf);	/* tx_isp_t33_aec.c */
 bool t33_evq_queue(struct work_struct *w);	/* the vendor's tisp event thread: one ordered queue */
 void t33_evq_get(void);
 void t33_tgain_refresh(u32 gain);	/* tx_isp_t32_hw.c: event 4 block refreshes */
+extern unsigned int t33_tgain_keep;	/* tx_isp_t33_aec.c: module parameter tgain_keep (openimp #1454) */
 void t33_ev_refresh(u32 lo, u32 hi, u32 bv, u32 bvh);
 void t33_ct_refresh(u32 ct);
 void t33_set_csccr(u32 ch, u32 night);

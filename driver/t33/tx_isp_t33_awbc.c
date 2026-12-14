@@ -44,6 +44,7 @@
 #include "tx_isp_t33_i9F.h"
 #include "tx_isp_t32_dn_vis.h"
 #include "tx_isp_t32_awb_plus.h"
+#include "tx_isp_t33_evlast.h"
 
 int isp_printf(unsigned int level, const char *fmt, ...);
 u32 t33_hw_rd(u32 reg);
@@ -113,8 +114,9 @@ static u8 awbv_aux[T33_AWBV_AUX_BYTES + 2] __aligned(4);	/* awbInfo[0] word 2 */
 static u32 awbv_stat[3];				/* *stAwbStatBuff[0] */
 static unsigned long awbv_pages;			/* the DMA pages behind word 1 */
 static u32 *awbv_list;					/* list 29 while tisp_awb_malloc_info runs */
-/* the vendor's tgain_old / ev_last (tisp_long_tgain_update / tisp_long_ev_update), not reset per stream */
-static u32 tgain_old, ev_last[2], ct_last, ct_new;
+/* tgain_old / ev_last (tisp_long_tgain_update / tisp_long_ev_update), invalidated at attach (openimp #1454) */
+static struct t33_evlast evl = T33_EVLAST_VENDOR_INIT;
+static u32 ct_last, ct_new;
 
 /* AWB event 11 (tisp_ct_update) after this frame's AE events, as the vendor's FIFO has it */
 static void awbc_ct_fn(struct work_struct *w)
@@ -321,19 +323,18 @@ void t33_awbc_ae_event(u32 event, u32 value, u32 extra)
 	mutex_lock(&awbc_lock);
 	if (!ready)
 		goto out;
-	if (event == 6 && (value != ev_last[0] || extra != ev_last[1])) {
-		t33_awb_ev_update(&ai.a, value);
-		ev_last[0] = value;
-		ev_last[1] = extra;
-		awbc_st.ev_updates++;
-	} else if (event == 4 && (value != tgain_old || extra)) {
+	if (event == 6) {
+		if (t33_evlast_ev(&evl, value, extra)) {
+			t33_awb_ev_update(&ai.a, value);
+			awbc_st.ev_updates++;
+		}
+	} else if (event == 4 && t33_evlast_tgain(&evl, value, extra)) {
 		t33_awb_tgain_update(&ai.a, value);
 		t33_awb_tg_slots(&ai.a, slot, val);
 		for (k = 0; k < T33_AWB_TG_SLOTS; k++)
 			t33_awb_list_slot(slot[k], val[k]);
 		t33_awb_list_slot(1, 1);	/* system_reg_set_awb_trig(1) */
 		t33_awb_list_refresh();
-		tgain_old = value;
 		awbc_st.tg_updates++;
 	}
 out:
@@ -432,6 +433,8 @@ int t33_awbc_attach(const u8 *sec, u32 len, u32 width, u32 height, const u8 *buf
 	memset(&awbc_st, 0, sizeof(awbc_st));
 	mx_tested = mx_ok = false;
 	counter = 0;
+	if (!t33_tgain_keep)
+		t33_evlast_reset(&evl);	/* the AWB block is rebuilt at its init gain / EV */
 	stat = (u32 *)(unsigned long)stAwbStatBuff[0];
 	if (len < sizeof(struct t32_awb_par) || !bufs || !stat || !stat[1]) {
 		ret = -EINVAL;

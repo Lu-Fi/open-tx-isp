@@ -83,6 +83,7 @@ MODULE_PARM_DESC(t32_ported_paths,
 		 "10 lsc, 11 lce, 12 tmo, 13 awb, 14 ct fan-out, 15 ev into ccm / bcsh, 16 af, 17 gsm, 18 lsc ct mesh (bit 19), "
 		 "19 defog (bit 20)");
 
+#define T32_PF_TGAIN_NONE	0xffffffffU	/* no log2 Q16 total gain: the first tisp_long_tgain_update of a stream runs */
 static unsigned int tisp_tgain = 0x10000;
 module_param(tisp_tgain, uint, 0644);
 MODULE_PARM_DESC(tisp_tgain, "total gain handed to the per-frame refresh until the vendor AE runs (default 0x10000)");
@@ -865,6 +866,11 @@ int t32_pf_attach_ae(const u8 *sec, u32 width, u32 height)
 void t32_pf_start(void)
 {
 	mutex_lock(&pf_lock);
+	/*
+	 * openimp #1454 (beyond vendor): the blocks were just built at the init gain 0x10000, so no AE gain counts as
+	 * seen (the vendor keeps tgain_old across streams, 0x245dc; 0 = 1x would skip the first refresh for good)
+	 */
+	pf.last_tgain[0] = T32_PF_TGAIN_NONE;
 	pf.ready = true;
 	mutex_unlock(&pf_lock);
 }

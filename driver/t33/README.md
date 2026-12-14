@@ -132,6 +132,15 @@ against a 3.10.14 tree configured like the camera kernel (MIPS32_R2,
 preempt, `__isvp_goat_1.0__`), which gives the camera's vermagic. The T32 module built from these sources is
 unchanged (identical `.text` and strings).
 
+## Gain blocks after a stream restart (openimp #1454, beyond the vendor)
+
+The vendor module rebuilds the gain-dependent blocks at the first-frame gain 0x10000 at every
+stream start but remembers the last AE total gain across streams (`tgain_old`), so a stream that
+stays on the gain the previous one ended on never refreshes them (2x parameters at 1x gain: sharper,
+more denoising, darker). This module invalidates that memory at stream-on (`tx_isp_t33_evlast.h`):
+the first AE event of a stream always reaches the blocks. `tgain_keep=1` (module parameter, also
+writable at run time) restores the vendor behaviour from the next stream start on.
+
 ## Custom AE / AWB libraries (openimp #805, beyond the vendor)
 
 `IMP_ISP_SetAeAlgoFunc` / `IMP_ISP_SetAwbAlgoFunc` work on the T33 with this module
