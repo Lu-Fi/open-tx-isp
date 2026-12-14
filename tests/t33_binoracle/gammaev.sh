@@ -26,9 +26,9 @@ PY
 		echo "t33_binoracle gammaev: mutation NOT detected: $a => $b"; NF=$((NF + 1))
 	else NM=$((NM + 1)); fi
 done <<'M'
-tx_isp_t33_gamma.h@	if (sec[0x42] == 1 || (sec[0x42] == 0 && sec[0x43] != 2)) {@	if (sec[0x42] == 1 || (sec[0x42] == 0 && sec[0x43] != 1)) {
-tx_isp_t33_gamma.h@		if (sec[0x44] == 1)@		if (sec[0x44] != 1)
-tx_isp_t33_gamma.h@	t33_gamma_lut(ap, l);@	t33_gamma_lut(c, l);
+tx_isp_t33_gamma.h@	if (sec[T33_GAMMA_API_A] == 1 || (sec[T33_GAMMA_API_A] == 0 && sec[T33_GAMMA_API_B] != 2)) {@	if (sec[T33_GAMMA_API_A] == 1 || (sec[T33_GAMMA_API_A] == 0 && sec[T33_GAMMA_API_B] != 1)) {
+tx_isp_t33_gamma.h@		if (sec[T33_GAMMA_COPY_OUT] == 1)@		if (sec[T33_GAMMA_COPY_OUT] != 1)
+tx_isp_t33_gamma.h@	t33_gamma_lut(api_curve, list);@	t33_gamma_lut(out, list);
 tx_isp_t33_gamma.h@	t33_gamma_interp(sec, ip[0], ip[1], str, 1);@	t33_gamma_interp(sec, ip[1], ip[0], str, 1);
 tx_isp_t33_gamma.h@	t33_gamma_curve(sec, tab, ip[1] << 22 | ip[0] >> 10, c);@	t33_gamma_curve(sec, tab, ip[0] << 22 | ip[1] >> 10, c);
 tx_isp_t33_gamma.h@	if (hi > 0x100 || (hi == 0x100 && lo)) {@	if (hi > 0x100 || (hi == 0x100 && !lo)) {

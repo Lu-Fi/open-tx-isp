@@ -9,6 +9,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `apical_isp_day_or_night_s_ctrl_internal` runs the table switch under `local_irq_save` (#1089, as the vendor does from the frame-end IRQ), but inside it `apical_isp_nr_reapply` (beyond-vendor sinter/temper ratio, 3a6f227d4) did `kmalloc(GFP_KERNEL)` whenever a strength ratio was set: `BUG: sleeping function called from invalid context ... irqs_disabled(): 1` in the day/night work on the T20 DEBUG_ATOMIC_SLEEP image (2x per boot). The vendor `tx-isp-t20.ko` `apical_isp_day_or_night_s_ctrl_internal` (0x9d78) makes no allocation (callees: isp_printf, printk, dev_get_drvdata, APICAL_READ/WRITE_32, apical_command, apical_api_calibration).
 - Fix: the caller passes the gfp flags; the irq-off day/night path uses `GFP_ATOMIC`, the DRC ioctl path keeps `GFP_KERNEL`. No behaviour change otherwise. T10 builds the same source.
 - Guard: `tests/check_t20_dn_atomic_1449.sh` (`make t20_dn_atomic_1449_check`): no sleeping call in the irq-off region and no GFP_KERNEL/mutex in the file-local helpers it calls; fails on the old code, 3 mutants killed. Device proof (T20 diag image, 0 `BUG: sleeping`) owed.
+## 2026-12-14: T33 binary-oracle tooling (openimp #1447)
+
+- Tooling only, no driver change. The nightly oracle never reached 113 of the 184 T33 hand blocks (window end), so 4 mutation specs had gone stale unnoticed after the de-lift renames (bcshI, ccmsm, clmP, dpcpar) and more behind them (gammaev, irq, rdnspar, refB, swmid); all mutation texts follow the current headers now.
+- `fd-sdns` mutation 10 (`init[226]`) matched the comment of the header first, so the mutant never changed code and "survived"; it now reads `init[226] != 1`.
+- `tests/t33_binoracle/run.sh`: mutants run with `--stop-first` (a detected mutant stops at its first mismatch instead of running all cases); TIMEOUT blocks were the 2000-case compare plus up to 14 full 400-case mutant runs at ~0.1 s per case, not an emulator runaway.
+- New static guard `make -C tests t33_mutation_audit` (`tests/t33_binoracle/mutation_audit.py`): every mutation text of every block must exist in its header and not first sit in a comment; fails on the old specs (47 bad).
+- Found by the first run of block `rdnspar`: a real mismatch of `func_rdns_para_update` (4/2000), see openimp #1448.
 
 ## 2026-12-13: T40 sensor i2c client lifetime like the vendor (openimp #1430)
 

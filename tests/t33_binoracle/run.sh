@@ -31,7 +31,7 @@ if a not in t: sys.exit(1)
 open(p, 'w').write(t.replace(a, b, 1))
 PY
 	"$H/build_emu.sh" "$CC" "$H/$SRC" "$W/m.o" "$W/d" 2>/dev/null || { echo "t33_binoracle $B: mutation $i does not build: $m"; exit 1; }
-	if $PY "$KO" "$W/m.o" "$W/spec" --n "${MUT_N:-400}" > /dev/null; then echo "t33_binoracle $B: mutation $i NOT detected: $m"; NF=$((NF + 1)); else NM=$((NM + 1)); fi
+	if $PY "$KO" "$W/m.o" "$W/spec" --n "${MUT_N:-400}" --stop-first > /dev/null; then echo "t33_binoracle $B: mutation $i NOT detected: $m"; NF=$((NF + 1)); else NM=$((NM + 1)); fi
 done < "$W/muts"
 echo "t33_binoracle $B: mutations $NM detected, $NF not detected"
 [ $((NM + NF)) -gt 0 ] || { echo "t33_binoracle $B: FAIL 0 mutations ran (a block with no mutation proves nothing; check MUTATIONS quoting, openimp #99)"; exit 1; }
