@@ -5201,6 +5201,16 @@ static uintptr_t again_new;
 static uintptr_t again_old;
 static uintptr_t total_gain_new;
 static uintptr_t total_gain_old;
+/*
+ * openimp #1462 (beyond vendor, user OK 2026-12-14): the vendor keeps total_gain_old / again_old across streams
+ * (tx-isp-t21.ko .bss 0x1443c / 0x14434, written only by tisp_ae_process_impl) while tisp_init rebuilds the gain
+ * blocks at their init gain, so a stream that stays on the previous stream's gain never refreshes them.  tisp_init
+ * invalidates the gates (gains are << 6, so ~0 never matches); tgain_keep=1 keeps the vendor gates.
+ */
+#define T21_GAIN_NONE	0xffffffffU
+static unsigned int t21_tgain_keep;
+module_param_named(tgain_keep, t21_tgain_keep, uint, 0644);
+MODULE_PARM_DESC(tgain_keep, "1: keep the vendor last-gain gates across streams (openimp #1462; default 0)");
 static uintptr_t ftune = 1;	/* OEM .data initial value */
 static uint32_t force_trig;
 static uint32_t trig;
@@ -17441,6 +17451,11 @@ int32_t tisp_init(int32_t *param70)
 	tiziano_defog_init(sensor_w, sensor_h);
 	tiziano_adr_init(sensor_w, sensor_h);
 	tiziano_af_init(sensor_h, sensor_w);
+	/* #1462: the blocks hold init values now, the first AE gain event must reach them */
+	if (!t21_tgain_keep) {
+		total_gain_old = T21_GAIN_NONE;
+		again_old = T21_GAIN_NONE;
+	}
 	system_reg_write(0x104, 0x10);
 	system_reg_write(0x100, 1);
 	tisp_event_init();
