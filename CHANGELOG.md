@@ -9,6 +9,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 Each function was rewritten from the machine-lifted text into readable C and proven by a whole-unit object compare (`check-soc-wt.sh t30`: 860 of 860 functions identical machine code, same undefined symbols and section sizes) plus the T30 guards. No behaviour change.
 
 - `AWB_fsm_switch_state`: the goto chain is now a plain list of `if (value == N)` entry actions on the FSM header struct. Two forms are kept for identical code and commented: `optimize("no-jump-tables")` on the function (GCC would build a `.rodata` jump table, which also shifted 45 other functions), and state 3 tested as `!= 3 goto` (block placement).
+- `apical_switch_wdr_mode`: 29 lifted temporaries and six hand-unrolled loops become one table-writer macro (16/32-bit tables), one packed-byte helper and five short blocks. The table writer is a macro because an inline function swapped a compare operand pair; the byte helper reads `bytes[index]` itself (passing the value changed register allocation).
 
 ## 2026-12-14: T30 de-lift: 1508 lines of source-dead lifted code removed (openimp #539)
 

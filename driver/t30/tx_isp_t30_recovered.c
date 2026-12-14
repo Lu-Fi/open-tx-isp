@@ -7109,7 +7109,7 @@ int32_t crop_fsm_process_interrupt(int32_t *fsm_ptr, char irq);
 int32_t crop_resolution_changed(int32_t *crop);
 int32_t crop_initialize(int32_t *arg1);
 int32_t adjust_exposure(void *arg1, int32_t arg2);
-int32_t apical_switch_wdr_mode(uint32_t arg1);
+int32_t apical_switch_wdr_mode(uint32_t wdr_mode);
 int32_t general_set_wdr_mode(int32_t *arg1);
 int32_t general_initialize(int32_t *fsm);
 uint32_t general_frame_start(uint32_t *arg1);
@@ -31410,132 +31410,102 @@ int32_t adjust_exposure(void *obj, int32_t val)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000029c00 origin=model_output original=apical_switch_wdr_mode */
-int32_t apical_switch_wdr_mode(uint32_t arg1)
+/*
+ * Write a 16- or 32-bit calibration table to consecutive ISP words at @reg.
+ * A macro, not an inline function: only with the loop counter declared in
+ * the caller does the compiler keep the vendor's compare operand order.
+ */
+#define T30_WDR_WRITE_TABLE(table, len, reg) do {					\
+	uint32_t i_;									\
+											\
+	if (_GET_WIDTH(table) != 4) {							\
+		const uint16_t *entry_ = (const uint16_t *)_GET_USHORT_PTR(table);	\
+											\
+		for (i_ = 0; i_ != (len); i_++)						\
+			APICAL_WRITE_32((i_ << 2) + (reg), entry_[i_]);			\
+	} else {									\
+		const uint32_t *entry_ = (const uint32_t *)_GET_UINT_PTR(table);	\
+											\
+		for (i_ = 0; i_ != (len); i_++)						\
+			APICAL_WRITE_32((i_ << 2) + (reg), entry_[i_]);			\
+	}										\
+} while (0)
+
+/*
+ * Replace byte @index of the byte arrays packed into the ISP words at @reg
+ * and (if not 0) @reg2 with bytes[index].
+ */
+static __always_inline void t30_wdr_write_byte(uint32_t reg, uint32_t reg2, uint32_t index,
+					       const uint8_t *bytes)
 {
-	uint32_t mode = arg1 & 0xff;
-	uint32_t hdr_idx;
-	uint32_t hdr_idx2;
-	uint32_t len;
-	uint32_t len2;
-	uint32_t width;
-	uint32_t width2;
-	uint16_t *short_ptr;
-	uint8_t *uchar_ptr;
-	uint32_t i;
-	uint32_t j;
-	uint32_t val;
-	uint32_t reg;
-	uint32_t byte_val;
-	uint32_t word_addr;
-	uint32_t word_addr2;
-	uint32_t byte_shift;
-	uint32_t byte_mask;
-	uint32_t hdr_idx3;
-	uint32_t len3;
-	uint8_t *uchar_ptr2;
-	uint32_t k;
-	uint32_t byte_shift2;
-	uint32_t byte_mask2;
-	uint32_t byte_val2;
-	uint32_t reg2;
-	uint32_t reg3;
+	uint32_t word = index & ~3u;
+	uint32_t shift = (index & 3) << 3;
+	uint32_t mask = ~(0xff << shift);
+	uint32_t value = bytes[index];
 
-	hdr_idx = _GET_HDR_TABLE_INDEX(0xb, mode);
-	short_ptr = (uint16_t *)_GET_USHORT_PTR(hdr_idx);
-	len = _GET_LEN(hdr_idx);
-	{
-		uint16_t gamma_plus[129];
-		const uint16_t *gp = t30_gamma_plus_lut(short_ptr, len, mode, gamma_plus);
+	APICAL_WRITE_32(word + reg, (APICAL_READ_32(word + reg) & mask) | (value << shift));
+	if (reg2)
+		APICAL_WRITE_32(word + reg2, (APICAL_READ_32(word + reg2) & mask) | (value << shift));
+}
 
-		if (gp)		/* #1337 oimp_gamma_plus: NULL (default) = the vendor table */
-			short_ptr = (uint16_t *)gp;
-	}
+/*
+ * Load the calibration tables of WDR mode @wdr_mode into the ISP: the gamma
+ * curve (three copies), the two WDR tables at 0x2800 / 0x3000 (not in
+ * linear and FS-linear mode), two byte tables, then the shading mesh.
+ */
+int32_t apical_switch_wdr_mode(uint32_t wdr_mode)
+{
+	uint32_t mode = wdr_mode & 0xff;
+	uint32_t table, len, i;
+	const uint16_t *gamma;
+	const uint8_t *bytes;
+	uint16_t gamma_plus[129];
+	const uint16_t *plus;
+
+	table = _GET_HDR_TABLE_INDEX(0xb, mode);
+	gamma = (const uint16_t *)_GET_USHORT_PTR(table);
+	len = _GET_LEN(table);
+	plus = t30_gamma_plus_lut(gamma, len, mode, gamma_plus);
+	if (plus)		/* #1337 oimp_gamma_plus: NULL (default) = the vendor table */
+		gamma = plus;
 
 	for (i = 0; i != len; i++) {
-		uint32_t base = i << 2;
-		uint16_t data = *short_ptr;
-		APICAL_WRITE_32(base + 0x10400, data);
-		APICAL_WRITE_32(base + 0x11000, data);
-		APICAL_WRITE_32(base + 0x12000, data);
-		short_ptr++;
+		uint16_t data = gamma[i];
+
+		APICAL_WRITE_32((i << 2) + 0x10400, data);
+		APICAL_WRITE_32((i << 2) + 0x11000, data);
+		APICAL_WRITE_32((i << 2) + 0x12000, data);
 	}
 
 	if (mode != 0 && mode != 3) {
-		hdr_idx2 = _GET_HDR_TABLE_INDEX(0x1a, mode);
-		hdr_idx3 = _GET_HDR_TABLE_INDEX(0x1f, mode);
-		len2 = _GET_LEN(hdr_idx2);
-		len3 = _GET_LEN(hdr_idx3);
+		uint32_t table_a = _GET_HDR_TABLE_INDEX(0x1a, mode);
+		uint32_t table_b = _GET_HDR_TABLE_INDEX(0x1f, mode);
+		uint32_t len_a = _GET_LEN(table_a);
+		uint32_t len_b = _GET_LEN(table_b);
 
-		reg = APICAL_READ_32(0x188);
-		APICAL_WRITE_32(0x188, reg | 8);
-
-		width = _GET_WIDTH(hdr_idx2);
-		if (width != 4) {
-			uint16_t *sp = (uint16_t *)_GET_USHORT_PTR(hdr_idx2);
-			for (j = 0; j != len2; j++) {
-				APICAL_WRITE_32((j << 2) + 0x2800, sp[j]);
-			}
-		} else {
-			uint32_t *up = (uint32_t *)_GET_UINT_PTR(hdr_idx2);
-			for (j = 0; j != len2; j++) {
-				APICAL_WRITE_32((j << 2) + 0x2800, up[j]);
-			}
-		}
-
-		width2 = _GET_WIDTH(hdr_idx3);
-		if (width2 != 4) {
-			uint16_t *sp2 = (uint16_t *)_GET_USHORT_PTR(hdr_idx3);
-			for (j = 0; j != len3; j++) {
-				APICAL_WRITE_32((j << 2) + 0x3000, sp2[j]);
-			}
-		} else {
-			uint32_t *up2 = (uint32_t *)_GET_UINT_PTR(hdr_idx3);
-			for (j = 0; j != len3; j++) {
-				APICAL_WRITE_32((j << 2) + 0x3000, up2[j]);
-			}
-		}
-
-		reg = APICAL_READ_32(0x188);
-		APICAL_WRITE_32(0x188, reg & 0xfffffff7);
-		reg = APICAL_READ_32(0x188);
-		APICAL_WRITE_32(0x188, reg | 1);
-		reg = APICAL_READ_32(0x188);
-		APICAL_WRITE_32(0x188, reg | 2);
+		/* bit 3 opens the tables for writing; bits 0 and 1 latch them */
+		APICAL_WRITE_32(0x188, APICAL_READ_32(0x188) | 8);
+		T30_WDR_WRITE_TABLE(table_a, len_a, 0x2800);
+		T30_WDR_WRITE_TABLE(table_b, len_b, 0x3000);
+		APICAL_WRITE_32(0x188, APICAL_READ_32(0x188) & ~8u);
+		APICAL_WRITE_32(0x188, APICAL_READ_32(0x188) | 1);
+		APICAL_WRITE_32(0x188, APICAL_READ_32(0x188) | 2);
 	}
 
-	hdr_idx = _GET_HDR_TABLE_INDEX(6, mode);
-	uchar_ptr = (uint8_t *)_GET_UCHAR_PTR(hdr_idx);
-	len = _GET_LEN(hdr_idx);
+	table = _GET_HDR_TABLE_INDEX(6, mode);
+	bytes = (const uint8_t *)_GET_UCHAR_PTR(table);
+	len = _GET_LEN(table);
+	for (i = 0; i < len; i++)
+		t30_wdr_write_byte(0x1d80, 0, i, bytes);
 
-	for (i = 0; i < len; i++) {
-		word_addr = ((uintptr_t)i & 0xfffffffc) + 0x1d80;
-		byte_shift = ((uintptr_t)i & 3) << 3;
-		byte_mask = ~(0xff << (byte_shift & 0x1f));
-		byte_val = uchar_ptr[(uintptr_t)i];
-		val = APICAL_READ_32(word_addr);
-		APICAL_WRITE_32(word_addr, (val & byte_mask) | (byte_val << (byte_shift & 0x1f)));
-	}
+	table = _GET_HDR_TABLE_INDEX(1, mode);
+	bytes = (const uint8_t *)_GET_UCHAR_PTR(table);
+	len = _GET_LEN(table);
+	for (i = 0; i < len; i++)
+		t30_wdr_write_byte(0x1d00, 0x1c80, i, bytes);
 
-	hdr_idx = _GET_HDR_TABLE_INDEX(1, mode);
-	uchar_ptr2 = (uint8_t *)_GET_UCHAR_PTR(hdr_idx);
-	len = _GET_LEN(hdr_idx);
-
-	for (k = 0; k < len; k++) {
-		word_addr = (k & 0xfffffffc) + 0x1d00;
-		word_addr2 = (k & 0xfffffffc) + 0x1c80;
-		byte_shift2 = (k & 3) << 3;
-		byte_mask2 = ~(0xff << (byte_shift2 & 0x1f));
-		byte_val2 = uchar_ptr2[k];
-		reg2 = APICAL_READ_32(word_addr);
-		APICAL_WRITE_32(word_addr, (reg2 & byte_mask2) | (byte_val2 << (byte_shift2 & 0x1f)));
-		reg3 = APICAL_READ_32(word_addr2);
-		APICAL_WRITE_32(word_addr2, (reg3 & byte_mask2) | (byte_val2 << (byte_shift2 & 0x1f)));
-	}
-
-	if (mode != 0) {
-		reg = APICAL_READ_32(0x40100);
-		APICAL_WRITE_32(0x40100, reg & 0xffffdfff);
-	}
+	if (mode != 0)
+		APICAL_WRITE_32(0x40100, APICAL_READ_32(0x40100) & ~0x2000u);
 
 	return shading_mesh_load(mode);
 }
