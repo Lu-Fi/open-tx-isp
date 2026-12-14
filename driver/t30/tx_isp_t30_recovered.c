@@ -6492,7 +6492,7 @@ int32_t isp_vic_interrupt_service_routine(uintptr_t a0);
 int tx_isp_vic_probe(struct platform_device *pdev);
 int32_t vic_sensor_ops_sync_sensor_attr(struct tx_isp_t30_subdev *sd,
 					void *attr, int32_t log_arg);
-int32_t tx_isp_vic_activate_subdev(uintptr_t a0);
+int32_t tx_isp_vic_activate_subdev(struct tx_isp_t30_subdev *sd);
 int32_t isp_lfb_ctrl_flb_enable(uint32_t a0);
 int32_t isp_lfb_ctrl_hw_recovery(uint32_t a0);
 int32_t isp_lfb_ctrl_select_fr(void);
@@ -8374,78 +8374,53 @@ int32_t vic_sensor_ops_sync_sensor_attr(struct tx_isp_t30_subdev *sd,
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000d80 origin=fragment_seed original=tx_isp_vic_activate_subdev */
-int32_t tx_isp_vic_activate_subdev(uintptr_t a0)
+/*
+ * VIC subdev "activate" hook: state 1 (slaked) -> 2 (activated), enabling
+ * the subdev clocks.  A NULL subdev is not an error here (vendor behaviour).
+ *
+ * Forms forced by the compiler for identical machine code:
+ * - the error code travels in an unsigned variable to one exit (a plain
+ *   "return -EINVAL" moved the "return 0" of the NULL check);
+ * - the clock table address is loaded as an integer (a pointer-typed
+ *   register swaps the operands of the element address add);
+ * - the loop tests a copy of clk_num that is re-read after every call, as
+ *   the vendor code does.
+ */
+int32_t tx_isp_vic_activate_subdev(struct tx_isp_t30_subdev *sd)
 {
-    char *s0 = 0;
-    char *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s3 = 0;
-    uint32_t s4 = 0;
-    char *v0 = 0;
-    uint32_t v1 = 0;
+	struct tx_isp_t30_vic_slake_view *vic;
+	unsigned int i, count;
+	unsigned int ret;
+	uintptr_t clks;
 
-    if (a0 == 0) { goto tx_isp_vic_activate_subdev0xe0; }
+	if (!sd)
+		return 0;
+	if (IS_ERR(sd))
+		goto err_invalid;
+	vic = sd->dev_priv;
+	if (!vic || IS_ERR(vic))
+		goto err_invalid;
 
-    v0 = a0 < -4095;
+	private_mutex_lock(&vic->state_lock);
+	if (vic->vic.state == 1) {
+		vic->vic.state = 2;
+		clks = *(uintptr_t *)&sd->clks;
+		count = sd->clk_num;
+		for (i = 0; ; i++) {
+			if (i >= count)
+				break;
+			private_clk_enable(((struct clk **)clks)[i]);
+			count = sd->clk_num;
+		}
+	}
+	private_mutex_unlock(&vic->state_lock);
+	ret = 0;
+out:
+	return ret;
 
-    s0 = a0;
-    if (v0 == 0) { goto tx_isp_vic_activate_subdev0xd8; }
-
-    s1 = *(uint32_t *)((char *)a0 + 212);
-
-    if (s1 == 0) { goto tx_isp_vic_activate_subdev0xd8; }
-
-    v0 = s1 < -4095;
-
-    s3 = s1 + 300;
-    if (v0 == 0) { goto tx_isp_vic_activate_subdev0xd8; }
-
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_lock)(s3);
-
-    v1 = *(uint32_t *)((char *)s1 + 292);
-    v0 = 1;
-
-    int _bc_v1_11 = v1 == v0;
-    v0 = 2;
-    if (_bc_v1_11) { goto tx_isp_vic_activate_subdev0x9c; }
-
-tx_isp_vic_activate_subdev0x68:
-    v0 = (uintptr_t *)((uintptr_t (*)(int32_t *))(uintptr_t)private_mutex_unlock)(s3);
-
-    v0 = 0;
-
-tx_isp_vic_activate_subdev0x7c:
-    return (int32_t)v0;
-
-tx_isp_vic_activate_subdev0x9c:
-    *(uint32_t *)((char *)s1 + 292) = v0;
-    s2 = (uint32_t *)&private_clk_enable;
-    s4 = *(uint32_t *)((char *)s0 + 188);
-    s1 = 0;
-    v0 = *(uint32_t *)((char *)s0 + 192);
-
-tx_isp_vic_activate_subdev0xb4:
-    v0 = s1 < v0;
-
-    int _bc_v0_17 = v0 == 0;
-    v0 = (uintptr_t)s1 << 2;
-    if (_bc_v0_17) { goto tx_isp_vic_activate_subdev0x68; }
-
-    s1 = s1 + 1;
-    v0 = (uintptr_t *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_clk_enable)(*(uint32_t *)((char *)(s4 + (uintptr_t)v0) + 0));
-
-    v0 = *(uint32_t *)((char *)(s0) + 192);
-    goto tx_isp_vic_activate_subdev0xb4;
-
-tx_isp_vic_activate_subdev0xd8:
-    v0 = -22;
-    goto tx_isp_vic_activate_subdev0x7c;
-
-tx_isp_vic_activate_subdev0xe0:
-
-    v0 = -22;
-
-    return 0;
+err_invalid:
+	ret = -EINVAL;
+	goto out;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000000e68 origin=fragment_seed original=isp_lfb_ctrl_flb_enable */
