@@ -46639,8 +46639,26 @@ static inline int regtrace_slot_is_core(const void *sd)
     return sd && sd == regtrace_core_subdev;
 }
 
+/* Subdevice views for tx_isp_video_s_stream: the extended T40 subdev keeps its
+ * ops table at TX_ISP_ABI_T40_SUBDEV_OPS_OFFSET; ops->video (+4) holds the
+ * video ops table whose first entry is the s_stream callback. */
+struct t40_video_s_stream_ops {
+    int32_t (*s_stream)(void *sd, int32_t *initarg);    /* +0x00 */
+};
+
+struct t40_video_subdev_ops {
+    void *core;                                         /* +0x00 */
+    struct t40_video_s_stream_ops *video;               /* +0x04 */
+};
+
+struct t40_video_stream_subdev {
+    uint8_t reserved[TX_ISP_ABI_T40_SUBDEV_OPS_OFFSET];
+    struct t40_video_subdev_ops *ops;                   /* ops at +0xfc */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000011674 origin=model_output original=tx_isp_video_s_stream */
-#line 53770
+/* The two isp_printf diagnostics carry the OEM source line numbers 53794 and
+ * 53812 from the lift's (#line 53770) map, keeping the printed lines identical. */
 int32_t tx_isp_video_s_stream(void *link_arg, int32_t user_addr)
 {
     int __maybe_unused __fr = regtrace_fr_mark(0x0a, (uint32_t)user_addr);
@@ -46648,74 +46666,61 @@ int32_t tx_isp_video_s_stream(void *link_arg, int32_t user_addr)
      * {enable, vinum} copied from user space; as a lone 4-byte scalar the
      * copy spilled into the next stack slot (today's layout: unused padding,
      * but tx_isp_core_ops_s_ctrl's identical pattern hit a saved register).
-     * The error unwind clears the OEM enable word (`var_28 = 0` on the OEM
+     * The error unwind clears the OEM enable word (`initarg[0] = 0` on the OEM
      * stack), not *(int32_t *)enable. */
-    uint32_t __sframe[2];
-#define var_28 (*(int32_t **)__sframe)
-    int32_t *slot_ptr = (int32_t *)((char *)link_arg + 0x3c);
-    int32_t *result;
-    int32_t *i;
-    int32_t *sd_cur;
-    void *j;
-    void *a0_1;
-    int32_t *v0_3;
-    int32_t *v0_4;
-    void *a0_2;
-    int32_t *v0_6;
-    int32_t *v0_7;
+    int32_t initarg[2];
+    uintptr_t slot_offset;
+    int32_t result;
 
-    if (private_copy_from_user(&var_28, user_addr, 8) != 0) {
-        isp_printf(2, "[%s %d] [ %s:%d ] copy from user error\n", "?", __LINE__, "?", __LINE__);
-        return 0xfffffff2;
+    if (private_copy_from_user(initarg, user_addr, 8) != 0) {
+        isp_printf(2, "[%s %d] [ %s:%d ] copy from user error\n", "?", 53794, "?", 53794);
+        return -EFAULT;
     }
 
-    sd_cur = 0;
-    for (i = 0; i != 16; ) {
-        a0_1 = (void *)*slot_ptr;
-        
-        if (a0_1 != NULL && !regtrace_slot_is_core(a0_1)) {
-            v0_3 = (int32_t *)(uintptr_t)*(uintptr_t *)((char *)*(void **)((char *)a0_1 + 0xfc) + 4);   /* OEM: ops = *(sd+252); video = ops[1] (was sd+256: the pad counts) */
-            
-            if (v0_3 != NULL) {
-                v0_4 = *v0_3;
-                
-                if (v0_4 != 0) {
-                    result = ((int32_t (*)(void *, int32_t *))v0_4)(a0_1, &var_28);
-                    
-                    if (result != 0 && result != 0xfffffdfd) {
-                        isp_printf(2, "[%s %d] s_stream error\n", "?", __LINE__);
-                        j = (char *)link_arg + ((uintptr_t)i << 2);
-                        __sframe[0] = 0;   /* OEM: initarg.enable = 0 for the unwind */
-                        
-                        while (link_arg != j) {
-                            j = (char *)j - 4;
-                            a0_2 = (void *)*((int32_t *)((char *)j + 0x3c));
-                            
-                            if (a0_2 != NULL && !regtrace_slot_is_core(a0_2)) {
-                                v0_6 = (int32_t *)(uintptr_t)*(uintptr_t *)((char *)*(void **)((char *)a0_2 + 0xfc) + 4);   /* OEM: ops = *(sd+252); video = ops[1] (was sd+256: the pad counts) */
-                                
-                                if (v0_6 != NULL) {
-                                    v0_7 = *v0_6;
-                                    
-                                    if (v0_7 != 0) {
-                                        ((int32_t (*)(void *, int32_t *))v0_7)(a0_2, &var_28);
-                                    }
-                                }
-                            }
-                        }
-                        
-                        return result;
-                    }
-                }
+    /* The lifted slot counter stepped in bytes and compared the byte offset
+     * with 16, so it visits the four 4-byte slots at byte offsets 0..12.  Keep
+     * that exact arithmetic (bit-exact with the lifted OEM slot loop). */
+    for (slot_offset = 0; slot_offset != 16; slot_offset += 4) {
+        struct t40_video_stream_subdev *sd =
+            *(struct t40_video_stream_subdev **)((char *)link_arg +
+                                                 REGTRACE_TX_ISP_SUBDEV_SLOT0 + slot_offset);
+        struct t40_video_s_stream_ops *video;
+        int32_t (*s_stream)(void *, int32_t *);
+
+        if (!sd || regtrace_slot_is_core(sd))
+            continue;
+        video = sd->ops->video;
+        if (!video)
+            continue;
+        s_stream = video->s_stream;
+        if (!s_stream)
+            continue;
+        result = s_stream(sd, initarg);
+        if (result != 0 && result != -ENOIOCTLCMD) {
+            char *unwind;
+
+            isp_printf(2, "[%s %d] s_stream error\n", "?", 53812);
+            unwind = (char *)link_arg + (slot_offset << 2);
+            initarg[0] = 0;   /* OEM: initarg.enable = 0 for the unwind */
+            while (unwind != (char *)link_arg) {
+                struct t40_video_stream_subdev *prev;
+
+                unwind -= 4;
+                prev = *(struct t40_video_stream_subdev **)(unwind + REGTRACE_TX_ISP_SUBDEV_SLOT0);
+                if (!prev || regtrace_slot_is_core(prev))
+                    continue;
+                video = prev->ops->video;
+                if (!video)
+                    continue;
+                s_stream = video->s_stream;
+                if (s_stream)
+                    s_stream(prev, initarg);
             }
+            return result;
         }
-        
-        i = i + 1;
-        slot_ptr = (int32_t *)((char *)slot_ptr + 4);
     }
 
     return 0;
-#undef var_28
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000117dc origin=fragment_seed original=tx_isp_video_link_stream */
