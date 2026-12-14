@@ -40026,6 +40026,15 @@ static int t40_g_ctrl_vblock(uint32_t vin, uintptr_t user, uint32_t size, int32_
     return ret;
 }
 
+/* Output block copied to user space by tx_isp_sensor_g_attr (0x14 bytes). */
+struct t40_sensor_attr_out {
+    uint32_t attr_b4;       /* sensor attr +0xb4 */
+    uint32_t attr_b6;       /* sensor attr +0xb6 */
+    uint32_t fps;           /* video fps word */
+    uint32_t max_width;
+    uint32_t max_height;
+};
+
 /* OEM tx_isp_sensor_g_attr (inlined, 0x8000033): { sensor attr +0xb4, +0xb6, video fps, max width, max height } */
 static int t40_g_ctrl_sensor_attr(uint32_t vin, int32_t *tuning, uintptr_t user)
 {
@@ -56596,77 +56605,85 @@ struct t40_ae_limits_view {
  * (minimum integration time, minimum analogue gain) to the output block. */
 
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000002aa74 origin=fragment_seed original=tisp_ae_sec_mean_update */
-int64_t tisp_ae_sec_mean_update(uintptr_t a0, uintptr_t a1)
+/* Dimensions of the zone grid; only the two halfwords the function reads (+2 and +6) are named. */
+struct t40_sec_ae_dims {
+    uint16_t unk0;
+    uint16_t rows;
+    uint16_t unk4;
+    uint16_t cols;
+};
+
+/* OEM: tisp_ae_sec_mean_update */
+int64_t tisp_ae_sec_mean_update(uintptr_t mean_out, uintptr_t divisor_out)
 {
-    uint32_t __lg = REGTRACE_LOOPGUARD_BUDGET;
-    uintptr_t a2 = 0;
-    uintptr_t a3 = 0;
-    uint32_t t0 = 0;
-    uintptr_t t1 = 0;
-    uintptr_t t2 = 0;
-    uintptr_t t3 = 0;
-    uintptr_t v0 = 0;
-    uintptr_t v1 = 0;
+    uint32_t guard = REGTRACE_LOOPGUARD_BUDGET;
+    uintptr_t ctx = (uintptr_t)&pstSecAeOri;
+    const struct t40_sec_ae_dims *dims;
+    uintptr_t zone_row;
+    uint32_t row = 0;
+    uint32_t col;
+    uint32_t rows;
+    uint32_t cols;
+    uint32_t word_off;
+    uint32_t sample;
+    uint32_t sum = 0;
+    uint32_t divisor;
+    int more;
 
-    v1 = ((char *)&pstSecAeOri);
+    dims = (const struct t40_sec_ae_dims *)*(uint32_t *)(ctx + 284);
+    zone_row = *(uint32_t *)(ctx + 136);
+    cols = dims->cols;
+    rows = dims->rows;
 
-    v0 = *(uint32_t *)((char *)v1 + 284);
-    t1 = *(uint32_t *)((char *)v1 + 136);
-    t0 = 0;
-    a2 = *(uint16_t *)((char *)v0 + 6);
-    t3 = *(uint16_t *)((char *)v0 + 2);
-    v0 = 0;
+sec_mean_next_row:
+    if (row < rows)
+        goto sec_mean_inner_start;
 
-tisp_ae_sec_mean_update0x20:
-    a3 = t0 < t3;
-
-    if (a3 != 0) { goto tisp_ae_sec_mean_update0x90; }
-
-    a2 = (uintptr_t)a2 * (uintptr_t)t3;
-
-    /* asm: 2aaa4:	0046001b 	divu	zero,v0,a2 */
-
-    a2 = *(uint32_t *)((char *)v1 + 44);
-    a2 = *(uint32_t *)((char *)a2 + 8);
-    v0 = (uintptr_t)v0 << 10;
-
-    /* asm: 2aab8:	0046001b 	divu	zero,v0,a2 */
-
-    a2 = *(uint32_t *)((char *)v1 + 272);
-    *(uint32_t *)((char *)a2 + 0) = v0;
-    *(uint32_t *)((char *)a0 + 0) = v0;
-    v0 = *(uint32_t *)((char *)v1 + 44);
-    v0 = *(uint32_t *)((char *)v0 + 8);
+    sum <<= 10;
+    *(uint32_t *)*(uint32_t *)(ctx + 272) = sum;
+    *(uint32_t *)mean_out = sum;
+    divisor = *(uint32_t *)(*(uint32_t *)(ctx + 44) + 8);
 
     /* #189: delay slot of the OEM `jr ra`; the lift put the return in front of it and lost this statement */
-    *(uint32_t *)((char *)a1 + 0) = v0;
-    return (int64_t)v0;
+    *(uint32_t *)divisor_out = divisor;
+    return (int64_t)divisor;
 
-tisp_ae_sec_mean_update0x68:
-    t2 = (uintptr_t)t1 + (uintptr_t)t2;
+sec_mean_add_sample:
+    sample = *(uint32_t *)(zone_row + word_off);
+    col = col + 1;
+    sum = sum + sample;
 
-    t2 = *(uint32_t *)((char *)t2 + 0);
-    a3 = a3 + 1;
-    v0 = (uintptr_t)v0 + (uintptr_t)t2;
+sec_mean_inner_test:
+    more = col < cols;
+    word_off = col << 2;
+    if (more) {
+        if (guard == 0U)
+            regtrace_loopguard("tisp_ae_sec_mean_update", "0x68");
+        else {
+            guard--;
+            goto sec_mean_add_sample;
+        }
+    }
 
-tisp_ae_sec_mean_update0x78:
-    t2 = a3 < a2;
+    row = row + 1;
+    zone_row = zone_row + 60;
+    if (guard == 0U)
+        regtrace_loopguard("tisp_ae_sec_mean_update", "0x20");
+    else {
+        guard--;
+        goto sec_mean_next_row;
+    }
 
-    int _bc_t2_14 = t2 != 0;
-    t2 = (uintptr_t)a3 << 2;
-    if (_bc_t2_14) { { if (__lg == 0U) regtrace_loopguard("tisp_ae_sec_mean_update", "0x68"); else { __lg--; goto tisp_ae_sec_mean_update0x68; } } }
+sec_mean_inner_start:
+    col = 0;
+    if (guard == 0U)
+        regtrace_loopguard("tisp_ae_sec_mean_update", "0x78");
+    else {
+        guard--;
+        goto sec_mean_inner_test;
+    }
 
-    t0 = t0 + 1;
-
-    t1 = t1 + 60;
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_sec_mean_update", "0x20"); else { __lg--; goto tisp_ae_sec_mean_update0x20; } }
-
-tisp_ae_sec_mean_update0x90:
-    a3 = 0;
-    { if (__lg == 0U) regtrace_loopguard("tisp_ae_sec_mean_update", "0x78"); else { __lg--; goto tisp_ae_sec_mean_update0x78; } }
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return ((int64_t)(uint32_t)ctx << 32) | sum;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002ab0c origin=model_output original=tisp_ae_sec_get_antiflicker_step */
