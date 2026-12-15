@@ -57,6 +57,25 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device (T41 .34 sc5336, runtime ko, 1 RTSP client, 150 s windows, #1480 ko vs this one): AE frame
   (`vae_tisp_ae_calc_process`, TX_ISP_LOAD_STATS timing) 167 -> 132 us per frame (max 859 -> 805 us); busy 11.2 / 11.3 %,
   spinner 29082 / 29160 it/s, stream 3746 / 3751 frames in 152 / 153 s, 0 oops; flashed stack restored.
+- Batch 3, 4 more functions in readable C: `tisp_ae_tune` (the exposure step: target table with optional scaling, first-frame
+  start value, stable window around the target, step factor 1 +- speed * error with the minimum step, mean of the last
+  exposure values under the BV mix, split into time and gains, band state from the ROI means; 880 lines of register form ->
+  about 200 lines in 4 functions), `tisp_ae_long_target` (target luma from the 15-point table), `tisp_ae_lib_bilinear_intp`,
+  `tisp_ae_calc_convergence_speed`. New named fields in the bank / state / cache structs (target table, tolerances, speeds,
+  histories). The vendor computes the down-step quotient twice from the same inputs; it is computed once here (same value).
+- Proof (`audit/t41-ae-c/prove-b3.log`, `prove-b3-c.log`): 96 recorded camera `tisp_ae_tune` steps bit-exact (vendor ==
+  previous == new in every word of state, bank, cache); new `--tune` part of `tools/ko_emu/oracle_t41_ae_c.py`: 1500 recorded
+  steps with mutated tuning and state (scaling, first frame, stable / retune, BV mix, list split, band thresholds, fix_pos):
+  new == previous in all 1500, == vendor in all 1394 without a divide by zero (106 with a guard note: new == previous);
+  `tisp_ae_long_target` 2000 tables, `tisp_ae_calc_convergence_speed` 2000 cases, `tisp_ae_lib_bilinear_intp` 2000 cases ==
+  vendor == previous; AE frame 8 + 40 frames previous == new; fuzz IDENTICAL; 6 of 7 source mutants of the new `tisp_ae_tune`
+  fail the `--tune` part (the 7th is an equivalent rewrite of a compare). 28 of 71 AE functions are rewritten, 43 and the
+  defog chain are left.
+- Instructions: `tisp_ae_tune` step 7746 -> 4632 (vendor 6895, 0.67 x); mutated steps 8615 -> 4657 (vendor 7969); AE frame of
+  the 8-frame oracle 91433 -> 69513 (vendor ~65 k).
+- Device (T41 .34 sc5336, runtime ko, 1 RTSP client, 150 s windows, #1480 ko vs this one, `audit/t41-ae-c/dev/b3r2`): AE frame
+  170 -> 127 us per frame (max 1001 -> 957 us); busy 12.3 / 12.6 %, stream 3719 / 3734 frames in 152 s, AE faults 0 / 0,
+  0 oops; flashed stack restored.
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 

@@ -24,3 +24,7 @@ tisp_log2_fixed_to_fixed_64
 tisp_ae_sort_H2L
 tisp_ae_fliker_detect
 tisp_ae_get_bv
+tisp_ae_tune
+tisp_ae_long_target
+tisp_ae_calc_convergence_speed
+tisp_ae_lib_bilinear_intp

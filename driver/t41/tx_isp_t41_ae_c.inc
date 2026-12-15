@@ -18,23 +18,62 @@
 
 /* AE tuning bank: ae_info[ch] word 0, 2320 bytes.  Only the fields used by the functions below are named. */
 struct t41_vae_bank {
-	u8 rsv_000[0x4ee];
+	u8 rsv_000[0x78];
+	u64 ev_work[T41_AE_ZONES];	/* 0x078: target table of this frame, exposure values (written by tisp_ae_tune) */
+	u8 rsv_0f0[0x168 - 0xf0];
+	u64 start_ev;		/* 0x168: exposure value of the first frame (<< 10) */
+	u8 rsv_170[0x208 - 0x170];
+	u32 luma_work[T41_AE_ZONES];	/* 0x208: target table of this frame, target luma (written by tisp_ae_tune) */
+	u8 rsv_244[0x4ee - 0x244];
 	u8 roi_weight[T41_AE_ZONES][T41_AE_ZONES];	/* 0x4ee: 0..8 per zone */
-	u8 rsv_5cf[0x68c - 0x5cf];
+	u8 rsv_5cf;
+	u64 target_ev[T41_AE_ZONES];	/* 0x5d0: target table, exposure values */
+	u8 rsv_648[0x664 - 0x648];
+	u32 speed_sel1;		/* 0x664: convergence speed argument when speed_sel == 1 (low 16 bits) */
+	u32 speed_other;	/* 0x668: convergence speed argument otherwise (low 16 bits) */
+	u8 rsv_66c[0x68c - 0x66c];
 	u32 comp_en;		/* 0x68c: 1 = bright-band gain and histogram compensation of the mean */
-	u8 rsv_690[0x6c0 - 0x690];
-	u32 fix_pos;		/* 0x6c0: fraction bits of the AE fixed-point values */
-	u8 rsv_6c4[0x70a - 0x6c4];
+	u32 hist_high_bin;	/* 0x690: bins above this one count as highlights */
+	u32 hist_high_thr;	/* 0x694: highlight pixels above this allow a band state change (luma >= target) */
+	u32 hist_low_bins;	/* 0x698: this many bins from 0 count as shadows */
+	u32 hist_low_thr;	/* 0x69c: shadow pixels above this allow a band state change (luma < target) */
+	u8 rsv_6a0[0x6c0 - 0x6a0];
+	u32 fix_pos;		/* 0x6c0: fraction bits of the AE fixed-point values (low 16 bits) */
+	u32 ev_list_en;		/* 0x6c4: 1 = split the exposure with tisp_ae_ev_list_alloc_calc */
+	u8 rsv_6c8[0x70a - 0x6c8];
 	u16 zone_rows;		/* 0x70a */
 	u16 rsv_70c;
 	u16 zone_cols;		/* 0x70e */
 	u16 rsv_710;
 	u16 hist_knee;		/* 0x712: histogram compensation starts at 2/3 of this bin */
-	u8 rsv_714[0x7b4 - 0x714];
+	u8 rsv_714[0x75c - 0x714];
+	u16 speed_down;		/* 0x75c: start value of the convergence speed towards darker */
+	u16 speed_up;		/* 0x75e: ... towards brighter */
+	u16 min_step;		/* 0x760: smallest exposure step, / 1024 */
+	u16 up_square_thr;	/* 0x762: brighter: luma error up to this is squared */
+	u16 down_square_thr;	/* 0x764: darker: luma error below this is squared */
+	u16 stable_ratio_hi;	/* 0x766: stable ends when target / luma leaves ]lo, hi[ */
+	u16 stable_ratio_lo;	/* 0x768 */
+	u16 tol_below;		/* 0x76a: luma within target - below .. target + above is stable */
+	u16 tol_above;		/* 0x76c */
+	u16 target_luma[T41_AE_ZONES];	/* 0x76e: target table, target luma */
+	u8 rsv_78c[0x7a0 - 0x78c];
+	u16 speed_sel;		/* 0x7a0 */
+	u8 rsv_7a2[0x7ac - 0x7a2];
+	u16 band_down_lo;	/* 0x7ac: band state thresholds, see t41ae_band_state() */
+	u16 band_up_lo;		/* 0x7ae */
+	u16 band_down_hi;	/* 0x7b0 */
+	u16 band_up_hi;		/* 0x7b2 */
 	u16 band_gain;		/* 0x7b4: gain of the bright band (numerator) */
 	u16 hist_gain;		/* 0x7b6: gain of the histogram compensation (numerator) */
 	u16 gain_den;		/* 0x7b8: denominator of both gains */
-	u8 rsv_7ba[0x82e - 0x7ba];
+	u8 rsv_7ba[0x7c4 - 0x7ba];
+	u16 target_scale_en;	/* 0x7c4: 1 = scale the target table */
+	u16 target_scale;	/* 0x7c6: / 128, exposure values and luma */
+	u16 target_luma_scale;	/* 0x7c8: luma only */
+	u8 rsv_7ca[0x7d4 - 0x7ca];
+	u16 target_luma_weight[T41_AE_ZONES];	/* 0x7d4: luma only, per table entry; both together / 16384 */
+	u8 rsv_7f2[0x82e - 0x7f2];
 	u8 zone_weight[T41_AE_ZONES][T41_AE_ZONES];	/* 0x82e: metering weight per zone */
 	u8 rsv_90f[2320 - 0x90f];
 };
@@ -47,13 +86,29 @@ struct t41_vae_state {
 	u32 zone_cnt[2][T41_AE_ZONES][T41_AE_ZONES];		/* 0x128c: pixels per zone in the bright band, 0x1610: in the second band */
 	u8 rsv_1994[0x1d18 - 0x1994];
 	u32 bv_sum[3];						/* 0x1d18 */
-	u8 rsv_1d24[0x1de0 - 0x1d24];
+	u8 rsv_1d24[0x1dc0 - 0x1d24];
+	u32 cur_gain;		/* 0x1dc0: current exposure: EV = time * gain2 * (gain << fix_pos) */
+	u32 cur_time;		/* 0x1dc4 */
+	u32 rsv_1dc8;
+	u32 cur_gain2;		/* 0x1dcc */
+	u8 rsv_1dd0[0x1de0 - 0x1dd0];
 	u32 zone_mean[T41_AE_ZONES][T41_AE_ZONES];		/* 0x1de0: mean luma per zone */
-	u8 rsv_2164[0x21fc - 0x2164];
+	u8 rsv_2164[0x2176 - 0x2164];
+	u16 started;		/* 0x2176: 0 until the first tisp_ae_tune */
+	u16 stable;		/* 0x2178: luma is at the target, exposure is kept */
+	u16 target;		/* 0x217a: target luma */
+	u16 tuned_luma;		/* 0x217c: luma of the last tisp_ae_tune */
+	u16 band_state;		/* 0x217e: 0, 1 or 2, result of tisp_ae_tune */
+	u8 rsv_2180[0x21fc - 0x2180];
 	u16 zone_h[T41_AE_ZONES];				/* 0x21fc: zone height in pixels, per row */
 	u16 zone_w[T41_AE_ZONES];				/* 0x221a: zone width in pixels, per column */
-	u8 rsv_2238[0x2436 - 0x2238];
-	u16 metered_luma;					/* 0x2436: mean luma tisp_ae_tune worked on */
+	union {
+		u16 luma_hist[256];				/* 0x2238: metered luma of the last frames, newest last */
+		struct {
+			u16 rsv_2238[255];
+			u16 metered_luma;			/* 0x2436: mean luma tisp_ae_tune worked on */
+		};
+	};
 	u8 rsv_2438[0x2614 - 0x2438];
 	u32 bv;							/* 0x2614: brightness value, 16.16 log2 */
 };
@@ -62,17 +117,23 @@ struct t41_vae_state {
 struct t41_vae_cache {
 	u8 rsv_000[0x240];
 	u32 expo[4];		/* 0x240: exposure factors; [0] << 10, [1] and [3] multiply to the current EV */
-	u8 rsv_250[0x504 - 0x250];
+	u8 rsv_250[0x501 - 0x250];
+	u8 retune;		/* 0x501: not 0 = tune every frame, never stable */
+	u8 rsv_502[2];
 	u32 bv_div;		/* 0x504 */
 	u32 rsv_508;
-	u8 rsv_50c;
+	u8 fixed_target;	/* 0x50c: target luma while bv_mix_en is set, kept in 10..200 */
 	u8 bv_mix_en;		/* 0x50d: mix the zone mean with the BV mean */
-	u8 rsv_50e[0x5f0 - 0x50e];
+	u8 rsv_50e[2];
+	u32 ev_hist[20];	/* 0x510: last exposure values, ev_hist_len used, newest last */
+	u32 mix_hist[31];	/* 0x560: bv_mix_en of the last frames that changed the exposure, newest last */
+	u8 rsv_5dc[0x5f0 - 0x5dc];
 	u32 zone_mean;		/* 0x5f0: weighted zone mean of the frame */
 	u32 bv_mean;		/* 0x5f4 */
 	u32 mix_w_zone;		/* 0x5f8 */
 	u32 mix_w_bv;		/* 0x5fc */
-	u8 rsv_600[0x67c - 0x600];
+	u32 ev_hist_len;	/* 0x600 */
+	u8 rsv_604[0x67c - 0x604];
 	u32 flicker;		/* 0x67c: decision of the flicker detector */
 	u8 rsv_680[1672 - 0x680];
 };
@@ -124,6 +185,14 @@ T41AE_AT(t41_vae_state, zone_mean, 0x1de0); T41AE_AT(t41_vae_state, zone_h, 0x21
 T41AE_AT(t41_vae_cache, bv_div, 0x504); T41AE_AT(t41_vae_cache, bv_mix_en, 0x50d); T41AE_AT(t41_vae_cache, zone_mean, 0x5f0);
 T41AE_AT(t41_vae_cache, mix_w_bv, 0x5fc); T41AE_AT(t41_vae_cache, expo, 0x240); T41AE_AT(t41_vae_cache, flicker, 0x67c);
 T41AE_AT(t41_vae_state, metered_luma, 0x2436); T41AE_AT(t41_vae_state, bv, 0x2614); T41AE_AT(t41_vae_bv_ref, luma, 0xc0);
+T41AE_AT(t41_vae_bank, ev_work, 0x78); T41AE_AT(t41_vae_bank, start_ev, 0x168); T41AE_AT(t41_vae_bank, luma_work, 0x208);
+T41AE_AT(t41_vae_bank, target_ev, 0x5d0); T41AE_AT(t41_vae_bank, speed_sel1, 0x664); T41AE_AT(t41_vae_bank, hist_high_bin, 0x690);
+T41AE_AT(t41_vae_bank, ev_list_en, 0x6c4); T41AE_AT(t41_vae_bank, speed_down, 0x75c); T41AE_AT(t41_vae_bank, target_luma, 0x76e);
+T41AE_AT(t41_vae_bank, speed_sel, 0x7a0); T41AE_AT(t41_vae_bank, band_down_lo, 0x7ac); T41AE_AT(t41_vae_bank, target_scale_en, 0x7c4);
+T41AE_AT(t41_vae_bank, target_luma_weight, 0x7d4); T41AE_AT(t41_vae_state, cur_gain, 0x1dc0); T41AE_AT(t41_vae_state, started, 0x2176);
+T41AE_AT(t41_vae_state, band_state, 0x217e); T41AE_AT(t41_vae_state, luma_hist, 0x2238); T41AE_AT(t41_vae_cache, retune, 0x501);
+T41AE_AT(t41_vae_cache, fixed_target, 0x50c); T41AE_AT(t41_vae_cache, ev_hist, 0x510); T41AE_AT(t41_vae_cache, mix_hist, 0x560);
+T41AE_AT(t41_vae_cache, ev_hist_len, 0x600);
 T41AE_AT(t41_vae_fliker, level, 0xa8d * 4); T41AE_AT(t41_vae_fliker, vote, 0xa99 * 4);
 _Static_assert(sizeof(struct t41_vae_bank) == 2320 && sizeof(struct t41_vae_state) == 9752 && sizeof(struct t41_vae_cache) == 1672,
 	       "T41 AE block sizes");
@@ -158,6 +227,18 @@ static inline u64 t41ae_lifted(vae_fn_t fn, u32 a0, u32 a1, u32 a2, u32 a3)
 {
 	u32 frame[8] __aligned(8);
 
+	return vae_call((u32)(uintptr_t)fn, a0, a1, a2, a3, (u32)(uintptr_t)frame, 0);
+}
+
+/* the same with o32 stack arguments (5th .. 8th argument word) */
+static inline u64 t41ae_lifted_stk(vae_fn_t fn, u32 a0, u32 a1, u32 a2, u32 a3, u32 s0, u32 s1, u32 s2, u32 s3)
+{
+	u32 frame[8] __aligned(8);
+
+	frame[4] = s0;
+	frame[5] = s1;
+	frame[6] = s2;
+	frame[7] = s3;
 	return vae_call((u32)(uintptr_t)fn, a0, a1, a2, a3, (u32)(uintptr_t)frame, 0);
 }
 
@@ -676,6 +757,253 @@ static u32 t41ae_weight_mean(u32 ch, u32 band_ratio[2], u32 band_gain, u16 hist_
 	return mean < 256 ? mean : 255;
 }
 
+/* ---- tisp_ae_tune ---- */
+
+/* y at x on the line (x0, y0)..(x1, y1), all unsigned (vendor tisp_ae_lib_bilinear_intp); x0 == x1 gives y0 and a
+ * guard note */
+static u32 t41ae_bilinear_intp(u64 x, u64 x0, u64 x1, u32 y0, u32 y1)
+{
+	u64 dx = x1 < x0 ? x0 - x1 : x1 - x0;
+	u64 d = x0 < x ? x - x0 : x0 - x;
+	u32 dy = y1 < y0 ? y0 - y1 : y1 - y0;
+	u32 q = (u32)t41ae_lib_div_64(d * dy, dx);
+
+	return y1 < y0 ? y0 - q : y0 + q;
+}
+
+/* Target luma for an exposure value (vendor tisp_ae_long_target): interpolated in the target table of 15
+ * (exposure value, luma) points; the table values have no fraction bits, ev has pos.  Outside the table: the
+ * first / last luma.  A table that is not ascending falls back to its first segment. */
+static u32 t41ae_long_target(u64 ev, const u64 *tab_ev, const u16 *tab_luma, u32 pos)
+{
+	const u32 sh = pos & 63;
+	u32 i;
+
+	if (!(tab_ev[0] << sh < ev))
+		return tab_luma[0];
+	if (!(ev < tab_ev[T41_AE_ZONES - 1] << sh))
+		return tab_luma[T41_AE_ZONES - 1];
+	for (i = 0; i < T41_AE_ZONES - 1; i++)
+		if (!(ev < tab_ev[i] << sh) && !(tab_ev[i + 1] << sh < ev))
+			break;
+	if (i == T41_AE_ZONES - 1)
+		i = 0;
+	return t41ae_bilinear_intp(ev >> sh, tab_ev[i], tab_ev[i + 1], tab_luma[i], tab_luma[i + 1]);
+}
+
+/* Convergence speed of this step for both directions (vendor tisp_ae_calc_convergence_speed):
+ * speed += gain * ratio^2 / 128 with the two band ratios of the weight mean, each ratio limited so that
+ * ratio + speed stays within limit. */
+static void t41ae_convergence_speed(const u32 *band_ratio, u16 *speed_down, u16 *speed_up, u32 gain, u32 pos, u32 limit)
+{
+	const u32 sh = pos & 31, unit = 128U << sh;
+	u32 r0 = band_ratio[0], r1 = band_ratio[1];
+
+	if (limit < r0 + *speed_down)
+		r0 = limit - *speed_down;
+	if (limit < r1 + *speed_up)
+		r1 = limit - *speed_up;
+	gain <<= sh;
+	*speed_down += t41ae_fix_div_32(pos, t41ae_fix_mult3_32(pos, gain, r0, r0), unit);
+	*speed_up += t41ae_fix_div_32(pos, t41ae_fix_mult3_32(pos, gain, r1, r1), unit);
+}
+
+/* The target table of this frame: (exposure value, target luma) points, optionally scaled.  Copied to the bank
+ * for the callers of the API; tisp_ae_long_target interpolates in it. */
+static void t41ae_tune_targets(struct t41_vae_bank *par, u64 *ev, u16 *luma)
+{
+	u32 i;
+
+	for (i = 0; i < T41_AE_ZONES; i++) {
+		ev[i] = par->target_ev[i];
+		luma[i] = par->target_luma[i];
+	}
+	if (par->target_scale_en == 1) {
+		for (i = 0; i < T41_AE_ZONES; i++) {
+			u32 scale = par->target_scale;
+			u32 l = (luma[i] * scale) >> 7;
+
+			ev[i] = (ev[i] * scale) >> 7;
+			l = l * par->target_luma_weight[i] * par->target_luma_scale;
+			luma[i] = (u16)((s32)l / 16384);
+			if (!ev[i])
+				ev[i] = 1;
+			if (!luma[i])
+				luma[i] = 1;
+		}
+	}
+	for (i = 0; i < T41_AE_ZONES; i++) {
+		par->ev_work[i] = ev[i];
+		par->luma_work[i] = luma[i];
+	}
+}
+
+/* The exposure factor of one step, 2 * pos fraction bits: 1 +- speed * error (error squared while it is small),
+ * moved at least min_step / 1024 away from 1.  error = |target - luma| / luma. */
+static u64 t41ae_tune_factor(u32 pos, bool brighter, u32 error, u32 speed, u32 min_step,
+			     u32 up_square_thr, u32 down_square_thr)
+{
+	const u32 pos2 = pos << 1;
+	const u64 unit = 1024ULL << (pos & 63);		/* min_step is in 1/1024 */
+	const u64 one = 1ULL << (pos2 & 63);
+	const u64 s = (u64)speed << (pos & 63), e = (u64)error << (pos & 63);
+	u64 fac, lim, q;
+
+	if (brighter) {
+		fac = up_square_thr < error ? t41ae_fix_mult2_64(pos2, s, e) : t41ae_fix_mult3_64(pos2, s, e, e);
+		fac += one;
+		lim = ((u64)min_step << (pos & 63)) + unit;
+		if (fac < lim && one < fac)
+			fac = lim;
+		return fac;
+	}
+	if (0U - down_square_thr < 0U - error)
+		q = t41ae_fix_div(pos2, t41ae_fix_mult3_64(pos2, s, e, e), (u64)(1024U - error) << (pos & 63));
+	else
+		q = t41ae_fix_mult2_64(pos2, s, e);
+	/* a step of more than the whole exposure: the vendor takes 3/4 in pos fraction bits (kept) */
+	fac = q > one ? unit - (1ULL << ((pos + 8) & 63)) : one - q;
+	lim = unit - ((u64)min_step << (pos & 63));
+	if (lim < fac && fac < one)
+		fac = lim;
+	return fac;
+}
+
+/* Band state for the caller (0, 1, 2) from the two ROI means; changes only while the AE is moving and enough
+ * pixels sit in the shadows (luma below the target) or in the highlights. */
+static u32 t41ae_band_state(const struct t41_vae_state *st, u32 pos, bool brighter, const u32 *roi_mean, u32 old,
+			    const u32 *hist_par, const u32 *band_par)
+{
+	const u32 *hist = st->hist;
+	const u32 sh = pos & 31;
+	u32 low = 0, high = 0, i;
+
+	for (i = 0; i != hist_par[2]; i++)		/* hist_low_bins */
+		low += hist[i];
+	for (i = hist_par[0] + 1; i < 256; i++)		/* hist_high_bin */
+		high += hist[i];
+	if (brighter) {
+		if (!(hist_par[3] < low))		/* hist_low_thr */
+			return old;
+		if (t41ae_fix_mult2_32(pos, roi_mean[1] << sh, band_par[2]) < roi_mean[0] << sh && roi_mean[0] >= 41)
+			return 2;
+		if (t41ae_fix_mult2_32(pos, roi_mean[0] << sh, band_par[0]) < roi_mean[1] << sh)
+			return roi_mean[1] >= 41;
+		return 0;
+	}
+	if (!(hist_par[1] < high))			/* hist_high_thr */
+		return old;
+	if (t41ae_fix_mult2_32(pos, roi_mean[1] << sh, band_par[3]) < roi_mean[0] << sh)
+		return 2;
+	return t41ae_fix_mult2_32(pos, roi_mean[0] << sh, band_par[1]) < roi_mean[1] << sh;
+}
+
+/* One exposure step (vendor tisp_ae_tune): find the target luma for the metered luma, and while the luma is
+ * outside the tolerance around it, scale the exposure value towards it and split it into time and gains.
+ * Returns the band state.  The tuning values are read once at the start like the vendor does. */
+static u32 t41ae_tune(u32 ch, u32 luma, const u32 *band_ratio, const u32 *roi_mean)
+{
+	struct t41_vae_bank *par = t41ae_bank(ch);
+	struct t41_vae_state *st = t41ae_state(ch);
+	struct t41_vae_cache *cache = t41ae_cache(ch);
+	const u32 pos = par->fix_pos & 0xffff, sh = pos & 31;
+	const u32 ratio_hi = par->stable_ratio_hi, ratio_lo = par->stable_ratio_lo;
+	const u32 tol_below = par->tol_below, tol_above = par->tol_above;
+	const u32 min_step = par->min_step, up_square_thr = par->up_square_thr, down_square_thr = par->down_square_thr;
+	const u32 speed_arg = (par->speed_sel == 1 ? par->speed_sel1 : par->speed_other) & 0xffff;
+	const u32 hist_par[4] = { par->hist_high_bin, par->hist_high_thr, par->hist_low_bins, par->hist_low_thr };
+	const u32 band_par[4] = { par->band_down_lo, par->band_up_lo, par->band_down_hi, par->band_up_hi };
+	const u32 was_stable = st->stable, old_band = st->band_state;
+	const u32 ev_hist_len = cache->ev_hist_len;
+	u16 speed_down = par->speed_down, speed_up = par->speed_up;
+	u64 ev = t41ae_fix_mult3_64(pos, st->cur_time, st->cur_gain2, (u64)st->cur_gain << (pos & 63));
+	u64 tab_ev[T41_AE_ZONES], ev_scaled, ev_next;
+	u16 tab_luma[T41_AE_ZONES];
+	u32 target = 0, ratio, band, i;
+
+	t41ae_tune_targets(par, tab_ev, tab_luma);
+	memmove(st->luma_hist, st->luma_hist + 1, 255 * sizeof(u16));
+	st->luma_hist[255] = (u16)luma;
+
+	if (!st->started) {
+		u64 start = par->start_ev << 10;
+
+		ev = (u64)(s64)(s32)(1U << sh);
+		if (start > ev)
+			ev = start;
+		st->started = 1;
+		st->stable = 0;
+		st->target = (u16)t41ae_long_target(ev, tab_ev, tab_luma, pos);
+	}
+
+	ratio = t41ae_fix_div_32(pos, (u32)st->target << sh, luma << sh);
+	ev_scaled = t41ae_fix_mult2_64(pos, ev, ratio);
+	if (st->stable == 1) {
+		if (ratio < ratio_hi && ratio_lo < ratio)
+			target = st->target;
+		else
+			st->stable = 0;
+	}
+	st->tuned_luma = (u16)luma;
+
+	if (st->stable && !cache->retune) {
+		/* stays stable */
+	} else if (!(luma < st->target - tol_below) && !(tol_above + st->target < luma) && !cache->retune) {
+		st->stable = 1;
+	} else {
+		bool brighter;
+		u32 error, out_time = 0, out_gain2 = 0, out_gain = 0, mixed = 0, avg = 0;
+		u64 one = 1ULL << (pos & 63);
+		u32 *ev_hist = cache->ev_hist;
+
+		if (!cache->bv_mix_en) {
+			target = t41ae_long_target(ev_scaled, tab_ev, tab_luma, pos);
+		} else {
+			if (cache->fixed_target < 10)
+				cache->fixed_target = 10;
+			else if (cache->fixed_target >= 201)
+				cache->fixed_target = 200;
+			target = cache->fixed_target;
+		}
+		st->target = (u16)target;
+		brighter = luma < target;
+		error = t41ae_fix_div_32(pos, (brighter ? target - luma : luma - target) << sh, luma << sh);
+		t41ae_convergence_speed(band_ratio, &speed_down, &speed_up, speed_arg, pos, pos << 10);
+		ev_next = t41ae_fix_mult2_64(pos << 1,
+					     t41ae_tune_factor(pos, brighter, error, brighter ? speed_up : speed_down,
+							       min_step, up_square_thr, down_square_thr),
+					     ev << (pos & 63)) >> (pos & 63);
+
+		/* after 16 of the last 30 steps with the BV mix: use the mean of the last exposure values instead */
+		memmove(cache->mix_hist, cache->mix_hist + 1, 30 * sizeof(u32));
+		cache->mix_hist[30] = cache->bv_mix_en;
+		for (i = 0; i < 30; i++)
+			mixed += cache->mix_hist[i];
+		for (i = 0; i < ev_hist_len - 1; i++)
+			ev_hist[i] = ev_hist[i + 1];
+		ev_hist[ev_hist_len - 1] = (u32)ev_next;
+		for (i = 0; i != ev_hist_len; i++)
+			avg += t41ae_udiv(ev_hist[i], ev_hist_len, 0x27440);
+		if (mixed >= 16)
+			ev_next = avg;
+		if (ev_next < one)
+			ev_next = one;
+
+		t41ae_lifted_stk(par->ev_list_en == 1 ? vae_tisp_ae_ev_list_alloc_calc : vae_tisp_ae_ev_alloc_calc, ch, 0,
+				 (u32)ev_next, (u32)(ev_next >> 32), (u32)(uintptr_t)&out_time, (u32)(uintptr_t)&out_gain2,
+				 (u32)(uintptr_t)&out_gain, target);
+		cache->expo[0] = out_time;
+		cache->expo[1] = out_gain2;
+		cache->expo[3] = out_gain;
+	}
+
+	band = old_band;
+	if (!st->stable && was_stable != 1)
+		band = t41ae_band_state(st, pos, luma < target, roi_mean, old_band, hist_par, band_par);
+	st->band_state = (u16)band;
+	return band;
+}
+
 /* One AE step: meter the frame, then tune the exposure (vendor tisp_ae_algorithm).  The vendor also copies
  * a state word to fliker_ae_stable here, which nothing reads. */
 static void t41ae_algorithm(u32 ch)
@@ -683,16 +1011,17 @@ static void t41ae_algorithm(u32 ch)
 	const struct t41_vae_bank *par = t41ae_bank(ch);
 	u32 band_ratio[2] = { 0, 0 }, roi_mean[2] = { 0, 0 };
 	u32 band_gain = 1, hist_gain = 1, mean;
-	u32 frame[8] __aligned(8);
 
 	if (par->comp_en == 1) {
 		band_gain = par->band_gain;
 		hist_gain = par->hist_gain;
 	}
 	mean = t41ae_weight_mean(ch, band_ratio, band_gain, (u16)hist_gain, roi_mean);
-	/* through vae_call: the -DT41_AE_TUNE_DUMP build records this call */
-	vae_call((u32)(uintptr_t)vae_tisp_ae_tune, ch, mean, (u32)(uintptr_t)band_ratio, (u32)(uintptr_t)roi_mean,
-		 (u32)(uintptr_t)frame, 0);
+#ifdef T41_AE_TUNE_DUMP
+	t41ae_lifted(vae_tisp_ae_tune, ch, mean, (u32)(uintptr_t)band_ratio, (u32)(uintptr_t)roi_mean);	/* vae_call records it */
+#else
+	t41ae_tune(ch, mean, band_ratio, roi_mean);
+#endif
 }
 
 /* ---- register-form entries (a0..a3, caller frame) for the callers that are not rewritten yet ---- */
@@ -824,5 +1153,32 @@ u64 noinline vae_tisp_ae_fliker_detect(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 u64 noinline vae_tisp_ae_get_bv(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 {
 	t41ae_get_bv(a0);
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_tune(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41ae_tune(a0, a1, (const u32 *)(uintptr_t)a2, (const u32 *)(uintptr_t)a3);
+}
+
+u64 noinline vae_tisp_ae_lib_bilinear_intp(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	u32 y0 = T41AE_STACK_ARG(csp, 2), y1 = T41AE_STACK_ARG(csp, 3);
+	u32 y = t41ae_bilinear_intp(T41AE_U64(a0, a1), T41AE_U64(a2, a3),
+				    T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)), y0, y1);
+
+	return T41AE_U64(y, y1 < y0 ? y0 - y : y - y0);	/* v1 = the quotient, as the vendor leaves it */
+}
+
+u64 noinline vae_tisp_ae_long_target(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41ae_long_target(T41AE_U64(a0, a1), (const u64 *)(uintptr_t)a2, (const u16 *)(uintptr_t)a3,
+				 T41AE_STACK_ARG(csp, 0) & 0xffff);
+}
+
+u64 noinline vae_tisp_ae_calc_convergence_speed(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_convergence_speed((const u32 *)(uintptr_t)a0, (u16 *)(uintptr_t)a1, (u16 *)(uintptr_t)a2, a3,
+				T41AE_STACK_ARG(csp, 0) & 0xffff, T41AE_STACK_ARG(csp, 1));
 	return 0;
 }

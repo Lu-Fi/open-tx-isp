@@ -72,7 +72,8 @@ def g_m2_32(r): return [r.choice([0, 1, 5, 10, 16, 31, r.randrange(32), r.randra
 def g_m3_32(r): return [r.randrange(32), r32(r), r32(r), r32(r)], []
 def g_d_32(r): return [r.choice([0, 1, 10, 16, 31, r.randrange(40)]), r32(r), r.choice([0, r32(r), r32(r), r32(r)])], []
 def div0(name, regs, stack):      # divu / __div64_32 by 0: UNPREDICTABLE on the CPU, no trap
-    return (name == 'fix_point_div_32' and regs[2] == 0) or (name == 'tisp_ae_lib_div_64' and regs[2] == 0)
+    return (name == 'fix_point_div_32' and regs[2] == 0) or (name == 'tisp_ae_lib_div_64' and regs[2] == 0) or \
+        (name == 'tisp_ae_lib_bilinear_intp' and regs[2] == stack[0])     # low word of |x1 - x0|
 def g_m2(r): return [r.choice([0, 1, 16, 32, 63, r.randrange(64)]), 0] + lohi(r64(r)), lohi(r64(r))
 def g_m3(r): return [r.randrange(64), 0] + lohi(r64(r)), lohi(r64(r)) + lohi(r64(r))
 def g_d(r): return [r.choice([0, 1, 16, 32, 63, r.randrange(70)]), 0] + lohi(r64(r)), lohi(r.choice([0, r64(r), r64(r), r64(r)]))
@@ -84,13 +85,16 @@ def g_l2f(r): return [r32(r), r.randrange(32), r.choice([0, 8, 14, r.randrange(2
 def g_ld64(r): return lohi(r64(r)) + lohi(r.choice([0, r32(r), r32(r), r64(r), r64(r) & ~M32])), []
 def g_exp2(r): return [r32(r), r.choice([0, 5, 6, 16, r.randrange(32)]), r.choice([0, 16, 30, r.randrange(32)])], []
 def g_l2i64(r): return lohi(r64(r)) + [r.choice([0, 1, 8, 16, r.randrange(20)]), r.choice([0, 5, 15, r.randrange(16), r.randrange(32)])], []
+def g_bil(r):
+    x0 = r64(r); x1 = r.choice([x0, r64(r), r64(r), x0 + r.randrange(1 << 20) & (1 << 64) - 1])
+    return lohi(r.choice([r64(r), x0 + r.randrange(1 << 20) & (1 << 64) - 1])) + lohi(x0), lohi(x1) + [r.choice([r32(r), r.randrange(256)]), r.choice([r32(r), r.randrange(256)])]
 def g_l2f64(r): return lohi(r64(r)) + [r.randrange(32), r.choice([0, 8, 16, r.randrange(20)])], []
 LEAF = {'fix_point_mult2_32': (g_m2_32, 0), 'fix_point_mult3_32': (g_m3_32, 0), 'fix_point_div_32': (g_d_32, 0),
         'fix_point_mult2': (g_m2, 1), 'fix_point_mult3': (g_m3, 1), 'fix_point_div': (g_d, 1), 'fix_point_div_64': (g_d, 1),
         'tisp_round_int64': (g_rnd, 1), 'tisp_clm_itp': (g_itp, 0), 'tisp_max': (g_max, 1),
         'tisp_log2_int_to_fixed': (g_l2i, 0), 'tisp_log2_fixed_to_fixed': (g_l2f, 0),
         'fix_point_mult2_64': (g_m2, 1), 'fix_point_mult3_64': (g_m3, 1), 'tisp_ae_lib_div_64': (g_ld64, 1),
-        'tisp_math_exp2': (g_exp2, 0), 'tisp_log2_int_to_fixed_64': (g_l2i64, 0), 'tisp_log2_fixed_to_fixed_64': (g_l2f64, 0)}
+        'tisp_math_exp2': (g_exp2, 0), 'tisp_ae_lib_bilinear_intp': (g_bil, 0), 'tisp_log2_int_to_fixed_64': (g_l2i64, 0), 'tisp_log2_fixed_to_fixed_64': (g_l2f64, 0)}
 
 
 class Cover:
@@ -135,6 +139,41 @@ def part_leaf(a, ve, eo, eb, names):
                 res.append(e.read(base, 120))
             n += 1; d += not (res[0] == res[1] == res[2])
         print('leaf tisp_ae_sort_H2L           %d arrays, %d differ (vendor / before / new)' % (n, d)); bad += d
+    off = (K0 | D.LOW_PHYS) - AT.LOW
+    if 'tisp_ae_long_target' in names:     # 15-point target table (u64 exposure values, u16 luma) at base / base + 120
+        rnd = random.Random(539); n = d = g = 0
+        for i in range(a.leaf):
+            pos = rnd.choice([0, 10, 10, 16, rnd.randrange(40)]); tab = [rnd.getrandbits(rnd.choice([12, 24, 40]))  for _ in range(15)]
+            if rnd.random() < .8: tab.sort()
+            if rnd.random() < .2: tab[rnd.randrange(1, 15)] = tab[0]
+            ev = rnd.choice([tab[rnd.randrange(15)] << pos, rnd.randrange(min(tab), max(tab) + 2) << pos | rnd.getrandbits(pos), r64(rnd)]) & (1 << 64) - 1
+            buf = struct.pack('<15Q15H', *(tab + [rnd.randrange(1 << rnd.choice([8, 16])) for _ in range(15)]))
+            ve.write(AT.LOW + 0x8000, buf); r = ve.call('tisp_ae_long_target', *lohi(ev), AT.LOW + 0x8000, AT.LOW + 0x8000 + 120, stack_args=[pos])
+            res = []
+            for e in (eo, eb):
+                e.write(K0 | (D.LOW_PHYS + 0x8000), buf); e.write(e.addr('vae_faults'), b'\0' * 4)
+                o = our_leaf(e, 'tisp_ae_long_target', lohi(ev) + [K0 | (D.LOW_PHYS + 0x8000), (K0 | (D.LOW_PHYS + 0x8000)) + 120], [pos])
+                res.append((o[0], o[3], e.read(e.addr('vae_faults'), 4)))
+            n += 1
+            if res[0][2] != b'\0' * 4: g += 1; d += res[0] != res[1]
+            else: d += not (res[0] == res[1] and res[0][0] == r.v0 and not r.stop and not res[0][1])
+        print('leaf tisp_ae_long_target        %d tables, %d differ (vendor / before / new; %d with a guard note: new == before)' % (n, d, g)); bad += d
+    if 'tisp_ae_calc_convergence_speed' in names:   # band ratios (2 u32) at base, the two speeds (u16) at base + 8 / + 10
+        rnd = random.Random(539); n = d = g = 0
+        for i in range(a.leaf):
+            pos = rnd.choice([10, 10, 10, 0, 16, rnd.randrange(32)]); lim = rnd.choice([pos << 10, r32(rnd)])
+            buf = struct.pack('<2I2H', *[rnd.choice([rnd.randrange(1 << 12), r32(rnd)]) for _ in range(2)], rnd.randrange(1 << 16), rnd.randrange(1 << 16))
+            k = rnd.choice([rnd.randrange(1 << 8), rnd.randrange(1 << 16)]); res = []
+            ve.write(AT.LOW + 0x8000, buf); r = ve.call('tisp_ae_calc_convergence_speed', AT.LOW + 0x8000, AT.LOW + 0x8008, AT.LOW + 0x800a, k, stack_args=[pos, lim])
+            res.append((ve.read(AT.LOW + 0x8000, 12), r.stop))
+            for e in (eo, eb):
+                b0 = K0 | (D.LOW_PHYS + 0x8000); e.write(b0, buf); e.write(e.addr('vae_faults'), b'\0' * 4)
+                o = our_leaf(e, 'tisp_ae_calc_convergence_speed', [b0, b0 + 8, b0 + 10, k], [pos, lim])
+                res.append((e.read(b0, 12), o[3], e.read(e.addr('vae_faults'), 4)))
+            n += 1
+            if res[1][2] != b'\0' * 4: g += 1; d += res[1] != res[2]
+            else: d += not (res[1] == res[2] and res[1][0] == res[0][0] and not res[0][1] and not res[1][1])
+        print('leaf tisp_ae_calc_convergence_speed %d cases, %d differ (vendor / before / new; %d with a guard note: new == before)' % (n, d, g)); bad += d
     for name in names:
         if name not in LEAF: continue
         gen, wide = LEAF[name]; rnd = random.Random(539); n = traps = 0; iv = io = ib = 0
@@ -350,11 +389,89 @@ def part_chain(a, eo, eb, names):
     return bad, cov
 
 
+def tune_mutation(rnd, pre):
+    """one recorded tisp_ae_tune input with random tuning / state words, so that every branch of the function runs"""
+    b = bytearray(pre)
+    def put(blk, off, fmt, *v): struct.pack_into(fmt, b, AT.OFF[blk][0] + off, *v)
+    r = rnd.random
+    struct.pack_into('<I', b, 16, rnd.choice([rnd.randrange(1, 256)] * 10 + [rnd.randrange(1, 1 << 16)] * 5 + [0]))   # luma
+    if r() < .5:    # target table scaling
+        put('par', 0x7c4, '<3H', rnd.choice([1, 1, 0, 2]), rnd.choice([128, rnd.randrange(1 << 16), 0]), rnd.randrange(1 << 16))
+        put('par', 0x7d4, '<15H', *[rnd.choice([128, rnd.randrange(1 << 16), 0]) for _ in range(15)])
+    if r() < .3: put('par', 0x6c4, '<I', rnd.choice([0, 1, 2]))
+    if r() < .5: put('par', 0x7a0, '<H', rnd.choice([0, 1, 2]))
+    if r() < .5: put('par', 0x664, '<2I', rnd.getrandbits(32), rnd.getrandbits(32))
+    if r() < .6: put('par', 0x75c, '<9H', *[rnd.choice([0, rnd.randrange(64), rnd.randrange(2048), rnd.randrange(1 << 16)]) for _ in range(9)])
+    if r() < .6: put('par', 0x690, '<4I', rnd.choice([rnd.randrange(256), 255, 0xffffffff]), rnd.choice([0, rnd.randrange(1 << 20)]),
+                     rnd.randrange(300), rnd.choice([0, rnd.randrange(1 << 20)]))
+    if r() < .6: put('par', 0x7ac, '<4H', *[rnd.choice([rnd.randrange(4096), rnd.randrange(1 << 16)]) for _ in range(4)])
+    if r() < .2: put('par', 0x6c0, '<I', rnd.choice([0, 1, 8, 12, 16, rnd.randrange(24), 0x1000a, rnd.randrange(64)]))
+    if r() < .3: put('par', 0x168, '<Q', rnd.choice([0, rnd.getrandbits(20), rnd.getrandbits(40), rnd.getrandbits(64)]))
+    if r() < .3: put('st', 0x2176, '<H', 0)
+    if r() < .7: put('st', 0x2178, '<2H', rnd.choice([0, 0, 1, 1, 2]), rnd.choice([rnd.randrange(256), rnd.randrange(1 << 16)]))
+    if r() < .5: put('st', 0x217e, '<H', rnd.choice([0, 1, 2, rnd.randrange(1 << 16)]))
+    if r() < .5: put('st', 0, '<256I', *[rnd.randrange(1 << 14) for _ in range(256)])
+    if r() < .3: put('st', 0x1dc0, '<2I', rnd.getrandbits(rnd.choice([8, 16, 32])), rnd.getrandbits(rnd.choice([8, 16, 32])))
+    if r() < .3: put('cache', 0x501, '<B', rnd.choice([0, 1]))
+    if r() < .5: put('cache', 0x50c, '<2B', rnd.choice([0, 9, 10, 100, 200, 201, 255]), rnd.choice([0, 1]))
+    if r() < .5: put('cache', 0x560, '<31I', *[rnd.choice([0, 1, 1]) for _ in range(31)])
+    if r() < .5:    # 0 entries: the vendor loops for 2^32 rounds, not a case
+        put('cache', 0x600, '<I', rnd.choice([1, 2, 5, 20]))
+        put('cache', 0x510, '<20I', *[rnd.getrandbits(rnd.choice([10, 24, 32])) for _ in range(20)])
+    put('a3', 0, '<2I', *[rnd.choice([rnd.randrange(300), rnd.randrange(300), 40, 41, 42, rnd.getrandbits(32)]) for _ in range(2)])
+    return bytes(b)
+
+
+def part_tune(a, vd, eo, eb):
+    """tisp_ae_tune on the recorded camera steps with mutated tuning and state: new == before in every word and
+    stop reason and number of guard notes, and == vendor.  Where our guard noted a divide by zero (luma 0, zero
+    tuning divisors; UNPREDICTABLE result on the vendor's CPU, ours gives 0) only new == before counts."""
+    cov = Cover(eb, ['tisp_ae_tune']); rnd = random.Random(15391480)
+    pres = [p for path in a.dumps for p, q in AT.recs(path) if AT.hdr(p)[0] == 0x39353241 and AT.hdr(q)[0] == 0x39353241]
+    n = bad = same_v = stopped = div0 = vbad = 0; iv = io = ib = 0
+    vd.e.hle['__div64_32'] = div64_32
+    off = (D.K0 | D.LOW_PHYS) - AT.LOW
+    for i in range(a.tune):
+        pre = tune_mutation(rnd, pres[i % len(pres)])
+        for e in (eo, eb): e.write(e.addr('vae_faults'), b'\0' * 4)
+        o, ni, stop = D.tune_step(eo, pre); ob, nb, stopb = D.tune_step(eb, pre)
+        fo, fb = (struct.unpack('<I', e.read(e.addr('vae_faults'), 4))[0] for e in (eo, eb))
+        n += 1
+        if stop or stopb: stopped += 1
+        if o != ob or stop != stopb or fo != fb:
+            bad += 1
+            if bad <= 6: print('tune case %d: new != before (stop %s/%s, blocks %s)' % (i, stop, stopb, [k for k in o if o[k] != ob[k]]))
+            continue
+        if stop: continue
+        if fb: div0 += 1; continue
+        r, vo, _, _ = vd.run(pre)
+        eq = not r.stop
+        if r.stop and a.verbose: print('tune case %d: vendor stop %s' % (i, r.stop))
+        for k in o:
+            for w in range(0, len(o[k]) - 3, 4):
+                x, y = struct.unpack_from('<I', o[k], w)[0], struct.unpack_from('<I', vo[k], w)[0]
+                if x != y and x != ((y + off) & M32):
+                    eq = False
+                    if a.verbose: print('tune case %d: vendor differs at %s+0x%x: ours %#x vendor %#x (luma %d)' % (i, k, w, x, y, AT.hdr(pre)[4]))
+                    break
+            if not eq: break
+        if eq: same_v += 1; iv += r.insns; io += ni; ib += nb
+        else: vbad += 1
+    hit, total = cov.report()['tisp_ae_tune']
+    print('tune: %d mutated steps, %d differ (new vs before), %d stopped; %d == vendor, %d != vendor, %d with a guard note (vendor divides by zero)'
+          % (n, bad, stopped, same_v, vbad, div0))
+    if same_v: print('tune: insns/step on the vendor-equal cases: vendor %d, before %d, after %d' % (iv // same_v, ib // same_v, io // same_v))
+    print('cover tisp_ae_tune (mutated steps)        %4d of %4d instructions of the previous body' % (hit, total))
+    return bad or vbad or stopped or not same_v
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('ko'); ap.add_argument('new'); ap.add_argument('--base', required=True)
     ap.add_argument('--dumps', nargs='*', default=[]); ap.add_argument('--chain', type=int, default=0)
     ap.add_argument('--leaf', type=int, default=0); ap.add_argument('--meter', type=int, default=0)
     ap.add_argument('--flick', type=int, default=0)
+    ap.add_argument('--tune', type=int, default=0)
+    ap.add_argument('--verbose', action='store_true')
     ap.add_argument('--list', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 't41_vae', 'c_functions.txt'))
     a = ap.parse_args()
     names = [l.strip() for l in open(a.list) if l.strip() and not l.startswith('#')]
@@ -362,11 +479,13 @@ if __name__ == '__main__':
     rc = 0; tested = set()
     if a.leaf:
         ve = AT.Vend(a.ko).e; ve.hle['__div64_32'] = div64_32
-        rc |= bool(part_leaf(a, ve, eo, eb, names)); tested |= (set(LEAF) | {'system_reg_set_ae_trig', 'tisp_ae_sort_H2L'}) & set(names)
+        rc |= bool(part_leaf(a, ve, eo, eb, names)); tested |= (set(LEAF) | {'system_reg_set_ae_trig', 'tisp_ae_sort_H2L', 'tisp_ae_long_target', 'tisp_ae_calc_convergence_speed'}) & set(names)
     if a.meter:
         rc |= bool(part_meter(a, AT.Vend(a.ko).e, eo, eb)); tested |= {'tisp_ae_weight_mean', 'tisp_ae_fliker_detect', 'tisp_ae_get_bv'}
     if a.flick:
         rc |= bool(part_flick(a, AT.Vend(a.ko).e, eo, eb)); tested |= {'tisp_ae_fliker_detect', 'tisp_ae_sort_H2L'}
+    if a.tune:
+        rc |= bool(part_tune(a, AT.Vend(a.ko), eo, eb)); tested.add('tisp_ae_tune')
     if a.chain:
         bad, cov = part_chain(a, eo, eb, names); rc |= bool(bad)
         for n, (hit, total) in cov.report().items():
