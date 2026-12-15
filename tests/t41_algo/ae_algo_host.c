@@ -72,6 +72,9 @@ static unsigned long private_copy_to_user(void *d, const void *s, unsigned long 
 static void isp_printf(int lvl, const char *fmt, ...) { (void)lvl; (void)fmt; }
 
 #define BUILD_BUG_ON(x) do { } while (0)
+/* the block gates its 4.4 completion-size check on the kernel version (openimp #460); the host models the T41 4.4.94 kernel */
+#define KERNEL_VERSION(a, b, c) (((a) << 16) + ((b) << 8) + (c))
+#define LINUX_VERSION_CODE KERNEL_VERSION(4, 4, 94)
 #define ae_algo_comp_storage ((unsigned char *)&ae_comp)
 static struct completion ae_comp;
 /* hardware hooks */
@@ -197,7 +200,8 @@ int main(void)
 	vendor_wake();
 	usleep(60000);
 	assert(do_close() == 0);
-	assert(g.done && g.ret == 0 && !fill_poison_seen && blocks_in_use() == 0);
+	/* the GET thread sets done only after it dropped the lock the close was waiting on (openimp #1487: failed under make check load) */
+	assert(wait_done(&g, 1000) && g.ret == 0 && !fill_poison_seen && blocks_in_use() == 0);
 	pthread_join(th, NULL);
 	fill_hold_ms = 0;
 

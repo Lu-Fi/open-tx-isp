@@ -52,6 +52,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - AUTO gate: the AF mode word (`T + 2922`) of the two `t32_aev_core` callers is read as 0 (the vendor "auto" path: whole lines below the first flicker node) while no flicker is known and the frame rate is not blind; otherwise the bin word. Defaults 0 = vendor, nothing runs and no word is touched.
 - T33 `awb_sat_weight` 3 / 4: the T32 white-balanced weighting (`t32_awb_sat_weight_wb`, applied gains of the previous frame, 64 bit) now also in `t33_awb_long_alogrithm`; `t33_awb_plus_enter` (5 and above = vendor on T33).
 - Tests: `make -C tests t32_flk_plus_1341_host t32_flk_plus_1341_check t32_awb_plus_1341_host t32_awb_plus_1341_check` (11 + existing mutants), check-soc t32/t33 SAME except the hooked callers.
+## 2026-12-15: T41 custom AE library host test compiles again and runs in `make check` (openimp #1487)
+
+- `tests/t41_algo/ae_algo_host.c`: the extracted AE algorithm block gates its 4.4 completion-size check on `LINUX_VERSION_CODE` (#460); the host harness now defines `KERNEL_VERSION` / `LINUX_VERSION_CODE` (4.4.94, the T41 kernel), so `t41_ae_algo_host` builds again (it failed with "missing binary operator" since #460).
+- `tests/Makefile`: `t41_ae_algo_host` is in `CHECK_TARGETS` (it was never run by `make check`, which is how the break went unnoticed). Case 7 (close while a GET holds the block) checked the GET thread's done flag right after the close returned; the thread sets it only after it dropped the lock, so the first `make check` run failed under load: it now waits for the flag (12 parallel runs green). Result: 11 case groups ok, 15/15 mutations detected; `make check` 858 passed + this target. Host test only, no driver change.
 
 ## 2026-12-15: T41 `fs_resume_module` / `fs_suspend_module` vendor-equal error return and signed compares (openimp #1472)
 
