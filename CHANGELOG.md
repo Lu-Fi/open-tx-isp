@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-15: T21 / T23 ADR knot search clamps to knot 0 (openimp #1435, beyond vendor, user OK 2026-12-15)
+
+- `L_subsection_map` / `t21_adr_curve_inverse` (`driver/t21/tx_isp_t21_adr_oem.inc`) and `LD_subsection_map` / `t23_ld_inv` (`driver/t23/tx_isp_t23_adr_oem.inc`): when the first knot above the value is knot 0 the vendor interpolates with knot[-1], the word in front of the knot table (T21 tx-isp-t21.ko 0x12c60 / 0x12e30 / 0x12f68 / 0x130a4 / 0x13204, T23 tx-isp-t23.ko 0x2a4d0 / 0x2a6ec / 0x2a81c / 0x2a958 / 0x2aabc); ours returns knot 0. Row in `docs/BEYOND_VENDOR.md`.
+- Proof: T21 deep oracle `tiziano_adr_algorithm` 1800 states (6 shards): 0 mismatches, 1146 equal, 83 knot-1 states (vendor read knot[-1], not compared); frozen vendor host tests change exactly in the knot-0 states (T21 subsection_map 1/2000, subsection 12/913, T23 subsection_map 5/2000, subsection 0), listed with our result in `tests/*_1435.txt`; `tests/check_adr_knot0_1435.py` fails on the old code, 4 mutants. The T23 deep oracle counts the vendor knot[-1] reads as "knot-1".
+
 ## 2026-12-15: T32/T33 reference DQBUF wait returns on -ERESTARTSYS (openimp #1490; beyond vendor, user OK 2026-12-15)
 
 - `t32_frame_channel_vb2_dqbuf` (`driver/t32/tx_isp_t32_fch_dq.h`, the readable reference of the vendor DQBUF) no longer waits again on -512 (-ERESTARTSYS) and returns it, like T30 (#365) and T23 (#1485). Row in `docs/BEYOND_VENDOR.md`.
