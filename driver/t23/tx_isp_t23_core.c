@@ -37024,10 +37024,54 @@ static __always_inline void t23_vfc_queued_add_tail(uintptr_t chan, uintptr_t vb
 	*prev = (uint32_t)(vb + 0x58);
 }
 
+/*
+ * Frame-channel words used by the VB2 request-buffers path.  The layout
+ * follows the vendor tx_isp_frame_channel record described above; fields the
+ * request path does not touch stay as byte padding.
+ */
+struct t23_vfc_reqbufs_channel {
+	uint8_t reserved_000[0x24];
+	uint32_t queue_type;		/* +0x24: embedded queue type */
+	uint8_t reserved_028[0x0c];
+	uint32_t buffer_size;		/* +0x34: per-buffer struct size */
+	uint8_t reserved_038[0x04];
+	uint32_t memory;		/* +0x3c: queue memory type */
+	uint32_t cached_fmt_type;	/* +0x40: cached format type word */
+	uint8_t cached_fmt_pix[0x30];	/* +0x44: cached format pixel data */
+	uint8_t reserved_074[0x98];
+	uint32_t buffers[64];		/* +0x10c: buffer record pointers */
+	uint32_t num_buffers;		/* +0x20c */
+	uint8_t reserved_210[0x20];
+	uint32_t streaming;		/* +0x230: bit 0 = streaming */
+	uint8_t reserved_234[0x08];
+	struct t23_frame_image_format fmt;	/* +0x23c */
+	uint8_t reserved_2ac[0x10];
+	uint32_t pad;			/* +0x2bc: remote event target */
+	uint32_t index;			/* +0x2c0: channel index */
+};
+
+/* Vendor buffer record fields written by the request-buffers path. */
+struct t23_vfc_reqbufs_buffer {
+	uint32_t index;			/* +0x00 */
+	uint32_t type;			/* +0x04 */
+	uint8_t reserved_008[0x28];
+	uint32_t memory;		/* +0x30 */
+	uint8_t reserved_034[0x10];
+	uint32_t queue;			/* +0x44: owning vb2 queue */
+	uint32_t state;			/* +0x48 */
+};
+
+/*
+ * OEM frame-channel VB2 request-buffers path: validate the user request,
+ * free/reallocate the buffer records, grow the channel's buffer pointer
+ * array, notify the remote pad and cache the frame format.  The channel and
+ * buffer words are named through the views above and the existing
+ * byte-offset accessors so the inlined copy stays bit-identical.
+ */
 static __always_inline long t23_vfc_reqbufs(uintptr_t chan, unsigned long arg)
 {
 	uint32_t req[5];	/* struct v4l2_requestbuffers: count, type, memory, reserved[2] */
-	uintptr_t q = chan + 0x24;
+	uintptr_t q = chan + offsetof(struct t23_vfc_reqbufs_channel, queue_type);
 	uint32_t n, i;
 	uint32_t got;
 	long ret;
@@ -37039,39 +37083,51 @@ static __always_inline long t23_vfc_reqbufs(uintptr_t chan, unsigned long arg)
 		goto bad_param;
 	if (private_copy_from_user(req, (const void __user *)arg, 0x14))
 		goto copy_from;
-	if (FC32(chan, 0x230) & 1) {
+	if (FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, streaming)) & 1) {
 		isp_printf(2, "reqbufs: streaming active\n");
 		return -EBUSY;
 	}
-	if (req[0] == 0 || FC32(chan, 0x20c) != 0 || FC32(chan, 0x3c) != req[2]) {
-		__vb2_queue_free(q, FC32(chan, 0x20c));
+	if (req[0] == 0 ||
+	    FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, num_buffers)) != 0 ||
+	    FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, memory)) != req[2]) {
+		__vb2_queue_free(q,
+			FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, num_buffers)));
 		if (req[0] == 0)
 			return 0;
 	}
-	if (FC32(chan, 0x3c) != req[2]) {
+	if (FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, memory)) != req[2]) {
 		isp_printf(2, "reqbufs: the memory type isn't userptr!\n");
 		return -EINVAL;
 	}
 	n = req[0] < 0x41 ? req[0] : 0x40;
-	if (isp_ch0_pre_dequeue_time >= 1 && FC32(chan, 0x2c0) == 0 && n >= 2) {
+	if (isp_ch0_pre_dequeue_time >= 1 &&
+	    FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, index)) == 0 && n >= 2) {
 		isp_printf(2, "error: one buffer schedule only support nrvbs = 1, chan index:%d, num_buffers:%d\n",
 			   0, n);
 		return -EINVAL;
 	}
 	for (i = 0; i != n; i++) {
-		uint32_t *vb = private_kmalloc(FC32(chan, 0x34), 0xd0);
+		uint32_t *vb = private_kmalloc(
+			FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, buffer_size)),
+			0xd0);
 
 		if (!vb) {
 			isp_printf(2, "Memory alloc for buffer struct failed\n");
 			break;
 		}
-		memset(vb, 0, FC32(chan, 0x34));
-		vb[0x12] = 0;
-		vb[0x11] = (uint32_t)q;
-		vb[0] = FC32(chan, 0x20c) + i;
-		vb[1] = FC32(chan, 0x24);
-		vb[0xc] = FC32(chan, 0x3c);
-		FC32(chan, 0x10c + (FC32(chan, 0x20c) + i) * 4) = (uint32_t)(uintptr_t)vb;
+		memset(vb, 0,
+		       FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, buffer_size)));
+		FC32(vb, offsetof(struct t23_vfc_reqbufs_buffer, state)) = 0;
+		FC32(vb, offsetof(struct t23_vfc_reqbufs_buffer, queue)) = (uint32_t)q;
+		FC32(vb, offsetof(struct t23_vfc_reqbufs_buffer, index)) =
+			FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, num_buffers)) + i;
+		FC32(vb, offsetof(struct t23_vfc_reqbufs_buffer, type)) =
+			FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, queue_type));
+		FC32(vb, offsetof(struct t23_vfc_reqbufs_buffer, memory)) =
+			FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, memory));
+		FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, buffers) +
+		     (FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, num_buffers)) + i) * 4) =
+			(uint32_t)(uintptr_t)vb;
 	}
 	got = i;
 	isp_printf(0, "Allocated %d buffers!\n", got);
@@ -37079,28 +37135,42 @@ static __always_inline long t23_vfc_reqbufs(uintptr_t chan, unsigned long arg)
 		isp_printf(2, "Memory allocation failed\n");
 		return -ENOMEM;
 	}
-	if (FC32(chan, 0x2c0) == 0 && t23_ivdc_direct_mode != 0)
+	if (FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, index)) == 0 &&
+	    t23_ivdc_direct_mode != 0)
 		*(uint32_t *)g_banks_sum = got;
 	if (got < n) {
 		__vb2_queue_free(q, got);
 		isp_printf(2, "Can't allocation %d buffers!\n", n);
 		return -ENOMEM;
 	}
-	FC32(chan, 0x20c) = got;
+	FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, num_buffers)) = got;
 	req[0] = got;
-	ret = tx_isp_send_event_to_remote((void *)FC32(chan, 0x2bc), 0x3000009, &got);
+	ret = tx_isp_send_event_to_remote(
+		(void *)FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, pad)),
+		0x3000009, &got);
 	if (ret == 0 || ret == -ENOIOCTLCMD) {
-		ret = tx_isp_send_event_to_remote((void *)FC32(chan, 0x2bc), 0x3000007, &got);
+		ret = tx_isp_send_event_to_remote(
+			(void *)FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, pad)),
+			0x3000007, &got);
 		if (ret == 0 || ret == -ENOIOCTLCMD) {
 			if (private_copy_to_user((void __user *)arg, req, 0x14)) {
 				isp_printf(2, "Failed to copy to user\n");
 				return -ENOMEM;
 			}
-			if (chan + 0x23c > 0xfffff000u)
+			if (chan + offsetof(struct t23_vfc_reqbufs_channel, fmt) >
+			    0xfffff000u)
 				return 0;
-			if (chan + 0x40 < 0xfffff001u) {
-				FC32(chan, 0x40) = FC32(chan, 0x23c);
-				memcpy(FCP(chan, 0x44), FCP(chan, 0x240), 0x30);
+			if (chan + offsetof(struct t23_vfc_reqbufs_channel,
+					    cached_fmt_type) < 0xfffff001u) {
+				FC32(chan, offsetof(struct t23_vfc_reqbufs_channel,
+						    cached_fmt_type)) =
+					FC32(chan, offsetof(struct t23_vfc_reqbufs_channel, fmt) +
+					     offsetof(struct t23_frame_image_format, type));
+				memcpy(FCP(chan, offsetof(struct t23_vfc_reqbufs_channel,
+							  cached_fmt_pix)),
+				       FCP(chan, offsetof(struct t23_vfc_reqbufs_channel, fmt) +
+					   offsetof(struct t23_frame_image_format, pix)),
+				       0x30);
 			}
 			return 0;
 		}
@@ -37201,9 +37271,50 @@ static __always_inline long t23_vfc_qbuf(uintptr_t chan, unsigned long arg)
 	return -ENOMEM;
 }
 
+/*
+ * Frame-channel words used by the VB2 dequeuer.  The layout follows the
+ * vendor tx_isp_frame_channel record described above; fields the dequeuer
+ * does not touch stay as byte padding.
+ */
+struct t23_vfc_dqbuf_channel {
+	uint8_t misc[0x24];
+	uint32_t type;			/* +0x24: embedded queue type */
+	uint8_t reserved_028[0x1e4];
+	uint32_t num_buffers;		/* +0x20c */
+	uint32_t queued_pad[0x02];	/* +0x210: queued list */
+	uint32_t queued_count;		/* +0x218 */
+	struct t23_vb2_list done;	/* +0x21c: done list head */
+	uint32_t done_count;		/* +0x224: done count and lock word */
+	uint8_t done_wait[0x08];	/* +0x228: wait queue */
+	uint32_t streaming;		/* +0x230: bit 0 = streaming */
+	uint8_t reserved_234[0x04];
+	uint8_t pre_dequeue;		/* +0x238: channel-0 pre-dequeue flag */
+	uint8_t reserved_239[0x87];
+	uint32_t index;			/* +0x2c0: channel index */
+	uint8_t slock[0x0c];		/* +0x2c4: queue spinlock */
+	int32_t state;			/* +0x2d0 */
+};
+
+/* Channel-0 pre-dequeue buffer copy: the checked marker half is at +0x40. */
+struct t23_vfc_pre_dequeue_buf {
+	uint8_t reserved_000[0x40];
+	uint16_t marker;		/* +0x40 */
+};
+
+/* Offset of the done-list entry inside the vendor buffer record. */
+#define T23_VFC_BUF_DONE_ENTRY_OFFSET	0x60U
+
+/*
+ * OEM frame-channel VB2 dequeuer: wait for a done buffer (or the channel-0
+ * pre-dequeue copy), unlink it under the done lock, fill the v4l2_buffer and
+ * hand it to user space.  In IVDC direct mode a buffer dequeued on channel 0
+ * is queued back to the tail and counted immediately.  The channel and buffer
+ * words are named through the views above and the existing byte-offset
+ * accessors so the inlined copy stays bit-identical.
+ */
 static __always_inline long t23_vfc_dqbuf(uintptr_t chan, unsigned long arg)
 {
-	uint32_t b[0x11];
+	uint32_t b[0x11];	/* struct v4l2_buffer (0x44 bytes) */
 	unsigned long dflags, qflags = 0;
 	uint32_t *vb = NULL;
 	long err = 0;
@@ -37218,45 +37329,64 @@ static __always_inline long t23_vfc_dqbuf(uintptr_t chan, unsigned long arg)
 		isp_printf(2, "Failed to copy from user\n");
 		return -ENOMEM;
 	}
-	if (b[1] != FC32(chan, 0x24)) {
+	if (b[1] != FC32(chan, offsetof(struct t23_vfc_dqbuf_channel, type))) {
 		isp_printf(2, "dqbuf: invalid buffer type\n");
 		return -EINVAL;
 	}
 	dflags = 0;
-	streaming = FC32(chan, 0x230);
+	streaming = FC32(chan, offsetof(struct t23_vfc_dqbuf_channel, streaming));
 	for (;;) {
 		if (!(streaming & 1)) {
-			isp_printf(2, "Streaming off, will not wait for buffers,chan index %d\n", FC32(chan, 0x2c0));
+			isp_printf(2, "Streaming off, will not wait for buffers,chan index %d\n",
+				   FC32(chan, offsetof(struct t23_vfc_dqbuf_channel, index)));
 			return -EINVAL;
 		}
-		__private_spin_lock_irqsave(FCP(chan, 0x224), &dflags);
-		if (FC32(chan, 0x2c0) == 0 && isp_ch0_pre_dequeue_interrupt_process != 0 &&
-		    FC8(chan, 0x238) != 0 && *(uint16_t *)(ch0_pre_dequeue_vb + 64) == 2) {
-			FC8(chan, 0x238) = 0;
+		__private_spin_lock_irqsave(
+			FCP(chan, offsetof(struct t23_vfc_dqbuf_channel, done_count)),
+			&dflags);
+		if (FC32(chan, offsetof(struct t23_vfc_dqbuf_channel, index)) == 0 &&
+		    isp_ch0_pre_dequeue_interrupt_process != 0 &&
+		    FC8(chan, offsetof(struct t23_vfc_dqbuf_channel, pre_dequeue)) != 0 &&
+		    *(uint16_t *)(ch0_pre_dequeue_vb +
+				  offsetof(struct t23_vfc_pre_dequeue_buf, marker)) == 2) {
+			FC8(chan, offsetof(struct t23_vfc_dqbuf_channel, pre_dequeue)) = 0;
 			vb = (uint32_t *)ch0_pre_dequeue_vb;
 			found = 1;
 		} else {
-			uint32_t *node = (uint32_t *)FC32(chan, 0x21c);
+			uint32_t *node = (uint32_t *)FC32(chan,
+				offsetof(struct t23_vfc_dqbuf_channel, done));
 
-			if ((uintptr_t)node != chan + 0x21c) {
-				uint32_t *next = (uint32_t *)node[0];
-				uint32_t *prev = (uint32_t *)node[1];
+			if ((uintptr_t)node !=
+			    chan + offsetof(struct t23_vfc_dqbuf_channel, done)) {
+				uint32_t *next = (uint32_t *)FC32(node,
+					offsetof(struct t23_vb2_list, next));
+				uint32_t *prev = (uint32_t *)FC32(node,
+					offsetof(struct t23_vb2_list, prev));
 
-				next[1] = (uint32_t)(uintptr_t)prev;
-				*prev = (uint32_t)(uintptr_t)next;
-				node[0] = 0x100100;
-				node[1] = 0x200200;
-				FC32(chan, 0x224)--;
-				vb = (uint32_t *)((char *)node - 0x60);
+				FC32(next, offsetof(struct t23_vb2_list, prev)) =
+					(uint32_t)(uintptr_t)prev;
+				FC32(prev, offsetof(struct t23_vb2_list, next)) =
+					(uint32_t)(uintptr_t)next;
+				FC32(node, offsetof(struct t23_vb2_list, next)) = 0x100100;
+				FC32(node, offsetof(struct t23_vb2_list, prev)) = 0x200200;
+				FC32(chan, offsetof(struct t23_vfc_dqbuf_channel,
+						    done_count))--;
+				vb = (uint32_t *)((char *)node -
+						  T23_VFC_BUF_DONE_ENTRY_OFFSET);
 				found = 1;
 			} else {
 				found = 0;
 			}
 		}
-		private_spin_unlock_irqrestore(FCP(chan, 0x224), dflags);
+		private_spin_unlock_irqrestore(
+			FCP(chan, offsetof(struct t23_vfc_dqbuf_channel, done_count)),
+			dflags);
 		if (found)
 			break;
-		err = private_wait_event_interruptible(FCP(chan, 0x228), check_state, FCP(chan, 0x24));
+		err = private_wait_event_interruptible(
+			FCP(chan, offsetof(struct t23_vfc_dqbuf_channel, done_wait)),
+			check_state,
+			FCP(chan, offsetof(struct t23_vfc_dqbuf_channel, type)));
 		/* Beyond vendor (user OK 2026-12-15, #1485): a pending signal ends the
 		 * wait (-ERESTARTSYS). The vendor loops on it and spins unkillably. */
 		if (err == -ERESTARTSYS)
@@ -37265,19 +37395,23 @@ static __always_inline long t23_vfc_dqbuf(uintptr_t chan, unsigned long arg)
 			isp_printf(2, "Sleep was interrupted\n");
 			break;
 		}
-		streaming = FC32(chan, 0x230);
+		streaming = FC32(chan,
+				 offsetof(struct t23_vfc_dqbuf_channel, streaming));
 	}
 	if (err < 0)
 		return err;
 	__fill_v4l2_buffer(vb, b);
-	vb[0x12] = 0;
-	__private_spin_lock_irqsave(FCP(chan, 0x2c4), &qflags);
-	if (FC32(chan, 0x2c0) == 0 && t23_ivdc_direct_mode != 0) {
-		vb[0x12] = 3;
+	FC32(vb, offsetof(struct t23_vb2_buffer_view, state)) = 0;
+	__private_spin_lock_irqsave(
+		FCP(chan, offsetof(struct t23_vfc_dqbuf_channel, slock)), &qflags);
+	if (FC32(chan, offsetof(struct t23_vfc_dqbuf_channel, index)) == 0 &&
+	    t23_ivdc_direct_mode != 0) {
+		FC32(vb, offsetof(struct t23_vb2_buffer_view, state)) = 3;
 		t23_vfc_queued_add_tail(chan, (uintptr_t)vb);
-		FC32(chan, 0x218)++;
+		FC32(chan, offsetof(struct t23_vfc_dqbuf_channel, queued_count))++;
 	}
-	private_spin_unlock_irqrestore(FCP(chan, 0x2c4), qflags);
+	private_spin_unlock_irqrestore(
+		FCP(chan, offsetof(struct t23_vfc_dqbuf_channel, slock)), qflags);
 	if (private_copy_to_user((void __user *)arg, b, 0x44) == 0)
 		return 0;
 	isp_printf(2, "Failed to copy to user\n");

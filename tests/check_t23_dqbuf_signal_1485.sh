@@ -10,7 +10,7 @@ run() {
 	fail=0
 	# the wait result is tested for -ERESTARTSYS with a break right after, before the streaming re-read
 	echo "$fn" | awk '/private_wait_event_interruptible/{w=1} w&&/^[ \t]*if \(err == -ERESTARTSYS\)$/{r=NR; getline; if ($0 ~ /break;/) b=1}
-		/streaming = FC32\(chan, 0x230\);/&&w{s=NR} END{exit !(w&&b&&r&&s&&r<s)}' \
+		/streaming = FC32\(chan,/&&w{s=NR} END{exit !(w&&b&&r&&s&&r<s)}' \
 		|| { echo "$F: -ERESTARTSYS does not end the wait loop"; fail=1; }
 	echo "$fn" | grep -q 'err != -ERESTARTSYS && err != 0' && { echo "$F: vendor retry condition present"; fail=1; }
 	echo "$fn" | grep -q 'if (err < 0)' || { echo "$F: error not returned after the loop"; fail=1; }

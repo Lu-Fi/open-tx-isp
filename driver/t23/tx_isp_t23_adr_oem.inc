@@ -2054,105 +2054,168 @@ L_339a4:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_tisp_adr_wdr_en(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* ADR WDR enable word, saved-return slot and the eleven "now" pointer slots. */
+#define T23_ADR_WDR_EN_OFF          13408u
+#define T23_ADR_FRAME_RA_OFF        20u
+#define T23_ADR_NOW_SLOT_OFF(n)     (11640u + 4u * (n))
+#define T23_ADR_NOW_SLOT_VA(n)      (0x1402ee98u + 4u * (n))
+#define T23_ADR_STOCK_ARG_BASE      0x14030000u
+
+/* WDR ADR tables inside the OEM BSS blob. */
+#define T23_ADR_CTC_MAP2CUT_Y_WDR_OFF 13048u
+#define T23_ADR_LIGHT_END_WDR_OFF     12932u
+#define T23_ADR_BLOCK_LIGHT_WDR_OFF   12872u
+#define T23_ADR_MAP_MODE_WDR_OFF      12828u
+#define T23_ADR_EV_LIST_WDR_OFF       12792u
+#define T23_ADR_LIGB_LIST_WDR_OFF     12756u
+#define T23_ADR_MAPB1_LIST_WDR_OFF    12720u
+#define T23_ADR_MAPB2_LIST_WDR_OFF    12684u
+#define T23_ADR_MAPB3_LIST_WDR_OFF    12648u
+#define T23_ADR_MAPB4_LIST_WDR_OFF    12612u
+#define T23_ADR_BLP2_LIST_WDR_OFF     12576u
+
+/* Linear ADR tables inside the OEM data/BSS blobs. */
+#define T23_ADR_CTC_MAP2CUT_Y_OFF     11904u
+#define T23_ADR_LIGHT_END_OFF         11788u
+#define T23_ADR_BLOCK_LIGHT_OFF       11728u
+#define T23_ADR_MAP_MODE_OFF          11684u
+#define T23_ADR_EV_LIST_OFF           13300u
+#define T23_ADR_LIGB_LIST_OFF         13264u
+#define T23_ADR_MAPB1_LIST_OFF        13228u
+#define T23_ADR_MAPB2_LIST_OFF        13192u
+#define T23_ADR_MAPB3_LIST_OFF        13156u
+#define T23_ADR_MAPB4_LIST_OFF        13120u
+#define T23_ADR_BLP2_LIST_OFF         13084u
+
+/*
+ * OEM tisp_adr_wdr_en: latch the ADR WDR enable word and reseat the eleven
+ * ADR "now" pointers (CTC map2cut, light end, block light, map mode, event
+ * list, light-background list, the four mapb lists and the blp2 list) to
+ * either the WDR or the linear arrays inside the OEM blobs, then refresh and
+ * reinitialise the ADR parameters.  The stock wrapper keeps a 24-byte stack
+ * context frame with its saved-return word cleared and returns the final
+ * parameter-init result.
+ */
+static noinline uint64_t
+LD_tisp_adr_wdr_en(uint32_t enable, uint32_t unused1, uint32_t unused2,
+		   uint32_t unused3, uint32_t csp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x19010000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13408u)) = r_a0;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	r_t6 = (uint32_t)(0x14030000u);
-	r_t5 = (uint32_t)(0x14030000u);
-	r_t4 = (uint32_t)(0x14030000u);
-	r_t3 = (uint32_t)(0x14030000u);
-	r_t2 = (uint32_t)(0x14030000u);
-	r_t1 = (uint32_t)(0x14030000u);
-	r_t0 = (uint32_t)(0x14030000u);
-	r_a3 = (uint32_t)(0x14030000u);
-	r_a2 = (uint32_t)(0x14030000u);
-	r_a1 = (uint32_t)(0x14030000u);
-	{ int c_ = (r_a0 != 0u);
-	r_v1 = (uint32_t)(0x14030000u);
-	if (c_) goto L_3441c; }
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11904u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11680u)) = r_v0;
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11788u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11676u)) = r_v0;
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11728u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11672u)) = r_v0;
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11684u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11668u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13300u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11664u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13264u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11660u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13228u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11656u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13192u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11652u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13156u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11648u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13120u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 11644u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13084u)));
-	goto L_3449c;
-L_3441c:
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13048u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t6 + (uint32_t)-4416) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 12932u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t5 + (uint32_t)-4420) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 12872u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t4 + (uint32_t)-4424) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 12828u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t3 + (uint32_t)-4428) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 12792u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t2 + (uint32_t)-4432) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 12756u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t1 + (uint32_t)-4436) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 12720u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t0 + (uint32_t)-4440) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 12684u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_a3 + (uint32_t)-4444) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 12648u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_a2 + (uint32_t)-4448) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 12612u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_a1 + (uint32_t)-4452) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 12576u)));
-L_3449c:
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_v1 + (uint32_t)-4456) = r_v0;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_adr_params_refresh + 0))) + 0u)));
-	{ uint64_t q_ = LD_tiziano_adr_params_refresh(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_t9 = (uint32_t)(0x2030000u);
-	r_t9 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_adr_params_init + 0))) + 0u)));
-	{ uint64_t q_ = LD_tiziano_adr_params_init(r_a0, r_a1, r_a2, r_a3, csp); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t slot0_value;
+
+	(void)unused1; (void)unused2; (void)unused3;
+
+	*(uint32_t *)(uintptr_t)
+		((uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+			    T23_ADR_WDR_EN_OFF)) = enable;
+	*(uint32_t *)(uintptr_t)(sp_base + T23_ADR_FRAME_RA_OFF) = 0u;
+	if (enable != 0u) {
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(10)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_CTC_MAP2CUT_Y_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(9)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_LIGHT_END_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(8)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_BLOCK_LIGHT_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(7)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_MAP_MODE_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(6)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_EV_LIST_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(5)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_LIGB_LIST_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(4)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_MAPB1_LIST_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(3)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_MAPB2_LIST_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(2)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_MAPB3_LIST_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(1)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_MAPB4_LIST_WDR_OFF);
+		slot0_value = (uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+					 T23_ADR_BLP2_LIST_WDR_OFF);
+	} else {
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				    T23_ADR_NOW_SLOT_OFF(10))) =
+			(uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				   T23_ADR_CTC_MAP2CUT_Y_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				    T23_ADR_NOW_SLOT_OFF(9))) =
+			(uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				   T23_ADR_LIGHT_END_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				    T23_ADR_NOW_SLOT_OFF(8))) =
+			(uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				   T23_ADR_BLOCK_LIGHT_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				    T23_ADR_NOW_SLOT_OFF(7))) =
+			(uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				   T23_ADR_MAP_MODE_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				    T23_ADR_NOW_SLOT_OFF(6))) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_EV_LIST_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				    T23_ADR_NOW_SLOT_OFF(5))) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_LIGB_LIST_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				    T23_ADR_NOW_SLOT_OFF(4))) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_MAPB1_LIST_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				    T23_ADR_NOW_SLOT_OFF(3))) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_MAPB2_LIST_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				    T23_ADR_NOW_SLOT_OFF(2))) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_MAPB3_LIST_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				    T23_ADR_NOW_SLOT_OFF(1))) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_ADR_MAPB4_LIST_OFF);
+		slot0_value = (uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+					 T23_ADR_BLP2_LIST_OFF);
+	}
+	*(uint32_t *)(uintptr_t)LIFTD_XLATE(T23_ADR_NOW_SLOT_VA(0)) =
+		slot0_value;
+
+	(void)LD_tiziano_adr_params_refresh(enable,
+			T23_ADR_STOCK_ARG_BASE, T23_ADR_STOCK_ARG_BASE,
+			T23_ADR_STOCK_ARG_BASE, sp_base);
+	return LD_tiziano_adr_params_init(enable,
+			T23_ADR_STOCK_ARG_BASE, T23_ADR_STOCK_ARG_BASE,
+			T23_ADR_STOCK_ARG_BASE, csp);
 }
 
 static noinline uint64_t LD_tisp_s_adr_str_internal(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -4366,94 +4429,148 @@ L_3a968:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_tisp_defog_wdr_en(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Defog WDR enable word and the nine defog "now" pointer slots. */
+#define T23_DEFOG_WDR_EN_OFF		19208u
+#define T23_DEFOG_NOW_SLOT_OFF(n)	(14224u + 4u * (n))
+#define T23_DEFOG_NOW_SLOT_VA(n)	(0x1402f8b0u + 4u * (n))
+#define T23_DEFOG_STOCK_ARG_BASE	0x14030000u
+
+/* WDR-defog source arrays inside the OEM BSS blob. */
+#define T23_DEFOG_EV_WDR_OFF		19104u
+#define T23_DEFOG_FPGA_PARA_WDR_OFF	13520u
+#define T23_DEFOG_BLOCK_T_X_WDR_OFF	13584u
+#define T23_DEFOG_TRSY0_WDR_OFF		13604u
+#define T23_DEFOG_TRSY1_WDR_OFF		13640u
+#define T23_DEFOG_TRSY2_WDR_OFF		13676u
+#define T23_DEFOG_TRSY3_WDR_OFF		13712u
+#define T23_DEFOG_TRSY4_WDR_OFF		13748u
+#define T23_DEFOG_MAIN_PARA_WDR_OFF	13784u
+
+/* Normal-defog source arrays inside the OEM data/BSS blobs. */
+#define T23_DEFOG_EV_OFF		27548u
+#define T23_DEFOG_FPGA_PARA_OFF		27712u
+#define T23_DEFOG_BLOCK_T_X_OFF		27796u
+#define T23_DEFOG_TRSY0_OFF		18860u
+#define T23_DEFOG_TRSY1_OFF		18896u
+#define T23_DEFOG_TRSY2_OFF		18932u
+#define T23_DEFOG_TRSY3_OFF		18968u
+#define T23_DEFOG_TRSY4_OFF		19004u
+#define T23_DEFOG_MAIN_PARA_OFF		19040u
+
+/*
+ * OEM tisp_defog_wdr_en: latch the defog WDR enable word and reseat the nine
+ * defog "now" pointers (event list, fpga parameters, block-t_x table, the
+ * five transmission-strength lists and the main parameters) to either the
+ * WDR or the normal arrays inside the OEM blobs, then refresh, reinitialise
+ * and rewrite the defog registers.  The stock wrapper keeps a 24-byte stack
+ * context frame with its saved-return word cleared and returns the final
+ * register-write result.
+ */
+static noinline uint64_t
+LD_tisp_defog_wdr_en(uint32_t enable, uint32_t unused1, uint32_t unused2,
+		     uint32_t unused3, uint32_t csp)
 {
 	uint32_t frame[6] __aligned(8);
 	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x19010000u);
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 19208u)) = r_a0;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_ra;
-	r_t4 = (uint32_t)(0x14030000u);
-	r_t3 = (uint32_t)(0x14030000u);
-	r_t2 = (uint32_t)(0x14030000u);
-	r_t1 = (uint32_t)(0x14030000u);
-	r_t0 = (uint32_t)(0x14030000u);
-	r_a3 = (uint32_t)(0x14030000u);
-	r_a2 = (uint32_t)(0x14030000u);
-	r_a1 = (uint32_t)(0x14030000u);
-	{ int c_ = (r_a0 != 0u);
-	r_v1 = (uint32_t)(0x14030000u);
-	if (c_) goto L_38614; }
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 19040u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 14256u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 19004u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 14252u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 18968u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 14248u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 18932u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 14244u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 18896u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 14240u)) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 18860u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 14236u)) = r_v0;
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 27796u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 14232u)) = r_v0;
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 27712u)));
-	*(uint32_t *)(uintptr_t)((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 14228u)) = r_v0;
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 27548u)));
-	goto L_3867c;
-L_38614:
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13784u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t4 + (uint32_t)-1840) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13748u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t3 + (uint32_t)-1844) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13712u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t2 + (uint32_t)-1848) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13676u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t1 + (uint32_t)-1852) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13640u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_t0 + (uint32_t)-1856) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13604u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_a3 + (uint32_t)-1860) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13584u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_a2 + (uint32_t)-1864) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13520u)));
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_a1 + (uint32_t)-1868) = r_v0;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 19104u)));
-L_3867c:
-	*(uint32_t *)(uintptr_t)LIFTD_XLATE(r_v1 + (uint32_t)-1872) = r_v0;
-	r_v0 = (uint32_t)(0x2040000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_params_refresh + 0))) + 0u)));
-	{ uint64_t q_ = LD_tiziano_defog_params_refresh(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_params_init + 0))) + 0u)));
-	{ uint64_t q_ = LD_tiziano_defog_params_init(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_t9 = (uint32_t)(0x2030000u);
-	r_t9 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_set_reg_params + 0))) + 0u)));
-	{ uint64_t q_ = LD_tiziano_defog_set_reg_params(r_a0, r_a1, r_a2, r_a3, csp); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t slot0_value;
+
+	(void)unused1; (void)unused2; (void)unused3;
+
+	*(uint32_t *)(uintptr_t)
+		((uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+			    T23_DEFOG_WDR_EN_OFF)) = enable;
+	*(uint32_t *)(uintptr_t)(sp_base + T23_ADRLIFT_FRAME_RA_OFF) = 0u;
+	if (enable != 0u) {
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_DEFOG_NOW_SLOT_VA(8)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_MAIN_PARA_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_DEFOG_NOW_SLOT_VA(7)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_TRSY4_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_DEFOG_NOW_SLOT_VA(6)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_TRSY3_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_DEFOG_NOW_SLOT_VA(5)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_TRSY2_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_DEFOG_NOW_SLOT_VA(4)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_TRSY1_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_DEFOG_NOW_SLOT_VA(3)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_TRSY0_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_DEFOG_NOW_SLOT_VA(2)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_BLOCK_T_X_WDR_OFF);
+		*(uint32_t *)(uintptr_t)
+			LIFTD_XLATE(T23_DEFOG_NOW_SLOT_VA(1)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_FPGA_PARA_WDR_OFF);
+		slot0_value = (uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+					 T23_DEFOG_EV_WDR_OFF);
+	} else {
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+			 T23_DEFOG_NOW_SLOT_OFF(8)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_MAIN_PARA_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+			 T23_DEFOG_NOW_SLOT_OFF(7)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_TRSY4_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+			 T23_DEFOG_NOW_SLOT_OFF(6)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_TRSY3_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+			 T23_DEFOG_NOW_SLOT_OFF(5)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_TRSY2_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+			 T23_DEFOG_NOW_SLOT_OFF(4)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_TRSY1_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+			 T23_DEFOG_NOW_SLOT_OFF(3)) =
+			(uint32_t)((uintptr_t)oemd_blob_bss_10a30 +
+				   T23_DEFOG_TRSY0_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+			 T23_DEFOG_NOW_SLOT_OFF(2)) =
+			(uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				   T23_DEFOG_BLOCK_T_X_OFF);
+		*(uint32_t *)(uintptr_t)
+			((uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+			 T23_DEFOG_NOW_SLOT_OFF(1)) =
+			(uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+				   T23_DEFOG_FPGA_PARA_OFF);
+		slot0_value = (uint32_t)((uintptr_t)oemd_blob_data_2c120 +
+					 T23_DEFOG_EV_OFF);
+	}
+	*(uint32_t *)(uintptr_t)LIFTD_XLATE(T23_DEFOG_NOW_SLOT_VA(0)) =
+		slot0_value;
+
+	(void)LD_tiziano_defog_params_refresh(enable,
+			T23_DEFOG_STOCK_ARG_BASE, T23_DEFOG_STOCK_ARG_BASE,
+			T23_DEFOG_STOCK_ARG_BASE, sp_base);
+	(void)LD_tiziano_defog_params_init(enable,
+			T23_DEFOG_STOCK_ARG_BASE, T23_DEFOG_STOCK_ARG_BASE,
+			T23_DEFOG_STOCK_ARG_BASE, sp_base);
+	return LD_tiziano_defog_set_reg_params(enable,
+			T23_DEFOG_STOCK_ARG_BASE, T23_DEFOG_STOCK_ARG_BASE,
+			T23_DEFOG_STOCK_ARG_BASE, csp);
 }
 
 static noinline uint64_t LD_tisp_s_defog_str_internal(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -10215,81 +10332,132 @@ static noinline uint64_t LD_tiziano_defog_params_init(uint32_t r_a0, uint32_t r_
 	return 0;
 }
 
-static noinline uint64_t LD_tiziano_defog_set_reg_params(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Defog air-light / transmittance map offsets inside the OEM stock image. */
+#define T23_DEFOG_AIR_LIGHT_B_OFF	22664u
+#define T23_DEFOG_AIR_LIGHT_G_VA	0x14031c78u
+#define T23_DEFOG_AIR_LIGHT_R_OFF	24104u
+#define T23_DEFOG_TRANSMIT_T_OFF	24824u
+#define T23_DEFOG_SET_REG_VA		0x206a688u
+
+/* Defog map is 18 four-byte columns by 10 rows of packed RGB/transmit cells. */
+#define T23_DEFOG_MAP_REG_BASE		0x58000u
+#define T23_DEFOG_MAP_REG_STRIDE	10u
+#define T23_DEFOG_MAP_COLUMN_STEP	4u
+#define T23_DEFOG_MAP_COLUMN_LIMIT	72u
+#define T23_DEFOG_MAP_ROW_STEP		72u
+#define T23_DEFOG_MAP_ROW_LIMIT		720u
+#define T23_DEFOG_MAP_REG_STEP		4u
+#define T23_DEFOG_MAP_RETURN_LOW	72u
+
+/*
+ * Stack frame of the OEM defog register writer: the stock save slots the
+ * lifted prologue clears.
+ */
+struct ld_defog_set_reg_frame {
+	uint32_t reserved[4];
+	uint32_t saved_s0;
+	uint32_t saved_s1;
+	uint32_t saved_s2;
+	uint32_t saved_s3;
+	uint32_t saved_s4;
+	uint32_t saved_s5;
+	uint32_t saved_s6;
+	uint32_t saved_s7;
+	uint32_t saved_s8;
+	uint32_t saved_ra;
+} __aligned(8);
+
+/*
+ * OEM tiziano_defog_set_reg_params: program the 18x10 defog air-light map
+ * into the vendor block at 0x58000.  Each cell packs the R air-light word
+ * (byte 3), the G air-light byte (byte 2, through the stock data-image
+ * lookup), the B air-light byte (byte 1) and the transmittance byte (byte 0)
+ * into one 32-bit register word.  The lifted 64-bit return keeps the last
+ * packed R/transmittance partial word in the high word and the outer loop's
+ * final bound in the low word.  The stock routine reads no inputs; the first
+ * two register arguments are reused here as the map index and B word, as in
+ * the lifted body.
+ */
+static noinline uint64_t LD_tiziano_defog_set_reg_params(uint32_t index,
+		uint32_t b_field, uint32_t unused2, uint32_t unused3,
+		uint32_t unused_csp)
 {
-	uint32_t frame[14] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 40) = r_s6;
-	*(uint32_t *)(uintptr_t)(sp_base + 36) = r_s5;
-	r_s6 = (uint32_t)(0x14030000u);
-	r_s5 = (uint32_t)(0x14030000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 44) = r_s7;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 52) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 48) = r_s8;
-	*(uint32_t *)(uintptr_t)(sp_base + 32) = r_s4;
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_s3;
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_s2;
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_s0;
-	r_s1 = (uint32_t)(0u | 0u);
-	r_s5 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 24104u)));
-	r_s6 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 24824u)));
-	r_s7 = (uint32_t)(0x14030000u);
-	r_s0 = (uint32_t)(0x50000u);
-L_3553c:
-	r_v0 = (uint32_t)(r_s0 | 0x8000);
-	r_s0 = (uint32_t)(0u + (uint32_t)10);
-	r_v1 = (uint32_t)(r_s1 * r_s0);
-	r_s3 = (uint32_t)(0x14030000u);
-	r_s0 = (uint32_t)(r_v1 + r_v0);
-	r_s2 = (uint32_t)(0u | 0u);
-	r_s8 = (uint32_t)(LIFTD_XLATE(r_s7 + (uint32_t)7288));
-	r_s3 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_data_2c120) + 22664u)));
-	r_s4 = (uint32_t)(0x2070000u);
-L_35560:
-	r_a0 = (uint32_t)(r_s1 + r_s2);
-	r_v0 = (uint32_t)(r_s5 + r_a0);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	r_v1 = (uint32_t)(r_s6 + r_a0);
-	r_v1 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_v1 + (uint32_t)0));
-	r_v0 = (uint32_t)(r_v0 << 24);
-	r_v1 = (uint32_t)(r_v0 | r_v1);
-	r_v0 = (uint32_t)(r_s8 + r_a0);
-	r_a0 = (uint32_t)(r_s3 + r_a0);
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a0 + (uint32_t)0));
-	r_v0 = (uint32_t)(*(uint8_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	r_a1 = (uint32_t)(r_a1 << 8);
-	r_v0 = (uint32_t)(r_v0 << 16);
-	r_v0 = (uint32_t)(r_v1 | r_v0);
-	r_a1 = (uint32_t)(r_a1 & 0xffff);
-	r_a1 = (uint32_t)(r_v0 | r_a1);
-	r_v0 = (uint32_t)(LIFTD_XLATE(r_s4 + (uint32_t)-22904));
-	r_a0 = (uint32_t)(r_s0 | 0u);
-	t23_adrlift_reg_write(r_a0, r_a1); r_v0 = 0;
-	r_s2 = (uint32_t)(r_s2 + (uint32_t)72);
-	r_v0 = (uint32_t)(0u + (uint32_t)720);
-	{ int c_ = (r_s2 != r_v0);
-	r_s0 = (uint32_t)(r_s0 + (uint32_t)4);
-	if (c_) goto L_35560; }
-	r_s1 = (uint32_t)(r_s1 + (uint32_t)4);
-	r_v0 = (uint32_t)(0u + (uint32_t)72);
-	{ int c_ = (r_s1 != r_v0);
-	r_s0 = (uint32_t)(0x50000u);
-	if (c_) goto L_3553c; }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 52));
-	r_s8 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 48));
-	r_s7 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 44));
-	r_s6 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 40));
-	r_s5 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 36));
-	r_s4 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 32));
-	r_s3 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct ld_defog_set_reg_frame frame;
+	uint32_t frame_va = (uint32_t)(uintptr_t)&frame;
+	uint32_t value;
+	uint32_t partial_greatest = 0u;
+	uint32_t reg;
+	uint32_t column;
+	uint32_t row;
+	uint32_t air_light_r_va;
+	uint32_t air_light_b_va;
+	uint32_t transmit_t_va;
+	uint32_t mapped_air_light_g;
+
+	(void)unused2; (void)unused3; (void)unused_csp;
+
+	/* Stock save slots: cleared with byte-address stores through frame_va. */
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_defog_set_reg_frame, saved_s6)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_defog_set_reg_frame, saved_s5)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_defog_set_reg_frame, saved_s7)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_defog_set_reg_frame, saved_s1)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_defog_set_reg_frame, saved_ra)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_defog_set_reg_frame, saved_s8)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_defog_set_reg_frame, saved_s4)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_defog_set_reg_frame, saved_s3)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_defog_set_reg_frame, saved_s2)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_defog_set_reg_frame, saved_s0)) = 0u;
+
+	air_light_r_va = (uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+		T23_DEFOG_AIR_LIGHT_R_OFF;
+	transmit_t_va = (uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+		T23_DEFOG_TRANSMIT_T_OFF;
+	column = 0u;
+	do {
+		reg = T23_DEFOG_MAP_REG_BASE +
+		      column * T23_DEFOG_MAP_REG_STRIDE;
+		row = 0u;
+		mapped_air_light_g = LIFTD_XLATE(T23_DEFOG_AIR_LIGHT_G_VA);
+		air_light_b_va = (uint32_t)(uintptr_t)oemd_blob_data_2c120 +
+			T23_DEFOG_AIR_LIGHT_B_OFF;
+		do {
+			index = column + row;
+			value = *(const uint32_t *)(uintptr_t)
+				(air_light_r_va + index);
+			partial_greatest = *(const uint8_t *)(uintptr_t)
+				(transmit_t_va + index);
+			value <<= 24;
+			partial_greatest = value | partial_greatest;
+			value = mapped_air_light_g + index;
+			index = air_light_b_va + index;
+			b_field = *(const uint32_t *)(uintptr_t)index;
+			value = *(const uint8_t *)(uintptr_t)value;
+			b_field <<= 8;
+			value <<= 16;
+			value = partial_greatest | value;
+			b_field &= 0xffffu;
+			b_field = value | b_field;
+			(void)LIFTD_XLATE(T23_DEFOG_SET_REG_VA);
+			t23_adrlift_reg_write(reg, b_field);
+			row += T23_DEFOG_MAP_ROW_STEP;
+			value = T23_DEFOG_MAP_ROW_LIMIT;
+			reg += T23_DEFOG_MAP_REG_STEP;
+		} while (row != value);
+		column += T23_DEFOG_MAP_COLUMN_STEP;
+	} while (column != T23_DEFOG_MAP_COLUMN_LIMIT);
+
+	return ((uint64_t)partial_greatest << 32) |
+		T23_DEFOG_MAP_RETURN_LOW;
 }
 
 /* Defog statistics layout inside the OEM blob (dense 180-record unpack). */

@@ -561,82 +561,217 @@ L_4a10c:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LA_tiziano_ae_dn_params_refresh(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Stock addresses resolved through lift_xlate() by the day/night refresh. */
+#define T23_AE_DN_FLAGS_VA		0x140342bcu
+#define T23_AE_DN_PARAMS_REFRESH_VA	0x20487bcu
+#define T23_AE_DN_SENSOR_INFO_VA	0x19002c8cu
+#define T23_AE_DN_FLICKER_T_VA		0x14033ff0u
+#define T23_AE_DN_NODES_NUM_VA		0x14033e0cu
+#define T23_AE_DN_DEFLICK_LUT_VA	0x14033e10u
+#define T23_AE_DN_DEFLICKER_EXPT_VA	0x2048d10u
+#define T23_AE_DN_INIT_EXP_TH_VA	0x20499bcu
+#define T23_AE_DN_SET_HW_PARAM_VA	0x20493b8u
+#define T23_AE_DN_PARA_ADDR_VA		0x20496f0u
+#define T23_AE_DN_GEOMETRY_VA		0x14034214u
+#define T23_AE_DN_COMP_TARGET_VA	0x140340e4u
+#define T23_AE_DN_COMP_DEFAULT_VA	0x1901f274u
+#define T23_AE_DN_COMP_X_VA		0x140342f0u
+#define T23_AE_DN_S_COMP_VA		0x204a574u
+
+/* Stock AE state flags touched by the day/night parameter refresh. */
+struct la_ae_dn_flags {
+	uint32_t tune_request;
+	uint32_t reload_1;
+	uint32_t pending_refresh;
+	uint32_t reserved_word3;
+	uint32_t scene_reload;
+	uint32_t force_reload;
+	uint32_t deflicker_reload;
+	uint32_t calculated;
+	uint32_t reserved_word8;
+	uint32_t reload_9;
+	uint32_t reload_10;
+};
+
+/* Sensor geometry fields read by the deflicker refresh. */
+struct la_ae_dn_sensor_info {
+	uint8_t reserved_000[0x30];
+	uint32_t packed_fps;
+	uint8_t reserved_034[0x14];
+	uint16_t total_width;
+	uint16_t total_height;
+};
+
+/* Live deflicker context (_flicker_t) refreshed from the sensor info. */
+struct la_ae_dn_flicker {
+	uint32_t flicker_hz;
+	uint32_t packed_fps;
+	uint32_t frame_height;
+	uint32_t frame_width;
+	uint32_t reserved[2];
+};
+
+/* AE compensation parameter target and requested compensation byte. */
+struct la_ae_dn_comp_target {
+	uint32_t target;
+};
+
+struct la_ae_dn_comp_x {
+	uint8_t compensation;
+};
+
+/*
+ * Stock day/night frame of the OEM refresh routine: reserved words, the two
+ * forward stack argument slots consumed by the deflicker helper, and the
+ * stock save slots the lifted prologue clears.
+ */
+struct la_ae_dn_frame {
+	uint32_t reserved[4];
+	uint32_t deflick_lut_va;
+	uint32_t nodes_num_va;
+	uint32_t reserved_024;
+	uint32_t saved_s0;
+	uint32_t saved_s1;
+	uint32_t saved_ra;
+} __aligned(8);
+
+/*
+ * OEM tiziano_ae_dn_params_refresh: refresh the day/night AE parameter set.
+ * Raises the AE reload flag words, reloads the tuning blocks through
+ * LA_tiziano_ae_params_refresh, copies the sensor frame rate and geometry
+ * into the deflicker context, rebuilds the deflicker table through
+ * LA_tiziano_deflicker_expt, recomputes the exposure thresholds and
+ * parameter addresses, programs both hardware parameter channels, copies the
+ * live compensation target to its default and applies the stored
+ * compensation byte.  The lifted 64-bit return keeps the last helper's high
+ * word and returns 0 in the low word.
+ */
+static noinline uint64_t
+LA_tiziano_ae_dn_params_refresh(uint32_t flicker_hz, uint32_t fps,
+		uint32_t height, uint32_t width, uint32_t unused_csp)
 {
-	uint32_t frame[10] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v1 = (uint32_t)(0u + (uint32_t)1);
-	r_v0 = (uint32_t)(0x14030000u);
-	*(uint32_t *)(uintptr_t)LIFT_XLATE(r_v0 + (uint32_t)17084) = r_v1;
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)17084));
-	*(uint32_t *)(uintptr_t)(sp_base + 36) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 32) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_s0;
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)4) = r_v1;
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)8) = r_v1;
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)16) = r_v1;
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)20) = r_v1;
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)24) = r_v1;
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)36) = r_v1;
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)40) = r_v1;
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)28) = 0u;
-	r_v0 = (uint32_t)(0x2050000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)-30788));
-	r_s1 = (uint32_t)(0x14030000u);
-	{ uint64_t q_ = LA_tiziano_ae_params_refresh(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x19000000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)11404));
-	r_a3 = (uint32_t)(*(uint16_t *)(uintptr_t)(r_v0 + (uint32_t)72));
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)48));
-	r_a2 = (uint32_t)(*(uint16_t *)(uintptr_t)(r_v0 + (uint32_t)74));
-	r_a0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v1 = (uint32_t)(LIFT_XLATE(r_a0 + (uint32_t)16368));
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)15884));
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)4) = r_a1;
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)8) = r_a2;
-	*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)12) = r_a3;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_v0;
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)15888));
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_a0 + (uint32_t)16368));
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_v0;
-	r_v0 = (uint32_t)(0x2050000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)-29424));
-	r_s0 = (uint32_t)(0x2050000u);
-	{ uint64_t q_ = LA_tiziano_deflicker_expt(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x2050000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)-26180));
-	r_s0 = (uint32_t)(LIFT_XLATE(r_s0 + (uint32_t)-27720));
-	{ uint64_t q_ = LA_tiziano_ae_init_exp_th(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x2050000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)-26896));
-	{ uint64_t q_ = LA_tiziano_ae_para_addr(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_a1 = (uint32_t)(LIFT_XLATE(r_s1 + (uint32_t)16916));
-	r_a2 = (uint32_t)(0u + (uint32_t)1);
-	r_a0 = (uint32_t)(0u | 0u);
-	{ uint64_t q_ = LA_tiziano_ae_set_hardware_param(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_a1 = (uint32_t)(LIFT_XLATE(r_s1 + (uint32_t)16916));
-	r_a2 = (uint32_t)(0u + (uint32_t)1);
-	r_a0 = (uint32_t)(0u + (uint32_t)1);
-	{ uint64_t q_ = LA_tiziano_ae_set_hardware_param(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x14030000u);
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_v0 + (uint32_t)16612));
-	r_v0 = (uint32_t)(0x19020000u);
-	*(uint32_t *)(uintptr_t)LIFT_XLATE(r_v0 + (uint32_t)-3468) = r_v1;
-	r_v0 = (uint32_t)(0x14030000u);
-	r_a0 = (uint32_t)(*(uint8_t *)(uintptr_t)LIFT_XLATE(r_v0 + (uint32_t)17136));
-	r_v0 = (uint32_t)(0x2050000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)-23180));
-	{ uint64_t q_ = LA_tisp_ae_s_comp(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 36));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 32));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct la_ae_dn_frame frame;
+	uint32_t frame_va = (uint32_t)(uintptr_t)&frame;
+	struct la_ae_dn_flags *flags;
+	struct la_ae_dn_sensor_info *sensor;
+	struct la_ae_dn_flicker *flicker;
+	uint32_t nodes_num_va;
+	uint32_t deflick_lut_va;
+	uint32_t comp_target;
+	uint32_t result;
+	uint32_t result_high;
+
+	(void)unused_csp;
+
+	*(uint32_t *)(uintptr_t)LIFT_XLATE(T23_AE_DN_FLAGS_VA) = 1u;
+	flags = (struct la_ae_dn_flags *)(uintptr_t)
+		LIFT_XLATE(T23_AE_DN_FLAGS_VA);
+
+	/* Stock save slots: cleared with byte-address stores through frame_va. */
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_ae_dn_frame, saved_ra)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_ae_dn_frame, saved_s1)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_ae_dn_frame, saved_s0)) = 0u;
+
+	flags->reload_1 = 1u;
+	flags->pending_refresh = 1u;
+	flags->scene_reload = 1u;
+	flags->force_reload = 1u;
+	flags->deflicker_reload = 1u;
+	flags->reload_9 = 1u;
+	flags->reload_10 = 1u;
+	flags->calculated = 0u;
+
+	(void)LIFT_XLATE(T23_AE_DN_PARAMS_REFRESH_VA);
+	{
+		uint64_t q = LA_tiziano_ae_params_refresh(flicker_hz, fps,
+			height, width, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+
+	sensor = (struct la_ae_dn_sensor_info *)(uintptr_t)
+		LIFT_XLATE(T23_AE_DN_SENSOR_INFO_VA);
+	width = sensor->total_width;
+	fps = sensor->packed_fps;
+	height = sensor->total_height;
+	flicker = (struct la_ae_dn_flicker *)(uintptr_t)
+		LIFT_XLATE(T23_AE_DN_FLICKER_T_VA);
+	nodes_num_va = LIFT_XLATE(T23_AE_DN_NODES_NUM_VA);
+	flicker->packed_fps = fps;
+	flicker->frame_height = height;
+	flicker->frame_width = width;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_ae_dn_frame, nodes_num_va)) = nodes_num_va;
+	deflick_lut_va = LIFT_XLATE(T23_AE_DN_DEFLICK_LUT_VA);
+	flicker_hz = ((struct la_ae_dn_flicker *)(uintptr_t)
+		LIFT_XLATE(T23_AE_DN_FLICKER_T_VA))->flicker_hz;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_ae_dn_frame, deflick_lut_va)) = deflick_lut_va;
+
+	(void)LIFT_XLATE(T23_AE_DN_DEFLICKER_EXPT_VA);
+	{
+		uint64_t q = LA_tiziano_deflicker_expt(flicker_hz, fps,
+			height, width, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+
+	(void)LIFT_XLATE(T23_AE_DN_INIT_EXP_TH_VA);
+	(void)LIFT_XLATE(T23_AE_DN_SET_HW_PARAM_VA);
+	{
+		uint64_t q = LA_tiziano_ae_init_exp_th(flicker_hz, fps,
+			height, width, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+
+	(void)LIFT_XLATE(T23_AE_DN_PARA_ADDR_VA);
+	{
+		uint64_t q = LA_tiziano_ae_para_addr(flicker_hz, fps,
+			height, width, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+
+	fps = LIFT_XLATE(T23_AE_DN_GEOMETRY_VA);
+	height = 1u;
+	flicker_hz = 0u;
+	{
+		uint64_t q = LA_tiziano_ae_set_hardware_param(flicker_hz,
+			fps, height, width, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+
+	fps = LIFT_XLATE(T23_AE_DN_GEOMETRY_VA);
+	height = 1u;
+	flicker_hz = 1u;
+	{
+		uint64_t q = LA_tiziano_ae_set_hardware_param(flicker_hz,
+			fps, height, width, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+
+	comp_target = ((const struct la_ae_dn_comp_target *)(uintptr_t)
+		LIFT_XLATE(T23_AE_DN_COMP_TARGET_VA))->target;
+	*(uint32_t *)(uintptr_t)LIFT_XLATE(T23_AE_DN_COMP_DEFAULT_VA) =
+		comp_target;
+	flicker_hz = ((const struct la_ae_dn_comp_x *)(uintptr_t)
+		LIFT_XLATE(T23_AE_DN_COMP_X_VA))->compensation;
+	(void)LIFT_XLATE(T23_AE_DN_S_COMP_VA);
+	{
+		uint64_t q = LA_tisp_ae_s_comp(flicker_hz, fps, height,
+			width, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+
+	(void)result;
+	return ((uint64_t)result_high << 32);
 }
 
 static noinline uint64_t LA_tisp_ae0_process(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -1321,83 +1456,212 @@ L_49928:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LA_tisp_set_sensor_integration_time(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Stock addresses resolved through lift_xlate() by the long IT setter. */
+#define T23_AE_IT_LONG_CTRLS_VA		0x1901f180u
+#define T23_AE_IT_LONG_SENSOR_CTRL_VA	0x19002d28u
+#define T23_AE_IT_LONG_AE_REG_VA	0x1901af70u
+#define T23_AE_IT_LONG_POINT_POS_VA	0x140341bcu
+#define T23_AE_IT_LONG_MULT2_VA		0x2013a64u
+#define T23_AE_IT_LONG_DIV_VA		0x2013ad4u
+
+/* Long-exposure callback context: the allocator stores the register code at +0x10. */
+struct la_it_long_sensor_ctx {
+	uint8_t reserved[0x10];
+	uint16_t integration_time;	/* +0x10 */
+	uint8_t reserved_tail[0x06];
+};
+
+/* Stock long-IT frame: four reserved words, the callback context and save slots. */
+struct la_it_long_frame {
+	uint32_t reserved[4];
+	struct la_it_long_sensor_ctx sensor_ctx;
+	uint32_t saved_s0;
+	uint32_t saved_s1;
+	uint32_t saved_s2;
+	uint32_t saved_s3;
+	uint32_t saved_s4;
+	uint32_t saved_s5;
+	uint32_t saved_s6;
+	uint32_t saved_ra;
+} __aligned(8);
+
+/* Stock AE control block fields used by the long integration-time path. */
+struct la_it_long_ae_ctrls {
+	uint32_t gate;			/* +0x00 */
+	uint32_t reserved_04[2];
+	uint32_t callback_slot;		/* +0x0c */
+};
+
+/* Stock sensor-control block callback slots used by the long IT setter. */
+struct la_it_long_sensor_ctrl {
+	uint8_t reserved_000[0x70];
+	uint32_t alloc_integration_time;	/* +0x70 */
+	uint32_t reserved_074;
+	uint32_t set_integration_time;		/* +0x78 */
+};
+
+/* Stock AE register cache: callback result and exposure Q value. */
+struct la_it_long_ae_reg {
+	uint32_t callback_result;	/* +0x00 */
+	uint32_t exposure_q;		/* +0x04 */
+};
+
+/* Stock AE point-position record: word 0 is the fixed-point precision. */
+struct la_it_long_point_pos {
+	uint32_t precision;
+};
+
+/*
+ * OEM tisp_set_sensor_integration_time: update the long exposure.
+ * When the AE control gate is clear, dispatch the sensor's long integration
+ * allocator, rescale the cached exposure through the stock fixed-point
+ * multiply/divide helpers when the allocated code differs from the request,
+ * then dispatch the long integration setter and latch the callback result.
+ * When the gate is set, reuse the stored callback slot as the allocator input
+ * and run the setter directly.  The lifted 64-bit return keeps the last
+ * dispatch's high word and returns 0 in the low word.
+ */
+static noinline uint64_t
+LA_tisp_set_sensor_integration_time(uint32_t integration_time,
+	uint32_t scratch_value, uint32_t dispatch_word2,
+	uint32_t dispatch_word3, uint32_t unused_csp)
 {
-	uint32_t frame[18] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 40) = r_s0;
-	r_s0 = (uint32_t)(0x19020000u);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s0 + (uint32_t)-3712));
-	*(uint32_t *)(uintptr_t)(sp_base + 44) = r_s1;
-	r_s1 = (uint32_t)(0x19000000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 48) = r_s2;
-	*(uint32_t *)(uintptr_t)(sp_base + 68) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 64) = r_s6;
-	*(uint32_t *)(uintptr_t)(sp_base + 60) = r_s5;
-	*(uint32_t *)(uintptr_t)(sp_base + 56) = r_s4;
-	*(uint32_t *)(uintptr_t)(sp_base + 52) = r_s3;
-	r_s0 = (uint32_t)(LIFT_XLATE(r_s0 + (uint32_t)-3712));
-	r_s1 = (uint32_t)(LIFT_XLATE(r_s1 + (uint32_t)11560));
-	{ int c_ = (r_v0 == 0u);
-	r_s2 = (uint32_t)(0x19020000u);
-	if (c_) goto L_43f20; }
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)12));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)112));
-	r_a1 = (uint32_t)((sp_base + 16));
-	{ uint64_t q_ = LA_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s2 + (uint32_t)-20624) = r_v0;
-	*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)12) = r_v0;
-	r_a0 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 32));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)120));
-	r_a1 = (uint32_t)(0u | 0u);
-	{ uint64_t q_ = LA_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 68));
-	goto L_43f94;
-L_43f20:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)112));
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_s6 = (uint32_t)(r_a0 | 0u);
-	{ uint64_t q_ = LA_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_s3 = (uint32_t)(r_v0 | 0u);
-	{ int c_ = (r_s6 == r_v0);
-	*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s2 + (uint32_t)-20624) = r_v0;
-	if (c_) goto L_43f78; }
-	r_s5 = (uint32_t)(0x14030000u);
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s5 + (uint32_t)16828));
-	r_s4 = (uint32_t)(LIFT_XLATE(r_s2 + (uint32_t)-20624));
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s4 + (uint32_t)4));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)14948));
-	r_a2 = (uint32_t)(r_s6 << (r_a0 & 31));
-	{ uint64_t q_ = LA_fix_point_mult2_32(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s5 + (uint32_t)16828));
-	r_a1 = (uint32_t)(r_v0 | 0u);
-	r_v0 = (uint32_t)(0x2010000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)15060));
-	r_a2 = (uint32_t)(r_s3 << (r_a0 & 31));
-	{ uint64_t q_ = LA_fix_point_div_32(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	*(uint32_t *)(uintptr_t)(r_s4 + (uint32_t)4) = r_v0;
-L_43f78:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)120));
-	r_a0 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 32));
-	r_a1 = (uint32_t)(0u | 0u);
-	{ uint64_t q_ = LA_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s2 + (uint32_t)-20624));
-	*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)12) = r_v0;
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 68));
-L_43f94:
-	r_s6 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 64));
-	r_s5 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 60));
-	r_s4 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 56));
-	r_s3 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 52));
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 48));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 44));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 40));
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct la_it_long_frame frame;
+	uint32_t frame_va = (uint32_t)(uintptr_t)&frame;
+	struct la_it_long_ae_ctrls *ae_ctrls;
+	struct la_it_long_sensor_ctrl *sensor_ctrl;
+	struct la_it_long_ae_reg *ae_reg;
+	uint32_t result;
+	uint32_t result_high;
+	uint32_t saved_time;
+	uint32_t allocated;
+
+	(void)unused_csp;
+
+	/* Stock save slots: cleared with byte-address stores through frame_va. */
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_long_frame, saved_s0)) = 0u;
+	ae_ctrls = (struct la_it_long_ae_ctrls *)(uintptr_t)
+		LIFT_XLATE(T23_AE_IT_LONG_CTRLS_VA);
+	result = ae_ctrls->gate;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_long_frame, saved_s1)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_long_frame, saved_s2)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_long_frame, saved_ra)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_long_frame, saved_s6)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_long_frame, saved_s5)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_long_frame, saved_s4)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_long_frame, saved_s3)) = 0u;
+
+	ae_ctrls = (struct la_it_long_ae_ctrls *)(uintptr_t)
+		LIFT_XLATE(T23_AE_IT_LONG_CTRLS_VA);
+	sensor_ctrl = (struct la_it_long_sensor_ctrl *)(uintptr_t)
+		LIFT_XLATE(T23_AE_IT_LONG_SENSOR_CTRL_VA);
+	if (result == 0u)
+		goto gate_clear;
+
+	/* Gate set: reuse the callback slot and dispatch the setter. */
+	integration_time = ae_ctrls->callback_slot;
+	result = sensor_ctrl->alloc_integration_time;
+	scratch_value = frame_va +
+		offsetof(struct la_it_long_frame, sensor_ctx);
+	{
+		uint64_t q = LA_dispatch(result, integration_time,
+			scratch_value, dispatch_word2,
+			dispatch_word3, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	ae_reg = (struct la_it_long_ae_reg *)(uintptr_t)
+		LIFT_XLATE(T23_AE_IT_LONG_AE_REG_VA);
+	ae_reg->callback_result = result;
+	ae_ctrls->callback_slot = result;
+	integration_time = frame.sensor_ctx.integration_time;
+	result = sensor_ctrl->set_integration_time;
+	scratch_value = 0u;
+	{
+		uint64_t q = LA_dispatch(result, integration_time,
+			scratch_value, dispatch_word2,
+			dispatch_word3, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	goto finish;
+
+gate_clear:
+	/* Gate clear: dispatch the long allocator, rescale, then set. */
+	result = sensor_ctrl->alloc_integration_time;
+	scratch_value = frame_va +
+		offsetof(struct la_it_long_frame, sensor_ctx);
+	saved_time = integration_time;
+	{
+		uint64_t q = LA_dispatch(result, integration_time,
+			scratch_value, dispatch_word2,
+			dispatch_word3, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	allocated = result;
+	ae_reg = (struct la_it_long_ae_reg *)(uintptr_t)
+		LIFT_XLATE(T23_AE_IT_LONG_AE_REG_VA);
+	ae_reg->callback_result = result;
+	if (saved_time == result)
+		goto set_long;
+
+	integration_time =
+		((struct la_it_long_point_pos *)(uintptr_t)
+		 LIFT_XLATE(T23_AE_IT_LONG_POINT_POS_VA))->precision;
+	ae_reg = (struct la_it_long_ae_reg *)(uintptr_t)
+		LIFT_XLATE(T23_AE_IT_LONG_AE_REG_VA);
+	scratch_value = ae_reg->exposure_q;
+	(void)LIFT_XLATE(T23_AE_IT_LONG_MULT2_VA);
+	dispatch_word2 = saved_time << (integration_time & 31u);
+	{
+		uint64_t q = LA_fix_point_mult2_32(integration_time,
+			scratch_value, dispatch_word2, dispatch_word3,
+			frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	integration_time =
+		((struct la_it_long_point_pos *)(uintptr_t)
+		 LIFT_XLATE(T23_AE_IT_LONG_POINT_POS_VA))->precision;
+	scratch_value = result;
+	(void)LIFT_XLATE(T23_AE_IT_LONG_DIV_VA);
+	dispatch_word2 = allocated << (integration_time & 31u);
+	{
+		uint64_t q = LA_fix_point_div_32(integration_time,
+			scratch_value, dispatch_word2, dispatch_word3,
+			frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	ae_reg->exposure_q = result;
+
+set_long:
+	result = sensor_ctrl->set_integration_time;
+	integration_time = frame.sensor_ctx.integration_time;
+	scratch_value = 0u;
+	{
+		uint64_t q = LA_dispatch(result, integration_time,
+			scratch_value, dispatch_word2,
+			dispatch_word3, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	ae_reg = (struct la_it_long_ae_reg *)(uintptr_t)
+		LIFT_XLATE(T23_AE_IT_LONG_AE_REG_VA);
+	result = ae_reg->callback_result;
+	ae_ctrls->callback_slot = result;
+
+finish:
+	return ((uint64_t)result_high << 32);
 }
 
 static noinline uint64_t LA_tisp_set_sensor_analog_gain(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -1508,82 +1772,207 @@ static noinline uint64_t LA_fix_point_mult3_32(uint32_t r_a0, uint32_t r_a1, uin
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LA_tisp_set_sensor_integration_time_short(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Stock addresses resolved through lift_xlate() by the short IT setter. */
+#define T23_AE_IT_SHORT_CTRLS_VA	0x1901f180u
+#define T23_AE_IT_SHORT_SENSOR_CTRL_VA	0x19002d28u
+#define T23_AE_IT_SHORT_AE_REG_VA	0x1901af70u
+#define T23_AE_IT_SHORT_POINT_POS_VA	0x140341bcu
+#define T23_AE_IT_SHORT_MULT2_VA	0x2013a64u
+#define T23_AE_IT_SHORT_DIV_VA		0x2013ad4u
+
+/* Short-exposure callback context: the allocator stores the register code at +0x12. */
+struct la_it_short_sensor_ctx {
+	uint8_t reserved[0x12];
+	uint16_t integration_time_short;	/* +0x12 */
+	uint8_t reserved_tail[0x08];
+};
+
+/* Stock short-IT frame: four reserved words, the callback context and save slots. */
+struct la_it_short_frame {
+	uint32_t reserved[4];
+	struct la_it_short_sensor_ctx sensor_ctx;
+	uint32_t saved_s0;
+	uint32_t saved_s1;
+	uint32_t saved_s2;
+	uint32_t saved_s3;
+	uint32_t saved_s4;
+	uint32_t saved_s5;
+	uint32_t saved_ra;
+} __aligned(8);
+
+/* Stock AE control block fields used by the short integration-time path. */
+struct la_it_short_ae_ctrls {
+	uint8_t reserved_000[0x54];
+	uint32_t callback_slot;			/* +0x54 */
+	uint8_t reserved_058[0x10];
+	uint32_t gate;				/* +0x68 */
+};
+
+/* Stock sensor-control block callback slots used by the short IT setter. */
+struct la_it_short_sensor_ctrl {
+	uint8_t reserved_000[0x74];
+	uint32_t alloc_integration_time_short;	/* +0x74 */
+	uint32_t set_integration_time;		/* +0x78 */
+	uint32_t set_integration_time_short;	/* +0x7c */
+};
+
+/* Stock AE register cache: callback result at +0x0c, exposure Q value at +0x10. */
+struct la_it_short_ae_reg {
+	uint32_t word0;
+	uint32_t word1;
+	uint32_t word2;
+	uint32_t callback_result;		/* +0x0c */
+	uint32_t exposure_q;			/* +0x10 */
+	uint32_t word5;
+};
+
+/* Stock AE point-position record: word 0 is the fixed-point precision. */
+struct la_it_short_point_pos {
+	uint32_t precision;
+	uint32_t reserved;
+};
+
+/*
+ * OEM tisp_set_sensor_integration_time_short: update the short exposure.
+ * When the AE control gate is clear, dispatch the sensor's short integration
+ * allocator, rescale the Q exposure value through the stock fixed-point
+ * multiply/divide helpers when the allocated code differs from the request,
+ * then dispatch the sensor's short integration setter and latch the callback
+ * result.  When the gate is set, reuse the previous callback slot as the
+ * allocator input and run the setter directly.  The lifted 64-bit return keeps
+ * the last dispatch's high word and returns 0 in the low word.
+ */
+static noinline uint64_t
+LA_tisp_set_sensor_integration_time_short(uint32_t integration_time,
+	uint32_t scratch_value, uint32_t dispatch_word2,
+	uint32_t dispatch_word3, uint32_t unused_csp)
 {
-	uint32_t frame[18] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 52) = r_s2;
-	r_s2 = (uint32_t)(0x19020000u);
-	*(uint32_t *)(uintptr_t)(sp_base + 48) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 44) = r_s0;
-	*(uint32_t *)(uintptr_t)(sp_base + 68) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 64) = r_s5;
-	*(uint32_t *)(uintptr_t)(sp_base + 60) = r_s4;
-	*(uint32_t *)(uintptr_t)(sp_base + 56) = r_s3;
-	r_s2 = (uint32_t)(LIFT_XLATE(r_s2 + (uint32_t)-3712));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s2 + (uint32_t)104));
-	r_s1 = (uint32_t)(0x19000000u);
-	r_s0 = (uint32_t)(0x19020000u);
-	r_s1 = (uint32_t)(LIFT_XLATE(r_s1 + (uint32_t)11560));
-	{ int c_ = (r_v0 == 0u);
-	r_s0 = (uint32_t)(LIFT_XLATE(r_s0 + (uint32_t)-20624));
-	if (c_) goto L_4402c; }
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s2 + (uint32_t)84));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)116));
-	r_a1 = (uint32_t)((sp_base + 16));
-	{ uint64_t q_ = LA_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)12) = r_v0;
-	*(uint32_t *)(uintptr_t)(r_s2 + (uint32_t)84) = r_v0;
-	r_a0 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 34));
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)124));
-	r_a1 = (uint32_t)(0u | 0u);
-	{ uint64_t q_ = LA_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 68));
-	goto L_440a0;
-L_4402c:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)116));
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_s5 = (uint32_t)(r_a0 | 0u);
-	{ uint64_t q_ = LA_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_s3 = (uint32_t)(r_s2 | 0u);
-	*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)12) = r_v0;
-	{ int c_ = (r_s5 == r_v0);
-	r_s2 = (uint32_t)(r_v0 | 0u);
-	if (c_) goto L_44084; }
-	r_s4 = (uint32_t)(0x14030000u);
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s4 + (uint32_t)16828));
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)16));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)14948));
-	r_a2 = (uint32_t)(r_s5 << (r_a0 & 31));
-	{ uint64_t q_ = LA_fix_point_mult2_32(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)LIFT_XLATE(r_s4 + (uint32_t)16828));
-	r_a1 = (uint32_t)(r_v0 | 0u);
-	r_v0 = (uint32_t)(0x2010000u);
-	r_v0 = (uint32_t)(LIFT_XLATE(r_v0 + (uint32_t)15060));
-	r_a2 = (uint32_t)(r_s2 << (r_a0 & 31));
-	{ uint64_t q_ = LA_fix_point_div_32(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)16) = r_v0;
-L_44084:
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s1 + (uint32_t)124));
-	r_a0 = (uint32_t)(*(uint16_t *)(uintptr_t)(sp_base + 34));
-	r_a1 = (uint32_t)(0u | 0u);
-	{ uint64_t q_ = LA_dispatch(r_v0, r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)12));
-	*(uint32_t *)(uintptr_t)(r_s3 + (uint32_t)84) = r_v0;
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 68));
-L_440a0:
-	r_s5 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 64));
-	r_s4 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 60));
-	r_s3 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 56));
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 52));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 48));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 44));
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct la_it_short_frame frame;
+	uint32_t frame_va = (uint32_t)(uintptr_t)&frame;
+	struct la_it_short_ae_ctrls *ae_ctrls;
+	struct la_it_short_sensor_ctrl *sensor_ctrl;
+	struct la_it_short_ae_reg *ae_reg;
+	uint32_t result;
+	uint32_t result_high;
+	uint32_t saved_time;
+	uint32_t allocated;
+
+	(void)unused_csp;
+
+	/* Stock save slots: cleared with byte-address stores through frame_va. */
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_short_frame, saved_s2)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_short_frame, saved_s1)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_short_frame, saved_s0)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_short_frame, saved_ra)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_short_frame, saved_s5)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_short_frame, saved_s4)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct la_it_short_frame, saved_s3)) = 0u;
+
+	ae_ctrls = (struct la_it_short_ae_ctrls *)(uintptr_t)
+		LIFT_XLATE(T23_AE_IT_SHORT_CTRLS_VA);
+	result = ae_ctrls->gate;
+	sensor_ctrl = (struct la_it_short_sensor_ctrl *)(uintptr_t)
+		LIFT_XLATE(T23_AE_IT_SHORT_SENSOR_CTRL_VA);
+	ae_reg = (struct la_it_short_ae_reg *)(uintptr_t)
+		LIFT_XLATE(T23_AE_IT_SHORT_AE_REG_VA);
+	if (result == 0u)
+		goto gate_clear;
+
+	/* Gate set: reuse the callback slot and dispatch the setter. */
+	integration_time = ae_ctrls->callback_slot;
+	result = sensor_ctrl->alloc_integration_time_short;
+	scratch_value = frame_va +
+		offsetof(struct la_it_short_frame, sensor_ctx);
+	{
+		uint64_t q = LA_dispatch(result, integration_time,
+			scratch_value, dispatch_word2,
+			dispatch_word3, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	ae_reg->callback_result = result;
+	ae_ctrls->callback_slot = result;
+	integration_time = frame.sensor_ctx.integration_time_short;
+	result = sensor_ctrl->set_integration_time_short;
+	scratch_value = 0u;
+	{
+		uint64_t q = LA_dispatch(result, integration_time,
+			scratch_value, dispatch_word2,
+			dispatch_word3, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	goto finish;
+
+gate_clear:
+	/* Gate clear: dispatch the short allocator, rescale, then set. */
+	result = sensor_ctrl->alloc_integration_time_short;
+	scratch_value = frame_va +
+		offsetof(struct la_it_short_frame, sensor_ctx);
+	saved_time = integration_time;
+	{
+		uint64_t q = LA_dispatch(result, integration_time,
+			scratch_value, dispatch_word2,
+			dispatch_word3, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	allocated = result;
+	ae_reg->callback_result = result;
+	if (saved_time == result)
+		goto set_short;
+
+	integration_time =
+		((struct la_it_short_point_pos *)(uintptr_t)
+		 LIFT_XLATE(T23_AE_IT_SHORT_POINT_POS_VA))->precision;
+	scratch_value = ae_reg->exposure_q;
+	(void)LIFT_XLATE(T23_AE_IT_SHORT_MULT2_VA);
+	dispatch_word2 = saved_time << (integration_time & 31u);
+	{
+		uint64_t q = LA_fix_point_mult2_32(integration_time,
+			scratch_value, dispatch_word2, dispatch_word3,
+			frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	integration_time =
+		((struct la_it_short_point_pos *)(uintptr_t)
+		 LIFT_XLATE(T23_AE_IT_SHORT_POINT_POS_VA))->precision;
+	scratch_value = result;
+	(void)LIFT_XLATE(T23_AE_IT_SHORT_DIV_VA);
+	dispatch_word2 = allocated << (integration_time & 31u);
+	{
+		uint64_t q = LA_fix_point_div_32(integration_time,
+			scratch_value, dispatch_word2, dispatch_word3,
+			frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	ae_reg->exposure_q = result;
+
+set_short:
+	result = sensor_ctrl->set_integration_time_short;
+	integration_time = frame.sensor_ctx.integration_time_short;
+	scratch_value = 0u;
+	{
+		uint64_t q = LA_dispatch(result, integration_time,
+			scratch_value, dispatch_word2,
+			dispatch_word3, frame_va);
+		result = (uint32_t)q;
+		result_high = (uint32_t)(q >> 32);
+	}
+	result = ae_reg->callback_result;
+	ae_ctrls->callback_slot = result;
+
+finish:
+	return ((uint64_t)result_high << 32);
 }
 
 static noinline uint64_t LA_tisp_set_sensor_analog_gain_short(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -3563,100 +3952,89 @@ static noinline uint64_t LA_fix_point_div(uint32_t r_a0, uint32_t r_a1, uint32_t
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LA_tisp_log2_int_to_fixed(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * Stock tisp_log2_int_to_fixed: base-2 logarithm of `value` in Q(out_shift)
+ * with `fractional_bits` fractional log2 bits.  The leading-one scan keeps
+ * the exponent in `integer_part`; `lt256`/`lt16`/`lt4` hold the next threshold
+ * so each shift updates the flag and mirrors the stock branch ladder.  The
+ * mantissa is normalised to 15 bits and squared once per fractional bit,
+ * shifting right by 15 or 16 depending on the sign bit of the 32-bit square.
+ * The low return word is the packed result plus the remaining mantissa
+ * fraction; the high word is the shifted integer/fraction sum without the low
+ * mantissa bits, like the stock return register pair.
+ */
+static noinline uint64_t
+LA_tisp_log2_int_to_fixed(uint32_t value, uint32_t precision,
+			  uint32_t output_shift, uint32_t unused_a3,
+			  uint32_t csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_a1 = (uint32_t)(r_a1 & 0xff);
-	r_a2 = (uint32_t)(r_a2 & 0xff);
-	{ int c_ = (r_a0 == 0u);
-	r_v0 = (uint32_t)(0u | 0u);
-	if (c_) goto L_13f08; }
-	r_a3 = (uint32_t)(0x10000u);
-	r_a3 = (uint32_t)(r_a0 < r_a3);
-	if (r_a3 != 0u) {
-	r_t0 = (uint32_t)(r_a0 | 0u);
-	goto L_13e38; }
-	r_t0 = (uint32_t)(r_a0 >> 16);
-	r_v1 = (uint32_t)(0u + (uint32_t)16);
-	goto L_13e3c;
-L_13e38:
-	r_v1 = (uint32_t)(0u | 0u);
-L_13e3c:
-	r_v0 = (uint32_t)(r_t0 < (uint32_t)256);
-	{ int c_ = (r_v0 != 0u);
-	r_v0 = (uint32_t)(r_t0 < (uint32_t)16);
-	if (c_) goto L_13e58; }
-	r_a3 = (uint32_t)(r_v1 + (uint32_t)8);
-	r_t0 = (uint32_t)(r_t0 >> 8);
-	r_v1 = (uint32_t)(r_a3 & 0xff);
-	r_v0 = (uint32_t)(r_t0 < (uint32_t)16);
-L_13e58:
-	{ int c_ = (r_v0 != 0u);
-	r_v0 = (uint32_t)(r_t0 < (uint32_t)4);
-	if (c_) goto L_13e70; }
-	r_a3 = (uint32_t)(r_v1 + (uint32_t)4);
-	r_t0 = (uint32_t)(r_t0 >> 4);
-	r_v1 = (uint32_t)(r_a3 & 0xff);
-	r_v0 = (uint32_t)(r_t0 < (uint32_t)4);
-L_13e70:
-	{ int c_ = (r_v0 != 0u);
-	r_v0 = (uint32_t)(0u + (uint32_t)1);
-	if (c_) goto L_13e84; }
-	r_a3 = (uint32_t)(r_v1 + (uint32_t)2);
-	r_t0 = (uint32_t)(r_t0 >> 2);
-	r_v1 = (uint32_t)(r_a3 & 0xff);
-L_13e84:
-	{ int c_ = (r_t0 == r_v0);
-	r_a3 = (uint32_t)(r_v1 + (uint32_t)1);
-	if (c_) goto L_13e90; }
-	r_v1 = (uint32_t)(r_a3 & 0xff);
-L_13e90:
-	r_v0 = (uint32_t)(r_v1 < (uint32_t)16);
-	if (r_v0 == 0u) {
-	r_v0 = (uint32_t)(r_v1 + (uint32_t)-15);
-	goto L_13eb4; }
-	r_a3 = (uint32_t)(0u + (uint32_t)15);
-	r_a3 = (uint32_t)(r_a3 - r_v1);
-	r_a0 = (uint32_t)(r_a0 << (r_a3 & 31));
-L_13ea8:
-	r_v0 = (uint32_t)(0u | 0u);
-	r_a3 = (uint32_t)(0u | 0u);
-	goto L_13ed0;
-L_13eb4:
-	r_a0 = (uint32_t)(r_a0 >> (r_v0 & 31));
-	goto L_13ea8;
-L_13ebc:
-	{ int c_ = ((int32_t)r_a0 >= 0);
-	r_v0 = (uint32_t)(r_v0 << 1);
-	if (c_) goto L_13ee4; }
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)1);
-	r_a0 = (uint32_t)(r_a0 >> 16);
-L_13ecc:
-	r_a3 = (uint32_t)(r_a3 + (uint32_t)1);
-L_13ed0:
-	r_t0 = (uint32_t)((int32_t)r_a3 < (int32_t)r_a1);
-	if (r_t0 != 0u) {
-	r_a0 = (uint32_t)(r_a0 * r_a0);
-	goto L_13ebc; }
-	r_v1 = (uint32_t)(r_v1 << (r_a1 & 31));
-	goto L_13eec;
-L_13ee4:
-	r_a0 = (uint32_t)(r_a0 >> 15);
-	goto L_13ecc;
-L_13eec:
-	r_v0 = (uint32_t)(r_v1 + r_v0);
-	r_v1 = (uint32_t)(r_v0 << (r_a2 & 31));
-	r_v0 = (uint32_t)(0u + (uint32_t)15);
-	r_a0 = (uint32_t)(r_a0 & 0x7fff);
-	r_v0 = (uint32_t)(r_v0 - r_a2);
-	r_v0 = (uint32_t)(r_a0 >> (r_v0 & 31));
-	r_v0 = (uint32_t)(r_v1 | r_v0);
-L_13f08:
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t fractional_bits = precision & 0xffu;
+	uint32_t out_shift = output_shift & 0xffu;
+	uint32_t result_low = 0u, result_high = 0u;
+
+	(void)unused_a3; (void)csp;
+
+	if (value != 0u) {
+		uint32_t normalized, scan, integer_part, square, i;
+		uint32_t fraction;
+		uint32_t lt256, lt16, lt4;
+
+		if (value < 0x10000u) {
+			scan = value;
+			integer_part = 0u;
+		} else {
+			scan = value >> 16;
+			integer_part = 16u;
+		}
+		lt256 = scan < 0x100u;
+		lt16 = scan < 0x10u;
+		if (!lt256) {
+			integer_part = (integer_part + 8u) & 0xffu;
+			scan >>= 8;
+			lt16 = scan < 0x10u;
+		}
+		lt4 = scan < 4u;
+		if (!lt16) {
+			integer_part = (integer_part + 4u) & 0xffu;
+			scan >>= 4;
+			lt4 = scan < 4u;
+		}
+		if (!lt4) {
+			scan >>= 2;
+			integer_part = (integer_part + 2u) & 0xffu;
+		}
+		if (scan != 1u)
+			integer_part = (integer_part + 1u) & 0xffu;
+
+		if (integer_part >= 16u)
+			normalized = value >> ((integer_part - 15u) & 31u);
+		else
+			normalized = value << ((15u - integer_part) & 31u);
+
+		fraction = 0u;
+		i = 0u;
+		for (;;) {
+			if ((int32_t)i >= (int32_t)fractional_bits)
+				break;
+			square = normalized * normalized;
+			fraction <<= 1;
+			if ((int32_t)square < 0) {
+				fraction++;
+				normalized = square >> 16;
+			} else {
+				normalized = square >> 15;
+			}
+			i++;
+		}
+
+		result_high = ((integer_part << (fractional_bits & 31u)) +
+			       fraction) << (out_shift & 31u);
+		result_low = (normalized & 0x7fffu) >>
+			     ((15u - out_shift) & 31u);
+		result_low = result_high | result_low;
+	}
+
+	return ((uint64_t)result_high << 32) | result_low;
 }
 
 /*
