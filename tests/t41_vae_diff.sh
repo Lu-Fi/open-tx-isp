@@ -12,9 +12,14 @@ prep() { # $1 = out prefix, stdin: header, $2: inc
 	sed -i -e 's/^\(static u32 vae_[a-z_]*\[[^;]*\)\(;\)/\1 __attribute__((section(".vdata")))\2/' \
 	       -e 's/a >= 0x80000000U \&\& a < 0xfffff000U \&\& !(a \& align)/harness_ok(a, align)/' \
 	       -e 's/tg < 0x80000000U || (tg \& 3)/tg < 0x1000U || (tg \& 3)/' \
-	       -e 's/return ((vae_fn_t)(uintptr_t)tg)(a0, a1, a2, a3, sp);/return harness_dispatch(tg, a0, a1, a2, a3, sp);/' $1.top.h
+	       -e 's/return ((vae_fn_t)(uintptr_t)tg)(a0, a1, a2, a3, sp);/return harness_dispatch(tg, a0, a1, a2, a3, sp);/' \
+	       -e 's/^#define vd_\(l[a-z]*\)(a, pc) .*/#define vd_\1(a, pc) vae_\1(a, pc)/' \
+	       -e 's/^#define vd_\(s[a-z]\)(a, v, pc) .*/#define vd_\1(a, v, pc) vae_\1(a, v, pc)/' $1.top.h
+	# #1480: the per-frame functions use the direct accessors vd_*; the random states of this fuzz harness fault
+	# thousands of times per seed, so here vd_* go through the guard again (same code otherwise)
 	echo '#endif' >> $1.top.h
 	grep -q harness_ok $1.top.h
+	! grep -q '^#define vd_[a-z]*(a, .*\*(' $1.top.h || { echo "t41_vae_diff: vd_* still direct in $1.top.h (fuzz states would segfault)"; exit 1; }
 	sed -e 's/u32 sp = (u32)(uintptr_t)vframe;/memset(vframe, 0x5a, sizeof vframe); u32 sp = (u32)(uintptr_t)vframe;/' -e 's/^static const u8 vae_rodata\(\[[0-9]*\]\) __aligned(8)/static u8 vae_rodata\1 __aligned(8) __attribute__((section(".vdata")))/' $2 > $1.gen.inc
 }
 git -C $REPO show $REF:driver/t41/tx_isp_t41_vae.h | prep $W/ref <(git -C $REPO show $REF:driver/t41/tx_isp_t41_vae_gen.inc)
