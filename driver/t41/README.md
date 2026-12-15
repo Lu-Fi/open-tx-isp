@@ -556,6 +556,16 @@ variables, relocations resolved by symbol name to the driver's own objects.
 Every load, store, division and indirect call is guarded; a bad address is
 counted and skipped (`t41: vendor AE guard ...`) instead of oopsing.
 
+Since 2026-12-15 (openimp #539 / #1480) `tx_isp_t41_vae_gen.inc` and
+`tx_isp_t41_dfg_gen.inc` are hand-maintained: `tools/t41_vae/gen.sh` /
+`gen_defog.sh` are retired for them (kept for reference, they only write a
+scratch copy with `VAE_REGEN_OUT`). The functions are rewritten one by one into
+readable C in `tx_isp_t41_ae_c.inc` (real types, named fields, loops); each
+rewrite is proven with `tools/ko_emu/oracle_t41_vae_direct_1480.py` (stock
+`tisp_ae_tune` on recorded camera steps, whole AE / defog frames against the
+instruction translation, instruction count per frame against the vendor).
+`tools/t41_vae/c_functions.txt` lists the rewritten functions.
+
 - The AE histogram IRQ (status bit 5) is dispatched with vendor AE as well;
   event 1 is bound to `t41_vae_calc_process`.
 - Sensor writes go through the translated `sensor_set_integration_time` /

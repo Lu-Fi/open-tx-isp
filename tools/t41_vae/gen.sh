@@ -3,14 +3,18 @@
 #   gen.sh <tx-isp-t41.ko with symbols, H20250310a SDK build> <mipsel-linux-objdump>
 # The reference module is the ingenic-sdk build of the same version as the
 # lift; it is not part of this repository.
+# RETIRED 2026-12-15 (openimp #539 / #1480): driver/t41/tx_isp_t41_vae_gen.inc is hand-maintained C now (readable
+# rewrite in progress).  This script is kept for reference and writes to VAE_REGEN_OUT only (a scratch file to
+# compare against); it never touches the driver file.
 set -e
+[ -n "$VAE_REGEN_OUT" ] || { echo "$0: retired, tx_isp_t41_vae_gen.inc is hand-maintained; set VAE_REGEN_OUT=<scratch file> for a reference copy" >&2; exit 2; }
 KO=$1; OBJDUMP=$2; OBJCOPY=${OBJDUMP%objdump}objcopy
 HERE=$(cd "$(dirname "$0")" && pwd); W=$(mktemp -d)
 $OBJDUMP -dr "$KO" > $W/sdk.dis
 $OBJDUMP -t "$KO" | awk 'NF>=5 && $0 ~ /^[0-9a-f]{8}/ {sec=$(NF-2); if (sec ~ /^\.(bss|data|rodata|sbss)$/) print sec, $1, $(NF-1), $NF}' > $W/secmap.txt
 $OBJCOPY -O binary --only-section=.rodata "$KO" $W/rodata.bin
 $OBJDUMP -r -j .rodata "$KO" > $W/rodata.rel
-VAE_IN=$W VAE_OUT=$HERE/../../driver/t41/tx_isp_t41_vae_gen.inc python3 -I "$HERE/asm2c.py" \
+VAE_IN=$W VAE_OUT=$VAE_REGEN_OUT python3 -I "$HERE/asm2c.py" \
 	tisp_ae_calc_process tisp_ae_roi_point \
 	sensor_set_integration_time sensor_alloc_analog_gain sensor_set_analog_gain \
 	sensor_alloc_integration_time sensor_start_changes sensor_end_changes \
@@ -19,5 +23,5 @@ VAE_IN=$W VAE_OUT=$HERE/../../driver/t41/tx_isp_t41_vae_gen.inc python3 -I "$HER
 	tisp_clm_write_csc_para tisp_clm_ct_interp tisp_clm_write_lut \
 	tisp_ae_algo_init tisp_ae_algo_handle tisp_ae_algo_deinit_internal
 # openimp #1480: per-frame functions access memory directly (no noinline guard)
-python3 -I "$HERE/directpath.py" "$HERE/../../driver/t41/tx_isp_t41_vae_gen.inc" $(grep -v '^#' "$HERE/direct_ae.txt")
+python3 -I "$HERE/directpath.py" "$VAE_REGEN_OUT" $(grep -v '^#' "$HERE/direct_ae.txt")
 rm -rf $W

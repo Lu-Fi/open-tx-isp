@@ -20,6 +20,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Cost: T23 AE (`driver/t23/audit/aelift_cost.py`, aelift_emu 6 scenes x 90 frames, all SAME vs vendor tx-isp-t23.ko) per frame vendor 74646 insns, before 120485 (1.61x), after 78860 (1.06x); lift_xlate call sites T23 35 -> 2, T21 65 -> 0. T21 deep oracle (500 states, 0 mismatches before / after): ADR `tisp_adr_process` 1.21x -> 1.19x vendor, defog `tisp_defog_process` 1.37x -> 1.23x (the remaining T21 gap is not address translation).
 - Device (T23 .30, runtime insmod, 1 RTSP client, 150 s windows old/new/old/new): 15 fps both, nice-19 spinner new +0.9 % free CPU (383.6k -> 387.1k it/30 s), busy 15.3/15.7 % old vs 18.3/16.4 % new (window noise in sy, kworker 2.5 vs 2.4 %); no oops. Vendor stack not runnable at runtime on .30 (#1354).
 - Tests: `tests/check_lift_xlate_const_1481.sh` (source + object guard, mutants), `tests/lift_xlate_const_host.py` (const path == lift_xlate for 750k addresses of both tables, mutant). Harness: the T21 ADR deep oracle no longer zeroes v1 in its traps (every prep had stopped on next, openimp #1491) and prints instructions per equal state.
+## 2026-12-15: T41 vendor AE / defog: generator retired, readable C rewrite started (openimp #539, #1480)
+
+- `driver/t41/tx_isp_t41_vae_gen.inc` and `tx_isp_t41_dfg_gen.inc` are hand-maintained from now on; `tools/t41_vae/gen.sh` and
+  `gen_defog.sh` are retired for them (kept for reference: they refuse to run without `VAE_REGEN_OUT=<scratch file>` and never
+  write into `driver/`). No code change in this step (module object unchanged).
+
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 
 - `driver/t41/tx_isp_t41_vae_gen.inc`, `tx_isp_t41_dfg_gen.inc`: the translated functions that run every frame (64 AE: the
