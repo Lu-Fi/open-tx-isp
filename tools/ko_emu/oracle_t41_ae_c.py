@@ -23,6 +23,8 @@ Emulators, state layout and dump format: oracle_t41_vae_direct_1480.py / oracle_
    (variants that divide by zero: BASE_O and NEW_O only).
 4. --flick N: tisp_ae_fliker_detect alone, N windows of 10 frames with noise of changing amplitude, vendor / BASE_O /
    NEW_O: flicker history and AE cache equal after every frame; the window levels must differ and the decision change.
+5. --algo N: tisp_ae_algo_handle (custom AE library) with the sensor_ctrl_main callbacks, N sequences of 8 answers of
+   the library, vendor / BASE_O / NEW_O: see part_algo().
 Exit 1 on any difference or when a function named in --list has a body in BASE_O that no test executed.
 """
 import argparse, os, random, struct, sys
@@ -30,6 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import oracle_t41_vae_direct_1480 as D
 import oracle_t41_ae_tune as AT
 from unicorn import UC_HOOK_CODE
+from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_V0, UC_MIPS_REG_PC, UC_MIPS_REG_RA
 
 K0 = D.K0
 
@@ -465,12 +468,177 @@ def part_tune(a, vd, eo, eb):
     return bad or vbad or stopped or not same_v
 
 
+ALGO_FN = ['tisp_ae_algo_handle'] + sorted(AT.SCM_FN.values())
+SCM_SHORT = {344: 'sensor_alloc_digital_gain_short', 384: 'sensor_set_digital_gain_short'}
+STUBS = 0x1f000         # sensor driver stand-ins (LOW +): code = value >> s, realized value = code << s
+ALGO_U = 0x1e000        # the ioctl block of the custom AE library
+
+
+def sensor_stub(s):     # srl t0,a0,s; sw t0,0(a2); sll v0,t0,s; jr ra; nop
+    return struct.pack('<5I', 0x00044002 | (s << 6), 0xacc80000, 0x00081000 | (s << 6), 0x03e00008, 0)
+
+
+def algo_hooks(e, vendor):
+    """capture tisp_event_push (channel, id, two argument words) and, in the vendor module, the ISP register writes"""
+    if getattr(e, 'k_algo', 0): return
+    e.k_algo = 1; e.events = []
+    def ev(uc, addr, size, ud):
+        a1 = e.get_reg(UC_MIPS_REG_A1); w = struct.unpack('<12I', e.read(a1, 48))
+        e.events.append((e.get_reg(UC_MIPS_REG_A0), w[2], w[4], w[5]))
+        e.set_reg(UC_MIPS_REG_V0, 0); e.set_reg(UC_MIPS_REG_PC, e.get_reg(UC_MIPS_REG_RA))
+    a = e.addr('tisp_event_push'); e.uc.hook_add(UC_HOOK_CODE, ev, begin=a, end=a)
+    if vendor:
+        e.regs = []
+        def rw(uc, addr, size, ud):
+            e.regs.append((e.get_reg(UC_MIPS_REG_A0), e.get_reg(UC_MIPS_REG_A1)))
+            e.set_reg(UC_MIPS_REG_V0, 0); e.set_reg(UC_MIPS_REG_PC, e.get_reg(UC_MIPS_REG_RA))
+        def rr(uc, addr, size, ud):
+            e.set_reg(UC_MIPS_REG_V0, 0); e.set_reg(UC_MIPS_REG_PC, e.get_reg(UC_MIPS_REG_RA))
+        a = e.addr('system_reg_write'); e.uc.hook_add(UC_HOOK_CODE, rw, begin=a, end=a)
+        a = e.addr('system_reg_read'); e.uc.hook_add(UC_HOOK_CODE, rr, begin=a, end=a)
+
+
+def algo_seq(rnd, k):
+    """one sequence: sensor stand-ins, WDR word, steps (8 words of the library each; values repeat so that the
+    'unchanged, no event' branches run)"""
+    kind = ('plain', 'wdr', 'plain', 'wdr', 'no-it-fn', 'wdr-no-it-fn', 'wdr-no-dgain-short-fn', 'no-again-fn')[k % 8]
+    sh = {196: rnd.choice([0, 8, 12]), 200: rnd.choice([0, 8, 12]), 204: rnd.choice([0, 10, 16]), 208: rnd.choice([0, 10, 16]),
+          212: rnd.choice([0, 1, 3]), 216: rnd.choice([0, 1, 2])}
+    null = {'no-it-fn': [212], 'wdr-no-it-fn': [212], 'wdr-no-dgain-short-fn': [208], 'no-again-fn': [196]}.get(kind, [])
+    def gain():
+        r = rnd.random()
+        return rnd.getrandbits(32) if r < .03 else rnd.randrange(1, 1024) if r < .08 else rnd.choice([1024, rnd.randrange(1024, 65536), rnd.randrange(1024, 1 << 20)])
+    def lines(): return rnd.choice([rnd.randrange(8, 3000), rnd.randrange(8, 65536), rnd.getrandbits(32) | 8])
+    steps = []; cur = None
+    for i in range(8):
+        if cur is None or rnd.random() < .6:
+            cur = [lines(), gain(), gain(), gain(), lines(), gain(), gain(), gain()]
+        elif rnd.random() < .5:
+            cur = list(cur); cur[rnd.randrange(8)] = gain()
+        wdr = 1 if kind.startswith('wdr') else rnd.choice([0, 0, 2, rnd.getrandbits(32) & ~1 | 2])
+        steps.append((tuple(cur), wdr))
+    return kind, sh, null, steps, (k // 8) % 2      # channel: both AE channels share the recorded state
+
+
+def algo_run(e, pre, seq, vendor):
+    kind, sh, null, steps, ch = seq
+    if vendor:
+        h, bl = vend_state(e, pre); L = AT.LAY; low = AT.LOW; pfx = ''
+        scm = bytearray(AT.blk(pre, 'scm'))
+        for o, n in list(AT.SCM_FN.items()) + list(SCM_SHORT.items()): struct.pack_into('<I', scm, o, e.addr(n))
+        e.write(e.addr('sensor_ctrl_main'), bytes(scm))
+        e.write(low + D.CORE, b'\0' * 0x6000)
+        for c in range(2): e.write(low + D.CORE + c * 96 + 360, struct.pack('<I', low + D.SENS))
+        e.write(e.addr('g_ispcore'), struct.pack('<I', low + D.CORE))
+        for k, n in enumerate(('gib_info', 'blc_info')):
+            e.write(e.addr(n), struct.pack('<2I', low + 0x16000 + 0x2000 * k, low + 0x16000 + 0x2000 * k))
+    else:
+        h, bl = D.load_state(e, pre); L = D.LAY0; low = K0 | D.LOW_PHYS; pfx = 'vae_'
+        scm = e.addr('sensor_ctrl_main_storage')
+        for o, n in SCM_SHORT.items(): e.write(scm + o, struct.pack('<I', e.addr(n)))    # the driver's own (sensor_init), not part of the translation
+        e.write(e.addr('t41_vae_events'), struct.pack('<I', 0xffffffff)); e.write(e.addr('vae_faults'), b'\0' * 4)
+    algo_hooks(e, vendor)
+    for k, o in enumerate(sorted(sh)):
+        e.write(low + STUBS + 32 * k, sensor_stub(sh[o]))
+        e.write(low + D.SENS + o, struct.pack('<I', 0 if o in null else low + STUBS + 32 * k))
+    ta = [pfx + n for n in ('ta_custom_again', 'ta_custom_ev', 'ta_custom_ev_short', 'ta_custom_tgain', 'ta_custom_tgain_short')]
+    for n in ta: e.write(e.addr(n), b'\0' * 8)
+    info, cch = pfx + 'ae_info' if vendor else 'ae_info', 'ae_cache'
+    e.write(e.addr('ae_info') + 4 * ch, e.read(e.addr('ae_info') + 4 * h[3], 4)); e.write(e.addr(cch) + 4 * ch, e.read(e.addr(cch) + 4 * h[3], 4))
+    out = []; ins = 0
+    for words, wdr in steps:
+        e.write(L['info'] + 12, struct.pack('<I', wdr))
+        e.write(low + ALGO_U, struct.pack('<12I', 0, ch, 0, 0, *words))
+        e.events.clear(); e.regs.clear()
+        if vendor:
+            r = e.call('tisp_ae_algo_handle', ch, low + ALGO_U); stop, n, f = r.stop, r.insns, 0
+        else:
+            _, _, n, stop = e.kcall('vae_tisp_ae_algo_handle', ch, low + ALGO_U, 0, 0, CSP)
+            f = struct.unpack('<I', e.read(e.addr('vae_faults'), 4))[0]
+        ins += n
+        out.append((stop, f, list(e.events), list(e.regs), {k: e.read(L[k], len(v)) for k, v in bl.items()},
+                    e.read(low + D.CORE, 0x1000), e.read(low + D.SENS, 0x1000), e.read(low + 0x16000, 0x4000),
+                    b''.join(e.read(e.addr(n), 8) for n in ta), e.read(low + ALGO_U, 48)))
+        if stop: break
+    return out, ins
+
+
+def algo_same(x, y, off):
+    """two step results; off: address difference of the two layouts (pointer words may differ by it)"""
+    def eqb(p, q):
+        if p == q: return True
+        if not isinstance(p, bytes) or len(p) != len(q): return False
+        for w in range(0, len(p) - 3, 4):
+            a, b = struct.unpack_from('<I', p, w)[0], struct.unpack_from('<I', q, w)[0]
+            if a != b and a != ((b + off) & M32): return False
+        return True
+    if x[0] != y[0] or x[2] != y[2] or x[3] != y[3]: return False
+    return all(eqb(x[4][k], y[4][k]) for k in x[4]) and all(eqb(x[i], y[i]) for i in range(5, 10))
+
+
+def part_algo(a, ve, eo, eb):
+    """tisp_ae_algo_handle with the sensor_ctrl_main callbacks, sequences of 8 library answers (state carried), in the
+    vendor module, BASE_O and NEW_O: events, ISP register writes, AE blocks, sensor block, change records, gib / blc
+    blocks and the ta_custom_* words must be equal after every step; the channel changes every 8 sequences.  The sensor driver is a stand-in that rounds.
+    sensor_ctrl_main + 344 / + 384 (short digital gain) are not part of the translation: the driver's own functions
+    (sensor_init) in both objects."""
+    pre = next(p for p, q in AT.recs(a.dumps[0]) if AT.hdr(p)[0] == 0x39353241)
+    rnd = random.Random(5391480); cov = Cover(eb, ALGO_FN)
+    off = (K0 | D.LOW_PHYS) - AT.LOW
+    n = bad = vsame = vbad = vguard = 0; ins = {'vendor': 0, 'new': 0, 'base': 0}; nev = set(); nst = 0; vsteps = 0; bykind = {}; stopped = 0
+    for k in range(a.algo):
+        seq = algo_seq(rnd, k); kind = seq[0]; wdr = kind.startswith('wdr')
+        on, i_n = algo_run(eo, pre, seq, False)
+        ob, i_b = algo_run(eb, pre, seq, False)
+        n += 1
+        if any(x[0] for x in on + ob): stopped += 1
+        if len(on) != len(ob) or any(not algo_same(x, y, 0) or x[1] != y[1] for x, y in zip(on, ob)):
+            bad += 1
+            if bad <= 6:
+                i = next((i for i, (x, y) in enumerate(zip(on, ob)) if not algo_same(x, y, 0) or x[1] != y[1]), -1)
+                print('algo seq %d (%s) step %d: new != before; events %s / %s' % (k, kind, i, on[i][2] if i >= 0 else '', ob[i][2] if i >= 0 else ''))
+            continue
+        for x in on: nev |= {e[1] for e in x[2]}
+        if kind == 'no-again-fn': vguard += 1; continue       # the vendor jumps to address 0
+        ov, i_v = algo_run(ve, pre, seq, True)
+        clean = next((i for i, x in enumerate(on) if x[1]), len(on))     # steps before the first guard note
+        guard = clean < len(on)
+        eq = len(on) == len(ov) and all(algo_same(x, y, off) for x, y in zip(on[:clean], ov[:clean]))
+        if eq: vsteps += clean; bykind[kind] = bykind.get(kind, 0) + clean
+        if eq and not guard:
+            vsame += 1; nst += len(on); ins['vendor'] += i_v; ins['new'] += i_n; ins['base'] += i_b
+        elif guard and eq: vguard += 1
+        else:
+            vbad += 1
+            if vbad <= 6:
+                i = next((i for i, (x, y) in enumerate(zip(on[:clean], ov[:clean])) if not algo_same(x, y, off)), -1)
+                d = [j for j in (0, 2, 3, 5, 6, 7, 8, 9) if i >= 0 and x_ne(on[i][j], ov[i][j], off)] if i >= 0 else []
+                print('algo seq %d (%s) step %d: new != vendor in %s; events %s / %s' % (k, kind, i, d, on[i][2] if i >= 0 else '', ov[i][2] if i >= 0 else ''))
+    print('algo: tisp_ae_algo_handle %d sequences of 8 steps, %d differ (new vs before), %d stopped; %d == vendor, %d != vendor, %d with a guard note '
+          '(vendor divides by zero / jumps to 0; vendor-equal before it); event ids seen %s' % (n, bad, stopped, vsame, vbad, vguard, sorted(nev)))
+    print('algo: steps == vendor (up to the first guard note of a sequence): %d; per kind %s' % (vsteps, sorted(bykind.items())))
+    if nst: print('algo: insns/step on the vendor-equal sequences: vendor %d, before %d, after %d' % (ins['vendor'] // nst, ins['base'] // nst, ins['new'] // nst))
+    for nm in ('sensor_start_changes', 'sensor_end_changes'):      # empty in the vendor module and in both objects
+        r = [e.kcall('vae_' + nm, 1, 2, 3, 4, CSP)[3] for e in (eo, eb)] + [ve.call(nm, 1, 2).stop]
+        if any(r): bad += 1; print('algo %s: stop %s' % (nm, r))
+    rep = cov.report()
+    for nm, (hit, total) in rep.items(): print('cover %-34s %4d of %4d instructions of the previous body (algo sequences)' % (nm, hit, total))
+    return bad or vbad or stopped or not vsame, {nm for nm, (hit, total) in rep.items() if hit or not total}
+
+
+def x_ne(p, q, off):
+    if isinstance(p, bytes) and isinstance(q, bytes) and len(p) == len(q):
+        return any(struct.unpack_from('<I', p, w)[0] not in (struct.unpack_from('<I', q, w)[0], (struct.unpack_from('<I', q, w)[0] + off) & M32) for w in range(0, len(p) - 3, 4))
+    return p != q
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('ko'); ap.add_argument('new'); ap.add_argument('--base', required=True)
     ap.add_argument('--dumps', nargs='*', default=[]); ap.add_argument('--chain', type=int, default=0)
     ap.add_argument('--leaf', type=int, default=0); ap.add_argument('--meter', type=int, default=0)
     ap.add_argument('--flick', type=int, default=0)
     ap.add_argument('--tune', type=int, default=0)
+    ap.add_argument('--algo', type=int, default=0)
     ap.add_argument('--verbose', action='store_true')
     ap.add_argument('--list', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 't41_vae', 'c_functions.txt'))
     a = ap.parse_args()
@@ -486,6 +654,8 @@ if __name__ == '__main__':
         rc |= bool(part_flick(a, AT.Vend(a.ko).e, eo, eb)); tested |= {'tisp_ae_fliker_detect', 'tisp_ae_sort_H2L'}
     if a.tune:
         rc |= bool(part_tune(a, AT.Vend(a.ko), eo, eb)); tested.add('tisp_ae_tune')
+    if a.algo:
+        bad, done = part_algo(a, AT.Vend(a.ko).e, eo, eb); rc |= bool(bad); tested |= done & set(names)
     if a.chain:
         bad, cov = part_chain(a, eo, eb, names); rc |= bool(bad)
         for n, (hit, total) in cov.report().items():

@@ -76,6 +76,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device (T41 .34 sc5336, runtime ko, 1 RTSP client, 150 s windows, #1480 ko vs this one, `audit/t41-ae-c/dev/b3r2`): AE frame
   170 -> 127 us per frame (max 1001 -> 957 us); busy 12.3 / 12.6 %, stream 3719 / 3734 frames in 152 s, AE faults 0 / 0,
   0 oops; flashed stack restored.
+- Batch 4, 13 more functions in readable C: `tisp_ae_algo_handle` (custom AE library: integration time, analog and digital
+  gain to the sensor through the `sensor_ctrl_main` callbacks, the rest to the ISP digital gain, realized values into the AE
+  state, one event per changed value; 460 lines of register form -> about 100) and the 12 `sensor_ctrl_main` callbacks of the
+  translation (`sensor_alloc_*` / `sensor_set_*` for integration time, analog and digital gain, long and short, and the two
+  empty `sensor_start_changes` / `sensor_end_changes`). New structs for the sensor block, the change records the frame
+  interrupt reads, the callback table and the event record. Vendor quirks kept and commented: the short analog gain is
+  compared with a read-only zero table and remembered in the slot of the long gain, the short total gain event goes to
+  channel 0, `sensor_alloc_integration_time_short` checks the long function pointer. Not vendor flow: the control blocks and
+  the event record start zeroed (vendor: stack contents in the words it does not set), `ae_info[ch]` is read once.
+- Proof (`audit/t41-ae-c/prove-b4c.log`, `prove-b4c-algo.log`): new `--algo` part of `tools/ko_emu/oracle_t41_ae_c.py`: 400
+  sequences of 8 library answers (state carried, both channels, WDR word 0 / 1 / other, sensor stand-ins that round, sensors
+  without an integration time or short digital gain function): events, ISP register writes, AE blocks, sensor block, change
+  records and `ta_custom_*` new == previous in all 400, == vendor in all 2643 steps before a guard note (83 sequences reach a
+  divide by zero or a null sensor function: new == previous). Other parts unchanged green (96 camera steps, tune 1500, meter,
+  flicker, AE frame 8 + 40, fuzz IDENTICAL, guard 7 mutations). Instructions: `tisp_ae_algo_handle` step 3971 -> 3366 (vendor
+  2643; the rest is the still translated digital gain writers), AE frame 69513 -> 69449 (vendor ~65 k). 41 of 71 AE functions
+  are rewritten.
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 
