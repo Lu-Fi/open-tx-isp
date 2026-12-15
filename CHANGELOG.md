@@ -33,6 +33,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Test: `tests/check_t41_vae_direct_1480.sh` (per-frame call tree vs the lists, no guard in a listed body, plain `vd_*`, object
   check with `T41_OBJ`, oracle `tools/ko_emu/oracle_t41_vae_direct_1480.py` with `T41_OEM_KO`; 5 mutants). The guards never
   fired in these paths on the cameras (only the divide-by-zero notes of `vae_divu`, which stay).
+- Device (T41 .34 sc5336, runtime ko, 1 RTSP client): AE frame (`vae_tisp_ae_calc_process`, TX_ISP_LOAD_STATS timing)
+  294 -> 167 us per frame (max 2188 -> 893 us), 0.9 -> 0.5 % of one core; system busy within noise (old 11.7 / new 11.8 /
+  vendor 12.7 %, spinner 29013 / 29084 / 27925 it/s, 25 fps all). The defog soft path does not run on .34 at all (statistics
+  IRQ never fires, openimp #1493), so its saving is not visible there.
 
 ## 2026-12-15: T41 `fs_resume_module` / `fs_suspend_module` vendor-equal error return and signed compares (openimp #1472)
 
