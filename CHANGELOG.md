@@ -93,6 +93,23 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   flicker, AE frame 8 + 40, fuzz IDENTICAL, guard 7 mutations). Instructions: `tisp_ae_algo_handle` step 3971 -> 3366 (vendor
   2643; the rest is the still translated digital gain writers), AE frame 69513 -> 69449 (vendor ~65 k). 41 of 71 AE functions
   are rewritten.
+- Batch 5, 11 more functions in readable C: the ISP digital gain writers `tisp_blc_ae_write_dgain` / `tisp_gib_ae_write_dgain`
+  (gain x base, range select 0..3, register codes; 170 + 190 lines of register form -> 2 x 15 lines with 4 shared helpers),
+  `tisp_set_ae_long_ag` / `tisp_set_ae_short_ag` with `tisp_set_sensor_analog_gain` / `tisp_set_sensor_short_analog_gain`
+  (analog gain to the sensor, digital gain takes the rounding difference), `tisp_ae_long_set_sensor_integration_time` /
+  `..short..`, `tisp_ae_fps_calc_max_exp`, `tisp_ae_max_exp_calc_fps`, `tisp_set_ae_sensor_fps`. New named fields (frame
+  rate, frame lines, short exposure, digital gain limits). Not vendor flow: the vendor passes all of `sensor_ctrl_main` by
+  value (a 416-byte copy per call) to the analog gain setters, here the two callback pointers are read from the table
+  (register-form callers still pass the copy, the entry reads it); the vendor computes a third register code in
+  `tisp_blc_ae_write_dgain` and drops it, this dead call is gone; the gain control block starts zeroed.
+- Proof (`audit/t41-ae-c/prove-b5.log`): new `--expo` part: 1500 random states x 9 calls (state carried), return values, ISP
+  register writes, callback calls, AE blocks, sensor block, change records, `tisp_par_info`: new == previous in all 1500,
+  == vendor in every call without a divide by zero (1103 .. 1500 calls per function, all four gain ranges, 342 frame rate
+  calls); other parts unchanged green. Instructions per call (vendor / previous / new): blc 233 / 366 / 125, gib 277 / 443 /
+  169, long_ag 1225 / 1018 / 188, short_ag 1176 / 978 / 182, set integration time 54 / 72 / 70, fps_calc_max_exp 169 / 224 /
+  180, max_exp_calc_fps 158 / 214 / 172, set_ae_sensor_fps 35 / 38 / 45; AE frame 69449 -> 69295 (8-frame oracle, vendor
+  64969), 68024 -> 65460 (40-frame variants). 52 of 71 AE functions are rewritten. Batch 4 mutants: 7 of 7 fail the `--algo`
+  part (`audit/t41-ae-c/mutant-b4.log`).
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 

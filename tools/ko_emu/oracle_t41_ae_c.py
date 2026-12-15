@@ -25,6 +25,7 @@ Emulators, state layout and dump format: oracle_t41_vae_direct_1480.py / oracle_
    NEW_O: flicker history and AE cache equal after every frame; the window levels must differ and the decision change.
 5. --algo N: tisp_ae_algo_handle (custom AE library) with the sensor_ctrl_main callbacks, N sequences of 8 answers of
    the library, vendor / BASE_O / NEW_O: see part_algo().
+6. --expo N: digital gain writers, analog gain / integration time setters, frame rate helpers: see part_expo().
 Exit 1 on any difference or when a function named in --list has a body in BASE_O that no test executed.
 """
 import argparse, os, random, struct, sys
@@ -632,6 +633,129 @@ def x_ne(p, q, off):
     return p != q
 
 
+EXPO_FN = ['tisp_blc_ae_write_dgain', 'tisp_gib_ae_write_dgain', 'tisp_set_sensor_analog_gain', 'tisp_set_sensor_short_analog_gain',
+           'tisp_set_ae_long_ag', 'tisp_set_ae_short_ag', 'tisp_ae_long_set_sensor_integration_time',
+           'tisp_ae_short_set_sensor_integration_time', 'tisp_ae_fps_calc_max_exp', 'tisp_ae_max_exp_calc_fps', 'tisp_set_ae_sensor_fps']
+FPS_STUB = STUBS + 0x400    # stand-in for sensor_ctrl_main + 420 (sensor_set_fps): returns at once, the call is recorded
+
+
+def expo_case(rnd):
+    def gain(): return rnd.choice([1024, rnd.randrange(1024, 65536), rnd.randrange(1024, 1 << 20), rnd.randrange(1, 1024), rnd.getrandbits(32)])
+    def dg(): return rnd.choice([0, 1024, rnd.randrange(1 << 12), rnd.randrange(1 << 16), rnd.randrange(1 << 20), rnd.getrandbits(32)])
+    ag, ags = gain(), gain(); pos = rnd.choice([10, 10, 10, 8, 16, 0, 0x1000a])
+    fps = rnd.choice([25 << 10, rnd.randrange(1, 120 << 10), rnd.getrandbits(32)]); lo, hi = sorted([rnd.randrange(1, 60 << 10), rnd.randrange(1, 60 << 10)])
+    if rnd.random() < .2: lo, hi = hi, lo
+    cl = hi if hi < fps else lo if fps < lo else fps
+    code = ((((cl << 1) & M32) >> (pos & 31)) << 16) + 2 & M32
+    return dict(
+        pokes=[('cache', 0x240, '<4I', (rnd.choice([rnd.randrange(1 << 16), rnd.getrandbits(32)]), ag, rnd.getrandbits(32), gain())),
+               ('cache', 0x250, '<4I', (rnd.choice([rnd.randrange(1 << 16), rnd.getrandbits(32)]), ags, rnd.getrandbits(32), gain())),
+               ('cache', 0x270, '<I', rnd.randrange(4000)), ('cache', 0x27c, '<I', rnd.choice([1024, gain(), M32])),
+               ('cache', 0x29c, '<I', rnd.choice([1024, gain(), M32])),
+               ('cache', 0x4ec, '<3I', (rnd.choice([25 << 10, rnd.randrange(1, 120 << 10), rnd.getrandbits(32)]), lo, hi)),
+               ('cache', 0x4fb, '<B', rnd.choice([0, 0, 0, 1])), ('cache', 0x4ff, '<B', rnd.choice([0, 0, 0, 1])), ('cache', 0x500, '<B', rnd.choice([0, 0, 0, 0, 1])),
+               ('st', 0x1dc4, '<I', rnd.choice([ag, ag, gain()])), ('st', 0x1dd4, '<I', rnd.choice([ags, ags, gain()])),
+               ('st', 0x216a, '<H', rnd.choice([rnd.randrange(100, 3000), rnd.randrange(1 << 16)])),
+               ('par', 0x678, '<I', fps), ('par', 0x6c4, '<I', rnd.choice([0, 1, 1, 1, 2])), ('par', 0x6c0, '<I', pos)],
+        margin=rnd.randrange(3000), par_fps=rnd.choice([code, code, 0, rnd.getrandbits(32)]),
+        blc=(dg(), dg()), gib=(dg(), rnd.choice([0, 1, 255])),
+        sh={196: rnd.choice([0, 8, 12]), 200: rnd.choice([0, 8, 12])},
+        calls=[('tisp_blc_ae_write_dgain', (rnd.randrange(2), dg(), dg()), (dg(),)), ('tisp_gib_ae_write_dgain', (dg(), dg(), dg()), (dg(),)),
+               ('tisp_set_ae_long_ag', (), ()), ('tisp_set_ae_short_ag', (), ()), ('tisp_ae_long_set_sensor_integration_time', (), ()),
+               ('tisp_ae_short_set_sensor_integration_time', (), ()),
+               ('tisp_ae_fps_calc_max_exp', (rnd.choice([25 << 10, rnd.randrange(1, 120 << 10), rnd.getrandbits(32), 0]),), ()),
+               ('tisp_ae_max_exp_calc_fps', (rnd.choice([rnd.randrange(8000), rnd.getrandbits(32)]),), ()), ('tisp_set_ae_sensor_fps', (), ())])
+
+
+def expo_run(e, pre, case, vendor):
+    if vendor:
+        h, bl = vend_state(e, pre); L = AT.LAY; low = AT.LOW; scm_n, par_n = 'sensor_ctrl_main', 'tisp_par_info'
+        scm = bytearray(AT.blk(pre, 'scm'))
+        for o, n in list(AT.SCM_FN.items()) + list(SCM_SHORT.items()): struct.pack_into('<I', scm, o, e.addr(n))
+        e.write(e.addr(scm_n), bytes(scm))
+        e.write(low + D.CORE, b'\0' * 0x6000)
+        for c in range(2): e.write(low + D.CORE + c * 96 + 360, struct.pack('<I', low + D.SENS))
+        e.write(e.addr('g_ispcore'), struct.pack('<I', low + D.CORE))
+        for k, n in enumerate(('gib_info', 'blc_info')):
+            e.write(e.addr(n), struct.pack('<2I', low + 0x16000 + 0x2000 * k, low + 0x16000 + 0x2000 * k))
+    else:
+        h, bl = D.load_state(e, pre); L = D.LAY0; low = K0 | D.LOW_PHYS; scm_n, par_n = 'sensor_ctrl_main_storage', 'tisp_par_info_storage'
+        for o, n in SCM_SHORT.items(): e.write(e.addr(scm_n) + o, struct.pack('<I', e.addr(n)))
+        e.write(e.addr('vae_faults'), b'\0' * 4)
+    algo_hooks(e, vendor)
+    if not getattr(e, 'k_fps', 0):
+        e.k_fps = 1
+        def hk(uc, addr, size, ud):
+            e.events.append(('fps', e.get_reg(UC_MIPS_REG_A0), struct.unpack('<I', e.read(e.get_reg(UC_MIPS_REG_A1) + 12, 4))[0]))
+        e.uc.hook_add(UC_HOOK_CODE, hk, begin=low + FPS_STUB, end=low + FPS_STUB)
+    e.write(low + FPS_STUB, struct.pack('<2I', 0x03e00008, 0))
+    ch = h[3]
+    e.write(e.addr(scm_n) + 420, struct.pack('<I', low + FPS_STUB)); e.write(e.addr(scm_n) + ch * 108 + 52, struct.pack('<I', case['margin']))
+    e.write(e.addr(par_n), b'\0' * 504); e.write(e.addr(par_n) + ch * 160 + 48, struct.pack('<I', case['par_fps']))
+    for k, o in enumerate(sorted(case['sh'])):
+        e.write(low + STUBS + 32 * k, sensor_stub(case['sh'][o])); e.write(low + D.SENS + o, struct.pack('<I', low + STUBS + 32 * k))
+    for blk, off, fmt, val in case['pokes']:
+        e.write(L[blk] + off, struct.pack(fmt, *(val if isinstance(val, tuple) else (val,))))
+    blc, gib = low + 0x18000, low + 0x16000
+    e.write(blc + 12, struct.pack('<I', case['blc'][0])); e.write(blc + 44, struct.pack('<I', case['blc'][1]))
+    e.write(gib + 16, struct.pack('<I', case['gib'][0])); e.write(gib + 41, bytes([case['gib'][1]]))
+    out = []; ins = {}
+    for name, regs, stack in case['calls']:
+        e.events.clear(); e.regs.clear()
+        if vendor:
+            r = e.call(name, ch, *regs, stack_args=stack); stop, n, f, v0 = r.stop, r.insns, 0, r.v0
+        else:
+            for k, w in enumerate(stack): e.write(CSP + 16 + 4 * k, struct.pack('<I', w))
+            v0, _, n, stop = e.kcall('vae_' + name, *([ch] + list(regs) + [0] * (3 - len(regs))), CSP)
+            f = struct.unpack('<I', e.read(e.addr('vae_faults'), 4))[0]
+        ins[name] = n
+        out.append((stop, f, list(e.events), list(e.regs), {k: e.read(L[k], len(v)) for k, v in bl.items()},
+                    e.read(low + D.CORE, 0x1000), e.read(low + D.SENS, 0x1000), e.read(e.addr(par_n), 504),
+                    v0 if 'calc' in name else 0, b''))
+        if stop: break
+    return out, ins
+
+
+def part_expo(a, ve, eo, eb):
+    """The digital gain writers (ISP registers), the analog gain / integration time setters with the sensor_ctrl_main
+    callbacks and the frame rate helpers: N random states, nine calls each (state carried), vendor / BASE_O / NEW_O:
+    return values of the two calculators, ISP register writes, callback calls, AE blocks, sensor block, change
+    records and tisp_par_info equal after every call.  After a guard note (divide by zero) only BASE_O / NEW_O count."""
+    pre = next(p for p, q in AT.recs(a.dumps[0]) if AT.hdr(p)[0] == 0x39353241)
+    rnd = random.Random(15395); cov = Cover(eb, EXPO_FN); off = (K0 | D.LOW_PHYS) - AT.LOW
+    n = bad = stopped = vbad = 0; calls = {}; ins = {}; fpsc = 0; ranges = set()
+    for k in range(a.expo):
+        case = expo_case(rnd)
+        on, i_n = expo_run(eo, pre, case, False); ob, i_b = expo_run(eb, pre, case, False); n += 1
+        if any(x[0] for x in on + ob): stopped += 1
+        if len(on) != len(ob) or any(not algo_same(x, y, 0) or x[1] != y[1] for x, y in zip(on, ob)):
+            bad += 1
+            if bad <= 6:
+                i = next((i for i, (x, y) in enumerate(zip(on, ob)) if not algo_same(x, y, 0) or x[1] != y[1]), -1)
+                print('expo case %d call %s: new != before' % (k, case['calls'][i][0] if i >= 0 else '?'))
+            continue
+        ov, i_v = expo_run(ve, pre, case, True)
+        for i, (name, _, _) in enumerate(case['calls']):
+            if i >= len(on): break
+            fpsc += sum(1 for ev in on[i][2] if ev[0] == 'fps'); ranges |= {v for r, v in on[i][3] if r in (0x202c, 0x2038, 0x803c)}
+            if on[i][1] != (on[i - 1][1] if i else 0): break          # guard note in this call: the vendor divides by zero
+            if i >= len(ov) or not algo_same(on[i], ov[i], off):
+                vbad += 1
+                if vbad <= 6:
+                    d = [j for j in (0, 2, 3, 5, 6, 7, 8) if i < len(ov) and x_ne(on[i][j], ov[i][j], off)]
+                    print('expo case %d call %s: new != vendor in %s %s' % (k, name, d, [(on[i][j], ov[i][j]) for j in d if j in (0, 2, 3, 8)][:2]))
+                break
+            calls[name] = calls.get(name, 0) + 1
+            t = ins.setdefault(name, [0, 0, 0]); t[0] += i_v[name]; t[1] += i_b[name]; t[2] += i_n[name]
+    print('expo: %d states, %d differ (new vs before), %d stopped, %d != vendor; sensor_set_fps calls %d, dgain ranges seen %s' % (n, bad, stopped, vbad, fpsc, sorted(ranges)))
+    for name in EXPO_FN:
+        if name in calls: print('expo %-42s %4d calls == vendor; insns/call vendor %d, before %d, after %d' % ((name, calls[name]) + tuple(t // calls[name] for t in ins[name])))
+    rep = cov.report()
+    for nm, (hit, total) in rep.items(): print('cover %-34s %4d of %4d instructions of the previous body (expo states)' % (nm, hit, total))
+    ok = all(calls.get(nm, 0) for nm in EXPO_FN if 'sensor_analog' not in nm and 'sensor_short_analog' not in nm)
+    return bad or vbad or stopped or not ok, {nm for nm, (hit, total) in rep.items() if hit}
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('ko'); ap.add_argument('new'); ap.add_argument('--base', required=True)
     ap.add_argument('--dumps', nargs='*', default=[]); ap.add_argument('--chain', type=int, default=0)
@@ -639,6 +763,7 @@ if __name__ == '__main__':
     ap.add_argument('--flick', type=int, default=0)
     ap.add_argument('--tune', type=int, default=0)
     ap.add_argument('--algo', type=int, default=0)
+    ap.add_argument('--expo', type=int, default=0)
     ap.add_argument('--verbose', action='store_true')
     ap.add_argument('--list', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 't41_vae', 'c_functions.txt'))
     a = ap.parse_args()
@@ -656,6 +781,8 @@ if __name__ == '__main__':
         rc |= bool(part_tune(a, AT.Vend(a.ko), eo, eb)); tested.add('tisp_ae_tune')
     if a.algo:
         bad, done = part_algo(a, AT.Vend(a.ko).e, eo, eb); rc |= bool(bad); tested |= done & set(names)
+    if a.expo:
+        bad, done = part_expo(a, AT.Vend(a.ko).e, eo, eb); rc |= bool(bad); tested |= done & set(names)
     if a.chain:
         bad, cov = part_chain(a, eo, eb, names); rc |= bool(bad)
         for n, (hit, total) in cov.report().items():
