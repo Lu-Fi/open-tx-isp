@@ -204,7 +204,13 @@ static inline void t41_adr_put16(unsigned char *p,unsigned int v)
 { p[0]=v; p[1]=v>>8; }
 
 static inline void t41_adr_put32(unsigned char *p,unsigned int v)
-{ p[0]=v; p[1]=v>>8; p[2]=v>>16; p[3]=v>>24; }
+{
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	((struct t41_le_u32 *)p)->v = v;
+#else
+	p[0]=v; p[1]=v>>8; p[2]=v>>16; p[3]=v>>24;
+#endif
+}
 
 static inline unsigned int t41_adr_bits(const unsigned char *p,unsigned int bit,unsigned int width)
 {

@@ -4,6 +4,14 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-15: T41 little-endian accessors are one word access; AWB diag block gets a switch (openimp #1483, ref #1322)
+
+- `t41_tmo_le16/le32`, `t41_adr_put32`, `t41_ae_put32` (tx_isp_t41_tmo.h / _adr.h / _ae.h) read and write through a packed word (as the T32/T33 accessors of #1322) instead of 2-4 byte accesses; big endian builds keep the byte version. Same values at every alignment. Native AWB workfn text 86448 -> 83204 bytes, `t41_native_awb_control` 6176 -> 5628, ADR frame 18864 -> 18672 (tx_isp_t41_recovered.o, mipsel kernel flags).
+- New module parameter `awb_diag_en` (0644, default 1 = output unchanged): 0 skips the per-frame AWB diag block (non-zero count over the 8192-word bank, 20 MMIO reads, awb_diag* arrays). Default NOT changed: the diag arrays are read by tests/tools, so switching it off is a user decision. The vendor has no such block.
+- Not done (would change behaviour or aliasing): the two 67.6 KB state copies per AWB frame stay, because `awb_info` hands pointers into `saved` to the custom AWB library, which may write it between frames.
+- Proof: `tests/check_t41_accessors_1483.sh` (`make t41_accessors_1483_check`, 3 / 3 mutants); t41_awb_algo_host, t41_awb_plus_host, t41_custom_awb / ae checks green; check-soc t41: 1330 SAME / 108 DIFF (hand-written native code plus functions whose static data moved), no new function missing. `t41_ae_algo_host` fails before and after (pre-existing, unrelated).
+- Device (T41 .34, runtime insmod of base vs new ko, 1 RTSP client, 150 s windows): busy 12.5 / 12.7 % (base) vs 12.3 / 12.3 % (new), `awb_diag_en=0` 12.9 %, nice-19 spinner 572 / 547 k vs 564 / 552 k, 25 fps all, 0 oops. Difference is inside the noise (system busy is dominated by wifi / USB, sy 9.7 %); no per-frame saving is visible at system level.
+
 ## 2026-12-15: T41 `fs_resume_module` / `fs_suspend_module` vendor-equal error return and signed compares (openimp #1472)
 
 - `driver/t41/tx_isp_t41_recovered.c`: both callbacks return -EINVAL for a NULL or error pointer (vendor 0xfad4 / 0x11188 `li -22`; ours returned 0), compare the activation state, channel count and channel state signed (`slti` / `slt`, vendor 0xfaec / 0xfb34 / 0xfb9c / 0x111a0) and `fs_suspend_module` returns 0 after its message (vendor `s0 = 0`; ours returned the printf result).
