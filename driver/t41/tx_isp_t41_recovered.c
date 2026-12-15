@@ -57904,255 +57904,207 @@ void tx_isp_t41_calibrated_ccm_apply(void)
     t41_ccm_update(READ_ONCE(t41_ccm_ct), min_t(uint64_t, ev, UINT_MAX), 1);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000653c4 origin=fragment_seed original=tisp_ccm_matrix_trans_by_sat */
-int64_t tisp_ccm_matrix_trans_by_sat(uint32_t a0)
+/* OEM: tisp_ccm_matrix_trans_by_sat */
+/*
+ * The index argument is reused below for the green + blue luma weight sum;
+ * it has to stay the parameter itself (a local copy reorders the constant
+ * blocks).
+ */
+int64_t tisp_ccm_matrix_trans_by_sat(uint32_t idx_or_sum_gb)
 {
-    char local_10[36];
-    uint32_t local_34 = 0;
-    uint32_t local_38 = 0;
-    uint32_t *local_3c = 0;
-    uint32_t local_40 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uint32_t local_50 = 0;
-    uint32_t local_54 = 0;
-    uint32_t local_58 = 0;
-    uint32_t local_5c = 0;
-    uint32_t local_60 = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uintptr_t *s4 = 0;
-    uintptr_t s5 = 0;
-    uintptr_t *s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t s8 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uint32_t *t5 = 0;
-    uint32_t t6 = 0;
-    uint32_t *t7 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    char out_buf[36];
+    uint32_t end_marker;
+    uint32_t m01;
+    uint32_t *m02;
+    uint32_t m10;
+    uint32_t m11;
+    uint32_t m12;
+    uint32_t scratch;
+    uint32_t prod_r;
+    uint32_t prod_b;
+    uint32_t prod_g_hi;
+    uint32_t prod_g;
+    uint32_t sum_rg_copy;
+    uintptr_t *info_slot;
+    uintptr_t *sat_or_ccm;
+    uint32_t *green_w;
+    uint32_t red_w;
+    uintptr_t *clip_out;
+    uintptr_t out_addr;
+    uintptr_t *ccm_or_out;
+    uint32_t blue_w;
+    uint32_t m00;
+    uint32_t sum_rg;
+    uint32_t *acc_tmp;
+    uint32_t *prod_g_tmp;
+    uint32_t *prod_r_tmp;
+    uint32_t *prod_b_tmp;
+    uint32_t *prod_g_hi_tmp;
+    uint32_t prod_r_hi_tmp;
+    uint32_t *prod_b_hi_tmp;
+    uint32_t *copy_fn;
+    uintptr_t *res;
+    uint32_t *mode_raw;
 
-    s0 = a0 << 2;
-    v0 = (unsigned int *)memset((void *)(uintptr_t)&local_10, 0, 36);
+    info_slot = (uintptr_t *)(idx_or_sum_gb << 2);
+    memset(out_buf, 0, sizeof(out_buf));
+    {
+        /* info block pointer: one word read from the slot address */
+        uint8_t *info = (uint8_t *)*(uint32_t *)info_slot;
+        uint32_t mode;
 
-    v0 = ((char *)&ccm_info);
+        sat_or_ccm = (uintptr_t *)*(uint32_t *)(info + 140);    /* saturation word */
+        ccm_or_out = (uintptr_t *)(info + 624);                 /* CCM table (u16) */
+        clip_out = (uintptr_t *)(info + 696);                 /* clipped u16 output */
+        mode = *(uint32_t *)(info + 4);
 
-    v0 = *(uint32_t *)((char *)s0 + 0);
-    v1 = 1;
-    a0 = *(uint8_t *)((char *)v0 + 192);
-    s1 = *(uint32_t *)((char *)v0 + 140);
-    s6 = v0 + 156;
+        sum_rg = 58065;
+        if (mode < 2)
+            goto luma_bt601;
+        if (mode - 8 < 2)
+            goto luma_bt709;
+        sum_rg = 61650;
+        if (mode - 16 < 2)
+            goto luma_bt2020;
 
-    s4 = v0 + 174;
-    if (LIFT_LIKELY(a0 == v1)) {
-
-        v1 = *(uint8_t *)((char *)v0 + 97);
-
-        if (v1 != 0) { goto tisp_ccm_matrix_trans_by_sat0xbc; }
-
-        a0 = s4;
-
-        t9 = (uint32_t *)&memcpy;
-
-        /* asm: 65478:	03200408 	jr.hb	t9 */
-
-        /* asm: 6547c:	27bd0090 	addiu	sp,sp,144 */
-
+        /* other modes: luma weights from the info block */
+        red_w = *(uint32_t *)(info + 8);
+        green_w = (uint32_t *)*(uint32_t *)(info + 12);
+        blue_w = *(uint32_t *)(info + 16);
     }
-tisp_ccm_matrix_trans_by_sat0xbc:
-    v1 = *(uint32_t *)((char *)v0 + 4);
-    a0 = v1 < 2;
+    sum_rg = red_w + (uintptr_t)green_w;
+    idx_or_sum_gb = (uintptr_t)(green_w + blue_w);
 
-    t0 = 58065;
-    if (a0 != 0) { goto tisp_ccm_matrix_trans_by_sat0x3c8; }
+compute_matrix:
+    {
+        /* cast call kept: the direct int64_t call did not build SAME */
+        uintptr_t (*round_fn)(uintptr_t, uintptr_t, uintptr_t) =
+            (uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64;
 
-    a0 = v1 - 2;
-    a0 = a0 < 2;
+        sum_rg_copy = sum_rg;
+        res = (uintptr_t *)round_fn(idx_or_sum_gb * (uintptr_t)sat_or_ccm, (idx_or_sum_gb * (uintptr_t)sat_or_ccm) >> 31, 8);
 
-    v1 = v1 - 4;
-    if (a0 != 0) { goto tisp_ccm_matrix_trans_by_sat0x3e0; }
+        prod_g = (uintptr_t)green_w * (uintptr_t)sat_or_ccm;
+        m00 = red_w + (uintptr_t)res;
+        prod_g_hi = prod_g >> 31;
+        res = (uintptr_t *)round_fn(prod_g, prod_g_hi, 8);
 
-    v1 = v1 < 2;
+        prod_b = blue_w * (uintptr_t)sat_or_ccm;
+        m01 = (uintptr_t)green_w - (uintptr_t)res;
+        res = (uintptr_t *)round_fn(prod_b, prod_b >> 31, 8);
 
-    t0 = 61650;
-    if (v1 != 0) { goto tisp_ccm_matrix_trans_by_sat0x3fc; }
+        prod_r = red_w * (uintptr_t)sat_or_ccm;
+        m02 = (uint32_t *)(blue_w - (uintptr_t)res);
+        res = (uintptr_t *)round_fn(prod_r, prod_r >> 31, 8);
 
-    s3 = *(uint32_t *)((char *)v0 + 8);
-    s2 = *(uint32_t *)((char *)v0 + 12);
-    s7 = *(uint32_t *)((char *)v0 + 16);
-    t0 = s3 + (uintptr_t)s2;
-    a0 = s2 + s7;
-    s5 = s3 + s7;
+        m10 = red_w - (uintptr_t)res;
+        out_addr = (uintptr_t)out_buf;
+        res = (uintptr_t *)round_fn(out_addr * (uintptr_t)sat_or_ccm, (out_addr * (uintptr_t)sat_or_ccm) >> 31, 8);
 
-tisp_ccm_matrix_trans_by_sat0x100:
-    local_60 = t0;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)(a0 * (uintptr_t)s1, (uintptr_t)(a0 * (uintptr_t)s1) >> 31, 8);
+        m11 = (uintptr_t)green_w + (uintptr_t)res;
+        res = (uintptr_t *)round_fn(prod_b, prod_b >> 31, 8);
 
-    t2 = (uintptr_t)s2 * (uintptr_t)s1;
-    s8 = s3 + (uintptr_t)v0;
-    t5 = (uintptr_t)t2 >> 31;
-    local_5c = t2;
-    local_58 = t5;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)((uintptr_t)s2 * (uintptr_t)s1, (uintptr_t)((uintptr_t)s2 * (uintptr_t)s1) >> 31, 8);
-
-    t4 = s7 * (uintptr_t)s1;
-    local_38 = (uintptr_t)s2 - (uintptr_t)v0;
-    t7 = (uintptr_t)t4 >> 31;
-    local_54 = t4;
-    local_48 = t7;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)(s7 * (uintptr_t)s1, (uintptr_t)(s7 * (uintptr_t)s1) >> 31, 8);
-
-    t3 = s3 * (uintptr_t)s1;
-    local_3c = s7 - (uintptr_t)v0;
-    t6 = (int32_t)t3 >> 31;
-    local_50 = t3;
-    local_4c = t6;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)(s3 * (uintptr_t)s1, (uintptr_t)(s3 * (uintptr_t)s1) >> 31, 8);
-
-    local_40 = s3 - (uintptr_t)v0;
-    s5 = (uintptr_t)&local_10;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)(s5 * (uintptr_t)s1, (uintptr_t)(s5 * (uintptr_t)s1) >> 31, 8);
-
-    t4 = local_54;
-    t7 = local_48;
-    local_44 = (uintptr_t)s2 + (uintptr_t)v0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)(local_54, local_48, 8);
-
-    t3 = local_50;
-    t6 = local_4c;
-    local_48 = s7 - (uintptr_t)v0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)(local_50, local_4c, 8);
-
-    t2 = local_5c;
-    t5 = local_58;
-    s3 = s3 - (uintptr_t)v0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)(local_5c, local_58, 8);
-
-    t0 = local_60;
-    s2 = (uintptr_t)s2 - (uintptr_t)v0;
-    s1 = s6;
-    s6 = s5;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)(local_60 * (uintptr_t)s1, (uintptr_t)(local_60 * (uintptr_t)s1) >> 31, 8);
-
-    v0 = s7 + (uintptr_t)v0;
-    s7 = v0;
-
-    do {
-        s6 = s6 + 12;
-        s1 = s1 + 6;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)((*(uint16_t *)((char *)((uintptr_t)s1) + 0)) * s8, (uintptr_t)((*(uint16_t *)((char *)((uintptr_t)s1) + 0)) * s8) >> 31, 10);
-
-        local_4c = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)((*(uint16_t *)((char *)((uintptr_t)s1) + -4)) * local_40, (uintptr_t)((*(uint16_t *)((char *)((uintptr_t)s1) + -4)) * local_40) >> 31, 10);
-
-        t1 = local_4c;
-        t1 = (uintptr_t)t1 + (uintptr_t)v0;
-        local_4c = t1;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)((*(uint16_t *)((char *)((uintptr_t)s1) + -2)) * s3, (uintptr_t)((*(uint16_t *)((char *)((uintptr_t)s1) + -2)) * s3) >> 31, 10);
-
-        t1 = local_4c;
-        *(uint32_t *)((uintptr_t)s6 + -12) = ((uintptr_t)t1 + (uintptr_t)v0);
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)((*(uint16_t *)((char *)((uintptr_t)s1) + -6)) * local_38, (uintptr_t)((*(uint16_t *)((char *)((uintptr_t)s1) + -6)) * local_38) >> 31, 10);
-
-        local_4c = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)((*(uint16_t *)((char *)((uintptr_t)s1) + -4)) * local_44, (uintptr_t)((*(uint16_t *)((char *)((uintptr_t)s1) + -4)) * local_44) >> 31, 10);
-
-        t1 = local_4c;
-        t1 = (uintptr_t)t1 + (uintptr_t)v0;
-        local_4c = t1;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)((*(uint16_t *)((char *)((uintptr_t)s1) + -2)) * (uintptr_t)s2, (uintptr_t)((*(uint16_t *)((char *)((uintptr_t)s1) + -2)) * (uintptr_t)s2) >> 31, 10);
-
-        t1 = local_4c;
-        *(uint32_t *)((uintptr_t)s6 + -8) = ((uintptr_t)t1 + (uintptr_t)v0);
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)((*(uint16_t *)((char *)((uintptr_t)s1) + -6)) * (uintptr_t)local_3c, (uintptr_t)((*(uint16_t *)((char *)((uintptr_t)s1) + -6)) * (uintptr_t)local_3c) >> 31, 10);
-
-        local_4c = v0;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)((*(uint16_t *)((char *)((uintptr_t)s1) + -4)) * local_48, (uintptr_t)((*(uint16_t *)((char *)((uintptr_t)s1) + -4)) * local_48) >> 31, 10);
-
-        t1 = local_4c;
-        t1 = (uintptr_t)t1 + (uintptr_t)v0;
-        local_4c = t1;
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)((*(uint16_t *)((char *)((uintptr_t)s1) + -2)) * s7, (uintptr_t)((*(uint16_t *)((char *)((uintptr_t)s1) + -2)) * s7) >> 31, 10);
-
-        t1 = local_4c;
-        v0 = (uintptr_t)t1 + (uintptr_t)v0;
-        *(uint32_t *)((char *)s6 + -4) = v0;
-        v0 = (unsigned int *)&local_34;
-
-    } while (LIFT_UNLIKELY(v0 != s6));
-
-    s2 = -8192;
-    s3 = 8191;
-    s1 = s4 + 18;
-
-tisp_ccm_matrix_trans_by_sat0x36c:
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64)(*(uint32_t *)((char *)(s5) + 0), (uintptr_t)(*(uint32_t *)((char *)(s5) + 0)) >> 31, 6);
-
-    v1 = v0 < 8192;
-
-    *(uint32_t *)((char *)s5 + 0) = v0;
-    if (v1 != 0) { goto tisp_ccm_matrix_trans_by_sat0x414; }
-
-    *(uint16_t *)((char *)s4 + 0) = s3;
-
-tisp_ccm_matrix_trans_by_sat0x38c:
-    s4 = s4 + 2;
-
-    s5 = s5 + 4;
-    if (s1 != s4) { goto tisp_ccm_matrix_trans_by_sat0x36c; }
-
-    return (int64_t)v0;
-
-tisp_ccm_matrix_trans_by_sat0x3c8:
-    s5 = 27066;
-    a0 = 45941;
-    s7 = 7471;
-    s2 = 38470;
-
-    s3 = 19595;
-    goto tisp_ccm_matrix_trans_by_sat0x100;
-
-tisp_ccm_matrix_trans_by_sat0x3e0:
-    t0 = 60804;
-    s5 = 18665;
-    a0 = 51603;
-    s7 = 4732;
-    s2 = 46871;
-
-    s3 = 13933;
-    goto tisp_ccm_matrix_trans_by_sat0x100;
-
-tisp_ccm_matrix_trans_by_sat0x3fc:
-    s5 = 21103;
-    a0 = 48320;
-    s7 = 3886;
-    s2 = 44434;
-
-    s3 = 17216;
-    goto tisp_ccm_matrix_trans_by_sat0x100;
-
-tisp_ccm_matrix_trans_by_sat0x414:
-    v1 = v0 < -8192;
-
-    if (LIFT_LIKELY(v1 != 0)) {
-
-        *(uint16_t *)((char *)s4 + 0) = s2;
-        goto tisp_ccm_matrix_trans_by_sat0x38c;
-
+        m12 = blue_w - (uintptr_t)res;
+        res = (uintptr_t *)round_fn(prod_r, (int32_t)prod_r >> 31, 8);
     }
-    *(uint16_t *)((char *)s4 + 0) = v0;
-    goto tisp_ccm_matrix_trans_by_sat0x38c;
 
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    {
+        /* cast call kept: the direct int64_t call did not build SAME */
+        uintptr_t (*round_fn)(uintptr_t, uintptr_t, uintptr_t) =
+            (uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)tisp_round_int64;
+
+        red_w = red_w - (uintptr_t)res;
+        res = (uintptr_t *)round_fn(prod_g, prod_g_hi, 8);
+        green_w = (uint32_t *)((uintptr_t)green_w - (uintptr_t)res);
+        sat_or_ccm = ccm_or_out;
+        ccm_or_out = (uintptr_t *)out_addr;
+        res = (uintptr_t *)round_fn(sum_rg_copy * (uintptr_t)sat_or_ccm, (sum_rg_copy * (uintptr_t)sat_or_ccm) >> 31, 8);
+        blue_w = blue_w + (uintptr_t)res;
+    }
+    {
+        const uint8_t *src = (const uint8_t *)sat_or_ccm;   /* CCM table, u16 entries */
+        uint8_t *dst = (uint8_t *)ccm_or_out;               /* output words in out_buf */
+        uint32_t prod;
+        uint32_t acc;
+
+        do {
+            dst += 48;
+            src += 24;
+
+            prod = *(const uint16_t *)(src + 0) * m00;
+            acc = (uintptr_t)tisp_round_int64(prod, prod >> 31, 10);
+            prod = *(const uint16_t *)(src - 4) * m10;
+            acc += (uintptr_t)tisp_round_int64(prod, prod >> 31, 10);
+            prod = *(const uint16_t *)(src - 2) * red_w;
+            *(uint32_t *)(dst - 12) = acc + (uintptr_t)tisp_round_int64(prod, prod >> 31, 10);
+
+            prod = *(const uint16_t *)(src - 6) * m01;
+            acc = (uintptr_t)tisp_round_int64(prod, prod >> 31, 10);
+            prod = *(const uint16_t *)(src - 4) * m11;
+            acc += (uintptr_t)tisp_round_int64(prod, prod >> 31, 10);
+            prod = *(const uint16_t *)(src - 2) * (uintptr_t)green_w;
+            *(uint32_t *)(dst - 8) = acc + (uintptr_t)tisp_round_int64(prod, prod >> 31, 10);
+
+            prod = *(const uint16_t *)(src - 6) * (uintptr_t)m02;
+            acc = (uintptr_t)tisp_round_int64(prod, prod >> 31, 10);
+            prod = *(const uint16_t *)(src - 4) * m12;
+            acc += (uintptr_t)tisp_round_int64(prod, prod >> 31, 10);
+            prod = *(const uint16_t *)(src - 2) * blue_w;
+            *(uint32_t *)(dst - 4) = acc + (uintptr_t)tisp_round_int64(prod, prod >> 31, 10);
+        } while ((uint8_t *)&end_marker != dst);
+    }
+    /*
+     * Clip of each result (rounded by 6 bits) to [-8192, 8191] into the u16
+     * table at info + 696. No code is generated for it: the row loop above
+     * has no exit.
+     */
+    {
+        uintptr_t *clip_end = clip_out + 18;
+
+        do {
+            res = (uintptr_t *)(uintptr_t)tisp_round_int64(*(uint32_t *)out_addr, *(uint32_t *)out_addr >> 31, 6);
+            *(uint32_t *)out_addr = (uintptr_t)res;
+            if ((uintptr_t)res >= 8192)
+                *(uint16_t *)clip_out = 8191;
+            else if ((uintptr_t)res < (uintptr_t)-8192)
+                *(uint16_t *)clip_out = (uint16_t)-8192;
+            else
+                *(uint16_t *)clip_out = (uint16_t)(uintptr_t)res;
+clip_next:
+            clip_out = clip_out + 2;
+            out_addr = out_addr + 4;
+        } while (clip_end != clip_out);
+    }
+    return (int64_t)(uintptr_t)res;
+luma_bt601:
+    /* luma weights x 65536: 0.299 / 0.587 / 0.114 (BT.601), sum_rg set above */
+    idx_or_sum_gb = 45941;
+    blue_w = 7471;
+    green_w = (uint32_t *)38470;
+    red_w = 19595;
+    goto compute_matrix;
+
+luma_bt709:
+    /* luma weights x 65536: 0.2126 / 0.7152 / 0.0722 (BT.709) */
+    sum_rg = 60804;
+    idx_or_sum_gb = 51603;
+    blue_w = 4732;
+    green_w = (uint32_t *)46871;
+    red_w = 13933;
+    goto compute_matrix;
+
+luma_bt2020:
+    /* luma weights x 65536: 0.2627 / 0.6780 / 0.0593 (BT.2020), sum_rg set above */
+    idx_or_sum_gb = 48320;
+    blue_w = 3886;
+    green_w = (uint32_t *)44434;
+    red_w = 17216;
+    goto compute_matrix;
+
+clip_low:
+    /* low side of the clip (dead, see the clip loop) */
+    *(uint16_t *)clip_out = ((uintptr_t)res < (uintptr_t)-8192) ? (uint16_t)-8192 : (uint16_t)(uintptr_t)res;
+    goto clip_next;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000657f4 origin=fragment_seed original=tisp_ccm_interp_by_ev */
