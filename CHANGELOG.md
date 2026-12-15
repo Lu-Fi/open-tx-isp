@@ -110,6 +110,28 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   180, max_exp_calc_fps 158 / 214 / 172, set_ae_sensor_fps 35 / 38 / 45; AE frame 69449 -> 69295 (8-frame oracle, vendor
   64969), 68024 -> 65460 (40-frame variants). 52 of 71 AE functions are rewritten. Batch 4 mutants: 7 of 7 fail the `--algo`
   part (`audit/t41-ae-c/mutant-b4.log`).
+- Batch 6, 5 more functions in readable C: the AE frame itself `tisp_ae_calc_process` (WDR mode change, retune, metering,
+  exposure to sensor and ISP, custom AE library wake-up), `tisp_ae_long_ev_alloc` / `tisp_ae_short_ev_alloc` (exposure to
+  the sensor, delay lines of the applied exposure, ISP digital gain and the events for the other ISP blocks),
+  `tisp_ae_clac_deflicker_cfg` (table of the integration times that are whole flicker periods), `tisp_ae_algo_deinit_internal`.
+  State fields renamed after what `tisp_ae_long_ev_alloc` stores in them: `cur_it` / `cur_again` / `cur_dgain` (were
+  `cur_gain` / `cur_time` / `cur_gain2`). Not vendor flow: event records start zeroed (vendor: stack contents in the words
+  it does not set); the deflicker quotient lines / flicker rate is taken once (vendor: per table entry, same value);
+  `tisp_ae_algo_deinit_internal` reads `ta_custom_en` directly. The delay lines are shifted as the vendor does, also for a
+  delay above 8 where one line runs into the next (plain pointers, `T41AE_LINE()`).
+- Proof (`audit/t41-ae-c/prove-b6e.log`): `--expo` part now 1500 states x 14 calls: new == previous in all, == vendor in every
+  call without a divide by zero (`tisp_ae_long_ev_alloc` 2182, `tisp_ae_short_ev_alloc` 1426, `tisp_ae_clac_deflicker_cfg` 545
+  calls; delays 0..30); AE frame chain with 4 new variants (WDR, retune, custom library, both): 56 frames previous == new
+  in every module object; other parts green; 7 of 7 applied source mutants fail (`mutant-b6.log`), batch 5: 8 of 8.
+  Oracle fix: the sensor stand-ins have constant code and read their shift from data (the emulator kept the translated code
+  of a rewritten stub). `tests/check_t41_vae_direct_1480.sh`: the guard mutation moved to `tisp_ae_ev_alloc_calc`.
+- Instructions per call (vendor / previous / new): long_ev_alloc 1422 / 2095 / 1494, short_ev_alloc 1792 / 2490 / 1957,
+  deflicker table 8357 / 11087 / 2978; AE frame 69295 -> 69339 (8-frame oracle, vendor 64969; the zeroed event records).
+  57 of 71 AE functions are rewritten.
+- Device (T41 .34, `audit/t41-ae-c/dev/b4r2`, `b5r1`, `b6r1`; #1480 ko vs new, 150 s windows): AE frame 171 -> 134, 176 -> 129,
+  182 -> 138 us; busy 12.0 / 12.6, 12.7 / 13.0, 13.8 / 14.3 %; 0 oops; flashed stack restored. Since the scene went dark
+  (~20:05) windows show the 8 divide-by-zero guard notes of `fix_point_div_32` (old and new ko in b4r2 / b5r1, only the new
+  window in b6r1, none in either at 19:55).
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 

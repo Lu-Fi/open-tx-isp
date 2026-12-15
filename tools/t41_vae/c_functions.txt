@@ -52,3 +52,8 @@ tisp_ae_short_set_sensor_integration_time
 tisp_ae_fps_calc_max_exp
 tisp_ae_max_exp_calc_fps
 tisp_set_ae_sensor_fps
+tisp_ae_long_ev_alloc
+tisp_ae_short_ev_alloc
+tisp_ae_clac_deflicker_cfg
+tisp_ae_calc_process
+tisp_ae_algo_deinit_internal

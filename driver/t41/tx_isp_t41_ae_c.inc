@@ -24,14 +24,19 @@ struct t41_vae_bank {
 	u64 start_ev;		/* 0x168: exposure value of the first frame (<< 10) */
 	u8 rsv_170[0x208 - 0x170];
 	u32 luma_work[T41_AE_ZONES];	/* 0x208: target table of this frame, target luma (written by tisp_ae_tune) */
-	u8 rsv_244[0x4ee - 0x244];
+	u8 rsv_244[0x4c6 - 0x244];
+	u16 short_ratio;	/* 0x4c6: long / short exposure ratio, for the start value of the short exposure */
+	u16 short_ag_fixed;	/* 0x4c8: 1 = tisp_ae_short_ev_alloc leaves the short analog gain alone */
+	u8 rsv_4ca[0x4ee - 0x4ca];
 	u8 roi_weight[T41_AE_ZONES][T41_AE_ZONES];	/* 0x4ee: 0..8 per zone */
 	u8 rsv_5cf;
 	u64 target_ev[T41_AE_ZONES];	/* 0x5d0: target table, exposure values */
 	u8 rsv_648[0x664 - 0x648];
 	u32 speed_sel1;		/* 0x664: convergence speed argument when speed_sel == 1 (low 16 bits) */
 	u32 speed_other;	/* 0x668: convergence speed argument otherwise (low 16 bits) */
-	u8 rsv_66c[0x678 - 0x66c];
+	u32 rsv_66c;
+	u32 apply_delay;	/* 0x670: frames until a sensor setting shows in the picture (low 16 bits, signed) */
+	u32 flicker_hz;		/* 0x674: mains frequency; the light flickers at twice this */
 	u32 fps;		/* 0x678: frame rate to ask the sensor for (fix_pos fraction bits), see t41ae_set_sensor_fps() */
 	u8 rsv_67c[0x68c - 0x67c];
 	u32 comp_en;		/* 0x68c: 1 = bright-band gain and histogram compensation of the mean */
@@ -109,13 +114,14 @@ struct t41_vae_state {
 	u64 evt_tgain_short;	/* 0x1d58: log2, 16.16 */
 	u64 evt_again_short;	/* 0x1d60: log2, 16.16 */
 	u8 rsv_1d68[0x1dc0 - 0x1d68];
-	u32 cur_gain;		/* 0x1dc0: current exposure: EV = time * gain2 * (gain << fix_pos) */
-	u32 cur_time;		/* 0x1dc4 */
+	u32 cur_it;		/* 0x1dc0: exposure the sensor has: integration time, analog gain, digital gain; */
+	u32 cur_again;		/* 0x1dc4: EV = (cur_it << fix_pos) * cur_again * cur_dgain */
 	u32 rsv_1dc8;
-	u32 cur_gain2;		/* 0x1dcc */
-	u32 rsv_1dd0;
-	u32 cur_again_short;	/* 0x1dd4: analog gain of the short exposure the sensor has */
-	u8 rsv_1dd8[0x1de0 - 0x1dd8];
+	u32 cur_dgain;		/* 0x1dcc */
+	u32 cur_it_short;	/* 0x1dd0: the same for the short exposure */
+	u32 cur_again_short;	/* 0x1dd4 */
+	u32 rsv_1dd8;
+	u32 cur_dgain_short;	/* 0x1ddc */
 	u32 zone_mean[T41_AE_ZONES][T41_AE_ZONES];		/* 0x1de0: mean luma per zone */
 	u8 rsv_2164[0x216a - 0x2164];
 	u16 frame_lines;	/* 0x216a: lines per frame at the current frame rate */
@@ -137,13 +143,25 @@ struct t41_vae_state {
 			u16 metered_luma;			/* 0x2436: mean luma tisp_ae_tune worked on */
 		};
 	};
-	u8 rsv_2438[0x2614 - 0x2438];
+	u16 deflick_it[120];	/* 0x2438: integration time (lines) of 1, 2, .. flicker periods; padded with the last one */
+	u8 rsv_2528[0x2612 - 0x2528];
+	u8 deflick_n;		/* 0x2612: index of the last entry that fits into the longest frame */
+	u8 rsv_2613;
 	u32 bv;							/* 0x2614: brightness value, 16.16 log2 */
 };
 
 /* AE working values: ae_cache[ch], 1672 bytes. */
 struct t41_vae_cache {
-	u8 rsv_000[0x240];
+	u64 ev_delay[10];	/* 0x000: delay lines of the applied exposure, newest first: exposure value, */
+	u8 rsv_050[0xf8 - 0x50];
+	u32 again_delay[10];	/* 0x0f8: analog gain, */
+	u32 dgain_delay[10];	/* 0x120: digital gain, */
+	u32 tgain_delay[10];	/* 0x148: analog x digital gain */
+	u32 ev_short_delay[10];	/* 0x170: the same for the short exposure */
+	u8 rsv_198[0x1e8 - 0x198];
+	u32 dgain_short_delay[10];	/* 0x1e8 */
+	u32 tgain_short_delay[10];	/* 0x210 */
+	u8 rsv_238[0x240 - 0x238];
 	u32 expo[4];		/* 0x240: exposure factors; [0] << 10, [1] and [3] multiply to the current EV */
 	u32 expo_short[4];	/* 0x250: the same for the short exposure */
 	u8 rsv_260[0x270 - 0x260];
@@ -162,7 +180,8 @@ struct t41_vae_cache {
 	u8 keep_dgain_short;	/* 0x4ff */
 	u8 keep_dgain_all;	/* 0x500 */
 	u8 retune;		/* 0x501: not 0 = tune every frame, never stable */
-	u8 rsv_502[2];
+	u8 retune_seen;		/* 0x502: a frame ran with retune set; retune is cleared after it */
+	u8 rsv_503;
 	u32 bv_div;		/* 0x504 */
 	u32 rsv_508;
 	u8 fixed_target;	/* 0x50c: target luma while bv_mix_en is set, kept in 10..200 */
@@ -178,7 +197,9 @@ struct t41_vae_cache {
 	u32 ev_hist_len;	/* 0x600 */
 	u8 rsv_604[0x67c - 0x604];
 	u32 flicker;		/* 0x67c: decision of the flicker detector */
-	u8 rsv_680[1672 - 0x680];
+	u8 start_frames;	/* 0x680: this many frames still report the start exposure value */
+	u8 start_frames_short;	/* 0x681 */
+	u8 rsv_682[1672 - 0x682];
 };
 
 /* BV reference table: ae_info[ch] word 2, 452 bytes. */
@@ -232,7 +253,7 @@ T41AE_AT(t41_vae_bank, ev_work, 0x78); T41AE_AT(t41_vae_bank, start_ev, 0x168); 
 T41AE_AT(t41_vae_bank, target_ev, 0x5d0); T41AE_AT(t41_vae_bank, speed_sel1, 0x664); T41AE_AT(t41_vae_bank, hist_high_bin, 0x690);
 T41AE_AT(t41_vae_bank, ev_list_en, 0x6c4); T41AE_AT(t41_vae_bank, speed_down, 0x75c); T41AE_AT(t41_vae_bank, target_luma, 0x76e);
 T41AE_AT(t41_vae_bank, speed_sel, 0x7a0); T41AE_AT(t41_vae_bank, band_down_lo, 0x7ac); T41AE_AT(t41_vae_bank, target_scale_en, 0x7c4);
-T41AE_AT(t41_vae_bank, target_luma_weight, 0x7d4); T41AE_AT(t41_vae_state, cur_gain, 0x1dc0); T41AE_AT(t41_vae_state, started, 0x2176);
+T41AE_AT(t41_vae_bank, target_luma_weight, 0x7d4); T41AE_AT(t41_vae_state, cur_it, 0x1dc0); T41AE_AT(t41_vae_state, started, 0x2176);
 T41AE_AT(t41_vae_state, band_state, 0x217e); T41AE_AT(t41_vae_state, luma_hist, 0x2238); T41AE_AT(t41_vae_cache, retune, 0x501);
 T41AE_AT(t41_vae_cache, fixed_target, 0x50c); T41AE_AT(t41_vae_cache, ev_hist, 0x510); T41AE_AT(t41_vae_cache, mix_hist, 0x560);
 T41AE_AT(t41_vae_cache, ev_hist_len, 0x600);
@@ -240,6 +261,11 @@ T41AE_AT(t41_vae_state, evt_ev, 0x1d30); T41AE_AT(t41_vae_state, evt_again_short
 T41AE_AT(t41_vae_bank, fps, 0x678); T41AE_AT(t41_vae_state, frame_lines, 0x216a); T41AE_AT(t41_vae_cache, expo_short, 0x250);
 T41AE_AT(t41_vae_cache, max_dgain, 0x27c); T41AE_AT(t41_vae_cache, max_dgain_short, 0x29c); T41AE_AT(t41_vae_cache, cur_fps, 0x4ec);
 T41AE_AT(t41_vae_cache, keep_dgain, 0x4fb); T41AE_AT(t41_vae_cache, keep_dgain_all, 0x500);
+T41AE_AT(t41_vae_bank, short_ratio, 0x4c6); T41AE_AT(t41_vae_bank, apply_delay, 0x670); T41AE_AT(t41_vae_cache, again_delay, 0xf8);
+T41AE_AT(t41_vae_cache, ev_short_delay, 0x170); T41AE_AT(t41_vae_cache, tgain_short_delay, 0x210); T41AE_AT(t41_vae_cache, start_frames, 0x680);
+T41AE_AT(t41_vae_state, cur_dgain_short, 0x1ddc);
+T41AE_AT(t41_vae_bank, flicker_hz, 0x674); T41AE_AT(t41_vae_state, deflick_it, 0x2438); T41AE_AT(t41_vae_state, deflick_n, 0x2612);
+T41AE_AT(t41_vae_cache, retune_seen, 0x502);
 T41AE_AT(t41_vae_fliker, level, 0xa8d * 4); T41AE_AT(t41_vae_fliker, vote, 0xa99 * 4);
 _Static_assert(sizeof(struct t41_vae_bank) == 2320 && sizeof(struct t41_vae_state) == 9752 && sizeof(struct t41_vae_cache) == 1672,
 	       "T41 AE block sizes");
@@ -963,7 +989,7 @@ static u32 t41ae_tune(u32 ch, u32 luma, const u32 *band_ratio, const u32 *roi_me
 	const u32 was_stable = st->stable, old_band = st->band_state;
 	const u32 ev_hist_len = cache->ev_hist_len;
 	u16 speed_down = par->speed_down, speed_up = par->speed_up;
-	u64 ev = t41ae_fix_mult3_64(pos, st->cur_time, st->cur_gain2, (u64)st->cur_gain << (pos & 63));
+	u64 ev = t41ae_fix_mult3_64(pos, st->cur_again, st->cur_dgain, (u64)st->cur_it << (pos & 63));
 	u64 tab_ev[T41_AE_ZONES], ev_scaled, ev_next;
 	u16 tab_luma[T41_AE_ZONES];
 	u32 target = 0, ratio, band, i;
@@ -1388,10 +1414,10 @@ struct t41_vae_event {
 	u32 rsv_18[6];
 };
 
-/* push event id with one value; returns the two argument words as they are after the push */
-static u64 t41ae_push_event(u32 ch, u32 id, u32 val)
+/* push event id with one 64-bit value; returns the two argument words as they are after the push */
+static u64 t41ae_push_event(u32 ch, u32 id, u64 val)
 {
-	struct t41_vae_event ev = { .id = id, .arg = { val, 0 } };
+	struct t41_vae_event ev = { .id = id, .arg = { (u32)val, (u32)(val >> 32) } };
 
 	vae_x_tisp_event_push(ch, (u32)(uintptr_t)&ev, 0, 0, 0);
 	return T41AE_U64(ev.arg[0], ev.arg[1]);
@@ -1552,7 +1578,7 @@ static u32 t41ae_set_sensor_again_short(u32 ch, u32 gain, u32 alloc_fn, u32 set_
 
 /* vendor tisp_set_ae_long_ag: when the wanted analog gain (cache expo[1]) is not the one the sensor has, set it,
  * keep what the sensor does and let the digital gain (expo[3]) make up for the difference, up to its limit.
- * st->cur_time is, despite its name, the analog gain the sensor has (tisp_ae_tune only multiplies the three). */
+ */
 static void t41ae_set_long_ag(u32 ch)
 {
 	const struct t41_vae_sensor_ops *ops = t41ae_sensor_ops();
@@ -1560,7 +1586,7 @@ static void t41ae_set_long_ag(u32 ch)
 	u32 pos = t41ae_bank(ch)->fix_pos & 0xffff;
 	u32 gain = cache->expo[1], dgain = cache->expo[3], real;
 
-	if (t41ae_state(ch)->cur_time == gain)
+	if (t41ae_state(ch)->cur_again == gain)
 		return;
 	real = t41ae_set_sensor_again(ch, gain, ops->alloc_again, ops->set_again);
 	cache->expo[1] = real;
@@ -1651,6 +1677,190 @@ static void t41ae_set_sensor_fps(u32 ch)
 		return;
 	tm.ctl.ch = ch;
 	t41ae_call_ptr(*(const u32 *)(const void *)(sensor_ctrl_main_storage + 420), fps, (u32)(uintptr_t)&tm, 0, 0x22870);
+}
+
+/* a delay line of the AE cache as a plain pointer into the cache block (see tisp_ae_long_ev_alloc) */
+#define T41AE_LINE(type, cache, member) ((type *)(void *)((u8 *)(cache) + offsetof(struct t41_vae_cache, member)))
+
+/*
+ * Vendor tisp_ae_long_ev_alloc, every AE frame: time and analog gain of the cache go to the sensor, the exposure is
+ * pushed into the delay lines, and what the picture shows now (apply_delay frames old) goes to the ISP digital gain
+ * and, as events, to the other ISP blocks.  Vendor quirks, kept: the digital gain is taken apply_delay frames back,
+ * exposure value and gains one frame more; the two gain events go to channel 0.  The lines are shifted pairwise as
+ * the vendor does; a delay above 8 runs one line into the next (and the short ones into expo_short), so they are
+ * addressed through T41AE_LINE(), not through the 10-entry array members.
+ */
+static void t41ae_long_ev_alloc(u32 ch)
+{
+	const u32 *info = (const u32 *)(uintptr_t)ae_info[ch];
+	const struct t41_vae_bank *par = (const struct t41_vae_bank *)(uintptr_t)info[0];
+	struct t41_vae_state *st = (struct t41_vae_state *)(uintptr_t)info[1];
+	struct t41_vae_cache *cache = t41ae_cache(ch);
+	u32 delay = par->apply_delay, pos = par->fix_pos & 0xffff, at = delay & 0xffff, dgain, log_gain;
+	u64 *ev_line = T41AE_LINE(u64, cache, ev_delay), ev;
+	u32 *again_line = T41AE_LINE(u32, cache, again_delay), *dgain_line = T41AE_LINE(u32, cache, dgain_delay);
+	u32 *tgain_line = T41AE_LINE(u32, cache, tgain_delay);
+	s32 i;
+
+	t41ae_long_set_sensor_it(ch);
+	t41ae_set_long_ag(ch);
+	st->cur_it = cache->expo[0];
+	st->cur_again = cache->expo[1];
+	st->cur_dgain = cache->expo[3];
+
+	for (i = (s16)delay; i >= 0; i--) {
+		ev_line[i + 1] = ev_line[i];
+		tgain_line[i + 1] = tgain_line[i];
+	}
+	ev_line[0] = t41ae_fix_mult3_64(pos, (u64)cache->expo[0] << (pos & 63), cache->expo[1], cache->expo[3]);
+	tgain_line[0] = t41ae_fix_mult2_32(pos, cache->expo[1], cache->expo[3]);
+	for (i = (s16)delay; i >= 0; i--) {
+		again_line[i + 1] = again_line[i];
+		dgain_line[i + 1] = dgain_line[i];
+	}
+	again_line[0] = cache->expo[1];
+	dgain_line[0] = cache->expo[3];
+
+	dgain = dgain_line[at];
+	if (info[3] == 1)
+		t41ae_blc_write_dgain(ch, 0, dgain, dgain, dgain);
+	else
+		t41ae_gib_write_dgain(ch, dgain, dgain, dgain, dgain);
+
+	ev = ev_line[at + 1];
+	st->evt_ev = ev;
+	if (cache->start_frames) {
+		cache->start_frames--;
+		ev = par->start_ev << 10;
+	}
+	t41ae_push_event(ch, 6, ev);
+	log_gain = t41ae_custom_log_gain(tgain_line[at + 1]);
+	st->evt_tgain = log_gain;
+	t41ae_push_event(0, 4, log_gain);
+	log_gain = t41ae_custom_log_gain(again_line[at + 1]);
+	st->evt_again = log_gain;
+	t41ae_push_event(0, 5, log_gain);
+}
+
+/* Vendor tisp_ae_short_ev_alloc: the same for the short exposure (WDR); skipped while the AE is stable */
+static void t41ae_short_ev_alloc(u32 ch)
+{
+	const u32 *info = (const u32 *)(uintptr_t)ae_info[ch];
+	const struct t41_vae_bank *par = (const struct t41_vae_bank *)(uintptr_t)info[0];
+	struct t41_vae_state *st = (struct t41_vae_state *)(uintptr_t)info[1];
+	struct t41_vae_cache *cache = t41ae_cache(ch);
+	u32 delay = par->apply_delay, pos = (u16)par->fix_pos, at = delay & 0xffff, dgain, log_gain, ev;
+	u32 start = t41ae_fix_div_32(pos, (u32)par->start_ev << 10, (u32)par->short_ratio << (pos & 31)) >> (pos & 31);
+	u32 *ev_short_line = T41AE_LINE(u32, cache, ev_short_delay), *dgain_short_line = T41AE_LINE(u32, cache, dgain_short_delay);
+	u32 *tgain_short_line = T41AE_LINE(u32, cache, tgain_short_delay);
+	s32 i;
+
+	if (!start)
+		start = 1;
+	if (st->stable && !cache->retune)
+		return;
+	t41ae_lifted(vae_tisp_ae_short_expt, ch, 0, 0, 0);
+	t41ae_short_set_sensor_it(ch);
+	if (par->short_ag_fixed != 1)
+		t41ae_set_short_ag(ch);
+	st->cur_it_short = cache->expo_short[0];
+	st->cur_again_short = cache->expo_short[1];
+	st->cur_dgain_short = cache->expo_short[3];
+
+	for (i = (s16)delay; i >= 0; i--) {
+		ev_short_line[i + 1] = ev_short_line[i];
+		tgain_short_line[i + 1] = tgain_short_line[i];
+		dgain_short_line[i + 1] = dgain_short_line[i];
+	}
+	ev_short_line[0] = t41ae_fix_mult3_32(pos, cache->expo_short[0] << (pos & 31), cache->expo_short[1],
+						     cache->expo_short[3]);
+	tgain_short_line[0] = t41ae_fix_mult2_32(pos, cache->expo_short[1], cache->expo_short[3]);
+	dgain_short_line[0] = cache->expo_short[3];
+
+	dgain = dgain_short_line[at];
+	t41ae_blc_write_dgain(ch, 1, dgain, dgain, dgain);
+
+	ev = ev_short_line[at + 1];
+	st->evt_ev_short = ev;
+	if (cache->start_frames_short) {
+		cache->start_frames_short--;
+		ev = start << 10;
+	}
+	t41ae_push_event(ch, 10, ev);
+	log_gain = t41ae_custom_log_gain(tgain_short_line[at + 1]);
+	st->evt_tgain_short = log_gain;
+	t41ae_push_event(0, 8, log_gain);
+}
+
+/*
+ * Vendor tisp_ae_clac_deflicker_cfg: table of the integration times that are whole flicker periods (k / (2 * mains
+ * frequency), in lines at the current frame rate), as many as fit into the frame at the lowest frame rate (1..120),
+ * the rest of the 120 entries repeats the last one.  The vendor divides lines by the flicker rate again for every
+ * entry; it is the same quotient, taken once here.
+ */
+static void t41ae_clac_deflicker_cfg(u32 ch)
+{
+	const struct t41_vae_bank *par = t41ae_bank(ch);
+	const struct t41_vae_cache *cache = t41ae_cache(ch);
+	struct t41_vae_state *st = t41ae_state(ch);
+	u32 pos = (u16)par->fix_pos, sh = pos & 31;
+	u32 rate = (par->flicker_hz << 1) << sh, fps = cache->cur_fps, lines = (u32)st->frame_lines << sh;
+	u32 n = (t41ae_fix_div_32(pos, rate, cache->fps_min) >> sh) & 255;
+	u32 half = (u32)((s32)(1U << sh) / 2), period, k;
+
+	n = n > 120 ? 120 : n ? n : 1;
+	st->deflick_n = n;
+	period = t41ae_fix_div_32(pos, lines, rate);
+	for (k = 1; k <= n; k++)
+		st->deflick_it[k - 1] = (t41ae_fix_mult3_32(pos, k << sh, fps, period) + half) >> sh;
+	for (k = n; k < 120; k++)
+		st->deflick_it[k] = st->deflick_it[n - 1];
+	st->deflick_n = n - 1;
+}
+
+/*
+ * Vendor tisp_ae_calc_process, the AE frame: a changed WDR mode restarts the start-value frames; with retune set the
+ * sensor parameters are read again; metering and the exposure step; the exposure goes to the sensor and the ISP
+ * (not with a custom AE library, which is woken instead and answers through tisp_ae_algo_handle).
+ */
+static void t41ae_calc_process(u32 ch)
+{
+	u32 *info = (u32 *)(uintptr_t)ae_info[ch];
+	const struct t41_vae_bank *par = (const struct t41_vae_bank *)(uintptr_t)info[0];
+	struct t41_vae_cache *cache = t41ae_cache(ch);
+	u32 mode = *(const u32 *)(const void *)(tisp_par_info_storage + 120);
+
+	if (info[3] != mode) {
+		info[3] = mode;
+		cache->start_frames = par->apply_delay + 1;
+		if (mode == 1)
+			cache->start_frames_short = par->apply_delay + 1;
+	}
+	if (cache->retune) {
+		cache->retune_seen = 1;
+		if (!vae_ta_custom_en[ch])
+			t41ae_lifted(vae_tisp_ae_par_update_trig, ch, 0, 0, 0);
+	}
+	t41ae_algorithm(ch & 255);
+	if (!vae_ta_custom_en[ch]) {
+		t41ae_long_ev_alloc(ch & 255);
+		if (((const u32 *)(uintptr_t)ae_info[ch])[3] == 1)
+			t41ae_short_ev_alloc(ch & 255);
+	}
+	if (cache->retune_seen == 1) {
+		cache->retune = 0;
+		cache->retune_seen = 0;
+	}
+	t41ae_lifted(vae_api_ae_long_process, ch, 0, 0, 0);
+	if (vae_ta_custom_en[ch] == 1)
+		vae_x_private_complete((u32)(uintptr_t)ae_algo_comp_storage + (ch << 4), 0, 0, 0, 0);
+}
+
+/* vendor tisp_ae_algo_deinit_internal: the custom AE library of the channel is gone */
+static void t41ae_algo_deinit_internal(u32 ch)
+{
+	if (vae_ta_custom_en[ch] == 1)
+		vae_ta_custom_en[ch] = 0;
 }
 
 /* ---- register-form entries (a0..a3, caller frame) for the callers that are not rewritten yet ---- */
@@ -1943,5 +2153,38 @@ u64 noinline vae_tisp_ae_max_exp_calc_fps(u32 a0, u32 a1, u32 a2, u32 a3, u32 cs
 u64 noinline vae_tisp_set_ae_sensor_fps(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 {
 	t41ae_set_sensor_fps(a0);
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_long_ev_alloc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_long_ev_alloc(a0);
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_short_ev_alloc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_short_ev_alloc(a0);
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_clac_deflicker_cfg(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_clac_deflicker_cfg(a0);
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_calc_process(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	u32 custom;
+
+	t41ae_calc_process(a0);
+	custom = vae_ta_custom_en[a0];
+	return T41AE_U64(0, custom == 1 ? 0 : custom);	/* v1 as the vendor leaves it */
+}
+
+u64 noinline vae_tisp_ae_algo_deinit_internal(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_algo_deinit_internal(a0);
 	return 0;
 }
