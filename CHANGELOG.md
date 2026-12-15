@@ -94,6 +94,9 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Device (T33L .122 light box, 5000 K, runtime ko, open vs vendor back to back): chart grey Y A3/A4/A5/A6 open 222.0/189.5/153.2/102.3 vs vendor 221.7/189.3/152.8/102.3 (before: open 214.3/186.3/148.7/106.5); 0x7070 / 0x70d8 now read like the vendor's; irq9 = fd42 = AWB frames (4494), 0 oops. AWB grey R/G / B/G 1.031/0.983 vs 1.030/0.982.
 - Guard: `tests/check_t33_tmo_irq_1494.sh` (`make t33_tmo_irq_1494_check`): the ISR wiring, handlers and ops; fails on the old code, 7/7 mutations.
 - #1469 / #1342: `tests/t33_awbct_host.sh` now also compares the AWBG list words of the vendor's `tisp_awb_set_gain` (list 7 slots 3 / 4) with ours every frame (15 frames equal, two new mutations, 8/8). The #1469 "+0.027 R/G at 5000 K" was a light-box grey-row artefact (different patch sets per stack), not the AWB.
+## 2026-12-15: T33 AWBG / DG list runs skipped when unchanged (beyond vendor, user OK 2026-12-15; openimp #1489)
+
+- `t33_awb_list_gain` / `t33_dg_list_set` run list 7 / 5 only when r, b (DG word) or a list word changed; the vendor runs them every call (`tisp_awb_set_gain` 0x38d08, `tisp_ae_long_ev_alloc` 0x32a2c). The cache is dropped on list build / free, stream on, bin switch, lib init reset and generic list rebuilds. Guard `tests/check_t33_listskip_1489.sh` (behaviour + 12 mutations). Row in `docs/BEYOND_VENDOR.md`.
 
 ## 2026-12-15: T32 / T33 review fixes: teardown order, AWB buffer, cached LCE / AE / list access, defog work queue (openimp #1474-#1477)
 

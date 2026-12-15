@@ -167,6 +167,23 @@ static int t32_wait_clear(u32 off, u32 mask, int us)
 /* ------------------------------------------------------------------ */
 /* interrupts                                                         */
 
+/*
+ * AWBG / DG list words last handed to the list run (openimp #1489, beyond vendor, user OK 2026-12-15: the
+ * vendor tisp_awb_set_gain 0x38d08 / tisp_ae_long_ev_alloc 0x32a2c run the list on every call).  An unchanged
+ * set is not run again; every event that rebuilds or reprograms the lists drops the cache first.
+ */
+static struct {
+	bool awbg_ok, dg_ok;
+	u32 r, b, dg;
+	u32 skips[2];
+} t33_lcache;
+
+static void t33_lcache_inval(void)
+{
+	t33_lcache.awbg_ok = false;
+	t33_lcache.dg_ok = false;
+}
+
 #ifdef TX_ISP_T33
 static u8 t33_top_refresh;		/* tispTopRefresh: 1 = list 33 at the next frame end (bin switch #504, LDC) */
 static u8 t33_msca_refresh;		/* tispMscaRefresh: 1 = list 23 at the next MSCA frame done */
@@ -844,6 +861,7 @@ static void t33_mod_done(unsigned int id, int len)
 		return;
 	}
 	t33_mod_built |= 1ULL << id;
+	t33_lcache_inval();
 #ifdef TX_ISP_T33
 	t33_rinit_apply(id);
 #endif
@@ -1075,6 +1093,7 @@ static void t33_mod_free(void)
 		t33_mod_page[i] = 0;
 	}
 	t33_mod_built = 0;
+	t33_lcache_inval();
 #ifdef TX_ISP_T33
 	t33_mod_dirty = 0;
 	t33_awb_refresh = false;
@@ -1169,6 +1188,7 @@ void t33_hw_lib_deinit(void)
  */
 static void t33_rcfg_write_all(void)
 {
+	t33_lcache_inval();	/* stream on: the first AWBG / DG run after it always writes */
 	u32 *table = (u32 *)CKSEG1ADDR(rcfg_pa);
 	u32 lo = 0, hi = 0;
 	unsigned int i;
@@ -2828,6 +2848,7 @@ void t33_core_bin_switch(const void *req)
 	if (!isp_base || !t32_core_clk_active())
 		return;
 	t33_binsw_st.calls++;
+	t33_lcache_inval();
 	t33_core_binsw(&t33_binsw_ops, 1, 1, 1, req);
 }
 #endif
@@ -3084,6 +3105,7 @@ void t33_stats_show(struct seq_file *m)
 		   t33_st.ae_frames, t33_st.ae_bad, t33_ae_cols, t33_ae_rows, t33_st.ae.luma, t33_st.ae.lo,
 		   t33_st.ae.hi, t33_st.ae.tag, t33_st.hist_frames, t33_st.hist_bad, t33_st.mean16);
 	t33_awbc_show(m);
+	seq_printf(m, "t33 list skips (#1489): awbg %u dg %u\n", t33_lcache.skips[0], t33_lcache.skips[1]);
 	t33_aec_show(m);
 	t33_calgo_show(m);
 	t33_af_show(m);
@@ -3143,8 +3165,16 @@ void t33_awb_list_gain(u32 r, u32 b)
 
 	if (!(t33_mod_built & (1ULL << T33_MOD_AWBG)) || !(l = t33_mod_buf(T33_MOD_AWBG)))
 		return;
+	/* beyond vendor (user OK 2026-12-15, #1489): same r / b as the last run and in the list: no run */
+	if (t33_lcache.awbg_ok && t33_lcache.r == r && t33_lcache.b == b && l[4] == r && l[5] == b) {
+		t33_lcache.skips[0]++;
+		return;
+	}
 	T33_SW(l, 3, r);
 	T33_SW(l, 4, b);
+	t33_lcache.r = r;
+	t33_lcache.b = b;
+	t33_lcache.awbg_ok = true;
 	t33_mod_mark(1U << T33_MOD_AWBG);
 }
 
@@ -3160,9 +3190,16 @@ void t33_dg_list_set(u32 v)
 
 	if (!(t33_mod_built & (1ULL << T33_MOD_DG)) || !(l = t33_mod_buf(T33_MOD_DG)))
 		return;
+	/* beyond vendor (user OK 2026-12-15, #1489): same DG word as the last run and in the list: no run */
+	if (t33_lcache.dg_ok && t33_lcache.dg == v && l[4] == v && l[5] == v && l[2] == 1) {
+		t33_lcache.skips[1]++;
+		return;
+	}
 	T33_SW(l, 3, v);
 	T33_SW(l, 4, v);
 	T33_SW(l, 1, 1);
+	t33_lcache.dg = v;
+	t33_lcache.dg_ok = true;
 	local_irq_save(flags);
 	if (!isp_rd(T33_RCFG_TRIG))
 		isp_wr(T33_RCFG_TRIG, 1U << T33_MOD_DG);
@@ -3474,6 +3511,8 @@ static void t33_gr_commit(unsigned int id, int len)
 			buf[i] = t33_gr_tmp[i];
 	t33_mod_dirty |= 1U << id;
 	local_irq_restore(flags);
+	if (id == T33_MOD_AWBG || id == T33_MOD_DG)
+		t33_lcache_inval();
 	t33_gr_runs[id]++;
 }
 
@@ -3486,6 +3525,8 @@ static void t33_gr_rerun(unsigned int id)
 	local_irq_save(flags);
 	t33_mod_dirty |= 1U << id;
 	local_irq_restore(flags);
+	if (id == T33_MOD_AWBG || id == T33_MOD_DG)
+		t33_lcache_inval();
 	t33_gr_runs[id]++;
 }
 
@@ -4246,6 +4287,7 @@ static void t33_tisp_init(const u8 *bin, u32 bytes)
 
 	t33_bin_append(bin, bytes);
 	t33_gref_reset();
+	t33_lcache_inval();
 	t33_tisp_init_ae(bin, bytes);
 	t33_tisp_init_awb(bin, bytes);
 	off = t32_iq_section(bin, bytes, T33_SEC_BLC, &len);
@@ -5545,6 +5587,7 @@ int t32_hw_input_setup(const void *attr, u32 w, u32 h)
 #ifdef TX_ISP_T33
 	/* lib_tisp_init -> tisp_all_reset (T33: 20000 polls, core state register 0 nonzero) */
 	t33_dn_stop_to = false;
+	t33_lcache_inval();
 	t33_all_reset(&t33_dn);
 	/*
 	 * openimp #514: on the T33L with the thingino boot chain the ISP sometimes
