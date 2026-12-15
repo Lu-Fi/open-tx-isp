@@ -1,6 +1,7 @@
 #!/bin/sh
 # openimp #1342: the MXU2 refinement of the T32 AWB colour temperature detection (t32_awb_ct_detect_refine_mx,
 # driver/t32/tx_isp_t32_awbdet.h) against the scalar t32_awb_ct_detect_refine (t32_awbmx_host.c, MXU2 lane model),
+# and (openimp #1322) the MXU2 weighted sums t32_awb_ct_detect_sums_mx against t32_awb_ct_detect_sums,
 # then one-token mutations of the MXU2 code: every one must be detected.
 set -e
 H=$(cd "$(dirname "$0")" && pwd)
@@ -47,6 +48,23 @@ s/VMFW(0, 0); VMFW(1, 0); VMFW(2, 0);/VMFW(0, 0); VMFW(2, 0);/
 s/VLD(9, t32_awbmx_tail\[tail\]);/VLD(9, t32_awbmx_tail[3]);/
 s/VLD(8, t32_awbmx_one);/VLD(8, t32_awbmx_tail[1]);/
 s/u32 rows = par->zones_h, cols = par->zones_w, full = cols \& ~3u, tail = cols \& 3u;/u32 rows = par->zones_h, cols = par->zones_w, full = cols \& ~3u, tail = cols \& 1u;/
+s/VSRLW(11, 9, 3); VANDV(9, 9, 4);/VSRLW(11, 9, 5); VANDV(9, 9, 4);/
+s/AWBMX_MUL2(13, 9, 11, 10, 12, 3, 14, 15);/AWBMX_MUL2(13, 9, 11, 12, 10, 3, 14, 15);/
+s/VMULW(t0, xh, yh); VSLLW(t0, t0, sh);/VMULW(t0, xh, yh); VSRLW(t0, t0, sh);/
+s/VMULW(t1, xl, yl); VSRLW(t1, t1, sh);/VMULW(t1, xl, yl); VSLLW(t1, t1, sh);/
+s/VMULW(d, xl, yh); VMADDW(d, xh, yl);/VMULW(d, xl, yh); VMADDW(d, xl, yl);/
+s/VMFW(9, flags); VSRLW(9, 9, 7); VANDV(9, 9, 8);/VMFW(9, flags); VANDV(9, 9, 8);/
+s/{ 0, 8, 16, 24 }/{ 0, 8, 16, 16 }/
+s/VSLLIW(12, 12, 8); VSRLW(11, 12, 5);/VSLLIW(12, 12, 7); VSRLW(11, 12, 5);/
+s/VADDW(1, 1, 13);/VADDW(1, 1, 12);/
+s/VST(0, d->tw); VST(1, d->tr); VST(2, d->tb);/VST(0, d->tw); VST(2, d->tr); VST(1, d->tb);/
+s/VMFW(3, os \& 31); VMFW(4, om);/VMFW(3, os \& 31); VMFW(4, om >> 1);/
+s/VLD(9, \&st->zstat\[0\]\[1\]\[z\]);/VLD(9, \&st->zstat[0][0][z]);/
+s/VSLLW(9, 9, 3); VANDV(10, 9, 4); VSRLW(9, 9, 3);/VSLLW(9, 9, 3); VANDV(10, 9, 4);/
+s/VLD(10, \&st->zw_norm\[z\]); VSRLIW(10, 10, 8);/VLD(10, \&st->zw_norm[z]); VSRLIW(10, 10, 7);/
+s/VADDW(0, 0, 12);/VADDW(0, 0, 13);/
+s/VSRLW(11, 13, 3); VANDV(13, 13, 4);/VSRLW(11, 13, 3); VANDV(13, 13, 6);/
+s/VMFW(2, 0); VMFW(1, 0); VMFW(0, 0);/VMFW(2, 0); VMFW(0, 0);/
 MUT
 echo "t32_awbmx: $((n - miss))/$n mutations detected"
 [ "$miss" -eq 0 ]

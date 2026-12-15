@@ -31,32 +31,31 @@ struct t33_awbL_ops {
 #define T33_AWBL_RB	9532U
 #define T33_AWBL_RC	9547U
 
+/*
+ * Word access to the byte blocks at any alignment, as loads / stores in line.  Not memcpy: the kernel build is
+ * -ffreestanding, where a 4 byte memcpy is a real call (about 7000 of them per AWB frame, openimp #1322).
+ */
+struct t33_aL_u32 { u32 v; } __attribute__((packed, may_alias));
+struct t33_aL_u16 { u16 v; } __attribute__((packed, may_alias));
+
 static inline u32 t33_aL_r32(const u8 *p, u32 off)
 {
-	u32 v;
-
-	memcpy(&v, p + off, 4);
-	return v;
+	return ((const struct t33_aL_u32 *)(p + off))->v;
 }
 
 static inline u32 t33_aL_r16(const u8 *p, u32 off)
 {
-	u16 v;
-
-	memcpy(&v, p + off, 2);
-	return v;
+	return ((const struct t33_aL_u16 *)(p + off))->v;
 }
 
 static inline void t33_aL_w32(u8 *p, u32 off, u32 v)
 {
-	memcpy(p + off, &v, 4);
+	((struct t33_aL_u32 *)(p + off))->v = v;
 }
 
 static inline void t33_aL_w16(u8 *p, u32 off, u32 v)
 {
-	u16 x = (u16)v;
-
-	memcpy(p + off, &x, 2);
+	((struct t33_aL_u16 *)(p + off))->v = (u16)v;
 }
 
 static inline u32 t33_aL_sr(const u8 *st, u32 i)

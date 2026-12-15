@@ -61,14 +61,16 @@ module_param_named(ivdc_trace, t32_ivdc_trace, int, 0644);
 #define IVT(fmt, ...) do { if (t32_ivdc_trace) printk(KERN_EMERG "IVT " fmt "\n", ##__VA_ARGS__); } while (0)
 
 /* register writes of the ported pad code: hardware for the register window, memory else */
+struct t32_ivdc_u32 { u32 v; } __attribute__((packed, may_alias));
 static inline void t32_ivdc_wr32(u8 *p, u32 off, u32 v)
 {
 	if (ivdc_base && p >= (u8 *)ivdc_base && p < (u8 *)ivdc_base + T32_IVDC_MAP)
 	{
 		IVT("w %03x=%08x", (u32)(p + off - (u8 *)ivdc_base), v);
 		writel(v, p + off);
-	} else
-		memcpy(p + off, &v, 4);
+	} else {	/* in line (no 4 byte memcpy call from the ISR, openimp #1322) */
+		((struct t32_ivdc_u32 *)(p + off))->v = v;
+	}
 }
 #define t32_g_wr32 t32_ivdc_wr32
 

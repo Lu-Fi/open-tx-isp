@@ -127,10 +127,36 @@ _Static_assert(sizeof(struct t33_lce_pf) == T33_LCEPF_BYTES, "lceInfo size");
 #define T33_LCEPF_UNLOCK(c)	do { } while (0)
 #endif
 
+/*
+ * Little endian words of the section and the statistics buffers.  On a little endian build one load each, as the
+ * vendor's lw / lhu (byte by byte these readers cost about twice the vendor's instructions per frame, openimp
+ * #1322): the 32 bit word at any alignment, the 16 bit statistics word aligned (the engine buffers are page
+ * aligned and every 16 bit field sits at an even offset).
+ */
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+struct t33_lcepf_u32 { u32 v; } __attribute__((packed, may_alias));
+typedef u16 __attribute__((may_alias)) t33_lcepf_u16;
+
+static inline u32 t33_lcepf_le32(const u8 *p)
+{
+	return ((const struct t33_lcepf_u32 *)p)->v;
+}
+
+static inline u32 t33_lcepf_st16(const u8 *p)
+{
+	return *(const t33_lcepf_u16 *)p;
+}
+#else
 static inline u32 t33_lcepf_le32(const u8 *p)
 {
 	return (u32)p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24;
 }
+
+static inline u32 t33_lcepf_st16(const u8 *p)
+{
+	return (u32)p[0] | (u32)p[1] << 8;
+}
+#endif
 
 /* tisp_lce_bin_para_update: section bytes into the parameter words */
 static inline void t33_lcepf_bin_para(struct t33_lce_pf *c, const u8 *s)
@@ -276,10 +302,11 @@ static inline void t33_lcepf_stat(struct t33_lce_pf *c, const u8 *b)
 	u32 r, i;
 
 	for (r = 0; r < T33_LCEPF_ROWS; r++) {
-		const u8 *row = b + r * 0x660;
+		const u8 *row = b + r * 0x660, *src = row;
+		u16 *dst = &c->stat[r * T33_LCEPF_COLS * 32], *end = dst + T33_LCEPF_COLS * 32;
 
-		for (i = 0; i < T33_LCEPF_COLS * 32; i++)
-			c->stat[r * T33_LCEPF_COLS * 32 + i] = (u16)(t32_tp_le16(row + 2 * i) & 0x3fff);
+		for (; dst != end; src += 2)
+			*dst++ = (u16)(t33_lcepf_st16(src) & 0x3fff);
 		for (i = 0; i < T33_LCEPF_COLS; i++)
 			c->zsum[r * T33_LCEPF_COLS + i] = t33_lcepf_le32(row + 0x600 + 4 * i) & 0x3fffff;
 	}
@@ -315,9 +342,9 @@ static inline void t33_lcepf_hist(struct t33_lce_pf *c, const u8 *s, const u8 *b
 		return;
 	}
 	for (i = 0; i < 32; i++)
-		c->lsfgl[i] = (u16)(t32_tp_le16(b + 2 * i) & 0x7fff);
+		c->lsfgl[i] = (u16)(t33_lcepf_st16(b + 2 * i) & 0x7fff);
 	for (i = 0; i < T33_LCEPF_ZONES * 32; i++)
-		c->hist[i] = (u16)(t32_tp_le16(b + T33_LCEPF_ZONE_HIST_OFF + 2 * i) & 0x7fff);
+		c->hist[i] = (u16)(t33_lcepf_st16(b + T33_LCEPF_ZONE_HIST_OFF + 2 * i) & 0x7fff);
 	if (t32_tp_le16(s + T33_LCEPF_SEC_BLEND) != 1)
 		return;
 	for (i = 0; i < T33_LCEPF_ZONES * 32; i++)
@@ -495,13 +522,14 @@ clip_2:
 
 		for (i = 0; i < (rest32 & 0x1f); i++)
 			h[i]++;
-		for (g = 0; g < 4; g++)
-			for (k = 0; k < 8; k++) {
-				u32 at = 9 * g + k;
-				u16 *p = at < 32 ? &h[at] : &spill[at - 32];
-
-				*p = (u16)(*p + add);
-			}
+		/* 4 x 8 halfwords at a stride of 9: bins 0..7, 9..16, 18..25, 27..31 and the three after the bins */
+		for (g = 0; g < 27; g += 9)
+			for (k = g; k < g + 8; k++)
+				h[k] = (u16)(h[k] + add);
+		for (k = 27; k < 32; k++)
+			h[k] = (u16)(h[k] + add);
+		for (k = 0; k < 3; k++)
+			spill[k] = (u16)(spill[k] + add);
 	}
 }
 
@@ -561,11 +589,16 @@ static inline void t33_lcepf_soft(struct t33_lce_pf *c, const u8 *s, u32 upd)
 					      s[T33_LCEPF_SEC_CLIP2] == 1);
 			if (show)
 				memcpy(c->show_h1, zone_hist, 0x40);
-			for (i = 0; i < 32; i++) {
-				if (cum >> 15)
-					cum = 0x7fff;
-				a[i] = (u8)(cum >> 7);
-				cum += zone_hist[i];
+			{
+				const u16 *bin = zone_hist;
+				u8 *cdf = a;
+
+				do {
+					if (cum >> 15)
+						cum = 0x7fff;
+					*cdf++ = (u8)(cum >> 7);
+					cum += *bin++;
+				} while (cdf != a + 32);
 			}
 			if (show)
 				for (i = 0; i < 16; i++)

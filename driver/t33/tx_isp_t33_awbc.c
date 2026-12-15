@@ -26,8 +26,8 @@
  *
  * MXU2 (openimp #1342): as the vendor (tisp_t33_awb_long_alogrithm between kernel_mxu_begin_partial(0) /
  * kernel_mxu_end, exported by the T33 3.10 kernel) the ct detection's candidate refinement can run with MXU2
- * (t32_awb_ct_detect_refine_mx) after a bit-exact selftest per stream; awb_mxu=1 enables it.  Default 0 (scalar)
- * until the T33 device proof.
+ * (t32_awb_ct_detect_refine_mx) and its weighted zone sums (t32_awb_ct_detect_sums_mx, openimp #1322) after a
+ * bit-exact selftest of both per stream; awb_mxu=1 enables it.  Default 0 (scalar) until the T33 device proof.
  */
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -66,7 +66,7 @@ static struct {
 
 static unsigned int awb_mxu;
 module_param(awb_mxu, uint, 0644);
-MODULE_PARM_DESC(awb_mxu, "1: AWB ct detection candidate refinement with MXU2 like the vendor (after a bit-exact selftest per stream); 0 (default until the T33 device proof): scalar C");
+MODULE_PARM_DESC(awb_mxu, "1: AWB ct detection candidate refinement and weighted sums with MXU2 like the vendor (after a bit-exact selftest per stream); 0 (default until the T33 device proof): scalar C");
 static bool mx_tested, mx_ok;
 
 void kernel_mxu_begin_partial(unsigned int num_regs);	/* the Ingenic 3.10 kernel (arch/mips/xburst/common/mxu.c) */
@@ -86,12 +86,13 @@ static void awbc_mx_set(void)
 		struct t32_awb_state *s = vmalloc(2 * sizeof(*s));
 
 		mx_tested = true;
-		mx_ok = p && s && t32_awb_refine_mx_selftest(ai.a.par, p, p + 1, s, s + 1, awbc_mxu_begin, awbc_mxu_end);
+		mx_ok = p && s && t32_awb_refine_mx_selftest(ai.a.par, p, p + 1, s, s + 1, awbc_mxu_begin, awbc_mxu_end) &&
+			t32_awb_sums_mx_selftest(ai.a.par, p, s, ctd, awbc_mxu_begin, awbc_mxu_end);
 		vfree(p);
 		vfree(s);
 		if (!mx_ok) {
 			awbc_st.mx_fail++;
-			isp_printf(2, "tx-isp-t33: AWB MXU2 selftest mismatch, scalar AWB refinement\n");
+			isp_printf(2, "tx-isp-t33: AWB MXU2 selftest mismatch, scalar AWB ct detection\n");
 		}
 	}
 	ctd->mx = mx_ok ? T32_AWB_MX_ON : 0;

@@ -27,8 +27,8 @@
  * first AE frame they keep their init values (ev 400, tgain 1024).
  * Not wired: the RISC-V AWB (f0900 = 0).
  *
- * MXU2 (openimp #1342): the candidate refinement of the colour temperature detection (phase 5 of
- * tx_isp_t32_awbdet.h) runs with MXU2 between kernel_mxu_begin_partial(0) / kernel_mxu_end, as the vendor's
+ * MXU2 (openimp #1342, #1322): the candidate refinement and the weighted zone sums of the colour temperature
+ * detection (phases 5 and 11 of tx_isp_t32_awbdet.h) run with MXU2 between kernel_mxu_begin_partial(0) / kernel_mxu_end, as the vendor's
  * tisp_awb_ct_detect_simd_3, once a selftest in the AWB work (a kernel thread) gave the same bytes as the scalar
  * port; awb_mxu=0 forces the scalar code (also at run time).
  */
@@ -60,7 +60,7 @@ static DEFINE_MUTEX(awbc_lock);
 
 static unsigned int awb_mxu = 1;
 module_param(awb_mxu, uint, 0644);
-MODULE_PARM_DESC(awb_mxu, "1 (default): AWB ct detection candidate refinement with MXU2 like the vendor (after a bit-exact selftest per stream); 0: scalar C");
+MODULE_PARM_DESC(awb_mxu, "1 (default): AWB ct detection candidate refinement and weighted sums with MXU2 like the vendor (after a bit-exact selftest per stream); 0: scalar C");
 static bool mx_tested, mx_ok;	/* selftest of this stream run / passed (#1342) */
 
 #ifdef CONFIG_MIPS
@@ -134,12 +134,13 @@ static void awbc_mx_set(void)
 		struct t32_awb_state *s = vmalloc(2 * sizeof(*s));
 
 		mx_tested = true;
-		mx_ok = p && s && t32_awb_refine_mx_selftest(ai.a.par, p, p + 1, s, s + 1, b, e);
+		mx_ok = p && s && t32_awb_refine_mx_selftest(ai.a.par, p, p + 1, s, s + 1, b, e) &&
+			t32_awb_sums_mx_selftest(ai.a.par, p, s, ctd, b, e);
 		vfree(p);
 		vfree(s);
 		if (!mx_ok) {
 			t32_awbc_stats.mx_fail++;
-			isp_printf(2, "tx-isp-t32: AWB MXU2 selftest mismatch, scalar AWB refinement\n");
+			isp_printf(2, "tx-isp-t32: AWB MXU2 selftest mismatch, scalar AWB ct detection\n");
 		}
 	}
 	ctd->mx = mx_ok ? T32_AWB_MX_ON : 0;

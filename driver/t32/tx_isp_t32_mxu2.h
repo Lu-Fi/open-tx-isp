@@ -13,7 +13,7 @@
  * its scalar reference, scalar on mismatch).
  * Semantics as the XBurst MXU2 programming manual (section 3) and tests/t32_oracle/mxu2/t32_mxu2.h:
  *  ADDUU / SUBUU = unsigned saturating, CLTU / CEQ = all ones where true, BSELV d = r ? t : s (bitwise),
- *  SRLR(I) = logical right shift rounded by the last bit shifted out, SRAW = arithmetic right shift (count & 31),
+ *  SRLR(I) = logical right shift rounded by the last bit shifted out, SRAW / SRLW / SLLW = shifts by the element of t (count & 31),
  *  SUBUA = unsigned |s - t|, CLEU = all ones where s <= t (unsigned), MADD d = d + s * t (low 32 bits), SHUFV d[k] = sel bit 7 ? 0 :
  *  {t[0], s[0], t[1], s[1], ...}[sel & 31], MFCPU = the GPR in every element, REPI = element imm in every element.
  * Register numbers are compile-time constants (0..31); the compiler never uses the vector registers.
@@ -44,6 +44,8 @@
 #define VCEQH(d, s, t)	T32_MX3("ceqh", d, s, t)
 #define VMULW(d, s, t)	T32_MX3("mulw", d, s, t)
 #define VSRLRW(d, s, t)	T32_MX3("srlrw", d, s, t)
+#define VSRLW(d, s, t)	T32_MX3("srlw", d, s, t)
+#define VSLLW(d, s, t)	T32_MX3("sllw", d, s, t)
 #define VSRAW(d, s, t)	T32_MX3("sraw", d, s, t)
 #define VSUBUAW(d, s, t) T32_MX3("subuaw", d, s, t)
 #define VCLEUW(d, s, t)	T32_MX3("cleuw", d, s, t)
@@ -112,6 +114,8 @@ static inline void t32_mx_w(int op, int d, int s, int t)
 		case 9: r = x > y ? x - y : y - x; break;
 		case 10: r = x <= y ? ~0U : 0; break;
 		case 11: r = o0 + x * y; break;
+		case 12: r = x >> sh; break;
+		case 13: r = x << sh; break;
 		}
 		o.w[i] = r;
 	}
@@ -178,6 +182,8 @@ static inline void t32_mx_bsel(int d, int s, int t, int r)
 #define VSUBUAW(d, s, t) t32_mx_w(9, d, s, t)
 #define VCLEUW(d, s, t)	t32_mx_w(10, d, s, t)
 #define VMADDW(d, s, t)	t32_mx_w(11, d, s, t)
+#define VSRLW(d, s, t)	t32_mx_w(12, d, s, t)
+#define VSLLW(d, s, t)	t32_mx_w(13, d, s, t)
 #define VSRLIW(d, s, i)	t32_mx_wi(0, d, s, i)
 #define VSRLRIW(d, s, i) t32_mx_wi(1, d, s, i)
 #define VSLLIW(d, s, i)	t32_mx_wi(2, d, s, i)

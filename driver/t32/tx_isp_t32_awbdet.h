@@ -101,7 +101,7 @@ struct t32_awb_ctd {
 	u32 w2[10], w3[10], q3[10], q4[10];	/* t32_data_dae70 / daee8 / daec0 / dae98: per rectangle blend weight, near share, cm[3] share, cm[4] share (phase 18) */
 	u32 wr, wb, ww, wl;	/* phase 18: sum of weight * cm[0] (t5), weight * cm[1] (s8+104), weights (s7), last weight (v0) */
 	/* not vendor state, kept by t32_awb_ct_detect (it clears the members above only), set by the driver (#1342) */
-	u32 mx;			/* T32_AWB_MX_ON: phase 5 with MXU2 (t32_awb_ct_detect_refine_mx), anything else: scalar */
+	u32 mx;			/* T32_AWB_MX_ON: phases 5 and 11 with MXU2 (t32_awb_ct_detect_refine_mx / _sums_mx), anything else: scalar */
 	void (*mx_begin)(void);	/* kernel_mxu_begin_partial(0) / kernel_mxu_end around the MXU2 code (NULL on the host) */
 	void (*mx_end)(void);
 };
@@ -971,6 +971,137 @@ static inline int t32_awb_ct_detect_sums(struct t32_awb *a, struct t32_awb_ctd *
 }
 
 /*
+ * Phase 11 with MXU2, as the vendor (L_22af8 .. L_22e34 is MXU2 code): the four lanes of t32_awb_ct_detect_sums are the
+ * four elements of the vector registers, every product and shift the same 32 bit operation (mulw, maddw, srlw, sllw,
+ * andv), the lane sums kept in three registers and stored to tw / tr / tb.  The four zone_flag bytes of a group are
+ * read as one word and spread to the lanes (mfcpuw, srlw by 0 / 8 / 16 / 24, andv 0xff).  Same results as the scalar
+ * function: checked by tests/check_t32_awbmx_1342.sh (lane model, mutations), by tests/t33_awbct_host.sh (whole AWB
+ * frames against the instructions of the vendor module) and by the driver's per-stream selftest.
+ * Only between kernel_mxu_begin_partial / kernel_mxu_end.
+ */
+static const u32 t32_awbmx_byte[2][4] __attribute__((aligned(16))) = { { 0, 8, 16, 24 }, { 0xff, 0xff, 0xff, 0xff } };
+struct t32_awbmx_u32 { u32 v; } __attribute__((packed, may_alias));
+
+/*
+ * vector registers: 0..2 sums of W, R * W, B * W; 3 out_shift; 4 its mask; 5 fp_shift; 6 its mask; 7 byte shifts;
+ * 8 0xff; 9..19 work.  AWBMX_MUL2: d = lo(x) * hi(y) + hi(x) * lo(y) + ((hi(x) * hi(y)) << sh) + ((lo(x) * lo(y)) >> sh)
+ * for the halves xl, xh, yl, yh in the registers named (t0, t1 work).
+ */
+#define AWBMX_MUL2(d, xl, xh, yl, yh, sh, t0, t1) do { \
+	VMULW(d, xl, yh); VMADDW(d, xh, yl); \
+	VMULW(t0, xh, yh); VSLLW(t0, t0, sh); VADDW(d, d, t0); \
+	VMULW(t1, xl, yl); VSRLW(t1, t1, sh); VADDW(d, d, t1); \
+} while (0)
+
+static inline int t32_awb_ct_detect_sums_mx(struct t32_awb *a, struct t32_awb_ctd *d, u32 valid[2])
+{
+	struct t32_awb_par *par = a->par;
+	struct t32_awb_state *st = a->st;
+	u32 fp = par->fp_shift & 0xffff, os = par->out_shift & 0xffff;
+	u32 fm = t32_awb_lowmask(fp), om = t32_awb_lowmask(os);
+	u32 rows = par->zones_h, cols = par->zones_w;
+	u32 row, col, l;
+
+	if (rows > 32 || cols > 32)
+		return -1;
+	valid[0] = 0;
+	VMFW(2, 0); VMFW(1, 0); VMFW(0, 0);
+	VMFW(3, os & 31); VMFW(4, om); VMFW(5, fp & 31); VMFW(6, fm);
+	VLD(7, t32_awbmx_byte[0]); VLD(8, t32_awbmx_byte[1]);
+	for (row = 0; row < rows; row++) {
+		for (col = 0; col < cols; col += 4) {
+			u32 z = row * 32 + col;
+			u32 flags = ((const struct t32_awbmx_u32 *)&par->zone_flag[z])->v;
+
+			VLD(9, &st->gw_map[z]); VSRLIW(9, 9, 8);		/* m */
+			VLD(10, &st->zw_norm[z]); VSRLIW(10, 10, 8);		/* g */
+			VSRLW(11, 9, 3); VANDV(9, 9, 4);			/* mo, mr */
+			VSRLW(12, 10, 3); VANDV(10, 10, 4);			/* go, gr */
+			AWBMX_MUL2(13, 9, 11, 10, 12, 3, 14, 15);		/* p */
+			VSRLW(11, 13, 3); VANDV(13, 13, 4);			/* ph, pl */
+			VMFW(9, flags); VSRLW(9, 9, 7); VANDV(9, 9, 8);		/* f */
+			VSLLW(9, 9, 3); VANDV(10, 9, 4); VSRLW(9, 9, 3);	/* fs; fl, f2 */
+			AWBMX_MUL2(12, 13, 11, 10, 9, 3, 14, 15);		/* w */
+			VADDW(0, 0, 12);
+			VSLLIW(12, 12, 8); VSRLW(11, 12, 5); VANDV(12, 12, 6);	/* ws; wh, wl */
+			VLD(9, &st->zstat[0][0][z]); VSRLW(10, 9, 5); VANDV(9, 9, 6);	/* r: high, low */
+			AWBMX_MUL2(13, 9, 10, 12, 11, 5, 14, 15);		/* rw */
+			VADDW(1, 1, 13);
+			VLD(9, &st->zstat[0][1][z]); VSRLW(10, 9, 5); VANDV(9, 9, 6);	/* b: high, low */
+			AWBMX_MUL2(13, 9, 10, 12, 11, 5, 14, 15);		/* bw */
+			VADDW(2, 2, 13);
+		}
+	}
+	VST(0, d->tw); VST(1, d->tr); VST(2, d->tb);
+	d->sw = d->sb = d->sr = 0;
+	for (l = 0; l < 4; l++) {
+		d->sr += d->tr[l];
+		d->sb += d->tb[l];
+		d->sw += d->tw[l];
+	}
+	return d->sw == 0;
+}
+#undef AWBMX_MUL2
+
+/*
+ * Selftest of the MXU2 sums for the drivers (openimp #1322), with t32_awb_refine_mx_selftest: six synthetic cases on a
+ * copy of the live parameters (the live shifts and 0 / 15 bit ones, grids with every cols & 3 tail) and random zone
+ * tables, the scalar function and the MXU2 one on the same blocks.  p / s: scratch, d: the detection's working
+ * set (cleared at every detection anyway).  1 when the lane sums, totals and return codes match in every case.
+ */
+static inline int t32_awb_sums_mx_selftest(const struct t32_awb_par *live, struct t32_awb_par *p,
+					   struct t32_awb_state *s, struct t32_awb_ctd *d,
+					   void (*mx_begin)(void), void (*mx_end)(void))
+{
+	struct t32_awb a = { p, s, NULL };
+	u32 rs = 0x1322u, c, i, tw[4], tb[4], tr[4], sw, sb, sr, v0[2], v1[2];
+	int r0, r1;
+
+#define AWBMX_RND() (rs ^= rs << 13, rs ^= rs >> 17, rs ^= rs << 5, rs)
+	for (c = 0; c < 6; c++) {
+		memcpy(p, live, sizeof(*p));
+		p->zones_w = (u16)((c & 4 ? 29 : 13) + (c & 3));
+		p->zones_h = (u16)(c & 4 ? 32 : 15);
+		if (c == 1) {
+			p->out_shift = 0;
+			p->fp_shift = 15;
+		} else if (c == 2) {
+			p->out_shift = 15;
+			p->fp_shift = 0;
+		}
+		for (i = 0; i < 1024; i++) {
+			p->zone_flag[i] = (u8)AWBMX_RND();
+			s->gw_map[i] = AWBMX_RND() >> (c & 1 ? 0 : 12);
+			s->zw_norm[i] = AWBMX_RND() >> (c & 1 ? 0 : 8);
+			s->zstat[0][0][i] = AWBMX_RND() >> (c & 2 ? 0 : 10);
+			s->zstat[0][1][i] = AWBMX_RND() >> (c & 2 ? 0 : 10);
+		}
+		v0[0] = v1[0] = 1;
+		r0 = t32_awb_ct_detect_sums(&a, d, v0);
+		memcpy(tw, d->tw, sizeof(tw));
+		memcpy(tb, d->tb, sizeof(tb));
+		memcpy(tr, d->tr, sizeof(tr));
+		sw = d->sw;
+		sb = d->sb;
+		sr = d->sr;
+		memset(d->tw, 0, sizeof(d->tw));
+		memset(d->tb, 0, sizeof(d->tb));
+		memset(d->tr, 0, sizeof(d->tr));
+		d->sw = d->sb = d->sr = 0;
+		if (mx_begin)
+			mx_begin();
+		r1 = t32_awb_ct_detect_sums_mx(&a, d, v1);
+		if (mx_end)
+			mx_end();
+		if (r0 != r1 || v0[0] != v1[0] || memcmp(tw, d->tw, sizeof(tw)) || memcmp(tb, d->tb, sizeof(tb)) ||
+		    memcmp(tr, d->tr, sizeof(tr)) || sw != d->sw || sb != d->sb || sr != d->sr)
+			return 0;
+	}
+#undef AWBMX_RND
+	return 1;
+}
+
+/*
  * Phase 12 (L_22e34 .. L_23398).  Mean r, b = sums / sw (fixdiv with out_shift bits).  With
  * var_en == 1: pass one stores per zone D = dr^2 + db^2 (fix_point_mult2, fp_shift bits; dr, db =
  * distance of the zone statistics from the mean) in zdist and, for the zones with non-zero gw_map,
@@ -1496,7 +1627,15 @@ static inline int t32_awb_ct_detect(struct t32_awb *a, struct t32_awb_ctd *d, co
 	if (r < 0)
 		return -1;
 	if (!r) {
-		r = t32_awb_ct_detect_sums(a, d, valid);
+		if (d->mx == T32_AWB_MX_ON) {
+			if (d->mx_begin)
+				d->mx_begin();
+			r = t32_awb_ct_detect_sums_mx(a, d, valid);
+			if (d->mx_end)
+				d->mx_end();
+		} else {
+			r = t32_awb_ct_detect_sums(a, d, valid);
+		}
 		if (r < 0)
 			return -1;
 	}

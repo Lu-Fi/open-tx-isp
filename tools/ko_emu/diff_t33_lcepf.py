@@ -24,6 +24,7 @@ ap = argparse.ArgumentParser(); ap.add_argument("oem"); ap.add_argument("our")
 ap.add_argument("--n", type=int, default=6); ap.add_argument("--frames", type=int, default=4)
 ap.add_argument("--leaf", type=int, default=300); ap.add_argument("--seed", type=int, default=7)
 ap.add_argument("--fn", default="leaf,init,frame")
+ap.add_argument("--prof", action="store_true", help="instructions / divides / library calls per frame of irq 8, irq 30 and the soft process, both sides")
 a = ap.parse_args(); rnd = random.Random(a.seed); M32 = 0xffffffff
 FNS = set(a.fn.split(","))
 LI, SEC = 0x23dc8, 0x400
@@ -77,6 +78,36 @@ oem.max_insns = our.max_insns = 60_000_000
 OS = {k: oem.symaddr[k] for k in ("lceInfo", "lceBuffInfo", "lce_frame_flag", "adam_counter_lce", "stModuleAttr",
                                   "stIspInitPar", "tparamsP")}
 FAIL = [0]
+# --prof: per call counters of both sides (openimp #1322)
+import collections
+CNT = {"oem": collections.Counter(), "our": collections.Counter()}
+TOT = collections.defaultdict(collections.Counter)
+def _prof(tag, e):
+    C = CNT[tag]; cache = {}
+    def h(uc, addr, size, ud):
+        k = cache.get(addr)
+        if k is None:
+            w = struct.unpack("<I", uc.mem_read(addr, 4))[0]; op = w >> 26; fn = w & 0x3f
+            k = cache[addr] = ("div" if op == 0 and fn in (0x1a, 0x1b) else
+                               "load" if op in (0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26) else
+                               "store" if op in (0x28, 0x29, 0x2a, 0x2b, 0x2e) else "other")
+        C["insn"] += 1; C[k] += 1
+    e.uc.hook_add(UC_HOOK_CODE, h)
+    for nm in ("memcpy", "memset"):
+        def mk(f, nm):
+            def g(e_):
+                n = e_.get_reg(UC_MIPS_REG_A2); C["libcalls"] += 1; C["libbytes"] += n
+                return f(e_)
+            return g
+        if nm in e.hle:
+            e.hle[nm] = mk(e.hle[nm], nm)
+def acc(name):
+    for t in ("oem", "our"):
+        TOT[(name, t)].update(CNT[t]); TOT[(name, t)]["calls"] += 1; CNT[t].clear()
+if a.prof:
+    from emu_prof import Prof, funcs
+    _prof("oem", oem); _prof("our", our)
+    PF = (("vendor", Prof(oem, funcs(a.oem, oem))), ("ours", Prof(our, funcs(a.our, our))))
 
 def w32(e, ad, v): e.write(ad, struct.pack("<I", v & M32))
 def r32(): return rnd.getrandbits(32)
@@ -258,6 +289,7 @@ def chain(case, frames):
     ok = cmp("init case %d" % case, o, u, "(%dx%d bv=%d)" % (w, hgt, sec[0x3d9]))
     if not ok: return
     w32(oem, OS["stIspInitPar"] + 904, nsens)
+    CNT["oem"].clear(); CNT["our"].clear()
     for f in range(frames):
         dataout = 1 if rnd.random() < 0.15 else 0
         REG.clear(); REG[0xc088] = r32() if rnd.random() < 0.5 else rnd.randrange(4); REG[0x25040] = rnd.choice([0, 0, 1])
@@ -268,12 +300,15 @@ def chain(case, frames):
             s.e.write(s.curve + 0x1680, random.Random(f).randbytes(0x1680)) if f == 0 else None
         tag = "case %d frame %d (nsens %d dataout %d mode %d/%d)" % (case, f, nsens, dataout, sec[0x2fb], sec[0xc8])
         run(oem, "tisp_lce_interrupt_static", 0); run(our, "emu_irq8", u.c, u.sec, u.stat, u.bufs, stack_args=(u.l16, u.l37, nsens))
+        acc("irq8")
         if not cmp("irq8 " + tag, o, u): return
         log["oem"].clear(); log["our"].clear()
         run(oem, "tisp_lsf_interrupt_static"); run(our, "emu_irq30", u.c, u.sec, u.hist)
+        acc("irq30")
         if not cmp("irq30 " + tag, o, u): return
         log["oem"].clear(); log["our"].clear()
         r = run(oem, "tisp_lce_soft_process", 0); run(our, "emu_process", u.c, u.sec, u.curve + 0x1680)
+        acc("process")
         if not cmp("process " + tag, o, u, "insns %d" % r.insns): return
         log["oem"].clear(); log["our"].clear()
 
@@ -282,5 +317,13 @@ if "init" in FNS or "frame" in FNS:
     n0 = FAIL[0]
     for i in range(a.n): chain(i, a.frames if "frame" in FNS else 0)
     print("chains: %d cases x %d frames, %d mismatches" % (a.n, a.frames if "frame" in FNS else 0, FAIL[0] - n0))
+if a.prof:
+    for (name, t), c in sorted(TOT.items()):
+        n = max(1, c["calls"])
+        print("PROF %-8s %-6s insns/call %7d  div %5d  load %6d  store %6d  memcpy/memset calls %4d (%6d bytes)"
+              % (name, "vendor" if t == "oem" else "ours", c["insn"] // n, c["div"] // n, c["load"] // n, c["store"] // n,
+                 c["libcalls"] // n, c["libbytes"] // n))
+    for nm, pf in PF:
+        print("PROF %s, instructions per frame by function:" % nm); print("\n".join(pf.table(a.n * a.frames, 12)))
 print("t33 lcepf: %s" % ("PASS" if not FAIL[0] else "FAIL (%d)" % FAIL[0]))
 sys.exit(1 if FAIL[0] else 0)

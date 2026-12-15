@@ -7,7 +7,9 @@
  * (0 = the vendor's wrapped rounding term), radius / tolerance / pass limits from 0 to huge, zone statistics
  * clustered around the candidate points or random over the whole 32 bit range (sums wrap), empty points,
  * grids over 32 and pass limits over 65534 (refused).  The chain with the MXU2 flag (t32_awb_ct_detect, d->mx) is
- * checked against the vendor C by the oracles t32_awbfmx_oracle / t32_awbctmx_oracle.  Exit 0 = equal.  The device runs the same comparison as its selftest.
+ * checked against the vendor C by the oracles t32_awbfmx_oracle / t32_awbctmx_oracle.  Phase 11 (the weighted sums,
+ * openimp #1322): t32_awb_ct_detect_sums_mx against t32_awb_ct_detect_sums on the same blocks, the whole working set
+ * compared.  Exit 0 = equal.  The device runs the same comparison as its selftest.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -97,7 +99,7 @@ static int cmp(const char *what, u32 c, int r0, int r1)
 int main(void)
 {
 	const char *e = getenv("T32_AWBMX_N");
-	u32 n = e ? (u32)atoi(e) : 4000, c, bad = 0, refused = 0, moved = 0, i;
+	u32 n = e ? (u32)atoi(e) : 4000, c, bad = 0, refused = 0, moved = 0, sums = 0, i;
 
 	for (c = 0; c < n && bad < 5; c++) {
 		static struct t32_awb_state s;
@@ -111,6 +113,27 @@ int main(void)
 		for (i = 0; i < 60; i++)
 			moved += s0.pt_n[i] != s.pt_n[i] || s0.pt_r[i] != s.pt_r[i];
 		bad += cmp("refine", c, r0, r1);
+		/* phase 11 (weighted sums) on the same random blocks: lane sums, totals, valid[0], return code */
+		{
+			static struct t32_awb_ctd d0, d1;
+			u32 v0[2] = { 7, 7 }, v1[2] = { 7, 7 };
+
+			if (c % 5 == 0) {	/* shifts the bins use, grids within 32 */
+				p0.fp_shift = p1.fp_shift = (u16)(rnd() % 20);
+				p0.out_shift = p1.out_shift = (u16)(rnd() % 16);
+			}
+			memset(&d0, 0x5a, sizeof(d0));
+			memset(&d1, 0x5a, sizeof(d1));
+			r0 = t32_awb_ct_detect_sums(&(struct t32_awb){ &p0, &s0, NULL }, &d0, v0);
+			r1 = t32_awb_ct_detect_sums_mx(&(struct t32_awb){ &p1, &s1, NULL }, &d1, v1);
+			sums += r0 == 0;
+			if (memcmp(&d0, &d1, sizeof(d0)) || v0[0] != v1[0] || v0[1] != v1[1]) {
+				printf("t32_awbmx: sums case %u: sw %u / %u sr %u / %u sb %u / %u\n", c, d0.sw, d1.sw, d0.sr, d1.sr,
+				       d0.sb, d1.sb);
+				bad++;
+			}
+			bad += cmp("sums", c, r0, r1);
+		}
 	}
 	/* the drivers' selftest (lane model here) on a few live-like parameter blocks */
 	for (c = 0; c < 4; c++) {
@@ -123,7 +146,16 @@ int main(void)
 			printf("t32_awbmx: selftest %u failed\n", c);
 			bad++;
 		}
+		{
+			static struct t32_awb_ctd d;
+
+			if (!t32_awb_sums_mx_selftest(&live, &p0, &s0, &d, NULL, NULL)) {
+				printf("t32_awbmx: sums selftest %u failed\n", c);
+				bad++;
+			}
+		}
 	}
-	printf("t32_awbmx: %u refine cases (%u refused, %u points moved or counted), %u mismatches\n", n, refused, moved, bad);
+	printf("t32_awbmx: %u refine + sums cases (%u refused, %u points moved or counted, %u non-zero sums), %u mismatches\n", n,
+	       refused, moved, sums, bad);
 	return bad != 0;
 }

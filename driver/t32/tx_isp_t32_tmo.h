@@ -1956,8 +1956,10 @@ static inline int t32_tmo_interrupt_static(u16 *e3516, u32 *e350c, u32 (*rdreg)(
 
 /* ---- phase 10a: tmoadr_get_statistics, tmo2fbf_process ---- */
 
-static inline u32 t32_tmo_rd32(const u8 *p) { u32 v; memcpy(&v, p, 4); return v; }
-static inline void t32_tmo_wr32(u8 *p, u32 v) { memcpy(p, &v, 4); }
+/* words at any alignment, in line: a 4 byte memcpy is a real call in the -ffreestanding kernel build (openimp #1322) */
+struct t32_tmo_u32 { u32 v; } __attribute__((packed, may_alias));
+static inline u32 t32_tmo_rd32(const u8 *p) { return ((const struct t32_tmo_u32 *)p)->v; }
+static inline void t32_tmo_wr32(u8 *p, u32 v) { ((struct t32_tmo_u32 *)p)->v = v; }
 
 /* the 11 / 5 bit field repack of tmoadr_get_statistics: words w0 (at +0) and w1 (+4) of an 8 byte source entry -> three u32 at d (12 bytes) */
 static inline void t32_tmo_stat_unpack_b(const u8 *s, u8 *d)

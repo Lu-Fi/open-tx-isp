@@ -111,6 +111,16 @@ generation-shared come from the shared code instead:
   phases 4 to 9). Phase 1 reads the ct axes as words instead of byte by byte. T33 shares
   the code (`awb_mxu=1` opt-in until its device proof). Host proof:
   `tests/check_t32_awbmx_1342.sh`, `t32_awbfmx_oracle`, `t32_awbctmx_oracle`.
+  The weighted zone sums (phase 11, `t32_awb_ct_detect_sums_mx`, openimp #1322) are MXU2
+  too, as in the vendor (mulw, maddw, srlw, sllw, andv on the four lanes); they run with
+  every bin. Proof: the same guard and `tests/t33_awbct_host.sh` (whole AWB frames against
+  the instructions of the vendor tx-isp-t33.ko, whose `tisp_awb_ct_detect_simd_3` is the
+  T32 function instruction for instruction apart from the addresses of its statics).
+- Word accessors of ported blocks are loads / stores in line, never `memcpy(&v, p, 4)`:
+  the kernel build is `-ffreestanding`, so such a memcpy is a real call (the T33 AWB made
+  about 7300 of them per frame, openimp #1322). The T33 LCE statistics readers load
+  words, not bytes. `tests/t33_awbct_host.sh` and `tests/t33_lcepf_host.sh` hold the
+  per-frame instruction counts against the vendor's.
 - Register lists (`tx_isp_t32_rcfg.h`): builder and walker for the RCFG list
   format, for S2 (the vendor driver runs one list at stream-on).
 
