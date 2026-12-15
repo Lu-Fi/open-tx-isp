@@ -33,6 +33,7 @@
 #include <linux/kernel.h>
 #include <linux/slab.h>
 #include <linux/vmalloc.h>
+#include <linux/mm.h>		/* is_vmalloc_addr (#1488) */
 #include <linux/mutex.h>
 #include <linux/workqueue.h>
 #include <linux/seq_file.h>
@@ -157,8 +158,16 @@ static void *awbi_kmalloc(u32 size, u32 flags)
 		return awbv_aux;
 	case T32_AWBI_TBL_BYTES:
 		return ai.tbl = kzalloc(T32_AWBI_TBL_BYTES, GFP_KERNEL);
-	case 0x1345c:	/* the T33 run state; the T32-form struct over it is larger (T32-port words behind it) */
-		return ai.a.st = vzalloc(max_t(u32, sizeof(struct t32_awb_state), 0x1345cU));
+	case 0x1345c: {	/* the T33 run state; the T32-form struct over it is larger (T32-port words behind it) */
+		size_t n = max_t(size_t, sizeof(struct t32_awb_state), 0x1345cU);
+
+		/*
+		 * #1488: KSEG0 kmalloc like the vendor (tisp_awb_init 0x38ef0: private_kmalloc(0x1345c, 0xd0)):
+		 * the per-frame AWB walks it, vmalloc pages cost TLB refills; vzalloc only as the fallback.
+		 */
+		ai.a.st = kzalloc(n, GFP_KERNEL | __GFP_NOWARN);
+		return ai.a.st ? ai.a.st : (ai.a.st = vzalloc(n));
+	}
 	case T32_AWBI_MODE_BYTES:
 		return ai.mode = kzalloc(T32_AWBI_MODE_BYTES, GFP_KERNEL);
 	case T32_AWBI_HW_BYTES:
@@ -215,7 +224,10 @@ static void awbc_free(void)
 	pst_awb_ct_detect[0] = 0;
 	memset(awbv_blk, 0, sizeof(awbv_blk));
 	kfree(ai.tbl); kfree(ai.ctx); kfree(ai.mode); kfree(ai.a.hw);
-	vfree(ai.a.st);
+	if (is_vmalloc_addr(ai.a.st))	/* #1488: kzalloc, vzalloc only as the fallback */
+		vfree(ai.a.st);
+	else
+		kfree(ai.a.st);
 	vfree(ctd);
 	kfree(par_copy);
 	memset(&ai, 0, sizeof(ai));

@@ -7,6 +7,8 @@
 #  - #1474 (REVIEW item 12 guard): the per-frame LCE irq 8 / LCE work / AE work take no KSEG1 alias of their
 #    curve / statistics buffers; the irq 8 curve copy is written back before list 16 runs (vendor 0x60280);
 #    the default curve is written back after init; tisp_reg_write_t33 does not read the list length l[0];
+#  - #1488: the T33 AWB run state is kmalloc memory like the vendor (tisp_awb_init 0x38ef0 private_kmalloc(0x1345c)),
+#    vzalloc only as the fallback, freed by its kind;
 #  - #1477: the defog work (event 3) is queued on the ISP event queue, not on system_wq (vendor tisp_event_push 0x6d01c);
 # Without an argument it also checks itself: every mutation of a copy of the sources must be reported.
 d=${1:-$(dirname "$0")/../driver}
@@ -41,6 +43,11 @@ run() {		# run <driver dir>: prints the findings, returns their number
 	grep -q 'CKSEG1ADDR.*t33_lce_curve_pages' "$D/t32/tx_isp_t32_hw.c" && { echo "check_t33_review: #1474 curve buffer through KSEG1 (aliases mixed)"; n=$((n + 1)); }
 	fbody "$D/t32/tx_isp_t33_bst.h" tisp_reg_write_t33 | grep -q 'l\[0\]' && { echo "check_t33_review: #1474 tisp_reg_write_t33 reads l[0] uncached"; n=$((n + 1)); }
 	fbody "$D/t33/tx_isp_t33_aec.c" aec_buf_cached | grep -q 'CKSEG0ADDR' || { echo "check_t33_review: #1474 aec_buf_cached not cached"; n=$((n + 1)); }
+	# #1488: AWB run state kzalloc first, freed by kind
+	fbody "$D/t33/tx_isp_t33_awbc.c" awbi_kmalloc | grep -q 'ai.a.st = kzalloc(n, GFP_KERNEL | __GFP_NOWARN);' ||
+		{ echo "check_t33_review: #1488 AWB run state not kmalloc"; n=$((n + 1)); }
+	fbody "$D/t33/tx_isp_t33_awbc.c" awbc_free | grep -q 'if (is_vmalloc_addr(ai.a.st))' ||
+		{ echo "check_t33_review: #1488 AWB run state not freed by kind"; n=$((n + 1)); }
 	# #1477: defog event work on the event queue
 	fbody "$D/t32/tx_isp_t32_hw.c" t33_dpf_isr | grep -q 't33_evq_queue(&t33_dpf_work);' ||
 		{ echo "check_t33_review: #1477 t33_dpf_work not on the event queue"; n=$((n + 1)); }
@@ -75,6 +82,8 @@ t32/tx_isp_t32_hw.c|/^			t33_lcepf_wbinv(t33_lce_curve_pages, T33_LCE_CURVE_BYTE
 t32/tx_isp_t33_bst.h|s/if (reg == 0x3fff || reg + 1 >= T33_SLOT_WORDS)/if (reg == 0x3fff || reg + 1 > l[0] || reg + 1 >= T33_SLOT_WORDS)/
 t33/tx_isp_t33_aec.c|s/aec_buf_cached(hbufs + front.hidx \* T33_AE_HBUF_BYTES, T33_AE_HBUF_BYTES));/(const u8 *)CKSEG1ADDR(CPHYSADDR((unsigned long)(hbufs + front.hidx * T33_AE_HBUF_BYTES))));/
 t32/tx_isp_t32_hw.c|s/t33_evq_queue(&t33_dpf_work);/schedule_work(\&t33_dpf_work);/
+t33/tx_isp_t33_awbc.c|s/ai.a.st = kzalloc(n, GFP_KERNEL | __GFP_NOWARN);/ai.a.st = vzalloc(n);/
+t33/tx_isp_t33_awbc.c|s/if (is_vmalloc_addr(ai.a.st))/if (1)/
 MUT
 	echo "check_t33_review: $((m - miss))/$m mutations detected"
 	[ $miss = 0 ] || fail=1
