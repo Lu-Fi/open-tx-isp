@@ -10786,13 +10786,62 @@ int64_t tx_isp_vin_init(uintptr_t vin_addr, uintptr_t input_addr)
     return ret;
 }
 
+typedef int (*t41_sensor_event_fn)(uintptr_t sd, unsigned int event,
+                                   uintptr_t arg);
+
+/* Sensor video prefix reached through t41_sensor_input_object.video. */
+struct t41_sensor_input_video {
+    uint8_t reserved_000[0x3c];
+    uint32_t vi_max_width;              /* 0x3c: sensor output width */
+    union {
+        uint32_t vi_max_height;         /* 0x40: sensor output height */
+        uint16_t vi_max_height_low;     /* 0x40: low half used in set_input */
+    };
+};
+
+struct t41_sensor_input_object {
+    uint8_t reserved_000[0x80];
+    uintptr_t event;                    /* 0x80: subdev event callback */
+    uint8_t reserved_084[0x118 - 0x84];
+    uint32_t index;                     /* 0x118: sensor index */
+    uint32_t type;                      /* 0x11c */
+    struct list_head list;              /* 0x120: entry on the VIN sensor list */
+    uint8_t name[32];                   /* 0x128 */
+    uint8_t reserved_148[0x17c - 0x148];
+    uint16_t interface;                 /* 0x17c: input interface number */
+    uint8_t reserved_17e[0x2d4 - 0x17e];
+    struct t41_sensor_input_video video; /* 0x2d4: sensor video info */
+};
+
+struct t41_vin_input_cmd {
+    uint32_t enable;                    /* 0: enable input */
+    uint32_t vinum;                     /* 4: input index / packed size */
+};
+
+struct t41_vin_set_input {
+    uint8_t reserved_000[0x80];
+    uintptr_t event;                    /* 0x80: event callback */
+    uint8_t reserved_084[0x114 - 0x84];
+    struct list_head sensors;           /* 0x114: registered sensors */
+    union {
+        struct t41_sensor_input_object *active[3]; /* 0x11c: per-input slot */
+        struct {
+            struct t41_sensor_input_object *active0; /* 0x11c: active[0] */
+            struct mutex mlock;                      /* 0x120: OEM lock slot */
+        } locked;
+    } slots;
+    uint32_t input_state[3];            /* 0x130: per-input stream state */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000056d8 origin=fragment_seed original=subdev_sensor_ops_set_input */
 int32_t subdev_sensor_ops_set_input(void* vin_arg, int32_t* input_arg, int32_t unused)
 {
-    uintptr_t vin = (uintptr_t)vin_arg;
-    uintptr_t head;
-    uintptr_t node;
-    uintptr_t sensor;
+    struct t41_vin_set_input *vin = (struct t41_vin_set_input *)(void *)vin_arg;
+    struct t41_vin_input_cmd *input =
+        (struct t41_vin_input_cmd *)(void *)input_arg;
+    struct t41_sensor_input_object *sensor;
+    struct list_head *head;
+    struct list_head *node;
     uintptr_t event;
     unsigned int enable;
     unsigned int vinum;
@@ -10803,37 +10852,37 @@ int32_t subdev_sensor_ops_set_input(void* vin_arg, int32_t* input_arg, int32_t u
     if (!vin || !input_arg)
         return -EINVAL;
 
-    enable = (unsigned int)input_arg[0];
-    vinum = (unsigned int)input_arg[1];
-	t41_note(
-	       "t41: set-input enter vin=%p enable=%u vinum=%u\n",
-	       (void *)vin, enable, vinum);
+    enable = input->enable;
+    vinum = input->vinum;
+    t41_note(
+           "t41: set-input enter vin=%p enable=%u vinum=%u\n",
+           (void *)vin, enable, vinum);
     if (vinum >= 3)
         return -EINVAL;
 
-    sensor = *(uintptr_t *)(vin + 284 + vinum * sizeof(uintptr_t));
+    sensor = vin->slots.active[vinum];
     if (sensor) {
-        if (enable && *(uint32_t *)(sensor + 280) == vinum)
+        if (enable && sensor->index == vinum)
             return 0;
-        if (*(uint32_t *)(vin + 304 + vinum * sizeof(uint32_t)) == 4) {
+        if (vin->input_state[vinum] == 4) {
             isp_printf(1, "Please, streamoff sensor firstly!\n", 0);
             return -1;
         }
 
-        event = *(uintptr_t *)(vin + 128);
+        event = vin->event;
         if (!event)
             return -515;
-        ret = ((int (*)(uintptr_t, unsigned int, uintptr_t))event)
-            (vin, 0x01000000U, (uintptr_t)input_arg);
+        ret = ((t41_sensor_event_fn)event)
+            ((uintptr_t)vin, 0x01000000U, (uintptr_t)input_arg);
         if (ret)
             return ret;
 
-        *(uintptr_t *)(vin + 284 + vinum * sizeof(uintptr_t)) = 0;
-        event = *(uintptr_t *)(sensor + 128);
+        vin->slots.active[vinum] = NULL;
+        event = sensor->event;
         if (!event)
             return -515;
-        ret = ((int (*)(uintptr_t, unsigned int, uintptr_t))event)
-            (sensor, 0x01000001U, 0);
+        ret = ((t41_sensor_event_fn)event)
+            ((uintptr_t)sensor, 0x01000001U, 0);
         if (ret)
             return ret;
     }
@@ -10841,66 +10890,68 @@ int32_t subdev_sensor_ops_set_input(void* vin_arg, int32_t* input_arg, int32_t u
     if (!enable)
         return 0;
 
-    sensor = 0;
-    head = vin + 276;
-    private_mutex_lock((void *)(vin + 288));
-    for (node = *(uintptr_t *)head; node != head;
-         node = *(uintptr_t *)node) {
-        uintptr_t candidate = node - 288;
+    sensor = NULL;
+    head = &vin->sensors;
+    private_mutex_lock(&vin->slots.locked.mlock);
+    for (node = head->next; node != head; node = node->next) {
+        struct t41_sensor_input_object *candidate =
+            (struct t41_sensor_input_object *)((char *)node -
+                offsetof(struct t41_sensor_input_object, list));
 
-        if (*(uint32_t *)(candidate + 280) == vinum) {
+        if (candidate->index == vinum) {
             sensor = candidate;
             break;
         }
     }
-    private_mutex_unlock((void *)(vin + 288));
+    private_mutex_unlock(&vin->slots.locked.mlock);
     if (!sensor) {
         isp_printf(2, "Failed to set input sensor(%u).\n", vinum);
         return -EINVAL;
     }
 
-    interface = *(uint16_t *)(sensor + 380);
+    interface = sensor->interface;
     if (interface >= 3)
         return -EINVAL;
-    *(uintptr_t *)(vin + 284 + interface * sizeof(uintptr_t)) = sensor;
+    *(uintptr_t *)((uintptr_t)vin +
+                   offsetof(struct t41_vin_set_input, slots) +
+                   interface * sizeof(uintptr_t)) = (uintptr_t)sensor;
 
-    event = *(uintptr_t *)(sensor + 128);
+    event = sensor->event;
     if (!event)
         return -515;
-	t41_note(
-	       "t41: set-input sync-attr enter sensor=%p interface=%u event=%p video=%p\n",
-	       (void *)sensor, interface, (void *)event, (void *)(sensor + 724));
-    ret = ((int (*)(uintptr_t, unsigned int, uintptr_t))event)
-        (sensor, 0x01000001U, sensor + 724);
-	t41_note(
-	       "t41: set-input sync-attr exit ret=%d\n", ret);
+    t41_note(
+           "t41: set-input sync-attr enter sensor=%p interface=%u event=%p video=%p\n",
+           (void *)sensor, interface, (void *)event, (void *)&sensor->video);
+    ret = ((t41_sensor_event_fn)event)
+        ((uintptr_t)sensor, 0x01000001U, (uintptr_t)&sensor->video);
+    t41_note(
+           "t41: set-input sync-attr exit ret=%d\n", ret);
     if (ret)
         return ret;
-    WRITE_ONCE(t41_mdns_input_width[vinum],
-               *(uint32_t *)(sensor + 784));
-    WRITE_ONCE(t41_mdns_input_height[vinum],
-               *(uint32_t *)(sensor + 788));
+    WRITE_ONCE(t41_mdns_input_width[vinum], sensor->video.vi_max_width);
+    WRITE_ONCE(t41_mdns_input_height[vinum], sensor->video.vi_max_height);
     t41_note(
            "t41: set-input MDNS layout vinum=%u %ux%u\n",
            vinum, READ_ONCE(t41_mdns_input_width[vinum]),
            READ_ONCE(t41_mdns_input_height[vinum]));
 
-	t41_note(
-	       "t41: set-input init enter sensor=%p enable=%u vinum=%u\n",
-	       (void *)sensor, enable, vinum);
-    ret = ((int (*)(uintptr_t, unsigned int, uintptr_t))event)
-        (sensor, 0x01000000U, (uintptr_t)input_arg);
-	t41_note(
-	       "t41: set-input init exit ret=%d\n", ret);
+    t41_note(
+           "t41: set-input init enter sensor=%p enable=%u vinum=%u\n",
+           (void *)sensor, enable, vinum);
+    ret = ((t41_sensor_event_fn)event)
+        ((uintptr_t)sensor, 0x01000000U, (uintptr_t)input_arg);
+    t41_note(
+           "t41: set-input init exit ret=%d\n", ret);
     if (ret)
         return ret;
 
-    input_arg[1] = ((*(uint32_t *)(sensor + 784) << 16) & 0x7fff0000U) |
-              *(uint16_t *)(sensor + 788);
-	t41_note(
-	       "t41: set-input exit packed=0x%x\n", input_arg[1]);
+    input->vinum = ((sensor->video.vi_max_width << 16) & 0x7fff0000U) |
+              sensor->video.vi_max_height_low;
+    t41_note(
+           "t41: set-input exit packed=0x%x\n", input->vinum);
     return 0;
 }
+#line 10904
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000005974 origin=fragment_seed original=tx_isp_vin_resume_module */
 int32_t tx_isp_vin_resume_module(uintptr_t a0)
@@ -18339,7 +18390,9 @@ struct t41_ivdc_view {
 	int32_t *regs;				/* +0x110 IVDC register window (word index = byte offset / 4) */
 	uint8_t pad_114[0x28];
 	struct t41_ivdc_fmt_view fmt;		/* +0x13c */
-	uint8_t pad_1b0[0x40];
+	uint8_t pad_1b0[0x20];
+	struct completion done;			/* 0x1d0: snapyuv completion */
+	uint8_t pad_1e0[0x1f0 - 0x1d0 - sizeof(struct completion)];
 	int32_t buf_vaddr;			/* +0x1f0 line buffer (kseg0) */
 	int32_t buf_paddr;			/* +0x1f4 */
 	int32_t buf_size;			/* +0x1f8 */
@@ -65201,7 +65254,7 @@ done:
 /* Core pad object: the STREAM state byte, the buffer-path flags and the
  * owned frame channel. */
 struct t41_core_pad {
-    uint8_t reserved0[4];
+    void *owner;
     uint8_t index;
     uint8_t active;
     uint8_t reserved1;
@@ -65222,9 +65275,9 @@ struct t41_core_channel {
     uint32_t state;
     uint8_t reserved2[0x24];
     uint32_t lock;
-    uint8_t reserved3[0x28];
-    void **event_ops;
-    uint8_t reserved4[0x10];
+    uint8_t reserved3[0x20]; uint32_t line_bytes;   /* 0xcc: bytes per line */
+    uint8_t reserved4[4]; void **event_ops;         /* 0xd4: event callbacks */
+    uint8_t reserved5[0x10];
 };
 
 /* Pad and channel tables published through the core platform drvdata. */
@@ -67986,13 +68039,14 @@ int32_t ispcore_frame_channel_s_fmt_isra_2(uintptr_t channel_addr, uintptr_t for
 int64_t ispcore_frame_channel_set_fmt(uintptr_t pad_addr,
                                      uintptr_t format_addr)
 {
-    uint8_t *pad = (uint8_t *)pad_addr;
-    uint8_t *format = (uint8_t *)format_addr;
-    uint8_t *parent;
-    uint8_t *core;
-    uint8_t *channel;
+    struct t41_core_pad *pad = (struct t41_core_pad *)(void *)pad_addr;
+    struct tx_isp_t41_frame_format_wire *format =
+        (struct tx_isp_t41_frame_format_wire *)(void *)format_addr;
+    struct t41_sync_subdev *parent;
+    struct t41_sync_core *core;
+    struct t41_core_channel *channel;
     uint8_t flip = 0;
-    uint32_t attr[13] = { 0 };
+    struct t41_msca_channel_attr attr = { 0 };
     uint32_t channel_number;
     uint32_t group;
     uint32_t limit_width;
@@ -68001,18 +68055,18 @@ int64_t ispcore_frame_channel_set_fmt(uintptr_t pad_addr,
 
     if (!t41_kernel_data_ptr(pad) || !t41_kernel_data_ptr(format))
         return -EINVAL;
-    parent = *(uint8_t **)pad;
+    parent = pad->owner;
     if (!t41_kernel_data_ptr(parent))
         return -EINVAL;
-    core = *(uint8_t **)(parent + 0x10c);
-    channel = *(uint8_t **)(pad + 0x20);
+    core = parent->dev_priv;
+    channel = pad->channel;
     if (!t41_kernel_data_ptr(core) || !t41_kernel_data_ptr(channel))
         return -EINVAL;
 
-    channel_number = *(uint32_t *)(channel + 0x74);
+    channel_number = channel->output_index;
     group = channel_number / 3;
 
-    if (format[0x70]) {
+    if (format->flip_enable) {
         switch (direct_mode) {
         case 0:
             flip = 0x0c;
@@ -68040,61 +68094,61 @@ int64_t ispcore_frame_channel_set_fmt(uintptr_t pad_addr,
         return ret;
 
     ret = ispcore_frame_channel_s_fmt_isra_2(
-        (uintptr_t)(channel + 0xcc), format_addr);
+        (uintptr_t)&channel->line_bytes, format_addr);
     if (ret)
         return ret;
 
-    limit_width = *(uint32_t *)(core + group * 0x60 + 0x170);
-    limit_height = *(uint32_t *)(core + group * 0x60 + 0x174);
+    limit_width = core->video[group].vi_max_width;
+    limit_height = core->video[group].vi_max_height;
 
-    attr[8] = format[0x5c];
-    if (attr[8]) {
-        attr[9] = *(uint32_t *)(format + 0x64);
-        attr[10] = *(uint32_t *)(format + 0x60);
-        attr[11] = *(uint32_t *)(format + 0x68);
-        attr[12] = *(uint32_t *)(format + 0x6c);
+    attr.aux_valid = format->base.fcrop_enable;
+    if (attr.aux_valid) {
+        attr.aux_hi = format->base.fcrop_left;
+        attr.aux_lo = format->base.fcrop_top;
+        attr.source_width = format->base.fcrop_width;
+        attr.source_height = format->base.fcrop_height;
     } else {
-        attr[9] = 0;
-        attr[10] = 0;
-        attr[11] = limit_width;
-        attr[12] = limit_height;
+        attr.aux_hi = 0;
+        attr.aux_lo = 0;
+        attr.source_width = limit_width;
+        attr.source_height = limit_height;
     }
 
-    attr[0] = format[0x48];
-    if (attr[0]) {
-        attr[1] = *(uint32_t *)(format + 0x4c);
-        attr[2] = *(uint32_t *)(format + 0x50);
+    attr.enable = format->base.scaler_enable;
+    if (attr.enable) {
+        attr.width = format->base.scaler_out_width;
+        attr.height = format->base.scaler_out_height;
     } else {
-        attr[1] = attr[11];
-        attr[2] = attr[12];
+        attr.width = attr.source_width;
+        attr.height = attr.source_height;
     }
 
-    attr[3] = format[0x34];
-    if (attr[3]) {
-        attr[4] = *(uint32_t *)(format + 0x3c);
-        attr[5] = *(uint32_t *)(format + 0x38);
-        attr[6] = *(uint32_t *)(format + 0x40);
-        attr[7] = *(uint32_t *)(format + 0x44);
+    attr.crop_enable = format->base.crop_enable;
+    if (attr.crop_enable) {
+        attr.crop_x = format->base.crop_left;
+        attr.crop_y = format->base.crop_top;
+        attr.crop_width = format->base.crop_width;
+        attr.crop_height = format->base.crop_height;
     } else {
-        attr[4] = 0;
-        attr[5] = 0;
-        attr[6] = attr[1];
-        attr[7] = attr[2];
+        attr.crop_x = 0;
+        attr.crop_y = 0;
+        attr.crop_width = attr.width;
+        attr.crop_height = attr.height;
     }
 
     if (channel_number < 3) {
         ret = tisp_channel_main_attr_set(
-            *(uint32_t *)(channel + 0x78), (uintptr_t)attr);
+            channel->index, (uintptr_t)&attr);
         if (ret)
             return ret;
-        memcpy(channel, format, 0x74);
+        memcpy(channel, format, sizeof(*format));
     }
 
     t41_note(
            "t41: core set-fmt clean exit stride=%u "
            "size=%u limits=%ux%u\n",
-           *(uint32_t *)(format + 0x14),
-           *(uint32_t *)(format + 0x18), limit_width, limit_height);
+           format->base.pix.bytesperline,
+           format->base.pix.sizeimage, limit_width, limit_height);
     return 0;
 }
 
@@ -72853,14 +72907,26 @@ out:
 	return ret;
 }
 
+/* Snapshot registers used by the IVDC snapyuv command. */
+struct t41_ivdc_snap_regs {
+    uint8_t pad_000[0xb0];
+    uint32_t request;                   /* 0xb0: snap request */
+    uint32_t y_addr;                    /* 0xb4: Y plane DMA address */
+    uint32_t uv_addr;                   /* 0xb8: UV plane DMA address */
+    uint32_t stride;                    /* 0xbc: line stride << 16 | stride */
+};
+
 /* stock proc_ivdc_writel 0xe138..0xe9b4 (.write of ivdc_proc_fops, /proc/jz/isp/isp-ivdc): seq->private = the IVDC
- * subdev (+4 its struct device), +0x10c the IVDC device (+0x140 width, +0x144 height, +0x110 register block, +0x1d0
- * snap completion).  "snapyuv" grabs one NV12 frame into <dir>/snap0.yuv (mode 0: dma_alloc_coherent, mode 1:
+ * subdev (its module device feeds the DMA mapping), sd->priv = the IVDC device (fmt.width/height, the register block
+ * and the snap completion).  "snapyuv" grabs one NV12 frame into <dir>/snap0.yuv (mode 0: dma_alloc_coherent, mode 1:
  * isp_malloc_buffer), "set_msca_ivdc" / "ivdc_vb_cnt <n>" switch the IVDC VB counting, "mode", "dir", else usage. */
 noinline ssize_t t41_proc_ivdc_writel(struct file *file, const char __user *ubuf, size_t count, loff_t *ppos)
 {
 	struct seq_file *m = file->private_data;
-	uintptr_t sd = (uintptr_t)m->private, dev, regs;
+	struct t41_ivdc_view *sd = (struct t41_ivdc_view *)m->private;
+	struct t41_ivdc_view *dev;
+	struct t41_ivdc_snap_regs *snap;
+	uintptr_t regs, addr;
 	int small = count < 33;
 	ssize_t ret = count;
 	char *buf, *end = NULL, name[32];
@@ -72870,10 +72936,12 @@ noinline ssize_t t41_proc_ivdc_writel(struct file *file, const char __user *ubuf
 	uint32_t size, stride, v;
 	int tries;
 
-	if (!sd || sd >= 0xfffff001U)						/* 0xe158..0xe1b4 */
+	addr = (uintptr_t)sd;
+	if (!addr || addr >= 0xfffff001U)						/* 0xe158..0xe1b4 */
 		return -EINVAL;
-	dev = *(uintptr_t *)(sd + 0x10c);
-	if (!dev || dev >= 0xfffff001U)
+	dev = sd->priv;
+	addr = (uintptr_t)dev;
+	if (!addr || addr >= 0xfffff001U)
 		return -EINVAL;
 	buf = small ? t41_ivdc_cmd_buf : private_kmalloc(count + 1, 0x24000c0);
 	if (!buf) {
@@ -72888,8 +72956,8 @@ noinline ssize_t t41_proc_ivdc_writel(struct file *file, const char __user *ubuf
 		isp_printf(0, t41w_wait);
 		*(volatile uint32_t *)0xb0000028 &= ~0x4000;			/* CPM CLKGR1: IVDC clock on (0xe2d8..) */
 		*(volatile uint32_t *)0xb32b0004 |= 1;
-		size = *(uint32_t *)(dev + 0x140) * *(uint32_t *)(dev + 0x144) * 3 >> 1;
-		ddev = *(struct device **)(sd + 4);
+		size = (uint32_t)dev->fmt.width * (uint32_t)dev->fmt.height * 3 >> 1;
+		ddev = (struct device *)(void *)sd->dev;
 		if (t41_snapyuv_mode == 0) {
 			va = dma_alloc_coherent(ddev, size, &pa, 0x24000c0);	/* inline: dma_alloc_from_coherent + ops->alloc */
 			isp_printf(0, t41w_m0);
@@ -72907,20 +72975,21 @@ noinline ssize_t t41_proc_ivdc_writel(struct file *file, const char __user *ubuf
 			goto out;
 		}
 		memset(va, 0, size);
-		isp_printf(1, t41w_ypic, *(uint32_t *)(dev + 0x140), *(uint32_t *)(dev + 0x144), size, (uint32_t)pa,
-			   (uint32_t)pa + *(uint32_t *)(dev + 0x140) * *(uint32_t *)(dev + 0x144));
-		stride = (*(uint32_t *)(dev + 0x140) + 15) & ~15U;
-		regs = *(uintptr_t *)(dev + 0x110);
-		*(uint32_t *)(regs + 0xb0) = 1;					/* snap request */
+		isp_printf(1, t41w_ypic, (uint32_t)dev->fmt.width, (uint32_t)dev->fmt.height, size, (uint32_t)pa,
+			   (uint32_t)pa + (uint32_t)dev->fmt.width * (uint32_t)dev->fmt.height);
+		stride = ((uint32_t)dev->fmt.width + 15) & ~15U;
+		regs = (uintptr_t)dev->regs;
+		snap = (struct t41_ivdc_snap_regs *)(void *)regs;
+		snap->request = 1;					/* snap request */
 		*(uint32_t *)(regs + 0xbc) = stride << 16 | stride;
-		*(uint32_t *)(regs + 0xb4) = pa;
-		*(uint32_t *)(regs + 0xb8) = pa + *(uint32_t *)(dev + 0x140) * *(uint32_t *)(dev + 0x144);
+		snap->y_addr = pa;
+		snap->uv_addr = pa + (uint32_t)dev->fmt.width * (uint32_t)dev->fmt.height;
 		for (tries = 100; tries; tries--) {				/* 0xe740.. */
-			if (private_wait_for_completion_interruptible((struct completion *)(dev + 0x1d0)) >= 0) {
+			if (private_wait_for_completion_interruptible(&dev->done) >= 0) {
 				snprintf(name, sizeof(name), t41w_yfmt, t41_ivdc_dir_buf, t41w_yuv);
 				t41w_save_file(name, va, size);
 				isp_printf(1, t41w_yend);
-				*(uint32_t *)(regs + 0xb0) = 0;
+				snap->request = 0;
 				break;
 			}
 			msleep(1);
