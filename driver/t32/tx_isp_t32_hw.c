@@ -4672,7 +4672,7 @@ static void t33_dpf_isr(void)
 			t33_dpf_pend++;
 		else
 			t33_dpf_runs[3]++;
-		schedule_work(&t33_dpf_work);
+		t33_evq_queue(&t33_dpf_work);	/* #1477: event 3 on the event queue (vendor tisp_event_push 0x6d01c) */
 	}
 	spin_unlock(&t33_dpf_lock);
 }
