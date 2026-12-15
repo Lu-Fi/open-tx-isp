@@ -37257,7 +37257,11 @@ static __always_inline long t23_vfc_dqbuf(uintptr_t chan, unsigned long arg)
 		if (found)
 			break;
 		err = private_wait_event_interruptible(FCP(chan, 0x228), check_state, FCP(chan, 0x24));
-		if (err != -ERESTARTSYS && err != 0) {
+		/* Beyond vendor (user OK 2026-12-15, #1485): a pending signal ends the
+		 * wait (-ERESTARTSYS). The vendor loops on it and spins unkillably. */
+		if (err == -ERESTARTSYS)
+			break;
+		if (err != 0) {
 			isp_printf(2, "Sleep was interrupted\n");
 			break;
 		}

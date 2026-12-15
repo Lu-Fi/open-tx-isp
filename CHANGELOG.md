@@ -58,6 +58,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `tests/t41_algo/ae_algo_host.c`: the extracted AE algorithm block gates its 4.4 completion-size check on `LINUX_VERSION_CODE` (#460); the host harness now defines `KERNEL_VERSION` / `LINUX_VERSION_CODE` (4.4.94, the T41 kernel), so `t41_ae_algo_host` builds again (it failed with "missing binary operator" since #460).
 - `tests/Makefile`: `t41_ae_algo_host` is in `CHECK_TARGETS` (it was never run by `make check`, which is how the break went unnoticed). Case 7 (close while a GET holds the block) checked the GET thread's done flag right after the close returned; the thread sets it only after it dropped the lock, so the first `make check` run failed under load: it now waits for the flag (12 parallel runs green). Result: 11 case groups ok, 15/15 mutations detected; `make check` 858 passed + this target. Host test only, no driver change.
+## 2026-12-15: T23 VIDIOC_DQBUF returns on a pending signal instead of spinning (openimp #1485; beyond vendor, user OK 2026-12-15)
+
+- `t23_vfc_dqbuf` leaves its wait loop when `private_wait_event_interruptible` returns -ERESTARTSYS and returns it (user space: EINTR, or the call restarts). The vendor loop waits again with the signal pending and spins in the kernel, so a `kill -9` of a process blocked in DQBUF kept the ISP wedged until reboot (found in #1478). Same approach as T30 (#365, `29fbc37ee`). Row in `docs/BEYOND_VENDOR.md`; everything else in the DQBUF path is unchanged.
+- Evidence: `tests/check_t23_dqbuf_signal_1485.sh` (old code fails, 4 mutants killed); `check-soc-wt.sh t23`: only `t23_vfc_dqbuf`'s caller differs. Device result (Jooan A6M .30, runtime insmod, no flash): a GetFrame consumer waiting in DQBUF dies on `kill -9` (process gone, module not pinned, `rmmod` works), the next stream runs `maskblock_t23` rc 0, 0 oops.
 
 ## 2026-12-15: T41 `fs_resume_module` / `fs_suspend_module` vendor-equal error return and signed compares (openimp #1472)
 
