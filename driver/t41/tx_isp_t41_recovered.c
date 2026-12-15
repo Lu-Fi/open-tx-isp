@@ -18762,93 +18762,52 @@ int32_t __enqueue_in_driver(uintptr_t buffer_arg)
     return ret;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000000fa94 origin=fragment_seed original=fs_resume_module */
-int32_t fs_resume_module(uintptr_t a0)
+int32_t fs_resume_module(uintptr_t fs_arg)
 {
-    uintptr_t s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    struct t41_fs_device *fs = (struct t41_fs_device *)fs_arg;
+    struct t41_frame_channel *channel;
+    struct list_head *queued, *node;
+    uintptr_t buffer;   /* address of a struct t41_frame_buffer */
+    unsigned int i;
 
-    v0 = -22;
-    if (a0 == 0) { goto fs_resume_module0x114; }
+    /* Reject NULL and error pointers. */
+    if (fs_arg == 0 || fs_arg >= (uintptr_t)-4095)
+        return 0;
+    /* Nothing to resume until the frame source has been activated. */
+    if (fs->initialized < 2)
+        return 0;
 
-    v1 = a0 < -4095;
-
-    if (v1 == 0) { goto fs_resume_module0x114; }
-
-    v1 = *(uint32_t *)((char *)a0 + 284);
-    v1 = v1 < 2;
-
-    v0 = 0;
-    if (v1 != 0) { goto fs_resume_module0x114; }
-
-    s4 = 65536;
-
-    s1 = a0;
-    s3 = 0;
-    s5 = 820;
-    s4 = (uintptr_t)s4 - 1532;
-
-fs_resume_module0x5c:
-    v0 = *(uint32_t *)((char *)s1 + 280);
-    v0 = s3 < v0;
-
-    int _bc_v0_9 = v0 != 0;
-    v0 = s3 * s5;
-    if (LIFT_LIKELY(!_bc_v0_9)) {
-
-        v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC2)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_10, t41_1139_61, 1380); });
-
-        v0 = 0;
-
-        return (int32_t)v0;
-
+    /*
+     * Hand the buffers still queued on every streaming channel back to the
+     * ISP.  The channel loop uses two labels: the compiled code depends on
+     * the channel step standing in front of the buffer walk.
+     */
+    i = 0;
+check_channel:
+    if (LIFT_LIKELY(i >= fs->channel_count)) {
+        __asm__ volatile("" : : "r"((uintptr_t)(&LC2)), "r"((uintptr_t)(&__pow2_lut)));
+        isp_printf(0, t41_1139_10, t41_1139_61, 1380);
+        return 0;
     }
-    s2 = *(uint32_t *)((char *)s1 + 276);
-    s2 = (uintptr_t)v0 + (uintptr_t)s2;
-    v0 = *(uint32_t *)((char *)s2 + 756);
-    v0 = v0 < 3;
-
-    s6 = s2 + 540;
-    if (v0 == 0) { goto fs_resume_module0xdc; }
-
-fs_resume_module0xd4:
-    s3 = s3 + 1;
-    goto fs_resume_module0x5c;
-
-fs_resume_module0xdc:
-    s0 = *(uint32_t *)((char *)s2 + 540);
-    s0 = s0 - 88;
-
-fs_resume_module0xe4:
-    v0 = s0 + 88;
-
-    if (v0 == s6) { goto fs_resume_module0xd4; }
-
-    v0 = *(uint8_t *)((char *)s2 + 592);
-    v0 = (uintptr_t)v0 & 1;
-
-    if (LIFT_LIKELY(v0 != 0)) {
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)__enqueue_in_driver)(s0);
-
+    channel = &fs->channels[i];
+    queued = &channel->queue.queued_list;
+    if (LIFT_LIKELY(channel->state < 3)) {
+next_channel:
+        i++;
+        goto check_channel;
     }
-    s0 = *(uint32_t *)((char *)s0 + 88);
 
-    s0 = s0 - 88;
-    goto fs_resume_module0xe4;
-
-fs_resume_module0x114:
-
-    /* asm: fbac:	00000000 	nop */
-
-    return 0;
+    /* list_for_each_entry() over the queued buffers, on integer addresses. */
+    buffer = (uintptr_t)queued->next - offsetof(struct t41_frame_buffer, list);
+    for (;;) {
+        node = (struct list_head *)(buffer + offsetof(struct t41_frame_buffer, list));
+        if (node == queued)
+            break;
+        if (LIFT_LIKELY(channel->queue.streaming & 1))
+            __enqueue_in_driver(buffer);
+        buffer = (uintptr_t)node->next - offsetof(struct t41_frame_buffer, list);
+    }
+    goto next_channel;
 }
 
 #define T41_VB2_EVENT_BUFFER_RELEASE 0x03000008U

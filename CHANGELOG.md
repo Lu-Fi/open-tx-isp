@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-15: T41 `fs_resume_module` readable, bit-exact (openimp #539)
+
+- `driver/t41/tx_isp_t41_recovered.c`: the machine-lifted frame-source resume handler (hands the buffers still queued on every streaming channel back to the ISP) now uses `struct t41_fs_device` / `t41_frame_channel` / `t41_vb2_queue` fields and named locals instead of raw offsets and register names; 7 gotos became 2. No behaviour change.
+- Proof: object compare of the whole unit, 1439 of 1439 functions identical machine code (`check-soc-wt.sh t41`). The guards that read this file (`lifted_ptr_scale_check`, `lifted_ptr_class_check`, the `t41_*` checks) pass.
+- Kept only because this compiler needs them for identical code (commented in the source): the channel loop with two labels (the channel step must stand in front of the buffer walk), the list head in a local before the state test, and the buffer walk on integer addresses.
+
 ## 2026-12-15: T32 / T33 ported blocks load 32 bit words in one instruction; T33 AE frame 178 k -> 82 k instructions (openimp #1322)
 
 - Cause: the accessors of the ported AE / AWB / AF / defog blocks (`t32_ld32`, `t32_wr32` in tx_isp_t32_stats.h, `t33_le32`, `t33_st_le32`, `t33_dpf_le32`, `t33_afa_rd32 / _wr32`, `t33_af_le32`, `t32_af_r32`, `t32_awb_u32at`) built every 32 bit word from four byte loads (10 instructions, 13 as a call at `-Os`); the vendor's code is `lw` / `sw` on its structs. Measured in Unicorn (`tools/ko_emu/prof_t33_ae.py`, our T33 AE frame built with the kernel's flags, cv2005 PRJ008 day bin, closed 30 frame loop): 177 557 instructions per AE frame, 66 k of them in `t32_ld32` / `t32_wr32` and 18.6 k in the byte loop `t32_aea_cpy`.
