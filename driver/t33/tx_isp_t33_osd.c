@@ -593,6 +593,12 @@ static int t33_msca_scaler_level_set_nl(u32 ch, void *buf)
 	cur_refresh = 0;
 	r = t33_set_scaler_level_control_set(msca_info, mscaCfgMode, 0, buf);
 	spin_unlock_irqrestore(&t33_attr_lock, fl);
+	/*
+	 * Beyond vendor (user OK 2026-12-15, openimp #1495): the vendor set (0xd5b94) only writes the list words, list 23
+	 * runs when another caller raises the dirty flag (tisp_msca_t33_frame_done_interrupt 0xccfd0).  Raise it here on
+	 * success so the new curve applies on the next frame.
+	 */
+	refresh_done(!r);
 	return r;
 }
 

@@ -70,6 +70,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-15: T33 `IMP_ISP_Tuning_SetScalerLevel` programs the scaler like the vendor (openimp #1495)
 
 - `driver/t32/tx_isp_t32_tunctl.c` (T33 build only): `t32_tx_os_tisp_set_scaler_level_control` stored a 12-byte copy and returned 0. It now calls the proven port `t33_set_scaler_level_control_set` (vendor tx-isp-t33.ko `tisp_set_scaler_level_control` 0xf9c08 -> `_set` 0xd5b94) on `msca_info[0]` / `mscaCfgMode` (`driver/t33/tx_isp_t33_osd.c`, attribute lock + `t33_osd_mutex`): set >= 3, set not enabled (byte 202 + set != 1) or bad mode return -1; mode 0 / 1 update the set's filter bytes and level curve, then slot 6 (0xf004c), `tisp_msca_t33_ch_curve_write`, slot 1 (0xf0010). T32 (vendor stub, returns 0) unchanged.
+- Beyond vendor (user OK 2026-12-15): after a successful set the MSCA list 23 dirty flag is raised (vendor leaves it to another MSCA call), so the curve applies on the next frame; device-found, row in `docs/BEYOND_VENDOR.md`.
 - Proof: binary oracle `tests/t33_binoracle` block r11E (vendor vs port, set + wrapper), source guard `tests/check_t33_scaler_level_1495.sh --mutate` (fails on the old code, 8 mutants), check-soc t32 all SAME.
 
 ## 2026-12-15: T41 `fs_resume_module` / `fs_suspend_module` vendor-equal error return and signed compares (openimp #1472)

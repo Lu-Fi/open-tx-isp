@@ -20,6 +20,10 @@ check() {	# ctl osd hdr
 		grep -q '^T33_OSD_LOCKED(t33_msca_scaler_level_set)' "$2" &&
 		grep -q 'if (ch >= T33_OSD_CH || !attr_get())' "$2" ||
 		{ echo "check_t33_scaler_level_1495: MSCA port not called on the live state"; return 1; }
+	grep -q '^	r = t33_set_scaler_level_control_set(msca_info, mscaCfgMode, 0, buf);' "$2" &&
+		awk '/r = t33_set_scaler_level_control_set\(msca_info/ {on=1} on && /refresh_done\(!r\);/ {ok=1} /^}/ {on=0} END {exit !ok}' "$2" &&
+		grep -q 'Beyond vendor (user OK 2026-12-15' "$2" ||
+		{ echo "check_t33_scaler_level_1495: list 23 refresh only on success, marked beyond vendor, is missing"; return 1; }
 	grep -q '^	if (s > 2) {' "$3" && grep -q 'if (b\[202 + s\] != 1) {' "$3" &&
 		grep -q 'tisp_reg_write_t33(ch, 23, cfg_mode ? 6 : 0xf004c, bypass);' "$3" &&
 		grep -q 'tisp_msca_t33_ch_curve_write(ch, s);' "$3" &&
@@ -40,6 +44,9 @@ if [ $mut = 1 ]; then
 	mt "$ctl" 's/^#else$/#elif 0/'
 	mt "$osd" 's/r = t33_set_scaler_level_control_set(msca_info, mscaCfgMode, 0, buf);/r = 0;/'
 	mt "$osd" 's/^T33_OSD_LOCKED(t33_msca_scaler_level_set)//'
+	mt "$osd" 's/refresh_done(!r);/refresh_done(1);/'
+	mt "$osd" 's/refresh_done(!r);/(void)r;/'
+	mt "$osd" 's/Beyond vendor (user OK 2026-12-15/Vendor equal (user OK 2026-12-15/'
 	mt "$hdr" 's/^	if (s > 2) {/	if (s > 3) {/'
 	mt "$hdr" 's/if (b\[202 + s\] != 1) {/if (b[202 + s] == 7) {/'
 	mt "$hdr" 's/cfg_mode ? 6 : 0xf004c, bypass/cfg_mode ? 6 : 0xf0050, bypass/'
