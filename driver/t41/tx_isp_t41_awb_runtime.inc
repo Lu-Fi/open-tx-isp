@@ -103,6 +103,9 @@ module_param_named(awb_diag_frz_th, t41_awb_diag_frz_th, uint, 0444);
  * global R/G/B sums (0x180ac..), the centre zone's first R/G/B plane values,
  * the published CT, the calibrated CT and the published reciprocal gains,
  * and the last frame error. */
+/* awb_diag_en=0 skips the whole per-frame diag block below (bank walk, MMIO reads); default 1 keeps the output unchanged. */
+static unsigned int t41_awb_diag_en = 1;
+module_param_named(awb_diag_en, t41_awb_diag_en, uint, 0644);
 static unsigned int t41_awb_diag[30] __attribute__((section(".data")));
 static unsigned int t41_awb_diag_n = 30;
 module_param_array_named(awb_diag, t41_awb_diag, uint, &t41_awb_diag_n, 0444);
@@ -212,7 +215,7 @@ static void t41_native_awb_workfn(struct work_struct *work)
         memcpy(t41_awb_dump_buf+32768+sizeof(s->candidate.s),s->candidate.p,sizeof(s->candidate.p));
         t41_awb_dump_len=T41_AWB_DUMP_BYTES; WRITE_ONCE(t41_awb_dump_req,0);
     }
-    { u64 t41_diag_t0=t41_work_begin();
+    if (READ_ONCE(t41_awb_diag_en)) { u64 t41_diag_t0=t41_work_begin();
     {
         const uint32_t *w=(const uint32_t *)(s->dma+bank*bytes);
         unsigned int nz=0,k,zone=(7*15+7)*4;

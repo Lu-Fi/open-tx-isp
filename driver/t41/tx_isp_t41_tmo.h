@@ -11,6 +11,21 @@
 #else
 #define t41_tmo_div(n, d) ((n) / (d))
 #endif
+/* Little-endian targets: one (unaligned-safe) word access instead of 4 byte loads. */
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+struct t41_le_u16 { unsigned short v; } __attribute__((packed, may_alias));
+struct t41_le_u32 { unsigned int v; } __attribute__((packed, may_alias));
+
+static inline unsigned int t41_tmo_le16(const unsigned char *p)
+{
+	return ((const struct t41_le_u16 *)p)->v;
+}
+
+static inline unsigned int t41_tmo_le32(const unsigned char *p)
+{
+	return ((const struct t41_le_u32 *)p)->v;
+}
+#else
 static inline unsigned int t41_tmo_le16(const unsigned char *p)
 {
 	return p[0] | ((unsigned int)p[1] << 8);
@@ -20,6 +35,7 @@ static inline unsigned int t41_tmo_le32(const unsigned char *p)
 {
 	return t41_tmo_le16(p) | (t41_tmo_le16(p + 2) << 16);
 }
+#endif
 
 /* Sensor-owned global curves, H20250310a tisp_tmo_ev_interp. Check the
  * complete table before touching the destination. Offsets are TMO-relative. */

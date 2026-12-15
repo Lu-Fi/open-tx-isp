@@ -10,7 +10,11 @@
 
 static inline void t41_ae_put32(unsigned char *p, unsigned int v)
 {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	((struct t41_le_u32 *)p)->v = v;
+#else
 	p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24;
+#endif
 }
 
 /* Packed T41 DMA record -> six 15-stride planes. Validate all lengths and
