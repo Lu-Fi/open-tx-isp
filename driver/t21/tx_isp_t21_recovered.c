@@ -1149,7 +1149,7 @@ struct t21_tuning_state_view {
 	void *buffer;
 	uint8_t pad_state[0x14];
 	uint32_t state;
-	uint8_t pad_event[0x40cc - 0x40c8];
+	const struct file_operations *fops;	/* 0x40c8: misc fops installed by isp_core_tuning_init */
 	int32_t (*event)(void *tuning, int32_t event, int32_t arg);
 };
 
@@ -12385,27 +12385,56 @@ int32_t tx_isp_frame_chan_deinit(struct t21_frame_channel_abi *channel)
     return 0;
 }
 
+/* Frame-source subdev allocated by tx_isp_fs_probe (0xe8 bytes). */
+struct t21_fs_probe_view {
+	u8 pad_00[0x34];
+	const struct file_operations *debug_ops;	/* 0x34 */
+	u8 pad_38[0xc8 - 0x38];
+	u16 num_outpads;				/* 0xc8 */
+	u16 num_inpads;					/* 0xca */
+	struct t21_frame_pad_view *outpads;		/* 0xcc */
+	struct t21_frame_pad_view *inpads;		/* 0xd0 */
+	struct t21_fs_probe_view *dev_priv;		/* 0xd4 */
+	u8 pad_d8[0xdc - 0xd8];
+	struct t21_frame_channel_slot *channels;	/* 0xdc */
+	u32 nr_channels;				/* 0xe0 */
+	int32_t state;					/* 0xe4 */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000826c origin=model_output original=tx_isp_fs_probe */
 int tx_isp_fs_probe(struct platform_device *pdev)
 {
-	u8 *fs;
-	u8 *channels = NULL;
-	u8 *pads;
+	struct t21_fs_probe_view *fs;
+	struct t21_frame_channel_slot *channels = NULL;
+	struct t21_frame_pad_view *outpads;
 	u16 channel_count;
 	u32 initialized = 0;
 	u32 i;
 	int ret;
 
-	fs = private_kmalloc(0xe8, 0xd0);
+	BUILD_BUG_ON(sizeof(struct t21_fs_probe_view) != 0xe8);
+	BUILD_BUG_ON(offsetof(struct t21_fs_probe_view, debug_ops) != 0x34);
+	BUILD_BUG_ON(offsetof(struct t21_fs_probe_view, num_outpads) != 0xc8);
+	BUILD_BUG_ON(offsetof(struct t21_fs_probe_view, outpads) != 0xcc);
+	BUILD_BUG_ON(offsetof(struct t21_fs_probe_view, dev_priv) != 0xd4);
+	BUILD_BUG_ON(offsetof(struct t21_fs_probe_view, channels) != 0xdc);
+	BUILD_BUG_ON(offsetof(struct t21_fs_probe_view, nr_channels) != 0xe0);
+	BUILD_BUG_ON(offsetof(struct t21_fs_probe_view, state) != 0xe4);
+	BUILD_BUG_ON(sizeof(struct t21_frame_channel_slot) != 0x2c0);
+	BUILD_BUG_ON(offsetof(struct t21_frame_channel_abi, remote_pad) != 0x290);
+	BUILD_BUG_ON(offsetof(struct t21_frame_channel_abi, index) != 0x294);
+	BUILD_BUG_ON(offsetof(struct t21_frame_channel_abi, state) != 0x2a4);
+
+	fs = private_kmalloc(sizeof(*fs), 0xd0);
 	if (!fs) {
 		isp_printf(2, "Failed to allocate csi device\n", 0);
 		return -ENOMEM;
 	}
-	memset(fs, 0, 0xe8);
+	memset(fs, 0, sizeof(*fs));
 
 	ret = tx_isp_subdev_init(pdev, fs, &fs_subdev_ops);
 	if (ret) {
-		u8 *pdata = *(u8 **)((u8 *)pdev + 0x58);
+		u8 *pdata = pdev->dev.platform_data;
 
 		isp_printf(2, "Failed to init isp module(%d.%d)\n",
 			   pdata[2], pdata[3]);
@@ -12413,22 +12442,22 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 		return -ENOMEM;
 	}
 
-	channel_count = *(u16 *)(fs + 0xc8);
-	*(u32 *)(fs + 0xe0) = channel_count;
+	channel_count = fs->num_outpads;
+	fs->nr_channels = channel_count;
 	if (channel_count) {
-		channels = private_kmalloc(channel_count * 0x2c0, 0xd0);
+		channels = private_kmalloc(channel_count * sizeof(*channels), 0xd0);
 		if (!channels) {
 			ret = -ENOMEM;
 			goto fail_subdev;
 		}
-		memset(channels, 0, channel_count * 0x2c0);
-		*(u8 **)(fs + 0xdc) = channels;
+		memset(channels, 0, channel_count * sizeof(*channels));
+		fs->channels = channels;
 	}
 
-	pads = *(u8 **)(fs + 0xcc);
+	outpads = fs->outpads;
 	for (i = 0; i < channel_count; i++) {
-		u8 *channel = channels + i * 0x2c0;
-		u8 *pad = pads + i * 0x24;
+		struct t21_frame_channel_abi *channel = &channels[i].channel;
+		struct t21_frame_pad_view *pad = &outpads[i];
 		u8 channel_id;
 
 		if (!t21_isp_valid_ptr(channel) || !t21_isp_valid_ptr(pad)) {
@@ -12436,18 +12465,20 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 			goto fail_channels;
 		}
 
-		channel_id = pad[4];
-		*(u8 **)(channel + 0x290) = pad;
-		*(u32 *)(channel + 0x294) = channel_id;
-		if (!pad[5]) {
-			*(u32 *)(channel + 0x2a4) = 0;
+		channel_id = pad->index;
+		channel->remote_pad = pad;
+		channel->index = channel_id;
+		if (!pad->enabled) {
+			channel->state = 0;
 			continue;
 		}
 
-		sprintf(channel + 0x280, "framechan%d", channel_id);
-		*(u32 *)(channel + 0) = 0xff;
-		*(u8 **)(channel + 4) = channel + 0x280;
-		*(void **)(channel + 8) = &fs_channel_ops;
+		sprintf((char *)channel->name, "framechan%d", channel_id);
+		((struct miscdevice *)channel)->minor = 0xff;
+		((struct miscdevice *)channel)->name =
+			(const char *)channel->name;
+		((struct miscdevice *)channel)->fops =
+			(const struct file_operations *)(const void *)fs_channel_ops;
 		ret = private_misc_register((struct miscdevice *)channel);
 		if (ret < 0) {
 			isp_printf(2, "Failed to register framechan%d!\n",
@@ -12456,48 +12487,49 @@ int tx_isp_fs_probe(struct platform_device *pdev)
 			goto fail_channels;
 		}
 
-		memset(channel + 0x24, 0, 0x210);
-		*(u32 *)(channel + 0x3c) = 2;
-		*(u32 *)(channel + 0x34) = 0x80;
+		memset(&channel->type, 0,
+		       offsetof(struct t21_frame_channel_abi, format) -
+		       offsetof(struct t21_frame_channel_abi, type));
+		channel->memory = 2;
+		channel->buffer_size = 0x80;
 		/* Stock stores the constant 0x2000 here (li a0,8192; sw a0,56(s0)
 		 * at 0x7c38); the decompiler had turned it into the address of a
 		 * 16 KB placeholder array.  Nothing reads the field. */
-		*(u32 *)(channel + 0x38) = 0x2000;
-		*(u8 **)(channel + 0x210) = channel + 0x210;
-		*(u8 **)(channel + 0x214) = channel + 0x210;
-		*(u32 *)(channel + 0x24) = 1;
-		*(u8 **)(channel + 0x21c) = channel + 0x21c;
-		*(u8 **)(channel + 0x220) = channel + 0x21c;
-		private_spin_lock_init((spinlock_t *)(channel + 0x224));
-		private_raw_mutex_init((struct mutex *)(channel + 0x28),
+		channel->timestamp_type = 0x2000;
+		channel->queued.next = &channel->queued;
+		channel->queued.prev = &channel->queued;
+		channel->type = 1;
+		channel->done.next = &channel->done;
+		channel->done.prev = &channel->done;
+		private_spin_lock_init((spinlock_t *)&channel->done_count);
+		private_raw_mutex_init((struct mutex *)channel->queue_mutex,
 				       "&q->mlock", NULL);
-		*(u32 *)(channel + 0x218) = 0;
-		*(u32 *)(channel + 0x224) = 0;
-		private_init_waitqueue_head((wait_queue_head_t *)(channel + 0x228));
-		private_spin_lock_init((spinlock_t *)(channel + 0x298));
-		private_raw_mutex_init((struct mutex *)(channel + 0x298),
+		channel->queued_count = 0;
+		channel->done_count = 0;
+		private_init_waitqueue_head((wait_queue_head_t *)channel->wait_queue);
+		private_spin_lock_init((spinlock_t *)channel->state_lock);
+		private_raw_mutex_init((struct mutex *)channel->state_lock,
 				       "&chan->mlock", NULL);
-		private_init_completion((struct completion *)(channel + 0x2a8));
-		*(void **)(pad + 0x1c) = frame_chan_event;
-		*(u32 *)(channel + 0x2a4) = 1;
+		private_init_completion((struct completion *)channel->completion);
+		pad->event = (int32_t (*)(void *, uint32_t, void *))frame_chan_event;
+		channel->state = 1;
 		initialized = i + 1;
 	}
 
-	*(u32 *)(fs + 0xe4) = 1;
+	fs->state = 1;
 	private_platform_set_drvdata(pdev, fs);
-	*(struct file_operations **)(fs + 0x34) = &isp_framesource_fops;
-	*(u8 **)(fs + 0xd4) = fs;
+	fs->debug_ops = &isp_framesource_fops;
+	fs->dev_priv = fs;
 	return 0;
 
 fail_channels:
 	while (initialized) {
 		initialized--;
-		if (*(u32 *)(channels + initialized * 0x2c0 + 0x2a4))
-			tx_isp_frame_chan_deinit(
-				(struct t21_frame_channel_abi *)(channels + initialized * 0x2c0));
+		if (channels[initialized].channel.state)
+			tx_isp_frame_chan_deinit(&channels[initialized].channel);
 	}
 	private_kfree(channels);
-	*(u8 **)(fs + 0xdc) = NULL;
+	fs->channels = NULL;
 fail_subdev:
 	tx_isp_subdev_deinit((uintptr_t)fs);
 	private_kfree(fs);
@@ -16982,6 +17014,20 @@ int32_t tisp_channel_attr_set(int32_t param68, void *param69)
 	return 0;
 }
 
+/* T21 parameter binary layout: version and format tags, payload length and
+ * CRC, then the day and night tuning payloads. */
+#define T21_PARAM_HEADER_SIZE		0x18
+#define T21_PARAM_PAYLOAD_SIZE		0xed40
+#define T21_PARAM_TP_PAYLOAD_OFFSET	0x6640
+
+struct t21_param_bin_header {
+	char version[8];	/* 0x00 */
+	char format[8];		/* 0x08 */
+	u32 payload_len;	/* 0x10 */
+	u32 crc;		/* 0x14 */
+	u32 payload[];		/* 0x18: day payload, then night payload */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000e79c origin=model_output original=tiziano_load_parameters */
 int32_t tiziano_load_parameters(void)
 {
@@ -16990,8 +17036,8 @@ int32_t tiziano_load_parameters(void)
 		0x076dc419, 0x706af48f, 0xe963a535, 0x9e6495a3,
 	};
 	char path[64];
-	char *data = NULL;
-	struct file *ptr11;
+	struct t21_param_bin_header *header = NULL;
+	struct file *bin_file;
 	mm_segment_t old_fs;
 	loff_t pos = 0;
 	loff_t size64;
@@ -17003,13 +17049,18 @@ int32_t tiziano_load_parameters(void)
 	u32 i;
 	int ret = -1;
 
+	BUILD_BUG_ON(sizeof(struct t21_param_bin_header) != T21_PARAM_HEADER_SIZE);
+	BUILD_BUG_ON(offsetof(struct t21_param_bin_header, payload_len) != 0x10);
+	BUILD_BUG_ON(offsetof(struct t21_param_bin_header, crc) != 0x14);
+	BUILD_BUG_ON(offsetof(struct t21_param_bin_header, payload) != T21_PARAM_HEADER_SIZE);
+
 	pr_debug("tx-isp-t21: parameter load entry irq_disabled=%d pid=%d\n",
 		irqs_disabled(), current->pid);
 	/* sensor_info[12] is the 32-byte name copied by tisp_init(). */
 	snprintf(path, sizeof(path), "/etc/sensor/%s-t21.bin",
 		 sensor_info + 12);
-	ptr11 = filp_open(path, O_RDONLY, 0);
-	if (IS_ERR(ptr11)) {
+	bin_file = filp_open(path, O_RDONLY, 0);
+	if (IS_ERR(bin_file)) {
 		isp_printf(2,
 			   "ISP: open %s file for isp calibrate read failed\n",
 			   path);
@@ -17018,25 +17069,25 @@ int32_t tiziano_load_parameters(void)
 	pr_debug("tx-isp-t21: parameter file opened irq_disabled=%d pid=%d\n",
 		irqs_disabled(), current->pid);
 
-	size64 = i_size_read(ptr11->f_path.dentry->d_inode);
-	if (size64 < 24 || size64 > INT_MAX) {
+	size64 = i_size_read(bin_file->f_path.dentry->d_inode);
+	if (size64 < T21_PARAM_HEADER_SIZE || size64 > INT_MAX) {
 		isp_printf(2, "The size of file has been modify!\n");
 		goto out_close;
 	}
 
-	data = private_kmalloc((size_t)size64, 0xd0);
-	if (!data) {
+	header = private_kmalloc((size_t)size64, 0xd0);
+	if (!header) {
 		isp_printf(2, "%s[%d]: Failed to alloc %lld KB buffer!\n",
 			   "tiziano_load_parameters", 696,
 			   (long long)(size64 >> 10));
 		goto out_close;
 	}
 	pr_debug("tx-isp-t21: parameter buffer=%p size=%lld irq_disabled=%d pid=%d\n",
-		data, (long long)size64, irqs_disabled(), current->pid);
+		header, (long long)size64, irqs_disabled(), current->pid);
 
 	old_fs = private_get_fs();
 	private_set_fs(KERNEL_DS);
-	nr = vfs_read(ptr11, data, (size_t)size64, &pos);
+	nr = vfs_read(bin_file, (char *)header, (size_t)size64, &pos);
 	private_set_fs(old_fs);
 	pr_debug("tx-isp-t21: parameter read=%ld irq_disabled=%d pid=%d\n",
 		(long)nr, irqs_disabled(), current->pid);
@@ -17048,24 +17099,24 @@ int32_t tiziano_load_parameters(void)
 	}
 
 	/* OEM compares these as NUL-terminated strings within 8-byte fields. */
-	if (strncmp(data, "1.03", 8)) {
+	if (strncmp(header->version, "1.03", sizeof(header->version))) {
 		isp_printf(2, "#### The version of bin doesn't match with driver! ####\n");
 		goto out_free;
 	}
-	if (strncmp(data + 8, "header0", 8)) {
+	if (strncmp(header->format, "header0", sizeof(header->format))) {
 		isp_printf(2, "#### The first flag of bin doesn't match with driver! ####\n");
 		goto out_free;
 	}
 
-	crc_len = *(u32 *)(data + 0x10);
-	crc_expected = *(u32 *)(data + 0x14);
-	if (crc_len > (u32)size64 - 24 || (crc_len & 3)) {
+	crc_len = header->payload_len;
+	crc_expected = header->crc;
+	if (crc_len > (u32)size64 - T21_PARAM_HEADER_SIZE || (crc_len & 3)) {
 		isp_printf(2, "%s[%d]: invalid parameter payload length %u\n",
 			   "tiziano_load_parameters", 728, crc_len);
 		goto out_free;
 	}
 
-	words = (u32 *)(data + 0x18);
+	words = (u32 *)((char *)header + T21_PARAM_HEADER_SIZE);
 	for (i = 0; i < crc_len / sizeof(*words); i++) {
 		crc ^= words[i];
 		crc = crc_table[crc & 7] ^ crc;
@@ -17078,21 +17129,24 @@ int32_t tiziano_load_parameters(void)
 	pr_debug("tx-isp-t21: parameter crc=%08x valid irq_disabled=%d pid=%d\n",
 		crc, irqs_disabled(), current->pid);
 
-	if (crc_len < 2 * 0xed40) {
+	if (crc_len < 2 * T21_PARAM_PAYLOAD_SIZE) {
 		isp_printf(2, "%s[%d]: parameter payload is too short\n",
 			   "tiziano_load_parameters", 742);
 		goto out_free;
 	}
 
 	/* The binary replaces the payload region of the compiled-in defaults. */
-	memcpy(tparams_day + 0x6640, data + 0x18, 0xed40);
-	memcpy(tparams_night + 0x6640, data + 0xed58, 0xed40);
+	memcpy(tparams_day + T21_PARAM_TP_PAYLOAD_OFFSET, header->payload,
+	       T21_PARAM_PAYLOAD_SIZE);
+	memcpy(tparams_night + T21_PARAM_TP_PAYLOAD_OFFSET,
+	       (const u8 *)header->payload + T21_PARAM_PAYLOAD_SIZE,
+	       T21_PARAM_PAYLOAD_SIZE);
 	ret = 0;
 
 out_free:
-	private_kfree(data);
+	private_kfree(header);
 out_close:
-	filp_close(ptr11, NULL);
+	filp_close(bin_file, NULL);
 	return ret;
 }
 
@@ -28352,101 +28406,180 @@ int32_t ispcore_slake_module(void *param152)
 	return 0;
 }
 
+/*
+ * One T21 ISP core output channel (0xa0 bytes): the embedded format, its pad
+ * and owning core, the size limits and crop/scaler capability flags, and the
+ * channel state lock.
+ */
+union t21_channel_slock {
+	spinlock_t lock;
+	u32 word;
+};
+
+struct t21_core_probe_channel {
+	struct t21_frame_format_view format;	/* 0x00 */
+	u32 channel_id;				/* 0x4c */
+	u32 state;				/* 0x50 */
+	struct t21_frame_pad_view *pad;		/* 0x54 */
+	struct t21_core_probe_view *core;	/* 0x58 */
+	u32 max_width;				/* 0x5c */
+	u32 max_height;				/* 0x60 */
+	u32 min_width;				/* 0x64 */
+	u32 min_height;				/* 0x68 */
+	u8 has_crop;				/* 0x6c */
+	u8 has_scaler;				/* 0x6d */
+	u8 pad_6e[2];				/* 0x6e */
+	u8 pad_70[8];				/* 0x70 */
+	union t21_channel_slock state_lock;	/* 0x78 */
+	u8 pad_7c[0xa0 - 0x7c];
+};
+
+/* ISP core subdev/private object allocated by tx_isp_core_probe (0x1a0 bytes). */
+struct t21_core_probe_view {
+	u8 pad_00[0x30];
+	const struct file_operations *module_ops;	/* 0x30: misc fops */
+	const struct file_operations *debug_ops;	/* 0x34: proc fops */
+	u8 pad_38[0xc8 - 0x38];
+	u16 num_outpads;				/* 0xc8 */
+	u16 num_inpads;					/* 0xca */
+	struct t21_frame_pad_view *outpads;		/* 0xcc */
+	struct t21_frame_pad_view *inpads;		/* 0xd0 */
+	struct t21_core_probe_view *dev_priv;		/* 0xd4 */
+	u8 pad_d8[0xdc - 0xd8];
+	union t21_isp_core_slock slock;			/* 0xdc */
+	u8 pad_e0[0xe8 - 0xe0];
+	u32 state;					/* 0xe8 */
+	u8 pad_ec[0x134 - 0xec];
+	void *platform_data;				/* 0x134 */
+	u8 pad_138[0x14c - 0x138];
+	struct t21_core_probe_channel *channels;	/* 0x14c */
+	u32 num_channels;				/* 0x150 */
+	u32 buf_flag;					/* 0x154 */
+	u8 pad_158[0x19c - 0x158];
+	struct t21_tuning_state_view *tuning;		/* 0x19c */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000034188 origin=fragment_seed original=tx_isp_core_probe */
 
 /* Rebuilt from the stock T21 core probe at 0x34188. */
 int tx_isp_core_probe(struct platform_device *pdev)
 {
-	u8 *core;
-	u8 *channels;
-	void *tuning;
+	struct t21_core_probe_view *core;
+	struct t21_core_probe_channel *channels;
+	struct t21_tuning_state_view *tuning;
 	u16 channel_count;
 	u32 i;
 	int ret;
 
-	core = private_kmalloc(0x1a0, 0xd0);
+	BUILD_BUG_ON(sizeof(struct t21_core_probe_view) != 0x1a0);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, module_ops) != 0x30);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, debug_ops) != 0x34);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, num_outpads) != 0xc8);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, outpads) != 0xcc);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, dev_priv) != 0xd4);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, slock) != 0xdc);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, state) != 0xe8);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, platform_data) != 0x134);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, channels) != 0x14c);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, num_channels) != 0x150);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, buf_flag) != 0x154);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_view, tuning) != 0x19c);
+	BUILD_BUG_ON(sizeof(struct t21_core_probe_channel) != 0xa0);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_channel, channel_id) != 0x4c);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_channel, state) != 0x50);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_channel, pad) != 0x54);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_channel, core) != 0x58);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_channel, max_width) != 0x5c);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_channel, min_height) != 0x68);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_channel, has_crop) != 0x6c);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_channel, has_scaler) != 0x6d);
+	BUILD_BUG_ON(offsetof(struct t21_core_probe_channel, state_lock) != 0x78);
+	BUILD_BUG_ON(offsetof(struct t21_tuning_state_view, fops) != 0x40c8);
+	BUILD_BUG_ON(offsetof(struct t21_tuning_state_view, event) != 0x40cc);
+
+	core = private_kmalloc(sizeof(*core), 0xd0);
 	if (!core) {
 		isp_printf(2, LC72);
 		return -ENOMEM;
 	}
-	memset(core, 0, 0x1a0);
+	memset(core, 0, sizeof(*core));
 
 	ret = tx_isp_subdev_init(pdev, core, &core_subdev_ops);
 	if (ret) {
-		u8 *pdata = *(u8 **)((u8 *)pdev + 0x58);
+		u8 *pdata = pdev->dev.platform_data;
 
 		isp_printf(2, LC73, pdata[2], pdata[3]);
 		private_kfree(core);
 		return -ENOMEM;
 	}
 
-	private_spin_lock_init((spinlock_t *)(core + 0xdc));
-	private_raw_mutex_init((struct mutex *)(core + 0xdc), LC74, NULL);
+	private_spin_lock_init(&core->slock.lock);
+	private_raw_mutex_init((struct mutex *)&core->slock, LC74, NULL);
 
-	channel_count = *(u16 *)(core + 0xc8);
-	*(u32 *)(core + 0x150) = channel_count;
-	*(void **)(core + 0x134) = *(void **)((u8 *)pdev + 0x58);
+	channel_count = core->num_outpads;
+	core->num_channels = channel_count;
+	core->platform_data = pdev->dev.platform_data;
 
-	channels = private_kmalloc(channel_count * 0xa0, 0xd0);
+	channels = private_kmalloc(channel_count * sizeof(*channels), 0xd0);
 	if (!channels) {
 		isp_printf(2, LC72);
 		isp_printf(2, LC75);
 		ret = -EINVAL;
 		goto fail_subdev;
 	}
-	memset(channels, 0, channel_count * 0xa0);
+	memset(channels, 0, channel_count * sizeof(*channels));
 
 	for (i = 0; i < channel_count; i++) {
-		u8 *channel = channels + i * 0xa0;
-		u8 *pad = *(u8 **)(core + 0xcc) + i * 0x24;
+		struct t21_core_probe_channel *channel = &channels[i];
+		struct t21_frame_pad_view *pad = &core->outpads[i];
 
-		*(u32 *)(channel + 0x4c) = i;
-		*(u8 **)(channel + 0x54) = pad;
-		if (!pad[5]) {
-			*(u32 *)(channel + 0x50) = 0;
+		channel->channel_id = i;
+		channel->pad = pad;
+		if (!pad->enabled) {
+			channel->state = 0;
 			continue;
 		}
 
 		if (i == 0) {
-			*(u32 *)(channel + 0x5c) = 2688;
-			*(u32 *)(channel + 0x60) = 2048;
-			channel[0x6c] = 1;
-			channel[0x6d] = 0;
+			channel->max_width = 2688;
+			channel->max_height = 2048;
+			channel->has_crop = 1;
+			channel->has_scaler = 0;
 		} else if (i == 1) {
-			*(u32 *)(channel + 0x5c) = 1920;
-			*(u32 *)(channel + 0x60) = 1080;
-			channel[0x6c] = 1;
-			channel[0x6d] = 1;
+			channel->max_width = 1920;
+			channel->max_height = 1080;
+			channel->has_crop = 1;
+			channel->has_scaler = 1;
 		}
 
-		*(u32 *)(channel + 0x64) = 128;
-		*(u32 *)(channel + 0x68) = 128;
-		*(u32 *)(channel + 0x50) = 1;
-		private_spin_lock_init((spinlock_t *)(channel + 0x78));
-		*(u8 **)(channel + 0x58) = core;
-		*(void **)(pad + 0x1c) = ispcore_pad_event_handle;
-		*(u8 **)(pad + 0x20) = channel;
+		channel->min_width = 128;
+		channel->min_height = 128;
+		channel->state = 1;
+		private_spin_lock_init(&channel->state_lock.lock);
+		channel->core = core;
+		pad->event = (int32_t (*)(void *, uint32_t, void *))ispcore_pad_event_handle;
+		pad->event_priv = channel;
 	}
-	*(u8 **)(core + 0x14c) = channels;
+	core->channels = channels;
 
 	tuning = isp_core_tuning_init(core);
-	*(void **)(core + 0x19c) = tuning;
+	core->tuning = tuning;
 	if (!tuning) {
 		isp_printf(2, LC76);
-		if (*(u32 *)(core + 0xe8) >= 2)
+		if (core->state >= 2)
 			ispcore_slake_module(core);
 		private_kfree(channels);
-		*(u32 *)(core + 0x154) = 1;
-		*(void **)(core + 0x14c) = NULL;
+		core->buf_flag = 1;
+		core->channels = NULL;
 		ret = -EINVAL;
 		goto fail_subdev;
 	}
 
-	*(u32 *)(core + 0xe8) = 1;
+	core->state = 1;
 	private_platform_set_drvdata(pdev, core);
-	*(u8 **)(core + 0xd4) = core;
-	*(void **)(core + 0x30) = *(void **)((u8 *)tuning + 0x40c8);
-	*(struct file_operations **)(core + 0x34) = &isp_info_proc_fops;
+	core->dev_priv = core;
+	core->module_ops = tuning->fops;
+	core->debug_ops = &isp_info_proc_fops;
 	ispcore_sd = (uintptr_t)core;
 	sensor_early_init((uint32_t)(uintptr_t)core);
 	return 0;
