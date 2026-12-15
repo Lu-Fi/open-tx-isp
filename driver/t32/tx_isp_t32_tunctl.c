@@ -470,7 +470,12 @@ int t32_tx_os_tisp_ae_face_get(u32 ch, void *buf)
 }
 #endif
 int t32_tx_os_tisp_s_tmo_faceae(u32 ch, void *buf) { return t32_tc_put(t32_tc[ch].tmo_faceae, buf, 56); }
+#ifdef TX_ISP_T33
+int t33_msca_scaler_level_set(u32 ch, void *buf);	/* ../t33/tx_isp_t33_osd.c: tisp_set_scaler_level_control_set (#1495) */
+int t32_tx_os_tisp_set_scaler_level_control(u32 ch, void *buf) { return t33_msca_scaler_level_set(ch, buf); }
+#else
 int t32_tx_os_tisp_set_scaler_level_control(u32 ch, void *buf) { return t32_tc_put(t32_tc[ch].scaler, buf, 12); }
+#endif
 
 #ifndef TX_ISP_T33
 /*

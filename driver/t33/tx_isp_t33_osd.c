@@ -66,6 +66,36 @@
 #include "tx_isp_t33_mscachx.h"
 #include "tx_isp_t33_mscacur.h"
 #include "tx_isp_t33_r13B.h"
+/* tisp_set_scaler_level_control_set (r11E, binary oracle): its callees under private names (own prototypes) */
+#define isp_printf			t33_osd_r11e_printf
+#define tisp_msca_t33_ch_curve_write	t33_osd_r11e_curve_write
+#define tisp_reg_write_t33		t33_osd_r11e_reg_write
+#define system_reg_write		t33_osd_r11e_sysw
+#define tisp_top_get_bypass		t33_osd_r11e_unused0
+#define tisp_top_set_bypass		t33_osd_r11e_unused1
+#define tisp_ccm_api_set		t33_osd_r11e_unused2
+#define tisp_msca_t33_api_set_autozoom	t33_osd_r11e_unused3
+#define tisp_msca_api_get_frame_drop	t33_osd_r11e_unused4
+#define tisp_msca_api_set_frame_drop	t33_osd_r11e_unused5
+#define tisp_mdns_start			t33_osd_r11e_unused6
+#define tisp_lce_top_change_state	t33_osd_r11e_unused7
+#define tisp_mdns_t33_reg_trig		t33_osd_r11e_unused8
+#define tisp_csccr_api_get		t33_osd_r11e_unused9
+#include "tx_isp_t33_r11E.h"
+#undef isp_printf
+#undef tisp_msca_t33_ch_curve_write
+#undef tisp_reg_write_t33
+#undef system_reg_write
+#undef tisp_top_get_bypass
+#undef tisp_top_set_bypass
+#undef tisp_ccm_api_set
+#undef tisp_msca_t33_api_set_autozoom
+#undef tisp_msca_api_get_frame_drop
+#undef tisp_msca_api_set_frame_drop
+#undef tisp_mdns_start
+#undef tisp_lce_top_change_state
+#undef tisp_mdns_t33_reg_trig
+#undef tisp_csccr_api_get
 #include "tx_isp_t33_sinlut.h"
 /* tisp_msca_t33_channel_attr_set only (msca-api6); its FIFO helpers and their register declarations are not used here */
 #define tisp_reg_write_t33	t33_osd_api6_reg_write_unused
@@ -533,6 +563,39 @@ static int t33_msca_autozoom_get_nl(u32 ch, void *buf)
 	return 0;
 }
 
+/*
+ * #1495: tisp_set_scaler_level_control -> _set (vendor tx-isp-t33.ko 0xf9c08 -> 0xd5b94, port t33_set_scaler_level_control_set,
+ * binary oracle r11E) on msca_info[0] and mscaCfgMode: set >= 3 / not enabled (byte 202 + set != 1) / bad mode -> -1,
+ * else the set's filter bytes and level curve, slot 6 (0xf004c), tisp_msca_t33_ch_curve_write, slot 1 (0xf0010).
+ * buf: { u8 set, u32 mode, u8 level } (12 bytes).  Attribute lock + list 23 refresh as the autozoom entry.
+ */
+int t33_osd_r11e_printf(int level, const char *fmt, ...)
+{
+	char b[160];
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(b, sizeof(b), fmt, ap);
+	va_end(ap);
+	return isp_printf(level, "%s", b);
+}
+int t33_osd_r11e_curve_write(u32 ch, u32 set) { t33_osd_az_curve_write(ch, set); return 0; }
+int t33_osd_r11e_reg_write(u32 ch, u32 mod, u32 reg, u32 val) { return tisp_reg_write_t33(ch, mod, reg, val); }
+
+static int t33_msca_scaler_level_set_nl(u32 ch, void *buf)
+{
+	unsigned long fl;
+	int r;
+
+	if (ch >= T33_OSD_CH || !attr_get())
+		return -1;
+	spin_lock_irqsave(&t33_attr_lock, fl);
+	cur_refresh = 0;
+	r = t33_set_scaler_level_control_set(msca_info, mscaCfgMode, 0, buf);
+	spin_unlock_irqrestore(&t33_attr_lock, fl);
+	return r;
+}
+
 /* tisp_s_hv_flip -> tisp_msca_t33_api_set_mirr_flip: byte 0 bits 0..1 the output, bits 2..7 its flags */
 static int t33_msca_hv_flip_set_nl(u32 ch, void *flags)
 {
@@ -580,6 +643,7 @@ T33_OSD_LOCKED(t33_msca_hv_flip_set)
 T33_OSD_LOCKED(t33_msca_hv_flip_get)
 T33_OSD_LOCKED(t33_msca_autozoom_set)
 T33_OSD_LOCKED(t33_msca_autozoom_get)
+T33_OSD_LOCKED(t33_msca_scaler_level_set)
 
 /*
  * The MSCA list (23) is built again at every stream-on (the vendor keeps its
