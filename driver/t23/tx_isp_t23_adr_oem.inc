@@ -10292,60 +10292,73 @@ L_35560:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_tiziano_defog_get_data(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Defog statistics layout inside the OEM blob (dense 180-record unpack). */
+#define T23_DEFOG_RECORD_COUNT		180u
+#define T23_DEFOG_RECORD_BYTES		16u
+#define T23_DEFOG_SRC_SKIP		8u
+#define T23_DEFOG_SUM_END_OFFSET	(T23_DEFOG_RECORD_COUNT * 4u)
+#define T23_DEFOG_HIST_OFFSET		13820u
+#define T23_DEFOG_SUM_B_OFFSET		16700u
+#define T23_DEFOG_SUM_G_OFFSET		17420u
+#define T23_DEFOG_SUM_R_OFFSET		18140u
+#define T23_DEFOG_HIST_STEP		12u
+
+/*
+ * OEM tiziano_defog_get_data (vendor tx-isp-t23.ko 0x3543c): unpack the
+ * defog statistics DMA stream.  Every 16-byte record carries a 24-bit B sum,
+ * a packed 24-bit G sum, a packed 24-bit R sum and a three-word histogram
+ * group.  The stock walks 180 records: the B/G/R sums land at 4-byte stride
+ * in their arrays and the histogram triples at 12-byte stride.  The 64-bit
+ * trampoline result returns the final histogram pointer in the low word and
+ * the last histogram word in the high word.
+ */
+static noinline uint64_t
+LD_tiziano_defog_get_data(uint32_t src_va, uint32_t unused1, uint32_t unused2,
+			  uint32_t unused3, uint32_t csp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x19010000u);
-	r_t5 = (uint32_t)(0x19010000u);
-	r_t4 = (uint32_t)(0xff0000u);
-	r_t3 = (uint32_t)(0x19010000u);
-	r_t2 = (uint32_t)(0x19010000u);
-	r_a0 = (uint32_t)(r_a0 + (uint32_t)8);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 13820u)));
-	r_a2 = (uint32_t)(0u | 0u);
-	r_t5 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 16700u)));
-	r_t4 = (uint32_t)(r_t4 | 0xffff);
-	r_t3 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 17420u)));
-	r_t2 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_blob_bss_10a30) + 18140u)));
-	r_t6 = (uint32_t)(0u + (uint32_t)720);
-L_35470:
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a0 + (uint32_t)0));
-	r_a3 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a0 + (uint32_t)4));
-	r_a1 = (uint32_t)(r_t5 + r_a2);
-	r_t7 = (uint32_t)(r_v1 & r_t4);
-	r_t1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a0 + (uint32_t)8));
-	r_t0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a0 + (uint32_t)12));
-	*(uint32_t *)(uintptr_t)(r_a1 + (uint32_t)0) = r_t7;
-	r_a1 = (uint32_t)(r_a3 & 0xffff);
-	r_a1 = (uint32_t)(r_a1 << 8);
-	r_v1 = (uint32_t)(r_v1 >> 24);
-	r_t7 = (uint32_t)(r_t3 + r_a2);
-	r_v1 = (uint32_t)(r_a1 | r_v1);
-	*(uint32_t *)(uintptr_t)(r_t7 + (uint32_t)0) = r_v1;
-	r_v1 = (uint32_t)(r_t0 >> 16);
-	r_v1 = (uint32_t)(r_v1 & 0xfff);
-	r_a1 = (uint32_t)(r_v1 << 12);
-	r_v1 = (uint32_t)(r_a3 >> 16);
-	r_v1 = (uint32_t)(r_v1 & 0xfff);
-	r_t7 = (uint32_t)(r_t2 + r_a2);
-	r_v1 = (uint32_t)(r_a1 | r_v1);
-	*(uint32_t *)(uintptr_t)(r_t7 + (uint32_t)0) = r_v1;
-	r_t0 = (uint32_t)(r_t0 & 0xffff);
-	r_v1 = (uint32_t)(r_t1 & 0xffff);
-	r_a2 = (uint32_t)(r_a2 + (uint32_t)4);
-	r_t1 = (uint32_t)(r_t1 >> 16);
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0) = r_v1;
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)4) = r_t1;
-	*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)8) = r_t0;
-	r_a0 = (uint32_t)(r_a0 + (uint32_t)16);
-	{ int c_ = (r_a2 != r_t6);
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)12);
-	if (c_) goto L_35470; }
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	uint32_t blob_va = (uint32_t)(uintptr_t)oemd_blob_bss_10a30;
+	uint32_t hist_va = blob_va + T23_DEFOG_HIST_OFFSET;
+	uint32_t sum_b_va = blob_va + T23_DEFOG_SUM_B_OFFSET;
+	uint32_t sum_g_va = blob_va + T23_DEFOG_SUM_G_OFFSET;
+	uint32_t sum_r_va = blob_va + T23_DEFOG_SUM_R_OFFSET;
+	uint32_t offset = 0;
+	uint32_t src = src_va + T23_DEFOG_SRC_SKIP;
+	uint32_t src_end = src_va + T23_DEFOG_SRC_SKIP +
+			   T23_DEFOG_RECORD_COUNT * T23_DEFOG_RECORD_BYTES;
+	uint32_t mask = 0xffffffu;
+	uint32_t word0, word1, word2, word3;
+	uint32_t sum_val, tmp;
+
+	(void)unused1; (void)unused2; (void)unused3; (void)csp;
+	do {
+		word0 = *(uint32_t *)(uintptr_t)(src + 0);
+		word1 = *(uint32_t *)(uintptr_t)(src + 4);
+		sum_val = word0 & mask;
+		word2 = *(uint32_t *)(uintptr_t)(src + 8);
+		word3 = *(uint32_t *)(uintptr_t)(src + 12);
+		*(uint32_t *)(uintptr_t)(sum_b_va + offset) = sum_val;
+		tmp = (word1 & 0xffffu) << 8;
+		word0 = word0 >> 24;
+		word0 = tmp | word0;
+		*(uint32_t *)(uintptr_t)(sum_g_va + offset) = word0;
+		word0 = word3 >> 16;
+		word0 = word0 & 0xfffu;
+		tmp = word0 << 12;
+		word0 = word1 >> 16;
+		word0 = word0 & 0xfffu;
+		word0 = tmp | word0;
+		*(uint32_t *)(uintptr_t)(sum_r_va + offset) = word0;
+		word3 = word3 & 0xffffu;
+		word0 = word2 & 0xffffu;
+		offset = offset + 4u;
+		word2 = word2 >> 16;
+		*(uint32_t *)(uintptr_t)(hist_va + 0) = word0;
+		*(uint32_t *)(uintptr_t)(hist_va + 4) = word2;
+		*(uint32_t *)(uintptr_t)(hist_va + 8) = word3;
+		src = src + T23_DEFOG_RECORD_BYTES;
+		hist_va = hist_va + T23_DEFOG_HIST_STEP;
+	} while (offset != T23_DEFOG_SUM_END_OFFSET);
+	return ((uint64_t)word0 << 32) | hist_va;
 }
 
 static noinline uint64_t LD_tiziano_defog_algorithm(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -10686,60 +10699,59 @@ L_330c4:
 	return ((uint64_t)r_v1 << 32) | r_v0;
 }
 
-static noinline uint64_t LD_tiziano_adr_5x5_param_distance(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+#define T23_ADR_5X5_DIST_STEP		8
+#define T23_ADR_5X5_DIST_LUT_LAST	30
+#define T23_ADR_5X5_DIST_LUT_OFFSET	(T23_ADR_5X5_DIST_LUT_LAST * 4u)
+
+/*
+ * OEM tiziano_adr_5x5_param_distance (vendor tx-isp-t23.ko 0x31748): ADR
+ * spatial bin distance.  Quantise |x - cx| and |y - cy| in 8-pixel steps,
+ * form dx^2 + dy^2 and walk the 31-entry distance LUT from entry 30 down
+ * to 0, returning index + 1 for the first radius that covers the squared
+ * distance and 0 when none does.  The stock LUT pointer is the caller's
+ * stack argument word; the high half of the 64-bit trampoline result keeps
+ * the live LUT pointer.
+ */
+static noinline uint64_t
+LD_tiziano_adr_5x5_param_distance(uint32_t cx, uint32_t cy, uint32_t x,
+				  uint32_t y, uint32_t caller_sp)
 {
-	uint32_t frame[2] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)((int32_t)r_a2 < (int32_t)r_a0);
-	if (r_v0 == 0u) {
-	r_a2 = (uint32_t)(r_a2 - r_a0);
-	goto L_31764; }
-	r_a2 = (uint32_t)(r_a0 - r_a2);
-	r_v0 = (uint32_t)(0u + (uint32_t)8);
-	if (r_v0) { r_lo = (uint32_t)((int32_t)r_a2 / (int32_t)r_v0); r_hi = (uint32_t)((int32_t)r_a2 % (int32_t)r_v0); }
-	goto L_3176c;
-L_31764:
-	r_a0 = (uint32_t)(0u + (uint32_t)8);
-	if (r_a0) { r_lo = (uint32_t)((int32_t)r_a2 / (int32_t)r_a0); r_hi = (uint32_t)((int32_t)r_a2 % (int32_t)r_a0); }
-L_3176c:
-	r_v0 = (uint32_t)((int32_t)r_a3 < (int32_t)r_a1);
-	{ int c_ = (r_v0 == 0u);
-	r_a2 = (uint32_t)(r_lo);
-	if (c_) goto L_31788; }
-	r_a3 = (uint32_t)(r_a1 - r_a3);
-	r_v0 = (uint32_t)(0u + (uint32_t)8);
-	if (r_v0) { r_lo = (uint32_t)((int32_t)r_a3 / (int32_t)r_v0); r_hi = (uint32_t)((int32_t)r_a3 % (int32_t)r_v0); }
-	goto L_31794;
-L_31788:
-	r_a3 = (uint32_t)(r_a3 - r_a1);
-	r_a1 = (uint32_t)(0u + (uint32_t)8);
-	if (r_a1) { r_lo = (uint32_t)((int32_t)r_a3 / (int32_t)r_a1); r_hi = (uint32_t)((int32_t)r_a3 % (int32_t)r_a1); }
-L_31794:
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(csp + 16));
-	r_a1 = (uint32_t)(0u + (uint32_t)-1);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)120);
-	r_v0 = (uint32_t)(r_lo);
-	{ int64_t p = (int64_t)(int32_t)r_v0 * (int32_t)r_v0; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	r_v0 = (uint32_t)(0u + (uint32_t)30);
-	{ int64_t p = (int64_t)(((uint64_t)r_hi << 32) | r_lo) + (int64_t)(int32_t)r_a2 * (int32_t)r_a2; r_lo = (uint32_t)p; r_hi = (uint32_t)((uint64_t)p >> 32); }
-	r_a2 = (uint32_t)(r_lo);
-L_317b4:
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)0));
-	r_a0 = (uint32_t)((int32_t)r_a0 < (int32_t)r_a2);
-	if (r_a0 != 0u) {
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)-1);
-	goto L_317cc; }
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)1);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-L_317cc:
-	{ int c_ = (r_v0 != r_a1);
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)-4);
-	if (c_) goto L_317b4; }
-	r_v0 = (uint32_t)(0u | 0u);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	int32_t dx;
+	int32_t dy;
+	int64_t dist;
+	uint32_t dist_sq;
+	const uint32_t *lut;
+	int32_t i;
+
+	if ((int32_t)x >= (int32_t)cx)
+		dx = (int32_t)(x - cx) / T23_ADR_5X5_DIST_STEP;
+	else
+		dx = (int32_t)(cx - x) / T23_ADR_5X5_DIST_STEP;
+
+	if ((int32_t)y >= (int32_t)cy)
+		dy = (int32_t)(y - cy) / T23_ADR_5X5_DIST_STEP;
+	else
+		dy = (int32_t)(cy - y) / T23_ADR_5X5_DIST_STEP;
+
+	dist = (int64_t)dy * dy;
+	dist = dist + (int64_t)dx * dx;
+	dist_sq = (uint32_t)dist;
+	lut = (const uint32_t *)(uintptr_t)
+		(*(uint32_t *)(uintptr_t)(caller_sp + 16) +
+		 T23_ADR_5X5_DIST_LUT_OFFSET);
+
+	i = T23_ADR_5X5_DIST_LUT_LAST;
+	for (;;) {
+		if ((int32_t)*lut < (int32_t)dist_sq) {
+			--i;
+			--lut;
+			if (i != -1)
+				continue;
+			return ((uint64_t)(uint32_t)(uintptr_t)lut << 32);
+		}
+		return ((uint64_t)(uint32_t)(uintptr_t)lut << 32) |
+		       (uint32_t)(i + 1);
+	}
 }
 
 static noinline uint64_t LD_Tiziano_adr_fpga(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -15933,71 +15945,102 @@ LD_fix_point_mult2_32(uint32_t point_pos, uint32_t first, uint32_t second,
 	return ((uint64_t)frac_mask << 32) | integer_product;
 }
 
-static noinline uint64_t LD_tisp_math_exp2(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Byte offset of the Q30 power-of-two table inside the OEM rodata blob. */
+#define T23_ADR_EXP2_LUT_OFFSET		3376u
+
+/* Stack frame of the OEM power-of-two routine: stock save slots. */
+struct ld_tisp_exp2_frame {
+	uint32_t reserved[4];
+	uint32_t saved_s0;
+	uint32_t saved_s1;
+	uint32_t saved_s2;
+	uint32_t saved_ra;
+} __aligned(8);
+
+/*
+ * OEM tisp_math_exp2: compute 2^value in Q(output_precision) from a value in
+ * Q(input_precision). Five fractional bits address the 33-entry Q30
+ * power-of-two table directly; wider precisions interpolate linearly between
+ * adjacent entries. The high return word keeps the stock v1 value (the table
+ * entry, or the high word of the scaled interpolation delta).
+ */
+static noinline uint64_t
+LD_tisp_math_exp2(uint32_t value, uint32_t input_precision,
+		  uint32_t output_precision, uint32_t unused_value, uint32_t csp)
 {
-	uint32_t frame[8] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_a1 = (uint32_t)(r_a1 & 0xff);
-	r_t0 = (uint32_t)(0u + (uint32_t)1);
-	r_v1 = (uint32_t)(r_t0 << (r_a1 & 31));
-	r_v1 = (uint32_t)(r_v1 + (uint32_t)-1);
-	r_a3 = (uint32_t)(0xc000000u);
-	r_v0 = (uint32_t)(r_a1 < (uint32_t)6);
-	r_v1 = (uint32_t)(r_v1 & r_a0);
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_s2;
-	*(uint32_t *)(uintptr_t)(sp_base + 20) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 28) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 16) = r_s0;
-	r_s1 = (uint32_t)(r_a2 & 0xff);
-	r_s2 = (uint32_t)(r_a0 >> (r_a1 & 31));
-	{ int c_ = (r_v0 == 0u);
-	r_a3 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)oemd_rodata) + 3376u)));
-	if (c_) goto L_1328c; }
-	r_a2 = (uint32_t)(0u + (uint32_t)5);
-	r_a1 = (uint32_t)(r_a2 - r_a1);
-	r_v1 = (uint32_t)(r_v1 << (r_a1 & 31));
-	r_v1 = (uint32_t)(r_v1 << 2);
-	r_v1 = (uint32_t)(r_a3 + r_v1);
-	r_v0 = (uint32_t)(0u + (uint32_t)30);
-	r_v0 = (uint32_t)(r_v0 - r_s1);
-	r_v1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v1 + (uint32_t)0));
-	r_v0 = (uint32_t)(r_v0 - r_s2);
-	r_v0 = (uint32_t)(r_v1 >> (r_v0 & 31));
-	goto L_132ec;
-L_1328c:
-	r_a2 = (uint32_t)(r_a1 + (uint32_t)-5);
-	r_a1 = (uint32_t)(r_v1 >> (r_a2 & 31));
-	r_v0 = (uint32_t)(r_a1 << 2);
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)1);
-	r_a1 = (uint32_t)(r_a1 << 2);
-	r_v0 = (uint32_t)(r_a3 + r_v0);
-	r_a3 = (uint32_t)(r_a3 + r_a1);
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_v0 + (uint32_t)0));
-	r_t0 = (uint32_t)(r_t0 << (r_a2 & 31));
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_a3 + (uint32_t)0));
-	r_t0 = (uint32_t)(r_t0 + (uint32_t)-1);
-	r_a0 = (uint32_t)(r_a0 - r_s0);
-	r_v1 = (uint32_t)(r_t0 & r_v1);
-	{ uint64_t p = (uint64_t)r_a0 * r_v1; r_lo = (uint32_t)p; r_hi = (uint32_t)(p >> 32); }
-	r_v0 = (uint32_t)(0xe0000000u);
-	r_a0 = (uint32_t)(r_lo);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)&__lshrdi3) + 0u)));
-	r_a1 = (uint32_t)(r_hi);
-	{ uint64_t v_ = (((uint64_t)r_a1 << 32) | r_a0) >> (r_a2 & 63); r_v0 = (uint32_t)v_; r_v1 = (uint32_t)(v_ >> 32); }
-	r_v0 = (uint32_t)(r_s0 + r_v0);
-	r_s0 = (uint32_t)(0u + (uint32_t)30);
-	r_s1 = (uint32_t)(r_s0 - r_s1);
-	r_s0 = (uint32_t)(r_s1 - r_s2);
-	r_v0 = (uint32_t)(r_v0 >> (r_s0 & 31));
-L_132ec:
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 28));
-	r_s2 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 24));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 20));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 16));
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct ld_tisp_exp2_frame frame;
+	uint32_t frame_va = (uint32_t)(uintptr_t)&frame;
+	uint32_t fractional_mask;
+	uint32_t fractional;
+	uint32_t out_bits;
+	uint32_t integer_part;
+	uint32_t table_va;
+	uint32_t result;
+	uint32_t high;
+
+	(void)unused_value; (void)csp;
+	input_precision &= 0xffu;
+	fractional_mask = (1u << (input_precision & 31u)) - 1u;
+	fractional = value & fractional_mask;
+	/* Stock save slots: cleared with byte-address stores through frame_va. */
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_tisp_exp2_frame, saved_s2)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_tisp_exp2_frame, saved_s1)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_tisp_exp2_frame, saved_ra)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_tisp_exp2_frame, saved_s0)) = 0u;
+	out_bits = output_precision & 0xffu;
+	integer_part = value >> (input_precision & 31u);
+	table_va = (uint32_t)((uintptr_t)oemd_rodata + T23_ADR_EXP2_LUT_OFFSET);
+	if (input_precision >= 6u) {
+		uint32_t interp_bits = input_precision - 5u;
+		uint32_t index = fractional >> (interp_bits & 31u);
+		uint32_t lower_va = index << 2;
+		uint32_t upper_va;
+		uint32_t lower;
+		uint32_t interp_mask;
+		uint32_t delta;
+		uint32_t remainder;
+		uint32_t product_low;
+		uint32_t product_high;
+		uint64_t scaled;
+		uint32_t right_shift;
+
+		index = index + 1u;
+		index = index << 2;
+		lower_va = table_va + lower_va;
+		upper_va = table_va + index;
+		lower = *(const uint32_t *)(uintptr_t)lower_va;
+		interp_mask = (1u << (interp_bits & 31u)) - 1u;
+		delta = *(const uint32_t *)(uintptr_t)upper_va;
+		delta = delta - lower;
+		remainder = fractional & interp_mask;
+		{
+			uint64_t product = (uint64_t)delta * remainder;
+
+			product_low = (uint32_t)product;
+			product_high = (uint32_t)(product >> 32);
+		}
+		scaled = (((uint64_t)product_high << 32) | product_low) >>
+			 (interp_bits & 63u);
+		right_shift = 30u - out_bits - integer_part;
+		result = (lower + (uint32_t)scaled) >> (right_shift & 31u);
+		high = (uint32_t)(scaled >> 32);
+	} else {
+		uint32_t index = fractional << ((5u - input_precision) & 31u);
+		uint32_t entry_va = index << 2;
+		uint32_t entry;
+		uint32_t right_shift;
+
+		entry_va = table_va + entry_va;
+		entry = *(const uint32_t *)(uintptr_t)entry_va;
+		right_shift = 30u - out_bits - integer_part;
+		result = entry >> (right_shift & 31u);
+		high = entry;
+	}
+	return ((uint64_t)high << 32) | result;
 }
 
 static noinline uint64_t LD_subsection_up(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -16418,74 +16461,115 @@ static noinline uint64_t LD_subsection_map(uint32_t value, uint32_t base, uint32
 	return (uint32_t)((int32_t)((uint32_t)half + (uint32_t)t23_ld_div(out_q, num << out_q, 100u << out_q)) >> out_q);
 }
 
-static noinline uint64_t LD_dispatch(uint32_t fn, uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t sp_base)
+/*
+ * OEM dispatcher (vendor tx-isp-t23.ko ADR lift call gate): route each target
+ * function address to the matching readable helper, forwarding the four O32
+ * argument words and the caller stack word.  The libc/shift/register-access
+ * builtins are handled inline and any unknown target falls through to the
+ * stock t23_adrlift_call() bridge.
+ */
+static noinline uint64_t LD_dispatch(uint32_t func, uint32_t word0, uint32_t word1,
+				     uint32_t word2, uint32_t word3, uint32_t stack_va)
 {
 	/* hot helpers first (fixed point, exp/log, subsection, 64-bit shifts,
 	 * register access): same callee, same arguments, fewer compares */
-	if (fn == (uint32_t)(uintptr_t)&LD_fix_point_div_64) return LD_fix_point_div_64(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_fix_point_div_32) return LD_fix_point_div_32(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_fix_point_mult2_32) return LD_fix_point_mult2_32(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_math_exp2) return LD_tisp_math_exp2(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_subsection) return LD_subsection(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_subsection_up) return LD_subsection_up(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_subsection_light) return LD_subsection_light(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_subsection_map) return LD_subsection_map(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_defog_wei_interpcot) return LD_defog_wei_interpcot(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&__ashldi3) { uint32_t r_v0 = 0, r_v1 = 0; { uint64_t v_ = (((uint64_t)r_a1 << 32) | r_a0) << (r_a2 & 63); r_v0 = (uint32_t)v_; r_v1 = (uint32_t)(v_ >> 32); } return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&__lshrdi3) { uint32_t r_v0 = 0, r_v1 = 0; { uint64_t v_ = (((uint64_t)r_a1 << 32) | r_a0) >> (r_a2 & 63); r_v0 = (uint32_t)v_; r_v1 = (uint32_t)(v_ >> 32); } return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&div64_u64) { uint32_t r_v0 = 0, r_v1 = 0; { uint64_t q_ = div64_u64(((uint64_t)r_a1 << 32) | r_a0, ((uint64_t)r_a3 << 32) | r_a2); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); } return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&memcpy) { uint32_t r_v0 = 0, r_v1 = 0; r_v0 = (uint32_t)(uintptr_t)memcpy((void *)(uintptr_t)r_a0, (const void *)(uintptr_t)r_a1, r_a2); return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&memset) { uint32_t r_v0 = 0, r_v1 = 0; r_v0 = (uint32_t)(uintptr_t)memset((void *)(uintptr_t)r_a0, (int)r_a1, r_a2); return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&system_reg_read) { uint32_t r_v0 = 0, r_v1 = 0; r_v0 = t23_adrlift_reg_read(r_a0); return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&system_reg_write) { uint32_t r_v0 = 0, r_v1 = 0; t23_adrlift_reg_write(r_a0, r_a1); r_v0 = 0; return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_adr_init) return LD_tiziano_adr_init(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_adr_dn_params_refresh) return LD_tiziano_adr_dn_params_refresh(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_adr_ev_update) return LD_tisp_adr_ev_update(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_adr_interrupt_static) return LD_tiziano_adr_interrupt_static(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_adr_process) return LD_tisp_adr_process(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_adr_param_array_get) return LD_tisp_adr_param_array_get(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_adr_param_array_set) return LD_tisp_adr_param_array_set(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_adr_wdr_en) return LD_tisp_adr_wdr_en(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_s_adr_str_internal) return LD_tisp_s_adr_str_internal(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_g_adr_str_internal) return LD_tisp_g_adr_str_internal(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_defog_init) return LD_tiziano_defog_init(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_defog_dn_params_refresh) return LD_tiziano_defog_dn_params_refresh(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_defog_ev_update) return LD_tisp_defog_ev_update(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_defog_interrupt_static) return LD_tiziano_defog_interrupt_static(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_defog_process) return LD_tisp_defog_process(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_defog_param_array_get) return LD_tisp_defog_param_array_get(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_defog_param_array_set) return LD_tisp_defog_param_array_set(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_defog_wdr_en) return LD_tisp_defog_wdr_en(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_s_defog_str_internal) return LD_tisp_s_defog_str_internal(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_g_defog_str_internal) return LD_tisp_g_defog_str_internal(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_adr_params_refresh) return LD_tiziano_adr_params_refresh(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_adr_set_params) return LD_tisp_adr_set_params(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_adr_5x5_param) return LD_tiziano_adr_5x5_param(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_adr_params_init) return LD_tiziano_adr_params_init(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_adr_get_data) return LD_tiziano_adr_get_data(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_adr_algorithm) return LD_tiziano_adr_algorithm(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_defog_params_refresh) return LD_tiziano_defog_params_refresh(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_defog_3x3_5x5_params_init) return LD_defog_3x3_5x5_params_init(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_defog_params_init) return LD_tiziano_defog_params_init(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_defog_set_reg_params) return LD_tiziano_defog_set_reg_params(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_defog_get_data) return LD_tiziano_defog_get_data(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_defog_algorithm) return LD_tiziano_defog_algorithm(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_defog_itp) return LD_defog_itp(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_adr_gamma_refresh) return LD_tiziano_adr_gamma_refresh(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tiziano_adr_5x5_param_distance) return LD_tiziano_adr_5x5_param_distance(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_Tiziano_adr_fpga) return LD_Tiziano_adr_fpga(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_defog_soft_process) return LD_tisp_defog_soft_process(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_defog_max_filter3) return LD_tisp_defog_max_filter3(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&LD_tisp_defog_img_filter5) return LD_tisp_defog_img_filter5(r_a0, r_a1, r_a2, r_a3, sp_base);
-	if (fn == (uint32_t)(uintptr_t)&isp_printf) { uint32_t r_v0 = 0, r_v1 = 0; r_v0 = 0; return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&kfree) { uint32_t r_v0 = 0, r_v1 = 0; kfree((void *)(uintptr_t)r_a0); r_v0 = 0; return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&kmem_cache_alloc) { uint32_t r_v0 = 0, r_v1 = 0; r_v0 = (uint32_t)(uintptr_t)kmem_cache_alloc((struct kmem_cache *)(uintptr_t)r_a0, (gfp_t)r_a1); return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&private_dma_cache_sync) { uint32_t r_v0 = 0, r_v1 = 0; private_dma_cache_sync(NULL, (void *)(uintptr_t)r_a1, r_a2, (enum dma_data_direction)r_a3); r_v0 = 0; return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&private_vfree) { uint32_t r_v0 = 0, r_v1 = 0; vfree((void *)(uintptr_t)r_a0); r_v0 = 0; return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&private_vmalloc) { uint32_t r_v0 = 0, r_v1 = 0; r_v0 = (uint32_t)(uintptr_t)vmalloc(r_a0); return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&system_irq_func_set) { uint32_t r_v0 = 0, r_v1 = 0; r_v0 = t23_adrlift_irq_set(r_a0, r_a1, r_a2); return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&tisp_event_push) { uint32_t r_v0 = 0, r_v1 = 0; r_v0 = t23_adrlift_event_push(r_a0, r_a1); return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&tisp_event_set_cb) { uint32_t r_v0 = 0, r_v1 = 0; r_v0 = t23_adrlift_event_set_cb(r_a0, r_a1, r_a2); return ((uint64_t)r_v1 << 32) | r_v0; }
-	if (fn == (uint32_t)(uintptr_t)&tisp_gamma_param_array_get) { uint32_t r_v0 = 0, r_v1 = 0; r_v0 = (uint32_t)tisp_gamma_param_array_get((int32_t)r_a0, (int32_t *)(uintptr_t)r_a1, (int32_t *)(uintptr_t)r_a2); return ((uint64_t)r_v1 << 32) | r_v0; }
-	return t23_adrlift_call(fn, r_a0, r_a1, r_a2, r_a3);
+	if (func == (uint32_t)(uintptr_t)&LD_fix_point_div_64) return LD_fix_point_div_64(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_fix_point_div_32) return LD_fix_point_div_32(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_fix_point_mult2_32) return LD_fix_point_mult2_32(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_math_exp2) return LD_tisp_math_exp2(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_subsection) return LD_subsection(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_subsection_up) return LD_subsection_up(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_subsection_light) return LD_subsection_light(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_subsection_map) return LD_subsection_map(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_defog_wei_interpcot) return LD_defog_wei_interpcot(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&__ashldi3)
+		return (((uint64_t)word1 << 32) | word0) << (word2 & 63);
+	if (func == (uint32_t)(uintptr_t)&__lshrdi3)
+		return (((uint64_t)word1 << 32) | word0) >> (word2 & 63);
+	if (func == (uint32_t)(uintptr_t)&div64_u64)
+		return div64_u64(((uint64_t)word1 << 32) | word0,
+				 ((uint64_t)word3 << 32) | word2);
+	if (func == (uint32_t)(uintptr_t)&memcpy)
+		return (uint32_t)(uintptr_t)memcpy((void *)(uintptr_t)word0,
+						   (const void *)(uintptr_t)word1,
+						   word2);
+	if (func == (uint32_t)(uintptr_t)&memset)
+		return (uint32_t)(uintptr_t)memset((void *)(uintptr_t)word0,
+						   (int)word1, word2);
+	if (func == (uint32_t)(uintptr_t)&system_reg_read)
+		return t23_adrlift_reg_read(word0);
+	if (func == (uint32_t)(uintptr_t)&system_reg_write) {
+		t23_adrlift_reg_write(word0, word1);
+		return 0;
+	}
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_adr_init) return LD_tiziano_adr_init(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_adr_dn_params_refresh) return LD_tiziano_adr_dn_params_refresh(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_adr_ev_update) return LD_tisp_adr_ev_update(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_adr_interrupt_static) return LD_tiziano_adr_interrupt_static(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_adr_process) return LD_tisp_adr_process(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_adr_param_array_get) return LD_tisp_adr_param_array_get(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_adr_param_array_set) return LD_tisp_adr_param_array_set(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_adr_wdr_en) return LD_tisp_adr_wdr_en(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_s_adr_str_internal) return LD_tisp_s_adr_str_internal(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_g_adr_str_internal) return LD_tisp_g_adr_str_internal(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_defog_init) return LD_tiziano_defog_init(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_defog_dn_params_refresh) return LD_tiziano_defog_dn_params_refresh(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_defog_ev_update) return LD_tisp_defog_ev_update(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_defog_interrupt_static) return LD_tiziano_defog_interrupt_static(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_defog_process) return LD_tisp_defog_process(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_defog_param_array_get) return LD_tisp_defog_param_array_get(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_defog_param_array_set) return LD_tisp_defog_param_array_set(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_defog_wdr_en) return LD_tisp_defog_wdr_en(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_s_defog_str_internal) return LD_tisp_s_defog_str_internal(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_g_defog_str_internal) return LD_tisp_g_defog_str_internal(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_adr_params_refresh) return LD_tiziano_adr_params_refresh(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_adr_set_params) return LD_tisp_adr_set_params(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_adr_5x5_param) return LD_tiziano_adr_5x5_param(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_adr_params_init) return LD_tiziano_adr_params_init(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_adr_get_data) return LD_tiziano_adr_get_data(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_adr_algorithm) return LD_tiziano_adr_algorithm(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_defog_params_refresh) return LD_tiziano_defog_params_refresh(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_defog_3x3_5x5_params_init) return LD_defog_3x3_5x5_params_init(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_defog_params_init) return LD_tiziano_defog_params_init(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_defog_set_reg_params) return LD_tiziano_defog_set_reg_params(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_defog_get_data) return LD_tiziano_defog_get_data(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_defog_algorithm) return LD_tiziano_defog_algorithm(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_defog_itp) return LD_defog_itp(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_adr_gamma_refresh) return LD_tiziano_adr_gamma_refresh(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tiziano_adr_5x5_param_distance) return LD_tiziano_adr_5x5_param_distance(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_Tiziano_adr_fpga) return LD_Tiziano_adr_fpga(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_defog_soft_process) return LD_tisp_defog_soft_process(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_defog_max_filter3) return LD_tisp_defog_max_filter3(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&LD_tisp_defog_img_filter5) return LD_tisp_defog_img_filter5(word0, word1, word2, word3, stack_va);
+	if (func == (uint32_t)(uintptr_t)&isp_printf)
+		return 0;
+	if (func == (uint32_t)(uintptr_t)&kfree) {
+		kfree((void *)(uintptr_t)word0);
+		return 0;
+	}
+	if (func == (uint32_t)(uintptr_t)&kmem_cache_alloc)
+		return (uint32_t)(uintptr_t)kmem_cache_alloc((struct kmem_cache *)(uintptr_t)word0,
+							    (gfp_t)word1);
+	if (func == (uint32_t)(uintptr_t)&private_dma_cache_sync) {
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)word1, word2,
+				       (enum dma_data_direction)word3);
+		return 0;
+	}
+	if (func == (uint32_t)(uintptr_t)&private_vfree) {
+		vfree((void *)(uintptr_t)word0);
+		return 0;
+	}
+	if (func == (uint32_t)(uintptr_t)&private_vmalloc)
+		return (uint32_t)(uintptr_t)vmalloc(word0);
+	if (func == (uint32_t)(uintptr_t)&system_irq_func_set)
+		return t23_adrlift_irq_set(word0, word1, word2);
+	if (func == (uint32_t)(uintptr_t)&tisp_event_push)
+		return t23_adrlift_event_push(word0, word1);
+	if (func == (uint32_t)(uintptr_t)&tisp_event_set_cb)
+		return t23_adrlift_event_set_cb(word0, word1, word2);
+	if (func == (uint32_t)(uintptr_t)&tisp_gamma_param_array_get)
+		return (uint32_t)tisp_gamma_param_array_get((int32_t)word0,
+							    (int32_t *)(uintptr_t)word1,
+							    (int32_t *)(uintptr_t)word2);
+	return t23_adrlift_call(func, word0, word1, word2, word3);
 }
