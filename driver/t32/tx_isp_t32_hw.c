@@ -6423,6 +6423,15 @@ void t32_hw_exit(void)
 	cancel_work_sync(&t33_flip_w);	/* it writes VIC registers and the sensor */
 	t33_flip_pend = 0;
 	t33_vic_hold = 0;
+	/*
+	 * #1475: AE / AWB / defog / LCE works end here, before the unmap and kfree(tisp_w) below
+	 * (vendor lib_tisp_deinit 0x262b4: ae / awb / defog / lce deinit before tisp_top_deinit).
+	 * t33_mod_free repeats the calls; they are idempotent.
+	 */
+	t33_awbc_detach();
+	t33_aec_detach();
+	t33_dpf_stop();
+	t33_lcepf_stop();
 	t33_evq_free();
 	kfree(t33_gr_tmp);
 	t33_gr_tmp = NULL;

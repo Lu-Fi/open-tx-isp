@@ -20,6 +20,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `driver/t41/tx_isp_t41_recovered.c`: the machine-lifted frame-source resume handler (hands the buffers still queued on every streaming channel back to the ISP) now uses `struct t41_fs_device` / `t41_frame_channel` / `t41_vb2_queue` fields and named locals instead of raw offsets and register names; 7 gotos became 2. No behaviour change.
 - Proof: object compare of the whole unit, 1439 of 1439 functions identical machine code (`check-soc-wt.sh t41`). The guards that read this file (`lifted_ptr_scale_check`, `lifted_ptr_class_check`, the `t41_*` checks) pass.
 - Kept only because this compiler needs them for identical code (commented in the source): the channel loop with two labels (the channel step must stand in front of the buffer walk), the list head in a local before the state test, and the buffer walk on integer addresses.
+## 2026-12-15: T32 / T33 review fixes: teardown order, AWB buffer, cached LCE / AE / list access, defog work queue (openimp #1474-#1477)
+
+- #1475 rmmod order: `t32_hw_exit` (T33) unmapped `isp_base` and freed `tisp_w` before `t33_mod_free` stopped the per-frame defog (`t33_dpf_work`, system_wq) and LCE works; a work queued by the last interrupt could touch unmapped registers. AE / AWB / defog / LCE works now end before `t33_evq_free`, the unmap and the frees, like the vendor's `lib_tisp_deinit` (0x262b4: ae / awb / defog / lce deinit before `tisp_top_deinit` 0x26484). Guard `tests/check_t33_review_1474.sh`. check-soc t33: only `t32_hw_exit` differs.
+
 ## 2026-12-15: T32 / T33 defog grid filter and T33 LCE statistics copy at the vendor's instruction cost (openimp #1322)
 
 - Cause: `t32_defog_img_filter` (tx_isp_t32_defog.h, the 5 x 5 / 3 x 3 grid filter of the defog soft path) tested the grid bounds on every tap; the vendor `tisp_defog_img_filter25` (T33 0x68f78) clamps the window once per cell (0x68ff4-0x69020) and runs an unchecked 10 instruction tap loop (0x69054-0x69078). Defog soft day path (cv2005 PRJ008 day bin) 241 586 instructions per frame vs the vendor's 182 427 (1.32 x).
