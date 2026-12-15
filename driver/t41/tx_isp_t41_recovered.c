@@ -5332,7 +5332,7 @@ int32_t tisp_gamma_ev_update(uint32_t channel, uint32_t unused,
                              uint32_t ev_lo, uint32_t ev_hi);
 int32_t tisp_gamma_wdr_en(uint32_t channel, uint32_t unused);
 int32_t tisp_gamma_dn_params_refresh(uint32_t channel, uint32_t mode);
-int32_t tisp_gamma_init(uint32_t a0);
+int32_t tisp_gamma_init(uint32_t channel);
 int32_t tisp_gamma_deinit(uint32_t arg1);
 int32_t tisp_gamma_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_buf);
 int32_t tisp_gamma_param_array_set(uint32_t channel, const void *in_buf);
@@ -5487,7 +5487,7 @@ int32_t tisp_sdns_all_reg_refresh(uint32_t channel, uint32_t gain);
 int32_t tisp_sdns_intp_reg_refresh(uint32_t channel, uint32_t gain);
 int64_t tisp_sdns_par_refresh(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t tisp_sdns_refresh(uint32_t channel, uint32_t gain_q16);
-int32_t tisp_sdns_init(uint32_t a0);
+int32_t tisp_sdns_init(uint32_t channel);
 int32_t tisp_sdns_deinit(uint32_t a0);
 int32_t tisp_sdns_dn_params_refresh(uint32_t a0);
 int32_t tisp_sdns_param_array_get(uint32_t channel, void *out_buf, uint32_t *size_out);
@@ -43660,51 +43660,6 @@ int32_t tisp_gamma_dn_params_refresh(uint32_t channel, uint32_t mode)
     return tisp_gamma_wdr_en(channel, mode);
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000042cf4 origin=fragment_seed original=tisp_gamma_init */
-int32_t tisp_gamma_init(uint32_t a0)
-{
-
-    {
-        uint8_t *info;
-        uint8_t *params;
-        uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
-
-        if (a0 >= ARRAY_SIZE(gamma_info))
-            return -EINVAL;
-        if (gamma_info[a0])
-            return -EBUSY;
-        params = (uint8_t *)(uintptr_t)
-            ((uint32_t *)(void *)tparamsP_storage)[a0];
-        if (!params)
-            return -ENODEV;
-        params += 0x10000U + 14484U;
-
-        info = private_kmalloc(1060, 0x024000c0);
-        if (!info)
-            return -ENOMEM;
-        memset(info, 0, 1060);
-        gamma_info[a0] = (uint32_t)(uintptr_t)info;
-        *(uint32_t *)(void *)info = (uint32_t)(uintptr_t)params;
-        memcpy(info + 8, params + 300, 258);
-        memcpy(info + 272, params, 258);
-        *(uint32_t *)(void *)(info + 536) = 255;
-
-        tisp_gamma_interp_by_ev(a0, 0, 0, 0, 1);
-        tisp_gamma_strength_transform(a0);
-        memcpy(info + 798, params, 258);
-        tisp_gamma_write_lut_rgb(a0);
-        tisp_gamma_write_lut_ir(a0);
-        system_reg_write(0x328, 0x20220803);
-        callbacks[108 / 4] =
-            (uint32_t)(uintptr_t)tisp_gamma_pm_get_regsize;
-        callbacks[112 / 4] =
-            (uint32_t)(uintptr_t)tisp_gamma_pm_suspend;
-        callbacks[116 / 4] =
-            (uint32_t)(uintptr_t)tisp_gamma_pm_resume;
-        return 0;
-    }
-}
-
 /* PM hook slots of the shared tpm_cb table: the module fills them on init and
  * clears them on deinit. */
 struct t41_tpm_pm_hooks {
@@ -43713,6 +43668,51 @@ struct t41_tpm_pm_hooks {
     void *suspend;
     void *resume;
 };
+
+/* WHOLE_DRIVER_CANDIDATE fn_0000000000042cf4 origin=fragment_seed original=tisp_gamma_init */
+int32_t tisp_gamma_init(uint32_t channel)
+{
+    struct t41_gamma_context *ctx;
+    struct t41_tpm_pm_hooks *pm_hooks =
+        (struct t41_tpm_pm_hooks *)(void *)tpm_cb_storage;
+    uint8_t *params;
+
+    if (channel >= ARRAY_SIZE(gamma_info))
+        return -EINVAL;
+    if (gamma_info[channel])
+        return -EBUSY;
+    params = (uint8_t *)(uintptr_t)
+        ((uint32_t *)(void *)tparamsP_storage)[channel];
+    if (!params)
+        return -ENODEV;
+    /* The per-channel parameter blob carries the 568-byte gamma calibration
+     * block past the shared tuning header. */
+    params += 0x10000U + 14484U;
+
+    ctx = private_kmalloc(sizeof(*ctx), 0x024000c0);
+    if (!ctx)
+        return -ENOMEM;
+    memset(ctx, 0, sizeof(*ctx));
+    gamma_info[channel] = (uint32_t)(uintptr_t)ctx;
+    ctx->params = params;
+    memcpy(ctx->attr.lut, params + 300, sizeof(ctx->attr.lut));
+    memcpy(ctx->attr_wdr.lut, params, sizeof(ctx->attr_wdr.lut));
+    ctx->strength = 255;
+
+    tisp_gamma_interp_by_ev(channel, 0, 0, 0, 1);
+    tisp_gamma_strength_transform(channel);
+    memcpy(ctx->lut_ir, params, sizeof(ctx->lut_ir));
+    tisp_gamma_write_lut_rgb(channel);
+    tisp_gamma_write_lut_ir(channel);
+    system_reg_write(0x328, 0x20220803);
+    pm_hooks->get_regsize =
+        (void *)(uintptr_t)tisp_gamma_pm_get_regsize;
+    pm_hooks->suspend =
+        (void *)(uintptr_t)tisp_gamma_pm_suspend;
+    pm_hooks->resume =
+        (void *)(uintptr_t)tisp_gamma_pm_resume;
+    return 0;
+}
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042e80 origin=fragment_seed original=tisp_gamma_deinit */
 int32_t tisp_gamma_deinit(uint32_t channel)
@@ -51601,51 +51601,51 @@ int32_t tisp_sdns_refresh(uint32_t channel, uint32_t gain_q16)
     return t41_sdns_runtime_refresh(channel, gain_q16);
 }
 
+/* Per-channel SDNS context: the 20-byte record held in sdns_info. */
+struct t41_sdns_context {
+    uint32_t params;    /* calibration block */
+    uint32_t runtime;   /* 76-byte state buffer */
+    uint32_t gain;      /* last 16.16 gain */
+    uint32_t reserved;  /* zeroed, unused here */
+    uint32_t ratio;     /* SINTER ratio, 128 = neutral */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000595a4 origin=fragment_seed original=tisp_sdns_init */
-int32_t tisp_sdns_init(uint32_t a0)
+int32_t tisp_sdns_init(uint32_t channel)
 {
-    uint8_t *info;
-    uint8_t *runtime;
-    uint8_t *params;
+    struct t41_sdns_context *ctx;
+    uint8_t *runtime, *params;
 
     /* Preserve the recovered scalar BSS slot; this target uses channel 0. */
-    if (a0 != 0)
+    if (channel != 0)
         return -EINVAL;
     if (sdns_info)
         return -EBUSY;
-
     params = (uint8_t *)(uintptr_t)
-        ((uint32_t *)(void *)tparamsP_storage)[a0];
+        ((uint32_t *)(void *)tparamsP_storage)[channel];
     if (!params)
         return -EINVAL;
-
-    info = private_kmalloc(20, 0x024000c0);
-    if (!info)
+    ctx = private_kmalloc(sizeof(*ctx), 0x024000c0);
+    if (!ctx)
         return -ENOMEM;
-    memset(info, 0, 20);
-    sdns_info = (uint32_t)(uintptr_t)info;
+    memset(ctx, 0, sizeof(*ctx));
+    sdns_info = (uint32_t)(uintptr_t)ctx;
 
     runtime = private_vmalloc(76);
-    if (!runtime)
-        goto fail;
+    if (!runtime) goto fail;
     memset(runtime, 0, 76);
+    ctx->params = (uint32_t)(uintptr_t)(params + 65536 + 30788);
+    ctx->runtime = (uint32_t)(uintptr_t)runtime;
+    ctx->gain = 0xffffffffU;
+    ctx->ratio = 128;
 
-    *(uint32_t *)(void *)info =
-        (uint32_t)(uintptr_t)(params + 65536 + 30788);
-    *(uint32_t *)(void *)(info + 4) = (uint32_t)(uintptr_t)runtime;
-    *(uint32_t *)(void *)(info + 8) = 0xffffffffU;
-    *(uint32_t *)(void *)(info + 16) = 128;
-
-    if (tisp_sdns_refresh(a0, 0x10000U))
-        goto fail;
+    if (tisp_sdns_refresh(channel, 0x10000U)) goto fail;
     system_reg_write(0x358, 0x20220702U);
-
-    if (t41_top_restore_bypass(BIT(18)))
-        goto fail;
+    if (t41_top_restore_bypass(BIT(18))) goto fail;
     return 0;
 
 fail:
-    tisp_sdns_deinit(a0);
+    tisp_sdns_deinit(channel);
     return -ENOMEM;
 }
 
