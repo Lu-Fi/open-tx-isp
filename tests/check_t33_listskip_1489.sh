@@ -28,6 +28,7 @@ static u64 t33_mod_built = ~0ULL; static u32 t33_mod_dirty; static u32 page[1024
 static u32 *t33_mod_buf(unsigned int id) { (void)id; return page; }
 static u32 isp_rd(u32 r) { (void)r; return trig; }
 static void isp_wr(u32 r, u32 v) { (void)r; (void)v; runs++; }
+static void t33_list_wb(u32 a, u32 b) { (void)a; (void)b; }
 static void t33_mod_mark(u32 b) { t33_mod_dirty |= b; runs++; }
 H
 		awk '/^static struct \{$/ {p=1} p {print} p && /^\} t33_lcache;/ {exit}' "$F"

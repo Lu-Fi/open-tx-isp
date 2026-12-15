@@ -50,6 +50,7 @@ static u32 t33_dpf_runs[5];	/* irqs, pars, ev updates, event queue full, irq 47 
 static void t33_lcepf_lock_irq(void);
 static void t33_lcepf_unlock_irq(void);
 static void t33_lcepf_wbinv(unsigned long pages, u32 len);
+static void t33_list_wb(u32 lo, u32 hi);
 static void t33_lcepf_free(void);
 extern u32 t33_lcepf_irq8s, t33_lcepf_irq30s, t33_lcepf_curves, t33_lcepf_lce_runs, t33_lcepf_lsf_runs, t33_lcepf_evs;
 #define T33_LCEPF_LOCK(c)	t33_lcepf_lock_irq()
@@ -364,6 +365,7 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 		t33_top_pipe_null_down(0, (const u8 *)t33_st_isp_init_par_mode, &t33_top_refresh);
 		/* the vendor's frame-done list refresh: modules marked since, when no list runs */
 		if (t33_mod_dirty && !isp_rd(T33_RCFG_TRIG)) {
+			t33_list_wb(t33_mod_dirty, 0);
 			isp_wr(T33_RCFG_TRIG, t33_mod_dirty);
 			t33_mod_dirty = 0;
 			t33_rcfg_runs++;
@@ -383,6 +385,7 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 		/* tisp_awb_interrupt_static: tispAwbRefresh == 1 -> list 29 (no DMA state check) */
 		if (t33_awb_refresh) {
 			t33_awb_refresh = false;
+			t33_list_wb(1U << T33_MOD_AWB, 0);
 			isp_wr(T33_RCFG_TRIG, 1U << T33_MOD_AWB);
 			t33_rcfg_runs++;
 		}
@@ -643,7 +646,34 @@ static u32 *t33_mod_buf(unsigned int id)
 		isp_printf(2, "tx-isp-t33: no memory for register list %u\n", id);
 		return NULL;
 	}
-	return (u32 *)CKSEG1ADDR(virt_to_phys((void *)t33_mod_page[id]));
+	return (u32 *)t33_mod_page[id];	/* cached (KSEG0) like the vendor; t33_list_wb before each start */
+}
+
+#define T33_TMO_LIST_ORDER	get_order(T33_TMO_LIST_WORDS * 4)
+static unsigned long t33_rc_tmo_list;	/* the TMO list: T33_TMO_LIST_ORDER pages (#1035) */
+/*
+ * #1492: the list pages are written through the cache (the vendor writes its kmalloc lists cached,
+ * tisp_reg_write_t33 0x1ae70) and written back once per start (private_dma_cache_sync in
+ * tisp_rcfg_module_cfg_trig 0x1af8c / 0x1afb0, direction 0 = to device).
+ */
+static void t33_list_wb(u32 lo, u32 hi)
+{
+	unsigned int id;
+
+	for (id = 0; id < T33_MODULES; id++) {
+		u32 m = id < 32 ? lo : hi;
+		unsigned long len = PAGE_SIZE;
+
+		if (!(m & (1U << (id & 31))) || !t33_mod_page[id])
+			continue;
+#ifdef TX_ISP_T33
+		if (t33_mod_page[id] == t33_rc_tmo_list)
+			len = PAGE_SIZE << T33_TMO_LIST_ORDER;
+#endif
+#ifdef CONFIG_MIPS
+		dma_cache_sync(NULL, (void *)t33_mod_page[id], len, DMA_TO_DEVICE);
+#endif
+	}
 }
 
 #ifdef TX_ISP_T33
@@ -699,7 +729,7 @@ static void t33_rinit_apply(unsigned int id)
 		;
 	if (i == ARRAY_SIZE(t33_rinit_tab) || !t33_mod_page[id])
 		return;
-	l = (u32 *)CKSEG1ADDR(virt_to_phys((void *)t33_mod_page[id]));
+	l = (u32 *)t33_mod_page[id];
 	memset(t33_rinit_e, 0, sizeof(t33_rinit_e));
 	n = t33_rinit_tab[i].fn(t33_rinit_e);
 	if (n > T33_SLOT_WORDS)
@@ -743,8 +773,6 @@ static u8 t33_rc_refresh;
 static unsigned int t33_rc_cur_id;
 u32 t33_rc_errors;
 
-#define T33_TMO_LIST_ORDER	get_order(T33_TMO_LIST_WORDS * 4)
-static unsigned long t33_rc_tmo_list;	/* the TMO list: T33_TMO_LIST_ORDER pages (#1035) */
 
 static void *t33_rc_alloc(u32 n)
 {
@@ -756,7 +784,7 @@ static void *t33_rc_alloc(u32 n)
 
 static void t33_rc_zero(void *p, u32 n)
 {
-	memset((void *)CKSEG1ADDR(virt_to_phys(p)), 0, n);
+	memset(p, 0, n);	/* cached; written back with the first start */
 }
 
 static void t33_rc_free(void *p)
@@ -769,8 +797,11 @@ static void t33_rc_free(void *p)
 	free_page((unsigned long)p);
 }
 
+static void t33_lcepf_wback(const void *p, u32 len);
 static void t33_rc_sync(void *p, u32 n)
 {
+	if ((unsigned long)p < CKSEG1)	/* the 0x100 byte table is KSEG1, the lists are cached */
+		t33_lcepf_wback(p, n);
 	wmb();
 }
 
@@ -800,7 +831,7 @@ static u32 t33_rc_rinit_cb(u32 ch, u32 *list)
 
 	for (i = 0; i < ARRAY_SIZE(t33_rinit_tab); i++)
 		if (t33_rinit_tab[i].mod == t33_rc_cur_id)
-			return t33_rinit_tab[i].fn((u32 *)CKSEG1ADDR(virt_to_phys(list)));
+			return t33_rinit_tab[i].fn((u32 *)list);
 	return 0;
 }
 
@@ -1213,6 +1244,7 @@ static void t33_rcfg_write_all(void)
 		else
 			hi |= 1U << (i - 32);
 	}
+	t33_list_wb(lo, hi);
 	wmb();
 	if (lo)
 		isp_wr(T33_RCFG_TRIG, lo);
@@ -3105,6 +3137,19 @@ void t33_stats_show(struct seq_file *m)
 		   t33_st.ae_frames, t33_st.ae_bad, t33_ae_cols, t33_ae_rows, t33_st.ae.luma, t33_st.ae.lo,
 		   t33_st.ae.hi, t33_st.ae.tag, t33_st.hist_frames, t33_st.hist_bad, t33_st.mean16);
 	t33_awbc_show(m);
+	{
+		/* #1492: the cached list page against its memory (KSEG1) image: a difference outside a pending run = a missed write-back */
+		u32 id, bad = 0, n = 0;
+
+		for (id = 0; id < T33_MODULES; id++) {
+			if (!(t33_mod_built & (1ULL << id)) || !t33_mod_page[id] || t33_mod_page[id] == t33_rc_tmo_list)
+				continue;
+			n++;
+			if (memcmp((void *)t33_mod_page[id], (void *)CKSEG1ADDR(virt_to_phys((void *)t33_mod_page[id])), PAGE_SIZE))
+				bad |= 1U << (id & 31);
+		}
+		seq_printf(m, "t33 list cache (#1492): lists %u unsynced mask %#x dirty %#x\n", n, bad, t33_mod_dirty);
+	}
 	seq_printf(m, "t33 list skips (#1489): awbg %u dg %u\n", t33_lcache.skips[0], t33_lcache.skips[1]);
 	t33_aec_show(m);
 	t33_calgo_show(m);
@@ -3201,9 +3246,10 @@ void t33_dg_list_set(u32 v)
 	t33_lcache.dg = v;
 	t33_lcache.dg_ok = true;
 	local_irq_save(flags);
-	if (!isp_rd(T33_RCFG_TRIG))
+	if (!isp_rd(T33_RCFG_TRIG)) {
+		t33_list_wb(1U << T33_MOD_DG, 0);
 		isp_wr(T33_RCFG_TRIG, 1U << T33_MOD_DG);
-	else
+	} else
 		t33_mod_dirty |= 1U << T33_MOD_DG;
 	local_irq_restore(flags);
 }
@@ -4141,7 +4187,7 @@ static u32 *t33_lcepf_list(unsigned int id)
 {
 	if (!(t33_mod_built & (1ULL << id)) || !t33_mod_page[id])
 		return NULL;
-	return (u32 *)CKSEG1ADDR(virt_to_phys((void *)t33_mod_page[id]));
+	return (u32 *)t33_mod_page[id];
 }
 
 /* tisp_rcfg_module_cfg_trig: the list into its table word, then its start bit (no busy check, as the vendor) */
@@ -4157,6 +4203,7 @@ static void t33_rcfg_trig_list(unsigned int id)
 		return;
 	}
 	table[id] = virt_to_phys((void *)t33_mod_page[id]);
+	t33_list_wb(id < 32 ? 1U << id : 0, id < 32 ? 0 : 1U << (id & 31));
 	wmb();
 	isp_wr(id < 32 ? T33_RCFG_TRIG : T33_RCFG_TRIG_HI, 1U << (id & 31));
 	(void)isp_rd(T33_RCFG_TRIG);

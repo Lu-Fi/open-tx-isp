@@ -62,7 +62,7 @@ int tisp_reg_write_t33(u32 ch, u32 mod, u32 reg, u32 val)
 	mod &= 0xff;
 	if (mod >= T33_MODULES || !(t33_mod_built & (1ULL << mod)) || !t33_mod_page[mod])
 		return 0;
-	l = (u32 *)CKSEG1ADDR(virt_to_phys((void *)t33_mod_page[mod]));
+	l = (u32 *)t33_mod_page[mod];
 	/*
 	 * #1474: no read of the list length word 0 (one uncached load per write; the vendor 0x1ae70 has no length
 	 * check at all).  The slot bound keeps the store inside the page; a slot past the list length is
@@ -96,6 +96,7 @@ int tisp_rcfg_module_cfg_trig(u32 ch, u32 mod)
 		t33_rcfg_runs++;
 		return (int)t33_rcfg_module_cfg_trig(&t33_rcc, 0, mod);
 	}
+	t33_list_wb(mod < 32 ? 1U << mod : 0, mod < 32 ? 0 : 1U << (mod & 31));
 	wmb();
 	isp_wr(mod < 32 ? T33_RCFG_TRIG : T33_RCFG_TRIG_HI, 1U << (mod & 31));
 	t33_rcfg_runs++;
@@ -110,7 +111,7 @@ u32 tisp_reg_read_t33(u32 ch, u32 mod, u32 reg)
 	mod &= 0xff;
 	if (mod >= T33_MODULES || !(t33_mod_built & (1ULL << mod)) || !t33_mod_page[mod] || reg + 1 >= T33_SLOT_WORDS)
 		return 0;
-	l = (const u32 *)CKSEG1ADDR(virt_to_phys((void *)t33_mod_page[mod]));
+	l = (const u32 *)t33_mod_page[mod];
 	return l[reg + 1];
 }
 
@@ -144,7 +145,7 @@ static void t33_bst_mdns_decode(u32 ch, const u8 *par)
 	if (!(t33_mod_built & (1ULL << T33_MOD_MDNS)) || !t33_mod_page[T33_MOD_MDNS])
 		return;
 	t33_mdns_decode((const u32 *)(par - 1068),
-			(u32 *)CKSEG1ADDR(virt_to_phys((void *)t33_mod_page[T33_MOD_MDNS])));
+			(u32 *)t33_mod_page[T33_MOD_MDNS]);
 }
 
 static int t33_bst_wr_i(u32 ch, u32 mod, u32 reg, u32 val)
