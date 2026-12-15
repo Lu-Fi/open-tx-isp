@@ -68168,251 +68168,153 @@ int64_t ispcore_frame_channel_set_fmt(uintptr_t pad_addr,
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000070bc8 origin=fragment_seed original=ispcore_frame_channel_set_fmt */
-static __maybe_unused int64_t ispcore_frame_channel_set_fmt_legacy(uintptr_t a0,
-                                                                   uintptr_t a1)
+/* OEM: ispcore_frame_channel_set_fmt */
+static __maybe_unused int64_t ispcore_frame_channel_set_fmt_legacy(uintptr_t pad,
+                                                                   uintptr_t fmt_arg)
 {
-    uint32_t *local_10 = 0;
-    uint32_t *local_18 = 0;
-    uint32_t local_1c = 0;
-    uint32_t *local_20 = 0;
-    uint32_t local_44 = 0;
-    uint32_t local_48 = 0;
-    uint32_t local_4c = 0;
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uintptr_t s3 = 0;
-    uint32_t *s4 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t limit_w = 0;
+    uint32_t attr_word0 = 0;
+    uint32_t attr_word1 = 0;
+    uint32_t attr_word2 = 0;
+    uint32_t attr_word11 = 0;
+    uint32_t attr_word12 = 0;
+    uint32_t flip_bits = 0;
+    uintptr_t fmt = 0;
+    long ret = 0;
+    uintptr_t channel = 0;
+    uintptr_t core = 0;
+    long res = 0;
+    uintptr_t chan_idx = 0;
 
     t41_note(
            "t41: core set-fmt enter pad=%p data=%p\n",
-           (void *)a0, (void *)a1);
+           (void *)pad, (void *)fmt_arg);
+    ret = -22;
+    if (pad == 0 || pad >= (uintptr_t)-4095)
+        goto out;
 
-    s1 = -22;
-    if (a0 == 0) { goto ispcore_frame_channel_set_fmt0x1b8; }
+    {
+        uintptr_t owner = *(uint32_t *)pad;
 
-    v0 = a0 < -4095;
+        if (owner == 0 || owner >= (uintptr_t)-4095)
+            goto out;
+        core = *(uint32_t *)(owner + 268);
+    }
+    if (core == 0 || core >= (uintptr_t)-4095)
+        goto out;
 
-    if (v0 == 0) { goto ispcore_frame_channel_set_fmt0x1b8; }
-
-    v0 = *(uint32_t *)((char *)a0 + 0);
-
-    v1 = v0 < -4095;
-    if (v0 == 0) { goto ispcore_frame_channel_set_fmt0x1b8; }
-
-    if (v1 == 0) { goto ispcore_frame_channel_set_fmt0x1b8; }
-
-    s4 = *(uint32_t *)((char *)v0 + 268);
-
-    v0 = s4 < -4095;
-    if (s4 == 0) { goto ispcore_frame_channel_set_fmt0x1b8; }
-
-    int _bc_v0_9 = v0 == 0;
-    v0 = 3;
-    if (_bc_v0_9) { goto ispcore_frame_channel_set_fmt0x1b8; }
-
-    s3 = *(uint32_t *)((char *)(a0) + 32);
-    s1 = *(uint32_t *)((char *)(s3) + 116);
-    s0 = a1;
-    v0 = (unsigned int *)memset((void *)(uintptr_t)&local_4c, 0, 1);
-
-    v0 = *(uint8_t *)((char *)s0 + 112);
-
-    int _bc_v0_12 = v0 == 0;
-    v0 = local_4c;
-    if (_bc_v0_12) { goto ispcore_frame_channel_set_fmt0x250; }
-
-    v0 = (unsigned int *)&direct_mode;
-
-    v1 = *(uint32_t *)((char *)((char *)&direct_mode));
-    v0 = 1;
-
-    int _bc_v1_15 = v1 == v0;
-    v0 = v1 < 2;
-    if (_bc_v1_15) { goto ispcore_frame_channel_set_fmt0x21c; }
-
-    if (v0 == 0) { goto ispcore_frame_channel_set_fmt0x1dc; }
-
-    v0 = local_4c;
-    if (v1 == 0) { goto ispcore_frame_channel_set_fmt0x208; }
-
-ispcore_frame_channel_set_fmt0xb4:
+    channel = *(uint32_t *)(pad + 32);
+    chan_idx = *(uint32_t *)(channel + 116);
+    fmt = fmt_arg;
+    memset(&flip_bits, 0, 1);
+    if (*(uint8_t *)(fmt + 112) == 0) {
+        flip_bits &= ~(1u << 2);
+    } else {
+        switch (direct_mode) {
+        case 0:
+            flip_bits |= (1u << 2) | (1u << 3);
+            break;
+        case 1:
+            flip_bits |= 1u << 7;
+            break;
+        case 2:
+            flip_bits |= (1u << 2) | (1u << 3) | (1u << 6);
+            break;
+        case 3:
+            flip_bits |= (1u << 2) | (1u << 3) | (1u << 7);
+            break;
+        default:
+            break;
+        }
+    }
+unused_target_01:
     t41_note(
            "t41: core set-fmt hv-flip channel=%lu bits=0x%x\n",
-           (unsigned long)s1, local_4c);
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_s_hv_flip)(s1, &local_4c);
+           (unsigned long)chan_idx, flip_bits);
+    res = tisp_s_hv_flip(chan_idx, (uintptr_t)&flip_bits);
     t41_note(
            "t41: core set-fmt hv-flip done ret=%ld\n",
-           (long)(uintptr_t)v0);
+           (long)res);
 
-    s1 = ((uintptr_t)s1 * 96) + (uintptr_t)s4;
-    s4 = *(uint32_t *)((char *)(s1) + 368);
-    s1 = *(uint32_t *)((char *)(s1) + 372);
-    t41_note(
-           "t41: core set-fmt format channel=%p "
-           "limit=%ux%u dst=%p\n",
-           (void *)s3, (unsigned int)(uintptr_t)s4,
-           (unsigned int)(uintptr_t)s1, (void *)(s3 + 204));
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)ispcore_frame_channel_s_fmt_isra_2)(s3 + 204, s0);
+    {
+        uintptr_t core_chan = (uintptr_t)chan_idx * 96 + (uintptr_t)core;
+        uint32_t limit_h;
+
+        limit_w = *(uint32_t *)(core_chan + 368);
+        limit_h = *(uint32_t *)(core_chan + 372);
+        t41_note(
+               "t41: core set-fmt format channel=%p "
+               "limit=%ux%u dst=%p\n",
+               (void *)channel, (unsigned int)limit_w, limit_h,
+               (void *)(channel + 204));
+    }
+    res = ispcore_frame_channel_s_fmt_isra_2(channel + 204, fmt);
     t41_note(
            "t41: core set-fmt format done ret=%ld "
            "stride=%u size=%u\n",
-           (long)(uintptr_t)v0, *(uint32_t *)((char *)s0 + 0x14),
-           *(uint32_t *)((char *)s0 + 0x18));
+           (long)res, *(uint32_t *)(fmt + 0x14),
+           *(uint32_t *)(fmt + 0x18));
+    memset(&attr_word0, 0, 52);
 
-    v0 = (unsigned int *)memset((void *)(uintptr_t)&local_18, 0, 52);
+    if (*(uint8_t *)(fmt + 92) != 0) {
+        attr_word11 = *(uint32_t *)(fmt + 104);
+        attr_word12 = *(uint32_t *)(fmt + 108);
+    } else {
+        attr_word11 = limit_w;
+    }
 
-    v0 = *(uint8_t *)((char *)s0 + 92);
+unused_target_02:
+    attr_word0 = *(uint8_t *)(fmt + 72);
+    if (attr_word0 != 0) {
+        attr_word1 = *(uint32_t *)(fmt + 76);
+        attr_word2 = *(uint32_t *)(fmt + 80);
+    } else {
+        attr_word1 = attr_word11;
+        attr_word2 = attr_word12;
+    }
 
-    int _bc_v0_22 = v0 == 0;
-    if (_bc_v0_22) { goto ispcore_frame_channel_set_fmt0x25c; }
-
-    v0 = *(uint32_t *)((char *)s0 + 100);
-    v0 = *(uint32_t *)((char *)s0 + 96);
-    v0 = *(uint32_t *)((char *)s0 + 104);
-    local_44 = v0;
-    v0 = *(uint32_t *)((char *)s0 + 108);
-    local_48 = v0;
-
-ispcore_frame_channel_set_fmt0x12c:
-    v0 = *(uint8_t *)((char *)s0 + 72);
-
-    int _bc_v0_25 = v0 == 0;
-    local_18 = v0;
-    if (_bc_v0_25) { goto ispcore_frame_channel_set_fmt0x270; }
-
-    v0 = *(uint32_t *)((char *)s0 + 76);
-    local_1c = v0;
-    v0 = *(uint32_t *)((char *)s0 + 80);
-
-ispcore_frame_channel_set_fmt0x144:
-    local_20 = v0;
-    v0 = *(uint8_t *)((char *)s0 + 52);
-
-    int _bc_v0_28 = v0 == 0;
-    if (_bc_v0_28) { goto ispcore_frame_channel_set_fmt0x280; }
-
-    v0 = *(uint32_t *)((char *)s0 + 60);
-    v0 = *(uint32_t *)((char *)s0 + 56);
-    v0 = *(uint32_t *)((char *)s0 + 64);
-    v0 = *(uint32_t *)((char *)s0 + 68);
-
-ispcore_frame_channel_set_fmt0x170:
+unused_target_03:
+unused_target_04:
     ;
-    v0 = *(uint32_t *)((char *)s3 + 116);
-    v0 = v0 < 3;
-
-    s1 = 0;
-    if (v0 == 0) { goto ispcore_frame_channel_set_fmt0x1b8; }
+    ret = 0;
+    if (*(uint32_t *)(channel + 116) >= 3)
+        goto out;
 
     t41_note(
            "t41: core set-fmt attr channel=%u attr=%p\n",
-           *(uint32_t *)((char *)(s3) + 120), &local_18);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_channel_main_attr_set)(*(uint32_t *)((char *)(s3) + 120), &local_18);
+           *(uint32_t *)(channel + 120), &attr_word0);
+    res = tisp_channel_main_attr_set(*(uint32_t *)(channel + 120), (uintptr_t)&attr_word0);
     t41_note(
            "t41: core set-fmt attr done ret=%ld\n",
-           (long)(uintptr_t)v0);
+           (long)res);
 
-    s1 = v0;
-    if (v0 != 0) { goto ispcore_frame_channel_set_fmt0x298; }
-
-    t41_note(
-           "t41: core set-fmt copy channel=%p data=%p\n",
-           (void *)s3, (void *)s0);
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)s3, (void *)(uintptr_t)s0, 116);
-    t41_note(
-           "t41: core set-fmt copy done\n");
-
-ispcore_frame_channel_set_fmt0x1b8:
-
-    v0 = s1;
-
+    if (res != 0) {
+        ({ __asm__ volatile("" : : "r"((uintptr_t)(&LC26)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_186, t41_pf_185, 2623, t41_pf_185, 2623); });
+    } else {
+        t41_note(
+               "t41: core set-fmt copy channel=%p data=%p\n",
+               (void *)channel, (void *)fmt);
+        memcpy((void *)channel, (void *)fmt, 116);
+        t41_note(
+               "t41: core set-fmt copy done\n");
+    }
+unused_target_05:
+unused_target_06:
+unused_target_07:
+unused_target_08:
+unused_target_09:
+out:
     t41_note(
            "t41: core set-fmt exit ret=%ld\n",
-           (long)(uintptr_t)v0);
-    return (int64_t)v0;
-
-ispcore_frame_channel_set_fmt0x1dc:
-    v0 = 2;
-
-    int _bc_v1_39 = v1 == v0;
-    v0 = local_4c;
-    if (_bc_v1_39) { goto ispcore_frame_channel_set_fmt0x238; }
-
-    v0 = 3;
-
-    int _bc_v1_41 = v1 != v0;
-    v0 = local_4c;
-    if (_bc_v1_41) { goto ispcore_frame_channel_set_fmt0xb4; }
-
-    v1 = 1;
-    v0 = ((uintptr_t)v0 & ~(0x1 << 2)) | (((uintptr_t)v1 & 0x1) << 2);
-    v0 = ((uintptr_t)v0 & ~(0x1 << 3)) | (((uintptr_t)v1 & 0x1) << 3);
-
-    goto ispcore_frame_channel_set_fmt0x22c;
-
-ispcore_frame_channel_set_fmt0x208:
-    v1 = 1;
-    v0 = ((uintptr_t)v0 & ~(0x1 << 2)) | (((uintptr_t)v1 & 0x1) << 2);
-    v0 = ((uintptr_t)v0 & ~(0x1 << 3)) | (((uintptr_t)v1 & 0x1) << 3);
-
-ispcore_frame_channel_set_fmt0x214:
-    goto ispcore_frame_channel_set_fmt0x248;
-
-ispcore_frame_channel_set_fmt0x21c:
-    v0 = local_4c;
-
-ispcore_frame_channel_set_fmt0x22c:
-    v0 = ((uintptr_t)v0 & ~(0x1 << 7)) | (((uintptr_t)v1 & 0x1) << 7);
-
-ispcore_frame_channel_set_fmt0x230:
-    local_4c = v0;
-    goto ispcore_frame_channel_set_fmt0xb4;
-
-ispcore_frame_channel_set_fmt0x238:
-    v1 = 1;
-    v0 = ((uintptr_t)v0 & ~(0x1 << 2)) | (((uintptr_t)v1 & 0x1) << 2);
-    v0 = ((uintptr_t)v0 & ~(0x1 << 3)) | (((uintptr_t)v1 & 0x1) << 3);
-    v0 = ((uintptr_t)v0 & ~(0x1 << 6)) | (((uintptr_t)v1 & 0x1) << 6);
-
-ispcore_frame_channel_set_fmt0x248:
-    goto ispcore_frame_channel_set_fmt0x230;
-
-ispcore_frame_channel_set_fmt0x250:
-    v0 = ((uintptr_t)v0 & ~(0x1 << 2)) | ((0 & 0x1) << 2);
-
-    goto ispcore_frame_channel_set_fmt0x214;
-
-ispcore_frame_channel_set_fmt0x25c:
-    ;
-    local_44 = s4;
-
-    goto ispcore_frame_channel_set_fmt0x12c;
-
-ispcore_frame_channel_set_fmt0x270:
-    v0 = local_44;
-    local_1c = v0;
-
-    v0 = local_48;
-    goto ispcore_frame_channel_set_fmt0x144;
-
-ispcore_frame_channel_set_fmt0x280:
-    v0 = local_1c;
-
-    v0 = local_20;
-    goto ispcore_frame_channel_set_fmt0x170;
-
-ispcore_frame_channel_set_fmt0x298:
-    ;
-    local_10 = (uint32_t *)&__pow2_lut;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC26)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_pf_186, t41_pf_185, 2623, t41_pf_185, 2623); });
-
-    s1 = 0;
-    goto ispcore_frame_channel_set_fmt0x1b8;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+           (long)ret);
+unused_target_10:
+unused_target_11:
+unused_target_12:
+unused_target_13:
+unused_target_14:
+unused_target_15:
+unused_target_16:
+    return ret;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000070e98 origin=fragment_seed original=ispcore_set_clk_parent.isra.4 */
