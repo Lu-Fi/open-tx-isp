@@ -16,10 +16,13 @@ Emulators, state layout and dump format: oracle_t41_vae_direct_1480.py / oracle_
    BV mix, grids below 15 x 15, zero divisors), BASE_O against NEW_O: return value, AE blocks and every module
    object must be equal after every frame.  Prints the instructions per frame and, per rewritten function, how many
    instructions of its BASE_O body the frames executed (coverage of the comparison).
-3. --meter N: tisp_ae_weight_mean alone, N random statistics frames per state variant, in the vendor module (stock
-   function with its own callees tisp_ae_fliker_detect / tisp_ae_get_bv), BASE_O and NEW_O: the five output words
-   (mean, two band ratios, two ROI means), y_arr and the AE state / cache blocks must be equal in all three
+3. --meter N: tisp_ae_weight_mean with its callees tisp_ae_fliker_detect / tisp_ae_get_bv, N statistics frames per
+   state variant (12 frames of a still scene, 12 random, ...; AE blocks and flicker history carried from frame to
+   frame), in the vendor module, BASE_O and NEW_O: the five output words (mean, two band ratios, two ROI means),
+   y_arr, the AE state / cache blocks, the flicker history fliker_info and ae_ceguang must be equal in all three
    (variants that divide by zero: BASE_O and NEW_O only).
+4. --flick N: tisp_ae_fliker_detect alone, N windows of 10 frames with noise of changing amplitude, vendor / BASE_O /
+   NEW_O: flicker history and AE cache equal after every frame; the window levels must differ and the decision change.
 Exit 1 on any difference or when a function named in --list has a body in BASE_O that no test executed.
 """
 import argparse, os, random, struct, sys
@@ -29,6 +32,18 @@ import oracle_t41_ae_tune as AT
 from unicorn import UC_HOOK_CODE
 
 K0 = D.K0
+
+
+def div64_32(em):
+    """kernel __div64_32(u64 *n, u32 base): *n /= base, returns the remainder (do_div)"""
+    from unicorn.mips_const import UC_MIPS_REG_A0, UC_MIPS_REG_A1
+    p = em.get_reg(UC_MIPS_REG_A0); b = em.get_reg(UC_MIPS_REG_A1)
+    n = struct.unpack('<Q', em.read(p, 8))[0]
+    if not b: return 0
+    em.write(p, struct.pack('<Q', n // b)); return n % b
+
+
+D.HLE['__div64_32'] = div64_32
 CSP = K0 | (D.SP_PHYS + 0x8000)
 M32 = 0xffffffff
 EDGE = [0, 1, 2, 3, 0x7fff, 0x8000, 0xffff, 0x10000, 0x7fffffff, 0x80000000, 0xfffffffe, M32]
@@ -56,7 +71,8 @@ def lohi(x): return [x & M32, x >> 32]
 def g_m2_32(r): return [r.choice([0, 1, 5, 10, 16, 31, r.randrange(32), r.randrange(40)]), r32(r), r32(r)], []
 def g_m3_32(r): return [r.randrange(32), r32(r), r32(r), r32(r)], []
 def g_d_32(r): return [r.choice([0, 1, 10, 16, 31, r.randrange(40)]), r32(r), r.choice([0, r32(r), r32(r), r32(r)])], []
-def div0(name, regs, stack): return name == 'fix_point_div_32' and regs[2] == 0   # divu by 0: UNPREDICTABLE on the CPU, no trap
+def div0(name, regs, stack):      # divu / __div64_32 by 0: UNPREDICTABLE on the CPU, no trap
+    return (name == 'fix_point_div_32' and regs[2] == 0) or (name == 'tisp_ae_lib_div_64' and regs[2] == 0)
 def g_m2(r): return [r.choice([0, 1, 16, 32, 63, r.randrange(64)]), 0] + lohi(r64(r)), lohi(r64(r))
 def g_m3(r): return [r.randrange(64), 0] + lohi(r64(r)), lohi(r64(r)) + lohi(r64(r))
 def g_d(r): return [r.choice([0, 1, 16, 32, 63, r.randrange(70)]), 0] + lohi(r64(r)), lohi(r.choice([0, r64(r), r64(r), r64(r)]))
@@ -65,10 +81,16 @@ def g_itp(r): return [r32(r), r32(r), r.choice([r.randrange(4097), r32(r)])], []
 def g_max(r): return lohi(r64(r)) + lohi(r64(r)), []
 def g_l2i(r): return [r32(r), r.choice([0, 1, 8, 14, 16, r.randrange(20)]), r.choice([0, 5, 15, r.randrange(16), r.randrange(32)])], []
 def g_l2f(r): return [r32(r), r.randrange(32), r.choice([0, 8, 14, r.randrange(20)])], []
+def g_ld64(r): return lohi(r64(r)) + lohi(r.choice([0, r32(r), r32(r), r64(r), r64(r) & ~M32])), []
+def g_exp2(r): return [r32(r), r.choice([0, 5, 6, 16, r.randrange(32)]), r.choice([0, 16, 30, r.randrange(32)])], []
+def g_l2i64(r): return lohi(r64(r)) + [r.choice([0, 1, 8, 16, r.randrange(20)]), r.choice([0, 5, 15, r.randrange(16), r.randrange(32)])], []
+def g_l2f64(r): return lohi(r64(r)) + [r.randrange(32), r.choice([0, 8, 16, r.randrange(20)])], []
 LEAF = {'fix_point_mult2_32': (g_m2_32, 0), 'fix_point_mult3_32': (g_m3_32, 0), 'fix_point_div_32': (g_d_32, 0),
         'fix_point_mult2': (g_m2, 1), 'fix_point_mult3': (g_m3, 1), 'fix_point_div': (g_d, 1), 'fix_point_div_64': (g_d, 1),
         'tisp_round_int64': (g_rnd, 1), 'tisp_clm_itp': (g_itp, 0), 'tisp_max': (g_max, 1),
-        'tisp_log2_int_to_fixed': (g_l2i, 0), 'tisp_log2_fixed_to_fixed': (g_l2f, 0)}
+        'tisp_log2_int_to_fixed': (g_l2i, 0), 'tisp_log2_fixed_to_fixed': (g_l2f, 0),
+        'fix_point_mult2_64': (g_m2, 1), 'fix_point_mult3_64': (g_m3, 1), 'tisp_ae_lib_div_64': (g_ld64, 1),
+        'tisp_math_exp2': (g_exp2, 0), 'tisp_log2_int_to_fixed_64': (g_l2i64, 0), 'tisp_log2_fixed_to_fixed_64': (g_l2f64, 0)}
 
 
 class Cover:
@@ -101,6 +123,18 @@ def part_leaf(a, ve, eo, eb, names):
         for e in (eo, eb): e.regs.clear(); our_leaf(e, 'system_reg_set_ae_trig', [], []); w.append(list(e.regs))
         ok = w[0] == w[1] == [(0x19000, 1)]; bad += not ok
         print('leaf system_reg_set_ae_trig     register write %s %s' % (w[0], '== before' if ok else '!= before %s' % w[1]))
+    if 'tisp_ae_sort_H2L' in names:        # sorts 15 values in place and permutes 15 indices with them
+        rnd = random.Random(539); n = d = 0
+        for i in range(a.leaf):
+            vals = [rnd.choice([0, 1, M32, 0x80000000, 2000, (-2000) & M32, r32(rnd), rnd.randrange(-2000, 2001) & M32]) for _ in range(15)]
+            buf = struct.pack('<30I', *(vals + list(range(15)))); res = []
+            for e, base, fn in ((ve, AT.LOW + 0x8000, None), (eo, K0 | (D.LOW_PHYS + 0x8000), 1), (eb, K0 | (D.LOW_PHYS + 0x8000), 1)):
+                e.write(base, buf)
+                if fn: e.kcall('vae_tisp_ae_sort_H2L', base, base + 60, 0, 0, CSP)
+                else: e.call('tisp_ae_sort_H2L', base, base + 60)
+                res.append(e.read(base, 120))
+            n += 1; d += not (res[0] == res[1] == res[2])
+        print('leaf tisp_ae_sort_H2L           %d arrays, %d differ (vendor / before / new)' % (n, d)); bad += d
     for name in names:
         if name not in LEAF: continue
         gen, wide = LEAF[name]; rnd = random.Random(539); n = traps = 0; iv = io = ib = 0
@@ -113,7 +147,11 @@ def part_leaf(a, ve, eo, eb, names):
                 bad += 1
                 if bad <= 8: print('leaf %s%s: new %s base %s' % (name, [hex(x) for x in regs + stack], o, b))
                 continue
-            if r.stop or div0(name, regs, stack): traps += 1; continue   # vendor undefined (divide by zero): ours gives 0 + guard note
+            if div0(name, regs, stack): traps += 1; continue   # vendor undefined (divide by zero): ours gives 0 + guard note
+            if r.stop:
+                bad += 1
+                if bad <= 8: print('leaf %s%s: vendor stop %s' % (name, [hex(x) for x in regs + stack], r.stop))
+                continue
             n += 1; iv += r.insns; io += o[2]; ib += b[2]
             if key(r.v0, r.v1) != key(o[0], o[1]):
                 bad += 1
@@ -167,47 +205,117 @@ def vend_state(ve, pre):
 METER_VARIANTS = ('camera', 'comp', 'comp-knee255', 'comp-den0', 'bvmix', 'grid9x7', 'grid1x1', 'grid0', 'pos0')
 
 
+def zones_frame(rnd, base, i, pix=None):
+    """zone sums / counts of frame i: 12 frames of a still scene (small noise on the sums), then 12 random frames.
+    pix (pixels per zone; long 'camera' sequence): frames 0..79 flicker (every zone mean alternates by 1, flicker
+    level 256), 80..139 still exactly (level 0), then as above: the level history fills, agrees and the decision
+    goes on and off again."""
+    w = list(struct.unpack('<1125I', base))
+    if pix and i < 140:
+        if i < 80 and i % 2:
+            for k in range(225): w[k] += pix[k]
+        return struct.pack('<1125I', *w)
+    if (i // 12) % 2: return rnd_zones(rnd, 1 + i % 2)
+    for k in range(675): w[k] = max(0, w[k] + rnd.randrange(-40, 41))
+    return struct.pack('<1125I', *w)
+
+
 def part_meter(a, ve, eo, eb):
     pre = next(p for p, q in AT.recs(a.dumps[0]) if AT.hdr(p)[0] == 0x39353241)
-    bad = n = 0; ins = {'vendor': 0, 'new': 0, 'base': 0}
+    bad = n = 0; ins = {'vendor': 0, 'new': 0, 'base': 0}; flick = set()
     for vname, pokes in VARIANTS:
         if vname not in METER_VARIANTS: continue
-        rnd = random.Random(1539)
-        for i in range(a.meter):
-            zones = rnd_zones(rnd, 1 + i % 2)
+        rnd = random.Random(1539); base = rnd_zones(rnd, 1); skip_vendor = vname in ('comp-den0', 'grid0')   # divide by zero
+        frames = []; pix = None; nfr = a.meter
+        if vname == 'camera' and a.meter >= 24:
+            st = AT.blk(pre, 'st'); zh = struct.unpack_from('<15H', st, 0x21fc); zw = struct.unpack_from('<15H', st, 0x221a)
+            pix = [zh[k // 15] * zw[k % 15] for k in range(225)]; nfr = 150
+            base = struct.pack('<1125I', *([p * rnd.randrange(20, 200) for p in pix] + [0] * 450 + [p // 5 for p in pix] * 2))
+        for i in range(nfr):
             hist = b''.join(struct.pack('<I', rnd.randrange(0, 1 << rnd.randrange(1, 20))) for _ in range(256))
             gain, hgain = (1, 1) if rnd.randrange(3) == 0 else (rnd.randrange(1, 64), rnd.randrange(1, 64))
-            res = {}
-            for tag, e in (('vendor', ve), ('new', eo), ('base', eb)):
+            frames.append((zones_frame(rnd, base, i, pix), hist, gain, hgain))
+        res = {}
+        for tag, e in (('vendor', ve), ('new', eo), ('base', eb)):
+            if tag == 'vendor':
+                h, bl = vend_state(e, pre); L = AT.LAY; y_sym = 'y_arr'; fi = AT.LOW + 0x10000; ceg = 'ae_ceguang'
+            else:
+                h, bl = D.load_state(e, pre); L = D.LAY0; y_sym = 'y_arr_storage'; fi = K0 | (D.LOW_PHYS + D.FLK_INFO); ceg = 'vae_ae_ceguang'
+            for blk, off, fmt, val in pokes:
+                e.write(L[blk] + off, struct.pack(fmt, *(val if isinstance(val, tuple) else (val,))))
+            e.write(e.addr(ceg), b'\0' * 320); out = []
+            for zones, hist, gain, hgain in frames:     # the state (AE blocks, flicker history) is carried from frame to frame
+                e.write(L['st'], hist); e.write(L['st'] + 0x800, zones)
+                o = L['a2'] + 0x20; e.write(L['a2'], b'\xee' * 0x30)
                 if tag == 'vendor':
-                    h, bl = vend_state(e, pre); L = AT.LAY; y_sym = 'y_arr'
-                else:
-                    h, bl = D.load_state(e, pre); L = D.LAY0; y_sym = 'y_arr_storage'
-                for blk, off, fmt, val in pokes:
-                    e.write(L[blk] + off, struct.pack(fmt, *(val if isinstance(val, tuple) else (val,))))
-                e.write(L['st'], hist); e.write(L['st'] + 0x800, zones); e.write(e.addr(y_sym), b'\0' * 900)
-                out = L['a2'] + 0x20; e.write(L['a2'], b'\xee' * 0x30)
-                if tag == 'vendor':
-                    r = e.call('tisp_ae_weight_mean', h[3], out, L['a2'], gain, stack_args=(hgain, L['a3']))
+                    r = e.call('tisp_ae_weight_mean', h[3], o, L['a2'], gain, stack_args=(hgain, L['a3']))
                     stop, k = r.stop, r.insns
                 else:
                     e.write(CSP + 16, struct.pack('<2I', hgain, L['a3']))
-                    _, _, k, stop = e.kcall('vae_tisp_ae_weight_mean', h[3], out, L['a2'], gain, CSP)
-                if stop: print('meter %s %s: stop %s' % (vname, tag, stop)); res[tag] = None; continue
+                    _, _, k, stop = e.kcall('vae_tisp_ae_weight_mean', h[3], o, L['a2'], gain, CSP)
+                if stop: print('meter %s %s: stop %s' % (vname, tag, stop)); out.append(None); break
                 ins[tag] += k
-                res[tag] = (e.read(out, 4), e.read(L['a2'], 16), e.read(e.addr(y_sym), 900), e.read(L['st'], 9752), e.read(L['cache'], 1672))
-            n += 1
-            for other in ('base', 'vendor'):
-                if vname in ('comp-den0', 'grid0') and other == 'vendor': continue     # divide by zero: UNPREDICTABLE in the vendor
-                if res['new'] is None or res[other] is None or res['new'] != res[other]:
+                out.append((e.read(o, 4), e.read(L['a2'], 16), e.read(e.addr(y_sym), 900), e.read(L['st'], 9752), e.read(L['cache'], 1672),
+                            e.read(fi, 10864), e.read(e.addr(ceg), 192)))
+            res[tag] = out
+        n += nfr
+        NAMES = ('mean', 'ratios/roi', 'y_arr', 'state', 'cache', 'fliker_info', 'ae_ceguang')
+        for other in ('base', 'vendor'):
+            if skip_vendor and other == 'vendor': continue
+            for i in range(nfr):
+                x = res['new'][i] if i < len(res['new']) else None; y = res[other][i] if i < len(res[other]) else None
+                if x is None or y is None or x != y:
                     bad += 1
                     if bad <= 6:
-                        d = [k for k in range(5) if res['new'] and res[other] and res['new'][k] != res[other][k]]
-                        print('meter %s frame %d: new != %s in %s (0 mean, 1 ratios/roi, 2 y_arr, 3 state, 4 cache) %s' % (
-                            vname, i, other, d, [(res['new'][k][:16].hex(), res[other][k][:16].hex()) for k in d if k < 2]))
-    print('meter: tisp_ae_weight_mean %d frames, %d differences vs vendor / before; insns/call vendor %d, before %d, after %d' % (
-        n, bad, ins['vendor'] // max(n, 1), ins['base'] // max(n, 1), ins['new'] // max(n, 1)))
+                        d = [k for k in range(7) if x and y and x[k] != y[k]]
+                        print('meter %s frame %d: new != %s in %s %s' % (vname, i, other, [NAMES[k] for k in d], [(x[k][:16].hex(), y[k][:16].hex()) for k in d if k < 2]))
+                    break
+        for o in res['new']:
+            if o: flick.add(struct.unpack_from('<2i', o[5], 0xa8d * 4))
+    lv = sorted(flick)
+    print('meter: tisp_ae_weight_mean %d frames (state carried), %d differences vs vendor / before; insns/call vendor %d, before %d, after %d; '
+          'flicker (level, decision) seen: %d different, %s .. %s' % (n, bad, ins['vendor'] // max(n, 1), ins['base'] // max(n, 1), ins['new'] // max(n, 1),
+                                                                      len(lv), lv[0], lv[-1]))
     return bad
+
+
+def part_flick(a, ve, eo, eb):
+    """tisp_ae_fliker_detect alone: N windows of 10 frames, zone luma = a fixed picture + noise of an amplitude that
+    stays for 1..7 windows (0 = still .. 5000 = clamped differences), so the levels differ from window to window, the
+    history agrees and disagrees and the decision changes"""
+    pre = next(p for p, q in AT.recs(a.dumps[0]) if AT.hdr(p)[0] == 0x39353241)
+    rnd = random.Random(2539); pic = [rnd.randrange(16 * 20, 16 * 200) for _ in range(225)]; frames = []; amp = 0; left = 0
+    for w in range(a.flick):
+        if not left: amp = rnd.choice([0, 1, 2, 3, 5, 8, 13, 20, 40, 100, 700, 5000]); left = rnd.randrange(1, 8)
+        left -= 1
+        for k in range(10): frames.append(struct.pack('<225I', *[max(0, p + rnd.randrange(-amp, amp + 1)) for p in pic]))
+    res = {}; ins = {}
+    for tag, e in (('vendor', ve), ('new', eo), ('base', eb)):
+        if tag == 'vendor':
+            h, bl = vend_state(e, pre); L = AT.LAY; fi = AT.LOW + 0x10000; yb = AT.LOW + 0x9000
+        else:
+            h, bl = D.load_state(e, pre); L = D.LAY0; fi = K0 | (D.LOW_PHYS + D.FLK_INFO); yb = K0 | (D.LOW_PHYS + 0x9000)
+        out = []; tot = 0
+        for y in frames:
+            e.write(yb, y)
+            if tag == 'vendor':
+                r = e.call('tisp_ae_fliker_detect', h[3], yb); stop, k = r.stop, r.insns
+            else:
+                _, _, k, stop = e.kcall('vae_tisp_ae_fliker_detect', h[3], yb, 0, 0, CSP)
+            if stop: print('flick %s: stop %s' % (tag, stop)); break
+            tot += k; out.append((e.read(fi, 10864), e.read(L['cache'], 1672)))
+        res[tag] = out; ins[tag] = tot
+    bad = 0
+    for other in ('base', 'vendor'):
+        for i in range(len(frames)):
+            if i >= len(res['new']) or i >= len(res[other]) or res['new'][i] != res[other][i]:
+                bad += 1; print('flick frame %d (window %d): new != %s' % (i, i // 10, other)); break
+    seen = {struct.unpack_from('<i', o[0], 0xa8f * 4)[0] for o in res['new']}; dec = {struct.unpack_from('<i', o[0], 0xa8e * 4)[0] for o in res['new']}
+    lv = {struct.unpack_from('<i', o[0], 0xa8d * 4)[0] for o in res['new']}
+    print('flick: tisp_ae_fliker_detect %d windows, %d differences vs vendor / before; %d different window levels, %d different '
+          'accepted levels, decisions %s; insns/frame vendor %d, before %d, after %d' % (
+              a.flick, bad, len(seen), len(lv), sorted(dec), ins['vendor'] // len(frames), ins['base'] // len(frames), ins['new'] // len(frames)))
+    return bad + (len(seen) < min(a.flick, 20) // 2) + (len(dec) < 2 and a.flick >= 60)
 
 
 def part_chain(a, eo, eb, names):
@@ -246,16 +354,19 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('ko'); ap.add_argument('new'); ap.add_argument('--base', required=True)
     ap.add_argument('--dumps', nargs='*', default=[]); ap.add_argument('--chain', type=int, default=0)
     ap.add_argument('--leaf', type=int, default=0); ap.add_argument('--meter', type=int, default=0)
+    ap.add_argument('--flick', type=int, default=0)
     ap.add_argument('--list', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 't41_vae', 'c_functions.txt'))
     a = ap.parse_args()
     names = [l.strip() for l in open(a.list) if l.strip() and not l.startswith('#')]
     eo = D.ours(a.new); eb = D.ours(a.base)
     rc = 0; tested = set()
     if a.leaf:
-        ve = AT.Vend(a.ko).e
-        rc |= bool(part_leaf(a, ve, eo, eb, names)); tested |= (set(LEAF) | {'system_reg_set_ae_trig'}) & set(names)
+        ve = AT.Vend(a.ko).e; ve.hle['__div64_32'] = div64_32
+        rc |= bool(part_leaf(a, ve, eo, eb, names)); tested |= (set(LEAF) | {'system_reg_set_ae_trig', 'tisp_ae_sort_H2L'}) & set(names)
     if a.meter:
-        rc |= bool(part_meter(a, AT.Vend(a.ko).e, eo, eb)); tested.add('tisp_ae_weight_mean')
+        rc |= bool(part_meter(a, AT.Vend(a.ko).e, eo, eb)); tested |= {'tisp_ae_weight_mean', 'tisp_ae_fliker_detect', 'tisp_ae_get_bv'}
+    if a.flick:
+        rc |= bool(part_flick(a, AT.Vend(a.ko).e, eo, eb)); tested |= {'tisp_ae_fliker_detect', 'tisp_ae_sort_H2L'}
     if a.chain:
         bad, cov = part_chain(a, eo, eb, names); rc |= bool(bad)
         for n, (hit, total) in cov.report().items():

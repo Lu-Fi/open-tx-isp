@@ -52,12 +52,17 @@ struct t41_vae_state {
 	u8 rsv_2164[0x21fc - 0x2164];
 	u16 zone_h[T41_AE_ZONES];				/* 0x21fc: zone height in pixels, per row */
 	u16 zone_w[T41_AE_ZONES];				/* 0x221a: zone width in pixels, per column */
-	u8 rsv_2238[9752 - 0x2238];
+	u8 rsv_2238[0x2436 - 0x2238];
+	u16 metered_luma;					/* 0x2436: mean luma tisp_ae_tune worked on */
+	u8 rsv_2438[0x2614 - 0x2438];
+	u32 bv;							/* 0x2614: brightness value, 16.16 log2 */
 };
 
 /* AE working values: ae_cache[ch], 1672 bytes. */
 struct t41_vae_cache {
-	u8 rsv_000[0x504];
+	u8 rsv_000[0x240];
+	u32 expo[4];		/* 0x240: exposure factors; [0] << 10, [1] and [3] multiply to the current EV */
+	u8 rsv_250[0x504 - 0x250];
 	u32 bv_div;		/* 0x504 */
 	u32 rsv_508;
 	u8 rsv_50c;
@@ -67,7 +72,47 @@ struct t41_vae_cache {
 	u32 bv_mean;		/* 0x5f4 */
 	u32 mix_w_zone;		/* 0x5f8 */
 	u32 mix_w_bv;		/* 0x5fc */
-	u8 rsv_600[1672 - 0x600];
+	u8 rsv_600[0x67c - 0x600];
+	u32 flicker;		/* 0x67c: decision of the flicker detector */
+	u8 rsv_680[1672 - 0x680];
+};
+
+/* BV reference table: ae_info[ch] word 2, 452 bytes. */
+struct t41_vae_bv_ref {
+	u8 rsv_000[0x40];
+	u32 ev[16];		/* 0x40: exposure value of the reference point */
+	u32 lux[16];		/* 0x80: its brightness, BV base = log2(lux * 64 / 68) + 24 */
+	u32 luma[16];		/* 0xc0: its metered luma */
+	u8 rsv_100[452 - 0x100];
+};
+
+/* one entry of ae_ceguang (metering points derived from the BV reference table) */
+struct t41_vae_meter_point {
+	u32 ev;
+	u32 bv_base;		/* 16.16 */
+	u32 luma;
+};
+
+/* flicker detector history: fliker_info, 10864 bytes */
+#define T41_AE_NZONES	(T41_AE_ZONES * T41_AE_ZONES)
+struct t41_vae_fliker {
+	s32 frame;			/* 1..10; frame % 10 == 0 restarts the window */
+	s32 prev[T41_AE_NZONES];	/* zone luma (x16) of the frame before */
+	s32 cur[T41_AE_NZONES];
+	s32 rsv[T41_AE_NZONES];
+	s32 diff[9][T41_AE_NZONES];	/* frame-to-frame differences of one window, clamped to +-2000 */
+	s32 level;			/* flicker level the decision uses */
+	s32 flicker;			/* decision, copied to the AE cache */
+	s32 history[10];		/* levels of the last windows, newest first */
+	s32 vote[3];
+};
+
+/* flicker detector constants: fliker_para */
+struct t41_vae_fliker_para {
+	s32 level_thr;		/* level >= this: flicker */
+	s32 stable_tol;		/* history counts as stable within this */
+	s32 strong_zones;	/* strongest zones of a row that are averaged */
+	s32 history_len;
 };
 
 #define T41AE_AT(type, field, off) _Static_assert(offsetof(struct type, field) == (off), #type "." #field)
@@ -77,9 +122,12 @@ T41AE_AT(t41_vae_bank, band_gain, 0x7b4); T41AE_AT(t41_vae_bank, gain_den, 0x7b8
 T41AE_AT(t41_vae_state, zone_sum, 0x800); T41AE_AT(t41_vae_state, zone_cnt, 0x128c); T41AE_AT(t41_vae_state, bv_sum, 0x1d18);
 T41AE_AT(t41_vae_state, zone_mean, 0x1de0); T41AE_AT(t41_vae_state, zone_h, 0x21fc); T41AE_AT(t41_vae_state, zone_w, 0x221a);
 T41AE_AT(t41_vae_cache, bv_div, 0x504); T41AE_AT(t41_vae_cache, bv_mix_en, 0x50d); T41AE_AT(t41_vae_cache, zone_mean, 0x5f0);
-T41AE_AT(t41_vae_cache, mix_w_bv, 0x5fc);
+T41AE_AT(t41_vae_cache, mix_w_bv, 0x5fc); T41AE_AT(t41_vae_cache, expo, 0x240); T41AE_AT(t41_vae_cache, flicker, 0x67c);
+T41AE_AT(t41_vae_state, metered_luma, 0x2436); T41AE_AT(t41_vae_state, bv, 0x2614); T41AE_AT(t41_vae_bv_ref, luma, 0xc0);
+T41AE_AT(t41_vae_fliker, level, 0xa8d * 4); T41AE_AT(t41_vae_fliker, vote, 0xa99 * 4);
 _Static_assert(sizeof(struct t41_vae_bank) == 2320 && sizeof(struct t41_vae_state) == 9752 && sizeof(struct t41_vae_cache) == 1672,
 	       "T41 AE block sizes");
+_Static_assert(sizeof(struct t41_vae_bv_ref) == 452 && sizeof(struct t41_vae_fliker) == 10864, "T41 AE block sizes 2");
 
 /* ae_info[ch] points at three words: bank, state, third block */
 static inline struct t41_vae_bank *t41ae_bank(u32 ch)
@@ -89,6 +137,10 @@ static inline struct t41_vae_bank *t41ae_bank(u32 ch)
 static inline struct t41_vae_state *t41ae_state(u32 ch)
 {
 	return (struct t41_vae_state *)(uintptr_t)((u32 *)(uintptr_t)ae_info[ch])[1];
+}
+static inline struct t41_vae_bv_ref *t41ae_bv_ref(u32 ch)
+{
+	return (struct t41_vae_bv_ref *)(uintptr_t)((u32 *)(uintptr_t)ae_info[ch])[2];
 }
 static inline struct t41_vae_cache *t41ae_cache(u32 ch)
 {
@@ -254,6 +306,282 @@ static u32 t41ae_reg_set_ae_trig(void)
 	return (u32)system_reg_write(0x19000, 1);
 }
 
+/* x / y, signed; y == 0 (or INT_MIN / -1) gives 0 and one guard note */
+static inline s32 t41ae_sdiv(s32 x, s32 y, u32 site)
+{
+	return (s32)(u32)vae_divs((u32)x, (u32)y, site);
+}
+
+/* 64-bit a * b with pos fraction bits (vendor fix_point_mult2_64): like fix_point_mult2, but pos == 0 keeps the
+ * full mask (every partial product counts) */
+static u64 t41ae_fix_mult2_64(u32 pos, u64 a, u64 b)
+{
+	u32 sh = pos & 63;
+	u64 mask = ~0ULL >> ((64 - pos) & 63);
+	u64 ah = a >> sh, bh = b >> sh;
+	u64 al = a & mask, bl = b & mask;
+
+	return ((ah * bh) << sh) + ah * bl + al * bh + ((al * bl) >> sh);
+}
+
+/* vendor fix_point_mult3_64 */
+static u64 t41ae_fix_mult3_64(u32 pos, u64 a, u64 b, u64 c)
+{
+	return t41ae_fix_mult2_64(pos, t41ae_fix_mult2_64(pos, a, b), c);
+}
+
+/* a / low word of b (vendor tisp_ae_lib_div_64); b == 0 gives 0 */
+static u64 t41ae_lib_div_64(u64 a, u64 b)
+{
+	u32 den = (u32)b;
+
+	if (!b)
+		return 0;
+	if (!(a >> 32))
+		return t41ae_udiv((u32)a, den, 0x18990);
+	if (unlikely(!den)) {
+		vae_fault_note(0, 3);
+		return a;
+	}
+	do_div(a, den);
+	return a;
+}
+
+/* 2^val scaled to out_shift bits, val with frac_bits fraction bits (vendor tisp_math_exp2): table of 2^(i/32)
+ * in 2.30 fixed point, linear between entries */
+static u32 t41ae_math_exp2(u32 val, u32 frac_bits, u32 out_shift)
+{
+	const u32 *pow2 = (const u32 *)(const void *)(vae_rodata + 6216);
+	u32 frac = val & ((1U << (frac_bits & 31)) - 1);
+	u32 down = 30 - out_shift - (val >> (frac_bits & 31));
+	u32 r;
+
+	if (frac_bits < 6) {
+		r = pow2[frac << ((5 - frac_bits) & 31)];
+	} else {
+		u32 sub_bits = frac_bits - 5;
+		u32 i = frac >> (sub_bits & 31);
+		u32 sub = frac & ((1U << (sub_bits & 31)) - 1);
+
+		r = pow2[i] + (u32)(((u64)(pow2[i + 1] - pow2[i]) * sub) >> (sub_bits & 63));
+	}
+	return r >> (down & 31);
+}
+
+/* 64-bit variant of t41ae_log2_int_to_fixed (vendor tisp_log2_int_to_fixed_64) */
+static u32 t41ae_log2_int_to_fixed_64(u64 val, s32 prec, u32 out_shift)
+{
+	u64 x, sq, frac = 0;
+	s32 msb, i;
+
+	if (!val)
+		return 0;
+	msb = 63 - __builtin_clzll(val);
+	if (msb < 16)
+		x = val << ((15 - msb) & 63);
+	else
+		x = val >> ((msb - 15) & 63);
+	for (i = 0; i < prec; i++) {
+		sq = x * x;
+		frac <<= 1;
+		if ((sq & 0x80000000U) || (sq >> 32)) {
+			frac++;
+			x = sq >> 16;
+		} else {
+			x = sq >> 15;
+		}
+	}
+	frac += (u64)(s64)(s32)((u32)msb << (prec & 31));
+	return (u32)(frac << (out_shift & 63)) | (u32)((u64)((u32)x & 0x7fff) >> ((15 - out_shift) & 63));
+}
+
+/* vendor tisp_log2_fixed_to_fixed_64 */
+static u32 t41ae_log2_fixed_to_fixed_64(u64 val, u32 in_fix, u32 prec)
+{
+	return t41ae_log2_int_to_fixed_64(val, (s32)prec, 0) - (in_fix << (prec & 31));
+}
+
+/* |val[]| sorted from high to low, idx[] permuted with it (vendor tisp_ae_sort_H2L, 15 entries, bubble sort) */
+static void t41ae_sort_h2l(s32 val[T41_AE_ZONES], s32 idx[T41_AE_ZONES])
+{
+	s32 n, i, t;
+
+	for (i = 0; i < T41_AE_ZONES; i++)
+		if (val[i] < 0)
+			val[i] = (s32)(0U - (u32)val[i]);
+	for (n = T41_AE_ZONES - 1; n >= 0; n--) {
+		for (i = 0; i < n; i++) {
+			if (val[i] < val[i + 1]) {
+				t = val[i]; val[i] = val[i + 1]; val[i + 1] = t;
+				t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t;
+			}
+		}
+	}
+}
+
+/* a - b within +-tol */
+static inline bool t41ae_within(s32 a, s32 b, s32 tol)
+{
+	s32 d = (s32)((u32)a - (u32)b);
+
+	return d <= tol && (s32)(0U - (u32)tol) <= d;
+}
+
+/*
+ * Flicker level of a finished window of 9 frame differences (vendor tisp_ae_fliker_detect, second half):
+ * per difference frame and zone row the mean of the strongest zones, then per row the mean square over the 9
+ * frames, then the mean over the rows without the highest and the lowest.
+ */
+static s32 t41ae_fliker_level(const struct t41_vae_fliker *fl, const struct t41_vae_fliker_para *para)
+{
+	enum { SITE = 0x29380 };
+	s32 row_mean[T41_AE_ZONES][9], row_ms[T41_AE_ZONES];
+	s32 val[T41_AE_ZONES], idx[T41_AE_ZONES];
+	s32 n = para->strong_zones, sum, half, max, min;
+	u32 k, row, i, sq;
+	u8 u;
+
+	memset(row_mean, 0, sizeof(row_mean));
+	for (k = 0; k < 9; k++) {
+		for (row = 0; row < T41_AE_ZONES; row++) {
+			const s32 *d = &fl->diff[k][row * T41_AE_ZONES];
+
+			for (i = 0; i < T41_AE_ZONES; i++) {
+				idx[i] = i;
+				val[i] = d[i];
+			}
+			t41ae_sort_h2l(val, idx);
+			sum = 0;
+			for (u = 0; (s32)u < n; u++)
+				sum = (s32)((u32)sum + (u32)d[idx[u]]);
+			half = n / 2;
+			if (sum < 0)
+				half = -half;
+			row_mean[row][k] = t41ae_sdiv((s32)((u32)sum * 16 + (u32)half), n, SITE);
+		}
+	}
+	for (row = 0; row < T41_AE_ZONES; row++) {
+		sq = 0;
+		for (k = 0; k < 9; k++)
+			sq += (u32)row_mean[row][k] * (u32)row_mean[row][k];
+		row_ms[row] = (s32)(sq + 4) / 9;
+	}
+	max = min = row_ms[0];
+	sum = 0;
+	for (row = 0; row < T41_AE_ZONES; row++) {
+		if (max < row_ms[row])
+			max = row_ms[row];
+		if (row_ms[row] < min)
+			min = row_ms[row];
+		sum = (s32)((u32)sum + (u32)row_ms[row]);
+	}
+	return ((s32)((u32)sum - (u32)min - (u32)max) / 256 + 6) / 13;
+}
+
+/*
+ * Flicker detector (vendor tisp_ae_fliker_detect, .text+0x29380): y = zone luma of the frame (15 x 15 words).
+ * Every 10 frames one window: 9 clamped frame differences give a level; the level history is replaced when it
+ * agrees with the history, else shifted; two equal votes in a row change the decision in the AE cache (+0x67c).
+ */
+static void t41ae_fliker_detect(u32 ch, const void *y)
+{
+	struct t41_vae_fliker *fl = (struct t41_vae_fliker *)(uintptr_t)fliker_info;
+	const struct t41_vae_fliker_para *para;
+	s32 history[10], vote[3];
+	s32 phase = fl->frame % 10, level, agree, now, d;
+	u32 i;
+	u8 u;
+
+	memcpy(history, fl->history, sizeof(history));
+	memcpy(vote, fl->vote, sizeof(vote));
+
+	if (phase == 0) {
+		memset(fl, 0, sizeof(*fl));
+		fl = (struct t41_vae_fliker *)(uintptr_t)fliker_info;
+		para = (const struct t41_vae_fliker_para *)(uintptr_t)fliker_para;
+		fl->level = history[para->history_len - 1];
+		memcpy(fl->history, history, sizeof(history));
+		memcpy(fl->vote, vote, sizeof(vote));
+		memcpy(fl->prev, y, sizeof(fl->prev));
+		memcpy(fl->cur, y, sizeof(fl->cur));
+	} else {
+		memcpy(fl->prev, fl->cur, sizeof(fl->prev));
+		memcpy(fl->cur, y, sizeof(fl->cur));
+	}
+	if (phase > 0) {
+		for (i = 0; i < T41_AE_NZONES; i++) {
+			d = (s32)((u32)fl->cur[i] - (u32)fl->prev[i]);
+			fl->diff[phase - 1][i] = d < -2000 ? -2000 : d > 2000 ? 2000 : d;
+		}
+	}
+	if (phase == 9) {
+		para = (const struct t41_vae_fliker_para *)(uintptr_t)fliker_para;
+		level = t41ae_fliker_level(fl, para);
+
+		agree = 0;
+		for (u = 0; (s32)u < para->history_len - 2; u++)
+			if (t41ae_within(history[u + 1], history[u], para->stable_tol))
+				agree++;
+		if (t41ae_within(history[0], level, para->stable_tol))
+			agree++;
+		if (para->history_len - 1 == agree) {
+			for (u = 0; (s32)u < para->history_len; u++)
+				history[u] = level;
+			fl->level = level;
+		} else {
+			for (u = (u8)(para->history_len - 2); u != 0; u--)
+				history[u] = history[u - 1];
+			history[0] = level;
+		}
+		memcpy(fl->history, history, sizeof(history));
+
+		now = !(fl->level < para->level_thr);
+		if (fl->vote[0] == now && fl->vote[1] == fl->vote[0]) {
+			fl->vote[2] = fl->vote[1];
+			fl->flicker = fl->vote[1];
+		} else {
+			fl->flicker = fl->vote[2];
+			fl->vote[1] = fl->vote[0];
+			fl->vote[0] = now;
+		}
+		t41ae_cache(ch)->flicker = (u32)fl->flicker;
+	}
+	fl->frame++;
+}
+
+/*
+ * Brightness value of the scene (vendor tisp_ae_get_bv, .text+0x23ec8), 16.16 log2:
+ * log2(luma) + log2(ev_ref) - log2(luma_ref) - log2(ev) + bv_base of the reference point (first or last of 16).
+ * Refreshes ae_ceguang from the BV reference table on every call.
+ */
+static void t41ae_get_bv(u32 ch)
+{
+	const struct t41_vae_cache *cache = t41ae_cache(ch);
+	struct t41_vae_meter_point *pt = (struct t41_vae_meter_point *)(void *)vae_ae_ceguang;
+	u32 expo0 = cache->expo[0], expo1 = cache->expo[1], expo3 = cache->expo[3];
+	u32 luma = t41ae_state(ch)->metered_luma;
+	u64 ev, ref_ev[16];
+	u32 i, sel, bv;
+
+	for (i = 0; i < 16; i++) {
+		const struct t41_vae_bv_ref *ref = t41ae_bv_ref(ch);
+
+		pt[i].ev = ref->ev[i];
+		pt[i].bv_base = t41ae_log2_fixed_to_fixed(t41ae_fix_div_32(16, ref->lux[i] << 6, 68 << 16), 16, 16) + (24 << 16);
+		pt[i].luma = ref->luma[i];
+	}
+	ev = t41ae_fix_mult3(10, (u64)(expo0 << 10), expo1, expo3);
+	for (i = 0; i < 16; i++)
+		ref_ev[i] = (u64)pt[i].ev << 10;
+	sel = (ref_ev[0] < ev && ev >= ref_ev[15]) ? 15 : 0;
+
+	bv = t41ae_log2_fixed_to_fixed(luma << 16, 16, 16);
+	bv += t41ae_log2_fixed_to_fixed_64(ref_ev[sel] << 6, 16, 16);
+	bv -= t41ae_log2_fixed_to_fixed(pt[sel].luma << 16, 16, 16);
+	bv -= t41ae_log2_fixed_to_fixed_64(ev << 6, 16, 16);
+	t41ae_state(ch)->bv = bv + pt[sel].bv_base;
+}
+
 /* ---- metering ---- */
 
 /*
@@ -307,7 +635,7 @@ static u32 t41ae_weight_mean(u32 ch, u32 band_ratio[2], u32 band_gain, u16 hist_
 		}
 	}
 
-	t41ae_lifted(vae_tisp_ae_fliker_detect, ch, (u32)(uintptr_t)y_arr_storage, 0, 0);
+	t41ae_fliker_detect(ch, y_arr_storage);
 
 	cache = t41ae_cache(ch);
 	mean = t41ae_udiv(num, den, SITE);
@@ -317,7 +645,7 @@ static u32 t41ae_weight_mean(u32 ch, u32 band_ratio[2], u32 band_gain, u16 hist_
 	roi_mean[0] = t41ae_udiv(roi_num, roi_den, SITE);
 	roi_mean[1] = t41ae_udiv(inv_num, inv_den, SITE);
 
-	t41ae_lifted(vae_tisp_ae_get_bv, ch, 0, 0, 0);
+	t41ae_get_bv(ch);
 
 	st = t41ae_state(ch);
 	bv = t41ae_udiv(st->bv_sum[0] + st->bv_sum[1] + st->bv_sum[2], cache->bv_div, SITE);
@@ -447,5 +775,54 @@ u64 noinline vae_tisp_ae_weight_mean(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 u64 noinline vae_tisp_ae_algorithm(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 {
 	t41ae_algorithm(a0);
+	return 0;
+}
+
+u64 noinline vae_fix_point_mult2_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41ae_fix_mult2_64(a0, T41AE_U64(a2, a3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)));
+}
+
+u64 noinline vae_fix_point_mult3_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41ae_fix_mult3_64(a0, T41AE_U64(a2, a3), T41AE_U64(T41AE_STACK_ARG(csp, 0), T41AE_STACK_ARG(csp, 1)),
+				  T41AE_U64(T41AE_STACK_ARG(csp, 2), T41AE_STACK_ARG(csp, 3)));
+}
+
+u64 noinline vae_tisp_ae_lib_div_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41ae_lib_div_64(T41AE_U64(a0, a1), T41AE_U64(a2, a3));
+}
+
+u64 noinline vae_tisp_math_exp2(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41ae_math_exp2(a0, a1, a2);
+}
+
+u64 noinline vae_tisp_log2_int_to_fixed_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41ae_log2_int_to_fixed_64(T41AE_U64(a0, a1), (s32)a2, a3);
+}
+
+u64 noinline vae_tisp_log2_fixed_to_fixed_64(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41ae_log2_fixed_to_fixed_64(T41AE_U64(a0, a1), a2, a3);
+}
+
+u64 noinline vae_tisp_ae_sort_H2L(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_sort_h2l((s32 *)(uintptr_t)a0, (s32 *)(uintptr_t)a1);
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_fliker_detect(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_fliker_detect(a0, (const void *)(uintptr_t)a1);
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_get_bv(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_get_bv(a0);
 	return 0;
 }

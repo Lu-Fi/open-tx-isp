@@ -15,3 +15,12 @@ tisp_log2_fixed_to_fixed
 system_reg_set_ae_trig
 tisp_ae_weight_mean
 tisp_ae_algorithm
+fix_point_mult2_64
+fix_point_mult3_64
+tisp_ae_lib_div_64
+tisp_math_exp2
+tisp_log2_int_to_fixed_64
+tisp_log2_fixed_to_fixed_64
+tisp_ae_sort_H2L
+tisp_ae_fliker_detect
+tisp_ae_get_bv

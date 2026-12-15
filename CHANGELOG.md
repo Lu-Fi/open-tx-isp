@@ -41,6 +41,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (7 mutants); `tests/t41_vae_diff.sh` (garbage-state fuzz of the register-form code) stubs the rewritten functions on both
   sides, the rest is IDENTICAL; the rewritten ones are proven on valid states by the oracle. The entry counter `vae_calls`
   (read by nothing) no longer counts rewritten functions.
+- Batch 2, 9 more functions in readable C: `tisp_ae_fliker_detect` (flicker detector: window of 9 clamped frame differences,
+  level history, two-vote decision), `tisp_ae_get_bv` (brightness value from the BV reference table), `tisp_ae_sort_H2L`,
+  `fix_point_mult2_64` / `mult3_64`, `tisp_ae_lib_div_64`, `tisp_math_exp2`, `tisp_log2_int_to_fixed_64` / `fixed_to_fixed_64`.
+  Structs for the flicker history (`fliker_info`, 10864 bytes), its constants, the BV reference table and the `ae_ceguang` points.
+- Proof: 6 helpers x 2000 argument sets and 2000 sort arrays == vendor == previous; `tisp_ae_weight_mean` with both callees on
+  342 frames with the state carried from frame to frame (150-frame sequence flicker -> still -> random: levels 0..256, decision
+  on and off; 8 further state variants) == vendor == previous in outputs, `y_arr`, AE state, cache, `fliker_info`, `ae_ceguang`;
+  `tisp_ae_fliker_detect` alone on 150 windows of 10 frames with changing noise (61 different window levels, decision on and
+  off) == vendor == previous in the flicker history and the cache; AE frame 40 frames previous == new; 96 recorded
+  `tisp_ae_tune` steps bit-exact; a wrong rounding constant in the flicker level fails the oracle (`--flick`). 24 of 71 AE functions are rewritten, 47 and the defog chain are left.
+- Instructions: `tisp_ae_weight_mean` with callees 96459 -> 73981 per frame on the flicker sequences (vendor 73721, 1.004 x);
+  `tisp_ae_fliker_detect` 33326 -> 26086 per frame (vendor 30510);
+  `tisp_ae_tune` step 7746 -> 7279 (vendor 6895); AE frame of the 8-frame oracle 91433 -> 72110 (vendor ~65 k).
+- Device (T41 .34 sc5336, runtime ko, 1 RTSP client, 150 s windows, #1480 ko vs this one): AE frame
+  (`vae_tisp_ae_calc_process`, TX_ISP_LOAD_STATS timing) 167 -> 132 us per frame (max 859 -> 805 us); busy 11.2 / 11.3 %,
+  spinner 29082 / 29160 it/s, stream 3746 / 3751 frames in 152 / 153 s, 0 oops; flashed stack restored.
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 
