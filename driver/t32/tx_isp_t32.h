@@ -439,4 +439,6 @@ void tx_isp_sinfo_driver_del(struct i2c_driver *drv);
 /* raw access to objects owned by the sensor modules */
 #define T32_AT(base, off, type)		(*(type *)((char *)(base) + (off)))
 
+#include "tx_isp_t32_wtime.h"	/* debug-only work / irq time counters (#1322), off by default */
+
 #endif /* TX_ISP_T32_H */

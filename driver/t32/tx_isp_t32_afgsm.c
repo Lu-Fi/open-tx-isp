@@ -70,7 +70,7 @@ static void drv_sync(u32 dev, void *p, u32 len, u32 dir)
 }
 
 static void afg_work_fn(struct work_struct *w);
-static DECLARE_WORK(afg_work, afg_work_fn);
+T32_WT_DECLARE_WORK(afg_work, afg_work_fn);
 
 /* tisp_event_push from the hard interrupt (afg_lock held) */
 static void ev_push(u32 type)

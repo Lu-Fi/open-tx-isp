@@ -172,7 +172,7 @@ static void aec_ev_work_fn(struct work_struct *w)
 		drv_event_run(ev[i]);
 	mutex_unlock(&aec_lock);
 }
-static DECLARE_WORK(aec_ev_work, aec_ev_work_fn);
+T32_WT_DECLARE_WORK(aec_ev_work, aec_ev_work_fn);
 
 static void drv_warn(u32 line)
 {

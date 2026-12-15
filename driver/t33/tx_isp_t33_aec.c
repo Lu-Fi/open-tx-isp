@@ -450,7 +450,7 @@ static void aec_expo_work_fn(struct work_struct *w)
 	else
 		st.expo_fail++;
 }
-static DECLARE_WORK(aec_expo_work, aec_expo_work_fn);
+T32_WT_DECLARE_WORK(aec_expo_work, aec_expo_work_fn);
 
 /* ISP frame done (status bit 0): ispcore_irq_fd_work0 for expo_fs 0 */
 void t33_aec_frame_done(void)
@@ -544,7 +544,7 @@ static void aec_work_fn(struct work_struct *w)
 out:
 	mutex_unlock(&aec_lock);
 }
-static DECLARE_WORK(aec_work, aec_work_fn);
+T32_WT_DECLARE_WORK(aec_work, aec_work_fn);
 
 /*
  * The vendor runs AE calc, AWB and the gain / EV refreshes in one event

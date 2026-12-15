@@ -94,7 +94,7 @@ static u32 drv_lock(void)
 static void drv_unlock(u32 f) { spin_unlock_irqrestore(&blk_par_lock, (unsigned long)f); }
 
 static void blk_ev_work_fn(struct work_struct *w);
-static DECLARE_WORK(blk_ev_work, blk_ev_work_fn);
+T32_WT_DECLARE_WORK(blk_ev_work, blk_ev_work_fn);
 
 static void drv_push(u32 ch, const struct t32_event *ev)
 {

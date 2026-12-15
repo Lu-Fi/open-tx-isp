@@ -368,6 +368,8 @@ void t32_ivdc_show(struct seq_file *m)
 		   ivdc_start_errors, ivdc_setmode_busy, ivdc_live);
 }
 
+T32_WT_IRQ_DEFINE(t32_ivdc_isr)
+
 int t32_ivdc_init(void)
 {
 	int ret;
@@ -399,7 +401,7 @@ int t32_ivdc_init(void)
 	ivdc_pad[5] = 1;
 	t32_g_wr32(ivdc_pad, 32, T32_WORD(ivdc_priv));	/* its frame channel: geometry +332 / +336 */
 	irq_set_status_flags(ivdc_irq, IRQ_NOAUTOEN);	/* on at the first stream (ivdc_enable_irq) */
-	ret = request_irq(ivdc_irq, t32_ivdc_isr, 0, "ivdc", ivdc_sd);
+	ret = request_irq(ivdc_irq, T32_WT_IRQ(t32_ivdc_isr), 0, "ivdc", ivdc_sd);
 	if (ret)
 		goto err;
 	ivdc_irq_ok = 1;

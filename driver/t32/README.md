@@ -545,6 +545,12 @@ against a thingino T32 kernel 4.4.94 tree. Host tests:
 `make -C tests tx_isp_t32_mem_rcfg_test tx_isp_t32_vic_test tx_isp_t32_msca_curve_test tx_isp_t32_lsc_test tx_isp_t32_stats_test tx_isp_t32_front_test tx_isp_t32_tisp_test`
 (`T32_IQ_BIN` / `T32_RCFG_REF` / `T32_ADD_TRACE` for the comparison with the vendor lists).
 
+Debug-only time counters (openimp #1322, T32 and T33): `make ... modules TX_ISP_WTIME=1` wraps every
+work function (`T32_WT_DECLARE_WORK`) and the isp-m0 / VIC / IVDC interrupt handlers with a `ktime_get()`
+pair and counts the isp-m0 status registers / bits per interrupt entry (`tx_isp_t32_wtime.h`). Read
+`/sys/module/tx_isp_t33/parameters/wtime` (`tx_isp_t32` on the T32), reset with `echo 0 >` that file. Without
+`TX_ISP_WTIME` the macros are the plain declarations and the objects are unchanged (check-soc-wt t33: all SAME).
+
 ## Module parameters
 
 | Name | Default | Meaning |

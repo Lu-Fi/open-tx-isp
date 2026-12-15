@@ -110,7 +110,7 @@ static void drv_cw(u32 ch, u32 h, u32 w, u32 gain, u8 *p80, u8 *p128, u8 *p430, 
 static void drv_soft(struct t32_defog_par *par) { t32_defog_soft(par); }
 
 static void defog_work_fn(struct work_struct *w);
-static DECLARE_WORK(defog_work, defog_work_fn);
+T32_WT_DECLARE_WORK(defog_work, defog_work_fn);
 
 /* event 3 of tisp_defog_interrupt_static (hard interrupt, defog_lock held) */
 static void drv_push(u32 ch, const u32 *ev)

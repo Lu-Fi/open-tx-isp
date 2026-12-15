@@ -284,7 +284,7 @@ static void pf_work_fn(struct work_struct *w)
 	}
 	mutex_unlock(&pf_lock);
 }
-static DECLARE_WORK(pf_work, pf_work_fn);
+T32_WT_DECLARE_WORK(pf_work, pf_work_fn);
 
 /* AE histogram interrupt (the vendor runs tisp_long_tgain_update from its AE process) */
 void t32_pf_kick(void)

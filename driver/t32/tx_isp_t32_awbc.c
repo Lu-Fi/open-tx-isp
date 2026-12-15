@@ -280,7 +280,7 @@ static void awbc_work_fn(struct work_struct *w)
 	mutex_unlock(&awbc_lock);
 	t32_ctup_run(proc.ev.ct);	/* event 11: tisp_ct_update */
 }
-static DECLARE_WORK(awbc_work, awbc_work_fn);
+T32_WT_DECLARE_WORK(awbc_work, awbc_work_fn);
 
 /* the AWB statistics interrupt */
 void t32_awbc_kick(void)

@@ -24,3 +24,5 @@ tx-isp-t33-objs := tx_isp_t33_sinfo.o \
 obj-m += tx-isp-t33.o
 
 ccflags-y += -I$(src)/../include -I$(src)/../t32 -std=gnu99 -DTX_ISP_T33
+# debug-only work / irq time counters (openimp #1322): make ... TX_ISP_WTIME=1
+ccflags-y += $(if $(TX_ISP_WTIME),-DTX_ISP_WTIME)

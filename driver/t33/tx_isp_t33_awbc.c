@@ -125,7 +125,7 @@ static void awbc_ct_fn(struct work_struct *w)
 	(void)w;
 	t33_ct_refresh(ACCESS_ONCE(ct_new));
 }
-static DECLARE_WORK(awbc_ct_work, awbc_ct_fn);
+T32_WT_DECLARE_WORK(awbc_ct_work, awbc_ct_fn);
 
 /* tisp_awb_set_hardware_param: its list 29 words are in the init list; the state part here */
 static void drv_hw_param(void)
@@ -295,7 +295,7 @@ out:
 	mutex_unlock(&awbc_lock);
 	kfree(o);
 }
-static DECLARE_WORK(awbc_work, awbc_work_fn);
+T32_WT_DECLARE_WORK(awbc_work, awbc_work_fn);
 
 /* the AWB statistics interrupt: tisp_awb_interrupt_static's num_stat, then event 12 */
 void t33_awbc_kick(void)

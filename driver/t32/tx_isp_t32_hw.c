@@ -286,6 +286,7 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 	s4 = isp_rd(T32_INT4_STA);
 	if (T32_SOC_LIST_IRQ)
 		s5 = isp_rd(T32_INT5_STA);
+	T32_WT_ISP_SRC(sta, done, s2, msca, s3, s4, s5);
 	if (!(sta | done | s2 | msca | s3 | s4 | s5))
 		return IRQ_NONE;
 #ifndef TX_ISP_T33
@@ -2630,7 +2631,7 @@ void t33_hw_flip_stop(void)
 	t32_vic_wr(1, 0x1a8, t32_flip_vic_rel);
 #endif
 }
-static DECLARE_WORK(t33_flip_w, t33_flip_work);
+T32_WT_DECLARE_WORK(t33_flip_w, t33_flip_work);
 
 #ifdef TX_ISP_T33
 /* 0x73: the LSC part of the flip waits for the frame end with the sensor flip (#928), the latest request wins */
@@ -3219,7 +3220,7 @@ static void t33_af_work(struct work_struct *w)
 	t33_af_runs++;
 	t32_afg_stats.af_events++;	/* isp-m0 "af / gsm" line: algorithm runs */
 }
-static DECLARE_WORK(t33_af_w, t33_af_work);
+T32_WT_DECLARE_WORK(t33_af_w, t33_af_work);
 
 static void t33_af_show(struct seq_file *m)
 {
@@ -4080,7 +4081,7 @@ static void t33_lcepf_work(struct work_struct *w)
 			      (u32 *)CKSEG1ADDR(virt_to_phys((void *)t33_lce_curve_pages) + T33_LCE_CURVE_HALF)))
 		t33_lcepf_curves++;
 }
-static DECLARE_WORK(t33_lcepf_w, t33_lcepf_work);
+T32_WT_DECLARE_WORK(t33_lcepf_w, t33_lcepf_work);
 
 /* tisp_lce_ev_update (AE event 6, process context): lists 16 / 37 words, uncached, under the irq 8 lock */
 static u32 t33_lce_mode[2];	/* the vendor's lcemodeflag / lcemodecounter */
@@ -4634,7 +4635,7 @@ static DEFINE_SPINLOCK(t33_dpf_lock);
 static bool t33_dpf_on;
 static u32 t33_dpf_pend;
 static void t33_dpf_work_fn(struct work_struct *w);
-static DECLARE_WORK(t33_dpf_work, t33_dpf_work_fn);
+T32_WT_DECLARE_WORK(t33_dpf_work, t33_dpf_work_fn);
 
 static void t33_dpf_sync(const u8 *b, u32 len)
 {
@@ -5307,7 +5308,7 @@ static void t32_bringup_ae_work(struct work_struct *w)
 		t32_hw_stats.bringup_steps++;
 	}
 }
-static DECLARE_WORK(t32_bringup_ae_w, t32_bringup_ae_work);
+T32_WT_DECLARE_WORK(t32_bringup_ae_w, t32_bringup_ae_work);
 
 static void t32_bringup_ae_kick(void)
 {
@@ -6308,6 +6309,9 @@ int t32_hw_msca_pop_done(int ch, u32 *y, u32 *uv)
 
 /* ------------------------------------------------------------------ */
 
+T32_WT_IRQ_DEFINE(t32_isp_irq)
+T32_WT_IRQ_DEFINE(t32_vic_irq)
+
 int t32_hw_init(void)
 {
 	int ret;
@@ -6344,10 +6348,10 @@ int t32_hw_init(void)
 		t32_vic_wr(0, T32_VIC_INT_MSK, 0xffffffff);
 		t32_vic_wr(0, T32_VIC_INT_MSK2, 0xffffffff);
 	}
-	ret = request_irq(isp_irq, t32_isp_irq, 0, "isp-m0", &isp_base);
+	ret = request_irq(isp_irq, T32_WT_IRQ(t32_isp_irq), 0, "isp-m0", &isp_base);
 	if (ret)
 		goto err;
-	ret = request_irq(vic_irq, t32_vic_irq, 0, "isp-w02", &csi_base);
+	ret = request_irq(vic_irq, T32_WT_IRQ(t32_vic_irq), 0, "isp-w02", &csi_base);
 	if (ret) {
 		free_irq(isp_irq, &isp_base);
 		goto err;
@@ -6453,3 +6457,7 @@ void t32_hw_exit(void)
 	free_pages(rcfg_pages, get_order((T32_RCFG_TABLE_WORDS + T32_RCFG_LIST_WORDS) * 4));
 	rcfg_pages = 0;
 }
+
+#ifdef TX_ISP_WTIME
+#include "tx_isp_t32_wtime_impl.h"	/* debug-only counters (#1322) */
+#endif
