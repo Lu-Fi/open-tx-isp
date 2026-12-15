@@ -57,3 +57,8 @@ tisp_ae_short_ev_alloc
 tisp_ae_clac_deflicker_cfg
 tisp_ae_calc_process
 tisp_ae_algo_deinit_internal
+tisp_ae_par_update_trig
+tisp_ae_par_calc
+tisp_ae_sensor_par_ctrls_update
+tisp_ae_short_sensor_par_ctrls_update
+tisp_ae_short_expt

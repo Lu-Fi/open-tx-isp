@@ -132,6 +132,19 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   182 -> 138 us; busy 12.0 / 12.6, 12.7 / 13.0, 13.8 / 14.3 %; 0 oops; flashed stack restored. Since the scene went dark
   (~20:05) windows show the 8 divide-by-zero guard notes of `fix_point_div_32` (old and new ko in b4r2 / b5r1, only the new
   window in b6r1, none in either at 19:55).
+- Batch 7, 5 more functions in readable C: `tisp_ae_par_update_trig` (retune: flags and the sensor's exposure back into the
+  cache, then everything below), `tisp_ae_sensor_par_ctrls_update` / `tisp_ae_short_sensor_par_ctrls_update` (exposure limits:
+  sensor's, narrowed by the user's; frame rates from `tisp_par_info`), `tisp_ae_par_calc` (line time, exposure list of the
+  cache with its exposure values) and `tisp_ae_short_expt` (short exposure value by ratio or from the table). New named fields
+  for the limits, the exposure list and the short-exposure table in the bank / state / cache structs. 62 of 71 done.
+- Proof: new oracle part `--par`, 1500 random states x 6 calls (sensor limits, user limits and their enable bytes, frame rate
+  codes, exposure list, WDR word, short table, zero divisors in 1 of 7 states): previous == new in all 1500, == vendor in
+  every call before a divide by zero (short_expt 1307, limits 1173 / 1173, par_calc 994, par_update_trig 1982 calls). The
+  two limit functions take `sensor_ctrl_main` by value like the vendor's (entry) and by pointer from the C caller. All older
+  parts unchanged green; 8 of 9 source mutants fail (the 9th is dead vendor code: "no table segment fits" cannot happen).
+- Instructions per call (vendor / previous / new): par_update_trig 19916 / 24731 / 12404, par_calc 9986 / 14048 / 9714,
+  limits 634 / 782 / 675 and 276 / 337 / 299, short_expt 1290 / 1666 / 1395. Device (T41 .34, `dev/b7r1`): AE frame
+  170 -> 127 us, busy 12.4 / 12.1 %, 0 oops, 8 / 8 known guard notes, flashed stack restored.
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 

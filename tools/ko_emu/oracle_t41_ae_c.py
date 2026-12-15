@@ -716,14 +716,17 @@ def expo_run(e, pre, case, vendor):
     e.write(e.addr(par_n), b'\0' * 504); e.write(e.addr(par_n) + ch * 160 + 48, struct.pack('<I', case['par_fps']))
     for k, o in enumerate(sorted(case['sh'])):
         sensor_stub(e, low + STUBS + 32 * k, case['sh'][o]); e.write(low + D.SENS + o, struct.pack('<I', low + STUBS + 32 * k))
+    ext = {'scm': e.addr(scm_n) + ch * 108, 'tpi': e.addr(par_n) + ch * 160}
     for blk, off, fmt, val in case['pokes']:
-        e.write(L[blk] + off, struct.pack(fmt, *(val if isinstance(val, tuple) else (val,))))
+        e.write((ext[blk] if blk in ext else L[blk]) + off, struct.pack(fmt, *(val if isinstance(val, tuple) else (val,))))
     blc, gib = low + 0x18000, low + 0x16000
     e.write(blc + 12, struct.pack('<I', case['blc'][0])); e.write(blc + 44, struct.pack('<I', case['blc'][1]))
     e.write(gib + 16, struct.pack('<I', case['gib'][0])); e.write(gib + 41, bytes([case['gib'][1]]))
     out = []; ins = {}
     for name, regs, stack in case['calls']:
         e.events.clear(); e.regs.clear()
+        if regs == 'SCM':       # sensor_ctrl_main by value: words 0..2 in a1..a3, the rest on the stack
+            w = struct.unpack('<106I', e.read(e.addr(scm_n), 424)); regs, stack = w[:3], w[3:]
         if vendor:
             r = e.call(name, ch, *regs, stack_args=stack); stop, n, f, v0 = r.stop, r.insns, 0, r.v0
         else:
@@ -733,7 +736,7 @@ def expo_run(e, pre, case, vendor):
         ins[name] = n
         out.append((stop, f, list(e.events), list(e.regs), {k: e.read(L[k], len(v)) for k, v in bl.items()},
                     e.read(low + D.CORE, 0x1000), e.read(low + D.SENS, 0x1000), e.read(e.addr(par_n), 504),
-                    v0 if 'calc' in name else 0, b''))
+                    v0 if 'calc_' in name else 0, b''))
         if stop: break
     return out, ins
 
@@ -793,6 +796,93 @@ def part_expo(a, ve, eo, eb):
     return bad or vbad or stopped or not ok, {nm for nm, (hit, total) in rep.items() if hit} | {'tisp_ae_algo_deinit_internal'}
 
 
+PAR_FN = ['tisp_ae_short_expt', 'tisp_ae_sensor_par_ctrls_update', 'tisp_ae_short_sensor_par_ctrls_update', 'tisp_ae_par_calc', 'tisp_ae_par_update_trig']
+
+
+def par_case(rnd):
+    """an expo state plus sensor limits, user limits, frame rates and exposure list; 1 state in 7 may hold zero
+    divisors (the vendor divides by zero there: guard note, compared up to it)"""
+    c = expo_case(rnd); dirty = rnd.random() < .15
+    def gain(): return rnd.choice([1024, rnd.randrange(1024, 65536), rnd.randrange(1024, 1 << 20), rnd.randrange(1, 1024), rnd.getrandbits(32)])
+    def lg(): return rnd.choice([0, 0x40000, rnd.randrange(1 << 20), rnd.randrange(1 << 20), rnd.getrandbits(32)])
+    def it(): return rnd.choice([1, 2, 4, rnd.randrange(100), rnd.randrange(100, 5000), rnd.randrange(100, 5000), rnd.getrandbits(32)])
+    def code():
+        num, den = rnd.choice([25, 15, 5, rnd.randrange(1, 121), rnd.randrange(1, 1 << 16)]), rnd.choice([1, 1, 2, rnd.randrange(1, 4), rnd.randrange(1, 1 << 16) if dirty else 1])
+        if dirty and rnd.random() < .3: num = 0
+        if dirty and rnd.random() < .3: den = 0
+        return num << 16 | den
+    def lim(i): return (it(), gain(), gain(), gain())[i] if rnd.random() < .8 else rnd.getrandbits(32)
+    lst = []
+    for i in range(15):
+        lst += [rnd.choice([rnd.randrange(100, 40000), rnd.randrange(100, 40000), rnd.randrange(1, 1000000)]), gain(), gain(), rnd.getrandbits(32)]
+        if dirty and rnd.random() < .2: lst[-4] = rnd.choice([0, rnd.getrandbits(32)])   # 0 or above a second: frame rate 0
+    if rnd.random() < .5:           # the list ends early: the same entry up to the end
+        k = rnd.randrange(15)
+        for i in range(k + 1, 15): lst[4 * i:4 * i + 3] = lst[4 * k:4 * k + 3]
+    hz = rnd.choice([50, 60, 50, rnd.randrange(1, 400)]) if not dirty else rnd.choice([0, 50, rnd.getrandbits(32)])
+    c['pokes'] = [p for p in c['pokes'] if not (p[0] == 'par' and p[1] in (0x6c0, 0x674))] + [('par', 0x674, '<I', hz),
+        ('par', 0x6c0, '<I', rnd.choice([10, 10, 10, 10, 8, 12, 16, 0, 0x1000a])),
+        ('scm', 40, '<4I', (lg(), lg(), it(), it())), ('scm', 88, '<4I', (it(), it(), lg(), lg())),
+        ('tpi', 48, '<3I', (code(), code(), code())), ('tpi', 72, '<2H', (rnd.getrandbits(16), rnd.choice([rnd.randrange(100, 3000), rnd.getrandbits(16)]))),
+        ('par', 0x1b8, '<16I', tuple(lim(i % 4) for i in range(16))), ('par', 0x4da, '<16B', tuple(rnd.choice([0, 1, 1, 2]) for _ in range(16))),
+        ('par', 0x6c8, '<I', rnd.choice([0, 0, 0, 1])), ('par', 0x258, '<60I', tuple(lst)),
+        ('par', 0x384, '<64I', tuple(rnd.getrandbits(32) for _ in range(64))), ('par', 0x67c, '<2I', (code(), code())),
+        ('st', 0x2609, '<9B', tuple(rnd.choice([0, 1]) for _ in range(9))), ('st', 0x21a0, '<8I', tuple(rnd.choice([gain(), rnd.randrange(1 << 16)]) for _ in range(8)))]
+    bits = rnd.choice([12, 20, 28, 40]); xs = [rnd.getrandbits(bits) for _ in range(15)]
+    if rnd.random() < .85: xs.sort()
+    c['pokes'] += [('par', 0, '<15Q', tuple(rnd.choice([0, rnd.getrandbits(10), rnd.getrandbits(bits), rnd.getrandbits(bits), rnd.getrandbits(64)]) for _ in range(15))),
+                   ('par', 0x78, '<15Q', tuple(xs)), ('par', 0x4c4, '<H', rnd.choice([0, 0, 1, 7])),
+                   ('par', 0x7c4, '<H', rnd.choice([0, 1, 1, 2])), ('par', 0x7ca, '<H', rnd.choice([128, 64, rnd.getrandbits(16)]))]
+    c['calls'] = [('tisp_ae_short_expt', (), ()), ('tisp_ae_sensor_par_ctrls_update', 'SCM', ()), ('tisp_ae_short_sensor_par_ctrls_update', 'SCM', ()), ('tisp_ae_par_calc', (), ()),
+                  ('tisp_ae_par_update_trig', (), ()), ('tisp_ae_par_update_trig', (), ())]
+    return c
+
+
+def part_par(a, ve, eo, eb):
+    """tisp_ae_par_update_trig and its three own callees (the two limit functions get sensor_ctrl_main by value): N
+    random states, tisp_ae_short_expt first; 6 calls each (state carried), vendor / BASE_O / NEW_O: sensor_set_fps calls, AE blocks, sensor
+    block and tisp_par_info equal after every call.  After a guard note (divide by zero) only BASE_O / NEW_O count."""
+    pre = next(p for p, q in AT.recs(a.dumps[0]) if AT.hdr(p)[0] == 0x39353241)
+    rnd = random.Random(7153907); cov = Cover(eb, PAR_FN); off = (K0 | D.LOW_PHYS) - AT.LOW
+    def quiet(uc, addr, size, ud):       # the vendor's warning about a frame rate with numerator 0: no output here
+        ve.set_reg(UC_MIPS_REG_V0, 0); ve.set_reg(UC_MIPS_REG_PC, ve.get_reg(UC_MIPS_REG_RA))
+    ve.uc.hook_add(UC_HOOK_CODE, quiet, begin=ve.addr('isp_printf'), end=ve.addr('isp_printf'))
+    n = bad = stopped = vbad = guard = 0; calls = {}; ins = {}; listn = set(); fpsc = 0
+    for k in range(a.par):
+        case = par_case(rnd)
+        on, i_n = expo_run(eo, pre, case, False); ob, i_b = expo_run(eb, pre, case, False); n += 1
+        if any(x[0] for x in on + ob): stopped += 1
+        if len(on) != len(ob) or any(not algo_same(x, y, 0) or x[1] != y[1] for x, y in zip(on, ob)):
+            bad += 1
+            if bad <= 6:
+                i = next((i for i, (x, y) in enumerate(zip(on, ob)) if not algo_same(x, y, 0) or x[1] != y[1]), -1)
+                d = [j for j in (0, 1, 2, 3, 5, 6, 7, 8) if i >= 0 and x_ne(on[i][j], ob[i][j], 0)]
+                w = [(b, hex(o), on[i][4][b][o:o + 4].hex(), ob[i][4][b][o:o + 4].hex()) for b in (on[i][4] if i >= 0 else {}) for o in range(0, len(on[i][4][b]), 4) if on[i][4][b][o:o + 4] != ob[i][4][b][o:o + 4]][:6]
+                print('par case %d call %d %s: new != before in %s %s' % (k, i, case['calls'][i][0] if i >= 0 else '?', d, w))
+            continue
+        ov, i_v = expo_run(ve, pre, case, True)
+        for i, (name, _, _) in enumerate(case['calls']):
+            if i >= len(on): break
+            if on[i][1] != (on[i - 1][1] if i else 0): guard += 1; break       # guard note in this call: the vendor divides by zero
+            if i >= len(ov) or not algo_same(on[i], ov[i], off):
+                vbad += 1
+                if vbad <= 6:
+                    d = [j for j in (0, 2, 3, 5, 6, 7, 8) if i < len(ov) and x_ne(on[i][j], ov[i][j], off)]
+                    w = [(b, hex(o), on[i][4][b][o:o + 4].hex(), ov[i][4][b][o:o + 4].hex()) for b in on[i][4] for o in range(0, len(on[i][4][b]), 4) if i < len(ov) and x_ne(on[i][4][b][o:o + 4], ov[i][4][b][o:o + 4], off)][:6]
+                    print('par case %d call %d %s: new != vendor in %s %s' % (k, i, name, d, w))
+                break
+            fpsc += sum(1 for ev in on[i][2] if ev[0] == 'fps'); listn.add(struct.unpack_from('<H', on[i][4]['st'], 0x2180)[0])
+            calls[name] = calls.get(name, 0) + 1
+            t = ins.setdefault(name, [0, 0, 0]); t[0] += i_v[name]; t[1] += i_b[name]; t[2] += i_n[name]
+    print('par: %d states, %d differ (new vs before), %d stopped, %d != vendor, %d end at a guard note; sensor_set_fps calls %d, list lengths seen %s'
+          % (n, bad, stopped, vbad, guard, fpsc, sorted(listn)))
+    for name in PAR_FN:
+        if name in calls: print('par %-42s %4d calls == vendor; insns/call vendor %d, before %d, after %d' % ((name, calls[name]) + tuple(t // calls[name] for t in ins[name])))
+    rep = cov.report()
+    for nm, (hit, total) in rep.items(): print('cover %-34s %4d of %4d instructions of the previous body (par states)' % (nm, hit, total))
+    return bad or vbad or stopped or not all(calls.get(nm, 0) for nm in PAR_FN), {nm for nm, (hit, total) in rep.items() if hit}
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('ko'); ap.add_argument('new'); ap.add_argument('--base', required=True)
     ap.add_argument('--dumps', nargs='*', default=[]); ap.add_argument('--chain', type=int, default=0)
@@ -801,6 +891,7 @@ if __name__ == '__main__':
     ap.add_argument('--tune', type=int, default=0)
     ap.add_argument('--algo', type=int, default=0)
     ap.add_argument('--expo', type=int, default=0)
+    ap.add_argument('--par', type=int, default=0)
     ap.add_argument('--verbose', action='store_true')
     ap.add_argument('--list', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 't41_vae', 'c_functions.txt'))
     a = ap.parse_args()
@@ -820,6 +911,9 @@ if __name__ == '__main__':
         bad, done = part_algo(a, AT.Vend(a.ko).e, eo, eb); rc |= bool(bad); tested |= done & set(names)
     if a.expo:
         bad, done = part_expo(a, AT.Vend(a.ko).e, eo, eb); rc |= bool(bad); tested |= done & set(names)
+    if a.par:
+        ve = AT.Vend(a.ko).e; ve.hle['__div64_32'] = div64_32
+        bad, done = part_par(a, ve, eo, eb); rc |= bool(bad); tested |= done & set(names)
     if a.chain:
         bad, cov = part_chain(a, eo, eb, names); rc |= bool(bad)
         for n, (hit, total) in cov.report().items():
