@@ -167,6 +167,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   (`dev/b9r1`): AE frame 178 -> 122 us, busy 14.2 / 12.4 %, 0 oops. Vendor defect kept: the 16-byte threshold copy reaches
   8 bytes into the next channel (openimp #1502, with the two of batch 8). `vae_slock` has no user left and is kept (marked
   used) for the test harness and the oracle.
+- Beyond vendor (user OK 2026-12-15): the sensor control blocks, the gain control block and the event records of batches
+  4-6 start zeroed where the vendor leaves the words it does not set as they are on the stack; row in
+  `docs/BEYOND_VENDOR.md`. Words the vendor sets are oracle-equal.
+- Test fix: `tests/flicker_plus_oracle.sh` (oimp_flicker_plus core vs the vendor detector) read the generated body of
+  `tisp_ae_fliker_detect` from `tx_isp_t41_vae_gen.inc`; batch 2 moved that function into the C file, so the test failed
+  with "no vendor translation" (no behaviour change, the core and the detector are unchanged). It now compares against the
+  frozen generator output `tests/flicker_plus/vendor_fliker_ref.inc` (22200 calls, 0 differ) and still fails if the driver
+  carries the function neither generated nor in `c_functions.txt`.
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 
