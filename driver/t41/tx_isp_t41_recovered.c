@@ -63902,105 +63902,81 @@ int32_t tisp_g_ae_weight_attr(void)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006dbe4 origin=fragment_seed original=tisp_s_statis_config_attr */
-int64_t tisp_s_statis_config_attr(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_s_statis_config_attr */
+int64_t tisp_s_statis_config_attr(uint32_t chn, uintptr_t attr_addr)
 {
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uintptr_t *attr;
+    uintptr_t *channel;      /* channel number; pointer type kept from the lift for SAME */
+    uint32_t *tattr;
+    uint32_t *buf;
+    uint32_t hist_bins;
+    uintptr_t *slot;      /* per-channel slot base */
+    uint32_t *slot_off;
+    tattr = *(uint32_t *)((char *)((char *)&tisp_tattr));
+    attr = attr_addr;
+    channel = chn;
+    slot = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(1052);
 
-    s2 = *(uint32_t *)((char *)((char *)&tisp_tattr));
-    s0 = a1;
-    s1 = a0;
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)(1052);
+    slot_off = *(uint32_t *)((char *)attr + 0);
+    buf = slot;
+    slot = 1;
 
-    v1 = *(uint32_t *)((char *)s0 + 0);
-    s4 = v0;
-    v0 = 1;
+    int _bc_v1_3 = slot_off != slot;
+    slot = 72;
+    if (_bc_v1_3) { goto ae_off; }
 
-    int _bc_v1_3 = v1 != v0;
-    v0 = 72;
-    if (_bc_v1_3) { goto tisp_s_statis_config_attr0x1d0; }
+    hist_bins = attr + 20;
+    slot = (uintptr_t)memcpy((void *)(uintptr_t)((((uintptr_t)channel * 72) + (uintptr_t)tattr) + 568), (uintptr_t)attr, 24);
 
-    s5 = s0 + 20;
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((((uintptr_t)s1 * 72) + (uintptr_t)s2) + 568), (uintptr_t)s0, 24);
+    slot = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)api_ae_set_hist_bin)(channel, hist_bins);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)api_ae_set_hist_bin)(s1, s5);
+    slot = (uintptr_t)memcpy((void *)(uintptr_t)(buf + 1044), (void *)(uintptr_t)hist_bins, 4);
 
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)(s4 + 1044), (void *)(uintptr_t)s5, 4);
+    slot = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_gsm_api_set)(channel, buf);
 
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_gsm_api_set)(s1, s4);
+awb_cfg:
+    if (attr[6] != 1) {
+        slot = (uintptr_t *)((uintptr_t)channel * 72 + (uintptr_t)tattr);
+        *(uint32_t *)((char *)slot + 592) = 0;
+    } else {
+        memcpy((void *)((uintptr_t)channel * 72 + (uintptr_t)tattr + 592), (void *)((uintptr_t)attr + 24), 20);
+        tisp_awb_set_statis_localtion((uint32_t)channel, attr + 28);
+    }
+af_cfg:
+    if (attr[11] != 1) {
+        slot = (uintptr_t *)((uintptr_t)channel * 72 + (uintptr_t)tattr);
+        *(uint32_t *)((char *)slot + 612) = 0;
+    } else {
+        memcpy((void *)((uintptr_t)channel * 72 + (uintptr_t)tattr + 612), (void *)((uintptr_t)attr + 44), 28);
+        /* cast kept for SAME: the reference build passes only the channel (second OEM argument not set) */
+        ((int32_t (*)(uint32_t))(void *)tisp_af_api_set_attr)((uint32_t)channel);
+    }
 
-tisp_s_statis_config_attr0xb4:
-    v1 = *(uint32_t *)((char *)s0 + 24);
-    v0 = 1;
+out:
+    private_vfree(buf);
+    return 0;
+ae_off:
+    slot_off = (uintptr_t)channel * (uintptr_t)slot;
+    slot = (uintptr_t)slot_off + (uintptr_t)tattr;
 
-    int _bc_v1_9 = v1 != v0;
-    v0 = 72;
-    if (_bc_v1_9) { goto tisp_s_statis_config_attr0x1e0; }
+    *(uint32_t *)((char *)slot + 568) = 0;
+    goto awb_cfg;
 
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((((uintptr_t)s1 * 72) + (uintptr_t)s2) + 592), (void *)(uintptr_t)((uintptr_t)s0 + 24), 20);
+awb_off:
+    slot_off = (uintptr_t)channel * (uintptr_t)slot;
+    slot = (uintptr_t)slot_off + (uintptr_t)tattr;
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)tisp_awb_set_statis_localtion)(s1, s0 + 28);
+    *(uint32_t *)((char *)slot + 592) = 0;
+    goto af_cfg;
 
-tisp_s_statis_config_attr0xfc:
-    v1 = *(uint32_t *)((char *)s0 + 44);
-    v0 = 1;
+af_off:
+    slot = (uintptr_t)channel * chn;
+    channel = (uintptr_t)slot + (uintptr_t)tattr;
 
-    a0 = 72;
-    if (v1 != v0) { goto tisp_s_statis_config_attr0x1f0; }
+    *(uint32_t *)((char *)channel + 612) = 0;
+    goto out;
 
-    v0 = (uintptr_t)memcpy((void *)(uintptr_t)((((uintptr_t)s1 * a0) + (uintptr_t)s2) + 612), (void *)(uintptr_t)((uintptr_t)s0 + 44), 28);
-
-    v0 = *(uint32_t *)((char *)s0 + 44);
-    a0 = s1;
-    v0 = *(uint8_t *)((char *)s0 + 60);
-    v0 = *(uint16_t *)((char *)s0 + 62);
-    v0 = *(uint16_t *)((char *)s0 + 64);
-    v0 = *(uint16_t *)((char *)s0 + 66);
-    v0 = *(uint16_t *)((char *)s0 + 68);
-    v0 = *(uint32_t *)((char *)s0 + 48);
-    v0 = *(uint32_t *)((char *)s0 + 52);
-    v0 = *(uint8_t *)((char *)s0 + 56);
-    v0 = *(uint8_t *)((char *)s0 + 57);
-    v0 = *(uint16_t *)((char *)s0 + 70);
-    v0 = (unsigned int *)&tisp_af_api_set_attr;
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)tisp_af_api_set_attr)(a0);
-
-tisp_s_statis_config_attr0x198:
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vfree)(s4);
-
-    v0 = 0;
-
-    return (int64_t)v0;
-
-tisp_s_statis_config_attr0x1d0:
-    v1 = (uintptr_t)s1 * (uintptr_t)v0;
-    v0 = (uintptr_t)v1 + (uintptr_t)s2;
-
-    *(uint32_t *)((char *)v0 + 568) = 0;
-    goto tisp_s_statis_config_attr0xb4;
-
-tisp_s_statis_config_attr0x1e0:
-    v1 = (uintptr_t)s1 * (uintptr_t)v0;
-    v0 = (uintptr_t)v1 + (uintptr_t)s2;
-
-    *(uint32_t *)((char *)v0 + 592) = 0;
-    goto tisp_s_statis_config_attr0xfc;
-
-tisp_s_statis_config_attr0x1f0:
-    v0 = (uintptr_t)s1 * a0;
-    s1 = (uintptr_t)v0 + (uintptr_t)s2;
-
-    *(uint32_t *)((char *)s1 + 612) = 0;
-    goto tisp_s_statis_config_attr0x198;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return ((int64_t)(uint32_t)slot_off << 32) | (uint32_t)slot;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006dde4 origin=fragment_seed original=tisp_g_statis_config_attr */
