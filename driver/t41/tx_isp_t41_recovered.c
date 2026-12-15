@@ -17421,104 +17421,78 @@ int32_t proc_ivdc_open(uint32_t node, uint32_t filp)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000de14 origin=fragment_seed original=tx_isp_ivdc_show */
 /* openimp #1103: the lifted body (global $LC table = wrong strings, lost stack arguments), kept unused so the
  * recovered .rodata keeps its layout; the readable tx_isp_ivdc_show follows */
-__used noinline int32_t tx_isp_ivdc_show_lifted(uintptr_t a0)
+__used noinline int32_t tx_isp_ivdc_show_lifted(uintptr_t seq_addr)
 {
-    uint32_t local_14 = 0;
-    uint32_t a2 = 0;
+    uint32_t vb_scaled = 0;
+    uint32_t lc31_value = 0;
     uint32_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uintptr_t *s2 = 0;
-    uintptr_t s3 = 0;
-    uintptr_t *v0 = 0;
-    uint32_t *v1 = 0;
+    uint32_t *m = 0;
+    uintptr_t *ctx = 0;
+    uintptr_t vb_scaled_half = 0;
+    uintptr_t *priv = 0;
+    uint32_t *vb = 0;
 
-    v0 = *(uint32_t *)((char *)a0 + 76);
-    s1 = a0;
+    priv = *(uint32_t *)((char *)seq_addr + 76);
+    m = seq_addr;
 
-    s2 = 0;
-    if (LIFT_LIKELY(v0 != 0)) {
+    ctx = 0;
+    if (LIFT_LIKELY(priv != 0)) {
 
-        v1 = v0 < -4095;
+        vb = priv < -4095;
 
-        if (v1 == 0) { goto tx_isp_ivdc_show0x2d8; }
+        if (vb == 0) { goto priv_err; }
 
-        s2 = *(uint32_t *)((char *)v0 + 268);
+        ctx = *(uint32_t *)((char *)priv + 268);
 
     }
-tx_isp_ivdc_show0x38:
-    s3 = (uintptr_t)&vb_time;
+have_priv:
+    vb_scaled_half = (uintptr_t)&vb_time;
 
-    v1 = *(uint32_t *)((char *)((char *)&vb_time));
+    vb = *(uint32_t *)((char *)((char *)&vb_time));
     s0 = (unsigned int *)&private_seq_printf;
 
     s0 = (unsigned int *)&private_seq_printf;
-    if (LIFT_LIKELY(v1 != 0)) {
+    if (LIFT_LIKELY(vb != 0)) {
+        unsigned long rate;
 
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_clk_get_rate)(*(uint32_t *)((char *)(*(uint32_t *)((char *)(v0) + 244)) + 4));
-
-        s3 = (983040 + 16960) * (*(uint32_t *)((char *)(uintptr_t)&vb_time)) >> 1;
-        local_14 = (983040 + 16960) * (*(uint32_t *)((char *)(uintptr_t)&vb_time));
-        v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)((uintptr_t)s1, &LC10, (uintptr_t)v0, (983040 + 16960) * (*(uint32_t *)((char *)(uintptr_t)&vb_time)));
-
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC11, s3);
-
+        /* clock pointer at word +4 of the pointer word at priv + 0xf4 */
+        rate = private_clk_get_rate(*(struct clk **)(*(char **)((char *)priv + 244) + 4));
+        vb_scaled = 1000000 * *(uint32_t *)&vb_time;
+        vb_scaled_half = vb_scaled >> 1;
+        private_seq_printf(m, &LC10, rate, vb_scaled);
+        private_seq_printf(m, &LC11, vb_scaled_half);
     }
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC12);
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC13, *(uint32_t *)((char *)(s2) + 500));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC14, *(uint32_t *)((char *)(s2) + 504));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC15, *(uint32_t *)((char *)((char *)&ivdc_dma_done)));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC16, 0);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC17, *(uint32_t *)((char *)((char *)&vpu_err)));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC18, *(uint32_t *)((char *)((char *)&isp_rst)));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC19, *(uint32_t *)((char *)((char *)&isp_frm_err)));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC20, *(uint32_t *)((char *)((char *)&vpu_stop_over)));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC21, *(uint32_t *)((char *)((char *)&vpu_discard_over)));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC22, (*(uint32_t *)((char *)((char *)&ivdc_fifo_c_overflow))) + (*(uint32_t *)((char *)((char *)&ivdc_fifo_y_overflow))));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC23, (*(uint32_t *)((char *)((char *)&ivdc_ddr_c_overflow))) + (*(uint32_t *)((char *)((char *)&ivdc_ddr_y_overflow))));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC24, *(uint32_t *)((char *)((char *)&vpu0_end)));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC25, *(uint32_t *)((char *)((char *)&vpu0_half_end)));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC26, *(uint32_t *)((char *)((char *)&vpu1_end)));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC27, *(uint32_t *)((char *)((char *)&vpu1_half_end)));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC28, *(uint32_t *)((char *)((char *)&isp_frm_start)));
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC29, *(uint32_t *)((char *)((char *)&isp_frm_done)));
-
-    s2 = *(uint32_t *)((char *)(*(uint32_t *)((char *)(s2) + 272)) + 236);
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)((uintptr_t)s1, &LC30, *(uint32_t *)((char *)(*(uint32_t *)((char *)((uintptr_t)s2) + 272)) + 236) & 32767);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC31, a2);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC32);
-
-    v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)private_seq_printf)(s1, &LC33);
-
-    v0 = 0;
-
-    return (int32_t)v0;
-
-tx_isp_ivdc_show0x2d8:
-    v0 = 0;
-
-    s2 = 0;
-    goto tx_isp_ivdc_show0x38;
-
+    private_seq_printf(m, &LC12);
+    /* unknown words at +0x1f4 / +0x1f8 */
+    private_seq_printf(m, &LC13, *(uint32_t *)((char *)ctx + 500));
+    private_seq_printf(m, &LC14, *(uint32_t *)((char *)ctx + 504));
+    private_seq_printf(m, &LC15, *(uint32_t *)&ivdc_dma_done);
+    private_seq_printf(m, &LC16, 0);
+    private_seq_printf(m, &LC17, vpu_err);
+    private_seq_printf(m, &LC18, *(uint32_t *)&isp_rst);
+    private_seq_printf(m, &LC19, *(uint32_t *)&isp_frm_err);
+    private_seq_printf(m, &LC20, vpu_stop_over);
+    private_seq_printf(m, &LC21, vpu_discard_over);
+    private_seq_printf(m, &LC22, ivdc_fifo_c_overflow + ivdc_fifo_y_overflow);
+    private_seq_printf(m, &LC23, *(uint32_t *)&ivdc_ddr_c_overflow + *(uint32_t *)&ivdc_ddr_y_overflow);
+    private_seq_printf(m, &LC24, vpu0_end);
+    private_seq_printf(m, &LC25, vpu0_half_end);
+    private_seq_printf(m, &LC26, vpu1_end);
+    private_seq_printf(m, &LC27, vpu1_half_end);
+    private_seq_printf(m, &LC28, *(uint32_t *)&isp_frm_start);
+    private_seq_printf(m, &LC29, *(uint32_t *)&isp_frm_done);
+    /* unknown words: chain +0x110 / +0xec, dereferenced twice as compiled */
+    ctx = *(char **)(*(char **)((char *)ctx + 272) + 236);
+    private_seq_printf(m, &LC30, *(uint32_t *)(*(char **)((char *)ctx + 272) + 236) & 0x7fff);
+    private_seq_printf(m, &LC31, lc31_value);
+    private_seq_printf(m, &LC32);
+    private_seq_printf(m, &LC33);
     return 0;
+
+priv_err:
+    priv = 0;
+    ctx = 0;
+    goto have_priv;
 }
 
 /* openimp #1103: stock isp-ivdc strings (tx-isp-t41.ko md5 61eb2efa .rodata.str1.4 0x2084..0x23e4) */
