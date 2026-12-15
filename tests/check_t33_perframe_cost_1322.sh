@@ -6,7 +6,7 @@
 #    -ffreestanding: memcpy(&v, p, 4) is a real call; the T33 AWB made 7369 of them per frame);
 #  - the T33 LCE statistics readers (irq 8 / irq 30) load words, not bytes;
 #  - the ct detection runs its weighted sums with MXU2 when the MXU2 flag is on, and both drivers run the sums
-#    selftest before they set the flag.
+#    selftest before they set the flag; the flag is on by default on the T33 as on the T32.
 # Without an argument it also checks itself: every mutation of a copy of the sources must be reported.
 d=${1:-$(dirname "$0")/../driver}
 [ -f "$d/t32/tx_isp_t33_awbL.h" ] || { echo "usage: $0 [driver]" >&2; exit 2; }
@@ -29,6 +29,7 @@ run() {		# run <driver dir>: prints the findings, returns their number
 	for f in t32/tx_isp_t32_awbc.c t33/tx_isp_t33_awbc.c; do
 		grep -q 't32_awb_sums_mx_selftest(ai.a.par, p, s, ctd, ' "$D/$f" || { echo "check_t33_perframe_cost: $f sets the MXU2 flag without the sums selftest"; n=$((n + 1)); }
 	done
+	grep -q '^static unsigned int awb_mxu = 1;' "$D/t33/tx_isp_t33_awbc.c" || { echo "check_t33_perframe_cost: T33 AWB MXU2 not on by default (the vendor runs tisp_awb_ct_detect_simd_3 in MXU2)"; n=$((n + 1)); }
 	return $n
 }
 run "$d"; fail=$?
@@ -53,6 +54,7 @@ t32/tx_isp_t33_lcepf.h|s/return \*(const t33_lcepf_u16 \*)p;/return (u32)p[0] | 
 t32/tx_isp_t32_awbdet.h|s/r = t32_awb_ct_detect_sums_mx(a, d, valid);/r = t32_awb_ct_detect_sums(a, d, valid);/
 t33/tx_isp_t33_awbc.c|s/t32_awb_sums_mx_selftest(ai.a.par, p, s, ctd, awbc_mxu_begin, awbc_mxu_end);/1;/
 t32/tx_isp_t32_awbc.c|s/t32_awb_sums_mx_selftest(ai.a.par, p, s, ctd, b, e);/1;/
+t33/tx_isp_t33_awbc.c|s/^static unsigned int awb_mxu = 1;/static unsigned int awb_mxu;/
 MUT
 	echo "check_t33_perframe_cost: $((m - miss))/$m mutations detected"
 	[ $miss = 0 ] || fail=1

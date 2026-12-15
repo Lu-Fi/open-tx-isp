@@ -109,7 +109,8 @@ generation-shared come from the shared code instead:
   in the AWB work (`awb_mxu=0`: scalar C, also at run time). It runs only with an IQ bin
   whose AWB `cand_mode` is 1 (gc4653 PRJ007 night bin; the day bin uses 0 and skips
   phases 4 to 9). Phase 1 reads the ct axes as words instead of byte by byte. T33 shares
-  the code (`awb_mxu=1` opt-in until its device proof). Host proof:
+  the code (`awb_mxu` default 1 there too since openimp #1322: the cv2005 PRJ008 bins have
+  `cand_mode` 1, the scalar refinement was the largest part of its AWB frame). Host proof:
   `tests/check_t32_awbmx_1342.sh`, `t32_awbfmx_oracle`, `t32_awbctmx_oracle`.
   The weighted zone sums (phase 11, `t32_awb_ct_detect_sums_mx`, openimp #1322) are MXU2
   too, as in the vendor (mulw, maddw, srlw, sllw, andv on the four lanes); they run with

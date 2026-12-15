@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-15: T33 AWB ct detection runs with MXU2 by default, as the vendor (openimp #1322, #1342)
+
+- `awb_mxu` defaults to 1 on the T33 as on the T32 (`awb_mxu=0`: scalar C, also at run time). The vendor tx-isp-t33.ko brackets `tisp_t33_awb_long_alogrithm` 0x39c3c with `kernel_mxu_begin_partial(0)` / `kernel_mxu_end` and runs `tisp_awb_ct_detect_simd_3` 0x21748 with 318 MXU2 instructions; the cv2005 PRJ008 bins have AWB `cand_mode` 1, so the candidate refinement runs every frame (scalar: 530 k instructions per AWB frame against 331 k with MXU2, vendor 329 k). The per-stream selftest keeps the scalar code on a mismatch.
+- Proof: `tests/t33_awbct_host.sh` runs our MXU2 code and the vendor's on the same frames, all AWB blocks equal. Device rows owed (T33L light box: CPU and AWB rows, proc `mxu2 1/0`).
+
 ## 2026-12-15: T33 / T32 AWB and T33 LCE per-frame work down to the vendor's instruction count (openimp #1322)
 
 - Measured on the host: the vendor tx-isp-t33.ko functions and ours (built for mipsel with the kernel's `-Os -ffreestanding`) run in Unicorn on the same inputs, instructions counted per frame. New: `tools/ko_emu/mxu2_uc.py` runs the MXU2 instructions of both sides (Unicorn has none), so the vendor's `tisp_awb_process` with `tisp_awb_ct_detect_simd_3` runs whole; `tools/ko_emu/emu_prof.py` splits the counts by function (`--prof` of `diff_t33_awbct.py` / `diff_t33_lcepf.py`).

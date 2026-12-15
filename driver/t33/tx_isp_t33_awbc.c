@@ -27,7 +27,7 @@
  * MXU2 (openimp #1342): as the vendor (tisp_t33_awb_long_alogrithm between kernel_mxu_begin_partial(0) /
  * kernel_mxu_end, exported by the T33 3.10 kernel) the ct detection's candidate refinement can run with MXU2
  * (t32_awb_ct_detect_refine_mx) and its weighted zone sums (t32_awb_ct_detect_sums_mx, openimp #1322) after a
- * bit-exact selftest of both per stream; awb_mxu=1 enables it.  Default 0 (scalar) until the T33 device proof.
+ * bit-exact selftest of both per stream, as on the T32.  awb_mxu=0 forces the scalar code (also at run time).
  */
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -64,9 +64,9 @@ static struct {
 	u32 mx, mx_fail;	/* ct refinement with MXU2 / selftest mismatches (#1342) */
 } awbc_st;
 
-static unsigned int awb_mxu;
+static unsigned int awb_mxu = 1;
 module_param(awb_mxu, uint, 0644);
-MODULE_PARM_DESC(awb_mxu, "1: AWB ct detection candidate refinement and weighted sums with MXU2 like the vendor (after a bit-exact selftest per stream); 0 (default until the T33 device proof): scalar C");
+MODULE_PARM_DESC(awb_mxu, "1 (default): AWB ct detection candidate refinement and weighted sums with MXU2 like the vendor (after a bit-exact selftest per stream); 0: scalar C");
 static bool mx_tested, mx_ok;
 
 void kernel_mxu_begin_partial(unsigned int num_regs);	/* the Ingenic 3.10 kernel (arch/mips/xburst/common/mxu.c) */
