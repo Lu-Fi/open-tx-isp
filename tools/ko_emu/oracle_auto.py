@@ -156,6 +156,8 @@ def fn_keys(a, src, rows):
         hs.update(os.path.basename(f).encode()); hs.update(open(f, 'rb').read() if os.path.exists(f) else b'-')
     sdk = sh(['git', '-C', os.path.join(a.tree, 'external', 'ingenic-sdk'), 'rev-parse', 'HEAD'], timeout=30)[1].strip()
     hs.update(repr((a.soc, a.unit, a.n, a.mut, a.max_insns, a.machine, a.all, a.keep_static, getattr(a, 'obj_flags', '?'), sdk[:40])).encode())
+    if getattr(a, 'headers', False):     # header rows (#1453): keyed through the unit's #includes like the unit's own functions
+        hs.update(b'headers')
     base = hs.hexdigest()
     sd = os.path.join(a.tree, 'driver', a.soc)
     incdirs = [p.replace('@WT@', a.tree) for p in re.findall(r'-I\s*(@WT@\S+)', cct)] + \
@@ -199,7 +201,8 @@ def main():
     ap.add_argument('--max-insns', dest='max_insns', type=int, default=0, help='per-call instruction budget (wait loops of a channel state)')
     ap.add_argument('--hand', default='', help='dir of hand-written FUNC.spec files used instead of specgen gen (openimp #1173)')
     ap.add_argument('--headers', action='store_true', help='also the functions of the headers / shared .c files this unit owns '
-                    '(t3x_alias.header_owner: first unit that includes them; openimp #1453); not with --fncache')
+                    '(t3x_alias.header_owner: first unit that includes them; openimp #1453); with --fncache they are keyed through '
+                    'the unit\'s #includes')
     ap.add_argument('--only', default=''); ap.add_argument('--all', action='store_true'); ap.add_argument('--cpus', default='4-15')
     ap.add_argument('--machine', action='store_true', help='also lifted (status machine) functions of the unit .c: prove the '
                     'existing lifted code against the vendor before it is rewritten (openimp #1291)')
@@ -225,8 +228,6 @@ def main():
     rows = [fixline(r) for r in rows]
     rows = [dict(r, src=src) for r in select_rows(rows, a.machine, a.all, only)]
     if a.headers:          # functions defined in the files this unit includes (openimp #1453: the T32/T33 per-frame code)
-        if a.fncache:
-            sys.exit('--headers does not work with --fncache yet (the per-function keys cover the unit file only)')
         import t3x_alias
         own = {f for f, u in t3x_alias.header_owner(a.tree, a.soc).items() if u == a.unit}
         seen = {r['function'] for r in rows}; texts = {}; hrows = []
@@ -245,9 +246,14 @@ def main():
             kt = keep_tree(a, [r['function'] for r in hrows]); rt = os.path.realpath(a.tree)
             hrows = [dict(r, src=os.path.join(kt, os.path.relpath(os.path.realpath(r['src']), rt))) for r in hrows]
             rows = [dict(r, src=os.path.join(kt, os.path.relpath(os.path.realpath(r['src']), rt))) for r in rows]
-            a.tree = kt; src = '%s/driver/%s/%s.c' % (kt, a.soc, a.unit)
+            a.orig_tree = a.tree; a.tree = kt; src = '%s/driver/%s/%s.c' % (kt, a.soc, a.unit)
         rows += hrows
     obj = build_obj(a, a.tree, a.work, a.unit); wd = '%s/%s.specs' % (a.work, a.unit); os.makedirs(wd, exist_ok=True)
+    if getattr(a, 'orig_tree', None) and os.path.exists(getattr(a, 'depfile', '')):
+        # the nightly unit key hashes the files of this list: name the real tree, not the keep-table copy (which keeps
+        # last night's text until the next run rebuilds it: stale unit cache hits, openimp #1453)
+        d = open(a.depfile).read()
+        open(a.depfile + '.tree', 'w').write(d.replace(os.path.realpath(a.tree), os.path.realpath(a.orig_tree)).replace(a.tree, a.orig_tree))
     allrows = rows; reused = {}; fkeys = None
     if a.fncache:          # per-function cache (openimp #1291): run only the functions whose key changed
         import oracle_fncache as fc

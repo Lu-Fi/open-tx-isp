@@ -4,8 +4,9 @@
 2. frozen sample rows of the committed table, and specgen.vname uses a row only for the unit's own SoC
 3. with T33_OEM_KO / T32_OEM_KO: the committed rows of that SoC equal a fresh run of the rules on this tree
 4. oracle_auto --headers ownership: each included file has one owner unit (the defog headers on both SoCs)
+5. --fncache keys header functions per function (a planted header change re-keys it and its callers only)
 --mutate: a planted wrong row must fail 2 and 3 (the check itself is alive)."""
-import os, sys, tempfile
+import os, shutil, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__)); TREE = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(TREE, 'tools', 'ko_emu'))
@@ -130,8 +131,29 @@ def part4():
     return bad
 
 
+def part5():
+    """oracle_auto --headers --fncache: a function of an included header gets a per-function key; a planted change in
+    it changes its key and its callers' keys only"""
+    import oracle_fncache as fc
+    d = tempfile.mkdtemp(); bad = 0
+    unit = '#include "h.h"\nint top(int x) { return hb(x); }\nint solo(void) { return 7; }\n'
+    hdr = 'static inline int ha(int x) { return x + 1; }\nstatic inline int hb(int x) { return x * 2; }\n'
+    def keys(h):
+        open(os.path.join(d, 'h.h'), 'w').write(h); open(os.path.join(d, 'u.c'), 'w').write(unit)
+        return fc.function_keys(unit, 'B', {'ha', 'hb', 'top', 'solo'}, os.path.join(d, 'u.c'), [d])
+    k0 = keys(hdr); k1 = keys(hdr.replace('x * 2', 'x * 3'))
+    if not k0 or set(k0) != {'ha', 'hb', 'top', 'solo'}:
+        print('FAIL fncache: header functions not keyed: %s' % sorted(k0 or {})); bad += 1
+    else:
+        ch = {f for f in k0 if k0[f] != k1[f]}
+        if ch != {'hb', 'top'}:
+            print('FAIL fncache: a planted change in header hb re-keyed %s, want hb top' % sorted(ch)); bad += 1
+    shutil.rmtree(d)
+    return bad
+
+
 def main():
-    bad = part1() + part2(ta.TSV) + part3(ta.TSV) + part4()
+    bad = part1() + part2(ta.TSV) + part3(ta.TSV) + part4() + part5()
     if '--mutate' in sys.argv and not bad:
         with tempfile.NamedTemporaryFile('w', suffix='.tsv', delete=False) as f:
             f.write(open(ta.TSV).read().replace('t33\taw_flicker\ttisp_flicker_init', 't33\taw_flicker\ttisp_set_fps'))
