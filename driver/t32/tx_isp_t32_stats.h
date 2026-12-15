@@ -363,9 +363,23 @@ struct t32_ae_ctx {
 	u8 roi_x0, roi_x1, roi_y0, roi_y1;
 };
 
+/*
+ * Little endian 32 bit words of the byte blocks, at any alignment.  On a little endian build one load / store in
+ * line (lwl / lwr), as the vendor's lw / sw on its structs: assembled from bytes each access cost 10 to 13
+ * instructions, 66 k of the 178 k of a T33 AE frame (openimp #1322).
+ */
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#define T32_LE_WORDS 1
+struct t32_le_u32 { u32 v; } __attribute__((packed, may_alias));
+#endif
+
 static inline u32 t32_ld32(const u8 *p, u32 o)
 {
+#ifdef T32_LE_WORDS
+	return ((const struct t32_le_u32 *)(p + o))->v;
+#else
 	return p[o] | (u32)p[o + 1] << 8 | (u32)p[o + 2] << 16 | (u32)p[o + 3] << 24;
+#endif
 }
 
 static inline t32_u64 t32_ld64(const u8 *p, u32 o)
@@ -375,7 +389,11 @@ static inline t32_u64 t32_ld64(const u8 *p, u32 o)
 
 static inline void t32_wr32(u8 *p, u32 o, u32 v)
 {
+#ifdef T32_LE_WORDS
+	((struct t32_le_u32 *)(p + o))->v = v;
+#else
 	p[o] = (u8)v; p[o + 1] = (u8)(v >> 8); p[o + 2] = (u8)(v >> 16); p[o + 3] = (u8)(v >> 24);
+#endif
 }
 
 static inline void t32_wr16(u8 *p, u32 o, u32 v)
@@ -1241,10 +1259,7 @@ static inline int t32_aea_set_fps(const struct t32_aea_ctx *c, u32 ch, u32 fps, 
 
 static inline void t32_aea_cpy(u8 *dst, const u8 *src, u32 n)
 {
-	u32 k;
-
-	for (k = 0; k < n; k++)
-		dst[k] = src[k];
+	memcpy(dst, src, n);	/* separate blocks at every call; the vendor's memcpy (was a byte loop, openimp #1322) */
 }
 
 static inline void t32_aea_get_hist_bin(const struct t32_aea_ctx *c, u8 *out)

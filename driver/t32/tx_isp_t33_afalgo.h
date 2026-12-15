@@ -37,8 +37,15 @@
 #define T33_AFA_TAG_END		0x1520U
 
 static inline u32 t33_afa_rd16(const u8 *p) { return (u32)p[0] | (u32)p[1] << 8; }
+/* 32 bit words in line on a little endian build (openimp #1322) */
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+struct t33_afa_w { u32 v; } __attribute__((packed, may_alias));
+static inline u32 t33_afa_rd32(const u8 *p) { return ((const struct t33_afa_w *)p)->v; }
+static inline void t33_afa_wr32(u8 *p, u32 v) { ((struct t33_afa_w *)p)->v = v; }
+#else
 static inline u32 t33_afa_rd32(const u8 *p) { return (u32)p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
 static inline void t33_afa_wr32(u8 *p, u32 v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
+#endif
 
 /* fix_point_mult2_32 (shift counts modulo 32 as srlv / sllv) */
 static inline u32 t33_afa_mult2(u32 s, u32 a, u32 b)

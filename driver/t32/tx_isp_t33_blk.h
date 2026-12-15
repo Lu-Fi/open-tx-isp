@@ -213,7 +213,13 @@ static inline void t33_itp_ks(int a, int b, u32 bits, int smax, u32 *val, u32 *s
 
 static inline u32 t33_le32(const u8 *p)
 {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	struct t33_le_u32 { u32 v; } __attribute__((packed, may_alias));
+
+	return ((const struct t33_le_u32 *)p)->v;	/* one load in line (openimp #1322) */
+#else
 	return p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24;
+#endif
 }
 
 static inline int t33_s32(const u8 *p)

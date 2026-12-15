@@ -700,7 +700,13 @@ static inline void t32_awb_long_par_update(struct t32_awb *a, struct t32_awb_lp 
  */
 static inline u32 t32_awb_u32at(const u8 *raw, u32 off)
 {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	struct t32_awb_u32_w { u32 v; } __attribute__((packed, may_alias));
+
+	return ((const struct t32_awb_u32_w *)(raw + off))->v;	/* one load in line (openimp #1322) */
+#else
 	return raw[off] | (u32)raw[off + 1] << 8 | (u32)raw[off + 2] << 16 | (u32)raw[off + 3] << 24;
+#endif
 }
 
 static inline void t32_awb_put16at(u8 *raw, u32 off, u32 v)

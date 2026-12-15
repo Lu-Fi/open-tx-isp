@@ -55,7 +55,13 @@ static inline u32 t33_st_le16(const u8 *p)
 
 static inline u32 t33_st_le32(const u8 *p)
 {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	struct t33_st_u32 { u32 v; } __attribute__((packed, may_alias));
+
+	return ((const struct t33_st_u32 *)p)->v;	/* one load in line (openimp #1322) */
+#else
 	return p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24;
+#endif
 }
 
 /* AE buffer indices from 0x1708c: zone buffer (bits 4..5), histogram buffer (bits 0..1) */

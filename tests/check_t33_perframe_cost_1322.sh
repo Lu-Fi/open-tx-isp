@@ -6,7 +6,9 @@
 #    -ffreestanding: memcpy(&v, p, 4) is a real call; the T33 AWB made 7369 of them per frame);
 #  - the T33 LCE statistics readers (irq 8 / irq 30) load words, not bytes;
 #  - the ct detection runs its weighted sums with MXU2 when the MXU2 flag is on, and both drivers run the sums
-#    selftest before they set the flag; the flag is on by default on the T33 as on the T32.
+#    selftest before they set the flag; the flag is on by default on the T33 as on the T32;
+#  - the 32 bit accessors of the ported AE / AWB / AF / defog blocks are one load in line, not four byte loads
+#    (66 k of the 178 k instructions of a T33 AE frame; measured by tests/t33_aecost_host.sh).
 # Without an argument it also checks itself: every mutation of a copy of the sources must be reported.
 d=${1:-$(dirname "$0")/../driver}
 [ -f "$d/t32/tx_isp_t33_awbL.h" ] || { echo "usage: $0 [driver]" >&2; exit 2; }
@@ -29,6 +31,16 @@ run() {		# run <driver dir>: prints the findings, returns their number
 	for f in t32/tx_isp_t32_awbc.c t33/tx_isp_t33_awbc.c; do
 		grep -q 't32_awb_sums_mx_selftest(ai.a.par, p, s, ctd, ' "$D/$f" || { echo "check_t33_perframe_cost: $f sets the MXU2 flag without the sums selftest"; n=$((n + 1)); }
 	done
+	# the 32 bit accessors of the ported blocks: one load / store in line on a little endian build
+	for l in 'return ((const struct t32_le_u32 \*)(p + o))->v;' '((struct t32_le_u32 \*)(p + o))->v = v;' '^#define T32_LE_WORDS 1'; do
+		grep -q "$l" "$D/t32/tx_isp_t32_stats.h" || { echo "check_t33_perframe_cost: tx_isp_t32_stats.h word accessor byte by byte: $l"; n=$((n + 1)); }
+	done
+	body "$D/t32/tx_isp_t32_stats.h" t32_aea_cpy | grep -q 'memcpy(dst, src, n);' || { echo "check_t33_perframe_cost: t32_aea_cpy is a byte loop"; n=$((n + 1)); }
+	for fl in 'tx_isp_t33_blk.h|struct t33_le_u32 \*)p)->v' 'tx_isp_t33_stats.h|struct t33_st_u32 \*)p)->v' 'tx_isp_t33_defogpf.h|struct t33_dpf_w \*)(p))->v' \
+		  'tx_isp_t33_afalgo.h|struct t33_afa_w \*)p)->v' 'tx_isp_t33_af.h|struct t33_af_w \*)(p))->v' 'tx_isp_t32_af.h|struct t32_af_w \*)(p + o))->v' \
+		  'tx_isp_t32_awb.h|struct t32_awb_u32_w \*)(raw + off))->v'; do
+		grep -q "${fl#*|}" "$D/t32/${fl%%|*}" || { echo "check_t33_perframe_cost: ${fl%%|*} word accessor byte by byte"; n=$((n + 1)); }
+	done
 	grep -q '^static unsigned int awb_mxu = 1;' "$D/t33/tx_isp_t33_awbc.c" || { echo "check_t33_perframe_cost: T33 AWB MXU2 not on by default (the vendor runs tisp_awb_ct_detect_simd_3 in MXU2)"; n=$((n + 1)); }
 	return $n
 }
@@ -38,6 +50,8 @@ if [ -z "$1" ]; then
 	while IFS='|' read -r f e; do
 		[ -n "$f" ] || continue
 		m=$((m + 1)); rm -rf "$T/d"; mkdir -p "$T/d/t32" "$T/d/t33"
+		cp "$d"/t32/tx_isp_t32_stats.h "$d"/t32/tx_isp_t33_blk.h "$d"/t32/tx_isp_t33_stats.h "$d"/t32/tx_isp_t33_defogpf.h "$d"/t32/tx_isp_t33_afalgo.h \
+			"$d"/t32/tx_isp_t33_af.h "$d"/t32/tx_isp_t32_af.h "$d"/t32/tx_isp_t32_awb.h "$T/d/t32/"
 		cp "$d"/t32/tx_isp_t33_awbL.h "$d"/t32/tx_isp_t32_tmo.h "$d"/t32/tx_isp_t32_ivdcdrv.c "$d"/t32/tx_isp_t33_lcepf.h \
 			"$d"/t32/tx_isp_t32_awbdet.h "$d"/t32/tx_isp_t32_awbc.c "$T/d/t32/"; cp "$d"/t33/tx_isp_t33_awbc.c "$T/d/t33/"
 		sed "$e" "$d/$f" > "$T/d/$f"
@@ -55,6 +69,11 @@ t32/tx_isp_t32_awbdet.h|s/r = t32_awb_ct_detect_sums_mx(a, d, valid);/r = t32_aw
 t33/tx_isp_t33_awbc.c|s/t32_awb_sums_mx_selftest(ai.a.par, p, s, ctd, awbc_mxu_begin, awbc_mxu_end);/1;/
 t32/tx_isp_t32_awbc.c|s/t32_awb_sums_mx_selftest(ai.a.par, p, s, ctd, b, e);/1;/
 t33/tx_isp_t33_awbc.c|s/^static unsigned int awb_mxu = 1;/static unsigned int awb_mxu;/
+t32/tx_isp_t32_stats.h|s/^#define T32_LE_WORDS 1/#define T32_LE_WORDS_OFF 1/
+t32/tx_isp_t32_stats.h|s/memcpy(dst, src, n);	/for (; n; n--) *dst++ = *src++;	/
+t32/tx_isp_t33_blk.h|s/return ((const struct t33_le_u32 \*)p)->v;/return p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24;/
+t32/tx_isp_t33_defogpf.h|s/return ((const struct t33_dpf_w \*)(p))->v;/return p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24;/
+t32/tx_isp_t32_awb.h|s/return ((const struct t32_awb_u32_w \*)(raw + off))->v;/return raw[off];/
 MUT
 	echo "check_t33_perframe_cost: $((m - miss))/$m mutations detected"
 	[ $miss = 0 ] || fail=1

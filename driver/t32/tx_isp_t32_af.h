@@ -135,7 +135,13 @@ static inline u32 t32_af_r16(const u8 *p, u32 o)
 
 static inline u32 t32_af_r32(const u8 *p, u32 o)
 {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	struct t32_af_w { u32 v; } __attribute__((packed, may_alias));
+
+	return ((const struct t32_af_w *)(p + o))->v;	/* one load in line (openimp #1322) */
+#else
 	return (u32)p[o] | ((u32)p[o + 1U] << 8) | ((u32)p[o + 2U] << 16) | ((u32)p[o + 3U] << 24);
+#endif
 }
 
 static inline void t32_af_w16(u8 *p, u32 o, u32 v)

@@ -38,7 +38,13 @@ enum { T33_DPF_I_BUF = 1, T33_DPF_I_PHYS = 2, T33_DPF_I_EV = 6, T33_DPF_I_EV2 = 
 
 static inline u32 t33_dpf_le32(const u8 *p)
 {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	struct t33_dpf_w { u32 v; } __attribute__((packed, may_alias));
+
+	return ((const struct t33_dpf_w *)(p))->v;	/* one load in line (openimp #1322) */
+#else
 	return p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24;
+#endif
 }
 
 /* tisp_defog_interp_trans_k (T33: descending flag at +195; thresholds +8, descending +44 with the EV2 word) */

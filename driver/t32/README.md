@@ -122,6 +122,9 @@ generation-shared come from the shared code instead:
   about 7300 of them per frame, openimp #1322). The T33 LCE statistics readers load
   words, not bytes. `tests/t33_awbct_host.sh` and `tests/t33_lcepf_host.sh` hold the
   per-frame instruction counts against the vendor's.
+  The 32 bit accessors of the ported blocks (`t32_ld32` / `t32_wr32` and the per-header ones) are
+  one unaligned load / store in line on a little endian build, not four byte loads (a T33 AE
+  frame: 178 k -> 82 k instructions, `tests/t33_aecost_host.sh`).
 - Register lists (`tx_isp_t32_rcfg.h`): builder and walker for the RCFG list
   format, for S2 (the vendor driver runs one list at stream-on).
 

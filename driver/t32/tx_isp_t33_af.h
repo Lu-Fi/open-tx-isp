@@ -354,7 +354,13 @@ static inline void t33_af_attr_patch(u8 *s, const u8 *a)
 
 static inline u32 t33_af_le32(const u8 *p)
 {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	struct t33_af_w { u32 v; } __attribute__((packed, may_alias));
+
+	return ((const struct t33_af_w *)(p))->v;	/* one load in line (openimp #1322) */
+#else
 	return (u32)p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24;
+#endif
 }
 
 static inline void t33_af_attr_read(const u8 *s, const u8 *par, u8 *o)

@@ -502,7 +502,8 @@ static inline void t32_aev_list_alloc_calc(const u8 *ctune, u8 *buf, u8 *st, u32
 	u32 sC = t32_ld32(st, 620), sD = t32_ld32(st, 628), sE = t32_ld32(st, 624), sF = t32_ld32(st, 636);
 	struct t32_aev_fps f = { t32_ld32(buf, 8684), t32_ld32(st, 1264), t32_ld32(st, 1260), t32_ld32(buf, 8688),
 				 t32_ld32(buf, 8692), ch };
-	u32 s4 = f.nv << sx, s7 = f.nv, s2, s3, s5, s6, m, s1i, s2i, sel, xq, r, mode, th, t5;
+	/* s3 / s5 = 0: set on every path that reads them; the compiler cannot see it once the word loads are in line (#1322) */
+	u32 s4 = f.nv << sx, s7 = f.nv, s2, s3 = 0, s5 = 0, s6, m, s1i, s2i, sel, xq, r, mode, th, t5;
 	t32_u64 X = (t32_u64)a3 << 32 | a2, q;
 	int xf;
 
