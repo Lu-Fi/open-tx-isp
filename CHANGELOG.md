@@ -159,6 +159,14 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Vendor defects found while reading, kept as they are (same behaviour as before, to be decided): with `deflick_n == 0` the
   period search of `tisp_ae_ev_alloc_calc` can start at table entry 65535 (far outside the AE state), and it never ends if
   `deflick_n` is 255.
+- Batch 9, 1 more function in readable C: `api_ae_long_process` (per frame: AE state copy for the API, histogram bands by
+  the API thresholds, stored histogram x 4). 65 of 71 done. Proof: new oracle part `--hist`, 1500 states x 2 calls (empty /
+  small / wrapping histograms, thresholds of both channels) previous == new == vendor in both histogram arrays and
+  `ae_api_tmp` (3000 calls); 7 of 7 mutants fail; all older parts green in one run (`audit/t41-ae-c/prove-b9b.log`).
+  Instructions per call 5583 / 5910 / 4947 (vendor / previous / new); AE frame 69341 -> 68449 (vendor 64969). Device
+  (`dev/b9r1`): AE frame 178 -> 122 us, busy 14.2 / 12.4 %, 0 oops. Vendor defect kept: the 16-byte threshold copy reaches
+  8 bytes into the next channel (openimp #1502, with the two of batch 8). `vae_slock` has no user left and is kept (marked
+  used) for the test harness and the oracle.
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 

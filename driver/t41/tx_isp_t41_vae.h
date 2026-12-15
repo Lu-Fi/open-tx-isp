@@ -26,7 +26,8 @@ static u32 vae_ta_custom_en[2];
 /* custom AE library (#76): last values tisp_ae_algo_handle applied (event push only on a change), per channel */
 static u32 vae_ta_custom_again[2], vae_ta_custom_ev[2], vae_ta_custom_ev_short[2], vae_ta_custom_tgain[2], vae_ta_custom_tgain_short[2];
 static u32 vae_ae_ceguang[320 / 4];
-static u32 vae_slock[4];
+/* no code takes these locks any more (api_ae_long_process is C with irq-off sections); kept for the test harness and the oracle's data list */
+static u32 vae_slock[4] __attribute__((used));
 static const char vae_str[] = "t41-vae";
 
 static noinline void vae_fault_note(u32 addr, u32 pc)

@@ -717,7 +717,8 @@ def expo_run(e, pre, case, vendor):
     for k, o in enumerate(sorted(case['sh'])):
         sensor_stub(e, low + STUBS + 32 * k, case['sh'][o]); e.write(low + D.SENS + o, struct.pack('<I', low + STUBS + 32 * k))
     e.write(low + ALGO_U, b'\0' * 48)
-    ext = {'scm': e.addr(scm_n) + ch * 108, 'tpi': e.addr(par_n) + ch * 160}
+    hist_n = ('tisp_ae_hist', 'tisp_ae_hist_last', 'ae_api_tmp') if vendor else ('vae_tisp_ae_hist', 'tisp_ae_hist_last', 'ae_api_tmp_storage')
+    ext = {'hist': e.addr(hist_n[0]), 'hist_last': e.addr(hist_n[1]), 'scm': e.addr(scm_n) + ch * 108, 'tpi': e.addr(par_n) + ch * 160}
     for blk, off, fmt, val in case['pokes']:
         e.write((ext[blk] if blk in ext else L[blk]) + off, struct.pack(fmt, *(val if isinstance(val, tuple) else (val,))))
     blc, gib = low + 0x18000, low + 0x16000
@@ -738,7 +739,7 @@ def expo_run(e, pre, case, vendor):
         ins[name] = n
         out.append((stop, f, list(e.events), list(e.regs), {k: e.read(L[k], len(v)) for k, v in bl.items()},
                     e.read(low + D.CORE, 0x1000), e.read(low + D.SENS, 0x1000), e.read(e.addr(par_n), 504),
-                    v0 if 'calc_' in name else 0, e.read(low + ALGO_U, 16)))
+                    v0 if 'calc_' in name else 0, e.read(low + ALGO_U, 16) + (e.read(ext['hist'], 2104) + e.read(ext['hist_last'], 2104) + e.read(e.addr(hist_n[2]), 900) if case.get('hist') else b'')))
         if stop: break
     return out, ins
 
@@ -902,6 +903,29 @@ def alloc_case(rnd):
     return c
 
 
+def hist_case(rnd):
+    """api_ae_long_process twice: histogram (empty, small, counts that wrap), thresholds of both channels (the
+    vendor's 16-byte copy reaches the next channel), pixel count; both API arrays and ae_api_tmp are compared."""
+    c = expo_case(rnd); kind = rnd.choice(['empty', 'small', 'small', 'small', 'big'])
+    hist = [0 if kind == 'empty' else rnd.getrandbits(rnd.choice([4, 10, 16])) if kind == 'small' else rnd.getrandbits(32) for _ in range(256)]
+    if rnd.random() < .2: hist = [h if rnd.random() < .1 else 0 for h in hist]
+    def blocks():
+        b = bytearray(rnd.getrandbits(8) for _ in range(2104))
+        for chn in range(2):
+            t = [rnd.randrange(256) for _ in range(4)]
+            if rnd.random() < .8: t.sort()
+            b[chn * 1052 + 1044:chn * 1052 + 1048] = bytes(t)
+        return struct.unpack('<526I', bytes(b))
+    c['pokes'] += [('st', 0, '<256I', tuple(hist)), ('st', 0x2164, '<2H', (rnd.choice([1920, rnd.getrandbits(16)]), rnd.choice([1080, rnd.getrandbits(16)]))),
+                   ('hist', 0, '<526I', blocks()), ('hist_last', 0, '<526I', blocks())]
+    c['calls'] = [('api_ae_long_process', (), ()), ('api_ae_long_process', (), ())]; c['hist'] = True
+    return c
+
+
+def part_hist(a, ve, eo, eb):
+    return part_cases(a, ve, eo, eb, 'hist', a.hist, hist_case, ['api_ae_long_process'], 4410539)
+
+
 def part_alloc(a, ve, eo, eb):
     return part_cases(a, ve, eo, eb, 'alloc', a.alloc, alloc_case, ALLOC_FN, 26021539)
 
@@ -963,6 +987,7 @@ if __name__ == '__main__':
     ap.add_argument('--expo', type=int, default=0)
     ap.add_argument('--par', type=int, default=0)
     ap.add_argument('--alloc', type=int, default=0)
+    ap.add_argument('--hist', type=int, default=0)
     ap.add_argument('--verbose', action='store_true')
     ap.add_argument('--list', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 't41_vae', 'c_functions.txt'))
     a = ap.parse_args()
@@ -988,6 +1013,9 @@ if __name__ == '__main__':
     if a.alloc:
         ve = AT.Vend(a.ko).e; ve.hle['__div64_32'] = div64_32
         bad, done = part_alloc(a, ve, eo, eb); rc |= bool(bad); tested |= done & set(names)
+    if a.hist:
+        ve = AT.Vend(a.ko).e; ve.hle['__private_spin_lock_irqsave'] = lambda em: 0; ve.hle['private_spin_unlock_irqrestore'] = lambda em: 0
+        bad, done = part_hist(a, ve, eo, eb); rc |= bool(bad); tested |= done & set(names)
     if a.chain:
         bad, cov = part_chain(a, eo, eb, names); rc |= bool(bad)
         for n, (hit, total) in cov.report().items():

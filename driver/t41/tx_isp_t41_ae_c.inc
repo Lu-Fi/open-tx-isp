@@ -159,7 +159,9 @@ struct t41_vae_state {
 	u32 rsv_1dd8;
 	u32 cur_dgain_short;	/* 0x1ddc */
 	u32 zone_mean[T41_AE_ZONES][T41_AE_ZONES];		/* 0x1de0: mean luma per zone */
-	u8 rsv_2164[0x216a - 0x2164];
+	u16 stat_w;		/* 0x2164: stat_w x stat_h = pixels the histogram counts */
+	u16 stat_h;		/* 0x2166 */
+	u16 rsv_2168;
 	u16 frame_lines;	/* 0x216a: lines per frame at the current frame rate */
 	u16 par_h72;		/* 0x216c: tisp_par_info + ch * 160 + 72 (the word before frame_lines there) */
 	u8 rsv_216e[0x2176 - 0x216e];
@@ -336,6 +338,7 @@ T41AE_AT(t41_vae_state, line_us, 0x21e8); T41AE_AT(t41_vae_state, keep_cfg, 0x26
 T41AE_AT(t41_vae_cache, min_it, 0x260); T41AE_AT(t41_vae_cache, min_it_short, 0x280); T41AE_AT(t41_vae_cache, list, 0x2a4);
 T41AE_AT(t41_vae_cache, keep, 0x4f8); T41AE_AT(t41_vae_cache, keep_dgain_all, 0x500);
 T41AE_AT(t41_vae_bank, limit_frames, 0x64c); T41AE_AT(t41_vae_bank, deflick_luma, 0x7a4); T41AE_AT(t41_vae_cache, limit_count, 0x4a0);
+T41AE_AT(t41_vae_state, stat_w, 0x2164);
 _Static_assert(sizeof(struct t41_vae_bank) == 2320 && sizeof(struct t41_vae_state) == 9752 && sizeof(struct t41_vae_cache) == 1672,
 	       "T41 AE block sizes");
 _Static_assert(sizeof(struct t41_vae_bv_ref) == 452 && sizeof(struct t41_vae_fliker) == 10864, "T41 AE block sizes 2");
@@ -2537,6 +2540,72 @@ static void t41ae_par_update_trig(u32 ch)
 	t41ae_set_sensor_fps(ch & 255);
 }
 
+/* the luma histogram as the tuning API reports it: tisp_ae_hist (work copy) and tisp_ae_hist_last, one per channel */
+struct t41_vae_hist_api {
+	u32 hist[256];
+	u32 band[5];	/* share of the pixels (/ 65535) below thr[0], between the thresholds, from thr[3] on */
+	u8 thr[4];
+	u8 rsv[4];
+};
+_Static_assert(sizeof(struct t41_vae_hist_api) == 1052, "T41 AE histogram report");
+
+/*
+ * Vendor api_ae_long_process, every AE frame: the first 900 bytes of the AE state go to ae_api_tmp; the histogram
+ * is summed into the five bands of the API's thresholds (as shares of 65535; band 0 takes the rounding rest, an
+ * empty histogram is all band 0) and stored as the last one with the bins x 4; bin 0 of the stored copy is the
+ * pixel count minus the other bins.  Vendor quirks, kept: the thresholds are copied with 16 bytes, 8 more than
+ * are left in the block (into bins 0 and 1 of the next channel; past both arrays for channel 1); the second
+ * copy of the histogram is taken outside the lock.
+ */
+static void t41ae_api_long_process(u32 ch)
+{
+	const struct t41_vae_state *st = t41ae_state(ch);
+	struct t41_vae_hist_api *cur = (struct t41_vae_hist_api *)(void *)vae_tisp_ae_hist + ch;
+	struct t41_vae_hist_api *last = (struct t41_vae_hist_api *)(void *)tisp_ae_hist_last + ch;
+	unsigned long flags;
+	u32 total, sum = 0, i, k;
+
+	local_irq_save(flags);
+	memcpy(ae_api_tmp_storage, st, 900);
+	local_irq_restore(flags);
+	memcpy(cur->hist, st->hist, sizeof(cur->hist));
+	local_irq_save(flags);
+	memcpy((u8 *)cur + offsetof(struct t41_vae_hist_api, thr), (const u8 *)last + offsetof(struct t41_vae_hist_api, thr), 16);
+	local_irq_restore(flags);
+
+	for (k = 0; k < 5; k++)
+		cur->band[k] = 0;
+	for (i = 0; i < cur->thr[0]; i++)
+		cur->band[0] += st->hist[i];
+	for (k = 1; k < 4; k++)
+		for (i = cur->thr[k - 1]; i < cur->thr[k]; i++)
+			cur->band[k] += st->hist[i];
+	i = cur->thr[3];
+	do {
+		cur->band[4] += st->hist[i];
+	} while (++i != 256);
+	total = cur->band[0] + cur->band[1] + cur->band[2] + cur->band[3] + cur->band[4];
+	if (!total) {
+		cur->band[0] = 65535;
+		for (k = 1; k < 5; k++)
+			cur->band[k] = 0;
+	} else {
+		for (k = 1; k < 5; k++)
+			cur->band[k] = (u32)t41ae_fix_div(0, t41ae_fix_mult2(0, cur->band[k], 65535), total);
+		cur->band[0] = 65535 - cur->band[4] - (cur->band[1] + cur->band[2] + cur->band[3]);
+	}
+
+	local_irq_save(flags);
+	memcpy(last->hist, cur->hist, sizeof(last->hist));
+	for (i = 1; i < 256; i++) {
+		last->hist[i] <<= 2;
+		sum += last->hist[i];
+	}
+	last->hist[0] = (u32)st->stat_w * st->stat_h - sum;
+	memcpy(last->band, cur->band, sizeof(last->band));
+	local_irq_restore(flags);
+}
+
 /*
  * Vendor tisp_ae_calc_process, the AE frame: a changed WDR mode restarts the start-value frames; with retune set the
  * sensor parameters are read again; metering and the exposure step; the exposure goes to the sensor and the ISP
@@ -2570,7 +2639,7 @@ static void t41ae_calc_process(u32 ch)
 		cache->retune = 0;
 		cache->retune_seen = 0;
 	}
-	t41ae_lifted(vae_api_ae_long_process, ch, 0, 0, 0);
+	t41ae_api_long_process(ch);
 	if (vae_ta_custom_en[ch] == 1)
 		vae_x_private_complete((u32)(uintptr_t)ae_algo_comp_storage + (ch << 4), 0, 0, 0, 0);
 }
@@ -2960,5 +3029,11 @@ u64 noinline vae_tisp_ae_ev_alloc_calc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 {
 	t41ae_ev_alloc_calc(a0, T41AE_U64(a2, a3), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 0), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 1),
 			    (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 2), T41AE_STACK_ARG(csp, 3));
+	return 0;
+}
+
+u64 noinline vae_api_ae_long_process(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_api_long_process(a0);
 	return 0;
 }
