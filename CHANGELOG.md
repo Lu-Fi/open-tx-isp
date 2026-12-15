@@ -23,6 +23,7 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-15: T32 / T33 review fixes: teardown order, AWB buffer, cached LCE / AE / list access, defog work queue (openimp #1474-#1477)
 
 - #1475 rmmod order: `t32_hw_exit` (T33) unmapped `isp_base` and freed `tisp_w` before `t33_mod_free` stopped the per-frame defog (`t33_dpf_work`, system_wq) and LCE works; a work queued by the last interrupt could touch unmapped registers. AE / AWB / defog / LCE works now end before `t33_evq_free`, the unmap and the frees, like the vendor's `lib_tisp_deinit` (0x262b4: ae / awb / defog / lce deinit before `tisp_top_deinit` 0x26484). Guard `tests/check_t33_review_1474.sh`. check-soc t33: only `t32_hw_exit` differs.
+- #1476 AWB: the T33 AWB event work (`awbc_work_fn`) allocated its ~410 byte output block with `kmalloc(GFP_KERNEL)` every frame (reclaim could stall the ordered AE / AWB / LCE event queue, a failure dropped the frame silently). It now uses one static block under `awbc_lock`; the vendor `tisp_awb_process` (0x3b0d4) allocates nothing per frame. AWB output equal to the vendor (tests/t33_awbct_host.sh: 4 frames, 0 mismatches, 1.01 x instructions). check-soc t33: `awbc_work_fn` + .bss offset shifts in tx_isp_t33_awbc (same instruction counts).
 
 ## 2026-12-15: T32 / T33 defog grid filter and T33 LCE statistics copy at the vendor's instruction cost (openimp #1322)
 

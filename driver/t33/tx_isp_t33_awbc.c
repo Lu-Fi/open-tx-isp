@@ -246,16 +246,14 @@ static const u8 *awbc_stat_cached(const u8 *unc)
 
 static void awbc_work_fn(struct work_struct *w)
 {
-	struct t33_awb_out *o;
+	static struct t33_awb_out awbc_out;	/* #1476: under awbc_lock; vendor tisp_awb_process 0x3b0d4 allocates nothing */
+	struct t33_awb_out *o = &awbc_out;
 	const u32 *info, *stat;
 	unsigned int i;
 	int s, satw_on;
 	u16 satw_save;
 
 	(void)w;
-	o = kmalloc(sizeof(*o), GFP_KERNEL);
-	if (!o)
-		return;
 	mutex_lock(&awbc_lock);
 	if (!ready || !awbInfo[0] || !stAwbStatBuff[0])
 		goto out;
@@ -293,7 +291,6 @@ static void awbc_work_fn(struct work_struct *w)
 	t33_calgo_awb_tick();	/* a custom AWB library (#805): the statistics of this frame are ready */
 out:
 	mutex_unlock(&awbc_lock);
-	kfree(o);
 }
 static DECLARE_WORK(awbc_work, awbc_work_fn);
 
