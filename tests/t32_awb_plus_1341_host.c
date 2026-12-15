@@ -89,6 +89,24 @@ int main(void)
 			CHECK(wr[0] != wv[0], "vendor raw path differs from wb");
 		}
 	}
+	/* T33 enter: 1 .. 4 as the T32 modes (3 / 4 white-balanced), 5 and above = vendor */
+	{
+		unsigned int wb = 7;
+
+		par.sat_mode = 2;
+		on = t33_awb_plus_enter(&par, 0, &save, &wb);
+		CHECK(!on && par.sat_mode == 2 && wb == 0, "T33 sel 0: vendor");
+		on = t33_awb_plus_enter(&par, 4, &save, &wb);
+		CHECK(on && par.sat_mode == 2 && wb == 1, "T33 sel 4: min/mean in wb space");
+		t32_awb_plus_leave_wb(&par, on, save, &wb);
+		par.sat_mode = 2;
+		on = t33_awb_plus_enter(&par, 3, &save, &wb);
+		CHECK(on && par.sat_mode == 1 && wb == 1 && save == 2, "T33 sel 3: min/max in wb space");
+		t32_awb_plus_leave_wb(&par, on, save, &wb);
+		CHECK(par.sat_mode == 2 && wb == 0, "T33 sel 3: restored");
+		on = t33_awb_plus_enter(&par, 5, &save, &wb);
+		CHECK(!on && par.sat_mode == 2 && wb == 0, "T33 sel 5: T32 only, vendor here");
+	}
 	if (!fails)
 		printf("t32_awb_plus_1341_host: ok\n");
 	return fails ? 1 : 0;

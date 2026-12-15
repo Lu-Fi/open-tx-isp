@@ -41,6 +41,7 @@
 
 #include "tx_isp_t32.h"
 #include "tx_isp_t32_aespeed.h"
+#include "tx_isp_t32_flkplus.h"
 #include "tx_isp_t32_aechain.h"
 #include "tx_isp_t32_libwrap.h"
 #include "tx_isp_t32_aesns.h"

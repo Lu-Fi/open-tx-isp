@@ -11,7 +11,7 @@ if [ "$2" = --mutate ] || [ "$1" = --mutate ]; then
 		n=$((n + 1)); sh "$self" "$t/driver" >/dev/null 2>&1; [ $? -eq 1 ] || { echo "mutation $n not caught"; bad=1; }; rm -rf "$t"
 	done
 	for f in t32/tx_isp_t32_awbc.c t33/tx_isp_t33_awbc.c; do
-		t=$(mktemp -d); cp -r "$d" "$t"/driver; sed -i '/t32_awb_plus_leave/d; /t32_awb_lg_diag = NULL;/d' "$t/driver/$f"
+		t=$(mktemp -d); cp -r "$d" "$t"/driver; sed -i '/t32_awb_plus_leave/d; /satw_on, satw_save/d; /t32_awb_lg_diag = NULL;/d' "$t/driver/$f"
 		sh "$self" "$t/driver" >/dev/null 2>&1; [ $? -eq 1 ] || { echo "mutation leave $f not caught"; bad=1; }; rm -rf "$t"
 	done
 	t=$(mktemp -d); cp -r "$d" "$t"/driver; sed -i 's/tx_isp_t33_awb_plus.o/tx_isp_t33_dn_vis.o/' "$t/driver/t33/Kbuild"
@@ -26,8 +26,9 @@ for f in "$h" "$d/t32/tx_isp_t32_awb_plus.c" "$d/t32/tx_isp_t32_awbc.c" "$d/t33/
 grep -q '^unsigned int awb_sat_weight;$' "$d/t32/tx_isp_t32_awb_plus.c" || no "default is not 0 (vendor)"
 grep -q 'T32_AWB_AT(3438, u16 sat_mode)' "$d/t32/tx_isp_t32_awb.h" || no "sat_mode is not par word 3438"
 grep -q 't33_aL_r16(par, 3438)' "$d/t32/tx_isp_t33_awbL.h" || no "T33 sat_weight does not read word 3438"
-grep -q 't32_awb_plus_enter(ai.a.par, ACCESS_ONCE(awb_sat_weight)' "$d/t33/tx_isp_t33_awbc.c" || no "enter missing in t33"
-grep -q 't32_awb_plus_leave(ai.a.par, satw_on, satw_save)' "$d/t33/tx_isp_t33_awbc.c" || no "leave missing in t33"
+grep -q 't33_awb_plus_enter(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save, &t32_awb_lg_sat_wb)' "$d/t33/tx_isp_t33_awbc.c" || no "enter missing in t33"
+grep -q 't32_awb_plus_leave_wb(ai.a.par, satw_on, satw_save, &t32_awb_lg_sat_wb)' "$d/t33/tx_isp_t33_awbc.c" || no "leave missing in t33"
+grep -q 'if (t32_awb_lg_sat_wb)' "$d/t32/tx_isp_t33_awbalg.h" || no "T33 long algorithm ignores awb_sat_weight 3 / 4"
 # T32 (#1341 modes 3 / 4 / 5, #1348 ring): the wb enter / leave around the frame, the diag pointer cleared after it
 grep -q 't32_awb_plus_enter_wb(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save, &t32_awb_lg_sat_wb)' "$d/t32/tx_isp_t32_awbc.c" || no "enter_wb missing in t32"
 grep -q 't32_awb_plus_leave_wb(ai.a.par, satw_on, satw_save, &t32_awb_lg_sat_wb)' "$d/t32/tx_isp_t32_awbc.c" || no "leave_wb missing in t32"

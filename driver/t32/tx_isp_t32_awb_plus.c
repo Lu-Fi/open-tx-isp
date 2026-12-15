@@ -8,7 +8,7 @@
 unsigned int awb_sat_weight;
 #ifdef TX_ISP_T33
 module_param(awb_sat_weight, uint, 0644);
-MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: T33: AWB saturation weighting of the zones (0 = tuning bin = vendor, default; 1 = min/max, 2 = min/mean, beyond vendor)");
+MODULE_PARM_DESC(awb_sat_weight, "oimp_awb_plus: T33: AWB saturation weighting of the zones (0 = tuning bin = vendor, default; beyond vendor: 1 = min/max, 2 = min/mean on RAW colour, 3 = min/max, 4 = min/mean in white-balanced space)");
 #else
 #include <linux/spinlock.h>
 #include <linux/kernel.h>

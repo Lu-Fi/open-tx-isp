@@ -11,6 +11,11 @@
 
 #include "tx_isp_t32_stats.h"
 
+/* openimp #1341 oimp_flicker_plus AUTO gate (tx_isp_t32_flkplus.h, included by the AE units first); empty = vendor */
+#ifndef T32_FLK_AFMODE
+#define T32_FLK_AFMODE(m) (m)
+#endif
+
 struct t32_aev_ops {
 	u32 (*div32)(u32 shift, u32 a, u32 b);
 	u32 (*mult2_32)(u32 shift, u32 a, u32 b);
@@ -190,7 +195,7 @@ static inline u32 t32_aev_api_ev_alloc_calc(const u8 *tune, const u8 *buf, const
 	u32 gain_min_prod = ops->mult2_32(sh, ag_min, dg_min);
 	u32 ag_ratio = ops->div32(sh, t32_ld32(st, T32_AEV_ST_AG_MAX), ag_min);
 
-	t32_aev_core(st, sh, t32_st16(tune, T32_AEA_T_AFEN), t32_st16(tune, T32_AEA_T_AFMODE),
+	t32_aev_core(st, sh, t32_st16(tune, T32_AEA_T_AFEN), T32_FLK_AFMODE(t32_st16(tune, T32_AEA_T_AFMODE)),
 		     t32_st16(tune, T32_AEV_T_AF_RATIO), T32_AEV_AF_RATIO_LIMIT, buf[T32_AEA_BUF_AFSTEP],
 		     target_lo, target_hi, gain_min_prod, &it_val, &dg_ratio, &ag_ratio, ops);
 	*out_it = it_val >> sx;
@@ -377,7 +382,7 @@ static inline void t32_aev_ev_alloc_calc(const u8 *tune, u8 *buf, u8 *st, u32 a2
 		*o_c = t32_aev_clamp(buf, 8620, sF, sC);
 		break;
 	default:
-		flag = t32_aev_core(st, sh, t32_st16(tune, 2920), t32_st16(tune, 2922), t32_st16(tune, 2924),
+		flag = t32_aev_core(st, sh, t32_st16(tune, 2920), T32_FLK_AFMODE(t32_st16(tune, 2922)), t32_st16(tune, 2924),
 				    k50, buf[12842], a2, a3, m, &s0, &s1, &s2, ops);
 		*o_b = ops->mult2_32(sh, s2, sB);
 		*o_c = ops->mult2_32(sh, s1, sC);

@@ -107,8 +107,13 @@ static inline int t33_awb_long_alogrithm(struct t32_awb *a, struct t32_awb_ctd *
 	t32_awb_lg_means(a, &l);
 	t32_awb_lg_shares(a, &l);
 	t32_awb_lg_clear(a, &l);
-	if ((u16)(par->sat_mode - 1) < 2)
-		t32_awb_sat_weight(par, st->g0_n_r, st->g0_den, st->g0_n_b, st->g0_w, st->zt2, l.gain);
+	if ((u16)(par->sat_mode - 1) < 2) {
+		if (t32_awb_lg_sat_wb)	/* openimp #1341 awb_sat_weight 3 / 4 (beyond vendor) */
+			t32_awb_sat_weight_wb(par, st->g0_n_r, st->g0_den, st->g0_n_b, st->g0_w, st->zt2,
+					      a->hw ? a->hw->gain_r : 0, a->hw ? a->hw->gain_b : 0);
+		else
+			t32_awb_sat_weight(par, st->g0_n_r, st->g0_den, st->g0_n_b, st->g0_w, st->zt2, l.gain);
+	}
 	if (t33_st_le16(buf) != t33_st_le16(buf + t33_awb_tag_off(l.rows, l.cols))) {
 		(*drops)++;
 		return 2;
