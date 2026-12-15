@@ -474,13 +474,14 @@ void t33_aec_frame_start(void)
  * tisp_ae_weight_mean / api_ae_long_process read the zone buffer cached after
  * private_dma_cache_sync(0, buf, 4096, 0).  Ours: the cached alias of the
  * zone buffer, invalidated, instead of byte reads through KSEG1 (#1322).
+ * The histogram bank the same way (#1474: 258 uncached word loads per frame before).
  */
-static const u8 *aec_zone_cached(const u8 *unc)
+static const u8 *aec_buf_cached(const u8 *unc, u32 bytes)
 {
 #ifdef CONFIG_MIPS
 	const u8 *c = (const u8 *)CKSEG0ADDR(CPHYSADDR((unsigned long)unc));
 
-	t32_hw_stat_sync(c, T33_AE_ZBUF_BYTES);
+	t32_hw_stat_sync(c, bytes);
 	return c;
 #else
 	return unc;
@@ -505,8 +506,8 @@ static void aec_work_fn(struct work_struct *w)
 	n = aec.n;
 	front.zidx = stat_num[0];
 	front.hidx = stat_num[1];
-	t33_ae_load(&aec, &front, aec_zone_cached(zbufs + front.zidx * T33_AE_ZBUF_BYTES),
-		    hbufs + front.hidx * T33_AE_HBUF_BYTES);
+	t33_ae_load(&aec, &front, aec_buf_cached(zbufs + front.zidx * T33_AE_ZBUF_BYTES, T33_AE_ZBUF_BYTES),
+		    aec_buf_cached(hbufs + front.hidx * T33_AE_HBUF_BYTES, T33_AE_HBUF_BYTES));
 	st.writes += n;
 	if (t33_ae_dg_word(&aec, n, &dg)) {
 		t33_dg_list_set(dg);

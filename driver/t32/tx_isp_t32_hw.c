@@ -3985,6 +3985,18 @@ static void t33_lcepf_wbinv(unsigned long pages, u32 len)
 #endif
 }
 
+/*
+ * #1474: the LCE curve buffer is written through its cached (KSEG0) alias only, like the vendor's kmalloc
+ * buffer; the hardware reads half 1, which is written back after each CPU copy (tisp_lce_interrupt_static:
+ * private_dma_cache_sync(0, curve, 5760, 1) at 0x60280).
+ */
+static void t33_lcepf_wback(const void *p, u32 len)
+{
+#ifdef CONFIG_MIPS
+	dma_cache_sync(NULL, (void *)p, len, DMA_TO_DEVICE);	/* private_dma_cache_sync(0, p, len, 1) */
+#endif
+}
+
 static void t33_lcepf_inv(const void *p, u32 len)
 {
 #ifdef CONFIG_MIPS
@@ -4034,10 +4046,10 @@ static void t33_lcepf_isr8(void)
 	stat = (u8 *)t33_lce_stat_pages;
 	t33_lcepf_inv(stat + (idx & 3) * T33_LCE_STAT_PART, T33_LCE_STAT_PART);
 	spin_lock(&t33_lcepf_lock);
-	t33_lcepf_irq8(t33_lcepf, t33_lce_sec, idx, stat, (u32)virt_to_phys((void *)t33_lce_stat_pages),
-		       (u32)virt_to_phys((void *)t33_lsf_hist_pages),
-		       (u8 *)CKSEG1ADDR(virt_to_phys((void *)t33_lce_curve_pages)),
-		       (u32)virt_to_phys((void *)t33_lce_curve_pages), l16 ? l16 : dummy, l37);
+	if (t33_lcepf_irq8(t33_lcepf, t33_lce_sec, idx, stat, (u32)virt_to_phys((void *)t33_lce_stat_pages),
+			   (u32)virt_to_phys((void *)t33_lsf_hist_pages), (u8 *)t33_lce_curve_pages,
+			   (u32)virt_to_phys((void *)t33_lce_curve_pages), l16 ? l16 : dummy, l37))
+		t33_lcepf_wback((void *)t33_lce_curve_pages, T33_LCE_CURVE_HALF);	/* before list 16 starts */
 	spin_unlock(&t33_lcepf_lock);
 	t33_lcepf_irq8s++;
 	/* stIspInitPar sensors == 1 */
@@ -4076,8 +4088,9 @@ static void t33_lcepf_work(struct work_struct *w)
 {
 	if (!ACCESS_ONCE(t33_lcepf_ready))
 		return;
+	/* half 2 is CPU-only (the irq 8 copy reads it cached): no sync, as tisp_lce_write_all_reg after init */
 	if (t33_lcepf_process(t33_lcepf, t33_lce_sec, isp_rd(T33_LSF_DATAOUT_REG),
-			      (u32 *)CKSEG1ADDR(virt_to_phys((void *)t33_lce_curve_pages) + T33_LCE_CURVE_HALF)))
+			      (u32 *)(t33_lce_curve_pages + T33_LCE_CURVE_HALF)))
 		t33_lcepf_curves++;
 }
 static DECLARE_WORK(t33_lcepf_w, t33_lcepf_work);
@@ -4221,11 +4234,12 @@ static void t33_tisp_init(const u8 *bin, u32 bytes)
 			t33_lce_curve_pages = t32_dma_zpages(T33_LCE_CURVE_ORDER);
 		if (!t33_lce_stat_pages)
 			t33_lce_stat_pages = t32_dma_zpages(T33_LCE_STAT_ORDER);
-		/* EV / BV 0 as the vendor's init; the curve written uncached */
+		/* EV / BV 0 as the vendor's init; the curve written cached, then written back (#1474) */
 		memcpy(t33_lce_sec, bin + off, sizeof(t33_lce_sec));
 		t33_lcepf_wbinv(t33_lce_stat_pages, T33_LCE_STAT_BYTES);	/* read cached by irq 8 */
 		if (buf && t33_lce_curve_pages && t33_lce_stat_pages) {
-			t33_lce_curve_default((u8 *)CKSEG1ADDR(virt_to_phys((void *)t33_lce_curve_pages)));
+			t33_lce_curve_default((u8 *)t33_lce_curve_pages);
+			t33_lcepf_wbinv(t33_lce_curve_pages, T33_LCE_CURVE_BYTES);
 			t33_mod_done(T33_MOD_LCE,
 				     t33_lce_init(t33_lce_sec, width, height, 0, 0,
 						  (u32)virt_to_phys((void *)t33_lce_curve_pages),
@@ -4385,7 +4399,7 @@ static void t33_sw_lce(const u8 *bin, u32 bytes)
 	spin_lock_irq(&t33_lcepf_lock);
 	memcpy(t33_lce_sec, bin + off, sizeof(t33_lce_sec));
 	t33_lcepf_switch_para(t33_lcepf, t33_lce_sec,
-			      (u32 *)CKSEG1ADDR(virt_to_phys((void *)t33_lce_curve_pages) + T33_LCE_CURVE_HALF),
+			      (u32 *)(t33_lce_curve_pages + T33_LCE_CURVE_HALF),	/* cached, #1474 */
 			      (u32)virt_to_phys((void *)t33_lce_curve_pages),
 			      (u32)virt_to_phys((void *)t33_lsf_hist_pages), l16 ? l16 : dummy, l37, t33_lce_mode);
 	spin_unlock_irq(&t33_lcepf_lock);

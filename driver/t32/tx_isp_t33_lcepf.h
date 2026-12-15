@@ -693,8 +693,8 @@ static inline void t33_lcepf_irq30(struct t33_lce_pf *c, const u8 *s, const u8 *
  * curve / curve_pa the curve buffer, l16 / l37 the two lists.  The caller
  * then starts list 16 (one sensor) and, when 0x25040 reads 0, list 37.
  */
-static inline void t33_lcepf_irq8(struct t33_lce_pf *c, const u8 *s, u32 idx, const u8 *stat, u32 stat_pa,
-				  u32 hist_pa, u8 *curve, u32 curve_pa, u32 *l16, u32 *l37)
+static inline int t33_lcepf_irq8(struct t33_lce_pf *c, const u8 *s, u32 idx, const u8 *stat, u32 stat_pa,
+				 u32 hist_pa, u8 *curve, u32 curve_pa, u32 *l16, u32 *l37)
 {
 	u32 part = (idx & 3) * T33_LCE_STAT_PART;
 
@@ -705,7 +705,9 @@ static inline void t33_lcepf_irq8(struct t33_lce_pf *c, const u8 *s, u32 idx, co
 		memcpy(curve, curve + T33_LCE_CURVE_HALF, T33_LCE_CURVE_HALF);
 		T33_SW(l16, T33_LCE_SLOT_CURVE, curve_pa);
 		T33_SW(l16, T33_LCE_SLOT_EN, 1);
+		return 1;	/* the caller writes curve half 1 back (cached buffer) */
 	}
+	return 0;
 }
 
 /* the end of tisp_lce_interrupt_static: list 37's start word, before the 0x25040 check */

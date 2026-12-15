@@ -63,7 +63,12 @@ int tisp_reg_write_t33(u32 ch, u32 mod, u32 reg, u32 val)
 	if (mod >= T33_MODULES || !(t33_mod_built & (1ULL << mod)) || !t33_mod_page[mod])
 		return 0;
 	l = (u32 *)CKSEG1ADDR(virt_to_phys((void *)t33_mod_page[mod]));
-	if (reg == 0x3fff || reg + 1 > l[0] || reg + 1 >= T33_SLOT_WORDS) {
+	/*
+	 * #1474: no read of the list length word 0 (one uncached load per write; the vendor 0x1ae70 has no length
+	 * check at all).  The slot bound keeps the store inside the page; a slot past the list length is
+	 * never fetched by the core.
+	 */
+	if (reg == 0x3fff || reg + 1 >= T33_SLOT_WORDS) {
 		t33_bst_bad++;		/* the block code and the list layout disagree */
 		return 0;
 	}

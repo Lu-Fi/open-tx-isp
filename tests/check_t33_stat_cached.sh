@@ -9,9 +9,10 @@ aec=$d/t33/tx_isp_t33_aec.c; awb=$d/t33/tx_isp_t33_awbc.c
 [ -f "$aec" ] && [ -f "$awb" ] || { echo "usage: $0 [driver]" >&2; exit 2; }
 fail=0
 body() { awk -v F="$2" '$0 ~ "^static .*" F "\\(" {p=1} p {print} p && /^}/ {exit}' "$1"; }
-body "$aec" aec_zone_cached | grep -q 't32_hw_stat_sync(c, T33_AE_ZBUF_BYTES);' || { echo "check_t33_stat_cached: AE zone bank not invalidated"; fail=1; }
-body "$aec" aec_zone_cached | grep -q 'CKSEG0ADDR' || { echo "check_t33_stat_cached: AE zone read not cached"; fail=1; }
-grep -q 't33_ae_load(&aec, &front, aec_zone_cached(zbufs' "$aec" || { echo "check_t33_stat_cached: AE frame reads the uncached zone buffer"; fail=1; }
+body "$aec" aec_buf_cached | grep -q 't32_hw_stat_sync(c, bytes);' || { echo "check_t33_stat_cached: AE zone / histogram bank not invalidated"; fail=1; }
+body "$aec" aec_buf_cached | grep -q 'CKSEG0ADDR' || { echo "check_t33_stat_cached: AE zone / histogram read not cached"; fail=1; }
+grep -q 't33_ae_load(&aec, &front, aec_buf_cached(zbufs + front.zidx \* T33_AE_ZBUF_BYTES, T33_AE_ZBUF_BYTES),' "$aec" || { echo "check_t33_stat_cached: AE frame reads the uncached zone buffer"; fail=1; }
+grep -q 'aec_buf_cached(hbufs + front.hidx \* T33_AE_HBUF_BYTES, T33_AE_HBUF_BYTES));' "$aec" || { echo "check_t33_stat_cached: AE frame reads the uncached histogram buffer (#1474)"; fail=1; }
 body "$awb" awbc_stat_cached | grep -q 't32_hw_stat_sync(c + (t33_hw_rd(0x1608c) & 3) \* AWBC_STAT_ONE, AWBC_STAT_ONE);' || { echo "check_t33_stat_cached: AWB bank not invalidated"; fail=1; }
 body "$awb" awbc_stat_cached | grep -q 'CKSEG0ADDR' || { echo "check_t33_stat_cached: AWB read not cached"; fail=1; }
 grep -q 'awbc_stat_cached((const u8 \*)(unsigned long)stat\[1\])' "$awb" || { echo "check_t33_stat_cached: AWB process reads the uncached banks"; fail=1; }
