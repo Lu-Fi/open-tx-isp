@@ -175,6 +175,8 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   with "no vendor translation" (no behaviour change, the core and the detector are unchanged). It now compares against the
   frozen generator output `tests/flicker_plus/vendor_fliker_ref.inc` (22200 calls, 0 differ) and still fails if the driver
   carries the function neither generated nor in `c_functions.txt`.
+  `tests/check_t41_custom_ae.sh` likewise looked for the `tisp_ae_algo_*` entries only in the generated file; it now accepts
+  them in `tx_isp_t41_ae_c.inc` too (a renamed entry still fails).
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 
