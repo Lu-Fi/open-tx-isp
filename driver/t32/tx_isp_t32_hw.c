@@ -249,6 +249,7 @@ static void t33_lcepf_isr30(void);
 #define T33_MSCA_TMO_FD	(1U << 10)	/* system irq 42: tisp_tmo_t33_frame_done_interrupt */
 static void t33_tmo_isr9(void);
 static void t33_tmo_fd42(void);
+static void t33_tmo_overflow(void);
 #endif
 
 #ifndef TX_ISP_T33
@@ -305,6 +306,10 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 	isp_wr(T32_CHDONE_CLR, done);
 	if (s2)
 		isp_wr(T32_INT2_STA - 4, s2);
+#ifdef TX_ISP_T33
+	if (s2)		/* vendor: error status acknowledged, then the TMO overflow process (#1498) */
+		t33_tmo_overflow();
+#endif
 	isp_wr(T32_MSCADONE_CLR, msca);
 	isp_wr(T32_INT3_CLR, s3);
 	if (T32_SOC_LIST_IRQ)
@@ -2270,7 +2275,7 @@ static void t33_g16_tmo_irq(u32 ch, u32 irq)
  * when tispTmoRefresh is set.  Irq 11 (tisp_tmo_dma_interrupt) only returns 1.  Before, irq 9 was ignored and
  * irq 42 ran once at the first frame end: the soft process words never reached list 8.
  */
-static u32 t33_tmo_iadam, t33_tmo_irq9s, t33_tmo_fd42s;
+static u32 t33_tmo_iadam, t33_tmo_irq9s, t33_tmo_fd42s, t33_tmo_ovf_n;
 
 static u32 t33_tmop_rd(u32 a)
 {
@@ -2282,7 +2287,8 @@ static void t33_tmop_wr(u32 a, u32 v)
 	isp_wr(a, v);
 }
 
-static const struct t33_tmoq_ops t33_tmoq_sp_ops = { .reg_write = tisp_reg_write_t33, .ic_para = t33_g16_tmo_ic };
+static const struct t33_tmoq_ops t33_tmoq_sp_ops = { .reg_write = tisp_reg_write_t33, .ic_para = t33_g16_tmo_ic,
+						     .ramv = t33_g16_tmo_vi0, .cfg_trig = t33_tmo_fd_trig };
 
 static void t33_tmo_sp(u32 ch)
 {
@@ -2303,6 +2309,19 @@ static void t33_tmo_isr9(void)
 		return;
 	t33_tmop_irq_static(t33_swg_tmo_info, &t33_tmop_irq_ops, &t33_tmo_iadam, 0);
 	t33_tmo_irq9s++;
+}
+
+/*
+ * openimp #1498: lib_tisp_intp_handler (vendor 0xf4e3c) runs tisp_tmo_s0s1_overflow_process after it acknowledged
+ * a non-zero error status 0x30068, with stIspInitPar 904 < 3: the TMO flags are cleared and list 8 is written again
+ * from tmoInfo (oracle block tmoQ).
+ */
+static void t33_tmo_overflow(void)
+{
+	if (!t33_tmo_live() || t33_st_isp_init_par_mode[226] > 1)	/* single sensor only: tmoInfo[1..] is not built */
+		return;
+	t33_tmo_overflow_process(t33_g16_tmo_info, t33_bst_cfg_mode, &t33_st_isp_init_par_mode[226], &t33_tmoq_sp_ops);
+	t33_tmo_ovf_n++;
 }
 
 static void t33_tmo_fd42(void)

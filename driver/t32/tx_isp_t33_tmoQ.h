@@ -37,6 +37,8 @@ struct t33_tmoq_ops {
 	void (*kfree)(void *p);					/* private_kfree */
 	int (*module_release)(u32 ch, u32 n);			/* tisp_rcfg_module_release */
 	void (*release_err)(int ret);				/* printk of the failed release */
+	void (*ramv)(u32 ch);					/* tisp_tmo_ramV_vi0_reg_refresh */
+	int (*cfg_trig)(u32 ch, u32 mod);			/* tisp_rcfg_module_cfg_trig */
 };
 
 static inline u32 t33_tmoq_w(const u8 *v, u32 off)
@@ -213,19 +215,52 @@ static inline void t33_tmo_deinit(u8 **info, u8 *mulsensor, const struct t33_tmo
 		o->release_err(r);
 }
 
+static inline void t33_tmo_list8_write(u8 *v, u8 cfgmode, const struct t33_tmoq_ops *o, u32 c, u32 ch);
+
 /* tisp_tmo_tmo_soft_process */
 static inline void t33_tmo_soft_process(u8 *const *info, u8 cfgmode, u8 *refresh, const struct t33_tmoq_ops *o,
 					u32 ch)
 {
 	u8 *v = info[ch];
-	u32 c = ch & 0xff, a3;
-	unsigned int i;
+	u32 c = ch & 0xff;
 
 	if (v[T33_TMOQ_FLAG])
 		return;
 	v[T33_TMOQ_FLAG] = 1;
 	o->ic_para(c);
-	v = info[c];
+	t33_tmo_list8_write(info[c], cfgmode, o, c, ch);
+	*refresh = 1;
+}
+
+/*
+ * tisp_tmo_s0s1_overflow_process (vendor 0xe7638; lib_tisp_intp_handler calls it when the ISP error status
+ * 0x30068 is non-zero and stIspInitPar 904 < 3): for every channel below nch (stIspInitPar 904) it clears the
+ * flags 10844 / 10845, runs tisp_tmo_ramV_vi0_reg_refresh, writes the tmoInfo words to list 8 as the soft
+ * process does (the eight gains reset to 256 as the cleared flag asks) and, with a single channel, triggers the
+ * list (tisp_rcfg_module_cfg_trig (ch, 8)).  It does not set the refresh byte.  nch is read again at the end
+ * as the vendor does (stIspInitPar is a plain global).
+ */
+static inline void t33_tmo_overflow_process(u8 *const *info, u8 cfgmode, const volatile u32 *nch,
+					    const struct t33_tmoq_ops *o)
+{
+	u32 ch;
+
+	for (ch = 0; ch < *nch; ch = (ch + 1) & 0xff) {
+		info[ch][T33_TMOQ_FLAG] = 0;
+		info[ch][T33_TMOQ_FLAG + 1] = 0;
+		o->ramv(ch);
+		t33_tmo_list8_write(info[ch], cfgmode, o, ch, ch);
+		if (*nch == 1)
+			o->cfg_trig(ch, 8);
+	}
+}
+
+/* the list 8 write sequence shared by the soft process and the overflow process */
+static inline void t33_tmo_list8_write(u8 *v, u8 cfgmode, const struct t33_tmoq_ops *o, u32 c, u32 ch)
+{
+	u32 a3;
+	unsigned int i;
+
 	if (!v[T33_TMOQ_FLAG]) {
 		for (i = 0; i < 8; i++)
 			*(u32 *)(v + 1640 + 4 * i) = 256;
@@ -284,7 +319,6 @@ static inline void t33_tmo_soft_process(u8 *const *info, u8 cfgmode, u8 *refresh
 	o->reg_write(c, 8, cfgmode ? 74 : 28796, ((t33_tmoq_w(v, 1808) & 0xfff) << 16) | (t33_tmoq_w(v, 1804) & 0xfff));
 	o->reg_write(c, 8, cfgmode ? 75 : 28796, t33_tmoq_w(v, 1812) & 0xfff);
 	o->reg_write(ch, 8, cfgmode ? 1 : 28688, 0xffffffffU);
-	*refresh = 1;
 }
 
 #endif /* TX_ISP_T33_TMOQ_H */

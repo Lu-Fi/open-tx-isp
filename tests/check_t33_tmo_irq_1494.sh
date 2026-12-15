@@ -19,7 +19,7 @@ chk() {	# chk FILE: 0 = all wiring present
 	body "$f" t33_tmo_isr9 | grep -q 't33_tmop_irq_static(t33_swg_tmo_info, &t33_tmop_irq_ops, &t33_tmo_iadam, 0);' || { echo "  irq 9 handler"; bad=1; }
 	grep -q '.soft_process = t33_tmo_sp' "$f" || { echo "  soft process op"; bad=1; }
 	body "$f" t33_tmo_sp | grep -q 't33_tmo_soft_process(t33_g16_tmo_info, t33_bst_cfg_mode, &t33_tmo_fd_refresh, &t33_tmoq_sp_ops, ch);' || { echo "  soft process call"; bad=1; }
-	grep -q 'static const struct t33_tmoq_ops t33_tmoq_sp_ops = { .reg_write = tisp_reg_write_t33, .ic_para = t33_g16_tmo_ic };' "$f" || { echo "  soft process ops"; bad=1; }
+	grep -q 'static const struct t33_tmoq_ops t33_tmoq_sp_ops = { .reg_write = tisp_reg_write_t33, .ic_para = t33_g16_tmo_ic,' "$f" || { echo "  soft process ops"; bad=1; }
 	body "$f" t33_tmo_fd42 | grep -q '&t33_tmo_fd_mulsensor, &t33_tmo_fd_refresh, 0);' || { echo "  irq 42 frame done"; bad=1; }
 	body "$f" t33_tmo_fd42 | grep -q 't33_tmo_frame_done(&t33_tmo_fd_ops, t33_g16_tmo_info, tp, t33_st_isp_init_par_mode\[226\], t33_bst_cfg_mode,' || { echo "  irq 42 frame done args"; bad=1; }
 	return $bad

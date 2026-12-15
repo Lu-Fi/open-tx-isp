@@ -874,8 +874,14 @@ static inline u32 t32_awb_recip(const u8 *sec, u32 off)
 
 static inline void t32_awb_get_global_statis(const struct t32_awb_ctx *c, u32 *out)
 {
+#ifdef TX_ISP_T33
+	/* T33 vendor 0x3b5b4: the raw halfwords (the weighted gains), no reciprocal as on T32 (openimp #1499) */
+	out[0] = t32_st16(c->sec, T32_AWB_SEC_B0);
+	out[1] = t32_st16(c->sec, T32_AWB_SEC_B1);
+#else
 	out[0] = t32_awb_recip(c->sec, T32_AWB_SEC_B0);
 	out[1] = t32_awb_recip(c->sec, T32_AWB_SEC_B1);
+#endif
 	out[2] = t32_st16(c->sec, T32_AWB_SEC_A0);
 	out[3] = t32_st16(c->sec, T32_AWB_SEC_A1);
 }
