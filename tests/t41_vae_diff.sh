@@ -21,6 +21,22 @@ prep() { # $1 = out prefix, stdin: header, $2: inc
 	grep -q harness_ok $1.top.h
 	! grep -q '^#define vd_[a-z]*(a, .*\*(' $1.top.h || { echo "t41_vae_diff: vd_* still direct in $1.top.h (fuzz states would segfault)"; exit 1; }
 	sed -e 's/u32 sp = (u32)(uintptr_t)vframe;/memset(vframe, 0x5a, sizeof vframe); u32 sp = (u32)(uintptr_t)vframe;/' -e 's/^static const u8 vae_rodata\(\[[0-9]*\]\) __aligned(8)/static u8 vae_rodata\1 __aligned(8) __attribute__((section(".vdata")))/' $2 > $1.gen.inc
+	# openimp #539: functions rewritten into readable C (tools/t41_vae/c_functions.txt, driver/t41/tx_isp_t41_ae_c.inc)
+	# dereference real pointers and cannot run on the garbage states of this harness.  Both sides get the same
+	# deterministic stub for them (harness_cstub), so the comparison covers the functions still in register form;
+	# the rewritten ones are proven on valid states by tools/ko_emu/oracle_t41_ae_c.py.
+	python3 -I - $1.gen.inc $REPO/tools/t41_vae/c_functions.txt <<'PY'
+import re, sys
+inc, lst = sys.argv[1:3]
+s = open(inc).read()
+s = s.replace('#include "tx_isp_t41_ae_c.inc"\n', '')
+names = [l.strip() for l in open(lst) if l.strip() and not l.startswith('#')]
+for k, n in enumerate(names):
+    s = re.sub(r'u64 noinline vae_%s\(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp\)\n\{\n.*?\n\}\n' % re.escape(n), '', s, count=1, flags=re.S)
+    if not re.search(r'^u64 vae_%s\(' % re.escape(n), s, re.M): sys.exit('t41_vae_diff: %s has no prototype in the .inc' % n)
+    s += 'u64 noinline vae_%s(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp) { vae_fn_enter(); return harness_cstub(%dU, a0, a1, a2, a3); }\n' % (n, k)
+open(inc, 'w').write(s)
+PY
 }
 git -C $REPO show $REF:driver/t41/tx_isp_t41_vae.h | prep $W/ref <(git -C $REPO show $REF:driver/t41/tx_isp_t41_vae_gen.inc)
 prep $W/new <(cat $REPO/driver/t41/tx_isp_t41_vae_gen.inc) < $REPO/driver/t41/tx_isp_t41_vae.h

@@ -12,19 +12,21 @@
 #     guard helper in the object;
 #  4. with T41_OEM_KO + T41_UC_PY (+ T41_OBJ, T41_AE_TUNE_DUMPS): tools/ko_emu/oracle_t41_vae_direct_1480.py (stock
 #     tisp_ae_tune bit-exact on the recorded camera steps, at most 1.3 x the vendor's instructions per step).
-# --mutate: a guarded access back in a hot body, a hot function dropped from the list, or a guard call inside vd_lw
+#  5. (openimp #539) functions rewritten into readable C live in tx_isp_t41_ae_c.inc (typed t41ae_* + a small
+#     register-form entry vae_<name>): the call tree is followed through them, and that file has no guarded access.
+# --mutate: a guarded access back in a hot body or in the C file, a hot function dropped from the list, or a guard call inside vd_lw
 # must fail.
 mut=0; [ "$1" = "--mutate" ] && { mut=1; shift; }
 R=${1:-$(dirname "$0")/..}
 D=$R/driver/t41; T=$R/tools/t41_vae
-for f in $D/tx_isp_t41_vae_gen.inc $D/tx_isp_t41_dfg_gen.inc $D/tx_isp_t41_vae.h $T/direct_ae.txt $T/direct_dfg.txt $T/directpath.py; do
+for f in $D/tx_isp_t41_ae_c.inc $D/tx_isp_t41_vae_gen.inc $D/tx_isp_t41_dfg_gen.inc $D/tx_isp_t41_vae.h $T/direct_ae.txt $T/direct_dfg.txt $T/directpath.py; do
 	[ -f "$f" ] || { echo "check_t41_vae_direct_1480: missing $f" >&2; exit 2; }
 done
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-run() {  # $1 vae_gen.inc $2 dfg_gen.inc $3 vae.h $4 direct_ae.txt $5 direct_dfg.txt
+run() {  # $1 vae_gen.inc $2 dfg_gen.inc $3 vae.h $4 direct_ae.txt $5 direct_dfg.txt $6 ae_c.inc $7 c_functions.txt
 	python3 -I - "$@" <<'PY' || return 1
 import re, sys
-vae, dfg, hdr, lae, ldf = sys.argv[1:6]
+vae, dfg, hdr, lae, ldf, aec, cfn = sys.argv[1:8]
 GUARD = re.compile(r'\bvae_(lw|lhu|lh|lbu|lb|sw|sh|sb)\(')
 SENS = ['sensor_alloc_analog_gain', 'sensor_alloc_analog_gain_short', 'sensor_alloc_digital_gain', 'sensor_alloc_integration_time',
         'sensor_alloc_integration_time_short', 'sensor_end_changes', 'sensor_set_analog_gain', 'sensor_set_analog_gain_short',
@@ -34,12 +36,20 @@ HOT = {'vae': ['tisp_ae_algo_handle', 'tisp_ae_tune', 'tisp_ae_weight_mean'],
 bad = []
 for tag, inc, lst, roots in (('vae', vae, lae, ['tisp_ae_calc_process', 'tisp_ae_algo_handle'] + SENS),
                              ('dfg', dfg, ldf, ['tisp_defog_process', 'tisp_defog_interrupt_static', 'tisp_defog_ev_update'])):
-    src = open(inc).read()
+    src = open(inc).read() + (open(aec).read() if tag == 'vae' else '')
+    typed = {m.group(1): m.group(2) for m in re.finditer(r'^static [^\n(]*\b(t41ae_\w+)\([^)]*\)\n\{\n(.*?)\n\}\n', src, re.S | re.M)}
     bodies = {m.group(1): m.group(2) for m in re.finditer(r'^u64 noinline vae_(\w+)\(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp\)\n\{\n(.*?)\n\}\n', src, re.S | re.M)}
     listed = {l.strip() for l in open(lst) if l.strip() and not l.startswith('#')}
     for r in roots:
         if r not in bodies: bad.append('%s: root %s not found' % (tag, r))
-    g = {n: {x for x in re.findall(r'\bvae_(\w+)', b) if x in bodies and x != n} for n, b in bodies.items()}
+    def reach(b, done):     # register-form entries named in a body, also through the typed C functions it calls
+        out = {x for x in re.findall(r'\bvae_(\w+)', b) if x in bodies}
+        for t in set(re.findall(r'\bt41ae_\w+', b)) - done:
+            if t in typed: done.add(t); out |= reach(typed[t], done)
+        return out
+    g = {n: reach(b, set()) - {n} for n, b in bodies.items()}
+    for t, b in typed.items():
+        if GUARD.search(b): bad.append('%s: %s (C rewrite) has a guarded access' % (tag, t))
     seen, st = set(), [r for r in roots if r in bodies]
     while st:
         n = st.pop()
@@ -50,6 +60,12 @@ for tag, inc, lst, roots in (('vae', vae, lae, ['tisp_ae_calc_process', 'tisp_ae
         k = len(GUARD.findall(bodies[n]))
         if k: bad.append('%s: %s has %d guarded accesses' % (tag, n, k))
     if not listed or not seen: bad.append('%s: empty list or call tree' % tag)
+ENTRY = r'^u64 noinline vae_%s\(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp\)\n\{'
+for n in [l.strip() for l in open(cfn) if l.strip() and not l.startswith('#')]:    # c_functions.txt == the C file
+    if not re.search(ENTRY % re.escape(n), open(aec).read(), re.M): bad.append('%s is in c_functions.txt but has no entry in the C file' % n)
+    if re.search(ENTRY % re.escape(n), open(vae).read(), re.M): bad.append('%s is in c_functions.txt and still has a register-form body' % n)
+for n in re.findall(ENTRY % r'(\w+)', open(aec).read(), re.M):
+    if n not in open(cfn).read().split(): bad.append('%s has an entry in the C file but is not in c_functions.txt' % n)
 h = open(hdr).read()
 for m in ('lw', 'lhu', 'lbu', 'lh', 'lb', 'sw', 'sh', 'sb'):
     d = re.search(r'^#define vd_%s\(a, (?:v, )?pc\)\s+(.*)$' % m, h, re.M)
@@ -62,11 +78,12 @@ if bad:
 PY
 	return 0
 }
-run $D/tx_isp_t41_vae_gen.inc $D/tx_isp_t41_dfg_gen.inc $D/tx_isp_t41_vae.h $T/direct_ae.txt $T/direct_dfg.txt || exit 1
+run $D/tx_isp_t41_vae_gen.inc $D/tx_isp_t41_dfg_gen.inc $D/tx_isp_t41_vae.h $T/direct_ae.txt $T/direct_dfg.txt $D/tx_isp_t41_ae_c.inc $T/c_functions.txt || exit 1
 grep -q 'directpath.py.*direct_ae.txt' $T/gen.sh && grep -q 'directpath.py.*direct_dfg.txt' $T/gen_defog.sh ||
 	{ echo "check_t41_vae_direct_1480: gen.sh / gen_defog.sh do not run directpath.py"; exit 1; }
 cp $D/tx_isp_t41_vae_gen.inc $W/idem.inc
-python3 -I $T/directpath.py $W/idem.inc $(grep -v '^#' $T/direct_ae.txt) && cmp -s $W/idem.inc $D/tx_isp_t41_vae_gen.inc ||
+grep -v '^#' $T/c_functions.txt > $W/cf.txt	# rewritten into C: no register-form body left
+python3 -I $T/directpath.py $W/idem.inc $(grep -v '^#' $T/direct_ae.txt | grep -vxF -f $W/cf.txt) && cmp -s $W/idem.inc $D/tx_isp_t41_vae_gen.inc ||
 	{ echo "check_t41_vae_direct_1480: directpath.py is not idempotent on the committed vae_gen.inc"; exit 1; }
 if [ -n "$T41_OBJ" ]; then
 	OD=${OBJDUMP:-mipsel-linux-objdump}
@@ -77,28 +94,33 @@ cur = None; hits = []
 for l in sys.stdin:
     m = re.match(r"^[0-9a-f]+ <([^>]+)>:$", l)
     if m: cur = m.group(1).split(".")[0]; continue
-    if cur in want and re.search(r"R_MIPS_\w+\s+(\.text\.)?vae_(lw|lhu|lbu|sw|sh|sb)(\.constprop\.\d+)?$", l.strip()): hits.append(cur)
+    if cur and (cur in want or cur.startswith("t41ae_")) and re.search(r"R_MIPS_\w+\s+(\.text\.)?vae_(lw|lhu|lbu|sw|sh|sb)(\.constprop\.\d+)?$", l.strip()): hits.append(cur)
 print(len(hits), " ".join(sorted(set(hits))[:6]))' $T/direct_ae.txt $T/direct_dfg.txt)
 	[ "${n%% *}" = 0 ] || { echo "check_t41_vae_direct_1480: guard calls in listed functions of $T41_OBJ: $n"; exit 1; }
 	if [ -n "$T41_OEM_KO" ] && [ -n "$T41_UC_PY" ] && [ -n "$T41_AE_TUNE_DUMPS" ]; then
 		"$T41_UC_PY" $R/tools/ko_emu/oracle_t41_vae_direct_1480.py "$T41_OEM_KO" "$T41_OBJ" --dumps $T41_AE_TUNE_DUMPS --ratio 1.3 || exit 1
+		# openimp #539: C rewrite against the instruction translation (T41_BASE_OBJ: the object of commit c3c84b766)
+		[ -z "$T41_BASE_OBJ" ] || "$T41_UC_PY" $R/tools/ko_emu/oracle_t41_ae_c.py "$T41_OEM_KO" "$T41_OBJ" --base "$T41_BASE_OBJ" \
+			--dumps $T41_AE_TUNE_DUMPS --leaf 300 --chain 4 || exit 1
 	fi
 fi
 echo "check_t41_vae_direct_1480: ok (per-frame vendor AE / defog translation uses direct accesses)"
 [ $mut = 1 ] || exit 0
 n=0
-for m in "a:/^u64 noinline vae_tisp_ae_weight_mean(/,/^}/s/vd_lw(/vae_lw(/" \
+for m in "a:/^u64 noinline vae_tisp_ae_calc_process(/,/^}/s/vd_lw(/vae_lw(/" \
+	 "c:/^static u32 t41ae_weight_mean(/,/^}/s/t41ae_cache(ch);/t41ae_cache(ch); vae_lw(0, 0);/" \
 	 "d:/^u64 noinline vae_Tiziano_defog_soft(/,/^}/s/vd_lw(/vae_lw(/" \
 	 "l:/^tisp_ae_tune\$/d" \
+	 "f:/^tisp_ae_weight_mean\$/d" \
 	 "L:/^tisp_defog_write_reg_para2\$/d" \
 	 "h:s/^#define vd_lw(a, pc)  .*/#define vd_lw(a, pc)  vae_lw(a, pc)/"; do
 	w=${m%%:*}; e=${m#*:}
 	cp $D/tx_isp_t41_vae_gen.inc $W/v.inc; cp $D/tx_isp_t41_dfg_gen.inc $W/d.inc; cp $D/tx_isp_t41_vae.h $W/v.h
-	cp $T/direct_ae.txt $W/la.txt; cp $T/direct_dfg.txt $W/ld.txt
-	case $w in a) f=$W/v.inc;; d) f=$W/d.inc;; l) f=$W/la.txt;; L) f=$W/ld.txt;; h) f=$W/v.h;; esac
+	cp $T/direct_ae.txt $W/la.txt; cp $T/direct_dfg.txt $W/ld.txt; cp $D/tx_isp_t41_ae_c.inc $W/c.inc; grep -v "^#" $T/c_functions.txt > $W/cf.txt
+	case $w in a) f=$W/v.inc;; c) f=$W/c.inc;; f) f=$W/cf.txt;; d) f=$W/d.inc;; l) f=$W/la.txt;; L) f=$W/ld.txt;; h) f=$W/v.h;; esac
 	cp $f $W/orig; sed -i "$e" $f
 	cmp -s $f $W/orig && { echo "check_t41_vae_direct_1480: mutation did not apply: $m"; exit 1; }
-	run $W/v.inc $W/d.inc $W/v.h $W/la.txt $W/ld.txt >/dev/null 2>&1 && { echo "check_t41_vae_direct_1480: mutation not caught: $m"; exit 1; }
+	run $W/v.inc $W/d.inc $W/v.h $W/la.txt $W/ld.txt $W/c.inc $W/cf.txt >/dev/null 2>&1 && { echo "check_t41_vae_direct_1480: mutation not caught: $m"; exit 1; }
 	n=$((n + 1))
 done
 echo "check_t41_vae_direct_1480: $n mutations caught"

@@ -55,6 +55,15 @@ static bool t41_dfg_event(u32 ch, u32 id, u32 ev) { return false; }
 static u32 harness_ok(u32 a, u32 align);
 static u64 harness_dispatch(u32 tg, u32 a0, u32 a1, u32 a2, u32 a3, u32 sp);
 static void *harness_bad_call;
+/* stand-in for the functions rewritten into C (t41_vae_diff.sh): a small value derived from the arguments */
+static u64 harness_cstub(u32 k, u32 a0, u32 a1, u32 a2, u32 a3)
+{
+	u64 h = 1469598103934665603ULL ^ k;
+
+	h = (h ^ a0) * 1099511628211ULL; h = (h ^ a1) * 1099511628211ULL;
+	h = (h ^ a2) * 1099511628211ULL; h = (h ^ a3) * 1099511628211ULL;
+	return (h >> 40) & 0xffff;
+}
 
 #include VAE_TOP
 

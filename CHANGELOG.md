@@ -25,6 +25,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `driver/t41/tx_isp_t41_vae_gen.inc` and `tx_isp_t41_dfg_gen.inc` are hand-maintained from now on; `tools/t41_vae/gen.sh` and
   `gen_defog.sh` are retired for them (kept for reference: they refuse to run without `VAE_REGEN_OUT=<scratch file>` and never
   write into `driver/`). No code change in this step (module object unchanged).
+- Batch 1, 15 functions in readable C (`driver/t41/tx_isp_t41_ae_c.inc`, list `tools/t41_vae/c_functions.txt`): `tisp_ae_weight_mean`,
+  `tisp_ae_algorithm`, `fix_point_mult2_32` / `mult3_32` / `div_32`, `fix_point_mult2` / `mult3` / `div` / `div_64`, `tisp_round_int64`,
+  `tisp_clm_itp`, `tisp_max`, `tisp_log2_int_to_fixed` / `fixed_to_fixed`, `system_reg_set_ae_trig`. Real types and structs with
+  the used fields of the AE bank / state / cache (offsets checked at build time), loops instead of labels. The callers still in
+  register form reach them through a small `vae_<name>()` entry. Same behaviour: a divide by zero still gives 0 and a guard note.
+- Proof (`tools/ko_emu/oracle_t41_ae_c.py`, new): the 12 pure helpers with 2000 random + edge argument sets each == vendor module
+  == previous translation; `tisp_ae_weight_mean` alone on 54 statistics frames in 9 state variants (compensation on, BV mix,
+  grids below 15 x 15, zero divisors) == vendor == previous in all outputs, `y_arr`, AE state and cache; whole AE frame 40 frames in
+  10 variants previous == new in every module object. `oracle_t41_vae_direct_1480.py`: 96 recorded camera `tisp_ae_tune` steps
+  still bit-exact, defog unchanged. A wrong constant in `tisp_ae_weight_mean` fails the oracle.
+- Instructions (Unicorn): AE frame `tisp_ae_calc_process` 91433 -> 73816 (vendor ~65 k); `tisp_ae_weight_mean` with callees
+  65284 -> 51263 (vendor 46093); `tisp_ae_tune` step 7746 -> 7637 (vendor 6895). Module text 3 KB smaller.
+- Tests: `tests/check_t41_vae_direct_1480.sh` follows the call tree through the C file and checks it against `c_functions.txt`
+  (7 mutants); `tests/t41_vae_diff.sh` (garbage-state fuzz of the register-form code) stubs the rewritten functions on both
+  sides, the rest is IDENTICAL; the rewritten ones are proven on valid states by the oracle. The entry counter `vae_calls`
+  (read by nothing) no longer counts rewritten functions.
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 

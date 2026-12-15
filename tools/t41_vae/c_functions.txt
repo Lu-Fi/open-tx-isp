@@ -1,0 +1,17 @@
+# T41 vendor AE functions rewritten into readable C (driver/t41/tx_isp_t41_ae_c.inc), openimp #539 / #1480.
+# One name per line; tests/t41_vae_diff.sh stubs them on both sides, tests/check_t41_vae_direct_1480.sh reads their entries.
+fix_point_mult2_32
+fix_point_mult3_32
+fix_point_div_32
+fix_point_mult2
+fix_point_mult3
+fix_point_div
+fix_point_div_64
+tisp_round_int64
+tisp_clm_itp
+tisp_max
+tisp_log2_int_to_fixed
+tisp_log2_fixed_to_fixed
+system_reg_set_ae_trig
+tisp_ae_weight_mean
+tisp_ae_algorithm

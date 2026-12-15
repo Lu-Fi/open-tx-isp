@@ -235,6 +235,9 @@ def rnd_stats(rnd):
 
 # written, never read: the guarded store kept it alive, with the direct store the compiler drops it (#1480)
 ONLY_BASE = {'fliker_ae_stable'}
+# vae_calls: entry counter of the register-form functions (vae_fn_enter), read by nothing in the driver; the
+# functions rewritten into C (tx_isp_t41_ae_c.inc, openimp #539) do not count
+IGNORE = ONLY_BASE | {'vae_calls'}
 
 
 def part_chain(a, eo, eb, vd):
@@ -287,7 +290,7 @@ def part_chain(a, eo, eb, vd):
     bad = 0
     if 'base' in res:
         for i, (x, y) in enumerate(zip(res['new'][1], res['base'][1])):
-            dd = sorted(n for n in set(x[3]) | set(y[3]) if n not in ONLY_BASE and x[3].get(n) != y[3].get(n))
+            dd = sorted(n for n in set(x[3]) | set(y[3]) if n not in IGNORE and x[3].get(n) != y[3].get(n))
             if x[:3] != y[:3] or dd:
                 bad += 1
                 if bad <= 4:
@@ -337,7 +340,7 @@ def part_defog(a, eo, eb, vk):
     bad = 0
     if 'base' in res:
         for i, (x, y) in enumerate(zip(res['new'][1], res['base'][1])):
-            dd = sorted(n for n in set(x[2]) | set(y[2]) if n not in ONLY_BASE and x[2].get(n) != y[2].get(n))
+            dd = sorted(n for n in set(x[2]) | set(y[2]) if n not in IGNORE and x[2].get(n) != y[2].get(n))
             if x[:2] != y[:2] or dd:
                 bad += 1
                 if bad <= 4: print('defog frame %d: new != before (regs %d/%d, data %s)' % (i, len(x[1]), len(y[1]), dd[:6]))
