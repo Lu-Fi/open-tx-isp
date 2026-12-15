@@ -75359,212 +75359,162 @@ int32_t tisp_bcsh_Tccm_Comp2Orig(uintptr_t table)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000069b04 origin=model_output original=tisp_bcsh_ct_interpolation */
-void *tisp_bcsh_ct_interpolation(void *arg1)
+/* OEM: tisp_bcsh_ct_interpolation */
+void *tisp_bcsh_ct_interpolation(void *bcsh)
 {
-    int *i = 0;
-    int *i_2 = 0;
-    int32_t *a3 = *(int32_t **)((char *)arg1 + 0x60);
-    int16_t *t0 = *(int16_t **)((char *)arg1 + 0xb0);
-    uint32_t a1_1 = (uint32_t)(*(uint16_t *)(*(int32_t **)((char *)arg1 + 0xa4)));
-    int16_t *v1 = *(int16_t **)((char *)arg1 + 0xb4);
-    void *result = *(void **)((char *)arg1 + 0x58);
-    int32_t *i_6 = *(int32_t **)((char *)arg1 + 0x1c);
-    int32_t *i_3 = *(int32_t **)((char *)arg1 + 0x20);
-    int32_t *i_7 = *(int32_t **)((char *)arg1 + 0x24);
-    int16_t t1_5;
-
-    /* First phase: determine t1_5 based on unsigned comparisons */
-    if ((uint32_t)a3[3] >= a1_1) {
-        t1_5 = 1;
-        if ((uint32_t)a3[2] >= a1_1) {
-            t1_5 = 2;
-            if ((uint32_t)a3[1] >= a1_1) {
-                if ((uint32_t)*a3 >= a1_1) {
-                    t1_5 = 4;
+    int32_t *bound = *(int32_t **)((char *)bcsh + 0x60);
+    int16_t *level_b0 = *(int16_t **)((char *)bcsh + 0xb0);
+    uint32_t ref_val = **(uint16_t **)((char *)bcsh + 0xa4);
+    int16_t *level_b4 = *(int16_t **)((char *)bcsh + 0xb4);
+    void *dst = *(void **)((char *)bcsh + 0x58);
+    int32_t *tab_1c = *(int32_t **)((char *)bcsh + 0x1c);
+    int32_t *tab_20 = *(int32_t **)((char *)bcsh + 0x20);
+    int32_t *tab_24 = *(int32_t **)((char *)bcsh + 0x24);
+    int16_t new_level;
+    if ((uint32_t)bound[3] >= ref_val) {
+        new_level = 1;
+        if ((uint32_t)bound[2] >= ref_val) {
+            new_level = 2;
+            if ((uint32_t)bound[1] >= ref_val) {
+                if ((uint32_t)*bound >= ref_val) {
+                    new_level = 4;
                 } else {
-                    t1_5 = 3;
+                    new_level = 3;
                 }
             }
         }
-        *t0 = t1_5;
+        *level_b0 = new_level;
     } else {
-        *t0 = 0;
+        *level_b0 = 0;
     }
+    uint32_t cur_level = (uint32_t)*level_b0;
 
-    uint32_t t1_2 = (uint32_t)*t0;
-
-    /* Check if we need to enter the main processing loop */
-    if (*(uint32_t *)(*(int32_t **)((char *)arg1 + 0x18)) != 0) {
-label_69bdc:
-        *v1 = (int16_t)t1_2;
-        uint32_t v1_1 = (uint32_t)*t0;
-
-        if (v1_1 >= 5) {
-            /* Case for v1_1 >= 5: copy 9 elements from i_6 */
-            int32_t *i = i_6;
+    if (**(uint32_t **)((char *)bcsh + 0x18) != 0) {
+apply_level:
+        *level_b4 = (int16_t)cur_level;
+        uint32_t level_now = (uint32_t)*level_b0;
+        if (level_now >= 5) {
+            const int32_t *src = tab_1c;
             do {
-                int32_t a1_4 = *i;
-                i++;
-                result = (char *)result + 4;
-                *(int32_t *)((char *)result - 4) = a1_4;
-            } while (&i_6[9] != i);
+                *(int32_t *)dst = *src++;
+                dst = (int32_t *)dst + 1;
+            } while (src != &tab_1c[9]);
         } else {
-            /* Switch on v1_1 */
-            switch (v1_1) {
-            case 0:
-                /* Copy 9 elements from i_6 */
-                {
-                    int32_t *i_1 = i_6;
-                    do {
-                        int32_t a1_2 = *i_1;
-                        i_1++;
-                        result = (char *)result + 4;
-                        *(int32_t *)((char *)result - 4) = a1_2;
-                    } while (&i_6[9] != i_1);
-                }
+            switch (level_now) {
+            case 0: {
+                const int32_t *src = tab_1c;
+                do {
+                    *(int32_t *)dst = *src++;
+                    dst = (int32_t *)dst + 1;
+                } while (src != &tab_1c[9]);
                 break;
+            }
+            case 1: {
+                for (int32_t off = 0; off != 0x24; ) {
+                    int32_t b2 = bound[2];
+                    int32_t b3 = bound[3];
+                    int32_t val = tab_20[off];
 
-            case 1:
-                /* Interpolation case 1 */
-                {
-                    for (int32_t i_2 = 0; i_2 != 0x24; ) {
-                        int32_t v1_4 = a3[2];
-                        int32_t t3_1 = a3[3];
-                        int32_t a0_9 = i_3[(uintptr_t)i_2];
+                    if (b2 != b3) {
+                        int32_t other = tab_1c[off];
+                        int32_t b2_lt_ref = (b2 < (int32_t)ref_val) ? 1 : 0;
+                        int32_t b3_lt_b2 = (b3 < b2) ? 1 : 0;
 
-                        if (v1_4 != t3_1) {
-                            int32_t t0_2 = i_6[(uintptr_t)i_2];
-                            int32_t t6_1 = (v1_4 < (int32_t)a1_1) ? 1 : 0;
-                            int32_t t5 = (t3_1 < v1_4) ? 1 : 0;
-
-                            if (t0_2 >= a0_9) {
-                                /* Signed comparison preserved: t0_2 >= a0_9 */
-                                int32_t t0_6 = v1_4 - (int32_t)a1_1;
-                                if (t6_1 != 0) {
-                                    t0_6 = (int32_t)a1_1 - v1_4;
-                                }
-                                int32_t t1_14 = t3_1 - v1_4;
-                                if (t5 != 0) {
-                                    t1_14 = v1_4 - t3_1;
-                                }
-                                /* Unsigned division for interpolation */
-                                a0_9 += (t0_6 * (t0_2 - a0_9)) / t1_14;
-                            } else {
-                                int32_t t1_11 = v1_4 - (int32_t)a1_1;
-                                if (t6_1 != 0) {
-                                    t1_11 = (int32_t)a1_1 - v1_4;
-                                }
-                                int32_t t1_12 = t3_1 - v1_4;
-                                if (t5 != 0) {
-                                    t1_12 = v1_4 - t3_1;
-                                }
-                                a0_9 -= (t1_11 * (a0_9 - t0_2)) / t1_12;
-                            }
+                        if (other >= val) {
+                            int32_t ref_diff = b2 - (int32_t)ref_val;
+                            if (b2_lt_ref != 0)
+                                ref_diff = (int32_t)ref_val - b2;
+                            int32_t b_diff = b3 - b2;
+                            if (b3_lt_b2 != 0)
+                                b_diff = b2 - b3;
+                            val += (ref_diff * (other - val)) / b_diff;
+                        } else {
+                            int32_t ref_diff_lo = b2 - (int32_t)ref_val;
+                            if (b2_lt_ref != 0)
+                                ref_diff_lo = (int32_t)ref_val - b2;
+                            int32_t b_diff_lo = b3 - b2;
+                            if (b3_lt_b2 != 0)
+                                b_diff_lo = b2 - b3;
+                            val -= (ref_diff_lo * (val - other)) / b_diff_lo;
                         }
-
-                        int32_t *v1_5 = (int32_t *)((char *)result + i_2);
-                        i_2 = (void *)(uintptr_t)((uintptr_t)i_2 + (4));
-                        *v1_5 = a0_9;
                     }
+
+                    int32_t *slot = (int32_t *)((char *)dst + off);
+                    off += 4;
+                    *slot = val;
                 }
                 break;
+            }
 
             case 2:
-                /* Copy 9 elements from i_3 */
-                {
-                    do {
-                        int32_t a0_10 = *i_3;
-                        i_3++;
-                        result = (char *)result + 4;
-                        *(int32_t *)((char *)result - 4) = a0_10;
-                    } while (&i_3[9] != i_3);
+                /* OEM binary: unconditional back-edge, this loop never ends */
+                for (;;) {
+                    *(int32_t *)dst = *tab_20;
+                    tab_20++;
+                    dst = (int32_t *)dst + 1;
                 }
-                break;
+            case 3: {
+                for (int32_t off = 0; off != 0x24; ) {
+                    int32_t *b0p = (int32_t *)*bound;
+                    int32_t b1 = bound[1];
+                    int32_t val3 = tab_24[off];
 
-            case 3:
-                /* Interpolation case 3 */
-                {
-                    for (int32_t i_4 = 0; i_4 != 0x24; ) {
-                        int32_t *v1_7 = *a3;
-                        int32_t t3_2 = a3[1];
-                        int32_t a0_12 = i_7[i_4];
+                    if (b0p != b1) {
+                        int32_t other3 = tab_20[off];
+                        int32_t b0_lt_ref = (b0p < (int32_t)ref_val) ? 1 : 0;
+                        int32_t b1_lt_b0 = (b1 < b0p) ? 1 : 0;
 
-                        if (v1_7 != t3_2) {
-                            int32_t t0_10 = i_3[i_4];
-                            int32_t t6_2 = (v1_7 < (int32_t)a1_1) ? 1 : 0;
-                            int32_t t4 = (t3_2 < v1_7) ? 1 : 0;
-
-                            if (t0_10 >= a0_12) {
-                                /* Signed comparison preserved: t0_10 >= a0_12 */
-                                int32_t t0_14 = v1_7 - (int32_t)a1_1;
-                                if (t6_2 != 0) {
-                                    t0_14 = (int32_t)a1_1 - (uintptr_t)v1_7;
-                                }
-                                int32_t t1_19 = t3_2 - (uintptr_t)v1_7;
-                                if (t4 != 0) {
-                                    t1_19 = v1_7 - t3_2;
-                                }
-                                a0_12 += (t0_14 * (t0_10 - a0_12)) / t1_19;
-                            } else {
-                                int32_t t1_16 = v1_7 - (int32_t)a1_1;
-                                if (t6_2 != 0) {
-                                    t1_16 = (int32_t)a1_1 - (uintptr_t)v1_7;
-                                }
-                                int32_t t1_17 = t3_2 - (uintptr_t)v1_7;
-                                if (t4 != 0) {
-                                    t1_17 = v1_7 - t3_2;
-                                }
-                                a0_12 -= (t1_16 * (a0_12 - t0_10)) / t1_17;
-                            }
+                        if (other3 >= val3) {
+                            int32_t ref_diff3 = b0p - (int32_t)ref_val;
+                            if (b0_lt_ref != 0)
+                                ref_diff3 = (int32_t)ref_val - (uintptr_t)b0p;
+                            int32_t b_diff3 = b1 - (uintptr_t)b0p;
+                            if (b1_lt_b0 != 0)
+                                b_diff3 = b0p - b1;
+                            val3 += (ref_diff3 * (other3 - val3)) / b_diff3;
+                        } else {
+                            int32_t ref_diff3_lo = b0p - (int32_t)ref_val;
+                            if (b0_lt_ref != 0)
+                                ref_diff3_lo = (int32_t)ref_val - (uintptr_t)b0p;
+                            int32_t b_diff3_lo = b1 - (uintptr_t)b0p;
+                            if (b1_lt_b0 != 0)
+                                b_diff3_lo = b0p - b1;
+                            val3 -= (ref_diff3_lo * (val3 - other3)) / b_diff3_lo;
                         }
-
-                        int32_t *v1_8 = (int32_t *)((char *)result + i_4);
-                        i_4 += 4;
-                        *v1_8 = a0_12;
                     }
+
+                    int32_t *slot3 = (int32_t *)((char *)dst + off);
+                    off += 4;
+                    *slot3 = val3;
                 }
                 break;
-
-            case 4:
-                /* Copy 9 elements from i_7 */
-                {
-                    int32_t *i_5 = i_7;
-                    do {
-                        int32_t a1_3 = *i_5;
-                        i_5++;
-                        result = (char *)result + 4;
-                        *(int32_t *)((char *)result - 4) = a1_3;
-                    } while (&i_7[9] != i_5);
-                }
+            }
+            case 4: {
+                const int32_t *src = tab_24;
+                do {
+                    *(int32_t *)dst = *src++;
+                    dst = (int32_t *)dst + 1;
+                } while (src != &tab_24[9]);
                 break;
-
+            }
             default:
                 break;
             }
         }
     } else {
-        /* Check conditions for early return */
-        if (t1_2 == 0) {
-            if ((uint32_t)*v1 == 0) {
-                return result;
-            }
-            goto label_69bdc;
+        if (cur_level == 0) {
+            if ((uint32_t)*level_b4 == 0)
+                return dst;
+        } else if (cur_level == 2) {
+            if ((uint32_t)*level_b4 == cur_level)
+                return dst;
+        } else if (cur_level == 4 && (uint32_t)*level_b4 == cur_level) {
+            return dst;
         }
-
-        if (t1_2 == 2) {
-            if ((uint32_t)*v1 == t1_2) {
-                return result;
-            }
-            goto label_69bdc;
-        }
-
-        if (t1_2 != 4 || (uint32_t)*v1 != t1_2) {
-            goto label_69bdc;
-        }
+        goto apply_level;
     }
 
-    return result;
+    return dst;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000069de4 origin=fragment_seed original=tisp_bcsh_Tccm_RGBYUV */
