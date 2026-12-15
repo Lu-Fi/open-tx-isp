@@ -145,6 +145,20 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - Instructions per call (vendor / previous / new): par_update_trig 19916 / 24731 / 12404, par_calc 9986 / 14048 / 9714,
   limits 634 / 782 / 675 and 276 / 337 / 299, short_expt 1290 / 1666 / 1395. Device (T41 .34, `dev/b7r1`): AE frame
   170 -> 127 us, busy 12.4 / 12.1 %, 0 oops, 8 / 8 known guard notes, flashed stack restored.
+- Batch 8, 2 more functions in readable C: `tisp_ae_ev_alloc_calc` (per frame: exposure value -> integration time, analog
+  gain, ISP digital gain; anti-flicker times from the deflicker table; fixed factors of the manual modes) and
+  `tisp_ae_short_ev_alloc_calc` (the same for the short exposure). Both run on one shared core (`t41ae_split_*`): the two
+  vendor functions differ only in 32 / 64-bit products, one division and the anti-flicker part. 64 of 71 done.
+- Proof: new oracle part `--alloc`, 1500 random states x 11 calls (limits, the 8 fixed / automatic modes for long and short,
+  anti-flicker with the three "shorter than one period" settings, period tables, end-of-range counter, zero limits in 1 of
+  8 states, two targeted edge kinds): previous == new in all 1500, == vendor in every call before a divide by zero (8362 +
+  6790 calls). 11 of 11 source mutants fail. All older parts unchanged green.
+- Instructions per call (vendor / previous / new): ev_alloc_calc 918 / 1147 / 1001, short 671 / 848 / 784; `tisp_ae_tune`
+  step 4671 -> 4560 (vendor 7969 on the same states). Device (T41 .34, `dev/b8r1`): AE frame 168 -> 125 us, busy 11.7 /
+  12.7 %, 0 oops, 8 / 8 known guard notes, flashed stack restored.
+- Vendor defects found while reading, kept as they are (same behaviour as before, to be decided): with `deflick_n == 0` the
+  period search of `tisp_ae_ev_alloc_calc` can start at table entry 65535 (far outside the AE state), and it never ends if
+  `deflick_n` is 255.
 
 ## 2026-12-15: T41 vendor AE and defog per frame without the access guards (openimp #1480)
 

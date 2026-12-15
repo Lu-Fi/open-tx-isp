@@ -54,7 +54,9 @@ struct t41_vae_bank {
 	u8 roi_weight[T41_AE_ZONES][T41_AE_ZONES];	/* 0x4ee: 0..8 per zone */
 	u8 rsv_5cf;
 	u64 target_ev[T41_AE_ZONES];	/* 0x5d0: target table, exposure values */
-	u8 rsv_648[0x664 - 0x648];
+	u32 rsv_648;
+	u32 limit_frames;	/* 0x64c: more frames than this at the end of the exposure range: the AE counts as stable */
+	u8 rsv_650[0x664 - 0x650];
 	u32 speed_sel1;		/* 0x664: convergence speed argument when speed_sel == 1 (low 16 bits) */
 	u32 speed_other;	/* 0x668: convergence speed argument otherwise (low 16 bits) */
 	u32 rsv_66c;
@@ -91,8 +93,10 @@ struct t41_vae_bank {
 	u16 tol_above;		/* 0x76c */
 	u16 target_luma[T41_AE_ZONES];	/* 0x76e: target table, target luma */
 	u8 rsv_78c[0x7a0 - 0x78c];
-	u16 speed_sel;		/* 0x7a0 */
-	u8 rsv_7a2[0x7ac - 0x7a2];
+	u16 speed_sel;		/* 0x7a0: 1 = anti-flicker: integration times from the deflicker table (and speed_sel1) */
+	u16 deflick_short;	/* 0x7a2: below one flicker period: 0 = any time, 1 = one period, else see deflick_luma */
+	u16 deflick_luma;	/* 0x7a4: one period x deflick_luma / target luma is the longest time below one period */
+	u8 rsv_7a6[0x7ac - 0x7a6];
 	u16 band_down_lo;	/* 0x7ac: band state thresholds, see t41ae_band_state() */
 	u16 band_up_lo;		/* 0x7ae */
 	u16 band_down_hi;	/* 0x7b0 */
@@ -220,7 +224,9 @@ struct t41_vae_cache {
 	u32 max_dgain_short;	/* 0x29c */
 	u32 rsv_2a0;
 	struct t41_vae_list_entry list[16];	/* 0x2a4: exposure list: [0] = the lower limits, [1..15] = bank.ev_list in lines */
-	u8 rsv_3a4[0x4ec - 0x3a4];
+	u8 rsv_3a4[0x4a0 - 0x3a4];
+	u32 limit_count;	/* 0x4a0: frames in a row at the end of the exposure range (anti-flicker) */
+	u8 rsv_4a4[0x4ec - 0x4a4];
 	u32 cur_fps;		/* 0x4ec */
 	u32 fps_min;		/* 0x4f0: limits of bank.fps */
 	u32 fps_max;		/* 0x4f4 */
@@ -329,6 +335,7 @@ T41AE_AT(t41_vae_state, lim_min, 0x1d70); T41AE_AT(t41_vae_state, par_h72, 0x216
 T41AE_AT(t41_vae_state, line_us, 0x21e8); T41AE_AT(t41_vae_state, keep_cfg, 0x2609); T41AE_AT(t41_vae_cache, list_ev, 0x50);
 T41AE_AT(t41_vae_cache, min_it, 0x260); T41AE_AT(t41_vae_cache, min_it_short, 0x280); T41AE_AT(t41_vae_cache, list, 0x2a4);
 T41AE_AT(t41_vae_cache, keep, 0x4f8); T41AE_AT(t41_vae_cache, keep_dgain_all, 0x500);
+T41AE_AT(t41_vae_bank, limit_frames, 0x64c); T41AE_AT(t41_vae_bank, deflick_luma, 0x7a4); T41AE_AT(t41_vae_cache, limit_count, 0x4a0);
 _Static_assert(sizeof(struct t41_vae_bank) == 2320 && sizeof(struct t41_vae_state) == 9752 && sizeof(struct t41_vae_cache) == 1672,
 	       "T41 AE block sizes");
 _Static_assert(sizeof(struct t41_vae_bv_ref) == 452 && sizeof(struct t41_vae_fliker) == 10864, "T41 AE block sizes 2");
@@ -906,6 +913,370 @@ static u32 t41ae_bilinear_intp(u64 x, u64 x0, u64 x1, u32 y0, u32 y1)
 	return y1 < y0 ? y0 - q : y0 + q;
 }
 
+/* ---- exposure value -> integration time, analog gain, digital gain (tisp_ae_ev_alloc_calc) ---- */
+
+/* a fixed (manual) factor: the cache's value held inside the limits replaces the state's; inside them the state's stays */
+static u32 t41ae_fixed_from(u32 want, u32 min, u32 max, u32 *real)
+{
+	if (max < want)
+		*real = max;
+	else if (want < min)
+		*real = min;
+	return *real;
+}
+
+/* a fixed (manual) factor: the state's value, held inside the limits */
+static u32 t41ae_fixed_keep(u32 *real, u32 min, u32 max)
+{
+	if (max < *real)
+		*real = max;
+	else if (*real < min)
+		*real = min;
+	return *real;
+}
+
+/* x without its fraction bits (the vendor shifts right as 64 bit, left as 32 bit) */
+static inline u32 t41ae_whole(u32 x, u32 pos)
+{
+	return (u32)((u64)x >> (pos & 63)) << (pos & 31);
+}
+
+/* q fits into 32 bits and is at most lim */
+static inline bool t41ae_upto(u64 q, u32 lim)
+{
+	return !(q >> 32) && (u32)q <= lim;
+}
+
+/* the factor left for one gain when the other factors are fixed: all of it inside min..max, max when it does not fit */
+static u32 t41ae_rest_gain(u64 q, u32 min, u32 max)
+{
+	if (q >> 32)
+		return max;
+	if ((u32)q < min)
+		return min;
+	return (u32)q < max ? (u32)q : max;
+}
+
+/* gain (as a multiple of the lowest gain) to analog first, the rest to digital; beyond both ranges: both at the end */
+static void t41ae_split_gain(u32 pos, u32 gain, u32 *again, u32 *dgain)
+{
+	if (!(*again < gain)) {
+		*again = gain;
+		*dgain = 1U << (pos & 31);
+	} else if (!(t41ae_fix_mult2_32(pos, *again, *dgain) < gain)) {
+		*dgain = t41ae_fix_div_32(pos, gain, *again);
+	}
+}
+
+/* limits and fixed values of one exposure (long or short) for the split of an exposure value */
+struct t41ae_split {
+	u32 pos;
+	u32 min_it, max_it, min_again, max_again, min_dgain, max_dgain;
+	u32 want_it, want_dgain;		/* the cache's exposure, asked for when the factor is fixed */
+	u32 *real_it, *real_again, *real_dgain;	/* the state's exposure: the fixed values, held inside the limits */
+	bool wide;				/* long exposure: 64-bit products */
+	u32 dgain_span, min_gain, again_span;	/* max / min; lowest analog x digital gain */
+};
+
+static void t41ae_split_init(struct t41ae_split *sp)
+{
+	sp->dgain_span = t41ae_fix_div_32(sp->pos, sp->max_dgain, sp->min_dgain);
+	sp->min_gain = t41ae_fix_mult2_32(sp->pos, sp->min_again, sp->min_dgain);
+	sp->again_span = t41ae_fix_div_32(sp->pos, sp->max_again, sp->min_again);
+}
+
+/* keep flags of time, analog gain, digital gain -> 0 (automatic) or 1..7 (bit 0 / 1 / 2: fixed) */
+static u32 t41ae_split_mode(u32 keep_it, u32 keep_again, u32 keep_dgain, u32 keep_all)
+{
+	u32 mode = keep_it | keep_again << 1 | keep_dgain << 2;
+
+	if (keep_all == 1)
+		return 7;
+	return mode - 1 < 7 ? mode : 0;
+}
+
+static u64 t41ae_split_prod(const struct t41ae_split *sp, u32 a, u32 b)
+{
+	return sp->wide ? t41ae_fix_mult2_64(sp->pos, a, b) : t41ae_fix_mult2_32(sp->pos, a, b);
+}
+
+/*
+ * Some factors fixed (mode 1..7): the others take the rest of ev.  Vendor quirks, kept: the divisions are repeated
+ * where the vendor repeats them; with the time fixed the analog gain is compared as an absolute value but written
+ * as a multiple of the lowest gain; a rest that is the lowest gain is still multiplied by the lowest gain.
+ */
+static void t41ae_split_fixed(const struct t41ae_split *sp, u32 mode, u64 ev, u32 *out_it, u32 *out_again, u32 *out_dgain)
+{
+	u32 pos = sp->pos, sh = pos & 31, one = 1U << sh;
+	u32 it_fx = sp->max_it << sh, min_it_fx = sp->min_it << sh, again = 0, dgain = 0, gain;
+	u64 q;
+
+	if (mode == 7) {
+		it_fx = t41ae_fixed_keep(sp->real_it, sp->min_it, sp->max_it) << sh;
+		again = t41ae_fixed_keep(sp->real_again, sp->min_again, sp->max_again);
+		dgain = t41ae_fixed_keep(sp->real_dgain, sp->min_dgain, sp->max_dgain);
+		*out_it = it_fx >> sh;
+		*out_again = again;
+		*out_dgain = dgain;
+		return;
+	}
+	if (mode & 1)
+		it_fx = t41ae_fixed_from(sp->want_it, sp->min_it, sp->max_it, sp->real_it) << sh;
+	if (mode & 2)
+		again = t41ae_fixed_keep(sp->real_again, sp->min_again, sp->max_again);
+	if (mode & 4)
+		dgain = t41ae_fixed_from(sp->want_dgain, sp->min_dgain, sp->max_dgain, sp->real_dgain);
+
+	switch (mode) {
+	case 1:		/* time fixed */
+		q = t41ae_fix_div(pos, ev, it_fx);
+		again = one;
+		dgain = one;
+		if (q > (u64)(s64)(s32)one) {
+			if (t41ae_upto(q, sp->max_again)) {
+				again = (u32)t41ae_fix_div(pos, ev, it_fx);
+			} else {
+				again = sp->max_again;
+				dgain = sp->max_dgain;
+				if (t41ae_upto(q, t41ae_fix_mult2_32(pos, sp->max_again, sp->max_dgain)))
+					dgain = (u32)t41ae_fix_div(pos, (u32)q, sp->max_again);
+			}
+		}
+		*out_again = t41ae_fix_mult2_32(pos, again, sp->min_again);
+		*out_dgain = t41ae_fix_mult2_32(pos, dgain, sp->min_dgain);
+		break;
+	case 2:		/* analog gain fixed */
+	case 4:		/* digital gain fixed */
+		q = t41ae_fix_div(pos, ev, mode == 2 ? again : dgain);
+		gain = mode == 2 ? one : sp->min_again;		/* the free gain */
+		if (t41ae_upto(q, t41ae_fix_mult2_32(pos, sp->min_gain, min_it_fx))) {
+			it_fx = min_it_fx;
+		} else if (t41ae_upto(q, it_fx)) {
+			it_fx = t41ae_whole((u32)q, pos);
+		} else {
+			gain = mode == 2 ? sp->dgain_span : sp->again_span;
+			if (t41ae_upto(q, t41ae_fix_mult2_32(pos, it_fx, gain)))
+				gain = mode == 4 && !sp->wide ? t41ae_fix_div_32(pos, (u32)q, it_fx) :
+				       (u32)t41ae_fix_div(pos, (u32)q, it_fx);
+		}
+		if (mode == 2) {
+			*out_again = again;
+			*out_dgain = t41ae_fix_mult2_32(pos, gain, sp->min_dgain);
+		} else {
+			*out_again = t41ae_fix_mult2_32(pos, gain, sp->min_again);
+			*out_dgain = dgain;
+		}
+		break;
+	case 3:		/* time and analog gain fixed */
+		q = t41ae_fix_div(pos, ev, t41ae_split_prod(sp, it_fx, again));
+		*out_again = again;
+		*out_dgain = t41ae_fix_mult2_32(pos, t41ae_rest_gain(q, sp->min_dgain, sp->max_dgain), sp->min_dgain);
+		break;
+	case 5:		/* time and digital gain fixed */
+		q = t41ae_fix_div(pos, ev, t41ae_split_prod(sp, it_fx, dgain));
+		*out_again = t41ae_fix_mult2_32(pos, t41ae_rest_gain(q, sp->min_again, sp->max_again), sp->min_again);
+		*out_dgain = dgain;
+		break;
+	default:	/* 6: both gains fixed */
+		q = t41ae_fix_div(pos, ev, t41ae_split_prod(sp, again, dgain));
+		gain = t41ae_fix_mult2_32(pos, sp->min_gain, min_it_fx);
+		if (!(q >> 32)) {
+			if ((u32)q <= gain)
+				it_fx = min_it_fx;
+			else if ((u32)q <= it_fx)
+				it_fx = t41ae_whole((u32)q, pos);
+		}
+		*out_again = again;
+		*out_dgain = dgain;
+		break;
+	}
+	*out_it = it_fx >> sh;
+}
+
+/*
+ * Nothing fixed, no anti-flicker: time (with fraction bits) is the time wanted at the lowest gain; whole lines up
+ * to *it_fx (the longest time), then analog gain, then digital gain (both as multiples of the lowest gain; they
+ * come in as their spans).  Returns true when even all three at their end are not enough.
+ */
+static bool t41ae_split_auto(const struct t41ae_split *sp, u64 time, u32 *it_fx, u32 *again, u32 *dgain)
+{
+	u32 pos = sp->pos, one = 1U << (pos & 31);
+
+	if (t41ae_upto(time, *it_fx)) {
+		*it_fx = t41ae_whole((u32)time, pos);
+		t41ae_split_gain(pos, (u32)t41ae_fix_div(pos, (u32)time, *it_fx), again, dgain);
+		return false;
+	}
+	if (sp->wide ? !(t41ae_fix_mult2_64(pos, *it_fx, *again) < time) : t41ae_upto(time, t41ae_fix_mult2_32(pos, *it_fx, *again))) {
+		*again = (u32)t41ae_fix_div(pos, time, *it_fx);
+		*dgain = one;
+		return false;
+	}
+	if (sp->wide ? t41ae_fix_mult3_64(pos, *it_fx, *again, *dgain) < time :
+		       !t41ae_upto(time, t41ae_fix_mult3_32(pos, *it_fx, *again, *dgain)))
+		return true;
+	*dgain = (u32)t41ae_fix_div(pos, time, t41ae_split_prod(sp, *it_fx, *again));
+	return false;
+}
+
+/*
+ * Vendor tisp_ae_ev_alloc_calc: split the exposure value ev (fix_pos fraction bits) into integration time (lines),
+ * analog gain and ISP digital gain inside the limits of the cache.  The cache's keep flags fix factors at the
+ * state's "real" exposure.  With anti-flicker the time is a multiple of the flicker period (deflicker table);
+ * frames at the end of that range are counted, and after limit_frames of them the AE is called stable.
+ * Vendor quirk, kept: with deflick_n == 0 the table search can start at entry 65535 (far outside the state).
+ */
+static void t41ae_ev_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_again, u32 *out_dgain, u32 target)
+{
+	const u32 *info = (const u32 *)(uintptr_t)ae_info[ch];
+	const struct t41_vae_bank *par = (const struct t41_vae_bank *)(uintptr_t)info[0];
+	struct t41_vae_state *st = (struct t41_vae_state *)(uintptr_t)info[1];
+	struct t41_vae_cache *cache = t41ae_cache(ch);
+	struct t41ae_split sp = {
+		.pos = (u16)par->fix_pos, .min_it = cache->min_it, .max_it = cache->max_it, .min_again = cache->min_again,
+		.max_again = cache->max_again, .min_dgain = cache->min_dgain, .max_dgain = cache->max_dgain,
+		.want_it = cache->expo[0], .want_dgain = cache->expo[3], .real_it = &st->real.it,
+		.real_again = &st->real.again, .real_dgain = &st->real.isp_dgain, .wide = true,
+	};
+	u32 antiflicker = par->speed_sel, deflick_short = par->deflick_short, deflick_luma = par->deflick_luma;
+	u32 pos = sp.pos, sh = pos & 31, one = 1U << sh, n = st->deflick_n;
+	u32 it_fx = sp.max_it << sh, min_it_fx = sp.min_it << sh, again, dgain, mode, gain;
+	bool limit = false;
+	u64 time;
+
+	t41ae_split_init(&sp);
+	mode = t41ae_split_mode(cache->keep[0], cache->keep[1], cache->keep[3], cache->keep_dgain_all);
+	if (mode) {
+		t41ae_split_fixed(&sp, mode, ev, out_it, out_again, out_dgain);
+		cache->limit_count = 0;
+		return;
+	}
+
+	time = t41ae_fix_div(pos, ev, sp.min_gain);	/* the time at the lowest gain */
+	if (time <= min_it_fx)
+		time = min_it_fx;
+	again = sp.again_span;
+	dgain = sp.dgain_span;
+	if (antiflicker == 1) {
+		/* plain pointer: the vendor's search can leave the table */
+		const u16 *period = (const u16 *)(const void *)((const u8 *)st + offsetof(struct t41_vae_state, deflick_it));
+		u32 first = (u32)period[0] << sh, k, j, v;
+
+		if (!(time >> 32) && (u32)time < first) {	/* shorter than one flicker period */
+			if (!deflick_short) {
+				v = t41ae_whole((u32)time, pos);
+				if (v < it_fx)
+					it_fx = v;
+				t41ae_split_gain(pos, t41ae_fix_div_32(pos, (u32)time, it_fx), &again, &dgain);
+			} else {
+				if (first < it_fx)
+					it_fx = first;
+				again = one;
+				dgain = one;
+				if (deflick_short != 1) {
+					v = t41ae_fix_div_32(pos, deflick_luma << sh, target << sh);
+					v = (t41ae_fix_mult2_32(pos, first, v) >> sh) << sh;
+					if (v < it_fx)
+						it_fx = v;
+					if (!((u32)time < it_fx)) {
+						it_fx = t41ae_whole((u32)time, pos);
+						again = t41ae_fix_div_32(pos, (u32)time, it_fx);
+					}
+				}
+			}
+		} else {
+			/* the highest period count that fits, then the first one above the wanted time */
+			k = n;
+			v = t41ae_fix_div_32(pos, (u32)period[n] << sh, min_it_fx);
+			while (it_fx + (20U << sh) < v) {
+				k = (k - 1) & 0xffff;
+				if (!k) {
+					k = 1;
+					break;
+				}
+				v = (u32)period[k] << sh;
+			}
+			for (j = 1; j <= k; j = (j + 1) & 255)
+				if (!(time >> 32) && (u32)time < (u32)period[j] << sh)
+					break;
+			v = (u32)period[j - 1] << sh;
+			if (v < it_fx)
+				it_fx = v;
+			gain = (u32)t41ae_fix_div(pos, time, it_fx);
+			if (again < gain) {
+				v = t41ae_fix_div_32(pos, gain, again);
+				if (v < dgain)
+					dgain = v;
+				limit = true;
+			} else {
+				again = gain;
+				dgain = one;
+			}
+		}
+	} else if (t41ae_upto(ev, t41ae_fix_mult2_32(pos, sp.min_gain, min_it_fx))) {
+		it_fx = min_it_fx;
+		again = sp.min_again;
+		dgain = sp.min_dgain;
+	} else {
+		limit = t41ae_split_auto(&sp, time, &it_fx, &again, &dgain);
+	}
+	*out_it = it_fx >> sh;
+	*out_again = t41ae_fix_mult2_32(pos, again, sp.min_again);
+	*out_dgain = t41ae_fix_mult2_32(pos, dgain, sp.min_dgain);
+
+	if (!limit)
+		cache->limit_count = 0;
+	else if (par->limit_frames < ++cache->limit_count)
+		st->stable = 1;
+}
+
+/*
+ * Vendor tisp_ae_short_ev_alloc_calc: the same split for the short exposure (WDR), without anti-flicker.  With
+ * short_ag_fixed the short analog gain is fixed at the long one.
+ */
+static void t41ae_short_ev_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_again, u32 *out_dgain)
+{
+	const u32 *info = (const u32 *)(uintptr_t)ae_info[ch];
+	const struct t41_vae_bank *par = (const struct t41_vae_bank *)(uintptr_t)info[0];
+	struct t41_vae_state *st = (struct t41_vae_state *)(uintptr_t)info[1];
+	struct t41_vae_cache *cache = t41ae_cache(ch);
+	struct t41ae_split sp = {
+		.pos = (u16)par->fix_pos, .min_it = cache->min_it_short, .max_it = cache->max_it_short,
+		.min_again = cache->min_again_short, .max_again = cache->max_again_short, .min_dgain = cache->min_dgain_short,
+		.max_dgain = cache->max_dgain_short, .want_it = cache->expo_short[0], .want_dgain = cache->expo_short[3],
+		.real_it = &st->real.it_short, .real_again = &st->real.again_short, .real_dgain = &st->real.isp_dgain_short,
+		.wide = false,
+	};
+	u32 pos = sp.pos, sh = pos & 31, it_fx = sp.max_it << sh, min_it_fx = sp.min_it << sh, again, dgain, mode;
+	u64 time;
+
+	t41ae_split_init(&sp);
+	if (par->short_ag_fixed == 1) {
+		cache->keep[5] = 1;
+		st->real.again_short = cache->expo[1];
+	}
+	mode = t41ae_split_mode(cache->keep[4], cache->keep[5], cache->keep[7], cache->keep_dgain_all);
+	if (mode) {
+		t41ae_split_fixed(&sp, mode, ev, out_it, out_again, out_dgain);
+		return;
+	}
+	if (t41ae_upto(ev, t41ae_fix_mult2_32(pos, sp.min_gain, min_it_fx))) {
+		it_fx = min_it_fx;
+		again = sp.min_again;
+		dgain = sp.min_dgain;
+	} else {
+		time = t41ae_fix_div(pos, ev, sp.min_gain);
+		if (time <= min_it_fx)
+			time = min_it_fx;
+		again = sp.again_span;
+		dgain = sp.dgain_span;
+		t41ae_split_auto(&sp, time, &it_fx, &again, &dgain);
+	}
+	*out_it = it_fx >> sh;
+	*out_again = t41ae_fix_mult2_32(pos, again, sp.min_again);
+	*out_dgain = t41ae_fix_mult2_32(pos, dgain, sp.min_dgain);
+}
+
 /* Target luma for an exposure value (vendor tisp_ae_long_target): interpolated in the target table of 15
  * (exposure value, luma) points; the table values have no fraction bits, ev has pos.  Outside the table: the
  * first / last luma.  A table that is not ascending falls back to its first segment. */
@@ -1124,9 +1495,11 @@ static u32 t41ae_tune(u32 ch, u32 luma, const u32 *band_ratio, const u32 *roi_me
 		if (ev_next < one)
 			ev_next = one;
 
-		t41ae_lifted_stk(par->ev_list_en == 1 ? vae_tisp_ae_ev_list_alloc_calc : vae_tisp_ae_ev_alloc_calc, ch, 0,
-				 (u32)ev_next, (u32)(ev_next >> 32), (u32)(uintptr_t)&out_time, (u32)(uintptr_t)&out_gain2,
-				 (u32)(uintptr_t)&out_gain, target);
+		if (par->ev_list_en == 1)
+			t41ae_lifted_stk(vae_tisp_ae_ev_list_alloc_calc, ch, 0, (u32)ev_next, (u32)(ev_next >> 32),
+					 (u32)(uintptr_t)&out_time, (u32)(uintptr_t)&out_gain2, (u32)(uintptr_t)&out_gain, target);
+		else
+			t41ae_ev_alloc_calc(ch, ev_next, &out_time, &out_gain2, &out_gain, target);
 		cache->expo[0] = out_time;
 		cache->expo[1] = out_gain2;
 		cache->expo[3] = out_gain;
@@ -1845,8 +2218,7 @@ static void t41ae_short_expt(u32 ch)
 	}
 	if (ev_short <= one)
 		ev_short = one;
-	t41ae_lifted_stk(vae_tisp_ae_short_ev_alloc_calc, ch, 0, (u32)ev_short, (u32)(ev_short >> 32), (u32)(uintptr_t)&it,
-			 (u32)(uintptr_t)&again, (u32)(uintptr_t)&dgain, 0);
+	t41ae_short_ev_alloc_calc(ch, ev_short, &it, &again, &dgain);
 	cache->expo_short[0] = it;
 	cache->expo_short[1] = again;
 	cache->expo_short[3] = dgain;
@@ -2574,5 +2946,19 @@ u64 noinline vae_tisp_ae_par_update_trig(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp
 u64 noinline vae_tisp_ae_short_expt(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 {
 	t41ae_short_expt(a0);
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_short_ev_alloc_calc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_short_ev_alloc_calc(a0, T41AE_U64(a2, a3), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 0),
+				  (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 1), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 2));
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_ev_alloc_calc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_ev_alloc_calc(a0, T41AE_U64(a2, a3), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 0), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 1),
+			    (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 2), T41AE_STACK_ARG(csp, 3));
 	return 0;
 }

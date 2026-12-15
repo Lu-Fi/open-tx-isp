@@ -62,3 +62,5 @@ tisp_ae_par_calc
 tisp_ae_sensor_par_ctrls_update
 tisp_ae_short_sensor_par_ctrls_update
 tisp_ae_short_expt
+tisp_ae_ev_alloc_calc
+tisp_ae_short_ev_alloc_calc

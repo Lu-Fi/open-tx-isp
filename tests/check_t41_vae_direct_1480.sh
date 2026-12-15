@@ -107,7 +107,7 @@ fi
 echo "check_t41_vae_direct_1480: ok (per-frame vendor AE / defog translation uses direct accesses)"
 [ $mut = 1 ] || exit 0
 n=0
-for m in "a:/^u64 noinline vae_tisp_ae_ev_alloc_calc(/,/^}/s/vd_lw(/vae_lw(/" \
+for m in "a:/^u64 noinline vae_tisp_ae_ev_list_alloc_calc(/,/^}/s/vd_lw(/vae_lw(/" \
 	 "c:/^static u32 t41ae_weight_mean(/,/^}/s/t41ae_cache(ch);/t41ae_cache(ch); vae_lw(0, 0);/" \
 	 "d:/^u64 noinline vae_Tiziano_defog_soft(/,/^}/s/vd_lw(/vae_lw(/" \
 	 "l:/^tisp_ae_tune\$/d" \
