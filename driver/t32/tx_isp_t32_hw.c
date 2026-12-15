@@ -245,6 +245,10 @@ extern u32 t33_rcfg_runs;
 #define T33_INT_LSF	(1U << 30)
 static void t33_lcepf_isr8(void);
 static void t33_lcepf_isr30(void);
+#define T33_INT_TMO	(1U << 9)	/* system irq 9: tisp_tmo_interrupt_static */
+#define T33_MSCA_TMO_FD	(1U << 10)	/* system irq 42: tisp_tmo_t33_frame_done_interrupt */
+static void t33_tmo_isr9(void);
+static void t33_tmo_fd42(void);
 #endif
 
 #ifndef TX_ISP_T33
@@ -398,6 +402,8 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 		t33_dpf_isr();
 	if (sta & T33_INT_LSF)		/* system irq 30: tisp_lsf_interrupt_static */
 		t33_lcepf_isr30();
+	if (sta & T33_INT_TMO)		/* system irq 9: tisp_tmo_interrupt_static (#1494) */
+		t33_tmo_isr9();
 #else
 	t32_blk_irq(sta);		/* block bits 8 / 30 (LCE): lib_tisp_intp_process, tx_isp_t32_blkirq.c */
 	t32_afgsm_irq(sta, msca);	/* AF bit 6, GSM bits 7 / 63 (tx_isp_t32_afgsm.c) */
@@ -411,6 +417,8 @@ static irqreturn_t t32_isp_irq(int irq, void *dev)
 #ifdef TX_ISP_T33
 	if (msca)			/* system irqs 38..56: tisp_*_t33_frame_done_interrupt */
 		t33_bst_irq(msca);
+	if (msca & T33_MSCA_TMO_FD)	/* system irq 42: tisp_tmo_t33_frame_done_interrupt (#1494) */
+		t33_tmo_fd42();
 	if (msca & (1U << 18))		/* system irq 50: tisp_mdns_t33_frame_done_interrupt (oracle block mdnsA) */
 		t33_mdns_fd();
 	t33_csccr_fd(msca);		/* system irq 57 after 50 (#755) */
@@ -1983,6 +1991,7 @@ u32 t33_module_control_get(u32 ch)
 #include "tx_isp_t33_r13A.h"
 #include "tx_isp_t33_tmoR.h"
 #include "tx_isp_t33_tmoSW.h"
+#include "tx_isp_t33_tmoQ.h"
 
 /*
  * g16-1, TMO init: lib_tisp_init's tisp_tmo_init (oracle block tmoR) on the vendor-layout tmoInfo[0]
@@ -2249,6 +2258,62 @@ static void t33_g16_tmo_irq(u32 ch, u32 irq)
 {
 	(void)ch;
 	t33_g16_runs[1] += irq != 9U && irq != 42U && irq != 11U;
+}
+
+/*
+ * openimp #1494: the vendor's per-frame TMO (tisp_tmo_init registers system irqs 9 / 42 / 11):
+ * irq 9 tisp_tmo_interrupt_static = tisp_tmo_tmoadr_get_statistics (0x7098.. into tmoInfo, 0x70d8 = 0), the
+ * iadam_counter and tisp_tmo_tmo_soft_process (oracle blocks tmoP / tmoQ): once per arm of the tmoInfo flag
+ * 10844 (cleared by tisp_tmo_init), func_tmo_ic_para_update and the list 8 words from tmoInfo (the eight
+ * 0x7070 gains from the bin instead of the init's 0x100), tispTmoRefresh = 1; irq 42
+ * tisp_tmo_t33_frame_done_interrupt (block tmoA) every frame: with stIspInitPar 904 == 1 it starts list 8
+ * when tispTmoRefresh is set.  Irq 11 (tisp_tmo_dma_interrupt) only returns 1.  Before, irq 9 was ignored and
+ * irq 42 ran once at the first frame end: the soft process words never reached list 8.
+ */
+static u32 t33_tmo_iadam, t33_tmo_irq9s, t33_tmo_fd42s;
+
+static u32 t33_tmop_rd(u32 a)
+{
+	return isp_rd(a);
+}
+
+static void t33_tmop_wr(u32 a, u32 v)
+{
+	isp_wr(a, v);
+}
+
+static const struct t33_tmoq_ops t33_tmoq_sp_ops = { .reg_write = tisp_reg_write_t33, .ic_para = t33_g16_tmo_ic };
+
+static void t33_tmo_sp(u32 ch)
+{
+	t33_tmo_soft_process(t33_g16_tmo_info, t33_bst_cfg_mode, &t33_tmo_fd_refresh, &t33_tmoq_sp_ops, ch);
+}
+
+static const struct t33_tmop_ops t33_tmop_irq_ops = { .reg_read = t33_tmop_rd, .reg_write = t33_tmop_wr,
+						      .soft_process = t33_tmo_sp };
+
+static bool t33_tmo_live(void)
+{
+	return t33_g16_runs[0] && (t33_mod_built & (1ULL << T33_MOD_TMO)) && t33_mod_buf(T33_MOD_TMO);
+}
+
+static void t33_tmo_isr9(void)
+{
+	if (!t33_tmo_live())
+		return;
+	t33_tmop_irq_static(t33_swg_tmo_info, &t33_tmop_irq_ops, &t33_tmo_iadam, 0);
+	t33_tmo_irq9s++;
+}
+
+static void t33_tmo_fd42(void)
+{
+	u8 *tp[4] = { NULL };
+
+	if (!t33_tmo_live())
+		return;
+	t33_tmo_frame_done(&t33_tmo_fd_ops, t33_g16_tmo_info, tp, t33_st_isp_init_par_mode[226], t33_bst_cfg_mode,
+			   &t33_tmo_fd_mulsensor, &t33_tmo_fd_refresh, 0);
+	t33_tmo_fd42s++;
 }
 
 static const struct t33_tmoR_ops t33_g16_tmoR_ops = {
@@ -3005,8 +3070,9 @@ void t33_stats_show(struct seq_file *m)
 	t33_af_show(m);
 	seq_printf(m, "t33 lce/lsf: irq8 %u irq30 %u curves %u list16 %u list37 %u ev %u\n", t33_lcepf_irq8s,
 		   t33_lcepf_irq30s, t33_lcepf_curves, t33_lcepf_lce_runs, t33_lcepf_lsf_runs, t33_lcepf_evs);
-	seq_printf(m, "t33 tmo: init %u irq %u drc %u bad %u regnum %u/%u\n", t33_g16_runs[0], t33_g16_runs[1],
-		   t33_g16_runs[2], t33_g16_runs[3], t33_g16_tmo_regnum, t33_tmo_reg_num);
+	seq_printf(m, "t33 tmo: init %u irq %u drc %u bad %u regnum %u/%u irq9 %u fd42 %u refresh %u\n", t33_g16_runs[0],
+		   t33_g16_runs[1], t33_g16_runs[2], t33_g16_runs[3], t33_g16_tmo_regnum, t33_tmo_reg_num, t33_tmo_irq9s,
+		   t33_tmo_fd42s, t33_tmo_fd_refresh);
 	seq_printf(m, "t33 tmo oneshot: disable %u enable %u tick %u\n", t33_tmo1s_runs[0], t33_tmo1s_runs[1],
 		   t33_tmo1s_runs[2]);
 #ifdef TX_ISP_T33
