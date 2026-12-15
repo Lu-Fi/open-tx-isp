@@ -7476,7 +7476,7 @@ int32_t tisp_af_get_weight(int32_t arg1, int32_t *dest);
 int64_t tisp_af_get_metric(uint32_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uintptr_t arg5);
 int32_t tisp_awb_main_deinit(void);
 int32_t tisp_awb_sec_deinit(void);
-int32_t tisp_awb_params_refresh(int32_t *arg1, int32_t arg2, void *arg3);
+int32_t tisp_awb_params_refresh(int32_t *ctx_words, int32_t sensor, void *tuning_buf);
 int32_t system_reg_set_awb_trig(int32_t bank, int32_t channel);
 int32_t tisp_awb_set_regional_threshold(uintptr_t a0, uint32_t a1);
 int64_t tisp_awb_set_lum_th_freq(uintptr_t a0, uint32_t a1);
@@ -7645,7 +7645,7 @@ void* tiziano_adr_base_pars(uint32_t a0, uint32_t a1, uint32_t a2);
 int32_t func_adr_pars_display(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
 int32_t func_adr_map_curve0(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int32_t func_gauss_local(int32_t *arg1, int32_t arg2);
-int32_t tisp_adr_linear_switch(uint32_t a0, uint32_t a1);
+int32_t tisp_adr_linear_switch(uint32_t channel, uint32_t enable);
 int32_t tisp_adr_sec_init(uint32_t arg1, uint32_t arg2);
 int64_t subsection_up(uintptr_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uint32_t arg5, uint32_t arg6, uint32_t arg7, uint32_t arg8);
 int64_t tisp_adr_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf);
@@ -57714,97 +57714,196 @@ int32_t tisp_awb_sec_deinit(void)
     return 0;
 }
 
+/* AWB statistics-window configuration block (ctx[0]): zone geometry and pair select. */
+struct t40_awb_window_config {
+    uint16_t origin_y;
+    uint16_t rows;
+    uint16_t origin_x;
+    uint16_t cols;
+    uint16_t zone_width[15];
+    uint16_t zone_height[15];
+    uint16_t regional_threshold[8];
+    uint16_t luma_threshold[4];
+    uint16_t reserved_92;
+    uint16_t pair_select;       /* low byte: WDR pair select from ctx[54] */
+    uint16_t pair;
+};
+
+struct t40_awb_include_centres {
+    uint16_t pairs[19];
+    uint16_t blend_weight;      /* Q8 cluster-count blend weight */
+};
+
+struct t40_awb_exclude_centres {
+    uint16_t pairs[19];
+    uint16_t lum_mode;
+};
+
+struct t40_awb_luma_table {
+    uint16_t knots[9];
+    uint16_t pair_override;
+};
+
+/* AWB tuning parameter block (IQ section 2), copied into the channel's outer block.
+ * Fields are named from the AWB context pointer table slots (ctx[]) and the hand
+ * translation in tx_isp_t40_awb_init.inc; padding keeps the block layout. */
+struct t40_awb_param_block {
+    struct t40_awb_window_config window;
+    uint8_t reserved_98[2];
+    uint32_t min_zone_count;            /* ctx[1] */
+    uint32_t ctx2_word;                 /* ctx[2] */
+    uint16_t fixed_point[2];            /* ctx[3]: precision, gain shift */
+    uint16_t history_cfg[6];            /* ctx[4]: long-algorithm history settings */
+    uint32_t conv_state;                /* ctx[5]: convergence state */
+    uint32_t conv_step;
+    uint32_t conv_target_r;
+    uint32_t conv_target_b;
+    uint32_t conv_current_r;
+    uint32_t conv_current_b;
+    uint8_t ctx6_bytes[12];             /* ctx[6] */
+    uint32_t colour_temp;               /* ctx[7] */
+    uint32_t ct_backup;                 /* ctx[8] */
+    uint32_t gains[2];                  /* ctx[9]: algorithm gains r, b (Q10) */
+    struct t40_awb_include_centres include_centres;  /* ctx[10] */
+    struct t40_awb_exclude_centres exclude_centres;  /* ctx[11] */
+    uint8_t weight_select[2];           /* ctx[12] */
+    uint8_t reserved_258[2];
+    uint32_t ct_axis_r[15];             /* ctx[13] */
+    uint32_t ct_axis_b[15];             /* ctx[14] */
+    uint32_t ev_set_low[4];             /* ctx[15] */
+    uint32_t ev_set_mid[4];             /* ctx[16] */
+    uint32_t ev_set_high[4];            /* ctx[17] */
+    uint32_t weight_pair_a[2];          /* ctx[18] */
+    uint32_t weight_pair_b[2];          /* ctx[19] */
+    uint32_t refine_ctrl[3];            /* ctx[20]: enable, upper, lower */
+    uint32_t ev_thresholds[9];          /* ctx[21] */
+    struct t40_awb_luma_table luma_table;  /* ctx[22] */
+    uint16_t group_weights[8];          /* ctx[23] */
+    uint16_t sat_cfg[5];                /* ctx[24]: saturation-weight mode */
+    uint8_t reserved_538[2];
+    uint32_t cluster_cfg[8];            /* ctx[25] */
+    uint16_t gray_world_cfg[6];         /* ctx[26] */
+    uint8_t special_zone_en[10];        /* ctx[27] */
+    uint8_t reserved_594[2];
+    uint32_t special_zone_radius[10];   /* ctx[28] */
+    uint16_t special_limit_a[10];       /* ctx[29] */
+    uint16_t special_limit_b[10];       /* ctx[30] */
+    uint32_t surface_weights_day[225];  /* ctx[31]: 15x15 surface weights */
+    uint32_t surface_weights_night[225];/* ctx[32]: 15x15 surface weights */
+    uint32_t mired_table[225];          /* ctx[33]: 15x15 mired table */
+    uint16_t threshold_tables[514];     /* ctx[34] */
+    uint8_t spatial_weights[225];       /* ctx[35]: 15x15 spatial weights */
+    uint8_t reserved_4629[3];
+    uint32_t ct_zone_offsets[10];       /* ctx[36] */
+    uint32_t ctx37_table[10];           /* ctx[37] */
+    uint32_t ctx38_table[10];           /* ctx[38] */
+};
+
+/* AWB context pointer table words read by the refresh. */
+struct t40_awb_ctx_table {
+    int32_t window_config;              /* ctx[0] */
+    int32_t reserved_4[48];
+    int32_t sensor_size;                /* ctx[49] */
+    int32_t reserved_54[4];
+    int32_t pair_select;                /* ctx[54] */
+    int32_t reserved_55[46];
+    int32_t refresh_flag;               /* ctx[101] */
+    int32_t reserved_102[16];
+    int32_t force_flag;                 /* ctx[118] */
+};
+
+_Static_assert(sizeof(struct t40_awb_param_block) == 4752, "AWB parameter block size");
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002fc38 origin=model_output original=tisp_awb_params_refresh */
-int32_t tisp_awb_params_refresh(int32_t *arg1, int32_t arg2, void *arg3)
+int32_t tisp_awb_params_refresh(int32_t *ctx_words, int32_t sensor, void *tuning_buf)
 {
-    const uint8_t *src;
-    uint8_t *dest;
-    uint8_t *flag404;
-    uint8_t *flag472;
-    uint8_t *flag5a;
+    const struct t40_awb_ctx_table *ctx = (const struct t40_awb_ctx_table *)ctx_words;
+    const struct t40_awb_param_block *src = (const struct t40_awb_param_block *)tuning_buf;
+    struct t40_awb_param_block *outer;
+    uint8_t *pair_select;
+    uint8_t *refresh_flag;
+    uint8_t *force_flag;
     uint16_t *grid;
     uint16_t *limit;
     uint32_t i;
     uint32_t count;
     int32_t span;
 
-    if (!arg1 || !arg3)
+    if (!ctx_words || !tuning_buf)
         return -EINVAL;
 
-    src = arg3;
-    dest = (uint8_t *)(uintptr_t)(arg2 ? stSecAwbOuter : stMainAwbOuter);
-    if (!dest)
+    outer = (struct t40_awb_param_block *)(uintptr_t)(sensor ? stSecAwbOuter : stMainAwbOuter);
+    if (!outer)
         return -ENOMEM;
 
-    *(uint32_t *)(dest + 0x64) = *(const uint32_t *)(src + 0x64);
-    memcpy(dest, src, 0x62);
-    /* OEM 0x2fd04: sh v0,-10(a0) with a0=dest+0x68 => store at dest+0x5e */
-    flag5a = (uint8_t *)(uintptr_t)(uint32_t)arg1[54];
-    *(uint16_t *)(dest + 0x5e) = flag5a ? *flag5a : 0;
-    memcpy(dest + 0x68, src + 0x68, 4);
-    memcpy(dest + 0x6c, src + 0x6c, 4);
-    memcpy(dest + 0x70, src + 0x70, 0x0c);
-    memcpy(dest + 0x94, src + 0x94, 0x0c);
-    memcpy(dest + 0xa8, src + 0xa8, 8);
-    memcpy(dest + 0xb0, src + 0xb0, 0x28);
-    memcpy(dest + 0xd8, src + 0xd8, 0x28);
-    memcpy(dest + 0x100, src + 0x100, 2);
-    memcpy(dest + 0x104, src + 0x104, 0x3c);
-    memcpy(dest + 0x140, src + 0x140, 0x3c);
-    memcpy(dest + 0x17c, src + 0x17c, 0x10);
-    memcpy(dest + 0x18c, src + 0x18c, 0x10);
-    memcpy(dest + 0x19c, src + 0x19c, 0x10);
-    memcpy(dest + 0x1ac, src + 0x1ac, 8);
-    memcpy(dest + 0x1b4, src + 0x1b4, 8);
-    memcpy(dest + 0x1bc, src + 0x1bc, 0x0c);
-    memcpy(dest + 0x1c8, src + 0x1c8, 0x24);
-    memcpy(dest + 0x1ec, src + 0x1ec, 0x14);
-    memcpy(dest + 0x200, src + 0x200, 0x10);
-    memcpy(dest + 0x210, src + 0x210, 0x0a);
-    memcpy(dest + 0x21c, src + 0x21c, 0x20);
-    memcpy(dest + 0x23c, src + 0x23c, 0x0c);
-    memcpy(dest + 0x248, src + 0x248, 0x0a);
-    memcpy(dest + 0x254, src + 0x254, 0x28);
+    outer->min_zone_count = src->min_zone_count;
+    memcpy(&outer->window, &src->window, sizeof(outer->window));
+    pair_select = (uint8_t *)(uintptr_t)ctx->pair_select;
+    outer->window.pair_select = pair_select ? *pair_select : 0;
+    memcpy(&outer->ctx2_word, &src->ctx2_word, sizeof(outer->ctx2_word));
+    memcpy(outer->fixed_point, src->fixed_point, sizeof(outer->fixed_point));
+    memcpy(outer->history_cfg, src->history_cfg, sizeof(outer->history_cfg));
+    memcpy(outer->ctx6_bytes, src->ctx6_bytes, sizeof(outer->ctx6_bytes));
+    memcpy(outer->gains, src->gains, sizeof(outer->gains));
+    memcpy(&outer->include_centres, &src->include_centres, sizeof(outer->include_centres));
+    memcpy(&outer->exclude_centres, &src->exclude_centres, sizeof(outer->exclude_centres));
+    memcpy(outer->weight_select, src->weight_select, sizeof(outer->weight_select));
+    memcpy(outer->ct_axis_r, src->ct_axis_r, sizeof(outer->ct_axis_r));
+    memcpy(outer->ct_axis_b, src->ct_axis_b, sizeof(outer->ct_axis_b));
+    memcpy(outer->ev_set_low, src->ev_set_low, sizeof(outer->ev_set_low));
+    memcpy(outer->ev_set_mid, src->ev_set_mid, sizeof(outer->ev_set_mid));
+    memcpy(outer->ev_set_high, src->ev_set_high, sizeof(outer->ev_set_high));
+    memcpy(outer->weight_pair_a, src->weight_pair_a, sizeof(outer->weight_pair_a));
+    memcpy(outer->weight_pair_b, src->weight_pair_b, sizeof(outer->weight_pair_b));
+    memcpy(outer->refine_ctrl, src->refine_ctrl, sizeof(outer->refine_ctrl));
+    memcpy(outer->ev_thresholds, src->ev_thresholds, sizeof(outer->ev_thresholds));
+    memcpy(&outer->luma_table, &src->luma_table, sizeof(outer->luma_table));
+    memcpy(outer->group_weights, src->group_weights, sizeof(outer->group_weights));
+    memcpy(outer->sat_cfg, src->sat_cfg, sizeof(outer->sat_cfg));
+    memcpy(outer->cluster_cfg, src->cluster_cfg, sizeof(outer->cluster_cfg));
+    memcpy(outer->gray_world_cfg, src->gray_world_cfg, sizeof(outer->gray_world_cfg));
+    memcpy(outer->special_zone_en, src->special_zone_en, sizeof(outer->special_zone_en));
+    memcpy(outer->special_zone_radius, src->special_zone_radius, sizeof(outer->special_zone_radius));
 
-    flag404 = (uint8_t *)(uintptr_t)(uint32_t)arg1[101];
-    flag472 = (uint8_t *)(uintptr_t)(uint32_t)arg1[118];
-    if ((flag404 && *flag404) || (flag472 && *flag472)) {
-        *(uint16_t *)(dest + 0x286) = *(const uint16_t *)(src + 0x286);
-        *(uint16_t *)(dest + 0x288) = *(const uint16_t *)(src + 0x288);
-        *(uint16_t *)(dest + 0x28a) = *(const uint16_t *)(src + 0x28a);
-        *(uint16_t *)(dest + 0x28c) = *(const uint16_t *)(src + 0x28c);
-        *(uint16_t *)(dest + 0x28e) = *(const uint16_t *)(src + 0x28e);
-        *(uint16_t *)(dest + 0x29a) = *(const uint16_t *)(src + 0x29a);
-        *(uint16_t *)(dest + 0x29c) = *(const uint16_t *)(src + 0x29c);
-        *(uint16_t *)(dest + 0x29e) = *(const uint16_t *)(src + 0x29e);
-        *(uint16_t *)(dest + 0x2a0) = *(const uint16_t *)(src + 0x2a0);
-        *(uint16_t *)(dest + 0x2a2) = *(const uint16_t *)(src + 0x2a2);
+    refresh_flag = (uint8_t *)(uintptr_t)ctx->refresh_flag;
+    force_flag = (uint8_t *)(uintptr_t)ctx->force_flag;
+    if ((refresh_flag && *refresh_flag) || (force_flag && *force_flag)) {
+        outer->special_limit_a[5] = src->special_limit_a[5];
+        outer->special_limit_a[6] = src->special_limit_a[6];
+        outer->special_limit_a[7] = src->special_limit_a[7];
+        outer->special_limit_a[8] = src->special_limit_a[8];
+        outer->special_limit_a[9] = src->special_limit_a[9];
+        outer->special_limit_b[5] = src->special_limit_b[5];
+        outer->special_limit_b[6] = src->special_limit_b[6];
+        outer->special_limit_b[7] = src->special_limit_b[7];
+        outer->special_limit_b[8] = src->special_limit_b[8];
+        outer->special_limit_b[9] = src->special_limit_b[9];
     } else {
-        *(int32_t *)(dest + 0xa0) = *(const int32_t *)(src + 0xa0);
-        *(int32_t *)(dest + 0x80) = 0;
-        *(int32_t *)(dest + 0xa4) = *(const int32_t *)(src + 0xa4);
-        *(int32_t *)(dest + 0x7c) = 1;
-        *(int32_t *)(dest + 0x84) = *(const int32_t *)(src + 0x84);
-        *(int32_t *)(dest + 0x88) = *(const int32_t *)(src + 0x88);
-        *(int32_t *)(dest + 0x8c) = *(const int32_t *)(src + 0x8c);
-        *(int32_t *)(dest + 0x90) = *(const int32_t *)(src + 0x90);
-        memcpy(dest + 0x27c, src + 0x27c, 0x14);
-        memcpy(dest + 0x290, src + 0x290, 0x14);
+        outer->colour_temp = src->colour_temp;
+        outer->conv_step = 0;
+        outer->ct_backup = src->ct_backup;
+        outer->conv_state = 1;
+        outer->conv_target_r = src->conv_target_r;
+        outer->conv_target_b = src->conv_target_b;
+        outer->conv_current_r = src->conv_current_r;
+        outer->conv_current_b = src->conv_current_b;
+        memcpy(outer->special_limit_a, src->special_limit_a, sizeof(outer->special_limit_a));
+        memcpy(outer->special_limit_b, src->special_limit_b, sizeof(outer->special_limit_b));
     }
 
-    if (flag404)
-        *flag404 = 0;
-    memcpy(dest + 0x2a4, src + 0x2a4, 0x384);
-    memcpy(dest + 0x628, src + 0x628, 0x384);
-    memcpy(dest + 0x9ac, src + 0x9ac, 0x384);
-    memcpy(dest + 0xd30, src + 0xd30, 0x404);
-    memcpy(dest + 0x1134, src + 0x1134, 0xe1);
-    memcpy(dest + 0x1218, src + 0x1218, 0x28);
-    memcpy(dest + 0x1240, src + 0x1240, 0x28);
-    memcpy(dest + 0x1268, src + 0x1268, 0x28);
+    if (refresh_flag)
+        *refresh_flag = 0;
+    memcpy(outer->surface_weights_day, src->surface_weights_day, sizeof(outer->surface_weights_day));
+    memcpy(outer->surface_weights_night, src->surface_weights_night, sizeof(outer->surface_weights_night));
+    memcpy(outer->mired_table, src->mired_table, sizeof(outer->mired_table));
+    memcpy(outer->threshold_tables, src->threshold_tables, sizeof(outer->threshold_tables));
+    memcpy(outer->spatial_weights, src->spatial_weights, sizeof(outer->spatial_weights));
+    memcpy(outer->ct_zone_offsets, src->ct_zone_offsets, sizeof(outer->ct_zone_offsets));
+    memcpy(outer->ctx37_table, src->ctx37_table, sizeof(outer->ctx37_table));
+    memcpy(outer->ctx38_table, src->ctx38_table, sizeof(outer->ctx38_table));
 
-    grid = (uint16_t *)(uintptr_t)(uint32_t)arg1[0];
-    limit = (uint16_t *)(uintptr_t)(uint32_t)arg1[49];
+    grid = (uint16_t *)(uintptr_t)(uint32_t)ctx->window_config;
+    limit = (uint16_t *)(uintptr_t)(uint32_t)ctx->sensor_size;
     if (!grid || !limit)
         return 0;
 
@@ -73168,46 +73267,56 @@ int32_t func_gauss_local(int32_t *arg1, int32_t arg2)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000572a0 origin=fragment_seed original=tisp_adr_linear_switch */
-int32_t tisp_adr_linear_switch(uint32_t a0, uint32_t a1)
-{
+/* The ADR soft-parameter block is a pointer table; `size_entry` (the last
+ * entry modelled here) points at the channel's width/height pair. */
+struct t40_adr_soft_para_view {
+    uintptr_t entries[13];
+    uintptr_t size_entry;
+};
 
-    if (a0 >= ARRAY_SIZE(regtrace_adr_linear_mode))
+/* WHOLE_DRIVER_CANDIDATE fn_00000000000572a0 origin=fragment_seed original=tisp_adr_linear_switch */
+int32_t tisp_adr_linear_switch(uint32_t channel, uint32_t enable)
+{
+    struct t40_adr_soft_para_view *soft;
+    uintptr_t size_pair = 0;
+    uint32_t width;
+    uint32_t height;
+
+    if (channel >= ARRAY_SIZE(regtrace_adr_linear_mode))
         return -EINVAL;
 
-    regtrace_adr_linear_mode[a0] = a1 != 0;
-    tiziano_adr_params_refresh(a0);
-    tiziano_adr_wal_para_refresh(a0);
-    tiziano_adr_top_para_refresh(a0);
-    tiziano_adr_soft_para_refresh(a0);
-    tiziano_adr_hard_para_refresh(a0);
+    regtrace_adr_linear_mode[channel] = enable != 0;
+    tiziano_adr_params_refresh(channel);
+    tiziano_adr_wal_para_refresh(channel);
+    tiziano_adr_top_para_refresh(channel);
+    tiziano_adr_soft_para_refresh(channel);
+    tiziano_adr_hard_para_refresh(channel);
 
-    {
-        uintptr_t soft = regtrace_adr_soft_para_for_channel(a0);
-        uintptr_t coord = 0;
-        uint32_t width = *(uint32_t *)((char *)&width_adr);
-        uint32_t height = *(uint32_t *)((char *)&height_adr);
+    soft = (struct t40_adr_soft_para_view *)(uintptr_t)
+        regtrace_adr_soft_para_for_channel(channel);
+    width = *(uint32_t *)((char *)&width_adr);
+    height = *(uint32_t *)((char *)&height_adr);
 
-        if (!width)
-            width = regtrace_framechan_default_width(a0);
-        if (!height)
-            height = regtrace_framechan_default_height(a0);
-        if (regtrace_is_kernel_ptr((void *)soft))
-            coord = ((uintptr_t *)soft)[13];
-        if (regtrace_is_kernel_ptr((void *)coord) &&
-            (*(uint16_t *)coord != (uint16_t)width ||
-             *(uint16_t *)(coord + 2) != (uint16_t)height)) {
-            *(uint16_t *)coord = (uint16_t)width;
-            *(uint16_t *)(coord + 2) = (uint16_t)height;
-            regtrace_tiziano_adr_base_pars(width, height, a0);
-        }
+    if (!width)
+        width = regtrace_framechan_default_width(channel);
+    if (!height)
+        height = regtrace_framechan_default_height(channel);
+    if (regtrace_is_kernel_ptr((void *)soft))
+        size_pair = soft->size_entry;
+    if (regtrace_is_kernel_ptr((void *)size_pair) &&
+        (*(uint16_t *)size_pair != (uint16_t)width ||
+         *(uint16_t *)(size_pair + 2) != (uint16_t)height)) {
+        /* keep the explicit pointer arithmetic so the halfword offset is
+         * computed once, as in the baseline machine code */
+        *(uint16_t *)size_pair = (uint16_t)width;
+        *(uint16_t *)(size_pair + 2) = (uint16_t)height;
+        regtrace_tiziano_adr_base_pars(width, height, channel);
     }
 
-    func_gauss_local(adr_gauss_local, a0);
-    func_adr_reg_write_every(a0);
-    func_adr_reg_write_sometimes(a0);
+    func_gauss_local(adr_gauss_local, channel);
+    func_adr_reg_write_every(channel);
+    func_adr_reg_write_sometimes(channel);
     return 0;
-
 }
 
 #ifdef REGTRACE_KERNEL_TREE_BUILD
