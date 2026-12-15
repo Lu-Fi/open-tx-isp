@@ -124,8 +124,10 @@ static inline int t32_frame_channel_vb2_dqbuf(const struct t32_fchdq_os *os, u8 
 		if (t32_g_rd32(ch, T32_DQ_DONE) != T32_WORD(ch + T32_DQ_DONE))
 			break;
 		ret = os->wait(ch + T32_DQ_WAITQ, ch + T32_DQ_TYPE);
-		if (ret == 0 || ret == -512)
+		if (ret == 0)
 			continue;
+		/* Beyond vendor (user OK 2026-12-15, #1490): -ERESTARTSYS (pending
+		 * signal) is returned; the vendor waits again and spins unkillably. */
 		isp_printf(2, "Sleep was interrupted\n");
 		return ret;	/* vendor: a positive result goes on with a NULL buffer */
 	}

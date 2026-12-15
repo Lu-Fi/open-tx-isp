@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-15: T32/T33 reference DQBUF wait returns on -ERESTARTSYS (openimp #1490; beyond vendor, user OK 2026-12-15)
+
+- `t32_frame_channel_vb2_dqbuf` (`driver/t32/tx_isp_t32_fch_dq.h`, the readable reference of the vendor DQBUF) no longer waits again on -512 (-ERESTARTSYS) and returns it, like T30 (#365) and T23 (#1485). Row in `docs/BEYOND_VENDOR.md`.
+- Scope: the live T32/T33 module does not use this function. `t32_fs_ioctl` DQBUF is non-blocking (`t32_fs_dqbuf`, -EAGAIN) and `t32_fs_listen` already returns the `wait_event_interruptible_timeout` error, so a killed consumer does not spin in the kernel there. The change keeps the reference consistent for when it is wired in or the `t32_fchdq_oracle` (currently skipped, reference C pending) runs; that oracle models the vendor -512 retry and needs the same change then.
+- Evidence: `tests/check_t32_dqbuf_signal_1490.sh` (old code fails, 4 mutants killed); `check-soc-wt.sh t32` / `t33`: 1384 SAME each (no compiled code changes).
+
 ## 2026-12-15: T41 `fs_resume_module` / `fs_suspend_module` vendor-equal error return and signed compares (openimp #1472)
 
 - `driver/t41/tx_isp_t41_recovered.c`: both callbacks return -EINVAL for a NULL or error pointer (vendor 0xfad4 / 0x11188 `li -22`; ours returned 0), compare the activation state, channel count and channel state signed (`slti` / `slt`, vendor 0xfaec / 0xfb34 / 0xfb9c / 0x111a0) and `fs_suspend_module` returns 0 after its message (vendor `s0 = 0`; ours returned the printf result).
