@@ -18768,13 +18768,13 @@ int32_t fs_resume_module(uintptr_t fs_arg)
     struct t41_frame_channel *channel;
     struct list_head *queued, *node;
     uintptr_t buffer;   /* address of a struct t41_frame_buffer */
-    unsigned int i;
+    int i;
 
-    /* Reject NULL and error pointers. */
+    /* Reject NULL and error pointers (-EINVAL like the vendor). */
     if (fs_arg == 0 || fs_arg >= (uintptr_t)-4095)
-        return 0;
+        return -EINVAL;
     /* Nothing to resume until the frame source has been activated. */
-    if (fs->initialized < 2)
+    if ((int)fs->initialized < 2)
         return 0;
 
     /*
@@ -18784,14 +18784,14 @@ int32_t fs_resume_module(uintptr_t fs_arg)
      */
     i = 0;
 check_channel:
-    if (LIFT_LIKELY(i >= fs->channel_count)) {
+    if (LIFT_LIKELY(i >= (int)fs->channel_count)) {
         __asm__ volatile("" : : "r"((uintptr_t)(&LC2)), "r"((uintptr_t)(&__pow2_lut)));
         isp_printf(0, t41_1139_10, t41_1139_61, 1380);
         return 0;
     }
     channel = &fs->channels[i];
     queued = &channel->queue.queued_list;
-    if (LIFT_LIKELY(channel->state < 3)) {
+    if (LIFT_LIKELY((int)channel->state < 3)) {
 next_channel:
         i++;
         goto check_channel;
@@ -19995,21 +19995,22 @@ int32_t check_state(uintptr_t a0)
 int32_t fs_suspend_module(uintptr_t fs_arg)
 {
     struct t41_fs_dev *fs = (struct t41_fs_dev *)(uintptr_t)fs_arg;
-    uintptr_t *ret = 0;
+    int32_t ret = -EINVAL;
 
-    /* Reject NULL and error pointers. */
+    /* Reject NULL and error pointers (-EINVAL like the vendor). */
     if (fs_arg == 0)
         goto out;
     if (fs_arg >= (uintptr_t)-4095)
         goto out;
+    ret = 0;
     /* Nothing to suspend until the frame source has been activated. */
-    if (fs->state < 2)
+    if ((int)fs->state < 2)
         goto out;
 
-    ret = (uintptr_t *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC52)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_12, t41_1139_62, 1349); });
+    ({ __asm__ volatile("" : : "r"((uintptr_t)(&LC52)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(0, t41_1139_12, t41_1139_62, 1349); });
 
 out:
-    return (int32_t)ret;
+    return ret;
 }
 
 /*

@@ -4,6 +4,11 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-15: T41 `fs_resume_module` / `fs_suspend_module` vendor-equal error return and signed compares (openimp #1472)
+
+- `driver/t41/tx_isp_t41_recovered.c`: both callbacks return -EINVAL for a NULL or error pointer (vendor 0xfad4 / 0x11188 `li -22`; ours returned 0), compare the activation state, channel count and channel state signed (`slti` / `slt`, vendor 0xfaec / 0xfb34 / 0xfb9c / 0x111a0) and `fs_suspend_module` returns 0 after its message (vendor `s0 = 0`; ours returned the printf result).
+- Proof: Unicorn oracle `tests/t41_fs_pm_1472_oracle.py` (vendor tx-isp-t41.ko vs our object, NULL / ERR_PTR / signed edge states): old code 36 diffs, new code 0; source guard `tests/check_t41_fs_pm_1472.py` (7/7 mutants die); `check-soc-wt.sh t41`: only these two functions change code, the 20 other DIFFs are relocation addend shifts.
+
 ## 2026-12-15: T41 `fs_resume_module` readable, bit-exact (openimp #539)
 
 - `driver/t41/tx_isp_t41_recovered.c`: the machine-lifted frame-source resume handler (hands the buffers still queued on every streaming channel back to the ISP) now uses `struct t41_fs_device` / `t41_frame_channel` / `t41_vb2_queue` fields and named locals instead of raw offsets and register names; 7 gotos became 2. No behaviour change.
