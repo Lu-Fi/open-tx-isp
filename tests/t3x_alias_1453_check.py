@@ -3,6 +3,7 @@
 1. rules on a synthetic vendor symbol set: each rule maps its sample (statics included), the near misses stay NOVENDOR
 2. frozen sample rows of the committed table, and specgen.vname uses a row only for the unit's own SoC
 3. with T33_OEM_KO / T32_OEM_KO: the committed rows of that SoC equal a fresh run of the rules on this tree
+4. oracle_auto --headers ownership: each included file has one owner unit (the defog headers on both SoCs)
 --mutate: a planted wrong row must fail 2 and 3 (the check itself is alive)."""
 import os, sys, tempfile
 
@@ -12,12 +13,14 @@ import t3x_alias as ta
 
 V = ta.Vendor({'tisp_s_osd_attr': 0x100, 'tisp_set_fps': 0x200, 'tisp_flicker_init': 0x2fa84,
                'normal_ae_dn_par_refresh': 0x300, 'tisp_g_bv': 0x400, 'dupf': 0x500, 'gamma_x.isra.3': 0x600,
-               'tisp_lce_top_change_state': 0x700, 'isp_printf': 0x800}, dups={'dupf'})
+               'tisp_lce_top_change_state': 0x700, 'isp_printf': 0x800,
+               'tisp_defog_img_filter25': 0x900, 'tisp_ae_tune': 0xa00}, dups={'dupf'})
 RULES = [   # our name, comment above it, expected vendor name (None = NOVENDOR), expected rule / reason start
     ('tisp_g_bv', '', 'tisp_g_bv', 'exact'),
     ('gamma_x_isra_3', '', 'gamma_x.isra.3', 'clone'),
     ('t32_tx_os_tisp_s_osd_attr_nl', '', 'tisp_s_osd_attr', 'prefix'),
     ('t33_aec_tisp_set_fps', '', 'tisp_set_fps', 'modprefix'),
+    ('t32_defog_img_filter25', '', 'tisp_defog_img_filter25', 'tisp'),
     ('aw_flicker', ' tisp_flicker_init (vendor 0x2fa84): fliker_info zeroed ', 'tisp_flicker_init', 'lead'),   # a static
     ('aw_flicker2', ' tisp_flicker_init (vendor 0x2fa88): wrong address ', None, 'no vendor'),
     ('t33_aec_dn_par_refresh', ' normal_ae_dn_par_refresh: deflicker table ', 'normal_ae_dn_par_refresh', 'suffix'),
@@ -37,18 +40,21 @@ def part1():
     units = {n: ('u.c', '') for n in ('t32_tx_os_tisp_set_fps', 't32_aec_tisp_set_fps', 't32_tx_os_isp_printf')}
     units.update({'t32_blk_lce_top_change_state': ('u.c', ' tisp_lce_top_change_state: a '),
                   't32_pf_lce_top_change_state': ('u.c', ' tisp_lce_top_change_state: b ')})
-    rows = ta.build(units, set(units) | {'isp_printf'}, V)
+    units.update({'t32_ae_tune': ('u.h', ''), 't33_ae_tune': ('v.h', '')})
+    rows = ta.build(units, set(units) | {'isp_printf'}, V, 't33')
     want = {'t32_tx_os_tisp_set_fps': 'tisp_set_fps', 't32_aec_tisp_set_fps': None,       # stronger rule wins
             't32_tx_os_isp_printf': None,                                                     # ours has isp_printf too
-            't32_blk_lce_top_change_state': None, 't32_pf_lce_top_change_state': None}        # equal claims: none
+            't32_blk_lce_top_change_state': None, 't32_pf_lce_top_change_state': None,        # equal claims: none
+            't33_ae_tune': 'tisp_ae_tune', 't32_ae_tune': None}                               # own SoC prefix wins
     for n, w in want.items():
         if rows[n][0] != w:
             print('FAIL build %s: got %s, want %s' % (n, rows[n], w)); bad += 1
     return bad
 
 
-FROZEN = [('t33', 'aw_flicker', 'tisp_flicker_init'), ('t33', 't33_aec_tisp_set_fps', 'tisp_set_fps'),
-          ('t33', 't33_aec_dn_par_refresh', 'normal_ae_dn_par_refresh'),
+FROZEN = [('t33', 'aw_flicker', 'tisp_flicker_init'), ('t33', 't32_tx_os_tisp_set_fps', 'tisp_set_fps'),
+          ('t33', 't33_aec_tisp_set_fps', 'NOVENDOR'),       # the T33 build has the stronger prefix claim above
+          ('t33', 't32_defog_img_filter25', 'tisp_defog_img_filter25'),
           ('t33', 't32_tx_os_tisp_s_osd_attr_nl', 'tisp_s_osd_attr'), ('t33', 'drv_rd', 'NOVENDOR'),
           ('t32', 't32_tx_os_tisp_set_fps', 'tisp_set_fps'), ('t32', 't32_aec_tisp_set_fps', 'NOVENDOR'),
           ('t32', 't32_tx_os_tisp_s_hv_flip', 'tisp_s_hv_flip')]
@@ -92,7 +98,7 @@ def part3(path):
         if not ko or not os.path.exists(ko):
             print('SKIP fresh %s rows (%s_OEM_KO not set)' % (soc, soc.upper())); continue
         units, every = ta.our_funcs(TREE, soc)
-        rows = ta.build(units, every, ta.Vendor.from_ko(ko))
+        rows = ta.build(units, every, ta.Vendor.from_ko(ko), soc)
         fresh = {(soc, n): (r[0] or 'NOVENDOR', r[1]) for n, r in rows.items()}
         old = {k: x for k, x in t.items() if k[0] == soc}
         # a mapped row (vendor name) must match both ways; NOVENDOR-only drift (a new or renamed glue function of
@@ -109,8 +115,23 @@ def part3(path):
     return bad
 
 
+def part4():
+    """oracle_auto --headers: every included header has exactly one owner unit, the defog filters are owned on both SoCs"""
+    bad = 0
+    for soc in ta.SOCS:
+        own = ta.header_owner(TREE, soc)
+        if own.get('driver/t32/tx_isp_t32_defog.h') is None:
+            print('FAIL %s: tx_isp_t32_defog.h has no owner unit' % soc); bad += 1
+        if any(f.startswith('driver/%s/' % soc) and f.endswith('.c') and '/' not in f[len('driver/%s/' % soc):] for f in own):
+            print('FAIL %s: a unit .c is owned by another unit' % soc); bad += 1
+        if 'driver/t32/tx_isp_t32_defog.h' not in ta.build_files(TREE, soc) and \
+                os.path.realpath(os.path.join(TREE, 'driver/t32/tx_isp_t32_defog.h')) not in ta.build_files(TREE, soc):
+            print('FAIL %s: tx_isp_t32_defog.h is not in the module sources' % soc); bad += 1
+    return bad
+
+
 def main():
-    bad = part1() + part2(ta.TSV) + part3(ta.TSV)
+    bad = part1() + part2(ta.TSV) + part3(ta.TSV) + part4()
     if '--mutate' in sys.argv and not bad:
         with tempfile.NamedTemporaryFile('w', suffix='.tsv', delete=False) as f:
             f.write(open(ta.TSV).read().replace('t33\taw_flicker\ttisp_flicker_init', 't33\taw_flicker\ttisp_set_fps'))

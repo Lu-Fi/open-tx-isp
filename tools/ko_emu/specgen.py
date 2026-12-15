@@ -278,7 +278,7 @@ def local_statics(oe, func):
 
 def gen(a):
     ke, ksym = elf_syms(a.ko); oe, osym = elf_syms(a.obj)
-    m = re.search(r'(?:^|/)driver/(t\d+)/', os.path.abspath(a.src)); CUR_SOC[0] = m.group(1) if m else None
+    m = re.search(r'(?:^|/)driver/(t\d+)/', os.path.abspath(a.src)); CUR_SOC[0] = getattr(a, 'soc', '') or (m.group(1) if m else None)
     vf = vname(a.func, ksym, osym)
     if vf not in ksym or ksym[vf]['st_info']['type'] != 'STT_FUNC':
         print('NOVENDOR %s' % a.func); return 3
@@ -637,7 +637,7 @@ def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
     g = sp.add_parser('gen'); g.add_argument('--ko', required=True); g.add_argument('--obj', required=True)
     g.add_argument('--src', required=True); g.add_argument('--func', required=True); g.add_argument('--line', type=int, required=True)
-    g.add_argument('--out', required=True)
+    g.add_argument('--out', required=True); g.add_argument('--soc', default='', help='SoC of the unit (t3x_alias rows); default: driver/<soc>/ of --src')
     m = sp.add_parser('mutate'); m.add_argument('--src', required=True); m.add_argument('--func', required=True)
     m.add_argument('--line', type=int, required=True); m.add_argument('--lines', type=int, required=True)
     m.add_argument('--k', type=int, required=True); m.add_argument('--n', type=int, default=4); m.add_argument('--out', required=True)

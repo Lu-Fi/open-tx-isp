@@ -12,7 +12,7 @@ UNGEN (spec not generable: reason in note).  The unit .o comes from check-soc.sh
 An ours-only helper (UNGEN NOVENDOR) that runs inside the spec of a vendor-equal caller (specgen '# RUN-OURS') is PROVEN
 'via callers' when one of its own mutants (helpers-only rounds, callers unmutated) makes a caller differ (openimp #1291).
 """
-import argparse, concurrent.futures as cf, csv, os, re, shutil, subprocess, sys
+import argparse, concurrent.futures as cf, csv, glob, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -48,6 +48,34 @@ def build_obj(a, tree, work, unit):
     return o
 
 
+def keep_tree(a, fns):
+    """--headers (openimp #1453): the header functions are mostly 'static inline' (always_inline on kernels without
+    CONFIG_OPTIMIZE_INLINING), so no flag keeps them without also emitting every kernel inline (asm that does not
+    assemble).  A copy of the tree whose unit ends with a used table of their addresses makes gcc emit exactly these
+    out of line; the unit's own lines do not move.  Names the unit does not declare (other #if branch) are dropped.
+    Returns the tree copy (base and mutant objects are built from it)."""
+    kt = os.path.join(a.work, 'keeptree-' + a.unit); shutil.rmtree(kt, ignore_errors=True); os.makedirs(kt)
+    for e in os.listdir(a.tree):
+        if e != 'driver':
+            os.symlink(os.path.join(a.tree, e), os.path.join(kt, e))
+    shutil.copytree(os.path.join(a.tree, 'driver'), os.path.join(kt, 'driver'), symlinks=True)
+    usrc = '%s/driver/%s/%s.c' % (kt, a.soc, a.unit); text = open(usrc, errors='replace').read(); fns = sorted(set(fns))
+    for attempt in range(4):
+        tab = ('\n/* oracle_auto --headers (openimp #1453): keep the header functions out of line */\n'
+               'static void *const __oracle_keep_1453[] __attribute__((used)) = {\n%s\n};\n'
+               % ''.join('\t(void *)%s,\n' % f for f in fns)) if fns else ''
+        open(usrc, 'w').write(text + tab)
+        env = dict(os.environ, FILE=a.unit, WT=kt, WORK=a.work + '/keepchk', MKBASE='1', CPUS=a.cpus, ORACLE_CFLAGS='')
+        rc, out = sh(['bash', a.check_soc, a.soc], env)
+        err = out + ''.join(open(e, errors='replace').read() for e in glob.glob(a.work + '/keepchk/*/*.err'))
+        bad = set(re.findall(r"'(\w+)' undeclared", err)) & set(fns)
+        if not bad:
+            break
+        fns = [f for f in fns if f not in bad]
+        print('headers: %d names not declared in this unit (other #if branch): %s' % (len(bad), ' '.join(sorted(bad))[:200]))
+    return kt
+
+
 def run_oracle(a, obj, spec, n):
     rc, out = sh(['python3', os.path.join(HERE, 't33_binoracle.py'), a.ko, obj, spec, '--n', str(n), '--cov', '--harvest', '--faultequal']
                  + (['--max-insns', str(a.max_insns)] if a.max_insns else []), timeout=420)
@@ -61,7 +89,7 @@ def one(a, f, obj, wd):
         shutil.copy('%s/%s.spec' % (a.hand, fn), sp); rc = 0
     else:
         rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'gen', '--ko', a.ko, '--obj', obj, '--src', f['src'], '--func', fn,
-                      '--line', str(line), '--out', sp])
+                      '--line', str(line), '--out', sp, '--soc', a.soc])
     if rc:
         return [fn, 'UNGEN', 0, 0, 0, 0, '-', ' '.join(out.split())[:200]]     # one line (a traceback kept its newlines)
     spec = open(sp).read()
@@ -170,6 +198,8 @@ def main():
     ap.add_argument('--n', type=int, default=600); ap.add_argument('--mut', type=int, default=4); ap.add_argument('--jobs', type=int, default=12)
     ap.add_argument('--max-insns', dest='max_insns', type=int, default=0, help='per-call instruction budget (wait loops of a channel state)')
     ap.add_argument('--hand', default='', help='dir of hand-written FUNC.spec files used instead of specgen gen (openimp #1173)')
+    ap.add_argument('--headers', action='store_true', help='also the functions of the headers / shared .c files this unit owns '
+                    '(t3x_alias.header_owner: first unit that includes them; openimp #1453); not with --fncache')
     ap.add_argument('--only', default=''); ap.add_argument('--all', action='store_true'); ap.add_argument('--cpus', default='4-15')
     ap.add_argument('--machine', action='store_true', help='also lifted (status machine) functions of the unit .c: prove the '
                     'existing lifted code against the vendor before it is rewritten (openimp #1291)')
@@ -194,6 +224,29 @@ def main():
         return dict(r, line=str(rg[0] + 1), lines=str(rg[1] - rg[0] + 1)) if rg else r
     rows = [fixline(r) for r in rows]
     rows = [dict(r, src=src) for r in select_rows(rows, a.machine, a.all, only)]
+    if a.headers:          # functions defined in the files this unit includes (openimp #1453: the T32/T33 per-frame code)
+        if a.fncache:
+            sys.exit('--headers does not work with --fncache yet (the per-function keys cover the unit file only)')
+        import t3x_alias
+        own = {f for f, u in t3x_alias.header_owner(a.tree, a.soc).items() if u == a.unit}
+        seen = {r['function'] for r in rows}; texts = {}; hrows = []
+        for r in csv.DictReader(open(a.inventory), delimiter='\t'):
+            if r['file'] in own and r['function'] not in seen:
+                hs = os.path.join(a.tree, r['file'])
+                if hs not in texts:
+                    texts[hs] = open(hs, errors='replace').read().split('\n')
+                rg = def_range(texts[hs], r['function'], int(r['line']))
+                if rg:
+                    r = dict(r, line=str(rg[0] + 1), lines=str(rg[1] - rg[0] + 1))
+                hrows.append(dict(r, src=hs)); seen.add(r['function'])
+        hrows = select_rows(hrows, a.machine, a.all, only)
+        print('headers: %d functions from %d files of this unit' % (len(hrows), len(own)))
+        if hrows:
+            kt = keep_tree(a, [r['function'] for r in hrows]); rt = os.path.realpath(a.tree)
+            hrows = [dict(r, src=os.path.join(kt, os.path.relpath(os.path.realpath(r['src']), rt))) for r in hrows]
+            rows = [dict(r, src=os.path.join(kt, os.path.relpath(os.path.realpath(r['src']), rt))) for r in rows]
+            a.tree = kt; src = '%s/driver/%s/%s.c' % (kt, a.soc, a.unit)
+        rows += hrows
     obj = build_obj(a, a.tree, a.work, a.unit); wd = '%s/%s.specs' % (a.work, a.unit); os.makedirs(wd, exist_ok=True)
     allrows = rows; reused = {}; fkeys = None
     if a.fncache:          # per-function cache (openimp #1291): run only the functions whose key changed
@@ -239,38 +292,53 @@ def main():
                 if e != 'driver':
                     os.symlink(os.path.join(a.tree, e), os.path.join(mt, e))
             shutil.copytree(os.path.join(a.tree, 'driver'), os.path.join(mt, 'driver'), symlinks=True)
-            msrc = '%s/driver/%s/%s.c' % (mt, a.soc, a.unit); text = open(src, errors='replace').read().split('\n'); tmp = '%s/m.tmp.c' % mt
-            shutil.copy(src, tmp); done = []
-            for fn in sorted(todo, key=lambda x: -int(byname[x]['line'])):     # bottom-up: line numbers stay valid
-                f = byname[fn]
-                rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'mutate', '--src', tmp, '--func', fn, '--line', f['line'],
-                              '--lines', f['lines'], '--k', str(k), '--n', str(a.mut), '--out', tmp + '.o'])
-                if rc == 0:
-                    shutil.move(tmp + '.o', tmp); done.append((fn, out.strip()))
-            orig = text; mo = '%s/w/%s/%s.base.o' % (mt, a.soc, a.unit); lines_now = open(tmp, errors='replace').read().split('\n')
+            # every source file with a function of TODO (the unit, and with --headers the included files it owns) is
+            # mutated in a copy and written over its place in the tree copy MT (openimp #1453)
+            files = {}; done = []
+            for fn in todo:
+                files.setdefault(byname[fn]['src'], []).append(fn)
+            orig = {}; now = {}; dmap = {}
+            for fsrc, fns in files.items():
+                tmp = '%s/m.tmp.%d' % (mt, len(orig)); shutil.copy(fsrc, tmp)
+                for fn in sorted(fns, key=lambda x: -int(byname[x]['line'])):     # bottom-up: line numbers stay valid
+                    f = byname[fn]
+                    rc, out = sh(['python3', os.path.join(HERE, 'specgen.py'), 'mutate', '--src', tmp, '--func', fn, '--line', f['line'],
+                                  '--lines', f['lines'], '--k', str(k), '--n', str(a.mut), '--out', tmp + '.o'])
+                    if rc == 0:
+                        shutil.move(tmp + '.o', tmp); done.append((fn, out.strip())); dmap[fn] = fsrc
+                orig[fsrc] = open(fsrc, errors='replace').read().split('\n'); now[fsrc] = open(tmp, errors='replace').read().split('\n')
+            dest = {fsrc: os.path.join(mt, os.path.relpath(os.path.realpath(fsrc), os.path.realpath(a.tree))) for fsrc in files}
+            mo = '%s/w/%s/%s.base.o' % (mt, a.soc, a.unit)
+
+            def line_of(fn, d):
+                return dmap[fn], int(d.split(':')[0])
             for attempt in range(16):       # a mutant that does not compile is reverted line by line (errors name the lines)
-                open(msrc, 'w').write('\n'.join(lines_now))
+                for fsrc in files:
+                    if os.path.islink(dest[fsrc]):
+                        os.remove(dest[fsrc])
+                    open(dest[fsrc], 'w').write('\n'.join(now[fsrc]))
                 env = dict(os.environ, FILE=a.unit, WT=mt, WORK=mt + '/w', MKBASE='1', CPUS=a.cpus)
                 if os.path.exists(mo):
                     os.remove(mo)
                 rc, out = sh(['bash', a.check_soc, a.soc], env)
                 if os.path.exists(mo):
                     break
-                bad = {int(x) for x in re.findall(r'%s\.c:(\d+):\d+: error' % re.escape(a.unit), out)}
-                mutated = {int(d.split(':')[0]) for _fn, d in done}
+                bad = {(fsrc, int(x)) for fsrc in files
+                       for x in re.findall(r'%s:(\d+):\d+: error' % re.escape(os.path.basename(fsrc)), out)}
+                mutated = {line_of(fn, d) for fn, d in done}
                 # a failed BUILD_BUG_ON names no source line (the assert symbol carries __COUNTER__), only "In function 'F'":
                 # revert the mutants of F
                 for fx in re.findall(r"In function .(\w+).:", out):
-                    bad |= {int(d.split(':')[0]) for fn_, d in done if fn_ == fx}
+                    bad |= {line_of(fn_, d) for fn_, d in done if fn_ == fx}
                 if not bad & mutated and done:
                     # the error does not name a mutated line (a BUILD_BUG_ON / static_assert elsewhere fails because a
                     # mutant changed a constant it checks, T21 2026-12-05: 3 of 4 rounds lost): revert half the mutants
                     bad = set(sorted(mutated)[:max(1, len(mutated) // 2)])
                 elif not bad:
                     break
-                for ln in bad:
-                    lines_now[ln - 1] = orig[ln - 1]
-                done = [(fn, d) for fn, d in done if int(d.split(':')[0]) not in bad]
+                for fsrc, ln in bad:
+                    now[fsrc][ln - 1] = orig[fsrc][ln - 1]
+                done = [(fn, d) for fn, d in done if line_of(fn, d) not in bad]
             if not os.path.exists(mo):
                 print('mutant round %s%d does not build: %s' % (tag, k, out[-300:])); return None, []
             return mo, done

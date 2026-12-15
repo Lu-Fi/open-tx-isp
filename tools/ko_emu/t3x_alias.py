@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """t3x_alias.py: map our T32/T33 function names to the vendor ko symbols, so the per-function oracle compares them
-(openimp #1453).  Scope: the functions of the oracle_auto units (driver/<soc>/*.c).
+(openimp #1453).  Scope: every function the SoC module is built from: the Kbuild .c files and the
+driver files they include (for the T33 the shared driver/t32 code; the per-frame code lives in included headers).
 
 Rules, in order; the first that gives ONE vendor function wins:
   exact      the same name is a vendor function                        (specgen.vname does this already)
   clone      foo_isra_3 / foo_part_0 / foo_constprop_1 -> foo.isra.3   (specgen.vname does this already)
   prefix     our SoC prefix and the lock-free suffix removed: t32_tx_os_tisp_s_osd_attr_nl -> tisp_s_osd_attr,
              t33_foo -> foo
+  tisp       our SoC prefix replaced by the vendor's tisp_: t32_defog_img_filter25 -> tisp_defog_img_filter25
   modprefix  one module word after the SoC prefix removed, the rest is a vendor function with '_' in its name:
              t33_aec_tisp_set_fps -> tisp_set_fps
   lead       the comment right above the definition starts with "<vendor function> (vendor 0xADDR" and ADDR is the
@@ -17,7 +19,7 @@ Rules, in order; the first that gives ONE vendor function wins:
 Never guessed (NOVENDOR with the reason):
   - the vendor symbol occurs more than once in the ko, or another of our functions has that vendor name already
     (exact), or two of ours claim it through rules of the same strength (one claim by a stronger rule wins:
-    prefix > modprefix > lead > suffix)
+    prefix > tisp > modprefix > lead > suffix; at equal strength the one name with the SoC's own prefix wins)
   - no rule: no vendor function of this name (our glue / infrastructure, or the vendor inlined it)
 A wrong pairing cannot fake a proof (the oracle compares the two), but it would file false DEVIATIONs: keep rules strict.
 
@@ -34,7 +36,7 @@ PREFIX = re.compile(r'^t3[23]_(?:tx_os_)?')
 MODPREFIX = re.compile(r'^t3[23]_[a-z0-9]+_')
 CLONE = re.compile(r'^(\w+?)_(isra|constprop|part|cold)_(\d+)$')
 LEAD = re.compile(r'^\s*\**\s*(\w+)\s*\(vendor\s+0x([0-9a-fA-F]+)')
-RANK = ('clone', 'prefix', 'modprefix', 'lead', 'suffix')     # strongest first: decides between two claims of one vendor name
+RANK = ('clone', 'prefix', 'tisp', 'modprefix', 'lead', 'suffix')     # strongest first: decides between two claims of one vendor name
 NAMED = re.compile(r'^\s*\**\s*(\w+)\s*(?::|\()')
 
 
@@ -74,6 +76,9 @@ def rule(n, comment, v):
     for c in dict.fromkeys([b, re.sub(r'_nl$', '', b)]):
         if c != n and c in v.addr:
             return (c, 'prefix') if v.unique(c) else (None, 'ambiguous: the vendor ko has several %s' % c)
+    c = 'tisp_' + PREFIX.sub('', n)
+    if PREFIX.match(n) and c in v.addr:
+        return (c, 'tisp') if v.unique(c) else (None, 'ambiguous: the vendor ko has several %s' % c)
     c = MODPREFIX.sub('', n)
     if c != n and '_' in c and c in v.addr:
         return (c, 'modprefix') if v.unique(c) else (None, 'ambiguous: the vendor ko has several %s' % c)
@@ -88,22 +93,58 @@ def rule(n, comment, v):
     return None, 'no vendor function of this name (our glue / infrastructure, or inlined by the vendor)'
 
 
+def include_closure(tree, starts):
+    """realpaths of STARTS and every driver file they #include (quoted includes, resolved like Kbuild: the including
+    file's dir, driver/include, driver/t32); #if branches are not evaluated"""
+    d = os.path.join(tree, 'driver'); todo = list(starts); seen = set()
+    while todo:
+        p = os.path.realpath(todo.pop())
+        if p in seen:
+            continue
+        seen.add(p)
+        for inc in re.findall(r'(?m)^\s*#\s*include\s+"([^"]+)"', open(p, errors='replace').read()):
+            for base in (os.path.dirname(p), os.path.join(d, 'include'), os.path.join(d, 't32')):
+                q = os.path.join(base, inc)
+                if os.path.exists(q):
+                    todo.append(q); break
+    return seen
+
+
+def build_files(tree, soc):
+    """the driver sources of the SoC module: the .c files of driver/<soc>/Kbuild and every driver file they include
+    (a function defined on both sides of an #if can only turn a mapping into NOVENDOR, never into a wrong one)"""
+    d = os.path.join(tree, 'driver'); kb = open(os.path.join(d, soc, 'Kbuild'), errors='replace').read()
+    starts = [os.path.join(d, soc, o + '.c') for o in re.findall(r'(\w+)\.o\b', kb)]
+    return sorted(include_closure(tree, [p for p in starts if os.path.exists(p)]))
+
+
+def header_owner(tree, soc):
+    """{repo-relative file: unit} for every file the driver/<soc>/*.c units include that is not a unit itself (headers,
+    shared .c of driver/t32): the first unit (sorted) that includes it owns it, so the per-function oracle compares each
+    function once (oracle_auto --headers, openimp #1453)"""
+    units = sorted(glob.glob(os.path.join(tree, 'driver', soc, '*.c'))); real = {os.path.realpath(u) for u in units}
+    root = os.path.realpath(tree); own = {}
+    for u in units:
+        for f in sorted(include_closure(tree, [u]) - real):
+            own.setdefault(os.path.relpath(f, root), os.path.basename(u)[:-2])
+    return own
+
+
 def our_funcs(tree, soc):
-    """our function name -> (unit file, comment above the definition) for driver/<soc>/*.c (the oracle_auto units),
-    and every function name the SoC build defines in driver/<soc> + the shared driver/t32 sources"""
+    """our function name -> (file, comment above the definition) of every function of the module's sources
+    (build_files; first definition wins), and the set of those names"""
     sys.path.insert(0, HERE)
     import oracle_specgen as og
     units = {}; every = set()
-    for p in sorted(set(glob.glob('%s/driver/%s/*.[ch]' % (tree, soc)) + glob.glob('%s/driver/t32/*.[ch]' % tree))):
+    for p in build_files(tree, soc):
         t = open(p, errors='replace').read()
         for n, x in og.c_defs(t).items():
             every.add(n)
-            if p.endswith('.c') and os.path.basename(os.path.dirname(p)) == soc:
-                units.setdefault(n, (os.path.basename(p), lead_comment(t, x['start'])))
+            units.setdefault(n, (os.path.basename(p), lead_comment(t, x['start'])))
     return units, every
 
 
-def build(units, every, v):
+def build(units, every, v, soc=''):
     """rows: our name -> [vendor | None, rule | reason]"""
     rows = {n: list(rule(n, c, v)) for n, (_, c) in units.items()}
     claim = collections.defaultdict(list)          # vendor name -> [(rank, ours)] of the non-exact mappings
@@ -117,6 +158,9 @@ def build(units, every, v):
             r[:] = [None, 'ambiguous: our %s is defined under the vendor name too (rule %s)' % (r[0], r[1])]
             continue
         c = sorted(claim[r[0]]); best = [x for x in c if x[0] == c[0][0]]
+        own = [x for x in best if x[1].startswith(soc + '_')]
+        if len(best) > 1 and len(own) == 1:      # t33_foo and t32_foo both in the T33 build: the T33 variant is the T33 code
+            best = own
         if len(best) > 1 or best[0][1] != n:     # several claims: the one claim of the strongest rule wins, else none
             w = ('; %s maps by the stronger rule %s' % (best[0][1], RANK[best[0][0]])) if len(best) == 1 else ''
             r[:] = [None, 'ambiguous: %d of ours map to %s (rule %s)%s' % (len(c), r[0], r[1], w)]
@@ -153,7 +197,7 @@ def main():
     ap.add_argument('--tree', required=True); ap.add_argument('--write', action='store_true')
     a = ap.parse_args()
     units, every = our_funcs(a.tree, a.soc)
-    rows = build(units, every, Vendor.from_ko(a.ko))
+    rows = build(units, every, Vendor.from_ko(a.ko), a.soc)
     if a.write:
         write(a.soc, rows)
     print('%s: %d functions: %s' % (a.soc, len(rows), counts(rows)))
