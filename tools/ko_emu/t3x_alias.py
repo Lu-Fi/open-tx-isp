@@ -58,6 +58,84 @@ class Vendor:
         return cls(addr, {n for n, c in cnt.items() if c > 1})
 
 
+def _srcs_dst(w):
+    """(source registers, destination register or None, is a call/jump out) of one MIPS32 instruction word"""
+    op, rs, rt, rd, fn = w >> 26, (w >> 21) & 31, (w >> 16) & 31, (w >> 11) & 31, w & 63
+    if op == 0:
+        if fn in (0, 2, 3):
+            return (rt,), rd, False
+        if fn in (8, 9):
+            return (rs,), (rd if fn == 9 else None), True
+        if fn in (16, 18):
+            return (), rd, False
+        if fn in (24, 25, 26, 27):
+            return (rs, rt), None, False
+        if fn in (10, 11):
+            return (rs, rt, rd), rd, False
+        return (rs, rt), rd, False
+    if op in (2, 3):
+        return (), None, True
+    if op == 0x1c:
+        return (rs, rt), (rd if fn == 2 else None), False
+    if op in (1, 6, 7):
+        return (rs,), None, False
+    if op in (4, 5):
+        return (rs, rt), None, False
+    if op in (0x28, 0x29, 0x2a, 0x2b, 0x2e, 0x38):
+        return (rs, rt), None, False
+    if op == 0xf:
+        return (), rt, False
+    if 0x08 <= op <= 0x0e or 0x20 <= op <= 0x26 or op == 0x30:
+        return (rs,), rt, False
+    return (rs, rt), None, False
+
+
+def vendor_args(ko, names):
+    """{vendor function: (sure, most)}: argument registers $a0..$a3 it reads before writing them up to its first call or
+    jump out (sure), and when every unwritten one counts as passed on at that call (most); linear scan"""
+    from elftools.elf.elffile import ELFFile
+    e = ELFFile(open(ko, 'rb')); out = {}; secs = {}
+    for sy in e.get_section_by_name('.symtab').iter_symbols():
+        if sy.name in names and sy['st_info']['type'] == 'STT_FUNC' and isinstance(sy['st_shndx'], int):
+            if sy['st_shndx'] not in secs:
+                secs[sy['st_shndx']] = e.get_section(sy['st_shndx']).data()
+            data = secs[sy['st_shndx']][sy['st_value']:sy['st_value'] + sy['st_size']]
+            used, written, sure = set(), set(), None
+            for i in range(0, len(data) - 3, 4):
+                w = int.from_bytes(data[i:i + 4], 'little'); srcs, dst, jump = _srcs_dst(w)
+                used |= {r for r in srcs if 4 <= r <= 7 and r not in written}
+                if jump:
+                    ds = _srcs_dst(int.from_bytes(data[i + 4:i + 8], 'little'))[0] if i + 8 <= len(data) else ()
+                    used |= {r for r in ds if 4 <= r <= 7 and r not in written}      # the delay slot runs first
+                    sure = set(used)
+                    if w != 0x03e00008:                                              # not 'jr ra': a call / tail call
+                        used |= {r for r in range(4, 8) if r not in written}
+                    break
+                if dst is not None:
+                    written.add(dst)
+            sure = used if sure is None else sure
+            out[sy.name] = (max(sure) - 3 if sure else 0, max(used) - 3 if used else 0)
+    return out
+
+
+def n_params(params):
+    """argument registers of a C parameter list (64-bit scalars count 2), None for varargs"""
+    p = params.strip()
+    if p in ('', 'void'):
+        return 0
+    if '...' in p:
+        return None
+    depth, cur, parts = 0, '', []
+    for ch in p:
+        depth += (ch == '(') - (ch == ')')
+        if ch == ',' and depth == 0:
+            parts.append(cur); cur = ''
+        else:
+            cur += ch
+    parts.append(cur)
+    return sum(2 if re.search(r'\b(u64|s64|uint64_t|int64_t|long\s+long)\b', x) and '*' not in x else 1 for x in parts)
+
+
 def lead_comment(text, start):
     """the text of the /* */ comment that ends right above offset START (only blanks between), or ''"""
     pre = text[max(0, start - 4000):start]
@@ -140,13 +218,13 @@ def our_funcs(tree, soc):
         t = open(p, errors='replace').read()
         for n, x in og.c_defs(t).items():
             every.add(n)
-            units.setdefault(n, (os.path.basename(p), lead_comment(t, x['start'])))
+            units.setdefault(n, (os.path.basename(p), lead_comment(t, x['start']), n_params(x['params'])))
     return units, every
 
 
 def build(units, every, v, soc=''):
     """rows: our name -> [vendor | None, rule | reason]"""
-    rows = {n: list(rule(n, c, v)) for n, (_, c) in units.items()}
+    rows = {n: list(rule(n, u[1], v)) for n, u in units.items()}
     claim = collections.defaultdict(list)          # vendor name -> [(rank, ours)] of the non-exact mappings
     for n, r in rows.items():
         if r[0] and r[1] != 'exact':
@@ -178,11 +256,24 @@ def load(path=TSV):
     return out
 
 
+def sigcheck(rows, units, ko):
+    """third field: 'sig: ours N, vendor M' when our function takes another number of argument registers than the vendor
+    function reads (stack arguments beyond 4 are not counted; the de-globalized T32/T33 variants get their state by pointer where the vendor reads its .data/.bss: the
+    oracle cannot relate the two, a DEVIATION there is a spec gap, not a defect), else '-'"""
+    va = vendor_args(ko, {r[0] for r in rows.values() if r[0]})
+    for n, r in rows.items():
+        o = units[n][2] if len(units[n]) > 2 else None
+        lo, hi = va.get(r[0], (0, 4))
+        r[2:] = ['sig: ours %d, vendor %s' % (o, lo if lo == hi else '%d..%d' % (lo, hi))
+                 if r[0] and o is not None and r[0] in va and (min(o, 4) > hi or lo > o) else '-']
+    return rows
+
+
 def write(soc, rows, path=TSV):
     keep = [ln for ln in open(path)] if os.path.exists(path) else []
     keep = [ln for ln in keep if not ln.startswith('#') and ln.split('\t')[0] != soc]
-    new = ['%s\t%s\t%s\t%s\n' % (soc, n, r[0] or 'NOVENDOR', r[1]) for n, r in sorted(rows.items())]
-    head = '# soc\tour function\tvendor symbol | NOVENDOR\trule | reason   (generated by t3x_alias.py --write, openimp #1453)\n'
+    new = ['%s\t%s\t%s\t%s\t%s\n' % (soc, n, r[0] or 'NOVENDOR', r[1], r[2] if len(r) > 2 else '-') for n, r in sorted(rows.items())]
+    head = '# soc\tour function\tvendor symbol | NOVENDOR\trule | reason\tsignature check   (generated by t3x_alias.py --write, openimp #1453)\n'
     open(path, 'w').write(head + ''.join(sorted(keep + new)))
 
 
@@ -197,7 +288,7 @@ def main():
     ap.add_argument('--tree', required=True); ap.add_argument('--write', action='store_true')
     a = ap.parse_args()
     units, every = our_funcs(a.tree, a.soc)
-    rows = build(units, every, Vendor.from_ko(a.ko), a.soc)
+    rows = sigcheck(build(units, every, Vendor.from_ko(a.ko), a.soc), units, a.ko)
     if a.write:
         write(a.soc, rows)
     print('%s: %d functions: %s' % (a.soc, len(rows), counts(rows)))

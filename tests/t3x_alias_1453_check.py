@@ -70,8 +70,25 @@ def table(path):
     return out
 
 
+SIG = [('t33', 't32_get_isp_clk', 'sig: ours 1, vendor 0'), ('t33', 't32_lce_get_distance_1dim', 'sig: ours 2, vendor 3'),
+       ('t33', 't32_defog_img_filter25', '-'), ('t33', 't32_tx_os_tisp_s_osd_attr_nl', '-')]
+
+
 def part2(path):
     bad = 0; t = table(path)
+    sig = {}
+    for ln in open(path):
+        c = ln.rstrip('\n').split('\t')
+        if not ln.startswith('#') and len(c) >= 5:
+            sig[(c[0], c[1])] = c[4]
+    for soc, n, w in SIG:      # signature check column (a de-globalized variant: a DEVIATION there is a spec gap)
+        if sig.get((soc, n)) != w:
+            print('FAIL sig %s %s: %s, want %s' % (soc, n, sig.get((soc, n)), w)); bad += 1
+    # MIPS decoding of the vendor argument scan: lw v0,0(a0) reads a0; jr ra; addu v0,a1,a2 reads a1 a2
+    if ta._srcs_dst(0x8c820000)[0] != (4,) or not ta._srcs_dst(0x03e00008)[2] or ta._srcs_dst(0x00a61021)[:2] != ((5, 6), 2):
+        print('FAIL _srcs_dst decoding'); bad += 1
+    if ta.n_params('void') != 0 or ta.n_params('u32 a, u64 b, int (*f)(int, int)') != 4:
+        print('FAIL n_params'); bad += 1
     for soc, n, v in FROZEN:
         if t.get((soc, n), ('-',))[0] != v:
             print('FAIL table %s %s: %s, want %s' % (soc, n, t.get((soc, n)), v)); bad += 1
