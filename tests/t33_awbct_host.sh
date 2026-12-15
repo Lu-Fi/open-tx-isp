@@ -19,7 +19,9 @@ if ! "$D/build_emu.sh" "$CC" $W/ok.o 2> $W/build.log; then
 	cat $W/build.log; echo "t33_awbct_host: FAIL build"; exit 1
 fi
 $PY "$KO" $W/ok.o "$IQ" --n ${N:-3} --frames ${FRAMES:-5} --mx 1 --quiet > $W/mx.log || { cat $W/mx.log; echo "t33_awbct_host: FAIL (MXU2 paths)"; exit 1; }
-grep -E "^t33 awbct: [0-9]|^insns|^library" $W/mx.log
+grep -E "^t33 awbct: [0-9]|^insns|^library|^AWBG" $W/mx.log
+# #1469: the AWBG list words of tisp_awb_set_gain must have been compared
+grep -qE "^AWBG gain words compared in [1-9]" $W/mx.log || { echo "t33_awbct_host: FAIL no AWBG gain words compared"; exit 1; }
 $PY "$KO" $W/ok.o "$IQ" --n 1 --frames 4 --mx 0 --quiet --seed 11 > $W/sc.log || { cat $W/sc.log; echo "t33_awbct_host: FAIL (scalar paths)"; exit 1; }
 grep -E "^t33 awbct: [0-9]" $W/sc.log
 # cost guards (old code: 7369 memcpy calls of 4 / 2 bytes per frame, 1.41 x the vendor's instructions with MXU2 on)
@@ -55,6 +57,9 @@ mut 1 tx_isp_t32_awbdet.h 'VMFW(4, os);' 'VMFW(4, os + 1);'
 mut 1 tx_isp_t33_awbL.h 'return ((const struct t33_aL_u16 *)(p + off))->v;' 'return ((const struct t33_aL_u16 *)(p + off + 2))->v;'
 mut 1 tx_isp_t33_awbL.h '((struct t33_aL_u32 *)(p + off))->v = v;' '((struct t33_aL_u32 *)(p + off))->v = v + 1;'
 mut 0 tx_isp_t32_awbdet.h 'd->tw[l] += w;' 'd->tw[l] += w >> 1;'
+# #1469: the AWBG words themselves (not in the compared state blocks; before #1469 the oracle did not see these)
+mut 1 tx_isp_t32_awb.h 'w[n].reg = 0x6044; w[n++].val = b_reg;' 'w[n].reg = 0x6044; w[n++].val = b_reg + 4;'
+mut 1 tx_isp_t32_awb.h 'w[n].reg = 0x6040; w[n++].val = r_reg;' 'w[n].reg = 0x6040; w[n++].val = r_reg ^ 0x10000;'
 echo "t33_awbct_host: mutations $NM detected, $NF not detected"
 [ $((NM + NF)) -gt 0 ] || { echo "t33_awbct_host: FAIL 0 mutations ran"; exit 1; }
 [ $NF = 0 ] || exit 1

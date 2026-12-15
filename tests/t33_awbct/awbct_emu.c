@@ -87,3 +87,9 @@ u32 emu_frame(u32 num)
 
 	return (u32)(r & 0xff) | v.ctd_bad << 8;
 }
+
+/* #1469: the AWBG words of the last frame (0: 0x6040 R, 1: 0x6044 B, 2: gain_set) */
+u32 emu_gain(u32 i)
+{
+	return i == 0 ? out.gain_r : i == 1 ? out.gain_b : out.gain_set;
+}

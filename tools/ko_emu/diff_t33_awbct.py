@@ -54,7 +54,7 @@ def mk_hle(tag, ref):
             "tisp_event_push": lambda e: 0, "private_complete": lambda e: 0, "kernel_mxu_begin_partial": lambda e: 0,
             "kernel_mxu_end": lambda e: 0, "isp_printf": lambda e: 0, "printk": lambda e: 0,
             "tisp_rcfg_module_cfg_trig": lambda e: 0,
-            "tisp_reg_write_t33": lambda e: (L.append(("w", e.get_reg(UC_MIPS_REG_A1), e.get_reg(UC_MIPS_REG_A2))), 0)[1],
+            "tisp_reg_write_t33": lambda e: (L.append(("l", e.get_reg(UC_MIPS_REG_A1) << 8 | e.get_reg(UC_MIPS_REG_A2), e.get_reg(UC_MIPS_REG_A3))), 0)[1],
             "__private_spin_lock_irqsave": lambda e: 0,
             "private_spin_unlock_irqrestore": lambda e: 0,
             "emu_alloc": lambda e: ref[0].alloc(e.get_reg(UC_MIPS_REG_A0))}
@@ -176,6 +176,17 @@ def case(ci, sec):
         log["oem"].clear(); log["our"].clear()
         ru_ = run(our, "emu_frame", num); ro_ = run(oem, "tisp_awb_process", 0)
         NFR[0] += 1
+        # #1469: the AWBG words of tisp_awb_set_gain (vendor: tisp_reg_write_t33 list 7 slots 3 / 4) against ours
+        ow = dict((r & 0xff, v) for (k, r, v) in log["oem"] if k == "l" and r in (0x703, 0x704))
+        if ow:
+            uw = {3: run(our, "emu_gain", 0).v0, 4: run(our, "emu_gain", 1).v0}
+            gdiff = ["AWBG slot %d oem %#x our %#x" % (sl, ow[sl] & (M32 if sl == 3 else 0xffff), uw[sl])
+                     for sl in (3, 4) if sl in ow and (ow[sl] & (M32 if sl == 3 else 0xffff)) != uw[sl]]
+            if not run(our, "emu_gain", 2).v0:
+                gdiff.append("AWBG: vendor wrote the gains, ours did not")
+            ev["gain_frames"] = ev.get("gain_frames", 0) + 1
+        else:
+            gdiff = []
         tot["our"] += ru_.insns; tot["oem"] += ro_.insns
         bad_ctd = ru_.v0 >> 8
         diffs = []
@@ -187,6 +198,7 @@ def case(ci, sec):
             if x != y:
                 i = next(j for j in range(ln) if x[j] != y[j])
                 diffs.append("%s: %d bytes differ, first +%d (%#x) oem %02x our %02x" % (nm, sum(1 for j in range(ln) if x[j] != y[j]), i, i, x[i], y[i]))
+        diffs += gdiff
         ev["frames"] += 1; ev["drops"] += bad; ev["ctd_refused"] += 1 if (bad_ctd and not diffs) else 0
         if diffs:
             if bad_ctd and body is not None and kind >= 0.6 and kind < 0.68:
@@ -219,6 +231,7 @@ for i in range(a.n):
     case(i, sec)
 print("t33 awbct: %d cases, %d frames, %d mismatches; drops %d, refused %d, random frames refused by the port %d; mx %d (our MXU2 insns %d, vendor %d)"
       % (a.n, NFR[0], FAIL[0], ev["drops"], ev["ctd_refused"], ev["refused_random"], a.mx, mxu.n, mxo.n))
+print("AWBG gain words compared in %d frames" % ev.get("gain_frames", 0))
 print("insns/frame: vendor %d, ours %d" % (tot["oem"] // max(1, NFR[0]), tot["our"] // max(1, NFR[0])))
 for tag, nm in (("oem", "vendor"), ("our", "ours")):
     c = LIBC[tag]; n = max(1, NFR[0])
