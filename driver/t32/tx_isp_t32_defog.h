@@ -173,7 +173,11 @@ static inline void t32_defog_max_filter(const u8 *in, u8 *out)
 	t32_defog_cp(out, tmp, T32_DEFOG_GRID_N);
 }
 
-/* weighted (2 rad + 1)^2 mean, rounded, taps outside the grid dropped */
+/*
+ * weighted (2 rad + 1)^2 mean, rounded, taps outside the grid dropped.  Like
+ * tisp_defog_img_filter25 the window is clamped to the grid once per cell and
+ * the tap loop runs without bounds checks (openimp #1322).
+ */
 static inline void t32_defog_img_filter(const u8 *img, u8 *out, const u8 *k, int rad)
 {
 	u8 tmp[T32_DEFOG_GRID_N];
@@ -183,15 +187,13 @@ static inline void t32_defog_img_filter(const u8 *img, u8 *out, const u8 *k, int
 	for (r = 0; r < 10; r++)
 		for (c = 0; c < 18; c++) {
 			u32 sum = 0, wsum = 0;
+			int dr0 = r < rad ? -r : -rad, dr1 = r + rad > 9 ? 9 - r : rad;
+			int dc0 = c < rad ? -c : -rad, dc1 = c + rad > 17 ? 17 - c : rad;
 
-			for (dr = -rad; dr <= rad; dr++) {
-				if (r + dr < 0 || r + dr > 9)
-					continue;
-				for (dc = -rad; dc <= rad; dc++) {
+			for (dr = dr0; dr <= dr1; dr++) {
+				for (dc = dc0; dc <= dc1; dc++) {
 					u32 wt;
 
-					if (c + dc < 0 || c + dc > 17)
-						continue;
 					wt = k[ctr + dr * kw + dc];
 					wsum += wt;
 					sum += (u32)img[(r + dr) * 18 + c + dc] * wt;

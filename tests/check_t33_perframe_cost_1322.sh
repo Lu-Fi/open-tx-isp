@@ -22,7 +22,7 @@ run() {		# run <driver dir>: prints the findings, returns their number
 		body "$D/t32/tx_isp_t32_tmo.h" $f | grep -q 'memcpy(' && { echo "check_t33_perframe_cost: $f is a memcpy call"; n=$((n + 1)); }
 	done
 	body "$D/t32/tx_isp_t32_ivdcdrv.c" t32_ivdc_wr32 | grep -q 'memcpy(' && { echo "check_t33_perframe_cost: t32_ivdc_wr32 is a memcpy call"; n=$((n + 1)); }
-	for l in '\*dst++ = (u16)(t33_lcepf_st16(src) & 0x3fff);' 'c->lsfgl\[i\] = (u16)(t33_lcepf_st16(b + 2 \* i) & 0x7fff);' \
+	for l in 'dst\[0\] = (u16)(t33_lcepf_st16(src) & 0x3fff);' 'dst\[1\] = (u16)(t33_lcepf_st16(src + 2) & 0x3fff);' 'c->lsfgl\[i\] = (u16)(t33_lcepf_st16(b + 2 \* i) & 0x7fff);' \
 		 'c->hist\[i\] = (u16)(t33_lcepf_st16(b + T33_LCEPF_ZONE_HIST_OFF + 2 \* i) & 0x7fff);' \
 		 'return \*(const t33_lcepf_u16 \*)p;'; do
 		grep -q "$l" "$D/t32/tx_isp_t33_lcepf.h" || { echo "check_t33_perframe_cost: LCE statistics not read as words: $l"; n=$((n + 1)); }
@@ -62,7 +62,7 @@ t32/tx_isp_t33_awbL.h|s/return ((const struct t33_aL_u32 \*)(p + off))->v;/{ u32
 t32/tx_isp_t33_awbL.h|s/((struct t33_aL_u16 \*)(p + off))->v = (u16)v;/{ u16 x = (u16)v; memcpy(p + off, \&x, 2); }/
 t32/tx_isp_t32_tmo.h|s/static inline u32 t32_tmo_rd32(const u8 \*p) { return ((const struct t32_tmo_u32 \*)p)->v; }/static inline u32 t32_tmo_rd32(const u8 *p) { u32 v; memcpy(\&v, p, 4); return v; }/
 t32/tx_isp_t32_ivdcdrv.c|s/((struct t32_ivdc_u32 \*)(p + off))->v = v;/memcpy(p + off, \&v, 4);/
-t32/tx_isp_t33_lcepf.h|s/\*dst++ = (u16)(t33_lcepf_st16(src) \& 0x3fff);/*dst++ = (u16)(t32_tp_le16(src) \& 0x3fff);/
+t32/tx_isp_t33_lcepf.h|s/dst\[0\] = (u16)(t33_lcepf_st16(src) \& 0x3fff);/dst[0] = (u16)(t32_tp_le16(src) \& 0x3fff);/
 t32/tx_isp_t33_lcepf.h|s/c->hist\[i\] = (u16)(t33_lcepf_st16(b + T33_LCEPF_ZONE_HIST_OFF + 2 \* i) \& 0x7fff);/c->hist[i] = (u16)(t32_tp_le16(b + T33_LCEPF_ZONE_HIST_OFF + 2 * i) \& 0x7fff);/
 t32/tx_isp_t33_lcepf.h|s/return \*(const t33_lcepf_u16 \*)p;/return (u32)p[0] | (u32)p[1] << 8;/
 t32/tx_isp_t32_awbdet.h|s/r = t32_awb_ct_detect_sums_mx(a, d, valid);/r = t32_awb_ct_detect_sums(a, d, valid);/

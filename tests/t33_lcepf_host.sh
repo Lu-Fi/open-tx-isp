@@ -13,7 +13,8 @@ D=$HERE/t33_lcepf
 "$D/build_emu.sh" "$CC" $W/ok.o || { echo "t33_lcepf_host: FAIL build"; exit 1; }
 python3 "$HERE/../tools/ko_emu/diff_t33_lcepf.py" "$KO" $W/ok.o --n ${N:-4} --frames ${FRAMES:-2} --leaf ${LEAF:-300} || { echo "t33_lcepf_host: FAIL"; exit 1; }
 # cost guard (openimp #1322), built like the kernel object: instructions per frame of irq 8 + irq 30 + the soft process
-# within 6 % of the vendor's (byte-wise statistics readers: 15 % over), irq 8 alone within 1.6 x (was 2.2 x)
+# within 6 % of the vendor's (byte-wise statistics readers: 15 % over), irq 8 alone within 1.1 x (was 2.2 x, then 1.41 x with
+# one bin per step; the vendor tisp_lce_get_lce_stat_data copies two bins per step)
 "$D/build_emu.sh" "$CC" $W/k.o "" kernel || { echo "t33_lcepf_host: FAIL kernel-flags build"; exit 1; }
 python3 "$HERE/../tools/ko_emu/diff_t33_lcepf.py" "$KO" $W/k.o --fn frame --n 2 --frames 3 --prof > $W/prof.log || { cat $W/prof.log; echo "t33_lcepf_host: FAIL (kernel-flags build)"; exit 1; }
 python3 - $W/prof.log <<'PY' || { echo "t33_lcepf_host: FAIL cost guard"; exit 1; }
@@ -24,9 +25,9 @@ for m in re.finditer(r"^PROF (\w+)\s+(vendor|ours)\s+insns/call\s+(\d+)", open(s
 v = sum(c[k, "vendor"] for k in ("irq8", "irq30", "process")); o = sum(c[k, "ours"] for k in ("irq8", "irq30", "process"))
 bad = []
 if o * 100 > v * 106: bad.append("ours %d instructions per frame, vendor %d (> 106 %%)" % (o, v))
-if c["irq8", "ours"] * 10 > c["irq8", "vendor"] * 16: bad.append("irq 8: ours %d, vendor %d (> 1.6 x)" % (c["irq8", "ours"], c["irq8", "vendor"]))
+if c["irq8", "ours"] * 10 > c["irq8", "vendor"] * 11: bad.append("irq 8: ours %d, vendor %d (> 1.1 x)" % (c["irq8", "ours"], c["irq8", "vendor"]))
 if bad: print("t33_lcepf_host: " + "; ".join(bad)); sys.exit(1)
-print("t33_lcepf_host: cost ok (ours %d / vendor %d instructions per frame = %.3f)" % (o, v, o / v))
+print("t33_lcepf_host: cost ok (ours %d / vendor %d instructions per frame = %.3f; irq 8 ours %d / vendor %d)" % (o, v, o / v, c["irq8", "ours"], c["irq8", "vendor"]))
 PY
 NM=0; NF=0
 mut() {		# mut FNS FROM TO : edit a copy of the header
@@ -54,8 +55,9 @@ mut init 'p[0x13f] = t33_lcepf_le32(s + 0x2e4);' 'p[0x13f] = t32_tp_le16(s + 0x2
 mut init '{ 0x50, 0x35 }' '{ 0x50, 0x36 }'
 mut init 'c->prev[i] = 0x400;' 'c->prev[i] = 0x3ff;'
 mut frame 'c->zsum[r * T33_LCEPF_COLS + i] = t33_lcepf_le32(row + 0x600 + 4 * i) & 0x3fffff;' 'c->zsum[r * T33_LCEPF_COLS + i] = t33_lcepf_le32(row + 0x600 + 4 * i) & 0x7fffff;'
-mut frame '*dst++ = (u16)(t33_lcepf_st16(src) & 0x3fff);' '*dst++ = (u16)(t33_lcepf_st16(src) & 0x7fff);'
-mut frame 'for (; dst != end; src += 2)' 'for (; dst != end - 1; src += 2)'
+mut frame 'dst[0] = (u16)(t33_lcepf_st16(src) & 0x3fff);' 'dst[0] = (u16)(t33_lcepf_st16(src) & 0x7fff);'
+mut frame 'dst[1] = (u16)(t33_lcepf_st16(src + 2) & 0x3fff);' 'dst[1] = (u16)(t33_lcepf_st16(src) & 0x3fff);'
+mut frame 'for (; dst != end; src += 4, dst += 2) {' 'for (; dst != end - 2; src += 4, dst += 2) {'
 mut frame '*cdf++ = (u8)(cum >> 7);' '*cdf++ = (u8)(cum >> 6);'
 mut frame 'clip[0] = (u16)(c->p[0x10] << 10);' 'clip[0] = (u16)(c->p[0x10] << 9);'
 mut frame 'if (cum >> 15)' 'if (cum >> 16)'

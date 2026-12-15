@@ -305,8 +305,10 @@ static inline void t33_lcepf_stat(struct t33_lce_pf *c, const u8 *b)
 		const u8 *row = b + r * 0x660, *src = row;
 		u16 *dst = &c->stat[r * T33_LCEPF_COLS * 32], *end = dst + T33_LCEPF_COLS * 32;
 
-		for (; dst != end; src += 2)
-			*dst++ = (u16)(t33_lcepf_st16(src) & 0x3fff);
+		for (; dst != end; src += 4, dst += 2) {	/* two bins per step, as the vendor */
+			dst[0] = (u16)(t33_lcepf_st16(src) & 0x3fff);
+			dst[1] = (u16)(t33_lcepf_st16(src + 2) & 0x3fff);
+		}
 		for (i = 0; i < T33_LCEPF_COLS; i++)
 			c->zsum[r * T33_LCEPF_COLS + i] = t33_lcepf_le32(row + 0x600 + 4 * i) & 0x3fffff;
 	}
