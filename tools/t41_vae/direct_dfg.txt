@@ -1,0 +1,22 @@
+# openimp #1480: translated defog functions with direct memory accesses (directpath.py): the per-frame tree
+# (tisp_defog_process, tisp_defog_interrupt_static, tisp_defog_ev_update) and the register-parameter builders
+# (write_reg_para1/2, update_reg_para2, count_weight35abc, wei_interpcot; day/night and parameter-set work).
+# Not listed (guarded): init, deinit, dn_params_refresh, param_array_get/set, api_get/set_strength,
+# strength_itp, s_defog_ratio, wdr_en, pm_*.
+Tiziano_defog_soft
+dfg_array_cmp
+tisp_defog_ev_update
+tisp_defog_get_data
+tisp_defog_img_filter25
+tisp_defog_img_filter9
+tisp_defog_interp_trans_k
+tisp_defog_interrupt_static
+tisp_defog_max_filter
+tisp_defog_process
+tisp_defog_update_trans_k
+tisp_defog_write_reg_para3
+tisp_defog_write_reg_para1
+tisp_defog_write_reg_para2
+tisp_defog_update_reg_para2
+defog_count_weight35abc
+defog_wei_interpcot

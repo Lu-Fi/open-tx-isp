@@ -69,15 +69,32 @@ VAE_ST(sb, u8, 0)
 
 /* Accesses to the function's own frame array vframe[] (generated "sp + N"):
  * always a valid, aligned kernel stack address, so no guard (same result as
- * the guarded access, which could never fault there). */
-#define vf_lw(a)  (*(volatile u32 *)(uintptr_t)(a))
-#define vf_lhu(a) ((u32)*(volatile u16 *)(uintptr_t)(a))
-#define vf_lbu(a) ((u32)*(volatile u8 *)(uintptr_t)(a))
-#define vf_lh(a)  ((u32)(s32)*(volatile s16 *)(uintptr_t)(a))
-#define vf_lb(a)  ((u32)(s32)*(volatile s8 *)(uintptr_t)(a))
-#define vf_sw(a, v) (*(volatile u32 *)(uintptr_t)(a) = (u32)(v))
-#define vf_sh(a, v) (*(volatile u16 *)(uintptr_t)(a) = (u16)(v))
-#define vf_sb(a, v) (*(volatile u8 *)(uintptr_t)(a) = (u8)(v))
+ * the guarded access, which could never fault there).  Plain (not volatile)
+ * since openimp #1480: the compiler keeps the OEM spill slots in registers
+ * where it can; vframe escapes to every callee (csp), so stores before a call
+ * and loads after it stay. */
+#define vf_lw(a)  (*(u32 *)(uintptr_t)(a))
+#define vf_lhu(a) ((u32)*(u16 *)(uintptr_t)(a))
+#define vf_lbu(a) ((u32)*(u8 *)(uintptr_t)(a))
+#define vf_lh(a)  ((u32)(s32)*(s16 *)(uintptr_t)(a))
+#define vf_lb(a)  ((u32)(s32)*(signed char *)(uintptr_t)(a))
+#define vf_sw(a, v) (*(u32 *)(uintptr_t)(a) = (u32)(v))
+#define vf_sh(a, v) (*(u16 *)(uintptr_t)(a) = (u16)(v))
+#define vf_sb(a, v) (*(u8 *)(uintptr_t)(a) = (u8)(v))
+
+/* Direct accesses (openimp #1480): the per-frame functions listed in tools/t41_vae/direct_ae.txt /
+ * direct_dfg.txt (tools/t41_vae/directpath.py) use one plain load/store like the OEM instruction
+ * instead of the noinline guard above (~15 instructions per access, 2.1-3.1x vendor per frame).
+ * Those paths only touch the AE/defog state the driver allocated; the guard never fired there on
+ * the cameras (its only reports are the divide-by-zero notes of vae_divu).  pc is unused. */
+#define vd_lw(a, pc)  (*(u32 *)(uintptr_t)(a))
+#define vd_lhu(a, pc) ((u32)*(u16 *)(uintptr_t)(a))
+#define vd_lbu(a, pc) ((u32)*(u8 *)(uintptr_t)(a))
+#define vd_lh(a, pc)  ((u32)(s32)*(s16 *)(uintptr_t)(a))
+#define vd_lb(a, pc)  ((u32)(s32)*(signed char *)(uintptr_t)(a))	/* not s8: a register name in the generated code */
+#define vd_sw(a, v, pc) (*(u32 *)(uintptr_t)(a) = (u32)(v))
+#define vd_sh(a, v, pc) (*(u16 *)(uintptr_t)(a) = (u16)(v))
+#define vd_sb(a, v, pc) (*(u8 *)(uintptr_t)(a) = (u8)(v))
 
 /* hi:lo as one u64 (hi in the upper word); x/0 leaves 0 instead of trapping */
 static inline u64 vae_divu(u32 x, u32 y, u32 pc)

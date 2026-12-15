@@ -18,4 +18,6 @@ VAE_IN=$W VAE_OUT=$HERE/../../driver/t41/tx_isp_t41_vae_gen.inc python3 -I "$HER
 	sensor_alloc_analog_gain_short sensor_set_analog_gain_short sensor_alloc_integration_time_short \
 	tisp_clm_write_csc_para tisp_clm_ct_interp tisp_clm_write_lut \
 	tisp_ae_algo_init tisp_ae_algo_handle tisp_ae_algo_deinit_internal
+# openimp #1480: per-frame functions access memory directly (no noinline guard)
+python3 -I "$HERE/directpath.py" "$HERE/../../driver/t41/tx_isp_t41_vae_gen.inc" $(grep -v '^#' "$HERE/direct_ae.txt")
 rm -rf $W
