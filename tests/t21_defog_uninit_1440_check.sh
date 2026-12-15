@@ -20,6 +20,8 @@ bad = []
 if " r_s4 = 0," not in f.split("\n")[5]: bad.append("L_Tiziano_defog_fpga no longer starts r_s4 at 0")
 if 'UREG = {"Tiziano_defog_fpga": ((0x15bf4 - 0x15bb0, UC_MIPS_REG_S4),)}' not in o: bad.append("oracle: s4 harness fix gone")
 if "V.write(f, bytes(fs))" not in o or "O.write(f[0], bytes(f[1]))" not in o: bad.append("oracle: frame zeroing gone")
+# openimp #1482: a same-unit trap that zeroes v1 broke every prep of our side (IPA-RA keeps live values in v1)
+if "e.set_reg(UC_MIPS_REG_V1, 0)" in o: bad.append("oracle: a trap clobbers v1 again")
 if bad: sys.exit("FAIL: " + "; ".join(bad))
 PY
 }

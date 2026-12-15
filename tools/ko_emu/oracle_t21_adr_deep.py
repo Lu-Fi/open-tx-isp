@@ -125,8 +125,10 @@ for e in (V, O):
         f = mk(e, name)
         if name in e.symaddr and e.symaddr[name] not in e.stubname:
             ad = e.symaddr[name]
+            # v1 is kept: GCC's IPA register allocation lets our callers keep live values in v1 across a call to
+            # a same-unit void trap (system_reg_write), so v1 = 0 here broke our prep (openimp #1482)
             def h(uc, addr, sz, ud, f=f, e=e):
-                v = f(); e.set_reg(UC_MIPS_REG_V0, v); e.set_reg(UC_MIPS_REG_V1, 0); e.set_reg(UC_MIPS_REG_PC, e.get_reg(UC_MIPS_REG_RA))
+                v = f(); e.set_reg(UC_MIPS_REG_V0, v); e.set_reg(UC_MIPS_REG_PC, e.get_reg(UC_MIPS_REG_RA))
             e.uc.hook_add(UC_HOOK_CODE, h, None, ad, ad)
         else: e.hle[name] = f
 def valloc(e):
@@ -257,7 +259,7 @@ if a.bin:
 def rd(e, o): return list(struct.unpack("<%dI" % (o[3] // 4), e.read(o[1] if e is V else o[2], o[3])))
 def wr(e, o, ws): e.write(o[1] if e is V else o[2], struct.pack("<%dI" % len(ws), *ws))
 def isptr(e, w): return isinstance(norm(e, w), tuple)
-bad = 0; cv = {}; stops = {}
+bad = 0; cv = {}; stops = {}; INS = [0, 0]
 TPW = TPO[3] // 4; TPB = TP_BIN // 4
 for n in range(a.n):
     DIV0[0] = False; OOB[0] = False; KNOT[0] = False; UNIF[0] = False; RD[0] = nx()
@@ -315,7 +317,7 @@ for n in range(a.n):
             e.write(STACK_TOP - 0x9000, bytes([int(os.environ["STACKFILL"], 0)]) * 0x8000)
         r_ = e.call(a.func) if e is V else e.call("L_" + a.func, 0, 0, 0, 0, stack_args=(stk,))
         out = {o[0]: rd(e, o) for o in OBJ}
-        res.append((r_.stop or ("max_insns" if r_.insns >= e.max_insns else None), out, [x for x in LOG[id(e)] if x[0] not in NOCMP]))
+        res.append((r_.stop or ("max_insns" if r_.insns >= e.max_insns else None), out, [x for x in LOG[id(e)] if x[0] not in NOCMP], r_.insns))
         if os.environ.get("DUMPO"):
             _nm, _o, _k = os.environ["DUMPO"].split(":"); _o = int(_o, 0)
             print("dump %d %s %s" % (n, "VO"[e is O], " ".join("%x" % x for x in out[_nm][_o:_o + int(_k)])), flush=True)
@@ -347,8 +349,12 @@ for n in range(a.n):
             print("case %d (%d, %d): stop %s/%s; log %d/%d first diff @%d v=%s o=%s; %d words differ: %s" % (
                   n, w_, h_, res[0][0], res[1][0], len(lv), len(lo), j, lv[j] if j < len(lv) else "-",
                   lo[j] if j < len(lo) else "-", len(d), "; ".join(d[:8])))
-    else: cv["equal"] = cv.get("equal", 0) + 1
+    else:
+        cv["equal"] = cv.get("equal", 0) + 1
+        INS[0] += res[0][3]; INS[1] += res[1][3]     # openimp #1482: cost of the equal cases
 cov = []
+if INS[0]: print("insns per equal case (%s): vendor %.0f ours %.0f ratio %.3f" % (
+      a.func, INS[0] / cv["equal"], INS[1] / cv["equal"], INS[1] / INS[0]))
 for _f in COVER:
     _a, _n = VSYM[_f]; run = len([x for x in range(_vt + _a, _vt + _a + _n, 4) if x in SEEN]); cov.append("%s %d/%d" % (_f, run, _n // 4))
     if os.environ.get("COVMAP"):

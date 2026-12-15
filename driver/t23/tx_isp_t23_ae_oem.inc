@@ -286,6 +286,7 @@ static uint32_t lift_xlate(uint32_t va)
 	return va;
 }
 #define LIFT_XLATE(va) lift_xlate((uint32_t)(va))
+#include "../include/tx_isp/tx_isp_lift_xlate.h"
 /* openimp #539: word view / 32-bit address of an object in the rewritten functions */
 #define T23_AE_WORDS(obj) ((uint32_t *)(void *)(obj))
 #define T23_AE_VA(obj) ((uint32_t)(uintptr_t)(obj))
@@ -754,35 +755,35 @@ LA_ae0_interrupt_static(uint32_t stats_va, uint32_t dma_va, uint32_t unused2,
 		offsetof(struct la_ae_static_frame, saved_s1)) = 0;
 	*(uint32_t *)(uintptr_t)(frame_va +
 		offsetof(struct la_ae_static_frame, saved_s0)) = 0;
-	(void)lift_xlate(T23_AE_STATIC_REG_READ_VA);
+	(void)LIFT_XLATE(T23_AE_STATIC_REG_READ_VA);
 	bank_reg = t23_aelift_reg_read(0xa050u);
 	info = (struct la_ae_static_tispinfo *)(uintptr_t)
-		lift_xlate(T23_AE_STATIC_TISPINFO_VA);
+		LIFT_XLATE(T23_AE_STATIC_TISPINFO_VA);
 	bank_offset = (bank_reg << 8) & 0x3000u;
 	dma_va = info->ae0_stats_base;
 	dma_va = bank_offset + dma_va;
-	(void)lift_xlate(T23_AE_STATIC_DMA_SYNC_VA);
+	(void)LIFT_XLATE(T23_AE_STATIC_DMA_SYNC_VA);
 	private_dma_cache_sync(NULL, (void *)(uintptr_t)dma_va, 4096u,
 			       (enum dma_data_direction)0);
 	stats_va = info->ae0_stats_base;
 	stats_va = bank_offset + stats_va;
-	(void)lift_xlate(T23_AE_STATIC_GET_STATS_VA);
+	(void)LIFT_XLATE(T23_AE_STATIC_GET_STATS_VA);
 	(void)LA_tisp_ae0_get_statistics(stats_va, 0xf001f001u, 4096u, 0u,
 					 frame_va);
 	flags = (struct la_ae_static_flags *)(uintptr_t)
-		lift_xlate(T23_AE_STATIC_FLAGS_VA);
+		LIFT_XLATE(T23_AE_STATIC_FLAGS_VA);
 	if (flags->stable_hold == 1u) {
 		tune_stat = (struct la_ae_static_tune_stat *)(uintptr_t)
-			lift_xlate(T23_AE_STATIC_TUNE_STAT_VA);
+			LIFT_XLATE(T23_AE_STATIC_TUNE_STAT_VA);
 		stat = tune_stat->stat;
 		flags->stable_hold = 0u;
 		stat->stable = 0u;
 	}
 	frame_num = (uint32_t *)(uintptr_t)
-		lift_xlate(T23_AE_STATIC_FRAME_NUM_VA);
+		LIFT_XLATE(T23_AE_STATIC_FRAME_NUM_VA);
 	frame_num_value = *frame_num;
 	frame_num = (uint32_t *)(uintptr_t)
-		lift_xlate(T23_AE_STATIC_FRAME_NUM_VA);
+		LIFT_XLATE(T23_AE_STATIC_FRAME_NUM_VA);
 	*frame_num = frame_num_value + 1u;
 	return ((uint64_t)T23_AE_STATIC_REGION_VA << 32) | 1u;
 }
@@ -1807,11 +1808,11 @@ LA_tisp_ae_s_comp(uint32_t compensation, uint32_t unused1, uint32_t unused2,
 	(void)unused1; (void)unused2;
 	compensation &= 0xffu;
 	((struct la_ae_comp_param *)(uintptr_t)
-		lift_xlate(T23_AE_COMP_PARAM_VA))->active = 1u;
+		LIFT_XLATE(T23_AE_COMP_PARAM_VA))->active = 1u;
 	((struct la_ae_comp_x *)(uintptr_t)
-		lift_xlate(T23_AE_COMP_X_VA))->value = compensation;
+		LIFT_XLATE(T23_AE_COMP_X_VA))->value = compensation;
 	param = (struct la_ae_comp_param *)(uintptr_t)
-		lift_xlate(T23_AE_COMP_PARAM_VA);
+		LIFT_XLATE(T23_AE_COMP_PARAM_VA);
 	/* Stock save slots: cleared with byte-address stores through frame_va. */
 	*(uint32_t *)(uintptr_t)(frame_va +
 		offsetof(struct la_ae_comp_frame, saved_ra)) = 0;
@@ -1822,24 +1823,24 @@ LA_tisp_ae_s_comp(uint32_t compensation, uint32_t unused1, uint32_t unused2,
 	if (compensation >= 129u) {
 		quotient = (uint32_t)((int32_t)(compensation * 300u) / 127);
 		scale = *(uint32_t *)(uintptr_t)
-			lift_xlate(T23_AE_COMP_DEFAULT_VA);
+			LIFT_XLATE(T23_AE_COMP_DEFAULT_VA);
 		value = (quotient - 302u) + scale;
 	} else {
 		scale = *(uint32_t *)(uintptr_t)
-			lift_xlate(T23_AE_COMP_DEFAULT_VA);
+			LIFT_XLATE(T23_AE_COMP_DEFAULT_VA);
 		quotient = (uint32_t)((int32_t)(compensation * scale) / 128);
 		value = quotient;
 	}
 	param->target = value;
 	flags = (struct la_ae_comp_flags *)(uintptr_t)
-		lift_xlate(T23_AE_COMP_FLAGS_VA);
-	ae_params = (uint32_t *)(uintptr_t)lift_xlate(T23_AE_COMP_GEOM_VA);
-	hwparam = lift_xlate(T23_AE_COMP_HWPARAM_VA);
+		LIFT_XLATE(T23_AE_COMP_FLAGS_VA);
+	ae_params = (uint32_t *)(uintptr_t)LIFT_XLATE(T23_AE_COMP_GEOM_VA);
+	hwparam = LIFT_XLATE(T23_AE_COMP_HWPARAM_VA);
 	flags->hold = 1u;
 	flags->force = 1u;
 	(void)LA_tiziano_ae_set_hardware_param(0u,
 		(uint32_t)(uintptr_t)ae_params, 1u, caller_arg, frame_va);
-	ae_params = (uint32_t *)(uintptr_t)lift_xlate(T23_AE_COMP_GEOM_VA);
+	ae_params = (uint32_t *)(uintptr_t)LIFT_XLATE(T23_AE_COMP_GEOM_VA);
 	return LA_dispatch(hwparam, 1u, (uint32_t)(uintptr_t)ae_params, 1u,
 			   caller_arg, csp);
 }
@@ -2853,7 +2854,7 @@ LA_tisp_math_exp2(uint32_t value, uint32_t input_precision,
 		offsetof(struct la_tisp_exp2_frame, saved_s0)) = 0u;
 	out_bits = output_precision & 0xffu;
 	integer_part = value >> (input_precision & 31u);
-	table_va = (uint32_t)lift_xlate(T23_AE_EXP2_LUT_VA);
+	table_va = (uint32_t)LIFT_XLATE(T23_AE_EXP2_LUT_VA);
 	if (input_precision >= 6u) {
 		uint32_t interp_bits = input_precision - 5u;
 		uint32_t index = fractional >> (interp_bits & 31u);
@@ -2884,7 +2885,7 @@ LA_tisp_math_exp2(uint32_t value, uint32_t input_precision,
 			product_high = (uint32_t)(product >> 32);
 		}
 		/* Stock resolves the 64-bit shift helper here (kept for its lift side effect). */
-		(void)lift_xlate(T23_AE_EXP2_LSHRDI3_VA);
+		(void)LIFT_XLATE(T23_AE_EXP2_LSHRDI3_VA);
 		scaled = (((uint64_t)product_high << 32) | product_low) >>
 			 (interp_bits & 63u);
 		right_shift = 30u - out_bits - integer_part;

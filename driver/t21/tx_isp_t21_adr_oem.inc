@@ -679,6 +679,7 @@ static uint32_t lift_xlate(uint32_t va)
 	return (uint32_t)(uintptr_t)lift_xlate_scratch;
 }
 #define LIFT_XLATE(va) lift_xlate((uint32_t)(va))
+#include "../include/tx_isp/tx_isp_lift_xlate.h"
 
 /* OEM-layer call with one o32 stack argument (callee reads it at csp + 16). */
 static __always_inline uint32_t t21_lift_call5(uint64_t (*fn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t),
