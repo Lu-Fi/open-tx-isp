@@ -53541,281 +53541,270 @@ int32_t tisp_msca_pm_suspend(uint32_t unused, uintptr_t cursor_addr)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005f688 origin=fragment_seed original=tisp_msca_normalized */
-int64_t tisp_msca_normalized(uint32_t a0, uint32_t a1, uintptr_t a2)
+/* OEM: tisp_msca_normalized */
+/* The three parameters are reused as scratch variables below; this keeps the OEM register allocation. */
+int64_t tisp_msca_normalized(uint32_t tap_count, uint32_t last_coeff_index, uintptr_t coeff_table)
 {
-    uint32_t *local_10 = 0;
-    uint32_t local_30 = 0;
-    uint32_t local_50 = 0;
-    uint32_t *local_70 = 0;
-    uint32_t *a3 = 0;
-    uintptr_t *s0 = 0;
-    uint32_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *s6 = 0;
-    uint32_t s7 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uint32_t *t5 = 0;
-    uint32_t t6 = 0;
-    uint32_t *t7 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t *sub_order = 0;
+    uint32_t add_order = 0;
+    uint32_t positions = 0;
+    uint32_t *phase_coeff = 0;
+    uint32_t *off = 0;
+    uintptr_t *samples = 0;
+    uint32_t *phase = 0;
+    uint32_t *weights = 0;
+    uint32_t counter = 0;
+    uint32_t *half_n = 0;
+    uint32_t fmt = 0;
+    uint32_t *printf_fn = 0;
+    uint32_t limit8 = 0;
+    uint32_t two = 0;
+    uint32_t *limit32 = 0;
+    uint32_t *bias = 0;
+    uint32_t *limit8b = 0;
+    uint32_t *target = 0;
+    uint32_t *saved_coeff = 0;
+    uint32_t round_bias = 0;
+    uint32_t *sample = 0;
+    uint32_t *tail_fn = 0;
+    uintptr_t *tmp = 0;
+    uintptr_t *idx = 0;
+    phase = last_coeff_index;
+    counter = tap_count;
+    half_n = tap_count << 3;
+    samples = coeff_table;
+    tmp = (unsigned int *)memcpy((void *)(uintptr_t)&add_order, (void *)(uintptr_t)t41_ro_msca_normalized_10528, 32);	/* #1169: stock .rodata+10528 */
 
-    s1 = a1;
-    s3 = a0;
-    s4 = a0 << 3;
-    s0 = a2;
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)&local_30, (void *)(uintptr_t)t41_ro_msca_normalized_10528, 32);	/* #1169: stock .rodata+10528 */
+    phase = phase + 1;
+    tmp = (unsigned int *)memcpy((void *)(uintptr_t)&sub_order, (void *)(uintptr_t)t41_ro_msca_normalized_10560, 32);	/* #1169: stock .rodata+10560 */
 
-    s1 = s1 + 1;
-    v0 = (unsigned int *)memcpy((void *)(uintptr_t)&local_10, (void *)(uintptr_t)t41_ro_msca_normalized_10560, 32);	/* #1169: stock .rodata+10560 */
+    phase = (uintptr_t)phase << 2;
+    tmp = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)((uintptr_t)phase << 2);
 
-    s1 = (uintptr_t)s1 << 2;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)private_vmalloc)((uintptr_t)s1 << 2);
+    weights = tmp;
+    tmp = (unsigned int *)memset((void *)(uintptr_t)tmp, 0, phase);
 
-    s2 = v0;
-    v0 = (unsigned int *)memset((void *)(uintptr_t)v0, 0, s1);
-
-    v0 = s3 << 2;
-    s4 = (uintptr_t)s4 >> 1;
-    v0 = s3 - (uintptr_t)v0;
-    v1 = 0;
-    a1 = 8;
-    a0 = (unsigned int *)&local_50;
-
-    do {
-        v1 = v1 + 1;
-
-        *(uint32_t *)((char *)a0 + 0) = v0;
-        v0 = v0 + s3;
-
-        a0 = a0 + 4;
-    } while (LIFT_UNLIKELY(v1 != a1));
-
-    s1 = 0;
-    t3 = 8;
-    t0 = 2;
-    t1 = 32;
-    t4 = 2048;
-
-tisp_msca_normalized0xdc:
-    a0 = 0;
-    if (s1 != s3) { goto tisp_msca_normalized0x160; }
-
-    s5 = (uintptr_t)t41_1144_2;
-    s6 = (uintptr_t *)&isp_printf;
-    s3 = 0;
-    s7 = 8;
-
-tisp_msca_normalized0xfc:
-    a0 = (unsigned int *)&local_50;
-    if (s1 != s3) { goto tisp_msca_normalized0x2d8; }
-
-    v1 = s2;
-    v0 = 0;
+    tmp = counter << 2;
+    half_n = (uintptr_t)half_n >> 1;
+    tmp = counter - (uintptr_t)tmp;
+    idx = 0;
+    last_coeff_index = 8;
+    tap_count = (unsigned int *)&positions;
 
     do {
-        a0 = *(uint32_t *)((char *)v1 + 0);
-        v0 = v0 + 1;
-        s0 = s0 + 2;
-        *(uint16_t *)((char *)s0 + -2) = a0;
-        a0 = s4 < v0;
+        idx = idx + 1;
 
-        v1 = v1 + 4;
-    } while (LIFT_UNLIKELY(a0 == 0));
+        *(uint32_t *)((char *)tap_count + 0) = tmp;
+        tmp = tmp + counter;
 
-    a0 = s2;
+        tap_count = tap_count + 4;
+    } while (LIFT_UNLIKELY(idx != last_coeff_index));
 
-    t9 = 0x0;
+    phase = 0;
+    limit8b = 8;
+    two = 2;
+    limit32 = 32;
+    target = 2048;
+next_phase:
+    tap_count = 0;
+    if (phase != counter) { goto sum_window; }
 
-    /* asm: 5f7e0:	03200408 	jr.hb	t9 */
+    fmt = (uintptr_t)t41_1144_2;
+    printf_fn = (uintptr_t *)&isp_printf;
+    counter = 0;
+    limit8 = 8;
 
-    /* asm: 5f7e4:	27bd00b8 	addiu	sp,sp,184 */
+check_phase:
+    tap_count = (unsigned int *)&positions;
+    if (phase != counter) { goto verify_phase; }
 
-tisp_msca_normalized0x160:
-    v1 = 0;
-    a1 = (uintptr_t)&local_50;
-
-    do {
-        v0 = *(uint32_t *)((char *)a1 + 0);
-        v1 = v1 + 1;
-        a1 = a1 + 4;
-        v0 = (uintptr_t)v0 - (uintptr_t)s1;
-        a2 = (int32_t)v0 >> 31;
-        v0 = a2 ^ (uintptr_t)v0;
-        v0 = v0 - a2;
-        v0 = (uintptr_t)v0 << 1;
-        v0 = (uintptr_t)s0 + (uintptr_t)v0;
-        v0 = *(uint16_t *)((char *)v0 + 0);
-
-        a0 = a0 + (uintptr_t)v0;
-    } while (LIFT_UNLIKELY(v1 != t3));
-
-    /* asm: 5f820:	0088001a 	div	zero,a0,t0 */
-
-    a2 = (uintptr_t)&local_70;
-    a3 = 0;
-    a1 = 0;
-    t5 = a2;
-
-    /* asm: 5f838:	000a7023 	negu	t6,t2 */
-
-tisp_msca_normalized0x1b4:
-    v0 = (unsigned int *)&local_50;
-    v0 = (uintptr_t)v0 + (uintptr_t)a3;
-
-    v0 = *(uint32_t *)((char *)v0 + 0);
-    v0 = (uintptr_t)v0 - (uintptr_t)s1;
-    v1 = (uintptr_t)v0 >> 31;
-    v0 = (uintptr_t)v1 ^ (uintptr_t)v0;
-    v0 = (uintptr_t)v0 - (uintptr_t)v1;
-    v1 = (uintptr_t)v0 << 1;
-    v1 = (uintptr_t)s0 + (uintptr_t)v1;
-    t7 = *(uint16_t *)((char *)v1 + 0);
-    v0 = (uintptr_t)v0 << 2;
-    v0 = (uintptr_t)s2 + (uintptr_t)v0;
-
-    v1 = (uintptr_t)t7 << 11;
-    if (t7 >= 0) { goto tisp_msca_normalized0x254; }
-
-    v1 = t6 + (uintptr_t)v1;
-
-tisp_msca_normalized0x1f0:
-    /* asm: 5f878:	0064001a 	div	zero,v1,a0 */
-
-    a3 = a3 + 4;
-    a2 = a2 + 4;
-
-    *(uint32_t *)((char *)v0 + 0) = v1;
-    *(uint32_t *)((char *)a2 + -4) = v1;
-    v0 = *(uint32_t *)((char *)a2 + -4);
-
-    a1 = a1 + (uintptr_t)v0;
-    if (a3 != t1) { goto tisp_msca_normalized0x1b4; }
-
-    a2 = a1 - 2048;
-
-    v1 = 0;
-    if (a2 < 0) { goto tisp_msca_normalized0x25c; }
-
-    a0 = (unsigned int *)&local_10;
-
-tisp_msca_normalized0x224:
-    v0 = v1 < a2;
-
-    v1 = v1 + 1;
-    if (v0 == 0) { goto tisp_msca_normalized0x270; }
-
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    a1 = (uintptr_t)&local_10;
-    a0 = a0 + 4;
-    v0 = (uintptr_t)v0 << 2;
-    v0 = a1 + (uintptr_t)v0;
-    a1 = *(uint32_t *)((char *)v0 + 96);
-    a1 = a1 - 1;
-
-    *(uint32_t *)((char *)v0 + 96) = a1;
-    goto tisp_msca_normalized0x224;
-
-tisp_msca_normalized0x254:
-    v1 = (uintptr_t)t2 + (uintptr_t)v1;
-    goto tisp_msca_normalized0x1f0;
-
-tisp_msca_normalized0x25c:
-    a1 = t4 - a1;
-    a0 = (unsigned int *)&local_30;
-
-tisp_msca_normalized0x264:
-    v0 = v1 < a1;
-
-    a2 = (uintptr_t)&local_10;
-    if (v0 != 0) { goto tisp_msca_normalized0x2b4; }
-
-tisp_msca_normalized0x270:
-    v1 = 0;
+    idx = weights;
+    tmp = 0;
 
     do {
-        v0 = (unsigned int *)&local_50;
-        v0 = (uintptr_t)v0 + (uintptr_t)v1;
+        tap_count = *(uint32_t *)((char *)idx + 0);
+        tmp = tmp + 1;
+        samples = samples + 2;
+        *(uint16_t *)((char *)samples + -2) = tap_count;
+        tap_count = half_n < tmp;
 
-        v0 = *(uint32_t *)((char *)v0 + 0);
-        v0 = (uintptr_t)v0 - (uintptr_t)s1;
-        a0 = (uintptr_t)v0 >> 31;
-        v0 = a0 ^ (uintptr_t)v0;
-        v0 = v0 - a0;
-        a0 = (uintptr_t)t5 + (uintptr_t)v1;
-        a0 = *(uint32_t *)((char *)a0 + 0);
-        v0 = (uintptr_t)v0 << 2;
-        v0 = (uintptr_t)s2 + (uintptr_t)v0;
-        v1 = v1 + 4;
+        idx = idx + 4;
+    } while (LIFT_UNLIKELY(tap_count == 0));
 
-        *(uint32_t *)((char *)v0 + 0) = a0;
-    } while (LIFT_UNLIKELY(v1 != t1));
+    tap_count = weights;
 
-    s1 = s1 + 1;
-    goto tisp_msca_normalized0xdc;
+    tail_fn = 0x0;
 
-tisp_msca_normalized0x2b4:
-    v0 = *(uint32_t *)((char *)a0 + 0);
-    a0 = a0 + 4;
-    v0 = (uintptr_t)v0 << 2;
-    v0 = a2 + (uintptr_t)v0;
-    a2 = *(uint32_t *)((char *)v0 + 96);
-    v1 = v1 + 1;
-    a2 = a2 + 1;
-
-    *(uint32_t *)((char *)v0 + 96) = a2;
-    goto tisp_msca_normalized0x264;
-
-tisp_msca_normalized0x2d8:
-    a2 = 0;
-    v1 = 0;
+sum_window:
+    idx = 0;
+    last_coeff_index = (uintptr_t)&positions;
 
     do {
-        v0 = *(uint32_t *)((char *)a0 + 0);
-        v1 = v1 + 1;
-        a0 = a0 + 4;
-        v0 = v0 - s3;
-        a1 = (int32_t)v0 >> 31;
-        v0 = a1 ^ (uintptr_t)v0;
-        v0 = v0 - a1;
-        v0 = (uintptr_t)v0 << 2;
-        v0 = (uintptr_t)s2 + (uintptr_t)v0;
-        v0 = *(uint32_t *)((char *)v0 + 0);
+        tmp = *(uint32_t *)((char *)last_coeff_index + 0);
+        idx = idx + 1;
+        last_coeff_index = last_coeff_index + 4;
+        tmp = (uintptr_t)tmp - (uintptr_t)phase;
+        coeff_table = (int32_t)tmp >> 31;
+        tmp = coeff_table ^ (uintptr_t)tmp;
+        tmp = tmp - coeff_table;
+        tmp = (uintptr_t)tmp << 1;
+        tmp = (uintptr_t)samples + (uintptr_t)tmp;
+        tmp = *(uint16_t *)((char *)tmp + 0);
 
-        a2 = a2 + (uintptr_t)v0;
-    } while (LIFT_UNLIKELY(v1 != s7));
+        tap_count = tap_count + (uintptr_t)tmp;
+    } while (LIFT_UNLIKELY(idx != limit8b));
 
-    v0 = 2048;
-    if (LIFT_LIKELY(s3 == 0)) {
+    coeff_table = (uintptr_t)&phase_coeff;
+    off = 0;
+    last_coeff_index = 0;
+    saved_coeff = coeff_table;
 
-        v1 = -3;
-        v0 = a2 - 2047;
-        v0 = (uintptr_t)v0 & (uintptr_t)v1;
+normalize_tap:
+    tmp = (unsigned int *)&positions;
+    tmp = (uintptr_t)tmp + (uintptr_t)off;
 
-        int _bc_v0_59 = v0 == 0;
-        v0 = 2048;
-        if (_bc_v0_59) { goto tisp_msca_normalized0x340; }
+    tmp = *(uint32_t *)((char *)tmp + 0);
+    tmp = (uintptr_t)tmp - (uintptr_t)phase;
+    idx = (uintptr_t)tmp >> 31;
+    tmp = (uintptr_t)idx ^ (uintptr_t)tmp;
+    tmp = (uintptr_t)tmp - (uintptr_t)idx;
+    idx = (uintptr_t)tmp << 1;
+    idx = (uintptr_t)samples + (uintptr_t)idx;
+    sample = *(uint16_t *)((char *)idx + 0);
+    tmp = (uintptr_t)tmp << 2;
+    tmp = (uintptr_t)weights + (uintptr_t)tmp;
+
+    idx = (uintptr_t)sample << 11;
+    if (sample >= 0) { goto add_positive_bias; }
+
+    idx = round_bias + (uintptr_t)idx;
+
+store_coeff:
+    off = off + 4;
+    coeff_table = coeff_table + 4;
+
+    *(uint32_t *)((char *)tmp + 0) = idx;
+    *(uint32_t *)((char *)coeff_table + -4) = idx;
+    tmp = *(uint32_t *)((char *)coeff_table + -4);
+
+    last_coeff_index = last_coeff_index + (uintptr_t)tmp;
+    if (off != limit32) { goto normalize_tap; }
+
+    coeff_table = last_coeff_index - 2048;
+
+    idx = 0;
+    if (coeff_table < 0) { goto fix_deficit; }
+
+    tap_count = (unsigned int *)&sub_order;
+
+fix_excess_loop:
+    tmp = idx < coeff_table;
+
+    idx = idx + 1;
+    if (tmp == 0) { goto write_back; }
+
+    tmp = *(uint32_t *)((char *)tap_count + 0);
+    last_coeff_index = (uintptr_t)&sub_order;
+    tap_count = tap_count + 4;
+    tmp = (uintptr_t)tmp << 2;
+    tmp = last_coeff_index + (uintptr_t)tmp;
+    last_coeff_index = *(uint32_t *)((char *)tmp + 96);
+    last_coeff_index = last_coeff_index - 1;
+
+    *(uint32_t *)((char *)tmp + 96) = last_coeff_index;
+    goto fix_excess_loop;
+
+add_positive_bias:
+    idx = (uintptr_t)bias + (uintptr_t)idx;
+    goto store_coeff;
+
+fix_deficit:
+    last_coeff_index = target - last_coeff_index;
+    tap_count = (unsigned int *)&add_order;
+
+fix_deficit_loop:
+    tmp = idx < last_coeff_index;
+
+    coeff_table = (uintptr_t)&sub_order;
+    if (tmp != 0) { goto fix_deficit_step; }
+
+write_back:
+    idx = 0;
+
+    do {
+        tmp = (unsigned int *)&positions;
+        tmp = (uintptr_t)tmp + (uintptr_t)idx;
+
+        tmp = *(uint32_t *)((char *)tmp + 0);
+        tmp = (uintptr_t)tmp - (uintptr_t)phase;
+        tap_count = (uintptr_t)tmp >> 31;
+        tmp = tap_count ^ (uintptr_t)tmp;
+        tmp = tmp - tap_count;
+        tap_count = (uintptr_t)saved_coeff + (uintptr_t)idx;
+        tap_count = *(uint32_t *)((char *)tap_count + 0);
+        tmp = (uintptr_t)tmp << 2;
+        tmp = (uintptr_t)weights + (uintptr_t)tmp;
+        idx = idx + 4;
+
+        *(uint32_t *)((char *)tmp + 0) = tap_count;
+    } while (LIFT_UNLIKELY(idx != limit32));
+
+    phase = phase + 1;
+    goto next_phase;
+
+fix_deficit_step:
+    tmp = *(uint32_t *)((char *)tap_count + 0);
+    tap_count = tap_count + 4;
+    tmp = (uintptr_t)tmp << 2;
+    tmp = coeff_table + (uintptr_t)tmp;
+    coeff_table = *(uint32_t *)((char *)tmp + 96);
+    idx = idx + 1;
+    coeff_table = coeff_table + 1;
+
+    *(uint32_t *)((char *)tmp + 96) = coeff_table;
+    goto fix_deficit_loop;
+
+verify_phase:
+    coeff_table = 0;
+    idx = 0;
+
+    do {
+        tmp = *(uint32_t *)((char *)tap_count + 0);
+        idx = idx + 1;
+        tap_count = tap_count + 4;
+        tmp = tmp - counter;
+        last_coeff_index = (int32_t)tmp >> 31;
+        tmp = last_coeff_index ^ (uintptr_t)tmp;
+        tmp = tmp - last_coeff_index;
+        tmp = (uintptr_t)tmp << 2;
+        tmp = (uintptr_t)weights + (uintptr_t)tmp;
+        tmp = *(uint32_t *)((char *)tmp + 0);
+
+        coeff_table = coeff_table + (uintptr_t)tmp;
+    } while (LIFT_UNLIKELY(idx != limit8));
+
+    tmp = 2048;
+    if (LIFT_LIKELY(counter == 0)) {
+
+        idx = -3;
+        tmp = coeff_table - 2047;
+        tmp = (uintptr_t)tmp & (uintptr_t)idx;
+
+        int tmp_is_zero = tmp == 0;
+        tmp = 2048;
+        if (tmp_is_zero) { goto next_check; }
 
     }
-    if (LIFT_LIKELY(a2 != v0)) {
+    if (LIFT_LIKELY(coeff_table != tmp)) {
 
-        v0 = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, s5);
+        tmp = (unsigned int *)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)isp_printf)(1, fmt);
 
     }
-tisp_msca_normalized0x340:
-    s3 = s3 + 1;
-    goto tisp_msca_normalized0xfc;
+next_check:
+    counter = counter + 1;
+    goto check_phase;
 
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    return ((int64_t)(uint32_t)idx << 32) | (uint32_t)tmp;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000005f9d0 origin=model_output original=tisp_sin */
