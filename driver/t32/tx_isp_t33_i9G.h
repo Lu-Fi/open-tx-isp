@@ -25,6 +25,37 @@ struct t33_dpc_init_ops {
 
 #define T33_DPC_INFO_BYTES	688U
 
+/*
+ * dpcInfo block words t33_dpc_init_vendor packs into the registers: the copies
+ * t33_dpc_para_v makes (config / mode / threshold / limit words) and the CTR /
+ * CAC words t33_ctr_para_v and t33_cac_para_v fill.  The range and enable
+ * words are named in tx_isp_t33_dpcpar.h (T33_DPC_W_*).
+ */
+enum {
+	T33_DPC_W_LIMIT0_HI = 0x27,     /* high word of the limit pair at 0x26 */
+	T33_DPC_W_CFG_COPY = 0x47,      /* copies of the 10 cfg words 0x0..0x9 */
+	T33_DPC_W_MODE_COPY = 0x65,     /* copies of mode words 0xb..0x10 */
+	T33_DPC_W_MODE_LAST_COPY = 0x79,/* copy of mode word 0x11 */
+	T33_DPC_W_R0_LO_BASE_COPY = 0x7a,
+	T33_DPC_W_R0_HI_OFF_COPY = 0x7b,
+	T33_DPC_W_R1_LO_BASE_COPY = 0x7c,
+	T33_DPC_W_R1_HI_BASE_COPY = 0x7d,
+	T33_DPC_W_R2_LO_BASE_COPY = 0x7e,
+	T33_DPC_W_R2_HI_BASE_COPY = 0x7f,
+	T33_DPC_W_R3_LO_BASE_COPY = 0x80,
+	T33_DPC_W_R3_HI_BASE_COPY = 0x81,
+	T33_DPC_W_R4_LO_BASE_COPY = 0x82,
+	T33_DPC_W_R4_HI_BASE_COPY = 0x83,
+	T33_DPC_W_R5_LO_BASE_COPY = 0x84,
+	T33_DPC_W_R5_HI_BASE_COPY = 0x85,
+	T33_DPC_W_R6_LO_BASE_COPY = 0x86,
+	T33_DPC_W_R6_HI_OFF_COPY = 0x87,
+	T33_DPC_W_LIMIT0_COPY = 0x88,
+	T33_DPC_W_LIMIT0_HI_COPY = 0x89,
+	T33_DPC_W_CTR_WORD = 0x8c,      /* 18 CTR copies 0x28..0x39 -> 0x8c..0x9d */
+	T33_DPC_W_CAC_WORD = 0x9e,      /* 12 CAC copies 0x3a..0x45 -> 0x9e..0xa9 */
+};
+
 /* tisp_dpc_init: gain is the 16.16 value at +928 of the second argument */
 static inline int t33_dpc_init_vendor(const struct t33_dpc_init_ops *o, u8 ch, u32 gain, u32 **info,
 				      u8 **tparams, u8 cfgmode, u8 *refresh)
@@ -51,42 +82,61 @@ static inline int t33_dpc_init_vendor(const struct t33_dpc_init_ops *o, u8 ch, u
 	t33_cac_para_v(v);
 
 #define W(slot, reg, val) o->reg_write(ch, 2, mode ? (slot) : (reg), (val))
-	W(6, 0x204c, ((v[0x52] & 1) << 1) | ((v[0x53] & 1) << 2) | (v[0x51] & 1) | ((v[0x54] & 1) << 3) | ((v[0x59] & 1) << 4) | ((v[0x5a] & 1) << 5) | ((v[0x5b] & 1) << 6) | ((v[0x5f] & 1) << 8) | ((v[0x60] & 1) << 9) | ((v[0x63] & 1) << 0xc) | ((v[0x55] & 1) << 0x10) | ((v[0x56] & 1) << 0x11) | ((v[0x57] & 1) << 0x12) | ((v[0x58] & 1) << 0x13) | ((v[0x5c] & 1) << 0x14) | ((v[0x5d] & 1) << 0x15) | ((v[0x5e] & 1) << 0x16) | ((v[0x61] & 1) << 0x18) | ((v[0x62] & 1) << 0x19) | ((v[0x64] & 1) << 0x1c));
-	W(10, 0x205c, ((v[0x6c] & 0xfff) << 0x10) | (v[0x6b] & 0xfff));
-	W(11, 0x2060, ((v[0x6e] & 0xff) << 8) | (v[0x6d] & 0xff));
-	W(36, 0x2064, ((v[0x70] & 0xfff) << 0x10) | (v[0x6f] & 0xfff));
-	W(37, 0x2064, ((v[0x72] & 0xfff) << 0x10) | (v[0x71] & 0xfff));
-	W(39, 0x206c, ((v[0x74] & 0xfff) << 0x10) | (v[0x73] & 0xfff));
-	W(40, 0x206c, ((v[0x76] & 0xfff) << 0x10) | (v[0x75] & 0xfff));
-	W(13, 0x2074, ((v[0x78] & 0xfff) << 0x10) | (v[0x77] & 0xfff));
-	W(14, 0x2078, ((v[0x7b] & 0xfff) << 0x10) | (v[0x7a] & 0xfff));
-	W(15, 0x207c, ((v[0x7d] & 0xff) << 8) | (v[0x7c] & 0xff));
-	W(42, 0x2080, ((v[0x7f] & 0xfff) << 0x10) | (v[0x7e] & 0xfff));
-	W(43, 0x2080, ((v[0x81] & 0xfff) << 0x10) | (v[0x80] & 0xfff));
-	W(45, 0x2088, ((v[0x83] & 0xfff) << 0x10) | (v[0x82] & 0xfff));
-	W(46, 0x2088, ((v[0x85] & 0xfff) << 0x10) | (v[0x84] & 0xfff));
-	W(17, 0x2090, ((v[0x87] & 0xfff) << 0x10) | (v[0x86] & 0xfff));
-	W(18, 0x2094, ((v[0x8d] & 0x1ff) << 0x10) | (v[0x8c] & 1));
-	W(19, 0x2098, ((v[0x90] & 3) << 8) | ((v[0x8f] & 0xfff) << 0x10) | (v[0x8e] & 1));
-	W(21, 0x20a0, ((v[0x94] & 0xfff) << 0x10) | (v[0x93] & 0xfff));
-	W(34, 0x2170, ((v[0x89] & 0x1ff) << 0x10) | (v[0x88] & 3));
-	W(3, 0x2040, ((v[0x4a] & 1) << 8) | ((v[0x4b] & 1) << 0xc) | (v[0x48] & 1) | ((v[0x8a] & 0x7ff) << 0x10));
-	W(4, 0x2044, ((v[0x4c] & 0x1f) << 8) | ((v[0x6a] & 0x3f) << 0x10) | (v[0x49] & 0x1f) | ((v[0x79] & 0x3f) << 0x18));
-	W(5, 0x2048, ((v[0x4e] & 1) << 8) | ((v[0x4f] & 1) << 0x10) | (v[0x4d] & 1) | ((v[0x50] & 3) << 0x18));
-	W(8, 0x2054, ((v[0x66] & 3) << 4) | ((v[0x67] & 3) << 8) | (v[0x65] & 3));
-	W(9, 0x2058, ((v[0x69] & 3) << 4) | (v[0x68] & 3));
-	W(18, 0x2094, ((v[0x8d] & 0x1ff) << 0x10) | (v[0x8c] & 1));
-	W(19, 0x2098, ((v[0x90] & 3) << 8) | ((v[0x8f] & 0xfff) << 0x10) | (v[0x8e] & 1));
-	W(20, 0x209c, ((v[0x92] & 3) << 8) | ((v[0x95] & 0x3f) << 0x10) | (v[0x91] & 3));
-	W(22, 0x20a4, (v[0x96] & 0xff) | (v[0x99] << 0x18) | ((v[0x97] & 0xff) << 8) | ((v[0x98] & 0xff) << 0x10));
-	W(24, 0x20b4, ((v[0x9b] & 0x3f) << 8) | ((v[0x9c] & 0x3f) << 0x10) | (v[0x9a] & 0x3f) | ((v[0x9d] & 0x3f) << 0x18));
+	W(6, 0x204c, ((v[0x52] & 1) << 1) | ((v[T33_DPC_W_EN_L3] & 1) << 2) | (v[T33_DPC_W_EN_L1] & 1) |
+	    ((v[T33_DPC_W_EN_L4] & 1) << 3) | ((v[T33_DPC_W_EN_L2B] & 1) << 4) | ((v[T33_DPC_W_EN_L3B] & 1) << 5) |
+	    ((v[T33_DPC_W_EN_L4B] & 1) << 6) | ((v[T33_DPC_W_EN_L3C] & 1) << 8) | ((v[T33_DPC_W_EN_L4C] & 1) << 9) |
+	    ((v[T33_DPC_W_EN_L4D] & 1) << 0xc) | ((v[T33_DPC_W_EN_L1_COPY] & 1) << 0x10) |
+	    ((v[T33_DPC_W_EN_L2_COPY] & 1) << 0x11) | ((v[T33_DPC_W_EN_L3_COPY] & 1) << 0x12) |
+	    ((v[T33_DPC_W_EN_L4_COPY] & 1) << 0x13) | ((v[T33_DPC_W_EN_L2B_COPY] & 1) << 0x14) |
+	    ((v[T33_DPC_W_EN_L3B_COPY] & 1) << 0x15) | ((v[T33_DPC_W_EN_L4B_COPY] & 1) << 0x16) |
+	    ((v[T33_DPC_W_EN_L3C_COPY] & 1) << 0x18) | ((v[T33_DPC_W_EN_L4C_COPY] & 1) << 0x19) |
+	    ((v[T33_DPC_W_EN_L4D_COPY] & 1) << 0x1c));
+	W(10, 0x205c, ((v[0x6c] & 0xfff) << 0x10) | (v[T33_DPC_W_R0_LO] & 0xfff));
+	W(11, 0x2060, ((v[T33_DPC_W_R1_HI] & 0xff) << 8) | (v[T33_DPC_W_R1_LO] & 0xff));
+	W(36, 0x2064, ((v[T33_DPC_W_R2_HI] & 0xfff) << 0x10) | (v[T33_DPC_W_R2_LO] & 0xfff));
+	W(37, 0x2064, ((v[T33_DPC_W_R3_HI] & 0xfff) << 0x10) | (v[T33_DPC_W_R3_LO] & 0xfff));
+	W(39, 0x206c, ((v[T33_DPC_W_R4_HI] & 0xfff) << 0x10) | (v[T33_DPC_W_R4_LO] & 0xfff));
+	W(40, 0x206c, ((v[T33_DPC_W_R5_HI] & 0xfff) << 0x10) | (v[T33_DPC_W_R5_LO] & 0xfff));
+	W(13, 0x2074, ((v[T33_DPC_W_R6_HI] & 0xfff) << 0x10) | (v[T33_DPC_W_R6_LO] & 0xfff));
+	W(14, 0x2078, ((v[T33_DPC_W_R0_HI_OFF_COPY] & 0xfff) << 0x10) | (v[T33_DPC_W_R0_LO_BASE_COPY] & 0xfff));
+	W(15, 0x207c, ((v[T33_DPC_W_R1_HI_BASE_COPY] & 0xff) << 8) | (v[T33_DPC_W_R1_LO_BASE_COPY] & 0xff));
+	W(42, 0x2080, ((v[T33_DPC_W_R2_HI_BASE_COPY] & 0xfff) << 0x10) | (v[T33_DPC_W_R2_LO_BASE_COPY] & 0xfff));
+	W(43, 0x2080, ((v[T33_DPC_W_R3_HI_BASE_COPY] & 0xfff) << 0x10) | (v[T33_DPC_W_R3_LO_BASE_COPY] & 0xfff));
+	W(45, 0x2088, ((v[T33_DPC_W_R4_HI_BASE_COPY] & 0xfff) << 0x10) | (v[T33_DPC_W_R4_LO_BASE_COPY] & 0xfff));
+	W(46, 0x2088, ((v[T33_DPC_W_R5_HI_BASE_COPY] & 0xfff) << 0x10) | (v[T33_DPC_W_R5_LO_BASE_COPY] & 0xfff));
+	W(17, 0x2090, ((v[T33_DPC_W_R6_HI_OFF_COPY] & 0xfff) << 0x10) | (v[T33_DPC_W_R6_LO_BASE_COPY] & 0xfff));
+	W(18, 0x2094, ((v[T33_DPC_W_CTR_WORD + 1] & 0x1ff) << 0x10) | (v[T33_DPC_W_CTR_WORD] & 1));
+	W(19, 0x2098, ((v[T33_DPC_W_CTR_WORD + 4] & 3) << 8) | ((v[T33_DPC_W_CTR_WORD + 3] & 0xfff) << 0x10) |
+	    (v[T33_DPC_W_CTR_WORD + 2] & 1));
+	W(21, 0x20a0, ((v[T33_DPC_W_CTR_WORD + 8] & 0xfff) << 0x10) | (v[T33_DPC_W_CTR_WORD + 7] & 0xfff));
+	W(34, 0x2170, ((v[T33_DPC_W_LIMIT0_HI_COPY] & 0x1ff) << 0x10) | (v[T33_DPC_W_LIMIT0_COPY] & 3));
+	W(3, 0x2040, ((v[T33_DPC_W_CFG_COPY + 3] & 1) << 8) | ((v[T33_DPC_W_CFG_COPY + 4] & 1) << 0xc) |
+	    (v[T33_DPC_W_CFG_COPY + 1] & 1) | ((v[T33_DPC_W_CAC_TAIL_COPY] & 0x7ff) << 0x10));
+	W(4, 0x2044, ((v[T33_DPC_W_CFG_COPY + 5] & 0x1f) << 8) | ((v[T33_DPC_W_MODE_COPY + 5] & 0x3f) << 0x10) |
+	    (v[T33_DPC_W_CFG_COPY + 2] & 0x1f) | ((v[T33_DPC_W_MODE_LAST_COPY] & 0x3f) << 0x18));
+	W(5, 0x2048, ((v[T33_DPC_W_CFG_COPY + 7] & 1) << 8) | ((v[T33_DPC_W_CFG_COPY + 8] & 1) << 0x10) |
+	    (v[T33_DPC_W_CFG_COPY + 6] & 1) | ((v[T33_DPC_W_CFG_COPY + 9] & 3) << 0x18));
+	W(8, 0x2054, ((v[T33_DPC_W_MODE_COPY + 1] & 3) << 4) | ((v[T33_DPC_W_MODE_COPY + 2] & 3) << 8) |
+	    (v[T33_DPC_W_MODE_COPY] & 3));
+	W(9, 0x2058, ((v[T33_DPC_W_MODE_COPY + 4] & 3) << 4) | (v[T33_DPC_W_MODE_COPY + 3] & 3));
+	W(18, 0x2094, ((v[T33_DPC_W_CTR_WORD + 1] & 0x1ff) << 0x10) | (v[T33_DPC_W_CTR_WORD] & 1));
+	W(19, 0x2098, ((v[T33_DPC_W_CTR_WORD + 4] & 3) << 8) | ((v[T33_DPC_W_CTR_WORD + 3] & 0xfff) << 0x10) |
+	    (v[T33_DPC_W_CTR_WORD + 2] & 1));
+	W(20, 0x209c, ((v[T33_DPC_W_CTR_WORD + 6] & 3) << 8) | ((v[T33_DPC_W_CTR_WORD + 9] & 0x3f) << 0x10) |
+	    (v[T33_DPC_W_CTR_WORD + 5] & 3));
+	W(22, 0x20a4, (v[T33_DPC_W_CTR_WORD + 10] & 0xff) | (v[T33_DPC_W_CTR_WORD + 13] << 0x18) |
+	    ((v[T33_DPC_W_CTR_WORD + 11] & 0xff) << 8) | ((v[T33_DPC_W_CTR_WORD + 12] & 0xff) << 0x10));
+	W(24, 0x20b4, ((v[T33_DPC_W_CTR_WORD + 15] & 0x3f) << 8) | ((v[T33_DPC_W_CTR_WORD + 16] & 0x3f) << 0x10) |
+	    (v[T33_DPC_W_CTR_WORD + 14] & 0x3f) | ((v[T33_DPC_W_CTR_WORD + 17] & 0x3f) << 0x18));
 	W(26, 0x20c4, v[0x47] & 7);
-	W(27, 0x20c8, ((v[0x9f] & 0x1ff) << 4) | ((v[0xa0] & 0x1ff) << 0x10) | (v[0x9e] & 1));
-	W(28, 0x20cc, ((v[0xa2] & 0x1ff) << 0xc) | (v[0xa1] & 0x1ff));
-	W(30, 0x20e0, ((v[0xa4] & 0x1ff) << 0xc) | (v[0xa3] & 0x1ff));
-	W(31, 0x20e4, ((v[0xa6] & 0x7ff) << 0xc) | ((v[0xa7] & 0x1f) << 0x18) | (v[0xa5] & 0xfff));
-	W(32, 0x20e8, ((v[0xa9] & 0xfff) << 8) | (v[0xa8] & 0x1f));
-	W(34, 0x2170, ((v[0x89] & 0x1ff) << 0x10) | (v[0x88] & 3));
+	W(27, 0x20c8, ((v[T33_DPC_W_CAC_WORD + 1] & 0x1ff) << 4) | ((v[T33_DPC_W_CAC_WORD + 2] & 0x1ff) << 0x10) |
+	    (v[T33_DPC_W_CAC_WORD] & 1));
+	W(28, 0x20cc, ((v[T33_DPC_W_CAC_WORD + 4] & 0x1ff) << 0xc) | (v[T33_DPC_W_CAC_WORD + 3] & 0x1ff));
+	W(30, 0x20e0, ((v[T33_DPC_W_CAC_WORD + 6] & 0x1ff) << 0xc) | (v[T33_DPC_W_CAC_WORD + 5] & 0x1ff));
+	W(31, 0x20e4, ((v[T33_DPC_W_CAC_WORD + 8] & 0x7ff) << 0xc) | ((v[T33_DPC_W_CAC_WORD + 9] & 0x1f) << 0x18) |
+	    (v[T33_DPC_W_CAC_WORD + 7] & 0xfff));
+	W(32, 0x20e8, ((v[T33_DPC_W_CAC_WORD + 11] & 0xfff) << 8) | (v[T33_DPC_W_CAC_WORD + 10] & 0x1f));
+	W(34, 0x2170, ((v[T33_DPC_W_LIMIT0_HI_COPY] & 0x1ff) << 0x10) | (v[T33_DPC_W_LIMIT0_COPY] & 3));
 	W(1, 0x2010, 1);
 #undef W
 	*refresh = o->dma_state(2) ? 2 : 1;

@@ -41,10 +41,80 @@ struct t33_tmoR_ops {
 	void (*irq_set)(u32 ch, u32 irq);			/* system_irq_func_set */
 };
 
-static inline u32 t33_tmoR_pair(const u32 *v, u32 lo, u32 hi, u32 m)
+static inline u32 t33_tmoR_pair(const u32 *st, u32 lo, u32 hi, u32 m)
 {
-	return ((v[hi / 4] & m) << 16) | (v[lo / 4] & m);
+	return ((st[hi / 4] & m) << 16) | (st[lo / 4] & m);
 }
+
+/*
+ * TMO init block sizes, section / mode word offsets and tmoInfo state
+ * byte offsets.  The grid words are filled by tmo size update; SEC and V
+ * are the section pointer and the V table buffer the init stores.
+ */
+#define T33_TMOR_KSEG0		0x80000000U	/* added for the V table DMA address */
+
+enum {
+	T33_TMOR_MOD = 8,		/* TMO module id */
+	T33_TMOR_SEC_OFF = 10140,	/* TMO bin section offset in tparamsP */
+	T33_TMOR_INIT_MODE = 904,	/* stIspInitPar mode word */
+	T33_TMOR_ST_BYTES = 10848,	/* tmoInfo state block */
+	T33_TMOR_V_BYTES = 6000,	/* V table buffer (1500 words) */
+	T33_TMOR_ST_ROWS = 0,		/* grid rows / columns / reciprocal / shift */
+	T33_TMOR_ST_COLS = 4,
+	T33_TMOR_ST_RECIP = 8,
+	T33_TMOR_ST_SHIFT = 12,
+	T33_TMOR_ST_ROWS_COPY = 1368,	/* copies of the four grid words */
+	T33_TMOR_ST_COLS_COPY = 1372,
+	T33_TMOR_ST_RECIP_COPY = 1376,
+	T33_TMOR_ST_SHIFT_COPY = 1380,
+	T33_TMOR_ST_SEC_PTR = 2732,	/* bin section pointer */
+	T33_TMOR_ST_EV = 10808,		/* EV word */
+	T33_TMOR_ST_EV_HI = 10812,	/* second EV word */
+	T33_TMOR_ST_BV_IN = 10816,	/* interpolation input on the BV path */
+	T33_TMOR_ST_V_PTR = 10832,	/* V table buffer pointer */
+	T33_TMOR_ST_V_DMA = 10836,	/* V table buffer physical address */
+	T33_TMOR_ST_FLAG = 10844,	/* byte flag: no 0x100 defaults when set */
+};
+
+/*
+ * tmoInfo register image words: func_tmo_ic_para_update copies the
+ * interpolated / parameter words into these state words, which the init
+ * then packs into the TMO list slot / register writes below.  Each name
+ * gives the slot the group feeds and the fields packed from it.
+ */
+enum {
+	T33_TMOR_ST_S5 = 1384,		/* slot 5: two 8-bit fields */
+	T33_TMOR_ST_S6 = 1392,		/* slot 6: two 8-bit fields */
+	T33_TMOR_ST_S7 = 1400,		/* slot 7: four 8-bit fields */
+	T33_TMOR_ST_S8 = 1416,		/* slot 8: two 13-bit fields */
+	T33_TMOR_ST_S9 = 1424,		/* slot 9: 7 / 7 / 8 / 8-bit fields */
+	T33_TMOR_ST_S10 = 1440,		/* slot 10: two 8-bit fields */
+	T33_TMOR_ST_S11 = 1448,		/* slot 11: two 16-bit fields */
+	T33_TMOR_ST_S12 = 1456,		/* slot 12: two 16-bit fields */
+	T33_TMOR_ST_S13 = 1464,		/* slot 13: two 12-bit fields */
+	T33_TMOR_ST_S14 = 1476,		/* slot 14: two 12-bit fields */
+	T33_TMOR_ST_S15 = 1484,		/* slot 15: one 12-bit field */
+	T33_TMOR_ST_S16 = 1472,		/* slot 16: one 2-bit field */
+	T33_TMOR_ST_S17 = 1488,		/* slot 17: one 2-bit field */
+	T33_TMOR_ST_S18 = 1492,		/* slot 18: two 12-bit fields */
+	T33_TMOR_ST_S19 = 1500,		/* slot 19: one 10-bit field */
+	T33_TMOR_ST_S20 = 1504,		/* slot 20: one 3-bit field */
+	T33_TMOR_ST_S22 = 1700,		/* slot 22: 1 / 1 / 1 / 12-bit fields */
+	T33_TMOR_ST_S24 = 2620,		/* slot 24: one 1-bit field */
+	T33_TMOR_ST_S25 = 2624,		/* slot 25: 12 / 12 / 4-bit fields */
+	T33_TMOR_ST_S26 = 2632,		/* slot 26: one 1-bit field */
+	T33_TMOR_ST_S28 = 2720,		/* slot 28: two 4-bit fields */
+	T33_TMOR_ST_S29 = 2728,		/* slot 29: one 1-bit field */
+	T33_TMOR_ST_S36 = 1508,		/* slots 36..47: 12 pairs of 11-bit fields */
+	T33_TMOR_ST_S48 = 1604,		/* slot 48: one 11-bit field */
+	T33_TMOR_ST_S50 = 1608,		/* slots 50..53: 4 pairs of 13-bit fields */
+	T33_TMOR_ST_S55 = 1640,		/* slots 55..58: 4 pairs of 9-bit fields (0x100 defaults) */
+	T33_TMOR_ST_S60 = 1672,		/* slot 60: four 4-bit fields */
+	T33_TMOR_ST_S61 = 1688,		/* slot 61: three 4-bit fields */
+	T33_TMOR_ST_S63 = 1716,		/* slots 63..74: 12 pairs of 12-bit fields */
+	T33_TMOR_ST_S75 = 1812,		/* slot 75: one 12-bit field */
+	T33_TMOR_ST_S77 = 2640,		/* slots 77..86: 10 pairs of 12-bit fields */
+};
 
 /* tisp_tmo_init: par the parameter block (words 920 / 924 = the EV start value) */
 static inline int t33_tmoR_init(const struct t33_tmoR_ops *o, u32 ch, const u8 *par, u8 **info,
@@ -60,122 +130,133 @@ static inline int t33_tmoR_init(const struct t33_tmoR_ops *o, u32 ch, const u8 *
 		{ 128, 374, 2 }, { 132, 396, 2 }, { 1256, 5488, 2 }, { 1260, 5510, 2 }, { 1268, 5533, 0 },
 		{ 1352, 5584, 0 }, { 1356, 5595, 0 }, { 1360, 5606, 0 }, { 1364, 5618, 2 },
 	};
-	u32 c = ch & 0xff, a3, x, mode;
-	unsigned int i, bv;
+	u32 c = ch & 0xff, a3, interp_x, mode;
+	unsigned int i, bv_sel;
 	const u8 *knots;
 	u8 *sec;
-	u32 *v;
+	u32 *st;
 
-#define W(off)	v[(off) / 4]
-#define T33_TMOR_WR(s, a, val)	o->reg_write(c, 8, *cfg ? (s) : (a), (val))
+#define W(off)	st[(off) / 4]
+#define T33_TMOR_WR(s, a, val)	o->reg_write(c, T33_TMOR_MOD, *cfg ? (s) : (a), (val))
 	*iadam = 10000;
 	*regnum = 1701;
-	if (o->module_register(c, 8) < 0)
+	if (o->module_register(c, T33_TMOR_MOD) < 0)
 		o->warn_register();
-	info[c] = (u8 *)o->kmalloc(10848, 208);
+	info[c] = (u8 *)o->kmalloc(T33_TMOR_ST_BYTES, 208);
 	if (!info[c])
 		o->warn_alloc();
-	v = (u32 *)info[c];
-	memset(v, 0, 10848);		/* (the vendor's further clears of parts of it change nothing) */
-	sec = tparams[c] + 10140;
-	W(2732) = (u32)(unsigned long)sec;
-	W(10808) = t33_le32(par + 924) << 22 | t33_le32(par + 920) >> 10;
-	W(10812) = t33_le32(par + 924) >> 10;
+	st = (u32 *)info[c];
+	memset(st, 0, T33_TMOR_ST_BYTES);	/* (the vendor's further clears of parts of it change nothing) */
+	sec = tparams[c] + T33_TMOR_SEC_OFF;
+	W(T33_TMOR_ST_SEC_PTR) = (u32)(unsigned long)sec;
+	W(T33_TMOR_ST_EV) = t33_le32(par + 924) << 22 | t33_le32(par + 920) >> 10;
+	W(T33_TMOR_ST_EV_HI) = t33_le32(par + 924) >> 10;
 	o->size_update(c);
-	W(1372) = W(4);
-	W(1380) = W(12);
-	W(1368) = W(0);
-	W(1376) = W(8);
-	a3 = ((W(4) << 8) & 0xffff) | ((W(8) & 0xfff) << 16) | (W(0) & 0xff);
+	W(T33_TMOR_ST_COLS_COPY) = W(T33_TMOR_ST_COLS);
+	W(T33_TMOR_ST_SHIFT_COPY) = W(T33_TMOR_ST_SHIFT);
+	W(T33_TMOR_ST_ROWS_COPY) = W(T33_TMOR_ST_ROWS);
+	W(T33_TMOR_ST_RECIP_COPY) = W(T33_TMOR_ST_RECIP);
+	a3 = ((W(T33_TMOR_ST_COLS) << 8) & 0xffff) | ((W(T33_TMOR_ST_RECIP) & 0xfff) << 16) |
+	     (W(T33_TMOR_ST_ROWS) & 0xff);
 	T33_TMOR_WR(3, 28704, a3);
-	T33_TMOR_WR(4, 28708, W(1380) & 0x1f);
+	T33_TMOR_WR(4, 28708, W(T33_TMOR_ST_SHIFT_COPY) & 0x1f);
 	T33_TMOR_WR(1, 28688, 0xffffffffU);
 	o->modechange(c);
 	o->bin_update(c);
 
 	/* EV (section byte 0x1660 clear) or BV interpolations of the 11-point tables */
-	sec = (u8 *)(unsigned long)W(2732);
+	sec = (u8 *)(unsigned long)W(T33_TMOR_ST_SEC_PTR);
 	if (!sec[5728]) {
-		bv = 0;
-		x = W(10808);
+		bv_sel = 0;
+		interp_x = W(T33_TMOR_ST_EV);
 		knots = sec + 5732;
 	} else {
-		bv = 1;
-		x = W(10816);
+		bv_sel = 1;
+		interp_x = W(T33_TMOR_ST_BV_IN);
 		knots = sec + 5640;
 	}
 	for (i = 0; i < ARRAY_SIZE(ip); i++)
-		W(ip[i].dst) = o->intp[bv][ip[i].kind](x, knots, sec + ip[i].src);
+		W(ip[i].dst) = o->intp[bv_sel][ip[i].kind](interp_x, knots, sec + ip[i].src);
 	o->lumcurve(c);
 	o->satcurve(c);
 	o->ic_para(c);
 
-	a3 = t33_tmoR_pair(v, 1384, 1388, 0x7f);
+	a3 = t33_tmoR_pair(st, T33_TMOR_ST_S5, T33_TMOR_ST_S5 + 4, 0x7f);
 	T33_TMOR_WR(5, 28712, a3);
-	a3 = t33_tmoR_pair(v, 1392, 1396, 0x7f);
+	a3 = t33_tmoR_pair(st, T33_TMOR_ST_S6, T33_TMOR_ST_S6 + 4, 0x7f);
 	T33_TMOR_WR(6, 28716, a3);
-	a3 = ((W(1404) << 8) & 0xffff) | ((W(1408) & 0x7f) << 16) | (W(1400) & 0xff) | ((W(1412) & 0x7f) << 24);
+	a3 = ((W(T33_TMOR_ST_S7 + 4) << 8) & 0xffff) | ((W(T33_TMOR_ST_S7 + 8) & 0x7f) << 16) |
+	     (W(T33_TMOR_ST_S7) & 0xff) | ((W(T33_TMOR_ST_S7 + 12) & 0x7f) << 24);
 	T33_TMOR_WR(7, 28720, a3);
-	a3 = t33_tmoR_pair(v, 1420, 1416, 0x1fff);
+	a3 = t33_tmoR_pair(st, T33_TMOR_ST_S8 + 4, T33_TMOR_ST_S8, 0x1fff);
 	T33_TMOR_WR(8, 28724, a3);
-	a3 = (W(1424) & 0x7f) | (W(1436) << 24) | ((W(1428) & 0x7f) << 8) | ((W(1432) & 0xff) << 16);
+	a3 = (W(T33_TMOR_ST_S9) & 0x7f) | (W(T33_TMOR_ST_S9 + 12) << 24) |
+	     ((W(T33_TMOR_ST_S9 + 4) & 0x7f) << 8) | ((W(T33_TMOR_ST_S9 + 8) & 0xff) << 16);
 	T33_TMOR_WR(9, 28728, a3);
-	a3 = (W(1440) & 0xff) | ((W(1444) << 8) & 0xffff);
+	a3 = (W(T33_TMOR_ST_S10) & 0xff) | ((W(T33_TMOR_ST_S10 + 4) << 8) & 0xffff);
 	T33_TMOR_WR(10, 28732, a3);
-	a3 = (W(1448) & 0xffff) | (W(1452) << 16);
+	a3 = (W(T33_TMOR_ST_S11) & 0xffff) | (W(T33_TMOR_ST_S11 + 4) << 16);
 	T33_TMOR_WR(11, 28736, a3);
-	a3 = (W(1456) & 0xffff) | (W(1460) << 16);
+	a3 = (W(T33_TMOR_ST_S12) & 0xffff) | (W(T33_TMOR_ST_S12 + 4) << 16);
 	T33_TMOR_WR(12, 28740, a3);
-	a3 = t33_tmoR_pair(v, 1464, 1468, 0xfff);
+	a3 = t33_tmoR_pair(st, T33_TMOR_ST_S13, T33_TMOR_ST_S13 + 4, 0xfff);
 	T33_TMOR_WR(13, 28744, a3);
-	a3 = ((W(1496) & 0xfff) << 12) | (W(1492) & 0xfff);
+	a3 = ((W(T33_TMOR_ST_S18 + 4) & 0xfff) << 12) | (W(T33_TMOR_ST_S18) & 0xfff);
 	T33_TMOR_WR(18, 28764, a3);
-	T33_TMOR_WR(19, 28768, W(1500) & 0x3ff);
+	T33_TMOR_WR(19, 28768, W(T33_TMOR_ST_S19) & 0x3ff);
 	for (i = 0; i < 12; i++)
-		T33_TMOR_WR(36 + i, 28776, t33_tmoR_pair(v, 1508 + 8 * i, 1512 + 8 * i, 0x7ff));
-	T33_TMOR_WR(48, 28776, W(1604) & 0x7ff);
-	a3 = (W(2624) & 0xfff) | (W(2636) << 28) | ((W(2628) & 0xfff) << 16);
+		T33_TMOR_WR(36 + i, 28776, t33_tmoR_pair(st, T33_TMOR_ST_S36 + 8 * i,
+							 T33_TMOR_ST_S36 + 4 + 8 * i, 0x7ff));
+	T33_TMOR_WR(48, 28776, W(T33_TMOR_ST_S48) & 0x7ff);
+	a3 = (W(T33_TMOR_ST_S25) & 0xfff) | (W(T33_TMOR_ST_S25 + 12) << 28) |
+	     ((W(T33_TMOR_ST_S25 + 4) & 0xfff) << 16);
 	T33_TMOR_WR(25, 28804, a3);
-	a3 = ((W(2724) << 4) & 0xff) | (W(2720) & 0xf);
+	a3 = ((W(T33_TMOR_ST_S28 + 4) << 4) & 0xff) | (W(T33_TMOR_ST_S28) & 0xf);
 	T33_TMOR_WR(28, 28816, a3);
-	T33_TMOR_WR(29, 28820, W(2728) & 1);
+	T33_TMOR_WR(29, 28820, W(T33_TMOR_ST_S29) & 1);
 	o->sys_write(28820, 1);
 	T33_TMOR_WR(1, 28688, 0xffffffffU);
 
-	if (!info[c][10844])
+	if (!info[c][T33_TMOR_ST_FLAG])
 		for (i = 0; i < 8; i++)
 			W(1640 + 4 * i) = 256;
-	T33_TMOR_WR(14, 28748, t33_tmoR_pair(v, 1476, 1480, 0xfff));
-	T33_TMOR_WR(15, 28752, W(1484) & 0xfff);
-	T33_TMOR_WR(16, 28756, W(1472) & 3);
-	T33_TMOR_WR(17, 28760, (W(1488) & 3) << 4);
-	T33_TMOR_WR(20, 28772, W(1504) & 7);
+	T33_TMOR_WR(14, 28748, t33_tmoR_pair(st, T33_TMOR_ST_S14, T33_TMOR_ST_S14 + 4, 0xfff));
+	T33_TMOR_WR(15, 28752, W(T33_TMOR_ST_S15) & 0xfff);
+	T33_TMOR_WR(16, 28756, W(T33_TMOR_ST_S16) & 3);
+	T33_TMOR_WR(17, 28760, (W(T33_TMOR_ST_S17) & 3) << 4);
+	T33_TMOR_WR(20, 28772, W(T33_TMOR_ST_S20) & 7);
 	for (i = 0; i < 4; i++)
-		T33_TMOR_WR(50 + i, 28780, t33_tmoR_pair(v, 1608 + 8 * i, 1612 + 8 * i, 0x1fff));
+		T33_TMOR_WR(50 + i, 28780, t33_tmoR_pair(st, T33_TMOR_ST_S50 + 8 * i,
+							  T33_TMOR_ST_S50 + 4 + 8 * i, 0x1fff));
 	for (i = 0; i < 4; i++)
-		T33_TMOR_WR(55 + i, 28784, t33_tmoR_pair(v, 1640 + 8 * i, 1644 + 8 * i, 0x1ff));
-	a3 = (W(1672) & 0xf) | ((W(1676) & 0xf) << 8) | ((W(1680) & 0xf) << 16) | ((W(1684) & 0xf) << 23);
+		T33_TMOR_WR(55 + i, 28784, t33_tmoR_pair(st, 1640 + 8 * i, 1644 + 8 * i, 0x1ff));
+	a3 = (W(T33_TMOR_ST_S60) & 0xf) | ((W(T33_TMOR_ST_S60 + 4) & 0xf) << 8) |
+	     ((W(T33_TMOR_ST_S60 + 8) & 0xf) << 16) | ((W(T33_TMOR_ST_S60 + 12) & 0xf) << 23);
 	T33_TMOR_WR(60, 28788, a3);
-	a3 = (W(1688) & 0xf) | ((W(1692) & 0xf) << 8) | ((W(1696) & 0xf) << 16);
+	a3 = (W(T33_TMOR_ST_S61) & 0xf) | ((W(T33_TMOR_ST_S61 + 4) & 0xf) << 8) |
+	     ((W(T33_TMOR_ST_S61 + 8) & 0xf) << 16);
 	T33_TMOR_WR(61, 28788, a3);
-	a3 = (W(1700) & 1) | ((W(1704) & 1) << 4) | ((W(1708) & 1) << 8) | ((W(1712) & 0xfff) << 12);
+	a3 = (W(T33_TMOR_ST_S22) & 1) | ((W(T33_TMOR_ST_S22 + 4) & 1) << 4) |
+	     ((W(T33_TMOR_ST_S22 + 8) & 1) << 8) | ((W(T33_TMOR_ST_S22 + 12) & 0xfff) << 12);
 	T33_TMOR_WR(22, 28792, a3);
-	T33_TMOR_WR(24, 28800, W(2620) & 1);
-	T33_TMOR_WR(26, 28808, W(2632) & 1);
+	T33_TMOR_WR(24, 28800, W(T33_TMOR_ST_S24) & 1);
+	T33_TMOR_WR(26, 28808, W(T33_TMOR_ST_S26) & 1);
 	for (i = 0; i < 10; i++)
-		T33_TMOR_WR(77 + i, 28812, t33_tmoR_pair(v, 2640 + 8 * i, 2644 + 8 * i, 0xfff));
+		T33_TMOR_WR(77 + i, 28812, t33_tmoR_pair(st, T33_TMOR_ST_S77 + 8 * i,
+							 T33_TMOR_ST_S77 + 4 + 8 * i, 0xfff));
 	for (i = 0; i < 12; i++)
-		T33_TMOR_WR(63 + i, 28796, t33_tmoR_pair(v, 1716 + 8 * i, 1720 + 8 * i, 0xfff));
-	T33_TMOR_WR(75, 28796, W(1812) & 0xfff);
+		T33_TMOR_WR(63 + i, 28796, t33_tmoR_pair(st, T33_TMOR_ST_S63 + 8 * i,
+							 T33_TMOR_ST_S63 + 4 + 8 * i, 0xfff));
+	T33_TMOR_WR(75, 28796, W(T33_TMOR_ST_S75) & 0xfff);
 	o->ramy(c);
 	T33_TMOR_WR(1, 28688, 0xffffffffU);
 	*refresh = 1;
 
 	/* the V table buffer and its DMA address */
-	W(10832) = (u32)(unsigned long)o->kmalloc(6000, 208);
-	W(10836) = W(10832) + 0x80000000U;
+	W(T33_TMOR_ST_V_PTR) = (u32)(unsigned long)o->kmalloc(T33_TMOR_V_BYTES, 208);
+	W(T33_TMOR_ST_V_DMA) = W(T33_TMOR_ST_V_PTR) + T33_TMOR_KSEG0;
 	o->ddrv_init(c);
-	mode = t33_le32(initpar + 904);
+	mode = t33_le32(initpar + T33_TMOR_INIT_MODE);
 	if (mode >= 3) {
 		o->vi23_ctrl(c);
 		o->vi23_refresh(c);

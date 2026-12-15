@@ -78,113 +78,174 @@ static const u8 t33_awb_mode_off[30] = {
 	128, 145, 94, 113, 144, 105, 98, 118, 130, 149, 142, 133, 99, 119, 93,
 };
 
-/* tisp_awb_init: sz = sensor info (u16 width at +12, height at +14) */
+/*
+ * tisp_awb_init block layout: the 24 byte awbInfo context, the allocation
+ * sizes, the T33 run state fields, the AWB section zone grid / long
+ * algorithm / gray world fields and the parameter block zone bytes.
+ */
+enum {
+	T33_I9_AWB_SZ_WIDTH = 12,	/* sensor info u16 width */
+	T33_I9_AWB_SZ_HEIGHT = 14,	/* sensor info u16 height */
+	T33_I9_AWB_CTX_BYTES = 24,
+	T33_I9_AWB_CTX_PAR = 0,		/* AWB section */
+	T33_I9_AWB_CTX_ST = 4,		/* run state */
+	T33_I9_AWB_CTX_AUX = 8,		/* 0x9a byte hardware parameter block */
+	T33_I9_AWB_CTX_MODE = 12,	/* 28 byte mode block */
+	T33_I9_AWB_CTX_HW = 16,		/* 4292 byte hardware history block */
+	T33_I9_AWB_CTX_DROPS = 20,	/* tag mismatch counter */
+	T33_I9_AWB_CTD_BYTES = 192,	/* ct_detect table */
+	T33_I9_AWB_AUX_BYTES = 154,	/* hardware parameter block (0x9a) */
+	T33_I9_AWB_ST_BYTES = 0x1345c,
+	T33_I9_AWB_MODE_BYTES = 28,
+	T33_I9_AWB_HW_BYTES = 4292,
+	T33_I9_AWB_PAR_OFF = 3400,	/* T33 IQ section 2 in tparamsP */
+	T33_I9_AWB_Y_START = 3184,	/* section u16 zone grid start y / x */
+	T33_I9_AWB_X_START = 3188,
+	T33_I9_AWB_Y_COUNT = 3186,	/* zone counts y / x */
+	T33_I9_AWB_X_COUNT = 3190,
+	T33_I9_AWB_ZONE_TABLE = 3192,	/* 30 zone halfwords, x first */
+	T33_I9_AWB_ZONE_HALF = 15,
+	T33_I9_AWB_ZONE_COUNT = 30,
+	T33_I9_AWB_LG_CNT_A = 8,	/* long algorithm change state words */
+	T33_I9_AWB_LG_CNT_B = 12,
+	T33_I9_AWB_LG_DIM_A = 3290,	/* long algorithm zone share divisors */
+	T33_I9_AWB_LG_DIM_B = 3292,
+	T33_I9_AWB_OUT_W = 28676,	/* scaled out / in weights */
+	T33_I9_AWB_IN_W = 28684,
+	T33_I9_AWB_SENSOR_W = 28690,	/* run state sensor size u16 */
+	T33_I9_AWB_SENSOR_H = 28692,
+	T33_I9_AWB_SEL_PARA = 28758,	/* awb_sel_para bytes: 0, 1 at init */
+	T33_I9_AWB_GW_TAB = 28764,	/* 514 u16 default gray world table */
+	T33_I9_AWB_GW_TAB_BYTES = 1028,
+	T33_I9_AWB_OFF_R = 29792,	/* selected gain offsets */
+	T33_I9_AWB_OFF_B = 29796,
+	T33_I9_AWB_LG_HAVE = 38056,	/* run state long algorithm flags */
+	T33_I9_AWB_LG_RESET = 38057,
+	T33_I9_AWB_UPDATE = 0x10438,
+	T33_I9_AWB_FRZ = 0x10439,
+	T33_I9_AWB_MODE = 0x1043a,
+	T33_I9_AWB_RING_R = 38068,	/* 15 gain history entries */
+	T33_I9_AWB_RING_B = 38128,
+	T33_I9_AWB_RING_CT = 38188,
+	T33_I9_AWB_RING_N = 15,
+	T33_I9_AWB_EV = 0x10430,
+	T33_I9_AWB_TGAIN = 0x10434,
+	T33_I9_AWB_MAN_CT = 0x1043c,
+	T33_I9_AWB_MAN_R = 0x10440,
+	T33_I9_AWB_MAN_B = 0x10442,
+	T33_I9_AWB_AVG = 0x10444,	/* 6 mean u16 values */
+	T33_I9_AWB_AVG_N = 6,
+	T33_I9_AWB_HIST = 0x10450,	/* 4 gain history u16 values */
+	T33_I9_AWB_HIST_N = 4,
+};
+
+/* tisp_awb_init: sz = sensor info, awb_info the per-channel awbInfo context */
 static inline int t33_awb_init_ctx(u32 ch_arg, const u8 *sz, u8 **awb_info, u8 **ct_detect, u8 **tparams,
 				   const u8 *lut, const u8 *riscv, u8 *awbg_refresh, u8 *awb_refresh,
 				   const struct t33_i9_ops *o)
 {
-	u32 ch = ch_arg & 0xff, w = t33_i9_le16(sz + 12), h = t33_i9_le16(sz + 14);
-	u32 t1, t2, a2, a3, t4, a1, k;
-	int zx, zy;
-	u8 *blk, *st, *par, *mode, *p;
+	u32 ch = ch_arg & 0xff, w = t33_i9_le16(sz + T33_I9_AWB_SZ_WIDTH), h = t33_i9_le16(sz + T33_I9_AWB_SZ_HEIGHT);
+	u32 x_start, y_start, a2, a3, t4, y_zone, k;
+	int x_span, y_span;
+	u8 *ctx, *st, *par, *mode, *buf;
 
 	o->hook(T33_I9_RCFG, ch, 29, 0, 0);
 	o->hook(T33_I9_RCFG, ch, 7, 0, 0);
 	*awbg_refresh = 0;
 	*awb_refresh = 0;
-	blk = o->kmalloc(24, 208);
-	awb_info[ch] = blk;
-	if (!blk)
+	ctx = o->kmalloc(T33_I9_AWB_CTX_BYTES, 208);
+	awb_info[ch] = ctx;
+	if (!ctx)
 		o->hook(T33_I9_ERR, 2, 0, 0, 0);
-	p = o->kmalloc(192, 208);
-	ct_detect[ch] = p;
-	o->fill(p, 0, 192);
-	mode = o->kmalloc(154, 208);
-	t33_i9_put32(blk + 8, T33_I9_ADDR(mode));
+	buf = o->kmalloc(T33_I9_AWB_CTD_BYTES, 208);
+	ct_detect[ch] = buf;
+	o->fill(buf, 0, T33_I9_AWB_CTD_BYTES);
+	mode = o->kmalloc(T33_I9_AWB_AUX_BYTES, 208);
+	t33_i9_put32(ctx + T33_I9_AWB_CTX_AUX, T33_I9_ADDR(mode));
 	if (!mode)
 		o->hook(T33_I9_ERR, 2, 0, 0, 0);
-	t33_i9_put32(blk + 20, 0);
-	st = o->kmalloc(0x1345c, 208);
-	t33_i9_put32(blk + 4, T33_I9_ADDR(st));
-	o->fill(st, 0, 0x1345c);
+	t33_i9_put32(ctx + T33_I9_AWB_CTX_DROPS, 0);
+	st = o->kmalloc(T33_I9_AWB_ST_BYTES, 208);
+	t33_i9_put32(ctx + T33_I9_AWB_CTX_ST, T33_I9_ADDR(st));
+	o->fill(st, 0, T33_I9_AWB_ST_BYTES);
 	if (!mode)
 		o->hook(T33_I9_ERR, 2, 0, 0, 0);
-	st[0x1043a] = 0;
-	t33_i9_put16(st + 28690, w);
-	t33_i9_put16(st + 28692, h);
+	st[T33_I9_AWB_MODE] = 0;
+	t33_i9_put16(st + T33_I9_AWB_SENSOR_W, w);
+	t33_i9_put16(st + T33_I9_AWB_SENSOR_H, h);
 	o->hook(T33_I9_AWB_MALLOC_INFO, ch, 0, 0, 0);
-	par = tparams[ch] + 3400;
-	t33_i9_put32(blk, T33_I9_ADDR(par));
-	t33_i9_put32(st + 28676, 512);
-	t33_i9_put32(st + 28684, 512);
-	t33_i9_put16(st + 28690, w);
-	t33_i9_put16(st + 28692, h);
-	st[28758] = 0;
-	st[28759] = 1;
-	o->copy(st + 28764, lut, 1028);
+	par = tparams[ch] + T33_I9_AWB_PAR_OFF;
+	t33_i9_put32(ctx + T33_I9_AWB_CTX_PAR, T33_I9_ADDR(par));
+	t33_i9_put32(st + T33_I9_AWB_OUT_W, 512);
+	t33_i9_put32(st + T33_I9_AWB_IN_W, 512);
+	t33_i9_put16(st + T33_I9_AWB_SENSOR_W, w);
+	t33_i9_put16(st + T33_I9_AWB_SENSOR_H, h);
+	st[T33_I9_AWB_SEL_PARA] = 0;
+	st[T33_I9_AWB_SEL_PARA + 1] = 1;
+	o->copy(st + T33_I9_AWB_GW_TAB, lut, T33_I9_AWB_GW_TAB_BYTES);
 	t33_i9_put32(st + 29792, 1024);
-	t33_i9_put32(st + 29796, 1024);
-	for (k = 0; k < 15; k++) {
-		t33_i9_put32(st + 38068 + 4 * k, 1024);
-		t33_i9_put32(st + 38128 + 4 * k, 1024);
-		t33_i9_put32(st + 38188 + 4 * k, 5000);
+	t33_i9_put32(st + T33_I9_AWB_OFF_B, 1024);
+	for (k = 0; k < T33_I9_AWB_RING_N; k++) {
+		t33_i9_put32(st + T33_I9_AWB_RING_R + 4 * k, 1024);
+		t33_i9_put32(st + T33_I9_AWB_RING_B + 4 * k, 1024);
+		t33_i9_put32(st + T33_I9_AWB_RING_CT + 4 * k, 5000);
 	}
-	t33_i9_put32(st + 0x10430, 400);
-	t33_i9_put32(st + 0x10434, 1024);
-	t33_i9_put32(st + 0x1043c, 5000);
-	t33_i9_put16(st + 0x10440, 256);
-	t33_i9_put16(st + 0x10442, 256);
-	for (k = 0; k < 6; k++)
-		t33_i9_put16(st + 0x10444 + 2 * k, 256);
-	for (k = 0; k < 4; k++)
-		t33_i9_put16(st + 0x10450 + 2 * k, 256);
-	p = o->kmalloc(28, 208);
-	t33_i9_put32(blk + 12, T33_I9_ADDR(p));
-	o->fill(p, 0, 28);
-	p = o->kmalloc(4292, 208);
-	t33_i9_put32(blk + 16, T33_I9_ADDR(p));
-	o->fill(p, 0, 4292);
-	st[0x10439] = 0;
-	o->hook(T33_I9_AWB_PARAMS, ch, T33_I9_ADDR(tparams[ch] + 3400), 0, 0);
+	t33_i9_put32(st + T33_I9_AWB_EV, 400);
+	t33_i9_put32(st + T33_I9_AWB_TGAIN, 1024);
+	t33_i9_put32(st + T33_I9_AWB_MAN_CT, 5000);
+	t33_i9_put16(st + T33_I9_AWB_MAN_R, 256);
+	t33_i9_put16(st + T33_I9_AWB_MAN_B, 256);
+	for (k = 0; k < T33_I9_AWB_AVG_N; k++)
+		t33_i9_put16(st + T33_I9_AWB_AVG + 2 * k, 256);
+	for (k = 0; k < T33_I9_AWB_HIST_N; k++)
+		t33_i9_put16(st + T33_I9_AWB_HIST + 2 * k, 256);
+	buf = o->kmalloc(T33_I9_AWB_MODE_BYTES, 208);
+	t33_i9_put32(ctx + T33_I9_AWB_CTX_MODE, T33_I9_ADDR(buf));
+	o->fill(buf, 0, T33_I9_AWB_MODE_BYTES);
+	buf = o->kmalloc(T33_I9_AWB_HW_BYTES, 208);
+	t33_i9_put32(ctx + T33_I9_AWB_CTX_HW, T33_I9_ADDR(buf));
+	o->fill(buf, 0, T33_I9_AWB_HW_BYTES);
+	st[T33_I9_AWB_FRZ] = 0;
+	o->hook(T33_I9_AWB_PARAMS, ch, T33_I9_ADDR(tparams[ch] + T33_I9_AWB_PAR_OFF), 0, 0);
 	o->hook(T33_I9_AWB_SHOW, ch, 0, 0, 0);
 	o->hook(T33_I9_EVENT, ch, 12, 0, 0);
 
 	/* zone sizes: raise the zone divisors until a zone is below 127 */
-	t2 = t33_i9_le16(par + 3188);
-	t1 = t33_i9_le16(par + 3184);
-	a2 = t33_i9_le16(par + 3186);
-	a3 = t33_i9_le16(par + 3190);
-	zx = (int)(t33_i9_le16(st + 28690) - t2 + 1) / 2;
+	x_start = t33_i9_le16(par + T33_I9_AWB_X_START);
+	y_start = t33_i9_le16(par + T33_I9_AWB_Y_START);
+	a2 = t33_i9_le16(par + T33_I9_AWB_Y_COUNT);
+	a3 = t33_i9_le16(par + T33_I9_AWB_X_COUNT);
+	x_span = (int)(t33_i9_le16(st + T33_I9_AWB_SENSOR_W) - x_start + 1) / 2;
 	for (;;) {
-		t4 = (u32)t33_i9_sdiv(zx, (int)a3) & 0xffff;
+		t4 = (u32)t33_i9_sdiv(x_span, (int)a3) & 0xffff;
 		if (t4 < 127)
 			break;
 		a3 = (a3 + 1) & 0xffff;
 	}
-	zy = (int)(t33_i9_le16(st + 28692) - t1 + 1) / 2;
+	y_span = (int)(t33_i9_le16(st + T33_I9_AWB_SENSOR_H) - y_start + 1) / 2;
 	for (;;) {
-		a1 = (u32)t33_i9_sdiv(zy, (int)a2) & 0xffff;
-		if (a1 < 127)
+		y_zone = (u32)t33_i9_sdiv(y_span, (int)a2) & 0xffff;
+		if (y_zone < 127)
 			break;
 		a2 = (a2 + 1) & 0xffff;
 	}
 	t33_i9_put16(par + 3186, a2);
-	t33_i9_put16(par + 3190, a3);
+	t33_i9_put16(par + T33_I9_AWB_X_COUNT, a3);
 	if (!st[38057] && !st[0x10438]) {
-		t33_i9_put32(par + 8, 1);
-		t33_i9_put32(par + 12, 0);
+		t33_i9_put32(par + T33_I9_AWB_LG_CNT_A, 1);
+		t33_i9_put32(par + T33_I9_AWB_LG_CNT_B, 0);
 	}
-	st[38057] = 0;
-	for (k = 0; k < 15; k++)
-		t33_i9_put16(par + 3192 + 2 * k, t4);
+	st[T33_I9_AWB_LG_RESET] = 0;
+	for (k = 0; k < T33_I9_AWB_ZONE_HALF; k++)
+		t33_i9_put16(par + T33_I9_AWB_ZONE_TABLE + 2 * k, t4);
 	for (k = 15; k < 30; k++)
-		t33_i9_put16(par + 3192 + 2 * k, a1);
+		t33_i9_put16(par + T33_I9_AWB_ZONE_TABLE + 2 * k, y_zone);
 	t33_i9_put16(par + 3290, t4);
-	t33_i9_put16(par + 3292, a1);
-	t33_i9_put16(mode + 24, t2);
-	t33_i9_put16(mode + 12, t1);
-	for (k = 0; k < 30; k++)
-		mode[t33_awb_mode_off[k]] = (u8)t33_i9_le16(par + 3192 + 2 * k);
+	t33_i9_put16(par + T33_I9_AWB_LG_DIM_B, y_zone);
+	t33_i9_put16(mode + 24, x_start);
+	t33_i9_put16(mode + 12, y_start);
+	for (k = 0; k < T33_I9_AWB_ZONE_COUNT; k++)
+		mode[t33_awb_mode_off[k]] = (u8)t33_i9_le16(par + T33_I9_AWB_ZONE_TABLE + 2 * k);
 	mode[117] = (u8)a3;
 	mode[140] = (u8)a2;
 	if (riscv[ch] == 1)
@@ -198,12 +259,61 @@ static inline int t33_awb_init_ctx(u32 ch_arg, const u8 *sz, u8 **awb_info, u8 *
 	return 0;
 }
 
-/* tisp_defog_init: sz = sensor info (u16 width at +12, height at +14, words at +920 / +924) */
+/*
+ * tisp_defog_init block layout: sensor info (u16 width / height and the EV
+ * words), the 56 byte info block, the 3948 byte parameter block, the 220 byte
+ * register block and the IQ section 14 fields and grids.
+ */
+enum {
+	T33_I9_SZ_WIDTH = 12,		/* sensor info u16 width */
+	T33_I9_SZ_HEIGHT = 14,		/* sensor info u16 height */
+	T33_I9_SZ_EV_LO = 920,		/* sensor info EV low word */
+	T33_I9_SZ_EV_HI = 924,		/* sensor info EV high word */
+	T33_I9_DEFOG_INFO_BYTES = 56,
+	T33_I9_DEFOG_DMA_BYTES = 8192,
+	T33_I9_DEFOG_PAR_BYTES = 3948,
+	T33_I9_DEFOG_P2_BYTES = 220,
+	T33_I9_DEFOG_PAR_OFF = 23496,	/* T33 IQ section 14 offset in tparamsP */
+	T33_I9_DEFOG_INFO_NBUF = 0,	/* 4 statistics DMA areas */
+	T33_I9_DEFOG_INFO_BUF = 4,	/* DMA buffer virtual address */
+	T33_I9_DEFOG_INFO_PHYS = 8,	/* DMA buffer physical address */
+	T33_I9_DEFOG_INFO_SEC = 12,	/* IQ section pointer */
+	T33_I9_DEFOG_INFO_PAR = 16,	/* parameter block */
+	T33_I9_DEFOG_INFO_P2 = 20,	/* register block */
+	T33_I9_DEFOG_INFO_EV = 24,	/* EV word */
+	T33_I9_DEFOG_INFO_HEIGHT = 32,
+	T33_I9_DEFOG_INFO_WIDTH = 36,
+	T33_I9_DEFOG_INFO_MODE = 40,
+	T33_I9_DEFOG_INFO_IRQ = 44,
+	T33_I9_DEFOG_INFO_GAIN = 48,	/* section zoom byte */
+	T33_I9_DEFOG_PAR_INV_GRID = 2160,	/* grid reciprocals: padded grid */
+	T33_I9_DEFOG_PAR_INV_COLS = 2164,	/* columns x padded rows */
+	T33_I9_DEFOG_PAR_INV_ROWS = 2168,	/* rows x padded columns */
+	T33_I9_DEFOG_PAR_INV_CELLS = 2172,	/* rows x columns */
+	T33_I9_DEFOG_PAR_REM_H = 2455,	/* grid remainder rows / columns, class */
+	T33_I9_DEFOG_PAR_REM_W = 2456,
+	T33_I9_DEFOG_PAR_CLASS = 2457,
+	T33_I9_DEFOG_PAR_STR0 = 2458,	/* 3 x 180 byte strength grids */
+	T33_I9_DEFOG_PAR_STR1 = 2638,
+	T33_I9_DEFOG_PAR_STR2 = 2818,
+	T33_I9_DEFOG_PAR_TRANS = 2998,	/* 180 byte transmission grid */
+	T33_I9_DEFOG_GRID_BYTES = 180,
+	T33_I9_DEFOG_SEC_EV = 4,
+	T33_I9_DEFOG_SEC_TBL = 8,
+	T33_I9_DEFOG_SEC_WIDTH = 190,	/* section u16 size the weights were made for */
+	T33_I9_DEFOG_SEC_HEIGHT = 192,
+	T33_I9_DEFOG_SEC_INTERP0 = 614,	/* first of the five interpolation maps */
+	T33_I9_DEFOG_SEC_ZOOM = 433,	/* gain / zoom byte */
+	T33_I9_DEFOG_SEC_DESCENDING = 594,	/* descending EV flag */
+};
+
+/* tisp_defog_init: sz = sensor info, max_size / weight / dinfo / tparams the per-channel blocks */
 static inline int t33_defog_init_ctx(u32 ch, const u8 *sz, u32 *max_size, u8 **weight, u8 **dinfo, u8 **tparams,
 				     const u8 *cfg_mode, u8 *refresh, const struct t33_i9_ops *o)
 {
-	u32 h = t33_i9_le16(sz + 14), w = t33_i9_le16(sz + 12), ch8 = ch & 0xff;
-	u32 R, C, rh, rw, N, szc, t3, a3, t6, a0, hw, b4, a3v;
+	u32 h = t33_i9_le16(sz + T33_I9_SZ_HEIGHT), w = t33_i9_le16(sz + T33_I9_SZ_WIDTH), ch8 = ch & 0xff;
+	u32 rows, cols, rh, rw, N, size_class, recip_grid, recip_col_span, recip_row_span, recip_cells, hw, grid_pack,
+	    a3v;
 	u8 *info, *buf, *g, *par;
 	u32 m;
 
@@ -213,11 +323,11 @@ static inline int t33_defog_init_ctx(u32 ch, const u8 *sz, u32 *max_size, u8 **w
 		o->hook(T33_I9_ERR, 2, 0, 0, 0);
 	o->fill(weight[ch], 0, max_size[ch]);
 	o->hook(T33_I9_RCFG, ch8, 12, 0, 0);
-	info = o->kmalloc(56, 208);
+	info = o->kmalloc(T33_I9_DEFOG_INFO_BYTES, 208);
 	dinfo[ch] = info;
 	if (!info)
 		o->hook(T33_I9_ERR, 2, 0, 0, 0);
-	buf = o->kmalloc(8192, 208);
+	buf = o->kmalloc(T33_I9_DEFOG_DMA_BYTES, 208);
 	if (!buf)
 		return -1;
 	m = *cfg_mode;
@@ -227,83 +337,84 @@ static inline int t33_defog_init_ctx(u32 ch, const u8 *sz, u32 *max_size, u8 **w
 	o->hook(T33_I9_REGW, ch, 12, m ? 13 : 0xa218, hw + 0x1000);
 	o->hook(T33_I9_REGW, ch, 12, m ? 14 : 0xa21c, hw + 0x1800);
 	o->hook(T33_I9_REGW, ch, 12, m ? 10 : 0xa20c, 3);
-	par = tparams[ch] + 23496;
-	t33_i9_put32(info + 4, T33_I9_ADDR(buf));
-	t33_i9_put32(info + 8, hw);
-	t33_i9_put32(info, 4);
-	t33_i9_put32(info + 12, T33_I9_ADDR(par));
-	t33_i9_put32(info + 24, t33_le32(sz + 924) << 22 | t33_le32(sz + 920) >> 10);
-	g = o->kmalloc(3948, 208);
-	t33_i9_put32(info + 16, T33_I9_ADDR(g));
-	o->fill(g, 0, 3948);
-	buf = o->kmalloc(220, 208);
-	t33_i9_put32(info + 20, T33_I9_ADDR(buf));
-	o->fill(buf, 0, 220);
-	t33_i9_put32(info + 44, 0);
-	t33_i9_put32(info + 32, h);
-	t33_i9_put32(info + 36, w);
-	t33_i9_put32(info + 40, 0);
+	par = tparams[ch] + T33_I9_DEFOG_PAR_OFF;
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_BUF, T33_I9_ADDR(buf));
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_PHYS, hw);
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_NBUF, 4);
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_SEC, T33_I9_ADDR(par));
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_EV, t33_le32(sz + T33_I9_SZ_EV_HI) << 22 | t33_le32(sz + T33_I9_SZ_EV_LO) >> 10);
+	g = o->kmalloc(T33_I9_DEFOG_PAR_BYTES, 208);
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_PAR, T33_I9_ADDR(g));
+	o->fill(g, 0, T33_I9_DEFOG_PAR_BYTES);
+	buf = o->kmalloc(T33_I9_DEFOG_P2_BYTES, 208);
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_P2, T33_I9_ADDR(buf));
+	o->fill(buf, 0, T33_I9_DEFOG_P2_BYTES);
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_IRQ, 0);
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_HEIGHT, h);
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_WIDTH, w);
+	t33_i9_put32(info + T33_I9_DEFOG_INFO_MODE, 0);
 
 	if (h == 1080 && w == 1920) {
-		a0 = 0x2dcc2;
-		t6 = a0 - 3474;
-		a3 = a0 - 3411;
-		t3 = a0 - 6821;
-		szc = 1;
+		recip_cells = 0x2dcc2;
+		recip_row_span = recip_cells - 3474;
+		recip_col_span = recip_cells - 3411;
+		recip_grid = recip_cells - 6821;
+		size_class = 1;
 		rw = 6;
 		rh = 0;
-		C = 106;
-		R = 108;
+		cols = 106;
+		rows = 108;
 	} else {
-		u32 a1b, t5;
+		u32 row_span, cells;
 
-		R = ((h >> 1) / 10) * 2;
+		rows = ((h >> 1) / 10) * 2;
 		rh = (h >> 1) % 10;
-		C = ((w >> 1) / 18) * 2;
+		cols = ((w >> 1) / 18) * 2;
 		rw = (w >> 1) % 18;
-		N = (R + 2) * (C + 2);
-		t3 = t33_i9_udiv((N >> 1) + 0x80000000U, N);
-		a3v = C * (R + 2);
-		a3 = t33_i9_udiv((a3v >> 1) + 0x80000000U, a3v);
-		a1b = R * (C + 2);
-		t6 = t33_i9_udiv((a1b >> 1) + 0x80000000U, a1b);
-		t5 = R * C;
-		a0 = t33_i9_udiv((t5 >> 1) + 0x80000000U, t5);
-		szc = (int)N < 8193 ? 0 : (int)N < 16385 ? 1 : N < 0x8001 ? 2 : 3;
+		N = (rows + 2) * (cols + 2);
+		recip_grid = t33_i9_udiv((N >> 1) + 0x80000000U, N);
+		a3v = cols * (rows + 2);
+		recip_col_span = t33_i9_udiv((a3v >> 1) + 0x80000000U, a3v);
+		row_span = rows * (cols + 2);
+		recip_row_span = t33_i9_udiv((row_span >> 1) + 0x80000000U, row_span);
+		cells = rows * cols;
+		recip_cells = t33_i9_udiv((cells >> 1) + 0x80000000U, cells);
+		size_class = (int)N < 8193 ? 0 : (int)N < 16385 ? 1 : N < 0x8001 ? 2 : 3;
 	}
-	t33_i9_put32(g + 2160, t3);
-	t33_i9_put32(g + 2164, a3);
-	t33_i9_put32(g + 2168, t6);
-	t33_i9_put32(g + 2172, a0);
+	t33_i9_put32(g + T33_I9_DEFOG_PAR_INV_GRID, recip_grid);
+	t33_i9_put32(g + T33_I9_DEFOG_PAR_INV_COLS, recip_col_span);
+	t33_i9_put32(g + T33_I9_DEFOG_PAR_INV_ROWS, recip_row_span);
+	t33_i9_put32(g + T33_I9_DEFOG_PAR_INV_CELLS, recip_cells);
 	g[2455] = (u8)rh;
-	g[2456] = (u8)rw;
-	g[2457] = (u8)szc;
-	b4 = ((R & 0xff) << 16) | (C & 0xff);
-	o->hook(T33_I9_REGW, ch, 12, m ? 3 : 0xa040, b4);
+	g[T33_I9_DEFOG_PAR_REM_W] = (u8)rw;
+	g[T33_I9_DEFOG_PAR_CLASS] = (u8)size_class;
+	grid_pack = ((rows & 0xff) << 16) | (cols & 0xff);
+	o->hook(T33_I9_REGW, ch, 12, m ? 3 : 0xa040, grid_pack);
 	o->hook(T33_I9_REGW, ch, 12, m ? 4 : 0xa044, rh << 16 | rw);
 	o->hook(T33_I9_REGW, ch, 12, m ? 6 : 0xa04c, 0);
 	o->hook(T33_I9_REGW, ch, 12, m ? 8 : 0xa204, 0);
-	o->hook(T33_I9_REGW, ch, 12, m ? 9 : 0xa208, szc);
+	o->hook(T33_I9_REGW, ch, 12, m ? 9 : 0xa208, size_class);
 	o->hook(T33_I9_REGW, ch, 12, m ? 10 : 0xa20c, 2);
 	o->hook(T33_I9_REGW, ch, 12, m ? 1 : 0xa010, 3);
 
-	a3v = par[433];
-	info[48] = (u8)a3v;
-	if (a3v != 128 || w != t33_i9_le16(par + 190) || h != t33_i9_le16(par + 192)) {
+	a3v = par[T33_I9_DEFOG_SEC_ZOOM];
+	info[T33_I9_DEFOG_INFO_GAIN] = (u8)a3v;
+	if (a3v != 128 || w != t33_i9_le16(par + T33_I9_DEFOG_SEC_WIDTH) || h != t33_i9_le16(par + T33_I9_DEFOG_SEC_HEIGHT)) {
 		o->hook(T33_I9_CNT_WEIGHT, ch8, h, w, a3v);
 		t33_i9_put16(par + 190, w);
-		t33_i9_put16(par + 192, h);
+		t33_i9_put16(par + T33_I9_DEFOG_SEC_HEIGHT, h);
 	}
 	o->hook(T33_I9_PARA1, ch, 0, 0, 0);
 	if (!par[594])
-		t33_i9_put32(par + 4, t33_le32(info + 24));
-	o->hook(T33_I9_INTERP_K, ch8, t33_le32(par + 4), T33_I9_ADDR(par + 8), T33_I9_ADDR(par + 614));
+		t33_i9_put32(par + T33_I9_DEFOG_SEC_EV, t33_le32(info + T33_I9_DEFOG_INFO_EV));
+	o->hook(T33_I9_INTERP_K, ch8, t33_le32(par + T33_I9_DEFOG_SEC_EV),
+		T33_I9_ADDR(par + T33_I9_DEFOG_SEC_TBL), T33_I9_ADDR(par + T33_I9_DEFOG_SEC_INTERP0));
 	o->hook(T33_I9_PARA2_UPD, ch, 0, 0, 0);
 	o->hook(T33_I9_PARA2_WR, ch, 0, 0, 0);
-	o->fill(g + 2458, 128, 180);
-	o->fill(g + 2638, 128, 180);
-	o->fill(g + 2818, 128, 180);
-	o->fill(g + 2998, 0, 180);
+	o->fill(g + T33_I9_DEFOG_PAR_STR0, 128, T33_I9_DEFOG_GRID_BYTES);
+	o->fill(g + T33_I9_DEFOG_PAR_STR1, 128, T33_I9_DEFOG_GRID_BYTES);
+	o->fill(g + T33_I9_DEFOG_PAR_STR2, 128, T33_I9_DEFOG_GRID_BYTES);
+	o->fill(g + T33_I9_DEFOG_PAR_TRANS, 0, T33_I9_DEFOG_GRID_BYTES);
 	o->hook(T33_I9_PARA3, ch, 0, 0, 0);
 	*refresh = 1;
 	o->hook(T33_I9_IRQ, ch8, 10, 0, 0);

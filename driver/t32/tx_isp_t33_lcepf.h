@@ -506,6 +506,23 @@ clip_2:
 }
 
 /*
+ * lceInfo parameter words and section bytes the soft process reads.
+ * The clip limit words 0x10 / 0x11 stay literal because the first clip line
+ * is pinned verbatim by the frame mutation list of tests/t33_lcepf_host.sh.
+ */
+#define T33_LCEPF_P_REM_ROWS    4       /* remainder rows of the statistics grid */
+#define T33_LCEPF_P_REM_COLS    5       /* remainder columns of the grid */
+#define T33_LCEPF_P_CONV_GAIN   0x78    /* temporal convergence gain */
+#define T33_LCEPF_P_CONV_LO     0x79    /* minimum convergence step */
+#define T33_LCEPF_P_CONV_HI     0x7a    /* maximum convergence step */
+#define T33_LCEPF_P_ZRECIP      0x146   /* four zone-sum reciprocals (grid remainder cases) */
+#define T33_LCEPF_P_ADJ_UP      (0x64 / 4)      /* 32 histogram adjust weights, upward */
+#define T33_LCEPF_P_ADJ_DN      (0xe4 / 4)      /* 32 histogram adjust weights, downward */
+#define T33_LCEPF_SEC_CLIP2     0xc5    /* 1: second histogram clip active */
+#define T33_LCEPF_SEC_SHOW_ROW  0x3d6   /* debug zone row */
+#define T33_LCEPF_SEC_SHOW_COL  0x3d7   /* debug zone column */
+
+/*
  * Tisp_lce_soft on the soft_process copies: per zone thres_search, the
  * strength from the zone sum (rounded Q24 with the cell reciprocal),
  * hist_method, the 32 point cdf (Q7 of the running sum, before the bin),
@@ -515,43 +532,47 @@ clip_2:
 static inline void t33_lcepf_soft(struct t33_lce_pf *c, const u8 *s, u32 upd)
 {
 	static const u16 thr[3] = { 0x2000, 0x4000, 0x6000 };
-	u32 rh = c->p[4], rw = c->p[5], g = c->p[0x78], lo = c->p[0x79] & 0xff, hi = c->p[0x7a] & 0xff;
-	u32 srow = s[0x3d6], scol = s[0x3d7], row, col, i;
+	u32 rem_rows = c->p[T33_LCEPF_P_REM_ROWS], rem_cols = c->p[T33_LCEPF_P_REM_COLS];
+	u32 conv_gain = c->p[T33_LCEPF_P_CONV_GAIN], step_lo = c->p[T33_LCEPF_P_CONV_LO] & 0xff,
+	    step_hi = c->p[T33_LCEPF_P_CONV_HI] & 0xff;
+	u32 show_row = s[T33_LCEPF_SEC_SHOW_ROW], show_col = s[T33_LCEPF_SEC_SHOW_COL], row, col, i;
 	u16 clip[2];
-	u8 par[3] = { 0, 0, 0 }, a[32];
+	u8 thr_pos[3] = { 0, 0, 0 }, a[32];
 
 	clip[0] = (u16)(c->p[0x10] << 10);
 	clip[1] = (u16)(c->p[0x11] << 10);
 	upd &= 0xff;
 	for (row = 0; row < T33_LCEPF_ROWS; row++) {
-		u32 t = rh < row ? 0 : 2;
+		u32 row_sel = rem_rows < row ? 0 : 2;
 
 		for (col = 0; col < T33_LCEPF_COLS; col++) {
-			u32 z = row * T33_LCEPF_COLS + col, v, cum = 0;
-			u16 *h = &c->w_hist[z * 32];
-			u16 *spill = z + 1 < T33_LCEPF_ZONES ? h + 32 : (u16 *)c->w_zsum;
-			int show = srow == row && scol == col;
+			u32 z = row * T33_LCEPF_COLS + col, zone_scaled, cum = 0;
+			u16 *zone_hist = &c->w_hist[z * 32];
+			u16 *spill = z + 1 < T33_LCEPF_ZONES ? zone_hist + 32 : (u16 *)c->w_zsum;
+			int show = show_row == row && show_col == col;
 
-			t32_lce_thres_search(h, thr, par);
+			t32_lce_thres_search(zone_hist, thr, thr_pos);
 			if (show)
-				memcpy(c->show_h0, h, 0x40);
-			v = c->p[0x146 + (rw < col ? t : t + 1)] * c->w_zsum[z];
-			t33_lcepf_hist_method(h, spill, clip, par, ((v >> 24) + ((v >> 23) & 1)) & 0xff,
-					      s[0xc5] == 1);
+				memcpy(c->show_h0, zone_hist, 0x40);
+			zone_scaled = c->p[T33_LCEPF_P_ZRECIP + (rem_cols < col ? row_sel : row_sel + 1)] *
+				      c->w_zsum[z];
+			t33_lcepf_hist_method(zone_hist, spill, clip, thr_pos,
+					      ((zone_scaled >> 24) + ((zone_scaled >> 23) & 1)) & 0xff,
+					      s[T33_LCEPF_SEC_CLIP2] == 1);
 			if (show)
-				memcpy(c->show_h1, h, 0x40);
+				memcpy(c->show_h1, zone_hist, 0x40);
 			for (i = 0; i < 32; i++) {
 				if (cum >> 15)
 					cum = 0x7fff;
 				a[i] = (u8)(cum >> 7);
-				cum += h[i];
+				cum += zone_hist[i];
 			}
 			if (show)
 				for (i = 0; i < 16; i++)
 					c->show_cdf[i] = a[2 * i];
-			t33_lcepf_hist_adjust(a, &c->p[0x64 / 4], &c->p[0xe4 / 4]);
+			t33_lcepf_hist_adjust(a, &c->p[T33_LCEPF_P_ADJ_UP], &c->p[T33_LCEPF_P_ADJ_DN]);
 			if (upd != 4)
-				t33_lcepf_converge(g, lo, hi, &c->cur32[z * 32], a);
+				t33_lcepf_converge(conv_gain, step_lo, step_hi, &c->cur32[z * 32], a);
 			memcpy(&c->cur32[z * 32], a, 32);
 			if (show)
 				for (i = 0; i < 16; i++)

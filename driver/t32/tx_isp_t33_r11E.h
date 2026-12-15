@@ -47,13 +47,38 @@ static inline void t33_r11e_w16(u8 *p, u32 v)
 }
 
 /*
- * tisp_set_scaler_level_control_set (tisp_set_scaler_level_control tail-calls it): buf = { u8 set (0..2), ..,
- * u32 mode at +4, u8 level at +8 }; msca_info[ch] points at the MSCA info whose word 0 is the block pointer.
+ * MSCA parameter block bytes (tx_isp_t33_mscacur.h layout) and request buf
+ * fields the scaler level setter uses: per output set the custom-curve flag
+ * (202 + set) and the two filter bypass bytes (211 + 2 * set / 212 + 2 * set),
+ * the two user curve areas of each set, and buf { u8 set, u32 mode, u8 level }.
+ */
+enum {
+	T33_R11E_SCL_ENABLED = 202,	/* per set: custom curve enabled */
+	T33_R11E_SCL_FILTER0 = 211,	/* per set: two scaler filter bypass bytes */
+	T33_R11E_SCL_FILTER1 = 212,
+	T33_R11E_SCL_FILTER_STRIDE = 2,
+	T33_R11E_SCL_CURVE_SET0 = 100,	/* user curve area of sets 0 / 1 / 2 */
+	T33_R11E_SCL_CURVE_SET1 = 124,
+	T33_R11E_SCL_CURVE_SET2 = 154,
+	T33_R11E_SCL_COEF_SET0 = 112,	/* coefficient words of sets 0 / 1 / 2 */
+	T33_R11E_SCL_COEF_SET1 = 136,
+	T33_R11E_SCL_COEF_SET2 = 166,
+	T33_R11E_SCL_BUF_SET = 0,
+	T33_R11E_SCL_BUF_MODE = 4,
+	T33_R11E_SCL_BUF_LEVEL = 8,
+};
+
+/*
+ * tisp_set_scaler_level_control_set (tisp_set_scaler_level_control tail-calls it):
+ * msca_info[ch] points at the MSCA info whose word 0 is the parameter block.
+ * Mode 0 clears the set's filter bypass bytes, mode 1 writes the level curve
+ * and sets them; the bypass word goes to slot 6 / 0xf004c, the curve trigger
+ * to slot 1 / 0xf0010.
  */
 static inline int t33_set_scaler_level_control_set(u8 *const *msca_info, u8 cfg_mode, u32 ch, const u8 *buf)
 {
-	u32 s = buf[0], mode, a, d, q0, q1, q2, flags, lv[3], x, y, z;
-	u8 *b, *t0, *a3;
+	u32 s = buf[T33_R11E_SCL_BUF_SET], mode, a, denom, coef0, coef1, coef2, bypass, lv[3], tap0, tap1, tap2;
+	u8 *b, *curve0, *a3;
 
 	if (s > 2) {
 		isp_printf(2, "scaler level: bad set\n");
@@ -64,14 +89,14 @@ static inline int t33_set_scaler_level_control_set(u8 *const *msca_info, u8 cfg_
 		isp_printf(2, "scaler level: set %d not enabled\n", s);
 		return -1;
 	}
-	t0 = b + (s == 1 ? 124 : s == 2 ? 154 : 100);
-	a3 = b + (s == 1 ? 136 : s == 2 ? 166 : 112);
-	mode = t33_le32(buf + 4);
+	curve0 = b + (s == 1 ? T33_R11E_SCL_CURVE_SET1 : s == 2 ? T33_R11E_SCL_CURVE_SET2 : T33_R11E_SCL_CURVE_SET0);
+	a3 = b + (s == 1 ? T33_R11E_SCL_COEF_SET1 : s == 2 ? T33_R11E_SCL_COEF_SET2 : T33_R11E_SCL_COEF_SET0);
+	mode = t33_le32(buf + T33_R11E_SCL_BUF_MODE);
 	if (mode == 0) {
-		b[211 + 2 * s] = 0;
-		b[212 + 2 * s] = 0;
+		b[T33_R11E_SCL_FILTER0 + T33_R11E_SCL_FILTER_STRIDE * s] = 0;
+		b[T33_R11E_SCL_FILTER1 + T33_R11E_SCL_FILTER_STRIDE * s] = 0;
 	} else if (mode == 1) {
-		a = 3U * buf[8];
+		a = 3U * buf[T33_R11E_SCL_BUF_LEVEL];
 		if (a < 129) {
 			lv[0] = 128 - a;
 			lv[1] = a + 128;
@@ -85,35 +110,35 @@ static inline int t33_set_scaler_level_control_set(u8 *const *msca_info, u8 cfg_
 			lv[1] = 512;
 			lv[2] = 512;
 		}
-		b[211 + 2 * s] = 1;
-		b[212 + 2 * s] = 1;
-		x = (lv[0] << 2) & 0xffff;
-		y = (lv[1] << 2) & 0xffff;
-		z = (lv[2] << 2) & 0xffff;
-		t33_r11e_w16(t0, x);
-		t33_r11e_w16(t0 + 2, y);
-		t33_r11e_w16(t0 + 4, z);
-		t33_r11e_w16(t0 + 6, x);
-		t33_r11e_w16(t0 + 8, 1024);
-		t33_r11e_w16(t0 + 10, 1024);
+		b[T33_R11E_SCL_FILTER0 + T33_R11E_SCL_FILTER_STRIDE * s] = 1;
+		b[T33_R11E_SCL_FILTER1 + T33_R11E_SCL_FILTER_STRIDE * s] = 1;
+		tap0 = (lv[0] << 2) & 0xffff;
+		tap1 = (lv[1] << 2) & 0xffff;
+		tap2 = (lv[2] << 2) & 0xffff;
+		t33_r11e_w16(curve0, tap0);
+		t33_r11e_w16(curve0 + 2, tap1);
+		t33_r11e_w16(curve0 + 4, tap2);
+		t33_r11e_w16(curve0 + 6, tap0);
+		t33_r11e_w16(curve0 + 8, 1024);
+		t33_r11e_w16(curve0 + 10, 1024);
 		if (s == 0) {
-			t33_r11e_w16(a3, x);
-			t33_r11e_w16(a3 + 2, y);
-			t33_r11e_w16(a3 + 4, z);
-			t33_r11e_w16(a3 + 6, x);
+			t33_r11e_w16(a3, tap0);
+			t33_r11e_w16(a3 + 2, tap1);
+			t33_r11e_w16(a3 + 4, tap2);
+			t33_r11e_w16(a3 + 6, tap0);
 			t33_r11e_w16(a3 + 8, 1024);
 			t33_r11e_w16(a3 + 10, 1024);
 		} else {
-			d = 3 * lv[0] + 2 * lv[1] + lv[2];
-			q0 = (lv[0] << 11) / d;
-			q1 = (lv[1] << 11) / d;
-			q2 = (lv[2] << 11) / d;
-			t33_r11e_w16(a3, q0);
-			t33_r11e_w16(a3 + 2, q1);
-			t33_r11e_w16(a3 + 4, q2);
-			t33_r11e_w16(a3 + 6, q0);
-			t33_r11e_w16(a3 + 8, q0);
-			t33_r11e_w16(a3 + 10, 2048 - 3 * (q0 & 0xffff) - q1 - q2);
+			denom = 3 * lv[0] + 2 * lv[1] + lv[2];
+			coef0 = (lv[0] << 11) / denom;
+			coef1 = (lv[1] << 11) / denom;
+			coef2 = (lv[2] << 11) / denom;
+			t33_r11e_w16(a3, coef0);
+			t33_r11e_w16(a3 + 2, coef1);
+			t33_r11e_w16(a3 + 4, coef2);
+			t33_r11e_w16(a3 + 6, coef0);
+			t33_r11e_w16(a3 + 8, coef0);
+			t33_r11e_w16(a3 + 10, 2048 - 3 * (coef0 & 0xffff) - coef1 - coef2);
 			t33_r11e_w16(a3 + 12, 682);
 			t33_r11e_w16(a3 + 14, 682);
 			t33_r11e_w16(a3 + 16, 684);
@@ -122,9 +147,9 @@ static inline int t33_set_scaler_level_control_set(u8 *const *msca_info, u8 cfg_
 		isp_printf(2, "scaler level: bad mode\n");
 		return -1;
 	}
-	flags = (b[211] & 1) | (b[213] & 1) << 1 | (b[215] & 1) << 2 |
-		(b[212] & 1) << 4 | (b[214] & 1) << 5 | (b[216] & 1) << 6;
-	tisp_reg_write_t33(ch, 23, cfg_mode ? 6 : 0xf004c, flags);
+	bypass = (b[211] & 1) | (b[213] & 1) << 1 | (b[215] & 1) << 2 |
+		 (b[212] & 1) << 4 | (b[214] & 1) << 5 | (b[216] & 1) << 6;
+	tisp_reg_write_t33(ch, 23, cfg_mode ? 6 : 0xf004c, bypass);
 	tisp_msca_t33_ch_curve_write(ch, s);
 	tisp_reg_write_t33(ch, 23, cfg_mode ? 1 : 0xf0010, 1);
 	return 0;

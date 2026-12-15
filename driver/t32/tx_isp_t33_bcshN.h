@@ -48,10 +48,64 @@ static inline void t33_bcshN_put32(u8 *p, u32 off, u32 v)
 	p[off + 3] = (u8)(v >> 24);
 }
 
-/* tisp_bcsh_init(ch, par): par the init parameter block (words at 920, 924, 976) */
+/*
+ * bcsh_para block state (tx_isp_t33_bcsh.h layout): section pointer, the
+ * bcsh_ip / bcsh_cp / bcsh_sp / bcsh_ap copies, the get_new_para table and
+ * the spin lock; bcshInfo is the u16 block tisp_params_transform fills.
+ */
+#define T33_BCSHN_ST_BYTES	656
+#define T33_BCSHN_INFO_BYTES	178
+#define T33_BCSHN_SEC_TP_OFF	0x8b78
+
+/* state byte offsets the init fills (the EV / CT words overlap the ip copy) */
+enum {
+	T33_BCSHN_ST_EV_LO = 8,		/* kept EV, low word (and ip copy start) */
+	T33_BCSHN_ST_EV_HI = 12,	/* kept EV, high word */
+	T33_BCSHN_ST_INIT_W18 = 24,	/* first-frame default word 16 */
+	T33_BCSHN_ST_INIT_W1C = 28,	/* first-frame default word 17 */
+	T33_BCSHN_ST_CT = 32,		/* colour temperature */
+	T33_BCSHN_ST_CT_SEG = 36,	/* CT segment, 255: none yet */
+	T33_BCSHN_ST_EV_COUNT = 40,	/* EV update frame counter */
+	T33_BCSHN_ST_CT_COUNT = 41,	/* CT update frame counter */
+	T33_BCSHN_ST_RGB_OFFSET_FLAG = 43,	/* API RGB offset wins */
+	T33_BCSHN_ST_CP = 48,		/* bcsh_cp copy, 300 bytes */
+	T33_BCSHN_ST_SP = 348,		/* bcsh_sp copy, 112 bytes */
+	T33_BCSHN_ST_AP = 460,		/* bcsh_ap copy, 144 bytes */
+	T33_BCSHN_ST_CSC_SET = 504,	/* csc set inside the ap copy */
+	T33_BCSHN_ST_NEW_PARA = 604,	/* get_new_para table */
+	T33_BCSHN_ST_LOCK = 652,	/* spin lock at the end of the state */
+};
+
+/* init parameter block words (stIspInitPar first-frame defaults) */
+enum {
+	T33_BCSHN_PAR_EV_LO = 920,	/* fstframe_defaultp EV, low word */
+	T33_BCSHN_PAR_EV_HI = 924,	/* fstframe_defaultp EV, high word */
+	T33_BCSHN_PAR_CT = 976,		/* initial colour temperature */
+	T33_BCSHN_PAR_W16 = 984,	/* first-frame default word 16 */
+	T33_BCSHN_PAR_W17 = 988,	/* first-frame default word 17 */
+};
+
+/* IQ section 19 flag / API-set byte pairs cleared at init */
+enum {
+	T33_BCSHN_SEC_BRIGHTNESS_FLAG = 1198,
+	T33_BCSHN_SEC_BRIGHTNESS_SET = 1199,
+	T33_BCSHN_SEC_CONTRAST_FLAG = 1143,
+	T33_BCSHN_SEC_CONTRAST_SET = 1144,
+	T33_BCSHN_SEC_SAT_FLAG = 1137,
+	T33_BCSHN_SEC_SAT_SET = 1138,
+	T33_BCSHN_SEC_HUE_FLAG = 1192,
+	T33_BCSHN_SEC_HUE_SET = 1193,
+	T33_BCSHN_SEC_MATRIX_FLAG = 1187,
+	T33_BCSHN_SEC_MATRIX_SET = 1188,
+};
+
+/*
+ * tisp_bcsh_init(ch, par): par is the init parameter block (EV, CT and the
+ * first-frame default words), sec the channel's writable section 19 copy.
+ */
 static inline int t33_bcshN_init(u32 ch_arg, const u8 *par)
 {
-	u32 ch = ch_arg & 0xff, ev_lo, ev_hi, a1;
+	u32 ch = ch_arg & 0xff, ev_lo, ev_hi, new_para_tab;
 	u8 *st, *sec;
 	int r;
 
@@ -59,55 +113,56 @@ static inline int t33_bcshN_init(u32 ch_arg, const u8 *par)
 	if (r < 0)
 		printk("tisp_bcsh_init: module register failed %d\n", r);
 
-	st = (u8 *)private_vmalloc(656);
+	st = (u8 *)private_vmalloc(T33_BCSHN_ST_BYTES);
 	bcsh_para[ch] = st;
-	memset(st, 0, 656);
-	bcshInfo[ch] = private_kmalloc(178, 208);
+	memset(st, 0, T33_BCSHN_ST_BYTES);
+	bcshInfo[ch] = private_kmalloc(T33_BCSHN_INFO_BYTES, 208);
 	if (!bcshInfo[ch])
 		isp_printf(2, "tisp_bcsh_init: no info %s %d\n", __func__, 1828);
 	memset(bcshInfo[ch], 0, 178);
 
-	sec = tparamsP[ch] + 0x8b78;
+	sec = tparamsP[ch] + T33_BCSHN_SEC_TP_OFF;
 	*(u8 **)st = sec;
 	if (t33_le32(sec) != T33_BCSHN_ID)
 		isp_printf(1, "tisp_bcsh_init: bad version %s %d %x %x\n", __func__, 1834, T33_BCSHN_ID,
 			   t33_le32(sec));
 
-	memcpy(st + 8, bcsh_ip, 40);
-	memcpy(st + 48, bcsh_cp, 300);
-	memcpy(st + 348, bcsh_sp, 112);
-	memcpy(st + 460, bcsh_ap, 144);
-	t33_bcshN_put32(st, 24, t33_le32(par + 984));
-	t33_bcshN_put32(st, 28, t33_le32(par + 988));
-	private_spin_lock_init(st + 652);
+	memcpy(st + T33_BCSHN_ST_EV_LO, bcsh_ip, 40);
+	memcpy(st + T33_BCSHN_ST_CP, bcsh_cp, 300);
+	memcpy(st + T33_BCSHN_ST_SP, bcsh_sp, 112);
+	memcpy(st + T33_BCSHN_ST_AP, bcsh_ap, 144);
+	t33_bcshN_put32(st, T33_BCSHN_ST_INIT_W18, t33_le32(par + T33_BCSHN_PAR_W16));
+	t33_bcshN_put32(st, T33_BCSHN_ST_INIT_W1C, t33_le32(par + T33_BCSHN_PAR_W17));
+	private_spin_lock_init(st + T33_BCSHN_ST_LOCK);
 	tisp_csc_get(ch, st + 504);
 
 	sec[1198] = 0;
-	sec[1199] = 0;
-	sec[1143] = 0;
-	sec[1144] = 0;
-	sec[1137] = 0;
-	sec[1138] = 0;
-	sec[1192] = 0;
-	sec[1193] = 0;
-	sec[1187] = 0;
+	sec[T33_BCSHN_SEC_BRIGHTNESS_SET] = 0;
+	sec[T33_BCSHN_SEC_CONTRAST_FLAG] = 0;
+	sec[T33_BCSHN_SEC_CONTRAST_SET] = 0;
+	sec[T33_BCSHN_SEC_SAT_FLAG] = 0;
+	sec[T33_BCSHN_SEC_SAT_SET] = 0;
+	sec[T33_BCSHN_SEC_HUE_FLAG] = 0;
+	sec[T33_BCSHN_SEC_HUE_SET] = 0;
+	sec[T33_BCSHN_SEC_MATRIX_FLAG] = 0;
 	sec[1188] = 0;
 
-	ev_lo = t33_le32(par + 920);
-	ev_hi = t33_le32(par + 924);
-	t33_bcshN_put32(st, 8, ev_lo >> 10 | ev_hi << 22);
+	ev_lo = t33_le32(par + T33_BCSHN_PAR_EV_LO);
+	ev_hi = t33_le32(par + T33_BCSHN_PAR_EV_HI);
+	t33_bcshN_put32(st, T33_BCSHN_ST_EV_LO, ev_lo >> 10 | ev_hi << 22);
 	t33_bcshN_put32(st, 12, ev_hi >> 10);
-	t33_bcshN_put32(st, 32, t33_le32(par + 976));
-	t33_bcshN_put32(st, 36, 255);
-	st[40] = 0;
-	st[41] = 0;
-	st[43] = 0;
+	t33_bcshN_put32(st, T33_BCSHN_ST_CT, t33_le32(par + 976));
+	t33_bcshN_put32(st, T33_BCSHN_ST_CT_SEG, 255);
+	st[T33_BCSHN_ST_EV_COUNT] = 0;
+	st[T33_BCSHN_ST_CT_COUNT] = 0;
+	st[T33_BCSHN_ST_RGB_OFFSET_FLAG] = 0;
 
 	tisp_bcsh_get_new_para(sec);
-	/* the vendor leaves a1 as it was (st + 604) */
-	a1 = (u32)(unsigned long)(st + 604);
-	tisp_bcsh_interp_by_ev(ch, a1, t33_le32(st + 8), t33_le32(st + 12), 1);
-	tisp_bcsh_interp_by_ct(ch, a1, t33_le32(st + 32), 0, 1);
+	/* the vendor keeps the get_new_para table pointer in the second argument register */
+	new_para_tab = (u32)(unsigned long)(st + 604);
+	tisp_bcsh_interp_by_ev(ch, new_para_tab, t33_le32(st + T33_BCSHN_ST_EV_LO),
+			       t33_le32(st + T33_BCSHN_ST_EV_HI), 1);
+	tisp_bcsh_interp_by_ct(ch, new_para_tab, t33_le32(st + T33_BCSHN_ST_CT), 0, 1);
 	tisp_bcsh_calc_para_refresh(ch, 0);
 	tisp_params_transform(ch);
 

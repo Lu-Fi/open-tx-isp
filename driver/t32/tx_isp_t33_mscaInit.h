@@ -53,79 +53,116 @@ static inline void t33_msca_coef(u8 chn, u8 cfg, u32 slot, u32 addr, u32 n, u32 
 	}
 }
 
+/* block sizes and the init parameter / attr / info layout the init fills */
+#define T33_MSCAINIT_ATTR_BYTES	6036
+#define T33_MSCAINIT_INFO_BYTES	368
+
+enum {
+	T33_MSCAINIT_PAR_W = 16,	/* input width u16 in par */
+	T33_MSCAINIT_PAR_H = 18,	/* input height u16 in par */
+	T33_MSCAINIT_ENTRY_STRIDE = 22,	/* per output channel zoom / crop entry */
+	T33_MSCAINIT_ZOOM_W = 2,	/* zoom window width / height (default input) */
+	T33_MSCAINIT_ZOOM_H = 4,
+	T33_MSCAINIT_ZOOM_X = 6,	/* zoom window origin, cleared at init */
+	T33_MSCAINIT_ZOOM_Y = 8,
+	T33_MSCAINIT_SCALE_W = 10,	/* scaled channel size */
+	T33_MSCAINIT_SCALE_H = 12,
+	T33_MSCAINIT_CROP_W = 14,	/* channel crop size */
+	T33_MSCAINIT_CROP_H = 16,
+	T33_MSCAINIT_CROP_X = 18,	/* channel crop origin, cleared at init */
+	T33_MSCAINIT_CROP_Y = 20,
+	T33_MSCAINIT_ATTR_IN_W = 66,	/* input image width / height */
+	T33_MSCAINIT_ATTR_IN_H = 68,
+	T33_MSCAINIT_ATTR_CROP_W = 70,	/* default crop / scale width / height */
+	T33_MSCAINIT_ATTR_CROP_H = 72,
+	T33_MSCAINIT_ATTR_CROP_X = 74,	/* default crop origin, cleared at init */
+	T33_MSCAINIT_ATTR_CROP_Y = 76,
+	T33_MSCAINIT_ATTR_STREAM_FLAG = 6032,	/* per channel stream-on flag */
+	T33_MSCAINIT_INFO_CURVE_PTR = 4,	/* info word 1: second section part */
+	T33_MSCAINIT_SEC_U32 = 44,	/* u32 word 44 of the section 25 copy */
+	T33_MSCAINIT_TPARAM_MSCA = 0xa30c,	/* tparamsP offset: MSCA parameters */
+	T33_MSCAINIT_TPARAM_CURVE = 0xa3e8,	/* tparamsP offset: second part */
+	T33_MSCAINIT_CH_SLOT_STRIDE = 30,	/* list 23 slot stride per channel */
+	T33_MSCAINIT_CH_REG_STRIDE = 256,	/* direct register stride per channel */
+};
+
 /*
- * tisp_msca_t33_init: par = size block (u16 width at +16, height at +18),
- * init_flag = stIspInitPar word 904, cfg = mscaCfgMode.
+ * tisp_msca_t33_init: par = size block (u16 width at T33_MSCAINIT_PAR_W,
+ * height at T33_MSCAINIT_PAR_H), init_flag = stIspInitPar word 904,
+ * cfg = mscaCfgMode.
  */
 static inline int t33_msca_t33_init(u8 chn, const u8 *par, u8 **attr_tab, u8 **info_tab, u32 *osd_info,
 				    u8 *const *tparams, u32 init_flag, u8 cfg, void *reg_init,
 				    void *frame_irq)
 {
 	u8 *attr, *info, *b;
-	u32 i, s5, s6, a2, w = t33_msca_h(par + 16), h = t33_msca_h(par + 18);
+	u32 i, s5, s6, width_sel, w = t33_msca_h(par + T33_MSCAINIT_PAR_W),
+	    h = t33_msca_h(par + T33_MSCAINIT_PAR_H);
 	int ret;
 
-	attr = t33_msca_kmalloc(6036, 208);
+	attr = t33_msca_kmalloc(T33_MSCAINIT_ATTR_BYTES, 208);
 	attr_tab[chn] = attr;
 	if (!attr) {
 		t33_msca_isp_printf(2, "%s: msca attr alloc failed\n", __func__, 1500);
 		return -12;
 	}
-	memset(attr, 0, 6036);
-	t33_msca_sh(attr + 66, w);
-	t33_msca_sh(attr + 68, h);
+	memset(attr, 0, T33_MSCAINIT_ATTR_BYTES);
+	t33_msca_sh(attr + T33_MSCAINIT_ATTR_IN_W, w);
+	t33_msca_sh(attr + T33_MSCAINIT_ATTR_IN_H, h);
 	*osd_info = 0;
 	t33_msca_isp_printf(0, "%s: msca size %u x %u\n", __func__, 1508, w, h);
 	ret = t33_msca_reg_module(chn, T33_MOD_MSCA, reg_init);
 	if (ret < 0)
 		t33_msca_printk("%s[%d]: msca rcfg register failed %d\n", __func__, 1513, ret);
-	t33_msca_sh(attr + 74, 0);
-	t33_msca_sh(attr + 76, 0);
-	t33_msca_sh(attr + 70, w);
-	t33_msca_sh(attr + 72, h);
+	t33_msca_sh(attr + T33_MSCAINIT_ATTR_CROP_X, 0);
+	t33_msca_sh(attr + T33_MSCAINIT_ATTR_CROP_Y, 0);
+	t33_msca_sh(attr + T33_MSCAINIT_ATTR_CROP_W, w);
+	t33_msca_sh(attr + T33_MSCAINIT_ATTR_CROP_H, h);
 	t33_msca_wr(chn, cfg, 23, 0xf0090, 0);
-	t33_msca_wr(chn, cfg, 24, 0xf0094, t33_msca_h(attr + 70) << 16 | t33_msca_h(attr + 72));
+	t33_msca_wr(chn, cfg, 24, 0xf0094, t33_msca_h(attr + T33_MSCAINIT_ATTR_CROP_W) << 16 |
+		    t33_msca_h(attr + T33_MSCAINIT_ATTR_CROP_H));
 
-	info = t33_msca_kmalloc(368, 208);
+	info = t33_msca_kmalloc(T33_MSCAINIT_INFO_BYTES, 208);
 	info_tab[chn] = info;
 	if (!info) {
 		t33_msca_isp_printf(2, "%s: msca info alloc failed\n", __func__, 1528);
 		return -12;
 	}
-	memset(info, 0, 368);
+	memset(info, 0, T33_MSCAINIT_INFO_BYTES);
 	*(u8 **)info = tparams[chn] + 0xa30c;
-	*(u8 **)(info + 4) = tparams[chn] + 0xa3e8;
+	*(u8 **)(info + T33_MSCAINIT_INFO_CURVE_PTR) = tparams[chn] + T33_MSCAINIT_TPARAM_CURVE;
 
 	for (i = 0; i < 3; i++) {
-		s5 = 30 * i;
-		s6 = 256 * i;
-		b = attr + 22 * i;
-		t33_msca_sh(b + 2, w);
-		t33_msca_sh(b + 4, h);
-		t33_msca_sh(b + 6, 0);
-		t33_msca_sh(b + 8, 0);
-		t33_msca_sh(b + 10, w);
-		t33_msca_sh(b + 12, h);
-		t33_msca_sh(b + 14, w);
-		t33_msca_sh(b + 16, h);
-		t33_msca_sh(b + 18, 0);
-		t33_msca_sh(b + 20, 0);
-		attr[6032 + i] = 1;
+		s5 = T33_MSCAINIT_CH_SLOT_STRIDE * i;
+		s6 = T33_MSCAINIT_CH_REG_STRIDE * i;
+		b = attr + T33_MSCAINIT_ENTRY_STRIDE * i;
+		t33_msca_sh(b + T33_MSCAINIT_ZOOM_W, w);
+		t33_msca_sh(b + T33_MSCAINIT_ZOOM_H, h);
+		t33_msca_sh(b + T33_MSCAINIT_ZOOM_X, 0);
+		t33_msca_sh(b + T33_MSCAINIT_ZOOM_Y, 0);
+		t33_msca_sh(b + T33_MSCAINIT_SCALE_W, w);
+		t33_msca_sh(b + T33_MSCAINIT_SCALE_H, h);
+		t33_msca_sh(b + T33_MSCAINIT_CROP_W, w);
+		t33_msca_sh(b + T33_MSCAINIT_CROP_H, h);
+		t33_msca_sh(b + T33_MSCAINIT_CROP_X, 0);
+		t33_msca_sh(b + T33_MSCAINIT_CROP_Y, 0);
+		attr[T33_MSCAINIT_ATTR_STREAM_FLAG + i] = 1;
 
 		t33_msca_wr(chn, cfg, 26 + s5, 0xf0100 + s6, 0);
 		if (init_flag == 1 && cfg)
-			a2 = 2 * (i + 202);
+			width_sel = 2 * (i + 202);
 		else
-			a2 = cfg ? 53 + s5 : 0xf0170 + s6;
-		t33_msca_regw(chn, T33_MOD_MSCA, a2, t33_msca_h(b + 2));
+			width_sel = cfg ? 53 + s5 : 0xf0170 + s6;
+		t33_msca_regw(chn, T33_MOD_MSCA, width_sel, t33_msca_h(b + T33_MSCAINIT_ZOOM_W));
 		t33_msca_wr(chn, cfg, 27 + s5, 0xf0104 + s6, t33_msca_h(b + 10) << 16 | t33_msca_h(b + 12));
 		t33_msca_wr(chn, cfg, 28 + s5, 0xf0108 + s6, 0);
-		t33_msca_wr(chn, cfg, 29 + s5, 0xf010c + s6, t33_msca_h(b + 14) << 16 | t33_msca_h(b + 16));
+		t33_msca_wr(chn, cfg, 29 + s5, 0xf010c + s6, t33_msca_h(b + T33_MSCAINIT_CROP_W) << 16 |
+			    t33_msca_h(b + T33_MSCAINIT_CROP_H));
 		t33_msca_wr(chn, cfg, 30 + s5, 0xf0110 + s6, 16384);
 		t33_msca_wr(chn, cfg, 31 + s5, 0xf0114 + s6, 16384);
 		if (i != 0)
 			t33_msca_wr(chn, cfg, 54 + s5, 0xf0174 + s6,
-				    *(const u32 *)(*(u8 **)info_tab[chn] + 44));
+				    *(const u32 *)(*(u8 **)info_tab[chn] + T33_MSCAINIT_SEC_U32));
 		if (init_flag != 1)
 			t33_msca_wr(chn, cfg, 35 + s5, 0xf0128 + s6, 0);
 		else
