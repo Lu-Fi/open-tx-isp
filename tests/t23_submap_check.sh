@@ -1,4 +1,5 @@
 #!/bin/sh
+# openimp #1435 (beyond vendor, user OK 2026-12-15): states where the vendor read knot[-1] are listed with our knot-0 result in t23_submap_1435.txt (crc_cmp_1435.py).
 # openimp #539 (de-lift worker Z5): the rewritten T23 subsection_map (LD_subsection_map in
 # driver/t23/tx_isp_t23_adr_oem.inc) matches the vendor tx-isp-t23.ko 0x2a390 on the states of t23_submap_cases.py
 # (nearest-bin mean index, int16 knot curve incl. below the first / above the last knot, gain blend, mode word).
@@ -18,7 +19,7 @@ open(sys.argv[2], 'w').write(s[d:s.index('\n}\n', e) + 3])
 PY
 	gcc -O1 -w -fwrapv -no-pie -I$T -o $T/h t23_submap_host.c -lz
 	python3 t23_submap_cases.py 2000 539 | $T/h > $T/got.txt
-	cmp -s $T/got.txt t23_submap_vendor.crc || { echo "FAIL: T23 subsection_map differs from the vendor ($(diff $T/got.txt t23_submap_vendor.crc | grep -c '^<') states)"; return 1; }
+	python3 crc_cmp_1435.py $T/got.txt t23_submap_vendor.crc t23_submap_1435.txt "T23 subsection_map" || return 1
 	echo "t23_submap: PASS ($(wc -l < t23_submap_vendor.crc) states)"
 }
 if [ "$1" = "--mutate" ]; then

@@ -16,7 +16,7 @@ as "clamp" (our #1391 guard, beyond vendor) and not compared; states whose prep 
 Debug (env): ORACLE_TRACE=1 (stop pc per side), TRACE_FN=f,g (log callee entries + returns; return hooks can break our side),
 DUMPW=data:0x2d54:9 (print blob words per state and side), PRINT_FN=f,g (callee entry arguments + blob words that
 differ at its entry).  WATCH is refused: memory-write hooks make Unicorn 2.1 re-execute delay-slot stores (#1429).
-Domains (counted, not compared): div0 (a vendor div / divu by zero ran, undefined result, #1429), clamp (#1391),
+Domains (counted, not compared): div0 (a vendor div / divu by zero ran, undefined result, #1429), clamp (#1391), knot-1 (#1435: vendor read knot[-1], ours clamps to knot 0),
 both-stop, max_insns, prep-stop (incl. a prep that reached the instruction cap: emu_start(count=) ends silently).
 Nothing of the vendor module is stored here.
 """
@@ -135,7 +135,7 @@ for e in (V, O):
         if sym in e.symaddr:
             ad = e.symaddr[sym]
             def h(uc, addr, sz, ud, f=f, e=e):
-                v = f(); e.set_reg(UC_MIPS_REG_V0, v); e.set_reg(UC_MIPS_REG_V1, 0); e.set_reg(UC_MIPS_REG_PC, e.get_reg(UC_MIPS_REG_RA))
+                v = f(); e.set_reg(UC_MIPS_REG_V0, v); e.set_reg(UC_MIPS_REG_PC, e.get_reg(UC_MIPS_REG_RA))
             e.uc.hook_add(UC_HOOK_CODE, h, None, ad, ad)
         else: e.hle[name] = f
 def valloc(e):
@@ -159,6 +159,15 @@ for _pc, _rg in ((0x2a780, UC_MIPS_REG_V0), (0x2a8b8, UC_MIPS_REG_V0), (0x2aa1c,
         d = (V.get_reg(_rg) - bins) & 0xffffffff
         if d >= 512 * 4: OOB[0] = True
     V.uc.hook_add(UC_HOOK_CODE, _bin, None, _vt + _pc, _vt + _pc)
+# openimp #1435 (beyond vendor, user OK 2026-12-15): the vendor knot searches (subsection_map 0x2a4d0, subsection
+# 0x2a6ec / 0x2a81c / 0x2a958 / 0x2aabc) interpolate from knot[i - 1] also when the first knot matches (i == 0) and read
+# the s16 in front of the knot table; ours clamps to knot 0.  Such a state is counted as "knot-1" and not compared.
+KNOT = [False]
+for _pc, _rg in ((0x2a4d0, UC_MIPS_REG_V0), (0x2a6ec, UC_MIPS_REG_V1), (0x2a81c, UC_MIPS_REG_V1), (0x2a958, UC_MIPS_REG_V1),
+                 (0x2aabc, UC_MIPS_REG_V1)):
+    def _kn(uc, ad, sz, ud, _rg=_rg):
+        if V.get_reg(_rg) == 0: KNOT[0] = True
+    V.uc.hook_add(UC_HOOK_CODE, _kn, None, _vt + _pc, _vt + _pc)
 # openimp #1429: a vendor div / divu by zero has no defined result (MIPS: LO/HI unpredictable; Unicorn gives x / 1, the
 # hardware something else); every div / divu of the vendor .text flags a zero divisor, such a state is counted as "div0"
 # and not compared (same rule as diff_ae_leaf.py)
@@ -253,7 +262,7 @@ for n in range(a.n):
                 if isinstance(norm(V, wv), tuple) or isinstance(norm(O, wo), tuple) or wv != wo: img[r][i] = None
                 elif nx() % a.redraw: img[r][i] = wv       # else: keep the random word of this state
         HP = {id(e): e.heap_ptr for e in (V, O)}
-    res = []; OOB[0] = False; IM = {}
+    res = []; OOB[0] = False; KNOT[0] = False; IM = {}
     for e in (V, O):
         im = {r: list(img[r]) for r in size}; psl = set()
         if a.func in PREP:
@@ -288,6 +297,8 @@ for n in range(a.n):
         cv["div0"] = cv.get("div0", 0) + 1; continue      # vendor divided by zero (prep or FUNC): undefined, not compared
     if OOB[0]:
         cv["clamp"] = cv.get("clamp", 0) + 1; continue      # stock bin index out of range: #1391 clamp domain
+    if KNOT[0]:
+        cv["knot-1"] = cv.get("knot-1", 0) + 1; continue    # #1435: vendor read knot[-1], ours clamps to knot 0
     if res[0][0] is not None and res[1][0] is not None and "max_insns" not in (res[0][0], res[1][0]):
         cv["both-stop"] = cv.get("both-stop", 0) + 1; continue     # both sides fault (random pointer word): counted, not compared
     if "max_insns" in (res[0][0], res[1][0]):

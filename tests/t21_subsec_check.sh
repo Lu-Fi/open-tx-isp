@@ -1,4 +1,5 @@
 #!/bin/sh
+# openimp #1435 (beyond vendor, user OK 2026-12-15): states where the vendor read knot[-1] are listed with our knot-0 result in t21_subsec_1435.txt (crc_cmp_1435.py).
 # openimp #539 (de-lift worker Z): the rewritten T21 subsection (L_subsection in
 # driver/t21/tx_isp_t21_adr_oem.inc) matches the vendor tx-isp-t21.ko 0x12d44 on the states of t21_subsec_cases.py
 # (the four split points via subsection_map and the inverse curve incl. the no-knot fallback, clamp below 4095).  t21_subsec_vendor.crc = frozen vendor results (tools/ko_emu/oracle_t21_subsec.py --freeze, which
@@ -25,7 +26,7 @@ open(sys.argv[2], 'w').write('\n'.join([
 PY
 	gcc -O1 -w -no-pie -I$T -o $T/h t21_subsec_host.c -lz
 	$T/h < $T/cases.txt > $T/got.txt
-	cmp -s $T/got.txt t21_subsec_vendor.crc || { echo "FAIL: T21 subsection differs from the vendor ($(diff $T/got.txt t21_subsec_vendor.crc | grep -c '^<') states)"; return 1; }
+	python3 crc_cmp_1435.py $T/got.txt t21_subsec_vendor.crc t21_subsec_1435.txt "T21 subsection" || return 1
 	# openimp #1434 (beyond vendor): states where the stock reads outside the bins, twice (bins at the end / the start
 	# of a page between PROT_NONE pages): the clamped index must not fault
 	awk 'NR == FNR { k[$1 + 1] = 1; next } FNR in k' t21_subsec_skip.txt $T/all.txt > $T/skip.txt

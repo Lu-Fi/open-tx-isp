@@ -14055,6 +14055,13 @@ static noinline uint64_t L_subsection_map(uint32_t value, uint32_t base, uint32_
 	pos = (int32_t)((uint32_t)t21_fp_asr((uint32_t)half + (uint32_t)t21_fp_div(q, sum, count), q) * (uint32_t)scale - 1);
 	for (i = 0; i < 129; i++) {
 		if (pos < knot_x[i]) {
+			/* openimp #1435 (beyond vendor, user OK 2026-12-15): below knot 0 the
+			 * stock interpolates with knot[-1] (the word in front of the table);
+			 * clamp to knot 0 instead */
+			if (i == 0) {
+				mapped = knot_y[0];
+				break;
+			}
 			int32_t slope = t21_fp_div(q, (int32_t)((uint32_t)knot_y[i] - (uint32_t)knot_y[(int32_t)i - 1]),
 						   (int32_t)((uint32_t)knot_x[i] - (uint32_t)knot_x[(int32_t)i - 1]));
 			int32_t step = t21_fp_mul(q, slope, (int32_t)(((uint32_t)knot_x[i] - (uint32_t)pos) << (q & 31)));
@@ -14081,6 +14088,11 @@ static __always_inline int32_t t21_adr_curve_inverse(const int32_t *knot_x, cons
 
 	for (i = 0; i < 129; i++) {
 		if (y < knot_y[i]) {
+			/* openimp #1435 (beyond vendor, user OK 2026-12-15): below knot 0 the
+			 * stock interpolates with knot[-1] (the word in front of the table);
+			 * clamp to knot 0 instead */
+			if (i == 0)
+				return knot_x[0];
 			int32_t slope = t21_fp_div(q, (int32_t)((uint32_t)knot_x[i] - (uint32_t)knot_x[(int32_t)i - 1]),
 						   (int32_t)((uint32_t)knot_y[i] - (uint32_t)knot_y[(int32_t)i - 1]));
 			int32_t step = t21_fp_mul(q, slope, (int32_t)(((uint32_t)knot_y[i] - (uint32_t)y) << (q & 31)));

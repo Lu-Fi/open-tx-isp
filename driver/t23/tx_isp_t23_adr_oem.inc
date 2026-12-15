@@ -15828,6 +15828,11 @@ static int32_t t23_ld_inv(const int16_t *x, const int16_t *y, int32_t v, uint32_
 
 	for (i = 0; i < 129; i++) {
 		if (v < x[i]) {
+			/* openimp #1435 (beyond vendor, user OK 2026-12-15): below knot 0 the
+			 * stock interpolates with knot[-1] (the word in front of the table);
+			 * clamp to knot 0 instead */
+			if (i == 0)
+				return y[0];
 			uint32_t dy = (uint32_t)(y[i] - y[(int32_t)i - 1]) << qs;
 			uint32_t dx = (uint32_t)(x[i] - x[(int32_t)i - 1]) << qs;
 			uint32_t slope = (uint32_t)t23_ld_div(qs, dy, dx);
@@ -16443,6 +16448,13 @@ static noinline uint64_t LD_subsection_map(uint32_t value, uint32_t base, uint32
 	pos = (int32_t)((uint32_t)((int32_t)((uint32_t)half + (uint32_t)t23_ld_div(q, (uint32_t)sum << q, (uint32_t)count << q)) >> q) * scale - 1);
 	for (i = 0; i < 129; i++) {
 		if (pos < knot_x[i]) {
+			/* openimp #1435 (beyond vendor, user OK 2026-12-15): below knot 0 the
+			 * stock interpolates with knot[-1] (the word in front of the table);
+			 * clamp to knot 0 instead */
+			if (i == 0) {
+				mapped = knot_y[0];
+				break;
+			}
 			uint32_t dy = (uint32_t)(knot_y[i] - knot_y[(int32_t)i - 1]) << q;
 			uint32_t dx = (uint32_t)(knot_x[i] - knot_x[(int32_t)i - 1]) << q;
 			uint32_t slope = (uint32_t)t23_ld_div(q, dy, dx);
