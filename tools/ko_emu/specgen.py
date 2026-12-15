@@ -129,6 +129,9 @@ def _alias():
 
 
 ALIAS = _alias()
+import t3x_alias                     # T32/T33 renames -> vendor symbols, per SoC (openimp #1453)
+SOC_ALIAS = t3x_alias.load()
+CUR_SOC = [None]                     # the SoC of the unit being generated (driver/<soc>/ of --src), set by gen()
 
 
 def _globals_tsv():
@@ -193,7 +196,7 @@ VSILENT = re.compile(r'^_*private_(mutex_(un)?lock\w*|spin_(un)?lock\w*|raw_spin
 def vname(n, ksym, osym):
     """the vendor symbol of our function N: the same name, private_N (kernel wrapper export), a gcc clone our lifter spelled with '_' (foo_isra_3 ->
     foo.isra.3, foo_part_0 -> foo.part.0), a regtrace_ copy of a vendor function our unit does not define under the
-    vendor name, or a function line of specgen_alias.tsv (openimp #1291)"""
+    vendor name, or a function line of specgen_alias.tsv (openimp #1291), or a mapped row of t3x_alias.tsv for the unit's SoC (#1453)"""
     if n in ksym:
         return n
     m = re.match(r'^(\w+?)_(isra|constprop|part|cold)_(\d+)$', n)
@@ -204,7 +207,7 @@ def vname(n, ksym, osym):
     for w in ('private_' + n, '__private_' + n):   # the vendor calls the kernel's private_* export of what ours calls directly
         if w in ksym and ksym[w]['st_shndx'] == 'SHN_UNDEF':     # (a wrapper inside the vendor module runs instead: RUN-VENDOR)
             return w
-    v = ALIAS.get(n)
+    v = ALIAS.get(n) or SOC_ALIAS.get(CUR_SOC[0], {}).get(n)
     return v if v in ksym and ksym[v]['st_info']['type'] == 'STT_FUNC' else n
 
 
@@ -275,6 +278,7 @@ def local_statics(oe, func):
 
 def gen(a):
     ke, ksym = elf_syms(a.ko); oe, osym = elf_syms(a.obj)
+    m = re.search(r'(?:^|/)driver/(t\d+)/', os.path.abspath(a.src)); CUR_SOC[0] = m.group(1) if m else None
     vf = vname(a.func, ksym, osym)
     if vf not in ksym or ksym[vf]['st_info']['type'] != 'STT_FUNC':
         print('NOVENDOR %s' % a.func); return 3

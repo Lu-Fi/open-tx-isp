@@ -37,6 +37,13 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
   294 -> 167 us per frame (max 2188 -> 893 us), 0.9 -> 0.5 % of one core; system busy within noise (old 11.7 / new 11.8 /
   vendor 12.7 %, spinner 29013 / 29084 / 27925 it/s, 25 fps all). The defog soft path does not run on .34 at all (statistics
   IRQ never fires, openimp #1493), so its saving is not visible there.
+## 2026-12-15: T32/T33 name map for the per-function binary oracle (openimp #1453)
+
+- `tools/ko_emu/t3x_alias.py` + generated `tools/ko_emu/t3x_alias.tsv`: maps our T32/T33 function names (oracle_auto units `driver/<soc>/*.c`) to the vendor ko symbols by rules, never by guess: exact, gcc clone, SoC prefix (`t32_tx_os_` / `t33_`, lock-free `_nl` suffix), one module word (`t33_aec_tisp_set_fps` -> `tisp_set_fps`), a lift comment `<vendor fn> (vendor 0xADDR` whose address matches the ko (statics), or a comment naming the vendor function plus our name as its tail. Duplicate vendor symbols, a vendor name we also define, and equal-strength double claims stay NOVENDOR with the reason; one claim by a stronger rule wins.
+- `specgen.vname` uses the mapped rows of the unit's own SoC (from `driver/<soc>/` of `--src`), so those functions and their callers get a vendor counterpart instead of "ours-only".
+- Counts: T33 186 functions: 14 mapped (exact 3, prefix 8, modprefix 1, lead 1, suffix 1), 172 NOVENDOR (our T33 glue around the shared T32 code). T32 1012 functions: 86 mapped (exact 40, prefix 40, modprefix 1, suffix 5), 926 NOVENDOR (13 of them ambiguous).
+- Proof run (oracle_auto, T33 units tx_isp_t33_osd / tx_isp_t33_aec, only the mapped functions): 7 DEVIATION, 1 WEAK, 2 UNGEN (callee ours-only) instead of 11 ours-only; every DEVIATION so far is a stop difference (vendor reads an unset core pointer, ours stops at an ours-only callee): spec gaps for the oracle, not proven defects.
+- Guard `tests/t3x_alias_1453_check.py` (`make t3x_alias_1453_check`): rule samples incl. a static, near misses stay NOVENDOR, frozen table rows, SoC scoping in `specgen.vname`, with `T33_OEM_KO` / `T32_OEM_KO` the mapped rows equal a fresh run; a planted wrong row fails (`--mutate`).
 
 ## 2026-12-15: T41 `fs_resume_module` / `fs_suspend_module` vendor-equal error return and signed compares (openimp #1472)
 
