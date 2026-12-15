@@ -42,16 +42,16 @@ MODULE_PARM_DESC(antiflicker_auto_blind, "oimp_flicker_plus: AE runs AUTO stayed
 void t32_flk_frame(const u32 *smp, u32 nz, u32 hz, u32 fps)
 {
 	u32 zones[TX_ISP_FLK_ZONES], i;
-	int au = READ_ONCE(t32_antiflicker_auto), blind;
+	int au = ACCESS_ONCE(t32_antiflicker_auto), blind;
 
 	if (nz == TX_ISP_FLK_ZONES)
 		for (i = 0; i < nz; i++)
 			zones[i] = smp[i] >> 4;
-	tx_isp_flicker_frame(&t32_flk, t32_ae_flicker_para, zones, nz, READ_ONCE(t32_ae_flicker_detect) || au,
-			     READ_ONCE(t32_antiflicker_auto_hold));
+	tx_isp_flicker_frame(&t32_flk, t32_ae_flicker_para, zones, nz, ACCESS_ONCE(t32_ae_flicker_detect) || au,
+			     ACCESS_ONCE(t32_antiflicker_auto_hold));
 	blind = au && tx_isp_flicker_blind(hz, fps >> 16, fps & 0xffff);
 	if (blind)
 		t32_flk_blind_runs++;
-	WRITE_ONCE(t32_flk_auto_run, !blind && tx_isp_flicker_auto_short(&t32_flk, au));
-	WRITE_ONCE(t32_flk_on, t32_flk.on);
+	ACCESS_ONCE(t32_flk_auto_run) = !blind && tx_isp_flicker_auto_short(&t32_flk, au);
+	ACCESS_ONCE(t32_flk_on) = t32_flk.on;
 }

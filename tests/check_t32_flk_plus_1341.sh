@@ -12,7 +12,7 @@ if [ "$2" = --mutate ] || [ "$1" = --mutate ]; then
 	}
 	mut t32/tx_isp_t32_flkplus.c 's/^int t32_ae_flicker_detect;/int t32_ae_flicker_detect = 1;/'
 	mut t32/tx_isp_t32_flkplus.c 's/^int t32_antiflicker_auto;/int t32_antiflicker_auto = 1;/'
-	mut t32/tx_isp_t32_flkplus.h 's/(READ_ONCE(t32_flk_auto_run) ? 0U : (u32)(m))/(u32)(m)/'
+	mut t32/tx_isp_t32_flkplus.h 's/(ACCESS_ONCE(t32_flk_auto_run) ? 0U : (u32)(m))/(u32)(m)/'
 	mut t32/tx_isp_t32_flkplus.h 's/(ch) == 0 \&\& //'
 	mut t32/tx_isp_t32_aev.h 's/T32_FLK_AFMODE(t32_st16(tune, T32_AEA_T_AFMODE))/t32_st16(tune, T32_AEA_T_AFMODE)/'
 	mut t32/tx_isp_t32_aev.h 's/T32_FLK_AFMODE(t32_st16(tune, 2922))/t32_st16(tune, 2922)/'
@@ -33,8 +33,8 @@ for f in "$h" "$d/t32/tx_isp_t32_flkplus.c" "$d/t33/tx_isp_t33_flkplus.c" "$d/t3
 grep -q '^int t32_ae_flicker_detect;$' "$d/t32/tx_isp_t32_flkplus.c" || no "ae_flicker_detect default is not 0 (vendor)"
 grep -q '^int t32_antiflicker_auto;$' "$d/t32/tx_isp_t32_flkplus.c" || no "antiflicker_auto default is not 0 (vendor)"
 grep -q '^int t32_flk_auto_run;$' "$d/t32/tx_isp_t32_flkplus.c" || no "AUTO run word default is not 0"
-grep -q 'define T32_FLK_AFMODE(m) (READ_ONCE(t32_flk_auto_run) ? 0U : (u32)(m))' "$h" || no "AF mode hook"
-grep -q '(ch) == 0 && (READ_ONCE(t32_ae_flicker_detect)' "$h" || no "detector not limited to channel 0 / the switches"
+grep -q 'define T32_FLK_AFMODE(m) (ACCESS_ONCE(t32_flk_auto_run) ? 0U : (u32)(m))' "$h" || no "AF mode hook"
+grep -q '(ch) == 0 && (ACCESS_ONCE(t32_ae_flicker_detect)' "$h" || no "detector not limited to channel 0 / the switches"
 grep -q '(D) + 10856' "$h" || no "zone sample is not D + 10856 (the vendor weight_mean store)"
 grep -q 'T32_FLK_AFMODE(t32_st16(tune, T32_AEA_T_AFMODE))' "$d/t32/tx_isp_t32_aev.h" || no "api_ev_alloc_calc AF mode not gated"
 grep -q 'T32_FLK_AFMODE(t32_st16(tune, 2922))' "$d/t32/tx_isp_t32_aev.h" || no "ev_alloc_calc AF mode not gated"
@@ -45,6 +45,6 @@ grep -q '#include "tx_isp_t32_flkplus.h"' "$d/t32/tx_isp_t32_ae.c" || no "T32 AE
 grep -q '#include "tx_isp_t32_flkplus.h"' "$d/t33/tx_isp_t33_aec.c" || no "T33 AE unit does not include the plugin"
 grep -q 'tx_isp_t32_flkplus.o' "$d/t32/Kbuild" || no "T32 Kbuild"
 grep -q 'tx_isp_t33_flkplus.o' "$d/t33/Kbuild" || no "T33 Kbuild"
-grep -q 'WRITE_ONCE(t32_flk_auto_run, !blind && tx_isp_flicker_auto_short(&t32_flk, au));' "$d/t32/tx_isp_t32_flkplus.c" || no "AUTO run word not from the detector"
+grep -q 'ACCESS_ONCE(t32_flk_auto_run) = !blind && tx_isp_flicker_auto_short(&t32_flk, au);' "$d/t32/tx_isp_t32_flkplus.c" || no "AUTO run word not from the detector"
 [ $fail -eq 0 ] && echo "check_t32_flk_plus_1341: ok"
 exit $fail

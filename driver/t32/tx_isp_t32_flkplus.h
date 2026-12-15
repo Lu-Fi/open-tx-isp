@@ -21,11 +21,11 @@ extern int t32_ae_flicker_detect, t32_antiflicker_auto, t32_flk_auto_run;
 extern unsigned int t32_flk_on;
 void t32_flk_frame(const u32 *smp, u32 nz, u32 hz, u32 fps);
 #define T32_FLK_FRAME(ch, T, D) do { \
-		if ((ch) == 0 && (READ_ONCE(t32_ae_flicker_detect) || READ_ONCE(t32_antiflicker_auto) || t32_flk_on)) \
+		if ((ch) == 0 && (ACCESS_ONCE(t32_ae_flicker_detect) || ACCESS_ONCE(t32_antiflicker_auto) || t32_flk_on)) \
 			t32_flk_frame((const u32 *)((D) + 10856), t32_st16((T), 2770) * t32_st16((T), 2774), \
 				      t32_ld32((T), 1660), t32_core_sensor_fps()); \
 	} while (0)
 /* AF mode word of the split: 0 (whole lines below the first node) while AUTO is short, else the bin word */
-#define T32_FLK_AFMODE(m) (READ_ONCE(t32_flk_auto_run) ? 0U : (u32)(m))
+#define T32_FLK_AFMODE(m) (ACCESS_ONCE(t32_flk_auto_run) ? 0U : (u32)(m))
 
 #endif

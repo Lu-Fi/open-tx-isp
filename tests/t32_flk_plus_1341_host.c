@@ -9,8 +9,7 @@ typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
 typedef int32_t s32;
-#define READ_ONCE(x) (x)
-#define WRITE_ONCE(x, v) ((x) = (v))
+#define ACCESS_ONCE(x) (x)
 #define __attribute_sec(s)
 #define noinline
 #define module_param_named(a, b, c, d)
@@ -22,7 +21,7 @@ static struct tx_isp_flicker t32_flk;
 static unsigned int t32_flk_blind_runs __attribute__((unused)), t32_antiflicker_auto_hold = TX_ISP_FLK_AUTO_HOLD, t32_ae_flicker_para[4] = TX_ISP_FLK_PARA_INIT;
 #define t32_ae_flicker_detect det_on
 #define t32_antiflicker_auto auto_on
-#define T32_FLK_AFMODE(m) (READ_ONCE(t32_flk_auto_run) ? 0U : (u32)(m))
+#define T32_FLK_AFMODE(m) (ACCESS_ONCE(t32_flk_auto_run) ? 0U : (u32)(m))
 #include "../driver/t32/tx_isp_t32_aev.h"
 
 static int fails;
