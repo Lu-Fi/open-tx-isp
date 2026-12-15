@@ -53859,231 +53859,152 @@ int32_t tisp_sin(int32_t ratio, int32_t intervals, void *out_ptr)
     return result;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005fac0 origin=fragment_seed original=tisp_msca_para_calc */
-int32_t tisp_msca_para_calc(uint32_t a0, uint32_t a1, uintptr_t a2)
+/* OEM: tisp_msca_para_calc */
+int32_t tisp_msca_para_calc(uint32_t dev, uint32_t out_idx, uintptr_t par)
 {
-    uint32_t *a3 = 0;
-    uintptr_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uint32_t *t5 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uint32_t tmp;
+    uintptr_t y_num;
+    uint32_t *x_num;
+    uintptr_t word3 = 0;
+    uint32_t *word0;
+    uint32_t *shift_out;
+    uint32_t *fit;
+    uint32_t *half_span;
+    uint32_t *word_diff;
+    uintptr_t *val;
+    uintptr_t *dev_word0;
 
-    v0 = ((char *)&msca_info);
+    dev_word0 = *(uint32_t *)((char *)dev + 0);
+    if (dev_word0 == 0)
+        return -1;
+    if (par == 0)
+        return -1;
 
-    v1 = *(uint32_t *)((char *)a0 + 0);
+    val = *(uint16_t *)((char *)par + 4);
+    x_num = *(uint16_t *)((char *)par + 14);
+    tmp = (uintptr_t)val >> 1;
+    x_num = (uintptr_t)x_num << 14;
+    x_num = x_num + tmp;
+    /* OEM 0x5faf8: a div of x_num follows here; the lifted C dropped it */
 
-    v0 = -1;
-    if (v1 == 0) { goto tisp_msca_para_calc0x120; }
+    val = *(uint16_t *)((char *)par + 6);
+    y_num = *(uint16_t *)((char *)par + 16);
+    tmp = (uintptr_t)val >> 1;
+    y_num = y_num << 14;
+    y_num = y_num + tmp;
+    /* OEM 0x5fb14: a div of y_num follows here; the lifted C dropped it */
+    if (out_idx == 1)
+        goto load_words1;
 
-    if (a2 == 0) { goto tisp_msca_para_calc0x120; }
+    if (LIFT_LIKELY(out_idx != 0)) {
+        if (out_idx == 2)
+            goto load_words2;
+        word3 = 0;
+        val = 0;
+        tmp = 0;
+        word0 = 0;
+    } else {
+        const uint32_t *words = (const uint32_t *)0;
 
-    v0 = *(uint16_t *)((char *)a2 + 4);
-    a3 = *(uint16_t *)((char *)a2 + 14);
-    a0 = (uintptr_t)v0 >> 1;
-    a3 = (uintptr_t)a3 << 14;
-    a3 = a3 + a0;
-
-    /* asm: 5faf8:	00e2001a 	div	zero,a3,v0 */
-
-    v0 = *(uint16_t *)((char *)a2 + 6);
-    a2 = *(uint16_t *)((char *)a2 + 16);
-    a0 = (uintptr_t)v0 >> 1;
-    a2 = a2 << 14;
-    a2 = a2 + a0;
-
-    /* asm: 5fb14:	00c2001a 	div	zero,a2,v0 */
-
-    v0 = 1;
-
-    if (a1 == v0) { goto tisp_msca_para_calc0x128; }
-
-    if (LIFT_LIKELY(a1 != 0)) {
-
-        v0 = 2;
-
-        if (a1 == v0) { goto tisp_msca_para_calc0x144; }
-
-        t0 = 0;
-        v0 = 0;
-        a0 = 0;
-
-        t1 = 0;
-        goto tisp_msca_para_calc0xa4;
-
+        word0 = words[0];
+        tmp = words[1];
+        val = words[2];
+        word3 = words[3];
     }
-    /* asm: 5fb4c:	88680003 	lwl	t0,3(v1) */
+calc:
+    tmp = (tmp - (uintptr_t)word0) & 65535;
+    word_diff = word3 - (uintptr_t)val;
+    half_span = tmp >> 1;
+    word0 = 8;
+    word3 = word3 < val;   /* word3 now holds (word3 < word2) */
+    shift_out = word0;
 
-    /* asm: 5fb50:	98680000 	lwr	t0,0(v1) */
-
-    t1 = *(uint32_t *)((char *)t0 + 0);
-    a0 = *(uint32_t *)((char *)t0 + 4);
-    v0 = *(uint32_t *)((char *)t0 + 8);
-    t0 = *(uint32_t *)((char *)t0 + 12);
-
-tisp_msca_para_calc0xa4:
-    a0 = a0 - (uintptr_t)t1;
-    a0 = a0 & 65535;
-    t5 = t0 - (uintptr_t)v0;
-    t4 = a0 >> 1;
-    t1 = 8;
-    t0 = t0 < v0;
-    t2 = t1;
-
-tisp_msca_para_calc0xc0:
-    v0 = 0;
-    if (a0 == 0) { goto tisp_msca_para_calc0xdc; }
-
-    v0 = (uintptr_t)t5 << (uintptr_t)t1;
-    if (t0 == 0) { goto tisp_msca_para_calc0x160; }
-
-    v0 = (uintptr_t)v0 - (uintptr_t)t4;
-
-tisp_msca_para_calc0xd4:
-    /* asm: 5fb94:	0044001b 	divu	zero,v0,a0 */
-
-    /* asm: 5fb98:	00001012 	mflo	v0 */
-
-tisp_msca_para_calc0xdc:
-    t3 = v0 + 128;
-    t3 = t3 < 257;
-
-    if (LIFT_LIKELY(t3 == 0)) {
-
-        t1 = t1 - 1;
-
-        t2 = t1;
-        if (t1 != 0) { goto tisp_msca_para_calc0xc0; }
-
-        t2 = 8;
-        v0 = 0;
-
+    for (;;) {
+        val = 0;
+        if (tmp != 0) {
+            val = (uintptr_t)word_diff << (uintptr_t)word0;
+            if (word3 == 0)
+                goto neg_adjust;
+            val = (uintptr_t)val - (uintptr_t)half_span;
+        }
+fit_check:
+        fit = val + 128;
+        fit = fit < 257;
+        if (fit != 0)
+            break;
+        word0 = word0 - 1;
+        shift_out = word0;
+        if (word0 == 0) {
+            shift_out = 8;
+            val = 0;
+            break;
+        }
     }
-    a0 = 1;
+    tmp = 1;
+    if (out_idx == tmp)
+        goto store_ch1;
 
-    if (a1 == a0) { goto tisp_msca_para_calc0x19c; }
+    tmp = 2;
+    if (out_idx == 0)
+        goto store_ch0;
 
-    a0 = 2;
-    if (a1 == 0) { goto tisp_msca_para_calc0x168; }
+    if (out_idx == tmp)
+        goto store_ch2;
 
-    if (a1 == a0) { goto tisp_msca_para_calc0x1d0; }
+out_ok:
+    val = 0;
 
-tisp_msca_para_calc0x11c:
-    v0 = 0;
+out:
+    return (int32_t)val;
+load_words1:
+    {
+        const uint32_t *words = (const uint32_t *)0;
 
-tisp_msca_para_calc0x120:
-    return (int32_t)v0;
+        word0 = words[8];
+        tmp = words[9];
+        val = words[10];
+        word3 = words[11];
+        goto calc;
+    }
 
-    /* asm: 5fbe4:	00000000 	nop */
+load_words2:
+    {
+        const uint32_t *words = (const uint32_t *)0;
 
-tisp_msca_para_calc0x128:
-    /* asm: 5fbe8:	88680003 	lwl	t0,3(v1) */
+        word0 = words[16];
+        tmp = words[17];
+        val = words[18];
+        word3 = words[19];
+        goto calc;
+    }
 
-    /* asm: 5fbec:	98680000 	lwr	t0,0(v1) */
+neg_adjust:
+    val = (uintptr_t)half_span + (uintptr_t)val;
+    goto fit_check;
 
-    t1 = *(uint32_t *)((char *)t0 + 32);
-    a0 = *(uint32_t *)((char *)t0 + 36);
-    v0 = *(uint32_t *)((char *)t0 + 40);
+store_ch0:
+    /* Base 2 is the constant the lifted code left in the base register;
+     * the OEM asm (0x5fc28) loads a pointer with lwl/lwr here. */
+    *(uint32_t *)((char *)(uintptr_t)2 + 16) = val;
+    *(uint32_t *)((char *)val + 20) = shift_out;
+    *(uint32_t *)((char *)val + 24) = x_num;
+    *(uint32_t *)((char *)val + 28) = y_num;
+    return 0;
 
-    t0 = *(uint32_t *)((char *)(t0) + 44);
-    goto tisp_msca_para_calc0xa4;
+store_ch1:
+    /* Base 1: constant left in the base register by the lifted code (OEM asm 0x5fc5c). */
+    *(uint32_t *)((char *)(uintptr_t)1 + 48) = val;
+    *(uint32_t *)((char *)val + 52) = shift_out;
+    *(uint32_t *)((char *)val + 56) = x_num;
+    *(uint32_t *)((char *)val + 60) = y_num;
+    return 0;
 
-tisp_msca_para_calc0x144:
-    /* asm: 5fc04:	88680003 	lwl	t0,3(v1) */
-
-    /* asm: 5fc08:	98680000 	lwr	t0,0(v1) */
-
-    t1 = *(uint32_t *)((char *)t0 + 64);
-    a0 = *(uint32_t *)((char *)t0 + 68);
-    v0 = *(uint32_t *)((char *)t0 + 72);
-
-    t0 = *(uint32_t *)((char *)(t0) + 76);
-    goto tisp_msca_para_calc0xa4;
-
-tisp_msca_para_calc0x160:
-    v0 = (uintptr_t)t4 + (uintptr_t)v0;
-    goto tisp_msca_para_calc0xd4;
-
-tisp_msca_para_calc0x168:
-    /* asm: 5fc28:	88640003 	lwl	a0,3(v1) */
-
-    /* asm: 5fc2c:	98640000 	lwr	a0,0(v1) */
-
-    *(uint32_t *)((char *)a0 + 16) = v0;
-
-    /* asm: 5fc34:	88620003 	lwl	v0,3(v1) */
-
-    /* asm: 5fc38:	98620000 	lwr	v0,0(v1) */
-
-    *(uint32_t *)((char *)v0 + 20) = t2;
-
-    /* asm: 5fc40:	88620003 	lwl	v0,3(v1) */
-
-    /* asm: 5fc44:	98620000 	lwr	v0,0(v1) */
-
-    *(uint32_t *)((char *)v0 + 24) = a3;
-
-    /* asm: 5fc4c:	88620003 	lwl	v0,3(v1) */
-
-    /* asm: 5fc50:	98620000 	lwr	v0,0(v1) */
-
-    *(uint32_t *)((char *)v0 + 28) = a2;
-    goto tisp_msca_para_calc0x11c;
-
-tisp_msca_para_calc0x19c:
-    /* asm: 5fc5c:	88640003 	lwl	a0,3(v1) */
-
-    /* asm: 5fc60:	98640000 	lwr	a0,0(v1) */
-
-    *(uint32_t *)((char *)a0 + 48) = v0;
-
-    /* asm: 5fc68:	88620003 	lwl	v0,3(v1) */
-
-    /* asm: 5fc6c:	98620000 	lwr	v0,0(v1) */
-
-    *(uint32_t *)((char *)v0 + 52) = t2;
-
-    /* asm: 5fc74:	88620003 	lwl	v0,3(v1) */
-
-    /* asm: 5fc78:	98620000 	lwr	v0,0(v1) */
-
-    *(uint32_t *)((char *)v0 + 56) = a3;
-
-    /* asm: 5fc80:	88620003 	lwl	v0,3(v1) */
-
-    /* asm: 5fc84:	98620000 	lwr	v0,0(v1) */
-
-    *(uint32_t *)((char *)v0 + 60) = a2;
-    goto tisp_msca_para_calc0x11c;
-
-tisp_msca_para_calc0x1d0:
-    /* asm: 5fc90:	88640003 	lwl	a0,3(v1) */
-
-    /* asm: 5fc94:	98640000 	lwr	a0,0(v1) */
-
-    *(uint32_t *)((char *)a0 + 80) = v0;
-
-    /* asm: 5fc9c:	88620003 	lwl	v0,3(v1) */
-
-    /* asm: 5fca0:	98620000 	lwr	v0,0(v1) */
-
-    *(uint32_t *)((char *)v0 + 84) = t2;
-
-    /* asm: 5fca8:	88620003 	lwl	v0,3(v1) */
-
-    /* asm: 5fcac:	98620000 	lwr	v0,0(v1) */
-
-    *(uint32_t *)((char *)v0 + 88) = a3;
-
-    /* asm: 5fcb4:	88620003 	lwl	v0,3(v1) */
-
-    /* asm: 5fcb8:	98620000 	lwr	v0,0(v1) */
-
-    *(uint32_t *)((char *)v0 + 92) = a2;
-    goto tisp_msca_para_calc0x11c;
+store_ch2:
+    *(uint32_t *)((char *)tmp + 80) = val;
+    *(uint32_t *)((char *)val + 84) = shift_out;
+    *(uint32_t *)((char *)val + 88) = x_num;
+    *(uint32_t *)((char *)val + 92) = y_num;
+    goto out_ok;
 
     return 0;
 }
