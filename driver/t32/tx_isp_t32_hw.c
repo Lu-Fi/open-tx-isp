@@ -3360,7 +3360,7 @@ static bool t33_gr_gate(unsigned int id, u32 gain)
 static void t33_gr_commit(unsigned int id, int len)
 {
 	unsigned long flags;
-	u32 *buf;
+	u32 *buf, n;
 	unsigned int i, tries;
 
 	if (len <= 0 || !(t33_mod_built & (1ULL << id)) || !(buf = t33_mod_buf(id)))
@@ -3377,7 +3377,14 @@ static void t33_gr_commit(unsigned int id, int len)
 			break;
 		local_irq_restore(flags);
 	}
-	for (i = 0; i < T33_SLOT_WORDS; i++)
+	/*
+	 * #1486: only the words the core can fetch, word 0 (the length) and the longer of the old and the new
+	 * list, are compared (uncached loads with the interrupts off; was all 1024 words of the page).
+	 */
+	n = max_t(u32, buf[0], t33_gr_tmp[0]) + 1;	/* len is only a flag for some callers (TMO: 1) */
+	if (n > T33_SLOT_WORDS)
+		n = T33_SLOT_WORDS;
+	for (i = 0; i < n; i++)
 		if (buf[i] != t33_gr_tmp[i])
 			buf[i] = t33_gr_tmp[i];
 	t33_mod_dirty |= 1U << id;

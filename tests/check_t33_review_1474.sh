@@ -9,6 +9,7 @@
 #    the default curve is written back after init; tisp_reg_write_t33 does not read the list length l[0];
 #  - #1488: the T33 AWB run state is kmalloc memory like the vendor (tisp_awb_init 0x38ef0 private_kmalloc(0x1345c)),
 #    vzalloc only as the fallback, freed by its kind;
+#  - #1486: t33_gr_commit compares only the fetched words (0 .. the longer list length) with the interrupts off;
 #  - #1477: the defog work (event 3) is queued on the ISP event queue, not on system_wq (vendor tisp_event_push 0x6d01c);
 # Without an argument it also checks itself: every mutation of a copy of the sources must be reported.
 d=${1:-$(dirname "$0")/../driver}
@@ -48,6 +49,11 @@ run() {		# run <driver dir>: prints the findings, returns their number
 		{ echo "check_t33_review: #1488 AWB run state not kmalloc"; n=$((n + 1)); }
 	fbody "$D/t33/tx_isp_t33_awbc.c" awbc_free | grep -q 'if (is_vmalloc_addr(ai.a.st))' ||
 		{ echo "check_t33_review: #1488 AWB run state not freed by kind"; n=$((n + 1)); }
+	# #1486: bounded irq-off compare in t33_gr_commit
+	B=$(fbody "$D/t32/tx_isp_t32_hw.c" t33_gr_commit)
+	echo "$B" | grep -q 'n = max_t(u32, buf\[0\], t33_gr_tmp\[0\]) + 1;' && echo "$B" | grep -q 'for (i = 0; i < n; i++)' &&
+		! echo "$B" | grep -q 'for (i = 0; i < T33_SLOT_WORDS; i++)' ||
+		{ echo "check_t33_review: #1486 t33_gr_commit compares the whole page with the interrupts off"; n=$((n + 1)); }
 	# #1477: defog event work on the event queue
 	fbody "$D/t32/tx_isp_t32_hw.c" t33_dpf_isr | grep -q 't33_evq_queue(&t33_dpf_work);' ||
 		{ echo "check_t33_review: #1477 t33_dpf_work not on the event queue"; n=$((n + 1)); }
@@ -84,6 +90,8 @@ t33/tx_isp_t33_aec.c|s/aec_buf_cached(hbufs + front.hidx \* T33_AE_HBUF_BYTES, T
 t32/tx_isp_t32_hw.c|s/t33_evq_queue(&t33_dpf_work);/schedule_work(\&t33_dpf_work);/
 t33/tx_isp_t33_awbc.c|s/ai.a.st = kzalloc(n, GFP_KERNEL | __GFP_NOWARN);/ai.a.st = vzalloc(n);/
 t33/tx_isp_t33_awbc.c|s/if (is_vmalloc_addr(ai.a.st))/if (1)/
+t32/tx_isp_t32_hw.c|s/^	for (i = 0; i < n; i++)$/	for (i = 0; i < T33_SLOT_WORDS; i++)/
+t32/tx_isp_t32_hw.c|s/n = max_t(u32, buf\[0\], t33_gr_tmp\[0\]) + 1;/n = T33_SLOT_WORDS;/
 MUT
 	echo "check_t33_review: $((m - miss))/$m mutations detected"
 	[ $miss = 0 ] || fail=1
