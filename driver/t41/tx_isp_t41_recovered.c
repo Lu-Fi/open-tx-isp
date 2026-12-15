@@ -66586,92 +66586,62 @@ int64_t ispcore_sync_sensor_attr(uintptr_t sd, uint32_t video_arg)
 #undef T41_SYNC_ATTR_AT
 #undef T41_SYNC_VIDEO_AT
 
-/* WHOLE_DRIVER_CANDIDATE fn_00000000000703fc origin=fragment_seed original=ispcore_frame_channel_ir_qbuf */
+/* OEM: ispcore_frame_channel_ir_qbuf */
 int32_t ispcore_frame_channel_ir_qbuf(uintptr_t arg1, uintptr_t arg2)
 {
-    uint32_t var_18;
-    int32_t *v0;
-    uintptr_t *v1;
-    uintptr_t *s0;
-    uint32_t *s1;
-    uint32_t *a0;
+    uint32_t flags;
+    int32_t *val;
+    uintptr_t *inner;
+    uintptr_t *qbuf;
+    uint32_t *lock;
+    uint32_t *chan;
+    val = 0;
 
-    v0 = 0;
+    if (arg1 != 0 && (uint32_t)arg1 < 0xfffff001) {
+        inner = *(uintptr_t *)arg1;
+        if (inner != 0 && (uint32_t)inner < 0xfffff001)
+            val = *(uint32_t *)((char *)inner + 0x10c);
+    }
 
-    if (arg1 == 0)
-        goto label_70438;
+    chan = *(uint32_t *)((char *)arg1 + 0x20);
 
-    v1 = arg1;
-    if (v1 == 0)
-        goto label_70438;
+    if (val == 0 || (uint32_t)val >= 0xfffff001) {
+        val = -22;
+        if (chan == 0)
+            goto out;
+        if ((uint32_t)chan >= 0xfffff001)
+            goto out_einval;
+    }
 
-    if ((uint32_t)v1 >= 0xfffff001)
-        goto label_70438;
-
-    v1 = *(uintptr_t *)v1;
-    if (v1 == 0)
-        goto label_70438;
-
-    if ((uint32_t)v1 >= 0xfffff001)
-        goto label_70438;
-
-    v0 = *(uint32_t *)((char *)v1 + 0x10c);
-
-label_70438:
-    a0 = *(uint32_t *)((char *)arg1 + 0x20);
-
-    if (v0 == 0)
-        goto label_70450;
-
-    if ((uint32_t)v0 >= 0xfffff001)
-        goto label_70450;
-
-    goto label_70468;
-
-label_70450:
-    v0 = -22;
-    if (a0 == 0)
-        goto label_704e4;
-
-    if ((uint32_t)a0 >= 0xfffff001)
-        goto label_704e8;
-
-label_70468:
-    v0 = -22;
+    val = -22;
     if (arg2 == 0)
-        goto label_704e4;
-
+        goto out;
     if ((uint32_t)arg2 >= 0xfffff001)
-        goto label_704e8;
+        goto out_einval;
 
-    if (a0 == 0)
-        goto label_704f8;
+    if (chan == 0) {
+        flags = 0xa89;
+        val = 0x68e30;
+        /* #1129: stock 0x70568: func, 2697, func, 2697, buf (arg2), chan (NULL) */
+        ({ __asm__ volatile("" : : "r"("[%s %d] [ %s:%d ] error: buf = %p, chan = %p\n"), "r"(val)); isp_printf(2, t41_pf_irq, t41_pf_irq_fn, 2697, t41_pf_irq_fn, 2697, (void *)arg2, (void *)0); });
+    } else {
+        qbuf = arg2;
+        *(uint8_t *)((char *)arg2 - 0x1c) = 4;
+        lock = (uintptr_t)chan + 0xa8;
+        __private_spin_lock_irqsave(chan + 0xa8, &flags);
+        *(uint8_t *)((char *)qbuf - 0x1c) = 5;
+        chan = *(uint32_t *)((char *)qbuf + 8);
+        *(uint32_t *)((uintptr_t)qbuf - 0x18) += 1;
+        tisp_msca_addr_ir_fifo_write(chan);
+        /* Was argument-less: chan no longer held the lock here. */
+        private_spin_unlock_irqrestore(lock, (unsigned long)flags);
+    }
+    val = 0;
 
-    s0 = arg2;
-    *(uint8_t *)((char *)arg2 - 0x1c) = 4;
-    s1 = (uintptr_t)a0 + 0xa8;
-    __private_spin_lock_irqsave(a0 + 0xa8, &var_18);
-    *(uint8_t *)((char *)s0 - 0x1c) = 5;
-    a0 = *(uint32_t *)((char *)s0 + 8);
-    *(uint32_t *)((uintptr_t)s0 - 0x18) += 1;
-    tisp_msca_addr_ir_fifo_write(a0);
-    /* Was argument-less: a0 no longer held the lock here. */
-    private_spin_unlock_irqrestore(s1, (unsigned long)var_18);
-    v0 = 0;
-    goto label_704e4;
+out:
+    return val;
 
-label_704f8:
-    var_18 = 0xa89;
-    v0 = 0x68e30;
-    /* #1129: stock 0x70568: func, 2697, func, 2697, buf (arg2), chan (NULL) */
-    ({ __asm__ volatile("" : : "r"("[%s %d] [ %s:%d ] error: buf = %p, chan = %p\n"), "r"(v0)); isp_printf(2, t41_pf_irq, t41_pf_irq_fn, 2697, t41_pf_irq_fn, 2697, (void *)arg2, (void *)0); });
-    v0 = 0;
-    goto label_704e4;
-
-label_704e4:
-    return v0;
-
-label_704e8:
+out_einval:
     return -22;
 }
 
