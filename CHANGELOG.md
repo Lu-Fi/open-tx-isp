@@ -4,6 +4,13 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-15: T33 AE / AWB read their statistics cached, as the vendor (openimp #1322)
+
+- Vendor tx-isp-t33.ko: `tisp_ae_weight_mean` and `api_ae_long_process` call `private_dma_cache_sync(0, zone buffer, 4096, 0)` and read the AE zone buffer cached; `tisp_awb_malloc_info` allocates the four 0x7400-byte AWB banks with `private_kmalloc` and `tisp_t33_awb_long_alogrithm` reads them through the cached address (word 1 of `stAwbStatBuff`). Ours read both through KSEG1 (uncached, byte / lwl-lwr loads) on every frame.
+- Fix: `aec_zone_cached` (tx_isp_t33_aec.c) invalidates the current 4 KiB zone buffer and hands the cached alias to `t33_ae_load`; `awbc_stat_cached` (tx_isp_t33_awbc.c) invalidates the bank the algorithm picks (0x1608c & 3) and hands the cached alias to the AWB process. `stat[1]` stays the uncached alias for every other reader; the AE histogram read is unchanged.
+- Device (T33L, runtime ko reload, dark box, 25 fps, 2 x 20 s per variant, ISP kworker ticks / total system %): base 13.8 % / 20.6-27.4 %; + no stats pass 11.6 % / 13.7-26.6 %; + cached AE 10.8 % / 7.8-20.2 %; + cached AWB 9.4 % / 6.2-8.6 % (round 1: 6.4-8.2 %). The vendor isp_fw_process in the T33 box run: 11.0 %.
+- Guard: `tests/check_t33_stat_cached.sh` (`make t33_stat_cached_check`): both helpers invalidate the right bank and read the KSEG0 alias, both call sites use them; fails on the old code and on mutants (no AE invalidate, wrong AWB bank mask).
+
 ## 2026-12-14: T33 drops the per-frame statistics summary pass (openimp #1322)
 
 - The T33 interrupt handler scheduled `t33_stats_work` on every AWB / AE / AE-histogram interrupt: a bring-up summary for the proc file (#389) that read up to 32 x 32 AWB zones, 15 x 15 AE zones and the 256-bin histogram byte by byte through KSEG1 (uncached). The vendor tx-isp-t33.ko has no such pass (its `tisp_awb_interrupt_static` / `tisp_ae_interrupt_static` only read the buffer index and push the event); the summary only feeds `/proc/jz/isp/isp-m0`.

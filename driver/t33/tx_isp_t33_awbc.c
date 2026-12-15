@@ -221,6 +221,26 @@ static void awbc_free(void)
 	par_copy = NULL;
 }
 
+/*
+ * tisp_awb_malloc_info keeps the statistics buffers as cached kmalloc memory
+ * (word 1 = the KSEG0 address) and tisp_t33_awb_long_alogrithm reads them
+ * there.  Ours are DMA pages: the cached alias, the current bank (0x1608c,
+ * as the algorithm picks it) invalidated first.  stat[1] stays the uncached
+ * alias for every other reader (openimp #1322).
+ */
+#define AWBC_STAT_ONE	29696U	/* one zone statistics bank (0x7400) */
+static const u8 *awbc_stat_cached(const u8 *unc)
+{
+#ifdef CONFIG_MIPS
+	const u8 *c = (const u8 *)CKSEG0ADDR(CPHYSADDR((unsigned long)unc));
+
+	t32_hw_stat_sync(c + (t33_hw_rd(0x1608c) & 3) * AWBC_STAT_ONE, AWBC_STAT_ONE);
+	return c;
+#else
+	return unc;
+#endif
+}
+
 static void awbc_work_fn(struct work_struct *w)
 {
 	struct t33_awb_out *o;
@@ -241,7 +261,8 @@ static void awbc_work_fn(struct work_struct *w)
 	stat = (const u32 *)(unsigned long)stAwbStatBuff[0];
 	/* tisp_awb_process (event 12) on the buffer num_stat[0] of tisp_awb_interrupt_static */
 	satw_on = t32_awb_plus_enter(ai.a.par, ACCESS_ONCE(awb_sat_weight), &satw_save);	/* oimp_awb_plus, default off */
-	s = t33_awb_process_v(&awbv, (u8 *)(unsigned long)pst_awb_ct_detect[0], (const u8 *)(unsigned long)stat[1],
+	s = t33_awb_process_v(&awbv, (u8 *)(unsigned long)pst_awb_ct_detect[0],
+			      awbc_stat_cached((const u8 *)(unsigned long)stat[1]),
 			      ACCESS_ONCE(num_stat[0]), (u8 *)&info[T33_AWBV_DROPS], &counter, o);
 	t32_awb_plus_leave(ai.a.par, satw_on, satw_save);
 	if (s) {
