@@ -27038,31 +27038,34 @@ int64_t tx_isp_create_graph_and_nodes(uintptr_t ispdev)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000016e3c origin=fragment_seed original=tx_isp_probe */
+/* OEM: tx_isp_probe */
 int tx_isp_probe(struct platform_device *pdev)
 {
     struct platform_device *arg1 = pdev;
 
-    void *v0 = private_kmalloc(0x13c, 0x24000c0);
+    void *ispdev = private_kmalloc(0x13c, 0x24000c0);	/* ISP device block, 0x13c bytes */
+    /* pointer-typed as lifted; see the misc_register step below */
     int32_t *result;
 
-    if (v0 == 0) {
+    if (ispdev == 0) {
         ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] [ %s:%d ] Failed to allocate camera device\n")), "r"((uintptr_t)("tx_isp_probe"))); isp_printf(2, t41_pf_113, t41_pf_112, 2893, t41_pf_112, 2893); });
         return -12;
     }
 
-    memset(v0, 0, 0x13c);
+    memset(ispdev, 0, 0x13c);
 
-    struct platform_device **s2 = (void *)(*(struct platform_device ***)((uintptr_t)arg1 + 0x17 * 4));
-    void *s3 = (void *)((char *)v0 + 0x88);
+    /* platform data of the ISP platform device */
+    void *pdata = arg1->dev.platform_data;
+    /* { pdev, driver } pairs at +0x88, 8 bytes each */
+    void *slot = (char *)ispdev + 0x88;
 
-    if (s2 == 0) {
+    if (pdata == 0) {
         result = -22;
         goto out;
     }
 
-    uint32_t num_platforms = *(uint8_t *)((char *)s2 + 4);
-    if (num_platforms >= 0x11) {
+    uint32_t num_platforms = *(uint8_t *)((char *)pdata + 4);	/* platform count byte at +4 */
+    if (num_platforms > 16) {
         ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] [ %s:%d ] The number of platform device is too much!\n")), "r"((uintptr_t)("tx_isp_match_and_register_platforms"))); isp_printf(2, t41_pf_115, t41_pf_114, 2451, t41_pf_114, 2451); });
         result = -22;
         goto out;
@@ -27072,101 +27075,104 @@ int tx_isp_probe(struct platform_device *pdev)
     uint32_t count = num_platforms;
 
     while (fp < count) {
-        void **platform_list = *(void ***)((char *)s2 + 8);
-        struct platform_device *a1 = (void *)(*(struct platform_device **)((uintptr_t)platform_list + (fp << 2)));
-        *(struct platform_device **)s3 = a1;
+        /* platform device pointer array at platform data +8 */
+        struct platform_device **platforms = *(struct platform_device ***)((char *)pdata + 8);
+        struct platform_device *plat = platforms[fp];
+        *(struct platform_device **)slot = plat;
 
         void **isp_drivers_ptr = (void **)isp_drivers;
-        int32_t a0 = 0;
-
+        int32_t drv_idx = 0;
         while (1) {
-            void **s7 = *(void ***)isp_drivers_ptr;
-            char *v0_str = *(char **)a1;
-            char *v1_str = *(char **)((char *)s7 + 20);
-            uint32_t t1 = *(uint8_t *)v0_str;
+            void **drv = *(void ***)isp_drivers_ptr;
+            /* inline strcmp of pdev->name with the driver name at entry +0x14 */
+            const char *dev_name = plat->name;
+            const char *drv_name = *(const char **)((char *)drv + 20);
+            uint32_t dev_ch = *(const uint8_t *)dev_name;
             uint32_t at;
 
             while (1) {
-                at = *(uint8_t *)v1_str;
-                v0_str++;
-                v1_str++;
-                if (at != t1) break;
-                uint32_t temp = t1;
-                t1 = *(uint8_t *)v0_str;
-                if (temp == 0) {
-                    t1 = at;
+                at = *(const uint8_t *)drv_name;
+                dev_name++;
+                drv_name++;
+                if (at != dev_ch)
+                    break;
+                uint32_t prev_ch = dev_ch;
+                dev_ch = *(const uint8_t *)dev_name;
+                if (prev_ch == 0) {
+                    dev_ch = at;
                     break;
                 }
             }
 
             isp_drivers_ptr++;
-            if (t1 - at == 0) {
-                int32_t reg_result = private_platform_device_register(a1);
+            if (dev_ch - at == 0) {
+                /* names match: register the platform device */
+                int32_t reg_result = private_platform_device_register(plat);
                 result = reg_result;
 
                 if (reg_result != 0) {
                     ({ __asm__ volatile("" : : "r"("[%s %d] [ %s:%d ] Failed to register isp device(%d)\n"), "r"("tx_isp_match_and_register_platforms")); isp_printf(2, t41_pf_rd, t41_pf_fn_match, 2462, t41_pf_fn_match, 2462, fp); });	/* #1129: stock args (func, line, ...; module id byte 2 . byte 3) */
-                    *(struct platform_device **)s3 = 0;
+                    *(struct platform_device **)slot = 0;
                     goto cleanup_platforms;
                 }
 
-                void *s7_func = *(void **)s7;
-                if (s7_func != 0) {
-                    ((void (*)(void *, void *))s7_func)(a1, a1);
-                }
+                /* optional hook in the first word of the driver entry, called as (pdev, pdev) */
+                void (*hook)(void *, void *) = *(void (**)(void *, void *))drv;
+                if (hook != 0)
+                    hook(plat, plat);
 
-                *(void **)((uintptr_t)s3 + 4) = s7;
+                *(void **)((uintptr_t)slot + 4) = drv;
                 fp++;
-                goto next_platform;
+                break;
             }
 
-            a0++;
-            if (a0 == 6) {
+            /* isp_drivers holds six entries */
+            drv_idx++;
+            if (drv_idx == 6) {
                 fp++;
-                goto next_platform;
+                break;
             }
         }
 
-    next_platform:;
-        s3 = (void *)((char *)s3 + 8);
+        slot = (void *)((char *)slot + 8);
     }
 
-    *(uint32_t *)((char *)v0 + 0x84) = count;
-    private_spin_lock_init((void *)((char *)v0 + 0x11c));
+    *(uint32_t *)((char *)ispdev + 0x84) = count;	/* number of platform slots */
+    private_spin_lock_init((void *)((char *)ispdev + 0x11c));
 
-    if (tx_isp_module_init(arg1, v0) != 0) {
-        uint32_t var34 = *(uint8_t *)((char *)s2 + 3);
-        uint32_t var38 = *(uint8_t *)((char *)s2 + 2);
+    if (tx_isp_module_init(arg1, ispdev) != 0) {
+        uint32_t var34 = *(uint8_t *)((char *)pdata + 3);
+        uint32_t var38 = *(uint8_t *)((char *)pdata + 2);
         ({ __asm__ volatile("" : : "r"("[%s %d] [ %s:%d ] Failed to init isp module(%d.%d)\n"), "r"("tx_isp_probe")); isp_printf(2, t41_pf_ip, t41_pf_fn_probe, 2911, t41_pf_fn_probe, 2911, var38, var34); });	/* #1129: stock args (func, line, ...; module id byte 2 . byte 3) */
         result = -12;
         goto cleanup_platforms;
     }
 
-    *(uint8_t *)((char *)v0 + 0xc) = 0xff;
-    *(void **)((char *)v0 + 0x34) = &tx_isp_fops;
-    *(void **)((char *)v0 + 0x14) = &tx_isp_fops;
-    *(char **)((char *)v0 + 0x10) = "tx-isp";
+    /* struct miscdevice at +0x0c */
+    struct miscdevice *misc = (struct miscdevice *)((char *)ispdev + 0xc);
 
-    result = private_misc_register((void *)((char *)v0 + 0xc));
+    *(uint8_t *)&misc->minor = 0xff;	/* byte store to the low byte of minor */
+    *(void **)((char *)ispdev + 0x34) = &tx_isp_fops;	/* unknown word at +0x34 */
+    misc->fops = &tx_isp_fops;
+    misc->name = "tx-isp";
 
-    if (result < 0) {
-        ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] [ %s:%d ] Failed to register tx-isp miscdev!\n")), "r"((uintptr_t)("tx_isp_probe"))); isp_printf(2, t41_pf_116, t41_pf_112, 2926, t41_pf_112, 2926); });
-        result = -2;
-        goto deinit_module;
-    }
-
+    /*
+     * No error branch after misc_register in the reference build: the lifted
+     * "result < 0" test compared the pointer-typed result and never held.
+     */
+    result = private_misc_register(misc);
     void *proc_dir = private_jz_proc_mkdir("isp");
-    *(void **)((char *)v0 + 0x138) = proc_dir;
+    *(void **)((char *)ispdev + 0x138) = proc_dir;
 
     if (proc_dir == 0) {
         ({ __asm__ volatile("" : : "r"((uintptr_t)("[%s %d] [ %s:%d ] Failed to create debug directory of tx-isp!\n")), "r"((uintptr_t)("tx_isp_probe"))); isp_printf(2, t41_pf_117, t41_pf_112, 2933, t41_pf_112, 2933); });
-        private_misc_deregister((void *)((char *)v0 + 0xc));
+        private_misc_deregister((void *)((char *)ispdev + 0xc));
         goto deinit_module;
     }
 
     proc_isp = (uint32_t)proc_dir;
-    private_platform_set_drvdata(arg1, v0);
-    *(void **)((char *)((char *)&globe_ispdev)) = v0;
+    private_platform_set_drvdata(arg1, ispdev);
+    *(void **)&globe_ispdev = ispdev;
 
     /*
      * T40 creates the graph here, but the recovered T41 graph also registers
@@ -27174,14 +27180,18 @@ int tx_isp_probe(struct platform_device *pdev)
      * the insertion smoke path.
      */
     if (tx_isp_bringup_level >= 1) {
+        /*
+         * Cast and volatile local kept for SAME: the reference build calls
+         * through a stack slot (sw/lw 32(sp)) and uses only the low word.
+         */
         int32_t (*volatile create_graph)(uintptr_t) =
             (int32_t (*)(uintptr_t))(uintptr_t)tx_isp_create_graph_and_nodes;
-        result = create_graph((uintptr_t)v0);
+        result = create_graph((uintptr_t)ispdev);
 
         if (result != 0) {
             t41_procwatch_stop();
-            private_proc_remove(*(void **)((char *)v0 + 0x138));
-            private_misc_deregister((void *)((char *)v0 + 0xc));
+            private_proc_remove(*(void **)((char *)ispdev + 0x138));
+            private_misc_deregister((void *)((char *)ispdev + 0xc));
             goto deinit_module;
         }
     }
@@ -27189,7 +27199,7 @@ int tx_isp_probe(struct platform_device *pdev)
     /* Defer recovered memory bring-up until module insertion is stable. */
     if (tx_isp_bringup_level >= 2)
         isp_mem_init();
-    *(char **)((char *)v0 + 0x108) = "H20250310a";
+    *(char **)((char *)ispdev + 0x108) = "H20250310a";
     t41_procwatch_start();
 #ifndef OTX_BUILD_ID
 #define OTX_BUILD_ID "unknown"
@@ -27200,13 +27210,13 @@ int tx_isp_probe(struct platform_device *pdev)
     return 0;
 
 deinit_module:
-    tx_isp_module_deinit(v0);
+    tx_isp_module_deinit(ispdev);
 
 cleanup_platforms:
-    tx_isp_unregister_platforms((int32_t *)((char *)v0 + 0x88));
+    tx_isp_unregister_platforms((int32_t *)((char *)ispdev + 0x88));
 
 out:
-    private_kfree(v0);
+    private_kfree(ispdev);
     return result;
 }
 
@@ -62887,202 +62897,164 @@ int32_t tisp_g_osd_attr(uint32_t unused, struct t41_osd_attr_request *request)
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000006d0a4 origin=fragment_seed original=tisp_s_osd_block_attr */
-int32_t tisp_s_osd_block_attr(uint32_t a0, uintptr_t a1)
+/* OEM: tisp_s_osd_block_attr */
+int32_t tisp_s_osd_block_attr(uint32_t slot_addr, uintptr_t attr_addr)
 {
-    uint32_t a2 = 0;
-    uintptr_t *a3 = 0;
-    uint32_t t0 = 0;
-    uint32_t *t1 = 0;
-    uint32_t *t2 = 0;
-    uint32_t *t3 = 0;
-    uint32_t *t4 = 0;
-    uint32_t *t5 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+	uint32_t blk_index = 0;
+	uintptr_t *limits = 0;
+	uint32_t max_h = 0;
+	uint32_t *max_w = 0;
+	uint32_t *overflow = 0;
+	uint32_t *enable = 0;
+	uint32_t *blk_w = 0;
+	uint32_t *blk_h = 0;
+	uintptr_t *mscaler_base = 0;
+	uintptr_t *attr_alias = 0;
+    blk_index = *(uint8_t *)((char *)attr_addr + 0);
+    enable = *(uint8_t *)((char *)attr_addr + 1);
+    mscaler_base = (unsigned int *)&mscaler;
+    attr_alias = 1;
 
-    a2 = *(uint8_t *)((char *)a1 + 0);
-    t3 = *(uint8_t *)((char *)a1 + 1);
-    v0 = (unsigned int *)&mscaler;
-    v1 = 1;
+    slot_addr = blk_index + 152;
+    if (enable != attr_alias) { goto clear_block; }
 
-    a0 = a2 + 152;
-    if (t3 != v1) { goto tisp_s_osd_block_attr0x20c; }
+    limits = (uint32_t *)&msca;
+    slot_addr = slot_addr << 4;
 
-    a3 = (uint32_t *)&msca;
-    a0 = a0 << 4;
+    slot_addr = mscaler_base + slot_addr;
+    max_w = *(uint16_t *)((char *)limits + 22);
+    max_h = *(uint16_t *)((char *)slot_addr + 84);
+	max_h = max_w < max_h;
+	attr_alias = attr_addr;
+	if (!LIFT_LIKELY(max_h == 0) ||
+	    (max_h = *(uint16_t *)((char *)limits + 24),
+	     limits = *(uint16_t *)((char *)slot_addr + 86),
+	     limits = max_h < limits) != 0) {
+		/* current slot size exceeds the msca limits; limits is printed as is */
+		mscaler_base = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC6))); isp_printf(1, t41_1139_100, blk_index, limits, 0); });
+out_ok:
+		mscaler_base = 0;
+	} else {
+		blk_index = *(uint16_t *)((char *)attr_addr + 2);
+		blk_w = *(uint16_t *)((char *)attr_addr + 6);
+		limits = *(uint16_t *)((char *)attr_addr + 4);
+		overflow = blk_index + (uintptr_t)blk_w;
+		overflow = max_w < overflow;
+		blk_h = *(uint16_t *)((char *)(attr_addr) + 8);
+		if (LIFT_LIKELY(overflow == 0)) {
+			overflow = (uintptr_t)limits + (uintptr_t)blk_h;
+			overflow = max_h < overflow;
+			if (overflow == 0)
+				goto store_block;
+		}
+		/* new rectangle exceeds the msca limits */
+		mscaler_base = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7))); isp_printf(1, t41_pf_173, *(uint16_t *)((char *)attr_addr + 2), limits, blk_w, blk_h, max_w, max_h); });
+		mscaler_base = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC8)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_98, t41_1139_99, 857); });
+		mscaler_base = -1;
+	}
+	return (int32_t)mscaler_base;
 
-    a0 = v0 + a0;
-    t1 = *(uint16_t *)((char *)a3 + 22);
-    t0 = *(uint16_t *)((char *)a0 + 84);
-    t0 = t1 < t0;
+store_block:
+    *(uint8_t *)((char *)slot_addr + 94) = enable;
+    slot_addr = *(uint8_t *)((char *)attr_addr + 0);
+    blk_index = *(uint16_t *)((char *)attr_addr + 2);
+    slot_addr = slot_addr + 152;
+    slot_addr = slot_addr << 4;
+    slot_addr = mscaler_base + slot_addr;
+    *(uint16_t *)((char *)slot_addr + 80) = blk_index;
+    slot_addr = *(uint8_t *)((char *)attr_addr + 0);
+    blk_index = *(uint16_t *)((char *)attr_addr + 4);
+    slot_addr = slot_addr + 152;
+    slot_addr = slot_addr << 4;
+    slot_addr = mscaler_base + slot_addr;
+    *(uint16_t *)((char *)slot_addr + 82) = blk_index;
+    slot_addr = *(uint8_t *)((char *)attr_addr + 0);
+    blk_index = *(uint16_t *)((char *)attr_addr + 6);
+    slot_addr = slot_addr + 152;
+    slot_addr = slot_addr << 4;
+    slot_addr = mscaler_base + slot_addr;
+    *(uint16_t *)((char *)slot_addr + 84) = blk_index;
+    slot_addr = *(uint8_t *)((char *)attr_addr + 0);
+    blk_index = *(uint16_t *)((char *)attr_addr + 8);
+    slot_addr = slot_addr + 152;
+    slot_addr = slot_addr << 4;
+    slot_addr = mscaler_base + slot_addr;
+    *(uint16_t *)((char *)slot_addr + 86) = blk_index;
+    slot_addr = *(uint8_t *)((char *)attr_addr + 0);
+    blk_index = *(uint32_t *)((char *)attr_addr + 12);
+    slot_addr = slot_addr + 152;
+    slot_addr = slot_addr << 4;
+    slot_addr = mscaler_base + slot_addr;
 
-    v1 = a1;
-    if (LIFT_LIKELY(t0 == 0)) {
+    *(uint32_t *)((char *)slot_addr + 88) = blk_index;
+    slot_addr = *(uint8_t *)((char *)attr_addr + 0);
+    blk_index = *(uint16_t *)((char *)attr_addr + 16);
+    slot_addr = slot_addr + 152;
+    slot_addr = slot_addr << 4;
+    slot_addr = mscaler_base + slot_addr;
+    *(uint16_t *)((char *)slot_addr + 92) = blk_index;
+    slot_addr = *(uint8_t *)((char *)attr_addr + 0);
+    slot_addr = slot_addr + 152;
+    slot_addr = slot_addr << 4;
+    slot_addr = mscaler_base + slot_addr;
+    limits = *(uint16_t *)((char *)slot_addr + 80);
+    blk_index = *(uint16_t *)((char *)slot_addr + 84);
+    blk_index = blk_index + (uintptr_t)limits;
+    blk_index = max_w < blk_index;
 
-        t0 = *(uint16_t *)((char *)a3 + 24);
-        a3 = *(uint16_t *)((char *)a0 + 86);
-        a3 = t0 < a3;
+    max_w = (uintptr_t)max_w - (uintptr_t)limits;
+    if (LIFT_LIKELY(blk_index != 0)) {
 
-        if (a3 == 0) { goto tisp_s_osd_block_attr0x80; }
-
-    }
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC6))); isp_printf(1, t41_1139_100, a2, a3, 0); });
-
-tisp_s_osd_block_attr0x78:
-    v0 = 0;
-    goto tisp_s_osd_block_attr0xf4;
-
-tisp_s_osd_block_attr0x80:
-    a2 = *(uint16_t *)((char *)a1 + 2);
-    t4 = *(uint16_t *)((char *)a1 + 6);
-    a3 = *(uint16_t *)((char *)a1 + 4);
-    t2 = a2 + (uintptr_t)t4;
-    t2 = t1 < t2;
-
-    t5 = *(uint16_t *)((char *)(a1) + 8);
-    if (LIFT_LIKELY(t2 == 0)) {
-
-        t2 = (uintptr_t)a3 + (uintptr_t)t5;
-        t2 = t0 < t2;
-
-        if (t2 == 0) { goto tisp_s_osd_block_attr0x104; }
-
-    }
-    ;
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC7))); isp_printf(1, t41_pf_173, *(uint16_t *)((char *)a1 + 2), a3, t4, t5, t1, t0); });
-
-    v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC8)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_98, t41_1139_99, 857); });
-
-    v0 = -1;
-
-tisp_s_osd_block_attr0xf4:
-    return (int32_t)v0;
-
-tisp_s_osd_block_attr0x104:
-    *(uint8_t *)((char *)a0 + 94) = t3;
-    a0 = *(uint8_t *)((char *)a1 + 0);
-    a2 = *(uint16_t *)((char *)a1 + 2);
-    a0 = a0 + 152;
-    a0 = a0 << 4;
-    a0 = v0 + a0;
-    *(uint16_t *)((char *)a0 + 80) = a2;
-    a0 = *(uint8_t *)((char *)a1 + 0);
-    a2 = *(uint16_t *)((char *)a1 + 4);
-    a0 = a0 + 152;
-    a0 = a0 << 4;
-    a0 = v0 + a0;
-    *(uint16_t *)((char *)a0 + 82) = a2;
-    a0 = *(uint8_t *)((char *)a1 + 0);
-    a2 = *(uint16_t *)((char *)a1 + 6);
-    a0 = a0 + 152;
-    a0 = a0 << 4;
-    a0 = v0 + a0;
-    *(uint16_t *)((char *)a0 + 84) = a2;
-    a0 = *(uint8_t *)((char *)a1 + 0);
-    a2 = *(uint16_t *)((char *)a1 + 8);
-    a0 = a0 + 152;
-    a0 = a0 << 4;
-    a0 = v0 + a0;
-    *(uint16_t *)((char *)a0 + 86) = a2;
-    a0 = *(uint8_t *)((char *)a1 + 0);
-    a2 = *(uint32_t *)((char *)a1 + 12);
-    a0 = a0 + 152;
-    a0 = a0 << 4;
-    a0 = v0 + a0;
-
-    *(uint32_t *)((char *)a0 + 88) = a2;
-    a0 = *(uint8_t *)((char *)a1 + 0);
-    a2 = *(uint16_t *)((char *)a1 + 16);
-    a0 = a0 + 152;
-    a0 = a0 << 4;
-    a0 = v0 + a0;
-    *(uint16_t *)((char *)a0 + 92) = a2;
-    a0 = *(uint8_t *)((char *)a1 + 0);
-    a0 = a0 + 152;
-    a0 = a0 << 4;
-    a0 = v0 + a0;
-    a3 = *(uint16_t *)((char *)a0 + 80);
-    a2 = *(uint16_t *)((char *)a0 + 84);
-    a2 = a2 + (uintptr_t)a3;
-    a2 = t1 < a2;
-
-    t1 = (uintptr_t)t1 - (uintptr_t)a3;
-    if (LIFT_LIKELY(a2 != 0)) {
-
-        *(uint16_t *)((char *)a0 + 84) = t1;
+        *(uint16_t *)((char *)slot_addr + 84) = max_w;
 
     }
-    v1 = *(uint8_t *)((char *)v1 + 0);
-    v1 = v1 + 152;
-    v1 = (uintptr_t)v1 << 4;
-    v1 = (uintptr_t)v0 + (uintptr_t)v1;
-    a2 = *(uint16_t *)((char *)v1 + 82);
-    a0 = *(uint16_t *)((char *)v1 + 86);
-    a0 = a0 + a2;
-    a0 = t0 < a0;
+    attr_alias = *(uint8_t *)((char *)attr_alias + 0);
+    attr_alias = attr_alias + 152;
+    attr_alias = (uintptr_t)attr_alias << 4;
+    attr_alias = (uintptr_t)mscaler_base + (uintptr_t)attr_alias;
+    blk_index = *(uint16_t *)((char *)attr_alias + 82);
+    slot_addr = *(uint16_t *)((char *)attr_alias + 86);
+    slot_addr = slot_addr + blk_index;
+    slot_addr = max_h < slot_addr;
 
-    t0 = t0 - a2;
-    if (LIFT_LIKELY(a0 != 0)) {
+    max_h = max_h - blk_index;
+    if (LIFT_LIKELY(slot_addr != 0)) {
 
-        *(uint16_t *)((char *)v1 + 86) = t0;
+        *(uint16_t *)((char *)attr_alias + 86) = max_h;
 
     }
-    a0 = *(uint8_t *)((char *)a1 + 0);
-    v1 = 1;
-    v1 = (uintptr_t)v1 << a0;
-    a0 = *(uint32_t *)((char *)v0 + 2644);
-    v1 = (uintptr_t)v1 | a0;
+    slot_addr = *(uint8_t *)((char *)attr_addr + 0);
+    attr_alias = 1;
+    attr_alias = (uintptr_t)attr_alias << slot_addr;
+    slot_addr = *(uint32_t *)((char *)mscaler_base + 2644);
+    attr_alias = (uintptr_t)attr_alias | slot_addr;
 
-    *(uint32_t *)((char *)v0 + 2644) = v1;
-    goto tisp_s_osd_block_attr0x78;
+    *(uint32_t *)((char *)mscaler_base + 2644) = attr_alias;
+    goto out_ok;
 
-tisp_s_osd_block_attr0x20c:
-    a0 = a0 << 4;
-    a0 = v0 + a0;
-
-    *(uint8_t *)((char *)a0 + 94) = 0;
-    v1 = *(uint8_t *)((char *)a1 + 0);
-    v1 = v1 + 152;
-    v1 = (uintptr_t)v1 << 4;
-    v1 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint16_t *)((char *)v1 + 80) = 0;
-    v1 = *(uint8_t *)((char *)a1 + 0);
-    v1 = v1 + 152;
-    v1 = (uintptr_t)v1 << 4;
-    v1 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint16_t *)((char *)v1 + 82) = 0;
-    v1 = *(uint8_t *)((char *)a1 + 0);
-    v1 = v1 + 152;
-    v1 = (uintptr_t)v1 << 4;
-    v1 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint16_t *)((char *)v1 + 84) = 0;
-    v1 = *(uint8_t *)((char *)a1 + 0);
-    v1 = v1 + 152;
-    v1 = (uintptr_t)v1 << 4;
-    v1 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint16_t *)((char *)v1 + 86) = 0;
-    v1 = *(uint8_t *)((char *)a1 + 0);
-    v1 = v1 + 152;
-    v1 = (uintptr_t)v1 << 4;
-    v1 = (uintptr_t)v0 + (uintptr_t)v1;
-    *(uint32_t *)((char *)v1 + 88) = 0;
-    v1 = *(uint8_t *)((char *)a1 + 0);
-    v1 = v1 + 152;
-    v1 = (uintptr_t)v1 << 4;
-    v1 = (uintptr_t)v0 + (uintptr_t)v1;
-
-    *(uint16_t *)((char *)v1 + 92) = 0;
-    a0 = *(uint8_t *)((char *)a1 + 0);
-    v1 = 1;
-    v1 = (uintptr_t)v1 << a0;
-    a0 = *(uint32_t *)((char *)v0 + 2644);
-    v1 = (uintptr_t)v1 | a0;
-    *(uint32_t *)((char *)v0 + 2644) = v1;
-
-    v0 = 0;
-
-    return 0;
+clear_block:
+	slot_addr = slot_addr << 4;
+	slot_addr = mscaler_base + slot_addr;
+	*(uint8_t *)((char *)slot_addr + 94) = 0;
+	attr_alias = (uintptr_t *)((uintptr_t)mscaler_base + (((uintptr_t)*(uint8_t *)((char *)attr_addr + 0) + 608) << 4));
+	*(uint16_t *)((char *)attr_alias + 80) = 0;
+	attr_alias = (uintptr_t *)((uintptr_t)mscaler_base + (((uintptr_t)*(uint8_t *)((char *)attr_addr + 0) + 608) << 4));
+	*(uint16_t *)((char *)attr_alias + 82) = 0;
+	attr_alias = (uintptr_t *)((uintptr_t)mscaler_base + (((uintptr_t)*(uint8_t *)((char *)attr_addr + 0) + 608) << 4));
+	*(uint16_t *)((char *)attr_alias + 84) = 0;
+	attr_alias = (uintptr_t *)((uintptr_t)mscaler_base + (((uintptr_t)*(uint8_t *)((char *)attr_addr + 0) + 608) << 4));
+	*(uint16_t *)((char *)attr_alias + 86) = 0;
+	attr_alias = (uintptr_t *)((uintptr_t)mscaler_base + (((uintptr_t)*(uint8_t *)((char *)attr_addr + 0) + 608) << 4));
+	*(uint32_t *)((char *)attr_alias + 88) = 0;
+	attr_alias = (uintptr_t *)((uintptr_t)mscaler_base + (((uintptr_t)*(uint8_t *)((char *)attr_addr + 0) + 608) << 4));
+	*(uint16_t *)((char *)attr_alias + 92) = 0;
+	slot_addr = *(uint8_t *)((char *)attr_addr + 0);
+	attr_alias = 1;
+	attr_alias = (uintptr_t)attr_alias << slot_addr;
+	slot_addr = *(uint32_t *)((char *)mscaler_base + 2644);
+	attr_alias = (uintptr_t)attr_alias | slot_addr;
+	*(uint32_t *)((char *)mscaler_base + 2644) = attr_alias;
+	return 0;
 }
 
 /*
