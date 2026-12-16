@@ -909,21 +909,58 @@ def hist_case(rnd):
     c = expo_case(rnd); kind = rnd.choice(['empty', 'small', 'small', 'small', 'big'])
     hist = [0 if kind == 'empty' else rnd.getrandbits(rnd.choice([4, 10, 16])) if kind == 'small' else rnd.getrandbits(32) for _ in range(256)]
     if rnd.random() < .2: hist = [h if rnd.random() < .1 else 0 for h in hist]
-    def blocks():
+    def blocks(like=None):
         b = bytearray(rnd.getrandbits(8) for _ in range(2104))
         for chn in range(2):
             t = [rnd.randrange(256) for _ in range(4)]
             if rnd.random() < .8: t.sort()
             b[chn * 1052 + 1044:chn * 1052 + 1048] = bytes(t)
-        return struct.unpack('<526I', bytes(b))
+        if like: b[1052:1060] = like[1052:1060]     # openimp #1502: bins 0 and 1 of channel 1 are not ours to copy (valid input: equal)
+        return bytes(b)
+    last = blocks(); cur = blocks(last)
     c['pokes'] += [('st', 0, '<256I', tuple(hist)), ('st', 0x2164, '<2H', (rnd.choice([1920, rnd.getrandbits(16)]), rnd.choice([1080, rnd.getrandbits(16)]))),
-                   ('hist', 0, '<526I', blocks()), ('hist_last', 0, '<526I', blocks())]
+                   ('hist', 0, '<526I', struct.unpack('<526I', cur)), ('hist_last', 0, '<526I', struct.unpack('<526I', last))]
     c['calls'] = [('api_ae_long_process', (), ()), ('api_ae_long_process', (), ())]; c['hist'] = True
     return c
 
 
 def part_hist(a, ve, eo, eb):
     return part_cases(a, ve, eo, eb, 'hist', a.hist, hist_case, ['api_ae_long_process'], 4410539)
+
+
+def part_defects(a, eo, eb):
+    """openimp #1502 defect inputs, new code only (the vendor reads / writes outside its blocks there): deflick_n == 0 must
+    give the result of deflick_n == 1 and deflick_n == 255 that of 119 (table of equal entries), no stop, no guard note; the
+    old code must stop or differ on some of them; api_ae_long_process must leave bins 0 and 1 of channel 1 alone."""
+    pre = next(p for p, q in AT.recs(a.dumps[0]) if AT.hdr(p)[0] == 0x39353241)
+    rnd = random.Random(1502); n = bad = old_bad = 0
+    for k in range(a.defects):
+        c = alloc_case(rnd); per = rnd.randrange(1, 60); tail = [('par', 0x7a0, '<H', 1), ('st', 0x2438, '<120H', (per,) * 120)]
+        res = {}
+        for tag, dn, rn in (('0', 0, 1), ('255', 255, 119)):
+            for nm, v in (('d', dn), ('r', rn)):
+                cc = dict(c); cc['pokes'] = c['pokes'] + tail + [('st', 0x2612, '<B', v)]
+                res[tag, nm, 'n'] = expo_run(eo, pre, cc, False)[0]; res[tag, nm, 'o'] = expo_run(eb, pre, cc, False)[0]
+            def mask(r):    # the state's own deflick_n byte is the one thing that differs by construction
+                out = []
+                for x in r:
+                    st = bytearray(x[4]['st']); st[0x2612] = 0; out.append(x[:4] + ({**x[4], 'st': bytes(st)},) + x[5:])
+                return out
+            on, rf = mask(res[tag, 'd', 'n']), mask(res[tag, 'r', 'n']); n += 1
+            if any(x[0] for x in on) or len(on) != len(rf) or any(not algo_same(x, y, 0) or x[1] != y[1] for x, y in zip(on, rf)):
+                bad += 1
+                if bad <= 6: print('defects case %d n=%s: new stops or differs from the clamped state (stops %s, calls %d/%d, same %s)' % (k, tag, [x[0] for x in on], len(on), len(rf), [algo_same(x, y, 0) and x[1] == y[1] for x, y in zip(on, rf)]))
+            od = mask(res[tag, 'd', 'o'])
+            if any(x[0] for x in od) or len(od) != len(on) or any(not algo_same(x, y, 0) for x, y in zip(od, on)): old_bad += 1
+    hb = 0
+    for k in range(max(1, a.defects // 10)):
+        c = hist_case(rnd); cur = bytearray(struct.pack('<526I', *next(v for b, o, f, v in c['pokes'] if b == 'hist'))); cur[1052:1060] = bytes(rnd.getrandbits(8) for _ in range(8))
+        c['pokes'] = c['pokes'] + [('hist', 1052, '<2I', struct.unpack('<2I', bytes(cur[1052:1060]))), ('hist_last', 1052, '<2I', (0x11111111, 0x22222222))]
+        o = expo_run(eo, pre, c, False)[0]; ob = expo_run(eb, pre, c, False)[0]
+        if any(x[0] for x in o) or o[-1][9][16 + 1052:16 + 1060] != bytes(cur[1052:1060]): hb += 1; print('defects hist case %d: neighbour channel touched' % k)
+        if ob[-1][9][16 + 1052:16 + 1060] != bytes(cur[1052:1060]): old_bad += 1
+    print('defects: %d search states, %d bad (new), old code stops or differs in %d cases; hist neighbour touched in %d' % (n, bad, old_bad, hb))
+    return bad or hb or not old_bad
 
 
 def part_alloc(a, ve, eo, eb):
@@ -988,6 +1025,7 @@ if __name__ == '__main__':
     ap.add_argument('--par', type=int, default=0)
     ap.add_argument('--alloc', type=int, default=0)
     ap.add_argument('--hist', type=int, default=0)
+    ap.add_argument('--defects', type=int, default=0)
     ap.add_argument('--verbose', action='store_true')
     ap.add_argument('--list', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 't41_vae', 'c_functions.txt'))
     a = ap.parse_args()
@@ -1016,6 +1054,8 @@ if __name__ == '__main__':
     if a.hist:
         ve = AT.Vend(a.ko).e; ve.hle['__private_spin_lock_irqsave'] = lambda em: 0; ve.hle['private_spin_unlock_irqrestore'] = lambda em: 0
         bad, done = part_hist(a, ve, eo, eb); rc |= bool(bad); tested |= done & set(names)
+    if a.defects:
+        rc |= bool(part_defects(a, eo, eb))
     if a.chain:
         bad, cov = part_chain(a, eo, eb, names); rc |= bool(bad)
         for n, (hit, total) in cov.report().items():
