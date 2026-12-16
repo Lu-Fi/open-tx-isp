@@ -7,8 +7,8 @@ defog function still the instruction-by-instruction translation of the vendor mo
 oracle_t41_vae_direct_1480.py.  Each function listed in tools/t41_vae/c_functions_dfg.txt that has a case generator
 here runs N random cases in the vendor module (stock function), BASE_O and NEW_O (register-form entry vae_<name>):
 the result word (where the function has one), the output buffers and, for the functions that work on the channel's
-defog block (tisp_defog_get_data, _update_trans_k, _ev_update; the calls of one case carry the state), the info,
-tuning and work blocks must be equal in all three.  A case in which our side counts a guard note (divide by zero:
+defog block (the calls of one case carry the state), the info, tuning, work and reg2 blocks, the ISP register writes
+and the kfree / vfree calls must be equal in all three.  A case in which our side counts a guard note (divide by zero:
 the vendor's result is undefined there) is compared BASE_O against NEW_O only.
 tisp_defog_process (calls Tiziano_defog_soft and the register writer) is proven by the frame run of
 oracle_t41_vae_direct_1480.py --defog (register writes == vendor, module data == before).
@@ -19,10 +19,14 @@ import argparse, os, random, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import oracle_t41_vae_direct_1480 as D
 from unicorn import UC_HOOK_CODE
+from unicorn.mips_const import UC_MIPS_REG_A0
 
 K0 = D.K0; LOW = K0 | D.LOW_PHYS; CSP = K0 | (D.SP_PHYS + 0x8000); VSP = K0 | (D.SP_PHYS + D.SP_SZ - 0x1000); M32 = 0xffffffff
 BA, BB, BC, OUT = LOW + 0x1000, LOW + 0x2000, LOW + 0x3000, LOW + 0x4000        # argument buffers
 INFO, PAR, WORK, REC = LOW + 0x5000, LOW + 0x6000, LOW + 0x8000, LOW + 0xa000   # defog block of the channel
+INFO2, WORK2, REG2, BUS = LOW + 0x5800, LOW + 0x9000, LOW + 0xc000, 0x01234000  # second channel's block; reg2 block; bus address of REC
+for _n in ('kfree', 'vfree'):    # frees are part of the compared call record (with the register writes)
+    D.HLE[_n] = lambda e, _n=_n: (e.regs.append((_n, e.get_reg(UC_MIPS_REG_A0))), 0)[1]
 CHAIN_ONLY = {'tisp_defog_process'}
 
 
@@ -107,20 +111,102 @@ def c_state(rnd):
     return ([(INFO, info), (PAR, bytes(par)), (WORK, rb(rnd, 4096)), (REC, rb(rnd, 1536)), ('info', ch)], calls, [(INFO, 48), (PAR, 1024), (WORK, 4096)])
 
 
-CASES = [('cmp', c_cmp, 1), ('max', c_max, 1), ('f9', c_f9, 1), ('f25', c_f25, 1), ('itp', c_itp, 2), ('str', c_str, 2), ('pm', c_pm, 1), ('state', c_state, 2)]
-RESULT = {'dfg_array_cmp', 'tisp_defog_api_set_strength', 'tisp_defog_api_get_strength', 'tisp_defog_ev_update', 'tisp_defog_pm_get_regsize'}
+def par_block(rnd):
+    t = thresholds(rnd); par = bytearray(rb(rnd, 728)); par[622] = rnd.choice([0, 0, 0, 1, 7]); struct.pack_into('<9I', par, 644, *t)
+    for o in (284, 317, 335, 353, 354, 355, 356, 357, 358):          # gain and strengths: both sides of 64 / 128
+        if rnd.random() < .5: par[o] = rnd.choice([0, 1, 63, 64, 65, 127, 128, 129, 255])
+    return par, t
 
 
-def run(e, vendor, case):
+def info_block(rnd, par=PAR, work=WORK, **kw):
+    f = dict(stat_buf=REC, stat_bus=BUS, ev=rnd.getrandbits(rnd.choice([12, 20, 32])), dim0=rnd.randrange(20, 300), dim1=rnd.randrange(20, 300),
+             wdr=rnd.choice([0, 0, 1, 5]), frames=rnd.randrange(4), zoomk=rnd.getrandbits(8), night=rnd.choice([0, 0, 1, 2]), v0=0, v1=0, reg2=REG2)
+    f.update(kw)
+    return struct.pack('<11I4B3I', 0, f['stat_buf'], f['stat_bus'], par, work, f['reg2'], f['ev'], f['dim0'], f['dim1'], f['wdr'], f['frames'],
+                       f['zoomk'], 0, 0, 0, f['night'], f['v0'], f['v1'])
+
+
+def c_wei(rnd):
+    n = rnd.choice([0, 1, 2, rnd.randrange(40), rnd.randrange(700)]); top = rnd.choice([32, 32, 8, 3]); lo = rnd.randrange(33 - top)
+    return ([(BA, bytes(lo + rnd.randrange(top) for _ in range(n)) + b'\xff' * 8), (BB, rb(rnd, n + 8, rnd.choice([8, 8, 5, 2]))), (OUT, rb(rnd, 48))],
+            [('defog_wei_interpcot', (n, BA, BB, OUT), ())], [(OUT, 48)])
+
+
+def c_p2(rnd):
+    """update_reg_para2 on a random tuning block, then the zone-image writer (tisp_defog_write_reg_para3, and through pm_resume)"""
+    ch = rnd.randrange(2); par, _ = par_block(rnd)
+    return ([(INFO, info_block(rnd)), (PAR, bytes(par)), (WORK, rb(rnd, 4096)), (REG2, rb(rnd, 512)), ('slots', INFO, INFO)],
+            [('tisp_defog_update_reg_para2', (ch,), ()), ('tisp_defog_write_reg_para3', (ch,), ()), ('tisp_defog_pm_resume', (), ())],
+            [(INFO, 64), (PAR, 1024), (WORK, 4096), (REG2, 512)])
+
+
+def c_irq(rnd):
+    """statistics interrupt: record k of channel 0's buffer (or none), frame counter of the channel; twice"""
+    ch = rnd.randrange(2); calls = []
+    fr = lambda: rnd.choice([0, 1, 5, 254, 255, 1 << 30, (1 << 30) + 5, 0x7fffffff, 0x80000000, 0xbfffffff, 0xffffffff, rnd.getrandbits(32)])
+    w = [(INFO, info_block(rnd, frames=fr())), (INFO2, info_block(rnd, work=WORK2, stat_buf=0x10, stat_bus=BUS + 2048 * rnd.randrange(4), frames=fr())),
+         (WORK, rb(rnd, 8192)), (REC, rb(rnd, 8192)), ('slots', INFO, INFO2)]
+    for _ in range(2):
+        calls.append(('rr', rnd.choice([BUS + 2048 * rnd.randrange(4), BUS + 2048 * rnd.randrange(4), BUS + 8192, BUS - 2048, BUS + 4, rnd.getrandbits(32)])))
+        calls.append(('tisp_defog_interrupt_static', (ch,), ()))
+    return w, calls, [(INFO, 64), (INFO2, 64), (WORK, 8192)]
+
+
+def c_dei(rnd):
+    """deinit: every buffer there or not, block there or not; the frees are in the call record"""
+    ch = rnd.randrange(2); z = lambda v: rnd.choice([0, v, v])
+    info = info_block(rnd, stat_buf=z(REC), stat_bus=z(BUS), work=z(WORK), reg2=z(REG2), v0=z(0xc0100000), v1=z(0xc0200000))
+    sl = [0, 0]; sl[ch] = rnd.choice([INFO, INFO, INFO, 0]); sl[ch ^ 1] = rnd.choice([0, INFO2])
+    return ([(INFO, info), (INFO2, rb(rnd, 64)), ('slots', sl[0], sl[1]), ('tpm', [rnd.choice([0, rnd.getrandbits(32)]) for _ in range(3)])],
+            [('tisp_defog_deinit', (ch,), ())], [(INFO, 64), (INFO2, 64), ('slots',), ('tpm',)])
+
+
+def c_mode(rnd):
+    """day/night refresh, tuning block get / set, strength and WDR switch on one random defog block (state carried);
+    the zone weights (defog_count_weight35abc) and the two register writers run inside"""
+    ch = rnd.randrange(2); par, t = par_block(rnd); new, _ = par_block(rnd)
+    if rnd.random() < .5: new[461] = par[461]
+    zk = par[461] if rnd.random() < .5 else rnd.getrandbits(8)
+    bank = BB - 0x16e00; tat = bytearray(rb(rnd, 512))
+    for c in range(2): struct.pack_into('<I', tat, c * 128 + 216, rnd.choice([0, 1, 1, rnd.getrandbits(32)]))
+    w = [(INFO, info_block(rnd, zoomk=zk, ev=near(rnd, t))), (PAR, bytes(par) + rb(rnd, 296)), (WORK, rb(rnd, 4096)), (REG2, rb(rnd, 512)), (BA, bytes(new)), (BB, rb(rnd, 2048)),
+         (BC, bytes(tat)), (OUT, rb(rnd, 4096)), ('slots', INFO, INFO), ('tattr', rnd.choice([BC, BC, BC, 0])), ('bank', ch, bank, bank + 1024)]
+    calls = [('tisp_defog_dn_params_refresh', (ch, rnd.choice([0, 1, 1, 7]), rnd.randrange(20, 300), rnd.randrange(20, 300)), ()),
+             ('tisp_s_defog_ratio', (ch,), ()), ('tisp_defog_param_array_get', (ch, OUT, OUT + 0x800), ()),
+             ('tisp_defog_wdr_en', (ch, rnd.choice([0, 1, 1, rnd.getrandbits(32)])), ()), ('tisp_defog_param_array_set', (ch, BA), ()),
+             ('tisp_s_defog_ratio', (ch,), ())]
+    return w, calls, [(INFO, 64), (PAR, 1024), (WORK, 4096), (REG2, 512), (OUT, 4096)]
+
+
+def c_pms(rnd):
+    return [(OUT, struct.pack('<I', OUT + 16) + rb(rnd, 2044))], [('rr', rnd.getrandbits(32)), ('tisp_defog_pm_suspend', (rnd.getrandbits(32), OUT), ())], [(OUT, 2048)]
+
+
+CASES = [('cmp', c_cmp, 1), ('max', c_max, 1), ('f9', c_f9, 1), ('f25', c_f25, 1), ('itp', c_itp, 2), ('str', c_str, 2), ('pm', c_pm, 1), ('state', c_state, 2),
+         ('wei', c_wei, 2), ('p2', c_p2, 1), ('irq', c_irq, 1), ('dei', c_dei, 1), ('mode', c_mode, 1), ('pms', c_pms, 1)]
+RESULT = {'dfg_array_cmp', 'tisp_defog_api_set_strength', 'tisp_defog_api_get_strength', 'tisp_defog_ev_update', 'tisp_defog_pm_get_regsize',
+          'tisp_defog_write_reg_para3', 'tisp_defog_interrupt_static', 'tisp_defog_deinit', 'tisp_defog_wdr_en', 'tisp_defog_dn_params_refresh',
+          'tisp_defog_param_array_get', 'tisp_defog_param_array_set', 'tisp_defog_pm_suspend', 'tisp_defog_pm_resume'}
+
+
+def run(e, vendor, case, swap=False):
     writes, calls, reads = case; out = []; ins = {}
-    for a, b in writes:
-        if a == 'info':
-            e.write((e.addr('defog_info') if vendor else e.addr('dfg_bss') + 240), struct.pack('<2I', 0, 0))
-            e.write((e.addr('defog_info') if vendor else e.addr('dfg_bss') + 240) + 4 * b, struct.pack('<I', INFO))
-        else: e.write(a, b)
+    slots = e.addr('defog_info') if vendor else e.addr('dfg_bss') + 240
+    tpm = e.addr('tpm_cb' if vendor else 'dfg_tpm_cb') + 120
+    e.kheap = K0 | D.KHEAP_PHYS; e.rr = 0
+    for w in writes:
+        if w[0] == 'info':
+            e.write(slots, struct.pack('<2I', 0, 0)); e.write(slots + 4 * w[1], struct.pack('<I', INFO))
+        elif w[0] == 'slots': e.write(slots, struct.pack('<2I', w[1], w[2]))
+        elif w[0] == 'tpm': e.write(tpm, struct.pack('<3I', *w[1]))
+        elif w[0] == 'tattr': e.write(e.addr('tisp_tattr'), struct.pack('<I', w[1]))
+        elif w[0] == 'bank':        # tuning bin banks of the channel: day, night
+            for nm, v in zip(('tparams_day', 'tparams_night'), w[2:][::-1] if swap else w[2:]): e.write(e.addr(nm if vendor else nm + '_storage') + 4 * w[1], struct.pack('<I', v))
+        else: e.write(w[0], w[1])
     if not vendor: e.write(e.addr('vae_faults'), b'\0' * 4)
-    for name, regs, stack in calls:
-        regs = list(regs) + [0] * (4 - len(regs))
+    for name, regs, stack in [c if len(c) == 3 else (c[0], c[1], None) for c in calls]:
+        if name == 'rr': e.rr = regs; continue        # what system_reg_read gives from here on
+        regs = list(regs) + [0] * (4 - len(regs)); e.regs.clear()
         if vendor:
             for k, w in enumerate(stack): e.write(VSP + 16 + 4 * k, struct.pack('<I', w))
             v0, _, n, stop = e.kcall(name, *regs); f = 0
@@ -129,7 +215,8 @@ def run(e, vendor, case):
             v0, _, n, stop = e.kcall('vae_' + name, *regs, CSP)
             f = struct.unpack('<I', e.read(e.addr('vae_faults'), 4))[0]
         ins[name] = ins.get(name, 0) + n
-        out.append((stop, v0 if name in RESULT else 0, tuple(bytes(e.read(a, n)) for a, n in reads), f))
+        rd = tuple(bytes(e.read(slots, 8)) if r[0] == 'slots' else bytes(e.read(tpm, 12)) if r[0] == 'tpm' else bytes(e.read(r[0], r[1])) for r in reads)
+        out.append((stop, v0 if name in RESULT else 0, rd + (repr(e.regs).encode(),), f))
         if stop: break
     return out, ins
 
@@ -148,23 +235,26 @@ class Cover:
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('ko'); ap.add_argument('new'); ap.add_argument('--base', required=True)
     ap.add_argument('--n', type=int, default=300); ap.add_argument('--only', default='')
+    ap.add_argument('--base-swaps-banks', action='store_true', help='BASE_O is from before the fix of openimp #1504 (tisp_s_defog_ratio read the '
+                    'night bank by day and the day bank by night): it gets the two bank pointers exchanged')
     ap.add_argument('--list', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 't41_vae', 'c_functions_dfg.txt'))
     a = ap.parse_args()
     names = [l.strip() for l in open(a.list) if l.strip() and not l.startswith('#')]
     eo = D.ours(a.new); eb = D.ours(a.base); ve = D.vendor_emu(a.ko); cov = Cover(eb, names)
-    rc = 0; calls = {}; ins = {}; guards = 0
+    rc = 0; calls = {}; ins = {}; guards = 0; swapped = 0
     for tag, gen, mul in CASES:
         if a.only and tag not in a.only.split(','): continue
         rnd = random.Random(sum(map(ord, tag)) * 7919); bad = vbad = stopped = g = 0
         for k in range(a.n * mul):
             case = gen(rnd)
-            on, i_n = run(eo, False, case); ob, i_b = run(eb, False, case); ov, i_v = run(ve, True, case)
+            on, i_n = run(eo, False, case); ob, i_b = run(eb, False, case, swap=a.base_swaps_banks); ov, i_v = run(ve, True, case)
+            if a.base_swaps_banks and tag == 'mode' and run(eb, False, case)[0] != on: swapped += 1
             if any(x[0] for x in on + ob + ov): stopped += 1
             if on != ob:
                 bad += 1
                 if bad <= 4: print('%s case %d: new != before (call %d)' % (tag, k, next((i for i, (x, y) in enumerate(zip(on, ob)) if x != y), -1)))
                 continue
-            for i, (name, _, _) in enumerate(case[1]):
+            for i, name in enumerate(c[0] for c in case[1] if c[0] != 'rr'):
                 if i >= len(on): break
                 if on[i][3] != (on[i - 1][3] if i else 0): g += 1; break          # guard note in this call
                 if i >= len(ov) or on[i][:3] != ov[i][:3]:
@@ -186,5 +276,8 @@ if __name__ == '__main__':
         elif not a.only: print('%-30s NOT TESTED' % name); rc = 1
     for nm, (lo, hi) in sorted(cov.rng.items()):
         print('cover %-30s %4d of %4d instructions of the previous body' % (nm, len(cov.hit[nm]), (hi - lo) // 4))
+    if a.base_swaps_banks:
+        print('BASE_O ran with the day and night bank exchanged (openimp #1504); with the banks as they are it differs from new in %d mode cases' % swapped)
+        if not a.only and not swapped: print('--base-swaps-banks given, but BASE_O does not have the defect'); rc = 1
     print('oracle_t41_dfg_c:', 'FAIL' if rc else 'ok')
     sys.exit(1 if rc else 0)

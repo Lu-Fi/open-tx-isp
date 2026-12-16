@@ -23,6 +23,26 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t41ae_ev_alloc_calc` (`driver/t41/tx_isp_t41_ae_c.inc`): `deflick_n` is clamped to the 120-entry table (`t41ae_deflick_n`; 0 acts like 1, no read of entry 65535), the period search is bounded (`t41ae_deflick_find`, no 8-bit wrap that never ends for `deflick_n` 255). `t41ae_api_long_process` copies the thresholds with 8 bytes, not 16 (the vendor overwrote bins 0 and 1 of the next channel). Same pattern as T23 #1389.
 - Proof: `oracle_t41_ae_c.py --alloc --hist` equal to the vendor module on valid inputs; new `--defects` part: defect inputs give defined results (no stop, same as the clamped state, neighbour channel untouched; the old code stops or differs); `tests/check_t41_ae_defects_1502.sh` (old code fails, 6 mutants killed).
 - T32 / T33 `private_gpio_free` keeps its `gpio_is_valid` check (openimp #1500): documented in `docs/BEYOND_VENDOR.md`, comment in the code. No behaviour change.
+## 2026-12-16: T41 defog batch D2: 12 more functions in readable C; tisp_s_defog_ratio takes the right tuning bank (openimp #539, #1480, #1504)
+
+- Defog batch D2 (`driver/t41/tx_isp_t41_dfg_c.inc`): `defog_wei_interpcot`, `tisp_defog_update_reg_para2`,
+  `tisp_defog_write_reg_para3`, `tisp_defog_interrupt_static`, `tisp_defog_deinit`, `tisp_defog_wdr_en`,
+  `tisp_defog_dn_params_refresh`, `tisp_defog_param_array_get` / `_set`, `tisp_s_defog_ratio`, `tisp_defog_pm_suspend` /
+  `_pm_resume`. The info, tuning (728 bytes), reg2 and work blocks have their fields named. 25 of 30 defog functions; left in
+  register form: `defog_count_weight35abc`, `tisp_defog_write_reg_para1` / `_para2`, `Tiziano_defog_soft`, `tisp_defog_init`.
+- Fix (openimp #1504): the translated `tisp_s_defog_ratio` (IMP defog strength) scaled the trans tables of the night
+  tuning bank by day and of the day bank by night, since the first translation; the vendor module takes the day bank for
+  mode 0. The C version follows the vendor. Found by the new oracle part `mode`; no oracle had called the function before.
+- Proof (`audit/t41-ae-c/prove-d2.log`): `tools/ko_emu/oracle_t41_dfg_c.py` with six new parts (300 / 600 cases each): result
+  words, the info / tuning / work / reg2 blocks, the ISP register writes and the kfree / vfree calls equal in the vendor
+  module, the previous translation and the new object; the previous object runs with the two bank pointers exchanged
+  (`--base-swaps-banks`, #1504: 300 of 300 `mode` cases differ without it). Frame run 24 frames, 4416 register writes ==
+  vendor. Source mutants 34 of 35 fail (the survivor is equivalent). `tests/t41_dfg_host.sh` OK.
+- Beyond vendor (row extended in `docs/BEYOND_VENDOR.md`): the event record of `tisp_defog_interrupt_static` starts
+  zeroed (the vendor sets only the id); `defog_wei_interpcot` skips an index >= 32 with a guard note (not reachable).
+- Not per-frame, slower than the vendor in instructions: `defog_wei_interpcot` 2139 vs 1867, `tisp_defog_update_reg_para2`
+  2358 vs 1922 (init, day/night and tuning-tool paths). Defog frame 46065 -> 44835 instructions (vendor 32562).
+
 ## 2026-12-16: T41 defog: first 13 functions in readable C (openimp #539, #1480)
 
 - Defog batch D1, new `driver/t41/tx_isp_t41_dfg_c.inc` (list `tools/t41_vae/c_functions_dfg.txt`): `tisp_defog_process`,

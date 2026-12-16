@@ -12,3 +12,15 @@ tisp_defog_strength_itp
 tisp_defog_api_set_strength
 tisp_defog_api_get_strength
 tisp_defog_pm_get_regsize
+defog_wei_interpcot
+tisp_defog_update_reg_para2
+tisp_defog_write_reg_para3
+tisp_defog_interrupt_static
+tisp_defog_deinit
+tisp_defog_wdr_en
+tisp_defog_dn_params_refresh
+tisp_defog_param_array_get
+tisp_defog_param_array_set
+tisp_s_defog_ratio
+tisp_defog_pm_suspend
+tisp_defog_pm_resume
