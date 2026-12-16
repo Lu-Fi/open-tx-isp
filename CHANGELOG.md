@@ -23,6 +23,22 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t41ae_ev_alloc_calc` (`driver/t41/tx_isp_t41_ae_c.inc`): `deflick_n` is clamped to the 120-entry table (`t41ae_deflick_n`; 0 acts like 1, no read of entry 65535), the period search is bounded (`t41ae_deflick_find`, no 8-bit wrap that never ends for `deflick_n` 255). `t41ae_api_long_process` copies the thresholds with 8 bytes, not 16 (the vendor overwrote bins 0 and 1 of the next channel). Same pattern as T23 #1389.
 - Proof: `oracle_t41_ae_c.py --alloc --hist` equal to the vendor module on valid inputs; new `--defects` part: defect inputs give defined results (no stop, same as the clamped state, neighbour channel untouched; the old code stops or differs); `tests/check_t41_ae_defects_1502.sh` (old code fails, 6 mutants killed).
 - T32 / T33 `private_gpio_free` keeps its `gpio_is_valid` check (openimp #1500): documented in `docs/BEYOND_VENDOR.md`, comment in the code. No behaviour change.
+## 2026-12-16: T41 defog init wrote its PM callbacks behind `dfg_tpm_cb` (openimp #1503)
+
+- `dfg_tpm_cb` (`driver/t41/tx_isp_t41_dfg.h`), the stand-in for the vendor's PM callback table, had 16 words; the translated
+  vendor `tisp_defog_init` stores `tisp_defog_pm_get_regsize` / `_pm_suspend` / `_pm_resume` at +120 / +124 / +128 and
+  `tisp_defog_deinit` clears them. The three words landed 56..68 bytes behind the array, in whatever `.bss` objects followed it
+  (object of 420fa9de7: `isp_ch0_frm_done`, `t41_wdr_buf_info[0..1]`), at every defog init since the defog translation.
+  The table has 40 words now, with a build-time check that it covers +128.
+- Found by the module data compare of the defog oracle when a rewrite changed the `.bss` order (before, both builds had the
+  same objects behind the table and the compare by symbol name was equal). `tools/ko_emu/oracle_t41_vae_direct_1480.py --defog`
+  now fails when a defog PM callback address sits in any object but `dfg_tpm_cb` words 30..32; against a base object from
+  before the fix it names the objects hit and leaves them and the table out of the compare (`data_diff`, also used by
+  `oracle_t41_ae_c.py`). Proof: `audit/t41-ae-c/prove-d1b.log` (run on the following defog commit).
+- `tests/t41_vae_diff.sh` is retired for the AE: with all 71 functions in C both sides of that fuzz were the same stubs and
+  it still printed IDENTICAL. It now prints `retired: no register-form AE left` and exits 0 with only that line while
+  `tx_isp_t41_vae_gen.inc` has no register-form body (it never covered the defog file).
+
 ## 2026-12-16: T41 vendor AE: all 71 functions in readable C (openimp #539, #1480)
 
 - Batch 10 / 11, the last 6 functions of the AE chain in `driver/t41/tx_isp_t41_ae_c.inc`: `tisp_ae_ev_list_alloc_calc`

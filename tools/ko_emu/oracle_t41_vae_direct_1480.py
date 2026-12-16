@@ -240,6 +240,19 @@ ONLY_BASE = {'fliker_ae_stable'}
 IGNORE = ONLY_BASE | {'vae_calls'}
 
 
+def pm_victims(img):
+    """objects other than dfg_tpm_cb that hold a defog PM callback address (openimp #1503: with the 16-word table the
+    three stores of tisp_defog_init at +120..+128 landed in the .bss objects behind it)"""
+    return {n for n, (ws, tail) in img.items() if n != 'dfg_tpm_cb' and any(isinstance(w, str) and w.startswith('vae_tisp_defog_pm_') for w in ws)}
+
+
+def data_diff(new, base):
+    """names of the module objects that differ.  Not compared: IGNORE; dfg_tpm_cb (grew with #1503; part_defog checks
+    its three callback words in NEW_O); in BASE_O (built before #1503) the objects the stray callback stores hit."""
+    skip = IGNORE | {'dfg_tpm_cb'} | pm_victims(base)
+    return sorted(n for n in set(new) | set(base) if n not in skip and new.get(n) != base.get(n))
+
+
 def part_chain(a, eo, eb, vd):
     pre = next(p for p, q in AT.recs(a.dumps[0]) if AT.hdr(p)[0] == 0x39353241)
     rnd = random.Random(1480); frames = [rnd_stats(rnd) for _ in range(a.chain)]
@@ -290,7 +303,7 @@ def part_chain(a, eo, eb, vd):
     bad = 0
     if 'base' in res:
         for i, (x, y) in enumerate(zip(res['new'][1], res['base'][1])):
-            dd = sorted(n for n in set(x[3]) | set(y[3]) if n not in IGNORE and x[3].get(n) != y[3].get(n))
+            dd = data_diff(x[3], y[3])
             if x[:3] != y[:3] or dd:
                 bad += 1
                 if bad <= 4:
@@ -338,9 +351,15 @@ def part_defog(a, eo, eb, vk):
             tot += n1 + n2; outs.append((v0, list(e.regs), e.data_image()))
         res[tag] = (tot, outs)
     bad = 0
+    # openimp #1503: the three PM callbacks must sit in dfg_tpm_cb (+120..+128) and nowhere else
+    img = res['new'][1][-1][2]; cb = img.get('dfg_tpm_cb', ((), b''))[0]
+    if pm_victims(img) or list(cb[30:33]) != ['vae_tisp_defog_pm_get_regsize+0', 'vae_tisp_defog_pm_suspend+0', 'vae_tisp_defog_pm_resume+0']:
+        print('defog: PM callbacks outside dfg_tpm_cb in %s, table words 30..32 %s (openimp #1503)' % (sorted(pm_victims(img)), list(cb[30:33]))); bad += 1
+    if 'base' in res and pm_victims(res['base'][1][-1][2]):
+        print('defog: BASE_O is from before openimp #1503 (PM callbacks in %s): those objects and dfg_tpm_cb are not compared' % sorted(pm_victims(res['base'][1][-1][2])))
     if 'base' in res:
         for i, (x, y) in enumerate(zip(res['new'][1], res['base'][1])):
-            dd = sorted(n for n in set(x[2]) | set(y[2]) if n not in IGNORE and x[2].get(n) != y[2].get(n))
+            dd = data_diff(x[2], y[2])
             if x[:2] != y[:2] or dd:
                 bad += 1
                 if bad <= 4: print('defog frame %d: new != before (regs %d/%d, data %s)' % (i, len(x[1]), len(y[1]), dd[:6]))

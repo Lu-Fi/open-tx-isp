@@ -26,7 +26,11 @@ MODULE_PARM_DESC(t41_defog, "defog: 1 = OEM defog chain (default, registers equa
 /* OEM statics: .bss+0x3ea0 (deghost_en_flag_tmp and the defog words behind it;
  * +0xf0 is the per-channel info pointer) and the PM callback table */
 static u32 dfg_bss[64] __aligned(8);
-static u32 dfg_tpm_cb[16] __aligned(8);
+/* the vendor's PM callback table: tisp_defog_init / _deinit use the words at +120, +124, +128 (openimp #1503:
+ * with 16 words these three stores landed behind the array, in whatever .bss objects followed it) */
+#define T41_DFG_TPM_WORDS 40
+static u32 dfg_tpm_cb[T41_DFG_TPM_WORDS] __aligned(8);
+_Static_assert(sizeof(dfg_tpm_cb) >= 128 + 4, "dfg_tpm_cb must cover the vendor's PM callback slots (+120..+128)");
 static u32 t41_dfg_live;
 static u32 t41_dfg_irqs, t41_dfg_frames, t41_dfg_evs;
 module_param_named(defog_irqs, t41_dfg_irqs, uint, 0444);

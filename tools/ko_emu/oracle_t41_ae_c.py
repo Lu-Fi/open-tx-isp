@@ -389,7 +389,7 @@ def part_chain(a, eo, eb, names):
             outs[tag] = res
         d = 0
         for i, (x, y) in enumerate(zip(outs['new'], outs['base'])):
-            dd = sorted(n for n in set(x[3]) | set(y[3]) if n not in D.IGNORE and x[3].get(n) != y[3].get(n))
+            dd = D.data_diff(x[3], y[3])
             if x[:3] != y[:3] or dd:
                 d += 1
                 if bad + d <= 4: print('chain %s frame %d: new != before (ret %s/%s, blocks %s, data %s)' % (
