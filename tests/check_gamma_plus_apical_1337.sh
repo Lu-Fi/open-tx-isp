@@ -17,7 +17,7 @@ chk driver/t20/sdk/source/apical-isp/tx-isp-core-tuning.c 't20_gamma_plus_fix();
 chk driver/t10/tx_isp_t10_firmware.c '#include "../t20/tx_isp_t20_firmware.c"'
 chk $U30 'static unsigned int t30_gamma_ev_str\[TX_ISP_GAMMA_PLUS_KNOTS\] = TX_ISP_GAMMA_PLUS_STR_INIT;'
 chk $U30 'tx_isp_gamma_plus_fix(&t30_gamma_plus_st);'
-chk $T30 't30_gamma_plus_lut(short_ptr, len, mode, gamma_plus);'
+chk $T30 't30_gamma_plus_lut(gamma, len, mode, gamma_plus);'
 chk $T30 't30_gamma_plus_write(\*(uint8_t \*)(ctx + T30_ISPC_WDR_MODE));'
 chk $T30 't30_gamma_plus_fix();'
 chk driver/t30/Kbuild 'tx_isp_t30_gamma_plus.o'
