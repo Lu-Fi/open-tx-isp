@@ -182,11 +182,82 @@ def c_pms(rnd):
     return [(OUT, struct.pack('<I', OUT + 16) + rb(rnd, 2044))], [('rr', rnd.getrandbits(32)), ('tisp_defog_pm_suspend', (rnd.getrandbits(32), OUT), ())], [(OUT, 2048)]
 
 
+def c_cw(rnd):
+    """defog_count_weight35abc alone: image sizes up to 400 (1 in 15: 720 x 1280), any zoomk; 1 in 10: 5 MP / 4K, where the tables are cut"""
+    if rnd.random() < .12:        # 5 MP / 4K with a large zoomk: the scaled tables pass 0x3fff (5 MP) / 0x1fff (4K) and are cut (t41dfg_cap_table)
+        return ([(BA, rb(rnd, 64)), (BB, rb(rnd, 64)), (OUT, rb(rnd, 256))],
+                [('defog_count_weight35abc', (*rnd.choice([(1620, 2880), (2160, 3840), (2160, 3840)]), rnd.choice([255, rnd.randrange(180, 256)]), BA),
+                  (BB, OUT, OUT + 32, OUT + 64, OUT + 96, OUT + 128))], [(BA, 64), (BB, 64), (OUT, 256)])
+    h, w = (720, 1280) if rnd.random() < .07 else (rnd.choice([0, 4, 9, 14, rnd.randrange(400)]), rnd.choice([0, 8, 17, rnd.randrange(400)])) if rnd.random() < .15 \
+        else (rnd.randrange(20, 400), rnd.randrange(20, 400))
+    return ([(BA, rb(rnd, 64)), (BB, rb(rnd, 64)), (OUT, rb(rnd, 256))],
+            [('defog_count_weight35abc', (h, w, rnd.choice([rnd.getrandbits(8), 128, 255, 1, 0]), BA), (BB, OUT, OUT + 32, OUT + 64, OUT + 96, OUT + 128))],
+            [(BA, 64), (BB, 64), (OUT, 256)])
+
+
+def c_wr(rnd):
+    """the writers of register groups 1 and 2 on a random tuning block (update_reg_para2 sets the table pointers)"""
+    ch = rnd.randrange(2); par, _ = par_block(rnd)
+    return ([(INFO, info_block(rnd)), (PAR, bytes(par)), (WORK, rb(rnd, 4096)), (REG2, rb(rnd, 512)), ('slots', INFO, INFO)],
+            [('tisp_defog_update_reg_para2', (ch,), ()), ('tisp_defog_write_reg_para1', (ch,), ()), ('tisp_defog_write_reg_para2', (ch,), ())],
+            [(PAR, 1024), (REG2, 512)])
+
+
+def work_block(rnd):
+    """work block for the frame work: counters and gains that give levels over the whole range, every switch of cfg"""
+    n = rnd.choice([rnd.randrange(64, 40000), 11448, 25920]); code = rnd.randrange(4); wk = bytearray(rb(rnd, 4096))
+    if rnd.random() < .1:         # tiny images (n < 64 zones, code 0): gains up to 2^30, the rounding bit of the level is set
+        n = rnd.choice([2, 2, rnd.randrange(2, 64)]); code = 0
+    top = rnd.choice([n * 300, n * 300, n * 120, n * 40, n * 600]) >> code
+    struct.pack_into('<540I', wk, 0, *[min(rnd.randrange(top + 1), 0x1fffff) for _ in range(540)])
+    struct.pack_into('<4I', wk, 2160, *[(0x80000000 + (m >> 1)) // m for m in (n, n + rnd.randrange(64), n + rnd.randrange(64), n + rnd.randrange(64))])
+    struct.pack_into('<2I', wk, 2176, PAR + 175, PAR + 180)
+    cfg = [rnd.choice([0, 0, 0, 1, 9]), rnd.choice([0, 0, 1, 3]), rnd.getrandbits(8), rnd.getrandbits(8), rnd.getrandbits(8), rnd.choice([1, 1, 1, 0, 2]),
+           rnd.choice([rnd.randrange(1, 256), rnd.randrange(1, 32), rnd.randrange(1, 256), 0 if rnd.random() < .1 else 7]), rnd.getrandbits(8), rnd.getrandbits(8), rnd.choice([1, 1, 1, 0, 2])]
+    if rnd.random() < .7: cfg[7] = rnd.randrange(32); cfg[8] = rnd.randrange(1, 64)
+    if rnd.random() < .1: cfg[8] = 0            # hi = 0: a flat window (val 0, second frame) is at the upper bound: 0, not 255
+    wk[2415:2425] = bytes(cfg); wk[2455] = rnd.randrange(12); wk[2456] = rnd.randrange(20); wk[2457] = code
+    if rnd.random() < .04: wk[2381:2390] = bytes(9)             # all-zero 3 x 3 kernel: divide by zero
+    if rnd.random() < .04: wk[2390:2415] = bytes(25)
+    k = rnd.random()
+    wk[3178:3434] = bytes(256) if k < .4 else bytes(rnd.choice([0, 1, 16, 17]) for _ in range(256)) if k < .8 else rb(rnd, 256)
+    return wk
+
+
+def c_soft(rnd):
+    """Tiziano_defog_soft twice on one work block (luma of the last frame and the two level caches carried)"""
+    ch = rnd.randrange(2); par, _ = par_block(rnd); kn = sorted(rnd.getrandbits(8) for _ in range(5))
+    if rnd.random() < .15: kn = [rnd.getrandbits(8) for _ in range(5)]          # knots not rising / equal: divide by zero, negative spans
+    if rnd.random() < .15: kn[1] = kn[0]        # two equal first knots: a luma on the knot takes the second segment
+    par[175:180] = bytes(kn)
+    w = [(INFO, info_block(rnd, v0=BA, v1=BB)), (PAR, bytes(par)), (WORK, bytes(work_block(rnd))), (BA, rb(rnd, 512)), (BB, rb(rnd, 256)), ('slots', INFO, INFO)]
+    return w, [('Tiziano_defog_soft', (ch, WORK), ()), ('Tiziano_defog_soft', (ch, WORK), ())], [(WORK, 4096), (BA, 512), (BB, 256)]
+
+
+def c_init(rnd):
+    """tisp_defog_init with the tuning block at tparamsP + 0x13acc: sizes with and without the 1080p constants, weights kept
+    (zoomk 128 and the sizes in the block) or worked out; all blocks are on the emulated heap (read as one image)"""
+    ch = rnd.randrange(2); par, _ = par_block(rnd)
+    big = rnd.random() < .3         # sizes with shift codes 1..3: weights kept (working them out takes 10^8 instructions), 1080p also without
+    w, h = rnd.choice([(1920, 1080), (1920, 1080), (2880, 1620), (3840, 2160), (2560, 1440), (2304, 1296), (1600, 1200), (2592, 1944)]) if big else \
+        rnd.choice([(1280, 720), (640, 360), (rnd.randrange(40, 700), rnd.randrange(40, 500)), (rnd.randrange(40, 700), rnd.randrange(40, 500)),
+                    (rnd.randrange(40), rnd.randrange(500)), (rnd.randrange(700), rnd.randrange(22))])
+    keep = rnd.random() < (.4 if not big else .25 if (w, h) == (1920, 1080) else 1)
+    if keep:
+        par[461] = 128; struct.pack_into('<2H', par, 624, w & 0xffff if not big and rnd.random() < .2 else w, h & 0xffff)
+        if not big and rnd.random() < .2: struct.pack_into('<H', par, 626, 7)
+    elif par[461] == 128 and rnd.random() < .5: struct.pack_into('<2H', par, 624, w & 0xffff, h & 0xffff ^ 1)
+    return ([(PAR, bytes(par) + rb(rnd, 296)), (BA, struct.pack('<2I', w, h)), ('slots', 0, 0), ('tparamsP', ch, PAR - 0x13acc)],
+            [('tisp_defog_init', (ch, BA), ())], [(PAR, 1024), ('heap', 0x3400)])
+
+
 CASES = [('cmp', c_cmp, 1), ('max', c_max, 1), ('f9', c_f9, 1), ('f25', c_f25, 1), ('itp', c_itp, 2), ('str', c_str, 2), ('pm', c_pm, 1), ('state', c_state, 2),
-         ('wei', c_wei, 2), ('p2', c_p2, 1), ('irq', c_irq, 1), ('dei', c_dei, 1), ('mode', c_mode, 1), ('pms', c_pms, 1)]
+         ('wei', c_wei, 2), ('p2', c_p2, 1), ('irq', c_irq, 1), ('dei', c_dei, 1), ('mode', c_mode, .34), ('pms', c_pms, 1),
+         ('cw', c_cw, .5), ('wr', c_wr, 1), ('soft', c_soft, 2), ('init', c_init, .34)]
 RESULT = {'dfg_array_cmp', 'tisp_defog_api_set_strength', 'tisp_defog_api_get_strength', 'tisp_defog_ev_update', 'tisp_defog_pm_get_regsize',
           'tisp_defog_write_reg_para3', 'tisp_defog_interrupt_static', 'tisp_defog_deinit', 'tisp_defog_wdr_en', 'tisp_defog_dn_params_refresh',
-          'tisp_defog_param_array_get', 'tisp_defog_param_array_set', 'tisp_defog_pm_suspend', 'tisp_defog_pm_resume'}
+          'tisp_defog_param_array_get', 'tisp_defog_param_array_set', 'tisp_defog_pm_suspend', 'tisp_defog_pm_resume',
+          'tisp_defog_write_reg_para1', 'tisp_defog_write_reg_para2', 'tisp_defog_init'}
 
 
 def run(e, vendor, case, swap=False):
@@ -194,12 +265,14 @@ def run(e, vendor, case, swap=False):
     slots = e.addr('defog_info') if vendor else e.addr('dfg_bss') + 240
     tpm = e.addr('tpm_cb' if vendor else 'dfg_tpm_cb') + 120
     e.kheap = K0 | D.KHEAP_PHYS; e.rr = 0
+    if any(r[0] == 'heap' for r in reads): e.write(K0 | D.KHEAP_PHYS, bytes(0x3400))
     for w in writes:
         if w[0] == 'info':
             e.write(slots, struct.pack('<2I', 0, 0)); e.write(slots + 4 * w[1], struct.pack('<I', INFO))
         elif w[0] == 'slots': e.write(slots, struct.pack('<2I', w[1], w[2]))
         elif w[0] == 'tpm': e.write(tpm, struct.pack('<3I', *w[1]))
         elif w[0] == 'tattr': e.write(e.addr('tisp_tattr'), struct.pack('<I', w[1]))
+        elif w[0] == 'tparamsP': e.write(e.addr('tparamsP' if vendor else 'tparamsP_storage') + 4 * w[1], struct.pack('<I', w[2]))
         elif w[0] == 'bank':        # tuning bin banks of the channel: day, night
             for nm, v in zip(('tparams_day', 'tparams_night'), w[2:][::-1] if swap else w[2:]): e.write(e.addr(nm if vendor else nm + '_storage') + 4 * w[1], struct.pack('<I', v))
         else: e.write(w[0], w[1])
@@ -207,6 +280,7 @@ def run(e, vendor, case, swap=False):
     for name, regs, stack in [c if len(c) == 3 else (c[0], c[1], None) for c in calls]:
         if name == 'rr': e.rr = regs; continue        # what system_reg_read gives from here on
         regs = list(regs) + [0] * (4 - len(regs)); e.regs.clear()
+        e.max_insns = 400_000_000 if name in ('tisp_defog_init', 'defog_count_weight35abc') else 20_000_000        # init at 1080p works out the weights: 2 * 10^7
         if vendor:
             for k, w in enumerate(stack): e.write(VSP + 16 + 4 * k, struct.pack('<I', w))
             v0, _, n, stop = e.kcall(name, *regs); f = 0
@@ -215,7 +289,7 @@ def run(e, vendor, case, swap=False):
             v0, _, n, stop = e.kcall('vae_' + name, *regs, CSP)
             f = struct.unpack('<I', e.read(e.addr('vae_faults'), 4))[0]
         ins[name] = ins.get(name, 0) + n
-        rd = tuple(bytes(e.read(slots, 8)) if r[0] == 'slots' else bytes(e.read(tpm, 12)) if r[0] == 'tpm' else bytes(e.read(r[0], r[1])) for r in reads)
+        rd = tuple(bytes(e.read(slots, 8)) if r[0] == 'slots' else bytes(e.read(tpm, 12)) if r[0] == 'tpm' else bytes(e.read(K0 | D.KHEAP_PHYS, r[1])) if r[0] == 'heap' else bytes(e.read(r[0], r[1])) for r in reads)
         out.append((stop, v0 if name in RESULT else 0, rd + (repr(e.regs).encode(),), f))
         if stop: break
     return out, ins
@@ -245,11 +319,14 @@ if __name__ == '__main__':
     for tag, gen, mul in CASES:
         if a.only and tag not in a.only.split(','): continue
         rnd = random.Random(sum(map(ord, tag)) * 7919); bad = vbad = stopped = g = 0
-        for k in range(a.n * mul):
+        ncase = max(1, int(a.n * mul))
+        for k in range(ncase):
             case = gen(rnd)
             on, i_n = run(eo, False, case); ob, i_b = run(eb, False, case, swap=a.base_swaps_banks); ov, i_v = run(ve, True, case)
             if a.base_swaps_banks and tag == 'mode' and run(eb, False, case)[0] != on: swapped += 1
-            if any(x[0] for x in on + ob + ov): stopped += 1
+            if any(x[0] for x in on + ob + ov):
+                stopped += 1
+                if stopped <= 4: print('%s case %d stopped: new %s, before %s, vendor %s' % (tag, k, *[next((x[0] for x in o if x[0]), '-') for o in (on, ob, ov)]))
             if on != ob:
                 bad += 1
                 if bad <= 4: print('%s case %d: new != before (call %d)' % (tag, k, next((i for i, (x, y) in enumerate(zip(on, ob)) if x != y), -1)))
@@ -267,7 +344,7 @@ if __name__ == '__main__':
                 calls[name] = calls.get(name, 0) + 1
             for nm in i_n:
                 t = ins.setdefault(nm, [0, 0, 0]); t[0] += i_v.get(nm, 0); t[1] += i_b.get(nm, 0); t[2] += i_n[nm]
-        print('%-5s: %d cases, %d differ (new vs before), %d stopped, %d != vendor, %d end at a guard note' % (tag, a.n * mul, bad, stopped, vbad, g))
+        print('%-5s: %d cases, %d differ (new vs before), %d stopped, %d != vendor, %d end at a guard note' % (tag, ncase, bad, stopped, vbad, g))
         rc |= bool(bad or vbad or stopped); guards += g
     for name in names:
         if name in calls:

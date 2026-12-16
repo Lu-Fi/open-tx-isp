@@ -8,10 +8,20 @@ set -e
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$HERE/..; REF=${1:-origin/next}; N=${2:-200}; S=${3:-8}
 # Retired 2026-12-16 (openimp #539): every AE function is readable C now (tools/t41_vae/c_functions.txt), so both sides
 # of this fuzz would be the same stubs.  A test that compares nothing must not report IDENTICAL: it only says so and
-# exits 0.  It runs again as soon as tx_isp_t41_vae_gen.inc has a register-form body.  (It never covered the defog
-# file; defog: tests/t41_dfg_host.sh and tools/ko_emu/oracle_t41_dfg_c.py / oracle_t41_vae_direct_1480.py --defog.)
-grep -q '^u64 noinline vae_' $REPO/driver/t41/tx_isp_t41_vae_gen.inc ||
-	{ echo "t41_vae_diff: retired: no register-form AE left, see tools/ko_emu/oracle_t41_ae_c.py"; exit 0; }
+# exits 0.  It runs again as soon as tx_isp_t41_vae_gen.inc has a register-form body.  It never covered the defog
+# file (defog: tests/t41_dfg_host.sh and tools/ko_emu/oracle_t41_dfg_c.py / oracle_t41_vae_direct_1480.py --defog) and
+# says that too: retired for the defog when tx_isp_t41_dfg_gen.inc has no register-form body either (2026-12-16, all
+# 30 defog functions are C), else how many defog bodies this test does not look at.
+if ! grep -q '^u64 noinline vae_' $REPO/driver/t41/tx_isp_t41_vae_gen.inc; then
+	echo "t41_vae_diff: retired: no register-form AE left, see tools/ko_emu/oracle_t41_ae_c.py"
+	nd=$(grep -c '^u64 noinline vae_' $REPO/driver/t41/tx_isp_t41_dfg_gen.inc || true)
+	if [ "$nd" = 0 ]; then
+		echo "t41_vae_diff: retired for the defog too: no register-form defog left, see tools/ko_emu/oracle_t41_dfg_c.py"
+	else
+		echo "t41_vae_diff: NOT COVERED: $nd register-form defog bodies (this test never compared the defog file)"
+	fi
+	exit 0
+fi
 W=$(mktemp -d); [ -n "$KEEP" ] || trap 'rm -rf $W' EXIT
 prep() { # $1 = out prefix, stdin: header, $2: inc
 	sed -n '/^#include "tx_isp_t41_vae_gen.inc"/q;p' > $1.top.h

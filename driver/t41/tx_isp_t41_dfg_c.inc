@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
- * T41 defog (t41_defog=1): the functions of the H20250310a defog chain that are rewritten into readable C
- * (openimp #539 / #1480).  Each one replaces its register-form translation in tx_isp_t41_dfg_gen.inc and is proven
- * against it and the vendor module (tools/ko_emu/oracle_t41_dfg_c.py).  tools/t41_vae/c_functions_dfg.txt lists them.
+ * T41 defog (t41_defog=1): the H20250310a defog chain in readable C (openimp #539 / #1480), all 30 functions
+ * (tools/t41_vae/c_functions_dfg.txt).  Each one replaced its register-form translation and is proven against it
+ * and the vendor module (tools/ko_emu/oracle_t41_dfg_c.py, oracle_t41_vae_direct_1480.py --defog).
  * Same rules as tx_isp_t41_ae_c.inc: the vendor's arithmetic (32-bit wrap), a divide by zero gives 0 and a guard
- * note; functions still in register form are called through vae_<name>() (t41dfg_lifted()) and reach the ones
- * here through the small vae_<name>() entries at the end.  Self-contained (the host test builds it without the AE
- * file).  Included by tx_isp_t41_dfg_gen.inc after its prototypes.
+ * note.  The driver calls the small register-form entries vae_<name>() at the end (tx_isp_t41_dfg.h).
+ * Self-contained (the host test builds it without the AE file).  Included by tx_isp_t41_dfg_gen.inc after its
+ * prototypes.
  */
 
 #define T41_DFG_W	18	/* the defog statistics image: 18 x 10 zones */
@@ -15,14 +15,14 @@
 
 /* defog block of a channel: dfg_bss[60 + ch]; pointers are 32-bit words as in the vendor's block */
 struct t41_dfg_info {
-	u32 rsv_0;
+	u32 records;		/* 0: 4, the records of the statistics buffer */
 	u32 stat_buf;		/* 4: statistics buffer, four records of 2048 bytes */
 	u32 stat_bus;		/* 8: its bus address; register 0xc2b4 names the record the hardware has finished */
 	u32 par;		/* 12: tuning block, struct t41_dfg_par */
 	u32 work;		/* 16: statistics and working arrays, struct t41_dfg_work */
 	u32 reg2;		/* 20: values for the second register group, struct t41_dfg_reg2 */
 	u32 ev;			/* 24: exposure value of the AE >> 10, saturated at 32 bits */
-	u32 dim[2];		/* 28, 32: the two image sizes the zone weights are worked out for */
+	u32 dim[2];		/* 28, 32: image height, width */
 	u32 wdr;		/* 36: not 0 = WDR mode (other strength curves) */
 	u32 frames;		/* 40: statistics interrupts so far; 255 again once bit 30 is the top bit set */
 	u8 zoomk;		/* 44: par.zoomk the zone weights were worked out for */
@@ -58,7 +58,10 @@ struct t41_dfg_par {
 	u8 zoomk;		/* 461: scale of the zone weights */
 	u8 wei[5][32];		/* 462: weight curves, filled by defog_count_weight35abc */
 	u8 trans_fixed;		/* 622: not 0 = trans_k does not follow the exposure value */
-	u8 rsv_623[644 - 623];
+	u8 reg_c2a0;		/* 623: register 0xc2a0 (5 bits) */
+	u16 wei_width;		/* 624: image size the weights in the block were worked out for (with zoomk 128) */
+	u16 wei_height;
+	u8 rsv_628[644 - 628];
 	u32 ev_thr[9];		/* 644: exposure values of the nine table columns, rising */
 	u8 trans_tab[5][9];	/* 680: trans_k per column */
 	u8 rsv_725[3];
@@ -75,26 +78,35 @@ struct t41_dfg_reg2 {
 
 struct t41_dfg_work {
 	u32 stat[3][T41_DFG_N];	/* 0: the three 21-bit counters of every zone, highest first */
-	u8 rsv_2160[16];
+	u32 gain[4];		/* 2160: counter -> level gains: zones above / below split_row, each left / right of split_col */
 	u32 a5;			/* 2176: par.a5 */
 	u32 trans_k;		/* 2180: par.trans_k */
-	u8 rsv_2184[2364 - 2184];
+	u8 luma[T41_DFG_N];	/* 2184: zone luma of the last frame */
 	u8 k17[17];		/* 2364 */
 	u8 k9[9];		/* 2381 */
 	u8 k25[25];		/* 2390 */
 	u8 cfg[10];		/* 2415 */
-	u8 rsv_2425[2458 - 2425];
+	u8 rsv_2425[2455 - 2425];
+	u8 split_row;		/* 2455: first zone row / column with the other zone size (tisp_defog_init) */
+	u8 split_col;
+	u8 shift;		/* 2457: 0..3, levels are counter * gain >> (31 - shift) */
 	u8 plane[4][T41_DFG_N];	/* 2458: the four zone images of the third register group (one byte each per word) */
-	u8 map[T41_DFG_N];	/* 3178: cut to its low 4 bits when trans_k changes */
+	u8 flags[256];		/* 3178: per level: bit 0 = curve[] valid, bit 4 = trans[] valid */
+	u8 curve[256];		/* 3434: contrast curve value of a level */
+	u8 trans[256];		/* 3690: transmission of a level */
 };
 #define T41_DFG_PAR_SIZE 728
+#define T41_DFG_WORK_SIZE 0xf6c
+#define T41_DFG_REG2_SIZE 0xdc
 _Static_assert(__builtin_offsetof(struct t41_dfg_info, frames) == 40 && __builtin_offsetof(struct t41_dfg_info, vbuf) == 52 &&
 	       sizeof(struct t41_dfg_par) == T41_DFG_PAR_SIZE && __builtin_offsetof(struct t41_dfg_par, cfg) == 114 &&
 	       __builtin_offsetof(struct t41_dfg_par, trans_k) == 180 && __builtin_offsetof(struct t41_dfg_par, gain) == 284 &&
 	       __builtin_offsetof(struct t41_dfg_par, curve6) == 359 && __builtin_offsetof(struct t41_dfg_par, trans_fixed) == 622 &&
 	       __builtin_offsetof(struct t41_dfg_par, trans_tab) == 680 && __builtin_offsetof(struct t41_dfg_reg2, curve6) == 116 &&
 	       __builtin_offsetof(struct t41_dfg_work, a5) == 2176 && __builtin_offsetof(struct t41_dfg_work, cfg) == 2415 &&
-	       __builtin_offsetof(struct t41_dfg_work, plane) == 2458 && __builtin_offsetof(struct t41_dfg_work, map) == 3178, "T41 defog blocks");
+	       __builtin_offsetof(struct t41_dfg_work, plane) == 2458 && __builtin_offsetof(struct t41_dfg_work, flags) == 3178 && sizeof(struct t41_dfg_work) == T41_DFG_WORK_SIZE &&
+	       sizeof(struct t41_dfg_reg2) <= T41_DFG_REG2_SIZE && __builtin_offsetof(struct t41_dfg_par, wei_width) == 624 &&
+	       __builtin_offsetof(struct t41_dfg_work, split_row) == 2455 && sizeof(struct t41_dfg_info) == 60, "T41 defog blocks");
 
 static inline struct t41_dfg_info *t41dfg_info(u32 ch)
 {
@@ -105,23 +117,6 @@ static inline struct t41_dfg_info *t41dfg_info(u32 ch)
 static inline u32 t41dfg_udiv(u32 x, u32 y, u32 site)
 {
 	return (u32)vae_divu(x, y, site);
-}
-
-/* call a function that is still in register form: o32 caller frame (4 home slots + 4 stack argument words) */
-static inline u64 t41dfg_lifted(vae_fn_t fn, u32 a0, u32 a1)
-{
-	u32 frame[8] __aligned(8);
-
-	return vae_call((u32)(uintptr_t)fn, a0, a1, 0, 0, (u32)(uintptr_t)frame, 0);
-}
-
-/* the same with all four register arguments and n (<= 8) stack argument words */
-static inline u64 t41dfg_lifted_args(vae_fn_t fn, u32 a0, u32 a1, u32 a2, u32 a3, const u32 *stack, u32 n)
-{
-	u32 frame[4 + 8] __aligned(8) = { 0 };
-
-	memcpy(frame + 4, stack, 4 * n);
-	return vae_call((u32)(uintptr_t)fn, a0, a1, a2, a3, (u32)(uintptr_t)frame, 0);
 }
 
 static inline u32 t41dfg_ptr(const void *p)
@@ -250,8 +245,8 @@ static void t41dfg_update_trans_k(u32 ch)
 	t41dfg_par_trans_k(par);
 	if (t41dfg_array_same(old, par->trans_k, sizeof(old)))
 		return;
-	for (i = 0; i < T41_DFG_N; i++)
-		work->map[i] &= 15;
+	for (i = 0; i < T41_DFG_N; i++)	/* the vendor's count: the first 180 of the 256 levels */
+		work->flags[i] &= 15;
 }
 
 /* vendor tisp_defog_get_data: unpack the statistics record (8 header bytes, then 64 bits per zone) */
@@ -384,6 +379,166 @@ static void t41dfg_wei_interpcot(u32 n, const u8 *idx, const u8 *val, u8 *out)
 	}
 }
 
+static inline u32 t41dfg_rd16(const u8 *p)
+{
+	return p[0] | (u32)p[1] << 8;
+}
+
+/* first entry of the rising 63-entry distance table that is above d gives ring 63 - entry; none: the map keeps its 0 */
+static inline void t41dfg_ring(const u16 *dist, u32 d, u8 *ring)
+{
+	u32 k;
+
+	for (k = 0; k < 63; k++) {
+		if (d < dist[k]) {
+			*ring = (u8)(63 - k);
+			return;
+		}
+	}
+}
+
+/* a rising table is cut at top: the last entry becomes top, entries before it that are not below their successor step down */
+static inline void t41dfg_cap_table(u16 *tab, u32 last, u32 top)
+{
+	u32 i;
+
+	tab[last] = (u16)top;
+	for (i = last - 1; i != 0; i--) {
+		if (tab[i] < tab[i + 1])
+			break;
+		tab[i] = tab[i + 1] - 1;
+	}
+}
+
+/*
+ * vendor defog_count_weight35abc: the weight tables of the tuning block for an image of height x width.
+ * wei24 / wei31: two constant distance tables scaled with the zone area and zoomk.  The five 32-entry curves come
+ * from ring maps of one zone grid (height / 10 x width / 18 cells): for every cell the squared distance to the
+ * grid centre, also one and two grids further down / right, is turned into a ring number 63..1 with the scaled
+ * distance table; each curve is the mean ring of one map over the cells that share an index (defog_wei_interpcot).
+ * The vendor allocates the 13 maps one by one and does not check the results; here a failed allocation ends the
+ * function with a guard note (the five curves keep their old contents).
+ */
+static void t41dfg_count_weight35abc(u32 height, u32 width, u32 zoomk, u16 *wei24, u16 *wei31, u8 *const curve[5])
+{
+	const u8 *base24 = dfg_rodata + 8144, *base63 = dfg_rodata + 8192;
+	u32 zh = (height + 5) / 10, zw = (width + 9) / 18, n = zh * zw;
+	u32 scale = (((height * width + 0x3f4) / 0x7e9) * zoomk + 0x40) >> 7, i, r, c;
+	u16 dist[63];
+	u8 *map[8], *idx[5];
+	bool failed = false;
+
+	for (i = 0; i < 24; i++)
+		wei24[i] = (u16)((t41dfg_rd16(base24 + 2 * i) * scale + 0x2000) >> 14);
+	for (i = 0; i < 63; i++)
+		dist[i] = (u16)((t41dfg_rd16(base63 + 2 * i) * scale + 0x1000) >> 13);
+	for (i = 0; i < 31; i++)
+		wei31[i] = dist[2 * i + 1];
+	if (wei24[23] >> 13)
+		t41dfg_cap_table(wei24, 23, 0x1fff);
+	if (wei31[30] >> 14)
+		t41dfg_cap_table(wei31, 30, 0x3fff);
+
+	for (i = 0; i < 8; i++)
+		map[i] = (u8 *)(uintptr_t)(u32)vae_x_private_kmalloc(n, 0x24000c0, 0, 0, 0);
+	for (i = 0; i < 5; i++)
+		idx[i] = (u8 *)(uintptr_t)(u32)vae_x_private_kmalloc(n, 0x24000c0, 0, 0, 0);
+	for (i = 0; i < 13; i++)
+		failed |= !(i < 8 ? map[i] : idx[i - 8]);
+	if (failed) {
+		vae_fault_note(n, 0x44f48);
+		goto out;
+	}
+	for (i = 0; i < 8; i++)
+		memset(map[i], 0, n);
+
+	for (r = 0; r < zh; r++) {
+		s32 y0 = (s32)(zh * 5 - 1 - 2 * r), y1 = y0 - (s32)(2 * zh), y2 = y1 - (s32)(2 * zh);
+
+		for (c = 0; c < zw; c++) {
+			s32 x0 = (s32)(zw * 5 - 1 - 2 * c), x1 = x0 - (s32)(2 * zw), x2 = x1 - (s32)(2 * zw);
+			const s32 yy[3] = { y0 * y0, y1 * y1, y2 * y2 }, xx[3] = { x0 * x0, x1 * x1, x2 * x2 };
+
+			/* maps 0..7: (y, x) = (0,0) (0,1) (0,2) (1,0) (1,1) (1,2) (2,0) (2,1) */
+			for (i = 0; i < 8; i++)
+				t41dfg_ring(dist, (u32)((yy[i / 3] + xx[i % 3] + 32) >> 6), &map[i][r * zw + c]);
+		}
+	}
+	for (i = 0; i != n; i++) {
+		idx[0][i] = map[4][i] >> 1;
+		idx[1][i] = (u8)((map[4][i] + map[5][i]) >> 2);
+		idx[2][i] = (u8)((map[4][i] + map[7][i]) >> 2);
+		idx[3][i] = map[5][i] >> 1;
+		idx[4][i] = map[7][i] >> 1;
+	}
+	t41dfg_wei_interpcot(n, idx[0], map[0], curve[0]);
+	t41dfg_wei_interpcot(n, idx[1], map[1], curve[1]);
+	t41dfg_wei_interpcot(n, idx[2], map[3], curve[2]);
+	t41dfg_wei_interpcot(n, idx[3], map[2], curve[3]);
+	t41dfg_wei_interpcot(n, idx[4], map[6], curve[4]);
+out:
+	for (i = 0; i < 13; i++)
+		vae_x_private_kfree(t41dfg_ptr(i < 8 ? map[i] : idx[i - 8]), 0, 0, 0, 0);
+}
+
+/* zone weights of the tuning block for an image of height x width */
+static void t41dfg_count_weight(u32 height, u32 width, struct t41_dfg_par *par)
+{
+	u8 *const curve[5] = { par->wei[0], par->wei[1], par->wei[2], par->wei[3], par->wei[4] };
+
+	t41dfg_count_weight35abc(height, width, par->zoomk, par->wei24, par->wei31, curve);
+}
+
+static inline u32 t41dfg_pack4(const u8 *b, u32 mask)
+{
+	return (b[0] & mask) | (b[1] & mask) << 8 | (b[2] & mask) << 16 | (b[3] & mask) << 24;
+}
+
+/* vendor tisp_defog_write_reg_para1: the zone weights (two distance tables, five curves); returns the last write's result */
+static u32 t41dfg_write_reg_para1(u32 ch)
+{
+	const struct t41_dfg_par *par = (const struct t41_dfg_par *)(uintptr_t)t41dfg_info(ch)->par;
+	u32 i;
+
+	for (i = 0; i < 12; i++)
+		system_reg_write(0xc020 + 4 * i, (par->wei24[2 * i + 1] & 0x1fff) << 16 | (par->wei24[2 * i] & 0x1fff));
+	for (i = 0; i < 15; i++)
+		system_reg_write(0xc050 + 4 * i, (par->wei31[2 * i + 1] & 0x3fff) << 16 | (par->wei31[2 * i] & 0x3fff));
+	system_reg_write(0xc08c, par->wei31[30] & 0x3fff);
+	for (i = 0; i < 39; i++)
+		system_reg_write(0xc090 + 4 * i, t41dfg_pack4(&par->wei[0][0] + 4 * i, 31));
+	return (u32)system_reg_write(0xc12c, t41dfg_pack4(&par->wei[0][0] + 156, 31));
+}
+
+/* vendor tisp_defog_write_reg_para2: the curves and constants tisp_defog_update_reg_para2 prepared; returns the last write's result */
+static u32 t41dfg_write_reg_para2(u32 ch)
+{
+	const struct t41_dfg_info *info = t41dfg_info(ch);
+	const struct t41_dfg_par *par = (const struct t41_dfg_par *)(uintptr_t)info->par;
+	const struct t41_dfg_reg2 *reg2 = (const struct t41_dfg_reg2 *)(uintptr_t)info->reg2;
+	u32 i, j;
+
+	system_reg_write(0xc010, (reg2->cfg[2] & 63) << 8 | (reg2->cfg[1] & 63) << 16 | (reg2->cfg[3] & 63) | (reg2->cfg[0] & 1) << 24);
+	for (i = 0; i < 8; i++)
+		system_reg_write(0xc130 + 4 * i, t41dfg_pack4((const u8 *)(uintptr_t)reg2->tab[0] + 4 * i, 127));
+	for (i = 0; i < 8; i++)
+		system_reg_write(0xc150 + 4 * i, t41dfg_pack4((const u8 *)(uintptr_t)reg2->tab[1] + 4 * i, 127));
+	for (i = 0; i < 8; i++)
+		system_reg_write(0xc170 + 4 * i, (reg2->lut[2 * i + 1] & 0x3fff) << 16 | (reg2->lut[2 * i] & 0x3fff));
+	system_reg_write(0xc190, reg2->lut[16] & 0x3fff);
+	for (i = 0; i < 8; i++)
+		system_reg_write(0xc194 + 4 * i, t41dfg_pack4((const u8 *)(uintptr_t)reg2->tab[2] + 4 * i, 127));
+	for (j = 0; j < 6; j++) {
+		for (i = 0; i < 4; i++)
+			system_reg_write(0xc1b4 + 20 * j + 4 * i, t41dfg_pack4(reg2->curve6[j] + 4 * i, 63));
+		system_reg_write(0xc1c4 + 20 * j, reg2->curve6[j][16] & 63);
+	}
+	for (i = 0; i < 8; i++)
+		system_reg_write(0xc22c + 4 * i, t41dfg_pack4(reg2->curve32 + 4 * i, 127));
+	system_reg_write(0xc2a0, par->reg_c2a0 & 31);
+	return (u32)system_reg_write(0xc004, 15);
+}
+
 /* event record of tisp_event_push, 48 bytes */
 struct t41_dfg_event {
 	u32 rsv_00[2];
@@ -415,6 +570,170 @@ static void t41dfg_interrupt_static(u32 ch)
 	vae_x_tisp_event_push(0, t41dfg_ptr(&ev), 0, 0, 0);
 }
 
+/* x / y, signed; y == 0 gives 0 and one guard note */
+static inline s32 t41dfg_sdiv(s32 x, s32 y, u32 site)
+{
+	return (s32)(u32)vae_divs((u32)x, (u32)y, site);
+}
+
+/*
+ * one zone counter as a level 0..255: counter * gain >> (31 - shift code), plus one bit of the gain as rounding
+ * (so the vendor).  Gain and counter are positive (tisp_defog_init, 21-bit counters); a negative result, which the
+ * vendor would use as an index before its tables, is 0 here.
+ */
+static inline s32 t41dfg_level(u32 count, s32 gain, u32 code)
+{
+	u64 p = (u64)count * (u64)(s64)gain;
+	s32 v = (s32)((gain >> ((30 - code) & 31)) & 1) + (s32)(u32)vae_x___ashrdi3((u32)p, (u32)(p >> 32), 31 - code, 0, 0);
+
+	if (v < 0)
+		return 0;
+	return v < 256 ? v : 255;
+}
+
+/* contrast curve value of a level: the 17-point curve k17, linear between the points, mapped to cfg[2]..cfg[3]; cached per level */
+static u8 t41dfg_curve(struct t41_dfg_work *work, s32 v)
+{
+	if (!(work->flags[v] & 1)) {
+		const u8 *k = work->k17 + (v >> 4);
+		s32 x = ((((s32)k[1] - k[0]) * (v & 15) + 8) >> 4) + k[0];
+
+		work->curve[v] = (u8)((((u32)work->cfg[2] << 16) + (u32)(x * ((s32)work->cfg[3] - work->cfg[2]) + 127) * 257) >> 16);
+		work->flags[v]++;
+	}
+	return work->curve[v];
+}
+
+/* transmission of a level: trans_k over the five knots, linear (rounded) between them; cached per level */
+static u8 t41dfg_trans(struct t41_dfg_work *work, s32 y, const u8 *knot, const u8 *trans_k)
+{
+	u32 j;
+	u8 t;
+
+	if (work->flags[y] & 16)
+		return work->trans[y];
+	if (y < knot[0]) {
+		t = trans_k[0];
+	} else {
+		for (j = 0; j < 4 && !(y < knot[j + 1]); j++)
+			;
+		if (j == 4) {
+			t = trans_k[4];
+		} else {
+			s32 span = (s32)knot[j + 1] - knot[j];
+
+			t = (u8)(trans_k[j] + t41dfg_sdiv((y - knot[j]) * ((s32)trans_k[j + 1] - trans_k[j]) + (span >> 1), span, 0x47d3c));
+		}
+	}
+	work->trans[y] = t;
+	work->flags[y] += 16;
+	return t;
+}
+
+/*
+ * texture of the zone image: for every zone the frame-to-frame luma change in its 5 x 5 neighbourhood (cut at the
+ * edges): mean absolute change, raised with the squared deviation from the mean change (the vendor's loop keeps
+ * only the last zone's term, not the sum), mapped to 0..255 between the thresholds cfg[7] * 4 and cfg[8] * 64
+ */
+static void t41dfg_texture(const struct t41_dfg_work *work, const s16 *diff, u8 *tex)
+{
+	s32 k = work->cfg[6] * 16, lo = work->cfg[7] * 4, hi = work->cfg[8] * 64;
+	s32 r, c, y, x, r0, r1, c0, c1, n, sum, sabs, d, dev, val;
+
+	for (r = 0; r < T41_DFG_H; r++) {
+		r0 = (r > 2 ? r : 2) - 2;
+		r1 = (r < 8 ? r : 7) + 2;
+		for (c = 0; c < T41_DFG_W; c++) {
+			c0 = (c > 2 ? c : 2) - 2;
+			c1 = (c < 16 ? c : 15) + 2;
+			n = (c1 - c0 + 1) * (r1 - r0 + 1);
+			sum = 0;
+			sabs = 0;
+			for (y = r0; y <= r1; y++) {
+				for (x = c0; x <= c1; x++) {
+					d = diff[y * T41_DFG_W + x];
+					sum += d;
+					sabs += d <= 0 ? -d : d;
+				}
+			}
+			dev = diff[r1 * T41_DFG_W + c1] - t41dfg_sdiv(sum, n, 0x47d3c);
+			val = t41dfg_sdiv((t41dfg_sdiv(dev * dev, n, 0x47d3c) + k) * t41dfg_sdiv(sabs << 6, n, 0x47d3c), k, 0x47d3c);
+			if (hi < val)
+				tex[r * T41_DFG_W + c] = 255;
+			else if (val < lo)
+				tex[r * T41_DFG_W + c] = 0;
+			else
+				tex[r * T41_DFG_W + c] = (u8)t41dfg_sdiv((val - lo) << 8, hi - lo, 0x47d3c);
+		}
+	}
+}
+
+/*
+ * vendor Tiziano_defog_soft: the frame work.  Every zone: the three counters become levels, their weighted sum the
+ * zone's luma (the change against the last frame is kept for the texture step).  cfg[0] == 0: the three colour
+ * planes are the contrast curve of the levels (cfg[1]: of the luma for all three) and the fourth plane is the
+ * transmission of the luma; cfg[0] != 0: planes 0 / 1 and the fourth come from the luma's distance to black / white.
+ * cfg[5] == 1: textured zones get less transmission.  cfg[9] == 1: the colour planes are smoothed (5 x 5 kernel k25).
+ */
+static void t41dfg_soft(u32 ch, struct t41_dfg_work *work)
+{
+	const struct t41_dfg_info *info = t41dfg_info(ch);
+	s16 *diff = (s16 *)(uintptr_t)info->vbuf[0];
+	u8 *tex = (u8 *)(uintptr_t)info->vbuf[1];
+	const u8 *knot = (const u8 *)(uintptr_t)work->a5, *trans_k = (const u8 *)(uintptr_t)work->trans_k;
+	const u8 *cfg = work->cfg;
+	s32 r, c, i, k, lv[3], y, z, p0, p1;
+
+	for (r = 0; r < T41_DFG_H; r++) {
+		for (c = 0; c < T41_DFG_W; c++) {
+			s32 gain = (s32)work->gain[(r < work->split_row ? 0 : 2) + (c < work->split_col ? 0 : 1)];
+
+			i = r * T41_DFG_W + c;
+			for (k = 0; k < 3; k++)
+				lv[k] = t41dfg_level(work->stat[k][i], gain, work->shift);
+			y = (lv[1] * 38 + lv[0] * 19 + lv[2] * 7) >> 6;
+			if (y > 255)
+				y = 255;
+			diff[i] = (s16)(y - work->luma[i]);
+			work->luma[i] = (u8)y;
+			if (!cfg[0]) {
+				if (!cfg[1]) {
+					for (k = 0; k < 3; k++)
+						work->plane[k][i] = t41dfg_curve(work, lv[k]);
+				} else {
+					work->plane[0][i] = work->plane[1][i] = work->plane[2][i] = t41dfg_curve(work, y);
+				}
+				work->plane[3][i] = t41dfg_trans(work, y, knot, trans_k);
+			} else {
+				z = y < 128 ? y : 255 - y;
+				p1 = y < 128 ? 2 * z - ((z * z * z) >> 13) : 0;
+				p0 = y < 128 ? 0 : 2 * z - ((z * z * z) >> 13);
+				work->plane[0][i] = (u8)((p0 * cfg[4]) >> 7);
+				work->plane[1][i] = (u8)((p1 * cfg[4]) >> 7);
+				work->plane[3][i] = (u8)((z * cfg[4]) >> 6);
+			}
+		}
+	}
+	if (cfg[5] == 1) {
+		t41dfg_texture(work, diff, tex);
+		t41dfg_max_filter(tex, tex);
+		t41dfg_img_filter(tex, tex, work->k9, 1, 0x44b60);
+		for (i = 0; i < T41_DFG_N; i++)
+			if (tex[i])
+				work->plane[3][i] = (u8)(((256 - tex[i]) * work->plane[3][i]) >> 8);
+	}
+	if (cfg[9] != 1)
+		return;
+	t41dfg_img_filter(work->plane[0], work->plane[0], work->k25, 2, 0x44c90);
+	if (cfg[1]) {
+		memcpy(work->plane[1], work->plane[0], T41_DFG_N);
+		memcpy(work->plane[2], work->plane[0], T41_DFG_N);
+	} else {
+		t41dfg_img_filter(work->plane[1], work->plane[1], work->k25, 2, 0x44c90);
+		t41dfg_img_filter(work->plane[2], work->plane[2], work->k25, 2, 0x44c90);
+	}
+}
+
 /* vendor tisp_defog_process: one frame (event 3, after the statistics interrupt) */
 static void t41dfg_process(u32 ch)
 {
@@ -424,7 +743,7 @@ static void t41dfg_process(u32 ch)
 
 	t41dfg_update_trans_k(ch);
 	work->cfg[5] = info->frames < 2 ? 0 : par->cfg[5];
-	t41dfg_lifted(vae_Tiziano_defog_soft, ch, (u32)(uintptr_t)work);
+	t41dfg_soft(ch, work);
 	t41dfg_write_reg_para3(ch);
 }
 
@@ -463,6 +782,122 @@ static void t41dfg_deinit(u32 ch)
 	dfg_tpm_cb[32] = 0;
 }
 
+/* zone geometry of an image: zone size, the row / column where the zone size changes, counter gains and shift code */
+static void t41dfg_geometry(struct t41_dfg_work *work, u32 height, u32 width, u32 *zone_h, u32 *zone_w)
+{
+	u32 zh, zw, n;
+
+	if (height == 1080 && width == 1920) {
+		work->gain[0] = 0x2c21d;
+		work->gain[1] = 0x2cf6f;
+		work->gain[2] = 0x2cf30;
+		work->gain[3] = 0x2dcc2;
+		work->split_row = 0;
+		work->split_col = 6;
+		work->shift = 1;
+		*zone_h = 108;
+		*zone_w = 106;
+		return;
+	}
+	zh = (height >> 1) / 10 * 2;
+	zw = (width >> 1) / 18 * 2;
+	n = (zh + 2) * (zw + 2);
+	work->gain[0] = t41dfg_udiv((n >> 1) + 0x80000000U, n, 0x48bd8);
+	work->gain[1] = t41dfg_udiv(((zh + 2) * zw >> 1) + 0x80000000U, (zh + 2) * zw, 0x48bd8);
+	work->gain[2] = t41dfg_udiv(((zw + 2) * zh >> 1) + 0x80000000U, (zw + 2) * zh, 0x48bd8);
+	work->gain[3] = t41dfg_udiv((zh * zw >> 1) + 0x80000000U, zh * zw, 0x48bd8);
+	work->split_row = (u8)((height >> 1) % 10);
+	work->split_col = (u8)((width >> 1) % 18);
+	work->shift = n > 0x8000 ? 3 : n > 0x4000 ? 2 : n > 0x2000 ? 1 : 0;
+	*zone_h = zh;
+	*zone_w = zw;
+}
+
+/*
+ * vendor tisp_defog_init: buffers, zone geometry and statistics registers, the tuning block of the tuning bin with
+ * its weights, all three register groups, interrupt and frame callback, PM callbacks.  size: width, height.
+ * Not as the vendor: the info block starts zeroed (the vendor leaves the day/night word and the padding as
+ * kmalloc gave them), and a failed allocation of the info, work, reg2 or vmalloc buffers ends with -1 after freeing
+ * what was allocated (the vendor prints / goes on and writes through the null pointer).
+ */
+static s32 t41dfg_init(u32 ch, const u32 *size)
+{
+	u32 width = size[0], height = size[1], buf, zone_h, zone_w;
+	struct t41_dfg_info *info = (struct t41_dfg_info *)(uintptr_t)(u32)vae_x_private_kmalloc(sizeof(*info), 0xd0, 0, 0, 0);
+	struct t41_dfg_par *par;
+	struct t41_dfg_work *work;
+
+	dfg_bss[60 + ch] = t41dfg_ptr(info);
+	if (!info) {
+		vae_fault_note(0, 0x48bd8);
+		return -1;
+	}
+	memset(info, 0, sizeof(*info));
+	buf = (u32)vae_x_private_kmalloc(4 * 2048, 0xd0, 0, 0, 0);
+	if (!buf) {
+		t41dfg_deinit(ch);
+		return -1;
+	}
+	system_reg_write(0xc290, buf - 0x80000000U);
+	system_reg_write(0xc294, buf - 0x80000000U + 2048);
+	system_reg_write(0xc298, buf - 0x80000000U + 2 * 2048);
+	system_reg_write(0xc29c, buf - 0x80000000U + 3 * 2048);
+	system_reg_write(0xc28c, 3);
+	info->records = 4;
+	info->stat_buf = buf;
+	info->par = ((const u32 *)(const void *)tparamsP_storage)[ch] + 0x13acc;
+	info->ev = 99;
+	info->stat_bus = buf - 0x80000000U;
+	info->work = (u32)vae_x_private_kmalloc(T41_DFG_WORK_SIZE, 0xd0, 0, 0, 0);
+	info->reg2 = (u32)vae_x_private_kmalloc(T41_DFG_REG2_SIZE, 0xd0, 0, 0, 0);
+	info->vbuf[0] = (u32)vae_x_private_vmalloc(T41_DFG_N * sizeof(s16), 0, 0, 0, 0);
+	info->vbuf[1] = (u32)vae_x_private_vmalloc(T41_DFG_N, 0, 0, 0, 0);
+	if (!info->work || !info->reg2 || !info->vbuf[0] || !info->vbuf[1] || !vae_ok(info->par, 3)) {
+		vae_fault_note(info->par, 0x48bd8);
+		t41dfg_deinit(ch);
+		return -1;
+	}
+	par = (struct t41_dfg_par *)(uintptr_t)info->par;
+	work = (struct t41_dfg_work *)(uintptr_t)info->work;
+	memset(work, 0, T41_DFG_WORK_SIZE);
+	memset((void *)(uintptr_t)info->reg2, 0, T41_DFG_REG2_SIZE);
+	info->frames = 0;
+	info->dim[0] = height;
+	info->dim[1] = width;
+	info->wdr = 0;
+	t41dfg_geometry(work, height, width, &zone_h, &zone_w);
+	system_reg_write(0xc008, (zone_h & 255) << 16 | (zone_w & 255));
+	system_reg_write(0xc00c, (work->split_row & 31) << 16 | (work->split_col & 31));
+	system_reg_write(0xc014, 0);
+	system_reg_write(0xc280, 0);
+	system_reg_write(0xc284, work->shift);
+	system_reg_write(0xc28c, 2);
+	system_reg_write(0xc004, 3);
+
+	info->zoomk = par->zoomk;
+	if (par->zoomk != 128 || par->wei_width != width || par->wei_height != height) {
+		t41dfg_count_weight(height, width, par);
+		par->wei_width = (u16)width;
+		par->wei_height = (u16)height;
+	}
+	t41dfg_write_reg_para1(ch);
+	if (!par->trans_fixed)
+		par->ev = info->ev;
+	t41dfg_par_trans_k(par);
+	t41dfg_update_reg_para2(ch);
+	t41dfg_write_reg_para2(ch);
+	memset(work->plane[0], 128, 3 * T41_DFG_N);
+	memset(work->plane[3], 0, T41_DFG_N);
+	t41dfg_write_reg_para3(ch);
+	vae_x_system_irq_func_set(ch, ch * 42 + 10, t41dfg_ptr(vae_tisp_defog_interrupt_static), 0, 0);
+	vae_x_tisp_event_set_cb(ch, 3, t41dfg_ptr(vae_tisp_defog_process), 0, 0);
+	system_reg_write(0x32c, 0x20220802);
+	dfg_tpm_cb[30] = t41dfg_ptr(vae_tisp_defog_pm_get_regsize);
+	dfg_tpm_cb[31] = t41dfg_ptr(vae_tisp_defog_pm_suspend);
+	dfg_tpm_cb[32] = t41dfg_ptr(vae_tisp_defog_pm_resume);
+	return 0;
+}
+
 /* vendor tisp_defog_wdr_en: WDR mode on / off restarts the zone map */
 static void t41dfg_wdr_en(u32 ch, u32 en)
 {
@@ -470,16 +905,7 @@ static void t41dfg_wdr_en(u32 ch, u32 en)
 	struct t41_dfg_work *work = (struct t41_dfg_work *)(uintptr_t)info->work;
 
 	info->wdr = en;
-	memset(work->map, 0, sizeof(work->map));
-}
-
-/* zone weights of the tuning block for an image of size_a x size_b (vendor defog_count_weight35abc, ten arguments) */
-static void t41dfg_count_weight(u32 size_a, u32 size_b, struct t41_dfg_par *par)
-{
-	const u32 stack[6] = { t41dfg_ptr(par->wei31), t41dfg_ptr(par->wei[0]), t41dfg_ptr(par->wei[1]), t41dfg_ptr(par->wei[2]),
-			       t41dfg_ptr(par->wei[3]), t41dfg_ptr(par->wei[4]) };
-
-	t41dfg_lifted_args(vae_defog_count_weight35abc, size_a, size_b, par->zoomk, t41dfg_ptr(par->wei24), stack, 6);
+	memset(work->flags, 0, T41_DFG_N);	/* the first 180 of the 256 levels, as the vendor */
 }
 
 /*
@@ -487,7 +913,7 @@ static void t41dfg_count_weight(u32 size_a, u32 size_b, struct t41_dfg_par *par)
  * zoomk differs, trans_k, both register groups, and the zone images start from their idle values.  (With the same
  * zoomk the vendor copies the seven weight tables to its stack and back; nothing changes, left out.)
  */
-static void t41dfg_dn_params_refresh(u32 ch, u32 mode, u32 size_b, u32 size_a)
+static void t41dfg_dn_params_refresh(u32 ch, u32 mode, u32 width, u32 height)
 {
 	struct t41_dfg_info *info = t41dfg_info(ch);
 	struct t41_dfg_par *par = (struct t41_dfg_par *)(uintptr_t)info->par;
@@ -495,14 +921,14 @@ static void t41dfg_dn_params_refresh(u32 ch, u32 mode, u32 size_b, u32 size_a)
 
 	if (info->zoomk != par->zoomk) {
 		info->zoomk = par->zoomk;
-		t41dfg_count_weight(size_a, size_b, par);
-		t41dfg_lifted(vae_tisp_defog_write_reg_para1, ch, 0);
+		t41dfg_count_weight(height, width, par);
+		t41dfg_write_reg_para1(ch);
 	}
 	if (!par->trans_fixed)
 		par->ev = info->ev;
 	t41dfg_par_trans_k(par);
 	t41dfg_update_reg_para2(ch);
-	t41dfg_lifted(vae_tisp_defog_write_reg_para2, ch, 0);
+	t41dfg_write_reg_para2(ch);
 	memset(work->plane[0], 128, 3 * T41_DFG_N);
 	memset(work->plane[3], 0, T41_DFG_N);
 	t41dfg_write_reg_para3(ch);
@@ -514,21 +940,20 @@ static void t41dfg_param_array_set(u32 ch, const void *src)
 {
 	struct t41_dfg_info *info = t41dfg_info(ch);
 	struct t41_dfg_par *par = (struct t41_dfg_par *)(uintptr_t)info->par;
-	u8 *work = (u8 *)(uintptr_t)info->work;
+	struct t41_dfg_work *work = (struct t41_dfg_work *)(uintptr_t)info->work;
 
 	memcpy(par, src, T41_DFG_PAR_SIZE);
 	if (info->zoomk != par->zoomk) {
 		info->zoomk = par->zoomk;
 		t41dfg_count_weight(info->dim[0], info->dim[1], par);
-		t41dfg_lifted(vae_tisp_defog_write_reg_para1, ch, 0);
+		t41dfg_write_reg_para1(ch);
 	}
 	if (!par->trans_fixed)
 		par->ev = info->ev;
 	t41dfg_par_trans_k(par);
-	/* the vendor clears 256 bytes here: the zone map (180) and the 76 bytes of the work block behind it */
-	memset(work + __builtin_offsetof(struct t41_dfg_work, map), 0, 256);
+	memset(work->flags, 0, sizeof(work->flags));
 	t41dfg_update_reg_para2(ch);
-	t41dfg_lifted(vae_tisp_defog_write_reg_para2, ch, 0);
+	t41dfg_write_reg_para2(ch);
 }
 
 /*
@@ -561,8 +986,8 @@ static void t41dfg_s_ratio(u32 ch)
 	t41dfg_par_trans_k(par);
 	if (t41dfg_array_same(old, par->trans_k, sizeof(old)))
 		return;
-	for (i = 0; i < T41_DFG_N; i++)
-		work->map[i] &= 15;
+	for (i = 0; i < T41_DFG_N; i++)	/* the vendor's count: the first 180 of the 256 levels */
+		work->flags[i] &= 15;
 }
 
 /* vendor tisp_defog_pm_suspend: register address and value of the defog block (0xc000..0xc31c without 0xc2ac), 199 pairs */
@@ -761,4 +1186,40 @@ u64 noinline vae_tisp_defog_pm_resume(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 	t41dfg_write_reg_para3(0);
 	system_reg_write(0xc2ac, 1);
 	return 0;
+}
+
+u64 noinline vae_defog_count_weight35abc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	u8 *const curve[5] = {
+		(u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 1), (u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 2), (u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 3),
+		(u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 4), (u8 *)(uintptr_t)T41DFG_STACK_ARG(csp, 5),
+	};
+
+	t41dfg_count_weight35abc(a0, a1, a2, (u16 *)(uintptr_t)a3, (u16 *)(uintptr_t)T41DFG_STACK_ARG(csp, 0), curve);
+	return 0;
+}
+
+u64 noinline vae_tisp_defog_write_reg_para1(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41dfg_write_reg_para1(a0);
+}
+
+u64 noinline vae_tisp_defog_write_reg_para2(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41dfg_write_reg_para2(a0);
+}
+
+u64 noinline vae_Tiziano_defog_soft(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41dfg_soft(a0, (struct t41_dfg_work *)(uintptr_t)a1);
+	return 0;
+}
+
+u64 noinline vae_tisp_defog_init(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	if (a0 >= 2 || !vae_ok(a1, 3)) {
+		vae_fault_note(a1, 0x48bd8);
+		return (u32)-1;
+	}
+	return (u32)t41dfg_init(a0, (const u32 *)(uintptr_t)a1);
 }

@@ -23,6 +23,28 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t41ae_ev_alloc_calc` (`driver/t41/tx_isp_t41_ae_c.inc`): `deflick_n` is clamped to the 120-entry table (`t41ae_deflick_n`; 0 acts like 1, no read of entry 65535), the period search is bounded (`t41ae_deflick_find`, no 8-bit wrap that never ends for `deflick_n` 255). `t41ae_api_long_process` copies the thresholds with 8 bytes, not 16 (the vendor overwrote bins 0 and 1 of the next channel). Same pattern as T23 #1389.
 - Proof: `oracle_t41_ae_c.py --alloc --hist` equal to the vendor module on valid inputs; new `--defects` part: defect inputs give defined results (no stop, same as the clamped state, neighbour channel untouched; the old code stops or differs); `tests/check_t41_ae_defects_1502.sh` (old code fails, 6 mutants killed).
 - T32 / T33 `private_gpio_free` keeps its `gpio_is_valid` check (openimp #1500): documented in `docs/BEYOND_VENDOR.md`, comment in the code. No behaviour change.
+## 2026-12-16: T41 defog batch D3: the last 5 functions in readable C, all 30 done (openimp #539, #1480, #1505)
+
+- `defog_count_weight35abc`, `tisp_defog_write_reg_para1` / `_para2`, `Tiziano_defog_soft` (the frame work) and
+  `tisp_defog_init` are typed C in `driver/t41/tx_isp_t41_dfg_c.inc`; `tx_isp_t41_dfg_gen.inc` holds only the prototypes
+  of the register-form entries. With the 71 AE functions the whole translated T41 AE + defog chain is readable C.
+- `tests/t41_vae_diff.sh` prints `retired for the defog too` (it never compared the defog file) or, if a register-form
+  defog body comes back, how many bodies it does not cover.
+- Proof (`audit/t41-ae-c/prove-d3b.log`, `dfg-d3final.log`): oracle parts `cw`, `wr`, `soft`, `init` == vendor module and the previous
+  translation; frame run 24 frames == vendor register writes, 37256 insns/frame (before 46065, vendor 32562). Source mutants
+  (`audit/t41-ae-c/mutant-d3*.log`): 52 of 55 killed, 3 equivalent (cap loop bound unreachable below 2.6 * 10^8 pixels, luma
+  clamp `y > 255` never true, `plane[3]` memset after the whole work block was zeroed).
+- `tools/ko_emu/oracle_t41_dfg_c.py` cases added for 4 surviving mutants: `cw` 5 MP / 4K with zoomk >= 180 (the weight
+  tables are cut at 0x3fff / 0x1fff), `soft` tiny images (gain 2^30, rounding bit of the level), two equal first knots,
+  `hi = 0` texture bound.
+- Beyond vendor (`docs/BEYOND_VENDOR.md`): the info block of `tisp_defog_init` starts zeroed; allocation failures in
+  `tisp_defog_init` / `defog_count_weight35abc` end cleanly instead of a null write; `t41dfg_wei_interpcot` skips an index >= 32 (unreachable guard); a negative level is 0 (all user OK 2026-12-16).
+- Vendor quirks kept as the vendor does them (openimp #1505, user decision 2026-12-16): level caches cleared for 180 of 256 levels, texture term
+  from one zone only, channel-0 statistics buffer for every channel.
+- `dfg_tpm_cb` is marked used: with the C init nothing reads the table any more and the compiler dropped it.
+- `tests/check_t41_vae_direct_1480.sh --mutate`: the defog frame-work mutation now puts a guarded access into the C
+  `t41dfg_soft` (the register-form `vae_Tiziano_defog_soft` it targeted is gone).
+
 ## 2026-12-16: T41 defog batch D2: 12 more functions in readable C; tisp_s_defog_ratio takes the right tuning bank (openimp #539, #1480, #1504)
 
 - Defog batch D2 (`driver/t41/tx_isp_t41_dfg_c.inc`): `defog_wei_interpcot`, `tisp_defog_update_reg_para2`,

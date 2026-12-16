@@ -24,3 +24,8 @@ tisp_defog_param_array_set
 tisp_s_defog_ratio
 tisp_defog_pm_suspend
 tisp_defog_pm_resume
+defog_count_weight35abc
+tisp_defog_write_reg_para1
+tisp_defog_write_reg_para2
+Tiziano_defog_soft
+tisp_defog_init

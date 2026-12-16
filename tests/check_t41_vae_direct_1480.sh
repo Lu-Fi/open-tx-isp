@@ -110,7 +110,7 @@ echo "check_t41_vae_direct_1480: ok (per-frame vendor AE / defog translation use
 n=0
 for m in "a:/^static void t41ae_ev_list_alloc_calc(u32 ch, u64 ev, u32 \*out_it, u32 \*out_again, u32 \*out_dgain, u32 target)\$/,/^}/s/t41ae_cache(ch);/t41ae_cache(ch); vae_lw(0, 0);/" \
 	 "c:/^static u32 t41ae_weight_mean(/,/^}/s/t41ae_cache(ch);/t41ae_cache(ch); vae_lw(0, 0);/" \
-	 "d:/^u64 noinline vae_Tiziano_defog_soft(/,/^}/s/vd_lw(/vae_lw(/" \
+	 "D:/^static void t41dfg_soft(u32 ch, struct t41_dfg_work \*work)\$/,/^}/s/const u8 \*cfg = work->cfg;/const u8 *cfg = work->cfg; vae_lw(0, 0);/" \
 	 "D:/^static void t41dfg_process(u32 ch)\$/,/^}/s/t41dfg_update_trans_k(ch);/t41dfg_update_trans_k(ch); vae_lw(0, 0);/" \
 	 "l:/^tisp_ae_tune\$/d" \
 	 "f:/^tisp_ae_weight_mean\$/d" \
