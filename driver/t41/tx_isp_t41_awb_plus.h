@@ -185,7 +185,7 @@ static inline int t41_awb_frame_plus(struct t41_awb_frame_buffers *b,
 		struct t41_awb_register words[T41_AWB_FRAME_WORDS], unsigned int *count,
 		unsigned int mix, unsigned int sat, unsigned int dim)
 {
-	struct t41_awb_plus_save save;
+	struct t41_awb_plus_save save = {0};
 	struct t41_awb_plus_ctx ctx;
 	int ret;
 	if (!b || !b->p) return -1;
