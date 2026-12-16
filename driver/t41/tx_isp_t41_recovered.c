@@ -53996,218 +53996,171 @@ store_ch2:
     return 0;
 }
 
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005fcc4 origin=fragment_seed original=tisp_msca_init_chx_cfg */
-int64_t tisp_msca_init_chx_cfg(uint32_t a0, uint32_t a1, uintptr_t a2)
+/* OEM: tisp_msca_init_chx_cfg */
+int64_t tisp_msca_init_chx_cfg(uint32_t dst, uint32_t arg1, uintptr_t cfg_arg)
 {
-    uintptr_t *s0 = 0;
-    uintptr_t *s1 = 0;
-    uint32_t *s2 = 0;
-    uint32_t s3 = 0;
-    uint32_t *s4 = 0;
-    uint32_t s5 = 0;
-    uint32_t *t9 = 0;
-    uintptr_t *v0 = 0;
-    uintptr_t *v1 = 0;
+    uintptr_t *msca_info_entry;
+    uintptr_t *cfg;
+    uint32_t *reg_write_fn;
+    uint32_t chan_reg_base;
+    uint32_t *channel;
+    uint32_t field_mask;
+    uint32_t *call_target;
+    uintptr_t *flag_bit6;
+    uintptr_t *limit_ptr;
+    channel = (uint32_t *)arg1; /* pointer type: "+ N" on it scales by 4, as in the lifted code */
+    cfg = (uintptr_t *)cfg_arg;
+    system_reg_write(((uintptr_t)channel + 0x78050) << 3, arg1);
+    chan_reg_base = ((uintptr_t)channel + 4 * 3841) << 8;
+    system_reg_write(((uintptr_t)channel + 3841) << 8,
+                     (*(uint16_t *)((char *)cfg + 4) << 16) |
+                     *(uint16_t *)((char *)cfg + 6));
+    flag_bit6 = *(uint16_t *)((char *)cfg + 18);
+    dst = *(uint16_t *)((char *)cfg + 22);
+    cfg_arg = *(uint16_t *)((char *)cfg + 4);
+    arg1 = *(uint16_t *)((char *)cfg + 20);
+    limit_ptr = *(uint16_t *)((char *)cfg + 24);
+    dst = dst + (uintptr_t)flag_bit6;
+    dst = cfg_arg < dst;
 
-    v0 = ((char *)&msca_info);
+    limit_ptr = limit_ptr + arg1;
+    if (LIFT_LIKELY(dst != 0)) {
 
-    a0 = a0 << 2;
-    a0 = a0 + (uintptr_t)v0;
-    v0 = *(uint16_t *)((char *)a2 + 10);
-    s4 = a1;
-    a1 = 268369920;
-    v0 = (uintptr_t)v0 << 16;
-    v0 = (uintptr_t)v0 & a1;
-    a1 = *(uint16_t *)((char *)a2 + 12);
-    s0 = *(uint32_t *)((char *)a0 + 0);
-    a0 = 65536;
-    a0 = a0 | 57364;
-    a1 = a1 & 8191;
-    a0 = s4 + a0;
-    s2 = (unsigned int *)&system_reg_write;
-    s1 = a2;
-    a1 = (uintptr_t)v0 | a1;
+        cfg_arg = cfg_arg - (uintptr_t)flag_bit6;
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t))(uintptr_t)system_reg_write)(a0 << 3);
-
-    s3 = s4 + 3841;
-    s3 = s3 << 8;
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(((uintptr_t)s4 + 3841) << 8, ((*(uint16_t *)((char *)((uintptr_t)s1) + 4)) << 16) | (*(uint16_t *)((char *)((uintptr_t)s1) + 6)));
-
-    v0 = *(uint16_t *)((char *)s1 + 18);
-    a0 = *(uint16_t *)((char *)s1 + 22);
-    a2 = *(uint16_t *)((char *)s1 + 4);
-    a1 = *(uint16_t *)((char *)s1 + 20);
-    v1 = *(uint16_t *)((char *)s1 + 24);
-    a0 = a0 + (uintptr_t)v0;
-    a0 = a2 < a0;
-
-    v1 = v1 + a1;
-    if (LIFT_LIKELY(a0 != 0)) {
-
-        a2 = a2 - (uintptr_t)v0;
-
-        *(uint16_t *)((char *)s1 + 22) = a2;
+        *(uint16_t *)((char *)cfg + 22) = cfg_arg;
 
     }
-    a0 = *(uint16_t *)((char *)s1 + 6);
-    v1 = a0 < v1;
+    dst = *(uint16_t *)((char *)cfg + 6);
+    limit_ptr = dst < limit_ptr;
 
-    s5 = 536805376;
-    if (LIFT_LIKELY(v1 != 0)) {
+    field_mask = 536805376;
+    if (LIFT_LIKELY(limit_ptr != 0)) {
 
-        a0 = a0 - a1;
-        *(uint16_t *)((char *)s1 + 24) = a0;
+        dst = dst - arg1;
+        *(uint16_t *)((char *)cfg + 24) = dst;
 
     }
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s3 + 40, (((uintptr_t)v0 << 16) & s5) | (a1 & 4095));
+    flag_bit6 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(chan_reg_base + 40, (((uintptr_t)flag_bit6 << 16) & field_mask) | (arg1 & 4095));
 
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s3 + 44, (((*(uint16_t *)((char *)((uintptr_t)s1) + 22)) << 16) & s5) | (*(uint16_t *)((char *)((uintptr_t)s1) + 24) & 4095));
+    flag_bit6 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(chan_reg_base + 44, (((*(uint16_t *)((char *)((uintptr_t)cfg) + 22)) << 16) & field_mask) | (*(uint16_t *)((char *)((uintptr_t)cfg) + 24) & 4095));
 
-    v0 = 1;
+    chan_reg_base = chan_reg_base + 104;
+    if ((uintptr_t)channel == 1)
+        goto chan1;
+    if ((uintptr_t)channel != 0) {
+        if ((uintptr_t)channel == 2)
+            goto chan2;
+loop_top:
+        dst = chan_reg_base;
+    }
+    for (;;) {
+chan0:
+        {
+            uintptr_t *w6_ptr;
+            uintptr_t *ret_ptr;
+            uint32_t half;
 
-    s3 = s3 + 104;
-    if (s4 == v0) { goto tisp_msca_init_chx_cfg0x27c; }
+            w6_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 4);
+            ret_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 14);
+            half = (uintptr_t)w6_ptr >> 1;
+            ret_ptr = (uintptr_t *)((uintptr_t)ret_ptr << 14);
+            ret_ptr = ret_ptr + half;
+            *(uint32_t *)((char *)dst + 24) = (uintptr_t)ret_ptr;
+            w6_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 6);
+            ret_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 16);
+            cfg = (uintptr_t *)983040;
+            *(uint32_t *)((char *)dst + 28) = ((uintptr_t)ret_ptr << 14) + ((uintptr_t)w6_ptr >> 1);
+            ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write(983040 + 1796,
+                          ((*(uint32_t *)((char *)w6_ptr + 4) << 16) & 67043328) |
+                          (*(uint32_t *)((char *)w6_ptr + 0) & 1023));
+            ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write((uintptr_t)cfg + 1800,
+                          *(uint8_t *)((char *)ret_ptr + 8) |
+                          (*(uint32_t *)((char *)ret_ptr + 20) << 28) |
+                          ((*(uint32_t *)((char *)ret_ptr + 12) << 8) & 65535) |
+                          ((*(uint32_t *)((char *)ret_ptr + 16) << 16) & 33488896));
+            ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write((uintptr_t)(cfg + 1832),
+                          *(uint32_t *)((char *)ret_ptr + 24));
+            ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write((uintptr_t)(cfg + 1820),
+                          *(uint32_t *)((char *)ret_ptr + 28));
+            flag_bit6 = (uintptr_t *)(uintptr_t)*(uint8_t *)((char *)w6_ptr + 218);
+            arg1 = *(uint8_t *)((char *)w6_ptr + 217);
+            flag_bit6 = (uintptr_t *)((uintptr_t)flag_bit6 << 6);
+            flag_bit6 = (uintptr_t *)((uintptr_t)flag_bit6 & 64);
+        }
 
-    v0 = 2;
-    if (s4 == 0) { goto tisp_msca_init_chx_cfg0x158; }
+write_flags:
+        system_reg_write(chan_reg_base, (uintptr_t)flag_bit6 | (arg1 & 3)); /* arg1 is reused here as a scratch byte */
+        dst = chan_reg_base;
+    }
+chan1:
+    {
+        uintptr_t *w6_ptr;
+        uintptr_t *ret_ptr;
+        uint32_t half;
 
-    if (s4 == v0) { goto tisp_msca_init_chx_cfg0x38c; }
+        w6_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 4);
+        ret_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 14);
+        half = (uintptr_t)w6_ptr >> 1;
+        ret_ptr = (uintptr_t *)((uintptr_t)ret_ptr << 14);
+        ret_ptr = ret_ptr + half;
+        *(uint32_t *)((char *)dst + 56) = (uintptr_t)ret_ptr;
+        w6_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 6);
+        ret_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 16);
+        cfg = (uintptr_t *)983040;
+        *(uint32_t *)((char *)dst + 60) = ((uintptr_t)ret_ptr << 14) + ((uintptr_t)w6_ptr >> 1);
+        ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write(983040 + 1804,
+                      ((*(uint32_t *)((char *)w6_ptr + 36) << 16) & 67043328) |
+                      (*(uint32_t *)((char *)w6_ptr + 32) & 1023));
+        ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write((uintptr_t)cfg + 1808,
+                      *(uint8_t *)((char *)ret_ptr + 40) |
+                      (*(uint32_t *)((char *)ret_ptr + 52) << 28) |
+                      ((*(uint32_t *)((char *)ret_ptr + 44) << 8) & 65535) |
+                      ((*(uint32_t *)((char *)ret_ptr + 48) << 16) & 33488896));
+        ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write((uintptr_t)(cfg + 1836),
+                      *(uint32_t *)((char *)ret_ptr + 56));
+        ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write((uintptr_t)(cfg + 1824),
+                      *(uint32_t *)((char *)ret_ptr + 60));
+        flag_bit6 = (uintptr_t *)(uintptr_t)*(uint8_t *)((char *)w6_ptr + 220);
+        arg1 = *(uint8_t *)((char *)w6_ptr + 219);
+        flag_bit6 = (uintptr_t *)((uintptr_t)flag_bit6 << 6);
+        flag_bit6 = (uintptr_t *)((uintptr_t)flag_bit6 & 64);
+    }
+    goto write_flags;
+chan2:
+    {
+        uintptr_t *w6_ptr;
+        uintptr_t *ret_ptr;
+        uint32_t half;
 
-tisp_msca_init_chx_cfg0x12c:
-
-    a0 = s3;
-    t9 = s2;
-
-    a1 = 0;
-
-    /* asm: 5fe14:	03200408 	jr.hb	t9 */
-
-    /* asm: 5fe18:	27bd0030 	addiu	sp,sp,48 */
-
-tisp_msca_init_chx_cfg0x158:
-    v1 = *(uint16_t *)((char *)s1 + 4);
-    v0 = *(uint16_t *)((char *)s1 + 14);
-
-    /* asm: 5fe24:	8a040003 	lwl	a0,3(s0) */
-
-    a1 = (uintptr_t)v1 >> 1;
-    v0 = (uintptr_t)v0 << 14;
-    v0 = v0 + a1;
-
-    /* asm: 5fe34:	0043001a 	div	zero,v0,v1 */
-
-    /* asm: 5fe38:	9a040000 	lwr	a0,0(s0) */
-
-    /* asm: 5fe3c:	00001012 	mflo	v0 */
-
-    *(uint32_t *)((char *)a0 + 24) = v0;
-    v1 = *(uint16_t *)((char *)s1 + 6);
-    v0 = *(uint16_t *)((char *)s1 + 16);
-
-    s1 = 983040;
-    *(uint32_t *)((char *)a0 + 28) = (((uintptr_t)v0 << 14) + ((uintptr_t)v1 >> 1));
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(983040 + 1796, (((*(uint32_t *)((char *)((uintptr_t)v1) + 4)) << 16) & 67043328) | (*(uint32_t *)((char *)((uintptr_t)v1) + 0) & 1023));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 1800, (*(uint8_t *)((char *)((uintptr_t)v0) + 8)) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 20)) << 28) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 12)) << 8 & 65535) | (((*(uint32_t *)((char *)((uintptr_t)v0) + 16)) << 16) & 33488896));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 1832, *(uint32_t *)((char *)(v0) + 24));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 1820, *(uint32_t *)((char *)(v0) + 28));
-
-    v0 = *(uint8_t *)((char *)v1 + 218);
-    a1 = *(uint8_t *)((char *)v1 + 217);
-    v0 = (uintptr_t)v0 << 6;
-    v0 = (uintptr_t)v0 & 64;
-
-tisp_msca_init_chx_cfg0x264:
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s3, (uintptr_t)v0 | (a1 & 3));
-
-    goto tisp_msca_init_chx_cfg0x12c;
-
-tisp_msca_init_chx_cfg0x27c:
-    v1 = *(uint16_t *)((char *)s1 + 4);
-    v0 = *(uint16_t *)((char *)s1 + 14);
-
-    /* asm: 5ff48:	8a040003 	lwl	a0,3(s0) */
-
-    a1 = (uintptr_t)v1 >> 1;
-    v0 = (uintptr_t)v0 << 14;
-    v0 = v0 + a1;
-
-    /* asm: 5ff58:	0043001a 	div	zero,v0,v1 */
-
-    /* asm: 5ff5c:	9a040000 	lwr	a0,0(s0) */
-
-    /* asm: 5ff60:	00001012 	mflo	v0 */
-
-    *(uint32_t *)((char *)a0 + 56) = v0;
-    v1 = *(uint16_t *)((char *)s1 + 6);
-    v0 = *(uint16_t *)((char *)s1 + 16);
-
-    s1 = 983040;
-    *(uint32_t *)((char *)a0 + 60) = (((uintptr_t)v0 << 14) + ((uintptr_t)v1 >> 1));
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(983040 + 1804, (((*(uint32_t *)((char *)((uintptr_t)v1) + 36)) << 16) & 67043328) | (*(uint32_t *)((char *)((uintptr_t)v1) + 32) & 1023));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 1808, (*(uint8_t *)((char *)((uintptr_t)v0) + 40)) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 52)) << 28) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 44)) << 8 & 65535) | (((*(uint32_t *)((char *)((uintptr_t)v0) + 48)) << 16) & 33488896));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 1836, *(uint32_t *)((char *)(v0) + 56));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 1824, *(uint32_t *)((char *)(v0) + 60));
-
-    /* asm: 60034:	8a030003 	lwl	v1,3(s0) */
-
-    /* asm: 60038:	9a030000 	lwr	v1,0(s0) */
-
-    v0 = *(uint8_t *)((char *)v1 + 220);
-    a1 = *(uint8_t *)((char *)v1 + 219);
-    v0 = (uintptr_t)v0 << 6;
-
-    v0 = (uintptr_t)v0 & 64;
-    goto tisp_msca_init_chx_cfg0x264;
-
-tisp_msca_init_chx_cfg0x38c:
-    v1 = *(uint16_t *)((char *)s1 + 4);
-    v0 = *(uint16_t *)((char *)s1 + 14);
-
-    /* asm: 60058:	8a040003 	lwl	a0,3(s0) */
-
-    a1 = (uintptr_t)v1 >> 1;
-    v0 = (uintptr_t)v0 << 14;
-    v0 = v0 + a1;
-
-    /* asm: 60068:	0043001a 	div	zero,v0,v1 */
-
-    /* asm: 6006c:	9a040000 	lwr	a0,0(s0) */
-
-    /* asm: 60070:	00001012 	mflo	v0 */
-
-    *(uint32_t *)((char *)a0 + 88) = v0;
-    v1 = *(uint16_t *)((char *)s1 + 6);
-    v0 = *(uint16_t *)((char *)s1 + 16);
-
-    s1 = 983040;
-    *(uint32_t *)((char *)a0 + 92) = (((uintptr_t)v0 << 14) + ((uintptr_t)v1 >> 1));
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(983040 + 1812, (((*(uint32_t *)((char *)((uintptr_t)v1) + 68)) << 16) & 67043328) | (*(uint32_t *)((char *)((uintptr_t)v1) + 64) & 1023));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)((uintptr_t)s1 + 1816, (*(uint8_t *)((char *)((uintptr_t)v0) + 72)) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 84)) << 28) | ((*(uint32_t *)((char *)((uintptr_t)v0) + 76)) << 8 & 65535) | (((*(uint32_t *)((char *)((uintptr_t)v0) + 80)) << 16) & 33488896));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 1840, *(uint32_t *)((char *)(v0) + 88));
-
-    v0 = (uintptr_t)((uintptr_t (*)(uintptr_t, uintptr_t))(uintptr_t)system_reg_write)(s1 + 1828, *(uint32_t *)((char *)(v0) + 92));
-
-    /* asm: 60144:	8a030003 	lwl	v1,3(s0) */
-
-    /* asm: 60148:	9a030000 	lwr	v1,0(s0) */
-
-    v0 = *(uint8_t *)((char *)v1 + 222);
-    a1 = *(uint8_t *)((char *)v1 + 221);
-    v0 = (uintptr_t)v0 << 6;
-
-    v0 = (uintptr_t)v0 & 64;
-    goto tisp_msca_init_chx_cfg0x264;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+        w6_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 4);
+        ret_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 14);
+        half = (uintptr_t)w6_ptr >> 1;
+        ret_ptr = (uintptr_t *)((uintptr_t)ret_ptr << 14);
+        ret_ptr = ret_ptr + half;
+        *(uint32_t *)((char *)dst + 88) = (uintptr_t)ret_ptr;
+        w6_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 6);
+        ret_ptr = (uintptr_t *)(uintptr_t)*(uint16_t *)((char *)cfg + 16);
+        cfg = (uintptr_t *)983040;
+        *(uint32_t *)((char *)dst + 92) = ((uintptr_t)ret_ptr << 14) + ((uintptr_t)w6_ptr >> 1);
+        ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write(983040 + 1812,
+                      ((*(uint32_t *)((char *)w6_ptr + 68) << 16) & 67043328) |
+                      (*(uint32_t *)((char *)w6_ptr + 64) & 1023));
+        ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write((uintptr_t)cfg + 1816,
+                      *(uint8_t *)((char *)ret_ptr + 72) |
+                      (*(uint32_t *)((char *)ret_ptr + 84) << 28) |
+                      ((*(uint32_t *)((char *)ret_ptr + 76) << 8) & 65535) |
+                      ((*(uint32_t *)((char *)ret_ptr + 80) << 16) & 33488896));
+        ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write((uintptr_t)(cfg + 1840),
+                      *(uint32_t *)((char *)ret_ptr + 88));
+        ret_ptr = (uintptr_t *)(uintptr_t)system_reg_write((uintptr_t)(cfg + 1828),
+                      *(uint32_t *)((char *)ret_ptr + 92));
+        flag_bit6 = (uintptr_t *)(uintptr_t)*(uint8_t *)((char *)w6_ptr + 222);
+        arg1 = *(uint8_t *)((char *)w6_ptr + 221);
+        flag_bit6 = (uintptr_t *)((uintptr_t)flag_bit6 << 6);
+        flag_bit6 = (uintptr_t *)((uintptr_t)flag_bit6 & 64);
+    }
+    goto write_flags;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000060160 origin=fragment_seed original=tisp_msca_ch_curve_write */
