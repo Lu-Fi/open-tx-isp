@@ -23,6 +23,33 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t41ae_ev_alloc_calc` (`driver/t41/tx_isp_t41_ae_c.inc`): `deflick_n` is clamped to the 120-entry table (`t41ae_deflick_n`; 0 acts like 1, no read of entry 65535), the period search is bounded (`t41ae_deflick_find`, no 8-bit wrap that never ends for `deflick_n` 255). `t41ae_api_long_process` copies the thresholds with 8 bytes, not 16 (the vendor overwrote bins 0 and 1 of the next channel). Same pattern as T23 #1389.
 - Proof: `oracle_t41_ae_c.py --alloc --hist` equal to the vendor module on valid inputs; new `--defects` part: defect inputs give defined results (no stop, same as the clamped state, neighbour channel untouched; the old code stops or differs); `tests/check_t41_ae_defects_1502.sh` (old code fails, 6 mutants killed).
 - T32 / T33 `private_gpio_free` keeps its `gpio_is_valid` check (openimp #1500): documented in `docs/BEYOND_VENDOR.md`, comment in the code. No behaviour change.
+## 2026-12-16: T41 defog: first 13 functions in readable C (openimp #539, #1480)
+
+- Defog batch D1, new `driver/t41/tx_isp_t41_dfg_c.inc` (list `tools/t41_vae/c_functions_dfg.txt`): `tisp_defog_process`,
+  `tisp_defog_get_data`, `tisp_defog_ev_update`, `tisp_defog_update_trans_k`, `tisp_defog_interp_trans_k`,
+  `tisp_defog_max_filter`, `tisp_defog_img_filter9` / `_img_filter25` (one worker), `dfg_array_cmp`,
+  `tisp_defog_strength_itp`, `tisp_defog_api_set_strength` / `_get_strength` (empty in the vendor module),
+  `tisp_defog_pm_get_regsize`. Structs with the used fields of the channel's defog block, its tuning block and work
+  block. 13 of 30 defog functions; 17 are still in register form (`tx_isp_t41_dfg_gen.inc`).
+- Proof (`audit/t41-ae-c/prove-d1b.log`): new `tools/ko_emu/oracle_t41_dfg_c.py`, 300 / 600 random cases per function in
+  the vendor module, the previous translation and the new object: results, output buffers and (get_data, update_trans_k,
+  ev_update on a random defog block, state carried) the info / tuning / work blocks equal in all three; kernels with all
+  weights 0 (the vendor divides by zero) are compared previous == new. `tisp_defog_process` by the frame run
+  (`oracle_t41_vae_direct_1480.py --defog`, 24 frames: register writes == vendor, module data == previous). The previous
+  bodies of the filters, `get_data`, `dfg_array_cmp`, the two empty functions and `pm_get_regsize` are covered in full; the
+  rest up to the call / guard fallbacks. Mutants: 15 of 15 fail (`audit/t41-ae-c/mutant-d1.log`, `mutant-d1b.log`; one only after the state generator got tables that keep `trans_k`, `dfg-d1c.log`). `tests/t41_dfg_host.sh`
+  (host build with the tuning bin) OK.
+- Instructions per call (Unicorn; vendor / previous / new): `max_filter` 25278 / 20485 / 14375, `img_filter9` 24480 /
+  26074 / 24564, `img_filter25` 54403 / 57442 / 49334, `get_data` 2890 / 3074 / 2542, `update_trans_k` 231 / 326 / 253,
+  `strength_itp` 78 / 317 / 94; `interp_trans_k` is slower than both (91 / 134 / 174: a loop over the five tables where the
+  vendor has five copies; it runs on an exposure value change only). Defog frame 46065 -> 45455 (vendor 32562; the large
+  functions are still in register form).
+- Tests: `tests/check_t41_vae_direct_1480.sh` follows the call tree through the defog C file too, checks it against
+  `c_functions_dfg.txt` and has one more mutation (a guarded access in `t41dfg_process`, 8 of 8 caught).
+- Device (T41 .34 sc5336, runtime ko with the #1503 fix, 150 s windows, `audit/t41-ae-c/dev/d1r1`): defog init and the
+  exposure-value path run (the statistics interrupt does not fire on this camera, #1493, so the per-frame part is proven
+  by the oracle only); AE frame 167 -> 123 us, busy 11.8 / 12.3 %, 0 oops, the same known guard notes, flashed stack restored.
+
 ## 2026-12-16: T41 defog init wrote its PM callbacks behind `dfg_tpm_cb` (openimp #1503)
 
 - `dfg_tpm_cb` (`driver/t41/tx_isp_t41_dfg.h`), the stand-in for the vendor's PM callback table, had 16 words; the translated

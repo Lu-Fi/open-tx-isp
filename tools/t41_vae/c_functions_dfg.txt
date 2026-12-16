@@ -1,0 +1,14 @@
+# T41 defog functions rewritten into readable C (driver/t41/tx_isp_t41_dfg_c.inc); checked by tests/check_t41_vae_direct_1480.sh
+dfg_array_cmp
+tisp_defog_max_filter
+tisp_defog_img_filter9
+tisp_defog_img_filter25
+tisp_defog_interp_trans_k
+tisp_defog_update_trans_k
+tisp_defog_get_data
+tisp_defog_ev_update
+tisp_defog_process
+tisp_defog_strength_itp
+tisp_defog_api_set_strength
+tisp_defog_api_get_strength
+tisp_defog_pm_get_regsize
