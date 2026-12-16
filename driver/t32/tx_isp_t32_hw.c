@@ -3117,6 +3117,15 @@ void t32_flip_show(struct seq_file *m)
 
 #ifdef TX_ISP_T33
 
+/*
+ * openimp #1322: the #1492 list compare reads every built list page through KSEG1 (up to 40 pages, one bus access
+ * per word) and ran on every read of /proc/jz/isp/isp-m0, which streamers poll for day / night.  The vendor's
+ * isp_info_show (0xfc8b4) reads no list memory.  The compare is a debug aid: off unless list_check=1.
+ */
+static bool t33_list_check;
+module_param_named(list_check, t33_list_check, bool, 0644);
+MODULE_PARM_DESC(list_check, "compare the cached register lists with memory on every isp-m0 proc read (debug, slow)");
+
 void t33_stats_show(struct seq_file *m)
 {
 	seq_printf(m, "t33 rcfg: stream-on list runs %u timeouts %u failed %d\n", t33_rcfg_runs, t33_rcfg_timeouts,
@@ -3137,7 +3146,7 @@ void t33_stats_show(struct seq_file *m)
 		   t33_st.ae_frames, t33_st.ae_bad, t33_ae_cols, t33_ae_rows, t33_st.ae.luma, t33_st.ae.lo,
 		   t33_st.ae.hi, t33_st.ae.tag, t33_st.hist_frames, t33_st.hist_bad, t33_st.mean16);
 	t33_awbc_show(m);
-	{
+	if (t33_list_check) {
 		/* #1492: the cached list page against its memory (KSEG1) image: a difference outside a pending run = a missed write-back */
 		u32 id, bad = 0, n = 0;
 
@@ -3149,6 +3158,8 @@ void t33_stats_show(struct seq_file *m)
 				bad |= 1U << (id & 31);
 		}
 		seq_printf(m, "t33 list cache (#1492): lists %u unsynced mask %#x dirty %#x\n", n, bad, t33_mod_dirty);
+	} else {
+		seq_printf(m, "t33 list cache (#1492): not compared (list_check=0) dirty %#x\n", t33_mod_dirty);
 	}
 	seq_printf(m, "t33 list skips (#1489): awbg %u dg %u\n", t33_lcache.skips[0], t33_lcache.skips[1]);
 	t33_aec_show(m);

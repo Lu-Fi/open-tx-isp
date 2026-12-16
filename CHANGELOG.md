@@ -7,6 +7,12 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 ## 2026-12-16: T31 drop the stale vic_snapnv12 prototype (openimp #539)
 
 - `driver/t31/include/tx_isp_vic.h`: `vic_saveraw` / `vic_snapnv12` have no definition or caller left on next (removed with the 34-function dead pass); the leftover prototype is dropped. Header only, objects unchanged.
+## 2026-12-16: T33 isp-m0 proc read without the register-list compare (vendor-equal; openimp #1322)
+
+- `driver/t32/tx_isp_t32_hw.c` `t33_stats_show`: the #1492 debug compare of every built register-list page against its KSEG1 image (26 lists on the T33L, one bus access per word) ran on every read of `/proc/jz/isp/isp-m0`. Streamers poll that file for day / night (every 2 s), so the compare cost 40 ms of system time per read = 2 CPU points in the reader's thread (vendor reader thread 0.05 %; the vendor `isp_info_show` 0xfc8b4 reads no list memory). The compare now runs only with the new debug parameter `list_check=1` (0644, default 0); with 0 the line reads `t33 list cache (#1492): not compared (list_check=0) dirty ...`.
+- Device (T33L, runtime insmod, A/B by the parameter, 2 rounds): 20 reads 0.81 / 0.79 s system time with `list_check=1` (flashed module 0.80 s) vs 0.01 / 0.00 s with 0.
+- The same investigation found the reported "+6 CPU points at 0 clients vs the vendor" to be a sampling artefact, not driver cost: `/proc/stat` is sampled at the 100 Hz tick and the 25 fps ISP bursts are phase-locked to it (5 s steps 2..38 % on both stacks, beat ~150 s). A fixed-work nice-19 loop reads the same load on both stacks: 0 clients open 17.5 % / vendor 17.8 %, 1 client 28.1 % / 27.9 %; loop rate (falls with interrupt / cache loss) open 87146 / 86735 vs vendor 86845 / 86032 it/s. Per-thread run times 13.9 % vs 14.1 %.
+- T33 build only (`t33_stats_show` is under `TX_ISP_T33`; the T32 proc show has no such compare). Guard: `tests/check_t33_proc_listcheck_1322.sh` (5 mutations). check-soc t33: `t33_stats_show` changes (1115 -> 1133 bytes); 183 further functions of the same object differ only in section offsets / compiler label numbers (new string and variable; verified per function with relocation-aware compare).
 
 ## 2026-12-16: T21 ADR / defog per-frame cost at or below the vendor (openimp #1482)
 
