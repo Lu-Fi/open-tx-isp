@@ -22,7 +22,8 @@ Counted and compared: uninit-read = a vendor function read a word of its own fra
 zeroed at entry; the vendor Tiziano_defog_fpga gets the lift's s4 = 0, openimp #1440, see UREG).
 Coverage: vendor instructions executed per function of COVER.  Nothing of the vendor module is stored here.
 Debug (env): ORACLE_TRACE=1 (stop pc per side), COVMAP=1 (never-run vendor ranges), DUMPO=name:word:count,
-ONLY=n,.. (FUNC only in these states, same random stream), PRINT_FN=f,g (callee entry arguments), STATS=a,b (other statistics objects), COVOUT=file.
+ONLY=n,.. (FUNC only in these states, same random stream), PRINT_FN=f,g (callee entry arguments), STATS=a,b (other statistics objects), COVOUT=file,
+PROF=N (top N functions by instructions per equal state, both sides; openimp #1482).
 """
 import argparse, os, re, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -260,6 +261,11 @@ def rd(e, o): return list(struct.unpack("<%dI" % (o[3] // 4), e.read(o[1] if e i
 def wr(e, o, ws): e.write(o[1] if e is V else o[2], struct.pack("<%dI" % len(ws), *ws))
 def isptr(e, w): return isinstance(norm(e, w), tuple)
 bad = 0; cv = {}; stops = {}; INS = [0, 0]
+PROF = None; PCUR = {}      # PROF=N (env, openimp #1482): instructions per function of the equal cases, top N per side
+if os.environ.get("PROF"):
+    import collections
+    from emu_prof import Prof, funcs
+    PROF = {id(e): Prof(e, funcs(p, e)) for e, p in ((V, a.vendor), (O, a.ours))}; PSUM = {id(V): collections.Counter(), id(O): collections.Counter()}
 TPW = TPO[3] // 4; TPB = TP_BIN // 4
 for n in range(a.n):
     DIV0[0] = False; OOB[0] = False; KNOT[0] = False; UNIF[0] = False; RD[0] = nx()
@@ -315,7 +321,9 @@ for n in range(a.n):
         if os.environ.get("STACKFILL"):      # debug: fill the emulated stack below the call frame (uninitialised-read test)
             from ko_emu import STACK_TOP
             e.write(STACK_TOP - 0x9000, bytes([int(os.environ["STACKFILL"], 0)]) * 0x8000)
+        if PROF: PROF[id(e)].c.clear()
         r_ = e.call(a.func) if e is V else e.call("L_" + a.func, 0, 0, 0, 0, stack_args=(stk,))
+        if PROF: PCUR[id(e)] = collections.Counter(PROF[id(e)].c)
         out = {o[0]: rd(e, o) for o in OBJ}
         res.append((r_.stop or ("max_insns" if r_.insns >= e.max_insns else None), out, [x for x in LOG[id(e)] if x[0] not in NOCMP], r_.insns))
         if os.environ.get("DUMPO"):
@@ -352,7 +360,12 @@ for n in range(a.n):
     else:
         cv["equal"] = cv.get("equal", 0) + 1
         INS[0] += res[0][3]; INS[1] += res[1][3]     # openimp #1482: cost of the equal cases
+        if PROF: PSUM[id(V)].update(PCUR[id(V)]); PSUM[id(O)].update(PCUR[id(O)])
 cov = []
+if PROF and cv.get("equal"):
+    for e in (V, O):
+        print("profile %s (insns per equal case):" % "VO"[e is O])
+        for nm, c in PSUM[id(e)].most_common(int(os.environ["PROF"])): print("  %-44s %9.0f" % (nm, c / cv["equal"]))
 if INS[0]: print("insns per equal case (%s): vendor %.0f ours %.0f ratio %.3f" % (
       a.func, INS[0] / cv["equal"], INS[1] / cv["equal"], INS[1] / INS[0]))
 for _f in COVER:

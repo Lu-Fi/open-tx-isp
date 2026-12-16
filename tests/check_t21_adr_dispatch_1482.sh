@@ -1,0 +1,82 @@
+#!/bin/sh
+# check_t21_adr_dispatch_1482.sh   (Lu-Fi/openimp#1482, T21 per-frame ADR / defog cost)
+# The lifted T21 ADR / defog curve code was 1.19x / 1.23x the vendor instructions per frame after #1481. Causes:
+#  - every register call (jalr) in L_Tiziano_adr_fpga / L_Tiziano_defog_fpga went through L_dispatch (call, guard,
+#    hash-cache load, second indirect call); tisp_adr_process's system_reg_write call is no lifted function and
+#    walked the whole L_dispatch compare chain (~480 insns, 20 calls per frame);
+#  - L_subsection_map filled and re-read a 2 KiB distance table (plus a memset) ~17 times per frame.
+# Source guard (always): those calls use L_dispatch_adr (compile-time direct calls), L_dispatch_adr knows
+# system_reg_write, L_subsection_map has no distance table / memset.  Objects (optional, T21_RECOVERED_O =
+# tx_isp_t21_recovered.o of this tree, Kbuild flags): L_Tiziano_adr_fpga / L_Tiziano_defog_fpga have no relocation to
+# L_dispatch.  Cost (optional, T21_OEM_KO + T21_RECOVERED_O + T21_IQ_BIN + unicorn, ~5 min): the deep oracle
+# (tools/ko_emu/oracle_t21_adr_deep.py) compares > 0 states, 0 mismatches, ours/vendor instructions <= 1.10 for
+# tisp_adr_process and tisp_defog_process.  --mutate: every source mutant must be reported.
+set -e
+H=$(cd "$(dirname "$0")" && pwd)
+SRC=$H/../driver/t21/tx_isp_t21_adr_oem.inc
+ORA=$H/../tools/ko_emu/oracle_t21_adr_deep.py
+guard() {
+	python3 - "$1" <<'PY'
+import re, sys
+s = open(sys.argv[1]).read(); bad = []
+def body(name):
+    m = re.search(r"\n(static [^\n]*\b%s\(uint32_t [^\n]*\n\{\n)" % re.escape(name), s)
+    if not m: bad.append("%s not found" % name); return ""
+    a = m.start(1); return s[a:s.index("\n}\n", a)]
+for f in ("L_Tiziano_adr_fpga", "L_Tiziano_defog_fpga", "L_tisp_adr_process"):
+    b = body(f)
+    if re.search(r"[^_A-Za-z]L_dispatch\(r_", b): bad.append("%s calls L_dispatch() (hash cache / compare chain per call)" % f)
+    if b and "L_dispatch_adr(r_" not in b: bad.append("%s lost its L_dispatch_adr calls" % f)
+d = body("L_dispatch_adr")
+for t in ("&system_reg_write", "&L_tisp_math_exp2", "&L_subsection", "L_dispatch_fx("):
+    if t not in d: bad.append("L_dispatch_adr without %s" % t)
+m = body("L_subsection_map")
+if re.search(r"\bdist\s*\[", m) or "memset" in m: bad.append("L_subsection_map has a distance table / memset again")
+if bad: sys.exit("FAIL: " + "; ".join(bad))
+PY
+}
+if [ "${1:-}" = "--mutate" ]; then
+	T=$(mktemp -d); trap 'rm -rf $T' EXIT; k=0
+	for e in 's/q_ = L_dispatch_adr(r_s7,/q_ = L_dispatch(r_s7,/' 's/q_ = L_dispatch_adr(r_s3,/q_ = L_dispatch(r_s3,/' \
+		's/q_ = L_dispatch_adr(r_v1,/q_ = L_dispatch(r_v1,/' 's/if (fn == (uint32_t)(uintptr_t)\&system_reg_write)/if (0)/' \
+		's/^\tconst uint32_t \*arg = (const uint32_t \*)(uintptr_t)csp;$/\tstatic int32_t dist[512];\n&/'; do
+		k=$((k + 1)); sed "$e" "$SRC" > $T/m.inc
+		cmp -s "$SRC" $T/m.inc && { echo "check_t21_adr_dispatch_1482: mutation $k not applied"; exit 1; }
+		if guard $T/m.inc 2>/dev/null; then echo "check_t21_adr_dispatch_1482: FAIL (mutant $k survived)"; exit 1; fi
+	done
+	echo "check_t21_adr_dispatch_1482 --mutate: ok ($k mutants killed)"; exit 0
+fi
+guard "$SRC"
+echo "check_t21_adr_dispatch_1482: source ok"
+if [ -r "${T21_RECOVERED_O:-}" ] && python3 -c "import elftools" 2>/dev/null; then
+	python3 - "$T21_RECOVERED_O" <<'PY'
+import sys
+from elftools.elf.elffile import ELFFile
+from elftools.elf.relocation import RelocationSection
+e = ELFFile(open(sys.argv[1], "rb")); sy = e.get_section_by_name(".symtab"); bad = []
+for f in ("L_Tiziano_adr_fpga", "L_Tiziano_defog_fpga"):
+    r = e.get_section_by_name(".rel.text." + f)
+    if r is None: bad.append("no .rel.text.%s (build with -ffunction-sections)" % f); continue
+    for x in r.iter_relocations():
+        s_ = sy.get_symbol(x["r_info_sym"])
+        n = e.get_section(s_["st_shndx"]).name if s_["st_info"]["type"] == "STT_SECTION" else s_.name
+        if n in ("L_dispatch", ".text.L_dispatch"): bad.append("%s references L_dispatch" % f); break
+if bad: sys.exit("check_t21_adr_dispatch_1482: FAIL objects: " + "; ".join(bad))
+print("check_t21_adr_dispatch_1482: objects ok")
+PY
+fi
+if [ ! -r "${T21_OEM_KO:-}" ] || [ ! -r "${T21_RECOVERED_O:-}" ] || [ ! -r "${T21_IQ_BIN:-}" ] ||
+	! python3 -c "import unicorn, elftools" 2>/dev/null; then
+	echo "check_t21_adr_dispatch_1482: cost SKIP (T21_OEM_KO / T21_RECOVERED_O / T21_IQ_BIN / unicorn missing)"
+	exit 0
+fi
+for f in tisp_adr_process tisp_defog_process; do
+	r=$(python3 "$ORA" "$T21_OEM_KO" "$T21_RECOVERED_O" $f --n 24 --seed 1482 --bin "$T21_IQ_BIN" --show 0 | grep -E '^insns per equal|^oracle_t21' | cut -c1-240)
+	echo "$r" | sed 's/; vendor insns run.*//'
+	echo "$r" | grep -q ' 0 mismatches' || { echo "check_t21_adr_dispatch_1482: FAIL ($f mismatches)"; exit 1; }
+	q=$(echo "$r" | sed -n 's/^insns per equal case.* ratio \([0-9.]*\)$/\1/p')
+	[ -n "$q" ] || { echo "check_t21_adr_dispatch_1482: FAIL ($f: no equal state compared)"; exit 1; }
+	python3 -c "import sys; sys.exit(0 if float('$q') <= 1.10 else 1)" ||
+		{ echo "check_t21_adr_dispatch_1482: FAIL ($f ours/vendor $q > 1.10)"; exit 1; }
+done
+echo "check_t21_adr_dispatch_1482: ok"
