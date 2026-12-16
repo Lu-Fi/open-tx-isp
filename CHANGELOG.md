@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-16: T31 drop the stale vic_snapnv12 prototype (openimp #539)
+
+- `driver/t31/include/tx_isp_vic.h`: `vic_saveraw` / `vic_snapnv12` have no definition or caller left on next (removed with the 34-function dead pass); the leftover prototype is dropped. Header only, objects unchanged.
+
 ## 2026-12-16: T21 ADR / defog per-frame cost at or below the vendor (openimp #1482)
 
 - `driver/t21/tx_isp_t21_adr_oem.inc`: the register calls (jalr) of the lifted `L_Tiziano_adr_fpga` (127) and `L_Tiziano_defog_fpga` (8) and the `system_reg_write` call of `L_tisp_adr_process` go through the new `L_dispatch_adr` (direct calls to the fixed-point helpers, `tisp_math_exp2`, `subsection`, `system_reg_write`; the addresses are lift constants, so they compile to direct calls) instead of `L_dispatch` (hash-cache lookup + second indirect call per call; `system_reg_write` is no lifted function and walked the whole 118-entry compare chain, 20 calls per frame). `L_subsection_map` finds the nearest histogram bins in one pass (running minimum with index sum and count) instead of filling, clearing and re-reading a 2 KiB distance table (~17 calls per frame). Same results, no behaviour change.

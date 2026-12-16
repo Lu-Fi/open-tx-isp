@@ -75,7 +75,6 @@ int vic_snapraw(struct tx_isp_subdev *sd, unsigned int savenum);
 
 
 /* NV12 snapshot helper */
-int vic_snapnv12(struct tx_isp_subdev *sd, unsigned int savenum);
 
 struct vic_buffer_entry {
 	struct list_head list;    /* 0x00 (8 bytes on 32-bit) */
