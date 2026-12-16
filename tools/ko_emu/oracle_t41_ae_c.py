@@ -26,6 +26,7 @@ Emulators, state layout and dump format: oracle_t41_vae_direct_1480.py / oracle_
 5. --algo N: tisp_ae_algo_handle (custom AE library) with the sensor_ctrl_main callbacks, N sequences of 8 answers of
    the library, vendor / BASE_O / NEW_O: see part_algo().
 6. --expo N: digital gain writers, analog gain / integration time setters, frame rate helpers: see part_expo().
+7. --par / --alloc / --hist / --lst N: see part_cases() and the case functions;  --misc N: API entries outside the AE frame and the CLM, see part_misc().
 Exit 1 on any difference or when a function named in --list has a body in BASE_O that no test executed.
 """
 import argparse, os, random, struct, sys
@@ -924,6 +925,57 @@ def hist_case(rnd):
     return c
 
 
+def list_case(rnd):
+    """tisp_ae_ev_list_alloc_calc: an alloc state (limits, keep flags in about half of the states, anti-flicker table) plus
+    the exposure list of the cache (sorted, ending early, 1 in 10 random; list_ev from it or, 1 state in 3, worked out
+    by tisp_ae_par_calc from the bank's list), list_n (1 in 10 random up to 20: inside the cache block), the frame
+    rate fields (lowest-rate limit, start-rate limit, start rate; current rate equal to each of them, 0, random), the
+    sensor's margin near list times; 6 exposure values per state around the list entries."""
+    c = alloc_case(rnd); M64 = (1 << 64) - 1
+    pos = next(p[3] for p in reversed(c['pokes']) if p[0] == 'par' and p[1] == 0x6c0); sh = pos & 31
+    def gain(lo=1024): return rnd.choice([lo, lo, rnd.randrange(lo, 65536), rnd.randrange(lo, 1 << 20)])
+    its = sorted(rnd.randrange(1, 6000) for _ in range(16)); ags = sorted(gain() for _ in range(16)); dgs = sorted(gain() for _ in range(16))
+    if rnd.random() < .5:
+        k = rnd.randrange(1, 15)
+        for i in range(k + 1, 16): its[i], ags[i], dgs[i] = its[k], ags[k], dgs[k]
+    if rnd.random() < .1: its = [rnd.randrange(1, 6000) for _ in range(16)]; ags = [rnd.choice([0, gain(1)]) for _ in range(16)]
+    if rnd.random() < .08: ags[rnd.randrange(16)] = 0
+    evs = [((((it << sh) * ag) >> sh) * dg >> sh) & M64 for it, ag, dg in zip(its, ags, dgs)]
+    if rnd.random() < .08: evs = [rnd.getrandbits(rnd.choice([20, 34, 64])) for _ in range(16)]
+    n = next((i for i in range(15) if evs[i] == evs[i + 1]), 15)
+    if rnd.random() < .1: n = rnd.randrange(21)
+    lo, hi = sorted([rnd.randrange(1, 60 << 10), rnd.randrange(1, 60 << 10)]); base = rnd.choice([25 << 10, hi, rnd.randrange(1, 120 << 10)])
+    cur = rnd.choice([lo, lo, base, base, 0, hi, rnd.randrange(1, 120 << 10)])
+    slow = rnd.choice([its[-1], rnd.randrange(100, 6000), rnd.randrange(1, 100), rnd.getrandbits(32)]); basemax = rnd.choice([rnd.randrange(1, slow + 1), rnd.randrange(100, 3000)])
+    flat = []
+    for it, ag, dg in zip(its, ags, dgs): flat += [it, ag, dg, rnd.getrandbits(32)]
+    c['pokes'] += [('cache', 0x2a4, '<64I', tuple(flat)), ('cache', 0x50, '<16Q', tuple(evs)), ('st', 0x2180, '<H', n),
+                   ('st', 0x21ec, '<3I', (slow, basemax, base)), ('cache', 0x4ec, '<3I', (cur, lo, hi)), ('par', 0x6c4, '<I', rnd.choice([1, 1, 1, 1, 0])),
+                   ('st', 0x216a, '<H', rnd.choice([rnd.randrange(100, 3000), slow & 0xffff, rnd.randrange(1 << 16)]))]
+    if rnd.random() < .5: c['pokes'] += [('cache', 0x4f8, '<9B', (0,) * 9)]
+    c['margin'] = rnd.choice([rnd.randrange(3000), rnd.choice(its) + rnd.randrange(-1, 2), 0, rnd.randrange(6000)]) & M32
+    dirty = rnd.random() < .08
+    def ev():
+        r = rnd.random(); k = rnd.randrange(16)
+        if r < .3: return max(0, evs[k] + rnd.randrange(-3, 4)) & M64
+        if r < .75 and k < 15 and evs[k] < evs[k + 1]: return rnd.randrange(evs[k], evs[k + 1] + 1)
+        if r < .85: return max(0, evs[0] - rnd.randrange(1 << 12))
+        if r < .93: return (evs[-1] + rnd.randrange(1 << 24)) & M64
+        return rnd.getrandbits(rnd.choice([12, 20, 28, 34, 40, 50, 64]))
+    tgt = lambda: rnd.choice([rnd.randrange(1, 256), rnd.randrange(1, 256), 0 if dirty else 80])
+    c['calls'] = [('tisp_ae_ev_list_alloc_calc', (0,) + tuple(lohi(ev())), (('out', 0), ('out', 4), ('out', 8), tgt())) for _ in range(6)]
+    if rnd.random() < .33:
+        lst = []
+        for i in range(15): lst += [rnd.choice([rnd.randrange(100, 40000), rnd.randrange(100, 40000), rnd.randrange(1, 1000000)]), gain(), gain(), rnd.getrandbits(32)]
+        c['pokes'] += [('par', 0x258, '<60I', tuple(lst)), ('par', 0x6c8, '<I', rnd.choice([0, 0, 1])), ('par', 0x67c, '<2I', (25 << 17 | 2, rnd.choice([5, 10, 15]) << 17 | 2))]
+        c['calls'] = [('tisp_ae_par_calc', (), ())] + c['calls'][:3] + [('tisp_ae_ev_list_alloc_calc', (0, rnd.getrandbits(22 + sh), 0), (('out', 0), ('out', 4), ('out', 8), tgt())) for _ in range(4)]
+    return c
+
+
+def part_lst(a, ve, eo, eb):
+    return part_cases(a, ve, eo, eb, 'lst', a.lst, list_case, ['tisp_ae_ev_list_alloc_calc'], 90210733)
+
+
 def part_hist(a, ve, eo, eb):
     return part_cases(a, ve, eo, eb, 'hist', a.hist, hist_case, ['api_ae_long_process'], 4410539)
 
@@ -965,6 +1017,115 @@ def part_defects(a, eo, eb):
 
 def part_alloc(a, ve, eo, eb):
     return part_cases(a, ve, eo, eb, 'alloc', a.alloc, alloc_case, ALLOC_FN, 26021539)
+
+
+MISC_FN = ['tisp_ae_roi_point', 'tisp_ae_algo_init', 'tisp_clm_write_csc_para', 'tisp_clm_ct_interp', 'tisp_clm_write_lut']
+CLM_BLK, CLM_PAR = 0x1a000, 0x1b000      # CLM block of channel 0 and its tuning block (LOW +)
+
+
+def misc_case(rnd):
+    """the API entries outside the AE frame: metering rectangle (corners in and out of order, areas around 2^22),
+    custom AE takeover / release, CLM: CSC registers, 6 colour temperatures (thresholds mostly sorted, the last
+    temperature and the step near the new one, forced or not; 3 in 10 exactly on a table boundary or moved by exactly
+    the step) and the LUT write after each rebuilt table"""
+    def coord(): return rnd.choice([rnd.randrange(4096), rnd.randrange(4096), rnd.randrange(1 << 16), rnd.getrandbits(32)])
+    def s32v(): return rnd.choice([0, rnd.randrange(1 << 8), rnd.randrange(1 << 16), rnd.getrandbits(32), rnd.getrandbits(32) | 0x80000000, (-rnd.randrange(1, 1 << 14)) & M32])
+    th = [rnd.randrange(1500, 9000) for _ in range(4)]
+    if rnd.random() < .85: th.sort()
+    if rnd.random() < .1: th[rnd.randrange(4)] = rnd.getrandbits(16)
+    def ct(): return rnd.choice([rnd.choice(th) + rnd.randrange(-2, 3), rnd.randrange(1000, 10000), rnd.randrange(1000, 10000), rnd.getrandbits(17)]) & M32
+    clm = bytearray(rnd.getrandbits(8) for _ in range(3256))
+    struct.pack_into('<6I', clm, 20, *(s32v() for _ in range(6))); clm[44] = rnd.getrandbits(8); clm[46] = rnd.choice([0, 0, 1, rnd.getrandbits(8)])
+    struct.pack_into('<4I', clm, 60, s32v(), s32v(), s32v(), s32v()); struct.pack_into('<I', clm, 80, s32v())
+    last = ct(); struct.pack_into('<I', clm, 96, last); struct.pack_into('<H', clm, 2200, rnd.choice([0, 1, 50, 200, rnd.getrandbits(16)]))
+    clm[3252] = rnd.choice([0, 1, 2, 3, 4, rnd.randrange(5), rnd.getrandbits(8)])
+    par = bytearray(rnd.getrandbits(8) for _ in range(9460)); struct.pack_into('<4H', par, 2, *th)
+    calls = []
+    for _ in range(3):
+        x0, y0 = coord(), coord(); w, h = rnd.choice([rnd.randrange(1, 2100), rnd.randrange(2040, 2056), 0]), rnd.choice([rnd.randrange(1, 2100), rnd.randrange(2040, 2056), 0])
+        x1, y1 = (x0 + w, (y0 + h) & 0xffff) if rnd.random() < .8 else (coord(), coord())
+        calls.append(('tisp_ae_roi_point', (x0, y0 & 0xffff if rnd.random() < .9 else y0, x1 & M32), (y1 | rnd.choice([0, 0, rnd.getrandbits(16) << 16]),)))
+    calls += [('tisp_ae_algo_init', (en, 'U'), ()) for en in (rnd.choice([1, 1, 0, 2]), rnd.choice([0, 1, 2, rnd.getrandbits(32)]), 1)]
+    calls.append(('tisp_clm_write_csc_para', (), ()))
+    step = struct.unpack_from('<H', clm, 2200)[0]
+    for _ in range(6):
+        c = rnd.choice([ct(), ct(), (last + rnd.randrange(-60, 61)) & M32]); force = rnd.choice([0, 0, 0, 1, 2])
+        edge = rnd.random()
+        if edge < .15: c = rnd.choice(th); force = rnd.choice([1, 1, 0])            # exactly on a table boundary
+        elif edge < .3: c = (last + rnd.choice([-1, 1]) * (step + rnd.choice([0, 0, 1]))) & M32; force = 0     # moved by exactly the step (or one more)
+        last = c
+        calls += [('tisp_clm_ct_interp', (c, force), ()), ('tisp_clm_write_lut', (), ())]
+    return dict(clm=bytes(clm), par=bytes(par), calls=calls, mode=rnd.choice([0, 1, 1, 2, rnd.getrandbits(32)]), mix=rnd.getrandbits(8),
+                real=tuple(rnd.getrandbits(32) for _ in range(8)), lim=tuple(rnd.getrandbits(32) for _ in range(16)),
+                thr=bytes(rnd.getrandbits(8) for _ in range(2104)), u=bytes(rnd.getrandbits(8) for _ in range(160)))
+
+
+def misc_run(e, pre, case, vendor):
+    if vendor:
+        h, bl = vend_state(e, pre); L = AT.LAY; low = AT.LOW; ci = e.addr('clm_info'); en_n = 'ta_custom_en'
+    else:
+        h, bl = D.load_state(e, pre); L = D.LAY0; low = K0 | D.LOW_PHYS; ci = e.addr('blc_info') + 4; en_n = 'vae_ta_custom_en'
+        e.write(e.addr('vae_faults'), b'\0' * 4)
+    algo_hooks(e, vendor); ch = h[3]
+    e.write(low + CLM_BLK, case['clm']); e.write(low + CLM_BLK, struct.pack('<I', low + CLM_PAR)); e.write(low + CLM_PAR, case['par'])
+    e.write(ci, struct.pack('<I', low + CLM_BLK))
+    e.write(L['cache'] + 0x5ec, struct.pack('<I', case['mode'])); e.write(L['cache'] + 0x50d, bytes([case['mix']]))
+    e.write(L['st'] + 0x21a0, struct.pack('<8I', *case['real'])); e.write(L['par'] + 0x1b8, struct.pack('<16I', *case['lim']))
+    e.write(e.addr('tisp_ae_hist_last'), case['thr']); e.write(low + ALGO_U, case['u']); e.write(e.addr(en_n), struct.pack('<2I', 7, 7))
+    out = []; ins = {}
+    for name, regs, stack in case['calls']:
+        e.events.clear(); e.regs.clear()
+        regs = [low + ALGO_U if x == 'U' else x for x in regs]
+        if 'clm' not in name: regs = [ch] + regs
+        else: regs = [0] + regs
+        if vendor:
+            r = e.call(name, *regs, stack_args=stack); stop, n, f, v0 = r.stop, r.insns, 0, r.v0
+        else:
+            for k, w in enumerate(stack): e.write(CSP + 16 + 4 * k, struct.pack('<I', w))
+            v0, _, n, stop = e.kcall('vae_' + name, *(regs + [0] * (4 - len(regs))), CSP)
+            f = struct.unpack('<I', e.read(e.addr('vae_faults'), 4))[0]
+        ins[name] = ins.get(name, 0) + n
+        u = bytearray(e.read(low + ALGO_U, 160)); pad = bytes(u[126:128]); u[126:128] = b'\0\0'     # the two bytes the vendor leaves as they were on its stack
+        out.append((stop, f, list(e.events), list(e.regs), {k: e.read(L[k], len(v)) for k, v in bl.items()},
+                    e.read(low + CLM_BLK, 3256), e.read(low + CLM_PAR, 9460), e.read(e.addr(en_n), 8),
+                    0 if 'algo_init' in name else v0, bytes(u), pad))
+        if stop: break
+    return out, ins
+
+
+def part_misc(a, ve, eo, eb):
+    """N random states of misc_case, 19 calls each (state carried), vendor / BASE_O / NEW_O: return value, ISP
+    register writes, AE blocks, CLM block and tuning block, the custom AE attribute block and ta_custom_en equal
+    after every call.  tisp_ae_algo_init: bytes 126 / 127 of the attribute block are not set by the vendor (stack
+    bytes); they are left out of the comparison and must be 0 in NEW_O."""
+    pre = next(p for p, q in AT.recs(a.dumps[0]) if AT.hdr(p)[0] == 0x39353241)
+    rnd = random.Random(88172645); cov = Cover(eb, MISC_FN); off = (K0 | D.LOW_PHYS) - AT.LOW
+    n = bad = stopped = vbad = padbad = regs = 0; calls = {}; ins = {}; rets = {}
+    for k in range(a.misc):
+        case = misc_case(rnd)
+        on, i_n = misc_run(eo, pre, case, False); ob, i_b = misc_run(eb, pre, case, False); ov, i_v = misc_run(ve, pre, case, True); n += 1
+        if any(x[0] for x in on + ob + ov): stopped += 1
+        for i, (name, _, _) in enumerate(case['calls']):
+            if i >= len(on) or i >= len(ob) or i >= len(ov): break
+            if not algo_same(on[i], ob[i], 0) or on[i][1] != ob[i][1]:
+                bad += 1
+                if bad <= 6: print('misc case %d call %d %s: new != before in %s' % (k, i, name, [j for j in range(10) if x_ne(on[i][j], ob[i][j], 0)]))
+                break
+            if not algo_same(on[i], ov[i], off) or on[i][1]:
+                vbad += 1
+                if vbad <= 6: print('misc case %d call %d %s: new != vendor in %s (guard notes %d)' % (k, i, name, [j for j in (0, 2, 3, 4, 5, 6, 7, 8, 9) if x_ne(on[i][j], ov[i][j], off)], on[i][1]))
+                break
+            if 'algo_init' in name and case['calls'][i][1][0] == 1 and on[i][10] != b'\0\0': padbad += 1
+            calls[name] = calls.get(name, 0) + 1; regs += len(on[i][3]); rets.setdefault(name, set()).add(on[i][8])
+        for nm in i_n:
+            t = ins.setdefault(nm, [0, 0, 0]); t[0] += i_v.get(nm, 0); t[1] += i_b.get(nm, 0); t[2] += i_n[nm]
+    print('misc: %d states, %d differ (new vs before), %d stopped, %d != vendor, %d with set pad bytes; %d register writes compared'
+          % (n, bad, stopped, vbad, padbad, regs))
+    for name in MISC_FN:
+        if name in calls: print('misc %-28s %5d calls == vendor; results %s; insns vendor %d, before %d, after %d' % ((name, calls[name], sorted(rets[name])[:4]) + tuple(ins[name])))
+    rep = cov.report()
+    for nm, (hit, total) in rep.items(): print('cover %-34s %4d of %4d instructions of the previous body (misc states)' % (nm, hit, total))
+    return bad or vbad or stopped or padbad or not all(calls.get(nm, 0) for nm in MISC_FN), {nm for nm, (hit, total) in rep.items() if hit}
 
 
 def part_cases(a, ve, eo, eb, tag, count, case_fn, fns, seed):
@@ -1026,6 +1187,8 @@ if __name__ == '__main__':
     ap.add_argument('--alloc', type=int, default=0)
     ap.add_argument('--hist', type=int, default=0)
     ap.add_argument('--defects', type=int, default=0)
+    ap.add_argument('--misc', type=int, default=0)
+    ap.add_argument('--lst', type=int, default=0)
     ap.add_argument('--verbose', action='store_true')
     ap.add_argument('--list', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 't41_vae', 'c_functions.txt'))
     a = ap.parse_args()
@@ -1056,6 +1219,11 @@ if __name__ == '__main__':
         bad, done = part_hist(a, ve, eo, eb); rc |= bool(bad); tested |= done & set(names)
     if a.defects:
         rc |= bool(part_defects(a, eo, eb))
+    if a.lst:
+        ve = AT.Vend(a.ko).e; ve.hle['__div64_32'] = div64_32
+        bad, done = part_lst(a, ve, eo, eb); rc |= bool(bad); tested |= done & set(names)
+    if a.misc:
+        bad, done = part_misc(a, AT.Vend(a.ko).e, eo, eb); rc |= bool(bad); tested |= done & set(names)
     if a.chain:
         bad, cov = part_chain(a, eo, eb, names); rc |= bool(bad)
         for n, (hit, total) in cov.report().items():

@@ -23,6 +23,41 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 - `t41ae_ev_alloc_calc` (`driver/t41/tx_isp_t41_ae_c.inc`): `deflick_n` is clamped to the 120-entry table (`t41ae_deflick_n`; 0 acts like 1, no read of entry 65535), the period search is bounded (`t41ae_deflick_find`, no 8-bit wrap that never ends for `deflick_n` 255). `t41ae_api_long_process` copies the thresholds with 8 bytes, not 16 (the vendor overwrote bins 0 and 1 of the next channel). Same pattern as T23 #1389.
 - Proof: `oracle_t41_ae_c.py --alloc --hist` equal to the vendor module on valid inputs; new `--defects` part: defect inputs give defined results (no stop, same as the clamped state, neighbour channel untouched; the old code stops or differs); `tests/check_t41_ae_defects_1502.sh` (old code fails, 6 mutants killed).
 - T32 / T33 `private_gpio_free` keeps its `gpio_is_valid` check (openimp #1500): documented in `docs/BEYOND_VENDOR.md`, comment in the code. No behaviour change.
+## 2026-12-16: T41 vendor AE: all 71 functions in readable C (openimp #539, #1480)
+
+- Batch 10 / 11, the last 6 functions of the AE chain in `driver/t41/tx_isp_t41_ae_c.inc`: `tisp_ae_ev_list_alloc_calc`
+  (exposure split along the exposure list, frame rate follows the integration time; runs every AE frame with
+  `ev_list_en == 1`), `tisp_ae_roi_point`, `tisp_ae_algo_init` and the CLM helpers `tisp_clm_write_csc_para`,
+  `tisp_clm_ct_interp`, `tisp_clm_write_lut`. `tx_isp_t41_vae_gen.inc` only keeps the vendor `.rodata` copy and the
+  prototypes of the `vae_<name>()` entries. Structs for the CLM block and its tuning block, the custom AE attribute
+  block and the frame rate fields of the AE state (0x21ec..0x21f4).
+- Proof (`audit/t41-ae-c/prove-b11f.log`): new oracle parts `--lst` (1500 states x 6-8 calls: limits, keep flags, exposure
+  lists sorted / ending early / random, `list_n` up to 20, frame rate fields, anti-flicker table) and `--misc` (150 states x 19
+  calls: metering rectangle, custom AE takeover / release, CSC registers, 6 colour temperatures with the LUT write, 1.5 million
+  register writes) of `tools/ko_emu/oracle_t41_ae_c.py`: new == previous translation == vendor module in results, AE blocks,
+  CLM blocks, register writes, `sensor_set_fps` calls; all older parts, the 96 camera steps, the AE frame chain (8 + 56 frames),
+  defog 8 frames and the source guard stay green (the fuzz `tests/t41_vae_diff.sh` has no register-form AE body left to
+  compare: every function is a stub on both sides). `--misc` was run again with a stronger generator (temperatures exactly
+  on a table boundary, moved by exactly the step: `audit/t41-ae-c/quick-b11m.out`). Mutants: `--lst` 17 of 20 fail; the 3
+  survivors were equivalent code and are simplified away (a test that could never be true, a rounding that the final shift
+  repeats, a division whose result the vendor drops and that cannot divide by zero); `--misc` 15 of 17 fail, the 2 survivors
+  are equivalent (the sign of the rounded CSC value) and dead vendor code (the `-1` return). The uncovered instructions of the previous bodies
+  are the call / guard fallbacks and the `-1` return of `tisp_clm_ct_interp` (unreachable: the range tests pick the segment).
+- Instructions per call (Unicorn; vendor / previous / new): `tisp_ae_ev_list_alloc_calc` 939 / 1157 / 863,
+  `tisp_clm_ct_interp` 29383 / 74855 / 9685, `tisp_clm_write_lut` 18391 / 64328 / 16049, `tisp_clm_write_csc_para`
+  611 / 1211 / 507, `tisp_ae_algo_init` 73 / 790 / 51, `tisp_ae_roi_point` 66 / 152 / 68.
+- Vendor behaviour kept (listed in the function comments): with only the digital gain fixed the analog gain result is the
+  digital gain; fixed modes compare the lowest-rate limit in lines with a time that has fraction bits; inside a list
+  segment the entry's analog gain is taken whenever it is not 0; `list_n`, the entry after the last one and the deflicker
+  index are not range checked. `tisp_ae_roi_point` keeps the check of the channel's cache pointer (one guard note
+  instead of three when it is not set).
+- Beyond vendor (user OK 2026-12-15, row in `docs/BEYOND_VENDOR.md` extended): the two padding bytes of the statistics
+  block `tisp_ae_algo_init` hands the custom AE library are 0 (the vendor leaves stack bytes there).
+- Test updated because its target is gone: mutation "a" of `tests/check_t41_vae_direct_1480.sh` put a guarded access into
+  the register-form body of `tisp_ae_ev_list_alloc_calc`; it now puts one into the C function (same check, still caught).
+- Device (T41 .34 sc5336, runtime ko, 1 RTSP client, 150 s windows, #1480 ko vs this one, built before the three
+  simplifications, `audit/t41-ae-c/dev/b11r1`): AE frame 168 -> 119 us, busy 9.2 / 12.5 % (window noise in sy, as in the
+  earlier runs), 0 oops, the same known guard notes in both windows, flashed stack restored.
 
 ## 2026-12-15: T21 / T23 ADR knot search clamps to knot 0 (openimp #1435, beyond vendor, user OK 2026-12-15)
 

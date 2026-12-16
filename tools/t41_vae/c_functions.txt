@@ -65,3 +65,9 @@ tisp_ae_short_expt
 tisp_ae_ev_alloc_calc
 tisp_ae_short_ev_alloc_calc
 api_ae_long_process
+tisp_ae_roi_point
+tisp_ae_algo_init
+tisp_clm_write_csc_para
+tisp_clm_ct_interp
+tisp_clm_write_lut
+tisp_ae_ev_list_alloc_calc

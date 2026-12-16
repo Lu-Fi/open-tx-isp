@@ -9,8 +9,8 @@
  * - same arithmetic as the vendor instruction for instruction where it matters: 32-bit wrap, unsigned/signed
  *   divide, shift counts masked like the CPU does (& 31, & 63);
  * - a divide by zero gives 0 and a "vendor AE guard" note (the vendor traps), see t41ae_udiv();
- * - not yet rewritten callees are called through their register-form entry vae_<name>() (t41ae_lifted());
- *   not yet rewritten callers reach a function here through the small vae_<name>() entry below it.
+ * - callers outside this file (tx_isp_t41_vae.h, tx_isp_t41_recovered.c, the sensor_ctrl_main table) reach a function
+ *   here through the small register-form entry vae_<name>() at the end of the file (o32 argument words).
  * Included by tx_isp_t41_vae_gen.inc after its prototypes.
  */
 
@@ -175,7 +175,10 @@ struct t41_vae_state {
 	struct t41_vae_custom_expo real;			/* 0x21a0: custom AE: the exposure the sensor realized */
 	u8 rsv_21c0[0x21e8 - 0x21c0];
 	u32 line_us;		/* 0x21e8: microseconds per line (fix_pos fraction bits) */
-	u8 rsv_21ec[0x21fc - 0x21ec];
+	u32 slow_max_it;	/* 0x21ec: longest integration time at the lowest frame rate (bank.fps_min_code) */
+	u32 base_max_it;	/* 0x21f0: longest integration time at the frame rate the sensor started with */
+	u32 base_fps;		/* 0x21f4: that frame rate (cache.cur_fps when the AE was set up) */
+	u32 rsv_21f8;
 	u16 zone_h[T41_AE_ZONES];				/* 0x21fc: zone height in pixels, per row */
 	u16 zone_w[T41_AE_ZONES];				/* 0x221a: zone width in pixels, per column */
 	union {
@@ -252,7 +255,8 @@ struct t41_vae_cache {
 	u8 rsv_50e[2];
 	u32 ev_hist[20];	/* 0x510: last exposure values, ev_hist_len used, newest last */
 	u32 mix_hist[31];	/* 0x560: bv_mix_en of the last frames that changed the exposure, newest last */
-	u8 rsv_5dc[0x5f0 - 0x5dc];
+	u8 rsv_5dc[0x5ec - 0x5dc];
+	u32 bv_mix_mode;	/* 0x5ec: 1 = tisp_ae_roi_point switches bv_mix_en on, anything else: off */
 	u32 zone_mean;		/* 0x5f0: weighted zone mean of the frame */
 	u32 bv_mean;		/* 0x5f4 */
 	u32 mix_w_zone;		/* 0x5f8 */
@@ -339,6 +343,8 @@ T41AE_AT(t41_vae_cache, min_it, 0x260); T41AE_AT(t41_vae_cache, min_it_short, 0x
 T41AE_AT(t41_vae_cache, keep, 0x4f8); T41AE_AT(t41_vae_cache, keep_dgain_all, 0x500);
 T41AE_AT(t41_vae_bank, limit_frames, 0x64c); T41AE_AT(t41_vae_bank, deflick_luma, 0x7a4); T41AE_AT(t41_vae_cache, limit_count, 0x4a0);
 T41AE_AT(t41_vae_state, stat_w, 0x2164);
+T41AE_AT(t41_vae_cache, bv_mix_mode, 0x5ec);
+T41AE_AT(t41_vae_state, slow_max_it, 0x21ec); T41AE_AT(t41_vae_state, zone_h, 0x21fc);
 _Static_assert(sizeof(struct t41_vae_bank) == 2320 && sizeof(struct t41_vae_state) == 9752 && sizeof(struct t41_vae_cache) == 1672,
 	       "T41 AE block sizes");
 _Static_assert(sizeof(struct t41_vae_bv_ref) == 452 && sizeof(struct t41_vae_fliker) == 10864, "T41 AE block sizes 2");
@@ -1425,6 +1431,8 @@ static u32 t41ae_band_state(const struct t41_vae_state *st, u32 pos, bool bright
 	return t41ae_fix_mult2_32(pos, roi_mean[0] << sh, band_par[1]) < roi_mean[1] << sh;
 }
 
+static void t41ae_ev_list_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_again, u32 *out_dgain, u32 target);
+
 /* One exposure step (vendor tisp_ae_tune): find the target luma for the metered luma, and while the luma is
  * outside the tolerance around it, scale the exposure value towards it and split it into time and gains.
  * Returns the band state.  The tuning values are read once at the start like the vendor does. */
@@ -1517,8 +1525,7 @@ static u32 t41ae_tune(u32 ch, u32 luma, const u32 *band_ratio, const u32 *roi_me
 			ev_next = one;
 
 		if (par->ev_list_en == 1)
-			t41ae_lifted_stk(vae_tisp_ae_ev_list_alloc_calc, ch, 0, (u32)ev_next, (u32)(ev_next >> 32),
-					 (u32)(uintptr_t)&out_time, (u32)(uintptr_t)&out_gain2, (u32)(uintptr_t)&out_gain, target);
+			t41ae_ev_list_alloc_calc(ch, ev_next, &out_time, &out_gain2, &out_gain, target);
 		else
 			t41ae_ev_alloc_calc(ch, ev_next, &out_time, &out_gain2, &out_gain, target);
 		cache->expo[0] = out_time;
@@ -2669,6 +2676,496 @@ static void t41ae_algo_deinit_internal(u32 ch)
 		vae_ta_custom_en[ch] = 0;
 }
 
+/* ---- exposure list (bank.ev_list_en == 1): the split follows the list, the frame rate follows the integration time ---- */
+
+/* frame rates and integration time limits tisp_ae_ev_list_alloc_calc starts with */
+struct t41ae_list_fps {
+	u32 slow_max_it, base_max_it, base_fps;	/* state */
+	u32 cur_fps, fps_min;			/* cache */
+};
+
+static void t41ae_list_set_fps(u32 ch, u32 fps)
+{
+	t41ae_bank(ch)->fps = fps;
+	t41ae_set_sensor_fps(ch & 255);
+}
+
+/*
+ * Frame rate for integration time it: longer than the lowest rate allows: the lowest rate; longer than the start
+ * rate allows: the rate at which it is the longest time (when above the lowest); shorter: back to the start rate.
+ */
+static void t41ae_list_fps_for(u32 ch, const struct t41ae_list_fps *f, u32 it)
+{
+	u32 fps;
+
+	if (f->slow_max_it < it) {
+		if (f->cur_fps != f->fps_min)
+			t41ae_list_set_fps(ch, f->fps_min);
+	} else if (f->base_max_it < it) {
+		fps = t41ae_max_exp_calc_fps(ch, it);
+		if (f->fps_min < fps && f->cur_fps != fps)
+			t41ae_list_set_fps(ch, fps);
+	} else if (it < f->base_max_it && f->base_fps != f->cur_fps && f->cur_fps) {
+		t41ae_list_set_fps(ch, f->base_fps);
+	}
+}
+
+/* a scaled by r; below min_again the digital gain takes r instead (r in units of the lowest digital gain) */
+static void t41ae_list_scale_gain(u32 pos, u32 r, u32 min_again, u32 min_dgain, u32 *again, u32 *dgain)
+{
+	u32 v = t41ae_fix_mult2_32(pos, *again, r);
+
+	if (v < min_again) {
+		v = t41ae_fix_mult2_32(pos, *dgain, t41ae_fix_div_32(pos, r, min_dgain));
+		*dgain = min_dgain < v ? v : min_dgain;
+		v = min_again;
+	}
+	*again = v;
+}
+
+/*
+ * Vendor tisp_ae_ev_list_alloc_calc: split the exposure value ev into integration time (lines), analog gain and
+ * ISP digital gain along the exposure list of the cache (entry 0 = the lower limits, list_ev[] = the exposure value
+ * of each entry): inside a list segment first the time grows, then the analog gain, then the digital gain.  The
+ * frame rate follows the integration time (longest time: state.slow_max_it at the lowest rate).  The keep flags fix
+ * factors at the state's "real" exposure like in tisp_ae_ev_alloc_calc, with absolute gains.  Anti-flicker pulls
+ * the time to a multiple of the flicker period and moves the difference to the gains.
+ * Vendor quirks, kept:
+ * - digital gain fixed alone (mode 4): the analog gain result is the digital gain (the vendor also divides once
+ *   more there and drops the result; not done here);
+ * - fixed modes compare the lowest-rate limit (lines) with a time that has fraction bits;
+ * - time inside the segment: the analog gain of the entry is taken whenever it is not 0;
+ * - the divisions of the list path keep 32 bits of a 64-bit quotient;
+ * - list_n, the entry after the last one and the deflicker index are not range checked (plain pointers here).
+ */
+static void t41ae_ev_list_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_again, u32 *out_dgain, u32 target)
+{
+	const u32 *info = (const u32 *)(uintptr_t)ae_info[ch];
+	const struct t41_vae_bank *par = (const struct t41_vae_bank *)(uintptr_t)info[0];
+	struct t41_vae_state *st = (struct t41_vae_state *)(uintptr_t)info[1];
+	struct t41_vae_cache *cache = t41ae_cache(ch);
+	const u64 *list_ev = T41AE_LINE(const u64, cache, list_ev);
+	const struct t41_vae_list_entry *list = T41AE_LINE(const struct t41_vae_list_entry, cache, list);
+	const u16 *period = (const u16 *)(const void *)((const u8 *)st + offsetof(struct t41_vae_state, deflick_it));
+	u32 margin = *(const u32 *)(const void *)(sensor_ctrl_main_storage + ch * 108 + 52);
+	const struct t41ae_list_fps f = {
+		.slow_max_it = st->slow_max_it, .base_max_it = st->base_max_it, .base_fps = st->base_fps,
+		.cur_fps = cache->cur_fps, .fps_min = cache->fps_min,
+	};
+	u32 list_n = st->list_n, pos = (u16)par->fix_pos, sh = pos & 31, one = 1U << sh;
+	u32 min_it = cache->min_it, min_again = cache->min_again, min_dgain = cache->min_dgain;
+	u32 max_again = cache->max_again, max_dgain = cache->max_dgain;
+	u32 antiflicker = par->speed_sel, deflick_short = par->deflick_short, deflick_luma = par->deflick_luma;
+	u32 min_gain = t41ae_fix_mult2_32(pos, min_again, min_dgain);
+	u32 it_fx = f.slow_max_it << sh, min_it_fx;
+	u32 dgain_span = t41ae_fix_div_32(pos, max_dgain, min_dgain);
+	u32 mode = t41ae_split_mode(cache->keep[0], cache->keep[1], cache->keep[3], cache->keep_dgain_all);
+	u32 again = 0, dgain = 0, idx, k, v, r;
+	bool inside = false, scale = false;
+	u64 q;
+
+	/* the vendor also works out the analog gain span and never uses it: only its divide-by-zero note is left */
+	if (unlikely(!min_again))
+		vae_fault_note(0, 0x174e0);
+	if (mode) {
+		if (mode & 1) {
+			v = st->real.it;
+			t41ae_list_fps_for(ch, &f, v);
+			if (f.slow_max_it < v)
+				st->real.it = f.slow_max_it;
+			if (mode == 7)
+				it_fx = t41ae_fixed_keep(&st->real.it, min_it, f.slow_max_it) << sh;
+			else
+				it_fx = t41ae_fixed_from(cache->expo[0], min_it, f.slow_max_it, &st->real.it) << sh;
+		}
+		if (mode & 2)
+			again = t41ae_fixed_keep(&st->real.again, min_again, max_again);
+		if (mode == 7)
+			dgain = t41ae_fixed_keep(&st->real.isp_dgain, min_dgain, max_dgain);
+		else if (mode & 4)
+			dgain = t41ae_fixed_from(cache->expo[3], min_dgain, max_dgain, &st->real.isp_dgain);
+		min_it_fx = min_it << sh;
+
+		switch (mode) {
+		case 1:		/* time fixed */
+			q = t41ae_fix_div(pos, ev, it_fx);
+			again = min_again;
+			dgain = min_dgain;
+			if (!t41ae_upto(q, min_gain)) {
+				if (t41ae_upto(q, max_again)) {
+					again = (u32)t41ae_fix_div(pos, ev, it_fx);
+				} else {
+					again = max_again;
+					dgain = max_dgain;
+					if (t41ae_upto(q, t41ae_fix_mult2_32(pos, max_again, max_dgain)))
+						dgain = (u32)t41ae_fix_div(pos, (u32)q, max_again);
+				}
+			}
+			break;
+		case 2:		/* analog gain fixed: the digital gain result is a multiple of the lowest one */
+		case 4:		/* digital gain fixed */
+			q = t41ae_fix_div(pos, ev, mode == 2 ? again : dgain);
+			v = dgain_span;
+			if (t41ae_upto(q, t41ae_fix_mult2_32(pos, min_gain, min_it_fx))) {
+				it_fx = min_it_fx;
+				v = one;
+			} else if (t41ae_upto(q, it_fx)) {
+				t41ae_list_fps_for(ch, &f, (u32)q);
+				it_fx = t41ae_whole((u32)q, pos);
+				if (mode == 2)
+					v = (u32)t41ae_fix_div(pos, (u32)q, it_fx);
+			} else if (mode == 2 && t41ae_upto(q, t41ae_fix_mult2_32(pos, it_fx, dgain_span))) {
+				v = (u32)t41ae_fix_div(pos, (u32)q, it_fx);
+			}
+			if (mode == 2)
+				dgain = v;
+			else
+				again = dgain;
+			break;
+		case 3:		/* time and analog gain fixed */
+			q = t41ae_fix_div(pos, ev, t41ae_fix_mult2_32(pos, it_fx, again));
+			dgain = t41ae_rest_gain(q, min_dgain, max_dgain);
+			break;
+		case 5:		/* time and digital gain fixed */
+			q = t41ae_fix_div(pos, ev, t41ae_fix_mult2_32(pos, it_fx, dgain));
+			again = t41ae_rest_gain(q, min_again, max_again);
+			break;
+		case 6:		/* both gains fixed */
+			q = t41ae_fix_div(pos, ev, t41ae_fix_mult2_32(pos, again, dgain));
+			if (t41ae_upto(q, t41ae_fix_mult2_32(pos, min_gain, min_it_fx))) {
+				it_fx = min_it_fx;
+			} else if (t41ae_upto(q, it_fx)) {
+				t41ae_list_fps_for(ch, &f, (u32)q);
+				it_fx = t41ae_whole((u32)q, pos);
+			}
+			break;
+		default:	/* 7: all fixed */
+			break;
+		}
+		*out_it = it_fx >> sh;
+		*out_again = again;
+		*out_dgain = dgain;
+		return;
+	}
+
+	/* the last entry below ev; the search ends at an entry that repeats (end of the list) */
+	idx = 0;
+	for (k = 0; list_ev[k] < ev; k++) {
+		idx = k;
+		if (k == 15 || list_ev[k + 1] == list_ev[k])
+			break;
+	}
+	if (ev < list_ev[0]) {
+		it_fx = list[0].it << sh;		/* below the list */
+		again = list[0].again;
+		dgain = list[0].dgain;
+	} else if (list_ev[list_n] < ev) {
+		it_fx = list[list_n].it << sh;		/* above the list */
+		again = list[list_n].again;
+		dgain = list[list_n].dgain;
+	} else {
+		const struct t41_vae_list_entry *e = &list[idx];
+
+		/* frame rate of the segment: the one its upper time needs */
+		if (margin < e[0].it || margin < e[1].it) {
+			t41ae_list_set_fps(ch, t41ae_max_exp_calc_fps(ch, e[1].it));
+		} else if (e[0].it < margin && e[1].it < margin && f.base_max_it < margin) {
+			v = t41ae_max_exp_calc_fps(ch, e[1].it);
+			t41ae_list_set_fps(ch, f.base_fps < v ? f.base_fps : v);
+		}
+		v = (u32)t41ae_fix_div(pos, ev, t41ae_fix_mult2_32(pos, e[0].again, e[0].dgain));
+		if (v < e[0].it << sh) {
+			it_fx = e[0].it << sh;
+		} else if (e[1].it << sh < v) {
+			it_fx = e[1].it << sh;
+		} else {
+			it_fx = (v >> sh) << sh;
+			inside = true;
+		}
+		v = (u32)t41ae_fix_div(pos, ev, t41ae_fix_mult2_32(pos, it_fx, e[0].dgain));
+		if (inside ? e[0].again != 0 : v < e[0].again) {
+			again = e[0].again;
+			dgain = (u32)t41ae_fix_div(pos, ev, t41ae_fix_mult2_32(pos, it_fx, again));
+		} else if (e[1].again < v) {
+			again = e[1].again;
+			dgain = (u32)t41ae_fix_div(pos, ev, t41ae_fix_mult2_32(pos, it_fx, again));
+		} else {
+			again = v;
+			dgain = e[0].dgain;
+		}
+	}
+
+	if (antiflicker == 1) {
+		u32 first = (u32)period[0] << sh;
+
+		r = 0;
+		if (!(it_fx < first)) {
+			/* the period count nearest above (20 lines margin), not beyond the next list entry */
+			k = (t41ae_fix_div_32(pos, (20U << sh) + it_fx, first) >> sh) & 255;
+			v = (u32)period[(s32)k - 1] << sh;
+			if (!(v < list[idx + 1].it << sh))
+				v = list[idx + 1].it << sh;
+			r = t41ae_fix_div_32(pos, it_fx, v);
+			it_fx = v;
+			scale = true;
+		} else if (deflick_short == 1) {	/* below one period: one period */
+			r = t41ae_fix_div_32(pos, it_fx, first);
+			it_fx = first;
+			scale = true;
+		} else if (deflick_short == 2) {	/* at least one period x deflick_luma / target luma */
+			v = t41ae_fix_mult2_32(pos, first, t41ae_fix_div_32(pos, deflick_luma << sh, target << sh));
+			if (!(v < first)) {
+				it_fx = first;
+			} else if (it_fx < v) {
+				r = t41ae_fix_div_32(pos, it_fx, v);
+				it_fx = v;
+				scale = true;
+			}
+		}
+		if (scale)
+			t41ae_list_scale_gain(pos, r, min_again, min_dgain, &again, &dgain);
+	}
+	*out_it = it_fx >> sh;
+	*out_again = again;
+	*out_dgain = dgain;
+}
+
+/* ---- API entries outside the AE frame ---- */
+
+/*
+ * vendor tisp_ae_roi_point: metering rectangle (x0, y0) .. (x1, y1) of the BV mean.  A quarter of its area becomes
+ * the divisor of that mean (tisp_ae_weight_mean), the corners go to the statistics block.  Returns 0, or -1 for
+ * corners in the wrong order or an area of 2^22 pixels and more (the vendor prints the corners there).
+ * The channel's cache pointer keeps its check: the ioctl path can come before the AE is set up (note, no store).
+ */
+static s32 t41ae_roi_point(u32 ch, u32 x0, u32 y0, u32 x1, u32 y1)
+{
+	u32 addr = ((u32 *)(void *)ae_cache)[ch];
+	struct t41_vae_cache *cache = (struct t41_vae_cache *)(uintptr_t)addr;
+	bool ok = vae_ok(addr, 3);
+	u32 quarter;
+
+	if (x1 < x0 || y1 < y0)
+		return -1;
+	quarter = (u32)((s32)((x1 - x0) * (y1 - y0)) >> 2);
+	if (ok)
+		cache->bv_div = quarter;
+	else
+		vae_fault_note(addr, 0x28a8c);
+	if (quarter >= 0x100000)
+		return -1;
+	system_reg_write(0x19054, (x1 << 16) | x0);
+	system_reg_write(0x19058, (y1 << 16) | y0);
+	system_reg_write(0x19000, 1);
+	if (ok)
+		cache->bv_mix_en = cache->bv_mix_mode == 1;
+	return 0;
+}
+
+/* what tisp_ae_algo_init hands the custom AE library (IMP_ISP_SetAeAlgoFunc): 136 bytes; words 0, 1, 27 belong to the caller */
+struct t41_vae_algo_attr {
+	u32 rsv_0[2];
+	u32 zero;				/* 0x08 */
+	u32 real[4];				/* 0x0c: exposure the sensor has: integration time, analog, sensor digital, ISP digital gain */
+	u32 min[4];				/* 0x1c: limits asked for (bank.user_min ..) */
+	u32 max[4];				/* 0x2c */
+	u32 real_short[4];			/* 0x3c */
+	u32 min_short[4];			/* 0x4c */
+	u32 max_short[4];			/* 0x5c */
+	u32 rsv_6c;
+	struct {
+		u32 one[3];			/* 0x70 */
+		u16 zones;			/* 0x7c: 15 x 15 */
+		u16 pad;			/* 0x7e: not set by the vendor (stack bytes); 0 here */
+		u32 zero;			/* 0x80 */
+		u8 hist_thr[4];			/* 0x84: histogram thresholds of the channel */
+	} stat;
+};
+_Static_assert(sizeof(struct t41_vae_algo_attr) == 136 && offsetof(struct t41_vae_algo_attr, stat) == 112, "T41 custom AE attribute");
+
+/*
+ * vendor tisp_ae_algo_init: the custom AE library takes over (en == 1) or leaves the channel (anything else).
+ * On takeover attr gets the current exposure, the limits and the statistics setup.
+ */
+static void t41ae_algo_init(u32 ch, u32 en, struct t41_vae_algo_attr *attr)
+{
+	const struct t41_vae_bank *par;
+	const struct t41_vae_state *st;
+
+	vae_ta_custom_en[ch] = en;
+	if (en != 1)
+		return;
+	par = t41ae_bank(ch);
+	st = t41ae_state(ch);
+	attr->zero = 0;
+	memcpy(attr->real, &st->real.it, sizeof(attr->real));
+	memcpy(attr->real_short, &st->real.it_short, sizeof(attr->real_short));
+	memcpy(attr->min, par->user_min, sizeof(attr->min));
+	memcpy(attr->max, par->user_max, sizeof(attr->max));
+	memcpy(attr->min_short, par->user_min_short, sizeof(attr->min_short));
+	memcpy(attr->max_short, par->user_max_short, sizeof(attr->max_short));
+	attr->stat.one[0] = 1;
+	attr->stat.one[1] = 1;
+	attr->stat.one[2] = 1;
+	attr->stat.zones = 0x0f0f;
+	attr->stat.pad = 0;
+	attr->stat.zero = 0;
+	memcpy(attr->stat.hist_thr, tisp_ae_hist_last + ch * 1052 + 1044, 4);
+}
+
+/* ---- colour LUT module (CLM): CSC parameters and the hue / saturation table by colour temperature ---- */
+
+/* CLM block of a channel: clm_info[ch], only the fields used here */
+struct t41_vae_clm {
+	u32 par;		/* 0x000: tuning block, see struct t41_vae_clm_par */
+	u8 rsv_4[0x14 - 0x4];
+	s32 csc[6];		/* 0x014: CSC matrix part, x.8 units before rounding */
+	u8 csc_flag;		/* 0x02c */
+	u8 rsv_2d;
+	u8 csc_en;		/* 0x02e: not 0 = bit 8 of the control word */
+	u8 rsv_2f[0x3c - 0x2f];
+	s32 offs0;		/* 0x03c: >> 6 */
+	s32 scale;		/* 0x040: >> 8 */
+	s32 offs1;		/* 0x044: >> 6 */
+	s32 offs2;		/* 0x048: >> 6 */
+	u32 rsv_4c;
+	s32 offs3;		/* 0x050: >> 6 */
+	u8 rsv_54[0x60 - 0x54];
+	u32 ct;			/* 0x060: colour temperature of the table in use */
+	s16 lut_s[1050];	/* 0x064: table in use, 16-bit part */
+	u16 ct_step;		/* 0x898: smallest colour temperature change that rebuilds the table */
+	s8 lut_h[1050];		/* 0x89a: table in use, 8-bit part */
+	u8 zone;		/* 0xcb4: colour temperature range of the table in use, 0..4 */
+};
+T41AE_AT(t41_vae_clm, csc_en, 0x2e); T41AE_AT(t41_vae_clm, offs3, 0x50); T41AE_AT(t41_vae_clm, lut_s, 100);
+T41AE_AT(t41_vae_clm, ct_step, 2200); T41AE_AT(t41_vae_clm, lut_h, 2202); T41AE_AT(t41_vae_clm, zone, 3252);
+
+/* CLM tuning block: three tables (low, middle, high colour temperature) and the four temperatures between them */
+struct t41_vae_clm_par {
+	u16 reg_12004;		/* low 11 bits go to register 0x12004 */
+	u16 ct[4];		/* below ct[0]: table 0; ct[1]..ct[2]: table 1; from ct[3]: table 2; between: interpolated */
+	s16 lut_s[3][1050];	/* 0x000a */
+	s8 lut_h[3][1050];	/* 0x18a6 */
+} __packed;
+T41AE_AT(t41_vae_clm_par, lut_s, 10); T41AE_AT(t41_vae_clm_par, lut_h, 6310);
+
+static inline struct t41_vae_clm *t41ae_clm(u32 ch)
+{
+	return (struct t41_vae_clm *)(uintptr_t)((u32 *)(void *)&clm_info)[ch];
+}
+
+/* x rounded to shift fraction bits less; magnitude of the low word, sign taken from the 64-bit result */
+static u32 t41ae_clm_mag(s32 x, u32 shift)
+{
+	s64 r = t41ae_round_int64(x, shift);
+	u32 sign = (u32)((s32)(u32)((u64)r >> 32) >> 31);
+
+	return ((u32)r ^ sign) - sign;
+}
+
+/* vendor tisp_clm_write_csc_para: CSC parameters of the channel into the CLM registers 0x12008..0x12018 */
+static u32 t41ae_clm_write_csc_para(u32 ch)
+{
+	const struct t41_vae_clm *clm = t41ae_clm(ch);
+	u32 offs0 = t41ae_clm_mag(clm->offs0, 6), offs1 = t41ae_clm_mag(clm->offs1, 6);
+	u32 offs2 = t41ae_clm_mag(clm->offs2, 6), offs3 = t41ae_clm_mag(clm->offs3, 6);
+	u32 scale = t41ae_clm_mag(clm->scale, 8);
+	u32 m[6];
+	u32 i;
+
+	for (i = 0; i < 6; i++)
+		m[i] = t41ae_clm_mag(clm->csc[i], 8);
+	system_reg_write(0x12008, ((offs3 << 16) & 0x0fff0000) | (offs0 & 0xfff));
+	system_reg_write(0x1200c, ((offs2 << 16) & 0x03ff0000) | (offs1 & 0x3ff));
+	system_reg_write(0x12010, ((m[1] << 8) & 0xffff) | ((m[2] << 16) & 0xff0000) | (m[0] & 0xff));
+	system_reg_write(0x12014, ((m[4] << 8) & 0xffff) | ((m[5] << 16) & 0xff0000) | (m[3] & 0xff));
+	system_reg_write(0x12018, ((scale << 16) & 0x01ff0000) | ((u32)(clm->csc_en != 0) << 8) | clm->csc_flag);
+	return (u32)system_reg_write(0x12000, 1);
+}
+
+/*
+ * vendor tisp_clm_ct_interp: table for colour temperature ct into the channel's CLM block.
+ * Returns 0 = table rebuilt (the caller writes it), 1 = nothing to do: same range and (range is a plain table
+ * or ct moved by ct_step at most); force skips that test.  -1: ct outside the range picked (cannot happen).
+ */
+static s32 t41ae_clm_ct_interp(u32 ch, u32 ct, u32 force)
+{
+	struct t41_vae_clm *clm = t41ae_clm(ch);
+	const struct t41_vae_clm_par *par = (const struct t41_vae_clm_par *)(uintptr_t)clm->par;
+	u32 zone, moved, lo, hi, frac, i;
+
+	if (ct <= par->ct[0])
+		zone = 0;
+	else if (ct < par->ct[1])
+		zone = 1;
+	else if (ct <= par->ct[2])
+		zone = 2;
+	else
+		zone = ct < par->ct[3] ? 3 : 4;
+	moved = clm->ct < ct ? ct - clm->ct : clm->ct - ct;
+	if (!force) {
+		if (clm->zone == zone && !(zone & 1))
+			return 1;
+		if ((s32)moved <= (s32)(u32)clm->ct_step)
+			return 1;
+	}
+	clm->ct = ct;
+	clm->zone = zone;
+	if (!(zone & 1)) {
+		memcpy(clm->lut_h, par->lut_h[zone / 2], sizeof(clm->lut_h));
+		memcpy(clm->lut_s, par->lut_s[zone / 2], sizeof(clm->lut_s));
+		return 0;
+	}
+	lo = par->ct[zone - 1];
+	hi = par->ct[zone];
+	if (ct <= lo || ct >= hi)
+		return -1;
+	frac = t41ae_udiv((ct - lo) << 12, hi - lo, 0x64b8c);
+	for (i = 0; i < 1050; i++) {
+		clm->lut_h[i] = (s8)t41ae_clm_itp((u32)(s32)par->lut_h[zone / 2][i], (u32)(s32)par->lut_h[zone / 2 + 1][i], frac);
+		clm->lut_s[i] = (s16)t41ae_clm_itp((u32)(s32)par->lut_s[zone / 2][i], (u32)(s32)par->lut_s[zone / 2 + 1][i], frac);
+	}
+	return 0;
+}
+
+/*
+ * vendor tisp_clm_write_lut: the table in use into the two LUT memories (0x500c0 / 0x500e0: 8-bit part,
+ * 0x50100 / 0x50120: 16-bit part), five entries per pair of data words, each word to both copies.
+ */
+static void t41ae_clm_write_lut(u32 ch)
+{
+	const struct t41_vae_clm *clm = t41ae_clm(ch);
+	const u8 *h = (const u8 *)clm->lut_h;
+	const u16 *s = (const u16 *)clm->lut_s;
+	u32 i, w;
+
+	system_reg_write(0x500c0, 0x101);
+	system_reg_write(0x500e0, 0x101);
+	system_reg_write(0x50100, 0x101);
+	system_reg_write(0x50120, 0x101);
+	for (i = 0; i < 1050; i += 5, h += 5, s += 5) {
+		w = (h[0] & 0x7f) | ((u32)h[4] << 28) | (((u32)h[1] << 7) & 0x3f80) | (((u32)h[2] << 14) & 0x1fc000) |
+		    (((u32)h[3] << 21) & 0x0fe00000);
+		system_reg_write(0x500c4, w);
+		system_reg_write(0x500e4, w);
+		w = (h[4] >> 4) & 7;
+		system_reg_write(0x500c4, w);
+		system_reg_write(0x500e4, w);
+		w = (s[0] & 0x1ff) | ((u32)s[3] << 27) | (((u32)s[1] << 9) & 0x3fe00) | (((u32)s[2] << 18) & 0x07fc0000);
+		system_reg_write(0x50104, w);
+		system_reg_write(0x50124, w);
+		w = ((s[3] >> 5) & 0xf) | (((u32)s[4] << 4) & 0x1ff0);
+		system_reg_write(0x50104, w);
+		system_reg_write(0x50124, w);
+	}
+	system_reg_write(0x500c0, 0xd10102);
+	system_reg_write(0x500e0, 0xd10102);
+	system_reg_write(0x50100, 0xd10102);
+	system_reg_write(0x50120, 0xd10102);
+	system_reg_write(0x12004, ((const struct t41_vae_clm_par *)(uintptr_t)clm->par)->reg_12004 & 0x7ff);
+	system_reg_write(0x12000, 1);
+}
+
 /* ---- register-form entries (a0..a3, caller frame) for the callers that are not rewritten yet ---- */
 #define T41AE_STACK_ARG(csp, n) vd_lw((csp) + 16U + 4U * (n), 0)	/* o32 stack argument n = 5th, 6th .. argument */
 
@@ -3053,5 +3550,39 @@ u64 noinline vae_tisp_ae_ev_alloc_calc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 u64 noinline vae_api_ae_long_process(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
 {
 	t41ae_api_long_process(a0);
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_roi_point(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return (u32)t41ae_roi_point(a0, a1, a2, a3, T41AE_STACK_ARG(csp, 0) & 0xffff);
+}
+
+u64 noinline vae_tisp_ae_algo_init(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_algo_init(a0, a1, (struct t41_vae_algo_attr *)(uintptr_t)a2);
+	return 0;
+}
+
+u64 noinline vae_tisp_clm_write_csc_para(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return t41ae_clm_write_csc_para(a0);
+}
+
+u64 noinline vae_tisp_clm_ct_interp(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	return (u32)t41ae_clm_ct_interp(a0, a1, a2);
+}
+
+u64 noinline vae_tisp_clm_write_lut(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_clm_write_lut(a0);
+	return 0;
+}
+
+u64 noinline vae_tisp_ae_ev_list_alloc_calc(u32 a0, u32 a1, u32 a2, u32 a3, u32 csp)
+{
+	t41ae_ev_list_alloc_calc(a0, T41AE_U64(a2, a3), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 0), (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 1),
+				 (u32 *)(uintptr_t)T41AE_STACK_ARG(csp, 2), T41AE_STACK_ARG(csp, 3));
 	return 0;
 }

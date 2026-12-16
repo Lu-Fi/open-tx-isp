@@ -107,7 +107,7 @@ fi
 echo "check_t41_vae_direct_1480: ok (per-frame vendor AE / defog translation uses direct accesses)"
 [ $mut = 1 ] || exit 0
 n=0
-for m in "a:/^u64 noinline vae_tisp_ae_ev_list_alloc_calc(/,/^}/s/vd_lw(/vae_lw(/" \
+for m in "a:/^static void t41ae_ev_list_alloc_calc(u32 ch, u64 ev, u32 \*out_it, u32 \*out_again, u32 \*out_dgain, u32 target)\$/,/^}/s/t41ae_cache(ch);/t41ae_cache(ch); vae_lw(0, 0);/" \
 	 "c:/^static u32 t41ae_weight_mean(/,/^}/s/t41ae_cache(ch);/t41ae_cache(ch); vae_lw(0, 0);/" \
 	 "d:/^u64 noinline vae_Tiziano_defog_soft(/,/^}/s/vd_lw(/vae_lw(/" \
 	 "l:/^tisp_ae_tune\$/d" \
@@ -117,7 +117,7 @@ for m in "a:/^u64 noinline vae_tisp_ae_ev_list_alloc_calc(/,/^}/s/vd_lw(/vae_lw(
 	w=${m%%:*}; e=${m#*:}
 	cp $D/tx_isp_t41_vae_gen.inc $W/v.inc; cp $D/tx_isp_t41_dfg_gen.inc $W/d.inc; cp $D/tx_isp_t41_vae.h $W/v.h
 	cp $T/direct_ae.txt $W/la.txt; cp $T/direct_dfg.txt $W/ld.txt; cp $D/tx_isp_t41_ae_c.inc $W/c.inc; grep -v "^#" $T/c_functions.txt > $W/cf.txt
-	case $w in a) f=$W/v.inc;; c) f=$W/c.inc;; f) f=$W/cf.txt;; d) f=$W/d.inc;; l) f=$W/la.txt;; L) f=$W/ld.txt;; h) f=$W/v.h;; esac
+	case $w in a|c) f=$W/c.inc;; f) f=$W/cf.txt;; d) f=$W/d.inc;; l) f=$W/la.txt;; L) f=$W/ld.txt;; h) f=$W/v.h;; esac
 	cp $f $W/orig; sed -i "$e" $f
 	cmp -s $f $W/orig && { echo "check_t41_vae_direct_1480: mutation did not apply: $m"; exit 1; }
 	run $W/v.inc $W/d.inc $W/v.h $W/la.txt $W/ld.txt $W/c.inc $W/cf.txt >/dev/null 2>&1 && { echo "check_t41_vae_direct_1480: mutation not caught: $m"; exit 1; }

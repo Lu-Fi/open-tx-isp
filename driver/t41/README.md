@@ -565,6 +565,10 @@ rewrite is proven with `tools/ko_emu/oracle_t41_vae_direct_1480.py` (stock
 `tisp_ae_tune` on recorded camera steps, whole AE / defog frames against the
 instruction translation, instruction count per frame against the vendor).
 `tools/t41_vae/c_functions.txt` lists the rewritten functions.
+Since 2026-12-16 all 71 AE functions (with the three CLM helpers of the chain) are in
+`tx_isp_t41_ae_c.inc`; `tx_isp_t41_vae_gen.inc` only keeps the vendor `.rodata` copy and
+the prototypes of the `vae_<name>()` entries. The defog chain (`tx_isp_t41_dfg_gen.inc`) is still
+in register form.
 
 - The AE histogram IRQ (status bit 5) is dispatched with vendor AE as well;
   event 1 is bound to `t41_vae_calc_process`.
