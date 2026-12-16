@@ -1127,8 +1127,28 @@ static bool t41ae_split_auto(const struct t41ae_split *sp, u64 time, u32 *it_fx,
  * analog gain and ISP digital gain inside the limits of the cache.  The cache's keep flags fix factors at the
  * state's "real" exposure.  With anti-flicker the time is a multiple of the flicker period (deflicker table);
  * frames at the end of that range are counted, and after limit_frames of them the AE is called stable.
- * Vendor quirk, kept: with deflick_n == 0 the table search can start at entry 65535 (far outside the state).
+ * Beyond vendor (openimp #1502, user OK 2026-12-16): the vendor's period search reads entry 65535 for deflick_n == 0
+ * and never ends for deflick_n == 255 (and reads past the 120 entries above 119); here the count is clamped to the
+ * table and the loops are bounded.  Same result for every valid deflick_n (1 .. 119).
  */
+#define T41AE_DFK_MAX 119	/* last entry of deflick_it[120] (openimp #1502) */
+
+static u32 t41ae_deflick_n(u32 n)
+{
+	return n > T41AE_DFK_MAX ? T41AE_DFK_MAX : n;
+}
+
+/* first period count 1 .. k whose time is above the wanted one, else k + 1; bounded (the vendor's index wrapped at 255) */
+static u32 t41ae_deflick_find(const u16 *period, u32 sh, u32 k, u64 time)
+{
+	u32 j;
+
+	for (j = 1; j <= k; j++)
+		if (!(time >> 32) && (u32)time < (u32)period[j] << sh)
+			break;
+	return j;
+}
+
 static void t41ae_ev_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_again, u32 *out_dgain, u32 target)
 {
 	const u32 *info = (const u32 *)(uintptr_t)ae_info[ch];
@@ -1142,7 +1162,7 @@ static void t41ae_ev_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_again, u32
 		.real_again = &st->real.again, .real_dgain = &st->real.isp_dgain, .wide = true,
 	};
 	u32 antiflicker = par->speed_sel, deflick_short = par->deflick_short, deflick_luma = par->deflick_luma;
-	u32 pos = sp.pos, sh = pos & 31, one = 1U << sh, n = st->deflick_n;
+	u32 pos = sp.pos, sh = pos & 31, one = 1U << sh, n = t41ae_deflick_n(st->deflick_n);
 	u32 it_fx = sp.max_it << sh, min_it_fx = sp.min_it << sh, again, dgain, mode, gain;
 	bool limit = false;
 	u64 time;
@@ -1161,7 +1181,7 @@ static void t41ae_ev_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_again, u32
 	again = sp.again_span;
 	dgain = sp.dgain_span;
 	if (antiflicker == 1) {
-		/* plain pointer: the vendor's search can leave the table */
+		/* plain pointer to the table */
 		const u16 *period = (const u16 *)(const void *)((const u8 *)st + offsetof(struct t41_vae_state, deflick_it));
 		u32 first = (u32)period[0] << sh, k, j, v;
 
@@ -1192,16 +1212,14 @@ static void t41ae_ev_alloc_calc(u32 ch, u64 ev, u32 *out_it, u32 *out_again, u32
 			k = n;
 			v = t41ae_fix_div_32(pos, (u32)period[n] << sh, min_it_fx);
 			while (it_fx + (20U << sh) < v) {
-				k = (k - 1) & 0xffff;
-				if (!k) {
+				if (k <= 1) {
 					k = 1;
 					break;
 				}
+				k--;
 				v = (u32)period[k] << sh;
 			}
-			for (j = 1; j <= k; j = (j + 1) & 255)
-				if (!(time >> 32) && (u32)time < (u32)period[j] << sh)
-					break;
+			j = t41ae_deflick_find(period, sh, k, time);
 			v = (u32)period[j - 1] << sh;
 			if (v < it_fx)
 				it_fx = v;
@@ -2553,9 +2571,9 @@ _Static_assert(sizeof(struct t41_vae_hist_api) == 1052, "T41 AE histogram report
  * Vendor api_ae_long_process, every AE frame: the first 900 bytes of the AE state go to ae_api_tmp; the histogram
  * is summed into the five bands of the API's thresholds (as shares of 65535; band 0 takes the rounding rest, an
  * empty histogram is all band 0) and stored as the last one with the bins x 4; bin 0 of the stored copy is the
- * pixel count minus the other bins.  Vendor quirks, kept: the thresholds are copied with 16 bytes, 8 more than
- * are left in the block (into bins 0 and 1 of the next channel; past both arrays for channel 1); the second
- * copy of the histogram is taken outside the lock.
+ * pixel count minus the other bins.  Beyond vendor (openimp #1502, user OK 2026-12-16): the thresholds are copied
+ * with 8 bytes, what is left in the block (the vendor's 16 reached bins 0 and 1 of the next channel; past both
+ * arrays for channel 1).  Vendor quirk, kept: the second copy of the histogram is taken outside the lock.
  */
 static void t41ae_api_long_process(u32 ch)
 {
@@ -2570,7 +2588,7 @@ static void t41ae_api_long_process(u32 ch)
 	local_irq_restore(flags);
 	memcpy(cur->hist, st->hist, sizeof(cur->hist));
 	local_irq_save(flags);
-	memcpy((u8 *)cur + offsetof(struct t41_vae_hist_api, thr), (const u8 *)last + offsetof(struct t41_vae_hist_api, thr), 16);
+	memcpy((u8 *)cur + offsetof(struct t41_vae_hist_api, thr), (const u8 *)last + offsetof(struct t41_vae_hist_api, thr), 8);
 	local_irq_restore(flags);
 
 	for (k = 0; k < 5; k++)

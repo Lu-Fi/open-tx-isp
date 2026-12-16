@@ -114,6 +114,7 @@ EXPORT_SYMBOL(private_gpio_request);
 
 void private_gpio_free(unsigned int gpio)
 {
+	/* openimp #1500: beyond vendor (user OK 2026-12-16), an unset pin is skipped; see docs/BEYOND_VENDOR.md */
 	if (gpio_is_valid(gpio))
 		gpio_free(gpio);
 }

@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-16: T41 AE deflicker search and histogram threshold copy stay inside their blocks (openimp #1502, #1500; beyond vendor, user OK 2026-12-16)
+
+- `t41ae_ev_alloc_calc` (`driver/t41/tx_isp_t41_ae_c.inc`): `deflick_n` is clamped to the 120-entry table (`t41ae_deflick_n`; 0 acts like 1, no read of entry 65535), the period search is bounded (`t41ae_deflick_find`, no 8-bit wrap that never ends for `deflick_n` 255). `t41ae_api_long_process` copies the thresholds with 8 bytes, not 16 (the vendor overwrote bins 0 and 1 of the next channel). Same pattern as T23 #1389.
+- Proof: `oracle_t41_ae_c.py --alloc --hist` equal to the vendor module on valid inputs; new `--defects` part: defect inputs give defined results (no stop, same as the clamped state, neighbour channel untouched; the old code stops or differs); `tests/check_t41_ae_defects_1502.sh` (old code fails, 6 mutants killed).
+- T32 / T33 `private_gpio_free` keeps its `gpio_is_valid` check (openimp #1500): documented in `docs/BEYOND_VENDOR.md`, comment in the code. No behaviour change.
+
 ## 2026-12-15: T21 / T23 ADR knot search clamps to knot 0 (openimp #1435, beyond vendor, user OK 2026-12-15)
 
 - `L_subsection_map` / `t21_adr_curve_inverse` (`driver/t21/tx_isp_t21_adr_oem.inc`) and `LD_subsection_map` / `t23_ld_inv` (`driver/t23/tx_isp_t23_adr_oem.inc`): when the first knot above the value is knot 0 the vendor interpolates with knot[-1], the word in front of the knot table (T21 tx-isp-t21.ko 0x12c60 / 0x12e30 / 0x12f68 / 0x130a4 / 0x13204, T23 tx-isp-t23.ko 0x2a4d0 / 0x2a6ec / 0x2a81c / 0x2a958 / 0x2aabc); ours returns knot 0. Row in `docs/BEYOND_VENDOR.md`.
