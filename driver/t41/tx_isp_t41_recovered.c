@@ -17979,11 +17979,30 @@ static void t41_ivdc_quiesce(void *priv, const char *why)
 	       why, st, regs[0x44 / 4], regs[0x40 / 4], ret);
 }
 
+/*
+ * IVDC reset/direct-mode register window behind ivdc->regs, laid out as in
+ * t41_ivdc_reset_wait() and t41_ivdc_quiesce(), plus the two global control
+ * words written while direct mode starts.
+ */
+struct t41_ivdc_init_regs {
+    uint32_t reset;            /* +0x00: bit 0 set while the block reset is pending */
+    uint8_t pad_04[0x58];
+    uint32_t mode;             /* +0x5c: 1 = memory mode, 0x41100 = direct mode */
+    uint8_t pad_60[0x10];
+    uint32_t reset_lo;         /* +0x70: 0x30 while reset is pending */
+    uint8_t pad_74[0x14];
+    uint32_t reset_hi;         /* +0x88: 0x30 while reset is pending */
+};
+
+/* Global IVDC control words (stock enable and direct-mode select value 5). */
+#define T41_IVDC_ENABLE_WORD  0xb33f0030U
+#define T41_IVDC_DIRECT_WORD  0xb3300100U
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ed58 origin=fragment_seed original=ivdc_core_ops_init */
 int64_t ivdc_core_ops_init(uintptr_t a0, uintptr_t a1)
 {
     uint32_t a2 = 0;
-    uintptr_t *s0 = 0;
+    struct t41_ivdc_irq_priv *s0 = 0;
     uintptr_t v0 = 0;
     uintptr_t *v1 = 0;
 
@@ -17992,112 +18011,106 @@ int64_t ivdc_core_ops_init(uintptr_t a0, uintptr_t a1)
         v0 = a0 < -4095;
 
         a2 = (uintptr_t)&__pow2_lut;
-        if (v0 == 0) { goto ivdc_core_ops_init0x34; }
+        if (v0 == 0) { goto init_invalid; }
 
-        s0 = *(uint32_t *)((char *)a0 + 268);
+        s0 = ((struct t41_ivdc_irq_sd *)a0)->priv;
 
-        v0 = s0 < -4095;
-        if (s0 == 0) { goto ivdc_core_ops_init0x34; }
+        v0 = (uintptr_t)s0 < 0xfffff001UL;
+        if (s0 == 0) { goto init_invalid; }
 
         int _bc_v0_6 = v0 != 0;
-        v0 = 3007250432;
-        if (_bc_v0_6) { goto ivdc_core_ops_init0x68; }
+        if (_bc_v0_6) { goto init_start; }
 
     }
     a2 = (uintptr_t)&__pow2_lut;
 
-ivdc_core_ops_init0x34:
+init_invalid:
     v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC64)), "r"((uintptr_t)(&__pow2_lut))); isp_printf(2, t41_1139_7, t41_1139_58, 290); });
 
     v0 = -22;
 
-ivdc_core_ops_init0x58:
+init_done:
     return (int64_t)v0;
 
-ivdc_core_ops_init0x5c:
+init_zero:
     return (int64_t)v0;
 
-ivdc_core_ops_init0x68:
+init_start:
     a0 = 1;
 
-    *(uint32_t *)((char *)v0 + 48) = a0;
-    v0 = *(uint32_t *)((char *)a1 + 0);
+    *(uint32_t *)(uintptr_t)T41_IVDC_ENABLE_WORD = a0;
+    v0 = *(uint32_t *)(uintptr_t)a1;
 
-    a1 = *(uint32_t *)((char *)(s0) + 432);
-    if (v0 == 0) { goto ivdc_core_ops_init0x11c; }
+    a1 = s0->state;
+    if (v0 == 0) { goto stop_requested; }
 
     v1 = 3;
 
     v0 = 0;
-    if (a1 == v1) { goto ivdc_core_ops_init0x58; }
+    if (a1 == v1) { goto init_done; }
 
-    v1 = (unsigned int *)&direct_mode;
-
-    v0 = *(uint32_t *)((char *)((char *)&direct_mode));
+    v0 = (uint32_t)direct_mode;
 
     a1 = 5;
     if (LIFT_LIKELY(v0 == 0)) {
 
-        v1 = *(uint32_t *)((char *)s0 + 272);
-        *(uint32_t *)((char *)v1 + 92) = a0;
+        v1 = (uintptr_t *)(uintptr_t)s0->regs;
+        ((struct t41_ivdc_init_regs *)v1)->mode = (uint32_t)a0;
 
-        goto ivdc_core_ops_init0x5c;
+        goto init_zero;
 
     }
-    v0 = 3006267392;
-
-    *(uint32_t *)((char *)v0 + 256) = a1;
-    v0 = *(uint32_t *)((char *)s0 + 272);
+    *(uint32_t *)(uintptr_t)T41_IVDC_DIRECT_WORD = a1;
+    v0 = (uintptr_t)s0->regs;
     a1 = 48;
     /* #1262: 0x5c = 1 left by a memory-mode init blocks the reset */
     if (*(volatile uint32_t *)((char *)v0 + 92) & 1U)
         *(volatile uint32_t *)((char *)v0 + 92) = 0;
     *(uint32_t *)((char *)v0 + 0) = a0;
-    a0 = *(uint32_t *)((char *)s0 + 272);
+    a0 = *(uint32_t *)((char *)s0 + offsetof(struct t41_ivdc_irq_priv, regs));
     if (t41_ivdc_reset_wait((volatile uint32_t *)a0)) {
         printk(KERN_WARNING "t41: ivdc: reset not done after 20 ms (0x00=%#x 0x5c=%#x), direct mode not started\n",
-               ((volatile uint32_t *)a0)[0], ((volatile uint32_t *)a0)[0x5c / 4]);
+               ((volatile struct t41_ivdc_init_regs *)a0)->reset,
+               ((volatile struct t41_ivdc_init_regs *)a0)->mode);
         t41_ivdc_started = true;	/* #1318 R2: reset left asserted, slake/remove must quiesce */
         return -EIO;
     }
 
-ivdc_core_ops_init0xc0:
-    v0 = *(uint32_t *)((char *)a0 + 0);
+reset_loop:
+    v0 = ((struct t41_ivdc_init_regs *)a0)->reset;
     v0 = (uintptr_t)v0 & 1;
 
-    a2 = *(uint32_t *)((char *)((char *)&direct_mode));
+    a2 = (uint32_t)direct_mode;
     if (LIFT_LIKELY(v0 == 0)) {
 
         v0 = (unsigned int *)({ __asm__ volatile("" : : "r"((uintptr_t)(&LC65))); isp_printf(1, t41_1139_210, a2); });
 
-        v1 = *(uint32_t *)((char *)s0 + 272);
+        v1 = (uintptr_t *)(uintptr_t)s0->regs;
         v0 = 262144;
         v0 = v0 + 4352;
-        *(uint32_t *)((char *)v1 + 92) = v0;
+        ((struct t41_ivdc_init_regs *)v1)->mode = (uint32_t)v0;
         v0 = 3;
-        *(uint32_t *)((char *)s0 + 432) = v0;
+        s0->state = (uint32_t)v0;
         t41_ivdc_started = true;	/* #1261 B */
 
         v0 = 0;
-        goto ivdc_core_ops_init0x58;
+        goto init_done;
 
     }
-    *(uint32_t *)((char *)a0 + 112) = a1;
-    v0 = *(uint32_t *)((char *)s0 + 272);
-    *(uint32_t *)((char *)v0 + 136) = a1;
+    ((struct t41_ivdc_init_regs *)a0)->reset_lo = (uint32_t)a1;
+    v0 = (uintptr_t)s0->regs;
+    *(uint32_t *)((char *)v0 + offsetof(struct t41_ivdc_init_regs, reset_hi)) = a1;
 
-    a0 = *(uint32_t *)((char *)(s0) + 272);
-    goto ivdc_core_ops_init0xc0;
+    a0 = (uintptr_t)s0->regs;
+    goto reset_loop;
 
-ivdc_core_ops_init0x11c:
+stop_requested:
     v1 = 2;
 
-    if (a1 == v1) { goto ivdc_core_ops_init0x5c; }
+    if (a1 == v1) { goto init_zero; }
 
-    *(uint32_t *)((char *)s0 + 432) = v1;
-    goto ivdc_core_ops_init0x58;
-
-    return ((int64_t)(uint32_t)v1 << 32) | (uint32_t)v0;
+    s0->state = (uint32_t)(uintptr_t)v1;
+    goto init_done;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000000ee88 origin=fragment_seed original=ivdc_core_ops_ioctl */
