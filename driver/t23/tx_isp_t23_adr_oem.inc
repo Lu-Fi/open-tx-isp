@@ -1250,111 +1250,136 @@ static noinline uint64_t LD_tisp_adr_ev_update(uint32_t ev, uint32_t aux_ev,
 	return 0x100000000ULL;
 }
 
-static noinline uint64_t LD_tiziano_adr_interrupt_static(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/* Tispinfo DMA-ring slots: ADR virt/phys, then defog virt/phys. */
+#define T23_TISPINFO_ADR_VIRT_OFF   72u
+#define T23_TISPINFO_ADR_PHYS_OFF   76u
+#define T23_TISPINFO_DEFOG_VIRT_OFF 84u
+#define T23_TISPINFO_DEFOG_PHYS_OFF 88u
+
+/* Statistics interrupt status registers and DMA ring page size. */
+#define T23_ADR_DMA_STATUS_REG   0x44b0u
+#define T23_DEFOG_DMA_STATUS_REG 0x5ba4u
+#define T23_STATS_DMA_PAGE_SIZE  0x1000u
+
+/*
+ * Stack frame shared by the ADR and defog statistics interrupt wrappers:
+ * the stock save slots the lifted prologue clears and the event record
+ * handed to tisp_event_push (its event id is the third word).
+ */
+struct ld_stats_interrupt_frame {
+	uint32_t reserved0[4];
+	uint32_t event_reserved[2];
+	uint32_t event_id;
+	uint32_t event_tail;
+	uint32_t reserved1[9];
+	uint32_t saved_s0;
+	uint32_t saved_s1;
+	uint32_t saved_ra;
+} __aligned(8);
+
+/*
+ * OEM tiziano_adr_interrupt_static: write the current ADR kneepoint
+ * registers, read the DMA address of the page the ADR block just wrote,
+ * invalidate and parse whichever of the four ADR statistics pages it
+ * matches, then queue event 2 for the ADR algorithm.
+ */
+static noinline uint64_t LD_tiziano_adr_interrupt_static(
+		uint32_t passthrough0, uint32_t passthrough1,
+		uint32_t passthrough2, uint32_t passthrough3,
+		uint32_t unused_csp)
 {
-	uint32_t frame[20] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tisp_adr_set_params + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(sp_base + 76) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 72) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 68) = r_s0;
-	{ uint64_t q_ = LD_tisp_adr_set_params(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x2070000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)17584);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&system_reg_read + 0))) + 0u)));
-	r_s0 = (uint32_t)(0x19000000u);
-	r_v0 = t23_adrlift_reg_read(r_a0);
-	r_s0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oemd_tispinfo + 0))) + 0u)));
-	r_s1 = (uint32_t)(r_v0 | 0u);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)76));
-	{ int c_ = (r_s1 != r_v0);
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)4096);
-	if (c_) goto L_31650; }
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)72));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a0 = (uint32_t)(0u | 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_dma_cache_sync + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u | 0u);
-	r_a2 = (uint32_t)(0u + (uint32_t)4096);
-	private_dma_cache_sync(NULL, (void *)(uintptr_t)r_a1, r_a2, (enum dma_data_direction)r_a3); r_v0 = 0;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_adr_get_data + 0))) + 0u)));
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)72));
-	{ uint64_t q_ = LD_tiziano_adr_get_data(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)76));
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)4096);
-L_31650:
-	if (r_s1 != r_v0) {
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)76));
-	goto L_31690; }
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)72));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a0 = (uint32_t)(0u | 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_dma_cache_sync + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u | 0u);
-	r_a2 = (uint32_t)(0u + (uint32_t)4096);
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)4096);
-	private_dma_cache_sync(NULL, (void *)(uintptr_t)r_a1, r_a2, (enum dma_data_direction)r_a3); r_v0 = 0;
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)72));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_adr_get_data + 0))) + 0u)));
-	r_a0 = (uint32_t)(r_a0 + (uint32_t)4096);
-	{ uint64_t q_ = LD_tiziano_adr_get_data(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)76));
-L_31690:
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)8192);
-	if (r_s1 != r_v0) {
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)76));
-	goto L_316d4; }
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)72));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a0 = (uint32_t)(0u | 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_dma_cache_sync + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u | 0u);
-	r_a2 = (uint32_t)(0u + (uint32_t)4096);
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)8192);
-	private_dma_cache_sync(NULL, (void *)(uintptr_t)r_a1, r_a2, (enum dma_data_direction)r_a3); r_v0 = 0;
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)72));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_adr_get_data + 0))) + 0u)));
-	r_a0 = (uint32_t)(r_a0 + (uint32_t)8192);
-	{ uint64_t q_ = LD_tiziano_adr_get_data(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)76));
-L_316d4:
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)12288);
-	{ int c_ = (r_s1 != r_v0);
-	r_v0 = (uint32_t)(0u + (uint32_t)2);
-	if (c_) goto L_31718; }
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)72));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a0 = (uint32_t)(0u | 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_dma_cache_sync + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u | 0u);
-	r_a2 = (uint32_t)(0u + (uint32_t)4096);
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)12288);
-	private_dma_cache_sync(NULL, (void *)(uintptr_t)r_a1, r_a2, (enum dma_data_direction)r_a3); r_v0 = 0;
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)72));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_adr_get_data + 0))) + 0u)));
-	r_a0 = (uint32_t)(r_a0 + (uint32_t)12288);
-	{ uint64_t q_ = LD_tiziano_adr_get_data(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0u + (uint32_t)2);
-L_31718:
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_v0;
-	r_v0 = (uint32_t)(0x2020000u);
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_event_push + 0))) + 0u)));
-	r_a0 = (uint32_t)(0u | 0u);
-	r_v0 = t23_adrlift_event_push(r_a0, r_a1);
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 76));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 72));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 68));
-	r_v0 = (uint32_t)(0u + (uint32_t)1);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct ld_stats_interrupt_frame frame;
+	uint32_t frame_va = (uint32_t)(uintptr_t)&frame;
+	uint32_t result_hi;
+	uint32_t info_va;
+	uint32_t status;
+	uint32_t page_addr;
+	uint32_t virt;
+	int not_page;
+
+	(void)unused_csp;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_stats_interrupt_frame, saved_ra)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_stats_interrupt_frame, saved_s1)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_stats_interrupt_frame, saved_s0)) = 0u;
+	result_hi = (uint32_t)(LD_tisp_adr_set_params(passthrough0,
+			passthrough1, passthrough2, passthrough3, frame_va) >> 32);
+
+	status = t23_adrlift_reg_read(T23_ADR_DMA_STATUS_REG);
+	info_va = (uint32_t)(uintptr_t)oemd_tispinfo;
+	page_addr = *(const uint32_t *)(uintptr_t)
+		(info_va + T23_TISPINFO_ADR_PHYS_OFF);
+	not_page = (status != page_addr);
+	if (not_page) {
+		page_addr += T23_STATS_DMA_PAGE_SIZE;
+	} else {
+		virt = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_ADR_VIRT_OFF);
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)virt,
+			T23_STATS_DMA_PAGE_SIZE, (enum dma_data_direction)0);
+		result_hi = (uint32_t)(LD_tiziano_adr_get_data(
+			*(const uint32_t *)(uintptr_t)
+				(info_va + T23_TISPINFO_ADR_VIRT_OFF),
+			virt, T23_STATS_DMA_PAGE_SIZE, 0u, frame_va) >> 32);
+		page_addr = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_ADR_PHYS_OFF);
+		page_addr += T23_STATS_DMA_PAGE_SIZE;
+	}
+	if (status != page_addr) {
+		page_addr = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_ADR_PHYS_OFF);
+	} else {
+		virt = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_ADR_VIRT_OFF) +
+			T23_STATS_DMA_PAGE_SIZE;
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)virt,
+			T23_STATS_DMA_PAGE_SIZE, (enum dma_data_direction)0);
+		result_hi = (uint32_t)(LD_tiziano_adr_get_data(
+			*(const uint32_t *)(uintptr_t)
+				(info_va + T23_TISPINFO_ADR_VIRT_OFF) +
+				T23_STATS_DMA_PAGE_SIZE,
+			virt, T23_STATS_DMA_PAGE_SIZE, 0u, frame_va) >> 32);
+		page_addr = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_ADR_PHYS_OFF);
+	}
+	page_addr += 2u * T23_STATS_DMA_PAGE_SIZE;
+	if (status != page_addr) {
+		page_addr = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_ADR_PHYS_OFF);
+	} else {
+		virt = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_ADR_VIRT_OFF) +
+			2u * T23_STATS_DMA_PAGE_SIZE;
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)virt,
+			T23_STATS_DMA_PAGE_SIZE, (enum dma_data_direction)0);
+		result_hi = (uint32_t)(LD_tiziano_adr_get_data(
+			*(const uint32_t *)(uintptr_t)
+				(info_va + T23_TISPINFO_ADR_VIRT_OFF) +
+				2u * T23_STATS_DMA_PAGE_SIZE,
+			virt, T23_STATS_DMA_PAGE_SIZE, 0u, frame_va) >> 32);
+		page_addr = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_ADR_PHYS_OFF);
+	}
+	page_addr += 3u * T23_STATS_DMA_PAGE_SIZE;
+	if (status == page_addr) {
+		virt = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_ADR_VIRT_OFF) +
+			3u * T23_STATS_DMA_PAGE_SIZE;
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)virt,
+			T23_STATS_DMA_PAGE_SIZE, (enum dma_data_direction)0);
+		result_hi = (uint32_t)(LD_tiziano_adr_get_data(
+			*(const uint32_t *)(uintptr_t)
+				(info_va + T23_TISPINFO_ADR_VIRT_OFF) +
+				3u * T23_STATS_DMA_PAGE_SIZE,
+			virt, T23_STATS_DMA_PAGE_SIZE, 0u, frame_va) >> 32);
+	}
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_stats_interrupt_frame, event_id)) = 2u;
+	t23_adrlift_event_push(0u, frame_va +
+		offsetof(struct ld_stats_interrupt_frame, event_reserved));
+	return ((uint64_t)result_hi << 32) | 1ULL;
 }
 
 static noinline uint64_t LD_tisp_adr_process(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
@@ -3703,111 +3728,109 @@ static noinline uint64_t LD_tisp_defog_ev_update(uint32_t ev, uint32_t aux_ev,
 	return 0;
 }
 
-static noinline uint64_t LD_tiziano_defog_interrupt_static(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+/*
+ * OEM tiziano_defog_interrupt_static: write the current defog registers,
+ * read the DMA address of the page the defog block just wrote, invalidate
+ * and parse whichever of the four defog statistics pages it matches, then
+ * queue event 3 for the defog algorithm.
+ */
+static noinline uint64_t LD_tiziano_defog_interrupt_static(
+		uint32_t passthrough0, uint32_t passthrough1,
+		uint32_t passthrough2, uint32_t passthrough3,
+		uint32_t unused_csp)
 {
-	uint32_t frame[20] __aligned(8);
-	uint32_t sp_base = (uint32_t)(uintptr_t)frame;
-	uint32_t r_at = 0, r_v0 = 0, r_v1 = 0, r_t0 = 0, r_t1 = 0, r_t2 = 0, r_t3 = 0, r_t4 = 0, r_t5 = 0, r_t6 = 0, r_t7 = 0, r_s0 = 0, r_s1 = 0, r_s2 = 0, r_s3 = 0, r_s4 = 0, r_s5 = 0, r_s6 = 0, r_s7 = 0, r_t8 = 0, r_t9 = 0, r_k0 = 0, r_k1 = 0, r_gp = 0, r_s8 = 0, r_ra = 0, r_hi = 0, r_lo = 0;
-	(void)csp; (void)r_at; (void)r_k0; (void)r_k1; (void)r_gp; (void)r_ra;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_set_reg_params + 0))) + 0u)));
-	*(uint32_t *)(uintptr_t)(sp_base + 76) = r_ra;
-	*(uint32_t *)(uintptr_t)(sp_base + 72) = r_s1;
-	*(uint32_t *)(uintptr_t)(sp_base + 68) = r_s0;
-	{ uint64_t q_ = LD_tiziano_defog_set_reg_params(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0x2070000u);
-	r_a0 = (uint32_t)(0u + (uint32_t)23460);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&system_reg_read + 0))) + 0u)));
-	r_s0 = (uint32_t)(0x19000000u);
-	r_v0 = t23_adrlift_reg_read(r_a0);
-	r_s0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&oemd_tispinfo + 0))) + 0u)));
-	r_s1 = (uint32_t)(r_v0 | 0u);
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)88));
-	{ int c_ = (r_s1 != r_v0);
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)4096);
-	if (c_) goto L_35674; }
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)84));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a0 = (uint32_t)(0u | 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_dma_cache_sync + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u | 0u);
-	r_a2 = (uint32_t)(0u + (uint32_t)4096);
-	private_dma_cache_sync(NULL, (void *)(uintptr_t)r_a1, r_a2, (enum dma_data_direction)r_a3); r_v0 = 0;
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_get_data + 0))) + 0u)));
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)84));
-	{ uint64_t q_ = LD_tiziano_defog_get_data(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)88));
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)4096);
-L_35674:
-	if (r_s1 != r_v0) {
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)88));
-	goto L_356b4; }
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)84));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a0 = (uint32_t)(0u | 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_dma_cache_sync + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u | 0u);
-	r_a2 = (uint32_t)(0u + (uint32_t)4096);
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)4096);
-	private_dma_cache_sync(NULL, (void *)(uintptr_t)r_a1, r_a2, (enum dma_data_direction)r_a3); r_v0 = 0;
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)84));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_get_data + 0))) + 0u)));
-	r_a0 = (uint32_t)(r_a0 + (uint32_t)4096);
-	{ uint64_t q_ = LD_tiziano_defog_get_data(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)88));
-L_356b4:
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)8192);
-	if (r_s1 != r_v0) {
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)88));
-	goto L_356f8; }
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)84));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a0 = (uint32_t)(0u | 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_dma_cache_sync + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u | 0u);
-	r_a2 = (uint32_t)(0u + (uint32_t)4096);
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)8192);
-	private_dma_cache_sync(NULL, (void *)(uintptr_t)r_a1, r_a2, (enum dma_data_direction)r_a3); r_v0 = 0;
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)84));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_get_data + 0))) + 0u)));
-	r_a0 = (uint32_t)(r_a0 + (uint32_t)8192);
-	{ uint64_t q_ = LD_tiziano_defog_get_data(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)88));
-L_356f8:
-	r_v0 = (uint32_t)(r_v0 + (uint32_t)12288);
-	{ int c_ = (r_s1 != r_v0);
-	r_v0 = (uint32_t)(0u + (uint32_t)3);
-	if (c_) goto L_3573c; }
-	r_a1 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)84));
-	r_v0 = (uint32_t)(0x2010000u);
-	r_a0 = (uint32_t)(0u | 0u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&private_dma_cache_sync + 0))) + 0u)));
-	r_a3 = (uint32_t)(0u | 0u);
-	r_a2 = (uint32_t)(0u + (uint32_t)4096);
-	r_a1 = (uint32_t)(r_a1 + (uint32_t)12288);
-	private_dma_cache_sync(NULL, (void *)(uintptr_t)r_a1, r_a2, (enum dma_data_direction)r_a3); r_v0 = 0;
-	r_a0 = (uint32_t)(*(uint32_t *)(uintptr_t)(r_s0 + (uint32_t)84));
-	r_v0 = (uint32_t)(0x2030000u);
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&LD_tiziano_defog_get_data + 0))) + 0u)));
-	r_a0 = (uint32_t)(r_a0 + (uint32_t)12288);
-	{ uint64_t q_ = LD_tiziano_defog_get_data(r_a0, r_a1, r_a2, r_a3, sp_base); r_v0 = (uint32_t)q_; r_v1 = (uint32_t)(q_ >> 32); }
-	r_v0 = (uint32_t)(0u + (uint32_t)3);
-L_3573c:
-	*(uint32_t *)(uintptr_t)(sp_base + 24) = r_v0;
-	r_v0 = (uint32_t)(0x2020000u);
-	r_a1 = (uint32_t)((sp_base + 16));
-	r_v0 = (uint32_t)(((uint32_t)((uintptr_t)((uintptr_t)(((uint32_t)(uintptr_t)&tisp_event_push + 0))) + 0u)));
-	r_a0 = (uint32_t)(0u | 0u);
-	r_v0 = t23_adrlift_event_push(r_a0, r_a1);
-	r_ra = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 76));
-	r_s1 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 72));
-	r_s0 = (uint32_t)(*(uint32_t *)(uintptr_t)(sp_base + 68));
-	r_v0 = (uint32_t)(0u + (uint32_t)1);
-	return ((uint64_t)r_v1 << 32) | r_v0;
-	return ((uint64_t)r_v1 << 32) | r_v0;
+	struct ld_stats_interrupt_frame frame;
+	uint32_t frame_va = (uint32_t)(uintptr_t)&frame;
+	uint32_t result_hi;
+	uint32_t info_va;
+	uint32_t status;
+	uint32_t page_addr;
+	uint32_t virt;
+	int not_page;
+
+	(void)unused_csp;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_stats_interrupt_frame, saved_ra)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_stats_interrupt_frame, saved_s1)) = 0u;
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_stats_interrupt_frame, saved_s0)) = 0u;
+	result_hi = (uint32_t)(LD_tiziano_defog_set_reg_params(passthrough0,
+			passthrough1, passthrough2, passthrough3, frame_va) >> 32);
+
+	status = t23_adrlift_reg_read(T23_DEFOG_DMA_STATUS_REG);
+	info_va = (uint32_t)(uintptr_t)oemd_tispinfo;
+	page_addr = *(const uint32_t *)(uintptr_t)
+		(info_va + T23_TISPINFO_DEFOG_PHYS_OFF);
+	not_page = (status != page_addr);
+	if (not_page) {
+		page_addr += T23_STATS_DMA_PAGE_SIZE;
+	} else {
+		virt = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_DEFOG_VIRT_OFF);
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)virt,
+			T23_STATS_DMA_PAGE_SIZE, (enum dma_data_direction)0);
+		result_hi = (uint32_t)(LD_tiziano_defog_get_data(
+			*(const uint32_t *)(uintptr_t)
+				(info_va + T23_TISPINFO_DEFOG_VIRT_OFF),
+			virt, T23_STATS_DMA_PAGE_SIZE, 0u, frame_va) >> 32);
+		page_addr = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_DEFOG_PHYS_OFF);
+		page_addr += T23_STATS_DMA_PAGE_SIZE;
+	}
+	if (status != page_addr) {
+		page_addr = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_DEFOG_PHYS_OFF);
+	} else {
+		virt = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_DEFOG_VIRT_OFF) +
+			T23_STATS_DMA_PAGE_SIZE;
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)virt,
+			T23_STATS_DMA_PAGE_SIZE, (enum dma_data_direction)0);
+		result_hi = (uint32_t)(LD_tiziano_defog_get_data(
+			*(const uint32_t *)(uintptr_t)
+				(info_va + T23_TISPINFO_DEFOG_VIRT_OFF) +
+				T23_STATS_DMA_PAGE_SIZE,
+			virt, T23_STATS_DMA_PAGE_SIZE, 0u, frame_va) >> 32);
+		page_addr = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_DEFOG_PHYS_OFF);
+	}
+	page_addr += 2u * T23_STATS_DMA_PAGE_SIZE;
+	if (status != page_addr) {
+		page_addr = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_DEFOG_PHYS_OFF);
+	} else {
+		virt = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_DEFOG_VIRT_OFF) +
+			2u * T23_STATS_DMA_PAGE_SIZE;
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)virt,
+			T23_STATS_DMA_PAGE_SIZE, (enum dma_data_direction)0);
+		result_hi = (uint32_t)(LD_tiziano_defog_get_data(
+			*(const uint32_t *)(uintptr_t)
+				(info_va + T23_TISPINFO_DEFOG_VIRT_OFF) +
+				2u * T23_STATS_DMA_PAGE_SIZE,
+			virt, T23_STATS_DMA_PAGE_SIZE, 0u, frame_va) >> 32);
+		page_addr = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_DEFOG_PHYS_OFF);
+	}
+	page_addr += 3u * T23_STATS_DMA_PAGE_SIZE;
+	if (status == page_addr) {
+		virt = *(const uint32_t *)(uintptr_t)
+			(info_va + T23_TISPINFO_DEFOG_VIRT_OFF) +
+			3u * T23_STATS_DMA_PAGE_SIZE;
+		private_dma_cache_sync(NULL, (void *)(uintptr_t)virt,
+			T23_STATS_DMA_PAGE_SIZE, (enum dma_data_direction)0);
+		result_hi = (uint32_t)(LD_tiziano_defog_get_data(
+			*(const uint32_t *)(uintptr_t)
+				(info_va + T23_TISPINFO_DEFOG_VIRT_OFF) +
+				3u * T23_STATS_DMA_PAGE_SIZE,
+			virt, T23_STATS_DMA_PAGE_SIZE, 0u, frame_va) >> 32);
+	}
+	*(uint32_t *)(uintptr_t)(frame_va +
+		offsetof(struct ld_stats_interrupt_frame, event_id)) = 3u;
+	t23_adrlift_event_push(0u, frame_va +
+		offsetof(struct ld_stats_interrupt_frame, event_reserved));
+	return ((uint64_t)result_hi << 32) | 1ULL;
 }
 
 /* Saved-return slot of the stock stack frame passed to the OEM algorithm. */
