@@ -5285,7 +5285,7 @@ int32_t tisp_wdr_param_array_get(uint32_t channel, uint32_t out_buf,
                                  uintptr_t out_size);
 int32_t tisp_wdr_param_array_set(uint32_t channel, uint32_t param_array);
 int32_t tisp_wdr_process_init(void);
-int32_t tisp_wdr_init(uint32_t a0, uintptr_t a1);
+int32_t tisp_wdr_init(uint32_t channel, uintptr_t init_addr);
 int32_t tisp_wdr_process_deinit(void);
 int32_t tisp_dpc_pm_get_regsize(uint32_t unused_channel, uint32_t *regsize);
 int32_t tisp_dpc_pm_resume(void);
@@ -5322,10 +5322,10 @@ int32_t tisp_dmsc_param_array_get(uint32_t channel, void *out_buf, uint32_t *siz
 int64_t tisp_dmsc_param_array_set(uint32_t a0, uint32_t a1);
 int32_t tisp_gamma_pm_get_regsize(void);
 int32_t tisp_gamma_pm_suspend(void);
-int32_t tisp_gamma_write_lut_rgb(uint32_t a0);
+int32_t tisp_gamma_write_lut_rgb(uint32_t channel);
 int32_t tisp_gamma_write_lut_ir(uint32_t a0);
 int32_t tisp_gamma_pm_resume(void);
-int32_t tisp_gamma_strength_transform(uint32_t a0);
+int32_t tisp_gamma_strength_transform(uint32_t channel);
 int64_t tisp_gamma_interp_by_ev(uint32_t channel, uint32_t unused,
 				uint32_t ev, uint32_t high_ev, uint32_t force);
 int32_t tisp_gamma_ev_update(uint32_t channel, uint32_t unused,
@@ -25227,30 +25227,30 @@ int32_t tx_isp_video_link_destroy_isra_3(uintptr_t a0, uint32_t a1)
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/* Views of the /dev/tx-isp miscdev, subdevice slots and ops chain. */
+struct t41_release_internal_ops {
+    int (*open)(void *);                    /* +0x00 */
+    int (*release)(void *);                 /* +0x04 */
+};
+struct t41_release_ops {
+    uint8_t reserved_000[0x10];
+    struct t41_release_internal_ops *internal; /* +0x10 */
+};
+struct t41_release_subdev {
+    uint8_t reserved_000[0xfc];
+    struct t41_release_ops *ops;            /* +0xfc */
+};
+struct t41_release_miscdev {
+    uint8_t reserved_000[0x30];
+    struct t41_release_subdev *subdevs[16]; /* +0x30 */
+    uint8_t reserved_070[0x114 - 0x70];
+    int32_t open_count;                     /* +0x114 */
+    uint32_t link_active[5];                /* +0x118 */
+};
+struct t41_release_file {
+    uint8_t reserved_000[0x88];
+    struct t41_release_miscdev *private_data; /* +0x88 */
+};
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000013c24 origin=manual original=tx_isp_release */
 static void t41_awb_algo_release(uintptr_t file);   /* custom AWB library (#195), tx_isp_t41_awb_algo.h */
 static void t41_ae_algo_release(uintptr_t file);    /* custom AE library, tx_isp_t41_vae.h */
@@ -25259,53 +25259,53 @@ int32_t tx_isp_release(uint32_t a0, uintptr_t a1)
     t41_heapwatch_mark("tx_isp_release");
     t41_awb_algo_release(a1);   /* the file that registered a custom AWB library is going away */
     t41_ae_algo_release(a1);    /* same for a custom AE library (extra beyond the vendor: no EBUSY after a killed client) */
-	char *miscdev;
-	char *slot;
-	char *end;
+	struct t41_release_miscdev *miscdev;
+	struct t41_release_subdev **slot;
+	struct t41_release_subdev **end;
 	int result = 0;
 	unsigned int i;
 
 	(void)a0;
-	miscdev = *(char **)((char *)a1 + 0x88);
+	miscdev = ((struct t41_release_file *)(uintptr_t)a1)->private_data;
 	if (!miscdev)
 		return -ENODEV;
 
 	mutex_lock(&t41_isp_open_mutex);
-	if (*(int32_t *)(miscdev + 0x114) > 1) {
-		--*(int32_t *)(miscdev + 0x114);
+	if (miscdev->open_count > 1) {
+		--miscdev->open_count;
 		mutex_unlock(&t41_isp_open_mutex);
 		return 0;
 	}
-	if (*(int32_t *)(miscdev + 0x114) <= 0) {
+	if (miscdev->open_count <= 0) {
 		/* No counted open (e.g. a failed first open): nothing to undo. */
 		mutex_unlock(&t41_isp_open_mutex);
 		return 0;
 	}
+	end = miscdev->subdevs + 16;
 	/* Last close.  Reset first: an early error below must not leave a
 	 * count that makes the next open skip the subdevice opens. */
-	*(int32_t *)(miscdev + 0x114) = 0;
+	miscdev->open_count = 0;
 
-	end = miscdev + 0x70;
-	for (slot = miscdev + 0x30; slot != end; slot += sizeof(void *)) {
-		char *subdev = *(char **)slot;
-		char *ops;
-		char *internal_ops;
+	for (slot = miscdev->subdevs; slot != end; slot++) {
+		struct t41_release_subdev *subdev = *slot;
+		struct t41_release_ops *ops;
+		struct t41_release_internal_ops *internal_ops;
 		int (*release)(void *);
 
 		if (!subdev)
 			continue;
-		ops = *(char **)(subdev + 0xfc);
-		internal_ops = ops ? *(char **)(ops + 0x10) : NULL;
+		ops = subdev->ops;
+		internal_ops = ops ? ops->internal : NULL;
 		release = internal_ops ?
-			*(int (**)(void *))(internal_ops + sizeof(void *)) : NULL;
+			internal_ops->release : NULL;
 		result = release ? release(subdev) : -ENOIOCTLCMD;
 		if (result && result != -ENOIOCTLCMD)
 			goto out;
 	}
 
 	for (i = 0; i < 5; ++i)
-		if (*(uint32_t *)(miscdev + 0x118 + i * sizeof(uint32_t)))
-			tx_isp_video_link_destroy_isra_3((uintptr_t)(miscdev - 0x0c), i);
+		if (miscdev->link_active[i])
+			tx_isp_video_link_destroy_isra_3((uintptr_t)((char *)miscdev - 0x0c), i);
 
 	/* After the teardown of the last close: the sensor is no longer in use. */
 	tx_isp_t41_sensor_unpin_all();
@@ -37592,113 +37592,113 @@ int64_t tisp_awb_set_gain(uint32_t a0)
     return 0x10000;
 }
 
+#define T41_AWB_DISPLAY_BYTES 1050U
+#define T41_AWB_CT_DETECT_BYTES 180U
+#define T41_AWB_DETECT_BYTES 28U
+#define T41_AWB_DMA_BYTES 131072U
+#define T41_AWB_DMA_BUS_BASE 0x80000000U
+#define T41_AWB_TUNING_OFFSET 0x978U
+/* Layout of the 28-byte per-channel AWB context, awb_info[channel]. */
+struct t41_awb_context {
+    uint8_t *params;       /* tuning parameter block */
+    uint8_t *runtime;      /* AWB runtime, statistics and zone blobs */
+    uint8_t *detect;       /* 28-byte colour-temperature detection state */
+    uint8_t *display;      /* T41_AWB_DISPLAY_BYTES display buffer */
+    uint32_t dma_buffers;  /* statistics DMA buffers in the ring */
+    uint8_t *dma;          /* 128 KiB statistics DMA ring */
+    uint32_t dma_addr;     /* bus address of dma */
+};
+/* Fields of the 62796-byte AWB algorithm state (info->runtime) initialized
+ * here; names follow the native AWB headers (tx_isp_t41_awb_*.h). */
+struct t41_awb_algo_state {
+    uint8_t reserved_0000[0x3138];
+    uint32_t saturation_weights[225];    /* +0x3138: per-zone saturation weights */
+    uint8_t reserved_34bc[4]; uint32_t day_floor;   /* +0x34c0 */
+    uint8_t reserved_34c4[4]; uint32_t night_floor; /* +0x34c8 */
+    uint8_t reserved_34cc[2]; uint16_t width, height; /* +0x34ce, +0x34d0 */
+    uint8_t reserved_34d2[0x40];
+    uint8_t running, initialized;        /* +0x3512, +0x3513 */
+    uint8_t reserved_3514[2]; uint16_t grid_rows, grid_cols; /* +0x3516, +0x3518 */
+    uint8_t reserved_351a[6]; uint16_t distance_lut[514];    /* +0x3520 */
+    uint32_t gain_offset[2];             /* +0x3924: cached CT gain offsets */
+    uint8_t reserved_392c[0xc604 - 0x392c]; uint32_t history[3][15]; /* +0xc604 */
+    uint8_t reserved_c6b8[0xea98 - 0xc6b8];
+    uint32_t ev, gain;                   /* +0xea98, +0xea9c */
+    uint8_t dirty, freeze, manual_mode, reserved_eaa3; /* +0xeaa0..+0xeaa3 */
+    uint32_t ct;                         /* +0xeaa4 */
+    uint16_t gains[12];                  /* +0xeaa8 */
+    uint8_t reserved_eac0[T41_AWB_STATE_BYTES - 0xeac0];
+};
 /* WHOLE_DRIVER_CANDIDATE fn_000000000002f6a0 origin=fragment_seed original=tisp_awb_init */
 int32_t tisp_awb_init(uint32_t chan_id, uintptr_t init_addr)
 {
-    if (t41_native_awb) return t41_native_awb_init(chan_id, (const uint32_t *)init_addr);
-    uint8_t *info;
-    uint8_t *algo;
+    const struct t41_isp_init_config *config;
+    struct t41_awb_context *info;
+    struct t41_awb_algo_state *state;
     uint8_t *params;
     void *dma_buffer;
     uint32_t dma_addr;
     uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
     unsigned int i;
 
-    if (chan_id >= 2 || !init_addr)
-        return -EINVAL;
+    if (t41_native_awb)
+        return t41_native_awb_init(chan_id, (const uint32_t *)init_addr);
+    if (chan_id >= 2 || !init_addr) return -EINVAL;
     smp_store_release(&t41_awb_ready[chan_id], 0);
+    config = (const struct t41_isp_init_config *)(uintptr_t)init_addr;
     params = (uint8_t *)(uintptr_t)((uint32_t *)(void *)tparamsP_storage)[chan_id];
-    if (!params)
-        return -EINVAL;
-
-    pst_awb_ct_detect[chan_id] = (uint32_t)(uintptr_t)private_kmalloc(180, 0x024000c0);
-    if (!pst_awb_ct_detect[chan_id])
-        return -ENOMEM;
-    memset((void *)(uintptr_t)pst_awb_ct_detect[chan_id], 0, 180);
-
-    info = private_kmalloc(28, 0x024000c0);
+    if (!params) return -EINVAL;
+    pst_awb_ct_detect[chan_id] = (uint32_t)(uintptr_t)
+        private_kmalloc(T41_AWB_CT_DETECT_BYTES, 0x024000c0);
+    if (!pst_awb_ct_detect[chan_id]) return -ENOMEM;
+    memset((void *)(uintptr_t)pst_awb_ct_detect[chan_id], 0, T41_AWB_CT_DETECT_BYTES);
+    info = private_kmalloc(sizeof(*info), 0x024000c0);
     if (!info) {
         isp_printf(2, "[%s %d] Kmalloc error!!!\n", "tisp_awb_init", 934);
-        tisp_awb_deinit(chan_id);
-        return -ENOMEM;
+        tisp_awb_deinit(chan_id); return -ENOMEM;
     }
-    memset(info, 0, 28);
+    memset(info, 0, sizeof(*info));
     awb_info[chan_id] = (uint32_t)(uintptr_t)info;
-
-    dma_buffer = private_kmalloc(131072, 0x024000c0);
-    if (!dma_buffer) {
-        tisp_awb_deinit(chan_id);
-        return -ENOMEM;
-    }
-    dma_addr = (uint32_t)(uintptr_t)dma_buffer + 0x80000000U;
+    dma_buffer = private_kmalloc(T41_AWB_DMA_BYTES, 0x024000c0);
+    if (!dma_buffer) { tisp_awb_deinit(chan_id); return -ENOMEM; }
+    dma_addr = (uint32_t)(uintptr_t)dma_buffer + T41_AWB_DMA_BUS_BASE;
     system_reg_write(0x1803c, dma_addr);
     system_reg_write(0x18040, dma_addr + 0x8000);
     system_reg_write(0x18044, dma_addr + 0x10000);
     system_reg_write(0x18048, dma_addr + 0x18000);
     system_reg_write(0x1804c, 3);
-    *(uint32_t *)(void *)(info + 16) = 4;
-    *(uint32_t *)(void *)(info + 20) = (uint32_t)(uintptr_t)dma_buffer;
-    *(uint32_t *)(void *)(info + 24) = dma_addr;
+    info->dma_buffers = 4; info->dma = dma_buffer; info->dma_addr = dma_addr;
 
-    algo = private_kmalloc(62796, 0x024000c0);
-    if (!algo) {
-        tisp_awb_deinit(chan_id);
-        return -ENOMEM;
+    state = private_kmalloc(T41_AWB_STATE_BYTES, 0x024000c0);
+    if (!state) { tisp_awb_deinit(chan_id); return -ENOMEM; }
+    memset(state, 0, T41_AWB_STATE_BYTES);
+    info->runtime = (uint8_t *)state;
+    for (i = 0; i < ARRAY_SIZE(state->saturation_weights); ++i)
+        state->saturation_weights[i] = 1;
+    state->day_floor = 512; state->night_floor = 512;
+    state->width = (uint16_t)config->width;
+    state->height = (uint16_t)config->height;
+    state->running = 0; state->initialized = 1;
+    state->grid_rows = 8; state->grid_cols = 8;
+    memcpy(state->distance_lut, awb_ls_wgt_lut_inter, sizeof(state->distance_lut));
+    state->gain_offset[0] = 1024; state->gain_offset[1] = 1024;
+    for (i = 0; i < ARRAY_SIZE(state->history[0]); ++i) {
+        state->history[0][i] = 1024;
+        state->history[1][i] = 1024;
+        state->history[2][i] = 5000;
     }
-    memset(algo, 0, 62796);
-    *(uint32_t *)(void *)(info + 4) = (uint32_t)(uintptr_t)algo;
-
-    for (i = 0; i < 225; ++i)
-        *(uint32_t *)(void *)(algo + 12600 + i * 4) = 1;
-    *(uint32_t *)(void *)(algo + 13504) = 512;
-    *(uint32_t *)(void *)(algo + 13512) = 512;
-    *(uint16_t *)(void *)(algo + 13518) = *(uint32_t *)(uintptr_t)init_addr;
-    *(uint16_t *)(void *)(algo + 13520) = *(uint32_t *)(uintptr_t)(init_addr + 4);
-    algo[13586] = 0;
-    algo[13587] = 1;
-    *(uint16_t *)(void *)(algo + 13590) = 8;
-    *(uint16_t *)(void *)(algo + 13592) = 8;
-    memcpy(algo + 13600, awb_ls_wgt_lut_inter, 1028);
-
-    *(uint32_t *)(void *)(algo + 14628) = 1024;
-    *(uint32_t *)(void *)(algo + 14632) = 1024;
-    for (i = 0; i < 15; ++i) {
-        *(uint32_t *)(void *)(algo + 50692 + i * 4) = 1024;
-        *(uint32_t *)(void *)(algo + 50752 + i * 4) = 1024;
-        *(uint32_t *)(void *)(algo + 50812 + i * 4) = 5000;
-    }
-    *(uint32_t *)(void *)(algo + 60056) = 400;
-    *(uint32_t *)(void *)(algo + 60060) = 1024;
-    *(uint32_t *)(void *)(algo + 60068) = 5000;
-    *(uint16_t *)(void *)(algo + 60072) = 256;
-    *(uint16_t *)(void *)(algo + 60074) = 256;
-    for (i = 0; i < 6; ++i)
-        *(uint16_t *)(void *)(algo + 60076 + i * 2) = 256;
-    *(uint16_t *)(void *)(algo + 60088) = 256;
-    *(uint16_t *)(void *)(algo + 60090) = 256;
-    *(uint16_t *)(void *)(algo + 60092) = 256;
-    *(uint16_t *)(void *)(algo + 60094) = 256;
-
-    *(uint32_t *)(void *)(info + 8) =
-        (uint32_t)(uintptr_t)private_kmalloc(28, 0x024000c0);
-    if (!*(uint32_t *)(void *)(info + 8)) {
-        tisp_awb_deinit(chan_id);
-        return -ENOMEM;
-    }
-    memset((void *)(uintptr_t)*(uint32_t *)(void *)(info + 8), 0, 28);
-
-    *(uint32_t *)(void *)(info + 12) =
-        (uint32_t)(uintptr_t)private_kmalloc(1050, 0x024000c0);
-    if (!*(uint32_t *)(void *)(info + 12)) {
-        tisp_awb_deinit(chan_id);
-        return -ENOMEM;
-    }
-    memset((void *)(uintptr_t)*(uint32_t *)(void *)(info + 12), 0, 1050);
-
-    *(uint32_t *)(void *)info = (uint32_t)(uintptr_t)(params + 2424);
-    tisp_awb_params_refresh(chan_id);
-    tisp_awb_show_para_update(chan_id);
-    if (!algo[60065]) {
+    state->ev = 400; state->gain = 1024; state->ct = 5000;
+    for (i = 0; i < ARRAY_SIZE(state->gains); ++i)
+        state->gains[i] = 256;
+    info->detect = private_kmalloc(T41_AWB_DETECT_BYTES, 0x024000c0);
+    if (!info->detect) { tisp_awb_deinit(chan_id); return -ENOMEM; }
+    memset(info->detect, 0, T41_AWB_DETECT_BYTES);
+    info->display = private_kmalloc(T41_AWB_DISPLAY_BYTES, 0x024000c0);
+    if (!info->display) { tisp_awb_deinit(chan_id); return -ENOMEM; }
+    memset(info->display, 0, T41_AWB_DISPLAY_BYTES);
+    info->params = params + T41_AWB_TUNING_OFFSET;
+    tisp_awb_params_refresh(chan_id); tisp_awb_show_para_update(chan_id);
+    if (!state->freeze) {
         tisp_awb_set_hardware_param(chan_id);
         tisp_awb_set_gain(chan_id);
     }
@@ -39088,16 +39088,16 @@ int32_t tisp_awb_get_global_statis(uint32_t a0, uintptr_t a1)
     return 0;
 }
 
-#define T41_AWB_DISPLAY_BYTES 1050U
-struct t41_awb_context {
-    uint8_t *params;       /* tuning parameter block */
-    uint8_t *runtime;      /* AWB runtime, statistics and zone blobs */
-    uint8_t *detect;       /* 28-byte colour-temperature detection state */
-    uint8_t *display;      /* T41_AWB_DISPLAY_BYTES display buffer */
-    uint32_t dma_buffers;  /* statistics DMA buffers in the ring */
-    uint8_t *dma;          /* 128 KiB statistics DMA ring */
-    uint32_t dma_addr;     /* bus address of dma */
-};
+/*
+ * struct t41_awb_context and T41_AWB_DISPLAY_BYTES are declared above
+ * tisp_awb_init() (the first user), together with the AWB algorithm
+ * state layout.  The 28-byte context is the per-channel block behind
+ * awb_info[channel], shared by tisp_awb_param_array_get() and set(),
+ * the weight/zone accessors and tisp_awb_set_start() below.
+ *
+ * tisp_awb_init() fills params, runtime, detect, display, the DMA ring
+ * and its bus address; other functions use the same field layout.
+ */
 /* WHOLE_DRIVER_CANDIDATE fn_00000000000322cc origin=fragment_seed original=tisp_awb_param_array_get */
 int32_t tisp_awb_param_array_get(uint32_t channel, void *out_buf,
                                  uint32_t *size_buf)
@@ -41279,14 +41279,17 @@ int64_t tisp_wdr_paixu(uintptr_t a0, uint32_t a1, uint32_t a2)
 /* Tiziano_wdr_deghost_fpga: readable C of the vendor function (openimp #1427) */
 #include "tx_isp_t41_wdr_deghost.h"
 
-/* Per-channel WDR state shared by the parameter refresh and the array
- * getter: three opaque words, then the parameter block, the exposure block
- * and the runtime/hardware-image block. */
+/* Per-channel WDR record allocated by tisp_wdr_init(): the statistics DMA
+ * ring, the tuning parameter block, the exposure extension, the
+ * runtime/hardware-image and the statistics work area. */
 struct t41_wdr_channel {
-    uint32_t reserved[3];
+    uint32_t dma_buffers;   /* +0: statistics DMA bank count (4) */
+    uint32_t dma_buffer;    /* +4: 4 x 6144 byte statistics DMA ring */
+    uint32_t dma_addr;      /* +8: bus address of the DMA ring */
     uint32_t params;        /* +12: 1836-byte parameter block */
     uint32_t exposure;      /* +16: 112-byte exposure block */
     uint32_t runtime;       /* +20: runtime/hardware-output image */
+    uint32_t work;          /* +24: 10200-byte statistics work area */
 };
 
 /* Runtime-image tail filled by the default refresh: the 27-curve table and
@@ -41884,11 +41887,54 @@ int32_t tisp_wdr_process_init(void)
     return 0;
 }
 
+/* Named constants for the 28-byte per-channel WDR record, its tuning
+ * parameter block, hardware image and PM callbacks. */
+#define T41_WDR_GFP_KERNEL       0x024000c0U
+#define T41_WDR_TUNE_OFFSET      7436U
+#define T41_WDR_DMA_BANK_BYTES   6144U
+#define T41_WDR_DMA_BYTES        (4U * T41_WDR_DMA_BANK_BYTES)
+#define T41_WDR_DMA_BUS_BASE     0x80000000U
+#define T41_WDR_EXPOSURE_BYTES   112U
+#define T41_WDR_RUNTIME_BYTES    1036U
+#define T41_WDR_WORK_BYTES       10200U
+#define T41_WDR_LUT_BYTES        1024U
+#define T41_WDR_TPM_ENTRY        27U
+
+/* Fields of the 1836-byte WDR tuning parameter block. */
+struct t41_wdr_param_block {
+    uint8_t reserved_000[310];
+    uint16_t tile_height;          /* +310: vertical 15-pixel block count */
+    uint16_t tile_width;           /* +312: horizontal 15-pixel block count */
+    uint8_t reserved_314[1604 - 314];
+    uint16_t timeratio_en;         /* +1604: curve-adjust enable (0/1) */
+    uint16_t timeratio_lim;        /* +1606: curve-adjust ratio limit */
+    uint16_t timeratio_nsm;        /* +1608: curve-adjust smoothing */
+    uint16_t timeratio_manual;     /* +1610: curve-adjust manual mode */
+    uint16_t timeratio_man_gain;   /* +1612: manual ratio gain (<= 4095) */
+};
+
+/* Leading fields of the 1036-byte WDR hardware image. */
+struct t41_wdr_init_image {
+    uint8_t reserved_000[790];
+    uint16_t mode;                 /* +790: output mode, 3 after init */
+    uint8_t reserved_792[1031 - 792];
+    uint8_t deghost_en;            /* +1031: deghost enable flag */
+};
+
+/* One {get_regsize, suspend, resume} triplet of the tpm_cb PM table. */
+struct t41_tpm_cb_entry {
+    uint32_t get_regsize;          /* +0: register-count callback */
+    uint32_t suspend;              /* +4: suspend callback */
+    uint32_t resume;               /* +8: resume callback */
+};
+
 /* WHOLE_DRIVER_CANDIDATE fn_000000000003ca60 origin=fragment_seed original=tisp_wdr_init */
-int32_t tisp_wdr_init(uint32_t a0, uintptr_t a1)
+int32_t tisp_wdr_init(uint32_t channel, uintptr_t init_addr)
 {
-    uint8_t *info;
+    struct t41_wdr_channel *info;
     uint8_t *params;
+    const struct t41_isp_init_config *config;
+    struct t41_wdr_param_block *par;
     void *dma_buffer;
     uint32_t dma_addr;
     uint32_t width;
@@ -41897,7 +41943,8 @@ int32_t tisp_wdr_init(uint32_t a0, uintptr_t a1)
     uint16_t tile_height;
     uint16_t width_remainder;
     uint16_t height_remainder;
-    uint32_t *callbacks = (uint32_t *)(void *)tpm_cb_storage;
+    struct t41_tpm_cb_entry *callbacks =
+        (struct t41_tpm_cb_entry *)(void *)tpm_cb_storage;
     uint32_t *histograms[] = {
         &wdr_hist_R0, &wdr_hist_G0, &wdr_hist_B0,
         &wdr_hist_R1, &wdr_hist_G1, &wdr_hist_B1,
@@ -41905,64 +41952,64 @@ int32_t tisp_wdr_init(uint32_t a0, uintptr_t a1)
     unsigned int i;
     int ret;
 
-    if (a0 >= ARRAY_SIZE(wdr_info) || !a1)
+    if (channel >= ARRAY_SIZE(wdr_info) || !init_addr)
         return -EINVAL;
     params = (uint8_t *)(uintptr_t)
-        ((uint32_t *)(void *)tparamsP_storage)[a0];
+        ((uint32_t *)(void *)tparamsP_storage)[channel];
     if (!params)
         return -EINVAL;
 
-    width = *(uint32_t *)(uintptr_t)a1;
-    height = *(uint32_t *)(uintptr_t)(a1 + 4);
+    config = (const struct t41_isp_init_config *)(uintptr_t)init_addr;
+    width = config->width;
+    height = config->height;
     if (!width || !height)
         return -EINVAL;
 
-    info = private_kmalloc(28, 0x024000c0);
+    info = private_kmalloc(sizeof(*info), T41_WDR_GFP_KERNEL);
     if (!info)
         return -ENOMEM;
-    memset(info, 0, 28);
-    wdr_info[a0] = (uint32_t)(uintptr_t)info;
+    memset(info, 0, sizeof(*info));
+    wdr_info[channel] = (uint32_t)(uintptr_t)info;
 
-    dma_buffer = private_kmalloc(24576, 0x024000c0);
+    dma_buffer = private_kmalloc(T41_WDR_DMA_BYTES, T41_WDR_GFP_KERNEL);
     if (!dma_buffer) {
         ret = -ENOMEM;
         goto fail;
     }
-    dma_addr = (uint32_t)(uintptr_t)dma_buffer + 0x80000000U;
-    *(uint32_t *)(void *)info = 4;
-    *(uint32_t *)(void *)(info + 4) = (uint32_t)(uintptr_t)dma_buffer;
-    *(uint32_t *)(void *)(info + 8) = dma_addr;
-    *(uint32_t *)(void *)(info + 12) =
-        (uint32_t)(uintptr_t)(params + 7436);
+    dma_addr = (uint32_t)(uintptr_t)dma_buffer + T41_WDR_DMA_BUS_BASE;
+    par = (struct t41_wdr_param_block *)(void *)
+        (params + T41_WDR_TUNE_OFFSET);
+    info->dma_buffers = 4U;
+    info->dma_buffer = (uint32_t)(uintptr_t)dma_buffer;
+    info->dma_addr = dma_addr;
+    info->params = (uint32_t)(uintptr_t)par;
 
-    system_reg_write(24592, dma_addr);
-    system_reg_write(24596, dma_addr + 6144);
-    system_reg_write(24600, dma_addr + 12288);
-    system_reg_write(24604, dma_addr + 18432);
-    system_reg_write(24624, 3);
+    system_reg_write(0x6010, dma_addr);
+    system_reg_write(0x6014, dma_addr + T41_WDR_DMA_BANK_BYTES);
+    system_reg_write(0x6018, dma_addr + 2U * T41_WDR_DMA_BANK_BYTES);
+    system_reg_write(0x601c, dma_addr + 3U * T41_WDR_DMA_BANK_BYTES);
+    system_reg_write(0x6030, 3);
 
-    *(uint32_t *)(void *)(info + 16) =
-        (uint32_t)(uintptr_t)private_kmalloc(112, 0x024000c0);
-    *(uint32_t *)(void *)(info + 20) =
-        (uint32_t)(uintptr_t)private_kmalloc(1036, 0x024000c0);
-    *(uint32_t *)(void *)(info + 24) =
-        (uint32_t)(uintptr_t)private_kmalloc(10200, 0x024000c0);
-    if (!*(uint32_t *)(void *)(info + 16) ||
-        !*(uint32_t *)(void *)(info + 20) ||
-        !*(uint32_t *)(void *)(info + 24)) {
+    info->exposure = (uint32_t)(uintptr_t)
+        private_kmalloc(T41_WDR_EXPOSURE_BYTES, T41_WDR_GFP_KERNEL);
+    info->runtime = (uint32_t)(uintptr_t)
+        private_kmalloc(T41_WDR_RUNTIME_BYTES, T41_WDR_GFP_KERNEL);
+    info->work = (uint32_t)(uintptr_t)
+        private_kmalloc(T41_WDR_WORK_BYTES, T41_WDR_GFP_KERNEL);
+    if (!info->exposure || !info->runtime || !info->work) {
         ret = -ENOMEM;
         goto fail;
     }
-    memset((void *)(uintptr_t)*(uint32_t *)(void *)(info + 16), 0, 112);
-    memset((void *)(uintptr_t)*(uint32_t *)(void *)(info + 20), 0, 1036);
-    memset((void *)(uintptr_t)*(uint32_t *)(void *)(info + 24), 0, 10200);
+    memset((void *)(uintptr_t)info->exposure, 0, T41_WDR_EXPOSURE_BYTES);
+    memset((void *)(uintptr_t)info->runtime, 0, T41_WDR_RUNTIME_BYTES);
+    memset((void *)(uintptr_t)info->work, 0, T41_WDR_WORK_BYTES);
 
     ret = tisp_wdr_process_init();
     if (ret)
         goto fail;
     for (i = 0; i < ARRAY_SIZE(histograms); ++i) {
         *histograms[i] = (uint32_t)(uintptr_t)
-            private_kmalloc(1024, 0x024000c0);
+            private_kmalloc(T41_WDR_LUT_BYTES, T41_WDR_GFP_KERNEL);
         if (!*histograms[i]) {
             ret = -ENOMEM;
             goto fail;
@@ -41974,18 +42021,18 @@ int32_t tisp_wdr_init(uint32_t a0, uintptr_t a1)
     height_remainder = (uint16_t)(height - tile_height * 14);
     width_remainder = (uint16_t)(width - tile_width * 14);
 
-    *(uint16_t *)(void *)(params + 7436 + 310) = tile_height;
-    *(uint16_t *)(void *)(params + 7436 + 312) = tile_width;
-    if (*(uint16_t *)(void *)(params + 7436 + 1604) >= 2)
-        *(uint16_t *)(void *)(params + 7436 + 1604) = 0;
-    if ((uint16_t)(*(uint16_t *)(void *)(params + 7436 + 1606) - 8) >= 72)
-        *(uint16_t *)(void *)(params + 7436 + 1606) = 80;
-    if ((uint16_t)(*(uint16_t *)(void *)(params + 7436 + 1608) - 1) >= 9)
-        *(uint16_t *)(void *)(params + 7436 + 1608) = 10;
-    if (*(uint16_t *)(void *)(params + 7436 + 1610) >= 2)
-        *(uint16_t *)(void *)(params + 7436 + 1610) = 0;
-    if (*(uint16_t *)(void *)(params + 7436 + 1612) >= 4095)
-        *(uint16_t *)(void *)(params + 7436 + 1612) = 4095;
+    par->tile_height = tile_height;
+    par->tile_width = tile_width;
+    if (par->timeratio_en >= 2)
+        par->timeratio_en = 0;
+    if ((uint16_t)(par->timeratio_lim - 8) >= 72)
+        par->timeratio_lim = 80;
+    if ((uint16_t)(par->timeratio_nsm - 1) >= 9)
+        par->timeratio_nsm = 10;
+    if (par->timeratio_manual >= 2)
+        par->timeratio_manual = 0;
+    if (par->timeratio_man_gain >= 4095)
+        par->timeratio_man_gain = 4095;
 
     FrameSize[0] = tile_height * width_remainder;
     FrameSize[1] = tile_width * height_remainder;
@@ -41994,30 +42041,32 @@ int32_t tisp_wdr_init(uint32_t a0, uintptr_t a1)
     FrameSize[4] = (uint16_t)((width * height + 5000) / 10000);
     WDRMODE = 3;
 
-    ret = tisp_wdr_params_hard_refresh(a0);
+    ret = tisp_wdr_params_hard_refresh(channel);
     if (ret)
         goto fail;
-    ((uint8_t *)(uintptr_t)*(uint32_t *)(void *)(info + 20))[1031] = 0;
-    *(uint16_t *)(void *)((uint8_t *)(uintptr_t)
-        *(uint32_t *)(void *)(info + 20) + 790) = 3;
-    ret = tisp_wdr_default_reg_refresh(a0);
+    ((struct t41_wdr_init_image *)(uintptr_t)info->runtime)->deghost_en = 0;
+    ((struct t41_wdr_init_image *)(uintptr_t)info->runtime)->mode = 3;
+    ret = tisp_wdr_default_reg_refresh(channel);
     if (ret)
         goto fail;
-    ret = tisp_wdr_direct_reg_refresh(a0);
+    ret = tisp_wdr_direct_reg_refresh(channel);
     if (ret)
         goto fail;
 
     deghost_en_flag_tmp = 1;
-    system_irq_func_set(a0, a0 * 42 + 11, tisp_wdr_interrupt_static);
-    tisp_event_set_cb(a0, 13, tisp_wdr_process);
-    system_reg_write(792, 0x20220702);
-    callbacks[324 / 4] = (uint32_t)(uintptr_t)tisp_wdr_pm_get_regsize;
-    callbacks[328 / 4] = (uint32_t)(uintptr_t)tisp_wdr_pm_suspend;
-    callbacks[332 / 4] = (uint32_t)(uintptr_t)tisp_wdr_pm_resume;
+    system_irq_func_set(channel, channel * 42 + 11, tisp_wdr_interrupt_static);
+    tisp_event_set_cb(channel, 13, tisp_wdr_process);
+    system_reg_write(0x318, 0x20220702);
+    callbacks[T41_WDR_TPM_ENTRY].get_regsize =
+        (uint32_t)(uintptr_t)tisp_wdr_pm_get_regsize;
+    callbacks[T41_WDR_TPM_ENTRY].suspend =
+        (uint32_t)(uintptr_t)tisp_wdr_pm_suspend;
+    callbacks[T41_WDR_TPM_ENTRY].resume =
+        (uint32_t)(uintptr_t)tisp_wdr_pm_resume;
     return 0;
 
 fail:
-    tisp_wdr_deinit(a0);
+    tisp_wdr_deinit(channel);
     return ret;
 }
 
@@ -43416,19 +43465,24 @@ int32_t tisp_gamma_pm_suspend(void)
     return 0;
 }
 
+/* Per-channel gamma prefix for the LUT writers; full layout is t41_gamma_context. */
+struct t41_gamma_view {
+    uint8_t *params; uint8_t reserved[532]; uint32_t strength;
+    uint8_t lut_rgb[258], reserved_fixed[258]; uint8_t fixed_normal;
+};
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042740 origin=fragment_seed original=tisp_gamma_write_lut_rgb */
-int32_t tisp_gamma_write_lut_rgb(uint32_t a0)
+int32_t tisp_gamma_write_lut_rgb(uint32_t channel)
 {
-    uint8_t *info;
+    struct t41_gamma_view *ctx;
     uint16_t *curve;
     uint16_t *end;
     uint32_t value;
 
-    if (a0 >= ARRAY_SIZE(gamma_info) || !gamma_info[a0])
+    if (channel >= ARRAY_SIZE(gamma_info) || !gamma_info[channel])
         return -EINVAL;
-    info = (uint8_t *)(uintptr_t)gamma_info[a0];
-    curve = (uint16_t *)(void *)(info + 0x21c);
-    end = (uint16_t *)(void *)(info + 0x31c);
+    ctx = (struct t41_gamma_view *)(uintptr_t)gamma_info[channel];
+    curve = (uint16_t *)(void *)ctx->lut_rgb;
+    end = (uint16_t *)(void *)&ctx->lut_rgb[(T41_GAMMA_POINTS - 1) * sizeof(uint16_t)];
 
     system_reg_write(0x50040, 0x101);
     system_reg_write(0x50080, 0x101);
@@ -43486,26 +43540,21 @@ int32_t tisp_gamma_pm_resume(void)
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_000000000004297c origin=fragment_seed original=tisp_gamma_strength_transform */
-int32_t tisp_gamma_strength_transform(uint32_t a0)
+int32_t tisp_gamma_strength_transform(uint32_t channel)
 {
-    uint8_t *info;
-    uint8_t *params;
-    uint16_t *output;
-    uint32_t strength;
-
-    if (a0 >= ARRAY_SIZE(gamma_info) || !gamma_info[a0])
+    struct t41_gamma_view *ctx;
+    uint8_t *info, *params;
+    uint16_t *output; uint32_t strength;
+    if (channel >= ARRAY_SIZE(gamma_info) || !gamma_info[channel])
         return -EINVAL;
-    info = (uint8_t *)(uintptr_t)gamma_info[a0];
-    if (info[0x420] == 1)
-        return 1;
-    params = (uint8_t *)(uintptr_t)*(uint32_t *)(void *)info;
-    if (!t41_kernel_data_ptr(params))
-        return -EINVAL;
-
-    strength = *(uint32_t *)(void *)(info + 0x218);
-    output = (uint16_t *)(void *)(info + 0x21c);
-    return t41_gamma_curve(params, T41_GAMMA_PARAM_BYTES, strength, output) ?
-        -EINVAL : 0;
+    info = (uint8_t *)(uintptr_t)gamma_info[channel];
+    ctx = (struct t41_gamma_view *)(void *)info;
+    if (ctx->fixed_normal == 1) return 1;
+    params = ctx->params;
+    if (!t41_kernel_data_ptr(params)) return -EINVAL;
+    strength = ctx->strength;
+    output = (uint16_t *)(void *)(info + offsetof(struct t41_gamma_view, lut_rgb));
+    return t41_gamma_curve(params, T41_GAMMA_PARAM_BYTES, strength, output) ? -EINVAL : 0;
 }
 
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000042a60 origin=fragment_seed original=tisp_gamma_interp_by_ev */
