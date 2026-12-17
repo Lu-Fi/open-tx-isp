@@ -14350,16 +14350,16 @@ L_2a878:
 
 /* Beyond vendor: SetBrightness scales the AE target (tx_isp_t21_ae_comp.h);
  * ae_compensation == 128 returns the stock value untouched. */
-static uint64_t L_tisp_ae_target(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
+static uint64_t L_tisp_ae_target(uint32_t cur_ev_q, uint32_t ev_list, uint32_t at_list, uint32_t q, uint32_t csp)
 {
-	uint64_t q = L_tisp_ae_target_stock(r_a0, r_a1, r_a2, r_a3, csp);
-	uint32_t comp = t21_ae_comp_combine((uint32_t)ACCESS_ONCE(ae_compensation),
-					    ACCESS_ONCE(t21_ae_comp_user));
+	uint64_t stock_target = L_tisp_ae_target_stock(cur_ev_q, ev_list, at_list, q, csp);
+	uint32_t compensation = t21_ae_comp_combine((uint32_t)ACCESS_ONCE(ae_compensation),
+						    ACCESS_ONCE(t21_ae_comp_user));
 
-	ACCESS_ONCE(t21_ae_raw_target) = (uint32_t)q;
-	if (comp == T21_AE_COMP_NEUTRAL)
-		return q;
-	return (q & ~0xffffffffull) | t21_ae_comp_scale((uint32_t)q, comp);
+	ACCESS_ONCE(t21_ae_raw_target) = (uint32_t)stock_target;
+	if (compensation == T21_AE_COMP_NEUTRAL)
+		return stock_target;
+	return (stock_target & ~0xffffffffull) | t21_ae_comp_scale((uint32_t)stock_target, compensation);
 }
 
 static uint64_t L_tisp_ae_tune(uint32_t r_a0, uint32_t r_a1, uint32_t r_a2, uint32_t r_a3, uint32_t csp)
