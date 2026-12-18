@@ -4,6 +4,9 @@
 #  - #1512: t32_hw_stream_off (T33) ends the defog / LCE / AF works after the interrupt enables are 0, like the
 #    AE / AWB detach (vendor lib_tisp_deinit 0x262b4: defog, af, lce deinit before tisp_top_deinit), so no work
 #    of the last frame reads an ISP register after the last close gated the clock;
+#  - #1513: the MSCA address-FIFO drain in the hard interrupt (t32_fs_done_irq) is bounded by T32_FS_POP_MAX
+#    = T32_FS_MAX_BUFS + 1 pops in both the IVDC and the buffer branch (vendor ispcore_channel_framedone_process
+#    reads one entry per done); a cut drain is counted;
 # Without an argument it also checks itself: every mutation of a copy of the sources must be reported.
 d=${1:-$(dirname "$0")/../driver}
 [ -f "$d/t32/tx_isp_t32_hw.c" ] || { echo "usage: $0 [driver]" >&2; exit 2; }
@@ -26,6 +29,16 @@ run() {		# run <driver dir>: prints the findings, returns their number
 		{ echo "check_t33_review_1512: #1512 AF work cancelled before the interrupt is synchronised"; n=$((n + 1)); }
 	fbody "$D/t32/tx_isp_t32_hw.c" t33_lcepf_stop | grep -q 'synchronize_irq(isp_irq);' ||
 		{ echo "check_t33_review_1512: #1512 t33_lcepf_stop without synchronize_irq"; n=$((n + 1)); }
+	# #1513: bounded drain
+	B=$(fbody "$D/t32/tx_isp_t32_fs.c" t32_fs_done_irq)
+	echo "$B" | grep -q 'while (!t32_hw_msca_pop_done' &&
+		{ echo "check_t33_review_1512: #1513 unbounded MSCA drain in t32_fs_done_irq"; n=$((n + 1)); }
+	[ "$(echo "$B" | grep -cF 'for (n = 0; n < T32_FS_POP_MAX && !t32_hw_msca_pop_done(c, &y, &uv); n++)')" = 2 ] ||
+		{ echo "check_t33_review_1512: #1513 drain not bounded in both branches"; n=$((n + 1)); }
+	[ "$(echo "$B" | grep -cF 'if (n == T32_FS_POP_MAX)')" = 2 ] ||
+		{ echo "check_t33_review_1512: #1513 cut drain not counted"; n=$((n + 1)); }
+	grep -q '^#define T32_FS_POP_MAX	(T32_FS_MAX_BUFS + 1)$' "$D/t32/tx_isp_t32_fs.c" ||
+		{ echo "check_t33_review_1512: #1513 T32_FS_POP_MAX not MAX_BUFS + 1"; n=$((n + 1)); }
 	return $n
 }
 run "$d"; fail=$?
@@ -44,6 +57,10 @@ t32/tx_isp_t32_hw.c|/openimp #1512: the defog/,/^	cancel_work_sync(&t33_af_w);$/
 t32/tx_isp_t32_hw.c|/openimp #1512: the defog/,/^	cancel_work_sync(&t33_af_w);$/{/^	cancel_work_sync(&t33_af_w);$/d}
 t32/tx_isp_t32_hw.c|/^	t32_vic_wr(0, T32_VIC_CTRL, 4);		\/\* stop + reset \*\/$/i\	cancel_work_sync(\&t33_af_w);
 t32/tx_isp_t32_hw.c|/^static void t33_lcepf_stop(void)$/,/^}$/{/synchronize_irq(isp_irq);/d}
+t32/tx_isp_t32_fs.c|0,/for (n = 0; n < T32_FS_POP_MAX \&\& !t32_hw_msca_pop_done(c, \&y, \&uv); n++)$/s//while (!t32_hw_msca_pop_done(c, \&y, \&uv))/
+t32/tx_isp_t32_fs.c|s/for (n = 0; n < T32_FS_POP_MAX \&\& !t32_hw_msca_pop_done(c, \&y, \&uv); n++) {/while (!t32_hw_msca_pop_done(c, \&y, \&uv)) {/
+t32/tx_isp_t32_fs.c|s/^#define T32_FS_POP_MAX	(T32_FS_MAX_BUFS + 1)$/#define T32_FS_POP_MAX	0x7fffffff/
+t32/tx_isp_t32_fs.c|0,/^			if (n == T32_FS_POP_MAX)$/{/^			if (n == T32_FS_POP_MAX)$/,+1d}
 MUT
 	echo "check_t33_review_1512: $((m - miss))/$m mutations detected"
 	[ $miss = 0 ] || fail=1

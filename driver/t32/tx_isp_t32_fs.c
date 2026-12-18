@@ -123,6 +123,14 @@ static void fs_stamp(struct timeval *tv)
 	tv->tv_usec = ts.tv_nsec / 1000;
 }
 
+/*
+ * openimp #1513: the vendor ispcore_channel_framedone_process reads ONE address-FIFO entry per channel done
+ * (no fifo_state call); this driver drains the FIFO while the state says an entry is there.  The drain is bounded:
+ * the MSCA never holds more than the T32_FS_MAX_BUFS pushed buffers (+ 1 IVDC address), so a state bit that never
+ * reads empty (core fault, reset in flight) ends the loop instead of spinning in the hard interrupt (WDT reset).
+ */
+#define T32_FS_POP_MAX	(T32_FS_MAX_BUFS + 1)
+
 /* ISP interrupt: channel done bits */
 void t32_fs_done_irq(u32 done)
 {
@@ -131,21 +139,23 @@ void t32_fs_done_irq(u32 done)
 	for (c = 0; c < T32_MSCA_CHANNELS; c++) {
 		struct t32_fchan *f = &fchan[c];
 		u32 y, uv;
-		int i, woke = 0;
+		int i, n, woke = 0;
 
 		if (!(done & (1U << c)))
 			continue;
 		spin_lock(&f->lock);
 		if (f->direct) {
 			/* IVDC: no picture here; the MSCA gets the IVDC addresses again */
-			while (!t32_hw_msca_pop_done(c, &y, &uv))
+			for (n = 0; n < T32_FS_POP_MAX && !t32_hw_msca_pop_done(c, &y, &uv); n++)
 				;
+			if (n == T32_FS_POP_MAX)
+				f->unmatched++;		/* FIFO state never empty: stop, count it (#1513) */
 			if (f->streaming)
 				t32_hw_msca_push(c, T32_IVDC_Y_ADDR(0), T32_IVDC_UV_ADDR(0));
 			spin_unlock(&f->lock);
 			continue;
 		}
-		while (!t32_hw_msca_pop_done(c, &y, &uv)) {
+		for (n = 0; n < T32_FS_POP_MAX && !t32_hw_msca_pop_done(c, &y, &uv); n++) {
 			for (i = 0; i < f->nbufs; i++)
 				if (f->buf[i].state == BUF_HW &&
 				    f->buf[i].w[T32_QBUF_Y_PA_WORD] == y)
@@ -161,6 +171,8 @@ void t32_fs_done_irq(u32 done)
 			f->frames++;
 			woke = 1;
 		}
+		if (n == T32_FS_POP_MAX)
+			f->unmatched++;
 		spin_unlock(&f->lock);
 		if (woke)
 			wake_up_interruptible(&f->wq);
