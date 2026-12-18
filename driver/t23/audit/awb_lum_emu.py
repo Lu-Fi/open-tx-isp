@@ -33,7 +33,7 @@ class Side:
             self.fn = 'tiziano_awb_set_lum_th_freq'
         else:
             self.ae_par, self.ae_reg = m.addr('oem__ae_parameter'), m.addr('oem__ae_reg')
-            self.wm, self.static = m.addr('oem_IspAe0WmeanParam'), m.addr('oem_IspAeStatic')
+            self.wm, self.static = m.addr('oem_IspAe0WmeanParam'), m.addr('oem_IspAeStatic' if 'oem_IspAeStatic' in m.byname else 'IspAeStatic')
             self.wmean = m.addr('t23_aelift_wmean_new')
             self.fn = 't23x_awb_set_lum_th_freq'
             for n, v in (('regtrace_t23_source_ae_oem', 1), ('t23_aelift_ready', 1),
