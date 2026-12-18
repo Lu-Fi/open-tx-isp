@@ -30,6 +30,10 @@ marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branc
 
 - `driver/t30`: `sensor_set_mode` (structured, no gotos; the OEM reuses the first argument for the core pointer, kept as the `core` parameter; named views for the core and sensor-attribute words), `sharpening_initialize` (named row accessor), `flash_processing`, `tx_isp_t30_core_direct_report` + `tx_isp_t30_ispcore_stream_off` (frame DMA writer registers named after the vendor SDK), `tx_isp_ncu_show`, `isp_info_show` (stab fields via `offsetof`, `m->private`). `check-soc t30` 860 SAME.
 - `tests/check_t30_vic_ioctl_1423.sh`: mutants follow the renamed code; a mutant whose pattern no longer changes the file is refused ("mutant pattern stale", openimp #1534).
+## 2026-12-18: T41 AE divide-by-zero note names the calling line (openimp #1501, diagnostic only)
+
+- `driver/t41/tx_isp_t41_ae_c.inc`: a zero divisor in `t41ae_fix_div_32` (stock `fix_point_div_32` 0x174e0, a bare `divu` without a zero check, result architecturally unpredictable) now notes `addr=0x1501LLL` with LLL = the source line of the call, so a device dmesg (`t41: vendor AE guard addr=0x1501... off=0x174e0`) names the caller (the `from=` address was the shared helper and the module has no kallsyms). Result unchanged (the existing guard value). AE C oracle: same results as origin/next on all leaf / chain sets (the chain rows that differ on origin/next differ identically); t41_custom_ae / vae_direct_1480 / ae_defects_1502 / flicker_plus oracles pass. Device run owed (dark scene on a T41 sensor cam).
+
 ## 2026-12-18: T41 dead tisp_s_mscaler_mask_block_attr removed (openimp #1471)
 
 - `driver/t41`: the lifted `tisp_s_mscaler_mask_block_attr` (stock 0x6ce9c) had no caller in any variant (the mask ioctl runs `t41_msca_mask_set()`), and its body was broken (missing `jr ra` -> endless loop storing to address 48, typed-pointer index scaling). Removed with its prototype (94 lines, `driver/t41/audit/removed_unreachable.tsv` class a), `tests/lifted_ptr_scale_baseline.txt` rows dropped. check-soc t41: only this function ONLYOLD, all other functions unchanged by this commit.

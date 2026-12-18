@@ -414,9 +414,11 @@ static u32 t41ae_fix_mult3_32(u32 pos, u32 a, u32 b, u32 c)
 
 /* num / den with pos fraction bits (vendor fix_point_div_32): integer part by divide, fraction by long division;
  * a remainder that equals the divisor ends the division with a one bit (vendor quirk, kept). */
-static u32 t41ae_fix_div_32(u32 pos, u32 num, u32 den)
+/* openimp #1501 (diagnostic only): a zero divisor notes addr = 0x1501 << 12 | the source line of the call
+ * (t41ae_fix_div_32 macro below), so a device dmesg names the caller; the result is unchanged (0). */
+static u32 t41ae_fix_div_32_at(u32 pos, u32 num, u32 den, u32 line)
 {
-	u64 qr = vae_divu(num, den, 0x174e0);
+	u64 qr = likely(den) ? vae_divu(num, den, 0x174e0) : (vae_fault_note(0x1501000U | (line & 0xfff), 0x174e0), 0);
 	u32 quot = (u32)qr, rem = (u32)(qr >> 32);
 	u32 frac = 0, i;
 
@@ -433,6 +435,7 @@ static u32 t41ae_fix_div_32(u32 pos, u32 num, u32 den)
 	}
 	return frac | (u32)((u64)quot << (pos & 63));
 }
+#define t41ae_fix_div_32(pos, num, den) t41ae_fix_div_32_at(pos, num, den, __LINE__)
 
 /* 64-bit a * b with pos fraction bits (vendor fix_point_mult2).  pos == 0: no low parts (mask 0). */
 static u64 t41ae_fix_mult2(u32 pos, u64 a, u64 b)
