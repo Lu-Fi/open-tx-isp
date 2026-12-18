@@ -278,14 +278,14 @@ static void t33_tmo_overflow(void);
  */
 static u32 t32_irq_or[7], t32_vic_or[4], t32_vic_bits[2][32], t32_vic_err_restarts;
 
-static void t32_vic_count(u32 s0, u32 s1)
+static void t32_vic_count(u32 sta0, u32 sta1)
 {
 	int b;
 
 	for (b = 0; b < 32; b++) {
-		if (s0 & (1U << b))
+		if (sta0 & (1U << b))
 			t32_vic_bits[0][b]++;
-		if (s1 & (1U << b))
+		if (sta1 & (1U << b))
 			t32_vic_bits[1][b]++;
 	}
 }

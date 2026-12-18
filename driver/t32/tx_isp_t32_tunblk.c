@@ -493,9 +493,9 @@ static int tb_awb_get_face(u32 ch, u8 *out)
 static void tb_awb_face_wr(void *p, u32 reg, u32 val) { t32_hw_wr(reg, val); }
 static void tb_awb_face_trig(void *p, u32 kind, u32 arg) { t32_hw_wr(T32_AWB_TRIG, 1); }	/* mode 1, cfgMode 0 */
 
-static void tb_awb_face_pos(void *priv, u32 ch, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5)
+static void tb_awb_face_pos(void *priv, u32 ch, u32 flag, u32 face_x0, u32 face_x1, u32 face_y0, u32 face_y1)
 {
-	t32_awb_face_pos(priv, a1, a2, a3, a4, a5, tb_awb_face_wr, tb_awb_face_trig, NULL);
+	t32_awb_face_pos(priv, flag, face_x0, face_x1, face_y0, face_y1, tb_awb_face_wr, tb_awb_face_trig, NULL);
 }
 
 /* -1 without the AWB context: the caller keeps its copy, the replay applies the set */

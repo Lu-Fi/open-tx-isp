@@ -319,9 +319,9 @@ static u32 t32_blk_irq_lsf(u32 ch)
 }
 
 /* event 14: tisp_lce_par */
-static int t32_blk_ev_lce_par(u32 ch, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7)
+static int t32_blk_ev_lce_par(u32 ch, u32 pad0, u32 pad1, u32 pad2, u32 pad3, u32 pad4, u32 pad5, u32 pad6, u32 pad7)
 {
-	(void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7;
+	(void)pad0; (void)pad1; (void)pad2; (void)pad3; (void)pad4; (void)pad5; (void)pad6; (void)pad7;
 	return t32_lce_par(&t32_blk_lcep_ops, t32_blk.lce_st, ch);
 }
 

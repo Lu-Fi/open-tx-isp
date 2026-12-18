@@ -4,6 +4,10 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T32 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
+
+- `driver/t32` (T32-only share: TMO ADR/FPGA blocks, AF, MSCA line words, AE helpers): register-style names renamed after their use; `t32_aev_list_alloc_calc` skipped (reused variables, needs vendor-flow study). No behaviour change; `check-soc t32` all SAME, test mutation patterns follow the new names.
+
 ## 2026-12-18: T33 de-lift: rename-only functions readable (register-style names), bit-exact (openimp #539)
 
 - `driver/t32`, `driver/t33` (T33 share of the machine-lifted "rename-only" class): register-style names (a0..a3, s0..s8, t0..t9, v0/v1, fp, sp, ra, arg4) of parameters, locals and a few struct fields renamed after their use in the vendor flow (e.g. `fp` -> `fp_bits`, `s2` -> `sigma_sq`, `t3/t4/t5` -> `mix_a/mix_b/tbl_scale`). No behaviour change; `check-soc t33` all SAME. Test mutation patterns that pinned the old spelling follow the new names (same checks, same mutants).
