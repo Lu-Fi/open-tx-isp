@@ -177,18 +177,18 @@ static int tx_isp_proc_vic_mdma_show(struct seq_file *m, void *v)
     regs2 = isp->vic_dev->vic_regs_secondary;
 
     if (regs1) {
-        strideY1 = readl(regs1 + 0x310);
-        ctrl1    = readl(regs1 + 0x300);
-        y01      = readl(regs1 + 0x318);
-        uv01     = readl(regs1 + 0x340);
-        uvsh01   = readl(regs1 + 0x32c);
+        strideY1 = readl(regs1 + VIC_MDMA_Y_STRIDE);
+        ctrl1    = readl(regs1 + VIC_MDMA_CTRL);
+        y01      = readl(regs1 + VIC_MDMA_Y_BANK);
+        uv01     = readl(regs1 + VIC_MDMA_CH1_BANK);
+        uvsh01   = readl(regs1 + VIC_MDMA_NV12_UV_BANK);
     }
     if (regs2) {
-        strideY2 = readl(regs2 + 0x310);
-        ctrl2    = readl(regs2 + 0x300);
-        y02      = readl(regs2 + 0x318);
-        uv02     = readl(regs2 + 0x340);
-        uvsh02   = readl(regs2 + 0x32c);
+        strideY2 = readl(regs2 + VIC_MDMA_Y_STRIDE);
+        ctrl2    = readl(regs2 + VIC_MDMA_CTRL);
+        y02      = readl(regs2 + VIC_MDMA_Y_BANK);
+        uv02     = readl(regs2 + VIC_MDMA_CH1_BANK);
+        uvsh02   = readl(regs2 + VIC_MDMA_NV12_UV_BANK);
     }
 
     seq_printf(m, "[sec] ctrl=0x%08x strideY=%u Y0=0x%08x UV0=0x%08x UVsh0=0x%08x\n",
@@ -199,9 +199,9 @@ static int tx_isp_proc_vic_mdma_show(struct seq_file *m, void *v)
     /* Dump all five slots (primary) to detect non-slot0 programming) */
     if (regs1) {
         for (i = 0; i < 5; ++i) {
-            u32 y = readl(regs1 + (0x318 + i*4));
-            u32 uv = readl(regs1 + (0x340 + i*4));
-            u32 uvs = readl(regs1 + (0x32c + i*4));
+            u32 y = readl(regs1 + VIC_MDMA_Y_BANK + i * 4);
+            u32 uv = readl(regs1 + VIC_MDMA_CH1_BANK + i * 4);
+            u32 uvs = readl(regs1 + VIC_MDMA_NV12_UV_BANK + i * 4);
             seq_printf(m, "[pri slots] %d: Y=0x%08x UV=0x%08x UVsh=0x%08x\n", i, y, uv, uvs);
         }
     }

@@ -205,4 +205,14 @@ struct tx_isp_vic_device {
 } __attribute__((aligned(4), packed));
 
 
+/* VIC MDMA snapshot register offsets. */
+#define VIC_MDMA_CTRL          0x300
+#define VIC_MDMA_FRAME_SIZE    0x304
+#define VIC_MDMA_ENABLE        0x308
+#define VIC_MDMA_Y_STRIDE      0x310
+#define VIC_MDMA_UV_STRIDE     0x314
+#define VIC_MDMA_Y_BANK        0x318
+#define VIC_MDMA_NV12_UV_BANK  0x32c
+#define VIC_MDMA_CH1_BANK      0x340
+
 #endif /* __TX_ISP_VIC_H__ */
