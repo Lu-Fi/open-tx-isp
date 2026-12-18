@@ -78192,46 +78192,18 @@ int32_t system_irq_func_set(int32_t ctx, int32_t value, int32_t direction)
 /* WHOLE_DRIVER_CANDIDATE fn_000000000006b74c origin=fragment_seed original=mbus_to_bayer_write */
 int32_t mbus_to_bayer_write(uint32_t ctx)
 {
-    uint32_t *val0 = 0;
-    uint32_t val1 = 0;
-    uint32_t *value = 0;
-    uint32_t *jump_table = NULL;
+    /* vendor tx-isp-t23.ko 0x6b74c: codes 12289..12308 index the jump table at .rodata 0x1924; the case bodies
+     * load a1 = 1, 2, 1, ... and call system_reg_write(8, a1) (openimp #1519) */
+    static const uint8_t pattern[20] __attribute__((section(".rodata.t23_bayer"))) = {
+        1, 2, 1, 1, 1, 1, 1, 1, 2, 2,
+        1, 3, 0, 3, 0, 3, 2, 0, 3, 0,
+    };
 
-    val0 = ctx - 12289;
-    val1 = val0 < 20;
-
-    if (val1 == 0) {
+    if (ctx - 12289 >= 20) {
         { __asm__ volatile("" : : "r"(&LC90)); isp_printf(2, t23_pf_1, t23_pf_0, 344, ctx); }
-        goto mbus_to_bayer_write0x8c;
+        return 0;
     }
-
-    val1 = (uintptr_t)val0 << 2;
-    jump_table = (uint32_t *)((char *)&LC90 + (uintptr_t)val0);
-    val1 = *(uint32_t *)((char *)jump_table + 0);
-
-    value = 1;
-    goto mbus_to_bayer_write0x40;
-
-    value = 3;
-
-mbus_to_bayer_write0x40:
-    ((void (*)(uint32_t, uint32_t))val1)(8, value);
-
-    goto mbus_to_bayer_write0x8c;
-
-    value = 2;
-    goto mbus_to_bayer_write0x40;
-
-    value = 0;
-    goto mbus_to_bayer_write0x40;
-
-mbus_to_bayer_write0x60:
-    ;
-    { __asm__ volatile("" : : "r"(&LC90)); isp_printf(2, t23_pf_1, t23_pf_0, 344, ctx); }
-
-mbus_to_bayer_write0x8c:
-    val0 = 0;
-
+    system_reg_write(8, pattern[ctx - 12289]);
     return 0;
 }
 

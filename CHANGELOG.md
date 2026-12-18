@@ -4,6 +4,12 @@ Condensed from the open-stack campaign changelog; only open-tx-isp (kernel drive
 Newest first, grouped by date. Everything listed was device-tested on the SoC named unless
 marked otherwise. Release tags `vYYYY.MM.DD[-rcN]` are set on the `aperto` branch, the same tag in open-tx-isp and OpenIMP: RC1 `v2026.10.11-rc1`, RC2 `v2026.10.25-rc2`, RC3 `v2026.11.07-rc3` (2026-11-07). Gate SoCs of RC3 and Release 1: T10, T20, T21, T23, T30, T31, T40, T41 (T32/T33 planned, QEMU only); release notes: [docs/releases/ in OpenIMP](https://github.com/Lu-Fi/openimp/blob/next/docs/releases/README.md). Branch names are historic: the topic branches were merged into `next` and deleted.
 
+## 2026-12-18: T40 pre-frame dequeue sleep, T23 mbus_to_bayer_write vendor switch (openimp #1518, #1519)
+
+- T40 `private_schedule_hrtimeout` (`driver/t40/tx_isp_t40_recovered.c`) dropped both arguments (`schedule_hrtimeout(NULL, 0)`: with `TASK_UNINTERRUPTIBLE` set this is a plain `schedule()` without a timer). It now forwards `(expires, mode)` like the vendor tail call (`tx-isp-t40.ko` 0xad8). `isp_main_pre_frame_dequeue` builds the 8-byte ktime like the vendor (0x75fdc): `ktime_set(ms / 1000, (ms % 1000) * 1000000)` (`div`, `mfhi` / `mflo`, `mul 0xf4240`) and sleeps on it with mode 1; the old code stored no timeout at all. Only reached with the module parameter `isp_ch0_pre_dequeue_time` != 0 (default 0).
+- T23 `mbus_to_bayer_write` (`driver/t23/tx_isp_t23_core.c`) was a broken jump-table lift (called a word of the format string). It is not dead (the #1173 `ispcore_interrupt_service_routine` calls it), so it is rewritten as the vendor switch (`tx-isp-t23.ko` 0x6b74c): codes 12289..12308 index the 20-entry table at `.rodata` 0x1924 and call `system_reg_write(8, pattern)` (patterns 1,2,1,1,1,1,1,1,2,2,1,3,0,3,0,3,2,0,3,0 read from the vendor table); other codes log the vendor message.
+- Guard `tests/check_delift_1518_1519.sh` (+7 mutants; the pre-fix sources fail it). check-soc-wt: T40 only `isp_main_pre_frame_dequeue` and `private_schedule_hrtimeout` differ (1263 SAME); T23 only `mbus_to_bayer_write` differs. No device run.
+
 ## 2026-12-18: T32 / T33 review lows: DQBUF stamp, device order, MEMORY_MALLOC order, T33 per-frame kick (openimp #1516)
 
 - `driver/t32/tx_isp_t32_fs.c` `t32_fs_dqbuf` (T32 and T33): ts / seq were read after `f->lock` was released; in IVDC direct mode the buffer is BUF_HW again and the IVDC frame interrupt could stamp it in between (seq / sec / usec of two frames in one answer). They are now copied inside the lock.
