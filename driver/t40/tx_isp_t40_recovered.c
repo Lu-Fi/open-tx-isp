@@ -1800,7 +1800,7 @@ static inline int32_t muls_dp_d(int32_t a, int32_t b) {
     int64_t result = (int64_t)a * (int64_t)b;
     return (int32_t)(result >> 32);
 }
-static uint32_t adr_gauss_local[24]; /* OEM adr_gauss_local table (24 words, t40_adr_gauss_w) */
+#define adr_gauss_local t40_adr_gauss_w   /* OEM adr_gauss_local table (24 words) */
 static unsigned char __attribute__((aligned(4))) adr_kneepoint_x[32] = {
     0x00, 0x00, 0x08, 0x00, 0x10, 0x00, 0x20, 0x00, 0x40, 0x00, 0x80, 0x00, 0xc0, 0x00, 0x00, 0x01, 
     0x80, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x04, 0x00, 0x06, 0x00, 0x08, 0x00, 0x0c, 0x00, 0x10, 
@@ -7646,8 +7646,6 @@ int32_t func_adr_pars_display(uintptr_t a0, uint32_t a1, uint32_t a2, uint32_t a
 int32_t func_adr_map_curve0(uintptr_t a0, uint32_t a1, uintptr_t a2);
 int32_t func_gauss_local(int32_t *arg1, int32_t arg2);
 int32_t tisp_adr_linear_switch(uint32_t channel, uint32_t enable);
-int32_t tisp_adr_sec_init(uint32_t arg1, uint32_t arg2);
-int64_t subsection_up(uintptr_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uint32_t arg5, uint32_t arg6, uint32_t arg7, uint32_t arg8);
 int64_t tisp_adr_param_array_get(uint32_t vinum, uint32_t out_buf, uintptr_t size_buf);
 int32_t tisp_adr_param_array_set(uint32_t vinum, uint32_t in_buf);
 int adr_remove(struct platform_device *pdev);
@@ -72934,6 +72932,17 @@ static int regtrace_tiziano_adr_base_pars(uint32_t width, uint32_t height,
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000056f40 origin=model_output original=func_gauss_local */
 int32_t func_gauss_local(int32_t *arg1, int32_t arg2)
 {
+    /* OEM 0x56fd0: parameter block soft[34] (+136) of the channel (a1 != 0: sec, 17844; else main, 17848), 24 weights out.
+     * The weights are the proven t40_adr_gauss_local (openimp #1422 oracle). */
+    uintptr_t soft = regtrace_adr_soft_para_for_channel((uint32_t)arg2);
+    uintptr_t prm;
+
+    if (!regtrace_is_kernel_ptr((void *)soft))
+        return 0;
+    prm = *(uint32_t *)(soft + 136);
+    if (!regtrace_is_kernel_ptr((void *)prm))
+        return 0;
+    t40_adr_gauss_local(arg1, t40_adr_gauss_old, (const int16_t *)prm);
     return 0;
 }
 
@@ -73008,12 +73017,6 @@ static uintptr_t regtrace_private_vmalloc_size(uint32_t size)
 
 #endif
 
-/* WHOLE_DRIVER_CANDIDATE fn_0000000000057c44 origin=fragment_seed original=tisp_adr_sec_init */
-int32_t tisp_adr_sec_init(uint32_t arg1, uint32_t arg2)
-{
-    return 0;
-}
-
 /* OEM func_matrix_check_short 0x586e8: walk two parallel buffers, comparing a
  * u16 every eight bytes, until they differ; then copy a2 u16 entries from the
  * second buffer over the first.  The walk has no count bound (a2 only sizes
@@ -73025,12 +73028,6 @@ int32_t tisp_adr_sec_init(uint32_t arg1, uint32_t arg2)
 /* WHOLE_DRIVER_CANDIDATE fn_0000000000059414 origin=fragment_seed original=ispint_adr_16 */
 /* Same interpolation with s16 knots (OEM 0x59e34..0x59ecc, e64d88e9 ko); the result is sign-extended (seh).  The
  * lift loaded the knots unsigned, compared unsigned, fell through after ys[0] and lost the div (openimp #1392). */
-/* WHOLE_DRIVER_CANDIDATE fn_000000000005a2d0 origin=fragment_seed original=subsection_up */
-int64_t subsection_up(uintptr_t a0, uint32_t a1, uintptr_t a2, uintptr_t a3, uintptr_t arg4, uint32_t arg5, uint32_t arg6, uint32_t arg7, uint32_t arg8)
-{
-    return 0;
-}
-
 /* OEM tisp_adr_sec_process: ADR step of the second sensor (vinum 1) - once all sec ADR blocks exist, print the
  * ADR version on the first frame, count frames up to 0x10000, then stat -> ev -> tgain -> algorithm -> register
  * write for vinum 1.  The sec blocks are never allocated in this driver (single-sensor setup), so the compiler
