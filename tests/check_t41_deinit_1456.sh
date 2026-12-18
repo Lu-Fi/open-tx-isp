@@ -4,7 +4,7 @@
 # free the slot, clear the PM hooks and return 0 for every channel.  Ours skips a slot it does not have (outside
 # the array, or channel != 0 for the single-state blocks; stock reads the next .bss object there) and otherwise
 # does the same: no -EINVAL return, hooks cleared, the runtime / state word cleared before the kfree (dmsc, sdns,
-# ysp) like stock.
+# ysp) like stock.  blc_info[1] / gamma_info[1] back clm_info / ccm_info: only channel 0 frees a BLC / gamma slot.
 # Source guard on driver/t41/tx_isp_t41_recovered.c; oracle (T41_OEM_KO + T41_RECOVERED_O = this tree's
 # tx_isp_t41_recovered.o + python3 unicorn/pyelftools, else SKIP): tools/ko_emu/t33_binoracle.py per function,
 # channel 0..3, slot NULL and live, vendor == ours.  --mutate: source mutants must fail.
@@ -23,6 +23,8 @@ src() {
 	for b in sdns ysp; do
 		body "$1" $b | grep -q '\*(uint32_t \*)(void \*)(info + 4) = 0;' || { echo "check_t41_deinit_1456: $b runtime not cleared"; return 1; }
 	done
+	body "$1" blc | grep -q 'if (channel == 0 && blc_info\[0\]) {' || { echo "check_t41_deinit_1456: blc frees a channel-1 slot (= clm_info)"; return 1; }
+	body "$1" gamma | grep -q 'if (channel == 0 && gamma_info\[0\]) {' || { echo "check_t41_deinit_1456: gamma frees a channel-1 slot (= ccm_info)"; return 1; }
 	body "$1" msca | grep -q '^    if (arg1 == 0) {$' || { echo "check_t41_deinit_1456: msca shared teardown not for every channel"; return 1; }
 	return 0
 }
@@ -33,19 +35,20 @@ if [ $mut = 1 ]; then
 		 '/info->state_buffer = 0;/d' \
 		 '0,/\*(uint32_t \*)(void \*)(info + 4) = 0;	\/\* stock clears/{/stock clears info->runtime/d}' \
 		 's/^    if (arg1 == 0) {$/    if (arg1 != 0) return -EINVAL; {/' \
-		 's/^    if (channel == 0 \&\& bcsh_info) {$/    if (channel) return -EINVAL; if (bcsh_info) {/'; do
+		 's/^    if (channel == 0 \&\& bcsh_info) {$/    if (channel) return -EINVAL; if (bcsh_info) {/' \
+		 's/^	if (channel == 0 \&\& blc_info\[0\]) {$/	if (channel < ARRAY_SIZE(blc_info) \&\& blc_info[channel]) {/'; do
 		sed "$m" "$f" > "$T/m.c"; cmp -s "$f" "$T/m.c" && { echo "check_t41_deinit_1456: mutant did not apply: $m"; exit 1; }
 		src "$T/m.c" >/dev/null && { echo "check_t41_deinit_1456: mutant survived: $m"; exit 1; }
 		n=$((n + 1))
 	done
-	echo "check_t41_deinit_1456: $n/5 source mutants killed"
+	echo "check_t41_deinit_1456: $n/6 source mutants killed"
 fi
 if [ ! -r "${T41_OEM_KO:-}" ] || [ ! -r "${T41_RECOVERED_O:-}" ] || ! python3 -c "import unicorn, elftools" 2>/dev/null; then
 	echo "check_t41_deinit_1456: source ok, oracle SKIP (T41_OEM_KO / T41_RECOVERED_O / python3 unicorn+pyelftools)"
 	exit 0
 fi
 K=$H/../tools/ko_emu
-for e in "bcsh bcsh_info 4" "blc blc_info 8" "dmsc dmsc_info 8" "dpc dpc_info 8" "gamma gamma_info 8" "gib gib_info 8" \
+for e in "bcsh bcsh_info 4" "blc blc_info 4" "dmsc dmsc_info 8" "dpc dpc_info 8" "gamma gamma_info 4" "gib gib_info 8" \
 	 "hldc hldc_info 8" "msca msca_info 4" "sdns sdns_info 4 top_info_storage+4" "ysp ysp_info 4 wdr_info+4"; do
 	set -- $e; fn=tisp_$1_deinit; L=$(grep -n "^[a-z].*\b$fn(" "$f" | grep -v ';' | head -1 | cut -d: -f1)
 	python3 "$K/specgen.py" gen --ko "$T41_OEM_KO" --obj "$T41_RECOVERED_O" --src "$f" --func $fn --line "$L" --soc t41 --out "$T/g" >/dev/null 2>&1 ||
