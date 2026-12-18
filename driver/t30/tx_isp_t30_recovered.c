@@ -11747,26 +11747,26 @@ int32_t ispcore_sensor_ops_release_all_sensor(uintptr_t ctx)
 {
 	/*
 	 * #375: vendor 4ea12e1f 0xa130: call sd->ops->sensor->release_all_sensor(sd) of the 16 child subdevs
-	 * (+0x38..+0x74); stop at the first result that is neither 0 nor -515 (-ENOIOCTLCMD) and return it.
-	 * The lift stepped a `uintptr_t *` by 4 slots, called tx_isp_release_device() instead of the callback
-	 * and returned 0 on that error.
+	 * (module.submods); stop at the first result that is neither 0 nor -515 (-ENOIOCTLCMD) and return it.
 	 */
-	uintptr_t *slot;
+	struct tx_isp_t30_module *core = (struct tx_isp_t30_module *)ctx;
+	struct tx_isp_t30_module **slot = core->submods;
 
-	for (slot = (uintptr_t *)(ctx + 0x38); slot != (uintptr_t *)(ctx + 0x78); slot++) {
-		uintptr_t sd = *slot, sensor_ops;
-		int32_t (*fn)(uintptr_t);
+	for (; slot != (void *)(ctx + offsetof(struct tx_isp_t30_module, parent)); slot++) { /* end of submods[] */
+		struct tx_isp_t30_subdev *sd = (struct tx_isp_t30_subdev *)*slot;
+		/* sensor ops: release_all_sensor is the first member */
+		int32_t (**sensor_ops)(uintptr_t);
 		int32_t ret;
 
 		if (!sd)
 			continue;
-		sensor_ops = *(uintptr_t *)(*(uintptr_t *)(sd + 0xc4) + 0xc);
+		sensor_ops = sd->ops->sensor;
 		if (!sensor_ops)
 			continue;
-		fn = *(int32_t (**)(uintptr_t))sensor_ops;
-		if (!fn)
+
+		if (!*sensor_ops)
 			continue;
-		ret = fn(sd);
+		ret = (*sensor_ops)((uintptr_t)sd);
 		if (ret != 0 && ret != -515)
 			return ret;
 	}
